@@ -768,19 +768,31 @@ void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPl
 {
 	using namespace CataclysmIslandTerrain;
 	constexpr int32 Part = 128;
-	TArray<FVertexInstanceID> Known;
-	Known.Init(FVertexInstanceID(INDEX_NONE), Wide * Deep);
 	const auto HasGroundOfItsOwn = [&](int32 X, int32 Y)
 	{
 		const FIntPoint Cell(FMath::FloorToInt32(static_cast<float>(X - Margin) / PerCell), FMath::FloorToInt32(static_cast<float>(Y - Margin) / PerCell));
 		const int32 Index = Plan.IndexOf(Cell);
 		return Index != INDEX_NONE && Plan.Islands.Cells[Index] != ECataclysmIslandCell::Lava && Plan.Islands.Cells[Index] != ECataclysmIslandCell::Road;
 	};
+	// ALL PARTS ARE FILLED AT ONCE, each by a thread of its own. The models themselves only the game's thread may make.
+	TArray<FIntPoint> Firsts;
 	for (int32 FirstY = 0; FirstY + Block < Deep; FirstY += Part)
 	{
 		for (int32 FirstX = 0; FirstX + Block < Wide; FirstX += Part)
 		{
-			FMeshDescription Shape;
+			Firsts.Add(FIntPoint(FirstX, FirstY));
+		}
+	}
+	TArray<FMeshDescription> Shapes;
+	Shapes.SetNum(Firsts.Num());
+	ParallelFor(Firsts.Num(), [&](int32 Which)
+	{
+		{
+			const int32 FirstX = Firsts[Which].X;
+			const int32 FirstY = Firsts[Which].Y;
+			FMeshDescription& Shape = Shapes[Which];
+			TArray<FVertexInstanceID> Known;
+			Known.Init(FVertexInstanceID(INDEX_NONE), (Part + 1) * (Part + 1));
 			FStaticMeshAttributes Attributes(Shape);
 			Attributes.Register();
 			const FPolygonGroupID Group = Shape.CreatePolygonGroup();
@@ -790,7 +802,6 @@ void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPl
 			TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
 			TVertexInstanceAttributesRef<float> Signs = Attributes.GetVertexInstanceBinormalSigns();
 			TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
-			TArray<int32> Used;
 			const auto Make = [&](const FVector3f& At, const FVector3f& Normal)
 			{
 				const FVertexID Vertex = Shape.CreateVertex();
@@ -805,17 +816,17 @@ void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPl
 			const auto At = [&](int32 X, int32 Y)
 			{
 				const int32 Index = IndexOf(X, Y);
-				if (Known[Index].GetValue() == INDEX_NONE)
+				FVertexInstanceID& Mine = Known[(Y - FirstY) * (Part + 1) + X - FirstX];
+				if (Mine.GetValue() == INDEX_NONE)
 				{
 					const auto Of = [&](int32 AtX, int32 AtY) { return Height[IndexOf(FMath::Clamp(AtX, 0, Wide - 1), FMath::Clamp(AtY, 0, Deep - 1))]; };
 					// LEVEL WHERE THE WALKED GROUND BEGINS, as that is, or a line would be seen between them.
 					const FVector3f Normal = FromGround[Index] <= 0.0f
 						? FVector3f::UpVector
 						: FVector3f(Of(X - 1, Y) - Of(X + 1, Y), Of(X, Y - 1) - Of(X, Y + 1), 2.0f * StepCm).GetSafeNormal();
-					Known[Index] = Make(FVector3f(FVector2f(PlaceOf(X, Y)), Height[Index]), Normal);
-					Used.Add(Index);
+					Mine = Make(FVector3f(FVector2f(PlaceOf(X, Y)), Height[Index]), Normal);
 				}
-				return Known[Index];
+				return Mine;
 			};
 			const auto Square = [&](FVertexInstanceID A, FVertexInstanceID B, FVertexInstanceID C, FVertexInstanceID D, bool bOther)
 			{
@@ -883,16 +894,15 @@ void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPl
 					Square(At(Wide - 1, Y), Outward(Wide - 1, Y, 1, Near), Outward(Wide - 1, Y + Block, 1, Far), At(Wide - 1, Y + Block), false);
 				}
 			}
-			for (const int32 Index : Used)
+		}
+	});
+	for (const FMeshDescription& Shape : Shapes)
+	{
+		if (Shape.Triangles().Num() > 0)
+		{
+			if (UStaticMesh* const Model = ACataclysmOpenGround::BuildModel(Owner, Shape, Look, nullptr))
 			{
-				Known[Index] = FVertexInstanceID(INDEX_NONE);
-			}
-			if (Shape.Triangles().Num() > 0)
-			{
-				if (UStaticMesh* const Model = ACataclysmOpenGround::BuildModel(Owner, Shape, Look, nullptr))
-				{
-					Models.Add(Model);
-				}
+				Models.Add(Model);
 			}
 		}
 	}

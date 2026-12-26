@@ -26,10 +26,13 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "MeshDescription.h"
+#include "MeshUVChannelInfo.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "StaticMeshAttributes.h"
 #include "Tests/CataclysmOpenGroundFixture.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -802,6 +805,56 @@ bool FCataclysmLavaIslandsLandTest::RunTest(const FString&)
 	TestEqual(TEXT("**places on walked ground that are not level**"), NotLevel, 0);
 	TestEqual(TEXT("**land over 78 cm within 12 m of ground or a stone road**"), TooHigh, 0);
 	TestEqual(TEXT("**land that hides a place on an iron road**"), HidesARoad, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsReadyTest,
+	"Cataclysm.LavaIslands.TheirFilesAreAskedForEarlyAndAModelMadeInPlaySaysHowLargeItsPictureIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two faults that only the packaged game had, 2026-12-25: the first lava floor held the game for 5.8 seconds while its files were loaded, and the texture streaming
+ * reported an error for each model made in play, because nothing said how large a picture lies on it.
+ */
+bool FCataclysmLavaIslandsReadyTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	const TArray<FString> Files = ACataclysmIslandGround::Files();
+	int32 Missing = 0;
+	for (const FString& File : Files)
+	{
+		Missing += LoadObject<UObject>(nullptr, *File) ? 0 : 1;
+	}
+	TestTrue(TEXT("set-up: there are models and materials"), Files.Num() > 60);
+	TestEqual(TEXT("files that are not there"), Missing, 0);
+
+	// 8 M BY 2 M, with two pictures along it and one across: 4 m and 2 m for one picture, and the square root of 8 square metres for one.
+	FMeshDescription Shape;
+	FStaticMeshAttributes Attributes(Shape);
+	Attributes.Register();
+	const FPolygonGroupID Group = Shape.CreatePolygonGroup();
+	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = ACataclysmOpenGround::MaterialSlot;
+	TArray<FVertexInstanceID> Corners;
+	for (const FVector2f At : {FVector2f(0.0f, 0.0f), FVector2f(0.0f, 1.0f), FVector2f(1.0f, 1.0f), FVector2f(1.0f, 0.0f)})
+	{
+		const FVertexID Vertex = Shape.CreateVertex();
+		Attributes.GetVertexPositions()[Vertex] = FVector3f(At.X * 800.0f, At.Y * 200.0f, 0.0f);
+		Corners.Add(Shape.CreateVertexInstance(Vertex));
+		Attributes.GetVertexInstanceNormals()[Corners.Last()] = FVector3f::UpVector;
+		Attributes.GetVertexInstanceTangents()[Corners.Last()] = FVector3f::ForwardVector;
+		Attributes.GetVertexInstanceBinormalSigns()[Corners.Last()] = 1.0f;
+		Attributes.GetVertexInstanceUVs().Set(Corners.Last(), 0, FVector2f(At.X * 2.0f, At.Y));
+	}
+	Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Corners[0], Corners[1], Corners[2]}));
+	Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Corners[0], Corners[2], Corners[3]}));
+	TestNearlyEqual(TEXT("**centimetres for one picture**"), ACataclysmOpenGround::DensityOf(Shape, ACataclysmOpenGround::MaterialSlot).LocalUVDensities[0], FMath::Sqrt(80000.0f), 0.1f);
+	TestEqual(TEXT("nothing for a slot that has no triangles"), ACataclysmOpenGround::DensityOf(Shape, ACataclysmOpenGround::UpperSlot).LocalUVDensities[0], 0.0f);
+	const UStaticMesh* const Model = ACataclysmOpenGround::BuildModel(GetTransientPackage(), Shape, nullptr, nullptr);
+	if (TestNotNull(TEXT("a model"), Model))
+	{
+		const FMeshUVChannelInfo* const Said = Model->GetUVChannelData(0);
+		TestTrue(TEXT("**the model says it**"), Said && Said->bInitialized && FMath::IsNearlyEqual(Said->LocalUVDensities[0], FMath::Sqrt(80000.0f), 0.1f));
+	}
 	return true;
 }
 

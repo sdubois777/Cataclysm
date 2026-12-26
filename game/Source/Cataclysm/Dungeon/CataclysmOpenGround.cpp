@@ -17,6 +17,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
+#include "MeshUVChannelInfo.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -215,6 +216,40 @@ UStaticMesh* ACataclysmOpenGround::MakeModel(int32 Kind, int32 Form, int32 Squar
 	return BuildModel(this, Shape, Material);
 }
 
+FMeshUVChannelInfo ACataclysmOpenGround::DensityOf(const FMeshDescription& Shape, const FName& Slot)
+{
+	FMeshUVChannelInfo Density(0.0f);
+	const FStaticMeshConstAttributes Attributes(Shape);
+	const TVertexAttributesConstRef<FVector3f> Positions = Attributes.GetVertexPositions();
+	const TVertexInstanceAttributesConstRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+	const TPolygonGroupAttributesConstRef<FName> Slots = Attributes.GetPolygonGroupMaterialSlotNames();
+	const int32 Channels = FMath::Min<int32>(UVs.GetNumChannels(), UE_ARRAY_COUNT(Density.LocalUVDensities));
+	for (int32 Channel = 0; Channel < Channels; ++Channel)
+	{
+		double Surface = 0.0;
+		double Picture = 0.0;
+		for (const FTriangleID Triangle : Shape.Triangles().GetElementIDs())
+		{
+			if (Slots[Shape.GetTrianglePolygonGroup(Triangle)] != Slot)
+			{
+				continue;
+			}
+			const TArrayView<const FVertexInstanceID> Corners = Shape.GetTriangleVertexInstances(Triangle);
+			const FVector3f At = Positions[Shape.GetVertexInstanceVertex(Corners[0])];
+			const FVector2f On = UVs.Get(Corners[0], Channel);
+			const double InThePicture = FMath::Abs(FVector2f::CrossProduct(UVs.Get(Corners[1], Channel) - On, UVs.Get(Corners[2], Channel) - On));
+			// A TRIANGLE THAT SHOWS ONE POINT OF THE PICTURE says nothing of how large the picture lies on it.
+			if (InThePicture > UE_SMALL_NUMBER)
+			{
+				Picture += InThePicture;
+				Surface += FVector3f::CrossProduct(Positions[Shape.GetVertexInstanceVertex(Corners[1])] - At, Positions[Shape.GetVertexInstanceVertex(Corners[2])] - At).Size();
+			}
+		}
+		Density.LocalUVDensities[Channel] = Picture > 0.0 ? static_cast<float>(FMath::Sqrt(Surface / Picture)) : 0.0f;
+	}
+	return Density;
+}
+
 UStaticMesh* ACataclysmOpenGround::BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material,
 											   UMaterialInterface* Upper)
 {
@@ -236,6 +271,11 @@ UStaticMesh* ACataclysmOpenGround::BuildModel(UObject* Owner, const FMeshDescrip
 	}
 	// NO SECOND COPY OF ITS TRIANGLES FOR RAY TRACING, which the project does not draw with.
 	Model->bSupportRayTracing = false;
+	// A PACKAGED GAME DOES NOT WORK THIS OUT ITSELF. Without it the texture streaming stops the game for an error report, for seconds, and cannot tell how sharp a picture has to be.
+	for (FStaticMaterial& Surface : Model->GetStaticMaterials())
+	{
+		Surface.UVChannelData = DensityOf(Shape, Surface.MaterialSlotName);
+	}
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bMarkPackageDirty = false;
 	Params.bCommitMeshDescription = false;
@@ -262,13 +302,17 @@ void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
 		return;
 	}
 	const double Began = FPlatformTime::Seconds();
+	double Files = 0.0;
 	for (int32 Kind = 0; Kind < Kinds().Num(); ++Kind)
 	{
 		// ONE GREY FOR EACH KIND, a little different for each model.
 		const FCataclysmGroundPieceKind& Models = Kinds()[Kind];
 		for (int32 Form = 0; Form < Models.Forms; ++Form)
 		{
+			const double Asked = FPlatformTime::Seconds();
 			UMaterialInterface* const Finished = OwnLook(Kind, Form);
+			UStaticMesh* const Finer = OwnModel(Kind, Form);
+			Files += FPlatformTime::Seconds() - Asked;
 			UMaterialInterface* Paint = Finished ? Finished : Grey;
 			if (UMaterialInstanceDynamic* Own = Grey && !Finished ? UMaterialInstanceDynamic::Create(Grey, this) : nullptr)
 			{
@@ -276,7 +320,6 @@ void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
 				Own->SetVectorParameterValue(TEXT("Color"), FLinearColor(Shade, Shade, Shade));
 				Paint = Own;
 			}
-			UStaticMesh* const Finer = OwnModel(Kind, Form);
 			UInstancedStaticMeshComponent* Pieces = AddPieces(FName(*FString::Printf(TEXT("Piece_%d_%d"), Kind, Form)),
 															  Finer ? Finer : MakeModel(Kind, Form, Models.Squares, Paint));
 			// A FINISHED MODEL THAT IS TOLD NO LOOK keeps the ones it was imported with, one for each of its slots.
@@ -290,8 +333,8 @@ void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
 			Drawn.Add(Pieces);
 		}
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("%s: %d models made in %.0f ms, once for as long as such floors follow each other"),
-		   PlaceName(), Drawn.Num(), (FPlatformTime::Seconds() - Began) * 1000.0);
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d models made in %.0f ms, once for as long as such floors follow each other; %.0f ms of it for files"),
+		   PlaceName(), Drawn.Num(), (FPlatformTime::Seconds() - Began) * 1000.0, Files * 1000.0);
 }
 
 ACataclysmOpenGround* ACataclysmOpenGround::Raise(UWorld* World, const ACataclysmDungeonFloor& Floor,

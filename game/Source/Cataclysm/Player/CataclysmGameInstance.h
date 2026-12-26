@@ -95,6 +95,9 @@ class CATACLYSM_API UCataclysmGameInstance : public UGameInstance
 	GENERATED_BODY()
 
 public:
+	/** Asks for the files of the lava world too, so that the first lava floor finds them there and does not hold the game. */
+	virtual void Init() override;
+
 	/**
 	 * The run in progress, or null before one has been started.
 	 *
