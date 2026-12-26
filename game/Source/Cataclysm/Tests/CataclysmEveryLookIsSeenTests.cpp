@@ -106,6 +106,8 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Way, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Spent, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Greataxe_Heavy"), Recalled, TEXT("another skill, the thrown axe, has to be in the air")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Greatsword_Special"), Between, TEXT("the sword on its chain asks for it, and here that is only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Greatsword_Ultimate"), Between, TEXT("the sword on its chain asks for it, and here that is only noted")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Heavy"), LineAhead, TEXT("its shockwave is a share of the blow, and the blow of a shield alone deals nothing here")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Support"), Spent, TEXT("it is spent by the next attack while its store holds something")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Ultimate"), AllRound, TEXT("its enchantment strikes with what its user lost shortly before it ended")),

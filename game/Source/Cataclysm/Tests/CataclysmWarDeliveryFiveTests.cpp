@@ -544,8 +544,8 @@ bool FCataclysmWarDeliveryFiveWarShoutTest::RunTest(const FString&)
 		TestTrue(TEXT("A BANNER IS PLANTED"), Shout->bBannerThisUse);
 		TestEqual(TEXT("reaching 6 m"), Shout->BannerReachCm, 600.0f, 0.01f);
 		TestTrue(TEXT("where the user stood"), FVector::Dist2D(Shout->BannerAt, Origin) < 1.0f);
-		ACataclysmTelegraphMarker* Ring = Shout->BannerRing.Get();
-		TestNotNull(TEXT("ITS REACH IS DRAWN AS A RING"), Ring);
+		// AS THE COMMON RING, OR AS THE SKILL'S OWN BANNER once its files are read in (`Cataclysm.WarGreatswordLooks.` tests that one), and never both.
+		TestTrue(TEXT("ITS REACH IS DRAWN, ONCE"), Shout->BannerRing.IsValid() == Shout->BannerLooks.IsEmpty());
 		TestEqual(TEXT("THE NEAR ALLY CARRIES THE WHOLE 15% MORE ARMOUR, NOT HALF"), ArmourLaidOn(Near), 15.0f, 0.01f);
 		TestEqual(TEXT("and the ally outside the banner's 6 m nothing"), ArmourLaidOn(Far), 0.0f, 0.01f);
 
@@ -569,7 +569,7 @@ bool FCataclysmWarDeliveryFiveWarShoutTest::RunTest(const FString&)
 
 		RunUntil(World, [Shout]() { return !Shout->IsActive(); }, 11.0f);
 		TestFalse(TEXT("set-up: the shout has ended"), Shout->IsActive());
-		TestFalse(TEXT("WHEN IT ENDS THE RING IS TAKEN DOWN"), Shout->BannerRing.IsValid());
+		TestTrue(TEXT("WHEN IT ENDS THE RING IS TAKEN DOWN"), !Shout->BannerRing.IsValid() && Shout->BannerLooks.IsEmpty());
 		TestEqual(TEXT("and the ally inside carries nothing"), ArmourLaidOn(Far), 0.0f, 0.01f);
 		TestFalse(TEXT("and the user holds no line"), BuffLineOn(User, TEXT("armor")));
 	}
