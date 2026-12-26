@@ -86,6 +86,30 @@ def angle_about(axis, a, b):
     return math.degrees(math.atan2(dot(cross(a, b), axis), dot(a, b)))
 
 
+def faces(at, left, right):
+    """The degrees to the left of straight ahead that a pair of bones faces, seen from above, from -180 to 180: `clavicle` the chest, `thigh` the hips."""
+    across_it = less(at[left][0], at[right][0])
+    return math.degrees(math.atan2(-across_it[1], across_it[0]))
+
+
+#: As far as the chest may turn over legs that run on, in degrees. WHAT IS MORE THE ROOT TAKES, and `ABP_Player` turns the running legs with the root.
+MOST_AT_THE_WAIST = 75.0
+
+
+def the_root_takes(chest, spins=0.0):
+    """How far the root is turned to the left for a chest that faces so far to the left in a body that has turned so far on the spot."""
+    over = (chest - spins + 180.0) % 360.0 - 180.0
+    return spins + math.copysign(max(abs(over) - MOST_AT_THE_WAIST, 0.0), over)
+
+
+def root_of_a_bought_clip(at):
+    """How far to the left the root of a clip from a pack is turned. No key says that its body turns, so the hips are asked: up to 30 degrees they only sway,
+    from 90 on the root goes with them."""
+    hips = faces(at, "thigh_l", "thigh_r")
+    goes = math.copysign(min(max(abs(hips) - 30.0, 0.0) * 1.5, abs(hips)), hips)
+    return the_root_takes(faces(at, "clavicle_l", "clavicle_r"), goes)
+
+
 def between(keys, name, second):
     """One figure of the key poses at a moment, eased in and out from key to key. A key that does not name it is passed over.
 
@@ -218,6 +242,11 @@ def pose(base, parents, keys, second, blade):
         for bone, (place, rotation) in body.at.items():
             if bone != "root":
                 body.at[bone] = (turned(whole, place), after(whole, rotation))
+    # THE ROOT SAYS HOW FAR THE BODY HAS TURNED, for a player who runs meanwhile: the legs are the run's then, and only the root tells them.
+    # Standing nothing is seen of it, because every other bone stays where it is.
+    if "root" in body.at and "clavicle_l" in body.at:
+        place, rotation = body.at["root"]
+        body.at["root"] = (place, after(turn(TO_THE_LEFT, the_root_takes(faces(body.at, "clavicle_l", "clavicle_r"), key("spins"))), rotation))
     # AND MOVED OFF THE SPOT after that, for one that is not the user and stands beside them.
     if any("stands" in one for one in keys):
         beside = key("stands")

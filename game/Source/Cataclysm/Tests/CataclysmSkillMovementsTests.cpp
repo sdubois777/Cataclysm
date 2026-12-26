@@ -19,6 +19,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
@@ -408,6 +410,84 @@ bool FCataclysmSkillMovementsMirrorTest::RunTest(const FString&)
 	const FVector OtherTurned(-OtherOfRight.X, OtherOfRight.Y, OtherOfRight.Z);
 	TestTrue(*FString::Printf(TEXT("and so is the hand that does not strike: %.1f cm off"), FVector::Dist(OtherTurned, OtherOfLeft)),
 			 FVector::Dist(OtherTurned, OtherOfLeft) < 3.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillMovementsWaistTest,
+	"Cataclysm.SkillMovements.ARunningBodyIsNeverTwistedAtTheWaist",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The owner, 2026-12-25: "your character twists 360 degrees at the waist". Every row is played in the player's own graph while the player runs. */
+bool FCataclysmSkillMovementsWaistTest::RunTest(const FString&)
+{
+	constexpr float MostDegrees = 100.0f;
+	constexpr float StepSeconds = 1.0f / 30.0f;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>();
+	USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
+	UAnimInstance* Body = Mesh ? Mesh->GetAnimInstance() : nullptr;
+	UCharacterMovementComponent* Moves = Player ? Player->GetCharacterMovement() : nullptr;
+	const FStructProperty* Pushes = FindFProperty<FStructProperty>(UCharacterMovementComponent::StaticClass(), TEXT("Acceleration"));
+	const FBoolProperty* Runs = Body ? FindFProperty<FBoolProperty>(Body->GetClass(), TEXT("ShouldMove")) : nullptr;
+	if (!TestTrue(TEXT("set-up: the player's body and its graph"), Moves && Pushes && Runs))
+	{
+		return false;
+	}
+	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	const auto Step = [&]()
+	{
+		Moves->Velocity = Player->GetActorForwardVector() * 600.0;
+		*Pushes->ContainerPtrToValuePtr<FVector>(Moves) = Player->GetActorForwardVector() * 1500.0;
+		Mesh->TickAnimation(StepSeconds, /*bNeedsValidRootMotion=*/false);
+		Mesh->RefreshBoneTransforms();
+	};
+	const auto Faces = [Mesh](const TCHAR* Left, const TCHAR* Right)
+	{
+		const FVector Across = Mesh->GetSocketTransform(Left, RTS_Component).GetLocation() - Mesh->GetSocketTransform(Right, RTS_Component).GetLocation();
+		return FMath::RadiansToDegrees(FMath::Atan2(-Across.Y, Across.X));
+	};
+	int32 Missing = 0;
+	TSet<FString> Seen;
+	for (const FCataclysmSkillMovement& Row : FCataclysmSkillMovements::Table())
+	{
+		bool bBefore = false;
+		Seen.Add(FString::Printf(TEXT("%s %.3f %.3f"), Row.Path, Row.From, Row.Until), &bBefore);
+		UAnimSequence* Clip = bBefore ? nullptr : FCataclysmSkillMovements::ClipAt(Row.Path);
+		Missing += !bBefore && !Clip ? 1 : 0;
+		if (!Clip)
+		{
+			continue;
+		}
+		Body->StopAllMontages(0.0f);
+		for (int32 Warm = 0; Warm < 12; ++Warm)
+		{
+			Step();
+		}
+		TestTrue(TEXT("set-up: the graph says that the player runs"), Runs->GetPropertyValue_InContainer(Body));
+		const float Until = Row.Until > 0.0f ? Row.Until : Clip->GetPlayLength();
+		Body->PlaySlotAnimationAsDynamicMontage(Clip, ACataclysmPlayerCharacter::AttackSlotName, 0.1f, 0.2f, 1.0f, 1, -1.0f, Row.From);
+		double Most = 0.0;
+		float MostAt = 0.0f;
+		for (float At = Row.From; At < Until; At += StepSeconds)
+		{
+			Step();
+			const double Twist = FMath::Abs(FRotator::NormalizeAxis(Faces(TEXT("clavicle_l"), TEXT("clavicle_r")) - Faces(TEXT("thigh_l"), TEXT("thigh_r"))));
+			if (Twist > Most)
+			{
+				Most = Twist;
+				MostAt = At + StepSeconds;
+			}
+		}
+		const FString Name = FPaths::GetBaseFilename(Row.Path);
+		AddInfo(FString::Printf(TEXT("WAIST| %s | %s | %.0f | %.2f"), Row.SkillRow, *Name, Most, MostAt));
+		TestTrue(*FString::Printf(TEXT("%s, %s: %.0f degrees between hips and chest at %.2f s, at most %.0f"), Row.SkillRow, *Name, Most, MostAt, MostDegrees),
+				 Most <= MostDegrees);
+	}
+	if (Missing > 0)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("%d clips made from hero packs are not here"), Missing));
+	}
 	return true;
 }
 

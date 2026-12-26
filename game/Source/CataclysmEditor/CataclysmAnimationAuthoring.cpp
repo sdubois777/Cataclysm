@@ -186,6 +186,26 @@ FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint*
 		Graph, X + 300, Y + 450,
 		[](UK2Node_VariableGet* Node) { Node->VariableReference.SetSelfMember(WalksVariable); });
 
+	// THE RUNNING LEGS TURN WITH THE CLIP. Its root says how far the whole body has turned (`tools/own_movements.py`, `the_root_takes`), so the walk is laid
+	// under that root and everything below keeps the walk's own bend. Before, a full turn of a running player was made at the waist alone.
+	UAnimGraphNode_LayeredBoneBlend* const TurnedWalk = Add<UAnimGraphNode_LayeredBoneBlend>(
+		Graph, X + 450, Y + 250,
+		[](UAnimGraphNode_LayeredBoneBlend* Node)
+		{
+			const auto Filter = [Node](const TCHAR* Bone, int32 Depth)
+			{
+				FBranchFilter One;
+				One.BoneName = Bone;
+				One.BlendDepth = Depth;
+				Node->Node.LayerSetup[0].BranchFilters.Add(One);
+			};
+			Filter(TEXT("root"), 0);
+			// -1 LEAVES A BRANCH OUT. These three hang from the root and carry all that walks.
+			Filter(TEXT("pelvis"), -1);
+			Filter(TEXT("ik_foot_root"), -1);
+			Filter(TEXT("ik_hand_root"), -1);
+		});
+
 	// THE UPPER BODY: always the clip's.
 	UAnimGraphNode_LayeredBoneBlend* const Layer = Add<UAnimGraphNode_LayeredBoneBlend>(
 		Graph, X + 900, Y,
@@ -224,7 +244,9 @@ FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint*
 		{Use(WalkKept, -1, 2), SlotIn},
 		{Clip, PosePin(ClipKept, EGPD_Input)},
 		{Use(ClipKept, 1, 0), Legs->FindPin(TEXT("A"))},
-		{Use(WalkKept, 1, 1), Legs->FindPin(TEXT("B"))},
+		{Use(WalkKept, 1, 1), TurnedWalk->FindPin(TEXT("BasePose"))},
+		{Use(ClipKept, 1, 4), TurnedWalk->FindPin(TEXT("BlendPoses_0"))},
+		{PosePin(TurnedWalk, EGPD_Output), Legs->FindPin(TEXT("B"))},
 		{Walks->FindPin(WalksVariable), Legs->FindPin(TEXT("bAlphaBoolEnabled"))},
 		{PosePin(Legs, EGPD_Output), Layer->FindPin(TEXT("BasePose"))},
 		{Use(ClipKept, 2, 2), Layer->FindPin(TEXT("BlendPoses_0"))},

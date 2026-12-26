@@ -239,3 +239,26 @@ def test_one_turn_of_the_spin_takes_half_a_second_and_the_next_begins_where_it_w
     for clip, second in ((begin, begin["strike"] + 0.5), (turn, 0.5)):
         there, here = own.pose(base, parents, clip["keys"], second, BLADE), own.pose(base, parents, turn["keys"], 0.0, BLADE)
         assert own.size(own.less(there["hand_r"][0], here["hand_r"][0])) < 3.0
+
+
+def test_a_running_body_turns_as_one_and_not_at_the_waist():
+    """The owner, 2026-12-25: "your character twists 360 degrees at the waist". Running legs turn with the root, so the chest is held against the root."""
+    base, parents = body()
+    shoulders = {"clavicle_l": ((3.0, 0.0, 145.0), "spine_05"), "clavicle_r": ((-3.0, 0.0, 145.0), "spine_05")}
+    for bone, (place, parent) in shoulders.items():
+        if bone not in base:
+            base[bone], parents[bone] = (place, (0.0, 0.0, 0.0, 1.0)), parent
+    for name, clip in CLIPS.items():
+        was = None
+        for frame in range(round(clip["seconds"] * 60) + 1):
+            at = own.pose(base, parents, clip["keys"], frame / 60, BLADE)
+            ahead = own.turned(at["root"][1], (0.0, 1.0, 0.0))
+            chest = own.less(at["clavicle_l"][0], at["clavicle_r"][0])
+            chest = own.unit((-chest[1], chest[0], 0.0))
+            apart = math.degrees(math.acos(max(-1.0, min(1.0, own.dot(ahead, chest)))))
+            assert apart <= own.MOST_AT_THE_WAIST + 0.5, f"{name}, picture {frame}: the chest is {apart:.0f} degrees round from the legs"
+            if was:
+                moved = [math.degrees(math.acos(max(-1.0, min(1.0, own.dot(one, two))))) for one, two in zip(was, (ahead, chest), strict=True)]
+                spun = abs(own.between(clip["keys"], "spins", frame / 60) - own.between(clip["keys"], "spins", (frame - 1) / 60))
+                assert moved[0] <= max(moved[1], spun) + 0.5, f"{name}, picture {frame}: the legs jump {moved[0]:.0f} degrees round"
+            was = (ahead, chest)
