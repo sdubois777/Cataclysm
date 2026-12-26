@@ -86,14 +86,19 @@ def test_the_pieces_of_a_blow_are_dark_and_no_two_alike():
 
 
 def test_every_general_effect_is_drawn_before_the_warnings_on_the_floor():
-    """Seen in the pictures of 2026-12-24: a crack lay over a red warning. Each place in the game that starts one says it, before it starts it."""
+    """Seen in the pictures of 2026-12-24: a crack lay over a red warning. Each place in the game that starts one says it, before it starts it.
+
+    Ground that hurts lies lower than the others since 2026-12-25, when the owner saw it over a skill's own effect."""
     folder = ROOT / "game/Source/Cataclysm/AbilitySystem"
+    lower = re.search(r"BurningGround = DrawnBeforeWarnings - (\d+);", (folder / "CataclysmEnemyVisuals.h").read_text(encoding="utf-8"))
+    assert lower and int(lower[1]) > 0, "ground that hurts lies below every other effect"
     for name, places in {"Impact": 1, "Ground": 2, "Strike": 1, "Cast": 1, "Projectile": 1}.items():
         text = (folder / f"Cataclysm{name}Effect.cpp").read_text(encoding="utf-8")
         starts = re.split(r"UNiagaraFunctionLibrary::SpawnSystem\w+\(", text)[1:]
         assert len(starts) == places, name
+        at = "BurningGround" if name == "Ground" else "DrawnBeforeWarnings"
         for start in starts:
-            assert "SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);" in start.split("Component->Activate(")[0], name
+            assert f"SetTranslucentSortPriority(FCataclysmEnemyVisuals::{at});" in start.split("Component->Activate(")[0], name
 
 
 def test_an_area_shows_how_far_it_reached_within_a_quarter_of_a_second():
