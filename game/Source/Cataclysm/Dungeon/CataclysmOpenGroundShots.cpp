@@ -270,7 +270,7 @@ namespace CataclysmOpenGroundShots
 					const int32 There = Land.IndexOf(At.X, At.Y);
 					// NOT THE BANKS of a river, which are closed too: a lake is what lies far from every bank.
 					const bool bFarFromBanks = Land.Height[There] < -Land.BelowCm - 70.0f;
-					Open += Land.Stream[There];
+					Open += Land.Stream[There] > 0.5f ? 1.0f : 0.0f;
 					Closed += bFarFromBanks && Land.Stream[There] < 0.1f ? 1.0f : 0.0f;
 				}
 			}

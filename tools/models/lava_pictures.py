@@ -154,7 +154,7 @@ def zigzag(rng, along, knots, far):
 
 def skin(size=SIZE):
     """THE SKIN OF A LAVA LAKE, after photographs of real ones: large closed plates of grey crust, and between them a few thin cracks that run side by side in sharp
-    zigzags, at uneven distances, some of which end. NOT CELLS: a net of round pieces is what the owner turned down (2026-12-25). Fine grooves stand at right angles to
+    zigzags, at uneven distances, and are joined by others. NOT CELLS: a net of round pieces is what the owner turned down (2026-12-25). Fine grooves stand at right angles to
     each crack, and pale and dark bands repeat its zigzag. Two pictures, as `slabs` makes them.
     """
     rng = np.random.default_rng(2811)
@@ -173,15 +173,15 @@ def skin(size=SIZE):
 
     def widths(row, most):
         """How wide a crack is along its way: thin, here and there wider, and shut for a part of it."""
-        waves = np.interp(line, np.linspace(0, 1, 15), np.append(k := rng.uniform(0, 1, 14), k[0]))
-        return (np.where(waves < 0.20, 60 * (waves - 0.22), 1.6 + most * np.clip(waves - 0.25, 0, 1) ** 1.5)).astype(np.float32)[row]
+        waves = np.interp(line, np.linspace(0, 1, 13), np.append(k := rng.permutation(np.linspace(0, 1, 12)), k[0]))
+        return (np.where(waves < 0.07, 40 * (waves - 0.09), 1.3 + most * np.clip(waves - 0.12, 0, 1) ** 1.7)).astype(np.float32)[row]
 
     row, column = np.floor(v * size).astype(int), np.floor(u * size).astype(int)
     starts = np.array((0.02, 0.17, 0.42, 0.58, 0.83)) * DRIFT_CM
-    ways = [start + zigzag(rng, line, 7, 62) + zigzag(rng, line, 25, 17) + zigzag(rng, line, 92, 4.5) for start in starts]
+    ways = [start + zigzag(rng, line, 7, 62) + zigzag(rng, line, 25, 17) + zigzag(rng, line, 80, 6) + zigzag(rng, line, 230, 2.6) for start in starts]
     for k, way in enumerate(ways):
         away = (x - way[row] + DRIFT_CM / 2) % DRIFT_CM - DRIFT_CM / 2
-        crack(away * 0.80, line, widths(row, 13), False)
+        crack(away * 0.80, line, widths(row, 13.5), False)
         after = ways[(k + 1) % len(ways)] + (DRIFT_CM if k == len(ways) - 1 else 0)
         inside = (x - way[row]) % DRIFT_CM
         long = (after - way)[row]
@@ -189,11 +189,11 @@ def skin(size=SIZE):
         share = np.clip(inside / long, 0, 1)
         bands = np.interp(share * 9 + 13 * k, np.arange(140), rng.uniform(0, 1, 140))
         band = np.where(own, bands, band)
-        # ONE OR TWO SHORT ONES go across from this crack to the next.
-        for start in rng.uniform(0.05, 0.95, 2 if k % 2 else 1) * DRIFT_CM:
-            other = start + zigzag(rng, line, 9, 40) + zigzag(rng, line, 33, 13) + zigzag(rng, line, 97, 4)
+        # TWO go across from this crack to the next.
+        for start in (rng.uniform(0, 0.4) + np.arange(2) * 0.5) * DRIFT_CM:
+            other = start + zigzag(rng, line, 9, 40) + zigzag(rng, line, 33, 13) + zigzag(rng, line, 97, 5) + zigzag(rng, line, 240, 2.4)
             off = (y - other[column] + DRIFT_CM / 2) % DRIFT_CM - DRIFT_CM / 2
-            crack(np.where(own, off * 0.80, 9999.0), line, widths(column, 7), True)
+            crack(np.where(own, off * 0.80, 9999.0), line, widths(column, 9), True)
     edge = gap - wide + 0.8 * noise(u, v, 190, 190, 2812)
     fine, lumps, wider = rough_noise(u, v, 90, 2813, 4), rough_noise(u, v, 21, 2814, 3), rough_noise(u, v, 6, 2815, 3)
     # GROOVES at right angles to the crack beside them: long along one side of the picture, close together along the other.
@@ -209,6 +209,19 @@ def skin(size=SIZE):
     tone = np.clip(0.42 + 0.46 * (band - 0.5) + 0.20 * wider + 0.12 * lumps + 0.14 * fine + 0.12 * turned * (0.4 + near) - 0.14 * folds, 0, 1)
     inside = np.where(edge > 0, np.maximum(edge, 0.4), edge)
     return np.stack((np.clip(0.25 + seen(inside) / 80, 0, 1), seen(tone), seen(light)), -1), np.stack([seen(faces[..., k]) for k in range(3)], -1)
+
+
+def melt(size=1024):
+    """THE OPEN STREAM of a river, after a photograph of one. It runs along the picture's width: the material turns it to the river. First how bright the melt is, in long
+    fine streaks; then the grey pieces of skin that drift on it, lengthwise (above a half is a piece, and the slope is even); then thin darker skin and grain."""
+    u, v = grid(size)
+    bent = v + 0.012 * noise(u, v, 5, 5, 2831)
+    lines = noise(u, bent, 3, 48, 2832) + 0.7 * noise(u, bent, 6, 110, 2833) + 0.5 * noise(u, bent, 14, 230, 2834)
+    broad = noise(u, bent, 2, 9, 2835) + 0.5 * noise(u, bent, 5, 19, 2836)
+    bright = np.clip(0.52 + 0.20 * lines + 0.30 * broad, 0, 1)
+    torn = noise(u, v, 7, 15, 2837) + 0.30 * noise(u, v, 19, 44, 2838) + 0.12 * noise(u, v, 60, 100, 2839) + 0.05 * noise(u, v, 170, 170, 2840)
+    grain = np.clip(0.5 + 0.30 * noise(u, bent, 34, 170, 2841) + 0.28 * noise(u, bent, 12, 60, 2842) + 0.12 * noise(u, v, 240, 240, 2843), 0, 1)
+    return np.stack((bright, np.clip(0.5 + (torn - 0.56) * 0.9, 0, 1), grain), -1)
 
 
 def slabs(size=SIZE):
@@ -355,9 +368,11 @@ def main():
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     size = next((int(k) for k in rest if k.isdigit()), SIZE)
-    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "skin", "fields"]
+    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "skin", "melt", "fields"]
     if "fields" in kinds:
         save(folder / "lava_fields.png", fields())
+    if "melt" in kinds:
+        save(folder / "lava_melt.png", melt())
     for name, made in (("slabs", slabs), ("skin", skin)):
         if name in kinds:
             for one, picture in zip((name, f"{name}_normal"), made(size), strict=True):

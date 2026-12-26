@@ -68,7 +68,7 @@ struct CATACLYSM_API FCataclysmIslandTerrain
 	/** Centimetres a second. */
 	TArray<FVector2f> Run;
 
-	/** How far the crust is open over a river's middle, 0 to 1. Nothing at its banks, on pools and on lakes: those carry crust. */
+	/** How near a river's middle each place is, 0 to 1: the lava is open there. Nothing at its banks, on pools and on lakes: those carry crust. */
 	TArray<float> Stream;
 
 private:

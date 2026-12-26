@@ -541,9 +541,13 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 	constexpr float ClosesM = 5.5f;
 	const TArray<float> ToLake = Grid.Far([&](int32 Index) { return Under[Index] > LakeM; });
 	const TArray<float> ToRiver = Grid.Far([&](int32 Index) { return Stream[Index] > 0.0f && Under[Index] > 0.8f && ToLake[Index] > LakeM + 0.4f; });
+	// HOW NEAR ITS MIDDLE, whatever its width: the farthest from a bank within 4 m is a whole.
+	TArray<float> Half = Under;
+	Grid.Gather(Half, 8, [](float A, float B) { return FMath::Max(A, B); });
+	Grid.Level(Half, 3);
 	ParallelFor(Many, [&](int32 Index)
 	{
-		Stream[Index] *= Soft(0.8f, 1.9f, Under[Index]) * (1.0f - Soft(0.3f, ClosesM, ToRiver[Index]));
+		Stream[Index] *= FMath::Clamp(Under[Index] / FMath::Max(Half[Index], 1.0f), 0.0f, 1.0f) * (1.0f - Soft(0.3f, ClosesM, ToRiver[Index]));
 		if (!IsLava(Index))
 		{
 			Run[Index] = FVector2f::ZeroVector;
