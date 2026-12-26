@@ -526,6 +526,10 @@ HUSK_LIES = {"pelvis": (0.0, -36.0, -82.0), "hips_lean": 86.0, "lean": 90.0, "no
 HUSK_LEFT = {"pelvis": (9.0, -6.0, -14.0), "hips_side": -6.0, "chest_side": 13.0, "claw_l": (14.0, 22.0, -46.0), "claw_r": (0.0, 26.0, -47.0)}
 HUSK_RIGHT = {"pelvis": (-9.0, -4.0, -15.0), "hips_side": 6.0, "chest_side": -13.0, "claw_l": (0.0, 22.0, -48.0), "claw_r": (-17.0, 28.0, -43.0)}
 
+#: The Effigy: upright for once, the chest thrown out, both arms held open to the sides, the skull back. THE FINGERS OF THE RIGHT HAND ARE SHUT round the crossbow.
+EFFIGY = {"pelvis": (0.0, -7.0, -12.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": 3.0, "nod": -26.0, "head_side": 14.0, "head_turn": 0.0, "claw_l": (46.0, 12.0, 14.0), "claw_r": (-47.0, 12.0, 12.0),
+          "elbow_l": (0.3, -0.5, -0.8), "elbow_r": (-0.3, -0.5, -0.8), "palm_l": (0.0, 1.0, 0.2), "palm_r": (0.0, 0.6, -0.8), "wrist_l": -18.0, "wrist_r": 0.0, "closed_l": 6.0, "closed_r": 70.0}
+
 HUSK_LURCHES = {
     "steps": (190.0, 130.0), "stands": (0.15, 0.2), "ahead": 0.47, "narrower": 0.0, "lifts": (8.0, 12.0), "swings_out": (10.0, 4.0), "rolls": 9.0,
     "heel": 40.0, "gives": (1.0, 6.0), "shakes": (6.0, 16.0), "twists": (12.0, 16.0), "carried": ("claw_l", "claw_r", "elbow_l", "elbow_r"),
@@ -757,6 +761,24 @@ CLIPS = {
         {"at": 0.11, "chest_turn": -14.0, "lean": 34.0, "chest_side": -26.0, "head_turn": -20.0, "nod": -22.0, "head_side": -20.0, "shrug_l": 6.0, "shrug_r": -14.0},
         {"at": 0.12, "claw_l": (-2.0, 34.0, -38.0), "claw_r": (-26.0, 22.0, -42.0)},
         {"at": 8 / 30, **HUSK},
+    ]},
+    # THE EFFIGY (the Crossbow's Special skill) IS THIS BODY TOO: a dried corpse that stands on one spot with its arms open and offers itself to the blows.
+    "AS_Husk_Offers": {"body": "Husk", "seconds": 2.4, "strike": None, "loops": True, "keys": [
+        {"at": 0.0, **HUSK, **EFFIGY},
+        {"at": 0.7, "pelvis": (4.0, -7.0, -11.0), "chest_side": 5.0, "lean": 2.0, "nod": -30.0, "claw_l": (47.0, 14.0, 8.0), "claw_r": (-46.0, 10.0, 18.0)},
+        {"at": 1.2, "head_side": 14.0, "head_turn": -14.0},
+        {"at": 1.3, "head_side": -10.0, "head_turn": 12.0, "nod": -22.0},
+        {"at": 1.8, "pelvis": (-4.0, -6.0, -12.0), "chest_side": -6.0, "lean": 5.0, "claw_l": (45.0, 10.0, 18.0), "claw_r": (-48.0, 14.0, 7.0)},
+        {"at": 2.4, **HUSK, **EFFIGY},
+    ]},
+    # AND WITH AN ENCHANTMENT IT SHOOTS: the right arm comes up stiff, once, and falls open again.
+    "AS_Husk_Shoots": {"body": "Husk", "seconds": 0.9, "strike": 0.4, "keys": [
+        {"at": 0.0, **HUSK, **EFFIGY},
+        {"at": 0.26, "chest_turn": 24.0, "lean": 8.0, "nod": -10.0, "claw_r": (-2.0, 52.0, 6.0), "elbow_r": (-0.6, -0.2, -0.8), "palm_r": (1.0, 0.0, 0.0), "wrist_r": 0.0, "closed_r": 70.0},
+        {"at": 0.4, "chest_turn": 25.0, "lean": 8.0, "claw_r": (-2.0, 52.5, 6.0)},
+        {"at": 0.48, "chest_turn": 12.0, "lean": -4.0, "claw_r": (-8.0, 46.0, 22.0), "head_side": -6.0},
+        {"at": 0.62, "chest_turn": 16.0, "claw_r": (-14.0, 46.0, 14.0), "elbow_r": (-0.6, -0.2, -0.8), "palm_r": (1.0, 0.0, 0.0), "wrist_r": 0.0, "closed_r": 70.0},
+        {"at": 0.9, **HUSK, **EFFIGY},
     ]},
     # /THE HUSK
     # THE MAGE

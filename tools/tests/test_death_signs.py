@@ -44,7 +44,8 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
         ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half"),
         ("Stalks", "hemlock_fist"), ("Print", "handprint"), ("Vial", "vial"), ("Lash", "lash"), ("Grasp", "grip_hand"), ("Collar", "collar"), ("Tow", "chain"),
-        ("Noose", "rope"), ("Great_Hook", "hook"), ("Splinter", "splinter_3"), ("Wing", "burial_cloth"), ("Rag", "burial_cloth"), ("Spill", "burial_cloth")]
+        ("Noose", "rope"), ("Great_Hook", "hook"), ("Splinter", "splinter_3"), ("Wing", "burial_cloth"), ("Rag", "burial_cloth"), ("Spill", "burial_cloth"),
+        ("Reach", "reach"), ("Reaper", "reaper"), ("Nail", "nail"), ("Candle", "candle_1"), ("Frost", "burial_cloth"), ("Steed", "horse"), ("Crow", "crow")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -54,9 +55,9 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         if name in ("Bones", "Linen"):
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith", "Wing", "Rag", "Spill"))
+        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith", "Wing", "Rag", "Spill", "Frost"))
         # A SHADOW, EARTH, DUST, ROT AND JUICE have no picture of their own on the cloth's flat sheet.
-        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth", "Wing", "Rag", "Spill") else "DRY") in SCRIPT
+        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth", "Wing", "Rag", "Spill", "Frost") else "PALE_BONE_SKIN" if skin == "PUSHED_SKIN" else "DRY") in SCRIPT
     assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
 
 
@@ -84,8 +85,9 @@ def test_the_models_of_later_sets_wear_their_own_pictures_and_their_pieces_are_c
     brought = tables("import_death_models", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock(), generate_death_signs=signs)
     # EVERY MODEL THAT IS BROUGHT IN is one sign's or stands beside one, and just those signs wear the new pictures.
     whose = {model: name for name, (model, *_) in signs.SIGNS.items()} | {model: name for model, name in signs.OTHERS.values()}
-    assert {whose[f"SM_Death_{name}"] for name in brought.NAMES} == set(signs.WEARS)
-    assert {model for model, name in whose.items() if name in signs.WEARS} == {f"SM_Death_{name}" for name in brought.NAMES}
+    # THE HORSE OF BONES wears the pictures of the first things.
+    assert {whose[f"SM_Death_{name}"] for name in brought.NAMES} == {*signs.WEARS, "Steed"}
+    assert {model for model, name in whose.items() if name in signs.WEARS or name == "Steed"} == {f"SM_Death_{name}" for name in brought.NAMES}
     assert set(brought.SETS) == set(signs.WEARS.values()) == set(signs.THIRD) - {signs.PICTURES}
     # THE THIRD PICTURE'S ORDER is changed in the one line that reads it, which every skin of theirs has.
     for name in signs.WEARS:
@@ -167,7 +169,7 @@ def test_what_stays_and_what_ends_by_itself():
     assert lasts == {"NS_Death_Poison", "NS_Death_Blood", "NS_Death_Grave", "NS_Death_Grave_Beside", "NS_Death_Wake", "NS_Death_Mouth",
                      "NS_Death_Pall", "NS_Death_Device_Holds", "NS_Death_Mist", "NS_Death_Sheds", "NS_Death_Splinter", "NS_Death_Gnaws", "NS_Death_Wisp",
                      "NS_Death_Flakes", "NS_Death_Flare", "NS_Death_Sung_Bone", "NS_Death_Cold_Strip", "NS_Death_Dust_Ball", "NS_Death_Marrow",
-                     "NS_Death_Wraith", "NS_Death_Mouth_Edge", "NS_Death_Line", "NS_Death_Whirls", "NS_Death_Follows"}
+                     "NS_Death_Wraith", "NS_Death_Mouth_Edge", "NS_Death_Line", "NS_Death_Whirls", "NS_Death_Follows", "NS_Death_Lance_Dust", "NS_Death_Runs_Off", "NS_Death_Bolt_Tail"}
     assert not set(DEATH.SYSTEMS) & set(EFFECTS.SYSTEMS)
 
 
@@ -181,7 +183,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert re.findall(r"Meshes/SM_Death_(\w+)\.", files) == re.findall(r"Materials/M_Death_(\w+)\.", files) == signs
     # EVERY OTHER MODEL OF A SIGN stands under that sign, on both sides.
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
-    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 17
+    assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 23
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
         assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.

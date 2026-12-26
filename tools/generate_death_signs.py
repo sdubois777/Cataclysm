@@ -24,6 +24,7 @@ NOTHING FADES AS A WHOLE. A bone sinks back, joint after joint; linen lets go of
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 
@@ -39,11 +40,12 @@ MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
 #: THE TWELVE MODELS OF 2026-12-24 wear two sets of pictures of their own. Their third picture says it in another order: red is shade, green is roughness, blue is
 #: cover in the second set and metal, which is not read, in the first. AND THEIR SECOND ROW STANDS UPRIGHT IN THE FILE: the importer turns every row over, which the
 #: older models were written for and these were not.
-ARMS, REACHES, GRASPS = "T_Death_Arms_", "T_Death_Reach_", "T_Death_Grips_"
-THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover", GRASPS: "shade_rough_cover"}
+ARMS, REACHES, GRASPS, FARS = "T_Death_Arms_", "T_Death_Reach_", "T_Death_Grips_", "T_Death_Far_"
+THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover", GRASPS: "shade_rough_cover", FARS: "shade_rough_cover"}
 WEARS = {"Toll": ARMS, "Stone": ARMS, "Slab": ARMS, "Slab_Broken": ARMS, "Ridge": ARMS,
          "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES,
-         "Stalks": GRASPS, "Print": GRASPS, "Vial": GRASPS, "Lash": GRASPS, "Grasp": GRASPS, "Collar": GRASPS}
+         "Stalks": GRASPS, "Print": GRASPS, "Vial": GRASPS, "Lash": GRASPS, "Grasp": GRASPS, "Collar": GRASPS,
+         "Reach": FARS, "Reaper": FARS, "Nail": FARS, "Candle": FARS, "Crow": REACHES}
 UPRIGHT = """
 Piece.y = 1 - Piece.y;
 """
@@ -702,8 +704,177 @@ Bent = normalize(lerp(Its, normalize(float3(-1, 0.6 * q.y, 0.25)), Lies));
 Told = float4(See, t, Lies, Gone);
 return To - P;
 """
+#: THE SPEAR'S AND THE CROSSBOW'S (2026-12-25). A SPEARHEAD ON OLD VERTEBRAE, along X from the end of the shaft it comes out of. `Shape` is how far it reaches and how many
+#: hundredths of its thickness it has. One vertebra after another pushes it forward, and they slide back the same way as it is closed: what is not out yet is not drawn.
+PUSHES = AGE + """
+float u = saturate(Piece.x), Long = max(Shape.x, 1), Large = Shape.y / 100, Goes = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float s = saturate(t / 0.42), Out = s < 1 ? 1 - pow(1 - s, 2) + 0.05 * sin(s * 3.14159) : 1;
+Out *= 1 - smoothstep(0.0, 0.75, Goes);
+float Lies = Long * (u - 1 + Out), Fresh = exp(-9 * max(t - 0.42 * u, 0)) + 0.7 * smoothstep(0.0, 0.2, Goes);
+float3 To = float3(Lies + (P.x - 300 * u) * Large, P.yz * Large);
+// THEY RATTLE as they slot into each other, and lie still after that; a spine this long sags a little.
+To.yz += Fresh * 2.2 * sin(Now * float2(71, 89) + u * 40);
+To += normalize(Fall) * 9 * pow(saturate(Lies / Long), 2);
+Bent = N;
+Told = float4(See, t, Lies < 0 ? 1 : 0, 0);
+return To - P;
+"""
+#: A CURVED BLADE OF BONE at the end of a dry spine, that mows once from +Y to -Y. `Shape` is how far its point reaches, how many hundredths of its thickness it has, and half the
+#: angle it goes through, below nought from -Y to +Y. The spine is the piece 0 and as long as the reach needs, the blade is the piece 1 and folds out about the spine's end.
+SCYTHES = AGE + """
+const float Spine = 480, Whole = 700;
+float u = saturate(Piece.x), Blade = Piece.y >= 1 ? 1 : 0, Large = Shape.y / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Runs = abs(Shape.z) > 2 ? 0.30 : 0.17;
+float Swept = saturate((t + 0.03) / Runs), Hauls = smoothstep(Runs + 0.08, Runs + 0.36, t), Way = Shape.z < 0 ? -1 : 1;
+float Ends = max(Shape.x - (Whole - Spine) * Large, 60) * (1 - 0.72 * Hauls);
+float Turn = Shape.z * (1 - 2 * Swept) - Way * 0.10 * sin(saturate((t - Runs) / 0.3) * 3.14159);
+// FOLDED BACK along the spine at its first moment, and again as it is drawn in.
+float Folds = Way * (2.7 * pow(1 - saturate((t + 0.02) / 0.08), 2) + 2.7 * Hauls);
+float3 Own = Blade ? float3(P.x - Spine, P.y * Way, P.z) * Large : float3((P.x - Spine * u) * Large, P.yz * Large), Its = Blade ? float3(N.x, N.y * Way, N.z) : N;
+if (Blade)
+{
+    float2x2 Opens = float2x2(cos(Folds), -sin(Folds), sin(Folds), cos(Folds));
+    Own.xy = mul(Opens, Own.xy);
+    Its.xy = mul(Opens, Its.xy);
+}
+float Lies = Blade ? Ends : Ends * u, v = Lies / max(Shape.x, 1), Lags = Way * 0.10 * v * sin(Swept * 3.14159);
+Turn += Lags;
+float2x2 Turns = float2x2(cos(Turn), -sin(Turn), sin(Turn), cos(Turn));
+float3 To = Own + float3(Lies, 0, 0);
+To.xy = mul(Turns, To.xy);
+Its.xy = mul(Turns, Its.xy);
+// IT MOWS: its far end goes at the height of the knees.
+To.z -= 52 * saturate((Lies + (Blade ? Own.x : 0)) / max(Shape.x, 1)) * (1 - Hauls);
+To += normalize(Fall) * 490 * pow(Gone * ClosingSeconds, 2) * 0.35;
+Bent = Its;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
+#: DRIVEN IN ALONG X, its point ahead: it comes from `Shape.x` away in three pictures, shudders, and stays. `Shape.y` is how many hundredths of its size it has. AS IT IS CLOSED it
+#: tips over and falls down; `Shape.z` says how far it may fall. A bolt that flies is the same with nothing to come from.
+DRIVEN = AGE + """
+float Large = Shape.y / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Comes = 1 - saturate(t / 0.05), In = max(t - 0.05, 0);
+float Shakes = Shape.x > 0 ? 0.10 * exp(-9 * In) * sin(In * 95) : 0, Over = Gone * Gone * (1.3 + frac(Seed * 0.37)), A = Shakes + Over;
+float2x2 Tips = float2x2(cos(A), -sin(A), sin(A), cos(A));
+// A BOLT THAT FLIES (`Shape.z` below zero) is twice as thick as it is made, or nobody sees it.
+float Flies = Shape.z < -0.5 ? 1 : 0;
+float3 To = P * Large * float3(1, 1 + Flies, 1 + Flies), Its = N;
+To.xz = mul(Tips, To.xz);
+Its.xz = mul(Tips, Its.xz);
+To.x -= Shape.x * Comes * Comes + 22 * Gone;
+To += normalize(Fall) * min(980 * pow(Gone * ClosingSeconds, 2), max(Shape.z, 0));
+Bent = Its;
+Told = float4(See, t, Flies, smoothstep(0.80, 1.0, Gone));
+return To - P;
+"""
+#: A PALE GRAVE CANDLE. Its flame is the piece 1. THE GAME SAYS HOW MANY ARE OUT in `Out.x`, counted by the candles' own numbers, and when the last went in `Out.y`: that flame ducks
+#: and is gone at once. One that burns leans and flickers for itself. `Shape.y` is how many hundredths of its size it has.
+CANDLES = AGE + """
+float Large = Shape.y / 100, Flame = Piece.y >= 1 ? 1 : 0, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Up = 1 - pow(1 - saturate(t / 0.16), 3);
+float Dark = Seed < Out.x - 1.5 ? 1 : Seed < Out.x - 0.5 ? saturate((Now - Out.y) / 0.07) : 0;
+// 25 TO 36 cm TALL, 7 cm THICK AND UPRIGHT: short, bent ones looked like small brass bells (2026-12-26). No two have the same height or have run down alike.
+float h = Flame ? saturate(Piece.x) : 0, High = P.z - 8.5 * h, Up30 = saturate(High / 30), Short = 0.80 + 0.26 * frac(Seed * 0.618034), Ang = atan2(P.y, P.x);
+float3 Own = float3(P.xy * (Flame ? 1.15 : 1 + 0.07 * sin(Ang * 2 + Seed * 1.9 + High * 0.16) + 0.05 * sin(Ang * 3 - Seed * 4.1 - High * 0.31)), High * Short + 8.5 * h);
+Own.xy += Up30 * Up30 * 0.6 * float2(sin(Seed * 5.3), cos(Seed * 3.7));
+float3 To = Own * Large;
+if (Flame)
+{
+    float Burns = Up * (1 - Dark) * (1 - Gone);
+    float Licks = 0.92 + 0.08 * sin(Now * 17 + Seed * 4.7) + 0.05 * sin(Now * 41 + Seed * 9.1);
+    float3 Wick = float3(Up30 * Up30 * 0.6 * float2(sin(Seed * 5.3), cos(Seed * 3.7)), High * Short) * Large;
+    To = lerp(Wick, To, float3(Burns, Burns, Burns * Licks));
+    To.xy += h * h * 1.2 * Large * (float2(sin(Now * 7 + Seed * 3.1), cos(Now * 5 + Seed * 5.3)) + 2.5 * Dark);
+}
+To.z -= Shape.x * (1 - Up + Gone * Gone);
+Bent = N;
+Told = float4(See, t, Flame ? 1 - Dark : -1, Gone);
+return To - P;
+"""
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
+
+
+def table(name: str, rows) -> str:
+    """Numbers of a model maker's for the shader, in one row."""
+    flat = [number for row in rows for number in row]
+    return f"static const float {name}[{len(flat)}] = {{{', '.join(format(float(number), 'g') for number in flat)}}};\n"
+
+
+def turns_of(thing: str) -> dict:
+    return json.loads((pathlib.Path(__file__).resolve().parent / "models" / f"death_{thing}_turns.json").read_text(encoding="utf-8"))
+
+
+STEED, CROW = turns_of("horse"), turns_of("crow")
+STEED_GROUPS = sorted(STEED["groups"].values(), key=lambda one: one["group"])
+#: A HORSE OF BONES WITHOUT A SKELETON: every bone knows the up to three points it turns about (`Piece`, `Second` and `Third`, x and z in cm), its group (green) and how many of the
+#: three it turns about (red); the angles at 16 moments of one stride are the maker's (`tools/models/death_horse_turns.json`). THE STRIDE GOES BY THE WAY and not by the time, so no hoof
+#: glides: `Shape.z` is how fast it goes, in cm a second, and `Shape.y` how many hundredths of its size it has. `Shape.x` is 0 for one that somebody rides; else it runs so far by itself, with
+#: its place in the middle of that way. It climbs out of the floor, and falls apart into its bones as it ends.
+STEEDS = UPRIGHT + AGE.replace("0.45", "0.70") + table("Turns", [one[joint] for one in STEED_GROUPS for joint in "ABC"]) + table("Highs", [STEED["trunk"]["height"]]) + table(
+    "Pitches", [STEED["trunk"]["pitch"]]) + f"const float Stride = {STEED['stride_length_cm']};\nconst float2 Pivot = float2({STEED['trunk']['pivot'][0]}, {STEED['trunk']['pivot'][1]});" + """
+float Large = Shape.y / 100, Ends = saturate((ClosingSeconds - Left) / ClosingSeconds) * ClosingSeconds, Way = Shape.z * (t - Ends);
+float Phase = frac(Way / (Stride * Large)) * 16, f = frac(Phase);
+int i = (int)floor(Phase) % 16, k = (i + 1) % 16, Group = (int)round(Paint.g * 255 / 36);
+float2 Points[3] = {Piece, float2(Second.x, 1 - Second.y), float2(Third.x, 1 - Third.y)};
+float3 To = P, Its = N;
+[loop] for (int j = 2; j >= 0; --j)
+{
+    if (Group > 0 && Paint.r * 3 > j + 0.5)
+    {
+        int At = (Group - 1) * 48 + j * 16;
+        float a = radians(lerp(Turns[At + i], Turns[At + k], f));
+        float2x2 By = float2x2(cos(a), -sin(a), sin(a), cos(a));
+        To.xz = mul(By, To.xz - Points[j]) + Points[j];
+        Its.xz = mul(By, Its.xz);
+    }
+}
+float Nods = radians(lerp(Pitches[i], Pitches[k], f));
+float2x2 All = float2x2(cos(Nods), -sin(Nods), sin(Nods), cos(Nods));
+To.xz = mul(All, To.xz - Pivot) + Pivot;
+Its.xz = mul(All, Its.xz);
+To.z += lerp(Highs[i], Highs[k], f);
+To *= Large;
+To.x += Shape.x > 0 ? Way - Shape.x * 0.5 : 0;
+// OUT OF THE FLOOR, head and all, before the rider is in the saddle.
+To.z -= 180 * Large * pow(1 - saturate(t / 0.15), 2);
+// EACH BONE LETS GO AT ITS OWN MOMENT and lies where it fell, to one side or the other.
+float Own = Paint.b, Falls = max(Ends - 0.16 * Own, 0), Aside = frac(Own * 7.3) - 0.5;
+To += float3(Shape.z * 0.35 * (1 - exp(-3 * Falls)) / 3, Aside * 190 * Falls, 0);
+To.z = Falls > 0 ? max(To.z - 560 * Falls * Falls, min(To.z, 2 + 5 * frac(Own * 3.1) + 0.12 * max(P.z - Points[0].y, 0))) : To.z;
+Bent = Its;
+Told = float4(See, t, 0, smoothstep(0.75, 1.0, Ends / ClosingSeconds));
+return To - P;
+"""
+#: A CARRION CROW. THE GAME CARRIES IT and says in `Flies` how far its beat is, from 0 to 1, how much of it is gliding, and how far its wings are folded. Red is the half of the wing nearer
+#: to the body and the farther one; `Piece` is the shoulder's y and z, `Second` the wrist's, and `Third` the x of both. Measured in the file's axes, where y is to the left.
+CROWS = AGE + table("Beats", [[CROW["beat"][key][phase] for key in ("shoulder_up", "wrist_up", "shoulder_back", "wrist_back")] for phase in range(CROW["phases"])]) + "".join(
+    f"const float4 {name} = float4({', '.join(str(CROW[of][key]) for key in ('shoulder_up', 'wrist_up', 'shoulder_back', 'wrist_back'))});\n" for name, of in (("Glides", "gliding"), ("Folds", "folded"))) + """
+float Phase = frac(Flies.x) * 12, f = frac(Phase), Side = Piece.x < 0 ? -1 : 1;
+int i = (int)floor(Phase) % 12 * 4, k = (int)(floor(Phase) + 1) % 12 * 4;
+float4 A = lerp(float4(Beats[i], Beats[i + 1], Beats[i + 2], Beats[i + 3]), float4(Beats[k], Beats[k + 1], Beats[k + 2], Beats[k + 3]), f);
+A = radians(lerp(lerp(A, Glides, saturate(Flies.y)), Folds, saturate(Flies.z)));
+float3 To = P * float3(1, -1, 1), Its = N * float3(1, -1, 1), Joints[2] = {float3(Third.x, Piece.x, Piece.y), float3(1 - Third.y, Second.x, 1 - Second.y)};
+float2 Up = A.xy, Back = A.zw;
+[loop] for (int j = 1; j >= 0; --j)
+{
+    if (Paint.r > 0.25 + 0.5 * j)
+    {
+        float b = Back[j], u = Up[j];
+        float3 q = (To - Joints[j]) * float3(1, Side, 1), n = Its * float3(1, Side, 1);
+        q.xy = float2(q.x * cos(b) - q.y * sin(b), q.y * cos(b) + q.x * sin(b));
+        n.xy = float2(n.x * cos(b) - n.y * sin(b), n.y * cos(b) + n.x * sin(b));
+        q.yz = float2(q.y * cos(u) - q.z * sin(u), q.z * cos(u) + q.y * sin(u));
+        n.yz = float2(n.y * cos(u) - n.z * sin(u), n.z * cos(u) + n.y * sin(u));
+        To = Joints[j] + q * float3(1, Side, 1);
+        Its = n * float3(1, Side, 1);
+    }
+}
+To.y = -To.y;
+Bent = Its * float3(1, -1, 1);
+// WHERE ON THE HEAD a point is: the skin draws the beak and the eyes by it.
+Told = float4(See, t, Paint.r > 0.25 ? -100 : P.x, P.z);
+return To - P;
+"""
+
 DRY = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
@@ -902,6 +1073,8 @@ Cover *= Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
+#: THE HORSE: its picture is one even colour, so its hollows are darkened twice, or ribs and skull are flat from the game's camera.
+STEED_SKIN = DRY + "Skins *= Of.g;" + SPLINTER_SKIN.removeprefix(DRY)
 #: DUST THAT IS A BLADE: brightest and closed along its front, torn behind, and the floor half seen through it towards the body.
 WING_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
@@ -966,6 +1139,101 @@ Skin = normalize(abs(Area) * Nn - sign(Area) * ((Highs.y - Highs.x) * Ax + (High
 Glow = Skins * Lift;
 return Skins;
 """
+#: THE SPEAR'S OLD VERTEBRAE AND BLADE: dry bone that is seen against the floor, and of a spine that slides out only what is out.
+PUSHED_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Cover *= Told.z > 0.001 ? 0 : 1;\nCover *= Grain")
+#: A CROW IS BLACK and clearly darker than any floor. Only its beak (`beak` in `tools/models/death_crow.py`) and its small eyes are pale.
+CROW_SKIN = DRY + """
+float Beak = smoothstep(23.6, 24.6, Told.z), Eye = 1 - smoothstep(0.9, 1.3, length(Told.zw - float2(20.3, 3.4)));
+Skins = dot(Skins, float3(0.21, 0.72, 0.07)) * lerp(0.10, 0.32, smoothstep(0.45, 0.75, Grain)) + 0.0015;
+Skins = lerp(lerp(Skins, float3(0.200, 0.188, 0.155), Beak), float3(0.40, 0.44, 0.45), Eye);
+Glow = Skins * Lift;
+return Skins;
+"""
+#: BLACK IRON rubbed grey on its edges, and grey old wood: a nail, a bolt and two coffin boards.
+NAIL_SKIN = DRY + """
+float Edges = smoothstep(0.70, 0.97, Of.g) * smoothstep(0.25, 0.60, Grain);
+Skins = lerp(Skins * 1.25, lerp(Skins, dot(Skins, float3(0.33, 0.34, 0.33)), 0.5) * 3.2 + 0.045, Edges);
+// A BOLT IN FLIGHT IS BLACK, its edges hardly lighter: with the worn edges of a nail it was grey in the sun (2026-12-26).
+if (Told.z > 0.5) Skins = lerp(float3(0.012, 0.012, 0.014), float3(0.050, 0.050, 0.053), 0.6 * Edges);
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: DIRTY YELLOW-GREY WAX, and a small flame of pale ice blue, its foot nearly dark.
+CANDLE_SKIN = DRY + """
+float Own = Told.z > -0.5 ? 1 : 0;
+// OLD WAX, pale yellow-grey and NOT GOLD: only its brightness is the picture's. A little dirt in its runs.
+Skins = Own ? float3(0.02, 0.025, 0.03) : dot(Skins, float3(0.21, 0.72, 0.07)) * float3(1.02, 0.95, 0.76) * lerp(0.62, 1.05, smoothstep(0.35, 0.62, Grain));
+Cover *= Own && Told.z < 0.02 ? 0 : Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(1.4, 4.5, Of.g) * Told.z : Skins * Lift;
+return Skins;
+"""
+#: DIRTY FROST: feathers of it from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them and through them, as in `FROST` of `generate_hurting_floor.py`. It shoots out at once and crumbles
+#: as it is closed. `Told` is as `EARTH` tells it.
+FROST_SKIN = """
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.02), Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
+float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
+float Opens = 1 - pow(1 - saturate(Told.y / 0.16), 2), Soft = 1.5 * max(length(Right), length(Below));
+float3 Skins = 0, Highs = 0;
+Cover = 0;
+[unroll] for (int Step = 2; Step >= 0; --Step)
+{
+    float2 q = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0));
+    // IN METRES, or a long seam's frost would be coarser than a short one's.
+    float2 At = (Kind > 0.5 ? float2(q.x / Narrow, q.y) * 0.6 : q * 3.6) + Own * float2(3.7, 6.1);
+    float A = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 2.6)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 2.6) * 1.31 + 0.37))).r - 1.24)), B = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 0.74 + 0.3)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 0.74 + 0.3) * 1.31 + 0.37))).r - 1.24));
+    float Fine = Noise.Sample(NoiseSampler, At / 0.31).r, Grain = Noise.Sample(NoiseSampler, At / 0.12 + 0.17).r;
+    float Feathers = 0.5 * Fine + 0.35 * Grain + 0.3 * (1 - abs(2 * B - 1.2)), Rime, Crack;
+    if (Kind > 0.5)
+    {
+        // THE STONE CRACKS FIRST, thin and jagged, a hair of a branch at some corners; along both its sides frost, 10 to 15 cm wide (a sixth to a quarter of half the width) and broken up.
+        float x = q.x / Narrow, Saw = abs(frac(x * 0.31 + Own * 0.23) * 2 - 1) - 0.5, Small = abs(frac(x * 0.83 + Own * 0.41) * 2 - 1) - 0.5;
+        float Line = 0.62 * Saw + 0.26 * Small + (B - 0.62) * 0.35 + (Grain - 0.62) * 0.05, Off = abs(q.y - Line), From = frac(x * 0.62 + Own * 0.17);
+        float There = (q.x * 0.5 + 0.5 < Opens * 1.02 ? 1 : 0) * smoothstep(1.0, 0.93, abs(q.x)), Half = 0.045 * (0.45 + 0.9 * A);
+        float Branch = From > 0.62 ? 1 : abs(Off - 0.55 * From);
+        Crack = max(1 - smoothstep(0.6 * Half, Half, Off), 0.8 * (1 - smoothstep(0.012, 0.024, Branch))) * There;
+        float Wide = 0.17 + 0.09 * saturate((A - 0.45) * 3), Beside = saturate((Off - Half) / Wide);
+        Rime = smoothstep(0.50, 0.70, Feathers - 0.20 * Beside) * smoothstep(1.0, 0.80, Beside + (Grain - 0.62) * 0.5) * smoothstep(0.47, 0.56, 0.5 * A + 0.5 * B) * There;
+    }
+    else
+    {
+        // FEATHERS OF FROST 40 TO 80 cm LONG, each with its shaft and its barbs, crooked and mostly outward, with FREE FLOOR BETWEEN THEM. None
+        // crosses the true rim, and the outermost end up to 50 cm before it. One in six is missing. An even pattern looked like salt.
+        float2 Lies = q * 3.0, Cell = floor(Lies / 0.56);
+        Rime = 0;
+        Crack = 0;
+        [unroll] for (int Next = 0; Next < 9; ++Next)
+        {
+            float2 Near = Cell + float2(Next % 3 - 1, Next / 3 - 1);
+            float4 Dice = frac(sin(float4(dot(Near, float2(127.1, 311.7)), dot(Near, float2(269.5, 183.3)), dot(Near, float2(419.2, 371.9)), dot(Near, float2(75.7, 523.1))) + Own * 1.7) * 43758.5453);
+            float2 Its = (Near + 0.5 + (Dice.xy - 0.5) * 0.42) * 0.56, Way;
+            float Long = lerp(0.40, 0.80, Dice.z), Reaches = length(Its) + 0.5 * Long;
+            sincos(atan2(Its.y, Its.x) + (Dice.w - 0.5) * 2.1, Way.y, Way.x);
+            float u = dot(Lies - Its, Way) / Long + 0.5, v = dot(Lies - Its, float2(-Way.y, Way.x)) - (Dice.x - 0.5) * 1.2 * Long * (u - 0.5) * (u - 0.5) + (Fine - 0.62) * 0.05;
+            float There = (Reaches < 2.97 - 0.50 * Dice.y && frac(Dice.x * 7.3 + Dice.z * 3.1) > 0.16 ? 1 : 0) * step(0, u) * step(u, saturate((Opens * 4.0 - length(Its)) / 0.9));
+            float Wide = (0.03 + 0.17 * Long) * sqrt(saturate(1 - u)) * smoothstep(0.0, 0.14, u), Barb = 1 - smoothstep(0.24, 0.44, abs(frac((u * Long - abs(v) * 0.8) / 0.055 + Dice.y) - 0.5));
+            float Shaft = 1 - smoothstep(0.007, 0.017, abs(v));
+            Rime = max(Rime, There * max(Shaft, smoothstep(Wide, 0.7 * Wide, abs(v)) * Barb * smoothstep(0.34, 0.60, 0.6 * Fine + 0.4 * Grain)));
+        }
+    }
+    float Stays = B * 1.0 > 1.25 * Gone - 0.10 ? 1 : 0;
+    Rime *= Stays;
+    Crack *= Stays;
+    Highs[Step] = 2.2 * saturate(Rime) * (0.4 + Fine) - 2.5 * Crack;
+    // DIRTY AND THIN: no black beside it but the crack itself.
+    // A SEAM'S FROST IS AS LIGHT AS THE FROST AT THE ENEMIES' FEET (`BODY`).
+    Skins = lerp((Kind > 0.5 ? float3(0.42, 0.44, 0.44) : float3(0.27, 0.285, 0.288)) * (0.55 + 0.6 * Grain), float3(0.006, 0.006, 0.006), saturate(Crack * 1.3));
+    Rough = lerp(0.85, 0.6, saturate(Rime));
+    Cover = saturate(max(0.88 * Rime, Crack));
+}
+Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), Ax = cross(Py, Nn), Bx = cross(Nn, Px);
+float Area = dot(Px, Ax);
+Skin = normalize(abs(Area) * Nn - sign(Area) * ((Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx) + Nn * 0.0000001);
+Glow = Skins * Lift;
+return Skins;
+"""
 #: A SUNKEN WOUND: black in its depth. Its own picture cuts its edge.
 PRINT_SKIN = DRY + """
 Skins *= lerp(0.25, 1, saturate(Of.g * 1.2)) * lerp(0.5, 1, Told.z);
@@ -982,7 +1250,7 @@ float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.
 float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
 float Opens = 1 - pow(1 - saturate(Told.y / 0.24), 2);
 // THE BROKEN EARTH ROUND A REAL PIT: long as a grave or round as Open Grave's, and nothing in its middle, which is most of it.
-bool Alone = Kind > 4.5 && Kind < 5.5, Long = Kind < 0.5 || (Alone && Narrow < 0.9);
+bool Alone = Kind > 4.5 && Kind < 5.5, Torn = Kind > 6.5, Long = Kind < 0.5 || Torn || (Alone && Narrow < 0.9);
 // AN EDGE IS AS SOFT AS ONE DOT IS WIDE, which `Dots` spreads over eight pictures.
 float Soft = 1.5 * max(length(Right * float2(1, Narrow)), length(Below * float2(1, Narrow)));
 float3 Skins = 0, Lit = 0, Highs = 0;
@@ -1005,8 +1273,9 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
     // HOW FAR INSIDE ITS EDGE: a grave has long straight sides, torn corners and a rim as wide at its ends as at its sides; frozen ground is round.
     float2 s = max(float2(1 - (1 - abs(q.x)) / Narrow, abs(q.y)), 0);
     s *= s;
-    float In = Long ? 1 - pow(dot(s, s), 0.25) : 1 - length(q), Bends = (A - 0.5) * 0.34 + (B - 0.5) * 0.16;
-    In += Alone ? Bends * (Long ? 0.5 : 0.22) : Bends - (1 - Opens) * 1.1 - Gone * 1.25;
+    // THE SEVENTH IS A HOLE THAT BROKE OPEN: no side of it is straight and its rim has crumbled in.
+    float In = Torn ? 1 - sqrt(s.x + s.y) + (A - 0.62) * 0.70 + (B - 0.62) * 0.50 + (C - 0.62) * 0.24 : Long ? 1 - pow(dot(s, s), 0.25) : 1 - length(q), Bends = (A - 0.5) * 0.34 + (B - 0.5) * 0.16;
+    In += Torn ? -(1 - Opens) * 1.1 - Gone * 1.25 : Alone ? Bends * (Long ? 0.5 : 0.22) : Bends - (1 - Opens) * 1.1 - Gone * 1.25;
     float High = 0;
     if (Alone)
     {
@@ -1017,7 +1286,7 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(0.6, 1.1, smoothstep(0, 0.3, Over));
         Cover = Near > 0 ? saturate(Over / (Soft * (Long ? 1 / Narrow : 3)) + 0.5) : 0;
     }
-    else if (Kind < 0.5)
+    else if (Kind < 0.5 || Torn)
     {
         // THE HOLE IS BLACK. Broken earth lies heaped round it: clods, some of them out over the hole, and crumbs on the floor.
         float D = Noise.Sample(NoiseSampler, At * 5.3 + 0.2).r, Clod = smoothstep(0.50, 0.68, D) * smoothstep(-0.26, -0.02, In);
@@ -1230,6 +1499,11 @@ Cover = 0.88 * smoothstep(1 - On * 1.25, 1.2 - On * 1.25, Grain);
 return float3(0.0045, 0.0045, 0.005) * (0.6 + 0.8 * Grain);
 """
 DULL_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER}
+#: A THROWN SPEAR IS PALE BONE while it flies, whatever it is made of in the hand. It lies on the weapon's own model, so it reads no picture of ours by that model's places.
+FLOWN = """
+float Grain = Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z * 0.35) / 19).r, Broad = Noise.Sample(NoiseSampler, float2(P.x - P.y, P.z * 0.8) / 63 + 0.4).r;
+return lerp(float3(0.200, 0.180, 0.130), float3(0.520, 0.485, 0.395), smoothstep(0.42, 0.75, 0.6 * Grain + 0.4 * Broad));
+"""
 
 SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Death_linen", HANG, LINEN_SKIN, True),
          "Cloth": ("SM_Death_burial_cloth", DRAPE, CLOTH_SKIN, True), "Knife": ("SM_Death_wraith_knife", FLY, KNIFE_SKIN, False),
@@ -1254,7 +1528,12 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Tow": ("SM_Death_chain", TOWED, TOWED_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, ROPE_SKIN, False),
          "Great_Hook": ("SM_Death_hook", BITES, OLD_BONE_SKIN, False), "Splinter": ("SM_Death_splinter_3", THROWN, SPLINTER_SKIN, False),
          "Wing": ("SM_Death_burial_cloth", WING, WING_SKIN, True), "Rag": ("SM_Death_burial_cloth", RAG, RAG_SKIN, True),
-         "Spill": ("SM_Death_burial_cloth", EARTH, SPILL_SKIN, True)}
+         "Spill": ("SM_Death_burial_cloth", EARTH, SPILL_SKIN, True),
+         # THE SPEAR'S AND THE CROSSBOW'S.
+         "Reach": ("SM_Death_reach", PUSHES, PUSHED_SKIN, False), "Reaper": ("SM_Death_reaper", SCYTHES, PUSHED_SKIN, False),
+         "Nail": ("SM_Death_nail", DRIVEN, NAIL_SKIN, False), "Candle": ("SM_Death_candle_1", CANDLES, CANDLE_SKIN, False),
+         "Frost": ("SM_Death_burial_cloth", EARTH, FROST_SKIN, True),
+         "Steed": ("SM_Death_horse", STEEDS, STEED_SKIN, False), "Crow": ("SM_Death_crow", CROWS, CROW_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
@@ -1266,12 +1545,17 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge"),
           "Stalks_Body": ("SM_Death_hemlock_out", "Stalks"), "Lash_Hooks": ("SM_Death_lash_hooks", "Lash"),
           "Tow_Rope": ("SM_Death_rope", "Tow"),
-          "Splinter_2": ("SM_Death_splinter_4", "Splinter"), "Splinter_3": ("SM_Death_splinter_5", "Splinter"), "Splinter_4": ("SM_Death_splinter_6", "Splinter")}
+          "Splinter_2": ("SM_Death_splinter_4", "Splinter"), "Splinter_3": ("SM_Death_splinter_5", "Splinter"), "Splinter_4": ("SM_Death_splinter_6", "Splinter"),
+          "Rib": ("SM_Death_rib", "Coffin"), "Nail_Board": ("SM_Death_nail_board", "Nail"), "Nail_Board_2": ("SM_Death_nail_board_2", "Nail"),
+          "Nail_Bolt": ("SM_Death_nail_bolt", "Nail"), "Candle_2": ("SM_Death_candle_2", "Candle"), "Candle_3": ("SM_Death_candle_3", "Candle")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
 TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)},
-        "Collar": {"Tow": (0.0, 0.0, 0.0)}, "Tow": {"Tow": (300.0, 0.0, 0.0)}}
+        "Collar": {"Tow": (0.0, 0.0, 0.0)}, "Tow": {"Tow": (300.0, 0.0, 0.0)},
+        "Candle": {"Out": (0.0, NEVER, 0.0)}, "Crow": {"Flies": (0.0, 0.0, 0.0)}}
 #: Those whose moves read the corners' own colours.
-PAINTED = ("Shade",)
+PAINTED = ("Shade", "Steed", "Crow")
+#: AND THOSE WITH TURNING POINTS, which have four rows of picture places.
+TURNED = ("Steed", "Crow")
 #: What a soul and a pale edge are told, and what they are when nobody tells them.
 SOUL_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Bottom": 0.0, "Tall": 180.0, "World": 180.0}
 EDGE_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Hand": 0.0, "Ends": 60.0, "Half": 3.0}
@@ -1329,7 +1613,8 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
         "Fall": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.0, 0.0, -1.0, 0.0)), False),
         "East": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), False),
         "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)} | {key: direction(g, key, value) for key, value in TOLD.get(name, {}).items()}
-        | ({"Paint": g.node(unreal.MaterialExpressionVertexColor)} if name in PAINTED else {}),
+        | ({"Paint": g.node(unreal.MaterialExpressionVertexColor)} if name in PAINTED else {})
+        | ({key: g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=row) for key, row in (("Second", 2), ("Third", 3))} if name in TURNED else {}),
         THREE, (("Bent", THREE), ("Told", FOUR)))
     look = code(g, skin, {
         "N": carried(g, turned(g, (its, "Bent"), True)), "Told": carried(g, (its, "Told")), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
@@ -1450,6 +1735,21 @@ def dull(noise) -> None:
     fx.save(made)
 
 
+def flown(noise) -> None:
+    replace(f"{fx.MATERIALS}/M_Death_Flown")
+    made = fx.create("M_Death_Flown", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    g = fx.Graph(made)
+    look = code(g, FLOWN, {
+        "P": carried(g, g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
+                               local_origin=unreal.LocalPositionOrigin.INSTANCE)), "Noise": picture(g, noise, "MASKS")}, THREE, ())
+    # WITH ONE OUTPUT ONLY it has no name: "return" is there only beside others.
+    g.out(look, unreal.MaterialProperty.MP_BASE_COLOR)
+    g.out(g.number(0.85), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.number(0.15), unreal.MaterialProperty.MP_SPECULAR)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def pall(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Pall")
     made = fx.create("M_Death_Pall", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
@@ -1481,8 +1781,10 @@ def dress(name: str, model: str, look) -> None:
     # A SCRIPT RUN HAS NO INSTANCE of this subsystem (Unreal 5.9); the class's own object answers as well.
     meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
     rows = meshes.get_num_uv_channels(shape, 0)
-    if rows != 2:
-        fx.stop(f"{model} has {rows} rows of picture places and not 2, so its pieces would not come apart")
+    # THOSE THAT ARE TURNED IN THEIR MATERIALS hold two rows more: where each corner turns, and with what.
+    wanted = 4 if name in TURNED else 2
+    if rows != wanted:
+        fx.stop(f"{model} has {rows} rows of picture places and not {wanted}, so its pieces would not come apart")
     for part in range(len(shape.static_materials)):
         shape.set_material(part, look)
     # THE MATERIAL MOVES ITS CORNERS FAR OUT of the model's own box, and what is outside of that is not drawn at the edge of the screen.
@@ -1506,6 +1808,7 @@ def build() -> None:
     soul(noise)
     edge(noise)
     dull(noise)
+    flown(noise)
     pall(noise)
     unreal.log(f"Built {len(SIGNS)} of Death's signs, the rime and rot of a body, a soul that hangs out of one, and a blade's pale edge.")
 

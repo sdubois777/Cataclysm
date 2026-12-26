@@ -139,6 +139,13 @@ namespace CataclysmDeathGripsFile
 	}
 }
 
+FCataclysmModelHold FCataclysmDeathGrips::OnTheSkin(const AActor& Enemy, const FVector& Out, FVector& At)
+{
+	const CataclysmDeathGripsFile::FOnTheSkin Skin = CataclysmDeathGripsFile::SkinToward(Enemy, Out);
+	At = Skin.At;
+	return Skin.Holds;
+}
+
 ACataclysmModelLook* FCataclysmDeathGrips::StalksRoundTheFist(const AActor& User, const ACharacter& Body, bool bLeft)
 {
 	using namespace CataclysmDeathGripsFile;

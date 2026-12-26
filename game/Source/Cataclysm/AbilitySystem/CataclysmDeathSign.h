@@ -94,6 +94,21 @@ enum class ECataclysmDeathSign : uint8
 	Rag,
 	/** Juice of nightshade in ragged tongues on the floor. It dries black. */
 	Spill,
+	// THE SPEAR'S AND THE CROSSBOW'S, placed by `FCataclysmDeathFar`.
+	/** A spearhead on old vertebrae, which push it forward one after another. */
+	Reach,
+	/** A curved blade of old bone, longer than a man. */
+	Reaper,
+	/** A long iron nail that stays in a body; two broken coffin boards it pins; and the black iron bolt of the crossbow. */
+	Nail,
+	/** A burnt down pale grave candle. Three, of different heights. */
+	Candle,
+	/** Dirty frost on the floor in crooked streaks: from a point outward, or one jagged seam. */
+	Frost,
+	/** A horse of old bones that gallops. */
+	Steed,
+	/** A black, ragged carrion crow. NOT SHOWN BY `Show`: it flies, and `FCataclysmDeathFlock` carries it. */
+	Crow,
 	Count
 };
 
@@ -213,6 +228,8 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static const TCHAR* const SoulMaterial;
 	static const TCHAR* const EdgeMaterial;
 	static const TCHAR* const DullMaterial;
+	/** Pale bone on a spear that flies, on the weapon's own model. */
+	static const TCHAR* const FlownMaterial;
 	/** A banner's pole and bar, on the game's own spear. */
 	static const TCHAR* const PoleMaterial;
 	/** The floor without colour, a decal. */

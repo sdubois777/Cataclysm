@@ -83,6 +83,7 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("Death_Greataxe_Support"), Rupture, TEXT("the slow lasts 8 seconds, longer than a use here is watched")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Greatsword_Special"), Crossed, TEXT("a shade that passes through enemies has to walk, and nobody here walks")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Greatsword_Ultimate"), Crossed, TEXT("a guard that charges has to walk, and nobody here walks")),
+		CATACLYSM_NOT_REACHED(TEXT("Death_Spear_Support"), Rupture, TEXT("the slow lasts longer than a use here is watched")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Wand_Support"), TornFree, TEXT("the wisps have to be held before a second use lets them go")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Wand_Ultimate"), Rupture, TEXT("the slow lasts longer than a use here is watched")),
 		CATACLYSM_NOT_REACHED(TEXT("Death_Whip_Support"), ThrownInto, TEXT("the thrown enemy has to be stopped by a wall")),
@@ -116,7 +117,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::Fed;
+	constexpr EMoment LastMoment = EMoment::Nailed;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, AgainstAWall, OutOfATrap, OutOfAGadget };
 
@@ -277,9 +278,17 @@ namespace CataclysmEveryLookIsSeenTest
 				// THE STORE IS SPENT ON THE NEXT ATTACK.
 				if (IsValid(First))
 				{
+					// A CRITICAL STRIKE where the buff waits for one (Carrion Crows).
+					TOptional<CataclysmTestWorld::FScopedCritRoll> Critical;
+					if (Buff->Params.bStrikesOnCritical)
+					{
+						Critical.Emplace(0.0f);
+						LeaveItHealth(First, 100000.0f);
+					}
 					First->SetActorLocation(Stage.Player->GetActorLocation() + FVector(1.2f * M, 0.0f, 0.0f));
 					UCataclysmBasicAttack::Swing(Stage.System, First);
 					Run(0.8f);
+					Critical.Reset();
 					Stage.Uses(Stage.Learn(TEXT("War_Sword_Heavy")), First->GetActorLocation());
 				}
 				if (IsValid(Enemies[1]))
@@ -367,7 +376,8 @@ namespace CataclysmEveryLookIsSeenTest
 	}
 
 	/** By the player: once, then a second press of the same key, then a blow each way for what waits for one. */
-	bool UseByThePlayer(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen, FName Enchantment = NAME_None)
+	bool UseByThePlayer(const FString& Weapon, const FString& Type, FName Row, EUse Use, FSeen& Seen, FName Enchantment = NAME_None,
+						const TCHAR* Stat = nullptr, float Value = 0.0f)
 	{
 		const bool bBasic = Row.ToString().EndsWith(TEXT("_Basic"));
 		FCataclysmWeaponSkill Known;
@@ -377,6 +387,11 @@ namespace CataclysmEveryLookIsSeenTest
 		if (!bKnown || !Scene.Stage.System)
 		{
 			return false;
+		}
+		if (Stat)
+		{
+			const TArray<TPair<const TCHAR*, float>> Worn = {TPair<const TCHAR*, float>(Stat, Value)};
+			Scene.Stage.Wears(Worn);
 		}
 		bool bUsed = false;
 		if (bBasic)
@@ -554,6 +569,16 @@ namespace CataclysmEveryLookIsSeenTest
 						ShowNothingNew.Add(Enchantment.ToString());
 					}
 					Seen.Append(WithIt);
+				}
+			}
+			// A BLOW WIDENED BY A ROW THAT NAMES NO SKILL: "Your heavy attack hits all enemies in a 180 degree arc", and a full circle for every melee arc.
+			for (const TTuple<EMoment, const TCHAR*, float>& Wide : {MakeTuple(EMoment::HalfRound, UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 180.0f),
+																	 MakeTuple(EMoment::AllRound, UCataclysmStrikeSkill::MeleeArcFullCircleStat, 1.0f)})
+			{
+				const TPair<FName, EMoment> Look(Row, Wide.Get<0>());
+				if (Due.Contains(Look) && !Seen.Contains(Look) && Skills.Contains(Row) && Skills[Row].Shape == ECataclysmSkillShape::Strike)
+				{
+					UseByThePlayer(Weapon, Type, Row, EUse::OnEnemies, Seen, NAME_None, Wide.Get<1>(), Wide.Get<2>());
 				}
 			}
 			if (Parts.Last() == TEXT("Heavy") && DeviceKills < 3)

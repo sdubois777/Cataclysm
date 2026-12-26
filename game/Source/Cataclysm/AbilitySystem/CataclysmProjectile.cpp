@@ -306,6 +306,15 @@ void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransfo
 	PlaceholderBody->SetRelativeTransform(Relative);
 }
 
+void ACataclysmProjectile::FliesHandleFirst()
+{
+	bFliesHandleFirst = true;
+	if (PlaceholderBody)
+	{
+		PlaceholderBody->SetRelativeTransform(PlaceholderBody->GetRelativeTransform() * FTransform(FQuat(FVector::UpVector, UE_PI)));
+	}
+}
+
 void ACataclysmProjectile::SpinsAsThrown(float TurnsPerSecond)
 {
 	SpinTurnsPerSecond = FMath::Max(0.0f, TurnsPerSecond);
@@ -1771,8 +1780,14 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
 					// damage. Counted against the record the use's projectiles share, or this shot's own when it was
 					// handed none. Nothing for a row stating no `HitFervour`, which is every other.
-					Firing->PayHitFervourFor(Firer, HitFervourStatedInItsUse.IsValid() ? *HitFervourStatedInItsUse
-																					  : HitFervourStatedByThisShot);
+					float& Stated = HitFervourStatedInItsUse.IsValid() ? *HitFervourStatedInItsUse : HitFervourStatedByThisShot;
+					const float StatedBefore = Stated;
+					Firing->PayHitFervourFor(Firer, Stated);
+					if (Firer && Stated > StatedBefore)
+					{
+						// SEEN FROM EACH THAT PAID, whether the user has room for more or not.
+						Firing->DrawItsOwnEffects(ECataclysmVisualMoment::PaysFervour, Target->GetActorLocation(), Firer->GetActorLocation(), Target);
+					}
 
 					// AND THE FIRING SLOT'S MANA ON HIT, TO THE FIRER, AT THE FIRST LANDING OF THE USE. Issue #2722,
 					// approved by the coordinating session on 2026-11-19: "The basic attack returns 6 mana each time it
