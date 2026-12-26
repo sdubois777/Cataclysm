@@ -42,7 +42,9 @@ THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_
 #: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow. THE SECOND
 #: NUMBER lifts its upright faces, which no sun reaches: what stands in shade is to be seen, at 45 of 255 or more.
 LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock", "clinker": "M_Lava_Rubble", "statue": "MI_Lava_Statue"}
-STONES = {"MI_Lava_Stone": (0.14, 3.6), "MI_Lava_Wall": (0.30, 1.6), "MI_Lava_Rock": (0.15, 2.4)}
+STONES = {"MI_Lava_Stone": (0.11, 2.6), "MI_Lava_Wall": (0.30, 1.6), "MI_Lava_Rock": (0.11, 1.0)}
+#: The columns of basalt stand in the sun with their upright sides, so they get less of the painted light.
+DARKER = {"MI_Lava_Rock": 0.25}
 #: The fallen statue lies in the lava: the crags' stone, and its foot is lit from below as the rocks beside it. The lava's crust is at 22 of 255.
 IN_THE_LAVA = {"MI_Lava_Statue": (0.31, 2.0)}
 WOOD_BRIGHT = 0.35
@@ -50,7 +52,7 @@ WOOD_BRIGHT = 0.35
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 1.0, 0.29, 0.21
 #: How much light each part of the ground gives back. The sun is warm, so all of it is a little blue. Measured in the game against the photographs: rock 62 to 80 of
 #: 255, ash 82 to 100, broken lava 30 to 45.
-GROUND_PARTS = {"ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0260", "COOL": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
+GROUND_PARTS = {"ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
                 #: How much ash lies: a third of the walked ground. And which of a picture's smaller copies stands for 40 cm of ground.
                 "LEVEL": "-0.09", "SOFT": "5.5"}
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
@@ -119,8 +121,8 @@ Tilt = lerp(Tilt, 0.9 * (Facing.Sample(FacingSampler, At / 1100).rg * 2 - 1), Ne
 
 // BROKEN LAVA where nobody walks. It runs out in single lumps, at an uneven distance from the walked ground, whose own edge has corners.
 float3 Block = Rubble.Sample(RubbleSampler, At / 800).rgb;
-float Outside = Away.y + 170 * (Noise.Sample(NoiseSampler, At / 700).r - 0.62);
-float Wild = smoothstep(0, 0.10, Block.r - 0.75 + Outside / 110) * smoothstep(60, 130, Away.x) * smoothstep(0, 25, Away.y);
+float Outside = Away.y - 30 - 210 * saturate(1.7 * (Noise.Sample(NoiseSampler, At / 560).r - 0.32)) - 35 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
+float Wild = smoothstep(0, 0.10, Block.r - 0.75 + Outside / 110) * smoothstep(60, 130, Away.x);
 float Rust = smoothstep(0.80, 0.86, Block.g) * Wild;
 Seen = lerp(Seen, CLINKER * (0.25 + 1.3 * min(Block.g, 0.65)) * Block.b, Wild);
 Tilt = lerp(Tilt, RubbleFacing.Sample(RubbleFacingSampler, At / 800).rg * 2 - 1, Wild);
@@ -132,7 +134,7 @@ Rough = lerp(0.66, 0.95, Ash);
 Open = 0.5 + 0.5 * lerp(lerp(lerp(Told.b, 1, Ash), Bank.b, New), Block.b, Wild);
 Shine = 0.12 * (1 - Ash) * (1 - Crack) * (1 - 0.6 * Wild);
 Glow = float3(0.30, 0.014, 0.003) * Hot * (1 - max(New, Wild));
-Glow += float3(0.16, 0.0075, 0.0015) * Wild * smoothstep(0.35, 0.05, Block.b) * smoothstep(330, 140, Away.x) * smoothstep(0.55, 0.80, Middle);
+Glow += float3(0.16, 0.0075, 0.0015) * Wild * smoothstep(0.20, 0.02, Block.b) * smoothstep(260, 120, Away.x) * smoothstep(0.55, 0.80, Middle);
 Glow *= Fire;
 return Seen * Bright * lerp(lerp(COOL, DARK, Wild), RED, Rust) * (0.22 + 0.78 * smoothstep(0, 24, Above));
 """
@@ -437,7 +439,7 @@ def materials() -> None:
         replace(f"{HERE}/{name}")
         one = fx.create(name, HERE, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         fx.LIBRARY.set_material_instance_parent(one, there(f"{HERE}/M_Lava_Broken"))
-        for key, value in {"Bright": bright, "Fronts": fronts, "Glow": float(name not in STONES), "Fill": FILL * (name in STONES)}.items():
+        for key, value in {"Bright": bright, "Fronts": fronts, "Glow": float(name not in STONES), "Fill": FILL * (name in STONES) * DARKER.get(name, 1.0)}.items():
             fx.LIBRARY.set_material_instance_scalar_parameter_value(one, key, value)
             if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, key) - value) > 1e-4:
                 fx.stop(f"{name}: {key} did not take {value}")

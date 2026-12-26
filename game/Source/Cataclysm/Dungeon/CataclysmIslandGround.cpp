@@ -662,16 +662,19 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	}
 	// BROKEN LAVA covers what nobody walks on, except along the lava, whose own edge stays free. A HILL stands only where no walked ground lies near
 	// it or behind it, as the camera looks: that is along +X.
-	constexpr double HeapsApartCm = 390.0;
+	constexpr double TriesApartCm = 130.0;
+	constexpr float HeapsReachM = 2.1f;
+	constexpr float SmallestHeapM = 0.95f;
+	TArray<FVector3f> Lying;
 	constexpr float HeapsWithinM = 13.0f;
 	constexpr float HillFromGroundM = 3.2f;
 	int32 Heaps = 0;
 	int32 Hills = 0;
-	for (double PlaceY = 0.5 * HeapsApartCm; PlaceY < Land->Deep * FCataclysmIslandTerrain::StepCm; PlaceY += HeapsApartCm)
+	for (double PlaceY = 0.5 * TriesApartCm; PlaceY < Land->Deep * FCataclysmIslandTerrain::StepCm; PlaceY += TriesApartCm)
 	{
-		for (double PlaceX = 0.5 * HeapsApartCm; PlaceX < Land->Wide * FCataclysmIslandTerrain::StepCm; PlaceX += HeapsApartCm)
+		for (double PlaceX = 0.5 * TriesApartCm; PlaceX < Land->Wide * FCataclysmIslandTerrain::StepCm; PlaceX += TriesApartCm)
 		{
-			const FVector2D At = Land->Corner + FVector2D(PlaceX + Stream.FRandRange(-110.0f, 110.0f), PlaceY + Stream.FRandRange(-110.0f, 110.0f));
+			const FVector2D At = Land->Corner + FVector2D(PlaceX + Stream.FRandRange(-60.0f, 60.0f), PlaceY + Stream.FRandRange(-60.0f, 60.0f));
 			const auto OutFrom = [&](const FVector2D& Where)
 			{
 				const FIntPoint Near = Land->NearestTo(Where);
@@ -680,21 +683,25 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 			const FIntPoint Near = Land->NearestTo(At);
 			const float ToLava = Land->FromLava[Land->IndexOf(Near.X, Near.Y)];
 			const float Out = OutFrom(At);
-			if (Out < 1.9f || Out > HeapsWithinM || ToLava < 2.3f || (Out > 6.0f && Stream.FRand() < 0.45f))
+			// AS WIDE AS THERE IS ROOM between the walked ground and the lava's own edge, so narrow strips have some too.
+			const float Reach = FMath::Min3(Out - 0.15f, ToLava - 0.7f, HeapsReachM);
+			const auto IsInTheWay = [&](const FVector3f& Each) { return FVector2D::Distance(FVector2D(Each.X, Each.Y), At) < 0.86 * 100.0 * (Each.Z + Reach); };
+			if (Reach < SmallestHeapM || Out > HeapsWithinM || (Out > 7.0f && Stream.FRand() < 0.8f) || Lying.ContainsByPredicate(IsInTheWay))
 			{
 				continue;
 			}
+			Lying.Add(FVector3f(FVector2f(At), Reach));
 			const bool bHill = ToLava > 3.2f && Out > HillFromGroundM && OutFrom(At + FVector2D(250.0, 0.0)) > HillFromGroundM && OutFrom(At + FVector2D(500.0, 0.0)) > HillFromGroundM
 				&& Stream.FRand() < 0.5f;
-			const int32 Form = bHill ? HillHeap : Out < 2.3f || ToLava < 2.8f ? 0 : Stream.RandRange(LandHeap, HillHeap - 1);
-			const double Larger = bHill ? Stream.FRandRange(0.8f, 1.35f) : 1.0;
+			const int32 Form = bHill ? HillHeap : Reach < 1.7f ? 0 : Stream.RandRange(LandHeap, HillHeap - 1);
+			const double Larger = bHill ? Stream.FRandRange(0.8f, 1.35f) : Reach / (Form == 0 ? 1.7 : 2.1);
 			Places.PutForm(static_cast<int32>(EPiece::Heap), Form, FVector(At, Land->HeightAt(At) - 6.0), AsItIs * Larger, FPlaces::Yaw(Stream.FRandRange(0.0f, 360.0f)));
 			++Heaps;
 			Hills += bHill ? 1 : 0;
 		}
 	}
 	// BLACK CRUMBS on the ash, close to the lava only, in some places many and in others none.
-	constexpr int32 CrumbTries = 6000;
+	constexpr int32 CrumbTries = 15000;
 	int32 Crumbs = 0;
 	for (int32 Try = 0; Try < CrumbTries && !Walked.IsEmpty(); ++Try)
 	{

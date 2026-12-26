@@ -486,10 +486,14 @@ def cracks(size=SIZE):
         half = np.maximum(widest * soft * ends, 0.9 * np.minimum(ends * 3, 1)) - 1.2 * (1 - np.minimum(ends * 3, 1))
         hot = 0.5 + 0.5 * np.sin(np.arange(long) * 0.045 + rng.uniform(0, 6))
         reach = int(45 / per) + 2
-        for n in range(0, long, 2):
+        for n in range(0, long - 1, 2):
+            to = min(n + 2, long - 1)
+            line = way[to] - way[n]
             middle = (way[n] / per).astype(int)
             row, column = np.meshgrid(np.arange(-reach, reach) + middle[1], np.arange(-reach, reach) + middle[0], indexing="ij")
-            here = np.hypot((column + 0.5) * per - way[n, 0], (row + 0.5) * per - way[n, 1]) - half[n]
+            a, b = (column + 0.5) * per - way[n, 0], (row + 0.5) * per - way[n, 1]
+            part = np.clip((a * line[0] + b * line[1]) / max(line @ line, 1e-6), 0, 1)
+            here = np.hypot(a - part * line[0], b - part * line[1]) - (half[n] * (1 - part) + half[to] * part)
             index = (row % size, column % size)
             closer = here < far[index]
             far[index], warm[index] = np.where(closer, here, far[index]), np.where(closer, hot[n], warm[index])
