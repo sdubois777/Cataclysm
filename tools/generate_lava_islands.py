@@ -96,6 +96,8 @@ return lerp(Ground, 0.0085 * (0.7 + 0.6 * Dust.b) * (0.45 + 1.1 * Slab.g) * Slab
 #: of a river: one wet red stream with long fine streaks, and torn grey pieces of skin that drift on it. The fourth part of `Runs` says how near a river's middle a
 #: place is. THE STREAM FOLLOWS THE RIVER: it is laid in tiles of 1.6 m, each turned to the way the river runs at the tile's middle, and the four next ones are blended.
 #: One way of 24, or two tiles whose rivers run a hair differently would not fit each other. It runs on for ever and never begins again.
+#: THE SKIN HARDLY MOVES: one round takes a minute, at most 3 cm a second, and each round begins at another place of the picture, so nothing repeats. At a bank
+#: and beside a stream it stands still, as real skin sticks to the bank.
 LAVA = """
 float2 Told = float2(FromX, FromY), Span = float2(SpanX, SpanY);
 float4 Here = Runs.Sample(RunsSampler, (Where.xy - Told) / Span);
@@ -123,16 +125,20 @@ float Open = smoothstep(0.5, -0.5, Skinned) * Stream;
 // THE SKIN HAS A SIDE, dark, and the camera, which looks toward +X, sees it where the skin lies beyond the melt.
 float Side = clamp(0.35 + 1.1 * ddy(Skinned) / min(ddy(Where.x), -0.02), 0.15, 1) * 17, Lip = smoothstep(0, 1, -Skinned / Side);
 
-// BENT, so that the cracks do not lie in rows over a whole floor.
-float2 Bent = 900 * float2(Wide, Noise.Sample(NoiseSampler, Where.xy / 5200 + float2(0.37, 0.61)).r);
-float Turn = Time / 6 + 1.1 * Noise.Sample(NoiseSampler, Where.xy / 3300).r;
+// BENT, so that the cracks do not lie in rows over a whole floor. By wide waves only (the noise at 8 by 8): narrow ones would pull a crack out like a flame.
+float Pixels, Lines, Levels;
+Noise.GetDimensions(0, Pixels, Lines, Levels);
+float2 Bent = 1100 * float2(Noise.SampleLevel(NoiseSampler, Where.xy / 5200, Levels - 4).r, Noise.SampleLevel(NoiseSampler, Where.xy / 5200 + float2(0.37, 0.61), Levels - 4).r);
+const float Round = 60;
+float2 Drift = Run * 3 / max(length(Run), 3) * smoothstep(30, 72, Depth) * (1 - smoothstep(0, 0.3, River)) * Round;
+float Turn = Time / Round + 1.1 * Noise.Sample(NoiseSampler, Where.xy / 3300).r;
 float3 Seen = 0; float2 Tilt = 0, Own = 0; float Best = -1000;
 [unroll] for (int Which = 0; Which < 2; ++Which)
 {
-    float Part = frac(Turn + 0.5 * Which), Share = 1 - abs(2 * Part - 1);
-    float2 At = Where.xy + Bent - Run * 6 * (Part - 0.5);
+    float Part = frac(Turn + 0.5 * Which), New = frac(floor(Turn + 0.5 * Which) * 0.618 + 0.37 * Which), Share = 1 - abs(2 * Part - 1);
+    float2 At = Where.xy + Bent - Drift * (Part - 0.5) + SlabsCm * New * float2(1, 1.37);
     float3 Slab = Slabs.Sample(SlabsSampler, At / SlabsCm).rgb;
-    float Edge = Slab.r * 80 - 21 - 2.5 * Warm - 90 * (1 - smoothstep(0.36, 0.54, Share));
+    float Edge = Slab.r * 80 - 21 - 2.5 * Warm - 90 * (1 - smoothstep(0.32, 0.56, Share));
     float Take = step(Best, Edge);
     Best = max(Best, Edge);
     Seen = lerp(Seen, Colour.Sample(ColourSampler, At / CrustCm).rgb, Take);
@@ -142,7 +148,8 @@ float3 Seen = 0; float2 Tilt = 0, Own = 0; float Best = -1000;
 float Whole = smoothstep(-1.0, 1.2, Best);
 float Hot = saturate((Flow.r - 0.30) * 1.75 * (0.60 + 0.40 * smoothstep(0, 70, Inside)) - 0.34 * smoothstep(0.55, 0.72, Flow.b));
 float3 Molten = lerp(float3(0.17, 0.0085, 0.0040), float3(0.72, 0.060, 0.0170), Hot) * lerp(0.06, 1, Lip);
-Molten += float3(0.047, 0.036, 0.032) * smoothstep(0.50, 0.80, 0.8 * Noise.Sample(NoiseSampler, Where.xy / 1300).r + 0.3 * Flow.r) * smoothstep(0.35, 0.7, Flow.b) * Lip;
+// A WEAK PALE REFLECTION OF THE SKY, painted along the streaks. The sun has no mirror on the melt: it made whole stretches of a river pale pink.
+Molten += float3(0.12, 0.080, 0.066) * smoothstep(0.50, 0.85, Flow.b) * smoothstep(0.60, 0.76, 0.7 * Noise.Sample(NoiseSampler, Where.xy / 1300).r + 0.3 * Noise.Sample(NoiseSampler, Where.xy / 420).r) * Lip;
 float Heat = Warm * (0.15 + 0.85 * smoothstep(0, 7, -Best));
 float3 Crack = lerp(float3(0.26, 0.0110, 0.0020), float3(0.75, 0.070, 0.0110), smoothstep(0.10, 0.55, Heat));
 Crack = lerp(Crack, float3(1.0, 0.36, 0.05), smoothstep(0.55, 0.95, Heat)) * smoothstep(0, 0.22, Heat) * (1 - Whole);
@@ -151,11 +158,12 @@ Glow = (Crack * (1 - Stream) + Molten * Open) * Fire;
 Tilt *= lerp(1, 0.08, Open);
 Tilt /= max(1, length(Tilt) / 0.95);
 Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
-// A SATIN SHEEN toward the sun, as fresh crust has it. What is molten mirrors more.
-Rough = lerp(0.72 - 0.10 * Own.x, 0.42, Open);
+// A SATIN SHEEN toward the sun, as fresh crust has it.
+Rough = lerp(0.72 - 0.10 * Own.x, 1, Open);
+Shine = 0.15 * (1 - Open);
 Shut = lerp(0.5 + 0.5 * Own.y, 1, Stream);
 float Grey = (0.35 + 1.5 * Own.x) * lerp(Own.y * Whole, 0.65 + 0.5 * Flow.b, Stream) * lerp(1, 0.55 + 0.45 * smoothstep(0, 5, Skinned), smoothstep(-9, -6, Inside));
-return dot(Seen, float3(0.3333, 0.3333, 0.3333)) * float3(0.88, 0.98, 1.14) * Bright * (Grey * (1 - Open) + 0.02) * (1 - 0.60 * exp(-max(Depth, 0) / 14));
+return dot(Seen, float3(0.3333, 0.3333, 0.3333)) * float3(0.61, 1.05, 2.06) * Bright * (Grey * (1 - Open) + 0.02) * (1 - 0.60 * exp(-max(Depth, 0) / 14));
 """
 
 #: Broken stone by the place in the model. Tone holds what the models wrote on each corner: brightness, light, ash. NEAR THE LAVA it is burnt black, and its
@@ -263,18 +271,19 @@ def number(g, name: str, value: float):
 
 
 def finish(g, made, seen, more: tuple, skin=None, shine=0.3) -> None:
-    where = {"return": "BASE_COLOR", "Skin": "NORMAL", "Rough": "ROUGHNESS", "Open": "AMBIENT_OCCLUSION", "Shut": "AMBIENT_OCCLUSION", "Glow": "EMISSIVE_COLOR"}
+    where = {"return": "BASE_COLOR", "Skin": "NORMAL", "Rough": "ROUGHNESS", "Open": "AMBIENT_OCCLUSION", "Shut": "AMBIENT_OCCLUSION", "Shine": "SPECULAR", "Glow": "EMISSIVE_COLOR"}
     for out in ("return", *more):
         g.out((seen, out), getattr(unreal.MaterialProperty, f"MP_{where[out]}"))
     if skin:
         g.out(skin, unreal.MaterialProperty.MP_NORMAL)
-    g.out(g.number(shine), unreal.MaterialProperty.MP_SPECULAR)
+    if shine is not None:
+        g.out(g.number(shine), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
 
 
 def materials() -> None:
-    kinds = {"Skin": THREE, "Rough": ONE, "Open": ONE, "Shut": ONE, "Glow": THREE}
+    kinds = {"Skin": THREE, "Rough": ONE, "Open": ONE, "Shut": ONE, "Shine": ONE, "Glow": THREE}
 
     def outs(*names):
         return tuple((name, kinds[name]) for name in names)
@@ -298,7 +307,7 @@ def materials() -> None:
     # ITS SURFACE GOES WHERE ITS LEVEL IS: one number moves it, its shores and what glows beside it.
     lifts = code(g, "return float3(0, 0, LavaAt - BuiltAt);", {"LavaAt": level, "BuiltAt": number(g, "BuiltAt", -65.0)}, THREE, ())
     g.out(lifts, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-    finish(g, made, code(g, LAVA.replace("FASTEST", f"{FASTEST:.1f}"), asked, THREE, outs("Skin", "Rough", "Shut", "Glow")), ("Skin", "Rough", "Shut", "Glow"), shine=0.15)
+    finish(g, made, code(g, LAVA.replace("FASTEST", f"{FASTEST:.1f}"), asked, THREE, outs("Skin", "Rough", "Shut", "Shine", "Glow")), ("Skin", "Rough", "Shut", "Shine", "Glow"), shine=None)
 
     made, g = begun("Broken", True)
     place = g.node(unreal.MaterialExpressionTextureCoordinate)

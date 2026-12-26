@@ -219,9 +219,12 @@ def melt(size=1024):
     lines = noise(u, bent, 3, 48, 2832) + 0.7 * noise(u, bent, 6, 110, 2833) + 0.5 * noise(u, bent, 14, 230, 2834)
     broad = noise(u, bent, 2, 9, 2835) + 0.5 * noise(u, bent, 5, 19, 2836)
     bright = np.clip(0.52 + 0.20 * lines + 0.30 * broad, 0, 1)
-    torn = noise(u, v, 7, 15, 2837) + 0.30 * noise(u, v, 19, 44, 2838) + 0.12 * noise(u, v, 60, 100, 2839) + 0.05 * noise(u, v, 170, 170, 2840)
+    # TORN PIECES, none like another: large and small ones, more of them in one place than in the next.
+    wry, off = v + 0.010 * noise(u, v, 11, 11, 2844), u + 0.012 * noise(u, v, 9, 14, 2845)
+    torn = 0.85 * noise(off, wry, 6, 17, 2837) + 0.60 * noise(off, wry, 13, 40, 2838) + 0.30 * noise(u, wry, 34, 80, 2846) + 0.14 * noise(u, v, 90, 150, 2839) + 0.45 * noise(u, v, 2, 5, 2847)
+    torn = torn - np.quantile(torn, 0.93)
     grain = np.clip(0.5 + 0.30 * noise(u, bent, 34, 170, 2841) + 0.28 * noise(u, bent, 12, 60, 2842) + 0.12 * noise(u, v, 240, 240, 2843), 0, 1)
-    return np.stack((bright, np.clip(0.5 + (torn - 0.56) * 0.9, 0, 1), grain), -1)
+    return np.stack((bright, np.clip(0.5 + torn * 0.9, 0, 1), grain), -1)
 
 
 def slabs(size=SIZE):
