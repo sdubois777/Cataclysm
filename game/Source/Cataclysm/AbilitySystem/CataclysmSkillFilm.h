@@ -55,6 +55,14 @@ namespace CataclysmSkillFilm
 			Shoots,
 			/** The player turns once round where it stands, in this many seconds. */
 			TurnsOnce,
+			/** The floor of the scene burns under this enemy, for this many seconds: 12 m to the right and left of it and 3 m deep, and the fire is an enemy's. */
+			TheFloorBurns,
+			/** The same as a circle of 2 m, and the fire is the player's own. */
+			ThePlayersFloorBurns,
+			/** A blow of 2.5 m round this enemy is announced for this many seconds. */
+			IsAnnounced,
+			/** Every skill of the player's can be used at once, and its Fervour is full. */
+			EverythingIsReady,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;
