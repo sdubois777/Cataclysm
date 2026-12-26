@@ -239,9 +239,11 @@ def pose(base, parents, keys, second, blade):
     # THE WHOLE BODY TURNED ON THE SPOT, feet and weapon with it.
     if key("spins"):
         whole = turn(TO_THE_LEFT, key("spins"))
+        # ROUND THE LEFT FOOT for a clip that says so, which then stays where it is: round the middle a foot that carries the weight slides in a circle.
+        about = times(feet["l"][0][0], key("turns_on_left")) if any("turns_on_left" in one for one in keys) else (0.0, 0.0, 0.0)
         for bone, (place, rotation) in body.at.items():
             if bone != "root":
-                body.at[bone] = (turned(whole, place), after(whole, rotation))
+                body.at[bone] = (add(about, turned(whole, less(place, about))), after(whole, rotation))
     # THE ROOT SAYS HOW FAR THE BODY HAS TURNED, for a player who runs meanwhile: the legs are the run's then, and only the root tells them.
     # Standing nothing is seen of it, because every other bone stays where it is.
     if "root" in body.at and "clavicle_l" in body.at:
