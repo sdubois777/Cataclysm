@@ -329,6 +329,19 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	/** It holds a copy of the user's own weapon, in the same hand. ITS BODY MAY COME LATER than it does, while its files are read. */
 	void HoldsYourWeapon(const FScene& Scene)
 	{
+		// AND IT CRUMBLES WHERE IT STOOD, however it ends. ASKED FOR IN THE NAME OF WHO CALLED IT, because it is gone by then.
+		if (const ACataclysmMinion* Stands = Cast<ACataclysmMinion>(&Scene.User))
+		{
+			Scene.Shown.AtTheEnd([Whose = TWeakObjectPtr<const AActor>(Stands->Summoner), Row = Scene.SkillRow, At = Stands->GetActorLocation()]
+			{
+				if (Whose.IsValid())
+				{
+					FCataclysmVisualPlace Crumbles;
+					Crumbles.At = Crumbles.Toward = At;
+					FCataclysmSkillVisuals::Play(Whose.Get(), Row, EMoment::Finish, Death, Crumbles);
+				}
+			});
+		}
 		Scene.Shown.Every(EachFrameSeconds, [On = TWeakObjectPtr<USceneComponent>(Scene.Shown.On()), bDone = false](ACataclysmDeathShown& Shown) mutable
 		{
 			const ACataclysmMinion* Effigy = On.IsValid() ? Cast<ACataclysmMinion>(On->GetOwner()) : nullptr;

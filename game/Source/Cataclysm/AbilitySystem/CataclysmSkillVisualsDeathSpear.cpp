@@ -212,6 +212,12 @@ namespace CataclysmSkillVisualsDeathSpearFile
 
 	void HorseUnderTheUser(const FScene& Scene)
 	{
+		// IT BREAKS OUT OF THE FLOOR. No charge says that it leaves, so that is played with the horse.
+		FCataclysmVisualPlace Breaks;
+		Breaks.At = Scene.User.GetActorLocation();
+		Breaks.Toward = Breaks.At + Scene.User.GetActorForwardVector() * 100.0;
+		Breaks.Body = &Scene.User;
+		FCataclysmSkillVisuals::Play(&Scene.User, Scene.SkillRow, EMoment::Leave, Death, Breaks);
 		Scene.Shown.Add(FCataclysmDeathFar::SteedUnder(Scene.User));
 	}
 
@@ -380,11 +386,6 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		SpearFlies(Scene, /*bButtAhead=*/Shot && Shot->DoesFlyHandleFirst());
 	}
 
-	void LanceFliesBack(const FScene& Scene)
-	{
-		SpearFlies(Scene, /*bButtAhead=*/true);
-	}
-
 	/** 36: it stands where it came to rest until it is called back. */
 	void StandsWhereItStopped(const FScene& Scene)
 	{
@@ -427,7 +428,6 @@ namespace CataclysmSkillVisualsDeathSpearFile
 
 		// Soul Lance.
 		{TEXT("Death_Spear_Special"), EMoment::Flight, DeathLanceDust, ESize::Radius, LanceDustCm, 6},
-		{TEXT("Death_Spear_Special"), EMoment::FlightBack, DeathLanceDust, ESize::Radius, LanceDustCm, 6},
 		{TEXT("Death_Spear_Special"), FallsBehindIt, DeathLanceFalls, ESize::Length, LanceFallsCm, 24},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, DeathRunsOff, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Spear_Special"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
@@ -452,7 +452,6 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Movement"), EMoment::Crossed, &WoundInTheBack, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::LineAhead, &RibsSnapUp, ESign::Coffin, nullptr, nullptr, 3.2f, ESign::Frost},
 		{TEXT("Death_Spear_Special"), EMoment::Flight, &LanceFlies, ESign::Count, FCataclysmDeathSigns::FlownMaterial},
-		{TEXT("Death_Spear_Special"), EMoment::FlightBack, &LanceFliesBack, ESign::Count, FCataclysmDeathSigns::FlownMaterial},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, &StandsWhereItStopped},
 	};
 }

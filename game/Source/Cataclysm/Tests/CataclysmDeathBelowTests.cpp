@@ -1676,7 +1676,7 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarLanceTest, "Cataclysm.DeathFar.TheT
 		bool bCalledBack, bFromADevice;
 	};
 	for (const FCase& One : {FCase{TEXT("thrown"), EMoment::Flight, false, false}, FCase{TEXT("called back out of the floor"), EMoment::Flight, true, false},
-							 FCase{TEXT("coming back by itself"), EMoment::FlightBack, false, false}, FCase{TEXT("out of a trap"), EMoment::Flight, false, true}})
+							 FCase{TEXT("out of a trap"), EMoment::Flight, false, true}})
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
@@ -1711,7 +1711,7 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarLanceTest, "Cataclysm.DeathFar.TheT
 			FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Spear_Special"), One.Moment, TEXT("Death"), Place, Shot->GetRootComponent());
 			Shots.Add(Shot);
 		}
-		const bool bButtAhead = One.bCalledBack || One.Moment == EMoment::FlightBack;
+		const bool bButtAhead = One.bCalledBack;
 		for (const TWeakObjectPtr<ACataclysmProjectile>& Shot : Shots)
 		{
 			// THE SHOT'S OWN BODY IS A MODEL TOO. The spear hangs beside it, and out of a trap it is the table's where that model is.

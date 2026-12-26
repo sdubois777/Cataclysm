@@ -12009,6 +12009,11 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 									  /*bDisplacementsReplaced=*/bPullsNeighbours);
 			}
 			ApplyNamedEffectsTo(Target);
+			// AND WHAT IT LAID IS SEEN ON IT, for a buff whose blows lay an effect and no ailment (Grim Reach's rime).
+			if (Params.Ailment.IsEmpty() && !NamedEffectTags().IsEmpty() && DrawsItsOwnEffects())
+			{
+				DrawItsWoundOn(*Target, Holder->GetActorLocation(), /*bFromADevice=*/false);
+			}
 			++BlowsLaidOn;
 		}
 	}
