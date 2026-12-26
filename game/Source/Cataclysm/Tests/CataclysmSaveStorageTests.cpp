@@ -4,6 +4,8 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Async/Async.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/OutputDeviceRedirector.h"
@@ -12,6 +14,7 @@
 #include "Save/CataclysmSaveStorage.h"
 #include "Save/CataclysmTestSaves.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmGameInstance.h"
 #include "UObject/Package.h"
 #include "Tests/CataclysmSaveExampleRecord.h"
 #include "Tests/CataclysmSaveFixtures.h"
@@ -239,18 +242,17 @@ bool FCataclysmSaveEmptyAndBrokenSlots::RunTest(const FString&)
 namespace CataclysmSaveStorageRaceTest
 {
 	/**
-	 * How long the first queued write's label is, in characters, and so roughly
+	 * How long the last queued write's label is, in characters, and so roughly
 	 * its size on disk in bytes: 32 MB.
 	 *
-	 * LARGE SO THAT IT IS STILL WRITING WHEN THE SYNCHRONOUS WRITE COMES. Every
-	 * record is built before the first is queued, so between that write being
-	 * handed over and the synchronous write opening the file the game thread
-	 * builds only three small records and one more. A 32 MB write takes
-	 * milliseconds; that gap is microseconds. Read, not measured.
+	 * LARGE SO THAT IT IS STILL WRITING WHEN THE SYNCHRONOUS WRITE COMES, which
+	 * follows it with nothing between. A 32 MB write takes milliseconds; that gap
+	 * is microseconds. Read, not measured. THE LAST AND NOT THE FIRST, since
+	 * 2026-12-26: a write with a newer one for its slot behind it writes nothing.
 	 */
 	static constexpr int32 LargeLabelLength = 32 * 1024 * 1024;
 
-	/** How many small writes are queued behind the large one. */
+	/** How many small writes are queued before the large one. */
 	static constexpr int32 SmallWritesQueued = 3;
 
 	/** How long to let queued writes finish before giving up. */
@@ -338,14 +340,14 @@ bool FCataclysmSaveWaitsForItsSlot::RunTest(const FString&)
 	}
 
 	// EVERY RECORD IS BUILT BEFORE ANY WRITE IS QUEUED, so the gap between the
-	// first write being handed over and the synchronous one is as short as it
+	// large write being handed over and the synchronous one is as short as it
 	// can be made.
 	TArray<UCataclysmSaveExampleRecord*> Queued;
-	Queued.Add(ExampleRecordOfSize(1, LargeLabelLength));
 	for (int32 Index = 0; Index < SmallWritesQueued; ++Index)
 	{
-		Queued.Add(ExampleRecordOfSize(2 + Index, 0));
+		Queued.Add(ExampleRecordOfSize(1 + Index, 0));
 	}
+	Queued.Add(ExampleRecordOfSize(1 + SmallWritesQueued, LargeLabelLength));
 
 	int32 Started = 0;
 	FString QueueError;
@@ -540,6 +542,139 @@ bool FCataclysmTestSavesStillWritingTest::RunTest(const FString&)
 	TestTrue(TEXT("**and so does its previous copy, which the queued write makes**"), bCopyNotedWhileWriting);
 	TestTrue(TEXT("**the next test's end deletes the slot and both copies once the write has landed**"), bGoneAfter);
 	TestFalse(TEXT("and forgets it"), FCataclysmTestSaves::IsNoted(Writing));
+	return true;
+}
+
+/**
+ * Of five writes that wait for one slot only the fifth writes, and each of the five is told that it worked. Two slots whose writes wait in turn do not take each other's place.
+ * Ordered 2026-12-26: a save file held open from outside made a queue that was still there as the game closed.
+ *
+ * THE PREVIOUS COPY SHOWS WHETHER ONE OF THE FIRST FOUR WROTE: a slot that was written once has none. THE ANSWERS COME A FRAME LATER, on the core ticker, so the test
+ * waits for them after this function returns. Prints "NEWEST WRITES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveNewestWritesTest,
+	"Cataclysm.SaveStorage.OfSeveralWritesWaitingForASlotOnlyTheNewestWrites",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveNewestWritesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveStorageTest;
+	using namespace CataclysmSaveStorageRaceTest;
+
+	constexpr int32 WritesToEach = 5;
+	const TArray<FString> Slots = {Slot(TEXT("NewestWritesOne")), Slot(TEXT("NewestWritesTwo"))};
+	for (const FString& Each : Slots)
+	{
+		Cleanup(Each);
+	}
+	struct FAnswers
+	{
+		int32 Worked = 0;
+		int32 Failed = 0;
+	};
+	const TSharedRef<FAnswers> Answers = MakeShared<FAnswers>();
+
+	FCataclysmSaveStorage::HoldTheWritesForATest();
+	int32 Started = 0;
+	for (int32 Which = 1; Which <= WritesToEach; ++Which)
+	{
+		for (int32 Of = 0; Of < Slots.Num(); ++Of)
+		{
+			FString Error;
+			Started += FCataclysmSaveStorage::WriteToSlotAsync(
+				ExampleRecordOfSize(100 * Of + Which, 0), Slots[Of], UserIndex,
+				[Answers](bool bWorked) { ++(bWorked ? Answers->Worked : Answers->Failed); }, Error) ? 1 : 0;
+		}
+	}
+	const int32 SlotsWaiting = FCataclysmSaveStorage::NumWritesInFlight();
+	FCataclysmSaveStorage::ReleaseTheWritesForATest();
+
+	for (int32 Of = 0; Of < Slots.Num(); ++Of)
+	{
+		TestTrue(TEXT("set-up: the writes finished"), WaitUntilNothingIsWriting(Slots[Of]));
+		FString Expected;
+		FString OnDisk;
+		FString Error;
+		FCataclysmSaveStorage::ToJson(ExampleRecordOfSize(100 * Of + WritesToEach, 0), Expected, Error);
+		TextInSlot(Slots[Of], OnDisk);
+		const bool bWrittenTwice = UGameplayStatics::DoesSaveGameExist(FCataclysmSaveStorage::PreviousSlotOf(Slots[Of]), UserIndex);
+		AddInfo(FString::Printf(TEXT("NEWEST WRITES: slot %d holds the fifth %s, was written more than once %s"), Of + 1,
+								OnDisk == Expected ? TEXT("yes") : TEXT("NO"), bWrittenTwice ? TEXT("YES") : TEXT("no")));
+		TestTrue(TEXT("**the slot holds its own fifth record**"), !Expected.IsEmpty() && OnDisk == Expected);
+		TestFalse(TEXT("**and none of the four before it was written**"), bWrittenTwice);
+		Cleanup(Slots[Of]);
+	}
+	TestEqual(TEXT("set-up: every write was handed over"), Started, WritesToEach * Slots.Num());
+	TestEqual(TEXT("set-up: both slots waited"), SlotsWaiting, Slots.Num());
+
+	const double GiveUpAt = FPlatformTime::Seconds() + 10.0;
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Answers, GiveUpAt, All = Started]()
+	{
+		if (Answers->Worked + Answers->Failed < All && FPlatformTime::Seconds() < GiveUpAt)
+		{
+			return false;
+		}
+		TestEqual(TEXT("**every one of them was told that it worked**"), Answers->Worked, All);
+		TestEqual(TEXT("and none that it failed"), Answers->Failed, 0);
+		return true;
+	}));
+	return true;
+}
+
+namespace CataclysmSaveStorageTest
+{
+	/** Holds the writes, queues one, and lets it go from another thread 0.2 s later. What waits for it is called in between. */
+	void WaitsForAHeldWrite(FAutomationTestBase& Test, const TCHAR* Suffix, TFunctionRef<void()> Wait)
+	{
+		const FString SlotName = Slot(Suffix);
+		Cleanup(SlotName);
+		FCataclysmSaveStorage::FinishTheWrites();
+		FCataclysmSaveStorage::HoldTheWritesForATest();
+		FString Error;
+		const bool bQueued = FCataclysmSaveStorage::WriteToSlotAsync(
+			CataclysmSaveStorageRaceTest::ExampleRecordOfSize(7, 0), SlotName, UserIndex, nullptr, Error);
+		const int32 Before = FCataclysmSaveStorage::NumWritesInFlight();
+		TFuture<void> LetGo = Async(EAsyncExecution::Thread, []()
+		{
+			FPlatformProcess::Sleep(0.2f);
+			FCataclysmSaveStorage::ReleaseTheWritesForATest();
+		});
+		const double Start = FPlatformTime::Seconds();
+		Wait();
+		const double Seconds = FPlatformTime::Seconds() - Start;
+		const int32 After = FCataclysmSaveStorage::NumWritesInFlight();
+		const bool bWritten = UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex);
+		LetGo.Wait();
+		Test.TestTrue(TEXT("set-up: the write finished in the end"), CataclysmSaveStorageRaceTest::WaitUntilNothingIsWriting(SlotName));
+		Cleanup(SlotName);
+
+		Test.AddInfo(FString::Printf(TEXT("FINISHING: %d slot(s) in flight before, %d after %.2f s"), Before, After, Seconds));
+		Test.TestTrue(FString::Printf(TEXT("set-up: a write was queued and in flight (%s)"), *Error), bQueued && Before == 1);
+		Test.TestEqual(TEXT("**nothing is in flight when it comes back**"), After, 0);
+		Test.TestTrue(TEXT("**and the write is on the disk**"), bWritten);
+	}
+}
+
+/** `FinishTheWrites` comes back only when nothing is in flight. Prints "FINISHING". */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveFinishTheWritesTest,
+	"Cataclysm.SaveStorage.FinishingTheWritesWaitsForTheLastOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveFinishTheWritesTest::RunTest(const FString&)
+{
+	CataclysmSaveStorageTest::WaitsForAHeldWrite(*this, TEXT("FinishTheWrites"), []() { FCataclysmSaveStorage::FinishTheWrites(); });
+	return true;
+}
+
+/** And the game's own instance does that as it shuts down, before anything of the engine is taken down. Prints "FINISHING". */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveShutdownFinishesTheWritesTest,
+	"Cataclysm.SaveStorage.TheGameWaitsForItsWritesAsItShutsDown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveShutdownFinishesTheWritesTest::RunTest(const FString&)
+{
+	UCataclysmGameInstance* const Instance = NewObject<UCataclysmGameInstance>(GEngine);
+	CataclysmSaveStorageTest::WaitsForAHeldWrite(*this, TEXT("Shutdown"), [Instance]() { Instance->Shutdown(); });
 	return true;
 }
 

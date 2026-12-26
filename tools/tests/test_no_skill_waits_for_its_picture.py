@@ -82,3 +82,18 @@ def test_a_voidling_clings_without_waiting_for_the_disk():
     assert not WAITS.search(clings)
     assert "LoadOwnClip(" not in clings, "that one waits"
     assert "LoadAhead(UCataclysmClingingVoidlings::WhatClings()" in code(characters / "CataclysmVoidlingCharacter.cpp")
+
+
+def test_the_lava_worlds_files_are_asked_for_as_the_game_starts() -> None:
+    """Their first load held a packaged game for 5.8 seconds on the first lava floor, 2026-12-25."""
+    instance = code(REPO_ROOT / "game/Source/Cataclysm/Player/CataclysmGameInstance.cpp")
+    start = instance.index("UCataclysmGameInstance::Init()")
+    assert "FCataclysmReadyAssets::LoadAhead(ACataclysmIslandGround::Files(), " in instance[start:instance.index("\n}", start)]
+    # WHAT THE FLOOR LOADS BY A NAME OF ITS OWN is in the list. Its models' names come from the same function as the list's.
+    folder = REPO_ROOT / "game/Source/Cataclysm/Dungeon"
+    ground = code(folder / "CataclysmIslandGround.cpp")
+    start = ground.index("::Files()")
+    listed = ground[start:ground.index("\n}", start)]
+    used = set(re.findall(r'TEXT\("(MI?_Lava_\w+)"\)', ground.replace(listed, "") + code(folder / "CataclysmIslandAir.cpp")))
+    assert len(used) >= 9
+    assert not {name for name in used if f'TEXT("{name}")' not in listed}

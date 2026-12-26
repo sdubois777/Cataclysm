@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-26 — The game finishes its saves as it closes, and an older save gives way to a newer one
+
+**WHY.** The game crashed while it closed (exit code 43) when a save was still waiting to be written. A program that holds a save file open, as a virus scanner does, makes
+each write try for a whole second, so several waited behind each other. The coordinator showed it with a save file held open on purpose; earlier builds have the fault too.
+
+- **A save that has a newer one for the same file behind it is not written.** The newer one holds everything the older one would have and replaces it at once. The newest is
+  always written. If writing the newest fails, the file keeps what it held before, and the log says so.
+- **The game waits for the saves still under way as it closes**, before the engine takes anything down.
+- **The save of a death is as it was:** written at once, after the ones already waiting for its file.
+
+---
+
+## 2026-12-26 — Lava islands hold as many creatures as halls, and their files are loaded as the game starts
+
+**SAID FIRST.** Nobody has played it with the new number of creatures. Why the first loading of the files took 5.8 seconds was not found; it happened once.
+
+- **As many creatures as in halls.** Over 200 seeds a floor of halls holds 235.0 creatures on average. A floor of islands held 210.3, because it has fewer walked
+  cells (877 against 968). It asks for more for each cell since then (`LavaIslandsCrowding`) and holds 232.6.
+- **A creature that finds no place joins a group.** Where the islands have no place left for a further group, the groups with a free circle of 12 m get one more of
+  their own kind each in turn, up to half as many again. A creature whose kind stands alone stays alone, and in a narrow place at most three stand together, as before.
+- **The islands' models and materials are asked for in the background as the game starts.** In the first packaged game the first such floor stood still for
+  5.8 seconds while 67 models were loaded; in later runs of the same package it took 0.1 seconds. With this change they take 3 ms, and the whole floor 0.25 to 0.28 s.
+- **A model made while the game runs says how many centimetres one picture covers.** Without that the packaged game reported errors as such a floor was
+  drawn. The engine stops all threads for such a report: one run stood still for 5.7 seconds, and one never went on. It holds for the Void's town and War's field too.
+
+The numbers are this session's choice; the coordinator ordered "as many as in halls". `Cataclysm.LavaIslands.AFloorHoldsAsManyCreaturesAsAFloorOfHalls` counts them.
+
+---
+
 ## 2026-12-25 — A running body turns as one, skills lie over burning ground, and burning ground is the floor itself on fire
 
 **The project owner, 2026-12-25, watching the game run:** "there's one move, maybe emberhurl, where your character twists 360 degrees at the waist XD";
