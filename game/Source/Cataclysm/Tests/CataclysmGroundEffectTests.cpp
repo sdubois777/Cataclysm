@@ -28,6 +28,7 @@
 #include "Misc/ScopeExit.h"
 #include "NiagaraEffectType.h"
 #include "NiagaraSystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -1543,8 +1544,15 @@ bool FCataclysmHurtingGroundLiesUnderEveryEffect::RunTest(const FString& Paramet
 			}
 			TestEqual(*(What + TEXT(": ONLY DEMONIC'S BURNS")), Fire != nullptr, !bWedge && FName(Type) == TEXT("Demonic"));
 			// NOTHING OF IT IS A SEE-THROUGH MESH, which would be drawn after every picture on the floor.
+			// A marker keeps meshes for its other shapes, which hold nothing and so draw nothing.
 			TInlineComponentArray<UMeshComponent*> Meshes(Mark);
-			TestFalse(*(What + TEXT(": no mesh of its marker is seen")), Meshes.ContainsByPredicate([](const UMeshComponent* One) { return One->IsVisible(); }));
+			for (const UMeshComponent* One : Meshes)
+			{
+				const UStaticMeshComponent* const Fixed = Cast<UStaticMeshComponent>(One);
+				const UProceduralMeshComponent* const Built = Cast<UProceduralMeshComponent>(One);
+				const bool bHoldsAnything = Fixed ? Fixed->GetStaticMesh() != nullptr : !Built || const_cast<UProceduralMeshComponent*>(Built)->GetNumSections() > 0;
+				TestFalse(*FString::Printf(TEXT("%s: no mesh of its marker is seen: %s"), *What, *One->GetName()), One->IsVisible() && bHoldsAnything);
+			}
 			const UDecalComponent* const Lies = Fire ? Fire->GetSoot() : Mark->GetHazardPicture();
 			TestTrue(*(What + TEXT(": IT LIES ON THE FLOOR UNDER WHAT A SKILL OPENS THERE, which lies at nought")), Lies && Lies->IsVisible() && Lies->SortOrder == Ground);
 			if (Fire)
