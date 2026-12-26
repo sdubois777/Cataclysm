@@ -1,0 +1,153 @@
+"""Build what War's Greatsword leaves in the air and on the floor: eight effects of steel, dust, torn earth and one chain. In the editor:
+
+    python tools/run_editor_python.py --allow-rendering tools/generate_war_greatsword.py     # again until its last line says nothing is left
+
+NOT RUN YET (2026-12-26). It runs after `generate_war_effects.py`, whose materials and words it uses, and makes no picture, material or model of its own. It
+builds what has no file: to build one anew, remove its `.uasset` and run it again.
+
+NOTHING HERE GLOWS (`docs/Skill_Looks.md`, "War"), and none of it lays a floor. The slabs, the ring that is ripped open and the split are stones and pictures
+of the ground (`ACataclysmGroundLook`), the banner and the sword are models (`CataclysmWarGreatswordLooks.cpp`).
+
+HOW LARGE EACH IS: `_Long`, `_Sentence`, `_Neck_Bar` and `_Chain` run along their own X or reach round their middle, 250, 400, 800 and 1000 cm; `_Decree` and
+`_Cleft` reach 800 and 400 cm from their middle; `_Point_Drags` and `_Gash` are made for a body 180 cm high. `CataclysmSkillVisualsWarGreatsword.cpp` holds
+these sizes.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import unreal
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import generate_skill_effects as effects  # noqa: E402
+import generate_war_effects as war  # noqa: E402
+import generate_war_heavy as heavy  # noqa: E402
+
+ALONG, EASE, NUMBER, OUT, ROUND, S, THICK = effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT, effects.ROUND, effects.S, effects.THICK
+on_the_floor, rising, torn = effects.on_the_floor, effects.rising, effects.torn
+CHIP, DUST, EARTH, FADES, STEEL = war.CHIP, war.DUST, war.EARTH, war.FADES, war.STEEL
+crumbs, dust, glint = war.crumbs, war.dust, war.glint
+PALE, kick, splinters = heavy.PALE, heavy.kick, heavy.splinters
+
+#: THE NECK OF WHO STANDS UPRIGHT, over the floor, however far the blow reaches: 150 cm. A blow is drawn from the middle of a body, 96 cm up.
+NECK_CM = 150.0
+AT_THE_NECK = f"float3(0.0, 0.0, {NECK_CM - 96.0} / {S})"
+#: To one side of the split and to the other by turns, more or less straight away from it.
+SIDE = f"(4.0 * frac({NUMBER} * 0.5) - 1.0)"
+#: THICKER HERE AND THINNER THERE, so that what rolls out is no even ring.
+UNEVEN = f"(0.62 + 0.38 * sin({ROUND} * 3.0 + 1.3) * sin({ROUND} * 2.0))"
+
+LINKS = 44.0
+LINK = f"((fmod({NUMBER}, {LINKS}) + 0.5) / {LINKS})"
+#: IT SAGS WHILE IT IS SLACK and is a straight line as it pulls: `User.Strength`.
+SAG = "-90.0 * 4.0 * {a} * (1.0 - {a}) * (1.0 - User.Strength)"
+
+
+def at_the_neck(emitters: dict) -> dict:
+    return {name: spec | {"at": f"{spec['at']} + {AT_THE_NECK}"} for name, spec in emitters.items()}
+
+
+SYSTEMS = {
+    # THE BASIC ATTACK, 250 cm: longer than the sword's cut, dull, with ONE hard glint. It can be turned half round, so it has no height of its own.
+    "NS_War_Long": {
+        **war.steel_arc(238.0, 1.0, 0.09, 28, 9.0),
+        "Glint": glint("float3(238, 0, 0)", 95.0, 0.045, follows=True),
+    },
+    # EXECUTIONER'S ARC, 400 cm, half round at the height of a neck: one rough sweep. Its outer edge is torn, and a few grains fly on from it.
+    "NS_War_Sentence": at_the_neck({
+        **war.steel_arc(376.0, 1.57, 0.14, 46, 24.0),
+        "Rags": rising(torn(34, 392.0, 1.57, 0.14, 90.0, 520.0, material=STEEL, life=(0.1, 0.2), wide=(8, 17), tall=(60, 150), drag=2.6, colour=war.DULL,
+                            alpha="0.8 * (1.0 - {age})", grow="1.0 - 0.3 * {age}"), "0.0"),
+        "Dust": rising(torn(26, 360.0, 1.57, 0.14, 120.0, 340.0, material="MI_FX_Dust", life=(0.3, 0.55), wide=(60, 110), tall=(26, 46), drag=3.0, colour=DUST,
+                            alpha="0.5 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True), "-20.0"),
+        "Grains": rising(torn(16, 396.0, 1.57, 0.14, 260.0, 480.0, material="MI_FX_Chunk", life=(0.3, 0.5), wide=(4, 9), tall=(5, 11), drag=0.6, falls=-820, colour=EARTH,
+                              alpha=FADES, grow="1.0 - 0.2 * {age}"), "30.0 + rand(60.0)"),
+        "Glint": glint("float3(376, 0, 0)", 100.0, 0.07, follows=True),
+    }),
+    # AND THE BLADE WAVE OF ITS ENCHANTMENT, 800 cm along X in a quarter of a second: a flat bar of dust as wide as it strikes, 2 m. NO BOX: it is thin at both ends.
+    "NS_War_Neck_Bar": {
+        "Snap": kick(170, 40, "float3(60.0, 0.0, 0.0) + " + on_the_floor(f"{NECK_CM}"), follows=True),
+        "Bar": dust(30, f"float3(30.0 + rand(40.0), ({ALONG} - 0.5) * 176.0, 0.0) + " + on_the_floor(f"{NECK_CM - 9.0} + rand(18.0)"), "float3(4400.0 + rand(500.0), 0.0, 0.0)",
+                    (80, 135), 0.8, life=(0.27, 0.36), drag=3.0, tall=(20, 34), tilt=5, follows=True, colour=PALE)
+        | {"alpha": f"0.85 * sin((0.12 + 0.76 * {ALONG}) * 3.14159) * (1.0 - {{age}} * {{age}})"},
+        "Edge": {"material": STEEL, "burst": 9, "life": (0.2, 0.26), "wide": (7, 12), "tall": (150, 260), "at": f"float3(40.0, ({ALONG} - 0.5) * 130.0, 0.0) + " + on_the_floor(f"{NECK_CM}"),
+                 "speed": "float3(4600.0 + rand(300.0), 0.0, 0.0)", "drag": 3.0, "follows": True, "along": True, "colour": "float3(0.30, 0.27, 0.22)", "alpha": "0.7 * (1.0 - {age})",
+                 "grow": "1.0 - 0.3 * {age}"},
+        "Hangs": dust(26, f"float3(90.0 + {ALONG} * 660.0, (rand(2.0) - 1.0) * 66.0, 0.0) + " + on_the_floor(f"{NECK_CM - 6.0}"), "float3(130.0 + rand(120.0), (rand(2.0) - 1.0) * 24.0, 0.0)",
+                      (70, 125), 0.34, after=0.14, life=(0.35, 0.65), drag=2.0, tall=(18, 32), tilt=6, falls=-60, follows=True),
+        "Grains": crumbs(20, "float3(60.0, (rand(2.0) - 1.0) * 80.0, 0.0) + " + on_the_floor(f"{NECK_CM}"), "float3(1500.0 + rand(1500.0), 0.0, 20.0 + rand(60.0))", wide=(4, 9), follows=True,
+                         drag=1.6, falls=-620),
+    },
+    # WARLORD'S DECREE, THE SECOND BEFORE THE BLOW: a thin line of dust where the point went over the floor behind the crouched body. IT HANGS NEAR THE POINT, which
+    # is on the floor by then, and so asks for no floor of its own.
+    "NS_War_Point_Drags": {
+        "Line": {"material": "MI_FX_Dust", "rate": 42, "life": (0.45, 0.8), "wide": (16, 30), "tall": (20, 38), "at": f"{OUT} * rand(4.0)", "speed": "float3(0.0, 0.0, 8.0 + rand(20.0))", "drag": 1.4,
+                 "tilt": 30, "colour": PALE, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.9 * {EASE}"},
+        "Grit": {"material": "MI_FX_Chunk", "rate": 26, "life": (0.25, 0.45), "wide": (3, 7), "tall": (4, 9), "at": f"{OUT} * rand(5.0)",
+                 "speed": f"{OUT} * rand(50.0) + float3(0.0, 0.0, 40.0 + rand(70.0))", "falls": -760, "tilt": 180, "spin": 460, "colour": EARTH, "alpha": FADES, "grow": "1.0 - 0.2 * {age}"},
+    },
+    # AND THE BLOW, 800 cm: the dust of the ring that is ripped at 230 cm rolls out from there in three tenths of a second, low, with clods in it.
+    "NS_War_Decree": {
+        "Kick": kick(420, 90, on_the_floor("30.0")),
+        "Runs": dust(58, f"{OUT} * (215.0 + rand(40.0)) + " + on_the_floor("24.0"), f"{OUT} * (3050.0 + rand(520.0))", (170, 280), 0.7, life=(0.42, 0.62), drag=4.4, tall=(60, 112), tilt=12, colour=PALE)
+        | {"alpha": f"0.8 * {UNEVEN} * (1.0 - {{age}})"},
+        "Ripped": crumbs(44, f"{OUT} * (205.0 + rand(60.0)) + " + on_the_floor("6.0"), f"{OUT} * (170.0 + rand(330.0)) + float3(0.0, 0.0, 180.0 + rand(260.0))", wide=(8, 22)),
+        "Clods": crumbs(48, f"{OUT} * (230.0 + rand(60.0)) + " + on_the_floor("8.0"), f"{OUT} * (1150.0 + rand(900.0)) + float3(0.0, 0.0, 60.0 + rand(150.0))", wide=(7, 18), drag=1.7,
+                        life=(0.45, 0.75)),
+        "Hangs": dust(30, f"{OUT} * (260.0 + rand(500.0)) + " + on_the_floor("26.0"), f"{OUT} * (40.0 + rand(70.0)) + float3(0.0, 0.0, 14.0 + rand(26.0))", (150, 250), 0.34, after=0.26,
+                      life=(0.6, 1.1), drag=1.1, tall=(60, 105), tilt=16),
+    },
+    # LEAPING CLEAVE, 400 cm: the split lies along X, and everything goes to its two SIDES: splinters, then dust, as the two slabs tip.
+    "NS_War_Cleft": {
+        "Kick": kick(250, 200, on_the_floor("66.0")),
+        "Sides": dust(38, f"float3((rand(2.0) - 1.0) * 170.0, {SIDE} * 40.0, 0.0) + " + on_the_floor("26.0"), f"float3((rand(2.0) - 1.0) * 260.0, {SIDE} * (1350.0 + rand(420.0)), 20.0 + rand(60.0))",
+                      (120, 200), 0.72, life=(0.45, 0.75), drag=4.2, tall=(64, 116), tilt=14, follows=True, colour=PALE),
+        "Splinters": splinters(34, f"float3((rand(2.0) - 1.0) * 150.0, {SIDE} * 24.0, 0.0) + " + on_the_floor("16.0 + rand(50.0)"),
+                               f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", follows=True),
+        "Clods": crumbs(34, f"float3((rand(2.0) - 1.0) * 190.0, {SIDE} * 30.0, 0.0) + " + on_the_floor("8.0"),
+                        f"float3((rand(2.0) - 1.0) * 90.0, {SIDE} * (120.0 + rand(300.0)), 220.0 + rand(320.0))", wide=(8, 24), follows=True),
+        # WHAT THE SLABS LEAVE as they crumble.
+        "Crumbles": dust(20, f"float3((rand(2.0) - 1.0) * 95.0, {SIDE} * (80.0 + rand(60.0)), 0.0) + " + on_the_floor("40.0 + rand(70.0)"), f"float3(0.0, {SIDE} * (40.0 + rand(90.0)), -20.0)", (90, 160),
+                         0.5, after=0.36, life=(0.5, 0.95), drag=1.6, follows=True),
+    },
+    # SUNDERING THROW IN THE AIR: the sword rips the floor below it open. Earth is flung low out of it, and the dark rut lies until the picture of one does.
+    "NS_War_Gash": {
+        "Bites": {"material": "MI_FX_Dust", "rate": 18, "life": (0.08, 0.12), "wide": (50, 80), "tall": (26, 44), "at": on_the_floor("14.0"), "follows": True, "colour": f"{PALE} * 1.2",
+                  "alpha": "0.8 * (1.0 - {age})", "grow": "0.6 + 0.7 * {age}"},
+        "Flung": {"material": "MI_FX_Chunk", "rate": 105, "life": (0.3, 0.55), "wide": (7, 19), "tall": (9, 24), "at": f"{OUT} * 9.0 + " + on_the_floor("6.0"),
+                  "speed": f"{OUT} * (110.0 + rand(240.0)) + float3(0.0, 0.0, 80.0 + rand(190.0))", "falls": -900, "tilt": 180, "spin": 560, "colour": EARTH,
+                  "alpha": FADES, "grow": "1.0 - 0.2 * {age}"},
+        "Dust": {"material": "MI_FX_Dust", "rate": 52, "life": (0.4, 0.75), "wide": (60, 110), "tall": (34, 62), "at": f"{OUT} * rand(16.0) + " + on_the_floor("18.0"),
+                 "speed": f"{OUT} * (60.0 + rand(90.0)) + float3(0.0, 0.0, 14.0 + rand(30.0))", "drag": 1.9, "tilt": 30, "colour": DUST, "alpha": "0.6 * (1.0 - {age})",
+                 "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
+        # LAID CLOSE ENOUGH TO TOUCH at 18 metres a second.
+        "Torn": {"material": "MI_FX_Chunk", "rate": 90, "life": (0.7, 1.0), "wide": (22, 34), "tall": (22, 34), "at": f"{OUT} * rand(5.0) + " + on_the_floor("1.0"), "floor": True, "tilt": 180,
+                 "colour": "float3(0.020, 0.016, 0.012) * (0.7 + rand(0.7))", "alpha": "0.9 * (1.0 - {age} * {age} * {age})", "grow": "1.0 - 0.15 * {age}", "behind": True},
+    },
+    # WAR'S CHAIN, 1000 cm along X, for as long as it holds the sword: `FCataclysmLineBetween` moves its ends. EACH LINK IS MADE ANEW AT ITS PLACE ten times a second,
+    # so that the chain is there at once and gone at once.
+    "NS_War_Chain": {
+        "Links": {"material": "MI_FX_Chain", "rate": int(LINKS * 10), "life": (0.1, 0.11), "wide": (15, 15), "tall": (29, 29), "at": f"float3({LINK} * 1000.0, 0.0, {SAG.format(a=LINK)})",
+                  "speed": "float3(4.0, 0.0, 0.0)", "follows": True, "along": True, "size": f"float2({THICK}, {S})", "colour": f"{war.IRON} * 0.75", "alpha": "1.0 - 0.1 * {age}",
+                  "grow": "1.01 - 0.02 * {age}"},
+        "Shakes": {"material": "MI_FX_Dust", "rate": 16, "life": (0.3, 0.55), "wide": (14, 26), "tall": (12, 22), "at": f"float3({ALONG} * 1000.0, 0.0, {SAG.format(a=ALONG)})",
+                   "speed": "float3(0.0, 0.0, -10.0)", "falls": -120, "drag": 1.0, "tilt": 180, "size": THICK, "colour": DUST, "alpha": "0.4 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}",
+                   "behind": True},
+    },
+}
+
+
+def build() -> None:
+    effects.SYSTEMS = SYSTEMS
+    effects.build()
+
+
+if __name__ == "__main__":
+    try:
+        build()
+    except SystemExit:
+        raise
+    except Exception as error:  # noqa: BLE001 -- report and fail, do not hide
+        unreal.log_error(f"Building War's Greatsword raised {type(error).__name__}: {error}")
+        sys.exit(1)
