@@ -58,8 +58,9 @@ namespace CataclysmOpenGroundShots
 	/** `statue` goes to the last floor of the dungeon, so it comes after every view of the first. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
-	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("high"), TEXT("river"), TEXT("statue"), TEXT("lake"), TEXT("mouth")};
-	/** `river` and `lake` are six seconds of the game too, a picture for every second frame, the camera still. `high` is `middle` seen from 12 m. */
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("high"), TEXT("river"), TEXT("statue"), TEXT("lake"), TEXT("mouth"), TEXT("start")};
+	/** `river` and `lake` are six seconds of the game too, a picture for every second frame, the camera still; not with
+	 *  -StillsOnly on the command line. `start` is where the player comes in. `high` is `middle` seen from 12 m. */
 	constexpr int32 GameFramesASecond = 60;
 	constexpr int32 RiverFrames = 6 * GameFramesASecond;
 	constexpr double HighCm = 1200.0;
@@ -355,6 +356,10 @@ namespace CataclysmOpenGroundShots
 			UE_CLOG(Shore.X < 0, LogCataclysm, Warning, TEXT("OPEN GROUND SHOTS: this floor has no room for the statue"));
 			Wanted = Shore.X < 0 ? Plan.Exit : Shore;
 		}
+		else if (View == 11)
+		{
+			Wanted = Plan.Entrance;
+		}
 		return NearestGroundTo(Plan, Wanted);
 	}
 
@@ -610,7 +615,8 @@ namespace CataclysmOpenGroundShots
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Run.ViewName() + TEXT(".png"), /*bInShowUI=*/false,
 												  /*bAddFilenameSuffix=*/false);
 		}
-		const bool bFilmed = IsFilmed(Run.HasIslands(), Run.ViewName());
+		static const bool bStillsOnly = FParse::Param(FCommandLine::Get(), TEXT("StillsOnly"));
+		const bool bFilmed = !bStillsOnly && IsFilmed(Run.HasIslands(), Run.ViewName());
 		if (bFilmed)
 		{
 			// THE GAME'S TIME and not the machine's, however long a picture takes to write.

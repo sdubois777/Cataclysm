@@ -100,7 +100,7 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{1, 1, true, 0.30f},	 // Cart
 		{2, 1, true, 0.10f},	 // Tree
 		{3, 1, true, 0.12f},	 // Crag
-		{HeapForms, 1, true, 0.06f},	 // Heap
+		{CataclysmIslandGround::HeapForms, 1, true, 0.06f},	 // Heap
 		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
 		{1, 1, false, 0.05f},	 // Smoke: a sheet, which is a box of no thickness
 		{1, 1, true, 0.12f},	 // Statue
