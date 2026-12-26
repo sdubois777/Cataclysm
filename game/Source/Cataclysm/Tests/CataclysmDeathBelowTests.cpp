@@ -1937,15 +1937,18 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarFlockTest, "Cataclysm.DeathFar.TheC
 	double Nearest = 10000.0, Farthest = 0.0, Lowest = 10000.0, Highest = 0.0;
 	for (const FVector& One : Before)
 	{
-		// ROUND THE ENEMY THEY HUNT, which keeps them in the middle of the picture.
-		const FVector From = One - FVector(Stands.X, Stands.Y, User->GetActorLocation().Z);
+		// ROUND THE USER ("circle wide around you"), wherever the enemy stands.
+		const FVector From = One - User->GetActorLocation();
+		// THE GAME'S CAMERA: 8 m away, 60 degrees down, 90 degrees wide, 16 to 9.
+		const double Deep = 800.0 + 0.5 * From.X - 0.866 * From.Z;
+		TestTrue(*FString::Printf(TEXT("**IT IS IN THE PICTURE**: %s"), *From.ToCompactString()), FMath::Abs(0.866 * From.X + 0.5 * From.Z) < 0.5625 * Deep && FMath::Abs(From.Y) < Deep);
 		Nearest = FMath::Min(Nearest, From.Size2D());
 		Farthest = FMath::Max(Farthest, From.Size2D());
 		Lowest = FMath::Min(Lowest, From.Z);
 		Highest = FMath::Max(Highest, From.Z);
 	}
 	TestTrue(*FString::Printf(TEXT("**NO RING**: %.0f to %.0f cm away and %.0f to %.0f cm high"), Nearest, Farthest, Lowest, Highest),
-			 Nearest > 80.0 && Farthest <= 301.0 && Farthest - Nearest > 50.0 && Highest - Lowest > 60.0 && Lowest > 60.0);
+			 Nearest > 295.0 && Farthest < 455.0 && Farthest - Nearest > 15.0 && Highest - Lowest > 40.0 && Lowest > 60.0);
 	// THE USER TURNS ON THE SPOT, and no crow is anywhere else for it.
 	User->SetActorRotation(FRotator(0.0, 170.0, 0.0));
 	CataclysmTestWorld::RunClock(World, 0.02f);

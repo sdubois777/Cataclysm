@@ -1021,10 +1021,11 @@ SYSTEMS |= {
     },
     # A BLACK IRON BOLT flies along X, 100 cm to each side: a short pale tail and a thread of dust. THE BOLT IS A SIGN.
     "NS_Death_Bolt_Tail": {
-        "Tail": {"material": EDGE, "rate": 60, "life": (0.09, 0.13), "wide": (11, 16), "tall": (110, 150), "at": "float3(-90.0 - rand(24.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
+        "Tail": {"material": EDGE, "rate": 60, "life": (0.09, 0.13), "wide": (11, 16), "tall": (165, 185), "at": "float3(-116.0 - rand(10.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
                  "along": True, "size": THICK, "colour": f"{COLD} * 1.6", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
-        "Dust": {"material": DUSTY, "rate": 110, "life": (0.16, 0.26), "wide": (14, 24), "tall": (14, 24), "at": f"{OUT} * rand(5.0)", "speed": f"{OUT} * 12.0",
-                 "falls": -90, "tilt": 180, "size": THICK, "colour": TRAIL, "alpha": "0.7 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        # THREE BOLTS LONG, 180 cm, however fast it flies.
+        "Dust": {"material": DUSTY, "rate": 240, "life": (0.06, 0.10), "wide": (14, 24), "tall": (14, 24), "at": f"float3(-30.0 - rand(170.0), 0.0, 0.0) + {OUT} * rand(5.0)", "speed": f"{OUT} * 12.0",
+                 "follows": True, "tilt": 180, "size": THICK, "colour": TRAIL, "alpha": "0.7 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
     },
     # A LONG PALE LINE THROUGH EVERY BODY, 600 cm along X: a bolt that stops at none of them.
     "NS_Death_Bolt_Line": {

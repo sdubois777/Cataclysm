@@ -8,8 +8,8 @@ class AActor;
 class ACataclysmDeathShown;
 
 /**
- * THE CROWS OF DEATH'S CARRION CROWS (`docs/Skill_Looks.md`, "Death"; approved by the owner on 2026-12-23). Six of them circle over the enemy they hunt, within three metres of it, and over the user while there is none, each at a height, a distance and a speed of its
- * own and two the other way round, so that they are no ring. They go along with the user and DO NOT TURN WITH THEM. Only the look: whom a crow strikes and for how much is the skill's own rule.
+ * THE CROWS OF DEATH'S CARRION CROWS (`docs/Skill_Looks.md`, "Death"; approved by the owner on 2026-12-23). Six of them circle wide around the USER, 3 to 4.5 metres away, each at its
+ * own distance and height and two the other way round, so that they are no ring. They go along with the user and DO NOT TURN WITH THEM. Only the look: whom a crow strikes and for how much is the skill's own rule.
  *
  * WHO HOLDS A FLOCK carries it, frame by frame, and it goes with that. The next look of the same user takes it over where it flies.
  */
