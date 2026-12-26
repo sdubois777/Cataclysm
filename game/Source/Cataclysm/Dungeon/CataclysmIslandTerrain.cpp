@@ -535,19 +535,56 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 		Grid.Level(X, 3);
 		Grid.Level(Y, 3);
 	}
+	// ALONG THE BANKS: the shortest way knows eight directions only, so it says which way a river runs and the banks beside it say along which line. A line
+	// has no front, so twice its angle is what is levelled.
+	TArray<float> Cosine, Sine;
+	Cosine.Init(0.0f, Many);
+	Sine.Init(0.0f, Many);
+	for (int32 Index = 0; Index < Many; ++Index)
+	{
+		const int32 AtX = Index % Wide;
+		const int32 AtY = Index / Wide;
+		if (IsLava(Index) && AtX > 0 && AtY > 0 && AtX < Wide - 1 && AtY < Deep - 1)
+		{
+			const FVector2f Off = FVector2f(Under[Index + 1] - Under[Index - 1], Under[Index + Wide] - Under[Index - Wide]).GetSafeNormal();
+			Cosine[Index] = Off.Y * Off.Y - Off.X * Off.X;
+			Sine[Index] = -2.0f * Off.X * Off.Y;
+		}
+	}
+	for (int32 Round = 0; Round < 2; ++Round)
+	{
+		Grid.Level(Cosine, 3);
+		Grid.Level(Sine, 3);
+	}
+	for (int32 Index = 0; Index < Many; ++Index)
+	{
+		const FVector2f Was(X[Index], Y[Index]);
+		const float Angle = 0.5f * FMath::Atan2(Sine[Index], Cosine[Index]);
+		const FVector2f Line(FMath::Cos(Angle), FMath::Sin(Angle));
+		const float Sure = Soft(0.05f, 0.25f, FMath::Sqrt(FMath::Square(Sine[Index]) + FMath::Square(Cosine[Index])));
+		const FVector2f Now = FMath::Lerp(Was, Line * (FVector2f::DotProduct(Was, Line) < 0.0f ? -Was.Size() : Was.Size()), Sure);
+		X[Index] = Now.X;
+		Y[Index] = Now.Y;
+	}
+	Grid.Level(X, 2);
+	Grid.Level(Y, 2);
 	// A RIVER IS OPEN IN ITS MIDDLE, and a lake is not. A lake is whatever lies near a place that is far from every bank. Where a river runs into one,
 	// the stream spreads and the crust closes over it within a few metres.
-	constexpr float LakeM = 3.4f;
+	constexpr float LakeM = 4.4f;
 	constexpr float ClosesM = 5.5f;
 	const TArray<float> ToLake = Grid.Far([&](int32 Index) { return Under[Index] > LakeM; });
 	const TArray<float> ToRiver = Grid.Far([&](int32 Index) { return Stream[Index] > 0.0f && Under[Index] > 0.8f && ToLake[Index] > LakeM + 0.4f; });
-	// HOW NEAR ITS MIDDLE, whatever its width: the farthest from a bank within 4 m is a whole.
+	// HOW NEAR ITS MIDDLE, whatever its width: the farthest from a bank within 2 m is a whole. Farther, and a wide place would close the narrow one beside it.
 	TArray<float> Half = Under;
-	Grid.Gather(Half, 8, [](float A, float B) { return FMath::Max(A, B); });
-	Grid.Level(Half, 3);
+	Grid.Gather(Half, 4, [](float A, float B) { return FMath::Max(A, B); });
+	Grid.Level(Half, 2);
+	for (int32 Index = 0; Index < Many; ++Index)
+	{
+		Stream[Index] *= FMath::Clamp(Under[Index] / FMath::Max(Half[Index], 0.7f), 0.0f, 1.0f) * (1.0f - Soft(0.3f, ClosesM, ToRiver[Index]));
+	}
+	CloseShortOnes();
 	ParallelFor(Many, [&](int32 Index)
 	{
-		Stream[Index] *= FMath::Clamp(Under[Index] / FMath::Max(Half[Index], 1.0f), 0.0f, 1.0f) * (1.0f - Soft(0.3f, ClosesM, ToRiver[Index]));
 		if (!IsLava(Index))
 		{
 			Run[Index] = FVector2f::ZeroVector;
@@ -560,9 +597,55 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 		const float Middle = Soft(0.0f, 2.2f, Under[Index]);
 		FVector2f& Here = Run[Index];
 		Here = FVector2f(X[Index], Y[Index]);
-		Here = Here.GetSafeNormal() * FMath::Min(1.0f, 1.6f * Here.Size()) * (12.0f + 48.0f * Middle) + Turn * 60.0f * Middle;
+		Here = Here.GetSafeNormal() * FMath::Min(1.0f, 1.6f * Here.Size()) * (12.0f + 48.0f * Middle) + Turn * 60.0f * Middle * Soft(1.0f, ClosesM, ToRiver[Index]);
 		Here = Here.GetClampedToMaxSize(MostSpeedCm);
 	});
+}
+
+void FCataclysmIslandTerrain::CloseShortOnes()
+{
+	constexpr float OpenFrom = 0.3f;
+	constexpr int32 LeastSteps = 24;
+	TArray<bool> Seen;
+	Seen.Init(false, Stream.Num());
+	TArray<int32> Piece;
+	for (int32 First = 0; First < Stream.Num(); ++First)
+	{
+		if (Seen[First] || Stream[First] < OpenFrom)
+		{
+			continue;
+		}
+		Piece.Reset();
+		Piece.Add(First);
+		Seen[First] = true;
+		FIntRect Box(FIntPoint(First % Wide, First / Wide), FIntPoint(First % Wide, First / Wide));
+		for (int32 At = 0; At < Piece.Num(); ++At)
+		{
+			const FIntPoint Here(Piece[At] % Wide, Piece[At] / Wide);
+			Box.Include(Here);
+			for (const FIntPoint& Way : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const FIntPoint Next = Here + Way;
+				if (Next.X < 0 || Next.Y < 0 || Next.X >= Wide || Next.Y >= Deep)
+				{
+					continue;
+				}
+				const int32 There = IndexOf(Next.X, Next.Y);
+				if (!Seen[There] && Stream[There] >= OpenFrom)
+				{
+					Seen[There] = true;
+					Piece.Add(There);
+				}
+			}
+		}
+		if (FMath::Max(Box.Width(), Box.Height()) < LeastSteps)
+		{
+			for (const int32 Each : Piece)
+			{
+				Stream[Each] = 0.0f;
+			}
+		}
+	}
 }
 
 void FCataclysmIslandTerrain::RunRound(const TArray<FVector3f>& Stones)

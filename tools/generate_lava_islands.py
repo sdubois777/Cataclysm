@@ -80,12 +80,12 @@ float Cover = smoothstep(-0.1, 0.1, 0.02 + 0.72 * Field.g + (Dust.b - 0.5) * 0.7
 float2 Tilt = lerp((Normals.Sample(NormalsSampler, At / RockCm).rg * 2 - 1), (AshNormals.Sample(AshNormalsSampler, At / AshCm).rg * 2 - 1), 0.15 + 0.85 * Cover);
 Tilt = lerp(Tilt, 0.9 * (Facing.Sample(FacingSampler, At / OldCm).rg * 2 - 1), Old);
 Skin = normalize(float3(N.xy / max(N.z, 0.2) + Tilt / sqrt(saturate(1 - dot(Tilt, Tilt)) + 0.01), 1));
-Rough = lerp(lerp(Told.r, Dust.r, Cover), 0.6, Old);
+Rough = lerp(lerp(Told.r, Dust.r, Cover), 0.75, Old);
 Open = lerp(lerp(Told.g, Dust.g, Cover), 0.5 + 0.5 * Slab.b, Old);
 Glow = float3(0.040, 0.0022, 0.0001) * exp(-max(Above, 0) / 14) * 0.5 * smoothstep(0.60, 0.80, Noise.Sample(NoiseSampler, At / 900).r) * Fire;
 float3 Rock = Colour.Sample(ColourSampler, At / RockCm).rgb * (1 - 0.30 * Field.b * float3(-0.3, 0.5, 0.9));
 float3 Ground = lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64 * WARM, Cover) * (0.8 + 0.4 * Field.r) * Bright * (1 - 0.45 * Burnt) * (1 - 0.45 * Steep) * (1 - 0.5 * smoothstep(-9, -1, Tongue));
-return lerp(Ground, 0.0131 * (0.7 + 0.6 * Dust.b) * (0.45 + 1.1 * Slab.g) * Slab.b, Old) * Shade;
+return lerp(Ground, 0.0085 * (0.7 + 0.6 * Dust.b) * (0.45 + 1.1 * Slab.g) * Slab.b, Old) * Shade;
 """
 
 #: THE LAVA LIES IN DIPS AND RUNS LIKE WATER. `Runs` is a picture of the whole floor that the game makes with its land (`FCataclysmIslandTerrain`): which way
@@ -118,17 +118,19 @@ float3 Flow = 0;
     Flow += Weight.x * Weight.y * Melt.SampleGrad(MeltSampler, At, float2(dot(AlongX, float2(C, S)), dot(AlongX, float2(-S, C))), float2(dot(AlongY, float2(C, S)), dot(AlongY, float2(-S, C)))).rgb;
 }
 float Inside = (River - 0.56) * 290 + 44 * (Noise.Sample(NoiseSampler, Where.xy / 640).r - 0.62) + 16 * (Flow.g - 0.4) + 9 * (Noise.Sample(NoiseSampler, Where.xy / 90).r - 0.62);
-float Stream = smoothstep(-1, 1, Inside), Piece = (Flow.g - 0.5) * 42, Skinned = max(-Inside, min(Piece, Inside - 4));
+float Stream = smoothstep(-1, 1, Inside), Piece = (Flow.g - 0.5) * 42, Skinned = max(-Inside, Piece);
 float Open = smoothstep(0.5, -0.5, Skinned) * Stream;
 // THE SKIN HAS A SIDE, dark, and the camera, which looks toward +X, sees it where the skin lies beyond the melt.
 float Side = clamp(0.35 + 1.1 * ddy(Skinned) / min(ddy(Where.x), -0.02), 0.15, 1) * 17, Lip = smoothstep(0, 1, -Skinned / Side);
 
+// BENT, so that the cracks do not lie in rows over a whole floor.
+float2 Bent = 900 * float2(Wide, Noise.Sample(NoiseSampler, Where.xy / 5200 + float2(0.37, 0.61)).r);
 float Turn = Time / 6 + 1.1 * Noise.Sample(NoiseSampler, Where.xy / 3300).r;
 float3 Seen = 0; float2 Tilt = 0, Own = 0; float Best = -1000;
 [unroll] for (int Which = 0; Which < 2; ++Which)
 {
     float Part = frac(Turn + 0.5 * Which), Share = 1 - abs(2 * Part - 1);
-    float2 At = Where.xy - Run * 6 * (Part - 0.5);
+    float2 At = Where.xy + Bent - Run * 6 * (Part - 0.5);
     float3 Slab = Slabs.Sample(SlabsSampler, At / SlabsCm).rgb;
     float Edge = Slab.r * 80 - 21 - 2.5 * Warm - 90 * (1 - smoothstep(0.36, 0.54, Share));
     float Take = step(Best, Edge);
@@ -150,7 +152,7 @@ Tilt *= lerp(1, 0.08, Open);
 Tilt /= max(1, length(Tilt) / 0.95);
 Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
 // A SATIN SHEEN toward the sun, as fresh crust has it. What is molten mirrors more.
-Rough = lerp(0.58 - 0.10 * Own.x, 0.40, Open);
+Rough = lerp(0.72 - 0.10 * Own.x, 0.42, Open);
 Shut = lerp(0.5 + 0.5 * Own.y, 1, Stream);
 float Grey = (0.35 + 1.5 * Own.x) * lerp(Own.y * Whole, 0.65 + 0.5 * Flow.b, Stream) * lerp(1, 0.55 + 0.45 * smoothstep(0, 5, Skinned), smoothstep(-9, -6, Inside));
 return dot(Seen, float3(0.3333, 0.3333, 0.3333)) * float3(0.88, 0.98, 1.14) * Bright * (Grey * (1 - Open) + 0.02) * (1 - 0.60 * exp(-max(Depth, 0) / 14));
@@ -168,7 +170,7 @@ Rough = lerp(Seen.r, 0.95, Ash);
 Open = Seen.g * Tone.g;
 float Moves = Noise.Sample(NoiseSampler, Where.xy / 420 + Time * float2(0.008, 0.005)).r;
 float Lit = Near * Near * Near * saturate(1.3 - max(N.z, 0) * 1.5) * smoothstep(0.25, 0.75, Moves);
-Glow = lerp(float3(0.30, 0.010, 0.0004), float3(0.95, 0.10, 0.005), Lit) * Lit * Fire * (0.6 + 5 * Stone.r);
+Glow = lerp(float3(0.17, 0.0085, 0.0040), float3(0.45, 0.032, 0.010), Lit) * Lit * Fire * (0.6 + 5 * Stone.r);
 Stone = lerp(Stone * float3(0.95, 0.90, 0.88) * Tone.r * 2, float3(0.128, 0.117, 0.106) * (0.8 + 1.4 * Stone.r), Ash);
 Glow += Stone * Tone.g * Fill * saturate(1 - N.z * 1.6) * smoothstep(-0.75, 0.05, N.z);
 return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near)) * lerp(Fronts, 1, saturate(N.z * 1.6));
@@ -296,7 +298,7 @@ def materials() -> None:
     # ITS SURFACE GOES WHERE ITS LEVEL IS: one number moves it, its shores and what glows beside it.
     lifts = code(g, "return float3(0, 0, LavaAt - BuiltAt);", {"LavaAt": level, "BuiltAt": number(g, "BuiltAt", -65.0)}, THREE, ())
     g.out(lifts, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-    finish(g, made, code(g, LAVA.replace("FASTEST", f"{FASTEST:.1f}"), asked, THREE, outs("Skin", "Rough", "Shut", "Glow")), ("Skin", "Rough", "Shut", "Glow"), shine=0.25)
+    finish(g, made, code(g, LAVA.replace("FASTEST", f"{FASTEST:.1f}"), asked, THREE, outs("Skin", "Rough", "Shut", "Glow")), ("Skin", "Rough", "Shut", "Glow"), shine=0.15)
 
     made, g = begun("Broken", True)
     place = g.node(unreal.MaterialExpressionTextureCoordinate)

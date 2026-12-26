@@ -77,4 +77,6 @@ private:
 
 	/** Which way the lava runs: in every river toward one end of it, quickest in its middle. A lake turns slowly. */
 	void LetItRun(int32 Seed);
+	/** Closes every open stretch shorter than 12 m: it would be a red spot on a crust and no river. */
+	void CloseShortOnes();
 };
