@@ -51,7 +51,7 @@ def test_no_round_edge_is_more_than_two_millimeters_off(name):
             assert radius * (1 - np.cos(np.pi / sides)) <= 0.2001
 
 
-@pytest.mark.parametrize("name", [n for n in MADE if n != "WideBallista"])
+@pytest.mark.parametrize("name", [n for n in MADE if n not in ("WideBallista", "LightBolt")])
 def test_nothing_floats(name):
     """Every piece reaches into the floor, or comes to within 1 cm of a piece that is held."""
     all_of_it = things.Things(1)
@@ -76,7 +76,7 @@ def test_nothing_floats(name):
 
 
 def test_five_bolts_lie_side_by_side_and_clear_of_the_frame():
-    bolt, middle = war_machines.ballista()["bolt"]
+    bolt, middle = MADE["LightBolt"]["bolt"]
     points = bolt.samples(1.2)[0] - middle
     shapes = []
     for k in range(-2, 3):
@@ -90,6 +90,17 @@ def test_five_bolts_lie_side_by_side_and_clear_of_the_frame():
     outermost = shapes[-1]
     in_frame = outermost[np.abs(outermost[:, 0] - 46) < 9]
     assert in_frame[:, 1].max() < 53 - 6.5 / 2
+
+
+def test_the_lighter_bolt_is_as_long_and_thick_as_todays_and_turns_about_the_same_point():
+    (new, about), (old, same) = MADE["LightBolt"]["bolt"], war_machines.ballista()["bolt"]
+    assert np.allclose(about, same)
+    assert np.abs(np.array(new.size()) - np.array(old.size())).max() < 1.0
+
+
+def test_the_wide_ballista_with_five_bolts_keeps_to_a_machines_limit():
+    whole = war_machines.ballista()["base"][0].triangles() + MADE["WideBallista"]["head"][0].triangles() + 5 * MADE["LightBolt"]["bolt"][0].triangles()
+    assert whole < war_machines.MOST["Ballista"]
 
 
 def test_the_shields_stay_under_the_turning_head():

@@ -192,9 +192,24 @@ def wide_bow(seed=461):
     return {"head": (p, (0, 0, 49.5))}
 
 
-THINGS = {"PlankShield": plank_shield, "BarbedStake1": lambda: barbed_stake(which=0), "BarbedStake2": lambda: barbed_stake(which=1), "BarbedStake3": lambda: barbed_stake(which=2), "WideBallista": wide_bow}
+def light_bolt(seed=481):
+    """Half the triangles of `Ballista_bolt`, the same length, thickness, head and three feathers: for a bow that carries three bolts or more."""
+    p, z = Things(seed), BOLT_UP
+    p.bar([(STRING, 0, z), (40, 0.4, z + 0.3), (113, 0, z)], (4.6, 5.6, 4.6), (4.6, 5.6, 4.6), UP, "oak", "oak", cut=1.35, rough=0.2)
+    a = np.radians((0, 60, 120, 180, 240, 300))
+    p.loft([np.column_stack((np.full(6, at), r * np.cos(a), z + r * k * np.sin(a))) for at, r, k in ((106, 3.4, 1), (115, 3.4, 1), (117.5, 6.2, 0.55), (127, 3.6, 0.6), (137.5, 0.5, 1))],
+           "steel", "steel", own_sides=True, wear=[1] * 6)
+    p.band((103, 0, z), AHEAD, 5, 5, 3.4, 0.5, nailed=())
+    p.band((-24, 0, z), AHEAD, 4.8, 4.8, 4.0, 0.6, nailed=(), surface="rope")
+    for degrees in (90, 215, 325):
+        out = np.array((0, np.cos(np.radians(degrees)), np.sin(np.radians(degrees))))
+        p.bar([np.array((-22.0, 0, z)) + out * 5.6, np.array((6.0, 0, z)) + out * 4.6], (7.4, 4.2), 0.9, np.cross(AHEAD, out), "oak", cut=0.25, rough=0.15)
+    return {"bolt": (p, (STRING, 0, z))}
+
+
+THINGS = {"PlankShield": plank_shield, "BarbedStake1": lambda: barbed_stake(which=0), "BarbedStake2": lambda: barbed_stake(which=1), "BarbedStake3": lambda: barbed_stake(which=2), "WideBallista": wide_bow, "LightBolt": light_bolt}
 #: What the coordinator asked for, "about", and a tenth more.
-MOST = {"PlankShield": 690, "BarbedStake1": 550, "BarbedStake2": 550, "BarbedStake3": 550, "WideBallista": 3900}
+MOST = {"PlankShield": 690, "BarbedStake1": 550, "BarbedStake2": 550, "BarbedStake3": 550, "WideBallista": 3900, "LightBolt": 400}
 
 
 def count():
