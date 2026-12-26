@@ -769,12 +769,16 @@ return To - P;
 CANDLES = AGE + """
 float Large = Shape.y / 100, Flame = Piece.y >= 1 ? 1 : 0, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Up = 1 - pow(1 - saturate(t / 0.16), 3);
 float Dark = Seed < Out.x - 1.5 ? 1 : Seed < Out.x - 0.5 ? saturate((Now - Out.y) / 0.07) : 0;
-float3 To = P * Large;
+// NO TWO MELTED ALIKE: each has its own height, leans its own way and has run down unevenly on its sides.
+float h = Flame ? saturate(Piece.x) : 0, High = P.z - 8.5 * h, Up30 = saturate(High / 30), Short = 0.72 + 0.5 * frac(Seed * 0.618034), Ang = atan2(P.y, P.x);
+float3 Own = float3(P.xy * (Flame ? 0.62 : 1 + 0.20 * sin(Ang * 2 + Seed * 1.9 + High * 0.16) + 0.13 * sin(Ang * 3 - Seed * 4.1 - High * 0.31)), High * Short + 8.5 * h * (Flame ? 1.25 : 1));
+Own.xy += Up30 * Up30 * 4.5 * float2(sin(Seed * 5.3), cos(Seed * 3.7));
+float3 To = Own * Large;
 if (Flame)
 {
-    float h = saturate(Piece.x), Burns = Up * (1 - Dark) * (1 - Gone);
+    float Burns = Up * (1 - Dark) * (1 - Gone);
     float Licks = 0.82 + 0.13 * sin(Now * 17 + Seed * 4.7) + 0.08 * sin(Now * 41 + Seed * 9.1);
-    float3 Wick = float3(P.xy * 0, P.z - 8.5 * h) * Large;
+    float3 Wick = float3(Up30 * Up30 * 4.5 * float2(sin(Seed * 5.3), cos(Seed * 3.7)), High * Short) * Large;
     To = lerp(Wick, To, float3(Burns, Burns, Burns * Licks));
     To.xy += h * h * 2.2 * Large * (float2(sin(Now * 7 + Seed * 3.1), cos(Now * 5 + Seed * 5.3)) + 2.5 * Dark);
 }
@@ -864,7 +868,8 @@ float2 Up = A.xy, Back = A.zw;
 }
 To.y = -To.y;
 Bent = Its * float3(1, -1, 1);
-Told = float4(See, t, 0, 0);
+// WHERE ON THE HEAD a point is: the skin draws the beak and the eyes by it.
+Told = float4(See, t, Paint.r > 0.25 ? -100 : P.x, P.z);
 return To - P;
 """
 
@@ -1134,10 +1139,11 @@ return Skins;
 """
 #: THE SPEAR'S OLD VERTEBRAE AND BLADE: dry bone that is seen against the floor, and of a spine that slides out only what is out.
 PUSHED_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Cover *= Told.z > 0.001 ? 0 : 1;\nCover *= Grain")
-#: A CROW IS BLACK, but not a hole in the picture: the edges of its feathers are dusty grey.
+#: A CROW IS BLACK and clearly darker than any floor. Only its beak (`beak` in `tools/models/death_crow.py`) and its small eyes are pale.
 CROW_SKIN = DRY + """
-float Edge = smoothstep(0.45, 0.75, Grain);
-Skins = lerp(dot(Skins, float3(0.21, 0.72, 0.07)), Skins, 0.25) * lerp(0.35, 1.3, Edge) + lerp(0.004, 0.030, Edge) * float3(0.95, 1.0, 1.06);
+float Beak = smoothstep(23.6, 24.6, Told.z), Eye = 1 - smoothstep(0.9, 1.3, length(Told.zw - float2(20.3, 3.4)));
+Skins = dot(Skins, float3(0.21, 0.72, 0.07)) * lerp(0.10, 0.32, smoothstep(0.45, 0.75, Grain)) + 0.0015;
+Skins = lerp(lerp(Skins, float3(0.200, 0.188, 0.155), Beak), float3(0.40, 0.44, 0.45), Eye);
 Glow = Skins * Lift;
 return Skins;
 """
@@ -1149,15 +1155,16 @@ Cover *= Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
-#: DIRTY PALE TALLOW, and a small flame of pale ice blue, its foot nearly dark.
+#: DIRTY YELLOW-GREY WAX, and a small flame of pale ice blue, its foot nearly dark.
 CANDLE_SKIN = DRY + """
 float Own = Told.z > -0.5 ? 1 : 0;
-Skins = Own ? float3(0.02, 0.025, 0.03) : saturate(Skins * 1.7);
+// OLD WAX, yellow-grey, with soot and dirt in its runs.
+Skins = Own ? float3(0.02, 0.025, 0.03) : Skins * float3(0.74, 0.64, 0.42) * lerp(0.45, 1.05, smoothstep(0.35, 0.62, Grain));
 Cover *= Own && Told.z < 0.02 ? 0 : Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(0.6, 2.6, Of.g) * Told.z : Skins * Lift;
 return Skins;
 """
-#: DIRTY FROST IN CROOKED STREAKS: from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them. It shoots out at once and crumbles
+#: DIRTY FROST IN CROOKED STREAKS: from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them and through them, as in `FROST` of `generate_hurting_floor.py`. It shoots out at once and crumbles
 #: as it is closed. `Told` is as `EARTH` tells it.
 FROST_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
@@ -1169,33 +1176,43 @@ Cover = 0;
 [unroll] for (int Step = 2; Step >= 0; --Step)
 {
     float2 q = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0));
-    // THE SEAM is measured in half its own width, so that it is as crooked whether it is three metres long or ten.
-    float2 w = Kind > 0.5 ? float2(q.x / Narrow, q.y) * 0.5 : q, At = w * (Kind > 0.5 ? 0.22 : 0.62) + Own * float2(0.37, 0.61);
-    float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.7 + 0.4).r, C = Noise.Sample(NoiseSampler, At * 9.1 + 0.7).r, Near;
+    // IN METRES, or a long seam's frost would be coarser than a short one's.
+    float2 At = (Kind > 0.5 ? float2(q.x / Narrow, q.y) * 0.6 : q * 3.6) + Own * float2(3.7, 6.1);
+    float A = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 2.6)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 2.6) * 1.31 + 0.37))).r - 1.24)), B = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 0.74 + 0.3)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 0.74 + 0.3) * 1.31 + 0.37))).r - 1.24)), Lines = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 0.9 + 0.23)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 0.9 + 0.23) * 1.31 + 0.37))).r - 1.24));
+    float Fine = Noise.Sample(NoiseSampler, At / 0.31).r, Grain = Noise.Sample(NoiseSampler, At / 0.12 + 0.17).r;
+    float Feathers = 0.5 * Fine + 0.35 * Grain + 0.3 * (1 - abs(2 * B - 1.2)), Rime, Crack;
     if (Kind > 0.5)
     {
-        // ZIGZAG with corners: two saws of different length, and a hair of a branch at each corner.
-        float x = q.x / Narrow, Saw = abs(frac(x * 0.31 + Own * 0.23) * 2 - 1) - 0.5, Fine = abs(frac(x * 0.83 + Own * 0.41) * 2 - 1) - 0.5;
-        float Line = 0.62 * Saw + 0.26 * Fine + (B - 0.5) * 0.22, Off = abs(q.y - Line), Wide = 0.16 + 0.20 * A;
-        float Branch = abs(abs(q.y - Line) - 0.55 * frac(x * 0.62 + Own * 0.17)) + (frac(x * 0.62 + Own * 0.17) > 0.62 ? 1 : 0);
-        Near = max(1 - Off / Wide, 0.75 - Branch / 0.13) * (q.x * 0.5 + 0.5 < Opens * 1.02 ? 1 : 0) * (abs(q.x) < 1.0 ? 1 : 0);
+        // THE STONE CRACKS FIRST, thin and jagged, a hair of a branch at some corners; frost only along the crack's edges and broken up.
+        float x = q.x / Narrow, Saw = abs(frac(x * 0.31 + Own * 0.23) * 2 - 1) - 0.5, Small = abs(frac(x * 0.83 + Own * 0.41) * 2 - 1) - 0.5;
+        float Line = 0.62 * Saw + 0.26 * Small + (B - 0.62) * 0.35 + (Grain - 0.62) * 0.05, Off = abs(q.y - Line), From = frac(x * 0.62 + Own * 0.17);
+        float There = (q.x * 0.5 + 0.5 < Opens * 1.02 ? 1 : 0) * smoothstep(1.0, 0.93, abs(q.x)), Half = 0.045 * (0.45 + 0.9 * A);
+        float Branch = From > 0.62 ? 1 : abs(Off - 0.55 * From);
+        Crack = max(1 - smoothstep(0.6 * Half, Half, Off), 0.8 * (1 - smoothstep(0.012, 0.024, Branch))) * There;
+        Rime = smoothstep(0.62, 0.86, Feathers - 0.42 * saturate((Off - Half) / (0.10 + 0.12 * A))) * smoothstep(0.24, 0.12, Off) * There;
     }
     else
     {
-        float Far = length(w), Turn = atan2(w.y, w.x);
+        float Far = length(q), Turn = atan2(q.y, q.x);
         // CROOKED: the angle is bent by a pattern on the floor and not by the distance, so that each streak has corners.
-        float Bent = Turn + (A - 0.5) * 1.5 * smoothstep(0.05, 0.7, Far) + (B - 0.5) * 0.30;
+        float Bent = Turn + (A - 0.62) * 1.5 * smoothstep(0.05, 0.7, Far) + (B - 0.62) * 0.4;
         float Broad = Noise.SampleLevel(NoiseSampler, float2(Bent * 0.7958, Own * 0.137 + 0.11), 1).r, Thin = Noise.SampleLevel(NoiseSampler, float2(Bent * 2.8648, Own * 0.237 + 0.57), 1).r;
-        float Streak = smoothstep(0.50, 0.66, 0.45 * Broad + 0.55 * Thin), Reaches = lerp(0.18, 1.0, smoothstep(0.38, 0.62, Broad)) * Opens;
-        Near = max(Streak * 1.3 - 0.35, 0.9 - Far * 7) * smoothstep(0.0, 0.12, Reaches - Far);
+        // HOW FAR INSIDE ITS TORN EDGE. It grows thinner toward the true rim and is never cut by it.
+        float In = lerp(0.30, 1.0, smoothstep(0.50, 0.74, 0.4 * Broad + 0.6 * Thin)) * Opens - Far + (A - 0.62) * 0.55 + (B - 0.62) * 0.34;
+        float Lies = smoothstep(-0.03, 0.30, min(In, (1 - Far) * 1.1));
+        // IT SITS IN FINE LINES like joints and in feathers between them; the middles of the stones are seen through it.
+        float Joint = (1 - smoothstep(0.010, 0.050, abs(Lines - 0.62))) * smoothstep(0.42, 0.62, 0.6 * Fine + 0.4 * Grain);
+        Rime = saturate(Lies * 3) * max(smoothstep(0.62, 0.88, Feathers - 0.30 * (1 - Lies)), 1.35 * Joint * Lies);
+        Crack = (1 - smoothstep(0.004, 0.011, abs(Lines - 0.62))) * smoothstep(0.2, 0.6, Lies) * smoothstep(0.55, 0.70, A);
     }
-    float White = saturate(Near * 1.6) * smoothstep(0.26, 0.55, 0.6 * C + 0.4 * B);
-    White *= B > 1.15 * Gone - 0.15 ? 1 : 0;
-    Highs[Step] = 4.5 * White * (0.5 + C);
-    // DIRTY: grey where it is thin, and wet black beside it.
-    Skins = lerp(float3(0.012, 0.015, 0.020), lerp(float3(0.085, 0.090, 0.090), float3(0.255, 0.272, 0.280), C * 0.6 + 0.4 * A), smoothstep(0.10, 0.55, White));
-    Rough = lerp(0.45, 0.85, White);
-    Cover = saturate((White - 0.12) / 0.20);
+    float Stays = B * 1.0 > 1.25 * Gone - 0.10 ? 1 : 0;
+    Rime *= Stays;
+    Crack *= Stays;
+    Highs[Step] = 2.2 * saturate(Rime) * (0.4 + Fine) - 2.5 * Crack;
+    // DIRTY AND THIN: no black beside it but the crack itself.
+    Skins = lerp(float3(0.170, 0.180, 0.182) * (0.55 + 0.6 * Grain), float3(0.006, 0.006, 0.006), saturate(Crack * 1.3));
+    Rough = lerp(0.85, 0.6, saturate(Rime));
+    Cover = saturate(max(0.62 * Rime, Crack));
 }
 Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), Ax = cross(Py, Nn), Bx = cross(Nn, Px);
@@ -1220,7 +1237,7 @@ float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.
 float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
 float Opens = 1 - pow(1 - saturate(Told.y / 0.24), 2);
 // THE BROKEN EARTH ROUND A REAL PIT: long as a grave or round as Open Grave's, and nothing in its middle, which is most of it.
-bool Alone = Kind > 4.5 && Kind < 5.5, Long = Kind < 0.5 || (Alone && Narrow < 0.9);
+bool Alone = Kind > 4.5 && Kind < 5.5, Torn = Kind > 6.5, Long = Kind < 0.5 || Torn || (Alone && Narrow < 0.9);
 // AN EDGE IS AS SOFT AS ONE DOT IS WIDE, which `Dots` spreads over eight pictures.
 float Soft = 1.5 * max(length(Right * float2(1, Narrow)), length(Below * float2(1, Narrow)));
 float3 Skins = 0, Lit = 0, Highs = 0;
@@ -1243,8 +1260,9 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
     // HOW FAR INSIDE ITS EDGE: a grave has long straight sides, torn corners and a rim as wide at its ends as at its sides; frozen ground is round.
     float2 s = max(float2(1 - (1 - abs(q.x)) / Narrow, abs(q.y)), 0);
     s *= s;
-    float In = Long ? 1 - pow(dot(s, s), 0.25) : 1 - length(q), Bends = (A - 0.5) * 0.34 + (B - 0.5) * 0.16;
-    In += Alone ? Bends * (Long ? 0.5 : 0.22) : Bends - (1 - Opens) * 1.1 - Gone * 1.25;
+    // THE SEVENTH IS A HOLE THAT BROKE OPEN: no side of it is straight and its rim has crumbled in.
+    float In = Torn ? 1 - sqrt(s.x + s.y) + (A - 0.62) * 0.70 + (B - 0.62) * 0.50 + (C - 0.62) * 0.24 : Long ? 1 - pow(dot(s, s), 0.25) : 1 - length(q), Bends = (A - 0.5) * 0.34 + (B - 0.5) * 0.16;
+    In += Torn ? -(1 - Opens) * 1.1 - Gone * 1.25 : Alone ? Bends * (Long ? 0.5 : 0.22) : Bends - (1 - Opens) * 1.1 - Gone * 1.25;
     float High = 0;
     if (Alone)
     {
@@ -1255,7 +1273,7 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(0.6, 1.1, smoothstep(0, 0.3, Over));
         Cover = Near > 0 ? saturate(Over / (Soft * (Long ? 1 / Narrow : 3)) + 0.5) : 0;
     }
-    else if (Kind < 0.5)
+    else if (Kind < 0.5 || Torn)
     {
         // THE HOLE IS BLACK. Broken earth lies heaped round it: clods, some of them out over the hole, and crumbs on the floor.
         float D = Noise.Sample(NoiseSampler, At * 5.3 + 0.2).r, Clod = smoothstep(0.50, 0.68, D) * smoothstep(-0.26, -0.02, In);
@@ -1468,6 +1486,11 @@ Cover = 0.88 * smoothstep(1 - On * 1.25, 1.2 - On * 1.25, Grain);
 return float3(0.0045, 0.0045, 0.005) * (0.6 + 0.8 * Grain);
 """
 DULL_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER}
+#: A THROWN SPEAR IS PALE BONE while it flies, whatever it is made of in the hand. It lies on the weapon's own model, so it reads no picture of ours by that model's places.
+FLOWN = """
+float Grain = Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z * 0.35) / 19).r, Broad = Noise.Sample(NoiseSampler, float2(P.x - P.y, P.z * 0.8) / 63 + 0.4).r;
+return lerp(float3(0.200, 0.180, 0.130), float3(0.520, 0.485, 0.395), smoothstep(0.42, 0.75, 0.6 * Grain + 0.4 * Broad));
+"""
 
 SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Death_linen", HANG, LINEN_SKIN, True),
          "Cloth": ("SM_Death_burial_cloth", DRAPE, CLOTH_SKIN, True), "Knife": ("SM_Death_wraith_knife", FLY, KNIFE_SKIN, False),
@@ -1699,6 +1722,20 @@ def dull(noise) -> None:
     fx.save(made)
 
 
+def flown(noise) -> None:
+    replace(f"{fx.MATERIALS}/M_Death_Flown")
+    made = fx.create("M_Death_Flown", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    g = fx.Graph(made)
+    look = code(g, FLOWN, {
+        "P": carried(g, g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
+                               local_origin=unreal.LocalPositionOrigin.INSTANCE)), "Noise": picture(g, noise, "MASKS")}, THREE, ())
+    g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
+    g.out(g.number(0.85), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.number(0.15), unreal.MaterialProperty.MP_SPECULAR)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def pall(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Pall")
     made = fx.create("M_Death_Pall", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
@@ -1757,6 +1794,7 @@ def build() -> None:
     soul(noise)
     edge(noise)
     dull(noise)
+    flown(noise)
     pall(noise)
     unreal.log(f"Built {len(SIGNS)} of Death's signs, the rime and rot of a body, a soul that hangs out of one, and a blade's pale edge.")
 

@@ -228,6 +228,8 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static const TCHAR* const SoulMaterial;
 	static const TCHAR* const EdgeMaterial;
 	static const TCHAR* const DullMaterial;
+	/** Pale bone on a spear that flies, on the weapon's own model. */
+	static const TCHAR* const FlownMaterial;
 	/** A banner's pole and bar, on the game's own spear. */
 	static const TCHAR* const PoleMaterial;
 	/** The floor without colour, a decal. */

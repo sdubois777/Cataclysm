@@ -6,9 +6,11 @@
 #include "AbilitySystem/CataclysmDeathGrips.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "Character/CataclysmBodySlide.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -245,6 +247,54 @@ namespace CataclysmSkillVisualsDeathSpearFile
 
 	// ---------------------------------------------------------------- Soul Lance
 
+	/** THE HAND STAYS EMPTY until every spear it threw is through or back, or until its user moves in another skill, which has the weapon. */
+	void HandStaysEmpty(const FScene& Scene, UStaticMeshComponent& Held)
+	{
+		static TMap<TWeakObjectPtr<UStaticMeshComponent>, int32> Thrown;
+		const ACataclysmPlayerCharacter* User = Cast<ACataclysmPlayerCharacter>(&Scene.User);
+		if (!User || Scene.Place.bFromACopy)
+		{
+			return;
+		}
+		const TWeakObjectPtr<UStaticMeshComponent> Hand(&Held);
+		++Thrown.FindOrAdd(Hand);
+		Held.SetHiddenInGame(true, /*bPropagateToChildren=*/true);
+		const TSharedRef<bool> bOut = MakeShared<bool>(true);
+		const auto Back = [Hand, bOut]
+		{
+			int32* Many = *bOut ? Thrown.Find(Hand) : nullptr;
+			*bOut = false;
+			if (Many && --*Many <= 0)
+			{
+				Thrown.Remove(Hand);
+				if (Hand.IsValid())
+				{
+					Hand->SetHiddenInGame(false, /*bPropagateToChildren=*/true);
+				}
+			}
+		};
+		Scene.Shown.Every(1.0f / 60.0f, [Back, Whose = TWeakObjectPtr<const ACataclysmPlayerCharacter>(User), Threw = User->LastMovementBegun()](ACataclysmDeathShown&)
+		{
+			if (!Whose.IsValid() || Whose->LastMovementBegun() != Threw)
+			{
+				Back();
+			}
+		});
+		Scene.Shown.AtTheEnd(Back);
+	}
+
+	/** PALE BONE AND A THIRD THICKER than in the hand while it flies, or nobody sees it. */
+	void FliesAsBone(const FScene& Scene, UStaticMesh& Spear, const FVector& Scale, bool bPointsUp, USceneComponent& Shot, bool bButtAhead)
+	{
+		constexpr double Thicker = 4.0 / 3.0;
+		UStaticMeshComponent* Flies = FCataclysmDeathFar::SpearOn(Scene.Shown, Spear, Scale * FVector(Thicker, Thicker, 1.0), bPointsUp, Shot, bButtAhead);
+		UMaterialInterface* Bone = FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmDeathSigns::FlownMaterial);
+		for (int32 Slot = 0; Flies && Bone && Slot < Flies->GetNumMaterials(); ++Slot)
+		{
+			Flies->SetMaterial(Slot, Bone);
+		}
+	}
+
 	/** OUT OF A TRAP IT IS THE SPEAR OF THE TABLE, because its owner may hold another weapon by then. */
 	void SpearFlies(const FScene& Scene, bool bButtAhead)
 	{
@@ -265,13 +315,14 @@ namespace CataclysmSkillVisualsDeathSpearFile
 			if (Spear)
 			{
 				const bool bPointsUp = UCataclysmWeaponMeshes::StrikingPart(Table, Base, Spear->GetBounds()).Z >= 0.0;
-				FCataclysmDeathFar::SpearOn(Scene.Shown, *Spear, FVector(Scale), bPointsUp, *Shot, bButtAhead);
+				FliesAsBone(Scene, *Spear, FVector(Scale), bPointsUp, *Shot, bButtAhead);
 				return;
 			}
 		}
-		if (const UStaticMeshComponent* Held = SpearOf(Scene); Held && Held->GetStaticMesh())
+		if (UStaticMeshComponent* Held = SpearOf(Scene); Held && Held->GetStaticMesh())
 		{
-			FCataclysmDeathFar::SpearOn(Scene.Shown, *Held->GetStaticMesh(), Held->GetComponentScale(), FCataclysmSkillBodies::StrikingEndCm(*Held) >= 0.0f, *Shot, bButtAhead);
+			HandStaysEmpty(Scene, *Held);
+			FliesAsBone(Scene, *Held->GetStaticMesh(), Held->GetComponentScale(), FCataclysmSkillBodies::StrikingEndCm(*Held) >= 0.0f, *Shot, bButtAhead);
 		}
 	}
 
@@ -353,8 +404,8 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Movement"), EMoment::Hit, &RimeOnTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::Crossed, &WoundInTheBack, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::LineAhead, &RibsSnapUp, ESign::Coffin, nullptr, nullptr, 3.2f, ESign::Frost},
-		{TEXT("Death_Spear_Special"), EMoment::Flight, &LanceFlies},
-		{TEXT("Death_Spear_Special"), EMoment::FlightBack, &LanceFliesBack},
+		{TEXT("Death_Spear_Special"), EMoment::Flight, &LanceFlies, ESign::Count, FCataclysmDeathSigns::FlownMaterial},
+		{TEXT("Death_Spear_Special"), EMoment::FlightBack, &LanceFliesBack, ESign::Count, FCataclysmDeathSigns::FlownMaterial},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, &StandsWhereItStopped},
 	};
 }

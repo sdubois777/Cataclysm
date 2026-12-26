@@ -26,6 +26,7 @@ const TCHAR* const FCataclysmDeathSigns::BodyMaterial = TEXT("/Game/Effects/Mate
 const TCHAR* const FCataclysmDeathSigns::SoulMaterial = TEXT("/Game/Effects/Materials/M_Death_Soul.M_Death_Soul");
 const TCHAR* const FCataclysmDeathSigns::EdgeMaterial = TEXT("/Game/Effects/Materials/M_Death_Edge.M_Death_Edge");
 const TCHAR* const FCataclysmDeathSigns::DullMaterial = TEXT("/Game/Effects/Materials/M_Death_Dull.M_Death_Dull");
+const TCHAR* const FCataclysmDeathSigns::FlownMaterial = TEXT("/Game/Effects/Materials/M_Death_Flown.M_Death_Flown");
 const TCHAR* const FCataclysmDeathSigns::PoleMaterial = TEXT("/Game/Effects/Materials/M_Death_Pole.M_Death_Pole");
 const TCHAR* const FCataclysmDeathSigns::PallMaterial = TEXT("/Game/Effects/Materials/M_Death_Pall.M_Death_Pall");
 const TCHAR* const FCataclysmDeathSigns::CopyMaterial = TEXT("/Game/Effects/Materials/M_Death_Copy.M_Death_Copy");

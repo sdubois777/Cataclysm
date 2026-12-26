@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmDeathLookParts.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -68,6 +69,10 @@ namespace CataclysmDeathFlockFile
 		TWeakObjectPtr<ACataclysmDeathShown> HeldBy;
 		FName SkillRow;
 		FVector Middle = FVector::ZeroVector;
+		/** What they circle over: the enemy they hunt, or the user. As high as the user's middle. */
+		FVector Over = FVector::ZeroVector;
+		TWeakObjectPtr<const AActor> Hunted;
+		double LooksAgainAt = 0.0;
 		double Last = 0.0;
 		float WheelCm = 0.0f;
 		/** One that came for a single dive has no circle to go back to. */
@@ -82,12 +87,38 @@ namespace CataclysmDeathFlockFile
 		return FMath::Frac(0.37 + Which * Step);
 	}
 
-	/** Its place in the circle. FROM THE MIDDLE OF THE USER'S BODY, 90 cm over the floor. */
+	/** The nearest enemy, for as long as it is one and near. They glide over to another. */
+	void Hunt(FFlock& Flock, double Now, double Seconds)
+	{
+		constexpr float SeesCm = 900.0f;
+		constexpr double LooksEverySeconds = 0.4;
+		const AActor* User = Flock.User.Get();
+		const bool bFirst = Flock.LooksAgainAt <= 0.0;
+		if (User && Now >= Flock.LooksAgainAt)
+		{
+			Flock.LooksAgainAt = Now + LooksEverySeconds;
+			const TArray<AActor*> Near = UCataclysmTargeting::FindEnemiesInSphere(User->GetWorld(), User, User->GetActorLocation(), SeesCm);
+			if (!Near.Contains(Flock.Hunted.Get()))
+			{
+				Flock.Hunted = Near.IsEmpty() ? nullptr : Near[0];
+			}
+		}
+		FVector To = Flock.Middle;
+		if (const AActor* Hunted = Flock.Hunted.Get())
+		{
+			const FVector At = FCataclysmBodySlide::SeenAt(*Hunted);
+			To.X = At.X;
+			To.Y = At.Y;
+		}
+		Flock.Over = bFirst ? To : FMath::Lerp(Flock.Over, To, 1.0 - FMath::Exp(-Seconds * 3.0));
+	}
+
+	/** Its place in the circle, NEVER MORE THAN THREE METRES OUT. FROM THE MIDDLE OF THE USER'S BODY, 90 cm over the floor. */
 	FVector CirclesAt(const FCrow& Crow, const FVector& Middle, double Now)
 	{
-		const double Far = 280.0 + 300.0 * Uneven(Crow.Which, 0.618034);
+		const double Far = 110.0 + 155.0 * Uneven(Crow.Which, 0.618034);
 		const double High = 100.0 + 150.0 * Uneven(Crow.Which, 0.754878);
-		const double Fast = 430.0 + 140.0 * Uneven(Crow.Which, 0.569840);
+		const double Fast = 320.0 + 120.0 * Uneven(Crow.Which, 0.569840);
 		const double Way = Crow.Which % 3 == 2 ? -1.0 : 1.0;
 		const double Turn = Way * Now * Fast / Far + UE_TWO_PI * Uneven(Crow.Which, 0.438579);
 		const double Wide = Far * (1.0 + 0.13 * FMath::Sin(Now * 0.7 + Crow.Which * 2.0));
@@ -136,7 +167,8 @@ namespace CataclysmDeathFlockFile
 			Body->SetMaterial(0, Paint);
 			Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Body->SetGenerateOverlapEvents(false);
-			Body->SetCastShadow(false);
+			// ITS SHADOW ON THE FLOOR says how high it is.
+			Body->SetCastShadow(true);
 			Body->SetWorldLocation(Crow.At);
 			// NOBODY SEES IT WHERE IT STOOD BEFORE ITS FIRST FRAME.
 			Body->SetVisibility(false);
@@ -175,12 +207,12 @@ namespace CataclysmDeathFlockFile
 		switch (Crow.Flight)
 		{
 		case EFlight::Circles:
-			Crow.At = CirclesAt(Crow, Flock.Middle, Now);
+			Crow.At = CirclesAt(Crow, Flock.Over, Now);
 			ToGlide = static_cast<float>(FMath::Clamp(0.2 + 1.7 * FMath::Sin(Now * 1.1 + Crow.Which * 1.9), 0.0, 1.0));
 			break;
 		case EFlight::Climbs:
 			// AS IT WAS FLYING at first, and more and more toward its place.
-			Crow.At = FMath::Lerp(Crow.From + Crow.FromSpeed * Gone, CirclesAt(Crow, Flock.Middle, Now), static_cast<double>(FMath::SmoothStep(0.0f, 1.0f, Share)));
+			Crow.At = FMath::Lerp(Crow.From + Crow.FromSpeed * Gone, CirclesAt(Crow, Flock.Over, Now), static_cast<double>(FMath::SmoothStep(0.0f, 1.0f, Share)));
 			BeatsFaster = 1.5f;
 			if (Share >= 1.0f)
 			{
@@ -192,8 +224,10 @@ namespace CataclysmDeathFlockFile
 			{
 				Crow.PreyAt = FCataclysmBodySlide::ChestSeenAt(*Prey);
 			}
-			ToFold = 1.0f;
-			Crow.At = FMath::Lerp(Crow.From, Crow.PreyAt, static_cast<double>(FMath::Pow(Share, 1.3f)));
+			// WITH OPEN WINGS, a little drawn in, so that it is seen coming.
+			ToFold = 0.2f;
+			ToGlide = 1.0f;
+			Crow.At = FMath::Lerp(Crow.From, Crow.PreyAt, static_cast<double>(FMath::Pow(Share, 1.2f)));
 			break;
 		case EFlight::Wheels:
 			Crow.At = FMath::Lerp(Crow.From, WheelsAt(Crow, Flock, Share), static_cast<double>(FMath::SmoothStep(0.0f, 0.25f, Share)));
@@ -271,6 +305,7 @@ namespace CataclysmDeathFlockFile
 			{
 				Flock->Middle = FCataclysmBodySlide::SeenAt(*User);
 			}
+			Hunt(*Flock, Now, Seconds);
 			for (FCrow& Crow : Flock->Crows)
 			{
 				Carry(*Flock, Crow, Now, Seconds);

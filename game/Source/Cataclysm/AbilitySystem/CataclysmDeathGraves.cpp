@@ -261,7 +261,7 @@ ACataclysmModelLook* FCataclysmDeathGraves::BellOn(const AActor& User, USkeletal
 }
 
 ACataclysmModelLook* FCataclysmDeathGraves::Earth(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, bool bFrozen, float Seconds,
-												  const FCataclysmModelHold& Holds)
+												  const FCataclysmModelHold& Holds, bool bBrokeOpen)
 {
 	using namespace CataclysmDeathGravesFile;
 	FCataclysmModelPiece Torn = PieceOf(ESign::Earth, Seconds);
@@ -269,7 +269,9 @@ ACataclysmModelLook* FCataclysmDeathGraves::Earth(const AActor& User, const FVec
 	Torn.OverTheFloorCm = 0.0f;
 	Torn.LengthCm = LongCm;
 	Torn.SizeCm = WideCm;
-	Torn.Bend = bFrozen ? 1.0f : 0.0f;
+	/** The kinds of ground its material draws (`EARTH_SKIN` in `tools/generate_death_signs.py`). */
+	constexpr float BrokeOpen = 7.0f;
+	Torn.Bend = bBrokeOpen ? BrokeOpen : bFrozen ? 1.0f : 0.0f;
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Torn, 1), Holds);
 }
 

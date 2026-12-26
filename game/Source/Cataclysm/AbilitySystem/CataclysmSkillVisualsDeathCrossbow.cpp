@@ -404,7 +404,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		{TEXT("Death_Crossbow_Ultimate"), EMoment::Wound, &RotsWhereABoltStruck, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Crossbow_Movement"), EMoment::Flight, &SeamUnderTheBolt, ESign::Nail, nullptr, nullptr, 2.0f, ESign::Frost},
 		{TEXT("Death_Crossbow_Movement"), EMoment::Hit, &RimeClimbsTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
-		{TEXT("Death_Crossbow_Special"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
+		{TEXT("Death_Crossbow_Special"), EMoment::Rises, &BrokenGraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},
 		{TEXT("Death_Crossbow_Special"), EMoment::Stands, &HoldsYourWeapon},
 	};
 }

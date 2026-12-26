@@ -988,9 +988,9 @@ SYSTEMS |= {
     },
     # BEHIND A SPEAR THAT FLIES, along X, 100 cm to each side of it: a straight curtain of dust that falls out of its way. NOT IN ITS OWN SPACE: it hangs where the spear was.
     "NS_Death_Lance_Dust": {
-        "Falls": {"material": DUSTY, "rate": 130, "life": (0.45, 0.85), "wide": (26, 48), "tall": (34, 62), "at": f"float3(-20.0 - rand(40.0), 0.0, 0.0) + {OUT} * rand(9.0)", "speed": f"{OUT} * rand(24.0)",
-                  "falls": -210, "drag": 0.6, "tilt": 180, "size": THICK, "colour": DUST, "alpha": "0.72 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
-        "Grains": {"material": CHIP, "rate": 90, "life": (0.4, 0.7), "wide": (2, 5), "tall": (3, 8), "at": f"float3(-10.0 - rand(50.0), 0.0, 0.0) + {OUT} * rand(8.0)", "speed": f"{OUT} * rand(30.0)",
+        "Falls": {"material": DUSTY, "rate": 420, "life": (0.75, 1.15), "wide": (34, 62), "tall": (44, 80), "at": f"float3(-20.0 - rand(40.0), 0.0, 0.0) + {OUT} * rand(9.0)", "speed": f"{OUT} * rand(24.0)",
+                  "falls": -170, "drag": 0.6, "tilt": 180, "size": THICK, "colour": f"{DUST} * 1.7 + 0.05", "alpha": "0.85 * (1.0 - {age} * {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        "Grains": {"material": CHIP, "rate": 200, "life": (0.55, 0.85), "wide": (3, 6), "tall": (3, 8), "at": f"float3(-10.0 - rand(50.0), 0.0, 0.0) + {OUT} * rand(8.0)", "speed": f"{OUT} * rand(30.0)",
                    "falls": -560, "tilt": 180, "spin": 300, "size": THICK, "colour": BONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
         "Streak": {"material": EDGE, "rate": 34, "life": (0.12, 0.18), "wide": (9, 12), "tall": (200, 260), "at": "float3(-120.0 - rand(40.0), 0.0, 0.0)", "speed": "float3(-120.0, 0.0, 0.0)",
                    "follows": True, "along": True, "size": THICK, "colour": f"{COLD} * 1.05", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}"},

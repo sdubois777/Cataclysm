@@ -543,8 +543,9 @@ namespace CataclysmDeathFilm
 		To.Add(TEXT("none_spared"), 5.0f, FAt(0.0, -100.0), FAt(0.0, 200.0),
 			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(420.0, 160.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(200.0, 560.0, -110.0f), FStand{FAt(-230.0, 480.0), -70.0f}},
 			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}, FAct{2.6f, ESlot::None, FAt(4000.0, 0.0), 0.7f}});
-		To.Add(TEXT("parting_shot"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 330.0), -90.0f}, Dark(360.0, 500.0, 180.0f)},
-			   {FAct{PressSeconds, ESlot::Movement, FAt(-560.0, 0.0)}});
+		// ALL THREE LEAPS GO AWAY FROM THE WALLS that would hide the player.
+		To.Add(TEXT("parting_shot"), 4.6f, FAt(-100.0, -200.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 330.0), -90.0f}, Dark(360.0, 500.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(420.0, 0.0)}});
 		// IT STANDS FIVE SECONDS and then crumbles.
 		To.Add(TEXT("effigy"), 8.4f, FAt(0.0, -460.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 420.0), -90.0f}, Dark(360.0, 160.0, 180.0f)}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)}});
 		// WITH A SKILL ENCHANTMENT WORN.
@@ -558,11 +559,11 @@ namespace CataclysmDeathFilm
 		To.Add(TEXT("worn_one_more_each"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 100.0),
 			   {Weak(0.0, 200.0, -90.0f), Weak(260.0, 160.0, 180.0f), Weak(-260.0, 160.0, 0.0f), Dark(60.0, 460.0, -90.0f)}, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
 			   TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"));
-		To.Add(TEXT("worn_more_bolts"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 100.0),
-			   {FStand{FAt(0.0, 330.0), -90.0f}, Dark(300.0, 420.0, 180.0f), FStand{FAt(-420.0, 420.0), 0.0f}, Dark(-560.0, 330.0, -45.0f)}, {FAct{PressSeconds, ESlot::Movement, FAt(-400.0, -200.0)}},
+		To.Add(TEXT("worn_more_bolts"), 4.6f, FAt(-100.0, -200.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 330.0), -90.0f}, Dark(300.0, 420.0, 180.0f), FStand{FAt(-420.0, 420.0), 0.0f}, Dark(-560.0, 330.0, -45.0f)}, {FAct{PressSeconds, ESlot::Movement, FAt(380.0, -200.0)}},
 			   TEXT("Positive_Parting_Shot_looses_a_bolt_at_2_4_more_of_the_ne"));
-		To.Add(TEXT("worn_backward"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0), {FStand{FAt(0.0, 260.0), -90.0f}, Dark(280.0, 330.0, 180.0f)},
-			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 300.0)}}, TEXT("Positive_Parting_Shot_leaps_backward_away_from_where_you"));
+		To.Add(TEXT("worn_backward"), 4.2f, FAt(0.0, 320.0), FAt(0.0, 500.0), {FStand{FAt(0.0, 580.0), -90.0f}, Dark(280.0, 650.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 620.0)}}, TEXT("Positive_Parting_Shot_leaps_backward_away_from_where_you"));
 		To.Add(TEXT("worn_effigy_shoots"), 7.4f, FAt(0.0, -460.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 460.0), -90.0f}, Dark(400.0, 260.0, 180.0f)},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)}}, TEXT("Positive_Your_Effigy_looses_a_bolt_at_the_nearest_enemy_w"));
 	}

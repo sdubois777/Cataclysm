@@ -55,8 +55,11 @@ CLIPS = {
         {"at": 0.3, "foot_r": (-5.0, -7.0, 6.0)},
         {"at": 0.36, "pelvis": (-8.0, -8.0, -20.0), "hips_turn": -34.0, "chest_turn": -78.0, "lean": 8.0, **BOTH, "hand_r": (-40.0, 4.0, 104.0), "blade": (-1.0, -0.1, 0.06), "shaft_at": -19.0,
          "foot_l": (14.0, 32.0, 0.0), "foot_r": (-10.0, -14.0, 0.0)},
-        {"at": 0.5, "pelvis": (-8.0, -9.0, -22.0), "hips_turn": -36.0, "chest_turn": -82.0, "lean": 8.0, "hand_r": (-41.0, 1.0, 103.0), "blade": (-1.0, -0.25, 0.04)},
+        {"at": 0.5, "pelvis": (-8.0, -9.0, -22.0), "hips_turn": -36.0, "chest_turn": -82.0, "lean": 8.0, "hand_r": (-46.0, 2.0, 103.0), "blade": (-1.0, -0.25, 0.04)},
+        # THE HANDS SWEEP WIDE ACROSS as the blade passes: more than 30 cm in the tenth of a second round the strike.
+        {"at": 0.64, "hand_r": (-28.0, 38.0, 100.0)},
         {"at": 0.7, "through": True, "pelvis": (2.0, -6.0, -26.0), "hips_turn": 2.0, "chest_turn": 4.0, "lean": -8.0, **BOTH, "hand_r": (-4.0, 52.0, 98.0), "blade": (-0.05, 1.0, -0.05), "shaft_at": -19.0},
+        {"at": 0.76, "hand_r": (20.0, 50.0, 98.0)},
         {"at": 0.94, "pelvis": (8.0, -12.0, -24.0), "hips_turn": 36.0, "chest_turn": 78.0, "lean": -14.0, **BOTH, "hand_r": (34.0, 38.0, 100.0), "blade": (1.0, 0.1, 0.05), "shaft_at": -19.0,
          "foot_l": (14.0, 32.0, 0.0), "foot_r": (-10.0, -14.0, 0.0)},
         {"at": 1.12, "pelvis": (7.0, -10.0, -22.0), "hips_turn": 34.0, "chest_turn": 74.0, "lean": -8.0, "foot_l": (14.0, 32.0, 0.0), "foot_r": (-10.0, -14.0, 0.0)},

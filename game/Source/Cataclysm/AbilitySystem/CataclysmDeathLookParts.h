@@ -81,6 +81,8 @@ void BreathOfTheKilled(const FScene& Scene);
 void NoPlainBody(ACataclysmMinion& Minion);
 /** A flat grave under one of the user's own dead that climbs out. */
 void GraveUnder(const FScene& Scene);
+/** The same with a crumbled edge. */
+void BrokenGraveUnder(const FScene& Scene);
 
 /** What stands beside each user from the beginning of a swing until its blow takes it. */
 using FStandsForEachUser = TMap<TWeakObjectPtr<const AActor>, TWeakObjectPtr<ACataclysmModelLook>>;
