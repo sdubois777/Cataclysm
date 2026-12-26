@@ -402,7 +402,10 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				const bool bStopsAtTheFirst = bThrows && One.Moment == ECataclysmVisualMoment::Flight && Skill->Params.Pierce <= 0;
 				// AND WHAT BURSTS ROUND EACH FIRE is as large as that burst, not as the circle in which fires are looked for.
 				const bool bBurstOfAFire = One.Moment == ECataclysmVisualMoment::Rupture && Skill->Params.ConsumeRadiusCm > 0.0f;
+				// A SHOUT THAT HELPS ALLIES goes out as far as it helps them (War Shout), and its row has no other radius.
+				const bool bShoutThatHelps = One.Moment == ECataclysmVisualMoment::Shout && Skill->Params.RadiusCm <= 0.0f && Skill->Params.AllyRadiusCm > 0.0f;
 				const float Should = bStopsAtTheFirst ? ACataclysmProjectile::DefaultBodyRadiusCm
+					: bShoutThatHelps ? Skill->Params.AllyRadiusCm * Area
 					: bBurstOfAFire ? Skill->Params.ConsumeRadiusCm * Area
 					: bByItsRadius ? Reach
 					// WITH NO RADIUS BUT ITS GROUND'S, that (Smoke Bomb).
