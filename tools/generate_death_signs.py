@@ -1066,6 +1066,8 @@ Cover *= Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
 """
+#: THE HORSE: its picture is one even colour, so its hollows are darkened twice, or ribs and skull are flat from the game's camera.
+STEED_SKIN = DRY + "Skins *= Of.g;" + SPLINTER_SKIN.removeprefix(DRY)
 #: DUST THAT IS A BLADE: brightest and closed along its front, torn behind, and the floor half seen through it towards the body.
 WING_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
@@ -1495,7 +1497,7 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Reach": ("SM_Death_reach", PUSHES, PUSHED_SKIN, False), "Reaper": ("SM_Death_reaper", SCYTHES, PUSHED_SKIN, False),
          "Nail": ("SM_Death_nail", DRIVEN, NAIL_SKIN, False), "Candle": ("SM_Death_candle_1", CANDLES, CANDLE_SKIN, False),
          "Frost": ("SM_Death_burial_cloth", EARTH, FROST_SKIN, True),
-         "Steed": ("SM_Death_horse", STEEDS, SPLINTER_SKIN, False), "Crow": ("SM_Death_crow", CROWS, CROW_SKIN, False)}
+         "Steed": ("SM_Death_horse", STEEDS, STEED_SKIN, False), "Crow": ("SM_Death_crow", CROWS, CROW_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
