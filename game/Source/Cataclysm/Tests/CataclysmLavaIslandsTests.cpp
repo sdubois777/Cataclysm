@@ -616,7 +616,7 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			for (int32 Slot = 0; bLarge && Slot < Each->GetNumMaterials(); ++Slot)
 			{
 				// WHAT IS TOLD THE LAVA'S LEVEL is made in play, from a finished one.
-				const UMaterialInterface* Wears = Each->GetMaterial(Slot);
+				UMaterialInterface* Wears = Each->GetMaterial(Slot);
 				Unfinished += !Wears || !Wears->GetBaseMaterial() || !Wears->GetBaseMaterial()->GetPathName().StartsWith(TEXT("/Game/Models/LavaIslands/")) ? 1 : 0;
 			}
 		}
