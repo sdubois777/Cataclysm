@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A whip's lash falls to the floor and drags behind its holder
+
+**SAID FIRST.** Its first run in Unreal, 2026-12-25, failed three of its nine tests, and its film showed a lash too thin and too dark for the floor,
+one that passed through its holder who ran back over it, and one that was there at once after a blow. Its second run passed
+all 271 tests, and its film showed no lash for a fifth to a third of a second after a blow. What stands below is the state after both were corrected.
+Its third run passed the whip's eleven tests; in its film the lash is seen in every picture of the Void's basic attack and in all but one of the
+Demonic one's, thirty a second, while in War's no lash can be made out for four pictures. No film was made of the skills whose times were read from their effect.
+
+**The project owner, 2026-12-25, while playing a Void whip:** "btw, we should really animate the whips and just let them drag on the ground. Right now it
+looks crazy lol". Until then the whip in the hand was a stiff coil that turned with the hand.
+
+- **The lash is a rope of 3.5 m that begins at the end of the handle.** At rest 2 m or more of it lie on the floor behind the holder. It follows the way
+  that was walked, the floor brakes it, and what lies there stays when the holder turns on the spot. Who runs back over it has it go round the body and
+  not through it; who turns on the spot is not wound up in it, so there it may pass through the body.
+- **It is 7 cm thick at its thickest and 3 cm where its thin tail begins,** of brown leather rubbed light, so that it is seen from the game's camera on the
+  grey floor and on the brown one. It was 4.5 and 1.2 cm and nearly black at first, and was lost among the joints between the stones.
+- **In a blow one lash is seen and never two.** Where a skill draws a lash of its own, the hand's is not drawn as long as that one is
+  seen. Then it is there at once along the blow, as far as that reached, and falls to the floor from there. Where a blow draws none, the hand's lash goes out straight to the blow's reach, as the rule of
+  2026-12-23 on attack range asks: it is drawn out up to 1.5 times its length, 5.25 m, and has its own length again when it falls to the floor.
+- **After a leap, a blink, a stair or a load it is laid down anew behind the holder.**
+- **Everybody who holds the weapon has it,** the player's double too. Two whips are two ropes. A whip that is planted, buried or thrown is the coil.
+- **It is seen only.** It strikes nobody and changes no number.
+
+The lengths, the friction and the times are this session's own choices: `game/Source/Cataclysm/Items/CataclysmWhipRope.cpp` lists them, and the
+list of blows that draw a lash. **A rope of our own rather than Unreal's cloth or physics,** so that it cannot tremble, costs little and does the same
+at 30 and at 144 pictures a second.
+
+---
+
 ## 2026-12-25 — A voidling clings only while the player can carry it, and otherwise it attacks
 
 **SAID FIRST.** Nobody has played it. How often a sixth voidling gets its blow in on a player who keeps moving is not measured.

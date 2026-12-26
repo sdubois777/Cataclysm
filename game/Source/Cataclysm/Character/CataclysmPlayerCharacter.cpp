@@ -90,6 +90,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmWeaponMeshes.h"
+#include "Items/CataclysmWhipRope.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
@@ -393,6 +394,8 @@ void ACataclysmPlayerCharacter::RefreshWeaponMeshes()
 	{
 		RightHandWeapon->SetStaticMesh(nullptr);
 		LeftHandWeapon->SetStaticMesh(nullptr);
+		UCataclysmWhipRopeComponent::Dress(*RightHandWeapon, /*bHoldsAWhip=*/false);
+		UCataclysmWhipRopeComponent::Dress(*LeftHandWeapon, /*bHoldsAWhip=*/false);
 		return;
 	}
 
@@ -440,6 +443,7 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 			// hand, or the character goes on holding a weapon it no longer has
 			// while every number says otherwise.
 			Hand.Value->SetStaticMesh(nullptr);
+			UCataclysmWhipRopeComponent::Dress(*Hand.Value, /*bHoldsAWhip=*/false);
 			continue;
 		}
 
@@ -471,6 +475,8 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 		// the handle". The row says which point of the mesh is its grip; `GripFor` puts that point on the socket. Set
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
 		Hand.Value->SetRelativeTransform(UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale));
+		// A WHIP'S LASH FALLS TO THE FLOOR AND DRAGS. The coil stays the hand's model and is not drawn. The owner, 2026-12-25.
+		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && Worn->Base == UCataclysmWhipRopeComponent::Base);
 	}
 }
 
