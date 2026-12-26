@@ -80,15 +80,16 @@ float Deep = 230.0, Side = 0.0;
 float Wall = step(Deep, 200.0);
 float2 Low = At - Leans * Deep * 0.01;
 float Folds = {noise("float2(Side * 1.3, Deep * 0.004 + Now * 0.03)")}, Lives = {noise("Low / 1.3 + float2(0.02, 0.05) * Now")};
-float3 Throat = lerp(float3(0.0015, 0.001, 0.002), float3(0.085, 0.035, 0.07) * (0.25 + 1.3 * Folds) * exp(-Deep / 75.0), Wall);
-Glow = Violet * Hole * (Wall * 0.05 * exp(-abs(Deep - 120.0) / 40.0) + (1.0 - Wall) * 0.16 * smoothstep(0.55, 0.95, Lives));
+float3 Throat = lerp(float3(0.0015, 0.001, 0.002), float3(0.024, 0.017, 0.052) * (0.25 + 1.3 * Folds) * exp(-Deep / 75.0), Wall);
+// LIGHT ONLY DEEP IN IT: its walls are wet and black like the Voidling.
+Glow = Violet * Hole * (1.0 - Wall) * 0.16 * smoothstep(0.55, 0.95, Lives);
 // THE FLOOR ROUND IT is torn up, wet and black to the true edge; its stones are seen between.
 float Lip = smoothstep(-6.0, 4.0, In - 14.0 + (A - 0.62) * 60.0 + (B - 0.62) * 40.0) * smoothstep(-24.0, -8.0, In + (B - 0.62) * 20.0) * smoothstep(1.2 * Reach, 1.2 * Reach - 30.0, Out);
 float Rolls = saturate((Off - Rim) / 40.0);
 Cover = max(Hole, Lip * lerp(0.97, 0.45 + 0.5 * smoothstep(0.5, 0.75, B), Rolls)) * saturate(Stays * 3.0);
 Rough = lerp(0.38, 0.9, Hole);
 N = normalize(lerp(float3(-Outward * (0.9 - 1.8 * Rolls) * (1.0 - 0.6 * Rolls) + (float2(A, B) - 0.62) * 0.9, 1.0), float3(0.0, 0.0, 1.0), Hole));
-return lerp(float3(0.021, 0.015, 0.023) * (0.5 + B), Throat, Hole);
+return lerp(float3(0.014, 0.012, 0.022) * (0.5 + B), Throat, Hole);
 """
 
 #: Where a place in the slime lies at this moment, on its way inward: two pictures that take turns, so that neither is ever drawn far out of shape.
@@ -153,12 +154,12 @@ float Ridge = pow(0.5 + 0.5 * cos((Out + Wave - FirstRow) / Rows * 6.2832), 2.0)
 float Roll = smoothstep(-5.0, 3.0, Torn) * smoothstep(24.0, 14.0, Torn), Shadow = smoothstep(12.0, 20.0, Torn) * smoothstep(52.0, 22.0, Torn);
 float Veins = 1.0 - smoothstep(0.01, 0.045, abs({noise("At / 0.95")} - 0.62));
 float Wet = {noise("At / 0.33")};
-float3 Meat = lerp(float3(0.012, 0.006, 0.013), float3(0.058, 0.021, 0.038), saturate(0.25 + 0.55 * Ridge + 0.5 * (Wet - 0.6))) * (1.0 - 0.8 * Shadow);
-Glow = Violet * Veins * (1.0 - Ridge) * 0.09 * (1.0 - Roll) * Gone * smoothstep(10.0, 40.0, Torn) * (0.6 + 0.4 * sin(Now * 2.1 - Out * 0.012));
+float3 Meat = lerp(float3(0.006, 0.005, 0.011), float3(0.019, 0.014, 0.038), saturate(0.25 + 0.55 * Ridge + 0.5 * (Wet - 0.6))) * (1.0 - 0.8 * Shadow);
+Glow = Violet * Veins * (1.0 - Ridge) * 0.05 * (1.0 - Roll) * Gone * smoothstep(10.0, 40.0, Torn) * (0.6 + 0.4 * sin(Now * 2.1 - Out * 0.012));
 N = normalize(float3(-(High[1] - High[0]) / 1.5, -(High[2] - High[0]) / 1.5, 1.0));
 Rough = lerp(0.36, 0.7, Roll);
 Cover = smoothstep(-5.0, 1.0, Torn) * Gone * 0.985;
-return lerp(Meat, float3(0.075, 0.062, 0.078) * (0.35 + 0.9 * Wet), Roll);
+return lerp(Meat, float3(0.058, 0.056, 0.074) * (0.35 + 0.9 * Wet), Roll);
 """
 
 FROST = HEAD + f"""
@@ -207,7 +208,7 @@ TOOTH = f"""
 float Along = saturate((UV.x - 0.02) / 0.96), Streak = {noise("float2(UV.x * 0.4 + Chance * 3.7, UV.y * 0.9 + Chance)")};
 // GUM ROUND ITS ROOT, then a brown neck, then old bone, worn at the tip.
 float3 Bone = lerp(float3(0.075, 0.045, 0.025), float3(0.36, 0.31, 0.21), smoothstep(0.22, 0.65, Along + 0.25 * (Streak - 0.6))) * (0.55 + 0.7 * Streak);
-Bone = lerp(float3(0.035, 0.012, 0.026), Bone, smoothstep(0.13, 0.24, Along));
+Bone = lerp(float3(0.011, 0.009, 0.020), Bone, smoothstep(0.13, 0.24, Along));
 float Rust = smoothstep(0.55, 0.8, Streak);
 float3 Steel = lerp(float3(0.13, 0.135, 0.145), float3(0.075, 0.032, 0.014), Rust * (1.0 - 0.6 * Along));
 Rough = lerp(lerp(0.2, 0.42, smoothstep(0.13, 0.24, Along)), lerp(0.32, 0.85, Rust), Iron);
@@ -244,7 +245,13 @@ def decal(name: str, words: str, **numbers: float) -> None:
                        ("Rough", unreal.MaterialProperty.MP_ROUGHNESS), ("N", unreal.MaterialProperty.MP_NORMAL)):
         g.out((look, out), where)
     # BLACK UNDER THE SUN TOO: with the usual share of thrown back light what is wet and dark was silver.
-    g.out(g.number(0.05), unreal.MaterialProperty.MP_SPECULAR)
+    # AND NONE AT ALL for what flows and for oil: they lie where the sun is thrown back at the camera, and were as light as the stone.
+    if name == "FloorSlime":
+        shines = g.node(unreal.MaterialExpressionLinearInterpolate, const_a=0.05, const_b=0.0)
+        g.wire(asked["Flow"], shines, "Alpha")
+    else:
+        shines = g.number(0.0 if name == "FloorIron" else 0.05)
+    g.out(shines, unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
 

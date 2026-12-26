@@ -19,6 +19,13 @@ session carried this over to the other three damage types on the same day; the w
 - **All of it lies where burning ground lies in the drawing order:** under everything a skill draws and under every red warning. It reaches as far as the ground
   hurts, and the floor's own stones stay visible in it. Ground of the other damage types keeps the patterned picture.
 
+- **No pink in the Void.** The inside of the rift and Erase's flesh are wet black-violet like the Voidling, light is seen only deep in the rift, and the teeth stay
+  pale, because they show the danger. The coordinating session's ruling of 2026-12-26, after the project owner had the Voidling's pink lips made black.
+
+**What it costs**, measured three times on 2026-12-26 at 2560 x 1440 while somebody used the PC, so the figures are rough: Erase's wedge of 18 m takes 0.83 to
+1.15 ms more on the graphics card in its worst moment, which is over the limit of 0.5 ms. It stays, because it is one boss's attack of 30 seconds. Each of the
+other seven took at most 0.65 ms in the worst of the three runs; the same place without any such ground gave 0.04 to 0.30 ms.
+
 How large, how many and how fast the teeth, splinters and bubbles are is this session's own choice: `tools/generate_hurting_floor.py` and
 `game/Source/Cataclysm/AbilitySystem/CataclysmHurtingFloor.cpp` hold it.
 
