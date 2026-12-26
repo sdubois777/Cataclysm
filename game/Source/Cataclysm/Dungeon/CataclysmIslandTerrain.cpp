@@ -795,12 +795,12 @@ void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPl
 			{
 				const FVertexID Vertex = Shape.CreateVertex();
 				Positions[Vertex] = At;
-				const FVertexInstanceID Corner = Shape.CreateVertexInstance(Vertex);
-				Normals[Corner] = Normal;
-				Tangents[Corner] = FVector3f(Normal.Z, 0.0f, -Normal.X).GetSafeNormal();
-				Signs[Corner] = 1.0f;
-				UVs.Set(Corner, 0, FVector2f(At.X, At.Y) / 400.0f);
-				return Corner;
+				const FVertexInstanceID Placed = Shape.CreateVertexInstance(Vertex);
+				Normals[Placed] = Normal;
+				Tangents[Placed] = FVector3f(Normal.Z, 0.0f, -Normal.X).GetSafeNormal();
+				Signs[Placed] = 1.0f;
+				UVs.Set(Placed, 0, FVector2f(At.X, At.Y) / 400.0f);
+				return Placed;
 			};
 			const auto At = [&](int32 X, int32 Y)
 			{
