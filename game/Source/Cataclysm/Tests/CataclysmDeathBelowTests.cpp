@@ -6,8 +6,10 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCoffinNails.h"
 #include "AbilitySystem/CataclysmDeathBelow.h"
 #include "AbilitySystem/CataclysmDeathBones.h"
+#include "AbilitySystem/CataclysmDeathFar.h"
 #include "AbilitySystem/CataclysmDeathGrips.h"
 #include "Character/CataclysmBodySlide.h"
 #include "AbilitySystem/CataclysmDeathLooks.h"
@@ -44,7 +46,7 @@
 /**
  * WHAT DEATH'S STAFF AND SWORD SHOW, 2026-12-24. How it looks is judged in pictures. HERE: that it reaches as far as the blow at half, whole and double area,
  * that each moment is told once and to whom it happened, also with the skills' enchantments, and that nothing stays when its skill is over.
- * AND WHAT DEATH'S FIST AND WHIP SHOW, 2026-12-25, in the group `Cataclysm.DeathGrips.`.
+ * AND WHAT DEATH'S FIST AND WHIP SHOW, 2026-12-25, in the group `Cataclysm.DeathGrips.`, and its Spear and Crossbow, 2026-12-26, in `Cataclysm.DeathFar.`.
  */
 namespace CataclysmDeathBelowTest
 {
@@ -1612,5 +1614,149 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsArcTest, "Cataclysm.DeathGrips.Th
 	return true;
 }
 
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarReaperTest, "Cataclysm.DeathFar.TheReapersBladeAndTheRimeReachAsFarAsTheyStrike")
+{
+	using namespace CataclysmDeathBelowTest;
+	for (const float Area : {0.5f, 1.0f, 2.0f})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		const ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		const struct
+		{
+			const TCHAR* Row;
+			EMoment Moment;
+			ESign Sign;
+			float RadiusCm;
+			float LengthCm;
+			float Bend;
+		} Shown[] = {{TEXT("Death_Spear_Heavy"), EMoment::Way, ESign::Reaper, 7.0f * M * Area, 7.0f * M * Area, FMath::DegreesToRadians(60.0f)},
+					 {TEXT("Death_Spear_Heavy"), EMoment::AllRound, ESign::Reaper, 7.0f * M * Area, 7.0f * M * Area, FMath::DegreesToRadians(180.0f)},
+					 // THE FROST LIES as wide as it strikes to both sides.
+					 {TEXT("Death_Spear_Movement"), EMoment::Arrive, ESign::Frost, 3.0f * M * Area, 6.0f * M * Area, 0.0f}};
+		for (const auto& One : Shown)
+		{
+			FCataclysmVisualPlace Place;
+			Place.Toward = FVector(One.RadiusCm, 0.0f, 0.0f);
+			Place.RadiusCm = One.RadiusCm;
+			FCataclysmDeathLooks::Look.Play(*User, One.Row, One.Moment, TEXT("Death"), Place);
+			const TArray<ACataclysmModelLook*> Looks = LooksIn(World);
+			const UInstancedStaticMeshComponent* Drawn = Looks.Num() == 1 ? Looks[0]->DrawnWith(FCataclysmDeathSigns::ModelOf(One.Sign, 0)) : nullptr;
+			if (!TestNotNull(*FString::Printf(TEXT("%s"), One.Row), Drawn))
+			{
+				return false;
+			}
+			TestEqual(TEXT("**AS FAR AS IT STRIKES**"), Drawn->PerInstanceSMCustomData[LengthAt], One.LengthCm, 0.5f);
+			TestEqual(TEXT("**AND AS WIDE**"), Drawn->PerInstanceSMCustomData[BendAt], One.Bend, 0.01f);
+			CataclysmTestWorld::RunClock(World, 6.0f);
+			TestEqual(TEXT("**NONE STAYS**"), LooksIn(World).Num(), 0);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarNailsTest, "Cataclysm.DeathFar.EveryCoffinNailStaysInAndAllFallTogether")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Crossbow_Heavy");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(5.0f * M, 0.0f, 0.0f));
+	const auto Nails = [World]()
+	{
+		int32 Seen = 0;
+		for (const ACataclysmModelLook* Look : LooksIn(World))
+		{
+			Seen += Look && !Look->IsEnding() && Look->DrawnWith(FCataclysmDeathSigns::ModelOf(ESign::Nail, 0)) ? 1 : 0;
+		}
+		return Seen;
+	};
+	constexpr int32 Most = 4;
+	for (int32 Index = 0; Index < Most + 1; ++Index)
+	{
+		UCataclysmCoffinNails::DriveInto(Enemy, User, 5.0f, 5.0f * Most, 4.0f);
+		FCataclysmVisualPlace Place;
+		Place.At = Enemy->GetActorLocation();
+		Place.Toward = User->GetActorLocation();
+		Place.Body = Enemy;
+		FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Nailed, TEXT("Death"), Place);
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		TestEqual(*FString::Printf(TEXT("**AS MANY ARE SEEN AS IT CARRIES**, after nail %d"), Index + 1), Nails(), FMath::Min(Most, UCataclysmCoffinNails::NailsIn(Enemy, User)));
+	}
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestEqual(TEXT("all are in still"), Nails(), Most);
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("**AND ALL HAVE FALLEN OUT TOGETHER**"), Nails(), 0);
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarCandlesTest, "Cataclysm.DeathFar.OneCandleGoesOutForEachBoltAndNoneFollowsTheUser")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Crossbow_Ultimate");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+	ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	constexpr int32 Bolts = 12;
+	// TWO USES, the second soon after the first: it lights its own.
+	for (int32 Use = 0; Use < 2; ++Use)
+	{
+		FVector Stood = FVector::ZeroVector;
+		const ACataclysmModelLook* Its = nullptr;
+		for (int32 Index = 1; Index <= Bolts; ++Index)
+		{
+			FCataclysmVisualPlace Place;
+			Place.At = User->GetActorLocation();
+			Place.HowMany = Bolts;
+			Place.Strength = 1.0f - static_cast<float>(Index) / Bolts;
+			FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Loosed, TEXT("Death"), Place);
+			TArray<ACataclysmModelLook*> Looks = LooksIn(World);
+			Looks.RemoveAll([](const ACataclysmModelLook* Look) { return !Look || Look->IsEnding(); });
+			if (!TestEqual(TEXT("**ONE SET OF CANDLES FOR A USE**"), Looks.Num(), 1))
+			{
+				return false;
+			}
+			if (Index == 1)
+			{
+				Its = Looks[0];
+				Stood = Its->GetActorLocation();
+			}
+			TestTrue(TEXT("**THE SAME ONES**, where they were lit"), Looks[0] == Its && Its->GetActorLocation().Equals(Stood, 0.1));
+			// THE USER WALKS AND TURNS.
+			User->SetActorLocationAndRotation(User->GetActorLocation() + FVector(20.0, 0.0, 0.0), FRotator(0.0, 30.0 * Index, 0.0));
+			CataclysmTestWorld::RunClock(World, 0.125f);
+		}
+		TestEqual(TEXT("**ONE THREAD OF SMOKE FOR EACH BOLT**"), AskedAt(Answer, Row, EMoment::Under, TEXT("NS_Death_Candle_Goes")).Num(), Bolts * (Use + 1));
+		CataclysmTestWorld::RunClock(World, 0.3f);
+	}
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestEqual(TEXT("**NONE STAYS**"), LooksIn(World).Num(), 0);
+	// NO RING OF EQUAL THINGS: they stand at different distances, with wide gaps between the groups.
+	TArray<double> Turns;
+	double Nearest = 1000.0, Farthest = 0.0;
+	for (int32 Index = 0; Index < Bolts; ++Index)
+	{
+		const FVector At = FCataclysmDeathFar::CandleStands(FVector::ZeroVector, Index, Bolts);
+		Turns.Add(FMath::RadiansToDegrees(FMath::Atan2(At.Y, At.X)));
+		Nearest = FMath::Min(Nearest, At.Size2D());
+		Farthest = FMath::Max(Farthest, At.Size2D());
+	}
+	Turns.Sort();
+	int32 Gaps = 0;
+	for (int32 Index = 0; Index < Turns.Num(); ++Index)
+	{
+		const double Next = Index + 1 < Turns.Num() ? Turns[Index + 1] : Turns[0] + 360.0;
+		Gaps += Next - Turns[Index] > 40.0 ? 1 : 0;
+	}
+	TestTrue(*FString::Printf(TEXT("**NOT A RING**: %.0f to %.0f cm from the user and %d gaps"), Nearest, Farthest, Gaps), Farthest - Nearest > 60.0 && Gaps >= 3);
+	return true;
+}
 
 #endif // WITH_AUTOMATION_TESTS

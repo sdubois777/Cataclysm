@@ -485,6 +485,88 @@ namespace CataclysmDeathFilm
 		To.AddSizes(TEXT("last_toll"), 3.0f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
 	}
 
+	void Spear(FScenes& To)
+	{
+		To.Add(TEXT("basic"), 2.8f, FAt(0.0, -160.0), FAt(0.0, 100.0), {Dark(0.0, 60.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+		// THREE METRES FARTHER THAN IT STANDS, and it turns with the spear between the blows.
+		To.Add(TEXT("grim_reach"), 7.0f, FAt(0.0, -400.0), FAt(0.0, 100.0), {Dark(-10.0, 60.0, -90.0f), FStand{FAt(90.0, 90.0), -110.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack},
+				FAct{3.2f, ESlot::None, FAt(4000.0, -400.0), 0.6f}, FAct{3.8f, ESlot::None, FAt(0.0, 4000.0), 0.5f}, FAct{4.3f, ESlot::None, FAt(-4000.0, 0.0), 0.8f}});
+		To.Add(TEXT("reaping_arc"), 4.2f, FAt(0.0, -420.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-420.0, -160.0), 30.0f}, Dark(-150.0, 60.0, -90.0f), FStand{FAt(60.0, 220.0), -90.0f}, Dark(330.0, 60.0, -140.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}});
+		To.Add(TEXT("pale_rider"), 4.6f, FAt(0.0, -700.0), FAt(0.0, 0.0),
+			   {FStand{FAt(60.0, -300.0), -90.0f}, Dark(-90.0, 20.0, -90.0f), Weak(30.0, 260.0, -90.0f), Dark(300.0, 420.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 700.0)}});
+		To.Add(TEXT("pale_vault"), 4.6f, FAt(0.0, -560.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 260.0), -90.0f}, Dark(220.0, 60.0, 180.0f), FStand{FAt(-230.0, 40.0), 0.0f}}, {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 80.0)}});
+		To.Add(TEXT("soul_lance"), 3.6f, FAt(0.0, -560.0), FAt(0.0, 0.0),
+			   {FStand{FAt(20.0, -200.0), -90.0f}, Dark(-30.0, 30.0, -90.0f), FStand{FAt(40.0, 260.0), -90.0f}, Dark(-10.0, 480.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 500.0)}});
+		// WITH A SKILL ENCHANTMENT WORN. THE FIRST LASTS TEN SECONDS before its enchantment begins.
+		To.Add(TEXT("worn_grip_slides_back"), 14.0f, FAt(0.0, -160.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{11.0f, ESlot::BasicAttack}, FAct{11.5f, ESlot::BasicAttack}, FAct{12.0f, ESlot::BasicAttack},
+				FAct{12.6f, ESlot::None, FAt(4000.0, 0.0), 0.8f}},
+			   TEXT("Positive_When_Grim_Reach_ends_your_grip_slides_back_for"));
+		To.Add(TEXT("worn_cleaves_a_line"), 4.4f, FAt(0.0, -700.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-60.0, -300.0), -90.0f}, Dark(40.0, 200.0, -90.0f), FStand{FAt(-20.0, 600.0), -90.0f}}, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}},
+			   TEXT("Positive_Your_Reaping_Arc_also_cleaves_a_line_17_meters_s"));
+		To.Add(TEXT("worn_full_circle"), 5.0f, FAt(0.0, -700.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(430.0, 60.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(-120.0, -400.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 100.0)}, FAct{1.1f, ESlot::Heavy, FAt(0.0, 300.0)}}, TEXT("Positive_Your_Reaping_Arc_sweeps_a_full_circle_when_you_u"));
+		To.Add(TEXT("worn_butt"), 4.0f, FAt(0.0, -200.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 160.0), -90.0f}, Dark(20.0, -340.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}}, TEXT("Positive_Your_Reaping_Arc_also_drives_the_spear_s_butt_be"));
+		To.Add(TEXT("worn_vaults_over"), 4.0f, FAt(0.0, -460.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 40.0), -90.0f}, Dark(230.0, 160.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 40.0)}}, TEXT("Positive_Aim_your_Pale_Vault_at_an_enemy_within_10_meters"));
+		To.Add(TEXT("worn_fissure"), 4.4f, FAt(0.0, -760.0), FAt(0.0, 100.0), {FStand{FAt(0.0, -40.0), -90.0f}, Dark(-30.0, 300.0, -90.0f), FStand{FAt(40.0, 560.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, -220.0)}}, TEXT("Positive_Your_Pale_Vault_drives_a_fissure_8_meters_on_in"));
+		To.Add(TEXT("worn_lance_stands"), 6.0f, FAt(0.0, -700.0), FAt(0.0, 100.0), {FStand{FAt(20.0, -200.0), -90.0f}, Dark(-20.0, 260.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 500.0)}, FAct{3.4f, ESlot::Special, FAt(0.0, 500.0)}}, TEXT("Positive_Your_Soul_Lance_stays_in_the_ground_where_it_sto"));
+		To.Add(TEXT("worn_longer_ride"), 5.4f, FAt(0.0, -900.0), FAt(0.0, 0.0), {Weak(0.0, -500.0, -90.0f), Weak(60.0, -150.0, -90.0f), Weak(-50.0, 200.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 900.0)}}, TEXT("Positive_Each_enemy_your_Pale_Rider_kills_adds_2_meters_t"));
+		To.AddSizes(TEXT("pale_vault"), 3.0f, ESlot::Movement, FAt(0.0, -560.0), FAt(0.0, 0.0), FAt(0.0, 0.0));
+		To.AddSizes(TEXT("reaping_arc"), 3.0f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0));
+	}
+
+	void Crossbow(FScenes& To)
+	{
+		To.Add(TEXT("basic"), 2.8f, FAt(0.0, -460.0), FAt(0.0, 100.0), {Dark(0.0, 160.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+		To.Add(TEXT("carrion_crows"), 9.6f, FAt(0.0, -200.0), FAt(0.0, 100.0), {Dark(0.0, 260.0, -90.0f), FStand{FAt(300.0, 60.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}, FAct{2.6f, ESlot::BasicAttack},
+				FAct{3.2f, ESlot::BasicAttack}, FAct{4.0f, ESlot::None, FAt(4000.0, 0.0), 0.8f}, FAct{4.9f, ESlot::None, FAt(-4000.0, 0.0), 0.8f}});
+		// FOUR NAILS IN ONE, and long enough to see them fall: they last four seconds.
+		To.Add(TEXT("coffin_nail"), 11.0f, FAt(0.0, -460.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 60.0), -90.0f}, Dark(220.0, 200.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 60.0)}, FAct{2.2f, ESlot::Heavy, FAt(0.0, 60.0)}, FAct{4.1f, ESlot::Heavy, FAt(0.0, 60.0)}, FAct{6.0f, ESlot::Heavy, FAt(0.0, 60.0)}});
+		// THE USER TURNS AND RUNS AS THE LAST GO OUT: the candles stay.
+		To.Add(TEXT("none_spared"), 5.0f, FAt(0.0, -100.0), FAt(0.0, 200.0),
+			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(420.0, 160.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(200.0, 560.0, -110.0f), FStand{FAt(-230.0, 480.0), -70.0f}},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}, FAct{2.6f, ESlot::None, FAt(4000.0, 0.0), 0.7f}});
+		To.Add(TEXT("parting_shot"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 330.0), -90.0f}, Dark(360.0, 500.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(-560.0, 0.0)}});
+		// IT STANDS FIVE SECONDS and then crumbles.
+		To.Add(TEXT("effigy"), 8.4f, FAt(0.0, -460.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 420.0), -90.0f}, Dark(360.0, 160.0, 180.0f)}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)}});
+		// WITH A SKILL ENCHANTMENT WORN.
+		To.Add(TEXT("worn_flock_strikes"), 10.4f, FAt(0.0, 0.0), FAt(0.0, 200.0), {FStand{FAt(0.0, 400.0), -90.0f}, Dark(380.0, -120.0, 180.0f), FStand{FAt(-400.0, 60.0), 0.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}}, TEXT("Positive_When_Carrion_Crows_ends_the_flock_strikes_every"));
+		To.Add(TEXT("worn_nails_a_line"), 6.4f, FAt(0.0, -560.0), FAt(0.0, 100.0), {FStand{FAt(0.0, -160.0), -90.0f}, Dark(20.0, 120.0, -90.0f), FStand{FAt(-10.0, 400.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 400.0)}}, TEXT("Positive_Your_Coffin_Nail_passes_through_every_enemy_in_i"));
+		To.Add(TEXT("worn_bolts_pass_through"), 4.2f, FAt(0.0, -400.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, -60.0), -90.0f}, Dark(40.0, 220.0, -90.0f), FStand{FAt(-60.0, 480.0), -90.0f}, Dark(340.0, 240.0, 180.0f)}, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
+			   TEXT("Positive_None_Spared_s_bolts_pass_through_every_enemy_bet"));
+		To.Add(TEXT("worn_one_more_each"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 100.0),
+			   {Weak(0.0, 200.0, -90.0f), Weak(260.0, 160.0, 180.0f), Weak(-260.0, 160.0, 0.0f), Dark(60.0, 460.0, -90.0f)}, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
+			   TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"));
+		To.Add(TEXT("worn_more_bolts"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 100.0),
+			   {FStand{FAt(0.0, 330.0), -90.0f}, Dark(300.0, 420.0, 180.0f), FStand{FAt(-420.0, 420.0), 0.0f}, Dark(-560.0, 330.0, -45.0f)}, {FAct{PressSeconds, ESlot::Movement, FAt(-400.0, -200.0)}},
+			   TEXT("Positive_Parting_Shot_looses_a_bolt_at_2_4_more_of_the_ne"));
+		To.Add(TEXT("worn_backward"), 4.2f, FAt(0.0, 0.0), FAt(0.0, 200.0), {FStand{FAt(0.0, 260.0), -90.0f}, Dark(280.0, 330.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 300.0)}}, TEXT("Positive_Parting_Shot_leaps_backward_away_from_where_you"));
+		To.Add(TEXT("worn_effigy_shoots"), 7.4f, FAt(0.0, -460.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 460.0), -90.0f}, Dark(400.0, 260.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)}}, TEXT("Positive_Your_Effigy_looses_a_bolt_at_the_nearest_enemy_w"));
+	}
+
 	TArray<FTake> Takes(const FString& Weapon)
 	{
 		FScenes Scenes;
@@ -519,6 +601,14 @@ namespace CataclysmDeathFilm
 		else if (Weapon == TEXT("Whip"))
 		{
 			Whip(Scenes);
+		}
+		else if (Weapon == TEXT("Spear"))
+		{
+			Spear(Scenes);
+		}
+		else if (Weapon == TEXT("Crossbow"))
+		{
+			Crossbow(Scenes);
 		}
 		else
 		{
