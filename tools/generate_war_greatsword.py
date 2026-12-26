@@ -68,11 +68,11 @@ SYSTEMS = {
     # AND THE BLADE WAVE OF ITS ENCHANTMENT, 800 cm along X in a quarter of a second: a flat bar of dust as wide as it strikes, 2 m. NO BOX: it is thin at both ends.
     "NS_War_Neck_Bar": {
         "Snap": kick(170, 40, "float3(60.0, 0.0, 0.0) + " + on_the_floor(f"{NECK_CM}"), follows=True),
-        "Bar": dust(30, f"float3(30.0 + rand(40.0), ({ALONG} - 0.5) * 176.0, 0.0) + " + on_the_floor(f"{NECK_CM - 9.0} + rand(18.0)"), "float3(4400.0 + rand(500.0), 0.0, 0.0)",
+        "Bar": dust(30, f"float3(30.0 + rand(40.0), ({ALONG} - 0.5) * 176.0, 0.0) + " + on_the_floor(f"{NECK_CM - 9.0} + rand(18.0)"), "float3(3900.0 + rand(400.0), 0.0, 0.0)",
                     (80, 135), 0.8, life=(0.27, 0.36), drag=3.0, tall=(20, 34), tilt=5, follows=True, colour=PALE)
         | {"alpha": f"0.85 * sin((0.12 + 0.76 * {ALONG}) * 3.14159) * (1.0 - {{age}} * {{age}})"},
         "Edge": {"material": STEEL, "burst": 9, "life": (0.2, 0.26), "wide": (7, 12), "tall": (150, 260), "at": f"float3(40.0, ({ALONG} - 0.5) * 130.0, 0.0) + " + on_the_floor(f"{NECK_CM}"),
-                 "speed": "float3(4600.0 + rand(300.0), 0.0, 0.0)", "drag": 3.0, "follows": True, "along": True, "colour": "float3(0.30, 0.27, 0.22)", "alpha": "0.7 * (1.0 - {age})",
+                 "speed": "float3(4100.0 + rand(300.0), 0.0, 0.0)", "drag": 3.0, "follows": True, "along": True, "colour": "float3(0.30, 0.27, 0.22)", "alpha": "0.7 * (1.0 - {age})",
                  "grow": "1.0 - 0.3 * {age}"},
         "Hangs": dust(26, f"float3(90.0 + {ALONG} * 660.0, (rand(2.0) - 1.0) * 66.0, 0.0) + " + on_the_floor(f"{NECK_CM - 6.0}"), "float3(130.0 + rand(120.0), (rand(2.0) - 1.0) * 24.0, 0.0)",
                       (70, 125), 0.34, after=0.14, life=(0.35, 0.65), drag=2.0, tall=(18, 32), tilt=6, falls=-60, follows=True),
@@ -90,7 +90,7 @@ SYSTEMS = {
     # AND THE BLOW, 800 cm: the dust of the ring that is ripped at 230 cm rolls out from there in three tenths of a second, low, with clods in it.
     "NS_War_Decree": {
         "Kick": kick(420, 90, on_the_floor("30.0")),
-        "Runs": dust(58, f"{OUT} * (215.0 + rand(40.0)) + " + on_the_floor("24.0"), f"{OUT} * (3050.0 + rand(520.0))", (170, 280), 0.7, life=(0.42, 0.62), drag=4.4, tall=(60, 112), tilt=12, colour=PALE)
+        "Runs": dust(58, f"{OUT} * (215.0 + rand(40.0)) + " + on_the_floor("24.0"), f"{OUT} * (2500.0 + rand(420.0))", (170, 280), 0.7, life=(0.42, 0.62), drag=4.4, tall=(60, 112), tilt=12, colour=PALE)
         | {"alpha": f"0.8 * {UNEVEN} * (1.0 - {{age}})"},
         "Ripped": crumbs(44, f"{OUT} * (205.0 + rand(60.0)) + " + on_the_floor("6.0"), f"{OUT} * (170.0 + rand(330.0)) + float3(0.0, 0.0, 180.0 + rand(260.0))", wide=(8, 22)),
         "Clods": crumbs(48, f"{OUT} * (230.0 + rand(60.0)) + " + on_the_floor("8.0"), f"{OUT} * (1150.0 + rand(900.0)) + float3(0.0, 0.0, 60.0 + rand(150.0))", wide=(7, 18), drag=1.7,
@@ -101,7 +101,7 @@ SYSTEMS = {
     # LEAPING CLEAVE, 400 cm: the split lies along X, and everything goes to its two SIDES: splinters, then dust, as the two slabs tip.
     "NS_War_Cleft": {
         "Kick": kick(250, 200, on_the_floor("66.0")),
-        "Sides": dust(38, f"float3((rand(2.0) - 1.0) * 170.0, {SIDE} * 40.0, 0.0) + " + on_the_floor("26.0"), f"float3((rand(2.0) - 1.0) * 260.0, {SIDE} * (1350.0 + rand(420.0)), 20.0 + rand(60.0))",
+        "Sides": dust(38, f"float3((rand(2.0) - 1.0) * 170.0, {SIDE} * 40.0, 0.0) + " + on_the_floor("26.0"), f"float3((rand(2.0) - 1.0) * 260.0, {SIDE} * (1120.0 + rand(320.0)), 20.0 + rand(60.0))",
                       (120, 200), 0.72, life=(0.45, 0.75), drag=4.2, tall=(64, 116), tilt=14, follows=True, colour=PALE),
         "Splinters": splinters(34, f"float3((rand(2.0) - 1.0) * 150.0, {SIDE} * 24.0, 0.0) + " + on_the_floor("16.0 + rand(50.0)"),
                                f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", follows=True),
