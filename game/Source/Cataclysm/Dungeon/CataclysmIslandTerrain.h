@@ -56,7 +56,7 @@ struct CATACLYSM_API FCataclysmIslandTerrain
 	UTexture2D* Picture() const;
 
 	/** Another: how far each place lies from the lava (red) and from walked ground (green: from `InsideM` inside its edge), 255 is `FarthestM`; and how much ash lies there more
-	 *  than elsewhere (blue), which is round the places it is given. */
+	 *  than elsewhere (blue), which is round the places it is given. The fourth (alpha) is as the green, but counts roads of iron as walked ground too: the smoke reads it. */
 	static constexpr float FarthestM = 10.0f;
 	static constexpr float AshyWithinCm = 500.0f;
 	static constexpr float InsideM = 0.5f;
@@ -73,6 +73,8 @@ struct CATACLYSM_API FCataclysmIslandTerrain
 
 	/** How many metres each place lies from walked ground and from the nearest lava. */
 	TArray<float> FromGround;
+	/** From roads of iron, which `FromGround` does not count: they have no banks. */
+	TArray<float> FromIron;
 	TArray<float> FromLava;
 
 	/** Centimetres a second. */

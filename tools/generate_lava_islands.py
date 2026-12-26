@@ -321,7 +321,7 @@ float3 Up = normalize(cross(normalize(Eye - At), Along));
 float2 Corner = (UV - 0.5) * 2 * Half;
 return At + Along * Corner.x + Up * Corner.y - Where;
 """
-#: OVER WALKED GROUND it is thinner: what counts is what lies behind each point of it, as the camera looks. A little red from below only in its first half metre.
+#: OVER WALKED GROUND, roads of iron too, it is thinner: what counts is what lies behind each point of it, as the camera looks. A little red from below only in its first half metre.
 SMOKE_SEEN = AGE + """
 // ITS LENGTH IS U. Threads along the wind, torn by a second noise; it has no outline of its own.
 float2 Span = UV * 2 - 1;
@@ -330,7 +330,7 @@ float Two = Noise.Sample(NoiseSampler, UV * float2(0.55, 0.95) + One * 0.4 + Luc
 float Bent = Span.y + 0.9 * One;
 float Thick = saturate(0.75 + 2.2 * One + 1.6 * Two) * smoothstep(1.0, 0.1, abs(Bent)) * smoothstep(1.0, 0.72, abs(Span.y)) * smoothstep(-1.0, -0.6, Span.x) * smoothstep(1.0, 0.3, Span.x);
 float2 Behind = Eye.xy + (Where.xy - Eye.xy) * (Eye.z - FloorAt) / max(Eye.z - Where.z, 50);
-float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000 - 50;
+float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).a * 1000 - 50;
 Cover = Most * Luck.z * Thick * smoothstep(0, 0.10, Age) * smoothstep(1, 0.6, Age) * lerp(0.27, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
 return Bright * float3(1.04, 1.0, 0.97) + float3(0.080, 0.010, 0.001) * smoothstep(70, 10, Where.z - LavaAt);
 """

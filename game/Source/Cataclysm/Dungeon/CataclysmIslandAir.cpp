@@ -42,6 +42,10 @@ namespace CataclysmIslandAir
 	/** Half of a square's side as it is built. The materials take it off again, and give every square its real size. NOT NOTHING: a square without a size is dropped. */
 	constexpr float BuiltHalfCm = 1.0f;
 
+	/** As far as a square gets from where it was built. */
+	constexpr double MovesAsideCm = 700.0;
+	constexpr double MovesUpCm = 350.0;
+
 	UStaticMeshComponent* Add(AActor& Owner, const TCHAR* Name, UMaterialInterface* Look, const TArray<FSquare>& Squares)
 	{
 		if (!Look || Squares.IsEmpty())
@@ -83,13 +87,17 @@ namespace CataclysmIslandAir
 		{
 			return nullptr;
 		}
+		// WHAT THE MATERIAL MOVES leaves the model's flat box. Without this the engine drops all of it at once when the lava under it is out of sight.
+		Model->SetNegativeBoundsExtension(FVector(MovesAsideCm, MovesAsideCm, 0.0));
+		Model->SetPositiveBoundsExtension(FVector(MovesAsideCm, MovesAsideCm, MovesUpCm));
+		Model->CalculateExtendedBounds();
 		UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(&Owner, MakeUniqueObjectName(&Owner, UStaticMeshComponent::StaticClass(), Name));
 		Made->SetMobility(ACataclysmOpenGround::PiecesMobility);
 		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Made->SetCanEverAffectNavigation(false);
 		Made->SetCastShadow(false);
-		// THE RED WARNINGS ON THE GROUND are drawn over the smoke. Flakes and sparks, a few points wide, are drawn last of all.
-		Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+		// THE RED WARNINGS ON THE GROUND are drawn over the smoke, and so are all effects: burning ground at one lower than a burnt ring, which is one lower than the others. Flakes and sparks, a few points wide, are drawn last of all.
+		Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings - 3);
 		Made->SetStaticMesh(Model);
 		Made->SetupAttachment(Owner.GetRootComponent());
 		Owner.AddInstanceComponent(Made);

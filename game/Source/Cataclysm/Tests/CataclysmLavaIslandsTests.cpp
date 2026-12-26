@@ -13,6 +13,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmIslandAir.h"
 #include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmIslandTerrain.h"
@@ -809,8 +810,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsSavedLandTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The land is not saved: it is made again from the floor's seed, which comes from numbers that are. Here one of those, written into a run's file and read again, is the
- * seed: the same land to the last bit, its heights, its lava and the way the lava runs. Another seed gives another land.
+ * The land is not saved: it is made again from the dungeon's seed, which is its number and the run's mask. The mask is written into a run's file and read again, and the
+ * dungeon's own `WalkSeed` makes the seed of it, as the game does: the same land to the last bit, its heights, its lava, the way the lava runs, and as much smoke in the same
+ * room. Another mask gives another land.
  */
 bool FCataclysmLavaIslandsSavedLandTest::RunTest(const FString&)
 {
@@ -828,8 +830,8 @@ bool FCataclysmLavaIslandsSavedLandTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	constexpr int32 Seed = 26834;
-	Run->WalkSeedMask = Seed;
+	constexpr int32 Mask = 26834;
+	Run->WalkSeedMask = Mask;
 	FString Written;
 	if (!TestTrue(TEXT("the run is written"), FCataclysmSaveStorage::ToJson(Run, Written, Reason)))
 	{
@@ -840,13 +842,38 @@ bool FCataclysmLavaIslandsSavedLandTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const auto LandOf = [](int32 From) { return FCataclysmIslandTerrain::Of(IslandsOf(From, 2), ACataclysmIslandGround::LavaBelowCm); };
-	const FCataclysmIslandTerrain Before = LandOf(Seed);
+	FCataclysmDungeon Dungeon;
+	Dungeon.DungeonId = 6;
+	const auto LandOf = [&Dungeon](int32 Of) { return FCataclysmIslandTerrain::Of(IslandsOf(Dungeon.WalkSeed(Of), 2), ACataclysmIslandGround::LavaBelowCm); };
+	const FCataclysmIslandTerrain Before = LandOf(Mask);
 	const FCataclysmIslandTerrain After = LandOf(Loaded->WalkSeedMask);
 	TestTrue(TEXT("set-up: there is land"), Before.Height.Num() > 10000);
 	TestTrue(TEXT("**the same heights**"), Before.Height == After.Height);
 	TestTrue(TEXT("**the same lava, and it runs the same way**"), Before.FromLava == After.FromLava && Before.Run == After.Run && Before.Stream == After.Stream);
-	TestFalse(TEXT("another seed gives another land"), Before.Height == LandOf(Seed + 1).Height);
+	TestFalse(TEXT("another seed gives another land"), Before.Height == LandOf(Mask + 1).Height);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto SmokeOver = [&](const FCataclysmIslandTerrain& Land)
+	{
+		AActor* const Owner = World->SpawnActor<AActor>();
+		TArray<TObjectPtr<UMaterialInstanceDynamic>> Looks;
+		const TArray<UStaticMeshComponent*> Air = Owner ? FCataclysmIslandAir().Raise(*Owner, Land, Looks) : TArray<UStaticMeshComponent*>();
+		UStaticMeshComponent* const* Smoke = Air.FindByPredicate([](const UStaticMeshComponent* Each) { return Each->GetName().StartsWith(TEXT("AirSmoke")); });
+		return Smoke ? (*Smoke)->GetStaticMesh() : nullptr;
+	};
+	const UStaticMesh* const Smoke = SmokeOver(Before);
+	const UStaticMesh* const Again = SmokeOver(After);
+	if (TestNotNull(TEXT("smoke"), Smoke) && TestNotNull(TEXT("smoke after the load"), Again))
+	{
+		TestTrue(TEXT("**as much smoke, in the same room**"), Smoke->GetNumTriangles(0) > 100 && Smoke->GetNumTriangles(0) == Again->GetNumTriangles(0)
+			&& Smoke->GetBoundingBox() == Again->GetBoundingBox());
+		TestTrue(TEXT("**its box holds what rises off the lava**"), Smoke->GetBoundingBox().Max.Z > 200.0);
+	}
 	return true;
 }
 
