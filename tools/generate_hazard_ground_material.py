@@ -2,8 +2,8 @@
 
     python tools/run_editor_python.py --allow-rendering tools/generate_hazard_ground_material.py
 
-**It builds from nothing and refuses to run over an existing asset.** Remove
-`game/Content/Effects/M_HazardGround.uasset` first. `generate_telegraph_material.py`
+**It builds what has no file and leaves the rest.** Remove
+`game/Content/Effects/M_HazardGround.uasset` or `M_HazardFloor.uasset` first to build it again. `generate_telegraph_material.py`
 records why. `run_editor_python.ALLOW_RENDERING` says why it needs a renderer.
 
 WHY IT EXISTS. The owner played the build in which ground that can hurt the player was marked with the telegraph's flat fill
@@ -19,8 +19,11 @@ little better, but I think we can get rid of the rings on the outside and make t
 edge, which is broken off unevenly, by 28 cm at the most and never outside the true edge, and a crack closes it all round. That crack is dark
 and glows in about a third of its length only: in the pictures of 2026-12-24 a glow all the way round was a ring again.
 
-READABLE ON EVERY FLOOR: the dark stone shows on a light floor and the cracks shine on a dark one. Unlit, for the
+READABLE ON EVERY FLOOR: the dark stone shows on a light floor and the cracks shine on a dark one. All of it is light of its own, for the
 reason `generate_telegraph_material.py` gives: brightness that comes from the material does not depend on the room's lighting.
+
+SINCE 2026-12-25 IT LIES ON THE FLOOR as a decal, `M_HazardFloor`, under everything a skill draws. Necrotic Ground's fog would hide a decal, so a floor in
+that fog keeps the mesh, `M_HazardGround`. And DEMONIC'S GROUND IS NOT DRAWN WITH IT: `generate_burning_floor.py`.
 
 EVERY VALUE IS A PARAMETER, and `ACataclysmTelegraphMarker` sets every one of them on its own dynamic instance, so the defaults here are
 only what the asset looks like opened on its own. They are kept equal to the game's (a test checks).
@@ -36,6 +39,7 @@ only what the asset looks like opened on its own. They are kept equal to the gam
   TileCm       scalar   how many centimetres of floor the picture covers, from WORLD position, so a lane does not stretch it
   EdgeScale    vector   one over the distance from the mesh's middle to its edge on each axis, or zero on an axis without an edge
   UnevenCm     scalar   how far inside the true edge the stone can be broken off, in cm
+  HalfWedge    scalar   how far a wedge opens to either side, in radians; nought cuts nothing out
   Pattern      texture  T_Ground_Rock: R how high a plate stands, G the cracks between, B its rough surface
 """
 from __future__ import annotations
@@ -52,6 +56,8 @@ from generate_ground_looks import ONE, THREE, code  # noqa: E402
 #: Where the material lands. `/Game/` is `game/Content/`.
 PACKAGE_PATH = "/Game/Effects"
 ASSET_NAME = "M_HazardGround"
+#: THE SAME LOOK LAID ON THE FLOOR, and what the game draws it with. The one above is a mesh over the floor, for a floor in Necrotic Ground's fog alone.
+ON_THE_FLOOR_NAME = "M_HazardFloor"
 
 #: The cracks, and what moves in them.
 PATTERN_TEXTURE_PATH = "/Game/Effects/Textures/T_Ground_Rock"
@@ -70,6 +76,7 @@ PAN_SPEED_PARAMETER_NAME = "PanSpeed"
 TILE_PARAMETER_NAME = "TileCm"
 EDGE_SCALE_PARAMETER_NAME = "EdgeScale"
 UNEVEN_PARAMETER_NAME = "UnevenCm"
+HALF_WEDGE_PARAMETER_NAME = "HalfWedge"
 PATTERN_PARAMETER_NAME = "Pattern"
 
 #: The defaults, equal to the game's `ACataclysmTelegraphMarker::Hazard*`
@@ -129,13 +136,22 @@ return lerp(Grey.xxx, Colour, 0.3) * (DimIntensity * 0.32 * Stone) + Hot * (Inte
 """
 
 
-def build() -> None:
-    material = fx.create(ASSET_NAME, PACKAGE_PATH, unreal.Material, unreal.MaterialFactoryNew())
-    fx.set_and_check(material, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+#: A picture on the floor is a square, and a wedge is cut out of it.
+CUT = "Seen *= HalfWedge > 0 ? step(length(Local), 50) * step(abs(atan2(Local.y, Local.x)), HalfWedge) : 1;\nreturn "
+
+
+def build(on_the_floor: bool) -> None:
+    name = ON_THE_FLOOR_NAME if on_the_floor else ASSET_NAME
+    material = fx.create(name, PACKAGE_PATH, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(material, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    # NOT FOGGED, for the reason `generate_telegraph_material.py` gives: Necrotic Ground's fog must not hide ground that
-    # can hurt the player. Issue #3251.
-    fx.set_and_check(material, "use_translucency_vertex_fog", False)
+    if on_the_floor:
+        # ON THE FLOOR AND NOT OVER IT, since 2026-12-25: a see-through mesh is drawn after every decal, so it hid what a skill had opened in the floor.
+        fx.set_and_check(material, "material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    else:
+        fx.set_and_check(material, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        # NOT FOGGED, for the reason `generate_telegraph_material.py` gives: Necrotic Ground's fog must not hide ground that
+        # can hurt the player. Issue #3251. A decal takes the fog of the floor it lies on, so the game keeps to this one there.
+        fx.set_and_check(material, "use_translucency_vertex_fog", False)
     pattern, noise = (unreal.EditorAssetLibrary.load_asset(path) or fx.stop(f"{path} is not there")
                       for path in (PATTERN_TEXTURE_PATH, NOISE_TEXTURE_PATH))
     g = fx.Graph(material)
@@ -168,10 +184,16 @@ def build() -> None:
         g.wire(g.add(g.add(g.times(across, times), aside), g.pair(g.times(gone, way[0]), g.times(gone, way[1]))), made, "UVs")
         return (made, "R")
 
-    here = g.times(g.node(unreal.MaterialExpressionLocalPosition), vector(EDGE_SCALE_PARAMETER_NAME, DEFAULT_EDGE_SCALE))
+    edge_scale = vector(EDGE_SCALE_PARAMETER_NAME, DEFAULT_EDGE_SCALE)
+    if on_the_floor:
+        # THE PICTURE IS 100 UNITS WIDE AND ITS MIDDLE IS NOUGHT, as the engine's basic shapes are.
+        local = g.times(g.add(g.node(unreal.MaterialExpressionTextureCoordinate), -0.5), 100.0)
+        here = g.times(local, flat(edge_scale, "rg"))
+    else:
+        here = g.times(g.node(unreal.MaterialExpressionLocalPosition), edge_scale)
     out = g.node(unreal.MaterialExpressionLength)
     g.wire(here, out, "")
-    look = code(g, LOOK, {
+    look = code(g, CUT.join(LOOK.rsplit("return ", 1)) if on_the_floor else LOOK, {
         "A": cracks(across), "B": cracks(g.add(g.times(across, 1.9), 0.37)),
         "Toward": cracks(g.add(across, g.pair(*TOWARD_THE_SUN))), "Across": across, "TileCm": scalar(TILE_PARAMETER_NAME, DEFAULT_TILE_CM),
         "Edge": sliding(1.3, (0.0, 0.0), 0.0), "Still": sliding(1.1, (0.0, 0.0), 0.2),
@@ -179,17 +201,25 @@ def build() -> None:
         "Saturation": scalar(SATURATION_PARAMETER_NAME, DEFAULT_SATURATION), "Intensity": scalar(INTENSITY_PARAMETER_NAME, DEFAULT_INTENSITY),
         "DimIntensity": scalar(DIM_INTENSITY_PARAMETER_NAME, DEFAULT_DIM_INTENSITY), "Opacity": scalar(OPACITY_PARAMETER_NAME, DEFAULT_OPACITY),
         "Floor": scalar(FLOOR_PARAMETER_NAME, DEFAULT_FLOOR), "Gain": scalar(GAIN_PARAMETER_NAME, DEFAULT_GAIN),
-        "UnevenCm": scalar(UNEVEN_PARAMETER_NAME, DEFAULT_UNEVEN_CM)}, THREE, (("Seen", ONE),))
+        "UnevenCm": scalar(UNEVEN_PARAMETER_NAME, DEFAULT_UNEVEN_CM)}
+        | ({"Local": local, "HalfWedge": scalar(HALF_WEDGE_PARAMETER_NAME, 0.0)} if on_the_floor else {}), THREE, (("Seen", ONE),))
     g.out((look, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out((look, "Seen"), unreal.MaterialProperty.MP_OPACITY)
+    if on_the_floor:
+        # BLACK UNDER ITS OWN LIGHT, so that it looks the same in every room.
+        g.out(g.triple(0.0, 0.0, 0.0), unreal.MaterialProperty.MP_BASE_COLOR)
+        g.out(g.number(0.0), unreal.MaterialProperty.MP_SPECULAR)
+        g.out(g.number(1.0), unreal.MaterialProperty.MP_ROUGHNESS)
     fx.LIBRARY.recompile_material(material)
     fx.save(material)
-    unreal.log(f"Built {PACKAGE_PATH}/{ASSET_NAME}: unlit, translucent, the cracks of {PATTERN_TEXTURE_PATH}.")
+    unreal.log(f"Built {PACKAGE_PATH}/{name}: {'on the floor' if on_the_floor else 'over it'}, the cracks of {PATTERN_TEXTURE_PATH}.")
 
 
 if __name__ == "__main__":
     try:
-        build()
+        for each, lies in ((ASSET_NAME, False), (ON_THE_FLOOR_NAME, True)):
+            if not unreal.EditorAssetLibrary.does_asset_exist(f"{PACKAGE_PATH}/{each}"):
+                build(lies)
     except SystemExit:
         raise
     except Exception as error:  # noqa: BLE001 -- report and fail, do not hide

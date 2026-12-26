@@ -1,5 +1,6 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
+#include "Components/DecalComponent.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_AUTOMATION_TESTS
@@ -1100,7 +1101,7 @@ bool FCataclysmGroundWedgeTest::RunTest(const FString&)
 		TestTrue(TEXT("**turned the way it points**"), Drawn->GetActorForwardVector().Y > 0.9999);
 		// ITS OUTER TENTH BURNS AS THE REST DOES, and a circle's pattern fades there.
 		const UMaterialInstanceDynamic* const Paint =
-			Drawn->GetConePatch() ? Cast<UMaterialInstanceDynamic>(Drawn->GetConePatch()->GetMaterial(0)) : nullptr;
+			Drawn->GetHazardPicture() ? Cast<UMaterialInstanceDynamic>(Drawn->GetHazardPicture()->GetDecalMaterial()) : nullptr;
 		FLinearColor EdgeScale(-1.0f, -1.0f, -1.0f, -1.0f);
 		TestTrue(TEXT("**and at full strength to its far edge**"),
 				 Drawn->bHazardDrawnWithItsOwnMaterial && Paint

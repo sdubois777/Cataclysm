@@ -3,9 +3,13 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -17,6 +21,7 @@ const TCHAR* const ACataclysmTelegraphMarker::DesignedOutlineHex = TEXT("0A0F12"
 const TCHAR* const ACataclysmTelegraphMarker::DesignedRingHex = TEXT("FF3020");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedInnerHex = TEXT("FFD9CF");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedFillHex = TEXT("FF3020");
+const TCHAR* const ACataclysmTelegraphMarker::HazardFloorMaterialPath = TEXT("/Game/Effects/M_HazardFloor.M_HazardFloor");
 const TCHAR* const ACataclysmTelegraphMarker::HazardMaterialPath = TEXT("/Game/Effects/M_HazardGround.M_HazardGround");
 
 /** The ground hazard's look: its material, loaded by path. A named namespace rather than an anonymous one, because a
@@ -554,6 +559,7 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		// first ruled, so ground that hurts is never left unmarked for want of an asset.
 		PaintOutline(HazardColour);
 		DrawWhole(Paint(FillMesh(), HazardColour, FillOpacity));
+		DrawAtPriority(FCataclysmEnemyVisuals::BurningGround);
 		return;
 	}
 
@@ -1220,10 +1226,34 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	UMaterialInterface* Look = CataclysmHazardLook::Load<UMaterialInterface>(
 		CataclysmHazardLook::CVarMaterial, HazardMaterialPath, TEXT("as the flat marker instead"));
 	UMeshComponent* const Ground = FillMesh();
-	UMaterialInstanceDynamic* Fill = (Look && Ground) ? Ground->CreateDynamicMaterialInstance(0, Look) : nullptr;
+	if (!Look || !Ground)
+	{
+		return false;
+	}
+	// OVER THE FLOOR ONLY WHERE NECROTIC GROUND'S FOG LIES ON IT (issue #3251): a picture on the floor would be hidden with the floor.
+	const ACataclysmDungeonGameMode* const Dungeon = GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
+	UMaterialInterface* const Flat = Dungeon && Dungeon->NecroticGroundFogNow() ? nullptr : FCataclysmReadyAssets::Get<UMaterialInterface>(HazardFloorMaterialPath);
+	UMaterialInstanceDynamic* const Fill = Flat ? UMaterialInstanceDynamic::Create(Flat, this) : Ground->CreateDynamicMaterialInstance(0, Look);
 	if (!Fill)
 	{
 		return false;
+	}
+	if (Flat && !HazardPicture)
+	{
+		HazardPicture = NewObject<UDecalComponent>(this);
+		HazardPicture->SetupAttachment(GetRootComponent());
+		// ITS PICTURE'S ACROSS IS THE DECAL'S Z, which lies along the marker's own forward, and its down is the decal's Y.
+		HazardPicture->SetRelativeRotation(FRotator(-90.0, 0.0, 0.0));
+		HazardPicture->SortOrder = FCataclysmEnemyVisuals::BurningGround;
+	}
+	if (Flat)
+	{
+		HazardPicture->DecalSize = FVector(HazardHalfThicknessCm, RadiusCm, IsLane() ? LengthCm * 0.5f : RadiusCm);
+		HazardPicture->SetDecalMaterial(Fill);
+		if (!HazardPicture->IsRegistered())
+		{
+			HazardPicture->RegisterComponent();
+		}
 	}
 
 	// THE NAMES tools/generate_hazard_ground_material.py GIVES. A test holds the two files together.
@@ -1244,8 +1274,24 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	// burns as the rest does, and faded it looked like the dark floor beside it (pictures of 2026-12-21).
 	const float Across = IsCone() ? 0.0f : 1.0f / (ACataclysmCharacterBase::BasicShapeSize * 0.5f);
 	Fill->SetVectorParameterValue(TEXT("EdgeScale"), FLinearColor(FVector(IsLane() ? 0.0f : Across, Across, 0.0f)));
-	Ground->SetVisibility(true, /*bPropagateToChildren=*/false);
+	// AND HOW FAR A WEDGE OPENS to either side, in radians. Nought for every other shape: the picture is a square, and only a wedge is cut out of it by an angle.
+	Fill->SetScalarParameterValue(TEXT("HalfWedge"), IsCone() ? FMath::DegreesToRadians(AngleDegrees * 0.5f) : 0.0f);
+	Ground->SetVisibility(!Flat, /*bPropagateToChildren=*/false);
+	DrawAtPriority(FCataclysmEnemyVisuals::BurningGround);
 	return true;
+}
+
+void ACataclysmTelegraphMarker::LeaveItToTheFire()
+{
+	TInlineComponentArray<UPrimitiveComponent*> Drawn(this);
+	for (UPrimitiveComponent* One : Drawn)
+	{
+		One->SetVisibility(false, /*bPropagateToChildren=*/false);
+	}
+	if (HazardPicture)
+	{
+		HazardPicture->SetVisibility(false);
+	}
 }
 
 void ACataclysmTelegraphMarker::DrawAtPriority(int32 SortPriority)
