@@ -53,7 +53,7 @@ WOOD_BRIGHT = 0.35
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 1.0, 0.29, 0.21
 #: How much light each part of the ground gives back. The sun is warm, so all of it is a little blue. Measured in the game against the photographs: rock 62 to 80 of
 #: 255, ash 82 to 100, broken lava 30 to 45.
-GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.90, 1.0, 1.26)", "GREY": "float3(0.985, 1.0, 1.02)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
+GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.90, 1.0, 1.26)", "GREY": "float3(0.99, 0.975, 1.015)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
                 #: How much ash lies: a third of the walked ground. And which of a picture's smaller copies stands for 40 cm of ground.
                 "LEVEL": "-0.09", "SOFT": "5.5"}
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
@@ -306,7 +306,7 @@ FLAKES_SEEN = """
 float2 Out = UV * 2 - 1;
 float Torn = Noise.Sample(NoiseSampler, UV * 0.22 + floor(Luck.xy * 7) * 0.143).r - 0.62;
 Cover = 0.92 * smoothstep(0, 0.18, 0.86 - length(Out * float2(1, 1.25)) - 1.5 * Torn);
-return float3(1.0, 0.97, 0.94) * Bright * lerp(0.68, 1.0, Luck.w);
+return float3(1.0, 0.97, 0.94) * Bright * lerp(0.78, 1.0, Luck.w);
 """
 #: SMOKE KEEPS COMING OFF ITS PLACE: a new sheet about every two seconds, five in the air, each for eight to ten. It begins a metre wide, is drawn out along the wind while it
 #: rises, and lies over the ones before and after it, so that they are one strip.
@@ -328,10 +328,10 @@ float2 Span = UV * 2 - 1;
 float One = Noise.Sample(NoiseSampler, UV * float2(0.30, 0.34) + Luck.w * float2(5, 9) + Round * 0.37 + Time * 0.008).r - 0.62;
 float Two = Noise.Sample(NoiseSampler, UV * float2(0.55, 0.95) + One * 0.4 + Luck.w * 7 - Time * 0.02).r - 0.62;
 float Bent = Span.y + 0.9 * One;
-float Thick = saturate(0.75 + 2.2 * One + 1.6 * Two) * smoothstep(1.0, 0.1, abs(Bent)) * smoothstep(1.0, 0.72, abs(Span.y)) * smoothstep(-1.0, -0.45, Span.x) * smoothstep(1.0, 0.1, Span.x);
+float Thick = saturate(0.75 + 2.2 * One + 1.6 * Two) * smoothstep(1.0, 0.1, abs(Bent)) * smoothstep(1.0, 0.72, abs(Span.y)) * smoothstep(-1.0, -0.6, Span.x) * smoothstep(1.0, 0.3, Span.x);
 float2 Behind = Eye.xy + (Where.xy - Eye.xy) * (Eye.z - FloorAt) / max(Eye.z - Where.z, 50);
 float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000 - 50;
-Cover = Most * Luck.z * Thick * smoothstep(0, 0.10, Age) * smoothstep(1, 0.45, Age) * lerp(0.4, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
+Cover = Most * Luck.z * Thick * smoothstep(0, 0.10, Age) * smoothstep(1, 0.6, Age) * lerp(0.27, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
 return Bright * float3(1.04, 1.0, 0.97) + float3(0.080, 0.010, 0.001) * smoothstep(70, 10, Where.z - LavaAt);
 """
 #: SPARKS off the edge of open lava. They fly up and outward over the dark ground, and with the wind, and are gone within two seconds: yellow-white, orange, dark red.
@@ -343,7 +343,7 @@ SPARKS_GO = WIND + SPARK + """
 float2 Else = frac(sin(Round * float2(12.99, 78.23) + Luck.xw * 50) * 43758.5);
 float2 Out = float2(cos(Luck.w * 6.2832), sin(Luck.w * 6.2832));
 float3 At = Start + float3(Out * Flies * lerp(0.35, 1, Else.y) * Age * (1.3 - 0.3 * Age) + Blows * Since + 7 * sin(Since * 5 + Else * 40), 4 + Rises * lerp(0.8, 1.2, Else.x) * Age * (1.5 - 0.5 * Age));
-float Wide = max(Size * lerp(0.8, 1.2, Else.x), distance(Eye, At) * 0.0014) * step(Since, Lives);
+float Wide = max(Size * lerp(0.8, 1.2, Else.x), distance(Eye, At) * 0.0018) * step(Since, Lives);
 float2 Half = 0.5 * Wide * float2(1, 1.4);
 float Turn = 0.5 * sin(Since * 5 + Else.x * 40);
 """ + FACES
@@ -509,8 +509,8 @@ def materials() -> None:
 
 def air(noise: str) -> None:
     """Three materials without light of their own, each of which moves the squares of its model."""
-    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 2.0, "Large": 5.0, "Falls": 40.0, "Bright": 0.15}),
-                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Long": 500.0, "Rises": 220.0, "Most": 0.15, "Bright": 0.10}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.5, "Rises": 250.0, "Flies": 280.0, "Bright": 2.2})):
+    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 2.0, "Large": 5.0, "Falls": 40.0, "Bright": 0.13}),
+                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Long": 500.0, "Rises": 220.0, "Most": 0.34, "Bright": 0.135}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.5, "Rises": 250.0, "Flies": 280.0, "Bright": 2.2})):
         made, g = begun(name, True)
         for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "two_sided": True}.items():
             fx.set_and_check(made, key, value)

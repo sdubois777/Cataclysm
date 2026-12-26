@@ -187,8 +187,33 @@ TArray<UStaticMeshComponent*> FCataclysmIslandAir::Raise(AActor& Owner, const FC
 			Smoke.Add({At, FVector4f((Of.X + Sheet) / SheetsEach, Of.Y, Thick, Stream.FRand())});
 		}
 	};
-	Over(SmokeApartCm, 60, IsEdge, [&](const FVector3f& At, const FIntPoint&) { Give(At, Stream.FRandRange(0.8f, 1.0f)); });
-	Over(SmokeApartOverCrustCm, 8, IsCrust, [&](const FVector3f& At, const FIntPoint&) { Give(At, Stream.FRandRange(0.55f, 0.75f)); });
+	// IN AN ORDER BY CHANCE each such place takes its room, so that no stretch of a river is left without.
+	TArray<FVector2D> Taken;
+	const auto Smokes = [&](float ApartCm, TFunctionRef<bool(const FIntPoint&)> IsThere, float Thin, float Thick)
+	{
+		TArray<FIntPoint> Free;
+		for (int32 Index = 0; Index < Land.Height.Num(); ++Index)
+		{
+			const FIntPoint At(Index % Land.Wide, Index / Land.Wide);
+			if (IsThere(At))
+			{
+				Free.Add(At);
+			}
+		}
+		for (int32 Left = Free.Num(); Left > 0; --Left)
+		{
+			Free.Swap(Stream.RandHelper(Left), Left - 1);
+			const FVector2D At = Land.PlaceOf(Free[Left - 1].X, Free[Left - 1].Y);
+			if (!Taken.ContainsByPredicate([&](const FVector2D& Each) { return FVector2D::DistSquared(Each, At) < ApartCm * ApartCm; }))
+			{
+				Taken.Add(At);
+				Give(FVector3f(FVector2f(At), -Land.BelowCm), Stream.FRandRange(Thin, Thick));
+			}
+		}
+	};
+	Smokes(SmokeApartCm, IsEdge, 0.8f, 1.0f);
+	// Every eighth place of the crust is enough to choose from.
+	Smokes(SmokeApartOverCrustCm, [&](const FIntPoint& At) { return At.X % 4 == 0 && At.Y % 2 == 0 && IsCrust(At); }, 0.55f, 0.75f);
 	// THE FOURTH OF A SPARK'S NUMBERS is the way it flies: outward, half a right angle to each side at most.
 	Over(SparksApartCm, 2, IsEdge, [&](const FVector3f& At, const FIntPoint& Near)
 	{

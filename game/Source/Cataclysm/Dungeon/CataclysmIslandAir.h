@@ -30,20 +30,20 @@ struct FCataclysmIslandAir
 	float FlakeSmallCm = 2.0f;
 	float FlakeLargeCm = 5.0f;
 	float FlakeFallsCmPerSecond = 40.0f;
-	float FlakeBright = 0.15f;
+	float FlakeBright = 0.13f;
 
 	/** SMOKE comes off single places at the edge of open lava, and off some on the crust of lakes. Each has so many sheets in the air, one after another at even times, so that
-	 *  they lie over each other in one strip along the wind. `Long` is a sheet's length when it goes, and `Most` what one hides of what lies behind it. */
-	float SmokeApartCm = 800.0f;
-	float SmokeApartOverCrustCm = 1300.0f;
+	 *  they lie over each other in one strip along the wind. No edge is farther than `Apart` from such a place, and no two are nearer to each other. `Long` is a sheet's length when it goes, and `Most` what one hides of what lies behind it. */
+	float SmokeApartCm = 450.0f;
+	float SmokeApartOverCrustCm = 850.0f;
 	int32 SheetsEach = 5;
 	float SmokeLongCm = 500.0f;
 	float SmokeRisesCm = 220.0f;
-	float SmokeMost = 0.15f;
-	float SmokeBright = 0.10f;
+	float SmokeMost = 0.34f;
+	float SmokeBright = 0.135f;
 
 	/** SPARKS come off the edge of open lava and fly outward over the dark ground, where they are seen. */
-	float SparksApartCm = 90.0f;
+	float SparksApartCm = 75.0f;
 	float SparkCm = 2.5f;
 	float SparkRisesCm = 250.0f;
 	float SparkFliesCm = 280.0f;

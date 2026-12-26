@@ -208,9 +208,10 @@ namespace CataclysmIslandFilm
 			const FIntPoint Cell = Plan.CellAt(Index);
 			const FVector Middle = ACataclysmOpenGround::FromTheMiddle(Plan, Cell.X + 0.5, Cell.Y + 0.5);
 			float Open = 0.0f;
-			for (int32 Y = -10; Y <= 10; ++Y)
+			// WHAT THE CAMERA SEES round somebody who stands there, in half metres, and not its last metre.
+			for (int32 Y = -14; Y <= 14; ++Y)
 			{
-				for (int32 X = -2; X <= 8; ++X)
+				for (int32 X = -6; X <= 12; ++X)
 				{
 					const FIntPoint At = Land.NearestTo(FVector2D(Middle) + FVector2D(X, Y) * FCataclysmIslandTerrain::StepCm);
 					Open += Land.Stream[Land.IndexOf(At.X, At.Y)];

@@ -31,15 +31,15 @@ new floor begins at 65 cm.
 cracks within 2.5 m of the lava. **Where nobody walks** lies broken lava, nearly black, with heaps and single blocks. That rubble begins between 0.2 m inside and 0.6 m outside the line
 where the player is stopped, so that the line can be seen. The ground's material decides that border and not the rules.
 
-**THE AIR** (`FCataclysmIslandAir`). Ash falls, smoke leaves the lava, sparks rise over open lava, and haze lies over the land where nobody walks. One wind moves all of it. It is
+**THE AIR** (`FCataclysmIslandAir`). Ash falls, smoke leaves single places at the edge of the lava in strips along the wind, sparks fly from open lava out over the dark ground, and haze lies over the land where nobody walks. One wind moves all of it. It is
 three models whose materials move them; the game's own thread does nothing for them. All of it stays where it is in the world while the player runs. The smoke is drawn before the
 red warnings on the ground. Flakes and sparks are drawn after them, because the engine's smoothing turned each of them into a dotted line otherwise. The console variable
 `Cataclysm.Air 0` turns all of it off. No bought pack is used.
 
 **WHAT IT COSTS,** at 2560 x 1080, 1,080 frames for each figure, at the yard and at a river:
-- the air: 0.12 and 0.14 ms on the graphics card; no difference on the game's thread that could be measured
+- the air: 0.10 ms on the graphics card at the river, in its last form; no difference on the game's thread that could be measured
 - the materials of ground, shores, roads and lava against the engine's plain grey on the same models: 0.32 and 0.38 ms
-- everything drawn: 6.76 and 7.01 ms
+- everything drawn: 6.76 and 7.01 ms, before the air was given its last form; 6.95 ms at the river after that
 
 **SOURCES,** looked at only; nothing of them is in the project. All show Kilauea, Hawaii.
 - Lava: https://www.usgs.gov/media/images/even-closer-view-skylight-about-6-m-or-20-ft-across-ag ,
