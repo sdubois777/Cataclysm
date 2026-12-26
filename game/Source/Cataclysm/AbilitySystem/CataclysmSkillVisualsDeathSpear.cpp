@@ -45,6 +45,10 @@ namespace CataclysmSkillVisualsDeathSpearFile
 	constexpr float ButtCm = 200.0f;
 	constexpr float ReapCm = 700.0f;
 	constexpr float LanceDustCm = 100.0f;
+	/** What a flying lance leaves behind it, and how much of its way each piece covers. */
+	constexpr const TCHAR* DeathLanceFalls = TEXT("/Game/Effects/Systems/Skills/NS_Death_Lance_Falls.NS_Death_Lance_Falls");
+	constexpr float LanceFallsCm = 200.0f;
+	constexpr EMoment FallsBehindIt = EMoment::Ploughed;
 	constexpr float SweepCm = 250.0f;
 	constexpr float RidgeLineCm = 500.0f;
 	constexpr float SplintersCm = 100.0f;
@@ -283,6 +287,47 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		Scene.Shown.AtTheEnd(Back);
 	}
 
+	/** A STRAIGHT LINE OF DUST FALLS WHERE IT FLEW, and goes on falling once the lance is gone. */
+	void DustFallsBehind(const FScene& Scene)
+	{
+		const USceneComponent* On = Scene.Shown.On();
+		if (!On)
+		{
+			return;
+		}
+		struct FWay
+		{
+			FVector Was;
+			FVector Is;
+		};
+		const TSharedRef<FWay> Way = MakeShared<FWay>(FWay{On->GetComponentLocation(), On->GetComponentLocation()});
+		const auto Leave = [Way, Whose = TWeakObjectPtr<const AActor>(&Scene.User), Row = Scene.SkillRow, bDevice = Scene.Place.bFromADevice](double AtLeastCm)
+		{
+			const double Flown = FVector::Dist(Way->Was, Way->Is);
+			if (Flown < AtLeastCm || !Whose.IsValid())
+			{
+				return;
+			}
+			FCataclysmVisualPlace Line;
+			Line.At = Way->Was;
+			Line.Toward = Way->Is;
+			Line.RadiusCm = static_cast<float>(Flown);
+			Line.bFromADevice = bDevice;
+			Way->Was = Way->Is;
+			FCataclysmSkillVisuals::Play(Whose.Get(), Row, FallsBehindIt, Death, Line);
+		};
+		Scene.Shown.Every(1.0f / 60.0f, [Way, Leave](ACataclysmDeathShown& Shown)
+		{
+			if (const USceneComponent* Its = Shown.On())
+			{
+				Way->Is = Its->GetComponentLocation();
+				Leave(LanceFallsCm);
+			}
+		});
+		// THE LAST PIECE, up to where it was seen last.
+		Scene.Shown.AtTheEnd([Leave] { Leave(40.0); });
+	}
+
 	/** PALE BONE AND A THIRD THICKER than in the hand while it flies, or nobody sees it. */
 	void FliesAsBone(const FScene& Scene, UStaticMesh& Spear, const FVector& Scale, bool bPointsUp, USceneComponent& Shot, bool bButtAhead)
 	{
@@ -298,6 +343,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 	/** OUT OF A TRAP IT IS THE SPEAR OF THE TABLE, because its owner may hold another weapon by then. */
 	void SpearFlies(const FScene& Scene, bool bButtAhead)
 	{
+		DustFallsBehind(Scene);
 		USceneComponent* Shot = Scene.Shown.On();
 		if (!Shot)
 		{
@@ -382,6 +428,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		// Soul Lance.
 		{TEXT("Death_Spear_Special"), EMoment::Flight, DeathLanceDust, ESize::Radius, LanceDustCm, 6},
 		{TEXT("Death_Spear_Special"), EMoment::FlightBack, DeathLanceDust, ESize::Radius, LanceDustCm, 6},
+		{TEXT("Death_Spear_Special"), FallsBehindIt, DeathLanceFalls, ESize::Length, LanceFallsCm, 24},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, DeathRunsOff, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Spear_Special"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Spear_Special"), EMoment::PaysFervour, DeathBreath, ESize::Length, BreathCm, 6},
