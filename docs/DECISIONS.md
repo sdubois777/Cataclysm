@@ -6,8 +6,9 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.** Its first run in Unreal, 2026-12-25, failed three of its nine tests, and its film showed a lash too thin and too dark for the floor,
 one that passed through its holder who ran back over it, and one that was there at once after a blow. Its second run passed
-all 271 tests, and its film showed no lash for a fifth to a third of a second after a blow. What stands below is the state after both were corrected;
-the last correction, of the blow's end, had been measured outside Unreal and compiled and not yet run in Unreal when this was written.
+all 271 tests, and its film showed no lash for a fifth to a third of a second after a blow. What stands below is the state after both were corrected.
+Its third run passed the whip's eleven tests; in its film the lash is seen in every picture of the Void's basic attack and in all but one of the
+Demonic one's, thirty a second, while in War's no lash can be made out for four pictures. No film was made of the skills whose times were read from their effect.
 
 **The project owner, 2026-12-25, while playing a Void whip:** "btw, we should really animate the whips and just let them drag on the ground. Right now it
 looks crazy lol". Until then the whip in the hand was a stiff coil that turned with the hand.
