@@ -41,6 +41,10 @@ UNEVEN = f"(0.62 + 0.38 * sin({ROUND} * 3.0 + 1.3) * sin({ROUND} * 2.0))"
 
 #: EARTH THAT ONE SEES AGAINST THE DARK FLOOR: the shared one was black there (the films of 2026-12-26).
 BROWN = "lerp(float3(0.105, 0.078, 0.052), float3(0.290, 0.225, 0.155), rand(1.0))"
+#: A CLOD'S PICTURE never reaches its own colour (`MI_FX_Chunk`), so it is told a lighter one: at `BROWN` they were black specks.
+CLOD = f"({BROWN} * 3.2)"
+#: ONE HARD GLINT is a line and no ball of light.
+HARD = {"tall": (13.0, 13.0)}
 
 LINKS = 44.0
 LINK = f"((fmod({NUMBER}, {LINKS}) + 0.5) / {LINKS})"
@@ -60,18 +64,19 @@ def jumps(reach: float, tufts: int) -> dict:
     turn = f"({tuft} * 2.399963 + 1.1 * sin({tuft} * 12.9))"
     far = f"({reach * 0.93:.1f} * sqrt(({tuft} + 0.5) / {tufts}.0))"
     at = f"float3(cos({turn}), sin({turn}), 0.0) * {far} + {OUT} * rand({30 + reach * 0.035:.0f}.0) + "
-    strong = f"(0.35 + 0.65 * {lot})"
+    strong = f"(0.6 + 0.4 * {lot})"
     return {
         "Kick": kick(250, 90, on_the_floor("26.0")),
-        "Tufts": dust(5 * tufts, at + on_the_floor("14.0"), f"{OUT} * rand(34.0) + float3(0.0, 0.0, (80.0 + rand(120.0)) * {strong})", (75, 175), 0.8, life=(0.5, 0.95), falls=-300, drag=1.0,
-                      tall=(44, 92), tilt=16, colour=f"{PALE} * 1.15") | {"alpha": f"0.85 * {strong} * (1.0 - {{age}} * {{age}})", "grow": f"(0.55 + 0.45 * {lot}) * (0.6 + 0.6 * {EASE})"},
-        "Grit": crumbs(3 * tufts, f"{OUT} * ({reach * 0.96:.1f} * sqrt(rand(1.0))) + " + on_the_floor("4.0"), f"{OUT} * rand(30.0) + float3(0.0, 0.0, 130.0 + rand(170.0))", BROWN, (4, 11)),
+        "Tufts": dust(5 * tufts, at + on_the_floor("14.0"), f"{OUT} * rand(34.0) + float3(0.0, 0.0, (80.0 + rand(120.0)) * {strong})", (110, 230), 1.0, life=(0.5, 0.95), falls=-300, drag=1.0,
+                      tall=(60, 116), tilt=16, colour=f"{PALE} * 1.25") | {"alpha": f"{strong} * (1.0 - {{age}} * {{age}})", "grow": f"(0.55 + 0.45 * {lot}) * (0.6 + 0.6 * {EASE})"},
+        "Grit": crumbs(3 * tufts, f"{OUT} * ({reach * 0.96:.1f} * sqrt(rand(1.0))) + " + on_the_floor("4.0"), f"{OUT} * rand(30.0) + float3(0.0, 0.0, 130.0 + rand(170.0))", CLOD, (4, 11)),
     }
 
 
 def broad_arc(reach: float, half: float, run: float, deep: float, count: int, long: float) -> dict:
     """A blade seen as it goes round: a band as wide as the blade is long, dull, with a harder outer edge and the streaks its flat leaves. Each place of it stays for a
-    fifth of a second, so that it is seen in ten frames and not in two (the owner's camera, films of 2026-12-26)."""
+    fifth of a second, so that it is seen in ten frames and not in two. IT IS LIT BY NOTHING, so its greys are darker than steel's own: at those it was white
+    paint (films of 2026-12-26)."""
     share, turn = effects.swept(count, half)
 
     def band(at: float, wide: float, colour: str, stays: float, strong: float, **more) -> dict:
@@ -81,17 +86,17 @@ def broad_arc(reach: float, half: float, run: float, deep: float, count: int, lo
             "material": STEEL, "tall": (long, long), "alpha": f"({since} < 0.0 ? 0.0 : 1.0) * {strong} * saturate(2.0 * (1.0 - {since} / {stays})) * (1.0 - 0.1 * {{age}})"} | more
 
     streaks = {f"Streak{n}": band(reach - deep * at, wide, f"{war.IRON} * {bright}", stays, 0.9)
-               for n, (at, wide, bright, stays) in enumerate(((0.21, 5.0, 0.80, 0.17), (0.46, 7.0, 0.62, 0.15), (0.74, 4.0, 0.70, 0.13)), 1)}
-    return {"Outer": band(reach - deep * 0.28, deep * 0.62, "float3(0.235, 0.252, 0.280)", 0.18, 0.80, behind=True),
-            "Inner": band(reach - deep * 0.70, deep * 0.62, "float3(0.150, 0.162, 0.182)", 0.15, 0.62, behind=True),
-            **streaks, "Edge": band(reach, 11.0, f"{war.IRON} * 1.05", 0.2, 1.0)}
+               for n, (at, wide, bright, stays) in enumerate(((0.21, 5.0, 0.34, 0.17), (0.46, 7.0, 0.24, 0.15), (0.74, 4.0, 0.28, 0.13)), 1)}
+    return {"Outer": band(reach - deep * 0.28, deep * 0.95, "float3(0.082, 0.088, 0.098)", 0.18, 0.80, behind=True),
+            "Inner": band(reach - deep * 0.70, deep * 0.95, "float3(0.050, 0.054, 0.061)", 0.15, 0.62, behind=True),
+            **streaks, "Edge": band(reach, 9.0, f"{war.IRON} * 0.75", 0.2, 1.0)}
 
 
 SYSTEMS = {
     # THE BASIC ATTACK, 250 cm: longer than the sword's cut, dull, with ONE hard glint. It can be turned half round, so it has no height of its own.
     "NS_War_Long": {
         **broad_arc(240.0, 1.0, 0.08, 130.0, 30, 150.0),
-        "Glint": glint("float3(238, 0, 0)", 95.0, 0.045, follows=True),
+        "Glint": glint("float3(238, 0, 0)", 105.0, 0.045, follows=True, **HARD),
     },
     # EXECUTIONER'S ARC, 400 cm, half round at the height of a neck: one rough sweep. Its outer edge is torn, and a few grains fly on from it.
     "NS_War_Sentence": at_the_neck({
@@ -102,7 +107,7 @@ SYSTEMS = {
                             alpha="0.5 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True), "-20.0"),
         "Grains": rising(torn(16, 396.0, 1.57, 0.14, 260.0, 480.0, material="MI_FX_Chunk", life=(0.3, 0.5), wide=(4, 9), tall=(5, 11), drag=0.6, falls=-820, colour=EARTH,
                               alpha=FADES, grow="1.0 - 0.2 * {age}"), "30.0 + rand(60.0)"),
-        "Glint": glint("float3(376, 0, 0)", 100.0, 0.07, follows=True),
+        "Glint": glint("float3(376, 0, 0)", 120.0, 0.07, follows=True, **HARD),
     }),
     # AND THE BLADE WAVE OF ITS ENCHANTMENT, 800 cm along X in a quarter of a second: a flat bar of dust as wide as it strikes, 2 m. NO BOX: it is thin at both ends.
     "NS_War_Neck_Bar": {
@@ -119,8 +124,8 @@ SYSTEMS = {
                          drag=1.6, falls=-620),
     },
     # WAR SHOUT: as far as it is heard, 1000 cm; and once more round the banner that slaps onto the floor, 500 cm.
-    "NS_War_Banner_Dust": jumps(1000.0, 34),
-    "NS_War_Cloth_Dust": jumps(500.0, 15),
+    "NS_War_Banner_Dust": jumps(1000.0, 52),
+    "NS_War_Cloth_Dust": jumps(500.0, 18),
     # A HEAD COMES OFF: dark blood jumps out of the neck three times in a third of a second, each time lower. All of it has fallen after one second.
     "NS_War_Neck_Blood": {
         f"Beat{n}": drops(count, f"{OUT} * rand(4.0)", f"{OUT} * ({12 + 14 * n}.0 + rand(58.0)) + float3(0.0, 0.0, {up}.0 + rand({up * 0.7:.0f}.0))", wide=(7, 15), tall=(26, 62), life=(0.42, 0.72),
@@ -128,7 +133,7 @@ SYSTEMS = {
         for n, (count, up, late) in enumerate(((26, 250, 0.0), (17, 170, 0.15), (10, 95, 0.31)))
     } | {
         # THE STEEL AS IT GOES THROUGH, for three frames.
-        "Steel": glint("float3(0.0, 0.0, 5.0)", 70.0),
+        "Steel": glint("float3(0.0, 0.0, 5.0)", 60.0, **HARD),
         "Mist": {"material": "MI_FX_Dust", "burst": 5, "life": (0.16, 0.3), "wide": (26, 48), "tall": (24, 44), "at": f"{OUT} * 5.0 + float3(0.0, 0.0, 8.0)",
                   "speed": f"{OUT} * 40.0 + float3(0.0, 0.0, 90.0 + rand(80.0))", "drag": 2.0, "tilt": 180, "colour": f"{war.BLOOD} * 1.2", "alpha": "0.7 * (1.0 - {age})",
                   "grow": f"0.5 + 0.8 * {EASE}", "behind": True}},
@@ -157,9 +162,9 @@ SYSTEMS = {
         "Sides": dust(38, f"float3((rand(2.0) - 1.0) * 170.0, {SIDE} * 40.0, 0.0) + " + on_the_floor("26.0"), f"float3((rand(2.0) - 1.0) * 260.0, {SIDE} * (1120.0 + rand(320.0)), 20.0 + rand(60.0))",
                       (120, 200), 0.72, life=(0.45, 0.75), drag=4.2, tall=(64, 116), tilt=14, follows=True, colour=PALE),
         "Splinters": splinters(34, f"float3((rand(2.0) - 1.0) * 150.0, {SIDE} * 24.0, 0.0) + " + on_the_floor("16.0 + rand(50.0)"),
-                               f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", colour=BROWN, follows=True),
+                               f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", colour=CLOD, follows=True),
         "Clods": crumbs(34, f"float3((rand(2.0) - 1.0) * 190.0, {SIDE} * 30.0, 0.0) + " + on_the_floor("8.0"),
-                        f"float3((rand(2.0) - 1.0) * 90.0, {SIDE} * (120.0 + rand(300.0)), 220.0 + rand(320.0))", BROWN, (8, 24), follows=True),
+                        f"float3((rand(2.0) - 1.0) * 90.0, {SIDE} * (120.0 + rand(300.0)), 220.0 + rand(320.0))", CLOD, (8, 24), follows=True),
         # WHAT THE SLABS LEAVE as they crumble.
         "Crumbles": dust(20, f"float3((rand(2.0) - 1.0) * 95.0, {SIDE} * (175.0 + rand(75.0)), 0.0) + " + on_the_floor("18.0 + rand(40.0)"), f"float3(0.0, {SIDE} * (40.0 + rand(90.0)), -20.0)", (90, 160),
                          0.6, after=0.66, life=(0.5, 0.95), drag=1.6, follows=True),
@@ -226,7 +231,23 @@ def trodden() -> None:
 
 
 #: WHAT IS NO EFFECT, by its file: it is made when that is not there, as an effect is. The chalk stripe is one of War's signs, and any skill's.
-SURFACES = {"M_War_Stump": stump, "MI_War_Ground_Trodden": trodden,
+def held_cloth() -> None:
+    """The banner's own cloth, 2.4 times as light: held up, the side one sees is turned from the light and was nearly black."""
+    path = f"{signs.fx.MATERIALS}/M_War_Cloth_Held"
+    made = unreal.EditorAssetLibrary.duplicate_asset("/Game/Models/War/M_War_Cloth", path)
+    if not made:
+        signs.fx.stop("the banner's cloth could not be copied")
+    colour, library = unreal.MaterialProperty.MP_BASE_COLOR, signs.fx.LIBRARY
+    was, out = library.get_material_property_input_node(made, colour), library.get_material_property_input_node_output_name(made, colour)
+    lighter = library.create_material_expression(made, unreal.MaterialExpressionMultiply, 0, 0)
+    lighter.set_editor_property("const_b", 2.4)
+    if not was or not library.connect_material_expressions(was, out, lighter, "A") or not library.connect_material_property(lighter, "", colour):
+        signs.fx.stop("the banner's cloth did not take its lighter colour")
+    library.recompile_material(made)
+    signs.fx.save(made)
+
+
+SURFACES = {"M_War_Stump": stump, "M_War_Cloth_Held": held_cloth, "MI_War_Ground_Trodden": trodden,
             "M_War_Stripe": lambda: signs.layer("Stripe", signs.moves.STRIPE, signs.moves.STRIPE_NUMBERS, signs.of_the_stripe)}
 
 

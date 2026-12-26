@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmWarWorn.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -82,7 +83,8 @@ namespace CataclysmWarGreatswordLooksFile
 	constexpr const TCHAR* Flesh = TEXT("/Game/Effects/Materials/M_War_Stump.M_War_Stump");
 	constexpr const TCHAR* NeckBleeds = TEXT("/Game/Effects/Systems/Skills/NS_War_Neck_Blood.NS_War_Neck_Blood");
 	/** As wide as a neck, as a share of the half of a body's height. */
-	constexpr float NeckShare = 0.2f;
+	constexpr float NeckShare = 0.3f;
+	constexpr const TCHAR* HeldCloth = TEXT("/Game/Effects/Materials/M_War_Cloth_Held.M_War_Cloth_Held");
 
 	constexpr FCataclysmRingPiece Torn[] = {{0.0f, 58.0f}, {74.0f, 33.0f}, {131.0f, 79.0f}, {221.0f, 24.0f}, {272.0f, 64.0f}};
 	constexpr FCataclysmRingPiece Trodden[] = {{4.0f, 47.0f}, {57.0f, 38.0f}, {101.0f, 52.0f}, {159.0f, 34.0f}, {199.0f, 43.0f}, {248.0f, 29.0f}, {283.0f, 55.0f}};
@@ -158,6 +160,7 @@ namespace CataclysmWarGreatswordLooksFile
 		if (SkillRow == FName(Shout))
 		{
 			Files.AddUnique(Cloth);
+			Files.AddUnique(HeldCloth);
 			AddFilesOf(SkillRow, FCataclysmMinionBodies::PlantedBanner, Files);
 		}
 		else if (SkillRow == FName(Decree))
@@ -202,7 +205,7 @@ namespace CataclysmWarGreatswordLooksFile
 
 	/** THE BROKEN SIDES AND UNDERSIDES OF STONE are nearly black in `M_War_Rock`, which is right for a stone as large as a hand. On a slab that stands on its
 	 *  edge that side is most of what one sees, and it is earth and broken stone. */
-	constexpr float EarthIsSeen = 5.0f;
+	constexpr float EarthIsSeen = 8.0f;
 
 	void ShowTheEarthOn(const AActor* Stones)
 	{
@@ -249,7 +252,8 @@ namespace CataclysmWarGreatswordLooksFile
 		Stump->SetStaticMesh(Shape);
 		Stump->SetMaterial(0, Wet);
 		Stump->RegisterComponent();
-		const float HalfHighCm = Enemy->GetSimpleCollisionHalfHeight();
+		// THE CAPSULE'S OWN SIZE: the dead collide with nothing, and `GetSimpleCollisionHalfHeight` calls such a body nought high.
+		const float HalfHighCm = Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		Stump->SetWorldLocation(Cut);
 		Stump->SetWorldScale3D(FVector(HalfHighCm * NeckShare / ItsCm));
 		UNiagaraSystem* const Bleeds = FCataclysmReadyAssets::Get<UNiagaraSystem>(NeckBleeds);
@@ -767,6 +771,10 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 		UStaticMeshComponent* const Banner = Made->Add(Cloth);
 		// NO WIND ON THE FLOOR.
 		Banner->SetEvaluateWorldPositionOffset(What != EDoes::SlapsDown);
+		if (UMaterialInterface* const Lighter = What == EDoes::DropsOpen ? FCataclysmReadyAssets::Get<UMaterialInterface>(HeldCloth) : nullptr)
+		{
+			Banner->SetMaterial(0, Lighter);
+		}
 	}
 	ShowTheEarthOn(Made);
 	Made->Place();
@@ -786,18 +794,35 @@ void ACataclysmGreatswordPiece::Place()
 		// FROM UNDER THE POMMEL, a hand's width beyond the grip on the other side than the point.
 		constexpr double BeyondTheGripCm = 18.0;
 		const double Grip = Held->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z;
-		const FVector Top = Held->GetComponentTransform().TransformPosition(
+		FVector Top = Held->GetComponentTransform().TransformPosition(
 			FVector(0.0, 0.0, Grip + (FCataclysmSkillBodies::StrikingEndCm(*Held) < 0.0f ? BeyondTheGripCm : -BeyondTheGripCm)));
-		// IT DROPS OPEN, swings a little past its length, and is drawn up as the sword comes down.
-		const float Opens = FMath::Clamp(Since / 0.2f, 0.0f, 1.0f), Goes = FMath::Clamp((Since - ClothHangsSeconds) / 0.16f, 0.0f, 1.0f);
-		const float Long = (Opens * Opens + 0.12f * FMath::Sin(UE_PI * Opens)) * (1.0f - Goes);
+		// IT DROPS OPEN and swings a little past its length.
+		const float Opens = FMath::Clamp(Since / ClothOpensSeconds, 0.0f, 1.0f);
+		double Long = 1.25 * (Opens * Opens + 0.12f * FMath::Sin(UE_PI * Opens));
+		// AS THE SWORD COMES DOWN THE CLOTH IS LET GO where it hung, falls straight down and sinks together on the floor. It went down with the hands before, and
+		// lay round the hips.
+		HighestCm = FMath::Max(HighestCm, Top.Z);
+		if (LetGoSince < 0.0f && (Top.Z < HighestCm - LetsGoBelowCm || Since >= ClothHangsSeconds))
+		{
+			LetGoSince = Since;
+			LetGoAt = FVector(Top.X, Top.Y, HighestCm);
+		}
+		if (LetGoSince >= 0.0f)
+		{
+			const double Falls = Since - LetGoSince, FloorCm = User->GetActorLocation().Z - User->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			const double ItsCm = Models[0]->GetStaticMesh() ? Models[0]->GetStaticMesh()->GetBounds().BoxExtent.Z * 2.0 : 0.0;
+			Top = LetGoAt - FVector::UpVector * (490.0 * Falls * Falls);
+			const double AboveCm = Top.Z - FloorCm;
+			bIsDown = AboveCm < 3.0 || ItsCm < 1.0;
+			Long = bIsDown ? 0.0 : FMath::Min(Long, AboveCm / ItsCm);
+		}
 		// IT HANGS ON THE BODY'S OWN SWORD, and so turns with that; straight down whichever way the sword leans.
 		// WITH ITS BROAD SIDE TO WHOEVER LOOKS, as wind turns a cloth round its pole: edge on it was a dark line beside the sword. And behind the sword, so that
 		// it does not lie over the one who holds it.
 		const UCameraComponent* const Eye = User->FindComponentByClass<UCameraComponent>();
 		const float Looks = Eye ? static_cast<float>(Eye->GetComponentRotation().Yaw) : static_cast<float>(User->GetActorRotation().Yaw);
 		Models[0]->SetWorldTransform(FTransform(FRotator(9.0f * FMath::Sin(Since * 11.0f) * (1.0f - Opens * 0.6f), Looks + 14.0f + 6.0f * FMath::Sin(Since * 7.0f), 0.0f),
-												Top + FRotator(0.0f, Looks, 0.0f).Vector() * 14.0, FVector(1.0, 1.35, FMath::Max(1.25 * Long, 0.02))));
+												Top + FRotator(0.0f, Looks, 0.0f).Vector() * 14.0, FVector(1.0, 1.35, FMath::Max(Long, 0.02))));
 	}
 	else if (Doing == EDoes::SlapsDown)
 	{
@@ -850,8 +875,8 @@ void ACataclysmGreatswordPiece::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Since += DeltaSeconds;
-	const float Ends = Doing == EDoes::DropsOpen ? ClothHangsSeconds + 0.16f : Doing == EDoes::SlapsDown ? ClothLiesSeconds + 0.3f : CrumblesAfterSeconds + FallsToTheKneeSeconds + 0.1f;
-	if (Since >= Ends || (Doing == EDoes::DropsOpen && !User.IsValid()))
+	const float Ends = Doing == EDoes::DropsOpen ? ClothHangsSeconds + 1.0f : Doing == EDoes::SlapsDown ? ClothLiesSeconds + 0.3f : CrumblesAfterSeconds + FallsToTheKneeSeconds + 0.1f;
+	if (Since >= Ends || (Doing == EDoes::DropsOpen && (bIsDown || !User.IsValid())))
 	{
 		Destroy();
 		return;

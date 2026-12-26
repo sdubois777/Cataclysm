@@ -10397,7 +10397,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		// AND A SHOUT THAT HELPS ALLIES, as far as it reaches them (War Shout). One that taunts was seen in `TauntWhatIsNear`.
 		if (Self && Params.AllyRadiusCm > 0.0f && !Params.bTaunts && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Shout))
 		{
-			ShowLater(ShoutIsSeenAfterSeconds, [this, At = bBannerThisUse ? BannerAt : CastOrigin(), Reach = bBannerThisUse ? BannerReachCm : HelpsWithinCm()]()
+			// WHEN THE BODY THRUSTS THE SWORD UP, however fast it is made to move. One that is heard from another place moves nobody.
+			const ACataclysmCharacterBase* const Shouts = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Self);
+			const float ThrustsIn = Shouts ? Shouts->SecondsUntilTheSwingConnects() : 0.0f;
+			ShowLater(ThrustsIn > 0.0f ? ThrustsIn : ShoutIsSeenAfterSeconds, [this, At = bBannerThisUse ? BannerAt : CastOrigin(), Reach = bBannerThisUse ? BannerReachCm : HelpsWithinCm()]()
 			{
 				DrawAsAnyStrike(ECataclysmVisualMoment::Shout, At, At, Reach, Avatar());
 			});

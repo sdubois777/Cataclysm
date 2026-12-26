@@ -127,8 +127,11 @@ public:
 		Holds,
 	};
 
-	/** The clip holds the hilt up for so long after its thrust. */
+	/** It hangs on the sword until that comes down, and never longer than this; then it falls. */
 	static constexpr float ClothHangsSeconds = 0.62f;
+	static constexpr float ClothOpensSeconds = 0.12f;
+	/** The sword is on its way down when its pommel is so far below where it was. */
+	static constexpr double LetsGoBelowCm = 25.0;
 	static constexpr float ClothLiesSeconds = 1.4f;
 	static constexpr float TipsInSeconds = 0.16f;
 	static constexpr float CrumblesAfterSeconds = 0.5f;
@@ -159,4 +162,10 @@ private:
 	EDoes Doing = EDoes::Holds;
 	float Since = 0.0f;
 	bool bCrumbled = false;
+	/** The held cloth: how high its top has been, and where and when it was let go. */
+	double HighestCm = -UE_BIG_NUMBER;
+	FVector LetGoAt = FVector::ZeroVector;
+	float LetGoSince = -1.0f;
+	/** It has sunk together on the floor. */
+	bool bIsDown = false;
 };

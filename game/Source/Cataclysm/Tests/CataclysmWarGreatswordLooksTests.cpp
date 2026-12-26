@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmWarPaint.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -554,6 +555,8 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordHeadTest, "Cataclysm.WarGre
 		{
 			Enemy->GetMesh()->SetSkeletalMesh(Body);
 		}
+		// AS A BODY IS THAT HAS JUST BEEN KILLED.
+		Enemy->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		FCataclysmVisualPlace Place;
 		Place.At = Enemy->GetActorLocation();
 		Place.Body = Enemy;
@@ -564,6 +567,18 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordHeadTest, "Cataclysm.WarGre
 		if (Body)
 		{
 			TestEqual(bBoss ? TEXT("**A BOSS KEEPS ITS HEAD**") : TEXT("CONTROL: anybody else does not"), Enemy->GetMesh()->IsBoneHiddenByName(Head), !bBoss);
+			TArray<USceneComponent*> OnTheBody;
+			Enemy->GetMesh()->GetChildrenComponents(/*bIncludeAllDescendants=*/true, OnTheBody);
+			double WideCm = 0.0;
+			for (const USceneComponent* const One : OnTheBody)
+			{
+				const UStaticMeshComponent* const Stump = Cast<UStaticMeshComponent>(One);
+				if (Stump && Stump->GetStaticMesh() && Stump->GetStaticMesh()->GetName().StartsWith(TEXT("SM_FX_Stone")))
+				{
+					WideCm = Stump->GetStaticMesh()->GetBounds().BoxExtent.GetMax() * 2.0 * Stump->GetComponentScale().X;
+				}
+			}
+			TestTrue(*FString::Printf(TEXT("**FLESH IS SEEN WHERE THE HEAD WAS, AS WIDE AS A NECK**: %.1f cm"), WideCm), bBoss ? WideCm == 0.0 : WideCm > 15.0 && WideCm < 40.0);
 		}
 	}
 	if (!Body)
