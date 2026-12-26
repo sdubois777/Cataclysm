@@ -39,7 +39,7 @@ FASTEST = 80.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("cobble_stray", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
 THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
-          "crag_1", "crag_2", "crag_3", *(f"heap_{k}" for k in range(1, 8)), "statue")
+          "crag_1", "crag_2", "crag_3", *(f"heap_{k}" for k in range(1, 10)), "statue")
 #: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow. THE SECOND
 #: NUMBER lifts its upright faces, which no sun reaches: what stands in shade is to be seen, at 45 of 255 or more.
 LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock", "clinker": "M_Lava_Rubble", "statue": "MI_Lava_Statue"}
@@ -53,7 +53,7 @@ WOOD_BRIGHT = 0.35
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 1.0, 0.29, 0.21
 #: How much light each part of the ground gives back. The sun is warm, so all of it is a little blue. Measured in the game against the photographs: rock 62 to 80 of
 #: 255, ash 82 to 100, broken lava 30 to 45.
-GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
+GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.985, 0.925, 1.40)", "GREY": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
                 #: How much ash lies: a third of the walked ground. And which of a picture's smaller copies stands for 40 cm of ground.
                 "LEVEL": "-0.09", "SOFT": "5.5"}
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
@@ -122,8 +122,9 @@ Tilt = lerp(Tilt, 0.9 * (Facing.Sample(FacingSampler, At / 1100).rg * 2 - 1), Ne
 
 // BROKEN LAVA where nobody walks. It runs out in single lumps, at an uneven distance from the walked ground, whose own edge has corners.
 float3 Block = Rubble.Sample(RubbleSampler, At / 800).rgb;
-float Outside = Away.y - 10 - 110 * saturate(1.7 * (Noise.Sample(NoiseSampler, At / 560).r - 0.32)) - 35 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
-float Wild = smoothstep(0, 0.10, Block.r - 0.75 + Outside / 110) * smoothstep(60, 130, Away.x);
+// IT TELLS THE PLAYER WHERE THEY ARE STOPPED, so it lies within half a metre of that line, and a narrow strip before the lava is broken rock altogether.
+float Outside = Away.y - 2 - 40 * saturate(1.7 * (Noise.Sample(NoiseSampler, At / 560).r - 0.32)) - 25 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
+float Wild = smoothstep(0, 0.10, Block.r - 0.70 + Outside / 45) * smoothstep(20, 65, Away.x + 25 * (Block.r - 0.5));
 float Rust = smoothstep(0.80, 0.86, Block.g) * Wild;
 Seen = lerp(Seen, CLINKER * (0.25 + 1.3 * min(Block.g, 0.65)) * Block.b, Wild);
 Tilt = lerp(Tilt, RubbleFacing.Sample(RubbleFacingSampler, At / 800).rg * 2 - 1, Wild);
@@ -131,16 +132,17 @@ Tilt /= max(1, length(Tilt) / 0.95);
 
 Skin = normalize(float3(N.xy / max(N.z, 0.2) + Tilt / sqrt(saturate(1 - dot(Tilt, Tilt)) + 0.01), 1));
 Ash *= 1 - max(New, Wild);
-Rough = lerp(0.66, 0.95, Ash);
+float Crest = smoothstep(0.62, 0.85, High) * (1 - Ash);
+Rough = lerp(0.66 - 0.24 * Crest, 0.95, Ash);
 Open = 0.5 + 0.5 * lerp(lerp(lerp(Told.b, 1, Ash), Bank.b, New), Block.b, Wild);
-Shine = 0.12 * (1 - Ash) * (1 - Crack) * (1 - 0.6 * Wild);
+Shine = (0.12 + 0.18 * Crest) * (1 - Ash) * (1 - Crack) * (1 - 0.6 * Wild);
 Glow = float3(0.30, 0.014, 0.003) * Hot * (1 - max(New, Wild));
 Glow += float3(0.075, 0.0035, 0.0007) * Wild * smoothstep(0.20, 0.02, Block.b) * smoothstep(220, 110, Away.x) * smoothstep(0.55, 0.80, Middle) * smoothstep(120, 260, Away.y);
 Glow *= Fire;
 // HAZE where nobody walks: what is far from walked ground loses up to a third of its contrast.
 float Hazy = 0.33 * Haze * smoothstep(350, 950, Away.y);
 Glow += HAZE * Hazy;
-return (1 - Hazy) * Seen * Bright * lerp(lerp(COOL, DARK, Wild), RED, Rust) * (0.22 + 0.78 * smoothstep(0, 24, Above));
+return (1 - Hazy) * Seen * Bright * lerp(lerp(lerp(COOL, GREY, Ash), DARK, Wild), RED, Rust) * (0.22 + 0.78 * smoothstep(0, 24, Above));
 """
 
 #: THE LAVA LIES IN DIPS AND RUNS LIKE WATER. `Runs` is a picture of the whole floor that the game makes with its land (`FCataclysmIslandTerrain`): which way
@@ -583,7 +585,7 @@ def build() -> None:
         materials()
     elif os.environ.get("CATACLYSM_LAVA_ONLY") == "loose":
         materials()
-        models(pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"]), ("heap_6", "heap_7"))
+        models(pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"]), ("heap_6", "heap_7", "heap_8", "heap_9"))
     elif os.environ.get("CATACLYSM_LAVA_ONLY") == "ground":
         folder = pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"])
         pictures(folder, ("ropes", "ropes_normal", *GROUND_NEW))

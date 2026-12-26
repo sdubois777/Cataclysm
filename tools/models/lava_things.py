@@ -713,11 +713,11 @@ def lump(own, rng, place, planes, broken, under, highest, outside=False):
         own.faces += [(first, first + k, first + k + 1) for k in range(1, len(q) - 1)]
 
 
-def loose(seed, many=9, wide=230.0):
+def loose(seed, many=9, wide=230.0, low=11.0, large=29.0, small=9):
     """SINGLE BLOCKS of 20 to 60 cm that lie apart in one loose group, with a few small ones beside them: nothing is under them, so the ground's own rubble is seen between."""
     thing = Thing(seed)
     rng, own, lie = thing.rng, thing["clinker"], []
-    for r in (*sorted(rng.uniform(11, 29, many), reverse=True), *rng.uniform(5, 9, many)):
+    for r in (*sorted(rng.uniform(low, large, many), reverse=True), *rng.uniform(5, 9, small)):
         for _ in range(40):
             x, y = rng.normal(0, 0.24, 2) * wide
             if max(abs(x), abs(y)) < wide / 2 and all(np.hypot(x - a, y - b) > 0.8 * (r + c) for a, b, c in lie):
@@ -783,6 +783,7 @@ THINGS = {
     "crag_1": (crag, 3091), "crag_2": (lambda s: crag(s, 330, 330, 300), 3092), "crag_3": (lambda s: crag(s, 330, 700, 400), 3093), "heap_1": (lambda s: clinker(s, 340, 340, 64), 3101), "heap_2": (lambda s: clinker(s, 340, 710, 64), 3102),
     "heap_3": (clinker, 3103), "heap_4": (clinker, 3104), "heap_5": (lambda s: clinker(s, 440, 440, 70, 170), 3105),
     "heap_6": (loose, 3106), "heap_7": (lambda s: loose(s, 7), 3107),
+    "heap_8": (lambda s: loose(s, 1, 90, 19, 21, 2), 3108), "heap_9": (lambda s: loose(s, 1, 90, 19, 21, 3), 3109),
 }
 #: At most so many triangles: what stands more often than four times, up to four times, and the furnace.
 MOST = {"furnace": 15000, "house_1": 8000, "house_2": 8000, "house_low": 8000, "well": 8000, "cart": 8000, "crag_3": 8000}

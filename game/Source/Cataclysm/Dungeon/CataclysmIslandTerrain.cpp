@@ -144,6 +144,15 @@ float FCataclysmIslandTerrain::HeightAt(const FVector2D& At) const
 	return Height[IndexOf(Near.X, Near.Y)];
 }
 
+float FCataclysmIslandTerrain::OutsideAt(const TArray<float>& Field, const FVector2D& At) const
+{
+	const FVector2D On = (At - Corner) / StepCm;
+	const int32 X = FMath::Clamp(FMath::FloorToInt32(On.X), 0, Wide - 2);
+	const int32 Y = FMath::Clamp(FMath::FloorToInt32(On.Y), 0, Deep - 2);
+	return static_cast<float>(FMath::BiLerp(static_cast<double>(Field[IndexOf(X, Y)]), static_cast<double>(Field[IndexOf(X + 1, Y)]), static_cast<double>(Field[IndexOf(X, Y + 1)]),
+											static_cast<double>(Field[IndexOf(X + 1, Y + 1)]), FMath::Clamp(On.X - X, 0.0, 1.0), FMath::Clamp(On.Y - Y, 0.0, 1.0)));
+}
+
 FCataclysmIslandTerrain FCataclysmIslandTerrain::Of(const FCataclysmFloorPlan& Plan, float LavaBelowCm)
 {
 	using namespace CataclysmIslandTerrain;

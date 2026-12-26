@@ -34,11 +34,12 @@ namespace CataclysmIslandGround
 	/** The old stone road is left only so near where the player comes in. Elsewhere the lava has covered it. */
 	constexpr double OldRoadCm = 1500.0;
 
-	/** The broken lava's models: a short and a long one for what is solid, two for the land, a hill, and two loose groups of single blocks. */
+	/** The broken lava's models: a short and a long one for what is solid, two for the land, a hill, two loose groups of single blocks, and two blocks of 40 cm by themselves. */
 	constexpr int32 LandHeap = 2;
 	constexpr int32 HillHeap = 4;
 	constexpr int32 LooseHeap = 5;
-	constexpr int32 HeapForms = 7;
+	constexpr int32 LoneBlock = 7;
+	constexpr int32 HeapForms = 9;
 
 	/** WHICH WAY A SIDE'S PIECE IS TURNED: its models have their outer side at -Y, and then run on toward +X. */
 	double TurnedOut(const FIntPoint& Out)
@@ -751,6 +752,35 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		Places.PutForm(static_cast<int32>(EPiece::Heap), LooseHeap + Stream.RandRange(0, 1), FVector(At, Land->Height[Index]), AsItIs * Stream.FRandRange(0.85f, 1.15f), FPlaces::Yaw(Stream.FRandRange(0.0f, 360.0f)));
 		++Loose;
 	}
+	// WHERE THE PLAYER IS STOPPED lie blocks of 20 to 60 cm, in some places many and in others few, also where only a narrow strip parts the walked ground from the
+	// lava. Toward the bank they are smaller. Where the lava itself is the edge there is no room for one.
+	constexpr int32 EdgeTries = 60000;
+	constexpr float EdgeReachM = 2.4f;
+	constexpr float BlockM = 0.20f;
+	int32 Blocks = 0;
+	for (int32 Try = 0; Try < EdgeTries; ++Try)
+	{
+		int32 X, Y;
+		const int32 Index = Somewhere(X, Y);
+		if (Land->FromGround[Index] > EdgeReachM || Land->FromLava[Index] <= 0.0f || (Land->FromGround[Index] <= 0.0f && Try % 2 == 0))
+		{
+			continue;
+		}
+		const FVector2D At = Land->PlaceOf(X, Y) + FVector2D(Stream.FRandRange(-25.0f, 25.0f), Stream.FRandRange(-25.0f, 25.0f));
+		const FIntPoint Cell = FIntPoint(FMath::FloorToInt32(At.X / FCataclysmFloorGenerator::CellSizeCm + Plan.Width * 0.5), FMath::FloorToInt32(At.Y / FCataclysmFloorGenerator::CellSizeCm + Plan.Height * 0.5));
+		const float Out = Land->OutsideAt(Land->FromGround, At);
+		const float ToLava = Land->OutsideAt(Land->FromLava, At);
+		const float Larger = Stream.FRandRange(0.5f, 1.45f) * FMath::GetMappedRangeValueClamped(FVector2f(0.2f, 1.4f), FVector2f(0.55f, 1.0f), ToLava);
+		const float Reach = BlockM * Larger;
+		const auto IsInTheWay = [&](const FVector3f& Each) { return FVector2D::Distance(FVector2D(Each.X, Each.Y), At) < 100.0 * (0.75 * Each.Z + 0.9 * Reach); };
+		if (KindAt(Cell) != ECataclysmIslandCell::Lava || Out < Reach - 0.12f || ToLava < Reach + 0.05f || FMath::PerlinNoise2D(At / 330.0) < (Out < 0.7f ? -0.22f : 0.05f) || Lying.ContainsByPredicate(IsInTheWay))
+		{
+			continue;
+		}
+		Lying.Add(FVector3f(FVector2f(At), Reach));
+		Places.PutForm(static_cast<int32>(EPiece::Heap), LoneBlock + Stream.RandRange(0, 1), FVector(At, Land->HeightAt(At) - 1.0), AsItIs * Larger, FPlaces::Yaw(Stream.FRandRange(0.0f, 360.0f)));
+		++Blocks;
+	}
 	// BLACK CRUMBS on the ash, close to the lava only, in some places many and in others none.
 	constexpr int32 CrumbTries = 15000;
 	int32 Crumbs = 0;
@@ -767,7 +797,7 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		Put(EPiece::Clod, At, FVector(Wide, Wide, 0.8f * Wide), Stream.FRandRange(0.0f, 360.0f));
 		++Crumbs;
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("%s: %d heaps of broken lava on the land, %d of them hills, %d loose groups of blocks and %d crumbs"), PlaceName(), Heaps, Hills, Loose, Crumbs);
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d heaps of broken lava on the land, %d of them hills, %d loose groups of blocks, %d blocks at the edge and %d crumbs"), PlaceName(), Heaps, Hills, Loose, Blocks, Crumbs);
 	// FARTHER OFF stand crags, dead trees and burnt walls, where nobody gets and where they hide nothing.
 	constexpr int32 FarTries = 900;
 	constexpr float FarFromGroundM = 14.0f;

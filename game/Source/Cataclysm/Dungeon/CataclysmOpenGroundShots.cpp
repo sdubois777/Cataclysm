@@ -11,6 +11,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -23,6 +24,8 @@
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Dungeon/CataclysmTownPlan.h"
 #include "Empire/CataclysmDungeonKind.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
@@ -517,6 +520,23 @@ namespace CataclysmOpenGroundShots
 					Camera->GetCameraComponent()->SetFieldOfView(Controller.PlayerCameraManager->GetFOVAngle());
 					Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
 					Controller.SetViewTarget(Camera);
+				}
+			}
+			// `-StopLine` DRAWS WHERE BODIES ARE STOPPED, from what stops them and not from the plan.
+			if (Floor.OpenGround() && FParse::Param(FCommandLine::Get(), TEXT("StopLine")))
+			{
+				const UInstancedStaticMeshComponent* const Edge = Floor.OpenGround()->Edge;
+				for (int32 Each = 0; Each < Edge->GetInstanceCount(); ++Each)
+				{
+					FTransform At;
+					Edge->GetInstanceTransform(Each, At, /*bWorldSpace=*/true);
+					const FBox Box = Edge->GetStaticMesh()->GetBoundingBox().TransformBy(At);
+					const double Z = Floor.WorldOfCell(Cell).Z + 3.0;
+					const FVector Corners[] = {FVector(Box.Min.X, Box.Min.Y, Z), FVector(Box.Max.X, Box.Min.Y, Z), FVector(Box.Max.X, Box.Max.Y, Z), FVector(Box.Min.X, Box.Max.Y, Z)};
+					for (int32 Side = 0; Side < 4; ++Side)
+					{
+						DrawDebugLine(World, Corners[Side], Corners[(Side + 1) % 4], FColor::Green, /*bPersistentLines=*/true, -1.0f, SDPG_Foreground, 1.5f);
+					}
 				}
 			}
 			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %s, seed %s, cell %d %d"), Run.ViewName(), *Run.Seed, Cell.X, Cell.Y);

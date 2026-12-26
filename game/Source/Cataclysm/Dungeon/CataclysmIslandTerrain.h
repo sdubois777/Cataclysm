@@ -40,6 +40,9 @@ struct CATACLYSM_API FCataclysmIslandTerrain
 	FIntPoint NearestTo(const FVector2D& At) const;
 	float HeightAt(const FVector2D& At) const;
 
+	/** What `Field`, one of the grid's, is at a place between four of its points. */
+	float OutsideAt(const TArray<float>& Field, const FVector2D& At) const;
+
 	/** Whether the lava lies there. */
 	bool IsLava(int32 Index) const { return Height[Index] < -BelowCm; }
 
