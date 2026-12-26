@@ -32,14 +32,17 @@ cracks within 2.5 m of the lava. **Where nobody walks** lies broken lava, nearly
 where the player is stopped, so that the line can be seen. The ground's material decides that border and not the rules.
 
 **THE AIR** (`FCataclysmIslandAir`). Ash falls, smoke leaves single places at the edge of the lava in strips along the wind, sparks fly from open lava out over the dark ground, and haze lies over the land where nobody walks. One wind moves all of it. It is
-three models whose materials move them; the game's own thread does nothing for them. All of it stays where it is in the world while the player runs. The smoke is drawn before the
-red warnings on the ground. Flakes and sparks are drawn after them, because the engine's smoothing turned each of them into a dotted line otherwise. The console variable
+three models whose materials move them; the game's own thread does nothing for them. Over all walked ground, roads of iron too, the smoke is thinner than over lava. All of it stays where it is in the world while the player runs. The smoke is drawn before all
+effects and before the red warnings on the ground. Flakes and sparks are drawn after them, because the engine's smoothing turned each of them into a dotted line otherwise. The console variable
 `Cataclysm.Air 0` turns all of it off. No bought pack is used.
 
 **WHAT IT COSTS,** at 2560 x 1080, 1,080 frames for each figure, at the yard and at a river:
-- the air: 0.10 ms on the graphics card at the river, in its last form; no difference on the game's thread that could be measured
+- the air: 0.05 and 0.10 ms on the graphics card at the river, in its last form, two measurements; no difference on the game's thread that could be measured
 - the materials of ground, shores, roads and lava against the engine's plain grey on the same models: 0.32 and 0.38 ms
-- everything drawn: 6.76 and 7.01 ms, before the air was given its last form; 6.95 ms at the river after that
+- everything drawn: 6.76 and 7.01 ms, before the air was given its last form; 6.95 and 7.00 ms at the river after that
+- the usual fight, two runs each, islands against halls: the middle frame 8.08 and 8.08 ms against 8.11 and 7.97 ms; the slowest hundredth 10.8 and 11.7 ms against 13.0 and 13.0 ms;
+  the graphics card 7.76 ms against 7.16 and 7.13 ms. 213 creatures stood on the islands and 264 in the halls, so the ground is not the only difference.
+- a floor takes 185 and 187 ms to put up, and the first of several floors in a row about 118 ms more for its models. The whole time on the stairs was not measured
 
 **SOURCES,** looked at only; nothing of them is in the project. All show Kilauea, Hawaii.
 - Lava: https://www.usgs.gov/media/images/even-closer-view-skylight-about-6-m-or-20-ft-across-ag ,
