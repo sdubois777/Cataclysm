@@ -19,6 +19,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -426,6 +427,12 @@ namespace CataclysmSkillFilm
 				{FAct{PressSeconds, ESlot::Special, FAt(160.0, 400.0)}, FAct{2.6f, ESlot::Heavy, FAt(160.0, 400.0)}});
 			Add({TEXT("basic"), 3.4f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 140.0), -90.0f}},
 				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.8f, ESlot::BasicAttack}});
+			// THE LASH IN THE HAND DRAGS: standing, a run in a curve, standing, a turn on the spot, a run straight back over it, three blows.
+			Add({TEXT("the_rope_drags"), 11.0f, FAt(-60.0, -300.0), FAt(0.0, 60.0)}, {FStand{FAt(520.0, 330.0), 180.0f}},
+				{FAct{1.0f, ESlot::None, FAt(-60.0, 4000.0), 0.45f}, FAct{1.45f, ESlot::None, FAt(2400.0, 2800.0), 0.45f}, FAct{1.9f, ESlot::None, FAt(4000.0, 200.0), 0.5f},
+				 FAct{5.4f, ESlot::None, FAt(-4000.0, 0.0), 0.7f}, FAct{7.2f, ESlot::None, FAt(4000.0, 1600.0), 0.9f},
+				 FAct{8.3f, ESlot::BasicAttack}, FAct{9.1f, ESlot::BasicAttack}, FAct{9.9f, ESlot::BasicAttack}});
+			Happens({{3.4f, EHappens::TurnsOnce, 0, 1.4f}});
 			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
 			Add({TEXT("worn_catches"), 6.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 640.0), -90.0f}, FStand{FAt(400.0, 500.0), 180.0f}},
 				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}}, TEXT("Positive_While_Coil_of_Embers_lasts_an_enemy_projectile"));
@@ -1037,7 +1044,9 @@ namespace CataclysmSkillFilm
 		{
 			FActorSpawnParameters Parameters;
 			Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-			UClass* const Kind = One.Kind ? One.Kind() : ACataclysmImpCharacter::StaticClass();
+			// `-CataclysmSkillFilmOwnBodies`: A FOLDER WITHOUT THE BOUGHT BODIES WOULD SHOW GREY CYLINDERS, so a hound stands where one of those would.
+			static const bool bOwnBodies = FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmOwnBodies"));
+			UClass* const Kind = !One.Kind ? ACataclysmImpCharacter::StaticClass() : bOwnBodies ? ACataclysmHellhoundCharacter::StaticClass() : One.Kind();
 			const float HalfHeight =
 				GetDefault<ACataclysmEnemyCharacter>(Kind)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(

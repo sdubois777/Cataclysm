@@ -1359,6 +1359,9 @@ public:
 	 */
 	int32 CashInOwnAilmentsAround(const FVector& Centre);
 
+	/** Each enemy the last cash-in took something from, and where it stood: the cash-in may have killed it. For its picture. */
+	TArray<TPair<TWeakObjectPtr<AActor>, FVector>> CashedInAt;
+
 	/**
 	 * Set, the use now running was counted as a channelled skill on its
 	 * character's ability system, and `EndAbility` owes that system one

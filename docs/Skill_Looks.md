@@ -1022,6 +1022,33 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Pale Stride swaps places with its target, cutting and Crippling it where you stood | looks: a black cloth opens at both places in the same moment, over you where the enemy stood and over the enemy where you stood. |
 | Your Death Warrant is signed on every enemy within 4 meters of its target, up to 4 | looks: one scratch in the floor, and each of the four has a narrow grave at its heels. |
 
+### Death Whip
+
+| Enchantment | What it changes |
+|---|---|
+| While Death Grip lasts, your blows throw what they hit 1 meter away instead, each throw within 5 seconds of the last on the same enemy going half as far, and an enemy thrown into a wall or obstacle takes 100% weapon damage | looks: no hand grips the enemy; a dull gust of grey dust pushes it away from you, and where it meets a wall broken plaster falls. |
+| Your Soul Lash drags you to the farthest enemy it struck instead of dragging them to you | looks: a bone hook on a rope sits in the farthest enemy, and you slide along the rope to it. |
+| Your Soul Lash tears your Necrosis out of the first enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters | looks: the grey rot is ripped off the first enemy like a rag, flies over and slaps onto the next, whose rot is thicker. |
+| Your Last Toll leaves a patch of grave-cold 3 meters across at your feet, where it piled everything, for 3-5 seconds | looks: the floor under the heap is frozen black earth with a pale light deep in its cracks, as wide as it is cold, for as long as it is cold. |
+| Your Last Toll drags the enemies it catches one at a time, nearest first, over 2 seconds, striking each for 350% as it reaches your feet | looks: a small noose lies round the feet of each enemy; one rope after another snaps tight, nearest first, and a small ring of dust jumps as each arrives. |
+| Your Soul Herd drags every enemy within 6 meters of where you leave along with you to where you land | looks: those near the start hang on the same large bone hooks and are hauled after you to where you land. |
+| Your Gallows Chain hooks the farthest enemy within 14 meters instead of the first, passing over the others | looks: the chain flies in a high arc over all heads and drops its collar onto the last one. |
+| Your Gallows Chain is swung once around you instead of thrown: it hooks every enemy within 6 meters with 100% Cripple chance and hauls each to your feet, but its cooldown is 4 seconds | looks: the chain circles once with eight collars on it, as far out as it reaches, and winds up with everybody; each enemy has a collar on its neck and rime on its legs. |
+
+### Death Fist
+
+| Enchantment | What it changes |
+|---|---|
+| Hemlock can be flicked onto an enemy within 8 meters instead: for 6 seconds every blow that lands on it, from you, your minions or your allies, rolls 100% Poison chance on it | looks: the stalks leave your fists and wind round that one enemy, and drip at every blow that lands on it. |
+| Gravetouch also has 100% Necrosis chance | same look, because Necrosis shows itself: the grey rot round the wound is there beside the sunken handprint. |
+| Gravetouch's burst opens the same wound on every enemy it hits, so one burst can set off the next | looks: every enemy the bone splinters hit has the same sunken handprint in its chest, from which the same black drops fall as it walks. |
+| Quietus has 100% Poison, Bleed and Necrosis chance | same look, because each condition shows itself on the enemy before the blow closes its wounds. |
+| Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in dealt; that added damage cannot be a critical strike | looks: the dust out of the closed wounds runs along the floor from each enemy into the one you struck. |
+| Hold Severing Rush to rush 3 times in a row, each 6 meters toward where you aim; letting go ends it early | looks: three short rushes one after another, each with its own flat grey edge to both sides. |
+| Every enemy Severing Rush passes through gives you 1 Fervour | same look, because Fervour is read from the bar on the screen and the rush does nothing else. |
+| Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time | looks: the broken neck of the vial hops on, turning over, and where it lands the same dark juice splashes out and dries. |
+| Every enemy Nightshade strikes gives you 1 Fervour | same look, because Fervour is read from the bar on the screen and the vial does nothing else. |
+
 ### Death, every weapon's aura
 
 | Enchantment | What it changes |

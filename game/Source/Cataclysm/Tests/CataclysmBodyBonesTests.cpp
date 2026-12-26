@@ -60,6 +60,11 @@ bool FCataclysmBodyBonesOwnBodiesTest::RunTest(const FString& Parameters)
 	for (const FAssetData& File : Files)
 	{
 		const FString Name = File.AssetName.ToString();
+		// A WHIP HAS BONES AND IS NO BODY (2026-12-25).
+		if (File.PackagePath.ToString().StartsWith(TEXT("/Game/Models/Weapons")))
+		{
+			continue;
+		}
 		const USkeletalMesh* Body = Cast<USkeletalMesh>(File.GetAsset());
 		if (!TestNotNull(Name + TEXT(" loads"), Body))
 		{

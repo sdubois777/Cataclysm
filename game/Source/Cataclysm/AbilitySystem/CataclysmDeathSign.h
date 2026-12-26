@@ -67,6 +67,33 @@ enum class ECataclysmDeathSign : uint8
 	Icicles,
 	/** Half a skull that comes up out of a device as a gravestone does. */
 	Skull,
+	// THE FIST'S AND THE WHIP'S, placed by `FCataclysmDeathGrips`.
+	/** Dead stalks of hemlock round a fist; and the same as they break out of a body. */
+	Stalks,
+	/** The print of an open hand sunk into a chest. */
+	Print,
+	/** A small vial; and its broken neck. */
+	Vial,
+	/** A dry spine that is a whip's lash; and the same with its ribs open as hooks. */
+	Lash,
+	/** A large bone hand that shuts round a body, a rope behind it. */
+	Grasp,
+	/** A rusted iron collar in two halves. */
+	Collar,
+	/** A chain, or a rope, as long as the game says while it is seen. */
+	Tow,
+	/** A noose that lies on the floor and draws shut. */
+	Noose,
+	/** A bone hook as tall as a man. */
+	GreatHook,
+	/** Solid bone splinters that fly out of a burst and lie there. Four kinds. */
+	Splinter,
+	/** A curved blade of grey dust off a runner's hip, swept back like a wing. */
+	Wing,
+	/** Grey rot that is torn off one body and slaps onto another. */
+	Rag,
+	/** Juice of nightshade in ragged tongues on the floor. It dries black. */
+	Spill,
 	Count
 };
 

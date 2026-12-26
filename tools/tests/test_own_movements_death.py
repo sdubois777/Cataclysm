@@ -1,4 +1,4 @@
-"""Death's own clips (`tools/own_movements_death.py`, `own_movements_death_2.py` and `own_movements_death_3.py`), on the body of straight limbs that `test_own_movements.py` bends.
+"""Death's own clips (`tools/own_movements_death.py`, and its files 2, 3 and 4), on the body of straight limbs that `test_own_movements.py` bends.
 
 WHAT HOLDS FOR EVERY CLIP is tested there, Death's included; here stands what only these have to do."""
 from __future__ import annotations
@@ -17,9 +17,10 @@ import own_movements as own  # noqa: E402
 import own_movements_death as death  # noqa: E402
 import own_movements_death_2 as second_file  # noqa: E402
 import own_movements_death_3 as third_file  # noqa: E402
+import own_movements_death_4 as fourth_file  # noqa: E402
 from test_own_movements import BLADE, body  # noqa: E402
 
-CLIPS = {**death.CLIPS, **second_file.CLIPS, **third_file.CLIPS}
+CLIPS = {**death.CLIPS, **second_file.CLIPS, **third_file.CLIPS, **fourth_file.CLIPS}
 
 
 def frames(name):
@@ -179,3 +180,30 @@ def test_mercy_stroke_measures_and_lifts_high_before_it_falls():
     keys, strike = CLIPS["PM_Own_Sword_Mercy"]["keys"], CLIPS["PM_Own_Sword_Mercy"]["strike"]
     assert own.between(keys, "hand_l", 0.4)[1] > 60.0 and own.between(keys, "hand_r", 0.62)[2] > 180.0
     assert pointing("PM_Own_Sword_Mercy", 0.62)[2] > 0.9 and pointing("PM_Own_Sword_Mercy", strike)[1] > 0.9
+
+
+def test_gravetouchs_palm_stays_on_the_chest_and_the_weight_follows_it():
+    """The hand is as far out as the blow and stays there, and only then does the body come after it."""
+    keys, strike = CLIPS["PM_Own_Fist_Lay"]["keys"], CLIPS["PM_Own_Fist_Lay"]["strike"]
+    assert min(own.between(keys, "hand_r", strike + late)[1] for late in (0.0, 0.1, 0.2, 0.26)) > 85.0
+    assert own.between(keys, "pelvis", strike + 0.24)[1] - own.between(keys, "pelvis", strike)[1] > 5.0
+    assert own.between(keys, "lean", strike + 0.24) - own.between(keys, "lean", strike) > 8.0
+
+
+def test_quietus_hand_sinks_before_the_face_and_shuts_as_it_strikes():
+    keys, strike = CLIPS["PM_Own_Fist_Quiet"]["keys"], CLIPS["PM_Own_Fist_Quiet"]["strike"]
+    heights = [own.between(keys, "hand_r", second)[2] for second in (0.3, 0.45, 0.6, 0.76, strike)]
+    assert heights == sorted(heights, reverse=True) and heights[0] > 168.0 and heights[-1] < 115.0
+
+
+def test_the_whips_skills_haul_after_their_blow():
+    """Soul Lash and Gallows Chain drag what they caught: both hands are at the grip and go back with the hips."""
+    for name in ("PM_Own_Whip_Rib", "PM_Own_Whip_Heave"):
+        keys, strike = CLIPS[name]["keys"], CLIPS[name]["strike"]
+        assert own.between(keys, "hand_r", strike)[1] - own.between(keys, "hand_r", strike + 0.28)[1] > 55.0, name
+        assert own.between(keys, "pelvis", strike)[1] - own.between(keys, "pelvis", strike + 0.28)[1] > 25.0, name
+
+
+def test_last_toll_is_on_both_knees_as_the_noose_shuts():
+    keys, strike = CLIPS["PM_Own_Whip_Toll"]["keys"], CLIPS["PM_Own_Whip_Toll"]["strike"]
+    assert own.between(keys, "pelvis", strike)[2] <= -50.0 and own.between(keys, "spins", strike) == 360.0 and own.between(keys, "pelvis", 0.36)[2] > 0.0
