@@ -51,15 +51,33 @@ def at_the_neck(emitters: dict) -> dict:
     return {name: spec | {"at": f"{spec['at']} + {AT_THE_NECK}"} for name, spec in emitters.items()}
 
 
+def broad_arc(reach: float, half: float, run: float, deep: float, count: int, long: float) -> dict:
+    """A blade seen as it goes round: a band as wide as the blade is long, dull, with a harder outer edge and the streaks its flat leaves. Each place of it stays for a
+    fifth of a second, so that it is seen in ten frames and not in two (the owner's camera, films of 2026-12-26)."""
+    share, turn = effects.swept(count, half)
+
+    def band(at: float, wide: float, colour: str, stays: float, strong: float, **more) -> dict:
+        since = f"(Particles.Age - {share} * {run})"
+        # WHOLE FOR THE FIRST HALF of its time and then quickly gone.
+        return effects.sweep(at, half, run, stays, wide, colour, count) | {
+            "material": STEEL, "tall": (long, long), "alpha": f"({since} < 0.0 ? 0.0 : 1.0) * {strong} * saturate(2.0 * (1.0 - {since} / {stays}))"} | more
+
+    streaks = {f"Streak{n}": band(reach - deep * at, wide, f"{war.IRON} * {bright}", stays, 0.9)
+               for n, (at, wide, bright, stays) in enumerate(((0.21, 5.0, 0.80, 0.17), (0.46, 7.0, 0.62, 0.15), (0.74, 4.0, 0.70, 0.13)), 1)}
+    return {"Outer": band(reach - deep * 0.28, deep * 0.62, "float3(0.235, 0.252, 0.280)", 0.18, 0.80, behind=True),
+            "Inner": band(reach - deep * 0.70, deep * 0.62, "float3(0.150, 0.162, 0.182)", 0.15, 0.62, behind=True),
+            **streaks, "Edge": band(reach, 11.0, f"{war.IRON} * 1.05", 0.2, 1.0)}
+
+
 SYSTEMS = {
     # THE BASIC ATTACK, 250 cm: longer than the sword's cut, dull, with ONE hard glint. It can be turned half round, so it has no height of its own.
     "NS_War_Long": {
-        **war.steel_arc(238.0, 1.0, 0.09, 28, 9.0),
+        **broad_arc(240.0, 1.0, 0.08, 130.0, 30, 150.0),
         "Glint": glint("float3(238, 0, 0)", 95.0, 0.045, follows=True),
     },
     # EXECUTIONER'S ARC, 400 cm, half round at the height of a neck: one rough sweep. Its outer edge is torn, and a few grains fly on from it.
     "NS_War_Sentence": at_the_neck({
-        **war.steel_arc(376.0, 1.57, 0.14, 46, 24.0),
+        **broad_arc(384.0, 1.57, 0.12, 150.0, 60, 190.0),
         "Rags": rising(torn(34, 392.0, 1.57, 0.14, 90.0, 520.0, material=STEEL, life=(0.1, 0.2), wide=(8, 17), tall=(60, 150), drag=2.6, colour=war.DULL,
                             alpha="0.8 * (1.0 - {age})", grow="1.0 - 0.3 * {age}"), "0.0"),
         "Dust": rising(torn(26, 360.0, 1.57, 0.14, 120.0, 340.0, material="MI_FX_Dust", life=(0.3, 0.55), wide=(60, 110), tall=(26, 46), drag=3.0, colour=DUST,
