@@ -59,10 +59,16 @@ namespace CataclysmOpenGroundShots
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
 	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("high"), TEXT("river"), TEXT("statue")};
-	/** `river` is six seconds of the game, a picture for every second frame, the camera still. `high` is `middle` seen from 12 m. */
+	/** `river` and, on the islands, `middle` with its pool are six seconds of the game too, a picture for every second frame, the camera still. `high` is `middle` seen from 12 m. */
 	constexpr int32 GameFramesASecond = 60;
 	constexpr int32 RiverFrames = 6 * GameFramesASecond;
 	constexpr double HighCm = 1200.0;
+
+	bool IsFilmed(bool bIslands, const FString& View)
+	{
+		return bIslands && (View == TEXT("river") || View == TEXT("middle"));
+	}
+
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
 	constexpr double NearAPitCm = 1200.0;
 	/** A creature this near the player would stand in or over them. */
@@ -469,7 +475,7 @@ namespace CataclysmOpenGroundShots
 			{
 				// NOBODY WHERE THE RIVER IS FILMED: a blow begun before its brain was taken away would still fall there.
 				constexpr double AtTheRiverCm = 4000.0;
-				if (FVector::Dist2D(Enemy->GetActorLocation(), Ground) < (View == TEXT("river") ? AtTheRiverCm : OnThePlayerCm))
+				if (FVector::Dist2D(Enemy->GetActorLocation(), Ground) < (IsFilmed(Run.HasIslands(), View) ? AtTheRiverCm : OnThePlayerCm))
 				{
 					Enemy->Destroy();
 				}
@@ -587,8 +593,8 @@ namespace CataclysmOpenGroundShots
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Run.ViewName() + TEXT(".png"), /*bInShowUI=*/false,
 												  /*bAddFilenameSuffix=*/false);
 		}
-		const bool bRiver = FString(Run.ViewName()) == TEXT("river");
-		if (bRiver)
+		const bool bFilmed = IsFilmed(Run.HasIslands(), Run.ViewName());
+		if (bFilmed)
 		{
 			// THE GAME'S TIME and not the machine's, however long a picture takes to write.
 			FApp::SetFixedDeltaTime(1.0 / GameFramesASecond);
@@ -596,7 +602,7 @@ namespace CataclysmOpenGroundShots
 			const int32 Since = Run.Frame - FramesBefore - FramesAfter;
 			if (Since >= 0 && Since % 2 == 0)
 			{
-				FScreenshotRequest::RequestScreenshot(Run.Folder / FString::Printf(TEXT("river/%05d.png"), Since / 2), /*bInShowUI=*/false,
+				FScreenshotRequest::RequestScreenshot(Run.Folder / Run.ViewName() / FString::Printf(TEXT("%05d.png"), Since / 2), /*bInShowUI=*/false,
 													  /*bAddFilenameSuffix=*/false);
 			}
 		}
@@ -604,7 +610,7 @@ namespace CataclysmOpenGroundShots
 		{
 			FApp::SetUseFixedTimeStep(false);
 		}
-		if (++Run.Frame > FramesBefore + FramesAfter + (bRiver ? RiverFrames : 0))
+		if (++Run.Frame > FramesBefore + FramesAfter + (bFilmed ? RiverFrames : 0))
 		{
 			Run.Frame = 0;
 			++Run.View;
