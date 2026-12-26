@@ -235,7 +235,7 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::RoadStone:
 	case ECataclysmIslandPiece::RoadShard: return BrokenRock(0.24f, 1.0f, 0.0f);
 	case ECataclysmIslandPiece::Clod: return BrokenRock(0.10f, 0.35f, 0.0f);
-	case ECataclysmIslandPiece::Heap: return AtTheLava(TEXT("MI_Lava_Clinker"));
+	case ECataclysmIslandPiece::Heap: return AtTheLava(TEXT("M_Lava_Rubble"));
 	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
 	case ECataclysmIslandPiece::Smoke: return Look(TEXT("M_Lava_Smoke"));
 	// THE LARGE THINGS wear what they were imported with.

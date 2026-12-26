@@ -14,6 +14,7 @@ lies on it; on fire, red is how hot it is. FIRE IS ONLY INSIDE THE FURNACE'S MOU
 
 from __future__ import annotations
 
+import itertools
 import pathlib
 import sys
 
@@ -24,7 +25,7 @@ from lava_road import IRON_CM, STONE_CM, Piece, chain, oblong, rivets, stone, tu
 
 LOW = 85.0
 WOOD_CM = 200.0
-LOOKS = {"iron": IRON_CM, "stone": STONE_CM, "wall": STONE_CM, "rock": STONE_CM, "clinker": STONE_CM, "wood": WOOD_CM, "fire": 100.0}
+LOOKS = {"iron": IRON_CM, "stone": STONE_CM, "wall": STONE_CM, "rock": STONE_CM, "clinker": 200.0, "wood": WOOD_CM, "fire": 100.0}
 
 
 class Thing(dict):
@@ -652,59 +653,105 @@ def crag(seed, deep=330.0, wide=330.0, most=400.0):
     return thing
 
 
-def clinker(seed, deep=430.0, wide=430.0, most=80.0, many=205, peak=0.0):
-    """BROKEN LAVA, after photographs: sharp blocks of 10 to 60 cm at every angle, black between them, no flat top and no ball. It runs out in single blocks at its edge.
-    `peak` raises its middle by so much. Its colour's third part says which faces are rusty: no ash lies on it.
+def struck(ways, deep):
+    """What planes leave of space: its corners and, for each plane, its corners in order. `ways` point outward, `deep` is how far each plane lies from the middle."""
+    many = len(ways)
+    i, j, k = (np.array(each) for each in zip(*itertools.combinations(range(many), 3), strict=True))
+    three = np.stack((ways[i], ways[j], ways[k]), 1)
+    good = np.abs(np.linalg.det(three)) > 1e-3
+    at = np.linalg.solve(three[good], np.stack((deep[i], deep[j], deep[k]), 1)[good][..., None])[..., 0]
+    at = at[(at @ ways.T <= deep + 1e-6).all(1)]
+    faces = []
+    for way, far in zip(ways, deep, strict=True):
+        on = np.flatnonzero(np.abs(at @ way - far) < 1e-5)
+        if len(on) < 3:
+            continue
+        side = np.cross(way, (0, 0, 1) if abs(way[2]) < 0.9 else (1, 0, 0))
+        q = at[on] - at[on].mean(0)
+        faces.append((way, on[np.argsort(np.arctan2(q @ np.cross(way, side), q @ side))]))
+    return at, faces
+
+
+def clinker(seed, deep=430.0, wide=430.0, most=80.0, peak=0.0):
+    """BROKEN LAVA, after photographs: lumps of 10 to 60 cm, about as wide as high, each struck flat on six to ten sides, its edges broken, close together, small ones between
+    the large. It runs out in single lumps. `peak` raises its middle by so much. WHAT IS SEEN BETWEEN THE LUMPS is the ground's own picture of small rubble: the colour's third
+    part says where. Its first is the lump's own tone, 1 is a face with a red-brown tint.
     """
     thing = Thing(seed)
     rng, own = thing.rng, thing["clinker"]
     a, b = rng.uniform(0, 6.28, 2)
 
-    def under(x, y):
-        """How high the pile is there, blocks aside."""
-        far = np.hypot(x / deep, y / wide) * 2
+    def share(x, y):
+        """0 in the middle, 1 at the pile's uneven edge."""
         turn = np.arctan2(y / wide, x / deep)
-        far = far / (0.90 + 0.10 * np.sin(3 * turn + a) + 0.06 * np.sin(5 * turn + b))
-        return np.clip(1 - far, 0, 1) ** 0.85 * peak * (1 + 0.16 * np.sin(x / 55 + a) * np.sin(y / 47 + b)) + 14 * np.clip(1.6 * (1 - far), 0, 1)
+        return np.hypot(x / deep, y / wide) * 2 / (0.84 + 0.13 * np.sin(2 * turn + b) + 0.11 * np.sin(3 * turn + a) + 0.07 * np.sin(5 * turn + b))
 
-    # WHAT IS SEEN BETWEEN THE BLOCKS: black ground.
-    rings, round_ = 5 if peak else 3, 12
+    def under(x, y):
+        """How high the pile is there, lumps aside."""
+        far = share(x, y)
+        return np.clip(1.15 * (0.87 - far), 0, 1) ** 0.75 * peak * (1 + 0.16 * np.sin(x / 55 + a) * np.sin(y / 47 + b)) + 16 * np.clip(1.8 * (0.9 - far), 0, 1) ** 0.7 - 7
+
+    rings, round_, foot = 6 if peak else 4, 14, 0.40
     turn = np.arange(round_) * 2 * np.pi / round_
     x, y = np.zeros(1), np.zeros(1)
     for k in range(1, rings + 1):
-        x, y = np.append(x, np.cos(turn) * deep * 0.46 * k / rings), np.append(y, np.sin(turn) * wide * 0.46 * k / rings)
-    base = own.ring(np.c_[x, y, under(x, y) - 7], (0, 0, 1), np.c_[x, y], (0.30, 0.10, 0.0))
+        x, y = np.append(x, np.cos(turn + k * 0.2) * deep * foot * k / rings), np.append(y, np.sin(turn + k * 0.2) * wide * foot * k / rings)
+    high = under(x, y) + rng.uniform(-3, 3, len(x)) * (3 if peak else 1) * (share(x, y) < 0.8) - 14 * (np.hypot(x / deep, y / wide) > foot * 0.99)
+    base = own.ring(np.c_[x, y, high], np.c_[x / deep, y / wide, np.ones(len(x))] * (0.6, 0.6, 1), np.c_[x, y], (0.5, 1.0, 1.0))
     for k in range(round_):
         own.faces.append((base, base + 1 + k, base + 1 + (k + 1) % round_))
         for r in range(rings - 1):
             i, j = base + 1 + r * round_, base + 1 + (r + 1) * round_
             own.faces += [(i + k, j + k, j + (k + 1) % round_), (i + k, j + (k + 1) % round_, i + (k + 1) % round_)]
-    corners = np.array([(i, j, k) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], float)
-    sides = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
-    size = np.clip(6.5 * (rng.random(many) + 0.02) ** -0.52, 6.5, 34)
-    size[: max(3, many // 28)] = rng.uniform(26, 36, max(3, many // 28))
-    for r in size:
-        far, way = np.sqrt(rng.random()) * (1 - 0.8 * r / min(deep, wide)), rng.uniform(0, 6.28)
-        px, py = far * np.cos(way) * deep / 2, far * np.sin(way) * wide / 2
-        # A WEDGE OR A SHARD, never a cube: every corner moved, one end drawn together.
-        shape = corners * (1.0, rng.uniform(0.55, 0.95), rng.uniform(0.35, 0.80))
-        shape[corners[:, 0] > 0] *= (1.0, rng.uniform(0.25, 0.9), rng.uniform(0.25, 0.9))
-        shape = turned(shape + rng.uniform(-0.24, 0.24, (8, 3)), (rng.normal(0, 0.62), rng.normal(0, 0.62), rng.uniform(0, 6.28))) * r
-        middle = np.array((px, py, under(px, py) + rng.uniform(-0.25, 0.50) * r))
-        middle[2] = min(middle[2], most + peak - shape[:, 2].max())
-        tone, rust, shift = rng.uniform(0.34, 0.66), rng.random() < 0.15, rng.uniform(0, own.picture, 2)
-        for side in sides:
-            for f in ((side[0], side[1], side[2]), (side[0], side[2], side[3])):
-                p = shape[list(f)]
-                out = np.cross(p[1] - p[0], p[2] - p[0])
-                if np.dot(out, p.mean(0)) < 0:
-                    p, out = p[::-1], -out
-                if p[:, 2].max() + middle[2] < 1 or np.linalg.norm(out) < 1e-3:
+    lie, limit = np.zeros((0, 3)), 2960
+    # THE LARGE ONES FIRST, each at the free place nearest to the others.
+    for low, large, many, planes, broken in ((22, 30, 12, 9, 6), (15, 22, 70, 8, 0), (9, 13, 400, 6, 0)) if peak else ((22, 30, 9, 10, 8), (13, 21, 34, 9, 4), (7, 12, 400, 7, 0)):
+        for _ in range(many):
+            r = rng.uniform(low, large)
+            tries = np.c_[rng.uniform(-0.5, 0.5, 60) * deep, rng.uniform(-0.5, 0.5, 60) * wide]
+            out = share(*tries.T)
+            free = np.min(np.hypot(tries[:, None, 0] - lie[None, :, 0], tries[:, None, 1] - lie[None, :, 1]) - lie[None, :, 2], 1, initial=30.0) - r
+            fits = np.flatnonzero((free > -0.28 * r) & (out < (0.88 if peak and r > 13 else 0.74 if r > 13 else 0.92 if rng.random() < 0.88 else 1.15)) & (np.abs(tries[:, 0]) < deep / 2 - r) & (np.abs(tries[:, 1]) < wide / 2 - r))
+            if not len(fits) or thing.triangles() > limit - 34:
+                continue
+            px, py = tries[fits[np.argmin(np.abs(free[fits]) + 14 * out[fits])]]
+            lie = np.vstack((lie, (px, py, r)))
+            ways = rng.normal(0, 1, (240, 3))
+            ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+            # ITS SIDES FACE ALL WAYS, none like another, so it is a lump and no spike.
+            chosen = [int(rng.integers(240))]
+            while len(chosen) < planes:
+                chosen.append(int(np.argmin((ways @ ways[chosen].T).max(1) + rng.uniform(0, 0.35, 240))))
+            ways, far = ways[chosen], rng.uniform(0.66, 0.92, planes)
+            at, faces = struck(ways, far)
+            # BROKEN EDGES: a narrow face where two sides meet.
+            pairs = [(m, n) for m, n in itertools.combinations(range(len(faces)), 2) if len(set(faces[m][1]) & set(faces[n][1])) == 2]
+            for m, n in (pairs[k] for k in rng.permutation(len(pairs))[:broken]):
+                edge = list(set(faces[m][1]) & set(faces[n][1]))
+                way = faces[m][0] * rng.uniform(0.6, 1.4) + faces[n][0]
+                way /= np.linalg.norm(way)
+                ways, far = np.vstack((ways, way)), np.append(far, (at[edge] @ way).mean() - rng.uniform(0.04, 0.10))
+            at, faces = struck(ways, far)
+            shape = turned(at * (1, rng.uniform(0.82, 1.0), rng.uniform(0.72, 0.95)), (0, 0, rng.uniform(0, 6.28))) * r
+            middle = np.array((px, py, under(px, py) + 7 * (share(px, py) > 0.8) + rng.uniform(0.10, 0.42) * r))
+            middle[2] = min(middle[2], most + peak - shape[:, 2].max())
+            tone, red, shift = rng.uniform(0.30, 0.62), rng.random() < 0.18, rng.uniform(0, own.picture, 2)
+            for _, on in faces:
+                q = shape[on] + middle
+                out = np.cross(q[1] - q[0], q[2] - q[0])
+                if np.linalg.norm(out) < 1e-6:
                     continue
-                q = p + middle
-                light = np.clip(0.10 + (q[:, 2] - under(q[:, 0], q[:, 1]) + 5) / 26, 0.08, 1)
-                first = own.ring(q, out, np.delete(q, int(np.argmax(np.abs(out))), 1) + shift, np.c_[np.full(3, tone), light, np.full(3, float(rust and out[2] > -0.2 * np.linalg.norm(out)))])
-                own.faces.append((first, first + 1, first + 2))
+                if np.dot(out, q.mean(0) - middle) < 0:
+                    q, out = q[::-1], -out
+                deep_ = q[:, 2] - under(q[:, 0], q[:, 1])
+                if deep_.max() < 0.5 or q[:, 2].max() < -1:
+                    continue
+                out = out / np.linalg.norm(out)
+                light = np.clip(0.12 + (deep_ + 1) / (0.95 * r), 0.10, 1)
+                round_off = (q - middle) / np.linalg.norm(q - middle, axis=1, keepdims=True)
+                colour = np.c_[np.full(len(q), 1.0 if red and rng.random() < 0.4 else tone * rng.uniform(0.92, 1.08)), light, np.zeros(len(q))]
+                first = own.ring(q, out + 0.22 * round_off, np.delete(q, int(np.argmax(np.abs(out))), 1) + shift, colour)
+                own.faces += [(first, first + k, first + k + 1) for k in range(1, len(q) - 1)]
     return thing
 
 
@@ -713,8 +760,8 @@ THINGS = {
     "cage_low": (lambda s: cage(s, broken=True), 3014), "anvil": (anvil, 3021), "spikes_1": (spikes, 3031), "spikes_2": (spikes, 3032),
     "horn_1": (road_horn, 3041), "horn_2": (lambda s: road_horn(s, -1.0), 3042), "house_1": (house, 3051), "house_2": (lambda s: house(s, 700, 1100, 235), 3052),
     "house_low": (lambda s: house(s, low=True), 3053), "well": (well, 3061), "cart": (cart, 3071), "tree_1": (tree, 3081), "tree_2": (lambda s: tree(s, 330, 17), 3082),
-    "crag_1": (crag, 3091), "crag_2": (lambda s: crag(s, 330, 330, 300), 3092), "crag_3": (lambda s: crag(s, 330, 700, 400), 3093), "heap_1": (lambda s: clinker(s, 340, 340, 64, 165), 3101), "heap_2": (lambda s: clinker(s, 340, 710, 64, 225), 3102),
-    "heap_3": (clinker, 3103), "heap_4": (clinker, 3104), "heap_5": (lambda s: clinker(s, 520, 520, 70, 225, 175), 3105),
+    "crag_1": (crag, 3091), "crag_2": (lambda s: crag(s, 330, 330, 300), 3092), "crag_3": (lambda s: crag(s, 330, 700, 400), 3093), "heap_1": (lambda s: clinker(s, 340, 340, 64), 3101), "heap_2": (lambda s: clinker(s, 340, 710, 64), 3102),
+    "heap_3": (clinker, 3103), "heap_4": (clinker, 3104), "heap_5": (lambda s: clinker(s, 440, 440, 70, 170), 3105),
 }
 #: At most so many triangles: what stands more often than four times, up to four times, and the furnace.
 MOST = {"furnace": 15000, "house_1": 8000, "house_2": 8000, "house_low": 8000, "well": 8000, "cart": 8000, "crag_3": 8000}
