@@ -12,7 +12,8 @@ Decisions made outside the Google Drive documents, newest first.
   their own kind each in turn, up to half as many again. A creature whose kind stands alone stays alone, and in a narrow place at most three stand together, as before.
 - **The islands' models and materials are asked for in the background as the game starts.** In the first packaged game the first such floor stood still for
   5.8 seconds while 67 models were loaded; in later runs of the same package it took 0.1 seconds. With this change they take 3 ms, and the whole floor 0.25 to 0.28 s.
-- **A model made while the game runs says how many centimetres one picture covers.** Without that the packaged game reported three errors in each run, and its log ended there.
+- **A model made while the game runs says how many centimetres one picture covers.** Without that the packaged game reported errors as such a floor was
+  drawn. The engine stops all threads for such a report: one run stood still for 5.7 seconds, and one never went on. It holds for the Void's town and War's field too.
 
 The numbers are this session's choice; the coordinator ordered "as many as in halls". `Cataclysm.LavaIslands.AFloorHoldsAsManyCreaturesAsAFloorOfHalls` counts them.
 
