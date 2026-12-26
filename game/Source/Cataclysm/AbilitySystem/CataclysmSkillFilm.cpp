@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -647,6 +648,41 @@ namespace CataclysmSkillFilm
 				// A POINT 50 DEGREES AHEAD ON THE CIRCLE, so that a skill that slows the run does not carry it out of the picture.
 				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
 				All.Last().Acts.Add(FAct{1.0f + 0.1f * Step, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+			}
+			// EVERY OTHER FLOOR THAT HURTS, while the player runs over it: an enemy's four, then the player's own three, then Erase's 18 m.
+			using EFloor = ECataclysmFloorKind;
+			const auto Lies = [](float At, EFloor Kind, FVector2D Where, float Seconds)
+			{
+				FHappens Made{At, EHappens::AFloorHurts, 0, Seconds};
+				Made.Where = Where;
+				Made.Which = static_cast<int32>(Kind);
+				return Made;
+			};
+			Add({TEXT("every_floor"), 19.0f, FAt(0.0, -290.0), FAt(0.0, 200.0)},
+				{FStand{FAt(-60.0, 480.0), -90.0f}, FStand{FAt(-40.0, 40.0), -90.0f}},
+				{FAct{2.6f, ESlot::Special, FAt(0.0, 600.0)}, FAct{9.0f, ESlot::Special, FAt(-600.0, 0.0)}, FAct{15.6f, ESlot::Special, FAt(0.0, 600.0)}});
+			Happens({Lies(0.4f, EFloor::Rift, FAt(-250.0, 330.0), 5.4f), Lies(0.4f, EFloor::Slime, FAt(260.0, 330.0), 5.4f), Lies(0.4f, EFloor::Grave, FAt(-300.0, -290.0), 5.4f),
+					 Lies(0.4f, EFloor::Well, FAt(310.0, -290.0), 5.4f), {4.2f, EHappens::IsAnnounced, 1, 1.4f}, {6.0f, EHappens::EverythingIsReady},
+					 Lies(7.0f, EFloor::Threads, FAt(-280.0, 200.0), 5.0f), Lies(7.0f, EFloor::Frost, FAt(260.0, 240.0), 5.0f), Lies(7.0f, EFloor::Iron, FAt(60.0, -280.0), 5.0f),
+					 {10.4f, EHappens::IsAnnounced, 1, 1.4f}, {12.0f, EHappens::EverythingIsReady}, Lies(13.0f, EFloor::Flesh, FAt(0.0, -700.0), 5.0f),
+					 {16.0f, EHappens::IsAnnounced, 1, 1.4f}});
+			for (int32 Step = 0; Step < 176; ++Step)
+			{
+				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
+				All.Last().Acts.Add(FAct{1.0f + 0.1f * Step, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+			}
+			// ONE OF EACH ALONE while the player stands, for its picture and its cost.
+			for (const TPair<const TCHAR*, EFloor>& One : {TPair<const TCHAR*, EFloor>{TEXT("floor_none"), EFloor::OfItsType}, TPair<const TCHAR*, EFloor>{TEXT("floor_rift"), EFloor::Rift},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_slime"), EFloor::Slime}, TPair<const TCHAR*, EFloor>{TEXT("floor_well"), EFloor::Well},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_grave"), EFloor::Grave}, TPair<const TCHAR*, EFloor>{TEXT("floor_threads"), EFloor::Threads},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_frost"), EFloor::Frost}, TPair<const TCHAR*, EFloor>{TEXT("floor_iron"), EFloor::Iron},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_erase"), EFloor::Flesh}})
+			{
+				Add({One.Key, 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(560.0, 0.0), -90.0f}}, {FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
+				if (One.Value != EFloor::OfItsType)
+				{
+					Happens({Lies(0.3f, One.Value, One.Value == EFloor::Flesh ? FAt(-100.0, -700.0) : FAt(60.0, 0.0), 3.0f)});
+				}
 			}
 			// THE FIRE ALONE, for its picture and its cost: one patch of 12 by 3 m, and five.
 			Add({TEXT("burning_strip"), 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(60.0, 0.0), -90.0f}}, {FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
@@ -1519,6 +1555,28 @@ namespace CataclysmSkillFilm
 			else if (One.Kind == FHappens::EKind::ThePlayersFloorBurns && Enemy)
 			{
 				ACataclysmGroundZone::Spawn(&Player, Enemy->GetActorLocation(), 200.0f, One.Much, 0.01f, TEXT("Demonic"));
+			}
+			else if (One.Kind == FHappens::EKind::AFloorHurts && Run.Staged.IsValidIndex(0) && Run.Staged[0].IsValid())
+			{
+				ACataclysmEnemyCharacter* const First = Run.Staged[0].Get();
+				const ECataclysmFloorKind Kind = static_cast<ECataclysmFloorKind>(One.Which);
+				const FVector There = Run.Middle + FVector(One.Where, 0.0);
+				const bool bPlayers = Kind == ECataclysmFloorKind::Threads || Kind == ECataclysmFloorKind::Frost || Kind == ECataclysmFloorKind::Iron;
+				const TCHAR* const Type = Kind == ECataclysmFloorKind::Iron ? TEXT("War")
+					: Kind == ECataclysmFloorKind::Frost || Kind == ECataclysmFloorKind::Grave ? TEXT("Death") : TEXT("Void");
+				const FName Was = First->DamageType;
+				// A WEDGE HAS NO TYPE OF ITS OWN and takes its owner's.
+				First->DamageType = FName(Type);
+				ACataclysmGroundZone* const Laid = Kind == ECataclysmFloorKind::Flesh
+					? ACataclysmGroundZone::SpawnWedge(First, There, FVector(0.0, 1.0, 0.0), 1800.0f, 36.0f, One.Much, 0.01f)
+					: ACataclysmGroundZone::Spawn(bPlayers ? static_cast<AActor*>(&Player) : First, There,
+												  bPlayers || Kind == ECataclysmFloorKind::Rift ? 200.0f : 300.0f, One.Much, 0.01f, Type);
+				if (Laid && !bPlayers)
+				{
+					Laid->SetActorRotation(FRotator(0.0, 90.0, 0.0));
+					Laid->LieAs(Kind);
+				}
+				First->DamageType = Was;
 			}
 			else if (One.Kind == FHappens::EKind::IsAnnounced && Enemy)
 			{

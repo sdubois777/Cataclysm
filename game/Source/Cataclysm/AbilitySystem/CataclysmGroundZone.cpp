@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
@@ -413,6 +414,16 @@ void ACataclysmGroundZone::BurnTheFloorSoon()
 
 void ACataclysmGroundZone::BurnTheFloor()
 {
+	if (const ECataclysmFloorKind Kind = FloorItLies(); Kind != ECataclysmFloorKind::OfItsType)
+	{
+		LayTheFloor(Kind);
+		return;
+	}
+	if (ACataclysmHurtingFloor* const Lies = HurtingFloor.Get())
+	{
+		Lies->GoOut();
+	}
+	HurtingFloor.Reset();
 	ACataclysmBurningFloor* const Earlier = BurningFloor.Get();
 	const bool bHurtsThePlayer = CanHurtThePlayer();
 	// THE PLAYER'S OWN, where the flames are the common ones. Lava, a pillar and the like stay as their skills draw them.
@@ -432,12 +443,7 @@ void ACataclysmGroundZone::BurnTheFloor()
 	FLinearColor Fire;
 	FLinearColor Dark;
 	UCataclysmElementVisuals::ColoursFor(Type, bHurtsThePlayer, Fire, Dark);
-	FCataclysmBurningShape Shape;
-	Shape.Near = GetActorLocation();
-	Shape.Far = FarEnd;
-	Shape.RadiusCm = RadiusCm;
-	Shape.WedgeDegrees = IsWedge() ? WedgeDegrees : 0.0f;
-	Shape.Facing = GetActorForwardVector();
+	const FCataclysmBurningShape Shape = ShapeOnTheFloor();
 	// ALONG A LINE IT RUNS BEHIND WHOEVER LEFT IT, within a quarter of a second.
 	ACataclysmBurningFloor* const Lit = ACataclysmBurningFloor::Light(*this, Shape, Fire, bHurtsThePlayer, LooksUnderIt.IsEmpty(), 0.25f,
 															   // LIT ANEW it burns on, unless it had hardly begun to.
@@ -453,6 +459,74 @@ void ACataclysmGroundZone::BurnTheFloor()
 		{
 			Marker->LeaveItToTheFire();
 		}
+	}
+}
+
+FCataclysmBurningShape ACataclysmGroundZone::ShapeOnTheFloor() const
+{
+	FCataclysmBurningShape Shape;
+	Shape.Near = GetActorLocation();
+	Shape.Far = FarEnd;
+	Shape.RadiusCm = RadiusCm;
+	Shape.WedgeDegrees = IsWedge() ? WedgeDegrees : 0.0f;
+	Shape.Facing = GetActorForwardVector();
+	return Shape;
+}
+
+ECataclysmFloorKind ACataclysmGroundZone::FloorItLies() const
+{
+	const bool bHurtsThePlayer = CanHurtThePlayer();
+	// THE PLAYER'S OWN, where no skill draws it in a way of its own.
+	if (!bHurtsThePlayer && (!bIsDrawn || DrawnWith || !(DamagePerTick > 0.0f)))
+	{
+		return ECataclysmFloorKind::OfItsType;
+	}
+	return FloorKind != ECataclysmFloorKind::OfItsType ? FloorKind : ACataclysmHurtingFloor::KindFor(TypeItIsDrawnAs(), bHurtsThePlayer);
+}
+
+void ACataclysmGroundZone::LieAs(ECataclysmFloorKind Kind)
+{
+	FloorKind = Kind;
+	BurnTheFloor();
+}
+
+ACataclysmHurtingFloor* ACataclysmGroundZone::GetHurtingFloor() const
+{
+	return HurtingFloor.Get();
+}
+
+void ACataclysmGroundZone::LayTheFloor(ECataclysmFloorKind Kind)
+{
+	ACataclysmHurtingFloor* const Earlier = HurtingFloor.Get();
+	const bool bHurtsThePlayer = CanHurtThePlayer();
+	FLinearColor Light = FLinearColor::Black;
+	FLinearColor Dark;
+	UCataclysmElementVisuals::ColoursFor(TypeItIsDrawnAs(), UCataclysmElementVisuals::IsOfAnEnemy(GetOwner()), Light, Dark);
+	ACataclysmHurtingFloor* const Lies = ACataclysmHurtingFloor::Lay(*this, ShapeOnTheFloor(), Kind, Light, bHurtsThePlayer,
+		// LAID ANEW it lies as it did, unless it had hardly come.
+		Earlier && Earlier->GetKind() == Kind && Earlier->GetGameTimeSinceCreation() > 0.3f);
+	if (!Lies)
+	{
+		// NEVER GROUND THAT NOBODY SEES: without its files the player's own has the rings that every other type's has.
+		if (!bHurtsThePlayer && !Earlier && Drawings.IsEmpty())
+		{
+			Drawings = UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, GetLifeSpan(), TypeItIsDrawnAs(), DrawnWith);
+		}
+		return;
+	}
+	if (Earlier)
+	{
+		Earlier->Destroy();
+	}
+	HurtingFloor = Lies;
+	if (ACataclysmBurningFloor* const Fire = BurningFloor.Get())
+	{
+		Fire->GoOut();
+	}
+	BurningFloor.Reset();
+	if (ACataclysmTelegraphMarker* const Marker = HazardMarker.Get())
+	{
+		Marker->LeaveItToTheFire();
 	}
 }
 
@@ -477,7 +551,8 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	// NOT FOR GROUND THAT CAN HURT THE PLAYER, which the floor marker draws with its own material and smoke. Ruled by
 	// the coordinating session on 2026-12-12: `NS_Impact_Ground` stays for the player's own ground and is off for
 	// hostile ground, which the marker's look replaces.
-	if (CanHurtThePlayer() || !bIsDrawn)
+	// NOR FOR THE PLAYER'S OWN THAT IS THE FLOOR ITSELF, which needs no rings over it.
+	if (CanHurtThePlayer() || !bIsDrawn || FloorItLies() != ECataclysmFloorKind::OfItsType)
 	{
 		return {};
 	}
@@ -843,6 +918,10 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 	if (ACataclysmBurningFloor* Fire = BurningFloor.Get())
 	{
 		Fire->AddActorWorldOffset(Delta);
+	}
+	if (ACataclysmHurtingFloor* Lies = HurtingFloor.Get())
+	{
+		Lies->MoveBy(Delta);
 	}
 	// AND THE FLOOR THAT IS BROKEN OR BURNT UNDER IT: the lava lies where it burns.
 	for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : LooksUnderIt)
@@ -1227,6 +1306,19 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 		}
 	}
 	BurningFloor.Reset();
+	if (ACataclysmHurtingFloor* Lies = HurtingFloor.Get())
+	{
+		// A HEADSTONE'S GRAVE IS CUT SHORT WHEN THE STONE BREAKS, and that is when the earth closes over it.
+		if (bExpiredNaturally || Lies->GetKind() == ECataclysmFloorKind::Grave)
+		{
+			Lies->GoOut();
+		}
+		else
+		{
+			Lies->Destroy();
+		}
+	}
+	HurtingFloor.Reset();
 
 	Super::EndPlay(Reason);
 }

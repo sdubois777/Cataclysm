@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -436,6 +437,7 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierVoidRiftTest,
 		return false;
 	}
 	TestFalse(TEXT("and the circle is gone"), Rifter->VoidModifierState.RiftMarker.IsValid());
+	TestTrue(TEXT("IT IS A TEAR IN THE FLOOR WITH TEETH"), Rifts[0]->GetHurtingFloor() && Rifts[0]->GetHurtingFloor()->GetKind() == ECataclysmFloorKind::Rift);
 	TestTrue(TEXT("two metres wide each way"),
 			 Rifts[0]->Covers(Player.Character->GetActorLocation() + FVector(190.0f, 0.0f, 0.0f))
 				 && !Rifts[0]->Covers(Player.Character->GetActorLocation() + FVector(210.0f, 0.0f, 0.0f)));
@@ -703,6 +705,7 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierCorruptedTest,
 		return false;
 	}
 	const FVector Middle = Corrupter->GetActorLocation();
+	TestTrue(TEXT("IT IS SLIME ON THE FLOOR"), Patches[0]->GetHurtingFloor() && Patches[0]->GetHurtingFloor()->GetKind() == ECataclysmFloorKind::Slime);
 	TestTrue(TEXT("at its feet, three metres each way"),
 			 Patches[0]->Covers(Middle + FVector(0.0f, 290.0f, 0.0f)) && !Patches[0]->Covers(Middle + FVector(0.0f, 310.0f, 0.0f)));
 
