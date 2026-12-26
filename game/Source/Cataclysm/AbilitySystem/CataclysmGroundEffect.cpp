@@ -201,7 +201,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 			{
 				continue;
 			}
-			Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+			Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::BurningGround);
 			FLinearColor Bright;
 			FLinearColor Dark;
 			if (UCataclysmElementVisuals::ColoursFor(DamageType, Bright, Dark))
@@ -257,7 +257,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> UCataclysmGroundEffect::PlayFor(
 		{
 			continue;
 		}
-		Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+		Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::BurningGround);
 
 		if (bTyped)
 		{

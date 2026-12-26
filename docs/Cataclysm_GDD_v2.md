@@ -4843,10 +4843,11 @@ A floor is **one level of the dungeon**: a single connected space with one entra
   - **Halls** — large rectangular rooms joined by corridors two cells wide.
   - **Caverns** — rounded chambers with no straight walls. Never more than 90% of the space inside its outer walls is open.
   - **Arena** — one open space. This is what a Horde dungeon is carved as, and nothing else is (a boss floor has a boss room instead; see below). A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
+  - **Lava Islands** — Demonic's open land: seven to nine islands of volcanic rock under ash, joined by roads of iron and stone, in a landscape whose dips hold rivers, lakes and pools of lava. Ash falls and smoke leaves the lava. Lava stops a walk, a dash and a push; leaps, blinks and shots cross it, and nobody falls in.
 
   
 
-**One dungeon in three is carved as Caverns, and the rest as Halls**, every floor of a dungeon alike, which one drawn from the dungeon's seed; a Horde dungeon is an Arena. A dungeon that carries a row working only on Halls (Warzone Control Points, Soul Chains, The Labrynth, Lightforged Walls, Fragmented Reality) stays Halls. Which family each Cataclysm uses can still be chosen later. The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly the same and I can basically tell where the exit is going to be when I load in"; the coordinating session ruled Caverns for one dungeon in three the same day. Issue [#3036](https://github.com/sdubois777/Cataclysm/issues/3036).
+**One dungeon in three is carved as Caverns, and the rest as Halls**, every floor of a dungeon alike, which one drawn from the dungeon's seed; a Horde dungeon is an Arena. **Of Demonic's ordinary dungeons two in three are Lava Islands**, on every floor, and the third stays walled as the others are; its Quest dungeons, a Dungeon City and the Cataclysm's own dungeon keep their halls (`docs/DECISIONS.md`, 2026-12-25). A dungeon that carries a row working only on Halls (Warzone Control Points, Soul Chains, The Labrynth, Lightforged Walls, Fragmented Reality) stays Halls. Which family each Cataclysm uses can still be chosen later. The owner, 2026-12-02, verbatim: "we need to make the floors actually procedurally generated. Right now they seem mostly the same and I can basically tell where the exit is going to be when I load in"; the coordinating session ruled Caverns for one dungeon in three the same day. Issue [#3036](https://github.com/sdubois777/Cataclysm/issues/3036).
 
 **The player arrives in a random room, and the stairs are partway along the floor.** The stairs stand on a random cell from 70% of the longest walk from where the player arrived to its far end. The band was 50% to 80% from 2026-12-02; the owner moved it on 2026-12-03, reporting that the stairs were "appearing the next room over sometimes", and chose "Further only": "Move the band to 70%-90% of the walk. Nothing else changes. On a small floor this can still land close." Then: "for that stairwell distance fix, make the top end 100% of the walk". Until 2026-12-02 the two were the ends of the floor's longest walk, found from the grid's top-left, so the stairs were in the same quarter of the grid on most floors (71% of 400 Halls floors, measured in a Python copy of the generator) and the walk to them was the whole floor; partway along, no quarter holds them more than another and the walk is 70% or more of the longest. A floor divided into sections keeps the far end, because sections are built on it. The owner, the same day: "100+ floors of walking from one corner to the opposite one isn't fun." Issue #3036.
 
@@ -9157,7 +9158,7 @@ never made simpler or more like a cartoon because that is easier to build.
 
 | Cataclysm | Theme | The environment is |
 | :-- | :-- | :-- |
-| Demonic | Red, fire, lava | Lava, fire, smoke |
+| Demonic | Red, fire, lava | Lava, fire, smoke. Two of three dungeons are open land of volcanic rock under ash with lava in its dips; one of three is walled |
 | War | Grey, steel, pride | Steel, banners, fortification |
 | Death | Black, shadows | Shadow, bone, cold |
 | Famine | Brown, dying | Withered, cracked, drained |

@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFieldGround.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmTownGround.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -20,6 +21,8 @@
 #include "UObject/ConstructorHelpers.h"
 
 const FName ACataclysmOpenGround::EdgeProfile(TEXT("InvisibleWall"));
+const FName ACataclysmOpenGround::MaterialSlot(TEXT("Grey"));
+const FName ACataclysmOpenGround::UpperSlot(TEXT("UpperGrey"));
 
 namespace CataclysmOpenGround
 {
@@ -55,8 +58,12 @@ ACataclysmOpenGround::FPlaces::FPlaces(const ACataclysmOpenGround& InGround, int
 
 void ACataclysmOpenGround::FPlaces::Put(int32 Kind, const FVector& Middle, const FVector& Size, const FRotator& Turn)
 {
-	const int32 Form = Ground.FirstForm(Kind) + Stream.RandRange(0, Ground.Kinds()[Kind].Forms - 1);
-	Placed[Form].Add(FTransform(Turn, Middle, Size / UnitCm));
+	PutForm(Kind, Stream.RandRange(0, Ground.Kinds()[Kind].Forms - 1), Middle, Size, Turn);
+}
+
+void ACataclysmOpenGround::FPlaces::PutForm(int32 Kind, int32 Form, const FVector& Middle, const FVector& Size, const FRotator& Turn)
+{
+	Placed[Ground.FirstForm(Kind) + Form].Add(FTransform(Turn, Middle, Size / UnitCm));
 }
 
 void ACataclysmOpenGround::FPlaces::Stop(const FCataclysmGroundSolid& Solid)
@@ -129,17 +136,17 @@ int32 ACataclysmOpenGround::PiecesOfKind(int32 Kind) const
 
 int64 ACataclysmOpenGround::TriangleCount() const
 {
-	int64 Triangles = 0;
-	for (int32 Kind = 0; Kind < Kinds().Num(); ++Kind)
+	int64 Triangles = MoreTriangles();
+	for (const UInstancedStaticMeshComponent* Pieces : Drawn)
 	{
-		Triangles += static_cast<int64>(PiecesOfKind(Kind)) * Kinds()[Kind].Triangles();
+		const UStaticMesh* Model = Pieces ? Pieces->GetStaticMesh().Get() : nullptr;
+		Triangles += Model ? static_cast<int64>(Pieces->GetInstanceCount()) * Model->GetNumTriangles(0) : 0;
 	}
 	return Triangles;
 }
 
 UStaticMesh* ACataclysmOpenGround::MakeModel(int32 Kind, int32 Form, int32 Squares, UMaterialInterface* Material)
 {
-	static const FName Slot(TEXT("Grey"));
 	FMeshDescription Shape;
 	FStaticMeshAttributes Attributes(Shape);
 	Attributes.Register();
@@ -148,7 +155,7 @@ UStaticMesh* ACataclysmOpenGround::MakeModel(int32 Kind, int32 Form, int32 Squar
 	Shape.ReserveNewVertexInstances(Points);
 	Shape.ReserveNewTriangles(12 * Squares * Squares);
 	const FPolygonGroupID Group = Shape.CreatePolygonGroup();
-	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = MaterialSlot;
 	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
 	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
 	TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
@@ -205,14 +212,28 @@ UStaticMesh* ACataclysmOpenGround::MakeModel(int32 Kind, int32 Form, int32 Squar
 		}
 	}
 
-	UStaticMesh* Model = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
-	FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Material, Slot);
+	return BuildModel(this, Shape, Material);
+}
+
+UStaticMesh* ACataclysmOpenGround::BuildModel(UObject* Owner, const FMeshDescription& Shape, UMaterialInterface* Material,
+											   UMaterialInterface* Upper)
+{
+	UStaticMesh* Model = NewObject<UStaticMesh>(Owner, NAME_None, RF_Transient);
+	const auto Wear = [Model](UMaterialInterface* Look, const FName& Slot)
+	{
+		FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Look, Slot);
 #if WITH_EDITORONLY_DATA
-	// AN EDITOR BUILD LOOKS A TRIANGLE'S MATERIAL UP BY THIS NAME, which a packaged game does not have.
-	Surface.ImportedMaterialSlotName = Slot;
+		// AN EDITOR BUILD LOOKS A TRIANGLE'S MATERIAL UP BY THIS NAME, which a packaged game does not have.
+		Surface.ImportedMaterialSlotName = Slot;
 #else
-	(void)Surface;
+		(void)Surface;
 #endif
+	};
+	Wear(Material, MaterialSlot);
+	if (Upper)
+	{
+		Wear(Upper, UpperSlot);
+	}
 	// NO SECOND COPY OF ITS TRIANGLES FOR RAY TRACING, which the project does not draw with.
 	Model->bSupportRayTracing = false;
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
@@ -247,22 +268,29 @@ void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
 		const FCataclysmGroundPieceKind& Models = Kinds()[Kind];
 		for (int32 Form = 0; Form < Models.Forms; ++Form)
 		{
-			UMaterialInterface* Paint = Grey;
-			if (UMaterialInstanceDynamic* Own = Grey ? UMaterialInstanceDynamic::Create(Grey, this) : nullptr)
+			UMaterialInterface* const Finished = OwnLook(Kind, Form);
+			UMaterialInterface* Paint = Finished ? Finished : Grey;
+			if (UMaterialInstanceDynamic* Own = Grey && !Finished ? UMaterialInstanceDynamic::Create(Grey, this) : nullptr)
 			{
 				const float Shade = Models.Grey * (0.94f + 0.12f * Form / FMath::Max(1, Models.Forms));
 				Own->SetVectorParameterValue(TEXT("Color"), FLinearColor(Shade, Shade, Shade));
 				Paint = Own;
 			}
+			UStaticMesh* const Finer = OwnModel(Kind, Form);
 			UInstancedStaticMeshComponent* Pieces = AddPieces(FName(*FString::Printf(TEXT("Piece_%d_%d"), Kind, Form)),
-															  MakeModel(Kind, Form, Models.Squares, Paint));
+															  Finer ? Finer : MakeModel(Kind, Form, Models.Squares, Paint));
+			// A FINISHED MODEL THAT IS TOLD NO LOOK keeps the ones it was imported with, one for each of its slots.
+			if (Finer && Finished)
+			{
+				Pieces->SetMaterial(0, Paint);
+			}
 			Pieces->SetCastShadow(Models.bCastsShadow);
 			AddInstanceComponent(Pieces);
 			Pieces->RegisterComponent();
 			Drawn.Add(Pieces);
 		}
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("%s: %d grey models made in %.0f ms, once for as long as such floors follow each other"),
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d models made in %.0f ms, once for as long as such floors follow each other"),
 		   PlaceName(), Drawn.Num(), (FPlatformTime::Seconds() - Began) * 1000.0);
 }
 
@@ -272,7 +300,8 @@ ACataclysmOpenGround* ACataclysmOpenGround::Raise(UWorld* World, const ACataclys
 	const ECataclysmFloorLayout Layout = Floor.GetPlan().Layout;
 	UClass* Wanted = Layout == ECataclysmFloorLayout::VoidTown	 ? ACataclysmTownGround::StaticClass()
 		: Layout == ECataclysmFloorLayout::WarField ? ACataclysmFieldGround::StaticClass()
-													: nullptr;
+		: Layout == ECataclysmFloorLayout::LavaIslands ? ACataclysmIslandGround::StaticClass()
+													   : nullptr;
 	ACataclysmOpenGround* Raised = IsValid(Standing) ? Standing : nullptr;
 	// ANOTHER KIND OF PLACE HAS OTHER MODELS. AND THE PIECES ARE FIXED, so a floor standing somewhere else is given new
 	// ones; a floor has always stood at one place.
@@ -326,6 +355,7 @@ void ACataclysmOpenGround::Fill(const ACataclysmDungeonFloor& Floor, UMaterialIn
 			Drawn[Form]->AddInstances(Places.Placed[Form], /*bShouldReturnIndices=*/false);
 		}
 	}
+	RaiseMore(Plan);
 	UE_LOG(LogCataclysm, Log, TEXT("%s: %d solid things, %d edge blocks and %lld triangles in %d models put up in %.0f ms"),
 		   PlaceName(), Places.Stops.Num(), Edge->GetInstanceCount(), TriangleCount(), Drawn.Num(),
 		   (FPlatformTime::Seconds() - Began) * 1000.0);

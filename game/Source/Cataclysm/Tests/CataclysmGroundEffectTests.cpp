@@ -4,15 +4,20 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmBurningFloor.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/IConsoleManager.h"
@@ -23,6 +28,7 @@
 #include "Misc/ScopeExit.h"
 #include "NiagaraEffectType.h"
 #include "NiagaraSystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -103,6 +109,32 @@ namespace CataclysmGroundEffectTest
 	FString ParentOf(const UStaticMeshComponent* Mesh)
 	{
 		const UMaterialInstanceDynamic* Paint = PaintOf(Mesh);
+		return Paint && Paint->Parent ? Paint->Parent->GetPathName() : FString();
+	}
+
+	/** The same three of a picture on the floor. */
+	const UMaterialInstanceDynamic* PaintOf(const UDecalComponent* Picture)
+	{
+		return Picture ? Cast<UMaterialInstanceDynamic>(Picture->GetDecalMaterial()) : nullptr;
+	}
+
+	float ScalarOf(const UDecalComponent* Picture, const TCHAR* Name)
+	{
+		float Value = -1.0f;
+		const UMaterialInstanceDynamic* Paint = PaintOf(Picture);
+		return Paint && Paint->GetScalarParameterValue(FMaterialParameterInfo(Name), Value) ? Value : -1.0f;
+	}
+
+	FLinearColor VectorOf(const UDecalComponent* Picture, const TCHAR* Name)
+	{
+		FLinearColor Value;
+		const UMaterialInstanceDynamic* Paint = PaintOf(Picture);
+		return Paint && Paint->GetVectorParameterValue(FMaterialParameterInfo(Name), Value) ? Value : FLinearColor(0.0f, 0.0f, 0.0f, -1.0f);
+	}
+
+	FString ParentOf(const UDecalComponent* Picture)
+	{
+		const UMaterialInstanceDynamic* Paint = PaintOf(Picture);
 		return Paint && Paint->Parent ? Paint->Parent->GetPathName() : FString();
 	}
 }
@@ -1423,28 +1455,29 @@ bool FCataclysmHurtingGroundHasItsOwnLook::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("**the circle is drawn with its own material**"), Circle->bHazardDrawnWithItsOwnMaterial);
-	TestEqual(TEXT("**its fill is an instance of M_HazardGround**"), ParentOf(Circle->GetPatch()),
-			  FString(TEXT("/Game/Effects/M_HazardGround.M_HazardGround")));
-	const FLinearColor Colour = VectorOf(Circle->GetPatch(), TEXT("Colour"));
+	TestEqual(TEXT("**its fill is an instance of M_HazardFloor, the look of M_HazardGround laid on the floor**"), ParentOf(Circle->GetHazardPicture()),
+			  FString(TEXT("/Game/Effects/M_HazardFloor.M_HazardFloor")));
+	const FLinearColor Colour = VectorOf(Circle->GetHazardPicture(), TEXT("Colour"));
 	TestEqual(TEXT("**in the pale green of Death's creatures, red**"), Colour.R, 0.332f, 0.0001f);
 	TestEqual(TEXT("**green**"), Colour.G, 0.871f, 0.0001f);
 	TestEqual(TEXT("**blue**"), Colour.B, 0.578f, 0.0001f);
-	TestEqual(TEXT("**pushed 1.5 times as far from its grey**"), ScalarOf(Circle->GetPatch(), TEXT("Saturation")), 1.5f,
+	TestEqual(TEXT("**pushed 1.5 times as far from its grey**"), ScalarOf(Circle->GetHazardPicture(), TEXT("Saturation")), 1.5f,
 			  0.0001f);
-	TestEqual(TEXT("**driven to an intensity of 1.3 where brightest**"), ScalarOf(Circle->GetPatch(), TEXT("Intensity")),
+	TestEqual(TEXT("**driven to an intensity of 1.3 where brightest**"), ScalarOf(Circle->GetHazardPicture(), TEXT("Intensity")),
 			  1.3f, 0.0001f);
 	TestEqual(TEXT("**and 0.3 where dimmest, darker than a light floor**"),
-			  ScalarOf(Circle->GetPatch(), TEXT("DimIntensity")), 0.3f, 0.0001f);
-	TestEqual(TEXT("**so opaque that the floor's own joints do not show through**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")), 0.96f,
+			  ScalarOf(Circle->GetHazardPicture(), TEXT("DimIntensity")), 0.3f, 0.0001f);
+	TestEqual(TEXT("**so opaque that the floor's own joints do not show through**"), ScalarOf(Circle->GetHazardPicture(), TEXT("Opacity")), 0.96f,
 			  0.0001f);
-	TestEqual(TEXT("**and no crack goes out**"), ScalarOf(Circle->GetPatch(), TEXT("Floor")), 0.45f, 0.0001f);
-	TestEqual(TEXT("**broken off by 28 cm at the most**"), ScalarOf(Circle->GetPatch(), TEXT("UnevenCm")), 28.0f,
+	TestEqual(TEXT("**and no crack goes out**"), ScalarOf(Circle->GetHazardPicture(), TEXT("Floor")), 0.45f, 0.0001f);
+	TestEqual(TEXT("**broken off by 28 cm at the most**"), ScalarOf(Circle->GetHazardPicture(), TEXT("UnevenCm")), 28.0f,
 			  0.0001f);
-	const FLinearColor RoundEdge = VectorOf(Circle->GetPatch(), TEXT("EdgeScale"));
+	const FLinearColor RoundEdge = VectorOf(Circle->GetHazardPicture(), TEXT("EdgeScale"));
 	TestEqual(TEXT("**its edge is measured round it: X over 50**"), RoundEdge.R, 0.02f, 0.00001f);
 	TestEqual(TEXT("**Y over 50**"), RoundEdge.G, 0.02f, 0.00001f);
 	TestEqual(TEXT("**and not up**"), RoundEdge.B, 0.0f, 0.00001f);
-	TestTrue(TEXT("**the fill is shown**"), Circle->GetPatch()->IsVisible());
+	TestTrue(TEXT("**the fill is shown, as a picture on the floor**"), Circle->GetHazardPicture() && Circle->GetHazardPicture()->IsVisible());
+	TestFalse(TEXT("**and no longer as a mesh over it**"), Circle->GetPatch()->IsVisible());
 	// NO RINGS ON THE OUTSIDE, as the owner asked on 2026-12-12: the telegraph's dark outline band, its middle ring
 	// and its inner line are all hidden, and the pattern itself is the boundary.
 	TestFalse(TEXT("**the dark outline band is hidden**"), Circle->GetEdge()->IsVisible());
@@ -1461,13 +1494,154 @@ bool FCataclysmHurtingGroundHasItsOwnLook::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("**the lane is drawn with its own material**"), Lane->bHazardDrawnWithItsOwnMaterial);
-	const FLinearColor LongEdge = VectorOf(Lane->GetPatch(), TEXT("EdgeScale"));
-	TestEqual(TEXT("**a lane's edge is measured across it only: not along**"), LongEdge.R, 0.0f, 0.00001f);
+	const FLinearColor LongEdge = VectorOf(Lane->GetHazardPicture(), TEXT("EdgeScale"));
+	// ROUND ENDS, as what hurts there has them: 4 of the picture's 5 m to either side are straight, and past those a metre is a metre whichever way.
+	TestEqual(TEXT("**a lane's edge is measured along it past its straight part**"), LongEdge.R, 0.02f * 5.0f, 0.00001f);
+	TestEqual(TEXT("**which is four fifths of it**"), ScalarOf(Lane->GetHazardPicture(), TEXT("Straight")), 40.0f, 0.001f);
 	TestEqual(TEXT("**across, over 50**"), LongEdge.G, 0.02f, 0.00001f);
-	TestTrue(TEXT("**the lane's fill is shown**"), Lane->GetPatch()->IsVisible());
+	TestTrue(TEXT("**the lane's fill is shown**"), Lane->GetHazardPicture() && Lane->GetHazardPicture()->IsVisible());
+	TestTrue(TEXT("**as long and as wide as the lane**"),
+			 Lane->GetHazardPicture()->DecalSize.Equals(FVector(ACataclysmTelegraphMarker::HazardHalfThicknessCm, 1.0f * M, 5.0f * M), 0.1));
 	TestFalse(TEXT("**and its dark outline band is hidden**"), Lane->GetEdge()->IsVisible());
 	TestFalse(TEXT("**its middle ring**"), Lane->GetRing()->IsVisible());
 	TestFalse(TEXT("**and its inner line**"), Lane->GetInner()->IsVisible());
+	return true;
+}
+
+/** The owner, 2026-12-25: "the emberhurl effect itself is appearing under other ground effects like burning ground and such". */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHurtingGroundLiesUnderEveryEffect,
+	"Cataclysm.Effects.GroundThatHurtsLiesUnderEverySkillEffectAndUnderEveryWarning",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHurtingGroundLiesUnderEveryEffect::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	constexpr int32 Ground = FCataclysmEnemyVisuals::BurningGround;
+	// THE SOOT OF A BURNT RING, one below the effects, is a skill's too.
+	TestTrue(TEXT("it is below everything a skill draws"), Ground < FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1);
+	for (const TCHAR* Type : {TEXT("Death"), TEXT("War"), TEXT("Void"), TEXT("Demonic")})
+	{
+		for (const bool bWedge : {false, true})
+		{
+			const FString What = FString::Printf(TEXT("%s%s"), Type, bWedge ? TEXT("'s wedge") : TEXT("'s circle"));
+			ACataclysmTelegraphMarker* Mark = nullptr;
+			const ACataclysmBurningFloor* Fire = nullptr;
+			if (bWedge)
+			{
+				Mark = ACataclysmTelegraphMarker::ShowWedgeHazard(Monster, FVector::ZeroVector, FVector::ForwardVector, 5.0f * M, 40.0f, FLinearColor::Red);
+			}
+			else if (ACataclysmGroundZone* Zone = ACataclysmGroundZone::Spawn(Monster, FVector::ZeroVector, 3.0f * M, 6.0f, 10.0f, Type))
+			{
+				Mark = Zone->GetHazardMarker();
+				Fire = Zone->GetBurningFloor();
+			}
+			if (!TestNotNull(*(What + TEXT(": it is marked")), Mark))
+			{
+				continue;
+			}
+			TestEqual(*(What + TEXT(": ONLY DEMONIC'S BURNS")), Fire != nullptr, !bWedge && FName(Type) == TEXT("Demonic"));
+			// NOTHING OF IT IS A SEE-THROUGH MESH, which would be drawn after every picture on the floor.
+			// A marker keeps meshes for its other shapes, which hold nothing and so draw nothing.
+			TInlineComponentArray<UMeshComponent*> Meshes(Mark);
+			for (const UMeshComponent* One : Meshes)
+			{
+				const UStaticMeshComponent* const Fixed = Cast<UStaticMeshComponent>(One);
+				const UProceduralMeshComponent* const Built = Cast<UProceduralMeshComponent>(One);
+				const bool bHoldsAnything = Fixed ? Fixed->GetStaticMesh() != nullptr : !Built || const_cast<UProceduralMeshComponent*>(Built)->GetNumSections() > 0;
+				TestFalse(*FString::Printf(TEXT("%s: no mesh of its marker is seen: %s"), *What, *One->GetName()), One->IsVisible() && bHoldsAnything);
+			}
+			const UDecalComponent* const Lies = Fire ? Fire->GetSoot() : Mark->GetHazardPicture();
+			TestTrue(*(What + TEXT(": IT LIES ON THE FLOOR UNDER WHAT A SKILL OPENS THERE, which lies at nought")), Lies && Lies->IsVisible() && Lies->SortOrder == Ground);
+			if (Fire)
+			{
+				TestEqual(*(What + TEXT(": AND ITS FLAMES ARE DRAWN BEFORE EVERY EFFECT")), Fire->GetFlames()->TranslucencySortPriority, Ground);
+				TestFalse(*(What + TEXT(": the stone it was before is gone")), Mark->GetHazardPicture() && Mark->GetHazardPicture()->IsVisible());
+			}
+			Mark->Dismiss();
+		}
+	}
+	const ACataclysmTelegraphMarker* Warns = ACataclysmTelegraphMarker::ShowCircle(Monster, FVector::ZeroVector, 3.0f * M, 1.0f);
+	TestTrue(TEXT("A WARNING IS ABOVE THEM ALL"), Warns && Warns->GetPatch()->TranslucencySortPriority > FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+	return true;
+}
+
+/** The owner, 2026-12-25: "it should just be you know... burning ground". The flames of the player's own ground and of an enemy's, where they stand and how they end. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBurningGroundIsTheFloorOnFire,
+	"Cataclysm.Effects.BurningGroundIsLowFlamesUpToItsTrueEdgeForThePlayerAndForAnEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBurningGroundIsTheFloorOnFire::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	ACataclysmPlayerCharacter* Player = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 3000.0, 0.0), FRotator::ZeroRotator);
+	const FVector From(100.0, 40.0, 0.0);
+	const FVector To = From + FVector(960.0, 720.0, 0.0);
+	for (const bool bHostile : {true, false})
+	{
+		const FString Whose = bHostile ? TEXT("an enemy's") : TEXT("the player's");
+		AActor* const Source = bHostile ? static_cast<AActor*>(Monster) : Player;
+		const float LaidAt = World->GetTimeSeconds();
+		ACataclysmGroundZone* Zone = ACataclysmGroundZone::SpawnAlong(Source, From, To, 150.0f, 5.0f, 10.0f, false, TEXT("Demonic"));
+		if (!TestNotNull(*(Whose + TEXT(": the ground")), Zone))
+		{
+			return false;
+		}
+		// THE PLAYER'S IS LIT AT THE NEXT MOMENT, when its skill has said how it is drawn.
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		const ACataclysmBurningFloor* const Fire = Zone->GetBurningFloor();
+		if (!TestNotNull(*(Whose + TEXT(": IT BURNS")), Fire))
+		{
+			return false;
+		}
+		const UInstancedStaticMeshComponent* const Flames = Fire->GetFlames();
+		TArray<FVector> Stand;
+		int32 Outside = 0;
+		for (int32 Index = 0; Index < Flames->GetInstanceCount(); ++Index)
+		{
+			FTransform At;
+			Flames->GetInstanceTransform(Index, At, /*bWorldSpace=*/true);
+			Stand.Add(At.GetLocation());
+			// ASKED OF THE RULE ITSELF, and not of the fire's own measure.
+			Outside += UCataclysmTargeting::IsInLine(From, To, At.GetLocation(), 150.0f) ? 0 : 1;
+		}
+		TestEqual(*(Whose + TEXT(": no flame stands outside the ground")), Outside, 0);
+		// EVERY PLACE THAT HURTS, up to 28 cm inside its edge, HAS A FLAME WITHIN 45 CM, which is less than two flames' width. Past both ends too.
+		int32 Bare = 0;
+		int32 Asked = 0;
+		for (double Along = -122.0; Along <= 1322.0; Along += 38.0)
+		{
+			for (double Across = -122.0; Across <= 122.0; Across += 30.5)
+			{
+				const FVector Here = From + FVector(0.8, 0.6, 0.0) * Along + FVector(-0.6, 0.8, 0.0) * Across;
+				if (!UCataclysmTargeting::IsInLine(From, To, Here, 122.0f))
+				{
+					continue;
+				}
+				++Asked;
+				Bare += Stand.ContainsByPredicate([&Here](const FVector& One) { return FVector::DistSquared2D(One, Here) < FMath::Square(45.0); }) ? 0 : 1;
+			}
+		}
+		TestEqual(*FString::Printf(TEXT("%s: NO PLACE OF %d IS BARE"), *Whose, Asked), Bare, 0);
+		TestTrue(*(Whose + TEXT(": and it is not more flames than one is allowed")), Stand.Num() <= ACataclysmBurningFloor::MostFlames);
+		TestEqual(*(Whose + TEXT(": the soot is as long and as wide as the ground, and fades 20 cm past it")), Fire->GetSoot() ? Fire->GetSoot()->DecalSize : FVector::ZeroVector,
+				  FVector(10.0, 170.0, 770.0), 0.1f);
+		if (bHostile)
+		{
+			// LIT ONCE, AND IT RUNS ALONG: lit a second time at the next moment, all of it stood in flames at once.
+			TestTrue(TEXT("AN ENEMY'S IS LIT AS IT IS LAID, and only then"), FMath::IsNearlyEqual(ScalarOf(Fire->GetSoot(), TEXT("BornAt")), LaidAt, 0.001f));
+		}
+		const TWeakObjectPtr<const ACataclysmBurningFloor> Watched(Fire);
+		CataclysmTestWorld::RunClock(World, 5.2f);
+		TestTrue(*(Whose + TEXT(": IT BURNS DOWN after its ground is gone")), Watched.IsValid());
+		CataclysmTestWorld::RunClock(World, 1.2f);
+		TestFalse(*(Whose + TEXT(": and is gone a second later")), Watched.IsValid());
+	}
 	return true;
 }
 

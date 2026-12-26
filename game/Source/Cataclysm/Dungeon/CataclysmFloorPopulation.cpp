@@ -351,9 +351,21 @@ namespace
 
 FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	const FCataclysmFloorPlan& Plan, float Scale,
-	const FCataclysmFloorBrief& Brief, const TSet<FIntPoint>& NoCreatureOn)
+	const FCataclysmFloorBrief& Brief, const TSet<FIntPoint>& AlsoNoCreatureOn)
 {
 	FCataclysmFloorPopulation Out;
+
+	// AND NONE ON A ROAD BETWEEN TWO ISLANDS: a road is for walking and an island for fighting, the coordinating session's
+	// rule of 2026-12-25. It allows three on one; none is the simpler and keeps every group together. No other layout has
+	// such a road.
+	TSet<FIntPoint> NoCreatureOn = AlsoNoCreatureOn;
+	for (int32 Index = 0; Index < Plan.Islands.Cells.Num(); ++Index)
+	{
+		if (Plan.Islands.Cells[Index] == ECataclysmIslandCell::Road)
+		{
+			NoCreatureOn.Add(Plan.CellAt(Index));
+		}
+	}
 
 	if (!Plan.IsBuilt())
 	{
@@ -669,7 +681,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
-	// ON A FLOOR WITH AN OPEN EDGE, a town or a War field, A GROUP STANDS WHERE THERE IS ROOM FOR A FIGHT: a free circle
+	// ON A FLOOR WITH AN OPEN EDGE, a town, a War field or lava islands, A GROUP STANDS WHERE THERE IS ROOM FOR A FIGHT: a free circle
 	// of 12 metres, which is the cell and the eight round it. Those cells are asked first, in the order the shuffle gave
 	// them, and a narrow place holds only a small group (below). 2026-12-23. IT DRAWS NO NUMBERS, and on every other layout nothing changes.
 	const bool bOpenEdge = Plan.HasOpenEdge();

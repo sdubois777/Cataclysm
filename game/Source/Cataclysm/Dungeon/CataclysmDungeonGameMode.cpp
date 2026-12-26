@@ -338,7 +338,7 @@ namespace
 		GCataclysmDungeonLayoutOverride,
 		TEXT("Which layout family carves the floor. -1 uses the game mode's own "
 			 "setting, 0 Halls, 1 Caverns, 2 Arena. For the Void's town use Cataclysm.VoidTown, "
-			 "for War's field Cataclysm.WarField."),
+			 "for War's field Cataclysm.WarField, for Demonic's islands Cataclysm.LavaIslands."),
 		ECVF_Default);
 
 	/**
@@ -1991,6 +1991,7 @@ FCataclysmFloorRequest ACataclysmDungeonGameMode::FloorRequestFor(int32 DungeonS
 	// A boss room on every floor whose brief puts a boss at the exit; the generator gives an arena none.
 	Request.bExitAlongTheWalk = !FloorWantsSections();
 	Request.bBossRoom = FloorBrief.bBossAtTheExit;
+	Request.bLastFloor = IsOnTheLastFloor();
 	return Request;
 }
 

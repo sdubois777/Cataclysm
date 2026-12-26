@@ -697,6 +697,20 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 WalkSeed(int32 RunMask) const;
 
 	/**
+	 * WHICH PLACE THIS DUNGEON IS MADE AS: Demonic's lava islands for two in three ordinary dungeons Demonic sent, as the
+	 * dungeon's own seed says, and carved for every other (`docs/DECISIONS.md`, 2026-12-25). THE THIRD stays a walled
+	 * building, so that Demonic's dungeons are not all one kind. NEVER A QUEST DUNGEON, which a Rift is, a Dungeon City, the
+	 * Cataclysm's own dungeon or a Horde: those have rooms of their own.
+	 *
+	 * ASKED ONCE, WHEN THE DUNGEON IS MADE (`UCataclysmEmpireRun::GiveModifiersFrom`), and kept in `Place`: a dungeon of a run saved
+	 * before this rule stays what it was.
+	 */
+	ECataclysmDungeonPlace PlaceItIsMadeAs(int32 RunMask) const;
+
+	/** One in this many of Demonic's ordinary dungeons is not islands. */
+	static constexpr uint32 DemonicStaysCarvedOneIn = 3;
+
+	/**
 	 * How many Void stacks this Hollow's hit adds to a city carrying `CityStacks`, when it is the `Hit`th time its timer
 	 * has run out: 1 the first time, 2 the second, `UCataclysmSurgeScheduler::HollowMostStacksAHit` from the third on.
 	 * `Hit` is `FCataclysmDungeonTimer::TimesResolved`, which at the hit already counts it. Below one is read as one.
@@ -745,8 +759,9 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	bool bBonus = false;
 
 	/**
-	 * WHICH PLACE ITS FLOORS ARE: carved halls and caverns, or a layout of its own (`docs/DECISIONS.md`, 2026-12-23). Only
-	 * the console lines `Cataclysm.VoidTown` and `Cataclysm.WarField` set another: no surge makes such a dungeon yet. On the
+	 * WHICH PLACE ITS FLOORS ARE: carved halls and caverns, or a layout of its own (`docs/DECISIONS.md`, 2026-12-23).
+	 * `PlaceItIsMadeAs` gives Demonic's islands; only the console lines `Cataclysm.VoidTown` and `Cataclysm.WarField` make a town
+	 * or a battlefield so far. On the
 	 * dungeon and not on the game mode, so a walk saved in a town loads the same town. NO SAVE VERSION RAISED: a run saved
 	 * before 2026-12-23 has no such dungeon, and a field missing from a file keeps its default.
 	 */

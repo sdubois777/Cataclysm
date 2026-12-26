@@ -197,7 +197,7 @@ def test_the_packs_size_reaches_the_game_only_when_asked_for(tmp_path: pathlib.P
 
 def test_a_named_floor_reaches_the_game(tmp_path: pathlib.Path) -> None:
     source = (REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.cpp").read_text(encoding="utf-8")
-    for floor in ("town", "field"):
+    for floor in ("town", "field", "islands"):
         assert f"-CataclysmBenchmarkFloor={floor}" in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path, floor=floor)
         assert f'TEXT("{floor}")' in source
     assert not any("Floor" in word for word in bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path))

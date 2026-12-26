@@ -111,8 +111,9 @@ bool FCataclysmDungeonStoneIsWornTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("**the Nexus room's part %d keeps its own**"), Section), Worn != GroundStone && Worn != WallStone);
 	}
 
-	// A TOWN AND A FIELD colour the plain cube's material in greys of their own, which our stone would not take.
-	for (const ECataclysmFloorLayout Open : {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField})
+	// A TOWN, A FIELD AND ISLANDS colour the plain cube's material in greys of their own, which our stone would not take.
+	for (const ECataclysmFloorLayout Open : {ECataclysmFloorLayout::VoidTown, ECataclysmFloorLayout::WarField,
+											 ECataclysmFloorLayout::LavaIslands})
 	{
 		if (!Standing.Build(*this, Open) || !TestNotNull(TEXT("set-up: an open ground"), Floor.OpenGround()))
 		{

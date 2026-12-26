@@ -36,6 +36,12 @@ struct CATACLYSM_API FCataclysmFloorRequest
 	 * the arena layout.
 	 */
 	bool bExitAlongTheWalk = false;
+
+	/**
+	 * Whether this is the dungeon's last floor. IT CHANGES NO CELL: a floor of lava islands keeps it, because the fallen
+	 * statue lies beside the stairs only there. Every other layout ignores it.
+	 */
+	bool bLastFloor = false;
 };
 
 /**

@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
+#include "AbilitySystem/CataclysmBurningFloor.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
@@ -512,7 +513,10 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			UCataclysmStrikeEffect::SystemAssetPath,	 FCataclysmFallingArrow::MeshPath,
 			FCataclysmShotModels::BoulderPath,			 FCataclysmShotModels::PotionBottlePath,
 			FCataclysmShotModels::SwordPath,			 FCataclysmShotModels::CometPath,
-			ACataclysmTelegraphMarker::HazardMaterialPath,
+			ACataclysmTelegraphMarker::HazardMaterialPath, ACataclysmTelegraphMarker::HazardFloorMaterialPath,
+			// GROUND ASKS FOR THESE ONCE, as it is laid, so whoever lays the first would else have none.
+			ACataclysmBurningFloor::Model,				 ACataclysmBurningFloor::FlameMaterial,
+			ACataclysmBurningFloor::SootMaterial,
 			// THE FIGURE AN ECHO CHAMBER'S COPY OF ANY SKILL IS MADE BY (`FCataclysmSkillBodies::Ghost`).
 			FCataclysmSkillBodies::EmbersPath,
 			TEXT("/Game/Data/DT_ElementVisuals.DT_ElementVisuals"),

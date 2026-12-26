@@ -2,6 +2,80 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A running body turns as one, skills lie over burning ground, and burning ground is the floor itself on fire
+
+**The project owner, 2026-12-25, watching the game run:** "there's one move, maybe emberhurl, where your character twists 360 degrees at the waist XD";
+"the emberhurl effect itself is appearing under other ground effects like burning ground and such. Same with the heavy attack that opens the lava tear.";
+"our burning ground just looks kinda odd. It doesn't need to be its own floor, it should just be you know... burning ground".
+
+- **A full turn in a skill's movement turns the legs with it while the player runs.** Between the hips and the chest there are never more than 100 degrees.
+  The legs run on and turn with the body, so the whole figure spins as one.
+- **What lies on the floor is drawn in this order, from below:** the floor; ground that hurts, an enemy's and the player's own; what a skill opens or burns into
+  the floor; everything that flies, stands or strikes; an enemy's red warning on top of all. Ground that hurts is a picture on the floor since then, because a
+  see-through surface over the floor hides every picture on it. Under Necrotic Ground's fog it stays a surface over the floor, since the fog would hide it.
+- **Demonic ground that hurts is the floor that is there, on fire:** soot through which its stones are seen, and low flames, 15 to 45 cm high and close together,
+  as far as the ground hurts and no further. An enemy's fire is dark red-orange, the player's own bright orange. Death's, War's and the Void's ground keep their look.
+
+The heights, the number and the colours of the flames are this session's own choices: `tools/generate_burning_floor.py` and
+`game/Source/Cataclysm/AbilitySystem/CataclysmBurningFloor.cpp` hold them.
+
+---
+
+## 2026-12-25 — The lava islands are one landscape: lava lies in dips of it, the ground is volcanic rock under ash, and ash falls
+
+**SAID FIRST.** Nobody has played it. The owner has seen it in films only. The graphics card's cost below was measured once or twice for each figure, in the
+editor's game, not in the packaged one. This entry replaces what the entry of the same day below, on the ground of the islands, says about shores, lava, ash and smoke.
+
+**THE PROJECT OWNER, 2026-12-25, word for word:**
+- "So, it looks like the lava is a background to floating land instead of like, pools of lava in dips on landscape"
+- "Yeah make it act like water does. We can do some cool stuff with that later"
+- "I kinda hate the look of our lava"
+- "Have it look up actual lava/magma"
+- "Yes both"
+- "Yes, use it"
+- "it feels like the ground in the demonic dungeons needs to be like, volcanic rock and magma and ash covered or something right?"
+- "can't we use some environmental effect or something in unreal for things like ash/fog/smoke/etc?"
+
+**THE LAND** (`FCataclysmIslandTerrain`). Everything that is not walked on is one land with banks, low hills and dips, made from the floor's seed on a grid of 50 cm. The lava is one
+level surface 65 cm below the walked ground, so a shore is wherever the land goes below it. Rivers, one or two lakes and small pools come from that. Land within 12 m of the walked
+ground is at most 78 cm high, so that it hides no creature. The walked ground stays level.
+
+**THE LAVA'S LEVEL IS ONE NUMBER** (`ACataclysmIslandGround::SetLavaLevel`) that can change while a floor is played. The surface, the shores, the glow on rocks and land, and the light
+on the statue's foot follow it. Nothing in the game changes it yet. **The rules do not follow it:** where one walks and what the lava stops stays as the plan says. Every
+new floor begins at 65 cm.
+
+**THE LAVA'S LOOK** follows photographs of real lava: open orange lava only in the middle of rivers, streaked the way it runs; elsewhere a dark crust with few glowing cracks.
+
+**THE GROUND ONE WALKS ON** is cooled lava in sheets with folds like rope and in broken slabs, with level grey ash over about a third of it. It glows only at the bottom of long
+cracks within 2.5 m of the lava. **Where nobody walks** lies broken lava, nearly black, with heaps and single blocks. That rubble begins between 0.2 m inside and 0.6 m outside the line
+where the player is stopped, so that the line can be seen. The ground's material decides that border and not the rules.
+
+**THE AIR** (`FCataclysmIslandAir`). Ash falls, smoke leaves single places at the edge of the lava in strips along the wind, sparks fly from open lava out over the dark ground, and haze lies over the land where nobody walks. One wind moves all of it. It is
+three models whose materials move them; the game's own thread does nothing for them. Over all walked ground, roads of iron too, the smoke is thinner than over lava. All of it stays where it is in the world while the player runs. The smoke is drawn before all
+effects and before the red warnings on the ground. Flakes and sparks are drawn after them, because the engine's smoothing turned each of them into a dotted line otherwise. The console variable
+`Cataclysm.Air 0` turns all of it off. No bought pack is used.
+
+**WHAT IT COSTS,** at 2560 x 1080, 1,080 frames for each figure, at the yard and at a river:
+- the air: 0.05 and 0.10 ms on the graphics card at the river, in its last form, two measurements; no difference on the game's thread that could be measured
+- the materials of ground, shores, roads and lava against the engine's plain grey on the same models: 0.32 and 0.38 ms
+- everything drawn: 6.76 and 7.01 ms, before the air was given its last form; 6.95 and 7.00 ms at the river after that
+- the usual fight, two runs each, islands against halls: the middle frame 8.08 and 8.08 ms against 8.11 and 7.97 ms; the slowest hundredth 10.8 and 11.7 ms against 13.0 and 13.0 ms;
+  the graphics card 7.76 ms against 7.16 and 7.13 ms. 213 creatures stood on the islands and 264 in the halls, so the ground is not the only difference.
+- a floor takes 185 and 187 ms to put up, and the first of several floors in a row about 118 ms more for its models. The whole time on the stairs was not measured
+
+**SOURCES,** looked at only; nothing of them is in the project. All show Kilauea, Hawaii.
+- Lava: https://www.usgs.gov/media/images/even-closer-view-skylight-about-6-m-or-20-ft-across-ag ,
+  https://www.usgs.gov/media/images/january-10-2022-kilauea-1 , https://www.usgs.gov/media/images/zoomed-view-fissure-8-lava-channel-mornings-helicop
+- Cooled lava: https://www.usgs.gov/media/images/view-surface-inflating-pahoehoe-flow , https://www.usgs.gov/media/images/pahoehoe-crack
+- New lava over broken lava: https://www.nps.gov/articles/000/lava-flow-forms.htm
+- Ash and cinders: https://www.usgs.gov/media/images/footprints-left-wet-volcanic-ash-when-a-group-hawaiian-travel ,
+  https://www.usgs.gov/media/images/may-29-2025-kilauea-summit-fieldwork-after-episode-23-1 ,
+  https://www.usgs.gov/media/images/fresh-lava-spatter-litters-ground-next-a-new-lava-flow-kilauea-southwest-rift-zone
+
+**DECIDED BY THE COORDINATING SESSION AND NOT BY THE OWNER:** every number here. No genre research was done for them.
+
+---
+
 ## 2026-12-25 — A whip's lash falls to the floor and drags behind its holder
 
 **SAID FIRST.** Its first run in Unreal, 2026-12-25, failed three of its nine tests, and its film showed a lash too thin and too dark for the floor,
@@ -28,6 +102,132 @@ looks crazy lol". Until then the whip in the hand was a stiff coil that turned w
 The lengths, the friction and the times are this session's own choices: `game/Source/Cataclysm/Items/CataclysmWhipRope.cpp` lists them, and the
 list of blows that draw a lash. **A rope of our own rather than Unreal's cloth or physics,** so that it cannot tremble, costs little and does the same
 at 30 and at 144 pictures a second.
+
+---
+
+## 2026-12-25 — A fallen demon of stone lies in the lava beside the stairs of the lava islands' last floor
+
+**SAID FIRST.** The owner has not seen it yet and has not decided on it. Its test has run and passed in the engine, where it has 14,292 triangles.
+
+**WHAT IT IS.** A horned demon of broken stone, about 9 m wide, chained at its wrist and sunk to the chest in the lava. It roars, one horn is broken off, and one hand reaches up.
+It is made by our own scripts from a field of distances (`tools/models/lava_statue.py`, `lava_statue_model.py`) and has 14,296 triangles. Its stone is that of the crags, with soot in
+its grooves, its eyes and its mouth. **None of its parts glows:** only its foot is lit, by the lava, as the rocks beside it are.
+
+**WHERE IT LIES.** Only on the last floor of a dungeon, beside its last island, at the shore nearest to a shortest way to the stairs (`FCataclysmIslandMaker::StatueShoreOf`). All of
+the lava it needs, two cells ahead by three across, is free: no walked ground is under it or hidden behind it as the camera looks, no road runs beside it, and no short cut leads over
+it. Where no shore has such room there is none: 80 of 4,000 floors, counted outside the engine. It asks no random number, so nothing else on the floor moves. It is drawn only and
+stops nothing.
+
+---
+
+## 2026-12-25 — Two in three of Demonic's ordinary dungeons are the lava islands
+
+**SAID FIRST.** Its test has run and passed in the engine. Nobody has played it.
+
+**THE RULE.** An ordinary dungeon that Demonic sent is made of islands in two cases of three, as the dungeon's own seed says. The other third stays a walled building or, as
+before, a cavern. Every floor of a dungeon is the same kind. The islands were chosen by the owner on 2026-12-25 from three pictures ("Yes, build it"); that a third stays walled is
+the coordinating session's rule, so that Demonic's dungeons do not all look alike.
+
+**WHAT KEEPS ITS OWN ROOMS:** Demonic's Quest dungeons (the Rifts), a Dungeon City, the Cataclysm's own dungeon and every Horde dungeon.
+
+**DECIDED ONCE, WHEN THE DUNGEON IS MADE,** before its modifiers are drawn, because five modifiers do nothing on islands and are left out there. It is kept with the dungeon, so a run
+that was saved before this rule keeps the dungeons it had, and only new ones can be islands (`FCataclysmDungeon::PlaceItIsMadeAs`).
+
+**THE FLOOR'S BOSS** stands at the stairs, on the last island. The Void's town and War's field are still reached by their console lines only.
+
+---
+
+## 2026-12-25 — The lava islands have their ground: rock under ash, broken shores, one plane of lava, roads of iron and stone
+
+**REPLACED IN PART** later the same day by the entry "The lava islands are one landscape": the shores (`FCataclysmIslandShore` is gone), the lava's surface, the ash and the smoke. The roads stand as written.
+
+**SAID FIRST.** Nobody has played it. By the one way it was measured, ground, shores, roads and lava cost more than the 0.4 ms they were given; see WHAT IT COSTS. The upright
+faces of furnace and crags that lie in shade were too dark (medians of 6 to 12 of 255, where at least 45 was asked), the smoke could not be made out, and a pale band ran along
+every shore. All three were changed afterwards; the changes had passed the compiler only when this was written.
+
+**WHAT ONE SEES.** Cracked rock under drifts of ash, laid by the place in the world, so that the floor's squares of 4 m do not show in it. The player's old road is of
+cobbles that thin out to one side. Roads of the demons are of riveted iron plates on piles, with a rail of posts and chain along each side; roads of stone are of dressed
+blocks. All of it is made by our own scripts (`tools/models/lava_pictures.py`, `lava_road.py`, `tools/generate_lava_islands.py`); nothing comes from a bought pack.
+
+**WHAT STANDS AT A ROAD'S EDGE STOPS NOTHING:** horns, posts and chains let every shot through, and only what stands on a cell stops one. The coordinating
+session's ruling of the same day.
+
+**THE SHORE IS ONE SHAPE FOR EACH SHORE** (`FCataclysmIslandShore`), not pieces along the squares' sides. It follows the island's line, is smoothed, and is pushed outward: at
+most 2 m past the ground that can be walked on, and never short of it, so nobody stands in the air. Its level top wears the ground's look. **So a strip up to 2 m wide looks like
+ground and cannot be walked on.** Where two rocks touch only at a corner, the shore may end on the other rock, which goes on.
+
+**NOTHING GLOWS ON GROUND ONE CAN WALK ON.** The lava glows in its seams, and so do the feet of the shores and of the rocks that lie in it. That light is painted in the material:
+no light was added to the floor.
+
+**ENEMIES MUST STAND OUT.** The ash in the sun was measured at 72 to 75 of 255 in the game's pictures, near the 72 the halls were given. The bodies of four imps there were at 46 to
+60, one hound at 48 on ground of 58. The lava's cooled skin is at 22. Rust is brown and dark, because a road's orange could be taken for fire.
+
+**WHAT IT COSTS,** in the editor's game at 2560 x 1080, two runs each, before the shores were given their last form: the graphics card's median was 6.5 and 6.4 ms, against 7.2 ms
+twice for a floor of halls. The floors differ in more than their ground: 264 creatures stood in the halls and 213 on the islands. Later the same day,
+with all models in place, parts were hidden in turn, 1,080 frames each at two places: everything 5.99 and 6.18 ms; without ground, shores, roads and lava 1.31 and 1.55 ms less;
+without the large things 0.17 and 0.16 ms less; without the smoke 0.04 and 0.11 ms less. Hiding the ground leaves the picture empty there, so the first difference is the cost
+against nothing at all and not against another floor's ground. The stairs take about 0.18 s longer: models 71 to 77 ms, shores and placing 87 to 94 ms, the plan 10 to 14 ms.
+
+**IN SHADE:** measured on one picture of one hound that stood half in the furnace's shade: the ground there 28, the hound 34, its shaded flank 30, its embers above 80. It is told
+apart by its embers and lit edges, not by its shaded side.
+
+**NOT MEASURED:** any of this in the packaged game. No genre research was done for it.
+
+---
+
+## 2026-12-25 — Demonic's lava islands as a floor, in grey: seven to nine islands in a sea of lava, joined by roads
+
+**SAID FIRST.** Nobody has played it, and it has no look yet: every piece is a grey block. No ordinary dungeon uses it. It is the first step; the
+look, the light and the heat of the lava come after it.
+
+**WHERE IT COMES FROM.** The project owner, 2026-12-25, on three pictures (the shore, the yard and the view into the distance): "Yes, build it". A fourth
+picture, a fallen statue in chains, was not shown to the owner and is not decided. What the owner had asked of dungeons before: "I want dungeons to feel like actual
+environments and spaces you'd discover in some high fantasy world", and "miniature worlds the cataclysm is spawning as forward operating bases". The rules
+below are the coordinating session's of the same day; the numbers it gave as starting values are measured here.
+
+**THE CONSOLE LINE `Cataclysm.LavaIslands [tier] [seed] yes`** walks a dungeon of Demonic whose every floor is islands, with its own creatures and loot. It
+throws away the run in progress, as `Cataclysm.VoidTown` and `Cataclysm.WarField` do. The dungeon carries the place as theirs do
+(`FCataclysmDungeon::Place`), so no save version was raised.
+
+**A DUNGEON IS LAND THE CATACLYSM HAS ALREADY TAKEN**, entered where the player's own road ends. That road, burnt houses, a well and a cart stand on the
+first island of a dungeon's first three floors: at most three houses, then two, then one, then nothing of it, and one at least while there are any.
+
+**THE PLAN.**
+- **LAVA IS IN SIGHT FROM THREE PLACES IN FOUR:** within 8 m, which is what the camera shows to each side of the player. The first plan of this day had eight islands of about
+  44 m on an even grid; on one of those the player in the middle saw no lava, and the floors were alike. The owner's word for older dungeons was "very... samey".
+- **Seven to nine islands, long, bent and with bays**, 16 to 64 m from end to end and about 24 m across. The large ones have a pool of lava within, of four to eleven cells, with
+  ground two cells wide or more round it. Six were allowed too; none of the outlines has so few, because they would not hold the 850 cells a floor has.
+- **They differ in size:** on every floor the largest has two and a half times the ground of the smallest or more. A small one holds one group.
+- **No grid:** of three islands that follow each other by roads, the middles never lie nearer than 12 m to one line.
+- **Roads of iron or stone** join them, 8 or 12 m wide and 12 to 32 m long, straight. There is always at least one ring, so more than one way.
+- **A road is for walking and an island for fighting.** Three creatures were allowed on a road at the start; none stands on one, which is simpler and keeps every
+  group together. Every island has a free circle of 12 m, groups stand there first, and a place without one holds four creatures at most: the town's rule.
+- **Two or three short cuts:** two shores 8 or 12 m apart that no road joins, where a leap or a blink saves at least 80 m of walking.
+- **Four outlines:** a line that goes from side to side with three or four islands beside it; a ring round the yard with one or two small islands outside it; a star round the
+  yard; two rows that bend round one side, with two roads across. Two floors in a row never have the same.
+- **The yard**, on one island of every floor and never the first: the furnace, one or two cages, the anvil and spikes. The rows of spikes stand wherever there is room
+  for them, so a yard may have fewer than two.
+- 850 to 1,050 cells to walk on. Over 4,000 floors, made by the plan's code built by itself outside the engine: 850 to 955, middle 875 to 883.
+- **The walk to the stairs is 200 to 320 m, middle 272**, counted in cells and not across corners.
+- **No floor is longer than 300 m from corner to corner**, the town's rule: three floor modifiers need a creature that sees across a whole floor.
+- A floor with a boss keeps its last island for the boss. **Its room is that island and the roads that reach into the box round it,** and no ground of another
+  island (`FCataclysmFloorPlan::IsInBossRoom`). An island is bent, so the box round it takes in a corner of a neighbour on 1,113 of 4,000 floors, by up to 47
+  cells, counted outside the engine. Until this was corrected the boss noticed a player who stood there, across the lava. Its test has run and passed in the
+  engine.
+
+**NOTHING HIGH STANDS BEFORE GROUND ONE WALKS ON.** The camera looks along one direction and never turns. Furnace, cages, houses and crags stand at an island's
+upper shore, or have a row of low rubble behind them.
+
+**NOTHING WILL GLOW ON GROUND ONE CAN WALK ON:** the lava's light stays past the edge, in the furnace's mouth and under the gaps of the iron roads. Now nothing glows.
+
+**THE EDGE IS THE TOWN'S AND THE FIELD'S** (the two entries of 2026-12-23): the lava stops walks, dashes, pushes and pulls; leaps, blinks and shots cross it;
+nobody falls in and nobody is burnt; what is dropped, called or set down lies on the nearest ground. All of it is `ACataclysmOpenGround`; nothing was written twice.
+**The modifiers left out in the town are left out here:** the five that need halls, Siege Lines among them, are never drawn for such a dungeon.
+
+**NOT DECIDED HERE:** when ordinary Demonic dungeons use it. About every third dungeon is to stay a walled building. The Quest dungeon, the last boss's arena and
+its rifts keep their halls. Houses and cages do not break ([#182](https://github.com/sdubois777/Cataclysm/issues/182)).
+
+**NOT MEASURED WHEN THIS WAS WRITTEN:** what a floor costs in frame time and on the stairs. No genre research was done for the numbers.
 
 ---
 

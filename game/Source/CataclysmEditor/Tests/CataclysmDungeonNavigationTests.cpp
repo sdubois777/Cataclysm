@@ -3387,7 +3387,7 @@ namespace CataclysmTownNavTest
 	};
 
 	/** The breaks of a floor with an open edge, each cell on either side with walked ground beside it too: two or three cells
-	 *  of depth in a town, one cell in a War field, whose trenches are one cell wide. */
+	 *  of depth in a town and between islands, one cell in a War field, whose trenches are one cell wide. */
 	TArray<FBreak> BreaksOf(const FCataclysmFloorPlan& Plan)
 	{
 		TArray<FBreak> Found;
@@ -3593,6 +3593,18 @@ bool FCataclysmTownChaseRoundTest::RunTest(const FString& Parameters)
 	CataclysmTownNavTest::TheyComeRound(*this, ECataclysmFloorLayout::VoidTown,
 										{ACataclysmImpCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass(),
 										 ACataclysmVoidlingCharacter::StaticClass()});
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIslandsChaseRoundTest,
+	"Cataclysm.LavaIslands.CreaturesWalkRoundTheLavaToThePlayer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** An Imp and a Brute on islands: everything `TheyComeRound` asks. */
+bool FCataclysmIslandsChaseRoundTest::RunTest(const FString& Parameters)
+{
+	CataclysmTownNavTest::TheyComeRound(*this, ECataclysmFloorLayout::LavaIslands,
+										{ACataclysmImpCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass()});
 	return true;
 }
 

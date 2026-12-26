@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBurningFloor.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
@@ -14,6 +15,7 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -488,6 +490,13 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	const TArray<FString> Any = FCataclysmSkillVisuals::FilesForAnyWeapon();
 	TestTrue(TEXT("whatever the weapon, the dagger's own model"),
 			 Any.Contains(TEXT("/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger.SM_Dagger")));
+	// IN A GAME THAT DRAWS, a file nobody asked for ahead is not there for the first ground that asks for it, and that ground asks once.
+	for (const TCHAR* const Ground : {ACataclysmBurningFloor::Model, ACataclysmBurningFloor::FlameMaterial, ACataclysmBurningFloor::SootMaterial,
+									  ACataclysmTelegraphMarker::HazardMaterialPath, ACataclysmTelegraphMarker::HazardFloorMaterialPath})
+	{
+		TestTrue(*FString::Printf(TEXT("and what the first ground that hurts is drawn with: %s"), Ground), Any.Contains(Ground));
+		TestTrue(*FString::Printf(TEXT("which is there: %s"), Ground), FSoftObjectPath(Ground).TryLoad() != nullptr);
+	}
 	for (const FString& File : Any)
 	{
 		// The tables are ours, so a wrong name among them is a fault wherever this runs.
