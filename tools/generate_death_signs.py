@@ -1183,13 +1183,14 @@ Cover = 0;
     float Feathers = 0.5 * Fine + 0.35 * Grain + 0.3 * (1 - abs(2 * B - 1.2)), Rime, Crack;
     if (Kind > 0.5)
     {
-        // THE STONE CRACKS FIRST, thin and jagged, a hair of a branch at some corners; frost only along the crack's edges and broken up.
+        // THE STONE CRACKS FIRST, thin and jagged, a hair of a branch at some corners; along both its sides frost, 10 to 15 cm wide (a sixth to a quarter of half the width) and broken up.
         float x = q.x / Narrow, Saw = abs(frac(x * 0.31 + Own * 0.23) * 2 - 1) - 0.5, Small = abs(frac(x * 0.83 + Own * 0.41) * 2 - 1) - 0.5;
         float Line = 0.62 * Saw + 0.26 * Small + (B - 0.62) * 0.35 + (Grain - 0.62) * 0.05, Off = abs(q.y - Line), From = frac(x * 0.62 + Own * 0.17);
         float There = (q.x * 0.5 + 0.5 < Opens * 1.02 ? 1 : 0) * smoothstep(1.0, 0.93, abs(q.x)), Half = 0.045 * (0.45 + 0.9 * A);
         float Branch = From > 0.62 ? 1 : abs(Off - 0.55 * From);
         Crack = max(1 - smoothstep(0.6 * Half, Half, Off), 0.8 * (1 - smoothstep(0.012, 0.024, Branch))) * There;
-        Rime = smoothstep(0.62, 0.86, Feathers - 0.42 * saturate((Off - Half) / (0.10 + 0.12 * A))) * smoothstep(0.24, 0.12, Off) * There;
+        float Wide = 0.17 + 0.09 * saturate((A - 0.45) * 3), Beside = saturate((Off - Half) / Wide);
+        Rime = smoothstep(0.50, 0.70, Feathers - 0.20 * Beside) * smoothstep(1.0, 0.80, Beside + (Grain - 0.62) * 0.5) * smoothstep(0.47, 0.56, 0.5 * A + 0.5 * B) * There;
     }
     else
     {
@@ -1210,9 +1211,10 @@ Cover = 0;
     Crack *= Stays;
     Highs[Step] = 2.2 * saturate(Rime) * (0.4 + Fine) - 2.5 * Crack;
     // DIRTY AND THIN: no black beside it but the crack itself.
-    Skins = lerp(float3(0.170, 0.180, 0.182) * (0.55 + 0.6 * Grain), float3(0.006, 0.006, 0.006), saturate(Crack * 1.3));
+    // A SEAM'S FROST IS AS LIGHT AS THE FROST AT THE ENEMIES' FEET (`BODY`).
+    Skins = lerp((Kind > 0.5 ? float3(0.42, 0.44, 0.44) : float3(0.27, 0.285, 0.288)) * (0.55 + 0.6 * Grain), float3(0.006, 0.006, 0.006), saturate(Crack * 1.3));
     Rough = lerp(0.85, 0.6, saturate(Rime));
-    Cover = saturate(max(0.62 * Rime, Crack));
+    Cover = saturate(max(0.88 * Rime, Crack));
 }
 Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), Ax = cross(Py, Nn), Bx = cross(Nn, Px);
