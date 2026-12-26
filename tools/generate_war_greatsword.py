@@ -78,7 +78,7 @@ def broad_arc(reach: float, half: float, run: float, deep: float, count: int, lo
         since = f"(Particles.Age - {share} * {run})"
         # WHOLE FOR THE FIRST HALF of its time and then quickly gone.
         return effects.sweep(at, half, run, stays, wide, colour, count) | {
-            "material": STEEL, "tall": (long, long), "alpha": f"({since} < 0.0 ? 0.0 : 1.0) * {strong} * saturate(2.0 * (1.0 - {since} / {stays}))"} | more
+            "material": STEEL, "tall": (long, long), "alpha": f"({since} < 0.0 ? 0.0 : 1.0) * {strong} * saturate(2.0 * (1.0 - {since} / {stays})) * (1.0 - 0.1 * {{age}})"} | more
 
     streaks = {f"Streak{n}": band(reach - deep * at, wide, f"{war.IRON} * {bright}", stays, 0.9)
                for n, (at, wide, bright, stays) in enumerate(((0.21, 5.0, 0.80, 0.17), (0.46, 7.0, 0.62, 0.15), (0.74, 4.0, 0.70, 0.13)), 1)}
@@ -126,7 +126,10 @@ SYSTEMS = {
         f"Beat{n}": drops(count, f"{OUT} * rand(4.0)", f"{OUT} * ({12 + 14 * n}.0 + rand(58.0)) + float3(0.0, 0.0, {up}.0 + rand({up * 0.7:.0f}.0))", wide=(7, 15), tall=(26, 62), life=(0.42, 0.72),
                           falls=-880, after=late)
         for n, (count, up, late) in enumerate(((26, 250, 0.0), (17, 170, 0.15), (10, 95, 0.31)))
-    } | {"Mist": {"material": "MI_FX_Dust", "burst": 5, "life": (0.16, 0.3), "wide": (26, 48), "tall": (24, 44), "at": f"{OUT} * 5.0 + float3(0.0, 0.0, 8.0)",
+    } | {
+        # THE STEEL AS IT GOES THROUGH, for three frames.
+        "Steel": glint("float3(0.0, 0.0, 5.0)", 70.0),
+        "Mist": {"material": "MI_FX_Dust", "burst": 5, "life": (0.16, 0.3), "wide": (26, 48), "tall": (24, 44), "at": f"{OUT} * 5.0 + float3(0.0, 0.0, 8.0)",
                   "speed": f"{OUT} * 40.0 + float3(0.0, 0.0, 90.0 + rand(80.0))", "drag": 2.0, "tilt": 180, "colour": f"{war.BLOOD} * 1.2", "alpha": "0.7 * (1.0 - {age})",
                   "grow": f"0.5 + 0.8 * {EASE}", "behind": True}},
     # WARLORD'S DECREE, THE SECOND BEFORE THE BLOW: a thin line of dust where the point went over the floor behind the crouched body. IT HANGS NEAR THE POINT, which
