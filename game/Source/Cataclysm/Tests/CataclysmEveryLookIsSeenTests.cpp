@@ -390,7 +390,8 @@ namespace CataclysmEveryLookIsSeenTest
 		}
 		if (Stat)
 		{
-			Scene.Stage.Wears({{Stat, Value}});
+			const TArray<TPair<const TCHAR*, float>> Worn = {TPair<const TCHAR*, float>(Stat, Value)};
+			Scene.Stage.Wears(Worn);
 		}
 		bool bUsed = false;
 		if (bBasic)

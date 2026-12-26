@@ -332,7 +332,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		// AND IT CRUMBLES WHERE IT STOOD, however it ends. ASKED FOR IN THE NAME OF WHO CALLED IT, because it is gone by then.
 		if (const ACataclysmMinion* Stands = Cast<ACataclysmMinion>(&Scene.User))
 		{
-			Scene.Shown.AtTheEnd([Whose = TWeakObjectPtr<const AActor>(Stands->Summoner), Row = Scene.SkillRow, At = Stands->GetActorLocation()]
+			Scene.Shown.AtTheEnd([Whose = TWeakObjectPtr<const AActor>(Stands->Summoner.Get()), Row = Scene.SkillRow, At = Stands->GetActorLocation()]
 			{
 				if (Whose.IsValid())
 				{

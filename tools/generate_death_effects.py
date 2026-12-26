@@ -987,8 +987,8 @@ SYSTEMS |= {
     "NS_Death_Reap": {
         "Edge": edge(684.0, 1.0472, 0.17, 0.12, 13.0, f"{COLD} * 1.2", 64, lift=-52.0),
         # EACH PIECE FOR 0.18 SECONDS from when the blade passes it, as wide as the blade.
-        "Trail": {"material": DUSTY, "life": (0.35, 0.36), "wide": (24, 36), "tall": (66, 100), "along": True, "size": THICK, "colour": TRAIL, "grow": "1.0"}
-                 | swath(110, 1.0472, 0.17, 630.0, 696.0, "38.0", "WAY * 40.0", alpha=f"0.9 * saturate(1.0 - (Particles.Age - frac({NUMBER} * 0.618034) * 0.17) / 0.18)"),
+        "Trail": {"material": DUSTY, "life": (0.35, 0.36), "wide": (24, 36), "tall": (66, 100), "along": True, "size": THICK, "colour": TRAIL, "grow": "1.0 - 0.1 * {age}"}
+                 | swath(110, 1.0472, 0.17, 630.0, 696.0, "38.0", "WAY * 40.0", alpha=f"0.9 * saturate(1.0 - (Particles.Age - frac({NUMBER} * 0.618034) * 0.17) / 0.18) * (1.0 - 0.1 * {{age}})"),
         "Mown": dust(70, (0.45, 0.85), (60, 104), "float3(0.0, 0.0, 0.0)", "float3(0.0, 0.0, 0.0)", "0.6 * (1.0 - {age})", drag=2.4, falls=-120, size=THICK)
                 | swath(70, 1.0472, 0.17, 170.0, 690.0, "14.0", "WAY * (150.0 + rand(120.0)) + float3(0.0, 0.0, 40.0 + rand(40.0))", alpha="0.6 * (1.0 - {age})"),
         "Chaff": earth(64, (0.45, 0.8), "float3(0.0, 0.0, 0.0)", "float3(0.0, 0.0, 0.0)", size=THICK, wide=(3, 6), tall=(12, 26), colour="lerp(float3(0.060, 0.055, 0.040), float3(0.230, 0.215, 0.165), rand(1.0))")
@@ -1012,7 +1012,7 @@ SYSTEMS |= {
                    "falls": -540, "follows": True, "tilt": 180, "spin": 300, "size": THICK, "colour": BONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
         # AND LIES THERE HALF A SECOND, a thin pale line with gaps in it.
         "Lies": {"material": DUSTY, "burst": 13, "after": 0.5, "life": (0.6, 0.75), "wide": (7, 15), "tall": (26, 52), "at": f"float3({ALONG} * 200.0, (rand(2.0) - 1.0) * 5.0, 1.4)", "speed": "float3(4.0, 0.0, 0.0)",
-                 "follows": True, "floor": True, "along": True, "size": THICK, "colour": f"{DUST} * 1.9 + 0.09", "alpha": "0.9 * min(1.0, {age} * 6.0) * (1.0 - {age} * {age} * {age})", "grow": "1.0"},
+                 "follows": True, "floor": True, "along": True, "size": THICK, "colour": f"{DUST} * 1.9 + 0.09", "alpha": "0.9 * min(1.0, {age} * 6.0) * (1.0 - {age} * {age} * {age})", "grow": "1.0 - 0.1 * {age}"},
     },
     # DUST RUNS OFF A SPEAR that stands in the floor, for as long as it does. For a body 180 cm high.
     "NS_Death_Runs_Off": {
