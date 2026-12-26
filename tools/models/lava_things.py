@@ -1,13 +1,13 @@
 """The large things of the lava islands as models for the game: furnace, cages, anvil, spikes, the horns that hold the roads' chains, and what the
-fire has left: houses, well, cart, trees, crags and heaps of stone.
+fire has left: houses, well, cart, trees, crags and heaps of broken lava.
 
-    blender --background --factory-startup --python tools/models/lava_things.py -- <folder>
+    blender --background --factory-startup --python tools/models/lava_things.py -- <folder> [only these]
     python tools/models/lava_things.py            # only the numbers of each thing, no Blender
 
 Centimetres, up is up, 0 is the ground, the middle of the ground it covers in the origin. THE GAME'S CAMERA ALWAYS LOOKS ALONG +X, so a thing's front is
 -X, and faces that only its back would show are left out. What is made for a place before walked ground stands no higher than 85 cm (`LOW`).
 
-A thing is made of up to six looks, one `Piece` for each: iron, stone (black, what the demons have cut), wall (the land's own field stone), rock (the
+A thing is made of up to seven looks, one `Piece` for each: iron, stone (black, what the demons have cut), wall (the land's own field stone), rock (the
 islands'), wood (burnt) and fire. Every corner holds a colour as in `lava_road.py`: red how bright, green how much light reaches it, blue how much ash
 lies on it; on fire, red is how hot it is. FIRE IS ONLY INSIDE THE FURNACE'S MOUTH.
 """
@@ -24,7 +24,7 @@ from lava_road import IRON_CM, STONE_CM, Piece, chain, oblong, rivets, stone, tu
 
 LOW = 85.0
 WOOD_CM = 200.0
-LOOKS = {"iron": IRON_CM, "stone": STONE_CM, "wall": STONE_CM, "rock": STONE_CM, "wood": WOOD_CM, "fire": 100.0}
+LOOKS = {"iron": IRON_CM, "stone": STONE_CM, "wall": STONE_CM, "rock": STONE_CM, "clinker": STONE_CM, "wood": WOOD_CM, "fire": 100.0}
 
 
 class Thing(dict):
@@ -652,17 +652,59 @@ def crag(seed, deep=330.0, wide=330.0, most=400.0):
     return thing
 
 
-def heap(seed, deep=330.0, wide=330.0):
-    """Fallen rock, no higher than 65 cm: what stands before walked ground in place of a crag."""
+def clinker(seed, deep=430.0, wide=430.0, most=80.0, many=205, peak=0.0):
+    """BROKEN LAVA, after photographs: sharp blocks of 10 to 60 cm at every angle, black between them, no flat top and no ball. It runs out in single blocks at its edge.
+    `peak` raises its middle by so much. Its colour's third part says which faces are rusty: no ash lies on it.
+    """
     thing = Thing(seed)
-    rng = thing.rng
-    n = 46
-    size = np.clip(13 * (rng.random(n) + 0.015) ** -0.5, 13, 62)
-    size[:3] = rng.uniform(56, 74, 3)
-    far = np.sqrt(rng.random(n))
-    a = rng.uniform(0, 6.28, n)
-    x, y = far * np.cos(a) * (deep / 2 - size * 0.8), far * np.sin(a) * (wide / 2 - size * 0.8)
-    rocks(thing["rock"], np.c_[x, y, np.minimum(size * 0.22 + 14 * (1 - far) * rng.random(n), 62 - 0.72 * size)], size, 0.72, 0.46, 0.75, (24.0, 58.0))
+    rng, own = thing.rng, thing["clinker"]
+    a, b = rng.uniform(0, 6.28, 2)
+
+    def under(x, y):
+        """How high the pile is there, blocks aside."""
+        far = np.hypot(x / deep, y / wide) * 2
+        turn = np.arctan2(y / wide, x / deep)
+        far = far / (0.90 + 0.10 * np.sin(3 * turn + a) + 0.06 * np.sin(5 * turn + b))
+        return np.clip(1 - far, 0, 1) ** 0.85 * peak * (1 + 0.16 * np.sin(x / 55 + a) * np.sin(y / 47 + b)) + 14 * np.clip(1.6 * (1 - far), 0, 1)
+
+    # WHAT IS SEEN BETWEEN THE BLOCKS: black ground.
+    rings, round_ = 5 if peak else 3, 12
+    turn = np.arange(round_) * 2 * np.pi / round_
+    x, y = np.zeros(1), np.zeros(1)
+    for k in range(1, rings + 1):
+        x, y = np.append(x, np.cos(turn) * deep * 0.46 * k / rings), np.append(y, np.sin(turn) * wide * 0.46 * k / rings)
+    base = own.ring(np.c_[x, y, under(x, y) - 7], (0, 0, 1), np.c_[x, y], (0.30, 0.10, 0.0))
+    for k in range(round_):
+        own.faces.append((base, base + 1 + k, base + 1 + (k + 1) % round_))
+        for r in range(rings - 1):
+            i, j = base + 1 + r * round_, base + 1 + (r + 1) * round_
+            own.faces += [(i + k, j + k, j + (k + 1) % round_), (i + k, j + (k + 1) % round_, i + (k + 1) % round_)]
+    corners = np.array([(i, j, k) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], float)
+    sides = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    size = np.clip(6.5 * (rng.random(many) + 0.02) ** -0.52, 6.5, 34)
+    size[: max(3, many // 28)] = rng.uniform(26, 36, max(3, many // 28))
+    for r in size:
+        far, way = np.sqrt(rng.random()) * (1 - 0.8 * r / min(deep, wide)), rng.uniform(0, 6.28)
+        px, py = far * np.cos(way) * deep / 2, far * np.sin(way) * wide / 2
+        # A WEDGE OR A SHARD, never a cube: every corner moved, one end drawn together.
+        shape = corners * (1.0, rng.uniform(0.55, 0.95), rng.uniform(0.35, 0.80))
+        shape[corners[:, 0] > 0] *= (1.0, rng.uniform(0.25, 0.9), rng.uniform(0.25, 0.9))
+        shape = turned(shape + rng.uniform(-0.24, 0.24, (8, 3)), (rng.normal(0, 0.62), rng.normal(0, 0.62), rng.uniform(0, 6.28))) * r
+        middle = np.array((px, py, under(px, py) + rng.uniform(-0.25, 0.50) * r))
+        middle[2] = min(middle[2], most + peak - shape[:, 2].max())
+        tone, rust, shift = rng.uniform(0.34, 0.66), rng.random() < 0.15, rng.uniform(0, own.picture, 2)
+        for side in sides:
+            for f in ((side[0], side[1], side[2]), (side[0], side[2], side[3])):
+                p = shape[list(f)]
+                out = np.cross(p[1] - p[0], p[2] - p[0])
+                if np.dot(out, p.mean(0)) < 0:
+                    p, out = p[::-1], -out
+                if p[:, 2].max() + middle[2] < 1 or np.linalg.norm(out) < 1e-3:
+                    continue
+                q = p + middle
+                light = np.clip(0.10 + (q[:, 2] - under(q[:, 0], q[:, 1]) + 5) / 26, 0.08, 1)
+                first = own.ring(q, out, np.delete(q, int(np.argmax(np.abs(out))), 1) + shift, np.c_[np.full(3, tone), light, np.full(3, float(rust and out[2] > -0.2 * np.linalg.norm(out)))])
+                own.faces.append((first, first + 1, first + 2))
     return thing
 
 
@@ -671,7 +713,8 @@ THINGS = {
     "cage_low": (lambda s: cage(s, broken=True), 3014), "anvil": (anvil, 3021), "spikes_1": (spikes, 3031), "spikes_2": (spikes, 3032),
     "horn_1": (road_horn, 3041), "horn_2": (lambda s: road_horn(s, -1.0), 3042), "house_1": (house, 3051), "house_2": (lambda s: house(s, 700, 1100, 235), 3052),
     "house_low": (lambda s: house(s, low=True), 3053), "well": (well, 3061), "cart": (cart, 3071), "tree_1": (tree, 3081), "tree_2": (lambda s: tree(s, 330, 17), 3082),
-    "crag_1": (crag, 3091), "crag_2": (lambda s: crag(s, 330, 330, 300), 3092), "crag_3": (lambda s: crag(s, 330, 700, 400), 3093), "heap_1": (heap, 3101), "heap_2": (lambda s: heap(s, 330, 700), 3102),
+    "crag_1": (crag, 3091), "crag_2": (lambda s: crag(s, 330, 330, 300), 3092), "crag_3": (lambda s: crag(s, 330, 700, 400), 3093), "heap_1": (lambda s: clinker(s, 340, 340, 64, 165), 3101), "heap_2": (lambda s: clinker(s, 340, 710, 64, 225), 3102),
+    "heap_3": (clinker, 3103), "heap_4": (clinker, 3104), "heap_5": (lambda s: clinker(s, 520, 520, 70, 225, 175), 3105),
 }
 #: At most so many triangles: what stands more often than four times, up to four times, and the furnace.
 MOST = {"furnace": 15000, "house_1": 8000, "house_2": 8000, "house_low": 8000, "well": 8000, "cart": 8000, "crag_3": 8000}
@@ -706,11 +749,11 @@ def mesh_of(name, thing):
     return mesh
 
 
-def export(folder):
+def export(folder, only=()):
     import bpy
 
     folder.mkdir(parents=True, exist_ok=True)
-    for name, (make, seed) in THINGS.items():
+    for name, (make, seed) in ((n, t) for n, t in THINGS.items() if not only or n in only):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.scene.unit_settings.scale_length = 0.01
         thing = make(seed)
@@ -737,6 +780,7 @@ def numbers():
 
 if __name__ == "__main__":
     if "--" in sys.argv:
-        export(pathlib.Path(sys.argv[sys.argv.index("--") + 1]))
+        folder, *only = sys.argv[sys.argv.index("--") + 1 :]
+        export(pathlib.Path(folder), only)
     else:
         numbers()

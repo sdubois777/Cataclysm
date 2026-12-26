@@ -30,6 +30,14 @@ namespace CataclysmIslandGround
 	constexpr double HornOutCm = 32.0;
 	constexpr double HornFromTheCornerCm = 70.0;
 
+	/** The old stone road is left only so near where the player comes in. Elsewhere the lava has covered it. */
+	constexpr double OldRoadCm = 1500.0;
+
+	/** The broken lava's models: a short and a long one for what is solid, two for the land, and a hill. */
+	constexpr int32 LandHeap = 2;
+	constexpr int32 HillHeap = 4;
+	constexpr int32 HeapForms = 5;
+
 	/** WHICH WAY A SIDE'S PIECE IS TURNED: its models have their outer side at -Y, and then run on toward +X. */
 	double TurnedOut(const FIntPoint& Out)
 	{
@@ -92,7 +100,7 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{1, 1, true, 0.30f},	 // Cart
 		{2, 1, true, 0.10f},	 // Tree
 		{3, 1, true, 0.12f},	 // Crag
-		{2, 1, true, 0.15f},	 // Heap
+		{HeapForms, 1, true, 0.06f},	 // Heap
 		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
 		{1, 1, false, 0.05f},	 // Smoke: a sheet, which is a box of no thickness
 		{1, 1, true, 0.12f},	 // Statue
@@ -223,10 +231,11 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::Plate:
 	case ECataclysmIslandPiece::Rail:
 	case ECataclysmIslandPiece::Pile: return Look(TEXT("M_Lava_Iron"));
-	case ECataclysmIslandPiece::Cobble: return BrokenRock(0.40f, 1.0f, 0.0f);
+	case ECataclysmIslandPiece::Cobble: return BrokenRock(0.27f, 1.0f, 0.0f);
 	case ECataclysmIslandPiece::RoadStone:
 	case ECataclysmIslandPiece::RoadShard: return BrokenRock(0.24f, 1.0f, 0.0f);
-	case ECataclysmIslandPiece::Clod: return BrokenRock(0.30f, 0.35f, 0.0f);
+	case ECataclysmIslandPiece::Clod: return BrokenRock(0.10f, 0.35f, 0.0f);
+	case ECataclysmIslandPiece::Heap: return AtTheLava(TEXT("MI_Lava_Clinker"));
 	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
 	case ECataclysmIslandPiece::Smoke: return Look(TEXT("M_Lava_Smoke"));
 	// THE LARGE THINGS wear what they were imported with.
@@ -251,14 +260,17 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 	Made->RunRound(InTheLava);
 	InTheLava.Reset();
 	Runs = Made->Picture();
+	Lands = Made->Lands(OldRoad);
+	OldRoad.Reset();
 	const FVector From = GetActorLocation();
 	for (UMaterialInstanceDynamic* Look : Levelled)
 	{
-		if (Look && Runs)
+		if (Look && Runs && Lands)
 		{
 			// THE MIDDLE OF THE PICTURE'S FIRST POINT is the first place of the grid.
 			const double Half = 0.5 * FCataclysmIslandTerrain::StepCm;
 			Look->SetTextureParameterValue(TEXT("Runs"), Runs);
+			Look->SetTextureParameterValue(TEXT("Lands"), Lands);
 			Look->SetScalarParameterValue(TEXT("FromX"), static_cast<float>(From.X + Made->Corner.X - Half));
 			Look->SetScalarParameterValue(TEXT("FromY"), static_cast<float>(From.Y + Made->Corner.Y - Half));
 			Look->SetScalarParameterValue(TEXT("SpanX"), static_cast<float>(Made->Wide * FCataclysmIslandTerrain::StepCm));
@@ -385,8 +397,12 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	const auto IsIron = [&](const FIntPoint& At) { return KindAt(At) == ECataclysmIslandCell::Road && Iron.Contains(At); };
 
 	// THE GROUND, THE ROADS AND THEIR EDGES.
-	TArray<FIntPoint> Rock;
+	TArray<FIntPoint> Walked;
 	TArray<FVector2D> Piles;
+	OldRoad.Reset();
+	const FVector In = FromTheMiddle(Plan, Plan.Entrance.X + 0.5, Plan.Entrance.Y + 0.5);
+	const auto IsOldRoad = [&](const FIntPoint& At)
+	{ return KindAt(At) == ECataclysmIslandCell::Cobble && FVector::Dist2D(FromTheMiddle(Plan, At.X + 0.5, At.Y + 0.5), In) < OldRoadCm; };
 	for (int32 Index = 0; Index < Islands.Cells.Num(); ++Index)
 	{
 		const FIntPoint Here = Plan.CellAt(Index);
@@ -439,15 +455,17 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 			continue;
 		}
 		Put(EPiece::Ground, Middle + Up(-SlabCm * 0.5), FVector(Cell, Cell, SlabCm));
-		if (Kind == ECataclysmIslandCell::Rock)
+		if (Kind == ECataclysmIslandCell::Rock || Kind == ECataclysmIslandCell::Cobble)
 		{
-			Rock.Add(Here);
+			Walked.Add(Here);
 		}
-		else if (Kind == ECataclysmIslandCell::Cobble)
+		if (IsOldRoad(Here))
 		{
+			OldRoad.Add(FVector2D(Middle));
 			// ITS ROWS LIE ACROSS X and fit from cell to cell as they are or turned half round. They thin out to its sides and at
-			// its end, and single stones lie on the ground beyond.
-			const auto IsOld = [&](int32 X, int32 Y) { return IsAt(Here + FIntPoint(X, Y), ECataclysmIslandCell::Cobble); };
+			// its end. EACH PART HAS SUNK a little into the ash.
+			const auto IsOld = [&](int32 X, int32 Y) { return IsOldRoad(Here + FIntPoint(X, Y)); };
+			const FVector Sunk = Middle - Up(Stream.FRandRange(1.5f, 4.0f));
 			const auto Lay = [&](int32 First, int32 Many, const FVector& At, double Turned)
 			{
 				Places.PutForm(static_cast<int32>(EPiece::Cobble), First + Stream.RandRange(0, Many - 1), At, Whole, FPlaces::Yaw(Turned));
@@ -456,22 +474,15 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 			const bool bRight = IsOld(0, 1);
 			if (!IsOld(1, 0))
 			{
-				Lay(Ends, EndCobbles, Middle, 0.0);
+				Lay(Ends, EndCobbles, Sunk, 0.0);
 			}
 			else if (bRight != IsOld(0, -1))
 			{
-				Lay(WholeCobbles, SideCobbles, Middle, TurnedOut(FIntPoint(0, bRight ? -1 : 1)));
+				Lay(WholeCobbles, SideCobbles, Sunk, TurnedOut(FIntPoint(0, bRight ? -1 : 1)));
 			}
 			else
 			{
-				Lay(0, WholeCobbles, Middle, Stream.FRand() < 0.5f ? 0.0 : 180.0);
-			}
-			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
-			{
-				if (IsAt(Here + Step, ECataclysmIslandCell::Rock))
-				{
-					Lay(Ends + EndCobbles, StrayCobbles, Middle + FVector(Step.X, Step.Y, 0.0) * Cell, TurnedOut(Step));
-				}
+				Lay(0, WholeCobbles, Sunk, Stream.FRand() < 0.5f ? 0.0 : 180.0);
 			}
 		}
 	}
@@ -565,17 +576,6 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		Model(EPiece::Horn, Horn.bChainBack ? 1 : 0, Horn.Foot, Horn.YawDegrees);
 	}
 
-	// CLODS on the ground.
-	constexpr int32 Clods = 700;
-	for (int32 Clod = 0; Clod < Clods && !Rock.IsEmpty(); ++Clod)
-	{
-		const FIntPoint At = Rock[Stream.RandRange(0, Rock.Num() - 1)];
-		const float Wide = 12.0f + 55.0f * FMath::Square(Stream.FRand());
-		Put(EPiece::Clod,
-			FromTheMiddle(Plan, At.X + Stream.FRandRange(0.15f, 0.85f), At.Y + Stream.FRandRange(0.15f, 0.85f)),
-			FVector(Wide, Wide, FMath::Min(Wide * 0.8f, MostOnWalkedGroundCm)), Stream.FRandRange(0.0f, 360.0f));
-	}
-
 	// THE LAVA, ONE PLATE UNDER EVERYTHING, and broken rock in it: thick along the shores, thin farther out.
 	const FVector Whole(Plan.Width * Cell + 2.0f * LavaMarginCm, Plan.Height * Cell + 2.0f * LavaMarginCm, 10.0f);
 	Put(EPiece::Lava, Up(-LavaBelowCm - 5.0), Whole);
@@ -624,7 +624,7 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		const FVector2D At = Land->PlaceOf(X, Y);
 		if (High > 6.0f)
 		{
-			const float Wide = 14.0f + 46.0f * FMath::Square(Stream.FRand());
+			const float Wide = 7.0f + 24.0f * FMath::Square(Stream.FRand());
 			Places.Put(static_cast<int32>(EPiece::Clod), FVector(At, Land->Height[Index] - 0.1 * Wide), FVector(Wide, Wide, 0.8f * Wide), FPlaces::Yaw(Stream.FRandRange(0.0f, 360.0f)));
 		}
 		else if (FMath::PerlinNoise2D(At / 900.0) > 0.0f && Stream.FRand() < 0.5f)
@@ -656,10 +656,60 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 			if (bDry)
 			{
 				const double Turned = (Step.X != 0 ? 0.0 : 90.0) + Stream.FRandRange(-14.0f, 14.0f);
-				Model(EPiece::Heap, 0, Side + FVector(Step.X, Step.Y, 0.0) * Stream.FRandRange(110.0f, 170.0f) - Up(4.0), Turned);
+				Model(EPiece::Heap, 0, Side + FVector(Step.X, Step.Y, 0.0) * Stream.FRandRange(140.0f, 185.0f) - Up(4.0), Turned);
 			}
 		}
 	}
+	// BROKEN LAVA covers what nobody walks on, except along the lava, whose own edge stays free. A HILL stands only where no walked ground lies near
+	// it or behind it, as the camera looks: that is along +X.
+	constexpr double HeapsApartCm = 390.0;
+	constexpr float HeapsWithinM = 13.0f;
+	constexpr float HillFromGroundM = 3.2f;
+	int32 Heaps = 0;
+	int32 Hills = 0;
+	for (double PlaceY = 0.5 * HeapsApartCm; PlaceY < Land->Deep * FCataclysmIslandTerrain::StepCm; PlaceY += HeapsApartCm)
+	{
+		for (double PlaceX = 0.5 * HeapsApartCm; PlaceX < Land->Wide * FCataclysmIslandTerrain::StepCm; PlaceX += HeapsApartCm)
+		{
+			const FVector2D At = Land->Corner + FVector2D(PlaceX + Stream.FRandRange(-110.0f, 110.0f), PlaceY + Stream.FRandRange(-110.0f, 110.0f));
+			const auto OutFrom = [&](const FVector2D& Where)
+			{
+				const FIntPoint Near = Land->NearestTo(Where);
+				return Land->FromGround[Land->IndexOf(Near.X, Near.Y)];
+			};
+			const FIntPoint Near = Land->NearestTo(At);
+			const float ToLava = Land->FromLava[Land->IndexOf(Near.X, Near.Y)];
+			const float Out = OutFrom(At);
+			if (Out < 1.9f || Out > HeapsWithinM || ToLava < 2.3f || (Out > 6.0f && Stream.FRand() < 0.45f))
+			{
+				continue;
+			}
+			const bool bHill = ToLava > 3.2f && Out > HillFromGroundM && OutFrom(At + FVector2D(250.0, 0.0)) > HillFromGroundM && OutFrom(At + FVector2D(500.0, 0.0)) > HillFromGroundM
+				&& Stream.FRand() < 0.5f;
+			const int32 Form = bHill ? HillHeap : Out < 2.3f || ToLava < 2.8f ? 0 : Stream.RandRange(LandHeap, HillHeap - 1);
+			const double Larger = bHill ? Stream.FRandRange(0.8f, 1.35f) : 1.0;
+			Places.PutForm(static_cast<int32>(EPiece::Heap), Form, FVector(At, Land->HeightAt(At) - 6.0), AsItIs * Larger, FPlaces::Yaw(Stream.FRandRange(0.0f, 360.0f)));
+			++Heaps;
+			Hills += bHill ? 1 : 0;
+		}
+	}
+	// BLACK CRUMBS on the ash, close to the lava only, in some places many and in others none.
+	constexpr int32 CrumbTries = 6000;
+	int32 Crumbs = 0;
+	for (int32 Try = 0; Try < CrumbTries && !Walked.IsEmpty(); ++Try)
+	{
+		const FIntPoint Cells = Walked[Stream.RandRange(0, Walked.Num() - 1)];
+		const FVector At = FromTheMiddle(Plan, Cells.X + Stream.FRand(), Cells.Y + Stream.FRand());
+		const FIntPoint Near = Land->NearestTo(FVector2D(At));
+		if (Land->FromLava[Land->IndexOf(Near.X, Near.Y)] > 3.0f || FMath::PerlinNoise2D(FVector2D(At) / 700.0) < 0.05f)
+		{
+			continue;
+		}
+		const float Wide = 4.0f + 10.0f * FMath::Square(Stream.FRand());
+		Put(EPiece::Clod, At, FVector(Wide, Wide, 0.8f * Wide), Stream.FRandRange(0.0f, 360.0f));
+		++Crumbs;
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d heaps of broken lava on the land, %d of them hills, and %d crumbs"), PlaceName(), Heaps, Hills, Crumbs);
 	// FARTHER OFF stand crags, dead trees and burnt walls, where nobody gets and where they hide nothing.
 	constexpr int32 FarTries = 900;
 	constexpr float FarFromGroundM = 14.0f;

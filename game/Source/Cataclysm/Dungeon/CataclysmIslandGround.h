@@ -185,7 +185,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Runs;
 
+	/** How far each place lies from the lava and from walked ground, for the ground's material. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Lands;
+
 	/** The land of the floor that is being made, and what lies in its lava. Kept from `Place` to `RaiseMore` only. */
 	mutable TSharedPtr<FCataclysmIslandTerrain> Land;
 	mutable TArray<FVector3f> InTheLava;
+	mutable TArray<FVector2D> OldRoad;
 };
