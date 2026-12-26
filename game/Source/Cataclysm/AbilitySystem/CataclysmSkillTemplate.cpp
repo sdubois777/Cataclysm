@@ -745,6 +745,8 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	// does not go mad: a judgement, because the sentence says the eye first and leaves only the madness off.
 	Place.bTearsSomethingOut = Moment == ECataclysmVisualMoment::Hit && Body && Body != Avatar()
 		&& FromWornRows(TEXT("madness_chance")) >= 100.0f;
+	// AND A HEAD, off one that was nearly dead when the blow struck it (Executioner's Arc).
+	Place.bTearsSomethingOut |= Moment == ECataclysmVisualMoment::Eaten && NearlyDeadBefore.Contains(Body);
 	// NOR DOES ONE A CLONE, A SHADOW OR A FIGURE MAKES: only the player's own movement tells which side the blade came from.
 	const ACataclysmCharacterBase* const Player = bFreeRepeatHasOrigin ? nullptr : Cast<ACataclysmCharacterBase>(Avatar());
 	if (const ACataclysmPlayerCharacter* const Wild = Moment == ECataclysmVisualMoment::Hit ? Cast<ACataclysmPlayerCharacter>(Player) : nullptr;
@@ -867,6 +869,20 @@ void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& Struck
 		const float Share = RadiusIsAnAreaWithoutItsTag() ? FCataclysmWarCloseLooks::OneBallsStrength : 1.0f;
 		FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, MakeArrayView(&Pin, 1),
 										   ECataclysmVisualMoment::Pinned, 0.0f, 0.0f, CastingDevice() != nullptr, bRepeatsTheUse, Share);
+	}
+}
+
+void UCataclysmSkillTemplate::NoteTheNearlyDead(TConstArrayView<AActor*> Struck)
+{
+	NearlyDeadBefore.Reset();
+	for (AActor* const One : Params.KillsBelowPercent > 0.0f ? Struck : TConstArrayView<AActor*>())
+	{
+		const UAbilitySystemComponent* const Its = IsValid(One) ? UCataclysmTargeting::AbilitySystemOf(One) : nullptr;
+		if (Its && Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+				< Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * Params.KillsBelowPercent * 0.01f)
+		{
+			NearlyDeadBefore.Add(One);
+		}
 	}
 }
 

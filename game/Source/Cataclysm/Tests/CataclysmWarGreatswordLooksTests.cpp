@@ -558,6 +558,9 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordHeadTest, "Cataclysm.WarGre
 		Place.At = Enemy->GetActorLocation();
 		Place.Body = Enemy;
 		FCataclysmWarGreatswordLooks::Look().Play(*Scene.Player, FName(ExecutionersArc), EMoment::Eaten, War, Place);
+		TestFalse(TEXT("**ONE THAT WAS NOT NEARLY DEAD KEEPS ITS HEAD**"), Body && Enemy->GetMesh()->IsBoneHiddenByName(Head));
+		Place.bTearsSomethingOut = true;
+		FCataclysmWarGreatswordLooks::Look().Play(*Scene.Player, FName(ExecutionersArc), EMoment::Eaten, War, Place);
 		if (Body)
 		{
 			TestEqual(bBoss ? TEXT("**A BOSS KEEPS ITS HEAD**") : TEXT("CONTROL: anybody else does not"), Enemy->GetMesh()->IsBoneHiddenByName(Head), !bBoss);

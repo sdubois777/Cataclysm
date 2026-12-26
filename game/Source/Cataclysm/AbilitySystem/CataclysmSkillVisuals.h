@@ -293,7 +293,7 @@ struct FCataclysmVisualPlace
 	bool bLaterBlow = false;
 	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
 	bool bByItself = false;
-	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). */
+	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). For `Eaten`: whether it was nearly dead before the blow. */
 	bool bTearsSomethingOut = false;
 	/** For the `Cast` of a strike, and for `Readies`: how long until its blow falls or its shot leaves. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */

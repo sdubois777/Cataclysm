@@ -3908,6 +3908,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	FCataclysmAreaStrike Sweeping(*this, bSweepsAnArea ? AreaFor(Apex, SweptCm) : TOptional<FCataclysmStruckArea>(),
 								  DamagePercent, MostTargets);
 	Sweeping.Sweeps(AimDirection(), ThisUseHitsAllWithinCm > 0.0f ? 360.0f : SweptDegrees);
+	NoteTheNearlyDead(StruckTogether);
 	if (DamagePercent >= 0.0f)
 	{
 		HitTargetsSharingWithAllies(Blows, DamagePercent, AlliesStruck);
@@ -9402,6 +9403,11 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// that disarms (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`); this covers any other free start.
 	if (bFreeRepeat)
 	{
+		if (Ground && bOwnLook)
+		{
+			// ITS SPLINTERS STAND ALL THE SAME, or nobody would see the ground.
+			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr);
+		}
 		return nullptr;
 	}
 

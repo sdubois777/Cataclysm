@@ -215,7 +215,11 @@ namespace CataclysmWarGreatswordLooksFile
 		}
 		else if (SkillRow == FName(Sentence) && Moment == EMoment::Eaten)
 		{
-			TakeTheHead(Place.Body);
+			// ONLY THE NEARLY DEAD LOSE THEIR HEADS, not everybody the blow kills.
+			if (Place.bTearsSomethingOut)
+			{
+				TakeTheHead(Place.Body);
+			}
 		}
 		else if (SkillRow == FName(Decree) && Moment == EMoment::Way)
 		{

@@ -1654,6 +1654,10 @@ public:
 	mutable double EatenAtSeconds = -1.0;
 	mutable TArray<TWeakObjectPtr<AActor>> EatenThen;
 
+	/** Keeps which of these stand below the share of health the skill kills at (`KillsBelowPercent`), ASKED BEFORE THE BLOW FALLS. For how a death by it looks. */
+	void NoteTheNearlyDead(TConstArrayView<AActor*> Struck);
+	TArray<TWeakObjectPtr<AActor>> NearlyDeadBefore;
+
 	/**
 	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
 	 * own look for it, or the one any strike of its damage type has. Nothing for a skill without effects of its own.
