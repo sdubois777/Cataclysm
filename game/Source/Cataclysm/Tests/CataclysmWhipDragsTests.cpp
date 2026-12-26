@@ -4,11 +4,16 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -16,6 +21,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -533,6 +539,112 @@ CATACLYSM_TEST(FCataclysmWhipTwoHandsTest, "Cataclysm.WhipDrags.OfTwoWhipsOnlyTh
 		Took += FPlatformTime::Seconds() - Began;
 	}
 	AddInfo(FString::Printf(TEXT("a whip that is dragged takes %.4f ms a picture"), Took * 1000.0 / 600.0));
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWhipDeathGripTest, "Cataclysm.WhipDrags.DeathGripLeavesTheLashInTheOtherHand")
+{
+	using namespace CataclysmWhipDragsTest;
+	using EMoment = ECataclysmVisualMoment;
+	FRig Rig(*this, 1);
+	if (!TestNotNull(TEXT("set-up: a rope"), Rig.Right))
+	{
+		return false;
+	}
+	const TArray<TWeakObjectPtr<UObject>> Seen = {Rig.Player};
+	UCataclysmWhipRopeComponent::OnLasting(*Rig.Player, TEXT("Death_Whip_Support"), EMoment::While, Seen, /*bFromADevice=*/false);
+	TestTrue(TEXT("the hand of bone hangs from the left hand: the lash is seen"), Rig.Right->IsLashSeen());
+	Rig.Shows(TEXT("Death_Whip_Support"), EMoment::Dragged);
+	TestTrue(TEXT("and so it is when an enemy is dragged"), Rig.Right->IsLashSeen());
+	Rig.Shows(TEXT("Death_Whip_Basic"), EMoment::Way);
+	TestFalse(TEXT("control: the blow itself hides it"), Rig.Right->IsLashSeen());
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWhipOtherWeaponTest, "Cataclysm.WhipDrags.ABlowOfAnotherWeaponDoesNotCrackIt")
+{
+	using namespace CataclysmWhipDragsTest;
+	FRig Rig(*this, 1);
+	ACataclysmPlayerState* const State = Rig.Player ? Rig.World->SpawnActor<ACataclysmPlayerState>() : nullptr;
+	APlayerController* const Controller = State ? Rig.World->SpawnActor<APlayerController>() : nullptr;
+	UCataclysmAbilitySystemComponent* const System = Controller ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player that can use a skill"), System))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(State);
+	Controller->Possess(Rig.Player);
+	Rig.Refresh();
+	const FGameplayAbilitySpecHandle Handle =
+		System->GiveAbilityInSlot(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/1, Rig.Player);
+	FGameplayAbilitySpec* const Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+	UCataclysmStrikeSkill* const Swing = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a swing"), Swing) || !TestNotNull(TEXT("set-up: a rope"), Rig.Right))
+	{
+		return false;
+	}
+	Swing->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=90"));
+	// TWO ROWS NOTHING IS DRAWN FOR YET: a look of its own would answer this another way.
+	Swing->LooksName = TEXT("Celestial_Dagger_Basic");
+	TestFalse(TEXT("set-up: the dagger's blow has no look of its own"), Swing->DrawsItsOwnEffects());
+	Swing->SwingOnce();
+	TestFalse(TEXT("a dagger's blow leaves the whip beside it alone"), Rig.Right->Rope().IsShooting());
+	Swing->LooksName = TEXT("Celestial_Whip_Basic");
+	TestFalse(TEXT("set-up: the whip's has none either"), Swing->DrawsItsOwnEffects());
+	Swing->SwingOnce();
+	TestTrue(TEXT("the whip's own blow cracks it"), Rig.Right->Rope().IsShooting());
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWhipAfterAHaulTest, "Cataclysm.WhipDrags.AfterAHaulItComesBackTowardWhereTheEnemyWas")
+{
+	using namespace CataclysmWhipDragsTest;
+	using EMoment = ECataclysmVisualMoment;
+	const TPair<const TCHAR*, EMoment> Hauls[] = {{TEXT("Demonic_Whip_Ultimate"), EMoment::Dragged}, {TEXT("Death_Whip_Ultimate"), EMoment::Fester}};
+	for (const TPair<const TCHAR*, EMoment>& Haul : Hauls)
+	{
+		FRig Rig(*this, 1);
+		if (!TestNotNull(TEXT("set-up: a rope"), Rig.Right))
+		{
+			return false;
+		}
+		// FROM FIVE METRES TO ONE AND A HALF, so the drag itself goes toward the user.
+		FCataclysmVisualPlace Place;
+		Place.At = Rig.Player->GetActorLocation() + FVector(0.0, 500.0, 0.0);
+		Place.Toward = Rig.Player->GetActorLocation() + FVector(0.0, 150.0, 0.0);
+		Place.RadiusCm = 500.0f;
+		UCataclysmWhipRopeComponent::OnMoment(*Rig.Player, Haul.Key, Haul.Value, Place);
+		TestFalse(*FString::Printf(TEXT("%s: the skill's own is the lash"), Haul.Key), Rig.Right->IsLashSeen());
+		for (int32 Waited = 0; !Rig.Right->IsLashSeen() && Waited < 240; ++Waited)
+		{
+			Rig.Pictures(*Rig.Right, 1.0 / 60.0);
+		}
+		TestTrue(*FString::Printf(TEXT("%s: then the leather is there again"), Haul.Key), Rig.Right->IsLashSeen());
+		const FVector Out = Rig.Right->Rope().At[FRope::Pieces] - Rig.Right->Rope().At[0];
+		TestTrue(*FString::Printf(TEXT("%s: and lies toward where the enemy was: %s"), Haul.Key, *Out.ToCompactString()), Out.Y > 150.0);
+	}
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWhipStormTest, "Cataclysm.WhipDrags.AStormLeftStandingLeavesTheLashInTheHand")
+{
+	using namespace CataclysmWhipDragsTest;
+	using EMoment = ECataclysmVisualMoment;
+	FRig Rig(*this, 1);
+	if (!TestNotNull(TEXT("set-up: a rope"), Rig.Right))
+	{
+		return false;
+	}
+	const FName Storm(TEXT("War_Whip_Ultimate"));
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(/*bEveryEffectLoads=*/true);
+	FCataclysmVisualPlace Place;
+	Place.At = Rig.Player->GetActorLocation() + FVector(400.0, 0.0, 0.0);
+	Place.Toward = Place.At + FVector(100.0, 0.0, 0.0);
+	Place.RadiusCm = 500.0f;
+	FCataclysmSkillVisuals::BeginStanding(*Rig.Player, Storm, TEXT("War"), EMoment::While, Place);
+	TestTrue(TEXT("a storm that stands four metres away leaves the hand its lash"), Rig.Right->IsLashSeen());
+	FCataclysmSkillVisuals::BeginLasting(Rig.Player, Storm, TEXT("War"), EMoment::While);
+	TestFalse(TEXT("control: one round its user is made with it"), Rig.Right->IsLashSeen());
 	return true;
 }
 

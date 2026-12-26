@@ -425,8 +425,10 @@ namespace CataclysmDeathFilm
 		using EKind = FHappens::EKind;
 		To.Add(TEXT("basic"), 3.2f, FAt(0.0, -230.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f)},
 			   {FAct{0.2f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.8f, ESlot::BasicAttack}});
+		// IT TURNS AWAY BETWEEN THE BLOWS, so that the hand of bone in the left hand and the lash in the right are both seen from every side.
 		To.Add(TEXT("death_grip"), 6.0f, FAt(0.0, -260.0), FAt(0.0, 100.0), {Dark(-10.0, 30.0, -90.0f), FStand{FAt(130.0, 60.0), -110.0f}},
-			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.8f, ESlot::BasicAttack}, FAct{3.8f, ESlot::BasicAttack}});
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.8f, ESlot::BasicAttack}, FAct{2.25f, ESlot::None, FAt(4000.0, -260.0), 0.35f},
+				FAct{2.8f, ESlot::BasicAttack}, FAct{3.25f, ESlot::None, FAt(-4000.0, -260.0), 0.35f}, FAct{3.8f, ESlot::BasicAttack}});
 		// WHAT HANGS FROM THE HAND TURNS WITH IT: it runs a curve with nobody near.
 		To.Add(TEXT("death_grip_turning"), 6.0f, FAt(-200.0, -100.0), FAt(0.0, 200.0), {Dark(0.0, 700.0, -90.0f)},
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.6f, ESlot::None, FAt(4000.0, 0.0), 0.6f}, FAct{2.2f, ESlot::None, FAt(3000.0, 3000.0), 0.5f},

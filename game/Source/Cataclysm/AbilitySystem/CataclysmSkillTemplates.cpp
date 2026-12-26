@@ -4330,7 +4330,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	}
 
 	// AND A WHIP'S BLOW THAT DRAWS NO LASH OF ITS OWN IS MADE BY THE LASH IN THE HAND, 2026-12-25. Not for one that a device, a minion or a copy makes.
-	if (!DrawsItsOwnEffects() && !bDealtByMinion && !CastingDevice() && !bFreeRepeatHasOrigin)
+	// AND ONLY A WHIP'S: a dagger beside it strikes with the dagger. Asked of the row's name, because a basic attack has no tag of its weapon.
+	if (FCataclysmSkillMovements::BelongsTo(LooksAs(), TEXT("Whip")) && !DrawsItsOwnEffects() && !bDealtByMinion && !CastingDevice() && !bFreeRepeatHasOrigin)
 	{
 		const ACataclysmCharacterBase* const Swings = Cast<ACataclysmCharacterBase>(Self);
 		UCataclysmWhipRopeComponent::OnPlainBlow(*Self, AimDirection(), SwingReachCm(), Swings && Swings->StruckWithTheLeft(LooksAs()));

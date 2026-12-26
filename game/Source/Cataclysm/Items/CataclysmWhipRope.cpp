@@ -109,8 +109,7 @@ namespace CataclysmWhipRopeFile
 		{TEXT("Void_Whip_Special"), EMoment::Arrive, EDoes::Shoots},
 
 		{TEXT("Death_Whip_Basic"), EMoment::Way, EDoes::Away, 0.57f},
-		{TEXT("Death_Whip_Support"), EMoment::While, EDoes::AwayWhileSeen},
-		{TEXT("Death_Whip_Support"), EMoment::Dragged, EDoes::Away, 1.0f},
+		// NOT DEATH GRIP: its hand of bone hangs from the LEFT hand for six seconds, and the lash in the right one goes on dragging.
 		{TEXT("Death_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.57f},
 		{TEXT("Death_Whip_Heavy"), EMoment::Step, EDoes::Away, 0.84f},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Way, EDoes::Away, 1.5f},
@@ -540,7 +539,9 @@ void UCataclysmWhipRopeComponent::OnMoment(const AActor& User, FName SkillRow, E
 	{
 		return;
 	}
-	const FVector Toward = Place.Toward - Place.At;
+	// WHAT IS HAULED GOES TOWARD THE USER, and the lash comes back where it was: toward the place the enemy was taken from.
+	const bool bHauls = Moment == ECataclysmVisualMoment::Dragged || Moment == ECataclysmVisualMoment::Fester;
+	const FVector Toward = bHauls ? Place.At - User.GetActorLocation() : Place.Toward - Place.At;
 	const float ReachCm = Place.RadiusCm > 0.0f ? Place.RadiusCm : static_cast<float>(Toward.Size2D());
 	switch (Blow->Does)
 	{

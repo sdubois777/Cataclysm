@@ -927,7 +927,7 @@ TArray<TWeakObjectPtr<UObject>> FCataclysmSkillVisuals::BeginStanding(
 	{
 		Lasting.Add(Other.Begin(User, SkillRow, Moment, DamageType, Place, /*On=*/nullptr));
 	});
-	UCataclysmWhipRopeComponent::OnLasting(User, SkillRow, Moment, Lasting, Place.bFromADevice || Place.bFromACopy);
+	// THE WHIP IN THE HAND IS NOT ASKED: what stands at a place, as a storm that was left there, is not in its user's hand.
 	return Lasting;
 }
 
