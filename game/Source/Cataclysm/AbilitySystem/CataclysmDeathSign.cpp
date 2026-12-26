@@ -88,6 +88,7 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Frost.SM_Death_Frost"), TEXT("/Game/Effects/Materials/M_Death_Frost.M_Death_Frost")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Steed.SM_Death_Steed"), TEXT("/Game/Effects/Materials/M_Death_Steed.M_Death_Steed")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Crow.SM_Death_Crow"), TEXT("/Game/Effects/Materials/M_Death_Crow.M_Death_Crow")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Shard.SM_Death_Shard"), TEXT("/Game/Effects/Materials/M_Death_Shard.M_Death_Shard")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 
@@ -121,6 +122,9 @@ namespace CataclysmDeathSignFile
 		{ECataclysmDeathSign::Nail, TEXT("/Game/Effects/Meshes/SM_Death_Nail_Bolt.SM_Death_Nail_Bolt")},
 		{ECataclysmDeathSign::Candle, TEXT("/Game/Effects/Meshes/SM_Death_Candle_2.SM_Death_Candle_2")},
 		{ECataclysmDeathSign::Candle, TEXT("/Game/Effects/Meshes/SM_Death_Candle_3.SM_Death_Candle_3")},
+		{ECataclysmDeathSign::Shard, TEXT("/Game/Effects/Meshes/SM_Death_Shard_2.SM_Death_Shard_2")},
+		{ECataclysmDeathSign::Shard, TEXT("/Game/Effects/Meshes/SM_Death_Shard_3.SM_Death_Shard_3")},
+		{ECataclysmDeathSign::Shard, TEXT("/Game/Effects/Meshes/SM_Death_Shard_4.SM_Death_Shard_4")},
 	};
 
 	/** A time that never comes. */

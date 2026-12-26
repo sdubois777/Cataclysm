@@ -45,6 +45,10 @@ struct CATACLYSM_API FCataclysmDeathFar
 	/** One jagged seam of it from one place to another. */
 	static ACataclysmModelLook* SeamOf(const AActor& User, const FVector& From, const FVector& To, float WideCm, float Seconds);
 
+	/** A straight furrow that tears through the floor, with splinters of old bone standing in it. */
+	static ACataclysmModelLook* FurrowOf(const AActor& User, const FVector& From, const FVector& To, float WideCm, float Seconds);
+	static ACataclysmModelLook* SplintersIn(const AActor& User, const FVector& From, const FVector& To, float WideCm, float Seconds);
+
 	/** Old ribs snap up out of the floor along a line, to each side of it by turns. */
 	static ACataclysmModelLook* RibsAlong(const AActor& User, const FVector& From, const FVector& To, float ToEachSideCm, float Seconds);
 

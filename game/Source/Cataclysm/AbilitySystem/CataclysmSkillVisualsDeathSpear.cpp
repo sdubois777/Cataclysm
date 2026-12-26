@@ -177,35 +177,17 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		});
 	}
 
-	/** 31: the ground breaks open in a line, and a spine of old bone comes up out of it with splinters. THE ROW'S LINE is two metres wide. */
-	void SpineBreaksAlongTheLine(const FScene& Scene)
+	/** 31: a straight furrow tears through the floor from the user's feet, and splinters of old bone stand in it. THE ROW'S LINE is two metres wide. */
+	void FurrowTears(const FScene& Scene)
 	{
-		constexpr float LiesSeconds = 1.5f;
-		constexpr double EachCm = 430.0;
-		constexpr double RunsCmPerSecond = 5200.0;
+		constexpr float LiesSeconds = 1.8f;
 		constexpr float ToEachSideCm = 100.0f;
 		const FVector From = Scene.Place.At;
 		const FVector Way = (Scene.Place.Toward - From).GetSafeNormal2D(UE_SMALL_NUMBER, Scene.User.GetActorForwardVector());
-		const double Long = FMath::Max<double>(Scene.Place.RadiusCm, FVector::Dist2D(From, Scene.Place.Toward));
-		const FVector Side = FVector::CrossProduct(FVector::UpVector, Way);
-		const int32 Many = FMath::Clamp(FMath::CeilToInt(Long / EachCm), 1, 6);
-		TArray<FCataclysmDeathSignAsk> Asks;
-		for (int32 Index = 0; Index < Many; ++Index)
-		{
-			// CROOKED: each length starts to the other side of the line.
-			const double Aside = (Index % 2 == 0 ? 1.0 : -1.0) * 34.0;
-			FCataclysmDeathSignAsk& Bones = Asks.AddDefaulted_GetRef();
-			Bones.Sign = ESign::Bones;
-			Bones.At = From + Way * (Long * Index / Many) + Side * Aside;
-			Bones.Toward = From + Way * (Long * (Index + 1) / Many) - Side * Aside;
-			Bones.SizeCm = 17.0f;
-			Bones.HighCm = Index + 1 == Many ? 95.0f : 26.0f;
-			Bones.Seconds = LiesSeconds;
-			Bones.LateSeconds = static_cast<float>(Long * Index / Many / RunsCmPerSecond);
-		}
-		Scene.Shown.Add(FCataclysmDeathSigns::Show(Scene.User, Asks));
-		Scene.Shown.Add(FCataclysmDeathGrips::SplintersFrom(Scene.User, From + Way * Long * 0.5, 240.0f));
-		DustRunsAlong(Scene, From, From + Way * Long, ToEachSideCm);
+		const FVector To = From + Way * FMath::Max<double>(Scene.Place.RadiusCm, FVector::Dist2D(From, Scene.Place.Toward));
+		Scene.Shown.Add(FCataclysmDeathFar::FurrowOf(Scene.User, From, To, ToEachSideCm * 1.5f, LiesSeconds));
+		Scene.Shown.Add(FCataclysmDeathFar::SplintersIn(Scene.User, From, To, ToEachSideCm, LiesSeconds - 0.3f));
+		DustRunsAlong(Scene, From, To, ToEachSideCm);
 	}
 
 	// ---------------------------------------------------------------- Pale Rider
@@ -443,7 +425,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Heavy"), EMoment::HalfRound, &BladeMowsHalfRound, ESign::Reaper, nullptr, nullptr, 1.4f},
 		{TEXT("Death_Spear_Heavy"), EMoment::AllRound, &BladeMowsAllRound, ESign::Reaper, nullptr, nullptr, 1.4f},
 		{TEXT("Death_Spear_Heavy"), EMoment::Wound, &RotsWhereItMowed, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
-		{TEXT("Death_Spear_Heavy"), EMoment::LineAhead, &SpineBreaksAlongTheLine, ESign::Bones, nullptr, nullptr, 2.4f, ESign::Splinter},
+		{TEXT("Death_Spear_Heavy"), EMoment::LineAhead, &FurrowTears, ESign::Shard, nullptr, nullptr, 2.4f, ESign::Frost},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &RimeToTheHips, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Carried, &HorseUnderTheUser, ESign::Steed},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &HorseWithoutARider, ESign::Steed, nullptr, nullptr, 2.4f},
@@ -451,7 +433,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Movement"), EMoment::Arrive, &FrostWhereItLands, ESign::Frost, nullptr, nullptr, 5.0f},
 		{TEXT("Death_Spear_Movement"), EMoment::Hit, &RimeOnTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::Crossed, &WoundInTheBack, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
-		{TEXT("Death_Spear_Movement"), EMoment::LineAhead, &RibsSnapUp, ESign::Coffin, nullptr, nullptr, 3.2f, ESign::Frost},
+		{TEXT("Death_Spear_Movement"), EMoment::LineAhead, &RibsSnapUp, ESign::Shard, nullptr, nullptr, 3.2f, ESign::Frost},
 		{TEXT("Death_Spear_Special"), EMoment::Flight, &LanceFlies, ESign::Count, FCataclysmDeathSigns::FlownMaterial},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, &StandsWhereItStopped},
 	};

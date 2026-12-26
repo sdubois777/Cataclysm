@@ -109,6 +109,8 @@ enum class ECataclysmDeathSign : uint8
 	Steed,
 	/** A black, ragged carrion crow. NOT SHOWN BY `Show`: it flies, and `FCataclysmDeathFlock` carries it. */
 	Crow,
+	/** Bone that snaps up out of the floor and stands: three splinters and a rib. */
+	Shard,
 	Count
 };
 

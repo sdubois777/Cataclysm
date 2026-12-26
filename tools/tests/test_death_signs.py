@@ -45,7 +45,8 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half"),
         ("Stalks", "hemlock_fist"), ("Print", "handprint"), ("Vial", "vial"), ("Lash", "lash"), ("Grasp", "grip_hand"), ("Collar", "collar"), ("Tow", "chain"),
         ("Noose", "rope"), ("Great_Hook", "hook"), ("Splinter", "splinter_3"), ("Wing", "burial_cloth"), ("Rag", "burial_cloth"), ("Spill", "burial_cloth"),
-        ("Reach", "reach"), ("Reaper", "reaper"), ("Nail", "nail"), ("Candle", "candle_1"), ("Frost", "burial_cloth"), ("Steed", "horse"), ("Crow", "crow")]
+        ("Reach", "reach"), ("Reaper", "reaper"), ("Nail", "nail"), ("Candle", "candle_1"), ("Frost", "burial_cloth"), ("Steed", "horse"), ("Crow", "crow"),
+        ("Shard", "splinter_6")]
     for name, _, moves, skin, both in signs:
         begins = SCRIPT.index(f'{moves} = ')
         text = SCRIPT[begins:SCRIPT.index("- P;", begins)]
@@ -57,7 +58,7 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
         assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith", "Wing", "Rag", "Spill", "Frost"))
         # A SHADOW, EARTH, DUST, ROT AND JUICE have no picture of their own on the cloth's flat sheet.
-        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth", "Wing", "Rag", "Spill", "Frost") else "PALE_BONE_SKIN" if skin == "PUSHED_SKIN" else "DRY") in SCRIPT
+        assert f"{skin} = " + ('"""' if name in ("Hour", "Earth", "Wing", "Rag", "Spill", "Frost") else "PALE_BONE_SKIN" if skin in ("PUSHED_SKIN", "SHARD_SKIN") else "DRY") in SCRIPT
     assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
 
 
