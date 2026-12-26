@@ -681,29 +681,67 @@ void FCataclysmIslandTerrain::RunRound(const TArray<FVector3f>& Stones)
 	}
 }
 
+namespace
+{
+	/** A picture of the grid that is not a colour, one point for each place. */
+	UTexture2D* PictureOf(int32 Wide, int32 Deep, TFunctionRef<FColor(int32)> Written)
+	{
+		UTexture2D* const Made = UTexture2D::CreateTransient(Wide, Deep, PF_B8G8R8A8);
+		if (!Made || !Made->GetPlatformData() || Made->GetPlatformData()->Mips.IsEmpty())
+		{
+			return nullptr;
+		}
+		Made->SRGB = false;
+		Made->CompressionSettings = TC_VectorDisplacementmap;
+		Made->Filter = TF_Bilinear;
+		Made->AddressX = TA_Clamp;
+		Made->AddressY = TA_Clamp;
+		FTexture2DMipMap& Mip = Made->GetPlatformData()->Mips[0];
+		FColor* const Into = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
+		for (int32 Index = 0; Index < Wide * Deep; ++Index)
+		{
+			Into[Index] = Written(Index);
+		}
+		Mip.BulkData.Unlock();
+		Made->UpdateResource();
+		return Made;
+	}
+
+	uint8 InAByte(float Share)
+	{
+		return static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Share * 255.0f), 0, 255));
+	}
+}
+
 UTexture2D* FCataclysmIslandTerrain::Picture() const
 {
-	UTexture2D* const Made = UTexture2D::CreateTransient(Wide, Deep, PF_B8G8R8A8);
-	if (!Made || !Made->GetPlatformData() || Made->GetPlatformData()->Mips.IsEmpty())
+	return PictureOf(Wide, Deep,
+					 [this](int32 Index)
+					 {
+						 const FVector2f Share = Run[Index] / (2.0f * MostSpeedCm) + FVector2f(0.5f);
+						 return FColor(InAByte(Share.X), InAByte(Share.Y), InAByte((Height[Index] - LowestCm) / 255.0f), InAByte(Stream[Index]));
+					 });
+}
+
+UTexture2D* FCataclysmIslandTerrain::Lands(TConstArrayView<FVector2D> Ashy) const
+{
+	TArray<float> Ash;
+	Ash.SetNumZeroed(Wide * Deep);
+	const int32 Reach = FMath::CeilToInt32(AshyWithinCm / StepCm);
+	for (const FVector2D& At : Ashy)
 	{
-		return nullptr;
+		const FIntPoint Middle = NearestTo(At);
+		for (int32 Y = FMath::Max(0, Middle.Y - Reach); Y <= FMath::Min(Deep - 1, Middle.Y + Reach); ++Y)
+		{
+			for (int32 X = FMath::Max(0, Middle.X - Reach); X <= FMath::Min(Wide - 1, Middle.X + Reach); ++X)
+			{
+				float& Here = Ash[IndexOf(X, Y)];
+				Here = FMath::Max(Here, 1.0f - static_cast<float>(FVector2D::Distance(PlaceOf(X, Y), At)) / AshyWithinCm);
+			}
+		}
 	}
-	Made->SRGB = false;
-	Made->CompressionSettings = TC_VectorDisplacementmap;
-	Made->Filter = TF_Bilinear;
-	Made->AddressX = TA_Clamp;
-	Made->AddressY = TA_Clamp;
-	FTexture2DMipMap& Mip = Made->GetPlatformData()->Mips[0];
-	FColor* const Into = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
-	const auto Written = [](float Share) { return static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Share * 255.0f), 0, 255)); };
-	for (int32 Index = 0; Index < Wide * Deep; ++Index)
-	{
-		const FVector2f Share = Run[Index] / (2.0f * MostSpeedCm) + FVector2f(0.5f);
-		Into[Index] = FColor(Written(Share.X), Written(Share.Y), Written((Height[Index] - LowestCm) / 255.0f), Written(Stream[Index]));
-	}
-	Mip.BulkData.Unlock();
-	Made->UpdateResource();
-	return Made;
+	return PictureOf(Wide, Deep, [&](int32 Index)
+					 { return FColor(InAByte(FromLava[Index] / FarthestM), InAByte(FromGround[Index] / FarthestM), InAByte(Ash[Index]), 255); });
 }
 
 void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPlan& Plan, UMaterialInterface* Look, TArray<UStaticMesh*>& Models) const
