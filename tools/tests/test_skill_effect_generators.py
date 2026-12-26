@@ -48,8 +48,9 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
         with mock.patch.dict(sys.modules, {"generate_war_heavy": WAR_HEAVY}):
             WAR_CLOSE = tables("generate_war_close")
             WAR_CUNNING = tables("generate_war_cunning")
+            WAR_GREATSWORD = tables("generate_war_greatsword")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
-SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS}
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS}
 #: Every system that skills play.
 PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
@@ -104,7 +105,7 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, DEATH)), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
@@ -113,7 +114,8 @@ def test_what_ends_by_itself_and_what_lasts():
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
-                     "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut"}
+                     "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut",
+                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -157,9 +159,11 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # Its Warhammer: grit trembles or jumps until the floor slams up, and the boulder crumbles until it bursts. Its Greataxe saws until it turns.
             ("NS_War_Grinds", "NS_War_World"), ("NS_War_Crumbles", "NS_War_Boulder"), ("NS_War_Saw", "NS_War_Heaped"),
             # Its Axe is quiet in the air: the spark and the drops are the enemy's.
-            ("NS_War_Chop", "NS_War_Nick"),
+            ("NS_War_Chop", "NS_War_Nick"), ("NS_War_Long", "NS_War_Nick"),
             # Its Dagger: prints and smoke carry no spark, for nobody is struck there. Its Whip: a tie begins as the lash that is thrown strikes.
             ("NS_War_Prints", "NS_War_Round"), ("NS_War_Clay", "NS_War_Nick"), ("NS_War_Taut", "NS_War_Leather"),
+            # Its Greatsword: the point drags until the ring is ripped, and the chain is nothing without the sword that comes back along it.
+            ("NS_War_Point_Drags", "NS_War_Decree"), ("NS_War_Chain", "NS_War_Gash"),
             # The edge of a gadget's aura lies there quietly; what flashes is the buff that arrives in it.
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
@@ -238,7 +242,9 @@ def drawn_by_radius_in(played: str):
         said = dict(part.strip().split("=", 1) for part in shapes.get(row, "").split(";") if part.strip()) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
         # A BASIC ATTACK'S SHOT is as thick as its weapon says and stands in no row here.
-        metres = base[size] / 100.0 if no_skill or row.endswith("_Basic") or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else "Radius"])
+        metres = base[size] / 100.0 if no_skill or row.endswith("_Basic") or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
+                                                                               # A SHOUT THAT HELPS goes out as far as it helps.
+                                                                               "AllyRadius" if moment == "Shout" and "Radius" not in said else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
 
 

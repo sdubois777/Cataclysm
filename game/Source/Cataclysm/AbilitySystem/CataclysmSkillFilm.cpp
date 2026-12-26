@@ -21,6 +21,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
@@ -1137,6 +1138,11 @@ namespace CataclysmSkillFilm
 			Enemy->DetachFromControllerPendingDestroy();
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>())
+			{
+				// A BOSS BY ITS RUNG, as the game mode places it: nothing cuts its head off.
+				Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			}
 			Enemy->SetHealth(One.Health > 0.0f ? One.Health : 100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 			{

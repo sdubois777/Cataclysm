@@ -256,6 +256,9 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
 	static constexpr const TCHAR* ShieldWallRound = TEXT("ShieldWallRound");
 	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
+	/** What is left of that when a row gives the sword back at once: the iron splinters alone. */
+	static constexpr const TCHAR* StandingSplinters = TEXT("StandingSplinters");
+	static constexpr const TCHAR* PlantedBanner = TEXT("PlantedBanner");
 	static constexpr const TCHAR* WhipPost = TEXT("WhipPost");
 
 	/** The colour a part's light has, as its material names it. */

@@ -50,6 +50,29 @@ struct FCataclysmPlateWave
 	float LateSeconds = 0.0f;
 };
 
+/** One piece of a ring torn into the floor: where it begins and how far it goes round to the left, in degrees from `FCataclysmTornRing::FacingDegrees`. */
+struct FCataclysmRingPiece
+{
+	float FromDegrees;
+	float LongDegrees;
+};
+
+/** A ring torn into the floor in pieces (`ACataclysmGroundLook::TearARing`): what is not named stays whole. */
+struct FCataclysmTornRing
+{
+	TConstArrayView<FCataclysmRingPiece> Pieces;
+	float RadiusCm = 0.0f;
+	/** As for `OpenALine`. */
+	float HalfWidthCm = 30.0f;
+	float FacingDegrees = 0.0f;
+	/** How long the point that tears it takes to go once round. */
+	float RunsSeconds = 0.0f;
+	/** Whether slabs of the floor lean outward along it. */
+	bool bSlabs = false;
+	/** When it closes by itself. Nought: when it is told to. */
+	float Seconds = 0.0f;
+};
+
 /** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
 struct FCataclysmGroundLookRow
 {
@@ -174,6 +197,16 @@ public:
 	/** The floor torn open along a line, wall to wall about a third of `HalfWidthCm` either side. Until it is closed, or for so many seconds. */
 	static ACataclysmGroundLook* OpenALine(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float HalfWidthCm, FName DamageType,
 										   float Seconds = 0.0f);
+
+	/** A ring torn open round a place, in the pieces it names, by the picture of the row's lines. */
+	static ACataclysmGroundLook* TearARing(AActor& User, FName SkillRow, const FVector& At, const FCataclysmTornRing& Ring, FName DamageType);
+
+	/**
+	 * Plates along both edges of a line, which snap up and away from it from the near end to the far one and drop back. `Wave.RadiusCm` is how far to
+	 * each side it strikes. Nothing is left when this ends.
+	 */
+	static ACataclysmGroundLook* RunAWaveAlong(AActor& User, FName SkillRow, const FVector& From, const FVector& To, const FCataclysmPlateWave& Wave,
+											   FName DamageType);
 
 	/** How long a plate of a wave takes from the floor back into it. */
 	static float PlateSeconds(float HighCm);

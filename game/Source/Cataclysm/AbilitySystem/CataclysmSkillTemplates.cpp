@@ -881,6 +881,11 @@ ECataclysmMovementPart UCataclysmStrikeSkill::BeginsWithMovement() const
 
 ECataclysmMovementPart UCataclysmStrikeSkill::EndsWithMovement() const
 {
+	// ONE THAT IS HELD AND STRIKES AT A PLACE FAR OFF is another movement, for a skill that has one (Warlord's Decree yanks its sword's chain).
+	if (Params.ChargeTime > 0.0f && bStrikesAtAFixedPoint && FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Otherwise, 0))
+	{
+		return ECataclysmMovementPart::Otherwise;
+	}
 	return Params.ChargeTime > 0.0f ? WidenedMovementOr(ECataclysmMovementPart::End) : ECataclysmMovementPart::End;
 }
 
@@ -3903,6 +3908,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	FCataclysmAreaStrike Sweeping(*this, bSweepsAnArea ? AreaFor(Apex, SweptCm) : TOptional<FCataclysmStruckArea>(),
 								  DamagePercent, MostTargets);
 	Sweeping.Sweeps(AimDirection(), ThisUseHitsAllWithinCm > 0.0f ? 360.0f : SweptDegrees);
+	NoteTheNearlyDead(StruckTogether);
 	if (DamagePercent >= 0.0f)
 	{
 		HitTargetsSharingWithAllies(Blows, DamagePercent, AlliesStruck);
@@ -4647,7 +4653,11 @@ void UCataclysmStrikeSkill::BeginTheHold()
 	{
 		const float Begins = HowFullItsBlowIs();
 		HoldLooks = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins);
-		HoldLooks.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
+		// NOT ON A WEAPON THAT STANDS FAR OFF.
+		if (!bStrikesAtAFixedPoint || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::HoldsAPlace))
+		{
+			HoldLooks.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
+		}
 		ShowHowFullTheHoldIs();
 		World->GetTimerManager().SetTimer(HoldLooksTimer, this, &UCataclysmStrikeSkill::ShowHowFullTheHoldIs, 0.1f, /*bLoop=*/true);
 	}
@@ -9397,7 +9407,17 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// THE GROUND ROUND THE SWORD FIRST, whatever happens to the sword: "Enemies that walk over the embedded sword take
 	// bleed damage." `LeaveGroundAt` lays nothing for a row stating no ground, and its zone lays the row's
 	// `GroundAilment` (`LeaveZoneAlong`).
-	LeaveGroundAt(Where);
+	ACataclysmGroundZone* const Ground = LeaveGroundAt(Where);
+	const bool bOwnLook = DrawsItsOwnEffects() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Recalled);
+	if (Ground && bOwnLook)
+	{
+		// WHAT STANDS THERE SAYS HOW WIDE IT IS, and no fire burns round it.
+		Ground->LeaveUndrawn();
+	}
+	float FloorZ = static_cast<float>(Where.Z);
+	CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Where, FloorZ);
+	const FVector Foot(Where.X, Where.Y, FloorZ);
+	const float Yaw = static_cast<float>((Where - Self->GetActorLocation()).Rotation().Yaw);
 
 	// A ROW THAT LEAVES THE CHARACTER ARMED PLANTS NOTHING: Sundering Throw's skill enchantment (WAR-GS-S-3, ruled by the
 	// coordinating session 2026-12-14), "no longer disarms you; the sword is back in your hand at once and its ground
@@ -9405,6 +9425,15 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// with no sword in the ground nothing refuses the weapon's other skills (`ACataclysmPlantedWeapon::HeldBy`).
 	if (ThrowDoesNotDisarmWithRows())
 	{
+		if (Ground && bOwnLook)
+		{
+			// THE SPLINTERS ALONE, for as long as their ground lasts, and the sword on its way back. One a trap or a copy threw came out of nobody's hand.
+			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr);
+			if (!bFreeRepeat && !CastingDevice())
+			{
+				ACataclysmPlantedWeapon::ShowItComeBack(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Where);
+			}
+		}
 		return nullptr;
 	}
 
@@ -9412,6 +9441,11 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// that disarms (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`); this covers any other free start.
 	if (bFreeRepeat)
 	{
+		if (Ground && bOwnLook)
+		{
+			// ITS SPLINTERS STAND ALL THE SAME, or nobody would see the ground.
+			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr);
+		}
 		return nullptr;
 	}
 
@@ -9454,13 +9488,13 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// AND IT COMES BACK BY ITSELF, the plan's reading 10 ("It returns by itself at 5 s"). `GroundDuration` is the row's
 	// only five: how long the ground round the sword lasts and how long the sword stands, as Buried Fire's ten is both.
 	Sword->ReturnAfter(Params.GroundDuration);
+	if (bOwnLook)
+	{
+		Sword->ComesBackAs(LooksAs(), TypeItsEffectsAreDrawnAs());
+	}
 
 	// IT IS SEEN STANDING THERE, slanting the way it flew. A picture and nothing else.
-	float FloorZ = static_cast<float>(Where.Z);
-	CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Where, FloorZ);
-	const FVector Foot(Where.X, Where.Y, FloorZ);
-	UCataclysmMinionBodyComponent::GiveTo(*Sword, SkillRow, FCataclysmMinionBodies::StandingSword, Foot,
-										  static_cast<float>((Where - Self->GetActorLocation()).Rotation().Yaw), /*InsteadOf=*/nullptr);
+	UCataclysmMinionBodyComponent::GiveTo(*Sword, SkillRow, FCataclysmMinionBodies::StandingSword, Foot, Yaw, /*InsteadOf=*/nullptr);
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' embedded its weapon at %s; it comes back by itself in %.1f seconds."),
 		   *SkillName, *Where.ToCompactString(), Params.GroundDuration);
@@ -10398,9 +10432,18 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		{
 			DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), Self->GetActorLocation(), Self);
 		}
+		// AND A SHOUT THAT HELPS ALLIES, as far as it reaches them (War Shout). One that taunts was seen in `TauntWhatIsNear`.
+		if (Self && Params.AllyRadiusCm > 0.0f && !Params.bTaunts && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Shout))
+		{
+			ShowLater(ShoutIsSeenAfterSeconds, [this, At = bBannerThisUse ? BannerAt : CastOrigin(), Reach = bBannerThisUse ? BannerReachCm : HelpsWithinCm()]()
+			{
+				DrawAsAnyStrike(ECataclysmVisualMoment::Shout, At, At, Reach, Avatar());
+			});
+		}
 		const float Begins = HowFullItsBlowIs();
-		// NOT ON THE USER WHILE AN ENEMY HOLDS THE BUFF, which shows it then (`SetOnTheAimedEnemy`).
-		if (!SetOnEnemyThisCast.IsValid() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+		// NOT ON THE USER WHILE AN ENEMY HOLDS THE BUFF, which shows it then (`SetOnTheAimedEnemy`), nor on one who stands outside its banner's reach.
+		if ((!SetOnEnemyThisCast.IsValid() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+			&& (!bBannerThisUse || bCasterAtTheBanner))
 		{
 			LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins, Lasts);
 			LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
@@ -13803,7 +13846,16 @@ void UCataclysmSelfBuffSkill::RaiseTheBanner()
 		const FColor Shown = Primary.ToFColor(/*bSRGB=*/true);
 		Hex = FString::Printf(TEXT("%02X%02X%02X"), Shown.R, Shown.G, Shown.B);
 	}
-	BannerRing = ACataclysmTelegraphMarker::ShowAuraRing(Self, BannerAt, BannerReachCm, *Hex);
+	// A SKILL WITH A BANNER OF ITS OWN SHOWS THAT, and how far it reaches with it.
+	FCataclysmSkillVisuals::EndLasting(BannerLooks);
+	if (DrawsItsOwnEffects() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Open))
+	{
+		BannerLooks = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Open, BannerAt, BannerReachCm);
+	}
+	else
+	{
+		BannerRing = ACataclysmTelegraphMarker::ShowAuraRing(Self, BannerAt, BannerReachCm, *Hex);
+	}
 
 	TendTheBanner();
 	World->GetTimerManager().SetTimer(BannerTimer, this, &UCataclysmSelfBuffSkill::TendTheBanner,
@@ -13833,6 +13885,16 @@ void UCataclysmSelfBuffSkill::TendTheBanner()
 		else
 		{
 			LiftGrants();
+		}
+		// AND ITS OWN SIGN GOES AND COMES WITH THAT, for a skill that has a banner of its own.
+		if (!BannerLooks.IsEmpty())
+		{
+			FCataclysmSkillVisuals::EndLasting(LastingEffects);
+			LastingEffects.Reset();
+			if (bInside)
+			{
+				LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, HowFullItsBlowIs());
+			}
 		}
 	}
 
@@ -13884,6 +13946,8 @@ void UCataclysmSelfBuffSkill::TakeDownTheBanner()
 		Ring->Dismiss();
 	}
 	BannerRing.Reset();
+	FCataclysmSkillVisuals::EndLasting(BannerLooks);
+	BannerLooks.Reset();
 	bCasterAtTheBanner = false;
 }
 
