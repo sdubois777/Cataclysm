@@ -289,6 +289,121 @@ def slabs(size=SIZE):
     return first, np.stack([seen(faces[..., k]) for k in range(3)], -1)
 
 
+def ropes(size=SIZE):
+    """COOLED LAVA IN SHEETS, after photographs of real ones: tongues 1.5 to 4 m long that ran over each other, each its own way, with ropes 7 to 12 cm wide in nested arcs
+    and a step with a shadow at each front. Some tongues are smooth. First picture: how high a place lies (the ash fills the low ones first), its tone, light and
+    shadow. Second: how it faces.
+    """
+    rng = np.random.default_rng(2911)
+    u, v = grid(size)
+    per_cm = size / DRIFT_CM
+    bend, bow = (60 * noise(u, v, 9, 9, seed) + 26 * noise(u, v, 23, 23, seed + 50) for seed in (2912, 2913))
+    small = noise(u, v, 34, 34, 2914)
+    wave, fine = noise(u, v, 16, 16, 2915), rough_noise(u, v, 90, 2916, 4)
+    lift, tone = np.zeros(u.shape, np.float32), np.full(u.shape, 0.5, np.float32)
+    under = np.zeros(u.shape, np.float32)
+    many = 210
+    places = (np.stack(np.meshgrid(np.arange(15), np.arange(14)), -1).reshape(-1, 2) + rng.uniform(0, 1, (many, 2))) / (15, 14) * DRIFT_CM
+    wide_way = rng.uniform(0, 6.28, 8)
+    for k in rng.permutation(many):
+        long = rng.uniform(80, 205)
+        half = long * rng.uniform(0.48, 0.78)
+        turn = wide_way[int(places[k, 0] // 800) * 2 + int(places[k, 1] // 800)] + rng.normal(0, 0.75)
+        reach = int((long + 75) * per_cm)
+        row, column = np.meshgrid(np.arange(-reach, reach), np.arange(-reach, reach), indexing="ij")
+        at = ((row + int(places[k, 1] * per_cm)) % size, (column + int(places[k, 0] * per_cm)) % size)
+        x, y = column / per_cm + 0.9 * bend[at], row / per_cm + 0.9 * bow[at]
+        along, across = np.cos(turn) * x + np.sin(turn) * y, np.cos(turn) * y - np.sin(turn) * x
+        edge = (1 - np.hypot(along / long, across / half)) * half + 7 * small[at]
+        smooth_one, wide = rng.random() < 0.27, rng.uniform(7, 12)
+        phase = (along + rng.uniform(0.5, 1.0) * across**2 / half + 24 * wave[at] + 4.5 * small[at]) / wide
+        own = rng.uniform(0.15, 1.0, 128)
+        rope = np.abs(np.sin(np.pi * phase)) ** 0.65 * own[np.floor(phase).astype(int) % 128]
+        strong = (0.12 if smooth_one else 1.0) * step(along / long + 0.5 * wave[at], -0.75, -0.05) * step(edge, 2, 14)
+        thick = rng.uniform(5.0, 8.5)
+        swell = 0.34 * under[at] + thick * np.sqrt(np.clip(1 - (1 - np.clip(edge / 13, 0, 1)) ** 2, 0, 1))
+        under[at] = np.where(edge > 0, 0.2 * under[at] + thick * step(edge, 0, 60), under[at])
+        top = swell + rng.uniform(3.2, 5.0) * rope * strong + 2.0 * wave[at] * step(edge, 0, 30)
+        # A HAIRLINE that ends inside the tongue.
+        if rng.random() < 0.5:
+            slant, side = rng.uniform(-1.1, 1.1), rng.uniform(-0.4, 0.4) * half
+            jag = np.interp(along, np.linspace(-long, long, 40), rng.normal(0, 3.5, 40))
+            line = np.abs(across - side - slant * along * 0.5 - jag) - 1.3 * np.clip(1 - np.abs(along - rng.uniform(-0.4, 0.4) * long) / (0.7 * long), 0, 1)
+            top = top - 3.5 * (1 - step(line, -0.4, 0.9))
+        lift[at] = np.where(edge > 0, top, lift[at])
+        tone[at] = np.where(edge > 0, rng.uniform(0.33, 0.67) + 0.16 * (rope - 0.6) * strong, tone[at])
+    lift = lift + 0.55 * fine + 0.8 * ridges(u, v, 70, 2917, 3)
+    light, seen, faces = looked_at(lift, per_cm, 14.0)
+    tone = np.clip(tone + 0.20 * fine + 0.18 * rough_noise(u, v, 8, 2918, 3), 0, 1)
+    print("ropes: height", np.percentile(lift, (2, 25, 50, 75, 98)).round(1))
+    return np.stack((np.clip(seen(lift) / 22, 0, 1), seen(tone), seen(light)), -1), np.stack([seen(faces[..., k]) for k in range(3)], -1)
+
+
+def clinker(size=1024):
+    """BROKEN LAVA where nobody walks, 8 x 8 m of it: sharp blocks of 10 to 60 cm at every angle, no flat top, black between them. It lies under the models of the same
+    stone and beyond them. Pictures as `ropes` makes them; the tone above 0.8 is a rusty face.
+    """
+    rng = np.random.default_rng(2921)
+    u, v = grid(size)
+    per_cm = size / 800.0
+    lift, tone = np.full(u.shape, -14.0, np.float32), np.full(u.shape, 0.4, np.float32)
+    small = noise(u, v, 60, 60, 2922)
+    for _ in range(3400):
+        big = 5 + 27 * rng.random() ** 2.6
+        reach = int(big * 1.5 * per_cm) + 2
+        row, column = np.meshgrid(np.arange(-reach, reach), np.arange(-reach, reach), indexing="ij")
+        at = ((row + rng.integers(size)) % size, (column + rng.integers(size)) % size)
+        x, y = column / per_cm, row / per_cm
+        ways = np.sort(rng.uniform(0, 6.283, rng.integers(4, 7)))
+        inside = np.min([rng.uniform(0.6, 1.1) * big - np.cos(w) * x - np.sin(w) * y for w in ways], 0) + 0.9 * small[at]
+        # TWO FACES meet in a ridge, and neither is level.
+        lean = [np.tan(rng.uniform(0.18, 0.85)) * (np.cos(w) * x + np.sin(w) * y) for w in (rng.uniform(0, 6.283),)]
+        other = np.tan(rng.uniform(0.18, 0.85)) * (np.cos(w2 := rng.uniform(0, 6.283)) * x + np.sin(w2) * y)
+        top = np.minimum(lean[0], other + rng.uniform(-0.3, 0.3) * big) + rng.uniform(-6, 7) + 0.35 * big
+        wins = (inside > 0) & (top > lift[at])
+        rust = rng.random() < 0.13
+        lift[at] = np.where(wins, top, lift[at])
+        tone[at] = np.where(wins, 0.9 if rust else rng.uniform(0.22, 0.70), tone[at])
+    lift = lift + 0.8 * rough_noise(u, v, 60, 2923, 3) + 1.0 * ridges(u, v, 50, 2924, 3)
+    light, seen, faces = looked_at(lift, per_cm, 34.0)
+    print("clinker: height", np.percentile(lift, (2, 25, 50, 75, 98)).round(1))
+    return np.stack((np.clip((seen(lift) + 14) / 50, 0, 1), seen(tone), seen(light)), -1), np.stack([seen(faces[..., k]) for k in range(3)], -1)
+
+
+def cracks(size=1024):
+    """THE LONG CRACKS of the ground, 48 x 48 m: how far a place is from one's edge (red: 0.5 is the edge, 1 is 30 cm outside), and where one may glow (green). They wind, fork
+    and end; none closes a ring.
+    """
+    rng = np.random.default_rng(2931)
+    far, warm = np.full((size, size), 60.0, np.float32), np.zeros((size, size), np.float32)
+    cm = 4800.0 / size
+    u, v = grid(size)
+    for _ in range(13):
+        way, at = rng.uniform(0, 6.283), rng.uniform(0, 4800, 2)
+        many = int(rng.uniform(22, 52))
+        wide, hot = rng.uniform(3.5, 7.5), rng.uniform(0, 6)
+        turn = 0.0
+        for n in range(many):
+            turn = 0.6 * turn + rng.normal(0, 0.30)
+            jag = rng.normal(0, 0.45)
+            step_cm = rng.uniform(26, 60)
+            next_ = at + step_cm * np.array((np.cos(way + jag), np.sin(way + jag)))
+            way += 0.35 * turn
+            reach = int(90 / cm) + 2
+            middle = ((at + next_) / 2 / cm).astype(int)
+            row, column = np.meshgrid(np.arange(-reach, reach) + middle[1], np.arange(-reach, reach) + middle[0], indexing="ij")
+            x, y = (column + 0.5) * cm - at[0], (row + 0.5) * cm - at[1]
+            line = next_ - at
+            share = np.clip((x * line[0] + y * line[1]) / (line @ line), 0, 1)
+            here = np.hypot(x - share * line[0], y - share * line[1]) - wide * min(1, (n + 0.5) / 5, (many - n - 0.5) / 7) * rng.uniform(0.7, 1.25)
+            index = (row % size, column % size)
+            closer = here < far[index]
+            far[index] = np.where(closer, here, far[index])
+            warm[index] = np.where(closer, 0.5 + 0.5 * np.sin(n * 0.55 + hot), warm[index])
+            at = next_
+    return np.stack((np.clip(0.5 + far / 60, 0, 1), blurred(warm, 3), np.zeros_like(far)), -1)
+
+
 def iron(size=SIZE):
     """Forged plate: hammered, scratched along and across, rust in fields, ash trodden into it."""
     u, v = grid(size)
@@ -371,12 +486,14 @@ def main():
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     size = next((int(k) for k in rest if k.isdigit()), SIZE)
-    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "skin", "melt", "fields"]
+    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "skin", "ropes", "clinker", "cracks", "melt", "fields"]
     if "fields" in kinds:
         save(folder / "lava_fields.png", fields())
+    if "cracks" in kinds:
+        save(folder / "lava_cracks.png", cracks())
     if "melt" in kinds:
         save(folder / "lava_melt.png", melt())
-    for name, made in (("slabs", slabs), ("skin", skin)):
+    for name, made in (("slabs", slabs), ("skin", skin), ("ropes", ropes), ("clinker", clinker)):
         if name in kinds:
             for one, picture in zip((name, f"{name}_normal"), made(size), strict=True):
                 save(folder / f"lava_{one}.png", picture)
