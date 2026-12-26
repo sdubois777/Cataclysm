@@ -524,7 +524,9 @@ at any other moment does.
 The one rule that cannot be relaxed. For a Hardcore character, death is the event
 this whole feature exists to make stick, so it is written in the same frame the
 health reaches zero, through the synchronous write, before the death is otherwise
-processed. Everything else may be written asynchronously.
+processed. Everything else may be written asynchronously. Since 2026-12-26 an
+asynchronous write that has a newer one for its slot behind it writes nothing,
+and the game waits for the writes still under way as it closes.
 
 **The hand-over before a level change is the one other synchronous write.** A trip
 between the capital and a dungeon is a save and a load: the departing level writes

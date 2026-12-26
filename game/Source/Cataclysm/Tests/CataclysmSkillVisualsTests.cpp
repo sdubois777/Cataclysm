@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBurningFloor.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
@@ -496,6 +497,11 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	{
 		TestTrue(*FString::Printf(TEXT("and what the first ground that hurts is drawn with: %s"), Ground), Any.Contains(Ground));
 		TestTrue(*FString::Printf(TEXT("which is there: %s"), Ground), FSoftObjectPath(Ground).TryLoad() != nullptr);
+	}
+	for (const FString& Ground : ACataclysmHurtingFloor::Files())
+	{
+		TestTrue(*FString::Printf(TEXT("and what the first ground of Death, War and the Void is drawn with: %s"), *Ground), Any.Contains(Ground));
+		TestTrue(*FString::Printf(TEXT("which is there: %s"), *Ground), FSoftObjectPath(Ground).TryLoad() != nullptr);
 	}
 	for (const FString& File : Any)
 	{

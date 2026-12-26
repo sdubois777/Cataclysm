@@ -180,11 +180,20 @@ namespace
 	 * STATIC, AS THE ENGINE'S PIPE IS. A pipe must outlive its last task, and the
 	 * engine's own is a static of the same kind.
 	 */
+	struct FLastWrite
+	{
+		UE::Tasks::FTask Task;
+
+		/** Larger than the number of every write handed over before it, for any slot. */
+		uint64 Number = 0;
+	};
+
 	struct FWritesInFlight
 	{
 		UE::Tasks::FPipe Pipe{ TEXT("CataclysmSavePipe") };
 		FCriticalSection Lock;
-		TMap<FString, UE::Tasks::FTask> LastBySlot;
+		TMap<FString, FLastWrite> LastBySlot;
+		uint64 HandedOver = 0;
 	};
 
 	FWritesInFlight& WritesInFlight()
@@ -198,7 +207,7 @@ namespace
 	{
 		for (auto It = Writes.LastBySlot.CreateIterator(); It; ++It)
 		{
-			if (It.Value().IsCompleted())
+			if (It.Value().Task.IsCompleted())
 			{
 				It.RemoveCurrent();
 			}
@@ -211,8 +220,20 @@ namespace
 		FWritesInFlight& Writes = WritesInFlight();
 		FScopeLock Guard(&Writes.Lock);
 		ForgetFinishedWrites(Writes);
-		const UE::Tasks::FTask* Last = Writes.LastBySlot.Find(SlotName);
-		return Last != nullptr ? *Last : UE::Tasks::FTask();
+		const FLastWrite* Last = Writes.LastBySlot.Find(SlotName);
+		return Last != nullptr ? Last->Task : UE::Tasks::FTask();
+	}
+
+	/**
+	 * Whether a newer write for the slot waits behind the one with this number. Asked by a write as its turn comes. The write asking has not finished, so its slot is in the
+	 * record, with its own number or a larger one.
+	 */
+	bool ANewerWriteWaits(const FString& SlotName, uint64 Number)
+	{
+		FWritesInFlight& Writes = WritesInFlight();
+		FScopeLock Guard(&Writes.Lock);
+		const FLastWrite* Last = Writes.LastBySlot.Find(SlotName);
+		return Last != nullptr && Last->Number > Number;
 	}
 }
 
@@ -488,13 +509,17 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 	FWritesInFlight& Writes = WritesInFlight();
 	FScopeLock Guard(&Writes.Lock);
 	ForgetFinishedWrites(Writes);
-	Writes.LastBySlot.Add(SlotName, Writes.Pipe.Launch(UE_SOURCE_LOCATION,
-		[SlotName, UserIndex, Copy, WhenDone]()
+	const uint64 Number = ++Writes.HandedOver;
+	UE::Tasks::FTask Task = Writes.Pipe.Launch(UE_SOURCE_LOCATION,
+		[SlotName, UserIndex, Copy, WhenDone, Number]()
 		{
+			// A NEWER ONE FOR THE SAME SLOT WAITS BEHIND THIS ONE, so this one writes nothing: the newer record replaces it at once. A file held open from outside makes each write
+			// try for a second, and a queue of them was still there as the game closed (2026-12-26). The copy goes as this task ends. The newest always writes.
+			const bool bGivesWay = ANewerWriteWaits(SlotName, Number);
 			FString WriteError;
 			FString Json;
-			bool bSucceeded = Copy->ToJson(Json, WriteError);
-			if (bSucceeded)
+			bool bSucceeded = bGivesWay || Copy->ToJson(Json, WriteError);
+			if (bSucceeded && !bGivesWay)
 			{
 				TArray<uint8> Bytes;
 				ToUtf8(Json, Bytes);
@@ -523,7 +548,8 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 		},
 		UE::Tasks::ETaskPriority::Default,
 		UE::Tasks::EExtendedTaskPriority::None,
-		UE::Tasks::ETaskFlags::DoNotRunInsideBusyWait));
+		UE::Tasks::ETaskFlags::DoNotRunInsideBusyWait);
+	Writes.LastBySlot.Add(SlotName, FLastWrite{ MoveTemp(Task), Number });
 
 	return true;
 }
@@ -591,6 +617,18 @@ int32 FCataclysmSaveStorage::NumWritesInFlight()
 	FScopeLock Guard(&Writes.Lock);
 	ForgetFinishedWrites(Writes);
 	return Writes.LastBySlot.Num();
+}
+
+void FCataclysmSaveStorage::FinishTheWrites()
+{
+	const double Start = FPlatformTime::Seconds();
+	// THE PIPE AND NOT THE LAST WRITE OF EACH SLOT: it is empty only once the last task has let go of its copy. NOT UNDER THE LOCK, which each write takes as its turn comes.
+	WritesInFlight().Pipe.WaitUntilEmpty();
+	const double Seconds = FPlatformTime::Seconds() - Start;
+	if (Seconds > 0.1)
+	{
+		UE_LOG(LogCataclysm, Display, TEXT("SAVES: waited %.2f s for the last save writes to finish."), Seconds);
+	}
 }
 
 UCataclysmSaveRecord* FCataclysmSaveStorage::ReadFromSlot(

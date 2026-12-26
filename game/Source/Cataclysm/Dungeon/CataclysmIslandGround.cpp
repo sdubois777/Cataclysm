@@ -132,7 +132,7 @@ FString ACataclysmIslandGround::AssetPath(const FString& Name)
 	return FString::Printf(TEXT("/Game/Models/LavaIslands/%s.%s"), *Name, *Name);
 }
 
-UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
+FString ACataclysmIslandGround::ModelName(int32 Kind, int32 Form)
 {
 	FString Name;
 	switch (static_cast<ECataclysmIslandPiece>(Kind))
@@ -178,9 +178,37 @@ UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::Crag: Name = FString::Printf(TEXT("SM_Lava_crag_%d"), Form + 1); break;
 	case ECataclysmIslandPiece::Heap: Name = FString::Printf(TEXT("SM_Lava_heap_%d"), Form + 1); break;
 	case ECataclysmIslandPiece::Statue: Name = TEXT("SM_Lava_statue"); break;
-	default: return nullptr;
+	default: break;
 	}
-	return LoadObject<UStaticMesh>(nullptr, *AssetPath(Name));
+	return Name;
+}
+
+UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
+{
+	const FString Name = ModelName(Kind, Form);
+	return Name.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *AssetPath(Name));
+}
+
+TArray<FString> ACataclysmIslandGround::Files()
+{
+	TArray<FString> All;
+	const TConstArrayView<FCataclysmGroundPieceKind> Pieces = GetDefault<ACataclysmIslandGround>()->Kinds();
+	for (int32 Kind = 0; Kind < Pieces.Num(); ++Kind)
+	{
+		for (int32 Form = 0; Form < Pieces[Kind].Forms; ++Form)
+		{
+			if (const FString Name = ModelName(Kind, Form); !Name.IsEmpty())
+			{
+				All.AddUnique(AssetPath(Name));
+			}
+		}
+	}
+	for (const TCHAR* Look : {TEXT("M_Lava_Ground"), TEXT("M_Lava_Lava"), TEXT("M_Lava_Iron"), TEXT("M_Lava_Broken"), TEXT("M_Lava_Rubble"), TEXT("MI_Lava_Statue"),
+							  TEXT("M_Lava_AirFlakes"), TEXT("M_Lava_AirSmoke"), TEXT("M_Lava_AirSparks")})
+	{
+		All.Add(AssetPath(Look));
+	}
+	return All;
 }
 
 UMaterialInterface* ACataclysmIslandGround::BrokenRock(float Bright, float Tiles, float Glow)

@@ -4692,6 +4692,7 @@ bool FCataclysmBossFloorGraveSoulsSavedTest::RunTest(const FString& Parameters)
 // The Death boss's Soul shards. Slice 3b of the Death boss.
 // --------------------------------------------------------------------------
 
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -5360,6 +5361,9 @@ bool FCataclysmBossFloorOpenGravesTest::RunTest(const FString& Parameters)
 		const FVector Centre = GraveCentre(Mode, Active[0]);
 		const FVector Out = (Centre - BierOf(Mode)).GetSafeNormal2D();
 		TestEqual(TEXT("**3 m in radius**"), Radius, 300.0f);
+		TestTrue(TEXT("**A GRAVE LIES OPEN IN IT, its long side toward the headstone**"),
+				 First && First->GetHurtingFloor() && First->GetHurtingFloor()->GetKind() == ECataclysmFloorKind::Grave
+					 && FMath::Abs(FVector::DotProduct(First->GetActorForwardVector(), Out)) > 0.999);
 		TestTrue(TEXT("**centred on its grave place**"),
 				 First && FVector::Dist2D(First->GetActorLocation(), Centre) < 1.0);
 		TestTrue(TEXT("**covering 2.9 m out**"), First && First->Covers(Centre + Out * 290.0));

@@ -7,6 +7,7 @@
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -541,6 +542,8 @@ bool FCataclysmNexusEraseTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestTrue(TEXT("**THE FLOOR HAS PEELED OFF and teeth stand in it**"),
+			 Burning[0]->GetHurtingFloor() && Burning[0]->GetHurtingFloor()->GetKind() == ECataclysmFloorKind::Flesh);
 	TestTrue(TEXT("**the ground it marked**"),
 			 Burning[0]->IsWedge() && Burning[0]->WedgeDegrees == FFigures::EraseAngleDegrees
 				 && Burning[0]->RadiusCm == FFigures::RoomReachCm

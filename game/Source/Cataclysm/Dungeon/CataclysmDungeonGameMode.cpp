@@ -24,6 +24,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSilence.h"
@@ -7330,6 +7331,12 @@ void ACataclysmDungeonGameMode::OpenAndCloseTheGraves(const ACataclysmEnemyChara
 			* FCataclysmOpenGrave::HitShareOfTheBossPerSecond;
 		OpenGraves[Index] = ACataclysmGroundZone::SpawnForTheFloor(
 			const_cast<ACataclysmEnemyCharacter*>(Boss), Centre, Centre, FCataclysmOpenGrave::RadiusCm, PerSecond);
+		if (ACataclysmGroundZone* const Lies = OpenGraves[Index].Get())
+		{
+			// ITS LONG SIDE AWAY FROM THE HEADSTONE, which stands at its head.
+			Lies->SetActorRotation(FVector(Place.X, Place.Y, 0.0).Rotation());
+			Lies->LieAs(ECataclysmFloorKind::Grave);
+		}
 		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d's grave opens, %.1f a second"), Index, PerSecond);
 	}
 }
@@ -23833,6 +23840,7 @@ ACataclysmGroundZone* ACataclysmDungeonGameMode::PlaceASingularityWellAt(const F
 	}
 	// WELLS THAT OVERLAP BURN ONCE A SECOND BETWEEN THEM. Issue #2074.
 	Well->BurnsOnceASecondAs = FName(Effects::SingularityWellsKey);
+	Well->LieAs(ECataclysmFloorKind::Well);
 	// AND IT TURNS EVERY PROJECTILE INSIDE IT TOWARD ITS CENTRE, the row's "pull ... projectiles". Ruled 2026-10-01.
 	Well->SetProjectilePull(Effects::SingularityWellsProjectileTurnDegreesPerSecond);
 	SingularityWells.Add(Well);

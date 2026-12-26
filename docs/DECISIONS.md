@@ -2,6 +2,64 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-26 — Ground of Death, War and the Void that hurts is the floor itself, each in its own way
+
+**The project owner, 2026-12-25, on burning ground:** "It doesn't need to be its own floor, it should just be you know... burning ground". The coordinating
+session carried this over to the other three damage types on the same day; the words for each enemy's ground are the approved ones of `docs/Enemy_Looks.md`.
+
+- **Void Rift** is a long tear in the floor with depth in it and teeth along both lips, which bite until it closes.
+- **Corrupted** is black slime that creeps out over the floor, with bubbles like closed mouths.
+- **Erase** peels the floor off like skin; rows of teeth chew in what is under it for as long as it hurts, and then the skin closes.
+- **A Singularity Well** has slime under it that runs to its middle. The black ball of the approved page is a model of its own and is not made here.
+- **An awake headstone's grave** lies open and black in dirty frost, its long side toward the headstone. When the stone breaks, the earth closes over it.
+- **The player's own ground:** Death is dirty frost and black earth with pale blue in the cracks; War is oil and iron splinters with thin smoke; the Void is
+  black slime in threads, violet deep inside, and has no teeth.
+- **Any other ground of an enemy of these three types** gets what its type does to a floor: Death frost with pale green in the cracks, War oil and iron, the
+  Void slime. That includes the Gatekeeper's Soulfall, which got nothing made for it alone.
+- **All of it lies where burning ground lies in the drawing order:** under everything a skill draws and under every red warning. It reaches as far as the ground
+  hurts, and the floor's own stones stay visible in it. Ground of the other damage types keeps the patterned picture.
+
+- **No pink in the Void.** The inside of the rift and Erase's flesh are wet black-violet like the Voidling, light is seen only deep in the rift, and the teeth stay
+  pale, because they show the danger. The coordinating session's ruling of 2026-12-26, after the project owner had the Voidling's pink lips made black.
+
+**What it costs**, measured three times on 2026-12-26 at 2560 x 1440 while somebody used the PC, so the figures are rough: Erase's wedge of 18 m takes 0.83 to
+1.15 ms more on the graphics card in its worst moment, which is over the limit of 0.5 ms. It stays, because it is one boss's attack of 30 seconds. Each of the
+other seven took at most 0.65 ms in the worst of the three runs; the same place without any such ground gave 0.04 to 0.30 ms.
+
+How large, how many and how fast the teeth, splinters and bubbles are is this session's own choice: `tools/generate_hurting_floor.py` and
+`game/Source/Cataclysm/AbilitySystem/CataclysmHurtingFloor.cpp` hold it.
+
+---
+
+## 2026-12-26 — The game finishes its saves as it closes, and an older save gives way to a newer one
+
+**WHY.** The game crashed while it closed (exit code 43) when a save was still waiting to be written. A program that holds a save file open, as a virus scanner does, makes
+each write try for a whole second, so several waited behind each other. The coordinator showed it with a save file held open on purpose; earlier builds have the fault too.
+
+- **A save that has a newer one for the same file behind it is not written.** The newer one holds everything the older one would have and replaces it at once. The newest is
+  always written. If writing the newest fails, the file keeps what it held before, and the log says so.
+- **The game waits for the saves still under way as it closes**, before the engine takes anything down.
+- **The save of a death is as it was:** written at once, after the ones already waiting for its file.
+
+---
+
+## 2026-12-26 — Lava islands hold as many creatures as halls, and their files are loaded as the game starts
+
+**SAID FIRST.** Nobody has played it with the new number of creatures. Why the first loading of the files took 5.8 seconds was not found; it happened once.
+
+- **As many creatures as in halls.** Over 200 seeds a floor of halls holds 235.0 creatures on average. A floor of islands held 210.3, because it has fewer walked
+  cells (877 against 968). It asks for more for each cell since then (`LavaIslandsCrowding`) and holds 232.6.
+- **A creature that finds no place joins a group.** Where the islands have no place left for a further group, the groups with a free circle of 12 m get one more of
+  their own kind each in turn, up to half as many again. A creature whose kind stands alone stays alone, and in a narrow place at most three stand together, as before.
+- **The islands' models and materials are asked for in the background as the game starts.** In the first packaged game the first such floor stood still for
+  5.8 seconds while 67 models were loaded; in later runs of the same package it took 0.1 seconds. With this change they take 3 ms, and the whole floor 0.25 to 0.28 s.
+- **A model made while the game runs says how many centimetres one picture covers.** Without that the packaged game reported errors as such a floor was
+  drawn. The engine stops all threads for such a report: one run stood still for 5.7 seconds, and one never went on. It holds for the Void's town and War's field too.
+
+The numbers are this session's choice; the coordinator ordered "as many as in halls". `Cataclysm.LavaIslands.AFloorHoldsAsManyCreaturesAsAFloorOfHalls` counts them.
+
+---
+
 ## 2026-12-25 — A running body turns as one, skills lie over burning ground, and burning ground is the floor itself on fire
 
 **The project owner, 2026-12-25, watching the game run:** "there's one move, maybe emberhurl, where your character twists 360 degrees at the waist XD";
@@ -14,7 +72,7 @@ Decisions made outside the Google Drive documents, newest first.
   the floor; everything that flies, stands or strikes; an enemy's red warning on top of all. Ground that hurts is a picture on the floor since then, because a
   see-through surface over the floor hides every picture on it. Under Necrotic Ground's fog it stays a surface over the floor, since the fog would hide it.
 - **Demonic ground that hurts is the floor that is there, on fire:** soot through which its stones are seen, and low flames, 15 to 45 cm high and close together,
-  as far as the ground hurts and no further. An enemy's fire is dark red-orange, the player's own bright orange. Death's, War's and the Void's ground keep their look.
+  as far as the ground hurts and no further. An enemy's fire is dark red-orange, the player's own bright orange. Death's, War's and the Void's ground: the entry above.
 
 The heights, the number and the colours of the flames are this session's own choices: `tools/generate_burning_floor.py` and
 `game/Source/Cataclysm/AbilitySystem/CataclysmBurningFloor.cpp` hold them.

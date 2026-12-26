@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
@@ -30047,6 +30048,7 @@ bool FCataclysmTwoWellsOnceTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("two cadences left at least two wells"), Wells.Num() >= 2)
 		|| !TestEqual(TEXT("each well is marked as the row's"), Wells[0]->BurnsOnceASecondAs,
 					  FName(Effects::SingularityWellsKey))
+		|| !TestTrue(TEXT("and slime runs to its middle"), Wells[0]->GetHurtingFloor() && Wells[0]->GetHurtingFloor()->GetKind() == ECataclysmFloorKind::Well)
 		|| !TwoZonesOnOneSpot(*this, World, Player, Wells[0], Wells[1]))
 	{
 		return false;
