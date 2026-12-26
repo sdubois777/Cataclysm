@@ -503,6 +503,10 @@ CATACLYSM_TEST(FCataclysmWhipOneLashTest, "Cataclysm.WhipDrags.InABlowOneLashIsS
 
 	Rig.Shows(TEXT("Demonic_Whip_Ultimate"), EMoment::Way);
 	TestTrue(TEXT("a skill that draws no lash is struck with the hand's"), Whip.IsLashSeen() && Whip.Rope().IsShooting());
+	Rig.Pictures(Whip, 1.0);
+	TestFalse(TEXT("set-up: a second later it lies"), Whip.Rope().IsShooting());
+	Rig.Shows(TEXT("War_Whip_Basic"), EMoment::Way);
+	TestTrue(TEXT("and so is War's, whose own lash can hardly be seen"), Whip.IsLashSeen() && Whip.Rope().IsShooting());
 	return true;
 }
 
@@ -514,7 +518,7 @@ CATACLYSM_TEST(FCataclysmWhipTwoHandsTest, "Cataclysm.WhipDrags.OfTwoWhipsOnlyTh
 	{
 		return false;
 	}
-	Rig.Shows(TEXT("War_Whip_Basic"), ECataclysmVisualMoment::Way, /*bLeft=*/true);
+	Rig.Shows(TEXT("Void_Whip_Basic"), ECataclysmVisualMoment::Way, /*bLeft=*/true);
 	TestFalse(TEXT("the left one strikes"), Rig.Left->IsLashSeen());
 	TestTrue(TEXT("and the right one is drawn on"), Rig.Right->IsLashSeen());
 

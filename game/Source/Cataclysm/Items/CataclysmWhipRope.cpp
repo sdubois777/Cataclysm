@@ -82,7 +82,7 @@ namespace CataclysmWhipRopeFile
 	/**
 	 * WHICH BLOWS OF THE WHIP DRAW A LASH, read out of what each skill shows (`CataclysmSkillVisualsDemonic.cpp`, `...WarCunning.cpp`,
 	 * `...Void.cpp`, `...DeathWhip.cpp`) with how long its lash is SEEN: read off films of 90 pictures a second (basic attacks of Demonic and Void)
-	 * and of 30 (War, Death), the others from the life their effect is made with. NEVER LONGER, or no lash at all is seen for a while. A moment that is
+	 * and of 30 (Death), the others from the life their effect is made with. NEVER LONGER, or no lash at all is seen for a while. A moment that is
 	 * not here leaves the rope alone: arms that come out of the floor, a trap that strikes, a chain between two enemies. A blow whose skill has no look
 	 * of its own comes by `OnPlainBlow`.
 	 */
@@ -96,9 +96,10 @@ namespace CataclysmWhipRopeFile
 		{TEXT("Demonic_Whip_Movement"), EMoment::Dragged, EDoes::Away, 0.33f},
 		{TEXT("Demonic_Whip_Special"), EMoment::Flight, EDoes::AwayWhileSeen},
 
-		{TEXT("War_Whip_Basic"), EMoment::Way, EDoes::Away, 0.12f},
-		{TEXT("War_Whip_Support"), EMoment::Cast, EDoes::Away, 0.12f},
-		{TEXT("War_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.12f},
+		// WAR'S OWN LASH IS THE SAME LEATHER, and so thin and short that hardly a picture of a film shows it: the hand's makes the blow.
+		{TEXT("War_Whip_Basic"), EMoment::Way, EDoes::Shoots},
+		{TEXT("War_Whip_Support"), EMoment::Cast, EDoes::Shoots},
+		{TEXT("War_Whip_Heavy"), EMoment::Way, EDoes::Shoots},
 		{TEXT("War_Whip_Ultimate"), EMoment::While, EDoes::AwayWhileSeen},
 		{TEXT("War_Whip_Movement"), EMoment::Swung, EDoes::AwayAsLongAsItTakes},
 
