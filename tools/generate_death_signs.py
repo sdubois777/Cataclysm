@@ -1164,7 +1164,7 @@ Cover *= Own && Told.z < 0.02 ? 0 : Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(1.4, 4.5, Of.g) * Told.z : Skins * Lift;
 return Skins;
 """
-#: DIRTY FROST IN CROOKED STREAKS: from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them and through them, as in `FROST` of `generate_hurting_floor.py`. It shoots out at once and crumbles
+#: DIRTY FROST: feathers of it from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them and through them, as in `FROST` of `generate_hurting_floor.py`. It shoots out at once and crumbles
 #: as it is closed. `Told` is as `EARTH` tells it.
 FROST_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
@@ -1178,7 +1178,7 @@ Cover = 0;
     float2 q = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0));
     // IN METRES, or a long seam's frost would be coarser than a short one's.
     float2 At = (Kind > 0.5 ? float2(q.x / Narrow, q.y) * 0.6 : q * 3.6) + Own * float2(3.7, 6.1);
-    float A = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 2.6)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 2.6) * 1.31 + 0.37))).r - 1.24)), B = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 0.74 + 0.3)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 0.74 + 0.3) * 1.31 + 0.37))).r - 1.24)), Lines = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 0.9 + 0.23)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 0.9 + 0.23) * 1.31 + 0.37))).r - 1.24));
+    float A = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 2.6)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 2.6) * 1.31 + 0.37))).r - 1.24)), B = (0.62 + 0.71 * (Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), At / 0.74 + 0.3)).r + Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), ((At / 0.74 + 0.3) * 1.31 + 0.37))).r - 1.24));
     float Fine = Noise.Sample(NoiseSampler, At / 0.31).r, Grain = Noise.Sample(NoiseSampler, At / 0.12 + 0.17).r;
     float Feathers = 0.5 * Fine + 0.35 * Grain + 0.3 * (1 - abs(2 * B - 1.2)), Rime, Crack;
     if (Kind > 0.5)
@@ -1194,17 +1194,24 @@ Cover = 0;
     }
     else
     {
-        float Far = length(q), Turn = atan2(q.y, q.x);
-        // CROOKED: the angle is bent by a pattern on the floor and not by the distance, so that each streak has corners.
-        float Bent = Turn + (A - 0.62) * 1.5 * smoothstep(0.05, 0.7, Far) + (B - 0.62) * 0.4;
-        float Broad = Noise.SampleLevel(NoiseSampler, float2(Bent * 0.7958, Own * 0.137 + 0.11), 1).r, Thin = Noise.SampleLevel(NoiseSampler, float2(Bent * 2.8648, Own * 0.237 + 0.57), 1).r;
-        // HOW FAR INSIDE ITS TORN EDGE. It grows thinner toward the true rim and is never cut by it.
-        float In = lerp(0.30, 1.0, smoothstep(0.50, 0.74, 0.4 * Broad + 0.6 * Thin)) * Opens - Far + (A - 0.62) * 0.55 + (B - 0.62) * 0.34;
-        float Lies = smoothstep(-0.03, 0.30, min(In, (1 - Far) * 1.1));
-        // IT SITS IN FINE LINES like joints and in feathers between them; the middles of the stones are seen through it.
-        float Joint = (1 - smoothstep(0.010, 0.050, abs(Lines - 0.62))) * smoothstep(0.42, 0.62, 0.6 * Fine + 0.4 * Grain);
-        Rime = saturate(Lies * 3) * max(smoothstep(0.62, 0.88, Feathers - 0.30 * (1 - Lies)), 1.35 * Joint * Lies);
-        Crack = (1 - smoothstep(0.004, 0.011, abs(Lines - 0.62))) * smoothstep(0.2, 0.6, Lies) * smoothstep(0.55, 0.70, A);
+        // FEATHERS OF FROST 40 TO 80 cm LONG, each with its shaft and its barbs, crooked and mostly outward, with FREE FLOOR BETWEEN THEM. None
+        // crosses the true rim, and the outermost end up to 50 cm before it. One in six is missing. An even pattern looked like salt.
+        float2 Lies = q * 3.0, Cell = floor(Lies / 0.56);
+        Rime = 0;
+        Crack = 0;
+        [unroll] for (int Next = 0; Next < 9; ++Next)
+        {
+            float2 Near = Cell + float2(Next % 3 - 1, Next / 3 - 1);
+            float4 Dice = frac(sin(float4(dot(Near, float2(127.1, 311.7)), dot(Near, float2(269.5, 183.3)), dot(Near, float2(419.2, 371.9)), dot(Near, float2(75.7, 523.1))) + Own * 1.7) * 43758.5453);
+            float2 Its = (Near + 0.5 + (Dice.xy - 0.5) * 0.42) * 0.56, Way;
+            float Long = lerp(0.40, 0.80, Dice.z), Reaches = length(Its) + 0.5 * Long;
+            sincos(atan2(Its.y, Its.x) + (Dice.w - 0.5) * 2.1, Way.y, Way.x);
+            float u = dot(Lies - Its, Way) / Long + 0.5, v = dot(Lies - Its, float2(-Way.y, Way.x)) - (Dice.x - 0.5) * 1.2 * Long * (u - 0.5) * (u - 0.5) + (Fine - 0.62) * 0.05;
+            float There = (Reaches < 2.97 - 0.50 * Dice.y && frac(Dice.x * 7.3 + Dice.z * 3.1) > 0.16 ? 1 : 0) * step(0, u) * step(u, saturate((Opens * 4.0 - length(Its)) / 0.9));
+            float Wide = (0.03 + 0.17 * Long) * sqrt(saturate(1 - u)) * smoothstep(0.0, 0.14, u), Barb = 1 - smoothstep(0.24, 0.44, abs(frac((u * Long - abs(v) * 0.8) / 0.055 + Dice.y) - 0.5));
+            float Shaft = 1 - smoothstep(0.007, 0.017, abs(v));
+            Rime = max(Rime, There * max(Shaft, smoothstep(Wide, 0.7 * Wide, abs(v)) * Barb * smoothstep(0.34, 0.60, 0.6 * Fine + 0.4 * Grain)));
+        }
     }
     float Stays = B * 1.0 > 1.25 * Gone - 0.10 ? 1 : 0;
     Rime *= Stays;
