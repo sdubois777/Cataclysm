@@ -26,10 +26,8 @@ struct CATACLYSM_API FCataclysmWhipRope
 	/** "The whip's lash is as long as it strikes at any attack range" (docs/DECISIONS.md): in a blow it is drawn out so many times at most. */
 	static constexpr double DrawnOutAtMost = 1.5;
 	static constexpr double StepSeconds = 1.0 / 120.0;
-	/** How many steps it settles where it is laid. All, and it lies in its first picture as it will lie: 0.4 ms, after a stair, a leap or a load.
-	 *  Few after a blow, because that is every attack: it comes to rest where one sees it. */
-	static constexpr int32 SettlesAll = 120;
-	static constexpr int32 SettlesAfterABlow = 12;
+	/** How many steps it settles where it is laid, so that it lies in its first picture as it will lie: 0.6 ms, after a stair, a leap or a load. */
+	static constexpr int32 Settles = 120;
 	/** A longer picture than this is taken as one of this length: what a stop of the game missed is not caught up with. */
 	static constexpr double LongestPictureSeconds = 0.1;
 
@@ -37,6 +35,8 @@ struct CATACLYSM_API FCataclysmWhipRope
 	static constexpr double OutSeconds = 0.07;
 	static constexpr double HeldSeconds = 0.1;
 	static constexpr double FallsSeconds = 0.35;
+	/** After a blow that drew a lash of its own the hand's comes out of the handle within this time: neither there at once, nor laid with many steps. */
+	static constexpr double PaysOutSeconds = 0.2;
 
 	/** Where each point is. The first is the end of the handle. */
 	TStaticArray<FVector, Pieces + 1> At{InPlace, FVector::ZeroVector};
@@ -45,7 +45,14 @@ struct CATACLYSM_API FCataclysmWhipRope
 	static double HalfThickAt(int32 Point);
 
 	/** Lays it down anew: from the hand to the floor and away behind the holder. */
-	void Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ, int32 Settles = SettlesAll);
+	void Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ);
+
+	/** Lets it run out of the hand and down to the floor, that way. */
+	void PayOut(const FVector& Hand, const FVector& Toward);
+	bool IsPayingOut() const { return PaidSeconds >= 0.0; }
+
+	/** Where the middle of its holder's body is, from the hand: what hangs in the air goes round it and not through it. */
+	void HangsBeside(const FVector& FromHandToBody) { Body = FromHandToBody; }
 
 	/** One picture of the game: the hand is there now, its handle points that way, and the floor is that high. */
 	void Advance(const FVector& Hand, const FVector& HandleWay, double FloorZ, double Seconds);
@@ -62,12 +69,26 @@ private:
 
 	void Step(const FVector& Hand, const FVector& HandleWay, double FloorZ);
 	void StepOfAShot(const FVector& Hand, const FVector& HandleWay, double FloorZ);
+	void StepOfPayingOut(const FVector& Hand, double FloorZ);
+	/** Nothing of what it did before counts any more. */
+	void BeginAt(const FVector& Hand);
 	/** From the hand outward: no piece longer than it may be now, and no point under the floor. */
 	void Hold(FPoints& Points, double FloorZ) const;
 	/** From the hand to the floor and straight away. */
 	static void LayDown(FPoints& Points, const FVector& Hand, const FVector& Along, double FloorZ);
 
 	FPoints Speed{InPlace, FVector::ZeroVector};
+	/** From the hand to its holder's middle, if it has one. */
+	TOptional<FVector> Body;
+	/** It goes round its holder while that one walks. ON THE SPOT IT DOES NOT, or a turn would wind it up and pull away what lies on the floor; and wound
+	 *  round too far it slips through until it hangs free again. */
+	bool bGoesRound = false;
+	bool bWound = false;
+	FVector LastMiddle = FVector::ZeroVector;
+	FVector LastBody = FVector::ZeroVector;
+	void SeeHowItGoesRound(const FVector& Hand, double Seconds);
+	/** How far it goes round its holder, in radians, whichever way. */
+	double WoundBy(const FVector& Middle) const;
 	/** Where the hand was in the last step, and what is left of the last picture. */
 	FVector LastHand = FVector::ZeroVector;
 	double LeftSeconds = 0.0;
@@ -79,6 +100,9 @@ private:
 	double DrawnOut = 1.0;
 	FVector ShotToward = FVector::ZeroVector;
 	FPoints ShotFrom{InPlace, FVector::ZeroVector};
+	/** Since when it runs out of the hand: below nought when it does not. */
+	double PaidSeconds = -1.0;
+	FVector PaidToward = FVector::ZeroVector;
 };
 
 /**

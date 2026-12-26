@@ -60,8 +60,10 @@ def test_the_game_the_model_and_the_import_count_alike():
     assert number("Pieces") == whip_model.PIECES
     assert number("PieceCm") == whip_model.PIECE_CM
     assert float(re.search(r"constexpr int32 LashSlot = (\d);", CODE).group(1)) == whip_model.LASH
-    thick, thin = map(float, re.search(r"FMath::Lerp\(([\d.]+), ([\d.]+), static_cast<double>\(Point\)", CODE).groups())
-    assert (thick, thin) == (whip_model.THICK / 2, whip_model.THIN / 2)
+    ring, thick, thick_too, thin = map(float, re.search(r"FMath::Lerp\(([\d.]+), ([\d.]+), Cm / SwellsCm\) : FMath::Lerp\(([\d.]+), ([\d.]+), ", CODE).groups())
+    assert (ring, thick, thick_too, thin) == (whip_model.BEGINS / 2, whip_model.THICK / 2, whip_model.THICK / 2, whip_model.THIN / 2)
+    assert float(re.search(r"SwellsCm = ([\d.]+);", CODE).group(1)) == whip_model.SWELLS
+    assert float(re.search(r"TailAtCm = LengthCm - ([\d.]+);", CODE).group(1)) == whip_model.TAIL
     assert 'BONES = ["handle", *(f"lash_{k + 1:02d}" for k in range(28))]' in IMPORT
     assert whip_model.BONES == ["handle", *(f"lash_{k + 1:02d}" for k in range(28))]
     path = re.search(r'MeshPath = TEXT\("([^".]+)\.', CODE).group(1)

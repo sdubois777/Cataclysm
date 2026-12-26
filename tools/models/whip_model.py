@@ -20,9 +20,12 @@ PIECES, PIECE_CM = 28, 12.5
 LENGTH = PIECES * PIECE_CM
 #: The handle, and where the lash begins at its upper end.
 LOW, HIGH = -11.0, 17.0
-#: The thin tail's length, and how thick the lash is where it begins and where the tail does.
+#: The thin tail's length, and how thick the lash is at its thickest, a hand's breadth from the ring, and where the tail begins. IT WAS 4.5 AND 1.2 cm:
+#: as thin as the joints between the game's floor stones, and lost among them (film of 2026-12-25).
 TAIL = 25.0
-THICK, THIN = 4.5, 1.2
+THICK, THIN = 7.0, 3.0
+#: At the ring, and how far from it the lash is at its thickest.
+BEGINS, SWELLS = 4.6, 22.0
 BONES = ["handle", *(f"lash_{k + 1:02d}" for k in range(PIECES))]
 HANDLE, LASH = 0, 1
 MOST = 4000
@@ -37,7 +40,7 @@ PICTURE_CM = ROUND_CM * ALONG / STRANDS
 
 
 def half_thick(cm):
-    return np.interp(cm, (0, LENGTH - TAIL), (THICK / 2, THIN / 2))
+    return np.interp(cm, (0, SWELLS, LENGTH - TAIL), (BEGINS / 2, THICK / 2, THIN / 2))
 
 
 class Skin:
@@ -112,14 +115,14 @@ def whip():
     cm = np.linspace(0, LENGTH - TAIL, int((LENGTH - TAIL) / PIECE_CM * 4) + 1)
     r = half_thick(cm)
     # THE STITCHES GROW SMALLER as the lash grows thinner.
-    grown = np.concatenate(([0], np.cumsum(np.diff(cm) / PICTURE_CM * (r[0] / r[1:]) ** 0.7)))
+    grown = np.concatenate(([0], np.cumsum(np.diff(cm) / PICTURE_CM * (THICK / 2 / r[1:]) ** 0.7)))
     s.tube(list(zip(HIGH + cm, r, strict=True)), 10, grown, "braid", LASH)
     # A KNOT, and after it the tail: one thin strand of leather, frayed at its end.
-    knot = [(-1.6, 0.7), (-1.0, 1.05), (0.0, 1.2), (1.0, 1.0), (1.7, 0.6)]
+    knot = [(-2.6, 1.5), (-1.7, 2.1), (0.0, 2.4), (1.7, 2.0), (2.8, 1.2)]
     at = HIGH + LENGTH - TAIL
     s.tube([(at + z, one) for z, one in knot], 8, [0.1 * k for k in range(5)], "tail", LASH)
     tail = np.linspace(0.5, TAIL, 9)
-    s.tube([(at + z, one) for z, one in zip(tail, np.interp(tail, (0, 15, TAIL), (0.5, 0.42, 0.28)), strict=True)], 5, list(tail / 30), "tail", LASH)
+    s.tube([(at + z, one) for z, one in zip(tail, np.interp(tail, (0, 15, TAIL), (1.15, 1.0, 0.6)), strict=True)], 5, list(tail / 30), "tail", LASH)
     if s.triangles() > MOST:
         raise SystemExit(f"{s.triangles()} triangles and at most {MOST} are allowed")
     return s
@@ -154,8 +157,8 @@ def cloud(rows, seed, size, stretch=1.0):
     return out
 
 
-def leather(worn, deep, grain, dark=(0.020, 0.012, 0.008), light=(0.115, 0.066, 0.036)):
-    """Dark in the depth, rubbed lighter where it stands out."""
+def leather(worn, deep, grain, dark=(0.026, 0.015, 0.009), light=(0.28, 0.165, 0.088)):
+    """Dark in the depth, rubbed light where it stands out: on the game's dark floor the lash is seen by its rubbed strands. The handle has a darker one."""
     return mix(mix(dark, light, np.clip(worn, 0, 1)), (0.004, 0.003, 0.002), np.clip(deep, 0, 1)) * (1 + 0.18 * grain[..., None])
 
 

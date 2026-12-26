@@ -263,12 +263,39 @@ CATACLYSM_TEST(FCataclysmWhipLongPictureTest, "Cataclysm.WhipDrags.AfterAPicture
 	AddInfo(FString::Printf(TEXT("one picture of the rope at 60 a second takes %.4f ms"), (FPlatformTime::Seconds() - Began) * 1000.0 / 600.0));
 	FRope Laid;
 	const double LaidAt = FPlatformTime::Seconds();
-	for (int32 Blow = 0; Blow < 100; ++Blow)
+	for (int32 Jump = 0; Jump < 20; ++Jump)
 	{
-		Laid.Lay(Hand, HandleWay, FVector::BackwardVector, Floor, FRope::SettlesAfterABlow);
+		Laid.Lay(Hand, HandleWay, FVector::BackwardVector, Floor);
 	}
-	AddInfo(FString::Printf(TEXT("laid after a blow it takes %.4f ms, of at most 0.1"), (FPlatformTime::Seconds() - LaidAt) * 1000.0 / 100.0));
+	AddInfo(FString::Printf(TEXT("laid anew after a jump it takes %.4f ms, once"), (FPlatformTime::Seconds() - LaidAt) * 1000.0 / 20.0));
 	TestTrue(TEXT("and its end is where a rope of 3.5 m can be"), FVector::Distance(Rope.At[0], Rope.At[FRope::Pieces]) <= 1.03 * FRope::LengthCm);
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWhipPaysOutTest, "Cataclysm.WhipDrags.AfterABlowItRunsOutOfTheHandAndIsNotThereAtOnce")
+{
+	using namespace CataclysmWhipDragsTest;
+	FRope Rope = Lying();
+	Rope.PayOut(Hand, FVector::RightVector);
+	double Before = 0.0;
+	double Most = 0.0;
+	double Long = 0.0;
+	double Low = 0.0;
+	for (int32 Picture = 0; Picture < 15; ++Picture)
+	{
+		Rope.Advance(Hand, HandleWay, Floor, 1.0 / 60.0);
+		const double Out = FVector::Distance(Rope.At[0], Rope.At[FRope::Pieces]);
+		TestTrue(*FString::Printf(TEXT("picture %d: it goes out and not back, %.0f cm after %.0f"), Picture, Out, Before), Out > Before - 5.0);
+		Most = FMath::Max(Most, Out - Before);
+		Long = FMath::Max(Long, Longest(Rope));
+		Low = FMath::Min(Low, Lowest(Rope, Floor));
+		Before = Out;
+	}
+	TestTrue(*FString::Printf(TEXT("its end goes at most a fifth of its length in one picture: %.0f cm"), Most), Most < 0.2 * FRope::LengthCm);
+	TestTrue(*FString::Printf(TEXT("no piece is longer than it is made: %.4f"), Long / FRope::PieceCm), Long <= 1.03 * FRope::PieceCm);
+	TestTrue(TEXT("and nothing is in the floor"), Low >= -0.01);
+	TestFalse(TEXT("after a quarter of a second it is out"), Rope.IsPayingOut());
+	TestTrue(*FString::Printf(TEXT("and lies along the blow: %s"), *Rope.At[FRope::Pieces].ToCompactString()), Rope.At[FRope::Pieces].Y > 150.0);
 	return true;
 }
 
@@ -287,6 +314,61 @@ CATACLYSM_TEST(FCataclysmWhipTurnsTest, "Cataclysm.WhipDrags.TurningOnTheSpotLea
 		Most = FMath::Max(Most, FVector::Distance(Rope.At[Index], Before.At[Index]));
 	}
 	TestTrue(*FString::Printf(TEXT("the last metre and a quarter lies where it lay: %.1f cm at most"), Most), Most < 10.0);
+
+	// WITH A BODY BESIDE THE HAND AS WELL: on the spot the lash does not go round it, or two turns would wind it up and pull it in.
+	FRope Beside;
+	Beside.HangsBeside(Hand * FVector(-1.0, -1.0, 0.0));
+	Beside.Lay(Hand, HandleWay, FVector::BackwardVector, Floor);
+	const FRope Lay = Beside;
+	for (int32 Picture = 1; Picture <= 240; ++Picture)
+	{
+		Beside.HangsBeside(Turned(Hand, 3.0 * Picture) * FVector(-1.0, -1.0, 0.0));
+		Beside.Advance(Turned(Hand, 3.0 * Picture), Turned(HandleWay, 3.0 * Picture), Floor, 1.0 / 60.0);
+	}
+	Most = 0.0;
+	for (int32 Index = FRope::Pieces / 2 + 4; Index <= FRope::Pieces; ++Index)
+	{
+		Most = FMath::Max(Most, FVector::Distance(Beside.At[Index], Lay.At[Index]));
+	}
+	TestTrue(*FString::Printf(TEXT("after two turns of a body it lies where it lay: %.1f cm at most"), Most), Most < 25.0);
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWhipGoesRoundTest, "Cataclysm.WhipDrags.WhoRunsBackOverItHasItRoundThemAndNotThroughThem")
+{
+	using namespace CataclysmWhipDragsTest;
+	// A RUN OF A SECOND, A TURN ROUND IN 12 PICTURES, AND BACK. Once with a body beside the hand, and once without: the control, which goes through.
+	double Nearest[2] = {1000.0, 1000.0};
+	for (const bool bBody : {false, true})
+	{
+		FRope Rope;
+		FVector Body = FVector::ZeroVector;
+		const auto Beside = [&Rope, bBody](double Yaw)
+		{
+			if (bBody)
+			{
+				Rope.HangsBeside(Turned(Hand, Yaw) * FVector(-1.0, -1.0, 0.0));
+			}
+		};
+		Beside(0.0);
+		Rope.Lay(Hand, HandleWay, FVector::BackwardVector, Floor);
+		for (int32 Picture = 0; Picture < 150; ++Picture)
+		{
+			const double Yaw = -FMath::Clamp((Picture - 60) * 15.0, 0.0, 180.0);
+			Body += Turned(FVector::ForwardVector, Yaw) * 600.0 / 60.0;
+			Beside(Yaw);
+			Rope.Advance(Body + Turned(Hand, Yaw), Turned(HandleWay, Yaw), Floor, 1.0 / 60.0);
+			for (int32 Index = 4; Index <= FRope::Pieces; ++Index)
+			{
+				if (Rope.At[Index].Z > Floor + 14.0)
+				{
+					Nearest[bBody] = FMath::Min(Nearest[bBody], FVector::Dist2D(Rope.At[Index], Body));
+				}
+			}
+		}
+	}
+	TestTrue(*FString::Printf(TEXT("control: without a body it comes within %.1f cm of its middle"), Nearest[0]), Nearest[0] < 12.0);
+	TestTrue(*FString::Printf(TEXT("what hangs stays outside the body: %.1f cm from its middle"), Nearest[1]), Nearest[1] > 18.0);
 	return true;
 }
 

@@ -26,8 +26,21 @@ namespace CataclysmWhipRopeFile
 	constexpr double OnTheFloorCm = 0.3;
 	constexpr double RestsBelowCm = 0.03;
 	constexpr double FastestCm = 1500.0;
-	/** THE HANDLE LEADS the first pieces, each less. */
-	constexpr double HandleLeads[] = {0.5, 0.3, 0.16, 0.08};
+	/** THE HANDLE LEADS the first pieces, each less. IN EVERY STEP, so a little is much: 0.08 for the fourth held half a metre out like a rod. */
+	constexpr double HandleLeads[] = {0.25, 0.05, 0.01};
+	/** What hangs in the air stays so far from the middle of its holder. The pieces nearest the hand are free: the hand is beside the hip. */
+	constexpr double BodyCm = 24.0;
+	constexpr int32 FreeOfTheBody = 2;
+	constexpr double HangsAboveCm = 8.0;
+	/** Further round its holder than this it slips through, until it is less far round than that. */
+	constexpr double WoundRadians = 3.6;
+	constexpr double FreeRadians = 2.0;
+	/** So fast its holder walks, and so fast one that stands turns. */
+	constexpr double WalksCm = 60.0;
+	constexpr double TurnsRadians = 0.7;
+	/** Laid down it lies in soft bends, so far to either side: nobody's lash lies straight as a ruler. */
+	constexpr double BendsDegrees = 40.0;
+	constexpr double BendsEachPiece = 0.42;
 
 	/** The hand went further than this in one picture: a blink, a stair or a load. And a floor that is so much higher or lower is another. */
 	constexpr double JumpCm = 250.0;
@@ -81,14 +94,14 @@ namespace CataclysmWhipRopeFile
 		{TEXT("Demonic_Whip_Movement"), EMoment::Dragged, EDoes::Away, 0.5f},
 		{TEXT("Demonic_Whip_Special"), EMoment::Flight, EDoes::AwayWhileSeen},
 
-		{TEXT("War_Whip_Basic"), EMoment::Way, EDoes::Away, 0.3f},
-		{TEXT("War_Whip_Support"), EMoment::Cast, EDoes::Away, 0.4f},
-		{TEXT("War_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.4f},
+		{TEXT("War_Whip_Basic"), EMoment::Way, EDoes::Away, 0.15f},
+		{TEXT("War_Whip_Support"), EMoment::Cast, EDoes::Away, 0.15f},
+		{TEXT("War_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.15f},
 		{TEXT("War_Whip_Ultimate"), EMoment::While, EDoes::AwayWhileSeen},
 		{TEXT("War_Whip_Movement"), EMoment::Swung, EDoes::AwayAsLongAsItTakes, 0.1f},
 
-		{TEXT("Void_Whip_Basic"), EMoment::Way, EDoes::Away, 0.6f},
-		{TEXT("Void_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.6f},
+		{TEXT("Void_Whip_Basic"), EMoment::Way, EDoes::Away, 0.42f},
+		{TEXT("Void_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.42f},
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, EDoes::LaidAnew},
 		{TEXT("Void_Whip_Special"), EMoment::Arrive, EDoes::Shoots},
 
@@ -133,8 +146,11 @@ namespace CataclysmWhipRopeFile
 
 double FCataclysmWhipRope::HalfThickAt(int32 Point)
 {
-	// AS `tools/models/whip_model.py` MAKES IT: 4.5 cm at the handle and 1.2 cm at the end.
-	return FMath::Lerp(2.25, 0.6, static_cast<double>(Point) / Pieces);
+	// AS `tools/models/whip_model.py` MAKES IT: 4.6 cm at the ring, 7 cm a hand's breadth further, 3 cm where the tail begins.
+	constexpr double SwellsCm = 22.0;
+	constexpr double TailAtCm = LengthCm - 25.0;
+	const double Cm = Point * PieceCm;
+	return Cm < SwellsCm ? FMath::Lerp(2.3, 3.5, Cm / SwellsCm) : FMath::Lerp(3.5, 1.5, FMath::Min((Cm - SwellsCm) / (TailAtCm - SwellsCm), 1.0));
 }
 
 void FCataclysmWhipRope::LayDown(FPoints& Points, const FVector& Hand, const FVector& Along, double FloorZ)
@@ -148,25 +164,61 @@ void FCataclysmWhipRope::LayDown(FPoints& Points, const FVector& Hand, const FVe
 		if (Point.Z < Floor)
 		{
 			const double Up = FMath::Max(Points[Index - 1].Z - Floor, 0.0);
-			Point = Points[Index - 1] + Along * FMath::Sqrt(FMath::Max(FMath::Square(PieceCm) - FMath::Square(Up), 0.0));
+			const double Turned = FMath::DegreesToRadians(CataclysmWhipRopeFile::BendsDegrees) * FMath::Sin(Index * CataclysmWhipRopeFile::BendsEachPiece);
+			const FVector Way = Along * FMath::Cos(Turned) + FVector(-Along.Y, Along.X, 0.0) * FMath::Sin(Turned);
+			Point = Points[Index - 1] + Way * FMath::Sqrt(FMath::Max(FMath::Square(PieceCm) - FMath::Square(Up), 0.0));
 			Point.Z = Floor;
 		}
 		Points[Index] = Point;
 	}
 }
 
-void FCataclysmWhipRope::Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ, int32 Settles)
+void FCataclysmWhipRope::Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ)
 {
+	BeginAt(Hand);
 	LayDown(At, Hand, CataclysmWhipRopeFile::Level(Behind, FVector::BackwardVector), FloorZ);
-	Speed = FPoints(InPlace, FVector::ZeroVector);
-	LastHand = Hand;
-	LeftSeconds = 0.0;
-	ShotSeconds = -1.0;
-	DrawnOut = 1.0;
 	for (int32 Settling = 0; Settling < Settles; ++Settling)
 	{
 		Step(Hand, HandleWay, FloorZ);
 	}
+}
+
+void FCataclysmWhipRope::PayOut(const FVector& Hand, const FVector& Toward)
+{
+	BeginAt(Hand);
+	At = FPoints(InPlace, Hand);
+	PaidToward = CataclysmWhipRopeFile::Level(Toward, FVector::ForwardVector);
+	PaidSeconds = 0.0;
+}
+
+void FCataclysmWhipRope::StepOfPayingOut(const FVector& Hand, double FloorZ)
+{
+	PaidSeconds += StepSeconds;
+	const double Share = FMath::SmoothStep(0.0, 1.0, PaidSeconds / PaysOutSeconds);
+	LayDown(At, Hand, PaidToward, FloorZ);
+	for (int32 Index = 0; Index <= Pieces; ++Index)
+	{
+		At[Index] = FMath::Lerp(Hand, At[Index], Share);
+	}
+	Hold(At, FloorZ);
+	if (PaidSeconds >= PaysOutSeconds)
+	{
+		PaidSeconds = -1.0;
+	}
+}
+
+void FCataclysmWhipRope::BeginAt(const FVector& Hand)
+{
+	Speed = FPoints(InPlace, FVector::ZeroVector);
+	LastHand = Hand;
+	LastBody = Body.Get(FVector::ZeroVector);
+	LastMiddle = Hand + LastBody;
+	bGoesRound = Body.IsSet();
+	bWound = false;
+	LeftSeconds = 0.0;
+	ShotSeconds = -1.0;
+	PaidSeconds = -1.0;
+	DrawnOut = 1.0;
 }
 
 void FCataclysmWhipRope::Hold(FPoints& Points, double FloorZ) const
@@ -255,6 +307,15 @@ void FCataclysmWhipRope::Step(const FVector& Hand, const FVector& HandleWay, dou
 		for (int32 Index = 1; Index <= Pieces; ++Index)
 		{
 			At[Index].Z = FMath::Max(At[Index].Z, Floor[Index]);
+			if (bGoesRound && !bWound && Index > FreeOfTheBody && At[Index].Z > Floor[Index] + HangsAboveCm)
+			{
+				const FVector Middle = Hand + *Body;
+				const FVector Off(At[Index].X - Middle.X, At[Index].Y - Middle.Y, 0.0);
+				if (const double Far = Off.Size(); Far < BodyCm && Far > 0.1)
+				{
+					At[Index] += Off * ((BodyCm - Far) / Far);
+				}
+			}
 		}
 	}
 	Hold(At, FloorZ);
@@ -285,6 +346,7 @@ void FCataclysmWhipRope::Shoot(const FVector& Toward, double ReachCm)
 	DrawnOut = FMath::Max(ShotCm / LengthCm, 1.0);
 	ShotFrom = At;
 	ShotSeconds = 0.0;
+	PaidSeconds = -1.0;
 }
 
 void FCataclysmWhipRope::StepOfAShot(const FVector& Hand, const FVector& HandleWay, double FloorZ)
@@ -324,6 +386,40 @@ void FCataclysmWhipRope::StepOfAShot(const FVector& Hand, const FVector& HandleW
 	}
 }
 
+double FCataclysmWhipRope::WoundBy(const FVector& Middle) const
+{
+	double All = 0.0;
+	for (int32 Index = 1; Index <= Pieces; ++Index)
+	{
+		const FVector A = At[Index - 1] - Middle;
+		const FVector B = At[Index] - Middle;
+		All += FMath::Atan2(A.X * B.Y - A.Y * B.X, A.X * B.X + A.Y * B.Y);
+	}
+	return FMath::Abs(All);
+}
+
+void FCataclysmWhipRope::SeeHowItGoesRound(const FVector& Hand, double Seconds)
+{
+	using namespace CataclysmWhipRopeFile;
+	if (!Body)
+	{
+		return;
+	}
+	const FVector Middle = Hand + *Body;
+	const double Turned = FMath::Abs(FMath::Atan2(LastBody.X * Body->Y - LastBody.Y * Body->X, LastBody.X * Body->X + LastBody.Y * Body->Y));
+	if ((Middle - LastMiddle).Size2D() > WalksCm * Seconds)
+	{
+		bGoesRound = true;
+	}
+	else if (Turned > TurnsRadians * Seconds)
+	{
+		bGoesRound = false;
+	}
+	LastMiddle = Middle;
+	LastBody = *Body;
+	bWound = bGoesRound && WoundBy(Middle) > (bWound ? FreeRadians : WoundRadians);
+}
+
 void FCataclysmWhipRope::Advance(const FVector& Hand, const FVector& HandleWay, double FloorZ, double Seconds)
 {
 	LeftSeconds += FMath::Clamp(Seconds, 0.0, LongestPictureSeconds);
@@ -334,6 +430,7 @@ void FCataclysmWhipRope::Advance(const FVector& Hand, const FVector& HandleWay, 
 	}
 	// WHERE THE HAND WAS AT EACH STEP'S OWN TIME, so that short and long pictures move it alike. What is left over is drawn by `Seen`.
 	const double AllSeconds = LeftSeconds;
+	SeeHowItGoesRound(Hand, AllSeconds);
 	LeftSeconds = FMath::Max(LeftSeconds - Steps * StepSeconds, 0.0);
 	const FVector From = LastHand;
 	for (int32 Index = 1; Index <= Steps; ++Index)
@@ -343,6 +440,10 @@ void FCataclysmWhipRope::Advance(const FVector& Hand, const FVector& HandleWay, 
 		if (IsShooting())
 		{
 			StepOfAShot(Now, HandleWay, FloorZ);
+		}
+		else if (IsPayingOut())
+		{
+			StepOfPayingOut(Now, FloorZ);
 		}
 		else
 		{
@@ -582,7 +683,7 @@ void UCataclysmWhipRopeComponent::TickComponent(float DeltaTime, ELevelTick Tick
 			if (Now >= HiddenUntil && HiddenWhile.IsEmpty())
 			{
 				ShowLash(true);
-				// STRETCHED ALONG THE BLOW, and the next steps pull it back.
+				// OUT ALONG THE BLOW, and the next steps pull it back.
 				bLaid = false;
 			}
 		}
@@ -591,10 +692,18 @@ void UCataclysmWhipRopeComponent::TickComponent(float DeltaTime, ELevelTick Tick
 			bLaid = false;
 			LastBlow = FVector::ZeroVector;
 		}
+		Lash.HangsBeside(Holder->GetActorLocation() - Hand);
 		if (!bLaid)
 		{
-			Lash.Lay(Hand, HandleWay, LastBlow.IsNearlyZero() ? -Holder->GetActorForwardVector() : LastBlow, Floor,
-					 bElsewhere ? FCataclysmWhipRope::SettlesAll : FCataclysmWhipRope::SettlesAfterABlow);
+			const FVector Along = LastBlow.IsNearlyZero() ? -Holder->GetActorForwardVector() : LastBlow;
+			if (bElsewhere)
+			{
+				Lash.Lay(Hand, HandleWay, Along, Floor);
+			}
+			else
+			{
+				Lash.PayOut(Hand, Along);
+			}
 			bLaid = true;
 			bElsewhere = false;
 			++Laid;
