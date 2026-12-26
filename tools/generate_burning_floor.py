@@ -71,25 +71,27 @@ return lerp(Burnt, float3(0.012, 0.011, 0.010), Smoke);
 """
 
 #: `Half` is half the ground's length, half its width, how round its corners are, and how far a wedge opens to either side, all in cm but the last.
+#: `At` is the place on the floor in metres: divided in nodes, because a place in the world is a number of two parts, which these words cannot divide.
 UNDER = f"""
 float2 P = (UV - 0.5) * 2.0 * (Half.xy + {PAST_THE_EDGE_CM}), Q = abs(P) - (Half.xy - Round.x);
 float In = Round.x - length(max(Q, 0.0)) - min(max(Q.x, Q.y), 0.0), Out = length(P);
 if (Round.y > 0.0 && Round.y < 3.14) In = min(In, sin(clamp(Round.y - abs(atan2(P.y, P.x)), -1.5708, 1.5708)) * Out);
-float A = Noise.SampleLevel(NoiseSampler, At / 260.0, 0).r, B = Noise.Sample(NoiseSampler, At / 74.0 + 0.3).r;
+float A = Noise.SampleLevel(NoiseSampler, At / 2.6, 0).r, B = Noise.Sample(NoiseSampler, At / 0.74 + 0.3).r;
 float Soot = smoothstep(-14.0, 40.0, In + (A - 0.5) * 60.0 + (B - 0.5) * 26.0) * smoothstep(-{PAST_THE_EDGE_CM}, -8.0, In);
 float Lies = saturate((Now - BornAt - Spread * saturate(P.x / (2.0 * Half.x) + 0.5)) * 4.0);
 float Gone = Now - ClosesAt, Stays = saturate((1.0 - Gone - 0.45 * A) * 2.2);
 // HALF SEE-THROUGH, darker here and lighter there: the floor's own stones are seen everywhere.
 Cover = saturate(Soot * (0.3 + 0.55 * B)) * Lies * Stays;
 // THE FIRE'S LIGHT ON THE STONES, weak and never still.
-float Light = Noise.SampleLevel(NoiseSampler, At / 170.0 + float2(0.21, 0.33) * Now, 0).r * Noise.SampleLevel(NoiseSampler, At / 120.0 - float2(0.27, 0.18) * Now, 0).r;
+float Light = Noise.SampleLevel(NoiseSampler, At / 1.7 + float2(0.21, 0.33) * Now, 0).r * Noise.SampleLevel(NoiseSampler, At / 1.2 - float2(0.27, 0.18) * Now, 0).r;
 Glow = lerp(Fire, sqrt(Fire), 0.35) * lerp(0.5, 0.3, Hostile) * Light * smoothstep(0.0, 45.0, In) * Lies * saturate(1.0 - Gone * 2.0);
 return float3(0.016, 0.013, 0.011);
 """
 
 
-def flat(g, source, **channels):
-    made = g.node(unreal.MaterialExpressionComponentMask, **{one: channels.get(one, False) for one in "rgba"})
+def flat(g, source):
+    """Its first two parts."""
+    made = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=False, a=False)
     g.wire(source, made, "")
     return made
 
@@ -141,8 +143,8 @@ def soot():
     g = fx.Graph(made)
     half = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Half", default_value=unreal.LinearColor(200.0, 200.0, 200.0, 0.0))
     look = code(g, UNDER, {
-        "UV": g.node(unreal.MaterialExpressionTextureCoordinate), **times(g), "At": flat(g, g.node(unreal.MaterialExpressionWorldPosition), r=True, g=True),
-        "Half": flat(g, half, r=True, g=True), "Round": g.pair((half, "B"), (half, "A")), "Spread": scalar(g, "Spread", 0.0),
+        "UV": g.node(unreal.MaterialExpressionTextureCoordinate), **times(g), "At": g.over(flat(g, g.node(unreal.MaterialExpressionWorldPosition)), 100.0),
+        "Half": flat(g, half), "Round": g.pair((half, "B"), (half, "A")), "Spread": scalar(g, "Spread", 0.0),
         "Hostile": scalar(g, "Hostile", 0.0), "Fire": fire(g), "Noise": picture(g, "T_FX_Noise")}, THREE, (("Cover", ONE), ("Glow", THREE)))
     g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
     g.out((look, "Cover"), unreal.MaterialProperty.MP_OPACITY)
