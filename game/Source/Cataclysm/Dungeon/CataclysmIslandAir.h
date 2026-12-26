@@ -22,28 +22,31 @@ struct FCataclysmIslandTerrain;
 struct FCataclysmIslandAir
 {
 	/** The wind blows across the picture and swings by twenty degrees to each side within a minute. */
-	float WindCmPerSecond = 60.0f;
+	float WindCmPerSecond = 30.0f;
 
 	/** FLAKES. They fill a box round what the camera sees; one that leaves it comes in again at the other side, too small to be seen there. */
 	FVector FlakeBoxCm = FVector(1400.0, 2400.0, 600.0);
-	int32 FlakesInTheBox = 3500;
-	float FlakeSmallCm = 1.4f;
-	float FlakeLargeCm = 4.5f;
-	float FlakeFallsCmPerSecond = 45.0f;
-	float FlakeBright = 0.17f;
+	int32 FlakesInTheBox = 1750;
+	float FlakeSmallCm = 2.0f;
+	float FlakeLargeCm = 5.0f;
+	float FlakeFallsCmPerSecond = 40.0f;
+	float FlakeBright = 0.15f;
 
-	/** SMOKE. One soft piece for each place, so far apart over open lava and over its crust. `Most` is what one piece hides of what lies behind it. */
-	float SmokeApartCm = 210.0f;
-	float SmokeApartOverCrustCm = 520.0f;
-	float SmokeWideCm = 380.0f;
-	float SmokeRisesCm = 260.0f;
-	float SmokeMost = 0.52f;
+	/** SMOKE comes off single places at the edge of open lava, and off some on the crust of lakes. Each has so many sheets in the air, one after another at even times, so that
+	 *  they lie over each other in one strip along the wind. `Long` is a sheet's length when it goes, and `Most` what one hides of what lies behind it. */
+	float SmokeApartCm = 800.0f;
+	float SmokeApartOverCrustCm = 1300.0f;
+	int32 SheetsEach = 5;
+	float SmokeLongCm = 500.0f;
+	float SmokeRisesCm = 220.0f;
+	float SmokeMost = 0.15f;
 	float SmokeBright = 0.10f;
 
-	/** SPARKS, only over open lava. */
+	/** SPARKS come off the edge of open lava and fly outward over the dark ground, where they are seen. */
 	float SparksApartCm = 90.0f;
-	float SparkCm = 2.0f;
-	float SparkRisesCm = 170.0f;
+	float SparkCm = 2.5f;
+	float SparkRisesCm = 250.0f;
+	float SparkFliesCm = 280.0f;
 	float SparkBright = 2.2f;
 
 	/** Makes all of it over a land whose middle lies where the actor stands. What is made is handed back; the looks join `Looks`, which are told where the land lies, unless they are among them. */

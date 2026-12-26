@@ -53,7 +53,7 @@ WOOD_BRIGHT = 0.35
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 1.0, 0.29, 0.21
 #: How much light each part of the ground gives back. The sun is warm, so all of it is a little blue. Measured in the game against the photographs: rock 62 to 80 of
 #: 255, ash 82 to 100, broken lava 30 to 45.
-GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.97, 0.975, 1.29)", "GREY": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
+GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.90, 1.0, 1.26)", "GREY": "float3(0.985, 1.0, 1.02)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
                 #: How much ash lies: a third of the walked ground. And which of a picture's smaller copies stands for 40 cm of ground.
                 "LEVEL": "-0.09", "SOFT": "5.5"}
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
@@ -290,13 +290,13 @@ return At + Right * Corner.x + Up * Corner.y - Where;
 FLAKES_GO = WIND + """
 float3 Box = float3(BoxX, BoxY, BoxZ);
 float Turns = Time * lerp(0.5, 1.5, Luck.z);
-float2 Sways = 9 * float2(sin(Turns * 1.3 + Luck.x * 40), cos(Turns + Luck.y * 40));
+float2 Sways = 6 * float2(sin(Turns * 1.3 + Luck.x * 40), cos(Turns + Luck.y * 40));
 float3 Flown = float3(Start.xy + Blown + Sways, Start.z - FloorAt - Falls * lerp(0.67, 1.33, Luck.x) * Time);
 float3 Low = float3(Eye.xy + float2(0.577 * (Eye.z - FloorAt), 0) - Box.xy / 2, 0);
 float3 In = frac((Flown - Low) / Box) * Box, Off = min(In, Box - In);
 float3 At = Low + In + float3(0, 0, FloorAt);
 float Far = distance(Eye, At);
-float Wide = max(lerp(Small, Large, pow(Luck.y, 1.4)) * (Luck.w > 0.96 ? 1.5 : 1), Far * 0.0013);
+float Wide = max(lerp(Small, Large, pow(Luck.y, 1.4)) * (Luck.w > 0.96 ? 1.4 : 1), Far * 0.0013);
 Wide *= saturate(Off.x / 90) * saturate(Off.y / 90) * saturate(In.z / 20) * saturate((Box.z - In.z) / 60) * saturate(Far / 60 - 1.5);
 float2 Half = 0.5 * Wide * float2(1, lerp(0.4, 1, abs(cos(Turns * 1.7 + Luck.w * 9))));
 float Turn = Turns + Luck.w * 6.28;
@@ -306,44 +306,50 @@ FLAKES_SEEN = """
 float2 Out = UV * 2 - 1;
 float Torn = Noise.Sample(NoiseSampler, UV * 0.22 + floor(Luck.xy * 7) * 0.143).r - 0.62;
 Cover = 0.92 * smoothstep(0, 0.18, 0.86 - length(Out * float2(1, 1.25)) - 1.5 * Torn);
-return float3(1.0, 0.97, 0.94) * Bright * lerp(0.62, 1.12, Luck.w);
+return float3(1.0, 0.97, 0.94) * Bright * lerp(0.68, 1.0, Luck.w);
 """
-#: SMOKE: a piece rises off the lava, drifts with the wind, grows, tears apart and is gone after four to six seconds; then it begins again.
-AGE = "float Life = lerp(4, 6, Luck.y), Age = frac(Time / Life + Luck.x), Round = floor(Time / Life + Luck.x);\n"
+#: SMOKE KEEPS COMING OFF ITS PLACE: a new sheet about every two seconds, five in the air, each for eight to ten. It begins a metre wide, is drawn out along the wind while it
+#: rises, and lies over the ones before and after it, so that they are one strip.
+AGE = "float Life = lerp(8, 10, Luck.y), Age = frac(Time / Life + Luck.x), Round = floor(Time / Life + Luck.x);\n"
 SMOKE_GO = WIND + AGE + """
-float3 At = Start + float3(Blows * Age * Life * 0.8, 25 + Rises * pow(Age, 0.8));
-At.xy += 90 * (frac(sin(Round * float2(12.99, 78.23) + Luck.xw * 50) * 43758.5) - 0.5);
-float2 Half = 0.5 * Size * lerp(0.45, 1.15, Age) * lerp(0.8, 1.15, Luck.w);
-float Turn = Luck.w * 6.28 + 0.5 * (Luck.x - 0.5) * Age;
-""" + FACES
+float3 Along = normalize(float3(normalize(Blows), 0.30));
+float Reach = Long * lerp(0.20, lerp(0.85, 1.15, Luck.w), Age);
+float3 At = Start + float3(Blows * Age * Life * 0.8, 20 + Rises * pow(Age, 0.9)) + Along * Reach * 0.36;
+At.xy += 50 * (frac(sin(Round * float2(12.99, 78.23) + Luck.xw * 50) * 43758.5) - 0.5);
+float2 Half = 0.5 * float2(Reach, lerp(90, 230, Age));
+float3 Up = normalize(cross(normalize(Eye - At), Along));
+float2 Corner = (UV - 0.5) * 2 * Half;
+return At + Along * Corner.x + Up * Corner.y - Where;
+"""
 #: OVER WALKED GROUND it is thinner: what counts is what lies behind each point of it, as the camera looks. A little red from below only in its first half metre.
 SMOKE_SEEN = AGE + """
-// STRETCHED ALONG THE WIND AND TORN by two layers of noise, so that no piece is a disc.
-float2 Span = (UV * 2 - 1) * float2(1, 1.35);
-float Out = length(Span);
-float One = Noise.Sample(NoiseSampler, UV * 0.33 + Luck.xy * 7 + Round * 0.37 + Time * 0.010).r - 0.62;
-float Two = Noise.Sample(NoiseSampler, UV * 0.85 + One * 0.5 + Luck.zw * 5 - Time * 0.025).r - 0.62;
-float Thick = smoothstep(0, 1.0, 0.72 - Out + 2.9 * One + 1.7 * Two - 0.35 * Age) * smoothstep(1, 0.45, Out);
+// ITS LENGTH IS U. Threads along the wind, torn by a second noise; it has no outline of its own.
+float2 Span = UV * 2 - 1;
+float One = Noise.Sample(NoiseSampler, UV * float2(0.30, 0.34) + Luck.w * float2(5, 9) + Round * 0.37 + Time * 0.008).r - 0.62;
+float Two = Noise.Sample(NoiseSampler, UV * float2(0.55, 0.95) + One * 0.4 + Luck.w * 7 - Time * 0.02).r - 0.62;
+float Bent = Span.y + 0.9 * One;
+float Thick = saturate(0.75 + 2.2 * One + 1.6 * Two) * smoothstep(1.0, 0.1, abs(Bent)) * smoothstep(1.0, 0.72, abs(Span.y)) * smoothstep(-1.0, -0.45, Span.x) * smoothstep(1.0, 0.1, Span.x);
 float2 Behind = Eye.xy + (Where.xy - Eye.xy) * (Eye.z - FloorAt) / max(Eye.z - Where.z, 50);
 float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000 - 50;
-Cover = Most * Luck.z * Thick * smoothstep(0, 0.18, Age) * smoothstep(1, 0.5, Age) * lerp(0.4, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
+Cover = Most * Luck.z * Thick * smoothstep(0, 0.10, Age) * smoothstep(1, 0.45, Age) * lerp(0.4, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
 return Bright * float3(1.04, 1.0, 0.97) + float3(0.080, 0.010, 0.001) * smoothstep(70, 10, Where.z - LavaAt);
 """
-#: SPARKS over open lava: they fly up, slow down and go out within a second and a half.
+#: SPARKS off the edge of open lava. They fly up and outward over the dark ground, and with the wind, and are gone within two seconds: yellow-white, orange, dark red.
 SPARK = """
-float Every = lerp(1.7, 3.4, Luck.y), Lives = lerp(0.7, 1.5, Luck.z), Since = frac(Time / Every + Luck.x) * Every, Round = floor(Time / Every + Luck.x);
+float Every = lerp(2.2, 3.4, Luck.y), Lives = lerp(1.2, 2.0, Luck.z), Since = frac(Time / Every + Luck.x) * Every, Round = floor(Time / Every + Luck.x);
 float Age = saturate(Since / Lives);
 """
 SPARKS_GO = WIND + SPARK + """
 float2 Else = frac(sin(Round * float2(12.99, 78.23) + Luck.xw * 50) * 43758.5);
-float3 At = Start + float3((Else - 0.5) * 90 + Blows * Since * 0.7 + 7 * sin(Since * 7 + Luck.w * 40), 4 + Rises * lerp(0.6, 1.25, Else.x) * Age * (1.5 - 0.5 * Age));
-float Wide = max(Size * lerp(0.7, 1.35, Luck.w), distance(Eye, At) * 0.0014) * step(Since, Lives);
-float2 Half = 0.5 * Wide * float2(1, 1.7);
-float Turn = 0.5 * sin(Since * 7 + Luck.w * 40);
+float2 Out = float2(cos(Luck.w * 6.2832), sin(Luck.w * 6.2832));
+float3 At = Start + float3(Out * Flies * lerp(0.35, 1, Else.y) * Age * (1.3 - 0.3 * Age) + Blows * Since + 7 * sin(Since * 5 + Else * 40), 4 + Rises * lerp(0.8, 1.2, Else.x) * Age * (1.5 - 0.5 * Age));
+float Wide = max(Size * lerp(0.8, 1.2, Else.x), distance(Eye, At) * 0.0014) * step(Since, Lives);
+float2 Half = 0.5 * Wide * float2(1, 1.4);
+float Turn = 0.5 * sin(Since * 5 + Else.x * 40);
 """ + FACES
 SPARKS_SEEN = SPARK + """
 Cover = smoothstep(1, 0.45, length(UV * 2 - 1)) * smoothstep(1, 0.8, Age);
-return Bright * lerp(float3(1.0, 0.40, 0.060), float3(0.22, 0.012, 0.001), sqrt(Age));
+return Bright * lerp(lerp(float3(1.0, 0.72, 0.30), float3(1.0, 0.27, 0.030), smoothstep(0, 0.40, Age)), float3(0.16, 0.009, 0.001), smoothstep(0.40, 1, Age));
 """
 
 
@@ -503,8 +509,8 @@ def materials() -> None:
 
 def air(noise: str) -> None:
     """Three materials without light of their own, each of which moves the squares of its model."""
-    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.4, "Large": 4.5, "Falls": 45.0, "Bright": 0.17}),
-                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.52, "Bright": 0.10}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.0, "Rises": 170.0, "Bright": 2.2})):
+    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 2.0, "Large": 5.0, "Falls": 40.0, "Bright": 0.15}),
+                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Long": 500.0, "Rises": 220.0, "Most": 0.15, "Bright": 0.10}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.5, "Rises": 250.0, "Flies": 280.0, "Bright": 2.2})):
         made, g = begun(name, True)
         for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "two_sided": True}.items():
             fx.set_and_check(made, key, value)
@@ -516,7 +522,7 @@ def air(noise: str) -> None:
         g.wire(one, both, "A")
         g.wire(two, both, "B")
         asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Luck": both, "Where": g.node(unreal.MaterialExpressionWorldPosition), "Eye": g.node(unreal.MaterialExpressionCameraPositionWS),
-                 "Time": g.node(unreal.MaterialExpressionTime), "Wind": number(g, "Wind", 60.0), "LavaAt": number(g, "LavaAt", -65.0)}
+                 "Time": g.node(unreal.MaterialExpressionTime), "Wind": number(g, "Wind", 30.0), "LavaAt": number(g, "LavaAt", -65.0)}
         asked |= {key: number(g, key, value) for key, value in (RUNS | numbers).items()}
         g.out(code(g, go, asked, THREE), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
         asked["Noise"] = picture(g, noise, "MASKS")

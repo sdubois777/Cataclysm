@@ -140,37 +140,70 @@ TArray<UStaticMeshComponent*> FCataclysmIslandAir::Raise(AActor& Owner, const FC
 		Flakes.Add({FVector3f(FVector2f(At), Stream.FRand() * FlakeBoxCm.Z), Luck()});
 	}
 
-	/** A place in every square of so many centimetres where the land is as asked. */
-	const auto Over = [&](float ApartCm, TFunctionRef<bool(int32)> IsThere, TFunctionRef<FVector4f()> With, TArray<FSquare>& Into)
+	const auto IsOpen = [&Land](int32 X, int32 Y) { return X >= 0 && Y >= 0 && X < Land.Wide && Y < Land.Deep && Land.IsLava(Land.IndexOf(X, Y)) && Land.Stream[Land.IndexOf(X, Y)] > 0.55f; };
+	/** Which way the dark lies from a place of open lava. Nothing in the middle of a river, where there is none near. */
+	const auto Outward = [&IsOpen](const FIntPoint& At)
+	{
+		FVector2D Way = FVector2D::ZeroVector;
+		for (int32 Y = -2; Y <= 2; ++Y)
+		{
+			for (int32 X = -2; X <= 2; ++X)
+			{
+				Way += IsOpen(At.X + X, At.Y + Y) ? FVector2D::ZeroVector : FVector2D(X, Y);
+			}
+		}
+		return Way;
+	};
+	const auto IsEdge = [&](const FIntPoint& At) { return IsOpen(At.X, At.Y) && !Outward(At).IsNearlyZero(); };
+	const auto IsCrust = [&](const FIntPoint& At) { return Land.IsLava(Land.IndexOf(At.X, At.Y)) && Land.Stream[Land.IndexOf(At.X, At.Y)] <= 0.0f; };
+	/** In every square of so many centimetres one place where the land is as asked, if one of so many tries finds it. */
+	const auto Over = [&](float ApartCm, int32 Tries, TFunctionRef<bool(const FIntPoint&)> IsThere, TFunctionRef<void(const FVector3f&, const FIntPoint&)> Put)
 	{
 		for (double Y = 0.0; Y < Size.Y; Y += ApartCm)
 		{
 			for (double X = 0.0; X < Size.X; X += ApartCm)
 			{
-				const FVector2D At = Land.Corner + FVector2D(X, Y) + FVector2D(Stream.FRand(), Stream.FRand()) * ApartCm;
-				const FIntPoint Near = Land.NearestTo(At);
-				if (IsThere(Land.IndexOf(Near.X, Near.Y)))
+				for (int32 Try = 0; Try < Tries; ++Try)
 				{
-					Into.Add({FVector3f(FVector2f(At), -Land.BelowCm), With()});
+					const FVector2D At = Land.Corner + FVector2D(X, Y) + FVector2D(Stream.FRand(), Stream.FRand()) * ApartCm;
+					const FIntPoint Near = Land.NearestTo(At);
+					if (IsThere(Near))
+					{
+						Put(FVector3f(FVector2f(At), -Land.BelowCm), Near);
+						break;
+					}
 				}
 			}
 		}
 	};
-	const auto IsOpen = [&Land](int32 Index) { return Land.IsLava(Index) && Land.Stream[Index] > 0.55f; };
-	const auto IsCrust = [&Land](int32 Index) { return Land.IsLava(Index) && Land.Stream[Index] <= 0.55f; };
 	TArray<FSquare> Smoke;
 	TArray<FSquare> Sparks;
-	// THE THIRD OF A SMOKE'S NUMBERS is how thick it is.
-	Over(SmokeApartCm, IsOpen, [&] { FVector4f Of = Luck(); Of.Z = 0.75f + 0.25f * Of.Z; return Of; }, Smoke);
-	Over(SmokeApartOverCrustCm, IsCrust, [&] { FVector4f Of = Luck(); Of.Z = 0.25f + 0.2f * Of.Z; return Of; }, Smoke);
-	Over(SparksApartCm, IsOpen, Luck, Sparks);
+	// THE SHEETS OF ONE PLACE share how long they live, and begin one after the other. The third number is how thick they are.
+	const auto Give = [&](const FVector3f& At, float Thick)
+	{
+		const FVector4f Of = Luck();
+		for (int32 Sheet = 0; Sheet < SheetsEach; ++Sheet)
+		{
+			Smoke.Add({At, FVector4f((Of.X + Sheet) / SheetsEach, Of.Y, Thick, Stream.FRand())});
+		}
+	};
+	Over(SmokeApartCm, 60, IsEdge, [&](const FVector3f& At, const FIntPoint&) { Give(At, Stream.FRandRange(0.8f, 1.0f)); });
+	Over(SmokeApartOverCrustCm, 8, IsCrust, [&](const FVector3f& At, const FIntPoint&) { Give(At, Stream.FRandRange(0.55f, 0.75f)); });
+	// THE FOURTH OF A SPARK'S NUMBERS is the way it flies: outward, half a right angle to each side at most.
+	Over(SparksApartCm, 2, IsEdge, [&](const FVector3f& At, const FIntPoint& Near)
+	{
+		const FVector2D Way = Outward(Near);
+		FVector4f Of = Luck();
+		Of.W = FMath::Frac(static_cast<float>(FMath::Atan2(Way.Y, Way.X)) / UE_TWO_PI + Stream.FRandRange(-0.125f, 0.125f) + 1.0f);
+		Sparks.Add({At, Of});
+	});
 
 	TArray<UStaticMeshComponent*> Made = {
 		Add(Owner, TEXT("AirFlakes"), Look(TEXT("M_Lava_AirFlakes"), {{TEXT("BoxX"), static_cast<float>(FlakeBoxCm.X)}, {TEXT("BoxY"), static_cast<float>(FlakeBoxCm.Y)},
 			{TEXT("BoxZ"), static_cast<float>(FlakeBoxCm.Z)}, {TEXT("Small"), FlakeSmallCm}, {TEXT("Large"), FlakeLargeCm}, {TEXT("Falls"), FlakeFallsCmPerSecond}, {TEXT("Bright"), FlakeBright}}), Flakes),
-		Add(Owner, TEXT("AirSmoke"), Look(TEXT("M_Lava_AirSmoke"), {{TEXT("Size"), SmokeWideCm}, {TEXT("Rises"), SmokeRisesCm}, {TEXT("Most"), SmokeMost}, {TEXT("Bright"), SmokeBright}}), Smoke),
-		Add(Owner, TEXT("AirSparks"), Look(TEXT("M_Lava_AirSparks"), {{TEXT("Size"), SparkCm}, {TEXT("Rises"), SparkRisesCm}, {TEXT("Bright"), SparkBright}}), Sparks)};
+		Add(Owner, TEXT("AirSmoke"), Look(TEXT("M_Lava_AirSmoke"), {{TEXT("Long"), SmokeLongCm}, {TEXT("Rises"), SmokeRisesCm}, {TEXT("Most"), SmokeMost}, {TEXT("Bright"), SmokeBright}}), Smoke),
+		Add(Owner, TEXT("AirSparks"), Look(TEXT("M_Lava_AirSparks"), {{TEXT("Size"), SparkCm}, {TEXT("Rises"), SparkRisesCm}, {TEXT("Flies"), SparkFliesCm}, {TEXT("Bright"), SparkBright}}), Sparks)};
 	Made.RemoveAll([](const UStaticMeshComponent* Each) { return Each == nullptr; });
-	UE_LOG(LogCataclysm, Log, TEXT("Lava islands: the air has %d flakes, %d pieces of smoke and %d sparks in %d models"), Flakes.Num(), Smoke.Num(), Sparks.Num(), Made.Num());
+	UE_LOG(LogCataclysm, Log, TEXT("Lava islands: the air has %d flakes, %d sheets of smoke and %d sparks in %d models"), Flakes.Num(), Smoke.Num(), Sparks.Num(), Made.Num());
 	return Made;
 }
