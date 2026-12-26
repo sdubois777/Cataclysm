@@ -78,7 +78,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	static ACataclysmSwordOnAChain* Make(const AActor& User, FName SkillRow, FName DamageType, EDoes Does, bool bEmptiesTheHand);
+	static ACataclysmSwordOnAChain* Make(const AActor& User, FName SkillRow, FName DamageType, EDoes What, bool bEmptiesTheHand);
 	void Begin(EDoes Next);
 	/** The sword with its grip here and its point that way. */
 	void Lay(const FVector& Grip, const FVector& PointsTo);
@@ -136,7 +136,7 @@ public:
 
 	ACataclysmGreatswordPiece();
 
-	static ACataclysmGreatswordPiece* Show(const AActor& User, FName SkillRow, FName DamageType, EDoes Does, const FVector& At, float Yaw);
+	static ACataclysmGreatswordPiece* Show(const AActor& User, FName SkillRow, FName DamageType, EDoes What, const FVector& At, float Yaw);
 
 	EDoes Does() const { return Doing; }
 	const TArray<TObjectPtr<UStaticMeshComponent>>& GetModels() const { return Models; }

@@ -76,13 +76,9 @@ namespace CataclysmWarGreatswordFilm
 		To.Add(Take);
 	}
 
-	TArray<FTake> Takes(const FString& Weapon)
+	TArray<FTake> Greatsword()
 	{
 		TArray<FTake> All;
-		if (Weapon != TEXT("Greatsword"))
-		{
-			return All;
-		}
 		const TArray<FStand> InFront = {Dark(10.0, 40.0, -90.0f), Pale(-190.0, 60.0, -90.0f), Brute(210.0, 90.0, -90.0f), Dark(-60.0, 160.0, -90.0f)};
 		const TArray<FStand> Round = {Dark(150.0, 90.0, 180.0f), Pale(-160.0, 200.0, 180.0f), Dark(230.0, -160.0, 180.0f), Pale(-230.0, -230.0, 0.0f),
 									  Brute(30.0, 440.0, -90.0f)};
@@ -122,6 +118,11 @@ namespace CataclysmWarGreatswordFilm
 		AddBoth(All, {TEXT("any_trap"), TEXT("any_trap_running"), 4.6f, FAt(0.0, -80.0), {Pale(150.0, 90.0, 180.0f), Dark(-60.0, 330.0, -90.0f)},
 					  {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}}, {}, TEXT("Positive_Your_heavy_attack_is_converted_into_a_placeable")});
 		return All;
+	}
+
+	TArray<FTake> Takes(const FString& Weapon)
+	{
+		return Weapon == TEXT("Greatsword") ? Greatsword() : TArray<FTake>();
 	}
 	const FTakesOf War(TEXT("War"), &Takes);
 }

@@ -29,7 +29,7 @@ namespace CataclysmWarGreatswordLooksFile
 	using EPiece = ACataclysmGreatswordPiece::EDoes;
 
 	constexpr const TCHAR* Shout = TEXT("War_Greatsword_Support");
-	constexpr const TCHAR* Arc = TEXT("War_Greatsword_Heavy");
+	constexpr const TCHAR* Sentence = TEXT("War_Greatsword_Heavy");
 	constexpr const TCHAR* Decree = TEXT("War_Greatsword_Ultimate");
 	constexpr const TCHAR* Cleave = TEXT("War_Greatsword_Movement");
 	constexpr const TCHAR* Throw = TEXT("War_Greatsword_Special");
@@ -43,7 +43,7 @@ namespace CataclysmWarGreatswordLooksFile
 	/** Every moment one of them shows a model at that is no sign. */
 	constexpr FMomentRow Shows[] = {
 		{Shout, EMoment::Shout}, {Shout, EMoment::AllRound}, {Shout, EMoment::Open},
-		{Arc, EMoment::Eaten},
+		{Sentence, EMoment::Eaten},
 		{Decree, EMoment::Way}, {Decree, EMoment::HoldsAPlace}, {Decree, EMoment::Wound},
 		{Cleave, EMoment::Arrive}, {Cleave, EMoment::LineAhead},
 		{Throw, EMoment::Flight}, {Throw, EMoment::Recalled},
@@ -213,7 +213,7 @@ namespace CataclysmWarGreatswordLooksFile
 		{
 			ACataclysmGreatswordPiece::Show(User, SkillRow, DamageType, EPiece::SlapsDown, OnTheFloor(User, Place.At), Yaw);
 		}
-		else if (SkillRow == FName(Arc) && Moment == EMoment::Eaten)
+		else if (SkillRow == FName(Sentence) && Moment == EMoment::Eaten)
 		{
 			TakeTheHead(Place.Body);
 		}
@@ -421,7 +421,7 @@ ACataclysmSwordOnAChain* ACataclysmSwordOnAChain::Of(const AActor& User)
 	return nullptr;
 }
 
-ACataclysmSwordOnAChain* ACataclysmSwordOnAChain::Make(const AActor& User, FName SkillRow, FName DamageType, EDoes Does, bool bEmptiesTheHand)
+ACataclysmSwordOnAChain* ACataclysmSwordOnAChain::Make(const AActor& User, FName SkillRow, FName DamageType, EDoes What, bool bEmptiesTheHand)
 {
 	const ACharacter* const Whose = Cast<ACharacter>(&User);
 	UWorld* const World = User.GetWorld();
@@ -446,7 +446,7 @@ ACataclysmSwordOnAChain* ACataclysmSwordOnAChain::Make(const AActor& User, FName
 	Made->User = Whose;
 	Made->SkillRow = SkillRow;
 	Made->DamageType = DamageType;
-	Made->Doing = Does;
+	Made->Doing = What;
 	if (Held)
 	{
 		Made->Hand = Held;
@@ -649,12 +649,12 @@ UStaticMeshComponent* ACataclysmGreatswordPiece::Add(const TCHAR* Model)
 	return Made;
 }
 
-ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, FName SkillRow, FName DamageType, EDoes Does, const FVector& At, float Yaw)
+ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, FName SkillRow, FName DamageType, EDoes What, const FVector& At, float Yaw)
 {
 	using namespace CataclysmWarGreatswordLooksFile;
 	UWorld* const World = User.GetWorld();
 	const ACharacter* const Whose = Cast<ACharacter>(&User);
-	if (!World || (Does == EDoes::DropsOpen && (!Whose || !FCataclysmSkillBodies::WeaponInTheHand(*Whose, SkillRow))))
+	if (!World || (What == EDoes::DropsOpen && (!Whose || !FCataclysmSkillBodies::WeaponInTheHand(*Whose, SkillRow))))
 	{
 		return nullptr;
 	}
@@ -669,12 +669,12 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 	Made->User = Whose;
 	Made->SkillRow = SkillRow;
 	Made->DamageType = DamageType;
-	Made->Doing = Does;
-	if (Does == EDoes::Holds)
+	Made->Doing = What;
+	if (What == EDoes::Holds)
 	{
 		Made->SetActorTickEnabled(false);
 	}
-	else if (Does == EDoes::TipsUp)
+	else if (What == EDoes::TipsUp)
 	{
 		for (const TCHAR* const Slab : Slabs)
 		{

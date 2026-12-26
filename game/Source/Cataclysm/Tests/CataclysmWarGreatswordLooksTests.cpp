@@ -218,12 +218,12 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordArcTest, "Cataclysm.WarGrea
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
 		const FStage Scene(TEXT("Greatsword"));
-		UCataclysmStrikeSkill* const Arc = Scene.Learn<UCataclysmStrikeSkill>(ExecutionersArc);
+		UCataclysmStrikeSkill* const Sweep = Scene.Learn<UCataclysmStrikeSkill>(ExecutionersArc);
 		if (Index == 1 && Scene.System)
 		{
 			Scene.Wears({{UCataclysmItemModifiers::AreaOfEffectStat, 60.0f}});
 		}
-		if (!TestTrue(TEXT("set-up: Executioner's Arc is used"), Scene.Uses(Arc, FVector(2.0f * M, 0.0f, 0.0f))))
+		if (!TestTrue(TEXT("set-up: Executioner's Arc is used"), Scene.Uses(Sweep, FVector(2.0f * M, 0.0f, 0.0f))))
 		{
 			return false;
 		}
@@ -234,7 +234,7 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordArcTest, "Cataclysm.WarGrea
 			return false;
 		}
 		Drawn[Index] = Ways[0].DrawnCm;
-		TestEqual(TEXT("**AS DEEP AS IT STRIKES**"), Ways[0].DrawnCm, Arc->SwingReachCm(), 1.0f);
+		TestEqual(TEXT("**AS DEEP AS IT STRIKES**"), Ways[0].DrawnCm, Sweep->SwingReachCm(), 1.0f);
 	}
 	TestTrue(*FString::Printf(TEXT("set-up: two different depths (%.0f and %.0f cm)"), Drawn[0], Drawn[1]), Drawn[1] > Drawn[0] + 20.0f);
 	return true;
