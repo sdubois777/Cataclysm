@@ -755,13 +755,15 @@ DRIVEN = AGE + """
 float Large = Shape.y / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Comes = 1 - saturate(t / 0.05), In = max(t - 0.05, 0);
 float Shakes = Shape.x > 0 ? 0.10 * exp(-9 * In) * sin(In * 95) : 0, Over = Gone * Gone * (1.3 + frac(Seed * 0.37)), A = Shakes + Over;
 float2x2 Tips = float2x2(cos(A), -sin(A), sin(A), cos(A));
-float3 To = P * Large, Its = N;
+// A BOLT THAT FLIES (`Shape.z` below zero) is twice as thick as it is made, and pale, or nobody sees it.
+float Flies = Shape.z < -0.5 ? 1 : 0;
+float3 To = P * Large * float3(1, 1 + Flies, 1 + Flies), Its = N;
 To.xz = mul(Tips, To.xz);
 Its.xz = mul(Tips, Its.xz);
 To.x -= Shape.x * Comes * Comes + 22 * Gone;
 To += normalize(Fall) * min(980 * pow(Gone * ClosingSeconds, 2), max(Shape.z, 0));
 Bent = Its;
-Told = float4(See, t, 0, smoothstep(0.80, 1.0, Gone));
+Told = float4(See, t, Flies, smoothstep(0.80, 1.0, Gone));
 return To - P;
 """
 #: A PALE GRAVE CANDLE. Its flame is the piece 1. THE GAME SAYS HOW MANY ARE OUT in `Out.x`, counted by the candles' own numbers, and when the last went in `Out.y`: that flame ducks
@@ -1151,8 +1153,9 @@ return Skins;
 NAIL_SKIN = DRY + """
 float Edges = smoothstep(0.70, 0.97, Of.g) * smoothstep(0.25, 0.60, Grain);
 Skins = lerp(Skins * 1.25, lerp(Skins, dot(Skins, float3(0.33, 0.34, 0.33)), 0.5) * 3.2 + 0.045, Edges);
+if (Told.z > 0.5) Skins = lerp(float3(0.330, 0.305, 0.240), float3(0.620, 0.585, 0.490), smoothstep(0.35, 0.65, Grain));
 Cover *= Grain > Told.w * 1.05 ? 1 : 0;
-Glow = Skins * Lift;
+Glow = Skins * (Told.z > 0.5 ? 0.25 : Lift);
 return Skins;
 """
 #: DIRTY YELLOW-GREY WAX, and a small flame of pale ice blue, its foot nearly dark.

@@ -117,6 +117,8 @@ ACataclysmModelLook* FCataclysmDeathFar::BoltOn(const AActor& User, USceneCompon
 	Flies.Stands = FTransform(Shot.GetForwardVector().ToOrientationQuat(), Shot.GetComponentLocation());
 	Flies.LengthCm = 0.0f;
 	Flies.SizeCm = LargerPercent;
+	// BELOW ZERO SAYS TO THE MATERIAL (`DRIVEN` in `tools/generate_death_signs.py`) THAT IT IS A BOLT IN FLIGHT: pale and twice as thick. A coffin nail stays black.
+	Flies.Bend = bNail ? 0.0f : -1.0f;
 	FCataclysmModelHold Holds;
 	Holds.On = &Shot;
 	Holds.ClosingSeconds = 0.05f;

@@ -146,6 +146,9 @@ MOWN_HALF, MOWN_RUN = 1.3963, 0.12
 #: Straight out from the middle, for what `swath` lays over a field: the same turn as that gives each piece.
 AHEAD = f"float3(cos((0.5 - frac({NUMBER} * 0.618034)) * {2 * MOWN_HALF:.4f}), sin((0.5 - frac({NUMBER} * 0.618034)) * {2 * MOWN_HALF:.4f}), 0.0)"
 
+#: WHAT A FAST BLOW OR SHOT LEAVES FOR A MOMENT, so that it is seen from the game's camera: clearly lighter than the floor.
+TRAIL = "lerp(float3(0.360, 0.345, 0.310), float3(0.620, 0.600, 0.540), rand(1.0))"
+
 SYSTEMS = {
     # THE DAGGER'S. The basic cut is made for 150 cm, as the others are, and level, because the game turns it half round for a cut from the left.
     "NS_Death_Cut": {
@@ -968,6 +971,8 @@ SYSTEMS |= {
                   "along": True, "size": THICK, "colour": "float3(0.030, 0.030, 0.033)", "alpha": "0.7 * (1.0 - {age})", "grow": "1.0 - 0.3 * {age}", "behind": True},
         "Streak": {"material": EDGE, "burst": 2, "life": (0.12, 0.16), "wide": (9, 12), "tall": (230, 270), "at": "float3(170.0, 0.0, 0.0)", "speed": "float3(60.0, 0.0, 0.0)", "follows": True,
                    "along": True, "size": THICK, "colour": f"{COLD} * 1.3", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Trail": {"material": DUSTY, "burst": 18, "life": (0.16, 0.2), "wide": (9, 14), "tall": (60, 90), "at": f"float3(50.0 + {ALONG} * 230.0, (rand(2.0) - 1.0) * 2.0 * {effects.BESIDE}, (rand(2.0) - 1.0) * 2.0)",
+                  "speed": "float3(40.0, 0.0, 0.0)", "follows": True, "along": True, "size": THICK, "colour": TRAIL, "alpha": "0.95 * (1.0 - {age} * {age})", "grow": "1.0 - 0.3 * {age}"},
         "Pinch": dust(9, (0.35, 0.65), (26, 46), "float3(286.0, 0.0, 0.0)", f"{OUT} * (40.0 + rand(60.0)) + float3(80.0, 0.0, 20.0)", "0.7 * (1.0 - {age})", drag=3.0, falls=-140, follows=True, size=THICK),
         "Grit": earth(10, (0.3, 0.5), f"float3(286.0, 0.0, 0.0) + {OUT} * 6.0", f"{OUT} * (50.0 + rand(90.0)) + float3(90.0, 0.0, 60.0)", follows=True, wide=(3, 7), tall=(3, 8), size=THICK),
     },
@@ -981,6 +986,9 @@ SYSTEMS |= {
     # REAPING ARC, 700 cm: THE BLADE IS A SIGN (`SCYTHES` in `generate_death_signs.py`); this is its cold edge, the dust it mows off the whole floor, and dry grass that falls behind it.
     "NS_Death_Reap": {
         "Edge": edge(684.0, 1.0472, 0.17, 0.12, 13.0, f"{COLD} * 1.2", 64, lift=-52.0),
+        # EACH PIECE FOR 0.18 SECONDS from when the blade passes it, as wide as the blade.
+        "Trail": {"material": DUSTY, "life": (0.35, 0.36), "wide": (24, 36), "tall": (66, 100), "along": True, "size": THICK, "colour": TRAIL, "grow": "1.0"}
+                 | swath(110, 1.0472, 0.17, 630.0, 696.0, "38.0", "WAY * 40.0", alpha=f"0.9 * saturate(1.0 - (Particles.Age - frac({NUMBER} * 0.618034) * 0.17) / 0.18)"),
         "Mown": dust(70, (0.45, 0.85), (60, 104), "float3(0.0, 0.0, 0.0)", "float3(0.0, 0.0, 0.0)", "0.6 * (1.0 - {age})", drag=2.4, falls=-120, size=THICK)
                 | swath(70, 1.0472, 0.17, 170.0, 690.0, "14.0", "WAY * (150.0 + rand(120.0)) + float3(0.0, 0.0, 40.0 + rand(40.0))", alpha="0.6 * (1.0 - {age})"),
         "Chaff": earth(64, (0.45, 0.8), "float3(0.0, 0.0, 0.0)", "float3(0.0, 0.0, 0.0)", size=THICK, wide=(3, 6), tall=(12, 26), colour="lerp(float3(0.060, 0.055, 0.040), float3(0.230, 0.215, 0.165), rand(1.0))")
@@ -1013,10 +1021,10 @@ SYSTEMS |= {
     },
     # A BLACK IRON BOLT flies along X, 100 cm to each side: a short pale tail and a thread of dust. THE BOLT IS A SIGN.
     "NS_Death_Bolt_Tail": {
-        "Tail": {"material": EDGE, "rate": 60, "life": (0.07, 0.11), "wide": (7, 10), "tall": (110, 150), "at": "float3(-90.0 - rand(24.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
-                 "along": True, "size": THICK, "colour": f"{COLD} * 1.15", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
-        "Dust": {"material": DUSTY, "rate": 60, "life": (0.25, 0.45), "wide": (14, 26), "tall": (12, 22), "at": f"float3(-30.0 - rand(30.0), 0.0, 0.0) + {OUT} * rand(5.0)", "speed": f"{OUT} * 12.0",
-                 "falls": -90, "tilt": 180, "size": THICK, "colour": DUST, "alpha": "0.5 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        "Tail": {"material": EDGE, "rate": 60, "life": (0.09, 0.13), "wide": (11, 16), "tall": (110, 150), "at": "float3(-90.0 - rand(24.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
+                 "along": True, "size": THICK, "colour": f"{COLD} * 1.6", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Dust": {"material": DUSTY, "rate": 110, "life": (0.16, 0.26), "wide": (14, 24), "tall": (14, 24), "at": f"{OUT} * rand(5.0)", "speed": f"{OUT} * 12.0",
+                 "falls": -90, "tilt": 180, "size": THICK, "colour": TRAIL, "alpha": "0.7 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
     },
     # A LONG PALE LINE THROUGH EVERY BODY, 600 cm along X: a bolt that stops at none of them.
     "NS_Death_Bolt_Line": {
