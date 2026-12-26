@@ -87,27 +87,32 @@ return lerp(float3(0.021, 0.015, 0.023) * (0.5 + B), Throat, Hole);
 #: Where a place in the slime lies at this moment, on its way inward: two pictures that take turns, so that neither is ever drawn far out of shape.
 SLIME = HEAD + f"""
 float F0 = frac(Now * 0.22), F1 = frac(Now * 0.22 + 0.5), Turns = abs(1.0 - 2.0 * F0);
-float High[3]; float Slit = 0.0, Dome = 0.0;
+float High[3];
 [unroll] for (int k = 0; k < 3; ++k)
 {{
     float2 S = At + float2(k == 1 ? 0.015 : 0.0, k == 2 ? 0.015 : 0.0);
     float2 S0 = S + Outward * Flow * F0 * 0.9, S1 = S + Outward * Flow * F1 * 0.9 + 0.37 * Flow;
     float Swells = lerp({noise("S0 / 1.25 + float2(0.008, 0.005) * Now")}, {noise("S1 / 1.25 + float2(0.008, 0.005) * Now")}, Turns);
     float Runs = lerp({noise("S0 / 0.45 - float2(0.02, 0.013) * Now")}, {noise("S1 / 0.45 - float2(0.02, 0.013) * Now")}, Turns);
-    float Up = Swells * 9.0 + Runs * 2.6;
-    // BUBBLES LIKE CLOSED MOUTHS: each swells, its lips press together, and it sinks back. Not where the slime is a film.
+    High[k] = Swells * 9.0 + Runs * 2.6;
+}}
+// BUBBLES LIKE CLOSED MOUTHS: each swells, its lips press together, and it sinks back. Not where the slime is a film.
+float Slit = 0.0, Dome = 0.0;
+float2 Round_ = 0.0;
+[branch] if (Bubbles > 0.0)
+{{
     [unroll] for (int i = 0; i < 4; ++i)
     {{
-        float2 C = floor(S0 / 0.36 - 0.5) + float2(i % 2, i / 2), M = fmod(abs(C), 289.0);
+        float2 C = floor(At / 0.36 - 0.5) + float2(i % 2, i / 2), M = fmod(abs(C), 289.0);
         float2 R = frac(sin(float2(dot(M, float2(127.1, 311.7)), dot(M, float2(269.5, 183.3)))) * 43758.5453);
         float Life = frac(Now / (2.4 + 2.0 * R.x) + R.y), Wide = (7.0 + 7.0 * R.y) * smoothstep(0.0, 0.5, Life) * smoothstep(1.0, 0.85, Life) * step(0.4, R.x) * Bubbles;
-        float2 To = (S0 - (C + 0.3 + 0.4 * R) * 0.36) * 100.0, Lips = float2(cos(R.x * 6.28), sin(R.x * 6.28));
+        float2 To = (At - (C + 0.3 + 0.4 * R) * 0.36) * 100.0, Lips = float2(cos(R.x * 6.28), sin(R.x * 6.28));
         float X = dot(To, Lips), Y = dot(To, float2(-Lips.y, Lips.x)), Is = sqrt(saturate(1.0 - dot(To, To) / max(Wide * Wide, 0.01)));
         float Line = smoothstep(2.2, 0.6, abs(Y + 0.16 * Wide * cos(1.7 * X / max(Wide, 1.0)))) * step(abs(X), 0.78 * Wide) * step(1.0, Wide);
-        Up += Is * Wide * 0.7 - Line * 1.6;
-        if (k == 0) {{ Slit = max(Slit, Line); Dome = max(Dome, Is); }}
+        // THE LIPS BULGE to either side of the line between them.
+        if (Is > Dome) {{ Dome = Is; Round_ = To / max(Wide, 1.0) + float2(-Lips.y, Lips.x) * sign(Y) * 0.9 * exp(-abs(Y) / 2.5) * step(abs(X), 0.8 * Wide); }}
+        Slit = max(Slit, Line);
     }}
-    High[k] = Up;
 }}
 float Thick = smoothstep(0.45, 0.7, 0.6 * A + 0.4 * High[0] / 9.0);
 // THREADS THAT CREEP: where the noise passes one height, in two sizes.
@@ -116,7 +121,7 @@ float Edge = In + (A - 0.62) * 52.0 + (B - 0.62) * 24.0 - (1.0 - Grow * smoothst
 float Lies = smoothstep(-7.0, 5.0, Edge) * smoothstep(-18.0, -6.0, In);
 // THE FLOOR'S STONES are seen where it is thin; the joints and the thick places are black.
 Cover = Lies * lerp(max(max(0.45 + 0.4 * Threads, 0.97 * Thick), 0.98 * saturate(Dome * 3.0)), max(0.95 * Threads, 0.42 * Thick), Film) * saturate(Stays * 3.0);
-N = normalize(float3(-(High[1] - High[0]) / 1.5, -(High[2] - High[0]) / 1.5, 1.0));
+N = normalize(float3(lerp(-float2(High[1] - High[0], High[2] - High[0]) / 1.5, Round_ * 1.2, saturate(Dome * 4.0)), 1.0));
 Rough = lerp(0.13, 0.3, Film);
 float Beats = 0.6 + 0.4 * sin(Now * 1.7 + A * 14.0);
 Glow = Violet * Lies * Stays * lerp(0.035 * Slit + 0.02 * Threads * (1.0 - Thick), 0.30 * Threads * Threads * Beats, Film);

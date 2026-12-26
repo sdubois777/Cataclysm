@@ -2,6 +2,28 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-26 — Ground of Death, War and the Void that hurts is the floor itself, each in its own way
+
+**The project owner, 2026-12-25, on burning ground:** "It doesn't need to be its own floor, it should just be you know... burning ground". The coordinating
+session carried this over to the other three damage types on the same day; the words for each enemy's ground are the approved ones of `docs/Enemy_Looks.md`.
+
+- **Void Rift** is a long tear in the floor with depth in it and teeth along both lips, which bite until it closes.
+- **Corrupted** is black slime that creeps out over the floor, with bubbles like closed mouths.
+- **Erase** peels the floor off like skin; rows of teeth chew in what is under it for as long as it hurts, and then the skin closes.
+- **A Singularity Well** has slime under it that runs to its middle. The black ball of the approved page is a model of its own and is not made here.
+- **An awake headstone's grave** lies open and black in dirty frost, its long side toward the headstone. When the stone breaks, the earth closes over it.
+- **The player's own ground:** Death is dirty frost and black earth with pale blue in the cracks; War is oil and iron splinters with thin smoke; the Void is
+  black slime in threads, violet deep inside, and has no teeth.
+- **Any other ground of an enemy of these three types** gets what its type does to a floor: Death frost with pale green in the cracks, War oil and iron, the
+  Void slime. That includes the Gatekeeper's Soulfall, which got nothing made for it alone.
+- **All of it lies where burning ground lies in the drawing order:** under everything a skill draws and under every red warning. It reaches as far as the ground
+  hurts, and the floor's own stones stay visible in it. Ground of the other damage types keeps the patterned picture.
+
+How large, how many and how fast the teeth, splinters and bubbles are is this session's own choice: `tools/generate_hurting_floor.py` and
+`game/Source/Cataclysm/AbilitySystem/CataclysmHurtingFloor.cpp` hold it.
+
+---
+
 ## 2026-12-25 — A running body turns as one, skills lie over burning ground, and burning ground is the floor itself on fire
 
 **The project owner, 2026-12-25, watching the game run:** "there's one move, maybe emberhurl, where your character twists 360 degrees at the waist XD";
@@ -14,7 +36,7 @@ Decisions made outside the Google Drive documents, newest first.
   the floor; everything that flies, stands or strikes; an enemy's red warning on top of all. Ground that hurts is a picture on the floor since then, because a
   see-through surface over the floor hides every picture on it. Under Necrotic Ground's fog it stays a surface over the floor, since the fog would hide it.
 - **Demonic ground that hurts is the floor that is there, on fire:** soot through which its stones are seen, and low flames, 15 to 45 cm high and close together,
-  as far as the ground hurts and no further. An enemy's fire is dark red-orange, the player's own bright orange. Death's, War's and the Void's ground keep their look.
+  as far as the ground hurts and no further. An enemy's fire is dark red-orange, the player's own bright orange. Death's, War's and the Void's ground: the entry above.
 
 The heights, the number and the colours of the flames are this session's own choices: `tools/generate_burning_floor.py` and
 `game/Source/Cataclysm/AbilitySystem/CataclysmBurningFloor.cpp` hold them.
