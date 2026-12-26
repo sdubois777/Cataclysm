@@ -24,9 +24,11 @@ namespace CataclysmSkillVisualsWarGreatswordFile
 	constexpr const TCHAR* Gash = TEXT("/Game/Effects/Systems/Skills/NS_War_Gash.NS_War_Gash");
 	constexpr const TCHAR* Chain = TEXT("/Game/Effects/Systems/Skills/NS_War_Chain.NS_War_Chain");
 
+	constexpr const TCHAR* BannerDust = TEXT("/Game/Effects/Systems/Skills/NS_War_Banner_Dust.NS_War_Banner_Dust");
+	constexpr const TCHAR* ClothDust = TEXT("/Game/Effects/Systems/Skills/NS_War_Cloth_Dust.NS_War_Cloth_Dust");
+
 	// Shared with the rest of War, `tools/generate_war_effects.py`.
 	constexpr const TCHAR* Drops = TEXT("/Game/Effects/Systems/Skills/NS_War_Drops.NS_War_Drops");
-	constexpr const TCHAR* Jump = TEXT("/Game/Effects/Systems/Skills/NS_War_Jump.NS_War_Jump");
 	constexpr const TCHAR* Nick = TEXT("/Game/Effects/Systems/Skills/NS_War_Nick.NS_War_Nick");
 	constexpr const TCHAR* Torn = TEXT("/Game/Effects/Systems/Skills/NS_War_Torn.NS_War_Torn");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_War_Trail.NS_War_Trail");
@@ -43,7 +45,8 @@ namespace CataclysmSkillVisualsWarGreatswordFile
 	constexpr float DecreeRadiusCm = 800.0f;
 	constexpr float CleftRadiusCm = 400.0f;
 	constexpr float ChainLengthCm = 1000.0f;
-	constexpr float JumpRadiusCm = 500.0f;
+	constexpr float BannerDustRadiusCm = 1000.0f;
+	constexpr float ClothDustRadiusCm = 500.0f;
 	constexpr float TrailLengthCm = 400.0f;
 	constexpr float AheadLengthCm = 600.0f;
 
@@ -59,8 +62,8 @@ namespace CataclysmSkillVisualsWarGreatswordFile
 		{TEXT("War_Greatsword_Heavy"), EMoment::LineAhead, NeckBar, ESize::Length, NeckBarLengthCm, 2},
 
 		// War Shout: dust jumps as far as it is heard, and with its enchantment once more as it ends.
-		{TEXT("War_Greatsword_Support"), EMoment::Shout, Jump, ESize::Radius, JumpRadiusCm, 2},
-		{TEXT("War_Greatsword_Support"), EMoment::AllRound, Jump, ESize::Radius, JumpRadiusCm, 2},
+		{TEXT("War_Greatsword_Support"), EMoment::Shout, BannerDust, ESize::Radius, BannerDustRadiusCm, 2},
+		{TEXT("War_Greatsword_Support"), EMoment::AllRound, ClothDust, ESize::Radius, ClothDustRadiusCm, 2},
 
 		// Warlord's Decree: earth where the point drags, then the dust the torn ring sends out. The chain is an enchantment's.
 		{TEXT("War_Greatsword_Ultimate"), EMoment::Weapon, PointDrags, ESize::Body, BodyCm, 2},

@@ -52,6 +52,23 @@ def at_the_neck(emitters: dict) -> dict:
     return {name: spec | {"at": f"{spec['at']} + {AT_THE_NECK}"} for name, spec in emitters.items()}
 
 
+def jumps(reach: float, tufts: int) -> dict:
+    """THE WHOLE FLOOR JUMPS ONCE, as a drum's skin does: dust in tufts that are no two alike, knee-high, and gone within a second. No ring, and nothing runs outward."""
+    # FIVE CLOUDS A TUFT, the tufts evenly over the circle and each a little out of its place.
+    tuft = f"floor({NUMBER} / 5.0)"
+    lot = f"frac(sin({tuft} * 78.233 + 1.7) * 437.58)"
+    turn = f"({tuft} * 2.399963 + 1.1 * sin({tuft} * 12.9))"
+    far = f"({reach * 0.93:.1f} * sqrt(({tuft} + 0.5) / {tufts}.0))"
+    at = f"float3(cos({turn}), sin({turn}), 0.0) * {far} + {OUT} * rand({30 + reach * 0.035:.0f}.0) + "
+    strong = f"(0.35 + 0.65 * {lot})"
+    return {
+        "Kick": kick(250, 90, on_the_floor("26.0")),
+        "Tufts": dust(5 * tufts, at + on_the_floor("14.0"), f"{OUT} * rand(34.0) + float3(0.0, 0.0, (80.0 + rand(120.0)) * {strong})", (75, 175), 0.8, life=(0.5, 0.95), falls=-300, drag=1.0,
+                      tall=(44, 92), tilt=16, colour=f"{PALE} * 1.15") | {"alpha": f"0.85 * {strong} * (1.0 - {{age}} * {{age}})", "grow": f"(0.55 + 0.45 * {lot}) * (0.6 + 0.6 * {EASE})"},
+        "Grit": crumbs(3 * tufts, f"{OUT} * ({reach * 0.96:.1f} * sqrt(rand(1.0))) + " + on_the_floor("4.0"), f"{OUT} * rand(30.0) + float3(0.0, 0.0, 130.0 + rand(170.0))", BROWN, (4, 11)),
+    }
+
+
 def broad_arc(reach: float, half: float, run: float, deep: float, count: int, long: float) -> dict:
     """A blade seen as it goes round: a band as wide as the blade is long, dull, with a harder outer edge and the streaks its flat leaves. Each place of it stays for a
     fifth of a second, so that it is seen in ten frames and not in two (the owner's camera, films of 2026-12-26)."""
@@ -101,6 +118,9 @@ SYSTEMS = {
         "Grains": crumbs(20, "float3(60.0, (rand(2.0) - 1.0) * 80.0, 0.0) + " + on_the_floor(f"{NECK_CM}"), "float3(1500.0 + rand(1500.0), 0.0, 20.0 + rand(60.0))", wide=(4, 9), follows=True,
                          drag=1.6, falls=-620),
     },
+    # WAR SHOUT: as far as it is heard, 1000 cm; and once more round the banner that slaps onto the floor, 500 cm.
+    "NS_War_Banner_Dust": jumps(1000.0, 34),
+    "NS_War_Cloth_Dust": jumps(500.0, 15),
     # A HEAD COMES OFF: dark blood jumps out of the neck three times in a third of a second, each time lower. All of it has fallen after one second.
     "NS_War_Neck_Blood": {
         f"Beat{n}": drops(count, f"{OUT} * rand(4.0)", f"{OUT} * ({12 + 14 * n}.0 + rand(58.0)) + float3(0.0, 0.0, {up}.0 + rand({up * 0.7:.0f}.0))", wide=(7, 15), tall=(26, 62), life=(0.42, 0.72),

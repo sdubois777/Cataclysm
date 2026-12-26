@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmWarSign.h"
 #include "AbilitySystem/CataclysmWarWorn.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -762,7 +763,9 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 	}
 	else
 	{
-		Made->Add(Cloth);
+		UStaticMeshComponent* const Banner = Made->Add(Cloth);
+		// NO WIND ON THE FLOOR.
+		Banner->SetEvaluateWorldPositionOffset(What != EDoes::SlapsDown);
 	}
 	ShowTheEarthOn(Made);
 	Made->Place();
@@ -788,20 +791,25 @@ void ACataclysmGreatswordPiece::Place()
 		const float Opens = FMath::Clamp(Since / 0.2f, 0.0f, 1.0f), Goes = FMath::Clamp((Since - ClothHangsSeconds) / 0.16f, 0.0f, 1.0f);
 		const float Long = (Opens * Opens + 0.12f * FMath::Sin(UE_PI * Opens)) * (1.0f - Goes);
 		// IT HANGS ON THE BODY'S OWN SWORD, and so turns with that; straight down whichever way the sword leans.
-		Models[0]->SetWorldTransform(FTransform(FRotator(9.0f * FMath::Sin(Since * 11.0f) * (1.0f - Opens * 0.6f), User->GetActorRotation().Yaw, 0.0f),
-												Top + User->GetActorForwardVector() * 4.0, FVector(0.8, 0.8, FMath::Max(0.8 * Long, 0.02))));
+		// WITH ITS BROAD SIDE TO WHOEVER LOOKS, as wind turns a cloth round its pole: edge on it was a dark line beside the sword. And behind the sword, so that
+		// it does not lie over the one who holds it.
+		const UCameraComponent* const Eye = User->FindComponentByClass<UCameraComponent>();
+		const float Looks = Eye ? static_cast<float>(Eye->GetComponentRotation().Yaw) : static_cast<float>(User->GetActorRotation().Yaw);
+		Models[0]->SetWorldTransform(FTransform(FRotator(9.0f * FMath::Sin(Since * 11.0f) * (1.0f - Opens * 0.6f), Looks + 14.0f + 6.0f * FMath::Sin(Since * 7.0f), 0.0f),
+												Top + FRotator(0.0f, Looks, 0.0f).Vector() * 14.0, FVector(1.0, 1.35, FMath::Max(1.25 * Long, 0.02))));
 	}
 	else if (Doing == EDoes::SlapsDown)
 	{
 		// OUT OF THE AIR, faster and faster, and one end before the other. It lies ahead of its user, and slips under the floor at the end.
 		constexpr float FallsSeconds = 0.17f, BeginsHighCm = 175.0f, SlipsSeconds = 0.3f;
 		const float Fallen = FMath::Min(Since / FallsSeconds, 1.0f), Slips = FMath::Clamp((Since - ClothLiesSeconds) / SlipsSeconds, 0.0f, 1.0f);
-		const double High = BeginsHighCm * (1.0f - Fallen * Fallen) + 2.5f - 14.0f * Slips;
+		const double High = BeginsHighCm * (1.0f - Fallen * Fallen) + 2.0f - 14.0f * Slips;
 		const double Hangs = FMath::DegreesToRadians(55.0 * (1.0 - Fallen));
 		// ITS TOP EDGE IS NEAREST TO THE USER, and it goes on from there along the floor.
 		const FVector Runs = Ahead * FMath::Cos(Hangs) - FVector::UpVector * FMath::Sin(Hangs);
 		Models[0]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(-Runs, FVector::UpVector).ToQuat(), GetActorLocation() + Ahead * 60.0 + FVector::UpVector * High,
-												FVector(1.0, 1.1, 1.0)));
+												// AS FLAT AS A WET CLOTH ONCE IT LIES: with the folds it hangs in it seemed to stay in the air.
+												FVector(FMath::Lerp(1.0f, 0.12f, Fallen), 1.35, 1.25)));
 	}
 	else if (Doing == EDoes::TipsUp)
 	{
