@@ -124,11 +124,96 @@ def _at(values, x, y):
     return (values[j, i] * (1 - a) + values[j, k] * a) * (1 - b) + (values[m, i] * (1 - a) + values[m, k] * a) * b
 
 
-def slabs(size=SIZE):
-    """THE CRUST THAT DRIFTS: slabs of basalt, one to four metres wide and 10 to 20 cm thick, with folds, some tilted, some pushed against each other.
+def looked_at(lift, per_cm, high=26.0):
+    """What the sun and the camera make of heights in centimetres: light and shadow, what lies behind each place of the level plane, and how everything faces.
 
-    THE CAMERA ALWAYS LOOKS THE SAME WAY and the sun never moves, so the slabs' thickness and their shadows are worked out HERE, once: each place of the picture
-    holds what the camera sees through that place of the lava's level surface. It costs nothing while playing. The first row of the picture is the far end of the world's Y.
+    THE CAMERA ALWAYS LOOKS THE SAME WAY and the sun never moves, so thickness and shadows are worked out HERE, once. It costs nothing while playing.
+    The first row of a picture is the far end of the world's Y.
+    """
+    line = np.arange(lift.shape[0], dtype=np.float32)
+    across, up = np.meshgrid(line, line)
+    # SHADOW: the sun stands 45 degrees high and shines toward -X and +Y (150 degrees). The picture's own up is the world's -Y.
+    light = np.full(lift.shape, 9.0, np.float32)
+    for far in np.arange(1.0, high, 1.0):
+        light = np.minimum(light, lift + far - _at(lift, across + 0.866 * far * per_cm, up + 0.5 * far * per_cm))
+    light = step(light, -1.2, 1.0) * np.clip(1 + sum(m * np.minimum(lift - blurred(lift, max(1, round(f * per_cm))), 0.2) for f, m in ((3.0, 0.10), (12.0, 0.035))), 0.25, 1)
+    # WHAT THE CAMERA SEES: it looks toward +X, 60 degrees down, so a slab hides what lies behind it and shows its near side.
+    back, found = np.zeros(lift.shape, np.float32), np.zeros(lift.shape, bool)
+    for far in np.arange(high * 0.7, 0.0, -0.4):
+        hit = ~found & (_at(lift, across - far * per_cm, up) >= far * 1.732)
+        back, found = np.where(hit, far, back), found | hit
+    return light, lambda values: _at(values.astype(np.float32), across - back * per_cm, up), rolled_slope(blurred(lift, 1), per_cm)
+
+
+def zigzag(rng, along, knots, far):
+    """A line that jumps from side to side with sharp corners, `knots` of them at uneven distances, up to `far` centimetres, going round."""
+    at = np.sort((np.arange(knots) + rng.uniform(0.12, 0.88, knots)) / knots)
+    off = rng.uniform(0.35, 1.0, knots) * np.where(np.arange(knots) % 2, 1, -1) * far
+    return np.interp(along, np.concatenate((at[-1:] - 1, at, at[:1] + 1)), np.concatenate((off[-1:], off, off[:1]))).astype(np.float32)
+
+
+def skin(size=SIZE):
+    """THE SKIN OF A LAVA LAKE, after photographs of real ones: large closed plates of grey crust, and between them a few thin cracks that run side by side in sharp
+    zigzags, at uneven distances, some of which end. NOT CELLS: a net of round pieces is what the owner turned down (2026-12-25). Fine grooves stand at right angles to
+    each crack, and pale and dark bands repeat its zigzag. Two pictures, as `slabs` makes them.
+    """
+    rng = np.random.default_rng(2811)
+    u, v = grid(size)
+    per_cm = size / DRIFT_CM
+    x, y = u * DRIFT_CM, v * DRIFT_CM
+    line = (np.arange(size) + 0.5) / size
+    gap, wide, band = np.full(u.shape, 9999.0, np.float32), np.zeros(u.shape, np.float32), np.zeros(u.shape, np.float32)
+    crossing = np.zeros(u.shape, bool)
+
+    def crack(away, along, width, across):
+        nonlocal gap, wide, crossing
+        nearer = np.abs(away) < gap
+        gap, wide = np.where(nearer, np.abs(away), gap), np.where(nearer, width, wide)
+        crossing = np.where(nearer, across, crossing)
+
+    def widths(row, most):
+        """How wide a crack is along its way: thin, here and there wider, and shut for a part of it."""
+        waves = np.interp(line, np.linspace(0, 1, 15), np.append(k := rng.uniform(0, 1, 14), k[0]))
+        return (np.where(waves < 0.20, 60 * (waves - 0.22), 1.6 + most * np.clip(waves - 0.25, 0, 1) ** 1.5)).astype(np.float32)[row]
+
+    row, column = np.floor(v * size).astype(int), np.floor(u * size).astype(int)
+    starts = np.array((0.02, 0.17, 0.42, 0.58, 0.83)) * DRIFT_CM
+    ways = [start + zigzag(rng, line, 7, 62) + zigzag(rng, line, 25, 17) + zigzag(rng, line, 92, 4.5) for start in starts]
+    for k, way in enumerate(ways):
+        away = (x - way[row] + DRIFT_CM / 2) % DRIFT_CM - DRIFT_CM / 2
+        crack(away * 0.80, line, widths(row, 13), False)
+        after = ways[(k + 1) % len(ways)] + (DRIFT_CM if k == len(ways) - 1 else 0)
+        inside = (x - way[row]) % DRIFT_CM
+        long = (after - way)[row]
+        own = inside < long
+        share = np.clip(inside / long, 0, 1)
+        bands = np.interp(share * 9 + 13 * k, np.arange(140), rng.uniform(0, 1, 140))
+        band = np.where(own, bands, band)
+        # ONE OR TWO SHORT ONES go across from this crack to the next.
+        for start in rng.uniform(0.05, 0.95, 2 if k % 2 else 1) * DRIFT_CM:
+            other = start + zigzag(rng, line, 9, 40) + zigzag(rng, line, 33, 13) + zigzag(rng, line, 97, 4)
+            off = (y - other[column] + DRIFT_CM / 2) % DRIFT_CM - DRIFT_CM / 2
+            crack(np.where(own, off * 0.80, 9999.0), line, widths(column, 7), True)
+    edge = gap - wide + 0.8 * noise(u, v, 190, 190, 2812)
+    fine, lumps, wider = rough_noise(u, v, 90, 2813, 4), rough_noise(u, v, 21, 2814, 3), rough_noise(u, v, 6, 2815, 3)
+    # GROOVES at right angles to the crack beside them: long along one side of the picture, close together along the other.
+    turned = np.where(crossing, noise(u, v + 0.004 * lumps, 210, 16, 2816) + 0.7 * noise(u, v, 90, 11, 2817), noise(u + 0.004 * lumps, v, 16, 210, 2818) + 0.7 * noise(u, v, 11, 90, 2819))
+    near = np.exp(-np.maximum(edge, 0) / 70)
+    folds = np.sin(np.pi * (band * 2.6 + gap / 160 + 0.6 * lumps)) ** 2
+    lift = 9 + 1.5 * lumps + 0.5 * fine + 3.0 * wider + turned * (0.10 + 0.62 * near) * step(lumps, -0.5, 0.3) + 2.6 * np.exp(-np.maximum(edge, 0) / 9) + 0.9 * folds * step(rough_noise(u, v, 9, 2820, 2), -0.1, 0.3)
+    round_ = np.sqrt(np.clip(1 - (1 - np.clip(edge / 5, 0, 1)) ** 2, 0, 1))
+    lift = np.where(edge > 0, np.maximum(lift, 4) * (0.40 + 0.60 * round_), 0)
+    # Where a crack is shut there is still a groove.
+    lift = np.where(edge > 0, lift - 3.5 * (1 - step(gap, 0, 2.4)), 0).astype(np.float32)
+    light, seen, faces = looked_at(lift, per_cm, 16.0)
+    tone = np.clip(0.42 + 0.46 * (band - 0.5) + 0.20 * wider + 0.12 * lumps + 0.14 * fine + 0.12 * turned * (0.4 + near) - 0.14 * folds, 0, 1)
+    inside = np.where(edge > 0, np.maximum(edge, 0.4), edge)
+    return np.stack((np.clip(0.25 + seen(inside) / 80, 0, 1), seen(tone), seen(light)), -1), np.stack([seen(faces[..., k]) for k in range(3)], -1)
+
+
+def slabs(size=SIZE):
+    """OLD LAVA along the banks: slabs of basalt, one to four metres wide and 10 to 20 cm thick, with folds like rope, some tilted, some pushed against each other.
+
     First picture: how far a place lies inside a slab's edge (0.25 is the edge, 1 is 60 cm in, below is open), the slab's own tone, light and shadow. Second: how it faces.
     """
     rng = np.random.default_rng(2781)
@@ -181,20 +266,7 @@ def slabs(size=SIZE):
     lift = np.where(edge > 0, np.maximum(top, 5) * (0.45 + 0.55 * round_), 0).astype(np.float32)
     # Between slabs that touch there is a groove: a slab never runs on into the next.
     lift = np.where(edge > 0, lift - 5 * (1 - step(gap, 0, 2.2)), 0)
-    line = np.arange(size, dtype=np.float32)
-    across, up = np.meshgrid(line, line)
-    # SHADOW: the sun stands 45 degrees high and shines toward -X and +Y (150 degrees). The picture's own up is the world's -Y.
-    light = np.full(lift.shape, 9.0, np.float32)
-    for far in np.arange(1.0, 26.0, 1.0):
-        light = np.minimum(light, lift + far - _at(lift, across + 0.866 * far * per_cm, up + 0.5 * far * per_cm))
-    light = step(light, -1.2, 1.0) * np.clip(1 + sum(m * np.minimum(lift - blurred(lift, max(1, round(f * per_cm))), 0.2) for f, m in ((3.0, 0.10), (12.0, 0.035))), 0.25, 1)
-    # WHAT THE CAMERA SEES: it looks toward +X, 60 degrees down, so a slab hides what lies behind it and shows its near side.
-    back, found = np.zeros(lift.shape, np.float32), np.zeros(lift.shape, bool)
-    for far in np.arange(18.0, 0.0, -0.4):
-        hit = ~found & (_at(lift, across - far * per_cm, up) >= far * 1.732)
-        back, found = np.where(hit, far, back), found | hit
-    seen = lambda values: _at(values.astype(np.float32), across - back * per_cm, up)  # noqa: E731
-    faces = rolled_slope(blurred(lift, 1), per_cm)
+    light, seen, faces = looked_at(lift, per_cm)
     tone = np.clip(0.5 + 0.55 * (own[..., 1] - 0.5) + 0.30 * wider + 0.22 * lumps + 0.25 * fine - 0.35 * breaks + 0.10 * ropes, 0, 1)
     inside = np.where(edge > 0, np.maximum(edge, 0.4), edge)
     first = np.stack((np.clip(0.25 + seen(inside) / 80, 0, 1), seen(tone), seen(light)), -1)
@@ -283,12 +355,13 @@ def main():
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     size = next((int(k) for k in rest if k.isdigit()), SIZE)
-    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "fields"]
+    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "skin", "fields"]
     if "fields" in kinds:
         save(folder / "lava_fields.png", fields())
-    if "slabs" in kinds:
-        for name, picture in zip(("slabs", "slabs_normal"), slabs(size), strict=True):
-            save(folder / f"lava_{name}.png", picture)
+    for name, made in (("slabs", slabs), ("skin", skin)):
+        if name in kinds:
+            for one, picture in zip((name, f"{name}_normal"), made(size), strict=True):
+                save(folder / f"lava_{one}.png", picture)
     for kind in [k for k in kinds if k in LONG]:
         for name, picture in zip(("colour", "normal", "rough_shade_height"), pictures(kind, size // 2 if kind in ("iron", "ash", "wood") else size), strict=True):
             save(folder / f"lava_{kind}_{name}.png", picture)

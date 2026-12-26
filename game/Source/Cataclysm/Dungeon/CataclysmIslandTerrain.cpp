@@ -535,12 +535,15 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 		Grid.Level(X, 3);
 		Grid.Level(Y, 3);
 	}
-	// A RIVER IS OPEN IN ITS MIDDLE, and a lake that it runs through is not: how wide the lava is, the farthest from a bank within 5 m says.
-	constexpr float LakeM = 4.6f;
+	// A RIVER IS OPEN IN ITS MIDDLE, and a lake is not. A lake is whatever lies near a place that is far from every bank. Where a river runs into one,
+	// the stream spreads and the crust closes over it within a few metres.
+	constexpr float LakeM = 3.4f;
+	constexpr float ClosesM = 5.5f;
 	const TArray<float> ToLake = Grid.Far([&](int32 Index) { return Under[Index] > LakeM; });
+	const TArray<float> ToRiver = Grid.Far([&](int32 Index) { return Stream[Index] > 0.0f && Under[Index] > 0.8f && ToLake[Index] > LakeM + 0.4f; });
 	ParallelFor(Many, [&](int32 Index)
 	{
-		Stream[Index] *= Soft(1.0f, 2.3f, Under[Index]) * Soft(2.0f, 6.0f, ToLake[Index]);
+		Stream[Index] *= Soft(0.8f, 1.9f, Under[Index]) * (1.0f - Soft(0.3f, ClosesM, ToRiver[Index]));
 		if (!IsLava(Index))
 		{
 			Run[Index] = FVector2f::ZeroVector;
