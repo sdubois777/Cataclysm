@@ -137,9 +137,44 @@ def ruts(seed=97, size=1024):
     return finished(np.clip(depth, 0, 1) * inside, np.zeros_like(depth), cover * inside, size)
 
 
+#: Half the strip as a share of the picture's radius, which in play is about 1.4 m: `RutHalfWidthCm` in `CataclysmWarGreatswordLooks.cpp`.
+TRODDEN_HALF = 0.34
+
+
+def trodden(seed=113, size=1024):
+    """A strip of floor that boots have stamped to earth, from -x to +x: shallow, prints over each other, no hole and no edge that is a line."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    xb, yb = bent(rng, x, y, size)
+    broad, grain, fine = noise(rng, 5, size), noise(rng, 22, size), noise(rng, 90, size)
+    middle = np.interp(x, [-1.0, -0.62, -0.2, 0.24, 0.66, 1.0], [0, 0.05, -0.06, 0.05, -0.05, 0])
+    # AS WIDE AT BOTH ENDS, so that one joins the next; between them wider here and narrower there.
+    half = TRODDEN_HALF * (1 + 1.3 * (broad - 0.5) * smooth(1.0, 0.75, np.abs(x)))
+    into = half - np.abs(yb - middle) + 0.34 * (grain - 0.5) + 0.12 * (fine - 0.5)
+    earth = smooth(-0.05, 0.12, into)
+    depth = earth * (0.30 + 0.30 * (grain - 0.4))
+    for _ in range(46):
+        cx, cy = rng.uniform(-1.1, 1.1), rng.normal(0, 0.17)
+        # ROUND THE BANNER AND NOT ACROSS IT, more or less. A boot is 30 cm long.
+        turn = rng.normal(0, 0.6) + (np.pi if rng.random() < 0.2 else 0)
+        dx, dy = xb - cx, yb - cy
+        along, aside = dx * np.cos(turn) + dy * np.sin(turn), dy * np.cos(turn) - dx * np.sin(turn)
+        near = np.minimum(np.hypot((along - 0.03) / 0.078, aside / 0.040), np.hypot((along + 0.078) / 0.034, aside / 0.033))
+        # A PRINT IS PRESSED INTO THE EARTH, and the earth stands up a little round it.
+        depth = depth + earth * (rng.uniform(0.12, 0.30) * smooth(1.12, 0.75, near) - 0.10 * smooth(0.9, 1.1, near) * smooth(1.5, 1.2, near))
+    # ITS ENDS ARE EATEN AWAY and not cut: that of a piece of the ring is one of them.
+    inside = smooth(1.13, 1.00, np.abs(x) + 0.30 * (grain - 0.5)) * smooth(1.18, 1.12, np.abs(x)) * smooth(0.95, 0.85, np.abs(y))
+    crumbs = smooth(0.62, 0.74, fine) * smooth(0.72, 0.34, np.abs(y - middle))
+    cover = np.maximum(earth * np.clip(0.8 + 0.8 * (grain - 0.45), 0.45, 1), 0.7 * crumbs)
+    depth = np.maximum(np.clip(depth, 0, 0.72), 0.16 * crumbs)
+    a, b = finished(np.clip(depth, 0, 1) * inside, np.zeros_like(depth), cover * inside, size)
+    a[..., 2] = np.clip(0.15 + 0.9 * np.abs(y), 0, 1)
+    return a, b
+
+
 def everything():
     """The name of each look, its two pictures, how wide and how deep it is in play."""
-    return {"Plates": (*plates(), 200.0, 34.0), "Trench": (*trench(), 200.0, 45.0), "Ruts": (*ruts(), 500.0, 22.0)}
+    return {"Plates": (*plates(), 200.0, 34.0), "Trench": (*trench(), 200.0, 45.0), "Ruts": (*ruts(), 500.0, 22.0), "Trodden": (*trodden(), 136.0, 6.0)}
 
 
 if __name__ == "__main__":

@@ -85,14 +85,15 @@ namespace CataclysmWarGreatswordLooksFile
 	constexpr float NeckShare = 0.2f;
 
 	constexpr FCataclysmRingPiece Torn[] = {{0.0f, 58.0f}, {74.0f, 33.0f}, {131.0f, 79.0f}, {221.0f, 24.0f}, {272.0f, 64.0f}};
-	constexpr FCataclysmRingPiece Trodden[] = {{8.0f, 34.0f}, {61.0f, 19.0f}, {97.0f, 41.0f}, {158.0f, 24.0f}, {203.0f, 31.0f}, {256.0f, 13.0f}, {292.0f, 36.0f}};
+	constexpr FCataclysmRingPiece Trodden[] = {{4.0f, 47.0f}, {57.0f, 38.0f}, {101.0f, 52.0f}, {159.0f, 34.0f}, {199.0f, 43.0f}, {248.0f, 29.0f}, {283.0f, 55.0f}};
 
 	/** Where the point goes round, of a Decree that strikes 8 m wide. `NS_War_Decree` rolls out from the same place. */
 	constexpr float TornAtShare = 230.0f / 800.0f;
 	constexpr float TornInSeconds = 0.16f;
 	constexpr float StaysOpenSeconds = 2.5f;
 	constexpr float SplitHalfWidthCm = 30.0f;
-	constexpr float RutHalfWidthCm = 40.0f;
+	/** What `TearARing` makes pictures of about 1.4 m from; the trodden earth in them is about 90 cm wide. */
+	constexpr float RutHalfWidthCm = 80.0f;
 	/** The pole stands beside its shouter and not in it. */
 	constexpr float PoleAheadCm = 85.0f;
 	constexpr float SwordInTheFloorCm = 28.0f;

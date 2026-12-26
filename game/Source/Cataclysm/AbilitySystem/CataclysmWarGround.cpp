@@ -12,6 +12,8 @@ namespace CataclysmWarGroundFile
 	constexpr const TCHAR* Trench = TEXT("/Game/Effects/Materials/MI_War_Ground_Trench.MI_War_Ground_Trench");
 	constexpr const TCHAR* Ruts = TEXT("/Game/Effects/Materials/MI_War_Ground_Ruts.MI_War_Ground_Ruts");
 	constexpr const TCHAR* Grinds = TEXT("/Game/Effects/Systems/Skills/NS_War_Grinds.NS_War_Grinds");
+	/** Earth that boots have stamped flat. */
+	constexpr const TCHAR* Trodden = TEXT("/Game/Effects/Materials/MI_War_Ground_Trodden.MI_War_Ground_Trodden");
 	/** Low dust without a colour of its own type: any stone settles so. */
 	constexpr const TCHAR* Settle = TEXT("/Game/Effects/Systems/Skills/NS_Settle_Demonic.NS_Settle_Demonic");
 	constexpr const TCHAR* StonePaint = TEXT("/Game/Effects/Materials/M_War_Rock.M_War_Rock");
@@ -54,7 +56,7 @@ namespace CataclysmWarGroundFile
 		{TEXT("War_Greatsword_Ultimate"), Trench, 34.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		{TEXT("War_Greatsword_Movement"), Trench, 48.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		{TEXT("War_Greatsword_Special"), Trench, 22.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
-		{TEXT("War_Greatsword_Support"), Trench, 9.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench},
+		{TEXT("War_Greatsword_Support"), Trodden, 6.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trodden},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, {}};

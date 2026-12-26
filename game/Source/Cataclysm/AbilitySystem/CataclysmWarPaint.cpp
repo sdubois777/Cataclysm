@@ -92,9 +92,9 @@ TOptional<FCataclysmWarPaint::FStripe> FCataclysmWarPaint::StripeFor(const FRefe
 	const FVector Shoulders = 0.5 * (Whole[Left].GetLocation() + Whole[Right].GetLocation());
 	const double Half = 0.5 * FMath::Abs(Whole[Left].GetLocation().X - Whole[Right].GetLocation().X);
 	FStripe Its;
-	// THE PLAYER'S BODY: shoulders 19 cm from the middle, a stripe of 12 cm.
+	// THE PLAYER'S BODY: shoulders 19 cm from the middle, ONE NARROW STRIPE of 7 cm: as wide as a hand is it was a white patch on a small body.
 	Its.Half = FMath::Max(Half, 6.0);
-	Its.WideCm = FMath::Clamp(12.0 * Half / 19.0, 7.0, 40.0);
+	Its.WideCm = FMath::Clamp(7.0 * Half / 19.0, 5.0, 22.0);
 	Its.Middle = FMath::Lerp(Shoulders.Z, Whole[Hips].GetLocation().Z, 0.32);
 	const FVector Trunk = Shoulders - Whole[Hips].GetLocation();
 	if (Chest != INDEX_NONE && FMath::Abs(Trunk.Z) < 0.6 * Trunk.Size())
@@ -102,7 +102,7 @@ TOptional<FCataclysmWarPaint::FStripe> FCataclysmWarPaint::StripeFor(const FRefe
 		// ONE THAT GOES ON FOUR LEGS: along the back and down both sides of it, at the height of its backbone and over it. Its shoulders are lower, and
 		// far narrower than its ribs.
 		Its.Half = FMath::Max(1.3 * Half, 0.25 * Trunk.Size());
-		Its.WideCm = FMath::Clamp(12.0 * Its.Half / 19.0, 12.0, 40.0);
+		Its.WideCm = FMath::Clamp(7.0 * Its.Half / 19.0, 7.0, 22.0);
 		Its.Middle = Whole[Chest].GetLocation().Z;
 	}
 	return Its;

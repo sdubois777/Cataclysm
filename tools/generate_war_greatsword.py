@@ -213,8 +213,18 @@ def stump() -> None:
     signs.fx.save(made)
 
 
-#: WHAT IS NO EFFECT, by its file: it is made when that is not there, as an effect is.
-SURFACES = {"M_War_Stump": stump}
+def trodden() -> None:
+    """The one ground of `tools/generate_war_heavy.py` that is this weapon's, and none of the others."""
+    everything, heavy.LOOKS = heavy.LOOKS, {"Trodden": heavy.LOOKS["Trodden"]}
+    try:
+        heavy.grounds()
+    finally:
+        heavy.LOOKS = everything
+
+
+#: WHAT IS NO EFFECT, by its file: it is made when that is not there, as an effect is. The chalk stripe is one of War's signs, and any skill's.
+SURFACES = {"M_War_Stump": stump, "MI_War_Ground_Trodden": trodden,
+            "M_War_Stripe": lambda: signs.layer("Stripe", signs.moves.STRIPE, signs.moves.STRIPE_NUMBERS, signs.of_the_stripe)}
 
 
 def build() -> None:
