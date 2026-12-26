@@ -279,6 +279,12 @@ FCataclysmIslandTerrain FCataclysmIslandTerrain::Of(const FCataclysmFloorPlan& P
 				Must = FMath::Min(Must, static_cast<float>(FVector2D::Distance(At, Lake.At)) - Lake.Radius * (1.0f + Lake.Uneven * Broken(At, 9.0, Seed + 40)));
 			}
 			Lies[Index] = FMath::Max(Bank, FMath::Min3(D[Index] - Other, River, Must));
+			// DRY AT THE GRID'S OWN EDGE, or a river would be drawn on in a straight line beyond it.
+			constexpr int32 DryRows = 6;
+			if (FMath::Min(FMath::Min(X, Land.Wide - 1 - X), FMath::Min(Y, Land.Deep - 1 - Y)) < DryRows)
+			{
+				Lies[Index] = 99.0f;
+			}
 		}
 	});
 	// POOLS in the land nobody walks on, round and uneven, each with room about it.
@@ -337,7 +343,7 @@ FCataclysmIslandTerrain FCataclysmIslandTerrain::Of(const FCataclysmFloorPlan& P
 			const float Radius = FMath::Min(Stream.FRandRange(0.45f, 1.0f) * Most, Room);
 			const FVector2f At = FVector2f(static_cast<float>(Middle.X), static_cast<float>(Middle.Y)) * StepM;
 			const bool bTall = Stream.FRand() < 0.45f;
-			float Tall = FMath::Min(Stream.FRandRange(0.25f, 0.55f) * Radius, 4.0f);
+			float Tall = FMath::Min(Stream.FRandRange(0.35f, 0.70f) * Radius, 4.0f);
 			if (Radius < 1.1f || Taken.ContainsByPredicate([&](const FVector3f& Each) { return FVector2f::Distance(FVector2f(Each.X, Each.Y), At) < 0.75f * (Radius + Each.Z); }))
 			{
 				continue;
@@ -345,7 +351,7 @@ FCataclysmIslandTerrain FCataclysmIslandTerrain::Of(const FCataclysmFloorPlan& P
 			Taken.Add(FVector3f(At.X, At.Y, Radius));
 			if (D[Heart] - Radius < NearWalkedGroundM + 1.0f)
 			{
-				Tall = FMath::Min(Tall, 0.58f);
+				Tall = Stream.FRandRange(0.34f, 0.58f);
 			}
 			// NOT ROUND: each is stretched its own way and its foot is uneven.
 			const float Way = Stream.FRandRange(0.0f, UE_PI);
@@ -359,7 +365,7 @@ FCataclysmIslandTerrain FCataclysmIslandTerrain::Of(const FCataclysmFloorPlan& P
 					const float Along = Off.X * FMath::Cos(Way) + Off.Y * FMath::Sin(Way);
 					const float Beside = (Off.Y * FMath::Cos(Way) - Off.X * FMath::Sin(Way)) * Stretch;
 					const float Share = FMath::Sqrt(Along * Along + Beside * Beside) / (Radius * (1.0f + 0.3f * Broken(FVector2D(X, Y) * StepM, 3.0, Seed + 14)));
-					const float Body = bTall ? Soft(1.0f, 0.4f, Share) : 0.55f * Soft(1.0f, 0.75f, Share) + 0.45f * Soft(0.62f, 0.40f, Share);
+					const float Body = bTall ? Soft(1.0f, 0.5f, Share) : 0.6f * Soft(1.0f, 0.84f, Share) + 0.4f * Soft(0.62f, 0.46f, Share);
 					float& High = Hills[Land.IndexOf(X, Y)];
 					High = FMath::Max(High, Body * Tall);
 				}

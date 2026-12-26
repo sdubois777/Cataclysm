@@ -242,7 +242,7 @@ namespace CataclysmOpenGroundShots
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
 			const FIntPoint Cell = Plan.CellAt(Index);
-			if (!Plan.IsFloor(Cell))
+			if (!Plan.IsFloor(Cell) || Plan.Islands.Cells[Index] == ECataclysmIslandCell::Road)
 			{
 				continue;
 			}
@@ -467,7 +467,9 @@ namespace CataclysmOpenGroundShots
 			// AT THE HEIGHT IT STANDS AT, which is the same everywhere on such a floor.
 			for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 			{
-				if (FVector::Dist2D(Enemy->GetActorLocation(), Ground) < OnThePlayerCm)
+				// NOBODY WHERE THE RIVER IS FILMED: a blow begun before its brain was taken away would still fall there.
+				constexpr double AtTheRiverCm = 4000.0;
+				if (FVector::Dist2D(Enemy->GetActorLocation(), Ground) < (View == TEXT("river") ? AtTheRiverCm : OnThePlayerCm))
 				{
 					Enemy->Destroy();
 				}

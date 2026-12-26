@@ -51,7 +51,7 @@ WARM = "float3(1.09, 0.985, 0.89)"
 #: the crust could not be seen in the first pictures.
 SMOKE_MOST = 0.60
 #: The sky's light on upright faces of what stands on walked ground, painted in the material. Without it they were at 6 to 12 of 255 in the sun's shade.
-FILL = 0.65
+FILL = 0.45
 #: Where the picture of the flow lies in the world, until the game says it.
 RUNS = {"FromX": 0.0, "FromY": 0.0, "SpanX": 10000.0, "SpanY": 10000.0, "FloorAt": 0.0}
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
@@ -59,7 +59,8 @@ FIRE = 0.8
 
 #: Rock under ash. How high a plate lies decides where the ash ends, as with the earth on the dungeons' floor. TOWARD THE LAVA it is burnt darker, and in the
 #: last hand's breadth above it a few cracks glow. All of that is asked from the place's height over the lava, so it follows the lava's level; ground one walks
-#: on lies 65 cm above it and has none of it. The land's slope comes from the model's own normal.
+#: on lies 65 cm above it and has none of it. The land's slope comes from the model's own normal, and no ash lies
+#: on a steep place.
 GROUND = """
 float2 At = Where.xy;
 float3 Field = Fields.Sample(FieldsSampler, At / FieldsCm).rgb;
@@ -68,20 +69,21 @@ float3 Dust = AshMask.Sample(AshMaskSampler, At / AshCm).rgb;
 float Above = Where.z - LavaAt;
 float Uneven = Noise.Sample(NoiseSampler, At / 700).r - 0.5;
 float Burnt = saturate(1 - (Above + 26 * Uneven) / 50);
-float Cover = smoothstep(-0.1, 0.1, 0.02 + 0.72 * Field.g + (Dust.b - 0.5) * 0.7 - Told.b - 0.8 * Burnt);
+float Steep = saturate((0.97 - N.z) * 7);
+float Cover = smoothstep(-0.1, 0.1, 0.02 + 0.72 * Field.g + (Dust.b - 0.5) * 0.7 - Told.b - 0.8 * Burnt - 0.9 * Steep);
 float2 Tilt = lerp((Normals.Sample(NormalsSampler, At / RockCm).rg * 2 - 1), (AshNormals.Sample(AshNormalsSampler, At / AshCm).rg * 2 - 1), 0.15 + 0.85 * Cover);
 Skin = normalize(float3(N.xy / max(N.z, 0.2) + Tilt / sqrt(saturate(1 - dot(Tilt, Tilt)) + 0.01), 1));
 Rough = lerp(Told.r, Dust.r, Cover);
 Open = lerp(Told.g, Dust.g, Cover);
-float Cracks = smoothstep(0.50, 0.38, Told.b) * smoothstep(24, 3, Above + 16 * Uneven);
-Glow = (float3(0.80, 0.055, 0.0016) * Cracks + float3(0.10, 0.0055, 0.0002) * exp(-max(Above, 0) / 7)) * Fire;
+float Cracks = smoothstep(0.30, 0.24, Told.b) * smoothstep(24, 3, Above + 16 * Uneven);
+Glow = (float3(0.80, 0.055, 0.0016) * Cracks + float3(0.045, 0.0024, 0.0001) * exp(-max(Above, 0) / 6)) * Fire;
 float3 Rock = Colour.Sample(ColourSampler, At / RockCm).rgb * (1 - 0.30 * Field.b * float3(-0.3, 0.5, 0.9));
-return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64 * WARM, Cover) * (0.8 + 0.4 * Field.r) * Bright * (1 - 0.80 * sqrt(Burnt));
+return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64 * WARM, Cover) * (0.8 + 0.4 * Field.r) * Bright * (1 - 0.80 * sqrt(Burnt)) * (1 - 0.45 * Steep);
 """
 
 #: THE LAVA LIES IN DIPS AND RUNS LIKE WATER. `Runs` is a picture of the whole floor that the game makes with its land (`FCataclysmIslandTerrain`): which way
-#: the lava runs there, and how high the ground under it is. Crust drifts with it: the plates are taken from two places along the flow, one after the other, so
-#: that they never jump. IT IS OPEN where it is deep and quick and in an uneven line along its bank; the rest carries plates, melted from their edges.
+#: the lava runs there, and how high the ground under it is. Crust drifts with it: there are two layers of plates, each carried along the flow for eight seconds;
+#: a layer's plates melt from their edges before it begins again, while the other's are whole, and not everywhere at the same time. IT IS OPEN where it is deep and quick and in an uneven line along its bank; the rest carries plates, melted from their edges.
 LAVA = """
 float2 Told = float2(FromX, FromY), Span = float2(SpanX, SpanY);
 float4 Here = Runs.Sample(RunsSampler, (Where.xy - Told) / Span);
@@ -90,30 +92,30 @@ float Depth = LavaAt - (FloorAt + Here.b * 255 - 200);
 float Slow = Noise.Sample(NoiseSampler, Where.xy / 2600 + Time * float2(0.004, -0.003)).r, Wide = Noise.Sample(NoiseSampler, Where.xy / 7100).r;
 float Moves = smoothstep(0.25, 0.75, 0.6 * Wide + 0.4 * Slow);
 float Heat = smoothstep(12, 70, Depth) * (0.30 + 0.70 * Moves), Bank = exp(-max(Depth, 0) / 7) * (0.35 + 0.9 * Slow);
-float Turn = Time / 7 + 0.35 * Slow;
-float3 Seen = 0; float3 Lit = 0; float4 Rest = 0; float2 Tilt = 0;
+float Turn = Time / 8 + 1.1 * Noise.Sample(NoiseSampler, Where.xy / 3300).r;
+float3 Seen = 0; float3 Lit = 0; float4 Rest = 0; float2 Tilt = 0; float Best = -1000;
 [unroll] for (int Which = 0; Which < 2; ++Which)
 {
     float Part = frac(Turn + 0.5 * Which), Share = 1 - abs(2 * Part - 1);
-    Share = smoothstep(0.30, 0.70, Share);
-    float2 At = Where.xy - Run * 7 * (Part - 0.5);
+    float2 At = Where.xy - Run * 8 * (Part - 0.5);
     float3 Plate = Drift.Sample(DriftSampler, At / DriftCm).rgb, Skinned = Mask.Sample(MaskSampler, At / CrustCm).rgb;
-    float Open = 60 * max(Heat * 0.62 - 0.10 - 0.30 * Plate.g, 0) + 3.5 * (0.4 + Moves) + 30 * Bank;
-    float Edge = Plate.r * 60 - Open + (Skinned.b - 0.5) * 10;
+    float Open = 60 * max(Heat * 0.62 - 0.25 - 0.32 * Plate.g, 0) + 3.5 * (0.4 + Moves) + 30 * Bank;
+    float Edge = Plate.r * 60 - Open + (Skinned.b - 0.5) * 10 - 66 * (1 - smoothstep(0.04, 0.55, Share));
+    float Take = step(Best, Edge);
+    Best = max(Best, Edge);
     float Crust = smoothstep(-3, 5, Edge), Fine = (1 - smoothstep(0, 0.22, Plate.b)) * smoothstep(0.35, 0.8, Heat) * 0.55;
     float Hot = saturate((1 - Crust) * (0.35 + 0.65 * smoothstep(0, -26, Edge) + 0.25 * Bank) * (0.6 + 0.6 * Skinned.b));
     Hot = max(Hot, Crust * Fine * 0.5);
-    Lit += Share * lerp(float3(0.30, 0.014, 0.0006), float3(1.0, 0.135, 0.008), Hot) * max(1 - Crust, Fine) * (0.45 + 0.9 * Hot);
-    Seen += Share * Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.6 + 0.8 * Plate.g) * Crust;
-    Tilt += Share * (Normals.Sample(NormalsSampler, At / CrustCm).rg * 2 - 1) * Crust;
-    Rest += Share * float4(Skinned.r, Skinned.g, Crust, 1);
+    Lit = lerp(Lit, lerp(float3(0.24, 0.0085, 0.0004), float3(0.92, 0.088, 0.005), Hot) * max(1 - Crust, Fine) * (0.45 + 0.9 * Hot), Take);
+    Seen = lerp(Seen, Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.6 + 0.8 * Plate.g) * Crust, Take);
+    Tilt = lerp(Tilt, (Normals.Sample(NormalsSampler, At / CrustCm).rg * 2 - 1) * Crust, Take);
+    Rest = lerp(Rest, float4(Skinned.r, Skinned.g, Crust, 1), Take);
 }
-Glow = Lit / Rest.w * Fire;
-Tilt /= Rest.w;
+Glow = Lit * Fire;
 Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
-Rough = lerp(Rest.r / Rest.w, 0.96, 0.75);
-Shut = Rest.g / Rest.w * 0.8;
-return Seen / Rest.w * Bright;
+Rough = lerp(Rest.r, 0.96, 0.75);
+Shut = Rest.g * 0.8;
+return Seen * Bright;
 """
 
 #: Broken stone by the place in the model. Tone holds what the models wrote on each corner: brightness, light, ash. NEAR THE LAVA it is burnt black, and its
@@ -130,7 +132,7 @@ float Moves = Noise.Sample(NoiseSampler, Where.xy / 420 + Time * float2(0.008, 0
 float Lit = Near * Near * Near * saturate(1.3 - max(N.z, 0) * 1.5) * smoothstep(0.25, 0.75, Moves);
 Glow = lerp(float3(0.30, 0.010, 0.0004), float3(0.95, 0.10, 0.005), Lit) * Lit * Fire * (0.6 + 5 * Stone.r);
 Stone = lerp(Stone * float3(0.95, 0.90, 0.88) * Tone.r * 2, float3(0.128, 0.117, 0.106) * (0.8 + 1.4 * Stone.r), Ash);
-Glow += Stone * Tone.g * Fill * saturate(1 - N.z * 1.6);
+Glow += Stone * Tone.g * Fill * saturate(1 - N.z * 1.6) * smoothstep(-0.75, 0.05, N.z);
 return Stone * Tone.g * Bright * lerp(1, 0.22, sqrt(Near)) * lerp(Fronts, 1, saturate(N.z * 1.6));
 """
 
