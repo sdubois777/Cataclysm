@@ -332,10 +332,15 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const bool bStruckOutside = Outside && WasStruck(Outside);
 			const bool bStruckInsideByNow = Inside && WasStruck(Inside);
 			Clock.Run((bMoves ? 1.6f : 1.0f) - BeforeTheGroundStrikes);
+			// WHOM IT DRAGS: the one inside its reach, or the one that a blow landed on while a buff lasts (Death Grip).
+			const AActor* Pulled = Inside;
+			FVector PulledStood = InsideStood;
 			if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 			{
 				if (ACataclysmEnemyCharacter* Struck = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f)))
 				{
+					Pulled = Struck;
+					PulledStood = Struck->GetActorLocation();
 					Buff->NoteBlowLanded(Struck, Struck->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
 				}
 			}
@@ -409,7 +414,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				++Ways;
 				TestEqual(*FString::Printf(TEXT("%s: the looks made of models of its %d drags SHOW THE WHOLE WAY"), *What, DragsOfModels),
-						  static_cast<float>(ShownOfTheDrags), Inside ? static_cast<float>(FVector::Dist2D(InsideStood, Inside->GetActorLocation())) : 0.0f, 2.0f);
+						  static_cast<float>(ShownOfTheDrags), Pulled ? static_cast<float>(FVector::Dist2D(PulledStood, Pulled->GetActorLocation())) : 0.0f, 2.0f);
 			}
 			RidgesDue += Skill->Params.Terrain == TEXT("Wall") ? 1 : 0;
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)

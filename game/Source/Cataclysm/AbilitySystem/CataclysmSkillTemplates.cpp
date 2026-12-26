@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 // For a buried axe's row, captured when it is thrown. Issue #2764, slice 2a.
+#include "AbilitySystem/CataclysmDeathGrips.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSkillLevels.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -139,6 +140,7 @@
 // For which weapon type a planted sword records as being in the ground.
 // Issue #1141.
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Items/CataclysmWhipRope.h"
 #include "Items/CataclysmWeaponMeshes.h"
 // For telling a player's own flicker from anybody else's (`NoteNobodyLeftToStrike`).
 #include "Player/CataclysmPlayerState.h"
@@ -1261,6 +1263,8 @@ void UCataclysmStrikeSkill::TearTheNecrosisOutOf(AActor* Struck, bool bCritical)
 			{
 				UCataclysmDebuffs::EndNecrosisLaidBy(Struck, Self);
 			}
+			// IT IS SEEN TO GO, from where it was torn out to the one that has it now.
+			DrawItsOwnEffects(ECataclysmVisualMoment::HandedOn, CarriedNecrosisAt, FCataclysmBodySlide::SeenAt(*Other), Other);
 			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' tore a Necrosis out of %s and laid one %.1f times as strong on %s."),
 				   *SkillName, *GetNameSafe(Struck), MovedNecrosisTimes, *GetNameSafe(Other));
 			return;
@@ -1452,6 +1456,35 @@ void UCataclysmStrikeSkill::DealTheCashInToTheStruck(const TArray<AActor*>& Land
 		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' dealt %s %.0f%% of the %.0f its cash-in dealt."), *SkillName,
 			   *GetNameSafe(Struck), Percent, DamageCashedIn);
 		return;
+	}
+}
+
+void UCataclysmStrikeSkill::DrawTheCashIn(const TArray<AActor*>& Landed, const FVector& Around) const
+{
+	if (CashedInAt.IsEmpty() || !Avatar() || !DrawsItsOwnEffects())
+	{
+		return;
+	}
+	const AActor* Struck = nullptr;
+	for (const AActor* const One : Landed)
+	{
+		if (IsValid(One))
+		{
+			Struck = One;
+			break;
+		}
+	}
+	const FVector Into = Struck ? FCataclysmBodySlide::SeenAt(*Struck) : Around;
+	TArray<TPair<TWeakObjectPtr<AActor>, FVector>> Nearest = CashedInAt;
+	Nearest.Sort([&Around](const auto& A, const auto& B) { return FVector::DistSquared(A.Value, Around) < FVector::DistSquared(B.Value, Around); });
+	for (int32 Index = 0; Index < FMath::Min(Nearest.Num(), CataclysmSkillVisualRows::StruckAtOnce); ++Index)
+	{
+		const AActor* const From = Nearest[Index].Key.Get();
+		DrawItsOwnEffects(ECataclysmVisualMoment::FireTaken, Nearest[Index].Value, Into, From);
+		if (Struck && From != Struck && CashInSentAtTheStruck > 0.0f)
+		{
+			DrawFireLeaping(Nearest[Index].Value, *Struck);
+		}
 	}
 }
 
@@ -1673,6 +1706,12 @@ void UCataclysmStrikeSkill::BeginTheHauls(const TArray<AActor*>& Caught)
 	bHauling = true;
 	World->GetTimerManager().SetTimer(HaulTimer, this, &UCataclysmStrikeSkill::HaulTheNext, HaulTickSeconds,
 									  /*bLoop=*/true, /*InFirstDelay=*/HaulTickSeconds);
+	// EACH THAT WAITS SHOWS IT, until its turn: the nearest of them, which are also the first.
+	for (int32 Index = 0; Index < FMath::Min(InTurn.Num(), CataclysmSkillVisualRows::StruckAtOnce); ++Index)
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::Fester, InTurn[Index]->GetActorLocation(), Feet, InTurn[Index], /*bByItself=*/false,
+						  HaulSeconds * (Index + 1) / InTurn.Num());
+	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' hauls %d enemies one at a time over %.1f seconds."), *SkillName,
 		   HaulQueue.Num(), HaulSeconds);
 }
@@ -1714,6 +1753,7 @@ void UCataclysmStrikeSkill::HaulTheNext()
 		if (IsValid(Enemy) && BlowLandedOn(Enemy))
 		{
 			ApplyNamedEffectsTo(Enemy);
+			DrawOnTheStruck(One, Self->GetActorLocation());
 		}
 	}
 
@@ -2692,6 +2732,16 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 	Toward.Z = 0.0f;
 	const FVector Delta = Toward.GetSafeNormal() * static_cast<float>(FarthestCm - PulledShortOfCm);
 	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
+	if (FVector::Dist2D(Here, Self->GetActorLocation()) > SeenAsAStepCm)
+	{
+		// AND THE BODY IS SEEN TO SLIDE THERE on its feet, as fast as an enemy that is pulled as far, while the character stands there already.
+		if (ACataclysmPlayerCharacter* const Pulled = Cast<ACataclysmPlayerCharacter>(Self))
+		{
+			Pulled->FlyTheBodyHereFrom(Here, FCataclysmBodySlide::SecondsFor(FVector::Dist2D(Here, Self->GetActorLocation())), /*HighestCm=*/0.0f);
+		}
+		// ON THE ENEMY IT IS PULLED TO, and not on the user as other steps are: what pulls is fastened there.
+		DrawItsOwnEffects(ECataclysmVisualMoment::Step, Here, Self->GetActorLocation(), Farthest);
+	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' pulled its user %.0fcm toward %s."), *SkillName, Delta.Size(),
 		   *GetNameSafe(Farthest));
 }
@@ -4012,6 +4062,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		// AND A SHARE OF ALL IT DEALT GOES TO THE ENEMY STRUCK, WHEN A ROW SAYS SO (Quietus's skill enchantment, DTH-FST-U-1,
 		// 2026-12-21). See `CashInDealtToStruckPercentStat`.
 		DealTheCashInToTheStruck(Landed);
+		DrawTheCashIn(Landed, Apex);
 	}
 
 	// AND THE CASTER'S OWN MINIONS INSIDE THE SWING EXPLODE, IF THE ROW SAYS SO, AND THEN EVERYTHING ELSE IT COMMANDS
@@ -4276,6 +4327,14 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 								   UCataclysmStrikeEffect::DamageTypeFor(
 									   Self, ElementTag()),
 								   ScaledRadiusCm());
+	}
+
+	// AND A WHIP'S BLOW THAT DRAWS NO LASH OF ITS OWN IS MADE BY THE LASH IN THE HAND, 2026-12-25. Not for one that a device, a minion or a copy makes.
+	// AND ONLY A WHIP'S: a dagger beside it strikes with the dagger. Asked of the row's name, because a basic attack has no tag of its weapon.
+	if (FCataclysmSkillMovements::BelongsTo(LooksAs(), TEXT("Whip")) && !DrawsItsOwnEffects() && !bDealtByMinion && !CastingDevice() && !bFreeRepeatHasOrigin)
+	{
+		const ACataclysmCharacterBase* const Swings = Cast<ACataclysmCharacterBase>(Self);
+		UCataclysmWhipRopeComponent::OnPlainBlow(*Self, AimDirection(), SwingReachCm(), Swings && Swings->StruckWithTheLeft(LooksAs()));
 	}
 
 	// AND BEHIND, FOR A SWING A ROW CRACKS THERE AS WELL (Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21).
@@ -6182,6 +6241,20 @@ int32 UCataclysmProjectileSkill::SwingAround(AActor* Caster)
 		if (BlowLandedOn(Target))
 		{
 			ApplyNamedEffectsTo(Target);
+		}
+	}
+	// AND IT IS SEEN TO GO ROUND, as far as it strikes, for a skill with a look for that, and on each it hooked.
+	if (DrawsItsOwnEffects() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::AllRound))
+	{
+		DrawAsAnyStrike(ECataclysmVisualMoment::AllRound, Origin, Origin + AimDirection() * 100.0f, ReachCm);
+		DrawOnWhomItLanded(Targets, Origin);
+		// AND EACH IS SEEN TO STAND until the chain has been round, those too that are too many for a collar of their own. The rules have moved it already.
+		for (const AActor* Target : Targets)
+		{
+			if (IsValid(Target) && BlowLandedOn(Target))
+			{
+				FCataclysmBodySlide::Wait(Target, FCataclysmDeathGrips::SwingsRoundSeconds);
+			}
 		}
 	}
 	// NO CIRCLE IS DRAWN where it reached: the owner, 2026-12-14, chose no floor circle on any player skill.
@@ -10288,8 +10361,12 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 			DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), Self->GetActorLocation(), Self);
 		}
 		const float Begins = HowFullItsBlowIs();
-		LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins, Lasts);
-		LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
+		// NOT ON THE USER WHILE AN ENEMY HOLDS THE BUFF, which shows it then (`SetOnTheAimedEnemy`).
+		if (!SetOnEnemyThisCast.IsValid() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Cursed))
+		{
+			LastingEffects = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::While, Begins, Lasts);
+			LastingEffects.Append(FCataclysmSkillVisuals::BeginOnWeaponAndShoulders(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Begins));
+		}
 		// AND ITS STANCE, for a buff that runs out. NOT FOR ONE HELD AS AN AURA, which stays on for as long as the player likes.
 		if (!bHoldsAsAura)
 		{
@@ -10456,6 +10533,7 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// AND AN ENEMY IT WAS SET ON HOLDS IT NO LONGER (Hemlock, DTH-FST-P-3), however the buff ends.
 	UCataclysmAilments::ClearChanceSetBy(this);
 	SetOnEnemyThisCast.Reset();
+	FCataclysmSkillVisuals::EndLasting(LooksOnThatEnemy);
 	// ONLY A BUFF THAT WENT UP LEAVES ANYTHING BEHIND AS IT ENDS, asked before the figure is cleared: a cast Touch of Nothing
 	// refused ends without ever lasting (DTH-SPR-P-4).
 	const bool bWentUp = LastsThisCast > 0.0f;
@@ -11869,7 +11947,16 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 			if (ThrowCm > 0.0f && bDrags)
 			{
 				bool bStoppedShort = false;
+				const FVector Stood = Target->GetActorLocation();
 				UCataclysmSkillEffects::ApplyKnockback(Holder, Target, ThrowCm, &bStoppedShort);
+				DrawItsOwnEffects(ECataclysmVisualMoment::ThrownOut, Holder->GetActorLocation(), Stood, Target);
+				if (bStoppedShort && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::ThrownInto))
+				{
+					// AT THE WALL IT WAS THROWN AGAINST, which is a body's width on the way it went.
+					const FVector Way = (Stood - Holder->GetActorLocation()).GetSafeNormal2D();
+					const FVector Stops = Target->GetActorLocation();
+					DrawItsOwnEffects(ECataclysmVisualMoment::ThrownInto, Stops, Stops + Way * Target->GetSimpleCollisionRadius(), Target);
+				}
 				ApplyForcedMovementTo(Holder, Target, /*DamageDealt=*/0.0f, /*bDisplacementsReplaced=*/true);
 				if (bStoppedShort)
 				{
@@ -12518,6 +12605,7 @@ float UCataclysmSelfBuffSkill::ThrownIntoWallPercentWithRows() const
 void UCataclysmSelfBuffSkill::SetOnTheAimedEnemy()
 {
 	SetOnEnemyThisCast.Reset();
+	FCataclysmSkillVisuals::EndLasting(LooksOnThatEnemy);
 	const float ReachCm = SetOnEnemyCmWithRows();
 	AActor* Self = Avatar();
 	// ONLY A BUFF THAT LAYS A STATED AILMENT WITH EVERY BLOW, which is what the sentence moves onto the enemy: Hemlock's
@@ -12541,6 +12629,11 @@ void UCataclysmSelfBuffSkill::SetOnTheAimedEnemy()
 	});
 	SetOnEnemyThisCast = InReach[0];
 	UCataclysmAilments::SetChanceOn(InReach[0], this, Params.Ailment);
+	// IT GOES THERE AND STAYS THERE TO BE SEEN, for as long as that enemy holds it.
+	DrawItsOwnEffects(ECataclysmVisualMoment::HandedOn, CastOrigin(), InReach[0]->GetActorLocation(), InReach[0]);
+	LooksOnThatEnemy = FCataclysmSkillVisuals::BeginLasting(Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Cursed,
+															FCataclysmBodySlide::HangsOn(*InReach[0]), NAME_None, FVector::ZeroVector, 0.0f,
+															CastingDevice() != nullptr);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was set on %s: every blow that lands on it rolls %s."),
 		   *SkillName, *GetNameSafe(InReach[0]), *Params.Ailment);
 }

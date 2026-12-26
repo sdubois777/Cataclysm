@@ -23,6 +23,8 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Player/CataclysmPressWatch.h"
+#include "EnhancedPlayerInput.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Tests/CataclysmKeyedPlayer.h"
 #include "Tests/CataclysmVoidSkillFixture.h"
 
@@ -1557,15 +1559,123 @@ bool FCataclysmPressNeverArrivedTest::RunTest(const FString&)
 	Watch.Look(21);
 	TestEqual(TEXT("one frame is too early to say"), Watch.LinesSaid(), 0);
 	Watch.Look(22);
-	Watch.Look(23);
-	TestEqual(TEXT("a press that does not arrive gets one line, once"), Watch.LinesSaid(), 1);
-	TestEqual(TEXT("which names the key, its slot, what lay there and the pause"), Watch.LastLine(),
-			  FString::Printf(TEXT("PRESS NEVER ARRIVED: %s of %s; under the cursor a box; paused no"), *Keys.KeyOf(Heavy).ToString(),
-							  *CataclysmAbilitySlots::Tag(Heavy).ToString()));
-	Watch.WentDown(EKeys::F12, 30, /*bTyped=*/false, Where);
+	Watch.Look(31);
+	TestEqual(TEXT("its line waits for the second look"), Watch.LinesSaid(), 0);
 	Watch.Look(32);
+	Watch.Look(33);
+	TestEqual(TEXT("a press that does not arrive gets one line, once"), Watch.LinesSaid(), 1);
+	TestTrue(*FString::Printf(TEXT("which names the key, its slot, what lay there and the pause: %s"), *Watch.LastLine()),
+			 Watch.LastLine().StartsWith(FString::Printf(TEXT("PRESS NEVER ARRIVED: %s of %s; under the cursor a box; paused no; "),
+														 *Keys.KeyOf(Heavy).ToString(), *CataclysmAbilitySlots::Tag(Heavy).ToString())));
+	Watch.WentDown(EKeys::F12, 40, /*bTyped=*/false, Where);
+	Watch.Look(42);
+	Watch.Look(52);
 	TestEqual(TEXT("a key of no skill gets none"), Watch.LinesSaid(), 1);
 	TestEqual(TEXT("and nobody looks what lay under it"), Asked, 2);
+	return true;
+}
+
+/**
+ * THE LINE OF A LOST PRESS SAYS WHAT THE KEYS DID, so that the next lost key names its cause: a key the player input ignores
+ * until it comes up, one that never came to the controller, one that came late, and what else was down. The owner's Q, 2026-12-24.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLostPressSaysWhatTheKeysDidTest,
+	"Cataclysm.EverySkillAnswers.TheLineOfALostPressSaysWhatTheKeysDid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLostPressSaysWhatTheKeysDidTest::RunTest(const FString&)
+{
+	using namespace CataclysmEverySkillAnswersTest;
+	FKeyedPlayer Keys;
+	UEnhancedPlayerInput* const Input = Keys.Controller ? Cast<UEnhancedPlayerInput>(Keys.Controller->PlayerInput) : nullptr;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable())
+		|| !TestNotNull(TEXT("set-up: the player input is Enhanced Input's"), Input))
+	{
+		return false;
+	}
+	constexpr ECataclysmAbilitySlot Special = ECataclysmAbilitySlot::Special;
+	const FKey Key = Keys.KeyOf(Special);
+	const auto Where = []() { return FString(TEXT("a floor")); };
+	FCataclysmPressWatch Watch(*Keys.Controller);
+	const auto Says = [this, &Watch](const TCHAR* What, const TCHAR* Text)
+	{
+		TestTrue(*FString::Printf(TEXT("%s: '%s' in '%s'"), What, Text, *Watch.LastLine()), Watch.LastLine().Contains(Text));
+	};
+
+	// A KEY THAT IS IGNORED UNTIL IT COMES UP, pressed and held: handed on, held down, and it starts nothing.
+	const uint64 First = GFrameCounter;
+	for (const FEnhancedActionKeyMapping& Mapping : Input->GetEnhancedActionMappingsView())
+	{
+		if (Mapping.Key == Key)
+		{
+			Input->AddIgnoredKey(Key, Mapping.Action);
+		}
+	}
+	Watch.WentDown(Key, First, /*bTyped=*/false, Where);
+	Keys.Down(Special);
+	Keys.Frames(2);
+	Watch.Look(First + 2);
+	Keys.Frames(10);
+	Watch.Look(First + 12);
+	TestEqual(TEXT("an ignored key gets its line"), Watch.LinesSaid(), 1);
+	Says(TEXT("an ignored key"), TEXT("PRESS NEVER ARRIVED"));
+	Says(TEXT("an ignored key"), TEXT("handed to the controller yes; held down yes; ignored until released yes; keys flushed never"));
+	Says(TEXT("an ignored key"), TEXT("10 frames later: still not arrived"));
+	Keys.Up(Special);
+	Keys.Frames(2);
+
+	// ONE THAT NEVER CAME TO THE CONTROLLER, just after a flush and a new input mode.
+	Keys.Controller->FlushPressedKeys();
+	Keys.Controller->ApplyPlayingInputMode();
+	const uint64 Second = GFrameCounter;
+	Watch.WentDown(Key, Second, /*bTyped=*/false, Where);
+	Keys.Frames(2);
+	Watch.Look(Second + 2);
+	Watch.Look(Second + 12);
+	TestEqual(TEXT("a key that never came gets its line"), Watch.LinesSaid(), 2);
+	Says(TEXT("a key that never came"), TEXT("handed to the controller no; held down no; ignored until released no; keys flushed 2 frames ago; input mode set 2 frames ago"));
+
+	// ONE THAT COMES LATE, and one whose key was pressed again, which may be what arrived.
+	for (const bool bAgain : {false, true})
+	{
+		const uint64 Late = GFrameCounter;
+		Watch.WentDown(Key, Late, /*bTyped=*/false, Where);
+		Watch.Look(Late + 2);
+		if (bAgain)
+		{
+			Watch.WentDown(Key, Late + 5, /*bTyped=*/false, Where);
+		}
+		Keys.Press(Special, 2);
+		Watch.Look(Late + 12);
+		Says(bAgain ? TEXT("pressed again") : TEXT("late"), bAgain ? TEXT("PRESS NEVER ARRIVED") : TEXT("PRESS ARRIVED LATE"));
+		Says(bAgain ? TEXT("pressed again") : TEXT("late"),
+			 bAgain ? TEXT("arrived, and the key was pressed again meanwhile") : TEXT("10 frames later: arrived"));
+	}
+	TestEqual(TEXT("each of the two has one line, and the second press, which arrived, none"), Watch.LinesSaid(), 4);
+
+	// WHAT ELSE WAS DOWN: the rule, and that a key's event brings it into the line.
+	TestEqual(TEXT("nothing else down"), FCataclysmPressWatch::WhatElseIsDown(FModifierKeysState(), {}), FString(TEXT("none")));
+	const FModifierKeysState ShiftCtrlAlt(true, false, true, false, true, false, false, false, false);
+	TestEqual(TEXT("three keys and two buttons"),
+			  FCataclysmPressWatch::WhatElseIsDown(ShiftCtrlAlt, {EKeys::RightMouseButton, EKeys::LeftMouseButton}),
+			  FString(TEXT("Shift, Ctrl, Alt, LeftMouseButton, RightMouseButton")));
+	if (TestTrue(TEXT("set-up: the interface runs"), FSlateApplication::IsInitialized()))
+	{
+		const uint64 Seen = GFrameCounter;
+		Watch.HandleKeyDownEvent(FSlateApplication::Get(), FKeyEvent(Key, ShiftCtrlAlt, 0, /*bInIsRepeat=*/false, 0, 0));
+		Watch.Look(Seen + 2);
+		Watch.Look(Seen + 12);
+		TestEqual(TEXT("a key's event is watched"), Watch.LinesSaid(), 5);
+		Says(TEXT("a key's event"), TEXT("also down Shift, Ctrl, Alt"));
+	}
+
+	// NOT ASKED, ONLY SAID, because it is the engine's: whether a flush leaves a key that is held ignored.
+	Keys.Down(Special);
+	Keys.Frames(2);
+	Keys.Controller->FlushPressedKeys();
+	AddInfo(FString::Printf(TEXT("after a flush the held key is ignored until released: %s"),
+							Input->IsKeyIgnored(Key) ? TEXT("yes") : TEXT("no")));
+	Keys.Up(Special);
 	return true;
 }
 

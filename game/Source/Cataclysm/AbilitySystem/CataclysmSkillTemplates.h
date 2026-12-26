@@ -1554,6 +1554,12 @@ private:
 	/** For a row of `CashInDealtToStruckPercentStat`: strike the nearest living enemy of `Landed` for its share of the cash-in. */
 	void DealTheCashInToTheStruck(const TArray<AActor*>& Landed);
 
+	/**
+	 * What the cash-in took leaves each it took it from (`FireTaken`), toward the enemy struck; or runs from each of the others into that one
+	 * (`FireLeaps`) when a share of it was dealt there. The nearest `StruckAtOnce` of them.
+	 */
+	void DrawTheCashIn(const TArray<AActor*>& Landed, const FVector& Around) const;
+
 	/** Start this use's ring (`StrikeRollsOutAsARingStat`) where it is cast, and its timer. */
 	void BeginTheRing();
 
@@ -4857,6 +4863,9 @@ public:
 
 	/** The enemy this use's buff was set on; null when it is the caster's. Read by tests. */
 	TWeakObjectPtr<AActor> SetOnEnemyThisCast;
+
+	/** What that enemy wears for as long as it holds the buff (`Cursed`). */
+	TArray<TWeakObjectPtr<UObject>> LooksOnThatEnemy;
 
 	/**
 	 * `blows_throw_instead_of_drag_metres`: "While Death Grip lasts, your blows throw what they hit 1 meter away instead,

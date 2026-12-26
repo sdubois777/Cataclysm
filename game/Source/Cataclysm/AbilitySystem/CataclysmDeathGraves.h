@@ -44,8 +44,9 @@ struct CATACLYSM_API FCataclysmDeathGraves
 	static ACataclysmModelLook* Earth(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, bool bFrozen, float Seconds,
 									  const FCataclysmModelHold& Holds = {});
 
-	/** A round patch frozen black without rime, a pale light deep in its cracks: ground that rots whoever stands on it and slows nobody. */
-	static ACataclysmModelLook* DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds);
+	/** A round patch frozen black without rime, a pale light deep in its cracks: ground that rots whoever stands on it and slows nobody.
+	 *  `bWide` for one of six meters and more: other cracks, which do not repeat, and half the light. */
+	static ACataclysmModelLook* DeadEarth(const AActor& User, const FVector& At, float WideCm, float Seconds, bool bWide = false);
 
 	/**
 	 * Broken black earth along the edge of a pit that HAS depth, some of it out over the pit, and nothing in the middle. `LongCm` and `WideCm` are the pit's

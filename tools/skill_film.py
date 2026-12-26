@@ -14,7 +14,7 @@ near as the wheel brings it and at a third of the speed; at the end the player s
         {"weapon": "Dagger", "take": "wraith_knife", "says": "Wraith Knife", "mode": "after", "from": 0.2, "to": 2.0}]}
 A part of the mode `close` shows at a third of the speed. A list that is longer than its `at_most` seconds is refused before the game
 starts. The game is started once for each weapon. With `"right_hand": "Sword"` in every part of a weapon, that one is worn in the right hand
-and the part's own in the left.
+and the part's own in the left. With `"own_bodies": true` beside `parts` hounds stand where the scenes ask for a bought body: for a folder without those.
 
 THE FILM STANDS ON THE GAME'S OWN FLOOR, whose dark stone is `Content/Models/Dungeon`. `STONE` is the older, paler one of our own pictures
 (`tools/generate_film_stone.py`), from the days when the game's floor was bright grey blocks. It is laid only when `CATACLYSM_FILMS_ON_PALE_STONE` is set,
@@ -256,7 +256,8 @@ def run_parts(root: pathlib.Path, folder: pathlib.Path, film: dict) -> int:
                 (folder / weapon / mode / take).mkdir(parents=True)
         log = play(root, folder / weapon, modes, ",".join(takes),
                    f"-CataclysmSkillFilmType={film['type']} -CataclysmSkillFilmWeapon={weapon}"
-                   + (f" -CataclysmSkillFilmRightHand={right}" if right else ""))
+                   + (f" -CataclysmSkillFilmRightHand={right}" if right else "")
+                   + (" -CataclysmSkillFilmOwnBodies" if film.get("own_bodies") else ""))
         print("\n".join(line[-300:] for line in log.splitlines() if "SKILL FILM" in line and "ACT" not in line and "BODY" not in line))
         done = done and "SKILL FILM: done" in log
     return 0 if join_parts(folder, film) and done else 1

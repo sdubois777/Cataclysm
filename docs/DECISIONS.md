@@ -2,6 +2,87 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — The lava islands are one landscape: lava lies in dips of it, the ground is volcanic rock under ash, and ash falls
+
+**SAID FIRST.** Nobody has played it. The owner has not judged the finished ground or the air. The graphics card's cost below was measured once for each figure, in the
+editor's game, not in the packaged one. This entry replaces what the entry of the same day below, on the ground of the islands, says about shores, lava, ash and smoke.
+
+**THE PROJECT OWNER, 2026-12-25, word for word:**
+- "So, it looks like the lava is a background to floating land instead of like, pools of lava in dips on landscape"
+- "Yeah make it act like water does. We can do some cool stuff with that later"
+- "I kinda hate the look of our lava"
+- "Have it look up actual lava/magma"
+- "Yes both"
+- "Yes, use it"
+- "it feels like the ground in the demonic dungeons needs to be like, volcanic rock and magma and ash covered or something right?"
+- "can't we use some environmental effect or something in unreal for things like ash/fog/smoke/etc?"
+
+**THE LAND** (`FCataclysmIslandTerrain`). Everything that is not walked on is one land with banks, low hills and dips, made from the floor's seed on a grid of 50 cm. The lava is one
+level surface 65 cm below the walked ground, so a shore is wherever the land goes below it. Rivers, one or two lakes and small pools come from that. Land within 12 m of the walked
+ground is at most 78 cm high, so that it hides no creature. The walked ground stays level.
+
+**THE LAVA'S LEVEL IS ONE NUMBER** (`ACataclysmIslandGround::SetLavaLevel`) that can change while a floor is played. The surface, the shores, the glow on rocks and land, and the light
+on the statue's foot follow it. Nothing in the game changes it yet. **The rules do not follow it:** where one walks and what the lava stops stays as the plan says. Every
+new floor begins at 65 cm.
+
+**THE LAVA'S LOOK** follows photographs of real lava: open orange lava only in the middle of rivers, streaked the way it runs; elsewhere a dark crust with few glowing cracks.
+
+**THE GROUND ONE WALKS ON** is cooled lava in sheets with folds like rope and in broken slabs, with level grey ash over about a third of it. It glows only at the bottom of long
+cracks within 2.5 m of the lava. **Where nobody walks** lies broken lava, nearly black, with heaps and single blocks. That rubble begins between 0.2 m inside and 0.6 m outside the line
+where the player is stopped, so that the line can be seen. The ground's material decides that border and not the rules.
+
+**THE AIR** (`FCataclysmIslandAir`). Ash falls, smoke leaves the lava, sparks rise over open lava, and haze lies over the land where nobody walks. One wind moves all of it. It is
+three models whose materials move them; the game's own thread does nothing for them. All of it stays where it is in the world while the player runs. The smoke is drawn before the
+red warnings on the ground. Flakes and sparks are drawn after them, because the engine's smoothing turned each of them into a dotted line otherwise. The console variable
+`Cataclysm.Air 0` turns all of it off. No bought pack is used.
+
+**WHAT IT COSTS,** at 2560 x 1080, 1,080 frames for each figure, at the yard and at a river:
+- the air: 0.12 and 0.14 ms on the graphics card; no difference on the game's thread that could be measured
+- the materials of ground, shores, roads and lava against the engine's plain grey on the same models: 0.32 and 0.38 ms
+- everything drawn: 6.76 and 7.01 ms
+
+**SOURCES,** looked at only; nothing of them is in the project. All show Kilauea, Hawaii.
+- Lava: https://www.usgs.gov/media/images/even-closer-view-skylight-about-6-m-or-20-ft-across-ag ,
+  https://www.usgs.gov/media/images/january-10-2022-kilauea-1 , https://www.usgs.gov/media/images/zoomed-view-fissure-8-lava-channel-mornings-helicop
+- Cooled lava: https://www.usgs.gov/media/images/view-surface-inflating-pahoehoe-flow , https://www.usgs.gov/media/images/pahoehoe-crack
+- New lava over broken lava: https://www.nps.gov/articles/000/lava-flow-forms.htm
+- Ash and cinders: https://www.usgs.gov/media/images/footprints-left-wet-volcanic-ash-when-a-group-hawaiian-travel ,
+  https://www.usgs.gov/media/images/may-29-2025-kilauea-summit-fieldwork-after-episode-23-1 ,
+  https://www.usgs.gov/media/images/fresh-lava-spatter-litters-ground-next-a-new-lava-flow-kilauea-southwest-rift-zone
+
+**DECIDED BY THE COORDINATING SESSION AND NOT BY THE OWNER:** every number here. No genre research was done for them.
+
+---
+
+## 2026-12-25 — A whip's lash falls to the floor and drags behind its holder
+
+**SAID FIRST.** Its first run in Unreal, 2026-12-25, failed three of its nine tests, and its film showed a lash too thin and too dark for the floor,
+one that passed through its holder who ran back over it, and one that was there at once after a blow. Its second run passed
+all 271 tests, and its film showed no lash for a fifth to a third of a second after a blow. What stands below is the state after both were corrected.
+Its third run passed the whip's eleven tests; in its film the lash is seen in every picture of the Void's basic attack and in all but one of the
+Demonic one's, thirty a second, while in War's no lash can be made out for four pictures. No film was made of the skills whose times were read from their effect.
+
+**The project owner, 2026-12-25, while playing a Void whip:** "btw, we should really animate the whips and just let them drag on the ground. Right now it
+looks crazy lol". Until then the whip in the hand was a stiff coil that turned with the hand.
+
+- **The lash is a rope of 3.5 m that begins at the end of the handle.** At rest 2 m or more of it lie on the floor behind the holder. It follows the way
+  that was walked, the floor brakes it, and what lies there stays when the holder turns on the spot. Who runs back over it has it go round the body and
+  not through it; who turns on the spot is not wound up in it, so there it may pass through the body.
+- **It is 7 cm thick at its thickest and 3 cm where its thin tail begins,** of brown leather rubbed light, so that it is seen from the game's camera on the
+  grey floor and on the brown one. It was 4.5 and 1.2 cm and nearly black at first, and was lost among the joints between the stones.
+- **In a blow one lash is seen and never two.** Where a skill draws a lash of its own, the hand's is not drawn as long as that one is
+  seen. Then it is there at once along the blow, as far as that reached, and falls to the floor from there. Where a blow draws none, the hand's lash goes out straight to the blow's reach, as the rule of
+  2026-12-23 on attack range asks: it is drawn out up to 1.5 times its length, 5.25 m, and has its own length again when it falls to the floor.
+- **After a leap, a blink, a stair or a load it is laid down anew behind the holder.**
+- **Everybody who holds the weapon has it,** the player's double too. Two whips are two ropes. A whip that is planted, buried or thrown is the coil.
+- **It is seen only.** It strikes nobody and changes no number.
+
+The lengths, the friction and the times are this session's own choices: `game/Source/Cataclysm/Items/CataclysmWhipRope.cpp` lists them, and the
+list of blows that draw a lash. **A rope of our own rather than Unreal's cloth or physics,** so that it cannot tremble, costs little and does the same
+at 30 and at 144 pictures a second.
+
+---
+
 ## 2026-12-25 — A fallen demon of stone lies in the lava beside the stairs of the lava islands' last floor
 
 **SAID FIRST.** The owner has not seen it yet and has not decided on it. Its test has run and passed in the engine, where it has 14,292 triangles.
@@ -35,6 +116,8 @@ that was saved before this rule keeps the dungeons it had, and only new ones can
 ---
 
 ## 2026-12-25 — The lava islands have their ground: rock under ash, broken shores, one plane of lava, roads of iron and stone
+
+**REPLACED IN PART** later the same day by the entry "The lava islands are one landscape": the shores (`FCataclysmIslandShore` is gone), the lava's surface, the ash and the smoke. The roads stand as written.
 
 **SAID FIRST.** Nobody has played it. By the one way it was measured, ground, shores, roads and lava cost more than the 0.4 ms they were given; see WHAT IT COSTS. The upright
 faces of furnace and crags that lie in shade were too dark (medians of 6 to 12 of 255, where at least 45 was asked), the smoke could not be made out, and a pale band ran along

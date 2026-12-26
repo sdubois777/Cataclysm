@@ -202,6 +202,17 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 		}
 	}
 
+	// AND IT IS SEEN TO BURST, as far as that strikes, and the wounds it opened.
+	FCataclysmVisualPlace Bursts;
+	Bursts.At = Dying->GetActorLocation();
+	Bursts.Toward = Bursts.At + (Bursts.At - Caster->GetActorLocation()).GetSafeNormal2D() * 100.0;
+	Bursts.RadiusCm = WithinCm;
+	FCataclysmSkillVisuals::Play(Caster, Skill->LooksAs(), ECataclysmVisualMoment::Rupture, Skill->TypeItsEffectsAreDrawnAs(), Bursts);
+	if (const FCataclysmAilmentKind* const Kind = Opened > 0 ? UCataclysmAilments::KindNamedInASkillRow(Rows.Ailment) : nullptr)
+	{
+		Skill->DrawWhatARowLaid(Caught, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+	}
+
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s died while %s's wound still ran on it and burst for %.0f, %.1f%% of its %.0f maximum health, striking "
 			 "%d within %.1f m and opening the wound on %d."),
