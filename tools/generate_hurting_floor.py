@@ -32,8 +32,15 @@ from generate_ground_looks import MESHES, NEVER, ONE, THREE, code, fire  # noqa:
 TOOTH_CM = 100.0
 
 
+def one(at: str, turn: int = 0) -> str:
+    """The noise once, turned: THE PICTURE HAS ONE LIGHT STRIPE, and unturned its repeats lay in rows along the world."""
+    c, s = ((0.8, 0.6), (0.28, 0.96), (0.96, -0.28))[turn]
+    return f"Noise.Sample(NoiseSampler, mul(float2x2({c}, {s}, {-s}, {c}), {at})).r"
+
+
 def noise(at: str) -> str:
-    return f"Noise.Sample(NoiseSampler, {at}).r"
+    """The noise twice, turned two ways and of two sizes, so that no repeat is seen. Its middle and its swing are as of one."""
+    return f"(0.62 + 0.71 * ({one(at)} + {one(f'(({at}) * 1.31 + 0.37)', 1)} - 1.24))"
 
 
 #: EVERY DECAL BEGINS WITH THIS. `Here` is the place from the ground's middle in cm, `Way` its own forward. `Half`, `Round`: as `UNDER` in
@@ -76,10 +83,10 @@ float Folds = {noise("float2(Side * 1.3, Deep * 0.004 + Now * 0.03)")}, Lives = 
 float3 Throat = lerp(float3(0.0015, 0.001, 0.002), float3(0.085, 0.035, 0.07) * (0.25 + 1.3 * Folds) * exp(-Deep / 75.0), Wall);
 Glow = Violet * Hole * (Wall * 0.05 * exp(-abs(Deep - 120.0) / 40.0) + (1.0 - Wall) * 0.16 * smoothstep(0.55, 0.95, Lives));
 // THE FLOOR ROUND IT is torn up, wet and black to the true edge; its stones are seen between.
-float Lip = smoothstep(-6.0, 4.0, In + (B - 0.62) * 34.0) * smoothstep(-16.0, -6.0, In) * smoothstep(1.2 * Reach, 1.2 * Reach - 30.0, Out);
+float Lip = smoothstep(-6.0, 4.0, In - 14.0 + (A - 0.62) * 60.0 + (B - 0.62) * 40.0) * smoothstep(-24.0, -8.0, In + (B - 0.62) * 20.0) * smoothstep(1.2 * Reach, 1.2 * Reach - 30.0, Out);
 float Rolls = saturate((Off - Rim) / 40.0);
 Cover = max(Hole, Lip * lerp(0.97, 0.45 + 0.5 * smoothstep(0.5, 0.75, B), Rolls)) * saturate(Stays * 3.0);
-Rough = lerp(0.24, 0.9, Hole);
+Rough = lerp(0.38, 0.9, Hole);
 N = normalize(lerp(float3(-Outward * (0.9 - 1.8 * Rolls) * (1.0 - 0.6 * Rolls) + (float2(A, B) - 0.62) * 0.9, 1.0), float3(0.0, 0.0, 1.0), Hole));
 return lerp(float3(0.021, 0.015, 0.023) * (0.5 + B), Throat, Hole);
 """
@@ -91,10 +98,11 @@ float High[3];
 [unroll] for (int k = 0; k < 3; ++k)
 {{
     float2 S = At + float2(k == 1 ? 0.015 : 0.0, k == 2 ? 0.015 : 0.0);
-    float2 S0 = S + Outward * Flow * F0 * 0.9, S1 = S + Outward * Flow * F1 * 0.9 + 0.37 * Flow;
-    float Swells = lerp({noise("S0 / 1.25 + float2(0.008, 0.005) * Now")}, {noise("S1 / 1.25 + float2(0.008, 0.005) * Now")}, Turns);
-    float Runs = lerp({noise("S0 / 0.45 - float2(0.02, 0.013) * Now")}, {noise("S1 / 0.45 - float2(0.02, 0.013) * Now")}, Turns);
-    High[k] = Swells * 9.0 + Runs * 2.6;
+    // AS FAR AS IT LIES FROM THE MIDDLE, the farther it runs: by an even step everything was drawn out into rays.
+    float2 S0 = S + Here * 0.004 * Flow * F0, S1 = S + Here * 0.004 * Flow * F1 + 0.37;
+    float Swells = lerp({one("(S0 / 1.25 + float2(0.008, 0.005) * Now)")}, {one("(S1 / 1.25 + float2(0.008, 0.005) * Now)", 1)}, Turns);
+    float Runs = lerp({one("(S0 / 0.45 - float2(0.02, 0.013) * Now)", 2)}, {one("(S1 / 0.45 - float2(0.02, 0.013) * Now)")}, Turns);
+    High[k] = Swells * 9.0 + Runs * 1.1;
 }}
 // BUBBLES LIKE CLOSED MOUTHS: each swells, its lips press together, and it sinks back. Not where the slime is a film.
 float Slit = 0.0, Dome = 0.0;
@@ -116,13 +124,13 @@ float2 Round_ = 0.0;
 }}
 float Thick = smoothstep(0.45, 0.7, 0.6 * A + 0.4 * High[0] / 9.0);
 // THREADS THAT CREEP: where the noise passes one height, in two sizes.
-float Threads = max(1.0 - smoothstep(0.012, 0.05, abs({noise("At / 1.5 + Outward * Flow * F0 * 0.2")} - 0.62)), 0.8 - 0.8 * smoothstep(0.01, 0.045, abs({noise("At / 0.85 + 0.41")} - 0.6)));
-float Edge = In + (A - 0.62) * 52.0 + (B - 0.62) * 24.0 - (1.0 - Grow * smoothstep(0.0, 0.9, Stays)) * (Half.y + 40.0);
-float Lies = smoothstep(-7.0, 5.0, Edge) * smoothstep(-18.0, -6.0, In);
+float Threads = max(1.0 - smoothstep(0.012, 0.05, abs({noise("At / 1.5")} - 0.62)), 0.8 - 0.8 * smoothstep(0.01, 0.045, abs({noise("At / 0.85 + 0.41")} - 0.6)));
+float Edge = In - 16.0 + (A - 0.62) * 105.0 + (B - 0.62) * 34.0 - (1.0 - Grow * smoothstep(0.0, 0.9, Stays)) * (Half.y + 40.0);
+float Lies = smoothstep(-7.0, 5.0, Edge) * smoothstep(-24.0, -8.0, In + (B - 0.62) * 20.0);
 // THE FLOOR'S STONES are seen where it is thin; the joints and the thick places are black.
 Cover = Lies * lerp(max(max(0.45 + 0.4 * Threads, 0.97 * Thick), 0.98 * saturate(Dome * 3.0)), max(0.95 * Threads, 0.42 * Thick), Film) * saturate(Stays * 3.0);
 N = normalize(float3(lerp(-float2(High[1] - High[0], High[2] - High[0]) / 1.5, Round_ * 1.2, saturate(Dome * 4.0)), 1.0));
-Rough = lerp(0.13, 0.3, Film);
+Rough = lerp(0.36, 0.4, Film);
 float Beats = 0.6 + 0.4 * sin(Now * 1.7 + A * 14.0);
 Glow = Violet * Lies * Stays * lerp(0.035 * Slit + 0.02 * Threads * (1.0 - Thick), 0.30 * Threads * Threads * Beats, Film);
 return float3(0.013, 0.0095, 0.016) * (0.6 + 0.8 * B) * (1.0 - 0.85 * Slit);
@@ -131,36 +139,38 @@ return float3(0.013, 0.0095, 0.016) * (0.6 + 0.8 * B) * (1.0 - 0.85 * Slit);
 #: THE ROWS STAND ACROSS, `Rows` apart, the first `FirstRow` from the point: `CataclysmHurtingFloor.cpp` plants the teeth in the same lines.
 FLESH = HEAD + f"""
 float Gone = smoothstep(0.0, 60.0, Half.x * 1.1 * Grow * saturate(Stays * 1.4) - Out);
-float Torn = In + (A - 0.62) * 22.0 + (B - 0.62) * 12.0;
+// NO STRAIGHT EDGE: it is torn off in flaps, and the rows of teeth wave.
+float Torn = In - 26.0 + (A - 0.62) * 110.0 + (B - 0.62) * 40.0, Wave = 30.0 * sin(P.y / 190.0 + 1.0) + 13.0 * sin(P.y / 67.0 + 2.1);
 float High[3];
 [unroll] for (int k = 0; k < 3; ++k)
 {{
     float2 E = float2(k == 1 ? 1.5 : 0.0, k == 2 ? 1.5 : 0.0), S = At + E * 0.01;
-    float Far = length(Here + E);
-    High[k] = 5.0 * pow(0.5 + 0.5 * cos((Far - FirstRow) / Rows * 6.2832), 2.0) + 6.0 * {noise("S / 0.62 + float2(0.012, 0.02) * Now")} + 2.0 * {noise("S / 0.21")};
+    float Far = length(Here + E) + Wave;
+    High[k] = 5.0 * pow(0.5 + 0.5 * cos((Far - FirstRow) / Rows * 6.2832), 2.0) + 6.0 * {one("(S / 0.62 + float2(0.012, 0.02) * Now)")} + 0.7 * {one("(S / 0.21)", 1)};
 }}
-float Ridge = pow(0.5 + 0.5 * cos((Out - FirstRow) / Rows * 6.2832), 2.0);
+float Ridge = pow(0.5 + 0.5 * cos((Out + Wave - FirstRow) / Rows * 6.2832), 2.0);
 // THE SKIN THAT PEELED OFF lies rolled up along the edge, paler, with a dark line under it.
 float Roll = smoothstep(-5.0, 3.0, Torn) * smoothstep(24.0, 14.0, Torn), Shadow = smoothstep(12.0, 20.0, Torn) * smoothstep(52.0, 22.0, Torn);
 float Veins = 1.0 - smoothstep(0.01, 0.045, abs({noise("At / 0.95")} - 0.62));
 float Wet = {noise("At / 0.33")};
-float3 Meat = lerp(float3(0.012, 0.006, 0.013), float3(0.075, 0.028, 0.055), saturate(0.25 + 0.55 * Ridge + 0.5 * (Wet - 0.6))) * (1.0 - 0.8 * Shadow);
+float3 Meat = lerp(float3(0.012, 0.006, 0.013), float3(0.058, 0.021, 0.038), saturate(0.25 + 0.55 * Ridge + 0.5 * (Wet - 0.6))) * (1.0 - 0.8 * Shadow);
 Glow = Violet * Veins * (1.0 - Ridge) * 0.09 * (1.0 - Roll) * Gone * smoothstep(10.0, 40.0, Torn) * (0.6 + 0.4 * sin(Now * 2.1 - Out * 0.012));
 N = normalize(float3(-(High[1] - High[0]) / 1.5, -(High[2] - High[0]) / 1.5, 1.0));
-Rough = lerp(0.22, 0.6, Roll);
+Rough = lerp(0.36, 0.7, Roll);
 Cover = smoothstep(-5.0, 1.0, Torn) * Gone * 0.985;
 return lerp(Meat, float3(0.075, 0.062, 0.078) * (0.35 + 0.9 * Wet), Roll);
 """
 
 FROST = HEAD + f"""
-float Edge = In + (A - 0.62) * 56.0 + (B - 0.62) * 26.0 - (1.0 - Grow * smoothstep(0.0, 0.9, Stays)) * (Half.y + 40.0);
-float Lies = smoothstep(-14.0, 26.0, Edge) * smoothstep(-18.0, -6.0, In);
+float Edge = In - 16.0 + (A - 0.62) * 105.0 + (B - 0.62) * 36.0 - (1.0 - Grow * smoothstep(0.0, 0.9, Stays)) * (Half.y + 40.0);
+float Lies = smoothstep(-14.0, 26.0, Edge) * smoothstep(-24.0, -8.0, In + (B - 0.62) * 20.0);
 float Fine = {noise("At / 0.31")}, Grain = {noise("At / 0.12 + 0.17")};
-float Earth = Lies * smoothstep(0.35, 0.75, 0.55 * A + 0.45 * B);
+float Earth = Lies * saturate(smoothstep(0.35, 0.75, 0.55 * A + 0.45 * B) + Grave * smoothstep(210.0, 120.0, Out));
 // FROST GROWS IN FEATHERS from the black earth's edge over the stones.
-float Rime = Lies * smoothstep(0.5, 0.78, 0.5 * Fine + 0.35 * Grain + 0.3 * (1.0 - abs(2.0 * B - 1.2)));
-float Crack = max(1.0 - smoothstep(0.006, 0.026, abs({noise("At / 1.35")} - 0.62)), 0.7 - 0.7 * smoothstep(0.006, 0.022, abs({noise("At / 0.8 + 0.23")} - 0.63)));
-Crack *= Lies * smoothstep(0.0, 30.0, In);
+float Rime = Lies * lerp(1.0, 0.25 + 0.75 * smoothstep(120.0, 230.0, Out), Grave) * smoothstep(0.5, 0.78, 0.5 * Fine + 0.35 * Grain + 0.3 * (1.0 - abs(2.0 * B - 1.2)));
+float Crack = max(1.0 - smoothstep(0.005, 0.021, abs({noise("At / 1.35")} - 0.62)), 0.5 - 0.5 * smoothstep(0.005, 0.018, abs({noise("At / 0.8 + 0.23")} - 0.63)));
+// IN SOME PLACES, not as a net over all of it; and the dead lie dark: no light in the open grave.
+Crack *= Lies * smoothstep(0.0, 30.0, In) * smoothstep(0.50, 0.66, A) * lerp(1.0, smoothstep(145.0, 200.0, Out), Grave);
 Cover = saturate(max(max(0.9 * Earth, lerp(0.62, 0.34, Hostile) * Rime), Crack) + 0.2 * Lies) * saturate(Stays * 3.0);
 Rough = lerp(0.93, 0.5, Rime * (1.0 - Earth));
 float dX = {noise("(At + float2(0.012, 0.0)) / 0.31")} - Fine, dY = {noise("(At + float2(0.0, 0.012)) / 0.31")} - Fine;
@@ -170,13 +180,13 @@ return lerp(lerp(float3(0.30, 0.32, 0.31) * (0.6 + 0.5 * Grain), float3(0.013, 0
 """
 
 IRON = HEAD + f"""
-float Edge = In + (A - 0.62) * 44.0 + (B - 0.62) * 24.0 - (1.0 - Grow * smoothstep(0.0, 0.9, Stays)) * (Half.y + 40.0);
-float Lies = smoothstep(-8.0, 10.0, Edge) * smoothstep(-18.0, -6.0, In);
+float Edge = In - 14.0 + (A - 0.62) * 95.0 + (B - 0.62) * 34.0 - (1.0 - Grow * smoothstep(0.0, 0.9, Stays)) * (Half.y + 40.0);
+float Lies = smoothstep(-8.0, 10.0, Edge) * smoothstep(-24.0, -8.0, In + (B - 0.62) * 20.0);
 float Fine = {noise("At / 0.3")}, Grain = {noise("At / 0.085")};
 float Pool = smoothstep(0.56, 0.61, 0.7 * {noise("At / 1.45 + 0.11")} + 0.3 * B), Filing = smoothstep(0.80, 0.86, Grain) * (1.0 - Pool);
 // OIL STANDS in smooth black pools with an edge; between them the stones are only grimy.
 Cover = Lies * saturate(max(0.93 * Pool, 0.18 + 0.42 * smoothstep(0.45, 0.8, Fine)) + Filing) * saturate(Stays * 3.0);
-Rough = lerp(lerp(0.75, 0.05, Pool), 0.35, Filing);
+Rough = lerp(lerp(0.75, 0.44, Pool), 0.35, Filing);
 N = normalize(float3((float2(Fine, Grain) - 0.62) * (1.0 - Pool) * 0.5, 1.0));
 Glow = 0.0;
 return lerp(lerp(float3(0.02, 0.018, 0.016), float3(0.006, 0.0055, 0.005), Pool), float3(0.16, 0.165, 0.17), Filing);
@@ -233,6 +243,8 @@ def decal(name: str, words: str, **numbers: float) -> None:
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Cover", unreal.MaterialProperty.MP_OPACITY), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Rough", unreal.MaterialProperty.MP_ROUGHNESS), ("N", unreal.MaterialProperty.MP_NORMAL)):
         g.out((look, out), where)
+    # BLACK UNDER THE SUN TOO: with the usual share of thrown back light what is wet and dark was silver.
+    g.out(g.number(0.05), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
 
@@ -276,7 +288,7 @@ DECALS = {
     "FloorRift": (RIFT, {}),
     "FloorSlime": (SLIME, {"Film": 0.0, "Flow": 0.0, "Bubbles": 1.0}),
     "FloorFlesh": (FLESH, {"Rows": ROWS_CM, "FirstRow": FIRST_ROW_CM}),
-    "FloorFrost": (FROST, {}),
+    "FloorFrost": (FROST, {"Grave": 0.0}),
     "FloorIron": (IRON, {}),
 }
 

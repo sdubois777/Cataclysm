@@ -1713,6 +1713,12 @@ bool FCataclysmHurtingGroundIsTheFloorItself::RunTest(const FString& Parameters)
 				 Lies->GetDecal() && Lies->GetDecal()->DecalSize.Equals(FVector(10.0, Radius + 20.0, Radius + 20.0), 0.1)
 					 && Lies->GetDecal()->SortOrder == FCataclysmEnemyVisuals::BurningGround);
 		TestTrue(*(What + TEXT(": an open grave is in the headstone's and in no other")), (Lies->GetGrave() != nullptr) == (Case.Becomes == EKind::Grave));
+		if (const ACataclysmGroundLook* const Opened = Lies->GetGrave(); Opened && Opened->Broken() && Lies->GetDecal())
+		{
+			// AS THE ENGINE COMPARES THEM, without a sign: at 0 the grave lay under the frost and was not seen.
+			TestTrue(*(What + TEXT(": the grave is drawn over the ground it lies in")),
+					 static_cast<uint32>(Opened->Broken()->SortOrder) > static_cast<uint32>(Lies->GetDecal()->SortOrder));
+		}
 		const UInstancedStaticMeshComponent* const Teeth = Lies->GetTeeth();
 		TestEqual(*(What + TEXT(": teeth or splinters stand only in what bites and in War's")), Teeth != nullptr, Case.bStands);
 		int32 Outside = 0;
@@ -1773,7 +1779,8 @@ bool FCataclysmHurtingGroundFallsBackToTheFlatMarker::RunTest(const FString& Par
 	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
 	ACataclysmGroundZone* Round = Monster ? ACataclysmGroundZone::Spawn(
 		Monster, FVector(3.0f * M, 0.0f, 0.0f), /*RadiusCm=*/4.0f * M, /*Duration=*/6.0f, /*DamagePerTick=*/10.0f,
-		TEXT("Death")) : nullptr;
+		// FAMINE'S: Death's is the floor itself since 2026-12-26 and has no use for this material.
+		TEXT("Famine")) : nullptr;
 	ACataclysmTelegraphMarker* Circle = Round ? Round->GetHazardMarker() : nullptr;
 	if (!TestNotNull(TEXT("**ground that hurts is still marked with its material missing**"), Circle))
 	{
@@ -1782,7 +1789,7 @@ bool FCataclysmHurtingGroundFallsBackToTheFlatMarker::RunTest(const FString& Par
 	TestFalse(TEXT("**it is not drawn with its own material**"), Circle->bHazardDrawnWithItsOwnMaterial);
 	TestEqual(TEXT("**its fill is the telegraph's material**"), ParentOf(Circle->GetPatch()),
 			  FString(TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker")));
-	TestEqual(TEXT("**in the pale green of Death's creatures**"), VectorOf(Circle->GetPatch(), TEXT("Colour")).G, 0.871f, 0.0001f);
+	TestEqual(TEXT("**in Famine's colour, red**"), VectorOf(Circle->GetPatch(), TEXT("Colour")).R, 0.502886f, 0.0001f);
 	TestEqual(TEXT("**at the telegraph's fill opacity, 0.35**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")), 0.35f,
 			  0.0001f);
 	TestTrue(TEXT("**the type's ring is shown**"), Circle->GetRing()->IsVisible());

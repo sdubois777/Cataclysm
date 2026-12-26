@@ -108,6 +108,12 @@ namespace CataclysmHurtingFloorFile
 		}
 	}
 
+	/** How far a row lies from its even line, as `FLESH` in `tools/generate_hurting_floor.py` has it. */
+	double RowsWave(double Aside)
+	{
+		return 30.0 * FMath::Sin(Aside / 190.0 + 1.0) + 13.0 * FMath::Sin(Aside / 67.0 + 2.1);
+	}
+
 	/** Two lines to a row, whose teeth stand in each other's gaps and close on each other. */
 	void TeethInRows(FMany& Out, const FCataclysmBurningShape& Shape)
 	{
@@ -129,15 +135,22 @@ namespace CataclysmHurtingFloorFile
 				for (int32 Number = 0; Number < Many; ++Number)
 				{
 					const double Turn = -Half + (Number + 0.25 + 0.5 * Line + 0.25 * (Lot(Row, Number, 10 + Line) - 0.5)) * Apart / Off;
+					const double Aside = Off * FMath::Sin(Turn);
+					// NO ZIP: each row has places where nothing stands.
+					if (FMath::Sin(Aside / 90.0 + 2.4 * Row) > 0.82)
+					{
+						continue;
+					}
+					const double Stood = Off - RowsWave(Aside);
 					// NOT IN THE SKIN that lies rolled up along both edges.
-					if ((Half - FMath::Abs(Turn)) * Off < 32.0 && Shape.WedgeDegrees < 360.0f)
+					if ((Half - FMath::Abs(Turn)) * Stood < 68.0 && Shape.WedgeDegrees < 360.0f)
 					{
 						continue;
 					}
 					const double Yaw = Way + FMath::RadiansToDegrees(Turn);
 					const float Broken = Lot(Row, Number, 12 + Line) < 0.1f ? 0.5f : 1.0f;
-					Out.Tooth(FRotator(0.0, Yaw, 0.0).Vector() * Off, Yaw + (Line ? 180.0 : 0.0) + 26.0 * (Lot(Row, Number, 14 + Line) - 0.5),
-							  (23.0f + 13.0f * Lot(Row, Number, 16 + Line)) * Broken, 1.2f, FMath::Frac(0.37f * Row) + 0.06f * Lot(Row, Number, 18 + Line),
+					Out.Tooth(FRotator(0.0, Yaw, 0.0).Vector() * Stood, Yaw + (Line ? 180.0 : 0.0) + 26.0 * (Lot(Row, Number, 14 + Line) - 0.5),
+							  (18.0f + 24.0f * FMath::Square(Lot(Row, Number, 16 + Line))) * Broken, 1.2f, FMath::Frac(0.37f * Row) + 0.06f * Lot(Row, Number, 18 + Line),
 							  static_cast<float>(0.35 * Far / Shape.RadiusCm) + 0.1f * Lot(Row, Number, 20 + Line), 0.05f + 0.15f * Lot(Row, Number, 22 + Line), 0.8f);
 				}
 			}
@@ -262,6 +275,7 @@ ACataclysmHurtingFloor* ACataclysmHurtingFloor::Lay(AActor& Whose, const FCatacl
 	Paint->SetScalarParameterValue(TEXT("Comes"), Kind == EKind::Well ? 1.0f : Kind == EKind::Slime ? 0.6f : 0.35f);
 	Paint->SetScalarParameterValue(TEXT("Film"), Kind == EKind::Threads ? 1.0f : 0.0f);
 	Paint->SetScalarParameterValue(TEXT("Flow"), Kind == EKind::Well ? 1.0f : 0.0f);
+	Paint->SetScalarParameterValue(TEXT("Grave"), Kind == EKind::Grave ? 1.0f : 0.0f);
 	Paint->SetScalarParameterValue(TEXT("Bubbles"), Kind == EKind::Slime ? 1.0f : 0.0f);
 	Made->Decal->SetDecalMaterial(Paint);
 	Made->Paints.Add(Paint);
@@ -286,7 +300,7 @@ ACataclysmHurtingFloor* ACataclysmHurtingFloor::Lay(AActor& Whose, const FCatacl
 			At.Z = Shape.HeightAt(Heights, At);
 			// THEY LIE AND STAND ANYHOW, most of them short.
 			const float Size = Lot(X, Y, 41);
-			Stand.Tooth(At - Middle, 360.0 * Lot(X, Y, 42), 11.0f + 24.0f * Size * Size, 0.55f + 0.4f * Lot(X, Y, 43), Lot(X, Y, 44), 0.15f * Lot(X, Y, 45), 0.15f + 0.95f * Lot(X, Y, 46), 0.0f);
+			Stand.Tooth(At - Middle, 360.0 * Lot(X, Y, 42), 14.0f + 32.0f * Size * Size, 0.55f + 0.4f * Lot(X, Y, 43), Lot(X, Y, 44), 0.15f * Lot(X, Y, 45), 0.15f + 0.95f * Lot(X, Y, 46), 0.0f);
 		});
 		Everywhere(Shape, FMath::Max(125.0, FMath::Sqrt(Covered / 36.0)), 20.0f, [&](int32 X, int32 Y, FVector At)
 		{

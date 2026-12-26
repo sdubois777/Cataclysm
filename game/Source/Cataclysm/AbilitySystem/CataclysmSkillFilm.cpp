@@ -660,7 +660,8 @@ namespace CataclysmSkillFilm
 			};
 			Add({TEXT("every_floor"), 19.0f, FAt(0.0, -290.0), FAt(0.0, 200.0)},
 				{FStand{FAt(-60.0, 480.0), -90.0f}, FStand{FAt(-40.0, 40.0), -90.0f}},
-				{FAct{2.6f, ESlot::Special, FAt(0.0, 600.0)}, FAct{9.0f, ESlot::Special, FAt(-600.0, 0.0)}, FAct{15.6f, ESlot::Special, FAt(0.0, 600.0)}});
+				// ONE THROW, at the end: what it burns hides the ground beside it.
+				{FAct{15.6f, ESlot::Special, FAt(0.0, 600.0)}});
 			Happens({Lies(0.4f, EFloor::Rift, FAt(-250.0, 330.0), 5.4f), Lies(0.4f, EFloor::Slime, FAt(260.0, 330.0), 5.4f), Lies(0.4f, EFloor::Grave, FAt(-300.0, -290.0), 5.4f),
 					 Lies(0.4f, EFloor::Well, FAt(310.0, -290.0), 5.4f), {4.2f, EHappens::IsAnnounced, 1, 1.4f}, {6.0f, EHappens::EverythingIsReady},
 					 Lies(7.0f, EFloor::Threads, FAt(-280.0, 200.0), 5.0f), Lies(7.0f, EFloor::Frost, FAt(260.0, 240.0), 5.0f), Lies(7.0f, EFloor::Iron, FAt(60.0, -280.0), 5.0f),
