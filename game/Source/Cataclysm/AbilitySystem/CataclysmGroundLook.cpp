@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmGroundLookRows.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
@@ -305,6 +306,8 @@ UDecalComponent* ACataclysmGroundLook::LayAPicture(const FVector& At, float Radi
 	}
 	UDecalComponent* Drawn = NewObject<UDecalComponent>(this);
 	Drawn->SetupAttachment(GetRootComponent());
+	// OVER GROUND THAT HURTS. NOT 0: the engine compares these without their sign, so 0 comes before every number below it.
+	Drawn->SortOrder = FCataclysmEnemyVisuals::BurningGround + 1;
 	Drawn->DecalSize = FVector(HalfThicknessCm, RadiusCm * PictureReach, RadiusCm * PictureReach);
 	Drawn->SetRelativeLocationAndRotation(At - GetActorLocation(), FRotator(-90.0f, TurnDegrees, 0.0f));
 	if (UMaterialInstanceDynamic* Paint = Pictures.IsEmpty() ? nullptr : Its(Pictures[FMath::RandHelper(Pictures.Num())], DamageType))

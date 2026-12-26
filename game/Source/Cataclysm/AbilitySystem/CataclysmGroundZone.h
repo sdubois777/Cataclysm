@@ -13,6 +13,7 @@
 class UGameplayAbility;
 class UNiagaraComponent;
 class ACataclysmTelegraphMarker;
+enum class ECataclysmFloorKind : uint8;
 
 /**
  * A patch of burning ground that hurts what stands in it, then goes away.
@@ -663,6 +664,10 @@ public:
 	void DrawWith(const TCHAR* SystemPath);
 	/** What it burns with, for Demonic's ground: null for every other type's, and where a skill gave it flames of its own. */
 	class ACataclysmBurningFloor* GetBurningFloor() const;
+	/** The same for ground of Death, War and the Void: what the floor has become. */
+	class ACataclysmHurtingFloor* GetHurtingFloor() const;
+	/** What the floor becomes, where whoever left this ground has more to say than its damage type does. */
+	void LieAs(ECataclysmFloorKind Kind);
 	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
 	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
 
@@ -1147,6 +1152,12 @@ private:
 	/** The same at the next moment, when whoever laid this has said how it is drawn: `DrawWith`, `ShowAs` and `LeaveUndrawn` come after its beginning. */
 	void BurnTheFloorSoon();
 	TWeakObjectPtr<class ACataclysmBurningFloor> BurningFloor;
+	/** What the floor is made to look like, or `OfItsType` where it burns or another drawing shows it. */
+	ECataclysmFloorKind FloorItLies() const;
+	void LayTheFloor(ECataclysmFloorKind Kind);
+	struct FCataclysmBurningShape ShapeOnTheFloor() const;
+	TWeakObjectPtr<class ACataclysmHurtingFloor> HurtingFloor;
+	ECataclysmFloorKind FloorKind = ECataclysmFloorKind(0);
 	bool bBurnsSoon = false;
 
 	/** Take away any marker this zone has, and draw one at its present place and size if it can hurt the player. */

@@ -56,6 +56,30 @@ float FCataclysmBurningShape::InsideCm(const FVector& Point) const
 	return static_cast<float>(RadiusCm - (From - Along / Long * Gone).Size());
 }
 
+TArray<double> FCataclysmBurningShape::HeightsOf(const UWorld* World) const
+{
+	const FVector Way = Along();
+	const int32 Many = IsLane() ? 2 + FMath::FloorToInt(Way.Size() / 200.0) : 1;
+	TArray<double> Heights;
+	for (int32 Index = 0; Index < Many; ++Index)
+	{
+		Heights.Add(CataclysmEffectPlacement::OnTheFloor(World, Many > 1 ? Near + Way * (double(Index) / (Many - 1)) : Near).Z);
+	}
+	return Heights;
+}
+
+double FCataclysmBurningShape::HeightAt(TConstArrayView<double> Heights, const FVector& Point) const
+{
+	const double Step = Heights.Num() > 1 ? ShareAlong(Point) * (Heights.Num() - 1) : 0.0;
+	return FMath::Lerp(Heights[FMath::FloorToInt(Step)], Heights[FMath::Min(FMath::CeilToInt(Step), Heights.Num() - 1)], FMath::Frac(Step));
+}
+
+double FCataclysmBurningShape::ShareAlong(const FVector& Point) const
+{
+	const FVector Way = Along();
+	return IsLane() ? FMath::Clamp(FVector::DotProduct(Point - Near, Way) / Way.SizeSquared(), 0.0, 1.0) : FVector::Dist2D(Point, Near) / RadiusCm;
+}
+
 ACataclysmBurningFloor::ACataclysmBurningFloor()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -84,11 +108,7 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 	{
 		return nullptr;
 	}
-	const FVector Along = (Shape.Far - Shape.Near) * FVector(1.0, 1.0, 0.0);
-	const bool bWedge = Shape.WedgeDegrees > 0.0f;
-	const float Long = bWedge ? 0.0f : static_cast<float>(Along.Size());
-	const bool bLane = Long > 1.0f;
-	const FVector Middle = CataclysmEffectPlacement::OnTheFloor(World, bLane ? Shape.Near + Along * 0.5 : Shape.Near);
+	const FVector Middle = CataclysmEffectPlacement::OnTheFloor(World, Shape.Middle());
 	FActorSpawnParameters How;
 	How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	How.ObjectFlags |= RF_Transient;
@@ -98,18 +118,11 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 		return nullptr;
 	}
 
-	// THE HEIGHT OF THE FLOOR EVERY TWO METERS, so that a line across a step burns on both sides of it.
-	const int32 Heights = bLane ? 2 + FMath::FloorToInt(Long / 200.0f) : 1;
-	TArray<double, TInlineAllocator<16>> Height;
-	for (int32 Index = 0; Index < Heights; ++Index)
-	{
-		Height.Add(bLane ? CataclysmEffectPlacement::OnTheFloor(World, Shape.Near + Along * (double(Index) / (Heights - 1))).Z : Middle.Z);
-	}
+	const TArray<double> Heights = Shape.HeightsOf(World);
 
 	// ONE FLAME IN EACH SQUARE OF THE WORLD'S FLOOR, somewhere in it.
-	const FVector Reach = bLane ? FVector(FMath::Abs(Along.X), FMath::Abs(Along.Y), 0.0) * 0.5 + FVector(Shape.RadiusCm) : FVector(Shape.RadiusCm);
-	const double Covered = bLane ? (double(Long) * 2.0 + PI * Shape.RadiusCm) * Shape.RadiusCm : PI * FMath::Square(double(Shape.RadiusCm)) * (bWedge ? FMath::Min(1.0, Shape.WedgeDegrees / 360.0) : 1.0);
-	const double Apart = FMath::Max<double>(ApartCm, FMath::Sqrt(Covered / MostFlames));
+	const FVector Reach = Shape.Reach();
+	const double Apart = FMath::Max<double>(ApartCm, FMath::Sqrt(Shape.CoveredCm2() / MostFlames));
 	struct FPlace
 	{
 		FVector At;
@@ -129,16 +142,14 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 			{
 				continue;
 			}
-			const double Gone = bLane ? FMath::Clamp(FVector::DotProduct(At - Shape.Near, Along) / FMath::Square(double(Long)), 0.0, 1.0) : FVector::Dist2D(At, Shape.Near) / Shape.RadiusCm;
-			const double Step = bLane ? Gone * (Heights - 1) : 0.0;
-			At.Z = FMath::Lerp(Height[FMath::FloorToInt(Step)], Height[FMath::Min(FMath::CeilToInt(Step), Heights - 1)], FMath::Frac(Step));
+			At.Z = Shape.HeightAt(Heights, At);
 			// THEY STAND IN GROUPS, higher here and lower there, as fire on a floor does.
 			const double Group = 0.5 + 0.25 * (FMath::Sin(At.X * 0.031 + 1.7 * FMath::Sin(At.Y * 0.023)) + FMath::Sin(At.Y * 0.037 + 1.3 * FMath::Sin(At.X * 0.019)));
 			FPlace& Made1 = Places.AddDefaulted_GetRef();
 			Made1.At = At - Middle;
 			Made1.Own[0] = Lot(X, Y, 4);
 			Made1.Own[1] = static_cast<float>(FMath::Lerp(16.0, 32.0, FMath::Clamp(0.7 * Group + 0.3 * Lot(X, Y, 5), 0.0, 1.0)));
-			Made1.Own[2] = static_cast<float>(SpreadSeconds * Gone);
+			Made1.Own[2] = static_cast<float>(SpreadSeconds * Shape.ShareAlong(At));
 			// ONE IN SIXTEEN IS A WISP OF BLACK SMOKE.
 			Made1.Own[3] = Lot(X, Y, 6) < 0.0625f ? 1.0f : 0.0f;
 			Made1.Deep = FVector::DotProduct(At, Looks);
@@ -166,8 +177,8 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 
 	if (bWithSoot)
 	{
-		const FVector2D Half = bLane ? FVector2D(Long * 0.5f + Shape.RadiusCm, Shape.RadiusCm) : FVector2D(Shape.RadiusCm);
-		const double Yaw = (bLane ? Along : bWedge ? Shape.Facing : FVector::ForwardVector).Rotation().Yaw;
+		const FVector2D Half = Shape.HalfSize();
+		const double Yaw = Shape.IsRound() ? 0.0 : Shape.Way().Rotation().Yaw;
 		Made->Soot = NewObject<UDecalComponent>(Made);
 		Made->Soot->SetupAttachment(Made->GetRootComponent());
 		// ITS PICTURE'S ACROSS IS THE DECAL'S Z, which lies along the ground's length, and its down is the decal's Y.
@@ -176,7 +187,7 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 		Made->Soot->SortOrder = FCataclysmEnemyVisuals::BurningGround;
 		UMaterialInstanceDynamic* const Paint = UMaterialInstanceDynamic::Create(Black, Made);
 		Paint->SetVectorParameterValue(TEXT("Half"), FLinearColor(Half.X, Half.Y, Half.Y, FMath::DegreesToRadians(FMath::Min(Shape.WedgeDegrees, 360.0f) * 0.5f)));
-		Paint->SetScalarParameterValue(TEXT("Spread"), bLane ? SpreadSeconds : 0.0f);
+		Paint->SetScalarParameterValue(TEXT("Spread"), Shape.IsLane() ? SpreadSeconds : 0.0f);
 		Made->Soot->SetDecalMaterial(Paint);
 		Made->Paints.Add(Paint);
 		Made->Soot->RegisterComponent();

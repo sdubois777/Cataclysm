@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -86,6 +87,7 @@ namespace CataclysmVoidModifierParts
 			return false;
 		}
 		Zone->VoidGround = Kind;
+		Zone->LieAs(Kind == ECataclysmVoidGround::Rift ? ECataclysmFloorKind::Rift : ECataclysmFloorKind::Slime);
 		TArray<TWeakObjectPtr<ACataclysmGroundZone>>& Ground = Creature->VoidModifierState.Ground;
 		Ground.RemoveAll([](const TWeakObjectPtr<ACataclysmGroundZone>& One) { return !One.IsValid(); });
 		Ground.Add(Zone);

@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
 #include "AbilitySystem/CataclysmBurningFloor.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
@@ -523,6 +524,7 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			TEXT("/Game/Data/DT_StatusEffects.DT_StatusEffects"),
 			UCataclysmDropRoll::EnemyDropTableAssetPath,
 			UCataclysmDropRoll::GoldTableAssetPath};
+	Files.Append(ACataclysmHurtingFloor::Files());
 	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
 	Files.Add(UCataclysmWhipRopeComponent::MeshPath);
 	// AND HOW A BODY SETS ONE DOWN, the same movement whatever the damage type, so its row is under `Device` alone.
