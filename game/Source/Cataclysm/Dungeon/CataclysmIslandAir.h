@@ -26,25 +26,25 @@ struct FCataclysmIslandAir
 
 	/** FLAKES. They fill a box round what the camera sees; one that leaves it comes in again at the other side, too small to be seen there. */
 	FVector FlakeBoxCm = FVector(1400.0, 2400.0, 600.0);
-	int32 FlakesInTheBox = 1500;
-	float FlakeSmallCm = 1.0f;
-	float FlakeLargeCm = 4.0f;
+	int32 FlakesInTheBox = 3500;
+	float FlakeSmallCm = 1.4f;
+	float FlakeLargeCm = 4.5f;
 	float FlakeFallsCmPerSecond = 45.0f;
-	float FlakeBright = 0.17f;
+	float FlakeBright = 0.20f;
 
 	/** SMOKE. One soft piece for each place, so far apart over open lava and over its crust. `Most` is what one piece hides of what lies behind it. */
 	float SmokeApartCm = 240.0f;
 	float SmokeApartOverCrustCm = 520.0f;
 	float SmokeWideCm = 300.0f;
 	float SmokeRisesCm = 260.0f;
-	float SmokeMost = 0.24f;
-	float SmokeBright = 0.060f;
+	float SmokeMost = 0.32f;
+	float SmokeBright = 0.11f;
 
 	/** SPARKS, only over open lava. */
 	float SparksApartCm = 90.0f;
-	float SparkCm = 1.5f;
-	float SparkRisesCm = 160.0f;
-	float SparkBright = 1.2f;
+	float SparkCm = 2.0f;
+	float SparkRisesCm = 170.0f;
+	float SparkBright = 2.2f;
 
 	/** Makes all of it over a land whose middle lies where the actor stands. What is made is handed back; the looks join `Looks`, which are told where the land lies. */
 	TArray<UStaticMeshComponent*> Raise(AActor& Owner, const FCataclysmIslandTerrain& Land, TArray<TObjectPtr<UMaterialInstanceDynamic>>& Looks) const;

@@ -53,7 +53,7 @@ WOOD_BRIGHT = 0.35
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 1.0, 0.29, 0.21
 #: How much light each part of the ground gives back. The sun is warm, so all of it is a little blue. Measured in the game against the photographs: rock 62 to 80 of
 #: 255, ash 82 to 100, broken lava 30 to 45.
-GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.985, 0.925, 1.40)", "GREY": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
+GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.97, 0.975, 1.29)", "GREY": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
                 #: How much ash lies: a third of the walked ground. And which of a picture's smaller copies stands for 40 cm of ground.
                 "LEVEL": "-0.09", "SOFT": "5.5"}
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
@@ -77,7 +77,8 @@ FIRE = 0.8
 GROUND = """
 float2 At = Where.xy, There = (At - float2(FromX, FromY)) / float2(SpanX, SpanY);
 float3 Land = Lands.SampleLevel(LandsSampler, There, 0).rgb;
-float2 Away = Land.rg * 1000;
+// FROM WALKED GROUND it is counted from half a metre inside.
+float2 Away = Land.rg * 1000 - float2(0, 50);
 float Above = Where.z - LavaAt;
 float3 Dust = Dusts.Sample(DustsSampler, At / 800).rgb, Long = Cracks.Sample(CracksSampler, At / 4800).rgb;
 float Field = Fields.Sample(FieldsSampler, At / 6400).g, Middle = Noise.Sample(NoiseSampler, At / 420).r;
@@ -123,7 +124,7 @@ Tilt = lerp(Tilt, 0.9 * (Facing.Sample(FacingSampler, At / 1100).rg * 2 - 1), Ne
 // BROKEN LAVA where nobody walks. It runs out in single lumps, at an uneven distance from the walked ground, whose own edge has corners.
 float3 Block = Rubble.Sample(RubbleSampler, At / 800).rgb;
 // IT TELLS THE PLAYER WHERE THEY ARE STOPPED, so it lies within half a metre of that line, and a narrow strip before the lava is broken rock altogether.
-float Outside = Away.y - 2 - 40 * saturate(1.7 * (Noise.Sample(NoiseSampler, At / 560).r - 0.32)) - 25 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
+float Outside = Away.y + 24 - 66 * saturate(2.2 * (Noise.Sample(NoiseSampler, At / 480).r - 0.38)) - 30 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
 float Wild = smoothstep(0, 0.10, Block.r - 0.70 + Outside / 45) * smoothstep(20, 65, Away.x + 25 * (Block.r - 0.5));
 float Rust = smoothstep(0.80, 0.86, Block.g) * Wild;
 Seen = lerp(Seen, CLINKER * (0.25 + 1.3 * min(Block.g, 0.65)) * Block.b, Wild);
@@ -132,10 +133,9 @@ Tilt /= max(1, length(Tilt) / 0.95);
 
 Skin = normalize(float3(N.xy / max(N.z, 0.2) + Tilt / sqrt(saturate(1 - dot(Tilt, Tilt)) + 0.01), 1));
 Ash *= 1 - max(New, Wild);
-float Crest = smoothstep(0.62, 0.85, High) * (1 - Ash);
-Rough = lerp(0.66 - 0.24 * Crest, 0.95, Ash);
+Rough = lerp(0.66, 0.95, Ash);
 Open = 0.5 + 0.5 * lerp(lerp(lerp(Told.b, 1, Ash), Bank.b, New), Block.b, Wild);
-Shine = (0.12 + 0.18 * Crest) * (1 - Ash) * (1 - Crack) * (1 - 0.6 * Wild);
+Shine = 0.12 * (1 - Ash) * (1 - Crack) * (1 - 0.6 * Wild);
 Glow = float3(0.30, 0.014, 0.003) * Hot * (1 - max(New, Wild));
 Glow += float3(0.075, 0.0035, 0.0007) * Wild * smoothstep(0.20, 0.02, Block.b) * smoothstep(220, 110, Away.x) * smoothstep(0.55, 0.80, Middle) * smoothstep(120, 260, Away.y);
 Glow *= Fire;
@@ -235,7 +235,7 @@ Rough = 0.72;
 Open = 0.35 + 0.65 * Light;
 float Near = saturate(1 - (Where.z - LavaAt) / 60), Moves = Noise.Sample(NoiseSampler, Where.xy / 420).r;
 Glow = float3(0.080, 0.0038, 0.0008) * Near * Near * smoothstep(0.45, 0.1, lerp(Tone.g, Block.b, Small)) * smoothstep(0.55, 0.80, Moves) * Fire;
-float Hazy = 0.33 * Haze * smoothstep(350, 950, Lands.SampleLevel(LandsSampler, (Where.xy - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000);
+float Hazy = 0.33 * Haze * smoothstep(350, 950, Lands.SampleLevel(LandsSampler, (Where.xy - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000 - 50);
 Glow += HAZE * Hazy;
 return (1 - Hazy) * CLINKER * (0.25 + 1.3 * Lump) * Light * Bright * lerp(DARK, RED, Red);
 """
@@ -318,7 +318,7 @@ float3 Low = float3(Eye.xy + float2(0.577 * (Eye.z - FloorAt), 0) - Box.xy / 2, 
 float3 In = frac((Flown - Low) / Box) * Box, Off = min(In, Box - In);
 float3 At = Low + In + float3(0, 0, FloorAt);
 float Far = distance(Eye, At);
-float Wide = max(lerp(Small, Large, Luck.y * Luck.y) * (Luck.w > 0.96 ? 1.5 : 1), Far * 0.0013);
+float Wide = max(lerp(Small, Large, pow(Luck.y, 1.4)) * (Luck.w > 0.96 ? 1.5 : 1), Far * 0.0013);
 Wide *= saturate(Off.x / 90) * saturate(Off.y / 90) * saturate(In.z / 20) * saturate((Box.z - In.z) / 60) * saturate(Far / 60 - 1.5);
 float2 Half = 0.5 * Wide * float2(1, lerp(0.4, 1, abs(cos(Turns * 1.7 + Luck.w * 9))));
 float Turn = Turns + Luck.w * 6.28;
@@ -345,7 +345,7 @@ float One = Noise.Sample(NoiseSampler, UV * 0.33 + Luck.xy * 7 + Round * 0.37 + 
 float Two = Noise.Sample(NoiseSampler, UV * 0.85 + One * 0.5 + Luck.zw * 5 - Time * 0.025).r - 0.62;
 float Thick = smoothstep(0, 0.75, 0.95 - Out + 1.5 * One + 0.9 * Two - 0.35 * Age) * smoothstep(1, 0.75, Out);
 float2 Behind = Eye.xy + (Where.xy - Eye.xy) * (Eye.z - FloorAt) / max(Eye.z - Where.z, 50);
-float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000;
+float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000 - 50;
 Cover = Most * Luck.z * Thick * smoothstep(0, 0.18, Age) * smoothstep(1, 0.5, Age) * lerp(0.4, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
 return Bright * float3(1.04, 1.0, 0.97) + float3(0.080, 0.010, 0.001) * smoothstep(70, 10, Where.z - LavaAt);
 """
@@ -363,7 +363,7 @@ float Turn = 0.5 * sin(Since * 7 + Luck.w * 40);
 """ + FACES
 SPARKS_SEEN = SPARK + """
 Cover = smoothstep(1, 0.45, length(UV * 2 - 1)) * smoothstep(1, 0.8, Age);
-return Bright * lerp(float3(1.0, 0.27, 0.030), float3(0.30, 0.020, 0.002), Age);
+return Bright * lerp(float3(1.0, 0.40, 0.060), float3(0.22, 0.012, 0.001), sqrt(Age));
 """
 
 
@@ -534,8 +534,8 @@ def materials() -> None:
 
 def air(noise: str) -> None:
     """Three materials without light of their own, each of which moves the squares of its model."""
-    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.0, "Large": 4.0, "Falls": 45.0, "Bright": 0.17}),
-                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.24, "Bright": 0.06}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 1.5, "Rises": 160.0, "Bright": 1.2})):
+    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.4, "Large": 4.5, "Falls": 45.0, "Bright": 0.20}),
+                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.32, "Bright": 0.11}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.0, "Rises": 170.0, "Bright": 2.2})):
         made, g = begun(name, True)
         for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "two_sided": True}.items():
             fx.set_and_check(made, key, value)

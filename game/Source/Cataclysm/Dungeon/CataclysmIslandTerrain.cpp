@@ -749,8 +749,15 @@ UTexture2D* FCataclysmIslandTerrain::Lands(TConstArrayView<FVector2D> Ashy) cons
 			}
 		}
 	}
+	const auto IsInside = [this](int32 Index)
+	{
+		const int32 X = Index % Wide;
+		const int32 Y = Index / Wide;
+		const auto IsGround = [&](int32 AtX, int32 AtY) { return FromGround[IndexOf(FMath::Clamp(AtX, 0, Wide - 1), FMath::Clamp(AtY, 0, Deep - 1))] <= 0.0f; };
+		return IsGround(X, Y) && IsGround(X - 1, Y) && IsGround(X + 1, Y) && IsGround(X, Y - 1) && IsGround(X, Y + 1);
+	};
 	return PictureOf(Wide, Deep, [&](int32 Index)
-					 { return FColor(InAByte(FromLava[Index] / FarthestM), InAByte(FromGround[Index] / FarthestM), InAByte(Ash[Index]), 255); });
+					 { return FColor(InAByte(FromLava[Index] / FarthestM), InAByte((FromGround[Index] + (IsInside(Index) ? -InsideM : 0.0f) + InsideM) / FarthestM), InAByte(Ash[Index]), 255); });
 }
 
 void FCataclysmIslandTerrain::MakeModels(UObject* Owner, const FCataclysmFloorPlan& Plan, UMaterialInterface* Look, TArray<UStaticMesh*>& Models) const

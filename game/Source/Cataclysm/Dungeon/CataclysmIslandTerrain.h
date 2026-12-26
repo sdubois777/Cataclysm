@@ -55,10 +55,11 @@ struct CATACLYSM_API FCataclysmIslandTerrain
 	static constexpr float LowestCm = -200.0f;
 	UTexture2D* Picture() const;
 
-	/** Another: how far each place lies from the lava (red) and from walked ground (green), 255 is `FarthestM`; and how much ash lies there more
+	/** Another: how far each place lies from the lava (red) and from walked ground (green: from `InsideM` inside its edge), 255 is `FarthestM`; and how much ash lies there more
 	 *  than elsewhere (blue), which is round the places it is given. */
 	static constexpr float FarthestM = 10.0f;
 	static constexpr float AshyWithinCm = 500.0f;
+	static constexpr float InsideM = 0.5f;
 	UTexture2D* Lands(TConstArrayView<FVector2D> Ashy) const;
 
 	/** The land in parts of 64 m, without the cells that have ground of their own. */
