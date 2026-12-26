@@ -370,6 +370,12 @@ public:
 	static constexpr int32 MostInANarrowPlace = 3;
 
 	/**
+	 * How much closer creatures stand on lava islands, so that such a floor holds as many as halls: a floor of halls has 968 walked cells and one of islands 877, both the
+	 * mean of 200 seeds (`Cataclysm.LavaIslands.AFloorHoldsAsManyCreaturesAsAFloorOfHalls`). Ordered 2026-12-25.
+	 */
+	static constexpr float LavaIslandsCrowding = 968.0f / 877.0f;
+
+	/**
 	 * How far from its own group's middle, in cells walked, a creature may stand.
 	 *
 	 * THREE CELLS IS 12 METRES. A group of ten Imps needs ten walkable cells and

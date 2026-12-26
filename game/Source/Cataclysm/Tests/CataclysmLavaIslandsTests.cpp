@@ -447,6 +447,8 @@ bool FCataclysmLavaIslandsGroupsTest::RunTest(const FString&)
 	TestEqual(TEXT("**groups of more than four where there is no free circle of 12 m**"), LargeWithNoRoom, 0);
 	TestTrue(TEXT("and more than half of all groups have one"), WithNoRoom * 2 < Groups);
 	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
+	// Creatures that find no place for a group of their own join one that has room. Before they did, these floors held 0.955 of their number, and 0.985 since.
+	TestTrue(TEXT("**all floors together hold 97 in a hundred of their number, since those without a place join a group**"), Placed >= FMath::CeilToInt(0.97f * Wanted));
 	return true;
 }
 
@@ -805,6 +807,56 @@ bool FCataclysmLavaIslandsLandTest::RunTest(const FString&)
 	TestEqual(TEXT("**places on walked ground that are not level**"), NotLevel, 0);
 	TestEqual(TEXT("**land over 78 cm within 12 m of ground or a stone road**"), TooHigh, 0);
 	TestEqual(TEXT("**land that hides a place on an iron road**"), HidesARoad, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsAsManyCreaturesTest,
+	"Cataclysm.LavaIslands.AFloorHoldsAsManyCreaturesAsAFloorOfHalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * As many creatures stand on the islands as in halls, over 200 seeds with Demonic's own creatures. Ordered 2026-12-25: 213 stood on one floor of islands and 264 in the
+ * halls beside it. Prints "ISLANDS AND HALLS".
+ */
+bool FCataclysmLavaIslandsAsManyCreaturesTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	FCataclysmFloorBrief Brief;
+	Brief.Cataclysm = ECataclysmType::Demonic;
+	constexpr int32 Seeds = 200;
+	int32 Cells[2] = {0, 0};
+	int32 Wanted[2] = {0, 0};
+	int32 Placed[2] = {0, 0};
+	int32 Groups[2] = {0, 0};
+	int32 Imps[2] = {0, 0};
+	int32 Fewest = MAX_int32;
+	int32 Most = 0;
+	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+	{
+		for (int32 Which = 0; Which < 2; ++Which)
+		{
+			const FCataclysmFloorPlan Plan = Made(Which == 0 ? ECataclysmFloorLayout::Halls : ECataclysmFloorLayout::LavaIslands, Seed, 1 + Seed % 3, false);
+			const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+			Cells[Which] += Plan.FloorCount();
+			Wanted[Which] += People.Wanted;
+			Placed[Which] += People.Enemies.Num();
+			Groups[Which] += People.PackCount;
+			Imps[Which] += People.HowMany(ECataclysmDungeonCreature::Imp);
+			if (Which == 1)
+			{
+				Fewest = FMath::Min(Fewest, People.Enemies.Num());
+				Most = FMath::Max(Most, People.Enemies.Num());
+			}
+		}
+	}
+	for (int32 Which = 0; Which < 2; ++Which)
+	{
+		AddInfo(FString::Printf(TEXT("ISLANDS AND HALLS: %s, a floor: %.0f cells, %.1f wanted, %.1f creatures, %.1f of them imps, in %.1f groups"), Which == 0 ? TEXT("halls") : TEXT("islands"),
+								Cells[Which] / float(Seeds), Wanted[Which] / float(Seeds), Placed[Which] / float(Seeds), Imps[Which] / float(Seeds), Groups[Which] / float(Seeds)));
+	}
+	AddInfo(FString::Printf(TEXT("ISLANDS AND HALLS: the islands hold %d to %d"), Fewest, Most));
+	const float Share = static_cast<float>(Placed[1]) / FMath::Max(1, Placed[0]);
+	TestTrue(FString::Printf(TEXT("**the islands hold as many as the halls, within five in a hundred: %.3f of them**"), Share), FMath::Abs(Share - 1.0f) <= 0.05f);
 	return true;
 }
 
