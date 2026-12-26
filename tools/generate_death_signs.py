@@ -24,6 +24,7 @@ NOTHING FADES AS A WHOLE. A bone sinks back, joint after joint; linen lets go of
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 
@@ -44,7 +45,7 @@ THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "sha
 WEARS = {"Toll": ARMS, "Stone": ARMS, "Slab": ARMS, "Slab_Broken": ARMS, "Ridge": ARMS,
          "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES,
          "Stalks": GRASPS, "Print": GRASPS, "Vial": GRASPS, "Lash": GRASPS, "Grasp": GRASPS, "Collar": GRASPS,
-         "Reach": FARS, "Reaper": FARS, "Nail": FARS, "Candle": FARS}
+         "Reach": FARS, "Reaper": FARS, "Nail": FARS, "Candle": FARS, "Crow": REACHES}
 UPRIGHT = """
 Piece.y = 1 - Piece.y;
 """
@@ -784,6 +785,89 @@ return To - P;
 """
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
+
+
+def table(name: str, rows) -> str:
+    """Numbers of a model maker's for the shader, in one row."""
+    flat = [number for row in rows for number in row]
+    return f"static const float {name}[{len(flat)}] = {{{', '.join(format(float(number), 'g') for number in flat)}}};\n"
+
+
+def turns_of(thing: str) -> dict:
+    return json.loads((pathlib.Path(__file__).resolve().parent / "models" / f"death_{thing}_turns.json").read_text(encoding="utf-8"))
+
+
+STEED, CROW = turns_of("horse"), turns_of("crow")
+STEED_GROUPS = sorted(STEED["groups"].values(), key=lambda one: one["group"])
+#: A HORSE OF BONES WITHOUT A SKELETON: every bone knows the up to three points it turns about (`Piece`, `Second` and `Third`, x and z in cm), its group (green) and how many of the
+#: three it turns about (red); the angles at 16 moments of one stride are the maker's (`tools/models/death_horse_turns.json`). THE STRIDE GOES BY THE WAY and not by the time, so no hoof
+#: glides: `Shape.z` is how fast it goes, in cm a second, and `Shape.y` how many hundredths of its size it has. `Shape.x` is 0 for one that somebody rides; else it runs so far by itself, with
+#: its place in the middle of that way. It climbs out of the floor, and falls apart into its bones as it ends.
+STEEDS = UPRIGHT + AGE.replace("0.45", "0.70") + table("Turns", [one[joint] for one in STEED_GROUPS for joint in "ABC"]) + table("Highs", [STEED["trunk"]["height"]]) + table(
+    "Pitches", [STEED["trunk"]["pitch"]]) + f"const float Stride = {STEED['stride_length_cm']};\nconst float2 Pivot = float2({STEED['trunk']['pivot'][0]}, {STEED['trunk']['pivot'][1]});" + """
+float Large = Shape.y / 100, Ends = saturate((ClosingSeconds - Left) / ClosingSeconds) * ClosingSeconds, Way = Shape.z * (t - Ends);
+float Phase = frac(Way / (Stride * Large)) * 16, f = frac(Phase);
+int i = (int)floor(Phase) % 16, k = (i + 1) % 16, Group = (int)round(Paint.g * 255 / 36);
+float2 Points[3] = {Piece, float2(Second.x, 1 - Second.y), float2(Third.x, 1 - Third.y)};
+float3 To = P, Its = N;
+[loop] for (int j = 2; j >= 0; --j)
+{
+    if (Group > 0 && Paint.r * 3 > j + 0.5)
+    {
+        int At = (Group - 1) * 48 + j * 16;
+        float a = radians(lerp(Turns[At + i], Turns[At + k], f));
+        float2x2 By = float2x2(cos(a), -sin(a), sin(a), cos(a));
+        To.xz = mul(By, To.xz - Points[j]) + Points[j];
+        Its.xz = mul(By, Its.xz);
+    }
+}
+float Nods = radians(lerp(Pitches[i], Pitches[k], f));
+float2x2 All = float2x2(cos(Nods), -sin(Nods), sin(Nods), cos(Nods));
+To.xz = mul(All, To.xz - Pivot) + Pivot;
+Its.xz = mul(All, Its.xz);
+To.z += lerp(Highs[i], Highs[k], f);
+To *= Large;
+To.x += Shape.x > 0 ? Way - Shape.x * 0.5 : 0;
+// OUT OF THE FLOOR, head and all, before the rider is in the saddle.
+To.z -= 180 * Large * pow(1 - saturate(t / 0.15), 2);
+// EACH BONE LETS GO AT ITS OWN MOMENT and lies where it fell, to one side or the other.
+float Own = Paint.b, Falls = max(Ends - 0.16 * Own, 0), Aside = frac(Own * 7.3) - 0.5;
+To += float3(Shape.z * 0.35 * (1 - exp(-3 * Falls)) / 3, Aside * 190 * Falls, 0);
+To.z = Falls > 0 ? max(To.z - 560 * Falls * Falls, min(To.z, 2 + 5 * frac(Own * 3.1) + 0.12 * max(P.z - Points[0].y, 0))) : To.z;
+Bent = Its;
+Told = float4(See, t, 0, smoothstep(0.75, 1.0, Ends / ClosingSeconds));
+return To - P;
+"""
+#: A CARRION CROW. THE GAME CARRIES IT and says in `Flies` how far its beat is, from 0 to 1, how much of it is gliding, and how far its wings are folded. Red is the half of the wing nearer
+#: to the body and the farther one; `Piece` is the shoulder's y and z, `Second` the wrist's, and `Third` the x of both. Measured in the file's axes, where y is to the left.
+CROWS = AGE + table("Beats", [[CROW["beat"][key][phase] for key in ("shoulder_up", "wrist_up", "shoulder_back", "wrist_back")] for phase in range(CROW["phases"])]) + "".join(
+    f"const float4 {name} = float4({', '.join(str(CROW[of][key]) for key in ('shoulder_up', 'wrist_up', 'shoulder_back', 'wrist_back'))});\n" for name, of in (("Glides", "gliding"), ("Folds", "folded"))) + """
+float Phase = frac(Flies.x) * 12, f = frac(Phase), Side = Piece.x < 0 ? -1 : 1;
+int i = (int)floor(Phase) % 12 * 4, k = (int)(floor(Phase) + 1) % 12 * 4;
+float4 A = lerp(float4(Beats[i], Beats[i + 1], Beats[i + 2], Beats[i + 3]), float4(Beats[k], Beats[k + 1], Beats[k + 2], Beats[k + 3]), f);
+A = radians(lerp(lerp(A, Glides, saturate(Flies.y)), Folds, saturate(Flies.z)));
+float3 To = P * float3(1, -1, 1), Its = N * float3(1, -1, 1), Joints[2] = {float3(Third.x, Piece.x, Piece.y), float3(1 - Third.y, Second.x, 1 - Second.y)};
+float2 Up = A.xy, Back = A.zw;
+[loop] for (int j = 1; j >= 0; --j)
+{
+    if (Paint.r > 0.25 + 0.5 * j)
+    {
+        float b = Back[j], u = Up[j];
+        float3 q = (To - Joints[j]) * float3(1, Side, 1), n = Its * float3(1, Side, 1);
+        q.xy = float2(q.x * cos(b) - q.y * sin(b), q.y * cos(b) + q.x * sin(b));
+        n.xy = float2(n.x * cos(b) - n.y * sin(b), n.y * cos(b) + n.x * sin(b));
+        q.yz = float2(q.y * cos(u) - q.z * sin(u), q.z * cos(u) + q.y * sin(u));
+        n.yz = float2(n.y * cos(u) - n.z * sin(u), n.z * cos(u) + n.y * sin(u));
+        To = Joints[j] + q * float3(1, Side, 1);
+        Its = n * float3(1, Side, 1);
+    }
+}
+To.y = -To.y;
+Bent = Its * float3(1, -1, 1);
+Told = float4(See, t, 0, 0);
+return To - P;
+"""
+
 DRY = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
@@ -1048,6 +1132,13 @@ return Skins;
 """
 #: THE SPEAR'S OLD VERTEBRAE AND BLADE: dry bone that is seen against the floor, and of a spine that slides out only what is out.
 PUSHED_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Cover *= Told.z > 0.001 ? 0 : 1;\nCover *= Grain")
+#: A CROW IS BLACK, but not a hole in the picture: the edges of its feathers are dusty grey.
+CROW_SKIN = DRY + """
+float Edge = smoothstep(0.45, 0.75, Grain);
+Skins = lerp(dot(Skins, float3(0.21, 0.72, 0.07)), Skins, 0.25) * lerp(0.35, 1.3, Edge) + lerp(0.004, 0.030, Edge) * float3(0.95, 1.0, 1.06);
+Glow = Skins * Lift;
+return Skins;
+"""
 #: BLACK IRON rubbed grey on its edges, and grey old wood: a nail, a bolt and two coffin boards.
 NAIL_SKIN = DRY + """
 float Edges = smoothstep(0.70, 0.97, Of.g) * smoothstep(0.25, 0.60, Grain);
@@ -1403,7 +1494,8 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          # THE SPEAR'S AND THE CROSSBOW'S.
          "Reach": ("SM_Death_reach", PUSHES, PUSHED_SKIN, False), "Reaper": ("SM_Death_reaper", SCYTHES, PUSHED_SKIN, False),
          "Nail": ("SM_Death_nail", DRIVEN, NAIL_SKIN, False), "Candle": ("SM_Death_candle_1", CANDLES, CANDLE_SKIN, False),
-         "Frost": ("SM_Death_burial_cloth", EARTH, FROST_SKIN, True)}
+         "Frost": ("SM_Death_burial_cloth", EARTH, FROST_SKIN, True),
+         "Steed": ("SM_Death_horse", STEEDS, SPLINTER_SKIN, False), "Crow": ("SM_Death_crow", CROWS, CROW_SKIN, False)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
@@ -1421,9 +1513,11 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
 TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)},
         "Collar": {"Tow": (0.0, 0.0, 0.0)}, "Tow": {"Tow": (300.0, 0.0, 0.0)},
-        "Candle": {"Out": (0.0, NEVER, 0.0)}}
+        "Candle": {"Out": (0.0, NEVER, 0.0)}, "Crow": {"Flies": (0.0, 0.0, 0.0)}}
 #: Those whose moves read the corners' own colours.
-PAINTED = ("Shade",)
+PAINTED = ("Shade", "Steed", "Crow")
+#: AND THOSE WITH TURNING POINTS, which have four rows of picture places.
+TURNED = ("Steed", "Crow")
 #: What a soul and a pale edge are told, and what they are when nobody tells them.
 SOUL_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Bottom": 0.0, "Tall": 180.0, "World": 180.0}
 EDGE_SCALARS = {"BornAt": 0.0, "ClosesAt": NEVER, "Hand": 0.0, "Ends": 60.0, "Half": 3.0}
@@ -1481,7 +1575,8 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
         "Fall": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0.0, 0.0, -1.0, 0.0)), False),
         "East": turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), False),
         "N": turned(g, g.node(unreal.MaterialExpressionVertexNormalWS), False)} | {key: direction(g, key, value) for key, value in TOLD.get(name, {}).items()}
-        | ({"Paint": g.node(unreal.MaterialExpressionVertexColor)} if name in PAINTED else {}),
+        | ({"Paint": g.node(unreal.MaterialExpressionVertexColor)} if name in PAINTED else {})
+        | ({key: g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=row) for key, row in (("Second", 2), ("Third", 3))} if name in TURNED else {}),
         THREE, (("Bent", THREE), ("Told", FOUR)))
     look = code(g, skin, {
         "N": carried(g, turned(g, (its, "Bent"), True)), "Told": carried(g, (its, "Told")), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),

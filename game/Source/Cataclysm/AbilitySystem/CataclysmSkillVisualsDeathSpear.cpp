@@ -179,6 +179,28 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		DustRunsAlong(Scene, From, From + Way * Long, ToEachSideCm);
 	}
 
+	// ---------------------------------------------------------------- Pale Rider
+
+	void HorseUnderTheUser(const FScene& Scene)
+	{
+		Scene.Shown.Add(FCataclysmDeathFar::SteedUnder(Scene.User));
+	}
+
+	/** OUT OF A TRAP OR A GADGET it runs without a rider: once for all whom that struck, from there toward the first of them and as far as the row says. */
+	void HorseWithoutARider(const FScene& Scene)
+	{
+		constexpr double FarthestCm = 1400.0;
+		static uint64 LastFrame = 0;
+		if (!Scene.Place.bFromADevice || LastFrame == GFrameCounter)
+		{
+			return;
+		}
+		LastFrame = GFrameCounter;
+		const FVector From = Scene.Place.Toward;
+		const FVector Way = (Scene.Place.At - From).GetSafeNormal2D(UE_SMALL_NUMBER, Scene.User.GetActorForwardVector());
+		Scene.Shown.Add(FCataclysmDeathFar::SteedRuns(Scene.User, From, From + Way * FarthestCm));
+	}
+
 	// ---------------------------------------------------------------- Pale Vault
 
 	/** THE STREAKS ARE AS WIDE AS IT STRIKES. They lie for as long as the row slows, and hurt nobody. */
@@ -257,6 +279,8 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Heavy"), EMoment::Wound, &RotsWhereItMowed, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Spear_Heavy"), EMoment::LineAhead, &SpineBreaksAlongTheLine, ESign::Bones, nullptr, nullptr, 2.4f, ESign::Splinter},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Crossed, &RimeToTheHips, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
+		{TEXT("Death_Spear_Ultimate"), EMoment::Carried, &HorseUnderTheUser, ESign::Steed},
+		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &HorseWithoutARider, ESign::Steed, nullptr, nullptr, 2.4f},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::Arrive, &FrostWhereItLands, ESign::Frost, nullptr, nullptr, 5.0f},
 		{TEXT("Death_Spear_Movement"), EMoment::Hit, &RimeOnTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},

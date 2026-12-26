@@ -85,6 +85,8 @@ namespace CataclysmDeathSignFile
 		{TEXT("/Game/Effects/Meshes/SM_Death_Nail.SM_Death_Nail"), TEXT("/Game/Effects/Materials/M_Death_Nail.M_Death_Nail")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Candle.SM_Death_Candle"), TEXT("/Game/Effects/Materials/M_Death_Candle.M_Death_Candle")},
 		{TEXT("/Game/Effects/Meshes/SM_Death_Frost.SM_Death_Frost"), TEXT("/Game/Effects/Materials/M_Death_Frost.M_Death_Frost")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Steed.SM_Death_Steed"), TEXT("/Game/Effects/Materials/M_Death_Steed.M_Death_Steed")},
+		{TEXT("/Game/Effects/Meshes/SM_Death_Crow.SM_Death_Crow"), TEXT("/Game/Effects/Materials/M_Death_Crow.M_Death_Crow")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmDeathSign::Count));
 

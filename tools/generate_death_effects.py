@@ -52,6 +52,8 @@ GREEN = "lerp(float3(0.055, 0.100, 0.022), float3(0.130, 0.210, 0.050), rand(1.0
 BLACK_BLOOD = "float3(0.010, 0.007, 0.007)"
 EARTH = "lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.039, 0.029), rand(1.0))"
 #: Dry dust, darker and lighter mixed, so that some of it is seen on every floor.
+#: BLACK, with some grey among them, so that they are seen against the dark floor.
+FEATHER = "lerp(float3(0.006, 0.006, 0.008), float3(0.105, 0.108, 0.115), pow(rand(1.0), 2.0))"
 DUST = "lerp(float3(0.050, 0.047, 0.043), float3(0.230, 0.212, 0.180), rand(1.0))"
 #: LIGHTER THAN A BONE IS, because what gives its own colour is seen darker in a lit room than what the room lights.
 BONE = "lerp(float3(0.300, 0.245, 0.150), float3(0.700, 0.590, 0.400), rand(1.0))"
@@ -1023,6 +1025,21 @@ SYSTEMS |= {
                       "falls": -760, "follows": True, "tilt": 180, "spin": 540, "colour": "lerp(float3(0.060, 0.050, 0.038), float3(0.210, 0.185, 0.145), rand(1.0))", "alpha": "1.0 - {age} * {age} * {age}",
                       "grow": "1.0 - 0.1 * {age}"},
         "Dust": dust(9, (0.3, 0.6), (30, 52), "float3(12.0, 0.0, 0.0)", f"{OUT} * 70.0 + float3(90.0, 0.0, 10.0)", "0.7 * (1.0 - {age})", drag=2.8, falls=-130, follows=True),
+    },
+    # BLACK FEATHERS fly off as a crow drops onto a body, sink slowly and turn; and a pinch of dust. For a body 180 cm high, X out of it.
+    "NS_Death_Feathers": {
+        "Feathers": {"material": CHIP, "burst": 13, "life": (0.55, 1.15), "wide": (4, 8), "tall": (13, 26), "at": f"float3(8.0, 0.0, 6.0) + {OUT} * rand(12.0)",
+                     "speed": f"{OUT} * (60.0 + rand(150.0)) + float3(50.0, 0.0, 70.0 + rand(130.0))", "falls": -210, "drag": 2.2, "tilt": 180, "spin": 260, "colour": FEATHER,
+                     "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Dust": dust(6, (0.3, 0.55), (28, 46), "float3(10.0, 0.0, 0.0)", f"{OUT} * 80.0 + float3(60.0, 0.0, 10.0)", "0.6 * (1.0 - {age})", drag=2.8, falls=-130),
+    },
+    # THE FLOCK'S LAST WHEEL, 500 cm: feathers torn off in the sweep, near and far and never in a ring, each going round the way the wings go; and dust off the floor under them.
+    "NS_Death_Wheel": {
+        "Feathers": {"material": CHIP, "burst": 46, "life": (0.6, 1.25), "wide": (5, 9), "tall": (15, 30), "at": f"{OUT} * (70.0 + rand(390.0)) + float3(0.0, 0.0, -30.0 + rand(70.0))",
+                     "speed": f"float3(-sin({effects.ROUND}), cos({effects.ROUND}), 0.0) * (260.0 + rand(420.0)) + float3(0.0, 0.0, 50.0 + rand(120.0))", "falls": -230, "drag": 2.0, "tilt": 180,
+                     "spin": 300, "size": THICK, "colour": FEATHER, "alpha": "min(1.0, {age} * 9.0) * (1.0 - {age} * {age} * {age} * {age})", "grow": "1.0 - 0.1 * {age}"},
+        "Dust": dust(22, (0.5, 0.95), (90, 150), f"{OUT} * (90.0 + rand(340.0)) + " + effects.on_the_floor("14.0"),
+                     f"float3(-sin({effects.ROUND}), cos({effects.ROUND}), 0.0) * (240.0 + rand(260.0))", "0.5 * sin(3.14159 * min(1.0, {age} * 1.05))", drag=1.8, falls=-30, size=THICK),
     },
 }
 

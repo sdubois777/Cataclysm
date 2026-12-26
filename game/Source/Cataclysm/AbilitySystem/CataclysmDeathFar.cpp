@@ -222,6 +222,44 @@ ACataclysmModelLook* FCataclysmDeathFar::RibsAlong(const AActor& User, const FVe
 	return ACataclysmModelLook::Show(User, Pieces);
 }
 
+namespace CataclysmDeathFarFile
+{
+	/** `STEEDS` in `tools/generate_death_signs.py` holds the same number. */
+	constexpr float SteedFallsSeconds = 0.70f;
+
+	FCataclysmModelPiece Steed(const FVector& Middle, const FVector& Way, float Seconds, float RunsCm)
+	{
+		FCataclysmModelPiece Horse = PartOf(ESign::Steed, Seconds);
+		Horse.Stands = FTransform(Way.ToOrientationQuat(), Middle);
+		Horse.OverTheFloorCm = 0.0f;
+		Horse.LengthCm = RunsCm;
+		Horse.SizeCm = FCataclysmDeathFar::SteedPercent;
+		Horse.Bend = FCataclysmDeathFar::SteedCmPerSecond;
+		Horse.Own = 0.0f;
+		Horse.bCastsShadow = true;
+		return Horse;
+	}
+}
+
+ACataclysmModelLook* FCataclysmDeathFar::SteedUnder(const AActor& User)
+{
+	using namespace CataclysmDeathFarFile;
+	const FCataclysmModelPiece Horse = Steed(FCataclysmBodySlide::SeenAt(User), User.GetActorForwardVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector), 0.0f, 0.0f);
+	FCataclysmModelHold Holds;
+	Holds.On = FCataclysmBodySlide::HangsOn(User);
+	Holds.ClosingSeconds = SteedFallsSeconds;
+	Holds.bStaysWhereItEnds = true;
+	return ACataclysmModelLook::Show(User, MakeArrayView(&Horse, 1), Holds);
+}
+
+ACataclysmModelLook* FCataclysmDeathFar::SteedRuns(const AActor& User, const FVector& From, const FVector& To)
+{
+	using namespace CataclysmDeathFarFile;
+	const float RunsCm = FMath::Max(1.0f, static_cast<float>(FVector::Dist2D(From, To)));
+	const FCataclysmModelPiece Horse = Steed((From + To) * 0.5, (To - From).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector), RunsCm / SteedCmPerSecond + SteedFallsSeconds, RunsCm);
+	return ACataclysmModelLook::Show(User, MakeArrayView(&Horse, 1));
+}
+
 UStaticMeshComponent* FCataclysmDeathFar::SpearStandsIn(ACataclysmDeathShown& Shown, const UStaticMeshComponent& Held, const FVector& At, const FVector& Back)
 {
 	/** So deep it is in the floor, and so far from upright it stands. */

@@ -10,8 +10,8 @@ from own_movements import NOTHING
 from own_movements_demonic import ARMS, BARE, BOTH, LONG
 
 #: Pale Rider: bent low over the horse's neck, the knees drawn up at its sides, the spear level under the arm. THE SADDLE IS 105 cm over the floor.
-SITS = {"pelvis": (0.0, -2.0, 20.0), "hips_turn": 0.0, "chest_turn": -14.0, "lean": 46.0, **ARMS, "on_shaft": 0.0, "hand_r": (-28.0, 10.0, 122.0), "hand_l": (8.0, 54.0, 130.0),
-        "blade": (0.1, 1.0, -0.06), "foot_l": (16.0, -6.0, 48.0), "foot_r": (-16.0, -6.0, 48.0)}
+SITS = {"pelvis": (0.0, -2.0, 40.0), "hips_turn": 0.0, "chest_turn": -14.0, "lean": 46.0, **ARMS, "on_shaft": 0.0, "hand_r": (-34.0, 10.0, 142.0), "hand_l": (8.0, 54.0, 150.0),
+        "blade": (0.1, 1.0, -0.06), "foot_l": (33.0, -6.0, 70.0), "foot_r": (-33.0, -6.0, 70.0)}
 #: Pale Vault: the spear stabbed down before the feet. THE LEAP ENDS IN THIS and the landing goes on from it.
 STABBED = {"pelvis": (0.0, 6.0, -40.0), "hips_turn": 10.0, "chest_turn": 20.0, "lean": 40.0, **BOTH, "on_shaft": 1.0, "hand_r": (-4.0, 46.0, 100.0), "blade": (0.05, 0.3, -1.0),
            "shaft_at": 28.0, "foot_l": (8.0, 30.0, 0.0), "foot_r": (-10.0, -20.0, 0.0)}
@@ -66,20 +66,21 @@ CLIPS = {
         {"at": 1.5, **NOTHING, **LONG, "shaft_at": -19.0},
     ]},
     # Pale Rider: up onto the horse as it comes out of the floor (`SetsOff`),
-    "PM_Own_Spear_Mount": {"seconds": 5 / 30, "upright": True, "strike": None, "goes_on": True, "lifts": 60.0, "keys": [
+    "PM_Own_Spear_Mount": {"seconds": 5 / 30, "upright": True, "strike": None, "goes_on": True, "lifts": 90.0, "keys": [
         {"at": 0.0, **NOTHING, **LONG, "shaft_at": 46.0},
-        {"at": 0.08, "foot_l": (10.0, 0.0, 30.0), "foot_r": (-10.0, -8.0, 40.0), "lean": 20.0},
+        {"at": 0.08, "foot_l": (20.0, 0.0, 40.0), "foot_r": (-20.0, -8.0, 50.0), "lean": 20.0},
         {"at": 5 / 30, **NOTHING, **SITS},
     ]},
-    # AND THE RIDE, one stride of the gallop over and over (`Held`): the body goes with the horse's back, and the head stays level.
-    "PM_Own_Spear_Ride": {"seconds": 14 / 30, "upright": True, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 60.0, "keys": [
+    # AND THE RIDE, one stride of the gallop over and over (`Held`): the body goes with the horse's back, which is 131 cm high (`FCataclysmDeathFar::SteedUnder`), and the head stays
+    # level. ITS FIRST MOMENT IS 5 / 30 SECONDS INTO THE HORSE'S STRIDE, because the horse runs from the first moment of the mount.
+    "PM_Own_Spear_Ride": {"seconds": 14 / 30, "upright": True, "strike": None, "comes_from_another": True, "goes_on": True, "lifts": 90.0, "keys": [
         {"at": 0.0, **NOTHING, **SITS},
-        {"at": 4 / 30, "pelvis": (0.0, 2.0, 28.0), "lean": 52.0, "hand_l": (8.0, 60.0, 128.0), "hand_r": (-28.0, 12.0, 127.0), "foot_l": (16.0, -10.0, 51.0), "foot_r": (-16.0, -10.0, 51.0)},
-        {"at": 9 / 30, "pelvis": (0.0, -5.0, 17.0), "lean": 41.0, "hand_l": (8.0, 48.0, 130.0), "hand_r": (-28.0, 8.0, 117.0), "foot_l": (16.0, -2.0, 46.0), "foot_r": (-16.0, -2.0, 46.0)},
+        {"at": 4 / 30, "pelvis": (0.0, 2.0, 46.0), "lean": 52.0, "hand_l": (8.0, 60.0, 146.0), "hand_r": (-34.0, 12.0, 145.0), "foot_l": (33.0, -10.0, 73.0), "foot_r": (-33.0, -10.0, 73.0)},
+        {"at": 9 / 30, "pelvis": (0.0, -5.0, 45.0), "lean": 41.0, "hand_l": (8.0, 48.0, 158.0), "hand_r": (-34.0, 8.0, 145.0), "foot_l": (33.0, -2.0, 74.0), "foot_r": (-33.0, -2.0, 74.0)},
         {"at": 14 / 30, **NOTHING, **SITS},
     ]},
     # And drops off it running: two strides that the body runs out, each shorter.
-    "PM_Own_Spear_Dismount": {"seconds": 0.9, "upright": True, "strike": 0.1, "comes_from_another": True, "lifts": 60.0, "keys": [
+    "PM_Own_Spear_Dismount": {"seconds": 0.9, "upright": True, "strike": 0.1, "comes_from_another": True, "lifts": 90.0, "keys": [
         {"at": 0.0, **NOTHING, **SITS},
         {"at": 0.1, "pelvis": (0.0, 0.0, -14.0), "chest_turn": -10.0, "lean": 28.0, **ARMS, "hand_r": (-34.0, 14.0, 104.0), "hand_l": (34.0, 26.0, 112.0), "blade": (0.1, 1.0, 0.05),
          "foot_l": (4.0, 34.0, 0.0), "foot_r": (-4.0, -26.0, 14.0)},

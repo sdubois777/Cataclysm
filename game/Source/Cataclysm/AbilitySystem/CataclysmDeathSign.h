@@ -105,6 +105,10 @@ enum class ECataclysmDeathSign : uint8
 	Candle,
 	/** Dirty frost on the floor in crooked streaks: from a point outward, or one jagged seam. */
 	Frost,
+	/** A horse of old bones that gallops. */
+	Steed,
+	/** A black, ragged carrion crow. NOT SHOWN BY `Show`: it flies, and `FCataclysmDeathFlock` carries it. */
+	Crow,
 	Count
 };
 

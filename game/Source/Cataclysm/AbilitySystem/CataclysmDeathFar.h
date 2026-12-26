@@ -48,6 +48,15 @@ struct CATACLYSM_API FCataclysmDeathFar
 	/** Old ribs snap up out of the floor along a line, to each side of it by turns. */
 	static ACataclysmModelLook* RibsAlong(const AActor& User, const FVector& From, const FVector& To, float ToEachSideCm, float Seconds);
 
+	/** A horse of old bones climbs out of the floor under the user and gallops for as long as they are carried. It goes with their SEEN body, and falls apart where it is closed. */
+	static ACataclysmModelLook* SteedUnder(const AActor& User);
+	/** The same without a rider, out of a trap or a gadget: from one place to another, both as high as the middle of a body, and there it falls apart. */
+	static ACataclysmModelLook* SteedRuns(const AActor& User, const FVector& From, const FVector& To);
+	/** HOW FAST IT GALLOPS IN CM A SECOND: Pale Rider's row states 14 metres in 1.5 seconds, and its enchantment lengthens both. */
+	static constexpr float SteedCmPerSecond = 1400.0f / 1.5f;
+	/** So many hundredths of its size it has. ITS BACK IS THEN 131 CM HIGH, where `Spear_Ride` sits, and its stride lasts as long as that movement. */
+	static constexpr float SteedPercent = 90.0f;
+
 	/** A copy of the held spear stands slanting in the floor at a place, its butt toward `Back`, for as long as `Shown` lives. Null with no weapon in the hand. */
 	static UStaticMeshComponent* SpearStandsIn(ACataclysmDeathShown& Shown, const UStaticMeshComponent& Held, const FVector& At, const FVector& Back);
 

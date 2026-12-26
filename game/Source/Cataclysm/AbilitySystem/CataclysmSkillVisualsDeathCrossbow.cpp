@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmCoffinNails.h"
 #include "AbilitySystem/CataclysmDeathFar.h"
+#include "AbilitySystem/CataclysmDeathFlock.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -30,15 +31,20 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	constexpr const TCHAR* DeathBoltLine = TEXT("/Game/Effects/Systems/Skills/NS_Death_Bolt_Line.NS_Death_Bolt_Line");
 	constexpr const TCHAR* DeathCandleGoes = TEXT("/Game/Effects/Systems/Skills/NS_Death_Candle_Goes.NS_Death_Candle_Goes");
 	constexpr const TCHAR* DeathNailed = TEXT("/Game/Effects/Systems/Skills/NS_Death_Nailed.NS_Death_Nailed");
+	constexpr const TCHAR* DeathFeathers = TEXT("/Game/Effects/Systems/Skills/NS_Death_Feathers.NS_Death_Feathers");
+	constexpr const TCHAR* DeathWheel = TEXT("/Game/Effects/Systems/Skills/NS_Death_Wheel.NS_Death_Wheel");
 	constexpr const TCHAR* DeathCrumble = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumble.NS_Death_Crumble");
 
 	// HOW LARGE EACH IS AT SCALE ONE, as `tools/generate_death_effects.py` builds it.
 	constexpr float BoltTailCm = 100.0f;
 	constexpr float BoltLineCm = 600.0f;
+	constexpr float WheelCm = 500.0f;
 
 	/** The game asks for neither of these names of these skills: they are where this file keeps effects that it plays itself. */
 	constexpr EMoment CandleSmokes = EMoment::Under;
 	constexpr EMoment LineBehindIt = EMoment::Ploughed;
+	/** As `CataclysmDeathFlock.cpp` plays it. */
+	constexpr EMoment CrowStrikes = EMoment::Ploughed;
 
 	constexpr float EachFrameSeconds = 1.0f / 60.0f;
 	/** For what is shown once and says itself when it is over. */
@@ -50,6 +56,32 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		{
 			Scene.Shown.Add(FCataclysmDeathFar::BoltOn(Scene.User, *Shot, /*bNail=*/false));
 		}
+	}
+
+	// ---------------------------------------------------------------- Carrion Crows
+
+	void CrowsCircle(const FScene& Scene)
+	{
+		FCataclysmDeathFlock::Circles(Scene.User, Scene.Shown);
+	}
+
+	void CrowDives(const FScene& Scene)
+	{
+		if (Scene.Place.Body)
+		{
+			FCataclysmDeathFlock::Dives(Scene.User, *Scene.Place.Body, Scene.SkillRow, Scene.Shown);
+		}
+	}
+
+	void CrowsLeave(const FScene& Scene)
+	{
+		FCataclysmDeathFlock::Leaves(Scene.User, Scene.Shown);
+	}
+
+	/** 59: before they go the whole flock strikes everybody round the user. */
+	void CrowsWheel(const FScene& Scene)
+	{
+		FCataclysmDeathFlock::Wheels(Scene.User, Scene.Place.RadiusCm, Scene.Shown);
 	}
 
 	// ---------------------------------------------------------------- Coffin Nail
@@ -300,6 +332,11 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		{TEXT("Death_Crossbow_Basic"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 12},
 		{TEXT("Death_Crossbow_Basic"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 
+		// Carrion Crows.
+		{TEXT("Death_Crossbow_Support"), CrowStrikes, DeathFeathers, ESize::Body, BodyCm, 8},
+		{TEXT("Death_Crossbow_Support"), EMoment::AllRound, DeathWheel, ESize::Radius, WheelCm, 2},
+		{TEXT("Death_Crossbow_Support"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+
 		// Coffin Nail.
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 8},
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
@@ -325,6 +362,10 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 
 	const FCataclysmDeathLook Signs[] = {
 		{TEXT("Death_Crossbow_Basic"), EMoment::Flight, &BoltFlies, ESign::Nail},
+		{TEXT("Death_Crossbow_Support"), EMoment::While, &CrowsCircle, ESign::Crow},
+		{TEXT("Death_Crossbow_Support"), EMoment::Ordered, &CrowDives, ESign::Crow, nullptr, nullptr, FCataclysmDeathFlock::DivesSeconds + FCataclysmDeathFlock::GoesSeconds},
+		{TEXT("Death_Crossbow_Support"), EMoment::Finish, &CrowsLeave, ESign::Crow, nullptr, nullptr, FCataclysmDeathFlock::GoesSeconds},
+		{TEXT("Death_Crossbow_Support"), EMoment::AllRound, &CrowsWheel, ESign::Crow, nullptr, nullptr, 0.55f + FCataclysmDeathFlock::GoesSeconds},
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Flight, &NailFlies, ESign::Nail},
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Nailed, &NailStaysIn, ESign::Nail, nullptr, nullptr, UntilItEndsItself},
 		{TEXT("Death_Crossbow_Ultimate"), EMoment::Loosed, &CandleGoesOut, ESign::Candle, nullptr, nullptr, UntilItEndsItself},
