@@ -3,8 +3,8 @@
 #include "AbilitySystem/CataclysmGroundLookRows.h"
 
 /**
- * THE GROUND WAR'S WARHAMMER BREAKS. Built by `tools/generate_war_heavy.py`; the stones are those of `tools/generate_ground_looks.py` in a material of
- * War's own, which does not glow (`tools/war_heavy_moves.py`). `CataclysmWarHeavyLooks.cpp` says when plates are thrown up. The Greataxe breaks no ground.
+ * THE GROUND WAR'S WARHAMMER AND GREATSWORD BREAK. Built by `tools/generate_war_heavy.py`; the stones are those of `tools/generate_ground_looks.py` in a material of
+ * War's own, which does not glow (`tools/war_heavy_moves.py`). `CataclysmWarHeavyLooks.cpp` and `CataclysmWarGreatswordLooks.cpp` say when. The Greataxe breaks no ground.
  */
 namespace CataclysmWarGroundFile
 {
@@ -49,6 +49,12 @@ namespace CataclysmWarGroundFile
 		{TEXT("War_Warhammer_Movement"), Ruts, 22.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		// CATAPULT STONE: the hole the boulder broke out of.
 		{TEXT("War_Warhammer_Special"), Plates, 45.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, nullptr, true},
+		// THE GREATSWORD SPLITS THE FLOOR ALONG LINES AND ROUNDS ALONE: the ring of its Decree, the split of its leap, the rut under its throw, and the
+		// ring its shouter treads round the banner, which is no deeper than a boot.
+		{TEXT("War_Greatsword_Ultimate"), Trench, 34.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
+		{TEXT("War_Greatsword_Movement"), Trench, 48.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
+		{TEXT("War_Greatsword_Special"), Trench, 22.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
+		{TEXT("War_Greatsword_Support"), Trench, 9.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, {}};

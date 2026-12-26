@@ -214,6 +214,14 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("StandingSword_rut"), .ClosedMoved = FVector(0.0f, 0.0f, -8.0f), .Lasts = 0.1f},
 		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Starts = 0.05f, .Lasts = 0.15f},
 	};
+	static const FCataclysmBodyPart StandingSplinters[] = {
+		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Lasts = 0.15f},
+	};
+	// RAMMED DOWN FROM ABOVE, and its cloth drops open. As `tools/models/war_machine_places.py` has it.
+	static const FCataclysmBodyPart PlantedBanner[] = {
+		{.Mesh = CATACLYSM_WAR("Banner_pole"), .ClosedMoved = FVector(0.0f, 0.0f, 90.0f), .Lasts = 0.1f},
+		{.Mesh = CATACLYSM_WAR("Banner_cloth"), .OpenAt = FVector(5.6f, 0.0f, 215.0f), .ClosedMoved = FVector(0.0f, 0.0f, 90.0f), .ClosedSize = 0.3f, .Lasts = 0.3f},
+	};
 	// THE WHIP'S HANDLE, rammed upright into the floor. The bladed lash that turns round it is `CataclysmWarCunningLooks.cpp`'s.
 	static const FCataclysmBodyPart WhipPost[] = {
 		{.Mesh = CATACLYSM_WAR("WhipPost_post"), .ClosedMoved = FVector(0.0f, 0.0f, 40.0f), .Lasts = 0.08f},
@@ -239,6 +247,8 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWall, .Parts = ShieldWall},
 		{.SkillRow = TEXT("War_Shield_Special"), .TypeName = FCataclysmMinionBodies::ShieldWallRound, .Parts = ShieldWallRound},
 		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSword, .Parts = StandingSword},
+		{.SkillRow = TEXT("War_Greatsword_Special"), .TypeName = FCataclysmMinionBodies::StandingSplinters, .Parts = StandingSplinters},
+		{.SkillRow = TEXT("War_Greatsword_Support"), .TypeName = FCataclysmMinionBodies::PlantedBanner, .Parts = PlantedBanner},
 		{.SkillRow = TEXT("War_Whip_Ultimate"), .TypeName = FCataclysmMinionBodies::WhipPost, .Parts = WhipPost},
 	};
 	return Rows;

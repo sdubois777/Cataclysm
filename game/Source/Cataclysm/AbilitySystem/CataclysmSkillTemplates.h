@@ -4706,6 +4706,10 @@ public:
 
 	/** The ring drawn at the banner's reach, while it stands. Read by tests. */
 	TWeakObjectPtr<ACataclysmTelegraphMarker> BannerRing;
+	/** And what stands there in its place, for a skill that has a banner of its own (`ECataclysmVisualMoment::Open`). */
+	TArray<TWeakObjectPtr<UObject>> BannerLooks;
+	/** A shout is seen going out so long after the press: its user turns the sword over first. */
+	static constexpr float ShoutIsSeenAfterSeconds = 0.4f;
 
 	/** Asks every `BannerCheckEverySeconds` who stands within the banner's reach. */
 	FTimerHandle BannerTimer;

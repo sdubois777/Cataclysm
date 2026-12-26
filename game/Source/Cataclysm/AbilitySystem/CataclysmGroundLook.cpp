@@ -483,6 +483,113 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenALine(AActor& User, FName SkillR
 	return Made;
 }
 
+ACataclysmGroundLook* ACataclysmGroundLook::TearARing(AActor& User, FName SkillRow, const FVector& At, const FCataclysmTornRing& Ring, FName DamageType)
+{
+	using namespace CataclysmGroundLookFile;
+	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);
+	FVector Middle = At;
+	float FloorZ = 0.0f;
+	if (!Row || !Row->AlongALine || Ring.HalfWidthCm <= 0.0f || Ring.RadiusCm <= Ring.HalfWidthCm
+		|| !CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), Middle, FloorZ))
+	{
+		return nullptr;
+	}
+	Middle.Z = FloorZ;
+	ACataclysmGroundLook* const Made = Make(User, SkillRow, Middle);
+	if (!Made)
+	{
+		return nullptr;
+	}
+	FRandomStream Lot(FMath::Rand());
+	for (const FCataclysmRingPiece& Piece : Ring.Pieces)
+	{
+		const float LongCm = Ring.RadiusCm * FMath::DegreesToRadians(Piece.LongDegrees);
+		const int32 Count = FMath::Max(1, FMath::RoundToInt(LongCm / (2.0f * JoinsShare * TrenchForAWidth * Ring.HalfWidthCm)));
+		const float EachCm = LongCm / (2.0f * JoinsShare * Count);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const float Degrees = Piece.FromDegrees + Piece.LongDegrees * (Index + 0.5f) / Count;
+			const float OutDegrees = Ring.FacingDegrees - Degrees;
+			const FVector Out = FRotator(0.0f, OutDegrees, 0.0f).Vector();
+			const FVector Here = Middle + Out * Ring.RadiusCm;
+			// NOT IN A WALL, on a step or past the floor's edge.
+			if (!Made->IsFloorAt(Here))
+			{
+				continue;
+			}
+			const float Late = Ring.RunsSeconds * Degrees / 360.0f;
+			Made->LayAPicture(Here, EachCm, Row->DepthCm, OutDegrees + (Lot.FRand() < 0.5f ? 90.0f : -90.0f), DamageType, Late, Row->AlongALine);
+			if (Ring.bSlabs)
+			{
+				Made->LeanASlab(Here + Out * Ring.HalfWidthCm * Lot.FRandRange(0.4f, 0.8f),
+								FQuat(FVector::UpVector, FMath::DegreesToRadians(Lot.FRandRange(-24.0f, 24.0f))).RotateVector(Out),
+								Lot.FRandRange(50.0f, 95.0f), Lot.FRandRange(12.0f, 36.0f), Late, Lot);
+			}
+		}
+		// ONE CLOUD OF DUST FOR A PIECE as it shuts.
+		Made->Settles.Add({Middle + FRotator(0.0f, Ring.FacingDegrees - Piece.FromDegrees - Piece.LongDegrees * 0.5f, 0.0f).Vector() * Ring.RadiusCm, LongCm * 0.5f});
+	}
+	Made->PaintTheStones(DamageType);
+	if (Ring.Seconds > 0.0f)
+	{
+		FTimerHandle Closes;
+		Made->GetWorldTimerManager().SetTimer(Closes, Made, &ACataclysmGroundLook::Close, Ring.Seconds, /*bLoop=*/false);
+	}
+	return Made;
+}
+
+ACataclysmGroundLook* ACataclysmGroundLook::RunAWaveAlong(AActor& User, FName SkillRow, const FVector& From, const FVector& To,
+														  const FCataclysmPlateWave& Wave, FName DamageType)
+{
+	const FVector Along = (To - From).GetSafeNormal2D();
+	const float WholeCm = static_cast<float>(FVector::Dist2D(From, To));
+	ACataclysmGroundLook* const Made = Wave.LongCm > 0.0f && WholeCm > Wave.LongCm ? MakeOfPieces(User, SkillRow, From) : nullptr;
+	if (!Made)
+	{
+		return nullptr;
+	}
+	const TConstArrayView<const TCHAR*> Shapes = Made->Look->Parts->Slabs;
+	FRandomStream Lot(FMath::Rand());
+	float EndsAfter = 0.0f;
+	for (const double Side : {-1.0, 1.0})
+	{
+		const FVector Out = FVector(-Along.Y, Along.X, 0.0) * Side;
+		// THE TWO EDGES NOT ABREAST, and no two plates as long.
+		for (float AtCm = Wave.LongCm * Lot.FRandRange(0.4f, 0.9f); AtCm < WholeCm; AtCm += Wave.LongCm * Lot.FRandRange(0.85f, 1.2f))
+		{
+			const float ItsCm = Wave.LongCm * Lot.FRandRange(0.72f, 1.18f);
+			const FVector Here = Made->GetActorLocation() + Along * AtCm + Out * (ItsCm * 0.3 + Wave.RadiusCm * Lot.FRandRange(0.15f, 0.3f));
+			UStaticMesh* Shape = nullptr;
+			FVector SizeCm = FVector::ZeroVector;
+			for (const TCHAR* Path : Shapes)
+			{
+				FVector OnesCm;
+				UStaticMesh* const One = Stone(Path, OnesCm);
+				if (One && OnesCm.X > 1.0 && (!Shape || FMath::Abs(OnesCm.X - ItsCm) < FMath::Abs(SizeCm.X - ItsCm)))
+				{
+					Shape = One;
+					SizeCm = OnesCm;
+				}
+			}
+			if (!Shape || !Made->IsFloorAt(Here))
+			{
+				continue;
+			}
+			const float HighCm = Wave.HighCm * Lot.FRandRange(0.7f, 1.12f);
+			const float Late = Wave.LateSeconds + Wave.RunsSeconds * AtCm / WholeCm;
+			const float Whole = PlateSeconds(HighCm);
+			const FVector Tips = Out * Lot.FRandRange(0.6f, 1.0f);
+			Made->AddStone(Shape, FTransform(FRotator(0.0f, static_cast<float>(Along.Rotation().Yaw) + Lot.FRandRange(-18.0f, 18.0f), 0.0f), Here,
+											 FVector(ItsCm / SizeCm.X)),
+						   Late, HighCm, FVector(Tips.X, Tips.Y, Whole), Lot);
+			EndsAfter = FMath::Max(EndsAfter, Late + Whole);
+		}
+	}
+	Made->PaintTheStones(DamageType);
+	Made->SetLifeSpan(EndsAfter + 0.05f);
+	return Made;
+}
+
 ACataclysmGroundLook* ACataclysmGroundLook::MakeOfPieces(AActor& User, FName SkillRow, FVector At)
 {
 	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);

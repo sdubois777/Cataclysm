@@ -183,7 +183,7 @@ enum class ECataclysmVisualMoment : uint8
 	/** Where the user will come up again, for as long as it is held under the floor. It is moved with the aim. */
 	Under,
 	// AND WHAT WAR'S WARHAMMER AND GREATAXE NEEDED, 2026-12-23.
-	/** Round the user as far as a shout reaches that makes enemies come. One that goes out as a cone is `LineAhead`, as long as that. */
+	/** Round the user as far as a shout reaches that makes enemies come, or that helps allies. One that goes out as a cone is `LineAhead`, as long as that. */
 	Shout,
 	/** While a shot is made ready, from the press until it leaves (`Place.Seconds`): at the user, toward where it goes. FOR ONE THAT DOES NOT FLY and
 	 *  strikes after a delay, where it will strike. */
