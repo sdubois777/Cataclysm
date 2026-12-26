@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -307,6 +308,14 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayCarrionCrowsTes
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCritical(99.0f);
+	FCataclysmSkillVisuals::FScopedTestAnswer Looks(true);
+	const auto ShownOn = [&Looks](const AActor* Struck)
+	{
+		return Looks.Asked.FilterByPredicate([Struck](const FCataclysmSkillVisuals::FAsked& One)
+		{
+			return One.SkillRow == FName(TEXT("Death_Crossbow_Support")) && One.Moment == ECataclysmVisualMoment::Hit && One.Body.Get() == Struck;
+		}).Num();
+	};
 
 	FDeathActionsInPlayPlayer Crowkeeper(World, TEXT("Crossbow"), TEXT("Death"));
 	if (!TestTrue(TEXT("set-up: a possessed player with equipment"), Crowkeeper.IsUsable())
@@ -344,6 +353,7 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayCarrionCrowsTes
 	CataclysmTestWorld::RunClock(World, 7.8f);
 	TestTrue(TEXT("control: at 7.8 seconds the crows still run"), Crows->IsActive());
 	TestEqual(TEXT("control: and nothing has been struck"), DeathActionsInPlayLost(Within), 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor does anybody show a blow"), ShownOn(Within), 0);
 
 	CataclysmTestWorld::RunClock(World, 0.4f);
 	if (!TestFalse(TEXT("at 8 seconds they end on their own timer"), Crows->IsActive()))
@@ -356,6 +366,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayCarrionCrowsTes
 	TestEqual(TEXT("the flock strikes the creature 3 metres off for 100% weapon damage"),
 			  DeathActionsInPlayLost(Within), FullBlow, 0.5f);
 	TestEqual(TEXT("control: the creature 7 metres off is not struck"), DeathActionsInPlayLost(Beyond), 0.0f, 0.01f);
+	TestEqual(TEXT("**WHOM THE FLOCK STRIKES SHOWS IT**"), ShownOn(Within), 1);
+	TestEqual(TEXT("**AND THE ONE IT DOES NOT REACH DOES NOT**"), ShownOn(Beyond), 0);
 	return true;
 }
 
