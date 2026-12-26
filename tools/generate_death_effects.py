@@ -997,10 +997,14 @@ SYSTEMS |= {
     },
     # AND WHAT IT LEAVES BEHIND, 200 cm along X: ITS OWN EFFECT, because a shot is taken away 0.01 seconds after it lands and what hangs on it goes with it.
     "NS_Death_Lance_Falls": {
-        "Falls": dust(22, (0.75, 1.15), (34, 62), f"float3({ALONG} * 200.0, 0.0, 0.0) + {OUT} * rand(9.0)", f"{OUT} * rand(24.0)", "0.85 * (1.0 - {age} * {age})", falls=-170, drag=0.6,
-                      size=THICK, colour=f"{DUST} * 1.7 + 0.05"),
-        "Grains": {"material": CHIP, "burst": 12, "life": (0.55, 0.85), "wide": (3, 6), "tall": (3, 9), "at": f"float3({ALONG} * 200.0, 0.0, 0.0) + {OUT} * rand(8.0)", "speed": f"{OUT} * rand(30.0)",
-                   "falls": -480, "tilt": 180, "spin": 300, "size": THICK, "colour": BONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        # ALONG THE FLIGHT, SO IT TURNS WITH IT (`follows`): without that it lay along the world's X, in columns across the way (seen 2026-12-26). It is on the floor after 0.7 seconds.
+        "Falls": dust(30, (0.55, 0.7), (18, 34), f"float3({ALONG} * 200.0, 0.0, 0.0) + {OUT} * rand(7.0)", f"{OUT} * rand(12.0)", "0.85 * (1.0 - {age} * {age} * {age})", falls=-380, drag=0.0,
+                      follows=True, size=THICK, colour=f"{DUST} * 1.7 + 0.05"),
+        "Grains": {"material": CHIP, "burst": 14, "life": (0.5, 0.6), "wide": (3, 6), "tall": (3, 9), "at": f"float3({ALONG} * 200.0, 0.0, 0.0) + {OUT} * rand(6.0)", "speed": f"{OUT} * rand(16.0)",
+                   "falls": -540, "follows": True, "tilt": 180, "spin": 300, "size": THICK, "colour": BONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        # AND LIES THERE HALF A SECOND, a thin pale line with gaps in it.
+        "Lies": {"material": DUSTY, "burst": 13, "after": 0.5, "life": (0.6, 0.75), "wide": (7, 15), "tall": (26, 52), "at": f"float3({ALONG} * 200.0, (rand(2.0) - 1.0) * 5.0, 1.4)", "speed": "float3(4.0, 0.0, 0.0)",
+                 "follows": True, "floor": True, "along": True, "size": THICK, "colour": f"{DUST} * 1.9 + 0.09", "alpha": "0.9 * min(1.0, {age} * 6.0) * (1.0 - {age} * {age} * {age})", "grow": "1.0"},
     },
     # DUST RUNS OFF A SPEAR that stands in the floor, for as long as it does. For a body 180 cm high.
     "NS_Death_Runs_Off": {
@@ -1018,7 +1022,7 @@ SYSTEMS |= {
     "NS_Death_Bolt_Line": {
         "Line": {"material": EDGE, "burst": 3, "life": (0.22, 0.34), "wide": (6, 9), "tall": (540, 600), "at": "float3(300.0, 0.0, 0.0)", "speed": "float3(30.0, 0.0, 0.0)", "follows": True, "along": True,
                  "size": f"float2({THICK}, 1.0)", "colour": f"{COLD} * 1.1", "alpha": "1.0 - {age}", "grow": "1.0 - 0.2 * {age}"},
-        "Dust": dust(26, (0.35, 0.7), (18, 34), f"float3({ALONG} * 600.0, 0.0, 0.0) + {OUT} * rand(8.0)", f"{OUT} * 22.0", "0.5 * (1.0 - {age})", drag=1.5, falls=-130, size=THICK),
+        "Dust": dust(26, (0.35, 0.7), (18, 34), f"float3({ALONG} * 600.0, 0.0, 0.0) + {OUT} * rand(8.0)", f"{OUT} * 22.0", "0.5 * (1.0 - {age})", drag=1.5, falls=-130, follows=True, size=THICK),
     },
     # WHERE A CANDLE GOES OUT: one thin pale thread that leans and is torn, and is gone in half a second. For a body 180 cm high.
     "NS_Death_Candle_Goes": {
