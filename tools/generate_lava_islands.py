@@ -7,9 +7,9 @@
 
 `CATACLYSM_LAVA_ISLANDS` names the folder that the first two filled. Everything is made again from scratch into `/Game/Models/LavaIslands`, which the
 packaged game takes in; `ACataclysmIslandGround` wears it. Broken faces wear the pictures of the dungeons' plain stone (`generate_dungeon_stone.py`).
-`CATACLYSM_LAVA_ONLY=materials` makes the materials alone, from the pictures already in the game.
+`CATACLYSM_LAVA_ONLY=materials` makes the materials alone, from the pictures already in the game; with the folder named, the drifting plates' picture too.
 
-NOTHING GLOWS ON GROUND ONE CAN WALK ON. The lava glows in its seams, and the rock close above it, and the coals inside the furnace's mouth.
+NOTHING GLOWS ON GROUND ONE CAN WALK ON. The lava glows where it is open, and the rock close above it, and the coals inside the furnace's mouth.
 """
 from __future__ import annotations
 
@@ -28,7 +28,9 @@ PLAIN = "/Game/Models/Dungeon/T_Dungeon_Plain_"
 KINDS = ("colour", "normal", "rough_shade_height")
 #: What is made in three pictures, and how many centimetres of the world each covers (`lava_pictures.LONG`).
 SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0, "wood": 200.0}
-NET_CM, FIELDS_CM = 4400.0, 6400.0
+DRIFT_CM, FIELDS_CM = 2400.0, 6400.0
+#: `FCataclysmIslandTerrain::MostSpeedCm`: what the brightest point of the picture of the flow means, in centimetres a second.
+FASTEST = 80.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("cobble_stray", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
 THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
@@ -50,39 +52,68 @@ WARM = "float3(1.09, 0.985, 0.89)"
 SMOKE_MOST = 0.60
 #: The sky's light on upright faces of what stands on walked ground, painted in the material. Without it they were at 6 to 12 of 255 in the sun's shade.
 FILL = 0.65
+#: Where the picture of the flow lies in the world, until the game says it.
+RUNS = {"FromX": 0.0, "FromY": 0.0, "SpanX": 10000.0, "SpanY": 10000.0, "FloorAt": 0.0}
 #: How bright the open lava is. ABOVE 1 the engine's bloom spreads it, and orange turns to yellow.
 FIRE = 0.8
 
-#: Rock under ash. How high a plate lies decides where the ash ends, as with the earth on the dungeons' floor.
+#: Rock under ash. How high a plate lies decides where the ash ends, as with the earth on the dungeons' floor. TOWARD THE LAVA it is burnt darker, and in the
+#: last hand's breadth above it a few cracks glow. All of that is asked from the place's height over the lava, so it follows the lava's level; ground one walks
+#: on lies 65 cm above it and has none of it. The land's slope comes from the model's own normal.
 GROUND = """
 float2 At = Where.xy;
 float3 Field = Fields.Sample(FieldsSampler, At / FieldsCm).rgb;
 float3 Told = Mask.Sample(MaskSampler, At / RockCm).rgb;
 float3 Dust = AshMask.Sample(AshMaskSampler, At / AshCm).rgb;
-float Cover = smoothstep(-0.1, 0.1, 0.02 + 0.72 * Field.g + (Dust.b - 0.5) * 0.7 - Told.b);
+float Above = Where.z - LavaAt;
+float Uneven = Noise.Sample(NoiseSampler, At / 700).r - 0.5;
+float Burnt = saturate(1 - (Above + 26 * Uneven) / 50);
+float Cover = smoothstep(-0.1, 0.1, 0.02 + 0.72 * Field.g + (Dust.b - 0.5) * 0.7 - Told.b - 0.8 * Burnt);
 float2 Tilt = lerp((Normals.Sample(NormalsSampler, At / RockCm).rg * 2 - 1), (AshNormals.Sample(AshNormalsSampler, At / AshCm).rg * 2 - 1), 0.15 + 0.85 * Cover);
-Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
+Skin = normalize(float3(N.xy / max(N.z, 0.2) + Tilt / sqrt(saturate(1 - dot(Tilt, Tilt)) + 0.01), 1));
 Rough = lerp(Told.r, Dust.r, Cover);
 Open = lerp(Told.g, Dust.g, Cover);
+float Cracks = smoothstep(0.50, 0.38, Told.b) * smoothstep(24, 3, Above + 16 * Uneven);
+Glow = (float3(0.80, 0.055, 0.0016) * Cracks + float3(0.10, 0.0055, 0.0002) * exp(-max(Above, 0) / 7)) * Fire;
 float3 Rock = Colour.Sample(ColourSampler, At / RockCm).rgb * (1 - 0.30 * Field.b * float3(-0.3, 0.5, 0.9));
-return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64 * WARM, Cover) * (0.8 + 0.4 * Field.r) * Bright;
+return lerp(Rock * 1.12, AshColour.Sample(AshColourSampler, At / AshCm).rgb * 0.64 * WARM, Cover) * (0.8 + 0.4 * Field.r) * Bright * (1 - 0.80 * sqrt(Burnt));
 """
 
-#: Plates of cooled skin, and one net of open seams between them. The whole drifts a hand's length in ten seconds; how hot a seam is comes and goes.
+#: THE LAVA LIES IN DIPS AND RUNS LIKE WATER. `Runs` is a picture of the whole floor that the game makes with its land (`FCataclysmIslandTerrain`): which way
+#: the lava runs there, and how high the ground under it is. Crust drifts with it: the plates are taken from two places along the flow, one after the other, so
+#: that they never jump. IT IS OPEN where it is deep and quick and in an uneven line along its bank; the rest carries plates, melted from their edges.
 LAVA = """
-float2 At = Where.xy + Time * float2(1.1, 0.7);
-float3 Net = Nets.Sample(NetsSampler, At / NetCm).rgb;
-float3 Told = Mask.Sample(MaskSampler, At / CrustCm).rgb;
-float Seam = max(Net.r, 0.86 * Net.g);
-Seam += (0.5 - Told.b) * 0.35 * smoothstep(0.05, 0.4, Seam);
-float Moves = Noise.Sample(NoiseSampler, Where.xy / 1900 + Time * float2(0.006, -0.004)).r;
-float Lip = smoothstep(0.42, 0.60, Seam), Hot = smoothstep(0.42, 0.95, Seam) * (0.40 + 0.70 * Moves) * (0.55 + 0.75 * Told.b);
-Glow = (lerp(float3(0.42, 0.018, 0.0008), float3(1.0, 0.135, 0.008), saturate(Hot)) * Lip + float3(0.05, 0.0022, 0.0001) * smoothstep(0.08, 0.5, Seam)) * Fire * (0.55 + 0.6 * Moves);
-float2 Tilt = (Normals.Sample(NormalsSampler, At / CrustCm).rg * 2 - 1) * (1 - Lip);
+float2 Told = float2(FromX, FromY), Span = float2(SpanX, SpanY);
+float4 Here = Runs.Sample(RunsSampler, (Where.xy - Told) / Span);
+float2 Run = (Here.rg * 255 - 127.5) / 127.5 * FASTEST;
+float Depth = LavaAt - (FloorAt + Here.b * 255 - 200);
+float Slow = Noise.Sample(NoiseSampler, Where.xy / 2600 + Time * float2(0.004, -0.003)).r, Wide = Noise.Sample(NoiseSampler, Where.xy / 7100).r;
+float Moves = smoothstep(0.25, 0.75, 0.6 * Wide + 0.4 * Slow);
+float Heat = smoothstep(12, 70, Depth) * (0.30 + 0.70 * Moves), Bank = exp(-max(Depth, 0) / 7) * (0.35 + 0.9 * Slow);
+float Turn = Time / 7 + 0.35 * Slow;
+float3 Seen = 0; float3 Lit = 0; float4 Rest = 0; float2 Tilt = 0;
+[unroll] for (int Which = 0; Which < 2; ++Which)
+{
+    float Part = frac(Turn + 0.5 * Which), Share = 1 - abs(2 * Part - 1);
+    Share = smoothstep(0.30, 0.70, Share);
+    float2 At = Where.xy - Run * 7 * (Part - 0.5);
+    float3 Plate = Drift.Sample(DriftSampler, At / DriftCm).rgb, Skinned = Mask.Sample(MaskSampler, At / CrustCm).rgb;
+    float Open = 60 * max(Heat * 0.62 - 0.10 - 0.30 * Plate.g, 0) + 3.5 * (0.4 + Moves) + 30 * Bank;
+    float Edge = Plate.r * 60 - Open + (Skinned.b - 0.5) * 10;
+    float Crust = smoothstep(-3, 5, Edge), Fine = (1 - smoothstep(0, 0.22, Plate.b)) * smoothstep(0.35, 0.8, Heat) * 0.55;
+    float Hot = saturate((1 - Crust) * (0.35 + 0.65 * smoothstep(0, -26, Edge) + 0.25 * Bank) * (0.6 + 0.6 * Skinned.b));
+    Hot = max(Hot, Crust * Fine * 0.5);
+    Lit += Share * lerp(float3(0.30, 0.014, 0.0006), float3(1.0, 0.135, 0.008), Hot) * max(1 - Crust, Fine) * (0.45 + 0.9 * Hot);
+    Seen += Share * Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.6 + 0.8 * Plate.g) * Crust;
+    Tilt += Share * (Normals.Sample(NormalsSampler, At / CrustCm).rg * 2 - 1) * Crust;
+    Rest += Share * float4(Skinned.r, Skinned.g, Crust, 1);
+}
+Glow = Lit / Rest.w * Fire;
+Tilt /= Rest.w;
 Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
-Rough = lerp(Told.r, 0.96, 0.75);
-Open = Told.g * 0.8;
-return Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.5 + 0.7 * Net.b) * (1 - Lip) * Bright;
+Rough = lerp(Rest.r / Rest.w, 0.96, 0.75);
+Shut = Rest.g / Rest.w * 0.8;
+return Seen / Rest.w * Bright;
 """
 
 #: Broken stone by the place in the model. Tone holds what the models wrote on each corner: brightness, light, ash. NEAR THE LAVA it is burnt black, and its
@@ -90,7 +121,7 @@ return Colour.Sample(ColourSampler, At / CrustCm).rgb * (0.5 + 0.7 * Net.b) * (1
 BROKEN = """
 float2 Seen = Mask.Sample(MaskSampler, UV * Tiles).rg;
 float Above = Where.z - LavaAt;
-float Near = Shines * saturate(1 - Above / 95);
+float Near = Shines * saturate(1 - Above / 60);
 float3 Stone = Colour.Sample(ColourSampler, UV * Tiles).rgb;
 float Ash = Tone.b * smoothstep(0.55, 0.95, N.z) * smoothstep(0.25, 0.6, Tone.b + dot(Stone, float3(2.2, 2.2, 2.2)) - 0.45);
 Rough = lerp(Seen.r, 0.95, Ash);
@@ -154,9 +185,11 @@ def import_file(file: pathlib.Path, name: str, options=None) -> None:
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
 
 
-def pictures(folder: pathlib.Path) -> None:
+def pictures(folder: pathlib.Path, wanted=None) -> None:
     kinds, wrap = unreal.TextureCompressionSettings, unreal.TextureAddress.TA_WRAP
-    for one in (*(f"{surface}_{kind}" for surface in SURFACES for kind in KINDS), "net", "fields"):
+    for one in (*(f"{surface}_{kind}" for surface in SURFACES for kind in KINDS), "drift", "fields"):
+        if wanted and one not in wanted:
+            continue
         name = f"T_Lava_{one}"
         import_file(folder / f"lava_{one}.png", name)
         made = there(f"{HERE}/{name}")
@@ -188,7 +221,7 @@ def number(g, name: str, value: float):
 
 
 def finish(g, made, seen, more: tuple, skin=None, shine=0.3) -> None:
-    where = {"return": "BASE_COLOR", "Skin": "NORMAL", "Rough": "ROUGHNESS", "Open": "AMBIENT_OCCLUSION", "Glow": "EMISSIVE_COLOR"}
+    where = {"return": "BASE_COLOR", "Skin": "NORMAL", "Rough": "ROUGHNESS", "Open": "AMBIENT_OCCLUSION", "Shut": "AMBIENT_OCCLUSION", "Glow": "EMISSIVE_COLOR"}
     for out in ("return", *more):
         g.out((seen, out), getattr(unreal.MaterialProperty, f"MP_{where[out]}"))
     if skin:
@@ -199,7 +232,7 @@ def finish(g, made, seen, more: tuple, skin=None, shine=0.3) -> None:
 
 
 def materials() -> None:
-    kinds = {"Skin": THREE, "Rough": ONE, "Open": ONE, "Glow": THREE}
+    kinds = {"Skin": THREE, "Rough": ONE, "Open": ONE, "Shut": ONE, "Glow": THREE}
 
     def outs(*names):
         return tuple((name, kinds[name]) for name in names)
@@ -209,19 +242,26 @@ def materials() -> None:
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Bright": number(g, "Bright", GROUND_BRIGHT), "Fields": picture(g, f"{HERE}/T_Lava_fields", "LINEAR_COLOR")}
     asked |= three(g, f"{HERE}/T_Lava_rock_") | three(g, f"{HERE}/T_Lava_ash_", ("AshColour", "AshNormals", "AshMask"))
     asked |= {"RockCm": g.number(SURFACES["rock"]), "AshCm": g.number(SURFACES["ash"]), "FieldsCm": g.number(FIELDS_CM)}
-    finish(g, made, code(g, GROUND.replace("WARM", WARM), asked, THREE, outs("Skin", "Rough", "Open")), ("Skin", "Rough", "Open"))
+    asked |= {"N": g.node(unreal.MaterialExpressionVertexNormalWS), "LavaAt": number(g, "LavaAt", -65.0), "Fire": number(g, "Fire", FIRE), "Noise": picture(g, noise, "MASKS")}
+    finish(g, made, code(g, GROUND.replace("WARM", WARM), asked, THREE, outs("Skin", "Rough", "Open", "Glow")), ("Skin", "Rough", "Open", "Glow"))
 
     made, g = begun("Lava", False)
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", CRUST_BRIGHT), "Fire": number(g, "Fire", FIRE)}
-    asked |= three(g, f"{HERE}/T_Lava_crust_") | {"Nets": picture(g, f"{HERE}/T_Lava_net", "LINEAR_COLOR"), "Noise": picture(g, noise, "MASKS")}
-    asked |= {"NetCm": g.number(NET_CM), "CrustCm": g.number(SURFACES["crust"])}
-    finish(g, made, code(g, LAVA, asked, THREE, outs("Skin", "Rough", "Open", "Glow")), ("Skin", "Rough", "Open", "Glow"), shine=0.08)
+    asked |= three(g, f"{HERE}/T_Lava_crust_") | {"Drift": picture(g, f"{HERE}/T_Lava_drift", "LINEAR_COLOR"), "Noise": picture(g, noise, "MASKS")}
+    level = number(g, "LavaAt", -65.0)
+    asked |= {"DriftCm": g.number(DRIFT_CM), "CrustCm": g.number(SURFACES["crust"]), "LavaAt": level} | {name: number(g, name, value) for name, value in RUNS.items()}
+    # THE GAME PUTS ITS OWN PICTURE HERE. Until then nothing runs.
+    asked["Runs"] = g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Runs", texture=there(f"{HERE}/T_Lava_fields"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    # ITS SURFACE GOES WHERE ITS LEVEL IS: one number moves it, its shores and what glows beside it.
+    lifts = code(g, "return float3(0, 0, LavaAt - BuiltAt);", {"LavaAt": level, "BuiltAt": number(g, "BuiltAt", -65.0)}, THREE, ())
+    g.out(lifts, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    finish(g, made, code(g, LAVA.replace("FASTEST", f"{FASTEST:.1f}"), asked, THREE, outs("Skin", "Rough", "Shut", "Glow")), ("Skin", "Rough", "Shut", "Glow"), shine=0.08)
 
     made, g = begun("Broken", True)
     place = g.node(unreal.MaterialExpressionTextureCoordinate)
     tiles = number(g, "Tiles", 1.0)
     asked = {"UV": place, "Tiles": tiles, "Tone": g.node(unreal.MaterialExpressionVertexColor), "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Where": g.node(unreal.MaterialExpressionWorldPosition),
-             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -150.0), "Fronts": number(g, "Fronts", 1.0), "Fill": number(g, "Fill", 0.0), "Fire": number(g, "Fire", FIRE),
+             "Time": g.node(unreal.MaterialExpressionTime), "Bright": number(g, "Bright", 0.5), "Shines": number(g, "Glow", 0.0), "LavaAt": number(g, "LavaAt", -65.0), "Fronts": number(g, "Fronts", 1.0), "Fill": number(g, "Fill", 0.0), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS")}
     asked |= three(g, PLAIN, ("Colour", None, "Mask"))
     seen = code(g, BROKEN, asked, THREE, outs("Rough", "Open", "Glow"))
@@ -289,10 +329,12 @@ def models(folder: pathlib.Path) -> None:
 
 def build() -> None:
     if os.environ.get("CATACLYSM_LAVA_ONLY") == "materials":
+        if os.environ.get("CATACLYSM_LAVA_ISLANDS"):
+            pictures(pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"]), ("drift",))
         materials()
     else:
         folder = pathlib.Path(os.environ.get("CATACLYSM_LAVA_ISLANDS") or fx.stop("CATACLYSM_LAVA_ISLANDS does not name the folder of the pictures and models"))
-        wanted = [f"lava_{surface}_{kind}.png" for surface in SURFACES for kind in KINDS] + ["lava_net.png", "lava_fields.png"] + [f"{name}.fbx" for name in MODELS + THINGS]
+        wanted = [f"lava_{surface}_{kind}.png" for surface in SURFACES for kind in KINDS] + ["lava_drift.png", "lava_fields.png"] + [f"{name}.fbx" for name in MODELS + THINGS]
         missing = [name for name in wanted if not (folder / name).is_file()]
         if missing:
             fx.stop(f"not in {folder}: {', '.join(missing)}")

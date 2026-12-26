@@ -10,13 +10,16 @@
 #include "Camera/CameraComponent.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFieldPlan.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmIslandPlan.h"
+#include "Dungeon/CataclysmIslandTerrain.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Dungeon/CataclysmTownPlan.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -27,6 +30,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/App.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
@@ -54,7 +58,11 @@ namespace CataclysmOpenGroundShots
 	/** `statue` goes to the last floor of the dungeon, so it comes after every view of the first. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
-	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("statue")};
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("high"), TEXT("river"), TEXT("statue")};
+	/** `river` is six seconds of the game, a picture for every second frame, the camera still. `high` is `middle` seen from 12 m. */
+	constexpr int32 GameFramesASecond = 60;
+	constexpr int32 RiverFrames = 6 * GameFramesASecond;
+	constexpr double HighCm = 1200.0;
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
 	constexpr double NearAPitCm = 1200.0;
 	/** A creature this near the player would stand in or over them. */
@@ -225,6 +233,38 @@ namespace CataclysmOpenGroundShots
 		return NearestGroundTo(Plan, Wanted);
 	}
 
+	/** The walkable cell that has the most of a running river before the camera. */
+	FIntPoint AtTheBroadestRiver(const FCataclysmFloorPlan& Plan)
+	{
+		const FCataclysmIslandTerrain Land = FCataclysmIslandTerrain::Of(Plan, ACataclysmIslandGround::LavaBelowCm);
+		FIntPoint Best = Plan.Entrance;
+		float Most = 0.0f;
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint Cell = Plan.CellAt(Index);
+			if (!Plan.IsFloor(Cell))
+			{
+				continue;
+			}
+			const FVector Middle = ACataclysmOpenGround::FromTheMiddle(Plan, Cell.X + 0.5, Cell.Y + 0.5);
+			float Runs = 0.0f;
+			for (int32 Y = -12; Y <= 12; ++Y)
+			{
+				for (int32 X = -4; X <= 10; ++X)
+				{
+					const FIntPoint At = Land.NearestTo(FVector2D(Middle) + FVector2D(X, Y) * FCataclysmIslandTerrain::StepCm);
+					Runs += Land.Run[Land.IndexOf(At.X, At.Y)].Size();
+				}
+			}
+			if (Runs > Most)
+			{
+				Most = Runs;
+				Best = Cell;
+			}
+		}
+		return Best;
+	}
+
 	/** The walkable cell of the islands that shows the view best: on a road, at a short cut's shore, before the furnace,
 	 *  where the player's own road ends, or in the middle of the largest island. */
 	FIntPoint IslandCellFor(const FCataclysmFloorPlan& Plan, int32 View)
@@ -263,7 +303,11 @@ namespace CataclysmOpenGroundShots
 				}
 			}
 		}
-		else if (View == 4)
+		else if (View == 7)
+		{
+			Wanted = AtTheBroadestRiver(Plan);
+		}
+		else if (View == 4 || View == 6)
 		{
 			TArray<FIntVector> Of;
 			Of.Init(FIntVector::ZeroValue, Islands.Islands.Num());
@@ -282,7 +326,7 @@ namespace CataclysmOpenGroundShots
 			}
 			Wanted = FIntPoint(Largest.X / Largest.Z, Largest.Y / Largest.Z);
 		}
-		else if (View == 6)
+		else if (View == 8)
 		{
 			const FIntPoint Shore = FCataclysmIslandMaker::StatueShoreOf(Plan);
 			UE_CLOG(Shore.X < 0, LogCataclysm, Warning, TEXT("OPEN GROUND SHOTS: this floor has no room for the statue"));
@@ -434,6 +478,17 @@ namespace CataclysmOpenGroundShots
 				StandTwoInTheShade(World, Floor);
 				LookAtTheFurnace(World, Floor, Controller);
 			}
+			if (View == TEXT("high") && Controller.PlayerCameraManager)
+			{
+				// THE GAME'S OWN ANGLE from farther back.
+				const FRotator Down = Controller.PlayerCameraManager->GetCameraRotation();
+				if (ACameraActor* const Camera = World->SpawnActor<ACameraActor>(Pawn->GetActorLocation() - Down.Vector() * HighCm, Down))
+				{
+					Camera->GetCameraComponent()->SetFieldOfView(Controller.PlayerCameraManager->GetFOVAngle());
+					Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+					Controller.SetViewTarget(Camera);
+				}
+			}
 			UE_LOG(LogCataclysm, Display, TEXT("OPEN GROUND SHOTS: %s, seed %s, cell %d %d"), Run.ViewName(), *Run.Seed, Cell.X, Cell.Y);
 			return;
 		}
@@ -456,12 +511,23 @@ namespace CataclysmOpenGroundShots
 			   *(Run.HasIslands() ? FString(TEXT(", ")) + CataclysmIslandOutlineName(Plan.Islands.Outline) : FString()));
 	}
 
+	/** Kinds that wear a bought body, which this checkout does not have: they would stand in the picture as plain blocks. */
+	bool HasNoBodyOfItsOwn(const ACataclysmEnemyCharacter& Enemy)
+	{
+		const FString Named = Enemy.GetClass()->GetName();
+		return Named.Contains(TEXT("Brute")) || Named.Contains(TEXT("Succubus")) || Named.Contains(TEXT("AbyssalWarden"));
+	}
+
 	/** No interface, and no creature that comes at the player: a town's are taken away, the others lose their brain. */
 	void ClearTheScene(const FRun& Run, UWorld* World)
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
 			if (!Run.IsAField() && !Run.HasIslands())
+			{
+				Enemy->Destroy();
+			}
+			else if (Run.HasIslands() && HasNoBodyOfItsOwn(**Enemy))
 			{
 				Enemy->Destroy();
 			}
@@ -519,7 +585,24 @@ namespace CataclysmOpenGroundShots
 			FScreenshotRequest::RequestScreenshot(Run.Folder / Run.ViewName() + TEXT(".png"), /*bInShowUI=*/false,
 												  /*bAddFilenameSuffix=*/false);
 		}
-		if (++Run.Frame > FramesBefore + FramesAfter)
+		const bool bRiver = FString(Run.ViewName()) == TEXT("river");
+		if (bRiver)
+		{
+			// THE GAME'S TIME and not the machine's, however long a picture takes to write.
+			FApp::SetFixedDeltaTime(1.0 / GameFramesASecond);
+			FApp::SetUseFixedTimeStep(true);
+			const int32 Since = Run.Frame - FramesBefore - FramesAfter;
+			if (Since >= 0 && Since % 2 == 0)
+			{
+				FScreenshotRequest::RequestScreenshot(Run.Folder / FString::Printf(TEXT("river/%05d.png"), Since / 2), /*bInShowUI=*/false,
+													  /*bAddFilenameSuffix=*/false);
+			}
+		}
+		else
+		{
+			FApp::SetUseFixedTimeStep(false);
+		}
+		if (++Run.Frame > FramesBefore + FramesAfter + (bRiver ? RiverFrames : 0))
 		{
 			Run.Frame = 0;
 			++Run.View;

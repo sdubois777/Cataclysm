@@ -7,7 +7,10 @@
 #include "Dungeon/CataclysmOpenGround.h"
 #include "CataclysmIslandGround.generated.h"
 
+class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
+class UTexture2D;
+struct FCataclysmIslandTerrain;
 
 /** One solid thing of the lava islands. */
 struct FCataclysmIslandSolid : FCataclysmGroundSolid
@@ -80,8 +83,14 @@ class CATACLYSM_API ACataclysmIslandGround : public ACataclysmOpenGround
 	GENERATED_BODY()
 
 public:
-	/** How far below the ground the lava lies. Nobody falls in: bodies stop at its edge. */
-	static constexpr float LavaBelowCm = 150.0f;
+	/** How far below the walked ground the lava lies when a floor is made. Nobody falls in: bodies stop at the ground's edge. */
+	static constexpr float LavaBelowCm = 65.0f;
+
+	/**
+	 * THE LAVA'S LEVEL, one number that may change while the floor is played: its surface, its shores, the burnt ground and the glow beside it follow.
+	 * The rules do not: where one walks and what the lava stops stays as the plan says.
+	 */
+	void SetLavaLevel(float BelowCm);
 
 	/** The forms of a rail: two whole ones, one whose second post is gone, and the last one of a road's side. */
 	static constexpr int32 WholeRails = 2;
@@ -132,6 +141,9 @@ public:
 	 * camera sees nothing hidden more than `StatueHidesCm` behind that middle, not even at the picture's upper edge.
 	 */
 	static constexpr double StatuePastItsShoreCm = 480.0;
+
+	/** So deep it lies in the lava, more than its model does by itself: the lava lies nearer to the ground than when it was made. */
+	static constexpr double StatueSinksCm = 45.0;
 	static constexpr double StatueHidesCm = 340.0;
 
 	/** Half of the lava's rectangle under the statue, along X and along Y: no other broken rock is thrown there. */
@@ -144,7 +156,7 @@ public:
 	/** Where the finished models and materials lie (`tools/generate_lava_islands.py`). */
 	static FString AssetPath(const FString& Name);
 
-	/** The rock along the shores of the floor that stands, one component for each: `FCataclysmIslandShore`. */
+	/** The land that is not walked on, with its banks and dips, in parts: `FCataclysmIslandTerrain`. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TArray<TObjectPtr<UStaticMeshComponent>> Shores;
 
@@ -161,4 +173,19 @@ protected:
 private:
 	/** The broken rock's material, told how high the lava lies: near it the rock is black and glows. */
 	UMaterialInterface* BrokenRock(float Bright, float Tiles, float Glow);
+
+	/** A material of that name of its own, which is told where the lava's surface lies. */
+	UMaterialInterface* AtTheLava(const TCHAR* Name);
+
+	/** What is told the lava's level. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Levelled;
+
+	/** Which way the lava runs, for its material. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Runs;
+
+	/** The land of the floor that is being made, and what lies in its lava. Kept from `Place` to `RaiseMore` only. */
+	mutable TSharedPtr<FCataclysmIslandTerrain> Land;
+	mutable TArray<FVector3f> InTheLava;
 };

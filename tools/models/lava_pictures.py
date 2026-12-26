@@ -1,12 +1,13 @@
 """The ground, the lava and the iron of Demonic's lava islands, in pictures that repeat without a seam, worked out in numbers, no Blender.
 
-    python tools/models/lava_pictures.py <folder> [rock] [ash] [fields] [crust] [net] [iron] [wood] [size]
+    python tools/models/lava_pictures.py <folder> [rock] [ash] [fields] [crust] [drift] [iron] [wood] [size]
 
     lava_rock_*      16 x 16 m of dark rock, split into plates of one to three metres by open cracks
     lava_ash_*       5 x 5 m of ash and grit, blown into low ripples and trodden
     lava_fields      64 x 64 m: where the ground is brighter or darker (red), lies under ash (green) and is burnt red (blue)
     lava_crust_*     10 x 10 m of cooled skin on the lava, wrinkled into ropes
-    lava_net         44 x 44 m: the seams in which the lava is open (red: a half at a seam's lip, one in its middle), the finer ones (green), and how bright each plate is (blue)
+    lava_drift       24 x 24 m of the plates that drift on the lava: how far a place lies from its plate's edge (red, one at 60 cm), a number for each plate
+                     (green), and how far it lies from the edge of a finer plate (blue, one at 20 cm)
     lava_iron_*      5 x 5 m of forged plate, scratched and rusted, without a joint: the plates themselves are models (`lava_road.py`)
 
     lava_wood_*      2 x 2 m of timber burnt to coal, its grain along the picture's first side
@@ -27,7 +28,7 @@ SIZE = 2048
 #: How many centimetres a picture shows, and how many centimetres lie between its lowest and its highest place.
 LONG = {"rock": 1600.0, "crust": 1000.0, "iron": 500.0, "ash": 500.0, "wood": 200.0}
 HEIGHTS = {"rock": 14.0, "crust": 12.0, "iron": 2.0, "ash": 4.0, "wood": 2.2}
-NET_CM, FIELDS_CM = 4400.0, 6400.0
+DRIFT_CM, FIELDS_CM = 2400.0, 6400.0
 
 
 def rock(size=SIZE):
@@ -98,23 +99,31 @@ def crust(size=SIZE):
     return lift, colour, np.clip(0.62 + 0.22 * fine - 0.10 * step(lift, 3.0, 6.0), 0.3, 1)
 
 
-def net(size=SIZE):
-    """ONE NET of seams between plates of two to six metres, and a second, finer one that shows only in some places."""
-    rng = np.random.default_rng(2701)
+def cracked(x, y, many, rng):
+    """What `pieces` gives, from one point in each square of a grid of `many` by `many`: quick for thousands of points. A number for each piece, and the gap."""
+    points, own = rng.random((many, many, 2)).astype(np.float32), rng.random((many, many)).astype(np.float32)
+    x, y = (x % 1).astype(np.float32) * many, (y % 1).astype(np.float32) * many
+    i, j = np.floor(x).astype(np.int32), np.floor(y).astype(np.int32)
+    first, second, which = np.full(x.shape, 9e9, np.float32), np.full(x.shape, 9e9, np.float32), np.zeros(x.shape, np.float32)
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            p, q = (i + a) % many, (j + b) % many
+            far = np.hypot(i + a + points[p, q, 0] - x, j + b + points[p, q, 1] - y)
+            near = far < first
+            second = np.where(near, first, np.minimum(second, far))
+            first, which = np.where(near, far, first), np.where(near, own[p, q], which)
+    return which, (second - first) / 2 / many
+
+
+def drift(size=SIZE):
+    """THE PLATES THAT DRIFT on the lava, half a metre to three metres wide, and how far each place lies from a plate's edge: the material melts them from there."""
+    rng = np.random.default_rng(2751)
     u, v = grid(size)
-    x = u + (170 * noise(u, v, 11, 11, 2711) + 34 * noise(u, v, 47, 47, 2712) + 9 * noise(u, v, 150, 150, 2713)) / NET_CM
-    y = v + (170 * noise(u, v, 11, 11, 2714) + 34 * noise(u, v, 47, 47, 2715) + 9 * noise(u, v, 150, 150, 2716)) / NET_CM
-    which, gap = pieces(x, y, spread(rng, 95, 1))
-    _, finer = pieces(x, y, spread(rng, 620, 1))
-    gap, finer = gap * NET_CM, finer * NET_CM
-    # A SEAM is a hand wide in most places, two feet where the lava moves, and has closed in others.
-    move = rough_noise(u, v, 8, 2721, 3)
-    half = 2.0 + 15.0 * step(move, -0.10, 0.55) + 4.0 * noise(u, v, 70, 70, 2722)
-    half = half * step(rough_noise(u, v, 6, 2723, 2), -0.55, -0.15)
-    thin = 5.5 * step(rough_noise(u, v, 9, 2724, 3), 0.02, 0.45)
-    heat = np.clip(0.5 + 0.5 * (half - gap) / np.maximum(half, 4.0), 0, 1) * step(half, 0.2, 2.0)
-    small = np.clip(0.5 + 0.5 * (thin - finer) / np.maximum(thin, 3.0), 0, 1) * step(thin, 0.2, 2.0)
-    return np.stack((heat, small, rng.uniform(0.15, 1, 95)[which]), -1)
+    x = u + (60 * noise(u, v, 13, 13, 2761) + 22 * noise(u, v, 47, 47, 2762) + 7 * noise(u, v, 150, 150, 2763)) / DRIFT_CM
+    y = v + (60 * noise(u, v, 13, 13, 2764) + 22 * noise(u, v, 47, 47, 2765) + 7 * noise(u, v, 150, 150, 2766)) / DRIFT_CM
+    which, gap = cracked(x, y, 18, rng)
+    _, finer = cracked(x, y, 50, rng)
+    return np.stack((np.clip(gap * DRIFT_CM / 60, 0, 1), which, np.clip(finer * DRIFT_CM / 20, 0, 1)), -1)
 
 
 def iron(size=SIZE):
@@ -199,11 +208,11 @@ def main():
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     size = next((int(k) for k in rest if k.isdigit()), SIZE)
-    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "net", "fields"]
+    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "drift", "fields"]
     if "fields" in kinds:
         save(folder / "lava_fields.png", fields())
-    if "net" in kinds:
-        save(folder / "lava_net.png", net(size))
+    if "drift" in kinds:
+        save(folder / "lava_drift.png", drift(size))
     for kind in [k for k in kinds if k in LONG]:
         for name, picture in zip(("colour", "normal", "rough_shade_height"), pictures(kind, size // 2 if kind in ("iron", "ash", "wood") else size), strict=True):
             save(folder / f"lava_{kind}_{name}.png", picture)
