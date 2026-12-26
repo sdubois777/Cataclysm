@@ -2259,6 +2259,9 @@ public:
 	/** The marker drawing the lance where it stands, while it stands. Read by tests. */
 	TWeakObjectPtr<class ACataclysmRecallMarker> DrawnLance;
 
+	/** What is seen where it stands, for a skill with a look of its own for that. */
+	TArray<TWeakObjectPtr<UObject>> StandingLanceLooks;
+
 	/** Leave the lance standing where `Shot` stopped, and wait. */
 	void LeaveTheLanceAt(ACataclysmProjectile* Shot);
 
@@ -4664,6 +4667,9 @@ public:
 
 	/** The handles of the lines the short grip laid on its holder, the reach and the speed. Read by tests. */
 	TArray<int32> ShortGripLines;
+
+	/** And what is seen of it. */
+	TArray<TWeakObjectPtr<UObject>> ShortGripLooks;
 
 	/** Take the short grip off its holder now, its seconds run or not. A death calls it, as it clears every other
 	 *  temporary figure (`UCataclysmAbilitySystemComponent::ClearWhatDeathEnds`). Nothing when none is on. */

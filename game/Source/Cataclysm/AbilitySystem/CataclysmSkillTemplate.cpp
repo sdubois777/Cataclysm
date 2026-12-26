@@ -6759,6 +6759,10 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	{
 		UCataclysmCoffinNails::DriveInto(Target, Firer, Params.CritChanceAgainst, Params.CritChanceAgainstMax,
 										 Params.EffectDuration);
+		if (IsValid(Target))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Nailed, Target->GetActorLocation(), CastOrigin(), Target);
+		}
 	}
 	return bPinned;
 }

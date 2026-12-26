@@ -94,6 +94,17 @@ enum class ECataclysmDeathSign : uint8
 	Rag,
 	/** Juice of nightshade in ragged tongues on the floor. It dries black. */
 	Spill,
+	// THE SPEAR'S AND THE CROSSBOW'S, placed by `FCataclysmDeathFar`.
+	/** A spearhead on old vertebrae, which push it forward one after another. */
+	Reach,
+	/** A curved blade of old bone, longer than a man. */
+	Reaper,
+	/** A long iron nail that stays in a body; two broken coffin boards it pins; and the black iron bolt of the crossbow. */
+	Nail,
+	/** A burnt down pale grave candle. Three, of different heights. */
+	Candle,
+	/** Dirty frost on the floor in crooked streaks: from a point outward, or one jagged seam. */
+	Frost,
 	Count
 };
 
