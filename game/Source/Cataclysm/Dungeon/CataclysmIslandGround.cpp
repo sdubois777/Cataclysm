@@ -5,6 +5,7 @@
 #include "Cataclysm.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmIslandAir.h"
 #include "Dungeon/CataclysmIslandTerrain.h"
 #include "Engine/Texture2D.h"
 #include "Engine/StaticMesh.h"
@@ -33,10 +34,11 @@ namespace CataclysmIslandGround
 	/** The old stone road is left only so near where the player comes in. Elsewhere the lava has covered it. */
 	constexpr double OldRoadCm = 1500.0;
 
-	/** The broken lava's models: a short and a long one for what is solid, two for the land, and a hill. */
+	/** The broken lava's models: a short and a long one for what is solid, two for the land, a hill, and two loose groups of single blocks. */
 	constexpr int32 LandHeap = 2;
 	constexpr int32 HillHeap = 4;
-	constexpr int32 HeapForms = 5;
+	constexpr int32 LooseHeap = 5;
+	constexpr int32 HeapForms = 7;
 
 	/** WHICH WAY A SIDE'S PIECE IS TURNED: its models have their outer side at -Y, and then run on toward +X. */
 	double TurnedOut(const FIntPoint& Out)
@@ -221,6 +223,24 @@ void ACataclysmIslandGround::SetLavaLevel(float BelowCm)
 	}
 }
 
+void ACataclysmIslandGround::ShowAir(bool bShown)
+{
+	for (UStaticMeshComponent* Part : Air)
+	{
+		if (Part)
+		{
+			Part->SetVisibility(bShown);
+		}
+	}
+	for (UMaterialInstanceDynamic* Look : Levelled)
+	{
+		if (Look)
+		{
+			Look->SetScalarParameterValue(TEXT("Haze"), bShown ? 1.0f : 0.0f);
+		}
+	}
+}
+
 UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 {
 	const auto Look = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *AssetPath(Name)); };
@@ -246,14 +266,18 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 {
 	const double Began = FPlatformTime::Seconds();
-	for (UStaticMeshComponent* Shore : Shores)
+	for (const TArray<TObjectPtr<UStaticMeshComponent>>* Last : {&Shores, &Air})
 	{
-		if (Shore)
+		for (UStaticMeshComponent* Part : *Last)
 		{
-			Shore->DestroyComponent();
+			if (Part)
+			{
+				Part->DestroyComponent();
+			}
 		}
 	}
 	Shores.Reset();
+	Air.Reset();
 	const TSharedPtr<FCataclysmIslandTerrain> Made = Land.IsValid() ? Land : MakeShared<FCataclysmIslandTerrain>(FCataclysmIslandTerrain::Of(Plan, LavaBelowCm));
 	Land.Reset();
 	// ROUND EVERY STONE AND EVERY PILE that is wide enough to be seen to turn it.
@@ -265,6 +289,10 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 	const FVector From = GetActorLocation();
 	// MADE BEFORE THE PICTURES ARE HANDED OUT, or the land would not know where the lava and the walked ground are.
 	UMaterialInterface* const LandLook = AtTheLava(TEXT("M_Lava_Ground"));
+	for (UStaticMeshComponent* Part : FCataclysmIslandAir().Raise(*this, *Made, Levelled))
+	{
+		Air.Add(Part);
+	}
 	for (UMaterialInstanceDynamic* Look : Levelled)
 	{
 		if (Look && Runs && Lands)
@@ -280,6 +308,8 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 			Look->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(From.Z));
 		}
 	}
+	SetLavaLevel(LavaBelowCm);
+	ShowAir(FCataclysmIslandAir::IsShown());
 	TArray<UStaticMesh*> Models;
 	Made->MakeModels(this, Plan, LandLook, Models);
 	for (UStaticMesh* Model : Models)
@@ -702,6 +732,25 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 			Hills += bHill ? 1 : 0;
 		}
 	}
+	// SINGLE BLOCKS lie in loose groups on the small rubble between the heaps, or that would be one even carpet.
+	constexpr int32 LooseTries = 4000;
+	constexpr float LooseReachM = 1.3f;
+	int32 Loose = 0;
+	for (int32 Try = 0; Try < LooseTries; ++Try)
+	{
+		int32 X, Y;
+		const int32 Index = Somewhere(X, Y);
+		const FVector2D At = Land->PlaceOf(X, Y);
+		const float Out = Land->FromGround[Index];
+		const auto IsInTheWay = [&](const FVector3f& Each) { return FVector2D::Distance(FVector2D(Each.X, Each.Y), At) < 100.0 * (0.8 * Each.Z + LooseReachM); };
+		if (Out < LooseReachM + 0.5f || Out > HeapsWithinM || Land->FromLava[Index] < LooseReachM + 0.6f || FMath::PerlinNoise2D(At / 650.0) < -0.12f || Lying.ContainsByPredicate(IsInTheWay))
+		{
+			continue;
+		}
+		Lying.Add(FVector3f(FVector2f(At), LooseReachM));
+		Places.PutForm(static_cast<int32>(EPiece::Heap), LooseHeap + Stream.RandRange(0, 1), FVector(At, Land->Height[Index]), AsItIs * Stream.FRandRange(0.85f, 1.15f), FPlaces::Yaw(Stream.FRandRange(0.0f, 360.0f)));
+		++Loose;
+	}
 	// BLACK CRUMBS on the ash, close to the lava only, in some places many and in others none.
 	constexpr int32 CrumbTries = 15000;
 	int32 Crumbs = 0;
@@ -718,7 +767,7 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 		Put(EPiece::Clod, At, FVector(Wide, Wide, 0.8f * Wide), Stream.FRandRange(0.0f, 360.0f));
 		++Crumbs;
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("%s: %d heaps of broken lava on the land, %d of them hills, and %d crumbs"), PlaceName(), Heaps, Hills, Crumbs);
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %d heaps of broken lava on the land, %d of them hills, %d loose groups of blocks and %d crumbs"), PlaceName(), Heaps, Hills, Loose, Crumbs);
 	// FARTHER OFF stand crags, dead trees and burnt walls, where nobody gets and where they hide nothing.
 	constexpr int32 FarTries = 900;
 	constexpr float FarFromGroundM = 14.0f;

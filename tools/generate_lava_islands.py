@@ -7,6 +7,7 @@
 
 `CATACLYSM_LAVA_ISLANDS` names the folder that the first two filled. Everything is made again from scratch into `/Game/Models/LavaIslands`, which the
 packaged game takes in; `ACataclysmIslandGround` wears it. Broken faces wear the pictures of the dungeons' plain stone (`generate_dungeon_stone.py`).
+`CATACLYSM_LAVA_ONLY=loose` makes the materials and the two loose groups of blocks.
 `CATACLYSM_LAVA_ONLY=materials` makes the materials alone, from the pictures already in the game; with the folder named, the lava's pictures too.
 `CATACLYSM_LAVA_ONLY=ground` makes the ground's pictures, all materials and the heaps of broken lava.
 
@@ -38,7 +39,7 @@ FASTEST = 80.0
 MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("cobble_stray", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
 THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
-          "crag_1", "crag_2", "crag_3", *(f"heap_{k}" for k in range(1, 6)), "statue")
+          "crag_1", "crag_2", "crag_3", *(f"heap_{k}" for k in range(1, 8)), "statue")
 #: What each look wears. The three stones are the broken rock's material, each with a brightness of its own and without a glow. THE SECOND
 #: NUMBER lifts its upright faces, which no sun reaches: what stands in shade is to be seen, at 45 of 255 or more.
 LOOKS = {"iron": "M_Lava_Iron", "wood": "M_Lava_Wood", "fire": "M_Lava_Coal", "stone": "MI_Lava_Stone", "wall": "MI_Lava_Wall", "rock": "MI_Lava_Rock", "clinker": "M_Lava_Rubble", "statue": "MI_Lava_Statue"}
@@ -52,7 +53,7 @@ WOOD_BRIGHT = 0.35
 GROUND_BRIGHT, IRON_BRIGHT, CRUST_BRIGHT = 1.0, 0.29, 0.21
 #: How much light each part of the ground gives back. The sun is warm, so all of it is a little blue. Measured in the game against the photographs: rock 62 to 80 of
 #: 255, ash 82 to 100, broken lava 30 to 45.
-GROUND_PARTS = {"ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
+GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": "0.0600", "BANK": "0.0120", "CLINKER": "0.0480", "COOL": "float3(0.97, 1.0, 1.09)", "DARK": "float3(1.04, 0.98, 1.03)", "RED": "float3(1.22, 0.93, 0.86)",
                 #: How much ash lies: a third of the walked ground. And which of a picture's smaller copies stands for 40 cm of ground.
                 "LEVEL": "-0.09", "SOFT": "5.5"}
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
@@ -134,9 +135,12 @@ Rough = lerp(0.66, 0.95, Ash);
 Open = 0.5 + 0.5 * lerp(lerp(lerp(Told.b, 1, Ash), Bank.b, New), Block.b, Wild);
 Shine = 0.12 * (1 - Ash) * (1 - Crack) * (1 - 0.6 * Wild);
 Glow = float3(0.30, 0.014, 0.003) * Hot * (1 - max(New, Wild));
-Glow += float3(0.16, 0.0075, 0.0015) * Wild * smoothstep(0.20, 0.02, Block.b) * smoothstep(260, 120, Away.x) * smoothstep(0.55, 0.80, Middle);
+Glow += float3(0.075, 0.0035, 0.0007) * Wild * smoothstep(0.20, 0.02, Block.b) * smoothstep(220, 110, Away.x) * smoothstep(0.55, 0.80, Middle) * smoothstep(120, 260, Away.y);
 Glow *= Fire;
-return Seen * Bright * lerp(lerp(COOL, DARK, Wild), RED, Rust) * (0.22 + 0.78 * smoothstep(0, 24, Above));
+// HAZE where nobody walks: what is far from walked ground loses up to a third of its contrast.
+float Hazy = 0.33 * Haze * smoothstep(350, 950, Away.y);
+Glow += HAZE * Hazy;
+return (1 - Hazy) * Seen * Bright * lerp(lerp(COOL, DARK, Wild), RED, Rust) * (0.22 + 0.78 * smoothstep(0, 24, Above));
 """
 
 #: THE LAVA LIES IN DIPS AND RUNS LIKE WATER. `Runs` is a picture of the whole floor that the game makes with its land (`FCataclysmIslandTerrain`): which way
@@ -228,8 +232,10 @@ float Lump = lerp(min(Tone.r, 0.65), min(Block.g, 0.65), Small), Light = lerp(To
 Rough = 0.72;
 Open = 0.35 + 0.65 * Light;
 float Near = saturate(1 - (Where.z - LavaAt) / 60), Moves = Noise.Sample(NoiseSampler, Where.xy / 420).r;
-Glow = float3(0.16, 0.0075, 0.0015) * Near * Near * smoothstep(0.45, 0.1, lerp(Tone.g, Block.b, Small)) * smoothstep(0.55, 0.80, Moves) * Fire;
-return CLINKER * (0.25 + 1.3 * Lump) * Light * Bright * lerp(DARK, RED, Red);
+Glow = float3(0.080, 0.0038, 0.0008) * Near * Near * smoothstep(0.45, 0.1, lerp(Tone.g, Block.b, Small)) * smoothstep(0.55, 0.80, Moves) * Fire;
+float Hazy = 0.33 * Haze * smoothstep(350, 950, Lands.SampleLevel(LandsSampler, (Where.xy - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000);
+Glow += HAZE * Hazy;
+return (1 - Hazy) * CLINKER * (0.25 + 1.3 * Lump) * Light * Bright * lerp(DARK, RED, Red);
 """
 
 BROKEN = """
@@ -283,6 +289,79 @@ float2 Off = (In - 0.25 - 0.5 * Luck.xy - float2(0.10 * sin(Time * 1.7 + Luck.x 
 float Spark = step(0.90, Luck.z) * saturate(1.6 - length(Off * float2(1, 0.45))) * smoothstep(0.02, 0.12, UV.x) * smoothstep(0.95, 0.40, UV.x) * (0.5 + 0.5 * sin(Time * 7 + Luck.y * 50));
 Cover = saturate(Thick * Most + Spark);
 return lerp(float3(0.040, 0.034, 0.031) + float3(0.050, 0.0070, 0.0006) * smoothstep(0.55, 0, UV.x), float3(1.0, 0.20, 0.015) * Fire, saturate(Spark * 2));
+"""
+
+
+#: THE AIR (`FCataclysmIslandAir` in the game says how much of everything there is). Each model is loose squares: UV is the corner, UV1 and UV2 are four numbers of
+#: luck. ONE WIND: it blows across the picture and swings by twenty degrees to each side within a minute. `Start` is where a square was built.
+WIND = """
+float2 Blown = Wind * float2(3.3 * sin(Time * 0.105), Time), Blows = Wind * float2(0.35 * cos(Time * 0.105), 1);
+float3 Start = Where - float3((UV - 0.5) * 2, 0);
+"""
+#: A square that faces the camera with half sides `Half`, turned by `Turn` in the picture.
+FACES = """
+float3 To = normalize(Eye - At), Right = normalize(cross(float3(0, 0, 1), To)), Up = cross(To, Right);
+float2 Corner = (UV - 0.5) * 2 * Half;
+Corner = float2(Corner.x * cos(Turn) - Corner.y * sin(Turn), Corner.x * sin(Turn) + Corner.y * cos(Turn));
+return At + Right * Corner.x + Up * Corner.y - Where;
+"""
+#: FALLING ASH. A flake stays where it is in the world while the player runs: a box round what the camera sees takes it in at the other side when it leaves. AT THE BOX'S SIDES
+#: and in the last 20 cm over the ground it is too small to be seen, so none is born or dies in the picture.
+FLAKES_GO = WIND + """
+float3 Box = float3(BoxX, BoxY, BoxZ);
+float Turns = Time * lerp(0.5, 1.5, Luck.z);
+float2 Sways = 9 * float2(sin(Turns * 1.3 + Luck.x * 40), cos(Turns + Luck.y * 40));
+float3 Flown = float3(Start.xy + Blown + Sways, Start.z - FloorAt - Falls * lerp(0.67, 1.33, Luck.x) * Time);
+float3 Low = float3(Eye.xy + float2(0.577 * (Eye.z - FloorAt), 0) - Box.xy / 2, 0);
+float3 In = frac((Flown - Low) / Box) * Box, Off = min(In, Box - In);
+float3 At = Low + In + float3(0, 0, FloorAt);
+float Far = distance(Eye, At);
+float Wide = max(lerp(Small, Large, Luck.y * Luck.y) * (Luck.w > 0.96 ? 1.5 : 1), Far * 0.0013);
+Wide *= saturate(Off.x / 90) * saturate(Off.y / 90) * saturate(In.z / 20) * saturate((Box.z - In.z) / 60) * saturate(Far / 60 - 1.5);
+float2 Half = 0.5 * Wide * float2(1, lerp(0.4, 1, abs(cos(Turns * 1.7 + Luck.w * 9))));
+float Turn = Turns + Luck.w * 6.28;
+""" + FACES
+#: Torn at its edge, each otherwise; a small one is two or three points wide and only a grey speck.
+FLAKES_SEEN = """
+float2 Out = UV * 2 - 1;
+float Torn = Noise.Sample(NoiseSampler, UV * 0.22 + floor(Luck.xy * 7) * 0.143).r - 0.62;
+Cover = 0.92 * smoothstep(0, 0.18, 0.86 - length(Out * float2(1, 1.25)) - 1.5 * Torn);
+return float3(1.0, 0.97, 0.94) * Bright * lerp(0.62, 1.12, Luck.w);
+"""
+#: SMOKE: a piece rises off the lava, drifts with the wind, grows, tears apart and is gone after four to six seconds; then it begins again.
+AGE = "float Life = lerp(4, 6, Luck.y), Age = frac(Time / Life + Luck.x), Round = floor(Time / Life + Luck.x);\n"
+SMOKE_GO = WIND + AGE + """
+float3 At = Start + float3(Blows * Age * Life * 0.8, 25 + Rises * pow(Age, 0.8));
+At.xy += 90 * (frac(sin(Round * float2(12.99, 78.23) + Luck.xw * 50) * 43758.5) - 0.5);
+float2 Half = 0.5 * Size * lerp(0.45, 1.15, Age) * lerp(0.8, 1.15, Luck.w);
+float Turn = Luck.w * 6.28 + 0.5 * (Luck.x - 0.5) * Age;
+""" + FACES
+#: OVER WALKED GROUND it is thinner: what counts is what lies behind each point of it, as the camera looks. A little red from below only in its first half metre.
+SMOKE_SEEN = AGE + """
+float Out = length(UV * 2 - 1);
+float One = Noise.Sample(NoiseSampler, UV * 0.33 + Luck.xy * 7 + Round * 0.37 + Time * 0.010).r - 0.62;
+float Two = Noise.Sample(NoiseSampler, UV * 0.85 + One * 0.5 + Luck.zw * 5 - Time * 0.025).r - 0.62;
+float Thick = smoothstep(0, 0.75, 0.95 - Out + 1.5 * One + 0.9 * Two - 0.35 * Age) * smoothstep(1, 0.75, Out);
+float2 Behind = Eye.xy + (Where.xy - Eye.xy) * (Eye.z - FloorAt) / max(Eye.z - Where.z, 50);
+float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000;
+Cover = Most * Luck.z * Thick * smoothstep(0, 0.18, Age) * smoothstep(1, 0.5, Age) * lerp(0.4, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
+return Bright * float3(1.04, 1.0, 0.97) + float3(0.080, 0.010, 0.001) * smoothstep(70, 10, Where.z - LavaAt);
+"""
+#: SPARKS over open lava: they fly up, slow down and go out within a second and a half.
+SPARK = """
+float Every = lerp(1.7, 3.4, Luck.y), Lives = lerp(0.7, 1.5, Luck.z), Since = frac(Time / Every + Luck.x) * Every, Round = floor(Time / Every + Luck.x);
+float Age = saturate(Since / Lives);
+"""
+SPARKS_GO = WIND + SPARK + """
+float2 Else = frac(sin(Round * float2(12.99, 78.23) + Luck.xw * 50) * 43758.5);
+float3 At = Start + float3((Else - 0.5) * 90 + Blows * Since * 0.7 + 7 * sin(Since * 7 + Luck.w * 40), 4 + Rises * lerp(0.6, 1.25, Else.x) * Age * (1.5 - 0.5 * Age));
+float Wide = max(Size * lerp(0.7, 1.35, Luck.w), distance(Eye, At) * 0.0014) * step(Since, Lives);
+float2 Half = 0.5 * Wide * float2(1, 1.7);
+float Turn = 0.5 * sin(Since * 7 + Luck.w * 40);
+""" + FACES
+SPARKS_SEEN = SPARK + """
+Cover = smoothstep(1, 0.45, length(UV * 2 - 1)) * smoothstep(1, 0.8, Age);
+return Bright * lerp(float3(1.0, 0.27, 0.030), float3(0.30, 0.020, 0.002), Age);
 """
 
 
@@ -366,6 +445,7 @@ def materials() -> None:
     asked |= {name: number(g, name, value) for name, value in RUNS.items() if name != "FloorAt"}
     asked |= {"Slabs": picture(g, f"{HERE}/T_Lava_slabs", "LINEAR_COLOR"), "Facing": picture(g, f"{HERE}/T_Lava_slabs_normal", "NORMAL")}
     asked |= {"N": g.node(unreal.MaterialExpressionVertexNormalWS), "LavaAt": number(g, "LavaAt", -65.0), "Fire": number(g, "Fire", FIRE), "Noise": picture(g, noise, "MASKS")}
+    asked["Haze"] = number(g, "Haze", 1.0)
     ground = GROUND
     for part, much in GROUND_PARTS.items():
         ground = re.sub(rf"\b{part}\b", much, ground)
@@ -403,6 +483,8 @@ def materials() -> None:
     place, tone = g.node(unreal.MaterialExpressionTextureCoordinate), g.node(unreal.MaterialExpressionVertexColor)
     asked = {"UV": place, "Tone": tone, "Where": g.node(unreal.MaterialExpressionWorldPosition), "Bright": number(g, "Bright", 1.0), "LavaAt": number(g, "LavaAt", -65.0), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS"), "Rubble": picture(g, f"{HERE}/T_Lava_clinker", "LINEAR_COLOR"), "Pits": picture(g, f"{HERE}/T_Lava_pitted", "LINEAR_COLOR")}
+    asked["Lands"] = g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Lands", texture=there(f"{HERE}/T_Lava_fields"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    asked |= {name: number(g, name, value) for name, value in RUNS.items() if name != "FloorAt"} | {"Haze": number(g, "Haze", 1.0)}
     lumps = RUBBLE
     for part, much in GROUND_PARTS.items():
         lumps = re.sub(rf"\b{part}\b", much, lumps)
@@ -435,6 +517,8 @@ def materials() -> None:
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
 
+    air(noise)
+
     for name, (bright, fronts) in (STONES | IN_THE_LAVA).items():
         replace(f"{HERE}/{name}")
         one = fx.create(name, HERE, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
@@ -444,6 +528,32 @@ def materials() -> None:
             if abs(fx.LIBRARY.get_material_instance_scalar_parameter_value(one, key) - value) > 1e-4:
                 fx.stop(f"{name}: {key} did not take {value}")
         fx.save(one)
+
+
+def air(noise: str) -> None:
+    """Three materials without light of their own, each of which moves the squares of its model."""
+    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.0, "Large": 4.0, "Falls": 45.0, "Bright": 0.17}),
+                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.24, "Bright": 0.06}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 1.5, "Rises": 160.0, "Bright": 1.2})):
+        made, g = begun(name, True)
+        for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "two_sided": True}.items():
+            fx.set_and_check(made, key, value)
+        one, two = (g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=k) for k in (1, 2))
+        both = g.node(unreal.MaterialExpressionAppendVector)
+        g.wire(one, both, "A")
+        g.wire(two, both, "B")
+        asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Luck": both, "Where": g.node(unreal.MaterialExpressionWorldPosition), "Eye": g.node(unreal.MaterialExpressionCameraPositionWS),
+                 "Time": g.node(unreal.MaterialExpressionTime), "Wind": number(g, "Wind", 60.0), "LavaAt": number(g, "LavaAt", -65.0)}
+        asked |= {key: number(g, key, value) for key, value in (RUNS | numbers).items()}
+        g.out(code(g, go, asked, THREE), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+        asked["Noise"] = picture(g, noise, "MASKS")
+        if name == "AirSmoke":
+            asked["Lands"] = g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Lands", texture=there(f"{HERE}/T_Lava_fields"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+            asked |= {"Behinds": g.node(unreal.MaterialExpressionSceneDepth), "Before": g.node(unreal.MaterialExpressionPixelDepth)}
+        seen = code(g, look, asked, THREE, (("Cover", ONE),))
+        g.out((seen, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        g.out((seen, "Cover"), unreal.MaterialProperty.MP_OPACITY)
+        fx.LIBRARY.recompile_material(made)
+        fx.save(made)
 
 
 def models(folder: pathlib.Path, only: tuple = ()) -> None:
@@ -471,6 +581,9 @@ def build() -> None:
         if os.environ.get("CATACLYSM_LAVA_ISLANDS"):
             pictures(pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"]), ("slabs", "slabs_normal", "skin", "skin_normal", "melt"))
         materials()
+    elif os.environ.get("CATACLYSM_LAVA_ONLY") == "loose":
+        materials()
+        models(pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"]), ("heap_6", "heap_7"))
     elif os.environ.get("CATACLYSM_LAVA_ONLY") == "ground":
         folder = pathlib.Path(os.environ["CATACLYSM_LAVA_ISLANDS"])
         pictures(folder, ("ropes", "ropes_normal", *GROUND_NEW))

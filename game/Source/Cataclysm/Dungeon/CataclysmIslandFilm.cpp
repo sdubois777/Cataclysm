@@ -24,6 +24,7 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmIslandPlan.h"
+#include "Dungeon/CataclysmIslandTerrain.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Engine/Engine.h"
@@ -50,6 +51,8 @@
  * `Cataclysm.IslandFilm <folder> <floor seed> <x> <y>` and `Cataclysm.IslandCost <folder> <floor seed>`: DEVELOPMENT ONLY. Both
  * open Demonic's lava islands of that seed, the film its last floor and the cost its first, and quit the game when they are done.
  *
+ * WITH -1 -1 FOR THE CELL the film shows the AIR: the player stands at a river for five seconds, runs to the yard, fights, and stands still for four.
+ *
  * THE FILM saves 30 pictures for each second of the game: the player runs from the cell <x> <y> to the yard, fights
  * there and goes on past the furnace to the shore with the fallen statue, seen by the game's own camera. STAGED IN THREE WAYS. The way
  * is cleared of creatures and those of the fight are put at the yard. A small creature dies of the first blow that reaches it and a
@@ -57,8 +60,8 @@
  * NONE DIES WITHOUT A BLOW: what burns on takes much less at once than the blow before it and is not counted.
  *
  * THE COST says what the graphics card spends on a frame with everything drawn, without the ground, the shores, the roads and
- * the lava, without the large things, without the smoke, and with the ground and the lava in the engine's plain grey, which says
- * what their own look costs. The player stands still at the yard and then on the old road, with creatures without
+ * the lava, without the large things, without the air, and with the ground and the lava in the engine's plain grey, which says
+ * what their own look costs. The player stands still at the yard and then at a river, with creatures without
  * a brain. The five take turns, so that a change in the machine's load falls on all of them. WHERE THE GROUND IS HIDDEN the
  * picture behind it is empty, so the difference is all of what it costs and not what it costs beside another floor.
  *
@@ -88,7 +91,7 @@ namespace CataclysmIslandFilm
 		int32 Many;
 		bool bLarge;
 	};
-	const FKind WhoFights[] = {{TEXT("AbyssalWarden"), 1, true}, {TEXT("Brute"), 1, true}, {TEXT("Succubus"), 1, true}, {TEXT("Hellhound"), 2, false}, {TEXT("Imp"), 5, false}};
+	const FKind WhoFights[] = {{TEXT("CorruptedSentinel"), 1, true}, {TEXT("Hellhound"), 3, false}, {TEXT("Imp"), 6, false}};
 	/** No more warnings than this lie on the ground at a time: while they do, a creature that gives none waits. */
 	constexpr int32 MostWarnings = 2;
 	/** A creature is taken off the way when it is nearer than this. */
@@ -102,8 +105,9 @@ namespace CataclysmIslandFilm
 	constexpr int32 FramesOfATurn = 240;
 	constexpr int32 FramesNotCounted = 60;
 	constexpr int32 TurnsEach = 6;
-	const TCHAR* const Shown[] = {TEXT("everything"), TEXT("no ground, shores, roads or lava"), TEXT("no large things"), TEXT("no smoke"),
+	const TCHAR* const Shown[] = {TEXT("everything"), TEXT("no ground, shores, roads or lava"), TEXT("no large things"), TEXT("no air"),
 								   TEXT("ground, shores, roads and lava in the engine's plain grey")};
+	constexpr int32 NoAir = 3;
 	constexpr int32 InPlainGrey = 4;
 
 	struct FFilm
@@ -113,6 +117,7 @@ namespace CataclysmIslandFilm
 		int32 Seed = 0;
 		FIntPoint Start = FIntPoint::ZeroValue;
 		bool bCost = false;
+		bool bAir = false;
 		double Began = 0.0;
 		bool bOpened = false;
 		bool bStaged = false;
@@ -137,6 +142,7 @@ namespace CataclysmIslandFilm
 		/** What each part of the ground wears, while the cost shows it in plain grey. HELD, or the engine might clear a look away meanwhile. */
 		TMap<TWeakObjectPtr<UStaticMeshComponent>, TArray<TStrongObjectPtr<UMaterialInterface>>> Worn;
 		double Milliseconds[2][UE_ARRAY_COUNT(Shown)] = {};
+		double GameThread[2][UE_ARRAY_COUNT(Shown)] = {};
 		int32 Counted[2][UE_ARRAY_COUNT(Shown)] = {};
 	};
 
@@ -185,18 +191,35 @@ namespace CataclysmIslandFilm
 		return Plan.Entrance;
 	}
 
-	/** The stone of the old road from which the walk to the yard is shortest. */
-	FIntPoint OldRoadOf(const FCataclysmFloorPlan& Plan)
+	/** The cell before which most of an open river lies, as the camera looks, and from which the walk to the yard is neither short nor long. */
+	FIntPoint RiverOf(const FCataclysmFloorPlan& Plan)
 	{
+		constexpr int32 Least = 7;
+		const FCataclysmIslandTerrain Land = FCataclysmIslandTerrain::Of(Plan, ACataclysmIslandGround::LavaBelowCm);
 		const TArray<int32> Steps = CataclysmFloorDistancesFrom(Plan, YardOf(Plan));
 		FIntPoint Best = Plan.Entrance;
-		int32 Fewest = TNumericLimits<int32>::Max();
+		float Most = 0.0f;
 		for (int32 Index = 0; Index < Plan.Islands.Cells.Num(); ++Index)
 		{
-			if (Plan.Islands.Cells[Index] == ECataclysmIslandCell::Cobble && Steps[Index] >= 0 && Steps[Index] < Fewest)
+			if (Steps[Index] < Least || Steps[Index] > MostCellsToTheYard || Plan.Islands.Cells[Index] == ECataclysmIslandCell::Road)
 			{
-				Fewest = Steps[Index];
-				Best = Plan.CellAt(Index);
+				continue;
+			}
+			const FIntPoint Cell = Plan.CellAt(Index);
+			const FVector Middle = ACataclysmOpenGround::FromTheMiddle(Plan, Cell.X + 0.5, Cell.Y + 0.5);
+			float Open = 0.0f;
+			for (int32 Y = -10; Y <= 10; ++Y)
+			{
+				for (int32 X = -2; X <= 8; ++X)
+				{
+					const FIntPoint At = Land.NearestTo(FVector2D(Middle) + FVector2D(X, Y) * FCataclysmIslandTerrain::StepCm);
+					Open += Land.Stream[Land.IndexOf(At.X, At.Y)];
+				}
+			}
+			if (Open > Most)
+			{
+				Most = Open;
+				Best = Cell;
 			}
 		}
 		return Best;
@@ -228,6 +251,10 @@ namespace CataclysmIslandFilm
 	{
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		const FIntPoint Yard = YardOf(Plan);
+		if (Film.bAir)
+		{
+			Film.Start = RiverOf(Plan);
+		}
 		const FIntPoint Statue = FCataclysmIslandMaker::StatueShoreOf(Plan);
 		const TArray<FIntPoint> Cells = Plan.IsFloor(Film.Start) ? WalkBetween(Plan, Film.Start, Yard) : TArray<FIntPoint>();
 		const TArray<FIntPoint> After = Statue.X >= 0 ? WalkBetween(Plan, Yard, Statue) : TArray<FIntPoint>();
@@ -472,7 +499,7 @@ namespace CataclysmIslandFilm
 			FScreenshotRequest::RequestScreenshot(Film.Folder / FString::Printf(TEXT("%05d.png"), Film.Pictures++), /*bInShowUI=*/false,
 												  /*bAddFilenameSuffix=*/false);
 		}
-		if (Seen < GameFramesASecond / 2)
+		if (Seen < (Film.bAir ? 5 * GameFramesASecond : GameFramesASecond / 2))
 		{
 			return true;
 		}
@@ -525,6 +552,10 @@ namespace CataclysmIslandFilm
 				}
 			}
 		}
+		if (Film.bAir)
+		{
+			return Film.Frame - Film.FightEnded < 4 * GameFramesASecond;
+		}
 		if (WalkAlong(Film, Film.Onward, Player) && Film.Arrived == INDEX_NONE)
 		{
 			Film.Arrived = Film.Frame;
@@ -547,10 +578,11 @@ namespace CataclysmIslandFilm
 			}
 		}
 		Film.Worn.Reset();
+		SetControl(TEXT("Cataclysm.Air"), Hidden == NoAir ? TEXT("0") : TEXT("1"));
 		TInlineComponentArray<UStaticMeshComponent*> Parts(&Ground);
 		for (UStaticMeshComponent* Part : Parts)
 		{
-			if (Part == Ground.Edge || Part == Ground.Solids)
+			if (Part == Ground.Edge || Part == Ground.Solids || Part->GetName().StartsWith(TEXT("Air")))
 			{
 				continue;
 			}
@@ -558,10 +590,9 @@ namespace CataclysmIslandFilm
 			TArray<FString> Words;
 			Part->GetName().ParseIntoArray(Words, TEXT("_"));
 			const int32 Kind = Words.Num() == 3 && Words[0] == TEXT("Piece") ? FCString::Atoi(*Words[1]) : 0;
-			const bool bSmoke = Kind == static_cast<int32>(ECataclysmIslandPiece::Smoke);
-			const bool bThing = !bSmoke && Kind >= static_cast<int32>(ECataclysmIslandPiece::Furnace);
-			Part->SetVisibility(Hidden == 0 || Hidden != (bSmoke ? 3 : bThing ? 2 : 1));
-			if (Hidden == InPlainGrey && !bSmoke && !bThing)
+			const bool bThing = Kind >= static_cast<int32>(ECataclysmIslandPiece::Furnace);
+			Part->SetVisibility(Hidden == 0 || Hidden != (bThing ? 2 : 1));
+			if (Hidden == InPlainGrey && !bThing)
 			{
 				TArray<TStrongObjectPtr<UMaterialInterface>>& Looks = Film.Worn.Add(Part);
 				for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
@@ -590,7 +621,7 @@ namespace CataclysmIslandFilm
 		const int32 Hidden = Turn % Ways;
 		if (Film.Frame == 0)
 		{
-			const FVector To = Floor.WorldOfCell(Film.Place == 0 ? YardOf(Plan) : OldRoadOf(Plan));
+			const FVector To = Floor.WorldOfCell(Film.Place == 0 ? YardOf(Plan) : RiverOf(Plan));
 			Player.TeleportTo(FVector(To.X, To.Y, Player.GetActorLocation().Z), FRotator::ZeroRotator);
 			// THE TIMES ARE FILLED ONLY WHILE THE LINE THAT SHOWS THEM IS ON; this word turns it on once and off again.
 			if (Film.Place == 0)
@@ -607,6 +638,7 @@ namespace CataclysmIslandFilm
 		if (Turn >= Ways && At >= FramesNotCounted && Times)
 		{
 			Film.Milliseconds[Film.Place][Hidden] += Times->RawGPUFrameTime[0];
+			Film.GameThread[Film.Place][Hidden] += Times->RawGameThreadTime;
 			++Film.Counted[Film.Place][Hidden];
 		}
 		if (Film.Frame + 1 < FramesOfATurn * Ways * (TurnsEach + 1))
@@ -615,9 +647,10 @@ namespace CataclysmIslandFilm
 		}
 		for (int32 Each = 0; Each < Ways; ++Each)
 		{
-			UE_LOG(LogCataclysm, Display, TEXT("ISLAND COST: %s, %s: %.3f ms on the graphics card, %d frames"),
-				   Film.Place == 0 ? TEXT("yard") : TEXT("old road"), Shown[Each],
-				   Film.Milliseconds[Film.Place][Each] / FMath::Max(Film.Counted[Film.Place][Each], 1), Film.Counted[Film.Place][Each]);
+			UE_LOG(LogCataclysm, Display, TEXT("ISLAND COST: %s, %s: %.3f ms on the graphics card, %.3f ms on the game thread, %d frames"),
+				   Film.Place == 0 ? TEXT("yard") : TEXT("river"), Shown[Each],
+				   Film.Milliseconds[Film.Place][Each] / FMath::Max(Film.Counted[Film.Place][Each], 1),
+				   Film.GameThread[Film.Place][Each] / FMath::Max(Film.Counted[Film.Place][Each], 1), Film.Counted[Film.Place][Each]);
 		}
 		Film.Frame = -1;
 		return ++Film.Place < 2;
@@ -688,6 +721,7 @@ namespace CataclysmIslandFilm
 		Film->Seed = FCString::Atoi(*Args[1]);
 		Film->bCost = bCost;
 		Film->Start = bCost ? FIntPoint::ZeroValue : FIntPoint(FCString::Atoi(*Args[2]), FCString::Atoi(*Args[3]));
+		Film->bAir = !bCost && Film->Start.X < 0;
 		Film->Began = FPlatformTime::Seconds();
 		// THE FLOOR'S OWN SEED, so that the floor is the one drawn outside the engine.
 		SetControl(TEXT("Cataclysm.DungeonSeed"), Args[1]);

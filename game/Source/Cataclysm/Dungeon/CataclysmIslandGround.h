@@ -92,6 +92,9 @@ public:
 	 */
 	void SetLavaLevel(float BelowCm);
 
+	/** Shows or hides falling ash, smoke, sparks and haze: `Cataclysm.Air`. */
+	void ShowAir(bool bShown);
+
 	/** The forms of a rail: two whole ones, one whose second post is gone, and the last one of a road's side. */
 	static constexpr int32 WholeRails = 2;
 	static constexpr int32 TornRail = 2;
@@ -159,6 +162,10 @@ public:
 	/** The land that is not walked on, with its banks and dips, in parts: `FCataclysmIslandTerrain`. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TArray<TObjectPtr<UStaticMeshComponent>> Shores;
+
+	/** Falling ash, smoke and sparks: `FCataclysmIslandAir`. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
+	TArray<TObjectPtr<UStaticMeshComponent>> Air;
 
 protected:
 	virtual TConstArrayView<FCataclysmGroundPieceKind> Kinds() const override;

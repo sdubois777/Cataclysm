@@ -1,0 +1,170 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Dungeon/CataclysmIslandAir.h"
+
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
+#include "Cataclysm.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmIslandGround.h"
+#include "Dungeon/CataclysmIslandTerrain.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+
+namespace CataclysmIslandAir
+{
+	void ShowEverywhere(IConsoleVariable*)
+	{
+		for (const FWorldContext& Context : GEngine ? GEngine->GetWorldContexts() : TIndirectArray<FWorldContext>())
+		{
+			for (TActorIterator<ACataclysmIslandGround> Ground(Context.World()); Context.World() && Ground; ++Ground)
+			{
+				Ground->ShowAir(FCataclysmIslandAir::IsShown());
+			}
+		}
+	}
+
+	TAutoConsoleVariable<int32> Shown(TEXT("Cataclysm.Air"), 1, TEXT("Whether ash falls and smoke, sparks and haze are seen on the lava islands: 1 or 0."),
+									  FConsoleVariableDelegate::CreateStatic(&ShowEverywhere));
+
+	/** One square: where it belongs, and four numbers of luck by which its material tells it from the others. */
+	struct FSquare
+	{
+		FVector3f At;
+		FVector4f Luck;
+	};
+
+	/** Half of a square's side as it is built. The materials take it off again, and give every square its real size. NOT NOTHING: a square without a size is dropped. */
+	constexpr float BuiltHalfCm = 1.0f;
+
+	UStaticMeshComponent* Add(AActor& Owner, const TCHAR* Name, UMaterialInterface* Look, const TArray<FSquare>& Squares)
+	{
+		if (!Look || Squares.IsEmpty())
+		{
+			return nullptr;
+		}
+		FMeshDescription Shape;
+		FStaticMeshAttributes Attributes(Shape);
+		Attributes.Register();
+		const FPolygonGroupID Group = Shape.CreatePolygonGroup();
+		Attributes.GetPolygonGroupMaterialSlotNames()[Group] = ACataclysmOpenGround::MaterialSlot;
+		TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
+		TVertexInstanceAttributesRef<float> Signs = Attributes.GetVertexInstanceBinormalSigns();
+		TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+		UVs.SetNumChannels(3);
+		for (const FSquare& Square : Squares)
+		{
+			FVertexInstanceID Corners[4];
+			for (int32 Each = 0; Each < 4; ++Each)
+			{
+				const FVector2f Corner(Each == 1 || Each == 2 ? 1.0f : 0.0f, Each >= 2 ? 1.0f : 0.0f);
+				const FVertexID Vertex = Shape.CreateVertex();
+				Positions[Vertex] = Square.At + FVector3f((Corner - FVector2f(0.5f, 0.5f)) * 2.0f * BuiltHalfCm, 0.0f);
+				Corners[Each] = Shape.CreateVertexInstance(Vertex);
+				Normals[Corners[Each]] = FVector3f::UpVector;
+				Tangents[Corners[Each]] = FVector3f::ForwardVector;
+				Signs[Corners[Each]] = 1.0f;
+				UVs.Set(Corners[Each], 0, Corner);
+				UVs.Set(Corners[Each], 1, FVector2f(Square.Luck.X, Square.Luck.Y));
+				UVs.Set(Corners[Each], 2, FVector2f(Square.Luck.Z, Square.Luck.W));
+			}
+			Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Corners[0], Corners[2], Corners[1]}));
+			Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Corners[0], Corners[3], Corners[2]}));
+		}
+		UStaticMesh* const Model = ACataclysmOpenGround::BuildModel(&Owner, Shape, Look, nullptr);
+		if (!Model)
+		{
+			return nullptr;
+		}
+		UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(&Owner, MakeUniqueObjectName(&Owner, UStaticMeshComponent::StaticClass(), Name));
+		Made->SetMobility(ACataclysmOpenGround::PiecesMobility);
+		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Made->SetCanEverAffectNavigation(false);
+		Made->SetCastShadow(false);
+		// THE RED WARNINGS ON THE GROUND are drawn over all of it.
+		Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+		Made->SetStaticMesh(Model);
+		Made->SetupAttachment(Owner.GetRootComponent());
+		Owner.AddInstanceComponent(Made);
+		Made->RegisterComponent();
+		return Made;
+	}
+}
+
+bool FCataclysmIslandAir::IsShown()
+{
+	return CataclysmIslandAir::Shown.GetValueOnGameThread() != 0;
+}
+
+TArray<UStaticMeshComponent*> FCataclysmIslandAir::Raise(AActor& Owner, const FCataclysmIslandTerrain& Land, TArray<TObjectPtr<UMaterialInstanceDynamic>>& Looks) const
+{
+	using namespace CataclysmIslandAir;
+	const auto Look = [&](const TCHAR* Name, std::initializer_list<TPair<const TCHAR*, float>> Numbers)
+	{
+		UMaterialInterface* const Found = LoadObject<UMaterialInterface>(nullptr, *ACataclysmIslandGround::AssetPath(Name));
+		UMaterialInstanceDynamic* const Own = Found ? UMaterialInstanceDynamic::Create(Found, &Owner) : nullptr;
+		if (Own)
+		{
+			Own->SetScalarParameterValue(TEXT("Wind"), WindCmPerSecond);
+			for (const TPair<const TCHAR*, float>& Number : Numbers)
+			{
+				Own->SetScalarParameterValue(Number.Key, Number.Value);
+			}
+			Looks.Add(Own);
+		}
+		return Own;
+	};
+	// ITS OWN LUCK, so that nothing else of a floor changes with the air.
+	FRandomStream Stream(Land.Wide * 7919 + Land.Deep);
+	const auto Luck = [&Stream] { return FVector4f(Stream.FRand(), Stream.FRand(), Stream.FRand(), Stream.FRand()); };
+	const FVector2D Size = FVector2D(Land.Wide, Land.Deep) * FCataclysmIslandTerrain::StepCm;
+
+	// THEIR PLACES ARE SPREAD OVER THE WHOLE LAND, so the engine never takes the model for out of sight; the material folds them into the box.
+	TArray<FSquare> Flakes;
+	for (int32 Each = 0; Each < FlakesInTheBox; ++Each)
+	{
+		const FVector2D At = Land.Corner + Size * FVector2D(Stream.FRand(), Stream.FRand());
+		Flakes.Add({FVector3f(FVector2f(At), Stream.FRand() * FlakeBoxCm.Z), Luck()});
+	}
+
+	/** A place in every square of so many centimetres where the land is as asked. */
+	const auto Over = [&](float ApartCm, TFunctionRef<bool(int32)> IsThere, TFunctionRef<FVector4f()> With, TArray<FSquare>& Into)
+	{
+		for (double Y = 0.0; Y < Size.Y; Y += ApartCm)
+		{
+			for (double X = 0.0; X < Size.X; X += ApartCm)
+			{
+				const FVector2D At = Land.Corner + FVector2D(X, Y) + FVector2D(Stream.FRand(), Stream.FRand()) * ApartCm;
+				const FIntPoint Near = Land.NearestTo(At);
+				if (IsThere(Land.IndexOf(Near.X, Near.Y)))
+				{
+					Into.Add({FVector3f(FVector2f(At), -Land.BelowCm), With()});
+				}
+			}
+		}
+	};
+	const auto IsOpen = [&Land](int32 Index) { return Land.IsLava(Index) && Land.Stream[Index] > 0.55f; };
+	const auto IsCrust = [&Land](int32 Index) { return Land.IsLava(Index) && Land.Stream[Index] <= 0.55f; };
+	TArray<FSquare> Smoke;
+	TArray<FSquare> Sparks;
+	// THE THIRD OF A SMOKE'S NUMBERS is how thick it is.
+	Over(SmokeApartCm, IsOpen, [&] { FVector4f Of = Luck(); Of.Z = 0.75f + 0.25f * Of.Z; return Of; }, Smoke);
+	Over(SmokeApartOverCrustCm, IsCrust, [&] { FVector4f Of = Luck(); Of.Z = 0.25f + 0.2f * Of.Z; return Of; }, Smoke);
+	Over(SparksApartCm, IsOpen, Luck, Sparks);
+
+	TArray<UStaticMeshComponent*> Made = {
+		Add(Owner, TEXT("AirFlakes"), Look(TEXT("M_Lava_AirFlakes"), {{TEXT("BoxX"), static_cast<float>(FlakeBoxCm.X)}, {TEXT("BoxY"), static_cast<float>(FlakeBoxCm.Y)},
+			{TEXT("BoxZ"), static_cast<float>(FlakeBoxCm.Z)}, {TEXT("Small"), FlakeSmallCm}, {TEXT("Large"), FlakeLargeCm}, {TEXT("Falls"), FlakeFallsCmPerSecond}, {TEXT("Bright"), FlakeBright}}), Flakes),
+		Add(Owner, TEXT("AirSmoke"), Look(TEXT("M_Lava_AirSmoke"), {{TEXT("Size"), SmokeWideCm}, {TEXT("Rises"), SmokeRisesCm}, {TEXT("Most"), SmokeMost}, {TEXT("Bright"), SmokeBright}}), Smoke),
+		Add(Owner, TEXT("AirSparks"), Look(TEXT("M_Lava_AirSparks"), {{TEXT("Size"), SparkCm}, {TEXT("Rises"), SparkRisesCm}, {TEXT("Bright"), SparkBright}}), Sparks)};
+	Made.RemoveAll([](const UStaticMeshComponent* Each) { return Each == nullptr; });
+	UE_LOG(LogCataclysm, Log, TEXT("Lava islands: the air has %d flakes, %d pieces of smoke and %d sparks in %d models"), Flakes.Num(), Smoke.Num(), Sparks.Num(), Made.Num());
+	return Made;
+}
