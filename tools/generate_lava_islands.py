@@ -121,7 +121,7 @@ Tilt = lerp(Tilt, 0.9 * (Facing.Sample(FacingSampler, At / 1100).rg * 2 - 1), Ne
 
 // BROKEN LAVA where nobody walks. It runs out in single lumps, at an uneven distance from the walked ground, whose own edge has corners.
 float3 Block = Rubble.Sample(RubbleSampler, At / 800).rgb;
-float Outside = Away.y - 30 - 210 * saturate(1.7 * (Noise.Sample(NoiseSampler, At / 560).r - 0.32)) - 35 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
+float Outside = Away.y - 10 - 110 * saturate(1.7 * (Noise.Sample(NoiseSampler, At / 560).r - 0.32)) - 35 * (Noise.Sample(NoiseSampler, At / 130).r - 0.62);
 float Wild = smoothstep(0, 0.10, Block.r - 0.75 + Outside / 110) * smoothstep(60, 130, Away.x);
 float Rust = smoothstep(0.80, 0.86, Block.g) * Wild;
 Seen = lerp(Seen, CLINKER * (0.25 + 1.3 * min(Block.g, 0.65)) * Block.b, Wild);

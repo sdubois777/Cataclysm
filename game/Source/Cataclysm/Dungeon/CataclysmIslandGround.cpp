@@ -263,6 +263,8 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 	Lands = Made->Lands(OldRoad);
 	OldRoad.Reset();
 	const FVector From = GetActorLocation();
+	// MADE BEFORE THE PICTURES ARE HANDED OUT, or the land would not know where the lava and the walked ground are.
+	UMaterialInterface* const LandLook = AtTheLava(TEXT("M_Lava_Ground"));
 	for (UMaterialInstanceDynamic* Look : Levelled)
 	{
 		if (Look && Runs && Lands)
@@ -279,7 +281,7 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 		}
 	}
 	TArray<UStaticMesh*> Models;
-	Made->MakeModels(this, Plan, AtTheLava(TEXT("M_Lava_Ground")), Models);
+	Made->MakeModels(this, Plan, LandLook, Models);
 	for (UStaticMesh* Model : Models)
 	{
 		UStaticMeshComponent* Shore = NewObject<UStaticMeshComponent>(this);
