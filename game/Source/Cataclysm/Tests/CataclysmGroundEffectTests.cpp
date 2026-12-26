@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -1493,11 +1494,13 @@ bool FCataclysmHurtingGroundHasItsOwnLook::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("**the lane is drawn with its own material**"), Lane->bHazardDrawnWithItsOwnMaterial);
 	const FLinearColor LongEdge = VectorOf(Lane->GetHazardPicture(), TEXT("EdgeScale"));
-	TestEqual(TEXT("**a lane's edge is measured across it only: not along**"), LongEdge.R, 0.0f, 0.00001f);
+	// ROUND ENDS, as what hurts there has them: 4 of the picture's 5 m to either side are straight, and past those a metre is a metre whichever way.
+	TestEqual(TEXT("**a lane's edge is measured along it past its straight part**"), LongEdge.R, 0.02f * 5.0f, 0.00001f);
+	TestEqual(TEXT("**which is four fifths of it**"), ScalarOf(Lane->GetHazardPicture(), TEXT("Straight")), 40.0f, 0.001f);
 	TestEqual(TEXT("**across, over 50**"), LongEdge.G, 0.02f, 0.00001f);
 	TestTrue(TEXT("**the lane's fill is shown**"), Lane->GetHazardPicture() && Lane->GetHazardPicture()->IsVisible());
 	TestTrue(TEXT("**as long and as wide as the lane**"),
-			 Lane->GetHazardPicture()->DecalSize.Equals(FVector(ACataclysmTelegraphMarker::HazardHalfThicknessCm, 1.0f * M, 4.0f * M), 0.1));
+			 Lane->GetHazardPicture()->DecalSize.Equals(FVector(ACataclysmTelegraphMarker::HazardHalfThicknessCm, 1.0f * M, 5.0f * M), 0.1));
 	TestFalse(TEXT("**and its dark outline band is hidden**"), Lane->GetEdge()->IsVisible());
 	TestFalse(TEXT("**its middle ring**"), Lane->GetRing()->IsVisible());
 	TestFalse(TEXT("**and its inner line**"), Lane->GetInner()->IsVisible());
@@ -1575,6 +1578,7 @@ bool FCataclysmBurningGroundIsTheFloorOnFire::RunTest(const FString& Parameters)
 	{
 		const FString Whose = bHostile ? TEXT("an enemy's") : TEXT("the player's");
 		AActor* const Source = bHostile ? static_cast<AActor*>(Monster) : Player;
+		const float LaidAt = World->GetTimeSeconds();
 		ACataclysmGroundZone* Zone = ACataclysmGroundZone::SpawnAlong(Source, From, To, 150.0f, 5.0f, 10.0f, false, TEXT("Demonic"));
 		if (!TestNotNull(*(Whose + TEXT(": the ground")), Zone))
 		{
@@ -1587,10 +1591,6 @@ bool FCataclysmBurningGroundIsTheFloorOnFire::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		FCataclysmBurningShape Shape;
-		Shape.Near = From;
-		Shape.Far = To;
-		Shape.RadiusCm = 150.0f;
 		const UInstancedStaticMeshComponent* const Flames = Fire->GetFlames();
 		TArray<FVector> Stand;
 		int32 Outside = 0;
@@ -1599,17 +1599,22 @@ bool FCataclysmBurningGroundIsTheFloorOnFire::RunTest(const FString& Parameters)
 			FTransform At;
 			Flames->GetInstanceTransform(Index, At, /*bWorldSpace=*/true);
 			Stand.Add(At.GetLocation());
-			Outside += Shape.InsideCm(At.GetLocation()) < 0.0f ? 1 : 0;
+			// ASKED OF THE RULE ITSELF, and not of the fire's own measure.
+			Outside += UCataclysmTargeting::IsInLine(From, To, At.GetLocation(), 150.0f) ? 0 : 1;
 		}
 		TestEqual(*(Whose + TEXT(": no flame stands outside the ground")), Outside, 0);
-		// EVERY PLACE OF THE GROUND 28 CM FROM ITS EDGE HAS A FLAME WITHIN 45 CM, which is less than two flames' width.
+		// EVERY PLACE THAT HURTS, up to 28 cm inside its edge, HAS A FLAME WITHIN 45 CM, which is less than two flames' width. Past both ends too.
 		int32 Bare = 0;
 		int32 Asked = 0;
-		for (double Along = 28.0; Along <= 1172.0; Along += 40.0)
+		for (double Along = -122.0; Along <= 1322.0; Along += 38.0)
 		{
 			for (double Across = -122.0; Across <= 122.0; Across += 30.5)
 			{
 				const FVector Here = From + FVector(0.8, 0.6, 0.0) * Along + FVector(-0.6, 0.8, 0.0) * Across;
+				if (!UCataclysmTargeting::IsInLine(From, To, Here, 122.0f))
+				{
+					continue;
+				}
 				++Asked;
 				Bare += Stand.ContainsByPredicate([&Here](const FVector& One) { return FVector::DistSquared2D(One, Here) < FMath::Square(45.0); }) ? 0 : 1;
 			}
@@ -1617,7 +1622,12 @@ bool FCataclysmBurningGroundIsTheFloorOnFire::RunTest(const FString& Parameters)
 		TestEqual(*FString::Printf(TEXT("%s: NO PLACE OF %d IS BARE"), *Whose, Asked), Bare, 0);
 		TestTrue(*(Whose + TEXT(": and it is not more flames than one is allowed")), Stand.Num() <= ACataclysmBurningFloor::MostFlames);
 		TestEqual(*(Whose + TEXT(": the soot is as long and as wide as the ground, and fades 20 cm past it")), Fire->GetSoot() ? Fire->GetSoot()->DecalSize : FVector::ZeroVector,
-				  FVector(10.0, 170.0, 620.0), 0.1f);
+				  FVector(10.0, 170.0, 770.0), 0.1f);
+		if (bHostile)
+		{
+			// LIT ONCE, AND IT RUNS ALONG: lit a second time at the next moment, all of it stood in flames at once.
+			TestTrue(TEXT("AN ENEMY'S IS LIT AS IT IS LAID, and only then"), FMath::IsNearlyEqual(ScalarOf(Fire->GetSoot(), TEXT("BornAt")), LaidAt, 0.001f));
+		}
 		const TWeakObjectPtr<const ACataclysmBurningFloor> Watched(Fire);
 		CataclysmTestWorld::RunClock(World, 5.2f);
 		TestTrue(*(Whose + TEXT(": IT BURNS DOWN after its ground is gone")), Watched.IsValid());

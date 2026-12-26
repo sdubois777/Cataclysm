@@ -51,10 +51,9 @@ float FCataclysmBurningShape::InsideCm(const FVector& Point) const
 	{
 		return static_cast<float>(RadiusCm - From.Size());
 	}
-	const FVector2D Way = Along / Long;
-	const double Gone = FVector2D::DotProduct(Way, From);
-	const double Beside = FMath::Abs(FVector2D::CrossProduct(Way, From));
-	return static_cast<float>(FMath::Min3(double(RadiusCm) - Beside, Gone, Long - Gone));
+	// WITH ROUND ENDS, as `UCataclysmTargeting::IsInLine` has them: what hurts goes on past both ends as far as it does to the sides.
+	const double Gone = FMath::Clamp(FVector2D::DotProduct(Along, From) / Long, 0.0, Long);
+	return static_cast<float>(RadiusCm - (From - Along / Long * Gone).Size());
 }
 
 ACataclysmBurningFloor::ACataclysmBurningFloor()
@@ -109,7 +108,7 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 
 	// ONE FLAME IN EACH SQUARE OF THE WORLD'S FLOOR, somewhere in it.
 	const FVector Reach = bLane ? FVector(FMath::Abs(Along.X), FMath::Abs(Along.Y), 0.0) * 0.5 + FVector(Shape.RadiusCm) : FVector(Shape.RadiusCm);
-	const double Covered = bLane ? double(Long) * Shape.RadiusCm * 2.0 : PI * FMath::Square(double(Shape.RadiusCm)) * (bWedge ? FMath::Min(1.0, Shape.WedgeDegrees / 360.0) : 1.0);
+	const double Covered = bLane ? (double(Long) * 2.0 + PI * Shape.RadiusCm) * Shape.RadiusCm : PI * FMath::Square(double(Shape.RadiusCm)) * (bWedge ? FMath::Min(1.0, Shape.WedgeDegrees / 360.0) : 1.0);
 	const double Apart = FMath::Max<double>(ApartCm, FMath::Sqrt(Covered / MostFlames));
 	struct FPlace
 	{
@@ -167,7 +166,7 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 
 	if (bWithSoot)
 	{
-		const FVector2D Half = bLane ? FVector2D(Long * 0.5f, Shape.RadiusCm) : FVector2D(Shape.RadiusCm);
+		const FVector2D Half = bLane ? FVector2D(Long * 0.5f + Shape.RadiusCm, Shape.RadiusCm) : FVector2D(Shape.RadiusCm);
 		const double Yaw = (bLane ? Along : bWedge ? Shape.Facing : FVector::ForwardVector).Rotation().Yaw;
 		Made->Soot = NewObject<UDecalComponent>(Made);
 		Made->Soot->SetupAttachment(Made->GetRootComponent());
@@ -176,7 +175,7 @@ ACataclysmBurningFloor* ACataclysmBurningFloor::Light(AActor& Whose, const FCata
 		Made->Soot->SetRelativeRotation(FRotator(-90.0, Yaw, 0.0));
 		Made->Soot->SortOrder = FCataclysmEnemyVisuals::BurningGround;
 		UMaterialInstanceDynamic* const Paint = UMaterialInstanceDynamic::Create(Black, Made);
-		Paint->SetVectorParameterValue(TEXT("Half"), FLinearColor(Half.X, Half.Y, bLane ? 0.0f : Half.X, FMath::DegreesToRadians(FMath::Min(Shape.WedgeDegrees, 360.0f) * 0.5f)));
+		Paint->SetVectorParameterValue(TEXT("Half"), FLinearColor(Half.X, Half.Y, Half.Y, FMath::DegreesToRadians(FMath::Min(Shape.WedgeDegrees, 360.0f) * 0.5f)));
 		Paint->SetScalarParameterValue(TEXT("Spread"), bLane ? SpreadSeconds : 0.0f);
 		Made->Soot->SetDecalMaterial(Paint);
 		Made->Paints.Add(Paint);

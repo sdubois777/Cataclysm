@@ -77,6 +77,7 @@ TILE_PARAMETER_NAME = "TileCm"
 EDGE_SCALE_PARAMETER_NAME = "EdgeScale"
 UNEVEN_PARAMETER_NAME = "UnevenCm"
 HALF_WEDGE_PARAMETER_NAME = "HalfWedge"
+STRAIGHT_PARAMETER_NAME = "Straight"
 PATTERN_PARAMETER_NAME = "Pattern"
 
 #: The defaults, equal to the game's `ACataclysmTelegraphMarker::Hazard*`
@@ -188,7 +189,13 @@ def build(on_the_floor: bool) -> None:
     if on_the_floor:
         # THE PICTURE IS 100 UNITS WIDE AND ITS MIDDLE IS NOUGHT, as the engine's basic shapes are.
         local = g.times(g.add(g.node(unreal.MaterialExpressionTextureCoordinate), -0.5), 100.0)
-        here = g.times(local, flat(edge_scale, "rg"))
+        # A LANE'S ENDS ARE ROUND: `Straight` of its half length lies between them, and only what is past that counts along it.
+        past = g.node(unreal.MaterialExpressionMax)
+        sides = g.node(unreal.MaterialExpressionAbs)
+        g.wire(local, sides, "")
+        g.wire(g.add(sides, g.times(g.pair(scalar(STRAIGHT_PARAMETER_NAME, 0.0), 0.0), -1.0)), past, "A")
+        g.wire(g.pair(0.0, 0.0), past, "B")
+        here = g.times(past, flat(edge_scale, "rg"))
     else:
         here = g.times(g.node(unreal.MaterialExpressionLocalPosition), edge_scale)
     out = g.node(unreal.MaterialExpressionLength)

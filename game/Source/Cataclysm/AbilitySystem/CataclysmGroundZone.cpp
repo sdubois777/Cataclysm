@@ -320,7 +320,6 @@ void ACataclysmGroundZone::BeginPlay()
 	const float DrawSeconds = bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan();
 
 	Drawings = AskForTheImpactDrawing(DrawSeconds);
-	BurnTheFloorSoon();
 
 	// AND MARKED ON THE FLOOR IF IT CAN HURT THE PLAYER. See `CanHurtThePlayer`.
 	MarkTheHazard();
@@ -440,7 +439,9 @@ void ACataclysmGroundZone::BurnTheFloor()
 	Shape.WedgeDegrees = IsWedge() ? WedgeDegrees : 0.0f;
 	Shape.Facing = GetActorForwardVector();
 	// ALONG A LINE IT RUNS BEHIND WHOEVER LEFT IT, within a quarter of a second.
-	ACataclysmBurningFloor* const Lit = ACataclysmBurningFloor::Light(*this, Shape, Fire, bHurtsThePlayer, LooksUnderIt.IsEmpty(), 0.25f, Earlier != nullptr);
+	ACataclysmBurningFloor* const Lit = ACataclysmBurningFloor::Light(*this, Shape, Fire, bHurtsThePlayer, LooksUnderIt.IsEmpty(), 0.25f,
+															   // LIT ANEW it burns on, unless it had hardly begun to.
+															   Earlier && Earlier->GetGameTimeSinceCreation() > 0.3f);
 	if (Earlier && Lit)
 	{
 		Earlier->Destroy();
