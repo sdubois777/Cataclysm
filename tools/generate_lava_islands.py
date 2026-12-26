@@ -31,12 +31,12 @@ HERE = "/Game/Models/LavaIslands"
 PLAIN = "/Game/Models/Dungeon/T_Dungeon_Plain_"
 KINDS = ("colour", "normal", "rough_shade_height")
 #: What is made in three pictures, and how many centimetres of the world each covers (`lava_pictures.LONG`).
-SURFACES = {"rock": 1600.0, "ash": 500.0, "crust": 1000.0, "iron": 500.0, "wood": 200.0}
+SURFACES = {"crust": 1000.0, "iron": 500.0, "wood": 200.0}
 DRIFT_CM, FIELDS_CM = 1600.0, 6400.0
 GROUND_NEW = ("broken", "broken_normal", "clinker", "clinker_normal", "pitted", "pitted_normal", "dust", "cracks")
 #: `FCataclysmIslandTerrain::MostSpeedCm`: what the brightest point of the picture of the flow means, in centimetres a second.
 FASTEST = 80.0
-MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("cobble_stray", 3), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
+MODELS = tuple(f"{kind}_{k}" for kind, many in (("plates", 4), ("slabs", 3), ("slabs_end", 3), ("slabs_edge", 3), ("cobble", 3), ("cobble_side", 3), ("cobble_end", 2), ("rail", 2), ("block", 6)) for k in range(1, many + 1)) + ("rail_end", "rail_torn")
 #: The large things, as `lava_things.THINGS` names them. Each has a slot for every look it is made of, named `lava_<look>`.
 THINGS = ("furnace", "cage_1", "cage_2", "cage_3", "cage_low", "anvil", "spikes_1", "spikes_2", "horn_1", "horn_2", "house_1", "house_2", "house_low", "well", "cart", "tree_1", "tree_2",
           "crag_1", "crag_2", "crag_3", *(f"heap_{k}" for k in range(1, 10)), "statue")
@@ -59,9 +59,6 @@ GROUND_PARTS = {"HAZE": "float3(0.042, 0.037, 0.033)", "ROCK": "0.0275", "ASH": 
 #: WARMER THAN THEIR PICTURES: under the dungeon's light, which other places share, ash and iron came out at 1.19 red to blue. The approved picture has 1.27 and
 #: 1.26, the rock already had 1.33. About as bright as before.
 WARM = "float3(1.09, 0.985, 0.89)"
-#: How much of what lies behind it the smoke hides where it is thickest. ITS OWN GREY IS LIGHTER THAN THE LAVA'S CRUST, which is at 22 of 255: smoke as dark as
-#: the crust could not be seen in the first pictures.
-SMOKE_MOST = 0.60
 #: The sky's light on upright faces of what stands on walked ground, painted in the material. Without it they were at 6 to 12 of 255 in the sun's shade.
 FILL = 0.45
 #: Where the picture of the flow lies in the world, until the game says it.
@@ -272,25 +269,6 @@ float Moves = Noise.Sample(NoiseSampler, Where.yz / 300 + Time * float2(0.010, 0
 float Hot = saturate(Tone.r * (0.6 + 0.8 * Moves));
 Glow = lerp(float3(0.10, 0.003, 0.0002), float3(1.0, 0.16, 0.010), Hot * Hot) * Fire * (0.5 + 0.7 * Moves);
 return float3(0.010, 0.008, 0.007);
-"""
-
-
-#: Smoke over the open lava: two layers of the noise picture that rise at different speeds, dark, a little red near the lava, thin everywhere and gone at the
-#: sheet's edges. SPARKS are in the same sheet, a few at a time, each in a square of its own that rises: no particles, no second draw. UV.x runs up the sheet.
-SMOKE = """
-float Own = frac(dot(Middle.xy, float2(0.00137, 0.00291)));
-float2 At = Where.yx / float2(1500, 900) + Own;
-float One = Noise.Sample(NoiseSampler, At - Time * float2(0.004, 0.030)).r;
-float Two = Noise.Sample(NoiseSampler, At * 2.3 + One * 0.12 - Time * float2(-0.006, 0.052)).r;
-float Edge = smoothstep(0, 0.30, UV.x) * smoothstep(1, 0.35, UV.x) * smoothstep(0, 0.32, UV.y) * smoothstep(1, 0.68, UV.y);
-float Thick = smoothstep(0.38, 0.95, One * 0.62 + Two * 0.52) * Edge;
-float2 Net = float2(UV.y * 9, UV.x * 5 - Time * 0.23);
-float2 Cell = floor(Net), In = frac(Net);
-float3 Luck = frac(sin(float3(dot(Cell, float2(127.1, 311.7)), dot(Cell, float2(269.5, 183.3)), dot(Cell, float2(419.2, 371.9))) + Own * 6.0) * 43758.5);
-float2 Off = (In - 0.25 - 0.5 * Luck.xy - float2(0.10 * sin(Time * 1.7 + Luck.x * 40), 0)) * float2(100, 130);
-float Spark = step(0.90, Luck.z) * saturate(1.6 - length(Off * float2(1, 0.45))) * smoothstep(0.02, 0.12, UV.x) * smoothstep(0.95, 0.40, UV.x) * (0.5 + 0.5 * sin(Time * 7 + Luck.y * 50));
-Cover = saturate(Thick * Most + Spark);
-return lerp(float3(0.040, 0.034, 0.031) + float3(0.050, 0.0070, 0.0006) * smoothstep(0.55, 0, UV.x), float3(1.0, 0.20, 0.015) * Fire, saturate(Spark * 2));
 """
 
 
@@ -509,17 +487,6 @@ def materials() -> None:
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Tone": g.node(unreal.MaterialExpressionVertexColor), "Time": g.node(unreal.MaterialExpressionTime), "Fire": number(g, "Fire", FIRE),
              "Noise": picture(g, noise, "MASKS")}
     finish(g, made, code(g, COAL, asked, THREE, outs("Glow")), ("Glow",))
-
-    made, g = begun("Smoke", True)
-    for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT}.items():
-        fx.set_and_check(made, key, value)
-    asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Where": g.node(unreal.MaterialExpressionWorldPosition), "Middle": g.node(unreal.MaterialExpressionObjectPositionWS),
-             "Time": g.node(unreal.MaterialExpressionTime), "Most": number(g, "Most", SMOKE_MOST), "Fire": number(g, "Fire", FIRE), "Noise": picture(g, noise, "MASKS")}
-    seen = code(g, SMOKE, asked, THREE, (("Cover", ONE),))
-    g.out((seen, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    g.out((seen, "Cover"), unreal.MaterialProperty.MP_OPACITY)
-    fx.LIBRARY.recompile_material(made)
-    fx.save(made)
 
     air(noise)
 

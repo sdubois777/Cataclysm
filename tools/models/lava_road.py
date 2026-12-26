@@ -4,8 +4,8 @@
     python tools/models/lava_road.py              # only the numbers of each piece, no Blender
 
 A cell of the floor is 4 x 4 m. `plates_*` and `slabs_*` cover one, and lie on it in any quarter turn. `cobble_*` covers one of the old road, whose rows lie across
-X and bend; it fits its neighbours as it is and turned half round. `cobble_side_*` thins out toward its +Y side, `cobble_end_*` toward +X, and `cobble_stray_*` is
-what lies loose on the next cell, most of it at -Y. `slabs_end_*` is what has broken off a stone road and lies on the ground beside it, from -Y on, and `slabs_edge_*`
+X and bend; it fits its neighbours as it is and turned half round. `cobble_side_*` thins out toward its +Y side and `cobble_end_*` toward +X.
+`slabs_end_*` is what has broken off a stone road and lies on the ground beside it, from -Y on, and `slabs_edge_*`
 the same where the ground ends soon. `rail_*` lies along a cell's side: its length is X, its outer side +Y, and Y = 0 is where the ground ends; its last chain hangs over to the
 next cell's rail, and `rail_end` has none. `block_*` are broken basalt, 100 cm wide, their middle in the origin. Centimetres, up is up, 0 is the ground.
 
@@ -234,20 +234,6 @@ def cobble(seed, side=False, end=False):
     return piece
 
 
-def stray(seed):
-    """Single stones of the old road that lie on the next cell: many beside the road, at -Y, few at the far side, some in twos and threes."""
-    piece = Piece(seed, STONE_CM)
-    rng = piece.rng
-    for _ in range(26):
-        x, y = rng.uniform(-195, 195), -200 + 330 * rng.random() ** 1.9
-        for _ in range(int(rng.choice((1, 1, 2, 3)))):
-            pebble(piece, x, y, rng.uniform(18, 27), rng.uniform(20, 36), rng.uniform(0, np.pi), rng.uniform(0.6, 1.0))
-            x, y = x + rng.uniform(-34, 34), y + rng.uniform(8, 34)
-            if y > 175 or abs(x) > 195:
-                break
-    return piece
-
-
 def fallen(seed, reach):
     """What has broken off a stone road, on the ground beside it: slabs in halves and corners, tipped, half under the ash. `reach`: how far from the road, which
     ends at Y = 0; X is along it. Most of it lies over the road's own last hand, so that no straight cut is seen."""
@@ -349,7 +335,7 @@ def block(seed):
 
 PIECES = {f"plates_{k}": (plates, 2510 + k) for k in range(1, 5)} | {f"slabs_{k}": (slabs, 2520 + k) for k in range(1, 4)}
 PIECES |= {f"cobble_{k}": (cobble, 2530 + k) for k in range(1, 4)} | {f"cobble_side_{k}": (lambda s: cobble(s, side=True), 2560 + k) for k in range(1, 4)}
-PIECES |= {f"cobble_end_{k}": (lambda s: cobble(s, end=True), 2570 + k) for k in range(1, 3)} | {f"cobble_stray_{k}": (stray, 2580 + k) for k in range(1, 4)}
+PIECES |= {f"cobble_end_{k}": (lambda s: cobble(s, end=True), 2570 + k) for k in range(1, 3)}
 PIECES |= {f"slabs_end_{k}": (lambda s: fallen(s, 190.0), 2590 + k) for k in range(1, 4)} | {f"slabs_edge_{k}": (lambda s: fallen(s, 34.0), 2600 + k) for k in range(1, 4)}
 PIECES |= {"rail_1": (rail, 2541), "rail_2": (rail, 2542), "rail_end": (lambda s: rail(s, over=False), 2543), "rail_torn": (lambda s: rail(s, fallen=True), 2544)}
 PIECES |= {f"block_{k}": (block, 2550 + k) for k in range(1, 7)}

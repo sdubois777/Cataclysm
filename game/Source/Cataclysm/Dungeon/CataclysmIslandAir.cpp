@@ -109,6 +109,12 @@ TArray<UStaticMeshComponent*> FCataclysmIslandAir::Raise(AActor& Owner, const FC
 	const auto Look = [&](const TCHAR* Name, std::initializer_list<TPair<const TCHAR*, float>> Numbers)
 	{
 		UMaterialInterface* const Found = LoadObject<UMaterialInterface>(nullptr, *ACataclysmIslandGround::AssetPath(Name));
+		// THE ONE OF THE FLOOR BEFORE, if there was one.
+		const TObjectPtr<UMaterialInstanceDynamic>* const Last = Looks.FindByPredicate([Found](const UMaterialInstanceDynamic* Each) { return Found && Each && Each->Parent == Found; });
+		if (Last)
+		{
+			return Last->Get();
+		}
 		UMaterialInstanceDynamic* const Own = Found ? UMaterialInstanceDynamic::Create(Found, &Owner) : nullptr;
 		if (Own)
 		{

@@ -37,7 +37,7 @@ enum class ECataclysmIslandPiece : uint8
 {
 	/** Rock and ash, laid by the place in the world, so its squares are not seen. */
 	Ground,
-	/** The stones of the player's own road, on `Ground`: whole cells, cells at its side, its end, and stones that lie loose beside it. */
+	/** The stones of the player's own road, on `Ground`: whole cells, cells at its side, and its end. */
 	Cobble,
 	/** The dressed blocks of a stone road. */
 	RoadStone,
@@ -69,8 +69,6 @@ enum class ECataclysmIslandPiece : uint8
 	/** Broken rock no higher than the knee, on one cell and on two. */
 	Heap,
 	Clod,
-	/** A sheet of thin dark smoke with a few sparks in it, over the lava and never near ground one walks on. */
-	Smoke,
 	/** The demon of stone that has fallen into the lava beside the last island of a dungeon. One, or none. */
 	Statue,
 	Count,
@@ -92,6 +90,9 @@ public:
 	 */
 	void SetLavaLevel(float BelowCm);
 
+	/** Everything that is told that level. EACH IS MADE ONCE for as long as such floors follow each other. */
+	TConstArrayView<TObjectPtr<UMaterialInstanceDynamic>> LooksAtTheLava() const { return Levelled; }
+
 	/** Shows or hides falling ash, smoke, sparks and haze: `Cataclysm.Air`. */
 	void ShowAir(bool bShown);
 
@@ -100,11 +101,10 @@ public:
 	static constexpr int32 TornRail = 2;
 	static constexpr int32 LastRail = 3;
 
-	/** The forms of the old road's cells: whole, thinning out to one side, at its end, and loose stones on the next cell. */
+	/** The forms of the old road's cells: whole, thinning out to one side, and at its end. */
 	static constexpr int32 WholeCobbles = 3;
 	static constexpr int32 SideCobbles = 3;
 	static constexpr int32 EndCobbles = 2;
-	static constexpr int32 StrayCobbles = 3;
 
 	/** The forms of what broke off a stone road: on the ground, then the narrow ones. */
 	static constexpr int32 WideShards = 3;
@@ -117,14 +117,6 @@ public:
 
 	/** The crag on two cells, after the two on one. */
 	static constexpr int32 LongCrag = 2;
-
-	/** No sheet of smoke stands where walked ground is within so many cells: its ends, and what it hides beyond them, reach 5.5 m at most from its middle, and
-	 *  that ground begins 6 m from it. And how far a sheet leans back: the camera looks 60 degrees down. */
-	static constexpr int32 SmokeClear = 1;
-	static constexpr double SmokeLeansDegrees = 30.0;
-
-	/** Whether no ground one can walk on is within `Cells` of a cell, to every side. A cell past the grid is clear. */
-	static bool IsClearOfWalkedGround(const FCataclysmFloorPlan& Plan, FIntPoint Cell, int32 Cells);
 
 	/** The highest a drawn thing rises above ground that is walked on. */
 	static constexpr float MostOnWalkedGroundCm = 22.0f;
@@ -181,7 +173,7 @@ private:
 	/** The broken rock's material, told how high the lava lies: near it the rock is black and glows. */
 	UMaterialInterface* BrokenRock(float Bright, float Tiles, float Glow);
 
-	/** A material of that name of its own, which is told where the lava's surface lies. */
+	/** The islands' own material of that name, which is told where the lava's surface lies. The same one for every floor and for all that wears it. */
 	UMaterialInterface* AtTheLava(const TCHAR* Name);
 
 	/** What is told the lava's level. */

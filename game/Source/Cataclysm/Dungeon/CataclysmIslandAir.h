@@ -46,7 +46,7 @@ struct FCataclysmIslandAir
 	float SparkRisesCm = 170.0f;
 	float SparkBright = 2.2f;
 
-	/** Makes all of it over a land whose middle lies where the actor stands. What is made is handed back; the looks join `Looks`, which are told where the land lies. */
+	/** Makes all of it over a land whose middle lies where the actor stands. What is made is handed back; the looks join `Looks`, which are told where the land lies, unless they are among them. */
 	TArray<UStaticMeshComponent*> Raise(AActor& Owner, const FCataclysmIslandTerrain& Land, TArray<TObjectPtr<UMaterialInstanceDynamic>>& Looks) const;
 
 	/** Whether the air is drawn: `Cataclysm.Air`. */

@@ -85,7 +85,7 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 	// WHAT HAS NO MODEL OF ITS OWN is a box with this many squares, and grey where it has no material of its own either.
 	static const FCataclysmGroundPieceKind Pieces[] = {
 		{1, 1, false, 0.20f},	 // Ground: 12 triangles
-		{WholeCobbles + SideCobbles + EndCobbles + StrayCobbles, 1, false, 0.30f},	 // Cobble
+		{WholeCobbles + SideCobbles + EndCobbles, 1, false, 0.30f},	 // Cobble
 		{3, 9, false, 0.26f},	 // RoadStone
 		{WideShards + NarrowShards, 1, false, 0.26f},	 // RoadShard
 		{4, 3, false, 0.42f},	 // Plate
@@ -105,7 +105,6 @@ TConstArrayView<FCataclysmGroundPieceKind> ACataclysmIslandGround::Kinds() const
 		{3, 1, true, 0.12f},	 // Crag
 		{CataclysmIslandGround::HeapForms, 1, true, 0.06f},	 // Heap
 		{3, 4, false, 0.15f},	 // Clod: a block, small and on the ground
-		{1, 1, false, 0.05f},	 // Smoke: a sheet, which is a box of no thickness
 		{1, 1, true, 0.12f},	 // Statue
 	};
 	static_assert(UE_ARRAY_COUNT(Pieces) == static_cast<int32>(ECataclysmIslandPiece::Count),
@@ -140,10 +139,10 @@ UStaticMesh* ACataclysmIslandGround::OwnModel(int32 Kind, int32 Form)
 	{
 	case ECataclysmIslandPiece::Cobble:
 	{
-		const TCHAR* const Names[] = {TEXT("SM_Lava_cobble_%d"), TEXT("SM_Lava_cobble_side_%d"), TEXT("SM_Lava_cobble_end_%d"), TEXT("SM_Lava_cobble_stray_%d")};
+		const TCHAR* const Names[] = {TEXT("SM_Lava_cobble_%d"), TEXT("SM_Lava_cobble_side_%d"), TEXT("SM_Lava_cobble_end_%d")};
 		int32 Which = Form;
 		int32 Group = 0;
-		for (const int32 Many : {WholeCobbles, SideCobbles, EndCobbles})
+		for (const int32 Many : {WholeCobbles, SideCobbles})
 		{
 			if (Which < Many)
 			{
@@ -202,6 +201,14 @@ UMaterialInterface* ACataclysmIslandGround::BrokenRock(float Bright, float Tiles
 UMaterialInterface* ACataclysmIslandGround::AtTheLava(const TCHAR* Name)
 {
 	UMaterialInterface* const Look = LoadObject<UMaterialInterface>(nullptr, *AssetPath(Name));
+	// THE NEXT FLOOR TAKES THE ONE THAT IS THERE, or there would be one more with every floor of a dungeon.
+	for (UMaterialInstanceDynamic* Each : Levelled)
+	{
+		if (Look && Each && Each->Parent == Look)
+		{
+			return Each;
+		}
+	}
 	UMaterialInstanceDynamic* const Own = Look ? UMaterialInstanceDynamic::Create(Look, this) : nullptr;
 	if (Own)
 	{
@@ -258,7 +265,8 @@ UMaterialInterface* ACataclysmIslandGround::OwnLook(int32 Kind, int32 Form)
 	case ECataclysmIslandPiece::Clod: return BrokenRock(0.10f, 0.35f, 0.0f);
 	case ECataclysmIslandPiece::Heap: return AtTheLava(TEXT("M_Lava_Rubble"));
 	case ECataclysmIslandPiece::Block: return BrokenRock(0.16f, 0.8f, 1.0f);
-	case ECataclysmIslandPiece::Smoke: return Look(TEXT("M_Lava_Smoke"));
+	// ITS FIRST SLOT IS ITS STONE, whose foot the lava lights. Its iron keeps what it was imported with.
+	case ECataclysmIslandPiece::Statue: return AtTheLava(TEXT("MI_Lava_Statue"));
 	// THE LARGE THINGS wear what they were imported with.
 	default: return nullptr;
 	}
@@ -309,6 +317,7 @@ void ACataclysmIslandGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 			Look->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(From.Z));
 		}
 	}
+	// THE LAND IS MADE FOR THIS LEVEL, whatever the floor before had come to.
 	SetLavaLevel(LavaBelowCm);
 	ShowAir(FCataclysmIslandAir::IsShown());
 	TArray<UStaticMesh*> Models;
@@ -822,19 +831,4 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 	{
 		InTheLava.Add(FVector3f(FVector2f(Pile), 33.0f));
 	}
-}
-
-bool ACataclysmIslandGround::IsClearOfWalkedGround(const FCataclysmFloorPlan& Plan, FIntPoint Cell, int32 Cells)
-{
-	for (int32 Y = -Cells; Y <= Cells; ++Y)
-	{
-		for (int32 X = -Cells; X <= Cells; ++X)
-		{
-			if (Plan.IsFloor(Cell + FIntPoint(X, Y)))
-			{
-				return false;
-			}
-		}
-	}
-	return true;
 }
