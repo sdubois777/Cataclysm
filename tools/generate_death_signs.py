@@ -1729,7 +1729,8 @@ def flown(noise) -> None:
     look = code(g, FLOWN, {
         "P": carried(g, g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS,
                                local_origin=unreal.LocalPositionOrigin.INSTANCE)), "Noise": picture(g, noise, "MASKS")}, THREE, ())
-    g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
+    # WITH ONE OUTPUT ONLY it has no name: "return" is there only beside others.
+    g.out(look, unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.number(0.85), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.number(0.15), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
