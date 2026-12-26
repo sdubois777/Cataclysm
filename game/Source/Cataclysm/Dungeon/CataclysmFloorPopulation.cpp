@@ -390,10 +390,12 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	// short, the worst at 0.370). An ordinary floor is not crowded.
 	const float Crowding = (Plan.Layout == ECataclysmFloorLayout::Arena && Brief.bOneWave)
 		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
-		: Plan.Layout == ECataclysmFloorLayout::LavaIslands ? LavaIslandsCrowding : 1.0f;
+		: 1.0f;
+	// LAVA ISLANDS HAVE FEWER WALKED CELLS THAN HALLS and hold as many creatures, so they stand a little closer. 2026-12-26.
+	const float OnIslands = Plan.Layout == ECataclysmFloorLayout::LavaIslands ? LavaIslandsCrowding : 1.0f;
 	// THE ENTRANCE KEEP-OUT FOR THIS LAYOUT: six cells on an arena, eight elsewhere. Issue #3020; see the header.
 	const int32 KeepOut = LeastCellsFromEntranceOn(Plan.Layout);
-	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale) * Crowding;
+	const float Density = EnemiesPerWalkableCell * OnIslands * FMath::Max(0.0f, Scale) * Crowding;
 	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
