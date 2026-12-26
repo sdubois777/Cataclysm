@@ -340,10 +340,12 @@ float Turn = Luck.w * 6.28 + 0.5 * (Luck.x - 0.5) * Age;
 """ + FACES
 #: OVER WALKED GROUND it is thinner: what counts is what lies behind each point of it, as the camera looks. A little red from below only in its first half metre.
 SMOKE_SEEN = AGE + """
-float Out = length(UV * 2 - 1);
+// STRETCHED ALONG THE WIND AND TORN by two layers of noise, so that no piece is a disc.
+float2 Span = (UV * 2 - 1) * float2(1, 1.35);
+float Out = length(Span);
 float One = Noise.Sample(NoiseSampler, UV * 0.33 + Luck.xy * 7 + Round * 0.37 + Time * 0.010).r - 0.62;
 float Two = Noise.Sample(NoiseSampler, UV * 0.85 + One * 0.5 + Luck.zw * 5 - Time * 0.025).r - 0.62;
-float Thick = smoothstep(0, 0.75, 0.95 - Out + 1.5 * One + 0.9 * Two - 0.35 * Age) * smoothstep(1, 0.75, Out);
+float Thick = smoothstep(0, 1.0, 0.72 - Out + 2.9 * One + 1.7 * Two - 0.35 * Age) * smoothstep(1, 0.45, Out);
 float2 Behind = Eye.xy + (Where.xy - Eye.xy) * (Eye.z - FloorAt) / max(Eye.z - Where.z, 50);
 float Away = Lands.SampleLevel(LandsSampler, (Behind - float2(FromX, FromY)) / float2(SpanX, SpanY), 0).g * 1000 - 50;
 Cover = Most * Luck.z * Thick * smoothstep(0, 0.18, Age) * smoothstep(1, 0.5, Age) * lerp(0.4, 1, smoothstep(0, 150, Away)) * saturate((Behinds - Before) / 50);
@@ -535,7 +537,7 @@ def materials() -> None:
 def air(noise: str) -> None:
     """Three materials without light of their own, each of which moves the squares of its model."""
     for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.4, "Large": 4.5, "Falls": 45.0, "Bright": 0.17}),
-                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.42, "Bright": 0.10}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.0, "Rises": 170.0, "Bright": 2.2})):
+                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.52, "Bright": 0.10}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.0, "Rises": 170.0, "Bright": 2.2})):
         made, g = begun(name, True)
         for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "two_sided": True}.items():
             fx.set_and_check(made, key, value)

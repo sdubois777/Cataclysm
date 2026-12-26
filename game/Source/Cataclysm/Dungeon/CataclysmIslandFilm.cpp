@@ -501,6 +501,22 @@ namespace CataclysmIslandFilm
 			FScreenshotRequest::RequestScreenshot(Film.Folder / FString::Printf(TEXT("%05d.png"), Film.Pictures++), /*bInShowUI=*/false,
 												  /*bAddFilenameSuffix=*/false);
 		}
+		if (Film.bAir)
+		{
+			// NOBODY COMES while the player stands still: the air is to be seen then.
+			const bool bQuiet = Seen < 5 * GameFramesASecond - GameFramesASecond / 2 || Film.FightEnded != INDEX_NONE;
+			for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Held : Film.Fighting)
+			{
+				if (AController* const Brain = Held.IsValid() ? Held->GetController() : nullptr)
+				{
+					Brain->SetActorTickEnabled(!bQuiet);
+					if (bQuiet)
+					{
+						Brain->StopMovement();
+					}
+				}
+			}
+		}
 		if (Seen < (Film.bAir ? 5 * GameFramesASecond : GameFramesASecond / 2))
 		{
 			return true;

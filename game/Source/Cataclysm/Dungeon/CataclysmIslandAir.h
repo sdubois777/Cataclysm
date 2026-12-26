@@ -35,9 +35,9 @@ struct FCataclysmIslandAir
 	/** SMOKE. One soft piece for each place, so far apart over open lava and over its crust. `Most` is what one piece hides of what lies behind it. */
 	float SmokeApartCm = 210.0f;
 	float SmokeApartOverCrustCm = 520.0f;
-	float SmokeWideCm = 300.0f;
+	float SmokeWideCm = 380.0f;
 	float SmokeRisesCm = 260.0f;
-	float SmokeMost = 0.42f;
+	float SmokeMost = 0.52f;
 	float SmokeBright = 0.10f;
 
 	/** SPARKS, only over open lava. */
