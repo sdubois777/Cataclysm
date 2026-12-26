@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDeathLookParts.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 
 #include "AbilitySystem/CataclysmCoffinNails.h"
 #include "AbilitySystem/CataclysmDeathFar.h"
@@ -84,6 +86,17 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		FCataclysmDeathFlock::Wheels(Scene.User, Scene.Place.RadiusCm, Scene.Shown);
 	}
 
+	/** None Spared, with the enchantment that gives every bolt of it Necrosis. ITS ROW ROTS NOBODY, so only one that does carry it is grey; said at the
+	 *  hit and again as a row lays it, whichever comes later. */
+	void RotsWhereABoltStruck(const FScene& Scene)
+	{
+		const ACharacter* const Enemy = EnemyOf(Scene);
+		if (Enemy && UCataclysmSkillEffects::HasTag(Enemy, UCataclysmDebuffs::NecrosisTag()))
+		{
+			RotTheWound(Scene);
+		}
+	}
+
 	// ---------------------------------------------------------------- Coffin Nail
 
 	void NailFlies(const FScene& Scene)
@@ -152,6 +165,8 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	struct FLit
 	{
 		TWeakObjectPtr<ACataclysmModelLook> Candles;
+		/** Those lit later, one for each bolt that a kill added. */
+		TArray<TWeakObjectPtr<ACataclysmModelLook>> Later;
 		TWeakObjectPtr<ACataclysmDeathShown> Shown;
 		FVector Middle = FVector::ZeroVector;
 		int32 HowMany = 0;
@@ -223,16 +238,31 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 			Scene.Shown.Every(0.02f, [](ACataclysmDeathShown& Shown) { Shown.End(); });
 		}
 		Its->LastAt = Now;
+		// A KILL ADDED A BOLT, and one more candle is lit for it.
+		if (Many > Its->HowMany && Its->Shown.IsValid())
+		{
+			ACataclysmModelLook* const More = FCataclysmDeathFar::CandlesRound(Scene.User, Its->Middle, Many, /*From=*/Its->HowMany);
+			Its->Shown->Add(More);
+			Its->Later.Add(More);
+			Its->HowMany = Many;
+		}
 		if (Out > Its->Out)
 		{
 			FCataclysmVisualPlace Smoke;
-			Smoke.At = FCataclysmDeathFar::CandleStands(Its->Middle, Out - 1, Its->HowMany);
+			Smoke.At = FCataclysmDeathFar::CandleStands(Its->Middle, Out - 1);
 			Smoke.At.Z += FlameCm - Scene.User.GetSimpleCollisionHalfHeight();
 			Smoke.Toward = Smoke.At + FVector::ForwardVector;
 			FCataclysmSkillVisuals::Play(&Scene.User, Scene.SkillRow, CandleSmokes, Death, Smoke);
 		}
 		Its->Out = Out;
 		FCataclysmDeathFar::CandlesOut(*Its->Candles, Out);
+		for (const TWeakObjectPtr<ACataclysmModelLook>& One : Its->Later)
+		{
+			if (One.IsValid())
+			{
+				FCataclysmDeathFar::CandlesOut(*One, Out);
+			}
+		}
 	}
 
 	/** And its bolt, which leaves a long pale line behind it when an enchantment has it stop at nobody. */
@@ -370,6 +400,8 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Nailed, &NailStaysIn, ESign::Nail, nullptr, nullptr, UntilItEndsItself},
 		{TEXT("Death_Crossbow_Ultimate"), EMoment::Loosed, &CandleGoesOut, ESign::Candle, nullptr, nullptr, UntilItEndsItself},
 		{TEXT("Death_Crossbow_Ultimate"), EMoment::Flight, &BoltThatSparesNone, ESign::Nail},
+		{TEXT("Death_Crossbow_Ultimate"), EMoment::Hit, &RotsWhereABoltStruck, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
+		{TEXT("Death_Crossbow_Ultimate"), EMoment::Wound, &RotsWhereABoltStruck, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Crossbow_Movement"), EMoment::Flight, &SeamUnderTheBolt, ESign::Nail, nullptr, nullptr, 2.0f, ESign::Frost},
 		{TEXT("Death_Crossbow_Movement"), EMoment::Hit, &RimeClimbsTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Crossbow_Special"), EMoment::Rises, &GraveUnder, ESign::Earth, nullptr, nullptr, 3.2f},

@@ -67,6 +67,16 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		RimeFor(Scene, 30.0f);
 	}
 
+	/** The enemy it vaulted over: grey runs out from the wound in its back, over a third of its height. PALE VAULT ROTS NOBODY, so it goes by itself. */
+	void WoundInTheBack(const FScene& Scene)
+	{
+		const ACharacter* Enemy = EnemyOf(Scene);
+		if (USkeletalMeshComponent* Body = Enemy ? Enemy->GetMesh() : nullptr)
+		{
+			FCataclysmDeathSigns::Rot(*Body, Scene.Place.At, static_cast<float>(HeightOf(Enemy)) * 0.34f, 2.0f);
+		}
+	}
+
 	/** Pale Rider. ITS ROW STATES 50: the rime climbs to the hips. */
 	void RimeToTheHips(const FScene& Scene)
 	{
@@ -258,6 +268,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Movement"), EMoment::Leave, DeathCrumbs, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Spear_Movement"), EMoment::Arrive, DeathCrumbs, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Spear_Movement"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Spear_Movement"), EMoment::Crossed, DeathReaped, ESize::Body, BodyCm, 2},
 		{TEXT("Death_Spear_Movement"), DustOutOfTheCrack, DeathRidgeLine, ESize::Radius, RidgeLineCm, 12},
 		{TEXT("Death_Spear_Movement"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
 
@@ -284,6 +295,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::Arrive, &FrostWhereItLands, ESign::Frost, nullptr, nullptr, 5.0f},
 		{TEXT("Death_Spear_Movement"), EMoment::Hit, &RimeOnTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
+		{TEXT("Death_Spear_Movement"), EMoment::Crossed, &WoundInTheBack, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::LineAhead, &RibsSnapUp, ESign::Coffin, nullptr, nullptr, 3.2f, ESign::Frost},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, &StandsWhereItStopped},
 	};

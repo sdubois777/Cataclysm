@@ -1741,12 +1741,33 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarCandlesTest, "Cataclysm.DeathFar.On
 	}
 	CataclysmTestWorld::RunClock(World, 3.0f);
 	TestEqual(TEXT("**NONE STAYS**"), LooksIn(World).Num(), 0);
+	// A KILL ADDS A BOLT to a volley that is under way.
+	for (const int32 Many : {Bolts, Bolts, Bolts + 1})
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = User->GetActorLocation();
+		Place.HowMany = Many;
+		Place.Strength = 0.5f;
+		FCataclysmDeathLooks::Look.Play(*User, Row, EMoment::Loosed, TEXT("Death"), Place);
+		CataclysmTestWorld::RunClock(World, 0.1f);
+	}
+	int32 Lit = 0;
+	for (ACataclysmModelLook* Look : LooksIn(World))
+	{
+		for (int32 Which = 0; Look && Which < 3; ++Which)
+		{
+			Lit += Look->CountOf(FCataclysmDeathSigns::ModelOf(ESign::Candle, Which));
+		}
+	}
+	TestEqual(TEXT("**ONE CANDLE MORE FOR THE BOLT THAT WAS ADDED**"), Lit, Bolts + 1);
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestEqual(TEXT("**AND NONE OF THEM STAYS**"), LooksIn(World).Num(), 0);
 	// NO RING OF EQUAL THINGS: they stand at different distances, with wide gaps between the groups.
 	TArray<double> Turns;
 	double Nearest = 1000.0, Farthest = 0.0;
 	for (int32 Index = 0; Index < Bolts; ++Index)
 	{
-		const FVector At = FCataclysmDeathFar::CandleStands(FVector::ZeroVector, Index, Bolts);
+		const FVector At = FCataclysmDeathFar::CandleStands(FVector::ZeroVector, Index);
 		Turns.Add(FMath::RadiansToDegrees(FMath::Atan2(At.Y, At.X)));
 		Nearest = FMath::Min(Nearest, At.Size2D());
 		Farthest = FMath::Max(Farthest, At.Size2D());
@@ -1855,6 +1876,46 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarFlockTest, "Cataclysm.DeathFar.TheC
 		++Left;
 	}
 	TestEqual(TEXT("and nothing of it is left"), Left, 0);
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarVaultedTest, "Cataclysm.DeathFar.TheVaultedEnemysWoundIsInItsBack")
+{
+	using namespace CataclysmDeathBelowTest;
+	const TCHAR* const Row = TEXT("Death_Spear_Movement");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+	const FUser User(World, TEXT("Spear"));
+	if (!TestNotNull(TEXT("a user"), User.System))
+	{
+		return false;
+	}
+	UCataclysmMovementSkill* Skill = User.Learn<UCataclysmMovementSkill>(Row);
+	const FVector Stands(600.0, 0.0, 0.0);
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Stands);
+	if (!TestTrue(TEXT("set-up"), Skill && Enemy))
+	{
+		return false;
+	}
+	// WITHOUT THE ROW NOBODY IS VAULTED OVER.
+	TestEqual(TEXT("nothing before the leap"), AskedAt(Answer, Row, EMoment::Crossed).Num(), 0);
+	User.Wears(UCataclysmMovementSkill::MovementVaultsOverMetresStat, 3.0f);
+	Skill->ClickedTarget = Enemy;
+	if (!TestTrue(TEXT("it leaps"), User.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle())))
+	{
+		return false;
+	}
+	// NO MOVEMENT COMPONENT RUNS IN THIS WORLD, so it is put where the leap goes before its time is over.
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	User.Character->SetActorLocation(FVector(9.0 * M, 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	const TArray<FAsked> Wounds = AskedAt(Answer, Row, EMoment::Crossed, TEXT("NS_Death_Reaped"));
+	if (TestEqual(TEXT("**ONE WOUND**"), Wounds.Num(), 1))
+	{
+		TestTrue(*FString::Printf(TEXT("**ON THE FAR SIDE OF THE ENEMY** from where they came: %.0f"), Wounds[0].At.X), Wounds[0].At.X > Stands.X + 15.0);
+	}
 	return true;
 }
 

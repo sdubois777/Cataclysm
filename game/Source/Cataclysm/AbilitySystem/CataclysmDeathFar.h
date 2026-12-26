@@ -33,11 +33,11 @@ struct CATACLYSM_API FCataclysmDeathFar
 	static ACataclysmModelLook* BoltOn(const AActor& User, USceneComponent& Shot, bool bNail);
 
 	/** So many grave candles in uneven groups round a place, no farther from it than 260 cm. THEY STAND ON THE FLOOR and turn with nobody. */
-	static ACataclysmModelLook* CandlesRound(const AActor& User, const FVector& Middle, int32 HowMany);
+	static ACataclysmModelLook* CandlesRound(const AActor& User, const FVector& Middle, int32 HowMany, int32 From = 0);
 	/** So many of them are out, and the last went now. */
 	static void CandlesOut(ACataclysmModelLook& Candles, int32 HowMany);
 	/** Where one of them stands, on the floor's own height as `Middle` has it, and how high its flame is. */
-	static FVector CandleStands(const FVector& Middle, int32 Which, int32 HowMany);
+	static FVector CandleStands(const FVector& Middle, int32 Which);
 	static constexpr int32 MostCandles = 24;
 
 	/** Dirty frost in crooked streaks outward from a place. */

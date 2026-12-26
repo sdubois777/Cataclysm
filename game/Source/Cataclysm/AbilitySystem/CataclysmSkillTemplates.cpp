@@ -8564,7 +8564,8 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		FCataclysmVisualPlace Loosed;
 		Loosed.At = From;
 		Loosed.Toward = Aim;
-		Loosed.HowMany = RackCountThisUse >= 0 ? RackCountThisUse : Params.Count;
+		// WITH THE ONES THAT KILLS HAVE ADDED BY NOW.
+		Loosed.HowMany = ThrowsThisUse();
 		Loosed.Strength = Loosed.HowMany > 0 ? FMath::Clamp(static_cast<float>(ThrowsThisUse() - ThrowsMade) / Loosed.HowMany, 0.0f, 1.0f) : 0.0f;
 		Loosed.bFromADevice = CastingDevice() != nullptr;
 		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Loosed, TypeItsEffectsAreDrawnAs(), Loosed);
@@ -16972,6 +16973,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 		const bool bBegan = BeginAttackOn(Targets);
 		HitScaledSharingWithAllies(Others, Consumed, Allies);
 		HitTargets({Vaulted}, PercentHitScaledGivesAnAlly(Consumed) * (1.0f + VaultedOverMorePercent / 100.0f));
+		// SEEN ON THE SIDE THE USER LANDED ON, which is its back when it looked at them.
+		const FVector Behind = (ArrivedAt - Vaulted->GetActorLocation()).GetSafeNormal2D() * Vaulted->GetSimpleCollisionRadius();
+		DrawItsOwnEffects(ECataclysmVisualMoment::Crossed, Vaulted->GetActorLocation() + Behind, ArrivedAt, Vaulted);
 		if (bBegan)
 		{
 			EndAttack();

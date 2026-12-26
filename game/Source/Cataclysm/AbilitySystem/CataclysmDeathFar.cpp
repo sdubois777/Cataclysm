@@ -123,7 +123,7 @@ ACataclysmModelLook* FCataclysmDeathFar::BoltOn(const AActor& User, USceneCompon
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Flies, 1), Holds);
 }
 
-FVector FCataclysmDeathFar::CandleStands(const FVector& Middle, int32 Which, int32 HowMany)
+FVector FCataclysmDeathFar::CandleStands(const FVector& Middle, int32 Which)
 {
 	using namespace CataclysmDeathFarFile;
 	struct FGroup
@@ -135,12 +135,12 @@ FVector FCataclysmDeathFar::CandleStands(const FVector& Middle, int32 Which, int
 	constexpr int32 Belongs[] = {0, 1, 0, 2, 1, 3, 0, 2, 0, 1, 3, 0};
 	const FGroup& Its = Groups[Belongs[Which % UE_ARRAY_COUNT(Belongs)]];
 	const double Turn = FMath::DegreesToRadians(Its.Degrees), Round = UE_DOUBLE_TWO_PI * Uneven(Which, 0.618034);
-	// NEXT TO EACH OTHER and not in each other: a candle is 7 cm thick.
-	const double Off = 9.0 + (HowMany > 12 ? 48.0 : 34.0) * Uneven(Which, 0.754878);
+	// NEXT TO EACH OTHER and not in each other: a candle is 7 cm thick. THOSE AFTER THE FIRST TWELVE stand farther out.
+	const double Off = 9.0 + (Which >= UE_ARRAY_COUNT(Belongs) ? 48.0 : 34.0) * Uneven(Which, 0.754878);
 	return Middle + FVector(FMath::Cos(Turn) * Its.FarCm + FMath::Cos(Round) * Off, FMath::Sin(Turn) * Its.FarCm + FMath::Sin(Round) * Off, 0.0);
 }
 
-ACataclysmModelLook* FCataclysmDeathFar::CandlesRound(const AActor& User, const FVector& Middle, int32 HowMany)
+ACataclysmModelLook* FCataclysmDeathFar::CandlesRound(const AActor& User, const FVector& Middle, int32 HowMany, int32 From)
 {
 	using namespace CataclysmDeathFarFile;
 	constexpr float ComesFromUnderCm = 34.0f;
@@ -148,10 +148,10 @@ ACataclysmModelLook* FCataclysmDeathFar::CandlesRound(const AActor& User, const 
 	const int32 Many = FMath::Clamp(HowMany, 1, MostCandles);
 	TArray<FCataclysmModelPiece> Pieces;
 	Pieces.Reserve(Many);
-	for (int32 Index = 0; Index < Many; ++Index)
+	for (int32 Index = From; Index < Many; ++Index)
 	{
 		FCataclysmModelPiece& One = Pieces.Add_GetRef(PartOf(ESign::Candle, 0.0f, FMath::TruncToInt(Uneven(Index, 0.569840) * Heights) % Heights));
-		One.Stands = FTransform(FRotator(0.0, 360.0 * Uneven(Index, 0.618034), 0.0), CandleStands(Middle, Index, Many));
+		One.Stands = FTransform(FRotator(0.0, 360.0 * Uneven(Index, 0.618034), 0.0), CandleStands(Middle, Index));
 		One.OverTheFloorCm = 0.0f;
 		One.LengthCm = ComesFromUnderCm;
 		One.SizeCm = 100.0f * static_cast<float>(1.05 + 0.35 * Uneven(Index, 0.438579));
