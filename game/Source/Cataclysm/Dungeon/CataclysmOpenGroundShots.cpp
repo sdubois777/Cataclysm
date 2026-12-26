@@ -58,15 +58,15 @@ namespace CataclysmOpenGroundShots
 	/** `statue` goes to the last floor of the dungeon, so it comes after every view of the first. */
 	const TCHAR* const TownViews[] = {TEXT("square"), TEXT("street"), TEXT("edge"), TEXT("above")};
 	const TCHAR* const FieldViews[] = {TEXT("trench"), TEXT("passage"), TEXT("pit"), TEXT("end"), TEXT("above")};
-	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("high"), TEXT("river"), TEXT("statue")};
-	/** `river` and, on the islands, `middle` with its pool are six seconds of the game too, a picture for every second frame, the camera still. `high` is `middle` seen from 12 m. */
+	const TCHAR* const IslandViews[] = {TEXT("road"), TEXT("gap"), TEXT("yard"), TEXT("shore"), TEXT("middle"), TEXT("above"), TEXT("high"), TEXT("river"), TEXT("statue"), TEXT("lake"), TEXT("mouth")};
+	/** `river` and `lake` are six seconds of the game too, a picture for every second frame, the camera still. `high` is `middle` seen from 12 m. */
 	constexpr int32 GameFramesASecond = 60;
 	constexpr int32 RiverFrames = 6 * GameFramesASecond;
 	constexpr double HighCm = 1200.0;
 
 	bool IsFilmed(bool bIslands, const FString& View)
 	{
-		return bIslands && (View == TEXT("river") || View == TEXT("middle"));
+		return bIslands && (View == TEXT("river") || View == TEXT("lake"));
 	}
 
 	/** A creature this near a gun pit's middle is in the picture of the pit. */
@@ -239,8 +239,15 @@ namespace CataclysmOpenGroundShots
 		return NearestGroundTo(Plan, Wanted);
 	}
 
-	/** The walkable cell that has the most of a running river before the camera. */
-	FIntPoint AtTheBroadestRiver(const FCataclysmFloorPlan& Plan)
+	enum class ELava : uint8
+	{
+		River,
+		Lake,
+		Mouth
+	};
+
+	/** The walkable cell that has the most of an open river before the camera, or of a lake's crust, or of both. */
+	FIntPoint AtTheLava(const FCataclysmFloorPlan& Plan, ELava Kind)
 	{
 		const FCataclysmIslandTerrain Land = FCataclysmIslandTerrain::Of(Plan, ACataclysmIslandGround::LavaBelowCm);
 		FIntPoint Best = Plan.Entrance;
@@ -253,18 +260,24 @@ namespace CataclysmOpenGroundShots
 				continue;
 			}
 			const FVector Middle = ACataclysmOpenGround::FromTheMiddle(Plan, Cell.X + 0.5, Cell.Y + 0.5);
-			float Runs = 0.0f;
+			float Open = 0.0f;
+			float Closed = 0.0f;
 			for (int32 Y = -12; Y <= 12; ++Y)
 			{
 				for (int32 X = -4; X <= 10; ++X)
 				{
 					const FIntPoint At = Land.NearestTo(FVector2D(Middle) + FVector2D(X, Y) * FCataclysmIslandTerrain::StepCm);
-					Runs += Land.Run[Land.IndexOf(At.X, At.Y)].Size();
+					const int32 There = Land.IndexOf(At.X, At.Y);
+					// NOT THE BANKS of a river, which are closed too: a lake is what lies far from every bank.
+					const bool bFarFromBanks = Land.Height[There] < -Land.BelowCm - 70.0f;
+					Open += Land.Stream[There];
+					Closed += bFarFromBanks && Land.Stream[There] < 0.1f ? 1.0f : 0.0f;
 				}
 			}
-			if (Runs > Most)
+			const float Shows = Kind == ELava::River ? Open - Closed : Kind == ELava::Lake ? Closed - Open : FMath::Min(Open, Closed);
+			if (Shows > Most)
 			{
-				Most = Runs;
+				Most = Shows;
 				Best = Cell;
 			}
 		}
@@ -311,7 +324,11 @@ namespace CataclysmOpenGroundShots
 		}
 		else if (View == 7)
 		{
-			Wanted = AtTheBroadestRiver(Plan);
+			Wanted = AtTheLava(Plan, ELava::River);
+		}
+		else if (View == 9 || View == 10)
+		{
+			Wanted = AtTheLava(Plan, View == 9 ? ELava::Lake : ELava::Mouth);
 		}
 		else if (View == 4 || View == 6)
 		{
