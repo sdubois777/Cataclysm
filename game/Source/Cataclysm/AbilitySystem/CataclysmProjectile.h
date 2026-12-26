@@ -236,6 +236,8 @@ public:
 
 	/** Its body flies the other way round from now on, for a spear that is called back out of the floor and does not spin. */
 	void FliesHandleFirst();
+	/** Whether it was told so. A look that hangs a weapon of its own on the shot asks. */
+	bool DoesFlyHandleFirst() const { return bFliesHandleFirst; }
 	/** 1 on its edge, 0 lying flat. */
 	float HowFarOnItsEdge() const { return OnItsEdge; }
 
@@ -1467,6 +1469,7 @@ private:
 	/** See `RollsOnItsEdge`; and how long it takes to tip over. */
 	bool bTurnsOverInTheAir = false;
 	bool bBackHandleFirst = false;
+	bool bFliesHandleFirst = false;
 	float OnItsEdge = 0.0f;
 	static constexpr float TipsOverInSeconds = 0.15f;
 

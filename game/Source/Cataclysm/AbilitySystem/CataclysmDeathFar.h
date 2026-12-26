@@ -60,6 +60,9 @@ struct CATACLYSM_API FCataclysmDeathFar
 	/** A copy of the held spear stands slanting in the floor at a place, its butt toward `Back`, for as long as `Shown` lives. Null with no weapon in the hand. */
 	static UStaticMeshComponent* SpearStandsIn(ACataclysmDeathShown& Shown, const UStaticMeshComponent& Held, const FVector& At, const FVector& Back);
 
+	/** A spear flies on a shot, level, its point ahead or its butt, for as long as `Shown` lives and the shot does. `bPointsUp`: its point is at the upper end of the model. */
+	static UStaticMeshComponent* SpearOn(ACataclysmDeathShown& Shown, UStaticMesh& Spear, const FVector& Scale, bool bPointsUp, USceneComponent& Shot, bool bButtAhead);
+
 	/** The parameter that `CandlesOut` sets. */
 	static const FName Out;
 };

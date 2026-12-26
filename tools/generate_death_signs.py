@@ -1730,8 +1730,10 @@ def dress(name: str, model: str, look) -> None:
     # A SCRIPT RUN HAS NO INSTANCE of this subsystem (Unreal 5.9); the class's own object answers as well.
     meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
     rows = meshes.get_num_uv_channels(shape, 0)
-    if rows != 2:
-        fx.stop(f"{model} has {rows} rows of picture places and not 2, so its pieces would not come apart")
+    # THOSE THAT ARE TURNED IN THEIR MATERIALS hold two rows more: where each corner turns, and with what.
+    wanted = 4 if name in TURNED else 2
+    if rows != wanted:
+        fx.stop(f"{model} has {rows} rows of picture places and not {wanted}, so its pieces would not come apart")
     for part in range(len(shape.static_materials)):
         shape.set_material(part, look)
     # THE MATERIAL MOVES ITS CORNERS FAR OUT of the model's own box, and what is outside of that is not drawn at the edge of the screen.

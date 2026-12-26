@@ -8096,8 +8096,9 @@ void UCataclysmProjectileSkill::LeaveTheLanceAt(ACataclysmProjectile* Shot)
 		Stands.Seconds = Seconds;
 		StandingLanceLooks = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::HoldsAPlace, Stands);
 	}
-	if (Marker)
+	if (Marker && StandingLanceLooks.IsEmpty())
 	{
+		// ONLY WHERE THE SKILL SHOWS NONE OF ITS OWN, or it stands there twice.
 		UCataclysmLodgedWeapon::LodgeIn(Marker, SkillTags, Shot->StartedAt, Seconds);
 	}
 

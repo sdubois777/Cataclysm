@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import pathlib
 import re
+from unittest import mock
 
 import pytest
 from test_death_signs import MATERIALS, tables
@@ -16,7 +17,6 @@ CODE = ROOT / "game/Source/Cataclysm/AbilitySystem"
 
 @pytest.fixture(scope="module")
 def signs():
-    from unittest import mock
     return tables("generate_death_signs", generate_effect_materials=MATERIALS, generate_ground_looks=mock.MagicMock())
 
 
@@ -53,6 +53,24 @@ def test_the_rider_sits_on_the_horses_back_and_goes_with_its_stride():
     assert all(0 < 95 + key["pelvis"][2] - back < 14 for key in rides["keys"])
     # HIS LEGS HANG BESIDE THE RIBS, which are 27 cm wide to each side there.
     assert all(abs(key[foot][0]) > 30 for key in rides["keys"] for foot in ("foot_l", "foot_r"))
+
+
+@pytest.mark.parametrize(("name", "rows", "taken"), [("Steed", 4, True), ("Crow", 4, True), ("Steed", 2, False), ("Reach", 2, True), ("Reach", 4, False)])
+def test_a_turned_model_is_taken_with_its_four_rows_and_every_other_with_two(signs, monkeypatch, name, rows, taken):
+    class Stopped(Exception):
+        pass
+
+    monkeypatch.setattr(signs, "found", lambda path: path)
+    monkeypatch.setattr(signs, "replace", lambda path: None)
+    monkeypatch.setattr(signs.fx, "stop", mock.Mock(side_effect=Stopped))
+    monkeypatch.setattr(signs.fx, "save", lambda asset: None)
+    signs.unreal.get_editor_subsystem.return_value.get_num_uv_channels.return_value = rows
+    signs.unreal.EditorAssetLibrary.duplicate_asset.return_value.static_materials = [None]
+    if taken:
+        signs.dress(name, "SM_Death_any", None)
+    else:
+        with pytest.raises(Stopped):
+            signs.dress(name, "SM_Death_any", None)
 
 
 def test_the_horse_falls_as_long_as_the_game_waits(signs):

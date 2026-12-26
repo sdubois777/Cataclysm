@@ -5,12 +5,15 @@
 #include "AbilitySystem/CataclysmDeathFar.h"
 #include "AbilitySystem/CataclysmDeathGrips.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
+#include "Items/CataclysmWeaponMeshes.h"
 
 /** THE LOOKS OF DEATH'S SPEAR (`docs/Skill_Looks.md`, "Death"): it strikes from far. As `CataclysmSkillVisualsDeathWhip.cpp`. THE SIZES AND SECONDS ARE FIRST FIGURES
  *  (2026-12-26), to be judged in pictures at the game's own camera. */
@@ -102,6 +105,16 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		if (UStaticMeshComponent* Spear = SpearOf(Scene))
 		{
 			Scene.Shown.Add(FCataclysmDeathFar::ReachOutOf(Scene.User, *Spear, StumpCm));
+			// NOT ON THE NEXT WEAPON: taking the spear off ends the buff, which begins the short grip, and the hand's component stays when its model
+			// changes. What the short grip DOES goes on for its seconds.
+			constexpr float AskEverySeconds = 0.1f;
+			Scene.Shown.Every(AskEverySeconds, [Hand = TWeakObjectPtr<const UStaticMeshComponent>(Spear), Was = TWeakObjectPtr<const UStaticMesh>(Spear->GetStaticMesh())](ACataclysmDeathShown& Shown)
+			{
+				if (!Hand.IsValid() || !Was.IsValid() || Hand->GetStaticMesh() != Was.Get())
+				{
+					Shown.End();
+				}
+			});
 		}
 	}
 
@@ -232,6 +245,49 @@ namespace CataclysmSkillVisualsDeathSpearFile
 
 	// ---------------------------------------------------------------- Soul Lance
 
+	/** OUT OF A TRAP IT IS THE SPEAR OF THE TABLE, because its owner may hold another weapon by then. */
+	void SpearFlies(const FScene& Scene, bool bButtAhead)
+	{
+		USceneComponent* Shot = Scene.Shown.On();
+		if (!Shot)
+		{
+			return;
+		}
+		if (Scene.Place.bFromADevice)
+		{
+			// ONE THAT DID NOT LOAD IS NOT ASKED FOR AGAIN IN THIS RUN: `MeshFor` warns each time.
+			static bool bNotHere = false;
+			const FName Base(TEXT("Weapon_Spear"));
+			const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
+			float Scale = 1.0f;
+			UStaticMesh* Spear = bNotHere ? nullptr : UCataclysmWeaponMeshes::MeshFor(Table, Base, Scale);
+			bNotHere = !Spear;
+			if (Spear)
+			{
+				const bool bPointsUp = UCataclysmWeaponMeshes::StrikingPart(Table, Base, Spear->GetBounds()).Z >= 0.0;
+				FCataclysmDeathFar::SpearOn(Scene.Shown, *Spear, FVector(Scale), bPointsUp, *Shot, bButtAhead);
+				return;
+			}
+		}
+		if (const UStaticMeshComponent* Held = SpearOf(Scene); Held && Held->GetStaticMesh())
+		{
+			FCataclysmDeathFar::SpearOn(Scene.Shown, *Held->GetStaticMesh(), Held->GetComponentScale(), FCataclysmSkillBodies::StrikingEndCm(*Held) >= 0.0f, *Shot, bButtAhead);
+		}
+	}
+
+	/** The hand has let it go. CALLED BACK OUT OF THE FLOOR IT IS A SHOT OF ITS OWN, and that one flies butt first. */
+	void LanceFlies(const FScene& Scene)
+	{
+		const USceneComponent* On = Scene.Shown.On();
+		const ACataclysmProjectile* Shot = On ? Cast<ACataclysmProjectile>(On->GetOwner()) : nullptr;
+		SpearFlies(Scene, /*bButtAhead=*/Shot && Shot->DoesFlyHandleFirst());
+	}
+
+	void LanceFliesBack(const FScene& Scene)
+	{
+		SpearFlies(Scene, /*bButtAhead=*/true);
+	}
+
 	/** 36: it stands where it came to rest until it is called back. */
 	void StandsWhereItStopped(const FScene& Scene)
 	{
@@ -297,6 +353,8 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Movement"), EMoment::Hit, &RimeOnTheLegs, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::Crossed, &WoundInTheBack, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Movement"), EMoment::LineAhead, &RibsSnapUp, ESign::Coffin, nullptr, nullptr, 3.2f, ESign::Frost},
+		{TEXT("Death_Spear_Special"), EMoment::Flight, &LanceFlies},
+		{TEXT("Death_Spear_Special"), EMoment::FlightBack, &LanceFliesBack},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, &StandsWhereItStopped},
 	};
 }

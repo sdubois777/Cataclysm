@@ -260,6 +260,36 @@ ACataclysmModelLook* FCataclysmDeathFar::SteedRuns(const AActor& User, const FVe
 	return ACataclysmModelLook::Show(User, MakeArrayView(&Horse, 1));
 }
 
+UStaticMeshComponent* FCataclysmDeathFar::SpearOn(ACataclysmDeathShown& Shown, UStaticMesh& Spear, const FVector& Scale, bool bPointsUp, USceneComponent& Shot, bool bButtAhead)
+{
+	AActor* Carries = Shot.GetOwner();
+	if (!Carries)
+	{
+		return nullptr;
+	}
+	const FBox Whole = Spear.GetBoundingBox();
+	// THE END THAT GOES AHEAD IS AT THE SHOT'S MIDDLE, as a thrown weapon's is: that is where it strikes.
+	const bool bUpAhead = bPointsUp != bButtAhead;
+	const FQuat Turned = FQuat::FindBetweenNormals(FVector::UpVector * (bUpAhead ? 1.0 : -1.0), FVector::ForwardVector);
+	const FVector Ahead(Whole.GetCenter().X, Whole.GetCenter().Y, bUpAhead ? Whole.Max.Z : Whole.Min.Z);
+	// ON THE SHOT AND NOT ON WHAT SHOWS IT, so that it goes in the same picture as the shot.
+	UStaticMeshComponent* Copy = NewObject<UStaticMeshComponent>(Carries);
+	Copy->SetStaticMesh(&Spear);
+	Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copy->SetupAttachment(&Shot);
+	Copy->SetUsingAbsoluteScale(true);
+	Copy->SetRelativeTransform(FTransform(Turned, -Turned.RotateVector(Ahead * Scale), Scale));
+	Copy->RegisterComponent();
+	Shown.AtTheEnd([Flies = TWeakObjectPtr<UStaticMeshComponent>(Copy)]
+	{
+		if (Flies.IsValid())
+		{
+			Flies->DestroyComponent();
+		}
+	});
+	return Copy;
+}
+
 UStaticMeshComponent* FCataclysmDeathFar::SpearStandsIn(ACataclysmDeathShown& Shown, const UStaticMeshComponent& Held, const FVector& At, const FVector& Back)
 {
 	/** So deep it is in the floor, and so far from upright it stands. */

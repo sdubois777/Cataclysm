@@ -1660,6 +1660,131 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarReaperTest, "Cataclysm.DeathFar.The
 	return true;
 }
 
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarLanceTest, "Cataclysm.DeathFar.TheThrownSpearIsSeenOnItsShotAndGoesWithIt")
+{
+	using namespace CataclysmDeathBelowTest;
+	// A STAND-IN FOR THE SPEAR, whose model is in no folder of ours: a rod of the engine's, 100 cm long and pointing up out of the hand.
+	UStaticMesh* const Rod = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (!TestNotNull(TEXT("set-up: the engine's cylinder"), Rod))
+	{
+		return false;
+	}
+	struct FCase
+	{
+		const TCHAR* Name;
+		EMoment Moment;
+		bool bCalledBack, bFromADevice;
+	};
+	for (const FCase& One : {FCase{TEXT("thrown"), EMoment::Flight, false, false}, FCase{TEXT("called back out of the floor"), EMoment::Flight, true, false},
+							 FCase{TEXT("coming back by itself"), EMoment::FlightBack, false, false}, FCase{TEXT("out of a trap"), EMoment::Flight, false, true}})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		TInlineComponentArray<UStaticMeshComponent*> Hands(User);
+		UStaticMeshComponent** const Hand = Hands.FindByPredicate([](const UStaticMeshComponent* Each) { return Each->GetFName() == TEXT("RightHandWeapon"); });
+		if (!TestNotNull(TEXT("set-up: a hand"), Hand))
+		{
+			return false;
+		}
+		(*Hand)->SetStaticMesh(Rod);
+		(*Hand)->SetRelativeLocation(FVector(0.0, 0.0, 40.0));
+		// THE HAND HAS LET IT GO.
+		(*Hand)->SetVisibility(false, /*bPropagateToChildren=*/true);
+		TArray<TWeakObjectPtr<ACataclysmProjectile>> Shots;
+		for (const double Aside : {0.0, 600.0})
+		{
+			ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(User, FVector(0.0, Aside, 0.0), FVector(0.0, Aside + 1400.0, 0.0), 100.0f, 2400.0f, /*InPierce=*/99,
+				/*bInReturns=*/false, 100.0f, FGameplayTagContainer(), /*bInBurns=*/false);
+			if (!TestNotNull(TEXT("set-up: a shot"), Shot))
+			{
+				return false;
+			}
+			if (One.bCalledBack)
+			{
+				Shot->FliesHandleFirst();
+			}
+			FCataclysmVisualPlace Place;
+			Place.bFromADevice = One.bFromADevice;
+			FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Spear_Special"), One.Moment, TEXT("Death"), Place, Shot->GetRootComponent());
+			Shots.Add(Shot);
+		}
+		const bool bButtAhead = One.bCalledBack || One.Moment == EMoment::FlightBack;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Shot : Shots)
+		{
+			// THE SHOT'S OWN BODY IS A MODEL TOO. The spear hangs beside it, and out of a trap it is the table's where that model is.
+			TInlineComponentArray<UStaticMeshComponent*> On(Shot.Get());
+			On.RemoveAll([](const UStaticMeshComponent* Each) { return Each->IsDefaultSubobject(); });
+			if (!TestEqual(*FString::Printf(TEXT("**ONE SPEAR ON EACH SHOT**, %s"), One.Name), On.Num(), 1))
+			{
+				continue;
+			}
+			const UStaticMeshComponent* Spear = On[0];
+			if (!One.bFromADevice)
+			{
+				TestTrue(*FString::Printf(TEXT("**THE ONE THE USER HOLDS**, %s"), One.Name), Spear->GetStaticMesh() == Rod);
+			}
+			TestTrue(*FString::Printf(TEXT("**SEEN THOUGH THE HAND IS EMPTY**, %s"), One.Name), Spear->GetVisibleFlag() && !Spear->bHiddenInGame);
+			const FVector Way = Shot->GetActorForwardVector();
+			const double Points = Spear->GetUpVector() | Way;
+			TestTrue(*FString::Printf(TEXT("**LEVEL, THE RIGHT END AHEAD**, %s: %.2f"), One.Name, Points), One.bFromADevice ? FMath::Abs(Points) > 0.99 : Points * (bButtAhead ? -1.0 : 1.0) > 0.99);
+			const FBox Box = Spear->Bounds.GetBox();
+			const double Foremost = FMath::Max(Box.Min | Way, Box.Max | Way) - (Shot->GetActorLocation() | Way);
+			TestEqual(*FString::Printf(TEXT("**ITS FRONT END IS WHERE THE SHOT STRIKES**, %s"), One.Name), static_cast<float>(Foremost), 0.0f, 3.0f);
+			const FVector Was = Spear->GetComponentLocation(), ShotWas = Shot->GetActorLocation();
+			Shot->Tick(0.1f);
+			TestTrue(*FString::Printf(TEXT("set-up: it flew, %s"), One.Name), FVector::Dist(Shot->GetActorLocation(), ShotWas) > 100.0);
+			TestTrue(*FString::Printf(TEXT("**AND IT GOES WITH THE SHOT**, %s"), One.Name), (Spear->GetComponentLocation() - Was).Equals(Shot->GetActorLocation() - ShotWas, 1.0));
+		}
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarStumpTest, "Cataclysm.DeathFar.TheStumpGoesWhenAnotherWeaponIsInTheHand")
+{
+	using namespace CataclysmDeathBelowTest;
+	UStaticMesh* const Rod = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* const Other = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!TestNotNull(TEXT("set-up: the engine's cylinder"), Rod) || !TestNotNull(TEXT("set-up: and its cube"), Other))
+	{
+		return false;
+	}
+	for (UStaticMesh* const Next : {Other, static_cast<UStaticMesh*>(nullptr)})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		Answer.InPlaceOfTheOtherLooks = {&FCataclysmDeathLooks::Look};
+		ACataclysmPlayerCharacter* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		TInlineComponentArray<UStaticMeshComponent*> Hands(User);
+		UStaticMeshComponent** const Hand = Hands.FindByPredicate([](const UStaticMeshComponent* Each) { return Each->GetFName() == TEXT("RightHandWeapon"); });
+		if (!TestNotNull(TEXT("set-up: a hand"), Hand))
+		{
+			return false;
+		}
+		(*Hand)->SetStaticMesh(Rod);
+		FCataclysmVisualPlace Place;
+		FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Spear_Support"), EMoment::ShortGrip, TEXT("Death"), Place, User->GetRootComponent());
+		const auto Stumps = [World]()
+		{
+			int32 Seen = 0;
+			for (const ACataclysmModelLook* Look : LooksIn(World))
+			{
+				Seen += Look && !Look->IsEnding() && Look->DrawnWith(FCataclysmDeathSigns::ModelOf(ESign::Reach, 0)) ? 1 : 0;
+			}
+			return Seen;
+		};
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		TestEqual(TEXT("while the spear is held the stump stays"), Stumps(), 1);
+		(*Hand)->SetStaticMesh(Next);
+		CataclysmTestWorld::RunClock(World, 0.3f);
+		TestEqual(*FString::Printf(TEXT("**AND IT IS NOT ON WHAT COMES AFTER**, %s"), Next ? TEXT("another weapon") : TEXT("an empty hand")), Stumps(), 0);
+	}
+	return true;
+}
+
 CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarNailsTest, "Cataclysm.DeathFar.EveryCoffinNailStaysInAndAllFallTogether")
 {
 	using namespace CataclysmDeathBelowTest;

@@ -308,6 +308,7 @@ void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransfo
 
 void ACataclysmProjectile::FliesHandleFirst()
 {
+	bFliesHandleFirst = true;
 	if (PlaceholderBody)
 	{
 		PlaceholderBody->SetRelativeTransform(PlaceholderBody->GetRelativeTransform() * FTransform(FQuat(FVector::UpVector, UE_PI)));
