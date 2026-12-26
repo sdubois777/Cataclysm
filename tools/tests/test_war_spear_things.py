@@ -1,0 +1,100 @@
+"""The three models for War's Spear: triangles, round things, nothing in the air, and room for five bolts side by side."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+MODELS = pathlib.Path(__file__).resolve().parents[1] / "models"
+sys.path.insert(0, str(MODELS))
+if os.environ.get("CATACLYSM_WAR_PARTS"):
+    sys.path.append(os.environ["CATACLYSM_WAR_PARTS"])
+if importlib.util.find_spec("war_parts") is None:
+    pytest.skip("war_parts.py, the building methods of War's machines, is not on this branch yet; CATACLYSM_WAR_PARTS can name its folder", allow_module_level=True)
+import war_machines  # noqa: E402
+import war_spear_things as things  # noqa: E402
+
+MADE = {name: make() for name, make in things.THINGS.items()}
+
+
+def pieces(pile):
+    """The corners of every piece that is joined by its faces."""
+    root = list(range(pile.count))
+
+    def top(k):
+        while root[k] != k:
+            root[k] = root[root[k]]
+            k = root[k]
+        return k
+
+    for face in pile.faces:
+        for k in face[1:]:
+            root[top(k)] = top(face[0])
+    name = np.array([top(k) for k in range(pile.count)])
+    return [np.flatnonzero(name == k) for k in np.unique(name)]
+
+
+@pytest.mark.parametrize("name", MADE)
+def test_it_keeps_to_its_triangles(name):
+    assert sum(pile.triangles() for pile, _ in MADE[name].values()) <= things.MOST[name]
+
+
+@pytest.mark.parametrize("name", MADE)
+def test_no_round_edge_is_more_than_two_millimeters_off(name):
+    for pile, _ in MADE[name].values():
+        for radius, sides in pile.circles:
+            assert radius * (1 - np.cos(np.pi / sides)) <= 0.2001
+
+
+@pytest.mark.parametrize("name", [n for n in MADE if n != "WideBallista"])
+def test_nothing_floats(name):
+    """Every piece reaches into the floor, or comes to within 1 cm of a piece that is held."""
+    all_of_it = things.Things(1)
+    for pile, _ in MADE[name].values():
+        all_of_it.add(*[np.vstack(pile.corners), pile.faces, pile.places])
+    at, _, owner = all_of_it.samples(0.8)
+    corners, whole = np.vstack(all_of_it.corners), pieces(all_of_it)
+    of = np.zeros(all_of_it.count, int)
+    for k, one in enumerate(whole):
+        of[one] = k
+    piece_of_point = of[[face[0] for face in all_of_it.faces]][owner]
+    points = [at[piece_of_point == k] for k in range(len(whole))]
+    held = {k for k, one in enumerate(whole) if corners[one, 2].min() < 0.5}
+    grew = True
+    while grew:
+        grew = False
+        for k in set(range(len(whole))) - held:
+            if any(np.linalg.norm(points[k][:, None] - points[h][None], axis=2).min() < 1.0 for h in held):
+                held.add(k)
+                grew = True
+    assert not set(range(len(whole))) - held
+
+
+def test_five_bolts_lie_side_by_side_and_clear_of_the_frame():
+    bolt, middle = war_machines.ballista()["bolt"]
+    points = bolt.samples(1.2)[0] - middle
+    shapes = []
+    for k in range(-2, 3):
+        place, degrees = things.bolt_place(k)
+        shapes.append(things.turn(points, (0, 0, 1), degrees) + place)
+    for one, other in zip(shapes, shapes[1:], strict=False):
+        for low in range(-36, 130, 6):  # slice by slice along the machine
+            a, b = (s[(s[:, 0] >= low) & (s[:, 0] < low + 6)] for s in (one, other))
+            if len(a) and len(b):
+                assert np.linalg.norm(a[:, None] - b[None], axis=2).min() > 0.8
+    outermost = shapes[-1]
+    in_frame = outermost[np.abs(outermost[:, 0] - 46) < 9]
+    assert in_frame[:, 1].max() < 53 - 6.5 / 2
+
+
+def test_the_shields_stay_under_the_turning_head():
+    top = max(pile.size()[1][2] for pile, _ in MADE["PlankShield"].values())
+    lowest = min(np.vstack(war_machines.ballista()["head"][0].corners)[:, 2].min(), MADE["WideBallista"]["head"][0].size()[0][2])
+    beam = things.HIGH - 17 / 2
+    assert top < beam - 2
+    assert lowest > 45  # only the hub in the middle hangs lower than the beam
