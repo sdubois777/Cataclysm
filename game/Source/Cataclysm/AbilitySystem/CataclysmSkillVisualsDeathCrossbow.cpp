@@ -372,7 +372,8 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	}
 
 	constexpr FCataclysmSkillVisual Effects[] = {
-		{TEXT("Death_Crossbow_Basic"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 12},
+		// NOT BY THE SHOT'S OWN RADIUS: 40 cm made the tail less than half as long as it is meant.
+		{TEXT("Death_Crossbow_Basic"), EMoment::Flight, DeathBoltTail, ESize::Body, BodyCm, 12},
 		{TEXT("Death_Crossbow_Basic"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Carrion Crows.
@@ -386,7 +387,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Nailed, DeathNailed, ESize::Body, BodyCm, StruckAtOnce},
 
 		// None Spared.
-		{TEXT("Death_Crossbow_Ultimate"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 24},
+		{TEXT("Death_Crossbow_Ultimate"), EMoment::Flight, DeathBoltTail, ESize::Body, BodyCm, 24},
 		{TEXT("Death_Crossbow_Ultimate"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Crossbow_Ultimate"), CandleSmokes, DeathCandleGoes, ESize::Body, BodyCm, 12},
 		{TEXT("Death_Crossbow_Ultimate"), LineBehindIt, DeathBoltLine, ESize::Length, BoltLineCm, 24},
@@ -394,7 +395,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		// Parting Shot.
 		{TEXT("Death_Crossbow_Movement"), EMoment::Leave, DeathCrumbs, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Crossbow_Movement"), EMoment::Arrive, DeathCrumbs, ESize::Body, BodyCm, 3},
-		{TEXT("Death_Crossbow_Movement"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 8},
+		{TEXT("Death_Crossbow_Movement"), EMoment::Flight, DeathBoltTail, ESize::Body, BodyCm, 8},
 		{TEXT("Death_Crossbow_Movement"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Crossbow_Movement"), RimeCracksOff, DeathRimeOff, ESize::Body, BodyCm, StruckAtOnce},
 

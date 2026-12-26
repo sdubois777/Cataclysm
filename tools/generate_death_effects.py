@@ -1010,8 +1010,8 @@ SYSTEMS |= {
                       follows=True, size=THICK, colour=f"{DUST} * 1.7 + 0.05"),
         "Grains": {"material": CHIP, "burst": 14, "life": (0.5, 0.6), "wide": (3, 6), "tall": (3, 9), "at": f"float3({ALONG} * 200.0, 0.0, 0.0) + {OUT} * rand(6.0)", "speed": f"{OUT} * rand(16.0)",
                    "falls": -540, "follows": True, "tilt": 180, "spin": 300, "size": THICK, "colour": BONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
-        # AND LIES THERE HALF A SECOND, a thin pale line with gaps in it.
-        "Lies": {"material": DUSTY, "burst": 13, "after": 0.5, "life": (0.6, 0.75), "wide": (7, 15), "tall": (26, 52), "at": f"float3({ALONG} * 200.0, (rand(2.0) - 1.0) * 5.0, 1.4)", "speed": "float3(4.0, 0.0, 0.0)",
+        # AND LIES THERE HALF A SECOND, a thin pale line with gaps in it. NOT OF `DUSTY`, which fades out so near to the floor (not seen on 2026-12-26).
+        "Lies": {"material": TORN, "burst": 13, "after": 0.5, "life": (0.6, 0.75), "wide": (7, 15), "tall": (26, 52), "at": f"float3({ALONG} * 200.0, (rand(2.0) - 1.0) * 5.0, 1.4)", "speed": "float3(4.0, 0.0, 0.0)",
                  "follows": True, "floor": True, "along": True, "size": THICK, "colour": f"{DUST} * 1.9 + 0.09", "alpha": "0.9 * min(1.0, {age} * 6.0) * (1.0 - {age} * {age} * {age})", "grow": "1.0 - 0.1 * {age}"},
     },
     # DUST RUNS OFF A SPEAR that stands in the floor, for as long as it does. For a body 180 cm high.
@@ -1024,8 +1024,8 @@ SYSTEMS |= {
         "Tail": {"material": EDGE, "rate": 60, "life": (0.09, 0.13), "wide": (11, 16), "tall": (165, 185), "at": "float3(-116.0 - rand(10.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
                  "along": True, "size": THICK, "colour": f"{COLD} * 1.6", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
         # THREE BOLTS LONG, 180 cm, however fast it flies.
-        "Dust": {"material": DUSTY, "rate": 240, "life": (0.06, 0.10), "wide": (14, 24), "tall": (14, 24), "at": f"float3(-30.0 - rand(170.0), 0.0, 0.0) + {OUT} * rand(5.0)", "speed": f"{OUT} * 12.0",
-                 "follows": True, "tilt": 180, "size": THICK, "colour": TRAIL, "alpha": "0.7 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        "Dust": {"material": DUSTY, "rate": 240, "life": (0.07, 0.11), "wide": (10, 16), "tall": (44, 70), "at": f"float3(-55.0 - rand(125.0), 0.0, 0.0) + {OUT} * rand(4.0)", "speed": "float3(-60.0, 0.0, 0.0)",
+                 "follows": True, "along": True, "size": THICK, "colour": TRAIL, "alpha": "0.9 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
     },
     # A LONG PALE LINE THROUGH EVERY BODY, 600 cm along X: a bolt that stops at none of them.
     "NS_Death_Bolt_Line": {

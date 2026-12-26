@@ -414,7 +414,8 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		// Pale Rider.
 		{TEXT("Death_Spear_Ultimate"), EMoment::Leave, DeathEarth, ESize::Body, BodyCm, 2},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Carried, DeathSheds, ESize::Body, BodyCm, 2},
-		{TEXT("Death_Spear_Ultimate"), EMoment::Crossed, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+		// AT THE BLOW AND NOT AS IT PASSES (`Crossed`): only a leap asks for that, and a ride is a charge.
+		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Arrive, DeathSplinters, ESize::Radius, SplintersCm, 2},
 		{TEXT("Death_Spear_Ultimate"), BreathToTheUser, DeathBreath, ESize::Length, BreathCm, 6},
 
@@ -443,7 +444,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Heavy"), EMoment::AllRound, &BladeMowsAllRound, ESign::Reaper, nullptr, nullptr, 1.4f},
 		{TEXT("Death_Spear_Heavy"), EMoment::Wound, &RotsWhereItMowed, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Spear_Heavy"), EMoment::LineAhead, &SpineBreaksAlongTheLine, ESign::Bones, nullptr, nullptr, 2.4f, ESign::Splinter},
-		{TEXT("Death_Spear_Ultimate"), EMoment::Crossed, &RimeToTheHips, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
+		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &RimeToTheHips, ESign::Count, FCataclysmDeathSigns::BodyMaterial, nullptr, 0.5f},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Carried, &HorseUnderTheUser, ESign::Steed},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &HorseWithoutARider, ESign::Steed, nullptr, nullptr, 2.4f},
 		{TEXT("Death_Spear_Ultimate"), EMoment::Hit, &BreathOfTheKilled, ESign::Count, nullptr, nullptr, 0.5f},

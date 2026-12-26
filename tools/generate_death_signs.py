@@ -763,7 +763,7 @@ Its.xz = mul(Tips, Its.xz);
 To.x -= Shape.x * Comes * Comes + 22 * Gone;
 To += normalize(Fall) * min(980 * pow(Gone * ClosingSeconds, 2), max(Shape.z, 0));
 Bent = Its;
-Told = float4(See, t, 0, smoothstep(0.80, 1.0, Gone));
+Told = float4(See, t, Flies, smoothstep(0.80, 1.0, Gone));
 return To - P;
 """
 #: A PALE GRAVE CANDLE. Its flame is the piece 1. THE GAME SAYS HOW MANY ARE OUT in `Out.x`, counted by the candles' own numbers, and when the last went in `Out.y`: that flame ducks
@@ -1153,6 +1153,8 @@ return Skins;
 NAIL_SKIN = DRY + """
 float Edges = smoothstep(0.70, 0.97, Of.g) * smoothstep(0.25, 0.60, Grain);
 Skins = lerp(Skins * 1.25, lerp(Skins, dot(Skins, float3(0.33, 0.34, 0.33)), 0.5) * 3.2 + 0.045, Edges);
+// A BOLT IN FLIGHT IS BLACK, its edges hardly lighter: with the worn edges of a nail it was grey in the sun (2026-12-26).
+if (Told.z > 0.5) Skins = lerp(float3(0.012, 0.012, 0.014), float3(0.050, 0.050, 0.053), 0.6 * Edges);
 Cover *= Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Skins * Lift;
 return Skins;
