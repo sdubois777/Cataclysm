@@ -1617,6 +1617,8 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsArcTest, "Cataclysm.DeathGrips.Th
 CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathFarReaperTest, "Cataclysm.DeathFar.TheReapersBladeAndTheRimeReachAsFarAsTheyStrike")
 {
 	using namespace CataclysmDeathBelowTest;
+	/** And how far it bends or sweeps. */
+	constexpr int32 BendAt = LengthAt + 2;
 	for (const float Area : {0.5f, 1.0f, 2.0f})
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
