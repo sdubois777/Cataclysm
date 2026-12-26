@@ -1262,7 +1262,8 @@ CATACLYSM_DEATH_BELOW_TEST(FCataclysmDeathGripsOneLashTest, "Cataclysm.DeathGrip
 			int32 Seen = 0;
 			for (const ACataclysmModelLook* Look : LooksIn(World))
 			{
-				Seen += PiecesOf(Look, ESign::Lash) ? 1 : 0;
+				// THE ONE WHOSE RIBS STAND OPEN AS HOOKS, which is Soul Lash's.
+				Seen += Look && Look->DrawnWith(FCataclysmDeathSigns::ModelOf(ESign::Lash, 1)) ? 1 : 0;
 			}
 			return Seen;
 		};
