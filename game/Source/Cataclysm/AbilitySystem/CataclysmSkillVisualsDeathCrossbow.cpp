@@ -183,7 +183,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	{
 		constexpr double AnotherUseAfterSeconds = 0.9;
 		constexpr float StandDarkSeconds = 0.9f;
-		constexpr double FlameCm = 26.0;
+		constexpr double FlameCm = 33.0;
 		if (Scene.Place.HowMany <= 0)
 		{
 			return;

@@ -144,17 +144,17 @@ ACataclysmModelLook* FCataclysmDeathFar::CandlesRound(const AActor& User, const 
 {
 	using namespace CataclysmDeathFarFile;
 	constexpr float ComesFromUnderCm = 34.0f;
-	constexpr int32 Heights = 3;
 	const int32 Many = FMath::Clamp(HowMany, 1, MostCandles);
 	TArray<FCataclysmModelPiece> Pieces;
 	Pieces.Reserve(Many);
 	for (int32 Index = From; Index < Many; ++Index)
 	{
-		FCataclysmModelPiece& One = Pieces.Add_GetRef(PartOf(ESign::Candle, 0.0f, FMath::TruncToInt(Uneven(Index, 0.569840) * Heights) % Heights));
+		FCataclysmModelPiece& One = Pieces.Add_GetRef(PartOf(ESign::Candle, 0.0f));
 		One.Stands = FTransform(FRotator(0.0, 360.0 * Uneven(Index, 0.618034), 0.0), CandleStands(Middle, Index));
 		One.OverTheFloorCm = 0.0f;
 		One.LengthCm = ComesFromUnderCm;
-		One.SizeCm = 100.0f * static_cast<float>(1.05 + 0.35 * Uneven(Index, 0.438579));
+		// THE TALLEST OF THE THREE MODELS ONLY; how far each is burnt down is the material's (`CANDLES` in `tools/generate_death_signs.py`).
+		One.SizeCm = 100.0f * static_cast<float>(1.02 + 0.10 * Uneven(Index, 0.438579));
 		One.Own = static_cast<float>(Index);
 	}
 	return ACataclysmModelLook::Show(User, Pieces);

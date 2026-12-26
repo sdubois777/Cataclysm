@@ -769,18 +769,18 @@ return To - P;
 CANDLES = AGE + """
 float Large = Shape.y / 100, Flame = Piece.y >= 1 ? 1 : 0, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Up = 1 - pow(1 - saturate(t / 0.16), 3);
 float Dark = Seed < Out.x - 1.5 ? 1 : Seed < Out.x - 0.5 ? saturate((Now - Out.y) / 0.07) : 0;
-// NO TWO MELTED ALIKE: each has its own height, leans its own way and has run down unevenly on its sides.
-float h = Flame ? saturate(Piece.x) : 0, High = P.z - 8.5 * h, Up30 = saturate(High / 30), Short = 0.72 + 0.5 * frac(Seed * 0.618034), Ang = atan2(P.y, P.x);
-float3 Own = float3(P.xy * (Flame ? 0.62 : 1 + 0.20 * sin(Ang * 2 + Seed * 1.9 + High * 0.16) + 0.13 * sin(Ang * 3 - Seed * 4.1 - High * 0.31)), High * Short + 8.5 * h * (Flame ? 1.25 : 1));
-Own.xy += Up30 * Up30 * 4.5 * float2(sin(Seed * 5.3), cos(Seed * 3.7));
+// 25 TO 36 cm TALL, 7 cm THICK AND UPRIGHT: short, bent ones looked like small brass bells (2026-12-26). No two have the same height or have run down alike.
+float h = Flame ? saturate(Piece.x) : 0, High = P.z - 8.5 * h, Up30 = saturate(High / 30), Short = 0.80 + 0.26 * frac(Seed * 0.618034), Ang = atan2(P.y, P.x);
+float3 Own = float3(P.xy * (Flame ? 1.15 : 1 + 0.07 * sin(Ang * 2 + Seed * 1.9 + High * 0.16) + 0.05 * sin(Ang * 3 - Seed * 4.1 - High * 0.31)), High * Short + 8.5 * h);
+Own.xy += Up30 * Up30 * 0.6 * float2(sin(Seed * 5.3), cos(Seed * 3.7));
 float3 To = Own * Large;
 if (Flame)
 {
     float Burns = Up * (1 - Dark) * (1 - Gone);
-    float Licks = 0.82 + 0.13 * sin(Now * 17 + Seed * 4.7) + 0.08 * sin(Now * 41 + Seed * 9.1);
-    float3 Wick = float3(Up30 * Up30 * 4.5 * float2(sin(Seed * 5.3), cos(Seed * 3.7)), High * Short) * Large;
+    float Licks = 0.92 + 0.08 * sin(Now * 17 + Seed * 4.7) + 0.05 * sin(Now * 41 + Seed * 9.1);
+    float3 Wick = float3(Up30 * Up30 * 0.6 * float2(sin(Seed * 5.3), cos(Seed * 3.7)), High * Short) * Large;
     To = lerp(Wick, To, float3(Burns, Burns, Burns * Licks));
-    To.xy += h * h * 2.2 * Large * (float2(sin(Now * 7 + Seed * 3.1), cos(Now * 5 + Seed * 5.3)) + 2.5 * Dark);
+    To.xy += h * h * 1.2 * Large * (float2(sin(Now * 7 + Seed * 3.1), cos(Now * 5 + Seed * 5.3)) + 2.5 * Dark);
 }
 To.z -= Shape.x * (1 - Up + Gone * Gone);
 Bent = N;
@@ -1158,10 +1158,10 @@ return Skins;
 #: DIRTY YELLOW-GREY WAX, and a small flame of pale ice blue, its foot nearly dark.
 CANDLE_SKIN = DRY + """
 float Own = Told.z > -0.5 ? 1 : 0;
-// OLD WAX, yellow-grey, with soot and dirt in its runs.
-Skins = Own ? float3(0.02, 0.025, 0.03) : Skins * float3(0.74, 0.64, 0.42) * lerp(0.45, 1.05, smoothstep(0.35, 0.62, Grain));
+// OLD WAX, pale yellow-grey and NOT GOLD: only its brightness is the picture's. A little dirt in its runs.
+Skins = Own ? float3(0.02, 0.025, 0.03) : dot(Skins, float3(0.21, 0.72, 0.07)) * float3(1.02, 0.95, 0.76) * lerp(0.62, 1.05, smoothstep(0.35, 0.62, Grain));
 Cover *= Own && Told.z < 0.02 ? 0 : Grain > Told.w * 1.05 ? 1 : 0;
-Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(0.6, 2.6, Of.g) * Told.z : Skins * Lift;
+Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(1.4, 4.5, Of.g) * Told.z : Skins * Lift;
 return Skins;
 """
 #: DIRTY FROST IN CROOKED STREAKS: from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them and through them, as in `FROST` of `generate_hurting_floor.py`. It shoots out at once and crumbles
