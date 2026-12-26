@@ -368,6 +368,12 @@ void UCataclysmGameInstance::Init()
 	FCataclysmReadyAssets::LoadAhead(ACataclysmIslandGround::Files(), /*bWait=*/false);
 }
 
+void UCataclysmGameInstance::Shutdown()
+{
+	FCataclysmSaveStorage::FinishTheWrites();
+	Super::Shutdown();
+}
+
 void UCataclysmGameInstance::SaveLootFilterPreferences()
 {
 	if (!UCataclysmLootFilterStore::Save(UCataclysmLootFilterStore::FilePath(), LootFilterPreferences()))

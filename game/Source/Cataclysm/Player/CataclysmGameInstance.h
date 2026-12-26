@@ -99,6 +99,12 @@ public:
 	virtual void Init() override;
 
 	/**
+	 * Waits for the save writes still under way before the engine takes anything down: `FCataclysmSaveStorage::FinishTheWrites`. The world has ended its play by then, so no save
+	 * comes after.
+	 */
+	virtual void Shutdown() override;
+
+	/**
 	 * The run in progress, or null before one has been started.
 	 *
 	 * NULL RATHER THAN AN EMPTY RUN, so "no run has been started" and "a run in

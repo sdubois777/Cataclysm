@@ -2,6 +2,18 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-26 — The game finishes its saves as it closes, and an older save gives way to a newer one
+
+**WHY.** The game crashed while it closed (exit code 43) when a save was still waiting to be written. A program that holds a save file open, as a virus scanner does, makes
+each write try for a whole second, so several waited behind each other. The coordinator showed it with a save file held open on purpose; earlier builds have the fault too.
+
+- **A save that has a newer one for the same file behind it is not written.** The newer one holds everything the older one would have and replaces it at once. The newest is
+  always written. If writing the newest fails, the file keeps what it held before, and the log says so.
+- **The game waits for the saves still under way as it closes**, before the engine takes anything down.
+- **The save of a death is as it was:** written at once, after the ones already waiting for its file.
+
+---
+
 ## 2026-12-26 — Lava islands hold as many creatures as halls, and their files are loaded as the game starts
 
 **SAID FIRST.** Nobody has played it with the new number of creatures. Why the first loading of the files took 5.8 seconds was not found; it happened once.
