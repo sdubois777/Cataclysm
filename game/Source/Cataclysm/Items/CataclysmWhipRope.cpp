@@ -81,34 +81,36 @@ namespace CataclysmWhipRopeFile
 
 	/**
 	 * WHICH BLOWS OF THE WHIP DRAW A LASH, read out of what each skill shows (`CataclysmSkillVisualsDemonic.cpp`, `...WarCunning.cpp`,
-	 * `...Void.cpp`, `...DeathWhip.cpp`) with about how long its lash is seen. A moment that is not here leaves the rope alone: arms that come out
-	 * of the floor, a trap that strikes, a chain between two enemies. A blow whose skill has no look of its own comes by `OnPlainBlow`.
+	 * `...Void.cpp`, `...DeathWhip.cpp`) with how long its lash is SEEN: read off films of 90 pictures a second (basic attacks of Demonic and Void)
+	 * and of 30 (War, Death), the others from the life their effect is made with. NEVER LONGER, or no lash at all is seen for a while. A moment that is
+	 * not here leaves the rope alone: arms that come out of the floor, a trap that strikes, a chain between two enemies. A blow whose skill has no look
+	 * of its own comes by `OnPlainBlow`.
 	 */
 	constexpr FBlow BlowsOf[] = {
-		{TEXT("Demonic_Whip_Basic"), EMoment::Way, EDoes::Away, 0.3f},
-		{TEXT("Demonic_Whip_Support"), EMoment::ThrownOut, EDoes::Away, 0.35f},
-		{TEXT("Demonic_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.5f},
+		{TEXT("Demonic_Whip_Basic"), EMoment::Way, EDoes::Away, 0.13f},
+		{TEXT("Demonic_Whip_Support"), EMoment::ThrownOut, EDoes::Away, 0.18f},
+		{TEXT("Demonic_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.26f},
 		{TEXT("Demonic_Whip_Ultimate"), EMoment::Way, EDoes::Shoots},
-		{TEXT("Demonic_Whip_Ultimate"), EMoment::Dragged, EDoes::Away, 0.5f},
-		{TEXT("Demonic_Whip_Movement"), EMoment::Leave, EDoes::Away, 0.6f},
-		{TEXT("Demonic_Whip_Movement"), EMoment::Dragged, EDoes::Away, 0.5f},
+		{TEXT("Demonic_Whip_Ultimate"), EMoment::Dragged, EDoes::Away, 0.33f},
+		{TEXT("Demonic_Whip_Movement"), EMoment::Leave, EDoes::Away, 0.3f},
+		{TEXT("Demonic_Whip_Movement"), EMoment::Dragged, EDoes::Away, 0.33f},
 		{TEXT("Demonic_Whip_Special"), EMoment::Flight, EDoes::AwayWhileSeen},
 
-		{TEXT("War_Whip_Basic"), EMoment::Way, EDoes::Away, 0.15f},
-		{TEXT("War_Whip_Support"), EMoment::Cast, EDoes::Away, 0.15f},
-		{TEXT("War_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.15f},
+		{TEXT("War_Whip_Basic"), EMoment::Way, EDoes::Away, 0.12f},
+		{TEXT("War_Whip_Support"), EMoment::Cast, EDoes::Away, 0.12f},
+		{TEXT("War_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.12f},
 		{TEXT("War_Whip_Ultimate"), EMoment::While, EDoes::AwayWhileSeen},
-		{TEXT("War_Whip_Movement"), EMoment::Swung, EDoes::AwayAsLongAsItTakes, 0.1f},
+		{TEXT("War_Whip_Movement"), EMoment::Swung, EDoes::AwayAsLongAsItTakes},
 
-		{TEXT("Void_Whip_Basic"), EMoment::Way, EDoes::Away, 0.42f},
-		{TEXT("Void_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.42f},
+		{TEXT("Void_Whip_Basic"), EMoment::Way, EDoes::Away, 0.24f},
+		{TEXT("Void_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.24f},
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, EDoes::LaidAnew},
 		{TEXT("Void_Whip_Special"), EMoment::Arrive, EDoes::Shoots},
 
-		{TEXT("Death_Whip_Basic"), EMoment::Way, EDoes::Away, 0.8f},
+		{TEXT("Death_Whip_Basic"), EMoment::Way, EDoes::Away, 0.5f},
 		{TEXT("Death_Whip_Support"), EMoment::While, EDoes::AwayWhileSeen},
 		{TEXT("Death_Whip_Support"), EMoment::Dragged, EDoes::Away, 1.0f},
-		{TEXT("Death_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.8f},
+		{TEXT("Death_Whip_Heavy"), EMoment::Way, EDoes::Away, 0.5f},
 		{TEXT("Death_Whip_Heavy"), EMoment::Step, EDoes::Away, 0.45f},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Way, EDoes::Away, 1.5f},
 		{TEXT("Death_Whip_Ultimate"), EMoment::Fester, EDoes::Away, 3.0f},
@@ -139,6 +141,12 @@ namespace CataclysmWhipRopeFile
 	{
 		const FVector Flat = Way.GetSafeNormal2D();
 		return Flat.IsNearlyZero() ? Else : Flat;
+	}
+
+	/** A blow goes across at the height of the hand, a little down, so that its end is at an enemy's waist. */
+	FVector AtAWaist(const FVector& Along)
+	{
+		return Along * 6.0 - FVector::UpVector;
 	}
 }
 
@@ -183,28 +191,16 @@ void FCataclysmWhipRope::Lay(const FVector& Hand, const FVector& HandleWay, cons
 	}
 }
 
-void FCataclysmWhipRope::PayOut(const FVector& Hand, const FVector& Toward)
+void FCataclysmWhipRope::FallFrom(const FVector& Hand, const FVector& Toward, double ReachCm, double FloorZ)
 {
 	BeginAt(Hand);
-	At = FPoints(InPlace, Hand);
-	PaidToward = CataclysmWhipRopeFile::Level(Toward, FVector::ForwardVector);
-	PaidSeconds = 0.0;
-}
-
-void FCataclysmWhipRope::StepOfPayingOut(const FVector& Hand, double FloorZ)
-{
-	PaidSeconds += StepSeconds;
-	const double Share = FMath::SmoothStep(0.0, 1.0, PaidSeconds / PaysOutSeconds);
-	LayDown(At, Hand, PaidToward, FloorZ);
+	Shoot(Toward, ReachCm);
+	ShotSeconds = OutSeconds + HeldSeconds;
 	for (int32 Index = 0; Index <= Pieces; ++Index)
 	{
-		At[Index] = FMath::Lerp(Hand, At[Index], Share);
+		At[Index] = Hand + ShotToward * (ShotCm * Index / Pieces);
 	}
 	Hold(At, FloorZ);
-	if (PaidSeconds >= PaysOutSeconds)
-	{
-		PaidSeconds = -1.0;
-	}
 }
 
 void FCataclysmWhipRope::BeginAt(const FVector& Hand)
@@ -217,7 +213,6 @@ void FCataclysmWhipRope::BeginAt(const FVector& Hand)
 	bWound = false;
 	LeftSeconds = 0.0;
 	ShotSeconds = -1.0;
-	PaidSeconds = -1.0;
 	DrawnOut = 1.0;
 }
 
@@ -346,7 +341,6 @@ void FCataclysmWhipRope::Shoot(const FVector& Toward, double ReachCm)
 	DrawnOut = FMath::Max(ShotCm / LengthCm, 1.0);
 	ShotFrom = At;
 	ShotSeconds = 0.0;
-	PaidSeconds = -1.0;
 }
 
 void FCataclysmWhipRope::StepOfAShot(const FVector& Hand, const FVector& HandleWay, double FloorZ)
@@ -440,10 +434,6 @@ void FCataclysmWhipRope::Advance(const FVector& Hand, const FVector& HandleWay, 
 		if (IsShooting())
 		{
 			StepOfAShot(Now, HandleWay, FloorZ);
-		}
-		else if (IsPayingOut())
-		{
-			StepOfPayingOut(Now, FloorZ);
 		}
 		else
 		{
@@ -550,17 +540,17 @@ void UCataclysmWhipRopeComponent::OnMoment(const AActor& User, FName SkillRow, E
 		return;
 	}
 	const FVector Toward = Place.Toward - Place.At;
+	const float ReachCm = Place.RadiusCm > 0.0f ? Place.RadiusCm : static_cast<float>(Toward.Size2D());
 	switch (Blow->Does)
 	{
 	case EDoes::Away:
-		Whip->HideFor(Blow->Seconds, Toward);
+		Whip->HideFor(Blow->Seconds, Toward, ReachCm);
 		break;
 	case EDoes::AwayAsLongAsItTakes:
-		Whip->HideFor(Place.Seconds + Blow->Seconds, Toward);
+		Whip->HideFor(Place.Seconds + Blow->Seconds, Toward, ReachCm);
 		break;
 	case EDoes::Shoots:
-		OnPlainBlow(User, Toward.IsNearlyZero() ? Place.At - User.GetActorLocation() : Toward,
-					Place.RadiusCm > 0.0f ? Place.RadiusCm : static_cast<float>(Toward.Size2D()), Place.bMirrored);
+		OnPlainBlow(User, Toward.IsNearlyZero() ? Place.At - User.GetActorLocation() : Toward, ReachCm, Place.bMirrored);
 		break;
 	case EDoes::LaidAnew:
 		Whip->bLaid = false;
@@ -582,7 +572,7 @@ void UCataclysmWhipRopeComponent::OnLasting(const AActor& User, FName SkillRow, 
 	if (Whip)
 	{
 		Whip->HiddenWhile.Append(Shown);
-		Whip->HideFor(0.0f, FVector::ZeroVector);
+		Whip->HideFor(0.0f, FVector::ZeroVector, 0.0f);
 	}
 }
 
@@ -595,17 +585,17 @@ void UCataclysmWhipRopeComponent::OnPlainBlow(const AActor& User, const FVector&
 		return;
 	}
 	const FVector Along = CataclysmWhipRopeFile::Level(Toward, User.GetActorForwardVector());
-	// ACROSS AT THE HEIGHT OF THE HAND, a little down, so that its end is at an enemy's waist.
-	Whip->Lash.Shoot(Along * 6.0 - FVector::UpVector, ReachCm);
+	Whip->Lash.Shoot(CataclysmWhipRopeFile::AtAWaist(Along), ReachCm);
 	Whip->LastBlow = Along;
 }
 
-void UCataclysmWhipRopeComponent::HideFor(float Seconds, const FVector& Toward)
+void UCataclysmWhipRopeComponent::HideFor(float Seconds, const FVector& Toward, float ReachCm)
 {
 	if (const UWorld* const World = GetWorld())
 	{
 		HiddenUntil = FMath::Max(HiddenUntil, World->GetTimeSeconds() + Seconds);
 	}
+	LastReachCm = ReachCm;
 	LastBlow = Toward.GetSafeNormal2D();
 	ShowLash(false);
 }
@@ -683,7 +673,7 @@ void UCataclysmWhipRopeComponent::TickComponent(float DeltaTime, ELevelTick Tick
 			if (Now >= HiddenUntil && HiddenWhile.IsEmpty())
 			{
 				ShowLash(true);
-				// OUT ALONG THE BLOW, and the next steps pull it back.
+				// OUT ALONG THE BLOW, as the skill's own lash was, and it falls from there.
 				bLaid = false;
 			}
 		}
@@ -695,14 +685,13 @@ void UCataclysmWhipRopeComponent::TickComponent(float DeltaTime, ELevelTick Tick
 		Lash.HangsBeside(Holder->GetActorLocation() - Hand);
 		if (!bLaid)
 		{
-			const FVector Along = LastBlow.IsNearlyZero() ? -Holder->GetActorForwardVector() : LastBlow;
 			if (bElsewhere)
 			{
-				Lash.Lay(Hand, HandleWay, Along, Floor);
+				Lash.Lay(Hand, HandleWay, LastBlow.IsNearlyZero() ? -Holder->GetActorForwardVector() : LastBlow, Floor);
 			}
 			else
 			{
-				Lash.PayOut(Hand, Along);
+				Lash.FallFrom(Hand, AtAWaist(Level(LastBlow, Holder->GetActorForwardVector())), LastReachCm > 0.0 ? LastReachCm : FCataclysmWhipRope::LengthCm, Floor);
 			}
 			bLaid = true;
 			bElsewhere = false;

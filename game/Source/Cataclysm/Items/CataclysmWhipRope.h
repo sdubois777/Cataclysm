@@ -35,8 +35,6 @@ struct CATACLYSM_API FCataclysmWhipRope
 	static constexpr double OutSeconds = 0.07;
 	static constexpr double HeldSeconds = 0.1;
 	static constexpr double FallsSeconds = 0.35;
-	/** After a blow that drew a lash of its own the hand's comes out of the handle within this time: neither there at once, nor laid with many steps. */
-	static constexpr double PaysOutSeconds = 0.2;
 
 	/** Where each point is. The first is the end of the handle. */
 	TStaticArray<FVector, Pieces + 1> At{InPlace, FVector::ZeroVector};
@@ -47,9 +45,8 @@ struct CATACLYSM_API FCataclysmWhipRope
 	/** Lays it down anew: from the hand to the floor and away behind the holder. */
 	void Lay(const FVector& Hand, const FVector& HandleWay, const FVector& Behind, double FloorZ);
 
-	/** Lets it run out of the hand and down to the floor, that way. */
-	void PayOut(const FVector& Hand, const FVector& Toward);
-	bool IsPayingOut() const { return PaidSeconds >= 0.0; }
+	/** It is out straight that way AT ONCE, `ReachCm` far, and falls from there: the end of a blow whose way another lash was drawn for. */
+	void FallFrom(const FVector& Hand, const FVector& Toward, double ReachCm, double FloorZ);
 
 	/** Where the middle of its holder's body is, from the hand: what hangs in the air goes round it and not through it. */
 	void HangsBeside(const FVector& FromHandToBody) { Body = FromHandToBody; }
@@ -69,7 +66,6 @@ private:
 
 	void Step(const FVector& Hand, const FVector& HandleWay, double FloorZ);
 	void StepOfAShot(const FVector& Hand, const FVector& HandleWay, double FloorZ);
-	void StepOfPayingOut(const FVector& Hand, double FloorZ);
 	/** Nothing of what it did before counts any more. */
 	void BeginAt(const FVector& Hand);
 	/** From the hand outward: no piece longer than it may be now, and no point under the floor. */
@@ -100,9 +96,6 @@ private:
 	double DrawnOut = 1.0;
 	FVector ShotToward = FVector::ZeroVector;
 	FPoints ShotFrom{InPlace, FVector::ZeroVector};
-	/** Since when it runs out of the hand: below nought when it does not. */
-	double PaidSeconds = -1.0;
-	FVector PaidToward = FVector::ZeroVector;
 };
 
 /**
@@ -152,7 +145,7 @@ private:
 	/** The user's rope that makes this blow: the left hand's for one of the left hand, and the only one when there is one. */
 	static UCataclysmWhipRopeComponent* Striking(const AActor& User, bool bLeft);
 
-	void HideFor(float Seconds, const FVector& Toward);
+	void HideFor(float Seconds, const FVector& Toward, float ReachCm);
 	void ShowLash(bool bShown);
 	/** How high the floor under the holder is. */
 	double FloorZ();
@@ -166,6 +159,7 @@ private:
 
 	/** The blow it lies along when it is seen again; nought for behind the holder. */
 	FVector LastBlow = FVector::ZeroVector;
+	double LastReachCm = 0.0;
 	double HiddenUntil = 0.0;
 	TArray<TWeakObjectPtr<UObject>> HiddenWhile;
 	bool bLashSeen = true;

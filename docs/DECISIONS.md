@@ -5,8 +5,9 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-25 — A whip's lash falls to the floor and drags behind its holder
 
 **SAID FIRST.** Its first run in Unreal, 2026-12-25, failed three of its nine tests, and its film showed a lash too thin and too dark for the floor,
-one that passed through its holder who ran back over it, and one that was there at once after a blow. What stands below is the state after that was
-corrected; the corrected one has been measured outside Unreal and compiled, and its own run in Unreal had not been made when this was written.
+one that passed through its holder who ran back over it, and one that was there at once after a blow. Its second run passed
+all 271 tests, and its film showed no lash for a fifth to a third of a second after a blow. What stands below is the state after both were corrected;
+the last correction, of the blow's end, had been measured outside Unreal and compiled and not yet run in Unreal when this was written.
 
 **The project owner, 2026-12-25, while playing a Void whip:** "btw, we should really animate the whips and just let them drag on the ground. Right now it
 looks crazy lol". Until then the whip in the hand was a stiff coil that turned with the hand.
@@ -16,8 +17,8 @@ looks crazy lol". Until then the whip in the hand was a stiff coil that turned w
   not through it; who turns on the spot is not wound up in it, so there it may pass through the body.
 - **It is 7 cm thick at its thickest and 3 cm where its thin tail begins,** of brown leather rubbed light, so that it is seen from the game's camera on the
   grey floor and on the brown one. It was 4.5 and 1.2 cm and nearly black at first, and was lost among the joints between the stones.
-- **In a blow one lash is seen and never two.** Where a skill draws a lash of its own, the hand's is not drawn for that time and runs out of the
-  handle along the blow afterwards, within 0.2 seconds. Where a blow draws none, the hand's lash goes out straight to the blow's reach, as the rule of
+- **In a blow one lash is seen and never two.** Where a skill draws a lash of its own, the hand's is not drawn as long as that one is
+  seen. Then it is there at once along the blow, as far as that reached, and falls to the floor from there. Where a blow draws none, the hand's lash goes out straight to the blow's reach, as the rule of
   2026-12-23 on attack range asks: it is drawn out up to 1.5 times its length, 5.25 m, and has its own length again when it falls to the floor.
 - **After a leap, a blink, a stair or a load it is laid down anew behind the holder.**
 - **Everybody who holds the weapon has it,** the player's double too. Two whips are two ropes. A whip that is planted, buried or thrown is the coil.

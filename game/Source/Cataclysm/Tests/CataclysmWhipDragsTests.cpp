@@ -272,30 +272,30 @@ CATACLYSM_TEST(FCataclysmWhipLongPictureTest, "Cataclysm.WhipDrags.AfterAPicture
 	return true;
 }
 
-CATACLYSM_TEST(FCataclysmWhipPaysOutTest, "Cataclysm.WhipDrags.AfterABlowItRunsOutOfTheHandAndIsNotThereAtOnce")
+CATACLYSM_TEST(FCataclysmWhipFallsTest, "Cataclysm.WhipDrags.AfterABlowItIsOutAtOnceAndFallsFromThere")
 {
 	using namespace CataclysmWhipDragsTest;
-	FRope Rope = Lying();
-	Rope.PayOut(Hand, FVector::RightVector);
-	double Before = 0.0;
-	double Most = 0.0;
-	double Long = 0.0;
-	double Low = 0.0;
-	for (int32 Picture = 0; Picture < 15; ++Picture)
+	for (const double ReachCm : {300.0, 480.0})
 	{
-		Rope.Advance(Hand, HandleWay, Floor, 1.0 / 60.0);
-		const double Out = FVector::Distance(Rope.At[0], Rope.At[FRope::Pieces]);
-		TestTrue(*FString::Printf(TEXT("picture %d: it goes out and not back, %.0f cm after %.0f"), Picture, Out, Before), Out > Before - 5.0);
-		Most = FMath::Max(Most, Out - Before);
-		Long = FMath::Max(Long, Longest(Rope));
-		Low = FMath::Min(Low, Lowest(Rope, Floor));
-		Before = Out;
+		FRope Rope = Lying();
+		Rope.FallFrom(Hand, FVector(0.0, 6.0, -1.0), ReachCm, Floor);
+		const auto Out = [&Rope]() { return FVector::Distance(Rope.At[0], Rope.At[FRope::Pieces]); };
+		TestTrue(*FString::Printf(TEXT("reach %.0f: its end is %.0f cm from the hand before a step is made"), ReachCm, Out()), Out() >= 0.99 * ReachCm);
+		FVector Before = Rope.At[FRope::Pieces];
+		double Most = 0.0;
+		double Low = 0.0;
+		for (int32 Picture = 0; Picture < 60; ++Picture)
+		{
+			Rope.Advance(Hand, HandleWay, Floor, 1.0 / 60.0);
+			Most = FMath::Max(Most, FVector::Distance(Before, Rope.At[FRope::Pieces]));
+			Low = FMath::Min(Low, Lowest(Rope, Floor));
+			Before = Rope.At[FRope::Pieces];
+		}
+		TestTrue(*FString::Printf(TEXT("reach %.0f: its end goes %.0f cm at most in one picture"), ReachCm, Most), Most < 40.0);
+		TestTrue(TEXT("nothing is in the floor"), Low >= -0.01);
+		TestTrue(*FString::Printf(TEXT("a second later no piece is longer than it is made: %.4f"), Longest(Rope) / FRope::PieceCm), Longest(Rope) <= 1.03 * FRope::PieceCm);
+		TestTrue(*FString::Printf(TEXT("and it lies along the blow: %s"), *Before.ToCompactString()), Before.Y > 150.0 && Before.Z < Floor + 5.0);
 	}
-	TestTrue(*FString::Printf(TEXT("its end goes at most a fifth of its length in one picture: %.0f cm"), Most), Most < 0.2 * FRope::LengthCm);
-	TestTrue(*FString::Printf(TEXT("no piece is longer than it is made: %.4f"), Long / FRope::PieceCm), Long <= 1.03 * FRope::PieceCm);
-	TestTrue(TEXT("and nothing is in the floor"), Low >= -0.01);
-	TestFalse(TEXT("after a quarter of a second it is out"), Rope.IsPayingOut());
-	TestTrue(*FString::Printf(TEXT("and lies along the blow: %s"), *Rope.At[FRope::Pieces].ToCompactString()), Rope.At[FRope::Pieces].Y > 150.0);
 	return true;
 }
 
@@ -486,10 +486,18 @@ CATACLYSM_TEST(FCataclysmWhipOneLashTest, "Cataclysm.WhipDrags.InABlowOneLashIsS
 	TestFalse(TEXT("the Void's arm is the lash: the hand's is not drawn"), Whip.IsLashSeen());
 	UCataclysmWhipRopeComponent::OnPlainBlow(*Rig.Player, FVector::ForwardVector, 300.0f, false);
 	TestFalse(TEXT("nor does it strike as well"), Whip.Rope().IsShooting());
-	Rig.Pictures(Whip, 0.3);
-	TestFalse(TEXT("0.3 seconds later the arm is still seen"), Whip.IsLashSeen());
-	Rig.Pictures(Whip, 0.5);
-	TestTrue(TEXT("after 0.8 it is drawn again"), Whip.IsLashSeen());
+	Rig.Pictures(Whip, 0.15);
+	TestFalse(TEXT("0.15 seconds later the arm is still seen"), Whip.IsLashSeen());
+	int32 Waited = 0;
+	while (!Whip.IsLashSeen() && Waited < 60)
+	{
+		Rig.Pictures(Whip, 1.0 / 60.0);
+		++Waited;
+	}
+	TestTrue(*FString::Printf(TEXT("the arm is gone after a quarter of a second and the leather is there: %d pictures later"), Waited), Waited <= 8);
+	const double OutCm = FVector::Distance(Whip.Rope().At[0], Whip.Rope().At[FRope::Pieces]);
+	TestTrue(*FString::Printf(TEXT("in its first picture its end is %.0f cm from the hand, of a reach of 300"), OutCm), OutCm >= 0.8 * 300.0);
+	Rig.Pictures(Whip, 0.6);
 	const FVector Along = Whip.Rope().At[FRope::Pieces] - Rig.Player->GetActorLocation();
 	TestTrue(*FString::Printf(TEXT("and lies along the blow: %s"), *Along.ToCompactString()), Along.Y > 150.0);
 
