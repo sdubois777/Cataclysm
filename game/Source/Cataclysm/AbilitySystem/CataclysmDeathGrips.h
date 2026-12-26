@@ -26,6 +26,9 @@ struct FCataclysmDeathHold
  */
 struct CATACLYSM_API FCataclysmDeathGrips
 {
+	/** Where something driven in from `Out` sits in an enemy's trunk, and the bone it goes along with. */
+	static FCataclysmModelHold OnTheSkin(const AActor& Enemy, const FVector& Out, FVector& At);
+
 	/** Dead stalks round one of the user's fists. They turn with the hand. Null for a body without that hand. */
 	static ACataclysmModelLook* StalksRoundTheFist(const AActor& User, const ACharacter& Body, bool bLeft);
 

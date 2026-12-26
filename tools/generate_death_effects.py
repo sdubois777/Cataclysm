@@ -960,6 +960,70 @@ SYSTEMS |= {
         "Dust": dust(7, (0.25, 0.45), (22, 38), f"{OUT} * 20.0", f"{OUT} * 90.0", "0.6 * (1.0 - {age})", drag=3.0, colour=f"{RUST} * 1.6"),
         "Glint": {"material": BREATH, "burst": 2, "life": (0.08, 0.08), "wide": (22, 26), "tall": (30, 38), "at": "float3(16.0, 0.0, 0.0)", "tilt": 90, "colour": f"{COLD} * 1.1", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}"},
     },
+    # THE SPEAR'S THRUST, 300 cm along X at the height of the hand: one thin pale streak that is gone at once, and a pinch of dust where its point stops.
+    "NS_Death_Stab": {
+        "Shade": {"material": BREATH, "burst": 2, "life": (0.16, 0.2), "wide": (22, 28), "tall": (250, 280), "at": "float3(160.0, 0.0, -2.0)", "speed": "float3(40.0, 0.0, 0.0)", "follows": True,
+                  "along": True, "size": THICK, "colour": "float3(0.030, 0.030, 0.033)", "alpha": "0.7 * (1.0 - {age})", "grow": "1.0 - 0.3 * {age}", "behind": True},
+        "Streak": {"material": EDGE, "burst": 2, "life": (0.12, 0.16), "wide": (9, 12), "tall": (230, 270), "at": "float3(170.0, 0.0, 0.0)", "speed": "float3(60.0, 0.0, 0.0)", "follows": True,
+                   "along": True, "size": THICK, "colour": f"{COLD} * 1.3", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Pinch": dust(9, (0.35, 0.65), (26, 46), "float3(286.0, 0.0, 0.0)", f"{OUT} * (40.0 + rand(60.0)) + float3(80.0, 0.0, 20.0)", "0.7 * (1.0 - {age})", drag=3.0, falls=-140, follows=True, size=THICK),
+        "Grit": earth(10, (0.3, 0.5), f"float3(286.0, 0.0, 0.0) + {OUT} * 6.0", f"{OUT} * (50.0 + rand(90.0)) + float3(90.0, 0.0, 60.0)", follows=True, wide=(3, 7), tall=(3, 8), size=THICK),
+    },
+    # A PUFF OF DUST AT THE BUTT of the spear, 200 cm behind the user along X: short, blunt and low.
+    "NS_Death_Butt": {
+        "Streak": {"material": EDGE, "burst": 1, "life": (0.12, 0.14), "wide": (9, 11), "tall": (120, 130), "at": "float3(110.0, 0.0, 0.0)", "speed": "float3(60.0, 0.0, 0.0)", "follows": True,
+                   "along": True, "size": THICK, "colour": f"{COLD} * 1.1", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}"},
+        "Puff": dust(16, (0.35, 0.7), (40, 72), "float3(184.0, 0.0, -6.0)", f"{OUT} * (60.0 + rand(90.0)) + float3(120.0, 0.0, 10.0)", "0.75 * (1.0 - {age})", drag=3.2, falls=-130, follows=True, size=THICK),
+        "Grit": earth(16, (0.3, 0.55), f"float3(184.0, 0.0, -6.0) + {OUT} * 8.0", f"{OUT} * (60.0 + rand(110.0)) + float3(120.0, 0.0, 70.0)", follows=True, wide=(3, 8), tall=(4, 9), size=THICK),
+    },
+    # REAPING ARC, 700 cm: THE BLADE IS A SIGN (`SCYTHES` in `generate_death_signs.py`); this is its cold edge, the dust it mows off the whole floor, and dry grass that falls behind it.
+    "NS_Death_Reap": {
+        "Edge": edge(684.0, 1.0472, 0.17, 0.12, 13.0, f"{COLD} * 1.2", 64, lift=-52.0),
+        "Mown": dust(70, (0.45, 0.85), (60, 104), "float3(0.0, 0.0, 0.0)", "float3(0.0, 0.0, 0.0)", "0.6 * (1.0 - {age})", drag=2.4, falls=-120, size=THICK)
+                | swath(70, 1.0472, 0.17, 170.0, 690.0, "14.0", "WAY * (150.0 + rand(120.0)) + float3(0.0, 0.0, 40.0 + rand(40.0))", alpha="0.6 * (1.0 - {age})"),
+        "Chaff": earth(64, (0.45, 0.8), "float3(0.0, 0.0, 0.0)", "float3(0.0, 0.0, 0.0)", size=THICK, wide=(3, 6), tall=(12, 26), colour="lerp(float3(0.060, 0.055, 0.040), float3(0.230, 0.215, 0.165), rand(1.0))")
+                 | swath(64, 1.0472, 0.17, 170.0, 690.0, "16.0", "WAY * (120.0 + rand(200.0)) + float3(0.0, 0.0, 130.0 + rand(150.0))", alpha="1.0 - {age} * {age} * {age}"),
+    },
+    # BEHIND A SPEAR THAT FLIES, along X, 100 cm to each side of it: a straight curtain of dust that falls out of its way. NOT IN ITS OWN SPACE: it hangs where the spear was.
+    "NS_Death_Lance_Dust": {
+        "Falls": {"material": DUSTY, "rate": 130, "life": (0.45, 0.85), "wide": (26, 48), "tall": (34, 62), "at": f"float3(-20.0 - rand(40.0), 0.0, 0.0) + {OUT} * rand(9.0)", "speed": f"{OUT} * rand(24.0)",
+                  "falls": -210, "drag": 0.6, "tilt": 180, "size": THICK, "colour": DUST, "alpha": "0.72 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        "Grains": {"material": CHIP, "rate": 90, "life": (0.4, 0.7), "wide": (2, 5), "tall": (3, 8), "at": f"float3(-10.0 - rand(50.0), 0.0, 0.0) + {OUT} * rand(8.0)", "speed": f"{OUT} * rand(30.0)",
+                   "falls": -560, "tilt": 180, "spin": 300, "size": THICK, "colour": BONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.1 * {age}"},
+        "Streak": {"material": EDGE, "rate": 34, "life": (0.12, 0.18), "wide": (9, 12), "tall": (200, 260), "at": "float3(-120.0 - rand(40.0), 0.0, 0.0)", "speed": "float3(-120.0, 0.0, 0.0)",
+                   "follows": True, "along": True, "size": THICK, "colour": f"{COLD} * 1.05", "alpha": "1.0 - {age}", "grow": "1.0 - 0.4 * {age}"},
+    },
+    # DUST RUNS OFF A SPEAR that stands in the floor, for as long as it does. For a body 180 cm high.
+    "NS_Death_Runs_Off": {
+        "Runs": {"material": DUSTY, "rate": 26, "life": (0.5, 0.9), "wide": (14, 26), "tall": (24, 44), "at": f"{OUT} * rand(7.0) + float3(0.0, 0.0, -60.0 + rand(120.0))", "speed": f"{OUT} * rand(12.0)",
+                 "falls": -150, "tilt": 180, "colour": DUST, "alpha": "0.6 * sin({age} * 3.14159)", "grow": "0.7 + 0.4 * {age}", "behind": True},
+    },
+    # A BLACK IRON BOLT flies along X, 100 cm to each side: a short pale tail and a thread of dust. THE BOLT IS A SIGN.
+    "NS_Death_Bolt_Tail": {
+        "Tail": {"material": EDGE, "rate": 60, "life": (0.07, 0.11), "wide": (7, 10), "tall": (110, 150), "at": "float3(-90.0 - rand(24.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
+                 "along": True, "size": THICK, "colour": f"{COLD} * 1.15", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Dust": {"material": DUSTY, "rate": 60, "life": (0.25, 0.45), "wide": (14, 26), "tall": (12, 22), "at": f"float3(-30.0 - rand(30.0), 0.0, 0.0) + {OUT} * rand(5.0)", "speed": f"{OUT} * 12.0",
+                 "falls": -90, "tilt": 180, "size": THICK, "colour": DUST, "alpha": "0.5 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    },
+    # A LONG PALE LINE THROUGH EVERY BODY, 600 cm along X: a bolt that stops at none of them.
+    "NS_Death_Bolt_Line": {
+        "Line": {"material": EDGE, "burst": 3, "life": (0.22, 0.34), "wide": (6, 9), "tall": (540, 600), "at": "float3(300.0, 0.0, 0.0)", "speed": "float3(30.0, 0.0, 0.0)", "follows": True, "along": True,
+                 "size": f"float2({THICK}, 1.0)", "colour": f"{COLD} * 1.1", "alpha": "1.0 - {age}", "grow": "1.0 - 0.2 * {age}"},
+        "Dust": dust(26, (0.35, 0.7), (18, 34), f"float3({ALONG} * 600.0, 0.0, 0.0) + {OUT} * rand(8.0)", f"{OUT} * 22.0", "0.5 * (1.0 - {age})", drag=1.5, falls=-130, size=THICK),
+    },
+    # WHERE A CANDLE GOES OUT: one thin pale thread that leans and is torn, and is gone in half a second. For a body 180 cm high.
+    "NS_Death_Candle_Goes": {
+        "Thread": {"material": BREATH, "burst": 5, "life": (0.35, 0.65), "wide": (5, 11), "tall": (26, 52), "at": "(rand(2.0) - 1.0) * float3(2.0, 2.0, 0.0) + float3(0.0, 0.0, rand(10.0))",
+                   "speed": "float3((rand(2.0) - 1.0) * 14.0, (rand(2.0) - 1.0) * 14.0, 60.0 + rand(50.0))", "along": True, "drag": 1.0, "colour": "float3(0.300, 0.310, 0.310)",
+                   "alpha": "0.75 * sin({age} * 3.14159)", "grow": "0.7 + 0.8 * {age}"},
+    },
+    # THE SPLINTERS AND DUST where a coffin nail goes into a body that it pins a board to, X out of it. For a body 180 cm high.
+    "NS_Death_Nailed": {
+        "Splinters": {"material": CHIP, "burst": 16, "life": (0.35, 0.65), "wide": (3, 6), "tall": (9, 22), "at": f"float3(10.0, 0.0, 0.0) + {OUT} * 8.0", "speed": f"{OUT} * (70.0 + rand(150.0)) + float3(120.0, 0.0, 60.0 + rand(90.0))",
+                      "falls": -760, "follows": True, "tilt": 180, "spin": 540, "colour": "lerp(float3(0.060, 0.050, 0.038), float3(0.210, 0.185, 0.145), rand(1.0))", "alpha": "1.0 - {age} * {age} * {age}",
+                      "grow": "1.0 - 0.1 * {age}"},
+        "Dust": dust(9, (0.3, 0.6), (30, 52), "float3(12.0, 0.0, 0.0)", f"{OUT} * 70.0 + float3(90.0, 0.0, 10.0)", "0.7 * (1.0 - {age})", drag=2.8, falls=-130, follows=True),
+    },
 }
 
 

@@ -18,13 +18,14 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fbx_size  # noqa: E402
 import generate_effect_materials as fx  # noqa: E402
-from generate_death_signs import ARMS, GRASPS, MODELS, REACHES, ROOM_CM, THIRD, found  # noqa: E402
+from generate_death_signs import ARMS, FARS, GRASPS, MODELS, REACHES, ROOM_CM, THIRD, found  # noqa: E402
 from generate_ground_looks import replace  # noqa: E402
 
-SETS = {ARMS: "death_arms", REACHES: "death_reach", GRASPS: "death_grips"}
+SETS = {ARMS: "death_arms", REACHES: "death_reach", GRASPS: "death_grips", FARS: "death_far"}
 WHOSE = {"death_arms": ("bell", "gravestone_1", "gravestone_2", "gravestone_3", "slab", "slab_broken", "ridge", "ridge_skull"),
          "death_reach": ("dead_arm", "dead_arm_shut", "wraith", "icicles"),
-         "death_grips": ("hemlock_fist", "hemlock_out", "handprint", "vial", "lash", "lash_hooks", "grip_hand", "collar")}
+         "death_grips": ("hemlock_fist", "hemlock_out", "handprint", "vial", "lash", "lash_hooks", "grip_hand", "collar"),
+         "death_far": ("reach", "reaper", "nail", "nail_board", "nail_board_2", "nail_bolt", "candle_1", "candle_2", "candle_3")}
 NAMES = tuple(name for names in WHOSE.values() for name in names)
 MAY_DIFFER_CM = 1.0
 

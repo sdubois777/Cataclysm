@@ -39,11 +39,12 @@ MODELS, PICTURES = "/Game/Models/DeathThings", "T_Death_Things_"
 #: THE TWELVE MODELS OF 2026-12-24 wear two sets of pictures of their own. Their third picture says it in another order: red is shade, green is roughness, blue is
 #: cover in the second set and metal, which is not read, in the first. AND THEIR SECOND ROW STANDS UPRIGHT IN THE FILE: the importer turns every row over, which the
 #: older models were written for and these were not.
-ARMS, REACHES, GRASPS = "T_Death_Arms_", "T_Death_Reach_", "T_Death_Grips_"
-THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover", GRASPS: "shade_rough_cover"}
+ARMS, REACHES, GRASPS, FARS = "T_Death_Arms_", "T_Death_Reach_", "T_Death_Grips_", "T_Death_Far_"
+THIRD = {PICTURES: "rough_shade_cover", ARMS: "shade_rough_metal", REACHES: "shade_rough_cover", GRASPS: "shade_rough_cover", FARS: "shade_rough_cover"}
 WEARS = {"Toll": ARMS, "Stone": ARMS, "Slab": ARMS, "Slab_Broken": ARMS, "Ridge": ARMS,
          "Dead_Arm": REACHES, "Dead_Hand": REACHES, "Wraith": REACHES, "Icicles": REACHES,
-         "Stalks": GRASPS, "Print": GRASPS, "Vial": GRASPS, "Lash": GRASPS, "Grasp": GRASPS, "Collar": GRASPS}
+         "Stalks": GRASPS, "Print": GRASPS, "Vial": GRASPS, "Lash": GRASPS, "Grasp": GRASPS, "Collar": GRASPS,
+         "Reach": FARS, "Reaper": FARS, "Nail": FARS, "Candle": FARS}
 UPRIGHT = """
 Piece.y = 1 - Piece.y;
 """
@@ -702,6 +703,85 @@ Bent = normalize(lerp(Its, normalize(float3(-1, 0.6 * q.y, 0.25)), Lies));
 Told = float4(See, t, Lies, Gone);
 return To - P;
 """
+#: THE SPEAR'S AND THE CROSSBOW'S (2026-12-25). A SPEARHEAD ON OLD VERTEBRAE, along X from the end of the shaft it comes out of. `Shape` is how far it reaches and how many
+#: hundredths of its thickness it has. One vertebra after another pushes it forward, and they slide back the same way as it is closed: what is not out yet is not drawn.
+PUSHES = AGE + """
+float u = saturate(Piece.x), Long = max(Shape.x, 1), Large = Shape.y / 100, Goes = saturate((ClosingSeconds - Left) / ClosingSeconds);
+float s = saturate(t / 0.42), Out = s < 1 ? 1 - pow(1 - s, 2) + 0.05 * sin(s * 3.14159) : 1;
+Out *= 1 - smoothstep(0.0, 0.75, Goes);
+float Lies = Long * (u - 1 + Out), Fresh = exp(-9 * max(t - 0.42 * u, 0)) + 0.7 * smoothstep(0.0, 0.2, Goes);
+float3 To = float3(Lies + (P.x - 300 * u) * Large, P.yz * Large);
+// THEY RATTLE as they slot into each other, and lie still after that; a spine this long sags a little.
+To.yz += Fresh * 2.2 * sin(Now * float2(71, 89) + u * 40);
+To += normalize(Fall) * 9 * pow(saturate(Lies / Long), 2);
+Bent = N;
+Told = float4(See, t, Lies < 0 ? 1 : 0, 0);
+return To - P;
+"""
+#: A CURVED BLADE OF BONE at the end of a dry spine, that mows once from +Y to -Y. `Shape` is how far its point reaches, how many hundredths of its thickness it has, and half the
+#: angle it goes through, below nought from -Y to +Y. The spine is the piece 0 and as long as the reach needs, the blade is the piece 1 and folds out about the spine's end.
+SCYTHES = AGE + """
+const float Spine = 480, Whole = 700;
+float u = saturate(Piece.x), Blade = Piece.y >= 1 ? 1 : 0, Large = Shape.y / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Runs = abs(Shape.z) > 2 ? 0.30 : 0.17;
+float Swept = saturate((t + 0.03) / Runs), Hauls = smoothstep(Runs + 0.08, Runs + 0.36, t), Way = Shape.z < 0 ? -1 : 1;
+float Ends = max(Shape.x - (Whole - Spine) * Large, 60) * (1 - 0.72 * Hauls);
+float Turn = Shape.z * (1 - 2 * Swept) - Way * 0.10 * sin(saturate((t - Runs) / 0.3) * 3.14159);
+// FOLDED BACK along the spine at its first moment, and again as it is drawn in.
+float Folds = Way * (2.7 * pow(1 - saturate((t + 0.02) / 0.08), 2) + 2.7 * Hauls);
+float3 Own = Blade ? float3(P.x - Spine, P.y * Way, P.z) * Large : float3((P.x - Spine * u) * Large, P.yz * Large), Its = Blade ? float3(N.x, N.y * Way, N.z) : N;
+if (Blade)
+{
+    float2x2 Opens = float2x2(cos(Folds), -sin(Folds), sin(Folds), cos(Folds));
+    Own.xy = mul(Opens, Own.xy);
+    Its.xy = mul(Opens, Its.xy);
+}
+float Lies = Blade ? Ends : Ends * u, v = Lies / max(Shape.x, 1), Lags = Way * 0.10 * v * sin(Swept * 3.14159);
+Turn += Lags;
+float2x2 Turns = float2x2(cos(Turn), -sin(Turn), sin(Turn), cos(Turn));
+float3 To = Own + float3(Lies, 0, 0);
+To.xy = mul(Turns, To.xy);
+Its.xy = mul(Turns, Its.xy);
+// IT MOWS: its far end goes at the height of the knees.
+To.z -= 52 * saturate((Lies + (Blade ? Own.x : 0)) / max(Shape.x, 1)) * (1 - Hauls);
+To += normalize(Fall) * 490 * pow(Gone * ClosingSeconds, 2) * 0.35;
+Bent = Its;
+Told = float4(See, t, 0, Gone);
+return To - P;
+"""
+#: DRIVEN IN ALONG X, its point ahead: it comes from `Shape.x` away in three pictures, shudders, and stays. `Shape.y` is how many hundredths of its size it has. AS IT IS CLOSED it
+#: tips over and falls down; `Shape.z` says how far it may fall. A bolt that flies is the same with nothing to come from.
+DRIVEN = AGE + """
+float Large = Shape.y / 100, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Comes = 1 - saturate(t / 0.05), In = max(t - 0.05, 0);
+float Shakes = Shape.x > 0 ? 0.10 * exp(-9 * In) * sin(In * 95) : 0, Over = Gone * Gone * (1.3 + frac(Seed * 0.37)), A = Shakes + Over;
+float2x2 Tips = float2x2(cos(A), -sin(A), sin(A), cos(A));
+float3 To = P * Large, Its = N;
+To.xz = mul(Tips, To.xz);
+Its.xz = mul(Tips, Its.xz);
+To.x -= Shape.x * Comes * Comes + 22 * Gone;
+To += normalize(Fall) * min(980 * pow(Gone * ClosingSeconds, 2), max(Shape.z, 0));
+Bent = Its;
+Told = float4(See, t, 0, smoothstep(0.80, 1.0, Gone));
+return To - P;
+"""
+#: A PALE GRAVE CANDLE. Its flame is the piece 1. THE GAME SAYS HOW MANY ARE OUT in `Out.x`, counted by the candles' own numbers, and when the last went in `Out.y`: that flame ducks
+#: and is gone at once. One that burns leans and flickers for itself. `Shape.y` is how many hundredths of its size it has.
+CANDLES = AGE + """
+float Large = Shape.y / 100, Flame = Piece.y >= 1 ? 1 : 0, Gone = saturate((ClosingSeconds - Left) / ClosingSeconds), Up = 1 - pow(1 - saturate(t / 0.16), 3);
+float Dark = Seed < Out.x - 1.5 ? 1 : Seed < Out.x - 0.5 ? saturate((Now - Out.y) / 0.07) : 0;
+float3 To = P * Large;
+if (Flame)
+{
+    float h = saturate(Piece.x), Burns = Up * (1 - Dark) * (1 - Gone);
+    float Licks = 0.82 + 0.13 * sin(Now * 17 + Seed * 4.7) + 0.08 * sin(Now * 41 + Seed * 9.1);
+    float3 Wick = float3(P.xy * 0, P.z - 8.5 * h) * Large;
+    To = lerp(Wick, To, float3(Burns, Burns, Burns * Licks));
+    To.xy += h * h * 2.2 * Large * (float2(sin(Now * 7 + Seed * 3.1), cos(Now * 5 + Seed * 5.3)) + 2.5 * Dark);
+}
+To.z -= Shape.x * (1 - Up + Gone * Gone);
+Bent = N;
+Told = float4(See, t, Flame ? 1 - Dark : -1, Gone);
+return To - P;
+"""
 #: WHAT BOTH SKINS BEGIN WITH: the pictures, and their bumps turned into the world from the screen, because the corners have moved and the
 #: model's own directions no longer fit. As in the Void's `FLESH_SKIN`, without its shine.
 DRY = """
@@ -958,6 +1038,71 @@ Rough = 1;
     Skins = lerp(float3(0.0035, 0.0120, 0.0062) * (0.55 + 0.9 * A), float3(0.0050, 0.0056, 0.0050), Dries);
     Rough = lerp(0.18, 0.78, Dries);
     Cover = max(saturate(In / Soft + 0.5), saturate(Drop / 0.1 + 0.5)) * (B > 1.15 * Gone - 0.15 ? 1 : 0);
+}
+Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), Ax = cross(Py, Nn), Bx = cross(Nn, Px);
+float Area = dot(Px, Ax);
+Skin = normalize(abs(Area) * Nn - sign(Area) * ((Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx) + Nn * 0.0000001);
+Glow = Skins * Lift;
+return Skins;
+"""
+#: THE SPEAR'S OLD VERTEBRAE AND BLADE: dry bone that is seen against the floor, and of a spine that slides out only what is out.
+PUSHED_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Cover *= Told.z > 0.001 ? 0 : 1;\nCover *= Grain")
+#: BLACK IRON rubbed grey on its edges, and grey old wood: a nail, a bolt and two coffin boards.
+NAIL_SKIN = DRY + """
+float Edges = smoothstep(0.70, 0.97, Of.g) * smoothstep(0.25, 0.60, Grain);
+Skins = lerp(Skins * 1.25, lerp(Skins, dot(Skins, float3(0.33, 0.34, 0.33)), 0.5) * 3.2 + 0.045, Edges);
+Cover *= Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Skins * Lift;
+return Skins;
+"""
+#: DIRTY PALE TALLOW, and a small flame of pale ice blue, its foot nearly dark.
+CANDLE_SKIN = DRY + """
+float Own = Told.z > -0.5 ? 1 : 0;
+Skins = Own ? float3(0.02, 0.025, 0.03) : saturate(Skins * 1.7);
+Cover *= Own && Told.z < 0.02 ? 0 : Grain > Told.w * 1.05 ? 1 : 0;
+Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(0.6, 2.6, Of.g) * Told.z : Skins * Lift;
+return Skins;
+"""
+#: DIRTY FROST IN CROOKED STREAKS: from the middle outward (0), or one jagged seam along X (1). THE FLOOR'S STONES STAY VISIBLE between them. It shoots out at once and crumbles
+#: as it is closed. `Told` is as `EARTH` tells it.
+FROST_SKIN = """
+float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.02), Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
+float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
+float Opens = 1 - pow(1 - saturate(Told.y / 0.16), 2), Soft = 1.5 * max(length(Right), length(Below));
+float3 Skins = 0, Highs = 0;
+Cover = 0;
+[unroll] for (int Step = 2; Step >= 0; --Step)
+{
+    float2 q = Middle + (Step == 1 ? Right : Step == 2 ? Below : float2(0, 0));
+    // THE SEAM is measured in half its own width, so that it is as crooked whether it is three metres long or ten.
+    float2 w = Kind > 0.5 ? float2(q.x / Narrow, q.y) * 0.5 : q, At = w * (Kind > 0.5 ? 0.22 : 0.62) + Own * float2(0.37, 0.61);
+    float A = Noise.Sample(NoiseSampler, At).r, B = Noise.Sample(NoiseSampler, At * 3.7 + 0.4).r, C = Noise.Sample(NoiseSampler, At * 9.1 + 0.7).r, Near;
+    if (Kind > 0.5)
+    {
+        // ZIGZAG with corners: two saws of different length, and a hair of a branch at each corner.
+        float x = q.x / Narrow, Saw = abs(frac(x * 0.31 + Own * 0.23) * 2 - 1) - 0.5, Fine = abs(frac(x * 0.83 + Own * 0.41) * 2 - 1) - 0.5;
+        float Line = 0.62 * Saw + 0.26 * Fine + (B - 0.5) * 0.22, Off = abs(q.y - Line), Wide = 0.16 + 0.20 * A;
+        float Branch = abs(abs(q.y - Line) - 0.55 * frac(x * 0.62 + Own * 0.17)) + (frac(x * 0.62 + Own * 0.17) > 0.62 ? 1 : 0);
+        Near = max(1 - Off / Wide, 0.75 - Branch / 0.13) * (q.x * 0.5 + 0.5 < Opens * 1.02 ? 1 : 0) * (abs(q.x) < 1.0 ? 1 : 0);
+    }
+    else
+    {
+        float Far = length(w), Turn = atan2(w.y, w.x);
+        // CROOKED: the angle is bent by a pattern on the floor and not by the distance, so that each streak has corners.
+        float Bent = Turn + (A - 0.5) * 1.5 * smoothstep(0.05, 0.7, Far) + (B - 0.5) * 0.30;
+        float Broad = Noise.SampleLevel(NoiseSampler, float2(Bent * 0.7958, Own * 0.137 + 0.11), 1).r, Thin = Noise.SampleLevel(NoiseSampler, float2(Bent * 2.8648, Own * 0.237 + 0.57), 1).r;
+        float Streak = smoothstep(0.50, 0.66, 0.45 * Broad + 0.55 * Thin), Reaches = lerp(0.18, 1.0, smoothstep(0.38, 0.62, Broad)) * Opens;
+        Near = max(Streak * 1.3 - 0.35, 0.9 - Far * 7) * smoothstep(0.0, 0.12, Reaches - Far);
+    }
+    float White = saturate(Near * 1.6) * smoothstep(0.26, 0.55, 0.6 * C + 0.4 * B);
+    White *= B > 1.15 * Gone - 0.15 ? 1 : 0;
+    Highs[Step] = 4.5 * White * (0.5 + C);
+    // DIRTY: grey where it is thin, and wet black beside it.
+    Skins = lerp(float3(0.012, 0.015, 0.020), lerp(float3(0.085, 0.090, 0.090), float3(0.255, 0.272, 0.280), C * 0.6 + 0.4 * A), smoothstep(0.10, 0.55, White));
+    Rough = lerp(0.45, 0.85, White);
+    Cover = saturate((White - 0.12) / 0.20);
 }
 Cover = Told.y > 0 && Cover * (1 - Told.x) > Dots ? 1 : 0;
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), Ax = cross(Py, Nn), Bx = cross(Nn, Px);
@@ -1254,7 +1399,11 @@ SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Dea
          "Tow": ("SM_Death_chain", TOWED, TOWED_SKIN, False), "Noose": ("SM_Death_rope", NOOSE, ROPE_SKIN, False),
          "Great_Hook": ("SM_Death_hook", BITES, OLD_BONE_SKIN, False), "Splinter": ("SM_Death_splinter_3", THROWN, SPLINTER_SKIN, False),
          "Wing": ("SM_Death_burial_cloth", WING, WING_SKIN, True), "Rag": ("SM_Death_burial_cloth", RAG, RAG_SKIN, True),
-         "Spill": ("SM_Death_burial_cloth", EARTH, SPILL_SKIN, True)}
+         "Spill": ("SM_Death_burial_cloth", EARTH, SPILL_SKIN, True),
+         # THE SPEAR'S AND THE CROSSBOW'S.
+         "Reach": ("SM_Death_reach", PUSHES, PUSHED_SKIN, False), "Reaper": ("SM_Death_reaper", SCYTHES, PUSHED_SKIN, False),
+         "Nail": ("SM_Death_nail", DRIVEN, NAIL_SKIN, False), "Candle": ("SM_Death_candle_1", CANDLES, CANDLE_SKIN, False),
+         "Frost": ("SM_Death_burial_cloth", EARTH, FROST_SKIN, True)}
 #: OTHER MODELS OF THE SAME SIGN, each with that sign's material: a field of one tuft and a row of one coffin would be seen to repeat.
 OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_3", "Grass"), "Coffin_Open": ("SM_Death_coffin_open", "Coffin"),
           "Coffin_End": ("SM_Death_coffin_end", "Coffin"), "Coffin_Lid": ("SM_Death_coffin_lid_1", "Coffin"),
@@ -1266,10 +1415,13 @@ OTHERS = {"Grass_2": ("SM_Death_grass_2", "Grass"), "Grass_3": ("SM_Death_grass_
           "Ridge_Skull": ("SM_Death_ridge_skull", "Ridge"),
           "Stalks_Body": ("SM_Death_hemlock_out", "Stalks"), "Lash_Hooks": ("SM_Death_lash_hooks", "Lash"),
           "Tow_Rope": ("SM_Death_rope", "Tow"),
-          "Splinter_2": ("SM_Death_splinter_4", "Splinter"), "Splinter_3": ("SM_Death_splinter_5", "Splinter"), "Splinter_4": ("SM_Death_splinter_6", "Splinter")}
+          "Splinter_2": ("SM_Death_splinter_4", "Splinter"), "Splinter_3": ("SM_Death_splinter_5", "Splinter"), "Splinter_4": ("SM_Death_splinter_6", "Splinter"),
+          "Rib": ("SM_Death_rib", "Coffin"), "Nail_Board": ("SM_Death_nail_board", "Nail"), "Nail_Board_2": ("SM_Death_nail_board_2", "Nail"),
+          "Nail_Bolt": ("SM_Death_nail_bolt", "Nail"), "Candle_2": ("SM_Death_candle_2", "Candle"), "Candle_3": ("SM_Death_candle_3", "Candle")}
 #: What a sign is told beside what all are: a colour parameter, because that is what the game can set on a look that is already there.
 TOLD = {"Grass": {"Mown": (NEVER, 9.0, 0.0)}, "Toll": {"Tolls": (NEVER, 0.0, 0.0)}, "Icicles": {"More": (0.0, 0.0, 60.0)},
-        "Collar": {"Tow": (0.0, 0.0, 0.0)}, "Tow": {"Tow": (300.0, 0.0, 0.0)}}
+        "Collar": {"Tow": (0.0, 0.0, 0.0)}, "Tow": {"Tow": (300.0, 0.0, 0.0)},
+        "Candle": {"Out": (0.0, NEVER, 0.0)}}
 #: Those whose moves read the corners' own colours.
 PAINTED = ("Shade",)
 #: What a soul and a pale edge are told, and what they are when nobody tells them.
