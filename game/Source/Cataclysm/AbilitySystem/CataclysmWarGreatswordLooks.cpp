@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmWarGreatswordLooks.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmMinionBodyComponent.h"
@@ -22,6 +23,9 @@
 #include "GameFramework/Character.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 namespace CataclysmWarGreatswordLooksFile
 {
@@ -71,6 +75,13 @@ namespace CataclysmWarGreatswordLooksFile
 	constexpr const TCHAR* Slabs[] = {TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_6.SM_FX_Stone_Slab_6"),
 									  TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_5.SM_FX_Stone_Slab_5")};
 	constexpr const TCHAR* Rock = TEXT("/Game/Effects/Materials/M_War_Rock.M_War_Rock");
+
+	/** WHAT IS LEFT WHERE A HEAD WAS: a lump of a ragged stone's shape in dark wet flesh, and the blood that jumps out of it three times, each time lower. */
+	constexpr const TCHAR* Lump = TEXT("/Game/Effects/Meshes/SM_FX_Stone_Flying_5.SM_FX_Stone_Flying_5");
+	constexpr const TCHAR* Flesh = TEXT("/Game/Effects/Materials/M_War_Stump.M_War_Stump");
+	constexpr const TCHAR* NeckBleeds = TEXT("/Game/Effects/Systems/Skills/NS_War_Neck_Blood.NS_War_Neck_Blood");
+	/** As wide as a neck, as a share of the half of a body's height. */
+	constexpr float NeckShare = 0.2f;
 
 	constexpr FCataclysmRingPiece Torn[] = {{0.0f, 58.0f}, {74.0f, 33.0f}, {131.0f, 79.0f}, {221.0f, 24.0f}, {272.0f, 64.0f}};
 	constexpr FCataclysmRingPiece Trodden[] = {{8.0f, 34.0f}, {61.0f, 19.0f}, {97.0f, 41.0f}, {158.0f, 24.0f}, {203.0f, 31.0f}, {256.0f, 13.0f}, {292.0f, 36.0f}};
@@ -156,6 +167,10 @@ namespace CataclysmWarGreatswordLooksFile
 			AddFilesOf(SkillRow, FCataclysmMinionBodies::StandingSword, Files);
 			AddFilesOf(SkillRow, FCataclysmMinionBodies::StandingSplinters, Files);
 		}
+		if (SkillRow == FName(Sentence))
+		{
+			Files.Append({Lump, Flesh, NeckBleeds});
+		}
 		return Files;
 	}
 
@@ -208,9 +223,45 @@ namespace CataclysmWarGreatswordLooksFile
 		const ACataclysmEnemyCharacter* const Enemy = Cast<ACataclysmEnemyCharacter>(Killed);
 		USkeletalMeshComponent* const Body = Enemy && !Enemy->IsBoss() ? Enemy->GetMesh() : nullptr;
 		const FName Head(TEXT("head"));
-		if (Body && Body->GetBoneIndex(Head) != INDEX_NONE)
+		if (!Body || Body->GetBoneIndex(Head) == INDEX_NONE || Body->IsBoneHiddenByName(Head))
 		{
-			Body->HideBoneByName(Head, EPhysBodyOp::PBO_None);
+			return;
+		}
+		// WHERE IT WAS CUT, asked before the bone is drawn together into one point, which leaves a flat disc of the body's own colour.
+		const FVector Cut = Body->GetBoneLocation(Head);
+		const FName Neck = Body->GetParentBone(Head);
+		Body->HideBoneByName(Head, EPhysBodyOp::PBO_None);
+		UStaticMesh* const Shape = FCataclysmReadyAssets::Get<UStaticMesh>(Lump);
+		UMaterialInterface* const Wet = FCataclysmReadyAssets::Get<UMaterialInterface>(Flesh);
+		const double ItsCm = Shape ? Shape->GetBounds().BoxExtent.GetMax() * 2.0 : 0.0;
+		if (Neck.IsNone() || ItsCm < 1.0 || !Wet)
+		{
+			return;
+		}
+		// IT HANGS ON THE NECK and goes where the body falls, and it goes with that body.
+		UStaticMeshComponent* const Stump = NewObject<UStaticMeshComponent>(Body->GetOwner());
+		Stump->SetupAttachment(Body, Neck);
+		Stump->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Stump->SetGenerateOverlapEvents(false);
+		Stump->SetCanEverAffectNavigation(false);
+		Stump->SetStaticMesh(Shape);
+		Stump->SetMaterial(0, Wet);
+		Stump->RegisterComponent();
+		const float HalfHighCm = Enemy->GetSimpleCollisionHalfHeight();
+		Stump->SetWorldLocation(Cut);
+		Stump->SetWorldScale3D(FVector(HalfHighCm * NeckShare / ItsCm));
+		UNiagaraSystem* const Bleeds = FCataclysmReadyAssets::Get<UNiagaraSystem>(NeckBleeds);
+		UNiagaraComponent* const Blood = !Bleeds ? nullptr : UNiagaraFunctionLibrary::SpawnSystemAttached(
+			Bleeds, Stump, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
+		if (Blood)
+		{
+			// UPRIGHT, whichever way the neck leans.
+			Blood->SetUsingAbsoluteRotation(true);
+			Blood->SetWorldRotation(FRotator::ZeroRotator);
+			Blood->SetUsingAbsoluteScale(true);
+			Blood->SetWorldScale3D(FVector(HalfHighCm / 90.0f));
+			Blood->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+			Blood->Activate(/*bReset=*/true);
 		}
 	}
 

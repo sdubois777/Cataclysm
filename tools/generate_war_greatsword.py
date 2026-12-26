@@ -23,11 +23,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_skill_effects as effects  # noqa: E402
 import generate_war_effects as war  # noqa: E402
 import generate_war_heavy as heavy  # noqa: E402
+import generate_war_signs as signs  # noqa: E402
 
 ALONG, EASE, NUMBER, OUT, ROUND, S, THICK = effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT, effects.ROUND, effects.S, effects.THICK
 on_the_floor, rising, torn = effects.on_the_floor, effects.rising, effects.torn
 CHIP, DUST, EARTH, FADES, STEEL = war.CHIP, war.DUST, war.EARTH, war.FADES, war.STEEL
-crumbs, dust, glint = war.crumbs, war.dust, war.glint
+crumbs, drops, dust, glint = war.crumbs, war.drops, war.dust, war.glint
 PALE, kick, splinters = heavy.PALE, heavy.kick, heavy.splinters
 
 #: THE NECK OF WHO STANDS UPRIGHT, over the floor, however far the blow reaches: 150 cm. A blow is drawn from the middle of a body, 96 cm up.
@@ -100,6 +101,14 @@ SYSTEMS = {
         "Grains": crumbs(20, "float3(60.0, (rand(2.0) - 1.0) * 80.0, 0.0) + " + on_the_floor(f"{NECK_CM}"), "float3(1500.0 + rand(1500.0), 0.0, 20.0 + rand(60.0))", wide=(4, 9), follows=True,
                          drag=1.6, falls=-620),
     },
+    # A HEAD COMES OFF: dark blood jumps out of the neck three times in a third of a second, each time lower. All of it has fallen after one second.
+    "NS_War_Neck_Blood": {
+        f"Beat{n}": drops(count, f"{OUT} * rand(4.0)", f"{OUT} * ({12 + 14 * n}.0 + rand(58.0)) + float3(0.0, 0.0, {up}.0 + rand({up * 0.7:.0f}.0))", wide=(7, 15), tall=(26, 62), life=(0.42, 0.72),
+                          falls=-880, after=late)
+        for n, (count, up, late) in enumerate(((26, 250, 0.0), (17, 170, 0.15), (10, 95, 0.31)))
+    } | {"Mist": {"material": "MI_FX_Dust", "burst": 5, "life": (0.16, 0.3), "wide": (26, 48), "tall": (24, 44), "at": f"{OUT} * 5.0 + float3(0.0, 0.0, 8.0)",
+                  "speed": f"{OUT} * 40.0 + float3(0.0, 0.0, 90.0 + rand(80.0))", "drag": 2.0, "tilt": 180, "colour": f"{war.BLOOD} * 1.2", "alpha": "0.7 * (1.0 - {age})",
+                  "grow": f"0.5 + 0.8 * {EASE}", "behind": True}},
     # WARLORD'S DECREE, THE SECOND BEFORE THE BLOW: a thin line of dust where the point went over the floor behind the crouched body. IT HANGS NEAR THE POINT, which
     # is on the floor by then, and so asks for no floor of its own.
     "NS_War_Point_Drags": {
@@ -159,7 +168,39 @@ SYSTEMS = {
 }
 
 
+#: A NECK WITHOUT ITS HEAD: dark, wet, torn. Brown-black in its folds, and never so red that it could be read as a warning.
+STUMP = """
+float A = Noise.Sample(NoiseSampler, P.xy / 23 + P.z / 17).r, B = Noise.Sample(NoiseSampler, P.yz / 8 + P.x / 11).r;
+float Folds = smoothstep(0.32, 0.62, A * 0.65 + B * 0.35);
+Skin = normalize(N + (float3(A, B, Noise.Sample(NoiseSampler, P.zx / 9).r) - 0.5) * 1.1);
+Rough = lerp(0.34, 0.15, Folds);
+return lerp(float3(0.016, 0.0035, 0.0030), float3(0.074, 0.0125, 0.0095), Folds * (0.6 + 0.6 * B));
+"""
+
+
+def stump() -> None:
+    signs.replace(f"{signs.fx.MATERIALS}/M_War_Stump")
+    made = signs.fx.create("M_War_Stump", signs.fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    signs.fx.set_and_check(made, "tangent_space_normal", False)
+    g = signs.fx.Graph(made)
+    noise = g.node(unreal.MaterialExpressionTextureObject, texture=signs.found(f"{signs.fx.TEXTURES}/T_FX_Noise"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    look = signs.code(g, STUMP, {
+        "P": g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS, local_origin=unreal.LocalPositionOrigin.INSTANCE),
+        "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Noise": noise}, signs.KINDS[3], (("Skin", signs.KINDS[3]), ("Rough", signs.KINDS[1])))
+    for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS)):
+        g.out((look, out), where)
+    signs.fx.LIBRARY.recompile_material(made)
+    signs.fx.save(made)
+
+
+#: WHAT IS NO EFFECT, by its file: it is made when that is not there, as an effect is.
+SURFACES = {"M_War_Stump": stump}
+
+
 def build() -> None:
+    for name, make in SURFACES.items():
+        if not unreal.EditorAssetLibrary.does_asset_exist(f"{signs.fx.MATERIALS}/{name}"):
+            make()
     effects.SYSTEMS = SYSTEMS
     effects.build()
 
