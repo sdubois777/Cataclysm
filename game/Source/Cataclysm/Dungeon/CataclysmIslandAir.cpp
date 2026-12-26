@@ -88,7 +88,7 @@ namespace CataclysmIslandAir
 		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Made->SetCanEverAffectNavigation(false);
 		Made->SetCastShadow(false);
-		// THE RED WARNINGS ON THE GROUND are drawn over all of it.
+		// THE RED WARNINGS ON THE GROUND are drawn over the smoke. Flakes and sparks, a few points wide, are drawn last of all.
 		Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 		Made->SetStaticMesh(Model);
 		Made->SetupAttachment(Owner.GetRootComponent());

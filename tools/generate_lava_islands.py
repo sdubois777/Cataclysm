@@ -534,11 +534,14 @@ def materials() -> None:
 
 def air(noise: str) -> None:
     """Three materials without light of their own, each of which moves the squares of its model."""
-    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.4, "Large": 4.5, "Falls": 45.0, "Bright": 0.20}),
-                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.32, "Bright": 0.11}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.0, "Rises": 170.0, "Bright": 2.2})):
+    for name, go, look, numbers in (("AirFlakes", FLAKES_GO, FLAKES_SEEN, {"BoxX": 1400.0, "BoxY": 2400.0, "BoxZ": 600.0, "Small": 1.4, "Large": 4.5, "Falls": 45.0, "Bright": 0.17}),
+                                    ("AirSmoke", SMOKE_GO, SMOKE_SEEN, {"Size": 300.0, "Rises": 260.0, "Most": 0.42, "Bright": 0.10}), ("AirSparks", SPARKS_GO, SPARKS_SEEN, {"Size": 2.0, "Rises": 170.0, "Bright": 2.2})):
         made, g = begun(name, True)
         for key, value in {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "two_sided": True}.items():
             fx.set_and_check(made, key, value)
+        if name != "AirSmoke":
+            # TWO OR THREE POINTS WIDE AND MOVING: the picture's smoothing drew each as a dotted line, so they are drawn after it.
+            fx.set_and_check(made, "translucency_pass", unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)
         one, two = (g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=k) for k in (1, 2))
         both = g.node(unreal.MaterialExpressionAppendVector)
         g.wire(one, both, "A")

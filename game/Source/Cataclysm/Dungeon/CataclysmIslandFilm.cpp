@@ -216,7 +216,9 @@ namespace CataclysmIslandFilm
 					Open += Land.Stream[Land.IndexOf(At.X, At.Y)];
 				}
 			}
-			if (Open > Most)
+			// NOT ACROSS THE STAIRS: they would end the walk.
+			const auto IsAtTheStairs = [&Plan](const FIntPoint& Step) { return (Step - Plan.Exit).SizeSquared() <= 4; };
+			if (Open > Most && !WalkBetween(Plan, Cell, YardOf(Plan)).ContainsByPredicate(IsAtTheStairs))
 			{
 				Most = Open;
 				Best = Cell;
