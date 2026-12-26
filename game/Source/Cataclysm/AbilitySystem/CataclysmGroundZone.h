@@ -661,6 +661,8 @@ public:
 	void LeaveUndrawn();
 	/** Draw this ground with this effect from now on, in place of the flames its damage type's ground is drawn with. */
 	void DrawWith(const TCHAR* SystemPath);
+	/** What it burns with, for Demonic's ground: null for every other type's, and where a skill gave it flames of its own. */
+	class ACataclysmBurningFloor* GetBurningFloor() const;
 	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
 	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
 
@@ -1139,6 +1141,13 @@ private:
 	/** The floor marker drawn for a zone that can hurt the player (`CanHurtThePlayer`). Owned by this zone, moved
 	 *  with it, redrawn when it grows, and taken away in `EndPlay`. */
 	TWeakObjectPtr<ACataclysmTelegraphMarker> HazardMarker;
+
+	/** Lights the floor it lies on, or lights it anew at its new size. Ground that is no fire is left as it is. */
+	void BurnTheFloor();
+	/** The same at the next moment, when whoever laid this has said how it is drawn: `DrawWith`, `ShowAs` and `LeaveUndrawn` come after its beginning. */
+	void BurnTheFloorSoon();
+	TWeakObjectPtr<class ACataclysmBurningFloor> BurningFloor;
+	bool bBurnsSoon = false;
 
 	/** Take away any marker this zone has, and draw one at its present place and size if it can hurt the player. */
 	void MarkTheHazard();

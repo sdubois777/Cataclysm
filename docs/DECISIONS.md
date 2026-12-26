@@ -2,6 +2,25 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-25 — A running body turns as one, skills lie over burning ground, and burning ground is the floor itself on fire
+
+**The project owner, 2026-12-25, watching the game run:** "there's one move, maybe emberhurl, where your character twists 360 degrees at the waist XD";
+"the emberhurl effect itself is appearing under other ground effects like burning ground and such. Same with the heavy attack that opens the lava tear.";
+"our burning ground just looks kinda odd. It doesn't need to be its own floor, it should just be you know... burning ground".
+
+- **A full turn in a skill's movement turns the legs with it while the player runs.** Between the hips and the chest there are never more than 100 degrees.
+  The legs run on and turn with the body, so the whole figure spins as one.
+- **What lies on the floor is drawn in this order, from below:** the floor; ground that hurts, an enemy's and the player's own; what a skill opens or burns into
+  the floor; everything that flies, stands or strikes; an enemy's red warning on top of all. Ground that hurts is a picture on the floor since then, because a
+  see-through surface over the floor hides every picture on it. Under Necrotic Ground's fog it stays a surface over the floor, since the fog would hide it.
+- **Demonic ground that hurts is the floor that is there, on fire:** soot through which its stones are seen, and low flames, 15 to 45 cm high and close together,
+  as far as the ground hurts and no further. An enemy's fire is dark red-orange, the player's own bright orange. Death's, War's and the Void's ground keep their look.
+
+The heights, the number and the colours of the flames are this session's own choices: `tools/generate_burning_floor.py` and
+`game/Source/Cataclysm/AbilitySystem/CataclysmBurningFloor.cpp` hold them.
+
+---
+
 ## 2026-12-25 — A whip's lash falls to the floor and drags behind its holder
 
 **SAID FIRST.** Its first run in Unreal, 2026-12-25, failed three of its nine tests, and its film showed a lash too thin and too dark for the floor,

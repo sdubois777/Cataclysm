@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmBurningFloor.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -319,6 +320,7 @@ void ACataclysmGroundZone::BeginPlay()
 	const float DrawSeconds = bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan();
 
 	Drawings = AskForTheImpactDrawing(DrawSeconds);
+	BurnTheFloorSoon();
 
 	// AND MARKED ON THE FLOOR IF IT CAN HURT THE PLAYER. See `CanHurtThePlayer`.
 	MarkTheHazard();
@@ -374,6 +376,7 @@ void ACataclysmGroundZone::MarkTheHazard()
 	HazardMarker.Reset();
 	if (!CanHurtThePlayer())
 	{
+		BurnTheFloorSoon();
 		return;
 	}
 	// THE TYPE IT IS DRAWN AS, SO THE MARKER AND `NS_Impact_Ground` AGREE; the telegraph's own fill colour for a type
@@ -388,6 +391,68 @@ void ACataclysmGroundZone::MarkTheHazard()
 		? ACataclysmTelegraphMarker::ShowWedgeHazard(this, GetActorLocation(), GetActorForwardVector(), RadiusCm,
 													 WedgeDegrees, Primary)
 		: ACataclysmTelegraphMarker::ShowGroundHazard(this, GetActorLocation(), FarEnd, RadiusCm, Primary);
+	BurnTheFloor();
+}
+
+ACataclysmBurningFloor* ACataclysmGroundZone::GetBurningFloor() const
+{
+	return BurningFloor.Get();
+}
+
+void ACataclysmGroundZone::BurnTheFloorSoon()
+{
+	if (!bBurnsSoon)
+	{
+		bBurnsSoon = true;
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			bBurnsSoon = false;
+			BurnTheFloor();
+		}));
+	}
+}
+
+void ACataclysmGroundZone::BurnTheFloor()
+{
+	ACataclysmBurningFloor* const Earlier = BurningFloor.Get();
+	const bool bHurtsThePlayer = CanHurtThePlayer();
+	// THE PLAYER'S OWN, where the flames are the common ones. Lava, a pillar and the like stay as their skills draw them.
+	const FString With = DrawnWith ? FString(DrawnWith) : FString();
+	const bool bOwn = !bHurtsThePlayer && bIsDrawn
+		&& (With.IsEmpty() || With.EndsWith(TEXT(".NS_Trail_Demonic")) || With.EndsWith(TEXT(".NS_WakeGround_Demonic")));
+	const FName Type = TypeItIsDrawnAs();
+	if (Type != FName(TEXT("Demonic")) || !(bHurtsThePlayer || bOwn))
+	{
+		if (Earlier)
+		{
+			Earlier->GoOut();
+		}
+		BurningFloor.Reset();
+		return;
+	}
+	FLinearColor Fire;
+	FLinearColor Dark;
+	UCataclysmElementVisuals::ColoursFor(Type, bHurtsThePlayer, Fire, Dark);
+	FCataclysmBurningShape Shape;
+	Shape.Near = GetActorLocation();
+	Shape.Far = FarEnd;
+	Shape.RadiusCm = RadiusCm;
+	Shape.WedgeDegrees = IsWedge() ? WedgeDegrees : 0.0f;
+	Shape.Facing = GetActorForwardVector();
+	// ALONG A LINE IT RUNS BEHIND WHOEVER LEFT IT, within a quarter of a second.
+	ACataclysmBurningFloor* const Lit = ACataclysmBurningFloor::Light(*this, Shape, Fire, bHurtsThePlayer, LooksUnderIt.IsEmpty(), 0.25f, Earlier != nullptr);
+	if (Earlier && Lit)
+	{
+		Earlier->Destroy();
+	}
+	if (Lit)
+	{
+		BurningFloor = Lit;
+		if (ACataclysmTelegraphMarker* Marker = HazardMarker.Get())
+		{
+			Marker->LeaveItToTheFire();
+		}
+	}
 }
 
 FName ACataclysmGroundZone::TypeItIsDrawnAs() const
@@ -423,6 +488,7 @@ void ACataclysmGroundZone::LeaveUndrawn()
 	bIsDrawn = false;
 	UCataclysmGroundEffect::EndFor(Drawings);
 	Drawings.Reset();
+	BurnTheFloorSoon();
 }
 
 void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
@@ -430,6 +496,7 @@ void ACataclysmGroundZone::DrawWith(const TCHAR* SystemPath)
 	DrawnWith = SystemPath;
 	UCataclysmGroundEffect::EndFor(Drawings);
 	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
+	BurnTheFloorSoon();
 }
 
 void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
@@ -443,6 +510,7 @@ void ACataclysmGroundZone::ShowAs(TArray<TWeakObjectPtr<UObject>>&& Begun)
 	bIsDrawn = false;
 	UCataclysmGroundEffect::EndFor(Drawings);
 	Drawings.Reset();
+	BurnTheFloorSoon();
 }
 
 void ACataclysmGroundZone::ShowItsFlamesAgain()
@@ -454,6 +522,7 @@ void ACataclysmGroundZone::ShowItsFlamesAgain()
 	ShownAs.Reset();
 	bIsDrawn = true;
 	Drawings = AskForTheImpactDrawing(bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan());
+	BurnTheFloorSoon();
 }
 
 void ACataclysmGroundZone::Redraw()
@@ -769,6 +838,10 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 	if (ACataclysmTelegraphMarker* Marker = HazardMarker.Get())
 	{
 		Marker->AddActorWorldOffset(Delta);
+	}
+	if (ACataclysmBurningFloor* Fire = BurningFloor.Get())
+	{
+		Fire->AddActorWorldOffset(Delta);
 	}
 	// AND THE FLOOR THAT IS BROKEN OR BURNT UNDER IT: the lava lies where it burns.
 	for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : LooksUnderIt)
@@ -1139,6 +1212,20 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 		Marker->Dismiss();
 	}
 	HazardMarker.Reset();
+
+	// THE FIRE BURNS DOWN where the ground's time was over, and is gone at once where the ground was cut short.
+	if (ACataclysmBurningFloor* Fire = BurningFloor.Get())
+	{
+		if (bExpiredNaturally)
+		{
+			Fire->GoOut();
+		}
+		else
+		{
+			Fire->Destroy();
+		}
+	}
+	BurningFloor.Reset();
 
 	Super::EndPlay(Reason);
 }
