@@ -132,6 +132,9 @@ public:
 	static constexpr float ClothLiesSeconds = 1.4f;
 	static constexpr float TipsInSeconds = 0.16f;
 	static constexpr float CrumblesAfterSeconds = 0.5f;
+	/** They sink that long until they are no higher than a knee, and there they break. */
+	static constexpr float FallsToTheKneeSeconds = 0.2f;
+	static constexpr float KneeHighCm = 50.0f;
 	static constexpr float ManHighCm = 180.0f;
 
 	ACataclysmGreatswordPiece();

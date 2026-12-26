@@ -38,6 +38,9 @@ SIDE = f"(4.0 * frac({NUMBER} * 0.5) - 1.0)"
 #: THICKER HERE AND THINNER THERE, so that what rolls out is no even ring.
 UNEVEN = f"(0.62 + 0.38 * sin({ROUND} * 3.0 + 1.3) * sin({ROUND} * 2.0))"
 
+#: EARTH THAT ONE SEES AGAINST THE DARK FLOOR: the shared one was black there (the films of 2026-12-26).
+BROWN = "lerp(float3(0.105, 0.078, 0.052), float3(0.290, 0.225, 0.155), rand(1.0))"
+
 LINKS = 44.0
 LINK = f"((fmod({NUMBER}, {LINKS}) + 0.5) / {LINKS})"
 #: IT SAGS WHILE IT IS SLACK and is a straight line as it pulls: `User.Strength`.
@@ -104,12 +107,12 @@ SYSTEMS = {
         "Sides": dust(38, f"float3((rand(2.0) - 1.0) * 170.0, {SIDE} * 40.0, 0.0) + " + on_the_floor("26.0"), f"float3((rand(2.0) - 1.0) * 260.0, {SIDE} * (1120.0 + rand(320.0)), 20.0 + rand(60.0))",
                       (120, 200), 0.72, life=(0.45, 0.75), drag=4.2, tall=(64, 116), tilt=14, follows=True, colour=PALE),
         "Splinters": splinters(34, f"float3((rand(2.0) - 1.0) * 150.0, {SIDE} * 24.0, 0.0) + " + on_the_floor("16.0 + rand(50.0)"),
-                               f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", follows=True),
+                               f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", colour=BROWN, follows=True),
         "Clods": crumbs(34, f"float3((rand(2.0) - 1.0) * 190.0, {SIDE} * 30.0, 0.0) + " + on_the_floor("8.0"),
-                        f"float3((rand(2.0) - 1.0) * 90.0, {SIDE} * (120.0 + rand(300.0)), 220.0 + rand(320.0))", wide=(8, 24), follows=True),
+                        f"float3((rand(2.0) - 1.0) * 90.0, {SIDE} * (120.0 + rand(300.0)), 220.0 + rand(320.0))", BROWN, (8, 24), follows=True),
         # WHAT THE SLABS LEAVE as they crumble.
-        "Crumbles": dust(20, f"float3((rand(2.0) - 1.0) * 95.0, {SIDE} * (80.0 + rand(60.0)), 0.0) + " + on_the_floor("40.0 + rand(70.0)"), f"float3(0.0, {SIDE} * (40.0 + rand(90.0)), -20.0)", (90, 160),
-                         0.5, after=0.36, life=(0.5, 0.95), drag=1.6, follows=True),
+        "Crumbles": dust(20, f"float3((rand(2.0) - 1.0) * 95.0, {SIDE} * (175.0 + rand(75.0)), 0.0) + " + on_the_floor("18.0 + rand(40.0)"), f"float3(0.0, {SIDE} * (40.0 + rand(90.0)), -20.0)", (90, 160),
+                         0.6, after=0.66, life=(0.5, 0.95), drag=1.6, follows=True),
     },
     # SUNDERING THROW IN THE AIR: the sword rips the floor below it open. Earth is flung low out of it, and the dark rut lies until the picture of one does.
     "NS_War_Gash": {

@@ -20,6 +20,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
 namespace CataclysmWarGreatswordLooksFile
@@ -182,6 +183,25 @@ namespace CataclysmWarGreatswordLooksFile
 		return false;
 	}
 
+	/** THE BROKEN SIDES AND UNDERSIDES OF STONE are nearly black in `M_War_Rock`, which is right for a stone as large as a hand. On a slab that stands on its
+	 *  edge that side is most of what one sees, and it is earth and broken stone. */
+	constexpr float EarthIsSeen = 5.0f;
+
+	void ShowTheEarthOn(const AActor* Stones)
+	{
+		if (!Stones)
+		{
+			return;
+		}
+		for (const UStaticMeshComponent* const One : TInlineComponentArray<UStaticMeshComponent*>(Stones))
+		{
+			if (UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(One->GetMaterial(0)))
+			{
+				Paint->SetScalarParameterValue(TEXT("Sides"), EarthIsSeen);
+			}
+		}
+	}
+
 	/** NO HEAD COMES OFF A BOSS, nor off a body that has no bone for one. It is not seen to fall: there is no model of one. */
 	void TakeTheHead(const AActor* Killed)
 	{
@@ -242,11 +262,12 @@ namespace CataclysmWarGreatswordLooksFile
 		{
 			FCataclysmPlateWave Wave;
 			Wave.RadiusCm = 100.0f;
-			Wave.HighCm = 55.0f;
+			// ONE EDGE OF EACH STAYS ON THE FLOOR: its middle rises no farther than half its length allows as it tips.
+			Wave.HighCm = 29.0f;
 			Wave.LongCm = 85.0f;
 			Wave.RunsSeconds = 0.3f;
 			ACataclysmGroundLook::OpenALine(By, SkillRow, Place.At, Place.Toward, SplitHalfWidthCm, DamageType, StaysOpenSeconds);
-			ACataclysmGroundLook::RunAWaveAlong(By, SkillRow, Place.At, Place.Toward, Wave, DamageType);
+			ShowTheEarthOn(ACataclysmGroundLook::RunAWaveAlong(By, SkillRow, Place.At, Place.Toward, Wave, DamageType));
 		}
 		else if (SkillRow == FName(Throw) && Moment == EMoment::Recalled)
 		{
@@ -682,13 +703,17 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 	{
 		for (const TCHAR* const Slab : Slabs)
 		{
-			Made->Add(Slab)->SetMaterial(0, FCataclysmReadyAssets::Get<UMaterialInterface>(Rock));
+			if (UMaterialInterface* const Stone = FCataclysmReadyAssets::Get<UMaterialInterface>(Rock))
+			{
+				Made->Add(Slab)->SetMaterial(0, UMaterialInstanceDynamic::Create(Stone, Made));
+			}
 		}
 	}
 	else
 	{
 		Made->Add(Cloth);
 	}
+	ShowTheEarthOn(Made);
 	Made->Place();
 	return Made;
 }
@@ -731,10 +756,15 @@ void ACataclysmGreatswordPiece::Place()
 	{
 		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
 		const float Tips = FMath::Min(Since / TipsInSeconds, 1.0f), Settles = FMath::Max(Since - TipsInSeconds, 0.0f);
-		// OVER BY MORE THAN A QUARTER TURN, away from the split, and it rocks once.
-		const float Degrees = 104.0f * FMath::InterpEaseOut(0.0f, 1.0f, Tips, 2.0f) + (Tips >= 1.0f ? 7.0f * FMath::Exp(-9.0f * Settles) * FMath::Sin(26.0f * Settles) : 0.0f);
+		// LIKE A TRAPDOOR, NOT QUITE UPRIGHT, and it rocks once. Never past that: it would hang over its own hinge.
+		const float Degrees = 79.0f * FMath::InterpEaseOut(0.0f, 1.0f, Tips, 2.0f) + (Tips >= 1.0f ? 7.0f * FMath::Exp(-9.0f * Settles) * FMath::Sin(26.0f * Settles) : 0.0f);
 		const double Angle = FMath::DegreesToRadians(static_cast<double>(Degrees));
-		const float Sinks = FMath::Clamp((Since - CrumblesAfterSeconds) / 0.26f, 0.0f, 1.0f);
+		// IT GIVES WAY FROM BELOW until it is as high as a knee, and there it breaks: what is left goes under its own pieces.
+		const float Falls = FMath::Clamp((Since - CrumblesAfterSeconds) / FallsToTheKneeSeconds, 0.0f, 1.0f);
+		const float Breaks = FMath::Clamp((Since - CrumblesAfterSeconds - FallsToTheKneeSeconds) / 0.09f, 0.0f, 1.0f);
+		const double Under = (ManHighCm - KneeHighCm) * Falls * Falls + (KneeHighCm + 12.0) * Breaks;
+		// ITS LOWEST PART STAYS IN THE FLOOR: the model ends in a corner, and on that alone it would seem to stand in the air.
+		const double InTheFloorCm = 0.2 * ManHighCm, LongCm = ManHighCm + InTheFloorCm;
 		for (int32 Index = 0; Index < Models.Num(); ++Index)
 		{
 			const UStaticMesh* const Slab = Models[Index]->GetStaticMesh();
@@ -747,11 +777,11 @@ void ACataclysmGreatswordPiece::Place()
 			const FVector Out = Right * Side;
 			// ITS FAR END IS THE HINGE: the edge at the split goes up and over. AHEAD OF THE USER, whose boots stand on both sides of the split. The one is a
 			// little nearer than the other.
-			const FVector Hinge = GetActorLocation() + Ahead * (135.0 + 22.0 * Side) + Out * (ManHighCm + 6.0);
+			const FVector Hinge = GetActorLocation() + Ahead * (135.0 + 22.0 * Side) + Out * (LongCm + 6.0) - FVector::UpVector * (InTheFloorCm * FMath::Sin(Angle));
 			const FVector Along = Out * FMath::Cos(Angle) - FVector::UpVector * FMath::Sin(Angle);
 			const FVector Top = Out * FMath::Sin(Angle) + FVector::UpVector * FMath::Cos(Angle);
 			Models[Index]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Along, Top).ToQuat(),
-														Hinge - Along * (ManHighCm * 0.5) - FVector::UpVector * (ManHighCm * 1.1 * Sinks * Sinks), FVector(ManHighCm / ItsCm)));
+														Hinge - Along * (LongCm * 0.5) - FVector::UpVector * Under, FVector(LongCm / ItsCm)));
 		}
 	}
 }
@@ -760,13 +790,13 @@ void ACataclysmGreatswordPiece::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Since += DeltaSeconds;
-	const float Ends = Doing == EDoes::DropsOpen ? ClothHangsSeconds + 0.16f : Doing == EDoes::SlapsDown ? ClothLiesSeconds + 0.3f : CrumblesAfterSeconds + 0.28f;
+	const float Ends = Doing == EDoes::DropsOpen ? ClothHangsSeconds + 0.16f : Doing == EDoes::SlapsDown ? ClothLiesSeconds + 0.3f : CrumblesAfterSeconds + FallsToTheKneeSeconds + 0.1f;
 	if (Since >= Ends || (Doing == EDoes::DropsOpen && !User.IsValid()))
 	{
 		Destroy();
 		return;
 	}
-	if (Doing == EDoes::TipsUp && !bCrumbled && Since >= CrumblesAfterSeconds)
+	if (Doing == EDoes::TipsUp && !bCrumbled && Since >= CrumblesAfterSeconds + FallsToTheKneeSeconds)
 	{
 		bCrumbled = true;
 		for (const UStaticMeshComponent* const Slab : Models)
@@ -774,7 +804,8 @@ void ACataclysmGreatswordPiece::Tick(float DeltaSeconds)
 			// IN PIECES ROUND THE KNEES of whoever stands there.
 			if (User.IsValid())
 			{
-				ACataclysmGroundLook::ScatterPieces(const_cast<ACharacter&>(*User), SkillRow, Slab->GetComponentLocation(), 95.0f, 14, 1.4f, DamageType);
+				CataclysmWarGreatswordLooksFile::ShowTheEarthOn(
+					ACataclysmGroundLook::ScatterPieces(const_cast<ACharacter&>(*User), SkillRow, Slab->GetComponentLocation(), 95.0f, 24, 1.4f, DamageType));
 			}
 		}
 	}
