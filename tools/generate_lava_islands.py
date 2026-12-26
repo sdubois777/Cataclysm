@@ -147,9 +147,9 @@ float3 Seen = 0; float2 Tilt = 0, Own = 0; float Best = -1000;
 }
 float Whole = smoothstep(-1.0, 1.2, Best);
 float Hot = saturate((Flow.r - 0.30) * 1.75 * (0.60 + 0.40 * smoothstep(0, 70, Inside)) - 0.34 * smoothstep(0.55, 0.72, Flow.b));
-float3 Molten = lerp(float3(0.17, 0.0085, 0.0040), float3(0.72, 0.060, 0.0170), Hot) * lerp(0.06, 1, Lip);
+float3 Molten = lerp(float3(0.21, 0.0120, 0.0060), float3(0.85, 0.085, 0.0300), Hot) * lerp(0.06, 1, Lip);
 // A WEAK PALE REFLECTION OF THE SKY, painted along the streaks. The sun has no mirror on the melt: it made whole stretches of a river pale pink.
-Molten += float3(0.12, 0.080, 0.066) * smoothstep(0.50, 0.85, Flow.b) * smoothstep(0.60, 0.76, 0.7 * Noise.Sample(NoiseSampler, Where.xy / 1300).r + 0.3 * Noise.Sample(NoiseSampler, Where.xy / 420).r) * Lip;
+Molten += float3(0.16, 0.110, 0.092) * smoothstep(0.50, 0.85, Flow.b) * smoothstep(0.60, 0.76, 0.7 * Noise.Sample(NoiseSampler, Where.xy / 1300).r + 0.3 * Noise.Sample(NoiseSampler, Where.xy / 420).r) * Lip;
 float Heat = Warm * (0.15 + 0.85 * smoothstep(0, 7, -Best));
 float3 Crack = lerp(float3(0.26, 0.0110, 0.0020), float3(0.75, 0.070, 0.0110), smoothstep(0.10, 0.55, Heat));
 Crack = lerp(Crack, float3(1.0, 0.36, 0.05), smoothstep(0.55, 0.95, Heat)) * smoothstep(0, 0.22, Heat) * (1 - Whole);
@@ -158,12 +158,12 @@ Glow = (Crack * (1 - Stream) + Molten * Open) * Fire;
 Tilt *= lerp(1, 0.08, Open);
 Tilt /= max(1, length(Tilt) / 0.95);
 Skin = normalize(float3(Tilt, sqrt(saturate(1 - dot(Tilt, Tilt)))));
-// A SATIN SHEEN toward the sun, as fresh crust has it.
+// A SATIN SHEEN toward the sun, as fresh crust has it. Weak, for the sun is warm: at 0.15 it was most of what one saw, and turned the blue-grey skin brown.
 Rough = lerp(0.72 - 0.10 * Own.x, 1, Open);
-Shine = 0.15 * (1 - Open);
+Shine = 0.04 * (1 - Open);
 Shut = lerp(0.5 + 0.5 * Own.y, 1, Stream);
 float Grey = (0.35 + 1.5 * Own.x) * lerp(Own.y * Whole, 0.65 + 0.5 * Flow.b, Stream) * lerp(1, 0.55 + 0.45 * smoothstep(0, 5, Skinned), smoothstep(-9, -6, Inside));
-return dot(Seen, float3(0.3333, 0.3333, 0.3333)) * float3(0.61, 1.05, 2.06) * Bright * (Grey * (1 - Open) + 0.02) * (1 - 0.60 * exp(-max(Depth, 0) / 14));
+return dot(Seen, float3(0.3333, 0.3333, 0.3333)) * float3(1.10, 1.65, 3.70) * Bright * (Grey * (1 - Open) + 0.02) * (1 - 0.60 * exp(-max(Depth, 0) / 14));
 """
 
 #: Broken stone by the place in the model. Tone holds what the models wrote on each corner: brightness, light, ash. NEAR THE LAVA it is burnt black, and its
