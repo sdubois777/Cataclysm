@@ -26,10 +26,13 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "MeshDescription.h"
+#include "MeshUVChannelInfo.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "StaticMeshAttributes.h"
 #include "Tests/CataclysmOpenGroundFixture.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -444,6 +447,8 @@ bool FCataclysmLavaIslandsGroupsTest::RunTest(const FString&)
 	TestEqual(TEXT("**groups of more than four where there is no free circle of 12 m**"), LargeWithNoRoom, 0);
 	TestTrue(TEXT("and more than half of all groups have one"), WithNoRoom * 2 < Groups);
 	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
+	// Creatures that find no place for a group of their own join one that has room. Before they did, these floors held 0.955 of their number, and 0.985 since.
+	TestTrue(TEXT("**all floors together hold 97 in a hundred of their number, since those without a place join a group**"), Placed >= FMath::CeilToInt(0.97f * Wanted));
 	return true;
 }
 
@@ -802,6 +807,106 @@ bool FCataclysmLavaIslandsLandTest::RunTest(const FString&)
 	TestEqual(TEXT("**places on walked ground that are not level**"), NotLevel, 0);
 	TestEqual(TEXT("**land over 78 cm within 12 m of ground or a stone road**"), TooHigh, 0);
 	TestEqual(TEXT("**land that hides a place on an iron road**"), HidesARoad, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsAsManyCreaturesTest,
+	"Cataclysm.LavaIslands.AFloorHoldsAsManyCreaturesAsAFloorOfHalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * As many creatures stand on the islands as in halls, over 200 seeds with Demonic's own creatures. Ordered 2026-12-25: 213 stood on one floor of islands and 264 in the
+ * halls beside it. Prints "ISLANDS AND HALLS".
+ */
+bool FCataclysmLavaIslandsAsManyCreaturesTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	FCataclysmFloorBrief Brief;
+	Brief.Cataclysm = ECataclysmType::Demonic;
+	constexpr int32 Seeds = 200;
+	int32 Cells[2] = {0, 0};
+	int32 Wanted[2] = {0, 0};
+	int32 Placed[2] = {0, 0};
+	int32 Groups[2] = {0, 0};
+	int32 Imps[2] = {0, 0};
+	int32 Fewest = MAX_int32;
+	int32 Most = 0;
+	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+	{
+		for (int32 Which = 0; Which < 2; ++Which)
+		{
+			const FCataclysmFloorPlan Plan = Made(Which == 0 ? ECataclysmFloorLayout::Halls : ECataclysmFloorLayout::LavaIslands, Seed, 1 + Seed % 3, false);
+			const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+			Cells[Which] += Plan.FloorCount();
+			Wanted[Which] += People.Wanted;
+			Placed[Which] += People.Enemies.Num();
+			Groups[Which] += People.PackCount;
+			Imps[Which] += People.HowMany(ECataclysmDungeonCreature::Imp);
+			if (Which == 1)
+			{
+				Fewest = FMath::Min(Fewest, People.Enemies.Num());
+				Most = FMath::Max(Most, People.Enemies.Num());
+			}
+		}
+	}
+	for (int32 Which = 0; Which < 2; ++Which)
+	{
+		AddInfo(FString::Printf(TEXT("ISLANDS AND HALLS: %s, a floor: %.0f cells, %.1f wanted, %.1f creatures, %.1f of them imps, in %.1f groups"), Which == 0 ? TEXT("halls") : TEXT("islands"),
+								Cells[Which] / float(Seeds), Wanted[Which] / float(Seeds), Placed[Which] / float(Seeds), Imps[Which] / float(Seeds), Groups[Which] / float(Seeds)));
+	}
+	AddInfo(FString::Printf(TEXT("ISLANDS AND HALLS: the islands hold %d to %d"), Fewest, Most));
+	const float Share = static_cast<float>(Placed[1]) / FMath::Max(1, Placed[0]);
+	TestTrue(FString::Printf(TEXT("**the islands hold as many as the halls, within five in a hundred: %.3f of them**"), Share), FMath::Abs(Share - 1.0f) <= 0.05f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsReadyTest,
+	"Cataclysm.LavaIslands.TheirFilesAreAskedForEarlyAndAModelMadeInPlaySaysHowLargeItsPictureIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two faults that only the packaged game had, 2026-12-25: the first lava floor held the game for 5.8 seconds while its files were loaded, and the texture streaming
+ * reported an error for each model made in play, because nothing said how large a picture lies on it.
+ */
+bool FCataclysmLavaIslandsReadyTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	const TArray<FString> Files = ACataclysmIslandGround::Files();
+	int32 Missing = 0;
+	for (const FString& File : Files)
+	{
+		Missing += LoadObject<UObject>(nullptr, *File) ? 0 : 1;
+	}
+	TestTrue(TEXT("set-up: there are models and materials"), Files.Num() > 60);
+	TestEqual(TEXT("files that are not there"), Missing, 0);
+
+	// 8 M BY 2 M, with two pictures along it and one across: 4 m and 2 m for one picture, and the square root of 8 square metres for one.
+	FMeshDescription Shape;
+	FStaticMeshAttributes Attributes(Shape);
+	Attributes.Register();
+	const FPolygonGroupID Group = Shape.CreatePolygonGroup();
+	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = ACataclysmOpenGround::MaterialSlot;
+	TArray<FVertexInstanceID> Corners;
+	for (const FVector2f At : {FVector2f(0.0f, 0.0f), FVector2f(0.0f, 1.0f), FVector2f(1.0f, 1.0f), FVector2f(1.0f, 0.0f)})
+	{
+		const FVertexID Vertex = Shape.CreateVertex();
+		Attributes.GetVertexPositions()[Vertex] = FVector3f(At.X * 800.0f, At.Y * 200.0f, 0.0f);
+		Corners.Add(Shape.CreateVertexInstance(Vertex));
+		Attributes.GetVertexInstanceNormals()[Corners.Last()] = FVector3f::UpVector;
+		Attributes.GetVertexInstanceTangents()[Corners.Last()] = FVector3f::ForwardVector;
+		Attributes.GetVertexInstanceBinormalSigns()[Corners.Last()] = 1.0f;
+		Attributes.GetVertexInstanceUVs().Set(Corners.Last(), 0, FVector2f(At.X * 2.0f, At.Y));
+	}
+	Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Corners[0], Corners[1], Corners[2]}));
+	Shape.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({Corners[0], Corners[2], Corners[3]}));
+	TestNearlyEqual(TEXT("**centimetres for one picture**"), ACataclysmOpenGround::DensityOf(Shape, ACataclysmOpenGround::MaterialSlot).LocalUVDensities[0], FMath::Sqrt(80000.0f), 0.1f);
+	TestEqual(TEXT("nothing for a slot that has no triangles"), ACataclysmOpenGround::DensityOf(Shape, ACataclysmOpenGround::UpperSlot).LocalUVDensities[0], 0.0f);
+	const UStaticMesh* const Model = ACataclysmOpenGround::BuildModel(GetTransientPackage(), Shape, nullptr, nullptr);
+	if (TestNotNull(TEXT("a model"), Model))
+	{
+		const FMeshUVChannelInfo* const Said = Model->GetUVChannelData(0);
+		TestTrue(TEXT("**the model says it**"), Said && Said->bInitialized && FMath::IsNearlyEqual(Said->LocalUVDensities[0], FMath::Sqrt(80000.0f), 0.1f));
+	}
 	return true;
 }
 

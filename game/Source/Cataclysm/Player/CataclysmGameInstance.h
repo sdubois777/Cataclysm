@@ -95,6 +95,15 @@ class CATACLYSM_API UCataclysmGameInstance : public UGameInstance
 	GENERATED_BODY()
 
 public:
+	/** Asks for the files of the lava world too, so that the first lava floor finds them there and does not hold the game. */
+	virtual void Init() override;
+
+	/**
+	 * Waits for the save writes still under way before the engine takes anything down: `FCataclysmSaveStorage::FinishTheWrites`. The world has ended its play by then, so no save
+	 * comes after.
+	 */
+	virtual void Shutdown() override;
+
 	/**
 	 * The run in progress, or null before one has been started.
 	 *

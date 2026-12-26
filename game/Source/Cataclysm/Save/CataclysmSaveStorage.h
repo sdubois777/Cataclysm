@@ -160,6 +160,10 @@ public:
 	 * change or discard it immediately. The record handed to a background thread
 	 * and read there would be a race against the next frame's gather.
 	 *
+	 * A WRITE THAT HAS A NEWER ONE FOR ITS SLOT BEHIND IT AS ITS TURN COMES WRITES NOTHING, since 2026-12-26, and says
+	 * it worked: the newer record replaces it at once. So no more than one write a slot is ever waited for after the
+	 * one under way. The newest always writes.
+	 *
 	 * @param WhenDone  called on the GAME THREAD when the write finishes, with
 	 *                  whether it worked. May be unset.
 	 * @return whether the write was STARTED. A true answer says the copy was
@@ -185,6 +189,15 @@ public:
 	 * pause screen's Quit to Desktop waits for these before it closes the game, so a quit never cuts a write off.
 	 */
 	static int32 NumWritesInFlight();
+
+	/**
+	 * Returns once no asynchronous write is waiting or under way, for any slot. Logs one line when that took more than
+	 * 0.1 s. `UCataclysmGameInstance::Shutdown` calls it.
+	 *
+	 * A WRITE STILL WAITING WHEN THE ENGINE CLOSES CRASHES THE GAME: its copy is taken down with the record's class,
+	 * which is gone by then. Found 2026-12-26 with a save file held open from outside.
+	 */
+	static void FinishTheWrites();
 
 #if WITH_AUTOMATION_TESTS
 	/**
