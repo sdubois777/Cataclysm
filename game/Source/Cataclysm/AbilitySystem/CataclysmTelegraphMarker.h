@@ -359,6 +359,12 @@ public:
 	 */
 	void DrawAtPriority(int32 SortPriority);
 
+	/** The floor under it burns instead (`ACataclysmBurningFloor`): nothing of the marker itself is seen any more, and it goes on marking the ground. */
+	void LeaveItToTheFire();
+
+	/** What ground that hurts is drawn with; null for every other marker. Read by tests. */
+	const class UDecalComponent* GetHazardPicture() const { return HazardPicture; }
+
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
 
@@ -446,10 +452,14 @@ public:
 	static constexpr float HazardPanSpeed = 0.08f;
 	static constexpr float HazardTileCm = 200.0f;
 	static constexpr float HazardUnevenCm = 28.0f;
+	/** Thin, so that it lies on the floor and not on legs. */
+	static constexpr float HazardHalfThicknessCm = 10.0f;
 
 	/** The material the look is drawn with. It can be pointed elsewhere for one session with
 	 *  `Cataclysm.HazardGround.Material`, which is how a test makes it missing. */
 	static const TCHAR* const HazardMaterialPath;
+	/** The same look as a picture on the floor, which is what is seen everywhere but in Necrotic Ground's fog. */
+	static const TCHAR* const HazardFloorMaterialPath;
 
 	/**
 	 * Whether this ground hazard is drawn with `M_HazardGround`. FALSE WHEN THE MATERIAL COULD NOT BE LOADED, and then
@@ -637,6 +647,10 @@ protected:
 
 	/** Paints a ground hazard with `M_HazardGround`, or returns false, having painted nothing, if it is missing. */
 	bool PaintTheHazard();
+
+	/** What ground that hurts is drawn with: laid ON the floor, so that whatever a skill opens or burns there lies over it. */
+	UPROPERTY()
+	TObjectPtr<class UDecalComponent> HazardPicture;
 
 	/** The mesh this marker's ground is drawn with: a cone's and a reach area's is their own fan. */
 	class UMeshComponent* FillMesh() const;

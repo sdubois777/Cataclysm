@@ -843,6 +843,11 @@ def burning(flames: int, embers: int) -> dict:
     }
 
 
+def without_its_flames(emitters: dict) -> dict:
+    """What flies over ground that the game sets on fire itself (`CataclysmBurningFloor.cpp`): its embers. Flames, soot and smoke are that floor's own."""
+    return {"Embers": emitters["Embers"]}
+
+
 #: UNDER PYROCLASM, one circle of 5 m, and along the way of the thrown axe, many of 1.5 m in a line.
 BLAZING, TRAIL = burning(210, 40), burning(34, 8)
 # PYROCLASM'S OWN are fewer, darker and of very different sizes, with more smoke: many alike looked cut out.
@@ -2482,12 +2487,12 @@ INSIDE = {
 
 SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WAY, "NS_Cut_Demonic": CUT,
            "NS_Nick_Demonic": NICK, "NS_Flare_Demonic": FLARE, "NS_Low_Demonic": LOW, "NS_Rend_Demonic": REND,
-           "NS_Gash_Demonic": GASH, "NS_Image_Demonic": IMAGE, "NS_Wound_Demonic": WOUND, "NS_Ground_Demonic": GROUND,
+           "NS_Gash_Demonic": GASH, "NS_Image_Demonic": IMAGE, "NS_Wound_Demonic": WOUND, "NS_Ground_Demonic": without_its_flames(GROUND),
            "NS_Thump_Demonic": THUMP, "NS_Molten_Demonic": MOLTEN, "NS_Slam_Demonic": SLAM, "NS_Collapse_Demonic": COLLAPSE,
            "NS_Ridge_Demonic": RIDGE, "NS_Split_Demonic": SPLIT,
            "NS_Hew_Demonic": HEW, "NS_Cleave_Demonic": CLEAVE, "NS_Wheel_Demonic": WHEEL, "NS_Blast_Demonic": BLAST,
            "NS_Plunge_Demonic": PLUNGE, "NS_Flight_Demonic": FLIGHT, "NS_Blaze_Demonic": BLAZE, "NS_Lava_Demonic": LAVA,
-           "NS_Blazing_Demonic": BLAZING, "NS_Trail_Demonic": TRAIL,
+           "NS_Blazing_Demonic": BLAZING, "NS_Trail_Demonic": without_its_flames(TRAIL),
            "NS_AshCloud_Demonic": ASH_CLOUD, "NS_AshTrail_Demonic": ASH_TRAIL, "NS_Fester_Demonic": FESTER, "NS_Rupture_Demonic": RUPTURE,
            "NS_RidgeRing_Demonic": RIDGE_RING, "NS_Return_Demonic": RETURN, "NS_Settle_Demonic": SETTLE, "NS_Grate_Dust": GRATE_DUST,
            "NS_Device_Strike": DEVICE_STRIKE, "NS_Device_Flare": DEVICE_FLARE, "NS_Device_Pull": DEVICE_PULL, "NS_Device_Wave": DEVICE_WAVE,
@@ -2512,7 +2517,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_Spark_Demonic": SPARK, "NS_Prick_Demonic": PRICK, "NS_Sign_Demonic": SIGN_DRAWN, "NS_Hex_Demonic": HEX,
            "NS_HexSpark_Demonic": HEX_SPARK, "NS_Crooked_Demonic": CROOKED, "NS_BlackThread_Demonic": BLACK_THREAD,
            "NS_ThreadsPull_Demonic": THREADS_PULL, "NS_BrandFall_Demonic": BRAND_FALL, "NS_Branded_Demonic": BRANDED,
-           "NS_SmokeShape_Demonic": SMOKE_SHAPE, "NS_Decoy_Demonic": DECOY, "NS_WakeGround_Demonic": WAKE_GROUND, "NS_Whisper_Demonic": WHISPER,
+           "NS_SmokeShape_Demonic": SMOKE_SHAPE, "NS_Decoy_Demonic": DECOY, "NS_WakeGround_Demonic": without_its_flames(WAKE_GROUND), "NS_Whisper_Demonic": WHISPER,
            "NS_Crack_Demonic": CRACK, "NS_LongLash_Demonic": LONG_LASH, "NS_Welt_Demonic": WELT, "NS_Coils_Demonic": COILS,
            "NS_CoilSnap_Demonic": COIL_SNAP, "NS_CoilCatch_Demonic": COIL_CATCH, "NS_HaulCord_Demonic": HAUL_CORD, "NS_Heap_Demonic": HEAP,
            "NS_ReelLine_Demonic": REEL_LINE, "NS_Tether_Demonic": TETHER, "NS_LashTip_Demonic": LASH_TIP, "NS_HellRing_Demonic": HELL_RING,

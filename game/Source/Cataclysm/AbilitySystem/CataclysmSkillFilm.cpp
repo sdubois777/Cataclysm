@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -631,6 +632,30 @@ namespace CataclysmSkillFilm
 				{FStand{FAt(10.0, 40.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
 				 FStand{FAt(-60.0, 130.0), -90.0f}},
 				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			using EHappens = FHappens::EKind;
+			UClass* (*const Hound)() = []() -> UClass* { return ACataclysmHellhoundCharacter::StaticClass(); };
+			// RUNNING IN CURVES, ACROSS FLOOR THAT BURNS (the owner, 2026-12-25, watching a run): the body must turn as one, and every skill lies over the fire.
+			Add({TEXT("running_fire"), 15.0f, FAt(0.0, -290.0), FAt(0.0, 200.0)},
+				{FStand{FAt(190.0, 30.0), -90.0f}, FStand{FAt(-330.0, 330.0), 180.0f}, FStand{FAt(230.0, 420.0), 180.0f, 0.0f, Hound}, FStand{FAt(230.0, -430.0), 0.0f, 0.0f, Hound},
+				 FStand{FAt(-60.0, 480.0), -90.0f}, FStand{FAt(-40.0, 40.0), -90.0f}},
+				{FAct{1.7f, ESlot::Special, FAt(0.0, 600.0)}, FAct{4.4f, ESlot::Special, FAt(-600.0, 0.0)}, FAct{6.3f, ESlot::Heavy, FAt(200.0, 0.0)},
+				 FAct{8.2f, ESlot::Special, FAt(600.0, 100.0)}, FAct{10.4f, ESlot::Ultimate, FAt(0.0, 300.0)}});
+			Happens({{0.3f, EHappens::TheFloorBurns, 0, 14.0f}, {0.6f, EHappens::ThePlayersFloorBurns, 1, 13.0f}, {4.2f, EHappens::EverythingIsReady},
+					 {8.0f, EHappens::EverythingIsReady}, {8.6f, EHappens::IsAnnounced, 0, 3.0f}, {10.2f, EHappens::EverythingIsReady}});
+			for (int32 Step = 0; Step < 134; ++Step)
+			{
+				// A POINT 50 DEGREES AHEAD ON THE CIRCLE, so that a skill that slows the run does not carry it out of the picture.
+				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
+				All.Last().Acts.Add(FAct{1.0f + 0.1f * Step, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+			}
+			// THE FIRE ALONE, for its picture and its cost: one patch of 12 by 3 m, and five.
+			Add({TEXT("burning_strip"), 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(60.0, 0.0), -90.0f}}, {FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
+			Happens({{0.3f, EHappens::TheFloorBurns, 0, 3.0f}});
+			Add({TEXT("burning_strips"), 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)},
+				{FStand{FAt(-240.0, 0.0), -90.0f}, FStand{FAt(80.0, 0.0), -90.0f}, FStand{FAt(400.0, 0.0), -90.0f}, FStand{FAt(720.0, 0.0), -90.0f}, FStand{FAt(-560.0, 0.0), -90.0f}},
+				{FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
+			Happens({{0.3f, EHappens::TheFloorBurns, 0, 3.0f}, {0.3f, EHappens::TheFloorBurns, 1, 3.0f}, {0.3f, EHappens::TheFloorBurns, 2, 3.0f},
+					 {0.3f, EHappens::TheFloorBurns, 3, 3.0f}, {0.3f, EHappens::TheFloorBurns, 4, 3.0f}});
 			Add({TEXT("infernal_plunge"), 8.4f, FAt(0.0, -420.0), FAt(120.0, 250.0)},
 				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(230.0, -160.0), 180.0f},
 				 FStand{FAt(-230.0, -230.0), 180.0f}},
@@ -934,6 +959,21 @@ namespace CataclysmSkillFilm
 		return Run.Middle + FVector(Where, HalfHeight);
 	}
 
+	/** No skill cools down any more, and the Fervour is full: the Ultimate needs it, and without it nothing at all is drawn. */
+	void MakeEverythingReady(UCataclysmAbilitySystemComponent& Abilities)
+	{
+		for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+												 ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
+		{
+			const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(Slot));
+			Abilities.RefillSkillCharges(Cools);
+			Abilities.RemoveActiveEffectsWithGrantedTags(Cools);
+		}
+		const FCataclysmFervourSource FervourLogSource(&Abilities, TEXT("the film of the skills"));
+		Abilities.SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+										  Abilities.GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
+	}
+
 	/** The middle of the ground with the most open floor for the scene, or the entrance. */
 	FVector OpenGround(const ACataclysmDungeonFloor& Floor)
 	{
@@ -1130,18 +1170,7 @@ namespace CataclysmSkillFilm
 				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 100.0f);
 			}
 			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
-			for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
-													 ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
-			{
-				const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(Slot));
-				Abilities->RefillSkillCharges(Cools);
-				Abilities->RemoveActiveEffectsWithGrantedTags(Cools);
-			}
-			// THE ULTIMATE NEEDS FERVOUR, and without it nothing at all is drawn.
-			const FCataclysmFervourSource FervourLogSource(Abilities, TEXT("the film of the skills"));
-			Abilities->SetNumericAttributeBase(
-				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
-				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
+			MakeEverythingReady(*Abilities);
 			if (Take.HuskAt && !UCataclysmDetonation::RaiseHuskAt(&Player, Spot(Run, *Take.HuskAt, 90.0f), Take.Seconds + 1.0f))
 			{
 				// THE OTHER SCENES GO ON without it.
@@ -1481,6 +1510,23 @@ namespace CataclysmSkillFilm
 			{
 				ACataclysmProjectile::Fire(Enemy, Enemy->GetActorLocation(), Player.GetActorLocation(), /*InRadiusCm=*/30.0f, /*InSpeed=*/1200.0f,
 										   /*InPierce=*/0, /*bInReturns=*/false, /*InDamagePercent=*/1.0f, FGameplayTagContainer(), /*bInBurns=*/false);
+			}
+			else if (One.Kind == FHappens::EKind::TheFloorBurns && Enemy)
+			{
+				const FVector There = Enemy->GetActorLocation();
+				ACataclysmGroundZone::SpawnAlong(Enemy, There - FVector(0.0, 450.0, 0.0), There + FVector(0.0, 450.0, 0.0), 150.0f, One.Much, 0.01f, false, TEXT("Demonic"));
+			}
+			else if (One.Kind == FHappens::EKind::ThePlayersFloorBurns && Enemy)
+			{
+				ACataclysmGroundZone::Spawn(&Player, Enemy->GetActorLocation(), 200.0f, One.Much, 0.01f, TEXT("Demonic"));
+			}
+			else if (One.Kind == FHappens::EKind::IsAnnounced && Enemy)
+			{
+				ACataclysmTelegraphMarker::ShowCircle(Enemy, Enemy->GetActorLocation(), 250.0f, One.Much);
+			}
+			else if (One.Kind == FHappens::EKind::EverythingIsReady)
+			{
+				MakeEverythingReady(*Abilities);
 			}
 			else if (One.Kind == FHappens::EKind::StrikesThePlayer && Its)
 			{

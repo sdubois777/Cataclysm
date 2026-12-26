@@ -105,6 +105,11 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 	/** Each is drawn at this, before every warning on the floor, whose markers are at 0 (`ACataclysmTelegraphMarker`). */
 	static constexpr int32 DrawnBeforeWarnings = -10;
 
+	/** GROUND THAT HURTS AND THE PLAYER'S OWN BURNING GROUND, under all that a skill opens in the floor, throws, stands or strikes with. From below:
+	 *  the floor, this, what is opened or burnt into the floor, every effect, the red warnings. The owner, 2026-12-25: "the emberhurl effect itself is
+	 *  appearing under other ground effects like burning ground and such". For a decal it is the order among decals, which all lie under every effect. */
+	static constexpr int32 BurningGround = DrawnBeforeWarnings - 2;
+
 	static TConstArrayView<FCataclysmEnemyVisual> Table();
 
 	/** Whether this attack draws effects of its own: it has rows, and the file of each is here. */

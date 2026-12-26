@@ -47,12 +47,22 @@ bool FCataclysmPlayerGraphLegsTest::RunTest(const FString&)
 			Graph->GetNodesOfClass(Slots);
 		}
 	}
-	if (!TestEqual(TEXT("one blend lays the upper body over the legs"), Layers.Num(), 1)
+	if (!TestEqual(TEXT("one blend lays the upper body over the legs, and one turns the walking legs with the clip"), Layers.Num(), 2)
 		|| !TestEqual(TEXT("one blend chooses the legs"), Legs.Num(), 1))
 	{
 		return false;
 	}
-	const FAnimNode_LayeredBoneBlend& Layer = Layers[0]->Node;
+	const bool bUpperFirst = Layers[0]->Node.LayerSetup.Num() == 1 && Layers[0]->Node.LayerSetup[0].BranchFilters.Num() == 1;
+	const FAnimNode_LayeredBoneBlend& Layer = Layers[bUpperFirst ? 0 : 1]->Node;
+	const FAnimNode_LayeredBoneBlend& Turns = Layers[bUpperFirst ? 1 : 0]->Node;
+	// THE ROOT ALONE IS THE CLIP'S, so that a full turn turns the running legs too (the owner, 2026-12-25); all that hangs from it runs on.
+	if (TestTrue(TEXT("THE WALK'S BLEND NAMES THE ROOT AND WHAT HANGS FROM IT"), Turns.LayerSetup.Num() == 1 && Turns.LayerSetup[0].BranchFilters.Num() == 4))
+	{
+		for (const FBranchFilter& One : Turns.LayerSetup[0].BranchFilters)
+		{
+			TestEqual(*FString::Printf(TEXT("only the root is taken from the clip: %s"), *One.BoneName.ToString()), One.BlendDepth, One.BoneName == TEXT("root") ? 0 : -1);
+		}
+	}
 	TestTrue(TEXT("THE CLIP MOVES WHAT IS ABOVE THE HIPS"),
 			 Layer.LayerSetup.Num() == 1 && Layer.LayerSetup[0].BranchFilters.Num() == 1
 				 && Layer.LayerSetup[0].BranchFilters[0].BoneName == UCataclysmAnimationAuthoring::UpperBodyBone);
