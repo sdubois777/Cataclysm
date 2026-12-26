@@ -767,13 +767,13 @@ void ACataclysmIslandGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Pla
 			continue;
 		}
 		const FVector2D At = Land->PlaceOf(X, Y) + FVector2D(Stream.FRandRange(-25.0f, 25.0f), Stream.FRandRange(-25.0f, 25.0f));
-		const FIntPoint Cell = FIntPoint(FMath::FloorToInt32(At.X / FCataclysmFloorGenerator::CellSizeCm + Plan.Width * 0.5), FMath::FloorToInt32(At.Y / FCataclysmFloorGenerator::CellSizeCm + Plan.Height * 0.5));
+		const FIntPoint Here = FIntPoint(FMath::FloorToInt32(At.X / FCataclysmFloorGenerator::CellSizeCm + Plan.Width * 0.5), FMath::FloorToInt32(At.Y / FCataclysmFloorGenerator::CellSizeCm + Plan.Height * 0.5));
 		const float Out = Land->OutsideAt(Land->FromGround, At);
 		const float ToLava = Land->OutsideAt(Land->FromLava, At);
 		const float Larger = Stream.FRandRange(0.5f, 1.45f) * FMath::GetMappedRangeValueClamped(FVector2f(0.2f, 1.4f), FVector2f(0.55f, 1.0f), ToLava);
 		const float Reach = BlockM * Larger;
 		const auto IsInTheWay = [&](const FVector3f& Each) { return FVector2D::Distance(FVector2D(Each.X, Each.Y), At) < 100.0 * (0.75 * Each.Z + 0.9 * Reach); };
-		if (KindAt(Cell) != ECataclysmIslandCell::Lava || Out < Reach - 0.12f || ToLava < Reach + 0.05f || FMath::PerlinNoise2D(At / 330.0) < (Out < 0.7f ? -0.22f : 0.05f) || Lying.ContainsByPredicate(IsInTheWay))
+		if (KindAt(Here) != ECataclysmIslandCell::Lava || Out < Reach - 0.12f || ToLava < Reach + 0.05f || FMath::PerlinNoise2D(At / 330.0) < (Out < 0.7f ? -0.22f : 0.05f) || Lying.ContainsByPredicate(IsInTheWay))
 		{
 			continue;
 		}
