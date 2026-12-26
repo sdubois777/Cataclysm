@@ -14,8 +14,8 @@
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmIslandGround.h"
-#include "Dungeon/CataclysmIslandShore.h"
 #include "Dungeon/CataclysmIslandPlan.h"
+#include "Dungeon/CataclysmIslandTerrain.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
@@ -23,10 +23,14 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
+#include "Save/CataclysmSaveRecords.h"
+#include "Save/CataclysmSaveStorage.h"
 #include "Tests/CataclysmOpenGroundFixture.h"
+#include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -449,9 +453,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsPiecesTest,
 /**
  * A floor actor built as islands of each outline, then as a field and as Halls. The islands' actor is there for the islands,
  * the same one; the field takes its place with its own; the Halls have none. Plates lie on every cell of an iron road, a rail
- * along each of its sides over the lava, one plate of lava under all of it. THE DRAWN ROCK NEVER ENDS BEFORE THE WALKED GROUND:
- * a closed line runs past every open side of it, over the lava, and never further out than it may. No solid thing stands on a
- * walked cell, and none with walked ground straight behind it is high. Prints "ISLAND PIECES".
+ * along each of its sides over the lava, one plate of lava under all of it, ground or dressed blocks on every other cell. No solid
+ * thing stands on a walked cell, and none with walked ground straight behind it is high; nor does any of the far-off ones stand there. Prints "ISLAND PIECES".
  */
 bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 {
@@ -507,26 +510,6 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			IronCells += Road.bIron ? CellsOfKind(Plan, Road.Cells, ECataclysmIslandCell::Road) : 0;
 		}
 		TestTrue(TEXT("set-up: there are open sides"), OpenSides > 200);
-		// SMOKE IS NEVER BEFORE A CREATURE: every sheet stands over lava, with no walked ground within two cells of its middle.
-		if (LoadObject<UMaterialInterface>(nullptr, *ACataclysmIslandGround::AssetPath(TEXT("M_Lava_Smoke"))))
-		{
-			TInlineComponentArray<UInstancedStaticMeshComponent*> Sheets(Pieces);
-			const FString Kind = FString::Printf(TEXT("Piece_%d_"), static_cast<int32>(EPiece::Smoke));
-			int32 Sheet = 0;
-			int32 TooNear = 0;
-			for (const UInstancedStaticMeshComponent* Each : Sheets)
-			{
-				for (int32 Index = 0; Each->GetName().StartsWith(Kind) && Index < Each->GetInstanceCount(); ++Index)
-				{
-					FTransform Stands;
-					Each->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
-					++Sheet;
-					TooNear += ACataclysmIslandGround::IsClearOfWalkedGround(Plan, Floor->CellOfWorld(Stands.GetLocation()), ACataclysmIslandGround::SmokeClear) ? 0 : 1;
-				}
-			}
-			TestTrue(TEXT("smoke rises from the open lava"), Sheet > 5 && Sheet < 150);
-			TestEqual(TEXT("**no smoke near ground one can walk on**"), TooNear, 0);
-		}
 		TestEqual(TEXT("**plates on every cell of an iron road**"), Pieces->PieceCount(EPiece::Plate), IronCells);
 
 		// WHERE A STONE ROAD STOPS lies what has broken off it: one piece for each side of its cells that no road goes on from.
@@ -548,30 +531,34 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			}
 		}
 		TestEqual(TEXT("**broken slabs along every side of a stone road where it stops**"), Pieces->PieceCount(EPiece::RoadShard), RoadStops);
-		int32 Sides = Pieces->PieceCount(EPiece::Rail);
-		int32 InTheAir = 0;
-		int32 TooFarOut = 0;
-		const TArray<TArray<FCataclysmShorePoint>> Lines = FCataclysmIslandShore::LinesOf(Plan);
-		for (const TArray<FCataclysmShorePoint>& Line : Lines)
+		// NO HOLE IN WHAT ONE WALKS ON: each cell has its ground or its road's stones, and what the lava reaches of a road of iron has a rail.
+		int32 StoneCells = 0;
+		int32 GroundCells = 0;
+		int32 IronSides = 0;
+		for (int32 Index = 0; Index < Plan.Islands.Cells.Num(); ++Index)
 		{
-			const int32 Many = Line.Num();
-			for (int32 At = 0; At < Many; ++At)
+			const FIntPoint Cell = Plan.CellAt(Index);
+			const ECataclysmIslandCell Is = Plan.Islands.Cells[Index];
+			const bool bIron = Is == ECataclysmIslandCell::Road
+				&& Plan.Islands.Roads.ContainsByPredicate([&Cell](const FCataclysmIslandRoad& Road) { return Road.bIron && Road.Cells.Contains(Cell); });
+			StoneCells += Is == ECataclysmIslandCell::Road && !bIron ? 1 : 0;
+			GroundCells += Is != ECataclysmIslandCell::Road && Is != ECataclysmIslandCell::Lava ? 1 : 0;
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
 			{
-				const FCataclysmShorePoint& Point = Line[At];
-				Sides += At % 16 == 0 && !Point.bUnderIron ? 1 : 0;
-				// ON AN IRON ROAD the plates lie over the rock's end, so that is no gap.
-				const FIntPoint EndsAt = Floor->CellOfWorld(FVector(Point.Brink, 0.0));
-				const bool bOnARoad = Plan.IsFloor(EndsAt) && Plan.Islands.Cells[Plan.IndexOf(EndsAt)] == ECataclysmIslandCell::Road;
-				InTheAir += !Point.bUnderIron && !Point.bAtATouch && !bOnARoad && Plan.IsFloor(EndsAt) ? 1 : 0;
-				TooFarOut += FVector2D::Distance(Point.Brink, Point.Ground) > FCataclysmIslandShore::MostPastTheGroundCm ? 1 : 0;
-				TooFarOut += FVector2D::Distance(Point.Ground, Line[(At + 1) % Many].Ground) > FCataclysmIslandShore::StepCm + 1.0 ? 1 : 0;
+				const int32 Next = Plan.IndexOf(Cell + Step);
+				IronSides += bIron && (Next == INDEX_NONE || Plan.Islands.Cells[Next] == ECataclysmIslandCell::Lava) ? 1 : 0;
 			}
 		}
-		// SOLID THINGS AT AN UPPER SHORE have open sides too, and no walked cell there.
-		TestTrue(TEXT("**a shore or a rail along every side where walked ground ends at the lava**"), Sides >= OpenSides);
-		TestEqual(TEXT("**places where the drawn rock ends before the walked ground**"), InTheAir, 0);
-		TestEqual(TEXT("places where it reaches too far or the line is broken"), TooFarOut, 0);
-		TestEqual(TEXT("a model for every shore"), Pieces->Shores.Num(), Lines.Num());
+		TestEqual(TEXT("**a piece of ground on every cell that is no road**"), Pieces->PieceCount(EPiece::Ground), GroundCells);
+		TestEqual(TEXT("**dressed blocks on every cell of a stone road**"), Pieces->PieceCount(EPiece::RoadStone), StoneCells);
+		TestEqual(TEXT("**a rail along every side of an iron road where the lava is**"), Pieces->PieceCount(EPiece::Rail), IronSides);
+		int32 EmptyParts = 0;
+		for (const UStaticMeshComponent* Part : Pieces->Shores)
+		{
+			EmptyParts += !Part || !Part->GetStaticMesh() || Part->GetStaticMesh()->GetNumTriangles(0) == 0 || Part->GetCollisionEnabled() != ECollisionEnabled::NoCollision ? 1 : 0;
+		}
+		TestTrue(TEXT("the land that nobody walks on is there, in parts"), Pieces->Shores.Num() > 1);
+		TestEqual(TEXT("parts of it that are empty or stop somebody"), EmptyParts, 0);
 		TestEqual(TEXT("one plate of lava"), Pieces->PieceCount(EPiece::Lava), 1);
 		TestEqual(TEXT("one furnace"), Pieces->PieceCount(EPiece::Furnace), 1);
 		const auto Planned = [&Plan](ECataclysmIslandCell Kind)
@@ -584,12 +571,41 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			return Many;
 		};
 		TestEqual(TEXT("three cages for every row of them"), Pieces->PieceCount(EPiece::Cage), ACataclysmIslandGround::WholeCages * Planned(ECataclysmIslandCell::Cage));
-		TestEqual(TEXT("a model for every house"), Pieces->PieceCount(EPiece::House), Planned(ECataclysmIslandCell::House));
-		TestEqual(TEXT("a crag or a tree for every upper shore that has one"), Pieces->PieceCount(EPiece::Crag) + Pieces->PieceCount(EPiece::Tree), Planned(ECataclysmIslandCell::Crag));
+		// HOUSES, CRAGS AND TREES stand where the plan says. OTHERS stand far off in the land, and nobody walks straight behind one, as the camera looks.
+		TMap<EPiece, int32> AsPlanned;
+		int32 FarOff = 0;
+		int32 FarOffInTheWay = 0;
+		TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Pieces);
+		for (const EPiece Kind : {EPiece::House, EPiece::Crag, EPiece::Tree})
+		{
+			const FString Name = FString::Printf(TEXT("Piece_%d_"), static_cast<int32>(Kind));
+			for (const UInstancedStaticMeshComponent* Each : Parts)
+			{
+				for (int32 Index = 0; Each->GetName().StartsWith(Name) && Index < Each->GetInstanceCount(); ++Index)
+				{
+					FTransform Stands;
+					Each->GetInstanceTransform(Index, Stands, /*bWorldSpace=*/true);
+					const int32 On = Plan.IndexOf(Floor->CellOfWorld(Stands.GetLocation()));
+					if (On != INDEX_NONE && Plan.Islands.Cells[On] != ECataclysmIslandCell::Lava)
+					{
+						++AsPlanned.FindOrAdd(Kind);
+						continue;
+					}
+					++FarOff;
+					for (int32 Behind = 0; Behind <= 1; ++Behind)
+					{
+						FarOffInTheWay += Plan.IsFloor(Floor->CellOfWorld(Stands.GetLocation() + FVector(Behind * FCataclysmFloorGenerator::CellSizeCm, 0.0, 0.0))) ? 1 : 0;
+					}
+				}
+			}
+		}
+		TestEqual(TEXT("a model for every house"), AsPlanned.FindRef(EPiece::House), Planned(ECataclysmIslandCell::House));
+		TestEqual(TEXT("a crag or a tree for every upper shore that has one"), AsPlanned.FindRef(EPiece::Crag) + AsPlanned.FindRef(EPiece::Tree), Planned(ECataclysmIslandCell::Crag));
+		TestTrue(TEXT("set-up: some stand far off"), FarOff > 0);
+		TestEqual(TEXT("**far-off ones on walked ground or before it**"), FarOffInTheWay, 0);
 		// EVERY LARGE THING IS FINISHED: a model of its own, no slot of it empty.
 		int32 Unfinished = 0;
 		int32 Large = 0;
-		TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Pieces);
 		for (const UInstancedStaticMeshComponent* Each : Parts)
 		{
 			// WHAT THROWS A SHADOW is large, or a rail.
@@ -599,8 +615,9 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			Unfinished += bLarge && (!Shape || Shape->HasAnyFlags(RF_Transient)) ? 1 : 0;
 			for (int32 Slot = 0; bLarge && Slot < Each->GetNumMaterials(); ++Slot)
 			{
+				// WHAT IS TOLD THE LAVA'S LEVEL is made in play, from a finished one.
 				const UMaterialInterface* Wears = Each->GetMaterial(Slot);
-				Unfinished += !Wears || !Wears->GetPathName().StartsWith(TEXT("/Game/Models/LavaIslands/")) ? 1 : 0;
+				Unfinished += !Wears || !Wears->GetBaseMaterial() || !Wears->GetBaseMaterial()->GetPathName().StartsWith(TEXT("/Game/Models/LavaIslands/")) ? 1 : 0;
 			}
 		}
 		TestTrue(TEXT("set-up: large things were looked at"), Large > 20);
@@ -634,9 +651,9 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			HighBefore +=
 				Solid.Size.Z > ACataclysmOpenGround::LowCm + 1.0f && Plan.IsFloor(Floor->CellOfWorld(Behind)) ? 1 : 0;
 		}
-		AddInfo(FString::Printf(TEXT("ISLAND PIECES: seed %d, %s: %d of the edge, %d solid, %lld triangles, %d shores"), Seed,
+		AddInfo(FString::Printf(TEXT("ISLAND PIECES: seed %d, %s: %d of the edge, %d solid, %lld triangles, land in %d parts"), Seed,
 								CataclysmIslandOutlineName(Plan.Islands.Outline), Pieces->Edge->GetInstanceCount(), Solids.Num(),
-								Pieces->TriangleCount(), Lines.Num()));
+								Pieces->TriangleCount(), Pieces->Shores.Num()));
 		TestTrue(TEXT("set-up: solid things stand"), Solids.Num() > 15);
 		TestEqual(TEXT("**corners of solid things on walked ground**"), OnWalkedGround, 0);
 		TestEqual(TEXT("**high things with walked ground straight behind them**"), HighBefore, 0);
@@ -649,6 +666,257 @@ bool FCataclysmLavaIslandsPiecesTest::RunTest(const FString&)
 			 Floor->OpenGround() != nullptr && Floor->OpenGround()->IsA<ACataclysmFieldGround>());
 	TestTrue(TEXT("Halls are built"), Floor->Build(Made(ECataclysmFloorLayout::Halls, 3)));
 	TestNull(TEXT("**Halls have neither**"), Floor->OpenGround());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsFloorsInARowTest,
+	"Cataclysm.LavaIslands.FloorsInARowKeepAsManyMaterialsAndParts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A dungeon's floors are built one after another by the same actor. A second floor and the first one once more: as many materials that are told the lava's level,
+ * and the first floor again with as many parts of land, pieces of lava, models of the air and components as it had.
+ */
+bool FCataclysmLavaIslandsFloorsInARowTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmDungeonFloor* Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	struct FCounts
+	{
+		int32 Looks = 0;
+		int32 Land = 0;
+		int32 Lava = 0;
+		int32 Air = 0;
+		int32 Components = 0;
+	};
+	const auto CountsOf = [&](int32 Seed)
+	{
+		FCounts Counts;
+		const ACataclysmIslandGround* Pieces = Floor && Floor->Build(IslandsOf(Seed)) ? Cast<ACataclysmIslandGround>(Floor->OpenGround()) : nullptr;
+		if (TestNotNull(TEXT("islands are built"), Pieces))
+		{
+			TInlineComponentArray<UStaticMeshComponent*> All(Pieces);
+			Counts = {Pieces->LooksAtTheLava().Num(), Pieces->Shores.Num(), Pieces->PieceCount(ECataclysmIslandPiece::Lava), Pieces->Air.Num(), All.Num()};
+		}
+		return Counts;
+	};
+	const FCounts First = CountsOf(1);
+	const FCounts Second = CountsOf(2);
+	const FCounts Again = CountsOf(1);
+	AddInfo(FString::Printf(TEXT("FLOORS IN A ROW: %d, %d and %d materials told the level; %d, %d and %d parts of land"), First.Looks, Second.Looks, Again.Looks, First.Land, Second.Land, Again.Land));
+	TestTrue(TEXT("set-up: there are materials, land and air"), First.Looks > 5 && First.Land > 1 && First.Air == 3);
+	TestEqual(TEXT("**a second floor adds no material**"), Second.Looks, First.Looks);
+	TestEqual(TEXT("**nor does a third**"), Again.Looks, First.Looks);
+	TestEqual(TEXT("**as many parts of land**"), Again.Land, First.Land);
+	TestEqual(TEXT("one piece of lava on each"), First.Lava + Second.Lava + Again.Lava, 3);
+	TestEqual(TEXT("as many models of the air"), Again.Air, First.Air);
+	TestEqual(TEXT("**as many components in all**"), Again.Components, First.Components);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsLandTest,
+	"Cataclysm.LavaIslands.TheLandIsLevelWhereOneWalksAndLowNearIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The heights of the land over 50 seeds, against the plan's own cells: nought on every place of a cell with ground, and nothing higher than 78 cm within 12 m of ground or
+ * of a road of stone. Beside a road of iron the lava lies, and a hill beyond it is so far off that it hides nobody on the road. That rubble lies where the player is stopped
+ * is decided by the ground's material, so no test asks for it. Prints "THE LAND".
+ */
+bool FCataclysmLavaIslandsLandTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	constexpr int32 Seeds = 50;
+	constexpr double Cell = FCataclysmFloorGenerator::CellSizeCm;
+	/** The camera looks 60 degrees down, so a thing hides so much of the ground behind it for each centimetre of its height. */
+	constexpr double HidesForItsHeight = 0.58;
+	int32 OnGround = 0;
+	int32 NotLevel = 0;
+	int32 TooHigh = 0;
+	int32 HidesARoad = 0;
+	int32 WithoutLava = 0;
+	float Highest = 0.0f;
+	for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = IslandsOf(Seed, 1 + Seed % 5);
+		const FCataclysmIslandTerrain Land = FCataclysmIslandTerrain::Of(Plan, ACataclysmIslandGround::LavaBelowCm);
+		const auto Is = [&Plan](const FIntPoint& At)
+		{
+			const int32 Index = Plan.IndexOf(At);
+			return Index == INDEX_NONE ? ECataclysmIslandCell::Lava : Plan.Islands.Cells[Index];
+		};
+		const auto IsIron = [&](const FIntPoint& At)
+		{
+			return Is(At) == ECataclysmIslandCell::Road && Plan.Islands.Roads.ContainsByPredicate([&At](const FCataclysmIslandRoad& Road) { return Road.bIron && Road.Cells.Contains(At); });
+		};
+		bool bLava = false;
+		for (int32 Index = 0; Index < Land.Height.Num(); ++Index)
+		{
+			const FVector2D At = Land.PlaceOf(Index % Land.Wide, Index / Land.Wide);
+			const FVector2D InCells = At / Cell + FVector2D(Plan.Width, Plan.Height) * 0.5;
+			const FIntPoint Here(FMath::FloorToInt32(InCells.X), FMath::FloorToInt32(InCells.Y));
+			const float High = Land.Height[Index];
+			bLava = bLava || Land.IsLava(Index);
+			Highest = FMath::Max(Highest, High);
+			if (Is(Here) != ECataclysmIslandCell::Lava && Is(Here) != ECataclysmIslandCell::Road)
+			{
+				++OnGround;
+				NotLevel += High != 0.0f ? 1 : 0;
+				continue;
+			}
+			if (High <= FCataclysmIslandTerrain::MostNearWalkedGroundCm)
+			{
+				continue;
+			}
+			constexpr int32 Reach = 4;
+			for (int32 Y = -Reach; Y <= Reach; ++Y)
+			{
+				for (int32 X = -Reach; X <= Reach; ++X)
+				{
+					const FIntPoint Next = Here + FIntPoint(X, Y);
+					if (Is(Next) == ECataclysmIslandCell::Lava)
+					{
+						continue;
+					}
+					const FVector2D Nearest(FMath::Clamp(InCells.X, Next.X, Next.X + 1.0), FMath::Clamp(InCells.Y, Next.Y, Next.Y + 1.0));
+					const double Off = FVector2D::Distance(Nearest, InCells) * Cell;
+					// HALF A STEP LESS than the twelve metres, because the land counts from place to place of its grid.
+					TooHigh += !IsIron(Next) && Off < FCataclysmIslandTerrain::NearWalkedGroundM * 100.0 - 0.5 * FCataclysmIslandTerrain::StepCm ? 1 : 0;
+					HidesARoad += IsIron(Next) && Off < High * HidesForItsHeight ? 1 : 0;
+				}
+			}
+		}
+		WithoutLava += bLava ? 0 : 1;
+	}
+	AddInfo(FString::Printf(TEXT("THE LAND: %d floors, %d places on walked ground, the highest land anywhere %.0f cm"), Seeds, OnGround, Highest));
+	TestTrue(TEXT("set-up: places on walked ground were asked"), OnGround > 1000 * Seeds);
+	TestTrue(TEXT("set-up: some land is high"), Highest > 2.0f * FCataclysmIslandTerrain::MostNearWalkedGroundCm);
+	TestEqual(TEXT("floors without lava"), WithoutLava, 0);
+	TestEqual(TEXT("**places on walked ground that are not level**"), NotLevel, 0);
+	TestEqual(TEXT("**land over 78 cm within 12 m of ground or a stone road**"), TooHigh, 0);
+	TestEqual(TEXT("**land that hides a place on an iron road**"), HidesARoad, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsSavedLandTest,
+	"Cataclysm.LavaIslands.TheSameSeedGivesTheSameLandAfterASaveAndALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The land is not saved: it is made again from the floor's seed, which comes from numbers that are. Here one of those, written into a run's file and read again, is the
+ * seed: the same land to the last bit, its heights, its lava and the way the lava runs. Another seed gives another land.
+ */
+bool FCataclysmLavaIslandsSavedLandTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	UCataclysmRunSave* Run = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(Text, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Reason));
+	if (!TestNotNull(TEXT("set-up: a run's file is read"), Run))
+	{
+		return false;
+	}
+	constexpr int32 Seed = 26834;
+	Run->WalkSeedMask = Seed;
+	FString Written;
+	if (!TestTrue(TEXT("the run is written"), FCataclysmSaveStorage::ToJson(Run, Written, Reason)))
+	{
+		return false;
+	}
+	const UCataclysmRunSave* Loaded = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(Written, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Reason));
+	if (!TestNotNull(TEXT("and read again"), Loaded))
+	{
+		return false;
+	}
+	const auto LandOf = [](int32 From) { return FCataclysmIslandTerrain::Of(IslandsOf(From, 2), ACataclysmIslandGround::LavaBelowCm); };
+	const FCataclysmIslandTerrain Before = LandOf(Seed);
+	const FCataclysmIslandTerrain After = LandOf(Loaded->WalkSeedMask);
+	TestTrue(TEXT("set-up: there is land"), Before.Height.Num() > 10000);
+	TestTrue(TEXT("**the same heights**"), Before.Height == After.Height);
+	TestTrue(TEXT("**the same lava, and it runs the same way**"), Before.FromLava == After.FromLava && Before.Run == After.Run && Before.Stream == After.Stream);
+	TestFalse(TEXT("another seed gives another land"), Before.Height == LandOf(Seed + 1).Height);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLavaIslandsLevelTest,
+	"Cataclysm.LavaIslands.TheLavasLevelMovesItsSurfaceTheGlowAndTheStatueUntilTheNextFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The lava is raised to 20 cm below the walked ground and lowered to 120. What the lava, the land, the broken rock in it, the smoke and the statue's stone wear is told
+ * so. The next floor begins at 65 cm again. HOW IT LOOKS is not asked here: nothing is drawn.
+ */
+bool FCataclysmLavaIslandsLevelTest::RunTest(const FString&)
+{
+	using namespace CataclysmLavaIslandsTest;
+	using EPiece = ECataclysmIslandPiece;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	int32 Seed = 0;
+	FCataclysmFloorPlan Plan;
+	do
+	{
+		Plan = IslandsOf(++Seed, 1, true);
+		Plan.Islands.bLastFloor = true;
+	} while (Seed < 20 && FCataclysmIslandMaker::StatueShoreOf(Plan).X < 0);
+	ACataclysmDungeonFloor* Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmIslandGround* Pieces = Floor && Floor->Build(Plan) ? Cast<ACataclysmIslandGround>(Floor->OpenGround()) : nullptr;
+	if (!TestNotNull(TEXT("islands are built"), Pieces))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: with a statue"), Pieces->PieceCount(EPiece::Statue), 1);
+	const auto IsAt = [&](float BelowCm, const TCHAR* When)
+	{
+		const float Wanted = static_cast<float>(Pieces->GetActorLocation().Z) - BelowCm;
+		const auto Told = [&](const UMeshComponent* Part, const TCHAR* What)
+		{
+			float At = 0.0f;
+			const UMaterialInstanceDynamic* Wears = Part ? Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0)) : nullptr;
+			TestTrue(FString::Printf(TEXT("**%s: %s is told %.0f**"), When, What, Wanted), Wears && Wears->GetScalarParameterValue(FName(TEXT("LavaAt")), At) && At == Wanted);
+		};
+		TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(Pieces);
+		const TPair<EPiece, const TCHAR*> Kinds[] = {{EPiece::Lava, TEXT("the lava's surface")}, {EPiece::Block, TEXT("the rock in the lava")}, {EPiece::Heap, TEXT("the broken lava")}, {EPiece::Statue, TEXT("the statue")}};
+		for (const TPair<EPiece, const TCHAR*>& Kind : Kinds)
+		{
+			const FString Name = FString::Printf(TEXT("Piece_%d_0"), static_cast<int32>(Kind.Key));
+			const UInstancedStaticMeshComponent* const* Part = Parts.FindByPredicate([&Name](const UInstancedStaticMeshComponent* Each) { return Each->GetName() == Name; });
+			Told(Part ? *Part : nullptr, Kind.Value);
+			if (Kind.Key == EPiece::Statue && Part)
+			{
+				TestEqual(TEXT("the statue's first slot is its stone"), (*Part)->GetMaterialSlotNames()[0], FName(TEXT("lava_statue")));
+			}
+		}
+		Told(Pieces->Shores.IsEmpty() ? nullptr : Pieces->Shores[0].Get(), TEXT("the land"));
+		for (const UStaticMeshComponent* Part : Pieces->Air)
+		{
+			Told(Part, TEXT("the air"));
+		}
+	};
+	IsAt(ACataclysmIslandGround::LavaBelowCm, TEXT("a new floor"));
+	Pieces->SetLavaLevel(20.0f);
+	IsAt(20.0f, TEXT("raised"));
+	Pieces->SetLavaLevel(120.0f);
+	IsAt(120.0f, TEXT("lowered"));
+	TestTrue(TEXT("the next floor is built"), Floor->Build(IslandsOf(Seed + 1)));
+	TestTrue(TEXT("set-up: by the same actor"), Floor->OpenGround() == Pieces);
+	IsAt(ACataclysmIslandGround::LavaBelowCm, TEXT("the next floor"));
 	return true;
 }
 
@@ -856,7 +1124,7 @@ bool FCataclysmLavaIslandsStatueTest::RunTest(const FString&)
 			{
 				const UStaticMesh* Shape = Each->GetStaticMesh();
 				bFinished = Shape && !Shape->HasAnyFlags(RF_Transient) && Shape->GetNumTriangles(0) <= MostTriangles;
-				TestTrue(TEXT("it lies in the lava, before its shore"), Off.Size2D() < 1.0 && FMath::IsNearlyEqual(Off.Z, -static_cast<double>(ACataclysmIslandGround::LavaBelowCm), 1.0));
+				TestTrue(TEXT("it lies sunk in the lava, before its shore"), Off.Size2D() < 1.0 && FMath::IsNearlyEqual(Off.Z, -ACataclysmIslandGround::LavaBelowCm - ACataclysmIslandGround::StatueSinksCm, 1.0));
 				TestTrue(TEXT("**it stops nothing**"), Each->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
 			}
 			RocksInIt += Each->GetName().StartsWith(BlockName) && FMath::Abs(Off.X) < ACataclysmIslandGround::StatueHalfDeepCm && FMath::Abs(Off.Y) < ACataclysmIslandGround::StatueHalfWideCm ? 1 : 0;
