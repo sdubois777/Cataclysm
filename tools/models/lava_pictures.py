@@ -28,7 +28,7 @@ SIZE = 2048
 #: How many centimetres a picture shows, and how many centimetres lie between its lowest and its highest place.
 LONG = {"rock": 1600.0, "crust": 1000.0, "iron": 500.0, "ash": 500.0, "wood": 200.0}
 HEIGHTS = {"rock": 14.0, "crust": 12.0, "iron": 2.0, "ash": 4.0, "wood": 2.2}
-DRIFT_CM, FIELDS_CM = 2400.0, 6400.0
+DRIFT_CM, FIELDS_CM = 1600.0, 6400.0
 
 
 def rock(size=SIZE):
@@ -115,15 +115,90 @@ def cracked(x, y, many, rng):
     return which, (second - first) / 2 / many
 
 
-def drift(size=SIZE):
-    """THE PLATES THAT DRIFT on the lava, half a metre to three metres wide, and how far each place lies from a plate's edge: the material melts them from there."""
-    rng = np.random.default_rng(2751)
+def _at(values, x, y):
+    """The values at places in dots, going round, with the four next ones weighed."""
+    size = values.shape[0]
+    i, j = np.floor(x).astype(np.int32), np.floor(y).astype(np.int32)
+    a, b = (x - i).astype(np.float32), (y - j).astype(np.float32)
+    i, j, k, m = i % size, j % size, (i + 1) % size, (j + 1) % size
+    return (values[j, i] * (1 - a) + values[j, k] * a) * (1 - b) + (values[m, i] * (1 - a) + values[m, k] * a) * b
+
+
+def slabs(size=SIZE):
+    """THE CRUST THAT DRIFTS: slabs of basalt, one to four metres wide and 10 to 20 cm thick, with folds, some tilted, some pushed against each other.
+
+    THE CAMERA ALWAYS LOOKS THE SAME WAY and the sun never moves, so the slabs' thickness and their shadows are worked out HERE, once: each place of the picture
+    holds what the camera sees through that place of the lava's level surface. It costs nothing while playing. The first row of the picture is the far end of the world's Y.
+    First picture: how far a place lies inside a slab's edge (0.25 is the edge, 1 is 60 cm in, below is open), the slab's own tone, light and shadow. Second: how it faces.
+    """
+    rng = np.random.default_rng(2781)
     u, v = grid(size)
-    x = u + (60 * noise(u, v, 13, 13, 2761) + 22 * noise(u, v, 47, 47, 2762) + 7 * noise(u, v, 150, 150, 2763)) / DRIFT_CM
-    y = v + (60 * noise(u, v, 13, 13, 2764) + 22 * noise(u, v, 47, 47, 2765) + 7 * noise(u, v, 150, 150, 2766)) / DRIFT_CM
-    which, gap = cracked(x, y, 18, rng)
-    _, finer = cracked(x, y, 50, rng)
-    return np.stack((np.clip(gap * DRIFT_CM / 60, 0, 1), which, np.clip(finer * DRIFT_CM / 20, 0, 1)), -1)
+    per_cm = size / DRIFT_CM
+    x = u + (34 * noise(u, v, 11, 11, 2782) + 13 * noise(u, v, 37, 37, 2783) + 9 * noise(u, v, 74, 74, 2784) + 3 * noise(u, v, 210, 210, 2798)) / DRIFT_CM
+    y = v + (34 * noise(u, v, 11, 11, 2785) + 13 * noise(u, v, 37, 37, 2786) + 9 * noise(u, v, 74, 74, 2787) + 3 * noise(u, v, 210, 210, 2799)) / DRIFT_CM
+    # The nine centimetres above are the zigzag that a real crack through a crust has.
+    many = round((DRIFT_CM / 175) ** 2)
+    seeds = rng.uniform(0, 1, (many, 2)).astype(np.float32)
+    # SLABS OF VERY UNEVEN SIZE: some seeds join the slab of a near one, and small ones gather in a few places.
+    slab = np.arange(many)
+    for k in rng.permutation(many)[: many * 45 // 100]:
+        way = seeds - seeds[k]
+        far = np.hypot(*(way - np.round(way)).T)
+        far[slab == slab[k]] = 9
+        slab[k] = slab[np.argmin(far)]
+    near, near_slab = np.full(u.shape, 9, np.float32), np.zeros(u.shape, np.int32)
+    ways = []
+    for k in range(many):
+        a, b = (x - seeds[k, 0]) % 1, (y - seeds[k, 1]) % 1
+        ways.append(np.hypot(np.minimum(a, 1 - a), np.minimum(b, 1 - b)).astype(np.float16))
+        closer = ways[k] < near
+        near, near_slab = np.where(closer, ways[k], near), np.where(closer, slab[k], near_slab)
+    next_, next_slab, inner = np.full(u.shape, 9, np.float32), np.zeros(u.shape, np.int32), np.full(u.shape, 9, np.float32)
+    for k in range(many):
+        same = near_slab == slab[k]
+        closer = ~same & (ways[k] < next_)
+        next_, next_slab = np.where(closer, ways[k], next_), np.where(closer, slab[k], next_slab)
+        inner = np.where(same & (ways[k] > near), np.minimum(inner, ways[k]), inner)
+    gap, inner = (next_ - near) / 2 * DRIFT_CM, (inner - near) / 2 * DRIFT_CM
+    # EACH PAIR OF NEIGHBOURS HAS A GAP OF ITS OWN: shut, a hair, or wide. Lines of one width would make a net.
+    low, high = np.minimum(near_slab, next_slab), np.maximum(near_slab, next_slab)
+    luck = rng.random((many, many)).astype(np.float32)[low, high]
+    wide = np.where(luck < 0.42, -1.5, np.where(luck < 0.78, 1.0 + 4 * (luck - 0.42), 4 + 62 * (luck - 0.78)))
+    wide = blurred(wide.astype(np.float32), max(1, round(5 * per_cm))) * (1 + 0.55 * noise(u, v, 21, 21, 2788)) + 1.4 * noise(u, v, 160, 160, 2789)
+    edge = gap - wide
+    own = rng.random((many, 6)).astype(np.float32)[near_slab]
+    fine, lumps, wider = rough_noise(u, v, 90, 2790, 4), rough_noise(u, v, 26, 2791, 3), rough_noise(u, v, 7, 2792, 3)
+    # FOLDS LIKE ROPE, across the way each slab was pushed, bent, and only on parts of it.
+    turn = own[..., 0] * 6.2832
+    along = (np.cos(turn) * (u - 0.5) + np.sin(turn) * (v - 0.5)) * DRIFT_CM + 46 * noise(u, v, 15, 15, 2793) + 11 * noise(u, v, 45, 45, 2794)
+    ropes = np.abs(np.sin(np.pi * along / (13 + 10 * own[..., 1]))) ** 0.7 * step(rough_noise(u, v, 11, 2795, 2) + 0.7 * (own[..., 2] - 0.5), -0.05, 0.25)
+    knobs = ridges(u, v, 60, 2796, 3)
+    breaks = 1 - step(inner + 2.0 * lumps, 0.2, 2.6)
+    away = np.stack((u - 0.5, v - 0.5), -1)
+    tilt = ((own[..., 3] - 0.5) * np.sin(2 * np.pi * away[..., 0] * 5) + (own[..., 4] - 0.5) * np.sin(2 * np.pi * away[..., 1] * 5)) * 7
+    top = 11 + 8 * own[..., 5] + tilt + 3.4 * ropes + 3.0 * lumps + 1.5 * fine + 2.2 * knobs + 4 * wider - 5 * breaks
+    round_ = np.sqrt(np.clip(1 - (1 - np.clip(edge / 7, 0, 1)) ** 2, 0, 1))
+    lift = np.where(edge > 0, np.maximum(top, 5) * (0.45 + 0.55 * round_), 0).astype(np.float32)
+    # Between slabs that touch there is a groove: a slab never runs on into the next.
+    lift = np.where(edge > 0, lift - 5 * (1 - step(gap, 0, 2.2)), 0)
+    line = np.arange(size, dtype=np.float32)
+    across, up = np.meshgrid(line, line)
+    # SHADOW: the sun stands 45 degrees high and shines toward -X and +Y (150 degrees). The picture's own up is the world's -Y.
+    light = np.full(lift.shape, 9.0, np.float32)
+    for far in np.arange(1.0, 26.0, 1.0):
+        light = np.minimum(light, lift + far - _at(lift, across + 0.866 * far * per_cm, up + 0.5 * far * per_cm))
+    light = step(light, -1.2, 1.0) * np.clip(1 + sum(m * np.minimum(lift - blurred(lift, max(1, round(f * per_cm))), 0.2) for f, m in ((3.0, 0.10), (12.0, 0.035))), 0.25, 1)
+    # WHAT THE CAMERA SEES: it looks toward +X, 60 degrees down, so a slab hides what lies behind it and shows its near side.
+    back, found = np.zeros(lift.shape, np.float32), np.zeros(lift.shape, bool)
+    for far in np.arange(18.0, 0.0, -0.4):
+        hit = ~found & (_at(lift, across - far * per_cm, up) >= far * 1.732)
+        back, found = np.where(hit, far, back), found | hit
+    seen = lambda values: _at(values.astype(np.float32), across - back * per_cm, up)  # noqa: E731
+    faces = rolled_slope(blurred(lift, 1), per_cm)
+    tone = np.clip(0.5 + 0.55 * (own[..., 1] - 0.5) + 0.30 * wider + 0.22 * lumps + 0.25 * fine - 0.35 * breaks + 0.10 * ropes, 0, 1)
+    inside = np.where(edge > 0, np.maximum(edge, 0.4), edge)
+    first = np.stack((np.clip(0.25 + seen(inside) / 80, 0, 1), seen(tone), seen(light)), -1)
+    return first, np.stack([seen(faces[..., k]) for k in range(3)], -1)
 
 
 def iron(size=SIZE):
@@ -208,11 +283,12 @@ def main():
     folder = pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     size = next((int(k) for k in rest if k.isdigit()), SIZE)
-    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "drift", "fields"]
+    kinds = [k for k in rest if not k.isdigit()] or [*LONG, "slabs", "fields"]
     if "fields" in kinds:
         save(folder / "lava_fields.png", fields())
-    if "drift" in kinds:
-        save(folder / "lava_drift.png", drift(size))
+    if "slabs" in kinds:
+        for name, picture in zip(("slabs", "slabs_normal"), slabs(size), strict=True):
+            save(folder / f"lava_{name}.png", picture)
     for kind in [k for k in kinds if k in LONG]:
         for name, picture in zip(("colour", "normal", "rough_shade_height"), pictures(kind, size // 2 if kind in ("iron", "ash", "wood") else size), strict=True):
             save(folder / f"lava_{kind}_{name}.png", picture)

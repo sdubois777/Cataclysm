@@ -442,6 +442,7 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 	using namespace CataclysmIslandTerrain;
 	const int32 Many = Wide * Deep;
 	Run.Init(FVector2f::ZeroVector, Many);
+	Stream.Init(0.0f, Many);
 	const FGrid Grid{Wide, Deep};
 	const TArray<float> Under = Grid.Far([this](int32 Index) { return !IsLava(Index); });
 	const FIntPoint Ways[8] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
@@ -505,6 +506,7 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 		const bool bRiver = Length[Walk(End, River)] > LeastRiver;
 		for (const int32 Each : River)
 		{
+			Stream[Each] = bRiver ? 1.0f : 0.0f;
 			const auto Toward = [&](int32 By)
 			{
 				const float Back = Length[Each - By] < Unseen ? Length[Each - By] : Length[Each];
@@ -533,8 +535,12 @@ void FCataclysmIslandTerrain::LetItRun(int32 Seed)
 		Grid.Level(X, 3);
 		Grid.Level(Y, 3);
 	}
+	// A RIVER IS OPEN IN ITS MIDDLE, and a lake that it runs through is not: how wide the lava is, the farthest from a bank within 5 m says.
+	constexpr float LakeM = 4.6f;
+	const TArray<float> ToLake = Grid.Far([&](int32 Index) { return Under[Index] > LakeM; });
 	ParallelFor(Many, [&](int32 Index)
 	{
+		Stream[Index] *= Soft(1.0f, 2.3f, Under[Index]) * Soft(2.0f, 6.0f, ToLake[Index]);
 		if (!IsLava(Index))
 		{
 			Run[Index] = FVector2f::ZeroVector;
@@ -603,7 +609,7 @@ UTexture2D* FCataclysmIslandTerrain::Picture() const
 	for (int32 Index = 0; Index < Wide * Deep; ++Index)
 	{
 		const FVector2f Share = Run[Index] / (2.0f * MostSpeedCm) + FVector2f(0.5f);
-		Into[Index] = FColor(Written(Share.X), Written(Share.Y), Written((Height[Index] - LowestCm) / 255.0f), 255);
+		Into[Index] = FColor(Written(Share.X), Written(Share.Y), Written((Height[Index] - LowestCm) / 255.0f), Written(Stream[Index]));
 	}
 	Mip.BulkData.Unlock();
 	Made->UpdateResource();

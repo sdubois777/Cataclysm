@@ -68,6 +68,9 @@ struct CATACLYSM_API FCataclysmIslandTerrain
 	/** Centimetres a second. */
 	TArray<FVector2f> Run;
 
+	/** How far the crust is open over a river's middle, 0 to 1. Nothing at its banks, on pools and on lakes: those carry crust. */
+	TArray<float> Stream;
+
 private:
 	/** Whether the square of two metres that begins there is drawn as one: only the farthest land is. */
 	bool IsCoarse(const TArray<float>& Off, int32 X, int32 Y) const;
