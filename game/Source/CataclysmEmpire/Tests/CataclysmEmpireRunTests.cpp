@@ -4872,6 +4872,7 @@ bool FCataclysmEmpireRunEmptyBoardSurgeTest::RunTest(const FString& Parameters)
 		PlaceDungeon(*Run, LastOne, ECataclysmDungeonType::Basic,
 					 ECataclysmDungeonSubType::None, *Run->Map->Find(CityId),
 					 EmptyBoardNeverDays);
+		Run->LastDayWithAQuestDungeon = 1000; // A Quest dungeon after 30 days without one is not this test's subject.
 
 		TestEqual(TEXT("set-up: the opening wave fired on day 1"),
 				  Run->Surges->LastSurgeDay, 1);
@@ -5054,6 +5055,7 @@ bool FCataclysmEmpireRunEmptyBoardClockTest::RunTest(const FString& Parameters)
 	}
 	PlaceDungeon(*Run, 9300, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None, *Run->Map->Find(CityId),
 				 EmptyBoardNeverDays);
+	Run->LastDayWithAQuestDungeon = 1000; // A Quest dungeon after 30 days without one is not this test's subject.
 
 	TestEqual(TEXT("no surge on days 4 to 92 while the ordinary dungeon stands"), SurgesWhileAdvancingTo(*Run, 92), 0);
 	TestEqual(TEXT("set-up: the ordinary dungeon is the one thing standing on day 92"), Run->DungeonCount(), 1);
@@ -10086,6 +10088,200 @@ bool FCataclysmEmpireRunTimersForecastTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and its city that day"), HitOn(LaterCity, Today + 4));
 	TestEqual(TEXT("CONTROL: the bonus dungeon's timer did run out, on the first day, and was not forecast"),
 			  RanOutOn(Bonus), Today + 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A Quest dungeon after 30 days without one -- 2026-12-26
+// ---------------------------------------------------------------------------
+
+namespace CataclysmQuestAfterAWaitTest
+{
+	constexpr int32 HolderId = 9890;
+
+	/** The Quest dungeons standing. */
+	TArray<FCataclysmDungeon> QuestsStanding(const UCataclysmEmpireRun& Run)
+	{
+		return Run.Dungeons.FilterByPredicate(
+			[](const FCataclysmDungeon& Each) { return Each.Type == ECataclysmDungeonType::Quest; });
+	}
+
+	/**
+	 * A run facing `Facing` on `Day`, with one ordinary dungeon standing that never runs out, so no empty-board surge
+	 * fires, and the next scheduled surge 500 days off: nothing but the rule under test can bring a dungeon.
+	 */
+	UCataclysmEmpireRun* MakeQuietRun(const TArray<ECataclysmType>& Facing, int32 Day)
+	{
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+		CataclysmTestRun::BeginFacing(*Run, Facing, /* Seed */ 58);
+		Run->AdvanceDay();
+		Run->Dungeons.Empty();
+		Run->Clock->Timers.Empty();
+		CataclysmEmpireRunTest::HoldTheBoard(*Run, HolderId);
+		Run->Clock->Day = Day;
+		Run->Surges->NextSurgeDay = static_cast<float>(Day + 500);
+		return Run;
+	}
+}
+
+/**
+ * The run the fault was found in: tier 2, Death's boss dead, the Void at 1 of its objectives, no Quest dungeon on the
+ * board and the next surge far off. The day of the last Quest dungeon is left at 0, as a save from before the rule
+ * leaves it, so the wait is overdue and the next day brings one.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuestAfterAWaitTest,
+	"Cataclysm.EmpireRun.TheLastCataclysmSendsAQuestDungeonAfterALongWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmQuestAfterAWaitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmQuestAfterAWaitTest;
+
+	UCataclysmEmpireRun* Run = MakeQuietRun({ECataclysmType::Death, ECataclysmType::Void}, 483);
+	Run->QuestObjectivesByCataclysm.Add(ECataclysmType::Death,
+										Run->QuestObjectivesToFinish(ECataclysmType::Death));
+	Run->StoppedCataclysms = {ECataclysmType::Death};
+	Run->QuestObjectivesByCataclysm.Add(ECataclysmType::Void, 1);
+	for (const TCHAR* Row : {TEXT("One"), TEXT("Two"), TEXT("Three"), TEXT("Four")})
+	{
+		FCataclysmDungeonModifier Modifier;
+		Modifier.RowKey = FName(Row);
+		Modifier.Cataclysm = ECataclysmType::Void;
+		Modifier.Danger = 1.0f;
+		Run->ModifierPool.Add(Modifier);
+	}
+	TestFalse(TEXT("set-up: the Void is not complete"), Run->IsCataclysmComplete(ECataclysmType::Void));
+
+	constexpr int32 MostDays = 40;
+	int32 DaysTaken = 0;
+	FCataclysmDayReport Report;
+	while (DaysTaken < MostDays && QuestsStanding(*Run).IsEmpty())
+	{
+		Report = Run->AdvanceDay();
+		++DaysTaken;
+	}
+	const TArray<FCataclysmDungeon> Quests = QuestsStanding(*Run);
+	if (Quests.IsEmpty())
+	{
+		AddError(FString::Printf(TEXT("no Quest dungeon after %d days"), DaysTaken));
+		return false;
+	}
+	TestEqual(TEXT("the first day brings it"), DaysTaken, 1);
+	TestEqual(TEXT("exactly one stands"), Quests.Num(), 1);
+
+	const FCataclysmDungeon& Opened = Quests[0];
+	TestTrue(TEXT("the Void sent it"), Opened.Cataclysm == ECataclysmType::Void);
+	TestTrue(TEXT("it is a Hollow"), Opened.SubType == ECataclysmDungeonSubType::Hollow);
+	const FCataclysmCity* City = Run->Map->Find(Opened.CityId);
+	TestTrue(TEXT("it is on a standing city, not the Pillar"),
+			 City != nullptr && !City->bFallen && Opened.CityId != Run->Map->PillarId);
+	TestTrue(TEXT("the clock counts it down"), Run->Clock->Timers.ContainsByPredicate(
+		[&Opened](const FCataclysmDungeonTimer& Each)
+		{ return Each.DungeonId == Opened.DungeonId && Each.DaysUntilResolve > 0.0f; }));
+	TestTrue(TEXT("it carries modifiers"), !Opened.Modifiers.IsEmpty());
+	TestTrue(TEXT("the report names it"), Report.QuestAfterALongWait == TArray<int32>({Opened.DungeonId}));
+	TestTrue(TEXT("among what landed"), Report.Spawned.Contains(Opened.DungeonId));
+	TestEqual(TEXT("no surge brought it"), Report.Surges, 0);
+
+	Run->NoteDaysAway(483, 484, {Report}, /* bEndedInAClear */ true);
+	TestTrue(TEXT("the account of the days away holds its Cataclysm"),
+			 Run->LastDaysAway.QuestAfterALongWait == TArray<ECataclysmType>({ECataclysmType::Void}));
+
+	TestTrue(TEXT("a further day adds none"), Run->AdvanceDay().QuestAfterALongWait.IsEmpty());
+	TestEqual(TEXT("still one stands"), QuestsStanding(*Run).Num(), 1);
+	return true;
+}
+
+/** When none opens: one stands, the wait is short, or none is needed. And who opens it when more than one could. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuestAfterAWaitNotNeededTest,
+	"Cataclysm.EmpireRun.AQuestDungeonIsNotOpenedWhileOneStandsOrNoneIsNeeded",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmQuestAfterAWaitNotNeededTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmQuestAfterAWaitTest;
+	constexpr int32 QuestId = 9891;
+	const auto PlaceQuestOf = [](UCataclysmEmpireRun& Run, ECataclysmType Sender)
+	{
+		CataclysmEmpireRunTest::PlaceDungeon(Run, QuestId, ECataclysmDungeonType::Quest,
+											 UCataclysmSurgeScheduler::QuestSubTypeFor(Sender),
+											 *Run.Map->Find(Run.Map->ExposedCities()[0]), 10000.0f);
+		Run.Dungeons.Last().Cataclysm = Sender;
+	};
+
+	// ONE STANDS, AND THEN IT IS GONE.
+	UCataclysmEmpireRun* Run = MakeQuietRun({ECataclysmType::Death, ECataclysmType::Void}, 200);
+	PlaceQuestOf(*Run, ECataclysmType::Void);
+	TestTrue(TEXT("none opens while one stands"), Run->AdvanceDay().QuestAfterALongWait.IsEmpty());
+	TestEqual(TEXT("and the day is remembered"), Run->LastDayWithAQuestDungeon, 201);
+	Run->Dungeons.RemoveAll([](const FCataclysmDungeon& Each) { return Each.DungeonId == QuestId; });
+	Run->Clock->Timers.RemoveAll([](const FCataclysmDungeonTimer& Each) { return Each.DungeonId == QuestId; });
+	for (int32 Days = 1; Days < UCataclysmSurgeScheduler::LongestWaitForAQuestDungeon; ++Days)
+	{
+		TestTrue(FString::Printf(TEXT("none on day %d without one"), Days),
+				 Run->AdvanceDay().QuestAfterALongWait.IsEmpty());
+	}
+	TestEqual(TEXT("one on day 30"), Run->AdvanceDay().QuestAfterALongWait.Num(), 1);
+
+	// NOBODY NEEDS ONE.
+	UCataclysmEmpireRun* Complete = MakeQuietRun({ECataclysmType::Death, ECataclysmType::Void}, 200);
+	for (const ECataclysmType Each : Complete->ActiveCataclysms)
+	{
+		Complete->QuestObjectivesByCataclysm.Add(Each, Complete->QuestObjectivesToFinish(Each));
+	}
+	for (int32 Days = 0; Days < 35; ++Days)
+	{
+		Complete->AdvanceDay();
+	}
+	TestTrue(TEXT("none when every living Cataclysm is complete"), QuestsStanding(*Complete).IsEmpty());
+
+	// ONE OF A COMPLETE CATACLYSM DOES NOT COUNT AS STANDING.
+	UCataclysmEmpireRun* Other = MakeQuietRun({ECataclysmType::Death, ECataclysmType::Void}, 200);
+	Other->QuestObjectivesByCataclysm.Add(ECataclysmType::Death,
+										  Other->QuestObjectivesToFinish(ECataclysmType::Death));
+	PlaceQuestOf(*Other, ECataclysmType::Death);
+	TestEqual(TEXT("one opens beside a complete Cataclysm's"), Other->AdvanceDay().QuestAfterALongWait.Num(), 1);
+	TestTrue(TEXT("and the Void sent it"), Other->Dungeons.Last().Cataclysm == ECataclysmType::Void);
+
+	// THE ONE FURTHEST BEHIND OPENS IT, AND THE FIRST IN THE RUN'S ORDER ON A TIE.
+	for (const int32 DeathDone : {0, 1})
+	{
+		UCataclysmEmpireRun* Both = MakeQuietRun({ECataclysmType::Death, ECataclysmType::Void}, 200);
+		Both->QuestObjectivesByCataclysm.Add(ECataclysmType::Death, DeathDone);
+		Both->AdvanceDay();
+		const TArray<FCataclysmDungeon> Quests = QuestsStanding(*Both);
+		TestTrue(FString::Printf(TEXT("with %d of Death's done the right one sends it"), DeathDone),
+				 Quests.Num() == 1
+					 && Quests[0].Cataclysm == (DeathDone == 0 ? ECataclysmType::Death : ECataclysmType::Void));
+	}
+	return true;
+}
+
+/** Each of the eight opens its own kind of Quest dungeon. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuestAfterAWaitEachSenderTest,
+	"Cataclysm.EmpireRun.EachCataclysmOpensItsOwnKindOfQuestDungeonAfterALongWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmQuestAfterAWaitEachSenderTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmQuestAfterAWaitTest;
+	const TArray<TPair<ECataclysmType, ECataclysmDungeonSubType>> Table = {
+		{ECataclysmType::Death, ECataclysmDungeonSubType::Horde},
+		{ECataclysmType::Demonic, ECataclysmDungeonSubType::Sacrificial},
+		{ECataclysmType::Pestilence, ECataclysmDungeonSubType::Timed},
+		{ECataclysmType::Famine, ECataclysmDungeonSubType::Sacrificial},
+		{ECataclysmType::Chaos, ECataclysmDungeonSubType::Volatile},
+		{ECataclysmType::Void, ECataclysmDungeonSubType::Hollow},
+		{ECataclysmType::Celestial, ECataclysmDungeonSubType::Ascendant},
+		{ECataclysmType::War, ECataclysmDungeonSubType::Siege}};
+	for (const TPair<ECataclysmType, ECataclysmDungeonSubType>& Row : Table)
+	{
+		UCataclysmEmpireRun* Run = MakeQuietRun({Row.Key}, 200);
+		Run->AdvanceDay();
+		const TArray<FCataclysmDungeon> Quests = QuestsStanding(*Run);
+		TestTrue(FString::Printf(TEXT("%s opens one of its own kind"), *UCataclysmRoster::NameFor(Row.Key).ToString()),
+				 Quests.Num() == 1 && Quests[0].Cataclysm == Row.Key && Quests[0].SubType == Row.Value);
+	}
 	return true;
 }
 

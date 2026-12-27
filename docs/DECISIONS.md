@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-26 — A Quest dungeon opens after 30 days without one
+
+The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".
+
+**The cause, measured in that run's game log.** Death's boss died on day 404. The Void had 1 of the 4 objectives it needs. Two Surges after
+that day brought 24 dungeons, all of the Void, and none was a Quest dungeon; the next Surge was 52 days away. Nothing was stuck. Each new
+dungeon is a Quest dungeon with a flat chance of 0.12, and nothing limited how long that chance could bring none: 24 in a row without one
+happens 4.7% of the time.
+
+**The rule.** The map is never without a Quest dungeon that still counts for more than 30 days.
+
+- **It counts** when the Cataclysm that sent it is still active and its objectives are not complete.
+- **After 30 days without one**, the active Cataclysm with the smallest share of its objectives done opens one. A tie goes to the first in the
+  run's order.
+- **It stands where that Cataclysm's Surge could have put it**, is of that Cataclysm's own kind, and has its timer and modifiers as usual. The
+  Surges keep their days and their draws.
+- **When no city can take it**, it is asked again every day.
+
+**Why 30.** It is about the average wait today: the run above got 12 Quest dungeons in its first 404 days of tier 2, one every 34 days. So the
+rule ends a drought and hardly moves the usual pace.
+
+**Whose decision.** The number and the shape are the coordinating session's judgement. The project owner has not ruled on them. The shape is the
+genre's: Diablo III has a "pity timer" for legendary items, a safety net that starts again whenever one drops and only cuts off long droughts
+(https://diablowiki.net/Pity_timer, a fan wiki that quotes the designer; not checked against Blizzard's own post).
+
+**Saves keep their version.** The day the wait is measured from is a new field. A save without it reads 0, so a run past day 30 with no Quest
+dungeon that counts gets one on the next day that passes.
+
+**The simulation does not have this rule yet**, so its figures still include the droughts.
+
+---
+
 ## 2026-12-26 — Ground of Death, War and the Void that hurts is the floor itself, each in its own way
 
 **The project owner, 2026-12-25, on burning ground:** "It doesn't need to be its own floor, it should just be you know... burning ground". The coordinating

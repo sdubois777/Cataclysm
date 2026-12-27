@@ -10,6 +10,7 @@
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
+#include "Player/CataclysmPlayLoopLog.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -534,6 +535,55 @@ bool FCataclysmEarnedBossSaveStoppedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and the other comes back living"),
 			 Restored->LivingCataclysms() == TArray<ECataclysmType>({Living}));
 	TestTrue(TEXT("CONTROL: a file without them stops none"), Old->StoppedCataclysms.IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmQuestWaitSavedTest,
+	"Cataclysm.SaveRecords.TheLastDayWithAQuestDungeonComesBackAndAFileWithoutItReadsZero",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The day the wait for a Quest dungeon is measured from survives a save, and an older file without it loads as 0. */
+bool FCataclysmQuestWaitSavedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossSaveTest;
+
+	UCataclysmEmpireRun* Live = NewObject<UCataclysmEmpireRun>();
+	CataclysmTestRun::BeginFacing(*Live, {ECataclysmType::Death, ECataclysmType::Void}, /* Seed */ 3189);
+	Live->AdvanceDays(4);
+	Live->LastDayWithAQuestDungeon = 3;
+	Live->LastDaysAway.FromDay = 1;
+	Live->LastDaysAway.ToDay = 4;
+	Live->LastDaysAway.QuestAfterALongWait = {ECataclysmType::Void};
+
+	UCataclysmEmpireRun* Restored = WrittenAndRestored(*this, *Live, [](FString&) { return true; });
+	bool bRemoved = false;
+	UCataclysmEmpireRun* Old = WrittenAndRestored(*this, *Live, [&bRemoved](FString& Json) -> bool
+	{
+		TSharedPtr<FJsonObject> Object;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid())
+		{
+			return false;
+		}
+		bRemoved = Object->HasField(TEXT("LastDayWithAQuestDungeon"));
+		Object->RemoveField(TEXT("LastDayWithAQuestDungeon"));
+		Json.Reset();
+		FJsonSerializer::Serialize(Object.ToSharedRef(), TJsonWriterFactory<>::Create(&Json));
+		return true;
+	});
+	if (!TestNotNull(TEXT("the run comes back"), Restored) || !TestNotNull(TEXT("and an older file loads"), Old))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the field was in the text and was taken out"), bRemoved);
+	TestEqual(TEXT("the day comes back"), Restored->LastDayWithAQuestDungeon, 3);
+	TestEqual(TEXT("a file without it reads 0"), Old->LastDayWithAQuestDungeon, 0);
+	TestTrue(TEXT("the map still says after a load that one opened"),
+			 UCataclysmEmpireMapLayout::DaysAwayLine(Restored).Contains(TEXT("a Void Quest dungeon opened")));
+	FCataclysmDayReport Day;
+	Day.QuestAfterALongWait.Add(71);
+	TestTrue(TEXT("a day that opened one did something"), FCataclysmPlayLoopLog::DaysDidSomething({Day}));
+	TestTrue(TEXT("and the log's account names it"), FCataclysmPlayLoopLog::AwayAccount(1, 2, {Day}, {}, Live)
+		.Contains(TEXT("Quest dungeon 71 opened after a long wait")));
 	return true;
 }
 
