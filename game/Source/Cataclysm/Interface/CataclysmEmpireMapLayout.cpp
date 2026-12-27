@@ -717,6 +717,12 @@ FString UCataclysmEmpireMapLayout::DaysAwayLine(const UCataclysmEmpireRun* Run)
 							  Away.SurgeDungeons == 1 ? TEXT("") : TEXT("s")));
 	}
 
+	// AND A QUEST DUNGEON THAT OPENED AFTER A LONG WAIT, by its Cataclysm.
+	for (const ECataclysmType Opened : Away.QuestAfterALongWait)
+	{
+		Parts.Add(FString::Printf(TEXT("a %s Quest dungeon opened"), *UCataclysmRoster::NameFor(Opened).ToString()));
+	}
+
 	return FString::Printf(TEXT("While you were away, from day %d to day %d: %s."), Away.FromDay, Away.ToDay,
 						   *FString::Join(Parts, TEXT("; ")));
 }

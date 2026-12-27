@@ -2294,6 +2294,19 @@ public:
 	static int32 LairSeedFor(int32 RunSeed, int32 DungeonId);
 
 	/**
+	 * How many days the map may be without a Quest dungeon that still counts before one opens by itself:
+	 * `UCataclysmEmpireRun::OpenAQuestDungeonAfterALongWait`. About the average wait `QuestChance` gives, so it ends a
+	 * drought and hardly moves the usual pace. A judgement of the coordinating session, 2026-12-26.
+	 */
+	static constexpr int32 LongestWaitForAQuestDungeon = 30;
+
+	/** The salt of a Quest dungeon opened after a long wait: "wait". */
+	static constexpr int32 QuestAfterAWaitSalt = 0x77616974;
+
+	/** The seed of the stream such a dungeon is placed and made from, as `LairSeedFor` makes a lair's. */
+	static int32 QuestAfterAWaitSeedFor(int32 RunSeed, int32 DungeonId);
+
+	/**
 	 * Where a War Quest dungeon drawn onto a city that already holds a Siege goes instead: an exposed city that is not
 	 * the Pillar, has room (`RoomLeftOn`) and holds no Siege, by the surge's tier weights. `INDEX_NONE`, with no draw,
 	 * when none qualifies; it then lands where it was drawn, the only way a city holds two. The model's re-draw in

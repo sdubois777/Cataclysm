@@ -1340,6 +1340,11 @@ int32 UCataclysmSurgeScheduler::LairSeedFor(int32 RunSeed, int32 DungeonId)
 	return CataclysmSeedMix::Mix(CataclysmSeedMix::Mix(RunSeed, LairSalt, DungeonId), LairSalt, 0);
 }
 
+int32 UCataclysmSurgeScheduler::QuestAfterAWaitSeedFor(int32 RunSeed, int32 DungeonId)
+{
+	return CataclysmSeedMix::Mix(CataclysmSeedMix::Mix(RunSeed, QuestAfterAWaitSalt, DungeonId), QuestAfterAWaitSalt, 0);
+}
+
 int32 UCataclysmSurgeScheduler::PickCityWithoutASiege(const UCataclysmEmpireMap& Map, FRandomStream& Draws,
 													  const TArray<int32>& DungeonsPerCity,
 													  const TArray<int32>& SiegesPerCityNow)

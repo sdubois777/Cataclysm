@@ -565,6 +565,7 @@ bool FCataclysmSaveGather::SurgeScheduleFrom(const UCataclysmEmpireRun& Run,
 	// Stalker's seed. The three were made from the seed the run began with,
 	// which is not kept, so none can be worked out again on a restore.
 	Record.LastSurgeDay = Surges->LastSurgeDay;
+	Record.LastDayWithAQuestDungeon = Run.LastDayWithAQuestDungeon;
 	Record.CataclysmStreamSeed = Run.CataclysmStream.GetCurrentSeed();
 	Record.ModifierStreamSeed = Run.ModifierStream.GetCurrentSeed();
 	Record.CorruptedStalkerSeed = Run.CorruptedStalkerSeed;

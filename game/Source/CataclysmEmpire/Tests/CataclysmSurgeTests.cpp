@@ -3074,10 +3074,10 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	// than 8 took the share this test counted from 16.3% on development to 18.7%,
 	// against its ceiling of 18%. Every place the run adds a dungeon to the day's
 	// `Spawned` is one of these, and the day report lists each but the wave's own.
-	enum ESource : int32 { SurgeWave, DeathLair, WarSiege, FallenCity, RiftSent, Unknown, SourceCount };
+	enum ESource : int32 { SurgeWave, DeathLair, WarSiege, FallenCity, RiftSent, AfterAWait, Unknown, SourceCount };
 	const TCHAR* const SourceNames[SourceCount] = {
 		TEXT("surge wave"), TEXT("Death's lair on a fall"), TEXT("War's siege on a fall"),
-		TEXT("Fallen City"), TEXT("sent by a Rift"), TEXT("unknown")};
+		TEXT("Fallen City"), TEXT("sent by a Rift"), TEXT("after a long wait"), TEXT("unknown")};
 	int32 SeenFrom[SourceCount] = {};
 	int32 QuestFrom[SourceCount] = {};
 
@@ -3109,7 +3109,8 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 		TSet<int32> SentByRifts;
 		TSet<int32> SentByWarOnAFall;
 		TSet<int32> SentByDeathOnAFall;
-		// WHAT A SURGE WAVE LANDED: the day's `Spawned` less the three lists above. The
+		TSet<int32> SentAfterAWait; // Opened after 30 days without a Quest dungeon, 2026-12-26.
+		// WHAT A SURGE WAVE LANDED: the day's `Spawned` less the four lists above. The
 		// report gives the wave's dungeons as a count only, not as a list.
 		TSet<int32> LandedByAWave;
 		bool bOpeningWave = true;
@@ -3131,6 +3132,7 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 					: SentByRifts.Contains(Dungeon.DungeonId) ? RiftSent
 					: SentByWarOnAFall.Contains(Dungeon.DungeonId) ? WarSiege
 					: SentByDeathOnAFall.Contains(Dungeon.DungeonId) ? DeathLair
+					: SentAfterAWait.Contains(Dungeon.DungeonId) ? AfterAWait
 					: (bOpeningWave || LandedByAWave.Contains(Dungeon.DungeonId)) ? SurgeWave
 					: Unknown;
 				++SeenFrom[Source];
@@ -3208,10 +3210,11 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 			SentByRifts.Append(DayReport.RiftSent);
 			SentByWarOnAFall.Append(DayReport.WarSiegeOnAFall);
 			SentByDeathOnAFall.Append(DayReport.LairOnAFall);
+			SentAfterAWait.Append(DayReport.QuestAfterALongWait);
 			for (const int32 Id : DayReport.Spawned)
 			{
 				if (!SentByRifts.Contains(Id) && !SentByWarOnAFall.Contains(Id)
-					&& !SentByDeathOnAFall.Contains(Id))
+					&& !SentByDeathOnAFall.Contains(Id) && !SentAfterAWait.Contains(Id))
 				{
 					LandedByAWave.Add(Id);
 				}
