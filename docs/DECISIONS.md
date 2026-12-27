@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".
 
-**The cause, measured in that run's save.** Death's boss died on day 404. The Void had 1 objective done and needed 4 more. Two Surges after
+**The cause, measured in that run's game log.** Death's boss died on day 404. The Void had 1 of the 4 objectives it needs. Two Surges after
 that day brought 24 dungeons, all of the Void, and none was a Quest dungeon; the next Surge was 52 days away. Nothing was stuck. Each new
 dungeon is a Quest dungeon with a flat chance of 0.12, and nothing limited how long that chance could bring none: 24 in a row without one
 happens 4.7% of the time.
