@@ -82,6 +82,7 @@ void UCataclysmCityScreenWidget::Refresh()
 	WriteStatus();
 	BuildOfferButtons();
 	WriteDetailRows();
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 // ---------------------------------------------------------------------------

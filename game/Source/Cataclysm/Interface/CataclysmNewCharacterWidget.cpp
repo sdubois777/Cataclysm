@@ -207,6 +207,7 @@ void UCataclysmNewCharacterWidget::FillTheLockedChoices()
 			}
 		}
 	}
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmNewCharacterWidget::HandleNameChanged(const FText& Text)

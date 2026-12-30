@@ -316,6 +316,9 @@ void UCataclysmEmpireMapWidget::BuildCities()
 
 		MerchantButton = Button;
 	}
+
+	// ONE FACE FOR EVERY BOX: a city's state is in its words' colour and never in its box's (`PlaceCities`).
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmEmpireMapWidget::PlaceCities()

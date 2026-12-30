@@ -49,6 +49,7 @@ void UCataclysmCharacterSheetWidget::NativeConstruct()
 	}
 
 	Refresh();
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmCharacterSheetWidget::Refresh()
