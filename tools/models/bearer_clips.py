@@ -8,12 +8,12 @@ from __future__ import annotations
 from dataclasses import fields, replace
 
 import numpy as np
-from bearer_rig import Pose, solve
+from bearer_rig import SIDES, Pose, solve
 from moving import angles, ease
 
 SPEED, STRIDE = 280.0, 0.74
 #: Where the coffin's middle lies after the blow: from 1 m to 3.3 m before him, on its lid.
-LANDS, FLAT, BLOW, FIST = np.array((-6.0, -213.0, 25.0)), 220.5, 1.2, 0.55
+LANDS, FLAT, BLOW, FIST = np.array((-6.0, -219.0, 31.0)), 220.5, 1.2, 0.55
 
 
 def as_row(pose):
@@ -64,6 +64,60 @@ def shifted(pose, **more):
     return replace(pose, **{k: tuple(np.asarray(getattr(pose, k), float) + v) for k, v in more.items()})
 
 
+#: How thick he is about each joint: none of them comes nearer to the floor than this.
+THICK = {"pelvis": 15.0, "waist": 21.0, "chest": 21.0, "neck": 13.0, "head": 13.0, "upperarm": 9.0, "collar": 12.0, "lowerarm": 6.5, "hand": 5.0, "shin": 8.5, "foot": 6.0}
+#: How a foot gives way for a knee that would sink in: back and up, for each cm; and over how many pictures the way is made even.
+BACK, UP, EVEN = 0.45, 0.25, 3.0
+
+
+def _lifts(man, pose, rounds=24):
+    """How far a pose has to be lifted so that no joint sinks into the floor: the trunk (up), each foot (back and up, which brings its knee up), each hand (up)."""
+    trunk, feet, hands = 0.0, np.zeros((2, 3)), np.zeros(2)
+    for _ in range(rounds):
+        bones = solve(man, _lifted(man, pose, trunk, feet, hands))
+        sunk = {k: THICK[k.split("_")[0]] - bones[k][1][2] for k in bones if k.split("_")[0] in THICK}
+        up = max(0.0, *(sunk[k] for k in ("pelvis", "waist", "chest", "neck", "head", "collar_L", "collar_R", "upperarm_L", "upperarm_R")))
+        trunk += up
+        for k, s in enumerate(SIDES):
+            knee, sole = max(0.0, sunk[f"shin_{s}"]), max(0.0, sunk[f"foot_{s}"]) * float(ease(pose.limp / 0.3))
+            feet[k] += (0, BACK * knee, UP * knee + 0.9 * sole)
+            hands[k] += 0.8 * max(0.0, sunk[f"hand_{s}"], sunk[f"lowerarm_{s}"])
+    return np.concatenate(([trunk], feet.ravel(), hands))
+
+
+def _lifted(man, pose, trunk, feet, hands, coffin=True):
+    more = {"body": (0, 0, trunk)}
+    if coffin and pose.free > 0:
+        more["box"] = (0, 0, trunk * pose.free, 0, 0, 0)
+    turn = solve(man, pose)["chest"][0]
+    for k, s in enumerate(SIDES):
+        more[f"foot_{s}"] = tuple(feet[k])
+        more[f"hand_{s}"] = tuple(turn.T @ np.array((0.0, 0.0, hands[k])))
+    return shifted(pose, **more)
+
+
+def kept_up(clip, whole, repeats=False, coffin=True):
+    """A movement in which every joint is held above the floor. What that takes is worked out for the whole movement at once and made even in time, so that nothing jumps."""
+    kept = {}
+
+    def at(man, t, *more):
+        if id(man) not in kept:
+            times = np.linspace(0, whole, round(whole * 60) + 1)
+            need = np.array([_lifts(man, clip(man, x)) for x in times])
+            far, reach = np.arange(-9, 10), 5
+            rows = np.arange(len(times))[:, None] + far
+            rows = rows % (len(times) - 1) if repeats else np.clip(rows, 0, len(times) - 1)
+            near = need[rows]
+            most = near[:, np.abs(far) <= reach].max(1)
+            share = np.exp(-((far / EVEN) ** 2) / 2)
+            kept[id(man)] = times, (most[rows] * share[None, :, None]).sum(1) / share.sum()
+        times, even = kept[id(man)]
+        row = np.array([np.interp(t, times, v) for v in even.T])
+        return _lifted(man, clip(man, t), row[0], row[1:7].reshape(2, 3), row[7:], coffin)
+
+    return at
+
+
 # waiting and going ---------------------------------------------------------------------------------------------------------
 
 
@@ -92,12 +146,12 @@ def _step(man, s, share, stands, speed, whole, high, middle, apart):
     side = (1 if s == "L" else -1) * apart - ball[0]
     if share < stands:
         x = share / stands
-        lifts = 34 * float(ease((x - 0.58) / 0.42)) - 12 * (1 - float(ease(x / 0.16)))
+        lifts = 34 * float(ease((x - 0.58) / 0.42)) - 8 * (1 - float(ease(x / 0.16)))
         return (side, middle - long / 2 + long * x - ball[1], 0.0), lifts
     x = (share - stands) / (1 - stands)
     # it leaves the floor and comes down again at the speed of the floor under him
     ahead = long / 2 - long * float(x * x * (3 - 2 * x)) + long * (1 - stands) / stands * float(x * (1 - x) * (1 - 2 * x)) * 0.9
-    return (side + (3.5 if s == "L" else -3.5) * float(np.sin(np.pi * x)), middle + ahead - ball[1], high * float(np.sin(np.pi * x) ** 1.3)), 34 - 46 * float(ease(x / 0.85))
+    return (side + (3.5 if s == "L" else -3.5) * float(np.sin(np.pi * x)), middle + ahead - ball[1], high * float(np.sin(np.pi * x) ** 1.3)), 34 - 42 * float(ease(x / 0.85))
 
 
 def walking(man, t, whole=STRIDE, speed=SPEED, stands=0.57, low=-7.0, high=13.0, wild=1.0):
@@ -144,7 +198,7 @@ def fist(man, t, whole=1.2):
 def _arc(man, u):
     """The coffin's way over his head: `u` from 0, on his back, to 1, before him on its lid. It turns about his shoulders while the chains let it out."""
     high = max(np.sin(np.pi * u), 0.0)
-    pivot = man.touch + (np.array((0, -38.0, -30.0))) * u + np.array((0, 8.0, 26.0)) * high**1.2
+    pivot = man.touch + (np.array((0, -38.0, -30.0))) * u + np.array((0, 9.0, 46.0)) * high**0.9
     first, last = man.J["coffin"] - man.touch, LANDS - (man.touch + np.array((0, -38.0, -30.0)))
     polar = [(np.hypot(p[1], p[2]), np.degrees(np.arctan2(-p[1], p[2]))) for p in (first, last)]
     turn = np.radians(polar[0][1] + (polar[1][1] - polar[0][1]) * u)
@@ -173,7 +227,7 @@ def _taut(man, pose):
 def _bent_to_it(man):
     """How he stands when the coffin has struck: deep in the knees, thrown forward by it, both arms stretched along the chains."""
     pose = Pose(body=(0, -24, -23), lean=(6, 1, 3), waist=(8, 0, -2), chest=(8, 1, -4), neck=(-8, 0, 0), head=(-6, 3, 4), shrug_L=(7, -1), shrug_R=(6, 0), foot_L=(3, -28, 0), heels=(0, 26))
-    return reaching(man, pose, L=(26, -111, 56), R=(-32, -106, 52))
+    return reaching(man, pose, L=(26, -104, 68), R=(-32, -99, 65))
 
 
 def coffin_blow(man, t, whole=BLOW):
@@ -202,7 +256,7 @@ def coffin_lies(man, t, whole=2.0):
     pants, pulls = np.sin(a) * swell(t, 0.1, (0.4, 1.6), whole), swell(t, 0.62, (0.80, 0.86), 1.10) + 1.2 * swell(t, 1.32, (1.52, 1.58), 1.86)
     pose = shifted(pose, body=(3 * np.sin(a / 2) * swell(t, 0.1, (0.5, 1.5), whole), 9 * pulls, -4 * jolt - 1.5 * pants - 3 * pulls), lean=(-9 * pulls + 1.5 * pants, 0, 6 * pulls - 9 * swell(t, 1.32, (1.52, 1.58), 1.86) * 1.2), waist=(3 * jolt - 7 * pulls + 1.5 * pants, 0, 0),
                    chest=(4 * jolt - 6 * pulls - 3 * pants, 0, 7 * pulls - 13 * swell(t, 1.32, (1.52, 1.58), 1.86)), neck=(-3 * jolt + 6 * pulls + 2 * pants, 0, 0), head=(-6 * jolt + 9 * pulls + 5 * pants, 4 * pants, -4 * pulls), shrug_L=(-2 * pulls, 2 * pants), shrug_R=(-2 * pulls, 2 * pants))  # fmt: skip
-    pose = reaching(man, pose, L=np.array((26, -111, 56)) + np.array((0, 13, 9)) * pulls + (0, 0, -3 * jolt + 1.5 * pants), R=np.array((-32, -106, 52)) + np.array((0, 12, 9)) * pulls + (0, 0, -3 * jolt + 1.5 * pants))
+    pose = reaching(man, pose, L=np.array((26, -104, 68)) + np.array((0, 13, 9)) * pulls + (0, 0, -3 * jolt + 1.5 * pants), R=np.array((-32, -99, 65)) + np.array((0, 12, 9)) * pulls + (0, 0, -3 * jolt + 1.5 * pants))
     return _over(man, 1.0, pose, shift=(0, 3.0 * pulls, 5 * max(jolt, 0) + 1.2 * pulls), tip=(-2.5 * max(jolt, 0), 2.5 * jolt, 2.0 * pulls))
 
 
@@ -261,7 +315,7 @@ def _under_it(man, lives=0.0, a=0.0):
 
 def falling(man, t, whole=0.6):
     """Knocked over: the knees go, the coffin runs up over his shoulders and carries him down."""
-    ride = Pose(body=(3, -4, -30), lean=(22, 5, 6), waist=(8, 3, 2), chest=(6, 3, 3), neck=(-8, 0, 0), head=(-10, 4, 6), foot_R=(0, 26, 2), foot_L=(2, 14, 0), heels=(26, 48), hand_L=(14, -12, 4), hand_R=(-14, -10, 2), rocked=(-5, 4, 6), slid=(0, -9, 2))
+    ride = Pose(body=(3, -4, -30), lean=(22, 5, 6), waist=(8, 3, 2), chest=(6, 3, 3), neck=(-8, 0, 0), head=(-10, 4, 6), foot_R=(0, 26, 2), foot_L=(2, 14, 0), heels=(26, 48), hand_L=(14, -12, 4), hand_R=(-14, -10, 2), rocked=(-5, 4, 6), slid=(0, -9, 9))
     return along([(0, Pose()), (0.24, _worn_as_free(man, ride)), (whole, _under_it(man))] if t > 0.24 else [(0, _worn_as_free(man, Pose())), (0.24, _worn_as_free(man, ride)), (whole, _under_it(man))], t)
 
 
@@ -277,18 +331,22 @@ def lying(man, t, whole=1.8):
 
 def getting_up(man, t, whole=0.9):
     """The hands under him, a knee, and he heaves the coffin up with his back."""
-    pushes = Pose(body=(3, -2, -56), lean=(24, 3, 5), waist=(-4, 0, 0), chest=(-6, 0, -3), neck=(-14, 0, 0), head=(-12, 6, 8), foot_R=(0, 52, 2), foot_L=(5, 66, 2), heels=(66, 70), rocked=(0, 3, 5), slid=(0, 0, 3))
-    pushes = _worn_as_free(man, reaching(man, pushes, L=(40, -76, 12), R=(-46, -66, 12)))
-    knee = _worn_as_free(man, Pose(body=(2, 5, -38), lean=(6, 2, 5), waist=(5, 0, 0), chest=(2, 0, 0), neck=(-4, 0, 0), head=(-4, 3, 3), foot_R=(2, 30, 0), heels=(0, 56), hand_L=(4, -8, -10), hand_R=(-3, -4, -12), rocked=(-4, 1, 1)))
-    return along([(0, _under_it(man, 1.0, 0)), (0.30, pushes), (0.60, knee), (whole, _worn_as_free(man, Pose()))], t)
+    pushes = Pose(body=(3, -2, -56), lean=(24, 3, 5), waist=(-4, 0, 0), chest=(-6, 0, -3), neck=(-14, 0, 0), head=(-12, 6, 8), foot_R=(0, 58, 2), foot_L=(5, 72, 2), heels=(66, 70), rocked=(1, 3, 5), slid=(0, -4, 8))
+    pushes = _worn_as_free(man, reaching(man, pushes, L=(40, -76, 19), R=(-46, -66, 19)))
+    knee = _worn_as_free(man, Pose(body=(2, 5, -38), lean=(6, 2, 5), waist=(5, 0, 0), chest=(2, 0, 0), neck=(-4, 0, 0), head=(-4, 3, 3), foot_R=(2, 30, 0), heels=(0, 56), hand_L=(4, -8, -10), hand_R=(-3, -4, -12), rocked=(-2, 1, 1), slid=(0, -3, 6)))
+    lies = _under_it(man, 1.0, 0)
+    # his back comes up first, the coffin with it, and the knees are drawn in after that
+    props = from_row(as_row(lies) * 0.45 + as_row(pushes) * 0.55)
+    props = replace(props, foot_L=(9, 128, 3), foot_R=(-7, 98, 0), limp=0.2, box=tuple(np.array(props.box) + (0, -6, 10, 8, 0, 0)))
+    return along([(0, lies), (0.16, props), (0.34, pushes), (0.60, knee), (whole, _worn_as_free(man, Pose()))], t)
 
 
 def death_under(man, t, whole=1.5):
     """The coffin kills him: his knees break, it runs over his head and drives him into the floor, and then slides half off him."""
-    knees = Pose(body=(5, 2, -44), lean=(8, 6, 6), waist=(8, 4, 3), chest=(8, 4, 4), neck=(10, 0, 0), head=(16, 8, 8), foot_R=(0, 30, 0), foot_L=(4, 34, 0), heels=(58, 60), hand_L=(8, -4, -14), hand_R=(-6, 0, -16), rocked=(-7, 4, 3), shrug_L=(0, -3), shrug_R=(0, -3))
+    knees = Pose(body=(5, 2, -44), lean=(8, 6, 6), waist=(8, 4, 3), chest=(8, 4, 4), neck=(10, 0, 0), head=(16, 8, 8), foot_R=(0, 30, 0), foot_L=(4, 34, 0), heels=(58, 60), hand_L=(8, -4, -14), hand_R=(-6, 0, -16), rocked=(-5, 4, 3), slid=(0, -3, 5), shrug_L=(0, -3), shrug_R=(0, -3))
     hangs = shifted(knees, body=(1, -2, -2), lean=(5, 1, 1), head=(6, 3, 3), rocked=(3, 1, 1))
     flat = _under_it(man)
-    rest = replace(flat, box=(17, 10, 55, 37, 20, 23), body=(5, -16, -81), head=(10, 18, 30))
+    rest = replace(flat, box=(17, 10, 61, 37, 18, 23), body=(5, -16, -81), head=(10, 18, 30))
     return along([(0, _worn_as_free(man, Pose())), (0.34, _worn_as_free(man, knees)), (0.62, _worn_as_free(man, hangs)), (0.95, flat), (1.04, shifted(flat, body=(0, 0, 2.5), box=(1, 0, 5, 1, 2, 1))), (whole, rest)], t)
 
 
@@ -296,7 +354,7 @@ def _on_his_side(man):
     """On his left side, still chained to the coffin, which stands on its long side behind him."""
     pose = Pose(body=(-2, 4, -78), lean=(-4, 82, 12), waist=(-2, -9, -3), chest=(4, -7, -6), neck=(6, 8, 0), head=(14, 10, 10), shrug_L=(9, 5), shrug_R=(3, -3), foot_L=(-88, -14, 3), foot_R=(-28, -8, 12), heels=(20, 34), outward=(-20, 24), limp=0.3)
     ride = _worn_as_free(man, pose).box
-    pose = replace(pose, free=1.0, box=(ride[0] - 4, ride[1] + 4, 39.5, 0, 90, 12))
+    pose = replace(pose, free=1.0, box=(ride[0] - 4, ride[1] + 4, 46.0, 0, 90, 12))
     return reaching(man, pose, L=(98, -52, 8), R=(70, -66, 14))
 
 
@@ -321,9 +379,9 @@ CLIPS = {
     **{f"Struck_{way.title()}": (struck(way), 0.33, False, 60) for way in ("front", "back", "left", "right")},
     "Stun": (to_his_knee, 0.40, False, 60),
     "Stunned": (stunned, 1.6, True, 30),
-    "Fall": (falling, 0.6, False, 60),
-    "Down": (lying, 1.8, True, 30),
-    "GetUp": (getting_up, 0.9, False, 60),
-    "Death_Under": (death_under, 1.5, False, 60),
-    "Death_Side": (death_side, 1.5, False, 60),
+    "Fall": (kept_up(falling, 0.6), 0.6, False, 60),
+    "Down": (kept_up(lying, 1.8, True), 1.8, True, 30),
+    "GetUp": (kept_up(getting_up, 0.9), 0.9, False, 60),
+    "Death_Under": (kept_up(death_under, 1.5), 1.5, False, 60),
+    "Death_Side": (kept_up(death_side, 1.5, coffin=False), 1.5, False, 60),
 }
