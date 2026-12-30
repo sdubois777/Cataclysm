@@ -3262,14 +3262,6 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 LastSurgeDay = 0;
 
-	/**
-	 * `UCataclysmEmpireRun::LastDayWithAQuestDungeon`, 2026-12-26. NOT A SCHEMA VERSION BUMP, by the save rule of
-	 * 2026-12-04: a file written before it reads 0, so a run on day 30 or later with no Quest dungeon that counts gets
-	 * one on the next day that passes.
-	 */
-	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
-	int32 LastDayWithAQuestDungeon = 0;
-
 	/** Where `UCataclysmEmpireRun::CataclysmStream` had got to, from `GetCurrentSeed`, for `RandomStreamSeed`'s reason. */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 CataclysmStreamSeed = 0;

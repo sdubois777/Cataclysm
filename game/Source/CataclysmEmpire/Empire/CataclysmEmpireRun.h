@@ -120,10 +120,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDaysAway
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 SurgeDungeons = 0;
 
-	/** The Cataclysms that opened a Quest dungeon after a long wait in those days, one entry a dungeon. Additive only. */
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
-	TArray<ECataclysmType> QuestAfterALongWait;
-
 	/** Whether a walk has ended this run, so there is something to say. */
 	bool HasEnded() const { return ToDay != INDEX_NONE; }
 };
@@ -403,14 +399,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDayReport
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<int32> LairOnAFall;
-
-	/**
-	 * The Quest dungeon that opened today because the map had been without one for
-	 * `UCataclysmSurgeScheduler::LongestWaitForAQuestDungeon` days; `Spawned` lists it too, and `SurgeDungeons` does not.
-	 * `UCataclysmEmpireRun::OpenAQuestDungeonAfterALongWait` fills it. Additive only.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	TArray<int32> QuestAfterALongWait;
 
 	/**
 	 * Whether a death in a Rift brought a surge in this report. `bSurged` and `Surges` say so too. Issue #51 slice B2:
@@ -1060,6 +1048,14 @@ public:
 	TArray<ECataclysmType> LivingCataclysms() const;
 
 	/**
+	 * The living Cataclysms whose objectives are not complete, so whose Quest dungeons still count: the one with the
+	 * smallest share of its objectives done first, a tie in the run's order. `FireSurge` hands them to `RollWave`, which
+	 * gives every wave at least one Quest dungeon of theirs. The owner, 2026-12-27: "make it so at least one comes with
+	 * every surge".
+	 */
+	TArray<ECataclysmType> CataclysmsStillNeedingQuests() const;
+
+	/**
 	 * Whether `Cataclysm` has had its boss dungeon this run: one stands with it among its `Arenas`, or its boss has
 	 * died. Derived rather than saved, so nothing can disagree with the board.
 	 */
@@ -1544,13 +1540,6 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 SurgesFromEmptyBoard = 0;
-
-	/**
-	 * The last day the map held a Quest dungeon that still counts, or needed none:
-	 * `OpenAQuestDungeonAfterALongWait` measures the wait from it. Saved since 2026-12-26.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 LastDayWithAQuestDungeon = 0;
 
 	/**
 	 * The whole days the walk under way has spent and the empire has not yet run. Read it through `DaysOwed`.
@@ -2665,16 +2654,6 @@ private:
 	 * coordinating session, 2026-11-25, L1 and L2. The model's `Simulation._lair_on_a_fall`. Issue #51 slice B5.
 	 */
 	void MakeLairOnAFall(int32 FallenCityId, FCataclysmDayReport& OutReport);
-
-	/**
-	 * The map is never without a Quest dungeon that still counts for more than
-	 * `UCataclysmSurgeScheduler::LongestWaitForAQuestDungeon` days. "Counts" is: sent by a living Cataclysm whose
-	 * objectives are not complete. After that wait the Cataclysm of those with the smallest share of its objectives done
-	 * opens one, where a surge of its own would put it; when no city can take it, it is asked again the next day. Its
-	 * draws come from a stream of its own (`QuestAfterAWaitSeedFor`). `AdvanceDay` asks it last. Until 2026-12-26
-	 * nothing bounded how long `RollKind`'s flat chance could bring none, and a run could not be finished meanwhile.
-	 */
-	void OpenAQuestDungeonAfterALongWait(int32 Today, FCataclysmDayReport& OutReport);
 
 	/**
 	 * The War Quest Sieges made on `Day` that still stand: the Quest dungeons on the map whose sub-type is Siege and

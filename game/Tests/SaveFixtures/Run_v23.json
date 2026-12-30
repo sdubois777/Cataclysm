@@ -919,10 +919,7 @@
 			23
 		],
 		"Surges": 1,
-		"SurgeDungeons": 6,
-		"QuestAfterALongWait": [
-			"Void"
-		]
+		"SurgeDungeons": 6
 	},
 	"DifficultyTier": 4,
 	"ActiveCataclysms": [
@@ -933,7 +930,6 @@
 	],
 	"StoppedCataclysms": [],
 	"LastSurgeDay": 96,
-	"LastDayWithAQuestDungeon": 101,
 	"CataclysmStreamSeed": 1357924680,
 	"ModifierStreamSeed": -246813579,
 	"CorruptedStalkerSeed": 864209753,

@@ -318,23 +318,26 @@ bool FCataclysmAbominationLairsFallTest::RunTest(const FString& Parameters)
 	}
 	const FCataclysmDayReport Report = FellTomorrow(*Run, Front, ECataclysmType::Demonic, 9001);
 	const FCataclysmDayReport ControlReport = FellTomorrow(*Control, Front, ECataclysmType::Demonic, 9001);
-	const TArray<const FCataclysmDungeon*> Made = Lairs(*Run);
+	// THE FALL'S OWN LAIR, BY ITS NUMBER. It is not the only one on the map: the fall also brings a wave, and since
+	// 2026-12-30 every wave holds a Quest dungeon that counts, which is a lair when Death sent it.
+	const FCataclysmDungeon* Made = Report.LairOnAFall.Num() == 1 ? Run->FindDungeon(Report.LairOnAFall[0]) : nullptr;
 	AddInfo(FString::Printf(TEXT("FALL LAIR: fell %s, %d lairs made on the fall, %d on the map; CONTROL %d"),
 							Report.Fallen.Contains(Front) ? TEXT("yes") : TEXT("NO"), Report.LairOnAFall.Num(),
-							Made.Num(), ControlReport.LairOnAFall.Num()));
+							Lairs(*Run).Num(), ControlReport.LairOnAFall.Num()));
 	if (!TestTrue(TEXT("set-up: both fell"), Report.Fallen.Contains(Front) && ControlReport.Fallen.Contains(Front)))
 	{
 		return false;
 	}
 	TestEqual(TEXT("one lair made on the fall"), Report.LairOnAFall.Num(), 1);
-	if (TestEqual(TEXT("and it is the one lair on the map"), Made.Num(), 1))
+	if (TestNotNull(TEXT("and it stands on the map"), Made))
 	{
+		TestTrue(TEXT("a lair"), Made->IsALair());
 		TestTrue(TEXT("on a neighbour of the fallen city"),
-				 UCataclysmSurgeScheduler::AdjacentCities(*Run->Map->Find(Front)).Contains(Made[0]->CityId));
-		TestEqual(TEXT("counting the fall that made it"), Made[0]->CitiesFallenBefore, Run->Map->FallenCityCount());
-		TestTrue(TEXT("at least one"), Made[0]->CitiesFallenBefore >= 1);
-		TestEqual(TEXT("a Horde"), static_cast<int32>(Made[0]->SubType), static_cast<int32>(ECataclysmDungeonSubType::Horde));
-		TestTrue(TEXT("listed among the day's new dungeons"), Report.Spawned.Contains(Made[0]->DungeonId));
+				 UCataclysmSurgeScheduler::AdjacentCities(*Run->Map->Find(Front)).Contains(Made->CityId));
+		TestEqual(TEXT("counting the fall that made it"), Made->CitiesFallenBefore, Run->Map->FallenCityCount());
+		TestTrue(TEXT("at least one"), Made->CitiesFallenBefore >= 1);
+		TestEqual(TEXT("a Horde"), static_cast<int32>(Made->SubType), static_cast<int32>(ECataclysmDungeonSubType::Horde));
+		TestTrue(TEXT("listed among the day's new dungeons"), Report.Spawned.Contains(Made->DungeonId));
 	}
 	TestEqual(TEXT("CONTROL: with Death not active, none"), ControlReport.LairOnAFall.Num(), 0);
 	TestEqual(TEXT("CONTROL: and no lair on its map"), Lairs(*Control).Num(), 0);

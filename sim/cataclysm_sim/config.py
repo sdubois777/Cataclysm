@@ -921,7 +921,8 @@ class TuningConfig:
     # IT WAS 10 UNTIL 2026-09-06 AND THE OWNER CUT IT ON ISSUE #1349, verbatim
     # "Halve the rate and cut the growth". At 10 an unattended Siege emptied a
     # city in 14 / 23 / 34 / 47 days by size against a median walk of
-    # 6 / 15 / 4 (the walk today, re-measured on 2026-12-04 after issue #3037
+    # 6 / 9 / 4 (the walk today, re-measured on 2026-12-30 with a Quest dungeon
+    # in every surge; it was 6 / 15 / 4 from 2026-12-04, after issue #3037
     # made campaigns end at the boss fight, so that few surges reach a
     # Sanctuary and its median is Demonic's four-floor Rifts; `siege_urgency`
     # in `policies.py` has the measurement; it was 6 / 19 / 32 on 2026-11-26
@@ -1437,6 +1438,16 @@ class TuningConfig:
     # at tier 8 with the average roster. Ruled by the coordinating session on
     # 2026-10-30 with the owner's "Falling wins"; `docs/DECISIONS.md`.
     quest_chance_per_cataclysm_held: bool = True
+
+    # EVERY SURGE HOLDS AT LEAST ONE QUEST DUNGEON THAT STILL COUNTS: one sent by
+    # an active Cataclysm whose objectives are not complete. The project owner,
+    # 2026-12-27, verbatim: "Instead of making a guaranteed quest dungeon every 30
+    # days, make it so at least one comes with every surge." When none before it
+    # did, a surge's last dungeon is one: its own Cataclysm's when that one still
+    # needs it, otherwise the one's furthest behind. Past
+    # `quest_sieges_per_day_max` too, or a second surge on a day could bring none.
+    # The game's `UCataclysmSurgeScheduler::RollWave`, `StillNeedingQuests`.
+    surge_always_holds_a_quest: bool = True
 
     # A QUEST DUNGEON THAT CARRIES A SIEGE (War's, `QUEST_SUBTYPE_BY_CATACLYSM`)
     # NEVER LEAVES ON ITS OWN AND MOVES ON WHEN ITS CITY FALLS, so it bites

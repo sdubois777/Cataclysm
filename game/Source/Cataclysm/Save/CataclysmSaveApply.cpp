@@ -992,7 +992,6 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.Surges->SurgesFired = Record.SurgesFired;
 	Run.Surges->NextSurgeDay = Record.NextSurgeDay;
 	Run.Surges->LastSurgeDay = Record.LastSurgeDay;
-	Run.LastDayWithAQuestDungeon = Record.LastDayWithAQuestDungeon;
 
 	// THE STREAMS, FROM WHERE EACH HAD GOT TO, and the Corrupted Stalker's seed.
 	Run.Stream.Initialize(Record.RandomStreamSeed);

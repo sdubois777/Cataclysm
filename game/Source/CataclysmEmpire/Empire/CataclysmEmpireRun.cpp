@@ -177,7 +177,6 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastClearWeakenedTheBossOf = ECataclysmType::None;
 	LastDaysAway = FCataclysmDaysAway();
 	SurgesFromEmptyBoard = 0;
-	LastDayWithAQuestDungeon = 0; // The day a run starts on.
 	OwedDays = 0;
 
 	// AND THE EMPIRE UPGRADE TREE'S EVENT COUNTS START AGAIN: no clear since a surge, no city reclaimed, and the Last
@@ -443,6 +442,19 @@ TArray<ECataclysmType> UCataclysmEmpireRun::LivingCataclysms() const
 		}
 	}
 	return Living;
+}
+
+TArray<ECataclysmType> UCataclysmEmpireRun::CataclysmsStillNeedingQuests() const
+{
+	TArray<ECataclysmType> Needing = LivingCataclysms();
+	Needing.RemoveAll([this](ECataclysmType Each) { return IsCataclysmComplete(Each); });
+
+	// THE SMALLEST SHARE OF ITS OBJECTIVES DONE FIRST, compared by cross-multiplying; a tie keeps the run's order.
+	Needing.StableSort([this](const ECataclysmType& A, const ECataclysmType& B)
+	{
+		return QuestObjectivesFor(A) * QuestObjectivesToFinish(B) < QuestObjectivesFor(B) * QuestObjectivesToFinish(A);
+	});
+	return Needing;
 }
 
 bool UCataclysmEmpireRun::HasHadItsBoss(ECataclysmType Cataclysm) const
@@ -842,9 +854,6 @@ FCataclysmDayReport UCataclysmEmpireRun::AdvanceDay()
 		++SurgesFromEmptyBoard;
 	}
 
-	// AND A QUEST DUNGEON WHEN THE MAP HAS BEEN WITHOUT ONE FOR TOO LONG, after every surge the day can bring.
-	OpenAQuestDungeonAfterALongWait(Today, Report);
-
 	return Report;
 }
 
@@ -1037,7 +1046,8 @@ void UCataclysmEmpireRun::FireSurge(int32 Today, bool bFromCityFall,
 						 [this]() { return RollCataclysm(); }, bFromEmptyBoard,
 						 /* RiftSeed: a Rift's own draws, issue #51 slice B2 */ CorruptedStalkerSeed,
 						 /* the day's War Quest Sieges so far, slice B4 */ QuestSiegesMadeOn(Today),
-						 /* a fall's wave starts from `DungeonsOnCityFall`, issue #3018 */ bFromCityFall);
+						 /* a fall's wave starts from `DungeonsOnCityFall`, issue #3018 */ bFromCityFall,
+						 /* at least one Quest dungeon that counts, the owner, 2026-12-27 */ CataclysmsStillNeedingQuests());
 
 	for (FCataclysmDungeon& Dungeon : Wave)
 	{
@@ -2747,104 +2757,6 @@ void UCataclysmEmpireRun::MakeLairOnAFall(int32 FallenCityId, FCataclysmDayRepor
 	NextDungeonId = FMath::Max(NextDungeonId, Made.DungeonId + 1);
 }
 
-void UCataclysmEmpireRun::OpenAQuestDungeonAfterALongWait(int32 Today, FCataclysmDayReport& OutReport)
-{
-	// WHO STILL NEEDS ONE, AND WHICH OF THEM IS FURTHEST BEHIND: the smallest share of its objectives done, compared by
-	// cross-multiplying, a tie to the first in the run's order.
-	TArray<ECataclysmType> Wanting;
-	ECataclysmType Sender = ECataclysmType::None;
-	for (const ECataclysmType Each : LivingCataclysms())
-	{
-		if (IsCataclysmComplete(Each))
-		{
-			continue;
-		}
-		Wanting.Add(Each);
-		if (Sender == ECataclysmType::None
-			|| QuestObjectivesFor(Each) * QuestObjectivesToFinish(Sender)
-				   < QuestObjectivesFor(Sender) * QuestObjectivesToFinish(Each))
-		{
-			Sender = Each;
-		}
-	}
-
-	const bool bOneStands = Dungeons.ContainsByPredicate([&Wanting](const FCataclysmDungeon& Each)
-		{ return Each.Type == ECataclysmDungeonType::Quest && Wanting.Contains(Each.Cataclysm); });
-	if (Wanting.IsEmpty() || bOneStands)
-	{
-		LastDayWithAQuestDungeon = Today;
-		return;
-	}
-	if (Today - LastDayWithAQuestDungeon < UCataclysmSurgeScheduler::LongestWaitForAQuestDungeon)
-	{
-		return;
-	}
-
-	// WHAT STANDS ON EACH CITY NOW, counted as `FireSurge` counts it, a bonus dungeon left out.
-	TArray<int32> DungeonsPerCity;
-	DungeonsPerCity.AddZeroed(Map->Cities.Num());
-	TArray<int32> SiegesStanding;
-	SiegesStanding.AddZeroed(Map->Cities.Num());
-	for (const FCataclysmDungeon& Standing : Dungeons)
-	{
-		if (Standing.bBonus || !DungeonsPerCity.IsValidIndex(Standing.CityId))
-		{
-			continue;
-		}
-		++DungeonsPerCity[Standing.CityId];
-		if (Standing.SubType == ECataclysmDungeonSubType::Siege)
-		{
-			++SiegesStanding[Standing.CityId];
-		}
-	}
-
-	// ITS OWN STREAM, from the run's seed and the identifier it will take, so no shared stream moves.
-	FRandomStream Draws(UCataclysmSurgeScheduler::QuestAfterAWaitSeedFor(CorruptedStalkerSeed, NextDungeonId));
-
-	// THE CITY, AS A SURGE AIMS FOR THAT SENDER, and then the two re-draws `RollWave` makes: a Rift opens anywhere but
-	// the Pillar, and a War Siege goes to a city that holds none.
-	TArray<ECataclysmType> Senders;
-	const TArray<int32> Targets =
-		Surges->PickTargets(*Map, 1, Draws, DungeonsPerCity, [Sender]() { return Sender; }, &Senders);
-	const FCataclysmCity* To = Targets.IsEmpty() ? nullptr : Map->Find(Targets[0]);
-	const FCataclysmCity* Instead = nullptr;
-	if (Sender == ECataclysmType::Demonic)
-	{
-		Instead = Map->Find(UCataclysmSurgeScheduler::PickRiftCity(*Map, Draws, DungeonsPerCity));
-	}
-	else if (To != nullptr && UCataclysmSurgeScheduler::QuestSubTypeFor(Sender) == ECataclysmDungeonSubType::Siege
-			 && SiegesStanding[To->CityId] >= UCataclysmSurgeScheduler::SiegesPerCity)
-	{
-		Instead = Map->Find(
-			UCataclysmSurgeScheduler::PickCityWithoutASiege(*Map, Draws, DungeonsPerCity, SiegesStanding));
-	}
-	To = Instead != nullptr ? Instead : To;
-	if (To == nullptr)
-	{
-		return; // Asked again tomorrow.
-	}
-
-	FCataclysmDungeon Made = Surges->MakeDungeon(NextDungeonId, *To, Today, Draws, /* bSiegeAllowed */ true,
-												 ECataclysmDungeonType::Quest, Sender);
-	Made.Cataclysm = Sender;
-	if (Made.IsALair())
-	{
-		Made.CitiesFallenBefore = Map->FallenCityCount();
-	}
-	GiveModifiersFrom(Made, Draws);
-
-	if (!Clock->AddDungeon(Made.DungeonId, Made.Floors))
-	{
-		return;
-	}
-	Clock->SetResolveDays(Made.DungeonId, Made.ResolveDays);
-	Dungeons.Add(Made);
-	OutReport.Spawned.Add(Made.DungeonId);
-	OutReport.QuestAfterALongWait.Add(Made.DungeonId);
-	NextDungeonId = FMath::Max(NextDungeonId, Made.DungeonId + 1);
-	LastDayWithAQuestDungeon = Today;
-}
-
 int32 UCataclysmEmpireRun::QuestSiegesMadeOn(int32 Day) const
 {
 	int32 Made = 0;
@@ -3518,13 +3430,6 @@ void UCataclysmEmpireRun::NoteDaysAway(int32 FromDay, int32 ToDay, const TArray<
 		}
 		Away.Surges += Day.Surges;
 		Away.SurgeDungeons += Day.SurgeDungeons;
-		for (const int32 DungeonId : Day.QuestAfterALongWait)
-		{
-			if (const FCataclysmDungeon* Opened = FindDungeon(DungeonId))
-			{
-				Away.QuestAfterALongWait.Add(Opened->Cataclysm);
-			}
-		}
 	}
 	LastDaysAway = Away;
 }

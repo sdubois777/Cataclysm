@@ -3041,6 +3041,80 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 }
 
 /**
+ * The Quest dungeon a wave owes is its last one, made without moving a draw. With one Cataclysm still needing Quest
+ * dungeons, a wave whose rolls hold one is the wave it was; one whose rolls hold none differs in its last dungeon only,
+ * and the wave's stream ends where it did. When the last dungeon's own sender needs none, the first that does sends it.
+ * War's is made past the day's two. The owner, 2026-12-27: "make it so at least one comes with every surge".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeOwedQuestTest,
+	"Cataclysm.Surge.AWaveWhoseRollsHoldNoQuestDungeonChangesItsLastOneOnly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSurgeOwedQuestTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	UCataclysmEmpireMap* Map = MakeMap();
+	const auto IsQuest = [](const FCataclysmDungeon& Each) { return Each.Type == ECataclysmDungeonType::Quest; };
+
+	int32 LeftAlone = 0;
+	int32 Changed = 0;
+	for (int32 Seed = 1; Seed <= 200; ++Seed)
+	{
+		const auto Roll = [&](FRandomStream& Stream, ECataclysmType Sender, int32 SiegesToday,
+							  const TArray<ECataclysmType>& Needing)
+		{
+			return Scheduler->RollWave(*Map, 1, 0, Stream, TArray<int32>(), TArray<int32>(), [Sender]() { return Sender; },
+									   false, Seed, SiegesToday, false, Needing);
+		};
+
+		FRandomStream Alone(Seed);
+		FRandomStream Owing(Seed);
+		const TArray<FCataclysmDungeon> Before = Roll(Alone, ECataclysmType::Death, 0, {});
+		const TArray<FCataclysmDungeon> After = Roll(Owing, ECataclysmType::Death, 0, {ECataclysmType::Death});
+		TestEqual(FString::Printf(TEXT("seed %d: the stream ends where it did"), Seed), Owing.GetCurrentSeed(),
+				  Alone.GetCurrentSeed());
+		if (!TestEqual(FString::Printf(TEXT("seed %d: as many dungeons"), Seed), After.Num(), Before.Num()))
+		{
+			return false;
+		}
+		const bool bHadOne = Before.ContainsByPredicate(IsQuest);
+		++(bHadOne ? LeftAlone : Changed);
+		for (int32 Index = 0; Index < Before.Num() - (bHadOne ? 0 : 1); ++Index)
+		{
+			TestTrue(FString::Printf(TEXT("seed %d: dungeon %d is as it was"), Seed, Index),
+					 After[Index].CityId == Before[Index].CityId && After[Index].Type == Before[Index].Type
+						 && After[Index].SubType == Before[Index].SubType && After[Index].Floors == Before[Index].Floors
+						 && After[Index].ResolveDays == Before[Index].ResolveDays);
+		}
+		if (!bHadOne)
+		{
+			TestTrue(FString::Printf(TEXT("seed %d: the last is Death's Quest dungeon, on the city it was drawn"), Seed),
+					 IsQuest(After.Last()) && After.Last().Cataclysm == ECataclysmType::Death
+						 && After.Last().SubType == ECataclysmDungeonSubType::Horde
+						 && After.Last().CityId == Before.Last().CityId);
+		}
+
+		// THE SENDER NEEDS NONE: every wave's last is the first of those that do, a Siege as War's are.
+		FRandomStream Another(Seed);
+		const FCataclysmDungeon Sent = Roll(Another, ECataclysmType::Death, 0,
+											{ECataclysmType::War, ECataclysmType::Void}).Last();
+		TestTrue(FString::Printf(TEXT("seed %d: one that needs it sends it"), Seed),
+				 IsQuest(Sent) && Sent.Cataclysm == ECataclysmType::War && Sent.SubType == ECataclysmDungeonSubType::Siege);
+
+		// THE DAY HAS ITS TWO WAR QUEST SIEGES: this wave still brings one, and no more.
+		FRandomStream Capped(Seed);
+		TestEqual(FString::Printf(TEXT("seed %d: one of War's past the day's two"), Seed),
+				  Roll(Capped, ECataclysmType::War, UCataclysmSurgeScheduler::QuestSiegesPerDay, {ECataclysmType::War})
+					  .FilterByPredicate(IsQuest).Num(), 1);
+	}
+	AddInfo(FString::Printf(TEXT("200 waves: %d held one already, %d had their last changed"), LeftAlone, Changed));
+	TestTrue(TEXT("CONTROL: both kinds of wave were rolled"), LeftAlone > 0 && Changed > 0);
+	return true;
+}
+
+/**
  * A CAMPAIGN ACTUALLY PUTS QUEST DUNGEONS ON THE MAP.
  *
  * WHY THIS IS SEPARATE FROM THE TWO ABOVE. One of them calls `RollKind` and the
@@ -3069,15 +3143,24 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	int32 Days = 0;
 	int32 CampaignsWithOne = 0;
 
+	// HOW MANY QUEST DUNGEONS THE WAVES SHOULD HAVE LANDED: a wave of n rolls `QuestChance` n times and brings one when
+	// every roll misses, the owner's rule of 2026-12-27.
+	float QuestsExpected = 0.0f;
+	const auto ExpectedIn = [](float WaveSize)
+	{
+		constexpr float Chance = UCataclysmSurgeScheduler::QuestChance;
+		return WaveSize * Chance + FMath::Pow(1.0f - Chance, WaveSize);
+	};
+
 	// WHERE EACH DUNGEON CAME FROM, so a run shows what moves the share rather than
 	// leaving that to a reading of the code. Issue #3018: a fall's wave of 4 rather
 	// than 8 took the share this test counted from 16.3% on development to 18.7%,
 	// against its ceiling of 18%. Every place the run adds a dungeon to the day's
 	// `Spawned` is one of these, and the day report lists each but the wave's own.
-	enum ESource : int32 { SurgeWave, DeathLair, WarSiege, FallenCity, RiftSent, AfterAWait, Unknown, SourceCount };
+	enum ESource : int32 { SurgeWave, DeathLair, WarSiege, FallenCity, RiftSent, Unknown, SourceCount };
 	const TCHAR* const SourceNames[SourceCount] = {
 		TEXT("surge wave"), TEXT("Death's lair on a fall"), TEXT("War's siege on a fall"),
-		TEXT("Fallen City"), TEXT("sent by a Rift"), TEXT("after a long wait"), TEXT("unknown")};
+		TEXT("Fallen City"), TEXT("sent by a Rift"), TEXT("unknown")};
 	int32 SeenFrom[SourceCount] = {};
 	int32 QuestFrom[SourceCount] = {};
 
@@ -3109,8 +3192,7 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 		TSet<int32> SentByRifts;
 		TSet<int32> SentByWarOnAFall;
 		TSet<int32> SentByDeathOnAFall;
-		TSet<int32> SentAfterAWait; // Opened after 30 days without a Quest dungeon, 2026-12-26.
-		// WHAT A SURGE WAVE LANDED: the day's `Spawned` less the four lists above. The
+		// WHAT A SURGE WAVE LANDED: the day's `Spawned` less the three lists above. The
 		// report gives the wave's dungeons as a count only, not as a list.
 		TSet<int32> LandedByAWave;
 		bool bOpeningWave = true;
@@ -3132,7 +3214,6 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 					: SentByRifts.Contains(Dungeon.DungeonId) ? RiftSent
 					: SentByWarOnAFall.Contains(Dungeon.DungeonId) ? WarSiege
 					: SentByDeathOnAFall.Contains(Dungeon.DungeonId) ? DeathLair
-					: SentAfterAWait.Contains(Dungeon.DungeonId) ? AfterAWait
 					: (bOpeningWave || LandedByAWave.Contains(Dungeon.DungeonId)) ? SurgeWave
 					: Unknown;
 				++SeenFrom[Source];
@@ -3210,17 +3291,23 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 			SentByRifts.Append(DayReport.RiftSent);
 			SentByWarOnAFall.Append(DayReport.WarSiegeOnAFall);
 			SentByDeathOnAFall.Append(DayReport.LairOnAFall);
-			SentAfterAWait.Append(DayReport.QuestAfterALongWait);
 			for (const int32 Id : DayReport.Spawned)
 			{
 				if (!SentByRifts.Contains(Id) && !SentByWarOnAFall.Contains(Id)
-					&& !SentByDeathOnAFall.Contains(Id) && !SentAfterAWait.Contains(Id))
+					&& !SentByDeathOnAFall.Contains(Id))
 				{
 					LandedByAWave.Add(Id);
 				}
 			}
 			++Advanced;
 			RecordWhatIsNew(*Run);
+
+			// A DAY WITH SEVERAL WAVES IS READ AS THAT MANY OF ONE SIZE: the report gives their dungeons as one count.
+			if (DayReport.Surges > 0)
+			{
+				QuestsExpected += DayReport.Surges
+					* ExpectedIn(static_cast<float>(DayReport.SurgeDungeons) / DayReport.Surges);
+			}
 
 			// WHAT ARRIVED TODAY AND IS ALREADY GONE was never on the board the test
 			// reads, so its kind cannot be read; it is counted here instead.
@@ -3303,16 +3390,16 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	// THE ONE THING THIS EXISTS TO PROVE.
 	TestTrue(TEXT("a campaign actually lands Quest dungeons"), Quests > 0);
 
-	// AND AT ROUGHLY THE RATE THE CONSTANT SAYS, so that a wave that landed one
-	// Quest dungeon by accident would not pass. The band is wide because a
-	// campaign's dungeon count is not fixed; the point is the order of
-	// magnitude, and the exact share is measured by
+	// AND AT ROUGHLY THE RATE THE CONSTANT AND THE ONE EVERY WAVE OWES GIVE, so
+	// that a wave that landed one Quest dungeon by accident would not pass. The
+	// band is wide because a campaign's dungeon count is not fixed; the point is
+	// the order of magnitude, and the exact share is measured by
 	// `Cataclysm.Surge.ARolledKindIsBasicOrQuestAtTheStatedChance` above.
-	const float Wanted = UCataclysmSurgeScheduler::QuestChance;
+	const float Wanted = QuestsExpected / Rolled;
 	const float Seen = static_cast<float>(Quests) / Rolled;
 
 	TestTrue(FString::Printf(
-		TEXT("%.1f%% of dungeons landed were Quest, against the stated %.1f%%"),
+		TEXT("%.1f%% of dungeons landed were Quest, against the expected %.1f%%"),
 		100.0f * Seen, 100.0f * Wanted),
 		Seen > Wanted * 0.5f && Seen < Wanted * 1.5f);
 
