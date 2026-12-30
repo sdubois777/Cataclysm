@@ -161,8 +161,8 @@ def test_a_light_is_a_beam_that_only_adds_light_and_begins_over_a_creatures_head
     assert shapes.BEAM_SHAFT_AT_MOST <= 0.3
     assert number(LOOKS_H, "ShaftHeightCm") >= 2000.0, "seen from afar"
     assert number(LOOKS_H, "ShaftTopRadiusCm") < number(EFFECTS_H, "VoidParasiteLightRadiusCm") * number(LOOKS_H, "ShaftFootShare")
-    # THE VOIDLINGS' LIGHTS AND SHADOWY ENEMIES' OWN, which do the same for a player.
-    assert MODE.count("FCataclysmCleansingLight::Raise(*Light, ") == 2
+    # THE VOIDLINGS' LIGHTS, which are the only lights a floor has.
+    assert MODE.count("FCataclysmCleansingLight::Raise(*Light, Effects::VoidParasiteLightRadiusCm)") == 1 and MODE.count("FCataclysmCleansingLight::Raise(") == 1
     assert "Column->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);" in LOOKS
     # ITS LIGHT ON THE FLOOR ENDS WHERE THE LIGHT STOPS WORKING: the true edge, 7 cm inside it.
     assert "smoothstep(4.5, 1.5, abs(In - 7.0))" in words("POOL")

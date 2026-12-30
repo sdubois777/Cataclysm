@@ -80,15 +80,71 @@ light was a ground zone in Celestial's colours, the same rings.
 
 **A light is a beam from above.** A wide, faint shaft 22 metres high that only adds light, a thin nearly white line in it that begins over a
 creature's head, and under it seared pale stone and light on the floor that ends where the light stops taking voidlings off. The ground that does
-the work is unchanged and is no longer drawn itself. Shadowy Enemies' own lights are the same thing to a player and get the same beam.
+the work is unchanged and is no longer drawn itself. Shadowy Enemies has no lights of its own since the entry under this one; a Void floor that carries it keeps these three.
 
 **Each is one material, made by `tools/generate_void_dungeons.py`**, laid by `CataclysmVoidFloorLooks.cpp` on a decal or on a flat shape the game
 makes. Until a material's file is there a chasm and a seal are marked flat and a light is drawn as before, so none is ever unmarked. Their measures
 are in `tools/void_dungeon_shapes.py`. No real light is placed, and nothing here was seen in the game when this was written.
 
 **Whose decision.** The looks' kind, 8 metres, the Death boss's pull, Heralds, 90 seconds and three waves with the third at the end are the project
-owner's. Twice the loot, which wave went, that the pull is constant over the 8 metres, every measure of the looks and Shadowy Enemies' beams are the
+owner's. Twice the loot, which wave went, that the pull is constant over the 8 metres, and every measure of the looks are the
 judgement of the session that built this, for the owner to play.
+
+---
+
+## 2026-12-30 — A skill that states an ailment adds the character's own chance to it, moves at an enemy go to the one nearest the cursor, and Shadowy Enemies is evasion
+
+**SAID FIRST.** Nobody has played it.
+
+### An ailment a skill states has 100% chance, and the character's own chance is added
+
+**The project owner, 2026-12-03:** "should be 'has 100% bleed chance'. This way the players own bleed chance counts towards it as well and it
+scales appropriately with the magnitude and such". **From play, 2026-12-28:** "I want to know if the ability Shard Rain is acting correctly and
+treating each projectiles as 100% chance to apply void shard, and then increasing the magnitude based on the other void shard chance affixes I
+have on my gear."
+
+**It was not.** The skill laid the ailment at its plain strength, and the character's own chance was rolled apart beside it. An enemy carries
+one of each ailment and the stronger stays, so below 100% the character's chance added nothing at all.
+
+**The rule.** The row's chance, 100 where it states none, and the character's own are one sum. Below 100 it is one roll. Above 100 the rest is
+strength: 100% and 45% lay it at 1.45 times. A blow lays the ailment once, and the character's chance of THAT ailment is not rolled again; the
+other ailments are rolled as before.
+
+- **Every skill that states an ailment**: strikes, shots, auras, charges, left ground, buffs that lay one with every blow, traps and gadgets.
+  **`Burn=1` is one of them**, so every Demonic skill's burn grows with burn chance.
+- **A row that states a strength adds it to the sum**: Gut Wire's 2 and 45% are 2.45, not 2.9. The coordinating session's brief gives the case
+  of 1; this one is the builder's judgement, because a chance above 100% is already strength on one scale.
+- **A buff and the blow it runs under add too**: Unchained Fury's 50%, a blow's own 30% and the character's 10% are one roll of 90%.
+- **The pop-up says it**: "Void Splinter: 145% chance, 1.45x strength".
+
+**WHAT IT DOES NOT REACH.** A minion's and a thrall's own ailments, which have chances of their own. An effect whose size the row states
+(`Effect=`: a slow of 30%, a Weaken of 20%), which has no strength of 1 to add to.
+
+**WHAT GROWS WITH IT.** An enchantment that gives +200% bleed chance to one skill now gives 300% on a skill that states the bleed, where it gave
+200%. No figure was changed for it.
+
+### A move that goes to an enemy goes to the one nearest the cursor
+
+**The project owner, 2026-12-27:** "I need emberhaul to go to the enemy nearest to my cursor... not just wherever it feels like."
+
+Emberhaul took the enemy nearest the CHARACTER. It takes the one nearest the cursor, of those within its 12 meters that can be seen, however far
+from the cursor that one is. It runs past the enemies between and strikes only the one it was sent to. **Flashpoint, Pale Stride and Nail Down do
+the same**, under the owner's rule that things which work alike must not have exceptions a player has to find out; Flashpoint among the burning
+ones. Nail Down's vault enchantment too. This replaces that part of the entry of 2026-12-22 on moves for which the game picks the enemy.
+
+### Shadowy Enemies: every enemy has at least 25% evasion
+
+**The project owner, 2026-12-28:** "Shadowy Enemies should probably just give all mobs like a high evasion chance. Right now it seems really
+annoying to deal with." The 25% is the coordinating session's figure.
+
+**It is a least, not an addition.** An enemy keeps the higher of its own evasion and 25%. Imps and voidlings have 25 of their own and stay as
+they are; every other enemy rises to 25. Added together, an imp would evade half of all hits, which is the annoyance again. What evasion does not
+stop, it does not stop here: area damage and damage over time land.
+
+**Gone with the old rule**: the shroud, its lights, and the fire that broke it. Rules that divide a floor into sections work beside it now, and a
+Void floor keeps its own three lights, for the voidlings.
+
+**Research.** None: the owner gave the rule and the brief the figure.
 
 ---
 
@@ -4444,7 +4500,8 @@ ordinary one who has to be moved. The older tests that measure these pulls now e
 Shadow Step have done since 2026-12-19. When the PLAYER points at the enemy, the move goes toward it and stops at the wall, as before.
 
 **WHAT IT REACHES.**
-- Flashpoint, Pale Stride, Emberhaul and Nail Down go to the nearest enemy that can be seen. With none in reach the skill is refused
+- Flashpoint, Pale Stride, Emberhaul and Nail Down go to the nearest enemy that can be seen (since 2026-12-30 the one nearest the
+  cursor, of those that can be seen). With none in reach the skill is refused
   and costs nothing. Emberhaul with the enchantment that throws it at a wall or the ground then goes where the player aims.
 - The enchantments that let Savage Leap and Flashpoint go on to a next enemy, and the one that lets Veilstep step from enemy to
   enemy.

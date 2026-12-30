@@ -796,9 +796,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstEnemyInThePathTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Driving your sword into the first enemy in your path", "Bury your axe in the first enemy within 12 meters". EACH ROW'S
+ * "Driving your sword into the first enemy in your path", "Bury your axe in the enemy nearest your cursor". EACH ROW'S
  * OWN CELL, out of the imported table: one enemy 4 m along and one 5.2 m along, both on the line (Emberhaul's ends at the
- * first and reaches 1.5 m further), and the first alone is struck by the blow. CONTROL: the cell without `MaxTargets=1` strikes both, as the two rows did until 2026-12-23. No clock
+ * first, where its user points, and reaches 1.5 m further), and the first alone is struck by the blow. CONTROL: the cell without `MaxTargets=1` strikes both, as the two rows did until 2026-12-23. No clock
  * runs, so the ground Emberhaul leaves has burnt nobody yet.
  */
 bool FCataclysmFirstEnemyInThePathTest::RunTest(const FString&)
@@ -835,7 +835,8 @@ bool FCataclysmFirstEnemyInThePathTest::RunTest(const FString&)
 			const FString Cell =
 				bOwnCell ? Row->ShapeParams : Row->ShapeParams.Replace(TEXT("MaxTargets=1; "), TEXT(""));
 			UCataclysmMovementSkill* Skill = Grant(User, *Cell, *Row->SkillName);
-			if (!TestTrue(TEXT("set-up: it is used"), UseAimedAt(User, Skill, Origin + FVector(8.0f * M, 0.0f, 0.0f))))
+			if (!TestTrue(TEXT("set-up: it is used"), UseAimedAt(User, Skill, Row->SkillName == TEXT("Emberhaul") ? First->GetActorLocation()
+																														: Origin + FVector(8.0f * M, 0.0f, 0.0f))))
 			{
 				return false;
 			}
@@ -936,7 +937,7 @@ bool FCataclysmGameChoosesInSightTest::RunTest(const FString&)
 				}
 				else
 				{
-					TestTrue(*(What + TEXT("control: it goes to the nearest")), AlongCm > 5.0f * M);
+					TestTrue(*(What + TEXT("control: it goes to the one aimed at, the nearest")), AlongCm > 5.0f * M);
 					TestTrue(*(What + TEXT("control: and strikes it")), LostBy(Near) > 0.0f);
 				}
 			}

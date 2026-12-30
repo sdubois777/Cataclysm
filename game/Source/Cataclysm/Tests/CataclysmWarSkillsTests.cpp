@@ -7814,6 +7814,60 @@ bool FCataclysmWarSkillsImpalerBleedTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsTrapsStatedBleedTest,
+	"Cataclysm.WarSkills.ATrapsStatedBleedTakesItsOwnersBleedChance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * PROXIMITY MINE'S OWN CELL, "Ailment=Bleed", placed and set off by an enemy, with the player's bleed chance at nought and
+ * at 45: the second bleed is 1.45 times the first (`UCataclysmAilments::LayStated`; the owner's rule of 2026-12-03). The
+ * character's own roll is pinned to land, so a bleed rolled apart from the mine's would be the plain one.
+ */
+bool FCataclysmWarSkillsTrapsStatedBleedTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const FCataclysmAilmentKind* const Bleed = UCataclysmAilments::KindNamed(TEXT("Bleed"));
+	if (!TestNotNull(TEXT("set-up: Bleed is an ailment"), Bleed))
+	{
+		return false;
+	}
+	const auto BleedLaid = [Bleed](float OwnChance) -> float
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		const CataclysmTestWorld::FScopedAilmentRoll OwnLands(0.0f);
+		FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+		if (!Player.IsUsable())
+		{
+			return -1.0f;
+		}
+		Player.System->SetNumericAttributeBase(Bleed->Attribute(), OwnChance);
+		ACataclysmMinion* Mine = ACataclysmMinion::PlaceRowTrap(
+			Player.Character, WarSkillsTrapRow(ProximityMineCell, ECataclysmSkillShape::Strike, ECataclysmAbilitySlot::Special,
+											   TEXT("Proximity Mine")),
+			Player.East(10.0f));
+		ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(10.5f), NAME_None);
+		if (!Mine || !Triggering)
+		{
+			return -1.0f;
+		}
+		Mine->BeginSkillTrapArming(0.0f);
+		return Mine->StepSkillTrap() ? WarSkillsBleedPerSecond(Triggering) : -1.0f;
+	};
+	const float Plain = BleedLaid(0.0f);
+	if (!TestTrue(FString::Printf(TEXT("control: the mine lays its bleed (%g a second)"), Plain), Plain > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with 45% from the player, 1.45 times"), BleedLaid(45.0f), 1.45f * Plain, 0.001f * Plain);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // PROXIMITY MINE THROWN (WAR-DAG-S-3, ruled by the coordinating session 2026-12-09): "Your Proximity Mine can be thrown
 // up to 10 metres instead of planted at your feet". `trap_thrown_metres`, read by `UCataclysmSkillTemplate::TrapThrownCm`

@@ -1068,6 +1068,53 @@ CATACLYSM_LEAP_TEST(FCataclysmChargeChainRunsTest, "Cataclysm.Leap.EachRushOfAHe
 	return true;
 }
 
+/**
+ * EMBERHAUL GOES TO THE ENEMY NEAREST THE CURSOR. The owner, 2026-12-27: "I need emberhaul to go to the enemy nearest to my
+ * cursor... not just wherever it feels like". Its own cell without its ground, and three enemies in its reach: one 3 m along
+ * the way, one 8 m, one 6 m off to the side. The cursor's place decides, however far it is from everyone, and the haul runs past
+ * who stands between and strikes only the one it went to.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmHaulToTheCursorTest, "Cataclysm.Leap.EmberhaulGoesToTheEnemyNearestTheCursorPastTheOthers")
+{
+	const FVector Between(3.0f, 0.0f, 0.0f), Ahead(8.0f, 0.0f, 0.0f), Aside(0.0f, -6.0f, 0.0f);
+	const struct
+	{
+		const TCHAR* What;
+		FVector Cursor;
+		int32 GoesTo;
+	} Cases[] = {{TEXT("on the far one, with another between: "), Ahead, 1},
+				 {TEXT("on open ground 20 m beyond them: "), FVector(20.0f, 0.0f, 0.0f), 1},
+				 {TEXT("beside the near one: "), FVector(3.5f, 1.0f, 0.0f), 0},
+				 {TEXT("off to the side: "), FVector(1.0f, -9.0f, 0.0f), 2}};
+	for (const auto& Case : Cases)
+	{
+		CATACLYSM_LEAP_WORLD();
+		ACataclysmEnemyCharacter* const Enemies[] = {EnemyAt(World, Between * M), EnemyAt(World, Ahead * M), EnemyAt(World, Aside * M)};
+		UCataclysmMovementSkill* Haul = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement,
+			TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Burn=1; Requires=Target; RefundsCooldown=Self"));
+		if (!TestTrue(TEXT("set-up: three enemies and the haul"), Enemies[0] && Enemies[1] && Enemies[2] && Haul))
+		{
+			return false;
+		}
+		const FVector Stood = Enemies[Case.GoesTo]->GetActorLocation();
+		Leaper.Aim(Haul, Case.Cursor * M);
+		if (!TestTrue(*(FString(Case.What) + TEXT("set-up: it is used")),
+					  Leaper.System->TryActivateAbility(Haul->GetCurrentAbilitySpecHandle())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			TestTrue(*FString::Printf(TEXT("%senemy %d is %s"), Case.What, Index, Index == Case.GoesTo ? TEXT("struck") : TEXT("not struck")),
+					 (LostBy(Enemies[Index]) > 0.0f) == (Index == Case.GoesTo));
+		}
+		TestTrue(*(FString(Case.What) + TEXT("and it has arrived there")),
+				 FVector::Dist2D(Leaper.Player->GetActorLocation(), Stood) < 2.0f * M);
+	}
+	return true;
+}
+
 #undef CATACLYSM_LEAP_WORLD
 #undef CATACLYSM_LEAP_TEST
 

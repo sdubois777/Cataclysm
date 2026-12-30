@@ -1155,7 +1155,7 @@ float UCataclysmEnemyModifiers::ShareOfDamageKept(AActor* Character, TArray<AAct
 	// ONLY A CREATURE THAT CAN LOSE HEALTH SHARES. Issue #1559, ruled 2026-09-30.
 	// A floor-rule object is not an ally in the row's sense, and a bonded
 	// creature must not push damage onto an objective the player is breaking. A
-	// creature that cannot be hurt, or is shrouded, would take its share and
+	// creature that cannot be hurt would take its share and
 	// lose nothing, which would halve the hit for free. A player's thrall or
 	// minion is never here: it is on the player's team, and the search asks for
 	// this creature's.
@@ -1175,7 +1175,6 @@ float UCataclysmEnemyModifiers::ShareOfDamageKept(AActor* Character, TArray<AAct
 		return Creature == nullptr
 			|| Creature->IsA<ACataclysmFloorSourceCharacter>()
 			|| Creature->bCannotBeHurt
-			|| Creature->bShrouded
 			|| (SectionsOf != nullptr && SectionsOf->AClosedBarrierStandsBetween(Enemy, Creature));
 	});
 
@@ -1368,7 +1367,7 @@ namespace
 		// -- Spectral Shift, 2026-11-24 ---------------------------------------
 		// OUT OF EXISTENCE FOR FIVE SECONDS IN EVERY FIFTEEN. Run down first, so a phase begun this step is not shortened
 		// by it. While seconds are left, `UCataclysmEnemyModifiers::IsPhasedOut` answers true and every blow is emptied
-		// where the Reaper's and a shrouded creature's are (a creature's through `ACataclysmEnemyCharacter::
+		// where the Reaper's are (a creature's through `ACataclysmEnemyCharacter::
 		// TakesNoDamage`). THE CLOCK STARTS AGAIN FROM NOUGHT WHEN THE ROW IS NOT CARRIED (issue #2899), so a player lent
 		// it for 20 seconds shifts out at 15 for the last 5 of them, every time it is lent; a creature always carries its
 		// own, so nothing changes for one.
@@ -3187,7 +3186,7 @@ int32 UCataclysmEnemyModifiers::CountPhalanxAllies(const AActor* Character)
 	// "EVERY OTHER ENEMY": the creatures of its side beside it, which `FindAlliesInSphere` finds without the creature
 	// itself and without the dead. A CREATURE THAT CAN LOSE HEALTH, the reading of "ally" ruled for Sacrificial Bond on
 	// 2026-09-30 (#1559): a floor-rule object -- a spire, a pyre, a beacon -- is not one, nor is a creature that cannot
-	// be hurt. A shrouded creature still stands in the line and counts.
+	// be hurt.
 	int32 Others = 0;
 	for (const AActor* Ally : UCataclysmTargeting::FindAlliesInSphere(
 			 BracedWorld, Braced, Braced->GetActorLocation(), PhalanxReachCm))

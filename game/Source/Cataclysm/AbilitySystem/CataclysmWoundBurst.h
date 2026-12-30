@@ -78,7 +78,7 @@ public:
 	 * in turn.
 	 *
 	 * THE WOUND IS THE SKILL'S OWN, as the caster would lay it at that moment (ruled 2026-12-19): the `Ailment` its rows
-	 * name now, at their magnitude and chance, in the caster's name and naming the skill, so `WoundThatBursts` finds it.
+	 * name now, at their magnitude and chance with the caster's own chance added, in the caster's name and naming the skill, so `WoundThatBursts` finds it.
 	 * The rules a hit's stated ailment meets are met: a bleed needs health to reach (`BlowCanCarryABleed`), and a holder
 	 * of "Non-critical hits cannot inflict ailments" lays none, since a burst is never a critical strike.
 	 *

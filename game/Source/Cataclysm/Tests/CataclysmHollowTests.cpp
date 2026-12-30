@@ -684,7 +684,7 @@ bool FCataclysmHollowWavesTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmHollowTest;
 	using FSeal = FCataclysmHollowSeal;
-	// WITH SHADOWY ENEMIES ON IT, which leaves the waves as they are and shrouds the floor's own.
+	// WITH SHADOWY ENEMIES ON IT, whose evasion the waves have as the floor's own do.
 	const FAHollow Hollow(*this, {FName(UCataclysmDungeonModifierEffects::ShadowyEnemiesKey)}, 1.0f);
 	if (!Hollow.bUsable)
 	{
@@ -716,17 +716,17 @@ bool FCataclysmHollowWavesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("each within 15 m of the seal"),
 				 FVector::Dist2D(Risen->GetActorLocation(), Hollow.Seal(0)) < 1500.0);
 		TestFalse(TEXT("and pays like any other"), Risen->bDiesUnpaid);
-		TestFalse(TEXT("**and can be hurt under Shadowy Enemies**"), Risen->bShrouded);
 	}
-	TestTrue(TEXT("CONTROL: the floor's own cannot, out of the light"),
-			 Mode->FloorEnemies.ContainsByPredicate([](const TObjectPtr<ACataclysmEnemyCharacter>& One)
-			 {
-				 return IsValid(One) && One->bShrouded;
-			 }));
 	// ITS PROGRESS FELL TO 25.5 SECONDS, UNDER THE FIRST WAVE'S MARK, AND IS HELD PAST IT AGAIN.
 	Hollow.StandAt(Hollow.Seal(0));
 	Hollow.Beat(10.0f);
 	TestTrue(TEXT("set-up: it is held past 30 seconds a second time"), Hollow.Rules(0).SecondsHeld() > 30.0f);
+	for (const ACataclysmEnemyCharacter* Risen : Hollow.OfTheWaves())
+	{
+		TestTrue(TEXT("**each evades at least 25% under Shadowy Enemies**"),
+				 Risen->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmCombatAttributeSet::GetEvasionAttribute())
+					 >= 25.0f);
+	}
 	TestEqual(TEXT("**and the wave does not come again**"), Hollow.OfTheWaves().Num(), 30);
 	TestEqual(TEXT("**and no voidling comes while they live**"), Mode->HollowStillToRise(), 0);
 

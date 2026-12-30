@@ -130,7 +130,7 @@ def test_every_row_that_needs_halls_keeps_its_dungeon_halls():
     gates = body(GAME_MODE, "void ACataclysmDungeonGameMode::PlanTheGatedShortcuts(")
     sections = body(GAME_MODE, "bool ACataclysmDungeonGameMode::FloorGetsSections(")
     gate_keys = set(re.findall(r"Effects::(\w+Key)", gates[:gates.find("ECataclysmFloorLayout::Halls")]))
-    section_keys = set(re.findall(r"Effects::(\w+Key)", sections)) - {"ShadowyEnemiesKey"}
+    section_keys = set(re.findall(r"Effects::(\w+Key)", sections))
     assert gate_keys and section_keys, "the two functions no longer name their rows the way this reads them"
     assert gate_keys | section_keys <= needs, sorted((gate_keys | section_keys) - needs)
     assert "Dungeon.bNeedsHalls=ModifiersNeedHalls(Dungeon.Modifiers);" in squeezed(mode)

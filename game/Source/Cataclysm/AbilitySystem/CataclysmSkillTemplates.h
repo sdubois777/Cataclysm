@@ -4864,6 +4864,9 @@ public:
 	/** The enemy this use's buff was set on; null when it is the caster's. Read by tests. */
 	TWeakObjectPtr<AActor> SetOnEnemyThisCast;
 
+	/** The ailment this buff lays with every blow of its holder (Hemlock, Unchained Fury); null for one that lays none. */
+	const FCataclysmAilmentKind* AilmentOfEveryBlow() const;
+
 	/** What that enemy wears for as long as it holds the buff (`Cursed`). */
 	TArray<TWeakObjectPtr<UObject>> LooksOnThatEnemy;
 
@@ -5752,15 +5755,15 @@ public:
 	 * Where this move ends: an enemy its `Requires` names, or the aimed point.
 	 *
 	 * TWO SKILLS TRAVEL TO A CREATURE RATHER THAN TO A PLACE. The Sword's
-	 * Flashpoint: "dart to a burning enemy up to 14 meters away ... only
+	 * Flashpoint: "dart to the burning enemy nearest your cursor ... only
 	 * something already alight can be reached". The Axe's Emberhaul: "bury your
-	 * axe in the first enemy within 12 meters and haul yourself to it". Both say
+	 * axe in the enemy nearest your cursor ... and haul yourself to it". Both say
 	 * so through the `Requires` column, and until this the destination was
 	 * wherever the cursor happened to be, so either could be used to travel to an
 	 * empty patch of floor with an enemy burning behind the player.
 	 *
-	 * THE NEAREST ONE, because `FindEnemiesInSphere` answers nearest first and
-	 * neither description asks to reach past a nearer candidate.
+	 * THE ONE NEAREST THE CURSOR, since 2026-12-30 (`RequiredEnemyFrom`). Until
+	 * then it was the one nearest the user, which the owner reported from play.
 	 *
 	 * IT FALLS BACK TO THE AIMED POINT RATHER THAN REFUSING.
 	 * `CanActivateAbility` has already turned the cast down if no such enemy
@@ -6174,10 +6177,20 @@ public:
 	static bool CanBeRelocatedByARow(const AActor* Target);
 
 	/**
-	 * The enemy a move that requires one (`Requires=Target` or `Requires=Burning`) goes to from `Start`: the first the
-	 * search finds within reach that meets the requirement, or null. `ConditionalDestination` goes to its feet.
+	 * The enemy a move that requires one (`Requires=Target` or `Requires=Burning`) goes to from `Start`: of those within
+	 * reach and in sight that meet the requirement, the one nearest where the player aims, or null. The owner, 2026-12-27,
+	 * of Emberhaul; the same for Flashpoint, Pale Stride and Nail Down, which ask here too. `ConditionalDestination` goes
+	 * to its feet.
 	 */
 	AActor* RequiredEnemyFrom(const FVector& Start) const;
+
+	/**
+	 * The swept move of a charge from `Start` to `End`, past every enemy on the way but `SentAt`, so that the enemy the
+	 * player chose is reached though others stand before it. With no `SentAt` the first body stops it, as before.
+	 *
+	 * @return whether something other than a body stopped it, as `UCataclysmMovement::MoveWithoutSticking` answers
+	 */
+	bool RunPastTheOthersTo(const AActor* SentAt, const FVector& Start, const FVector& End, FHitResult* OutHit = nullptr);
 
 	/**
 	 * The enemy a charge that requires one carries on with to its full range, for a row stating `PassesThroughEnemies=1`

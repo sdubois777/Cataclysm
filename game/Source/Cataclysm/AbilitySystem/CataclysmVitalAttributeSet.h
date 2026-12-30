@@ -44,7 +44,7 @@ public:
 	 * base clamping here.
 	 *
 	 * THE PLAIN BOUNDS ONLY. The three rules a creature's health has on top --
-	 * cannot be hurt, shrouded, and an Unholy Sigil's one health -- stay on the
+	 * cannot be hurt, phased out or asleep, and an Unholy Sigil's one health -- stay on the
 	 * current value in `PreAttributeChange`, which is what every reader sees. A
 	 * judgement, issue #1096's entry in `docs/DECISIONS.md`.
 	 */
