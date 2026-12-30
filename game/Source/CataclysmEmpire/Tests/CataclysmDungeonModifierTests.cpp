@@ -1511,6 +1511,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierHordePoolTest,
 bool FCataclysmDungeonModifierHordePoolTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierTest;
+	using namespace CataclysmCorruptedStalkerTest;
 	using Rules = UCataclysmDungeonModifierRules;
 
 	UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 30, /* DifficultyTier */ 8);
@@ -1577,6 +1578,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierDropTest,
 bool FCataclysmDungeonModifierDropTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierTest;
+	using namespace CataclysmCorruptedStalkerTest;
 
 	UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 30, /* DifficultyTier */ 3);
 	const FName Bond(TEXT("Demonic_Blood_Bond"));
