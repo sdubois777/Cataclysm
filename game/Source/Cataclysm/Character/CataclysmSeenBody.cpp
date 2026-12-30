@@ -24,6 +24,18 @@ namespace CataclysmSeenBodyFile
 		const ACataclysmCharacterBase* const Character = Cast<ACataclysmCharacterBase>(&One);
 		return Character ? Character->SeenRisenCm() : 0.0f;
 	}
+
+	/**
+	 * Half the height of its capsule as it stands. THE CAPSULE'S OWN FIGURE, and not `AActor::GetSimpleCollisionHalfHeight`: death switches the body's
+	 * collision off inside the damage, the engine then calls it nought high, and a skill draws its hit after the damage. So the blow that killed a hound
+	 * was drawn 171 cm over the floor.
+	 */
+	float HalfCapsuleCm(const AActor& One)
+	{
+		const ACharacter* const Character = Cast<ACharacter>(&One);
+		const UCapsuleComponent* const Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+		return Capsule ? Capsule->GetScaledCapsuleHalfHeight() : One.GetSimpleCollisionHalfHeight();
+	}
 }
 
 bool FCataclysmSeenBody::KnowsItsHeight(const AActor& One)
@@ -34,7 +46,7 @@ bool FCataclysmSeenBody::KnowsItsHeight(const AActor& One)
 float FCataclysmSeenBody::HeightCm(const AActor& One)
 {
 	const float Stated = CataclysmSeenBodyFile::StatedHeightCm(One);
-	return Stated > 0.0f ? Stated : One.GetSimpleCollisionHalfHeight() * 2.0f;
+	return Stated > 0.0f ? Stated : CataclysmSeenBodyFile::HalfCapsuleCm(One) * 2.0f;
 }
 
 float FCataclysmSeenBody::MiddleOverTheCapsulesCm(float SeenHeightCm, float CapsuleHalfHeightCm, float RisenCm)
@@ -45,7 +57,7 @@ float FCataclysmSeenBody::MiddleOverTheCapsulesCm(float SeenHeightCm, float Caps
 
 float FCataclysmSeenBody::MiddleOverTheCapsulesCm(const AActor& One)
 {
-	return MiddleOverTheCapsulesCm(CataclysmSeenBodyFile::StatedHeightCm(One), One.GetSimpleCollisionHalfHeight(), CataclysmSeenBodyFile::RisenCm(One));
+	return MiddleOverTheCapsulesCm(CataclysmSeenBodyFile::StatedHeightCm(One), CataclysmSeenBodyFile::HalfCapsuleCm(One), CataclysmSeenBodyFile::RisenCm(One));
 }
 
 FVector FCataclysmSeenBody::MiddleAt(const AActor& One)
@@ -82,7 +94,9 @@ FVector FCataclysmSeenBody::SkinToward(const AActor& One, const FVector& From)
 		float MetAfterCm = 0.0f;
 		FVector Met = FVector::ZeroVector;
 		int32 Part = INDEX_NONE;
-		if (Shapes->MetByRay(*Body, Inside + Way * FMath::Min(FarCm, AskedFromAtMostCm), Inside, MetAfterCm, Met, Part))
+		// NOT ONE THAT BEGINS INSIDE A PART: whoever stands within a large body (a hound of a boss's size reaches 3 m from its middle) is met after no
+		// way at all, and the skin would be the asker's own place.
+		if (Shapes->MetByRay(*Body, Inside + Way * FMath::Min(FarCm, AskedFromAtMostCm), Inside, MetAfterCm, Met, Part) && MetAfterCm > BeginsInsideWithinCm)
 		{
 			return Met + YetToSlide;
 		}

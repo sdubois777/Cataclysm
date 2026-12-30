@@ -452,6 +452,23 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 
+	/**
+	 * THE FLASH OF A BLOW IS NEVER DRAWN SMALLER THAN THIS, in cm, on a body that states its height: the height of an Imp's capsule, at which the owner
+	 * saw and approved these flashes ("these look fantastic", 2026-12-21; "Looks right now", 2026-12-23). NOT MULTIPLIED BY THE RANK. The coordinating
+	 * session's rule of 2026-12-30: the place of a hit was the fault, and not its size.
+	 */
+	static constexpr float FlashNeverSmallerThanCm = 176.0f;
+
+	/** Whether what is drawn on a body at this moment flashes as a blow lands, and is gone: all of `IsDrawnOnTheBody` but the mark that festers. */
+	static bool FlashesAtABlow(ECataclysmVisualMoment Moment);
+
+	/**
+	 * How large an effect sized by a body is drawn on this one, in cm, before `TimesAsLarge`. As high as the body that is SEEN at its rank's size, and
+	 * its capsule's height for one that states none. A FLASH OF A BLOW on a body that states its height is never smaller than
+	 * `FlashNeverSmallerThanCm`; WHAT STAYS ON A BODY (a wound, what burns, a mark) has the body's own size.
+	 */
+	static float SizeOnABodyCm(ECataclysmVisualMoment Moment, const AActor& Body);
+
 	/** Which way an effect is turned: toward what the place faces, or as the user stands when it faces nothing. */
 	static FRotator FacingFor(const FCataclysmVisualPlace& Place, float UserYaw);
 

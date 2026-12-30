@@ -657,11 +657,24 @@ float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, cons
 		SizeCm = static_cast<float>(FVector::Dist2D(Place.At, Place.Toward));
 		break;
 	case ECataclysmVisualSize::Body:
-		// THE BODY THAT IS SEEN, and not the capsule: a hound's flash was made for a body of 212 cm and the hound stands 130 high.
-		SizeCm = (Place.Body ? FCataclysmSeenBody::HeightCm(*Place.Body) : Visual.MadeSizeCm) * Place.TimesAsLarge;
+		SizeCm = (Place.Body ? SizeOnABodyCm(Visual.Moment, *Place.Body) : Visual.MadeSizeCm) * Place.TimesAsLarge;
 		break;
 	}
 	return SizeCm > 0.0f && Visual.MadeSizeCm > 0.0f ? SizeCm / Visual.MadeSizeCm : 1.0f;
+}
+
+bool FCataclysmSkillVisuals::FlashesAtABlow(ECataclysmVisualMoment Moment)
+{
+	// ALL THAT IS DRAWN ON A BODY AT A MOMENT, but the mark that festers there for two seconds.
+	return IsDrawnOnTheBody(Moment) && Moment != ECataclysmVisualMoment::Fester;
+}
+
+float FCataclysmSkillVisuals::SizeOnABodyCm(ECataclysmVisualMoment Moment, const AActor& Body)
+{
+	// THE BODY THAT IS SEEN, and not the capsule. BUT THE FLASH OF A BLOW IS NEVER SMALLER THAN THE ONE THE OWNER APPROVED (`FlashNeverSmallerThanCm`):
+	// its place was the fault, and not its size. ONE THAT STATES NO HEIGHT STAYS AS IT WAS, as large as its capsule.
+	const float SeenCm = FCataclysmSeenBody::HeightCm(Body);
+	return FlashesAtABlow(Moment) && FCataclysmSeenBody::KnowsItsHeight(Body) ? FMath::Max(SeenCm, FlashNeverSmallerThanCm) : SeenCm;
 }
 
 FRotator FCataclysmSkillVisuals::FacingFor(const FCataclysmVisualPlace& Place, float UserYaw)
@@ -685,10 +698,11 @@ namespace CataclysmSkillVisualsFile
 bool FCataclysmSkillVisuals::GoesAlongWithTheBody(ECataclysmVisualMoment Moment)
 {
 	using EMoment = ECataclysmVisualMoment;
-	// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves, and a user who runs the light that climbs its legs. The other moments stay
-	// where they happened: the user has gone from the place it left.
+	// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves, and a user who runs the light that climbs its legs, and the flare of an attack
+	// that landed (`AsItLands`: Slipstream's stood where its user had been). The other moments stay where they happened: the user has gone from the
+	// place it left.
 	return Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester || Moment == EMoment::Blocked || Moment == EMoment::Spent
-		|| Moment == EMoment::FireTaken || Moment == EMoment::Pushed || Moment == EMoment::Fed;
+		|| Moment == EMoment::FireTaken || Moment == EMoment::Pushed || Moment == EMoment::Fed || Moment == EMoment::AsItLands;
 }
 
 bool FCataclysmSkillVisuals::IsDrawnOnTheBody(ECataclysmVisualMoment Moment)

@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmHellhoundBodies.h"
@@ -23,8 +24,10 @@
 /**
  * THE FLASH OF A HIT LIES ON THE BODY THAT IS SEEN, 2026-12-30. The owner, from play: it hung a metre above low enemies. A hound stands 130 cm high in
  * a capsule of 212, and every hit was put in the capsule's middle and made as large as the capsule. HERE: where a hit is asked for and how large, on a
- * hound, an Imp, a floor boss at its rank's size, the Watcher and an enemy that states no height; on which side of a long or a wide body; what a hit
- * hangs on when its blow pulls the body; and that nothing meant for enemies is drawn at the player. How it looks is judged in films.
+ * hound, an Imp, a floor boss at its rank's size, the Watcher and an enemy that states no height; on one that the very blow killed; on which side of a
+ * long or a wide body, and from within a large one; what a hit hangs on when its blow pulls the body; and that nothing meant for enemies is drawn at
+ * the player. THE FLASH IS NEVER SMALLER THAN THE ONE THE OWNER APPROVED, 176 cm; what stays on a body is as large as it. How it looks is judged in
+ * films.
  */
 namespace CataclysmSeenBodyTest
 {
@@ -70,7 +73,7 @@ namespace CataclysmSeenBodyTest
 	}
 } // namespace CataclysmSeenBodyTest
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSeenBodyHitTest, "Cataclysm.SeenBody.AHitLiesOnTheBodyThatIsSeenAndIsAsLargeAsIt",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSeenBodyHitTest, "Cataclysm.SeenBody.AHitLiesOnTheBodyThatIsSeenAndItsFlashIsNeverSmallerThanApproved",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSeenBodyHitTest::RunTest(const FString&)
@@ -131,9 +134,24 @@ bool FCataclysmSeenBodyHitTest::RunTest(const FString&)
 		Near(*this, What + TEXT(": **THE HIT IS IN THE MIDDLE OF THE BODY THAT IS SEEN**, over the floor"), Hit->At.Z - Floor, SeenCm * 0.5, 0.5);
 		TestTrue(*(What + TEXT(": which is under the capsule's middle")), Hit->At.Z < AtTheCapsule.Z - 10.0);
 		Near(*this, What + TEXT(": straight under where it was asked"), FVector::Dist2D(Hit->At, AtTheCapsule), 0.0, 0.01);
-		Near(*this, What + TEXT(": **AND IT IS AS LARGE AS THAT BODY**"), Hit->DrawnCm, SeenCm, 0.5);
-		TestTrue(*(What + TEXT(": which is smaller than the capsule")), Hit->DrawnCm < 2.0 * HalfHigh - 10.0);
+		// THE SIZE WAS NOT THE FAULT. The owner approved these flashes on Imps, drawn as large as an Imp's capsule.
+		Near(*this, What + TEXT(": **ITS FLASH IS AS LARGE AS THAT BODY, AND NEVER SMALLER THAN THE ONE THE OWNER APPROVED**"), Hit->DrawnCm,
+			 FMath::Max(SeenCm, FCataclysmSkillVisuals::FlashNeverSmallerThanCm), 0.5);
+		TestTrue(*(What + TEXT(": which is no larger than the capsule")), Hit->DrawnCm <= 2.0 * HalfHigh + 0.5);
+		Near(*this, What + TEXT(": **WHAT STAYS ON IT IS AS LARGE AS THE BODY ITSELF**, a wound"), FCataclysmSkillVisuals::SizeOnABodyCm(EMoment::Wound, *One.Enemy),
+			 SeenCm, 0.5);
+		Near(*this, What + TEXT(": and a mark that festers"), FCataclysmSkillVisuals::SizeOnABodyCm(EMoment::Fester, *One.Enemy), SeenCm, 0.5);
 		Near(*this, What + TEXT(": what it faces came down with it"), Hit->Toward.Z, Hit->At.Z, 0.01);
+	}
+	Near(*this, TEXT("**THE LEAST SIZE OF A FLASH IS AN IMP'S CAPSULE**, at which these were approved"), FCataclysmSkillVisuals::FlashNeverSmallerThanCm,
+		 2.0 * Imp->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), 0.01);
+	if (Boss->SeenHeightCm() > 0.0f && Hound->SeenHeightCm() > 0.0f)
+	{
+		// NOT MULTIPLIED BY THE RANK: a small hound's flash is the least one, and a boss's is its body's and nothing more.
+		Near(*this, TEXT("a hound's flash is the least one"), FCataclysmSkillVisuals::SizeOnABodyCm(EMoment::Hit, *Hound),
+			 FCataclysmSkillVisuals::FlashNeverSmallerThanCm, 0.5);
+		Near(*this, TEXT("**AND A FLOOR BOSS'S IS AS LARGE AS ITS BODY**, the least one not grown with its rank"),
+			 FCataclysmSkillVisuals::SizeOnABodyCm(EMoment::Hit, *Boss), Boss->SeenHeightCm() * Boss->GetCapsuleComponent()->GetShapeScale(), 0.5);
 	}
 
 	// THE GENERAL BURST OF EVERY BLOW, which no skill's row draws (`UCataclysmImpactEffect`).
@@ -148,6 +166,58 @@ bool FCataclysmSeenBodyHitTest::RunTest(const FString&)
 		Near(*this, TEXT("**THE BURST OF A BLOW ON A HOUND IS AT THE HEIGHT OF ITS BODY'S MIDDLE**"),
 			 Burst.Z - (Hound->GetActorLocation().Z - Hound->GetSimpleCollisionHalfHeight()),
 			 Hound->SeenHeightCm() * Hound->GetCapsuleComponent()->GetShapeScale() * 0.5, 0.5);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSeenBodyKilledTest, "Cataclysm.SeenBody.TheBlowThatKillsIsSeenWhereAndAsLargeAsOnALivingBody",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Death runs inside the damage and switches the body's collision off, and a skill draws its hit after the damage. The engine calls a body that collides
+ * with nothing nought high (`AActor::GetSimpleCollisionHalfHeight`), so the blow that killed a hound was drawn 171 cm over the floor.
+ */
+bool FCataclysmSeenBodyKilledTest::RunTest(const FString&)
+{
+	using namespace CataclysmSeenBodyTest;
+	const FStage Scene(TEXT("Dagger"));
+	ACataclysmHellhoundCharacter* const Hound = Stands<ACataclysmHellhoundCharacter>(Scene, FVector(6.0f * M, 0.0f, 0.0f));
+	ACataclysmImpCharacter* const Imp = Stands<ACataclysmImpCharacter>(Scene, FVector(6.0f * M, 8.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* const Plain = Scene.EnemyAt(FVector(-6.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a user, a hound, an Imp and an enemy that states no height"), Scene.System && Hound && Imp && Plain))
+	{
+		return false;
+	}
+	const struct
+	{
+		const TCHAR* What;
+		ACataclysmEnemyCharacter* Enemy;
+	} All[] = {{TEXT("a hound"), Hound}, {TEXT("an Imp"), Imp}, {TEXT("an enemy that states no height"), Plain}};
+	for (const auto& One : All)
+	{
+		const FString What(One.What);
+		const FVector From = One.Enemy->GetActorLocation() - FVector(4.0f * M, 0.0f, 0.0f);
+		const TOptional<FAsked> Living = HitOn(Scene, *One.Enemy);
+		FVector Normal = FVector::ZeroVector;
+		const FVector LivingBurst = UCataclysmImpactEffect::ImpactLocationFor(nullptr, One.Enemy, Normal, &From);
+		const float LivingHighCm = FCataclysmSeenBody::HeightCm(*One.Enemy);
+		// AS THE DAMAGE KILLS IT: the death runs before the skill draws.
+		One.Enemy->SetHealth(1.0f);
+		One.Enemy->HandleDeath();
+		TestTrue(*(What + TEXT(": CONTROL: dead, it collides with nothing, and the engine calls it nought high")),
+				 !One.Enemy->GetActorEnableCollision() && One.Enemy->GetSimpleCollisionHalfHeight() < 1.0f);
+		const TOptional<FAsked> Killed = HitOn(Scene, *One.Enemy);
+		if (!TestTrue(*(What + TEXT(": set-up: its hit is asked for, alive and killed")), Living.IsSet() && Killed.IsSet()))
+		{
+			continue;
+		}
+		TestTrue(*FString::Printf(TEXT("%s: **THE BLOW THAT KILLS IT IS SEEN WHERE ONE ON THE LIVING BODY IS**: %.1f cm over that"), One.What,
+								  Killed->At.Z - Living->At.Z),
+				 Killed->At.Equals(Living->At, 0.5));
+		Near(*this, What + TEXT(": **AND AS LARGE**"), Killed->DrawnCm, Living->DrawnCm, 0.5);
+		Near(*this, What + TEXT(": the body is as high as it was"), FCataclysmSeenBody::HeightCm(*One.Enemy), LivingHighCm, 0.01);
+		TestTrue(*(What + TEXT(": and the burst of that blow is where it is on the living body")),
+				 UCataclysmImpactEffect::ImpactLocationFor(nullptr, One.Enemy, Normal, &From).Equals(LivingBurst, 0.5));
 	}
 	return true;
 }
@@ -197,6 +267,46 @@ bool FCataclysmSeenBodySkinTest::RunTest(const FString&)
 		const double Beside = Out(TEXT("the hound"), *Hound, Hound->GetActorRightVector());
 		TestTrue(*FString::Printf(TEXT("**A LONG BODY IS STRUCK AT ITS END**: %.1f cm ahead or %.1f behind, and %.1f at its side"), Ahead, Behind, Beside),
 				 FMath::Max(Ahead, Behind) > Beside);
+	}
+	// WHOEVER STANDS WITHIN A LARGE BODY: a hound of a floor boss's size reaches about 3 m from its middle, and its capsule stops the player at 1.6 m.
+	// A line that begins inside a part is met after no way at all, and the skin was then the asker's own place.
+	ACataclysmHellhoundCharacter* const Boss = Stands<ACataclysmHellhoundCharacter>(Scene, FVector(6.0f * M, -12.0f * M, 0.0f));
+	if (Boss)
+	{
+		Boss->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+	}
+	UCataclysmBodyParts* const Parts = UCataclysmBodyParts::In(Scene.World);
+	FCataclysmBodyShapes* const Shapes = Boss && Parts && WearsABody(Boss) ? Parts->ShapesOf(Boss) : nullptr;
+	if (!Shapes)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the hound of a floor boss's size has no parts here: a hit asked from within it was not checked"));
+	}
+	else
+	{
+		TestTrue(TEXT("set-up: a floor boss is more than twice its kind's size"), Boss->GetActorScale3D().Z > 2.0);
+		const FVector Middle = FCataclysmSeenBody::MiddleAt(*Boss);
+		const double WithinCm = 1.7 * M;
+		int32 BeganInside = 0;
+		for (const FVector& Way : {Boss->GetActorForwardVector(), -Boss->GetActorForwardVector(), Boss->GetActorRightVector(), -Boss->GetActorRightVector()})
+		{
+			const FVector Asker = Middle + Way * WithinCm;
+			float MetAfterCm = 0.0f;
+			FVector Met = FVector::ZeroVector;
+			int32 Part = INDEX_NONE;
+			const bool bInside = Shapes->MetByRay(*Boss->GetMesh(), Asker, Middle, MetAfterCm, Met, Part) && MetAfterCm <= FCataclysmSeenBody::BeginsInsideWithinCm;
+			BeganInside += bInside ? 1 : 0;
+			const TOptional<FAsked> Hit = HitOn(Scene, *Boss, Asker);
+			if (!TestTrue(TEXT("set-up: the hit of a blow from 1.7 m is asked for"), Hit.IsSet()))
+			{
+				continue;
+			}
+			TestTrue(*FString::Printf(TEXT("**A BLOW FROM WITHIN A LARGE BODY IS NOT SEEN AT THE ASKER'S OWN PLACE** (toward %.0f, %.0f; inside a part: %d): %.1f cm from it"),
+									  Way.X, Way.Y, bInside ? 1 : 0, FVector::Dist(Hit->At, Asker)),
+					 FVector::Dist(Hit->At, Asker) > FCataclysmSeenBody::BeginsInsideWithinCm);
+			const double Floor = Boss->GetActorLocation().Z - Boss->GetSimpleCollisionHalfHeight();
+			TestTrue(TEXT("and no higher or lower than the body is"), Hit->At.Z > Floor && Hit->At.Z < Floor + FCataclysmSeenBody::HeightCm(*Boss));
+		}
+		TestTrue(TEXT("set-up: 1.7 m from its middle is inside a part of it, on one side at least"), BeganInside >= 1);
 	}
 	if (!WearsABody(Watcher))
 	{

@@ -829,7 +829,9 @@ void ACataclysmPlayerCharacter::NotePutOnAFloor()
 {
 	++PutOnAFloor;
 	LandTheBody();
-	// WHAT FLEW STAYED ON THE FLOOR ABOVE: the hands are full here.
+	// WHAT FLEW STAYED ON THE FLOOR ABOVE: the hands are full here. THE CLIP THAT LET GO IS ASKED NO MORE (`FillTheHand`), or it would empty the hand
+	// again on its next frame.
+	FillTheHand();
 	FCataclysmEmptyHand::Fill(*this);
 }
 
@@ -2990,7 +2992,8 @@ void ACataclysmPlayerCharacter::HealthChanged()
 
 void ACataclysmPlayerCharacter::HandleDeath()
 {
-	// IT DIES WITH ITS WEAPON IN THE HAND, whatever of it still flies (ruled 2026-12-30).
+	// IT DIES WITH ITS WEAPON IN THE HAND, whatever of it still flies (ruled 2026-12-30), and the clip that let go is asked no more.
+	FillTheHand();
 	FCataclysmEmptyHand::Fill(*this);
 	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, SAID BEFORE THE WRITE BELOW, which keeps it with the walk: a death
 	// by the double loses the run, and the run is lost when the character stands back up, `RespawnDelaySeconds` later. A
@@ -3898,7 +3901,9 @@ void ACataclysmPlayerCharacter::OnEquipmentChanged()
 	// reliably clear the hand. This function already recomputes the whole stat
 	// line for a change of boots for the same reason.
 	RefreshWeaponMeshes();
-	// AND WHAT IS WORN NOW IS SEEN IN THE HAND, though the weapon thrown before the change still flies (ruled 2026-12-30).
+	// AND WHAT IS WORN NOW IS SEEN IN THE HAND, though the weapon thrown before the change still flies (ruled 2026-12-30), and the clip that let go
+	// is asked no more.
+	FillTheHand();
 	FCataclysmEmptyHand::Fill(*this);
 }
 

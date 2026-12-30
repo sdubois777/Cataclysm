@@ -9,11 +9,14 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Animation/AnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmWarLooksStage.h"
 
@@ -59,6 +62,29 @@ namespace CataclysmEmptyHandTest
 			Scene.Wait(0.05f);
 		}
 		return Scene.ShotInTheAir();
+	}
+
+	/**
+	 * After a ruled case has filled the hand WITHIN THE THROW: the movement that let the weapon go still runs, and until 2026-12-30 its next frame
+	 * emptied the hand once more. Says so when no movement plays here.
+	 */
+	void StaysFullWhileTheThrowStillRuns(FAutomationTestBase& Test, const FStage& Scene, const UStaticMeshComponent& Hand, const TCHAR* Case, bool bMovementRan)
+	{
+		Scene.Wait(0.1f);
+		Test.TestTrue(*FString::Printf(TEXT("%s: **AND THE MOVEMENT THAT LET IT GO DOES NOT EMPTY IT AGAIN**"), Case),
+					  Hand.GetVisibleFlag() && !FCataclysmEmptyHand::IsEmpty(Hand));
+		if (!bMovementRan)
+		{
+			CataclysmTestSkip::ReportSkippedHalf(
+				Test, FString::Printf(TEXT("%s: no throwing movement plays here, so that it does not empty the hand again was not checked"), Case));
+		}
+	}
+
+	/** Whether a movement of the user's still plays: the clip that lets the weapon go. */
+	bool AMovementPlays(const FStage& Scene)
+	{
+		const UAnimInstance* const Anim = Scene.Player->GetMesh() ? Scene.Player->GetMesh()->GetAnimInstance() : nullptr;
+		return Anim && Anim->IsAnyMontagePlaying();
 	}
 
 	/** Lets what flies come to its end, and the skill be ready again. */
@@ -215,8 +241,10 @@ bool FCataclysmEmptyHandThrowTest::RunTest(const FString&)
 		return false;
 	}
 	TestFalse(TEXT("empty a fourth time"), Hand->GetVisibleFlag());
+	bool bMovementRan = AMovementPlays(Scene);
 	Scene.Player->NotePutOnAFloor();
 	TestTrue(TEXT("**FULL ON THE NEXT FLOOR**"), Hand->GetVisibleFlag());
+	StaysFullWhileTheThrowStillRuns(*this, Scene, *Hand, TEXT("on the next floor"), bMovementRan);
 	Lands(Scene);
 
 	// 5. AT DEATH.
@@ -226,8 +254,10 @@ bool FCataclysmEmptyHandThrowTest::RunTest(const FString&)
 		return false;
 	}
 	TestFalse(TEXT("empty a fifth time"), Hand->GetVisibleFlag());
+	bMovementRan = AMovementPlays(Scene);
 	Scene.Player->HandleDeath();
 	TestTrue(TEXT("**FULL AT DEATH**"), Hand->GetVisibleFlag());
+	StaysFullWhileTheThrowStillRuns(*this, Scene, *Hand, TEXT("at death"), bMovementRan);
 	return true;
 }
 
@@ -250,8 +280,10 @@ bool FCataclysmEmptyHandChangeTest::RunTest(const FString&)
 		Next.Base = FName(TEXT("Weapon_Greatsword"));
 		Next.DamageTypes = {FName(TEXT("War"))};
 		FCataclysmItem Off, AlsoOff;
+		const bool bMovementRan = AMovementPlays(Scene);
 		Scene.Player->GetEquipment()->EquipInto(Next, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 		TestTrue(TEXT("**FULL WHEN THE WEAPON IS CHANGED**"), Hand->GetVisibleFlag() && !FCataclysmEmptyHand::IsEmpty(*Hand));
+		StaysFullWhileTheThrowStillRuns(*this, Scene, *Hand, TEXT("when the weapon is changed"), bMovementRan);
 	}
 	// SKIRMISH HURLS A THROWING SWORD, drawn with the free hand: the main sword stays where it is.
 	const FStage Scene(TEXT("Sword"));

@@ -16,8 +16,8 @@ class AActor;
  *
  * ONE THAT STATES NO HEIGHT STAYS AS IT WAS: its capsule's height and its capsule's middle. Nothing here has a figure of its own for a creature.
  *
- * THE FLOOR UNDER IT IS STILL THE CAPSULE'S BOTTOM (`AActor::GetActorLocation().Z - GetSimpleCollisionHalfHeight()`): whoever needs the floor asks the
- * capsule, and never this height.
+ * THE FLOOR UNDER IT IS STILL THE CAPSULE'S BOTTOM: whoever needs the floor asks the capsule, and never this height. THE CAPSULE ITSELF, and not
+ * `AActor::GetSimpleCollisionHalfHeight`, which is nought for the dead: a blow that kills is drawn after the death.
  */
 struct CATACLYSM_API FCataclysmSeenBody
 {
@@ -46,10 +46,13 @@ struct CATACLYSM_API FCataclysmSeenBody
 	 * WHERE A BLOW FROM `From` MEETS THE DRAWN BODY: on its skin, on the side the blow comes from, at the height of its middle, or of its flank or its knees
 	 * where nothing of it is at that height. A hound is 2.5 m long, and struck from the side the flash belongs on its flank and not in its chest. Asked
 	 * of the body's own parts (`UCataclysmBodyParts`), as a search is.
-	 * THE MIDDLE for a body that has no parts, for a blow that comes from its own place, and for one that begins inside it.
+	 * THE MIDDLE for a body that has no parts, for a blow that comes from its own place, and for one that begins inside a part at every height asked.
 	 */
 	static FVector SkinToward(const AActor& One, const FVector& From);
 
 	/** A blow from farther off than this is asked from this far: the parts are near the body. */
 	static constexpr double AskedFromAtMostCm = 800.0;
+
+	/** A line that meets the body within this much of its own beginning began inside it, and does not count. */
+	static constexpr float BeginsInsideWithinCm = 1.0f;
 };

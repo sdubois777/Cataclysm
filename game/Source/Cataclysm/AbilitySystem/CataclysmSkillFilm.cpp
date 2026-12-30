@@ -151,7 +151,8 @@ namespace CataclysmSkillFilm
 
 	/**
 	 * A SCENE ASKED FOR ON ANOTHER BODY OR OUT OF A RUN, made from the scene it names when the scene book has none of that name:
-	 * `basic_on_a_hound`, `basic_on_an_imp` and `basic_on_a_floor_boss` are `basic` with one such enemy where its first one stands, and
+	 * `basic_on_a_hound`, `basic_on_an_imp`, `basic_on_a_floor_boss` and `basic_on_a_hound_that_dies` (of the first blow) are `basic` with one such
+	 * enemy where its first one stands, and
 	 * `spinning_axe_running` is `spinning_axe` out of a run in a curve. So a look that lies on a body can be filmed on a low, a small and a large one
 	 * with every weapon (2026-12-30: the flash of a hit hung a metre above a hound).
 	 */
@@ -169,7 +170,12 @@ namespace CataclysmSkillFilm
 			const TCHAR* Ending;
 			UClass* (*Kind)();
 			bool bFloorBoss;
-		} Bodies[] = {{TEXT("_on_a_hound"), Hound, false}, {TEXT("_on_an_imp"), nullptr, false}, {TEXT("_on_a_floor_boss"), Hound, true}};
+			/** What it can lose before it dies, or nought for one that does not. */
+			float Health;
+		} Bodies[] = {{TEXT("_on_a_hound"), Hound, false, 0.0f},
+					  {TEXT("_on_an_imp"), nullptr, false, 0.0f},
+					  {TEXT("_on_a_floor_boss"), Hound, true, 0.0f},
+					  {TEXT("_on_a_hound_that_dies"), Hound, false, 1.0f}};
 		for (const auto& Body : Bodies)
 		{
 			const FTake* const Of = Asked.EndsWith(Body.Ending) ? Named(Asked.LeftChop(FCString::Strlen(Body.Ending))) : nullptr;
@@ -183,6 +189,7 @@ namespace CataclysmSkillFilm
 			Twin.Enemies.SetNum(1);
 			Twin.Enemies[0].Kind = Body.Kind;
 			Twin.Enemies[0].bFloorBoss = Body.bFloorBoss;
+			Twin.Enemies[0].Health = Body.Health;
 			All.Add(MoveTemp(Twin));
 			return;
 		}
