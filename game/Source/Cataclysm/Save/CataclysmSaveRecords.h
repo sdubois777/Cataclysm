@@ -1841,8 +1841,8 @@ public:
 
 	/**
 	 * THE ENCHANTMENTS THE MODE'S CHARACTERS HAVE LEARNED BY DISMANTLING: each a benefit row of
-	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. A set's rows and the
-	 * drawbacks are never learned. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. The drawbacks
+	 * are never learned; a set's rows are since 2026-12-30. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
 	 * `docs/Cataclysm_GDD_v2.md`. Kept beside `LearnedAffixTiers`, per lethality partition; a Solo Self-Found character's
 	 * is in its character record. `UCataclysmGameInstance::LearnedEnchantmentsBy` reads it.
 	 *
@@ -2192,6 +2192,17 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	bool bMarkedByConsumption = false;
+
+	/**
+	 * Whether this record was written since the Consumption Thresholds of 2026-12-30, which are about twice the ones before.
+	 *
+	 * A mark in a record without it may come from a limit that no longer stands, so the load takes that mark off when the
+	 * worn residue is under the tier's limit of today (`FCataclysmSaveApply::CharacterInto`). EVERY SAVE WRITES TRUE, so it
+	 * is done once: afterwards taking gear off and loading again clears nothing, and only killing the double does (the
+	 * owner's rule O1). NO NEW VERSION: false, the default, is what a record written before the field means.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bMarkIsOfTheLimitsOf20261230 = false;
 
 	/**
 	 * The build the character had when it crossed the Consumption Threshold, which its corrupted double wears: the

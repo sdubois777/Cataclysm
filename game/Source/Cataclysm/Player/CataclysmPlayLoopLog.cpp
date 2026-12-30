@@ -148,6 +148,7 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 	// EACH CITY'S LOSSES ADDED UP, IN THE ORDER IT WAS FIRST HIT; and each city fallen once.
 	TArray<int32> HitCities;
 	TMap<int32, TPair<float, float>> Lost;
+	TMap<int32, int32> StacksAdded;
 	TArray<int32> Fallen;
 	int32 Surges = 0;
 	int32 SurgeDungeons = 0;
@@ -166,6 +167,7 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 			TPair<float, float>& Sum = Lost.FindOrAdd(Hit.CityId);
 			Sum.Key += Hit.DefenceLost;
 			Sum.Value += Hit.PopulationLost;
+			StacksAdded.FindOrAdd(Hit.CityId) += Hit.VoidStacksAdded;
 		}
 		for (const int32 CityId : Day.Fallen)
 		{
@@ -186,8 +188,8 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 	for (const int32 CityId : HitCities)
 	{
 		const TPair<float, float>& Sum = Lost.FindChecked(CityId);
-		HitParts.Add(FString::Printf(TEXT("%s lost %.0f defence and %.0f people"), *CityName(Run, CityId), Sum.Key,
-									 Sum.Value));
+		HitParts.Add(UCataclysmEmpireMapLayout::CityLossWords(Run, CityId, CityName(Run, CityId), Sum.Key, Sum.Value,
+															  StacksAdded.FindChecked(CityId)));
 	}
 	TArray<FString> FallenParts;
 	for (const int32 CityId : Fallen)
@@ -625,6 +627,16 @@ FString FCataclysmPlayLoopLog::ForgeDismantleLine(const FString& ItemName, const
 FString FCataclysmPlayLoopLog::ForgeLearnedLine(const FString& ItemName, const FString& Taught)
 {
 	return FString::Printf(TEXT("learned at the forge from %s: %s"), *ItemName, *Taught);
+}
+
+FString FCataclysmPlayLoopLog::AutoLootLine(const FString& What)
+{
+	return FString::Printf(TEXT("Auto-Loot %s"), *What);
+}
+
+FString FCataclysmPlayLoopLog::AutoLootLearnedLine(const FString& ItemName, const FString& Taught)
+{
+	return FString::Printf(TEXT("learned from %s, which Auto-Loot dismantled: %s"), *ItemName, *Taught);
 }
 
 FString FCataclysmPlayLoopLog::ForgeSoulForgeLine(const FString& ItemName, int32 FromLevel, int32 ToLevel)

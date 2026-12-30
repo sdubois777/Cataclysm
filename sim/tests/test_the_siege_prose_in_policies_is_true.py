@@ -199,8 +199,17 @@ PILLAR_TOLERANCE_DAYS = 4
 #: 40 and the prose says so.
 SANCTUARY_TOLERANCE_DAYS = 6
 
+#: The Bulwark's own tolerance, since every surge brings a Quest dungeon
+#: (2026-12-30). 48.97% of its walks are now a Rift's four days, none are 5 to 7
+#: and few are 8 or 9, so the median sits in that hole. Ten disjoint blocks of
+#: 640 (seeds 0 to 6399) gave 10, 4, 8, 8, 9, 10, 9, 9, 10 and 9 against a
+#: 10,000-campaign answer of 9. Five is the largest of those gaps, measured, as
+#: the Pillar's four and the Sanctuary's six are. The seeds this file reads give
+#: 10. This session's judgement, following those two.
+BULWARK_TOLERANCE_DAYS = 5
+
 #: The tolerance each size is held to.
-TOLERANCE_DAYS = {CityTier.OUTPOST: WALK_TOLERANCE_DAYS, CityTier.BULWARK: WALK_TOLERANCE_DAYS,
+TOLERANCE_DAYS = {CityTier.OUTPOST: WALK_TOLERANCE_DAYS, CityTier.BULWARK: BULWARK_TOLERANCE_DAYS,
                   CityTier.SANCTUARY: SANCTUARY_TOLERANCE_DAYS, CityTier.PILLAR: PILLAR_TOLERANCE_DAYS}
 
 
@@ -737,7 +746,7 @@ class TestTheCopiesOfTheMedianWalk:
                  15: "fifteen", 16: "sixteen", 17: "seventeen",
                  18: "eighteen", 19: "nineteen", 20: "twenty",
                  21: "twenty-one", 22: "twenty-two", 23: "twenty-three",
-                 24: "twenty-four", 51: "fifty-one"}
+                 24: "twenty-four", 30: "thirty", 51: "fifty-one"}
         missing = [day for day in slack if day not in words]
         assert not missing, (
             f"the slack is now {slack} days and this check can only spell "

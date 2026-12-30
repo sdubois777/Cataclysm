@@ -169,15 +169,18 @@ def siege_daily_damage(sim, d, city) -> float:
     `_roll_subtype` runs for every `_make_dungeon` but a surge's Quest
     dungeon, and since 2026-10-16 that one takes its Cataclysm's fixed
     sub-type (`TuningConfig.QUEST_SUBTYPE_BY_CATACLYSM`), which for War is the
-    Siege, at most two made a day. Measured on 2026-12-04 over 10,000
-    campaigns (seeds 0 to 9999, 925,528 dungeons, each recorded when it was
+    Siege, at most two made a day. Measured on 2026-12-30 over 10,000
+    campaigns (seeds 0 to 9999, 773,697 dungeons, each recorded when it was
     made) at the settings `siege_urgency` names below, by the method of
     `sim/tests/test_the_siege_prose_in_policies_is_true.py`, with an ordinary
     dungeon leaving after it hits its city (`dungeon_persists_after_resolve`
-    False), the 58,731 Sieges that reached the map were 98% Basic, 0% Quest,
-    2% Fallen City and 0% Cataclysm, about 5.87 a campaign. That is why the
+    False), the 47,689 Sieges that reached the map were 98% Basic, 0% Quest,
+    2% Fallen City and 0% Cataclysm, about 4.77 a campaign. That is why the
     callers below apply this in all three scoring branches instead of only the
     ordinary one.
+    UNTIL 2026-12-30 THIS SAID 58,731 Sieges at the same shares and 5.87 a
+    campaign, over 925,528 dungeons, measured on 2026-12-04 before every surge
+    brought a Quest dungeon.
     UNTIL 2026-12-04 THIS SAID 120,293 Sieges at 95 / 0 / 5 / 0 and 12.03 a
     campaign, over 1,955,187 dungeons, measured on 2026-11-26 after War left
     the built Cataclysms. Issue #3037 made the Cataclysm dungeon a fight in
@@ -366,9 +369,16 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     WHY THE DISTINCTION STILL MATTERS NOW THAT THE MARGIN IS NOT TIGHT. At
     difficulty tier 1 -- one active Cataclysm -- with no empire tree, `triage`,
     and static surges of five dungeons every 120 days, the median walk is 6
-    days to an Outpost, 15 to a Bulwark, 4 to a Sanctuary and 125 to the
+    days to an Outpost, 9 to a Bulwark, 4 to a Sanctuary and 125 to the
     Pillar. Against the 25 / 39 / 55 days a fresh Siege leaves those three
-    sizes, the slack is 19 / 24 / 51 days. Measured again on 2026-12-23, over
+    sizes, the slack is 19 / 30 / 51 days. Measured on 2026-12-30 over 10,000
+    campaigns (seeds 0 to 9999) and 773,697 dungeons, by the method below, with
+    every surge bringing a Quest dungeon (`surge_always_holds_a_quest`). THE
+    BULWARK'S FELL BECAUSE MORE OF ITS DUNGEONS ARE NOW DEMONIC'S FOUR-DAY
+    RIFTS: 48.97% walk in 4 days, none in 5 to 7 and 2.87% in 8 or 9, so its
+    median sits in that hole and is the least certain of the four.
+    UNTIL 2026-12-30 THIS SAID 6 / 15 / 4 / 125 AND A SLACK OF 19 / 24 / 51.
+    Measured again on 2026-12-23, over
     the same 10,000 campaigns and 916,275 dungeons, after issue #3028 made
     Demonic's Rifts Sacrificial dungeons: the four medians are the same. First
     measured on 2026-12-04 over 10,000

@@ -1950,6 +1950,85 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A COW LEVEL'S FLOORS ARE NEVER LOWERED, and floors added still deepen it. The owner, 2026-12-27: "Cow levels aren't
+ * supposed to let you reduce the number of floors". Four seeds that roll one, each made five times from the same draws: as
+ * it is, with a city that takes 500 floors off, under Tactical Entry, under a tree that takes 5 off, and with a city that
+ * adds 5. CONTROL: a dungeon of another sub-type loses floors to each of the first three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCowLevelFloorsTest,
+	"Cataclysm.Surge.ACowLevelsFloorsAreNeverLoweredAndAddedOnesStillDeepenIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSurgeCowLevelFloorsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	UCataclysmEmpireMap* Map = MakeMap();
+	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 3);
+	if (!TestEqual(TEXT("set-up: three Outposts"), Rim.Num(), 3))
+	{
+		return false;
+	}
+	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
+	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
+
+	const auto MadeWith = [&](int32 Seed, int32 CityId, int32 HalveFrom, int32 TreeAdds)
+	{
+		Scheduler->HalveFloorsFrom = HalveFrom;
+		Scheduler->FloorsTheTreeAdds = TreeAdds;
+		FRandomStream Stream(Seed);
+		const FCataclysmDungeon Made = Scheduler->MakeDungeon(0, *Map->Find(CityId), 1, Stream);
+		Scheduler->HalveFloorsFrom = 0;
+		Scheduler->FloorsTheTreeAdds = 0;
+		return Made;
+	};
+
+	int32 CowLevels = 0;
+	int32 Others = 0;
+	for (int32 Seed = 1; Seed <= 5000 && (CowLevels < 4 || Others < 4); ++Seed)
+	{
+		const FCataclysmDungeon Plain = MadeWith(Seed, Rim[0], 0, 0);
+		const bool bCow = Plain.SubType == ECataclysmDungeonSubType::CowLevel;
+		if (Plain.Floors <= 6 || (bCow ? CowLevels : Others) >= 4)
+		{
+			continue;
+		}
+		const FCataclysmDungeon CityTakes = MadeWith(Seed, Rim[1], 0, 0);
+		const FCataclysmDungeon Halved = MadeWith(Seed, Rim[0], 1, 0);
+		const FCataclysmDungeon TreeTakes = MadeWith(Seed, Rim[0], 0, -5);
+		if (!bCow)
+		{
+			++Others;
+			TestEqual(TEXT("CONTROL: another dungeon in the same city has one floor"), CityTakes.Floors, 1);
+			TestEqual(TEXT("CONTROL: and half its floors under Tactical Entry"), Halved.Floors,
+					  FMath::DivideAndRoundUp(Plain.Floors, 2));
+			TestEqual(TEXT("CONTROL: and five fewer from the tree"), TreeTakes.Floors, Plain.Floors - 5);
+			continue;
+		}
+		++CowLevels;
+		for (const FCataclysmDungeon* Lowered : { &CityTakes, &Halved, &TreeTakes })
+		{
+			TestEqual(FString::Printf(TEXT("**seed %d: the Cow Level keeps its %d floors**"), Seed, Plain.Floors),
+					  Lowered->Floors, Plain.Floors);
+			TestEqual(TEXT("none counted as added or taken"), Lowered->UpgradeFloors, 0);
+			TestEqual(TEXT("and its walk"), Lowered->WalkDays, Plain.WalkDays, 0.0001f);
+			TestEqual(TEXT("and its timer"), Lowered->ResolveDays, Plain.ResolveDays, 0.0001f);
+		}
+		const FCataclysmDungeon CityAdds = MadeWith(Seed, Rim[2], 0, 0);
+		TestEqual(TEXT("a city that adds five floors still deepens it"), CityAdds.Floors, Plain.Floors + 5);
+		TestEqual(TEXT("counted as added"), CityAdds.UpgradeFloors, 5);
+		TestEqual(TEXT("and its walk is two days for each of them"), CityAdds.WalkDays,
+				  CityAdds.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f, 0.0001f);
+		const FCataclysmDungeon HalvedAndDeeper = MadeWith(Seed, Rim[2], 1, 0);
+		TestEqual(TEXT("under Tactical Entry too: its own floors and five"), HalvedAndDeeper.Floors, Plain.Floors + 5);
+	}
+	TestEqual(TEXT("set-up: four Cow Levels were made"), CowLevels, 4);
+	TestEqual(TEXT("set-up: and four others"), Others, 4);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeWaveSubTypesTest,
 	"Cataclysm.Surge.AWaveRollsASubTypePerDungeon",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -3041,6 +3120,80 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 }
 
 /**
+ * The Quest dungeon a wave owes is its last one, made without moving a draw. With one Cataclysm still needing Quest
+ * dungeons, a wave whose rolls hold one is the wave it was; one whose rolls hold none differs in its last dungeon only,
+ * and the wave's stream ends where it did. When the last dungeon's own sender needs none, the first that does sends it.
+ * War's is made past the day's two. The owner, 2026-12-27: "make it so at least one comes with every surge".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeOwedQuestTest,
+	"Cataclysm.Surge.AWaveWhoseRollsHoldNoQuestDungeonChangesItsLastOneOnly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSurgeOwedQuestTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	UCataclysmEmpireMap* Map = MakeMap();
+	const auto IsQuest = [](const FCataclysmDungeon& Each) { return Each.Type == ECataclysmDungeonType::Quest; };
+
+	int32 LeftAlone = 0;
+	int32 Changed = 0;
+	for (int32 Seed = 1; Seed <= 200; ++Seed)
+	{
+		const auto Roll = [&](FRandomStream& Stream, ECataclysmType Sender, int32 SiegesToday,
+							  const TArray<ECataclysmType>& Needing)
+		{
+			return Scheduler->RollWave(*Map, 1, 0, Stream, TArray<int32>(), TArray<int32>(), [Sender]() { return Sender; },
+									   false, Seed, SiegesToday, false, Needing);
+		};
+
+		FRandomStream Alone(Seed);
+		FRandomStream Owing(Seed);
+		const TArray<FCataclysmDungeon> Before = Roll(Alone, ECataclysmType::Death, 0, {});
+		const TArray<FCataclysmDungeon> After = Roll(Owing, ECataclysmType::Death, 0, {ECataclysmType::Death});
+		TestEqual(FString::Printf(TEXT("seed %d: the stream ends where it did"), Seed), Owing.GetCurrentSeed(),
+				  Alone.GetCurrentSeed());
+		if (!TestEqual(FString::Printf(TEXT("seed %d: as many dungeons"), Seed), After.Num(), Before.Num()))
+		{
+			return false;
+		}
+		const bool bHadOne = Before.ContainsByPredicate(IsQuest);
+		++(bHadOne ? LeftAlone : Changed);
+		for (int32 Index = 0; Index < Before.Num() - (bHadOne ? 0 : 1); ++Index)
+		{
+			TestTrue(FString::Printf(TEXT("seed %d: dungeon %d is as it was"), Seed, Index),
+					 After[Index].CityId == Before[Index].CityId && After[Index].Type == Before[Index].Type
+						 && After[Index].SubType == Before[Index].SubType && After[Index].Floors == Before[Index].Floors
+						 && After[Index].ResolveDays == Before[Index].ResolveDays);
+		}
+		if (!bHadOne)
+		{
+			TestTrue(FString::Printf(TEXT("seed %d: the last is Death's Quest dungeon, on the city it was drawn"), Seed),
+					 IsQuest(After.Last()) && After.Last().Cataclysm == ECataclysmType::Death
+						 && After.Last().SubType == ECataclysmDungeonSubType::Horde
+						 && After.Last().CityId == Before.Last().CityId);
+		}
+
+		// THE SENDER NEEDS NONE: every wave's last is the first of those that do, a Siege as War's are.
+		FRandomStream Another(Seed);
+		const FCataclysmDungeon Sent = Roll(Another, ECataclysmType::Death, 0,
+											{ECataclysmType::War, ECataclysmType::Void}).Last();
+		TestTrue(FString::Printf(TEXT("seed %d: one that needs it sends it"), Seed),
+				 IsQuest(Sent) && Sent.Cataclysm == ECataclysmType::War && Sent.SubType == ECataclysmDungeonSubType::Siege);
+
+		// THE DAY HAS ITS TWO WAR QUEST SIEGES: this wave still brings one, and no more.
+		FRandomStream Capped(Seed);
+		TestEqual(FString::Printf(TEXT("seed %d: one of War's past the day's two"), Seed),
+				  Roll(Capped, ECataclysmType::War, UCataclysmSurgeScheduler::QuestSiegesPerDay, {ECataclysmType::War})
+					  .FilterByPredicate(IsQuest).Num(), 1);
+	}
+	AddInfo(FString::Printf(TEXT("200 waves: %d held one already, %d had their last changed"), LeftAlone, Changed));
+	TestTrue(TEXT("CONTROL: both kinds of wave were rolled"), LeftAlone > 0 && Changed > 0);
+	return true;
+}
+
+/**
  * A CAMPAIGN ACTUALLY PUTS QUEST DUNGEONS ON THE MAP.
  *
  * WHY THIS IS SEPARATE FROM THE TWO ABOVE. One of them calls `RollKind` and the
@@ -3068,6 +3221,15 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	int32 Rolled = 0;
 	int32 Days = 0;
 	int32 CampaignsWithOne = 0;
+
+	// HOW MANY QUEST DUNGEONS THE WAVES SHOULD HAVE LANDED: a wave of n rolls `QuestChance` n times and brings one when
+	// every roll misses, the owner's rule of 2026-12-27.
+	float QuestsExpected = 0.0f;
+	const auto ExpectedIn = [](float WaveSize)
+	{
+		constexpr float Chance = UCataclysmSurgeScheduler::QuestChance;
+		return WaveSize * Chance + FMath::Pow(1.0f - Chance, WaveSize);
+	};
 
 	// WHERE EACH DUNGEON CAME FROM, so a run shows what moves the share rather than
 	// leaving that to a reading of the code. Issue #3018: a fall's wave of 4 rather
@@ -3219,6 +3381,13 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 			++Advanced;
 			RecordWhatIsNew(*Run);
 
+			// A DAY WITH SEVERAL WAVES IS READ AS THAT MANY OF ONE SIZE: the report gives their dungeons as one count.
+			if (DayReport.Surges > 0)
+			{
+				QuestsExpected += DayReport.Surges
+					* ExpectedIn(static_cast<float>(DayReport.SurgeDungeons) / DayReport.Surges);
+			}
+
 			// WHAT ARRIVED TODAY AND IS ALREADY GONE was never on the board the test
 			// reads, so its kind cannot be read; it is counted here instead.
 			for (const int32 Id : DayReport.Spawned)
@@ -3300,16 +3469,16 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 	// THE ONE THING THIS EXISTS TO PROVE.
 	TestTrue(TEXT("a campaign actually lands Quest dungeons"), Quests > 0);
 
-	// AND AT ROUGHLY THE RATE THE CONSTANT SAYS, so that a wave that landed one
-	// Quest dungeon by accident would not pass. The band is wide because a
-	// campaign's dungeon count is not fixed; the point is the order of
-	// magnitude, and the exact share is measured by
+	// AND AT ROUGHLY THE RATE THE CONSTANT AND THE ONE EVERY WAVE OWES GIVE, so
+	// that a wave that landed one Quest dungeon by accident would not pass. The
+	// band is wide because a campaign's dungeon count is not fixed; the point is
+	// the order of magnitude, and the exact share is measured by
 	// `Cataclysm.Surge.ARolledKindIsBasicOrQuestAtTheStatedChance` above.
-	const float Wanted = UCataclysmSurgeScheduler::QuestChance;
+	const float Wanted = QuestsExpected / Rolled;
 	const float Seen = static_cast<float>(Quests) / Rolled;
 
 	TestTrue(FString::Printf(
-		TEXT("%.1f%% of dungeons landed were Quest, against the stated %.1f%%"),
+		TEXT("%.1f%% of dungeons landed were Quest, against the expected %.1f%%"),
 		100.0f * Seen, 100.0f * Wanted),
 		Seen > Wanted * 0.5f && Seen < Wanted * 1.5f);
 

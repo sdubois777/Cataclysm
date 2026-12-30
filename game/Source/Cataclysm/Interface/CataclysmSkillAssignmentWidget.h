@@ -197,16 +197,18 @@ public:
 	const FString& BasicAttackWeaponShown() const { return ShownBasicFrom; }
 
 	/**
-	 * A skill's tool tip, four lines and no numbers (ruled Q7): its name; the slot it was made for, and the key it sits
-	 * on when that is another; its weapon type and damage type; its description.
+	 * A skill's tool tip, five lines and no numbers (ruled Q7): its name; the slot it was made for, and the key it sits
+	 * on when that is another; its weapon type and damage type; its description; its tags in words, last
+	 * (`FCataclysmTagWords`, the owner's request of 2026-12-27), left out for a skill with none.
 	 *
 	 * @param OnKey  the key the skill sits on now, or None
 	 */
 	static FString ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey);
 
 	/**
-	 * The same, with what a press costs `Holder` as a line above the description, when it has an ability system: five
-	 * lines. Issue #2804, ruled by the coordinating session on 2026-11-21, replacing Q7's "no numbers" -- whose reason was
+	 * The same, with what a press costs `Holder` as a line above the description, when it has an ability system: six
+	 * lines, the tags as `Holder`'s worn gear changes them, and a seventh under the cost for a skill that lays an ailment.
+	 * Issue #2804, ruled by the coordinating session on 2026-11-21, replacing Q7's "no numbers" -- whose reason was
 	 * a second copy of the slot's fallback, which `CostLineFor` below does not make.
 	 */
 	static FString ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey,
@@ -220,6 +222,12 @@ public:
 	 * (`UCataclysmSkillTemplate::PreviewSkillLevel`). Issue #2804.
 	 */
 	static FString CostLineFor(const FCataclysmWeaponSkill& Skill, const ACataclysmPlayerState* Holder);
+
+	/**
+	 * The ailments `Skill` lays by its own sentence, at the chance and strength `Holder` lays them at now, in the skill
+	 * bar's words (`UCataclysmSkillBar::AilmentLineFor`), or empty for none and for no holder. 2026-12-30.
+	 */
+	static FString AilmentLineFor(const FCataclysmWeaponSkill& Skill, const ACataclysmPlayerState* Holder);
 
 	/**
 	 * The line under a key whose choice is kept while its weapon is off (ruled Q4): "Kept: Pyroclasm (Greataxe, a

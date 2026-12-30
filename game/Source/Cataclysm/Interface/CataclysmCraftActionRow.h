@@ -74,4 +74,11 @@ private:
 
 	/** A row of the add-an-affix list that cannot be chosen: drawn greyed, with its note and no reason line. */
 	bool bGreyed = false;
+
+	/** A row of the Enchanter's list: see `FCataclysmCraftRow::bAcrossTheColumns`. */
+	bool bAcrossTheColumns = false;
+
+	/** Gives the cost columns' room to the words, and leaves the note as wide as it is. For good: a row is made new each
+	 *  time the list is drawn. */
+	void GiveTheColumnsRoomToTheWords();
 };

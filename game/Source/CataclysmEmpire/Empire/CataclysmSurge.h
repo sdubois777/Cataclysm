@@ -1296,6 +1296,8 @@ public:
 	 * to 2 a wave. So they player isn't just stuck there forever waiting for the next surge to progress." So at most
 	 * this many are MADE ON ONE DAY, by waves and by falls together (the coordinating session, 2026-11-25, W2, since a
 	 * fall to War makes one too and a fall is not a wave); a further Quest roll for War that day makes a Basic dungeon.
+	 * THE ONE QUEST DUNGEON EVERY WAVE OWES (`RollWave`'s `StillNeedingQuests`, 2026-12-27) IS MADE PAST THIS NUMBER: a
+	 * wave of War's on a day that already has two brings one, and no more.
 	 * The model's `TuningConfig.quest_sieges_per_day_max`. Issue #51 slice B4.
 	 */
 	static constexpr int32 QuestSiegesPerDay = 2;
@@ -1624,6 +1626,9 @@ public:
 	 * for every balance figure this project holds, and keeping the two in step
 	 * is what this whole class is for. It is a PORT and not a choice; nothing
 	 * here picked it, and `test_surge_port.py` fails if the two drift.
+	 *
+	 * ONE DUNGEON'S CHANCE, AND NOT A WAVE'S. Every wave holds at least one Quest dungeon that still counts, whatever
+	 * this rolled, since 2026-12-30: see `RollWave`'s `StillNeedingQuests`.
 	 */
 	static constexpr float QuestChance = 0.12f;
 
@@ -2420,8 +2425,15 @@ public:
 	 *                       roll is made Basic. 0 by default. Issue #51 slice B4.
 	 * @param bFromCityFall  true for a surge a city's fall fired: the wave is
 	 *                       `DungeonsInNextSurge(bFromEmptyBoard, true)`, which
-	 *                       starts from `DungeonsOnCityFall`. Last, so every
-	 *                       other caller keeps its call. Issue #3018.
+	 *                       starts from `DungeonsOnCityFall`. Issue #3018.
+	 * @param StillNeedingQuests the Cataclysms whose Quest dungeons still count,
+	 *                       the furthest behind first. When it is not empty the
+	 *                       wave holds at least one Quest dungeon one of them
+	 *                       sent: the last dungeon becomes it when the rolls gave
+	 *                       none, past `QuestSiegesPerDay` too. Empty, the
+	 *                       default, leaves the rolls alone. The owner,
+	 *                       2026-12-27. Last, so every other caller keeps its
+	 *                       call.
 	 */
 	TArray<FCataclysmDungeon> RollWave(
 		const UCataclysmEmpireMap& Map, int32 Day, int32 FirstDungeonId,
@@ -2431,5 +2443,6 @@ public:
 		const TFunction<ECataclysmType()>& DrawCataclysm =
 			TFunction<ECataclysmType()>(),
 		bool bFromEmptyBoard = false, int32 RiftSeed = 0,
-		int32 QuestSiegesAlreadyToday = 0, bool bFromCityFall = false) const;
+		int32 QuestSiegesAlreadyToday = 0, bool bFromCityFall = false,
+		const TArray<ECataclysmType>& StillNeedingQuests = TArray<ECataclysmType>()) const;
 };

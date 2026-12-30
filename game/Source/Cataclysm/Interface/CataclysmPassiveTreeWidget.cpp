@@ -434,6 +434,7 @@ void UCataclysmPassiveTreeWidget::NativeConstruct()
 		TitleLabel->SetText(Title);
 	}
 
+	UCataclysmChoiceButton::GivePlainFace(RespecButton);
 	if (RespecButton)
 	{
 		RespecButton->OnClicked.AddUniqueDynamic(this, &UCataclysmPassiveTreeWidget::HandleRespecClicked);
@@ -621,6 +622,7 @@ void UCataclysmPassiveTreeWidget::FillPanel(UPanelWidget* Panel,
 				continue;
 			}
 
+			Button->SetPlainFace();
 			Button->SetChoice(Value, FText::FromName(Value), false, true);
 
 			// TWO CALLS RATHER THAN ONE WITH A CHOSEN FUNCTION. `AddDynamic` is

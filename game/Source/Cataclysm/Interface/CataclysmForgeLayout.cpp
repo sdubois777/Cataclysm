@@ -14,6 +14,8 @@
 #include "Interface/CataclysmItemTooltip.h"
 // The Learned tab's column widths, the owner's of 2026-12-18.
 #include "Interface/CataclysmCraftingLook.h"
+// What a tag is called, for the Enchanter's search.
+#include "Interface/CataclysmTagWords.h"
 // The inset every scrolling list takes from its bar, 2026-12-18.
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/OverlaySlot.h"
@@ -1382,65 +1384,258 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 	return Out;
 }
 
-FName UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
-{
-	return FName(TEXT("ChosenEnchantmentPrevious"));
-}
-
-FName UCataclysmForgeLayout::ChosenEnchantmentNextButtonName()
-{
-	return FName(TEXT("ChosenEnchantmentNext"));
-}
-
 FName UCataclysmForgeLayout::ChosenEnchantmentButtonName()
 {
 	return FName(TEXT("ImprintChosen"));
 }
 
 TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
-	const FCataclysmItem& Item, const TArray<FName>& Offered, int32 Chosen, const UDataTable* PositiveTable)
+	const FCataclysmItem& Item, const TArray<FName>& Offered, FName Picked, const UDataTable* PositiveTable)
 {
 	TArray<FCataclysmForgeEnchantmentAction> Out;
 	// ONLY WHERE THE RANDOM IMPRINT IS OFFERED AND SOMETHING LEARNED FITS, as `UCataclysmForge::ChosenEnchantmentOf`
 	// refuses the rest.
-	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item) || !Offered.IsValidIndex(Chosen))
+	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item) || Offered.IsEmpty())
 	{
 		return Out;
 	}
-	const auto Add = [&Out](FName ButtonName, const FString& Label)
+	FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
+	Imprint.ButtonName = ChosenEnchantmentButtonName();
+	Imprint.bImprint = true;
+	Imprint.bChosen = true;
+	Imprint.Label = TEXT("Imprint an enchantment you have learned...");
+	if (Offered.Contains(Picked))
 	{
-		FCataclysmForgeEnchantmentAction& Action = Out.AddDefaulted_GetRef();
-		Action.ButtonName = ButtonName;
-		Action.Label = Label;
-		return &Action;
-	};
-	Add(ChosenEnchantmentPreviousButtonName(), TEXT("Previous enchantment"));
-	Add(ChosenEnchantmentNextButtonName(), TEXT("Next enchantment"));
-	const FString Text = UCataclysmForge::EnchantmentTextOf(Offered[Chosen], PositiveTable);
-	FCataclysmForgeEnchantmentAction* Imprint =
-		Add(ChosenEnchantmentButtonName(), FString::Printf(TEXT("Imprint %s"), *Text));
-	Imprint->bImprint = true;
-	Imprint->bChosen = true;
-	Imprint->Positive = Offered[Chosen];
-	Imprint->Named = Text;
+		Imprint.Positive = Picked;
+		Imprint.Named = UCataclysmForge::EnchantmentTextOf(Picked, PositiveTable);
+		Imprint.Label = TEXT("Imprint ") + Imprint.Named;
+	}
 	return Out;
 }
 
-FString UCataclysmForgeLayout::ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered,
-														  int32 Chosen, const UDataTable* PositiveTable)
+FString UCataclysmForgeLayout::ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered)
 {
 	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item))
 	{
 		return FString();
 	}
-	if (!Offered.IsValidIndex(Chosen))
+	if (Offered.IsEmpty())
 	{
-		// SAID, so a player who has learned nothing is not left to find out why no chooser is offered (#2919).
+		// SAID, so a player who has learned nothing is not left to find out why no list is offered (#2919).
 		return TEXT("No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it.");
 	}
-	return FString::Printf(TEXT("Enchantment to imprint: %s, %d of %d"),
-						   *UCataclysmForge::EnchantmentTextOf(Offered[Chosen], PositiveTable), Chosen + 1,
-						   Offered.Num());
+	return Offered.Num() == 1
+		? FString(TEXT("You have learned 1 enchantment that fits that piece."))
+		: FString::Printf(TEXT("You have learned %d enchantments that fit that piece."), Offered.Num());
+}
+
+FString UCataclysmForgeLayout::ChosenEnchantmentPreview(FName Picked, const UDataTable* PositiveTable,
+														const UDataTable* NegativeTable)
+{
+	FString Text = UCataclysmForge::EnchantmentTextOf(Picked, PositiveTable);
+	Text.RemoveFromEnd(TEXT("."));
+	const FName SetsOwn = UCataclysmDropRoll::SetDrawbackFor(Picked, PositiveTable, NegativeTable);
+	return FString::Printf(TEXT("Imprint: %s. Drawback: %s"), *Text,
+						   SetsOwn.IsNone() ? TEXT("drawn at random")
+											: *UCataclysmForge::EnchantmentTextOf(SetsOwn, NegativeTable));
+}
+
+/** The Enchanter's list's button names and words. A NAMED NAMESPACE, for the unity build. */
+namespace CataclysmEnchantmentList
+{
+	const TCHAR* const ChoicePrefix = TEXT("ImprintPick_");
+	const TCHAR* const FilterPrefix = TEXT("ImprintFilter_");
+
+	constexpr ECataclysmEnchantmentFilter EveryFilter[] = {
+		ECataclysmEnchantmentFilter::All, ECataclysmEnchantmentFilter::General, ECataclysmEnchantmentFilter::Skill,
+		ECataclysmEnchantmentFilter::Aura, ECataclysmEnchantmentFilter::Set};
+
+	/**
+	 * What a row's tags add to the search beside their words: "Stat.Defense.Block" gives "defense block". A gear slot and a
+	 * weapon add nothing: "weapon" would find every skill's enchantment, and the note names a skill's weapon.
+	 */
+	FString TagSearchWords(const FString& Tags)
+	{
+		TArray<FString> Each;
+		Tags.ParseIntoArray(Each, TEXT(","), /*InCullEmpty=*/true);
+		FString Out;
+		for (FString& Tag : Each)
+		{
+			Tag.TrimStartAndEndInline();
+			FString Family;
+			FString Rest;
+			if (Tag.StartsWith(TEXT("Item.")) || !Tag.Split(TEXT("."), &Family, &Rest))
+			{
+				continue;
+			}
+			Out += TEXT(" ") + Rest.Replace(TEXT("."), TEXT(" "));
+		}
+		return Out;
+	}
+}
+
+TArray<FCataclysmEnchantmentChoice> UCataclysmForgeLayout::EnchantmentChoicesFor(const TArray<FName>& Offered,
+																				 const UDataTable* PositiveTable)
+{
+	TArray<FCataclysmEnchantmentChoice> Out;
+	for (const FName Positive : Offered)
+	{
+		const FCataclysmEnchantmentRow* Row = PositiveTable != nullptr
+			? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Positive, TEXT("UCataclysmForgeLayout::EnchantmentChoicesFor"),
+															   /*bWarnIfMissing=*/false)
+			: nullptr;
+		if (Row == nullptr)
+		{
+			continue;
+		}
+		FCataclysmEnchantmentChoice& Choice = Out.AddDefaulted_GetRef();
+		Choice.Positive = Positive;
+		Choice.Text = Row->Effect;
+		FString WeaponTag;
+		FString DamageType;
+		const ECataclysmEnchantmentScope Scope = UCataclysmDropRoll::EnchantmentScopeOf(*Row, WeaponTag, DamageType);
+		if (UCataclysmDropRoll::EnchantmentSetId(*Row) > 0)
+		{
+			Choice.Kind = ECataclysmEnchantmentFilter::Set;
+			Choice.Note = TEXT("Set");
+		}
+		else if (Scope == ECataclysmEnchantmentScope::Skill)
+		{
+			Choice.Kind = ECataclysmEnchantmentFilter::Skill;
+			Choice.Note = DamageType + TEXT(" ")
+				+ WeaponTag.Replace(TEXT("Item.Weapon."), TEXT("")).Replace(TEXT("2H"), TEXT("2H "));
+		}
+		else if (Scope == ECataclysmEnchantmentScope::Aura)
+		{
+			Choice.Kind = ECataclysmEnchantmentFilter::Aura;
+			Choice.Note = DamageType + TEXT(" aura");
+		}
+		Choice.SearchWords = (Choice.Text + TEXT(" ") + Choice.Note + TEXT(" ")
+							  + FString::Join(FCataclysmTagWords::WordsFor(Row->Tags), TEXT(" "))
+							  + CataclysmEnchantmentList::TagSearchWords(Row->Tags))
+								 .ToLower();
+	}
+	Out.StableSort([](const FCataclysmEnchantmentChoice& A, const FCataclysmEnchantmentChoice& B)
+				   { return A.Text.Compare(B.Text, ESearchCase::IgnoreCase) < 0; });
+	return Out;
+}
+
+TArray<FCataclysmEnchantmentChoice> UCataclysmForgeLayout::EnchantmentChoicesMatching(
+	const TArray<FCataclysmEnchantmentChoice>& Choices, ECataclysmEnchantmentFilter Filter, const FString& Search)
+{
+	TArray<FString> Words;
+	Search.ToLower().ParseIntoArrayWS(Words);
+	return Choices.FilterByPredicate(
+		[Filter, &Words](const FCataclysmEnchantmentChoice& Each)
+		{
+			return (Filter == ECataclysmEnchantmentFilter::All || Each.Kind == Filter)
+				&& !Words.ContainsByPredicate([&Each](const FString& Word)
+											  { return !Each.SearchWords.Contains(Word, ESearchCase::CaseSensitive); });
+		});
+}
+
+TArray<ECataclysmEnchantmentFilter> UCataclysmForgeLayout::EnchantmentFiltersFor(
+	const TArray<FCataclysmEnchantmentChoice>& Choices)
+{
+	TArray<ECataclysmEnchantmentFilter> Out;
+	for (const ECataclysmEnchantmentFilter Each : CataclysmEnchantmentList::EveryFilter)
+	{
+		if (Each == ECataclysmEnchantmentFilter::All
+			|| Choices.ContainsByPredicate([Each](const FCataclysmEnchantmentChoice& Choice) { return Choice.Kind == Each; }))
+		{
+			Out.Add(Each);
+		}
+	}
+	// ALL AND ONE KIND SHOW THE SAME ROWS, so there is nothing to filter.
+	if (Out.Num() <= 2)
+	{
+		Out.Reset();
+	}
+	return Out;
+}
+
+FString UCataclysmForgeLayout::EnchantmentFilterName(ECataclysmEnchantmentFilter Filter)
+{
+	switch (Filter)
+	{
+	case ECataclysmEnchantmentFilter::General:
+		return TEXT("General");
+	case ECataclysmEnchantmentFilter::Skill:
+		return TEXT("One skill");
+	case ECataclysmEnchantmentFilter::Aura:
+		return TEXT("Auras");
+	case ECataclysmEnchantmentFilter::Set:
+		return TEXT("Sets");
+	case ECataclysmEnchantmentFilter::All:
+	default:
+		return TEXT("All");
+	}
+}
+
+FName UCataclysmForgeLayout::EnchantmentFilterButtonNameFor(ECataclysmEnchantmentFilter Filter)
+{
+	return FName(CataclysmEnchantmentList::FilterPrefix + EnchantmentFilterName(Filter).Replace(TEXT(" "), TEXT("")));
+}
+
+bool UCataclysmForgeLayout::EnchantmentFilterForButton(FName ButtonName, ECataclysmEnchantmentFilter& OutFilter)
+{
+	for (const ECataclysmEnchantmentFilter Each : CataclysmEnchantmentList::EveryFilter)
+	{
+		if (ButtonName == EnchantmentFilterButtonNameFor(Each))
+		{
+			OutFilter = Each;
+			return true;
+		}
+	}
+	return false;
+}
+
+FString UCataclysmForgeLayout::EnchantmentListTitle(const FString& CardName)
+{
+	return TEXT("Imprint on ") + CardName;
+}
+
+FString UCataclysmForgeLayout::EnchantmentListNote(int32 Matching, int32 Of)
+{
+	return Matching == Of ? FString::Printf(TEXT("%d learned enchantments fit"), Of)
+						  : FString::Printf(TEXT("%d of %d learned enchantments"), Matching, Of);
+}
+
+FString UCataclysmForgeLayout::EnchantmentSearchHint()
+{
+	return TEXT("Search: block, bleed, Demonic Sword");
+}
+
+FString UCataclysmForgeLayout::EnchantmentListNothingText()
+{
+	return TEXT("Nothing you have learned matches. Type fewer words, or choose All.");
+}
+
+FName UCataclysmForgeLayout::EnchantmentChoiceButtonNameFor(FName Positive)
+{
+	return FName(CataclysmEnchantmentList::ChoicePrefix + Positive.ToString());
+}
+
+bool UCataclysmForgeLayout::EnchantmentChoiceForButton(FName ButtonName, FName& OutPositive)
+{
+	const FString Name = ButtonName.ToString();
+	const FString Prefix = CataclysmEnchantmentList::ChoicePrefix;
+	if (!Name.StartsWith(Prefix, ESearchCase::CaseSensitive) || Name.Len() == Prefix.Len())
+	{
+		return false;
+	}
+	OutPositive = FName(Name.RightChop(Prefix.Len()));
+	return true;
+}
+
+FName UCataclysmForgeLayout::EnchantmentShowMoreButtonName()
+{
+	return FName(TEXT("ImprintShowMore"));
+}
+
+FString UCataclysmForgeLayout::EnchantmentShowMoreText(int32 Left)
+{
+	return FString::Printf(TEXT("Show more (%d left)"), Left);
 }
 
 bool UCataclysmForgeLayout::EnchantmentActionForButton(FName ButtonName,
@@ -1894,13 +2089,13 @@ FString UCataclysmForgeLayout::DismantleTeachesWords(int32 KnownTier, int32 Taug
 								  : FString::Printf(TEXT("known tier %d"), KnownTier);
 }
 
-FString UCataclysmForgeLayout::DismantleEnchantmentWords(bool bLearnable, bool bKnown, bool bWaitsForItsLook)
+FString UCataclysmForgeLayout::DismantleEnchantmentWords(bool bKnown, bool bWaitsForItsLook)
 {
 	if (bWaitsForItsLook)
 	{
 		return FString(TEXT("not in the game yet"));
 	}
-	return !bLearnable ? FString(TEXT("a set's: never learned")) : bKnown ? FString(TEXT("known")) : FString(TEXT("new"));
+	return bKnown ? FString(TEXT("known")) : FString(TEXT("new"));
 }
 
 TArray<FCataclysmCraftLine> UCataclysmForgeLayout::DismantleLinesFor(const FCataclysmItem& Item, const FString& CardName,
@@ -1954,8 +2149,7 @@ TArray<FCataclysmCraftLine> UCataclysmForgeLayout::DismantleLinesFor(const FCata
 															   /*bWarnIfRowMissing=*/false)
 			: nullptr;
 		Lines.Add(Line(TEXT("Enchantment ") + Benefit,
-					   DismantleEnchantmentWords(UCataclysmForge::IsLearnableEnchantment(Pair.Positive, PositiveTable),
-												 LearnedEnchantments.Contains(Pair.Positive),
+					   DismantleEnchantmentWords(LearnedEnchantments.Contains(Pair.Positive),
 												 Row != nullptr && Row->WaitsForItsLook)));
 	}
 	if (Lines.Num() == Before)

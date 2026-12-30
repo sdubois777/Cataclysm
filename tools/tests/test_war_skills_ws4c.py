@@ -302,7 +302,7 @@ def test_the_gore_hangs_on_the_killing_blow_inside_mark_dead_and_passes_over_a_t
                    "Blow.bAreaSkillShareOnAnAlly"):
         assert clause in gate, clause
     assert "Caught.Remove(Dying);" in body, "the dying creature is excluded by name"
-    assert body.index("Caught.Remove(Dying);") < body.index("UCataclysmAilments::Apply(Caster, Near, *Kind, Magnitude, Skill)")
+    assert body.index("Caught.Remove(Dying);") < body.index("UCataclysmAilments::LayStated(Caster, Near, *Kind, Stated)")
 
 
 def test_a_left_trap_carries_its_own_life_striking_and_ailment():

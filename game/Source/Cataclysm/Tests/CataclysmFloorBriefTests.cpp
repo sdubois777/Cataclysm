@@ -671,6 +671,39 @@ bool FCataclysmFloorBriefEliteTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A DUNGEON OF THE EMPIRE CUT TO ONE FLOOR HAS ITS FINAL BOSS ON THAT FLOOR, whatever its sub-type, a Horde's one wave
+ * included. The owner, 2026-12-27: "If you reduce the number of floors in a dungeon to 1, they stop spawning bosses. Even
+ * the abomination quests." CONTROLS: the dark floor under it has none, and a floor opened without a dungeon of the empire
+ * counts as one floor too and has none, because its stairs go down for ever.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefOneFloorBossTest,
+	"Cataclysm.FloorBrief.ADungeonOfTheEmpireCutToOneFloorHasItsFinalBossThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorBriefOneFloorBossTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorBriefTest;
+
+	for (const ECataclysmDungeonSubType SubType : EverySubType())
+	{
+		const FString Name = UEnum::GetValueAsString(SubType);
+		FCataclysmDungeonIdentity OneFloor = Dungeon(SubType, /*DungeonSeed=*/7, /*TotalFloors=*/1);
+		if (SubType != ECataclysmDungeonSubType::Elite)
+		{
+			TestFalse(FString::Printf(TEXT("CONTROL: %s, one floor opened without the empire has no boss"), *Name),
+					  FCataclysmDungeonFloorRules::BriefFor(OneFloor, 1).bBossAtTheExit);
+		}
+		OneFloor.bOfTheEmpire = true;
+		TestTrue(FString::Printf(TEXT("**%s, a dungeon of the empire with one floor has its boss there**"), *Name),
+				 FCataclysmDungeonFloorRules::BriefFor(OneFloor, 1).bBossAtTheExit);
+		OneFloor.bTheDarkFloor = true;
+		TestFalse(FString::Printf(TEXT("CONTROL: %s, and none on the dark floor"), *Name),
+				  FCataclysmDungeonFloorRules::BriefFor(OneFloor, 1).bBossAtTheExit);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefBossStandsTest,
 	"Cataclysm.FloorBrief.TheBossStandsOnTheWayDownAndIsNotOneOfTheCrowd",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -2890,9 +2923,9 @@ bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
 								 "modifier"),
 							Floors, SubTypes.Num()));
 
-	// THE CONTROLS: the same dungeons without the flag are what they were. A one-floor dungeon has no boss, a Horde
+	// THE CONTROLS: the same dungeons without the flag are what they were. One floor opened without the empire has no boss, a Horde
 	// dungeon's second floor is a wave kept in the same arena, and a dungeon's floor carries its own four modifiers.
-	TestFalse(TEXT("control: a one-floor dungeon that is not a Cataclysm dungeon has no boss"),
+	TestFalse(TEXT("control: one floor that is no Cataclysm dungeon and not of the empire has no boss"),
 			  FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::None, 7, 1), 1).bBossAtTheExit);
 	const FCataclysmFloorBrief HordeWave =
 		FCataclysmDungeonFloorRules::BriefFor(Dungeon(ECataclysmDungeonSubType::Horde), 2);

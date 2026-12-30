@@ -22,6 +22,31 @@ struct FCataclysmBurningShape
 
 	/** How far inside the edge this point is, seen from above; below nought it is outside. */
 	CATACLYSM_API float InsideCm(const FVector& Point) const;
+
+	bool IsWedge() const { return WedgeDegrees > 0.0f; }
+	/** From end to end, level. Nought for a circle and a wedge. */
+	FVector Along() const { return IsWedge() ? FVector::ZeroVector : (Far - Near) * FVector(1.0, 1.0, 0.0); }
+	bool IsLane() const { return Along().SizeSquared() > 1.0; }
+	bool IsRound() const { return !IsWedge() && !IsLane(); }
+	/** A wedge's is its point. */
+	FVector Middle() const { return Near + Along() * 0.5; }
+	/** Which way its length lies. */
+	FVector Way() const { return IsLane() ? Along() : Facing; }
+	/** Half as long and half as wide as it is. */
+	FVector2D HalfSize() const { return FVector2D(Along().Size() * 0.5 + RadiusCm, RadiusCm); }
+	/** From its middle to its farthest places, along the world's two axes. */
+	FVector Reach() const { return Along().GetAbs() * 0.5 + FVector(RadiusCm); }
+	double CoveredCm2() const
+	{
+		return IsLane() ? (Along().Size() * 2.0 + UE_DOUBLE_PI * RadiusCm) * RadiusCm
+						: UE_DOUBLE_PI * FMath::Square(double(RadiusCm)) * (IsWedge() ? FMath::Min(1.0, WedgeDegrees / 360.0) : 1.0);
+	}
+	/** THE HEIGHT OF THE FLOOR EVERY TWO METERS along it, so that a line across a step lies on both sides of it. */
+	CATACLYSM_API TArray<double> HeightsOf(const UWorld* World) const;
+	/** The floor's height at a place, of those. */
+	CATACLYSM_API double HeightAt(TConstArrayView<double> Heights, const FVector& Point) const;
+	/** Where along it a place lies, from 0 to 1; from a circle's middle or a wedge's point to the edge. */
+	CATACLYSM_API double ShareAlong(const FVector& Point) const;
 };
 
 /**

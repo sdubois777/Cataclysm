@@ -619,6 +619,20 @@ bool FCataclysmBasicAttackChoiceScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("the Crossbow's button says it is in use"), CrossbowAfter,
 			  FString(TEXT("Crossbow: Basic Attack, in use")));
 	TestEqual(TEXT("CONTROL: and the Dagger's no longer does"), DaggerAfter, FString(TEXT("Dagger: Basic Attack")));
+
+	// ITS TOOL TIP IS THE HOLDER'S, as every other skill's on the screen, so its tags are those worn items make of it. 2026-12-30.
+	const FCataclysmSkillScreenColumn* Now = ColumnFor(Screen->Columns(), ECataclysmAbilitySlot::BasicAttack);
+	const FCataclysmWeaponSkill* Bolt = Now ? Now->Skills.FindByPredicate(
+		[](const FCataclysmWeaponSkill& Skill) { return FName(*Skill.WeaponType) == Crossbow; }) : nullptr;
+	if (TestNotNull(TEXT("set-up: the Crossbow's basic attack"), Bolt))
+	{
+		const FString Tip = CrossbowButton->GetToolTipText().ToString();
+		AddInfo(FString::Printf(TEXT("BASIC TOOL TIP: %s"), *Tip.Replace(TEXT("\n"), TEXT(" | "))));
+		TestEqual(TEXT("**the tool tip is the one for its holder**"), Tip,
+				  UCataclysmSkillAssignmentWidget::ToolTipFor(*Bolt, ECataclysmAbilitySlot::None, Carrier.State));
+		TestNotEqual(TEXT("CONTROL: which says more than the one for nobody"), Tip,
+					 UCataclysmSkillAssignmentWidget::ToolTipFor(*Bolt, ECataclysmAbilitySlot::None));
+	}
 	return true;
 }
 

@@ -3,6 +3,7 @@
 #include "Character/CataclysmVoidNexusCharacter.h"
 
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -708,6 +709,7 @@ void ACataclysmVoidNexusCharacter::LayTheWedges(const FVector& AimedAt)
 				this, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees, Fight::EraseBurnSeconds, PerSecond))
 		{
 			Wedge->OneCastsSweeps = WedgesBurn;
+			Wedge->LieAs(ECataclysmFloorKind::Flesh);
 			Wedges.Add(Wedge);
 		}
 	}

@@ -266,9 +266,8 @@ CRITICAL_RESIDUE = 100.0
 #: WHY 100 IS NOT THE CEILING, though it is where crafting starts costing days.
 #: The project owner's words on 2026-08-18: "The actual break point of residue is
 #: the point where it triggers the corrupted dopple mechanic. Which we haven't
-#: really decided yet." The design says the same -- the Consumption Threshold is
-#: "a single fixed number, to be tuned" -- so there is no number to check these
-#: against, and this module does not pretend otherwise. Issue #697.
+#: really decided yet." It was decided later the same day, and is worked out from
+#: these bands: `residue.consumption_threshold` reads them. Issue #697.
 RARITY_RESIDUE_BAND: dict[str, tuple[float, float]] = {
     "Everyday":    ( 38.0,  62.0),
     "Quality":     ( 75.0, 125.0),

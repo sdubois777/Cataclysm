@@ -4992,22 +4992,15 @@ def test_the_blackest_shadow_row_still_hides_and_empowers_what_is_outside_the_li
             "BlackestShadowKey in CataclysmDungeonModifierEffects.h. " + words)
 
 
-def test_shadowy_enemies_row_still_says_only_light_lets_them_be_harmed():
-    """The phrases the rule's reading rests on.
-
-    "Void dungeons could be infested with shadowy enemies that can only be harmed when exposed to light. Players must
-    use their abilities or environmental factors to illuminate and weaken these foes." INFESTED is why every floor
-    creature is shrouded; ONLY BE HARMED WHEN EXPOSED TO LIGHT is why a shrouded one takes nothing; ABILITIES is the
-    fire hit and ENVIRONMENTAL FACTORS the light zones, as ruled on 2026-09-26. If any changes, the reading must be
-    revisited.
+def test_shadowy_enemies_row_says_the_evasion_the_game_gives():
+    """The owner, 2026-12-28: "Shadowy Enemies should probably just give all mobs like a high evasion chance"; until
+    then only light let them be harmed. AT LEAST is why an enemy that evades by itself is not given the figure on top.
     """
     words = flat(rows()["Void_Shadowy_Enemies"]["Description"])
-    lower = words.lower()
-
-    for phrase in ("infested", "only be harmed when exposed to light", "abilities", "environmental factors"):
-        assert phrase in lower, (
-            f"Void_Shadowy_Enemies no longer says {phrase.upper()!r}. A reading of the rule rests on it; see "
-            "ShadowyEnemiesKey in CataclysmDungeonModifierEffects.h. " + words)
+    said = re.fullmatch(r"Every enemy has at least (\d+)% evasion\.", words)
+    assert said, "the row states another rule than ShadowyEnemiesKey's in CataclysmDungeonModifierEffects.h. " + words
+    built = re.search(r"ShadowyEnemiesEvasionPercent = ([\d.]+)f;", EFFECTS_HEADER.read_text(encoding="utf-8"))
+    assert built and float(built.group(1)) == float(said.group(1)), words
 
 
 def test_reality_twister_row_is_the_owners_reword():
@@ -5258,7 +5251,7 @@ def test_cryptquake_row_still_says_pits_of_bones_and_swarms():
 
     "Sections of the floor collapse into pits of bones, forcing new routes and spawning skeletal swarms from below."
     SECTIONS is why a collapse is two cells by two; PITS is why it stops movement and not a shot; SPAWNING ... SWARMS
-    is the three creatures it brings. See CryptquakeKey in CataclysmDungeonModifierEffects.h.
+    is the eight skeletons that climb out of it. See CryptquakeKey in CataclysmDungeonModifierEffects.h.
     """
     words = flat(rows()["Death_Cryptquake"]["Description"])
     lower = words.lower()
@@ -5350,8 +5343,8 @@ def test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move(
     """The fog is the whole floor, and a creature that cannot move is still not healed by it.
 
     ISSUE #3026, THE OWNER: "The entire floor should be covered in a necrotic fog, not some
-    random spots here and there at the start." So the step places no ground zone and draws
-    one height fog, and it heals every creature on the player's other side but one that
+    random spots here and there at the start." So the step places no ground zone and lays
+    one fog, and it heals every creature on the player's other side but one that
     cannot move: issue #2334's rule, kept, because nobody can lead such a creature out of a
     fog that covers everything. The Unreal tests
     `TheWholeFloorIsOneFogTheFloorOwnsFromItsFirstBeatAndAFloorWithoutTheRowHasNone` and
@@ -5363,9 +5356,12 @@ def test_necrotic_ground_places_no_patch_and_heals_no_creature_that_cannot_move(
 
     assert "SpawnForTheFloor" not in code, (
         "StepNecroticGround places a ground zone again. Since issue #3026 the fog is the "
-        "whole floor, drawn as one height fog, and not patches.")
-    assert "NewObject<UExponentialHeightFogComponent>" in code, (
-        "StepNecroticGround no longer draws its height fog. Issue #3026.")
+        "whole floor, laid as one, and not patches.")
+    assert "ACataclysmLowFog::Lay(*this, *CurrentFloor)" in code, (
+        "StepNecroticGround no longer lays its fog over the floor. Issue #3026.")
+    assert "ExponentialHeightFog" not in source, (
+        "Necrotic Ground is a height fog again, which filled the whole height to the camera and hid 70% of everything. "
+        "The owner, 2026-12-26: \"making it impossible to see much of anything\".")
     assert "CreatureCannotMove(Creature)" in code, (
         "StepNecroticGround no longer asks whether a creature can move before healing it. "
         "Issue #2334: a creature that cannot move is not healed by a fog nobody can lead it "
@@ -5416,7 +5412,7 @@ def test_the_necrotic_fog_goes_with_the_floor_with_or_without_a_player():
     source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
     code = _code_of(_body_of(source, "void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()"))
 
-    destroyed = code.find("NecroticGroundFog->DestroyComponent();")
+    destroyed = code.find("NecroticGroundFog->Destroy();")
     asks_for_a_player = code.find("if (ACataclysmPlayerCharacter* Player")
     assert destroyed != -1, (
         "ApplyFloorRulesToPlayer no longer destroys Necrotic Ground's fog, so it would stay on "

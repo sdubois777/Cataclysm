@@ -10558,7 +10558,9 @@ class TestAShareOfAPointBlankSkillsBlowOnAnAlly:
             start = source.index(
                 f"float UCataclysmSkillTemplate::{function}(")
             body = source[start:source.index("\n}\n", start)]
-            return re.findall(r"\bDelivery\.(\w+)\s*=", body)
+            # NOT `AilmentsItsSkillLays`, which prices nothing: a skill lays its own ailment on enemies only, so the blow on
+            # anybody else still rolls every chance. 2026-12-30.
+            return [field for field in re.findall(r"\bDelivery\.(\w+)\s*=", body) if field != "AilmentsItsSkillLays"]
 
         enemy = fields("HitEveryTarget")
         assert enemy[0] == "CritChancePercent"
@@ -11040,7 +11042,9 @@ class TestADeployablesBlastStrikesItsWearer:
             source = (self.abilities() / file).read_text(encoding="utf-8")
             start = source.index(f"{returns} {owner}::{function}(")
             body = source[start:source.index("\n}\n", start)]
-            return re.findall(r"\bDelivery\.(\w+)\s*=", body)
+            # NOT `AilmentsItsSkillLays`, which prices nothing: a skill lays its own ailment on enemies only, so the blow on
+            # anybody else still rolls every chance. 2026-12-30.
+            return [field for field in re.findall(r"\bDelivery\.(\w+)\s*=", body) if field != "AilmentsItsSkillLays"]
 
         template = ("CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate",
                     "float")

@@ -3731,7 +3731,8 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 											  bool bFromBehind,
 											  bool bCritical,
 											  const UGameplayAbility* BySkill,
-											  int32 ByUse)
+											  int32 ByUse,
+											  const FString& BlowStates)
 {
 	// A WEAPON WAITING ON THE ATTACKER IS BURIED IN WHAT THIS BLOW STRUCK (Hungering Soul's skill enchantment,
 	// DTH-WND-H-4, 2026-12-14). Nothing for an attacker with none waiting, which is every attacker without the row.
@@ -3776,7 +3777,7 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 		if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 		{
 			// WITH WHICH USE OF WHICH SKILL IT WAS, which Martyr's Ember's echo reads (DEM-FST-P-3, 2026-12-19).
-			Buff->NoteBlowLandedInUse(Target, Where, bFromBehind, bCritical, BySkill, ByUse);
+			Buff->NoteBlowLandedInUse(Target, Where, bFromBehind, bCritical, BySkill, ByUse, BlowStates);
 			++Told;
 		}
 		// AND A SUMMON THAT LETS ITS MINIONS OUT BY ITS CASTER'S HITS (Grave Mouth, DTH-STF-S-6, 2026-12-19): one at the
@@ -5973,6 +5974,8 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// AND THIS SKILL ITSELF, SO WHAT IT HITS CAN NAME IT. Issue #41, slice 4.
 	// Carried on the effect context; see `FCataclysmHitDelivery::Skill`.
 	Delivery.Skill = this;
+	// AND WHAT IT LAYS ITSELF BELOW, or a running buff lays with it, which the blow does not roll as well.
+	Delivery.AilmentsItsSkillLays = AilmentsABlowLays(Self, Params.bBurns, Params.Ailment);
 	Delivery.UseNumber = UseNumber; // D1-1: this use's blow.
 	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse; // Fault's second, which One Body does not pass on.
 
@@ -6815,6 +6818,10 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	{
 		UCataclysmCoffinNails::DriveInto(Target, Firer, Params.CritChanceAgainst, Params.CritChanceAgainstMax,
 										 Params.EffectDuration);
+		if (IsValid(Target))
+		{
+			DrawItsOwnEffects(ECataclysmVisualMoment::Nailed, Target->GetActorLocation(), CastOrigin(), Target);
+		}
 	}
 	return bPinned;
 }
@@ -6869,7 +6876,55 @@ float UCataclysmSkillTemplate::PayHitFervourFor(AActor* Firer, float& StatedPaid
 	return UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Firer), Offered);
 }
 
-bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth, bool bCritical) const
+namespace
+{
+	/** `By`'s running buffs that lay an ailment with every blow, each with its ailment. */
+	TArray<TPair<const UCataclysmSelfBuffSkill*, const FCataclysmAilmentKind*>> BuffsLayingWithEveryBlowOf(const AActor* By)
+	{
+		TArray<TPair<const UCataclysmSelfBuffSkill*, const FCataclysmAilmentKind*>> Laying;
+		const UAbilitySystemComponent* const Theirs = UCataclysmTargeting::AbilitySystemOf(By);
+		if (!Theirs)
+		{
+			return Laying;
+		}
+		for (const FGameplayAbilitySpec& Spec : Theirs->GetActivatableAbilities())
+		{
+			// ACTIVE, the test `NoteBlowLanded` tells the buffs by.
+			const UCataclysmSelfBuffSkill* const Buff =
+				Spec.IsActive() ? Cast<const UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+			if (const FCataclysmAilmentKind* const Kind = Buff ? Buff->AilmentOfEveryBlow() : nullptr)
+			{
+				Laying.Emplace(Buff, Kind);
+			}
+		}
+		return Laying;
+	}
+}
+
+int32 UCataclysmSkillTemplate::AilmentsABlowLays(const AActor* By, bool bBurns, const FString& Stated)
+{
+	const FCataclysmAilmentKind* const Burn = bBurns ? UCataclysmAilments::KindNamed(TEXT("Burn")) : nullptr;
+	const FCataclysmAilmentKind* const Own = Stated.IsEmpty() ? nullptr : UCataclysmAilments::KindNamedInASkillRow(Stated);
+	int32 Lays = (Burn ? UCataclysmAilments::BitOf(*Burn) : 0) | (Own ? UCataclysmAilments::BitOf(*Own) : 0);
+	for (const TPair<const UCataclysmSelfBuffSkill*, const FCataclysmAilmentKind*>& Each : BuffsLayingWithEveryBlowOf(By))
+	{
+		Lays |= UCataclysmAilments::BitOf(*Each.Value);
+	}
+	return Lays;
+}
+
+float UCataclysmSkillTemplate::EveryBlowChanceOf(const AActor* By, const FCataclysmAilmentKind& Kind)
+{
+	float Chance = 0.0f;
+	for (const TPair<const UCataclysmSelfBuffSkill*, const FCataclysmAilmentKind*>& Each : BuffsLayingWithEveryBlowOf(By))
+	{
+		Chance += Each.Value == &Kind ? Each.Key->ParamsNow().AilmentChancePercent : 0.0f;
+	}
+	return Chance;
+}
+
+bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth, bool bCritical,
+												  const UCataclysmSkillTemplate* InTheBlowOf) const
 {
 	// "Non-critical hits cannot inflict ailments" (D2-4). The new-code drawbacks' slice 5, 2026-12-18.
 	if (!CataclysmChanceRolls::HitMayInflictAilments(Self, bCritical))
@@ -6891,9 +6946,8 @@ bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target,
 		return false;
 	}
 
-	// AT MAGNITUDE ONE, the ailment's own row's figures, as `Burn=1` lays burn at its row's. THE SKILL GOES WITH IT,
-	// so every tick names this skill (issue #41, slice 4) and the applier's damage over time stats are asked with its
-	// tags. NO DAMAGE TYPE IS HANDED OVER: the ticks are met as the instigator's, as an ailment a gear chance rolled
+	// THE SKILL GOES WITH IT, so every tick names this skill (issue #41, slice 4) and the applier's damage over time
+	// stats are asked with its tags. NO DAMAGE TYPE IS HANDED OVER: the ticks are met as the instigator's, as an ailment a gear chance rolled
 	// is, which is `RollOnLandedBlow`'s call.
 	// A STATED BLEED STILL NEEDS HEALTH: "bleed should be the only ailment that doesn't apply against energy shield" (the
 	// owner, 2026-11-26). Every other stated ailment applies whether or not the blow hurt, as before. `DealtToHealth`
@@ -6902,13 +6956,17 @@ bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target,
 	{
 		return false;
 	}
-	// AND THE WAR WEAPON SKILLS' CHANCE AND MAGNITUDE (slice WS1, issue #2972): a chance below 100 rolls per blow, and the
-	// ailment lands at the row's magnitude, 1 by default, which is the magnitude every row had before.
-	if (!StatedAilmentChanceLands(Params.AilmentChancePercent, Self))
-	{
-		return false;
-	}
-	return UCataclysmAilments::Apply(Self, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, Params.AilmentMagnitude), this);
+	// AT THE ROW'S CHANCE, 100 where it states none, WITH THE CHARACTER'S OWN ADDED, and a buff's that lays the same
+	// ailment with every blow. A buff laying it with another skill's blow asks the character's own with THAT skill's tags.
+	const UCataclysmSkillTemplate& Striking = InTheBlowOf ? *InTheBlowOf : *this;
+	FCataclysmStatedAilment Stated;
+	Stated.ChancePercent = Params.AilmentChancePercent + (InTheBlowOf ? 0.0f : EveryBlowChanceOf(Self, *Kind));
+	Stated.Magnitude = Params.AilmentMagnitude;
+	Stated.SkillTags = &Striking.SkillTags;
+	Stated.SkillHealthCostPercent = Striking.LastHealthCostPercentOfMaximum;
+	Stated.bCritical = bCritical;
+	Stated.Skill = this;
+	return UCataclysmAilments::LayStated(Self, Target, *Kind, Stated);
 }
 
 bool UCataclysmSkillTemplate::StatedAilmentChanceLands(float ChancePercent, const AActor* HitOf)

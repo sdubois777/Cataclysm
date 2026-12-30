@@ -396,11 +396,16 @@ public:
 	static constexpr double DamageScaleAtSecondTierOnThePillar = 0.258;
 
 	/**
-	 * TIERS 3 TO 8'S DAMAGE SCALE BY RING, SCALED FROM TIER 2 SINCE 2026-12-21: rows Outpost, Bulwark, Sanctuary and
-	 * Pillar, columns tiers 3 to 8. The project owner, after playing tier 2: "the t2 difficulty felt good. Probably good
-	 * to scale it through the rest of the tiers". The owner's character grew x1.47 in health and about x1.35 in damage a
-	 * blow from tier 1's boss win to tier 2's middle floors, read from the owner's logs; that growth is carried to every
-	 * later tier, a judgement, because nobody has played past tier 2. Against it each tier's Common hits x1.05 and has
+	 * TIERS 3 TO 8'S DAMAGE SCALE BY RING, RE-FITTED FROM THE OWNER'S PLAY SINCE 2026-12-30: rows Outpost, Bulwark,
+	 * Sanctuary and Pillar, columns tiers 3 to 8. The figures of 2026-12-21 below, times 2.0 at tier 3 and 2.8 at tiers
+	 * 4 to 8. The project owner, 2026-12-27: "Definitely need to fix the difficulty in tiers 3+. It feels like i'm just breezing
+	 * through 3 and 4." The owner's logs: enemies dealt 26% and 14% of the character's pool a minute in tiers 3 and 4,
+	 * against 48% in the good part of tier 2. Tiers 5 to 8 carry tier 4's step, a judgement: nobody has played them.
+	 *
+	 * THE FIGURES OF 2026-12-21, when the tiers were scaled from tier 2. The project owner, after playing tier 2: "the t2
+	 * difficulty felt good. Probably good to scale it through the rest of the tiers". The owner's character grew x1.47
+	 * in health and about x1.35 in damage a blow from tier 1's boss win to tier 2's middle floors, read from the
+	 * owner's logs; that growth is carried to every later tier, a judgement, because nobody had played past tier 2. Against it each tier's Common hits x1.05 and has
 	 * x1.10 the health of the tier before's (the coordinating session's rulings of 2026-12-21). Each Outpost figure is
 	 * the scale at which the median Common's hit, over twelve floor positions in dungeons of 12, 25, 38 and 50 floors,
 	 * is tier 2's Outpost hit times 1.5435 for each tier past 2; the other rings are tier 1's ratios to it, x2.0, x2.4
@@ -409,19 +414,21 @@ public:
 	 * Common hit 5.9 times tier 2's. Each tier is to be re-fitted from the owner's play when the owner reaches it.
 	 *
 	 * The simulation's `enemy_stats.DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING`; `tools/tests/test_tiers_scaled_from_tier_2.py`
-	 * holds the two equal. `docs/DECISIONS.md`, 2026-12-21.
+	 * holds the two equal. `docs/DECISIONS.md`, 2026-12-30 and 2026-12-21.
 	 */
 	static constexpr double DamageScaleFromThirdTier[4][6] = {
-		{ 0.1121, 0.0949, 0.0847, 0.0753, 0.0837, 0.0937 },
-		{ 0.2242, 0.1898, 0.1694, 0.1506, 0.1674, 0.1874 },
-		{ 0.2690, 0.2278, 0.2033, 0.1807, 0.2009, 0.2249 },
-		{ 0.1569, 0.1329, 0.1186, 0.1054, 0.1172, 0.1312 },
+		{ 0.2242, 0.2657, 0.2372, 0.2108, 0.2344, 0.2624 },
+		{ 0.4484, 0.5314, 0.4743, 0.4217, 0.4687, 0.5247 },
+		{ 0.5381, 0.6377, 0.5692, 0.5060, 0.5625, 0.6297 },
+		{ 0.3139, 0.3720, 0.3320, 0.2952, 0.3281, 0.3673 },
 	};
 
 	/**
-	 * WHAT A BUILT CREATURE'S HEALTH IS MULTIPLIED BY AT EACH DIFFICULTY TIER, tier 1 first, since 2026-12-21: one at
-	 * tiers 1 and 2, then the median Common's health at tier 2 times 1.485 for each tier past 2, by the same rulings as
-	 * `DamageScaleFromThirdTier`. Energy shield follows, as a share of health.
+	 * WHAT A BUILT CREATURE'S HEALTH IS MULTIPLIED BY AT EACH DIFFICULTY TIER, tier 1 first: one at tiers 1 and 2, then
+	 * the median Common's health at tier 2 times 1.485 for each tier past 2, by the same rulings as
+	 * `DamageScaleFromThirdTier`, times 2.0 at tier 3 and 2.5 at tiers 4 to 8 since 2026-12-30, from the owner's play: the
+	 * first blow killed 85% of tier 3's Commons, against 57% in the good part of tier 2. Tiers 3 to 8 were 0.7266, 0.6878,
+	 * 0.7194, 0.7391, 0.8519 and 1.0121 from 2026-12-21. Energy shield follows, as a share of health.
 	 *
 	 * A TABLE OF ITS OWN AND NOT `HealthFactorByTier`, because the simulation's copy of that factor also builds the
 	 * design's creature that every affix value is fitted to: moving it would move the player's damage with the
@@ -430,7 +437,7 @@ public:
 	 * The simulation's `enemy_stats.HEALTH_SCALE_BY_TIER`, applied in its `strength_on_floor`;
 	 * `tools/tests/test_tiers_scaled_from_tier_2.py` holds the two equal. Read by `StartingFiguresFor`.
 	 */
-	static constexpr double HealthScaleByTier[8] = { 1.0, 1.0, 0.7266, 0.6878, 0.7194, 0.7391, 0.8519, 1.0121 };
+	static constexpr double HealthScaleByTier[8] = { 1.0, 1.0, 1.453, 1.720, 1.799, 1.848, 2.130, 2.530 };
 
 	/** The table's figure at this tier, held to tiers 1 to 8. */
 	static double HealthScale(int32 Tier);
@@ -475,6 +482,28 @@ public:
 
 	/** The table's figure at this tier, held to tiers 1 to 8, for the Cataclysm Boss rung; 1.0 for every other rung. */
 	static double CataclysmBossDamageCut(int32 Tier, int32 RarityStep);
+
+	/**
+	 * THE BOSS RUNG'S DAMAGE CUT, tier 1 first, since 2026-12-30: nothing at tiers 1 and 2, 0.50 at tier 3 and 0.36 at
+	 * tiers 4 to 8. It takes back what that day's re-fit put on `DamageScaleFromThirdTier`, 1 / 2.0 and 1 / 2.8, so a
+	 * floor's own Boss gets the re-fit's health and strikes as it did: in the owner's logs one of its critical blows
+	 * already took 35% of the owner's pool in tier 3.
+	 *
+	 * NOT READ IN A CATACLYSM BOSS DUNGEON, where the bosses of every arena but the last stand at the Boss rung: their
+	 * blows are sized by the arena's own multiples (`ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplierByTier`).
+	 *
+	 * The simulation's `enemy_stats.BOSS_DAMAGE_CUT_BY_TIER`, applied in its `strength_on_floor`;
+	 * `tools/tests/test_the_boss_damage_cut.py` holds the two equal. Read by `StartingFiguresFor` alone.
+	 * `docs/DECISIONS.md`, 2026-12-30.
+	 */
+	static constexpr double BossDamageCutByTier[8] = { 1.00, 1.00, 0.50, 0.36, 0.36, 0.36, 0.36, 0.36 };
+
+	/** The Boss rung's step, the only rung `BossDamageCut` reads. */
+	static constexpr int32 BossRarityStep = 4;
+
+	/** The table's figure at this tier, held to tiers 1 to 8, for the Boss rung outside a Cataclysm boss dungeon; 1.0 for
+	 *  every other creature. */
+	static double BossDamageCut(int32 Tier, int32 RarityStep, ECataclysmDungeonType DungeonType);
 
 	/**
 	 * THE HERALD AND LEGENDARY CUT, tier 1 first: half at every tier since 2026-12-21, when tiers 3 to 8 were scaled from

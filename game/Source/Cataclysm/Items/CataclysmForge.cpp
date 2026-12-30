@@ -2238,10 +2238,11 @@ FString UCataclysmForge::EnchantmentWorkQuestion(const FCataclysmForgeEnchantmen
 										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bImprint && Plan.bChosen)
 	{
-		// THE CHOSEN ENCHANTMENT, named (crafting slice 4, issue #2919); its drawback is drawn.
+		// THE CHOSEN ENCHANTMENT, named (crafting slice 4, issue #2919); its drawback is drawn, or is the set's own.
 		return FString::Printf(TEXT("Press again to imprint \"%s\": one Aetherial Shard, %s; the piece becomes %s, keeps "
-									"its four affixes, and the drawback is drawn at random."),
-							   *Named, *Cost, *UCataclysmGems::RarityName(Plan.RarityAfter));
+									"its four affixes, and %s."),
+							   *Named, *Cost, *UCataclysmGems::RarityName(Plan.RarityAfter),
+							   Plan.bSetsDrawback ? TEXT("takes the set's own drawback") : TEXT("the drawback is drawn at random"));
 	}
 	if (Plan.bImprint)
 	{
@@ -2687,9 +2688,15 @@ bool UCataclysmForge::IsLearnableEnchantment(FName Positive, const UDataTable* P
 		? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Positive, TEXT("UCataclysmForge::IsLearnableEnchantment"),
 														   /*bWarnIfMissing=*/false)
 		: nullptr;
-	// "Set enchantments are never learned and stay random only" (#2919, recorded 2026-12-17). NOR IS ONE WHOSE PICTURE IS NOT IN
-	// THE GAME YET (2026-12-23): it is not taught, not listed and not offered (`ChosenEnchantmentCandidatesFor` asks here too).
-	return Row != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Row) == 0 && !Row->WaitsForItsLook;
+	// ONE WHOSE PICTURE IS NOT IN THE GAME YET (2026-12-23) is not taught, not listed and not offered
+	// (`ChosenEnchantmentCandidatesFor` asks here too).
+	if (Row == nullptr || Row->WaitsForItsLook)
+	{
+		return false;
+	}
+	// A SET BY THE ONE ROW A PIECE OF IT HOLDS, since 2026-12-30.
+	return UCataclysmDropRoll::EnchantmentSetId(*Row) == 0
+		|| UCataclysmDropRoll::IsTheRowASetIsHeldBy(Positive, PositiveTable);
 }
 
 TArray<FName> UCataclysmForge::EnchantmentsTaughtByDismantling(const FCataclysmItem& Item, const TArray<FName>& Learned,

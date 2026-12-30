@@ -40,9 +40,9 @@ struct CATACLYSM_API FCataclysmDeathGraves
 	/** A rusted bell at the throat. */
 	static ACataclysmModelLook* BellOn(const AActor& User, USkeletalMeshComponent& Body, float Seconds);
 
-	/** Torn black earth on the floor, longer toward `Toward`: a grave, WITHOUT DEPTH. `bFrozen` is ground frozen black, round. */
+	/** Torn black earth on the floor, longer toward `Toward`: a grave, WITHOUT DEPTH. `bFrozen` is ground frozen black, round. `bBrokeOpen` has a crumbled edge and no straight side. */
 	static ACataclysmModelLook* Earth(const AActor& User, const FVector& At, const FVector& Toward, float LongCm, float WideCm, bool bFrozen, float Seconds,
-									  const FCataclysmModelHold& Holds = {});
+									  const FCataclysmModelHold& Holds = {}, bool bBrokeOpen = false);
 
 	/** A round patch frozen black without rime, a pale light deep in its cracks: ground that rots whoever stands on it and slows nobody.
 	 *  `bWide` for one of six meters and more: other cracks, which do not repeat, and half the light. */

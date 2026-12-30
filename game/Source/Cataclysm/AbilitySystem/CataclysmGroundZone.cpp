@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
@@ -413,6 +414,16 @@ void ACataclysmGroundZone::BurnTheFloorSoon()
 
 void ACataclysmGroundZone::BurnTheFloor()
 {
+	if (const ECataclysmFloorKind Kind = FloorItLies(); Kind != ECataclysmFloorKind::OfItsType)
+	{
+		LayTheFloor(Kind);
+		return;
+	}
+	if (ACataclysmHurtingFloor* const Lies = HurtingFloor.Get())
+	{
+		Lies->GoOut();
+	}
+	HurtingFloor.Reset();
 	ACataclysmBurningFloor* const Earlier = BurningFloor.Get();
 	const bool bHurtsThePlayer = CanHurtThePlayer();
 	// THE PLAYER'S OWN, where the flames are the common ones. Lava, a pillar and the like stay as their skills draw them.
@@ -432,12 +443,7 @@ void ACataclysmGroundZone::BurnTheFloor()
 	FLinearColor Fire;
 	FLinearColor Dark;
 	UCataclysmElementVisuals::ColoursFor(Type, bHurtsThePlayer, Fire, Dark);
-	FCataclysmBurningShape Shape;
-	Shape.Near = GetActorLocation();
-	Shape.Far = FarEnd;
-	Shape.RadiusCm = RadiusCm;
-	Shape.WedgeDegrees = IsWedge() ? WedgeDegrees : 0.0f;
-	Shape.Facing = GetActorForwardVector();
+	const FCataclysmBurningShape Shape = ShapeOnTheFloor();
 	// ALONG A LINE IT RUNS BEHIND WHOEVER LEFT IT, within a quarter of a second.
 	ACataclysmBurningFloor* const Lit = ACataclysmBurningFloor::Light(*this, Shape, Fire, bHurtsThePlayer, LooksUnderIt.IsEmpty(), 0.25f,
 															   // LIT ANEW it burns on, unless it had hardly begun to.
@@ -453,6 +459,74 @@ void ACataclysmGroundZone::BurnTheFloor()
 		{
 			Marker->LeaveItToTheFire();
 		}
+	}
+}
+
+FCataclysmBurningShape ACataclysmGroundZone::ShapeOnTheFloor() const
+{
+	FCataclysmBurningShape Shape;
+	Shape.Near = GetActorLocation();
+	Shape.Far = FarEnd;
+	Shape.RadiusCm = RadiusCm;
+	Shape.WedgeDegrees = IsWedge() ? WedgeDegrees : 0.0f;
+	Shape.Facing = GetActorForwardVector();
+	return Shape;
+}
+
+ECataclysmFloorKind ACataclysmGroundZone::FloorItLies() const
+{
+	const bool bHurtsThePlayer = CanHurtThePlayer();
+	// THE PLAYER'S OWN, where no skill draws it in a way of its own.
+	if (!bHurtsThePlayer && (!bIsDrawn || DrawnWith || !(DamagePerTick > 0.0f)))
+	{
+		return ECataclysmFloorKind::OfItsType;
+	}
+	return FloorKind != ECataclysmFloorKind::OfItsType ? FloorKind : ACataclysmHurtingFloor::KindFor(TypeItIsDrawnAs(), bHurtsThePlayer);
+}
+
+void ACataclysmGroundZone::LieAs(ECataclysmFloorKind Kind)
+{
+	FloorKind = Kind;
+	BurnTheFloor();
+}
+
+ACataclysmHurtingFloor* ACataclysmGroundZone::GetHurtingFloor() const
+{
+	return HurtingFloor.Get();
+}
+
+void ACataclysmGroundZone::LayTheFloor(ECataclysmFloorKind Kind)
+{
+	ACataclysmHurtingFloor* const Earlier = HurtingFloor.Get();
+	const bool bHurtsThePlayer = CanHurtThePlayer();
+	FLinearColor Light = FLinearColor::Black;
+	FLinearColor Dark;
+	UCataclysmElementVisuals::ColoursFor(TypeItIsDrawnAs(), UCataclysmElementVisuals::IsOfAnEnemy(GetOwner()), Light, Dark);
+	ACataclysmHurtingFloor* const Lies = ACataclysmHurtingFloor::Lay(*this, ShapeOnTheFloor(), Kind, Light, bHurtsThePlayer,
+		// LAID ANEW it lies as it did, unless it had hardly come.
+		Earlier && Earlier->GetKind() == Kind && Earlier->GetGameTimeSinceCreation() > 0.3f);
+	if (!Lies)
+	{
+		// NEVER GROUND THAT NOBODY SEES: without its files the player's own has the rings that every other type's has.
+		if (!bHurtsThePlayer && !Earlier && Drawings.IsEmpty())
+		{
+			Drawings = UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, GetLifeSpan(), TypeItIsDrawnAs(), DrawnWith);
+		}
+		return;
+	}
+	if (Earlier)
+	{
+		Earlier->Destroy();
+	}
+	HurtingFloor = Lies;
+	if (ACataclysmBurningFloor* const Fire = BurningFloor.Get())
+	{
+		Fire->GoOut();
+	}
+	BurningFloor.Reset();
+	if (ACataclysmTelegraphMarker* const Marker = HazardMarker.Get())
+	{
+		Marker->LeaveItToTheFire();
 	}
 }
 
@@ -477,7 +551,8 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	// NOT FOR GROUND THAT CAN HURT THE PLAYER, which the floor marker draws with its own material and smoke. Ruled by
 	// the coordinating session on 2026-12-12: `NS_Impact_Ground` stays for the player's own ground and is off for
 	// hostile ground, which the marker's look replaces.
-	if (CanHurtThePlayer() || !bIsDrawn)
+	// NOR FOR THE PLAYER'S OWN THAT IS THE FLOOR ITSELF, which needs no rings over it.
+	if (CanHurtThePlayer() || !bIsDrawn || FloorItLies() != ECataclysmFloorKind::OfItsType)
 	{
 		return {};
 	}
@@ -844,6 +919,10 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 	{
 		Fire->AddActorWorldOffset(Delta);
 	}
+	if (ACataclysmHurtingFloor* Lies = HurtingFloor.Get())
+	{
+		Lies->MoveBy(Delta);
+	}
 	// AND THE FLOOR THAT IS BROKEN OR BURNT UNDER IT: the lava lies where it burns.
 	for (const TWeakObjectPtr<ACataclysmGroundLook>& Look : LooksUnderIt)
 	{
@@ -1068,32 +1147,42 @@ void ACataclysmGroundZone::Sweep()
 		// carries: only when the sweep dealt something, its shield's part counted, and a bleed only when it reached
 		// health (`RollChancesOn`). Issue #3098, Part 4(a). NOT ON ITS OWNER, whom a row's sweep may also reach: these
 		// are the owner's ailments, laid on their enemies.
-		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source
-			&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+		//
+		// NOT THE ONE THE ZONE ITSELF LAYS BELOW, whose chance goes into that one's strength, as a blow's does.
+		const FCataclysmAilmentKind* const Own =
+			bEffects && !OwnAilment.IsNone() ? UCataclysmAilments::KindNamed(OwnAilment.ToString()) : nullptr;
+		float OwnersChance = 0.0f;
+		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source)
 		{
 			TMap<FName, float> Chances = ChancesItCarries;
 			UCataclysmAilments::AddWhatTheTargetGives(UCataclysmTargeting::AbilitySystemOf(Source), SkillTagsItWasLeftWith,
 													  Target, Chances);
-			UCataclysmAilments::RollChancesOn(Chances, Source, Target, Resolved.DealtToHealth,
-											  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
+			if (Own)
+			{
+				Chances.RemoveAndCopyValue(FName(Own->DataName), OwnersChance);
+			}
+			if (UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+			{
+				UCataclysmAilments::RollChancesOn(Chances, Source, Target, Resolved.DealtToHealth,
+												  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
+			}
 		}
 
-		// AND THE AILMENT OF THE ZONE'S OWN DAMAGE TYPE, at that ailment's ordinary figures. Ruled 2026-10-06.
-		// A magnitude of one is one application at the row's own size, as a chance of up to a hundred gives.
+		// AND THE AILMENT OF THE ZONE'S OWN DAMAGE TYPE, certain, AT THE STRENGTH THE OWNER'S OWN CHANCE GIVES IT
+		// (`UCataclysmAilments::LayStated`), and at its ordinary figures on its owner. Ruled 2026-10-06.
 		//
 		// AND THE TAGS OF THE SKILL THAT LEFT THE ZONE, AND NO SKILL, so a kill by the ailment's ticks carries them.
 		// Issue #2683, ruled by the coordinating session 2026-11-01 (J2): a zone's own ailment carries tags only, no
 		// skill name. Identity only (J1): the ailment is priced as it was, with no skill. Null for a zone no skill
 		// left, whose tags are empty.
-		if (bEffects && !OwnAilment.IsNone())
+		if (Own)
 		{
-			if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamed(OwnAilment.ToString()))
-			{
-				UCataclysmAilments::Apply(Source, Target, *Kind, /*Magnitude=*/1.0f,
-					/*Skill=*/nullptr, /*DamageType=*/NAME_None, /*Seconds=*/0.0f,
-					/*SkillTagsWithNoSkill=*/SkillTagsItWasLeftWith.IsEmpty() ? nullptr : &SkillTagsItWasLeftWith,
-					/*SkillRowWithNoSkill=*/SkillRowItWasLeftWith);
-			}
+			FCataclysmStatedAilment Stated;
+			Stated.OwnChancePercent = OwnersChance;
+			Stated.bOfABlow = false;
+			Stated.SkillTagsWithNoSkill = SkillTagsItWasLeftWith.IsEmpty() ? nullptr : &SkillTagsItWasLeftWith;
+			Stated.SkillRowWithNoSkill = SkillRowItWasLeftWith;
+			UCataclysmAilments::LayStated(Source, Target, *Own, Stated);
 		}
 	};
 
@@ -1227,6 +1316,19 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 		}
 	}
 	BurningFloor.Reset();
+	if (ACataclysmHurtingFloor* Lies = HurtingFloor.Get())
+	{
+		// A HEADSTONE'S GRAVE IS CUT SHORT WHEN THE STONE BREAKS, and that is when the earth closes over it.
+		if (bExpiredNaturally || Lies->GetKind() == ECataclysmFloorKind::Grave)
+		{
+			Lies->GoOut();
+		}
+		else
+		{
+			Lies->Destroy();
+		}
+	}
+	HurtingFloor.Reset();
 
 	Super::EndPlay(Reason);
 }

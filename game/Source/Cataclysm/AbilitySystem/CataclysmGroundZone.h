@@ -13,6 +13,7 @@
 class UGameplayAbility;
 class UNiagaraComponent;
 class ACataclysmTelegraphMarker;
+enum class ECataclysmFloorKind : uint8;
 
 /**
  * A patch of burning ground that hurts what stands in it, then goes away.
@@ -298,8 +299,8 @@ public:
 
 	/**
 	 * The ailment each sweep lays on whoever stands inside, by name, or none. Ruled 2026-10-06: "Persistent AOE zones
-	 * apply a DoT to enemies standing in them" is the ailment of the zone's own damage type, at that ailment's
-	 * ordinary figures, applied by the zone's owner. Set where the zone is left, from
+	 * apply a DoT to enemies standing in them" is the ailment of the zone's own damage type, certain, at the strength
+	 * the owner's own chance for it gives (2026-12-30), applied by the zone's owner. Set where the zone is left, from
 	 * `UCataclysmAilments::AilmentOfDamageType`.
 	 */
 	UPROPERTY(Transient)
@@ -308,7 +309,8 @@ public:
 	/**
 	 * The ailment chances of the skill that left this zone, as `UCataclysmAilments::ChancesFor` gives them with that
 	 * skill's tags, asked once when the zone was left. Issue #3098, Part 4(a): every sweep rolls them on each enemy it
-	 * damaged, as a blow rolls the chances it carries (`UCataclysmAilments::RollChancesOn`). Empty for a zone no skill
+	 * damaged, as a blow rolls the chances it carries (`UCataclysmAilments::RollChancesOn`), but for the zone's own
+	 * ailment's, which goes into that one's strength. Empty for a zone no skill
 	 * left, so a minion's pool and a floor rule's patch roll nothing.
 	 *
 	 * THE ONE DAMAGE OVER TIME THAT ROLLS, a judgement of this change: a tick of an ailment carries no chance
@@ -663,6 +665,10 @@ public:
 	void DrawWith(const TCHAR* SystemPath);
 	/** What it burns with, for Demonic's ground: null for every other type's, and where a skill gave it flames of its own. */
 	class ACataclysmBurningFloor* GetBurningFloor() const;
+	/** The same for ground of Death, War and the Void: what the floor has become. */
+	class ACataclysmHurtingFloor* GetHurtingFloor() const;
+	/** What the floor becomes, where whoever left this ground has more to say than its damage type does. */
+	void LieAs(ECataclysmFloorKind Kind);
 	/** What the floor under it is drawn as, which goes along when it moves. See `ACataclysmGroundLook::OpenUnder`. */
 	TArray<TWeakObjectPtr<class ACataclysmGroundLook>> LooksUnderIt;
 
@@ -759,6 +765,9 @@ public:
 	/** Whether this point falls inside this patch. Read by tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")
 	bool Covers(const FVector& Point) const;
+
+	/** The ground it covers, seen from above. */
+	struct FCataclysmBurningShape ShapeOnTheFloor() const;
 
 	/**
 	 * Turn every projectile inside this zone toward its centre, up to this many degrees a second; zero turns none.
@@ -1147,6 +1156,11 @@ private:
 	/** The same at the next moment, when whoever laid this has said how it is drawn: `DrawWith`, `ShowAs` and `LeaveUndrawn` come after its beginning. */
 	void BurnTheFloorSoon();
 	TWeakObjectPtr<class ACataclysmBurningFloor> BurningFloor;
+	/** What the floor is made to look like, or `OfItsType` where it burns or another drawing shows it. */
+	ECataclysmFloorKind FloorItLies() const;
+	void LayTheFloor(ECataclysmFloorKind Kind);
+	TWeakObjectPtr<class ACataclysmHurtingFloor> HurtingFloor;
+	ECataclysmFloorKind FloorKind = ECataclysmFloorKind(0);
 	bool bBurnsSoon = false;
 
 	/** Take away any marker this zone has, and draw one at its present place and size if it can hurt the player. */

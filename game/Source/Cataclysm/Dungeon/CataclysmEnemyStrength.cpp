@@ -66,17 +66,19 @@ bool UCataclysmEnemyStrength::StartingFiguresFor(const UDataTable* EnemyRarityTa
 	// -- a Common Imp on the first floor of tier 1 has 4.2 -- so this only stops a nonsense table building a corpse.
 	// THE TIER'S HEALTH AND DAMAGE FACTORS (issue #2884) multiply both, as the model's `stats_for` applies them: the
 	// enemy rebalance that ships with the whole-number affix ranges. Armour is not moved. THE TIER'S HEALTH SCALE
-	// (2026-12-21) multiplies health, as the model's `strength_on_floor` applies it: tiers 3 to 8 scaled from tier 2.
+	// (2026-12-21) multiplies health, as the model's `strength_on_floor` applies it: tiers 3 to 8, fitted to the owner's play.
 	Out.Health = FMath::Max(1.0f, static_cast<float>(Strength * Common->HealthPerScore * Kind->HealthShare
 		* UCataclysmEnemyScore::HealthFactor(Floor.DifficultyTier)
 		* UCataclysmEnemyScore::HealthScale(Floor.DifficultyTier)));
-	// THE RING MOVES THE DAMAGE ALONE, at every tier since 2026-12-21 (issue #2749's ring slice): health and armour are the same on every
-	// ring, and so is the strength they are built from. THE CATACLYSM BOSS RUNG'S CUT (2026-12-12) moves a Cataclysm
-	// Boss's damage alone, by the tier, and nothing else's.
+	// THE RING MOVES THE DAMAGE ALONE, at every tier since 2026-12-21 (issue #2749's ring slice): health and armour are
+	// the same on every ring, and so is the strength they are built from. THE CATACLYSM BOSS RUNG'S CUT (2026-12-12)
+	// moves a Cataclysm Boss's damage alone, by the tier, and nothing else's. THE BOSS RUNG'S CUT (2026-12-30) does
+	// the same for a floor's own Boss from tier 3, and not in a Cataclysm boss dungeon, whose arenas size their bosses' blows themselves.
 	Out.AttackDamage = static_cast<float>(Strength * Common->DamagePerScore * Kind->DamageShare
 		* UCataclysmEnemyScore::DamageScale(Floor.DifficultyTier, Floor.CityTier)
 		* UCataclysmEnemyScore::DamageFactor(Floor.DifficultyTier)
-		* UCataclysmEnemyScore::CataclysmBossDamageCut(Floor.DifficultyTier, RarityStep));
+		* UCataclysmEnemyScore::CataclysmBossDamageCut(Floor.DifficultyTier, RarityStep)
+		* UCataclysmEnemyScore::BossDamageCut(Floor.DifficultyTier, RarityStep, Floor.Type));
 	Out.Armour = static_cast<float>(Strength * Common->ArmorPerScore * Kind->ArmorShare);
 	return true;
 }

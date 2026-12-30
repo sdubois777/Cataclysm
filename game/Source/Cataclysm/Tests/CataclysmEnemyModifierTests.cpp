@@ -515,12 +515,12 @@ CATACLYSM_MODIFIER_TEST(FCataclysmModifierStatEffectsTest,
 			  UCataclysmEnemyModifiers::LifeLeechPercent({Bloodthirsty}), 10.0f);
 
 	// THORNS OF GLASS: "Strikes back at whatever hits it, at most once per its
-	// own attack interval, for its own attack damage." Issue #2749 (B2), the
+	// own attack interval, for a fifth of its own attack damage." Issue #2749 (B2), the
 	// owner's rulings of 2026-11-18 and 2026-11-19.
 	//
 	// IT REFLECTED HALF OF EACH HIT UNTIL THEN, AND THE WHOLE HIT ON A CREATURE OF
 	// ONE HEALTH UNTIL 2026-09-05. A yes or no now: the strike back's size is the
-	// creature's own attack damage, which `Cataclysm.ThornsOfGlass.` checks. This
+	// a fifth of the creature's own attack damage, which `Cataclysm.ThornsOfGlass.` checks. This
 	// still checks that it leaves health alone.
 	TestTrue(TEXT("Thorns of Glass strikes back"), UCataclysmEnemyModifiers::StrikesBack({Thorns}));
 	TestEqual(TEXT("and does not touch the creature's health"),
@@ -1709,9 +1709,8 @@ CATACLYSM_MODIFIER_TEST(FCataclysmBondKeepsAllWithNoAllyTest,
 	"Cataclysm.EnemyModifiers.ABondedCreatureWithNoCreatureToShareWithKeepsTheWholeBlow")
 {
 	// NOBODY IN REACH, AND NOTHING THAT IS NOT AN ALLY IN THE ROW'S SENSE. Issue
-	// #1559, ruled 2026-09-30: a floor-rule object, a creature that cannot be
-	// hurt and a shrouded creature are all beside it, and it still keeps the
-	// whole blow.
+	// #1559, ruled 2026-09-30: a floor-rule object and a creature that cannot
+	// be hurt are both beside it, and it still keeps the whole blow.
 	using namespace CataclysmBondAndSigilTest;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -1725,29 +1724,26 @@ CATACLYSM_MODIFIER_TEST(FCataclysmBondKeepsAllWithNoAllyTest,
 	ACataclysmEnemyCharacter* Bonded = Creature(World, FVector::ZeroVector, 100000.0f);
 	ACataclysmEnemyCharacter* Control = Creature(World, FVector(-3000.0f, 0.0f, 0.0f), 100000.0f);
 	ACataclysmEnemyCharacter* Unhurt = Creature(World, FVector(200.0f, 0.0f, 0.0f), 100000.0f);
-	ACataclysmEnemyCharacter* Shrouded = Creature(World, FVector(0.0f, 200.0f, 0.0f), 100000.0f);
 	ACataclysmSpireCharacter* Spire = World->SpawnActor<ACataclysmSpireCharacter>(
 		FVector(-200.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("a player"), Player) || !TestNotNull(TEXT("a bonded creature"), Bonded)
 		|| !TestNotNull(TEXT("a control"), Control) || !TestNotNull(TEXT("an unhurt creature"), Unhurt)
-		|| !TestNotNull(TEXT("a shrouded creature"), Shrouded) || !TestNotNull(TEXT("a spire"), Spire))
+		|| !TestNotNull(TEXT("a spire"), Spire))
 	{
 		return false;
 	}
 	Bonded->ModifierRows.Add(FName(UCataclysmEnemyModifiers::SacrificialBondRow));
 	Unhurt->bCannotBeHurt = true;
-	Shrouded->bShrouded = true;
 	Spire->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
 	Spire->SetHealth(100000.0f);
 
-	// THE THREE ARE FOUND BY THE ALLY SEARCH, which is what makes the rest of
+	// THE TWO ARE FOUND BY THE ALLY SEARCH, which is what makes the rest of
 	// this test about the bond refusing them rather than about the search
 	// missing them.
 	const TArray<AActor*> Found = UCataclysmTargeting::FindAlliesInSphere(
 		World, Bonded, Bonded->GetActorLocation(), 600.0f);
 	TestTrue(TEXT("the ally search finds the spire"), Found.Contains(Spire));
 	TestTrue(TEXT("and the creature that cannot be hurt"), Found.Contains(Unhurt));
-	TestTrue(TEXT("and the shrouded creature"), Found.Contains(Shrouded));
 
 	UCataclysmSkillEffects::ApplyDirectDamage(Player, Control, 1000.0f, FCataclysmHitDelivery());
 	const float Whole = 100000.0f - HealthOf(Control);

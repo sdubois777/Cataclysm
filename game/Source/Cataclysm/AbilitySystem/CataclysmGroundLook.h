@@ -188,6 +188,13 @@ public:
 	static ACataclysmGroundLook* ScatterPieces(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, int32 Count, float Seconds,
 											   FName DamageType);
 
+	/**
+	 * Stone chips thrown up where a blow struck that opens no ground of its own, and low dust over the place at once: an
+	 * enemy's blow, with the stones and the dust of `SkillRow`. Null where there is no floor, or its files are not here.
+	 */
+	static ACataclysmGroundLook* ThrowUpChips(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, int32 Count, float Seconds,
+											  FName DamageType);
+
 	/** ONE STONE broken loose, about as long as `LongCm`, which jumps so high after so many seconds and falls back into the floor. */
 	static ACataclysmGroundLook* PryOut(AActor& User, FName SkillRow, const FVector& At, float LongCm, float HighCm, float LateSeconds, FName DamageType);
 
@@ -260,6 +267,8 @@ private:
 	static ACataclysmGroundLook* MakeOfPieces(AActor& User, FName SkillRow, FVector At);
 	/** Its stones are told now when they sink, and it goes by itself. */
 	void SinkAfter(float Seconds);
+	/** Low dust and crumbs here, as wide as `RadiusCm`. Nothing when its dust is not here. */
+	void RaiseDust(const FVector& At, float RadiusCm) const;
 	/** It lasts as long as this burning ground does. */
 	void LastAsLongAs(ACataclysmGroundZone& Ground);
 	/** The mesh of a stone and how far it reaches at its longest, or null when it is not here. */

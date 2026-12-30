@@ -98,7 +98,8 @@ public:
 	bool IsChoosingAnExtraOption() const { return bChoosingExtraOption; }
 
 	/**
-	 * What a click on a node means: on a centre capstone that has opened and awaits a choice, its three options are put
+	 * What a click on a node means: on a bought keystone that offers a choice (Auto-Loot, 2026-12-30), its options are put
+	 * in the list, and buying it does the same; on a centre capstone that has opened and awaits a choice, its three options are put
 	 * in the list (and nothing is bought); on an earlier centre milestone while Imperial Prowess's extra option is open
 	 * there, its options are put in the list as that extra option (issue #2741 slice 8); on a centre capstone whose option
 	 * is chosen and whose point the rules would sell, the list asks "Buy <capstone> with <option>?" with Confirm and
@@ -130,7 +131,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|EmpireTree")
 	bool IsAwaitingTheSecondRespecPress() const { return bAwaitingTheSecondRespecPress; }
 
-	/** The centre capstone whose three options are in the list, or none. */
+	/** The node whose options are in the list, a centre capstone or Auto-Loot, or none. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|EmpireTree")
 	FName GetCapstoneAwaitingAChoice() const { return ChoosingOptionFor; }
 

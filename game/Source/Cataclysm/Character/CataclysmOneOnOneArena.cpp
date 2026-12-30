@@ -2,18 +2,26 @@
 
 #include "Character/CataclysmOneOnOneArena.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "Cataclysm.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+
+const FName ACataclysmOneOnOneArena::PaintedAsType(TEXT("War"));
 
 namespace CataclysmOneOnOneArenaParts
 {
 	/** The engine's cube, which `ACataclysmTerrain`'s wall is made of too: 100 cm a side. */
 	const TCHAR* const OneOnOneSegmentMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+
+	/** The engine's material for its basic shapes, which has the vector parameter "Color". The cube's own has none. */
+	const TCHAR* const OneOnOnePaintedMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	constexpr float OneOnOneCubeSideCm = 100.0f;
 
 	/**
@@ -49,6 +57,13 @@ ACataclysmOneOnOneArena::ACataclysmOneOnOneArena()
 	if (SegmentMesh.Succeeded())
 	{
 		Segments->SetStaticMesh(SegmentMesh.Object);
+	}
+	// A MATERIAL THAT TAKES A COLOUR, in place of the cube's own grey checker: see `PaintedAsType`.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Painted(
+		CataclysmOneOnOneArenaParts::OneOnOnePaintedMaterialPath);
+	if (Painted.Succeeded())
+	{
+		Segments->SetMaterial(0, Painted.Object);
 	}
 }
 
@@ -109,6 +124,17 @@ void ACataclysmOneOnOneArena::BuildRing()
 		const FVector Scale(ChordCm / OneOnOneCubeSideCm, SegmentThicknessCm / OneOnOneCubeSideCm,
 							HeightCm / OneOnOneCubeSideCm);
 		Segments->AddInstance(FTransform(Facing, Middle, Scale), /*bWorldSpace=*/true);
+	}
+
+	// IN WAR'S COLOUR, through the table every element's effects read.
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (UCataclysmElementVisuals::ColoursFor(PaintedAsType, Primary, Secondary))
+	{
+		if (UMaterialInstanceDynamic* const Paint = Segments->CreateDynamicMaterialInstance(0))
+		{
+			Paint->SetVectorParameterValue(TEXT("Color"), Primary);
+		}
 	}
 }
 

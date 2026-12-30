@@ -6,12 +6,16 @@
 
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Data/CataclysmDataRows.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmSurge.h"
+#include "Dungeon/CataclysmFloorObject.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
@@ -19,7 +23,10 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
+#include "Interface/CataclysmCharacterSelectWidget.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmChoicePanelWidget.h"
+#include "Interface/CataclysmCityScreenWidget.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Interface/CataclysmEmpireTreeLayout.h"
@@ -31,6 +38,7 @@
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayLoopLog.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveLoad.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
@@ -251,7 +259,8 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 						   "floors. 3 The Hoarder: "
 						   "Magic Find increased by 25% and loot quantity by 100%.")));
 
-	// EVERY CAPSTONE IN THE TABLE: each option's description is in its line. Four centre capstones, three options each.
+	// EVERY NODE WITH OPTIONS IN THE TABLE: each option's description is in its line. Four centre capstones, three options each,
+	// and Auto-Loot with the two the owner asked for on 2026-12-27: sell or dismantle.
 	int32 OptionsDescribed = 0;
 	Nodes->ForeachRow<FCataclysmEmpireTreeNodeRow>(TEXT("CapstoneDescriptions"),
 		[this, &OptionsDescribed](const FName& Key, const FCataclysmEmpireTreeNodeRow& Row)
@@ -272,7 +281,7 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 				++OptionsDescribed;
 			}
 		});
-	TestEqual(TEXT("CONTROL: twelve options were checked, three for each of the four capstones"), OptionsDescribed, 12);
+	TestEqual(TEXT("CONTROL: fourteen options were checked, three for each of the four capstones and Auto-Loot's two"), OptionsDescribed, 14);
 	TestTrue(TEXT("a node's line ends with why it cannot take a point"),
 			 UCataclysmEmpireTreeLayout::NodeDetail(*Integrity, 0, 0, TEXT("No points to spend."))
 				 .EndsWith(TEXT(". No points to spend.")));
@@ -2149,6 +2158,164 @@ bool FCataclysmEmpireTreeScreenMapButtonPressTest::RunTest(const FString&)
 	TestEqual(TEXT("and no city was clicked"), CityAfterTheButton, static_cast<int32>(INDEX_NONE));
 	TestEqual(TEXT("CONTROL: a city's press asks for no tree"), AfterACity, 1);
 	TestEqual(TEXT("and is that city's"), Screen->LastClickedCityId(), 0);
+	return true;
+}
+
+/**
+ * A NODE THAT LOWERS A DUNGEON'S FLOORS SAYS A COW LEVEL KEEPS ITS OWN, where the player would buy it: Tactical Entry,
+ * Charted Shortcuts and Collapsed Passages. The owner, 2026-12-27: "Cow levels aren't supposed to let you reduce the number
+ * of floors". CONTROL: Deep Boring, which adds floors, says nothing of it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCowLevelNoteTest,
+	"Cataclysm.EmpireTreeScreen.ANodeThatLowersFloorsSaysACowLevelKeepsItsOwn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeCowLevelNoteTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Effects = UCataclysmEmpireTree::LoadEffectTable();
+	if (!TestNotNull(TEXT("set-up: the effect table"), Effects))
+	{
+		return false;
+	}
+	const FString Says = TEXT(" A Cow Level keeps its floors.");
+	for (const TCHAR* Node : { TEXT("keystone_0000002d"), TEXT("basic_expl_t3g"), TEXT("basic_expl_t4f") })
+	{
+		TestEqual(FString::Printf(TEXT("%s says so"), Node), UCataclysmEmpireTreeLayout::CowLevelNote(Effects, FName(Node)), Says);
+	}
+	TestEqual(TEXT("CONTROL: Deep Boring says nothing of it"),
+			  UCataclysmEmpireTreeLayout::CowLevelNote(Effects, FName(TEXT("basic_0000002g"))), FString());
+	TestEqual(TEXT("CONTROL: nor does no node"), UCataclysmEmpireTreeLayout::CowLevelNote(Effects, NAME_None), FString());
+	return true;
+}
+
+/**
+ * WHITE WORDS STAND ON DARK BUTTONS on the empire tree, the class trees and the skills page, and on the character sheet, the
+ * loot filter, the city screen, the two screens that make a character, the empire map, the character select screen and the
+ * panel of choices, all the real screens, the last two with their lists filled again once they are drawn: the
+ * engine's light gray button left "1 Auto-Seller" hard to read in the packaged game, 2026-12-30. With no character the class
+ * trees' list is empty, so only its Respec is asked here; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`
+ * reads that its list is dressed too. CONTROL: a choice button never told so is light.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmScreenButtonsAreDarkTest,
+	"Cataclysm.EmpireTreeScreen.TheButtonsOfTheTreesAndTheSkillsPageAreDark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Brightness = [](const FSlateBrush& Brush) { return Brush.TintColor.GetSpecifiedColor().GetLuminance(); };
+	const auto Check = [&](const FString& Which, UButton* Button)
+	{
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s"), *Which), Button))
+		{
+			return;
+		}
+		const FButtonStyle& Style = Button->GetStyle();
+		TestTrue(*FString::Printf(TEXT("**%s is dark**"), *Which),
+				 Brightness(Style.Normal) < 0.05f && Brightness(Style.Disabled) < 0.05f);
+		TestTrue(*FString::Printf(TEXT("**%s is lighter under the cursor, and still dark**"), *Which),
+				 Brightness(Style.Hovered) > Brightness(Style.Normal) && Brightness(Style.Hovered) < 0.1f);
+	};
+	struct FScreen
+	{
+		const TCHAR* Path;
+		TArray<const TCHAR*> Buttons;
+		TArray<const TCHAR*> Lists;
+	};
+	const TArray<FScreen> Screens = {
+		{TEXT("/Game/Interface/WBP_EmpireTree.WBP_EmpireTree_C"), {TEXT("RespecButton"), TEXT("CloseButton")}, {TEXT("BranchBox")}},
+		{TEXT("/Game/Interface/WBP_PassiveTree.WBP_PassiveTree_C"), {TEXT("RespecButton")}, {}},
+		{TEXT("/Game/Interface/WBP_SkillAssignment.WBP_SkillAssignment_C"), {TEXT("ClearButton")}, {TEXT("SlotBox")}},
+		{TEXT("/Game/Interface/WBP_CharacterSheet.WBP_CharacterSheet_C"), {TEXT("RespecButton")}, {TEXT("AttributeBox")}},
+		{TEXT("/Game/Interface/WBP_LootFilter.WBP_LootFilter_C"), {}, {TEXT("FilterBox"), TEXT("RuleBox")}},
+		{TEXT("/Game/Interface/WBP_CityScreen.WBP_CityScreen_C"), {}, {TEXT("OfferBox")}},
+		{TEXT("/Game/Interface/WBP_CharacterCreation.WBP_CharacterCreation_C"), {TEXT("ConfirmButton")}, {TEXT("WeaponTypeBox")}},
+		{TEXT("/Game/Interface/WBP_NewCharacter.WBP_NewCharacter_C"), {TEXT("ConfirmButton"), TEXT("BackButton")},
+		 {TEXT("WeaponTypeBox"), TEXT("LethalityBox"), TEXT("PopulationBox")}},
+		{TEXT("/Game/Interface/WBP_EmpireMap.WBP_EmpireMap_C"), {}, {TEXT("MapCanvas")}},
+		{TEXT("/Game/Interface/WBP_CharacterSelect.WBP_CharacterSelect_C"),
+		 {TEXT("NewButton"), TEXT("DeleteButton"), TEXT("ConfirmDeleteButton"), TEXT("CancelButton")}, {TEXT("CharacterList")}},
+		{TEXT("/Game/Interface/WBP_ChoicePanel.WBP_ChoicePanel_C"), {}, {TEXT("ChoiceBox")}}};
+	// THE CITY SCREEN AND THE MAP DRAW NOTHING WITHOUT A RUN.
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
+	UCataclysmEmpireRun* const Run = NewObject<UCataclysmEmpireRun>();
+	Run->Begin(3);
+	for (const FScreen& Each : Screens)
+	{
+		UClass* const ScreenClass = LoadClass<UUserWidget>(nullptr, Each.Path);
+		UUserWidget* const Screen = ScreenClass ? CreateWidget<UUserWidget>(World, ScreenClass) : nullptr;
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s is made"), Each.Path), Screen))
+		{
+			continue;
+		}
+		if (UCataclysmEmpireMapWidget* const Map = Cast<UCataclysmEmpireMapWidget>(Screen))
+		{
+			Map->SetRunForTests(Run);
+		}
+		if (UCataclysmCityScreenWidget* const City = Cast<UCataclysmCityScreenWidget>(Screen))
+		{
+			City->SetRunForTests(Run);
+			City->SetCity(0);
+		}
+		const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
+		// THESE TWO ARE FILLED AGAIN WHILE THEY STAND: the rows are the test's own, one that can be taken and one that cannot.
+		if (UCataclysmCharacterSelectWidget* const Select = Cast<UCataclysmCharacterSelectWidget>(Screen))
+		{
+			FCataclysmCharacterSummary Readable;
+			Readable.bReadable = true;
+			Readable.Name = TEXT("Vesper");
+			Select->SetRowsForTests({Readable, FCataclysmCharacterSummary()});
+			Select->SetDeleteMode(false);
+		}
+		if (UCataclysmChoicePanelWidget* const Panel = Cast<UCataclysmChoicePanelWidget>(Screen))
+		{
+			FCataclysmFloorObjectChoice Open;
+			Open.Key = TEXT("Open");
+			Open.Label = TEXT("Open it");
+			FCataclysmFloorObjectChoice Barred = Open;
+			Barred.Key = TEXT("Barred");
+			Barred.bAvailable = false;
+			Panel->SetQuestion(TEXT("A chest"), TEXT("Open it?"), {Open, Barred}, TEXT("Leave"), [](FName) {});
+		}
+		for (const TCHAR* const Name : Each.Buttons)
+		{
+			Check(FString::Printf(TEXT("%s's %s"), Each.Path, Name), Cast<UButton>(Screen->WidgetTree->FindWidget(Name)));
+		}
+		for (const TCHAR* const Name : Each.Lists)
+		{
+			const UPanelWidget* const List = Cast<UPanelWidget>(Screen->WidgetTree->FindWidget(Name));
+			int32 Found = 0;
+			bool bChosenTold = true;
+			for (int32 Index = 0; List && Index < List->GetChildrenCount(); ++Index)
+			{
+				if (UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(List->GetChildAt(Index)))
+				{
+					++Found;
+					Check(FString::Printf(TEXT("%s's '%s'"), Name, *Choice->GetLabel().ToString()),
+						  Cast<UButton>(Choice->WidgetTree->FindWidget(TEXT("ChoiceButton"))));
+					// A CHOSEN ONE STAYS APART: its words are another colour than those of one that is not.
+					const auto Ink = [Choice](bool bChosen)
+					{
+						Choice->SetChoice(Choice->GetChoiceValue(), Choice->GetLabel(), bChosen, /*bInAvailable=*/true);
+						const UTextBlock* const Words = Cast<UTextBlock>(Choice->WidgetTree->FindWidget(TEXT("ChoiceLabel")));
+						return Words ? Words->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+					};
+					bChosenTold &= Choice->IsDimmed() || !Ink(true).Equals(Ink(false), 0.2f);
+				}
+			}
+			TestTrue(*FString::Printf(TEXT("set-up: %s holds buttons (%d)"), Name, Found), Found > 0);
+			TestTrue(*FString::Printf(TEXT("**%s's chosen option has words of another colour**"), Name), bChosenTold);
+		}
+	}
+	UClass* const PlainClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Interface/WBP_ChoiceButton.WBP_ChoiceButton_C"));
+	UUserWidget* const Plain = PlainClass ? CreateWidget<UUserWidget>(World, PlainClass) : nullptr;
+	const UButton* const Untold = Plain ? Cast<UButton>(Plain->WidgetTree->FindWidget(TEXT("ChoiceButton"))) : nullptr;
+	TestTrue(TEXT("CONTROL: a choice button never told so is light"), Untold && Brightness(Untold->GetStyle().Normal) > 0.2f);
 	return true;
 }
 

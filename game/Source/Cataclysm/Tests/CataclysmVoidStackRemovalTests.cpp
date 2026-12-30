@@ -372,7 +372,10 @@ bool FCataclysmVoidStackRemovalCityScreenTest::RunTest(const FString& Parameters
 	Place(*Run, 9752, ECataclysmDungeonType::Quest, ECataclysmType::Void, CityId, 25.0f, 4);
 	Place(*Run, 9753, ECataclysmDungeonType::Basic, ECataclysmType::Death, CityId, 40.0f, 30);
 
-	const FString Ordinary = TEXT("12 floors, walk 12 days, 9 days until it bites");
+	// AN ORDINARY VOID DUNGEON SAYS WHAT IT ADDS, since 2026-12-30, as a Hollow does.
+	const int32 Adds = Run->FindDungeon(9751)->VoidStacksItAdds();
+	const FString Ordinary = FString::Printf(TEXT("12 floors, walk 12 days, 9 days until it adds %d Void stack%s"), Adds,
+											 Adds == 1 ? TEXT("") : TEXT("s"));
 	const FString Hollow = TEXT("Hollow Quest, 4 floors, walk 4 days, 25 days until it adds 1 Void stack");
 	// AND A QUEST DUNGEON ENDS WITH WHAT IT TAKES OFF THE LAST BOSS, since 2026-12-23, with stacks or without.
 	const FString Boss =
@@ -384,7 +387,7 @@ bool FCataclysmVoidStackRemovalCityScreenTest::RunTest(const FString& Parameters
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: with no stacks an ordinary Void dungeon reads as before"), None[0], Ordinary);
+	TestEqual(TEXT("with no stacks an ordinary Void dungeon says what it adds and nothing of clearing it"), None[0], Ordinary);
 	TestEqual(TEXT("CONTROL: and a Hollow names no stacks"), None[1], Hollow + Boss);
 
 	Run->Map->AddVoidStacks(CityId, 4);

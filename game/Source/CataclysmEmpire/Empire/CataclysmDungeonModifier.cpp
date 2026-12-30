@@ -131,12 +131,9 @@ TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::RiftPoolFor(
 TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::HollowPoolFor(
 	const TArray<FCataclysmDungeonModifier>& Pool, int32 DifficultyTier)
 {
-	static const FName Never[] = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Void_Those_in_the_Dark")),
-								   FName(TEXT("War_Supply_Lines")) };
-	return RiftPoolFor(Pool, DifficultyTier).FilterByPredicate([](const FCataclysmDungeonModifier& Row)
-	{
-		return Row.RowKey != Never[0] && Row.RowKey != Never[1] && Row.RowKey != Never[2];
-	});
+	static const TArray<FName> Never = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Void_Those_in_the_Dark")),
+										 FName(TEXT("War_Supply_Lines")), FName(TEXT("Death_The_Reaper")) };
+	return PoolWithout(RiftPoolFor(Pool, DifficultyTier), Never);
 }
 
 const TArray<FName>& UCataclysmDungeonModifierRules::RowsThatNeedHalls()
@@ -144,6 +141,27 @@ const TArray<FName>& UCataclysmDungeonModifierRules::RowsThatNeedHalls()
 	static const TArray<FName> Rows = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Chaos_Fragmented_Reality")),
 										FName(TEXT("Death_Soul_Chains")), FName(TEXT("Chaos_The_Labrynth")),
 										FName(TEXT("War_Siege_Lines")) };
+	return Rows;
+}
+
+const TArray<FName>& UCataclysmDungeonModifierRules::RowsAHordeNeverHas()
+{
+	static const TArray<FName> Rows = []()
+	{
+		TArray<FName> All = RowsThatNeedHalls();
+		All.Append({
+			// A WAY TO GO, which an arena has none of.
+			FName(TEXT("War_Supply_Lines")), FName(TEXT("Demonic_Demonic_Guide")), FName(TEXT("Death_Funereal_Procession")),
+			// AN ENEMY THAT CANNOT DIE, where the last wave ends when every enemy of it is dead.
+			FName(TEXT("Demonic_Blood_Bond")),
+			// STAIRS TO SHUT OR TO CHANGE, which come only after the last wave.
+			FName(TEXT("Demonic_Blood_Gates")), FName(TEXT("Demonic_Infernal_Seals")),
+			FName(TEXT("Celestial_Sanctioned_Passage")), FName(TEXT("Chaos_Unstable_Portal")),
+			// ROOM FOR THEIR OBJECTS, or a floor that is cleared: none of the four is placed or runs in an arena of waves.
+			FName(TEXT("Demonic_Abyssal_Rifts")), FName(TEXT("Void_Those_in_the_Dark")),
+			FName(TEXT("Celestial_Trial_of_Endurance")), FName(TEXT("Pestilence_Plague_Convergence")) });
+		return All;
+	}();
 	return Rows;
 }
 
@@ -167,12 +185,18 @@ const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(ECataclysmDungeon
 
 const TArray<FName>& UCataclysmDungeonModifierRules::LeftOutOf(const FCataclysmDungeon& Dungeon)
 {
-	// THE TWO KINDS WHOSE FLOORS ARE ARENAS (`FCataclysmDungeonFloorRules::LayoutFor`).
-	if (Dungeon.SubType == ECataclysmDungeonSubType::Horde || Dungeon.Type == ECataclysmDungeonType::Cataclysm)
+	return Dungeon.SubType == ECataclysmDungeonSubType::Horde ? RowsAHordeNeverHas() : LeftOutOf(Dungeon.Place);
+}
+
+TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::PoolThatWorksIn(
+	const FCataclysmDungeon& Dungeon, const TArray<FCataclysmDungeonModifier>& Pool, int32 DifficultyTier)
+{
+	// THE LAST BOSS'S ARENAS HOLD NONE (`FCataclysmDungeonFloorRules::ModifiersFor`), so its dungeon carries none.
+	if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
 	{
-		return RowsThatNeedHalls();
+		return {};
 	}
-	return LeftOutOf(Dungeon.Place);
+	return PoolWithout(Dungeon.IsHollow() ? HollowPoolFor(Pool, DifficultyTier) : Pool, LeftOutOf(Dungeon));
 }
 
 TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::PoolWithout(

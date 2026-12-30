@@ -906,6 +906,8 @@ TConstArrayView<FCataclysmSkillVisual> CataclysmSkillVisualRows::Death()
 		Joined.Append(CataclysmDeathLookParts::SwordEffects());
 		Joined.Append(CataclysmDeathLookParts::FistEffects());
 		Joined.Append(CataclysmDeathLookParts::WhipEffects());
+		Joined.Append(CataclysmDeathLookParts::SpearEffects());
+		Joined.Append(CataclysmDeathLookParts::CrossbowEffects());
 		return Joined;
 	}();
 	return All;
@@ -923,6 +925,8 @@ TConstArrayView<FCataclysmDeathLook> CataclysmSkillVisualRows::DeathSigns()
 		Joined.Append(CataclysmDeathLookParts::SwordSigns());
 		Joined.Append(CataclysmDeathLookParts::FistSigns());
 		Joined.Append(CataclysmDeathLookParts::WhipSigns());
+		Joined.Append(CataclysmDeathLookParts::SpearSigns());
+		Joined.Append(CataclysmDeathLookParts::CrossbowSigns());
 		return Joined;
 	}();
 	return All;

@@ -103,7 +103,10 @@ GAME_BLOW = (366.7, 505.2, 733.7, 1038.8, 1433.3, 2119.9, 2354.6, 2658.6)
 #: TIERS 3 TO 8 RE-FITTED 2026-12-21 by the same rule, when they were scaled from tier 2 (`enemy_stats.
 #: DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING` and `HEALTH_SCALE_BY_TIER`): health 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 and damage
 #: 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 until then. Tier 3's damage is 0.5750 before rounding.
-HEALTH_MULTIPLIERS = (0.23, 0.38, 0.36, 0.37, 0.38, 0.46, 0.49, 0.47)
+#: TIERS 3 TO 8'S HEALTH RE-FITTED 2026-12-30 by the same rule, when the owner's play re-fitted those tiers: 0.36, 0.37,
+#: 0.38, 0.46, 0.49 and 0.47 until then. Their damage hardly moved (tier 8's 1.26 to 1.27), because the Boss rung keeps
+#: its blows (`enemy_stats.BOSS_DAMAGE_CUT_BY_TIER`).
+HEALTH_MULTIPLIERS = (0.23, 0.38, 0.47, 0.50, 0.56, 0.56, 0.60, 0.62)
 #: TIER 2'S DAMAGE RE-FITTED 2026-12-19, 1.00 to 0.07 (`fitted_to_the_game` gives 0.9952 before and 0.0659 after), when
 #: tier 2's damage scale fell from 0.314 to 0.0208: the same rule, as dangerous as the Boss on the same floor. Tier 2's
 #: health multiplier stays 0.38 (0.3761), since tier 2's health factor did not move. AND 0.07 TO 0.05 LATER THAT DAY
@@ -112,7 +115,7 @@ HEALTH_MULTIPLIERS = (0.23, 0.38, 0.36, 0.37, 0.38, 0.46, 0.49, 0.47)
 #: the owner's "Flat 11.7x now". The rule ties the Stalker to the Boss rung on an ordinary floor, which rises with the
 #: ordinary scale, and not to the arena boss, which is held at its old plain hit. Its time to kill the reference player
 #: falls from 750 s to 64 s.
-DAMAGE_MULTIPLIERS = (0.05, 0.58, 0.58, 0.60, 0.66, 0.68, 0.93, 1.26)
+DAMAGE_MULTIPLIERS = (0.05, 0.58, 0.58, 0.60, 0.66, 0.68, 0.93, 1.27)
 
 
 def damage_multiplier(tier: int, ring=es.DEFAULT_RING) -> float:

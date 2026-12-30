@@ -931,12 +931,13 @@ bool FCataclysmObstacleNavigationTest::RunTest(const FString& Parameters)
 		Obstacle->Raise();
 		TestTrue(FString::Printf(TEXT("the %s's mesh rebuild finished"), Name), WaitForTheNavigationMesh(Setup));
 
+		// A PIT HAS EIGHT SIDES, so in a corner of its square the mesh begins about 145 cm from that cell's middle, each way.
+		const FVector Within = Kind == ECataclysmObstacleKind::Pit ? FVector(100.0, 100.0, CloseEnough.Z) : CloseEnough;
 		int32 StillOnTheMesh = 0;
 		for (const FIntPoint& Cell : Cells)
 		{
 			FNavLocation Landed;
-			StillOnTheMesh += Setup.Navigation->ProjectPointToNavigation(Setup.Floor->WorldOfCell(Cell), Landed,
-																		  CloseEnough) ? 1 : 0;
+			StillOnTheMesh += Setup.Navigation->ProjectPointToNavigation(Setup.Floor->WorldOfCell(Cell), Landed, Within) ? 1 : 0;
 		}
 		TestEqual(FString::Printf(TEXT("no cell under the %s is on the navigation mesh"), Name), StillOnTheMesh, 0);
 

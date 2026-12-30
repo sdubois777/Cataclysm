@@ -151,6 +151,12 @@ public:
 	/** Where the finished models and materials lie (`tools/generate_lava_islands.py`). */
 	static FString AssetPath(const FString& Name);
 
+	/** Every model and material that such a floor loads. THE GAME ASKS FOR THEM AS IT STARTS, because their first load on a computer took 5.8 seconds in a packaged game. */
+	static TArray<FString> Files();
+
+	/** The name of a piece's own model, or nothing where it has none. */
+	static FString ModelName(int32 Kind, int32 Form);
+
 	/** The land that is not walked on, with its banks and dips, in parts: `FCataclysmIslandTerrain`. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TArray<TObjectPtr<UStaticMeshComponent>> Shores;

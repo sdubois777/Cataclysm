@@ -14,6 +14,7 @@ class UMaterialInterface;
 class UStaticMesh;
 struct FCataclysmFloorPlan;
 struct FMeshDescription;
+struct FMeshUVChannelInfo;
 
 /** One solid thing on such a floor: a turned box that stops bodies and shots. */
 struct FCataclysmGroundSolid
@@ -92,6 +93,9 @@ public:
 
 	/** The slot of its level top, where that has a look of its own. */
 	static const FName UpperSlot;
+
+	/** HOW LARGE A PICTURE LIES ON THE TRIANGLES OF `Slot`: centimetres for one whole picture, by its channels. 0 where the shape gives no place in a picture. */
+	static FMeshUVChannelInfo DensityOf(const FMeshDescription& Shape, const FName& Slot);
 
 	/**
 	 * A model out of corners and triangles made in code, for as long as `Owner` lives. No collision. Null when it fails. With `Upper`

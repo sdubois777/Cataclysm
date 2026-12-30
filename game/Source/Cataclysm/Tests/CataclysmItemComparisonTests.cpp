@@ -791,14 +791,14 @@ bool FCataclysmItemComparisonAskingChangesNothing::RunTest(const FString& Parame
 		return false;
 	}
 
-	// A HELM OF 1000 WORN, AND BOOTS OF 1000 HOVERED, with flat health: wearing them would take the Worn Residue to
-	// 2000, past tier 1's Consumption Threshold of 1950, so a real equip through the wearer would be asked about.
+	// A HELM OF 2100 WORN, AND BOOTS OF 2100 HOVERED, with flat health: wearing them would take the Worn Residue to
+	// 4200, past tier 1's Consumption Threshold of 4000, so a real equip through the wearer would be asked about.
 	FComparedCharacter Character(World);
 	FCataclysmItem Helm = PlainOf(HelmBase);
-	Helm.Residue = 1000.0f;
+	Helm.Residue = 2100.0f;
 	Character.Wear(Helm);
 	FCataclysmItem Boots = WithHealthOf(BootsBase);
-	Boots.Residue = 1000.0f;
+	Boots.Residue = 2100.0f;
 	TestTrue(TEXT("CONTROL: wearing the boots would cross tier 1's threshold"),
 			 Character.Equipment->WornResidue() + Boots.Residue
 				 >= UCataclysmEquipmentComponent::ConsumptionThresholdFor(1));

@@ -2,11 +2,13 @@
 
 #include "Player/CataclysmGameInstance.h"
 
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmPassivePoints.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmIslandGround.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Engine/DataTable.h"
@@ -358,6 +360,18 @@ FCataclysmLootFilterPreferences& UCataclysmGameInstance::LootFilterPreferences()
 		bLootFiltersRead = true;
 	}
 	return LootFilters;
+}
+
+void UCataclysmGameInstance::Init()
+{
+	Super::Init();
+	FCataclysmReadyAssets::LoadAhead(ACataclysmIslandGround::Files(), /*bWait=*/false);
+}
+
+void UCataclysmGameInstance::Shutdown()
+{
+	FCataclysmSaveStorage::FinishTheWrites();
+	Super::Shutdown();
 }
 
 void UCataclysmGameInstance::SaveLootFilterPreferences()

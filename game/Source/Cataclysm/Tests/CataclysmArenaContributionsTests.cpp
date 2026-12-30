@@ -627,14 +627,16 @@ bool FCataclysmArenaContributionsRestoredTest::RunTest(const FString& Parameters
 
 // ---------------------------------------------------------------------------
 // The arena's multiples by tier: five times from 2026-12-05, 1.75 and 0.053 at tier 1 from 2026-12-18, and 1.89 and
-// 0.0946 at tier 2 from 2026-12-19, and 0.00807 from 2026-12-20; tiers 3 to 8 scaled from tier 2 from 2026-12-21
+// 0.0946 at tier 2 from 2026-12-19, and 0.00807 from 2026-12-20; tiers 3 to 8 scaled from tier 2 from 2026-12-21; and
+// tiers 2 to 8 from the owner's play from 2026-12-30
 // ---------------------------------------------------------------------------
 
 /**
  * EVERY ARENA BOSS HOLDS ITS TIER'S MULTIPLE OF THE HEALTH AND ATTACK DAMAGE ITS RUNG GIVES, with nothing contributed:
- * 1.75 and 0.053 at tier 1 (the owner's rulings of 2026-12-18), 1.89 and 0.00807 at tier 2 (the coordinating session's
- * tier 2 curve and end-of-tier boss rule of 2026-12-19), and from 2.32 and 0.00956 at tier 3 to 3.24 and 0.0114 at
- * tier 8, scaled from tier 2 (2026-12-21; five and one from tier 3 from 2026-12-05 until then). Two dungeons cover
+ * 1.75 and 0.053 at tier 1 (the owner's rulings of 2026-12-18), and since 2026-12-30, from the owner's play, 4.44 and
+ * 0.05 at tier 2, 3.94 and 0.0234 at tier 3 and up to 6.7 and 0.0207 at tier 8 (1.89 and 0.00807 at tier 2 until then).
+ * WAR'S WARLORD TAKES SIX TENTHS OF THE HEALTH MULTIPLE FROM TIER 2, its own `ShareOfTheArenasHealth`, because it stands
+ * behind its shield and its guard; the rounds of tiers 2 and 4 below hold that, tier 1's that it takes all of it there, and that the other two take it whole. Two dungeons cover
  * all three bosses at both rungs: the first's arenas are War's at the Boss rung and the Psyker's at the Cataclysm Boss
  * rung, the second's the Psyker's at the Boss rung and Death's Gatekeeper of the graveyard at the Cataclysm Boss rung.
  * Each figure is compared with the one the design's enemy score gives the boss's archetype row on that floor, at that
@@ -660,18 +662,18 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(1), 1.75f);
 	TestEqual(TEXT("the arena's tier 1 damage multiple is the ruled 0.053"),
 			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(1), 0.053f);
-	TestEqual(TEXT("the arena's tier 2 health multiple is the ruled 1.89"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(2), 1.89f);
-	TestEqual(TEXT("the arena's tier 2 damage multiple is the ruled 0.00807"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(2), 0.00807f);
-	TestEqual(TEXT("the arena's tier 3 health multiple is 2.32"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(3), 2.32f);
-	TestEqual(TEXT("the arena's tier 3 damage multiple is 0.00956"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(3), 0.00956f);
-	TestEqual(TEXT("the arena's tier 8 health multiple is 3.24"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(8), 3.24f);
-	TestEqual(TEXT("the arena's tier 8 damage multiple is 0.0114"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(8), 0.0114f);
+	TestEqual(TEXT("the arena's tier 2 health multiple is the ruled 4.44"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(2), 4.44f);
+	TestEqual(TEXT("the arena's tier 2 damage multiple is the ruled 0.05"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(2), 0.05f);
+	TestEqual(TEXT("the arena's tier 3 health multiple is the ruled 3.94"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(3), 3.94f);
+	TestEqual(TEXT("the arena's tier 3 damage multiple is the ruled 0.0234"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(3), 0.0234f);
+	TestEqual(TEXT("the arena's tier 8 health multiple is the ruled 6.7"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(8), 6.7f);
+	TestEqual(TEXT("the arena's tier 8 damage multiple is the ruled 0.0207"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(8), 0.0207f);
 
 	struct FArenaFloor
 	{
@@ -693,6 +695,7 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 
 	int32 Checked = 0;
 	bool bDeathChecked = false;
+	int32 WarTiersChecked = 0;
 	FString Seen;
 	for (const FDungeon& Dungeon : Dungeons)
 	{
@@ -711,7 +714,7 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 		}
 		Scene.Run->CataclysmContributions.Reset();
 
-		for (const int32 Tier : {1, 2})
+		for (const int32 Tier : {1, 2, 4})
 		{
 			TierVariable->Set(Tier, ECVF_SetByConsole);
 			if (!TestEqual(TEXT("set-up: the tier is the one set"), ACataclysmGameMode::DifficultyTierIn(Scene.Mode), Tier))
@@ -747,8 +750,11 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 				{
 					return false;
 				}
-				const float HealthMultiple = Tier == 1 ? 1.75f : 1.89f;
-				const float DamageMultiple = Tier == 1 ? 0.053f : 0.00807f;
+				const bool bWar = !bDeath && !bDemonic;
+				const float WarShare = bWar && Tier >= 2 ? 0.6f : 1.0f;
+				const float HealthMultiple = (Tier == 1 ? 1.75f : Tier == 2 ? 4.44f : 5.5f) * WarShare;
+				const float DamageMultiple = Tier == 1 ? 0.053f : Tier == 2 ? 0.05f : 0.0191f;
+				WarTiersChecked += bWar ? 1 : 0;
 				Seen += FString::Printf(TEXT("%s%s's boss, tier %d, rung %d: built %.1f health and %.2f damage, holds %.1f and %.2f"),
 										Seen.IsEmpty() ? TEXT("") : TEXT("; "), Arena.Boss, Tier, Boss->RarityStep,
 										Built.Health, Built.AttackDamage, Boss->GetStartingMaxHealth(),
@@ -766,7 +772,8 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 		}
 	}
 	TestTrue(TEXT("the Death boss was among those checked"), bDeathChecked);
-	TestEqual(TEXT("four arenas checked at each of two tiers"), Checked, 8);
+	TestEqual(TEXT("and War's at each of the three tiers, taking six tenths of the health at tiers 2 and 4"), WarTiersChecked, 3);
+	TestEqual(TEXT("four arenas checked at each of three tiers"), Checked, 12);
 	AddInfo(FString::Printf(TEXT("ARENA MULTIPLES: %s"), *Seen));
 	return true;
 }

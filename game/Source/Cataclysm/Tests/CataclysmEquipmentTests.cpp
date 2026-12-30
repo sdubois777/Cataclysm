@@ -2537,14 +2537,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionThresholdPerTier,
 
 bool FCataclysmConsumptionThresholdPerTier::RunTest(const FString& Parameters)
 {
-	const float Design[] = {1950.0f, 2400.0f, 2900.0f, 3400.0f, 3950.0f, 4500.0f, 5050.0f, 5600.0f};
+	const float Design[] = {4000.0f, 5000.0f, 6000.0f, 7000.0f, 8000.0f, 8350.0f, 8700.0f, 9000.0f};
 	for (int32 Tier = 1; Tier <= 8; ++Tier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d's threshold"), Tier),
 				  UCataclysmEquipmentComponent::ConsumptionThresholdFor(Tier), Design[Tier - 1]);
 	}
-	TestEqual(TEXT("below tier 1 reads tier 1's"), UCataclysmEquipmentComponent::ConsumptionThresholdFor(0), 1950.0f);
-	TestEqual(TEXT("above tier 8 reads tier 8's"), UCataclysmEquipmentComponent::ConsumptionThresholdFor(9), 5600.0f);
+	TestEqual(TEXT("below tier 1 reads tier 1's"), UCataclysmEquipmentComponent::ConsumptionThresholdFor(0), 4000.0f);
+	TestEqual(TEXT("above tier 8 reads tier 8's"), UCataclysmEquipmentComponent::ConsumptionThresholdFor(9), 9000.0f);
 	return true;
 }
 

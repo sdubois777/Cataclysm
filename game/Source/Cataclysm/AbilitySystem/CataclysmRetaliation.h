@@ -23,8 +23,8 @@ class UAbilitySystemComponent;
  * HIT" until issue #2749 corrected it.
  *
  * AND A CREATURE'S THORNS OF GLASS IS NOT RETALIATION SINCE ISSUE #2749 (B2). It
- * strikes back with the creature's own attack damage, whatever the blow it took
- * was worth: `StrikeBack` below. It is decided at the same place and under the
+ * strikes back with a fifth of the creature's own attack damage (all of it until
+ * 2026-12-30), whatever the blow it took was worth: `StrikeBack` below. It is decided at the same place and under the
  * same conditions as retaliation.
  *
  * THE RULES LIVED IN `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
@@ -315,10 +315,13 @@ public:
 							 float BlowWorth, float PercentOfPayment, bool bApplyBleed);
 
 	/**
-	 * A creature carrying Thorns of Glass strikes back at whatever hit it: one blow of its own attack damage, sized by
-	 * its own strength and reduced by the attacker's defences, whatever the blow it took was worth. Issue #2749 (B2),
+	 * A creature carrying Thorns of Glass strikes back at whatever hit it: one blow of a fifth of its own attack damage, sized
+	 * by its own strength and reduced by the attacker's defences, whatever the blow it took was worth. Issue #2749 (B2),
 	 * the owner's ruling of 2026-11-18: "When struck, a reflecting creature hits back for its own attack damage, sized
 	 * by its strength like any other hit and reduced by your defences. Your own damage no longer matters to it."
+	 * A FIFTH AND NOT ALL OF IT SINCE 2026-12-30. The owner, 2026-12-26: "Thorns of glass or whatever it's call is still
+	 * way too strong." About 3 enemies in 100 carried it and it dealt about half of all the damage the owner took in
+	 * tier 2, up to 95% of the character's pool in one strike.
 	 *
 	 * DEALT THROUGH `UCataclysmSkillEffects::ApplyHit` AT `StrikeBackDamagePercent` OF THE CREATURE'S ATTACK DAMAGE,
 	 * the pipeline its own basic attack takes (`ACataclysmEnemyCharacter::AttackTarget`). Its attack damage attribute
@@ -351,6 +354,7 @@ public:
 	 */
 	static float StrikeBack(AActor* Creature, AActor* Attacker);
 
-	/** How much of the creature's own attack damage a strike back is: all of it. Issue #2749 (B2). */
-	static constexpr float StrikeBackDamagePercent = 100.0f;
+	/** How much of the creature's own attack damage a strike back is: a fifth, since 2026-12-30; all of it from issue
+	 *  #2749 (B2) until then. */
+	static constexpr float StrikeBackDamagePercent = 20.0f;
 };

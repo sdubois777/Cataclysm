@@ -10,13 +10,15 @@ struct FCataclysmDungeon;
  * The clock of a Timed dungeon. `docs/Cataclysm_GDD_v2.md`, Dungeon Sub-Types: "Failing the time limit is treated as
  * dying. Killing enemies adds time. Rewards scale with clear speed."
  *
- * Each floor reached gives its seconds, the first twice as many and the last some more, each kill gives one, what is left
- * carries over to the next floor, and there is no upper limit. At nought the character dies. The share of it left as the
+ * Each floor reached gives its seconds, tier 1's first twice as many and the last some more, each kill gives a quarter of one, what is left carries
+ * over to the next floor, and there is no upper limit. At nought the character dies. The share of it left as the
  * last floor's boss dies decides how many items that boss is sure to drop. `ACataclysmDungeonGameMode` holds one, steps it
  * every frame of play, and saves it.
  *
- * EVERY FIGURE IS A FIRST GUESS, ruled by the coordinating session on 2026-12-21 from floors timed in tiers 1 and 2 alone,
- * for the owner to tune after playing. `docs/DECISIONS.md` has what was measured. They are all in this struct.
+ * THE FIGURES ARE SET SO THAT A MEDIAN WALK ENDS WITH ABOUT A QUARTER OF ITS TIME LEFT, 2026-12-30, from 56 walks of the
+ * owner's play in tiers 1 to 4; nothing was measured above tier 4, so tiers 5 to 8 keep tier 4's. The owner,
+ * 2026-12-27, on the figures before: "Timed dungeons are way too generous". `docs/DECISIONS.md` has what was
+ * measured. They are all in this struct.
  *
  * IT READS NO CLOCK OF ITS OWN: it is stepped by the game's time, which stands still while the game is paused, and every
  * menu screen pauses the game in a dungeon.
@@ -24,16 +26,16 @@ struct FCataclysmDungeon;
 struct CATACLYSM_API FCataclysmTimedClock
 {
 	/** Seconds each floor gives, at difficulty tiers 1 to 8. */
-	static constexpr float FloorSecondsByTier[] = {180.0f, 165.0f, 150.0f, 135.0f, 120.0f, 105.0f, 90.0f, 75.0f};
+	static constexpr float FloorSecondsByTier[] = {200.0f, 110.0f, 110.0f, 90.0f, 90.0f, 90.0f, 90.0f, 90.0f};
 
-	/** How many times its tier's seconds the first floor gives, at every tier: a new character is slowest there. */
-	static constexpr float TimesOnTheFirstFloor = 2.0f;
+	/** How many times a floor's seconds the first floor gives at tier 1, where a new character is slowest; once at any other. */
+	static constexpr float TimesOnTheFirstFloorOfTierOne = 2.0f;
 
 	/** Seconds the last floor gives besides its own, for its boss. */
-	static constexpr float SecondsMoreOnTheLastFloor = 60.0f;
+	static constexpr float SecondsMoreOnTheLastFloor = 45.0f;
 
-	/** Seconds a kill gives, at every tier. */
-	static constexpr float SecondsAKill = 1.0f;
+	/** Seconds a kill gives, at every tier. At a whole second a character that kills one a second never lost any time. */
+	static constexpr float SecondsAKill = 0.25f;
 
 	/** With this many seconds left or fewer the clock is drawn in red. */
 	static constexpr float SecondsThatWarn = 30.0f;
@@ -48,10 +50,7 @@ struct CATACLYSM_API FCataclysmTimedClock
 	/** MORE LOOT FOR MORE TIME LEFT, the most first. Under the last step the boss drops what it drops in any dungeon. */
 	static constexpr FLootStep LootSteps[] = {{0.5f, 2.0f}, {0.25f, 1.5f}};
 
-	/**
-	 * How many items the last floor's boss is sure to drop in any dungeon of this many floors (issue #3047). 0 for one floor,
-	 * which has no boss (`FCataclysmDungeonFloorRules::BossAtTheExit`); an upgrade of a city can leave a dungeon only one.
-	 */
+	/** How many items the last floor's boss is sure to drop in any dungeon of this many floors (issue #3047). */
 	static int32 LastBossItems(int32 Floors);
 
 	/** How many it drops in place of `Items` with this share of the time left, a part of an item rounded up. */
@@ -96,9 +95,6 @@ struct CATACLYSM_API FCataclysmTimedClock
 
 	/** "4:05", rounded up to the second, so it reads 0:00 only when nothing is left. */
 	static FString Shown(float Seconds);
-
-	/** How the clock works, for the player to read before entering: on the empire map and on the city screen. */
-	static FString HowItWorks(int32 DifficultyTier, int32 Floors);
 
 private:
 	bool bRunning = false;

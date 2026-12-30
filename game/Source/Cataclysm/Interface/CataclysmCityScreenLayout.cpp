@@ -87,7 +87,8 @@ FString UCataclysmCityScreenLayout::StatusTextFor(const UCataclysmEmpireRun* Run
 		// because retaking it is a thing a player can plan for.
 		if (City->bErased)
 		{
-			return TEXT("Erased by the Void. It can never be retaken.");
+			return FString::Printf(TEXT("Erased by the Void with %d Void stacks. It can never be retaken."),
+								   UCataclysmEmpireMapLayout::VoidStacksShown(*City));
 		}
 
 		FString Fallen =
@@ -136,8 +137,7 @@ FString UCataclysmCityScreenLayout::StatusTextFor(const UCataclysmEmpireRun* Run
 	// touched reads exactly as it did. Out of the ten that erase it.
 	if (City->VoidStacks > 0)
 	{
-		Parts.Add(FString::Printf(TEXT("Void stacks %d / %d"), City->VoidStacks,
-								  UCataclysmEmpireMap::VoidStacksToErase));
+		Parts.Add(UCataclysmEmpireMapLayout::VoidStacksPart(*City));
 	}
 
 	// AND THE EDICT AN ASCENDANT LEFT ON IT, AND ONLY WHILE ITS DAYS RUN, since
@@ -284,12 +284,11 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 		const FString Removes = (Abomination.IsEmpty() ? FString() : TEXT(", ") + Abomination)
 			+ CityScreenStacksAClearRemoves(*City, *Dungeon) + CityScreenWeakensTheBoss(*Dungeon);
 
-		// A HOLLOW SAYS WHAT ITS NEXT HIT ADDS TO ITS CITY, since 2026-12-23: each adds more than the last. Every other
-		// dungeon's line is as it was.
-		if (Dungeon->IsHollow())
+		// A HOLLOW SAYS WHAT ITS NEXT HIT ADDS TO ITS CITY, since 2026-12-23: each adds more than the last. AND SO DOES AN
+		// ORDINARY DUNGEON THE VOID SENT, since 2026-12-30: "until it bites" said nothing of the up to three stacks it
+		// adds. Every other dungeon's line is as it was.
+		if (const int32 Adds = UCataclysmEmpireMapLayout::VoidStacksItsHitAdds(Run, DungeonId); Adds > 0)
 		{
-			const FCataclysmDungeonTimer* Timer = Run->Clock->FindTimer(DungeonId);
-			const int32 Adds = Dungeon->HollowStacksOnto(City->VoidStacks, Timer ? Timer->TimesResolved + 1 : 1);
 			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it adds %d Void stack%s%s"),
 									  *Marked, Dungeon->Floors, *Walk,
 									  Run->Clock->DaysUntilResolveFor(DungeonId), Adds, Adds == 1 ? TEXT("") : TEXT("s"),
@@ -685,7 +684,8 @@ FString UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect Eff
 	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:
 		return FString::Printf(TEXT("dungeons here have %d more floors"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:
-		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of 1"), Count);
+		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of 1; a Cow Level keeps its floors"),
+							   Count);
 	case ECataclysmCityUpgradeEffect::DungeonExperience:
 		return FString::Printf(TEXT("dungeons here give %dx the experience"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonMagicFind:
