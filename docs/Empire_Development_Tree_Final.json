@@ -1959,8 +1959,8 @@
     {
       "id": "basic_tres_t1d",
       "position": {
-        "x": -187.03599368693745,
-        "y": 70.46641641396266
+        "x": -150.5,
+        "y": 396.5
       },
       "data": {
         "kind": "basic",
@@ -2726,8 +2726,8 @@
     {
       "id": "basic_0000004y",
       "position": {
-        "x": -208.56235505114867,
-        "y": -100.8287170794388
+        "x": -347.62166600728665,
+        "y": -129.87815638638835
       },
       "data": {
         "kind": "basic",
@@ -2814,8 +2814,8 @@
     {
       "id": "basic_arts_t1e",
       "position": {
-        "x": -56.71140120187532,
-        "y": -181.1559936137709
+        "x": -137.50355001957658,
+        "y": -453.4286114384968
       },
       "data": {
         "kind": "basic",
@@ -2858,8 +2858,8 @@
     {
       "id": "basic_arts_t1g",
       "position": {
-        "x": -65.78820564190167,
-        "y": -232.00789654014525
+        "x": -73.0,
+        "y": -433.0
       },
       "data": {
         "kind": "basic",
@@ -2989,8 +2989,8 @@
     {
       "id": "basic_arts_t2e",
       "position": {
-        "x": -347.62166600728665,
-        "y": -129.87815638638835
+        "x": -208.56235505114867,
+        "y": -100.8287170794388
       },
       "data": {
         "kind": "basic",
@@ -3206,8 +3206,8 @@
     {
       "id": "basic_arts_t3g",
       "position": {
-        "x": -113.71593237311839,
-        "y": -343.4543776088945
+        "x": -190.0,
+        "y": -400.0
       },
       "data": {
         "kind": "basic",
@@ -3271,8 +3271,8 @@
     {
       "id": "basic_0000005f",
       "position": {
-        "x": -137.50355001957658,
-        "y": -453.4286114384968
+        "x": -56.71140120187532,
+        "y": -181.1559936137709
       },
       "data": {
         "kind": "basic",
@@ -5150,7 +5150,7 @@
     {
       "id": "edge_arts_000000f2",
       "source": "basic_arts_t1f",
-      "target": "basic_0000004y",
+      "target": "basic_arts_t2e",
       "sourceHandle": "n",
       "targetHandle": "s",
       "type": "dependency",
@@ -5161,19 +5161,19 @@
     },
     {
       "id": "edge_arts_000000f3",
-      "source": "basic_0000004y",
+      "source": "basic_arts_t2e",
       "target": "basic_00000053",
       "sourceHandle": "w",
       "targetHandle": "e",
       "type": "dependency",
       "data": {
-        "requiredPoints": 8
+        "requiredPoints": 4
       },
       "selected": false
     },
     {
       "id": "edge_arts_000000f5",
-      "source": "basic_arts_t2e",
+      "source": "basic_0000004y",
       "target": "basic_00000057",
       "sourceHandle": "w",
       "targetHandle": "e",
@@ -5245,20 +5245,20 @@
     },
     {
       "id": "edge_arts_0000010b",
-      "source": "basic_arts_t1g",
+      "source": "basic_0000005f",
       "target": "basic_arts_t2f",
       "sourceHandle": "n",
       "targetHandle": "s",
       "type": "dependency",
       "data": {
-        "requiredPoints": 8
+        "requiredPoints": 4
       },
       "selected": false
     },
     {
       "id": "edge_arts_0000010d",
-      "source": "basic_arts_t3g",
-      "target": "basic_0000005f",
+      "source": "basic_arts_t2f",
+      "target": "basic_arts_t1e",
       "sourceHandle": "n",
       "targetHandle": "s",
       "type": "dependency",
@@ -5269,7 +5269,7 @@
     },
     {
       "id": "edge_arts_0000010e",
-      "source": "basic_0000005f",
+      "source": "basic_arts_t1e",
       "target": "basic_0000005h",
       "sourceHandle": "w",
       "targetHandle": "e",
@@ -5342,7 +5342,7 @@
     {
       "id": "edge_hn49LcWDcr",
       "source": "basic_arts_t1d",
-      "target": "basic_0000004y",
+      "target": "basic_arts_t2e",
       "sourceHandle": "w",
       "targetHandle": "e",
       "type": "dependency",
@@ -5354,7 +5354,7 @@
     {
       "id": "edge_EF7GZrS69_",
       "source": "basic_00000053",
-      "target": "basic_arts_t2e",
+      "target": "basic_0000004y",
       "sourceHandle": "w",
       "targetHandle": "e",
       "type": "dependency",
@@ -5431,7 +5431,7 @@
       "targetHandle": "s",
       "type": "dependency",
       "data": {
-        "requiredPoints": 2
+        "requiredPoints": 8
       },
       "selected": false
     },
@@ -5745,7 +5745,7 @@
     },
     {
       "id": "edge_dgGxOo6wkE",
-      "source": "basic_arts_t3g",
+      "source": "basic_arts_t2f",
       "target": "keystone_gALCYbB4Yr",
       "sourceHandle": "e",
       "targetHandle": "s",
@@ -5757,13 +5757,13 @@
     },
     {
       "id": "edge_qQ8PfX5jt2",
-      "source": "basic_0000005f",
+      "source": "basic_arts_t1e",
       "target": "keystone_cLiRR6p7B7",
       "sourceHandle": "n",
       "targetHandle": "s",
       "type": "dependency",
       "data": {
-        "requiredPoints": 5
+        "requiredPoints": 8
       },
       "selected": false
     },
@@ -5793,7 +5793,7 @@
     },
     {
       "id": "edge_sFqFsNv5N7",
-      "source": "basic_tres_t1d",
+      "source": "basic_tres_t1f",
       "target": "basic_0000003r",
       "sourceHandle": "w",
       "targetHandle": "e",
@@ -5819,6 +5819,18 @@
       "id": "edge_-rClCXme9B",
       "source": "basic_00000046",
       "target": "basic_00000041",
+      "sourceHandle": "s",
+      "targetHandle": "n",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 3
+      },
+      "selected": false
+    },
+    {
+      "id": "edge_tres_golden_age_tax",
+      "source": "basic_00000046",
+      "target": "basic_tres_t1d",
       "sourceHandle": "s",
       "targetHandle": "n",
       "type": "dependency",
