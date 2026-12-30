@@ -23,8 +23,8 @@ class UAbilitySystemComponent;
  * HIT" until issue #2749 corrected it.
  *
  * AND A CREATURE'S THORNS OF GLASS IS NOT RETALIATION SINCE ISSUE #2749 (B2). It
- * strikes back with the creature's own attack damage, whatever the blow it took
- * was worth: `StrikeBack` below. It is decided at the same place and under the
+ * strikes back with a fifth of the creature's own attack damage (all of it until
+ * 2026-12-30), whatever the blow it took was worth: `StrikeBack` below. It is decided at the same place and under the
  * same conditions as retaliation.
  *
  * THE RULES LIVED IN `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`

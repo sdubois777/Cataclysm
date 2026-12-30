@@ -5,9 +5,10 @@ they're able to clear the cataclysm boss on the previous tier. So clearing the c
 shouldn't result in them getting wrecked every dungeon." In the simulation the character that just beats tier 1's arena
 boss lost all 127 of tier 2's opening dungeons at the old figures, on their first floor. The coordinating session ruled
 the fix on 2026-12-19 (`docs/DECISIONS.md`): tier 2's damage scale is its own figure, 0.0208 rather than the line's 0.314;
-the Herald and Legendary cut stays a half at tier 2; tier 2's health factor stays 1.16; tier 2's arena boss holds 1.89
-times its rung's health and strikes for 0.00807 of its damage (0.0699 until the end-of-tier boss rule later that day, then 0.0946 until
-2026-12-20, when the same plain hit was kept on the Pillar's new scale).
+the Herald and Legendary cut stays a half at tier 2; tier 2's health factor stays 1.16; tier 2's arena boss
+holds 4.44 times its rung's health and strikes for 0.05 of its damage since 2026-12-30, from the owner's play (1.89 times
+the health until then; of the damage 0.0699 until the end-of-tier boss rule later on 2026-12-19, 0.0946 until 2026-12-20,
+when the same plain hit was kept on the Pillar's new scale, and 0.00807 until 2026-12-30).
 Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below), and on
 2026-12-20 the owner chose 11.7 times that: "Flat 11.7x now".
 Tiers 3 to 8 were fitted and not adopted; they were scaled from tier 2 on 2026-12-21

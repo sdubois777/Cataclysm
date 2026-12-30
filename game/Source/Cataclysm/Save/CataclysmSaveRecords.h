@@ -2194,6 +2194,17 @@ public:
 	bool bMarkedByConsumption = false;
 
 	/**
+	 * Whether this record was written since the Consumption Thresholds of 2026-12-30, which are about twice the ones before.
+	 *
+	 * A mark in a record without it may come from a limit that no longer stands, so the load takes that mark off when the
+	 * worn residue is under the tier's limit of today (`FCataclysmSaveApply::CharacterInto`). EVERY SAVE WRITES TRUE, so it
+	 * is done once: afterwards taking gear off and loading again clears nothing, and only killing the double does (the
+	 * owner's rule O1). NO NEW VERSION: false, the default, is what a record written before the field means.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bMarkIsOfTheLimitsOf20261230 = false;
+
+	/**
 	 * The build the character had when it crossed the Consumption Threshold, which its corrupted double wears: the
 	 * owner's decision of 2026-11-02 (O4), "the double is the character as it was at the crossing". Issue #2688.
 	 * `ACataclysmPlayerState::ConsumptionBuild`. EMPTY (no worn items) for an unmarked character, and for a character

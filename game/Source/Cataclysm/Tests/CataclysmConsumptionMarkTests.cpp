@@ -333,6 +333,135 @@ bool FCataclysmConsumptionMarkSavedAndLoaded::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
+// A mark from the limits before 2026-12-30
+// ---------------------------------------------------------------------------
+
+namespace CataclysmConsumptionMarkTest
+{
+	/**
+	 * A marked character wearing 2,150 of residue, which was past tier 1's limit of 1,950 and is under today's 4,000, saved;
+	 * and what a second character is after loading that record, changed by `Change` first.
+	 */
+	struct FLoadedMark
+	{
+		bool bUsable = false;
+		bool bSavedWithTheFlag = false;
+		bool bLoaded = false;
+		bool bMarked = false;
+		float Residue = 0.0f;
+		bool bSavedAgain = false;
+		bool bSavedAgainMarked = false;
+		bool bSavedAgainWithTheFlag = false;
+	};
+
+	FLoadedMark LoadAMark(bool bRecordFromBefore, float MoreResidue)
+	{
+		FLoadedMark Out;
+		FMarkScene Scene = MakeScene(/*bWriting=*/true);
+		FMarkScene Fresh = MakeScene(/*bWriting=*/true);
+		ON_SCOPE_EXIT
+		{
+			for (const FMarkScene* Each : {&Scene, &Fresh})
+			{
+				if (Each->Writer)
+				{
+					Delete(Each->Writer->RunSlotName());
+					Delete(Each->Writer->CharacterSlotName());
+				}
+				if (Each->World)
+				{
+					Each->World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+				}
+			}
+		};
+		if (!Scene.IsUsable() || !Scene.Writer || !Fresh.IsUsable() || !Fresh.Writer)
+		{
+			return Out;
+		}
+		Wear(*Scene.Character, Of(HelmBase, 2150.0f));
+		if (MoreResidue > 0.0f)
+		{
+			Wear(*Scene.Character, Of(BootsBase, MoreResidue));
+		}
+		Scene.State->MarkByConsumption();
+		Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		UCataclysmCharacterSave* Record = ReadCharacter(Scene.Writer->CharacterSlotName());
+		if (!Record || !Record->bMarkedByConsumption)
+		{
+			return Out;
+		}
+		Out.bUsable = true;
+		Out.bSavedWithTheFlag = Record->bMarkIsOfTheLimitsOf20261230;
+		if (bRecordFromBefore)
+		{
+			Record->bMarkIsOfTheLimitsOf20261230 = false;
+		}
+		int32 Refused = 0;
+		FString Why;
+		Out.bLoaded = FCataclysmSaveApply::CharacterInto(*Record, *Fresh.Character, Refused, Why);
+		Out.bMarked = Fresh.State->IsMarkedByConsumption();
+		Out.Residue = Fresh.Character->GetEquipment()->WornResidue();
+
+		Fresh.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		if (const UCataclysmCharacterSave* Again = ReadCharacter(Fresh.Writer->CharacterSlotName()))
+		{
+			Out.bSavedAgain = true;
+			Out.bSavedAgainMarked = Again->bMarkedByConsumption;
+			Out.bSavedAgainWithTheFlag = Again->bMarkIsOfTheLimitsOf20261230;
+		}
+		return Out;
+	}
+}
+
+/** A record from before the limits rose: its mark goes when the worn residue is under today's limit, and stays when not. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionMarkOfTheOldLimits,
+	"Cataclysm.ConsumptionMark.AMarkFromTheOldLimitsGoesOnceWhenTheResidueIsUnderTheNewOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmConsumptionMarkOfTheOldLimits::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmConsumptionMarkTest;
+	const float Limit = UCataclysmEquipmentComponent::ConsumptionThresholdFor(1);
+
+	const FLoadedMark Under = LoadAMark(/*bRecordFromBefore=*/true, 0.0f);
+	if (!TestTrue(TEXT("set-up: a marked record was saved and loaded"), Under.bUsable && Under.bLoaded))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: its residue is under today's limit"), Under.Residue >= 2150.0f && Under.Residue < Limit);
+	TestFalse(TEXT("**the mark of the old limit is gone**"), Under.bMarked);
+	TestTrue(TEXT("the next save is unmarked and says it was done"),
+			 Under.bSavedAgain && !Under.bSavedAgainMarked && Under.bSavedAgainWithTheFlag);
+
+	const FLoadedMark Over = LoadAMark(/*bRecordFromBefore=*/true, 2100.0f);
+	TestTrue(TEXT("set-up: a second such record is past today's limit"), Over.bLoaded && Over.Residue >= Limit);
+	TestTrue(TEXT("CONTROL: its mark stays"), Over.bMarked);
+	TestTrue(TEXT("and is saved as one of today's limits, so gear taken off later clears nothing"),
+			 Over.bSavedAgainMarked && Over.bSavedAgainWithTheFlag);
+	return true;
+}
+
+/** Any record a save has written since: under the limit or not, the mark stays until the double dies (O1). */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionMarkOfTodaysLimits,
+	"Cataclysm.ConsumptionMark.AMarkOfTodaysLimitsStaysWhenGearIsTakenOffAndTheGameIsLoaded",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmConsumptionMarkOfTodaysLimits::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmConsumptionMarkTest;
+	const FLoadedMark Loaded = LoadAMark(/*bRecordFromBefore=*/false, 0.0f);
+	if (!TestTrue(TEXT("set-up: a marked record was saved and loaded"), Loaded.bUsable && Loaded.bLoaded))
+	{
+		return false;
+	}
+	TestTrue(TEXT("every save says its mark is of today's limits"), Loaded.bSavedWithTheFlag);
+	TestTrue(TEXT("set-up: its residue is under today's limit"),
+			 Loaded.Residue < UCataclysmEquipmentComponent::ConsumptionThresholdFor(1));
+	TestTrue(TEXT("**the mark stays**"), Loaded.bMarked);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // A record from before the mark
 // ---------------------------------------------------------------------------
 

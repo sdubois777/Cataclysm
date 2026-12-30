@@ -38,6 +38,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
+#include "Items/CataclysmWearing.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmPlayerState.h"
@@ -1192,6 +1193,22 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	// THE WORN GEAR AND THE BAG, EACH IN ITS SAVED PLACE. The bag replaces the
 	// weapon possession put into it when the creation choice swapped weapons.
 	Equipment->RestoreWornGear(Worn);
+
+	// A MARK FROM THE LIMITS BEFORE 2026-12-30 GOES, ONCE, when the gear just put back is under the limit of today: the hunt
+	// reads the mark and not the residue. Only for a record no save has written since; every later mark is taken off by the
+	// double's death alone (the owner's rule O1). `UCataclysmCharacterSave::bMarkIsOfTheLimitsOf20261230`.
+	if (State->IsMarkedByConsumption() && !Record.bMarkIsOfTheLimitsOf20261230)
+	{
+		const float Residue = UCataclysmWearing::CountedWornResidue(Equipment, Equipment->WornResidue());
+		const float Limit = UCataclysmEquipmentComponent::ConsumptionThresholdFor(State->GetDifficultyTier());
+		if (Residue < Limit)
+		{
+			State->ClearConsumptionMark();
+			UE_LOG(LogCataclysm, Log, TEXT("Consumption mark of the old limits taken off: worn residue %.0f of %.0f."),
+				   Residue, Limit);
+		}
+	}
+
 	// THE TWO TABS FIRST (#2849, record version 16), because `RestoreSlots` adds to them any stack a saved gear slot
 	// still holds, and `RestoreStacks` empties them before it fills them.
 	Inventory->RestoreStacks(Record.CarriedMaterials, Record.CarriedGems);
