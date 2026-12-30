@@ -238,12 +238,15 @@ def test_the_whole_trees_line_says_how_many_points_work_now() -> None:
     line = body(LAYOUT_CPP, "FString UCataclysmEmpireTreeLayout::BranchLine(")
     assert 'TEXT("%s: %d point%s spent, %d work%s now"), *ViewLabel(View), SpentInTree' in line
     assert 'WorkingInTree, WorkingInTree == 1 ? TEXT("s") : TEXT("")' in line
-    assert 'TEXT("%s: %d point%s spent here, %d in the whole tree")' in line, "a branch's own line is as it was"
+    assert 'TEXT("%s: %d point%s spent here, %d in the whole tree")' in line, "a branch whose points all work"
+    assert 'if (WorkingHere < SpentHere)' in line and 'spent here, %d work%s now; %d in the whole tree")' in line
     shown = body(WIDGET_CPP, "FText UCataclysmEmpireTreeWidget::BranchText(")
-    assert ("UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), "
-            "UCataclysmGameInstance::OpenTierFor(Context()))") in shown
+    assert "const int32 Open = UCataclysmGameInstance::OpenTierFor(Context());" in shown
+    assert "UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), Open, ShownBranch)" in shown
+    assert "UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), Open))" in shown
     awake = body(TREE_CPP, "int32 UCataclysmEmpireTree::SpentAwake(")
-    assert "if (Spent.Points > 0 && !IsAsleep(NodeTable, Spent.Node, OpenTier)) { Sum += Spent.Points; }" in awake
+    assert ("if (Spent.Points > 0 && !IsAsleep(NodeTable, Spent.Node, OpenTier) "
+            "&& (InBranch.IsEmpty() || BranchOf(NodeTable, Spent.Node) == InBranch)) { Sum += Spent.Points; }") in awake
 
 
 # --------------------------------------------------------------------------

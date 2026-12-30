@@ -1431,12 +1431,13 @@ FCataclysmPassiveAllocation UCataclysmEmpireTree::WakingAllocation(const UDataTa
 }
 
 int32 UCataclysmEmpireTree::SpentAwake(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
-									   int32 OpenTier)
+									   int32 OpenTier, const FString& InBranch)
 {
 	int32 Sum = 0;
 	for (const FCataclysmSpentNode& Spent : Allocation.Nodes)
 	{
-		if (Spent.Points > 0 && !IsAsleep(NodeTable, Spent.Node, OpenTier))
+		if (Spent.Points > 0 && !IsAsleep(NodeTable, Spent.Node, OpenTier)
+			&& (InBranch.IsEmpty() || BranchOf(NodeTable, Spent.Node) == InBranch))
 		{
 			Sum += Spent.Points;
 		}

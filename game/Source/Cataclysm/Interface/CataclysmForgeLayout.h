@@ -402,10 +402,12 @@ struct FCataclysmCraftRow
 
 	/**
 	 * A line of words that belongs to the action row above it, or stands for a thing the piece has: a base's built-in
-	 * stats under its row on the Forge tab (2026-12-30). Drawn as text in the ink colour at the note's size, not greyed,
-	 * since it gives no reason for a refusal; `bAvailable` is false with it, so no press reaches it.
+	 * stats under its row on the Forge tab (2026-12-30). Drawn as an action row's reason line is, small and quiet, and
+	 * set in as the rows' names are; `bAvailable` is false with it, so no press reaches it. `bInInk` keeps the ink colour
+	 * and the note's size for the line to be read first, "Base now: ...".
 	 */
 	bool bDetail = false;
+	bool bInInk = false;
 
 	/**
 	 * A listed line, not an action: an enchantment learned, on the Learned tab. Drawn as text in the enchantment colour

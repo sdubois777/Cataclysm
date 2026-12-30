@@ -5814,9 +5814,16 @@ void UCataclysmAbilitySystemComponent::NoteSkillUseBegan(const FGameplayAbilityS
 		// this frame: the basic attack's rule of 2026-12-21 (`ACataclysmPlayerController::TrySwing`), the owner's of
 		// 2026-12-30 for every skill with no cooldown. One over earlier than that, because no key was held, is counted
 		// from now, so no time is ever owed.
+		//
+		// WITH TWO MILLISECONDS MORE THAN THE FRAME. A swing of a whole number of frames ends on a frame, and the clock can
+		// stand a rounding error short of that end: the use then begins one frame later, and what it lies behind is a frame
+		// and that error. Asked for the bare frame it was counted from now, and a held Gravebell lost a frame at every use
+		// (109, 109 and 108 frames for swings of 108; 2026-12-30).
+		constexpr float RoundingSeconds = 0.002f;
 		float From = Now;
 		if (const float* const LastWasOver = SwingsInUse.Find(Handle);
-			LastWasOver && *LastWasOver <= Now && Now - *LastWasOver <= World->GetDeltaSeconds() && WaitsOutItsOwnSwing(Handle))
+			LastWasOver && *LastWasOver <= Now && Now - *LastWasOver <= World->GetDeltaSeconds() + RoundingSeconds
+			&& WaitsOutItsOwnSwing(Handle))
 		{
 			From = *LastWasOver;
 		}

@@ -891,7 +891,13 @@ bool FCataclysmReadyLateGroundTest::RunTest(const FString&)
 		{
 			Second->Step(KeyedFrameSeconds);
 		}
-		TestEqual(TEXT("and leaves its own ground"), ReadyZones(Keys), 2);
+		// IT LANDS ON THE FIRST PYRE'S GROUND, so the two are one fire, larger and with its time begun again: the owner's
+		// "Merge and grow" of 2026-12-06 (`ACataclysmGroundZone::LiveZoneToMergeInto`), for every skill's own ground.
+		TestEqual(TEXT("**ITS GROUND AND THE FIRST ONE'S ARE ONE FIRE**"), ReadyZones(Keys), 1);
+		for (TActorIterator<ACataclysmGroundZone> Fire(Keys.World); Fire; ++Fire)
+		{
+			TestEqual(TEXT("**WHICH IS THE SECOND PYRE'S, GROWN OVER THE FIRST'S**"), Fire->MergesTaken, 1);
+		}
 	}
 	return true;
 }

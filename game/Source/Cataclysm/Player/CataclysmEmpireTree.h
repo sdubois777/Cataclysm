@@ -889,8 +889,10 @@ public:
 	static FCataclysmPassiveAllocation WakingAllocation(const UDataTable* NodeTable, const UDataTable* EffectTable,
 														const FCataclysmPassiveAllocation& Allocation, int32 OpenTier);
 
-	/** How many of the allocation's points sit in nodes that work while `OpenTier` is open. */
-	static int32 SpentAwake(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation, int32 OpenTier);
+	/** How many of the allocation's points sit in nodes that work while `OpenTier` is open: those of `InBranch`, or of the
+	 *  whole tree when none is named. */
+	static int32 SpentAwake(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation, int32 OpenTier,
+							const FString& InBranch = FString());
 
 	/**
 	 * What a sleeping node's detail says: "Works from tier 3. This run is in tier 1." Empty for a node that works now.

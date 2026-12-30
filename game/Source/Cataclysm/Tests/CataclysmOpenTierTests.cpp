@@ -28,34 +28,17 @@
  */
 namespace CataclysmOpenTierTest
 {
-	/** `Run_v23.json` with its `bOpensWithTheTier` line taken out: a run file as a disk held it before 2026-12-30. */
-	bool TheFixtureWithoutTheValue(FAutomationTestBase& Test, FString& OutOlder)
+	/** A run record's text with its `bOpensWithTheTier` line taken out: a run file as a disk held it before 2026-12-30. */
+	bool WithoutTheValue(FAutomationTestBase& Test, const FString& Text, FString& OutOlder)
 	{
-		FString Text;
-		FString Reason;
-		if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
-		{
-			Test.AddError(Reason);
-			return false;
-		}
-		const FString Line = TEXT("\t\"bOpensWithTheTier\": true,\r\n");
-		const FString Alternate = TEXT("\t\"bOpensWithTheTier\": true,\n");
 		OutOlder = Text;
-		if (OutOlder.Contains(Line))
+		for (const TCHAR* const Line : {TEXT("\t\"bOpensWithTheTier\": true,\r\n"), TEXT("\t\"bOpensWithTheTier\": true,\n")})
 		{
-			OutOlder = OutOlder.Replace(*Line, TEXT(""));
+			OutOlder.ReplaceInline(Line, TEXT(""));
 		}
-		else if (OutOlder.Contains(Alternate))
-		{
-			OutOlder = OutOlder.Replace(*Alternate, TEXT(""));
-		}
-		else
-		{
-			Test.AddError(TEXT("Run_v23.json no longer carries a bOpensWithTheTier line to remove, so this test would "
-							   "prove nothing."));
-			return false;
-		}
-		return Test.TestFalse(TEXT("CONTROL: the older shape really is missing the value"),
+		return Test.TestTrue(TEXT("CONTROL: the text carried a bOpensWithTheTier line, or this test would prove nothing"),
+							 OutOlder.Len() < Text.Len())
+			&& Test.TestFalse(TEXT("CONTROL: the older shape really is missing the value"),
 							  OutOlder.Contains(TEXT("bOpensWithTheTier")));
 	}
 
@@ -72,6 +55,42 @@ namespace CataclysmOpenTierTest
 										  FCataclysmSaveStorage::Describe(Result), *Message));
 		}
 		return Read;
+	}
+
+	/** A run's record as a save writes it, as text. */
+	bool WrittenAsText(FAutomationTestBase& Test, const UCataclysmEmpireRun& Run, FString& OutJson)
+	{
+		UCataclysmRunSave* Record = NewObject<UCataclysmRunSave>();
+		Record->SchemaVersion = UCataclysmRunSave::SchemaVersionNow;
+		FString Why;
+		FCataclysmSaveGather::RunClockFrom(Run, *Record);
+		FCataclysmSaveGather::CitiesFrom(Run, *Record);
+		FCataclysmSaveGather::SurgeScheduleFrom(Run, *Record);
+		FCataclysmSaveGather::ProgressFrom(Run, *Record);
+		FCataclysmSaveGather::IdentityFrom(Run, *Record);
+		if (!Test.TestTrue(TEXT("set-up: the run is written"), FCataclysmSaveGather::DungeonsFrom(Run, *Record, Why)
+																   && FCataclysmSaveStorage::ToJson(Record, OutJson, Why)))
+		{
+			Test.AddError(Why);
+			return false;
+		}
+		return Test.TestTrue(TEXT("the record holds what the run holds"), Record->bOpensWithTheTier == Run.bOpensWithTheTier);
+	}
+
+	/** A run's text read again and put back into a new run, or null with an error added. */
+	UCataclysmEmpireRun* PutBack(FAutomationTestBase& Test, const FString& Text)
+	{
+		UCataclysmRunSave* Read = RecordOf(Test, Text);
+		UCataclysmEmpireRun* Loaded = NewObject<UCataclysmEmpireRun>();
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		FString Why;
+		if (Read == nullptr || !Test.TestTrue(TEXT("set-up: the record is read back into a run"),
+											  FCataclysmSaveApply::RunInto(*Read, *Loaded, Why)))
+		{
+			Test.AddError(Why);
+			return nullptr;
+		}
+		return Loaded;
 	}
 }
 
@@ -176,9 +195,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenTierOfAnOlderFileTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Run_v23.json` without its `bOpensWithTheTier` line, the shape a run file had before 2026-12-30, still loads, reads
- * false, and put back into a run at tier 1 has everything open. CONTROL: the committed file, which holds true, put back
- * at tier 1 has tier 1 open. The record's version did not move.
+ * `Run_v23.json` without its `bOpensWithTheTier` line, the shape a run file had before 2026-12-30, still loads and reads
+ * false; the record's version did not move. PUT BACK INTO A RUN: that file holds two cities of the map's 25 and cannot be,
+ * so a run at tier 1 is written as a save writes it. Without the line it loads with everything open. CONTROL: with it, tier
+ * 1 is open.
  */
 bool FCataclysmOpenTierOfAnOlderFileTest::RunTest(const FString&)
 {
@@ -186,54 +206,44 @@ bool FCataclysmOpenTierOfAnOlderFileTest::RunTest(const FString&)
 
 	TestEqual(TEXT("the run record's version did not move for the value"), UCataclysmRunSave::SchemaVersionNow, 23);
 
-	FString Older;
-	if (!TheFixtureWithoutTheValue(*this, Older))
-	{
-		return false;
-	}
-	UCataclysmRunSave* Before = RecordOf(*this, Older);
-	if (Before == nullptr)
-	{
-		return false;
-	}
-	TestFalse(TEXT("a file without the value reads false"), Before->bOpensWithTheTier);
-	TestEqual(TEXT("CONTROL: nothing else was lost with it: the day still reads"), Before->Day, 118);
-
-	Before->DifficultyTier = 1; // The file says 4, where both answers are 4; at tier 1 they differ.
-	UCataclysmEmpireRun* Loaded = NewObject<UCataclysmEmpireRun>();
-	FString Why;
-	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
-	if (!TestTrue(TEXT("the older record is put back into a run"), FCataclysmSaveApply::RunInto(*Before, *Loaded, Why)))
-	{
-		AddError(Why);
-		return false;
-	}
-	TestFalse(TEXT("the loaded run does not open with its tier"), Loaded->bOpensWithTheTier);
-	TestEqual(TEXT("so at tier 1 it still has everything open"), Loaded->OpenTier(), 4);
-
 	FString Text;
 	FString Reason;
+	FString Older;
 	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
 	{
 		AddError(Reason);
 		return false;
 	}
 	UCataclysmRunSave* Now = RecordOf(*this, Text);
-	if (Now == nullptr)
+	UCataclysmRunSave* Before = WithoutTheValue(*this, Text, Older) ? RecordOf(*this, Older) : nullptr;
+	if (Now == nullptr || Before == nullptr)
 	{
 		return false;
 	}
 	TestTrue(TEXT("CONTROL: the committed file holds true"), Now->bOpensWithTheTier);
-	Now->DifficultyTier = 1;
-	UCataclysmEmpireRun* LoadedNow = NewObject<UCataclysmEmpireRun>();
-	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten2; // Issue #2928: the Cataclysms this run faces are named.
-	if (!TestTrue(TEXT("CONTROL: the committed record is put back into a run"),
-				  FCataclysmSaveApply::RunInto(*Now, *LoadedNow, Why)))
+	TestFalse(TEXT("a file without the value reads false"), Before->bOpensWithTheTier);
+	TestEqual(TEXT("CONTROL: nothing else was lost with it: the day still reads"), Before->Day, 118);
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/* InSeed */ 1230, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* InDifficultyTier */ 1);
+	Run->bOpensWithTheTier = true;
+	FString Written;
+	FString WrittenOlder;
+	if (!WrittenAsText(*this, *Run, Written) || !WithoutTheValue(*this, Written, WrittenOlder))
 	{
-		AddError(Why);
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: put back at tier 1, it has tier 1 open"), LoadedNow->OpenTier(), 1);
+	const UCataclysmEmpireRun* Loaded = PutBack(*this, WrittenOlder);
+	const UCataclysmEmpireRun* LoadedNow = PutBack(*this, Written);
+	if (Loaded == nullptr || LoadedNow == nullptr)
+	{
+		return false;
+	}
+	TestFalse(TEXT("the loaded run does not open with its tier"), Loaded->bOpensWithTheTier);
+	TestEqual(TEXT("CONTROL: it is at tier 1"), Loaded->DifficultyTier, 1);
+	TestEqual(TEXT("**so at tier 1 it still has everything open**"), Loaded->OpenTier(), 4);
+	TestEqual(TEXT("CONTROL: the same record with the value has tier 1 open"), LoadedNow->OpenTier(), 1);
 	return true;
 }
 
@@ -254,30 +264,11 @@ bool FCataclysmOpenTierIsSavedTest::RunTest(const FString&)
 		Run->Begin(/* InSeed */ 1230, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* InDifficultyTier */ 2);
 		Run->bOpensWithTheTier = bOpens;
 
-		UCataclysmRunSave* Record = NewObject<UCataclysmRunSave>();
-		Record->SchemaVersion = UCataclysmRunSave::SchemaVersionNow;
-		FString Why;
 		FString Json;
-		FCataclysmSaveGather::RunClockFrom(*Run, *Record);
-		FCataclysmSaveGather::CitiesFrom(*Run, *Record);
-		FCataclysmSaveGather::SurgeScheduleFrom(*Run, *Record);
-		FCataclysmSaveGather::ProgressFrom(*Run, *Record);
-		FCataclysmSaveGather::IdentityFrom(*Run, *Record);
-		if (!TestTrue(TEXT("set-up: the run is written"), FCataclysmSaveGather::DungeonsFrom(*Run, *Record, Why)
-															  && FCataclysmSaveStorage::ToJson(Record, Json, Why)))
+		const UCataclysmEmpireRun* Loaded =
+			CataclysmOpenTierTest::WrittenAsText(*this, *Run, Json) ? CataclysmOpenTierTest::PutBack(*this, Json) : nullptr;
+		if (Loaded == nullptr)
 		{
-			AddError(Why);
-			return false;
-		}
-		TestTrue(TEXT("the record holds what the run holds"), Record->bOpensWithTheTier == bOpens);
-
-		UCataclysmRunSave* Read = CataclysmOpenTierTest::RecordOf(*this, Json);
-		UCataclysmEmpireRun* Loaded = NewObject<UCataclysmEmpireRun>();
-		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten2; // Issue #2928: the Cataclysms this run faces are named.
-		if (Read == nullptr || !TestTrue(TEXT("set-up: the record is read back into a run"),
-										 FCataclysmSaveApply::RunInto(*Read, *Loaded, Why)))
-		{
-			AddError(Why);
 			return false;
 		}
 		TestEqual(bOpens ? TEXT("a run that opens with its tier loads with tier 2 open")

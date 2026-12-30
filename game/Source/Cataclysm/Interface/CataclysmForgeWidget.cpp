@@ -943,6 +943,7 @@ void UCataclysmForgeWidget::ComposeRows()
 				Stats.Family = Family;
 				Stats.bAvailable = false;
 				Stats.bDetail = true;
+				Stats.bInInk = Action.bToday;
 				if (!Stats.Label.IsEmpty())
 				{
 					ShownRows.Add(Stats);
@@ -1281,11 +1282,18 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			Text->SetText(FText::FromString(Row.Label));
 			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx
 										  : Row.bListed ? Look::RowFontPx
-										  : Row.bDetail ? Look::NoteFontPx
+										  : Row.bInInk ? Look::NoteFontPx
 										  : Look::ReasonFontPx));
+			if (Row.bDetail && DetailLabel)
+			{
+				// THE SCREEN'S REGULAR FACE, as an action row's reason line has it: a text block made here is bold.
+				FSlateFontInfo Quiet = DetailLabel->GetFont();
+				Quiet.Size = Text->GetFont().Size;
+				Text->SetFont(Quiet);
+			}
 			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading()
 												 : Row.bListed ? Look::Enchantment()
-												 : Row.bDetail ? Look::Ink()
+												 : Row.bInInk ? Look::Ink()
 												 : Look::Greyed()));
 			Text->SetAutoWrapText(true);
 			Made = Text;
@@ -1315,7 +1323,8 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			// THE INSET FROM THE SCROLL BAR ON EVERY ROW BUT AN ACTION ROW, which keeps it inside its ground (2026-12-18).
 			const float RightPx = Made->IsA<UCataclysmCraftActionRow>() ? 0.0f : Look::ScrollTextInsetPx;
 			RowSlot->SetPadding(
-				FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx, bLine ? 0.0f : Look::RowGapPx));
+				FMargin(Row.bDetail ? Look::ActionPaddingXPx : 0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx,
+						bLine ? 0.0f : Look::RowGapPx));
 		}
 	}
 }

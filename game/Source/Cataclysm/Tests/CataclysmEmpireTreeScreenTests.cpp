@@ -239,17 +239,22 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  UCataclysmEmpireTreeLayout::BankLine(1.0, true),
 			  FString(TEXT("1 empire upgrade point to spend; this character's own")));
 
-	TestEqual(TEXT("a branch's points, one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Centre"), 1, 26, 26),
+	TestEqual(TEXT("a branch's points, one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Centre"), 1, 1, 26, 26),
 			  FString(TEXT("The centre: 1 point spent here, 26 in the whole tree")));
-	TestEqual(TEXT("and more than one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Architect"), 3, 3, 3),
+	TestEqual(TEXT("and more than one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Architect"), 3, 3, 3, 3),
 			  FString(TEXT("Architect: 3 points spent here, 3 in the whole tree")));
+	TestEqual(TEXT("a branch some of whose points sleep says how many work now"),
+			  UCataclysmEmpireTreeLayout::BranchLine(TEXT("Explorer"), 26, 8, 106, 40),
+			  FString(TEXT("Explorer: 26 points spent here, 8 work now; 106 in the whole tree")));
+	TestEqual(TEXT("and one that works"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Explorer"), 2, 1, 2, 1),
+			  FString(TEXT("Explorer: 2 points spent here, 1 works now; 2 in the whole tree")));
 	// AND HOW MANY OF THEM WORK IN THE TIER THE RUN HAS OPEN, since 2026-12-30: until then "The whole tree: 26 points
 	// spent".
 	TestEqual(TEXT("the whole tree's line says the tree's points once, and how many work now"),
-			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 26, 26, 14),
+			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 26, 14, 26, 14),
 			  FString(TEXT("The whole tree: 26 points spent, 14 work now")));
 	TestEqual(TEXT("one point, and one that works"),
-			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 1, 1, 1),
+			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 1, 1, 1, 1),
 			  FString(TEXT("The whole tree: 1 point spent, 1 works now")));
 
 	TestEqual(TEXT("a node's name beside its mark: its name and points"), UCataclysmEmpireTreeLayout::NodeLabel(*Integrity, 2),
@@ -2337,7 +2342,7 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
  * A NODE WHOSE CIRCLE THE RUN'S TIER HAS NOT OPENED IS DRAWN DIM AND SAYS SO, where the player reads it before a point is
  * spent: on its tool tip and in the line under the branch, "Works from tier 2. This run is in tier 1." It is not dimmed
  * as a node that cannot be bought is, because it can be. The whole tree's line says how many points were spent and how
- * many work now. A run of tier 2 wakes the second circle. Without a run the tree is read as in tier 1. CONTROL: a node of
+ * many work now, and a branch's line does while some of its points sleep. A run of tier 2 wakes the second circle. Without a run the tree is read as in tier 1. CONTROL: a node of
  * the first circle is drawn in full and says nothing of it. Prints "SLEEPING".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenSleepingTest,
@@ -2413,9 +2418,15 @@ bool FCataclysmEmpireTreeScreenSleepingTest::RunTest(const FString&)
 	TestFalse(TEXT("CONTROL: and its line says nothing of a tier"), ReadOfAnAwakeNode.Contains(TEXT("Works from tier")));
 	TestEqual(TEXT("**the whole tree's line says how many points work now**"), WholeAtOne,
 			  FString(TEXT("The whole tree: 21 points spent, 16 work now")));
+	Screen->ShowBranch(TEXT("Architect"));
+	TestEqual(TEXT("**and a branch's own line says how many of its points do**"), Screen->BranchText().ToString(),
+			  FString(TEXT("Architect: 21 points spent here, 16 work now; 21 in the whole tree")));
 
 	// TIER 2: the second circle wakes, the third still sleeps.
 	Run->DifficultyTier = 2;
+	TestEqual(TEXT("in tier 2 all of the branch's points work, and its line says no more than it did"),
+			  Screen->BranchText().ToString(), FString(TEXT("Architect: 21 points spent here, 21 in the whole tree")));
+	Screen->ShowBranch(UCataclysmEmpireTreeLayout::WholeTreeView);
 	UCataclysmChoiceButton* Woken = Mark(MasonryTechniques);
 	TestEqual(TEXT("in tier 2 the second circle's mark is drawn in full"), Woken->GetMarkColour().A, 1.0f, 0.001f);
 	TestTrue(TEXT("with no tool tip"), Woken->GetToolTipText().IsEmpty());

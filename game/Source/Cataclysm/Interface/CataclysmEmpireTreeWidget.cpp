@@ -459,9 +459,11 @@ FText UCataclysmEmpireTreeWidget::BranchText() const
 	{
 		return FText::GetEmpty();
 	}
+	const int32 Open = UCataclysmGameInstance::OpenTierFor(Context());
 	return FText::FromString(UCataclysmEmpireTreeLayout::BranchLine(
-		ShownBranch, SpentInView(ShownBranch), SpentInView(UCataclysmEmpireTreeLayout::WholeTreeView),
-		UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), UCataclysmGameInstance::OpenTierFor(Context()))));
+		ShownBranch, SpentInView(ShownBranch), UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), Open, ShownBranch),
+		SpentInView(UCataclysmEmpireTreeLayout::WholeTreeView),
+		UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), Open)));
 }
 
 FText UCataclysmEmpireTreeWidget::RefusalText() const

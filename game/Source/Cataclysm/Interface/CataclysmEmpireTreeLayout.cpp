@@ -260,14 +260,20 @@ FString UCataclysmEmpireTreeLayout::BankLine(double Banked, bool bTheCharactersO
 						   bTheCharactersOwn ? TEXT("; this character's own") : TEXT(""));
 }
 
-FString UCataclysmEmpireTreeLayout::BranchLine(const FString& View, int32 SpentHere, int32 SpentInTree,
-											   int32 WorkingInTree)
+FString UCataclysmEmpireTreeLayout::BranchLine(const FString& View, int32 SpentHere, int32 WorkingHere,
+											   int32 SpentInTree, int32 WorkingInTree)
 {
 	if (View == WholeTreeView)
 	{
 		return FString::Printf(TEXT("%s: %d point%s spent, %d work%s now"), *ViewLabel(View), SpentInTree,
 							   SpentInTree == 1 ? TEXT("") : TEXT("s"), WorkingInTree,
 							   WorkingInTree == 1 ? TEXT("s") : TEXT(""));
+	}
+	if (WorkingHere < SpentHere)
+	{
+		return FString::Printf(TEXT("%s: %d point%s spent here, %d work%s now; %d in the whole tree"), *ViewLabel(View),
+							   SpentHere, SpentHere == 1 ? TEXT("") : TEXT("s"), WorkingHere,
+							   WorkingHere == 1 ? TEXT("s") : TEXT(""), SpentInTree);
 	}
 	return FString::Printf(TEXT("%s: %d point%s spent here, %d in the whole tree"), *ViewLabel(View), SpentHere,
 						   SpentHere == 1 ? TEXT("") : TEXT("s"), SpentInTree);

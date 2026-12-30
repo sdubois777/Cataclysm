@@ -135,9 +135,11 @@ public:
 	static FString BankLine(double Banked, bool bTheCharactersOwn);
 
 	/** The view being looked at, and the points in it and in the whole tree: "Architect: 26 points spent here, 26 in
-	 *  the whole tree"; for the whole tree, how many were spent and how many of them work in the tier the run has open,
+	 *  the whole tree", and "Explorer: 26 points spent here, 8 work now; 106 in the whole tree" while some of the branch's
+	 *  points sleep; for the whole tree, how many were spent and how many of them work in the tier the run has open,
 	 *  "The whole tree: 26 points spent, 14 work now" (2026-12-30). "1 point", not "1 points"; "1 works now". */
-	static FString BranchLine(const FString& View, int32 SpentHere, int32 SpentInTree, int32 WorkingInTree);
+	static FString BranchLine(const FString& View, int32 SpentHere, int32 WorkingHere, int32 SpentInTree,
+							  int32 WorkingInTree);
 
 	/** A node's name and points, "Structural Integrity  3/10": what is drawn beside the mark of the node hovered or
 	 *  selected, as a class tree's node's name is (`UCataclysmPassiveTreeLayout::NameCaption`). */

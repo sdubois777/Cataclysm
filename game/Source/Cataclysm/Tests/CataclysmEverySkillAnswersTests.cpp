@@ -635,7 +635,7 @@ bool FCataclysmEverySkillOtherTest::RunTest(const FString&)
 
 /**
  * EVERY HEAVY WITH EVERY ULTIMATE OF ITS WEAPON, of all damage types: the Ultimate is pressed while the Heavy's blow or its shot is
- * still on its way. Asked for by the coordinating session on 2026-12-24, for the owner's Null Bolt and Silence of 2026-12-22.
+ * still on its way, and begins when the Heavy's swing is over. Asked for by the coordinating session on 2026-12-24, for the owner's Null Bolt and Silence of 2026-12-22.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryHeavyWithEveryUltimateTest,
 	"Cataclysm.EverySkillAnswers.EveryHeavyWhenAnUltimateOfItsWeaponBegins",
@@ -709,8 +709,12 @@ bool FCataclysmEveryHeavyWithEveryUltimateTest::RunTest(const FString&)
 		};
 		EverySkillAnswers(*this, Way);
 	}
+	// THE LAST COUNT IS TOLD AND NOT ASKED FOR. Since 2026-12-30 a Heavy's use is over with its swing, whatever of it still
+	// flies, and the Ultimate waits for that swing, so it is nought: 0 of 334 that day. Two kinds of
+	// Heavy could still be in use: one still being charged (Backswing), and one that waits for what it threw
+	// (`UCataclysmProjectileSkill::WaitsForWhatItThrew`), which none does by its own row: it takes an enchantment that lets
+	// it stay, be gone to or carry its user, and none is worn here.
 	AddInfo(FString::Printf(TEXT("%d of %d Ultimates began, %d of them while the Heavy's use still ran"), Begun, Asked, WhileItRan));
-	TestTrue(TEXT("set-up: some Ultimate began while the Heavy's use still ran"), WhileItRan > 0);
 	return TestTrue(TEXT("set-up: at least three quarters of the Ultimates began"), Begun * 4 >= Asked * 3);
 }
 

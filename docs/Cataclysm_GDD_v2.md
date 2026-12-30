@@ -5800,7 +5800,8 @@ requirement counts every point, and the milestones open at 25, 50, 100 and 200
 points spent, asleep or not. The screen says what a point would buy before it is
 spent: a sleeping node's mark is drawn faint, and its tool tip and its
 description end "Works from tier 3. This run is in tier 1." The whole tree's
-line says how many points were spent and how many work now. Without a run, at
+line says how many points were spent and how many work now, and a branch's line
+does while some of its points sleep. Without a run, at
 the front end, the tree is read as in tier 1.
 
 **A run saved before 2026-12-30 keeps the whole tree open until it is won.**

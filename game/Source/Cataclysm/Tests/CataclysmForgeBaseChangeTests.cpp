@@ -742,6 +742,10 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("today's base and what it grants"), Under[0], FString(TEXT("Base now: Helm: +80 to armor")));
 	TestEqual(TEXT("a row a press reaches"), Under[5], FString(TEXT("[Hood]")));
 	TestEqual(TEXT("and its stats beside today's under it"), Under[6], FString(TEXT("+2% to evasion, new; loses +80 to armor")));
+	const FCataclysmCraftRow& TodayLine = Rows[Heading + 1];
+	const FCataclysmCraftRow& HoodStats = Rows[Heading + 7];
+	TestTrue(TEXT("today's line is a line of words in the ink colour"), TodayLine.bDetail && TodayLine.bInInk);
+	TestTrue(TEXT("a base's stats are a quiet one"), HoodStats.bDetail && !HoodStats.bInInk);
 	int64 GoldShown = 0;
 	for (const FCataclysmForgeBaseAction& Each : Shown)
 	{

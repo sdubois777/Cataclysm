@@ -348,7 +348,8 @@ its campaign (the coordinating session's ruling, 2026-12-30).
   Imperial Prowess's extra option sleeps with the milestone that grants it, which is the last one.
 - **Buying is unchanged.** A sleeping node can be bought; a line's requirement and the 25, 50, 100 and 200 points of the milestones count every point.
 - **The screen says it before a point is spent.** A sleeping node's mark is drawn faint, and its tool tip and its detail end "Works from tier 3. This run
-  is in tier 1." The whole tree's line reads "The whole tree: 26 points spent, 14 work now".
+  is in tier 1." The whole tree's line reads "The whole tree: 26 points spent, 14 work now", and a branch's, while some of its points sleep,
+  "Explorer: 26 points spent here, 8 work now; 106 in the whole tree".
 - **One respec is free** for every account record and every Solo Self-Found character saved before this day; a new account or character has none. It
   is used before a paid one, passes no day, and its button reads "Respec: free". The records keep their versions, 8 and 19: a file without the value
   reads 1.
@@ -375,7 +376,7 @@ Master Trader hangs on Minting Rights at 2, where the plan said Coinage: the lin
 another line; the one from Minting Rights is 84.6 long and crosses nothing.
 
 **Judgements of the session that built it, not rulings of the owner.** Where Limited Knowledge, Architectural Synergy and Tax Collection stand inside
-their circle. That a sleeping mark is its kind's colour at 35%. That "work now" is said on the whole tree's line and not on a branch's. That a free
+their circle. That a sleeping mark is its kind's colour at 35%. That a free
 respec needs no run, since it takes no days from one. That the free respec is a count beside the tree in the record that holds the tree.
 
 **A tree whose line the moves broke loses nothing.** A load returns the points of nodes the table no longer has and does nothing else to a tree; a line
@@ -423,7 +424,8 @@ than its flight.
    changes nothing about the use that runs by then.
 3. **Each use pays its cost. Nothing limits how many may fly at once.**
 4. **A held key loses no time to whole frames**: the next use of a skill without a cooldown is counted from when its swing was
-   over, if that was within the frame, as the basic attack's is since 2026-12-21.
+   over, if that was within the frame, as the basic attack's is since 2026-12-21. Two milliseconds more are allowed for the clock's
+   rounding: a held Gravebell, whose swing is exactly 108 frames, took 109 without them.
 5. **Each throw is seen as its own axe.** The hand holds the weapon again as the next throw's movement begins, or as one comes back.
    The catching movement plays only while the body does nothing else, so also after the use is over; a returning axe never cuts a
    swing short and never empties the hand.
@@ -704,9 +706,12 @@ thrown off as chips of the SAME stone. Darker than the floor round him (the floo
   `tools/warlord_granite.py`). `M_WarlordStone` is NOT his alone, as that ruling supposed: the Brute's rock, the stone of the Void
   Nexus's room and three film scenes wear it, so it stays as it is. Ruling J7's grey, `8C8C8C`, is gone with `StoneColourHex`.
 - **Worked out from where a point lies on his body as it was made**, in its own centimetres, so grain and cracks stay on his skin as he
-  crouches and rises: specks of 2.2 cm, clouding of 7 cm, patches of 16 and 42 cm, plates of 30 cm with bent seams between them.
+  crouches and rises: crystals of 4 and 1.4 mm (10 and 3.5 mm as he is drawn), soft differences 16 and 42 cm wide, plates of 30 cm with
+  bent seams between them. A crystal too small for a pixel is drawn as the stone's middle, so from the game's camera no grain is seen.
 - **It is the stone of the chips.** The chips wear `M_War_Rock`, whose broken side is (0.030, 0.025, 0.019) and whose top (0.108, 0.100,
-  0.087). The granite's darkest is 0.4 of the first and its lightest 0.62 of the second, and a test holds it to them.
+  0.087). The granite is one dark gray between the two, (0.038, 0.036, 0.037), gray where they are brown, and a test holds it to them.
+  What is wide in it differs by at most 12%; the crystals by up to 54% more. **Its first look had patches five times as light as its dark
+  ones and read as camouflage cloth** from the game's camera in the finished build of 2026-12-30; this replaces it.
 - **It breaks over the stone's last second.** The game tells the material one number, `Breaks`, 0 while he crouches and rising evenly to
   1 from 3.4 s to 4.4 s (`StoneBreaksShare`). At 0 about half the seams show as hair cracks under a centimetre wide; at 1 every seam is
   open 2.4 cm and smoulders in the project's fire colour at half strength (the floor's glowing seams are 0.65 to 3). Chips fly as the
@@ -714,10 +719,10 @@ thrown off as chips of the SAME stone. Darker than the floor round him (the floo
 
 | What a picture should show (worked out from `stone_two.jpg`, in which the old stone's 0.262 was drawn at 161; NOT SEEN) | |
 |---|---|
-| The middle of his lit side | about 63 of 255; nine tenths of it between 43 and 81 |
-| His lightest crystal in the brightest light | about 104, where the old stone was 201 |
-| His side in his own shade | about 30 |
-| Patches, as the mean of 20 cm of his own | from about 53 to 74 |
+| The middle of his lit side | about 66 of 255; from the game's camera nine tenths of it between 64 and 67, from near between 47 and 79 |
+| His lightest crystal in the brightest light | about 107, where the old stone was 201 |
+| His side in his own shade | about 32 |
+| The wide soft differences, at most | from about 62 to 69 |
 | Cracks while he crouches | 3 to 5% of his skin, nearly black |
 | Cracks as he breaks out | 17 to 20% of his skin; their middles about (172, 83, 38), red twice green |
 

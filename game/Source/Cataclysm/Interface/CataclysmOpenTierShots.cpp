@@ -14,6 +14,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Interface/CataclysmEmpireTreeLayout.h"
 #include "Interface/CataclysmEmpireTreeWidget.h"
 #include "Misc/OutputDevice.h"
 #include "Player/CataclysmGameInstance.h"
@@ -58,6 +59,18 @@ namespace CataclysmOpenTierShots
 		});
 	}
 
+	/** The open empire tree screen shows this view. */
+	void ShowTheView(TWeakObjectPtr<UWorld> World, const FString& View)
+	{
+		for (TObjectIterator<UCataclysmEmpireTreeWidget> It; It; ++It)
+		{
+			if (World.IsValid() && It->GetWorld() == World.Get() && It->IsInViewport())
+			{
+				It->ShowBranch(View);
+			}
+		}
+	}
+
 	void Begin(TWeakObjectPtr<UWorld> World)
 	{
 		FCataclysmHeldEmpireTree Held;
@@ -93,17 +106,10 @@ namespace CataclysmOpenTierShots
 					Still->ToggleEmpireTree();
 				}
 			});
+			// THE SCREEN KEEPS THE VIEW IT WAS CLOSED WITH, which is the Explorer branch from the second tier on.
+			After(1.0f + From, [World]() { ShowTheView(World, UCataclysmEmpireTreeLayout::WholeTreeView); });
 			Capture(2.5f + From, First, FString::Printf(TEXT("the whole tree in a run of tier %d"), Tier));
-			After(3.5f + From, [World]()
-			{
-				for (TObjectIterator<UCataclysmEmpireTreeWidget> It; It; ++It)
-				{
-					if (World.IsValid() && It->GetWorld() == World.Get() && It->IsInViewport())
-					{
-						It->ShowBranch(TEXT("Explorer"));
-					}
-				}
-			});
+			After(3.5f + From, [World]() { ShowTheView(World, TEXT("Explorer")); });
 			Capture(5.5f + From, First + 1, FString::Printf(TEXT("the Explorer branch in a run of tier %d"), Tier));
 			After(6.5f + From, [World]()
 			{
