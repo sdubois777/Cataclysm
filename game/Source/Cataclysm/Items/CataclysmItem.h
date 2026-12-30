@@ -1028,7 +1028,26 @@ public:
 								 const UDataTable* EffectTable);
 
 	/**
-	 * What a weapon of this TYPE supplies as attack damage.
+	 * The first base of a weapon type: the row a weapon TYPE stands for wherever no item names its own.
+	 *
+	 * A TYPE HAS FIVE BASES SINCE 2026-12-30 (the owner's "Yes, all three" to the page of that day), and they differ in
+	 * their implicits, their damage included: an Axe gives 18 at +0 and a Hatchet 16. So "a Sword" with no item behind
+	 * it has to be one certain row, and it is the one that was the type's only base until then: `Weapon_Sword`,
+	 * `Weapon_Two_Handed_Crossbow`. A new character's weapon (`UCataclysmCharacterCreation::ItemBaseFor`),
+	 * `WeaponDamageForType` and the frame benchmark's weapon ask here.
+	 *
+	 * THE SMALLEST ROW NAME OF THE TYPE, and `tools/generate_datatables.py` names the rows so that this is that base:
+	 * every later base of a type carries the first one's name in front, `Weapon_Sword_Falchion` (`base_row_key`). Not
+	 * the first row met: a DataTable's rows live in a map, and its order is not the sheet's.
+	 *
+	 * A SKILL NEVER ASKS THIS FOR ITS DAMAGE. That reads the weapon worn (`WeaponDamageForItem`).
+	 *
+	 * @return none when the table is missing or no row is of that weapon type
+	 */
+	static FName FirstBaseOfWeaponType(const UDataTable* BaseTable, const FString& WeaponType);
+
+	/**
+	 * What a weapon of this TYPE supplies as attack damage: its first base's (`FirstBaseOfWeaponType`).
 	 *
 	 * BY TYPE RATHER THAN BY BASE NAME, because that is what the game currently
 	 * has to ask with. UCataclysmWeaponSlotsComponent equips a weapon TYPE --

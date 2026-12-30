@@ -476,7 +476,7 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
 		Hand.Value->SetRelativeTransform(UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale));
 		// A WHIP'S LASH FALLS TO THE FLOOR AND DRAGS. The coil stays the hand's model and is not drawn. The owner, 2026-12-25.
-		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && Worn->Base == UCataclysmWhipRopeComponent::Base);
+		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && UCataclysmWhipRopeComponent::IsAWhip(Worn->Base));
 	}
 }
 

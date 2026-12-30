@@ -2280,50 +2280,35 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 	return Added;
 }
 
+FName UCataclysmItemModifiers::FirstBaseOfWeaponType(const UDataTable* BaseTable, const FString& WeaponType)
+{
+	FName First = NAME_None;
+	if (!BaseTable || WeaponType.IsEmpty())
+	{
+		return First;
+	}
+	BaseTable->ForeachRow<FCataclysmItemBaseRow>(
+		TEXT("UCataclysmItemModifiers::FirstBaseOfWeaponType"),
+		[&](const FName& Key, const FCataclysmItemBaseRow& Row)
+		{
+			if (Row.WeaponType.Equals(WeaponType, ESearchCase::IgnoreCase) && (First.IsNone() || Key.LexicalLess(First)))
+			{
+				First = Key;
+			}
+		});
+	return First;
+}
+
 float UCataclysmItemModifiers::WeaponDamageForType(
 	const UDataTable* BaseTable, const FString& WeaponType, int32 GearLevel)
 {
-	if (!BaseTable || WeaponType.IsEmpty())
-	{
-		return 0.0f;
-	}
-
-	float Found = 0.0f;
-	BaseTable->ForeachRow<FCataclysmItemBaseRow>(
-		TEXT("UCataclysmItemModifiers::WeaponDamageForType"),
-		[&](const FName&, const FCataclysmItemBaseRow& Row)
-		{
-			if (Found > 0.0f
-				|| !Row.WeaponType.Equals(WeaponType, ESearchCase::IgnoreCase))
-			{
-				return;
-			}
-
-			// Both implicit slots are searched. Which one carries the damage is
-			// not fixed: a Fist reads attack_damage first and a Staff reads it
-			// first too, but nothing in the sheet promises that, and assuming
-			// slot one would silently return zero the day it moves.
-			const FString ImplicitStats[] = { Row.Implicit1Stat, Row.Implicit2Stat };
-			const int32 ImplicitsAtZero[] = { Row.Implicit1AtZero, Row.Implicit2AtZero };
-
-			for (int32 Index = 0; Index < 2; ++Index)
-			{
-				if (!ImplicitStats[Index].Equals(AttackDamageStat, ESearchCase::IgnoreCase))
-				{
-					continue;
-				}
-
-				// THE +0 FIGURE IS UPGRADED and a two-hander doubles it.
-				// Leaving either out is a silent halving or worse, and the
-				// symptom is only that everything hits softly.
-				Found = UCataclysmItemValues::ImplicitValueAtLevel(
-					ImplicitsAtZero[Index], GearLevel,
-					/*bTwoHanded=*/Row.Hands == 2);
-				return;
-			}
-		});
-
-	return Found;
+	// THE FIRST BASE OF THE TYPE, as an item of that base and that level would give it: the +0 figure upgraded, and
+	// doubled for a two-hander. Until 2026-12-30 this took whichever row of the type the table handed over first, which
+	// was the only one.
+	FCataclysmItem Stood;
+	Stood.Base = FirstBaseOfWeaponType(BaseTable, WeaponType);
+	Stood.GearLevel = GearLevel;
+	return WeaponDamageForItem(Stood, BaseTable);
 }
 
 float UCataclysmItemModifiers::WeaponAttackSpeedForType(
@@ -2334,26 +2319,14 @@ float UCataclysmItemModifiers::WeaponAttackSpeedForType(
 		return 0.0f;
 	}
 
-	float Found = 0.0f;
-	BaseTable->ForeachRow<FCataclysmItemBaseRow>(
-		TEXT("UCataclysmItemModifiers::WeaponAttackSpeedForType"),
-		[&](const FName&, const FCataclysmItemBaseRow& Row)
-		{
-			if (Found > 0.0f
-				|| !Row.WeaponType.Equals(WeaponType, ESearchCase::IgnoreCase))
-			{
-				return;
-			}
-
-			// STRAIGHT OFF THE COLUMN, WITH NO GEAR LEVEL AND NO TWO-HANDED
-			// DOUBLING. Both of those apply to the damage above and would be
-			// nonsense here: a two-hander doubling its rate would swing twice as
-			// fast as a one-hander, which is the opposite of what a two-hander
-			// is. FCataclysmItemBaseRow states that reasoning on the field.
-			Found = Row.AttackSpeed;
-		});
-
-	return Found;
+	// STRAIGHT OFF THE COLUMN, WITH NO GEAR LEVEL AND NO TWO-HANDED DOUBLING. Both of those apply to the damage above
+	// and would be nonsense here: a two-hander doubling its rate would swing twice as fast as a one-hander, which is
+	// the opposite of what a two-hander is. FCataclysmItemBaseRow states that reasoning on the field. THE FIRST BASE'S,
+	// and every base of a type has its type's rate (`WEAPON_TYPE_COLUMNS` in tools/generate_datatables.py).
+	const FCataclysmItemBaseRow* Row = BaseTable->FindRow<FCataclysmItemBaseRow>(
+		FirstBaseOfWeaponType(BaseTable, WeaponType), TEXT("UCataclysmItemModifiers::WeaponAttackSpeedForType"),
+		/*bWarnIfMissing=*/false);
+	return Row ? Row->AttackSpeed : 0.0f;
 }
 
 // ---------------------------------------------------------------------------
@@ -2385,8 +2358,8 @@ namespace
 	 *  doubling. A whole number since issue #2883. */
 	int32 AttackDamageAtZero(const FCataclysmItemBaseRow& Row)
 	{
-		// BOTH IMPLICIT SLOTS, for the reason WeaponDamageForType gives above:
-		// nothing in the sheet promises which slot carries the damage.
+		// BOTH IMPLICIT SLOTS: nothing in the sheet promises which slot carries
+		// the damage.
 		const FString Stats[] = { Row.Implicit1Stat, Row.Implicit2Stat };
 		const int32 Values[] = { Row.Implicit1AtZero, Row.Implicit2AtZero };
 
