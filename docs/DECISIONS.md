@@ -118,6 +118,31 @@ colour, with the game's noise picture and a film curve, for both cuts at three a
 and of the stone. That shows the shape, the tearing and the order of the colours. It does not show the engine's exposure, bloom or tone curve,
 the sprite's place against the sword in the animation, or anything of the plates on a leg.
 
+### The same day, after the third film: Backswing once more
+
+The coordinating session accepted the basic attack ("thin, pointed, fine lines along the arc: exactly the line of the page"), Unbroken and The
+Whole Weight, and sent one point. **Nothing below has been built or filmed when this is written**, and the owner has seen none of the films.
+
+| What was seen, in the coordinating session's words | The cause | What is made now |
+|---|---|---|
+| Backswing: "Its outline is strong at last, but near and from the side it reads as a torn orange flag: one flat bright orange, holes with hard edges, and flaps that point INWARD. A blade tears its fire ALONG its path." | The wide cut's noise was twelve times longer across the fire than along it and leaned back against the swing, which draws flaps that point inward. What was cooler than a threshold was not drawn, which cuts holes with hard edges. And the body was one colour over nearly its whole width, up to 1.2 times the damage type's | The wide cut has words of its own (`WIDE` in `tools/cut_fire.py`). Its noise is nearly thirteen times longer along the cut than across it, so every streak and every tear follows the arc. Across the width, from the leading edge inward: the white line to 5.5 percent, yellow-orange to a quarter, deep orange-red to half, then dark red into black smoke that darkens the floor. Toward the inner side fewer and fewer streaks are left, each with soft sides, and nothing is cut out by a threshold. The cut's beginning is older than the place where the blade is: cooler, more dissolved, its white line weaker |
+| "Size (4.5 m, 140 degrees), times, the white blade and the light on the floor stay." | | They stay, and so do the embers and the smoke that rise from it. The effect's settings are unchanged; only the material `M_FX_CutWide` is made anew |
+
+**JUDGED by the session that builds it:**
+
+- **The wide cut's yellow-orange is not the damage type's colour made deeper**: it is that colour's red with a third as much green. At a full hold
+  its brightest streak is 1.26 times that red, the orange-red 0.2 to 0.63 times the colour and the dark red at most 0.21 times it. This replaces,
+  for the wide cut, the third round's "never more than 1.2 times it"; the body is less than half as bright as it was, so the white line carries it.
+- **The smoke hides at most three quarters of the floor behind it**, where the third version's fire hid nine tenths, and all of it is gone with
+  the cut, 0.41 seconds after the swing began.
+- **The basic attack's cut is drawn by the same arithmetic as when it was accepted.** Two parts it never used went out of its words (the lean of a
+  tongue and the choice between tongues and streaks), and its material is not made anew.
+
+**DRAWN OUTSIDE THE ENGINE, and what that shows.** The wide cut's words were copied line for line into Python and drawn at three ages beside a
+picture of the third version from its film and beside the Greataxe's Molten Cleave from its film; the Windows kit's shader compiler accepts both
+kinds of words. That shows the direction of the streaks, the order and width of the colours and how it dissolves. It does not show the engine's
+exposure, bloom or tone curve, or how it reads in the tenth of a second in which it is swept.
+
 ---
 
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is

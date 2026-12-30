@@ -508,17 +508,55 @@ def test_a_cut_is_pointed_at_both_ends_swept_with_the_blade_and_dies_from_its_be
     # `band` IS THE WORDS' OWN ARITHMETIC.
     for line in ("float Ends = smoothstep(0.0, POINT, Far) * smoothstep(0.0, POINT, 1.0 - Far);", "float Front = smoothstep(0.0, 0.14, Swept * 1.14 - Far);",
                  "float Back = smoothstep(0.0, 0.3, Far + 0.3 - Dies * 1.3);", "float Band = WIDTH * Ends * Front * Back;"):
-        assert line in CUT_FIRE.WORDS, line
+        assert line in CUT_FIRE.SHAPE and line in CUT_FIRE.words(name), line
     assert all(f"const float {key} = {float(value)};" in CUT_FIRE.words(name) for key, value in numbers.items())
     assert "for name in cut_fire.CUTS" in (ROOT / "tools/generate_body_materials.py").read_text(encoding="utf-8"), "and the script builds each kind"
 
 
-def test_a_wide_cut_reaches_in_to_the_sword_and_a_thin_one_is_streaks():
+def test_every_streak_and_every_tear_of_a_cut_runs_along_its_path():
+    """Backswing's third version read "as a torn orange flag: ... holes with hard edges, and flaps that point INWARD" (the film of 2026-12-30)."""
     wide, thin = CUT_FIRE.CUTS["M_FX_CutWide"], CUT_FIRE.CUTS["M_FX_CutThin"]
-    assert wide["WIDTH"] >= 0.45, "Backswing's fire lay 3 m away from the sword: at 450 cm its tongues end at 2.25 m"
-    assert wide["STREAKS"] == 0.0 and wide["LEAN"] > 0.0, "tongues that trail back against the swing"
-    assert thin["WIDTH"] <= 0.15 and thin["STREAKS"] == 1.0 and thin["GAP"] >= 0.6, "thin, fine streaks, and never a filled band"
-    assert thin["ALONG"] < thin["ACROSS"] and wide["ALONG"] > wide["ACROSS"], "streaks are long along the sweep and tongues long across it"
+    assert wide["WIDTH"] >= 0.45, "Backswing's fire lay 3 m away from the sword: at 450 cm it ends at 2.25 m"
+    assert thin["WIDTH"] <= 0.15 and thin["GAP"] >= 0.6, "thin, fine streaks, and never a filled band"
+    for name, numbers in CUT_FIRE.CUTS.items():
+        # THE NOISE IS MANY TIMES LONGER ALONG THE CUT THAN ACROSS IT, and nothing leans inward.
+        assert numbers["ACROSS"] >= 5.0 * numbers["ALONG"], name
+        assert not {"LEAN", "STREAKS"} & set(numbers) and "* LEAN" not in CUT_FIRE.words(name), name
+    words = CUT_FIRE.words("M_FX_CutWide")
+    # ITS INNER SIDE DISSOLVES INTO THIN STREAKS: fewer of them are left the farther in, each with soft sides, and none of it is cut out by a
+    # threshold on the heat, which is what made the holes.
+    for line in ("float2 At = float2(Far * ALONG + Own * 7.31 - Now * SPEED, Deep * ACROSS + Own * 3.17);",
+                 "float Gone = THIN * In * In * (1.0 + 1.5 * Old) - 0.3;",
+                 "float Left = smoothstep(Gone, Gone + 0.34, Streak) * (1.0 - smoothstep(0.82, 1.0, Deep));"):
+        assert line in words, line
+    assert wide["THIN"] >= 1.0 and "Warm" not in CUT_FIRE.BODIES["M_FX_CutWide"]
+
+
+def test_a_wide_cut_goes_from_a_white_line_through_yellow_and_red_into_black_smoke_and_its_beginning_is_older():
+    """ "one flat bright orange": the white edge has to carry it, so the body is clearly darker than the third version's four fifths of the colour."""
+    wide, body = CUT_FIRE.CUTS["M_FX_CutWide"], CUT_FIRE.BODIES["M_FX_CutWide"]
+    # ACROSS THE WIDTH, from the leading edge inward: white to 6%, yellow-orange to a quarter, deep orange-red to half, then dark red into smoke.
+    assert wide["LINE"] <= 0.06 and 0.2 <= wide["YELLOW"] <= 0.3 and 0.45 <= wide["RED"] <= 0.55 and wide["SMOKE"] >= wide["RED"] + 0.2
+    for line in ("float3 Fire = lerp(Colour.r * float3(1.0, 0.32, 0.03) * 0.6, Colour * float3(1.0, 0.6, 0.4) * 0.3, smoothstep(YELLOW - 0.08, YELLOW + 0.05, Cool));",
+                 "Fire = lerp(Fire, Colour * float3(0.5, 0.16, 0.1) * 0.2, smoothstep(RED - 0.1, RED + 0.08, Cool));",
+                 "Fire = lerp(Fire, SOOTY, smoothstep(SMOKE - 0.12, SMOKE + 0.2, Cool));", "Fire *= 0.45 + 0.95 * Streak;"):
+        assert line in body, line
+    brightest = 0.45 + 0.95
+    yellow = re.search(r"Colour\.r \* float3\(([^)]*)\) \* ([0-9.]+)", body)
+    red, green, blue = (float(part) for part in yellow.group(1).split(","))
+    assert 0.25 * red <= green <= 0.45 * red and blue <= 0.1 * red, "yellow-orange, not yellow and not white"
+    assert float(yellow.group(2)) * brightest <= 0.9
+    deeper = [max(float(part) for part in parts.split(",")) * float(times) * brightest
+              for parts, times in re.findall(r"Colour \* float3\(([^)]*)\) \* ([0-9.]+)", body)]
+    assert len(deeper) == 2 and deeper[0] <= 0.45 and deeper[1] <= 0.15, "orange-red at about half of what the third version showed, then dark red"
+    sooty = [float(part) for part in re.search(r"const float3 SOOTY = float3\(([^)]*)\);", body).group(1).split(",")]
+    assert max(sooty) <= 0.02 and wide["SOOT"] >= 0.6, "black smoke that darkens the floor behind the fire"
+    # ALONG THE ARC THE START IS OLDER: darker, more dissolved and with less of the white line than where the blade is now.
+    assert wide["OLDER"] >= 0.5
+    for line in ("float Old = saturate((min(Swept, 1.0) - Far) * OLDER + Dies * 0.75);",
+                 "float Cool = In + SHIFT * (0.5 - Streak) * (0.4 + In) + 0.35 * Old;",
+                 "float Hottest = (1.0 - smoothstep(LINE * 0.55, LINE, Deep)) * (1.0 - 0.7 * Old) * (1.0 - Dies) * (1.0 - Dies);"):
+        assert line in body, line
 
 
 def test_a_cuts_fire_is_pale_only_in_its_line_and_never_pink():
@@ -527,10 +565,11 @@ def test_a_cuts_fire_is_pale_only_in_its_line_and_never_pink():
     hot = tuple(share * float(re.search(r"\* ([0-9.]+) \+", EFFECTS.ARC_HOT).group(1)) + float(more) for share, more in zip(fire, add.split(","), strict=True))
     assert hot[1] > 4.0 * hot[2] and hot[1] > 0.45 * hot[0], "yellow"
     # IN A CUT the particle's colour is only made darker or deeper; the one pale colour is the line's, and it is laid in by `Hottest` alone.
-    body = [tuple(float(part) for part in found.split(",")) for found in re.findall(r"Colour \* float3\(([^)]*)\)", CUT_FIRE.WORDS)]
-    assert len(body) == 2 and all(max(parts) <= 1.0 and parts[0] > parts[1] >= parts[2] for parts in body), "darker and deeper, never paler"
-    assert "(0.25 + 0.55 * Warm)" in CUT_FIRE.WORDS, "at its warmest four fifths of the colour"
-    assert CUT_FIRE.WORDS.count("float3(1.0, 0.82, 0.55) * HOT, Hottest)") == 1 and CUT_FIRE.WORDS.count(" * HOT") == 1
+    for name, words in CUT_FIRE.BODIES.items():
+        body = [tuple(float(part) for part in found.split(",")) for found in re.findall(r"Colour \* float3\(([^)]*)\)", words)]
+        assert len(body) == 2 and all(max(parts) <= 1.0 and parts[0] > parts[1] >= parts[2] for parts in body), f"{name}: darker and deeper, never paler"
+        assert words.count("float3(1.0, 0.82, 0.55) * HOT, Hottest)") == 1 and words.count(" * HOT") == 1, name
+    assert "(0.25 + 0.55 * Warm)" in CUT_FIRE.BODIES["M_FX_CutThin"], "the thin cut at its warmest: four fifths of the colour"
 
 
 def test_what_is_on_the_held_blade_goes_with_it():

@@ -1486,13 +1486,15 @@ HEFT = {
               "alpha": f"{FULL} * sin({{age}} * 3.14159)", "grow": "1.0"},
 }
 #: AND LET GO: ONE WIDE, CLEAN ARC OF FIRE, as one surface (`cut`, `M_FX_CutWide`): a clean outer edge at the swing's reach, white-hot only as a thin
-#: line there, then orange, then dark red tongues that trail inward and back against the swing as far as the sword's tip, and a point at both ends.
-#: It is swept with the blade in a tenth of a second and dies from its beginning into smoke and a few embers. The fuller the hold, the brighter.
+#: line there, then yellow-orange to a quarter of its width, deep orange-red to half, then dark red streaks into black smoke as far as the sword's
+#: tip, and a point at both ends. Every streak runs along the arc, and its beginning is older than the place where the blade is. It is swept with
+#: the blade in a tenth of a second and dies from its beginning into smoke and a few embers. The fuller the hold, the brighter.
 #: Made for the swing's 450 cm and 140 degrees. Until 2026-12-30 it was three rows of even strokes, which were rows of white drops, white to pale
-#: pink; its second version was "a smooth pale yellow banana with a cut-off end and brown spots, 3 m away from the sword" (the films of that day).
+#: pink; its second version was "a smooth pale yellow banana with a cut-off end and brown spots, 3 m away from the sword" and its third "a torn
+#: orange flag: one flat bright orange, holes with hard edges, and flaps that point INWARD" (the films of that day).
 REAP = {
     "Light": LAYER["Light"] | {"light": 560.0, "life": (0.4, 0.4), "at": "float3(260, 0, 40)", "follows": True, "colour": f"{FIRE} * (6.0 + 16.0 * {FULL})"},
-    # AT A FULL HOLD ONE AND A HALF TIMES THE COLOUR: at its warmest the fire is then 1.2 times it, a bright orange with nothing of blue in it.
+    # AT A FULL HOLD ONE AND A HALF TIMES THE COLOUR. The material shows less than half of it as orange-red, so the white line carries the cut.
     "Fire": cut(450.0, "M_FX_CutWide", 0.1, f"{FIRE} * (0.9 + 0.6 * {FULL})"),
     "Drops": rising(torn(18, 440.0, 1.18, 0.11, 300.0, 340.0, material="MI_FX_Ember", life=(0.3, 0.7), wide=(5, 10), tall=(22, 48), drag=1.0, falls=-850,
                          colour=f"{FIRE} * (4.0 + rand(6.0) + 4.0 * {FULL})", alpha=f"(0.3 + 0.7 * {FULL}) * (1.0 - {{age}} * {{age}})",
