@@ -429,8 +429,6 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedRingTest, "Cataclysm.VoidLooks.An
 	return true;
 }
 
-#undef CATACLYSM_VOID_PLAYED_TEST
-
 CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedGravityWellTest, "Cataclysm.VoidLooks.GravityWellIsAHoleInSlimeThatRunsInwardAndArmsHoldWhoeverStandsInIt")
 {
 	using namespace CataclysmVoidLooksPlayedTest;
@@ -471,5 +469,7 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedGravityWellTest, "Cataclysm.VoidL
 	TestTrue(TEXT("the hole shuts as the ground ends"), !IsValid(Hole) || Hole->IsEnding());
 	return true;
 }
+
+#undef CATACLYSM_VOID_PLAYED_TEST
 
 #endif // WITH_AUTOMATION_TESTS
