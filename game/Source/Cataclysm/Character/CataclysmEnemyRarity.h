@@ -67,7 +67,23 @@ public:
 	 * ordinary floor", so it is placed and not rolled.
 	 */
 	static int32 RollRarityStep(const UDataTable* EnemyRarityTable,
-								FRandomStream& Stream);
+								FRandomStream& Stream, float CommonsRaised = 0.0f);
+
+	/**
+	 * The steps `RollRarityStep` draws from, lowest first, and the weight each carries once `CommonsRaised` of the
+	 * Common weight has gone to the higher ranks in their own proportion. HUNTING GROUNDS, the empire tree's node, the
+	 * owner, 2026-12-30: "changing those to something like increasing enemy rarities? So the player could "juice" their
+	 * dungeons by ramping the number of stronger enemies". Its text: "2.5% of a dungeon's ordinary enemies per point
+	 * become Elites, Legendaries or Heralds instead."
+	 *
+	 * @param CommonsRaised the share of the Commons that become a higher rank, held between 0 and 1. At 0 the weights
+	 *        are the table's own. At 0.5, the node's 20 points, 0.59 / 0.20 / 0.15 / 0.06 become 0.295 / 0.344 / 0.258 /
+	 *        0.103.
+	 *
+	 * THE SUM IS UNCHANGED, and a rank the table weights 0 (the two boss ranks) stays at 0 and is never drawn.
+	 */
+	static void SpawnWeightsWithCommonsRaised(const UDataTable* EnemyRarityTable, float CommonsRaised,
+											  TArray<int32>& OutSteps, TArray<float>& OutWeights);
 
 	/**
 	 * The weight a step carries, for a caller that wants to reason about the mix

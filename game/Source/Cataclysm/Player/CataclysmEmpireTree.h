@@ -102,6 +102,11 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float EliteExtraItemChance = 0.0f;
 	float ExtraMaterialChance = 0.0f;
 
+	/** Hunting Grounds: the share of a dungeon's Common enemies rolled as Elites, Legendaries or Heralds instead, 0.025
+	 *  a point, 0.5 at its 20 points. Not loot, so One-Day Specialist does not double it. Read once a floor into
+	 *  `FCataclysmFloorBrief::CommonEnemiesRaised`. The owner, 2026-12-30. */
+	float CommonEnemiesRaised = 0.0f;
+
 	/** Scavenger's chance for each tier 1 to 3 crafting material a kill drops to be a stack of two. An Artisan node, so
 	 *  One-Day Specialist does not double it. */
 	float LowTierMaterialExtraChance = 0.0f;

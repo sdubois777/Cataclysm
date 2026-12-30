@@ -109,7 +109,8 @@ bool FCataclysmCityUpgradeRaiseOfferTest::RunTest(const FString&)
 	// WHERE THE PLAYER BUYS FEWER FLOORS, THE SCREEN SAYS A COW LEVEL KEEPS ITS OWN. The owner, 2026-12-27.
 	TestEqual(TEXT("fewer floors, and a Cow Level keeps its own"),
 			  UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 10.0f, 0.0f),
-			  FString(TEXT("dungeons here have 10 fewer floors, to a minimum of 1; a Cow Level keeps its floors")));
+			  FString(TEXT("dungeons here have 10 fewer floors, to a minimum of half the dungeon's starting floors; a Cow "
+						   "Level keeps its floors")));
 	TestTrue(TEXT("and so does the upgrade's own text"),
 			 UCataclysmCityUpgradeMapping::EffectTextFor(TEXT("Explorer_Dungeons_here_have_5_fewer_floors_to_a"))
 				 .EndsWith(TEXT(" A Cow Level keeps its floors.")));

@@ -5996,7 +5996,7 @@ EMPIRE_TREE_BUILT = {
     # point (V11, 2026-11-22).
     "Civic Pride": 9,
     # Explorer.
-    "Pacing": 4, "Fleet Footed": 4, "Charted Shortcuts": 4, "Collapsed Passages": 4,
+    "Pacing": 4, "Fleet Footed": 4, "Hunting Grounds": 4, "Collapsed Passages": 4,
     "Opportunist": 4, "Tactical Entry": 4,
     "Rapid Descent": 4, "Deep Boring": 4, "Architect of Greed": 4,
     "Infinite Depths": 4, "Architectural Insight": 4,
@@ -6454,6 +6454,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "ExaltedChance", "ExaltedChancePerResidueStep",
     # #2846 slice LF3: Auto-Loot's Auto-Seller and Auto-Shatter.
     "HiddenDropsSold", "HiddenDropsDismantled",
+    # Hunting Grounds, the owner, 2026-12-30: the share of a dungeon's Commons rolled as a higher rank.
+    "CommonEnemiesRaised",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6555,7 +6557,13 @@ EMPIRE_TREE_EFFECTS = {
     "Architect of Greed": [("FloorsAdded", 1.0)],
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes: the owner, "I think we need a few more floor
     # reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes."
-    "Charted Shortcuts": [("FloorsAdded", -1.0)],
+    # HUNTING GROUNDS stands where Charted Shortcuts stood until 2026-12-30, on a new
+    # row key (`basic_expl_t3h`), so no saved floor point becomes a rarity point
+    # without the player choosing it. The owner: "increasing enemy rarities? So the
+    # player could "juice" their dungeons by ramping the number of stronger enemies".
+    # 2.5% a point of a dungeon's Commons are rolled as a higher rank, in the rarity
+    # table's own proportion (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`).
+    "Hunting Grounds": [("CommonEnemiesRaised", 0.025)],
     "Collapsed Passages": [("FloorsAdded", -1.0)],
     "The Collector's Decree": [("FloorsAdded", 10.0)],
     "Infinite Depths": [("FloorsAddedPerActiveType", 2.0)],

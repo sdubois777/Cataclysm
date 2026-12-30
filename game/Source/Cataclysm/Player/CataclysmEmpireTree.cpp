@@ -490,6 +490,10 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::EliteExtraItemChance:
 			Bonuses.EliteExtraItemChance += Total;
 			break;
+		// HUNTING GROUNDS, 2026-12-30: the share of a dungeon's Commons rolled as a higher rank.
+		case ECataclysmEmpireTreeEffect::CommonEnemiesRaised:
+			Bonuses.CommonEnemiesRaised += Total;
+			break;
 		case ECataclysmEmpireTreeEffect::ExtraMaterialChance:
 			Bonuses.ExtraMaterialChance += Total;
 			break;

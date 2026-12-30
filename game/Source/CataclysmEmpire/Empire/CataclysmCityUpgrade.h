@@ -116,7 +116,8 @@ enum class ECataclysmCityUpgradeEffect : uint8
 	 */
 	DungeonFloorsMore			= 13,
 
-	/** Flat. Dungeons here have that many fewer floors, minimum one. Quicker to
+	/** Flat. Dungeons here have that many fewer floors, never below half the dungeon's starting depth
+	 *  (`UCataclysmSurgeScheduler::FewestFloorsFor`, the owner, 2026-12-30; one floor until then). Quicker to
 	 *  walk, worth less, and bites sooner, for the same reason. IT DOES NOT
 	 *  MAKE THE DUNGEON HIT LESS: the hit is sized by the floors the dungeon
 	 *  was rolled with. Until 2026-10-13 it did. */

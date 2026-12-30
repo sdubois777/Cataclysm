@@ -684,7 +684,8 @@ FString UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect Eff
 	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:
 		return FString::Printf(TEXT("dungeons here have %d more floors"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:
-		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of 1; a Cow Level keeps its floors"),
+		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of half the dungeon's starting "
+									"floors; a Cow Level keeps its floors"),
 							   Count);
 	case ECataclysmCityUpgradeEffect::DungeonExperience:
 		return FString::Printf(TEXT("dungeons here give %dx the experience"), Count);
