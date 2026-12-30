@@ -418,11 +418,12 @@ bool FCataclysmSkillVisualsSlipstreamTest::RunTest(const FString&)
 
 	TestTrue(TEXT("the movement skill is used"), UseAimedAt(User, Step, FVector(3.0f * M, 0.0f, 0.0f)));
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
-	TestEqual(TEXT("a blow from the front does not flare"), At(Answer, EMoment::Hit).Num(), 0);
+	TestEqual(TEXT("a blow from the front does not flare"), At(Answer, EMoment::AsItLands).Num(), 0);
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/true, /*bCritical=*/false);
-	TestEqual(TEXT("one from behind does"), At(Answer, EMoment::Hit).Num(), 1);
+	TestEqual(TEXT("one from behind does"), At(Answer, EMoment::AsItLands).Num(), 1);
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/true, /*bCritical=*/false);
-	TestEqual(TEXT("AND SO DOES A SECOND"), At(Answer, EMoment::Hit).Num(), 2);
+	TestEqual(TEXT("AND SO DOES A SECOND"), At(Answer, EMoment::AsItLands).Num(), 2);
+	TestEqual(TEXT("**AND NONE OF THEM IS A HIT**, which is for enemies"), At(Answer, EMoment::Hit).Num(), 0);
 	TestEqual(TEXT("which had nothing to give back"), Stream->CooldownsReturned, 1);
 	TestEqual(TEXT("and still one glow"), At(Answer, EMoment::While).Num(), 1);
 	return true;

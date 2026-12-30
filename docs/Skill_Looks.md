@@ -374,7 +374,7 @@ Greataxe that day, and said of it: "Looks right now".
 |---|---|---|
 | **Basic attack** | A short, thick arc of fire, with sparks that fall to the floor. | In turn: a chop down from above the shoulder, then a cut across from the other side. |
 | **Butcher's Heat** | Dark red heat rises from your arms and the axe; every kill makes it higher and brighter. | Shakes the arms loose and grips the axe harder. |
-| **Carom** | The burning axe spins sharply from enemy to enemy, each hit brighter than the last, then flies back. | Throws overarm and catches the axe when it returns. |
+| **Carom** | The burning axe spins sharply from enemy to enemy, each hit brighter than the last, then flies back. | Throws overarm and, while the body is free, catches the axe when it returns: one that has begun the next attack by then has the axe in its hand already and plays no catch. |
 | **Butcher's Bill** | Thirty burning axes fly out to all sides, turning, each with a short tail of flame. | Throws without a pause, left and right in turn. |
 | **Emberhaul** | The axe bites into the enemy; a burning cord pulls you there, and the ground you crossed burns. | Throws, grips the cord, is dragged with sliding feet. |
 | **Harrower** | The axe stays in the enemy and burns; when the enemy dies it tears free and jumps into the next. | Throws low and hard with one arm. |

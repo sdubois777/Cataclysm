@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmPlayerCharacter.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
@@ -709,19 +710,17 @@ void ACataclysmPlayerCharacter::KeepTheHandEmpty()
 		FillTheHand();
 		return;
 	}
-	const bool bHolds = AnimInstance->Montage_GetPosition(LetsGoIn.Get()) < LetsGoAtSeconds;
-	if (Hand->GetVisibleFlag() != bHolds)
-	{
-		Hand->SetVisibility(bHolds, /*bPropagateToChildren=*/true);
-	}
+	// ONE PLACE SAYS WHETHER THE HAND IS SEEN (`FCataclysmEmptyHand`): what flies keeps it empty after this clip is over.
+	FCataclysmEmptyHand::LetGoByTheMovement(*Hand, AnimInstance->Montage_GetPosition(LetsGoIn.Get()) >= LetsGoAtSeconds);
 }
 
 void ACataclysmPlayerCharacter::FillTheHand()
 {
 	GetWorldTimerManager().ClearTimer(HandTimer);
-	if (UStaticMeshComponent* const Hand = HandThatLetsGo.Get(); Hand && !Hand->GetVisibleFlag())
+	// THE CLIP HOLDS IT AGAIN. Until 2026-12-30 that showed the weapon, also while its copy was in the air.
+	if (UStaticMeshComponent* const Hand = HandThatLetsGo.Get())
 	{
-		Hand->SetVisibility(true, /*bPropagateToChildren=*/true);
+		FCataclysmEmptyHand::LetGoByTheMovement(*Hand, false);
 	}
 	HandThatLetsGo.Reset();
 	LetsGoIn.Reset();
@@ -830,6 +829,8 @@ void ACataclysmPlayerCharacter::NotePutOnAFloor()
 {
 	++PutOnAFloor;
 	LandTheBody();
+	// WHAT FLEW STAYED ON THE FLOOR ABOVE: the hands are full here.
+	FCataclysmEmptyHand::Fill(*this);
 }
 
 void ACataclysmPlayerCharacter::HoldTheSwingRaised(float Seconds)
@@ -2989,6 +2990,8 @@ void ACataclysmPlayerCharacter::HealthChanged()
 
 void ACataclysmPlayerCharacter::HandleDeath()
 {
+	// IT DIES WITH ITS WEAPON IN THE HAND, whatever of it still flies (ruled 2026-12-30).
+	FCataclysmEmptyHand::Fill(*this);
 	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, SAID BEFORE THE WRITE BELOW, which keeps it with the walk: a death
 	// by the double loses the run, and the run is lost when the character stands back up, `RespawnDelaySeconds` later. A
 	// player who quits inside those seconds loads this record, and it is the only thing that says who killed them. Issue
@@ -3895,6 +3898,8 @@ void ACataclysmPlayerCharacter::OnEquipmentChanged()
 	// reliably clear the hand. This function already recomputes the whole stat
 	// line for a change of boots for the same reason.
 	RefreshWeaponMeshes();
+	// AND WHAT IS WORN NOW IS SEEN IN THE HAND, though the weapon thrown before the change still flies (ruled 2026-12-30).
+	FCataclysmEmptyHand::Fill(*this);
 }
 
 void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(

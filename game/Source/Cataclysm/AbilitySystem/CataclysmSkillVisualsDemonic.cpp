@@ -265,7 +265,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Slipstream: catches fire, then a few embers and small tongues at the feet while the outline glows
 		// (`FCataclysmSkillBodies`), and a flare at every blow from behind.
 		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicFlare, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Dagger_Support"), EMoment::AsItLands, DemonicFlare, ESize::Body, GlowBodyCm, 2},
 
 		// THE WARHAMMER, 2026-12-23: the ground takes the blow. What stays, the pit, the bowl, the cracks and the rocks, is
 		// `ACataclysmGroundLook`; these are what bursts out as it breaks. NO ARC for its basic attack, as the approved page says:

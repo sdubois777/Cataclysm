@@ -46,7 +46,6 @@ namespace CataclysmSkillLooksHitTest
 	const TMap<FName, FString>& ShownElsewhere()
 	{
 		static const TMap<FName, FString> Rows = {
-			{TEXT("Demonic_Dagger_Support"), TEXT("Slipstream's flare is on the user, at a blow of another skill from behind")},
 			{TEXT("War_All_Aura"), TEXT("the blow is an enchantment's, on the best armored enemy inside; the aura itself strikes nobody")},
 			{TEXT("War_Greatsword_Support"), TEXT("the blow is an enchantment's, the echo as War Shout ends; the shout itself strikes nobody")},
 			// HELD BY `WhenCarrionCrowsEndsTheFlockStrikesEveryEnemyWithinFiveMetres` instead: on whom the flock strikes, and on nobody farther out.

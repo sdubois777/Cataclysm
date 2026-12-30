@@ -8,6 +8,7 @@
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -6661,6 +6662,23 @@ void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) 
 	// axe passed 1.5 m from enemies it struck.
 	const bool bGrows = Shot && Shot->bPierces && Params.RadiusCm > 0.0f && DrawsItsOwnEffects();
 	DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow, bGrows ? Shot->BodyRadiusCm / Params.RadiusCm : 1.0f);
+	EmptyTheHandThatThrew(Shot);
+}
+
+void UCataclysmSkillTemplate::EmptyTheHandThatThrew(const AActor* Flies) const
+{
+	// THE BODY'S OWN THROW ONLY: a trap, a gadget and a copy throw one of their own, and the user's stays where it is. AND ONLY THE WEAPON IN THE
+	// HAND: a throwing sword, an axe off the rack and a knife of no steel leave it there (`FCataclysmEmptyHand::ThrowsItsOwn`).
+	const ACharacter* const Thrower = bFreeRepeatHasOrigin || CastingDevice() ? nullptr : Cast<ACharacter>(Avatar());
+	if (!Flies || !Thrower || !FCataclysmEmptyHand::ThrowsItsOwn(LooksAs()) || UCataclysmProjectileSkill::ThrownWeaponBaseFor(SkillTags).IsNone())
+	{
+		return;
+	}
+	// THE HAND THAT THREW, and not the other one's weapon (`ACataclysmPlayerCharacter::StrikesFromTheLeft`).
+	if (UStaticMeshComponent* const Held = FCataclysmSkillBodies::WeaponInTheHand(*Thrower, LooksAs()))
+	{
+		FCataclysmEmptyHand::While(*Held, *Flies);
+	}
 }
 
 void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags,
@@ -12216,18 +12234,19 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		CooldownsReturned += RefundCooldown() ? 1 : 0;
 		if (const AActor* Holder = Avatar())
 		{
-			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+			DrawItsOwnEffects(ECataclysmVisualMoment::AsItLands, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 		}
 	}
 
 	// AND ONCE FOR EACH ATTACK THAT LANDS, for a buff that asks for no kind of blow and has a look for it (War's Combat Stance, 2026-12-23):
-	// an attack on five enemies tells this five times.
+	// an attack on five enemies tells this five times. A MOMENT OF ITS OWN, AND NEVER `Hit` (2026-12-30): a buff's `Hit` is what its traps, its echo or
+	// its crows show on the ENEMIES they strike, and Death by a Thousand Cuts drew that at its user's head with every attack.
 	if (const AActor* const Holder = Avatar(); Holder && !RequiresCondition(TEXT("RearHit"))
 		&& (!SpendingSkillNow || AttackShownOf != SpendingSkillNow || AttackShownInUse != SpendingUseNow))
 	{
 		AttackShownOf = SpendingSkillNow;
 		AttackShownInUse = SpendingUseNow;
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+		DrawItsOwnEffects(ECataclysmVisualMoment::AsItLands, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 	}
 
 	// AND A ROW LAYING ITS RIDERS WITH EVERY BLOW LAYS THEM ON WHAT THIS ONE HIT. Issue #2885, the Death draft's N17,
@@ -19866,6 +19885,7 @@ void UCataclysmMovementSkill::ThrowTheWeapon()
 	Shot->bStrikesOnlyWhereItLands = true;
 	// DRAWN AS THE WEAPON IN FLIGHT, and gone with the shot when it lands: nothing is left to pick up (ruled 2026-12-13).
 	UCataclysmProjectileSkill::DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow);
+	EmptyTheHandThatThrew(Shot);
 	FCataclysmSkillVisuals::BeginFlight(Self, *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), /*StrikesToEachSideCm=*/0.0f, CastingDevice() != nullptr);
 	Shot->OnFinished.AddUObject(this, &UCataclysmMovementSkill::ThrownWeaponLanded);
 

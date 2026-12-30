@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "Character/CataclysmSeenBody.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 // For UCataclysmSelfBuffSkill, which is the one shape that reacts to a kill.
@@ -734,6 +736,11 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	Place.Body = Body;
 	// CAST BY A TRAP OR A GADGET, it does not follow the player's blade, and it takes its place among many cast in one frame.
 	const ACataclysmMinion* const Device = CastingDevice();
+	// A BLOW IS SEEN ON THE SIDE IT CAME FROM, and one that pulls goes with the body it pulls (`FCataclysmVisualPlace::StruckFrom`).
+	if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Avatar() && Avatar())
+	{
+		Place.StruckFrom = WhereItsBlowComesFrom();
+	}
 	const bool bGreater = Device && FreeRepeatDamageShare >= GreaterShotIsSeenFrom;
 	Place.bFromADevice = Device != nullptr;
 	Place.bLaterBlow = bRepeatsTheUse;
@@ -785,7 +792,8 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 			Off.TimesAsLarge = 1.0f;
 			Off.Body = nullptr;
 			Off.At = bToEach ? Top : Device->GetActorLocation();
-			Off.Toward = bToEach ? FCataclysmBodySlide::SeenAt(*Body) : Off.At + Device->GetActorForwardVector() * 100.0;
+			// TO THE MIDDLE OF THE BODY THAT IS SEEN: a lash to a hound ended 41 cm over that.
+			Off.Toward = bToEach ? FCataclysmSeenBody::MiddleAt(*Body) : Off.At + Device->GetActorForwardVector() * 100.0;
 			// A POT HOPS OVER TO THE ENEMY IT STRIKES ROUND, up to three metres beside it, and bursts there: the ruling of 2026-11-28 centers the blow on
 			// whoever set it off, and drawn at the trap the circle was not the one that strikes. A wheel and a wire stay where they are.
 			if (!bToEach && Device->IsTrap() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::HopsOut))
@@ -846,15 +854,42 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	{
 		FCataclysmSkillBodies::SinkAway(*Self, At);
 	}
-	else if (Moment == ECataclysmVisualMoment::Hit && Body == Self && !bFreeRepeatHasOrigin && FCataclysmSkillBodies::Heats(LooksAs()))
+	else if (Moment == ECataclysmVisualMoment::AsItLands && Body == Self && !bFreeRepeatHasOrigin && FCataclysmSkillBodies::Heats(LooksAs()))
 	{
 		FCataclysmSkillBodies::Heat(*Self, TypeItsEffectsAreDrawnAs());
 	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
-		DrawItsWoundOn(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(), Device != nullptr);
-		ShowWhatPins(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
+		AActor& Struck = *const_cast<AActor*>(Body);
+		const FVector From = WhereItsBlowComesFrom();
+		const bool bByADevice = Device != nullptr;
+		// WHAT FOLLOWS THE BLOW ON ONE IT PULLS (drops, a tear, what holds it there) OPENS WHEN THE BODY IS THERE: the rules have moved the enemy at
+		// once, and its drawn body is still on the way (Snare Line: the cut opened where the enemy had stood, and not at the barbs that make it).
+		const float Later = FCataclysmSkillVisuals::SecondsUntilAPulledBodyIsThere(Struck, From);
+		if (Later > 0.0f)
+		{
+			ShowLater(Later, [this, Pulled = TWeakObjectPtr<AActor>(&Struck), From, bByADevice]()
+			{
+				if (Pulled.IsValid())
+				{
+					DrawItsWoundOn(*Pulled, From, bByADevice);
+					ShowWhatPins(*Pulled, From);
+				}
+			});
+		}
+		else
+		{
+			DrawItsWoundOn(Struck, From, bByADevice);
+			ShowWhatPins(Struck, From);
+		}
 	}
+}
+
+FVector UCataclysmSkillTemplate::WhereItsBlowComesFrom() const
+{
+	const ACataclysmMinion* const Device = CastingDevice();
+	const AActor* const Self = Avatar();
+	return Device ? Device->GetActorLocation() : StartsElsewhere() || !Self ? CastOrigin() : Self->GetActorLocation();
 }
 
 void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const
@@ -970,7 +1005,21 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 	Place.bLaterBlow = bRepeatsTheUse;
 	Place.TimesAsLarge = FCataclysmSkillVisuals::BounceTimesAsLarge(Bounces);
 	Place.Strength = FCataclysmSkillVisuals::BounceStrength(Bounces);
+	Place.StruckFrom = CameFrom;
 	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
+	// ON ONE THE SHOT PULLS, what it leaves opens when the body is there, as a blow's does (`DrawItsOwnEffects`).
+	if (const float Later = FCataclysmSkillVisuals::SecondsUntilAPulledBodyIsThere(*Struck, CameFrom); Later > 0.0f)
+	{
+		ShowLater(Later, [this, Pulled = TWeakObjectPtr<AActor>(Struck), CameFrom, bFromADevice]()
+		{
+			if (Pulled.IsValid())
+			{
+				DrawItsWoundOn(*Pulled, CameFrom, bFromADevice);
+				ShowWhatPins(*Pulled, CameFrom);
+			}
+		});
+		return;
+	}
 	DrawItsWoundOn(*Struck, CameFrom, bFromADevice);
 	ShowWhatPins(*Struck, CameFrom);
 }
@@ -1643,6 +1692,13 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// a few frames and struck one way while facing another. A skill whose blow
 		// waits for nothing turns here and is held no longer.
 		FaceTheAim();
+
+		// AND THE WEAPON IS SEEN IN THE HAND AGAIN AS THE NEXT ATTACK OR SKILL BEGINS, whatever of it still flies, which goes on flying (ruled
+		// 2026-12-30): the body never swings a hand that is empty. NOT FOR A LATER BLOW OF ONE USE, NOR FOR ONE STARTED IN THE USER'S NAME.
+		if (!bFreeRepeat && !bLaterBlowOfAUse)
+		{
+			FCataclysmEmptyHand::Fill(*Self);
+		}
 
 		// A MOVEMENT SKILL GIVES THE TURNING BACK AT ONCE, a free one too: it goes where it goes.
 		if (ACataclysmPlayerCharacter* Leaving = IsAMovementSkill() ? Cast<ACataclysmPlayerCharacter>(Self) : nullptr)

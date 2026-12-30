@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmImpactEffect.h"
+#include "Character/CataclysmSeenBody.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
@@ -94,8 +95,10 @@ FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 {
 	OutNormal = FVector::UpVector;
 
-	const FVector OnTheActor =
-		Struck ? Struck->GetActorLocation() : FVector::ZeroVector;
+	// ON THE BODY THAT IS SEEN (2026-12-30): its middle, which for a hound is 65 cm over the floor and not the capsule's 106, and with a blow whose
+	// origin is known the skin of that side. A body that states no height and has no parts is struck in its capsule's middle, as before.
+	const FVector Middle = Struck ? FCataclysmSeenBody::MiddleAt(*Struck) : FVector::ZeroVector;
+	const FVector OnTheActor = Struck && CameFrom ? FCataclysmSeenBody::SkinToward(*Struck, *CameFrom) : Middle;
 
 	// bBlockingHit IS THE WHOLE CHECK, and its absence was issue #562. An
 	// effect context can carry a hit result that never hit anything; reading its
@@ -105,7 +108,7 @@ FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 	{
 		if (Struck && CameFrom)
 		{
-			OutNormal = (*CameFrom - OnTheActor).GetSafeNormal2D(1.0f, FVector::UpVector);
+			OutNormal = (*CameFrom - Middle).GetSafeNormal2D(1.0f, FVector::UpVector);
 		}
 		return OnTheActor;
 	}
