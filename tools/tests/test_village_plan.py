@@ -159,8 +159,8 @@ def test_no_roof_and_no_tree_hides_ground_one_walks_on(vp, plans, key):
     assert len(grown) > 100
     for x, y, _ in grown:
         i, j = int(x // vp.CELL), int(y // vp.CELL)
-        # 4 M BEFORE IT, 20 M BEHIND IT AS THE CAMERA LOOKS, 8 M TO EACH SIDE: nothing there is walked.
-        assert not (cells[max(i - 1, 0) : max(i + 6, 0), max(j - 2, 0) : max(j + 3, 0)] == vp.GROUND).any()
+        # 4 M BEFORE IT, 20 M BEHIND IT AS THE CAMERA LOOKS, 12 M TO EACH SIDE: nothing there is walked.
+        assert not (cells[max(i - 1, 0) : max(i + 6, 0), max(j - 3, 0) : max(j + 4, 0)] == vp.GROUND).any()
 
 
 def test_a_tree_before_walked_ground_and_a_roof_over_it_are_faults(vp, plan):

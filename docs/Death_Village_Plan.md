@@ -14,7 +14,7 @@ A floor is a grid of 4 m cells, as every floor of the game. The camera looks alo
    each 8 to 10 cells deep with a cross lane of 2 cells after it, then the graveyard (8 cells) and the chapel (6 x 3 cells).
 2. **Road.** A line through the gate, one point in each band and the chapel's door; its three cells are always walked. Four outlines move
    those points: `street`, `bend`, `green` (a hollow with black water in the middle of one band) and `fork` (the road parts round a block).
-   Two floors that follow each other never have the same.
+   Two floors that follow each other never have the same: a dungeon goes through the four in order, from one its seed picks.
 3. **Blocks.** Between road and lanes: a yard of 20 to 28 m closed on three sides (one holds the open shed, one the well), or farms of one to
    four plots, each with a house turned up to 16 degrees. A block broader than 44 m gets a lane through it.
 4. **Graveyard.** Beds two ranks deep, 3 to 5 cells long, 8 m between them; the nearest row is open. The chapel stands behind, the stairs
@@ -25,7 +25,7 @@ A floor is a grid of 4 m cells, as every floor of the game. The camera looks alo
    between walked ground and a garden; trees to 32 m outside the floor.
 7. **Checked.** `faults(plan)` names every rule a floor breaks; `make` tries again (at most 400 times) until none is broken. Of 192 first
    tries, 175 kept every rule.
-8. **Land** (`land(plan)`, 50 cm between corners): level where one walks, stands or is buried; gardens rise and fall by up to 67 cm; the
+8. **Land** (`land(plan)`, 50 cm between corners): level where one walks, stands or is buried; gardens lie 33 cm below to 72 cm above it (the two drawn floors); the
    green's hollow and the dips in the border are 1.2 to 1.8 m deep with water and mist; past a brink of half a metre the land falls 9 m.
 
 ## The rules, and what keeps each
@@ -35,7 +35,7 @@ A floor is a grid of 4 m cells, as every floor of the game. The camera looks alo
 | Ways 8 to 12 m wide, in loops | every walked cell lies in 2 x 2 walked cells; the verge takes the rest; at least 6 pieces can be walked round (measured: 23 to 26) | `narrow`, `pinches`, `islands`, `open_round` |
 | Yards of 20 to 30 m | at least two yards of 5 to 7 cells a side | `faults` |
 | Two ways round every house | no house's block touches the border, also not at a corner | `islands`, `pinches` |
-| Roofs never hide player or enemy | the ground a roof hides (height x tan 30) lies in the house's own plot; a grown tree has no walked cell 4 m before, 20 m behind, 8 m beside it; between camera and walked ground stands a wall (79 cm), never a fence | `hidden`, `faults` |
+| Roofs never hide player or enemy | the ground a roof hides (height x tan 30) lies in the house's own plot; a grown tree has no walked cell 4 m before, 20 m behind, 12 m beside it; between camera and walked ground stands a wall (79 cm), never a fence | `hidden`, `faults` |
 | Open graves stop walking | their cells are not walked; shots and leaps go over (the game's pit) | tests |
 | As many enemies as a hall | 850 to 1050 walked cells x 0.24, the game's own number | tests |
 | One lit window in the dungeon | `lit_floor(seed, floors)` names the floor; one model has the window, its door side toward the camera | tests |
@@ -68,7 +68,7 @@ ruts, ice and bare footprints toward the city, dug earth 2 m. Chapel, walls and 
 ## Numbers chosen, and why
 
 Cells walked 850 to 1050 and 0.24 enemies a cell: the lava islands' and the game's. 2 x 2 walked cells everywhere: 8 m is the narrowest way
-the brief allows. Yards 5 to 7 cells: 20 to 28 m. Tree room 1, 5, 2 cells: a tree of 16 m hides 9 m behind it and spreads 7 m. Dry wall 79 cm:
+the brief allows. Yards 5 to 7 cells: 20 to 28 m. Tree room 1, 5, 3 cells: a tree of 16 m hides 9 m behind it and spreads 9 m; with 2 cells a branch reached over walked ground in a drawing. Dry wall 79 cm:
 below `LowCm` 85. Tufts 2.6 a square metre on gardens, 0.12 beside the ways: the eye tells walked ground (bare) from verge (grass).
 
 ## Not yet proved, and worse than the pictures

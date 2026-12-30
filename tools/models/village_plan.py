@@ -43,7 +43,7 @@ BEHIND = 0.5774
 CITY_DEGREES = 8.0
 MOST_ATTEMPTS = 400
 #: A tree of this size or more is grown. No cell is walked this many cells before it, behind it (as the camera looks) and to each side; a sapling's.
-GROWN, TREE_ROOM, SAPLING_ROOM = 0.6, (1, 5, 2), (0, 2, 0)
+GROWN, TREE_ROOM, SAPLING_ROOM = 0.6, (1, 5, 3), (0, 2, 0)
 #: Trees stand to so many cells outside the plan.
 TREES_REACH = 8
 
@@ -626,7 +626,7 @@ class Maker:
         for x, y in np.argwhere(~inside):
             if rng.random() > (0.62 if near[x, y] else 0.34 if far[x, y] else 0.10):
                 continue
-            # A GROWN TREE hides 8 m behind it and 6 m to each side: it stands where none of that is walked. A sapling hides a line.
+            # A GROWN TREE hides 9 m behind it and its branches reach 9 m to each side: it stands where none of that is walked. A sapling hides a line.
             if free(x, y, *TREE_ROOM):
                 out.append((*place(x, y, 0.2, 0.8), float(rng.uniform(0.75, 1.35))))
             elif free(x, y, *SAPLING_ROOM) and rng.random() < 0.7:
