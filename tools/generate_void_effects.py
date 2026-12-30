@@ -170,13 +170,11 @@ SYSTEMS |= {
                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
     },
     "NS_Void_Creases": {
-        # DUST THAT IS PRESSED OUT OF THE FLOOR WHERE IT FOLDS, and small stones that roll down the slopes to both sides.
+        # DUST THAT IS PRESSED OUT OF THE FLOOR WHERE IT FOLDS, and nothing else: the small stones that rolled down its slopes were drawn as round black dots that lay
+        # about the folds like errors (the coordinating session, 2026-12-30).
         "Dust": {"material": "MI_FX_Dust", "burst": 24, "life": (0.35, 0.75), "wide": (44, 80), "tall": (26, 44), "at": f"float3({FAR_ALONG}, (rand(2.0) - 1.0) * 85.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("10.0"),
                  "follows": True, "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, 14.0 + rand(34.0))", "drag": 2.6, "tilt": 180, "size": f"float2({THICK}, {THICK})",
                  "colour": DUST, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
-        "Stones": {"material": "MI_FX_Chunk", "burst": 34, "life": (0.35, 0.6), "wide": (4, 10), "tall": (5, 12), "at": f"float3({FAR_ALONG}, (rand(2.0) - 1.0) * 70.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("26.0"),
-                   "follows": True, "speed": "float3(rand(160.0) - 80.0, (rand(2.0) - 1.0) * 170.0, 20.0 + rand(120.0))", "drag": 0.4, "falls": -980, "tilt": 180, "spin": 480,
-                   "size": f"float2({THICK}, {THICK})", "colour": STONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
     },
 }
 SYSTEMS["NS_Void_Spit"] = {

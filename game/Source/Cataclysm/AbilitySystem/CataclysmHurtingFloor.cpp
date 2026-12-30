@@ -18,6 +18,8 @@ namespace CataclysmHurtingFloorFile
 
 	constexpr const TCHAR* Rift = TEXT("/Game/Effects/Materials/M_FX_FloorRift.M_FX_FloorRift");
 	constexpr const TCHAR* Slime = TEXT("/Game/Effects/Materials/M_FX_FloorSlime.M_FX_FloorSlime");
+	/** Gravity Well's own: narrow streams that run to its hole. */
+	constexpr const TCHAR* Streams = TEXT("/Game/Effects/Materials/M_FX_FloorStreams.M_FX_FloorStreams");
 	constexpr const TCHAR* Flesh = TEXT("/Game/Effects/Materials/M_FX_FloorFlesh.M_FX_FloorFlesh");
 	constexpr const TCHAR* Frost = TEXT("/Game/Effects/Materials/M_FX_FloorFrost.M_FX_FloorFrost");
 	constexpr const TCHAR* Iron = TEXT("/Game/Effects/Materials/M_FX_FloorIron.M_FX_FloorIron");
@@ -197,7 +199,7 @@ namespace CataclysmHurtingFloorFile
 TArray<FString> ACataclysmHurtingFloor::Files()
 {
 	using namespace CataclysmHurtingFloorFile;
-	TArray<FString> All = {Rift, Slime, Flesh, Frost, Iron, ToothModel, ToothMaterial};
+	TArray<FString> All = {Rift, Slime, Streams, Flesh, Frost, Iron, ToothModel, ToothMaterial};
 	All.Append(ACataclysmGroundLook::FilesOf(GravesRow));
 	return All;
 }
@@ -222,6 +224,7 @@ const TCHAR* ACataclysmHurtingFloor::DecalOf(ECataclysmFloorKind Kind)
 	case EKind::Slime:
 	case EKind::Well:
 	case EKind::Threads: return Slime;
+	case EKind::Streams: return Streams;
 	case EKind::Flesh: return Flesh;
 	case EKind::Frost:
 	case EKind::Grave: return Frost;
@@ -272,7 +275,7 @@ ACataclysmHurtingFloor* ACataclysmHurtingFloor::Lay(AActor& Whose, const FCatacl
 	Paint->SetVectorParameterValue(TEXT("Middle"), FLinearColor(Middle));
 	Paint->SetVectorParameterValue(TEXT("Way"), FLinearColor(Ahead.X, Ahead.Y, 0.0));
 	Paint->SetVectorParameterValue(TEXT("Half"), FLinearColor(Half.X, Half.Y, Half.Y, FMath::DegreesToRadians(FMath::Min(Shape.WedgeDegrees, 360.0f) * 0.5f)));
-	Paint->SetScalarParameterValue(TEXT("Comes"), Kind == EKind::Well ? 1.0f : Kind == EKind::Slime ? 0.6f : 0.35f);
+	Paint->SetScalarParameterValue(TEXT("Comes"), Kind == EKind::Well || Kind == EKind::Streams ? 1.0f : Kind == EKind::Slime ? 0.6f : 0.35f);
 	Paint->SetScalarParameterValue(TEXT("Film"), Kind == EKind::Threads ? 1.0f : 0.0f);
 	Paint->SetScalarParameterValue(TEXT("Flow"), Kind == EKind::Well ? 1.0f : 0.0f);
 	Paint->SetScalarParameterValue(TEXT("Grave"), Kind == EKind::Grave ? 1.0f : 0.0f);

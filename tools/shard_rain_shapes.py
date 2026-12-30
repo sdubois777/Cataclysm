@@ -4,8 +4,9 @@ EVERY PIECE LIES ALONG X, one metre long: its broken end at -50, its point at 50
 the flash as it goes in, and the splinters that come off it in the air. They are ONE MODEL, because the game draws all of it as one thing; the whole part of a
 corner's first number says which of them it belongs to, and the material draws only what is asked for.
 
-WHAT A CORNER CARRIES: for the glass and the splinters the rest of the first number is one lot for the whole face, and the second is how far it is from the
-broken edge, `EDGE_CM` of them to one. That is where the light sits.
+WHAT A CORNER CARRIES: for the glass the rest of the first number says which FACET its face belongs to, `FACET_SLOTS` of them to one: a few flat faces to each
+side of a piece, each of which the material lets look its own way, and the last is the broken edge itself. For a splinter it is which splinter. The second is how far
+the corner is from the outline, `EDGE_CM` of them to one, AND `UNLIT` MORE on a face whose piece of the outline did not break: only `BROKE` carries a light.
 """
 from __future__ import annotations
 
@@ -29,6 +30,17 @@ PIECES = (
     (((50, 11, 0), (27, 12.5, 0), (2, 6, 1), (-15, 7, 2), (-23, 13, 2), (-29, 5, 2), (-50, 4, 2), (-43, -7, 2), (-20, -10.5, 2), (10, -7, 1), (34, 1.5, 0)),
      ((28, 6.0, 2.0), (5, -0.5, 2.8), (-27, -2.0, 3.0))),
 )
+#: WHERE EACH PIECE BROKE, by the number of the outline's piece that begins at that corner: at its point, at its broken end and at one chip between, 30 to 40
+#: of 100 of the way round. ONLY THERE THE EDGE IS LIT; all round it was the line of a sticker (the coordinating session, 2026-12-30).
+BROKE = ((0, 4, 5, 7), (8, 2, 4, 5), (10, 3, 4, 5, 6))
+#: Added to the second number of every corner of a face whose piece of the outline did not break.
+UNLIT = 2.0
+#: THREE TO FIVE FACETS TO A SIDE, none like the next: which one a face lies in, by the place on the ridge it rises to and by whether it lies left of the ridge.
+#: The lower side has the same, `LOWER` further on, and the broken edge itself is the last.
+FACETS = ({(0, True): 0, (1, True): 1, (2, True): 2, (0, False): 3, (1, False): 3, (2, False): 4},
+          {(0, True): 0, (1, True): 0, (2, True): 1, (0, False): 2, (1, False): 3, (2, False): 3},
+          {(0, True): 0, (1, True): 1, (2, True): 1, (0, False): 2, (1, False): 3, (2, False): 3})
+LOWER, EDGE_FACET, FACET_SLOTS = 5, 10, 11
 WOUND_ROUND = 11
 #: How far back from the skin each ring of the wound lies, and how wide it is.
 LIPS = ((-6.0, 8.6), (0.0, 8.2), (2.6, 6.4), (0.6, 4.9), (-1.0, 0.0))
@@ -57,10 +69,12 @@ def _curved(at):
 def _pane(line, ridge, part: int):
     """One closed flat piece: two sides that rise to their ridge, and the broken edge between them."""
     faces, count = [], len(line)
+    root = min(range(count), key=lambda index: line[index][0])
 
-    def face(corners, far):
-        lot = part + WITHIN * _lot(part, len(faces))
-        faces.append(tuple((_curved(at), (lot, one / EDGE_CM), 1000 * part + 3 * len(faces) + i) for i, (at, one) in enumerate(zip(corners, far, strict=True))))
+    def face(corners, far, facet, piece):
+        lot = part + WITHIN * (facet + 0.5) / FACET_SLOTS
+        more = 0.0 if piece in BROKE[part] else UNLIT
+        faces.append(tuple((_curved(at), (lot, one / EDGE_CM + more), 1000 * part + 3 * len(faces) + i) for i, (at, one) in enumerate(zip(corners, far, strict=True))))
 
     for side in (1, -1):
         for index in range(count):
@@ -68,15 +82,16 @@ def _pane(line, ridge, part: int):
             one, two = (ax, ay, side * RIM), (bx, by, side * RIM)
             tops = [(x, y, side * z * (1.0 if side > 0 else 0.7)) for x, y, z in ridge]
             order = (lambda three: three) if side > 0 else (lambda three: three[::-1])
-            face(order((one, two, tops[a])), order((0.0, 0.0, _far(tops[a], one, two))))
+            facet = FACETS[part][(a, index < root)] + (0 if side > 0 else LOWER)
+            face(order((one, two, tops[a])), order((0.0, 0.0, _far(tops[a], one, two))), facet, index)
             if a != b:
                 # BETWEEN TWO PLACES ON THE RIDGE: only its one corner lies on the edge.
-                face(order((two, tops[b], tops[a])), order((0.0, _far(tops[b], one, two), _far(tops[a], one, two))))
+                face(order((two, tops[b], tops[a])), order((0.0, _far(tops[b], one, two), _far(tops[a], one, two))), facet, index)
     for index in range(count):
         (ax, ay, _), (bx, by, _) = line[index], line[(index + 1) % count]
         up, down = [(ax, ay, RIM), (bx, by, RIM)], [(ax, ay, -RIM), (bx, by, -RIM)]
-        face((up[0], down[0], down[1]), (0.0, 0.0, 0.0))
-        face((up[0], down[1], up[1]), (0.0, 0.0, 0.0))
+        face((up[0], down[0], down[1]), (0.0, 0.0, 0.0), EDGE_FACET, index)
+        face((up[0], down[1], up[1]), (0.0, 0.0, 0.0), EDGE_FACET, index)
     return faces
 
 

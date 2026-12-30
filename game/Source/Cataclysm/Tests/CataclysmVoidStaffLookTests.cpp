@@ -80,15 +80,17 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffSizesTest, "Cataclysm.VoidStaffLook
 	{
 		const TArray<FCataclysmVoidFormAsk> Ball = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Readies, Circle(Radius, 0.7f));
 		constexpr float Hangs = FCataclysmVoidFormAsk::HangsSeconds;
-		if (TestEqual(TEXT("Crush is a clear black ball and the light that runs into it"), Ball.Num(), 2))
+		if (TestEqual(TEXT("Crush is the space that is pressed together and the crumbs that run into it"), Ball.Num(), 2))
 		{
-			const FCataclysmVoidFormAsk& Light = Ball[0];
+			const FCataclysmVoidFormAsk& Crumbs = Ball[0];
 			const FCataclysmVoidFormAsk& Black = Ball[1];
-			TestTrue(TEXT("both are clear and without any grain"), Light.Form == EForm::Lens && Black.Form == EForm::Lens && Black.SeeThrough == 0.0f);
+			TestTrue(TEXT("it is clear and without any grain"), Crumbs.Form == EForm::Stones && Black.Form == EForm::Lens && Black.SeeThrough == 0.0f);
 			TestEqual(TEXT("AS WIDE AS IT STRIKES"), Black.SizeCm, Radius * 2.0f, 0.1f);
-			TestTrue(TEXT("it shrinks to a fist"), Black.bDark && Black.LengthCm > 25.0f && Black.LengthCm < 45.0f);
+			// THE CORE IS FOUR FIFTHS OF IT (`LENS_LIGHT`): 40 to 60 cm.
+			TestTrue(TEXT("it shrinks to a black core"), Black.bDark && Black.LengthCm * 0.8f > 40.0f && Black.LengthCm * 0.8f < 60.0f);
 			TestEqual(TEXT("UNTIL THE BLOW FALLS, and hangs a moment longer"), Black.Seconds, 0.7f + Hangs, 0.001f);
-			TestTrue(TEXT("the light runs in while it hangs"), Light.bRunsIn && FMath::IsNearlyEqual(Light.LateSeconds, 0.7f, 0.001f) && FMath::IsNearlyEqual(Light.Seconds, Hangs, 0.001f));
+			TestTrue(TEXT("THE CRUMBS BEGIN ANYWHERE IN THE BLOW and run into that core in the same time"),
+					 Crumbs.bShrinks && Crumbs.LengthCm == Radius && Crumbs.SizeCm == Black.LengthCm && FMath::IsNearlyEqual(Crumbs.Seconds, Black.Seconds, 0.001f));
 		}
 		const TArray<FCataclysmVoidFormAsk> Walls = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Readies, Circle(Radius * 4.0f, 0.6f));
 		if (TestEqual(TEXT("No Way Out is one sack"), Walls.Num(), 1))
@@ -199,16 +201,21 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFormsTest, "Cataclysm.VoidStaffLook
 			TestEqual(TEXT("AND IT LIES UNDER EVERY WARNING"), Drawn->TranslucencySortPriority, FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 		}
 	}
-	FCataclysmVoidFormAsk Two[2] = {Asks[1], Asks[1]};
+	FCataclysmVoidFormAsk Two[2] = {Asks[1], Asks[2]};
 	Two[0].bDark = true;
-	Two[1].bRunsIn = true;
 	const ACataclysmModelLook* const Crush = FCataclysmVoidForms::Show(*Scene.User, Two);
-	const UInstancedStaticMeshComponent* const Both = Crush ? Crush->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Lens)) : nullptr;
-	if (TestTrue(TEXT("Crush's two are drawn"), Both && Both->GetInstanceCount() == 2))
+	const UInstancedStaticMeshComponent* const Pressed = Crush ? Crush->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Lens)) : nullptr;
+	const UInstancedStaticMeshComponent* const Crumbs = Crush ? Crush->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Stones)) : nullptr;
+	if (TestTrue(TEXT("Crush's two are drawn"), Pressed && Pressed->GetInstanceCount() == 1 && Crumbs && Crumbs->GetInstanceCount() == 1))
 	{
-		TestEqual(TEXT("THE BLACK BALL SAYS SO"), Both->PerInstanceSMCustomData[5], 2.0f, 0.001f);
-		TestEqual(TEXT("and so does the light that runs in"), Both->PerInstanceSMCustomData[ACataclysmModelLook::NumbersEach + 5], 3.0f, 0.001f);
+		TestEqual(TEXT("CRUSH'S OWN PRESSED SPACE SAYS SO"), Pressed->PerInstanceSMCustomData[5], 2.0f, 0.001f);
+		TestEqual(TEXT("and so do the crumbs that run into it"), Crumbs->PerInstanceSMCustomData[5], 1.0f, 0.001f);
 	}
+	FCataclysmVoidFormAsk Well = Asks[2];
+	Well.bShrinks = false;
+	const ACataclysmModelLook* const Drawn = FCataclysmVoidForms::Show(*Scene.User, MakeArrayView(&Well, 1));
+	const UInstancedStaticMeshComponent* const Stones = Drawn ? Drawn->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Stones)) : nullptr;
+	TestTrue(TEXT("CONTROL: stones that a hole draws in say nought"), Stones && Stones->PerInstanceSMCustomData[5] == 0.0f);
 	const UInstancedStaticMeshComponent* const Fold = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Fold));
 	if (TestNotNull(TEXT("the floor is drawn"), Fold))
 	{

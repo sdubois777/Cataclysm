@@ -94,14 +94,13 @@ struct FCataclysmVoidFormAsk
 	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
 	float RoundDegrees = 0.0f;
 
-	/** FOR A BALL AND ITS LENS: it shrinks from `SizeCm` to `LengthCm` in its time, or falls into itself where that is nought. Else it flies as large as it is. */
+	/** FOR A BALL AND ITS LENS: it shrinks from `SizeCm` to `LengthCm` in its time, or falls into itself where that is nought. Else it flies as large as it is.
+	 *  FOR STONES: they are crumbs of the floor that run once into Crush's fist, and are in it `HangsSeconds` before their time ends. Else a hole draws them in. */
 	bool bShrinks = false;
 
-	/** FOR A LENS: it is a dark ball itself, half clear, that shrinks to a black fist of `LengthCm` and hangs there for the last `HangsSeconds` of its time. */
+	/** FOR A LENS: it is Crush's own pressed space, as wide as the blow, that shrinks to a black core of `LengthCm` and hangs there for the last `HangsSeconds` of its time. */
 	bool bDark = false;
 	static constexpr float HangsSeconds = 0.2f;
-	/** FOR A LENS: it is the light that runs into that fist from all sides while it hangs, and nothing else. */
-	bool bRunsIn = false;
 
 	/** WHICH HALF OF A SACK THIS IS: 0 it rises, 1 it closes, 2 both. The blow falls between the two. */
 	int32 SackHalf = 0;

@@ -612,7 +612,8 @@ namespace CataclysmSkillVisualsVoidFile
 		return (Scene.Place.bFromADevice || Scene.Place.bFromACopy) && Scene.Place.Seconds <= 0.0f;
 	}
 
-	/** A black ball in its ring of light, which bends what is behind it a little. In no time it stays until it is ended, else it falls into itself. */
+	/** A black core, and round it the space it presses together: darker and bent toward it, with one arc of light on a third of its rim. In no time it stays
+	 *  until it is ended, and torn threads trail behind it; else it falls into itself. */
 	void BallInItsRing(FCataclysmVoidPart& Part, const FVector& At, float WideCm, float Seconds)
 	{
 		constexpr float RingIsWider = 2.3f;
@@ -623,10 +624,10 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 
-	/** The basic attack: how wide its ball is, as wide as it strikes but never so small that it is not seen. */
+	/** The basic attack: how wide its core is, as wide as it strikes but small, and never so small that it is not seen. */
 	float ShotCm(const FScene& Scene)
 	{
-		return FMath::Clamp(Scene.Place.RadiusCm, 45.0f, 60.0f);
+		return FMath::Clamp(Scene.Place.RadiusCm, 35.0f, 45.0f);
 	}
 	void BallThatFlies(const FScene& Scene, FParts& Parts)
 	{
@@ -641,7 +642,7 @@ namespace CataclysmSkillVisualsVoidFile
 		BallInItsRing(Parts.AddDefaulted_GetRef(), Scene.Place.At + FCataclysmVoidForms::TowardTheCamera(Scene.World) * BeforeTheBodyCm, ShotCm(Scene) * 1.25f, 0.36f);
 	}
 
-	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The slime that runs inward is the floor itself (`ECataclysmFloorKind::Well`). */
+	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The streams of slime that run to it are the floor itself (`ECataclysmFloorKind::Streams`). */
 	void HoleThatDrawsIn(const FScene& Scene, FParts& Parts)
 	{
 		const FVector& At = Scene.Place.At;
@@ -651,16 +652,16 @@ namespace CataclysmSkillVisualsVoidFile
 		Part.Asks.Add(Form(EForm::Stones, At, At, Scene.Place.RadiusCm, HoleCm, /*Seconds=*/0.0f));
 	}
 
-	/** Crush: a half clear black ball round all it will strike, that is a fist when the blow falls and hangs there a moment longer. */
+	/** Crush: the space round all it will strike is pressed together, darker and bent toward its middle, and crumbs of the floor run into it. It is a black core
+	 *  when the blow falls and hangs there a moment longer. */
 	void BallShutsOnThem(const FScene& Scene, FParts& Parts, float Seconds)
 	{
-		constexpr float FistCm = 36.0f, LightFromCm = 170.0f;
+		constexpr float FistCm = 62.0f;
 		constexpr float Hangs = FCataclysmVoidFormAsk::HangsSeconds;
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		// THE LIGHT FIRST, so that it is under the ball.
-		FCataclysmVoidFormAsk& Light = Part.Asks.Add_GetRef(Form(EForm::Lens, Scene.Place.At, Scene.Place.At, 0.0f, LightFromCm, Hangs, Seconds));
-		Light.bRunsIn = true;
-		Light.bInTheFloor = true;
+		// THE CRUMBS FIRST, so that they are under it.
+		FCataclysmVoidFormAsk& Crumbs = Part.Asks.Add_GetRef(Form(EForm::Stones, Scene.Place.At, Scene.Place.At, Scene.Place.RadiusCm, FistCm, Seconds + Hangs));
+		Crumbs.bShrinks = true;
 		FCataclysmVoidFormAsk& Ball = Part.Asks.Add_GetRef(Form(EForm::Lens, Scene.Place.At, Scene.Place.At, FistCm, Scene.Place.RadiusCm * 2.0f, Seconds + Hangs));
 		Ball.bDark = true;
 		Ball.bInTheFloor = true;
@@ -831,8 +832,8 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Staff_Basic"), EMoment::Arrive, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Support"), EMoment::LeftBehind, &HoleThatDrawsIn, EForm::Hole, EForm::Stones},
 		{TEXT("Void_Staff_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
-		{TEXT("Void_Staff_Heavy"), EMoment::Readies, &BallCloses, EForm::Lens},
-		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, &BallClosesAtOnce, EForm::Lens},
+		{TEXT("Void_Staff_Heavy"), EMoment::Readies, &BallCloses, EForm::Lens, EForm::Stones},
+		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, &BallClosesAtOnce, EForm::Lens, EForm::Stones},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Readies, &WallsRise, EForm::Sack},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Arrive, &WallsClose, EForm::Sack},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},

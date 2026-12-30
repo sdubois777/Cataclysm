@@ -194,13 +194,13 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		{
 			Piece.Bend = static_cast<float>(Ask.OnlyBundle);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens)
+		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens || Ask.Form == ECataclysmVoidForm::Stones)
 		{
 			Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;
 		}
-		if (Ask.Form == ECataclysmVoidForm::Lens && (Ask.bDark || Ask.bRunsIn))
+		if (Ask.Form == ECataclysmVoidForm::Lens && Ask.bDark)
 		{
-			Piece.Bend = Ask.bRunsIn ? 3.0f : 2.0f;
+			Piece.Bend = 2.0f;
 		}
 		if (Ask.Form == ECataclysmVoidForm::Sack)
 		{

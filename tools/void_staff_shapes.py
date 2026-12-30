@@ -1,4 +1,4 @@
-"""The shapes of the forms that only the Void's Staff has, in plain Python as in `void_form_shapes.py`: a ball, the stones a well draws in, a sack of
+"""The shapes of the forms that only the Void's Staff has, in plain Python as in `void_form_shapes.py`: a ball with its threads, the stones a well draws in, a sack of
 skin and a strip of floor that folds. `generate_void_staff.py` builds them.
 
 EACH IS DRAWN HERE AT REST; the material (`void_staff_texts.py`) works out where every corner goes. A BALL is one metre wide. A STONE lies round its
@@ -12,6 +12,8 @@ import math
 from void_form_shapes import _ball, _grid
 
 BALL_SIDES, BALL_ROWS = 40, 24
+#: THREE OR FOUR TORN THREADS trail behind the ball of the basic attack.
+THREADS, THREAD_RINGS, THREAD_SIDES = 4, 9, 3
 #: Larger stones first, then chips, which are seen as dust. A chip has fewer corners.
 STONES, CHIPS = 18, 30
 SACK_ROUND, SACK_UP = 144, 30
@@ -19,9 +21,26 @@ SACK_ROUND, SACK_UP = 144, 30
 FOLDS, FOLD_STEPS, FOLD_ACROSS = 5, 4, 12
 
 
-def ball():
+def lens():
     points: list = []
     return _ball(points, (0.0, 0.0, 0.0), (50.0, 50.0, 50.0), 0.0, BALL_SIDES, BALL_ROWS)
+
+
+def ball():
+    """The ball, and the torn threads behind it: each a thin body of three sides along -X, a metre long and one centimetre thick here. The material says how
+    long and how thick it is, and where it hangs. THE WHOLE PART OF ITS FIRST NUMBER SAYS WHICH THREAD IT IS, the second how far along it a corner lies; each
+    lies a centimetre further back than the one before, so that no two corners of two threads are one place."""
+    points: list = []
+    faces = _ball(points, (0.0, 0.0, 0.0), (50.0, 50.0, 50.0), 0.0, BALL_SIDES, BALL_ROWS)
+    for which in range(1, THREADS + 1):
+        first = len(points)
+        for ring in range(THREAD_RINGS + 1):
+            along = ring / THREAD_RINGS
+            for side in range(THREAD_SIDES + 1):
+                turn = side / THREAD_SIDES * math.tau
+                points.append(((-100.0 * along - which, math.cos(turn), -math.sin(turn)), (which + 0.48, along)))
+        faces += _grid(points, THREAD_RINGS, THREAD_SIDES, first)
+    return faces
 
 
 def stones():
@@ -56,4 +75,4 @@ def fold():
     return _grid(points, FOLD_ACROSS, along, 0)
 
 
-SHAPES = {"SM_Void_Ball": ball, "SM_Void_Lens": ball, "SM_Void_Stones": stones, "SM_Void_Sack": sack, "SM_Void_Fold": fold}
+SHAPES = {"SM_Void_Ball": ball, "SM_Void_Lens": lens, "SM_Void_Stones": stones, "SM_Void_Sack": sack, "SM_Void_Fold": fold}

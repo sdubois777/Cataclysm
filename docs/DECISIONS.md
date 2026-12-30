@@ -2,6 +2,49 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The Void Staff's third round: broken black glass, pressed space, streams to the well's hole, and nothing with a line round it
+
+**SAID FIRST.** Written before its film. The looks were drawn first, in Blender under the dungeon's light and camera (`tools/dungeon_light.py`), the glass by the
+material's own text and the other three worked out over that floor by theirs; how they look in the game is not judged yet and their cost is not measured.
+
+**Why.** The coordinating session, of the second round's film: three of the six attacks "look like stickers: a flat dark shape with an even bright line round
+it." The project owner's first word on looks was "a little too cartoony I think?", and the measure is Path of Exile 2 and Diablo IV: dark, worn, real. Gravity
+Well's hole and arms, No Way Out and Fold Space's folding floor are as they were. No rule of a skill changes, and no movement.
+
+**What changed, and the numbers, all of them judgements of the session that built it except where the order gave them:**
+
+| What | Number | Why |
+|---|---|---|
+| Facets of a piece of glass | 3 to 5 to a side, each leaning 12 to 29 degrees its own way | The order. A flat pane takes the light as one face. |
+| How dark a facet is | 10 to 45 of 255 | The order. A light that needs no lamp is shown one for one: measured on the second film. |
+| Lit edge of a piece | 30 to 40 of 100 of its outline, at its point, its broken end and one chip; 0.7 cm wide | The order: a third of the outline, a third of the width, gone elsewhere. |
+| The basic attack's core | 35 to 45 cm (it was 45 to 60), threads 1.2 to 2.7 times as long | The order. |
+| Crush's core | 62 cm of which four fifths are black: 50 cm (it was a fist of 36), for the last 0.12 of the 0.2 seconds it hangs | The order: 40 to 60 cm. |
+| How dark pressed space is | 0.72 in its middle at first, 0.97 as it closes, nothing at its rim | It was 0.58 all over a ball with an edge. Whoever stands in it is still seen. |
+| How far Crush bends what is behind it | up to 54 cm for a blow of 3 m, never more than 68 cm, toward its middle | The order: stronger toward the middle. More, and an enemy in it is not read. |
+| How far the basic attack bends the floor round it | at most 8 cm, and only outside its core | The order: slightly. Shifted itself, a core of 40 cm was seen as one of 25 (the drawing). |
+| The light where a stuck piece went in | 0.22 of what it was, a hand wide | At 0.6 and twice as wide the whole piece was violet in the drawing, and no glass. |
+| The one arc | a third of the rim, 13 radians a second | The order: one, thin, on a third, turning quickly. |
+| Streams of a well | 16 from the rim and 26 that begin further in; 1.5 m a second at the hole | The order: at most 55 of 100 of the outer half covered. Counted from the text they cover 27; in the drawing 13, and 61 of the inner half. |
+
+**Out with it.** The light that ran into Crush's fist (`bRunsIn`), the violet edge of its ball, the ring of light round the basic attack's ball, and the small
+stones of Fold Space's dust, which lay about the folds as round black dots.
+
+**The picture was bent the wrong way, and by a third.** `LENS_BENDS` gave the engine a shift toward the middle with y downward. The engine's own source
+(`DistortionCommon.ush`, `DistortApplyScreenPS.usf`, read in 5.9 on 2026-12-30) takes it with y upward, multiplies it by 0.00023, the picture's width and how
+narrow the view is, and ADDS it to the place it reads. So it bent inward to the sides and outward above and below, by about a third of the centimetres written
+at 1280 pixels. It now shifts outward what it reads, which presses the picture toward the middle, and divides by the engine's factor. Read, not seen.
+It also went by the camera's own axes, so a ball away from the picture's middle leaned as a whole: its arc was gone on one side and all behind it was
+pushed aside. The drawing showed that on two balls of four. It goes by how the skin leans away from whoever looks, which is nought in the ball's middle.
+
+**Gravity Well's floor is a kind of its own** (`ECataclysmFloorKind::Streams`, `M_FX_FloorStreams`). In the second round it said `Well`, the slime that
+runs to the middle under a Singularity Well of the Void's dungeons. That well has no hole to run to and was not in this round's order, so it keeps its slime as
+the owner's build shows it. Whether it should have the streams too is one line, and a question for whoever sees both.
+
+**No other game was read for this.** The order said what each must be.
+
+---
+
 ## 2026-12-30 — The Void's Staff has its own look and movements, Shard Rain first
 
 **SAID FIRST.** The looks were filmed once, on 2026-12-30, and went round again after it. What stands here is the second round, written before its film: how it looks in the game

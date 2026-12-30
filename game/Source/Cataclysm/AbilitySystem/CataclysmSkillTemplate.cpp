@@ -9135,13 +9135,13 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		if (bTheSkillsOwnGround)
 		{
 			Zone->WidenTo(WidensToCm);
-			// AND ITS OWN LOOK, as wide as it is by now: the well, in slime that runs to its middle, and small arms on whoever it slows (2026-12-30).
+			// AND ITS OWN LOOK, as wide as it is by now: the well, in streams of slime that run to its hole, and small arms on whoever it slows (2026-12-30).
 			// ONLY GROUND THAT DRAWS ENEMIES IN: Smoke Bomb gives its own cloud its look itself (`ShowTheCloud`).
 			if (DrawsCmPerSecond > 0.0f && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind))
 			{
 				Zone->ShowItsCurse();
 				ShowTheZoneAsItsOwn(*Zone, FVector::ZeroVector);
-				Zone->LieAs(ECataclysmFloorKind::Well);
+				Zone->LieAs(ECataclysmFloorKind::Streams);
 			}
 			if (const float FollowsCm = FromWornRows(GroundFollowsAimStat) * 100.0f; FollowsCm > 0.0f)
 			{

@@ -5,9 +5,10 @@
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. IT BUILDS WHAT HAS NO FILE and leaves the rest: to
 build one again, remove its file first. `CataclysmHurtingFloor.cpp` lays them and says which ground gets which.
 
-THE FLOOR THAT IS THERE, AND WHAT HAS HAPPENED TO IT (`docs/Enemy_Looks.md`), as with burning ground. Five decals and one tooth:
+THE FLOOR THAT IS THERE, AND WHAT HAS HAPPENED TO IT (`docs/Enemy_Looks.md`), as with burning ground. Six decals and one tooth:
 `M_FX_FloorRift`   a tear that lies flat in the floor, with depth in it; the teeth stand round it
 `M_FX_FloorSlime`  black slime that creeps, with bubbles like closed mouths; `Film` leaves only threads in the joints, `Flow` lets it run to the middle
+`M_FX_FloorStreams` narrow black streams of wet slime that run to Gravity Well's hole, wider and closer together toward it
 `M_FX_FloorFlesh`  the floor has peeled off like skin; the rows of teeth stand in what is under it
 `M_FX_FloorFrost`  dirty frost and black earth, with light only in thin cracks
 `M_FX_FloorIron`   oil and iron filings; the splinters stand in it
@@ -216,6 +217,45 @@ Metal = Iron * (1.0 - Rust);
 return lerp(Bone, Steel, Iron);
 """
 
+#: THE FLOOR OF GRAVITY WELL: WET SLIME THAT RUNS TO THE HOLE, and not a stain (the coordinating session, 2026-12-30: flat violet with a hard edge was read as moss).
+#: LONG NARROW STREAMS from the outside in, nearly black: sixteen that begin near the rim and twenty-six shorter ones that begin further in, each at its own place
+#: round the well, as wide as its own lot says, winding its own way. THEY ARE WIDER AND CLOSER TOGETHER TOWARD THE HOLE, where they are one; in the outer half the
+#: floor between them stays seen, and where a stream begins it thins out over a metre and a half, so the well has no edge. IT FLOWS: what lies on a stream, its
+#: swells and its wet lights, comes inward at 150 cm a second at the hole's edge (22 of 100 of the way out, `HoleThatDrawsIn`) and in that share slower outside.
+#: ITS LIGHTS NEED NO LAMP and it throws none back (`decal`): one flank of each stream shows the dungeon's sun, broken up by what flows.
+STREAMS = HEAD + """
+float Wide = max(Half.x, 1.0), X = Out / Wide, Turn = atan2(P.y, P.x);
+// HOW LONG A DROP HERE STILL HAS TO THE MIDDLE, and the time that has passed: what is drawn by this comes inward as fast as the slime does.
+float Runs = Out * Out / (2.0 * 150.0 * 0.22 * Wide) + Now;
+float Lies = 0.0, Flank = 0.0;
+[unroll] for (int Kind = 0; Kind < 2; ++Kind)
+{
+    float Count = Kind == 0 ? 16.0 : 26.0, Cell = Turn / 6.2831853 * Count + (A - 0.62) * 30.0 / max(Out, 30.0) * Count / 6.2831853;
+    [unroll] for (int Next = -1; Next <= 1; ++Next)
+    {
+        float Which = floor(Cell) + Next, Wrapped = fmod(Which + 2.0 * Count, Count);
+        float2 Lot = frac(sin(float2(Wrapped * 12.9 + Kind * 31.7, Wrapped * 39.3 + Kind * 7.1)) * 43758.5453);
+        float Middle = Which + 0.5 + 0.3 * (Lot.x - 0.5) + 0.24 * sin(X * (5.0 + 4.0 * Lot.y) + Lot.x * 40.0) + 0.10 * sin(X * 17.0 + Lot.y * 20.0);
+        float Begins = (Kind == 0 ? 0.86 + 0.14 * Lot.x : 0.50 + 0.45 * Lot.x) * Wide;
+        float Half_ = Wide * (Kind == 0 ? 0.024 + 0.05 * (1.0 - X) * (1.0 - X) : 0.014 + 0.03 * (1.0 - X) * (1.0 - X)) * (0.65 + 0.8 * Lot.y)
+                      * saturate((Begins - Out) / 150.0) * (0.8 + 0.3 * sin(Runs * 3.1 + Lot.x * 30.0));
+        float Off = (Cell - Middle) / Count * 6.2831853 * Out, Is = Half_ > 0.3 ? smoothstep(Half_, 0.55 * Half_, abs(Off)) : 0.0;
+        if (Is > Lies) { Lies = Is; Flank = clamp(Off / max(Half_, 0.3), -1.0, 1.0); }
+    }
+}
+// IT COMES FROM THE RIM INWARD and is gone as the ground goes.
+float Comes_ = smoothstep(Wide * (1.0 - Grow) - 30.0, Wide * (1.0 - Grow) + 30.0, Out + 60.0 * Grow);
+// LONG ALONG ITS WAY AND NARROW ACROSS IT, as what a stream carries is.
+float Ripple = Noise.SampleLevel(NoiseSampler, Outward * 6.0 + Runs * float2(0.15, 0.09), 0).r;
+// A STREAM STANDS A LITTLE OVER THE FLOOR: each flank leans its own way, and what flows on it leans along its way.
+N = normalize(float3(float2(-Outward.y, Outward.x) * Flank * 0.9 + Outward * (Ripple - 0.5) * 0.5, 1.0));
+float ToSun = saturate(dot(reflect(-V, N), normalize(float3(0.612, -0.354, 0.707))));
+Cover = Lies * Comes_ * smoothstep(0.0, 30.0, In) * saturate(Stays * 3.0) * 0.97;
+Rough = 0.12;
+Glow = float3(0.72, 0.74, 0.86) * (0.30 * pow(ToSun, 60.0) * (0.3 + Ripple) + 0.045 * smoothstep(0.62, 0.80, Ripple) * (1.0 - abs(Flank))) + Violet * Violet * 0.004;
+return float3(0.006, 0.005, 0.009) * (0.6 + 0.8 * Ripple);
+"""
+
 
 def vector(g, name: str, *value: float):
     return g.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value))
@@ -250,7 +290,7 @@ def decal(name: str, words: str, **numbers: float) -> None:
         shines = g.node(unreal.MaterialExpressionLinearInterpolate, const_a=0.05, const_b=0.0)
         g.wire(asked["Flow"], shines, "Alpha")
     else:
-        shines = g.number(0.0 if name == "FloorIron" else 0.05)
+        shines = g.number(0.0 if name in ("FloorIron", "FloorStreams") else 0.05)
     g.out(shines, unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
@@ -297,6 +337,7 @@ DECALS = {
     "FloorFlesh": (FLESH, {"Rows": ROWS_CM, "FirstRow": FIRST_ROW_CM}),
     "FloorFrost": (FROST, {"Grave": 0.0}),
     "FloorIron": (IRON, {}),
+    "FloorStreams": (STREAMS, {}),
 }
 
 

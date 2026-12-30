@@ -462,7 +462,7 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedGravityWellTest, "Cataclysm.VoidL
 	}
 	TestNotNull(TEXT("A HOLE IS THERE, with stones that creep into it"), Hole);
 	const ACataclysmHurtingFloor* Floor = Well->GetHurtingFloor();
-	TestTrue(TEXT("THE FLOOR RUNS TO ITS MIDDLE, though a look stands in it"), Floor && Floor->GetKind() == ECataclysmFloorKind::Well);
+	TestTrue(TEXT("THE FLOOR RUNS TO ITS HOLE, though a look stands in it"), Floor && Floor->GetKind() == ECataclysmFloorKind::Streams);
 	TestTrue(TEXT("arms hold whoever stands in it"), AskedOn(Answer, GravityWell, EMoment::Cursed, Inside, /*bForms=*/true).Num() > 0);
 	TestEqual(TEXT("CONTROL: and nobody outside"), AskedOn(Answer, GravityWell, EMoment::Cursed, Outside, /*bForms=*/true).Num(), 0);
 	Well->Destroy();

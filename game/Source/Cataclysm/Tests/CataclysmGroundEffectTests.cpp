@@ -1687,7 +1687,7 @@ bool FCataclysmHurtingGroundIsTheFloorItself::RunTest(const FString& Parameters)
 						   {TEXT("Void"), true, EKind::OfItsType, EKind::Threads, false}, {TEXT("Death"), true, EKind::OfItsType, EKind::Frost, false},
 						   {TEXT("War"), true, EKind::OfItsType, EKind::Iron, true},
 						   // GROUND THAT DEALS NO DAMAGE and only draws in: Gravity Well, whose floor stayed plain stone (2026-12-30).
-						   {TEXT("Void"), true, EKind::Well, EKind::Well, false, 0.0f}};
+						   {TEXT("Void"), true, EKind::Streams, EKind::Streams, false, 0.0f}};
 	const FVector Where(120.0, -70.0, 0.0);
 	for (const FCase& Case : Cases)
 	{

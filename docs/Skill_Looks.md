@@ -1451,16 +1451,23 @@ It bends the place itself.
 
 What is only the Staff's (`tools/generate_void_staff.py`, `tools/generate_shard_rain.py`; numbers in `docs/DECISIONS.md`, 2026-12-30):
 
-- **The ring of bent light is an arc of pale violet light** that goes round the ball, bright on one side and nearly gone on the other; what is seen through it
-  is shifted a little. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right on every floor. Only the last 5 to 6 meters before
-  you are creased, because you look there; dust and small stones run along them. No violet ring at either place.
-- **Crush's ball is smoked glass as wide as the blow**, with a thin, uneven violet edge, and is a black fist in the moment the blow falls. The fist hangs over the middle for
-  a fifth of a second while light runs into it, then dust is pressed out along the floor. **No Way Out's walls** rise at the blow's edge until it falls, no
+- **Nothing of the Staff has a line round it** (third round, 2026-12-30): no closed ring, no flat disc, no even bright edge. **The basic attack is a black core**,
+  35 to 45 cm, never quite round, with one thin pale arc on a third of its rim that turns, and three or four torn dark threads trailing behind it. Round it the floor
+  is a little darker and bent toward it, and that has no edge. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right
+  on every floor. Only the last 5 to 6 meters before you are creased, because you look there; dust runs along them, and nothing else lies about.
+- **Crush is a place where space is pressed together**, as wide as the blow: what is behind it is bent toward its middle and darker there, and it dissolves outward
+  and where it meets the floor, so it is neither a ball nor a disc. As it closes, crumbs of the floor, dust and short dark streaks run into it. In the moment the blow
+  falls it is a black core of 40 to 60 cm over the middle, which hangs a fifth of a second; for the last 0.12 seconds one thin pale arc lies on a third of its rim and
+  turns quickly. Then dust is pressed out along the floor. **No Way Out's walls** rise at the blow's edge until it falls, no
   higher than a hip. Then they run inward as low folds and stand up only in the last 2 meters, where they shut into one black sack for a fifth of a second, so they hide nobody before that. Their skin is black; violet lies only deep in its folds. From a trap or a gadget, which winds up for nothing, both are seen whole as the blow falls.
-- **Gravity Well's slime is the floor itself**, the same that a well of the Void's dungeons lies in. It shows how large the well is; stones and dust
+- **Gravity Well's floor is wet slime that runs to the hole**: long narrow streams, nearly black, from the outside in, wider and closer together toward the hole,
+  where they are one. Between them the floor stays seen; where a stream begins it thins out over a metre and a half, so the well has no edge. It flows, 1.5 m a
+  second at the hole and slower outside, and its wet lights move with it. A well of the Void's dungeons, which has no hole, keeps its own slime. Stones and dust
   begin at its edge, and no ring is drawn. The arms at the ankles stay as long as the slow.
-- **Shard Rain's glass is black with a pale violet light only along its broken edges**, 72 cm long, in three shapes. Three to six pieces wait behind the shoulder in an uneven fan.
-  Each flies with a short tail of splinters, and where it goes in there are a flash of a tenth of a second and six to eight splinters. It stays stuck as long as the enemy has the Void Splinter**, at most three pieces in one enemy and 48 in all. The oldest falls out first. In an enemy
+- **Shard Rain's glass is broken black glass**, 72 cm long, in three shapes: three to five facets to a side, each of another darkness, of which one or two throw
+  the light back sharply, and which ones changes as the piece or you turn. Only where it broke, on a third of its outline, the edge carries a thin, uneven, pale violet
+  light, brightest at its point and at its broken end; a faint violet light lies inside near that end. Three to six pieces wait behind the shoulder in an uneven fan.
+  Each flies with a short tail of dark splinters, and where it goes in there are a flash of a tenth of a second and six to eight splinters. **It stays stuck as long as the enemy has the Void Splinter**, at most three pieces in one enemy and 48 in all. The oldest falls out first. In an enemy
   that dies they go down with the body and are gone after half a second.
 
 ### Whip
