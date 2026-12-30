@@ -20,8 +20,14 @@ EDGE_MIDDLE = 0.925
 EDGE_WAVES = ((0.035, 3, 1.3), (0.025, 7, 0.4), (0.015, 13, 2.2))
 #: The shaft is read down the line of sight in this many steps of this many cm. Past the last there is no wall, only what lies far below.
 SHAFT_STEPS, SHAFT_STEP_CM = 12, 34.0
-#: How far below the floor the drifting mist lies, in metres, for how far aside it is seen as the camera looks.
-MIST_BELOW_M = 9.0
+#: How far below the floor the drifting mist lies, in metres, for how far aside it is seen as the camera looks. 9 until the owner's build of
+#: 2026-12-30, in which the bottom stood in the hole as a flat bright patch.
+MIST_BELOW_M = 16.0
+#: THE BOTTOM'S LIGHT, as shares of the chasm's violet: what the mist gives at least and what its lightest place adds. 0.10 and 0.55 until that build;
+#: the most is now under half of what it was. The owner of the seals, 2026-12-26: "super bright purple spot".
+MIST_LEAST, MIST_ADDS = 0.04, 0.22
+#: The bottom's light fades to nothing over this many cm before the shaft's wall, so that it has no hard edge.
+MIST_FADES_CM = 70.0
 
 
 def edge_share(turn: float) -> float:
@@ -62,10 +68,21 @@ FOG_SHEETS = 3
 FOG_HIGHEST_FROM, FOG_HIGHEST_WHOLE = 0.80, 1.12
 #: How much of what is behind it each sheet hides where it is whole, lowest first. Together they leave less than a fiftieth.
 FOG_COVERS = (0.62, 0.74, 0.86)
-#: The thin mist round the player's feet, on the lowest sheet only: it never hides more than this.
-FOG_MIST_AT_MOST = 0.14
-#: Deep purple, darker than the floor (about 0.065): the linear colour where it is thinnest. Its wisps are up to 1.8 times as light.
+#: The thin veil over the ground the player sees, on the lowest sheet only: it hides between a tenth and a seventh, more where a billow lies.
+FOG_VEIL_AT_LEAST, FOG_MIST_AT_MOST = 0.10, 0.14
+#: Deep purple, darker than the floor (about 0.065): the linear colour, which a billow's dark side and light side multiply by these. THE LIGHT SIDE IS
+#: MORE THAN TWICE THE DARK ONE, so the billows are seen; the dark one is not black. 0.7 and 1.8 until the owner's build of 2026-12-30, in which the
+#: fog was a smooth curtain.
 FOG_COLOUR = (0.030, 0.009, 0.075)
+FOG_DARK, FOG_LIGHT = 0.55, 1.9
+#: How large the billows are, in cm, the large ones and the small ones that roll against them. The noise's largest clouds are a quarter of its picture.
+FOG_BILLOWS_CM = (600.0, 300.0)
+NOISE_CLOUDS_ACROSS = 4
+#: THE EDGE IS UNEVEN: the fog begins up to this many cm nearer or further than its measure. NEARER ONLY ON THE LOWEST SHEET, which lies at a creature's
+#: knee; the two above only ever begin further out, so nobody is hidden nearer than before.
+FOG_EDGE_CM = 150.0
+#: Wisps reach this far into the clear ground from where the lowest sheet begins, on that sheet only, and hide at most this much.
+FOG_WISPS_REACH_CM, FOG_WISPS_AT_MOST = 300.0, 0.38
 
 # --- the light that takes voidlings off -------------------------------------------------------------------------------------------------------------
 

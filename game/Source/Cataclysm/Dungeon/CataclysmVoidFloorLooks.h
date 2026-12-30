@@ -133,7 +133,8 @@ private:
  * PLAYER SEES THERE (`ThoseInTheDarkSightCm`) they are as good as closed, so the floor is not seen and a creature comes
  * out of fog and not out of nothing. ROUND THE PLAYER THEY ARE OPEN, from `ClearShare` of that distance inward, measured
  * where the camera's line meets the floor, so that an enemy near the player is seen from its feet to its head; only a
- * thin mist lies there, low.
+ * thin veil lies there, low, and wisps that reach in from the fog's uneven edge on the lowest sheet. The fog rolls in billows,
+ * the same on all three sheets but for a step aside: all of that is the material's (`tools/generate_void_dungeons.py`).
  *
  * IT NEVER HIDES A WARNING: it is drawn before every effect and every red warning (`FCataclysmEnemyVisuals`), as the
  * smoke of the lava islands is. GROUND THAT HURTS, WHICH IS THE FLOOR ITSELF, IS UNDER IT beyond the clear round, where

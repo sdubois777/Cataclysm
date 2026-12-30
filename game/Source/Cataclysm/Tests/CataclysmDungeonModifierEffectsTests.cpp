@@ -29620,6 +29620,15 @@ bool FCataclysmBloodBondTakesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("a Common one may not"), Effects::BloodBondMayBond(0, false, 900.0f, 1000.0f));
 	TestFalse(TEXT("nor a Legendary one"), Effects::BloodBondMayBond(2, false, 900.0f, 1000.0f));
 	TestFalse(TEXT("nor a floor's boss"), Effects::BloodBondMayBond(1, true, 900.0f, 1000.0f));
+	// ON THE DARK FLOOR OF THOSE IN THE DARK THE RANK ASKED FOR IS WHAT AN ELITE WAS RAISED TO THERE, a Herald (2026-12-30).
+	const int32 OnTheDarkFloor = Effects::ThoseInTheDarkRungOnTheDarkFloor(Effects::BloodBondRung);
+	TestEqual(TEXT("on the dark floor an Elite is a Herald"), OnTheDarkFloor, Effects::ThoseInTheDarkHeraldRung);
+	TestTrue(TEXT("**so there a Herald within reach may bond**"),
+			 Effects::BloodBondMayBond(Effects::ThoseInTheDarkHeraldRung, false, 900.0f, 1000.0f, OnTheDarkFloor));
+	TestFalse(TEXT("CONTROL: asked for an Elite, as on every other floor, a Herald may not"),
+			  Effects::BloodBondMayBond(Effects::ThoseInTheDarkHeraldRung, false, 900.0f, 1000.0f));
+	TestFalse(TEXT("and there a floor's boss still may not"),
+			  Effects::BloodBondMayBond(Effects::ThoseInTheDarkHeraldRung, true, 900.0f, 1000.0f, OnTheDarkFloor));
 	TestFalse(TEXT("nor an Elite past its notice radius"),
 			  Effects::BloodBondMayBond(1, false, 1001.0f, 1000.0f));
 
@@ -60567,10 +60576,12 @@ bool FCataclysmThoseInTheDarkMarksTest::RunTest(const FString& Parameters)
 		Dressed += It->IsDressed() ? 1 : 0;
 		if (const UDecalComponent* Hole = It->GetHole())
 		{
-			// AS LARGE AS THE RING THAT FALLS, its broken edge drawn past it, WITH WHAT OPENS: under every effect and warning.
+			// AS LARGE AS THE RING THAT FALLS, its broken edge drawn past it, WITH WHAT OPENS: under every red warning, which
+			// is drawn at 0, and over the pale stone under a light, which a shut seal beside it would otherwise hide.
 			const double Wide = Effects::ThoseInTheDarkMarkRadiusCm + ACataclysmChasm::LipCm;
 			HolesNotTheRing += Hole->DecalSize.Equals(FVector(FCataclysmVoidFloorLooks::HalfThicknessCm, Wide, Wide), 0.1)
-				&& Hole->SortOrder == FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1 ? 0 : 1;
+				&& Hole->SortOrder == FCataclysmVoidFloorLooks::OpenedOrder && FCataclysmVoidFloorLooks::OpenedOrder < 0
+				&& FCataclysmVoidFloorLooks::OpenedOrder > FCataclysmVoidFloorLooks::LitStoneOrder ? 0 : 1;
 		}
 		if (const UDecalComponent* Field = It->GetField())
 		{
@@ -60807,18 +60818,25 @@ bool FCataclysmThoseInTheDarkPullTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const float FirstFrameCm = Effects::ThoseInTheDarkPullCmPerSecondAt(268.7f) * Frame;
+	// LESS WHAT THE CROWD CONTROL RESISTANCE OF THE PLAYER'S CLASS TAKES, as of every steady pull: the step is shortened by
+	// it and never lengthened (`UCataclysmSkillEffects::ShoveAfterCrowdControlResistance`). Until 2026-12-30 this expected
+	// the whole 28.6 cm and the run measured 26.3, the same share of 0.92 in both frames.
+	const float FirstFrameCm = UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
+		Player.Character, Effects::ThoseInTheDarkPullCmPerSecondAt(268.7f) * Frame);
 	TestEqual(TEXT("at 2.69 m it pulls 571 cm a second"), Effects::ThoseInTheDarkPullCmPerSecondAt(268.7f), 571.4f, 0.1f);
+	TestTrue(TEXT("set-up: a frame's worth is 28.6 cm, of which the player's resistance leaves most"),
+			 FirstFrameCm > 20.0f && FirstFrameCm <= 28.6f);
 	Mode->Tick(Frame);
-	TestEqual(TEXT("**THE MOMENT THE SKILL HAS ENDED ONE FRAME OF A TWENTIETH OF A SECOND DRAWS THE PLAYER 28.6 CM NEARER**, before ")
-			  TEXT("any beat"), 268.7f - Away(), FirstFrameCm, 1.5f);
+	TestEqual(TEXT("**THE MOMENT THE SKILL HAS ENDED ONE FRAME OF A TWENTIETH OF A SECOND DRAWS THE PLAYER A FRAME'S WORTH NEARER**, ")
+			  TEXT("28.6 cm less their resistance's share, before any beat"), 268.7f - Away(), FirstFrameCm, 0.5f);
 	TestFalse(TEXT("**AND THE PULL HAS NOT ENDED THE FACING: the body still does not turn with its walking**"),
 			  Moves->bOrientRotationToMovement);
 	TestTrue(TEXT("and it faces where it faced"), Player.Character->GetActorRotation().Equals(Faced, 0.01));
 	TestEqual(TEXT("and nobody has fallen yet"), Mode->ThoseInTheDarkFallsOnThisFloor(), 0);
 	Mode->Tick(Frame);
-	TestEqual(TEXT("two frames 57.7 cm, the second longer than the first"), 268.7f - Away(),
-			  FirstFrameCm + Effects::ThoseInTheDarkPullCmPerSecondAt(268.7f - FirstFrameCm) * Frame, 2.0f);
+	TestEqual(TEXT("two frames twice that and a little more, the second longer than the first"), 268.7f - Away(),
+			  FirstFrameCm + UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
+				  Player.Character, Effects::ThoseInTheDarkPullCmPerSecondAt(268.7f - FirstFrameCm) * Frame), 0.5f);
 
 	// IT DRAWS THEM INTO THE RING THAT FALLS: from the corner that is 69 cm, an eighth of a second, and the next beat takes them.
 	int32 Frames = 2;
@@ -62467,11 +62485,13 @@ bool FCataclysmDarkFloorPlaguebearerTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const TWeakObjectPtr<ACataclysmEnemyCharacter> DarkBearer = Mode->PlaguebearerOnTheFloor();
-	if (!TestTrue(TEXT("set-up: the dark floor chose a Plaguebearer among its own creatures"),
+	if (!TestTrue(TEXT("**THE DARK FLOOR, WHERE EVERY ENEMY IS A HERALD, CHOSE A PLAGUEBEARER AMONG ITS OWN CREATURES**"),
 				  DarkBearer.IsValid() && Mode->FloorEnemies.Contains(DarkBearer.Get())))
 	{
 		return false;
 	}
+	TestEqual(TEXT("which keeps its rank: a Herald, not lowered to the Elite the row asks for elsewhere"),
+			  DarkBearer->RarityStep, UCataclysmDungeonModifierEffects::ThoseInTheDarkHeraldRung);
 
 	// AND THE FLOOR ARRIVED ON, WHICH CARRIES THE SAME NUMBER, CHOOSES ITS OWN.
 	if (!LeaveTheDarkFloorByItsStairs(*this, Mode)
@@ -62489,7 +62509,7 @@ bool FCataclysmDarkFloorPlaguebearerTest::RunTest(const FString& Parameters)
 
 // D8. ARRIVING FROM THE DARK FLOOR IS A NEW FLOOR FOR MORALE BREAK: THE DARK FLOOR'S GROUPS ARE FORGOTTEN.
 //
-// The row is on both floors. Every kind is pinned to Common, so the dark floor's creatures stand at rung 1, the
+// The row is on both floors. Every kind is pinned to Common, so the dark floor's creatures stand at Herald, above the
 // lowest rung that leads, and its groups have leaders; the floor arrived on holds Commons and has none. A group kept
 // from the dark floor would be found leaderless on the first beat and the panel would say a leader had fallen.
 //

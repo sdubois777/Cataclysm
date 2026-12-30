@@ -8718,11 +8718,12 @@ public:
 												  ECataclysmCityTier Ring = ECataclysmCityTier::Outpost);
 
 	/**
-	 * Whether a creature may take the Blood Bond: at `BloodBondRung`, not a floor's boss, and
-	 * with the player within the distance it notices from.
+	 * Whether a creature may take the Blood Bond: at `RungAsked`, not a floor's boss, and
+	 * with the player within the distance it notices from. `RungAsked` is `BloodBondRung`, and on the dark floor of
+	 * Those in the Dark what that rung was raised to there (`ACataclysmDungeonGameMode::RankAskedOnThisFloor`).
 	 */
 	static bool BloodBondMayBond(int32 Rung, bool bIsAFloorsBoss, float DistanceCm,
-								 float NoticesFromCm);
+								 float NoticesFromCm, int32 RungAsked = BloodBondRung);
 
 	/** Whether Plague Convergence has begun after this long on a floor. */
 	static bool PlagueConvergenceHasBegun(float SecondsOnFloor);

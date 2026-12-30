@@ -7146,6 +7146,15 @@ private:
 	void RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell, int32 ModifierSeed);
 
 	/**
+	 * The rank a row looks for when it chooses one of this floor's own creatures by rank: `Asked`, and on the dark floor
+	 * what a creature of that rank was raised to there (`UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor`),
+	 * a Herald. EVERY ROW THAT CHOOSES BY AN EXACT RANK ASKS THIS: The Plaguebearer and Blood Bond, 2026-12-30. Without it
+	 * such a row found nobody on the dark floor, where every enemy is a Herald. The one chosen keeps its rank. A row that
+	 * takes the highest rank, or any rank from one upward, needs nothing.
+	 */
+	int32 RankAskedOnThisFloor(int32 Asked) const;
+
+	/**
 	 * The seed of the modifiers a raise to Herald adds, while one of the dark floor's own population is being placed:
 	 * from the floor's seed and the creature's place in the list, under `DarkFloorModifiersSalt`. Nought at every other
 	 * time. Set beside `ModifierSeedNow`.

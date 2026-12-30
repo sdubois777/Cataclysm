@@ -3935,12 +3935,12 @@ float UCataclysmDungeonModifierEffects::PlagueConvergenceDiseasePercentPerSecond
 }
 
 bool UCataclysmDungeonModifierEffects::BloodBondMayBond(int32 Rung, bool bIsAFloorsBoss,
-														 float DistanceCm, float NoticesFromCm)
+														 float DistanceCm, float NoticesFromCm, int32 RungAsked)
 {
 	// EXACTLY THE ELITE RUNG: the rungs above it have names of their own. AND NEVER A
 	// FLOOR'S BOSS, whose death is what ends the floor: a Gatekeeper at the Elite rung that
 	// could not die would leave the floor with no end.
-	return Rung == BloodBondRung && !bIsAFloorsBoss && NoticesFromCm > 0.0f
+	return Rung == RungAsked && !bIsAFloorsBoss && NoticesFromCm > 0.0f
 		&& DistanceCm <= NoticesFromCm;
 }
 

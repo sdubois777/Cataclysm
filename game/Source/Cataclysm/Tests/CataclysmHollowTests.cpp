@@ -970,8 +970,10 @@ bool FCataclysmHollowShownTest::RunTest(const FString& Parameters)
 			const double Wide = FCataclysmHollowSeal::RadiusCm + ACataclysmHollowSeal::PastTheEdgeCm;
 			TestTrue(TEXT("**the slab is as large as the place that holds, 4 metres across**, its chipped edge drawn past it"),
 					 Slab->DecalSize.Equals(FVector(FCataclysmVoidFloorLooks::HalfThicknessCm, Wide, Wide), 0.1));
-			TestEqual(TEXT("it lies with what opens: under every effect and every red warning"), Slab->SortOrder,
-					  FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1);
+			TestEqual(TEXT("it lies with what opens"), Slab->SortOrder, FCataclysmVoidFloorLooks::OpenedOrder);
+			TestTrue(TEXT("which is under every red warning, drawn at 0"), FCataclysmVoidFloorLooks::OpenedOrder < 0);
+			TestTrue(TEXT("**and over the pale stone under a light**, so a shut seal, which is a light too, shows its closed eye"),
+					 FCataclysmVoidFloorLooks::OpenedOrder > FCataclysmVoidFloorLooks::LitStoneOrder);
 			UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Slab->GetDecalMaterial());
 			TestTrue(TEXT("**and its lines are half filled**"),
 					 Paint && FMath::IsNearlyEqual(Paint->K2_GetScalarParameterValue(TEXT("Held")), 0.5f, 0.02f));
