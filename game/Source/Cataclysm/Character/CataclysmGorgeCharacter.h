@@ -65,6 +65,12 @@ public:
 	static constexpr float MouthShutsSeconds = 0.4f;
 	static constexpr float OpenMouthDamageTakenMultiplier = 1.5f;
 	static const TCHAR* BiteTags;
+	/** WHAT ITS BITE THROWS UP: dust from under each of its four hands, and black drops out of its mouth, along its way. Judgements. */
+	static const TCHAR* DustPath;
+	static const TCHAR* DropsPath;
+	static constexpr float DustScale = 1.3f;
+	static constexpr float MouthAheadCm = 60.0f;
+	static constexpr float MouthHighCm = 90.0f;
 
 	/** Whether it stands there with its mouth open. */
 	bool IsItsMouthOpen() const;
@@ -82,6 +88,7 @@ protected:
 
 private:
 	void BiteAsItArrives();
+	void ThrowUpWhereItLands();
 
 	bool bFlies = false;
 	double FliesSinceSeconds = -1.0;

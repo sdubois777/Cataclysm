@@ -50,6 +50,27 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerCoffinTest, "Cataclysm.Pallbearer.
 	const float Lost = LostTo(Fight, [&] { One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo); });
 	TestTrue(TEXT("**who stands in the lane is struck**"), Lost > 1.0f);
 	TestEqual(TEXT("once"), One->LastBlowCaught, 1);
+	// WHAT IT THROWS UP: stones at three places a side, splinters and earth on each side, and two cracks along the lane.
+	int32 OnASide[2] = {0, 0};
+	int32 Cracks = 0;
+	const FVector Along = (One->LaneTo - One->LaneFrom).GetSafeNormal2D();
+	for (const FPallbearer::FThrownUp& Each : One->ThrownUpByItsBlow)
+	{
+		const double Beside = FVector::CrossProduct(Along, Each.At - One->LaneFrom).Z;
+		const double Far = FVector::DotProduct(Along, Each.At - One->LaneFrom);
+		TestTrue(TEXT("**all of it along the lane**"), Far > 0.0 && Far < FPallbearer::CoffinLaneCm && FMath::Abs(Beside) <= FPallbearer::CoffinHalfWidthCm + 1.0);
+		if (FMath::Abs(Beside) < 1.0)
+		{
+			++Cracks;
+		}
+		else
+		{
+			++OnASide[Beside > 0.0 ? 1 : 0];
+		}
+	}
+	TestTrue(TEXT("**as much along the one long side of the coffin as along the other**"),
+			 OnASide[0] == FPallbearer::PlacesASide + 2 && OnASide[1] == OnASide[0]);
+	TestEqual(TEXT("**and the floor is cracked under it**"), Cracks, 2);
 	TestEqual(TEXT("the lane is gone"), One->OwnMarkers.Num(), 0);
 	TestTrue(TEXT("**while it lies he begins nothing else**"), One->IsChannellingItsOwnAttack());
 	const float Lying = Takes(Fight, One);
@@ -92,7 +113,7 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerRoomTest, "Cataclysm.Pallbearer.Un
 		return false;
 	}
 	TestTrue(TEXT("**in the open there is room**"), One->HasRoomForTheCoffin());
-	TestEqual(TEXT("and he may strike with the coffin from the beginning"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase, 0);
+	TestEqual(TEXT("and he may strike with the coffin from the beginning"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase, 1);
 	AStaticMeshActor* Over = Fight.Room.World->SpawnActor<AStaticMeshActor>();
 	Over->SetMobility(EComponentMobility::Movable);
 	Over->GetStaticMeshComponent()->SetStaticMesh(Cube);
@@ -106,7 +127,7 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerRoomTest, "Cataclysm.Pallbearer.Un
 			  FPallbearer::PhaseNeverReached);
 	Fight.PutThePlayer(0.0, 350.0);
 	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
-	TestEqual(TEXT("one that has begun goes on"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase, 0);
+	TestEqual(TEXT("one that has begun goes on"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase, 1);
 	return true;
 }
 

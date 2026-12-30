@@ -607,6 +607,9 @@ bool FCataclysmCreatureCataclysmDemonicDungeonTest::RunTest(const FString& Param
 		return true;
 	};
 
+	// DEATH'S TWO OWN CREATURES OFF: they stand in the Brute's and the Corrupted Sentinel's places, and this compares the draws.
+	const TGuardValue<bool> NoPallbearer(FCataclysmFloorPopulator::bThePallbearerIsPlaced, false);
+	const TGuardValue<bool> NoNailer(FCataclysmFloorPopulator::bTheNailerIsPlaced, false);
 	FCreatureCataclysmFloor ByNobody;
 	FCreatureCataclysmFloor ByDemonic;
 	FCreatureCataclysmFloor ByDeath;

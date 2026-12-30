@@ -26,6 +26,7 @@
 
 // THE ARCHER'S ARROW'S: a thing that flies and is no spell.
 const TCHAR* ACataclysmSplintererCharacter::ShardTags = TEXT("Type.Ranged, Type.Projectile");
+const TCHAR* ACataclysmSplintererCharacter::DropsPath = TEXT("/Game/Effects/Systems/Skills/NS_Void_Spit.NS_Void_Spit");
 
 ACataclysmSplintererCharacter::ACataclysmSplintererCharacter()
 {
@@ -33,6 +34,7 @@ ACataclysmSplintererCharacter::ACataclysmSplintererCharacter()
 	CreatureLabel = TEXT("Splinterer");
 	Wear(FCataclysmVoidBodies::Splinterer(), {TEXT("Step Through"), TEXT("Shard")});
 	AbilitiesItStandsFor = {ShardAbility};
+	BlowEffects = {DropsPath};
 
 	MeleeReachCm = ShardReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -409,6 +411,8 @@ void ACataclysmSplintererCharacter::OpenATear(const FVector& Feet, const FVector
 {
 	ShutTheTear();
 	Tear = ACataclysmSplintererTear::Open(GetWorld(), Feet, Toward);
+	ThrownUpByItsBlow.Reset();
+	ThrowUp(DropsPath, Feet + FVector(0.0, 0.0, ACataclysmSplintererTear::MiddleHighCm), (Toward - Feet).Rotation().Yaw, DropsScale);
 }
 
 void ACataclysmSplintererCharacter::ShutTheTear()

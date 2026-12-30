@@ -9,6 +9,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
@@ -16,6 +17,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmClipBody.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -357,6 +359,48 @@ bool FCataclysmClipBodyEveryClipTest::RunTest(const FString&)
 				 "not met: %s"),
 			Lines.Num(), Bare.IsEmpty() ? TEXT("none") : *FString::Join(Bare, TEXT(", ")),
 			NotMet.IsEmpty() ? TEXT("none") : *FString::Join(NotMet, TEXT(", "))));
+	}
+	return true;
+}
+
+/**
+ * EVERY PLACE OF A BODY WE MADE WEARS A MATERIAL OF THAT BODY. On 2026-12-30 the Pallbearer and his coffin stood grey in the
+ * game: his model came in with two places and the script that brings it in had filled copies of them. The engine draws its
+ * grey material there and says nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOwnBodiesMaterialsTest, "Cataclysm.ClipBody.EveryPlaceOfABodyWeMadeWearsAMaterialOfItsOwn",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOwnBodiesMaterialsTest::RunTest(const FString&)
+{
+	struct FBody
+	{
+		const TCHAR* Name;
+		int32 Places;
+	};
+	TArray<FString> NotHere;
+	for (const FBody& One : {FBody{TEXT("Pallbearer"), 2}, FBody{TEXT("Nailer"), 1}, FBody{TEXT("Gorge"), 1}, FBody{TEXT("Splinterer"), 1},
+							 FBody{TEXT("SplintererTear"), 1}})
+	{
+		const FString Folder = FString::Printf(TEXT("/Game/Creatures/%s/"), One.Name);
+		const FString Path = FString::Printf(TEXT("%sSK_%s.SK_%s"), *Folder, One.Name, One.Name);
+		const USkeletalMesh* const Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(*Path));
+		if (!Body)
+		{
+			NotHere.Add(One.Name);
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("**%s has so many places**"), One.Name), Body->GetMaterials().Num(), One.Places);
+		for (const FSkeletalMaterial& Place : Body->GetMaterials())
+		{
+			const FString Wears = GetPathNameSafe(Place.MaterialInterface);
+			TestTrue(FString::Printf(TEXT("**%s wears a material of its own at %s: %s**"), One.Name, *Place.MaterialSlotName.ToString(), *Wears),
+					 Wears.StartsWith(Folder));
+		}
+	}
+	if (!NotHere.IsEmpty())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("without their bodies here: %s"), *FString::Join(NotHere, TEXT(", "))));
 	}
 	return true;
 }

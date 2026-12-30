@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGorgeCharacter.h"
 #include "Character/CataclysmSplintererCharacter.h"
@@ -157,6 +158,11 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmGorgeBiteTest, "Cataclysm.Gorge.ItBitesWhoeve
 	const float Lost = LostTo(Fight, [&] { Fight.Pass(Gorge, 0.3f); });
 	TestTrue(TEXT("**as it arrives it bites**"), Lost > 1.0f);
 	TestEqual(TEXT("one, once"), Gorge->LastBiteCaught, 1);
+	TestEqual(TEXT("**dust under each of its four hands and drops out of its mouth**"), Gorge->ThrownUpByItsBlow.Num(), 5);
+	for (const FGorge::FThrownUp& Each : Gorge->ThrownUpByItsBlow)
+	{
+		TestTrue(TEXT("**where it landed**"), FVector::Dist2D(Each.At, Gorge->GetActorLocation()) < 300.0);
+	}
 	TestEqual(TEXT("the lane is gone"), Gorge->OwnMarkers.Num(), 0);
 	TestTrue(TEXT("**and it stands at the lane's end**"),
 			 FVector::Dist2D(Gorge->GetActorLocation(), Gorge->LaneTo) < 60.0);
@@ -284,6 +290,9 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererShardTest, "Cataclysm.Splinterer.It
 		TestEqual(TEXT("**its lane is marked, 80 cm wide**"), One->OwnMarkers.Num(), 1);
 		const double From = FVector::Dist2D(One->TearAt, Middle);
 		TestTrue(FString::Printf(TEXT("**the tear is 3 m from the player: %.0f cm**"), From), FMath::IsNearlyEqual(From, 300.0, 2.0));
+		TestTrue(TEXT("**the tear spits black drops as it opens, toward the player**"), One->ThrownUpByItsBlow.Num() == 1
+				 && FVector::Dist2D(One->ThrownUpByItsBlow[0].At, One->TearAt) < 1.0
+				 && FVector::DotProduct(FRotator(0.0, One->ThrownUpByItsBlow[0].YawDegrees, 0.0).Vector(), (Middle - One->TearAt).GetSafeNormal2D()) > 0.99);
 		TestTrue(TEXT("**never on the way to the Splinterer**"),
 				 FVector::DotProduct((One->TearAt - Middle).GetSafeNormal2D(), ToIt) <= 0.51);
 		TestTrue(TEXT("the lane goes through the player's place"),
@@ -344,6 +353,8 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 		return false;
 	}
 	Fight.PutThePlayer(180.0, 600.0);
+	// IT LOOKS AT THE PLAYER (issue #3188): in a test nothing turns, and it sees no one behind it beyond 3 m.
+	One->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f));
 	const FVector Far = Fight.Player->GetActorLocation();
 	bool bWent = false;
 	Fight.Pass(One, 2.0f, [&] { Fight.Player->SetActorLocation(Far); bWent |= One->IsGone(); });

@@ -26,6 +26,10 @@
 // THE NAIL IS A THING THAT FLIES AND NO SPELL. The chains strike an area at once, from afar, as the Angler's pull.
 const TCHAR* ACataclysmNailerCharacter::NailTags = TEXT("Type.Ranged, Type.Projectile");
 const TCHAR* ACataclysmNailerCharacter::ChainsTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+const TCHAR* ACataclysmNailerCharacter::StruckGround = TEXT("War_Warhammer_Special");
+const TCHAR* ACataclysmNailerCharacter::CrumbsPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumbs.NS_Death_Crumbs");
+const TCHAR* ACataclysmNailerCharacter::DragPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Drag.NS_Death_Drag");
+const TCHAR* ACataclysmNailerCharacter::SparksPath = TEXT("/Game/Effects/Systems/Skills/NS_War_Rim.NS_War_Rim");
 
 ACataclysmNailerCharacter::ACataclysmNailerCharacter()
 {
@@ -33,6 +37,8 @@ ACataclysmNailerCharacter::ACataclysmNailerCharacter()
 	CreatureLabel = TEXT("Nailer");
 	Wear(FCataclysmVoidBodies::Nailer(), {TEXT("Coffin Nails")});
 	AbilitiesItStandsFor = {NailsAbility};
+	BlowEffects = {CrumbsPath, DragPath, SparksPath};
+	BlowGrounds = {StruckGround};
 
 	MeleeReachCm = NailReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -184,6 +190,9 @@ void ACataclysmNailerCharacter::Land(int32 Which)
 	{
 		Circles[Which]->Dismiss();
 	}
+	ThrownUpByItsBlow.Reset();
+	ThrowUp(CrumbsPath, NailAt[Which]);
+	ThrowUpStones(StruckGround, NailAt[Which], NailStonesRadiusCm, NailStones, NailStonesLieSeconds);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(NailTags);
 	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, NailAt[Which] + FVector(0.0, 0.0, 90.0), NailRadiusCm))
 	{
@@ -329,6 +338,17 @@ void ACataclysmNailerCharacter::ChainsStrike()
 		}
 	}
 	DrawnNails.Reset();
+	ThrownUpByItsBlow.Reset();
+	for (int32 Which = 0; Which < Nails; ++Which)
+	{
+		const FVector Along = NailAt[(Which + 1) % Nails] - NailAt[Which];
+		for (int32 Part = 0; Part < DragsASide; ++Part)
+		{
+			ThrowUp(DragPath, NailAt[Which] + Along * Part / DragsASide, Along.Rotation().Yaw,
+					static_cast<float>(Along.Size2D() / DragsASide / DragMadeCm));
+		}
+		ThrowUp(SparksPath, NailAt[Which] + FVector(0.0, 0.0, 10.0), (DragsTo - NailAt[Which]).Rotation().Yaw, SparksScale);
+	}
 
 	LastChainsCaught = 0;
 	BeingDragged.Reset();

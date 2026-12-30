@@ -59,6 +59,22 @@ public:
 	static constexpr float CarryingDamageTakenShare = 0.5f;
 	static const TCHAR* CoffinTags;
 
+	/**
+	 * WHAT THE COFFIN THROWS UP AS IT LANDS (the coordinating session, 2026-12-30: "THE COFFIN'S BLOW HAS NO WEIGHT"): stone
+	 * chips and dust at three places along each long side, wood and earth out of the coffin itself, and the floor cracked
+	 * under it. JUDGEMENTS, to be looked at in the film.
+	 */
+	static const TCHAR* StruckGround;
+	static const TCHAR* SplintersPath;
+	static const TCHAR* EarthPath;
+	static constexpr int32 PlacesASide = 3;
+	static constexpr float StonesRadiusCm = 150.0f;
+	static constexpr int32 StonesAPlace = 7;
+	static constexpr float StonesLieSeconds = 1.5f;
+	static constexpr float CrackRadiusCm = 115.0f;
+	static constexpr float FloorStaysCrackedSeconds = 3.0f;
+	static constexpr float LidHighCm = 55.0f;
+
 	/** How high the coffin goes over the floor in the blow, and about as high as he lifts it again. */
 	static constexpr float CoffinRisesToCm = 450.0f;
 
@@ -86,5 +102,7 @@ protected:
 	virtual void StepItsOwnRules() override;
 
 private:
+	void ThrowUpTheFloor();
+
 	double CoffinFellAtSeconds = -1.0;
 };

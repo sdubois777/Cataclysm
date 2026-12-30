@@ -148,11 +148,23 @@ public:
 	/** How long nails without chains stay in the floor. */
 	static constexpr float NailsStaySeconds = 8.0f;
 	static const TCHAR* NailTags;
+	/** WHAT A NAIL THROWS UP as it enters the floor: a few chips and a little earth. The stones are the coffin's. Judgements. */
+	static const TCHAR* StruckGround;
+	static const TCHAR* CrumbsPath;
+	static constexpr float NailStonesRadiusCm = 80.0f;
+	static constexpr int32 NailStones = 5;
+	static constexpr float NailStonesLieSeconds = 1.0f;
 
 	static constexpr float ChainsWarnSeconds = 1.3f;
 	static constexpr float ChainsDamagePercent = 300.0f;
 	static constexpr float DragSeconds = 0.4f;
 	static const TCHAR* ChainsTags;
+	/** AND THE CHAINS as they tear over the floor: dust along each side of the triangle, in so many lengths, and sparks at each nail. */
+	static const TCHAR* DragPath;
+	static const TCHAR* SparksPath;
+	static constexpr float DragMadeCm = 190.0f;
+	static constexpr int32 DragsASide = 2;
+	static constexpr float SparksScale = 0.6f;
 
 	/** When nail `Which` lands, and when the chains strike, from the beginning of the movement. */
 	static constexpr float NailLandsAtSeconds(int32 Which) { return NailWarnsSeconds + Which * NailsApartSeconds; }

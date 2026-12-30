@@ -2,7 +2,11 @@
 
 #include "Character/CataclysmDressedCreatureCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
@@ -17,6 +21,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "UObject/SoftObjectPath.h"
 
 ACataclysmDressedCreatureCharacter::ACataclysmDressedCreatureCharacter()
@@ -62,8 +69,52 @@ void ACataclysmDressedCreatureCharacter::Wear(const FCataclysmVoidBody& Body, TC
 void ACataclysmDressedCreatureCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	TArray<FString> Files;
+	Files.Append(BlowEffects);
+	for (const TCHAR* Ground : BlowGrounds)
+	{
+		Files.Append(ACataclysmGroundLook::FilesOf(Ground));
+	}
+	if (!Files.IsEmpty())
+	{
+		FCataclysmReadyAssets::LoadAhead(Files, /*bWait=*/false);
+	}
 	ResolveBody(/*bIncludeAnimation=*/true);
 	UpdateLoopingAnimation();
+}
+
+void ACataclysmDressedCreatureCharacter::ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees, float Scale)
+{
+	ThrownUpByItsBlow.Add({Effect, At, YawDegrees, Scale});
+	UWorld* const World = GetWorld();
+	UNiagaraSystem* const System = World ? FCataclysmReadyAssets::Get<UNiagaraSystem>(Effect) : nullptr;
+	UNiagaraComponent* const Made = System
+		? UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, At, FRotator(0.0, YawDegrees, 0.0), FVector(Scale),
+														 /*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::AutoRelease)
+		: nullptr;
+	if (!Made)
+	{
+		return;
+	}
+	if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(World, At, FloorZ))
+	{
+		Made->SetVariableFloat(TEXT("Floor"), static_cast<float>(At.Z) - FloorZ);
+	}
+	Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+	Made->Activate(/*bReset=*/true);
+}
+
+void ACataclysmDressedCreatureCharacter::ThrowUpStones(const TCHAR* Ground, const FVector& At, float RadiusCm, int32 Count, float Seconds)
+{
+	ThrownUpByItsBlow.Add({Ground, At, 0.0, RadiusCm});
+	// THE STONES ARE WAR'S, plain rock that does not glow, whoever's blow it is.
+	ACataclysmGroundLook::ThrowUpChips(*this, Ground, At, RadiusCm, Count, Seconds, TEXT("War"));
+}
+
+void ACataclysmDressedCreatureCharacter::CrackTheFloor(const TCHAR* Ground, const FVector& At, float RadiusCm, float Seconds)
+{
+	ThrownUpByItsBlow.Add({Ground, At, 0.0, RadiusCm});
+	ACataclysmGroundLook::OpenForAWhile(*this, Ground, At, RadiusCm, TEXT("War"), Seconds);
 }
 
 void ACataclysmDressedCreatureCharacter::Tick(float DeltaSeconds)

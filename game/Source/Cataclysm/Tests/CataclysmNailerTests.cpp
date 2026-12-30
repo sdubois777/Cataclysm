@@ -91,6 +91,8 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerMovementTest, "Cataclysm.Nailer.ThreeNails
 	TestTrue(TEXT("**the other two on the side the player walks to**"),
 			 One->NailAt[1].Y - Stood.Y > 300.0 && One->NailAt[2].Y - Stood.Y > 300.0);
 	TestEqual(TEXT("three nails are drawn"), One->DrawnNails.Num(), 3);
+	TestTrue(TEXT("**each throws up earth and chips where it enters the floor**"), One->ThrownUpByItsBlow.Num() == 2
+			 && One->ThrownUpByItsBlow[0].At.Equals(One->NailAt[2]) && One->ThrownUpByItsBlow[1].At.Equals(One->NailAt[2]));
 	TestTrue(TEXT("**he stands still for it**"), One->IsChannellingItsOwnAttack());
 	TArray<TWeakObjectPtr<ACataclysmNailersNail>> Drawn = One->DrawnNails;
 
@@ -113,6 +115,7 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerMovementTest, "Cataclysm.Nailer.ThreeNails
 	const float ToTheChains = LostTo(Fight, [&] { Fight.Pass(One, 0.3f); });
 	TestTrue(TEXT("**1.3 s after the third nail who is inside is struck**"), ToTheChains > 1.0f);
 	TestEqual(TEXT("once"), One->LastChainsCaught, 1);
+	TestEqual(TEXT("**dust in two lengths along each side, and sparks at each nail**"), One->ThrownUpByItsBlow.Num(), 9);
 	TestTrue(TEXT("the chains are seen"), Drawn.Num() == 3 && Drawn[0].IsValid() && Drawn[0]->IsChained());
 	TestTrue(TEXT("**and those to his fists are let go**"), Drawn.Num() == 3 && Drawn[0].IsValid() && !Drawn[0]->IsPulled());
 	Fight.Pass(One, FNailer::DragSeconds + 0.1f);
@@ -196,8 +199,8 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerRoomTest, "Cataclysm.Nailer.EveryNailStand
 	FVector Third;
 	for (double Bearing = 0.0; Bearing < 360.0; Bearing += 30.0)
 	{
-		// AT THE WALL AND WALKING INTO IT.
-		const FVector First = Fight.Room.At(Bearing, 1650.0, 0.0);
+		// AT THE WALL AND WALKING INTO IT. As near as a body stands: at 16.5 m the corners of the round room's cells leave none.
+		const FVector First = Fight.Room.At(Bearing, 1550.0, 0.0);
 		const FVector Out = (First - Fight.Room.At(0.0, 0.0, 0.0)).GetSafeNormal2D();
 		TestTrue(TEXT("**at a wall there is room on another side**"), One->FindsRoomFor(First, Out, Second, Third));
 		TestTrue(TEXT("**and both nails stand on the floor**"), IsOnTheFloor(Fight, Second) && IsOnTheFloor(Fight, Third));
@@ -236,6 +239,7 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerOneAtATimeTest, "Cataclysm.Nailer.OneTrian
 	{
 		return false;
 	}
+	Second->SetActorRotation(FRotator(0.0f, -90.0f, 0.0f)); // It looks at the player (issue #3188).
 	const auto Throws = [](const FNailer* One) { return One->NailsStanding > 0 || !One->OwnMarkers.IsEmpty(); };
 	bool bBoth = false;
 	double FirstEnded = -1.0;

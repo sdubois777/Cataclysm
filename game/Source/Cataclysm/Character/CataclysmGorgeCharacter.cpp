@@ -10,12 +10,16 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
 
 // AS THE RIFT DUELIST'S CUTS, a blow of its own body on whoever stands there, and `Keyword.Charge` for the way it comes.
 const TCHAR* ACataclysmGorgeCharacter::BiteTags = TEXT("Type.Melee, Type.AOE.PointBlank, Keyword.Charge");
+// DRY EARTH AND GREY DUST, whoever's floor it is.
+const TCHAR* ACataclysmGorgeCharacter::DustPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumbs.NS_Death_Crumbs");
+const TCHAR* ACataclysmGorgeCharacter::DropsPath = TEXT("/Game/Effects/Systems/Skills/NS_Void_Spit.NS_Void_Spit");
 
 ACataclysmGorgeCharacter::ACataclysmGorgeCharacter()
 {
@@ -24,6 +28,7 @@ ACataclysmGorgeCharacter::ACataclysmGorgeCharacter()
 	Wear(FCataclysmVoidBodies::Gorge(), {TEXT("Bite")});
 	// ONCE ITS MOUTH IS SHUT, half a second before the movement ends. Until then its attack still goes on.
 	AbilitiesItStandsFor = {BiteAbility};
+	BlowEffects = {DustPath, DropsPath};
 
 	MeleeReachCm = DesignedMeleeReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -101,6 +106,28 @@ void ACataclysmGorgeCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, 
 	}
 }
 
+void ACataclysmGorgeCharacter::ThrowUpWhereItLands()
+{
+	ThrownUpByItsBlow.Reset();
+	const FVector Way = (LaneTo - LaneFrom).GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
+	const FVector Beside(-Way.Y, Way.X, 0.0);
+	const FVector Feet = FeetOf(this);
+	const USkeletalMeshComponent* Body = GetMesh();
+	const TArray<FName>& Hands = FCataclysmVoidBodies::Gorge().FeetBones;
+	for (int32 Hand = 0; Hand < Hands.Num(); ++Hand)
+	{
+		// WITHOUT ITS BODY at the corners of the room it takes: the two in front first.
+		FVector At = Feet + (Way * (Hand < 2 ? 1.0 : -1.0) + Beside * (Hand % 2 ? 1.0 : -1.0)) * GetSimpleCollisionRadius();
+		if (Body && Body->DoesSocketExist(Hands[Hand]))
+		{
+			At = Body->GetSocketLocation(Hands[Hand]);
+		}
+		At.Z = Feet.Z;
+		ThrowUp(DustPath, At, 0.0, DustScale);
+	}
+	ThrowUp(DropsPath, Feet + Way * MouthAheadCm + FVector(0.0, 0.0, MouthHighCm), Way.Rotation().Yaw);
+}
+
 void ACataclysmGorgeCharacter::BiteAsItArrives()
 {
 	bFlies = false;
@@ -110,6 +137,7 @@ void ACataclysmGorgeCharacter::BiteAsItArrives()
 	{
 		return;
 	}
+	ThrowUpWhereItLands();
 	const FVector Up(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(BiteTags);
 	LastBiteCaught = 0;

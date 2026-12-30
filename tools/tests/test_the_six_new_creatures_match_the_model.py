@@ -209,9 +209,10 @@ def test_a_lane_can_be_stepped_out_of(name, half_width, seconds):
 @pytest.mark.parametrize("name", HEADER)
 def test_only_the_table_of_bodies_names_what_it_wears(name):
     code = re.sub(r"//[^\n]*", " ", source(CPP[name]))
-    # WHAT IS NO PART OF THE BODY is named by the class that shows it: the tear beside a Splinterer, a Nailer's nail and its chain.
+    # WHAT IS NO PART OF THE BODY is named by the class that shows it: the tear beside a Splinterer, a Nailer's nail and its chain,
+    # and the effects a blow throws up, which the test at the end of this file reads.
     others = {"Splinterer": {"SplintererTear"}, "Nailer": {"Nailer/SM_Nailer_Nail", "Nailer/M_Nailer_Chain", "SM_Death_chain"}}.get(name, set())
-    named = set(re.findall(r'"(/Game/[^."]+)', code))
+    named = {path for path in re.findall(r'"(/Game/[^."]+)', code) if not path.startswith("/Game/Effects/Systems/Skills/")}
     assert all(any(other in path for other in others) for path in named), named
     assert not any(f"/SK_{joined(name)}." in path + "." for path in named)
     assert f"FCataclysmVoidBodies::{joined(name)}()" in code
@@ -223,3 +224,15 @@ def test_no_build_has_it_before_its_body(name):
     placed = "false" if name in ("Unburied", "Walking Grave") else "true"
     population = source(SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp")
     assert f"bool FCataclysmFloorPopulator::bThe{joined(name)}IsPlaced = {placed};" in population
+
+
+@pytest.mark.parametrize("name", ["Pallbearer", "Nailer", "Gorge", "Splinterer"])
+def test_what_its_blow_throws_up_has_a_file_and_is_loaded_ahead(name):
+    """An effect whose file is missing is left out of the blow, and nothing in play says so."""
+    text = source(CPP[name])
+    named = dict(re.findall(r'::(\w+Path) = TEXT\("/Game/(Effects/[\w/]+)\.\w+"\);', text))
+    assert named
+    ahead = re.search(r"BlowEffects = \{([^}]*)\};", text).group(1)
+    assert {one.strip() for one in ahead.split(",")} == set(named)
+    for path in named.values():
+        assert (REPO_ROOT / "game/Content" / f"{path}.uasset").is_file(), path

@@ -394,7 +394,11 @@ namespace CataclysmBodyShots
 		return Its;
 	}
 
-	/** Those who stand together in a dungeon, from the game's own camera, on the floor and in the light the game has. */
+	/**
+	 * Those who stand together in a dungeon, from the game's own camera, on the floor and in the light the game has. The
+	 * camera keeps its width in degrees, so taken at 3440 x 1440 (`CATACLYSM_SHOTS_SIZE`) all is 1.34 times as many pixels high
+	 * as on a screen of 2560 x 1080, and shows the same floor.
+	 */
 	FScene Group(const TCHAR* Name, const TArray<FCreature>& Who)
 	{
 		FScene Its;
@@ -692,9 +696,10 @@ namespace CataclysmBodyShots
 				Moves(TEXT("splinterer_moves"), Splinterer, OfTheVoid),
 				// HE COMES NEAR, strikes with the coffin and with his fist until it is ready again.
 				Fights(TEXT("pallbearer_fights"), Bearer, OfDeath, FVector2D(60, -420), 10.0f, 620.0),
-				Fights(TEXT("nailer_fights"), Nailer, OfDeath, FVector2D(120, -640), 7.5f, 700.0),
+				// FROM FARTHER AWAY, so that the whole triangle, and the tear on the player's far side, are in the picture.
+				Fights(TEXT("nailer_fights"), Nailer, OfDeath, FVector2D(120, -640), 7.5f, 1100.0),
 				Fights(TEXT("gorge_fights"), Gorge, OfTheVoid, FVector2D(60, -520), 10.0f, 650.0),
-				Fights(TEXT("splinterer_fights"), Splinterer, OfTheVoid, FVector2D(100, -640), 6.0f, 700.0),
+				Fights(TEXT("splinterer_fights"), Splinterer, OfTheVoid, FVector2D(100, -640), 6.0f, 1100.0),
 				// SOMEBODY IS NEAR: it goes through its tear.
 				Fights(TEXT("splinterer_steps"), Splinterer, OfTheVoid, FVector2D(120, -300), 4.5f, 900.0),
 				Group(TEXT("group_pallbearers"), {OneOf(Bearer, OfDeath, FVector2D(420, -260), 180.0f), OneOf(Bearer, OfDeath, FVector2D(420, 180), 180.0f)}),

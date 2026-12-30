@@ -15,12 +15,18 @@
 
 // A BLOW ON THE FLOOR BEFORE HIM and on everybody there.
 const TCHAR* ACataclysmPallbearerCharacter::CoffinTags = TEXT("Type.Melee, Type.AOE.PointBlank");
+// THE CATAPULT STONE'S: War's plain rock, broken into plates.
+const TCHAR* ACataclysmPallbearerCharacter::StruckGround = TEXT("War_Warhammer_Special");
+const TCHAR* ACataclysmPallbearerCharacter::SplintersPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Nailed.NS_Death_Nailed");
+const TCHAR* ACataclysmPallbearerCharacter::EarthPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Earth.NS_Death_Earth");
 
 ACataclysmPallbearerCharacter::ACataclysmPallbearerCharacter()
 {
 	ArchetypeRow = TEXT("Pallbearer");
 	CreatureLabel = TEXT("Pallbearer");
 	Wear(FCataclysmVoidBodies::Pallbearer(), {TEXT("Coffin Blow")});
+	BlowEffects = {SplintersPath, EarthPath};
+	BlowGrounds = {StruckGround};
 
 	MeleeReachCm = DesignedMeleeReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -156,6 +162,30 @@ void ACataclysmPallbearerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 		this, LaneFrom, LaneTo, CoffinHalfWidthCm, CoffinWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 
+void ACataclysmPallbearerCharacter::ThrowUpTheFloor()
+{
+	ThrownUpByItsBlow.Reset();
+	const FVector Along = (LaneTo - LaneFrom).GetSafeNormal2D();
+	const double LongCm = FVector::Dist2D(LaneFrom, LaneTo);
+	for (const double Share : {0.25, 0.75})
+	{
+		CrackTheFloor(StruckGround, LaneFrom + Along * LongCm * Share, CrackRadiusCm, FloorStaysCrackedSeconds);
+	}
+	for (const double Side : {-1.0, 1.0})
+	{
+		const FVector Out = FVector(-Along.Y, Along.X, 0.0) * Side;
+		const double OutDegrees = Out.Rotation().Yaw;
+		for (int32 Place = 0; Place < PlacesASide; ++Place)
+		{
+			const FVector At = LaneFrom + Along * LongCm * (Place + 0.5) / PlacesASide + Out * CoffinHalfWidthCm;
+			ThrowUpStones(StruckGround, At, StonesRadiusCm, StonesAPlace, StonesLieSeconds);
+		}
+		// OUT OF ITS SIDES AT THE LID, near the far end, which strikes hardest.
+		ThrowUp(SplintersPath, LaneFrom + Along * LongCm * 0.7 + Out * 45.0 + FVector(0.0, 0.0, LidHighCm), OutDegrees);
+		ThrowUp(EarthPath, LaneFrom + Along * LongCm * 0.55 + Out * CoffinHalfWidthCm, OutDegrees, 0.8f);
+	}
+}
+
 void ACataclysmPallbearerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& /*AimedAt*/)
 {
 	const UWorld* World = GetWorld();
@@ -175,6 +205,7 @@ void ACataclysmPallbearerCharacter::UseEnemyAbility(int32 Index, AActor* /*Targe
 	{
 		PlayOneShotAtRate(CoffinLiesAnimation, 1.0f, 0.0f, /*bStaysToItsEnd=*/true);
 	}
+	ThrowUpTheFloor();
 	LastBlowCaught = 0;
 	const FVector Up(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(CoffinTags);

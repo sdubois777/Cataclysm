@@ -133,6 +133,9 @@ public:
 	/** IT IS SEEN TO LEAVE THE TEAR'S MIDDLE, higher than it strikes, and comes down to its line over so far. */
 	static constexpr float ShardComesDownWithinCm = 200.0f;
 	static const TCHAR* ShardTags;
+	/** A TEAR SPITS BLACK DROPS as it opens beside somebody, the way it looks. As large as the tear is wide: a judgement. */
+	static const TCHAR* DropsPath;
+	static constexpr float DropsScale = 0.7f;
 
 	static constexpr float StepsWithinCm = 400.0f;
 	static constexpr float StepsAwayCm = 800.0f;

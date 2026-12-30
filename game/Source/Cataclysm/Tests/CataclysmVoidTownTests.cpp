@@ -263,11 +263,15 @@ bool FCataclysmVoidTownGroupsTest::RunTest(const FString&)
 	// THE GROUPS OF MORE THAN FOUR ARE THE IMPS, and with the Gorge and the Splinterer placed the Void has none: the rule is
 	// asked with the two switched off, and how full the towns are in both ways.
 	float WorstAsPlayed = 1.0f;
-	for (int32 Seed = 1; Seed <= 60; ++Seed)
+	float SharesAsPlayed = 0.0f;
+	constexpr int32 Towns = 60;
+	for (int32 Seed = 1; Seed <= Towns; ++Seed)
 	{
 		const FCataclysmFloorPlan Plan = Town(Seed, 1, /*bBossRoom=*/true);
 		const FCataclysmFloorPopulation AsPlayed = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
-		WorstAsPlayed = FMath::Min(WorstAsPlayed, static_cast<float>(AsPlayed.Enemies.Num()) / FMath::Max(1, AsPlayed.Wanted));
+		const float Share = static_cast<float>(AsPlayed.Enemies.Num()) / FMath::Max(1, AsPlayed.Wanted);
+		WorstAsPlayed = FMath::Min(WorstAsPlayed, Share);
+		SharesAsPlayed += Share / Towns;
 		const TGuardValue<bool> NoGorge(FCataclysmFloorPopulator::bTheGorgeIsPlaced, false);
 		const TGuardValue<bool> NoSplinterer(FCataclysmFloorPopulator::bTheSplintererIsPlaced, false);
 		const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
@@ -295,11 +299,15 @@ bool FCataclysmVoidTownGroupsTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("TOWN GROUPS: 60 towns, wanted %d, placed %d, the emptiest %.2f of its number; %d with no "
 								 "group of more than four"),
 							Wanted, Placed, Worst, TownsWithNoBigGroup));
+	AddInfo(FString::Printf(TEXT("TOWN GROUPS AS PLAYED: with the Gorge and the Splinterer the emptiest of %d towns holds %.3f of its "
+								 "number and the average town %.3f"), Towns, WorstAsPlayed, SharesAsPlayed));
 	TestEqual(TEXT("**groups of more than four where there is no free circle**"), TooManyInAStreet, 0);
 	TestTrue(TEXT("control: most towns have a group of more than four"), TownsWithNoBigGroup <= 6);
 	TestEqual(TEXT("nothing waits in a chapel kept for a boss"), InTheChapel, 0);
 	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
-	TestTrue(FString::Printf(TEXT("**and with the Gorge and the Splinterer placed: %.2f**"), WorstAsPlayed), WorstAsPlayed >= 0.75f);
+	// LESS THAN THAT IN THE EMPTIEST, because the two stand alone or in pairs where a group of six stood (ruled 2026-12-30).
+	TestTrue(FString::Printf(TEXT("**with the Gorge and the Splinterer placed the emptiest holds 0.70: %.3f**"), WorstAsPlayed), WorstAsPlayed >= 0.70f);
+	TestTrue(FString::Printf(TEXT("**and the average town 0.80: %.3f**"), SharesAsPlayed), SharesAsPlayed >= 0.80f);
 	return true;
 }
 

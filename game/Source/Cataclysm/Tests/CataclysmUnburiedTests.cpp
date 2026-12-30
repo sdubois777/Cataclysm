@@ -251,6 +251,9 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedGoesUnderTest, "Cataclysm.Unburied.ItG
 	{
 		return false;
 	}
+	// A METRE FROM IT, in its claws' reach: in a test it does not walk.
+	Fight.PutThePlayer(180.0, 200.0);
+	Stays = Fight.Player->GetActorLocation();
 	bool bWent = false;
 	const float Clawed = LostTo(Fight, [&]
 	{

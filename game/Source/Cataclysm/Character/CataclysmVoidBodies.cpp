@@ -224,7 +224,8 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Gorge()
 		One.Swings = {{TEXT("Slap"), TEXT("Slap_Left"), 0.6f}, {TEXT("Slap"), TEXT("Slap_Right"), 0.6f}};
 		// ITS ARMS REACH A METRE AND A HALF FURTHER and may pass through others.
 		One.CapsuleRadiusCm = 75.0f;
-		One.CapsuleHalfHeightCm = 75.0f;
+		// HIGHER THAN IT IS WIDE, or its charge, which sweeps a ball of its width, would scrape the floor and stop.
+		One.CapsuleHalfHeightCm = 90.0f;
 		One.FeetBones = {TEXT("hand_fl"), TEXT("hand_fr"), TEXT("hand_bl"), TEXT("hand_br")};
 		return One;
 	}();
@@ -296,7 +297,8 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Pallbearer()
 		One.AnimationFolder = TEXT("/Game/Creatures/Pallbearer/Clips");
 		One.Idle = TEXT("Wait");
 		One.Walk = TEXT("Walk");
-		One.WalkSpeedCmPerSecond = 280.0f;
+		// MADE FOR 280, but its 0.74 seconds are no whole number of frames and were stored as 44 of a sixtieth: his feet go this fast.
+		One.WalkSpeedCmPerSecond = 282.5f;
 		One.LoopBlendSeconds = 0.15f;
 		One.Afraid = TEXT("Afraid");
 		One.AfraidSpeedCmPerSecond = 280.0f;
@@ -332,10 +334,12 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Nailer()
 		One.AnimationFolder = TEXT("/Game/Creatures/Nailer/Clips");
 		One.Idle = TEXT("Wait");
 		One.Walk = TEXT("Walk");
-		One.WalkSpeedCmPerSecond = 300.0f;
+		// MADE FOR 300. No whole number of frames, as the Pallbearer's: 0.66 seconds were stored as 40 of a sixtieth, and the
+		// 0.54 of the other as 32. At 300 his toes slid 3 pixels over the floor (2026-12-30).
+		One.WalkSpeedCmPerSecond = 297.0f;
 		One.LoopBlendSeconds = 0.15f;
 		One.Afraid = TEXT("Afraid");
-		One.AfraidSpeedCmPerSecond = 300.0f;
+		One.AfraidSpeedCmPerSecond = 303.75f;
 		One.Death = TEXT("Death_Nailed");
 		One.OtherDeath = TEXT("Death_Flung");
 		One.Struck[0] = TEXT("Struck_Front");

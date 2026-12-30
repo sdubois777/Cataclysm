@@ -165,6 +165,18 @@ public:
 	/** Where an actor's feet are: its location, lowered by its capsule's half height when it has one. */
 	static FVector FeetOf(const AActor* Actor);
 
+	/** One thing its last blow threw up: an effect's file, or the row whose stones or crack it was. For the tests. */
+	struct FThrownUp
+	{
+		FName What;
+		FVector At = FVector::ZeroVector;
+		double YawDegrees = 0.0;
+		float SizeOrRadius = 1.0f;
+	};
+
+	/** What its last blow threw up, whether or not the files are here. Emptied as the next blow lands. */
+	TArray<FThrownUp> ThrownUpByItsBlow;
+
 protected:
 	// ---- What a subclass names, in its constructor -------------------------------------------------------------------
 
@@ -212,6 +224,22 @@ protected:
 
 	/** Half the capsule's height: the mesh is dropped by this so its feet stand on the capsule's bottom. */
 	float CapsuleHalfHeightCm = 90.4f;
+
+	/**
+	 * WHAT ITS BLOWS THROW UP, of effects the game has already: dust, chips, drops (2026-12-30). Named in the constructor so
+	 * that they are loaded before its first blow. `BlowGrounds` are rows of `ACataclysmGroundLook`: stones and cracks.
+	 */
+	TArray<const TCHAR*> BlowEffects;
+	TArray<const TCHAR*> BlowGrounds;
+
+	/** Draws one of `BlowEffects` at a place, turned so and so large; and nothing while its file is still on its way. */
+	void ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees = 0.0, float Scale = 1.0f);
+
+	/** Stone chips and low dust round a place on the floor. They sink after so many seconds. */
+	void ThrowUpStones(const TCHAR* Ground, const FVector& At, float RadiusCm, int32 Count, float Seconds);
+
+	/** The floor stays cracked round a place, and closes after so many seconds. */
+	void CrackTheFloor(const TCHAR* Ground, const FVector& At, float RadiusCm, float Seconds);
 
 	/**
 	 * How large the body is worn, 1 for the size it was authored at. The Voidling's alone is not 1 (2026-12-21). THE

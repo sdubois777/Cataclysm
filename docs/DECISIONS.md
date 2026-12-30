@@ -4,11 +4,11 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-30 — The Pallbearer, the Nailer, the Gorge and the Splinterer wear their own bodies and stand on the floors
 
-**SAID FIRST.** When this is written nothing of the four has been built, run or seen in Unreal: the bodies are made and were looked at in Blender, and what
-they cost in a frame is not measured. Nobody has played them. The Unburied and the Walking Grave stay switched off, because their bodies are not finished.
+**SAID FIRST.** Nobody has played them. The four were built, tested and filmed in Unreal once, on commit `a1bf1f8a1`. What was corrected after that run is
+listed at the end of this entry and is not seen in the engine as this is written. The Unburied and the Walking Grave stay switched off, because their bodies are not finished.
 
-**RULED by the coordinating session** on 2026-12-30: the four whose bodies are finished go into the game; their attacks use the general effects of attacks,
-and no new ones are made for them now; the Pallbearer's coffin needs 4.5 metres of free height, or he uses his fist; the game draws three chains from
+**RULED by the coordinating session** on 2026-12-30: the four whose bodies are finished go into the game; their attacks use the effects
+the game has, and no new ones are made for them now; the Pallbearer's coffin needs 4.5 metres of free height, or he uses his fist; the game draws three chains from
 the Nailer's fists to his three nails from 2.3 seconds on until they strike at 3.3, because without them nobody understood his movement.
 
 **WHAT THE FLOORS HOLD NOW.** On Death's, two Pallbearers where two Brutes were and a Nailer where the Corrupted Sentinel was; Imps and the Abyssal Warden
@@ -32,6 +32,21 @@ many as before until fights are measured.
 - **A body with a movement for a stun, for lying on its back or for fear shows it.** Every creature without one leans over as before.
 - **Which of its two deaths it dies is drawn by lot.**
 - **The Gorge is 75 cm wide to each side**, not 70: its slap reaches as far as before from its middle.
+
+**AFTER THE FIRST RUN IN THE ENGINE** (the coordinating session's ten points, the same day):
+- **What they cost:** twenty of a kind in a fight take 0.08 to 0.24 ms more of the game thread than twenty plain cones. No kind was above the 0.3 ms allowed.
+- **A blow throws up what it strikes**, all of it from effects the game had: under the coffin the floor is cracked for 3 seconds, stone chips and dust fly at three
+  places along each long side, and splinters and earth come out of the coffin; each nail throws up a few chips and a little earth; the chains raise dust
+  along the triangle's sides and sparks at the nails; the Gorge lands in dust from its four hands, with black drops out of its mouth; each tear
+  spits black drops as it opens. The player's view does not shake, because the game has nothing that shakes it.
+- **The Gorge is 90 cm high to each side of its middle**, not 75: a body as high as it is wide scrapes the floor in its charge.
+- **The Pallbearer came in without colour**, because the script that brings a model in filled copies of its two places. A test asks every place of each body now.
+- **Feet against the floor**, measured in the film from 12 m: the Nailer's toes slid 1.8 to 3.3 pixels in a step, the Pallbearer's about 2 at most, the Gorge's
+  front hands 1.1 at most; the Splinterer has no feet. The Nailer's and the Pallbearer's walks are no whole number of frames long and were stored a little longer
+  or shorter; the game now plays them by the speed their feet really have, 297 and 282.5 cm a second.
+- **The cloth over the Nailer's face glows a little**, so that it is the brightest thing on him in shadow too.
+- **The Void's towns are emptier**, because a Gorge or a Splinterer stands alone or in pairs where six stood. Accepted: at least 0.70 of its number in the emptiest of
+  sixty towns and 0.80 in the average one. If the average falls below that, groups of Voidlings take the empty places.
 
 ---
 
