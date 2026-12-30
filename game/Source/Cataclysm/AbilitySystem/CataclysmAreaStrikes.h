@@ -11,6 +11,7 @@ class ACataclysmCharacterBase;
 class ACataclysmProjectile;
 class UCataclysmAbilitySystemComponent;
 class UCataclysmSkillTemplate;
+struct FCataclysmAsAnEarlierUse;
 struct FGameplayTagContainer;
 
 /** Where a strike lands and how far it reaches, before anybody is looked for. */
@@ -174,5 +175,11 @@ private:
 	int32 UseBefore = 0;
 	float IncreaseBefore = 0.0f;
 	float MoreBefore = 1.0f;
+	/**
+	 * Everything else the firing use held for its blows, when the skill is on a later use by now: the health it paid, the
+	 * Fervour it spent, where it started from (`FCataclysmAsAnEarlierUse`, the owner's rule of 2026-12-30). Taken before
+	 * the three figures above and given back after them.
+	 */
+	TUniquePtr<FCataclysmAsAnEarlierUse> AsItsOwnUse;
 	TOptional<FCataclysmAreaStrike> Strike;
 };

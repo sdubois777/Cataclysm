@@ -19,7 +19,8 @@ WHAT IS CHECKED:
   3. a press, not a free start, begins the slow or, for a movement skill, ends it, after the swing's clip is chosen;
   4. the slots that slow are the basic attack, Heavy, Special and Ultimate, and an aura, a movement skill, a self buff,
      a summon or a deployable never does;
-  5. the swing's time is the time between swings, and a projectile's act ends when its shots leave;
+  5. the swing's time is the time between swings, and a projectile's act ends when its shots leave; a player's own
+     throw's whole use ends there too, unless its own text makes it wait (the owner, 2026-12-30);
   6. the slow is held a named grace of 0.05 s past the swing, so a held basic attack never reads the whole speed;
   7. what keeps pace with the player reads its speed without the slow.
 """
@@ -168,17 +169,44 @@ def test_a_projectile_skills_act_ends_when_its_shots_leave() -> None:
     # its caster stood (WAR-2HXB-U-5), and its seconds replace the row's `CastDelay`.
     release = release[:release.index("const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;")]
     # ONE THING MAY FOLLOW, since 2026-12-21: a ranged basic attack's whole use ends there too, so the next swing waits for
-    # the weapon's interval and for no flight. AND SINCE 2026-12-23 THE USE OF A SKILL WHOSE SHOT HANGS BEFORE IT BURSTS
-    # (Dark Star's skill enchantment), so that the player may act while it hangs: each shot is told that its use is over,
-    # and nothing else is done between.
+    # the weapon's interval and for no flight. SINCE 2026-12-23 THE USE OF A SKILL WHOSE SHOT HANGS BEFORE IT BURSTS (Dark
+    # Star's skill enchantment), so that the player may act while it hangs. AND SINCE 2026-12-30 THE USE OF EVERY THROW OF A
+    # PLAYER'S OWN, by the owner's rule that a skill can be used again when its own swing is over: each shot is told that
+    # its use is over, and nothing else is done between.
     ends = ("NoteTheActIsOver(); const bool bItsShotHangs = !bFreeRepeat && InFlight && InFlight->HangsForSeconds > 0.0f; "
-            "if (bItsShotHangs) { for (const TWeakObjectPtr<ACataclysmProjectile>& Each : FiredThisUse) { "
-            "if (ACataclysmProjectile* Shot = Each.Get()) { Shot->bItsUseIsOver = true; } } } "
-            "if (UseEndsAsItsShotsLeave() || bItsShotHangs) { InFlight = nullptr; AlsoInFlight.Reset(); "
+            "if (UseEndsAsItsShotsLeave() || bItsShotHangs) { "
+            "for (const TWeakObjectPtr<ACataclysmProjectile>& Each : FiredThisUse) { "
+            "if (ACataclysmProjectile* Shot = Each.Get()) { Shot->bItsUseIsOver = true; } } "
+            "InFlight = nullptr; AlsoInFlight.Reset(); "
             "EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false); } };")
     assert squeeze(release).rstrip().endswith(ends), (
         "a projectile skill no longer ends its act when the last shot of a use leaves, or something other than the end of "
-        "a ranged basic attack's use, or of one whose shot hangs, follows it")
+        "a use that is over as its shots leave, or of one whose shot hangs, follows it")
+
+
+def a_players_throw_ends_as_its_shots_leave(shapes: str) -> str:
+    """Empty when `shapes`, the templates' source without comments, ends a player's own throw as its shots leave; else why not."""
+    ends = squeeze(body(shapes, "bool UCataclysmProjectileSkill::UseEndsAsItsShotsLeave()", "the templates"))
+    if "if (bFreeRepeat) { return false; }" not in ends:
+        return "a use started in the user's name must keep the old end: its ability is removed as its use ends"
+    if "if (GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack) { return true; }" not in ends:
+        return "the basic attack's use no longer ends as its shots leave (2026-12-21)"
+    if not ends.rstrip(" }").endswith("return IsAPlayersOwnUse() && !WaitsForWhatItThrew();"):
+        return "a player's own throw of another slot waits for what it threw, or a creature's no longer does"
+    if "WaitsForWhatItThrew" not in shapes.replace("bool UCataclysmProjectileSkill::WaitsForWhatItThrew()", ""):
+        return "nothing asks which throws wait"
+    waits = squeeze(body(shapes, "bool UCataclysmProjectileSkill::WaitsForWhatItThrew()", "the templates"))
+    asked = set(re.findall(r"\b(\w+)\(\)", waits)) | set(re.findall(r"\.(b\w+)", waits))
+    if asked != {"RecastGoesToIt", "StaysSeconds", "CarriesYouWithRows", "ParamsNow", "bDisarmsUntilRecalled"}:
+        return f"the throws that wait for what they threw are no longer the four whose own text says so: {sorted(asked)}"
+    return ""
+
+
+def test_a_players_own_throw_ends_as_its_shots_leave_unless_its_own_text_waits() -> None:
+    """The owner, 2026-12-30: a skill can be used again when its own swing is over, whatever it threw still does. The four
+    that wait are the rows whose text gives the second press a meaning or takes the weapon away (docs/DECISIONS.md)."""
+    wrong = a_players_throw_ends_as_its_shots_leave(code(SHAPES_CPP))
+    assert not wrong, wrong
 
 
 def test_the_slow_is_held_a_named_grace_past_the_swing() -> None:

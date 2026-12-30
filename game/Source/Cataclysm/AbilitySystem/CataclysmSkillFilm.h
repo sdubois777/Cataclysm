@@ -121,6 +121,13 @@ namespace CataclysmSkillFilm
 		FVector2D CameraBeside = FVector2D::ZeroVector;
 		/** Which way the player faces as it begins. */
 		float StartsYaw = 90.0f;
+		/** Where in its range the enchantment worn rolled: nought is its first number and one its second. */
+		float WearsRolled = 1.0f;
+		/**
+		 * Swings a second, for a scene that HOLDS a key, or nought for the player's own. The key is then pressed again on every frame it is down, as
+		 * play does it, the mana stays full, and the throws of the first act's skill are counted: `CountTheThrows`.
+		 */
+		float HeldAtAttackSpeed = 0.0f;
 	};
 
 	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */

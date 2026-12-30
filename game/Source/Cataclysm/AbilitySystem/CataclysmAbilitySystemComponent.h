@@ -7538,6 +7538,13 @@ public:
 	bool AnotherSkillIsInUse(FGameplayAbilitySpecHandle Than) const;
 
 	/**
+	 * Whether the time of `Of`'s own last swing has not passed yet, by the world's clock. Asked by a thrown weapon that
+	 * comes back while its skill may already be throwing again (`UCataclysmProjectileSkill::OnProjectileFinished`,
+	 * 2026-12-30): the hand catches only while the body does nothing else.
+	 */
+	bool IsInsideItsOwnSwing(FGameplayAbilitySpecHandle Of) const;
+
+	/**
 	 * FIELD ENGINEER AT 4 POINTS, "You can use a skill that places a gadget while you are using another skill" (the owner's
 	 * approval of 2026-12-21, line 22). `gadget_skills_never_wait`, a flag asked with the pressed skill's tags: above nought,
 	 * a skill that places a gadget (`UCataclysmSkillTemplate::PlacesAGadget`) begins beside whatever is in use. The use under

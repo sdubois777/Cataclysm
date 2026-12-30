@@ -1,0 +1,4 @@
+{"type": "Demonic", "file": "carom_held", "at_most": 14, "parts": [
+    {"weapon": "Axe", "take": "carom_held_fast", "says": "Carom held: three swings a second, two more axes a throw", "mode": "after", "from": 0.2, "to": 7.0},
+    {"weapon": "Axe", "take": "carom_held_running", "says": "Carom held while running: one and a half swings a second", "mode": "after", "from": 0.2, "to": 7.0}
+]}
