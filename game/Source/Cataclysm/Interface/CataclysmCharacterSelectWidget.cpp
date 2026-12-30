@@ -138,6 +138,7 @@ void UCataclysmCharacterSelectWidget::ShowRows()
 			CharacterList->AddChild(Button);
 		}
 	}
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 FString UCataclysmCharacterSelectWidget::ConfirmationWordFor(const FCataclysmCharacterSummary& Row)

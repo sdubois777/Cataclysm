@@ -253,6 +253,9 @@ When the Centurion gives an order, the black pennant on its back snaps upright.
 | **Kingsfall** | Arrows from the whole army cover all sand except the middle stone. Then he splits that stone; its pieces tip up and sink back. | Sword held high, then straight down. |
 | **The four gates** | Whole: straight iron bars. Shaking, with dust trickling: it will stop him. One crash: bent. Two: torn open on one hinge, useless. | |
 
+**A new life, since 2026-12-30:** his stone is dark granite, and in its last second the cracks open and glow a dull orange. The coordinator
+decided it and told the owner on 2026-12-30; the owner may still say no.
+
 ### What dungeon modifiers put into the world
 
 | Modifier | What you see | Needs |

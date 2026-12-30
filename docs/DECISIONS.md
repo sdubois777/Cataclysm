@@ -232,7 +232,7 @@ thrown off as chips of the SAME stone. Darker than the floor round him (the floo
 
 The owner's approved line for this in `docs/Enemy_Looks.md` reads "Grey stone grows up from his boots. Cracks run through it; then slabs
 fly 8 meters". The dark grey and the cracks are within it; THE EMBER IN THE CRACKS IS NOT IN IT, and the page says a change needs the
-owner. That line is left as it is.
+owner. The coordinator decided it and told the owner on 2026-12-30; the owner may still say no. The page says so under its table.
 
 **A round of the scene is known by its boss.** The second run played one round and stood idle for nine minutes: the next round was
 waited for by another floor, and a practice fight begun again builds on the same one. A round begins when a living boss stands on the

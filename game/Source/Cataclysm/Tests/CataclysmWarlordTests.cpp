@@ -2256,6 +2256,51 @@ bool FCataclysmWarlordReforgedLeapsAndTurnsToStone::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 /**
+ * A SECOND REFORGED THAT BEGINS WHILE HE IS STILL STONE CROUCHES IN WHOLE STONE. Until 2026-12-30 he kept the first one's,
+ * cracked and glowing: his health need only fall under 33% before he breaks out of it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordSecondReforgedStoneIsWhole,
+	"Cataclysm.Warlord.ReforgedAgainWhileHisStoneIsBreakingHeCrouchesInWholeStone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordSecondReforgedStoneIsWhole::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const auto Broken = [Boss]()
+	{
+		UMaterialInstanceDynamic* const Worn = Boss->StoneWorn();
+		return Worn ? Worn->K2_GetScalarParameterValue(Warlord_t::StoneBreaksParameter) : -1.0f;
+	};
+	Scene.Into(2);
+	Scene.Run(5.4f);
+	TestTrue(TEXT("set-up: 4.1 s into the first stone he is stone"), Boss->IsStone());
+	TestTrue(*FString::Printf(TEXT("CONTROL: and it is breaking (%.3f)"), Broken()), Broken() > 0.5f);
+
+	Scene.Into(3);
+	TestTrue(TEXT("set-up: at 32% he leaps again"), Boss->IsLeaping());
+	Scene.Run(1.5f);
+	TestEqual(TEXT("set-up: it is his second Reforged"), Boss->ReforgedBegun(), 2);
+	TestTrue(TEXT("set-up: and he is stone again"), Boss->IsStone());
+	TestEqual(TEXT("**the stone he crouches in is whole**"), Broken(), 0.0f);
+	Scene.Run(3.9f);
+	TestTrue(*FString::Printf(TEXT("**and it breaks in its own last second (%.3f)**"), Broken()), Broken() > 0.5f);
+	Scene.Run(0.5f);
+	TestNull(TEXT("**and he is out of it when he breaks out**"), Boss->StoneWorn());
+	TestEqual(TEXT("**in his own materials**"), Boss->StoneMaterialSlots(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+/**
  * REFORGED'S LEAP PUTS HIM ON ITS LINE IN EVERY FRAME, and until 2026-12-30 it did not end a slide: one that was under
  * way as he leapt, or that a drag began while he was in the air (the owner's Snatch struck him 101 times in that fight),
  * drew his body beside the line while the rules had him on it. Found by the second reader of the War boss's fault.

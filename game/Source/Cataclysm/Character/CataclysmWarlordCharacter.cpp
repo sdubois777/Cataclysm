@@ -1452,6 +1452,11 @@ void ACataclysmWarlordCharacter::TurnToStone(float NowSeconds)
 	StoneBeganAt = NowSeconds;
 	bCircleShown = false;
 	WearTheStone(true);
+	if (WornStone)
+	{
+		// WHOLE AGAIN when he still wears the stone of the Reforged before this one, which had begun to break.
+		WornStone->SetScalarParameterValue(StoneBreaksParameter, 0.0f);
+	}
 	if (StoneAnimation)
 	{
 		// FROM ITS BEGINNING, AT ITS OWN SPEED: he sinks into the crouch, which `StepTheReforging` then holds.

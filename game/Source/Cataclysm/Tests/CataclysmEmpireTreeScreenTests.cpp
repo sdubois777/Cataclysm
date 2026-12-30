@@ -15,6 +15,7 @@
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmSurge.h"
+#include "Dungeon/CataclysmFloorObject.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
@@ -22,7 +23,9 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
+#include "Interface/CataclysmCharacterSelectWidget.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmChoicePanelWidget.h"
 #include "Interface/CataclysmCityScreenWidget.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
@@ -35,6 +38,7 @@
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayLoopLog.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveLoad.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
@@ -2186,7 +2190,8 @@ bool FCataclysmEmpireTreeCowLevelNoteTest::RunTest(const FString& Parameters)
 
 /**
  * WHITE WORDS STAND ON DARK BUTTONS on the empire tree, the class trees and the skills page, and on the character sheet, the
- * loot filter, the city screen, the two screens that make a character and the empire map, all the real screens: the
+ * loot filter, the city screen, the two screens that make a character, the empire map, the character select screen and the
+ * panel of choices, all the real screens, the last two with their lists filled again once they are drawn: the
  * engine's light gray button left "1 Auto-Seller" hard to read in the packaged game, 2026-12-30. With no character the class
  * trees' list is empty, so only its Respec is asked here; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`
  * reads that its list is dressed too. CONTROL: a choice button never told so is light.
@@ -2232,7 +2237,10 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 		{TEXT("/Game/Interface/WBP_CharacterCreation.WBP_CharacterCreation_C"), {TEXT("ConfirmButton")}, {TEXT("WeaponTypeBox")}},
 		{TEXT("/Game/Interface/WBP_NewCharacter.WBP_NewCharacter_C"), {TEXT("ConfirmButton"), TEXT("BackButton")},
 		 {TEXT("WeaponTypeBox"), TEXT("LethalityBox"), TEXT("PopulationBox")}},
-		{TEXT("/Game/Interface/WBP_EmpireMap.WBP_EmpireMap_C"), {}, {TEXT("MapCanvas")}}};
+		{TEXT("/Game/Interface/WBP_EmpireMap.WBP_EmpireMap_C"), {}, {TEXT("MapCanvas")}},
+		{TEXT("/Game/Interface/WBP_CharacterSelect.WBP_CharacterSelect_C"),
+		 {TEXT("NewButton"), TEXT("DeleteButton"), TEXT("ConfirmDeleteButton"), TEXT("CancelButton")}, {TEXT("CharacterList")}},
+		{TEXT("/Game/Interface/WBP_ChoicePanel.WBP_ChoicePanel_C"), {}, {TEXT("ChoiceBox")}}};
 	// THE CITY SCREEN AND THE MAP DRAW NOTHING WITHOUT A RUN.
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
 	UCataclysmEmpireRun* const Run = NewObject<UCataclysmEmpireRun>();
@@ -2255,6 +2263,25 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 			City->SetCity(0);
 		}
 		const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
+		// THESE TWO ARE FILLED AGAIN WHILE THEY STAND: the rows are the test's own, one that can be taken and one that cannot.
+		if (UCataclysmCharacterSelectWidget* const Select = Cast<UCataclysmCharacterSelectWidget>(Screen))
+		{
+			FCataclysmCharacterSummary Readable;
+			Readable.bReadable = true;
+			Readable.Name = TEXT("Vesper");
+			Select->SetRowsForTests({Readable, FCataclysmCharacterSummary()});
+			Select->SetDeleteMode(false);
+		}
+		if (UCataclysmChoicePanelWidget* const Panel = Cast<UCataclysmChoicePanelWidget>(Screen))
+		{
+			FCataclysmFloorObjectChoice Open;
+			Open.Key = TEXT("Open");
+			Open.Label = TEXT("Open it");
+			FCataclysmFloorObjectChoice Barred = Open;
+			Barred.Key = TEXT("Barred");
+			Barred.bAvailable = false;
+			Panel->SetQuestion(TEXT("A chest"), TEXT("Open it?"), {Open, Barred}, TEXT("Leave"), [](FName) {});
+		}
 		for (const TCHAR* const Name : Each.Buttons)
 		{
 			Check(FString::Printf(TEXT("%s's %s"), Each.Path, Name), Cast<UButton>(Screen->WidgetTree->FindWidget(Name)));
