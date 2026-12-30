@@ -256,6 +256,77 @@ It had three users, all the Warlord's, and all three are changed alike: the Voll
 
 ---
 
+## 2026-12-30 — What you own opens with each tier: half the floors, Hunting Grounds, city upgrade levels and the gold of earlier runs
+
+The project owner, 2026-12-30: "On a fresh start such as ssf, the game is pretty difficult. Like perfect through t1 and then if you rush it you
+have a bad time in t2. However, if I play on a character with my gold and full empire tree... it's way too easy. I think I got to t3 by level 18
+with no issues and had ridiculous gear." And: "I think the solution might be a mix of giving less dungeon passive points and moving some of the
+more powerful crafting nodes further up the tree, as well as limiting how many floors you can reduce dungeons to." To the plan the coordinating
+session wrote from that: "Yes, build it".
+
+Measured in the owner's logs: tier 1 in 22 floors, against 86 for the Solo Self-Found character; Tax Collection paid 333,507 gold in tier 2 and
+the dungeons 137,104. This entry is the part about dungeons, city upgrades and gold. The empire tree's circles have their own entry.
+
+**The one rule all of it shares.** The open tier is the difficulty tier of the run, at most 4, and at 4 everything is open
+(`UCataclysmEmpireRun::OpenTier`). A run that was being played before this day answers 4 until it enters its next tier, so the character the
+owner is playing keeps what it has until then. A fresh character, and a Solo Self-Found one, hold nothing from earlier runs and lose nothing.
+
+**A dungeon never has fewer than half its starting floors, rounded up.** The starting floors are the ones the walk's minimum of 2026-12-17 is
+counted from: the roll, halved first by Tactical Entry. The city's Explorer upgrade and the tree's Collapsed Passages are held to it together
+(`UCataclysmSurgeScheduler::FewestFloorsFor`), in an ordinary dungeon and in a Fallen City's. 50 floors keep 25, 5 keep 3. This replaces the
+owner's sentence of 2026-12-17, "So you can lower it down to 1 floor and it would still take 25 days to run": the walk's minimum stands, the one
+floor does not. A Cow Level, a Rift and a Hollow keep their floors as before, and so does the Cataclysm boss dungeon. A dungeon already on the
+map keeps the floors it has. The simulation holds the same limit (`fewest_floors_share` in `sim/cataclysm_sim/config.py`).
+
+**Hunting Grounds takes Charted Shortcuts' place.** The owner: "For some of the nodes that cut the number of floors, what do you think about
+changing those to something like increasing enemy rarities? So the player could "juice" their dungeons by ramping the number of stronger
+enemies", and of where the two floor nodes stand: "I like it. But swap charted shortcuts and collapsed passages so the floor cutting one is
+further up the tree." Charted Shortcuts removed one floor a point, 20 points. Hunting Grounds has its place, its lines and its 20 points, and
+reads: "2.5% of a dungeon's ordinary enemies per point become Elites, Legendaries or Heralds instead."
+
+- **How it is rolled.** An enemy's rank is one draw against the tier's shares. The node moves a part of the Common share to the three ranks
+  above it, in the proportion they already have, and the draw is the same draw, so a floor's other rolls do not shift. At 20 points half the
+  Commons are raised. It is not doubled by One-Day Specialist.
+- **Where it acts.** In every dungeon of the empire, on every rank that is rolled: a floor's enemies, waves, ambushes, a Hollow seal's waves
+  and a War squad's rung. A creature placed with a set rank is not touched, and a floor opened without the empire rolls as before.
+- **It is a new row**, `basic_expl_t3h`, because a saved point in the old row meant a floor less. The old row is gone, so its points come back
+  free (`ReturnPointsOfRetiredNodes`).
+- **Judgements, unplayed:** 2.5% a point; that the three ranks share the raise in their own proportion; that it is not modelled in the
+  simulation, whose Explorer preset now adds 5 floors at tier 1 where it removed 15.
+
+**Level 2 of a city upgrade opens in tier 2, and level 3 in tier 3.** One-time upgrades alike. `UCataclysmEmpireRun::WouldRaiseCityUpgrade`
+refuses the raise with `LevelNotOpenYet`; a purchase is level 1 and open in every run. A level that is built or being built keeps working in
+any tier, because nothing that finishes or reads a level asks which tier is open. Prices stay. Where the price stood the city screen says
+"Level 2 opens in tier 2."
+
+**The gold of earlier runs: 50,000 can be used in tier 1, 150,000 in tier 2, 400,000 in tier 3, all of it from tier 4.** The limit is a total
+over the run. The run record keeps two numbers: the gold earned in this run and not yet spent, and how much earlier gold the run has used.
+
+- **Usable gold = this run's gold + (the limit - the earlier gold used), at most the balance.** A payment takes this run's gold first.
+  Everything added to the balance is this run's: a dungeon's gold, the day's income, a sale, a price given back.
+- **One place.** The balance is read and written only by the gold functions of `game/Source/Cataclysm/Player/CataclysmGameInstance.cpp`.
+  `GoldHeldBy` answers the usable gold, so every price check and every effect that counts gold held counts only that: Venture Capital,
+  Imperial Reserve, The Gilded Path, Wealth Interest, Treasury Guard. A purchase on credit takes the usable gold and owes the rest, and a
+  debt's daily part is paid from usable gold.
+- **What the player reads.** The usable gold where gold is shown, and while some is closed one more line: "1,179,083 more from earlier runs
+  opens in higher tiers." The city screen, the empire map, the inventory, the forge and the merchant show it.
+- **A Solo Self-Found character's own balance follows the same functions.** Its gold is all its own run's until it wins, so the rule first
+  touches it in its second run.
+- **Saved** as two new values of the run record with the default 0; the record's version stays 23.
+- **Judgements of the session that built it:** a price given back counts as this run's gold, which leaves exactly as much usable as before
+  the payment; the gold a run earned is never counted as more than the balance holds, because another character of the account may have
+  spent it; a run begun after a loss counts from nothing again; with no run at all (the front end) the whole balance is shown.
+
+**Sources.** No other game was looked at for the limits: they come from the owner's own logs above and are this game's judgement. Holding back
+what earlier play earned until the player reaches the content it was earned in has the shape of Path of Exile's atlas and Last Epoch's
+monolith, which open their stronger rewards by progress; that likeness is from memory and was not fetched again for this entry.
+
+**Not proved.** The Unreal tests of all four were not run by the session that wrote them (`Cataclysm.Surge.`, `Cataclysm.EmpireTreeWalk.`,
+`Cataclysm.EnemyRarity.`, `Cataclysm.CityUpgradeRaise.`, `Cataclysm.EarlierGold.`, `Cataclysm.EarlierGoldOfTheRun.`). Nobody has played a
+dungeon with Hunting Grounds or read the new lines on a screen.
+
+---
+
 ## 2026-12-30 — Cryptquake opens pits of bones, and Necrotic Ground's fog is low and thin
 
 **The project owner, 2026-12-27, on Cryptquake:** "still doesn't do anything and is just grey squares that block your movement instead of pits of bone".

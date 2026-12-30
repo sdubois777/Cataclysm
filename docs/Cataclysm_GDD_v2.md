@@ -4834,6 +4834,10 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
 **That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **A walk is a whole number of days**: what the reductions leave is rounded to the nearest day, a half rounded up, and each floor is charged whole days that add up to that figure, so some floors of a shortened walk cost none. A dungeon's resolve timer is rounded to a whole number of days where it is rolled. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't." The shortest walk is half the dungeon's starting depth, rounded up, the owner's ruling of 2026-12-17, so an invested player can run a fifty floor dungeon in twenty-five days; only the empire tree's The Last Stand option goes below that, to one day in a city within 7 days of falling. A fifty floor dungeon made quicker to walk is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
 
+**A dungeon never has fewer than half the floors it started with, rounded up.** The owner, 2026-12-30: "limiting how many floors you can reduce dungeons to". The starting floors are the ones the walk's minimum is counted from: the floors the dungeon rolled, halved first by Tactical Entry when it applies. Everything that removes floors obeys the limit together, the Explorer city upgrade and the empire tree's Collapsed Passages, so a fifty floor dungeon keeps 25 and a five floor dungeon keeps 3. Until then the limit was one floor, and a player with the whole tree from earlier runs walked tier 1 in 22 floors where a fresh character walked 86. A Cow Level, a Rift and a Hollow keep the floors they have, as before, and a dungeon that was on the map before the change keeps its floors.
+
+**Hunting Grounds makes a dungeon stronger instead of shorter.** It stands in the Explorer branch where Charted Shortcuts stood, which removed a floor a point. The owner, 2026-12-30: "So the player could "juice" their dungeons by ramping the number of stronger enemies". For each of its 20 points, 2.5% of a dungeon's ordinary enemies become Elites, Legendaries or Heralds instead, in the proportion those three already have; at 20 points that is half of them. It acts in every dungeon of the empire, on every enemy whose rank is rolled, and a creature placed with a set rank is not touched. Points spent in Charted Shortcuts come back free.
+
   
 
 **A floor is built on a grid of cells, and a cell is four metres.** How many cells is rolled per floor, between 32 and 48 on each axis, so floors differ in size and shape rather than all being the same square: 128 to 192 metres across. The grid decides which cells can be walked on before any art is chosen, and room pieces are placed onto the result afterwards. Deciding walkability separately is what makes two properties testable: the same seed always produces the same floor, and the stairs down can always be walked to.
@@ -5485,6 +5489,8 @@ Each city has upgrade slots (3 normally, 2 on Heretic difficulty). Upgrades affe
 
 **A bought upgrade can be raised to tier 2 and then tier 3, in its own slot.** A raise costs the next tier's gold from the City Upgrades sheet, at every difficulty tier (issue #3014), and takes that tier's build days, 12 or 24; the empire tree's build and price nodes, its credit and Rapid Funding's rush act on it as on any build, and it is the city's one build at a time. The upgrade keeps working at its old tier until the raise is finished and works at the new tier from that day. A one-time upgrade fires again at the new tier's full figure when its raise is finished. An upgrade that repairs every N days keeps a repair that was already due, or moves it sooner. A raised maximum replaces the old raise rather than adding to it, and a full city stays full. The cleanse has no tier 2 or 3 and cannot be raised. Ruled by the coordinating session on 2026-11-22 (issue #1265), after looking at how Darkest Dungeon, XCOM 2, Frostpunk and Total War raise a building's level in place.
 
+**Tier 2 of an upgrade can be bought from difficulty tier 2, and tier 3 from difficulty tier 3.** The owner's yes of 2026-12-30, with the rule that what a player owns from earlier runs opens with each tier (Empire-Wide Upgrades). One-time upgrades alike. A level that is already built, or being built, keeps working in any tier. The prices stay. Where the price stood, the city screen says "Level 2 opens in tier 2." A run that was being played before that day has every level open until it enters its next tier.
+
   
 
 ## **Empire-Wide Upgrades**
@@ -5880,6 +5886,26 @@ from a second and every Heretic character from a third, and nothing moves betwee
 them. A Solo Self-Found character is the exception again: its gold is its own and
 is shared with nothing, for the same reason its empire tree and its lack of a
 stash are.
+
+**A run can use only so much gold of earlier runs: 50,000 in difficulty tier 1,
+150,000 in tier 2, 400,000 in tier 3, and all of it from tier 4.** The owner's
+yes of 2026-12-30: "if I play on a character with my gold and full empire tree...
+it's way too easy." The limit is counted over the whole run and not per tier, so
+a run that used 50,000 in tier 1 can use 100,000 more in tier 2. Everything
+earned in the run is the run's own and can always be used, and a payment takes
+the run's own gold first. So the gold that can be used is the run's own gold
+plus what the limit leaves, and never more than the balance.
+
+**Gold that cannot be used does not count either.** Every price is checked
+against the gold that can be used, and so is every effect that counts gold held:
+Venture Capital, Imperial Reserve, The Gilded Path, Wealth Interest and Treasury
+Guard. A screen that shows gold shows the gold that can be used, and under it,
+while some is closed, "1,179,083 more from earlier runs opens in higher tiers."
+Nothing is taken away: the closed gold stays in the balance and opens as the run
+enters higher tiers. A Solo Self-Found character's own balance follows the same
+rule, and a fresh character, which holds no earlier gold, loses nothing by it. A
+run that was being played before that day can use all its gold until it enters
+its next tier.
 
 **Why the account rather than the character.** The Empire-Wide Upgrades section
 already says that making another character in a mode already being played "costs
