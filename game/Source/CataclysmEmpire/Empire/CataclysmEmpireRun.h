@@ -1186,6 +1186,53 @@ public:
 	/** `OpenTier` of the run given, or `OpenTierWithoutARun` for none. */
 	static int32 OpenTierOf(const UCataclysmEmpireRun* Run);
 
+	// ----------------------------------------------------------------------
+	// The gold of earlier runs. The owner's yes of 2026-12-30.
+	// ----------------------------------------------------------------------
+
+	/** How much gold of earlier runs a run may use, in total over the run, at open tier 1, 2 and 3. At 4, all of it. */
+	static constexpr int64 EarlierGoldAtOpenTierOne = 50000;
+	static constexpr int64 EarlierGoldAtOpenTierTwo = 150000;
+	static constexpr int64 EarlierGoldAtOpenTierThree = 400000;
+
+	/** `EarlierGoldLimitFor` where everything is open: no limit. */
+	static constexpr int64 AllEarlierGold = MAX_int64;
+
+	/**
+	 * THE GOLD EARNED IN THIS RUN AND NOT YET SPENT. The rest of the balance is the gold of earlier runs: what the
+	 * account, or a Solo Self-Found character, held when the run began, and what another character of the same account
+	 * has earned since. EVERYTHING ADDED TO THE BALANCE WHILE THIS RUN IS PLAYED COUNTS, whatever `bOpensWithTheTier`
+	 * says: a sale, a clear's pay, the day's income, a pile picked up, and a price given back.
+	 *
+	 * THE BALANCE ITSELF IS THE `Cataclysm` MODULE'S, which this module may not reach, so the run is told it:
+	 * `UCataclysmGameInstance`'s gold functions are the one place that does (`NoteGoldEarned`, `NoteGoldSpent`).
+	 * SAVED, `UCataclysmRunSave::GoldOfThisRun`. A record written before 2026-12-30 holds none and reads 0.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int64 GoldOfThisRun = 0;
+
+	/** How much of the gold of earlier runs this run has used: what `EarlierGoldLimitFor` is counted against. SAVED,
+	 *  `UCataclysmRunSave::EarlierGoldUsed`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int64 EarlierGoldUsed = 0;
+
+	/** 50,000 at open tier 1, 150,000 at 2, 400,000 at 3, and `AllEarlierGold` from 4. */
+	static int64 EarlierGoldLimitFor(int32 InOpenTier);
+
+	/**
+	 * THE GOLD THAT CAN BE USED OF A BALANCE: this run's gold, and of the rest what the open tier's limit leaves after
+	 * what was used; never more than the balance. Every price check and every effect that counts held gold reads this,
+	 * through `UCataclysmGameInstance::GoldHeldBy`. A run that does not open with its tier has all of it.
+	 */
+	int64 UsableGoldOf(int64 Balance) const;
+
+	/** `Gold` was added to a balance that held `BalanceBefore`: it is this run's. */
+	void NoteGoldEarned(int64 Gold, int64 BalanceBefore);
+
+	/** `Gold` was paid from a balance that held `BalanceBefore`: THIS RUN'S GOLD FIRST, and the rest counts as gold of
+	 *  earlier runs used. The caller has checked it against `UsableGoldOf`. */
+	void NoteGoldSpent(int64 Gold, int64 BalanceBefore);
+
 	/**
 	 * Every dungeon modifier the table holds, or empty.
 	 *
