@@ -24,6 +24,7 @@ import generate_skill_effects as effects  # noqa: E402
 import generate_war_effects as war  # noqa: E402
 import generate_war_heavy as heavy  # noqa: E402
 import generate_war_signs as signs  # noqa: E402
+import war_lying_cloth as lying  # noqa: E402
 
 ALONG, EASE, NUMBER, OUT, ROUND, S, THICK = effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT, effects.ROUND, effects.S, effects.THICK
 on_the_floor, rising, torn = effects.on_the_floor, effects.rising, effects.torn
@@ -138,6 +139,11 @@ SYSTEMS = {
     # WAR SHOUT: as far as it is heard, 1000 cm; and once more round the banner that slaps onto the floor, 500 cm.
     "NS_War_Banner_Dust": jumps(1000.0, 52),
     "NS_War_Cloth_Dust": jumps(500.0, 18),
+    # AND WHERE THE CLOTH LAY it sinks between the stones under a little dust of its own. The code sets it going in the middle of the cloth.
+    "NS_War_Cloth_Goes": {
+        "Low": dust(12, "float3((rand(2.0) - 1.0) * 75.0, (rand(2.0) - 1.0) * 60.0, 0.0) + " + on_the_floor("12.0"), f"{OUT} * (20.0 + rand(50.0)) + float3(0.0, 0.0, 6.0 + rand(14.0))",
+                    (60, 105), 0.5, life=(0.45, 0.75), drag=1.6, tall=(34, 60), tilt=16),
+    },
     # A HEAD COMES OFF: dark blood jumps out of the neck three times in a third of a second, each time lower. All of it has fallen after one second.
     "NS_War_Neck_Blood": {
         f"Beat{n}": drops(count, f"{OUT} * rand(4.0)", f"{OUT} * ({12 + 14 * n}.0 + rand(58.0)) + float3(0.0, 0.0, {up}.0 + rand({up * 0.7:.0f}.0))", wide=(7, 15), tall=(26, 62), life=(0.42, 0.72),
@@ -244,7 +250,7 @@ def trodden() -> None:
 
 #: WHAT IS NO EFFECT, by its file: it is made when that is not there, as an effect is. The chalk stripe is one of War's signs, and any skill's.
 def held_cloth() -> None:
-    """The banner's own cloth, 2.4 times as light: held up, the side one sees is turned from the light and was nearly black."""
+    """The banner's own cloth, lighter and greyer: held up, the side one sees is turned from the light and was nearly black. At 2.4 times it was too blue."""
     path = f"{signs.fx.MATERIALS}/M_War_Cloth_Held"
     made = unreal.EditorAssetLibrary.duplicate_asset("/Game/Models/War/M_War_Cloth", path)
     if not made:
@@ -252,10 +258,36 @@ def held_cloth() -> None:
     colour, library = unreal.MaterialProperty.MP_BASE_COLOR, signs.fx.LIBRARY
     was, out = library.get_material_property_input_node(made, colour), library.get_material_property_input_node_output_name(made, colour)
     lighter = library.create_material_expression(made, unreal.MaterialExpressionMultiply, 0, 0)
-    lighter.set_editor_property("const_b", 2.4)
-    if not was or not library.connect_material_expressions(was, out, lighter, "A") or not library.connect_material_property(lighter, "", colour):
+    by = library.create_material_expression(made, unreal.MaterialExpressionConstant3Vector, 0, 0)
+    by.set_editor_property("constant", unreal.LinearColor(1.9, 1.75, 1.5, 1.0))
+    if not was or not library.connect_material_expressions(was, out, lighter, "A") or not library.connect_material_expressions(by, "", lighter, "B") or not library.connect_material_property(lighter, "", colour):
         signs.fx.stop("the banner's cloth did not take its lighter colour")
     library.recompile_material(made)
+    signs.fx.save(made)
+
+
+def lying_cloth() -> None:
+    """The cloth on the floor, solid, dull and in folds: `tools/war_lying_cloth.py`."""
+    made = signs.fx.create("M_War_Cloth_Lies", signs.fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+    for key, value in {"blend_mode": unreal.BlendMode.BLEND_OPAQUE, "two_sided": True, "tangent_space_normal": False, "max_world_position_offset_displacement": 40.0}.items():
+        signs.fx.set_and_check(made, key, value)
+    g = signs.fx.Graph(made)
+
+    def its_own(x, y, z):
+        return signs.turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(x, y, z, 0.0)), True)
+
+    asked = {"P": g.node(unreal.MaterialExpressionLocalPosition, included_offsets=unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS, local_origin=unreal.LocalPositionOrigin.INSTANCE),
+             "Up": its_own(1.0, 0.0, 0.0), "Along": its_own(0.0, 0.0, -1.0), "Across": its_own(0.0, 1.0, 0.0),
+             "Gone": g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Gone", default_value=0.0)}
+    g.out(signs.code(g, lying.MOVE, asked, signs.KINDS[3]), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    seen = asked | {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Colour": g.node(
+        unreal.MaterialExpressionTextureObject, texture=signs.found("/Game/Models/War/T_War_colour"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)}
+    look = signs.code(g, lying.SKIN, seen, signs.KINDS[3], (("Skin", signs.KINDS[3]),))
+    g.out((look, "return"), unreal.MaterialProperty.MP_BASE_COLOR)
+    g.out((look, "Skin"), unreal.MaterialProperty.MP_NORMAL)
+    g.out(g.number(0.98), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.number(0.1), unreal.MaterialProperty.MP_SPECULAR)
+    signs.fx.LIBRARY.recompile_material(made)
     signs.fx.save(made)
 
 
@@ -273,7 +305,7 @@ def slab() -> None:
         heavy.moves.STONE, heavy.ROCK = stone, name
 
 
-SURFACES = {"M_War_Stump": stump, "M_War_Slab": slab, "M_War_Cloth_Held": held_cloth, "MI_War_Ground_Trodden": trodden,
+SURFACES = {"M_War_Stump": stump, "M_War_Slab": slab, "M_War_Cloth_Held": held_cloth, "M_War_Cloth_Lies": lying_cloth, "MI_War_Ground_Trodden": trodden,
             "M_War_Stripe": lambda: signs.layer("Stripe", signs.moves.STRIPE, signs.moves.STRIPE_NUMBERS, signs.of_the_stripe)}
 
 

@@ -86,6 +86,9 @@ namespace CataclysmWarGreatswordLooksFile
 	/** As wide as a neck, as a share of the half of a body's height. */
 	constexpr float NeckShare = 0.3f;
 	constexpr const TCHAR* HeldCloth = TEXT("/Game/Effects/Materials/M_War_Cloth_Held.M_War_Cloth_Held");
+	/** ON THE FLOOR IT IS ANOTHER: solid, dull, in folds, with one long edge up. `Gone` from 0 to 1 lets it sink between the stones. */
+	constexpr const TCHAR* LyingCloth = TEXT("/Game/Effects/Materials/M_War_Cloth_Lies.M_War_Cloth_Lies");
+	constexpr const TCHAR* ClothGoes = TEXT("/Game/Effects/Systems/Skills/NS_War_Cloth_Goes.NS_War_Cloth_Goes");
 
 	constexpr FCataclysmRingPiece Torn[] = {{0.0f, 58.0f}, {74.0f, 33.0f}, {131.0f, 79.0f}, {221.0f, 24.0f}, {272.0f, 64.0f}};
 	constexpr FCataclysmRingPiece Trodden[] = {{4.0f, 47.0f}, {57.0f, 38.0f}, {101.0f, 52.0f}, {159.0f, 34.0f}, {199.0f, 43.0f}, {248.0f, 29.0f}, {283.0f, 55.0f}};
@@ -161,7 +164,7 @@ namespace CataclysmWarGreatswordLooksFile
 		if (SkillRow == FName(Shout))
 		{
 			Files.AddUnique(Cloth);
-			Files.AddUnique(HeldCloth);
+			Files.Append({HeldCloth, LyingCloth, ClothGoes});
 			AddFilesOf(SkillRow, FCataclysmMinionBodies::PlantedBanner, Files);
 		}
 		else if (SkillRow == FName(Decree))
@@ -774,11 +777,10 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 	else
 	{
 		UStaticMeshComponent* const Banner = Made->Add(Cloth);
-		// NO WIND ON THE FLOOR.
-		Banner->SetEvaluateWorldPositionOffset(What != EDoes::SlapsDown);
-		if (UMaterialInterface* const Lighter = What == EDoes::DropsOpen ? FCataclysmReadyAssets::Get<UMaterialInterface>(HeldCloth) : nullptr)
+		UMaterialInterface* const Its = FCataclysmReadyAssets::Get<UMaterialInterface>(What == EDoes::DropsOpen ? HeldCloth : LyingCloth);
+		if (Its)
 		{
-			Banner->SetMaterial(0, Lighter);
+			Banner->SetMaterial(0, What == EDoes::DropsOpen ? Its : UMaterialInstanceDynamic::Create(Its, Made));
 		}
 	}
 	Made->Place();
@@ -830,16 +832,33 @@ void ACataclysmGreatswordPiece::Place()
 	}
 	else if (Doing == EDoes::SlapsDown)
 	{
-		// OUT OF THE AIR, faster and faster, and one end before the other. It lies ahead of its user, and slips under the floor at the end.
-		constexpr float FallsSeconds = 0.17f, BeginsHighCm = 175.0f, SlipsSeconds = 0.3f;
-		const float Fallen = FMath::Min(Since / FallsSeconds, 1.0f), Slips = FMath::Clamp((Since - ClothLiesSeconds) / SlipsSeconds, 0.0f, 1.0f);
-		const double High = BeginsHighCm * (1.0f - Fallen * Fallen) + 2.0f - 14.0f * Slips;
+		// OUT OF THE AIR, faster and faster, and one end before the other. It lies ahead of its user. Its material sinks it at the end, the torn ends first.
+		constexpr float FallsSeconds = 0.17f, BeginsHighCm = 175.0f;
+		const float Fallen = FMath::Min(Since / FallsSeconds, 1.0f);
+		const double High = BeginsHighCm * (1.0f - Fallen * Fallen) + 2.0f;
 		const double Hangs = FMath::DegreesToRadians(55.0 * (1.0 - Fallen));
 		// ITS TOP EDGE IS NEAREST TO THE USER, and it goes on from there along the floor.
 		const FVector Runs = Ahead * FMath::Cos(Hangs) - FVector::UpVector * FMath::Sin(Hangs);
 		Models[0]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(-Runs, FVector::UpVector).ToQuat(), GetActorLocation() + Ahead * 60.0 + FVector::UpVector * High,
-												// AS FLAT AS A WET CLOTH ONCE IT LIES: with the folds it hangs in it seemed to stay in the air.
+												// WITHOUT THE FOLDS IT HANGS IN: with them it seemed to stay in the air. Those it lies in are its material's.
 												FVector(FMath::Lerp(1.0f, 0.12f, Fallen), 1.35, 1.25)));
+		const float Gone = FMath::Clamp((Since - ClothLiesSeconds) / ClothSinksSeconds, 0.0f, 1.0f);
+		if (UMaterialInstanceDynamic* const Its = Cast<UMaterialInstanceDynamic>(Models[0]->GetMaterial(0)))
+		{
+			Its->SetScalarParameterValue(TEXT("Gone"), Gone);
+		}
+		if (Gone > 0.0f && !bCrumbled)
+		{
+			bCrumbled = true;
+			if (UNiagaraSystem* const Dust = FCataclysmReadyAssets::Get<UNiagaraSystem>(CataclysmWarGreatswordLooksFile::ClothGoes))
+			{
+				if (UNiagaraComponent* const Made = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Dust, GetActorLocation() + Ahead * (60.0 + 78.0), GetActorRotation()))
+				{
+					Made->SetVariableFloat(TEXT("Floor"), 0.0f);
+					Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+				}
+			}
+		}
 	}
 	else if (Doing == EDoes::TipsUp)
 	{
@@ -879,7 +898,7 @@ void ACataclysmGreatswordPiece::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Since += DeltaSeconds;
-	const float Ends = Doing == EDoes::DropsOpen ? ClothHangsSeconds + 1.0f : Doing == EDoes::SlapsDown ? ClothLiesSeconds + 0.3f : CrumblesAfterSeconds + FallsToTheKneeSeconds + 0.1f;
+	const float Ends = Doing == EDoes::DropsOpen ? ClothHangsSeconds + 1.0f : Doing == EDoes::SlapsDown ? ClothLiesSeconds + ClothSinksSeconds : CrumblesAfterSeconds + FallsToTheKneeSeconds + 0.1f;
 	if (Since >= Ends || (Doing == EDoes::DropsOpen && (bIsDown || !User.IsValid())))
 	{
 		Destroy();

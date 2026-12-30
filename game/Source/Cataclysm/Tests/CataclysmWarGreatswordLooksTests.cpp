@@ -22,6 +22,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmItem.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmWarLooksStage.h"
@@ -354,6 +356,54 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordFloorTest, "Cataclysm.WarGr
 			TestTrue(TEXT("**NOR DOES THE TORN FLOOR**"), Each.Key->GetComponentTransform().Equals(Each.Value, 0.01));
 		}
 	}
+	return true;
+}
+
+/** FLAT, PALE AND SHINING IT WAS TAKEN FOR GLASS in the films of 2026-12-30. Whether it looks like cloth is judged in pictures. */
+CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordSolidClothTest, "Cataclysm.WarGreatswordLooks.TheClothOnTheFloorIsSolidThrowsAShadowAndSinksRatherThanFades")
+{
+	using namespace CataclysmWarGreatswordLooksTest;
+	const FStage Scene(TEXT("Greatsword"));
+	if (!TestTrue(TEXT("set-up: a floor"), Scene.LaysAFloor()))
+	{
+		return false;
+	}
+	FCataclysmWarGreatswordLooks::Look().Play(*Scene.Player, FName(WarShout), EMoment::AllRound, War, AtTheUser(Scene, 500.0f));
+	const TWeakObjectPtr<ACataclysmGreatswordPiece> Piece = OnlyOne<ACataclysmGreatswordPiece>(Scene.World);
+	if (!TestTrue(TEXT("set-up: one cloth"), Piece.IsValid() && Piece->GetModels().Num() == 1))
+	{
+		return false;
+	}
+	const UStaticMeshComponent* const Cloth = Piece->GetModels()[0];
+	const UMaterialInstanceDynamic* const Its = Cast<UMaterialInstanceDynamic>(Cloth->GetMaterial(0));
+	if (!TestNotNull(TEXT("it wears a material that can be told when to sink"), Its))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**NOTHING IS SEEN THROUGH IT**"), static_cast<int32>(Its->GetBlendMode()), static_cast<int32>(BLEND_Opaque));
+	TestTrue(TEXT("**IT THROWS A SHADOW**"), Cloth->CastShadow);
+	TestTrue(TEXT("its folds are its material's"), Cloth->bEvaluateWorldPositionOffset);
+	const auto Gone = [Its]
+	{
+		float Now = -1.0f;
+		Its->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Gone")), Now);
+		return Now;
+	};
+	const auto Wait = [&Piece](float Seconds)
+	{
+		for (float Left = Seconds; Left > 0.0f && Piece.IsValid(); Left -= 0.05f)
+		{
+			Piece->Tick(0.05f);
+		}
+	};
+	Wait(1.0f);
+	TestEqual(TEXT("while it lies nothing of it is gone"), Gone(), 0.0f, 0.001f);
+	const FVector Lay = Cloth->GetComponentLocation();
+	Wait(ACataclysmGreatswordPiece::ClothLiesSeconds - 1.0f + 0.5f * ACataclysmGreatswordPiece::ClothSinksSeconds);
+	TestTrue(*FString::Printf(TEXT("**THEN IT SINKS, half of it in half the time** (%.2f)"), Gone()), Gone() > 0.3f && Gone() < 0.7f);
+	TestTrue(TEXT("and stays where it lay"), Cloth->GetComponentLocation().Equals(Lay, 0.1));
+	Wait(ACataclysmGreatswordPiece::ClothSinksSeconds);
+	TestFalse(TEXT("and it is away when it has sunk"), IsValid(Piece.Get()));
 	return true;
 }
 
