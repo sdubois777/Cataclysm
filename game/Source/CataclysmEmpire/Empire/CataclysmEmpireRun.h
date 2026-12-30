@@ -1174,13 +1174,21 @@ public:
 	bool bOpensWithTheTier = false;
 
 	/**
+	 * A PRACTICE FIGHT'S RUN OPENS WHAT THE CAMPAIGN'S RUN OPENS, whatever tier its boss has: a practice is fought with
+	 * the character as it stands in its campaign (ruled 2026-12-30). This is the campaign run's `OpenTier`, 1 to
+	 * `EverythingOpenTier`, which answers for its tier and its `bOpensWithTheTier` both; 0 in every other run, which
+	 * answers for itself. Set by `UCataclysmGameInstance::BeginAPracticeRun`. NOT SAVED: nothing of a practice fight is.
+	 */
+	int32 OpenTierOfTheCampaign = 0;
+
+	/**
 	 * THE ONE ANSWER TO "WHICH TIER IS OPEN", 1 to `EverythingOpenTier`: the tier of a run that opens with its tier, at
 	 * most 4, and 4 for a run that does not. The tree's circles, the gold of earlier runs and the city upgrade levels all
 	 * ask it, so they open together.
 	 */
 	static int32 OpenTierFor(int32 InDifficultyTier, bool bInOpensWithTheTier);
 
-	/** `OpenTierFor` of this run's tier and its `bOpensWithTheTier`. */
+	/** `OpenTierOfTheCampaign` in a practice fight's run; `OpenTierFor` of this run's tier and its `bOpensWithTheTier` in any other. */
 	int32 OpenTier() const;
 
 	/** `OpenTier` of the run given, or `OpenTierWithoutARun` for none. */

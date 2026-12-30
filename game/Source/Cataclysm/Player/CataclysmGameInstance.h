@@ -311,6 +311,10 @@ public:
 	 * CHARACTER'S OWN RUN FIRST (`UCataclysmKeptCampaign::Keep`). Its seed is the clock's, so each fight's dungeon rolls its
 	 * own modifiers. Standard lethality, whatever the character's is: a run's rung decides surges, city slots and what a
 	 * death costs in days, and a practice fight reaches none of them.
+	 *
+	 * IT OPENS WHAT THE RUN IT REPLACES OPENS, whatever `Tier` is: a practice is fought with the character as it stands
+	 * in its campaign, so the tree's circles that work there work here, and no others
+	 * (`UCataclysmEmpireRun::OpenTierOfTheCampaign`). Ruled 2026-12-30.
 	 */
 	UCataclysmEmpireRun* BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier);
 
@@ -326,11 +330,13 @@ private:
 	 *                          run after a loss hands over the lost run's, because it replays a tier the character has
 	 *                          not finished. Set before the tree's bonuses are read, so the cities are built at the
 	 *                          maxima of the tree that is open.
+	 * @param OpenTierOfTheCampaign `UCataclysmEmpireRun::OpenTierOfTheCampaign` of the run begun: 0 but for a practice
+	 *                          fight's run. Set before the tree's bonuses are read, as the other is.
 	 */
 	UCataclysmEmpireRun* BeginACharactersEmpireRunFacing(int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode,
 														 int32 LethalityRung, int32 DifficultyTier,
 														 const TArray<ECataclysmType>& Facing,
-														 bool bOpensWithTheTier = true);
+														 bool bOpensWithTheTier = true, int32 OpenTierOfTheCampaign = 0);
 
 public:
 

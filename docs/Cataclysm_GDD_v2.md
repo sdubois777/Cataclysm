@@ -5663,7 +5663,9 @@ the front end, the tree is read as in tier 1.
 **A run saved before 2026-12-30 keeps the whole tree open until it is won.**
 The character being played does not lose what it was built on in the middle of a
 tier. The run after the win opens with its tier, as every new run does; the run
-after a loss replays the same tier with what was open.
+after a loss replays the same tier with what was open. A practice fight opens
+what the character's campaign run opens, whatever tier the practised boss has:
+it is fought with the character as it stands in its campaign.
 
 **The strongest crafting nodes and Tax Collection stand further out since that
 day.** Tool Maintenance, Limited Knowledge, Architectural Synergy and Tax

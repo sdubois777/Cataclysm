@@ -62,8 +62,11 @@ def test_the_open_tier_is_the_runs_tier_at_most_four_and_four_for_a_run_that_doe
     rule = body(RUN_CPP, "int32 UCataclysmEmpireRun::OpenTierFor(")
     assert rule == ("{ return bInOpensWithTheTier ? FMath::Clamp(InDifficultyTier, 1, EverythingOpenTier) : "
                     "EverythingOpenTier; }"), f"the rule is no longer the one the owner agreed to: {rule}"
+    # A PRACTICE FIGHT'S RUN ANSWERS WHAT ITS CAMPAIGN'S RUN ANSWERED (ruled 2026-12-30); every other run, the rule.
     assert body(RUN_CPP, "int32 UCataclysmEmpireRun::OpenTier(") == (
-        "{ return OpenTierFor(DifficultyTier, bOpensWithTheTier); }")
+        "{ return OpenTierOfTheCampaign > 0 ? FMath::Min(OpenTierOfTheCampaign, EverythingOpenTier) : "
+        "OpenTierFor(DifficultyTier, bOpensWithTheTier); }")
+    assert "int32 OpenTierOfTheCampaign = 0;" in header, "a run built bare must answer for itself"
     assert body(RUN_CPP, "int32 UCataclysmEmpireRun::OpenTierOf(") == (
         "{ return Run != nullptr ? Run->OpenTier() : OpenTierWithoutARun; }")
 
@@ -114,8 +117,9 @@ def test_every_run_the_game_begins_opens_with_its_tier_before_the_tree_is_read()
         "built at the maxima of the whole tree")
 
     declaration = doors.flat(doors.code(INSTANCE_H))
-    assert re.search(r"BeginACharactersEmpireRunFacing\([^;]*bool bOpensWithTheTier = true\);", declaration), (
-        "a new run opens with its tier unless its caller says otherwise")
+    assert re.search(r"BeginACharactersEmpireRunFacing\([^;]*bool bOpensWithTheTier = true, "
+                     r"int32 OpenTierOfTheCampaign = 0\);", declaration), (
+        "a new run opens with its tier, and answers for itself, unless its caller says otherwise")
 
     win = body(INSTANCE_CPP, doors.WIN)
     call = win[win.index("BeginACharactersEmpireRunFacing("):]

@@ -14,6 +14,9 @@ the C++ for what the game does with it:
 4. A LOAD returns the points of nodes the table no longer has and does nothing else to a tree, so an allocation whose
    line the moves of that day broke loses nothing.
 5. ONE FREE RESPEC for every account and every Solo Self-Found character saved before that day; a new one has none.
+   It passes no day, and it writes the run all the same, whose cities the respecced tree has just scaled.
+6. THE TIER THAT IS OPEN, ASKED AT AN UNUSUAL MOMENT. A load makes the restored run the game's before the character
+   goes back, because the character's load reads the tree. A practice fight's run opens what the campaign's run opens.
 
 These read source text because no Unreal build runs in the Python suite. The behaviour is tested by the automation
 tests named at the end, which this file only checks are declared.
@@ -337,12 +340,90 @@ def test_the_free_respec_is_used_first_and_passes_no_day() -> None:
     assert respec.index(used) < respec.index(days) < respec.index(passed), (
         "the free respec is not used before the days are worked out, so a paid one could be charged first")
     assert respec.count("AdvanceDays(") == 1, "days pass in a second place, which a free respec could reach"
-    # AND IT SAVES THE RECORD THAT HOLDS THE COUNT, then returns before anything is told of days or written of the run.
-    free = ("if (Days <= 0) { NoteTheEmpireTreeChanged(WorldContext, Held); return true; }")
-    assert free in respec
-    for after in ("FCataclysmPlayLoopLog::AwayAccount(", "KeepCapitalDays(", "ECataclysmSaveTrigger::EmpireTreeRespecced"):
-        assert respec.index(free) < respec.index(after), f"a free respec reaches {after}, which is of days that passed"
+    # NOTHING IS TOLD OF DAYS THAT DID NOT PASS: the account of them and what the screen keeps are for a paid one.
+    told = respec[respec.index("if (Days > 0) { FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount("):]
+    told = told[:told.index("}") + 1]
+    assert "KeepCapitalDays(" in told, f"the days' account is not kept for the screen beside where it is said: {told}"
+    assert respec.count("FCataclysmPlayLoopLog::AwayAccount(") == 1 and respec.count("KeepCapitalDays(") == 1, (
+        "the days are told in a second place, which a free respec could reach")
+    assert "if (Days <= 0)" not in respec and respec.count("return true;") == 1, (
+        "a free respec leaves by a way of its own again, which is how it came to write no run")
     assert "OutDays = Days;" in respec
+
+
+def test_a_free_respec_writes_the_run_too() -> None:
+    """It passes no day, but the tree it hands over scales every city's defence and population (issue #2859)."""
+    respec = body(INSTANCE_CPP, "bool UCataclysmGameInstance::RespecEmpireTree(")
+    saved = ("NoteTheEmpireTreeChanged(WorldContext, Held); if (Run != nullptr) { UCataclysmSaveWriter::NoteTriggerIn("
+             "CataclysmGameInstanceEmpireTree::WorldOf(WorldContext), ECataclysmSaveTrigger::EmpireTreeRespecced); } "
+             "return true; }")
+    assert respec.endswith(saved), (
+        "every respec that is done, free or paid, must end by writing the record that holds the tree and then the run "
+        f"record when there is a run; RespecEmpireTree ends: ...{respec[-260:]}")
+    assert respec.count("ECataclysmSaveTrigger::EmpireTreeRespecced") == 1
+    handed = respec.index("RefreshEmpireTreeBonuses(WorldContext);")
+    assert handed < respec.index(saved), "the run is written before the respecced tree has scaled its cities"
+    # AND THAT TRIGGER ONLY WRITES: nothing outside the save's own files asks for it, so a free respec says and charges
+    # nothing by raising it.
+    readers = {name: count for name, count in named_outside_the_tests("ECataclysmSaveTrigger::EmpireTreeRespecced").items()
+               if not name.startswith("Cataclysm/Save/CataclysmSaveTriggers.")}
+    assert readers == {"Cataclysm/Player/CataclysmGameInstance.cpp": 1}, (
+        f"something besides the save's trigger table now reads the respec's trigger: {readers}. If it tells of days or "
+        "takes any, a free respec must not raise it")
+
+
+# --------------------------------------------------------------------------
+# 6. The tier that is open, asked at an unusual moment
+# --------------------------------------------------------------------------
+
+def test_a_load_makes_the_restored_run_the_games_before_the_character_goes_back() -> None:
+    """`CharacterInto` measures a Consumption mark of the old limits with Residue Protocols, a node of circle 4."""
+    apply = body(APPLY_CPP, "bool FCataclysmSaveApply::CharacterInto(")
+    assert "!Record.bMarkIsOfTheLimitsOf20261230" in apply and "UCataclysmWearing::CountedWornResidue(" in apply, (
+        "the character's load no longer measures a mark of the old limits, so this test's reason is gone")
+
+    load = body(LOAD_CPP, "FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(")
+    held = "UCataclysmEmpireRun* HeldBefore = Instance->EmpireRun.Get();"
+    given = "Instance->EmpireRun = RestoredEmpire;"
+    character = "if (!FCataclysmSaveApply::CharacterInto(*SavedCharacter, Character, Report.SkillsRefused, Why))"
+    back = "Instance->EmpireRun = HeldBefore; return Refused("
+    for needed in (held, given, character, back):
+        assert load.count(needed) == 1, f"CharacterAndRun holds {needed!r} {load.count(needed)} times, not once"
+    assert load.index(held) < load.index(given) < load.index(character) < load.index(back), (
+        "the restored run must be the game's before the character goes back, and the run held before must come back "
+        "when the character refuses")
+    assert load.index("FCataclysmSaveApply::RunInto(") < load.index(given), (
+        "the run is made the game's before it was restored, so one that refuses would be held")
+    # NOTHING ELSE BETWEEN THE REFUSAL AND THE CHARACTER: the pointer is put back in the refusal's own braces.
+    refusal = load[load.index(character):load.index(back) + len(back)]
+    assert refusal == f"{character} {{ {back}", f"something stands between the refusal and the run put back: {refusal}"
+
+
+def test_a_practice_fights_run_opens_what_the_campaigns_run_opens() -> None:
+    """Ruled 2026-12-30: a practice is fought with the character as it stands in its campaign."""
+    run_h = doors.flat(doors.code(SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.h"))
+    assert "int32 OpenTierOfTheCampaign = 0;" in run_h, "every other run must answer for itself: 0"
+    run_cpp = SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.cpp"
+    assert body(run_cpp, "int32 UCataclysmEmpireRun::OpenTier(") == (
+        "{ return OpenTierOfTheCampaign > 0 ? FMath::Min(OpenTierOfTheCampaign, EverythingOpenTier) : "
+        "OpenTierFor(DifficultyTier, bOpensWithTheTier); }")
+
+    practice = body(INSTANCE_CPP, "UCataclysmEmpireRun* UCataclysmGameInstance::BeginAPracticeRun(")
+    read = "const int32 OpenInTheCampaign = UCataclysmEmpireRun::OpenTierOf(EmpireRun.Get());"
+    assert practice.count(read) == 1, "a practice run no longer reads what the run it replaces has open"
+    assert practice.index(read) < practice.index("BeginACharactersEmpireRunFacing("), (
+        "what the campaign's run opens is read after the practice run has replaced it")
+    assert practice.rstrip(" }").endswith("{Cataclysm}, true, OpenInTheCampaign);"), (
+        f"the practice run is not handed what the campaign's run opens: {practice}")
+
+    begin = doors.flat(doors.game_instance_begin())
+    sets = "EmpireRun->OpenTierOfTheCampaign = OpenTierOfTheCampaign;"
+    assert begin.count(sets) == 1 and begin.index(sets) < begin.index("EmpireRun->SetTreeBonuses("), (
+        "the practice run must know what it opens BEFORE the tree's bonuses are read")
+    # NOBODY ELSE SETS IT, and nothing saves it: nothing of a practice fight is saved.
+    assert named_outside_the_tests("OpenTierOfTheCampaign") == {
+        "Cataclysm/Player/CataclysmGameInstance.cpp": 3, "Cataclysm/Player/CataclysmGameInstance.h": 1,
+        "CataclysmEmpire/Empire/CataclysmEmpireRun.cpp": 2, "CataclysmEmpire/Empire/CataclysmEmpireRun.h": 1}
 
 
 def test_the_button_says_respec_free() -> None:
@@ -378,6 +459,9 @@ def test_the_automation_tests_named_for_the_rules_exist() -> None:
             "Cataclysm.EmpireTreeCircles.PointsBehindALineTheMovesBrokeAreKeptAndStillWork",
             "Cataclysm.EmpireTreeCircles.AnAccountOrCharacterSavedBeforeTheCirclesHasOneFreeRespec",
             "Cataclysm.EmpireTreeCircles.TheFreeRespecCostsNoDaysAndIsUsedFirst",
+            "Cataclysm.EmpireTreeCircles.AFreeRespecWritesTheRunItsCitiesWereScaledIn",
+            "Cataclysm.EmpireTreeCircles.AMarkOfTheOldLimitsIsMeasuredWithTheTreeTheLoadedRunHasOpen",
+            "Cataclysm.EmpireTreeCircles.APracticeFightOpensWhatTheCampaignsRunOpens",
         )),
         (SCREEN_TESTS, (
             "Cataclysm.EmpireTreeScreen.ASleepingNodeIsDrawnDimAndSaysFromWhichTierItWorks",

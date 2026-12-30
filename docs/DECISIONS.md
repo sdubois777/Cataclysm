@@ -14,8 +14,10 @@ build it", and of the circles: "You know what, I completely forgot abut the circ
 level 15 in tier 2 the crafted affixes on the gear were worth 3.3 times as much; Tax Collection paid 333,507 gold in tier 2 and the dungeons 137,104.
 
 **The one rule, which gold and city upgrade levels share (their entry is the other part's).** A run has an OPEN TIER: its difficulty tier, at most 4.
-A run saved before this day keeps everything open, tier 4, until it is won; the run after the win opens with its tier, and so does every new run.
-Without a run, in the front end, the tree is read as in tier 1.
+A run saved before this day keeps everything open, tier 4, until it is won: the run after a loss replays the same tier and keeps what the lost
+run had open, and the run after the win opens with its tier, as every new run does. Without a run, in the front end, the tree is read as in tier 1.
+A practice fight opens what the campaign's run opens, whatever tier the practised boss has: a practice is fought with the character as it stands in
+its campaign (the coordinating session's ruling, 2026-12-30).
 
 **What is decided for the tree.**
 

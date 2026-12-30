@@ -69,7 +69,7 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRun(
 
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode, int32 LethalityRung,
-	int32 DifficultyTier, const TArray<ECataclysmType>& Facing, bool bOpensWithTheTier)
+	int32 DifficultyTier, const TArray<ECataclysmType>& Facing, bool bOpensWithTheTier, int32 OpenTierOfTheCampaign)
 {
 	EmpireRun = NewObject<UCataclysmEmpireRun>(this);
 
@@ -77,6 +77,7 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	// after a loss, which hands over the lost run's value. HERE, because every new run of the game comes through this
 	// function, and `Begin` is also how a saved run is rebuilt. See `UCataclysmEmpireRun::bOpensWithTheTier`.
 	EmpireRun->bOpensWithTheTier = bOpensWithTheTier;
+	EmpireRun->OpenTierOfTheCampaign = OpenTierOfTheCampaign; // A practice fight's run only; 0 otherwise.
 
 	// WHICH TIER THE GAME IS BEING PLAYED AT, WHEN NOBODY SAID.
 	// `ACataclysmGameMode::DifficultyTierIn` is the one place that answers that
@@ -165,8 +166,11 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginEmpireRunFacing(int32 Seed, co
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier)
 {
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
+	// WHAT THE CAMPAIGN'S RUN OPENS, READ BEFORE THIS RUN REPLACES IT: the practice is fought with the character as it
+	// stands in its campaign, whatever tier the practised boss has. No run held reads as tier 1, as everywhere.
+	const int32 OpenInTheCampaign = UCataclysmEmpireRun::OpenTierOf(EmpireRun.Get());
 	return BeginACharactersEmpireRunFacing(Seed, Seed, ECataclysmSurgeMode::Static, /*LethalityRung=*/0, Tier,
-										   {Cataclysm});
+										   {Cataclysm}, /*bOpensWithTheTier=*/true, OpenInTheCampaign);
 }
 
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlayerState& Winner,
@@ -1567,8 +1571,8 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 	// THE TREE GOES BEFORE THE DAYS PASS, so they pass without it. Issue #2741 slice 3a.
 	RefreshEmpireTreeBonuses(WorldContext);
 
-	// THE FREE ONE IS USED FIRST, AND THAT IS ALL IT COSTS: no day passes, so nothing resolves and the run record has
-	// nothing new to hold. The record that holds the tree holds the count too, and is saved with it.
+	// THE FREE ONE IS USED FIRST, AND THAT IS ALL IT COSTS: no day passes, so nothing resolves. The record that holds
+	// the tree holds the count too, and is saved with it.
 	if (bFree)
 	{
 		--*Held.FreeRespecs;
@@ -1606,26 +1610,27 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::TreeRespecLine(OutPointsReturned, *Held.Bank, Days, DayBefore,
 		DayAfter));
 
-	if (Days <= 0)
+	if (Days > 0)
 	{
-		// A FREE RESPEC PASSED NO DAY: nothing to tell of them, and the run record holds nothing new. Saved are the points
-		// and the free respecs left, in the record that holds the tree.
-		NoteTheEmpireTreeChanged(WorldContext, Held);
-		return true;
+		// AND WHAT THOSE DAYS DID, in the walk's words after the respec's own lead, said whatever they did; and kept for
+		// the tree's screen to show when they did something. Issue #2857. A FREE RESPEC PASSED NO DAY and tells of none.
+		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount(DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run,
+																	  TEXT("for the respec")));
+		KeepCapitalDays(WorldContext, DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run);
 	}
 
-	// AND WHAT THOSE DAYS DID, in the walk's words after the respec's own lead, said whatever they did; and kept for the
-	// tree's screen to show when they did something. Issue #2857.
-	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount(DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run,
-																  TEXT("for the respec")));
-	KeepCapitalDays(WorldContext, DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run);
-
-	// SAVED WHOLE: the points, in the record that holds the tree, and the run's days by a trigger that writes the run
-	// record whatever else wrote it earlier in this frame. `Clock` would have been skipped then; the coordinating
-	// session's ruling of 2026-11-18.
+	// SAVED WHOLE: the points and the free respecs left, in the record that holds the tree, and the run by a trigger that
+	// writes the run record whatever else wrote it earlier in this frame. `Clock` would have been skipped then; the
+	// coordinating session's ruling of 2026-11-18. THE RUN OF A FREE RESPEC TOO: it passed no day, but the tree handed
+	// over above scaled every city's defence and population, and a player who quit before the next run write would come
+	// back to cities that still held what the respecced nodes gave. That trigger writes the run record and does nothing
+	// else. No run, as a free respec may have none, and there is nothing of one to write.
 	NoteTheEmpireTreeChanged(WorldContext, Held);
-	UCataclysmSaveWriter::NoteTriggerIn(CataclysmGameInstanceEmpireTree::WorldOf(WorldContext),
-										ECataclysmSaveTrigger::EmpireTreeRespecced);
+	if (Run != nullptr)
+	{
+		UCataclysmSaveWriter::NoteTriggerIn(CataclysmGameInstanceEmpireTree::WorldOf(WorldContext),
+											ECataclysmSaveTrigger::EmpireTreeRespecced);
+	}
 	return true;
 }
 

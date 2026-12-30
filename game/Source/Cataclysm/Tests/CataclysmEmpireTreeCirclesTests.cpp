@@ -9,16 +9,24 @@
 #include "Data/CataclysmDataRows.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
+#include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveLoad.h"
+#include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "Save/CataclysmSaveTriggers.h"
+#include "Save/CataclysmSaveWriter.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -31,7 +39,9 @@
  *
  * WHAT IS HERE: the one filter (`UCataclysmEmpireTree::WakingAllocation`) and that the game instance's two readers of
  * an effect read through it; that buying is unchanged; that a line the owner's moves of that day broke loses nothing;
- * and the one free respec. The screen's words are in `CataclysmEmpireTreeScreenTests.cpp`.
+ * and the one free respec, which writes the run its cities were scaled in. THEN THE THREE PLACES THAT ASK WHICH TIER IS
+ * OPEN AT AN UNUSUAL MOMENT: a load, which reads the tree while the character goes back; and a practice fight, whose run
+ * opens what the campaign's run opens. The screen's words are in `CataclysmEmpireTreeScreenTests.cpp`.
  *
  * WRITTEN BEFORE A BUILD. THE TIERS ARE READ FROM THE TABLE ASSET, which is made from `game/Data/EmpireTreeNodes.csv`:
  * against an asset made before the column existed every node reads tier 1 and the first test here says so.
@@ -52,6 +62,7 @@ namespace CataclysmEmpireTreeCirclesTest
 	const FName Edicts(TEXT("capstone_0000000n"));				// "as you enter Tier 2"
 	const FName Vanguard(TEXT("capstone_0000000o"));			// "as you enter Tier 3"
 	const FName Zenith(TEXT("capstone_0000000p"));				// "as you enter Tier 4"; option 1 is Imperial Prowess
+	const FName ResidueProtocols(TEXT("basic_0000005h"));		// Artisan, circle 4, 10: 5% of Worn Residue a point not counted
 
 	/** A world with this project's game instance, a possessed Solo Self-Found player whose tree is its own, and a run. */
 	struct FCirclesScene
@@ -59,9 +70,10 @@ namespace CataclysmEmpireTreeCirclesTest
 		UWorld* World = nullptr;
 		UCataclysmGameInstance* Instance = nullptr;
 		ACataclysmPlayerState* State = nullptr;
+		ACataclysmPlayerCharacter* Character = nullptr;
 		UCataclysmEmpireRun* Run = nullptr;
 
-		bool IsUsable() const { return World && Instance && State && Run && Run->Clock; }
+		bool IsUsable() const { return World && Instance && State && Character && Run && Run->Clock; }
 
 		/** The run opens with its tier, as every run the game begins does, and is at this tier. */
 		void PlayAtTier(int32 Tier) const
@@ -95,6 +107,7 @@ namespace CataclysmEmpireTreeCirclesTest
 			// SOLO SELF-FOUND: its empire tree is its own, on its player state, so no account slot is read or written.
 			Partition.bSoloSelfFound = true;
 			Out.State->SetIdentity(TEXT("Circlewalker"), Partition);
+			Out.Character = Character;
 		}
 		else
 		{
@@ -599,6 +612,411 @@ bool FCataclysmEmpireTreeFreeRespecTest::RunTest(const FString&)
 							bPaid ? TEXT("done") : TEXT("refused"), ModeDays,
 							bFreeWithoutARun ? TEXT("done") : TEXT("refused"),
 							bPaidWithoutARun ? TEXT("done") : TEXT("refused"), *Runless));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The tier that is open, asked at an unusual moment: a respec's write, a load, a practice fight
+// ---------------------------------------------------------------------------
+
+namespace CataclysmEmpireTreeCirclesTest
+{
+	static constexpr int32 SaveUser = UCataclysmSaveWriter::UserIndex;
+
+	/** Waits for every write to a slot to finish. */
+	void WaitForTheSlot(const FString& SlotName)
+	{
+		const double GiveUpAt = FPlatformTime::Seconds() + 20.0;
+		while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
+		{
+			FPlatformProcess::Sleep(0.01f);
+		}
+	}
+
+	/** Deletes a slot once nothing is writing it: a test leaves no save behind. */
+	void DeleteTheSlot(const FString& SlotName)
+	{
+		WaitForTheSlot(SlotName);
+		if (UGameplayStatics::DoesSaveGameExist(SlotName, SaveUser))
+		{
+			UGameplayStatics::DeleteGameInSlot(SlotName, SaveUser);
+		}
+	}
+
+	/** The record in a slot, once every write to it has finished; null when there is none. */
+	template <typename TRecord>
+	TRecord* ReadTheSlot(const FString& SlotName)
+	{
+		WaitForTheSlot(SlotName);
+		ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::SlotIsEmpty;
+		FString Message;
+		return Cast<TRecord>(FCataclysmSaveStorage::ReadFromSlot(SlotName, SaveUser, TRecord::StaticClass(),
+																 GetTransientPackage(), Result, Message));
+	}
+
+	/** The scene's writer, writing this run and character on the sandbox's floor 1 as the game does at Play; or null. */
+	UCataclysmSaveWriter* BeginWriting(const FCirclesScene& Scene, const FGuid& RunId, const FGuid& CharacterId)
+	{
+		UCataclysmSaveWriter* Writer = UCataclysmSaveWriter::In(Scene.World);
+		if (Writer)
+		{
+			Writer->BeginRun(RunId, CharacterId, FName(TEXT("Sandbox")), 1);
+		}
+		return Writer;
+	}
+
+	/** Every city's defence, added up. */
+	float DefenceOf(const TArray<FCataclysmCity>& Cities)
+	{
+		float Sum = 0.0f;
+		for (const FCataclysmCity& City : Cities)
+		{
+			Sum += City.Defence;
+		}
+		return Sum;
+	}
+
+	/** Puts on a piece that carries this much residue. */
+	void WearResidue(ACataclysmPlayerCharacter& Character, const TCHAR* Base, float Residue)
+	{
+		FCataclysmItem Item;
+		Item.Base = FName(Base);
+		Item.Residue = Residue;
+		FCataclysmItem First;
+		FCataclysmItem Second;
+		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+		Character.GetEquipment()->Equip(Item, First, Second, Went);
+	}
+
+	/** What a load of a marked character did. */
+	struct FLoadedMark
+	{
+		bool bUsable = false;
+		ECataclysmLoadOutcome Outcome = ECataclysmLoadOutcome::Refused;
+		FString Why;
+		bool bMarked = false;
+		float Worn = 0.0f;
+		int32 OpenTier = 0;
+		/** Whether the game holds, after the load, the run it held before it. */
+		bool bHoldsTheRunOfBefore = false;
+	};
+
+	/**
+	 * A Solo Self-Found character wearing 4,250 of residue, past tier 1's 4,000, with Residue Protocols in full (half of
+	 * it not counted: 2,125) and the Consumption mark on, saved with its run at tier 1; then both records put as a disk
+	 * held them before 2026-12-30 -- the mark is of the old limits -- and loaded into another world.
+	 *
+	 * @param bRunOpensWithItsTier  what the run record says. False is a run of before the rule: everything open, the node
+	 *                              awake. True is a run at tier 1 that opens with it: the node, in circle 4, sleeps.
+	 * @param bCharacterRefuses     the character record is broken so `FCataclysmSaveApply::CharacterInto` refuses it, and
+	 *                              the loading world keeps a run of its own before the load. Otherwise it holds none.
+	 */
+	FLoadedMark LoadAMarkOfTheOldLimits(bool bRunOpensWithItsTier, bool bCharacterRefuses)
+	{
+		FLoadedMark Out;
+		const FGuid RunId = FGuid::NewGuid();
+		const FGuid CharacterId = FGuid::NewGuid();
+		const FGuid LoadingRunId = FGuid::NewGuid();
+		const FGuid LoadingCharacterId = FGuid::NewGuid();
+		const FString RunSlot = UCataclysmSavePartition::RunSlotName(RunId);
+		const FString CharacterSlot = UCataclysmSavePartition::CharacterSlotName(CharacterId);
+		FCirclesScene Saving = MakeScene();
+		FCirclesScene Loading = MakeScene();
+		ON_SCOPE_EXIT
+		{
+			for (const FString& Slot : {RunSlot, CharacterSlot, UCataclysmSavePartition::RunSlotName(LoadingRunId),
+										UCataclysmSavePartition::CharacterSlotName(LoadingCharacterId)})
+			{
+				DeleteTheSlot(Slot);
+			}
+			for (const FCirclesScene* Each : {&Saving, &Loading})
+			{
+				if (Each->World)
+				{
+					Each->World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+				}
+			}
+		};
+		if (!Saving.IsUsable() || !Loading.IsUsable())
+		{
+			return Out;
+		}
+		UCataclysmSaveWriter* Writer = BeginWriting(Saving, RunId, CharacterId);
+		if (!Writer || !BeginWriting(Loading, LoadingRunId, LoadingCharacterId))
+		{
+			return Out;
+		}
+
+		WearResidue(*Saving.Character, TEXT("Head_Helm"), 2150.0f);
+		WearResidue(*Saving.Character, TEXT("Boots_Sabatons"), 2100.0f);
+		FCataclysmPassiveAllocation Tree;
+		Tree.Add(ResidueProtocols, 10);
+		Saving.State->SetOwnEmpireTree(/*Banked*/ 0.0, Tree);
+		Saving.State->MarkByConsumption();
+		Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied); // Writes both records before it returns.
+
+		UCataclysmCharacterSave* SavedCharacter = ReadTheSlot<UCataclysmCharacterSave>(CharacterSlot);
+		UCataclysmRunSave* SavedRun = ReadTheSlot<UCataclysmRunSave>(RunSlot);
+		if (!SavedCharacter || !SavedRun || !SavedCharacter->bMarkedByConsumption || SavedRun->Cities.Num() == 0
+			|| SavedRun->DifficultyTier != 1)
+		{
+			return Out;
+		}
+		SavedCharacter->bMarkIsOfTheLimitsOf20261230 = false;
+		SavedRun->bOpensWithTheTier = bRunOpensWithItsTier;
+		if (bCharacterRefuses)
+		{
+			SavedCharacter->CarriedSlots.Reset(); // Not the inventory's count: the character refuses before it changes anything.
+		}
+		FString Error;
+		if (!FCataclysmSaveStorage::WriteToSlot(SavedCharacter, CharacterSlot, SaveUser, Error)
+			|| !FCataclysmSaveStorage::WriteToSlot(SavedRun, RunSlot, SaveUser, Error))
+		{
+			return Out;
+		}
+		Out.bUsable = true;
+
+		// NO RUN HELD BEFORE THE LOAD, as when the game has just been started; the scene's own, for the refusal.
+		if (!bCharacterRefuses)
+		{
+			Loading.Instance->EmpireRun = nullptr;
+		}
+		const FCataclysmLoadReport Report =
+			FCataclysmSaveLoad::CharacterAndRun(*Loading.World, *Loading.Character, CharacterId);
+		Out.Outcome = Report.Outcome;
+		Out.Why = Report.Why;
+		Out.bMarked = Loading.State->IsMarkedByConsumption();
+		Out.Worn = Loading.Character->GetEquipment()->WornResidue();
+		Out.OpenTier = UCataclysmGameInstance::OpenTierFor(Loading.World);
+		Out.bHoldsTheRunOfBefore = Loading.Instance->EmpireRun.Get() == Loading.Run;
+		return Out;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeFreeRespecWritesTheRunTest,
+	"Cataclysm.EmpireTreeCircles.AFreeRespecWritesTheRunItsCitiesWereScaledIn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A free respec passes no day, but the tree it hands over scales every city: with Foundation in full every city holds
+ * half again its defence, and the respec takes that back. The run record must hold the cities as the respec left them,
+ * or a player who quits before the next run write comes back to cities that still hold what the node gave. So the
+ * respec's own trigger is raised for a free one too, and it writes the run record whatever else wrote it in the frame.
+ * CONTROL: the run record written just before the respec holds the raised defence. Prints "FREE RESPEC WRITE".
+ */
+bool FCataclysmEmpireTreeFreeRespecWritesTheRunTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeCirclesTest;
+
+	const FGuid RunId = FGuid::NewGuid();
+	const FGuid CharacterId = FGuid::NewGuid();
+	const FString RunSlot = UCataclysmSavePartition::RunSlotName(RunId);
+	const FString CharacterSlot = UCataclysmSavePartition::CharacterSlotName(CharacterId);
+	FCirclesScene Scene = MakeScene();
+	ON_SCOPE_EXIT
+	{
+		DeleteTheSlot(RunSlot);
+		DeleteTheSlot(CharacterSlot);
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable() && Scene.Run->Map != nullptr))
+	{
+		return false;
+	}
+	UCataclysmSaveWriter* Writer = BeginWriting(Scene, RunId, CharacterId);
+	if (!TestNotNull(TEXT("set-up: the world saves a run"), Writer))
+	{
+		return false;
+	}
+
+	// FOUNDATION IN FULL, HANDED OVER IN PLAY: every city keeps its share of a maximum half again as high.
+	const float Bare = DefenceOf(Scene.Run->Map->Cities);
+	FCataclysmPassiveAllocation Spent;
+	Spent.Add(Foundation, 10);
+	Scene.State->SetOwnEmpireTree(/*Banked*/ 0.0, Spent);
+	UCataclysmGameInstance::RefreshEmpireTreeBonuses(Scene.World);
+	const float Raised = DefenceOf(Scene.Run->Map->Cities);
+	if (!TestTrue(TEXT("set-up: Foundation raised the cities' defence"), Bare > 0.0f && Raised > Bare * 1.2f))
+	{
+		return false;
+	}
+
+	// THE RUN AS THE DISK HOLDS IT BEFORE THE RESPEC.
+	Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied); // Writes both records before it returns.
+	const UCataclysmRunSave* Before = ReadTheSlot<UCataclysmRunSave>(RunSlot);
+	const float WrittenBefore = Before ? DefenceOf(Before->Cities) : -1.0f;
+	TestEqual(TEXT("CONTROL: the run record written before the respec holds the raised defence"), WrittenBefore, Raised, 0.5f);
+
+	Scene.State->SetOwnFreeEmpireTreeRespecs(1);
+	const int32 DayBefore = Scene.Run->Day();
+	int32 Returned = 0;
+	int32 Days = -1;
+	FString Reason;
+	const bool bDone = UCataclysmGameInstance::RespecEmpireTree(Scene.World, Returned, Days, Reason);
+	const float Left = DefenceOf(Scene.Run->Map->Cities);
+	TestTrue(TEXT("the free respec is done"), bDone);
+	TestEqual(TEXT("CONTROL: for no days"), Days, 0);
+	TestEqual(TEXT("CONTROL: and the run passed none"), Scene.Run->Day(), DayBefore);
+	TestEqual(TEXT("set-up: it took Foundation's defence out of every city"), Left, Bare, 0.5f);
+
+	TestEqual(TEXT("**the respec's own trigger is raised for a free one too, last**"),
+			  static_cast<int32>(Writer->LastTrigger()), static_cast<int32>(ECataclysmSaveTrigger::EmpireTreeRespecced));
+	const UCataclysmRunSave* After = ReadTheSlot<UCataclysmRunSave>(RunSlot);
+	const float WrittenAfter = After ? DefenceOf(After->Cities) : -1.0f;
+	TestEqual(TEXT("**and the run record on the disk holds the cities as the respec left them**"), WrittenAfter, Left, 0.5f);
+
+	AddInfo(FString::Printf(TEXT("FREE RESPEC WRITE: defence %.1f bare, %.1f with Foundation, %.1f after the respec; the "
+								 "disk held %.1f before it and %.1f after; last trigger %d"),
+							Bare, Raised, Left, WrittenBefore, WrittenAfter, static_cast<int32>(Writer->LastTrigger())));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCirclesLoadedMarkTest,
+	"Cataclysm.EmpireTreeCircles.AMarkOfTheOldLimitsIsMeasuredWithTheTreeTheLoadedRunHasOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A load takes a Consumption mark of the old limits off when the residue counted is under today's limit, once, and the
+ * next save says the check was done. What is counted leaves out Residue Protocols' share, and that node stands in circle
+ * 4: so the load must read the tree for the tier THE LOADED RUN has open. Until this, the character went back before its
+ * run was the game's; with no run held the open tier read 1, the node slept, 4,250 was counted against 4,000 and the mark
+ * stayed for good.
+ *
+ * A run of before the rule has everything open: the node is awake, 2,125 is counted, and the mark goes -- with no run
+ * held before the load. CONTROL: the same character with a run at tier 1 that opens with it keeps the mark, since the
+ * node sleeps there. AND A CHARACTER THAT REFUSES leaves the game holding the run it held before. Prints "LOADED MARK".
+ */
+bool FCataclysmEmpireTreeCirclesLoadedMarkTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeCirclesTest;
+	const float Limit = UCataclysmEquipmentComponent::ConsumptionThresholdFor(1);
+
+	const FLoadedMark Old = LoadAMarkOfTheOldLimits(/*bRunOpensWithItsTier=*/false, /*bCharacterRefuses=*/false);
+	if (!TestTrue(TEXT("set-up: a marked character and its run were saved"), Old.bUsable))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: the character and its run were loaded"), static_cast<int32>(Old.Outcome),
+			  static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestTrue(TEXT("set-up: it wears more residue than tier 1's limit, and less than twice it"),
+			 Old.Worn >= Limit && Old.Worn * 0.5f < Limit);
+	TestEqual(TEXT("set-up: its run, of before the rule, has everything open"), Old.OpenTier, 4);
+	TestFalse(TEXT("**the mark of the old limits is gone, though no run was held before the load**"), Old.bMarked);
+
+	const FLoadedMark Tiered = LoadAMarkOfTheOldLimits(/*bRunOpensWithItsTier=*/true, /*bCharacterRefuses=*/false);
+	TestTrue(TEXT("set-up: a second such character was loaded"),
+			 Tiered.bUsable && Tiered.Outcome == ECataclysmLoadOutcome::Loaded);
+	TestEqual(TEXT("CONTROL: its run opens with tier 1"), Tiered.OpenTier, 1);
+	TestTrue(TEXT("CONTROL: there Residue Protocols sleeps, and the mark stays"), Tiered.bMarked);
+
+	const FLoadedMark Refused = LoadAMarkOfTheOldLimits(/*bRunOpensWithItsTier=*/false, /*bCharacterRefuses=*/true);
+	TestTrue(TEXT("set-up: a third was saved, with a character record that cannot go back"), Refused.bUsable);
+	TestEqual(TEXT("set-up: and its load is refused"), static_cast<int32>(Refused.Outcome),
+			  static_cast<int32>(ECataclysmLoadOutcome::Refused));
+	TestTrue(TEXT("**a refused load leaves the game holding the run it held before**"), Refused.bHoldsTheRunOfBefore);
+
+	AddInfo(FString::Printf(TEXT("LOADED MARK: a run of before the rule, open tier %d, worn %.0f of %.0f: %s (%s); a run "
+								 "that opens with tier 1, open tier %d: %s; a refused load keeps the run held: %s (%s)"),
+							Old.OpenTier, Old.Worn, Limit, Old.bMarked ? TEXT("MARKED") : TEXT("unmarked"), *Old.Why,
+							Tiered.OpenTier, Tiered.bMarked ? TEXT("marked") : TEXT("UNMARKED"),
+							Refused.bHoldsTheRunOfBefore ? TEXT("yes") : TEXT("NO"), *Refused.Why));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCirclesPracticeTest,
+	"Cataclysm.EmpireTreeCircles.APracticeFightOpensWhatTheCampaignsRunOpens",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A practice is fought with the character as it stands in its campaign (ruled 2026-12-30): the practice run opens what
+ * the campaign's run opens, whatever tier the practised boss has. Imperial Roads, in circle 3, is the node read.
+ *
+ * A campaign at tier 1 that opens with it: a practice against a tier 4 boss is fought at tier 4 and has tier 1 open, so
+ * the node sleeps as it does in the campaign. A campaign at tier 3: a practice against a tier 1 boss has tier 3 open, and
+ * the node works. A campaign of before the rule: everything open. A practice begun from a practice keeps what the first
+ * had. No run held: tier 1, as everywhere. Prints "PRACTICE".
+ */
+bool FCataclysmEmpireTreeCirclesPracticeTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeCirclesTest;
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: the Cataclysm a practice faces is named.
+
+	FCirclesScene Scene = MakeScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+
+	FCataclysmPassiveAllocation Tree;
+	Tree.Add(ImperialRoads, 10);
+	Scene.State->SetOwnEmpireTree(/*Banked*/ 0.0, Tree);
+	const auto RoadDays = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).WalkDaysFewerOnFallenCities; };
+	const auto Campaign = [&](int32 Tier, bool bOpensWithItsTier)
+	{
+		Scene.Instance->EmpireRun = Scene.Run;
+		Scene.Run->DifficultyTier = Tier;
+		Scene.Run->bOpensWithTheTier = bOpensWithItsTier;
+	};
+
+	// A CAMPAIGN AT TIER 1, A BOSS OF TIER 4.
+	Campaign(1, /*bOpensWithItsTier=*/true);
+	TestEqual(TEXT("CONTROL: in the campaign at tier 1 Imperial Roads sleeps"), RoadDays(), 0.0f, 0.001f);
+	const UCataclysmEmpireRun* High = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 4);
+	if (!TestTrue(TEXT("set-up: the practice run began, another run"), High != nullptr && High != Scene.Run))
+	{
+		return false;
+	}
+	const int32 OpenAgainstAHighBoss = High->OpenTier();
+	const float RoadsAgainstAHighBoss = RoadDays();
+	TestEqual(TEXT("CONTROL: the practice is fought at the boss's tier, 4"), High->DifficultyTier, 4);
+	TestEqual(TEXT("**and has the campaign's tier 1 open**"), OpenAgainstAHighBoss, 1);
+	TestEqual(TEXT("which is what the world answers"), UCataclysmGameInstance::OpenTierFor(Scene.World), 1);
+	TestEqual(TEXT("**so Imperial Roads sleeps in it, as in the campaign**"), RoadsAgainstAHighBoss, 0.0f, 0.001f);
+
+	// A PRACTICE BEGUN FROM A PRACTICE keeps what the first had.
+	const UCataclysmEmpireRun* Again = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 3);
+	TestEqual(TEXT("a practice begun from a practice still has the campaign's tier 1 open"),
+			  Again != nullptr ? Again->OpenTier() : 0, 1);
+
+	// A CAMPAIGN AT TIER 3, A BOSS OF TIER 1.
+	Campaign(3, /*bOpensWithItsTier=*/true);
+	const UCataclysmEmpireRun* Low = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 1);
+	const int32 OpenAgainstALowBoss = Low != nullptr ? Low->OpenTier() : 0;
+	const float RoadsAgainstALowBoss = RoadDays();
+	TestEqual(TEXT("CONTROL: this practice is fought at tier 1"), Low != nullptr ? Low->DifficultyTier : 0, 1);
+	TestEqual(TEXT("**and has the campaign's tier 3 open**"), OpenAgainstALowBoss, 3);
+	TestEqual(TEXT("**so Imperial Roads works in it: 10 days**"), RoadsAgainstALowBoss, 10.0f, 0.001f);
+
+	// A CAMPAIGN OF BEFORE THE RULE has everything open, and so has its practice.
+	Campaign(1, /*bOpensWithItsTier=*/false);
+	const UCataclysmEmpireRun* OfBefore = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 1);
+	TestEqual(TEXT("a practice in a campaign of before the rule has everything open"),
+			  OfBefore != nullptr ? OfBefore->OpenTier() : 0, 4);
+
+	// NO RUN HELD: tier 1, as everywhere.
+	Scene.Instance->EmpireRun = nullptr;
+	const UCataclysmEmpireRun* Alone = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 4);
+	TestEqual(TEXT("with no run held a practice has tier 1 open"), Alone != nullptr ? Alone->OpenTier() : 0, 1);
+
+	// AND NO OTHER RUN IS TOUCHED: one the game begins answers for itself.
+	Scene.Instance->EmpireRun = nullptr;
+	const UCataclysmEmpireRun* Ordinary =
+		Scene.Instance->BeginEmpireRun(/*Seed*/ 1230, ECataclysmSurgeMode::Static, /*LethalityRung*/ 0, /*DifficultyTier*/ 2);
+	TestEqual(TEXT("CONTROL: an ordinary run at tier 2 has tier 2 open"), Ordinary != nullptr ? Ordinary->OpenTier() : 0, 2);
+
+	AddInfo(FString::Printf(TEXT("PRACTICE: campaign tier 1, boss tier 4: open %d, %.0f road day(s); campaign tier 3, boss "
+								 "tier 1: open %d, %.0f road day(s)"),
+							OpenAgainstAHighBoss, RoadsAgainstAHighBoss, OpenAgainstALowBoss, RoadsAgainstALowBoss));
 	return true;
 }
 

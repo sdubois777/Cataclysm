@@ -88,7 +88,8 @@ int32 UCataclysmEmpireRun::OpenTierFor(int32 InDifficultyTier, bool bInOpensWith
 
 int32 UCataclysmEmpireRun::OpenTier() const
 {
-	return OpenTierFor(DifficultyTier, bOpensWithTheTier);
+	return OpenTierOfTheCampaign > 0 ? FMath::Min(OpenTierOfTheCampaign, EverythingOpenTier)
+									 : OpenTierFor(DifficultyTier, bOpensWithTheTier);
 }
 
 int32 UCataclysmEmpireRun::OpenTierOf(const UCataclysmEmpireRun* Run)
