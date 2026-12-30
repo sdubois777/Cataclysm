@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmVoidForm.h"
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -197,6 +198,10 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		{
 			Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;
 		}
+		if (Ask.Form == ECataclysmVoidForm::Lens && (Ask.bDark || Ask.bRunsIn))
+		{
+			Piece.Bend = Ask.bRunsIn ? 3.0f : 2.0f;
+		}
 		if (Ask.Form == ECataclysmVoidForm::Sack)
 		{
 			Piece.Bend = static_cast<float>(Ask.SackHalf);
@@ -208,6 +213,11 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		Piece.SeeThrough = Ask.SeeThrough;
 	}
 	ACataclysmModelLook* Made = ACataclysmModelLook::Show(User, Pieces, Holds);
+	if (Made)
+	{
+		// WHAT IS SEE-THROUGH, a lens or a fold of the floor, is drawn before every enemy's warning and so lies under it. Solid forms do not ask.
+		Made->SortAt(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+	}
 	FLinearColor Primary;
 	FLinearColor Secondary;
 	if (Made && UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), Primary, Secondary))

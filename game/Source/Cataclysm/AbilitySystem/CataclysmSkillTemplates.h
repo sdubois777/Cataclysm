@@ -3252,6 +3252,8 @@ private:
 
 	/** Shows the user's body and the place while a shot is made ready (`ECataclysmVisualMoment::Readies`), until `Seconds` from now. */
 	void ShowItIsMadeReady(float Seconds);
+	/** How long this use's shot was shown being made ready, nought for not at all: its landing then does not show the beginning of its look again. */
+	float ShownReadySeconds = 0.0f;
 
 	/** BEFORE A BLOW AT A DISTANCE THAT ITS USER WAITS FOR, the body comes down: its `End` movement strikes so long after it begins. */
 	static constexpr float ComesDownInSeconds = 0.15f;

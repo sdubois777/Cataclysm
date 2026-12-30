@@ -250,30 +250,43 @@ namespace CataclysmVoidFilm
 		To.AddSizes(TEXT("snatch"), 2.6f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 230.0);
 	}
 
-	/** THE STAFF: each skill standing, and each again while the user runs a curve. */
+	/** THE STAFF: each skill standing, and each again while the user runs a curve. THE CAMERA LOOKS BETWEEN THE USER AND WHAT IT STRIKES, so that no enemy stands at the edge of the picture. */
 	void Staff(FScenes& To)
 	{
+		const auto LooksBeside = [&To](double Ahead) { To.All.Last().CameraBeside = FAt(0.0, Ahead); };
 		To.Add(TEXT("basic"), 3.4f, FAt(0.0, -400.0), FAt(0.0, 100.0), {Dark(0.0, 150.0, -90.0f)},
 			   {FAct{0.2f, ESlot::BasicAttack}, FAct{1.1f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}});
+		LooksBeside(280.0);
 		To.Add(TEXT("gravity_well"), 8.4f, FAt(0.0, -550.0), FAt(0.0, 100.0),
 			   {FStand{FAt(-330.0, 120.0), 0.0f}, Dark(300.0, 260.0, 180.0f), FStand{FAt(40.0, 460.0), -90.0f}, Dark(150.0, -190.0, 90.0f)},
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}});
+		LooksBeside(420.0);
 		To.Add(TEXT("crush"), 3.8f, FAt(0.0, -550.0), FAt(0.0, 100.0),
 			   {FStand{FAt(-120.0, 80.0), 0.0f}, Dark(110.0, 160.0, 180.0f), FStand{FAt(10.0, 260.0), -90.0f}, Dark(420.0, 140.0, 180.0f)},
 			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 120.0)}});
+		LooksBeside(400.0);
 		To.Add(TEXT("no_way_out"), 4.2f, FAt(0.0, -550.0), FAt(0.0, 100.0),
 			   {FStand{FAt(-520.0, 180.0), 0.0f}, Dark(480.0, 60.0, 180.0f), FStand{FAt(160.0, 640.0), -90.0f}, Dark(-200.0, -160.0, 45.0f), FStand{FAt(620.0, 420.0), 180.0f},
 				Dark(-420.0, 560.0, -45.0f)},
 			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 120.0)}});
+		LooksBeside(400.0);
 		To.Add(TEXT("fold_space"), 3.4f, FAt(0.0, -550.0), FAt(0.0, 100.0),
 			   {FStand{FAt(240.0, -480.0), 180.0f}, Dark(-330.0, -400.0, 0.0f), FStand{FAt(330.0, 420.0), 180.0f}, Dark(-260.0, 620.0, -45.0f)},
 			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 450.0)}});
+		// THE LAST METRES BEFORE THE USER, where the floor stands in creases.
+		LooksBeside(-200.0);
 		// SHARD RAIN: at one, then at a crowd, which it chooses from by itself, with the key pressed again as soon as it may be.
 		To.Add(TEXT("shard_rain"), 6.0f, FAt(0.0, -450.0), FAt(0.0, 100.0), {Dark(0.0, 250.0, -90.0f)}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}});
+		LooksBeside(380.0);
+		// FROM NEAR, at the one that is struck: the glass in it, the splinters and the flash.
+		To.Add(TEXT("shard_rain_near"), 6.0f, FAt(0.0, -250.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 250.0), -90.0f}}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}});
+		LooksBeside(500.0);
+		To.All.Last().CameraCm = 500.0f;
 		To.Add(TEXT("shard_rain_crowd"), 7.6f, FAt(0.0, -200.0), FAt(0.0, 200.0),
 			   {FStand{FAt(-120.0, 220.0), -90.0f}, Dark(40.0, 260.0, -90.0f), FStand{FAt(190.0, 200.0), -90.0f}, Dark(-260.0, 330.0, -60.0f), FStand{FAt(320.0, 330.0), -120.0f},
 				Dark(-40.0, 420.0, -90.0f), FStand{FAt(130.0, 480.0), -90.0f}, Dark(-420.0, 160.0, -20.0f)},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}, FAct{2.9f, ESlot::Special, FAt(0.0, 250.0)}, FAct{5.1f, ESlot::Special, FAt(0.0, 250.0)}});
+		LooksBeside(300.0);
 
 		// RUNNING IN A CURVE round what it strikes.
 		To.AddRun(TEXT("runs_basic"), 3.6f, ESlot::BasicAttack, 0.9f);

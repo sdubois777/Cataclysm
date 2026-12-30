@@ -1679,12 +1679,15 @@ bool FCataclysmHurtingGroundIsTheFloorItself::RunTest(const FString& Parameters)
 		EKind Says;
 		EKind Becomes;
 		bool bStands;
+		float Damage = 5.0f;
 	};
 	const FCase Cases[] = {{TEXT("Void"), false, EKind::OfItsType, EKind::Slime, false}, {TEXT("Void"), false, EKind::Rift, EKind::Rift, true},
 						   {TEXT("Void"), false, EKind::Well, EKind::Well, false},		 {TEXT("Void"), false, EKind::Flesh, EKind::Flesh, true},
 						   {TEXT("Death"), false, EKind::OfItsType, EKind::Frost, false}, {TEXT("Death"), false, EKind::Grave, EKind::Grave, false},
 						   {TEXT("Void"), true, EKind::OfItsType, EKind::Threads, false}, {TEXT("Death"), true, EKind::OfItsType, EKind::Frost, false},
-						   {TEXT("War"), true, EKind::OfItsType, EKind::Iron, true}};
+						   {TEXT("War"), true, EKind::OfItsType, EKind::Iron, true},
+						   // GROUND THAT DEALS NO DAMAGE and only draws in: Gravity Well, whose floor stayed plain stone (2026-12-30).
+						   {TEXT("Void"), true, EKind::Well, EKind::Well, false, 0.0f}};
 	const FVector Where(120.0, -70.0, 0.0);
 	for (const FCase& Case : Cases)
 	{
@@ -1693,7 +1696,7 @@ bool FCataclysmHurtingGroundIsTheFloorItself::RunTest(const FString& Parameters)
 		const float Radius = bWedge ? 1800.0f : 300.0f;
 		AActor* const Source = Case.bPlayers ? static_cast<AActor*>(Player) : Monster;
 		ACataclysmGroundZone* const Zone = bWedge ? ACataclysmGroundZone::SpawnWedge(Source, Where, FVector(0.6, 0.8, 0.0), Radius, 36.0f, 5.0f, 10.0f)
-												  : ACataclysmGroundZone::Spawn(Source, Where, Radius, 5.0f, 10.0f, Case.Type);
+												  : ACataclysmGroundZone::Spawn(Source, Where, Radius, 5.0f, Case.Damage > 0.0f ? 10.0f : 0.0f, Case.Type);
 		if (!TestNotNull(*(What + TEXT(": the ground")), Zone))
 		{
 			return false;

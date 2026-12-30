@@ -1,9 +1,11 @@
 {"type": "Void", "file": "void_staff", "at_most": 34, "parts": [
     {"weapon": "Staff", "take": "basic", "says": "Staff: basic attack", "mode": "after", "from": 0.1, "to": 2.8},
     {"weapon": "Staff", "take": "shard_rain", "says": "Shard Rain", "mode": "after", "from": 0.2, "to": 5.6},
-    {"weapon": "Staff", "take": "shard_rain_crowd", "says": "Shard Rain, a crowd", "mode": "after", "from": 0.2, "to": 7.2},
-    {"weapon": "Staff", "take": "gravity_well", "says": "Gravity Well", "mode": "after", "from": 0.2, "to": 7.4},
+    {"weapon": "Staff", "take": "shard_rain_near", "says": "Shard Rain, from near", "mode": "after", "from": 0.2, "to": 3.6},
+    {"weapon": "Staff", "take": "shard_rain_crowd", "says": "Shard Rain, a crowd", "mode": "after", "from": 0.2, "to": 5.6},
+    {"weapon": "Staff", "take": "gravity_well", "says": "Gravity Well", "mode": "after", "from": 0.2, "to": 6.4},
     {"weapon": "Staff", "take": "crush", "says": "Crush", "mode": "after", "from": 0.2, "to": 2.8},
     {"weapon": "Staff", "take": "no_way_out", "says": "No Way Out", "mode": "after", "from": 0.2, "to": 3.2},
-    {"weapon": "Staff", "take": "fold_space", "says": "Fold Space", "mode": "after", "from": 0.2, "to": 2.4}
+    {"weapon": "Staff", "take": "fold_space", "says": "Fold Space", "mode": "after", "from": 0.2, "to": 2.0},
+    {"weapon": "Staff", "take": "fold_space", "says": "Fold Space, from near and slowly", "mode": "close", "from": 0.25, "to": 0.75}
 ]}

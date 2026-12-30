@@ -62,7 +62,8 @@ def test_the_skins_name_nothing_twice():
 
 
 def test_the_game_and_the_material_mean_the_same_by_the_third_number():
-    assert "Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;" in PLACED and "bool Shuts = Shape.z > 0.5;" in texts.WIDE
+    assert "Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;" in PLACED and "bool Shuts = Shape.z > 0.5," in texts.WIDE
+    assert "Piece.Bend = Ask.bRunsIn ? 3.0f : 2.0f;" in PLACED and "Dark = Shape.z > 1.5" in texts.WIDE and "Told = float4(Shape.z," in texts.LENS
     assert "Piece.Bend = static_cast<float>(Ask.SackHalf);" in PLACED
     assert "Half = Shape.z < 0.5 ? 0 : Shape.z < 1.5 ? 1 : 2" in texts.SACK
     # A STONE IS A CHIP FROM THE FIRST SMALL ONE ON.
@@ -90,13 +91,8 @@ def test_what_is_closed_turns_its_front_outward():
     for face in faces_of("SM_Void_Stones"):
         assert len({int(on[0]) for _, on, _ in face}) == 1
         stones.setdefault(int(face[0][1][0]), []).append(face)
-    strands = range(shapes.STONES + shapes.CHIPS, shapes.STONES + shapes.CHIPS + shapes.STRANDS)
-    assert set(stones) == set(range(strands.stop))
-    assert all(outward(faces) for which, faces in stones.items() if which not in strands)
-    for which in strands:
-        for face in stones[which]:
-            middle = [sum(at[i] for at, _, _ in face) / 3 for i in range(3)]
-            assert void_form_shapes.normal(face)[1] * middle[1] + void_form_shapes.normal(face)[2] * middle[2] > 0
+    assert set(stones) == set(range(shapes.STONES + shapes.CHIPS))
+    assert all(outward(faces) for faces in stones.values())
 
 
 def test_the_wall_and_the_floor_turn_their_front_out_and_up():
@@ -107,22 +103,49 @@ def test_the_wall_and_the_floor_turn_their_front_out_and_up():
 
 
 def test_no_way_out_hides_nobody_until_it_shuts():
-    """The coordinating session's answer of 2026-12-30: no higher than a hip, and only in the last two metres it closes over, for at most 0.6 seconds."""
+    """The coordinating session's answers of 2026-12-30: no higher than a hip, only in the last two metres it closes over, for at most 0.6 seconds, and of those it stands
+    shut for about 0.2."""
     asked = re.search(r"/\*high\*/ ([\d.]+)f", ROWS)
-    lasts = re.search(r"bBoth \? 2 : 1, bBoth \? [\d.]+f : ([\d.]+)f", ROWS)
+    lasts = float(re.search(r"bBoth \? 2 : 1, bBoth \? [\d.]+f : ([\d.]+)f", ROWS)[1])
+    takes = lasts * float(re.search(r"\(Half < 0\.5 \? 1 : ([\d.]+)\)", texts.SACK)[1])
+    begins, shut = map(float, re.search(r"Shut = smoothstep\(([\d.]+), ([\d.]+), Runs\)", texts.SACK).groups())
+    falls, over = map(float, re.search(r"Drops = Half < 0\.5 \? 0 : smoothstep\(0\.0, ([\d.]+), t - Takes \* ([\d.]+)\)", texts.SACK).groups())
     assert float(asked[1]) <= 95 and "Near = min(200," in texts.SACK
-    assert float(lasts[1]) * 0.86 * (1 - 0.62) <= 0.6 and "(Runs - 0.62) / 0.30" in texts.SACK
+    assert 0.15 <= takes * (over - shut) <= 0.25
+    assert takes * (over - begins) + falls <= 0.62
+    assert takes * over + falls <= lasts, "it lies on the floor before it is taken away"
 
 
-def test_the_strands_of_the_well_begin_where_it_ends():
-    first = shapes.STONES + shapes.CHIPS
-    assert f"if (k > {first - 0.5})" in texts.STONES and f"(k - {first} +" in texts.STONES and f"/ {shapes.STRANDS} * 6.28" in texts.STONES
-    assert "r = Shape.x - Long * u" in texts.STONES and "From = Shape.x * lerp(0.93, 1.0" in texts.STONES
-    assert f"Told.z > {first - 0.5} ? 1" in texts.STONES_SKIN
-    # TURNED AND NOT MIRRORED: a strand's own ahead is inward, so its own right has to be the other way round as well. Mirrored, only its inside would be drawn.
-    signs = re.search(r"To = float3\(ca \* r ([+-]) sa \* P\.y \* Thick, sa \* r ([+-]) ca \* P\.y", texts.STONES)
-    ahead, right = (-1.0, 0.0), {("+", "-"): (0.0, -1.0), ("-", "+"): (0.0, 1.0)}[signs.groups()]
-    assert ahead[0] * right[1] - ahead[1] * right[0] > 0
+def test_the_shut_sack_ends_in_one_point():
+    """A line bent by `k` in all and `L` long comes in by L (1 - cos k) / k: at least as far as its foot is from the middle."""
+    k = float(re.search(r"lerp\(0\.35 \+ 0\.75 \* In, ([\d.]+), Shut\)", texts.SACK)[1])
+    long = float(re.search(r"Reach \* ([\d.]+), Shut\) \* Up", texts.SACK)[1])
+    assert 1.0 <= long * (1 - math.cos(k)) / k <= 1.15
+    wide, fuller = 160, float(re.search(r"lerp\(1, ([\d.]+), Shut\)", texts.SACK)[1])
+    assert f"min({wide}, Edge * 0.5), Shut)" in texts.SACK
+    assert 200 <= wide * long * math.sin(k) / k * fuller <= 280, "over a man's head and not over two"
+    # AND ALSO OVER ONE who stands 90 cm from the middle: how high the line is where it is that far in.
+    turned = math.acos(1 - (wide - 90) * k / (wide * long))
+    assert wide * long / k * math.sin(turned) * fuller >= 180
+
+
+def test_nothing_violet_runs_along_the_sack():
+    """Its edge and its rim were violet, and the low wall of the first moment was one lilac band (2026-12-30)."""
+    violet = [line for line in texts.SACK_SKIN.splitlines() if "Violet" in line]
+    assert len(violet) == 1 and "Violet * Violet * Folds" in violet[0] and "Folds = pow(1 - Deep," in texts.SACK_SKIN
+    assert "Rim" not in texts.SACK_SKIN and "Glow *" not in texts.SACK_SKIN
+
+
+def test_the_well_has_no_strands():
+    assert "47.5" not in texts.STONES + texts.STONES_SKIN and not hasattr(shapes, "STRANDS")
+
+
+def test_crush_hangs_as_long_as_the_game_says_and_has_no_grain():
+    hangs = float(re.search(r"HangsSeconds = ([\d.]+)f", (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8"))[1])
+    assert f"const float Hangs = {hangs:g};" in texts.WIDE and 0.15 <= hangs <= 0.25
+    assert "InterleavedGradientNoise" not in texts.LENS_LIGHT + texts.LENS_BENDS
+    middle = float(re.search(r"lerp\(([\d.]+) \+", texts.LENS_LIGHT)[1])
+    assert 0.55 <= middle <= 0.65
 
 
 def test_the_floor_is_creased_only_where_it_has_corners():
@@ -131,6 +154,10 @@ def test_the_floor_is_creased_only_where_it_has_corners():
     assert f"UV.x * {shapes.FOLDS}," in texts.FOLD and f"Shape.x / {2 * shapes.FOLDS}," in texts.FOLD
     # NO FOLD IS HIGHER THAN A KNEE.
     assert float(re.search(r"\* Shape\.x / 10, (\d+)\)", texts.FOLD)[1]) <= 50
+    # THE PLAYER IS THERE AT ONCE, so it stands at once, and lies flat again 0.35 to 0.45 seconds after it began to sink.
+    first, later = map(float, re.search(r"Sinks = ([\d.]+) \+ ([\d.]+) \* UV\.x", texts.FOLD).groups())
+    sinks = float(re.search(r"Sinks \+ ([\d.]+), t", texts.FOLD)[1])
+    assert "smoothstep(0.0, 0.05, t)" in texts.FOLD and 0.35 <= later + sinks <= 0.45 and first + later + sinks < float(re.search(r"EForm::Fold, .*?, 0\.0f, 190\.0f, ([\d.]+)f", ROWS)[1])
     # NEVER STEEPER THAN HALF A RIGHT ANGLE: the camera looks down by 60 degrees and must see both slopes.
     assert float(re.search(r"min\(([\d.]+) \* Shape\.x", texts.FOLD)[1]) <= 1
 
@@ -160,3 +187,10 @@ def test_a_look_that_needs_a_wind_up_has_one():
     """Crush's ball shrinks and No Way Out's walls rise only until the blow falls. A clip without a strike would show neither."""
     clips = own_movements.every_clip()
     assert clips["PM_Own_Staff_Press"]["strike"] >= 0.6 and clips["PM_Own_Staff_Clap"]["strike"] >= 0.5
+
+
+def test_every_model_has_a_place_for_its_material():
+    """Without one the engine leaves a see-through model out of the picture and says nothing: the fold and the lens were in none (2026-12-30)."""
+    model = FORMS[FORMS.index("def model("):FORMS.index("def test_floor(")]
+    assert "slot = made.add_material(look)" in model and "set_polygon_group_material_slot_name(group, slot)" in model and "made.set_material(" not in model
+    assert "made.static_materials] != [look]" in model

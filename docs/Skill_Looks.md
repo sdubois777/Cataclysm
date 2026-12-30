@@ -1452,12 +1452,15 @@ It bends the place itself.
 What is only the Staff's (`tools/generate_void_staff.py`, `tools/generate_shard_rain.py`; numbers in `docs/DECISIONS.md`, 2026-12-30):
 
 - **The ring of bent light is an arc of pale violet light** that goes round the ball, bright on one side and nearly gone on the other; what is seen through it
-  is shifted a little. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right on every floor.
-- **Crush's ball is as wide as the blow** and is a fist in the moment the blow falls. **No Way Out's walls** rise at the blow's edge until it falls, no
-  higher than a hip. Then they run inward as low folds and stand up only in the last 2 meters, where they shut, so they hide nobody before that. From a trap or a gadget, which winds up for nothing, both are seen whole as the blow falls.
-- **Gravity Well's slime is the floor itself**, the same that a well of the Void's dungeons lies in. Strands of slime, stones and dust begin at its edge: they show
-  how large it is, and no ring is drawn. The arms at the ankles stay as long as the slow.
-- **Shard Rain's glass stays stuck as long as the enemy has the Void Splinter**, at most three pieces in one enemy and 48 in all. The oldest falls out first. In an enemy
+  is shifted a little. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right on every floor. Only the last 5 to 6 meters before
+  you are creased, because you look there; dust and small stones run along them. No violet ring at either place.
+- **Crush's ball is smoked glass as wide as the blow**, with a thin, uneven violet edge, and is a black fist in the moment the blow falls. The fist hangs over the middle for
+  a fifth of a second while light runs into it, then dust is pressed out along the floor. **No Way Out's walls** rise at the blow's edge until it falls, no
+  higher than a hip. Then they run inward as low folds and stand up only in the last 2 meters, where they shut into one black sack for a fifth of a second, so they hide nobody before that. Their skin is black; violet lies only deep in its folds. From a trap or a gadget, which winds up for nothing, both are seen whole as the blow falls.
+- **Gravity Well's slime is the floor itself**, the same that a well of the Void's dungeons lies in. It shows how large the well is; stones and dust
+  begin at its edge, and no ring is drawn. The arms at the ankles stay as long as the slow.
+- **Shard Rain's glass is black with a pale violet light only along its broken edges**, 72 cm long, in three shapes. Three to six pieces wait behind the shoulder in an uneven fan.
+  Each flies with a short tail of splinters, and where it goes in there are a flash of a tenth of a second and six to eight splinters. It stays stuck as long as the enemy has the Void Splinter**, at most three pieces in one enemy and 48 in all. The oldest falls out first. In an enemy
   that dies they go down with the body and are gone after half a second.
 
 ### Whip

@@ -7233,10 +7233,12 @@ void UCataclysmProjectileSkill::ShowItIsMadeReady(float Seconds)
 	// NOTHING IS MADE READY IN NO TIME (a cast made twice, whose second blow has no wait): what is seen here stays until the blow, and there is
 	// none to take it away.
 	const AActor* const Self = Avatar();
+	ShownReadySeconds = 0.0f;
 	if (!Self || Seconds <= 0.0f || !DrawsItsOwnEffects() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Readies))
 	{
 		return;
 	}
+	ShownReadySeconds = Seconds;
 	FCataclysmVisualPlace Place;
 	Place.At = Params.SpeedCmPerSecond > 0.0f ? CastOrigin() : MarkedPoint;
 	Place.Toward = Params.SpeedCmPerSecond > 0.0f ? MarkedPoint : MarkedPoint + (MarkedPoint - CastOrigin()).GetSafeNormal2D() * 100.0;
@@ -9538,7 +9540,7 @@ void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVe
 	// ITS OWN LOOK IN PLACE OF THE BURST every skill draws.
 	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward, /*Body=*/nullptr, /*bByItself=*/false, ShownReadySeconds);
 		return;
 	}
 	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),

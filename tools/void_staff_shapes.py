@@ -15,8 +15,6 @@ BALL_SIDES, BALL_ROWS = 40, 24
 #: Larger stones first, then chips, which are seen as dust. A chip has fewer corners.
 STONES, CHIPS = 18, 30
 SACK_ROUND, SACK_UP = 144, 30
-#: Strands of slime that run to the well's hole, numbered on after the stones; how many pieces each has along it, and corners round it.
-STRANDS, STRAND_LONG, STRAND_ROUND = 13, 24, 6
 #: How many times the floor folds up. Each fold has as many quads as `FOLD_STEPS` on each of its two slopes, so that its edges lie on corners.
 FOLDS, FOLD_STEPS, FOLD_ACROSS = 5, 4, 12
 
@@ -37,15 +35,7 @@ def stones():
             # BROKEN AND NOT ROUND: each corner is in or out by its own place, the same for corners that lie on one another.
             lot = math.sin(at[0] * 12.9 + at[1] * 7.7 + at[2] * 3.1 + which * 4.2)
             points[index] = (tuple(one * (1 + 0.24 * lot) for one in at), on)
-    faces = [tuple((*points[i], i) for _, _, i in face) for face in faces]
-    for which in range(STONES + CHIPS, STONES + CHIPS + STRANDS):
-        strand = []
-        for side in range(STRAND_ROUND + 1):
-            turn = -side / STRAND_ROUND * math.tau
-            for along in range(STRAND_LONG + 1):
-                strand.append(((100.0 * along / STRAND_LONG, math.cos(turn), math.sin(turn)), (which + 0.96 * along / STRAND_LONG, side / STRAND_ROUND)))
-        faces += _grid(strand, STRAND_ROUND, STRAND_LONG, 0)
-    return faces
+    return [tuple((*points[i], i) for _, _, i in face) for face in faces]
 
 
 def sack():

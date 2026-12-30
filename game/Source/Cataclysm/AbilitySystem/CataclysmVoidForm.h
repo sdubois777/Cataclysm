@@ -97,6 +97,12 @@ struct FCataclysmVoidFormAsk
 	/** FOR A BALL AND ITS LENS: it shrinks from `SizeCm` to `LengthCm` in its time, or falls into itself where that is nought. Else it flies as large as it is. */
 	bool bShrinks = false;
 
+	/** FOR A LENS: it is a dark ball itself, half clear, that shrinks to a black fist of `LengthCm` and hangs there for the last `HangsSeconds` of its time. */
+	bool bDark = false;
+	static constexpr float HangsSeconds = 0.2f;
+	/** FOR A LENS: it is the light that runs into that fist from all sides while it hangs, and nothing else. */
+	bool bRunsIn = false;
+
 	/** WHICH HALF OF A SACK THIS IS: 0 it rises, 1 it closes, 2 both. The blow falls between the two. */
 	int32 SackHalf = 0;
 

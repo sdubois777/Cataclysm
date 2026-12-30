@@ -182,7 +182,8 @@ if (UV.y < 1.5)
     float Fat = Shape.y * 0.055 * (0.3 + 0.7 * Open) * (1 + 0.5 * sin(Turn * 9 + Seed * 20) * sin(Turn * 14 + Now * 0.8)) * saturate(Open * 8);
     Bent = normalize(float3(c * cos(b), -s * cos(b), 1.4 * sin(b)));
     To = float3(c, -s, 0) * (R * Jag + Fat * (cos(b) + 0.35)) + float3(0, 0, 0.6 + min(0.35 * Fat, 1.9) * sin(b));
-    On = float2(UV.y, UV.x * max(round(Shape.y / 14), 3));
+    // NO MORE THAN FIVE FOLDS ROUND IT, however large it is: as many as fit lay like the teeth of a zip round Gravity Well (2026-12-30).
+    On = float2(UV.y, UV.x * clamp(round(Shape.y / 14), 3, 5));
 }
 else
 {
@@ -449,6 +450,13 @@ if (Told.z > 0.5)
     Skin = float3(0, 0, 1);
     Rough = 1;
     Spec = 0;
+}
+else
+{
+    // A LARGE ONE'S EDGE is dull, with a wet light here and there and none at equal steps.
+    float Large = smoothstep(60, 120, Told.w), Lit = smoothstep(0.55, 0.80, HIGH(On * float2(0.2, 0.61)) / 1.5);
+    Glow *= lerp(1, 0.10 + 0.55 * Lit, Large);
+    Rough = lerp(Rough, 0.6, Large);
 }
 return Skins;
 """
@@ -783,8 +791,12 @@ def coat(noise) -> None:
 def model(name: str, faces, look, reaches: float = 600.0) -> None:
     replace(f"{MESHES}/{name}")
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
+    # A SLOT WITH THE MATERIAL IN IT. Without one the engine asks no material how the model is drawn, and leaves it out where it draws what is see-through:
+    # Fold Space's floor and the lens were in no picture for that (2026-12-30). `set_material` makes none.
+    slot = made.add_material(look)
     told = unreal.StaticMesh.create_static_mesh_description(made)
     group = told.create_polygon_group()
+    told.set_polygon_group_material_slot_name(group, slot)
     vertices, built = {}, 0
     for number, face in enumerate(faces):
         places = [tuple(round(one, 3) for one in at) for at, _, _ in face]
@@ -803,7 +815,8 @@ def model(name: str, faces, look, reaches: float = 600.0) -> None:
         told.create_triangle(group, corners)
         built += 1
     made.build_from_static_mesh_descriptions([told], False, False)
-    made.set_material(0, look)
+    if [one.get_editor_property("material_interface") for one in made.static_materials] != [look]:
+        fx.stop(f"{name} has not its one material")
     # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. `reaches` is how far.
     for side in ("positive_bounds_extension", "negative_bounds_extension"):
         made.set_editor_property(side, unreal.Vector(reaches, reaches, reaches))
@@ -828,8 +841,13 @@ def test_floor() -> None:
 
 def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
-    for name, (moves, skin, both_sides) in FORMS.items():
+    # ONLY THESE OF `FORMS`, by their names with a comma between them, when one text was changed: the others keep their files.
+    only = [name for name in os.environ.get("CATACLYSM_ONLY_THESE_FORMS", "").split(",") if name]
+    for name, (moves, skin, both_sides) in {name: FORMS[name] for name in only or FORMS}.items():
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
+    if only:
+        unreal.log(f"Built only {', '.join(only)} of the Void's forms.")
+        return
     more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
             fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]
     coat(noise)

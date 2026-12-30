@@ -43,9 +43,19 @@ struct CATACLYSM_API FCataclysmShardRainLook
 	/** And in all enemies together, for one user. */
 	static constexpr int32 MostStuck = 48;
 	/** Loose pieces at once. Past these none is added. */
-	static constexpr int32 MostLoose = 30;
-	/** With more in the air than this, none has small pieces behind it. */
+	static constexpr int32 MostLoose = 56;
+	/** With more in the air than this, none has splinters behind it. */
 	static constexpr int32 MostWithATail = 16;
+	/** And flashes where one went in. */
+	static constexpr int32 MostFlashes = 12;
+	/** `PIECES` in `tools/shard_rain_shapes.py`: three broken pieces, none like the next. */
+	static constexpr int32 Shapes = 3;
+
+	/** SO MANY STAND BEHIND THE SHOULDER with this time between two throws: each is there at least `SeenAtLeastSeconds` before the hand sends it off. */
+	static int32 WaitingFor(float EverySeconds);
+	static constexpr float SeenAtLeastSeconds = 0.3f;
+	static constexpr int32 LeastWaiting = 3;
+	static constexpr int32 MostWaiting = 6;
 };
 
 /** ALL THE GLASS OF ONE USER, one drawn thing however many pieces there are. Gone when no piece is left and none is to come. */
@@ -60,7 +70,7 @@ public:
 	/** The user's one, made if there is none. Null when its model is not here. */
 	static ACataclysmShardRain* Of(const AActor& User);
 
-	/** The skill has begun: pieces come up behind the shoulder until `StopRising`. */
+	/** The skill has begun: pieces come up behind the shoulder until `StopRising`. ONCE FOR EACH USE: two may run at once, and the glass is one. */
 	void BeginRising();
 	void StopRising();
 	/** One was loosed. It sets off from behind the shoulder when it was loosed at the user, else from where it is. */
@@ -77,16 +87,24 @@ public:
 	/** In one that died they go down with the body and are gone in fine dots after so long. */
 	static constexpr float StaysInTheDeadSeconds = 0.5f;
 	static constexpr float FallsSeconds = 0.45f;
+	/** A whole piece that falls breaks on the floor, or is gone after so long where it finds none. */
+	static constexpr float WholeFallsSeconds = 1.0f;
+	static constexpr float FlashSeconds = 0.1f;
+	/** So long one takes to come up, and the next begins at least so much later. */
+	static constexpr float ComesUpSeconds = 0.15f;
+	static constexpr float OneAfterAnotherSeconds = 0.07f;
 	/** Where along the model the skin of the body lies: `SKIN_AT` in `tools/shard_rain_shapes.py`. */
 	static constexpr float SkinAtCm = 12.0f;
-	/** How large they are drawn, of a metre and of the model's width. */
-	static constexpr float FliesLong = 0.75f;
-	static constexpr float FliesWide = 0.75f;
-	static constexpr float StuckLong = 0.45f;
-	static constexpr float StuckWide = 0.8f;
+	/** How large they are drawn, of a metre and of the model's width: 72 cm long and 17 to 20 wide. IN AN ENEMY AS LARGE AS IN THE AIR, and 45 cm of it stick out. */
+	static constexpr float DrawnLong = 0.72f;
+	static constexpr float DrawnWide = 0.75f;
+	/** It turns once about its long axis on so much of its way. */
+	static constexpr double TurnsOnceInCm = 800.0;
 
 	/** Read by tests. */
-	bool IsRising() const { return bRises; }
+	bool IsRising() const { return Uses > 0; }
+	int32 WaitingNow() const { return Waiting.Num(); }
+	int32 FlashesNow() const { return Flashes.Num(); }
 	int32 FlyingNow() const { return Flying.Num(); }
 	int32 StuckNow() const { return Stuck.Num(); }
 	int32 StuckIn(const AActor& Body) const;
@@ -98,9 +116,19 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	/** One that stands behind the shoulder. ITS NUMBER SAYS where in the fan, which piece it is and how it is lit, until it breaks. */
+	struct FWaiting
+	{
+		int32 Number = 0;
+		double From = 0.0;
+		/** Where it was drawn last. */
+		TOptional<FTransform> Was;
+	};
 	struct FFlying
 	{
 		TWeakObjectPtr<USceneComponent> Shot;
+		int32 Number = 0;
+		double FlownCm = 0.0;
 		/** Where it was behind the shoulder, and how it lay there. */
 		FVector From = FVector::ZeroVector;
 		FQuat Lay = FQuat::Identity;
@@ -108,7 +136,6 @@ private:
 		double At = 0.0;
 		FVector Was = FVector::ZeroVector;
 		FVector Way = FVector::ForwardVector;
-		float Own = 0.0f;
 		bool bStruck = false;
 	};
 	struct FStuck
@@ -122,8 +149,10 @@ private:
 		double At = 0.0;
 		double DiedAt = -1.0;
 		float Big = 1.0f;
-		float Own = 0.0f;
-		int32 Part = 0;
+		int32 Number = 0;
+		int32 Site = 0;
+		/** How high its body's feet are. */
+		double FloorCm = 0.0;
 		/** Where it was last seen, for the moment its body is gone. */
 		FTransform Seen;
 	};
@@ -135,21 +164,33 @@ private:
 		FVector About = FVector::UpVector;
 		float Long = 0.2f;
 		float Wide = 0.3f;
-		float Own = 0.0f;
+		int32 Number = 0;
+		double From = 0.0;
+		/** A WHOLE PIECE breaks where it comes down. */
+		bool bWhole = false;
+		double FloorCm = -UE_BIG_NUMBER;
+	};
+	struct FFlash
+	{
+		FVector At = FVector::ZeroVector;
+		float Rolled = 0.0f;
 		double From = 0.0;
 	};
 
-	/** Where the next piece waits behind the user's shoulder; every other one a little farther in and higher. */
-	bool BehindTheShoulder(FTransform& Out) const;
+	/** Where this one waits behind the user's shoulder: each at its own place in an uneven fan. */
+	bool BehindTheShoulder(int32 Number, FTransform& Out) const;
 	/** Breaks here into a few small pieces. */
 	void Break(const FVector& At, const FVector& Way, int32 Pieces);
+	/** A whole piece falls from here. */
+	void Fall(const FTransform& From, const FVector& Speed, float Big, int32 Number, double FloorCm);
 	void FallOut(const FStuck& One);
 	/** One more is drawn this frame. `Moved` is how far it has come since the frame before: without it whatever is fast leaves a smear behind it. */
-	void Write(const FVector& At, const FVector& Moved, const FQuat& Lay, float Long, float Wide, float Own, float Stick = 0.0f, float Flash = 0.0f, float SeeThrough = 0.0f);
-	void ShowTheNext(double Now);
+	void Write(const FVector& At, const FVector& Moved, const FQuat& Lay, float Long, float Wide, int32 Number, float Stick = 0.0f, float Flash = 0.0f, float SeeThrough = 0.0f);
+	void ShowTheWaiting(double Now);
 	void ShowTheFlying(double Now);
 	void ShowTheStuck(double Now);
 	void ShowTheLoose(double Now, float DeltaSeconds);
+	void ShowTheFlashes(double Now);
 	/** Hands everything that was written to the one drawn thing. */
 	void Draw();
 
@@ -160,13 +201,15 @@ private:
 	TArray<FFlying> Flying;
 	TArray<FStuck> Stuck;
 	TArray<FLoose> Loose;
-	bool bRises = false;
-	double RisesFrom = 0.0;
+	TArray<FFlash> Flashes;
+	/** THE FIRST GOES FIRST. */
+	TArray<FWaiting> Waiting;
+	/** How many uses of the skill run now. */
+	int32 Uses = 0;
 	double ThrewAt = -1.0;
 	float EverySeconds = FirstEverySeconds;
-	/** Where the one behind the shoulder was drawn in the frame before. */
-	TOptional<FVector> WaitedAt;
-	int32 Threw = 0;
+	/** Given to one piece after another. */
+	int32 NextNumber = 0;
 	int32 Struck = 0;
 
 	/** What one piece tells the material, as `tools/shard_rain_texts.py` says. */

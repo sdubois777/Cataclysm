@@ -15,6 +15,7 @@ NS_Void_Splash is made for a body 180 cm high, has its middle at the body's midd
 NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 100 cm from its middle on the floor. NS_Void_Stain runs 400 cm along its own X on the floor. NS_Void_Ripple reaches 1,500 cm.
 NS_Void_Holds is a circle of 800 cm that lies for as long as a gadget holds a skill round itself.
 NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
+NS_Void_Thud presses dust along the floor, a metre far. NS_Void_Creases runs 400 cm along its own X on the floor, most of it near the far end.
 """
 from __future__ import annotations
 
@@ -153,6 +154,31 @@ SYSTEMS = {
 }
 
 #: FROM A TRAP OR A GADGET TOWARD THE ENEMY: the same slime, thrown the other way, and nothing on the floor so far from it.
+#: DUST OF THE FLOOR, dull and gray. A sprite has no light on it, so this is what the dungeon's own light would leave of it.
+DUST = "lerp(float3(0.045, 0.043, 0.041), float3(0.095, 0.090, 0.086), rand(1.0))"
+STONE = "lerp(float3(0.030, 0.029, 0.028), float3(0.110, 0.105, 0.100), rand(1.0))"
+#: WHERE THE CREASES ARE HIGHEST: more and more toward the far end, where the player stands.
+FAR_ALONG = f"(1.0 - (1.0 - {ALONG}) * (1.0 - {ALONG})) * 400.0"
+SYSTEMS |= {
+    "NS_Void_Thud": {
+        # WHAT WAS HANGING FALLS IN, and the floor under it answers: low dust pressed outward, uneven, a metre far, and a few stones that jump. No light and no ring.
+        "Dust": {"material": "MI_FX_Dust", "burst": 18, "after": 0.15, "life": (0.35, 0.7), "wide": (46, 84), "tall": (26, 44), "at": f"{OUT} * (12.0 + rand(18.0)) + " + effects.on_the_floor("9.0"),
+                 "speed": f"{OUT} * (180.0 + rand(230.0)) + float3(0.0, 0.0, 6.0 + rand(18.0))", "drag": 4.2, "tilt": 180, "colour": DUST, "alpha": "0.75 * (1.0 - {age})",
+                 "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        "Stones": {"material": "MI_FX_Chunk", "burst": 12, "after": 0.15, "life": (0.3, 0.5), "wide": (4, 10), "tall": (5, 12), "at": f"{OUT} * (15.0 + rand(40.0)) + " + effects.on_the_floor("4.0"),
+                   "speed": f"{OUT} * (60.0 + rand(150.0)) + float3(0.0, 0.0, 90.0 + rand(120.0))", "drag": 0.4, "falls": -980, "tilt": 180, "spin": 420, "colour": STONE,
+                   "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+    },
+    "NS_Void_Creases": {
+        # DUST THAT IS PRESSED OUT OF THE FLOOR WHERE IT FOLDS, and small stones that roll down the slopes to both sides.
+        "Dust": {"material": "MI_FX_Dust", "burst": 24, "life": (0.35, 0.75), "wide": (44, 80), "tall": (26, 44), "at": f"float3({FAR_ALONG}, (rand(2.0) - 1.0) * 85.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("10.0"),
+                 "follows": True, "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, 14.0 + rand(34.0))", "drag": 2.6, "tilt": 180, "size": f"float2({THICK}, {THICK})",
+                 "colour": DUST, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        "Stones": {"material": "MI_FX_Chunk", "burst": 34, "life": (0.35, 0.6), "wide": (4, 10), "tall": (5, 12), "at": f"float3({FAR_ALONG}, (rand(2.0) - 1.0) * 70.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("26.0"),
+                   "follows": True, "speed": "float3(rand(160.0) - 80.0, (rand(2.0) - 1.0) * 170.0, 20.0 + rand(120.0))", "drag": 0.4, "falls": -980, "tilt": 180, "spin": 480,
+                   "size": f"float2({THICK}, {THICK})", "colour": STONE, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+    },
+}
 SYSTEMS["NS_Void_Spit"] = {
     name: {word: said.replace(BACK, AHEAD).replace("float3(-1", "float3(1") if isinstance(said, str) else said for word, said in spec.items()}
     for name, spec in SYSTEMS["NS_Void_Splash"].items() if name != "Spots"}

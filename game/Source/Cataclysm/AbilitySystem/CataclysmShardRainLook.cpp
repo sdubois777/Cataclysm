@@ -28,13 +28,31 @@ namespace CataclysmShardRainLookFile
 	using EMoment = ECataclysmVisualMoment;
 	using EPart = ECataclysmBodyPart;
 
-	/** WHERE THEY STICK, one after another, so that three in one enemy stand apart. How far the skin is from the bone, as a share of the body's radius. */
-	struct FSticks
+	/**
+	 * WHERE THEY STICK, one after another, so that three in one enemy stand apart: how far up its trunk, from between the hips to between the shoulders, and how far
+	 * to its side, of half its width. IN THE BODY THAT IS SEEN: by its bones and not by its capsule, which is much wider (2026-12-30, three hung in the air under a coat).
+	 */
+	struct FSite
 	{
-		EPart Part;
-		double SkinShare;
+		double Up;
+		double Side;
 	};
-	constexpr FSticks Parts[] = {{EPart::Chest, 0.32}, {EPart::LeftUpperArm, 0.20}, {EPart::Hips, 0.34}, {EPart::RightUpperArm, 0.20}, {EPart::LeftThigh, 0.24}, {EPart::RightThigh, 0.24}};
+	constexpr FSite Sites[] = {{0.80, 0.35}, {0.35, -0.45}, {0.62, -0.10}, {0.98, -0.60}, {0.12, 0.35}, {0.50, 0.65}};
+	/** From the middle of an upright trunk to its breast, of half its width; and from the line of a level one up to its back, of its length. */
+	constexpr double SkinOfHalfWide = 0.75, BackOfLong = 0.36;
+
+	/** THE FAN BEHIND THE SHOULDER: how far each leans out from upright, in degrees, away from the head, and how much farther out it stands. No two alike. */
+	struct FStandsInTheFan
+	{
+		double Leans;
+		double FartherCm;
+	};
+	constexpr FStandsInTheFan Fan[FCataclysmShardRainLook::MostWaiting] = {{-26.0, 4.0}, {12.0, 13.0}, {47.0, 0.0}, {-7.0, 20.0}, {30.0, 5.0}, {66.0, 14.0}};
+
+	int32 ShapeOf(int32 Number)
+	{
+		return (Number + Number / FCataclysmShardRainLook::MostWaiting) % FCataclysmShardRainLook::Shapes;
+	}
 
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
@@ -89,6 +107,12 @@ namespace CataclysmShardRainLookFile
 		return Its != nullptr;
 	}
 
+	/** From the floor to the game's camera, which looks down by 60 degrees. */
+	FVector UpToTheCamera(const UWorld& World)
+	{
+		return FCataclysmVoidForms::TowardTheCamera(World) * 0.5 + FVector::UpVector * 0.866;
+	}
+
 	/** Its +X along this way, rolled about it. */
 	FQuat Along(const FVector& Way, float RolledDegrees)
 	{
@@ -98,6 +122,13 @@ namespace CataclysmShardRainLookFile
 
 const FCataclysmOtherLook FCataclysmShardRainLook::Look = {&CataclysmShardRainLookFile::Has, &CataclysmShardRainLookFile::FilesOf, &CataclysmShardRainLookFile::Play,
 														   &CataclysmShardRainLookFile::Begin, &CataclysmShardRainLookFile::End};
+
+int32 FCataclysmShardRainLook::WaitingFor(float EverySeconds)
+{
+	// AND ONE MORE, because the first of them may go the moment after another came up.
+	const float ComeAndGo = SeenAtLeastSeconds + ACataclysmShardRain::ComesUpSeconds * 0.5f;
+	return FMath::Clamp(FMath::CeilToInt32(ComeAndGo / FMath::Max(EverySeconds, 0.01f)) + 1, LeastWaiting, MostWaiting);
+}
 
 FCataclysmShardRainLook::FRoom FCataclysmShardRainLook::RoomFor(TConstArrayView<float> AgesInSeconds)
 {
@@ -191,44 +222,58 @@ TOptional<FVector> ACataclysmShardRain::FirstFlyingAt() const
 
 void ACataclysmShardRain::BeginRising()
 {
-	bRises = true;
-	RisesFrom = GetWorld()->GetTimeSeconds();
-	ThrewAt = -1.0;
-	EverySeconds = FirstEverySeconds;
+	if (Uses++ == 0)
+	{
+		ThrewAt = -1.0;
+		EverySeconds = FirstEverySeconds;
+	}
 }
 
 void ACataclysmShardRain::StopRising()
 {
-	FTransform Waits;
-	// THE ONE THAT HAD COME UP FALLS, when it is far enough out to be seen.
-	if (bRises && BehindTheShoulder(Waits) && GetWorld()->GetTimeSeconds() - RisesFrom > 0.5 * EverySeconds)
+	Uses = FMath::Max(Uses - 1, 0);
+	if (Uses > 0)
 	{
-		Break(Waits.GetLocation(), FVector::DownVector, 1);
+		return;
 	}
-	bRises = false;
+	// THOSE THAT STAND THERE FALL AND BREAK.
+	const AActor* Whose = User.Get();
+	const double Floor = Whose ? Whose->GetActorLocation().Z - Whose->GetSimpleCollisionHalfHeight() : -UE_BIG_NUMBER;
+	for (const FWaiting& One : Waiting)
+	{
+		if (One.Was)
+		{
+			Fall(*One.Was, FVector::ZeroVector, 1.0f, One.Number, Floor);
+		}
+	}
+	Waiting.Reset();
 }
 
-bool ACataclysmShardRain::BehindTheShoulder(FTransform& Out) const
+bool ACataclysmShardRain::BehindTheShoulder(int32 Number, FTransform& Out) const
 {
+	using namespace CataclysmShardRainLookFile;
 	const AActor* Whose = User.Get();
 	if (!Whose)
 	{
 		return false;
 	}
 	const FVector Ahead = Whose->GetActorForwardVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
-	const FVector Side = FVector::UpVector ^ Ahead;
+	const FVector Left = Ahead ^ FVector::UpVector;
 	// THE LEFT ONE, over which the free hand sends them.
-	FVector Shoulder = FCataclysmBodySlide::SeenAt(*Whose) + FVector(0.0, 0.0, Whose->GetSimpleCollisionHalfHeight() * 0.55) - Side * 18.0;
+	FVector Shoulder = FCataclysmBodySlide::SeenAt(*Whose) + FVector(0.0, 0.0, Whose->GetSimpleCollisionHalfHeight() * 0.55) + Left * 18.0;
 	const ACharacter* Body = Cast<ACharacter>(Whose);
 	const USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
-	if (const FName Bone = FCataclysmBodyBones::Find(Mesh, ECataclysmBodyPart::LeftUpperArm); !Bone.IsNone())
+	if (const FName Bone = FCataclysmBodyBones::Find(Mesh, EPart::LeftUpperArm); !Bone.IsNone())
 	{
 		Shoulder = Mesh->GetSocketLocation(Bone);
 	}
-	// NOT ONE BEHIND THE OTHER ON THE SAME SPOT.
-	const double In = 12.0 * (Threw % 3 - 1);
-	const FVector At = Shoulder - Ahead * (34.0 + FMath::Abs(In) * 0.6) - Side * (6.0 - 1.6 * In) + FVector(0.0, 0.0, 30.0 + 0.8 * In);
-	Out = FTransform(CataclysmShardRainLookFile::Along(Ahead * 0.55 + FVector::UpVector - Side * 0.02 * In, Threw * 97.0f), At);
+	const FStandsInTheFan& Stands = Fan[Number % UE_ARRAY_COUNT(Fan)];
+	const double Leans = FMath::DegreesToRadians(Stands.Leans);
+	const FVector Way = (FVector::UpVector * FMath::Cos(Leans) + Left * FMath::Sin(Leans) - Ahead * 0.22).GetSafeNormal();
+	const FVector At = Shoulder - Ahead * 30.0 + Left * 4.0 + Way * (DrawnLong * 50.0 + 6.0 + Stands.FartherCm);
+	// ITS FLAT SIDE TO THE CAMERA, more or less, or one in three would be seen from its thin edge.
+	const FQuat Lay = FRotationMatrix::MakeFromXZ(Way, UpToTheCamera(*GetWorld())).ToQuat() * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(35.0 * FMath::Sin(Number * 2.4)));
+	Out = FTransform(Lay, At);
 	return true;
 }
 
@@ -239,25 +284,41 @@ void ACataclysmShardRain::Flies(USceneComponent& Shot, bool bFromTheUser)
 	One.Shot = &Shot;
 	One.At = Now;
 	One.Was = Shot.GetComponentLocation();
-	One.Own = FMath::Frac(Threw * 0.381966f);
 	const ACataclysmProjectile* Its = Cast<ACataclysmProjectile>(Shot.GetOwner());
 	One.Way = (Its ? Its->TravelDirection() : Shot.GetForwardVector()).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	if (!bFromTheUser)
+	{
+		One.Number = NextNumber++;
+		return;
+	}
+	// THE ONE THAT HAS WAITED LONGEST, from where it is seen. With more loosed than wait there the rest come from their places in the fan.
 	FTransform Waited;
-	if (bFromTheUser && BehindTheShoulder(Waited))
+	bool bWaited = false;
+	if (!Waiting.IsEmpty() && Waiting[0].Was)
+	{
+		One.Number = Waiting[0].Number;
+		Waited = *Waiting[0].Was;
+		bWaited = true;
+		Waiting.RemoveAt(0);
+	}
+	else
+	{
+		One.Number = NextNumber++;
+		bWaited = BehindTheShoulder(One.Number, Waited);
+	}
+	if (bWaited)
 	{
 		One.bSetsOff = true;
 		One.From = Waited.GetLocation();
 		One.Lay = Waited.GetRotation();
 		One.Was = One.From;
 	}
-	++Threw;
-	// THE NEXT ONE COMES UP IN THE TIME THERE IS UNTIL IT GOES. Several loosed together say nothing about that.
+	// SEVERAL LOOSED TOGETHER say nothing about the time between two throws.
 	if (ThrewAt >= 0.0 && Now - ThrewAt > 0.01)
 	{
 		EverySeconds = FMath::Clamp(static_cast<float>(Now - ThrewAt), 0.04f, 0.5f);
 	}
 	ThrewAt = Now;
-	RisesFrom = Now;
 }
 
 void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
@@ -299,7 +360,9 @@ void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
 	const FCataclysmShardRainLook::FRoom Room = FCataclysmShardRainLook::RoomFor(Ages);
 	if (!Room.bSticks)
 	{
-		Break(Middle - Flew * Radius * 0.6 + FVector(0.0, 0.0, Height * 0.15), -Flew, 2);
+		const FVector Off = Middle - Flew * Radius * 0.5 + FVector(0.0, 0.0, Height * 0.15);
+		Break(Off, -Flew, 3);
+		Flashes.Add({Off, FMath::FRand() * 360.0f, Now});
 		return;
 	}
 	// WHERE NONE OF THE OTHERS IS.
@@ -308,13 +371,13 @@ void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
 	{
 		if (Index != Room.FallsOut)
 		{
-			Taken.Add(Stuck[Its[Index]].Part);
+			Taken.Add(Stuck[Its[Index]].Site);
 		}
 	}
-	int32 Part = Struck++ % UE_ARRAY_COUNT(Parts);
-	while (Taken.Contains(Part))
+	int32 Site = Struck++ % UE_ARRAY_COUNT(Sites);
+	while (Taken.Contains(Site))
 	{
-		Part = (Part + 1) % UE_ARRAY_COUNT(Parts);
+		Site = (Site + 1) % UE_ARRAY_COUNT(Sites);
 	}
 	if (Room.FallsOut != INDEX_NONE)
 	{
@@ -332,9 +395,11 @@ void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
 	FStuck One;
 	One.Body = &Body;
 	One.At = Now;
-	One.Part = Part;
-	One.Own = FMath::Frac(Struck * 0.618034f);
-	One.Big = static_cast<float>(FMath::Clamp(Height / 180.0, 0.75, 2.0));
+	One.Site = Site;
+	// THE SAME PIECE THAT FLEW.
+	One.Number = Nearest ? Nearest->Number : NextNumber++;
+	One.Big = static_cast<float>(FMath::Clamp(Height / 180.0, 0.9, 1.5));
+	One.FloorCm = Middle.Z - 0.5 * Height;
 	// THE WAY IT CAME, from a little above, and each a little its own way. One that struck the side the camera does not see is moved round until it is seen.
 	FVector In = Flew.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector).RotateAngleAxis(FMath::FRandRange(-20.0f, 20.0f), FVector::UpVector);
 	const FVector Camera = FCataclysmVoidForms::TowardTheCamera(*GetWorld());
@@ -342,27 +407,36 @@ void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
 	{
 		In = (In - Camera * (0.35 - Seen)).GetSafeNormal2D(UE_SMALL_NUMBER, -Camera);
 	}
-	double High = FMath::FRandRange(0.35f, 0.75f);
+	const FSite& There = Sites[Site];
 	const ACharacter* Character = Cast<ACharacter>(&Body);
 	USkeletalMeshComponent* Mesh = Character ? Character->GetMesh() : nullptr;
-	const FName Bone = FCataclysmBodyBones::Find(Mesh, Parts[Part].Part);
-	FVector Joint = Middle + FVector(0.0, 0.0, Height * (0.24 - 0.07 * Part));
-	double SkinCm = Radius * 0.7;
-	if (!Bone.IsNone())
+	const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(Body);
+	FVector Skin;
+	if (Trunk && Mesh)
 	{
-		One.On = Mesh;
-		One.Bone = Bone;
-		Joint = Mesh->GetSocketLocation(Bone);
-		SkinCm = Radius * Parts[Part].SkinShare;
-		if (const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(Body); Trunk && Trunk->bLevel && Parts[Part].Part == EPart::Chest)
+		const FVector Line = Trunk->Hips + Trunk->Along * Trunk->LongCm * There.Up;
+		if (Trunk->bLevel)
 		{
 			// INTO THE BACK of one that goes on four legs, which is on top.
-			High = 2.0;
-			SkinCm = 0.24 * Trunk->LongCm;
+			In = (In - FVector::UpVector * 2.0).GetSafeNormal();
+			Skin = Line + Trunk->Front * BackOfLong * Trunk->LongCm + (Trunk->Along ^ Trunk->Front) * There.Side * 0.5 * Trunk->HalfWideCm;
 		}
+		else
+		{
+			const FVector Across = (In ^ FVector::UpVector).GetSafeNormal();
+			const double Deep = SkinOfHalfWide * Trunk->HalfWideCm * FMath::Sqrt(1.0 - 0.6 * FMath::Square(There.Side));
+			Skin = Line + Across * There.Side * Trunk->HalfWideCm - In * Deep;
+			In = (In - FVector::UpVector * FMath::FRandRange(0.35f, 0.75f)).GetSafeNormal();
+		}
+		FName Bone = FCataclysmBodyBones::Find(Mesh, There.Up > 0.5 ? EPart::Chest : EPart::Hips);
+		One.Bone = Bone.IsNone() ? FCataclysmBodyBones::Find(Mesh, EPart::Hips) : Bone;
+		One.On = Mesh;
 	}
 	else
 	{
+		// A BODY WITHOUT SUCH BONES: by its size.
+		In = (In - FVector::UpVector * FMath::FRandRange(0.35f, 0.75f)).GetSafeNormal();
+		Skin = Middle + FVector(0.0, 0.0, Height * (0.30 * There.Up - 0.05)) - In * Radius * 0.55;
 		One.On = FCataclysmBodySlide::HangsOn(Body);
 	}
 	USceneComponent* On = One.On.Get();
@@ -370,15 +444,14 @@ void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
 	{
 		return;
 	}
-	In = (In - FVector::UpVector * High).GetSafeNormal();
-	const FVector Skin = Joint - In * SkinCm;
 	const FQuat Lay = Along(In, FMath::FRand() * 360.0f);
-	One.Seen = FTransform(Lay, Skin - In * SkinAtCm * StuckLong * One.Big);
+	One.Seen = FTransform(Lay, Skin - In * SkinAtCm * DrawnLong * One.Big);
 	const FTransform Bones = On->GetSocketTransform(One.Bone);
 	One.Place = Bones.InverseTransformPosition(One.Seen.GetLocation());
 	One.Lay = Bones.GetRotation().Inverse() * Lay;
 	Stuck.Add(One);
-	Break(Skin, -In, 2);
+	Break(Skin, -In, 7);
+	Flashes.Add({Skin, FMath::FRand() * 360.0f, Now});
 }
 
 void ACataclysmShardRain::Break(const FVector& At, const FVector& Way, int32 Pieces)
@@ -388,58 +461,81 @@ void ACataclysmShardRain::Break(const FVector& At, const FVector& Way, int32 Pie
 	{
 		FLoose& One = Loose.AddDefaulted_GetRef();
 		One.At = At;
-		One.Speed = FMath::VRandCone(Out, 0.9f) * FMath::FRandRange(140.0f, 320.0f) + FVector(0.0, 0.0, 120.0);
+		One.Speed = FMath::VRandCone(Out, 1.0f) * FMath::FRandRange(160.0f, 380.0f) + FVector(0.0, 0.0, 120.0);
 		One.Lay = FQuat(FMath::VRand(), FMath::FRand() * UE_TWO_PI);
 		One.About = FMath::VRand();
-		One.Long = FMath::FRandRange(0.14f, 0.24f);
-		One.Wide = FMath::FRandRange(0.3f, 0.5f);
-		One.Own = FMath::FRand();
+		One.Long = FMath::FRandRange(0.15f, 0.26f);
+		One.Wide = FMath::FRandRange(0.28f, 0.45f);
+		One.Number = FMath::RandHelper(1000);
 		One.From = GetWorld()->GetTimeSeconds();
 	}
 }
 
-void ACataclysmShardRain::FallOut(const FStuck& One)
+void ACataclysmShardRain::Fall(const FTransform& From, const FVector& Speed, float Big, int32 Number, double FloorCm)
 {
 	if (Loose.Num() >= FCataclysmShardRainLook::MostLoose)
 	{
 		return;
 	}
 	FLoose& Falls = Loose.AddDefaulted_GetRef();
-	Falls.At = One.Seen.GetLocation();
-	Falls.Lay = One.Seen.GetRotation();
-	// BACK THE WAY IT CAME IN.
-	Falls.Speed = One.Seen.GetRotation().GetForwardVector() * -90.0;
-	Falls.About = One.Seen.GetRotation().GetRightVector();
-	Falls.Long = StuckLong * One.Big;
-	Falls.Wide = StuckWide * One.Big;
-	Falls.Own = One.Own;
+	Falls.At = From.GetLocation();
+	Falls.Lay = From.GetRotation();
+	Falls.Speed = Speed;
+	Falls.About = From.GetRotation().GetRightVector();
+	Falls.Long = DrawnLong * Big;
+	Falls.Wide = DrawnWide * Big;
+	Falls.Number = Number;
 	Falls.From = GetWorld()->GetTimeSeconds();
+	Falls.bWhole = true;
+	Falls.FloorCm = FloorCm;
 }
 
-void ACataclysmShardRain::Write(const FVector& At, const FVector& Moved, const FQuat& Lay, float Long, float Wide, float Own, float Stick, float Flash, float SeeThrough)
+void ACataclysmShardRain::FallOut(const FStuck& One)
 {
+	// BACK THE WAY IT CAME IN.
+	Fall(One.Seen, One.Seen.GetRotation().GetForwardVector() * -90.0, One.Big, One.Number, One.FloorCm);
+}
+
+void ACataclysmShardRain::Write(const FVector& At, const FVector& Moved, const FQuat& Lay, float Long, float Wide, int32 Number, float Stick, float Flash, float SeeThrough)
+{
+	const float Own = FMath::Frac(FMath::Abs(Number) * 0.381966f);
+	// BELOW NOUGHT IT IS NO PIECE AT ALL but the flash alone.
+	const float Shape = static_cast<float>(Number < 0 ? FCataclysmShardRainLook::Shapes : CataclysmShardRainLookFile::ShapeOf(Number));
 	Places.Add(FTransform(Lay, At));
 	PlacesBefore.Add(FTransform(Lay, At - Moved));
-	Numbers.Append({Long, Wide, Own, Stick, Flash, 0.0f, SeeThrough});
+	Numbers.Append({Long, Wide, Own, Stick, Flash, Shape, SeeThrough});
 }
 
-void ACataclysmShardRain::ShowTheNext(double Now)
+void ACataclysmShardRain::ShowTheWaiting(double Now)
 {
-	FTransform Waits;
 	const AActor* Whose = User.Get();
-	if (!bRises || !Whose || Whose->IsHidden() || !BehindTheShoulder(Waits))
+	if (Uses == 0 || !Whose || Whose->IsHidden())
 	{
-		WaitedAt.Reset();
+		Waiting.Reset();
 		return;
 	}
-	// OUT OF THE DARK BEHIND THE BACK, and there a little before it goes.
-	const float Up = FMath::InterpEaseOut(0.0f, 1.0f, FMath::Clamp(static_cast<float>(Now - RisesFrom) / (EverySeconds * 0.75f), 0.0f, 1.0f), 2.0f);
-	const float Sways = static_cast<float>(FMath::Sin(Now * 5.0)) * 2.0f * Up;
-	const FVector At = Waits.GetLocation() - FVector(0.0, 0.0, 55.0 * (1.0 - Up) - Sways);
-	// A NEW ONE BEGINS LOW, and has not come down from where the last one was.
-	const FVector Moved = WaitedAt && Now > RisesFrom ? At - *WaitedAt : FVector::ZeroVector;
-	WaitedAt = At;
-	Write(At, Moved, Waits.GetRotation(), FliesLong * Up, FliesWide * Up, FMath::Frac(Threw * 0.381966f));
+	// A NEW ONE COMES UP WHERE ONE WENT, and at the beginning one after another.
+	for (const int32 Most = FCataclysmShardRainLook::WaitingFor(EverySeconds); Waiting.Num() < Most;)
+	{
+		const double From = Waiting.IsEmpty() ? Now : FMath::Max(Now, Waiting.Last().From + OneAfterAnotherSeconds);
+		FWaiting& One = Waiting.AddDefaulted_GetRef();
+		One.Number = NextNumber++;
+		One.From = From;
+	}
+	for (FWaiting& One : Waiting)
+	{
+		FTransform Stands;
+		if (Now < One.From || !BehindTheShoulder(One.Number, Stands))
+		{
+			continue;
+		}
+		// OUT OF THE DARK BEHIND THE BACK.
+		const float Up = FMath::InterpEaseOut(0.0f, 1.0f, FMath::Clamp(static_cast<float>(Now - One.From + 0.02) / ComesUpSeconds, 0.0f, 1.0f), 2.0f);
+		Stands.AddToTranslation(FVector(0.0, 0.0, FMath::Sin(Now * 4.0 + One.Number * 1.7) * 2.5 * Up - 50.0 * (1.0 - Up)));
+		const FVector Moved = One.Was ? Stands.GetLocation() - One.Was->GetLocation() : FVector::ZeroVector;
+		One.Was = Stands;
+		Write(Stands.GetLocation(), Moved, Stands.GetRotation(), DrawnLong * Up, DrawnWide * Up, One.Number);
+	}
 }
 
 void ACataclysmShardRain::ShowTheFlying(double Now)
@@ -468,22 +564,12 @@ void ACataclysmShardRain::ShowTheFlying(double Now)
 		{
 			It->Was = Shot->GetComponentLocation();
 		}
-		// ONCE ABOUT ITS OWN WAY as far as it flies, so that its one bright edge comes round to the camera.
-		const FQuat Flies = Along(It->Way, It->Own * 360.0f + Gone * 540.0f);
 		const FVector Moved = It->Was - Before;
-		Write(It->Was, Moved, FQuat::Slerp(It->Lay, Flies, On), FliesLong, FliesWide, It->Own, /*Stick=*/0.0f, /*Flash=*/On);
-		if (Flying.Num() > FCataclysmShardRainLook::MostWithATail || On < 1.0f)
-		{
-			continue;
-		}
-		for (int32 Piece = 1; Piece <= 2; ++Piece)
-		{
-			// SMALL PIECES THAT CAME OFF IT, close behind and beside its way.
-			const float Turned = It->Own * 360.0f + Piece * 150.0f + Gone * 300.0f;
-			const FVector Beside = Along(It->Way, Turned).GetRightVector() * (7.0 + 4.0 * Piece);
-			Write(It->Was - It->Way * (34.0 + 36.0 * Piece) + Beside, Moved, Along(It->Way, Turned * 3.0f), 0.26f - 0.06f * Piece, 0.42f - 0.08f * Piece,
-				  FMath::Frac(It->Own + 0.37f * Piece), 0.0f, 1.0f);
-		}
+		It->FlownCm += Moved.Size();
+		const FQuat Flies = Along(It->Way, It->Number * 137.0f + static_cast<float>(It->FlownCm / TurnsOnceInCm * 360.0));
+		// THE SPLINTERS BEHIND IT are the model's own, so that one piece with its tail is still one.
+		const bool bWithATail = Flying.Num() <= FCataclysmShardRainLook::MostWithATail;
+		Write(It->Was, Moved, FQuat::Slerp(It->Lay, Flies, On), DrawnLong, DrawnWide, It->Number, /*Stick=*/bWithATail ? -On : 0.0f, /*Flash=*/On);
 	}
 }
 
@@ -518,30 +604,64 @@ void ACataclysmShardRain::ShowTheStuck(double Now)
 		const float Quivers = Age < 0.25f ? 0.10f * FMath::Sin(Age * 90.0f) * (1.0f - Age / 0.25f) : 0.0f;
 		const FVector Before = It->Seen.GetLocation();
 		It->Seen = FTransform(Bones.GetRotation() * It->Lay * FQuat(FVector::UpVector, Quivers), Bones.TransformPosition(It->Place));
+		It->FloorCm = FCataclysmBodySlide::SeenAt(*Body).Z - Body->GetSimpleCollisionHalfHeight();
 		if (Body->IsHidden())
 		{
 			continue;
 		}
-		Write(It->Seen.GetLocation(), It->Seen.GetLocation() - Before, It->Seen.GetRotation(), StuckLong * It->Big, StuckWide * It->Big, It->Own, FMath::Min(1.0f, Age / 0.06f), FMath::Max(0.0f, 1.0f - Age / 0.2f),
+		Write(It->Seen.GetLocation(), It->Seen.GetLocation() - Before, It->Seen.GetRotation(), DrawnLong * It->Big, DrawnWide * It->Big, It->Number, FMath::Min(1.0f, Age / 0.06f), FMath::Max(0.0f, 1.0f - Age / 0.2f),
 			  bDead ? FMath::Clamp(static_cast<float>(Now - It->DiedAt) / StaysInTheDeadSeconds * 2.0f - 1.0f, 0.0f, 1.0f) : 0.0f);
 	}
 }
 
 void ACataclysmShardRain::ShowTheLoose(double Now, float DeltaSeconds)
 {
+	TArray<FVector> CameDown;
 	for (auto It = Loose.CreateIterator(); It; ++It)
 	{
-		const float Share = static_cast<float>(Now - It->From) / FallsSeconds;
-		if (Share >= 1.0f)
+		const float Share = static_cast<float>(Now - It->From) / (It->bWhole ? WholeFallsSeconds : FallsSeconds);
+		constexpr double BreaksOverTheFloorCm = 14.0;
+		const bool bCameDown = It->bWhole && It->At.Z < It->FloorCm + BreaksOverTheFloorCm;
+		if (bCameDown)
+		{
+			CameDown.Add(It->At);
+		}
+		if (Share >= 1.0f || bCameDown)
 		{
 			It.RemoveCurrentSwap();
 			continue;
 		}
 		It->Speed.Z -= 980.0 * DeltaSeconds;
 		It->At += It->Speed * DeltaSeconds;
-		It->Lay = FQuat(It->About, 9.0f * DeltaSeconds) * It->Lay;
+		It->Lay = FQuat(It->About, (It->bWhole ? 3.0f : 9.0f) * DeltaSeconds) * It->Lay;
 		// IT IS GONE IN FINE DOTS before it could be seen to sink into the floor.
-		Write(It->At, It->Speed * DeltaSeconds, It->Lay, It->Long, It->Wide, It->Own, 0.0f, 0.0f, FMath::Clamp((Share - 0.4f) / 0.6f, 0.0f, 1.0f));
+		Write(It->At, It->Speed * DeltaSeconds, It->Lay, It->Long, It->Wide, It->Number, 0.0f, 0.0f, FMath::Clamp((Share - 0.5f) / 0.5f, 0.0f, 1.0f));
+	}
+	for (const FVector& At : CameDown)
+	{
+		Break(At, FVector::UpVector, 4);
+	}
+}
+
+void ACataclysmShardRain::ShowTheFlashes(double Now)
+{
+	using namespace CataclysmShardRainLookFile;
+	if (Flashes.Num() > FCataclysmShardRainLook::MostFlashes)
+	{
+		Flashes.RemoveAt(0, Flashes.Num() - FCataclysmShardRainLook::MostFlashes);
+	}
+	const FVector Camera = UpToTheCamera(*GetWorld());
+	for (auto It = Flashes.CreateIterator(); It; ++It)
+	{
+		const float Share = static_cast<float>(Now - It->From) / FlashSeconds;
+		if (Share >= 1.0f)
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		// BEFORE THE BODY, not half in it.
+		constexpr double BeforeTheBodyCm = 22.0;
+		Write(It->At + Camera * BeforeTheBodyCm, FVector::ZeroVector, Along(Camera, It->Rolled), 1.0f, DrawnWide, /*Number=*/-1, 0.0f, 1.0f - Share);
 	}
 }
 
@@ -586,16 +706,17 @@ void ACataclysmShardRain::Tick(float DeltaSeconds)
 	}
 	const double Now = World->GetTimeSeconds();
 	const AActor* Whose = User.Get();
-	bRises &= Whose && !UCataclysmSkillEffects::IsDead(Whose);
+	Uses = Whose && !UCataclysmSkillEffects::IsDead(Whose) ? Uses : 0;
 	Places.Reset();
 	PlacesBefore.Reset();
 	Numbers.Reset();
-	ShowTheNext(Now);
+	ShowTheWaiting(Now);
 	ShowTheFlying(Now);
 	ShowTheStuck(Now);
 	ShowTheLoose(Now, DeltaSeconds);
+	ShowTheFlashes(Now);
 	Draw();
-	if (!bRises && Flying.IsEmpty() && Stuck.IsEmpty() && Loose.IsEmpty())
+	if (Uses == 0 && Flying.IsEmpty() && Stuck.IsEmpty() && Loose.IsEmpty() && Flashes.IsEmpty())
 	{
 		Destroy();
 	}

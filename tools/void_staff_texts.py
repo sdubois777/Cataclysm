@@ -8,12 +8,14 @@ from __future__ import annotations
 
 #: HOW WIDE A BALL IS AT THIS MOMENT. `Shape` is how wide it is at its end, how wide at its widest, and what it does: at 0 it stays as it is until it is
 #: ended and is then gone at once, because what it ends with is shown where it ended; at 1 it stands for a fourth of its time and then shrinks, slowly and
-#: then faster, until it is as wide as its end, or falls into itself where that is nought. The lens round it goes by the same.
+#: then faster, until it is as wide as its end, or falls into itself where that is nought; at 2 it does the same and then HANGS THERE for its last `Hangs` seconds
+#: (`FCataclysmVoidFormAsk::HangsSeconds`); at 3 it stays as wide as it is. The lens round it goes by the same.
 WIDE = """
-bool Shuts = Shape.z > 0.5;
-float Done = When.y > 0 ? saturate(t / max(When.y, 0.05)) : 0, Fall = saturate((Done - 0.25) / 0.75);
-float Wide = Shuts ? lerp(Shape.y, Shape.x, Fall * Fall * (1.6 - 0.6 * Fall)) : Shape.y;
-Wide *= Shuts ? smoothstep(0.0, 0.10, t) * smoothstep(0.0, 0.10, Left) : smoothstep(0.0, 0.14, t) * smoothstep(0.37, 0.44, Left);
+const float Hangs = 0.2;
+bool Shuts = Shape.z > 0.5, Dark = Shape.z > 1.5;
+float Done = When.y > 0 ? saturate(t / max(When.y - (Dark ? Hangs : 0), 0.05)) : 0, Fall = saturate((Done - 0.25) / 0.75);
+float Wide = Shuts && Shape.z < 2.5 ? lerp(Shape.y, Shape.x, Fall * Fall * (1.6 - 0.6 * Fall)) : Shape.y;
+Wide *= Shuts ? smoothstep(0.0, Shape.z > 2.5 ? 0.04 : 0.10, t) * smoothstep(0.0, Dark ? 0.05 : 0.10, Left) : smoothstep(0.0, 0.14, t) * smoothstep(0.37, 0.44, Left);
 """
 #: ITS SKIN GOES IN SLOW WAVES, and in quicker, deeper ones while it shrinks, as if something strained against it.
 BALL = WIDE + """
@@ -38,33 +40,57 @@ Cover = Clear > Dots || Told.y <= 0 || Told.w < 0.5 ? 0 : 1;
 Glow = Glow * 0.8 + Violet * Violet * pow(1 - Deep, 4) * 0.10 * Face;
 return Skins * 0.7;
 """
-#: THE RING OF BENT LIGHT ROUND A BALL: a second ball, wider and clear, that only shifts what is seen through it. `Told` is how large it is there.
+#: THE CLEAR BALL, whose number says what it is: THE RING OF BENT LIGHT round a small ball, wider than that and only shifting what is seen through it (0 and 1); CRUSH'S
+#: OWN BALL, half clear and black, whose middle rises over the floor as it shrinks to a fist (2); or the light that runs into that fist while it hangs (3).
+#: `Told` is which of them, how long it is there, how far it has shrunk and how large it is.
 LENS = WIDE + """
 Bent = N;
 On = UV;
-Told = float4(0, t, 0, Wide);
-return P / 100 * Wide - P;
+Told = float4(Shape.z, t, Fall, Wide);
+return P / 100 * Wide + float3(0, 0, Shape.z > 2.5 ? 95 : Dark ? 95 * Fall * Fall : 0) - P;
 """
-#: AND THE LIGHT THAT GOES ROUND A SMALL BALL: a thin, pale violet arc, uneven, bright on one side and nearly gone on the other, which wanders round it. Round
-#: Crush's large ball there is none until it is small. It comes out of `Glow`, how much of it covers what is behind it out of `Clear`.
+#: THE LIGHT THAT GOES ROUND A SMALL BALL: a pale violet arc, uneven, bright on one side and nearly gone on the other, which wanders round it. It comes out of
+#: `Glow`, how much of it covers what is behind it out of `Clear`. CRUSH'S BALL IS SMOKED GLASS without any grain: 60 to 70 of 100 of what is behind it is
+#: taken away, all of it when it is a fist, and a thin violet edge, uneven, says where it ends. No ring runs outward: what is left goes inward.
 LENS_LIGHT = """
 float Face = saturate(dot(normalize(N), V)), Out = sqrt(1 - Face * Face);
-float Turn = atan2(dot(N, View.ViewUp), dot(N, View.ViewRight)) - Now * 2.6;
-float Side = 0.5 + 0.5 * cos(Turn), Thick = 0.035 + 0.055 * Side * Side + 0.012 * sin(Turn * 5 + Now * 3);
+float Round = atan2(dot(N, View.ViewUp), dot(N, View.ViewRight));
+float3 Pale = float3(0.80, 0.72, 1.0);
+if (Told.x > 2.5)
+{
+    // THIN STREAKS that run from outside to the fist, at uneven distances, each at its own time and as bright as its lot; a third of the places stay empty.
+    float Cell = (Round + 0.35 * sin(Round * 2 + 0.8)) / 6.2831853 * 13, Which = floor(Cell), Lot = frac(sin(Which * 12.9 + 4.1) * 437.5453), Strong = smoothstep(0.30, 0.75, frac(Lot * 7.3 + 0.2));
+    float Beside = abs(frac(Cell) - 0.5 - 0.5 * (Lot - 0.5)) / 12 * 3.14159 * Out * Told.w;
+    float Runs = smoothstep(0.45, 1.0, frac(Out * 1.1 + Told.y * 7 + Lot));
+    Clear = smoothstep(3.2, 1.0, Beside) * Strong * Runs * smoothstep(1.0, 0.8, Out) * smoothstep(0.18, 0.34, Out) * (Told.y > 0 ? 1 : 0);
+    return lerp(Violet, Pale, 0.55) * 2.4 * Sheen;
+}
+if (Told.x > 1.5)
+{
+    float FromTheEdge = (1 - Out) * 0.5 * Told.w, Fist = smoothstep(0.55, 0.95, Told.z);
+    float Edge = smoothstep(6.0, 1.5, FromTheEdge) * (0.10 + 0.90 * pow(0.5 + 0.5 * sin(Round - Now * 2.1 + 0.9 * sin(Round * 3 + Now)), 1.8));
+    float Clouds = sin(N.x * 5 + Now * 1.3) * sin(N.y * 4 - Now) * sin(N.z * 6 + 1.7);
+    Clear = saturate(lerp(0.58 + 0.05 * Clouds + 0.26 * Out * Out * Out, 1, Fist) + 0.2 * Edge) * (Told.y > 0 ? 1 : 0);
+    return lerp(Violet, Pale, 0.35) * Edge * 1.5 * Sheen + float3(0.002, 0.0015, 0.003);
+}
+float Turn = Round - Now * 2.6;
+float Side = 0.5 + 0.5 * cos(Turn), Thick = 0.05 + 0.075 * Side * Side + 0.015 * sin(Turn * 5 + Now * 3);
 float At = 0.60 + 0.03 * sin(Turn * 2 + Now * 1.7) + 0.015 * sin(Turn * 7 - Now * 4);
-float Arc = smoothstep(Thick, Thick * 0.25, abs(Out - At)) * (0.05 + 0.95 * pow(Side, 1.6)) * smoothstep(260, 170, Told.w);
+float Arc = smoothstep(Thick, Thick * 0.25, abs(Out - At)) * (0.08 + 0.92 * pow(Side, 1.3));
 Clear = saturate(Arc) * (Told.y > 0 ? 1 : 0);
-return lerp(Violet, float3(0.80, 0.72, 1.0), 0.55 * Side) * 1.6 * Sheen;
+return lerp(Violet, Pale, 0.65 * Side) * 2.8 * Sheen;
 """
-#: HOW FAR IT SHIFTS THE PICTURE, as a share of the screen: toward the middle, most in a ring, nothing at its edge, so that no edge is seen.
+#: HOW FAR IT SHIFTS THE PICTURE, as a share of the screen: toward the middle, most in a ring, nothing at its edge, so that no edge is seen. Round a small ball by a
+#: fifth of its size; through Crush's large one by 15 centimetres, or whoever stands in it could not be read.
 LENS_BENDS = """
 float Face = saturate(dot(normalize(N), V)), Ring = smoothstep(0.05, 0.45, Face) * (1 - smoothstep(0.70, 0.98, Face));
 float2 Side = float2(dot(N, View.ViewRight), -dot(N, View.ViewUp));
-return -Side * Ring * 0.42 * 0.5 * Told.w * Drawn * View.ViewSizeAndInvSize.zw * (Told.y > 0 ? 1 : 0);
+float Cm = Told.x > 2.5 ? 0 : Told.x > 1.5 ? 15 : 0.21 * Told.w;
+return -Side * Ring * Cm * Drawn * View.ViewSizeAndInvSize.zw * (Told.y > 0 ? 1 : 0);
 """
-#: STONES, DUST AND STRANDS OF SLIME DRAWN INTO A HOLE. `Shape` is how far out they begin and how wide the hole is. THE OUTER END OF EVERY STRAND LIES WHERE
-#: THE WELL ENDS, and stones and dust start there: that shows how large it is without a ring. The strands have different lengths and lie at uneven angles. A stone
-#: creeps inward, turns a little about the middle, goes faster the nearer it is, tips over the edge and falls, each in its own time.
+#: STONES AND DUST DRAWN INTO A HOLE. `Shape` is how far out they begin and how wide the hole is. THEY START WHERE THE WELL ENDS; how large it is the floor itself
+#: shows (`ECataclysmFloorKind::Well`). A stone creeps inward, turns a little about the middle, goes faster the nearer it is, tips over the edge and falls, each in
+#: its own time.
 STONES = """
 float k = floor(UV.x);
 bool Chip = k > 17.5;
@@ -82,26 +108,11 @@ float3 To = float3(Q.x * C - Q.y * S, Q.x * S + Q.y * C, Q.z) * Big + float3(C *
 Bent = float3(M.x * C - M.y * S, M.x * S + M.y * C, M.z);
 On = float2((P.x + P.z) * 0.05 + k * 0.37, P.y * 0.07);
 Told = float4(See, t, k, Falls);
-if (k > 47.5)
-{
-    // A STRAND: `P.x` runs from its outer end inward, 0 to 100; it lies in slow bends, thin outside, thick inside, and lumps run along it to the hole.
-    float u = saturate(P.x / 100), Long = (Shape.x - Hole) * (0.40 + 0.58 * Lot.x), Angle = (k - 48 + 0.75 * Lot.y) / 13 * 6.2831853;
-    float Bends = (sin(u * 4 + Seed * 9 + k) + 0.5 * sin(u * 9 - Now * 0.9 + k * 3)) * 0.05 * u * (1 - 0.4 * u);
-    float a = Angle + Bends + 0.30 * u * u * Lot.z, r = Shape.x - Long * u * saturate(t / 0.45);
-    float Lump = pow(0.5 + 0.5 * sin(u * Long * 0.045 - Now * 3.4 + k * 2), 3);
-    float Thick = (2.2 + 7.0 * u + 4.5 * Lump * u) * smoothstep(0.0, 0.04, u) * smoothstep(0.0, 0.3, Left) * saturate(t / 0.2);
-    float ca = cos(a), sa = sin(a);
-    // IT RUNS INWARD, so its own right is turned as well, or it would be mirrored and seen from inside.
-    To = float3(ca * r + sa * P.y * Thick, sa * r - ca * P.y * Thick, P.z * Thick * 0.55);
-    Bent = normalize(float3(sa * N.y, -ca * N.y, N.z * 1.6) + float3(0, 0, 0.0001));
-    On = float2(UV.y * 2 + k * 0.37, u * Long / 60 - Now * 0.9);
-    Told = float4(See, t, k, 1);
-}
 return To - P;
 """
 #: Pieces of the floor: dull grey stone, wet and black where the slime has it already.
 STONES_SKIN = """
-float Slimed = Told.z > 47.5 ? 1 : saturate(0.35 + 0.5 * Told.w + 0.8 * (Deep - 0.5));
+float Slimed = saturate(0.35 + 0.5 * Told.w + 0.8 * (Deep - 0.5));
 Skin = normalize(lerp(Nn, Skin, 0.5));
 Rough = lerp(0.85, 0.22, Slimed);
 Spec = lerp(0.2, 0.5, Slimed);
@@ -114,16 +125,17 @@ return lerp(float3(0.085, 0.080, 0.078) * (0.6 + 0.6 * Deep), Skins, Slimed);
 #: folds. Only there it stands up and shuts. Seven tenths of `UV.y` lie on the floor, the rest is the front, a line bent by `k` in all: as long as `L` it comes in
 #: by L (1 - cos k) / k and up by L sin k / k.
 SACK = """
-float Half = Shape.z < 0.5 ? 0 : Shape.z < 1.5 ? 1 : 2, Takes = max(When.y * (Half < 0.5 ? 1 : 0.86), 0.05), Part = saturate(t / Takes);
+float Half = Shape.z < 0.5 ? 0 : Shape.z < 1.5 ? 1 : 2, Takes = max(When.y * (Half < 0.5 ? 1 : 0.80), 0.05), Part = saturate(t / Takes);
 float Up = Half < 0.5 ? smoothstep(0.0, 0.7, Part) : Half < 1.5 ? 1 : smoothstep(0.0, 0.25, Part);
 float Runs = Half < 0.5 ? 0 : Half < 1.5 ? Part : saturate((Part - 0.25) / 0.75);
-// THE LAST THIRD IS THE SHUTTING.
-float Edge = 0.5 * Shape.y, Near = min(200, Edge * 0.6), In = saturate(Runs / 0.62), Shut = saturate((Runs - 0.62) / 0.30), Drops = smoothstep(0.88, 1.0, Runs);
-float Front = lerp(lerp(Edge, Near, In * In * (1.5 - 0.5 * In)), 34, smoothstep(0.0, 1.0, Shut));
+// IT SHUTS IN A FOURTH OF ITS TIME, STANDS SHUT FOR A FIFTH, and falls down on whoever is in it.
+float Edge = 0.5 * Shape.y, Near = min(200, Edge * 0.6), In = saturate(Runs / 0.52), Shut = smoothstep(0.52, 0.76, Runs);
+float Drops = Half < 0.5 ? 0 : smoothstep(0.0, 0.16, t - Takes * 0.97);
+float Front = lerp(lerp(Edge, Near, In * In * (1.5 - 0.5 * In)), min(160, Edge * 0.5), Shut);
 float Ending = saturate((ClosesAt + ClosingSeconds - Now) / ClosingSeconds);
 bool Taken = Half < 0.5 && Part > 0.9 && Ending < 0.999;
 Up *= Half < 0.5 ? smoothstep(0.0, 1.0, Ending) : 1;
-float Melts = Half < 0.5 ? 1 : smoothstep(0.0, 0.22, Left);
+float Melts = Half < 0.5 ? 1 : smoothstep(0.0, 0.14, Left);
 float3 At[3];
 [unroll] for (int i = 0; i < 3; ++i)
 {
@@ -144,9 +156,10 @@ float3 At[3];
     }
     else
     {
-        float L = lerp(Shape.x * Uneven, Reach * 0.85 + 330, smoothstep(0.0, 0.7, Shut)) * Up, k = max((0.35 + 0.75 * In + 1.35 * Shut) * s, 0.001);
+        // SHUT IT ENDS IN ONE POINT over the middle, gathered in folds, and is as full as a sack: whoever stands 90 cm from the middle has the head in it too.
+        float L = lerp(Shape.x * Uneven, Reach * 1.74, Shut) * Up, k = max(lerp(0.35 + 0.75 * In, 1.50, Shut) * s, 0.001);
         Off = max(Reach - L * s * (1 - cos(k)) / k, 0);
-        High = L * s * sin(k) / k + 9 * saturate(Behind / 60) * (1 - s);
+        High = L * s * sin(k) / k * lerp(1, 1.35, Shut) + 9 * saturate(Behind / 60) * (1 - s);
     }
     At[i] = float3(cos(a) * Off, sin(a) * Off, High * (1 - 0.9 * Drops) * Melts * (1 + 0.05 * sin(a * 9 - Now * 4)) - 3);
 }
@@ -154,33 +167,40 @@ float3 Round = At[1] - At[0], Rises = At[2] - At[0];
 Bent = normalize(cross(Round, Rises) + float3(cos(UV.x * 6.2831853), sin(UV.x * 6.2831853), 0.2) * 0.0001);
 float Rim = Edge * 6.2831853;
 On = float2(UV.x * max(round(Rim / 160), 4), UV.y * 5 - Now * 0.06);
-// WHERE IT STANDS UP between the camera and the fight it is dissolved in fine dots.
+// WHERE IT STANDS UP between the camera and the fight it is dissolved in fine dots, but for the moment it is shut: then it is one black sack.
 float2 Camera = normalize(-View.ViewForward.xy + float2(0.0001, 0));
-float Before = smoothstep(-0.25, 0.55, dot(float2(cos(UV.x * 6.2831853), sin(UV.x * 6.2831853)), Camera)) * (UV.y > 0.7 ? 1 : 0) * (1 - Drops);
-Told = float4(max(See, 0.45 * Before), Taken ? -1 : t, UV.y, 0);
+float Before = smoothstep(-0.25, 0.55, dot(float2(cos(UV.x * 6.2831853), sin(UV.x * 6.2831853)), Camera)) * (UV.y > 0.7 ? 1 : 0) * (1 - Shut);
+Told = float4(max(See, 0.45 * Before), Taken ? -1 : t, UV.y, Shut);
 return At[0] - P;
 """
-#: Skin and not slime: thick, black, with veins that stand out, torn at its upper edge.
+#: BLACK AND WET, and nothing on it is gray: it is not lit by the room as cloth is, but by a few narrow lights of its own, on less than a tenth of it. VIOLET LIES ONLY DEEP IN ITS
+#: FOLDS, never along its edge: with that the low wall of the first moment was one lilac band (2026-12-30). Its upper edge is torn.
 SACK_SKIN = """
-// ITS UPPER EDGE IS TORN and thin, and a little of the violet deep inside shows through there.
 float Torn = Told.z + 0.10 * (H / 1.5 - 0.5);
-Cover = Torn > 0.985 ? 0 : Cover;
-float Thin = smoothstep(0.80, 0.98, Torn);
-Glow = Glow * (1 - 0.5 * Thin) + Violet * Violet * Thin * 0.05 * Deep;
-return Skins;
+Cover = Torn > 0.985 && Told.w < 0.5 ? 0 : Cover;
+Skin = normalize(lerp(Nn, Skin, 0.5));
+Rough = 0.60;
+Spec = 0.10;
+float Lights = saturate(dot(reflect(-V, Skin), normalize(float3(0.25, -0.3, 0.92))));
+float Folds = pow(1 - Deep, 4);
+Glow = float3(0.66, 0.68, 0.78) * (0.55 * pow(Lights, 90) + 0.020 * pow(Lights, 6) * (0.4 + 0.6 * Deep)) * Sheen + Violet * Violet * Folds * 0.05;
+return float3(0.0045, 0.0040, 0.0055) * (0.5 + Deep);
 """
-#: THE FLOOR FOLDS UP LIKE PAPER. `Shape` is how long the strip is and how wide. Its folds lie across the way, five of them, and rise and sink again in its time.
-#: At its two ends and at both sides it lies on the floor, so that nobody sees where it begins.
+#: THE FLOOR FOLDS UP LIKE PAPER. `Shape` is how long the strip is and how wide. Its folds lie across the way, five of them. THEY STAND AT ONCE, because the player is
+#: there at once, and sink from the side they came from toward them: in 0.55 seconds all of it lies flat. At its two ends and at both sides it lies on the
+#: floor, so that nobody sees where it begins.
 FOLD = """
-float Done = saturate(t / max(When.y, 0.05)), Up = smoothstep(0.0, 0.22, Done) * (1 - smoothstep(0.45, 1.0, Done));
+float Sinks = 0.15 + 0.15 * UV.x, Up = smoothstep(0.0, 0.05, t) * (1 - smoothstep(Sinks, Sinks + 0.25, t));
 float Which = UV.x * 5, Slope = abs(frac(Which) * 2 - 1), Side = 0.5 - abs(UV.y - 0.5);
-// ONE AFTER ANOTHER along the way, and no two as high.
-float Late = saturate(Up * 1.5 - 0.5 * abs(UV.x - Done * 1.4)), Tall = 0.82 + 0.18 * sin(floor(Which) * 2.4 + 1);
-float High = min(0.80 * Shape.x / 10, 48) * (1 - Slope) * Late * Tall * smoothstep(0.02, 0.30, Side);
+// NO TWO AS HIGH.
+float Tall = 0.82 + 0.18 * sin(floor(Which) * 2.4 + 1);
+float High = min(0.80 * Shape.x / 10, 46) * (1 - Slope) * Up * Tall * smoothstep(0.02, 0.30, Side);
 Bent = float3(0, 0, 1);
 On = float2(Which, UV.y);
 Told = float4(High, t, Side, Up);
-return float3(P.x / 100 * Shape.x, P.y / 100 * Shape.y, High + 1.5) - P;
+// AND NONE STRAIGHT: a crease runs a little askew across the way.
+float Askew = 0.022 * sin(UV.y * 3.6 + UV.x * 7) * sin(UV.x * 3.14159);
+return float3((P.x / 100 + Askew) * Shape.x, P.y / 100 * Shape.y, High + 1.5) - P;
 """
 #: WHERE THE FLOOR UNDER THIS PIXEL IS ON THE SCREEN AS IT LAY BEFORE IT ROSE: the strip shows the game's own floor, bent, and lays none of its own.
 FOLD_WHERE = """
@@ -189,7 +209,7 @@ return saturate(float2(Lay.x, -Lay.y) / max(Lay.w, 0.001) * 0.5 + 0.5);
 """
 #: ONE SLOPE IN SHADOW, THE NEXT IN LIGHT, a black line where it is creased below, a pale one where it is creased above: that is what makes it paper.
 FOLD_SKIN = """
-float Slope = abs(frac(On.x) * 2 - 1), Rose = saturate(Told.x / 18 + Told.w * 0.6) * smoothstep(0.0, 0.10, Told.z);
+float Slope = abs(frac(On.x) * 2 - 1), Rose = saturate(Told.x / 18 + Told.w * 0.6) * smoothstep(0.0, 0.05 + 0.13 * (0.5 + 0.5 * sin(On.x * 2.9 + 1)), Told.z);
 float Turned = frac(On.x) < 0.5 ? 0.34 : 1.18, Below = smoothstep(0.86, 1.0, Slope), Above = 1 - smoothstep(0.0, 0.07, Slope);
 float Light = lerp(1, Turned * (1 - 0.8 * Below) + 0.35 * Above, Rose);
 Clear = smoothstep(0.0, 0.05, Told.z) * smoothstep(0.0, 0.12, Told.w) * (Told.y > 0 ? 1 : 0);

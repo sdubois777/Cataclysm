@@ -4,10 +4,12 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -77,12 +79,16 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffSizesTest, "Cataclysm.VoidStaffLook
 	for (const float Radius : {250.0f, 500.0f})
 	{
 		const TArray<FCataclysmVoidFormAsk> Ball = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Readies, Circle(Radius, 0.7f));
-		if (TestEqual(TEXT("Crush is a ball and its ring of bent light"), Ball.Num(), 2))
+		constexpr float Hangs = FCataclysmVoidFormAsk::HangsSeconds;
+		if (TestEqual(TEXT("Crush is a clear black ball and the light that runs into it"), Ball.Num(), 2))
 		{
-			TestEqual(TEXT("AS WIDE AS IT STRIKES"), Ball[0].SizeCm, Radius * 2.0f, 0.1f);
-			TestTrue(TEXT("it shrinks to a fist"), Ball[0].bShrinks && Ball[0].LengthCm > 15.0f && Ball[0].LengthCm < 40.0f);
-			TestEqual(TEXT("until the blow falls"), Ball[0].Seconds, 0.7f, 0.001f);
-			TestTrue(TEXT("and whoever is in it is seen"), Ball[0].SeeThrough > 0.5f);
+			const FCataclysmVoidFormAsk& Light = Ball[0];
+			const FCataclysmVoidFormAsk& Black = Ball[1];
+			TestTrue(TEXT("both are clear and without any grain"), Light.Form == EForm::Lens && Black.Form == EForm::Lens && Black.SeeThrough == 0.0f);
+			TestEqual(TEXT("AS WIDE AS IT STRIKES"), Black.SizeCm, Radius * 2.0f, 0.1f);
+			TestTrue(TEXT("it shrinks to a fist"), Black.bDark && Black.LengthCm > 25.0f && Black.LengthCm < 45.0f);
+			TestEqual(TEXT("UNTIL THE BLOW FALLS, and hangs a moment longer"), Black.Seconds, 0.7f + Hangs, 0.001f);
+			TestTrue(TEXT("the light runs in while it hangs"), Light.bRunsIn && FMath::IsNearlyEqual(Light.LateSeconds, 0.7f, 0.001f) && FMath::IsNearlyEqual(Light.Seconds, Hangs, 0.001f));
 		}
 		const TArray<FCataclysmVoidFormAsk> Walls = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Readies, Circle(Radius * 4.0f, 0.6f));
 		if (TestEqual(TEXT("No Way Out is one sack"), Walls.Num(), 1))
@@ -112,9 +118,41 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffDeviceTest, "Cataclysm.VoidStaffLoo
 	TestTrue(TEXT("CONTROL: and the sack only closes"), Closes.Num() == 1 && Closes[0].SackHalf == 1);
 	Place.bFromADevice = true;
 	const TArray<FCataclysmVoidFormAsk> Ball = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Place);
-	TestTrue(TEXT("FROM A TRAP the ball is there"), Ball.Num() == 2 && Ball[0].SizeCm == 500.0f && Ball[0].Seconds > 0.0f);
+	TestTrue(TEXT("FROM A TRAP the ball is there"), Ball.Num() == 2 && Ball[1].SizeCm == 500.0f && Ball[1].Seconds > 0.0f);
 	const TArray<FCataclysmVoidFormAsk> Whole = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Arrive, Place);
 	TestTrue(TEXT("and the sack rises and closes"), Whole.Num() == 1 && Whole[0].SackHalf == 2);
+	// AN ECHO, OR A TRAP WITH A DELAY, WAS SEEN WINDING UP: how long, its landing says. Both showed ball and walls twice (2026-12-30).
+	Place.Seconds = 0.7f;
+	for (const bool bCopy : {false, true})
+	{
+		Place.bFromADevice = !bCopy;
+		Place.bFromACopy = bCopy;
+		TestEqual(TEXT("ONE THAT WAS SEEN WINDING UP shows its ball once"), Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Place).Num(), 0);
+		const TArray<FCataclysmVoidFormAsk> Shuts = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Arrive, Place);
+		TestTrue(TEXT("and its walls once"), Shuts.Num() == 1 && Shuts[0].SackHalf == 1);
+	}
+	return true;
+}
+
+CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFoldTest, "Cataclysm.VoidStaffLook.TheFloorFoldsInTheLastMetresBeforeWhereTheUserComesOut")
+{
+	using namespace CataclysmVoidStaffLookTest;
+	const FStaffScene Scene;
+	FCataclysmVisualPlace Place;
+	Place.At = FVector(0.0, 0.0, 0.0);
+	for (const double Way : {1000.0, 400.0})
+	{
+		Place.Toward = FVector(Way, 0.0, 0.0);
+		const TArray<FCataclysmVoidFormAsk> Fold = Scene.Asks(TEXT("Void_Staff_Movement"), EMoment::Way, Place);
+		if (TestEqual(TEXT("one strip"), Fold.Num(), 1))
+		{
+			TestTrue(TEXT("IT ENDS AT THE USER"), Fold[0].Toward.Equals(Place.Toward, 0.1));
+			TestEqual(TEXT("five to six metres of it, or the whole way where that is shorter"), FVector::Dist(Fold[0].At, Fold[0].Toward), FMath::Min(Way, 560.0), 0.1);
+			TestTrue(TEXT("on the way they came"), Fold[0].At.X < Place.Toward.X && FMath::IsNearlyZero(Fold[0].At.Y));
+		}
+	}
+	Place.Toward = FVector(20.0, 0.0, 0.0);
+	TestEqual(TEXT("and none for a step of 20 cm"), Scene.Asks(TEXT("Void_Staff_Movement"), EMoment::Way, Place).Num(), 0);
 	return true;
 }
 
@@ -150,6 +188,26 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFormsTest, "Cataclysm.VoidStaffLook
 			TestEqual(TEXT("its width"), Drawn->PerInstanceSMCustomData[4], 222.0f, 0.001f);
 			TestEqual(TEXT("AND WHICH WAY IT GOES"), Drawn->PerInstanceSMCustomData[5], One.Value, 0.001f);
 		}
+	}
+	for (const EForm Form : {EForm::Lens, EForm::Fold})
+	{
+		const UInstancedStaticMeshComponent* const Drawn = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(Form));
+		if (TestNotNull(TEXT("what is clear is drawn"), Drawn))
+		{
+			// A MODEL WITHOUT A SLOT IS LEFT OUT by the engine where it draws what is see-through, and nothing says so (2026-12-30).
+			TestTrue(TEXT("ITS MODEL HAS A PLACE FOR ITS MATERIAL"), Drawn->GetNumMaterials() == 1 && Drawn->GetStaticMesh() && Drawn->GetStaticMesh()->GetStaticMaterials().Num() == 1);
+			TestEqual(TEXT("AND IT LIES UNDER EVERY WARNING"), Drawn->TranslucencySortPriority, FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+		}
+	}
+	FCataclysmVoidFormAsk Two[2] = {Asks[1], Asks[1]};
+	Two[0].bDark = true;
+	Two[1].bRunsIn = true;
+	const ACataclysmModelLook* const Crush = FCataclysmVoidForms::Show(*Scene.User, Two);
+	const UInstancedStaticMeshComponent* const Both = Crush ? Crush->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Lens)) : nullptr;
+	if (TestTrue(TEXT("Crush's two are drawn"), Both && Both->GetInstanceCount() == 2))
+	{
+		TestEqual(TEXT("THE BLACK BALL SAYS SO"), Both->PerInstanceSMCustomData[5], 2.0f, 0.001f);
+		TestEqual(TEXT("and so does the light that runs in"), Both->PerInstanceSMCustomData[ACataclysmModelLook::NumbersEach + 5], 3.0f, 0.001f);
 	}
 	const UInstancedStaticMeshComponent* const Fold = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Fold));
 	if (TestNotNull(TEXT("the floor is drawn"), Fold))

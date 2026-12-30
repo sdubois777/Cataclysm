@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmBodyBones.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -120,6 +121,43 @@ CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardRoomTest, "Cataclysm.ShardRainLook
 	return true;
 }
 
+CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardFanTest, "Cataclysm.ShardRainLook.EachWaitsLongEnoughBehindTheShoulderToBeSeenAndTwoUsesKeepOneFan")
+{
+	using namespace CataclysmShardRainLookTest;
+	TestEqual(TEXT("three wait with a throw each quarter of a second"), FLook::WaitingFor(0.25f), 3);
+	TestEqual(TEXT("and never more than six"), FLook::WaitingFor(0.02f), FLook::MostWaiting);
+	for (const float Every : {0.5f, 0.25f, 0.15f, 0.1f, 0.07f})
+	{
+		// THE NEWEST GOES when all before it have gone, and one throw after that at the soonest is the moment it began to come up.
+		TestTrue(*FString::Printf(TEXT("EACH IS THERE 0.3 SECONDS, with a throw every %.2f"), Every), (FLook::WaitingFor(Every) - 1) * Every >= FLook::SeenAtLeastSeconds);
+	}
+	FRainScene Scene;
+	if (!Scene.IsReady(*this))
+	{
+		return false;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Place.Toward = Scene.User->GetActorLocation();
+	const auto Begins = [&]() { return Cast<ACataclysmShardRain>(FLook::Look.Begin(*Scene.User, FLook::SkillRow, EMoment::Shoulders, TEXT("Void"), Place, Scene.User->GetRootComponent())); };
+	ACataclysmShardRain* Its = Begins();
+	if (!TestNotNull(TEXT("it begins"), Its))
+	{
+		return false;
+	}
+	RunTheGlass(Scene.World, 0.4f);
+	TestEqual(TEXT("A FAN OF THREE"), Its->WaitingNow(), 3);
+	// A SECOND USE while the first one's last pieces are still on their way.
+	TestTrue(TEXT("a second use is shown by the same glass"), Begins() == Its);
+	FLook::Look.End(*Its);
+	RunTheGlass(Scene.World, 0.05f);
+	TestTrue(TEXT("THE FIRST USE ENDS AND THE SECOND ONE'S PIECES STAY"), Its->IsRising() && Its->WaitingNow() == 3);
+	TestEqual(TEXT("and none falls"), Its->LooseNow(), 0);
+	FLook::Look.End(*Its);
+	TestFalse(TEXT("with the last use it is over"), Its->IsRising());
+	TestEqual(TEXT("AND THEY FALL"), Its->LooseNow(), 3);
+	return true;
+}
+
 CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardRisesTest, "Cataclysm.ShardRainLook.OneComesUpBehindTheShoulderGoesFromThereAndIsGoneWithItsShot")
 {
 	using namespace CataclysmShardRainLookTest;
@@ -169,7 +207,8 @@ CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardRisesTest, "Cataclysm.ShardRainLoo
 	TestTrue(TEXT("its own kind ends it"), FLook::Look.End(*Its));
 	TestFalse(TEXT("and leaves an actor of another kind alone"), FLook::Look.End(*Scene.User));
 	TestFalse(TEXT("no more comes up"), Its->IsRising());
-	RunTheGlass(Scene.World, 1.0f);
+	// THOSE THAT WAITED FALL AND BREAK on the floor first.
+	RunTheGlass(Scene.World, 1.6f);
 	TestFalse(TEXT("AND ALL OF IT IS GONE"), Seen.IsValid());
 	return true;
 }
@@ -185,8 +224,10 @@ CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardSticksTest, "Cataclysm.ShardRainLo
 	ACataclysmShardRain* Its = ACataclysmShardRain::Of(*Scene.User);
 	StrikeIt(*Scene.User, *Scene.Enemy);
 	Splinter(Scene.Enemy, true);
-	RunTheGlass(Scene.World, 0.1f);
+	TestEqual(TEXT("A FLASH where it went in"), Its->FlashesNow(), 1);
+	RunTheGlass(Scene.World, 0.13f);
 	TestEqual(TEXT("IT STAYS STUCK"), Its->StuckIn(*Scene.Enemy), 1);
+	TestTrue(TEXT("SIX TO EIGHT SPLINTERS BURST OFF"), Its->LooseNow() >= 6 && Its->LooseNow() <= 8);
 
 	const auto OffIts = [&]()
 	{
@@ -197,6 +238,16 @@ CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardSticksTest, "Cataclysm.ShardRainLo
 	};
 	const FVector Before = OffIts();
 	TestTrue(*FString::Printf(TEXT("in its body (%.0f cm from the middle)"), Before.Size()), Before.Size() < 130.0);
+	if (const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(*Scene.Enemy); TestTrue(TEXT("set-up: it has a trunk"), Trunk.IsSet()))
+	{
+		// WHERE IT GOES THROUGH THE SKIN is on the body that is seen: not farther from the line through it than half its width and a little.
+		FTransform Drawn;
+		Its->DrawnWith()->GetInstanceTransform(0, Drawn, /*bWorldSpace=*/true);
+		const FVector Skin = Drawn.GetLocation() + Drawn.GetUnitAxis(EAxis::X) * ACataclysmShardRain::SkinAtCm * ACataclysmShardRain::DrawnLong;
+		const double Off = FMath::PointDistToSegment(Skin, Trunk->Hips, Trunk->Shoulders);
+		TestTrue(*FString::Printf(TEXT("AND NOT IN THE AIR (%.0f cm from the line of its trunk, half as wide as %.0f)"), Off, Trunk->HalfWideCm), Off < FMath::Max(Trunk->HalfWideCm, 0.45 * Trunk->LongCm) + 12.0);
+	}
+	TestEqual(TEXT("the flash is over after a tenth of a second"), Its->FlashesNow(), 0);
 	Scene.Enemy->SetActorLocation(FVector(600.0, 400.0, 96.0));
 	RunTheGlass(Scene.World, 0.6f);
 	TestTrue(TEXT("AND GOES WITH IT"), FVector::Dist(OffIts(), Before) < 40.0);
@@ -218,7 +269,7 @@ CATACLYSM_SHARD_RAIN_LOOK_TEST(FCataclysmShardSticksTest, "Cataclysm.ShardRainLo
 	RunTheGlass(Scene.World, 0.4f);
 	TestEqual(TEXT("THEY FALL OUT WHEN THE SPLINTER IS OVER"), Its->StuckNow(), 0);
 	const TWeakObjectPtr<ACataclysmShardRain> Seen = Its;
-	RunTheGlass(Scene.World, 1.0f);
+	RunTheGlass(Scene.World, 1.6f);
 	TestFalse(TEXT("and all of it is gone"), Seen.IsValid());
 
 	// AND ONE THAT DIES OF IT, or is taken out of the world at once.

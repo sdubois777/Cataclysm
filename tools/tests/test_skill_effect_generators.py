@@ -178,7 +178,10 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Tether_Demonic", "NS_LashTip_Demonic", "NS_Welt_Demonic"), ("NS_HellRing_Demonic", "NS_Inside_Demonic", "NS_Taken_Demonic"))
 #: No skill and no blow: the dust where the grate over the dungeon's stairs has fallen. Iron on stone does not flash.
 NO_BLOW = {"NS_Grate_Dust"}
-ALONE = [(name,) for name in SYSTEMS if name not in NO_BLOW and not any(name in names for names in TOGETHER)]
+#: ONLY THE DUST AND THE STONES under a form of `CataclysmVoidForm.cpp`, which is what is seen of the blow itself: the ball of Crush and the light that runs into
+#: it, and the folded floor of Fold Space. A flash of their own was the closed violet ring that went out on 2026-12-30.
+UNDER_A_FORM = {"NS_Void_Thud", "NS_Void_Creases"}
+ALONE = [(name,) for name in SYSTEMS if name not in NO_BLOW | UNDER_A_FORM and not any(name in names for names in TOGETHER)]
 
 
 @pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)
@@ -188,6 +191,13 @@ def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_c
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
     assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke", VOID.FILM) for spec in emitters)
+
+
+@pytest.mark.parametrize("name", sorted(UNDER_A_FORM))
+def test_what_lies_under_a_form_runs_and_falls_and_has_no_light(name):
+    emitters = SYSTEMS[name].values()
+    assert any("drag" in spec for spec in emitters) and any("falls" in spec for spec in emitters)
+    assert {spec["material"] for spec in emitters} == {"MI_FX_Dust", "MI_FX_Chunk"} and not any("light" in spec for spec in emitters)
 
 
 @pytest.mark.parametrize("name", ["NS_Cut_Demonic", "NS_War_Cut"])
