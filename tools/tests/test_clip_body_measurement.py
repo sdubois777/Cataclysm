@@ -32,6 +32,10 @@ WARLORD_CPP = SOURCE / "Character" / "CataclysmWarlordCharacter.cpp"
 ENEMY_H = SOURCE / "Character" / "CataclysmEnemyCharacter.h"
 ENEMY_CPP = SOURCE / "Character" / "CataclysmEnemyCharacter.cpp"
 CLIP_TESTS = SOURCE / "Tests" / "CataclysmClipBodyTests.cpp"
+CLIP_HELPER = SOURCE / "Tests" / "CataclysmClipBody.h"
+GATEKEEPER_CPP = SOURCE / "Character" / "CataclysmGatekeeperCharacter.cpp"
+NEXUS_H = SOURCE / "Character" / "CataclysmVoidNexusCharacter.h"
+NEXUS_TESTS = SOURCE / "Tests" / "CataclysmVoidNexusFightTests.cpp"
 WARLORD_TESTS = SOURCE / "Tests" / "CataclysmWarlordTests.cpp"
 
 #: Calls that change an asset, a file or a property. The script may make none of them.
@@ -47,6 +51,31 @@ WRITING_CALLS = {
 ROOT_LEAVES_AFTER = 1.528
 ROOT_IS_BACK_AT = 3.348
 CLIP_SECONDS = 4.367
+
+#: How high each body stands in the pose it was made in, in its own cm: its highest bone over its lowest, read from the
+#: skeletons' files on 2026-12-30.
+STANDS_CM = {"Mannequin": 162.6, "Kwang": 178.7, "Murdock": 180.4, "Greystone": 201.1, "Grux": 216.2, "Angler": 219.0,
+             "Prime_Helix": 412.3}
+
+#: The thirteen clips the check found outside 2 m in the engine on 2026-12-30 (`f5089b194`): the furthest the middle of
+#: the bones gets from where the body was made, the body, whether the game holds the clip as one a body falls dead,
+#: rises or is put together with, and what was decided. "rule": the limits hold it. "listed": it stands in
+#: `ClipsThatMeanIt`. "root held": its root's movement is taken out as it is played, so it is read without it.
+FOUND = [
+    (401, "Prime_Helix", False, "listed", "Prime_Helix/Animations/Spawn"),
+    (311, "Angler", False, "listed", "Creatures/Angler/Clips/Walk"),
+    (278, "Prime_Helix", True, "rule", "Prime_Helix/Animations/Death"),
+    (273, "Kwang", True, "rule", "Kwang/Animations/Death_Bwd"),
+    (271, "Prime_Helix", False, "rule", "Prime_Helix/Animations/Attack_Special_3"),
+    (225, "Mannequin", False, "root held", "Unarmed/Attack/MM_Attack_03"),
+    (224, "Mannequin", True, "rule", "DeathServants/Clips/AS_SkeletalMage_Rises"),
+    (221, "Murdock", True, "rule", "Murdock/Animations/Death_Bwd"),
+    (210, "Mannequin", True, "rule", "Anims/Death/MM_Death_Left_01"),
+    (210, "Grux", True, "rule", "Grux/Animations/Death_B"),
+    (207, "Mannequin", True, "rule", "Anims/Death/MM_Death_Right_01"),
+    (205, "Mannequin", True, "rule", "Anims/Death/MM_Death_Back_01"),
+    (201, "Murdock", True, "rule", "Murdock/Animations/Death_Fwd"),
+]
 
 
 @pytest.fixture(scope="module")
@@ -185,18 +214,121 @@ def test_a_boss_brings_its_bones_up_to_date_in_every_frame_and_its_line_measures
     assert "static float BonesMiddleAwayCm(" in header and "float BonesAwayCm" in header
 
 
+def limits():
+    """The three figures of `ACataclysmEnemyCharacter::BonesMayBeAwayCm`, read from the header."""
+    header = ENEMY_H.read_text(encoding="utf-8")
+    least = float(re.search(r"static constexpr float BossBodyBonesAwayCm = ([\d.]+)f;", header).group(1))
+    stands = float(re.search(r"static constexpr float BodyBonesAwayHeights = ([\d.]+)f;", header).group(1))
+    falls = float(re.search(r"static constexpr float FallenBodyBonesAwayHeights = ([\d.]+)f;", header).group(1))
+    return least, stands, falls
+
+
+def may_be_away(stands_cm, falls_or_rises):
+    least, stands, falls = limits()
+    return max(least, (falls if falls_or_rises else stands) * stands_cm)
+
+
+def test_how_far_a_bodys_middle_may_be_is_counted_in_its_standing_height():
+    assert limits() == (200.0, 0.75, 2.0)
+    source = ENEMY_CPP.read_text(encoding="utf-8")
+    rule = source[source.index("float ACataclysmEnemyCharacter::BonesMayBeAwayCm("):]
+    rule = rule[: rule.index("\n}\n")]
+    assert ("return FMath::Max(BossBodyBonesAwayCm * FMath::Max(1.0f, Scale),\n"
+            "\t\t\t\t\t  (bFallsOrRises ? FallenBodyBonesAwayHeights : BodyBonesAwayHeights) * StandsHighCm);") in rule
+    # A DRAWN BOSS IS HELD TO THE SAME RULE, with its height in the world and its scale.
+    assert ("Seen.BonesAwayCm > BonesMayBeAwayCm(Seen.StandsHighCm, /*bFallsOrRises=*/false, Seen.SmallestScale) ? "
+            "BodyBonesAway : 0;") in source
+    assert "Seen.StandsHighCm = CataclysmBossBodyFile::StandsHighCmOf(*Body);" in source
+    assert "BossBodyBonesAwayCm * FMath::Max(1.0f, Seen.SmallestScale)" not in source, "the flat 2 m is back beside the rule"
+    # THE CLIP CHECK ASKS THAT FUNCTION, and holds no figure of its own.
+    tests = CLIP_TESTS.read_text(encoding="utf-8")
+    assert "return ACataclysmEnemyCharacter::BonesMayBeAwayCm(StandsHighCm, bFallsOrRises);" in tests
+    assert "Line.MayBeAwayCm = MostAwayCm(Line.StandsHighCm, Line.bFallsOrRises);" in tests
+
+
+def test_each_of_the_thirteen_clips_found_on_2026_12_30_is_decided_by_the_rule_or_stands_listed_with_its_reason():
+    tests = CLIP_TESTS.read_text(encoding="utf-8")
+    listed = tests[tests.index("TArray<FMeansIt> ClipsThatMeanIt()"):]
+    listed = listed[: listed.index("\n\t}\n")]
+    for furthest, body, falls_or_rises, decided, clip in FOUND:
+        within = furthest <= may_be_away(STANDS_CM[body], falls_or_rises)
+        if decided == "rule":
+            assert within, f"{clip}: {furthest} cm is outside {may_be_away(STANDS_CM[body], falls_or_rises):.0f}"
+            assert clip not in listed, f"{clip} is held by the rule and listed as well"
+        elif decided == "listed":
+            assert not within, f"{clip} no longer leaves its limit, so the check refuses its entry in the list"
+            assert clip + '")' in listed, f"{clip} leaves its limit and stands in no list"
+        else:
+            assert not within and clip not in listed, f"{clip}: only its held root keeps it within {furthest} cm"
+    assert [decided for _, _, _, decided, _ in FOUND].count("rule") == 10
+    # THE LIMITS STAY A GUARD: Greystone's leap is twenty heights up, and a body in the air over its place is seen.
+    assert 4091 > may_be_away(STANDS_CM["Greystone"], True) > may_be_away(STANDS_CM["Greystone"], False) == 200.0
+    assert may_be_away(STANDS_CM["Prime_Helix"], False) == pytest.approx(309.2, abs=0.1)
+    # A FALL IS KNOWN BY THE GAME HOLDING ITS CLIP AS ONE, not by the clip's name.
+    assert "for (const UAnimSequence* const Death : Creature->DeathAnimations)" in tests
+    assert "for (const TCHAR* const Clip : {Each->Clips.Rises, Each->Clips.FallsApart})" in tests
+    assert "for (const TCHAR* const Name : ACataclysmPlayerCharacter::DeathAnimationNames)" in tests
+    assert sorted(re.findall(r"FallsOrRises\.Add\((.+)\);", tests)) == [
+        "Death->GetPackage()->GetName()", "FString(ACataclysmPlayerCharacter::DeathAnimationFolder) / Name", "FileOf(Clip)"], (
+        "a clip is called a fall or a rise by something other than the game holding it as one")
+
+
+def test_a_root_the_clip_gives_up_is_read_held_as_the_game_draws_it():
+    """The Mannequin's three attack clips step forward with their root; no body that plays them is drawn stepping."""
+    helper = CLIP_HELPER.read_text(encoding="utf-8")
+    assert "return Clip.bEnableRootMotion || Clip.bForceRootLock;" in helper
+    held = helper[helper.index("if (RootIsHeld(Clip))"):]
+    held = held[: held.index("\n\t\t\t}\n")]
+    assert "There[Bone] = Made[Bone];" in held
+    assert "ERootMotionRootLock::AnimFirstFrame" in held and "ERootMotionRootLock::Zero" in held
+    assert "Found.Root = There[Bone].GetLocation();" in helper[: helper.index("if (RootIsHeld(Clip))")], (
+        "where the clip has its root is no longer read before the root is held")
+    # THE PLAYER AND ITS COPIES take the motion out and give it to nothing (issue #1126).
+    player = (SOURCE / "Character" / "CataclysmPlayerCharacter.cpp").read_text(encoding="utf-8")
+    bound = player[player.index("bool ACataclysmPlayerCharacter::PlayTheMannequinsAnimationOn("):]
+    bound = bound[: bound.index("\n}\n")]
+    assert "AnimInstance->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);" in bound
+    # NOTHING HERE LEAVES A ROOT'S MOTION IN THE POSE, which is the one setting under which a slot draws it.
+    for path in SOURCE.rglob("*.cpp"):
+        if "Tests" not in path.parts:
+            assert "NoRootMotionExtraction)" not in path.read_text(encoding="utf-8"), path.name
+    # A LOOP OF THE CREATURES' OWN INSTANCE is read with the clip's own setting.
+    creature = (SOURCE / "Character" / "CataclysmCreatureAnimInstance.cpp").read_text(encoding="utf-8")
+    assert "FAnimExtractContext Extraction(static_cast<double>(LoopTime), Loop->bEnableRootMotion, DeltaTimeRecord," in creature
+
+
+def test_the_void_nexus_roars_from_where_its_body_has_landed():
+    """Its roar is the golem's `Spawn`, which begins in the air: 401 cm at 0.03 s, 78 at 0.33 s, 85 at most from there."""
+    header = NEXUS_H.read_text(encoding="utf-8")
+    assert "static constexpr float RoarClipBeginsAtSeconds = 1.0f / 3.0f;" in header
+    assert "virtual float PhaseChangeClipBeginsAtSeconds() const override { return RoarClipBeginsAtSeconds; }" in header
+    source = GATEKEEPER_CPP.read_text(encoding="utf-8")
+    plays = source[source.index("void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip("):]
+    plays = plays[: plays.index("\n}\n")]
+    assert "const float From = PhaseChangeClipBeginsAtSeconds();" in plays
+    assert re.search(r"PlayOneShotAtRate\(Clip, FMath::Clamp\(FMath::Max\(1\.0f, \(Length - From\) / Seconds\), MinimumPlayRate, "
+                     r"MaximumPlayRate\), From\);", plays), "what is left of the clip is no longer what is played"
+    assert plays.index("PlayOneShotAtRate(Clip,") < plays.index("PlayOneShot(Clip, Seconds);")
+    # THE CHECK HOLDS WHAT IS PLAYED OF IT, from the Nexus's own figure.
+    tests = CLIP_TESTS.read_text(encoding="utf-8")
+    assert ('{TEXT("/Game/ParagonMinions/Characters/Minions/Prime_Helix/Animations/Spawn"), 0.0f,\n'
+            "\t\t\t [](float) { return ACataclysmVoidNexusCharacter::RoarClipBeginsAtSeconds; },") in tests
+    assert "its roar begins %.2f s into its clip, where the body has landed" in NEXUS_TESTS.read_text(encoding="utf-8")
+
+
 def test_every_clip_an_enemy_or_a_minion_has_loaded_is_read_for_the_same_fault():
     tests = CLIP_TESTS.read_text(encoding="utf-8")
     for name in ("Cataclysm.ClipBody.NoClipOfAnEnemyOrAMinionTakesItsBodyAwayOrDrawsItBelowHalfItsSize",
                  "Cataclysm.ClipBody.ItsLimitsAreTheOnesABosssDrawnBodyIsHeldTo"):
         assert f'"{name}"' in tests
-    assert "constexpr float MostAwayCm = ACataclysmEnemyCharacter::BossBodyBonesAwayCm;" in tests
     assert "constexpr float LeastSizePercent = 50.0f;" in tests
     # THE FIRST CLIP THAT MEANS IT, with what is played of it taken from the Warlord's own figures.
     listed = tests[tests.index("TArray<FMeansIt> ClipsThatMeanIt()"):]
     listed = listed[: listed.index("\n\t}\n")]
     assert 'TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Animations/Ability_Ultimate"), Warlord_t::StoneClipHoldAtSeconds,' in listed
-    assert "Warlord_t::StoneRiseSeconds," in listed
+    assert "&Warlord_t::StoneClipRisesFromSeconds," in listed
+    assert "static float StoneClipRisesFromSeconds(float ClipSeconds) { return FMath::Max(0.0f, ClipSeconds - StoneRiseSeconds); }" in (
+        WARLORD_H.read_text(encoding="utf-8"))
     assert "CataclysmTestSkip::ReportSkippedHalf(" in tests, "a kind without its model is no longer named"
     assert ('"Cataclysm.Warlord.AsStoneHeHoldsHisCrouchThenRisesOnTheClipsLastSecondAndItsLeapIntoTheSkyIsNeverPlayed"'
             in WARLORD_TESTS.read_text(encoding="utf-8"))

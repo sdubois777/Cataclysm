@@ -1523,6 +1523,25 @@ namespace CataclysmBossBodyFile
 			* static_cast<float>(Body.GetComponentScale().GetAbsMax());
 	}
 
+	/** How high `Body` stands as it was made, in cm of the world. */
+	float StandsHighCmOf(const USkeletalMeshComponent& Body)
+	{
+		const USkeletalMesh* const Asset = Body.GetSkeletalMeshAsset();
+		if (!Asset)
+		{
+			return 0.0f;
+		}
+		const FReferenceSkeleton& Made = Asset->GetRefSkeleton();
+		TArray<int32, TInlineAllocator<256>> Parents;
+		Parents.Reserve(Made.GetNum());
+		for (int32 Bone = 0; Bone < Made.GetNum(); ++Bone)
+		{
+			Parents.Add(Made.GetParentIndex(Bone));
+		}
+		return ACataclysmEnemyCharacter::StandsHighCm(Made.GetRefBonePose(), Parents)
+			* static_cast<float>(Body.GetComponentScale().GetAbsMax());
+	}
+
 	/** The floor straight under or over `Feet`, looked for `LookCm` either way: the nearest surface below them, or with
 	 *  none the lowest above them, which is the one they are in. World-static shapes only, as a drawing asks. */
 	bool FloorNear(const UWorld* World, const FVector& Feet, float LookCm, float& OutFloorZ)
@@ -1572,6 +1591,7 @@ ACataclysmEnemyCharacter::FBodySeen ACataclysmEnemyCharacter::BodySeenNow() cons
 		Seen.TurnedDegrees = static_cast<float>(FMath::RadiansToDegrees(Drawn.GetRotation().AngularDistance(Should.GetRotation())));
 		Seen.SizePercent = CataclysmBossBodyFile::BonesSizePercentOf(*Body);
 		Seen.BonesAwayCm = CataclysmBossBodyFile::BonesAwayCmOf(*Body);
+		Seen.StandsHighCm = CataclysmBossBodyFile::StandsHighCmOf(*Body);
 		Seen.UnseenForSeconds = World ? static_cast<float>(World->GetTimeSeconds()) - Body->GetLastRenderTimeOnScreen() : 0.0f;
 		Seen.OnScreenForSeconds =
 			World && OnScreenSinceSeconds >= 0.0f ? static_cast<float>(World->GetTimeSeconds()) - OnScreenSinceSeconds : 0.0f;
@@ -1643,6 +1663,34 @@ float ACataclysmEnemyCharacter::BonesMiddleAwayCm(TConstArrayView<FTransform> Dr
 	return static_cast<float>(FVector::Dist(DrawnSum, MadeSum) / Drawn.Num());
 }
 
+float ACataclysmEnemyCharacter::StandsHighCm(TConstArrayView<FTransform> MadeIn, TConstArrayView<int32> Parents)
+{
+	if (MadeIn.IsEmpty() || Parents.Num() != MadeIn.Num())
+	{
+		return 0.0f;
+	}
+	// EACH BONE IN THE BODY'S SPACE, as `BonesMiddleAwayCm` has it: a parent always comes first.
+	TArray<FTransform, TInlineAllocator<256>> Made;
+	Made.SetNumUninitialized(MadeIn.Num());
+	double Lowest = 0.0;
+	double Highest = 0.0;
+	for (int32 Bone = 0; Bone < MadeIn.Num(); ++Bone)
+	{
+		const int32 Parent = Parents[Bone];
+		Made[Bone] = Parent >= 0 && Parent < Bone ? MadeIn[Bone] * Made[Parent] : MadeIn[Bone];
+		const double Up = Made[Bone].GetLocation().Z;
+		Lowest = Bone == 0 ? Up : FMath::Min(Lowest, Up);
+		Highest = Bone == 0 ? Up : FMath::Max(Highest, Up);
+	}
+	return static_cast<float>(Highest - Lowest);
+}
+
+float ACataclysmEnemyCharacter::BonesMayBeAwayCm(float StandsHighCm, bool bFallsOrRises, float Scale)
+{
+	return FMath::Max(BossBodyBonesAwayCm * FMath::Max(1.0f, Scale),
+					  (bFallsOrRises ? FallenBodyBonesAwayHeights : BodyBonesAwayHeights) * StandsHighCm);
+}
+
 bool ACataclysmEnemyCharacter::IsWithinThePlayersScreen() const
 {
 	const UWorld* const World = GetWorld();
@@ -1670,8 +1718,9 @@ uint32 ACataclysmEnemyCharacter::KindsWrongWith(const FBodySeen& Seen)
 	Kinds |= Seen.AstrayCm > BossBodyAstrayCm ? BodyAstray : 0;
 	Kinds |= Seen.TurnedDegrees > BossBodyTurnedDegrees ? BodyTurned : 0;
 	Kinds |= Seen.SizePercent < BossBodySmallPercent || Seen.SizePercent > BossBodyLargePercent ? BodyWrongSize : 0;
-	// AS MANY TIMES FURTHER AS A LARGER BODY IS SCALED, and never nearer than for one of scale 1.
-	Kinds |= Seen.BonesAwayCm > BossBodyBonesAwayCm * FMath::Max(1.0f, Seen.SmallestScale) ? BodyBonesAway : 0;
+	// AS MANY TIMES FURTHER AS A LARGER BODY IS SCALED, never nearer than for one of scale 1, and for a tall body three
+	// quarters of its height: the Void Nexus's Smash throws both arms over its head, 4.0 m at a boss's size.
+	Kinds |= Seen.BonesAwayCm > BonesMayBeAwayCm(Seen.StandsHighCm, /*bFallsOrRises=*/false, Seen.SmallestScale) ? BodyBonesAway : 0;
 	// WHAT IS HIDDEN IS NOT ALSO "NOT DRAWN": it would be named twice, the second time a second later. AND IT MUST HAVE
 	// STOOD WITHIN THE SCREEN FOR AS LONG: one that walks in from beyond its edge was not drawn out there either.
 	Kinds |= !Seen.bActorHidden && !Seen.bMeshHidden && Seen.UnseenForSeconds > BossBodyUnseenSeconds

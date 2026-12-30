@@ -92,6 +92,10 @@ public:
 	 *  not over a wind-up it has already begun, whose clip it leaves playing. Issue #3037, slice S4. */
 	virtual void PlayPhaseChangeClip(float Seconds) override;
 
+	/** How far into itself the clip of its phase change begins, in seconds: what lies before is never played. Nought,
+	 *  at its beginning. For a clip whose first frames have the body where it does not stand (the Void Nexus's roar). */
+	virtual float PhaseChangeClipBeginsAtSeconds() const { return 0.0f; }
+
 	/**
 	 * Which entry of EnemyAbilities is which.
 	 *

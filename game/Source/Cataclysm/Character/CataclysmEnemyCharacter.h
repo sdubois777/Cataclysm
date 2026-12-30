@@ -2875,6 +2875,9 @@ public:
 		 *  of the world. THE COMPONENT CAN REST ON THE CAPSULE WHILE A CLIP HAS THE BONES ELSEWHERE: Greystone's
 		 *  `Ability_Ultimate` lifts the root bone 39 m, which at the Warlord's size is 98 m, and `AstrayCm` read 0. */
 		float BonesAwayCm = 0.0f;
+		/** How high the body stands as it was made, in cm of the world: its highest bone over its lowest, times its
+		 *  scale. What `BonesAwayCm` is held to grows with it (`BonesMayBeAwayCm`). Nought: not measured. */
+		float StandsHighCm = 0.0f;
 		/** Seconds since the body was last drawn on the screen. */
 		float UnseenForSeconds = 0.0f;
 		/** For how many seconds its capsule's middle has stood within the first player's screen without a break; nought
@@ -2926,12 +2929,27 @@ public:
 	/**
 	 * How far the middle of a body's bones lies from the middle of the pose it was made in, in cm of the body's own
 	 * space, before its scale. The same three lists as `BonesSizePercent`. THE MIDDLE OF ALL OF THEM, so no bone's name
-	 * is needed and one arm or a weapon swung wide hardly moves it, while a root or a pelvis moved away moves it
-	 * whole. 0 for a body without bones, or whose three lists differ in length. A clip is read with it as well
-	 * (`Cataclysm.ClipBody.`), so a drawn body and a clip are held to one measure.
+	 * is needed, and a root or a pelvis moved away moves it whole. ARMS THAT HOLD MOST OF A BODY'S BONES MOVE IT TOO:
+	 * 34 of the Prime Helix's 60 bones are its arms and fingers, and both arms thrown over its head take the middle
+	 * 271 cm away while its pelvis moves 54 (measured 2026-12-30). So how far is too far is counted in the body's
+	 * standing height (`BonesMayBeAwayCm`). 0 for a body without bones, or whose three lists differ in length. A clip
+	 * is read with it as well (`Cataclysm.ClipBody.`), so a drawn body and a clip are held to one measure.
 	 */
 	static float BonesMiddleAwayCm(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
 								   TConstArrayView<int32> Parents);
+
+	/** How high a body stands in the pose it was made in, in its own cm: its highest bone over its lowest. `MadeIn` and
+	 *  `Parents` as for `BonesSizePercent`. 0 for a body without bones, or whose lists differ in length. */
+	static float StandsHighCm(TConstArrayView<FTransform> MadeIn, TConstArrayView<int32> Parents);
+
+	/**
+	 * How far the middle of a body's bones may lie from where it was made before it is away, in the cm `StandsHighCm`
+	 * is given in. THREE QUARTERS OF ITS STANDING HEIGHT, AND NEVER LESS THAN 2 m times `Scale` (`BossBodyBonesAwayCm`),
+	 * which is what a body of a man's size is held to. `bFallsOrRises`: the body falls dead, rises out of the ground or
+	 * is put together, which leaves the place it stands at on purpose: TWICE ITS HEIGHT, thrown one height and lying one
+	 * from where it stood.
+	 */
+	static float BonesMayBeAwayCm(float StandsHighCm, bool bFallsOrRises = false, float Scale = 1.0f);
 
 	/** Whether its capsule's middle lies within the first player's screen now. False with no player's view. */
 	bool IsWithinThePlayersScreen() const;
@@ -2976,8 +2994,19 @@ public:
 
 	/** The middle of its drawn bones further than this from where the body was made with it is out of place: 2 m for a
 	 *  body of scale 1, and as many times more as a larger one is scaled (the Warlord's 2.49 makes it 4.98 m). The
-	 *  furthest any played part of a Greystone clip measured on 2026-12-30 has it is 62 cm, as he lands. A judgement. */
+	 *  furthest any played part of a Greystone clip measured on 2026-12-30 has it is 62 cm, as he lands. A judgement.
+	 *  THE LEAST A BODY IS HELD TO: a taller one is held to a share of its height (`BonesMayBeAwayCm`). */
 	static constexpr float BossBodyBonesAwayCm = 200.0f;
+
+	/** The middle of a standing body's bones may lie this many of its standing heights from where it was made. BETWEEN
+	 *  TWO MEASURED BODIES, both the Prime Helix's, which stands 412 cm: both arms thrown over its head are 0.66 of its
+	 *  height, and the first frame of its `Spawn` clip, where the whole body is in the air, is 0.97. A judgement. */
+	static constexpr float BodyBonesAwayHeights = 0.75f;
+
+	/** And this many for a body that falls dead, rises or is put together. THE FURTHEST OF THE DEATHS MEASURED ON
+	 *  2026-12-30 IS 1.53: Kwang's `Death_Bwd`, 273 cm for a body 179 high, whose pelvis ends 240 cm behind where it
+	 *  stood. The dead's rising clips begin 1.38 under the floor, the Mannequin's deaths end 1.29 away. A judgement. */
+	static constexpr float FallenBodyBonesAwayHeights = 2.0f;
 
 	/** Not drawn for this long, though its capsule's middle has stood within the player's screen for as long, is
 	 *  unseen: one second, after which the engine stops bringing a body's bones up to date. UNTIL THE PLAYED FIGHT OF

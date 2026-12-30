@@ -165,11 +165,74 @@ lying 2 s. Judgements, unseen so far.
   creature takes its rank). It costs the bones of one body in the frames that body is not drawn; a boss is nearly always on the screen.
 - **The line measures the drawn bones**, as in the table above, so this fault is named within a second.
 - **Every clip an enemy or a minion has loaded is read** for it in the editor's tests
-  (`Cataclysm.ClipBody.NoClipOfAnEnemyOrAMinionTakesItsBodyAwayOrDrawsItBelowHalfItsSize`): at 60 steps, the middle of its bones at most
-  2 m of the body's own size from where it was made, its bones at least half their size. A clip that means it stands in a list in that
-  file with its reason and with what of it is played; the first is `Ability_Ultimate`. The table goes to the log under `CLIPBODY|`. NOT
-  RUN YET. A clip a creature loads only at its first use is not seen by it.
+  (`Cataclysm.ClipBody.NoClipOfAnEnemyOrAMinionTakesItsBodyAwayOrDrawsItBelowHalfItsSize`): at 60 steps, the middle of its bones no
+  further from where it was made than its limit (below), its bones at least half their size. A clip that means it stands in a list in
+  that file with its reason and with what of it is played; the first is `Ability_Ultimate`. The table goes to the log under `CLIPBODY|`.
+  It ran on 2026-12-30 (`war_boss_3`, 325 clips of 20 skeletons) against a flat 2 m and found thirteen, decided below. A clip a creature
+  loads only at its first use is not seen by it.
 - **The scene fails** when the boss is not drawn for over 2 s though he has stood within the screen as long.
+
+**How far a body's middle may be is counted in its own standing height.** The coordinating session, 2026-12-30, of the thirteen: "None
+of them leaps like Greystone's ... Give these kinds a limit of their own, measured against the creature's standing height (a fallen body
+lies about one height away), not a list of names." What is measured is the middle of all bones as drawn against their middle as the body
+was made, so arms that hold most of a skeleton's bones move it: 34 of Prime Helix's 60 bones are arms and fingers.
+
+| A clip in which a body | May be | Never under | Why that figure |
+|---|---|---|---|
+| stands, walks or strikes | 0.75 of its standing height | 2 m, times its own scale where that is over 1 | Prime Helix throws both arms up and back for its smash: 271 cm of its 412, 0.66 heights, while its pelvis moves 54 cm. The same body 3.7 m up in the air is 401 cm, 0.97. One whole height would have let that pass |
+| falls dead, rises out of the ground or is put together | 2 standing heights | 2 m | A fallen body lies about one height away. The furthest found is Kwang's `Death_Bwd`, thrown 2.4 m back: 273 cm of 179, 1.53 heights |
+
+Which kind a clip is, is asked of the game and not of its name: each enemy's `DeathAnimations`, the Mannequin's six death clips, a
+minion body's `Rises` and `FallsApart`. Standing height is the highest bone over the lowest as the body was made
+(`ACataclysmEnemyCharacter::StandsHighCm`, `BonesMayBeAwayCm`).
+
+| Found | cm | Stands | What it is | Decided |
+|---|---|---|---|---|
+| Prime_Helix `Spawn`, the Void Nexus | 401 at 0.03 s | 412 | NOT A SPAWN IN THE GAME: it is the Nexus's ROAR, played whole. The clip begins with the golem 3.7 m up (pelvis at 368 cm, standing 133) and has it down by 0.33 s. A boss that stood on the floor was drawn in the air on its roar's first frame and fell | CORRECTED: the roar begins 0.33 s into the clip (`RoarClipBeginsAtSeconds`, `PhaseChangeClipBeginsAtSeconds`), at the clip's own speed: its 1.67 s end 0.83 s before the roar's 2.5 s do, where the whole clip ended 0.5 s before. Listed as meant, with only that part read: at most 85 cm there |
+| Creatures/Angler `Walk` | 311 at 0.57 s | 219 | Its root stands in every picture of the clip (its maker places it so). 55 of its 76 bones are its long arm, hand, fingers and threads, which trail behind it as it walks | Meant; listed with that reason. Nothing glides |
+| Prime_Helix `Attack_Special_3` | 271 at 0.65 s | 412 | The smash above. Its root has one key, at nought; it ends where it stands | Within 0.75 heights (309 cm) |
+| Mannequin `MM_Attack_03` | 225 at 1.36 s | 163 | THE ONE CLIP OF THE THIRTEEN THAT GIVES ITS ROOT UP (`bEnableRootMotion`). The game takes that motion out wherever it plays it: the player's body, the Corrupted Stalker and the Consumption Double are set to `IgnoreRootMotion` (issue #1126, the owner's "it's just a slide forward" of 2026-09-01), and a one-shot is a montage, from which the engine takes it | The check now reads such a root held, as the game draws it (`CataclysmClipBody::RootIsHeld`). Expected under 2 m then; NOT MEASURED |
+| Prime_Helix `Death` | 278 | 412 | Falls | 0.67 heights |
+| Kwang `Death_Bwd`, Centurion and Champion | 273 | 179 | Thrown back 2.4 m | 1.53 heights |
+| Murdock `Death_Bwd`, `Death_Fwd`, the Gunner | 221, 201 | 180 | Fall | 1.23 and 1.12 heights |
+| Grux `Death_B`, the Abyssal Warden | 210 | 216 | Falls | 0.97 heights |
+| Mannequin `MM_Death_Back_01`, `_Right_01`, `_Left_01` | 205, 207, 210 | 163 | Fall | 1.26 to 1.29 heights |
+| `AS_SkeletalMage_Rises` | 224 at 0 s | 163 | Climbs out of the ground: it begins under the floor | 1.38 heights |
+
+No root of a Paragon clip among them moves: each has a single key at nought. A clip held over the others (`HoldOver`, a kneeling body) is
+still read with its root as it is; no clip held so gives its root up. The standing heights and the pelvis figures were read from the
+clips' and skeletons' files; the limits, the kinds and the roar's new beginning have not run in the editor.
+
+**The stone is dark granite, of his own.** The coordinating session, 2026-12-30, of the fourth film (`stone_two.jpg`): "HIS STONE LOOKS
+LIKE UNPAINTED PLASTER ... one flat, nearly white grey without a grain, while the chips that fall off him are dark ... Make it dark
+granite: rough, with a visible grain and uneven light and dark patches in world or local space (his own maps cannot be used), cracks
+that are fine at first; in the last second before he breaks out the cracks widen and a dull ember glow shows in them, then the stone is
+thrown off as chips of the SAME stone. Darker than the floor round him (the floor is about 72 of 255), the lit side at most 120."
+
+- **A material of his own**, `/Game/Effects/M_WarlordGranite` (`tools/generate_warlord_granite.py`, its shader words in
+  `tools/warlord_granite.py`). `M_WarlordStone` is NOT his alone, as that ruling supposed: the Brute's rock, the stone of the Void
+  Nexus's room and three film scenes wear it, so it stays as it is. Ruling J7's grey, `8C8C8C`, is gone with `StoneColourHex`.
+- **Worked out from where a point lies on his body as it was made**, in its own centimetres, so grain and cracks stay on his skin as he
+  crouches and rises: specks of 2.2 cm, clouding of 7 cm, patches of 16 and 42 cm, plates of 30 cm with bent seams between them.
+- **It is the stone of the chips.** The chips wear `M_War_Rock`, whose broken side is (0.030, 0.025, 0.019) and whose top (0.108, 0.100,
+  0.087). The granite's darkest is 0.4 of the first and its lightest 0.62 of the second, and a test holds it to them.
+- **It breaks over the stone's last second.** The game tells the material one number, `Breaks`, 0 while he crouches and rising evenly to
+  1 from 3.4 s to 4.4 s (`StoneBreaksShare`). At 0 about half the seams show as hair cracks under a centimetre wide; at 1 every seam is
+  open 2.4 cm and smoulders in the project's fire colour at half strength (the floor's glowing seams are 0.65 to 3). Chips fly as the
+  breaking begins and again as he breaks out, as before.
+
+| What a picture should show (worked out from `stone_two.jpg`, in which the old stone's 0.262 was drawn at 161; NOT SEEN) | |
+|---|---|
+| The middle of his lit side | about 63 of 255; nine tenths of it between 43 and 81 |
+| His lightest crystal in the brightest light | about 104, where the old stone was 201 |
+| His side in his own shade | about 30 |
+| Patches, as the mean of 20 cm of his own | from about 53 to 74 |
+| Cracks while he crouches | 3 to 5% of his skin, nearly black |
+| Cracks as he breaks out | 17 to 20% of his skin; their middles about (172, 83, 38), red twice green |
+
+The owner's approved line for this in `docs/Enemy_Looks.md` reads "Grey stone grows up from his boots. Cracks run through it; then slabs
+fly 8 meters". The dark grey and the cracks are within it; THE EMBER IN THE CRACKS IS NOT IN IT, and the page says a change needs the
+owner. That line is left as it is.
 
 **A round of the scene is known by its boss.** The second run played one round and stood idle for nine minutes: the next round was
 waited for by another floor, and a practice fight begun again builds on the same one. A round begins when a living boss stands on the

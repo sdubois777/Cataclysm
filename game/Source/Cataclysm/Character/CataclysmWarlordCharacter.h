@@ -437,6 +437,24 @@ public:
 	bool IsRisingFromTheStone() const { return bStoneRises; }
 
 	/**
+	 * HOW FAR THE STONE IS BROKEN, 0 to 1, when he has been stone for `SecondsOfStone`: nought while he sinks and
+	 * crouches, rising evenly to 1 over the stone's last `StoneRiseSeconds`, in which he rises. The stone he wears is
+	 * told it in every frame of that second (`StoneBreaksParameter`): its cracks widen from hair cracks and a dull ember
+	 * smoulders in them (`tools/warlord_granite.py`). The coordinating session, 2026-12-30: "in the last second before he
+	 * breaks out the cracks widen and a dull ember glow shows in them, then the stone is thrown off as chips".
+	 */
+	static float StoneBreaksShare(float SecondsOfStone)
+	{
+		return FMath::Clamp((SecondsOfStone - (ReforgeStoneSeconds - StoneRiseSeconds)) / StoneRiseSeconds, 0.0f, 1.0f);
+	}
+
+	/** The stone's one number, as the material names it. */
+	static const TCHAR* StoneBreaksParameter;
+
+	/** The stone as he wears it now, or null while he is flesh. For tests. */
+	class UMaterialInstanceDynamic* StoneWorn() const { return WornStone; }
+
+	/**
 	 * THE STONE CRACKS AND FALLS OFF HIM: chips thrown out from his feet and low dust, as he begins to rise and again as
 	 * he breaks out. The same stones and dust as `StruckGroundSkillRow`. Judgements: 4.5 m wide, 24 chips, lying 2 s.
 	 */
@@ -451,12 +469,11 @@ public:
 	class UAnimSequence* LeapClip() const { return LeapAnimation; }
 	class UAnimSequence* StoneClip() const { return StoneAnimation; }
 
-	/** The grey he turns, sRGB hex (ruling J7). A judgement of slice L3. */
-	static const TCHAR* StoneColourHex;
-
-	/** The stone's material: a project one marked for skeletal meshes, built by `tools/generate_stone_material.py`.
-	 * Not the engine's `BasicShapeMaterial`, which ruling J7 chose: it lacks that mark, so the packaged game of
-	 * 2026-12-12 drew his body with the engine's default material while he was stone (fix/warlord-play-1). */
+	/** The stone's material: DARK GRANITE of his own, a project material marked for skeletal meshes, built by
+	 * `tools/generate_warlord_granite.py`. Not the engine's `BasicShapeMaterial`, which ruling J7 chose: it lacks that
+	 * mark, so the packaged game of 2026-12-12 drew his body with the engine's default material while he was stone
+	 * (fix/warlord-play-1). And not the flat grey `M_WarlordStone` of that day, which in the film of 2026-12-30 "looks
+	 * like unpainted plaster"; the Brute's rock and the Void Nexus's room still wear that one. */
 	static const TCHAR* StoneMaterialPath;
 
 	/** The material he turns to stone with, or null where it is absent. For tests. */
@@ -863,7 +880,7 @@ private:
 	/** He breaks out: the circle strikes, and he is flesh again. */
 	void BreakOut();
 
-	/** His body and helm in grey, or their own materials again. */
+	/** His body and helm in the stone, or their own materials again. */
 	void WearTheStone(bool bStoneNow);
 
 	/** Chips of the stone thrown out from his feet, and dust. */
@@ -1019,9 +1036,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UAnimSequence> StoneAnimation;
 
-	/** The stone's material (`StoneMaterialPath`), painted grey for the stone. */
+	/** The stone's material (`StoneMaterialPath`). */
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInterface> StoneBase;
+
+	/** The stone as he wears it, which is told how far it is broken. Null while he is flesh. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> WornStone;
 
 	/** His own materials while he is stone, body's then helm's, to put back. */
 	UPROPERTY(Transient)

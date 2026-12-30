@@ -51,6 +51,7 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/UnrealType.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/SoftObjectPath.h"
 
 /**
@@ -2203,16 +2204,37 @@ bool FCataclysmWarlordReforgedLeapsAndTurnsToStone::RunTest(const FString&)
 	TestFalse(TEXT("**after 1.267 s the leap is over**"), Boss->IsLeaping());
 	TestEqual(TEXT("**he stands on the centre**"), FVector::Dist2D(Boss->GetActorLocation(), Scene.Centre), 0.0, 1.0);
 	TestTrue(TEXT("**and is stone**"), Boss->IsStone());
-	TestTrue(TEXT("**every material he wears is grey**"), Boss->StoneMaterialSlots() > 0);
+	TestTrue(TEXT("**every material he wears is the stone**"), Boss->StoneMaterialSlots() > 0);
+	// THE STONE IS WHOLE WHILE HE CROUCHES AND BREAKS IN ITS LAST SECOND (the coordinating session, 2026-12-30): its
+	// cracks widen and an ember smoulders in them, by the one number the game tells it.
+	UMaterialInstanceDynamic* const Worn = Boss->StoneWorn();
+	if (TestNotNull(TEXT("**he wears one stone, which can be told how far it is broken**"), Worn))
+	{
+		TestEqual(TEXT("**whole as he turns to it**"), Worn->K2_GetScalarParameterValue(Warlord_t::StoneBreaksParameter),
+				  0.0f);
+	}
 	TestEqual(TEXT("**taking 90% less while he is stone**"), Boss->DamageTakenShareFromItsOwnMechanics(),
 			  0.1f * Guarded, 0.0001f);
 
-	Scene.Run(4.3f);
+	Scene.Run(2.0f);
+	if (Worn)
+	{
+		TestEqual(TEXT("**whole still while he crouches, 2 s into the stone**"),
+				  Worn->K2_GetScalarParameterValue(Warlord_t::StoneBreaksParameter), 0.0f);
+	}
+	Scene.Run(2.3f);
 	TestTrue(TEXT("CONTROL: 5.57 s in, he is still stone"), Boss->IsStone());
 	TestTrue(TEXT("CONTROL: and still changing life"), Boss->IsChangingPhase());
+	if (Worn)
+	{
+		const float Broken = Worn->K2_GetScalarParameterValue(Warlord_t::StoneBreaksParameter);
+		TestTrue(*FString::Printf(TEXT("**4.3 s into the stone it is told it is about nine tenths broken (%.3f)**"), Broken),
+				 Broken > 0.75f && Broken < 1.0f);
+	}
 	Scene.Run(0.2f);
 	TestFalse(TEXT("**after 4.4 s of stone he breaks out**"), Boss->IsStone());
 	TestEqual(TEXT("**in his own materials again**"), Boss->StoneMaterialSlots(), 0);
+	TestNull(TEXT("**and wears no stone**"), Boss->StoneWorn());
 	TestFalse(TEXT("**his change of life is over**"), Boss->IsChangingPhase());
 	TestEqual(TEXT("**and he takes his Guard's share again**"), Boss->DamageTakenShareFromItsOwnMechanics(),
 			  Warlord_t::GuardDamageTakenShare(Boss->GuardHeld()), 0.0001f);
@@ -2345,7 +2367,7 @@ bool FCataclysmWarlordTheStoneNeverPlaysTheLeapIntoTheSky::RunTest(const FString
 	TestTrue(TEXT("**for the last second he rises**"), Boss->IsRisingFromTheStone());
 	TestFalse(TEXT("**the pose is let go**"), Boss->IsStoneHeld());
 	TestEqual(TEXT("**the stone cracks and chips of it fall off him**"), Boss->TimesStoneFellOff(), 1);
-	TestTrue(TEXT("**he is stone still, and grey**"), Boss->IsStone() && Boss->StoneMaterialSlots() > 0);
+	TestTrue(TEXT("**he is stone still, and wears it**"), Boss->IsStone() && Boss->StoneMaterialSlots() > 0);
 	if (bPack)
 	{
 		TestEqual(TEXT("**on the clip's last second, past its leap**"), Position(), Clip->GetPlayLength() - 1.0f, 0.001f);
@@ -2511,6 +2533,17 @@ bool FCataclysmWarlordStoneIsMarkedForSkeletalMeshes::RunTest(const FString&)
 			 Stone->GetPathName().StartsWith(TEXT("/Game/")));
 	const UMaterial* Base = Stone->GetMaterial();
 	TestTrue(TEXT("**marked for skeletal meshes**"), Base && Base->GetUsageByFlag(MATUSAGE_SkeletalMesh));
+	// DARK GRANITE THAT BREAKS, and not the flat grey of 2026-12-12 (the coordinating session, 2026-12-30).
+	float Whole = -1.0f;
+	TestTrue(TEXT("**it has the number the game tells it, and is whole as made**"),
+			 Stone->GetScalarParameterValue(FName(ACataclysmWarlordCharacter::StoneBreaksParameter), Whole) && Whole == 0.0f);
+	TestEqual(TEXT("**the stone is whole as he turns to it**"), ACataclysmWarlordCharacter::StoneBreaksShare(0.0f), 0.0f);
+	TestEqual(TEXT("**and whole until its last second begins, 3.4 s in**"), ACataclysmWarlordCharacter::StoneBreaksShare(3.4f), 0.0f,
+			  0.0001f);
+	TestEqual(TEXT("**half broken half way through that second**"), ACataclysmWarlordCharacter::StoneBreaksShare(3.9f), 0.5f,
+			  0.0001f);
+	TestEqual(TEXT("**all of it as he breaks out**"), ACataclysmWarlordCharacter::StoneBreaksShare(4.4f), 1.0f, 0.0001f);
+	TestEqual(TEXT("**and no further**"), ACataclysmWarlordCharacter::StoneBreaksShare(9.0f), 1.0f);
 	return true;
 }
 

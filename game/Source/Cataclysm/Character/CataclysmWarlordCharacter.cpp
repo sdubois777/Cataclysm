@@ -68,8 +68,8 @@ const TCHAR* ACataclysmWarlordCharacter::VolleyTags = TEXT("Type.AOE.PointBlank,
 const TCHAR* ACataclysmWarlordCharacter::LeapClipName = TEXT("Ability_E");
 const TCHAR* ACataclysmWarlordCharacter::StoneClipName = TEXT("Ability_Ultimate");
 const TCHAR* ACataclysmWarlordCharacter::StruckGroundSkillRow = TEXT("War_Warhammer_Special");
-const TCHAR* ACataclysmWarlordCharacter::StoneColourHex = TEXT("8C8C8C");
-const TCHAR* ACataclysmWarlordCharacter::StoneMaterialPath = TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone");
+const TCHAR* ACataclysmWarlordCharacter::StoneMaterialPath = TEXT("/Game/Effects/M_WarlordGranite.M_WarlordGranite");
+const TCHAR* ACataclysmWarlordCharacter::StoneBreaksParameter = TEXT("Breaks");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
 // THE PROPOSAL'S ROW 7: "Ability_Q 0.933, repeated; the effects P_Greystone_SwordSpinning_*" (ruling M7).
@@ -154,8 +154,8 @@ ACataclysmWarlordCharacter::ACataclysmWarlordCharacter()
 	HelmMesh->SetCanEverAffectNavigation(false);
 	HelmMesh->CanCharacterStepUpOn = ECB_No;
 
-	// THE STONE'S MATERIAL: a project one marked for skeletal meshes. Not the engine's basic one of ruling J7, which a
-	// packaged game draws as its default material on his body (the owner's play of 2026-12-12, fix/warlord-play-1).
+	// THE STONE'S MATERIAL: dark granite, a project one marked for skeletal meshes. Not the engine's basic one of ruling
+	// J7, which a packaged game draws as its default material on his body (the owner's play of 2026-12-12).
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stone(StoneMaterialPath);
 	if (Stone.Succeeded())
 	{
@@ -1426,6 +1426,11 @@ void ACataclysmWarlordCharacter::StepTheReforging(float NowSeconds)
 		}
 		ShedStone();
 	}
+	// AND THE STONE BREAKS AS HE RISES: its cracks widen and an ember smoulders in them (`StoneBreaksShare`).
+	if (bStoneRises && WornStone)
+	{
+		WornStone->SetScalarParameterValue(StoneBreaksParameter, StoneBreaksShare(NowSeconds - StoneBeganAt));
+	}
 	// "THE CIRCLE MARKED FOR THE LAST 1.7 s".
 	if (!bCircleShown && NowSeconds + UE_KINDA_SMALL_NUMBER >= EndsAt - ReforgeCircleMarkedSeconds)
 	{
@@ -1548,22 +1553,23 @@ void ACataclysmWarlordCharacter::WearTheStone(bool bStoneNow)
 		{
 			return;
 		}
-		UMaterialInstanceDynamic* Grey = UMaterialInstanceDynamic::Create(StoneBase, this);
-		if (!Grey)
+		// ONE STONE FOR ALL OF HIM, whole as it is made: its one number is nought until he rises (`StepTheReforging`).
+		WornStone = UMaterialInstanceDynamic::Create(StoneBase, this);
+		if (!WornStone)
 		{
 			return;
 		}
-		Grey->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(StoneColourHex)));
 		for (UMeshComponent* Part : Parts)
 		{
 			for (int32 Slot = 0; Part && Slot < Part->GetNumMaterials(); ++Slot)
 			{
 				OwnMaterials.Add(Part->GetMaterial(Slot));
-				Part->SetMaterial(Slot, Grey);
+				Part->SetMaterial(Slot, WornStone);
 			}
 		}
 		return;
 	}
+	WornStone = nullptr;
 	// HIS OWN AGAIN, slot for slot in the order they were taken off.
 	int32 Taken = 0;
 	for (UMeshComponent* Part : Parts)
