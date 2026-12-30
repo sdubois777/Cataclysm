@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The Demonic Greatsword's six looks and movements are made anew
+
+**SAID FIRST.** Nothing here has been built, rendered or filmed when this is written, and nobody has played it. It changes no damage, no reach
+and no time. The lines the owner approved in `docs/Skill_Looks.md` stand word for word; what changes is how near the game comes to them.
+
+**Why.** The owner's rule of 2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that fits
+how the skill is intended to look." And: "Also, include the character animations when using abilities into that." The measure is what the owner
+said of the Dagger's sample ("these look fantastic") and of the Warhammer and the Greataxe on 2026-12-23 ("Looks right now"): stone first, thin
+deep glow. The owner has not seen the Greatsword's film and has said nothing about this weapon. The coordinating session did not accept the film of
+2026-12-26 and called it the weakest of the ten Demonic weapons. A skill is right when a stranger who sees one second of it could write the
+approved line down.
+
+**What a stranger saw in that film, weakest first, and what was behind it.**
+
+| Skill | What was seen | The cause |
+|---|---|---|
+| The Whole Weight | A thin flame on the raised blade; then a thick closed orange half ring far out that runs away; blurred red stains | The fall was a front that began 110 cm out, apart from the sword. A closed band is forbidden. The cracks were 16 cm deep |
+| Unbroken | A man with his legs apart; a dark lump on one foot | The plates were 26 to 42 cm long and their cracks glowed at 0.8; nothing came off them while they stood |
+| Buried Fire | The sword lying flat and black behind him among red stains; later a white ball and a slanted spray | It was placed as a weapon lodged in a standing body, 15 degrees below level. The cracks never changed. The column was thrown flames and a glow ball |
+| Basic attack | A short, thick, ragged crescent beyond the enemy | Flames along the arc in place of an edge; the stepping foot was pushed 53 cm along the floor |
+| Backswing | An orange patch on the floor while he waits, then a feathery band | The heat showed only as thin lines on dark iron; what was seen was its light on the floor |
+| Inexorable | Dark scratches and a faint glow | The wall's brightness went by the way run over twice the skill's own, so it never passed half |
+
+**JUDGED by the session that builds it** (the coordinating session and the owner have not ruled on these):
+
+- **A weapon driven into the floor stands on its striking end**, its grip above it and leaning 12 degrees back toward the one who drove it in
+  (`UCataclysmWeaponMeshes::StandingInTheFloorFor`). A weapon lodged in a body keeps its 15 degrees below level.
+- **Buried Fire's cracks brighten with the seconds the sword has stood**, from a tenth of their glow to all of it over the skill's ten seconds
+  (`ACataclysmGroundLook::GlowAs`), and the whole blade heats with them.
+- **The whole blade heats, not only its lines**, for Backswing and The Whole Weight and for the sword that stands: iron, dull red, orange, and
+  white at the edge when the hold is full. A weapon that is heated by another skill looks as it did.
+- **The Greatsword's cracks are 26, 38 and 40 cm deep** (Unbroken's leap, The Whole Weight, Buried Fire; they were 14, 16 and 16). At 14 the walls
+  of a crack were most of its width from the game's camera. The Warhammer's is seen at 45, and the Greatsword stays under it. No stone is thrown
+  and no slab leans: the ruling of 2026-12-23 stands.
+- **The Whole Weight's fire climbs from 90 cm above the blade to 420** with the hits taken, and falls WITH the sword: a sheet from overhead to the
+  floor, then tongues of uneven reach over the half circle, or the whole one. No closed front.
+- **Inexorable's wall is a wall from the first step.** How far the run has gone is seen at its edges, which grow brighter up to the skill's own
+  14 metres and turn white beyond them. That keeps the judgement of 2026-12-23, that the enchantment's 28 metres are seen to go on growing, and
+  ends its cost, a wall nobody saw.
+- **Buried Fire's column is 320 cm high and 740 after ten seconds**, a shaft that stands for a moment in place of flames thrown up.
+- **Unbroken's stone is half as large again** (plates of 36 to 62 cm) and its cracks glow at 1.4. While it stands, embers and grit come off it.
+  It shatters into pieces and lines.
+- **The leap's trail and the sword called back have effects of their own**: a burning bow through the air, and a streak at chest height. Both were
+  the streak that every Demonic skill shares.
+- **A foot that travels is off the floor.** In the two basic cuts, in Backswing let go, in The Whole Weight's fall, in Buried Fire and at the end of
+  the charge, a foot was moved from one key pose to the next with both on the floor. Each is a step now, and the swing of Backswing turns over
+  feet that stay. `tools/tests/test_own_movements.py` measures it on a body of straight limbs: no more than 14 cm of a clip is spent within 1.5 cm
+  of the floor while travelling.
+- **Each skill has a film scene out of a run in a curve** beside the standing one (`basic_running` and the five like it).
+
+**Not changed, and seen while reading:** the Fire Skewer's spear in the ground is placed in the same way as the sword was and probably lies as
+flat. It is the Spear's.
+
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".

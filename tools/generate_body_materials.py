@@ -16,7 +16,8 @@ M_FX_BodyHeat: laid over the body's own material. Light on the outline only, so 
 and thin half a second later.
 M_FX_WeaponHeat: laid over a weapon's own material. Its striking end, `HotCm` long up to `EndZ` on the weapon's own up axis, begins to
 glow at `StartedAt`, is hottest at `HottestAt` and cools from `CoolsAt` on. It stays dark iron with the heat in thin lines;
-`White` 1 makes the middle of a line pale, 0 leaves it the damage type's colour.
+`White` 1 makes the middle of a line pale, 0 leaves it the damage type's colour. `Whole` 1 is a blade: all of its hot part glows, red, then the colour,
+then pale.
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ import generate_ground_looks as ground  # noqa: E402
 
 #: The defaults. `FallsAt` lies so far ahead that a body nobody lets fall stands.
 SCALARS = {"FallsAt": 1.0e8, "FallsIn": 1.0, "FloorZ": 0.0, "StartedAt": -100.0, "Strong": 3.0, "Thin": 1.7, "EndZ": 50.0, "HotCm": 25.0, "White": 0.0,
-           "HottestAt": -99.0, "CoolsAt": 1.0e8, "AshCm": 0.0, "FlaredAt": -100.0}
+           "HottestAt": -99.0, "CoolsAt": 1.0e8, "AshCm": 0.0, "FlaredAt": -100.0, "Whole": 0.0}
 BODY_CM = 190.0
 
 
@@ -133,8 +134,19 @@ if (AshCm > 0)
 	float3 Ash = lerp(float3(0.012, 0.011, 0.010), float3(0.095, 0.092, 0.088), smoothstep(0.3, 0.7, Rough)) * (0.45 + 0.55 * Faces);
 	return Ash + Colour * (1.5 * Cinder + (1.4 + Rough) * Edge * (1 + 2 * Flare)) + float3(1.0, 0.8, 0.55) * 7.0 * White * Flare * Edge;
 }
-Cover = saturate(max(Here * 0.55, Line));
 float3 Iron = float3(0.010, 0.009, 0.009) * (0.4 + Rough) + Colour * Colour * 0.35 * Here * (1 - Faces);
+if (Whole > 0)
+{
+	// A BLADE GLOWS ALL OVER ITS HOT PART, as iron in a forge: a dull dark red first, then the damage type's colour, and pale at the end, unevenly, and
+	// the hottest lines in it still show. A blade is a hand wide: of thin lines on dark iron nothing was seen from the game's distance, so Backswing's
+	// "red to white" was a patch of light on the floor (the film of 2026-12-26). A hammer's head keeps its lines.
+	float Temper = saturate(Heat * (0.7 + 0.6 * Rough));
+	float3 Metal = Colour * float3(0.9, 0.42, 0.3) * 0.9 * smoothstep(0.04, 0.4, Temper) + Colour * 2.4 * smoothstep(0.35, 0.8, Temper)
+		+ float3(1.0, 0.8, 0.55) * 5.0 * White * smoothstep(0.72, 1.0, Temper) + Colour * 1.6 * Line;
+	Cover = saturate(Here * (0.55 + 0.45 * Temper));
+	return lerp(Iron, Metal, smoothstep(0.0, 0.25, Temper));
+}
+Cover = saturate(max(Here * 0.55, Line));
 return lerp(Iron, Colour * (0.6 + 3.2 * Line) + float3(1.0, 0.7, 0.35) * 2.2 * White * smoothstep(0.7, 1.0, Line) * Wide, Line);
 """
 
@@ -152,7 +164,7 @@ def weapon(noise) -> None:
              "Noise": g.node(unreal.MaterialExpressionTextureObject, texture=noise,
                              sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)}
     asked |= {"N": g.node(unreal.MaterialExpressionPixelNormalWS), "V": g.node(unreal.MaterialExpressionCameraVectorWS)}
-    asked |= {name: g.scalar(name) for name in ("StartedAt", "HottestAt", "CoolsAt", "EndZ", "HotCm", "White", "AshCm", "FlaredAt")}
+    asked |= {name: g.scalar(name) for name in ("StartedAt", "HottestAt", "CoolsAt", "EndZ", "HotCm", "White", "AshCm", "FlaredAt", "Whole")}
     its = ground.code(g, WEAPON, asked, ground.THREE, (("Cover", ground.ONE),))
     g.out((its, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out((its, "Cover"), unreal.MaterialProperty.MP_OPACITY)

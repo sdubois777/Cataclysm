@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCurseSpread.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmMadness.h"
@@ -1973,6 +1974,31 @@ bool FCataclysmLooksLodgedTest::RunTest(const FString&)
 	return true;
 }
 
+CATACLYSM_LOOKS_SHAPES_TEST(FCataclysmLooksStandsInTheFloorTest, "Cataclysm.SkillLooksShapes.AWeaponDrivenIntoTheFloorStandsOnItsStrikingEnd")
+
+/**
+ * The same weapon, driven into the floor by somebody who faces along X. Buried Fire's sword was placed with `LodgedFor` until 2026-12-30 and lay
+ * 15 degrees below level: flat on the floor (the film of 2026-12-26).
+ */
+bool FCataclysmLooksStandsInTheFloorTest::RunTest(const FString&)
+{
+	const FBoxSphereBounds Bounds(FVector(0.0, 0.0, 40.0), FVector(15.0, 3.0, 40.0), 45.0);
+	const FVector Where(100.0, 50.0, -18.0);
+	const FName Base(TEXT("Weapon_Greatsword"));
+	const FTransform Stands = UCataclysmWeaponMeshes::StandingInTheFloorFor(nullptr, Base, Bounds, 1.5f, Where, FVector::ForwardVector);
+	const FVector Strikes = Stands.TransformPosition(UCataclysmWeaponMeshes::StrikingPart(nullptr, Base, Bounds));
+	const FVector Grip = Stands.TransformPosition(FVector::ZeroVector);
+	const double LongCm = FVector::Dist(Grip, Strikes);
+	TestTrue(*FString::Printf(TEXT("**what strikes is where it was driven in** (%s)"), *Strikes.ToString()), Strikes.Equals(Where, 0.1));
+	TestTrue(*FString::Printf(TEXT("**IT STANDS: its grip is nearly straight above** (%.1f of %.1f cm)"), Grip.Z - Where.Z, LongCm), Grip.Z - Where.Z > 0.95 * LongCm);
+	TestTrue(*FString::Printf(TEXT("and leans back toward whoever drove it in (%s)"), *Grip.ToString()), Grip.X < Where.X - 0.1 * LongCm && Grip.X > Where.X - 0.35 * LongCm);
+	TestTrue(TEXT("at its own size"), Stands.GetScale3D().Equals(FVector(1.5), 1.0e-4));
+	// CONTROL: the pose for a body is not a standing one, which is why the floor has its own.
+	const FTransform Lies = UCataclysmWeaponMeshes::LodgedFor(nullptr, Base, Bounds, 1.5f, Where, FVector::ForwardVector);
+	TestTrue(TEXT("CONTROL: as in a body it would lie nearly level"), Lies.TransformPosition(FVector::ZeroVector).Z - Where.Z < 0.4 * LongCm);
+	return true;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // THE DEMONIC GREATSWORD AND SPEAR, 2026-12-23. These read the shipped table and give no rows.
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -2112,9 +2138,20 @@ bool FCataclysmLooksBuriedFireTest::RunTest(const FString&)
 		{
 			return false;
 		}
+		// THE CRACKS IT STANDS AMONG "brighten every second" (the approved line). Until 2026-12-30 they glowed as they opened and never changed.
+		const ACataclysmGroundZone* const Burns = Sword->Fire.Get();
+		const ACataclysmGroundLook* const Cracks = Burns && Burns->LooksUnderIt.Num() > 0 ? Burns->LooksUnderIt[0].Get() : nullptr;
+		if (!TestNotNull(TEXT("set-up: cracks lie under the sword"), Cracks))
+		{
+			return false;
+		}
+		const float GlowedFirst = Cracks->GlowsAs();
+		TestTrue(TEXT("the cracks begin dim"), GlowedFirst < 0.25f);
 		CataclysmTestWorld::RunClock(Scene.World, 5.0f);
 		const float Stood = Sword->SecondsPlanted() / 10.0f;
 		TestEqual(TEXT("**AS HOT AS IT STOOD LONG**"), Scene.Answer.Strengths.Last(), Stood, 0.11f);
+		TestTrue(TEXT("**THE CRACKS ARE BRIGHTER FIVE SECONDS LATER**"), Cracks->GlowsAs() > GlowedFirst + 0.3f);
+		TestEqual(TEXT("as bright as the sword stood long"), Cracks->GlowsAs(), Stood, 0.11f);
 		const FVector Where = Sword->GetActorLocation();
 		Scene.User.Character->SetActorLocation(FVector(-6.0f * M, 0.0f, Scene.User.Character->GetActorLocation().Z));
 		Buried->PullTheWeaponFree();
@@ -2433,7 +2470,8 @@ bool FCataclysmLooksUnbrokenTest::RunTest(const FString&)
 			return false;
 		}
 		CataclysmTestWorld::RunClock(Scene.World, 1.0f);
-		TestEqual(TEXT("**STONE IS ON THE LEGS**"), Scene.At(EMoment::While).Num(), 1);
+		// TWO: the stone itself, and the embers, grit and light that come off it.
+		TestEqual(TEXT("**STONE IS ON THE LEGS, and what comes off it is seen with it**"), Scene.At(EMoment::While).Num(), 2);
 		TestEqual(bLeaps ? TEXT("**THE LEAP IS SEEN**") : TEXT("CONTROL: no leap"), Scene.At(EMoment::Step).Num(), bLeaps ? 1 : 0);
 		TestEqual(TEXT("CONTROL: nothing shatters yet"), Scene.At(EMoment::Finish).Num(), 0);
 		if (!bLeaps && TestTrue(TEXT("set-up: the stone was told how high it is"), !Scene.Answer.Strengths.IsEmpty()))

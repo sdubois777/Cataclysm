@@ -306,6 +306,9 @@ private:
 	TArray<TWeakObjectPtr<UObject>> Looks;
 	float LooksFullAtSeconds = 0.0f;
 
+	/** The cracks it stands among glow as a share of their brightest: "glowing cracks that brighten every second" (the approved page). */
+	void GlowTheCracks(float Share) const;
+
 	/** Whether `HandBack` has run. The sword still stands and the hands are still empty; only the stats are back. */
 	bool bHandedBack = false;
 

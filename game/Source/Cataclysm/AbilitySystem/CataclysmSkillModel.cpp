@@ -77,7 +77,7 @@ namespace CataclysmSkillModelFile
 	constexpr float PlateFallsForSeconds = 1.1f;
 	constexpr float PlateShrinksInSeconds = 0.25f;
 	/** How the cracks of the stone glow while it is worn, how much brighter at the first step, and how fast that is over. */
-	constexpr float CracksGlow = 0.8f;
+	constexpr float CracksGlow = 1.4f;
 	constexpr float CracksBlaze = 2.6f;
 	constexpr float BlazesForSeconds = 0.35f;
 
@@ -93,17 +93,19 @@ namespace CataclysmSkillModelFile
 	};
 	/**
 	 * FROM THE FEET UP, right and left in turn. `Side` counts outward from the front, on either leg. FOUR AT A TIME, one step for each second that
-	 * the user stands: feet, shins, knees, hips. As large as they are since 2026-12-24: the ten smaller ones could not be seen from the game's distance.
+	 * the user stands: feet, shins, knees, hips. HALF AS LARGE AGAIN SINCE 2026-12-30, each longer than the part of the leg it sits on, so that they
+	 * overlap to one casing of stone about twice as thick as the leg: at 26 to 42 cm they were plates on a dark leg, and from the game's distance a
+	 * dark lump on one foot was all that was seen (the film of 2026-12-26). Before 2026-12-24 they were smaller still.
 	 */
 	constexpr FPlatePlace OnTheLegs[] = {
-		{TEXT("foot_r"), TEXT("ball_r"), 0.45f, 0.0f, 27.0f, 7.0f},		{TEXT("foot_l"), TEXT("ball_l"), 0.45f, 0.0f, 27.0f, 7.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.86f, 75.0f, 26.0f, 9.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.86f, 75.0f, 26.0f, 9.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.52f, 5.0f, 35.0f, 10.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.50f, -5.0f, 34.0f, 10.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.42f, 110.0f, 33.0f, 11.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.46f, 115.0f, 34.0f, 11.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.02f, 10.0f, 30.0f, 13.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.02f, 15.0f, 31.0f, 13.0f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.80f, 80.0f, 33.0f, 13.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.78f, 85.0f, 32.0f, 13.0f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.46f, 25.0f, 38.0f, 14.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.44f, 20.0f, 39.0f, 14.0f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.18f, 85.0f, 42.0f, 16.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.20f, 80.0f, 41.0f, 16.0f}};
+		{TEXT("foot_r"), TEXT("ball_r"), 0.45f, 0.0f, 36.0f, 8.0f},		{TEXT("foot_l"), TEXT("ball_l"), 0.45f, 0.0f, 36.0f, 8.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.86f, 75.0f, 40.0f, 11.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.86f, 75.0f, 40.0f, 11.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.52f, 5.0f, 52.0f, 12.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.50f, -5.0f, 51.0f, 12.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.42f, 110.0f, 50.0f, 13.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.46f, 115.0f, 51.0f, 13.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.02f, 10.0f, 46.0f, 15.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.02f, 15.0f, 47.0f, 15.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.80f, 80.0f, 50.0f, 15.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.78f, 85.0f, 49.0f, 15.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.46f, 25.0f, 58.0f, 16.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.44f, 20.0f, 59.0f, 16.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.18f, 85.0f, 62.0f, 18.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.20f, 80.0f, 61.0f, 18.0f}};
 	static_assert(UE_ARRAY_COUNT(OnTheLegs) == ACataclysmSkillModel::MostPlates);
 
 	UMaterialInstanceDynamic* PaintedWith(const TCHAR* Path, UObject& Owner, FName DamageType, double Now)
