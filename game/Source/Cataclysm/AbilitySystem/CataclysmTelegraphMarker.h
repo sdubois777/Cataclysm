@@ -109,6 +109,18 @@ public:
 	 *  floor without standing up far enough to read as an object. */
 	static constexpr float MarkerThicknessCm = 4.0f;
 
+	/** How many steps under the fill a circle's lowest band lies: its dark edge (`BuildCircleBand`). */
+	static constexpr int32 LowestBandStepsDown = 3;
+
+	/**
+	 * How high over the floor the top of a marker's lowest piece is: a circle's dark edge, 1.6 cm. A marker stands
+	 * `CataclysmEffectPlacement::LiftCm` over the floor, a band is `MarkerThicknessCm` thick round its own middle,
+	 * and each step down lowers it by a fifth of that. A cone's and a reach area's flat pieces lie at the lift
+	 * itself. What the floor draws as a mark stays under `CataclysmEffectPlacement::FloorMarksStayUnderCm`.
+	 */
+	static constexpr float LowestPieceOverTheFloorCm =
+		2.0f + MarkerThicknessCm * 0.5f - MarkerThicknessCm * 0.2f * LowestBandStepsDown;
+
 	/**
 	 * The three ring widths, in centimetres, outermost first. Their sum is how
 	 * far the marker's decoration extends past the area that actually hurts.
@@ -321,22 +333,25 @@ public:
 	bool ReachAreaCovers(const FVector& Where) const;
 
 	/**
-	 * THE MOMENT THE ATTACK IT WARNED OF LANDS, for a reach area or a cone: its fill is painted whole in `ColourHex` at
-	 * `LandedFillOpacity`, and it is taken away `Seconds` from now. The coordinating session, 2026-12-12, for the
-	 * Warlord's Volley: "when the Volley fires, something visible must happen in the two marked quarters"; the owner's
-	 * direction is that every boss attack is visible. Slice L2.
+	 * THE MOMENT THE ATTACK IT WARNED OF LANDS, for a reach area or a cone: ITS FILL GOES AT ONCE, the bright line of
+	 * its edge is painted in `ColourHex`, and it is taken away `Seconds` from now. What the blow does to the ground is
+	 * the caller's to show (the Warlord throws up stone chips and dust).
+	 *
+	 * UNTIL 2026-12-30 THE FILL WAS PAINTED WHOLE in that colour at 70% for 0.4 s: two quarters of the Warlord's arena
+	 * turned flat pale yellow, over floor, burning ground and pits alike, like paper laid on them. The owner,
+	 * 2026-12-27, of that fight: "the telegraph textures were tearing and weird looking".
 	 *
 	 * @return false, and nothing changed, for any other marker, for a time that is not positive, for no colour, or
 	 *         with no material to paint with
 	 */
 	bool ShowItLanded(const TCHAR* ColourHex, float Seconds);
 
-	/** The colour `ShowItLanded` painted, sRGB hex; empty until it lands. Read by tests. */
+	/** The colour `ShowItLanded` painted the edge's bright line in, sRGB hex; empty until it lands. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	FString LandedColourHex;
 
-	/** A landed fill's opacity: twice the warning fill's 35%, so the moment reads over it. A judgement of slice L2. */
-	static constexpr float LandedFillOpacity = 0.7f;
+	/** Whether its fill is drawn: not once it has landed. Read by tests. */
+	bool IsFillShown() const;
 
 	/**
 	 * Repaints a plain circle's middle ring and its sweeping fill in `Colour`. Its dark outline and light inner line

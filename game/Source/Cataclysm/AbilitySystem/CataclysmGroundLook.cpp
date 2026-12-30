@@ -605,6 +605,17 @@ ACataclysmGroundLook* ACataclysmGroundLook::ScatterPieces(AActor& User, FName Sk
 	return Made;
 }
 
+ACataclysmGroundLook* ACataclysmGroundLook::ThrowUpChips(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, int32 Count, float Seconds,
+														 FName DamageType)
+{
+	ACataclysmGroundLook* const Made = ScatterPieces(User, SkillRow, At, RadiusCm, Count, Seconds, DamageType);
+	if (Made)
+	{
+		Made->RaiseDust(Made->GetActorLocation(), RadiusCm);
+	}
+	return Made;
+}
+
 ACataclysmGroundLook* ACataclysmGroundLook::PryOut(AActor& User, FName SkillRow, const FVector& At, float LongCm, float HighCm, float LateSeconds,
 												   FName DamageType)
 {
@@ -927,19 +938,24 @@ void ACataclysmGroundLook::Close()
 		}
 	}
 	// LOW DUST AND CRUMBS where it shuts.
-	if (UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(Look ? Look->Parts->Settle : TEXT("")))
+	for (const FSettles& One : Settles)
 	{
-		for (const FSettles& One : Settles)
-		{
-			UNiagaraComponent* Dust = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-				GetWorld(), System, One.At, FRotator::ZeroRotator, FVector(One.RadiusCm / CataclysmGroundLookFile::SettleRadiusCm),
-				/*bAutoDestroy=*/true, /*bAutoActivate=*/false);
-			if (Dust)
-			{
-				Dust->SetVariableFloat(TEXT("Floor"), 0.0f);
-				Dust->Activate(/*bReset=*/true);
-			}
-		}
+		RaiseDust(One.At, One.RadiusCm);
 	}
 	SetLifeSpan(ClosingSeconds);
+}
+
+void ACataclysmGroundLook::RaiseDust(const FVector& At, float RadiusCm) const
+{
+	UNiagaraSystem* const System = FCataclysmReadyAssets::Get<UNiagaraSystem>(Look ? Look->Parts->Settle : TEXT(""));
+	UNiagaraComponent* const Dust = System
+		? UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), System, At, FRotator::ZeroRotator,
+														 FVector(RadiusCm / CataclysmGroundLookFile::SettleRadiusCm),
+														 /*bAutoDestroy=*/true, /*bAutoActivate=*/false)
+		: nullptr;
+	if (Dust)
+	{
+		Dust->SetVariableFloat(TEXT("Floor"), 0.0f);
+		Dust->Activate(/*bReset=*/true);
+	}
 }

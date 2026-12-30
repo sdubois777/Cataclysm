@@ -394,6 +394,14 @@ void ACataclysmTelegraphMarker::BuildCircleBand(UStaticMeshComponent* Component,
 		FVector(0.0f, 0.0f, -MarkerThicknessCm * 0.2f * StepsDown));
 }
 
+// NO PIECE OF A MARKER LIES AT OR UNDER A MARK OF THE FLOOR (2026-12-30): see `FloorMarksStayUnderCm`.
+static_assert(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm
+				  == CataclysmEffectPlacement::LiftCm + ACataclysmTelegraphMarker::MarkerThicknessCm * 0.5f
+						 - ACataclysmTelegraphMarker::MarkerThicknessCm * 0.2f * ACataclysmTelegraphMarker::LowestBandStepsDown,
+			  "A marker stands LiftCm over the floor: LowestPieceOverTheFloorCm is written with that lift.");
+static_assert(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm > CataclysmEffectPlacement::FloorMarksStayUnderCm,
+			  "A telegraph marker's lowest piece must lie over every mark the floor draws.");
+
 TArray<UMeshComponent*> ACataclysmTelegraphMarker::GetOutlineBands() const
 {
 	return OutlineIsStrips() ? TArray<UMeshComponent*>{ConeEdge.Get(), ConeRing.Get(), ConeInner.Get()}
@@ -701,7 +709,7 @@ void ACataclysmTelegraphMarker::ShapeAsCircle(float InRadiusCm)
 	// shows of each is a ring of its own width. Stacking solid discs draws the
 	// bands without the material needing to know the shape's texture
 	// coordinates, which the cylinder and the cube map differently.
-	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, 3);
+	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, LowestBandStepsDown);
 	BuildCircleBand(Ring, InRadiusCm + RimBrightCm + RimLightCm, 2);
 	BuildCircleBand(Inner, InRadiusCm + RimLightCm, 1);
 }
@@ -815,7 +823,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowAuraRing(AActor* Caste
 		// missing: a disc 12 m across held all fight would cover the floor the player is meant to read.
 		Marker->Patch->SetVisibility(false, /*bPropagateToChildren=*/false);
 	}
-	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, 3);
+	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, LowestBandStepsDown);
 	Marker->BuildCircleBand(Marker->Ring, RadiusCm + RimBrightCm + RimLightCm, 2);
 	Marker->BuildCircleBand(Marker->Inner, RadiusCm + RimLightCm, 1);
 	Marker->ApplyColours();
@@ -1067,23 +1075,36 @@ bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
 
 bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Seconds)
 {
-	if ((!IsReachArea() && !IsCone()) || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
+	if ((!IsReachArea() && !IsCone()) || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch || !ConeRing)
 	{
 		return false;
 	}
-	UMaterialInstanceDynamic* Fill = ConePatch->CreateDynamicMaterialInstance(0, MarkerMaterial);
-	if (!Fill)
+	UMaterialInstanceDynamic* Line = ConeRing->CreateDynamicMaterialInstance(0, MarkerMaterial);
+	if (!Line)
 	{
 		return false;
 	}
-	// THE FILL ONLY, AND WHOLE AT ONCE: the three outline bands keep the warning's colours, so the area's edge reads
-	// as the same area, and the ground inside it changes colour all at once rather than sweeping.
-	Fill->SetVectorParameterValue(TelegraphColourParameter, ResolveColour(FString(), ColourHex));
-	Fill->SetScalarParameterValue(TelegraphOpacityParameter, LandedFillOpacity);
-	DrawWhole(Fill);
+	// THE FILL GOES AT ONCE AND NOTHING IS LAID OVER THE GROUND. Only the bright line of the edge, the middle one of its
+	// three, takes the colour for the moment: the dark and the light line beside it keep the warning's, so it reads as
+	// the same area.
+	ConePatch->SetVisibility(false);
+	Line->SetVectorParameterValue(TelegraphColourParameter, ResolveColour(FString(), ColourHex));
+	Line->SetScalarParameterValue(TelegraphOpacityParameter, 1.0f);
+	DrawWhole(Line);
 	LandedColourHex = ColourHex;
 	SetLifeSpan(Seconds);
 	return true;
+}
+
+bool ACataclysmTelegraphMarker::IsFillShown() const
+{
+	// A REACH AREA'S AND A CONE'S FILL IS A FAN OF ITS OWN; every other shape's is the flat patch.
+	const USceneComponent* Fill = Patch;
+	if (IsReachArea() || IsCone())
+	{
+		Fill = ConePatch;
+	}
+	return Fill && Fill->IsVisible();
 }
 
 bool ACataclysmTelegraphMarker::PaintWarningIn(const FLinearColor& Colour)

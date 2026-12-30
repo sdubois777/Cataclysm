@@ -84,6 +84,31 @@ def test_the_paths_are_the_proposals_two_metres_and_sit_under_the_centre_stone()
     assert constant(FLOOR_H, "int32", "ColosseumSectionsBuilt") == 4
 
 
+def test_the_colosseums_marks_lie_under_everything_that_is_drawn_on_the_floor() -> None:
+    """The owner, 2026-12-27, of the fight against War's last boss: "the telegraph textures were tearing".
+
+    The centre stone and the paths have no collision, so a drawing over them is put `LiftCm` above the floor under
+    them. The stone's top stood at 2 cm, which is `LiftCm`: a telegraph's flat cone and reach area lay in it.
+    """
+    placement = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmEffectPlacement.h"
+    marker = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmTelegraphMarker.h"
+    lift = float(re.search(r"inline constexpr float LiftCm = ([0-9.]+)f;", code(placement)).group(1))
+    under = float(re.search(r"inline constexpr float FloorMarksStayUnderCm = ([0-9.]+)f;", code(placement)).group(1))
+    thick = constant(marker, "float", "MarkerThicknessCm")
+    steps = constant(marker, "int32", "LowestBandStepsDown")
+    lowest_piece = lift + thick * 0.5 - thick * 0.2 * steps
+    stone = constant(FLOOR_H, "float", "ColosseumCentreStoneHeightCm")
+    path = constant(FLOOR_H, "float", "ColosseumPathHeightCm")
+    assert 0.0 < path < stone < under < lowest_piece <= lift, (path, stone, under, lowest_piece, lift)
+    assert (stone, path) == (1.0, 0.5)
+    # The marker's bands are stepped down as the header says, and its flat pieces lie at the lift itself.
+    marker_cpp = code(marker.with_suffix(".cpp"))
+    assert marker_cpp.count("OutlineThicknessCm, LowestBandStepsDown);") == 2
+    assert "-MarkerThicknessCm * 0.2f * StepsDown" in marker_cpp
+    build = code(FLOOR_CPP)
+    assert "ColosseumCentreStoneHeightCm < CataclysmEffectPlacement::FloorMarksStayUnderCm" in build
+
+
 def test_only_the_colosseum_raises_gates_and_draws_paths_and_neither_collides() -> None:
     build = code(FLOOR_CPP)
     colosseum = body(build, "if (IsColosseum())")

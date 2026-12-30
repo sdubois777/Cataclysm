@@ -2,6 +2,197 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
+
+Two things the project owner saw in play.
+
+**1. "Some sections of wall aren't being painted with the texture"** (2026-12-26, with a picture: two blocks as high as the walls and one
+cell wide, in the engine's grey checker, flush with the walls).
+
+**The cause, read out of the engine's files.** The blocks are `ACataclysmFloorObstacle` pillars. A rule closes a passage with one: the
+gated shortcuts of Soul Chains, Warzone Control Points and The Labrynth, Siege Lines, Lightforged Walls, Angelic Wardens, Heaven's Quake.
+The actor drew the engine's unit cube and gave it no material. The source said "The engine's basic shape material carries a vector
+parameter" and set "Color" on it. `Engine/Content/BasicShapes/Cube.uasset` names one material, `/Engine/EngineMaterials/WorldGridMaterial`,
+the grey checker, which has no such parameter; only `BasicShapeMaterial` has "Color". So nothing was ever painted: the warning plate, the
+raised pillar and Cryptquake's pit all stood in the checker. `tools/tests/test_a_pillar_a_rule_raises_is_a_piece_of_wall.py` reads this out
+of the engine's files where there is an engine. The dungeon of the picture was not identified: the only dungeon with such a gate in the two
+logs left of that day is the Sacrificial dungeon 111 (Soul Chains, "Gated shortcuts: 2 carved" on its floors), which fits and proves nothing.
+
+**What is decided.**
+
+- **A raised pillar is a piece of wall.** It wears the stone of the floor's walls and their broken tops: two pieces of 4 by 2 m on a cell
+  of 4 by 4 m, laid by the rule the floor's own are laid by (`ACataclysmDungeonFloor::WallTopsOver`, taken out of `LayTheWallTops`).
+  A judgement: the owner read these blocks as wall, and a passage closed by wall is what they are until each gate has its own look.
+- **A pillar's warning plate takes its Cataclysm's colour**, as was meant from the start: the cube now wears
+  `BasicShapeMaterial`, so the colour that was always set is seen. A pit is no plate any more: the entry after this one makes it a pit
+  of bones with its own picture, and its cube is hidden.
+- **Not built here:** the approved looks of the gates themselves (Soul Chains' rusted chains, the Warzone's gate of planks,
+  `looks_of_enemies_and_objects_for_the_owner_2026-12-23.md`).
+- **The same bare cube stood in two more places** (the second reader of this change). **A wall a skill raises** (`ACataclysmTerrain`,
+  along a line or in a ring) is a wall of the dungeon to look at, which its own source says the cube was chosen for: it wears the stone of
+  the floor's walls, and a skill's own look is drawn over it as before. Where there is no floor it is a painted cube, a dark grey (`4A4642`,
+  a judgement). **The ring of War's 1 On 1** (`ACataclysmOneOnOneArena`, 2.5 m high) is NOT stone: shots and spells pass through it, and
+  stone would say they do not. It is a painted cube in War's colour until its approved look, crossed pikes, is built.
+
+**2. "During my fight against the war cataclysm boss in t4, he glitched out and went invisible and the telegraph textures were tearing and
+weird looking"** (2026-12-27; the owner does not remember when in the fight).
+
+**Why the marks tore, by calculation.** The colosseum's centre stone is a mark with no collision, 9.4 m across, and its top stood 2 cm over
+the floor. Every drawing on the floor is put `CataclysmEffectPlacement::LiftCm`, 2 cm, over the floor that the search finds, and the search
+passes through the stone. A telegraph marker's cone and reach area are flat pieces at exactly that height. So over the whole stone they lay
+in the stone's own top, and which of the two won each pixel changed with the camera. Every Volley of the Warlord, every salvo of his
+standards and Kingsfall's sand spread their reach area from that stone's middle: the fight of the log had 4 Volleys and 2 plantings of
+standards. A circle's dark edge, at 1.6 cm, lay under the stone and was not seen over it. Burning ground and every other drawing at the
+lift had the same fault there.
+
+| | Was | Is | Why |
+|---|---|---|---|
+| The centre stone's top (`ColosseumCentreStoneHeightCm`) | 2 cm | 1 cm | Under the lowest piece of a marker, 1.6 cm, by 0.6 cm |
+| The two paths' top (`ColosseumPathHeightCm`) | 1 cm | 0.5 cm | Under the stone, which is drawn over their crossing. Half a centimetre is what a pit's plate stands over the floor without flickering (issue #2989, seen in play) |
+| What a mark of the floor stays under (`FloorMarksStayUnderCm`, new) | none | 1.5 cm | Between the two; `static_assert`s hold the stone under it and every marker piece over it |
+
+The rows of 2026-12-11 further down that give 2 cm and 1 cm are superseded by this table. NOT SEEN ON A SCREEN: the tearing is shown by
+the heights being equal, and its end by their no longer being so. The coordinator films it: `Cataclysm.PracticeBoss War 4`, a Volley
+with the reach area over the centre stone, before and after.
+
+**Why he was not seen: not found.** Read and ruled out, each in the fight's log or the source: an enemy modifier that hides (he drew
+Battle Scarred only); a dungeon modifier that limits sight (the second reader: dungeon 171 carried Demonic Guide, Infernal Seals, Blood
+Debt and Blood Altar, none of which does); the stone material falling back to the default one (no "missing usage flag" line in any log,
+and `M_WarlordStone` is marked for skeletal meshes); Feeding Dark and the Void's mouths, which sink and hide only what is dead; the five
+"No SkeletalMesh" lines, which come at the spawn. What is left are candidates, in this order since the second reader went through the first
+writing of this entry, and only the running game decides between them:
+
+1. **His turning to stone.** Reforged's stone lasts 4.4 s and plays Greystone's `Ability_Ultimate`, a clip that holds scale tracks. A
+   clip that scales his bones can draw him small or not at all while nothing is hidden and his mesh's own scale stays 1. Reforged began
+   twice in that fight, at 06:48:05 and 06:48:50 of one that began 06:47:47. **THIS WAS THE PLACE AND NOT THE WAY: the clip scales no
+   bone, it lifts its root 39 m. See "What the played fight showed" below.**
+2. **His capsule in or under the floor** after a leap, a charge or a drag. The leap and the charge place him without a sweep. The reading
+   found each ending at the floor's height.
+3. **His drawn body left away from his capsule.** Three things move the same mesh by adding their part and taking it back: the slide of
+   an enemy that is dragged (`FCataclysmBodySlide`), the sag of a stunned body without a kneeling clip, and a fall on its back. THIS STOOD
+   FIRST AND SAID "dragged him 223 times in 92 seconds": that was wrong. Snatch and Many Arms HIT him 223 times; a drag is halved for each
+   one inside five seconds (`UCataclysmSkillEffects::ApplyPull`), so after six each is under 5 cm, and under 5 cm there is no slide at all
+   (`FCataclysmBodySlide::ShortestCm`). Nearly all of them moved him centimetres. It also said "No fault was found by reading them". One
+   was, by the second reader: **Reforged's leap put him on its line in every frame and did not end a slide**, so a slide under way as he
+   leapt, or one begun in the air, drew his body beside the line for up to 0.3 s. Both places that set his place on a leap now end the
+   slide (`StepTheReforging`, `PlaceOnTheLeap`). The reader's second finding, that the sag and the fall each take back their turn as if it
+   were the last put on and so leave a tilt, does not hold when laid out: the body is its rest, then the sag, then the fall, then the
+   slide, and each of the three takes back exactly its own place in that row. Nothing was changed there; the test
+   `Cataclysm.BodySlide.ABodyThatSagsFallsOnItsBackAndSlidesAtOnceStandsAsBeforeWhenAllThreeAreOver` runs all three through the same
+   frames and has not been run yet.
+
+**The line that decides.** A boss in combat measures its body each frame (`ACataclysmEnemyCharacter::BodySeenNow`) and writes
+`BOSS BODY (out of place): ...` at once when something is wrong, again when WHICH things are wrong changes, `BOSS BODY (right again)` when
+it is over, and `BOSS BODY (every 5 s in combat)` with each health line. What it names, and the number each is named from, all judgements:
+
+| It says | When | Why that number |
+|---|---|---|
+| the actor is hidden, its mesh is hidden | either is | A boss hidden on purpose, the Psyker while split, is named once: what is hidden is not also "not drawn" |
+| its mesh is scaled to N | under 0.05 | Not seen |
+| its feet are N cm in the floor | more than 30 cm | A walking capsule floats 2 cm over it |
+| its feet are N cm over the floor | more than 300 cm | The leaps go along a straight line to the floor and a heave lifts 110 cm |
+| no floor is within 50 m under or over its feet | none found | A drawing looks 1 m up and 3 m down. The first writing used that search alone, so feet deeper or higher read "no floor" |
+| its drawn body lies N cm from where it rests on its capsule | more than 50 cm | Beyond what a slide, a fall on its back and a stunned body's sag account for |
+| its drawn body is turned N degrees from how it rests on its capsule | more than 20 | The sag leans 12 and is accounted for. A body left tilted turns round its feet and lies 0 cm away, so the first writing could not see it |
+| its drawn body is N % of its size | under 50 or over 200 | The middle one of all its bones against the pose it was made in, so a weapon a clip scales away does not count and a body scaled at its root does |
+| the middle of its drawn bones is N cm from where its body was made with it | more than 2 m times its scale | Added after the second run. What a clip does to the bones themselves: the furthest the stone's played parts take it is 62 cm of his own size, the leap that lost him 3,861 |
+| it was not drawn for N s though it has stood within the screen for N s | both over 1 s | The engine's own second. Until the second run this read "though its target stands N cm away", within 12 m: five of that run's first six lines were a boss beyond the screen's edge with the player near |
+
+Candidate 1 writes "its drawn body is N % of its size"; candidate 2 "its feet are N cm in the floor", "over the floor" or "no floor";
+candidate 3 "lies N cm" or "is turned N degrees". Anything else that keeps him from being drawn writes "it was not drawn".
+
+**The kinds are compared, not the words.** The first writing compared the whole text, which holds running numbers, so a boss off the
+screen for over a second with its target near, or the Psyker hidden by Mirror Split, wrote nearly a line a frame (the second reader). A
+line is written when the set of kinds changes, and never more than 10 in one second (`BossBodyLinesASecond`).
+
+**The fight plays itself: `-CataclysmBenchmark=boss`.** A second scene of the frame benchmark (`CataclysmFrameBenchmark.h`, "THE SCENE
+boss") opens `Cataclysm.PracticeBoss War 4` with a level 50 character that holds a Void whip and a Demonic axe and has the owner's skills
+of that fight on the owner's keys, read from the fight's own log: Snatch on Heavy, Blood and Iron on Special, Conflagration on Support,
+Feeding Dark on Aura, Many Arms on Ultimate, Emberhaul on Movement. What is chosen, and why:
+
+| | Value | Why |
+|---|---|---|
+| Length | 300 s of game time, `-CataclysmBenchmarkSeconds=` | The coordinator's default |
+| A round | 90 s, then the practice fight is begun again with a new boss, `-CataclysmBenchmarkRound=` | The owner's fight lasted 93 s. Each round brings Reforged twice |
+| His second and third life | begin 18 s and 63 s into a round | When Reforged began in the owner's fight |
+| His health | put to 65% and 32% then, and filled again once the player's hits have it a tenth of his maximum under | Just under his own 66% and 33%; the tenth keeps a hit from beginning the next life early and him from dying |
+| The player | cannot die: 100,000,000 health | Far more than any blow takes |
+| The keys | the three auras once, half a second apart; Heavy, Ultimate and Movement held, let go for two frames every 10 s | A held key uses its skill as soon as it is ready. A second press puts an aura out |
+| The walk | by the movement keys, a leg of 2.5 s each: to 2.5 m from him, to 10 m from him, 7 m beyond the centre, a quarter turn round him at 6 m; to the stone's edge while he leaps there and is stone | The coordinator: "toward him, away, across the centre stone". At the stone's edge the camera has him |
+| Pictures | 15 a second: every Reforged for 7 s from its leap (the first four; later ones 2 a second), the first Volley for 10 s, the first three out-of-place lines for 2 s from the line | 7 s is the leap, the stone and 1.3 s after the break-out. Before the line is not filmed: that needs every frame kept |
+| Most pictures | 1,500 in one run, `-CataclysmBenchmarkPictures=` | About 3 MB each |
+| Speed | the game's clock is fixed at a sixtieth of a second a frame and the frame rate is not held, so it runs as fast as frames are drawn; `-CataclysmBenchmarkDrawEvery=N` draws one frame of N, at most 8, and every frame while pictures are taken | The same frames of the same clock happen; fewer are drawn. Eight keeps him drawn 7 times a second, so "not drawn" stays true |
+
+Its last line counts what the boss began, what the player used, the out-of-place lines with the first five, and the side finding of the
+first writing (a material drawn as the default one for a missing usage flag) only when it showed.
+
+**What the played fight showed.** The coordinating session ran the scene twice on 2026-12-30. The second run (`war_boss_2`) filmed it:
+he lands on the centre stone, turns grey and stands; between two pictures a fifteenth of a second apart his body AND his shadow are
+gone, about 1.5 s into the stone, and he is never drawn again. The line of the first writing said "bones at 100 %", "drawn body 0 cm from
+its rest", "mesh hidden no" the whole time: it measured the component and the bones' size, not where the bones are.
+
+`tools/measure_clip_body.py` then read the clip in the editor, at 60 steps (362 lines, 2026-12-30):
+
+| `Ability_Ultimate`, 4.367 s | Root bone, cm up | What is seen |
+|---|---|---|
+| 0 to 1.528 s | 0 | He sinks into a crouch by 1.02 s and does not move again (pelvis at -13, 8, 64) |
+| 1.601 s | 3,944 | One step later he is 39 m up: at his mesh's scale of 2.49, 98 m |
+| 2.4 s | 4,106 | The top |
+| 3.275 s | 138 | Coming down |
+| 3.348 s to the end | 0 | Crouched as he lands, standing by 3.93 s |
+
+No bone changes its size. **So the clip is Greystone's leap into the sky and his landing, and it was played whole.** Why he then stayed
+gone: the engine sets a character's body to bring its bones up to date only while it was drawn within the last second
+(`ACharacter`'s `AlwaysTickPose`). Bones 98 m up are out of sight, so they were never brought down again.
+
+**The stone holds a pose he is seen in.** The coordinating session's ruling of 2026-12-30: "the design says STONE for 4.4 s, and he is
+seen the whole time ... none of the frames between 1.53 s and 3.3 s is ever played. If the sum does not fit, the held pose is what gets
+longer or shorter."
+
+| Of the stone's 4.4 s | What plays | Figure |
+|---|---|---|
+| 0 to 1.3 s | The clip from its beginning: he sinks into the crouch | `StoneClipHoldAtSeconds` 1.3, inside the still stretch of 1.02 to 1.53 s |
+| 1.3 to 3.4 s | That pose, held | Whatever is left of the stone |
+| 3.4 to 4.4 s | The clip's last second, blended in over 0.2 s: he rises from the crouch he landed in. Chips of stone fly from his feet and dust rises as it begins | `StoneRiseSeconds` 1.0. The ruling said "about 1.07 s"; at 3.275 s his root is still 138 cm up, so the last second, which begins at 3.367 s, is the first whole part on the ground |
+| 4.4 s | He breaks out: the rest of the stone falls off him, the circle strikes, his own materials are back | As before |
+
+The chips and the dust are War's own, those of the Catapult Stone's pieces (`ACataclysmGroundLook::ThrowUpChips`): 24 chips over 4.5 m,
+lying 2 s. Judgements, unseen so far.
+
+**No clip may lose a boss again.**
+
+- **Bosses and last bosses bring their bones up to date in every frame**, drawn or not (`AlwaysTickPoseAndRefreshBones`, set where a
+  creature takes its rank). It costs the bones of one body in the frames that body is not drawn; a boss is nearly always on the screen.
+- **The line measures the drawn bones**, as in the table above, so this fault is named within a second.
+- **Every clip an enemy or a minion has loaded is read** for it in the editor's tests
+  (`Cataclysm.ClipBody.NoClipOfAnEnemyOrAMinionTakesItsBodyAwayOrDrawsItBelowHalfItsSize`): at 60 steps, the middle of its bones at most
+  2 m of the body's own size from where it was made, its bones at least half their size. A clip that means it stands in a list in that
+  file with its reason and with what of it is played; the first is `Ability_Ultimate`. The table goes to the log under `CLIPBODY|`. NOT
+  RUN YET. A clip a creature loads only at its first use is not seen by it.
+- **The scene fails** when the boss is not drawn for over 2 s though he has stood within the screen as long.
+
+**A round of the scene is known by its boss.** The second run played one round and stood idle for nine minutes: the next round was
+waited for by another floor, and a practice fight begun again builds on the same one. A round begins when a living boss stands on the
+colosseum that is not the one of the round before; after 30 s of real time without one the run fails and says what is missing. The
+practice fight's lines say "(Cataclysm Boss) began", which the scene did not count; it does now.
+
+**What a blow from above does to the ground.** The owner, of the same fight: "the telegraph textures were tearing and weird looking".
+With the centre stone lowered no edge tears in the film, but as a salvo landed two whole quarters turned flat pale yellow for 0.4 s,
+over floor, burning ground and pits alike. That was `ACataclysmTelegraphMarker::ShowItLanded`, which painted the area's fill whole.
+The coordinating session, 2026-12-30: "no fill at all, or at most a short bright edge that is gone in 0.15 s, plus dust and stone chips
+thrown up over the struck quarter". The red warning before it stays as it is.
+
+| | Before | Now |
+|---|---|---|
+| The area's fill as it lands | pale yellow, 70%, 0.4 s | gone at once |
+| Its edge | the warning's three lines | the bright middle line pale yellow, `FFE680`, for 0.15 s |
+| The ground | nothing | stone chips and dust in two places on every twelfth of a turn that was struck, at 45% and 80% of the way out, each 3.5 m wide with 12 chips lying 1.5 s |
+
+It had three users, all the Warlord's, and all three are changed alike: the Volley, each Siege Standard's salvo, and Kingsfall's sand
+(which leaves the centre stone out). The figures of the ground are judgements, unseen so far.
+
+---
+
 ## 2026-12-30 — Cryptquake opens pits of bones, and Necrotic Ground's fog is low and thin
 
 **The project owner, 2026-12-27, on Cryptquake:** "still doesn't do anything and is just grey squares that block your movement instead of pits of bone".
@@ -22694,7 +22885,7 @@ toward the centre rather than away from it.
 | A gate | An actor of its own, raised by the floor only in the colosseum and destroyed when the floor builds again. A portcullis of iron bars 10 cm square, one every 50 cm or a little less, and two crossbars 1 m and 3 m below the top, the wall's 4 m tall, standing 5 cm to 15 cm out from the wall's inner face and facing the centre. **No collision and no part in navigation**: the wall behind it stops everything. Drawn in the walls' material | `ACataclysmArenaGate`; `ACataclysmDungeonFloor::Gates` |
 | Its crashes | Holds 2. `TakeACrash` counts one and returns true while it has taken fewer than 2, and returns false after that, counting nothing more; `WillStopACharge` says which. Each crash logs a line naming the gate and the crashes left | `ACataclysmArenaGate::CrashesToHold`, `TakeACrash`, `CrashLine` |
 | How it shows them | "Bent after one, hanging broken after two": drawn at 0.4 of white and leaning 8 degrees after one, at 0.15 and 25 degrees after two. **It leans into the sand**, turning about its top edge, so its bottom swings toward the centre | `BrightnessAfterOneCrash`, `TiltAfterOneCrashDegrees` and the two after |
-| The two paths | Two slabs 2 m wide and 1 cm tall, one along X and one along Y, each to the wall's inner face, crossing under the centre stone. **No collision.** Drawn in the walls' material. A fourth section of the room's mesh | `ColosseumPathHalfWidthCm`, `ColosseumPathHeightCm`, `ColosseumPathsSection` |
+| The two paths | Two slabs 2 m wide and 1 cm tall (half a centimetre since 2026-12-30, see that entry), one along X and one along Y, each to the wall's inner face, crossing under the centre stone. **No collision.** Drawn in the walls' material. A fourth section of the room's mesh | `ColosseumPathHalfWidthCm`, `ColosseumPathHeightCm`, `ColosseumPathsSection` |
 | The room's answers | Its centre (the floor actor's location) and half-lengths (24 m, 18 m); `WallPointAlong`, where a line from a point inside first meets the wall's inner face; `GateAt`, which gate a point within 50 cm of the inner face is on; `QuarterOf`, which of the four quarters a point is in. `ACataclysmDungeonFloor::FindColosseum` finds the built colosseum | `FCataclysmColosseumShape`, `ACataclysmDungeonFloor::ColosseumShape` |
 
 **North is minus Y.** The proposal names the lesser gates "at the north and south sides" and never says which sign of Y
@@ -22712,7 +22903,7 @@ the gate has no collision, so a bottom hanging into the sand blocks nothing.
 
 **Judgements of this slice, each open to change, provisional until the owner sees the room:** the bars' size, spacing
 and crossbars; the 5 cm the gate stands out from the wall; the 8 and 25 degrees and the 0.4 and 0.15 (the pillar's own
-brightness steps); the paths' 1 cm, under the centre stone's 2 cm so the stone is drawn over the crossing; the paths and
+brightness steps); the paths' 1 cm, under the centre stone's 2 cm so the stone is drawn over the crossing (0.5 cm and 1 cm since 2026-12-30); the paths and
 the gates in the walls' material; and the 50 cm a point may be from the wall and still be on a gate.
 
 **Known gaps.**
@@ -22764,7 +22955,7 @@ himself. **War's arena still holds the Gatekeeper** (`ACataclysmDungeonGameMode:
 | The grid | 13 by 11 cells. The 67 walkable cells are those whose centres are inside the ellipse 22 m by 16 m (the wall less 2 m on each axis), by row 1, 7, 9, 11, 11, 11, 9, 7, 1 | `FCataclysmFloorGenerator::CataclysmColosseumPlan` |
 | Where the player arrives | The centre cell less (5, 0): 20 m from the centre, towards minus X | the same |
 | **The boss and the stairs** | **On `Plan.Exit`, the centre cell (6, 5)** | the same |
-| The centre stone | A disc 4.7 m in radius, 2 cm tall, centred on that cell. **Made with no collision**, so walking, shots and the navigation mesh are what the floor and the wall make them | `ACataclysmDungeonFloor::Build` |
+| The centre stone | A disc 4.7 m in radius, 2 cm tall (1 cm since 2026-12-30, see that entry), centred on that cell. **Made with no collision**, so walking, shots and the navigation mesh are what the floor and the wall make them | `ACataclysmDungeonFloor::Build` |
 | Sides | 128, as the round room has | `ColosseumSides` |
 
 **For War creatures slice 1c**, which places a War dungeon's boss:

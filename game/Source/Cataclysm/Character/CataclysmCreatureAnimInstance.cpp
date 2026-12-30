@@ -662,6 +662,45 @@ float UCataclysmCreatureAnimInstance::PlayOneShot(USkeletalMeshComponent* Mesh, 
 	return Length / PlayRate;
 }
 
+bool UCataclysmCreatureAnimInstance::HoldOneShots(USkeletalMeshComponent* Mesh, float AtSeconds)
+{
+	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		const UAnimMontage* const Newest = Instance->GetCurrentActiveMontage();
+		if (!Newest)
+		{
+			return false;
+		}
+		// EVERY ONE IN THE SLOT: null is all of them. A held one keeps its weight, so the loop stays under it unseen.
+		Instance->Montage_Pause(nullptr);
+		if (AtSeconds >= 0.0f)
+		{
+			Instance->Montage_SetPosition(Newest, AtSeconds);
+		}
+		return true;
+	}
+	if (!Mesh || !Mesh->IsPlaying())
+	{
+		return false;
+	}
+	Mesh->Stop();
+	if (AtSeconds >= 0.0f)
+	{
+		Mesh->SetPosition(AtSeconds, /*bFireNotifies=*/false);
+	}
+	return true;
+}
+
+float UCataclysmCreatureAnimInstance::OneShotPosition(const USkeletalMeshComponent* Mesh)
+{
+	if (const UCataclysmCreatureAnimInstance* Instance = On(Mesh))
+	{
+		const UAnimMontage* const Newest = Instance->GetCurrentActiveMontage();
+		return Newest ? Instance->Montage_GetPosition(Newest) : -1.0f;
+	}
+	return Mesh && Mesh->GetSingleNodeInstance() ? Mesh->GetPosition() : -1.0f;
+}
+
 void UCataclysmCreatureAnimInstance::StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds)
 {
 	if (UCataclysmCreatureAnimInstance* Instance = On(Mesh))

@@ -1159,12 +1159,13 @@ public:
 	 * A press of the left button on the world, from the point where the interface has been ruled out, exactly as play
 	 * runs it, for automation tests: which enemy the press means, and what a press that means none does. Issue #2949. A
 	 * test world has no cursor, so give one first with `PointCursorForTest`. And the stand-still key held or let go; a
-	 * movement key down for one frame, to be called before that frame; the control scheme to use, which play takes from
+	 * movement key down for one frame, to be called before that frame, east when no way is given (`Axis` is the keys': X east,
+	 * Y north); the control scheme to use, which play takes from
 	 * `DefaultMappingContext`; and whether that scheme walks on this button. Nothing in the game calls these.
 	 */
 	void PressOnTheWorldForTest() { PressOnTheWorld(); }
 	void HoldStandStillForTest(bool bHeld) { bHeld ? Input_StandStillStarted() : Input_StandStillReleased(); }
-	void SteerByAKeyForTest();
+	void SteerByAKeyForTest(const FVector2D& Axis = FVector2D(1.0, 0.0));
 	void UseControlSchemeForTest(UInputMappingContext* Scheme);
 	bool LeftButtonAlsoMovesForTest() const { return LeftButtonAlsoMoves(); }
 

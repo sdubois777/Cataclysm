@@ -18,6 +18,8 @@
 #include "Animation/AnimSequence.h"
 #include "AnimationRuntime.h"
 #include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmBodySlide.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
@@ -44,6 +46,7 @@
 #include "Misc/App.h"
 #include "Misc/ScopeExit.h"
 #include "ProceduralMeshComponent.h"
+#include "Tests/CataclysmClipBody.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/UnrealType.h"
@@ -1832,7 +1835,7 @@ bool FCataclysmWarlordTheSectionsStand::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmWarlordTheVolleyIsSeenToLand,
-	"Cataclysm.Warlord.WhenTheVolleyFiresItsQuartersShowStruckInAnotherColourFor0Point4S",
+	"Cataclysm.Warlord.WhenTheVolleyFiresItsQuartersLoseTheirFillTheirEdgeIsLitFor0Point15SAndTheGroundIsThrownUp",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWarlordTheVolleyIsSeenToLand::RunTest(const FString&)
@@ -1852,6 +1855,8 @@ bool FCataclysmWarlordTheVolleyIsSeenToLand::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("CONTROL: the warning has not landed"), Warning->LandedColourHex.IsEmpty());
+	TestTrue(TEXT("CONTROL: and its fill is drawn"), Warning->IsFillShown());
+	TestEqual(TEXT("CONTROL: and no ground is thrown up yet"), Boss->LastStruckPlaces(), 0);
 	Scene.Land(Scene.Player);
 	ACataclysmTelegraphMarker* Landed = Boss->VolleyMarker();
 	if (!TestNotNull(TEXT("**the marked quarters still show as it lands**"), Landed))
@@ -1861,9 +1866,38 @@ bool FCataclysmWarlordTheVolleyIsSeenToLand::RunTest(const FString&)
 	TestTrue(TEXT("**the same two quarters**"), Landed->ReachAreaCovers(OnTheSand(Scene, IntoEastSouth))
 		&& Landed->ReachAreaCovers(OnTheSand(Scene, IntoWestNorth))
 		&& !Landed->ReachAreaCovers(OnTheSand(Scene, IntoEastNorth)));
-	TestEqual(TEXT("**painted pale yellow, apart from the warning's red**"), Landed->LandedColourHex,
+	// NOTHING IS LAID OVER THE GROUND. Until 2026-12-30 the two quarters were painted whole, pale yellow, for 0.4 s; the owner,
+	// of that fight: "the telegraph textures were tearing and weird looking".
+	TestFalse(TEXT("**their fill is gone at once**"), Landed->IsFillShown());
+	TestEqual(TEXT("**the bright line of their edge is lit pale yellow, apart from the warning's red**"), Landed->LandedColourHex,
 			  FString(TEXT("FFE680")));
-	TestEqual(TEXT("**for 0.4 s**"), Landed->GetLifeSpan(), 0.4f, 0.01f);
+	TestEqual(TEXT("**for 0.15 s**"), Landed->GetLifeSpan(), 0.15f, 0.01f);
+
+	// AND THE GROUND IS THROWN UP OVER BOTH QUARTERS: three bearings in each, two places on each.
+	TestEqual(TEXT("**stone chips and dust in twelve places**"), Boss->LastStruckPlaces(), 12);
+	const TArray<FVector> Places = Warlord_t::StruckPlaces(
+		Scene.Centre, Warlord_t::VolleyReachByRay(Scene.Floor->ColosseumShape(), ECataclysmArenaQuarter::EastSouth,
+												  ECataclysmArenaQuarter::WestNorth), 0.0f);
+	int32 InEastSouth = 0;
+	int32 InWestNorth = 0;
+	for (const FVector& Place : Places)
+	{
+		const ECataclysmArenaQuarter In = Scene.Floor->ColosseumShape().QuarterOf(Place);
+		InEastSouth += In == ECataclysmArenaQuarter::EastSouth;
+		InWestNorth += In == ECataclysmArenaQuarter::WestNorth;
+		TestTrue(TEXT("**each on ground the Volley struck**"), Landed->ReachAreaCovers(Place));
+	}
+	TestEqual(TEXT("**six of them in the one quarter**"), InEastSouth, 6);
+	TestEqual(TEXT("**and six in the other**"), InWestNorth, 6);
+	TestTrue(TEXT("no area, no places"), Warlord_t::StruckPlaces(Scene.Centre, TArray<float>(), 0.0f).IsEmpty());
+	// KINGSFALL'S SAND LEAVES THE STONE OUT: every place lies beyond its 4.7 m.
+	const TArray<FVector> SandPlaces = Warlord_t::StruckPlaces(
+		Scene.Centre, Warlord_t::KingsfallReachByRay(Scene.Floor->ColosseumShape()), Warlord_t::KingsfallStoneRadiusCm);
+	TestEqual(TEXT("**all the sand: twenty-four places**"), SandPlaces.Num(), 24);
+	for (const FVector& Place : SandPlaces)
+	{
+		TestTrue(TEXT("**none on the stone**"), FVector::Dist2D(Place, Scene.Centre) > Warlord_t::KingsfallStoneRadiusCm);
+	}
 	return true;
 }
 
@@ -2194,6 +2228,156 @@ bool FCataclysmWarlordReforgedLeapsAndTurnsToStone::RunTest(const FString&)
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so his leap and stone clips "
 														  "are not checked"));
 	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+/**
+ * REFORGED'S LEAP PUTS HIM ON ITS LINE IN EVERY FRAME, and until 2026-12-30 it did not end a slide: one that was under
+ * way as he leapt, or that a drag began while he was in the air (the owner's Snatch struck him 101 times in that fight),
+ * drew his body beside the line while the rules had him on it. Found by the second reader of the War boss's fault.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordReforgedsLeapEndsASlide,
+	"Cataclysm.Warlord.OnReforgedsLeapHisDrawnBodyIsOnTheLineWithHimWhateverDragsHimMeanwhile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordReforgedsLeapEndsASlide::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	if (!TestNotNull(TEXT("set-up: he has a mesh component"), Boss->GetMesh()))
+	{
+		return false;
+	}
+	const FVector Hangs = Boss->GetMesh()->GetRelativeLocation();
+	Boss->SetActorLocation(Scene.Standing + FVector(-600.0f, 0.0f, 0.0f));
+
+	// DRAGGED 3 M JUST BEFORE HIS FIRST LIFE ENDS: his body is seen where he stood and follows.
+	const FVector Stood = Boss->GetActorLocation();
+	Boss->SetActorLocation(Stood + FVector(0.0f, 300.0f, 0.0f));
+	FCataclysmBodySlide::From(Boss, Stood);
+	TestEqual(TEXT("CONTROL: a slide of 3 m is under way"),
+			  Boss->GetActorTransform().TransformVector(FCataclysmBodySlide::OffsetNow(Boss)).Size(), 300.0, 1.0);
+	Scene.Into(2);
+	TestTrue(TEXT("set-up: he leaps"), Boss->IsLeaping());
+	Advance(Scene.World, Boss, 0.05f);
+	TestTrue(TEXT("**the first frame of the leap ends the slide**"), FCataclysmBodySlide::OffsetNow(Boss).IsZero());
+	TestTrue(TEXT("**and his body hangs on his capsule where it always does**"),
+			 FVector::Dist(Boss->GetMesh()->GetRelativeLocation(), Hangs) < 0.01);
+
+	// AND DRAGGED AGAIN IN THE AIR: the leap puts him back on its line, and his body with him.
+	const FVector InTheAir = Boss->GetActorLocation();
+	Boss->SetActorLocation(InTheAir + FVector(0.0f, 300.0f, 0.0f));
+	FCataclysmBodySlide::From(Boss, InTheAir);
+	TestFalse(TEXT("CONTROL: a second slide is under way"), FCataclysmBodySlide::OffsetNow(Boss).IsZero());
+	Advance(Scene.World, Boss, 0.05f);
+	TestTrue(TEXT("**the next frame of the leap ends that one too**"), FCataclysmBodySlide::OffsetNow(Boss).IsZero());
+	TestTrue(TEXT("**his body on his capsule**"), FVector::Dist(Boss->GetMesh()->GetRelativeLocation(), Hangs) < 0.01);
+	// A TENTH OF A SECOND OF 1.267 ALONG THE LINE from where he stood as his life ended to the centre.
+	const FVector OnTheLine = FMath::Lerp(Stood + FVector(0.0f, 300.0f, 0.0f), Scene.Centre, 0.1 / 1.267);
+	TestEqual(TEXT("**and he on the line to the centre again, not 3 m beside it**"),
+			  FVector::Dist2D(Boss->GetActorLocation(), OnTheLine), 0.0, 5.0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+/**
+ * THE OWNER, 2026-12-27, of War's last boss in tier 4: "he glitched out and went invisible". The stone's clip is Greystone's
+ * leap into the sky: its root is 39 m up from 1.6 s to 3.3 s. Played whole, his body left the screen 1.5 s into every stone,
+ * and a body out of sight for a second was not brought up to date again. The stone now holds the crouch the clip begins
+ * with and plays its last second, and nothing between.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheStoneNeverPlaysTheLeapIntoTheSky,
+	"Cataclysm.Warlord.AsStoneHeHoldsHisCrouchThenRisesOnTheClipsLastSecondAndItsLeapIntoTheSkyIsNeverPlayed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheStoneNeverPlaysTheLeapIntoTheSky::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	TestEqual(TEXT("**the crouch is held from 1.3 s of the stone**"), Warlord_t::StoneClipHoldAtSeconds, 1.3f);
+	TestEqual(TEXT("**he rises for the stone's last second**"), Warlord_t::StoneRiseSeconds, 1.0f);
+	TestEqual(TEXT("**on the last second of a clip 4.367 s long**"), Warlord_t::StoneClipRisesFromSeconds(4.367f), 3.367f, 0.0001f);
+	TestEqual(TEXT("a clip shorter than that is played from its beginning"), Warlord_t::StoneClipRisesFromSeconds(0.5f), 0.0f);
+
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	USkeletalMeshComponent* const Body = Boss->GetMesh();
+	const UAnimSequence* const Clip = Boss->StoneClip();
+	const bool bPack = Body && Body->GetSkeletalMeshAsset() && Clip;
+	const auto Position = [Body]() { return UCataclysmCreatureAnimInstance::OneShotPosition(Body); };
+
+	Scene.Into(2);
+	Scene.Run(1.3f);
+	TestTrue(TEXT("set-up: the leap is over and he is stone"), Boss->IsStone());
+	TestFalse(TEXT("CONTROL: the pose is not held as the stone begins"), Boss->IsStoneHeld());
+	Scene.Run(1.2f);
+	TestFalse(TEXT("CONTROL: nor 1.23 s into it"), Boss->IsStoneHeld());
+	Scene.Run(0.1f);
+	TestTrue(TEXT("**1.33 s into the stone his pose is held**"), Boss->IsStoneHeld());
+	TestFalse(TEXT("CONTROL: he does not rise yet"), Boss->IsRisingFromTheStone());
+	if (bPack)
+	{
+		TestEqual(TEXT("**at 1.3 s of the clip, the crouch**"), Position(), 1.3f, 0.001f);
+	}
+	Scene.Run(2.0f);
+	TestTrue(TEXT("**3.33 s into the stone it is held still**"), Boss->IsStoneHeld());
+	TestEqual(TEXT("CONTROL: no stone has fallen off him"), Boss->TimesStoneFellOff(), 0);
+	if (bPack)
+	{
+		TestEqual(TEXT("**and the clip has not gone on**"), Position(), 1.3f, 0.001f);
+	}
+	Scene.Run(0.1f);
+	TestTrue(TEXT("**for the last second he rises**"), Boss->IsRisingFromTheStone());
+	TestFalse(TEXT("**the pose is let go**"), Boss->IsStoneHeld());
+	TestEqual(TEXT("**the stone cracks and chips of it fall off him**"), Boss->TimesStoneFellOff(), 1);
+	TestTrue(TEXT("**he is stone still, and grey**"), Boss->IsStone() && Boss->StoneMaterialSlots() > 0);
+	if (bPack)
+	{
+		TestEqual(TEXT("**on the clip's last second, past its leap**"), Position(), Clip->GetPlayLength() - 1.0f, 0.001f);
+	}
+	Scene.Run(0.9f);
+	TestTrue(TEXT("CONTROL: 4.33 s into the stone he is stone"), Boss->IsStone());
+	Scene.Run(0.1f);
+	TestFalse(TEXT("**after 4.4 s he breaks out, as before**"), Boss->IsStone());
+	TestEqual(TEXT("**and the rest of the stone falls off him**"), Boss->TimesStoneFellOff(), 2);
+	TestFalse(TEXT("nothing is held or rising afterwards"), Boss->IsStoneHeld() || Boss->IsRisingFromTheStone());
+
+	if (!bPack)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so neither where the stone's clip "
+														  "stands nor what the clip does to his body is checked"));
+		return true;
+	}
+	// WHAT IS PLAYED KEEPS HIS BODY WITH HIM, AND WHAT IS CUT OUT DOES NOT. The clip itself, read at sixty steps a second.
+	const float Length = Clip->GetPlayLength();
+	const float RisesFrom = Warlord_t::StoneClipRisesFromSeconds(Length);
+	float FurthestPlayedCm = 0.0f;
+	float FurthestCutCm = 0.0f;
+	for (float Seconds = 0.0f; Seconds <= Length; Seconds += 1.0f / 60.0f)
+	{
+		const float AwayCm = CataclysmClipBody::At(*Clip, Seconds).MiddleAwayCm;
+		const bool bPlayed = Seconds <= Warlord_t::StoneClipHoldAtSeconds || Seconds >= RisesFrom;
+		(bPlayed ? FurthestPlayedCm : FurthestCutCm) = FMath::Max(bPlayed ? FurthestPlayedCm : FurthestCutCm, AwayCm);
+	}
+	TestTrue(FString::Printf(TEXT("**in what is played the middle of his bones stays within 2 m of where he was made: %.0f cm**"),
+							 FurthestPlayedCm), FurthestPlayedCm < ACataclysmEnemyCharacter::BossBodyBonesAwayCm);
+	TestTrue(FString::Printf(TEXT("CONTROL: what is cut out takes it more than 30 m away: %.0f cm"), FurthestCutCm),
+			 FurthestCutCm > 3000.0f);
 	return true;
 }
 
@@ -3091,8 +3275,10 @@ bool FCataclysmWarlordKingsfallFires::RunTest(const FString&)
 	TestTrue(TEXT("**the player, 10 m out, is struck**"), HealthOf(Scene.Player) < PlayerBefore);
 	TestEqual(TEXT("**exactly 4.7 m out is safe**"), HealthOf(OnTheEdge), EdgeBefore, 0.01f);
 	TestEqual(TEXT("**and the stone is safe**"), HealthOf(OnTheStone), StoneBefore, 0.01f);
-	TestEqual(TEXT("**the sand shows it landed, in the Volley's colour**"), Sand->LandedColourHex,
+	TestEqual(TEXT("**the sand's edge shows it landed, in the Volley's colour**"), Sand->LandedColourHex,
 			  FString(Warlord_t::VolleyLandedColourHex));
+	TestFalse(TEXT("**and nothing is laid over the sand**"), Sand->IsFillShown());
+	TestEqual(TEXT("**the ground is thrown up all over it**"), Boss->LastStruckPlaces(), 24);
 	TestEqual(TEXT("**the sections sit**"), Scene.SectionsStanding(), 0);
 	ACataclysmTelegraphMarker* Stone = Boss->KingsfallStoneMarker();
 	if (!TestNotNull(TEXT("**the stone is marked for his blow**"), Stone))
