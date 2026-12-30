@@ -2843,6 +2843,58 @@ public:
 	FString BossHealthLine(const TCHAR* Why) const;
 
 	/**
+	 * WHERE A BOSS'S BODY IS AND WHETHER IT IS SEEN, measured (2026-12-30). The owner, 2026-12-27, of the fight against
+	 * War's last boss in tier 4: "he glitched out and went invisible". The fight's log could not say whether he was
+	 * hidden, in the floor, drawn away from where the rules had him, or simply not drawn: nothing wrote any of it.
+	 */
+	struct FBodySeen
+	{
+		bool bActorHidden = false;
+		bool bMeshHidden = false;
+		/** The smallest of the drawn body's three scales in the world. */
+		float SmallestScale = 1.0f;
+		/** Whether the floor was found under its feet, and how far they stand over it, in cm: below nought is in the floor. */
+		bool bFloorFound = true;
+		float FeetOverTheFloorCm = 0.0f;
+		/** How far the drawn body lies from where it rests on the capsule, in cm, beyond what a slide accounts for. */
+		float AstrayCm = 0.0f;
+		/** How far a slide has it drawn from the capsule now, in cm, which is meant (`FCataclysmBodySlide`). */
+		float SlidCm = 0.0f;
+		/** Seconds since the body was last drawn on the screen. */
+		float UnseenForSeconds = 0.0f;
+		/** How far its target stands, in cm; below nought with none. */
+		float TargetCm = -1.0f;
+	};
+
+	/** The measurement, now. */
+	FBodySeen BodySeenNow() const;
+
+	/** What of it should not be, in words, or nothing when all is as it should be. */
+	static FString WhatIsWrongWith(const FBodySeen& Seen);
+
+	/**
+	 * One line with the whole measurement and what is wrong with it. Written with each health line, and at once
+	 * whenever what is wrong changes (`NoteCombatFrame`): "BOSS BODY (out of place)", and "(right again)" after it.
+	 */
+	FString BossBodyLine(const TCHAR* Why) const;
+
+	/** A drawn body further than this from where it rests on its capsule is out of place, in cm. Half a metre: a stunned
+	 *  body that sags sinks 15 cm (`FCataclysmKneel::SinksCm`), and nothing else moves a living body that a slide does
+	 *  not account for. A judgement. */
+	static constexpr float BossBodyAstrayCm = 50.0f;
+
+	/** Feet deeper in the floor than this are sunk, in cm. A walking capsule floats about 2 cm over it. A judgement. */
+	static constexpr float BossBodySunkCm = 30.0f;
+
+	/** A mesh scaled under this is not seen. A judgement. */
+	static constexpr float BossBodySmallestScale = 0.05f;
+
+	/** Not drawn on the screen for this long, with its target no further than `BossBodyTargetNearCm`, is unseen: one
+	 *  second, and 12 m, which the camera shows round the player. Judgements. */
+	static constexpr float BossBodyUnseenSeconds = 1.0f;
+	static constexpr float BossBodyTargetNearCm = 1200.0f;
+
+	/**
 	 * One frame of its fight, `bInCombat` being whether its brain has a target. The first such frame sets
 	 * `bEnteredCombat`, after which `ApplyStartingAttributes` warns. On a boss it writes `BossHealthLine` on that first
 	 * frame and every `BossHealthLineIntervalSeconds` after while in combat; and with it, on a boss carrying
@@ -2869,6 +2921,13 @@ public:
 
 	/** When the next health line is due, in world seconds; below nought until its first frame in combat. */
 	float NextBossHealthLineAtSeconds = -1.0f;
+
+	/** Where the drawn body rests on the capsule, taken on its first frame in combat, and whether it has been taken. */
+	FVector BodyRestsAt = FVector::ZeroVector;
+	bool bBodyRestKnown = false;
+
+	/** What was wrong with a boss's body when it was last written, so that a change is written once. */
+	FString BodyFaultLastWritten;
 
 	/** When the Relentless line's window began, in world seconds; below nought before its first health line. */
 	float RegenerationWindowBeganAtSeconds = -1.0f;

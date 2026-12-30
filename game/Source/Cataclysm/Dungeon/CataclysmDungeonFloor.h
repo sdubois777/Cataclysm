@@ -114,6 +114,21 @@ public:
 	static constexpr float ShortWallTopCm = 200.0f;
 	static FString WallTopPath(int32 Kind);
 
+	/** One piece on a block of wall: which of the `WallTopKinds` models, and where it lies. */
+	struct FWallTop
+	{
+		int32 Kind = 0;
+		FTransform Lies;
+	};
+
+	/**
+	 * The pieces that lie on a block of wall of this size with its middle here, in the space the middle is given in.
+	 * One piece on an ordinary block; on a longer one a row of them, and two rows on one that is 4 m wide. Which model
+	 * and which way round comes from the place alone. The floor's own walls are laid with it, and so is a pillar a
+	 * rule raises on the floor (`ACataclysmFloorObstacle`), which is a piece of wall as well.
+	 */
+	static TArray<FWallTop> WallTopsOver(const FVector& Middle, const FVector& SizeCm);
+
 	// ----------------------------------------------------------------------
 	// The round Cataclysm boss room. Issue #3037
 	// ----------------------------------------------------------------------
@@ -282,21 +297,27 @@ public:
 	 * (`FCataclysmFloorPlan::Exit`), where the boss and the stairs stand. It is the 4.7 m circle of the Warlord's
 	 * Reforged and Kingsfall, drawn on the floor for the whole fight. A MARK, AND NOTHING ELSE: its section is made
 	 * with no collision, so walking, shots and the navigation mesh are what the floor and the wall make them.
-	 * `ColosseumCentreStoneHeightCm` is a judgement of this branch, 2026-12-11: enough to stand clear of the floor's
-	 * top so the two are not drawn at one height, and too little to read as a step.
+	 * `ColosseumCentreStoneHeightCm` is enough to stand clear of the floor's top and of the paths, so no two are drawn
+	 * at one height, and too little to read as a step. 1 CM SINCE 2026-12-30; it was 2 cm, a judgement of 2026-12-11,
+	 * which is the height every drawing on the floor is put at (`CataclysmEffectPlacement::LiftCm`), and the stone
+	 * has no collision, so a telegraph's flat pieces, burning ground and the rest lay in the stone's own top over all
+	 * 9.4 m of it and flickered there. The owner, 2026-12-27: "the telegraph textures were tearing and weird looking".
+	 * It stays under `CataclysmEffectPlacement::FloorMarksStayUnderCm`, and a `static_assert` in the source holds it.
 	 */
 	static constexpr float ColosseumCentreStoneRadiusCm = 470.0f;
-	static constexpr float ColosseumCentreStoneHeightCm = 2.0f;
+	static constexpr float ColosseumCentreStoneHeightCm = 1.0f;
 
 	/**
 	 * THE TWO PATHS (slice W3): "Paved, 2 m wide, running gate to gate and crossing at the centre". One along X, the long
 	 * axis, from the west great gate to the east, and one along Y from the north lesser gate to the south, each to the
 	 * wall's inner face. MARKS, AND NOTHING ELSE: they "change nothing in play", so their section is made with no
-	 * collision. `ColosseumPathHeightCm` is a judgement of slice W3, 2026-12-11: clear of the floor's top, and under the
-	 * centre stone's 2 cm so the stone is drawn over the crossing.
+	 * collision. `ColosseumPathHeightCm` is clear of the floor's top, and under the centre stone's 1 cm so the stone is
+	 * drawn over the crossing. HALF A CENTIMETRE SINCE 2026-12-30, when the stone came down from 2 cm to 1; it was 1 cm.
+	 * Half a centimetre is what a raised pit's plate stands over the floor without flickering against it
+	 * (`ACataclysmFloorObstacle::PitTopAboveFloorCm`, seen in play, issue #2989).
 	 */
 	static constexpr float ColosseumPathHalfWidthCm = 100.0f;
-	static constexpr float ColosseumPathHeightCm = 1.0f;
+	static constexpr float ColosseumPathHeightCm = 0.5f;
 
 	/**
 	 * The colosseum's sections in `RoundRoom`: its floor, its wall, its centre stone and its paths. The floor and the

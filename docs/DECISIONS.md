@@ -2,6 +2,76 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
+
+Two things the project owner saw in play.
+
+**1. "Some sections of wall aren't being painted with the texture"** (2026-12-26, with a picture: two blocks as high as the walls and one
+cell wide, in the engine's grey checker, flush with the walls).
+
+**The cause, read out of the engine's files.** The blocks are `ACataclysmFloorObstacle` pillars. A rule closes a passage with one: the
+gated shortcuts of Soul Chains, Warzone Control Points and The Labrynth, Siege Lines, Lightforged Walls, Angelic Wardens, Heaven's Quake.
+The actor drew the engine's unit cube and gave it no material. The source said "The engine's basic shape material carries a vector
+parameter" and set "Color" on it. `Engine/Content/BasicShapes/Cube.uasset` names one material, `/Engine/EngineMaterials/WorldGridMaterial`,
+the grey checker, which has no such parameter; only `BasicShapeMaterial` has "Color". So nothing was ever painted: the warning plate, the
+raised pillar and Cryptquake's pit all stood in the checker. `tools/tests/test_a_pillar_a_rule_raises_is_a_piece_of_wall.py` reads this out
+of the engine's files where there is an engine. The dungeon of the picture was not identified: the only dungeon with such a gate in the two
+logs left of that day is the Sacrificial dungeon 111 (Soul Chains, "Gated shortcuts: 2 carved" on its floors), which fits and proves nothing.
+
+**What is decided.**
+
+- **A raised pillar is a piece of wall.** It wears the stone of the floor's walls and their broken tops: two pieces of 4 by 2 m on a cell
+  of 4 by 4 m, laid by the rule the floor's own are laid by (`ACataclysmDungeonFloor::WallTopsOver`, taken out of `LayTheWallTops`).
+  A judgement: the owner read these blocks as wall, and a passage closed by wall is what they are until each gate has its own look.
+- **The warning plate and a pit's plate take their Cataclysm's colour**, as was meant from the start: the cube now wears
+  `BasicShapeMaterial`, so the colour that was always set is seen. A raised pit is near black (`PitBrightness` 0.05).
+- **Not built here:** the approved looks of the gates themselves (Soul Chains' rusted chains, the Warzone's gate of planks,
+  `looks_of_enemies_and_objects_for_the_owner_2026-12-23.md`) and Cryptquake's pits of bone.
+
+**2. "During my fight against the war cataclysm boss in t4, he glitched out and went invisible and the telegraph textures were tearing and
+weird looking"** (2026-12-27; the owner does not remember when in the fight).
+
+**Why the marks tore, by calculation.** The colosseum's centre stone is a mark with no collision, 9.4 m across, and its top stood 2 cm over
+the floor. Every drawing on the floor is put `CataclysmEffectPlacement::LiftCm`, 2 cm, over the floor that the search finds, and the search
+passes through the stone. A telegraph marker's cone and reach area are flat pieces at exactly that height. So over the whole stone they lay
+in the stone's own top, and which of the two won each pixel changed with the camera. Every Volley of the Warlord, every salvo of his
+standards and Kingsfall's sand spread their reach area from that stone's middle: the fight of the log had 4 Volleys and 2 plantings of
+standards. A circle's dark edge, at 1.6 cm, lay under the stone and was not seen over it. Burning ground and every other drawing at the
+lift had the same fault there.
+
+| | Was | Is | Why |
+|---|---|---|---|
+| The centre stone's top (`ColosseumCentreStoneHeightCm`) | 2 cm | 1 cm | Under the lowest piece of a marker, 1.6 cm, by 0.6 cm |
+| The two paths' top (`ColosseumPathHeightCm`) | 1 cm | 0.5 cm | Under the stone, which is drawn over their crossing. Half a centimetre is what a pit's plate stands over the floor without flickering (issue #2989, seen in play) |
+| What a mark of the floor stays under (`FloorMarksStayUnderCm`, new) | none | 1.5 cm | Between the two; `static_assert`s hold the stone under it and every marker piece over it |
+
+The rows of 2026-12-11 further down that give 2 cm and 1 cm are superseded by this table. NOT SEEN ON A SCREEN: the tearing is shown by
+the heights being equal, and its end by their no longer being so. The coordinator films it: `Cataclysm.PracticeBoss War 4`, a Volley
+with the reach area over the centre stone, before and after.
+
+**Why he was not seen: not found.** Read and ruled out, each in the fight's log or the source: an enemy modifier that hides (he drew
+Battle Scarred only); the stone material falling back to the default one (no "missing usage flag" line in any log, and `M_WarlordStone`
+is marked for skeletal meshes); Feeding Dark and the Void's mouths, which sink and hide only what is dead; the five "No SkeletalMesh"
+lines, which come at the spawn. What is left are candidates, in this order, and only the running game decides between them:
+
+1. **His drawn body left away from his capsule.** The player's Snatch and Many Arms dragged him 223 times in 92 seconds, and since
+   2026-12-23 each drag moves his capsule at once and slides his mesh after it (`FCataclysmBodySlide`). Three things move the same mesh by
+   adding to its place and taking their own part back: the slide, the sag of a stunned body without a kneeling clip, and Feeding Dark's
+   taking down. No fault was found by reading them.
+2. **His capsule in or under the floor** after a leap, a charge or a drag. The leap and the charge place him without a sweep. The reading
+   found each ending at the floor's height.
+3. **His mesh not drawn though it is there**: culled by its bounds, or a clip that scales bones (`Ability_Ultimate`, his stone, holds
+   scale tracks).
+
+**The line that decides.** A boss in combat now measures its body each frame (`ACataclysmEnemyCharacter::BodySeenNow`) and writes
+`BOSS BODY (out of place): ...` at once when something is wrong, again when that changes, `BOSS BODY (right again)` when it is over, and
+`BOSS BODY (every 5 s in combat)` with each health line. It names: the actor hidden, the mesh hidden, the mesh scaled under 0.05, no
+floor under the feet, feet more than 30 cm in the floor, the drawn body more than 50 cm from where it rests on the capsule beyond what a
+slide accounts for, and not drawn on the screen for more than 1 s with its target within 12 m. The five numbers are judgements: 50 cm is
+well over the 15 cm a sagging body sinks; 30 cm is well over the 2 cm a walking capsule floats; 12 m is what the camera shows round the
+player. Candidate 1 writes "its drawn body lies N cm", candidate 2 "its feet are N cm in the floor" or "no floor", candidate 3 only "it
+was not drawn on the screen".
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".
@@ -22341,7 +22411,7 @@ toward the centre rather than away from it.
 | A gate | An actor of its own, raised by the floor only in the colosseum and destroyed when the floor builds again. A portcullis of iron bars 10 cm square, one every 50 cm or a little less, and two crossbars 1 m and 3 m below the top, the wall's 4 m tall, standing 5 cm to 15 cm out from the wall's inner face and facing the centre. **No collision and no part in navigation**: the wall behind it stops everything. Drawn in the walls' material | `ACataclysmArenaGate`; `ACataclysmDungeonFloor::Gates` |
 | Its crashes | Holds 2. `TakeACrash` counts one and returns true while it has taken fewer than 2, and returns false after that, counting nothing more; `WillStopACharge` says which. Each crash logs a line naming the gate and the crashes left | `ACataclysmArenaGate::CrashesToHold`, `TakeACrash`, `CrashLine` |
 | How it shows them | "Bent after one, hanging broken after two": drawn at 0.4 of white and leaning 8 degrees after one, at 0.15 and 25 degrees after two. **It leans into the sand**, turning about its top edge, so its bottom swings toward the centre | `BrightnessAfterOneCrash`, `TiltAfterOneCrashDegrees` and the two after |
-| The two paths | Two slabs 2 m wide and 1 cm tall, one along X and one along Y, each to the wall's inner face, crossing under the centre stone. **No collision.** Drawn in the walls' material. A fourth section of the room's mesh | `ColosseumPathHalfWidthCm`, `ColosseumPathHeightCm`, `ColosseumPathsSection` |
+| The two paths | Two slabs 2 m wide and 1 cm tall (half a centimetre since 2026-12-30, see that entry), one along X and one along Y, each to the wall's inner face, crossing under the centre stone. **No collision.** Drawn in the walls' material. A fourth section of the room's mesh | `ColosseumPathHalfWidthCm`, `ColosseumPathHeightCm`, `ColosseumPathsSection` |
 | The room's answers | Its centre (the floor actor's location) and half-lengths (24 m, 18 m); `WallPointAlong`, where a line from a point inside first meets the wall's inner face; `GateAt`, which gate a point within 50 cm of the inner face is on; `QuarterOf`, which of the four quarters a point is in. `ACataclysmDungeonFloor::FindColosseum` finds the built colosseum | `FCataclysmColosseumShape`, `ACataclysmDungeonFloor::ColosseumShape` |
 
 **North is minus Y.** The proposal names the lesser gates "at the north and south sides" and never says which sign of Y
@@ -22359,7 +22429,7 @@ the gate has no collision, so a bottom hanging into the sand blocks nothing.
 
 **Judgements of this slice, each open to change, provisional until the owner sees the room:** the bars' size, spacing
 and crossbars; the 5 cm the gate stands out from the wall; the 8 and 25 degrees and the 0.4 and 0.15 (the pillar's own
-brightness steps); the paths' 1 cm, under the centre stone's 2 cm so the stone is drawn over the crossing; the paths and
+brightness steps); the paths' 1 cm, under the centre stone's 2 cm so the stone is drawn over the crossing (0.5 cm and 1 cm since 2026-12-30); the paths and
 the gates in the walls' material; and the 50 cm a point may be from the wall and still be on a gate.
 
 **Known gaps.**
@@ -22411,7 +22481,7 @@ himself. **War's arena still holds the Gatekeeper** (`ACataclysmDungeonGameMode:
 | The grid | 13 by 11 cells. The 67 walkable cells are those whose centres are inside the ellipse 22 m by 16 m (the wall less 2 m on each axis), by row 1, 7, 9, 11, 11, 11, 9, 7, 1 | `FCataclysmFloorGenerator::CataclysmColosseumPlan` |
 | Where the player arrives | The centre cell less (5, 0): 20 m from the centre, towards minus X | the same |
 | **The boss and the stairs** | **On `Plan.Exit`, the centre cell (6, 5)** | the same |
-| The centre stone | A disc 4.7 m in radius, 2 cm tall, centred on that cell. **Made with no collision**, so walking, shots and the navigation mesh are what the floor and the wall make them | `ACataclysmDungeonFloor::Build` |
+| The centre stone | A disc 4.7 m in radius, 2 cm tall (1 cm since 2026-12-30, see that entry), centred on that cell. **Made with no collision**, so walking, shots and the navigation mesh are what the floor and the wall make them | `ACataclysmDungeonFloor::Build` |
 | Sides | 128, as the round room has | `ColosseumSides` |
 
 **For War creatures slice 1c**, which places a War dungeon's boss:

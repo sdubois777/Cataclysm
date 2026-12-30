@@ -90,6 +90,21 @@ public:
 	/** What it draws. */
 	UStaticMeshComponent* Shape() const { return Drawn; }
 
+	/**
+	 * The broken wall tops that lie on a raised pillar, as on every block of the floor's walls. None on a warning, on a
+	 * pit, or on a floor whose walls have none.
+	 */
+	const TArray<TObjectPtr<UStaticMeshComponent>>& WallTopPieces() const { return Caps; }
+
+	/**
+	 * The material the warning's plate and a pit's plate are painted in: the engine's basic shape material, which has
+	 * the vector parameter "Color". THE CUBE'S OWN MATERIAL IS NOT THIS ONE. The engine's cube wears its grey checker,
+	 * `WorldGridMaterial`, which has no such parameter, so until 2026-12-30 nothing here was ever painted: the plates
+	 * and the pillars stood in the checker. The owner, 2026-12-26: "Some sections of wall aren't being painted with
+	 * the texture".
+	 */
+	static const TCHAR* PaintedMaterialPath;
+
 	/** How thick the warning marker and a pit's floor plate are. */
 	static constexpr float PlateThicknessCm = 6.0f;
 
@@ -125,6 +140,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<UNavModifierComponent> NavBlock;
 
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Caps;
+
+	/** The floor it stands on, whose wall stone and wall tops a raised pillar wears. */
+	TWeakObjectPtr<ACataclysmDungeonFloor> OnFloor;
+
 	TArray<FIntPoint> Cells;
 	ECataclysmObstacleKind Kind = ECataclysmObstacleKind::Pillar;
 	FName Row;
@@ -139,4 +160,11 @@ private:
 	 * `PitTopAboveFloorCm` above the floor, which a raised pit is drawn as (issue #2989).
 	 */
 	void DrawAs(bool bFullHeight, float Brightness, bool bSunk = false);
+
+	/**
+	 * A RAISED PILLAR IS A PIECE OF WALL (2026-12-30): it wears the stone of the floor's walls and their broken tops,
+	 * so a passage a rule closes is closed by wall and not by a block of another look. On a floor without that stone
+	 * it keeps its type's colour.
+	 */
+	void WearTheWalls();
 };

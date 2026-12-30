@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmDungeonFloor.h"
 
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AI/NavigationSystemBase.h"
@@ -47,6 +48,12 @@ namespace
 	 * `tools/tests/test_no_two_files_share_an_anonymous_helper.py`.
 	 */
 	constexpr float DungeonFloorUnitCubeSizeCm = 100.0f;
+
+	// THE COLOSSEUM'S MARKS LIE UNDER WHATEVER IS DRAWN ON THE FLOOR (2026-12-30): see `FloorMarksStayUnderCm`.
+	static_assert(ACataclysmDungeonFloor::ColosseumCentreStoneHeightCm < CataclysmEffectPlacement::FloorMarksStayUnderCm,
+				  "The centre stone's top must lie under every drawing on the floor, or the two flicker.");
+	static_assert(ACataclysmDungeonFloor::ColosseumPathHeightCm < ACataclysmDungeonFloor::ColosseumCentreStoneHeightCm,
+				  "The paths must lie under the centre stone's top.");
 
 	/** The four sides of a cell. Named for this file; see the note above. */
 	const FIntPoint DungeonFloorSteps[4] = {
@@ -1010,34 +1017,9 @@ void ACataclysmDungeonFloor::LayTheWallTops()
 		{
 			FTransform Block;
 			Blocks->GetInstanceTransform(Index, Block, /*bWorldSpace=*/false);
-			const FVector Size = Block.GetScale3D() * DungeonFloorUnitCubeSizeCm;
-			const bool bAlongY = Size.Y > Size.X;
-			const double Long = FMath::Max(Size.X, Size.Y);
-			const double Wide = FMath::Min(Size.X, Size.Y);
-
-			// ONE PIECE ON AN ORDINARY BLOCK. The graveyard's walls are one block each, so theirs lie in a row, with a short one at the end
-			// where 4 m do not fit, and are stretched by what is left over.
-			const int32 Whole = FMath::FloorToInt32((Long + 1.0) / LongWallTopCm);
-			const int32 Short = Whole == 0 || Long - Whole * LongWallTopCm >= ShortWallTopCm * 0.5 ? 1 : 0;
-			const int32 Rows = FMath::Max(1, FMath::RoundToInt32(Wide / ShortWallTopCm));
-			const FVector Stretch(Long / (Whole * LongWallTopCm + Short * ShortWallTopCm), Wide / (Rows * ShortWallTopCm), 1.0);
-			for (int32 Row = 0; Row < Rows; ++Row)
+			for (const FWallTop& Piece : WallTopsOver(Block.GetLocation(), Block.GetScale3D() * DungeonFloorUnitCubeSizeCm))
 			{
-				double From = -Long * 0.5;
-				for (int32 Piece = 0; Piece < Whole + Short; ++Piece)
-				{
-					const bool bShort = Piece == Whole;
-					const double Covers = (bShort ? ShortWallTopCm : LongWallTopCm) * Stretch.X;
-					const FVector2D Along(From + Covers * 0.5, (Row + 0.5) * Wide / Rows - Wide * 0.5);
-					From += Covers;
-					const FVector At = Block.GetLocation() + FVector(bAlongY ? Along.Y : Along.X, bAlongY ? Along.X : Along.Y, Size.Z * 0.5);
-
-					// WHICH MODEL AND WHICH WAY ROUND comes from the place alone, so a floor looks the same whenever it is built.
-					const FRandomStream Chance(GetTypeHash(FIntVector(At)));
-					const int32 Kind = bShort ? LongWallTops + Chance.RandHelper(WallTopKinds - LongWallTops) : Chance.RandHelper(LongWallTops);
-					const double Yaw = 180.0 * Chance.RandHelper(2) + (bAlongY ? 90.0 : 0.0);
-					Places[Kind].Add(FTransform(FRotator(0.0, Yaw, 0.0), At, Stretch));
-				}
+				Places[Piece.Kind].Add(Piece.Lies);
 			}
 		}
 	}
@@ -1048,6 +1030,40 @@ void ACataclysmDungeonFloor::LayTheWallTops()
 			WallTops[Kind]->AddInstances(Places[Kind], /*bShouldReturnIndices=*/false, /*bWorldSpace=*/false);
 		}
 	}
+}
+
+TArray<ACataclysmDungeonFloor::FWallTop> ACataclysmDungeonFloor::WallTopsOver(const FVector& Middle, const FVector& Size)
+{
+	TArray<FWallTop> Pieces;
+	const bool bAlongY = Size.Y > Size.X;
+	const double Long = FMath::Max(Size.X, Size.Y);
+	const double Wide = FMath::Min(Size.X, Size.Y);
+
+	// ONE PIECE ON AN ORDINARY BLOCK. The graveyard's walls are one block each, so theirs lie in a row, with a short one at the end
+	// where 4 m do not fit, and are stretched by what is left over.
+	const int32 Whole = FMath::FloorToInt32((Long + 1.0) / LongWallTopCm);
+	const int32 Short = Whole == 0 || Long - Whole * LongWallTopCm >= ShortWallTopCm * 0.5 ? 1 : 0;
+	const int32 Rows = FMath::Max(1, FMath::RoundToInt32(Wide / ShortWallTopCm));
+	const FVector Stretch(Long / (Whole * LongWallTopCm + Short * ShortWallTopCm), Wide / (Rows * ShortWallTopCm), 1.0);
+	for (int32 Row = 0; Row < Rows; ++Row)
+	{
+		double From = -Long * 0.5;
+		for (int32 Piece = 0; Piece < Whole + Short; ++Piece)
+		{
+			const bool bShort = Piece == Whole;
+			const double Covers = (bShort ? ShortWallTopCm : LongWallTopCm) * Stretch.X;
+			const FVector2D Along(From + Covers * 0.5, (Row + 0.5) * Wide / Rows - Wide * 0.5);
+			From += Covers;
+			const FVector At = Middle + FVector(bAlongY ? Along.Y : Along.X, bAlongY ? Along.X : Along.Y, Size.Z * 0.5);
+
+			// WHICH MODEL AND WHICH WAY ROUND comes from the place alone, so a floor looks the same whenever it is built.
+			const FRandomStream Chance(GetTypeHash(FIntVector(At)));
+			const int32 Kind = bShort ? LongWallTops + Chance.RandHelper(WallTopKinds - LongWallTops) : Chance.RandHelper(LongWallTops);
+			const double Yaw = 180.0 * Chance.RandHelper(2) + (bAlongY ? 90.0 : 0.0);
+			Pieces.Add({Kind, FTransform(FRotator(0.0, Yaw, 0.0), At, Stretch)});
+		}
+	}
+	return Pieces;
 }
 
 int32 ACataclysmDungeonFloor::HiddenChamberGroundBlockCount() const

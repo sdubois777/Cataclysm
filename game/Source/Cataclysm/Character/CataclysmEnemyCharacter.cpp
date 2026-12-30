@@ -37,6 +37,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyDeath.h"
 // For the line that says a creature died, and who struck it last. Issue #2874.
@@ -1476,6 +1478,88 @@ FString ACataclysmEnemyCharacter::BossHealthLine(const TCHAR* Why) const
 	return Line;
 }
 
+ACataclysmEnemyCharacter::FBodySeen ACataclysmEnemyCharacter::BodySeenNow() const
+{
+	FBodySeen Seen;
+	const UWorld* const World = GetWorld();
+	const USkeletalMeshComponent* const Body = GetMesh();
+	Seen.bActorHidden = IsHidden();
+	if (Body)
+	{
+		Seen.bMeshHidden = !Body->IsVisible();
+		Seen.SmallestScale = static_cast<float>(Body->GetComponentScale().GetAbsMin());
+		// WHAT A SLIDE HAS IT DRAWN AWAY BY IS MEANT; what lies beyond that is not.
+		const FVector Slid = FCataclysmBodySlide::OffsetNow(this);
+		const FVector Rests = bBodyRestKnown ? BodyRestsAt : Body->GetRelativeLocation() - Slid;
+		Seen.SlidCm = static_cast<float>(GetActorTransform().TransformVector(Slid).Size());
+		Seen.AstrayCm = static_cast<float>(GetActorTransform().TransformVector(Body->GetRelativeLocation() - Rests - Slid).Size());
+		Seen.UnseenForSeconds = World ? static_cast<float>(World->GetTimeSeconds()) - Body->GetLastRenderTimeOnScreen() : 0.0f;
+	}
+	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, HalfHeight);
+	float FloorZ = 0.0f;
+	Seen.bFloorFound = CataclysmEffectPlacement::FloorSurfaceUnder(World, Feet, FloorZ);
+	Seen.FeetOverTheFloorCm = Seen.bFloorFound ? static_cast<float>(Feet.Z) - FloorZ : 0.0f;
+	const ACataclysmEnemyController* const Its = Cast<ACataclysmEnemyController>(GetController());
+	const AActor* const Target = Its ? Its->CurrentTarget : nullptr;
+	if (IsValid(Target))
+	{
+		Seen.TargetCm = static_cast<float>(FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()));
+	}
+	return Seen;
+}
+
+FString ACataclysmEnemyCharacter::WhatIsWrongWith(const FBodySeen& Seen)
+{
+	TArray<FString> Wrong;
+	if (Seen.bActorHidden)
+	{
+		Wrong.Add(TEXT("the actor is hidden"));
+	}
+	if (Seen.bMeshHidden)
+	{
+		Wrong.Add(TEXT("its mesh is hidden"));
+	}
+	if (Seen.SmallestScale < BossBodySmallestScale)
+	{
+		Wrong.Add(FString::Printf(TEXT("its mesh is scaled to %.3f"), Seen.SmallestScale));
+	}
+	if (!Seen.bFloorFound)
+	{
+		Wrong.Add(TEXT("no floor is under its feet"));
+	}
+	else if (Seen.FeetOverTheFloorCm < -BossBodySunkCm)
+	{
+		Wrong.Add(FString::Printf(TEXT("its feet are %.0f cm in the floor"), -Seen.FeetOverTheFloorCm));
+	}
+	if (Seen.AstrayCm > BossBodyAstrayCm)
+	{
+		Wrong.Add(FString::Printf(TEXT("its drawn body lies %.0f cm from where it rests on its capsule"), Seen.AstrayCm));
+	}
+	if (Seen.UnseenForSeconds > BossBodyUnseenSeconds && Seen.TargetCm >= 0.0f && Seen.TargetCm <= BossBodyTargetNearCm)
+	{
+		Wrong.Add(FString::Printf(TEXT("it was not drawn on the screen for %.1f s though its target stands %.0f cm away"),
+								  Seen.UnseenForSeconds, Seen.TargetCm));
+	}
+	return FString::Join(Wrong, TEXT("; "));
+}
+
+FString ACataclysmEnemyCharacter::BossBodyLine(const TCHAR* Why) const
+{
+	const FBodySeen Seen = BodySeenNow();
+	const FString Wrong = WhatIsWrongWith(Seen);
+	const FVector At = GetActorLocation();
+	const USkeletalMeshComponent* const Body = GetMesh();
+	const FString Feet = Seen.bFloorFound ? FString::Printf(TEXT("%.1f cm over the floor"), Seen.FeetOverTheFloorCm)
+										  : FString(TEXT("over no floor"));
+	return FString::Printf(
+		TEXT("BOSS BODY (%s): %s capsule at (%.0f, %.0f, %.0f), feet %s, drawn body %.0f cm from its rest and %.0f cm more by a slide, "
+			 "mesh scale %.2f, actor hidden %s, mesh hidden %s, last drawn on the screen %.1f s ago, target %.0f cm away, wears %s: %s"),
+		Why, *GetNameSafe(this), At.X, At.Y, At.Z, *Feet, Seen.AstrayCm, Seen.SlidCm, Seen.SmallestScale,
+		Seen.bActorHidden ? TEXT("yes") : TEXT("no"), Seen.bMeshHidden ? TEXT("yes") : TEXT("no"), Seen.UnseenForSeconds,
+		Seen.TargetCm, *GetNameSafe(Body ? Body->GetMaterial(0) : nullptr), Wrong.IsEmpty() ? TEXT("nothing wrong") : *Wrong);
+}
+
 bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 {
 	if (!bInCombat || UCataclysmSkillEffects::IsDead(this))
@@ -1487,12 +1571,27 @@ bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 	{
 		return false;
 	}
+
+	// WHERE ITS BODY RESTS ON ITS CAPSULE, once, and AT ONCE WHEN SOMETHING IS WRONG WITH WHERE IT IS OR WHETHER IT IS
+	// SEEN, and again when that changes or is over. See `FBodySeen`.
+	if (!bBodyRestKnown && GetMesh())
+	{
+		BodyRestsAt = GetMesh()->GetRelativeLocation() - FCataclysmBodySlide::OffsetNow(this);
+		bBodyRestKnown = true;
+	}
+	const FString WrongNow = WhatIsWrongWith(BodySeenNow());
+	if (WrongNow != BodyFaultLastWritten)
+	{
+		BodyFaultLastWritten = WrongNow;
+		UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossBodyLine(WrongNow.IsEmpty() ? TEXT("right again") : TEXT("out of place")));
+	}
 	if (NextBossHealthLineAtSeconds >= 0.0f && NowSeconds + UE_KINDA_SMALL_NUMBER < NextBossHealthLineAtSeconds)
 	{
 		return false;
 	}
 	NextBossHealthLineAtSeconds = NowSeconds + BossHealthLineIntervalSeconds;
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossHealthLine(TEXT("every 5 s in combat")));
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossBodyLine(TEXT("every 5 s in combat")));
 
 	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its share a second runs.
 	// The first line only starts the window. THE SHARE TO ONE DECIMAL PLACE, since 2026-12-16: at 0.5% a whole

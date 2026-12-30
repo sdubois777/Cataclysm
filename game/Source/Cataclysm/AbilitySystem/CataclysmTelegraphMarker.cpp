@@ -396,6 +396,14 @@ void ACataclysmTelegraphMarker::BuildCircleBand(UStaticMeshComponent* Component,
 		FVector(0.0f, 0.0f, -MarkerThicknessCm * 0.2f * StepsDown));
 }
 
+// NO PIECE OF A MARKER LIES AT OR UNDER A MARK OF THE FLOOR (2026-12-30): see `FloorMarksStayUnderCm`.
+static_assert(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm
+				  == CataclysmEffectPlacement::LiftCm + ACataclysmTelegraphMarker::MarkerThicknessCm * 0.5f
+						 - ACataclysmTelegraphMarker::MarkerThicknessCm * 0.2f * ACataclysmTelegraphMarker::LowestBandStepsDown,
+			  "A marker stands LiftCm over the floor: LowestPieceOverTheFloorCm is written with that lift.");
+static_assert(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm > CataclysmEffectPlacement::FloorMarksStayUnderCm,
+			  "A telegraph marker's lowest piece must lie over every mark the floor draws.");
+
 TArray<UMeshComponent*> ACataclysmTelegraphMarker::GetOutlineBands() const
 {
 	return OutlineIsStrips() ? TArray<UMeshComponent*>{ConeEdge.Get(), ConeRing.Get(), ConeInner.Get()}
@@ -703,7 +711,7 @@ void ACataclysmTelegraphMarker::ShapeAsCircle(float InRadiusCm)
 	// shows of each is a ring of its own width. Stacking solid discs draws the
 	// bands without the material needing to know the shape's texture
 	// coordinates, which the cylinder and the cube map differently.
-	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, 3);
+	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, LowestBandStepsDown);
 	BuildCircleBand(Ring, InRadiusCm + RimBrightCm + RimLightCm, 2);
 	BuildCircleBand(Inner, InRadiusCm + RimLightCm, 1);
 }
@@ -817,7 +825,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowAuraRing(AActor* Caste
 		// missing: a disc 12 m across held all fight would cover the floor the player is meant to read.
 		Marker->Patch->SetVisibility(false, /*bPropagateToChildren=*/false);
 	}
-	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, 3);
+	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, LowestBandStepsDown);
 	Marker->BuildCircleBand(Marker->Ring, RadiusCm + RimBrightCm + RimLightCm, 2);
 	Marker->BuildCircleBand(Marker->Inner, RadiusCm + RimLightCm, 1);
 	Marker->ApplyColours();

@@ -88,6 +88,21 @@ namespace CataclysmEffectPlacement
 	inline constexpr float LiftCm = 2.0f;
 
 	/**
+	 * What the floor itself draws as a MARK on it stays under this height above the walking surface, in cm, and
+	 * whatever is drawn ON the floor stays above it. The marks are the colosseum's centre stone and its two paths.
+	 *
+	 * WHY (2026-12-30). A mark has no collision, so the search for the floor passes through it and a drawing over it
+	 * is put `LiftCm` above the floor under the mark. The centre stone's top stood at 2 cm, which is `LiftCm`: a
+	 * telegraph's flat cone or reach area, burning ground and every other drawing over the stone lay at the stone's
+	 * own height and fought it for the same pixels. The owner in the fight against War's last boss, 2026-12-27: "the
+	 * telegraph textures were tearing and weird looking". Every Volley's reach area spreads from that stone.
+	 *
+	 * 1.5 CM, a judgement: under the lowest piece of a telegraph marker, a circle's dark edge at 1.6 cm
+	 * (`ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm`), and over the stone's 1 cm.
+	 */
+	inline constexpr float FloorMarksStayUnderCm = 1.5f;
+
+	/**
 	 * The height of the walking surface under `Point`, searched for from
 	 * `LookAboveCm` above it to `LookBelowCm` below it.
 	 *

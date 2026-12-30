@@ -4,6 +4,8 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dungeon/CataclysmArenaGate.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
@@ -1685,8 +1687,16 @@ bool FCataclysmFloorColosseumCentreStoneTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**every rim vertex of the stone is 4.7 m from the centre cell's centre**"), Nearest, Radius, 0.01);
 	TestEqual(TEXT("**and none is further**"), Furthest, Radius, 0.01);
 	TestEqual(TEXT("**it lies on the floor's top**"), Lowest, 0.0, 0.01);
-	TestEqual(TEXT("**and stands 2 cm proud of it**"), Highest,
+	TestEqual(TEXT("**and stands 1 cm proud of it**"), Highest, 1.0, 0.01);
+	TestEqual(TEXT("**which is the height the header names**"), Highest,
 			  static_cast<double>(ACataclysmDungeonFloor::ColosseumCentreStoneHeightCm), 0.01);
+	// UNDER EVERYTHING DRAWN ON THE FLOOR (2026-12-30). The stone has no collision, so a drawing over it is put
+	// `LiftCm` above the floor under the stone: at 2 cm the stone's top lay in every flat telegraph piece.
+	TestTrue(TEXT("**its top lies under what is drawn on the floor, a telegraph's flat pieces among it**"),
+			 Highest < static_cast<double>(CataclysmEffectPlacement::FloorMarksStayUnderCm)
+				 && CataclysmEffectPlacement::FloorMarksStayUnderCm < CataclysmEffectPlacement::LiftCm);
+	TestTrue(TEXT("**and under the lowest piece of a telegraph marker, a circle's dark edge**"),
+			 Highest < static_cast<double>(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm));
 	TestFalse(TEXT("**its section is made with no collision**"),
 			  Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumCentreStoneSection));
 
@@ -2057,7 +2067,9 @@ bool FCataclysmColosseumPathsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**the path along Y is 2 m wide**"), 2.0 * WidestAlongY, 200.0, 0.01);
 	TestEqual(TEXT("**every vertex is on one of the two paths**"), Stray, 0);
 	TestEqual(TEXT("**they lie on the floor's top**"), Lowest, 0.0, 0.01);
-	TestEqual(TEXT("**1 cm tall**"), Highest, static_cast<double>(ACataclysmDungeonFloor::ColosseumPathHeightCm), 0.01);
+	TestEqual(TEXT("**half a centimetre tall**"), Highest, 0.5, 0.01);
+	TestEqual(TEXT("**which is the height the header names**"), Highest,
+			  static_cast<double>(ACataclysmDungeonFloor::ColosseumPathHeightCm), 0.01);
 	TestTrue(TEXT("**under the centre stone's top, so the stone is drawn over the crossing**"),
 			 ACataclysmDungeonFloor::ColosseumPathHeightCm < ACataclysmDungeonFloor::ColosseumCentreStoneHeightCm);
 	TestFalse(TEXT("**the paths' section is made with no collision**"),

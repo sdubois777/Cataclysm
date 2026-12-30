@@ -4,18 +4,21 @@
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "NavAreas/NavArea_Null.h"
 #include "NavModifierComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 const FName ACataclysmFloorObstacle::PillarProfile(TEXT("BlockAll"));
 const FName ACataclysmFloorObstacle::PitProfile(TEXT("InvisibleWall"));
+const TCHAR* ACataclysmFloorObstacle::PaintedMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 
 namespace CataclysmFloorObstacle
 {
@@ -40,6 +43,13 @@ ACataclysmFloorObstacle::ACataclysmFloorObstacle()
 	if (Cube.Succeeded())
 	{
 		Drawn->SetStaticMesh(Cube.Object);
+	}
+
+	// A MATERIAL THAT TAKES A COLOUR, in place of the cube's own grey checker: see `PaintedMaterialPath`.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Painted(PaintedMaterialPath);
+	if (Painted.Succeeded())
+	{
+		Drawn->SetMaterial(0, Painted.Object);
 	}
 }
 
@@ -75,6 +85,7 @@ ACataclysmFloorObstacle* ACataclysmFloorObstacle::Place(UWorld* World, const ACa
 	Obstacle->Row = InRowKey;
 	Obstacle->ObstacleType = InCataclysmType;
 	Obstacle->FloorZ = Middle.Z;
+	Obstacle->OnFloor = const_cast<ACataclysmDungeonFloor*>(&Floor);
 	Obstacle->HalfWidth = FMath::Sqrt(static_cast<float>(InCells.Num())) * FCataclysmFloorGenerator::CellSizeCm * 0.5f;
 	Obstacle->DrawAs(/*bFullHeight=*/false, /*Brightness=*/1.0f);
 	return Obstacle;
@@ -93,6 +104,7 @@ void ACataclysmFloorObstacle::Raise()
 	{
 		// A PILLAR IS SOLID: its own mesh, to the wall height, blocks movement and shots alike.
 		DrawAs(/*bFullHeight=*/true, /*Brightness=*/1.0f);
+		WearTheWalls();
 		Drawn->SetCollisionProfileName(PillarProfile);
 		Drawn->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	}
@@ -142,9 +154,10 @@ void ACataclysmFloorObstacle::DrawAs(bool bFullHeight, float Brightness, bool bS
 	Where.Z = bSunk ? FloorZ + PitTopAboveFloorCm - Tall * 0.5f : FloorZ + Tall * 0.5f;
 	SetActorLocation(Where, /*bSweep=*/false);
 
-	// COLOURED BY THE ROW'S TYPE, through the same table every element's effects read, so a Celestial pillar and a
-	// Death pit are the colours of their Cataclysms. The engine's basic shape material carries a vector parameter;
-	// a type with no colour leaves the mesh as it is.
+	// COLOURED BY THE ROW'S TYPE, through the same table every element's effects read, so a Celestial warning and a
+	// Death pit are the colours of their Cataclysms. The engine's basic shape material, which the constructor puts on
+	// the cube, carries the vector parameter; a type with no colour leaves it as it is. A raised pillar then wears the
+	// walls' stone over this (`WearTheWalls`).
 	FLinearColor Primary;
 	FLinearColor Secondary;
 	if (UCataclysmElementVisuals::ColoursFor(ObstacleType, Primary, Secondary))
@@ -153,5 +166,46 @@ void ACataclysmFloorObstacle::DrawAs(bool bFullHeight, float Brightness, bool bS
 		{
 			Paint->SetVectorParameterValue(TEXT("Color"), Primary * Brightness);
 		}
+	}
+}
+
+void ACataclysmFloorObstacle::WearTheWalls()
+{
+	const ACataclysmDungeonFloor* const Floor = OnFloor.Get();
+	UMaterialInterface* const Stone = Floor && Floor->Walls ? Floor->Walls->GetMaterial(0) : nullptr;
+	if (!Stone)
+	{
+		return;
+	}
+	// THE STONE IS LAID BY THE PLACE IN THE WORLD, so a cube of any size wears it as the walls beside it do.
+	Drawn->SetMaterial(0, Stone);
+
+	// AND THE WALLS' BROKEN TOPS. NOT ATTACHED TO THE CUBE, which is scaled: attached, each piece would be scaled with
+	// it. The obstacle never moves, and the pieces go when it does. Only to be looked at, as the floor's own are.
+	const FVector Size(HalfWidth * 2.0f, HalfWidth * 2.0f, ACataclysmDungeonFloor::WallHeightCm);
+	for (const ACataclysmDungeonFloor::FWallTop& Piece : ACataclysmDungeonFloor::WallTopsOver(Drawn->GetComponentLocation(), Size))
+	{
+		const UInstancedStaticMeshComponent* const Tops =
+			Floor->WallTops.IsValidIndex(Piece.Kind) ? Floor->WallTops[Piece.Kind].Get() : nullptr;
+		UStaticMesh* const Model = Tops ? Tops->GetStaticMesh() : nullptr;
+		if (!Model)
+		{
+			continue;
+		}
+		UStaticMeshComponent* const Cap = NewObject<UStaticMeshComponent>(this);
+		Cap->SetMobility(EComponentMobility::Movable);
+		Cap->SetStaticMesh(Model);
+		for (int32 Slot = 0; Slot < Tops->GetNumMaterials(); ++Slot)
+		{
+			Cap->SetMaterial(Slot, Tops->GetMaterial(Slot));
+		}
+		Cap->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Cap->SetGenerateOverlapEvents(false);
+		Cap->SetCanEverAffectNavigation(false);
+		Cap->SetCastShadow(false);
+		Cap->SetWorldTransform(Piece.Lies);
+		AddInstanceComponent(Cap);
+		Cap->RegisterComponent();
+		Caps.Add(Cap);
 	}
 }

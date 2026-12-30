@@ -109,6 +109,18 @@ public:
 	 *  floor without standing up far enough to read as an object. */
 	static constexpr float MarkerThicknessCm = 4.0f;
 
+	/** How many steps under the fill a circle's lowest band lies: its dark edge (`BuildCircleBand`). */
+	static constexpr int32 LowestBandStepsDown = 3;
+
+	/**
+	 * How high over the floor the top of a marker's lowest piece is: a circle's dark edge, 1.6 cm. A marker stands
+	 * `CataclysmEffectPlacement::LiftCm` over the floor, a band is `MarkerThicknessCm` thick round its own middle,
+	 * and each step down lowers it by a fifth of that. A cone's and a reach area's flat pieces lie at the lift
+	 * itself. What the floor draws as a mark stays under `CataclysmEffectPlacement::FloorMarksStayUnderCm`.
+	 */
+	static constexpr float LowestPieceOverTheFloorCm =
+		2.0f + MarkerThicknessCm * 0.5f - MarkerThicknessCm * 0.2f * LowestBandStepsDown;
+
 	/**
 	 * The three ring widths, in centimetres, outermost first. Their sum is how
 	 * far the marker's decoration extends past the area that actually hurts.
