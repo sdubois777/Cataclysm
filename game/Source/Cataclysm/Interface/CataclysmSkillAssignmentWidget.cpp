@@ -536,7 +536,7 @@ void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton
 	const FString Label = FString::Printf(TEXT("%s: %s%s"), *Basic.WeaponType, *SkillScreenName(Basic),
 										  bInUse ? TEXT(", in use") : TEXT(""));
 	Button.SetChoice(FName(*Basic.WeaponType), FText::FromString(Label), /*bInChosen=*/bInUse, /*bInAvailable=*/true);
-	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None)));
+	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None, ShownState())));
 	Button.SetPicture(FCataclysmSkillPictures::PathFor(Basic));
 }
 

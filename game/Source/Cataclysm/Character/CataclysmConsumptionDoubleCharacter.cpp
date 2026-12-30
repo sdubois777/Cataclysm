@@ -90,7 +90,8 @@ bool ACataclysmConsumptionDoubleCharacter::WearThePlayersBuild(const FCataclysmP
 	return true;
 }
 
-void ACataclysmConsumptionDoubleCharacter::DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream)
+void ACataclysmConsumptionDoubleCharacter::DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream,
+														  float MagicFind)
 {
 	// NONE OF ITS GEAR (O2): its items are copies of the player's own, and dropping them would duplicate gear.
 }

@@ -847,8 +847,9 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 			continue;
 		}
 
-		// AND AUTO-LOOT SELLS OR DISMANTLES IT when the loot filter would hide it (#2846, 2026-12-30). GIVEN TOO.
-		if (AutoLoot.Takes(Item))
+		// AND AUTO-LOOT SELLS OR DISMANTLES IT when the loot filter would hide it (#2846, 2026-12-30). GIVEN TOO. NOT AN
+		// INFESTED PIECE: those are never collected automatically, and taking one is the player's own choice of risk.
+		if (!bInfested && AutoLoot.Takes(Item))
 		{
 			++Spawned;
 			continue;

@@ -183,7 +183,8 @@ void FCataclysmAutoLoot::HandOver()
 		return;
 	}
 
-	// THE MATERIALS, ONE ADD FOR EACH KIND: every add writes the records. The stores refuse nothing for room (#2849).
+	// THE MATERIALS AND GEMS IN ONE ADD, which asks for one save. The stores refuse nothing for room (#2849).
+	bool bBagSaved = false;
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(World);
 	if (UCataclysmInventoryComponent* Bag = Character != nullptr ? Character->GetInventory() : nullptr)
 	{
@@ -197,17 +198,7 @@ void FCataclysmAutoLoot::HandOver()
 				++Materials.FindOrAdd(Stone);
 			}
 		}
-		for (const TPair<FName, int32>& Each : Materials)
-		{
-			if (Each.Value > 0)
-			{
-				Bag->AddMaterial(Each.Key, Each.Value);
-			}
-		}
-		for (const TPair<FName, ECataclysmRarity>& Gem : Taken.Given.Gems)
-		{
-			Bag->AddGems(Gem.Key, Gem.Value, 1);
-		}
+		bBagSaved = Bag->AddMaterialsAndGems(Materials, Taken.Given.Gems);
 	}
 
 	FCataclysmPlayLoopLog::Say(Taken.Text());
@@ -217,12 +208,15 @@ void FCataclysmAutoLoot::HandOver()
 	}
 
 	// AND SAVED ONCE FOR THE LOT: the account when its gold or its learning changed; and the character's own record, which
-	// holds the bag and a Solo Self-Found character's gold and learning.
+	// holds the bag and a Solo Self-Found character's gold and learning, unless the add above has just asked for it.
 	if (bAccountChanged)
 	{
 		UCataclysmSaveWriter::NoteTriggerIn(World, ECataclysmSaveTrigger::AccountChanged);
 	}
-	UCataclysmSaveWriter::NoteTriggerIn(World, ECataclysmSaveTrigger::InventoryChanged);
+	if (!bBagSaved)
+	{
+		UCataclysmSaveWriter::NoteTriggerIn(World, ECataclysmSaveTrigger::InventoryChanged);
+	}
 }
 
 FString FCataclysmAutoLoot::DisplayLine(const UAbilitySystemComponent* Holder)

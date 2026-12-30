@@ -46,6 +46,7 @@
 #include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "Framework/Application/SlateApplication.h"
 
 void UCataclysmForgeWidget::NativeOnInitialized()
 {
@@ -53,11 +54,23 @@ void UCataclysmForgeWidget::NativeOnInitialized()
 	MakeEnchantmentFinder();
 }
 
+FReply UCataclysmForgeWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+	// ESCAPE GIVES THE KEYS BACK TO THE GAME AT ONCE, before the box answers it: the engine's own answer moves the focus to
+	// the box's frame, which still counts as the box being typed into. Pressed again, it closes the screen as ever.
+	if (Event.GetKey() == EKeys::Escape && EnchantmentSearchBox && EnchantmentSearchBox->HasKeyboardFocus())
+	{
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
 FReply UCataclysmForgeWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-	// A KEY TYPED INTO THE SEARCH BOX STOPS HERE. The box leaves a letter's key press unanswered, and it would go on to the
-	// game, where I opens the inventory. Escape goes on: it leaves the box, and pressed again closes the screen.
-	if (EnchantmentSearchBox && EnchantmentSearchBox->HasKeyboardFocus() && Event.GetKey() != EKeys::Escape)
+	// A KEY PRESSED WHILE THE SEARCH BOX IS TYPED INTO STOPS HERE. The box answers every key that types a character; what it
+	// leaves, Tab, the function keys and a letter held with Alt among them, would go on to the game behind the screen.
+	if (EnchantmentSearchBox && EnchantmentSearchBox->HasKeyboardFocus())
 	{
 		return FReply::Handled();
 	}
@@ -1258,6 +1271,8 @@ void UCataclysmForgeWidget::MakeEnchantmentFinder()
 		Style.SetFont(RowFont);
 	}
 	EnchantmentSearchBox->SetWidgetStyle(Style);
+	// ENTER LEAVES THE BOX TYPED INTO. By the engine's default it takes the keyboard from everything until a click.
+	EnchantmentSearchBox->SetClearKeyboardFocusOnCommit(false);
 	EnchantmentSearchBox->SetHintText(FText::FromString(UCataclysmForgeLayout::EnchantmentSearchHint()));
 	EnchantmentSearchBox->OnTextChanged.AddDynamic(this, &UCataclysmForgeWidget::HandleEnchantmentSearchChanged);
 

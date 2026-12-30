@@ -2429,8 +2429,9 @@ public:
 	/** How many random gear items its death drops: -1, the default, rolls the drop row's; 0 drops none. */
 	virtual int32 RandomGearDropsGiven() const { return -1; }
 
-	/** What its death drops besides the drop row's roll, when its death pays. Nothing, unless a subclass wears gear. */
-	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream) {}
+	/** What its death drops besides the drop row's roll, when its death pays. Nothing, unless a subclass wears gear.
+	 *  `MagicFind` is the kill's, before this creature's own is added, as `SpawnDropsFor` is given it. */
+	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream, float MagicFind) {}
 
 	/**
 	 * Whether no damage reaches this creature's health, shield or mana: The Reaper, which

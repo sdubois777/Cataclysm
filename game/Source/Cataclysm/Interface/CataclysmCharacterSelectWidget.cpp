@@ -84,6 +84,8 @@ void UCataclysmCharacterSelectWidget::NativeConstruct()
 	}
 	if (ConfirmNameBox)
 	{
+		// ENTER LEAVES THE BOX TYPED INTO. By the engine's default it takes the keyboard from everything until a click.
+		ConfirmNameBox->SetClearKeyboardFocusOnCommit(false);
 		ConfirmNameBox->OnTextChanged.AddDynamic(this, &UCataclysmCharacterSelectWidget::HandleConfirmNameChanged);
 	}
 	ShowConfirmation();

@@ -41,6 +41,9 @@ take about five hundred.
 set's enchantment teaches it, and the Enchanter offers it. **Judgement:** it is imprinted with its set's own drawback and not a drawn one, because a
 dropped set piece always has that one.
 
+**No limit of their own** (the coordinating session, 2026-12-30): one learned set enchantment can go on ten pieces and complete the set, for one
+Aetherial Shard, 1,000 base gold, 10 corruption and 4 base days a piece.
+
 ### 4. Auto-Loot
 
 **It did not work.** Its point could be bought since issue #3015, but its two options were not carried from the tree's file, so none was offered, and nothing
@@ -53,7 +56,9 @@ in the game read it. Now buying it asks for the choice at once, and a click on i
 
 - **The choice can be changed between dungeons**, unlike a centre capstone's, which stands until a respec: it is a setting for loot nobody wants.
 - **Auto-Shatter uses the magic find the piece dropped with**, as D3 of 2026-11-22 already said it would.
-- **No piece is excepted**, the last boss's hoard included: the filter is the player's own word on what is not wanted.
+- **Every piece that drops is offered, except an infested one.** The last boss's hoard is, and so is what a Corrupted Stalker wore, because the filter
+  is the player's own word on what is not wanted. An infested piece (The Infested Hoard) stays on the floor: those are never collected
+  automatically, and taking one is the player's own choice of risk. Both ruled by the coordinating session, 2026-12-30.
 - **What Auto-Seller sold is not on the merchant's buy-back list**, which it would fill in one floor.
 - **What a player puts down is never taken**, nor what a saved floor lays out again.
 - **A line above the skill bar counts what was taken**, until five seconds after the last piece.

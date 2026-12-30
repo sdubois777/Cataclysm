@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
@@ -24,6 +25,7 @@
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveWriter.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -130,10 +132,10 @@ namespace CataclysmAutoLootTest
 	}
 
 	/** `Count` pieces of this rarity drop, the same ones every time. What `SpawnDropsFor` answers: how many it gave. */
-	int32 AutoLootDrop(UWorld* World, ECataclysmRarity Rarity, int32 Count)
+	int32 AutoLootDrop(UWorld* World, ECataclysmRarity Rarity, int32 Count, bool bInfested = false)
 	{
 		FRandomStream Stream(2846);
-		return UCataclysmDropSpawner::SpawnDropsFor(World, 0, 0.0f, 0.0f, FVector::ZeroVector, Stream, false, false, Count, 0, 0.0f,
+		return UCataclysmDropSpawner::SpawnDropsFor(World, 0, 0.0f, 0.0f, FVector::ZeroVector, Stream, false, bInfested, Count, 0, 0.0f,
 													Rarity, 1.0f, false, 1.0f, Rarity, false, 1, /*RarityTierGiven=*/8);
 	}
 
@@ -345,7 +347,12 @@ bool FCataclysmAutoLootShattersTest::RunTest(const FString&)
 	Scene.State->SetOwnLearnedEnchantments({});
 
 	Scene.Choose(Shatters);
+	// THE WRITER HAS BEGUN NO RUN, so it writes nothing and counts each save it is asked for.
+	const UCataclysmSaveWriter* Writer = UCataclysmSaveWriter::In(Scene.World);
+	const int32 AskedBefore = Writer ? Writer->TriggersWithNowhereToWrite() : 0;
 	AutoLootDrop(Scene.World, ECataclysmRarity::Legendary, 120);
+	TestEqual(TEXT("**one save is asked for, whatever the pieces gave**"),
+			  Writer ? Writer->TriggersWithNowhereToWrite() - AskedBefore : INDEX_NONE, 1);
 	const TArray<FName>& Learned = Scene.State->GetOwnLearnedEnchantments();
 	const int32 Materials = AutoLootStacked(Scene.Bag()->GetMaterialStacks());
 	const FString Line = FCataclysmAutoLoot::DisplayLine(Scene.State->GetAbilitySystemComponent());
@@ -400,6 +407,75 @@ bool FCataclysmAutoLootPlacesTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("all three"), AutoLootSweep(Scene.World).Num(), 3);
 	TestTrue(TEXT("and nothing more is paid"), Scene.State->GetOwnGold() == Gold);
+	return true;
+}
+
+/**
+ * AN INFESTED PIECE IS LEFT (ruled 2026-12-30): infested drops are never collected automatically, and taking one is the
+ * player's own choice of risk. The same three pieces without the mark are sold.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAutoLootInfestedTest,
+	"Cataclysm.AutoLoot.AnInfestedPieceIsLeftOnTheFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAutoLootInfestedTest::RunTest(const FString&)
+{
+	CATACLYSM_AUTO_LOOT_SCENE();
+	for (const int32 Option : {Sells, Shatters})
+	{
+		Scene.Choose(Option);
+		AutoLootDrop(Scene.World, ECataclysmRarity::Quality, 3, /*bInfested=*/true);
+		TestEqual(TEXT("**the three infested pieces lie there**"), AutoLootSweep(Scene.World).Num(), 3);
+	}
+	TestTrue(TEXT("**nothing is paid for them, and nothing said**"),
+			 Scene.State->GetOwnGold() == 0
+				 && FCataclysmAutoLoot::DisplayLine(Scene.State->GetAbilitySystemComponent()).IsEmpty());
+	Scene.Choose(Sells);
+	AutoLootDrop(Scene.World, ECataclysmRarity::Quality, 3);
+	TestTrue(TEXT("CONTROL: without the mark they are sold"),
+			 AutoLootSweep(Scene.World).IsEmpty() && Scene.State->GetOwnGold() > 0);
+	return true;
+}
+
+/**
+ * WHAT A CORRUPTED STALKER WORE IS OFFERED (ruled 2026-12-30), though a rule raised him: the pieces his draw picks are sold,
+ * each for its quarter, and with nothing chosen they lie on the floor.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAutoLootStalkerTest,
+	"Cataclysm.AutoLoot.WhatACorruptedStalkerWoreIsTaken",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAutoLootStalkerTest::RunTest(const FString&)
+{
+	CATACLYSM_AUTO_LOOT_SCENE();
+	const TArray<FCataclysmStalkerEntry>& Entries = ACataclysmCorruptedStalkerCharacter::Entries();
+	const FCataclysmStalkerEntry* Entry = Entries.FindByPredicate(
+		[](const FCataclysmStalkerEntry& Each) { return Each.DamageType == FName(TEXT("Demonic")); });
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedStalkerCharacter* Stalker = Scene.World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(
+		ACataclysmCorruptedStalkerCharacter::StaticClass(), FVector(3000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Always);
+	FRandomStream Rolls(11);
+	if (!TestTrue(TEXT("set-up: a Stalker wears the Demonic entry"),
+				  Entry && Stalker && Stalker->WearTheBuild(*Entry, 1, Rolls)))
+	{
+		return false;
+	}
+	Stalker->bRaisedByARule = true;
+	const auto Drops = [&]
+	{
+		FRandomStream Stream(11);
+		Stalker->DropWhatItWore(Scene.World, Stalker->GetActorLocation(), Stream, /*MagicFind=*/0.0f);
+		return AutoLootSweep(Scene.World);
+	};
+	Scene.Choose(0);
+	const TArray<FCataclysmItem> Gear = Drops();
+	TestTrue(TEXT("CONTROL: with nothing chosen some of his pieces lie there"), Gear.Num() > 0);
+	Scene.Choose(Sells);
+	TestEqual(TEXT("**with Auto-Seller none does**"), Drops().Num(), 0);
+	AddInfo(FString::Printf(TEXT("STALKER SOLD: %d pieces for %lld gold"), Gear.Num(), Scene.State->GetOwnGold()));
+	TestTrue(TEXT("**and each is paid for**"),
+			 Scene.State->GetOwnGold() == AutoLootQuarterOf(Gear) && Scene.State->GetOwnGold() > 0);
 	return true;
 }
 

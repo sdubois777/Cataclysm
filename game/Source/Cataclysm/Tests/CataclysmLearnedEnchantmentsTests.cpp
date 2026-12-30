@@ -1291,6 +1291,7 @@ bool FCataclysmLearnedEnchantmentsFinderTest::RunTest(const FString&)
 							Head->GetParent()->GetChildIndex(Head), Head->GetParent()->GetChildIndex(Box->GetParent())));
 	TestEqual(TEXT("**right under the head**"), Head->GetParent()->GetChildIndex(Box->GetParent()),
 			  Head->GetParent()->GetChildIndex(Head) + 1);
+	TestFalse(TEXT("**Enter leaves it typed into**"), Box->GetClearKeyboardFocusOnCommit());
 	Screen->SetWorldContextForTests(Scene.World);
 	Screen->RefreshDisplay();
 	Screen->ClickPieceForTests(FLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));

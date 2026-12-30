@@ -440,7 +440,7 @@ void ACataclysmEnemyCharacter::HandleDeath()
 				// TWICE THE ROLLED GEAR ON A COW LEVEL, once elsewhere: the owner's choice of 2026-12-04. Asking draws
 				// nothing, so a kill anywhere else is as it was.
 				/*RolledGearTimes=*/ACataclysmGameMode::GearRollsIn(World));
-			DropWhatItWore(World, GetActorLocation(), Stream);
+			DropWhatItWore(World, GetActorLocation(), Stream, MagicFind);
 
 			// AND ITS GOLD, LAST, so the piles draw on the stream after every item and leave each item as it was. The
 			// rung it pays as sets how many piles; the tier and the floor set how much each holds. None where the

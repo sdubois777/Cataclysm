@@ -38,9 +38,12 @@ struct FCataclysmAutoLootTally
  *   Auto-Seller   a piece that the loot filter hides is sold as it drops, for 25% of what the merchant pays
  *   Auto-Shatter  it is dismantled as it drops: what the forge's dismantle gives and teaches, at the KILL's magic find
  *
- * ONE OF THESE STANDS FOR ONE LOT OF DROPS: `UCataclysmDropSpawner::SpawnDropsFor` and `SpawnTheHoardFor` make one before
- * their loop and offer it each piece of gear before the piece reaches the floor. What it took is handed over when it goes out
- * of scope: the materials into the bag, one line in the play log, and ONE SAVE for the lot, however many pieces it was.
+ * ONE OF THESE STANDS FOR ONE LOT OF DROPS: `UCataclysmDropSpawner::SpawnDropsFor` and `SpawnTheHoardFor`, and a Corrupted
+ * Stalker's `DropWhatItWore`, make one before their loop and offer it each piece of gear before the piece reaches the floor.
+ * What it took is handed over when it goes out of scope: the materials into the bag, one line in the play log, and ONE SAVE of
+ * the character for the lot, however many pieces it was, with one of the account when its gold or learning changed.
+ *
+ * AN INFESTED PIECE IS NEVER OFFERED (ruled 2026-12-30): taking one is the player's own choice of risk.
  *
  * ONLY GEAR, AND ONLY WHAT DROPS. A hidden material or gem already is what a dismantle gives, and it has no selling price.
  * What the player puts down and what a saved floor lays out again go by `PutOnTheFloor` or are asked for while the floor is
