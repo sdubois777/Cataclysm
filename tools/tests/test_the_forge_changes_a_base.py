@@ -107,9 +107,11 @@ def test_every_kind_of_piece_has_four_or_five_other_bases_alike_in_hands_and_cel
 
 def test_the_craft_writes_the_base_and_nothing_else() -> None:
     craft = flat(body(code(CRAFT_CPP), "ECataclysmForgeResult UCataclysmForgeCraft::ChangeBase("))
-    written = re.findall(r"\bChanged\.(\w+)[^;=]*=(?!=)", craft)
-    assert written == ["Base"], f"Change Base writes {written} on the piece; it may write its base only"
+    # THE CHANGED PIECE IS NAMED TWICE, as the change's parameter and where its base is written, so nothing else on it
+    # is written, by an assignment or by a call.
     assert "Changed.Base = Plan.ToBase;" in craft
+    named = re.findall(r"\bChanged\b[.,\w ]{0,24}", craft)
+    assert len(named) == 2, f"Change Base touches the piece in {named}; it may write its base only"
     assert "DoItemCraft(" in craft, "Change Base does not go through the one sequence every item craft does"
     # NO MATERIAL OF ITS OWN: the step is made with a material of none and a count of nought.
     assert 'ForgeStepOf(Target, NAME_None, 0, Plan.Gold, Effect, TEXT("Changing the base of"));' in craft
