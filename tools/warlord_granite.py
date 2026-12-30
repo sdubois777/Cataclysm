@@ -15,8 +15,13 @@ the cracks stay on his skin as he crouches and rises and need none of his own pi
 
 THE GAME TELLS IT ONE NUMBER, `Breaks`: 0 while he crouches, rising to 1 over the stone's last second (`ACataclysmWarlordCharacter::StoneBreaksShare`).
 
-IT IS THE STONE OF THE CHIPS. The chips that fly off him wear `M_War_Rock` (`tools/war_heavy_moves.py`), whose broken sides and tops are two
-colours. The granite's darkest and lightest are shares of those two, and a test holds them to it.
+ONE DARK GRAY STONE, and not patches. Its first look, seen in the finished build of 2026-12-30, read as camouflage cloth from the game's camera: its
+light patches were five times as light as its dark ones, 20 to 40 cm wide, and the brown of the chips turned olive in the cool light of that floor.
+Now what is wide differs by a few hundredths and is soft, and the strong grain is 3 to 10 mm, which the game's camera cannot tell apart: THERE IT FADES
+TO ITS OWN MIDDLE by how much of the stone one pixel covers, so that it neither flickers nor makes new patches.
+
+IT IS AS DARK AS THE CHIPS. The chips that fly off him wear `M_War_Rock` (`tools/war_heavy_moves.py`), whose broken sides and tops are two colours. The
+granite lies between them, as dark as it was, but gray where they are brown.
 """
 import re
 
@@ -25,34 +30,39 @@ FOLDER, NAME, BREAKS = "/Game/Effects", "M_WarlordGranite", "Breaks"
 
 #: The chips' two colours, linear, as `war_heavy_moves.STONE` writes them: a stone's broken side and its top.
 ROCK_BROKEN, ROCK_TOP = (0.030, 0.025, 0.019), (0.108, 0.100, 0.087)
-#: THE GRANITE'S DARKEST AND LIGHTEST are these shares of them. A chip's side is drawn at about 0.7 of `ROCK_BROKEN` and its top at about 0.76 of
-#: `ROCK_TOP` once its picture has shaded them, so the granite runs from a little under a chip's side to a little under its top. JUDGED FROM ONE PICTURE: in `stone_two.jpg` the
-#: old stone's 0.262 was drawn at 161 of 255 in the middle of its lit side, 201 at its brightest and 78 in its own shade. By the same shares the
-#: lightest crystal here comes to about 104 at its brightest and the middle of the lit side to about 63, under the floor's 72.
-DARK_SHARE, LIGHT_SHARE = 0.4, 0.62
+#: THE GRANITE'S ONE COLOUR: as dark as its first look was in the middle (0.4 of `ROCK_BROKEN` and 0.62 of `ROCK_TOP`, half of each), which was accepted.
+MIDDLE = 0.0365
+#: GRAY, a hair to the red: in `stone1_near.jpg` the old stone, an even gray, was drawn at (45, 54, 53) in the floor's cool light.
+HUE = (1.04, 0.985, 1.01)
 
 #: Sizes in the body's own centimetres. In the fight's film of 2026-12-30 (2560 by 1080) a centimetre of his is one and a half to three pixels: the
 #: player, 180 cm, is about 100 pixels tall there, and he is drawn 2.49 times his own size and stands nearer the camera.
 SIZES = {
     "PLATE": 30.0,       # how wide a plate between two seams is
-    "PATCH_FAR": 42.0,   # the wide light and dark patches
-    "PATCH_NEAR": 16.0,  # and the smaller ones in them
-    "MOTTLE": 7.0,       # clouding inside a patch
-    "GRAIN": 2.2,        # the grain: three to six pixels
+    "PATCH_FAR": 42.0,   # the wide soft differences: a metre as he is drawn
+    "PATCH_NEAR": 16.0,  # and the smaller ones in them: 40 cm
+    "GRAIN": 0.40,       # the larger crystals: 10 mm as he is drawn
+    "FLECK": 0.14,       # the smaller ones: 3.5 mm
     "FINE": 0.4,         # half the width of a hair crack: under a centimetre in all, one or two pixels
     "WIDE": 1.2,         # half the width of a crack as he breaks out: 2.4 cm, four to seven pixels
 }
-#: How much of a point's shade each of the three says. They add up to one, so the shade runs from the darkest to the lightest and no further.
-WEIGHTS = {"Wide": 0.40, "Mottle": 0.15, "Grain": 0.45}
+#: HOW MUCH LIGHTER OR DARKER each makes a point at most, as a share of the one colour. The first two are what is seen from the game's camera and are
+#: 0.12 together; the grain is stronger and is seen from near only.
+DIFFERS = {"Far": 0.07, "Near": 0.05, "Grain": 0.34, "Fleck": 0.20}
+#: A crystal is not seen while it is this many pixels wide or less, and wholly from the second figure on. The first is `GRAIN` from 8 metres.
+PIXELS = (1.6, 4.0)
+#: THE WORN EDGES are lighter by at most this share, where the body bends outward more sharply than these two figures (one over the bend's radius in
+#: the body's cm): nothing on a limb of 4 cm and more, all of it on an edge of 1 cm.
+WORN, BENDS = 0.12, (0.25, 1.0)
 #: How dark the inside of a crack is, how far a seam is bent out of its line (in plates), and how steeply a grain tilts the light.
 DEEP, BEND, TILT = 0.92, 0.35, 0.7
 #: THE EMBER IN THE CRACKS: the project's fire colour (`generate_ground_looks.FIRE`), DULL: under one, where the floor's glowing seams are 0.65 to 3.
 #: Nothing glows in the first tenth of the breaking, so the cracks are seen to widen before they light.
 EMBER, GLOW, GLOWS_FROM = (1.0, 0.194618, 0.027321), 0.5, 0.1
 #: How rough the darkest and the lightest grain are: unpolished, the light crystals a little less.
-ROUGH = (0.96, 0.82)
+ROUGH = (0.94, 0.86)
 
-ASKS = {"P": 3, "Now": 1, BREAKS: 1}
+ASKS = {"P": 3, "N": 3, "Now": 1, BREAKS: 1}
 GIVES = {"Glow": 3, "Rough": 1, "Tilt": 3}
 
 _WORDS = """
@@ -91,10 +101,17 @@ struct Granite
 } Its;
 // TURNED OUT OF THE BODY'S OWN DIRECTIONS, so that no grain runs along a limb.
 float3 Q = float3(dot(P, float3(0.36, 0.48, -0.80)), dot(P, float3(-0.80, 0.60, 0.0)), dot(P, float3(0.48, 0.64, 0.60)));
-float Wide = smoothstep(0.30, 0.70, 0.6 * Its.Soft(Q / PATCH_FAR + 3) + 0.4 * Its.Soft(Q / PATCH_NEAR + 17));
-// THE GRAIN IS SPECKS, light and dark crystals side by side, and not a haze.
-float Mottle = Its.Soft(Q / MOTTLE + 29), Grain = smoothstep(0.36, 0.64, Its.Soft(Q / GRAIN + 53));
-float Shade = saturate(SHADE);
+// HOW MANY OF THE BODY'S CENTIMETRES ONE PIXEL COVERS. A crystal too small for the pixels is not drawn but its middle.
+float3 Aside = DDX(P), Upward = DDY(P);
+float Pixel = sqrt(max(max(dot(Aside, Aside), dot(Upward, Upward)), 0.000001));
+float SeenGrain = smoothstep(FEWEST, ENOUGH, GRAIN / Pixel), SeenFleck = smoothstep(FEWEST, ENOUGH, FLECK / Pixel);
+// WHAT IS WIDE IS SOFT AND NEARLY ONE TONE; the grain is light and dark crystals side by side. Each runs from -1 to 1.
+float Far = 2 * Its.Soft(Q / PATCH_FAR + 3) - 1, Near = 2 * Its.Soft(Q / PATCH_NEAR + 17) - 1;
+float Grain = (2 * smoothstep(0.30, 0.70, Its.Soft(Q / GRAIN + 53)) - 1) * SeenGrain, Fleck = (2 * smoothstep(0.30, 0.70, Its.Soft(Q / FLECK + 29)) - 1) * SeenFleck;
+// THE EDGES ARE LIGHTER, where the body bends outward sharply, and unevenly.
+float Bends = (dot(DDX(N), Aside) + dot(DDY(N), Upward)) / max(dot(Aside, Aside) + dot(Upward, Upward), 0.000001);
+float Edge = WORN * smoothstep(BENDS_FROM, BENDS_WHOLE, Bends) * (0.75 + 0.25 * Near);
+float Tone = 1 + SHADE + Edge;
 // THE SEAMS BETWEEN ITS PLATES, bent so that none runs straight.
 float3 At = Q / PLATE;
 float3 Bent = At + BEND * (float3(Its.Soft(At * 2.3 + 11), Its.Soft(At * 2.3 + 37), Its.Soft(At * 2.3 + 71)) - 0.5);
@@ -105,29 +122,26 @@ float Crack = Shown * (1 - smoothstep(Half * 0.55, Half, Gap));
 // THEY SMOULDER, DULL, the most in a crack's middle, and do not flicker.
 float Heat = smoothstep(GLOWS_FROM, 1.0, Open) * (0.7 + 0.3 * Its.Soft(Q / 9 + Now * 0.9));
 Glow = float3(EMBER) * GLOW * Heat * Crack * Crack;
-Rough = lerp(ROUGH_DARK, ROUGH_LIGHT, Shade);
-Tilt = normalize(float3((Its.Soft(Q / GRAIN + 71) - 0.5) * TILT, (Its.Soft(Q / GRAIN + 97) - 0.5) * TILT, 1));
-return lerp(float3(DARK), float3(LIGHT), Shade) * (1 - DEEP * Crack);
+Rough = lerp(ROUGH_DARK, ROUGH_LIGHT, 0.5 + 0.5 * Grain);
+Tilt = normalize(float3((Its.Soft(Q / GRAIN + 71) - 0.5) * TILT * SeenGrain, (Its.Soft(Q / GRAIN + 97) - 0.5) * TILT * SeenGrain, 1));
+return float3(STONE) * Tone * (1 - DEEP * Crack);
 """
 
 
-def darkest() -> tuple[float, float, float]:
-    return tuple(DARK_SHARE * one for one in ROCK_BROKEN)
+def stone() -> tuple[float, float, float]:
+    """The one colour, linear."""
+    return tuple(MIDDLE * one for one in HUE)
 
 
-def lightest() -> tuple[float, float, float]:
-    return tuple(LIGHT_SHARE * one for one in ROCK_TOP)
+def tone(far: float, near: float, grain: float = 0.0, fleck: float = 0.0, worn: float = 0.0) -> float:
+    """How light a point is as a share of the one colour: the words' own line, as numbers. The first four run from -1 to 1, `worn` from 0 to 1."""
+    said = {"Far": far, "Near": near, "Grain": grain, "Fleck": fleck}
+    return 1.0 + sum(DIFFERS[name] * said[name] for name in DIFFERS) + WORN * worn * (0.75 + 0.25 * near)
 
 
-def shade(wide: float, mottle: float, grain: float) -> float:
-    """How light a point is, from 0 the darkest to 1 the lightest: the words' own line, as numbers."""
-    return min(max(WEIGHTS["Wide"] * wide + WEIGHTS["Mottle"] * mottle + WEIGHTS["Grain"] * grain, 0.0), 1.0)
-
-
-def colour(wide: float, mottle: float, grain: float, crack: float = 0.0) -> tuple[float, float, float]:
+def colour(far: float, near: float, grain: float = 0.0, fleck: float = 0.0, worn: float = 0.0, crack: float = 0.0) -> tuple[float, float, float]:
     """The base colour of a point, linear."""
-    at = shade(wide, mottle, grain)
-    return tuple((dark + (light - dark) * at) * (1.0 - DEEP * crack) for dark, light in zip(darkest(), lightest(), strict=True))
+    return tuple(one * tone(far, near, grain, fleck, worn) * (1.0 - DEEP * crack) for one in stone())
 
 
 def half_crack_cm(breaks: float) -> float:
@@ -145,8 +159,9 @@ def ember(breaks: float, smoulders: float = 1.0) -> tuple[float, float, float]:
 def words() -> str:
     """The words with their numbers written in."""
     numbers = {name: f"{value:.3f}" for name, value in SIZES.items()}
-    numbers |= {"SHADE": " + ".join(f"{weight:.2f} * {name}" for name, weight in WEIGHTS.items()),
-                "DARK": ", ".join(f"{one:.5f}" for one in darkest()), "LIGHT": ", ".join(f"{one:.5f}" for one in lightest()),
+    numbers |= {"SHADE": " + ".join(f"{much:.2f} * {name}" for name, much in DIFFERS.items()), "STONE": ", ".join(f"{one:.5f}" for one in stone()),
+                "FEWEST": f"{PIXELS[0]:.2f}", "ENOUGH": f"{PIXELS[1]:.2f}",
+                "WORN": f"{WORN:.2f}", "BENDS_FROM": f"{BENDS[0]:.2f}", "BENDS_WHOLE": f"{BENDS[1]:.2f}",
                 "EMBER": ", ".join(f"{one:.6f}" for one in EMBER), "GLOWS_FROM": f"{GLOWS_FROM:.2f}", "GLOW": f"{GLOW:.2f}",
                 "DEEP": f"{DEEP:.2f}", "BEND": f"{BEND:.2f}", "TILT": f"{TILT:.2f}",
                 "ROUGH_DARK": f"{ROUGH[0]:.2f}", "ROUGH_LIGHT": f"{ROUGH[1]:.2f}"}
