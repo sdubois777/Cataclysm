@@ -53,6 +53,10 @@ The Empire Development Tree is a circular, four-branched skill tree that visuall
 
 The tree is divided into four distinct "pie slices," with each slice representing a core strategic path. The passives within each slice are tiered, radiating outwards from the center of the tree.
 
+**The tiers are the run's tiers, since 2026-12-30.** The node graph draws circles at 280, 410 and 540 and labels the four rings TIER 1 to TIER 4. A node works only in a run whose difficulty tier has reached its ring (tier 4 and above open everything); below it the node sleeps: it keeps its points, can still be bought, and does nothing. The four milestones at the centre follow their text ("as you enter Tier N") and the four final capstones are of tier 4. A run saved before that day keeps the whole tree open until it is won. `docs/DECISIONS.md`, 2026-12-30.
+
+**Seven nodes changed rings that day, and the tier headings below are older than that.** In the graph Tool Maintenance, Limited Knowledge, Architectural Synergy and Tax Collection stand in the third ring, Apprentice Smith in the second, and Heat Shielding and Forge Upgrades in the first. Where a heading below puts a node in another tier, the graph is right, as everywhere in this file. Every tree saved before that day has one free respec.
+
 ### The Four Branches
 
 1. **Architect:** Focuses on city defense, population management, and the overall resilience of the empire.

@@ -5633,6 +5633,45 @@ it is not a route between trees, because the points are scoped to the lethality
 mode that earned them and moving where they sit does not change which mode that
 was.
 
+**One respec is free for every tree that existed on 2026-12-30.** The project
+owner moved seven nodes of the tree that day, so every account's tree and every
+Solo Self-Found character's own tree saved before it has one respec that passes
+no day. It is used before a paid one, and while it is there the button reads
+"Respec: free". A new account and a new character have none.
+
+**A node of the tree works only once the run has reached the tier of its
+circle.** The tree is drawn in four rings, labelled TIER 1 to TIER 4 from the
+centre outwards, and a run has an open tier: its difficulty tier, at most 4. A
+node in a ring beyond the open tier sleeps. It keeps its points and does
+nothing until the run that reaches its tier, and a node that counts the points
+of a branch counts the waking ones only. The four milestones at the centre
+follow their text, "as you enter Tier 1" to "Tier 4", and the four branch
+capstones are of tier 4. The project owner, 2026-12-30, of a character played
+with a full tree: "it's way too easy. I think I got to t3 by level 18 with no
+issues and had ridiculous gear." A full tree handed to a new character made the
+first tiers trivial; now the tree opens as the run climbs, and a first run and a
+hundredth meet tier 1 with the same ring.
+
+**Buying is not changed by it.** A sleeping node can be bought, a line's
+requirement counts every point, and the milestones open at 25, 50, 100 and 200
+points spent, asleep or not. The screen says what a point would buy before it is
+spent: a sleeping node's mark is drawn faint, and its tool tip and its
+description end "Works from tier 3. This run is in tier 1." The whole tree's
+line says how many points were spent and how many work now. Without a run, at
+the front end, the tree is read as in tier 1.
+
+**A run saved before 2026-12-30 keeps the whole tree open until it is won.**
+The character being played does not lose what it was built on in the middle of a
+tier. The run after the win opens with its tier, as every new run does; the run
+after a loss replays the same tier with what was open.
+
+**The strongest crafting nodes and Tax Collection stand further out since that
+day.** Tool Maintenance, Limited Knowledge, Architectural Synergy and Tax
+Collection are in the third ring and Apprentice Smith in the second; Heat
+Shielding and Forge Upgrades took the places near the centre that Tool
+Maintenance and Apprentice Smith left. `docs/DECISIONS.md` has each node's
+lines.
+
 **A city keeps its share of its maximum when the tree moves the maximum.** The
 project owner, 2026-11-23, verbatim: "When increasing city defenses through the
 empire tree, it actually lowers the total % each city is at. It should maintain

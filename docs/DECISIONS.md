@@ -2,6 +2,71 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The empire tree's circles open with the run's tier, seven crafting and gold nodes move, and one respec is free
+
+**The project owner, 2026-12-30, verbatim:** "On a fresh start such as ssf, the game is pretty difficult. Like perfect through t1 and then if you rush
+it you have a bad time in t2. However, if I play on a character with my gold and full empire tree... it's way too easy. I think I got to t3 by level 18
+with no issues and had ridiculous gear." And: "I think the solution might be a mix of giving less dungeon passive points and moving some of the more
+powerful crafting nodes further up the tree, as well as limiting how many floors you can reduce dungeons to." To the coordinating session's plan: "Yes,
+build it", and of the circles: "You know what, I completely forgot abut the circles on the tree. Great call on that."
+
+**Measured in the owner's logs by the coordinating session:** tier 1 took 22 floors with the full tree against 86 for the Solo Self-Found character; at
+level 15 in tier 2 the crafted affixes on the gear were worth 3.3 times as much; Tax Collection paid 333,507 gold in tier 2 and the dungeons 137,104.
+
+**The one rule, which gold and city upgrade levels share (their entry is the other part's).** A run has an OPEN TIER: its difficulty tier, at most 4.
+A run saved before this day keeps everything open, tier 4, until it is won; the run after the win opens with its tier, and so does every new run.
+Without a run, in the front end, the tree is read as in tier 1.
+
+**What is decided for the tree.**
+
+- **A node works only while the open tier is at least the tier of the circle it stands in.** The tree file draws circles at 280, 410 and 540 and
+  labels the four bands TIER 1 to TIER 4; a node's tier is its band. The four picks of the centre follow their text ("as you enter Tier 1" to "Tier
+  4"), not their place, and the four branch capstones are of tier 4. That gives 37, 39, 41 and 42 nodes.
+- **A node below the open tier sleeps.** It keeps its points and does nothing. A node that counts the points of a branch counts the waking ones only.
+  Imperial Prowess's extra option sleeps with the milestone that grants it, which is the last one.
+- **Buying is unchanged.** A sleeping node can be bought; a line's requirement and the 25, 50, 100 and 200 points of the milestones count every point.
+- **The screen says it before a point is spent.** A sleeping node's mark is drawn faint, and its tool tip and its detail end "Works from tier 3. This run
+  is in tier 1." The whole tree's line reads "The whole tree: 26 points spent, 14 work now".
+- **One respec is free** for every account record and every Solo Self-Found character saved before this day; a new account or character has none. It
+  is used before a paid one, passes no day, and its button reads "Respec: free". The records keep their versions, 8 and 19: a file without the value
+  reads 1.
+
+**What moved in the tree file.** Every node kept its row name, so no save loses a point.
+
+| Node | Circle | Opens from | Leads to |
+|---|---|---|---|
+| Tool Maintenance | 1 to 3 | Stable Compounds 8 | Residue Protocols 4, Tempting Fate 8, Limited Knowledge 2 |
+| Limited Knowledge | 1 to 3 | Tool Maintenance 2 | |
+| Architectural Synergy | 2 to 3 | Stable Compounds 8 | |
+| Tax Collection | 1 to 3 | Golden Age 3 | |
+| Apprentice Smith | 1 to 2 | Industrial Speed 1 | Master Craftsman 4 |
+| Heat Shielding | 3 to 1, a starting node | | Stable Compounds 4 |
+| Forge Upgrades | 2 to 1 | Workshop Upgrades 2 or Rough Draft 2 | Industrial Speed 4 |
+| Steady Hands | stays | Stable Compounds 10 | |
+| Master Trader | stays | Minting Rights 2 | Thrifty 8 |
+
+The tree has 159 nodes and 160 lines, one more line than before: Tax Collection was a starting node and now has one into it.
+
+**Two rulings of the coordinating session, 2026-12-30, where the plan's numbers could not stand.** Tempting Fate asks for Tool Maintenance in full, 8
+points, where the plan said 5: a keystone asks its parent in full, and that rule and its test stay. The keystone therefore costs 3 points more on its way.
+Master Trader hangs on Minting Rights at 2, where the plan said Coinage: the line from Coinage passed 16.6 units from Minting Rights' mark and crossed
+another line; the one from Minting Rights is 84.6 long and crosses nothing.
+
+**Judgements of the session that built it, not rulings of the owner.** Where Limited Knowledge, Architectural Synergy and Tax Collection stand inside
+their circle. That a sleeping mark is its kind's colour at 35%. That "work now" is said on the whole tree's line and not on a branch's. That a free
+respec needs no run, since it takes no days from one. That the free respec is a count beside the tree in the record that holds the tree.
+
+**A tree whose line the moves broke loses nothing.** A load returns the points of nodes the table no longer has and does nothing else to a tree; a line
+is asked about only when a point is spent. So 5 points in Limited Knowledge without Tool Maintenance stay and work (from tier 3), and a sixth is refused
+until the line is open again. The free respec is there for whoever wants them elsewhere.
+
+**The generator guards the circles.** `tools/generate_datatables.py` works the column `WorksFromTier` of `game/Data/EmpireTreeNodes.csv` out of
+`docs/Empire_Development_Tree_Final.json` and refuses a line that leads from an outer circle to an inner one, a node nearer than 1 unit to a circle,
+and a pick of the centre whose text names no tier. `tools/tests/test_empire_tree_circles.py` and `tools/tests/test_empire_tree_circles_in_the_game.py`
+hold the rules.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
