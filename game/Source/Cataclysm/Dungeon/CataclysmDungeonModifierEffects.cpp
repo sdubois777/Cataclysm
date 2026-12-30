@@ -2964,9 +2964,9 @@ int32 UCataclysmDungeonModifierEffects::ThoseInTheDarkDestinationFloor(int32 Fel
 
 int32 UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor(int32 DrawnRung)
 {
-	// RAISED, HELD TO THE CEILING, AND NEVER LOWERED: a creature drawn at the ceiling or above keeps its rung.
+	// TO HERALD, AND NEVER LOWERED: a creature drawn above it, a boss, keeps its rung.
 	const int32 Drawn = FMath::Max(0, DrawnRung);
-	return FMath::Max(Drawn, FMath::Min(Drawn + ThoseInTheDarkRungsRaised, ThoseInTheDarkHighestRung));
+	return FMath::Max(Drawn, ThoseInTheDarkHeraldRung);
 }
 
 bool UCataclysmDungeonModifierEffects::RoyalGuardIsWounded(float Health,

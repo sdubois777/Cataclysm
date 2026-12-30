@@ -2,24 +2,23 @@
 
 #include "Dungeon/CataclysmHollowSeals.h"
 
-#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
-#include "Dungeon/CataclysmRoundMesh.h"
+#include "Dungeon/CataclysmVoidFloorLooks.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
-#include "UObject/ConstructorHelpers.h"
 
 static TAutoConsoleVariable<float> CVarHollowSealSeconds(
 	TEXT("Cataclysm.HollowSealSeconds"),
 	0.0f,
-	TEXT("How many seconds a seal of the Void's Quest dungeon is held until it shuts. 0 or less: the game's own 120. ")
-	TEXT("Its four waves come at the start and after each quarter of it."),
+	TEXT("How many seconds a seal of the Void's Quest dungeon is held until it shuts. 0 or less: the game's own 90. ")
+	TEXT("Its three waves come after each third of it, the last as it shuts."),
 	ECVF_Default);
 
 // ---------------------------------------------------------------------------
@@ -84,8 +83,10 @@ FCataclysmHollowSeal::FAsked FCataclysmHollowSeal::Step(bool bPlayerOnIt, float 
 	Held += Seconds;
 	const float Hold = HoldSeconds();
 	// EACH WAVE ONCE, by how many have come and never by the progress alone, so letting it fall and rise brings none again.
-	// THE FIRST AT ONCE, at a share of nought. TWO IN ONE STEP when the progress passed two marks in it.
-	while (Waves < WavesASeal && Held >= Hold * Waves / WavesASeal)
+	// NONE AS IT IS STEPPED ON: the first after a third of the hold. TWO IN ONE STEP when the progress passed two marks in
+	// it. THE LAST AS THE SEAL SHUTS, asked by the shutting itself and not by a share that rounding could leave just short.
+	const bool bShuts = Held >= Hold;
+	while (Waves < WavesASeal && (bShuts || Held >= Hold * (Waves + 1) / WavesASeal))
 	{
 		++Waves;
 		++Asked.WavesCalled;
@@ -104,7 +105,7 @@ FCataclysmHollowSeal::FAsked FCataclysmHollowSeal::Step(bool bPlayerOnIt, float 
 			Asked.bVoidling = VoidlingsStanding < VoidlingsAtMost;
 		}
 	}
-	if (Held >= Hold)
+	if (bShuts)
 	{
 		bShut = true;
 		Asked.bShutNow = true;
@@ -351,32 +352,6 @@ TArray<FIntPoint> FCataclysmHollowSeal::CrackCells(const FCataclysmFloorPlan& Pl
 // The seal as it is seen
 // ---------------------------------------------------------------------------
 
-namespace
-{
-	/** NAMED FOR THIS FILE: an anonymous namespace is shared by every file of a unity build. */
-	void PaintAHollowSealsPart(UProceduralMeshComponent& Part, int32 Section, const FCataclysmRoundMesh& Mesh,
-							   UMaterialInterface* Paint, AActor* Outer)
-	{
-		Part.CreateMeshSection(Section, Mesh.Positions, Mesh.Triangles, Mesh.Normals, Mesh.UVs, TArray<FColor>(),
-							   TArray<FProcMeshTangent>(), /*bCreateCollision=*/false);
-		if (UMaterialInstanceDynamic* Made = Paint ? UMaterialInstanceDynamic::Create(Paint, Outer) : nullptr)
-		{
-			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
-			ACataclysmTelegraphMarker::DrawWhole(Made);
-			Made->SetScalarParameterValue(TEXT("Opacity"), 0.9f);
-			Part.SetMaterial(Section, Made);
-		}
-	}
-
-	void ColourAHollowSealsPart(const UProceduralMeshComponent& Part, int32 Section, const FLinearColor& Colour)
-	{
-		if (UMaterialInstanceDynamic* Made = Cast<UMaterialInstanceDynamic>(Part.GetMaterial(Section)))
-		{
-			Made->SetVectorParameterValue(TEXT("Colour"), Colour);
-		}
-	}
-}
-
 const TCHAR* const ACataclysmHollowSeal::OpenHex = TEXT("6B3FA0");
 const TCHAR* const ACataclysmHollowSeal::ShutHex = TEXT("EFE4FF");
 
@@ -387,28 +362,6 @@ ACataclysmHollowSeal::ACataclysmHollowSeal()
 	Middle = CreateDefaultSubobject<USceneComponent>(TEXT("Middle"));
 	RootComponent = Middle;
 	Middle->SetMobility(EComponentMobility::Movable);
-	Slab = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Slab"));
-	Eye = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Eye"));
-	// UNDER AN ATTACK'S MARKER, which is drawn at 0, and the eye over the slab.
-	int32 Priority = -2;
-	for (UProceduralMeshComponent* Part : {Slab.Get(), Eye.Get()})
-	{
-		Part->SetupAttachment(Middle);
-		Part->SetMobility(EComponentMobility::Movable);
-		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetCollisionProfileName(TEXT("NoCollision"));
-		Part->SetGenerateOverlapEvents(false);
-		Part->SetCanEverAffectNavigation(false);
-		Part->SetCastShadow(false);
-		Part->SetTranslucentSortPriority(Priority++);
-	}
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-		TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker"));
-	if (Material.Succeeded())
-	{
-		Paint = Material.Object;
-	}
 }
 
 ACataclysmHollowSeal* ACataclysmHollowSeal::Raise(UWorld* World, const FVector& Where)
@@ -421,43 +374,48 @@ ACataclysmHollowSeal* ACataclysmHollowSeal::Raise(UWorld* World, const FVector& 
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ACataclysmHollowSeal* Seal = World->SpawnActor<ACataclysmHollowSeal>(
 		ACataclysmHollowSeal::StaticClass(), Where, FRotator::ZeroRotator, Spawn);
-	if (!Seal)
+	if (Seal)
 	{
-		return nullptr;
+		Seal->Draw();
 	}
-
-	constexpr int32 Sides = 48;
-	const double Outer = FCataclysmHollowSeal::RadiusCm;
-	const double Inner = Outer - RimWidthCm;
-	FCataclysmRoundMesh Stone;
-	CataclysmRoundMesh::AddFlatArc(Stone, 0.0, Inner, 0.0, 360.0, DrawnHeightCm, Sides);
-	FCataclysmRoundMesh Rim;
-	CataclysmRoundMesh::AddFlatArc(Rim, Inner, Outer, 0.0, 360.0, DrawnHeightCm, Sides);
-	FCataclysmRoundMesh Open;
-	CataclysmRoundMesh::AddFlatArc(Open, 0.0, Inner * 0.8, 0.0, 360.0, DrawnHeightCm + 0.5, Sides);
-	PaintAHollowSealsPart(*Seal->Slab, 0, Stone, Seal->Paint, Seal);
-	PaintAHollowSealsPart(*Seal->Slab, 1, Rim, Seal->Paint, Seal);
-	PaintAHollowSealsPart(*Seal->Eye, 0, Open, Seal->Paint, Seal);
-	Seal->Draw();
 	return Seal;
 }
 
 void ACataclysmHollowSeal::Draw()
 {
-	const FLinearColor Violet(FColor::FromHex(OpenHex));
-	const FLinearColor Pale(FColor::FromHex(ShutHex));
+	using FLooks = FCataclysmVoidFloorLooks;
 	const bool bShut = Shown >= 1.0f;
-	ColourAHollowSealsPart(*Slab, 0, FLinearColor::Black);
-	ColourAHollowSealsPart(*Slab, 1, bShut ? Pale : Violet);
-	ColourAHollowSealsPart(*Eye, 0, bShut ? Pale : Violet);
-	// THE LIDS: the eye narrows to a line, which stays, so that a shut seal is still seen to be an eye.
-	Eye->SetRelativeScale3D(FVector(FMath::Max(0.04f, 1.0f - Shown), 1.0f, 1.0f));
+	const FLinearColor Rim(FColor::FromHex(bShut ? ShutHex : OpenHex));
+	if (!Slab)
+	{
+		UMaterialInstanceDynamic* Made = nullptr;
+		// WITH WHAT OPENS: over ground that hurts, under every effect and warning. EACH LIES ITS OWN WAY.
+		Slab = FLooks::Lay(*this, FLooks::SealDecal, FCataclysmHollowSeal::RadiusCm, PastTheEdgeCm,
+						   FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1, 360.0 * FLooks::LotOf(GetActorLocation()),
+						   FLinearColor(FColor::FromHex(OpenHex)), Made);
+		Paint = Made;
+	}
+	// NEVER UNMARKED: flat until the slab's own picture is there, and not a moment longer.
+	if (!Slab && !Flat)
+	{
+		Flat = FLooks::LayFlat(*this, FCataclysmHollowSeal::RadiusCm, Rim);
+	}
+	else if (Slab && Flat)
+	{
+		Flat->DestroyComponent();
+		Flat = nullptr;
+	}
+	if (Paint)
+	{
+		Paint->SetScalarParameterValue(TEXT("Held"), Shown);
+	}
+	FLooks::ColourFlat(Flat, Rim);
 }
 
 void ACataclysmHollowSeal::ShowProgress(float Share)
 {
 	const float Now = FMath::Clamp(Share, 0.0f, 1.0f);
-	if (Now != Shown)
+	if (Now != Shown || !Slab)
 	{
 		Shown = Now;
 		Draw();

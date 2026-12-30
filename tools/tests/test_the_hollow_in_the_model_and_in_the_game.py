@@ -162,17 +162,20 @@ def seal_sentences(header: str) -> list[str]:
 
     waves = [tuple(map(int, wave)) for wave in
              re.findall(r"\{(\d+), (\d+), (\d+), (\d+)\}", re.search(r"TheWaves\[WavesASeal\] = \{(.*)\};", header).group(1))]
-    assert len(waves) == number("WavesASeal") == 4
-    hold, every = number("FullHoldSeconds"), number("FullHoldSeconds") / 4
-    assert waves[3][3] == 1 and not any(wave[3] for wave in waves[:3]) and waves[0][2] == 0
+    # THE OWNER, 2026-12-27: "only require 90 seconds. Still 3 waves, but the third wave will happen at the end".
+    assert len(waves) == number("WavesASeal") == 3
+    hold, every = number("FullHoldSeconds"), number("FullHoldSeconds") / 3
+    assert waves[2][3] == 1 and not any(wave[3] for wave in waves[:2])
     assert number("SealsAFloor") == 2 and number("VoidlingsAtMost") == 10 and number("SecondsBetweenVoidlings") == 1
     return [
         f"A seal is a circle {2 * number('RadiusCm') / 100:g} meters across",
         f"{hold:g} seconds of standing on it shut it",
-        f"{waves[0][0]} creatures as it is first stepped on, {waves[1][0]} at {every:g} seconds of progress with at least"
-        f" {waves[1][2]} Heralds, {waves[2][0]} at {2 * every:g} seconds with at least {waves[2][2]} Heralds, and"
-        f" {waves[3][0]} at {3 * every:g} seconds with at least {waves[3][2]} Heralds and one Boss",
-        f"out of {waves[0][1]}, {waves[1][1]}, {waves[2][1]} and {waves[3][1]} cracks that open"
+        "Three waves come for each seal",
+        f"{waves[0][0]} creatures at {every:g} seconds of progress with at least {waves[0][2]} Heralds, {waves[1][0]} at"
+        f" {2 * every:g} seconds with at least {waves[1][2]} Heralds, and {waves[2][0]} as the seal shuts, at {hold:g}"
+        f" seconds, with at least {waves[2][2]} Heralds and one Boss",
+        "None comes as the seal is first stepped on",
+        f"out of {waves[0][1]}, {waves[1][1]} and {waves[2][1]} cracks that open"
         f" {number('RiseNearestCm') / 100:g} to {number('RiseFarthestCm') / 100:g} meters from the seal",
         f"At most {number('MostAlive'):g} creatures of the waves are alive at once",
         "a voidling rises every second, never more than ten alive at once",
@@ -185,7 +188,7 @@ def test_the_design_document_states_the_seals_numbers() -> None:
     document = read(REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md")
     for sentence in seal_sentences(header):
         assert sentence in document, sentence
-    for changed in (header.replace("FullHoldSeconds = 120.0f", "FullHoldSeconds = 60.0f"),
+    for changed in (header.replace("FullHoldSeconds = 90.0f", "FullHoldSeconds = 60.0f"),
                     header.replace("{40, 8, 4, 0}", "{41, 8, 4, 0}")):
         assert changed != header
         assert not all(sentence in document for sentence in seal_sentences(changed))

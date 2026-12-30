@@ -92,6 +92,11 @@
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
+#include "Dungeon/CataclysmVoidFloorLooks.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
+#include "Components/DecalComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Dungeon/CataclysmFloorBrief.h"
@@ -59826,6 +59831,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkFallTest,
 bool FCataclysmThoseInTheDarkFallTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
+	// WHERE A PLAYER FALLS, ASKED ALONE: the chasms' pull, which would draw whoever stands beside a ring into it, is set to
+	// nought (`ThoseInTheDarkAChasmPullsThePlayerWithinEightMetresAsFastAsTheDeathBossUntilTheyFall` asks the pull).
+	const FScopedConsoleString NoPull(TEXT("Cataclysm.ChasmPullCmPerSecond"), TEXT("0"));
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -60242,12 +60250,15 @@ bool FCataclysmThoseInTheDarkLastFloorTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// T9. THE PANEL LINE, AND ONE MARK OVER EACH CHASM CELL AND NONE ELSEWHERE. A LOST MARK IS MADE AGAIN ON THE BEAT.
+// T9. THE PANEL LINE, AND ONE HOLE DRAWN OVER EACH CHASM CELL AND NONE ELSEWHERE. A LOST ONE IS MADE AGAIN ON THE BEAT.
 //
-// WHERE EACH STANDS: the player at the entrance; the floor's own creatures are cleared away, and the floor carries
-// no other row, so every ground zone in the world is this rule's.
+// THE OWNER, 2026-12-26: "you can't see the chasms?" Until 2026-12-30 each was a ground zone that dealt no damage, which is
+// drawn as faint rings, and this test asserted exactly that.
+//
+// WHERE EACH STANDS: the player at the entrance, which no chasm is within 20 metres of, so nothing pulls; the floor's own
+// creatures are cleared away, and the floor carries no other row, so a ground zone in the world would be this rule's.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkMarksTest,
-	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkThePanelCountsTheChasmsAndOneVoidMarkStandsOverEachAndNoneElsewhere",
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkThePanelCountsTheChasmsAndAHoleIsDrawnOverEachAndNoGroundMarksOne",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmThoseInTheDarkMarksTest::RunTest(const FString& Parameters)
@@ -60277,52 +60288,192 @@ bool FCataclysmThoseInTheDarkMarksTest::RunTest(const FString& Parameters)
 	const TArray<FIntPoint> Chasms = Mode->ThoseInTheDarkChasmCellsNow();
 	TestEqual(TEXT("the panel counts the chasms"), ThoseInTheDarkPanelLine(Mode),
 			  FString::Printf(TEXT("those in the dark: %d chasms"), Chasms.Num()));
-	TestEqual(TEXT("before the first beat no mark stands"), ZonesOnTheFloor(World), 0);
+	const auto InTheWorld = [World]()
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmChasm> It(World); It; ++It)
+		{
+			Count += IsValid(*It) ? 1 : 0;
+		}
+		return Count;
+	};
+	TestEqual(TEXT("before the first beat no hole is drawn"), InTheWorld(), 0);
 
 	Beat(Mode, 1);
-	TestEqual(TEXT("after a beat the game mode counts one mark for each chasm"), Mode->ThoseInTheDarkChasmZonesDrawn(),
-			  Chasms.Num());
-	TestEqual(TEXT("and those are every ground zone in the world"), ZonesOnTheFloor(World), Chasms.Num());
+	TestEqual(TEXT("after a beat the game mode counts one hole for each chasm"), Mode->ThoseInTheDarkChasmsOpen(), Chasms.Num());
+	TestEqual(TEXT("and those are every one in the world"), InTheWorld(), Chasms.Num());
+	TestEqual(TEXT("**AND NO GROUND THAT DEALS NO DAMAGE MARKS A CHASM**, whose faint rings were all there was to see"),
+			  ZonesOnTheFloor(World), 0);
 	TSet<FIntPoint> Marked;
 	int32 OffTheMiddle = 0;
 	int32 NotOnAChasm = 0;
-	int32 Damaging = 0;
-	int32 NotDrawnAsVoid = 0;
-	int32 NotHalfACell = 0;
-	int32 NotLastingTheFloor = 0;
-	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	int32 Unseen = 0;
+	int32 Dressed = 0;
+	int32 HolesNotTheRing = 0;
+	int32 FieldsNotThePull = 0;
+	for (TActorIterator<ACataclysmChasm> It(World); It; ++It)
 	{
 		const FIntPoint Cell = Mode->CurrentFloor->CellOfWorld(It->GetActorLocation());
 		Marked.Add(Cell);
 		NotOnAChasm += Chasms.Contains(Cell) ? 0 : 1;
 		OffTheMiddle += FVector::Dist2D(It->GetActorLocation(), Mode->CurrentFloor->WorldOfCell(Cell)) > 1.0f ? 1 : 0;
-		Damaging += It->DamagePerTick != 0.0f ? 1 : 0;
-		NotDrawnAsVoid += It->TypeItIsDrawnAs() != FName(TEXT("Void")) ? 1 : 0;
-		NotHalfACell += It->RadiusCm != Effects::ThoseInTheDarkMarkRadiusCm ? 1 : 0;
-		NotLastingTheFloor += It->bLastsTheFloor ? 0 : 1;
+		// ITS OWN PICTURE, OR THE FLAT MARK WHILE THAT PICTURE'S FILE IS MISSING. Never neither, and never both.
+		Unseen += (It->GetHole() != nullptr) != It->IsMarkedFlat() ? 0 : 1;
+		Dressed += It->IsDressed() ? 1 : 0;
+		if (const UDecalComponent* Hole = It->GetHole())
+		{
+			// AS LARGE AS THE RING THAT FALLS, its broken edge drawn past it, WITH WHAT OPENS: under every effect and warning.
+			const double Wide = Effects::ThoseInTheDarkMarkRadiusCm + ACataclysmChasm::LipCm;
+			HolesNotTheRing += Hole->DecalSize.Equals(FVector(FCataclysmVoidFloorLooks::HalfThicknessCm, Wide, Wide), 0.1)
+				&& Hole->SortOrder == FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1 ? 0 : 1;
+		}
+		if (const UDecalComponent* Field = It->GetField())
+		{
+			// AS FAR AS IT PULLS, under its own hole.
+			const double Wide = Effects::ThoseInTheDarkPullWithinCm + ACataclysmChasm::PastThePullCm;
+			FieldsNotThePull += Field->DecalSize.Equals(FVector(FCataclysmVoidFloorLooks::HalfThicknessCm, Wide, Wide), 0.1)
+				&& Field->SortOrder == FCataclysmEnemyVisuals::BurningGround ? 0 : 1;
+		}
 	}
-	TestEqual(TEXT("marks that stand on a cell that is not a chasm"), NotOnAChasm, 0);
-	TestEqual(TEXT("the marks stand on as many different cells as there are chasms"), Marked.Num(), Chasms.Num());
-	TestEqual(TEXT("marks that are not on the middle of their cell"), OffTheMiddle, 0);
-	TestEqual(TEXT("marks that deal damage"), Damaging, 0);
-	TestEqual(TEXT("marks not drawn in the Void type's colours"), NotDrawnAsVoid, 0);
-	TestEqual(TEXT("marks whose radius is not half a cell"), NotHalfACell, 0);
-	TestEqual(TEXT("marks that do not last the floor"), NotLastingTheFloor, 0);
+	TestEqual(TEXT("holes that stand on a cell that is not a chasm"), NotOnAChasm, 0);
+	TestEqual(TEXT("the holes stand on as many different cells as there are chasms"), Marked.Num(), Chasms.Num());
+	TestEqual(TEXT("holes that are not on the middle of their cell"), OffTheMiddle, 0);
+	TestEqual(TEXT("**CHASMS THAT NOTHING SHOWS**, or that are shown twice"), Unseen, 0);
+	TestEqual(TEXT("holes that are not drawn as large as the ring that falls, with what opens"), HolesNotTheRing, 0);
+	TestEqual(TEXT("fields that are not drawn as far as the chasm pulls, under the hole"), FieldsNotThePull, 0);
+	if (Dressed != Chasms.Num())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(
+			*this, TEXT("the chasm's two materials are not made yet (tools/generate_void_dungeons.py): that each chasm is "
+						"drawn as a hole with the field of its pull round it is not checked; that each is marked flat is"));
+	}
 	Beat(Mode, 2);
-	TestEqual(TEXT("two more beats make no second mark"), ZonesOnTheFloor(World), Chasms.Num());
+	TestEqual(TEXT("two more beats make no second hole"), InTheWorld(), Chasms.Num());
 
-	// A LOST MARK IS MADE AGAIN ON THE NEXT BEAT.
-	ACataclysmGroundZone* Lost = AnyZone(World);
-	if (!TestNotNull(TEXT("set-up: a mark to destroy"), Lost))
+	// A LOST ONE IS MADE AGAIN ON THE NEXT BEAT.
+	const TArray<ACataclysmChasm*> Open = Mode->ThoseInTheDarkChasmsNow();
+	if (!TestTrue(TEXT("set-up: a hole to destroy"), Open.Num() > 0))
 	{
 		return false;
 	}
-	Lost->Destroy();
-	TestEqual(TEXT("with one mark destroyed the game mode counts one fewer"), Mode->ThoseInTheDarkChasmZonesDrawn(),
-			  Chasms.Num() - 1);
+	Open[0]->Destroy();
+	TestEqual(TEXT("with one destroyed the game mode counts one fewer"), Mode->ThoseInTheDarkChasmsOpen(), Chasms.Num() - 1);
 	Beat(Mode, 1);
-	TestEqual(TEXT("and the next beat makes it again"), Mode->ThoseInTheDarkChasmZonesDrawn(), Chasms.Num());
-	TestEqual(TEXT("so the world holds one mark for each chasm again"), ZonesOnTheFloor(World), Chasms.Num());
+	TestEqual(TEXT("and the next beat makes it again"), Mode->ThoseInTheDarkChasmsOpen(), Chasms.Num());
+	TestEqual(TEXT("so the world holds one hole for each chasm again"), InTheWorld(), Chasms.Num());
+	return true;
+}
+
+// T9b. A CHASM PULLS THE PLAYER WITHIN 8 METRES, AT THE DEATH BOSS'S 3.5 METRES A SECOND, EVERY FRAME, UNTIL THEY FALL.
+//
+// THE OWNER, 2026-12-26: "give the chasms a significant gravitational pull if the player is within 8 meters. Significant
+// meaning most players will need to use a movement ability to get out of the pull. I think the pull of the death boss is a
+// good start." Until 2026-12-30 nothing pulled: the corner of a chasm's cell was safe ground for as long as one stood there.
+//
+// WHERE EACH STANDS: the player at the entrance, then in the corner of a chasm's own cell, 269 cm from its middle and
+// outside the ring that falls. The floor's own creatures are cleared away. FRAMES of a twentieth of a second.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkPullTest,
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkAChasmPullsThePlayerWithinEightMetresAsFastAsTheDeathBossUntilTheyFall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmThoseInTheDarkPullTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	TestEqual(TEXT("it pulls within 8 metres"), Effects::ThoseInTheDarkPullWithinCm, 800.0f);
+	TestEqual(TEXT("**AS FAST AS THE DEATH BOSS'S REAPING**"), Effects::ThoseInTheDarkPullCmPerSecond,
+			  FCataclysmDeathBossAttacks::ReapingPullCmPerSecond);
+	TestEqual(TEXT("which is the speed in play while nobody has set another"), ACataclysmChasm::PullCmPerSecond(),
+			  Effects::ThoseInTheDarkPullCmPerSecond);
+	TestTrue(TEXT("and leaves a character that walks less than a metre a second straight out"),
+			 ACataclysmPlayerCharacter::DefaultWalkSpeedCmPerSecond - Effects::ThoseInTheDarkPullCmPerSecond < 100.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {ThoseInTheDarkRow};
+	int32 Seed = 0;
+	if (!AFloorWithChasms(*this, Mode, Player, 2, 1, Seed))
+	{
+		return false;
+	}
+	const FIntPoint Chasm = Mode->ThoseInTheDarkChasmCellsNow()[0];
+	const FVector Middle = Mode->CurrentFloor->WorldOfCell(Chasm);
+	const auto Away = [&]() { return static_cast<float>(FVector::Dist2D(Player.Character->GetActorLocation(), Middle)); };
+	constexpr float Frame = 0.05f;
+
+	// THE RULE, WITHOUT ANYBODY: 8 metres and no further, the nearest, and nothing where there is no chasm.
+	FVector Pulls = FVector::ZeroVector;
+	TestTrue(TEXT("7.99 m from a chasm's middle it pulls"), Mode->AChasmPullsAt(Middle + FVector(799.0, 0.0, 0.0), &Pulls));
+	TestTrue(TEXT("towards that chasm's middle"), FVector::Dist2D(Pulls, Middle) < 1.0);
+	TestTrue(TEXT("and high over the floor as well: it is measured flat"), Mode->AChasmPullsAt(Middle + FVector(0.0, 300.0, 900.0)));
+	bool bOnlyWithinReach = true;
+	for (const FVector2D& Way : {FVector2D(1.0, 0.0), FVector2D(-1.0, 0.0), FVector2D(0.0, 1.0), FVector2D(0.0, -1.0)})
+	{
+		// 8.01 M OUT, where another chasm may pull: then it is that one's middle, and it is within 8 m.
+		const FVector Point = Middle + FVector(Way.X, Way.Y, 0.0) * 801.0;
+		FVector Other = FVector::ZeroVector;
+		bOnlyWithinReach &= !Mode->AChasmPullsAt(Point, &Other)
+			|| (FVector::Dist2D(Other, Middle) > 1.0 && FVector::Dist2D(Other, Point) <= Effects::ThoseInTheDarkPullWithinCm);
+	}
+	TestTrue(TEXT("**8.01 m from it, it does not**"), bOnlyWithinReach);
+	TestFalse(TEXT("CONTROL: at the entrance, which no chasm is within 20 m of, nothing pulls"),
+			  Mode->AChasmPullsAt(Player.Character->GetActorLocation()));
+	const FVector AtTheEntrance = Player.Character->GetActorLocation();
+	Mode->Tick(Frame);
+	Mode->Tick(Frame);
+	TestTrue(TEXT("CONTROL: and two frames there move nobody"), Player.Character->GetActorLocation().Equals(AtTheEntrance, 0.01));
+
+	// THE CONTROL: THE SAME CORNER WITH THE PULL SET TO NOUGHT, TWO FRAMES AND TWO BEATS. The last beat also sets the game
+	// mode's count of the time since its beat to nought, so that no beat falls in the first four frames after it.
+	{
+		const FScopedConsoleString NoPull(TEXT("Cataclysm.ChasmPullCmPerSecond"), TEXT("0"));
+		if (!StandThePlayerFromTheChasmsMiddle(*this, Mode, Player, Chasm, 190.0f, 190.0f, 268.7f))
+		{
+			return false;
+		}
+		Mode->Tick(Frame);
+		Mode->Tick(Frame);
+		Beat(Mode, 2);
+		TestEqual(TEXT("CONTROL: with the pull set to nought two frames and two beats in the corner move nobody"), Away(), 268.7f,
+				  1.0f);
+		TestEqual(TEXT("CONTROL: and nobody falls from there"), Mode->ThoseInTheDarkFallsOnThisFloor(), 0);
+	}
+
+	// AND WITH IT: 3.5 METRES A SECOND, A FRAME'S WORTH IN EVERY FRAME AND NOT A BEAT'S WORTH ON THE BEAT.
+	if (!StandThePlayerFromTheChasmsMiddle(*this, Mode, Player, Chasm, 190.0f, 190.0f, 268.7f))
+	{
+		return false;
+	}
+	Mode->Tick(Frame);
+	TestEqual(TEXT("**ONE FRAME OF A TWENTIETH OF A SECOND DRAWS THE PLAYER 17.5 CM NEARER**, before any beat"), 268.7f - Away(),
+			  Effects::ThoseInTheDarkPullCmPerSecond * Frame, 1.5f);
+	TestEqual(TEXT("and nobody has fallen yet"), Mode->ThoseInTheDarkFallsOnThisFloor(), 0);
+	Mode->Tick(Frame);
+	TestEqual(TEXT("two frames 35 cm"), 268.7f - Away(), 2.0f * Effects::ThoseInTheDarkPullCmPerSecond * Frame, 2.0f);
+
+	// IT DRAWS THEM INTO THE RING THAT FALLS: from the corner that is 69 cm, a fifth of a second, and the next beat takes them.
+	int32 Frames = 2;
+	for (; Frames < 40 && !Mode->ThePlayerIsOnTheDarkFloor(); ++Frames)
+	{
+		Mode->Tick(Frame);
+	}
+	TestTrue(TEXT("**THE CORNER OF A CHASM'S CELL IS SAFE GROUND NO LONGER: the pull draws the player in and they fall**"),
+			 Mode->ThePlayerIsOnTheDarkFloor());
+	TestTrue(FString::Printf(TEXT("within a second: %d frames of a twentieth"), Frames), Frames <= 20);
+	TestFalse(TEXT("and on the dark floor, which has no chasm, nothing pulls"),
+			  Mode->AChasmPullsAt(Player.Character->GetActorLocation()));
 	return true;
 }
 
@@ -60597,6 +60748,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkRingTest,
 bool FCataclysmThoseInTheDarkRingTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
+	// WHERE A PLAYER FALLS, ASKED ALONE: the chasms' pull, which would draw whoever stands beside a ring into it, is set to
+	// nought (`ThoseInTheDarkAChasmPullsThePlayerWithinEightMetresAsFastAsTheDeathBossUntilTheyFall` asks the pull).
+	const FScopedConsoleString NoPull(TEXT("Cataclysm.ChasmPullCmPerSecond"), TEXT("0"));
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -60669,6 +60823,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkLeapTest,
 bool FCataclysmThoseInTheDarkLeapTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
+	// WHERE A PLAYER FALLS, ASKED ALONE: the chasms' pull, which would draw whoever stands beside a ring into it, is set to
+	// nought (`ThoseInTheDarkAChasmPullsThePlayerWithinEightMetresAsFastAsTheDeathBossUntilTheyFall` asks the pull).
+	const FScopedConsoleString NoPull(TEXT("Cataclysm.ChasmPullCmPerSecond"), TEXT("0"));
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -61573,14 +61730,15 @@ bool FCataclysmDarkFloorSealTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// D5. EACH CREATURE THE DARK FLOOR PLACES IS ONE RUNG HIGHER THAN IT WAS DRAWN, AND NEVER ABOVE HERALD.
+// D5. EVERY CREATURE THE DARK FLOOR PLACES IS A HERALD, AND ONE DRAWN ABOVE HERALD KEEPS ITS RUNG. The owner, 2026-12-26:
+// "every enemy in there should be a Herald". Until 2026-12-30 each was one rung higher than it was drawn.
 //
 // Every kind's rung is pinned, so no rung is rolled and each creature is drawn at the pinned rung. CONTROL: floor 12
 // built without a fall with every kind pinned to Common holds no creature above Common.
 //
 // WHERE EACH STANDS: the player at the entrance, then on a chasm's cell for each fall. No creature is placed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDarkFloorRungTest,
-	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkTheDarkFloorsCreaturesAreOneRungHigherAndNeverAboveHerald",
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkEveryCreatureOfTheDarkFloorIsAHeraldAndPaysTwiceTheLoot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDarkFloorRungTest::RunTest(const FString& Parameters)
@@ -61588,15 +61746,15 @@ bool FCataclysmDarkFloorRungTest::RunTest(const FString& Parameters)
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	TestEqual(TEXT("one rung is raised"), Effects::ThoseInTheDarkRungsRaised, 1);
-	TestEqual(TEXT("the ceiling is Herald, rung 3, the ceiling Volatile Evolution holds to"),
-			  Effects::ThoseInTheDarkHighestRung, Effects::VolatileEvolutionHighestRung);
-	TestEqual(TEXT("drawn at Common, rung 0: rung 1"), Effects::ThoseInTheDarkRungOnTheDarkFloor(0), 1);
-	TestEqual(TEXT("drawn at rung 1: rung 2"), Effects::ThoseInTheDarkRungOnTheDarkFloor(1), 2);
-	TestEqual(TEXT("drawn at rung 2: rung 3"), Effects::ThoseInTheDarkRungOnTheDarkFloor(2), 3);
+	TestEqual(TEXT("the rung is Herald, rung 3, the ceiling Volatile Evolution holds to"),
+			  Effects::ThoseInTheDarkHeraldRung, Effects::VolatileEvolutionHighestRung);
+	TestEqual(TEXT("**drawn at Common, rung 0: Herald**"), Effects::ThoseInTheDarkRungOnTheDarkFloor(0), 3);
+	TestEqual(TEXT("**drawn at rung 1: Herald**"), Effects::ThoseInTheDarkRungOnTheDarkFloor(1), 3);
+	TestEqual(TEXT("drawn at rung 2: Herald"), Effects::ThoseInTheDarkRungOnTheDarkFloor(2), 3);
 	TestEqual(TEXT("drawn at Herald, rung 3: it stays at 3"), Effects::ThoseInTheDarkRungOnTheDarkFloor(3), 3);
 	TestEqual(TEXT("drawn at the first boss rung, 4: it is not lowered"), Effects::ThoseInTheDarkRungOnTheDarkFloor(4), 4);
-	TestEqual(TEXT("a rung below nought is read as Common: rung 1"), Effects::ThoseInTheDarkRungOnTheDarkFloor(-1), 1);
+	TestEqual(TEXT("a rung below nought is read as Common: Herald"), Effects::ThoseInTheDarkRungOnTheDarkFloor(-1), 3);
+	TestEqual(TEXT("what dies there drops twice as much"), Effects::ThoseInTheDarkLootMore, 2.0f);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -61625,6 +61783,8 @@ bool FCataclysmDarkFloorRungTest::RunTest(const FString& Parameters)
 	DarkFloorRungs(Mode, 0, Standing, NotAtRung);
 	TestTrue(TEXT("CONTROL: set-up: floor 12 placed creatures"), Standing > 0);
 	TestEqual(TEXT("CONTROL: without a fall no creature drawn at Common stands at another rung"), NotAtRung, 0);
+	TestEqual(TEXT("CONTROL: and what dies off the dark floor drops what it drops"),
+			  ACataclysmDungeonGameMode::DarkFloorLootMoreIn(World), 1.0f);
 
 	// THE DARK FLOOR, EVERY KIND DRAWN AT COMMON.
 	int32 Seed = 0;
@@ -61632,21 +61792,25 @@ bool FCataclysmDarkFloorRungTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	DarkFloorRungs(Mode, 1, Standing, NotAtRung);
+	DarkFloorRungs(Mode, Effects::ThoseInTheDarkHeraldRung, Standing, NotAtRung);
 	TestTrue(TEXT("set-up: the dark floor placed creatures"), Standing > 0);
-	TestEqual(TEXT("on the dark floor no creature drawn at Common stands at a rung other than 1"), NotAtRung, 0);
+	TestEqual(TEXT("**ON THE DARK FLOOR NO CREATURE DRAWN AT COMMON STANDS AT A RUNG OTHER THAN HERALD**"), NotAtRung, 0);
+	TestEqual(TEXT("**AND WHAT DIES THERE DROPS TWICE AS MUCH**"), ACataclysmDungeonGameMode::DarkFloorLootMoreIn(World),
+			  Effects::ThoseInTheDarkLootMore);
 	if (!LeaveTheDarkFloorByItsStairs(*this, Mode))
 	{
 		return false;
 	}
+	TestEqual(TEXT("and once more what it drops when the dark floor is left"), ACataclysmDungeonGameMode::DarkFloorLootMoreIn(World),
+			  1.0f);
 
-	// THE DARK FLOOR, EVERY KIND DRAWN AT HERALD: THE CEILING.
-	DarkFloorPinEveryRung(Mode, Effects::ThoseInTheDarkHighestRung);
+	// THE DARK FLOOR, EVERY KIND DRAWN AT HERALD.
+	DarkFloorPinEveryRung(Mode, Effects::ThoseInTheDarkHeraldRung);
 	if (!AFloorWithChasms(*this, Mode, Player, DarkFloorFallsFrom, 1, Seed) || !FallIntoAChasm(*this, Mode, Player))
 	{
 		return false;
 	}
-	DarkFloorRungs(Mode, Effects::ThoseInTheDarkHighestRung, Standing, NotAtRung);
+	DarkFloorRungs(Mode, Effects::ThoseInTheDarkHeraldRung, Standing, NotAtRung);
 	TestTrue(TEXT("set-up: the second dark floor placed creatures"), Standing > 0);
 	TestEqual(TEXT("on the dark floor no creature drawn at Herald stands at a rung other than Herald"), NotAtRung, 0);
 	return true;
@@ -61697,6 +61861,7 @@ bool FCataclysmDarkFloorPanelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("CONTROL: before the fall the panel counts the floor's chasms"), ThoseInTheDarkPanelLine(Mode),
 			  FString::Printf(TEXT("those in the dark: %d chasms"), Mode->ThoseInTheDarkChasmCellsNow().Num()));
 	TestEqual(TEXT("CONTROL: and the player's sight is unlimited"), Mode->PlayerSightRadiusCm(), 0.0f, 0.001f);
+	TestNull(TEXT("CONTROL: and no fog lies on it"), Mode->DarkFogNow());
 
 	// THE DARK FLOOR.
 	if (!FallIntoAChasm(*this, Mode, Player))
@@ -61714,10 +61879,36 @@ bool FCataclysmDarkFloorPanelTest::RunTest(const FString& Parameters)
 							  TEXT("slain, %d still standing"),
 							  StandingOnTheDarkFloor));
 	Beat(Mode, 1);
-	TestEqual(TEXT("after a beat no chasm's mark stands on the dark floor"), Mode->ThoseInTheDarkChasmZonesDrawn(), 0);
+	TestEqual(TEXT("after a beat no chasm is drawn on the dark floor"), Mode->ThoseInTheDarkChasmsOpen(), 0);
 	TestEqual(TEXT("on the dark floor the player sees 10 metres"), Mode->PlayerSightRadiusCm(),
 			  Effects::ThoseInTheDarkSightCm, 0.001f);
 	TestTrue(TEXT("the beat left the player on the dark floor"), Mode->ThePlayerIsOnTheDarkFloor());
+
+	// AND IT LIES IN FOG. The owner, 2026-12-26: "there's no atmosphere, it seems like you can see the entire floor until
+	// enemies just start appearing out of nowhere. I'm thinking it should be like really thick, deeeep purple fog." Until
+	// 2026-12-30 the dark floor looked like any other, darkened at the screen's edge.
+	const ACataclysmDarkFog* Fog = Mode->DarkFogNow();
+	if (TestNotNull(TEXT("**THE DARK FLOOR HAS ITS FOG**"), Fog))
+	{
+		TestEqual(TEXT("**which leaves clear as far as the player sees there and no further**"), Fog->GetSightCm(),
+				  Effects::ThoseInTheDarkSightCm, 0.001f);
+		TestTrue(TEXT("it lies round the player"),
+				 FVector::Dist2D(Fog->GetActorLocation(), Player.Character->GetActorLocation()) < 1.0);
+		TestEqual(TEXT("**it is drawn before every effect and every red warning**, which are so seen through it"),
+				  Fog->GetSheets()->TranslucencySortPriority, FCataclysmEnemyVisuals::DrawnBeforeWarnings - 3);
+		TestTrue(TEXT("and nothing of it stops a body, a shot or a path"),
+				 Fog->GetSheets()->GetCollisionEnabled() == ECollisionEnabled::NoCollision && !Fog->GetSheets()->CanEverAffectNavigation());
+		if (!Fog->IsDressed())
+		{
+			CataclysmTestSkip::ReportSkippedHalf(
+				*this, TEXT("the fog's material is not made yet (tools/generate_void_dungeons.py): that it is drawn is not "
+							"checked; that it lies round the player, as far as they see, is"));
+		}
+		StandThePlayerAt(Player, Player.Character->GetActorLocation() + FVector(300.0, 0.0, 0.0));
+		Beat(Mode, 1);
+		TestTrue(TEXT("**and it goes with the player, the same one**"), Mode->DarkFogNow() == Fog
+				 && FVector::Dist2D(Fog->GetActorLocation(), Player.Character->GetActorLocation()) < 1.0);
+	}
 	Mode->ClearFloorEnemies();
 	TestEqual(TEXT("with every creature gone the panel says so"), ThoseInTheDarkPanelLine(Mode),
 			  FString(TEXT("those in the dark: the dark floor, every creature slain, its stairs are open")));
@@ -61732,6 +61923,7 @@ bool FCataclysmDarkFloorPanelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("CONTROL: on the floor arrived on the panel counts chasms again"), ThoseInTheDarkPanelLine(Mode),
 			  FString::Printf(TEXT("those in the dark: %d chasms"), Mode->ThoseInTheDarkChasmCellsNow().Num()));
 	TestEqual(TEXT("CONTROL: and the player's sight is unlimited again"), Mode->PlayerSightRadiusCm(), 0.0f, 0.001f);
+	TestNull(TEXT("CONTROL: and the fog is gone with the dark floor"), Mode->DarkFogNow());
 	return true;
 }
 
@@ -74849,8 +75041,8 @@ bool FCataclysmDarkFloorRaiseBuiltTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
 
-	// EVERY KIND DRAWN AT COMMON, AND THE DARK FLOOR RAISES EACH TO ELITE: set up as
-	// `ThoseInTheDarkTheDarkFloorsCreaturesAreOneRungHigherAndNeverAboveHerald` is.
+	// EVERY KIND DRAWN AT COMMON, AND THE DARK FLOOR RAISES EACH TO HERALD: set up as
+	// `ThoseInTheDarkEveryCreatureOfTheDarkFloorIsAHeraldAndPaysTwiceTheLoot` is.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -74876,13 +75068,15 @@ bool FCataclysmDarkFloorRaiseBuiltTest::RunTest(const FString& Parameters)
 	int32 Checked = 0;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->FloorEnemies)
 	{
-		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !Enemy->IsBoss() && Enemy->RarityStep == 1)
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !Enemy->IsBoss()
+			&& Enemy->RarityStep == UCataclysmDungeonModifierEffects::ThoseInTheDarkHeraldRung)
 		{
 			++Checked;
-			CreatureIsBuiltFromItsRungsScore(*this, Mode, Enemy, 1, TEXT("a creature the dark floor raised"));
+			CreatureIsBuiltFromItsRungsScore(*this, Mode, Enemy, UCataclysmDungeonModifierEffects::ThoseInTheDarkHeraldRung,
+											 TEXT("a creature the dark floor raised"));
 		}
 	}
-	TestTrue(FString::Printf(TEXT("set-up: the dark floor raised creatures to Elite: %d"), Checked), Checked > 0);
+	TestTrue(FString::Printf(TEXT("set-up: the dark floor raised creatures to Herald: %d"), Checked), Checked > 0);
 	return true;
 }
 

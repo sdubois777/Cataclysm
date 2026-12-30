@@ -58,6 +58,7 @@
 #include "Player/CataclysmPowerScore.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmVoidFloorLooks.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
@@ -1464,6 +1465,9 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 
 	// A TIMED DUNGEON'S CLOCK, every frame so that the time on the screen is the time left.
 	StepTheTimedClock(DeltaSeconds);
+
+	// A CHASM'S PULL, every frame as the Death boss's is: a quarter second's worth at once would be a jerk.
+	PullTowardsTheChasms(DeltaSeconds);
 
 	// THE DEATH BOSS'S MARKED GRAVES OPEN AS ITS CHANNEL ENDS, on the frame and not on the next beat, so a grave is open
 	// before its headstone's first glow at 3 s. One test of a bool on every other frame.
@@ -5221,6 +5225,17 @@ void ACataclysmDungeonGameMode::StepVision(ACataclysmPlayerCharacter* Player)
 			: Effects::SwarmOfLocustsSightCm;
 	}
 	Player->SetSightDarkness(PlayerSightRadius);
+
+	// AND THE DARK FLOOR LIES IN FOG beyond what is seen there (`ACataclysmDarkFog`). It is taken away as the dark floor is
+	// left, and goes of itself where this is not reached again.
+	if (bOnTheDarkFloor)
+	{
+		ACataclysmDarkFog::Keep(DarkFog, Player, PlayerSightRadius);
+	}
+	else if (ACataclysmDarkFog* const Left = DarkFog.Get())
+	{
+		Left->Destroy();
+	}
 
 	// EVERY CREATURE BEYOND IT HIDDEN, measured flat, and every one within it, or on a floor with unlimited sight,
 	// shown again if it was this that hid it. ONLY THE CREATURE: what it sends -- a telegraph on the ground, a
@@ -11945,14 +11960,74 @@ void ACataclysmDungeonGameMode::StepAngelicWardens(ACataclysmPlayerCharacter* Pl
 // and #41. Ruled 2026-10-08 and 2026-10-09.
 // ---------------------------------------------------------------------------
 
-int32 ACataclysmDungeonGameMode::ThoseInTheDarkChasmZonesDrawn() const
+int32 ACataclysmDungeonGameMode::ThoseInTheDarkChasmsOpen() const
 {
-	int32 Drawn = 0;
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& Mark : ThoseInTheDarkChasmZones)
+	return ThoseInTheDarkChasmsNow().Num();
+}
+
+TArray<ACataclysmChasm*> ACataclysmDungeonGameMode::ThoseInTheDarkChasmsNow() const
+{
+	TArray<ACataclysmChasm*> Open;
+	for (const TWeakObjectPtr<ACataclysmChasm>& One : ThoseInTheDarkChasms)
 	{
-		Drawn += Mark.IsValid() ? 1 : 0;
+		if (ACataclysmChasm* Chasm = One.Get())
+		{
+			Open.Add(Chasm);
+		}
 	}
-	return Drawn;
+	return Open;
+}
+
+bool ACataclysmDungeonGameMode::AChasmPullsAt(const FVector& Point, FVector* OutMiddle) const
+{
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || ThoseInTheDarkFallsNoted != 0)
+	{
+		return false;
+	}
+	// THE NEAREST ONLY, where two reach the same place: the pull is one pull, as a well's is.
+	double NearestCm = UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm;
+	bool bPulled = false;
+	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
+	{
+		const FVector Middle = CurrentFloor->WorldOfCell(Chasm);
+		const double Cm = FVector::Dist2D(Middle, Point);
+		if (Cm <= NearestCm)
+		{
+			NearestCm = Cm;
+			bPulled = true;
+			if (OutMiddle)
+			{
+				*OutMiddle = Middle;
+			}
+		}
+	}
+	return bPulled;
+}
+
+void ACataclysmDungeonGameMode::PullTowardsTheChasms(float DeltaSeconds)
+{
+	const float CmPerSecond = ACataclysmChasm::PullCmPerSecond();
+	if (ThoseInTheDarkChasmCells.IsEmpty() || ThoseInTheDarkFallsNoted != 0 || !(CmPerSecond > 0.0f) || !(DeltaSeconds > 0.0f))
+	{
+		return;
+	}
+	// THE PLAYER ONLY, as only the player falls. BY THE ONE STEP EVERY STEADY PULL MAKES: a wall holds, an immunity to
+	// crowd control stops it, resistance shortens it. A LONG FRAME PULLS NO FURTHER THAN A LONG BEAT WOULD.
+	const float StepCm = CmPerSecond * FMath::Min(DeltaSeconds, LongestBeatSeconds);
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		FVector Middle;
+		if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It) && AChasmPullsAt(It->GetActorLocation(), &Middle))
+		{
+			UCataclysmSkillEffects::DrawSteadily(ACataclysmFloorHazardSource::ForFloor(GetWorld()), *It, Middle, StepCm);
+		}
+	}
+}
+
+float ACataclysmDungeonGameMode::DarkFloorLootMoreIn(UWorld* World)
+{
+	const ACataclysmDungeonGameMode* Mode = InWorld(World);
+	return Mode && Mode->bOnTheDarkFloor ? UCataclysmDungeonModifierEffects::ThoseInTheDarkLootMore : 1.0f;
 }
 
 TArray<FIntPoint> ACataclysmDungeonGameMode::ChooseTheChasmCells(int32 RulesApplied, int32& OutWalkable,
@@ -12164,14 +12239,11 @@ void ACataclysmDungeonGameMode::PlaceTheChasms()
 
 void ACataclysmDungeonGameMode::ForgetTheChasms()
 {
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : ThoseInTheDarkChasmZones)
+	for (ACataclysmChasm* Chasm : ThoseInTheDarkChasmsNow())
 	{
-		if (ACataclysmGroundZone* Mark = One.Get())
-		{
-			Mark->Destroy();
-		}
+		Chasm->Destroy();
 	}
-	ThoseInTheDarkChasmZones.Reset();
+	ThoseInTheDarkChasms.Reset();
 	ThoseInTheDarkChasmCells.Reset();
 	ThoseInTheDarkCount = FThoseInTheDarkCount();
 	ThoseInTheDarkFallsNoted = 0;
@@ -12187,22 +12259,21 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 		return;
 	}
 
-	// THE MARK OVER EACH CHASM, MADE AGAIN WHENEVER ONE IS MISSING, as Shadowy Enemies' light zones are. A
-	// floor-lasting ground zone on the middle of the cell, drawn in the Void type's colours. It deals no damage and
-	// carries no effect, so its sweep asks nothing of anyone.
-	if (ThoseInTheDarkChasmZones.Num() != ThoseInTheDarkChasmCells.Num())
+	// THE HOLE OVER EACH CHASM (`ACataclysmChasm`), MADE AGAIN WHENEVER ONE IS MISSING, as Shadowy Enemies' light zones
+	// are, on the middle of the cell. It only draws. ONE WHOSE PICTURES WERE STILL LOADING IS ASKED AGAIN.
+	if (ThoseInTheDarkChasms.Num() != ThoseInTheDarkChasmCells.Num())
 	{
-		ThoseInTheDarkChasmZones.SetNum(ThoseInTheDarkChasmCells.Num());
+		ThoseInTheDarkChasms.SetNum(ThoseInTheDarkChasmCells.Num());
 	}
-	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 	for (int32 Index = 0; Index < ThoseInTheDarkChasmCells.Num(); ++Index)
 	{
-		if (!ThoseInTheDarkChasmZones[Index].IsValid() && Source)
+		if (ACataclysmChasm* Chasm = ThoseInTheDarkChasms[Index].Get())
 		{
-			const FVector Where = CurrentFloor->WorldOfCell(ThoseInTheDarkChasmCells[Index]);
-			ThoseInTheDarkChasmZones[Index] = ACataclysmGroundZone::SpawnForTheFloor(
-				Source, Where, Where, Effects::ThoseInTheDarkMarkRadiusCm, 0.0f,
-				/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Void")));
+			Chasm->Dress();
+		}
+		else
+		{
+			ThoseInTheDarkChasms[Index] = ACataclysmChasm::Open(World, CurrentFloor->WorldOfCell(ThoseInTheDarkChasmCells[Index]));
 		}
 	}
 
@@ -16750,7 +16821,7 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 	}
 
 	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no
-	// damage, and are drawn in Celestial's colours, as the voidlings' lights are.
+	// damage, and are drawn in Celestial's colours, as the voidlings' lights are: a beam from above each, as there.
 	if (bRow)
 	{
 		if (ShadowLights.Num() != ShadowLightCells.Num())
@@ -16766,6 +16837,11 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 				ShadowLights[Index] = ACataclysmGroundZone::SpawnForTheFloor(
 					Source, Where, Where, Effects::ShadowyEnemiesLightRadiusCm, 0.0f,
 					/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Celestial")));
+			}
+			if (ACataclysmGroundZone* Light = ShadowLights[Index].Get();
+				Light && FCataclysmCleansingLight::Raise(*Light, Effects::ShadowyEnemiesLightRadiusCm))
+			{
+				Light->LeaveUndrawn();
 			}
 		}
 	}
@@ -19141,8 +19217,9 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 	}
 
 	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no damage,
-	// and are drawn in Celestial's colours because the row calls them light and the Void's own colours would draw them as
-	// more of the void.
+	// and are in Celestial's colours because the row calls them light and the Void's own colours would draw them as
+	// more of the void. EACH IS A BEAM OF SEARING LIGHT FROM ABOVE (`FCataclysmCleansingLight`, the owner's of 2026-12-26),
+	// and the ground under it is then not drawn itself; while the beam's files are not there the ground is, as it was.
 	if (CurrentFloor && CurrentFloor->IsBuilt() && !VoidlingLightCells.IsEmpty())
 	{
 		VoidlingLights.SetNum(VoidlingLightCells.Num());
@@ -19155,6 +19232,11 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 				VoidlingLights[Index] = ACataclysmGroundZone::SpawnForTheFloor(
 					Source, Where, Where, Effects::VoidParasiteLightRadiusCm, 0.0f,
 					/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Celestial")));
+			}
+			if (ACataclysmGroundZone* Light = VoidlingLights[Index].Get();
+				Light && FCataclysmCleansingLight::Raise(*Light, Effects::VoidParasiteLightRadiusCm))
+			{
+				Light->LeaveUndrawn();
 			}
 		}
 	}

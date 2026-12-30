@@ -3893,8 +3893,8 @@ public:
 	 * 2026-10-09; see `UCataclysmDungeonModifierEffects::ThoseInTheDarkKey`.
 	 *
 	 * `ThoseInTheDarkChasmCellsNow` is this floor's chasm cells, in the order they were chosen. Each is walkable in
-	 * the plan. `ThoseInTheDarkChasmZonesDrawn` is how many of their marks stand now; the marks are made on the
-	 * beat, and made again there when one is lost. `ThoseInTheDarkFallsOnThisFloor` is how many falls this floor has
+	 * the plan. `ThoseInTheDarkChasmsOpen` is how many of their holes are drawn now (`ACataclysmChasm`); they are made
+	 * on the beat, and made again there when one is lost. `ThoseInTheDarkFallsOnThisFloor` is how many falls this floor has
 	 * recorded, which is nought or one.
 	 *
 	 * `ThePlayerIsOnTheDarkFloor` IS THE ONE FLAG OF LAYER 2: true from a fall until the dark floor's stairs are
@@ -3923,7 +3923,24 @@ public:
 	 * player stands, and `UCataclysmMovement::AutomaticMoveMayEndAt` of where a move the player did not choose would end.
 	 */
 	bool APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm = nullptr) const;
-	int32 ThoseInTheDarkChasmZonesDrawn() const;
+	int32 ThoseInTheDarkChasmsOpen() const;
+	TArray<class ACataclysmChasm*> ThoseInTheDarkChasmsNow() const;
+
+	/**
+	 * Those in the Dark: whether a chasm pulls a player standing at `Point`, and then `OutMiddle` is the middle of the
+	 * nearest: within `ThoseInTheDarkPullWithinCm` of it, flat, on a floor that has recorded no fall. The owner's of
+	 * 2026-12-26; see `UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm`.
+	 */
+	bool AChasmPullsAt(const FVector& Point, FVector* OutMiddle = nullptr) const;
+
+	/** The fog of the dark floor, or null: before the dark floor's first beat and off it. For tests. */
+	const class ACataclysmDarkFog* DarkFogNow() const { return DarkFog.Get(); }
+
+	/**
+	 * How many times as much a creature killed in this world drops because it died on the dark floor
+	 * (`ThoseInTheDarkLootMore`), and 1 anywhere else: what `ACataclysmEnemyCharacter::HandleDeath` asks.
+	 */
+	static float DarkFloorLootMoreIn(UWorld* World);
 	int32 ThoseInTheDarkFallsOnThisFloor() const { return ThoseInTheDarkFallsNoted; }
 	const FThoseInTheDarkCount& ThoseInTheDarkCountNow() const { return ThoseInTheDarkCount; }
 	bool ThePlayerIsOnTheDarkFloor() const { return bOnTheDarkFloor; }
@@ -7040,8 +7057,14 @@ private:
 	 */
 	TArray<FIntPoint> ThoseInTheDarkChasmCells;
 
-	/** The mark over each chasm cell, by the cell's index. Made on the beat, and made again there when lost. */
-	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> ThoseInTheDarkChasmZones;
+	/** The hole over each chasm cell, by the cell's index. Made on the beat, and made again there when lost. */
+	TArray<TWeakObjectPtr<class ACataclysmChasm>> ThoseInTheDarkChasms;
+
+	/** One frame of the chasms' pull on the player (`AChasmPullsAt`). Nothing on a floor without one. */
+	void PullTowardsTheChasms(float DeltaSeconds);
+
+	/** The fog of the dark floor, while the player is on it. It goes of itself (`ACataclysmDarkFog`). */
+	TWeakObjectPtr<class ACataclysmDarkFog> DarkFog;
 
 	/** What the placement counted on this floor. */
 	FThoseInTheDarkCount ThoseInTheDarkCount;

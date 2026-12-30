@@ -795,11 +795,11 @@ void ACataclysmHUD::DrawTheHollowsSeals()
 		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), Middle - Width * 0.5f, Top + Height, Width, Height);
 		DrawRect(FLinearColor(FColor::FromHex(ACataclysmHollowSeal::ShutHex)), Middle - Width * 0.5f, Top + Height,
 				 Width * Seal->Progress(), Height);
-		// A MARK WHERE EACH WAVE BUT THE FIRST COMES, dark once it has come.
+		// A MARK WHERE EACH WAVE BUT THE LAST COMES, dark once it has come. The last comes as the bar is full.
 		for (int32 Wave = 1; Wave < FCataclysmHollowSeal::WavesASeal; ++Wave)
 		{
 			const float At = Middle - Width * 0.5f + Width * Wave / FCataclysmHollowSeal::WavesASeal;
-			DrawRect(Wave < Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
+			DrawRect(Wave <= Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
 					 Top + Height * 0.5f, 2.0f, Height * 2.0f);
 		}
 		Top += Height * 3.5f;

@@ -2216,8 +2216,13 @@ public:
 	 * - THE DRAW IS SEEDED: a stream of its own made from the floor's seed, so the same dungeon seed and floor give
 	 *   the same chasms.
 	 * - NONE on the final floor, none on a Horde arena, and none while the player is on the dark floor.
-	 * - WHAT A PLAYER SEES: a floor-lasting ground zone over each chasm cell, drawn in the Void type's colours,
-	 *   dealing no damage, `ThoseInTheDarkMarkRadiusCm` in radius.
+	 * - WHAT A PLAYER SEES: A HOLE IN THE FLOOR over each chasm cell (`ACataclysmChasm`), `ThoseInTheDarkMarkRadiusCm`
+	 *   in radius: a torn edge, a shaft, dark violet far below. Until 2026-12-30 it was a ground zone that dealt no
+	 *   damage, drawn in the Void type's colours, of which the owner wrote after playing, 2026-12-26: "you can't see
+	 *   the chasms?"
+	 * - IT PULLS, the owner the same day: "give the chasms a significant gravitational pull if the player is within 8
+	 *   meters. Significant meaning most players will need to use a movement ability to get out of the pull. I think
+	 *   the pull of the death boss is a good start." The figures are at `ThoseInTheDarkPullWithinCm`.
 	 * - THE PANEL: "those in the dark: N chasms".
 	 * - THE FALL: `ACataclysmDungeonGameMode::ThePlayerFellIntoAChasm`, once a floor. Until layer 2 it recorded the
 	 *   fall and logged it and nothing else; since layer 2 it takes the player to the dark floor.
@@ -7472,10 +7477,25 @@ public:
 	static constexpr float ThoseInTheDarkClearOfTheEntranceCm = 2000.0f;
 	static constexpr float ThoseInTheDarkMarkRadiusCm = 200.0f;
 
+	/**
+	 * A CHASM'S PULL, the owner's of 2026-12-26 (quoted at `ThoseInTheDarkKey`). WITHIN 8 METRES of a chasm's middle,
+	 * flat, the player is drawn towards it, THE NEAREST ONLY where two reach the same place, AT THE DEATH BOSS'S 3.5
+	 * METRES A SECOND (`FCataclysmDeathBossAttacks::ReapingPullCmPerSecond`, which a test holds this to), as fast
+	 * at the edge as at the ring: against the 4 metres a second a character walks at that leaves half a metre a
+	 * second straight out, so it is a movement skill that gets out. EVERY FRAME and not on the beat, by the one step
+	 * every steady pull makes (`UCataclysmSkillEffects::DrawSteadily`): a wall holds the player, an immunity to crowd
+	 * control stops it and resistance shortens it. THE PLAYER ONLY, as only the player falls. NOT ONCE THE FLOOR'S ONE
+	 * FALL IS TAKEN, when a chasm takes nobody.
+	 */
+	static constexpr float ThoseInTheDarkPullWithinCm = 800.0f;
+	static constexpr float ThoseInTheDarkPullCmPerSecond = 350.0f;
+
 	static_assert(
 		ThoseInTheDarkWalkableCellsPerChasm > 1 && ThoseInTheDarkClearOfTheEntranceCm > 0.0f
-			&& ThoseInTheDarkMarkRadiusCm > 0.0f,
-		"A chasm on every walkable cell, a chasm where the player arrives, or a chasm with no mark is not the row.");
+			&& ThoseInTheDarkMarkRadiusCm > 0.0f && ThoseInTheDarkPullWithinCm > ThoseInTheDarkMarkRadiusCm
+			&& ThoseInTheDarkPullCmPerSecond > 0.0f,
+		"A chasm on every walkable cell, a chasm where the player arrives, a chasm with no mark, or one that pulls "
+		"nobody who is not already falling is not the row.");
 
 	/**
 	 * Those in the Dark, layer 2 of 2: the dark floor a fall leads to. Issues #1820 and #41. The row and the owner's
@@ -7499,22 +7519,30 @@ public:
 	 * - ITS STAIRS ARE SEALED UNTIL EVERY CREATURE THE FLOOR PLACED IS SLAIN, counted as Lightforged Walls counts
 	 *   them (`ACataclysmDungeonGameMode::IsOneOfTheFloorsOwnStanding`): a creature a rule raised does not hold
 	 *   them. The dungeon's own sealing rows hold as well.
-	 * - MORE POWERFUL ENEMIES: each creature the dark floor places is `ThoseInTheDarkRungsRaised` rarity rung
-	 *   higher than it was drawn, never above `ThoseInTheDarkHighestRung`, Herald, the ceiling every floor rule
-	 *   that raises a rung holds to; a creature drawn at Herald or above keeps its rung
-	 *   (`ThoseInTheDarkRungOnTheDarkFloor`).
-	 * - DARK, a judgement by the writing session for the coordinating session to confirm: on the dark floor the
-	 *   player sees `ThoseInTheDarkSightCm`, Fog of War's distance, through the vision system. Creatures beyond it
-	 *   are hidden and the camera is darkened. No creature is made stronger by it.
+	 * - EVERY ENEMY THERE IS A HERALD, the owner after playing it, 2026-12-26: "every enemy in there should be a
+	 *   Herald and we should increase the loot drops by a significant amount." Each creature the dark floor places
+	 *   stands at `ThoseInTheDarkHeraldRung`, the ceiling every floor rule that raises a rung holds to, and one
+	 *   drawn above it, a boss, keeps its rung (`ThoseInTheDarkRungOnTheDarkFloor`). Until 2026-12-30 each was
+	 *   raised by one rung.
+	 * - TWICE THE LOOT: what a creature killed on the dark floor drops is `ThoseInTheDarkLootMore` times as many, as
+	 *   a city's Treasurer multiplies it. A JUDGEMENT OF 2026-12-30, the owner's word being "significant": a floor of
+	 *   Heralds alone gives about what the ten floors it passes over would have (a Herald's gear is 1.0 a kill, a
+	 *   Common's 0.08, `game/Data/EnemyDrops.csv`), and the row promises "great rewards". Twice is what the Cow Level
+	 *   gives over its own table. Gold and experience are not changed.
+	 * - DARK: on the dark floor the player sees `ThoseInTheDarkSightCm`, Fog of War's distance, through the vision
+	 *   system. Creatures beyond it are hidden and the camera is darkened. No creature is made stronger by it. AND
+	 *   SINCE 2026-12-30 THE FLOOR LIES IN THICK, DEEP PURPLE FOG beyond that distance (`ACataclysmDarkFog`), the
+	 *   owner: "it seems like you can see the entire floor until enemies just start appearing out of nowhere. I'm
+	 *   thinking it should be like really thick, deeeep purple fog."
 	 */
 	static constexpr int32 ThoseInTheDarkFloorsDeeper = 10;
-	static constexpr int32 ThoseInTheDarkRungsRaised = 1;
-	static constexpr int32 ThoseInTheDarkHighestRung = VolatileEvolutionHighestRung;
+	static constexpr int32 ThoseInTheDarkHeraldRung = VolatileEvolutionHighestRung;
+	static constexpr float ThoseInTheDarkLootMore = 2.0f;
 	static constexpr float ThoseInTheDarkSightCm = FogOfWarSightCm;
 
 	static_assert(
-		ThoseInTheDarkFloorsDeeper > 0 && ThoseInTheDarkRungsRaised > 0 && ThoseInTheDarkSightCm > 0.0f,
-		"A fall that leads no deeper, creatures no rarer, or a dark floor with unlimited sight is not the ruling.");
+		ThoseInTheDarkFloorsDeeper > 0 && ThoseInTheDarkLootMore > 1.0f && ThoseInTheDarkSightCm > 0.0f,
+		"A fall that leads no deeper, a dark floor that pays no more, or one with unlimited sight is not the ruling.");
 
 	/**
 	 * The number of the floor a fall from `FellFromFloor` leads to: `ThoseInTheDarkFloorsDeeper` deeper, or

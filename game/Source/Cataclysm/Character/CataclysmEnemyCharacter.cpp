@@ -400,6 +400,10 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		MagicFind += CityRewards.MagicFindIncreased;
 		LootQuantity *= CityRewards.LootMore;
 
+		// AND TWICE AS MUCH ON THE DARK FLOOR A CHASM LEADS TO (`ThoseInTheDarkLootMore`, the owner's "increase the loot
+		// drops by a significant amount", 2026-12-26), 1 anywhere else. Asking draws nothing.
+		LootQuantity *= ACataclysmDungeonGameMode::DarkFloorLootMoreIn(World);
+
 		// AND THE GAP BETWEEN THE DUNGEON'S SCORE AND THE PLAYER'S (issue #2824, slice c; rule D and the owner's 25% loot
 		// floor, 2026-11-22; the per-tier start of the cut, issue #2853, 2026-11-24): full from the tier's start, 1.4 of
 		// a tier width over the dungeon at tier 1 down to 0.8 at tiers 7 and 8, to 0.25 under it, up to 25% more above,
