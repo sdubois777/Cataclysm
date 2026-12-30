@@ -17,7 +17,8 @@ searing light". Six materials, and no model: the game makes the few flat shapes 
                       rim inward, a ring as each wave comes, and shuts the eye at the end
 `M_FX_CleansingPool`  where the beam stands: seared pale stone and light that lies on the floor as far as it takes voidlings off
 `M_FX_CleansingBeam`  the beam itself, on a column the game makes: a wide shaft that only adds light, and with `Core` 1 the searing line in it
-`M_FX_VoidDarkFog`    the fog of the dark floor, on three sheets that go with the player: clear as far as `Sight`, thick and deep purple beyond
+`M_FX_VoidDarkFog`    the fog of the dark floor, on three sheets that go with the player: a thin veil as far as `Sight`, thick and deep purple beyond,
+                      in billows that roll, with an uneven edge and wisps that reach into the clear ground
 
 The four on the floor are decals of `generate_hurting_floor.decal`, so they begin with its `HEAD` and are told the same things.
 """
@@ -63,13 +64,17 @@ float Deep = {DEEPEST + 60.0}, Side = 0.0;
     if (length(S) > Half.x * {shapes.edge_words("T")} * Open * (1.0 - 0.0004 * D)) {{ Deep = D; Side = T; }}
 }}
 float Wall = step(Deep, {DEEPEST});
+// HOW FAR THE LINE OF SIGHT IS FROM THE WALL AT THE DEEPEST STEP: the light below fades toward the wall and has no edge of its own.
+float2 Bed = P - Leans * {DEEPEST};
+float Free = Half.x * {shapes.edge_words("atan2(Bed.y, Bed.x)")} * Open * {round(1.0 - 0.0004 * DEEPEST, 4)} - length(Bed);
+float Soft = smoothstep(0.0, {shapes.MIST_FADES_CM}, Free);
 // THE FLOOR'S OWN STONE, BROKEN THROUGH: a paler band a hand deep under the edge. Under it wet black folds, each lower one darker.
 float Folds = {still("float2(cos(Side), sin(Side)) * 0.9 + float2(Deep, -Deep) * 0.0035", 0.0)}, Cut = step(Deep, {1.5 * shapes.SHAFT_STEP_CM});
 float3 Shaft = lerp(float3(0.020, 0.017, 0.030) * (0.35 + 1.3 * Folds) * exp(-Deep / 150.0), float3(0.060, 0.056, 0.058) * (0.5 + 0.9 * B), Cut * 0.8);
-// FAR BELOW: mist that drifts. It is the only light in the hole, and it is dark violet.
+// FAR BELOW: mist that drifts. It is the only light in the hole, and it is dark violet: deep, dim and without an edge.
 float2 Low = At - Lean * {shapes.MIST_BELOW_M};
 float Mist = 0.6 * {noise("Low / 3.1 + float2(0.013, 0.021) * Now")} + 0.4 * {noise("Low / 1.2 - float2(0.031, 0.017) * Now")};
-Glow = Violet * Hole * ((1.0 - Wall) * (0.10 + 0.55 * smoothstep(0.45, 0.95, Mist)) + Wall * 0.05 * smoothstep({0.5 * DEEPEST}, {DEEPEST}, Deep));
+Glow = Violet * Hole * ((1.0 - Wall) * Soft * ({shapes.MIST_LEAST} + {shapes.MIST_ADDS} * smoothstep(0.45, 0.95, Mist)) + Wall * 0.05 * smoothstep({0.5 * DEEPEST}, {DEEPEST}, Deep));
 // THE FLOOR ROUND IT HAS SAGGED: dark toward the edge, a pale line where the stone broke, and cracks that run out a step or two.
 float Past = Out - Rim, Near = smoothstep({shapes.LIP_CM}, 0.0, Past) * (1.0 - Hole);
 float Crack = (1.0 - smoothstep(0.006, 0.026, abs({noise("At / 1.1 + 0.3")} - 0.62))) * Near * smoothstep(0.45, 0.62, A);
@@ -168,9 +173,13 @@ float Up = UV.y, Fades = smoothstep(1.0, 0.30, Up);
 // LIGHT RUNS DOWN IT in long streaks, and motes rise in its lowest third.
 float Streaks = Noise.Sample(NoiseSampler, float2(UV.x * 6.0, Up * 0.55 + Now * 0.045)).r * Noise.Sample(NoiseSampler, float2(UV.x * 10.0 + 0.3, Up * 0.9 + Now * 0.08 + 0.5)).r;
 float Motes = smoothstep(0.80, 0.90, Noise.Sample(NoiseSampler, float2(UV.x * 26.0, Up * 30.0 - Now * 0.22)).r) * smoothstep(0.35, 0.0, Up);
-float3 Shaft = Fire * (({round(shapes.BEAM_SHAFT_AT_MOST - 0.22, 3)} + 0.22 * Streaks) * pow(Through, 1.5) * Fades * smoothstep(0.0, 0.02, Up) + Motes * 0.35 * Through);
-// THE CORE BEGINS OVER A CREATURE'S HEAD: whoever stands in the light is not hidden by it.
-float3 Hot = lerp(Fire, float3(1.0, 1.0, 1.0), 0.55) * 1.5 * Through * smoothstep({shapes.BEAM_CORE_BEGINS}, {shapes.BEAM_CORE_WHOLE}, Up) * Fades * (0.85 + 0.15 * sin(Now * 7.0 + Up * 40.0));
+// THE SHAFT IS WARM WHITE WITH A LITTLE GOLD, as bright as the light's own colour: thin over grey stone, that colour alone read as khaki.
+float3 Warm = lerp(Fire, float3(1.0, 0.95, 0.84) * max(Fire.r, max(Fire.g, Fire.b)), 0.75);
+float3 Shaft = Warm * (({round(shapes.BEAM_SHAFT_AT_MOST - 0.22, 3)} + 0.22 * Streaks) * pow(Through, 1.5) * Fades * smoothstep(0.0, 0.02, Up) + Motes * 0.35 * Through);
+// THE CORE BEGINS OVER A CREATURE'S HEAD: whoever stands in the light is not hidden by it. IT FADES OUT OVER ITS OUTER THIRD: as bright in the
+// middle as before and nothing at its outline. Falling evenly with `Through` it stayed over white to a twentieth from the outline and was a hard bar.
+float Within = Through * Through * Through;
+float3 Hot = lerp(Fire, float3(1.0, 1.0, 1.0), 0.55) * 1.5 * Within * smoothstep({shapes.BEAM_CORE_BEGINS}, {shapes.BEAM_CORE_WHOLE}, Up) * Fades * (0.85 + 0.15 * sin(Now * 7.0 + Up * 40.0));
 return lerp(Shaft, Hot, Core);
 """
 
@@ -180,19 +189,30 @@ return lerp(Shaft, Hot, Core);
 FOG = f"""
 float Sheet = UV.y, High = Near.z - Here.z;
 float2 Rel = Near.xy - Here.xy, Floor = Rel - V.xy * (High / max(V.z, 0.3));
-float Away = length(Floor);
-// TURNED TWO WAYS: the picture has one light stripe, and unturned its repeats lay in rows along the world.
-float One = Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), Near.xy / 2600.0) + float2(0.011, 0.007) * Now + Sheet * 0.37).r;
-float Two = Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), Near.xy / 900.0) - float2(0.017, 0.012) * Now + Sheet * 0.61).r;
-float Wisp = saturate(0.5 + 1.5 * (One - 0.62) + 0.9 * (Two - 0.62));
+float Lowest = step(Sheet, 0.25);
+// BILLOWS THAT ROLL: the picture at two sizes, turned two ways and drifting against each other, so that they fold into each other and do not slide by
+// as one. NEARLY THE SAME ON ALL THREE SHEETS, each a step aside: a different picture on each had the three blur into one smooth curtain.
+float2 Lies = Near.xy + Sheet * float2(110.0, -70.0);
+float Large = Noise.Sample(NoiseSampler, mul(float2x2(0.8, 0.6, -0.6, 0.8), Lies / {shapes.NOISE_CLOUDS_ACROSS * shapes.FOG_BILLOWS_CM[0]}) + float2(0.012, 0.008) * Now).r;
+float Small = Noise.Sample(NoiseSampler, mul(float2x2(0.28, 0.96, -0.96, 0.28), Lies / {shapes.NOISE_CLOUDS_ACROSS * shapes.FOG_BILLOWS_CM[1]}) - float2(0.021, 0.015) * Now).r;
+float Billow = smoothstep(0.47, 0.77, 0.6 * Large + 0.4 * Small);
+// AN UNEVEN EDGE THAT DRIFTS, read where the camera's line meets the floor, so the three sheets agree about it. Nearer only on the lowest sheet.
+float2 Ground = Floor + Here.xy;
+float Ragged = clamp((Noise.SampleLevel(NoiseSampler, mul(float2x2(0.6, 0.8, -0.8, 0.6), Ground / 1900.0) + float2(0.009, -0.006) * Now, 1.0).r - 0.62) * {round(shapes.FOG_EDGE_CM / 0.2, 1)}, -{shapes.FOG_EDGE_CM}, {shapes.FOG_EDGE_CM});
+float Away = length(Floor) + min(Ragged, 0.0) + max(Ragged, 0.0) * Lowest;
 // CLEAR AS FAR AS THE PLAYER SEES, the higher sheets further out than the lowest, AND THICK BEYOND.
 float Wall = smoothstep(lerp(Clear, {shapes.FOG_HIGHEST_FROM}, Sheet) * Sight, lerp(1.0, {shapes.FOG_HIGHEST_WHOLE}, Sheet) * Sight, Away);
-float Thick = lerp(lerp({shapes.FOG_COVERS[0]}, {shapes.FOG_COVERS[1]}, saturate(Sheet * 2.0)), {shapes.FOG_COVERS[2]}, saturate(Sheet * 2.0 - 1.0)) * Wall * (0.85 + 0.15 * Wisp);
-// AND A THIN MIST ROUND THE FEET on the lowest sheet, which hides nothing.
-float Mist = step(Sheet, 0.25) * {shapes.FOG_MIST_AT_MOST} * smoothstep(0.35, 0.85, Wisp) * (1.0 - Wall);
+float Thick = lerp(lerp({shapes.FOG_COVERS[0]}, {shapes.FOG_COVERS[1]}, saturate(Sheet * 2.0)), {shapes.FOG_COVERS[2]}, saturate(Sheet * 2.0 - 1.0)) * Wall * (0.88 + 0.12 * Billow);
+// A THIN VEIL OVER THE GROUND THAT IS SEEN, on the lowest sheet, which hides nothing.
+float Mist = step(Sheet, 0.25) * lerp({shapes.FOG_VEIL_AT_LEAST}, {shapes.FOG_MIST_AT_MOST}, Billow);
+// AND WISPS THAT REACH INTO IT FROM THE EDGE AND DRIFT, at a creature's knee: tongues of the fog and thin winding threads between them.
+float Curl = Noise.SampleLevel(NoiseSampler, mul(float2x2(0.96, -0.28, 0.28, 0.96), Ground / 1300.0) + float2(-0.016, 0.011) * Now, 1.0).r;
+float Tongue = max(smoothstep(0.70, 0.84, Curl), 0.7 * (1.0 - smoothstep(0.008, 0.03, abs(Curl - 0.56))));
+float Wisps = Lowest * {shapes.FOG_WISPS_AT_MOST} * Tongue * smoothstep(Clear * Sight - {shapes.FOG_WISPS_REACH_CM}, Clear * Sight, length(Floor));
 // NO HARD LINE where a sheet meets a wall, a pillar or a body.
-Cover = max(Thick, Mist) * saturate((Behinds - Before) / 60.0);
-return Fog * (0.7 + 1.1 * Wisp);
+Cover = max(Thick, max(Mist, Wisps)) * saturate((Behinds - Before) / 60.0);
+// THE LIGHT SIDE OF A BILLOW IS MORE THAN TWICE ITS DARK SIDE, and a wisp is as light as a billow's light side.
+return Fog * lerp({shapes.FOG_DARK}, {shapes.FOG_LIGHT}, max(Billow, Tongue * Lowest * (1.0 - Wall)));
 """
 
 DECALS = {

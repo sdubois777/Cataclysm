@@ -64,11 +64,21 @@ light was a ground zone in Celestial's colours, the same rings.
 
 **The dark floor lies in fog, every creature there is a Herald, and it pays twice.**
 
-- **Fog on three sheets that go with the player** while its wisps stay where they are in the world: clear as far as the player sees there (10
-  metres), thick and deep purple beyond, with a thin mist round the feet. Nothing nearer than 6 metres is under more than that mist; the highest
-  sheet, which would lie over a creature's head, begins at 8 metres. It is drawn before every effect and every red warning, so those are seen
+- **Fog on three sheets that go with the player** while its billows stay where they are in the world: thick and deep purple beyond what the
+  player sees there (10 metres), in billows 3 to 6 metres large that roll slowly, their light side more than twice as light as their dark side.
+  Its edge is uneven, 1.5 metres in and out, and wisps reach 3 metres into the clear ground; over that ground lies a thin veil, a tenth to a
+  seventh. Nothing nearer than 3 metres is under more than the veil. The edge comes nearer and the wisps lie only on the lowest sheet, at a
+  creature's knee; the highest sheet, which would lie over a creature's head, still begins at 8 metres or further. As first built the fog was a
+  smooth curtain round a clean disc of floor, because each sheet had its own picture and the three blurred into one: the coordinating session,
+  from the film of 2026-12-30. It is drawn before every effect and every red warning, so those are seen
   through it. Beyond 10 metres the game already hides creatures; the fog now hides the floor they come out of. `Cataclysm.DarkFog 0` takes it away
   for a comparison.
+- **A row that chooses one of the floor's own creatures by an exact rank reads the rank as the dark floor raised it**
+  (`ACataclysmDungeonGameMode::RankAskedOnThisFloor`): The Plaguebearer, which takes an Elite or else a Common, and Blood Bond, which takes the
+  first Elite that notices the player, take a Herald there, and it keeps its rank. As first built the dark floor, where everybody is a Herald,
+  had no Plaguebearer and no Blood Bond; the run of 2026-12-30 showed it for The Plaguebearer. These two are the only rows that ask for an exact
+  rank; the others take the highest rank on the floor or any rank from one upward, and find a Herald as they are. A floor that is not the dark
+  floor is asked as before.
 - **Every enemy placed on the dark floor stands at Herald**: the floor's own, and those a floor rule adds while it is played, such as
   Necrotic Bloom's, a sarcophagus's guards and Void Twin's second body. It is done where every placed creature is made
   (`ACataclysmDungeonGameMode::SpawnPlacedCreature`), so no rule can forget it; as it was first built only the floor's own were raised and the
@@ -102,11 +112,19 @@ light was a ground zone in Celestial's colours, the same rings.
   first wave comes and the third as the second comes. The eye is open while the seal is and shuts in the last eighth; shut, every line is lit, pale
   and still. Only the lines give light, so it is no bright spot.
 
-**A light is a beam from above.** A wide, faint shaft 22 metres high that only adds light, a thin nearly white line in it that begins over a
-creature's head, and under it seared pale stone and light on the floor that ends where the light stops taking voidlings off. The ground that does
+**A light is a beam from above.** A wide, faint shaft 22 metres high that only adds light, warm white with a little gold, a thin nearly white
+line in it that begins over a creature's head and fades out toward its outline, and under it seared pale stone and light on the floor that ends where the light stops taking voidlings off. The ground that does
 the work is unchanged and is no longer drawn itself. Shadowy Enemies has no lights of its own since the entry under this one; a Void floor that carries it keeps these three.
 **A seal that is shut is also a light**, so the pale stone and the seal's slab lie at one place: the stone lies under the slab, over ground that
 hurts, and the closed eye is seen. As it was first built both had one order there and the stone could hide the eye.
+
+**After the film of 2026-12-30** the coordinating session had three of them changed, in their materials only: the fog as above; the chasm's
+bottom, which stood in the hole as a flat bright patch, to under half its light, 16 metres down in place of 9 and faded out toward the wall;
+and the light, whose core was a hard white bar and whose shaft read as khaki over grey stone. The seal stayed. What opens in the floor, a
+chasm's hole and a seal's slab, is drawn one step over the light's pale stone and under every red warning
+(`FCataclysmVoidFloorLooks::OpenedOrder`); two tests still asked for the order of the first build and were put right. A chasm's pull is
+shortened by the player's crowd control resistance as every steady pull is, 0.92 of it for the class the tests play, which the pull's test
+had not allowed for.
 
 **Each is one material, made by `tools/generate_void_dungeons.py`**, laid by `CataclysmVoidFloorLooks.cpp` on a decal or on a flat shape the game
 makes. Until a material's file is there a chasm and a seal are marked flat and a light is drawn as before, so none is ever unmarked. Their measures

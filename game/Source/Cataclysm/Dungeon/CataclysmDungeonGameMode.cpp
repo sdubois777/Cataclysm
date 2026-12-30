@@ -3801,6 +3801,11 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	return Enemy;
 }
 
+int32 ACataclysmDungeonGameMode::RankAskedOnThisFloor(int32 Asked) const
+{
+	return bOnTheDarkFloor ? UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor(Asked) : Asked;
+}
+
 void ACataclysmDungeonGameMode::RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell,
 												   int32 ModifierSeed)
 {
@@ -5348,7 +5353,7 @@ void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)
 		}
 		const float Cm = FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation());
 		if (!Effects::BloodBondMayBond(Enemy->RarityStep, DiedAsAFloorsBoss(Enemy), Cm,
-										 Enemy->NoticesFromCm()))
+										 Enemy->NoticesFromCm(), RankAskedOnThisFloor(Effects::BloodBondRung)))
 		{
 			continue;
 		}
@@ -10161,6 +10166,8 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 	}
 
 	// ONE RANDOM ELITE OF THIS FLOOR'S OWN CREATURES, never a floor's boss; A COMMON RAISED TO ELITE when there is none.
+	// ON THE DARK FLOOR BOTH RANKS ARE READ AS THAT FLOOR RAISED THEM (`RankAskedOnThisFloor`): one of its Heralds, which
+	// keeps its rank. Until 2026-12-30 the dark floor, where every enemy is a Herald, had no Plaguebearer.
 	TArray<ACataclysmEnemyCharacter*> Elites;
 	TArray<ACataclysmEnemyCharacter*> Commons;
 	for (ACataclysmEnemyCharacter* Enemy : CurrentWave)
@@ -10170,11 +10177,11 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 		{
 			continue;
 		}
-		if (Enemy->RarityStep == Effects::PlaguebearerRung)
+		if (Enemy->RarityStep == RankAskedOnThisFloor(Effects::PlaguebearerRung))
 		{
 			Elites.Add(Enemy);
 		}
-		else if (Enemy->RarityStep == 0)
+		else if (Enemy->RarityStep == RankAskedOnThisFloor(0))
 		{
 			Commons.Add(Enemy);
 		}

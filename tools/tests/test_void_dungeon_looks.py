@@ -92,11 +92,16 @@ def test_the_hole_that_is_seen_never_reaches_past_the_ring_that_falls():
     assert max(shares) <= 1.0 + 1.0e-9 and min(shares) >= 0.8, (min(shares), max(shares))
     # CONTROL: an edge two hundredths wider would lie past it somewhere.
     assert max(shares) + 0.02 > 1.0
-    # THE SAME EDGE at the top and for the shaft's walls, and the chips only ever take away.
-    assert SCRIPT.count("shapes.edge_words(") == 2 and "- abs(B - 0.62) * 36.0" in words("CHASM")
+    # THE SAME EDGE at the top, for the shaft's walls and for where the light below fades, and the chips only ever take away.
+    assert SCRIPT.count("shapes.edge_words(") == 3 and "- abs(B - 0.62) * 36.0" in words("CHASM")
     # DEPTH: steps down the line of sight, and light only far below.
     assert shapes.SHAFT_STEPS * shapes.SHAFT_STEP_CM >= 400.0
     assert "Glow = Violet * Hole * ((1.0 - Wall) * " in words("CHASM")
+    # NO BRIGHT FLAT PATCH AT THE BOTTOM, as the owner's build of 2026-12-30 had: at most half as bright as it was (0.10 + 0.55), deeper, and
+    # faded out toward the wall. The owner of the seals: "super bright purple spot".
+    assert shapes.MIST_LEAST + shapes.MIST_ADDS <= 0.5 * (0.10 + 0.55) and shapes.MIST_BELOW_M > 9.0 and shapes.MIST_FADES_CM >= 40.0
+    assert "(1.0 - Wall) * Soft * ({shapes.MIST_LEAST} + {shapes.MIST_ADDS} * " in words("CHASM")
+    assert "float Soft = smoothstep(0.0, {shapes.MIST_FADES_CM}, Free);" in words("CHASM")
 
 
 def test_a_chasm_pulls_within_eight_metres_as_fast_as_deaths_boss_and_every_frame():
@@ -183,6 +188,21 @@ def test_every_enemy_placed_on_the_dark_floor_is_raised_where_it_is_made():
     assert "/*bOnThePlayersSide=*/true" in body(MODE, "int32 ACataclysmDungeonGameMode::BringWarzoneAllies(")
 
 
+def test_a_row_that_chooses_by_rank_finds_a_herald_on_the_dark_floor():
+    """The run of 2026-12-30: the dark floor, where every enemy is a Herald, had no Plaguebearer, which takes an Elite or else a Common."""
+    assert "return bOnTheDarkFloor ? UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor(Asked) : Asked;" in body(
+        MODE, "int32 ACataclysmDungeonGameMode::RankAskedOnThisFloor(int32 Asked) const")
+    bearer = body(MODE, "void ACataclysmDungeonGameMode::ChooseThePlaguebearer()")
+    assert "Enemy->RarityStep == RankAskedOnThisFloor(Effects::PlaguebearerRung)" in bearer
+    assert "Enemy->RarityStep == RankAskedOnThisFloor(0)" in bearer
+    assert "Enemy->NoticesFromCm(), RankAskedOnThisFloor(Effects::BloodBondRung))" in body(
+        MODE, "void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)")
+    assert "return Rung == RungAsked && !bIsAFloorsBoss" in EFFECTS
+    # THESE TWO ARE THE ONLY ROWS THAT ASK FOR AN EXACT RANK: no other comparison of a creature's rank with `==` is in the game mode.
+    exact = [line.strip() for line in MODE.splitlines() if re.search(r"(Enemy|Creature|Bearer|Leader)->RarityStep == ", line)]
+    assert len(exact) == 2 and all("RankAskedOnThisFloor(" in line for line in exact), exact
+
+
 def test_the_looks_are_asked_for_as_the_floor_is_built():
     """Until 2026-12-30 nothing asked for them ahead, so each came a moment late the first time it was seen."""
     assert "FCataclysmReadyAssets::LoadAhead(FCataclysmVoidFloorLooks::Files(), /*bWait=*/false);" in body(
@@ -216,14 +236,29 @@ def test_the_dark_floor_lies_in_fog_that_leaves_what_is_near_and_the_warnings_se
     assert 0.5 <= clear < shapes.FOG_HIGHEST_FROM < 1.0 <= shapes.FOG_HIGHEST_WHOLE
     # THICK: beyond what is seen the three together leave less than a fiftieth of what is behind them.
     assert math.prod(1.0 - cover for cover in shapes.FOG_COVERS) < 0.02
-    # AND NEAR THE PLAYER ONLY A THIN MIST, on the lowest sheet.
-    assert shapes.FOG_MIST_AT_MOST <= 0.15 and "float Mist = step(Sheet, 0.25) * {shapes.FOG_MIST_AT_MOST}" in words("FOG")
+    # AND NEAR THE PLAYER ONLY A THIN VEIL, on the lowest sheet: between a tenth and a seventh.
+    assert 0.10 <= shapes.FOG_VEIL_AT_LEAST < shapes.FOG_MIST_AT_MOST <= 1 / 7
+    assert "float Mist = step(Sheet, 0.25) * lerp({shapes.FOG_VEIL_AT_LEAST}, {shapes.FOG_MIST_AT_MOST}, Billow);" in words("FOG")
+    # IT IS FOG THAT IS SEEN, which the owner's build of 2026-12-30 did not have: billows 3 to 6 metres large, their light side more than twice
+    # their dark side, the same on all three sheets but for a step aside.
+    assert all(300.0 <= size <= 600.0 for size in shapes.FOG_BILLOWS_CM) and shapes.FOG_LIGHT >= 2.0 * shapes.FOG_DARK
+    assert "Lies / {shapes.NOISE_CLOUDS_ACROSS * shapes.FOG_BILLOWS_CM[0]}" in words("FOG") and "Sheet * 0.37" not in words("FOG")
+    assert "return Fog * lerp({shapes.FOG_DARK}, {shapes.FOG_LIGHT}, max(Billow, " in words("FOG")
+    assert f"lambda: clouds(11, {shapes.NOISE_CLOUDS_ACROSS}, {shapes.NOISE_CLOUDS_ACROSS}, 5)" in read("tools/generate_effect_textures.py")
+    # AN UNEVEN EDGE, 1.5 METRES IN AND OUT, AND NEARER ONLY ON THE LOWEST SHEET: the two above never begin nearer than they did, so
+    # nobody is hidden nearer than before.
+    assert shapes.FOG_EDGE_CM == 150.0 and "float Away = length(Floor) + min(Ragged, 0.0) + max(Ragged, 0.0) * Lowest;" in words("FOG")
+    # WISPS REACH 2 TO 3 METRES INTO THE CLEAR GROUND, at a creature's knee, and hide less than the fog itself.
+    assert 200.0 <= shapes.FOG_WISPS_REACH_CM <= 300.0 and shapes.FOG_WISPS_AT_MOST < shapes.FOG_COVERS[0]
+    assert "float Wisps = Lowest * {shapes.FOG_WISPS_AT_MOST} * Tongue * smoothstep(Clear * Sight - {shapes.FOG_WISPS_REACH_CM}, Clear * Sight, " in words("FOG")
     # THE HIGHEST SHEET IS OVER A CREATURE'S HEAD, the lowest at its knee.
     highest = number(LOOKS_H, "LowestSheetCm") + number(LOOKS_H, "BetweenSheetsCm") * (shapes.FOG_SHEETS - 1)
     assert number(LOOKS_H, "LowestSheetCm") <= 80.0 and 200.0 <= highest <= 300.0
     # DEEP PURPLE, darker than the floor: most blue, then red, least green.
     red, green, blue = shapes.FOG_COLOUR
-    assert green < red < blue < 0.1 and 1.8 * blue < 0.15
+    assert green < red < blue < 0.1 and shapes.FOG_LIGHT * blue < 0.15
+    # AND NO BLACK: its darkest is still a purple that is seen.
+    assert shapes.FOG_DARK * blue > 0.03
     # BEFORE EVERY EFFECT AND EVERY RED WARNING, which are so drawn over it.
     assert "Sheets->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings - 3);" in LOOKS
     assert "ACataclysmDarkFog::Keep(DarkFog, Player, PlayerSightRadius);" in MODE
@@ -238,6 +273,11 @@ def test_a_light_is_a_beam_that_only_adds_light_and_begins_over_a_creatures_head
     assert '"blend_mode": unreal.BlendMode.BLEND_ADDITIVE' in beam and "MSM_UNLIT" in beam
     assert shapes.BEAM_CORE_BEGINS * number(LOOKS_H, "CoreHeightCm") >= 150.0
     assert shapes.BEAM_SHAFT_AT_MOST <= 0.3
+    # THE CORE FADES OUT TOWARD ITS OUTLINE and is as bright in its middle as it was; the shaft is warm white with a little gold and no
+    # brighter than the light's own colour. In the owner's build of 2026-12-30 the core was a hard white bar and the shaft khaki.
+    assert "float Within = Through * Through * Through;" in words("BEAM") and " * 1.5 * Within * smoothstep(" in words("BEAM")
+    assert "float3 Warm = lerp(Fire, float3(1.0, 0.95, 0.84) * max(Fire.r, max(Fire.g, Fire.b)), 0.75);" in words("BEAM")
+    assert "float3 Shaft = Warm * (" in words("BEAM")
     assert number(LOOKS_H, "ShaftHeightCm") >= 2000.0, "seen from afar"
     assert number(LOOKS_H, "ShaftTopRadiusCm") < number(EFFECTS_H, "VoidParasiteLightRadiusCm") * number(LOOKS_H, "ShaftFootShare")
     # THE VOIDLINGS' LIGHTS, which are the only lights a floor has.
@@ -276,7 +316,8 @@ def test_the_documents_say_it():
                  "growing evenly to 6 metres a second at the hole's edge", "One chasm for every 60 walkable cells, no two nearer than 20 metres",
                  "A steady pull moves the body and does not turn it", "those a floor rule adds while it is played",
                  "so it sends 10 to 30 creatures more, once", "the stone lies under the slab",
-                 "An obstacle raised later and a solid thing are asked the same"):
+                 "An obstacle raised later and a solid thing are asked the same",
+                 "reads the rank as the dark floor raised it", "billows 3 to 6 metres large"):
         assert said in " ".join(entry.split()), said
     looks = read("docs/Enemy_Looks.md")
     for row in ("| **Those in the Dark, chasm** |", "| **Those in the Dark, the floor you fall to** |", "| **The Hollow's seals** (the Void's Quest dungeon) |"):
