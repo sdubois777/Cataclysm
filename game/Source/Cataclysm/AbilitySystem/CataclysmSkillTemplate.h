@@ -20,6 +20,7 @@ class UCataclysmAbilitySystemComponent;
 struct FCataclysmWeaponSkill;
 // The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
 struct FCataclysmHitDelivery;
+struct FCataclysmAilmentKind;
 
 class ACataclysmGroundZone;
 struct FCataclysmOneCastsSweeps;
@@ -2851,18 +2852,30 @@ private:
 public:
 
 	/**
-	 * Apply the ailment this skill's `Ailment=` names to one target, at magnitude one, through
-	 * `UCataclysmAilments::Apply`. Issue #2580, [N1]. Nothing for a skill naming none. A rider on HitTargets beside
-	 * the burn, the knockback and the stun, asked only for a blow that landed.
+	 * Apply the ailment this skill's `Ailment=` names to one target, at the row's chance and strength with the character's
+	 * own chance added, through `UCataclysmAilments::LayStated`. Issue #2580, [N1]. Nothing for a skill naming none. A
+	 * rider on HitTargets beside the burn, the knockback and the stun, asked only for a blow that landed.
 	 *
 	 * A NON-CRITICAL BLOW OF A HOLDER OF "Non-critical hits cannot inflict ailments" APPLIES NOTHING, and its chance is
 	 * drawn twice for a holder of "Chance rolls on your hits are made twice and the worse result kept": every caller is
 	 * a blow of `Self`'s. The new-code drawbacks' slice 5, 2026-12-18 (D2-4, D2-5).
 	 *
 	 * @param bCritical  whether the blow was a critical strike
+	 * @param InTheBlowOf  for a buff that lays its ailment with every blow, the skill that struck, whose tags the
+	 *                   character's own chance is asked with; null for a skill's own blow
 	 * @return whether the ailment was applied
 	 */
-	bool ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth = -1.0f, bool bCritical = false) const;
+	bool ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth = -1.0f, bool bCritical = false,
+							  const UCataclysmSkillTemplate* InTheBlowOf = nullptr) const;
+
+	/**
+	 * Which ailments are laid with a blow of `By`'s outside its own roll, for `FCataclysmHitDelivery::AilmentsItsSkillLays`:
+	 * burn where the skill burns, the ailment its row states, and those of `By`'s running buffs that lay one with every blow.
+	 */
+	static int32 AilmentsABlowLays(const AActor* By, bool bBurns, const FString& Stated);
+
+	/** The chance `By`'s running buffs that lay this ailment with every blow state for it, summed; nought with none. */
+	static float EveryBlowChanceOf(const AActor* By, const FCataclysmAilmentKind& Kind);
 
 	/**
 	 * The War weapon skills' marks on a landed blow (slice WS1, issue #2972): the armour removed (W3), the damage taken

@@ -3191,8 +3191,8 @@ public:
 	 * is. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
 	 *
 	 * A PLAYER CANNOT LEAD ONE ANYWHERE, so a floor rule that makes a creature unkillable where it stands makes one of
-	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The two rules that could,
-	 * Shadowy Enemies and Necrotic Ground, ask this.
+	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The rule that could,
+	 * Necrotic Ground, asks this.
 	 */
 	static bool CreatureCannotMove(const AActor* Creature);
 
@@ -3714,7 +3714,7 @@ public:
 	 * 2026-10-08, each a labelled judgement by the coordinating session under the owner's delegation.
 	 *
 	 * `FloorGetsSections` IS THE ONE CONDITION: the floor carries Lightforged Walls or Fragmented Reality, its plan
-	 * is Halls, it is not a Horde arena, and it does not carry Shadowy Enemies. On every other floor Lightforged
+	 * is Halls and it is not a Horde arena. On every other floor Lightforged
 	 * Walls is the sealed stairs only and Fragmented Reality does nothing. BARRIERS STAND ONLY ON A FLOOR CARRYING
 	 * LIGHTFORGED WALLS: with Fragmented Reality alone the sections are planned and nothing is closed.
 	 * `FloorSectionsNow` is what the search found for this floor, with no boundaries when it found none or was not
@@ -4160,13 +4160,11 @@ public:
 	void EndTheVoidlings(const TCHAR* Why);
 
 	/**
-	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off in or one of
-	 * Shadowy Enemies'. EITHER KIND DOES BOTH JOBS, taking voidlings off the player and lighting a shrouded creature, so
-	 * a player learns one thing about light. The coordinating session, 2026-12-21.
+	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off the player in.
 	 */
 	bool StandsInALight(const FVector& At) const;
 
-	/** The centres of every light zone of this floor, of either kind: what the arrow at the screen's edge chooses from. */
+	/** The centres of every light zone of this floor: what the arrow at the screen's edge chooses from. */
 	TArray<FVector> LightsOfThisFloor() const;
 
 	/** Wasting Sickness, for tests: how many stacks the player carries. */
@@ -4392,15 +4390,6 @@ public:
 
 	/** The first of them, which is Void Parasite's only one, or null. For tests. */
 	class ACataclysmGroundZone* VoidParasiteLightNow() const;
-
-	/**
-	 * Shadowy Enemies, for tests: the centres of this floor's light zones, the exit's last when a boss stands there;
-	 * empty on a floor without the row. Issues #1820 and #41.
-	 */
-	TArray<FVector> ShadowyEnemiesLightsNow() const;
-
-	/** Shadowy Enemies, for tests: how many of this floor's light zones are drawn now. */
-	int32 ShadowyEnemiesLightZonesDrawn() const;
 
 	/** Necrotic Bloom, for the panel and tests: the flowers still standing. */
 	TArray<ACataclysmEnemyCharacter*> NecroticBloomFlowersNow() const;
@@ -5265,31 +5254,14 @@ private:
 	 */
 	TSet<TWeakObjectPtr<ACataclysmEnemyCharacter>> InvisibleStalkers;
 
-	/**
-	 * Shadowy Enemies: this floor's light zones' cells, the exit's last when a boss stands there; the zones drawn on
-	 * them; the creatures shrouded now, so only those are released; and the seconds each fire-hit creature stays
-	 * exposed. Issues #1820 and #41.
-	 */
-	TArray<FIntPoint> ShadowLightCells;
-	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> ShadowLights;
-	TSet<TWeakObjectPtr<ACataclysmEnemyCharacter>> ShroudedCreatures;
-	TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, float> ShadowFireSecondsLeft;
+	/** Whether the last beat gave the enemies Shadowy Enemies' evasion, so a floor without the row takes it off once. */
+	bool bShadowyEnemiesHeld = false;
 
 	/**
-	 * Shadowy Enemies, on the beat: the light zones kept drawn, and every floor creature shrouded or exposed as the
-	 * lights (`StandsInALight`), The Blackest Shadow's light and its fire seconds say; on a floor without the row, every
-	 * shroud taken off.
+	 * Shadowy Enemies, on the beat: every enemy evades at least the row's share of hits
+	 * (`ACataclysmEnemyCharacter::SetLeastEvasionPercent`), and on a floor without the row none does for it.
 	 */
-	void StepShadowyEnemies(class ACataclysmPlayerCharacter* Player);
-
-	/** Shadowy Enemies, on every blow: a fire hit on a floor creature exposes it at once, for the row's seconds. */
-	void NoteHitForShadowyEnemies(const struct FCataclysmHitNotice& Notice);
-
-	/** Shadowy Enemies: this arena's light cells chosen, where a new arena is populated. Drawn on the next beat. */
-	void PlaceTheShadowLights();
-
-	/** Shadowy Enemies: the light zones destroyed and forgotten, and the fire seconds; the floor has ended. */
-	void ForgetTheShadowLights();
+	void StepShadowyEnemies();
 
 	/** Blood Bond, on every death: the player's death kills the elite bonded on this floor. */
 	void NoteDeathForBloodBond(const struct FCataclysmDeathNotice& Notice);

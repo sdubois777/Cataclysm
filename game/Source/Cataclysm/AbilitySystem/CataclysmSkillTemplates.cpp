@@ -1208,6 +1208,8 @@ void UCataclysmStrikeSkill::LeaveAWoundIn(AActor* Wounded, float PercentThisBlow
 	Wound->Delivery.CastBy = FreeRepeatCastBy;
 	Wound->Delivery.SkillRowWithNoSkill = UCataclysmSkillLevels::RowThatLevels(this);
 	Wound->bBurns = Params.bBurns;
+	// THE BURST SETS ALIGHT AND LAYS NOTHING ELSE of what the stab lays, so its blow rolls the rest.
+	Wound->Delivery.AilmentsItsSkillLays = AilmentsABlowLays(/*By=*/nullptr, Params.bBurns, /*Stated=*/FString());
 	Wound->DamageType = UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag());
 	Wound->LooksAs = LooksAs();
 	Wound->DrawnAsType = TypeItsEffectsAreDrawnAs();
@@ -1253,11 +1255,19 @@ void UCataclysmStrikeSkill::TearTheNecrosisOutOf(AActor* Struck, bool bCritical)
 
 	// LAID FIRST AND TORN OUT AFTER, so a Necrosis nobody else can be given is not lost: the nearest that takes it, and with
 	// none the first enemy keeps its own. Nearest first, as the search returns them.
-	const float Magnitude = MovedNecrosisTimes * FMath::Max(0.0f, Params.AilmentMagnitude);
+	// TWICE WHAT THIS SKILL LAYS, the character's own chance in it, on an enemy the blow did not strike.
+	FCataclysmStatedAilment Stated;
+	Stated.ChancePercent = Params.AilmentChancePercent;
+	Stated.Magnitude = Params.AilmentMagnitude;
+	Stated.SkillTags = &SkillTags;
+	Stated.SkillHealthCostPercent = LastHealthCostPercentOfMaximum;
+	Stated.bOfABlow = false;
+	Stated.Times = MovedNecrosisTimes;
+	Stated.Skill = this;
 	for (AActor* Other :
 		 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, CarriedNecrosisAt, MovesNecrosisWithinCm()))
 	{
-		if (Other != Struck && !AtNoHealth(Other) && UCataclysmAilments::Apply(Self, Other, *Necrosis, Magnitude, this))
+		if (Other != Struck && !AtNoHealth(Other) && UCataclysmAilments::LayStated(Self, Other, *Necrosis, Stated))
 		{
 			if (IsValid(Struck) && !UCataclysmSkillEffects::IsDead(Struck))
 			{
@@ -2245,12 +2255,17 @@ void UCataclysmStrikeSkill::WatchForScreams(const TArray<AActor*>& Landed) const
 
 namespace
 {
-	/** Lay the Void Splinter `Skill` lays, at its ordinary figures. */
-	void SplinterBySkill(AActor& By, AActor& Each, const UGameplayAbility* Skill, const FGameplayTagContainer& Tags)
+	/** Lay the Void Splinter `Skill`'s sentence lays (`UCataclysmAilments::LayStated`), with a blow of its or without one. */
+	void SplinterBySkill(AActor& By, AActor& Each, const UGameplayAbility* Skill, const FGameplayTagContainer& Tags, bool bOfABlow)
 	{
 		if (const FCataclysmAilmentKind* Splinter = UCataclysmAilments::KindNamedInASkillRow(TEXT("VoidSplinter")))
 		{
-			UCataclysmAilments::Apply(&By, &Each, *Splinter, /*Magnitude=*/1.0f, Skill, NAME_None, /*Seconds=*/0.0f, &Tags);
+			FCataclysmStatedAilment Stated;
+			Stated.SkillTags = &Tags;
+			Stated.bOfABlow = bOfABlow;
+			Stated.Skill = Skill;
+			Stated.SkillTagsWithNoSkill = &Tags;
+			UCataclysmAilments::LayStated(&By, &Each, *Splinter, Stated);
 		}
 	}
 
@@ -9809,7 +9824,8 @@ void UCataclysmProjectileSkill::LeaveTheArmsSeizing(const TArray<AActor*>& Struc
 	}
 
 	// ALL THAT THE SKILL DOES TO ONE, with the figures of this use: it is long over by then.
-	const FCataclysmHitDelivery Delivery = LaterBlowOfThisUse(!Struck.IsEmpty());
+	FCataclysmHitDelivery Delivery = LaterBlowOfThisUse(!Struck.IsEmpty());
+	Delivery.AilmentsItsSkillLays = AilmentsABlowLays(/*By=*/nullptr, /*bBurns=*/false, Params.Ailment); // Laid below, by hand.
 	// TO ITS USER, WHERE A ROW SAYS SO, WHEREVER THEY STAND BY THEN; a cast from elsewhere to the place it came from, as the
 	// skill's own drag goes (ruled by the coordinating session 2026-12-23).
 	const TOptional<FVector> CameFrom = StartsElsewhere() ? TOptional<FVector>(CastOrigin()) : TOptional<FVector>();
@@ -9834,7 +9850,7 @@ void UCataclysmProjectileSkill::LeaveTheArmsSeizing(const TArray<AActor*>& Struc
 		FCataclysmSkillVisuals::BeginWound(By, Each, Row, Type, Point, MakeArrayView(&Pin, 1), ECataclysmVisualMoment::Pinned);
 		if (bSplinters)
 		{
-			SplinterBySkill(By, Each, Skill.Get(), Tags);
+			SplinterBySkill(By, Each, Skill.Get(), Tags, /*bOfABlow=*/true);
 		}
 	};
 	FStandingArea::Stand(Arms, *Mine, *World);
@@ -11593,6 +11609,13 @@ void UCataclysmSelfBuffSkill::NoteBlowLandedInUse(AActor* Target, const FVector&
 	NoteBlowLanded(Target, Where, bFromBehind, bCritical);
 }
 
+const FCataclysmAilmentKind* UCataclysmSelfBuffSkill::AilmentOfEveryBlow() const
+{
+	return Params.bEveryBlow && !Params.Ailment.IsEmpty() && !SetOnEnemyThisCast.IsValid()
+		? UCataclysmAilments::KindNamedInASkillRow(Params.Ailment)
+		: nullptr;
+}
+
 const TCHAR* UCataclysmSelfBuffSkill::StoreSpendStrikesNearestOtherMetresStat =
 	TEXT("store_spend_strikes_nearest_other_metres");
 
@@ -11932,7 +11955,15 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		AActor* Holder = Avatar();
 		if (Holder && Holder != Target && !UCataclysmSkillEffects::IsDead(Target) && !AtNoHealth(Target))
 		{
-			if (ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical) && DrawsItsOwnEffects())
+			// NOT WITH A BLOW WHOSE OWN SKILL LAYS THE SAME AILMENT: that one took this buff's chance into its sum, so the
+			// blow lays one and not two (`EveryBlowChanceOf`).
+			const UCataclysmSkillTemplate* const Striking = Cast<const UCataclysmSkillTemplate>(SpendingSkillNow);
+			const FCataclysmAilmentKind* const Lays = AilmentOfEveryBlow();
+			const bool bLaidByTheBlow = Lays && Striking && !Striking->Params.Ailment.IsEmpty()
+				&& UCataclysmAilments::KindNamedInASkillRow(Striking->Params.Ailment) == Lays;
+			if (!bLaidByTheBlow
+				&& ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical, Striking ? Striking : this)
+				&& DrawsItsOwnEffects())
 			{
 				DrawItsWoundOn(*Target, Holder->GetActorLocation(), /*bFromADevice=*/false);
 			}
@@ -14141,8 +14172,8 @@ bool UCataclysmMovementSkill::BeginTheLeap(const FVector& From, const FVector& T
 		PassThroughEnemies(true);
 	}
 	FHitResult Met;
-	// A LEAP CROSSES THE EDGE OF A TOWN'S GROUND; a charge stops at it.
-	bLeapMetAWall = bCharges ? UCataclysmMovement::MoveWithoutSticking(Self, To - From, &Met)
+	// A LEAP CROSSES THE EDGE OF A TOWN'S GROUND; a charge stops at it, and one sent at an enemy runs past the others.
+	bLeapMetAWall = bCharges ? RunPastTheOthersTo(bThrough ? nullptr : ChargesAt.Get(), From, To, &Met)
 							 : UCataclysmMovement::LeapWithoutSticking(Self, To - From);
 	if (bThrough)
 	{
@@ -15648,24 +15679,60 @@ AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
 		return nullptr;
 	}
 
+	// THE ONE NEAREST THE AIM, however far from it: the owner, 2026-12-27, "I need emberhaul to go to the enemy nearest to
+	// my cursor... not just wherever it feels like". Measured to its body, as `EnemiesNearestTheAim` measures. Two as near
+	// as each other: the one nearer the user, whom the search finds first. ONE BEHIND A WALL IS PASSED OVER, as a flicker
+	// and Shadow Step pass it over; `RequirementsAreMet` asks the same before the cast is paid for (2026-12-22).
 	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	const FVector Aim = AimPoint();
+	AActor* Nearest = nullptr;
+	double NearestCm = 0.0;
 	for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Start, RequirementReachCm()))
 	{
-		if (bToBurning && Burn.IsValid()
-			&& !UCataclysmSkillEffects::HasTag(Candidate, Burn))
+		const double FromAimCm =
+			FVector::Dist2D(Aim, Candidate->GetActorLocation()) - UCataclysmTargeting::BodyRadiusOf(Candidate);
+		if ((Nearest && FromAimCm >= NearestCm)
+			|| (bToBurning && Burn.IsValid() && !UCataclysmSkillEffects::HasTag(Candidate, Burn))
+			|| !UCataclysmMovement::CanSee(Self, Candidate))
 		{
 			continue;
 		}
-		// THE GAME CHOOSES THIS ENEMY AND NOT THE PLAYER, SO ONE BEHIND A WALL IS PASSED OVER, as a flicker and Shadow
-		// Step pass it over. `RequirementsAreMet` asks the same before the cast is paid for. 2026-12-22.
-		if (!UCataclysmMovement::CanSee(Self, Candidate))
-		{
-			continue;
-		}
-		return Candidate;
+		Nearest = Candidate;
+		NearestCm = FromAimCm;
 	}
-	return nullptr;
+	return Nearest;
+}
+
+bool UCataclysmMovementSkill::RunPastTheOthersTo(const AActor* SentAt, const FVector& Start, const FVector& End,
+												 FHitResult* OutHit)
+{
+	AActor* const Self = Avatar();
+	UPrimitiveComponent* const Body = Self ? Cast<UPrimitiveComponent>(Self->GetRootComponent()) : nullptr;
+	TArray<AActor*> Passed;
+	if (Body && SentAt)
+	{
+		// AS WIDE AS THE RUNNER, and as wide again for a large body whose middle lies farther off the line.
+		const float WideCm = UCataclysmTargeting::BodyRadiusOf(Self) + 200.0f;
+		for (AActor* const One : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Self, Start, End, WideCm))
+		{
+			if (One != SentAt && !Body->GetMoveIgnoreActors().Contains(One))
+			{
+				Body->IgnoreActorWhenMoving(One, true);
+				Passed.Add(One);
+			}
+		}
+	}
+	const bool bWall = UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation(), OutHit);
+	for (AActor* const One : Passed)
+	{
+		Body->IgnoreActorWhenMoving(One, false);
+	}
+	if (!Passed.IsEmpty())
+	{
+		StepOutOfEnemies(Start);
+	}
+	return bWall;
 }
 
 AActor* UCataclysmMovementSkill::EnemyItRunsOnWith(const FVector& Start) const
@@ -16413,6 +16480,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 		: bRunsOnWithWhomItCharges			? ChargesAt.Get()
 											: nullptr;
 
+	// AND THE ENEMY A CHARGE IS SENT AT, whom it strikes before anyone it runs past (2026-12-30). One that took its time
+	// chose at the press.
+	AActor* const SentAt = Params.MovementMode != ECataclysmMovementMode::Charge || RunsOnWith ? nullptr
+		: bLandsALeap ? ChargesAt.Get()
+					  : RequiredEnemyFrom(Start);
+
 	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
 	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
 	TArray<AActor*> Targets;
@@ -16440,11 +16513,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 		{
 			// "Barrelling through any enemies in your path": everything on the line.
 			Targets = UCataclysmTargeting::FindEnemiesInLine(
-				GetWorld(), Self, Start, End, ScaledRadiusCm(), RunsOnWith ? 0 : Params.MaxTargets);
+				GetWorld(), Self, Start, End, ScaledRadiusCm(), RunsOnWith || SentAt ? 0 : Params.MaxTargets);
 			// WHOM IT IS SENT AT OR CARRIES FIRST OF ALL, although that enemy walked on while the user ran. See `ChargesAt`. OF A RUN
 			// THAT GOES ON PAST IT the distance counts from the way and not from the end, and those beyond are passed and not struck.
-			AActor* First = RunsOnWith ? RunsOnWith : bLandsALeap ? ChargesAt.Get() : nullptr;
-			if (First && !(RunsOnWith && Targets.Contains(First)))
+			AActor* First = RunsOnWith ? RunsOnWith : SentAt;
+			if (First && !((RunsOnWith || !bLandsALeap) && Targets.Contains(First)))
 			{
 				const FVector There = First->GetActorLocation();
 				const FVector Here = Self->GetActorLocation();
@@ -16653,7 +16726,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 		// A LEAP, A BLINK AND A RETURN CROSS THE EDGE OF A TOWN'S GROUND; a charge stops at it.
 		bStoppedByAWall = bCrossesTheEdge
 			? UCataclysmMovement::LeapWithoutSticking(Self, End - Self->GetActorLocation())
-			: UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
+			: RunPastTheOthersTo(bThroughEnemies ? nullptr : SentAt, Start, End);
 		ArrivedAt = Self->GetActorLocation();
 		if (bThroughEnemies)
 		{
@@ -19299,7 +19372,7 @@ void UCataclysmMovementSkill::LeaveATear(const FVector& Left, const FVector& Rea
 				  Tags = SkillTags](AActor& By, AActor& Each)
 	{
 		UCataclysmSilence::ApplySilence(&By, &Each, Silent);
-		SplinterBySkill(By, Each, Skill.Get(), Tags);
+		SplinterBySkill(By, Each, Skill.Get(), Tags, /*bOfABlow=*/false);
 	};
 	// WHO STANDS IN IT NOW IS TAKEN AT ONCE.
 	Tear->Ask();

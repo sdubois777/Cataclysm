@@ -2220,7 +2220,7 @@ Bleed, poison, disease, void splinter and the other effects a player can inflict
 
   
 
-**A skill may also apply an effect outright, with no chance roll.** When a skill's own description says it applies one, it always does. That is the second route into the same effect, and it is how every War skill applies bleed and every Demonic skill applies burn.
+**A skill whose own description says it applies one has 100% chance for it, and the character's own chance is added.** It always applies it, and what gear, gems and passives give makes it stronger: 100% and 45% from gear apply it at 1.45 times its strength. A skill that states a chance below 100% adds the same way: 30% and 45% are 75%. A skill that states a strength of its own adds too: twice its strength and 45% are 2.45 times. One blow applies the ailment once, and the character's chance of that ailment is not rolled a second time. The project owner, 2026-12-03: "This way the players own bleed chance counts towards it as well and it scales appropriately with the magnitude and such"; built 2026-12-30. It is how every War skill applies bleed and every Demonic skill applies burn, for a skill cast by hand, by a trap or by a gadget, and for the ground a skill leaves. The skill's pop-up says the chance and the strength. A minion's or a thrall's ailments keep to their own chances, and an effect whose size the skill states, such as a slow of 30%, keeps that size.
 
   
 
@@ -8025,7 +8025,7 @@ Within 1.5 metres of the player it leaves the floor and clings to them. Each one
 
 #### **Light takes them off**
 
-Standing in a light takes every one of them off at once, and the light stays where it is. No voidling clings to a player who stands in one: it attacks instead, until the player steps out. A Void dungeon's floor has three, each a circle 3 metres in radius, at least 20 metres from the entrance and from one another, and one more at the stairs where a boss stands. Two dungeon modifiers bring lights of their own, and a floor with either has those instead: Void Parasite a single one, and Shadowy Enemies its own. Every light does both things: it takes voidlings off the player, and it lets a shrouded creature be harmed. A Cataclysm's arena has none. While any voidling clings, the panel of the floor's modifiers says how many and what they take, and while the nearest light is off the screen an arrow at the screen's edge points to it. They let go when the floor ends.
+Standing in a light takes every one of them off at once, and the light stays where it is. No voidling clings to a player who stands in one: it attacks instead, until the player steps out. A Void dungeon's floor has three, each a circle 3 metres in radius, at least 20 metres from the entrance and from one another, and one more at the stairs where a boss stands. The dungeon modifier Void Parasite brings a light of its own, and a floor with it has that single one instead. A Cataclysm's arena has none. While any voidling clings, the panel of the floor's modifiers says how many and what they take, and while the nearest light is off the screen an arrow at the screen's edge points to it. They let go when the floor ends.
 
   
 

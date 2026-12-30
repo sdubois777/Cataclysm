@@ -44072,8 +44072,8 @@ bool FCataclysmDarknessLiftsTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Void_Shadowy_Enemies. Issues #1820 and #41. Every floor creature takes no damage until light reaches it: a light
-// zone, The Blackest Shadow's light, or four seconds after a fire hit. Ruled on 2026-09-26.
+// Void_Shadowy_Enemies: every enemy has at least 25% evasion. Ruled by the owner on 2026-12-28; until then no damage
+// reached a creature that no light reached.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmDungeonModifierEffectsTest
@@ -44092,36 +44092,31 @@ namespace CataclysmDungeonModifierEffectsTest
 		return Imp;
 	}
 
-	/** A blow from the player carrying `Element.Demonic`, this project's fire, as Carrion Feast's tests deal one. */
-	void AFireHit(const FPossessedPlayer& Player, ACataclysmEnemyCharacter* Target, float Damage)
+	/** A creature of `Class` this far along X from the player, on nobody's list, as one a boss calls is. */
+	ACataclysmEnemyCharacter* ACreatureAway(UWorld* World, UClass* Class, const FPossessedPlayer& Player, float Cm)
 	{
-		FCataclysmHitDelivery Delivery;
-		Delivery.SkillElement = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Demonic")));
-		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Target, Damage, Delivery);
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World->SpawnActor<ACataclysmEnemyCharacter>(
+			Class, Player.Character->GetActorLocation() + FVector(Cm, 0.0, 0.0), FRotator::ZeroRotator, Spawn);
+	}
+
+	float EvasionOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		const UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+		return Its ? Its->GetNumericAttribute(UCataclysmCombatAttributeSet::GetEvasionAttribute()) : -1.0f;
 	}
 }
 
-// THE FIGURES: THREE ZONES OF 4 M, AND FOUR SECONDS AFTER A FIRE HIT.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyFiguresTest,
-	"Cataclysm.DungeonModifierEffects.ShadowyEnemiesFiguresZonesRadiusAndFireSeconds",
+// EVERY ENEMY HAS AT LEAST 25% EVASION, AND A QUICK ONE KEEPS ITS OWN AND NO MORE: the Brute's 0 and the Wraith's 13 are
+// 25, and the Imp's 25 stays 25. On the floor's list or on nobody's, after its rung is set again, a boss too. NOT a floor
+// source, which is an object. CONTROL: each one's own figure before the first beat. AND THE NEXT FLOOR WITHOUT THE ROW
+// gives nobody anything.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyEvasionTest,
+	"Cataclysm.DungeonModifierEffects.UnderShadowyEnemiesEveryEnemyHasAtLeastTwentyFiveEvasion",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmShadowyFiguresTest::RunTest(const FString& Parameters)
-{
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	TestEqual(TEXT("three light zones a floor"), Effects::ShadowyEnemiesLightZonesPerFloor, 3);
-	TestEqual(TEXT("each 4 m across its radius"), Effects::ShadowyEnemiesLightRadiusCm, 400.0f, 0.001f);
-	TestEqual(TEXT("four seconds after a fire hit"), Effects::ShadowyEnemiesFireExposureSeconds, 4.0f, 0.001f);
-	return true;
-}
-
-// A SHROUDED CREATURE TAKES NOTHING; IN A LIGHT ZONE IT IS HURT; OUT OF IT AGAIN IT KEEPS THE HURT AND TAKES NOTHING.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyLightTest,
-	"Cataclysm.DungeonModifierEffects.AShroudedCreatureTakesNoDamageUntilALightReachesIt",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmShadowyLightTest::RunTest(const FString& Parameters)
+bool FCataclysmShadowyEvasionTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
 
@@ -44132,78 +44127,7 @@ bool FCataclysmShadowyLightTest::RunTest(const FString& Parameters)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player, {ShadowyRow});
-	if (!Mode)
-	{
-		return false;
-	}
-	const TArray<FVector> Lights = Mode->ShadowyEnemiesLightsNow();
-	if (!TestTrue(TEXT("the floor has light zones"), Lights.Num() > 0)
-		|| !TestEqual(TEXT("and every one is drawn"), Mode->ShadowyEnemiesLightZonesDrawn(), Lights.Num()))
-	{
-		return false;
-	}
-
-	ACataclysmEnemyCharacter* Imp = AFloorImpAway(Mode, World, Player, 300.0f);
-	// AND A CONTROL THE RULE LEAVES ALONE: not one of the floor's creatures, so never shrouded. Each blow is dealt to both
-	// and the Imp's loss is compared with the control's, so what the blow itself is worth -- the player's slashing
-	// weapon adds its tenth to a hit on health -- is measured rather than assumed.
-	ACataclysmEnemyCharacter* Control = AnImpAway(World, Player, -300.0f);
-	if (!TestNotNull(TEXT("an Imp 3 m away"), Imp) || !TestNotNull(TEXT("and a control Imp"), Control))
-	{
-		return false;
-	}
-	const auto Blow = [&Player](ACataclysmEnemyCharacter* Target)
-	{
-		const float Before = HealthOf(Target);
-		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Target, 10.0f);
-		return Before - HealthOf(Target);
-	};
-	Beat(Mode, 1);
-	TestTrue(TEXT("away from every light it is shrouded"), Imp->bShrouded);
-	TestEqual(TEXT("and says so under its bar"), UCataclysmCombatOverlay::ShroudedTextFor(Imp), FString(TEXT("Shrouded")));
-	TestFalse(TEXT("the control is not shrouded"), Control->bShrouded);
-	const float Worth = Blow(Control);
-	if (!TestTrue(TEXT("a blow takes something off the control"), Worth > 0.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("a blow takes nothing off it"), Blow(Imp), 0.0f, 0.01f);
-
-	// INTO THE FIRST LIGHT: HURT AS ANY CREATURE IS.
-	Imp->SetActorLocation(FVector(Lights[0].X, Lights[0].Y, Imp->GetActorLocation().Z));
-	Beat(Mode, 1);
-	TestFalse(TEXT("in the light it is not shrouded"), Imp->bShrouded);
-	TestTrue(TEXT("and nothing is said under its bar"), UCataclysmCombatOverlay::ShroudedTextFor(Imp).IsEmpty());
-	TestEqual(TEXT("a blow takes off it what it takes off the control"), Blow(Imp), Worth, 0.01f);
-
-	// OUT OF IT AGAIN: SHROUDED, KEEPING THE HURT.
-	const FVector At = Player.Character->GetActorLocation();
-	Imp->SetActorLocation(FVector(At.X + 300.0f, At.Y, Imp->GetActorLocation().Z));
-	Beat(Mode, 1);
-	TestTrue(TEXT("out of the light it is shrouded again"), Imp->bShrouded);
-	TestEqual(TEXT("and keeps what it took"), HealthOf(Imp), 100.0f - Worth, 0.01f);
-	TestEqual(TEXT("and a blow takes nothing more"), Blow(Imp), 0.0f, 0.01f);
-	return true;
-}
-
-// A FIRE HIT DEALS NOTHING AND EXPOSES THE CREATURE AT ONCE, FOR FOUR SECONDS.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyFireTest,
-	"Cataclysm.DungeonModifierEffects.AFireHitExposesAShroudedCreatureForFourSeconds",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmShadowyFireTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
+	TestEqual(TEXT("the row's figure"), UCataclysmDungeonModifierEffects::ShadowyEnemiesEvasionPercent, 25.0f, 0.001f);
 	const FPossessedPlayer Player(World);
 	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player, {ShadowyRow});
 	if (!Mode)
@@ -44211,202 +44135,53 @@ bool FCataclysmShadowyFireTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	ACataclysmEnemyCharacter* Imp = AFloorImpAway(Mode, World, Player, 300.0f);
-	// AND A CONTROL THE RULE LEAVES ALONE, for the shroud test's reason: the player's slashing weapon adds its tenth to a
-	// hit on health, so a blow's worth is measured on the control rather than assumed.
-	ACataclysmEnemyCharacter* Control = AnImpAway(World, Player, -300.0f);
-	if (!TestNotNull(TEXT("an Imp 3 m away"), Imp) || !TestNotNull(TEXT("and a control Imp"), Control))
+	ACataclysmEnemyCharacter* Brute = ACreatureAway(World, ACataclysmBruteCharacter::StaticClass(), Player, 600.0f);
+	ACataclysmEnemyCharacter* Wraith = ACreatureAway(World, ACataclysmWraithCharacter::StaticClass(), Player, 900.0f);
+	ACataclysmEnemyCharacter* Beacon = ACreatureAway(World, ACataclysmBeaconCharacter::StaticClass(), Player, -600.0f);
+	if (!TestNotNull(TEXT("an Imp"), Imp) || !TestNotNull(TEXT("a Brute"), Brute) || !TestNotNull(TEXT("a Wraith"), Wraith)
+		|| !TestNotNull(TEXT("a beacon"), Beacon))
 	{
 		return false;
 	}
-	const auto Blow = [&Player](ACataclysmEnemyCharacter* Target)
-	{
-		const float Before = HealthOf(Target);
-		UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Target, 10.0f);
-		return Before - HealthOf(Target);
-	};
+	TestEqual(TEXT("CONTROL: an Imp evades 25 by nature"), EvasionOf(Imp), 25.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: a Brute 0"), EvasionOf(Brute), 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: a Wraith 13"), EvasionOf(Wraith), 13.0f, 0.001f);
+	const float Beacons = EvasionOf(Beacon);
+
 	Beat(Mode, 1);
-	if (!TestTrue(TEXT("it is shrouded"), Imp->bShrouded))
-	{
-		return false;
-	}
-	const float Worth = Blow(Control);
-	if (!TestTrue(TEXT("a blow takes something off the control"), Worth > 0.0f))
-	{
-		return false;
-	}
+	TestEqual(TEXT("**the Brute has 25**"), EvasionOf(Brute), 25.0f, 0.001f);
+	TestEqual(TEXT("**the Wraith has 25, and not 38**"), EvasionOf(Wraith), 25.0f, 0.001f);
+	TestEqual(TEXT("**the Imp has its own 25, and not 50**"), EvasionOf(Imp), 25.0f, 0.001f);
+	TestEqual(TEXT("the beacon, an object, has what it had"), EvasionOf(Beacon), Beacons, 0.001f);
 
-	AFireHit(Player, Imp, 10.0f);
-	TestEqual(TEXT("the fire hit itself takes nothing off"), HealthOf(Imp), 100.0f, 0.01f);
-	TestFalse(TEXT("and exposes it at once"), Imp->bShrouded);
-	TestEqual(TEXT("so the next blow takes off it what it takes off the control"), Blow(Imp), Worth, 0.01f);
+	// ITS ATTRIBUTES WRITTEN AGAIN, as a creature made a boss has them, keep it.
+	Brute->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+	Brute->ApplyStartingAttributes();
+	TestEqual(TEXT("made a boss it has 25 yet"), EvasionOf(Brute), 25.0f, 0.001f);
 
-	// FOUR SECONDS ARE SIXTEEN BEATS: EXPOSED THROUGH THE FIFTEENTH, SHROUDED ON THE SIXTEENTH.
-	Beat(Mode, 15);
-	TestFalse(TEXT("still exposed after 3.75 s"), Imp->bShrouded);
-	Beat(Mode, 1);
-	TestTrue(TEXT("shrouded again after 4 s"), Imp->bShrouded);
-	TestEqual(TEXT("and a blow takes nothing"), Blow(Imp), 0.0f, 0.01f);
-	TestEqual(TEXT("so it keeps only the one blow's hurt"), HealthOf(Imp), 100.0f - Worth, 0.01f);
-	return true;
-}
-
-// AN EVADED FIRE HIT EXPOSES NOTHING; THE SAME HIT NOT EVADED DOES. As ruled on 2026-09-26, after the decision of
-// 2026-09-05 that an evaded attack applies nothing it was carrying.
-//
-// REAL BLOWS, SO THE TEST SHOWS AN EVADED DEMONIC BLOW ARRIVES MARKED EVADED, and not only that the rule reads the
-// mark. A creature holds no stat line, so its evasion is its attribute: at 100 the blow is evaded, which is asserted as
-// set-up; at 0 it is not, and that second blow is the control that shows a real fire blow exposes it.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyEvadedTest,
-	"Cataclysm.DungeonModifierEffects.AnEvadedFireHitExposesNothing",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmShadowyEvadedTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player, {ShadowyRow});
-	if (!Mode)
-	{
-		return false;
-	}
-	ACataclysmEnemyCharacter* Imp = AFloorImpAway(Mode, World, Player, 300.0f);
-	UAbilitySystemComponent* ImpSystem = Imp ? Imp->GetAbilitySystemComponent() : nullptr;
-	if (!TestNotNull(TEXT("an Imp 3 m away"), Imp) || !TestNotNull(TEXT("with an ability system"), ImpSystem))
-	{
-		return false;
-	}
-	Beat(Mode, 1);
-	if (!TestTrue(TEXT("it is shrouded"), Imp->bShrouded))
-	{
-		return false;
-	}
-
-	FCataclysmHitDelivery Fire;
-	Fire.SkillElement = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Demonic")));
-
-	// EVASION 100: THE FIRE BLOW IS EVADED, and it leaves the Imp shrouded.
-	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
-	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
-	ImpSystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
-	FCataclysmDamageResult Evaded;
-	UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Imp, 10.0f, Fire, &Evaded);
-	if (!TestTrue(TEXT("set-up: the fire blow was evaded"), Evaded.bEvaded))
-	{
-		return false;
-	}
-	TestTrue(TEXT("an evaded fire hit leaves it shrouded"), Imp->bShrouded);
-
-	// EVASION 0: THE SAME FIRE BLOW LANDS, and exposes it.
-	ImpSystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
-	FCataclysmDamageResult Landed;
-	UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Imp, 10.0f, Fire, &Landed);
-	if (!TestFalse(TEXT("set-up: the control fire blow was not evaded"), Landed.bEvaded))
-	{
-		return false;
-	}
-	TestFalse(TEXT("the same fire blow not evaded exposes it"), Imp->bShrouded);
-	return true;
-}
-
-// THE BLACKEST SHADOW'S LIGHT IS LIGHT: A CREATURE WITHIN IT IS EXPOSED, ONE BEYOND IT SHROUDED.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyOrbTest,
-	"Cataclysm.DungeonModifierEffects.TheBlackestShadowsLightExposesAShroudedCreature",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmShadowyOrbTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player,
-		{ShadowyRow, FName(UCataclysmDungeonModifierEffects::BlackestShadowKey)});
-	if (!Mode)
-	{
-		return false;
-	}
-	ACataclysmEnemyCharacter* Lit = AFloorImpAway(Mode, World, Player, 500.0f);
-	ACataclysmEnemyCharacter* Dark = AFloorImpAway(Mode, World, Player, 700.0f);
-	if (!TestNotNull(TEXT("an Imp 5 m away"), Lit) || !TestNotNull(TEXT("and one 7 m away"), Dark))
-	{
-		return false;
-	}
-	Beat(Mode, 1);
-	TestFalse(TEXT("the Imp in the light is exposed"), Lit->bShrouded);
-	TestTrue(TEXT("the Imp beyond it is shrouded"), Dark->bShrouded);
-	return true;
-}
-
-// A FLOOR WITHOUT THE ROW TAKES EVERY SHROUD OFF, AND HAS NO LIGHT ZONES.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyLiftsTest,
-	"Cataclysm.DungeonModifierEffects.AFloorWithoutShadowyEnemiesTakesEveryShroudOff",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmShadowyLiftsTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player, {ShadowyRow});
-	if (!Mode)
-	{
-		return false;
-	}
-	ACataclysmEnemyCharacter* Imp = AFloorImpAway(Mode, World, Player, 300.0f);
-	Beat(Mode, 1);
-	if (!TestNotNull(TEXT("an Imp 3 m away"), Imp) || !TestTrue(TEXT("shrouded"), Imp->bShrouded))
-	{
-		return false;
-	}
-
+	// AND THE NEXT FLOOR, WITHOUT THE ROW.
 	Mode->DungeonModifiers = {};
 	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
 	{
 		return false;
 	}
-	// A CREATURE OF THIS FLOOR, since changing floors destroys every creature of the last one.
-	ACataclysmEnemyCharacter* Stranger = AFloorImpAway(Mode, World, Player, 300.0f);
-	Beat(Mode, 1);
-	if (!TestNotNull(TEXT("an Imp 3 m away on floor 3"), Stranger))
+	ACataclysmEnemyCharacter* Stranger = ACreatureAway(World, ACataclysmBruteCharacter::StaticClass(), Player, 300.0f);
+	Beat(Mode, 2);
+	if (TestNotNull(TEXT("a Brute on floor 3"), Stranger))
 	{
-		return false;
+		TestEqual(TEXT("**on a floor without the row a Brute has none**"), EvasionOf(Stranger), 0.0f, 0.001f);
 	}
-	TestFalse(TEXT("is not shrouded"), Stranger->bShrouded);
-	TestEqual(TEXT("the floor has no light zones"), Mode->ShadowyEnemiesLightsNow().Num(), 0);
-	TestEqual(TEXT("and none is drawn"), Mode->ShadowyEnemiesLightZonesDrawn(), 0);
 	return true;
 }
 
-// ON A FLOOR WITH A BOSS AT ITS EXIT, ONE MORE LIGHT ZONE LIES ON THE EXIT, AND THE GATEKEEPER THERE IS EXPOSED.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyExitTest,
-	"Cataclysm.DungeonModifierEffects.ShadowyEnemiesLightsTheExitWhereTheBossStands",
+// A PLAYER'S THRALL IS NO ENEMY: it loses the evasion on the beat after it is taken, and the control, nobody's, keeps it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyThrallTest,
+	"Cataclysm.DungeonModifierEffects.AThrallTakenUnderShadowyEnemiesHasItsOwnEvasionAgain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmShadowyExitTest::RunTest(const FString& Parameters)
+bool FCataclysmShadowyThrallTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDungeonModifierEffectsTest;
-	using Effects = UCataclysmDungeonModifierEffects;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -44416,94 +44191,26 @@ bool FCataclysmShadowyExitTest::RunTest(const FString& Parameters)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player, {ShadowyRow});
 	if (!Mode)
 	{
 		return false;
 	}
-	Mode->DungeonModifiers = {ShadowyRow};
-	Mode->TotalFloors = 2;
-	Mode->DungeonSubType = ECataclysmDungeonSubType::Elite;
-
-	// FLOOR 1 OF AN ELITE DUNGEON HAS A BOSS AT ITS EXIT, as the Nothing Is Forgotten test finds.
-	if (!TestTrue(TEXT("floor 1 of an Elite dungeon"), Mode->GoToFloor(1))
-		|| !TestTrue(TEXT("has a boss at its exit"), Mode->FloorBrief.bBossAtTheExit))
+	ACataclysmEnemyCharacter* Taken = ACreatureAway(World, ACataclysmWraithCharacter::StaticClass(), Player, 600.0f);
+	ACataclysmEnemyCharacter* Stranger = ACreatureAway(World, ACataclysmWraithCharacter::StaticClass(), Player, 900.0f);
+	if (!TestNotNull(TEXT("a Wraith"), Taken) || !TestNotNull(TEXT("and another"), Stranger))
 	{
 		return false;
 	}
 	Beat(Mode, 1);
-	const TArray<FVector> Lights = Mode->ShadowyEnemiesLightsNow();
-	const FVector Exit = Mode->CurrentFloor->ExitWorld();
-	ACataclysmEnemyCharacter* Gatekeeper = nullptr;
-	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
-	{
-		if (IsValid(Creature) && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Creature))
-		{
-			Gatekeeper = Creature;
-		}
-	}
-	if (!TestTrue(TEXT("the floor has light zones"), Lights.Num() > 0)
-		|| !TestNotNull(TEXT("a Gatekeeper stands"), Gatekeeper))
+	if (!TestEqual(TEXT("set-up: it has 25"), EvasionOf(Taken), 25.0f, 0.001f)
+		|| !TestTrue(TEXT("the player takes it"), UCataclysmCommand::Subjugate(Player.Character, Taken)))
 	{
 		return false;
 	}
-
-	// SET-UP: NO ZONE BUT THE EXIT'S REACHES THE GATEKEEPER, so its being exposed below can only come from the exit's
-	// zone. Every zone not on the exit is checked, so a floor with no exit zone is checked whole.
-	// Asserted rather than assumed, as the coordinating session asked on 2026-09-26: a floor whose random zones fall
-	// on the exit would let this test pass with the exit's zone missing.
-	for (const FVector& Light : Lights)
-	{
-		if (FVector::Dist2D(Light, Exit) >= 1.0f
-			&& !TestTrue(TEXT("set-up: no random light zone reaches the Gatekeeper"),
-						 FVector::Dist2D(Light, Gatekeeper->GetActorLocation()) > Effects::ShadowyEnemiesLightRadiusCm))
-		{
-			return false;
-		}
-	}
-
-	// THE EXIT'S LIGHT IS THE LAST OF THE ROW'S, AND EVERY LIGHT AFTER IT IS FOR A CREATURE THAT CANNOT MOVE. Since
-	// issue #2334 such a creature that no light reaches gets its own light, on the beat, after the row's and the exit's.
-	// Ruled by the coordinating session on 2026-10-25. The creatures are counted from the floor.
-	int32 ExitLight = INDEX_NONE;
-	for (int32 Index = 0; Index < Lights.Num() && ExitLight == INDEX_NONE; ++Index)
-	{
-		ExitLight = FVector::Dist2D(Lights[Index], Exit) < 1.0f ? Index : INDEX_NONE;
-	}
-	int32 StillAndUnlitByTheRow = 0;
-	for (ACataclysmEnemyCharacter* Creature : Mode->FloorEnemies)
-	{
-		if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature)
-			|| !ACataclysmDungeonGameMode::CreatureCannotMove(Creature))
-		{
-			continue;
-		}
-		bool bReached = false;
-		for (int32 Index = 0; Index <= ExitLight; ++Index)
-		{
-			bReached = bReached || FVector::Dist2D(Lights[Index], Creature->GetActorLocation())
-				<= Effects::ShadowyEnemiesLightRadiusCm;
-		}
-		StillAndUnlitByTheRow += bReached ? 0 : 1;
-	}
-	TestTrue(TEXT("a light lies on the exit"), ExitLight != INDEX_NONE);
-	TestTrue(TEXT("and it is the row's last: one more than the row's three, or all the floor had room for and one"),
-			 ExitLight + 1 <= Effects::ShadowyEnemiesLightZonesPerFloor + 1);
-	TestEqual(TEXT("after it, one light for each creature that cannot move and that none of the row's lights reaches"),
-			  Lights.Num() - (ExitLight + 1), StillAndUnlitByTheRow);
-
-	// THE CONTROL: with no such creature on the floor, the old figures hold.
-	if (StillAndUnlitByTheRow == 0)
-	{
-		TestTrue(TEXT("CONTROL: with no such creature the last lies on the exit"),
-				 FVector::Dist2D(Lights.Last(), Exit) < 1.0f);
-		TestTrue(TEXT("CONTROL: and there are at most the row's three and one"),
-				 Lights.Num() <= Effects::ShadowyEnemiesLightZonesPerFloor + 1);
-	}
-	TestEqual(TEXT("every one is drawn"), Mode->ShadowyEnemiesLightZonesDrawn(), Lights.Num());
-	TestTrue(TEXT("on the exit's light"),
-			 FVector::Dist2D(Gatekeeper->GetActorLocation(), Exit) <= Effects::ShadowyEnemiesLightRadiusCm);
-	TestFalse(TEXT("so it is exposed"), Gatekeeper->bShrouded);
+	Beat(Mode, 1);
+	TestEqual(TEXT("**the thrall has its own 13 again**"), EvasionOf(Taken), 13.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: the other has 25 yet"), EvasionOf(Stranger), 25.0f, 0.001f);
 	return true;
 }
 
@@ -46257,17 +45964,17 @@ bool FCataclysmFamishedBeastsFeederRungTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrallOutOfTheDarkTest,
-	"Cataclysm.DungeonModifierEffects.APlayersThrallIsNeitherHiddenNorAStalkerNorShrouded",
+	"Cataclysm.DungeonModifierEffects.APlayersThrallIsNeitherHiddenNorAStalker",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * Issue #1202, ruled 2026-09-30: a creature a player commands is skipped by
  * the floor's sight rules -- the fog hiding it, The Blackest Shadow making it
- * an Invisible Stalker, Shadowy Enemies shrouding it -- as a player's imp
- * already was. One taken while it carried any of them is put back.
+ * an Invisible Stalker -- as a player's imp already was. One taken while it
+ * carried either is put back.
  *
  * TWO IMPS BEYOND THE LIGHT, SEVEN AND SEVEN AND A HALF METRES OUT. Both carry
- * all three first; then one is taken, and only that one loses them.
+ * both first; then one is taken, and only that one loses them.
  */
 bool FCataclysmThrallOutOfTheDarkTest::RunTest(const FString& Parameters)
 {
@@ -46282,7 +45989,7 @@ bool FCataclysmThrallOutOfTheDarkTest::RunTest(const FString& Parameters)
 
 	const FPossessedPlayer Player(World);
 	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player,
-		{ShadowyRow, FName(UCataclysmDungeonModifierEffects::BlackestShadowKey)});
+		{FName(UCataclysmDungeonModifierEffects::BlackestShadowKey)});
 	if (!Mode)
 	{
 		return false;
@@ -46294,8 +46001,8 @@ bool FCataclysmThrallOutOfTheDarkTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Beat(Mode, 1);
-	if (!TestTrue(TEXT("before it is taken, the first is hidden, a stalker and shrouded"),
-				  Taken->IsHidden() && Mode->IsAnInvisibleStalker(Taken) && Taken->bShrouded))
+	if (!TestTrue(TEXT("before it is taken, the first is hidden and a stalker"),
+				  Taken->IsHidden() && Mode->IsAnInvisibleStalker(Taken)))
 	{
 		return false;
 	}
@@ -46310,11 +46017,9 @@ bool FCataclysmThrallOutOfTheDarkTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("and is no stalker"), Mode->IsAnInvisibleStalker(Taken));
 	TestEqual(TEXT("so its damage is its own"),
 			  Taken->DamageMultiplierFrom(ACataclysmEnemyCharacter::BlackestShadowDamageSource), 1.0f, 0.001f);
-	TestFalse(TEXT("and it is not shrouded"), Taken->bShrouded);
 
 	TestTrue(TEXT("the control, nobody's, is still hidden"), Stranger->IsHidden());
 	TestTrue(TEXT("still a stalker"), Mode->IsAnInvisibleStalker(Stranger));
-	TestTrue(TEXT("and still shrouded"), Stranger->bShrouded);
 	return true;
 }
 
@@ -55213,7 +54918,7 @@ bool FCataclysmEchoChamberSelfHitReadsNoDamageTest::RunTest(const FString& Param
 
 // ---------------------------------------------------------------------------
 // Celestial_Lightforged_Walls' sections. Issues #1820 and #41. Ruled 2026-10-08: on a Halls floor that carries the row,
-// is not a Horde arena and does not carry Shadowy Enemies, the floor is in two or three sections, each but the last
+// is not a Horde arena, the floor is in two or three sections, each but the last
 // behind a barrier of pillars that opens when the creatures the floor placed in it are slain, and stays open. The
 // stairs seal the last section as they always did.
 //
@@ -55970,9 +55675,10 @@ bool FCataclysmWallsCavernsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// T7. WITH SHADOWY ENEMIES ON THE FLOOR THE ROW IS THE SEALED STAIRS ONLY. CONTROL: THE SAME SEED WITHOUT THAT ROW.
+// T7. WITH SHADOWY ENEMIES ON THE FLOOR TOO THE SECTIONS AND THEIR BARRIERS STAND AS WITHOUT IT. Until 2026-12-30 such a
+// floor had none, because that row made creatures nothing could hurt.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWallsShadowyTest,
-	"Cataclysm.DungeonModifierEffects.LightforgedWallsWithShadowyEnemiesHasNoBarrierAndSealsTheStairsAsBefore",
+	"Cataclysm.DungeonModifierEffects.LightforgedWallsWithShadowyEnemiesHasItsSectionsAndBarriers",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWallsShadowyTest::RunTest(const FString& Parameters)
@@ -56017,27 +55723,11 @@ bool FCataclysmWallsShadowyTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const FSectionCensus Census = CountTheSections(Mode);
-	const int32 Standing = Mode->LightforgedWallsStanding();
-	if (!TestTrue(TEXT("set-up: the floor placed creatures"), Standing > 0))
-	{
-		return false;
-	}
-	TestFalse(TEXT("with Shadowy Enemies the floor gets no sections"),
-			  Mode->FloorGetsSections(Mode->CurrentFloor->GetPlan()));
-	TestEqual(TEXT("so it has none"), Mode->FloorSectionsNow().SectionCount(), 0);
-	TestEqual(TEXT("no pillar stands"), RaisedObstaclesInTheWorld(World), 0);
-	TestEqual(TEXT("no creature carries a section"), Census.Carrying, 0);
-	TestEqual(TEXT("the panel is the line the row had before sections"), WallsPanelLine(Mode),
-			  FString::Printf(TEXT("lightforged walls: %d still standing"), Standing));
+	TestTrue(TEXT("**with Shadowy Enemies the floor gets sections**"),
+			 Mode->FloorGetsSections(Mode->CurrentFloor->GetPlan()));
+	TestEqual(TEXT("three of them"), Mode->FloorSectionsNow().SectionCount(), 3);
+	TestEqual(TEXT("and as many pillars stand"), RaisedObstaclesInTheWorld(World), PillarsAlone);
 	TestTrue(TEXT("the walls seal the stairs"), Mode->StairsSealedBy() == TArray<FName>({WallsRow}));
-	TestEqual(TEXT("which lead nowhere"), TakeTheStairs(*this, Mode), 2);
-
-	// CLEARED AWAY AND NOT SLAIN, because under Shadowy Enemies a creature out of the light takes no damage.
-	Mode->ClearFloorEnemies();
-	Beat(Mode, 1);
-	TestTrue(TEXT("with none standing nothing seals the stairs"), Mode->StairsSealedBy().IsEmpty());
-	TestEqual(TEXT("and they lead down"), TakeTheStairs(*this, Mode), 3);
 	return true;
 }
 
@@ -59670,9 +59360,9 @@ bool FCataclysmThoseInTheDarkPlacementTest::RunTest(const FString& Parameters)
 //
 // TWO PARTS. First a floor carrying Lightforged Walls and Angelic Wardens too, with at least one barrier, one statue
 // and one chasm: every placement rule holds there, the crossing question included with the barriers open and shut.
-// Then twenty floors carrying Shadowy Enemies too, whose light zones' cells are held cells chosen before the
-// chasms: no chasm is on one. Twenty and not one, because a single floor has three or four light cells among several
-// hundred walkable cells, and a placement that ignored held cells would miss them on most single floors.
+// Then twenty floors carrying Void Parasite too, whose light zone's cell is a held cell chosen before the
+// chasms: no chasm is on one. Twenty and not one, because a single floor has one light cell among several
+// hundred walkable cells, and a placement that ignored held cells would miss it on most single floors.
 //
 // WHERE EACH STANDS: the player at the entrance; nothing is placed by the test.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkHeldTest,
@@ -59725,7 +59415,7 @@ bool FCataclysmThoseInTheDarkHeldTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("chasm cells on a standing statue's cell"), OnAStatue, 0);
 
 	// PART TWO: CELLS ANOTHER RULE HOLDS, OVER TWENTY FLOORS.
-	Mode->DungeonModifiers = {ThoseInTheDarkRow, ShadowyRow};
+	Mode->DungeonModifiers = {ThoseInTheDarkRow, ParasiteRow};
 	int32 Lights = 0;
 	int32 Chasms = 0;
 	int32 OnALight = 0;
@@ -59737,7 +59427,7 @@ bool FCataclysmThoseInTheDarkHeldTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		Chasms += Mode->ThoseInTheDarkChasmCellsNow().Num();
-		for (const FVector& Light : Mode->ShadowyEnemiesLightsNow())
+		for (const FVector& Light : Mode->LightsOfThisFloor())
 		{
 			++Lights;
 			OnALight += Mode->ThoseInTheDarkChasmCellsNow().Contains(Mode->CurrentFloor->CellOfWorld(Light)) ? 1 : 0;
@@ -62827,13 +62517,12 @@ bool FCataclysmFragmentedRealitySectionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A FLOOR WITH NO SECTIONS: THE ROW DOES NOTHING WHEREVER THE PLAYER STANDS. A Caverns floor, and a Halls floor
-// carrying Shadowy Enemies on a seed that has sections without that row. The pair is forced to the one that doubles
-// maximum health, so a pair wrongly drawn would show. CONTROL: the player's figures at the entrance of the same
-// floor, and the same Halls seed without Shadowy Enemies, which has a Fragmented section.
+// A FLOOR WITH NO SECTIONS, a Caverns one: THE ROW DOES NOTHING WHEREVER THE PLAYER STANDS. The pair is forced to the one
+// that doubles maximum health, so a pair wrongly drawn would show. CONTROL: the player's figures at the entrance of the
+// same floor.
 //
 // WHERE THE PLAYER STANDS: at the entrance, then on three walkable cells at least 8 metres from it, never the
-// exit's; on the Shadowy floor, on the cell that was inside the Fragmented section without that row. No creature.
+// exit's. No creature.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFragmentedRealityNoSectionsTest,
 	"Cataclysm.DungeonModifierEffects.FragmentedRealityOnAFloorWithNoSectionsNothingChangesWhereverThePlayerStands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -62905,48 +62594,6 @@ bool FCataclysmFragmentedRealityNoSectionsTest::RunTest(const FString& Parameter
 		TestFalse(FString::Printf(TEXT("place %d: no rule of the dungeon is on maximum health"), Index),
 				  DungeonRuleOn(Player.AbilitySystem, TEXT("max_health")) != nullptr);
 	}
-
-	// HALLS WITH SHADOWY ENEMIES, ON A SEED THAT HAS A FRAGMENTED SECTION WITHOUT THAT ROW.
-	Mode->Layout = ECataclysmFloorLayout::Halls;
-	FIntPoint Inside(-1, -1);
-	FIntPoint Outside(-1, -1);
-	if (!AFragmentedFloor(*this, Mode, 3, Effects::FragmentedRealityHealthForSkills, Inside, Outside))
-	{
-		return false;
-	}
-	const int32 SeedFound = Mode->DungeonSeed;
-	if (!FragmentedStandOn(*this, Mode, Player, Inside, Mode->FragmentedRealitySectionNow()))
-	{
-		return false;
-	}
-	TestEqual(TEXT("CONTROL: without Shadowy Enemies, standing on that cell draws the forced pair"),
-			  Mode->FragmentedRealityPairNow(), Effects::FragmentedRealityHealthForSkills);
-
-	Mode->DungeonModifiers = {FragmentedRealityRow, ShadowyRow};
-	Mode->DungeonSeed = SeedFound;
-	if (!TestTrue(TEXT("set-up: the same floor with Shadowy Enemies was reached"), Mode->GoToFloor(2)))
-	{
-		return false;
-	}
-	Mode->ClearFloorEnemies();
-	Beat(Mode, 1);
-	TestEqual(TEXT("with Shadowy Enemies the floor has no sections"), Mode->FloorSectionsNow().SectionCount(), 0);
-	TestEqual(TEXT("and no Fragmented section"), Mode->FragmentedRealitySectionNow(), NoPair);
-	TestEqual(TEXT("leaving the first floor ended its pair"), Mode->FragmentedRealityPairNow(), NoPair);
-	const float ShadowyMaximum = Player.Read(Vital::GetMaxHealthAttribute());
-	if (!TestTrue(TEXT("set-up: the cell that was inside is walkable on the same seed"),
-				  Mode->CurrentFloor->GetPlan().IsFloor(Inside)))
-	{
-		return false;
-	}
-	StandAt(Player, Mode->CurrentFloor->WorldOfCell(Inside));
-	Beat(Mode, 1);
-	TestEqual(TEXT("standing where the Fragmented section was, no pair is in force"), Mode->FragmentedRealityPairNow(),
-			  NoPair);
-	TestEqual(TEXT("and maximum health is what it was at this floor's entrance"),
-			  Player.Read(Vital::GetMaxHealthAttribute()), ShadowyMaximum, 0.01f);
-	TestEqual(TEXT("and the panel says the floor has no Fragmented section"), FragmentedRealityLine(Mode),
-			  FString(TEXT("fragmented reality: this floor has no fragmented section")));
 	return true;
 }
 
@@ -64751,10 +64398,10 @@ namespace CataclysmDungeonModifierEffectsTest
 				Effects::AbyssalRiftsCellsSalt,			  Effects::InfectionBloomCellsSalt,
 				Effects::QuarantineBreachCellsSalt,		  Effects::LuxuryHoardersCellsSalt,
 				Effects::RealityRiftsCellsSalt,			  Effects::InfestedVeinsCellsSalt,
-				Effects::ShadowyEnemiesCellsSalt,		  Effects::VoidParasiteCellsSalt,
-				Effects::CarrionFeastCellsSalt,			  Effects::BattlefieldRelicsCellsSalt,
-				Effects::PandorasBoxCellsSalt,			  Effects::InfernalBeaconsCellsSalt,
-				Effects::WarBannerCellsSalt,			  Effects::GrimTotemsCellsSalt};
+				Effects::VoidParasiteCellsSalt,			  Effects::CarrionFeastCellsSalt,
+				Effects::BattlefieldRelicsCellsSalt,	  Effects::PandorasBoxCellsSalt,
+				Effects::InfernalBeaconsCellsSalt,		  Effects::WarBannerCellsSalt,
+				Effects::GrimTotemsCellsSalt};
 	}
 
 	/** Whether the first `Count` cells of the two lists are the same cells in the same order. Both must hold that many. */
@@ -64874,16 +64521,15 @@ bool FCataclysmSeededCellsSameSeedTest::RunTest(const FString& Parameters)
 }
 
 // NO TWO PLACING RULES ARE GIVEN THE SAME CELLS IN THE SAME ORDER ON ONE FLOOR. Two ways, both on one built floor that
-// carries Reality Rifts and Shadowy Enemies together:
-// - the picker asked once with each of the twenty-four rules' salts, and every pair of answers compared;
-// - the floor's own rifts beside its own light zones, which the game mode placed with its own two salts.
+// carries Reality Rifts and Eternal Chorus together:
+// - the picker asked once with each of the twenty-three rules' salts, and every pair of answers compared;
+// - the floor's own rifts beside its own chorus sources, which the game mode placed with its own two salts.
 //
 // THE CONTROL for "differ" is that a salt repeated answers the same list (the test above), and here that the two
 // forms with no salt answer exactly what the salted forms answer for their own rule's salt.
 //
 // WHERE EACH STANDS: the player at the entrance, where `GoToFloor` puts them, at least twenty metres from every rift
-// and every light zone the picker placed. A light zone on the exit, placed when a boss stands there, is the last of
-// the list and is not compared. Nothing waits and no time passes.
+// and every source the picker placed. Nothing waits and no time passes.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSeededCellsTwoRulesTest,
 	"Cataclysm.DungeonModifierEffects.TheObjectPickerGivesNoTwoPlacingRulesTheSameCellsInTheSameOrder",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -64906,7 +64552,7 @@ bool FCataclysmSeededCellsTwoRulesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	Mode->DungeonModifiers = {RealityRow, ShadowyRow};
+	Mode->DungeonModifiers = {RealityRow, ChorusRow};
 	Mode->DungeonSeed = SeededCellsDungeonSeed;
 	if (!TestTrue(TEXT("set-up: the floor was reached"), Mode->GoToFloor(SeededCellsFloor)))
 	{
@@ -64923,7 +64569,7 @@ bool FCataclysmSeededCellsTwoRulesTest::RunTest(const FString& Parameters)
 		Answers.Add(ACataclysmDungeonGameMode::EternalChorusCells(Floor, SeededCellsAsked, Salt));
 		Fewest = FMath::Min(Fewest, Answers.Last().Num());
 	}
-	if (!TestEqual(TEXT("set-up: twenty-four placing rules have a salt"), Salts.Num(), 24)
+	if (!TestEqual(TEXT("set-up: twenty-three placing rules have a salt"), Salts.Num(), 23)
 		|| !TestTrue(TEXT("set-up: every salt's answer holds at least three cells"), Fewest >= 3))
 	{
 		return false;
@@ -64943,7 +64589,7 @@ bool FCataclysmSeededCellsTwoRulesTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("seeded cells: %d pairs of salts compared on dungeon seed %d floor %d, %d alike; the ")
 							TEXT("shortest answer holds %d cells"),
 							PairsCompared, SeededCellsDungeonSeed, SeededCellsFloor, PairsAlike, Fewest));
-	TestEqual(TEXT("set-up: every pair of the twenty-four was compared"), PairsCompared, 276);
+	TestEqual(TEXT("set-up: every pair of the twenty-three was compared"), PairsCompared, 253);
 	TestEqual(TEXT("no two placing rules have the same salt"), SaltsAlike, 0);
 	TestEqual(TEXT("no two placing rules' salts give the same cells in the same order"), PairsAlike, 0);
 
@@ -64962,30 +64608,30 @@ bool FCataclysmSeededCellsTwoRulesTest::RunTest(const FString& Parameters)
 																		   Effects::AngelicWardensCellsSalt));
 	}
 
-	// THE FLOOR'S OWN TWO RULES. Both draw from the same candidates, so with one salt between them the three light
-	// zones would be the first three rifts.
+	// THE FLOOR'S OWN TWO RULES. Both draw from the same candidates, so with one salt between them the two sources would
+	// stand on the first two rifts.
 	const TArray<FIntPoint> Rifts = Mode->RealityRiftCellsNow();
-	TArray<FIntPoint> Lights;
-	for (const FVector& Light : Mode->ShadowyEnemiesLightsNow())
+	TArray<FIntPoint> Sources;
+	for (const ACataclysmEnemyCharacter* Source : Mode->EternalChorusSourcesNow())
 	{
-		Lights.Add(Floor.CellOfWorld(Light));
+		Sources.Add(Floor.CellOfWorld(Source->GetActorLocation()));
 	}
-	const int32 LightsOfAFloor = Effects::ShadowyEnemiesLightZonesPerFloor;
-	if (TestTrue(TEXT("set-up: the floor has the rule's light zones"), Lights.Num() >= LightsOfAFloor)
-		&& TestTrue(TEXT("set-up: and at least as many rifts"), Rifts.Num() >= LightsOfAFloor))
+	const int32 SourcesOfAFloor = Effects::EternalChorusSources;
+	if (TestEqual(TEXT("set-up: the floor has the rule's sources"), Sources.Num(), SourcesOfAFloor)
+		&& TestTrue(TEXT("set-up: and at least as many rifts"), Rifts.Num() >= SourcesOfAFloor))
 	{
-		TestFalse(TEXT("the floor's light zones are not its first rifts' cells in the same order"),
-				  SeededCellsBeginAlike(Lights, Rifts, LightsOfAFloor));
-		TestTrue(TEXT("the light zones are the first cells the picker answers for Shadowy Enemies' own salt"),
+		TestFalse(TEXT("the floor's sources are not on its first rifts' cells in the same order"),
+				  SeededCellsBeginAlike(Sources, Rifts, SourcesOfAFloor));
+		TestTrue(TEXT("the sources are on the first cells the picker answers for Eternal Chorus's own salt"),
 				 SeededCellsBeginAlike(ACataclysmDungeonGameMode::EternalChorusCells(Floor, SeededCellsAsked,
-																					 Effects::ShadowyEnemiesCellsSalt),
-									   Lights, LightsOfAFloor));
+																					 Effects::EternalChorusCellsSalt),
+									   Sources, SourcesOfAFloor));
 	}
 	return true;
 }
 
 // A RULE'S CELLS DO NOT CHANGE WHEN A SECOND RULE IS ADDED TO THE SAME FLOOR. Reality Rifts alone; then with Eternal
-// Chorus, whose sources are placed BEFORE the rifts; then with Shadowy Enemies, whose light zones are placed AFTER.
+// Chorus, whose sources are placed BEFORE the rifts; then with Void Parasite, whose light zone is placed AFTER.
 // Neither added rule closes or carves a cell, which is what this holds for: a rule that changes which cells are
 // walkable before the rifts are drawn still moves them, and the decisions entry of 2026-10-12 says which rules do.
 //
@@ -65052,23 +64698,23 @@ bool FCataclysmSeededCellsSecondRuleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("with Eternal Chorus added the floor has as many rifts"), WithChorus.Num(), Alone.Num());
 	TestTrue(TEXT("with Eternal Chorus added the rifts are on the same cells in the same order"), WithChorus == Alone);
 
-	// WITH SHADOWY ENEMIES, PLACED AFTER THE RIFTS.
-	Mode->DungeonModifiers = {RealityRow, ShadowyRow};
-	if (!TestTrue(TEXT("set-up: the floor was reached with Shadowy Enemies added"), Mode->GoToFloor(SeededCellsFloor)))
+	// WITH VOID PARASITE, PLACED AFTER THE RIFTS.
+	Mode->DungeonModifiers = {RealityRow, ParasiteRow};
+	if (!TestTrue(TEXT("set-up: the floor was reached with Void Parasite added"), Mode->GoToFloor(SeededCellsFloor)))
 	{
 		return false;
 	}
-	const TArray<FIntPoint> WithLights = Mode->RealityRiftCellsNow();
-	TestTrue(TEXT("set-up: CONTROL: Shadowy Enemies placed its light zones"),
-			 Mode->ShadowyEnemiesLightsNow().Num() >= Effects::ShadowyEnemiesLightZonesPerFloor);
-	TestEqual(TEXT("with Shadowy Enemies added the floor has as many rifts"), WithLights.Num(), Alone.Num());
-	TestTrue(TEXT("with Shadowy Enemies added the rifts are on the same cells in the same order"), WithLights == Alone);
+	const TArray<FIntPoint> WithALight = Mode->RealityRiftCellsNow();
+	TestEqual(TEXT("set-up: CONTROL: Void Parasite placed its light zone"), Mode->LightsOfThisFloor().Num(),
+			  Effects::VoidParasiteLightZonesPerFloor);
+	TestEqual(TEXT("with Void Parasite added the floor has as many rifts"), WithALight.Num(), Alone.Num());
+	TestTrue(TEXT("with Void Parasite added the rifts are on the same cells in the same order"), WithALight == Alone);
 	return true;
 }
 
 // RULED 2026-10-15 by the coordinating session: a share of a point-blank skill's blow on an ally, for "Your AOE
 // skills deal 50%-75% of their damage to nearby allies as well as enemies", is the wearer's skill striking its own
-// side, not a blow or a kill on an enemy. Brand of the Aggressor, Holy Repercussions and Shadowy Enemies refuse the
+// side, not a blow or a kill on an enemy. Brand of the Aggressor and Holy Repercussions refuse the
 // hit, and the ten floor rules on the player's kill refuse the death. These drive Holy Repercussions, whose answer a
 // single blow shows, and Blood Gates, whose count the game mode hands out. The rest are not tested.
 namespace CataclysmAoeShareFloorRulesTest
@@ -68326,75 +67972,6 @@ bool FCataclysmWhichCreaturesCannotMoveTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("CONTROL: an Imp can"), ACataclysmDungeonGameMode::CreatureCannotMove(Imp));
 	TestFalse(TEXT("and nothing at all is not a creature that cannot move"),
 			  ACataclysmDungeonGameMode::CreatureCannotMove(nullptr));
-	return true;
-}
-
-// UNDER SHADOWY ENEMIES A CREATURE THAT CANNOT MOVE AND NO LIGHT REACHES IS GIVEN A LIGHT, AND IS NOT SHROUDED; AN
-// IMP AS FAR FROM EVERY LIGHT IS SHROUDED AND GIVEN NONE (THE CONTROL). Issue #2334.
-//
-// WHERE EACH STANDS: the player at floor 2's entrance; a plague beacon, a floor source, 2 metres along X from it; the Imp
-// 15 metres along Y. The row's own lights are at least 20 metres from the entrance, which is asserted for both before the
-// beat. Until 2026-11-27 the creature that cannot move was a Corrupted Sentinel, which walks since then.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowyLightsAStillCreatureTest,
-	"Cataclysm.DungeonModifierEffects.ShadowyEnemiesLightsACreatureThatCannotMoveAndNoLightReaches",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmShadowyLightsAStillCreatureTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmDungeonModifierEffectsTest;
-	using namespace CataclysmStillCreatureTest;
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	const FPossessedPlayer Player(World);
-	ACataclysmDungeonGameMode* Mode = ASightFloor(*this, World, Player, {ShadowyRow});
-	if (!Mode)
-	{
-		return false;
-	}
-	const TArray<FVector> Before = Mode->ShadowyEnemiesLightsNow();
-	const FVector Feet = Player.Character->GetActorLocation();
-	ACataclysmEnemyCharacter* Sentinel = SpawnStill(World, ACataclysmBeaconCharacter::StaticClass(),
-													Feet + FVector(200.0f, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* Imp =
-		SpawnStill(World, ACataclysmImpCharacter::StaticClass(), Feet + FVector(0.0f, 1500.0f, 0.0f));
-	if (!TestNotNull(TEXT("set-up: a beacon"), Sentinel) || !TestNotNull(TEXT("set-up: an Imp"), Imp)
-		|| !TestTrue(TEXT("set-up: the beacon cannot move"), ACataclysmDungeonGameMode::CreatureCannotMove(Sentinel)))
-	{
-		return false;
-	}
-	Mode->FloorEnemies.Add(Sentinel);
-	Mode->FloorEnemies.Add(Imp);
-	for (const FVector& Light : Before)
-	{
-		if (!TestTrue(TEXT("set-up: no light of the row reaches the Sentinel"),
-					  FVector::Dist2D(Light, Sentinel->GetActorLocation()) > Effects::ShadowyEnemiesLightRadiusCm)
-			|| !TestTrue(TEXT("set-up: nor the Imp"),
-						 FVector::Dist2D(Light, Imp->GetActorLocation()) > Effects::ShadowyEnemiesLightRadiusCm))
-		{
-			return false;
-		}
-	}
-
-	Beat(Mode, 1);
-	const TArray<FVector> After = Mode->ShadowyEnemiesLightsNow();
-	TestEqual(TEXT("one light more than the row's"), After.Num(), Before.Num() + 1);
-	TestTrue(TEXT("and it reaches the Sentinel"),
-			 After.Num() > Before.Num()
-				 && FVector::Dist2D(After.Last(), Sentinel->GetActorLocation()) <= Effects::ShadowyEnemiesLightRadiusCm);
-	TestFalse(TEXT("so the Sentinel is not shrouded"), Sentinel->bShrouded);
-	TestTrue(TEXT("CONTROL: the Imp is shrouded"), Imp->bShrouded);
-	TestEqual(TEXT("every light is drawn"), Mode->ShadowyEnemiesLightZonesDrawn(), After.Num());
-
-	// AND ONCE, NOT ON EVERY BEAT: the Sentinel's light reaches it now.
-	Beat(Mode, 1);
-	TestEqual(TEXT("a second beat adds no light"), Mode->ShadowyEnemiesLightsNow().Num(), After.Num());
 	return true;
 }
 
@@ -74519,15 +74096,13 @@ bool FCataclysmSiegeLinesBuiltTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const int32 SeedFound = Mode->DungeonSeed;
 	TestTrue(TEXT("set-up: the floor has barricades"), Mode->SiegeLinesBarricadesNow() > 0);
 	TestEqual(TEXT("the panel counts them"), SiegePanelLine(Mode),
 			  FString::Printf(TEXT("siege lines: %d barricades, each with one gap"), Mode->SiegeLinesBarricadesNow()));
 
-	// THE SAME FLOOR WITH SHADOWY ENEMIES TOO HAS NO SECTIONS, SO NO BARRICADE, AND THE PANEL SAYS SO.
-	Mode->DungeonModifiers = {SiegeRow, FName(Effects::ShadowyEnemiesKey)};
-	Mode->DungeonSeed = SeedFound;
-	if (!TestTrue(TEXT("set-up: the same floor with Shadowy Enemies too was reached"), Mode->GoToFloor(2)))
+	// A CAVERNS FLOOR HAS NO SECTIONS, SO NO BARRICADE, AND THE PANEL SAYS SO.
+	Mode->Layout = ECataclysmFloorLayout::Caverns;
+	if (!TestTrue(TEXT("set-up: a Caverns floor was reached"), Mode->GoToFloor(2)))
 	{
 		return false;
 	}

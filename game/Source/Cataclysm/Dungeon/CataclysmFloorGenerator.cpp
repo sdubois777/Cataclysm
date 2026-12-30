@@ -676,7 +676,7 @@ namespace
 			}
 
 			// THE BOSS STANDS ON THE STAIRS, as every floor's boss stood before the room: the player crosses the room to
-			// it. Every rule that reads the boss against the exit -- the exit's light under Shadowy Enemies, the guide --
+			// it. Every rule that reads the boss against the exit -- the light at a Void floor's stairs, the guide --
 			// holds as it did.
 			Trial.Exit = Furthest;
 			Trial.BossSpot = Furthest;

@@ -179,6 +179,39 @@ struct FCataclysmLaidByAMinion
 	AActor* DealtBy = nullptr;
 };
 
+/** What a skill's own sentence says of the ailment it lays, and for whom: `UCataclysmAilments::LayStated`. */
+struct FCataclysmStatedAilment
+{
+	/** The row's own chance, 100 where it states none. The applier's own chance is added to it. */
+	float ChancePercent = 100.0f;
+
+	/** The strength the row states, 1 where it states none. */
+	float Magnitude = 1.0f;
+
+	/** The tags the applier's own chance is asked with. Null asks with none. */
+	const FGameplayTagContainer* SkillTags = nullptr;
+
+	/** What the skill cost, as a percent of maximum health, for a chance that asks; below nought when not known. */
+	float SkillHealthCostPercent = -1.0f;
+
+	/** The applier's own chance where it was asked before, as a ground zone asks when it is left. */
+	TOptional<float> OwnChancePercent;
+
+	/** Whether a blow lays it, which then takes what a skill set on the enemy too (`AddChancesSetOn`: Hemlock). */
+	bool bOfABlow = true;
+
+	/** Whether that blow was a critical strike, for Lethal Dose. */
+	bool bCritical = false;
+
+	/** What the strength is multiplied by at the end: a Necrosis torn out and laid elsewhere at twice what it is. */
+	float Times = 1.0f;
+
+	/** As `UCataclysmAilments::Apply` takes them. */
+	const UGameplayAbility* Skill = nullptr;
+	const FGameplayTagContainer* SkillTagsWithNoSkill = nullptr;
+	FName SkillRowWithNoSkill;
+};
+
 /**
  * A chance to apply an ailment on a hit, worked out where the blow is struck and
  * rolled where it lands. Issue #899.
@@ -290,6 +323,43 @@ public:
 										 const FGameplayTagContainer& SkillTags,
 										 float SkillHealthCostPercent = -1.0f,
 										 const AActor* Target = nullptr);
+
+	/** One ailment's chance of `ChancesFor`'s: what the attacker's own rows give it with these tags, nought with none. */
+	static float OwnChance(const UAbilitySystemComponent* Attacker, const FCataclysmAilmentKind& Kind,
+						   const FGameplayTagContainer& SkillTags, float SkillHealthCostPercent = -1.0f,
+						   const AActor* Target = nullptr);
+
+	/**
+	 * THE CHANCE AND THE STRENGTH OF AN AILMENT A SKILL'S OWN SENTENCE LAYS: the row's chance (100 where it states none)
+	 * and the character's own for that ailment are ONE sum, which `Application` turns into a chance and a magnitude. So
+	 * 100% and 45% from gear lay it at 1.45 times its strength, and 30% and 45% at a chance of 75%. The project owner,
+	 * 2026-12-03: "should be 'has 100% bleed chance'. This way the players own bleed chance counts towards it as well and
+	 * it scales appropriately with the magnitude and such"; from play on 2026-12-28.
+	 *
+	 * A ROW THAT STATES A STRENGTH ADDS IT TO THE SUM RATHER THAN MULTIPLYING IT: twice its strength is 200% on the scale
+	 * above, so with 45% from gear it is 2.45. `RowMagnitude` is 1 for a row that states none.
+	 */
+	static void StatedApplication(float RowChancePercent, float OwnChancePercent, float RowMagnitude, float& OutChance,
+								  float& OutMagnitude);
+
+	/**
+	 * Lay the ailment a skill's own sentence lays, once, at what `StatedApplication` comes to: ask the applier's own
+	 * chance, roll what is below 100, and `Apply` it. THE ONE PLACE EVERY SKILL, TRAP, GADGET, SHOT, WAITING WEAPON AND
+	 * ZONE DOES IT; a stated burn takes the same strength in `UCataclysmSkillEffects::ApplyBurn`.
+	 *
+	 * IT IS THE BLOW'S ONLY APPLICATION OF THAT AILMENT: the blow says which ailments its skill lays
+	 * (`FCataclysmHitDelivery::AilmentsItsSkillLays`), and `RollOnLandedBlow` does not roll those again.
+	 *
+	 * THE CALLER HAS ASKED WHETHER THE BLOW MAY: that it landed, "Non-critical hits cannot inflict ailments", and a
+	 * bleed's need of health (`BlowCanCarryABleed`).
+	 *
+	 * @return whether it was laid
+	 */
+	static bool LayStated(AActor* By, AActor* Target, const FCataclysmAilmentKind& Kind,
+						  const FCataclysmStatedAilment& Stated);
+
+	/** This ailment's bit in `FCataclysmHitDelivery::AilmentsItsSkillLays`. */
+	static int32 BitOf(const FCataclysmAilmentKind& Kind);
 
 	/**
 	 * Adds to chances that were asked with no enemy in hand what the rows that ask about `Target` give against it: a ground

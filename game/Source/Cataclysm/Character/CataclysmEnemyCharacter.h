@@ -897,6 +897,13 @@ public:
 	/** What the source named `Source` multiplies this creature's attack damage by; 1.0 when none. */
 	float DamageMultiplierFrom(const TCHAR* Source) const;
 
+	/**
+	 * Give this creature at least `Percent` evasion for a floor's rule, or 0 to take it off: Shadowy Enemies. The higher of
+	 * this and its own figure is written to its evasion at once, and by every recompute of its attributes. Asked again
+	 * with the same figure it does nothing.
+	 */
+	void SetLeastEvasionPercent(float Percent);
+
 	/** Every source's multiplier multiplied together: what `WriteAttackDamage` applies. */
 	float DamageMultiplierProduct() const;
 
@@ -2438,32 +2445,21 @@ public:
 	bool bCannotBeHurt = false;
 
 	/**
-	 * Whether this creature is shrouded now: on a floor carrying Shadowy Enemies, outside every light,
-	 * so no damage reaches it. `Void_Shadowy_Enemies`. Issues #1820 and #41.
-	 *
-	 * A FIELD OF ITS OWN AND NOT `bCannotBeHurt`, as ruled on 2026-09-26. Other rules read that one
-	 * as "a creature a rule made unhurtable" -- subjugation refuses it, Divine Wrath's beam passes
-	 * it, and a Blood Bond's release clears it -- and a shrouded creature is none of those. Written
-	 * by the dungeon game mode on the beat and on a fire hit, and by nothing else.
-	 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	bool bShrouded = false;
-
-	/**
-	 * Whether no damage reaches this creature now: it cannot be hurt, or it is shrouded, or Death's Spectral
-	 * Shift has it out of existence (2026-11-24). What `UCataclysmVitalAttributeSet` reads where it empties a
-	 * resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum and a
-	 * shrouded or phased creature where it is.
+	 * Whether no damage reaches this creature now: it cannot be hurt, or Death's Spectral Shift has it out of
+	 * existence (2026-11-24), or a floor's rule has it asleep. What `UCataclysmVitalAttributeSet` reads where it
+	 * empties a resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum
+	 * and a phased or sleeping creature where it is.
 	 */
 	bool TakesNoDamage() const
 	{
-		return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
+		return bCannotBeHurt || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
 	}
 
 	/**
 	 * Whether it sleeps for a floor's rule: the boss of a Hollow's last floor, until the floor's seals are shut. It does
 	 * nothing (`UCataclysmSkillEffects::CannotAct`), is nobody's target and takes no damage. The coordinating session,
-	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, for the reason `bShrouded` is. Written by the dungeon game mode
+	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, which other rules read as "a creature a rule made
+	 * unhurtable": subjugation refuses it, Divine Wrath's beam passes it. Written by the dungeon game mode
 	 * (`SettleTheHollowsBoss`) on every beat, and by nothing else. Not saved: the seals are, and they decide it.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -3252,6 +3248,12 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.0"))
 	float EvasionPercent = 0.0f;
+
+	/**
+	 * The least evasion this creature has for a floor's rule: Shadowy Enemies' 25, or 0 without it. ITS OWN FIGURE STANDS
+	 * WHERE IT IS HIGHER; the two are not added. Not saved: the floor's row gives it again on the first beat.
+	 */
+	float LeastEvasionPercent = 0.0f;
 
 	/**
 	 * How large an energy shield this creature carries, as a fraction of its
