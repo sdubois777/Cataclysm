@@ -323,7 +323,7 @@ class TestWhatACityFallingDoes:
         fired = body_of(run, "void UCataclysmEmpireRun::FireSurge(")
         # THE CALL ALONE, up to the loop over its wave: `RecordSurge(Today, bFromCityFall)` further down would match too.
         call = fired[fired.index("Surges->RollWave("):fired.index("for (FCataclysmDungeon& Dungeon : Wave)")]
-        assert call.rstrip().endswith("bFromCityFall);"), f"FireSurge no longer hands the fall's flag to RollWave: {call}"
+        assert "*/ bFromCityFall," in call, f"FireSurge no longer hands the fall's flag to RollWave: {call}"
 
 
 class TestWhatAnEmptyBoardDoes:

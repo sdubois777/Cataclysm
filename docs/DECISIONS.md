@@ -2,7 +2,42 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — Every Surge brings a Quest dungeon that still counts
+
+**The project owner, 2026-12-27, verbatim:** "Instead of making a guaranteed quest dungeon every 30 days, make it so at least one comes with every surge."
+It replaces the rule of 2026-12-26 below, which is gone from the game.
+
+- **It counts** when the Cataclysm that sent it is still active and its objectives are not complete, as before.
+- **When a Surge's own rolls give none, its last dungeon becomes one.** The Surge gets no larger, and every other dungeon in it is what it was.
+- **Whose it is:** the Cataclysm that sent that last dungeon, when it still needs one. Otherwise the one with the smallest share of its objectives done,
+  a tie to the first in the run's order.
+- **Every Surge:** the first of a run, the scheduled one, the one of an empty board and the one of a city's fall.
+- **When no active Cataclysm needs one**, the rolls stand. A Surge that finds no city with room lands nothing, and so brings none.
+
+**How often, worked out from the chance of 0.12 a dungeon.** Without the rule a Surge of 12 brings none 22% of the time, one of 8 36%, and one of 4, a city's
+fall, 60%. With it the average rises from 1.44 to 1.66 Quest dungeons in a Surge of 12, from 0.96 to 1.32 in one of 8, and from 0.48 to 1.08 in one of 4.
+
+**Details that are judgements of the session that built it, not rulings of the owner:** that the last dungeon is the one that changes, whose it is, and that
+War's comes past its two a day. The owner's words of 2026-10-17 on War were "up to 2 a wave"; the count by the day is the coordinating session's of
+2026-11-25, and held to it a second Surge on one day could bring none.
+
+**Saves keep their version, 23.** A file written between the two rules holds two values nothing reads any more. It loads, and they are left out of the next
+save. The 30 days are gone, so a map with no Quest dungeon waits for the next Surge.
+
+**The simulation has the rule too:** `TuningConfig.surge_always_holds_a_quest`, on. Measured on 2026-12-30 with no empire tree and the
+`triage` policy, 2,000 campaigns a row on the same seeds: the win rate goes from 44.0 to 46.9% at tier 1, 29.6 to 32.8% at tier 2 and 11.7 to 10.5%
+at tier 4. A sample this size moves by about 1.5 points by chance at tier 1 and 1 at tier 4, so tier 4 shows no clear change. `experiments.py` has not been
+run again.
+
+**What a Siege leaves, measured again** over 10,000 campaigns (seeds 0 to 9999, 773,697 dungeons), on the tests' two Cataclysms, Demonic and Death.
+Against a median walk of 6 / 9 / 4 days to an Outpost, a Bulwark and a Sanctuary, the slack is nineteen, thirty and fifty-one days. The Bulwark's walk was
+15: almost half of its dungeons are now Rifts of four days. 47,689 Sieges reached the map, about 4.77 a campaign where it was 5.87.
+
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
+
+**Replaced on 2026-12-30:** every Surge brings one instead, and this rule is gone from the game. See the entry of that date.
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".
 

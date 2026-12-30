@@ -1006,6 +1006,16 @@ class Simulation:
         held = cfg.quest_dungeon_chance * max(1.0, len(self.active_types) / volume)
         return min(1.0, held)
 
+    def still_needing_quests(self) -> list[str]:
+        """The active Cataclysms whose objectives are not complete, the furthest behind first.
+
+        BY THE SHARE OF ITS OWN COUNT DONE, a tie in the roster's drawn order. The
+        game's `UCataclysmEmpireRun::CataclysmsStillNeedingQuests`.
+        """
+        complete = self.cataclysms_complete()
+        return sorted((t for t in self.active_types if t not in complete),
+                      key=lambda t: self.objectives_by_type.get(t, 0) / self.cfg.quest_objectives_needed(t))
+
     def trigger_surge(self, from_city_fall: bool = False,
                       from_empty_board: bool = False) -> None:
         cfg = self.cfg
@@ -1037,7 +1047,13 @@ class Simulation:
         # `TuningConfig.quest_sieges_per_day_max`.
         quest_sieges: dict[str, int] = self.quest_sieges_made_today()
 
-        for _ in range(count):
+        # WHO THE ONE QUEST DUNGEON EVERY SURGE HOLDS MAY COME FROM, the owner's
+        # rule of 2026-12-27; empty when nobody needs one, and then none is owed.
+        # See `TuningConfig.surge_always_holds_a_quest`.
+        needing = self.still_needing_quests() if cfg.surge_always_holds_a_quest else []
+        holds_a_quest = not needing
+
+        for slot in range(count):
             idx = self.rng.choices(range(len(self.active_types)),
                                    weights=cmults, k=1)[0]
             ctype = self.active_types[idx]
@@ -1059,13 +1075,23 @@ class Simulation:
                      if self.rng.random() < quest_chance
                      else DungeonType.BASIC)
 
+            # THE LAST ONE IS THE QUEST DUNGEON THE SURGE OWES, when none before
+            # it was. AFTER THE CITY AND THE KIND ARE DRAWN, as the game does it,
+            # so no draw is added or skipped here.
+            owed = not holds_a_quest and slot == count - 1
+            if owed:
+                dtype = DungeonType.QUEST
+                if ctype not in needing:
+                    ctype = needing[0]
+                    pat = pats[self.active_types.index(ctype)]
+
             # AT MOST `quest_sieges_per_day_max` SIEGE-CARRYING QUEST DUNGEONS
             # FROM ONE CATACLYSM MADE ON ONE DAY, since 2026-10-17 (one wave
             # until 2026-11-25); a further Quest roll makes an ordinary dungeon.
             # `TuningConfig` quotes the owner.
             if (dtype is DungeonType.QUEST
                     and cfg.QUEST_SUBTYPE_BY_CATACLYSM.get(ctype) == "Siege"):
-                if quest_sieges.get(ctype, 0) >= cfg.quest_sieges_per_day_max:
+                if quest_sieges.get(ctype, 0) >= cfg.quest_sieges_per_day_max and not owed:
                     dtype = DungeonType.BASIC
                 else:
                     quest_sieges[ctype] = quest_sieges.get(ctype, 0) + 1
@@ -1104,6 +1130,7 @@ class Simulation:
             finally:
                 self.making_for = ""
             d.source = ctype
+            holds_a_quest = holds_a_quest or (dtype is DungeonType.QUEST and ctype in needing)
             if rift:
                 self.rifts_opened += 1
 
