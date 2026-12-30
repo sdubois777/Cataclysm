@@ -1,16 +1,17 @@
-"""Build what War's Greatsword leaves in the air and on the floor: eight effects of steel, dust, torn earth and one chain. In the editor:
+"""Build what War's Greatsword leaves in the air and on the floor: fifteen effects of steel, dust, torn earth, blood and one chain (`SYSTEMS`), and six
+materials (`SURFACES`). In the editor:
 
     python tools/run_editor_python.py --allow-rendering tools/generate_war_greatsword.py     # again until its last line says nothing is left
 
-NOT RUN YET (2026-12-26). It runs after `generate_war_effects.py`, whose materials and words it uses, and makes no picture, material or model of its own. It
-builds what has no file: to build one anew, remove its `.uasset` and run it again.
+It runs after `generate_war_effects.py`, `generate_war_signs.py` and `generate_war_heavy.py`, whose materials, pictures
+and words it uses, and makes no picture and no model. It builds what has no file: to build one anew, remove its `.uasset` and run it again.
 
 NOTHING HERE GLOWS (`docs/Skill_Looks.md`, "War"), and none of it lays a floor. The slabs, the ring that is ripped open and the split are stones and pictures
 of the ground (`ACataclysmGroundLook`), the banner and the sword are models (`CataclysmWarGreatswordLooks.cpp`).
 
 HOW LARGE EACH IS: `_Long`, `_Sentence`, `_Neck_Bar` and `_Chain` run along their own X or reach round their middle, 250, 400, 800 and 1000 cm; `_Decree` and
-`_Cleft` reach 800 and 400 cm from their middle; `_Point_Drags` and `_Gash` are made for a body 180 cm high. `CataclysmSkillVisualsWarGreatsword.cpp` holds
-these sizes.
+`_Cleft` reach 800 and 400 cm from their middle, `_Banner_Dust` and `_Cloth_Dust` 1000 and 500; `_Point_Drags` and `_Gash` are made for a body 180 cm high.
+`CataclysmSkillVisualsWarGreatsword.cpp` holds these sizes.
 """
 from __future__ import annotations
 

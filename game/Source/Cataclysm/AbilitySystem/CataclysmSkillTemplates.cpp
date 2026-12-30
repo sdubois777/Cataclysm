@@ -9380,6 +9380,8 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), Where, FloorZ);
 	const FVector Foot(Where.X, Where.Y, FloorZ);
 	const float Yaw = static_cast<float>((Where - Self->GetActorLocation()).Rotation().Yaw);
+	// AS IT WAS LAID, every row that widens it included.
+	const float GroundCm = Ground ? Ground->RadiusCm : 0.0f;
 
 	// A ROW THAT LEAVES THE CHARACTER ARMED PLANTS NOTHING: Sundering Throw's skill enchantment (WAR-GS-S-3, ruled by the
 	// coordinating session 2026-12-14), "no longer disarms you; the sword is back in your hand at once and its ground
@@ -9390,7 +9392,7 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 		if (Ground && bOwnLook)
 		{
 			// THE SPLINTERS ALONE, for as long as their ground lasts, and the sword on its way back. One a trap or a copy threw came out of nobody's hand.
-			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr);
+			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr, GroundCm);
 			if (!bFreeRepeat && !CastingDevice())
 			{
 				ACataclysmPlantedWeapon::ShowItComeBack(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), Where);
@@ -9406,7 +9408,7 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 		if (Ground && bOwnLook)
 		{
 			// ITS SPLINTERS STAND ALL THE SAME, or nobody would see the ground.
-			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr);
+			UCataclysmMinionBodyComponent::GiveTo(*Ground, LooksAs(), FCataclysmMinionBodies::StandingSplinters, Foot, Yaw, /*InsteadOf=*/nullptr, GroundCm);
 		}
 		return nullptr;
 	}
@@ -9456,7 +9458,7 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	}
 
 	// IT IS SEEN STANDING THERE, slanting the way it flew. A picture and nothing else.
-	UCataclysmMinionBodyComponent::GiveTo(*Sword, SkillRow, FCataclysmMinionBodies::StandingSword, Foot, Yaw, /*InsteadOf=*/nullptr);
+	UCataclysmMinionBodyComponent::GiveTo(*Sword, SkillRow, FCataclysmMinionBodies::StandingSword, Foot, Yaw, /*InsteadOf=*/nullptr, GroundCm);
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' embedded its weapon at %s; it comes back by itself in %.1f seconds."),
 		   *SkillName, *Where.ToCompactString(), Params.GroundDuration);
