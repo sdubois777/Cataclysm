@@ -58,6 +58,8 @@ class Pose:
     box: tuple = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     #: 0: the feet stand on the floor. 1: they turn with the shin, for one who lies.
     limp: float = 0.0
+    #: How each elbow is swung round the line from shoulder to wrist, in degrees; above nought it goes up on the left and down on the right.
+    elbows: tuple = (0.0, 0.0)
 
 
 class Man:
@@ -96,6 +98,9 @@ def solve(man, pose: Pose):
         place[arm[0]] = place[f"collar_{s}"] + turn[f"collar_{s}"] @ (J[arm[0]] - J[f"collar_{s}"])
         goal = place["chest"] + turn["chest"] @ (J[arm[2]] - J["chest"] + np.array(getattr(pose, f"hand_{s}"), float))
         turn[arm[0]], turn[arm[1]] = limb(place[arm[0]], goal, *rest, bent_along(*rest, goal - place[arm[0]], turn["chest"]))
+        if pose.elbows[k]:
+            swung = _about(goal - place[arm[0]], pose.elbows[k])
+            turn[arm[0]], turn[arm[1]] = swung @ turn[arm[0]], swung @ turn[arm[1]]
         place[arm[1]] = place[arm[0]] + turn[arm[0]] @ rest[0]
         hang(arm[2], turned(*getattr(pose, f"wrist_{s}")))
         leg = [f"{n}_{s}" for n in ("thigh", "shin", "foot", "toes")]
@@ -126,15 +131,21 @@ def _between(a, b, share):
     if angle < 1e-6:
         return a
     axis = np.array((way[2, 1] - way[1, 2], way[0, 2] - way[2, 0], way[1, 0] - way[0, 1])) / (2 * np.sin(angle))
+    return a @ _about(axis, np.degrees(angle * share))
+
+
+def _about(axis, degrees):
+    """A turn about any axis."""
+    axis, angle = np.asarray(axis, float) / np.linalg.norm(axis), np.radians(degrees)
     k = np.array(((0, -axis[2], axis[1]), (axis[2], 0, -axis[0]), (-axis[1], axis[0], 0)))
-    return a @ (np.eye(3) + np.sin(angle * share) * k + (1 - np.cos(angle * share)) * k @ k)
+    return np.eye(3) + np.sin(angle) * k + (1 - np.cos(angle)) * k @ k
 
 
 # the chains --------------------------------------------------------------------------------------------------------------
 
 
-def _off_the_body(man, bones, p):
-    """Pushes the links out of his body, out of the coffin and up from the floor."""
+def off_his_parts(man, bones, p):
+    """Pushes points out of the round parts of his body."""
     for a, b, r in man.round:
         start = bones[a][1]
         way = bones[b][1] - start
@@ -142,6 +153,11 @@ def _off_the_body(man, bones, p):
         off = p - near
         far = np.maximum(np.linalg.norm(off, axis=1), 1e-6)
         p += off / far[:, None] * np.maximum(r + 2.0 - far, 0)[:, None]
+
+
+def _off_the_body(man, bones, p):
+    """Pushes the links out of his body, out of the coffin and up from the floor."""
+    off_his_parts(man, bones, p)
     turn, at = bones["coffin"]
     turn = turn @ man.turn
     q = (p - at) @ turn
