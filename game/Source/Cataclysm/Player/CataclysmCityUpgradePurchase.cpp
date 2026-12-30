@@ -190,10 +190,10 @@ namespace CataclysmCityUpgradePurchase
 			After = -1;
 		}
 		const FString Effect = UCataclysmCityUpgradeMapping::EffectTextFor(RowName);
-		// A RAISE NAMES THE TIER IT REACHES (issue #1265), before the row's sentence.
+		// A RAISE NAMES THE LEVEL IT REACHES (issue #1265; "level" since 2026-12-30), before the row's sentence.
 		const FString Named = Effect.IsEmpty() ? RowName.ToString() : Effect;
 		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::UpgradeLine(
-			bRaise ? FString::Printf(TEXT("Raise to tier %d: %s"), UpgradeTier, *Named) : Named, Run, CityId, Price, After,
+			bRaise ? FString::Printf(TEXT("Raise to level %d: %s"), UpgradeTier, *Named) : Named, Run, CityId, Price, After,
 			Run->BuildReadyDay(CityId), bRush));
 		return ECataclysmCityUpgradeResult::Bought;
 	}

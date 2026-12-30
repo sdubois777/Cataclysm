@@ -322,6 +322,73 @@ exposure, bloom or tone curve, or how it reads in the tenth of a second in which
 
 ---
 
+## 2026-12-30 — The empire tree's circles open with the run's tier, seven crafting and gold nodes move, and one respec is free
+
+**The project owner, 2026-12-30, verbatim:** "On a fresh start such as ssf, the game is pretty difficult. Like perfect through t1 and then if you rush
+it you have a bad time in t2. However, if I play on a character with my gold and full empire tree... it's way too easy. I think I got to t3 by level 18
+with no issues and had ridiculous gear." And: "I think the solution might be a mix of giving less dungeon passive points and moving some of the more
+powerful crafting nodes further up the tree, as well as limiting how many floors you can reduce dungeons to." To the coordinating session's plan: "Yes,
+build it", and of the circles: "You know what, I completely forgot abut the circles on the tree. Great call on that."
+
+**Measured in the owner's logs by the coordinating session:** tier 1 took 22 floors with the full tree against 86 for the Solo Self-Found character; at
+level 15 in tier 2 the crafted affixes on the gear were worth 3.3 times as much; Tax Collection paid 333,507 gold in tier 2 and the dungeons 137,104.
+
+**The one rule, which gold and city upgrade levels share (their entry is the other part's).** A run has an OPEN TIER: its difficulty tier, at most 4.
+A run saved before this day keeps everything open, tier 4, until it is won: the run after a loss replays the same tier and keeps what the lost
+run had open, and the run after the win opens with its tier, as every new run does. Without a run, in the front end, the tree is read as in tier 1.
+A practice fight opens what the campaign's run opens, whatever tier the practised boss has: a practice is fought with the character as it stands in
+its campaign (the coordinating session's ruling, 2026-12-30).
+
+**What is decided for the tree.**
+
+- **A node works only while the open tier is at least the tier of the circle it stands in.** The tree file draws circles at 280, 410 and 540 and
+  labels the four bands TIER 1 to TIER 4; a node's tier is its band. The four picks of the centre follow their text ("as you enter Tier 1" to "Tier
+  4"), not their place, and the four branch capstones are of tier 4. That gives 37, 39, 41 and 42 nodes.
+- **A node below the open tier sleeps.** It keeps its points and does nothing. A node that counts the points of a branch counts the waking ones only.
+  Imperial Prowess's extra option sleeps with the milestone that grants it, which is the last one.
+- **Buying is unchanged.** A sleeping node can be bought; a line's requirement and the 25, 50, 100 and 200 points of the milestones count every point.
+- **The screen says it before a point is spent.** A sleeping node's mark is drawn faint, and its tool tip and its detail end "Works from tier 3. This run
+  is in tier 1." The whole tree's line reads "The whole tree: 26 points spent, 14 work now".
+- **One respec is free** for every account record and every Solo Self-Found character saved before this day; a new account or character has none. It
+  is used before a paid one, passes no day, and its button reads "Respec: free". The records keep their versions, 8 and 19: a file without the value
+  reads 1.
+
+**What moved in the tree file.** Every node kept its row name, so no save loses a point.
+
+| Node | Circle | Opens from | Leads to |
+|---|---|---|---|
+| Tool Maintenance | 1 to 3 | Stable Compounds 8 | Residue Protocols 4, Tempting Fate 8, Limited Knowledge 2 |
+| Limited Knowledge | 1 to 3 | Tool Maintenance 2 | |
+| Architectural Synergy | 2 to 3 | Stable Compounds 8 | |
+| Tax Collection | 1 to 3 | Golden Age 3 | |
+| Apprentice Smith | 1 to 2 | Industrial Speed 1 | Master Craftsman 4 |
+| Heat Shielding | 3 to 1, a starting node | | Stable Compounds 4 |
+| Forge Upgrades | 2 to 1 | Workshop Upgrades 2 or Rough Draft 2 | Industrial Speed 4 |
+| Steady Hands | stays | Stable Compounds 10 | |
+| Master Trader | stays | Minting Rights 2 | Thrifty 8 |
+
+The tree has 159 nodes and 160 lines, one more line than before: Tax Collection was a starting node and now has one into it.
+
+**Two rulings of the coordinating session, 2026-12-30, where the plan's numbers could not stand.** Tempting Fate asks for Tool Maintenance in full, 8
+points, where the plan said 5: a keystone asks its parent in full, and that rule and its test stay. The keystone therefore costs 3 points more on its way.
+Master Trader hangs on Minting Rights at 2, where the plan said Coinage: the line from Coinage passed 16.6 units from Minting Rights' mark and crossed
+another line; the one from Minting Rights is 84.6 long and crosses nothing.
+
+**Judgements of the session that built it, not rulings of the owner.** Where Limited Knowledge, Architectural Synergy and Tax Collection stand inside
+their circle. That a sleeping mark is its kind's colour at 35%. That "work now" is said on the whole tree's line and not on a branch's. That a free
+respec needs no run, since it takes no days from one. That the free respec is a count beside the tree in the record that holds the tree.
+
+**A tree whose line the moves broke loses nothing.** A load returns the points of nodes the table no longer has and does nothing else to a tree; a line
+is asked about only when a point is spent. So 5 points in Limited Knowledge without Tool Maintenance stay and work (from tier 3), and a sixth is refused
+until the line is open again. The free respec is there for whoever wants them elsewhere.
+
+**The generator guards the circles.** `tools/generate_datatables.py` works the column `WorksFromTier` of `game/Data/EmpireTreeNodes.csv` out of
+`docs/Empire_Development_Tree_Final.json` and refuses a line that leads from an outer circle to an inner one, a node nearer than 1 unit to a circle,
+and a pick of the centre whose text names no tier. `tools/tests/test_empire_tree_circles.py` and `tools/tests/test_empire_tree_circles_in_the_game.py`
+hold the rules.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
@@ -573,6 +640,92 @@ thrown up over the struck quarter". The red warning before it stays as it is.
 
 It had three users, all the Warlord's, and all three are changed alike: the Volley, each Siege Standard's salvo, and Kingsfall's sand
 (which leaves the centre stone out). The figures of the ground are judgements, unseen so far.
+
+---
+
+## 2026-12-30 — What you own opens with each tier: half the floors, Hunting Grounds, city upgrade levels and the gold of earlier runs
+
+The project owner, 2026-12-30: "On a fresh start such as ssf, the game is pretty difficult. Like perfect through t1 and then if you rush it you
+have a bad time in t2. However, if I play on a character with my gold and full empire tree... it's way too easy. I think I got to t3 by level 18
+with no issues and had ridiculous gear." And: "I think the solution might be a mix of giving less dungeon passive points and moving some of the
+more powerful crafting nodes further up the tree, as well as limiting how many floors you can reduce dungeons to." To the plan the coordinating
+session wrote from that: "Yes, build it".
+
+Measured in the owner's logs: tier 1 in 22 floors, against 86 for the Solo Self-Found character; Tax Collection paid 333,507 gold in tier 2 and
+the dungeons 137,104. This entry is the part about dungeons, city upgrades and gold. The empire tree's circles have their own entry.
+
+**The one rule all of it shares.** The open tier is the difficulty tier of the run, at most 4, and at 4 everything is open
+(`UCataclysmEmpireRun::OpenTier`). A run that was being played before this day answers 4 until it enters its next tier, so the character the
+owner is playing keeps what it has until then. A character made on an account that holds nothing loses nothing by it, and a Solo Self-Found
+character never has gold closed, because all its gold is its own (below).
+
+**A dungeon never has fewer than half its starting floors, rounded up.** The starting floors are the ones the walk's minimum of 2026-12-17 is
+counted from: the roll, halved first by Tactical Entry. The city's Explorer upgrade and the tree's Collapsed Passages are held to it together
+(`UCataclysmSurgeScheduler::FewestFloorsFor`), in an ordinary dungeon and in a Fallen City's. 50 floors keep 25, 5 keep 3. This replaces the
+owner's sentence of 2026-12-17, "So you can lower it down to 1 floor and it would still take 25 days to run": the walk's minimum stands, the one
+floor does not. A Cow Level, a Rift and a Hollow keep their floors as before, and so does the Cataclysm boss dungeon. A dungeon already on the
+map keeps the floors it has. The simulation holds the same limit (`fewest_floors_share` in `sim/cataclysm_sim/config.py`).
+
+**Hunting Grounds takes Charted Shortcuts' place.** The owner: "For some of the nodes that cut the number of floors, what do you think about
+changing those to something like increasing enemy rarities? So the player could "juice" their dungeons by ramping the number of stronger
+enemies", and of where the two floor nodes stand: "I like it. But swap charted shortcuts and collapsed passages so the floor cutting one is
+further up the tree." Charted Shortcuts removed one floor a point, 20 points. Hunting Grounds has its place, its lines and its 20 points, and
+reads: "2.5% of a dungeon's ordinary enemies per point become Elites, Legendaries or Heralds instead."
+
+- **How it is rolled.** An enemy's rank is one draw against the tier's shares. The node moves a part of the Common share to the three ranks
+  above it, in the proportion they already have, and the draw is the same draw, so a floor's other rolls do not shift. At 20 points half the
+  Commons are raised. It is not doubled by One-Day Specialist.
+- **Where it acts.** In every dungeon of the empire, on every rank that is rolled: a floor's enemies, waves, ambushes, a Hollow seal's waves
+  and a War squad's rung. A creature placed with a set rank is not touched, and a floor opened without the empire rolls as before.
+- **It is a new row**, `basic_expl_t3h`, because a saved point in the old row meant a floor less. The old row is gone, so its points come back
+  free (`ReturnPointsOfRetiredNodes`). When the points of Charted Shortcuts come back, points in Rapid Descent and Relentless Pursuit stay and
+  work, but more are refused until Hunting Grounds holds 4 points (Rapid Descent) or 16 (Relentless Pursuit), unless another line into the
+  node is open, as Pathfinding's is to Relentless Pursuit at 8.
+- **Judgements, unplayed:** 2.5% a point; that the three ranks share the raise in their own proportion; that it is not modelled in the
+  simulation, whose Explorer preset now adds 5 floors at tier 1 where it removed 15.
+
+**Level 2 of a city upgrade opens in tier 2, and level 3 in tier 3.** The city screen says "level" for a city upgrade everywhere since this
+day, "Raise to level 2" and "Already at level 3." (it said "tier", the word for the difficulty). One-time upgrades alike. `UCataclysmEmpireRun::WouldRaiseCityUpgrade`
+refuses the raise with `LevelNotOpenYet`; a purchase is level 1 and open in every run. A level that is built or being built keeps working in
+any tier, because nothing that finishes or reads a level asks which tier is open. Prices stay. Where the price stood the city screen says
+"Level 2 opens in tier 2."
+
+**The gold of earlier runs: 50,000 can be used in tier 1, 150,000 in tier 2, 400,000 in tier 3, all of it from tier 4.** The limit is a total
+over the run. The run record keeps two numbers: the gold earned in this run and not yet spent, and how much earlier gold the run has used.
+
+- **Usable gold = this run's gold + (the limit - the earlier gold used), at most the balance.** A payment takes this run's gold first.
+  Everything added to the balance is this run's: a dungeon's gold, the day's income, a sale, a price given back.
+- **One place.** The balance is read and written only by the gold functions of `game/Source/Cataclysm/Player/CataclysmGameInstance.cpp`.
+  `GoldHeldBy` answers the usable gold, so every price check and every effect that counts gold held counts only that: Venture Capital,
+  Imperial Reserve, The Gilded Path, Wealth Interest, Treasury Guard. A purchase on credit takes the usable gold and owes the rest, and a
+  debt's daily part is paid from usable gold.
+- **What the player reads.** The usable gold where gold is shown, and while some is closed one more line: "1,179,083 more from earlier runs
+  opens in higher tiers." The city screen, the empire map, the forge and the merchant show it. The inventory shows the usable gold only:
+  its header is one line high and the sentence does not fit beside the count, a held item's name and the tabs.
+- **"This run" is the character's whole climb.** A win and a loss hand both numbers to the next run, so what a character earned in tier 1 is
+  still its own in tier 2, the limit is one total (150,000 in tier 2 includes what tier 1 used), and a loss gives no new limit. The gold of
+  earlier runs is what the balance held before the character began, and what other characters of the account add.
+- **A Solo Self-Found character's own balance follows the same functions.** One made after this day earns all its gold itself, so none of it
+  is ever closed. ONE THAT EXISTS TODAY was saved without the count of its own gold, which would read 0 and close what it had saved once it
+  wins its present tier. Its balance has no other source, so a load counts all of it as its own
+  (`FCataclysmSaveLoad::CharacterAndRun`), with its run record and when that record is missing and a new run is begun.
+- **An ordinary character whose run record is missing** gets a new run that counts from 0, and all the gold of its account is then gold of
+  earlier runs: nothing can tell what the character earned from what the account held before it. Left as it is.
+- **A character played before this day** has everything open until it finishes its tier. What it earns from now on is counted as its own;
+  what it pays from its earlier gold until then is not counted against the limit of the tier it enters next.
+- **Saved** as two new values of the run record with the default 0; the record's version stays 23.
+- **Judgements of the session that built it:** a price given back counts as this run's gold, which leaves exactly as much usable as before
+  the payment; the gold a run earned is never counted as more than the balance holds, because another character of the account may have
+  spent it; the two numbers go on from run to run of a character, and the earlier gold a run pays while everything is open is not counted;
+  with no run at all (the front end) the whole balance is shown.
+
+**Sources.** No other game was looked at for the limits: they come from the owner's own logs above and are this game's judgement. Holding back
+what earlier play earned until the player reaches the content it was earned in has the shape of Path of Exile's atlas and Last Epoch's
+monolith, which open their stronger rewards by progress; that likeness is from memory and was not fetched again for this entry.
+
+**Not proved.** The Unreal tests of all four were not run by the session that wrote them (`Cataclysm.Surge.`, `Cataclysm.EmpireTreeWalk.`,
+`Cataclysm.EnemyRarity.`, `Cataclysm.CityUpgradeRaise.`, `Cataclysm.EarlierGold.`, `Cataclysm.EarlierGoldOfTheRun.`). Nobody has played a
+dungeon with Hunting Grounds or read the new lines on a screen.
 
 ---
 

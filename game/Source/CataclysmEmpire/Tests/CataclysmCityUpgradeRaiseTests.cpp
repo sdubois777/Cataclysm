@@ -244,7 +244,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeRaiseRefusalsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A raise is refused when the city does not hold the upgrade, when it is at tier 3 ("Already at tier 3."), for the
+ * A raise is refused when the city does not hold the upgrade, when it is at tier 3 ("Already at level 3."), for the
  * cleanse, for a tier other than the next, while another build is under way on the city, on a besieged or fallen city,
  * and for gold; and a raise does not take a slot: a full city may raise. Prints "RAISE REFUSALS".
  */
@@ -308,10 +308,115 @@ bool FCataclysmCityUpgradeRaiseRefusalsTest::RunTest(const FString&)
 	TestEqual(TEXT("a full city may raise, paid"), Full, ECataclysmCityUpgradeResult::Bought);
 	TestEqual(TEXT("one build at a time"), Building, ECataclysmCityUpgradeResult::BuildUnderWay);
 	TestEqual(TEXT("at tier 3"), AtTop, ECataclysmCityUpgradeResult::AtTheTopTier);
-	TestEqual(TEXT("saying so"), Say(ECataclysmCityUpgradeResult::AtTheTopTier), FString(TEXT("Already at tier 3.")));
+	TestEqual(TEXT("saying so"), Say(ECataclysmCityUpgradeResult::AtTheTopTier), FString(TEXT("Already at level 3.")));
 	TestEqual(TEXT("set-up: the ordinary city holds the upgrade"), HeldThere, ECataclysmCityUpgradeResult::Bought);
 	TestEqual(TEXT("a besieged city"), Besieged, ECataclysmCityUpgradeResult::CityIsBesieged);
 	TestEqual(TEXT("a fallen city"), Fallen, ECataclysmCityUpgradeResult::CityHasFallen);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeRaiseOpensWithTheTierTest,
+	"Cataclysm.CityUpgradeRaise.ALevelOpensWithTheRunsTierAndALevelHeldKeepsWorking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's yes of 2026-12-30: level 2 of a city upgrade can be bought from open tier 2 and level 3 from 3, one-time
+ * upgrades alike. In a run that opens with its tier, at tier 1 a raise to level 2 is refused whatever gold is held,
+ * "Level 2 opens in tier 2."; at tier 2 it goes through and level 3 is refused; at tier 3 level 3 goes through. A level
+ * being built when the tier is lower is finished and acts. CONTROL: a run that does not open with its tier, as every
+ * run saved before that day, raises to level 3 at tier 1. Prints "RAISE BY TIER".
+ */
+bool FCataclysmCityUpgradeRaiseOpensWithTheTierTest::RunTest(const FString&)
+{
+	using namespace CataclysmCityUpgradeRaiseTest;
+
+	const FCataclysmCityUpgrade Walls = Make(ECataclysmCityUpgradeEffect::MaxDefence, 0.2f, 1);
+	const FCataclysmCityUpgrade WallsTwo = Make(ECataclysmCityUpgradeEffect::MaxDefence, 0.3f, 2);
+	const FCataclysmCityUpgrade WallsThree = Make(ECataclysmCityUpgradeEffect::MaxDefence, 0.4f, 3);
+	const FCataclysmCityUpgrade Remove = Make(ECataclysmCityUpgradeEffect::RemoveDungeons, 0.25f, 1);
+	const FCataclysmCityUpgrade RemoveTwo = Make(ECataclysmCityUpgradeEffect::RemoveDungeons, 0.5f, 2);
+	constexpr int64 Plenty = 100000000;
+
+	UCataclysmEmpireRun* Run = MakeClearedRun();
+	Run->bOpensWithTheTier = true;
+	Run->DifficultyTier = 1;
+	const int32 PillarId = Run->Map->PillarId;
+	const FCataclysmCity* Pillar = Run->Map->Find(PillarId);
+	const float Base = Pillar->MaxDefence;
+
+	// LEVEL 1 IS OPEN IN EVERY RUN.
+	const ECataclysmCityUpgradeResult LevelOne = Run->BuyCityUpgrade(PillarId, Walls, 10000, Plenty);
+	const ECataclysmCityUpgradeResult OneTimeOne = Run->BuyCityUpgrade(PillarId, Remove, 10000, Plenty);
+	const ECataclysmCityUpgradeResult TwoAtOne = Run->WouldRaiseCityUpgrade(PillarId, WallsTwo, 20000, Plenty);
+	const ECataclysmCityUpgradeResult TwoAtOneRaised = Run->RaiseCityUpgrade(PillarId, WallsTwo, 20000, Plenty);
+	const int32 TierAfterTheRefusal = Held(*Run, PillarId, Walls.RowName) ? Held(*Run, PillarId, Walls.RowName)->Tier : -1;
+	const ECataclysmCityUpgradeResult OneTimeTwoAtOne = Run->WouldRaiseCityUpgrade(PillarId, RemoveTwo, 20000, Plenty);
+
+	Run->DifficultyTier = 2;
+	const ECataclysmCityUpgradeResult TwoAtTwo = Run->WouldRaiseCityUpgrade(PillarId, WallsTwo, 20000, Plenty);
+	const ECataclysmCityUpgradeResult OneTimeTwoAtTwo = Run->WouldRaiseCityUpgrade(PillarId, RemoveTwo, 20000, Plenty);
+	// BOUGHT AT TIER 2 WITH ITS 12 BUILD DAYS, AND THE TIER THEN LOWERED BY HAND, which no run does: it stands for any
+	// level bought before, and shows that nothing which finishes or reads a level asks which tier is open.
+	const ECataclysmCityUpgradeResult Raised =
+		Run->RaiseCityUpgrade(PillarId, WallsTwo, 20000, Plenty, UCataclysmCityUpgradeRules::BuildDaysFor(2));
+	Run->DifficultyTier = 1;
+	Run->AdvanceDays(UCataclysmCityUpgradeRules::BuildDaysFor(2));
+	const int32 TierHeld = Held(*Run, PillarId, Walls.RowName) ? Held(*Run, PillarId, Walls.RowName)->Tier : -1;
+	const float MaxHeld = Pillar->MaxDefence;
+
+	Run->DifficultyTier = 2;
+	const ECataclysmCityUpgradeResult ThreeAtTwo = Run->WouldRaiseCityUpgrade(PillarId, WallsThree, 40000, Plenty);
+	Run->DifficultyTier = 3;
+	const ECataclysmCityUpgradeResult ThreeAtThree = Run->WouldRaiseCityUpgrade(PillarId, WallsThree, 40000, Plenty);
+	Run->DifficultyTier = 8;
+	const ECataclysmCityUpgradeResult ThreeAtEight = Run->WouldRaiseCityUpgrade(PillarId, WallsThree, 40000, Plenty);
+
+	// CONTROL: A RUN SAVED BEFORE 2026-12-30 DOES NOT OPEN WITH ITS TIER, and has every level open at tier 1.
+	UCataclysmEmpireRun* Older = MakeClearedRun();
+	Older->DifficultyTier = 1;
+	const int32 OlderPillar = Older->Map->PillarId;
+	Older->BuyCityUpgrade(OlderPillar, Walls);
+	const ECataclysmCityUpgradeResult OlderTwo = Older->RaiseCityUpgrade(OlderPillar, WallsTwo);
+	const ECataclysmCityUpgradeResult OlderThree = Older->RaiseCityUpgrade(OlderPillar, WallsThree);
+
+	const auto Say = [](ECataclysmCityUpgradeResult Result) { return UCataclysmCityUpgradeRules::ResultText(Result); };
+	AddInfo(FString::Printf(TEXT("RAISE BY TIER: level 1 \"%s\" and one-time \"%s\"; at tier 1 level 2 \"%s\" (raise \"%s\", "
+								 "tier %d, one-time \"%s\"); at tier 2 level 2 \"%s\" (one-time \"%s\"), raised \"%s\", then "
+								 "at tier 1 held at tier %d with max %.1f of base %.1f; level 3 at tier 2 \"%s\", at 3 "
+								 "\"%s\", at 8 \"%s\"; older run \"%s\" and \"%s\"; says \"%s\" and \"%s\""),
+							*Say(LevelOne), *Say(OneTimeOne), *Say(TwoAtOne), *Say(TwoAtOneRaised), TierAfterTheRefusal,
+							*Say(OneTimeTwoAtOne), *Say(TwoAtTwo), *Say(OneTimeTwoAtTwo), *Say(Raised), TierHeld, MaxHeld,
+							Base, *Say(ThreeAtTwo), *Say(ThreeAtThree), *Say(ThreeAtEight), *Say(OlderTwo), *Say(OlderThree),
+							*UCataclysmCityUpgradeRules::LevelOpensText(2), *UCataclysmCityUpgradeRules::LevelOpensText(3)));
+
+	TestEqual(TEXT("set-up: the run opens with its tier, and tier 1 is open"), Run->bOpensWithTheTier, true);
+	TestEqual(TEXT("level 1 is bought at tier 1"), LevelOne, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("and a one-time upgrade's level 1"), OneTimeOne, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("level 2 is not open at tier 1, whatever gold is held"), TwoAtOne,
+			  ECataclysmCityUpgradeResult::LevelNotOpenYet);
+	TestEqual(TEXT("so the raise is refused"), TwoAtOneRaised, ECataclysmCityUpgradeResult::LevelNotOpenYet);
+	TestEqual(TEXT("and the upgrade stays at level 1"), TierAfterTheRefusal, 1);
+	TestEqual(TEXT("a one-time upgrade alike"), OneTimeTwoAtOne, ECataclysmCityUpgradeResult::LevelNotOpenYet);
+	TestEqual(TEXT("level 2 is open at tier 2"), TwoAtTwo, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("a one-time upgrade alike"), OneTimeTwoAtTwo, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("set-up: raised at tier 2"), Raised, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("A LEVEL BOUGHT IS FINISHED AND HELD though the tier open is lower"), TierHeld, 2);
+	TestEqual(TEXT("and it acts: the base times 1.3"), MaxHeld, Base * 1.3f, 0.5f);
+	TestEqual(TEXT("level 3 is not open at tier 2"), ThreeAtTwo, ECataclysmCityUpgradeResult::LevelNotOpenYet);
+	TestEqual(TEXT("level 3 is open at tier 3"), ThreeAtThree, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("and at every tier above"), ThreeAtEight, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("CONTROL: a run that does not open with its tier raises to level 2 at tier 1"), OlderTwo,
+			  ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("CONTROL: and to level 3"), OlderThree, ECataclysmCityUpgradeResult::Bought);
+	TestEqual(TEXT("a level opens in the tier of its own number"), UCataclysmCityUpgradeRules::OpenTierForLevel(1), 1);
+	TestEqual(TEXT("level 2 in tier 2"), UCataclysmCityUpgradeRules::OpenTierForLevel(2), 2);
+	TestEqual(TEXT("level 3 in tier 3"), UCataclysmCityUpgradeRules::OpenTierForLevel(3), 3);
+	TestEqual(TEXT("the words for level 2"), UCataclysmCityUpgradeRules::LevelOpensText(2),
+			  FString(TEXT("Level 2 opens in tier 2.")));
+	TestEqual(TEXT("the words for level 3"), UCataclysmCityUpgradeRules::LevelOpensText(3),
+			  FString(TEXT("Level 3 opens in tier 3.")));
+	TestEqual(TEXT("and the refusal without a level"), Say(ECataclysmCityUpgradeResult::LevelNotOpenYet),
+			  FString(TEXT("That level opens in a higher tier.")));
 	return true;
 }
 

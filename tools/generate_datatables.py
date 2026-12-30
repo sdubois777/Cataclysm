@@ -53,6 +53,7 @@ import dataclasses
 import functools
 import io
 import json
+import math
 import pathlib
 import re
 import sys
@@ -6088,7 +6089,7 @@ EMPIRE_TREE_BUILT = {
     # point (V11, 2026-11-22).
     "Civic Pride": 9,
     # Explorer.
-    "Pacing": 4, "Fleet Footed": 4, "Charted Shortcuts": 4, "Collapsed Passages": 4,
+    "Pacing": 4, "Fleet Footed": 4, "Hunting Grounds": 4, "Collapsed Passages": 4,
     "Opportunist": 4, "Tactical Entry": 4,
     "Rapid Descent": 4, "Deep Boring": 4, "Architect of Greed": 4,
     "Infinite Depths": 4, "Architectural Insight": 4,
@@ -6229,6 +6230,57 @@ def _empire_branch(node: dict) -> str:
     return "Artisan" if north > 0.0 else "Treasury"
 
 
+#: THE TREE'S CIRCLES, AND THE TIER OF A RUN EACH OPENS IN. The owner's yes of 2026-12-30: a node works only in a run
+#: whose open tier (`UCataclysmEmpireRun::OpenTier`) is at least its circle's. The tree file draws rings at these three
+#: radii, with the labels TIER 1 to TIER 4 between them: a node nearer the centre than 280 is of tier 1, nearer than
+#: 410 of tier 2, nearer than 540 of tier 3, and every other of tier 4. A node is where its mark is drawn, its
+#: `position`, since the screen centres the mark there and the rings on the origin.
+EMPIRE_TREE_CIRCLES = (280.0, 410.0, 540.0)
+
+#: The highest tier a circle opens in; a run at this tier or above has the whole tree.
+EMPIRE_TREE_TIERS = len(EMPIRE_TREE_CIRCLES) + 1
+
+#: How near a circle a node may sit: nearer than this and which side it is on is not worth trusting to a rounding.
+EMPIRE_TREE_CIRCLE_MARGIN = 1.0
+
+#: What a centre capstone's text says of the tier it is taken at. The four picks of the centre follow their text and
+#: not their place: each sits ON the circle that ends its tier.
+_EMPIRE_ENTER_TIER = re.compile(r"as you enter Tier ([1-4])\b")
+
+
+def _empire_works_from_tier(node: dict, branch: str) -> int:
+    """The tier of a run from which a node of the empire tree works, 1 to 4.
+
+    A CENTRE CAPSTONE SAYS IT: "Choose one empire-wide capstone as you enter Tier 2." is 2. One whose text names no
+    tier is refused. EVERY OTHER NODE IS OF THE CIRCLE IT SITS IN, and one nearer than `EMPIRE_TREE_CIRCLE_MARGIN` to
+    a circle is refused. The four branch capstones sit outside every circle, so they are of tier 4.
+    """
+    body = node.get("data", {})
+    name = body.get("name")
+    if branch == EMPIRE_CENTRE:
+        said = _EMPIRE_ENTER_TIER.search(str(body.get("description", "")))
+        if said is None:
+            raise DataError(
+                f"{EMPIRE_TREE_FILE.name}: the centre capstone {name!r} does not say \"as you enter Tier N\", so the "
+                f"tier it works from cannot be read")
+        return int(said.group(1))
+
+    position = node.get("position", {})
+    radius = math.hypot(float(position.get("x", 0.0)), float(position.get("y", 0.0)))
+    for circle in EMPIRE_TREE_CIRCLES:
+        if abs(radius - circle) < EMPIRE_TREE_CIRCLE_MARGIN:
+            raise DataError(
+                f"{EMPIRE_TREE_FILE.name}: node {name!r} sits {radius:.2f} from the centre, nearer than "
+                f"{EMPIRE_TREE_CIRCLE_MARGIN:g} to the circle at {circle:g}, so the tier it works from cannot be read "
+                f"from where it is")
+    return 1 + sum(1 for circle in EMPIRE_TREE_CIRCLES if radius > circle)
+
+
+def _empire_works_from_tiers(data: dict) -> dict[str, int]:
+    """`_empire_works_from_tier` of every node of the tree, by node identifier."""
+    return {node["id"]: _empire_works_from_tier(node, _empire_branch(node)) for node in data.get("nodes", [])}
+
+
 def _empire_waits_on(name: str) -> str:
     """What a node or option waits for, or empty when it can be bought.
 
@@ -6303,6 +6355,9 @@ def empire_tree_nodes(_book=None) -> list[dict]:
             "Threshold": threshold,
             "PositionX": float(position.get("x", 0.0)),
             "PositionY": float(position.get("y", 0.0)),
+            # WHICH TIER OF A RUN IT WORKS FROM, by its circle (`_empire_works_from_tier`). Bought in any tier; it
+            # sleeps until the run's open tier reaches this. The owner's yes of 2026-12-30.
+            "WorksFromTier": _empire_works_from_tier(node, branch),
             "WaitsOn": waits_on,
         }
         for index in range(CAPSTONE_OPTIONS):
@@ -6340,6 +6395,8 @@ def empire_tree_edges(_book=None) -> list[dict]:
     """
     data = _load_empire_tree()
     node_ids = {node["id"] for node in data.get("nodes", [])}
+    tiers = _empire_works_from_tiers(data)
+    names = {node["id"]: node.get("data", {}).get("name") for node in data.get("nodes", [])}
     out = []
     for edge in data.get("edges", []):
         source = edge.get("source")
@@ -6348,6 +6405,13 @@ def empire_tree_edges(_book=None) -> list[dict]:
             raise DataError(
                 f"{EMPIRE_TREE_FILE.name}: edge {edge.get('id')} joins {source} "
                 f"to {target} and one of them is not a node")
+        # NO EDGE LEADS INWARDS. A node that works from tier 2 would otherwise be the way to one that works from tier
+        # 1: bought asleep, to open a node that is awake. The owner's yes of 2026-12-30.
+        if tiers[source] > tiers[target]:
+            raise DataError(
+                f"{EMPIRE_TREE_FILE.name}: edge {edge.get('id')} leads from {names[source]!r}, which works from tier "
+                f"{tiers[source]}, to {names[target]!r}, which works from tier {tiers[target]}. An edge may not lead "
+                f"from an outer circle to an inner one")
         out.append({
             "Name": edge["id"],
             "Source": source,
@@ -6546,6 +6610,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "ExaltedChance", "ExaltedChancePerResidueStep",
     # #2846 slice LF3: Auto-Loot's Auto-Seller and Auto-Shatter.
     "HiddenDropsSold", "HiddenDropsDismantled",
+    # Hunting Grounds, the owner, 2026-12-30: the share of a dungeon's Commons rolled as a higher rank.
+    "CommonEnemiesRaised",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6647,7 +6713,13 @@ EMPIRE_TREE_EFFECTS = {
     "Architect of Greed": [("FloorsAdded", 1.0)],
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes: the owner, "I think we need a few more floor
     # reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes."
-    "Charted Shortcuts": [("FloorsAdded", -1.0)],
+    # HUNTING GROUNDS stands where Charted Shortcuts stood until 2026-12-30, on a new
+    # row key (`basic_expl_t3h`), so no saved floor point becomes a rarity point
+    # without the player choosing it. The owner: "increasing enemy rarities? So the
+    # player could "juice" their dungeons by ramping the number of stronger enemies".
+    # 2.5% a point of a dungeon's Commons are rolled as a higher rank, in the rarity
+    # table's own proportion (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`).
+    "Hunting Grounds": [("CommonEnemiesRaised", 0.025)],
     "Collapsed Passages": [("FloorsAdded", -1.0)],
     "The Collector's Decree": [("FloorsAdded", 10.0)],
     "Infinite Depths": [("FloorsAddedPerActiveType", 2.0)],

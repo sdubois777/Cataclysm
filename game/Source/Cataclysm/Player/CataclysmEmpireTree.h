@@ -102,6 +102,11 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float EliteExtraItemChance = 0.0f;
 	float ExtraMaterialChance = 0.0f;
 
+	/** Hunting Grounds: the share of a dungeon's Common enemies rolled as Elites, Legendaries or Heralds instead, 0.025
+	 *  a point, 0.5 at its 20 points. Not loot, so One-Day Specialist does not double it. Read once a floor into
+	 *  `FCataclysmFloorBrief::CommonEnemiesRaised`. The owner, 2026-12-30. */
+	float CommonEnemiesRaised = 0.0f;
+
 	/** Scavenger's chance for each tier 1 to 3 crafting material a kill drops to be a stack of two. An Artisan node, so
 	 *  One-Day Specialist does not double it. */
 	float LowTierMaterialExtraChance = 0.0f;
@@ -857,6 +862,41 @@ public:
 
 	/** How many points the allocation holds anywhere in the tree, capstones included. */
 	static int32 SpentInTree(const FCataclysmPassiveAllocation& Allocation) { return Allocation.Total(); }
+
+	//~ The circles: which nodes work in a run of which tier. The owner's yes of 2026-12-30.
+
+	/**
+	 * The tier of a run from which a node works, 1 to 4: `FCataclysmEmpireTreeNodeRow::WorksFromTier`, held to that
+	 * range. 1 for a node the table does not have, which has no effect to wake or put to sleep.
+	 */
+	static int32 WorksFromTier(const UDataTable* NodeTable, FName Node);
+
+	/** Whether a node sleeps while `OpenTier` is open: `WorksFromTier` above it. A sleeping node keeps its points and
+	 *  can be bought into; it does nothing. */
+	static bool IsAsleep(const UDataTable* NodeTable, FName Node, int32 OpenTier);
+
+	/**
+	 * THE ONE FILTER: the allocation with every sleeping node taken out, which is what every reader of an EFFECT is
+	 * handed (`UCataclysmGameInstance::WakingEmpireTreeFor`). A sleeping node's points, its chosen option and an extra
+	 * option held on it are gone from the copy; and Imperial Prowess's extra option is gone when the milestone that
+	 * grants it sleeps, wherever it was taken. So a node that counts the points of a branch counts waking points only.
+	 *
+	 * BUYING DOES NOT READ THIS. Requirements, the 25/50/100/200 thresholds and a branch capstone's 200 count every
+	 * point spent, and a sleeping node can be bought: the owner keeps what they bought, and it wakes with the tier.
+	 *
+	 * @param OpenTier `UCataclysmEmpireRun::OpenTier`; at 4 or above the allocation is returned as it is
+	 */
+	static FCataclysmPassiveAllocation WakingAllocation(const UDataTable* NodeTable, const UDataTable* EffectTable,
+														const FCataclysmPassiveAllocation& Allocation, int32 OpenTier);
+
+	/** How many of the allocation's points sit in nodes that work while `OpenTier` is open. */
+	static int32 SpentAwake(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation, int32 OpenTier);
+
+	/**
+	 * What a sleeping node's detail says: "Works from tier 3. This run is in tier 1." Empty for a node that works now.
+	 * `OpenTier` is the tier the words name, since a run of tier 5 has tier 4 open and every node awake.
+	 */
+	static FString SleepingLine(const UDataTable* NodeTable, FName Node, int32 OpenTier);
 
 	/**
 	 * How many whole points a bank pays for: the bank rounded down, after forgiving `BankNoise`. Never below nought.

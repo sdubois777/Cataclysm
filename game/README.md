@@ -440,6 +440,14 @@ by `git add` with no error and no warning. Guarded by
   raise is finished, when `UCataclysmEmpireMap::RaiseUpgrade` sets the new
   tier's figures. Its tests are in `Tests/CataclysmCityUpgradeRaiseTests.cpp`.
 
+  Since 2026-12-30 what a player owns from earlier runs opens with the run's
+  tier (`UCataclysmEmpireRun::OpenTier`): tier 2 of a city upgrade can be raised
+  from difficulty tier 2 and tier 3 from 3, and the run counts the gold it
+  earned and the gold of earlier runs it used, so that only 50,000, 150,000 or
+  400,000 of the earlier gold can be used before tier 4
+  (`UCataclysmEmpireRun::UsableGoldOf`). The balance itself is the `Cataclysm`
+  module's. The count's tests are in `Tests/CataclysmEarlierGoldTests.cpp`.
+
   Since issue #51 slice B2 Demonic's Infernal Rifts are on the map: a Rift is a
   Quest dungeon Demonic sent (`FCataclysmDungeon::IsARift`), four floors with
   eight modifiers, opening on any standing city but the Pillar; every 5 days an

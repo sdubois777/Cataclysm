@@ -176,6 +176,12 @@ int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveF
 	return (HalveFloorsFrom > 0 && Floors >= HalveFloorsFrom) ? FMath::DivideAndRoundUp(Floors, 2) : Floors;
 }
 
+int32 UCataclysmSurgeScheduler::FewestFloorsFor(int32 StartingDepth)
+{
+	// HALF, ROUNDED UP, AND NEVER NO FLOOR AT ALL: 5 floors keep 3, 51 keep 26.
+	return FMath::Max(1, FMath::DivideAndRoundUp(StartingDepth, 2));
+}
+
 // ---------------------------------------------------------------------------
 // What a dungeon does differently
 // ---------------------------------------------------------------------------
@@ -1040,10 +1046,11 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(
 	// city that fell carrying more dungeons than that is deeper than the
 	// minimum; a quiet one is exactly it.
 	// TACTICAL ENTRY HALVES THAT DEPTH FIRST (the owner, 2026-12-17; a Fallen City dungeon included, the coordinating
-	// session's ruling F3). THEN THE EMPIRE UPGRADE TREE'S FLOORS, which the run passes in, never below one floor. Issue
-	// #2741 slice 4, W3. What the tree added is kept in `UpgradeFloors`, so `BaseFloors` is the halved depth.
+	// session's ruling F3). THEN THE EMPIRE UPGRADE TREE'S FLOORS, which the run passes in, NEVER BELOW HALF THAT DEPTH
+	// (`FewestFloorsFor`, the owner, 2026-12-30; one floor until then). Issue #2741 slice 4, W3. What the tree added is
+	// kept in `UpgradeFloors`, so `BaseFloors` is the halved depth.
 	const int32 Natural = HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom);
-	Dungeon.Floors = FMath::Max(1, Natural + FloorsAdded);
+	Dungeon.Floors = FMath::Max(FewestFloorsFor(Natural), Natural + FloorsAdded);
 	Dungeon.UpgradeFloors = Dungeon.Floors - Natural;
 
 	// ONE BOSS PER DUNGEON THAT WAS STANDING, which is the same count and not
@@ -1578,21 +1585,24 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// different range would change every later roll in the run.
 	//
 	// AND THE EMPIRE UPGRADE TREE'S FLOORS WITH THEM, which are added floors in the same sense: counted in `UpgradeFloors`
-	// below, so the timer and the walk grow with them and the hit does not. Issue #2741 slice 4, W3. Exclusionary
-	// Mapping can make it negative, and the clamp at one floor below holds then too.
+	// below, so the timer and the walk grow with them and the hit does not. Issue #2741 slice 4, W3. Collapsed
+	// Passages can make it negative, and the clamp at half the starting depth below holds then too.
 	const int32 Deeper = bFixedFloors ? 0 : FMath::RoundToInt(
 		City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsMore)) + FloorsTheTreeAdds;
 
 	const int32 Shallower = bFixedFloors ? 0 : FMath::RoundToInt(
 		City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
 
-	// A MINIMUM OF ONE, which is what "to a minimum of 1" in the sheet says and
-	// what a dungeon with no floors would otherwise be: unwalkable.
-	Dungeon.Floors = FMath::Max(1, Dungeon.Floors + Deeper - Shallower);
+	// NEVER BELOW HALF ITS STARTING DEPTH, ROUNDED UP, the city's upgrades and the tree's floors together: the owner,
+	// 2026-12-30, "limiting how many floors you can reduce dungeons to". The starting depth is `Rolled`, the one
+	// `MinimumWalkDays` reads: the roll, halved first by Tactical Entry. Until then the minimum was one floor ("to a
+	// minimum of 1" in the sheet), and a 50-floor dungeon could be made with one. A Rift's and a Hollow's floors are
+	// not moved at all, so they stay as they are.
+	Dungeon.Floors = FMath::Max(FewestFloorsFor(Rolled), Dungeon.Floors + Deeper - Shallower);
 
 	// WHAT THE UPGRADES MOVED, TAKEN AFTER THE CLAMP. Not `Deeper - Shallower`:
-	// where the clamp at one floor stopped the change short, the two differ,
-	// and `BiteScale` must get back exactly the floors that were rolled.
+	// where the clamp at half the starting depth stopped the change short, the
+	// two differ, and `BiteScale` must get back exactly the floors that were rolled.
 	Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;
 
 	// AND WHAT IT DOES DIFFERENTLY. Rolled after the depth so the depth is drawn

@@ -8,6 +8,8 @@
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Empire/CataclysmEmpireRun.h"
+#include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -27,6 +29,7 @@
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveWriter.h"
+#include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -109,6 +112,13 @@ namespace CataclysmAutoLootTest
 			Out.State->SetOwnGold(0);
 			Out.HideAllGear(true);
 		}
+		// A RUN THAT HAS EVERY CIRCLE OF THE TREE OPEN, since 2026-12-30: Auto-Loot stands in the outermost circle and
+		// works from tier 4, and without a run the tree is read as in tier 1, where it sleeps. A run begun bare, as a run
+		// saved before that day loads, does not open with its tier.
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>(Out.Instance);
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+		Run->Begin(/* InSeed */ 2741, ECataclysmSurgeMode::Static, /* LethalityRung */ 0);
+		Out.Instance->EmpireRun = Run;
 		return Out;
 	}
 
