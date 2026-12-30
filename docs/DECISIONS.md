@@ -310,12 +310,18 @@ over the run. The run record keeps two numbers: the gold earned in this run and 
   debt's daily part is paid from usable gold.
 - **What the player reads.** The usable gold where gold is shown, and while some is closed one more line: "1,179,083 more from earlier runs
   opens in higher tiers." The city screen, the empire map, the inventory, the forge and the merchant show it.
-- **A Solo Self-Found character's own balance follows the same functions.** Its gold is all its own run's until it wins, so the rule first
-  touches it in its second run.
+- **"This run" is the character's whole climb.** A win and a loss hand both numbers to the next run, so what a character earned in tier 1 is
+  still its own in tier 2, the limit is one total (150,000 in tier 2 includes what tier 1 used), and a loss gives no new limit. The gold of
+  earlier runs is what the balance held before the character began, and what other characters of the account add.
+- **A Solo Self-Found character's own balance follows the same functions.** One made after this day earns all its gold itself, so none of it
+  is ever closed.
+- **A character played before this day** has everything open until it finishes its tier. What it earns from now on is counted as its own;
+  what it pays from its earlier gold until then is not counted against the limit of the tier it enters next.
 - **Saved** as two new values of the run record with the default 0; the record's version stays 23.
 - **Judgements of the session that built it:** a price given back counts as this run's gold, which leaves exactly as much usable as before
   the payment; the gold a run earned is never counted as more than the balance holds, because another character of the account may have
-  spent it; a run begun after a loss counts from nothing again; with no run at all (the front end) the whole balance is shown.
+  spent it; the two numbers go on from run to run of a character, and the earlier gold a run pays while everything is open is not counted;
+  with no run at all (the front end) the whole balance is shown.
 
 **Sources.** No other game was looked at for the limits: they come from the owner's own logs above and are this game's judgement. Holding back
 what earlier play earned until the player reaches the content it was earned in has the shape of Path of Exile's atlas and Last Epoch's

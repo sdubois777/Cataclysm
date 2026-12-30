@@ -1207,11 +1207,17 @@ public:
 	 * THE BALANCE ITSELF IS THE `Cataclysm` MODULE'S, which this module may not reach, so the run is told it:
 	 * `UCataclysmGameInstance`'s gold functions are the one place that does (`NoteGoldEarned`, `NoteGoldSpent`).
 	 * SAVED, `UCataclysmRunSave::GoldOfThisRun`. A record written before 2026-12-30 holds none and reads 0.
+	 *
+	 * A WIN AND A LOSS HAND BOTH COUNTS TO THE NEXT RUN (`UCataclysmGameInstance::BeginTheRunAfterAWin`, `...ALoss`),
+	 * so "this run" is the character's whole climb through the tiers: what it earned in tier 1 is still its own in
+	 * tier 2, the limit is one total (150,000 in tier 2 includes what tier 1 used), and a loss gives no new limit. A
+	 * character's first run starts both at 0.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int64 GoldOfThisRun = 0;
 
-	/** How much of the gold of earlier runs this run has used: what `EarlierGoldLimitFor` is counted against. SAVED,
+	/** How much of the gold of earlier runs this run has used: what `EarlierGoldLimitFor` is counted against. Counted
+	 *  only while a limit stands (`NoteGoldSpent`), and handed to the next run as `GoldOfThisRun` is. SAVED,
 	 *  `UCataclysmRunSave::EarlierGoldUsed`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int64 EarlierGoldUsed = 0;
@@ -1230,7 +1236,7 @@ public:
 	void NoteGoldEarned(int64 Gold, int64 BalanceBefore);
 
 	/** `Gold` was paid from a balance that held `BalanceBefore`: THIS RUN'S GOLD FIRST, and the rest counts as gold of
-	 *  earlier runs used. The caller has checked it against `UsableGoldOf`. */
+	 *  earlier runs used, unless everything is open. The caller has checked it against `UsableGoldOf`. */
 	void NoteGoldSpent(int64 Gold, int64 BalanceBefore);
 
 	/**

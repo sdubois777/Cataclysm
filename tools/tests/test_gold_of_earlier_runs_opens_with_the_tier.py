@@ -75,7 +75,9 @@ def test_usable_is_this_runs_gold_and_what_the_limit_leaves_at_most_the_balance(
     spent = squeezed(body(run, "void UCataclysmEmpireRun::NoteGoldSpent(int64 Gold, int64 BalanceBefore)"))
     assert "const int64 FromThisRun = FMath::Min(Gold, ThisRuns);" in spent
     assert "GoldOfThisRun = ThisRuns - FromThisRun;" in spent
-    assert "EarlierGoldUsed = FMath::Max<int64>(0, EarlierGoldUsed) + (Gold - FromThisRun);" in spent
+    # COUNTED ONLY WHILE A LIMIT STANDS, so a run from before 2026-12-30 enters its next tier with the whole limit.
+    assert ("if (EarlierGoldLimitFor(OpenTier()) != AllEarlierGold) { EarlierGoldUsed = FMath::Max<int64>(0, "
+            "EarlierGoldUsed) + (Gold - FromThisRun); }") in spent
     # EVERYTHING ADDED IS THIS RUN'S, whatever `bOpensWithTheTier` says.
     earned = squeezed(body(run, "void UCataclysmEmpireRun::NoteGoldEarned(int64 Gold, int64 BalanceBefore)"))
     assert "GoldOfThisRun = CataclysmEmpireRunGold::ThisRunsIn(GoldOfThisRun, BalanceBefore) + Gold;" in earned
@@ -127,6 +129,20 @@ def test_the_worked_figures_the_documents_state() -> None:
     older, older_usable, _, _ = model(1, opens=False)
     older["balance"] = 1229083
     assert older_usable() == 1229083, "a run saved before 2026-12-30 keeps all its gold"
+
+
+def test_a_win_and_a_loss_hand_both_counts_to_the_next_run() -> None:
+    """So what a character earned in tier 1 is its own in tier 2, the limit is one total, and a loss gives no new one."""
+    instance = code(INSTANCE)
+    for signature, name in (("UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(", "Won"),
+                            ("UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(", "Lost")):
+        text = squeezed(body(instance, signature))
+        read = (f"const int64 GoldOfThe{name}Run = {name}->GoldOfThisRun; "
+                f"const int64 EarlierGoldThe{name}RunUsed = {name}->EarlierGoldUsed;")
+        handed = f"Next->GoldOfThisRun = GoldOfThe{name}Run; Next->EarlierGoldUsed = EarlierGoldThe{name}RunUsed;"
+        assert read in text and handed in text, signature
+        # READ BEFORE THE NEXT RUN REPLACES THE OLD ONE, whose object is not read after it.
+        assert text.index(read) < text.index("BeginACharactersEmpireRunFacing(") < text.index(handed), signature
 
 
 # The one place ------------------------------------------------------------------------------------------------------------

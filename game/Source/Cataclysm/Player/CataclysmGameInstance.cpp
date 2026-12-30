@@ -187,6 +187,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	const ECataclysmSurgeMode Mode = Won->Surges != nullptr ? Won->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Won->Surges != nullptr ? Won->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> WonCataclysms = Won->ActiveCataclysms; // The next run keeps them (step 6).
+	const int64 GoldOfTheWonRun = Won->GoldOfThisRun;	  // And goes on counting its gold where this one stopped:
+	const int64 EarlierGoldTheWonRunUsed = Won->EarlierGoldUsed; // see `UCataclysmEmpireRun::GoldOfThisRun`.
 
 	// 2. THE CHARACTER'S DRAW. One that never drew a seed is given the seed its identifier gives, the seed its record is
 	// written with in any case (`FCataclysmSaveGather::CharacterFrom`), so the boss paid for and the next run agree
@@ -247,6 +249,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, TierNow,
 																NextCataclysms);
 	Next->NoteLastRunWon(WonDay, TierWon, Against, PassivePoints);
+	Next->GoldOfThisRun = GoldOfTheWonRun;
+	Next->EarlierGoldUsed = EarlierGoldTheWonRunUsed;
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Run won on day %d at tier %d against %s: %d passive points. The next run is at tier %d, facing %d "
@@ -284,6 +288,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	const ECataclysmSurgeMode Mode = Lost->Surges != nullptr ? Lost->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Lost->Surges != nullptr ? Lost->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> LostCataclysms = Lost->ActiveCataclysms; // The next run faces them (step 4).
+	const int64 GoldOfTheLostRun = Lost->GoldOfThisRun;		// And counts its gold on, so a loss gives no new limit:
+	const int64 EarlierGoldTheLostRunUsed = Lost->EarlierGoldUsed; // see `UCataclysmEmpireRun::GoldOfThisRun`.
 
 	// 2. THE CHARACTER'S DRAW, given as a win gives it to a character that never drew one, so the next run faces the
 	// Cataclysms its record will say it faces.
@@ -307,6 +313,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, Tier,
 																LostCataclysms, bOpensWithTheTier);
 	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas, bToTheDouble, Dungeon);
+	Next->GoldOfThisRun = GoldOfTheLostRun;
+	Next->EarlierGoldUsed = EarlierGoldTheLostRunUsed;
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Run lost on day %d at tier %d: the character %s %s %d of %d of %s. The next run replays tier %d, facing "

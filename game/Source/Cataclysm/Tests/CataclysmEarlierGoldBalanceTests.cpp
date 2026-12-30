@@ -28,9 +28,9 @@
  *
  * `UCataclysmGameInstance::GoldHeldBy` answers the gold that can be used: this run's own, and of the gold of earlier
  * runs 50,000 in total at open tier 1, 150,000 at 2, 400,000 at 3, all of it at 4. `SpendGoldFor` pays no more than
- * that, this run's gold first; whatever is added is this run's. The run's own arithmetic is
- * `Cataclysm.EarlierGoldOfTheRun.` in the empire module's tests. EACH TEST RUNS ON BOTH BALANCES, an account's and a
- * Solo Self-Found character's own.
+ * that, this run's gold first; whatever is added is this run's. A win and a loss hand both counts to the next run, so
+ * "this run" is the character's whole climb. The run's own arithmetic is `Cataclysm.EarlierGoldOfTheRun.` in the empire
+ * module's tests. THE FIRST TWO TESTS RUN ON BOTH BALANCES, an account's and a Solo Self-Found character's own.
  *
  * `Cataclysm.EarlierGold.` IS A NEW GROUP and selects these and nothing else.
  */
@@ -39,7 +39,7 @@ namespace CataclysmEarlierGoldTest
 	constexpr int64 FromEarlierRuns = 1229083;
 
 	/** A world with a possessed player of one balance kind, and a run on the game instance that opens with its tier. */
-	struct FScene
+	struct FEarlierGoldScene
 	{
 		UWorld* World = nullptr;
 		UCataclysmGameInstance* Instance = nullptr;
@@ -76,9 +76,9 @@ namespace CataclysmEarlierGoldTest
 	};
 
 	/** The scene at a difficulty tier, holding `Gold` that no run of its own earned: gold of earlier runs. */
-	FScene MakeScene(bool bSoloSelfFound, int32 DifficultyTier, int64 Gold = FromEarlierRuns)
+	FEarlierGoldScene MakeScene(bool bSoloSelfFound, int32 DifficultyTier, int64 Gold = FromEarlierRuns)
 	{
-		FScene Out;
+		FEarlierGoldScene Out;
 		Out.Partition.Lethality = ECataclysmLethality::Standard;
 		Out.Partition.Population = ECataclysmPopulation::Offline;
 		Out.Partition.bSoloSelfFound = bSoloSelfFound;
@@ -141,7 +141,7 @@ bool FCataclysmEarlierGoldUsableTest::RunTest(const FString&)
 
 	for (const bool bSolo : { false, true })
 	{
-		FScene Scene = MakeScene(bSolo, /*DifficultyTier=*/1);
+		FEarlierGoldScene Scene = MakeScene(bSolo, /*DifficultyTier=*/1);
 		ON_SCOPE_EXIT { Scene.Destroy(); };
 		if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
 		{
@@ -258,7 +258,7 @@ bool FCataclysmEarlierGoldCreditTest::RunTest(const FString&)
 
 	for (const bool bSolo : { false, true })
 	{
-		FScene Scene = MakeScene(bSolo, /*DifficultyTier=*/1);
+		FEarlierGoldScene Scene = MakeScene(bSolo, /*DifficultyTier=*/1);
 		ON_SCOPE_EXIT { Scene.Destroy(); };
 		if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
 		{
@@ -295,7 +295,7 @@ bool FCataclysmEarlierGoldCreditTest::RunTest(const FString&)
 		const int64 UsableAfterThePile = Scene.Usable();
 
 		// A SECOND SCENE FOR THE UNDO, so the credit undone is the only thing that happened to it.
-		FScene Other = MakeScene(bSolo, /*DifficultyTier=*/1);
+		FEarlierGoldScene Other = MakeScene(bSolo, /*DifficultyTier=*/1);
 		ON_SCOPE_EXIT { Other.Destroy(); };
 		int64 OtherOwed = 0;
 		const bool bOtherOnCredit = Other.IsUsable() && UCataclysmGameInstance::SpendGoldOnCreditFor(
@@ -330,6 +330,79 @@ bool FCataclysmEarlierGoldCreditTest::RunTest(const FString&)
 		TestEqual(Kind + TEXT("the 50,000 given back can be used again"), UsableAfterTheUndo, static_cast<int64>(50000));
 		TestEqual(Kind + TEXT("and the balance is whole again"), WholeAfterTheUndo, FromEarlierRuns);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarlierGoldNextRunTest,
+	"Cataclysm.EarlierGold.AWinAndALossGoOnCountingWhereTheRunStopped",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A run at tier 1 that holds 70,000 of its own gold and has used 20,000 of the earlier gold can use 100,000 of a
+ * balance of 1,000,000. LOST, its replay of tier 1 holds the same two counts and can use the same 100,000: a loss gives
+ * no new limit. WON, the run at tier 2 holds them too: the 70,000 the character earned is still its own, and of the
+ * earlier gold 150,000 less the 20,000 used, 200,000 in all. CONTROL: a run begun for a character that has none before
+ * it starts both at 0.
+ */
+bool FCataclysmEarlierGoldNextRunTest::RunTest(const FString&)
+{
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: a win reads the character's draw.
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmGameInstance* Instance = NewObject<UCataclysmGameInstance>();
+	World->SetGameInstance(Instance);
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	if (!TestNotNull(TEXT("set-up: a player state"), State))
+	{
+		return false;
+	}
+
+	UCataclysmEmpireRun* First =
+		Instance->BeginEmpireRun(/*Seed*/ 1230, ECataclysmSurgeMode::Static, /*LethalityRung*/ 0, /*DifficultyTier*/ 1);
+	if (!TestNotNull(TEXT("set-up: a run"), First))
+	{
+		return false;
+	}
+	constexpr int64 Balance = 1000000;
+	TestTrue(TEXT("CONTROL: a run the game begins opens with its tier"), First->bOpensWithTheTier);
+	TestEqual(TEXT("CONTROL: a first run has earned nothing yet"), First->GoldOfThisRun, static_cast<int64>(0));
+	TestEqual(TEXT("CONTROL: and used nothing"), First->EarlierGoldUsed, static_cast<int64>(0));
+	First->GoldOfThisRun = 70000;
+	First->EarlierGoldUsed = 20000;
+	TestEqual(TEXT("CONTROL: its 70,000 and the 30,000 the limit leaves"), First->UsableGoldOf(Balance),
+			  static_cast<int64>(100000));
+
+	// LOST: the same tier again.
+	First->bLost = true;
+	UCataclysmEmpireRun* Replay = Instance->BeginTheRunAfterALoss(*State, /*Writer=*/nullptr, /*Arena=*/1, /*Arenas=*/3);
+	if (!TestNotNull(TEXT("the run after a loss begins"), Replay))
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: it is another run"), Replay != First);
+	TestEqual(TEXT("the replay holds the gold the lost run earned"), Replay->GoldOfThisRun, static_cast<int64>(70000));
+	TestEqual(TEXT("and the earlier gold it used"), Replay->EarlierGoldUsed, static_cast<int64>(20000));
+	TestEqual(TEXT("so a loss gives no new limit"), Replay->UsableGoldOf(Balance), static_cast<int64>(100000));
+
+	// WON: the next tier.
+	Replay->bWon = true;
+	UCataclysmEmpireRun* Next = Instance->BeginTheRunAfterAWin(*State, /*Writer=*/nullptr);
+	if (!TestNotNull(TEXT("the run after a win begins"), Next))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: one tier higher"), Next->DifficultyTier, 2);
+	TestEqual(TEXT("what the character earned in tier 1 is still its own in tier 2"), Next->GoldOfThisRun,
+			  static_cast<int64>(70000));
+	TestEqual(TEXT("and what tier 1 used still counts"), Next->EarlierGoldUsed, static_cast<int64>(20000));
+	TestEqual(TEXT("so tier 2 has its 70,000 and 150,000 less the 20,000"), Next->UsableGoldOf(Balance),
+			  static_cast<int64>(200000));
 	return true;
 }
 

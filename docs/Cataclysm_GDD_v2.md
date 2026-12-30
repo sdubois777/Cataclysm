@@ -5890,11 +5890,12 @@ stash are.
 **A run can use only so much gold of earlier runs: 50,000 in difficulty tier 1,
 150,000 in tier 2, 400,000 in tier 3, and all of it from tier 4.** The owner's
 yes of 2026-12-30: "if I play on a character with my gold and full empire tree...
-it's way too easy." The limit is counted over the whole run and not per tier, so
-a run that used 50,000 in tier 1 can use 100,000 more in tier 2. Everything
-earned in the run is the run's own and can always be used, and a payment takes
-the run's own gold first. So the gold that can be used is the run's own gold
-plus what the limit leaves, and never more than the balance.
+it's way too easy." The limit is one total over a character's climb and not per
+tier, so a character that used 50,000 in tier 1 can use 100,000 more in tier 2,
+and a lost run gives no new limit. Everything the character earns is its own,
+in every tier after as well, and can always be used; a payment takes that gold
+first. So the gold that can be used is the character's own gold plus what the
+limit leaves, and never more than the balance.
 
 **Gold that cannot be used does not count either.** Every price is checked
 against the gold that can be used, and so is every effect that counts gold held:

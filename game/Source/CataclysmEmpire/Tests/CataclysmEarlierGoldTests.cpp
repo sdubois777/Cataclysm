@@ -112,6 +112,17 @@ bool FCataclysmEarlierGoldCountTest::RunTest(const FString&)
 	const int64 SharedAfter = Shared->UsableGoldOf(20000);
 	Shared->NoteGoldSpent(20000, 20000);
 
+	// A RUN WITH EVERYTHING OPEN, as one played before 2026-12-30 until it finishes its tier: what it pays from its
+	// earlier gold is not counted, so the tier it enters next has its whole limit. What it earns is counted.
+	UCataclysmEmpireRun* Before = MakeRun(2, /*bOpensWithTheTier=*/false);
+	Before->NoteGoldSpent(600000, 1229083);
+	Before->NoteGoldEarned(40000, 629083);
+	const int64 UsedWhileAllWasOpen = Before->EarlierGoldUsed;
+	const int64 OwnWhileAllWasOpen = Before->GoldOfThisRun;
+	Before->bOpensWithTheTier = true;
+	Before->DifficultyTier = 3;
+	const int64 UsableInItsNextTier = Before->UsableGoldOf(669083);
+
 	AddInfo(FString::Printf(TEXT("EARLIER GOLD: usable %lld; after 30,000 spent %lld (used %lld); after 10,000 earned "
 								 "%lld (own %lld); after 25,000 spent %lld (own %lld, used %lld); after 25,000 given back "
 								 "%lld; after 30,000 spent %lld (used %lld); after 700 earned %lld; at tier 2 %lld; balance "
@@ -143,6 +154,11 @@ bool FCataclysmEarlierGoldCountTest::RunTest(const FString&)
 	TestEqual(TEXT("and when the balance holds 20,000, no more than that"), SharedAfter, static_cast<int64>(20000));
 	TestEqual(TEXT("paying it uses none of the earlier gold"), Shared->EarlierGoldUsed, static_cast<int64>(0));
 	TestEqual(TEXT("and leaves none of this run's"), Shared->GoldOfThisRun, static_cast<int64>(0));
+	TestEqual(TEXT("a run with everything open does not count the earlier gold it pays"), UsedWhileAllWasOpen,
+			  static_cast<int64>(0));
+	TestEqual(TEXT("but counts what it earns as its own"), OwnWhileAllWasOpen, static_cast<int64>(40000));
+	TestEqual(TEXT("so in tier 3 it can use its 40,000 and the whole 400,000"), UsableInItsNextTier,
+			  static_cast<int64>(440000));
 	return true;
 }
 

@@ -143,7 +143,14 @@ void UCataclysmEmpireRun::NoteGoldSpent(int64 Gold, int64 BalanceBefore)
 	const int64 ThisRuns = CataclysmEmpireRunGold::ThisRunsIn(GoldOfThisRun, BalanceBefore);
 	const int64 FromThisRun = FMath::Min(Gold, ThisRuns);
 	GoldOfThisRun = ThisRuns - FromThisRun;
-	EarlierGoldUsed = FMath::Max<int64>(0, EarlierGoldUsed) + (Gold - FromThisRun);
+
+	// COUNTED ONLY WHILE A LIMIT STANDS. A run with everything open, from tier 4 or one played before 2026-12-30 until
+	// it finishes its tier, pays from its earlier gold freely, and that is not held against the limit of the tier it
+	// enters next.
+	if (EarlierGoldLimitFor(OpenTier()) != AllEarlierGold)
+	{
+		EarlierGoldUsed = FMath::Max<int64>(0, EarlierGoldUsed) + (Gold - FromThisRun);
+	}
 }
 
 // ---------------------------------------------------------------------------
