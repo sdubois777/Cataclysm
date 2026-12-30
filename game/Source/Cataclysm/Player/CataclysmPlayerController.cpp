@@ -3367,8 +3367,12 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 	// stated attack speed is what the player gets." The repeating timer that swung before issue #1187 carried what was left
 	// over the same way. A SWING DUE IN AN EARLIER FRAME, because nothing was held or something else kept it waiting, is
 	// counted from now, so no swing is ever owed.
+	//
+	// WITH TWO MILLISECONDS MORE THAN THE FRAME, for the reason `UCataclysmAbilitySystemComponent::NoteSkillUseBegan` gives:
+	// an interval of a whole number of frames ends on a frame, and the clock can stand a rounding error short of that end.
+	constexpr float RoundingSeconds = 0.002f;
 	const float DueAt = LastSwingSeconds + Interval;
-	LastSwingSeconds = Now - DueAt <= World->GetDeltaSeconds() ? DueAt : Now;
+	LastSwingSeconds = Now - DueAt <= World->GetDeltaSeconds() + RoundingSeconds ? DueAt : Now;
 	return true;
 }
 
