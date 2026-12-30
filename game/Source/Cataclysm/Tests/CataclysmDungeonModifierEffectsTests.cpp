@@ -51,6 +51,7 @@
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Interface/CataclysmChoicePanelWidget.h"
 #include "Character/CataclysmEnemyModifiers.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmBeaconCharacter.h"
 #include "Character/CataclysmBloomCharacter.h"
@@ -52690,6 +52691,137 @@ bool FCataclysmObstacleWearsTheWallTest::RunTest(const FString& Parameters)
 		}
 		Obstacle->Destroy();
 	}
+	return true;
+}
+
+/**
+ * The same bare cube stood elsewhere (the second reader, 2026-12-30): a wall a skill raises without a look of its own
+ * wore the engine's grey checker too. It is a wall of the dungeon to look at, so it wears the floor's stone.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillWallWearsTheWallTest,
+	"Cataclysm.DungeonModifierEffects.AWallASkillRaisesWearsTheStoneOfTheFloorsWallsAndIsAPaintedCubeWhereThereIsNoFloor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillWallWearsTheWallTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("set-up: a player"), Player.Character))
+	{
+		return false;
+	}
+	const auto IsTheGreyChecker = [](const UMaterialInterface* Worn)
+	{
+		return !Worn || Worn->GetMaterial()->GetPathName().Contains(TEXT("WorldGridMaterial"));
+	};
+	const auto Raise = [&](bool bRing)
+	{
+		const FVector At = Player.Character->GetActorLocation();
+		return bRing ? ACataclysmTerrain::SpawnWallRing(Player.Character, At, 500.0f, 10.0f, /*HoldSeconds=*/0.0f)
+					 : ACataclysmTerrain::Spawn(Player.Character, ECataclysmTerrainKind::Wall, At, At + FVector(1000.0, 0.0, 0.0),
+												1000.0f, 10.0f, /*HoldSeconds=*/0.0f);
+	};
+
+	// WHERE THERE IS NO FLOOR: the painted cube, dark grey.
+	for (const bool bRing : {false, true})
+	{
+		const TCHAR* Name = bRing ? TEXT("ring of wall") : TEXT("wall along a line");
+		ACataclysmTerrain* Wall = Raise(bRing);
+		if (!TestNotNull(FString::Printf(TEXT("set-up: a %s without a floor"), Name), Wall)
+			|| !TestTrue(FString::Printf(TEXT("set-up: the %s stands"), Name), Wall->WallPieces() > 0))
+		{
+			return false;
+		}
+		const UMaterialInterface* Worn = Wall->WallMaterial();
+		TestFalse(FString::Printf(TEXT("**without a floor a %s is not drawn in the engine's grey checker**"), Name),
+				  IsTheGreyChecker(Worn));
+		FLinearColor Painted = FLinearColor::Black;
+		TestTrue(FString::Printf(TEXT("**it is painted the dark grey of a %s without a floor**"), Name),
+				 Worn && Worn->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Color")), Painted)
+					 && Painted.Equals(ACataclysmTerrain::WallColourWithoutAFloor(), 0.001f));
+		Wall->Destroy();
+	}
+
+	// ON A FLOOR: the stone of its walls.
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {});
+	if (!Mode)
+	{
+		return false;
+	}
+	const UMaterialInterface* WallStone = Mode->CurrentFloor->Walls ? Mode->CurrentFloor->Walls->GetMaterial(0) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the floor's walls wear a stone"), WallStone))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the floor answers with that stone"), ACataclysmDungeonFloor::WallStoneIn(World) == WallStone);
+	for (const bool bRing : {false, true})
+	{
+		const TCHAR* Name = bRing ? TEXT("ring of wall") : TEXT("wall along a line");
+		ACataclysmTerrain* Wall = Raise(bRing);
+		if (!TestNotNull(FString::Printf(TEXT("set-up: a %s on the floor"), Name), Wall))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("**on a floor a %s a skill raises wears the stone of the floor's walls**"), Name),
+				 Wall->WallMaterial() == WallStone);
+		Wall->Destroy();
+	}
+	return true;
+}
+
+/**
+ * And the ring War's 1 On 1 raises (the second reader, 2026-12-30): 2.5 m high, in the grey checker. Shots pass through
+ * it, so it is not stone: it is painted in War's colour until its crossed pikes are built.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneOnOneRingIsPaintedTest,
+	"Cataclysm.DungeonModifierEffects.TheRingOfOneOnOneIsPaintedInWarsColourAndIsNotTheGreyChecker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOneOnOneRingIsPaintedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("set-up: a player"), Player.Character))
+	{
+		return false;
+	}
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (!TestTrue(TEXT("set-up: War has a colour"),
+				  UCataclysmElementVisuals::ColoursFor(ACataclysmOneOnOneArena::PaintedAsType, Primary, Secondary)))
+	{
+		return false;
+	}
+	ACataclysmOneOnOneArena* Arena =
+		ACataclysmOneOnOneArena::Raise(Player.Character, Player.Character, Player.Character->GetActorLocation(), 800.0f);
+	if (!TestNotNull(TEXT("set-up: the ring"), Arena)
+		|| !TestEqual(TEXT("set-up: all its segments stand"), Arena->Segments->GetInstanceCount(),
+					  ACataclysmOneOnOneArena::SegmentCount))
+	{
+		return false;
+	}
+	const UMaterialInterface* Worn = Arena->Segments->GetMaterial(0);
+	TestFalse(TEXT("**the ring is not drawn in the engine's grey checker**"),
+			  !Worn || Worn->GetMaterial()->GetPathName().Contains(TEXT("WorldGridMaterial")));
+	FLinearColor Painted = FLinearColor::Black;
+	TestTrue(TEXT("**it is painted in War's colour**"),
+			 Worn && Worn->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Color")), Painted) && Painted.Equals(Primary, 0.001f));
 	return true;
 }
 

@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmFrameBenchmark.h"
 
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "Dungeon/CataclysmColosseumShape.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Misc/Parse.h"
 
@@ -12,13 +13,17 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemGlobals.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmCharacterCreation.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -28,6 +33,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -38,12 +44,16 @@
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/DelayedAutoRegister.h"
+#include "Misc/OutputDevice.h"
+#include "Misc/OutputDeviceRedirector.h"
+#include "Misc/Paths.h"
 #include "Player/CataclysmGameUserSettings.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveWriter.h"
+#include "UnrealClient.h"
 #include "UnrealEngine.h"
 
 #include <atomic>
@@ -84,6 +94,141 @@ bool CataclysmFrameBenchmark::IsKeyDown(ECataclysmAbilitySlot Slot, int32 Frame)
 	default:
 		return false;
 	}
+}
+
+float CataclysmFrameBenchmark::BossHealthShareAt(float SecondsIntoTheRound)
+{
+	return SecondsIntoTheRound >= BossThirdLifeAtSeconds	? BossThirdLifeHealthShare
+		   : SecondsIntoTheRound >= BossSecondLifeAtSeconds ? BossSecondLifeHealthShare
+															: 1.0f;
+}
+
+FVector CataclysmFrameBenchmark::BossWalkGoal(int32 Leg, const FVector& Player, const FVector& Boss,
+											  const FCataclysmColosseumShape& Shape)
+{
+	FVector FromHim = (Player - Boss).GetSafeNormal2D();
+	if (FromHim.IsNearlyZero())
+	{
+		FromHim = FVector::ForwardVector;
+	}
+	FVector Goal = Boss;
+	switch (((Leg % BossWalkLegs) + BossWalkLegs) % BossWalkLegs)
+	{
+	case 0:
+		Goal = Boss + FromHim * 250.0;
+		break;
+	case 1:
+		Goal = Boss + FromHim * 1000.0;
+		break;
+	case 2:
+	{
+		// THROUGH THE MIDDLE OF THE STONE and on as far again; from the middle itself, away from him.
+		const FVector Across = (Shape.Centre - Player).GetSafeNormal2D();
+		Goal = Shape.Centre + (Across.IsNearlyZero() ? FromHim : Across) * 700.0;
+		break;
+	}
+	default:
+		Goal = Boss + FVector(-FromHim.Y, FromHim.X, 0.0) * 600.0;
+		break;
+	}
+	// NEVER INTO THE WALL: no nearer to it than a fifth of the way from the centre.
+	const FVector Out(Goal.X - Shape.Centre.X, Goal.Y - Shape.Centre.Y, 0.0);
+	const double Far = Out.Size();
+	if (Far > UE_KINDA_SMALL_NUMBER)
+	{
+		const double Most = 0.8 * Shape.InnerAlong(Out);
+		if (Far > Most)
+		{
+			Goal = FVector(Shape.Centre.X, Shape.Centre.Y, 0.0) + Out * (Most / Far);
+		}
+	}
+	Goal.Z = Player.Z;
+	return Goal;
+}
+
+bool CataclysmFrameBenchmark::IsBossKeyDown(ECataclysmAbilitySlot Slot, int32 Frame)
+{
+	// THE AURAS at half a second, one second and one and a half; the skills from two seconds on.
+	constexpr int32 AuraHeldFrames = 10;
+	constexpr int32 SkillsFrom = 120;
+	constexpr int32 LetGoEvery = 600;
+	constexpr int32 LetGoFrames = 2;
+	if (Frame < 0)
+	{
+		return false;
+	}
+	switch (Slot)
+	{
+	case ECataclysmAbilitySlot::Special:
+		return Frame >= 30 && Frame < 30 + AuraHeldFrames;
+	case ECataclysmAbilitySlot::Support:
+		return Frame >= 60 && Frame < 60 + AuraHeldFrames;
+	case ECataclysmAbilitySlot::Aura:
+		return Frame >= 90 && Frame < 90 + AuraHeldFrames;
+	case ECataclysmAbilitySlot::Heavy:
+		return Frame >= SkillsFrom && Frame % LetGoEvery >= LetGoFrames;
+	case ECataclysmAbilitySlot::Ultimate:
+		return Frame >= SkillsFrom && (Frame + 200) % LetGoEvery >= LetGoFrames;
+	case ECataclysmAbilitySlot::Movement:
+		return Frame >= SkillsFrom && (Frame + 400) % LetGoEvery >= LetGoFrames;
+	default:
+		return false;
+	}
+}
+
+bool CataclysmFrameBenchmark::BossAbilityBegun(const FString& Line, FString& OutAbility)
+{
+	static const FString Began(TEXT(" (Boss) began "));
+	const int32 At = Line.Find(Began, ESearchCase::CaseSensitive);
+	if (At == INDEX_NONE || !Line.Contains(TEXT("ABILITY: "), ESearchCase::CaseSensitive))
+	{
+		return false;
+	}
+	const int32 From = At + Began.Len();
+	const int32 To = Line.Find(TEXT(" on "), ESearchCase::CaseSensitive, ESearchDir::FromStart, From);
+	if (To == INDEX_NONE || To <= From)
+	{
+		return false;
+	}
+	OutAbility = Line.Mid(From, To - From);
+	return true;
+}
+
+FString CataclysmFrameBenchmark::BossFightSummary(const FBossFightCount& Count)
+{
+	const auto Listed = [](const TMap<FString, int32>& Of, const TCHAR* Always)
+	{
+		TArray<FString> Names;
+		Of.GetKeys(Names);
+		if (Always && !Of.Contains(Always))
+		{
+			Names.Add(Always);
+		}
+		Names.Sort();
+		TArray<FString> Parts;
+		for (const FString& Name : Names)
+		{
+			Parts.Add(FString::Printf(TEXT("%s %d"), *Name, Of.FindRef(Name)));
+		}
+		return Parts.IsEmpty() ? FString(TEXT("nothing")) : FString::Join(Parts, TEXT(", "));
+	};
+	FString Line = FString::Printf(
+		TEXT("the boss fight ran %.0f s of game time in %.0f s: %d rounds, %d Reforged. The boss began: %s. The player used: %s. "
+			 "BOSS BODY (out of place) lines: %d"),
+		Count.GameSeconds, Count.RealSeconds, Count.Rounds, Count.Reforged, *Listed(Count.BossAbilities, nullptr),
+		*Listed(Count.PlayerSkills, TEXT("Snatch")), Count.OutOfPlaceLines);
+	for (int32 Index = 0; Index < Count.FirstOutOfPlace.Num() && Index < 5; ++Index)
+	{
+		Line += FString::Printf(TEXT("%s %d) %s"), Index == 0 ? TEXT(". The first:") : TEXT(" |"), Index + 1,
+								*Count.FirstOutOfPlace[Index]);
+	}
+	Line += FString::Printf(TEXT(". %d pictures taken."), Count.Pictures);
+	if (Count.UsageFlagLines > 0)
+	{
+		Line += FString::Printf(TEXT(" Side finding: %d lines of a material drawn as the default one for a missing usage flag, the first: %s"),
+								Count.UsageFlagLines, *Count.FirstUsageFlagLine);
+	}
+	return Line;
 }
 
 FIntPoint CataclysmFrameBenchmark::MostCrowdedCell(const FCataclysmFloorPlan& Plan, const TArray<FIntPoint>& Creatures,
@@ -179,6 +324,9 @@ namespace CataclysmFrameBenchmarkRun
 	};
 	TUniquePtr<FRun> GRun;
 
+	/** The scene `boss` reads the log while it plays, and stops before the game closes. Defined with that scene. */
+	void StopReadingTheLog();
+
 	void End(uint8 Code, const FString& Why)
 	{
 		if (GRun->bEnding)
@@ -186,6 +334,7 @@ namespace CataclysmFrameBenchmarkRun
 			return;
 		}
 		GRun->bEnding = true;
+		StopReadingTheLog();
 		if (Code == 0)
 		{
 			UE_LOG(LogCataclysm, Display, TEXT("FRAME BENCHMARK DONE: %s"), *Why);
@@ -633,6 +782,575 @@ namespace CataclysmFrameBenchmarkRun
 		CSV_CUSTOM_STAT(CataclysmBenchmark, Drops, Run.LastDrops, ECsvCustomStatOp::Set);
 	}
 
+	// =================================================================================================================
+	// THE SCENE `boss`. What it plays and why is in the header, under "THE SCENE boss".
+	// =================================================================================================================
+
+	/** Far more than any blow takes, so the player cannot die. */
+	constexpr float PlayerCannotDieHealth = 100000000.0f;
+
+	/** Which of two films goes on when both want the camera: the higher. */
+	constexpr int32 VolleyFilmRank = 1;
+	constexpr int32 ReforgedFilmRank = 2;
+	constexpr int32 OutOfPlaceFilmRank = 3;
+
+	/** Reads the log as it is written: what the boss begins, each line that says its body is out of place, and the side finding. */
+	struct FBossLogReader : public FOutputDevice
+	{
+		FBossFightCount* Count = nullptr;
+		int32 OutOfPlaceNotYetFilmed = 0;
+		bool bReading = false;
+
+		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
+		{
+			static const FName Ours(TEXT("LogCataclysm"));
+			if (!Count || !Text)
+			{
+				return;
+			}
+			if (Category != Ours)
+			{
+				if (FCString::Strstr(Text, TEXT("missing usage flag")))
+				{
+					if (Count->UsageFlagLines++ == 0)
+					{
+						Count->FirstUsageFlagLine = Text;
+					}
+				}
+				return;
+			}
+			if (FCString::Strstr(Text, TEXT("BOSS BODY (out of place)")))
+			{
+				++Count->OutOfPlaceLines;
+				++OutOfPlaceNotYetFilmed;
+				if (Count->FirstOutOfPlace.Num() < 5)
+				{
+					Count->FirstOutOfPlace.Add(Text);
+				}
+			}
+			else if (FCString::Strstr(Text, FCataclysmHitLog::AbilityStartPrefix))
+			{
+				FString Ability;
+				if (BossAbilityBegun(Text, Ability))
+				{
+					++Count->BossAbilities.FindOrAdd(Ability);
+				}
+			}
+		}
+	};
+
+	struct FBossFilm
+	{
+		FString Name;
+		int32 FramesLeft = 0;
+		int32 Every = BossFramesPerPicture;
+		int32 Frame = 0;
+		int32 Rank = 0;
+	};
+
+	enum class EBossStage : uint8
+	{
+		WaitsForAFloor,
+		WaitsForTheBoss,
+		Fights,
+	};
+
+	struct FBossFight
+	{
+		EBossStage Stage = EBossStage::WaitsForAFloor;
+		/** Frames of fight so far, over all rounds, and when it ends. */
+		int32 Frame = 0;
+		int32 LastFrame = BossFightSeconds * 60;
+		int32 RoundFrames = BossRoundSeconds * 60;
+		int32 RoundBeganAt = 0;
+		int32 DrawEvery = 1;
+		int32 MostPictures = BossMostPictures;
+		double WaitsSince = 0.0;
+		double FoughtSince = 0.0;
+		TWeakObjectPtr<ACataclysmDungeonFloor> Arena;
+		TWeakObjectPtr<ACataclysmEnemyCharacter> Boss;
+		FCataclysmColosseumShape Shape;
+		float ShareHeld = -1.0f;
+		int32 Leg = -1;
+		int32 LegBeganAt = 0;
+		FVector Goal = FVector::ZeroVector;
+		bool bWalksToTheCentre = false;
+		bool bWasLeaping = false;
+		bool bWasVolley = false;
+		bool bVolleyFilmed = false;
+		int32 OutOfPlaceFilmed = 0;
+		bool bSaidNoMorePictures = false;
+		TMap<ECataclysmAbilitySlot, bool> KeysDown;
+		FString Folder;
+		FBossFilm Film;
+		FBossFightCount Count;
+		FBossLogReader Reader;
+	};
+	TUniquePtr<FBossFight> GBoss;
+
+	void StopReadingTheLog()
+	{
+		if (GBoss && GBoss->Reader.bReading && GLog)
+		{
+			GLog->RemoveOutputDevice(&GBoss->Reader);
+			GBoss->Reader.bReading = false;
+		}
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->bDisableWorldRendering = false;
+		}
+	}
+
+	/** A weapon of this kind carrying these damage types, into this hand. */
+	bool HoldAWeapon(ACataclysmPlayerCharacter& Player, const TCHAR* Kind, const TArray<FName>& Types, ECataclysmGearSlot Hand)
+	{
+		FCataclysmItem Weapon;
+		Weapon.Base = UCataclysmCharacterCreation::ItemBaseFor(UCataclysmItemModifiers::LoadBaseTable(), FName(Kind));
+		Weapon.GearLevel = 0;
+		Weapon.DamageTypes = Types;
+		Weapon.GearLevelAtDrop = 0;
+		Weapon.TierAtDrop = 4;
+		FCataclysmItem Off;
+		FCataclysmItem AlsoOff;
+		if (Weapon.Base.IsNone())
+		{
+			return false;
+		}
+		const ECataclysmEquipResult Went = Player.GetEquipment()->EquipInto(Weapon, Hand, Off, AlsoOff);
+		return Went == ECataclysmEquipResult::Equipped || Went == ECataclysmEquipResult::Swapped;
+	}
+
+	/**
+	 * The owner's weapons and keys of that fight, from its log ("Weapons and keys: hand 1 Weapon_Whip, hand 2 Weapon_Axe;
+	 * Heavy Void_Whip_Special ..."). The log does not say which weapon carried War for Blood and Iron: the whip does here.
+	 */
+	bool ArmForTheBoss(ACataclysmPlayerState& State, ACataclysmPlayerCharacter& Player)
+	{
+		// A CHARACTER AS THE FIRST SCENE MAKES ONE, by the creation choice, and then the owner's two weapons in its hands.
+		if (!TakeWeapon(State, Player, TEXT("Void_Whip")))
+		{
+			return false;
+		}
+		if (!HoldAWeapon(Player, TEXT("Whip"), {FName(TEXT("Void")), FName(TEXT("War"))}, ECataclysmGearSlot::Weapon1)
+			|| !HoldAWeapon(Player, TEXT("Axe"), {FName(TEXT("Demonic"))}, ECataclysmGearSlot::Weapon2))
+		{
+			End(ExitSceneBroke, TEXT("the Void whip or the Demonic axe could not be held"));
+			return false;
+		}
+		const int32 Worn = WearGear(Player);
+		const int32 Points = SpendPassives(State);
+		struct FOnAKey
+		{
+			ECataclysmAbilitySlot Key;
+			const TCHAR* Row;
+		};
+		static const FOnAKey Keys[] = {
+			{ECataclysmAbilitySlot::Heavy, TEXT("Void_Whip_Special")},	  {ECataclysmAbilitySlot::Special, TEXT("War_All_Aura")},
+			{ECataclysmAbilitySlot::Support, TEXT("Demonic_All_Aura")},	  {ECataclysmAbilitySlot::Aura, TEXT("Void_All_Aura")},
+			{ECataclysmAbilitySlot::Ultimate, TEXT("Void_Whip_Ultimate")}, {ECataclysmAbilitySlot::Movement, TEXT("Demonic_Axe_Movement")},
+		};
+		for (const FOnAKey& Skill : Keys)
+		{
+			FString Refused;
+			if (!State.AssignSkill(Skill.Key, FName(Skill.Row), Refused))
+			{
+				End(ExitSceneBroke, FString::Printf(TEXT("the skill %s was refused on its key: %s"), Skill.Row, *Refused));
+				return false;
+			}
+		}
+		// EVERY SKILL THE PLAYER BEGINS IS COUNTED BY ITS NAME, the auras too, so the last line says they were turned on.
+		if (UAbilitySystemComponent* Abilities = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Player))
+		{
+			Abilities->AbilityActivatedCallbacks.AddLambda([](UGameplayAbility* Begun)
+			{
+				const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Begun);
+				if (GBoss && Skill && !Skill->SkillName.IsEmpty())
+				{
+					++GBoss->Count.PlayerSkills.FindOrAdd(Skill->SkillName);
+				}
+			});
+		}
+		UE_LOG(LogCataclysm, Display,
+			   TEXT("BOSS FIGHT PLAYER: level %d, a Void and War whip and a Demonic axe, %d of 17 pieces worn, %d passive points spent, "
+					"Snatch on Heavy, Blood and Iron on Special, Conflagration on Support, Feeding Dark on Aura, Many Arms on "
+					"Ultimate, Emberhaul on Movement"),
+			   State.GetCharacterLevel(), Worn, Points);
+		return true;
+	}
+
+	/** Begins the practice fight, the first or the next: a new arena and a new boss. */
+	bool BeginABossRound(FBossFight& Fight, ACataclysmDungeonGameMode& Mode)
+	{
+		// AS `Cataclysm.PracticeBoss War 4` DOES. Begun again while one is under way, the campaign stays kept as it was
+		// (`UCataclysmKeptCampaign::Keep`) and a new run with a new boss is entered.
+		const FString Refused = Mode.BeginPracticeFight(ECataclysmType::War, 4);
+		if (!Refused.IsEmpty())
+		{
+			End(ExitSceneBroke, FString::Printf(TEXT("the practice fight did not begin: %s"), *Refused));
+			return false;
+		}
+		Fight.Stage = EBossStage::WaitsForTheBoss;
+		Fight.WaitsSince = FPlatformTime::Seconds();
+		Fight.Boss = nullptr;
+		return true;
+	}
+
+	void StartABossFilm(FBossFight& Fight, const FString& Name, float Seconds, int32 Every, int32 Rank)
+	{
+		if (Fight.Film.FramesLeft > 0 && Fight.Film.Rank > Rank)
+		{
+			UE_LOG(LogCataclysm, Display, TEXT("BOSS FIGHT FILM: %s is not taken, because %s is"), *Name, *Fight.Film.Name);
+			return;
+		}
+		if (Fight.Film.FramesLeft > 0)
+		{
+			UE_LOG(LogCataclysm, Display, TEXT("BOSS FIGHT FILM: %s ends %d frames early for %s"), *Fight.Film.Name,
+				   Fight.Film.FramesLeft, *Name);
+			// A VOLLEY CUT SHORT is taken again at the next one.
+			Fight.bVolleyFilmed = Fight.bVolleyFilmed && Fight.Film.Rank != VolleyFilmRank;
+		}
+		Fight.Film = FBossFilm();
+		Fight.Film.Name = Name;
+		Fight.Film.FramesLeft = FMath::RoundToInt(Seconds * 60.0f);
+		Fight.Film.Every = Every;
+		Fight.Film.Rank = Rank;
+		IFileManager::Get().MakeDirectory(*(Fight.Folder / Name), /*Tree=*/true);
+		UE_LOG(LogCataclysm, Display, TEXT("BOSS FIGHT FILM: %s begins at %.2f s of the fight, a picture every %d frames for %.1f s, in %s"),
+			   *Name, Fight.Frame * SecondsPerFrame, Every, Seconds, *(Fight.Folder / Name));
+	}
+
+	/** One frame of the film that runs. True when this frame's picture was asked for, so the frame must be drawn. */
+	bool StepTheBossFilm(FBossFight& Fight)
+	{
+		FBossFilm& Film = Fight.Film;
+		if (Film.FramesLeft <= 0)
+		{
+			return false;
+		}
+		bool bAsked = false;
+		if (Film.Frame % Film.Every == 0)
+		{
+			if (Fight.Count.Pictures < Fight.MostPictures)
+			{
+				// THE PICTURE IS OF THE NEXT FRAME DRAWN, the game's own camera, without the interface over it.
+				FScreenshotRequest::RequestScreenshot(Fight.Folder / Film.Name / FString::Printf(TEXT("%04d.png"), Film.Frame / Film.Every),
+													  /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
+				++Fight.Count.Pictures;
+				bAsked = true;
+			}
+			else if (!Fight.bSaidNoMorePictures)
+			{
+				Fight.bSaidNoMorePictures = true;
+				UE_LOG(LogCataclysm, Warning, TEXT("BOSS FIGHT FILM: %d pictures are taken, and no more in this run"), Fight.MostPictures);
+			}
+		}
+		++Film.Frame;
+		--Film.FramesLeft;
+		return bAsked;
+	}
+
+	ACataclysmEnemyCharacter* BossOf(const ACataclysmDungeonGameMode& Mode)
+	{
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+		{
+			if (IsValid(Enemy) && Enemy->IsBoss() && !UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				return Enemy.Get();
+			}
+		}
+		return nullptr;
+	}
+
+	/** One frame of the fight. False when the run has ended. */
+	bool FightTheBoss(FBossFight& Fight, ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, ACataclysmEnemyCharacter& Boss)
+	{
+		ACataclysmPlayerController* Controller = Cast<ACataclysmPlayerController>(Player.GetController());
+		UCataclysmAbilitySystemComponent* Abilities = Cast<UCataclysmAbilitySystemComponent>(
+			UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Player));
+		UAbilitySystemComponent* His = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Boss);
+		if (!Controller || !Abilities || !His)
+		{
+			End(ExitSceneBroke, TEXT("the player lost its controller, or it or the boss its ability system"));
+			return false;
+		}
+
+		// THE PLAYER CANNOT DIE, and never runs dry.
+		if (Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) < PlayerCannotDieHealth * 0.5f)
+		{
+			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), PlayerCannotDieHealth);
+		}
+		Fill(*Abilities, UCataclysmVitalAttributeSet::GetHealthAttribute(), UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		Fill(*Abilities, UCataclysmVitalAttributeSet::GetManaAttribute(), UCataclysmVitalAttributeSet::GetMaxManaAttribute());
+		Fill(*Abilities, UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+			 UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+
+		// THE BOSS'S HEALTH IS HELD: put to its share as each life begins, and filled again once the player's hits have
+		// it a tenth of his maximum under that.
+		const float RoundSeconds = static_cast<float>((Fight.Frame - Fight.RoundBeganAt) * SecondsPerFrame);
+		const float Share = BossHealthShareAt(RoundSeconds);
+		const float HisMost = His->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		const float HisNow = His->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		if (HisMost > 0.0f && (Share != Fight.ShareHeld || HisNow < HisMost * (Share - BossHealthBandShare)))
+		{
+			His->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), HisMost * Share);
+			Boss.RefreshPhase();
+			if (Share != Fight.ShareHeld)
+			{
+				UE_LOG(LogCataclysm, Display, TEXT("BOSS FIGHT HEALTH: %.0f s into round %d the boss's health is put to %.0f %%, phase %d"),
+					   RoundSeconds, Fight.Count.Rounds, 100.0f * Share, Boss.CurrentPhase());
+			}
+			Fight.ShareHeld = Share;
+		}
+
+		// WHAT IS FILMED: each Reforged from its leap on, the first Volley, the first lines that say his body is out of place.
+		const ACataclysmWarlordCharacter* Warlord = Cast<ACataclysmWarlordCharacter>(&Boss);
+		const bool bLeaps = Warlord && Warlord->IsLeaping();
+		const bool bReforging = Warlord && (bLeaps || Warlord->IsStone());
+		if (bLeaps && !Fight.bWasLeaping)
+		{
+			++Fight.Count.Reforged;
+			StartABossFilm(Fight, FString::Printf(TEXT("reforged_%03d"), Fight.Count.Reforged), BossReforgedFilmSeconds,
+						   Fight.Count.Reforged <= BossReforgedFilmsInFull ? BossFramesPerPicture : BossFramesPerLaterPicture,
+						   ReforgedFilmRank);
+		}
+		Fight.bWasLeaping = bLeaps;
+		const bool bVolley = Warlord && Warlord->IsVolleyWarning();
+		if (bVolley && !Fight.bWasVolley && !Fight.bVolleyFilmed && Fight.Film.FramesLeft <= 0)
+		{
+			Fight.bVolleyFilmed = true;
+			StartABossFilm(Fight, TEXT("volley"), BossVolleyFilmSeconds, BossFramesPerPicture, VolleyFilmRank);
+		}
+		Fight.bWasVolley = bVolley;
+		for (; Fight.Reader.OutOfPlaceNotYetFilmed > 0; --Fight.Reader.OutOfPlaceNotYetFilmed)
+		{
+			if (Fight.OutOfPlaceFilmed < BossOutOfPlaceFilms)
+			{
+				++Fight.OutOfPlaceFilmed;
+				StartABossFilm(Fight, FString::Printf(TEXT("out_of_place_%d"), Fight.OutOfPlaceFilmed), BossOutOfPlaceFilmSeconds,
+							   BossFramesPerPicture, OutOfPlaceFilmRank);
+			}
+		}
+		const bool bPictureAsked = StepTheBossFilm(Fight);
+
+		// WHERE HIS BODY IS, EACH SECOND, with everything the line measures, beside the lines he writes himself.
+		if (Fight.Frame % 60 == 0)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("%s"), *Boss.BossBodyLine(TEXT("each second of the played fight")));
+		}
+
+		// THE WALK, by the movement keys: toward him, away, across the centre stone, round him; and to the stone's edge
+		// while he leaps there and is stone, where the camera has him.
+		const FVector At = Player.GetActorLocation();
+		const FVector Him = Boss.GetActorLocation();
+		if (Fight.Leg < 0 || bReforging != Fight.bWalksToTheCentre || Fight.Frame - Fight.LegBeganAt >= BossWalkLegFrames
+			|| (!bReforging && FVector::Dist2D(At, Fight.Goal) < 80.0))
+		{
+			++Fight.Leg;
+			Fight.LegBeganAt = Fight.Frame;
+			Fight.bWalksToTheCentre = bReforging;
+			if (bReforging)
+			{
+				const FVector Out = (At - Fight.Shape.Centre).GetSafeNormal2D();
+				Fight.Goal = Fight.Shape.Centre + (Out.IsNearlyZero() ? FVector::ForwardVector : Out) * 450.0;
+			}
+			else
+			{
+				Fight.Goal = BossWalkGoal(Fight.Leg, At, Him, Fight.Shape);
+			}
+		}
+		const FVector Way = (Fight.Goal - At).GetSafeNormal2D();
+		if (FVector::Dist2D(At, Fight.Goal) >= 80.0 && !Way.IsNearlyZero())
+		{
+			// THE KEYS' AXES: X is east, the world's Y, and Y is north, the world's X.
+			Controller->SteerByAKeyForTest(FVector2D(Way.Y, Way.X));
+		}
+
+		// THE CURSOR ON HIM, the basic attack three times a second, and the keys.
+		Controller->PointCursorForTest(&Boss, Him);
+		if (Fight.Frame % 20 == 0)
+		{
+			Controller->TrySwingAtForTest(&Boss);
+		}
+		for (const ECataclysmAbilitySlot Slot :
+			 {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+			  ECataclysmAbilitySlot::Aura, ECataclysmAbilitySlot::Ultimate, ECataclysmAbilitySlot::Movement})
+		{
+			bool& bDown = Fight.KeysDown.FindOrAdd(Slot, false);
+			const bool bShouldBe = IsBossKeyDown(Slot, Fight.Frame);
+			if (bShouldBe && !bDown)
+			{
+				Abilities->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Slot));
+			}
+			else if (!bShouldBe && bDown)
+			{
+				Abilities->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(Slot));
+			}
+			bDown = bShouldBe;
+		}
+
+		// ONE FRAME IN `DrawEvery` IS DRAWN, and every frame while pictures are taken.
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->bDisableWorldRendering =
+				Fight.DrawEvery > 1 && !bPictureAsked && Fight.Film.FramesLeft <= 0 && Fight.Frame % Fight.DrawEvery != 0;
+		}
+
+		++Fight.Frame;
+		if (Fight.Frame >= Fight.LastFrame)
+		{
+			Fight.Count.GameSeconds = static_cast<float>(Fight.Frame * SecondsPerFrame);
+			Fight.Count.RealSeconds = static_cast<float>(FPlatformTime::Seconds() - Fight.FoughtSince);
+			End(0, BossFightSummary(Fight.Count));
+			return false;
+		}
+		if (Fight.Frame - Fight.RoundBeganAt >= Fight.RoundFrames)
+		{
+			// THE NEXT BOSS, as the owner begins the practice fight again.
+			return BeginABossRound(Fight, Mode);
+		}
+		return true;
+	}
+
+	bool BossTick(float)
+	{
+		FRun& Run = *GRun;
+		FBossFight& Fight = *GBoss;
+		if (Run.bEnding)
+		{
+			return false;
+		}
+		UWorld* World = nullptr;
+		ACataclysmDungeonGameMode* Mode = nullptr;
+		ACataclysmPlayerCharacter* Player = nullptr;
+		for (const FWorldContext& Context : GEngine->GetWorldContexts())
+		{
+			World = Context.WorldType == EWorldType::Game ? Context.World() : nullptr;
+			Mode = World ? World->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
+			const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+			Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+			if (Mode && Player)
+			{
+				break;
+			}
+		}
+		const bool bFloor = Mode && Player && World->HasBegunPlay() && Mode->CurrentFloor && Mode->CurrentFloor->IsBuilt();
+
+		if (Fight.Stage == EBossStage::WaitsForAFloor)
+		{
+			if (!bFloor)
+			{
+				if (FPlatformTime::Seconds() - Run.StartedAt > MostSecondsToAFloor)
+				{
+					End(ExitNoFloor, TEXT("no dungeon floor with a player on it appeared; start it on /Game/Maps/L_Dungeon"));
+					return false;
+				}
+				return true;
+			}
+			ACataclysmPlayerState* State = Player->GetPlayerState<ACataclysmPlayerState>();
+			if (!State || !Player->GetEquipment())
+			{
+				End(ExitSceneBroke, TEXT("the player has no player state or no equipment"));
+				return false;
+			}
+			if (!ArmForTheBoss(*State, *Player))
+			{
+				return false;
+			}
+			// THE FIGHT ITSELF IS WHAT `Cataclysm.PracticeBoss War 4` OPENS, AND NOTHING SET BY HAND: the seed, the floor
+			// number, the layout and the enemy scale that `Prepare` fixed for the first floor go back to what an
+			// ordinary start has, so each round's boss is drawn as the owner's was.
+			if (!Set(TEXT("Cataclysm.DungeonSeed"), TEXT("0")) || !Set(TEXT("Cataclysm.DungeonFloor"), TEXT("0"))
+				|| !Set(TEXT("Cataclysm.DungeonLayout"), TEXT("-1")) || !Set(TEXT("Cataclysm.DungeonEnemyScale"), TEXT("-1")))
+			{
+				End(ExitSceneBroke, TEXT("a console variable the scene needs is gone"));
+				return false;
+			}
+			if (GLog)
+			{
+				Fight.Reader.Count = &Fight.Count;
+				Fight.Reader.bReading = true;
+				GLog->AddOutputDevice(&Fight.Reader);
+			}
+			LogSettings();
+			Fight.FoughtSince = FPlatformTime::Seconds();
+			return BeginABossRound(Fight, *Mode);
+		}
+
+		if (Fight.Stage == EBossStage::WaitsForTheBoss)
+		{
+			// THE FLOOR MAY BE GONE FOR SOME FRAMES while the arena is built: that is waited for, not a failure.
+			ACataclysmEnemyCharacter* Boss =
+				bFloor && Mode->CurrentFloor->IsColosseum() && Mode->CurrentFloor != Fight.Arena.Get() ? BossOf(*Mode) : nullptr;
+			if (!Boss)
+			{
+				if (FPlatformTime::Seconds() - Fight.WaitsSince > MostSecondsToAFloor)
+				{
+					End(ExitNoFloor, TEXT("the practice fight's colosseum with its boss did not appear"));
+					return false;
+				}
+				return true;
+			}
+			Fight.Arena = Mode->CurrentFloor;
+			Fight.Boss = Boss;
+			Fight.Shape = Mode->CurrentFloor->ColosseumShape();
+			Fight.RoundBeganAt = Fight.Frame;
+			Fight.ShareHeld = -1.0f;
+			Fight.Leg = -1;
+			Fight.bWasLeaping = false;
+			Fight.bWasVolley = false;
+			++Fight.Count.Rounds;
+			Fight.Stage = EBossStage::Fights;
+			UE_LOG(LogCataclysm, Display,
+				   TEXT("BOSS FIGHT ROUND %d: %s on a colosseum centred (%.0f, %.0f, %.0f), the player at (%.0f, %.0f, %.0f), %.0f s of "
+						"the fight played"),
+				   Fight.Count.Rounds, *GetNameSafe(Boss), Fight.Shape.Centre.X, Fight.Shape.Centre.Y, Fight.Shape.Centre.Z,
+				   Player->GetActorLocation().X, Player->GetActorLocation().Y, Player->GetActorLocation().Z,
+				   Fight.Frame * SecondsPerFrame);
+			return true;
+		}
+
+		if (!bFloor || UCataclysmSkillEffects::IsDead(Player))
+		{
+			End(ExitSceneBroke, FString::Printf(TEXT("the player died or the floor went on frame %d of the fight"), Fight.Frame));
+			return false;
+		}
+		ACataclysmEnemyCharacter* Boss = Fight.Boss.Get();
+		if (!Boss || UCataclysmSkillEffects::IsDead(Boss) || Mode->CurrentFloor != Fight.Arena.Get())
+		{
+			// HE SHOULD NOT DIE, his health being held. Said, and the next one begun, so a long run is not lost.
+			UE_LOG(LogCataclysm, Warning, TEXT("BOSS FIGHT: the boss died or its arena went %.0f s into round %d; the next begins"),
+				   (Fight.Frame - Fight.RoundBeganAt) * SecondsPerFrame, Fight.Count.Rounds);
+			return BeginABossRound(Fight, *Mode);
+		}
+		return FightTheBoss(Fight, *Mode, *Player, *Boss);
+	}
+
+	/** The scene `boss`'s own values, read once. */
+	void PrepareTheBossFight()
+	{
+		GBoss = MakeUnique<FBossFight>();
+		FBossFight& Fight = *GBoss;
+		int32 Seconds = BossFightSeconds;
+		int32 Round = BossRoundSeconds;
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkSeconds="), Seconds);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkRound="), Round);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkDrawEvery="), Fight.DrawEvery);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkPictures="), Fight.MostPictures);
+		Fight.LastFrame = FMath::Max(Seconds, 1) * 60;
+		// A ROUND AT LEAST AS LONG AS BOTH REFORGED TAKE: the third life begins 63 s in and its stone lasts to 69.
+		Fight.RoundFrames = FMath::Max(Round, 75) * 60;
+		Fight.DrawEvery = FMath::Clamp(Fight.DrawEvery, 1, BossMostDrawEvery);
+		Fight.MostPictures = FMath::Max(Fight.MostPictures, 0);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBenchmarkOut="), Fight.Folder);
+		if (Fight.Folder.IsEmpty())
+		{
+			Fight.Folder = FPaths::ProjectSavedDir() / TEXT("BossFight");
+		}
+		UE_LOG(LogCataclysm, Display,
+			   TEXT("BOSS FIGHT: %d s of game time, a boss every %d s, the world drawn in one frame of %d, at most %d pictures, into %s"),
+			   Fight.LastFrame / 60, Fight.RoundFrames / 60, Fight.DrawEvery, Fight.MostPictures, *Fight.Folder);
+	}
+
 	bool Tick(float)
 	{
 		FRun& Run = *GRun;
@@ -694,9 +1412,10 @@ namespace CataclysmFrameBenchmarkRun
 
 		FString Scene;
 		IsAskedFor(FCommandLine::Get(), Scene);
-		if (Scene != TEXT("fight"))
+		const bool bBoss = Scene == TEXT("boss");
+		if (Scene != TEXT("fight") && !bBoss)
 		{
-			End(ExitBadScene, FString::Printf(TEXT("there is no scene called \"%s\"; the one there is, is fight"), *Scene));
+			End(ExitBadScene, FString::Printf(TEXT("there is no scene called \"%s\"; there are fight and boss"), *Scene));
 			return;
 		}
 
@@ -745,7 +1464,8 @@ namespace CataclysmFrameBenchmarkRun
 		const bool bAllSet = Set(TEXT("Cataclysm.DungeonSeed"), *FString::FromInt(Seed))
 			&& Set(TEXT("Cataclysm.DungeonFloor"), TEXT("1"))
 			&& Set(TEXT("Cataclysm.DungeonLayout"), *FString::FromInt(static_cast<int32>(Layout)))
-			&& Set(TEXT("Cataclysm.DungeonEnemyScale"), TEXT("1")) && Set(TEXT("Cataclysm.PlayerLevel"), TEXT("100"))
+			// THE OWNER'S CHARACTER IN THAT FIGHT WAS LEVEL 50 ("character level 50" in its log).
+			&& Set(TEXT("Cataclysm.DungeonEnemyScale"), TEXT("1")) && Set(TEXT("Cataclysm.PlayerLevel"), bBoss ? TEXT("50") : TEXT("100"))
 			&& Set(TEXT("r.VSync"), TEXT("0")) && Set(TEXT("t.MaxFPS"), TEXT("0"))
 			&& Set(TEXT("csv.CompressionMode"), TEXT("0"));
 		if (!bAllSet)
@@ -756,7 +1476,11 @@ namespace CataclysmFrameBenchmarkRun
 		FApp::SetFixedDeltaTime(SecondsPerFrame);
 		FApp::SetUseFixedTimeStep(true);
 
-		FTSTicker::GetCoreTicker().AddTicker(TEXT("CataclysmFrameBenchmark"), 0.0f, &Tick);
+		if (bBoss)
+		{
+			PrepareTheBossFight();
+		}
+		FTSTicker::GetCoreTicker().AddTicker(TEXT("CataclysmFrameBenchmark"), 0.0f, bBoss ? &BossTick : &Tick);
 	}
 
 	const FDelayedAutoRegisterHelper Register(

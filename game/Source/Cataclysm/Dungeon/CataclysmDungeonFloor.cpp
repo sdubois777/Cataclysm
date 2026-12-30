@@ -1127,6 +1127,22 @@ FCataclysmColosseumShape ACataclysmDungeonFloor::ColosseumShape() const
 	return Shape;
 }
 
+UMaterialInterface* ACataclysmDungeonFloor::WallStoneIn(const UWorld* World)
+{
+	if (World)
+	{
+		for (TActorIterator<ACataclysmDungeonFloor> It(World); It; ++It)
+		{
+			UMaterialInterface* const Stone = IsValid(*It) && It->IsBuilt() && It->Walls ? It->Walls->GetMaterial(0) : nullptr;
+			if (Stone)
+			{
+				return Stone;
+			}
+		}
+	}
+	return nullptr;
+}
+
 ACataclysmDungeonFloor* ACataclysmDungeonFloor::FindColosseum(const UWorld* World)
 {
 	if (World)

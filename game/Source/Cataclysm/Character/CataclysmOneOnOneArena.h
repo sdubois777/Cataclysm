@@ -68,6 +68,14 @@ public:
 	static constexpr float SegmentThicknessCm = 30.0f;
 	static constexpr float SegmentHeightCm = 250.0f;
 
+	/**
+	 * What the ring is painted as: War's colour, on a material that takes one. NOT THE STONE OF THE FLOOR'S WALLS, which
+	 * a pillar a rule raises wears: shots and spells pass through this ring, and stone would say they do not. Its own
+	 * look, crossed pikes, is approved and not built. Until 2026-12-30 it wore the cube's own material, the engine's
+	 * grey checker.
+	 */
+	static const FName PaintedAsType;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|One On One")
 	TObjectPtr<USceneComponent> Anchor;
 

@@ -18,6 +18,7 @@
 #include "Animation/AnimSequence.h"
 #include "AnimationRuntime.h"
 #include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
@@ -2194,6 +2195,63 @@ bool FCataclysmWarlordReforgedLeapsAndTurnsToStone::RunTest(const FString&)
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so his leap and stone clips "
 														  "are not checked"));
 	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+/**
+ * REFORGED'S LEAP PUTS HIM ON ITS LINE IN EVERY FRAME, and until 2026-12-30 it did not end a slide: one that was under
+ * way as he leapt, or that a drag began while he was in the air (the owner's Snatch struck him 101 times in that fight),
+ * drew his body beside the line while the rules had him on it. Found by the second reader of the War boss's fault.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordReforgedsLeapEndsASlide,
+	"Cataclysm.Warlord.OnReforgedsLeapHisDrawnBodyIsOnTheLineWithHimWhateverDragsHimMeanwhile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordReforgedsLeapEndsASlide::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	if (!TestNotNull(TEXT("set-up: he has a mesh component"), Boss->GetMesh()))
+	{
+		return false;
+	}
+	const FVector Hangs = Boss->GetMesh()->GetRelativeLocation();
+	Boss->SetActorLocation(Scene.Standing + FVector(-600.0f, 0.0f, 0.0f));
+
+	// DRAGGED 3 M JUST BEFORE HIS FIRST LIFE ENDS: his body is seen where he stood and follows.
+	const FVector Stood = Boss->GetActorLocation();
+	Boss->SetActorLocation(Stood + FVector(0.0f, 300.0f, 0.0f));
+	FCataclysmBodySlide::From(Boss, Stood);
+	TestEqual(TEXT("CONTROL: a slide of 3 m is under way"),
+			  Boss->GetActorTransform().TransformVector(FCataclysmBodySlide::OffsetNow(Boss)).Size(), 300.0, 1.0);
+	Scene.Into(2);
+	TestTrue(TEXT("set-up: he leaps"), Boss->IsLeaping());
+	Advance(Scene.World, Boss, 0.05f);
+	TestTrue(TEXT("**the first frame of the leap ends the slide**"), FCataclysmBodySlide::OffsetNow(Boss).IsZero());
+	TestTrue(TEXT("**and his body hangs on his capsule where it always does**"),
+			 FVector::Dist(Boss->GetMesh()->GetRelativeLocation(), Hangs) < 0.01);
+
+	// AND DRAGGED AGAIN IN THE AIR: the leap puts him back on its line, and his body with him.
+	const FVector InTheAir = Boss->GetActorLocation();
+	Boss->SetActorLocation(InTheAir + FVector(0.0f, 300.0f, 0.0f));
+	FCataclysmBodySlide::From(Boss, InTheAir);
+	TestFalse(TEXT("CONTROL: a second slide is under way"), FCataclysmBodySlide::OffsetNow(Boss).IsZero());
+	Advance(Scene.World, Boss, 0.05f);
+	TestTrue(TEXT("**the next frame of the leap ends that one too**"), FCataclysmBodySlide::OffsetNow(Boss).IsZero());
+	TestTrue(TEXT("**his body on his capsule**"), FVector::Dist(Boss->GetMesh()->GetRelativeLocation(), Hangs) < 0.01);
+	// A TENTH OF A SECOND OF 1.267 ALONG THE LINE from where he stood as his life ended to the centre.
+	const FVector OnTheLine = FMath::Lerp(Stood + FVector(0.0f, 300.0f, 0.0f), Scene.Centre, 0.1 / 1.267);
+	TestEqual(TEXT("**and he on the line to the centre again, not 3 m beside it**"),
+			  FVector::Dist2D(Boss->GetActorLocation(), OnTheLine), 0.0, 5.0);
 	return true;
 }
 

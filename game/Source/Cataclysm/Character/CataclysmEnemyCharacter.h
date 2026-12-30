@@ -2853,28 +2853,67 @@ public:
 		bool bMeshHidden = false;
 		/** The smallest of the drawn body's three scales in the world. */
 		float SmallestScale = 1.0f;
-		/** Whether the floor was found under its feet, and how far they stand over it, in cm: below nought is in the floor. */
+		/** Whether a floor was found under or over its feet, within `BossBodyFloorLookCm` either way, and how far they stand
+		 *  over it, in cm: below nought is in the floor. */
 		bool bFloorFound = true;
 		float FeetOverTheFloorCm = 0.0f;
-		/** How far the drawn body lies from where it rests on the capsule, in cm, beyond what a slide accounts for. */
+		/** How far the drawn body lies from where it rests on the capsule, in cm, beyond what a slide, a fall on its back
+		 *  and a stunned body's sag account for. */
 		float AstrayCm = 0.0f;
+		/** How far it is turned from how it rests there, in degrees, beyond the same three. A body left tilted turns
+		 *  round its feet, which is where it is measured, so it lies 0 cm away. */
+		float TurnedDegrees = 0.0f;
 		/** How far a slide has it drawn from the capsule now, in cm, which is meant (`FCataclysmBodySlide`). */
 		float SlidCm = 0.0f;
+		/** How large its bones are drawn against the pose it was made in, in percent: the middle one of them all, so a
+		 *  weapon or a finger scaled away by a clip does not count and a body scaled at its root does. */
+		float SizePercent = 100.0f;
 		/** Seconds since the body was last drawn on the screen. */
 		float UnseenForSeconds = 0.0f;
 		/** How far its target stands, in cm; below nought with none. */
 		float TargetCm = -1.0f;
 	};
 
+	/** The kinds of thing that can be wrong with it, one bit each. Plain numbers and no enum, which the header tool reads badly inside a class. */
+	static constexpr uint32 BodyActorHidden = 1;
+	static constexpr uint32 BodyMeshHidden = 2;
+	static constexpr uint32 BodyMeshScaledAway = 4;
+	static constexpr uint32 BodyOverNoFloor = 8;
+	static constexpr uint32 BodyInTheFloor = 16;
+	static constexpr uint32 BodyHighOverTheFloor = 32;
+	static constexpr uint32 BodyAstray = 64;
+	static constexpr uint32 BodyTurned = 128;
+	static constexpr uint32 BodyWrongSize = 256;
+	static constexpr uint32 BodyNotDrawn = 512;
+
 	/** The measurement, now. */
 	FBodySeen BodySeenNow() const;
 
-	/** What of it should not be, in words, or nothing when all is as it should be. */
+	/**
+	 * WHICH KINDS of it should not be, as the bits above; nought when all is as it should be. THIS IS WHAT A LINE
+	 * IS WRITTEN FOR, and not the words, which hold running numbers: until the second reader's finding of 2026-12-30 the
+	 * words were compared, so a boss off the screen for over a second wrote nearly a line a frame. A BODY HIDDEN ON
+	 * PURPOSE (the Psyker's Mirror Split hides the actor) is named once: what is hidden is not also "not drawn".
+	 */
+	static uint32 KindsWrongWith(const FBodySeen& Seen);
+
+	/** The same in words, with the numbers, or nothing when all is as it should be. */
 	static FString WhatIsWrongWith(const FBodySeen& Seen);
 
 	/**
+	 * How large a body's bones are drawn against the pose it was made in, in percent: the middle one of all of them.
+	 * `Drawn` are the bones in the body's space as they are drawn now, `MadeIn` each bone against its parent as the body
+	 * was made, `Parents` each one's parent or -1. A clip that holds scale tracks (Greystone's `Ability_Ultimate`, which
+	 * the Warlord plays as stone, does) can draw a body small, large or not at all while the component's own scale stays
+	 * 1 and nothing is hidden. 100 for a body without bones, or whose three lists differ in length.
+	 */
+	static float BonesSizePercent(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
+								  TConstArrayView<int32> Parents);
+
+	/**
 	 * One line with the whole measurement and what is wrong with it. Written with each health line, and at once
-	 * whenever what is wrong changes (`NoteCombatFrame`): "BOSS BODY (out of place)", and "(right again)" after it.
+	 * whenever the KINDS that are wrong change (`NoteCombatFrame`): "BOSS BODY (out of place)", and "(right again)" after
+	 * it. Never more than `BossBodyLinesASecond` of those in a second.
 	 */
 	FString BossBodyLine(const TCHAR* Why) const;
 
@@ -2885,6 +2924,26 @@ public:
 
 	/** Feet deeper in the floor than this are sunk, in cm. A walking capsule floats about 2 cm over it. A judgement. */
 	static constexpr float BossBodySunkCm = 30.0f;
+
+	/** Feet higher over the floor than this are out of place, in cm: 3 m. Reforged's leap and Kingsfall's go along a
+	 *  straight line to the floor and a heave lifts 110 cm (`FCataclysmBodySlide::HeaveHighCm`). A judgement. */
+	static constexpr float BossBodyHighCm = 300.0f;
+
+	/** How far up and down the floor is looked for, in cm: 50 m. A drawing looks 1 m up and 3 m down
+	 *  (`CataclysmEffectPlacement::FloorSurfaceUnder`), so feet deeper or higher than that read "no floor" until
+	 *  2026-12-30. */
+	static constexpr float BossBodyFloorLookCm = 5000.0f;
+
+	/** A drawn body turned further than this from how it rests is out of place, in degrees. A stunned body's sag leans
+	 *  12 and is accounted for, and nothing else turns a living boss's mesh. A judgement. */
+	static constexpr float BossBodyTurnedDegrees = 20.0f;
+
+	/** A body whose bones are drawn under half or over twice their size is out of place, in percent. Judgements. */
+	static constexpr float BossBodySmallPercent = 50.0f;
+	static constexpr float BossBodyLargePercent = 200.0f;
+
+	/** No more lines than this in one second for a change of what is wrong, however fast it changes. A judgement. */
+	static constexpr int32 BossBodyLinesASecond = 10;
 
 	/** A mesh scaled under this is not seen. A judgement. */
 	static constexpr float BossBodySmallestScale = 0.05f;
@@ -2922,12 +2981,16 @@ public:
 	/** When the next health line is due, in world seconds; below nought until its first frame in combat. */
 	float NextBossHealthLineAtSeconds = -1.0f;
 
-	/** Where the drawn body rests on the capsule, taken on its first frame in combat, and whether it has been taken. */
-	FVector BodyRestsAt = FVector::ZeroVector;
+	/** Where and how the drawn body rests on the capsule, taken on its first frame in combat, and whether it has been. */
+	FTransform BodyRests;
 	bool bBodyRestKnown = false;
 
-	/** What was wrong with a boss's body when it was last written, so that a change is written once. */
-	FString BodyFaultLastWritten;
+	/** Which kinds were wrong with a boss's body when it was last written, so that a change is written once. */
+	uint32 BodyFaultsLastWritten = 0;
+
+	/** The second in which such lines are counted, and how many it has had. */
+	float BodyLinesCountedFromSeconds = -1.0f;
+	int32 BodyLinesCounted = 0;
 
 	/** When the Relentless line's window began, in world seconds; below nought before its first health line. */
 	float RegenerationWindowBeganAtSeconds = -1.0f;

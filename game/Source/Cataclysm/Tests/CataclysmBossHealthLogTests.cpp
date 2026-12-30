@@ -503,7 +503,8 @@ bool FCataclysmBossBodyFaultsAreNamed::RunTest(const FString&)
 
 	FSeen NoFloor;
 	NoFloor.bFloorFound = false;
-	TestTrue(TEXT("**no floor under it is named**"), FBoss::WhatIsWrongWith(NoFloor).Contains(TEXT("no floor is under its feet")));
+	TestTrue(TEXT("**no floor under it is named, with how far it was looked for**"),
+			 FBoss::WhatIsWrongWith(NoFloor).Contains(TEXT("no floor is within 50 m under or over its feet")));
 
 	FSeen Sunk;
 	Sunk.FeetOverTheFloorCm = -120.0f;
@@ -511,8 +512,14 @@ bool FCataclysmBossBodyFaultsAreNamed::RunTest(const FString&)
 			 FBoss::WhatIsWrongWith(Sunk).Contains(TEXT("its feet are 120 cm in the floor")));
 	Sunk.FeetOverTheFloorCm = -FBoss::BossBodySunkCm;
 	TestTrue(TEXT("feet 30 cm in the floor are not yet sunk"), FBoss::WhatIsWrongWith(Sunk).IsEmpty());
-	Sunk.FeetOverTheFloorCm = 400.0f;
-	TestTrue(TEXT("a body in the air over the floor is not wrong: a leap"), FBoss::WhatIsWrongWith(Sunk).IsEmpty());
+	Sunk.FeetOverTheFloorCm = -800.0f;
+	TestTrue(TEXT("**feet 8 m under the floor are named as that, and not as no floor**"),
+			 FBoss::WhatIsWrongWith(Sunk).Contains(TEXT("its feet are 800 cm in the floor")));
+	Sunk.FeetOverTheFloorCm = FBoss::BossBodyHighCm;
+	TestTrue(TEXT("a body 3 m in the air over the floor is not wrong: a leap or a heave"), FBoss::WhatIsWrongWith(Sunk).IsEmpty());
+	Sunk.FeetOverTheFloorCm = 900.0f;
+	TestTrue(TEXT("**feet 9 m over the floor are named as that, and not as no floor**"),
+			 FBoss::WhatIsWrongWith(Sunk).Contains(TEXT("its feet are 900 cm over the floor")));
 
 	FSeen Astray;
 	Astray.AstrayCm = 300.0f;
@@ -520,6 +527,48 @@ bool FCataclysmBossBodyFaultsAreNamed::RunTest(const FString&)
 			 FBoss::WhatIsWrongWith(Astray).Contains(TEXT("its drawn body lies 300 cm from where it rests on its capsule")));
 	Astray.AstrayCm = FBoss::BossBodyAstrayCm;
 	TestTrue(TEXT("half a metre is not yet astray"), FBoss::WhatIsWrongWith(Astray).IsEmpty());
+
+	// A BODY LEFT TILTED TURNS ROUND ITS FEET, where it is measured, so it lies 0 cm away.
+	FSeen Tilted;
+	Tilted.TurnedDegrees = 84.0f;
+	TestTrue(TEXT("**a drawn body left turned is named, with how far**"),
+			 FBoss::WhatIsWrongWith(Tilted).Contains(TEXT("its drawn body is turned 84 degrees from how it rests on its capsule")));
+	Tilted.TurnedDegrees = FBoss::BossBodyTurnedDegrees;
+	TestTrue(TEXT("20 degrees are not yet turned"), FBoss::WhatIsWrongWith(Tilted).IsEmpty());
+
+	// DRAWN TOO SMALL OR TOO LARGE by its bones, with nothing hidden and the mesh's own scale at 1.
+	FSeen Shrunk;
+	Shrunk.SizePercent = 0.0f;
+	TestTrue(TEXT("**a body whose bones are drawn at nothing is named**"),
+			 FBoss::WhatIsWrongWith(Shrunk).Contains(TEXT("its drawn body is 0 % of its size")));
+	Shrunk.SizePercent = 300.0f;
+	TestTrue(TEXT("**and one drawn at three times its size**"),
+			 FBoss::WhatIsWrongWith(Shrunk).Contains(TEXT("its drawn body is 300 % of its size")));
+	Shrunk.SizePercent = FBoss::BossBodySmallPercent;
+	TestTrue(TEXT("half its size is not yet wrong"), FBoss::WhatIsWrongWith(Shrunk).IsEmpty());
+	Shrunk.SizePercent = FBoss::BossBodyLargePercent;
+	TestTrue(TEXT("nor twice"), FBoss::WhatIsWrongWith(Shrunk).IsEmpty());
+
+	// THE MIDDLE ONE OF ITS BONES: a root with a pelvis, a spine, a head and a weapon. Made at 1, the weapon at 2.
+	const TArray<int32> Parents = {-1, 0, 1, 2, 2};
+	TArray<FTransform> MadeIn;
+	MadeIn.Init(FTransform::Identity, 5);
+	MadeIn[4].SetScale3D(FVector(2.0));
+	TArray<FTransform> Drawn;
+	Drawn.Init(FTransform::Identity, 5);
+	Drawn[4].SetScale3D(FVector(2.0));
+	TestEqual(TEXT("**as it was made it is 100 % of its size**"), FBoss::BonesSizePercent(Drawn, MadeIn, Parents), 100.0f, 0.01f);
+	Drawn[4].SetScale3D(FVector::ZeroVector);
+	TestEqual(TEXT("**a weapon a clip scales away does not make the body small**"), FBoss::BonesSizePercent(Drawn, MadeIn, Parents),
+			  100.0f, 0.01f);
+	for (int32 Bone = 1; Bone < 5; ++Bone)
+	{
+		// SCALED AT THE PELVIS: in the body's space every bone under it carries that scale.
+		Drawn[Bone].SetScale3D(FVector(0.1) * MadeIn[Bone].GetScale3D());
+	}
+	TestEqual(TEXT("**a body a clip scales at its pelvis is 10 % of its size**"), FBoss::BonesSizePercent(Drawn, MadeIn, Parents),
+			  10.0f, 0.01f);
+	TestEqual(TEXT("a body without bones is 100 %"), FBoss::BonesSizePercent(TConstArrayView<FTransform>(), TConstArrayView<FTransform>(), TConstArrayView<int32>()), 100.0f);
 
 	FSeen Slides;
 	Slides.SlidCm = 300.0f;
@@ -533,6 +582,24 @@ bool FCataclysmBossBodyFaultsAreNamed::RunTest(const FString&)
 	Unseen.TargetCm = 600.0f;
 	TestTrue(TEXT("**not drawn for 2.5 s with its target 6 m away is named**"),
 			 FBoss::WhatIsWrongWith(Unseen).Contains(TEXT("it was not drawn on the screen for 2.5 s though its target stands 600 cm away")));
+	// THE KINDS ARE WHAT A LINE IS WRITTEN FOR, and they do not change while the numbers run.
+	const uint32 At2Point5 = FBoss::KindsWrongWith(Unseen);
+	const FString WordsAt2Point5 = FBoss::WhatIsWrongWith(Unseen);
+	Unseen.UnseenForSeconds = 7.5f;
+	Unseen.TargetCm = 640.0f;
+	TestTrue(TEXT("**five seconds and 40 cm later the same kind is wrong**"), FBoss::KindsWrongWith(Unseen) == At2Point5);
+	TestTrue(TEXT("**which is this one alone**"), At2Point5 == FBoss::BodyNotDrawn);
+	TestNotEqual(TEXT("CONTROL: though the words differ, which were compared until 2026-12-30"), FBoss::WhatIsWrongWith(Unseen),
+				 WordsAt2Point5);
+	// HIDDEN ON PURPOSE, as the Psyker is while split: named once, and not a second later as "not drawn" too.
+	Unseen.bActorHidden = true;
+	TestTrue(TEXT("**a hidden actor that is not drawn is hidden, and nothing more**"),
+			 FBoss::KindsWrongWith(Unseen) == FBoss::BodyActorHidden);
+	Unseen.bActorHidden = false;
+	Unseen.bMeshHidden = true;
+	TestTrue(TEXT("**and so is a hidden mesh**"), FBoss::KindsWrongWith(Unseen) == FBoss::BodyMeshHidden);
+	Unseen.bMeshHidden = false;
+	Unseen.TargetCm = 600.0f;
 	Unseen.UnseenForSeconds = FBoss::BossBodyUnseenSeconds;
 	TestTrue(TEXT("one second is not yet unseen"), FBoss::WhatIsWrongWith(Unseen).IsEmpty());
 
@@ -583,7 +650,8 @@ bool FCataclysmBossSaysAtOnceWhenItsBodyIsOutOfPlace::RunTest(const FString&)
 	}
 	AddInfo(Capture.Read()[0]);
 	TestTrue(TEXT("**the first says out of place, and that no floor is under it**"),
-			 Capture.Read()[0].Contains(TEXT("BOSS BODY (out of place)")) && Capture.Read()[0].Contains(TEXT("no floor is under its feet")));
+			 Capture.Read()[0].Contains(TEXT("BOSS BODY (out of place)"))
+				 && Capture.Read()[0].Contains(TEXT("no floor is within 50 m under or over its feet")));
 	TestTrue(TEXT("**the second goes with the health line**"), Capture.Read()[1].Contains(TEXT("BOSS BODY (every 5 s in combat)")));
 	TestTrue(TEXT("**it names the boss and where its capsule is**"),
 			 Capture.Read()[1].Contains(Boss->GetName()) && Capture.Read()[1].Contains(TEXT("capsule at (0, 0, 100)")));
@@ -617,9 +685,25 @@ bool FCataclysmBossSaysAtOnceWhenItsBodyIsOutOfPlace::RunTest(const FString&)
 	Boss->NoteCombatFrame(10.6f, true);
 	TestTrue(TEXT("**a drawn body away from its capsule is said at once, with how far**"),
 			 Capture.Read().Num() == 7 && Last().Contains(TEXT("its drawn body lies 300 cm from where it rests on its capsule")));
+	// AND WHILE IT STAYS THERE AND THE NUMBER RUNS, NOTHING MORE: the kinds are compared, not the words.
+	Boss->GetMesh()->SetRelativeLocation(Rests - FVector(0.0, 0.0, 340.0 / Boss->GetActorScale3D().Z));
+	Boss->NoteCombatFrame(10.65f, true);
+	TestEqual(TEXT("**40 cm further away is the same kind of wrong: no line**"), Capture.Read().Num(), 7);
 	Boss->GetMesh()->SetRelativeLocation(Rests);
 	Boss->NoteCombatFrame(10.7f, true);
 	TestEqual(TEXT("put back: one line"), Capture.Read().Num(), 8);
+
+	// THE DRAWN BODY IS LEFT TILTED 40 DEGREES ROUND ITS FEET, which moves it 0 cm.
+	const FQuat Stands = Boss->GetMesh()->GetRelativeRotation().Quaternion();
+	Boss->GetMesh()->SetRelativeRotation(FQuat(FVector::RightVector, FMath::DegreesToRadians(40.0)) * Stands);
+	TestEqual(TEXT("**the measurement: turned 40 degrees**"), Boss->BodySeenNow().TurnedDegrees, 40.0f, 0.5f);
+	TestEqual(TEXT("**and 0 cm away**"), Boss->BodySeenNow().AstrayCm, 0.0f, 0.5f);
+	Boss->NoteCombatFrame(10.75f, true);
+	TestTrue(TEXT("**a drawn body left turned is said at once, with how far**"),
+			 Capture.Read().Num() == 9 && Last().Contains(TEXT("its drawn body is turned 40 degrees from how it rests on its capsule")));
+	Boss->GetMesh()->SetRelativeRotation(Stands);
+	Boss->NoteCombatFrame(10.8f, true);
+	TestEqual(TEXT("stood up: one line"), Capture.Read().Num(), 10);
 
 	// A SLIDE IS MEANT: the capsule is 3 m on at once and the body is seen to follow.
 	const FVector Stood = Boss->GetActorLocation();
@@ -627,20 +711,34 @@ bool FCataclysmBossSaysAtOnceWhenItsBodyIsOutOfPlace::RunTest(const FString&)
 	FCataclysmBodySlide::From(Boss, Stood);
 	TestEqual(TEXT("**a slide of 3 m is measured as a slide**"), Boss->BodySeenNow().SlidCm, 300.0f, 0.5f);
 	TestEqual(TEXT("**and not as a body astray**"), Boss->BodySeenNow().AstrayCm, 0.0f, 0.5f);
-	Boss->NoteCombatFrame(10.8f, true);
-	TestEqual(TEXT("**a slide writes no line**"), Capture.Read().Num(), 8);
+	Boss->NoteCombatFrame(10.85f, true);
+	TestEqual(TEXT("**a slide writes no line**"), Capture.Read().Num(), 10);
 	FCataclysmBodySlide::End(Boss);
 	TestEqual(TEXT("the slide over, the body rests where it did"), Boss->BodySeenNow().AstrayCm, 0.0f, 0.5f);
 
 	// BELOW THE BOSS RUNGS NOTHING IS WRITTEN.
 	Herald->GetMesh()->SetVisibility(false);
 	Herald->NoteCombatFrame(10.0f, true);
-	TestEqual(TEXT("**none below the boss rungs**"), Capture.Read().Num(), 8);
+	TestEqual(TEXT("**none below the boss rungs**"), Capture.Read().Num(), 10);
 
 	// AND WITH THE NEXT HEALTH LINE.
 	Boss->NoteCombatFrame(15.0f, true);
 	TestTrue(TEXT("**and one with the next health line, 5 s after the first**"),
-			 Capture.Read().Num() == 9 && Last().Contains(TEXT("BOSS BODY (every 5 s in combat)")));
+			 Capture.Read().Num() == 11 && Last().Contains(TEXT("BOSS BODY (every 5 s in combat)")));
+	TestTrue(TEXT("**which carries the turn and the size of its bones**"),
+			 Last().Contains(TEXT("turned 0 degrees from it")) && Last().Contains(TEXT("bones at 100 % of their size")));
+
+	// HOWEVER FAST WHAT IS WRONG CHANGES, NO MORE THAN TEN LINES IN A SECOND: a mesh hidden and shown 30 times in one.
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Boss->GetMesh()->SetVisibility(Frame % 2 != 0);
+		Boss->NoteCombatFrame(16.0f + 0.03f * Frame, true);
+	}
+	TestEqual(TEXT("**thirty changes in 0.9 s write ten lines**"), Capture.Read().Num(), 11 + ACataclysmEnemyCharacter::BossBodyLinesASecond);
+	// AND WHAT IS WRONG WHEN THE SECOND IS OVER IS SAID THEN, so the last line is never a stale one.
+	Boss->GetMesh()->SetVisibility(false);
+	Boss->NoteCombatFrame(17.1f, true);
+	TestTrue(TEXT("**the next second says how it is now**"), Last().Contains(TEXT("BOSS BODY (out of place)")) && Last().Contains(TEXT("its mesh is hidden")));
 	return true;
 }
 

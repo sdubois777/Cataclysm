@@ -25,6 +25,8 @@ OBSTACLE_H = DUNGEON / "CataclysmFloorObstacle.h"
 OBSTACLE_CPP = DUNGEON / "CataclysmFloorObstacle.cpp"
 FLOOR_CPP = DUNGEON / "CataclysmDungeonFloor.cpp"
 TESTS = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Tests" / "CataclysmDungeonModifierEffectsTests.cpp"
+TERRAIN_CPP = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmTerrain.cpp"
+ARENA_CPP = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmOneOnOneArena.cpp"
 ENGINE_ROOT = pathlib.Path(os.environ.get("UE_ROOT", r"C:\Users\iamst\Epic Games\UE_5.9"))
 
 
@@ -102,3 +104,34 @@ def test_the_automation_test_that_checks_it_in_a_world_is_there() -> None:
     name = "FloorObstacleARaisedPillarWearsTheWallsStoneAndTopsAndAWarningTakesItsColour"
     assert name in TESTS.read_text(encoding="utf-8")
     assert "WallTopPieces()" in code(OBSTACLE_H)
+
+
+def test_a_wall_a_skill_raises_wears_the_floors_stone_and_is_a_painted_cube_without_a_floor() -> None:
+    """The same bare cube elsewhere (the second reader, 2026-12-30): `ACataclysmTerrain`'s wall."""
+    source = code(TERRAIN_CPP)
+    assert 'PaintedBlockMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")' in source
+    constructor = body(source, "ACataclysmTerrain::ACataclysmTerrain()")
+    assert "Blocks->SetMaterial(0, Painted.Object);" in constructor, "the wall's cube is left in its own grey checker"
+    wears = body(source, "void ACataclysmTerrain::WearTheFloorsStone()")
+    assert "ACataclysmDungeonFloor::WallStoneIn(GetWorld())" in wears and "Blocks->SetMaterial(0, Stone);" in wears
+    assert 'SetVectorParameterValue(TEXT("Color"), WallColourWithoutAFloor())' in wears
+    begins = body(source, "void ACataclysmTerrain::BeginPlay()")
+    assert begins.count("WearTheFloorsStone();") == 2, "a wall along a line and a ring of wall both wear it"
+    assert begins.index("BuildWallRing();") < begins.index("WearTheFloorsStone();")
+    stone = body(code(FLOOR_CPP), "UMaterialInterface* ACataclysmDungeonFloor::WallStoneIn(const UWorld* World)")
+    assert "It->IsBuilt()" in stone and "It->Walls->GetMaterial(0)" in stone
+    assert "AWallASkillRaisesWearsTheStoneOfTheFloorsWallsAndIsAPaintedCubeWhereThereIsNoFloor" in TESTS.read_text(encoding="utf-8")
+
+
+def test_the_ring_of_one_on_one_is_painted_in_wars_colour_and_is_not_stone() -> None:
+    """Shots pass through that ring, so it is not a piece of wall: a painted cube, until its pikes are built."""
+    source = code(ARENA_CPP)
+    assert 'OneOnOnePaintedMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")' in source
+    assert 'ACataclysmOneOnOneArena::PaintedAsType(TEXT("War"))' in source
+    constructor = body(source, "ACataclysmOneOnOneArena::ACataclysmOneOnOneArena()")
+    assert "Segments->SetMaterial(0, Painted.Object);" in constructor, "the ring is left in the cube's own grey checker"
+    builds = body(source, "void ACataclysmOneOnOneArena::BuildRing()")
+    assert "UCataclysmElementVisuals::ColoursFor(PaintedAsType, Primary, Secondary)" in builds
+    assert 'SetVectorParameterValue(TEXT("Color"), Primary)' in builds
+    assert "WallStoneIn" not in source, "the ring wears the walls' stone, which says shots do not pass"
+    assert "TheRingOfOneOnOneIsPaintedInWarsColourAndIsNotTheGreyChecker" in TESTS.read_text(encoding="utf-8")

@@ -27,6 +27,11 @@ logs left of that day is the Sacrificial dungeon 111 (Soul Chains, "Gated shortc
   `BasicShapeMaterial`, so the colour that was always set is seen. A raised pit is near black (`PitBrightness` 0.05).
 - **Not built here:** the approved looks of the gates themselves (Soul Chains' rusted chains, the Warzone's gate of planks,
   `looks_of_enemies_and_objects_for_the_owner_2026-12-23.md`) and Cryptquake's pits of bone.
+- **The same bare cube stood in two more places** (the second reader of this change). **A wall a skill raises** (`ACataclysmTerrain`,
+  along a line or in a ring) is a wall of the dungeon to look at, which its own source says the cube was chosen for: it wears the stone of
+  the floor's walls, and a skill's own look is drawn over it as before. Where there is no floor it is a painted cube, a dark grey (`4A4642`,
+  a judgement). **The ring of War's 1 On 1** (`ACataclysmOneOnOneArena`, 2.5 m high) is NOT stone: shots and spells pass through it, and
+  stone would say they do not. It is a painted cube in War's colour until its approved look, crossed pikes, is built.
 
 **2. "During my fight against the war cataclysm boss in t4, he glitched out and went invisible and the telegraph textures were tearing and
 weird looking"** (2026-12-27; the owner does not remember when in the fight).
@@ -50,27 +55,74 @@ the heights being equal, and its end by their no longer being so. The coordinato
 with the reach area over the centre stone, before and after.
 
 **Why he was not seen: not found.** Read and ruled out, each in the fight's log or the source: an enemy modifier that hides (he drew
-Battle Scarred only); the stone material falling back to the default one (no "missing usage flag" line in any log, and `M_WarlordStone`
-is marked for skeletal meshes); Feeding Dark and the Void's mouths, which sink and hide only what is dead; the five "No SkeletalMesh"
-lines, which come at the spawn. What is left are candidates, in this order, and only the running game decides between them:
+Battle Scarred only); a dungeon modifier that limits sight (the second reader: dungeon 171 carried Demonic Guide, Infernal Seals, Blood
+Debt and Blood Altar, none of which does); the stone material falling back to the default one (no "missing usage flag" line in any log,
+and `M_WarlordStone` is marked for skeletal meshes); Feeding Dark and the Void's mouths, which sink and hide only what is dead; the five
+"No SkeletalMesh" lines, which come at the spawn. What is left are candidates, in this order since the second reader went through the first
+writing of this entry, and only the running game decides between them:
 
-1. **His drawn body left away from his capsule.** The player's Snatch and Many Arms dragged him 223 times in 92 seconds, and since
-   2026-12-23 each drag moves his capsule at once and slides his mesh after it (`FCataclysmBodySlide`). Three things move the same mesh by
-   adding to its place and taking their own part back: the slide, the sag of a stunned body without a kneeling clip, and Feeding Dark's
-   taking down. No fault was found by reading them.
+1. **His turning to stone.** Reforged's stone lasts 4.4 s and plays Greystone's `Ability_Ultimate`, a clip that holds scale tracks. A
+   clip that scales his bones can draw him small or not at all while nothing is hidden and his mesh's own scale stays 1. Reforged began
+   twice in that fight, at 06:48:05 and 06:48:50 of one that began 06:47:47.
 2. **His capsule in or under the floor** after a leap, a charge or a drag. The leap and the charge place him without a sweep. The reading
    found each ending at the floor's height.
-3. **His mesh not drawn though it is there**: culled by its bounds, or a clip that scales bones (`Ability_Ultimate`, his stone, holds
-   scale tracks).
+3. **His drawn body left away from his capsule.** Three things move the same mesh by adding their part and taking it back: the slide of
+   an enemy that is dragged (`FCataclysmBodySlide`), the sag of a stunned body without a kneeling clip, and a fall on its back. THIS STOOD
+   FIRST AND SAID "dragged him 223 times in 92 seconds": that was wrong. Snatch and Many Arms HIT him 223 times; a drag is halved for each
+   one inside five seconds (`UCataclysmSkillEffects::ApplyPull`), so after six each is under 5 cm, and under 5 cm there is no slide at all
+   (`FCataclysmBodySlide::ShortestCm`). Nearly all of them moved him centimetres. It also said "No fault was found by reading them". One
+   was, by the second reader: **Reforged's leap put him on its line in every frame and did not end a slide**, so a slide under way as he
+   leapt, or one begun in the air, drew his body beside the line for up to 0.3 s. Both places that set his place on a leap now end the
+   slide (`StepTheReforging`, `PlaceOnTheLeap`). The reader's second finding, that the sag and the fall each take back their turn as if it
+   were the last put on and so leave a tilt, does not hold when laid out: the body is its rest, then the sag, then the fall, then the
+   slide, and each of the three takes back exactly its own place in that row. Nothing was changed there; the test
+   `Cataclysm.BodySlide.ABodyThatSagsFallsOnItsBackAndSlidesAtOnceStandsAsBeforeWhenAllThreeAreOver` runs all three through the same
+   frames and has not been run yet.
 
-**The line that decides.** A boss in combat now measures its body each frame (`ACataclysmEnemyCharacter::BodySeenNow`) and writes
-`BOSS BODY (out of place): ...` at once when something is wrong, again when that changes, `BOSS BODY (right again)` when it is over, and
-`BOSS BODY (every 5 s in combat)` with each health line. It names: the actor hidden, the mesh hidden, the mesh scaled under 0.05, no
-floor under the feet, feet more than 30 cm in the floor, the drawn body more than 50 cm from where it rests on the capsule beyond what a
-slide accounts for, and not drawn on the screen for more than 1 s with its target within 12 m. The five numbers are judgements: 50 cm is
-well over the 15 cm a sagging body sinks; 30 cm is well over the 2 cm a walking capsule floats; 12 m is what the camera shows round the
-player. Candidate 1 writes "its drawn body lies N cm", candidate 2 "its feet are N cm in the floor" or "no floor", candidate 3 only "it
-was not drawn on the screen".
+**The line that decides.** A boss in combat measures its body each frame (`ACataclysmEnemyCharacter::BodySeenNow`) and writes
+`BOSS BODY (out of place): ...` at once when something is wrong, again when WHICH things are wrong changes, `BOSS BODY (right again)` when
+it is over, and `BOSS BODY (every 5 s in combat)` with each health line. What it names, and the number each is named from, all judgements:
+
+| It says | When | Why that number |
+|---|---|---|
+| the actor is hidden, its mesh is hidden | either is | A boss hidden on purpose, the Psyker while split, is named once: what is hidden is not also "not drawn" |
+| its mesh is scaled to N | under 0.05 | Not seen |
+| its feet are N cm in the floor | more than 30 cm | A walking capsule floats 2 cm over it |
+| its feet are N cm over the floor | more than 300 cm | The leaps go along a straight line to the floor and a heave lifts 110 cm |
+| no floor is within 50 m under or over its feet | none found | A drawing looks 1 m up and 3 m down. The first writing used that search alone, so feet deeper or higher read "no floor" |
+| its drawn body lies N cm from where it rests on its capsule | more than 50 cm | Beyond what a slide, a fall on its back and a stunned body's sag account for |
+| its drawn body is turned N degrees from how it rests on its capsule | more than 20 | The sag leans 12 and is accounted for. A body left tilted turns round its feet and lies 0 cm away, so the first writing could not see it |
+| its drawn body is N % of its size | under 50 or over 200 | The middle one of all its bones against the pose it was made in, so a weapon a clip scales away does not count and a body scaled at its root does |
+| it was not drawn on the screen for N s though its target stands N cm away | over 1 s, within 12 m | 12 m is what the camera shows round the player |
+
+Candidate 1 writes "its drawn body is N % of its size"; candidate 2 "its feet are N cm in the floor", "over the floor" or "no floor";
+candidate 3 "lies N cm" or "is turned N degrees". Anything else that keeps him from being drawn writes "it was not drawn on the screen".
+
+**The kinds are compared, not the words.** The first writing compared the whole text, which holds running numbers, so a boss off the
+screen for over a second with its target near, or the Psyker hidden by Mirror Split, wrote nearly a line a frame (the second reader). A
+line is written when the set of kinds changes, and never more than 10 in one second (`BossBodyLinesASecond`).
+
+**The fight plays itself: `-CataclysmBenchmark=boss`.** A second scene of the frame benchmark (`CataclysmFrameBenchmark.h`, "THE SCENE
+boss") opens `Cataclysm.PracticeBoss War 4` with a level 50 character that holds a Void whip and a Demonic axe and has the owner's skills
+of that fight on the owner's keys, read from the fight's own log: Snatch on Heavy, Blood and Iron on Special, Conflagration on Support,
+Feeding Dark on Aura, Many Arms on Ultimate, Emberhaul on Movement. What is chosen, and why:
+
+| | Value | Why |
+|---|---|---|
+| Length | 300 s of game time, `-CataclysmBenchmarkSeconds=` | The coordinator's default |
+| A round | 90 s, then the practice fight is begun again with a new boss, `-CataclysmBenchmarkRound=` | The owner's fight lasted 93 s. Each round brings Reforged twice |
+| His second and third life | begin 18 s and 63 s into a round | When Reforged began in the owner's fight |
+| His health | put to 65% and 32% then, and filled again once the player's hits have it a tenth of his maximum under | Just under his own 66% and 33%; the tenth keeps a hit from beginning the next life early and him from dying |
+| The player | cannot die: 100,000,000 health | Far more than any blow takes |
+| The keys | the three auras once, half a second apart; Heavy, Ultimate and Movement held, let go for two frames every 10 s | A held key uses its skill as soon as it is ready. A second press puts an aura out |
+| The walk | by the movement keys, a leg of 2.5 s each: to 2.5 m from him, to 10 m from him, 7 m beyond the centre, a quarter turn round him at 6 m; to the stone's edge while he leaps there and is stone | The coordinator: "toward him, away, across the centre stone". At the stone's edge the camera has him |
+| Pictures | 15 a second: every Reforged for 7 s from its leap (the first four; later ones 2 a second), the first Volley for 10 s, the first three out-of-place lines for 2 s from the line | 7 s is the leap, the stone and 1.3 s after the break-out. Before the line is not filmed: that needs every frame kept |
+| Most pictures | 1,500 in one run, `-CataclysmBenchmarkPictures=` | About 3 MB each |
+| Speed | the game's clock is fixed at a sixtieth of a second a frame and the frame rate is not held, so it runs as fast as frames are drawn; `-CataclysmBenchmarkDrawEvery=N` draws one frame of N, at most 8, and every frame while pictures are taken | The same frames of the same clock happen; fewer are drawn. Eight keeps him drawn 7 times a second, so "not drawn" stays true |
+
+Its last line counts what the boss began, what the player used, the out-of-place lines with the first five, and the side finding of the
+first writing (a material drawn as the default one for a missing usage flag) only when it showed. NOT RUN YET: nothing in this entry
+about the scene has been seen on the machine.
 
 ---
 

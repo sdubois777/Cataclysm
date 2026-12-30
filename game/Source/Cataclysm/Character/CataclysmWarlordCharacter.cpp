@@ -15,6 +15,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -1380,6 +1381,10 @@ void ACataclysmWarlordCharacter::StepTheReforging(float NowSeconds)
 		// A STEP OF A MOVEMENT AND NOT A TELEPORT: a teleport tells the renderer that nothing moved in this frame, and one
 		// in every frame draws him grainy and without motion blur for the whole leap (2026-12-24).
 		SetActorLocation(FMath::Lerp(LeapFrom, To, Share), /*bSweep=*/false);
+		// AND HIS BODY IS ON THAT LINE WITH HIM. A slide that was under way as he leapt, or one a drag begins in the air,
+		// would draw it beside the line for up to 0.3 s after each: the leap puts him back in the next frame and the slide
+		// does not know (the second reader, 2026-12-30).
+		FCataclysmBodySlide::End(this);
 		if (Share >= 1.0f)
 		{
 			TurnToStone(LeapBeganAt + ReforgeLeapSeconds);
@@ -1882,6 +1887,8 @@ void ACataclysmWarlordCharacter::PlaceOnTheLeap(const FVector& From, const FVect
 	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
 	const FVector Landing(To.X, To.Y, To.Z + HalfHeight);
 	SetActorLocation(FMath::Lerp(From, Landing, FMath::Clamp(Share, 0.0f, 1.0f)), /*bSweep=*/false, nullptr, MovedAs);
+	// HIS BODY WITH HIM, as in Reforged's leap (`StepTheReforging`).
+	FCataclysmBodySlide::End(this);
 }
 
 void ACataclysmWarlordCharacter::ShowTheMakeWayRing()

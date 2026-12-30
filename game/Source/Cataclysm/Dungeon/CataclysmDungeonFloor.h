@@ -129,6 +129,13 @@ public:
 	 */
 	static TArray<FWallTop> WallTopsOver(const FVector& Middle, const FVector& SizeCm);
 
+	/**
+	 * The stone the walls of the built floor in `World` wear, or null where there is no floor. It is laid by the place
+	 * in the world, so a block of any size wears it as the walls beside it do. A wall a skill raises wears it
+	 * (`ACataclysmTerrain`), 2026-12-30.
+	 */
+	static UMaterialInterface* WallStoneIn(const UWorld* World);
+
 	// ----------------------------------------------------------------------
 	// The round Cataclysm boss room. Issue #3037
 	// ----------------------------------------------------------------------
