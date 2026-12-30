@@ -148,4 +148,14 @@ public:
 	/** Where a weapon lies whose striking part is at `Where` in a body it flew into along `Toward`. */
 	static FTransform LodgedFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale, const FVector& Where,
 		const FVector& Toward);
+
+	/**
+	 * How a weapon stands in the floor it was driven into: its striking end down, and its grip 12 degrees back toward whoever drove it in.
+	 * NOT `LodgedPointPitch`: that is 15 degrees below level, which is right in a body that stands and lays a sword in the floor flat on it.
+	 */
+	static constexpr double InTheFloorPitch = -168.0;
+
+	/** Where a weapon stands whose striking part is at `Where` in the floor, driven in by somebody who faced along `Toward`. */
+	static FTransform StandingInTheFloorFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale, const FVector& Where,
+		const FVector& Toward);
 };

@@ -84,6 +84,9 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr const TCHAR* DemonicSmoulder = TEXT("/Game/Effects/Systems/Skills/NS_Smoulder_Demonic.NS_Smoulder_Demonic");
 	constexpr const TCHAR* DemonicPillar = TEXT("/Game/Effects/Systems/Skills/NS_Pillar_Demonic.NS_Pillar_Demonic");
 	constexpr const TCHAR* DemonicShatter = TEXT("/Game/Effects/Systems/Skills/NS_Shatter_Demonic.NS_Shatter_Demonic");
+	constexpr const TCHAR* DemonicRooted = TEXT("/Game/Effects/Systems/Skills/NS_Rooted_Demonic.NS_Rooted_Demonic");
+	constexpr const TCHAR* DemonicLeapTrail = TEXT("/Game/Effects/Systems/Skills/NS_LeapTrail_Demonic.NS_LeapTrail_Demonic");
+	constexpr const TCHAR* DemonicCalledBack = TEXT("/Game/Effects/Systems/Skills/NS_CalledBack_Demonic.NS_CalledBack_Demonic");
 	constexpr const TCHAR* DemonicThrust = TEXT("/Game/Effects/Systems/Skills/NS_Thrust_Demonic.NS_Thrust_Demonic");
 	constexpr const TCHAR* DemonicPierce = TEXT("/Game/Effects/Systems/Skills/NS_Pierce_Demonic.NS_Pierce_Demonic");
 	constexpr const TCHAR* DemonicLance = TEXT("/Game/Effects/Systems/Skills/NS_Lance_Demonic.NS_Lance_Demonic");
@@ -181,7 +184,8 @@ namespace CataclysmSkillVisualsDemonicFile
 	constexpr float WedgeHalfWidthCm = 90.0f;
 	constexpr float SplashRadiusCm = 300.0f;
 	/** The Greatsword's and the Spear's. */
-	constexpr float SlantLengthCm = 230.0f;
+	/** The basic attack's own reach (`ItemBases.csv`, Radius=2.7): its arc is made for it and drawn at it. */
+	constexpr float SlantReachCm = 270.0f;
 	constexpr float ReapLengthCm = 450.0f;
 	constexpr float AnswerLengthCm = 200.0f;
 	constexpr float ToppleCm = 900.0f;
@@ -406,14 +410,16 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Fist_Special"), EMoment::Arrive, DemonicSplash, ESize::Radius, SplashRadiusCm, 6},
 		{TEXT("Demonic_Fist_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 
-		// THE GREATSWORD, 2026-12-23. Its basic attack: the longest and thinnest arc of all, and hardly a spark.
-		{TEXT("Demonic_Greatsword_Basic"), EMoment::Way, DemonicSlant, ESize::Length, SlantLengthCm, 2},
+		// THE GREATSWORD, 2026-12-23. Its basic attack: the longest and thinnest arc of all, and hardly a spark. BY ITS REACH and not by the way to
+		// the one enemy it strikes (2026-12-30): against an enemy at arm's length the arc was half as large as the attack.
+		{TEXT("Demonic_Greatsword_Basic"), EMoment::Way, DemonicSlant, ESize::Radius, SlantReachCm, 2},
 		{TEXT("Demonic_Greatsword_Basic"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// Unbroken: plates of stone on the legs (`ACataclysmSkillModel`), and what is left of them bursts at the end. Its skill enchantment: a burning
 		// way through the air, and the floor breaks where it plants the user.
 		{TEXT("Demonic_Greatsword_Support"), EMoment::Finish, DemonicShatter, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Greatsword_Support"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 2},
+		{TEXT("Demonic_Greatsword_Support"), EMoment::While, DemonicRooted, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Greatsword_Support"), EMoment::Step, DemonicLeapTrail, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Greatsword_Support"), EMoment::Ground, DemonicThump, ESize::Body, NickBodyCm, 2},
 
 		// Backswing: hot on the blade while it is held, and an arc as strong as that was long. Its skill enchantment: whoever strikes is cut for it.
@@ -435,7 +441,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		// Buried Fire: the standing sword among cracks that brighten, and the column as it is torn out. Its skill enchantment: it flies back burning.
 		{TEXT("Demonic_Greatsword_Special"), EMoment::Open, DemonicSmoulder, ESize::Radius, BuriedRadiusCm, 2},
 		{TEXT("Demonic_Greatsword_Special"), EMoment::Arrive, DemonicPillar, ESize::Radius, BuriedRadiusCm, 2},
-		{TEXT("Demonic_Greatsword_Special"), EMoment::Way, DemonicStreak, ESize::Length, WayLengthCm, 2},
+		{TEXT("Demonic_Greatsword_Special"), EMoment::Way, DemonicCalledBack, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Greatsword_Special"), EMoment::Hit, DemonicNick, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// THE SPEAR, 2026-12-23. Its basic attack: one thin straight streak, and one spark at its end.

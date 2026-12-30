@@ -240,6 +240,44 @@ namespace CataclysmSkillFilm
 			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
 				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
 				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
+			// AND EACH OUT OF A RUN IN A CURVE, 2026-12-30: a skill is looked at standing and running in a curve. What it lays on the floor or hangs on the
+			// body may not turn with the player, and its movement has to begin and end in a run. The player runs a circle of 330 cm round the middle for
+			// as long as `Runs` says, and stands where they are between two runs.
+			struct FRuns
+			{
+				float From;
+				float To;
+			};
+			const auto Running = [&All, &Add](FTake Take, std::initializer_list<FStand> Enemies, std::initializer_list<FAct> Presses, std::initializer_list<FRuns> Runs)
+			{
+				Take.PlayerAt = FAt(0.0, -330.0);
+				Add(MoveTemp(Take), Enemies, Presses);
+				int32 Step = 0;
+				for (const FRuns& Run : Runs)
+				{
+					for (float At = Run.From; At < Run.To; At += 0.1f, ++Step)
+					{
+						// A POINT 50 DEGREES AHEAD ON THE CIRCLE, as `running_fire` has it.
+						const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
+						All.Last().Acts.Add(FAct{At, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+					}
+				}
+			};
+			const std::initializer_list<FStand> OnTheCircle = {FStand{FAt(330.0, 110.0), 180.0f}, FStand{FAt(0.0, 420.0), -90.0f}, FStand{FAt(-400.0, 0.0), 0.0f},
+															   FStand{FAt(60.0, -150.0), -90.0f}};
+			Running({TEXT("basic_running"), 5.2f}, OnTheCircle, {FAct{1.0f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack}, FAct{3.8f, ESlot::BasicAttack}},
+					{{0.1f, 1.0f}, {1.8f, 2.4f}, {3.2f, 3.8f}, {4.6f, 5.0f}});
+			// STANDS FOUR SECONDS OUT OF THE RUN, then runs the curve while the stone breaks off.
+			Running({TEXT("unbroken_running"), 10.4f}, OnTheCircle, {FAct{1.1f, ESlot::Support, FAt(0.0, 0.0)}}, {{0.1f, 1.0f}, {5.4f, 10.0f}});
+			Running({TEXT("backswing_running"), 6.2f}, OnTheCircle, {FAct{1.1f, ESlot::Heavy, FAt(330.0, 110.0), 0.0f, 2.3f}}, {{0.1f, 1.0f}, {4.6f, 6.0f}});
+			Running({TEXT("whole_weight_running"), 7.6f}, OnTheCircle, {FAct{1.1f, ESlot::Ultimate, FAt(0.0, 420.0)}}, {{0.1f, 1.0f}, {6.2f, 7.4f}});
+			Happens({{1.8f, EHappens::StrikesThePlayer, 3, 0.05f}, {2.5f, EHappens::StrikesThePlayer, 3, 0.05f}, {3.2f, EHappens::StrikesThePlayer, 3, 0.05f}});
+			// THE CHARGE GOES UP THE HALL, where there is floor for it wherever on the circle it begins.
+			Running({TEXT("inexorable_running"), 4.6f}, {FStand{FAt(60.0, 500.0), -90.0f}, FStand{FAt(-80.0, 800.0), -90.0f}}, {FAct{1.1f, ESlot::Movement, FAt(0.0, 1500.0)}},
+					{{0.1f, 1.0f}});
+			// DRIVEN IN OUT OF THE RUN, then the curve round it while it grows hotter, and torn out from where the player then is.
+			Running({TEXT("buried_fire_running"), 10.6f}, OnTheCircle, {FAct{1.1f, ESlot::Special, FAt(0.0, 0.0)}, FAct{8.2f, ESlot::Special, FAt(0.0, 0.0)}},
+					{{0.1f, 1.0f}, {2.6f, 8.0f}, {9.4f, 10.4f}});
 			return All;
 		}
 		if (Weapon == TEXT("Spear"))

@@ -175,6 +175,153 @@ on a screen. Nobody has played the bases.
 
 ---
 
+## 2026-12-30 — The Demonic Greatsword's six looks and movements are made anew
+
+**SAID FIRST.** The engine has built, tested and filmed it four times on 2026-12-30 (each time is named below), and nobody has played it. It changes no damage, no reach
+and no time. The lines the owner approved in `docs/Skill_Looks.md` stand word for word; what changes is how near the game comes to them.
+
+**Why.** The owner's rule of 2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that fits
+how the skill is intended to look." And: "Also, include the character animations when using abilities into that." The measure is what the owner
+said of the Dagger's sample ("these look fantastic") and of the Warhammer and the Greataxe on 2026-12-23 ("Looks right now"): stone first, thin
+deep glow. The owner was sent a film of all six attacks on 2026-12-30. The coordinating session did not accept the film of
+2026-12-26 and called it the weakest of the ten Demonic weapons. A skill is right when a stranger who sees one second of it could write the
+approved line down.
+
+**What a stranger saw in that film, weakest first, and what was behind it.**
+
+| Skill | What was seen | The cause |
+|---|---|---|
+| The Whole Weight | A thin flame on the raised blade; then a thick closed orange half ring far out that runs away; blurred red stains | The fall was a front that began 110 cm out, apart from the sword. A closed band is forbidden. The cracks were 16 cm deep |
+| Unbroken | A man with his legs apart; a dark lump on one foot | The plates were 26 to 42 cm long and their cracks glowed at 0.8; nothing came off them while they stood |
+| Buried Fire | The sword lying flat and black behind him among red stains; later a white ball and a slanted spray | It was placed as a weapon lodged in a standing body, 15 degrees below level. The cracks never changed. The column was thrown flames and a glow ball |
+| Basic attack | A short, thick, ragged crescent beyond the enemy | Flames along the arc in place of an edge; the stepping foot was pushed 53 cm along the floor |
+| Backswing | An orange patch on the floor while he waits, then a feathery band | The heat showed only as thin lines on dark iron; what was seen was its light on the floor |
+| Inexorable | Dark scratches and a faint glow | The wall's brightness went by the way run over twice the skill's own, so it never passed half |
+
+**JUDGED by the session that builds it** (the coordinating session and the owner have not ruled on these):
+
+- **A weapon driven into the floor stands on its striking end**, its grip above it and leaning 12 degrees back toward the one who drove it in
+  (`UCataclysmWeaponMeshes::StandingInTheFloorFor`). A weapon lodged in a body keeps its 15 degrees below level.
+- **Buried Fire's cracks brighten with the seconds the sword has stood**, from a fifth of their glow to all of it over the skill's ten seconds
+  (`ACataclysmGroundLook::GlowAs`), and the whole blade heats with them.
+- **The whole blade heats, not only its lines**, for Backswing and The Whole Weight and for the sword that stands: iron, dull red, orange, and
+  white at the edge when the hold is full. A weapon that is heated by another skill looks as it did.
+- **The Greatsword's cracks are 26, 38 and 40 cm deep** (Unbroken's leap, The Whole Weight, Buried Fire; they were 14, 16 and 16). At 14 the walls
+  of a crack were most of its width from the game's camera. The Warhammer's is seen at 45, and the Greatsword stays under it. No stone is thrown
+  and no slab leans: the ruling of 2026-12-23 stands.
+- **The Whole Weight's fire climbs from 90 cm above the blade to 420** with the hits taken, and falls WITH the sword: a sheet from overhead to the
+  floor, then tongues of uneven reach over the half circle, or the whole one. No closed front. (The tongues were replaced the same day by a wall
+  that is no even band, below.)
+- **Inexorable's wall is a wall from the first step.** How far the run has gone is seen at its edges, which grow brighter up to the skill's own
+  14 metres and turn white beyond them. That keeps the judgement of 2026-12-23, that the enchantment's 28 metres are seen to go on growing, and
+  ends its cost, a wall nobody saw.
+- **Buried Fire's column is 320 cm high and 740 after ten seconds**, a shaft that stands for a moment in place of flames thrown up.
+- **Unbroken's stone is half as large again** (plates of 36 to 62 cm) and its cracks glow at 1.4. While it stands, embers and grit come off it.
+  It shatters into pieces and lines. (Replaced the same day by a crust of small plates, below.)
+- **The leap's trail and the sword called back have effects of their own**: a burning bow through the air, and a streak at chest height. Both were
+  the streak that every Demonic skill shares.
+- **A foot that travels is off the floor.** In the two basic cuts, in Backswing let go, in The Whole Weight's fall, in Buried Fire and at the end of
+  the charge, a foot was moved from one key pose to the next with both on the floor. Each is a step now, and the swing of Backswing turns over
+  feet that stay. `tools/tests/test_own_movements.py` measures it on a body of straight limbs: no more than 14 cm of a clip is spent within 1.5 cm
+  of the floor while travelling.
+- **Death's greatsword changes with it**: its basic attack plays the same two movements (`PM_Own_Greatsword_Slant`, `PM_Own_Greatsword_Rise`) and
+  therefore winds up further, goes deeper and steps with a lifted foot since this change, with the same strike time (0.3 s) and length (0.8 s).
+- **Each skill has a film scene out of a run in a curve** beside the standing one (`basic_running` and the five like it).
+
+**Not changed, and seen while reading:** the Fire Skewer's spear in the ground is placed in the same way as the sword was and probably lies as
+flat. It is the Spear's.
+
+### The same day, after the first film: eight corrections
+
+The coordinating session laid the first film beside the old one, picture by picture, and sent eight corrections. It accepted Inexorable, Buried
+Fire's column, the blade that heats, and The Whole Weight's climbing fire and cracks. **What is below was built and filmed in the second of four
+engine runs on 2026-12-30**; what that film showed is in the next part. The owner has not seen either film. The session's rule for every look from
+now on: "before you call it finished, lay old and new side by side at the strongest moment. The new one must be at least as strong there."
+
+| What was seen | The cause | What is made now |
+|---|---|---|
+| The arcs of Backswing and the basic attack were rows of separate white drops | An arc was rows of strokes (`sweep`). Each stroke of `MI_FX_Slash` is one comet with a head of its own, and the edges were 10 cm wide where they stood up to 19 cm apart. `fire_sweep` already said "strokes of one kind side by side looked like beads (seen 2026-12-23)" | One cut is one sprite in the plane of the cut (`arc`, `T_FX_Arc`): a clean outer edge, an inner side the noise tears, and a tail that reaches back to where the cut began |
+| They were white to pale pink | White was added to the colour, and Demonic's red (1, 0.19, 0.03) made pale is pink | The edge's own colour is that red made yellow, which pales to the white of a flame at the outer fifth; the body is orange and dark red behind it. No white is added |
+| The basic attack's arc was smaller than the old one | It was sized by the way to the one enemy it strikes, and drawn at 198 of 230 cm over 120 degrees | Sized by the attack's reach: its outer edge lies at the reach of 270 cm and it spans the attack's 140 degrees (`ItemBases.csv`). Backswing's lies at its 450 cm, over its 140 degrees |
+| The Whole Weight's blow was weaker than the old wall: a fan from the sword's tip that broke into dark shreds at 5 m | Tongues of uneven reach in place of the wall | A wall of fire as high and as bright as the old one, begun where the blade lands, thrown out round the user to the blow's 9 m and slowed there. No two flames alike, gaps as they go out, lower fire left on the floor it crossed, and nothing made later than the rest: the old wall had one picture without fire |
+| A small flame and a white star stayed in the air when the blade swung off | The flames and drops of the held blade were left in the world | Everything on the held and on the raised blade goes with it |
+| Unbroken was one or two flat black plates before one leg, the glow behind them and a red patch on the floor | Sixteen plates of 36 to 62 cm; only their own seams glowed | Twelve plates a leg, 11 to 14 cm wide and 15 to 21 long, round shin and thigh, leaning like bark, in four rings of six. Under each lies the same stone a little larger that glows (`M_FX_CrustGlow`), so its rim is seen between the plates from every side and is the broken side of a piece that flies, cooling in 0.7 s. The pieces of the effect are as dark, each with a glowing side. The light at the knees is half as strong |
+| Buried Fire: pale blue smoke at the column's foot, a closed bright ring in its first picture, a red-brown smear over the cracks | The dust was neutral grey, which is blue beside fire. Twenty-two equal flames began on one circle. A haze in the damage type's dark colour and faint flames lay on cracks that were still dark | Warm grey-brown dust (The Whole Weight's too). Thirteen uneven tongues, some late. No haze, no flames until the cracks are a quarter hot, and the dimmest crack shows a fifth of its glow in place of a tenth |
+
+**JUDGED by the session that builds it:**
+
+- **A plate is 11 to 14 cm wide, as ordered (8 to 15), and 15 to 21 cm long, which is longer than ordered.** Twelve plates of at most 15 by 15 cm
+  cover 2,700 square cm at best, and a shin and a thigh have about 4,300. Longer along the leg, they lie over one another.
+- **An arc is drawn where the blade has been.** Its head runs the cut's angle within 0.09 seconds (the basic attack) or 0.11 (Backswing) and the
+  tail is shown only as far back as the cut's beginning; it then goes out from the tail's end and the inner side within 0.16 to 0.34 seconds.
+- **The basic attack's arc lies 11 degrees off level**, high where the cut begins, so that its low end stays over the floor when the attack
+  reaches half as far again. The rising cut is the same arc turned over.
+- **The falling arc of The Whole Weight stays a row**, of soft lights that add up to one line and of torn flames, because one sprite in the plane
+  of the fall is seen from its edge whenever the user faces toward or away from the camera.
+- **Whoever strikes the held blade is cut by strokes still** (the worn enchantment), wider than they stand apart and gone within 0.08 seconds.
+
+### The same day, after the second film: Backswing, the basic attack and Unbroken once more, and one line of The Whole Weight
+
+The coordinating session accepted Inexorable, Buried Fire (cracks, white flash, column) and The Whole Weight but for one line, and sent four
+points. **What is below was built and filmed in the third of four engine runs on 2026-12-30.** From that run the coordinating session accepted the
+basic attack, Unbroken and The Whole Weight, and not Backswing. The owner has seen none of the three films. What was drawn outside the engine is
+said at the end.
+
+| What was seen, in the coordinating session's words | The cause | What is made now |
+|---|---|---|
+| Backswing: "a smooth pale yellow banana with a cut-off end and brown spots, 3 m away from the sword. The old look was better at that moment: torn flame, dark orange into black." | One picture of an arc on `M_FX_Sprite`. That material shows every part of a picture that is not black at full cover and turns it pale above a brightness, so a band that is bright over its whole width is a filled pale band; its noise only spots it. The picture's head was five degrees long, and the band was three tenths of the radius wide at the outer reach | One sprite whose material draws the whole cut (`tools/cut_fire.py`, `M_FX_CutWide`): a clean part of a circle outside, white-hot only as a line a twelfth of the fire's width there, then the damage type's colour made deeper, then dark red tongues that trail inward and lean back against the swing. Half the radius wide, so at 450 cm it reaches in to 2.25 m. Each end runs out to a point over three tenths of the length. Swept with the blade in 0.1 seconds, and it then dies from its beginning; smoke and embers are left |
+| The basic attack: "the same smooth band, thinner, with a blunt beginning." | The same | The same material with other numbers (`M_FX_CutThin`): an eighth of the radius wide, pointed over a third of the length at each end, a hot line on the outer edge, and behind it deep orange in fine streaks along the sweep with dark between them |
+| Unbroken: "the glowing lines are as wide as the stones and yellow, so the legs wear a burning net, not stone." | Under each plate lay a copy of it, 40 to 50 percent larger, that glowed all over at up to 5.5 times the colour: a frame about 3 cm wide round a plate 11 to 14 cm wide. The plates wore `M_FX_Rock`, which lit is as grey as the floor, were a third of their width thick and stood partly in the leg, and twelve of them left much of a leg bare | The plates wear a stone of their own (`M_FX_CrustStone`): basalt half as bright as `M_FX_Rock`, lit by the scene, no face of which glows. What glows is one seam round a plate's sides, 1.4 cm wide, in the colour made deeper and not above 1.6 times it. Sixteen plates a leg, 12 to 15 cm wide, 5 to 6.3 cm thick, and the whole thickness stands out from the skin |
+| "The flying plates are whole yellow on one side and read as scraps of paper." | The glowing copy went with the plate, and in the burst at the end each piece of stone wore a glowing sprite | A plate that breaks off is the same thick plate, dark on both faces; its seam glows twice as bright at the break and is dark 0.4 seconds later. The burst at the end throws the same plates as before and in the same way; its sprites of stone are smaller, dark, and none glows |
+| The Whole Weight: "the bright core of the falling sword's arc breaks up into equal dashes, like a painted road line." | The core is fourteen soft lights in a row. `MI_FX_Glow` goes out by shrinking to its middle, and all fourteen were alike and went out within the same quarter second | The same lights on an instance that fades as a whole (`MI_FX_GlowEven`), 80 to 150 cm long and living 0.16 to 0.36 seconds, each by its own share: the line fades as a line and tears unevenly. Nothing else of The Whole Weight is changed |
+
+**JUDGED by the session that builds it:**
+
+- **Sixteen plates a leg and not twelve**, in four rings of eight, so that the four of a ring face the four sides of a leg. A plate stays 12 to
+  15 cm wide, as ordered, and 16 to 21 long, as before.
+- **Where a leg's skin is, is an estimate**: 3.5 cm from the bone on the foot to 8.6 on the upper thigh. No model of the body can be measured
+  outside the engine. A plate's underside is laid there whatever the stone's own middle is, and its seam is two fifths of its thickness up, so a
+  plate may stand a centimetre in the leg or off it and still show both.
+- **The first step's blaze is half as bright as it was** (the cracks at twice their glow for a third of a second), or the thin seams are yellow
+  again for that moment.
+- **A cut's fire is the damage type's colour and never more than 1.2 times it** (Backswing at a full hold; the basic attack 0.9 times), deeper
+  toward the tongues and dark red at their ends. The second version's reached 2.6 times a colour made pale, which was the pale yellow.
+- **The white line of a cut is a twelfth to a tenth of the fire's width at each place**, so it is thinner toward the points, and 8 to 10 percent of
+  the fire's area at the full sweep, when it is largest.
+
+**DRAWN OUTSIDE THE ENGINE, and what that shows.** The words of the cut were copied line for line into Python and drawn over the film floor's
+colour, with the game's noise picture and a film curve, for both cuts at three ages; the Windows kit's shader compiler accepts the words of the cut
+and of the stone. That shows the shape, the tearing and the order of the colours. It does not show the engine's exposure, bloom or tone curve,
+the sprite's place against the sword in the animation, or anything of the plates on a leg.
+
+### The same day, after the third film: Backswing once more
+
+The coordinating session accepted the basic attack ("thin, pointed, fine lines along the arc: exactly the line of the page"), Unbroken and The
+Whole Weight, and sent one point. **What is below was built in the fourth and last engine run of 2026-12-30, with 93 near tests passed
+and two films of Backswing**, and the coordinating session accepted Backswing from it. The owner has seen none of the films.
+
+| What was seen, in the coordinating session's words | The cause | What is made now |
+|---|---|---|
+| Backswing: "Its outline is strong at last, but near and from the side it reads as a torn orange flag: one flat bright orange, holes with hard edges, and flaps that point INWARD. A blade tears its fire ALONG its path." | The wide cut's noise was twelve times longer across the fire than along it and leaned back against the swing, which draws flaps that point inward. What was cooler than a threshold was not drawn, which cuts holes with hard edges. And the body was one colour over nearly its whole width, up to 1.2 times the damage type's | The wide cut has words of its own (`WIDE` in `tools/cut_fire.py`). Its noise is nearly thirteen times longer along the cut than across it, so every streak and every tear follows the arc. Across the width, from the leading edge inward: the white line to 5.5 percent, yellow-orange to a quarter, deep orange-red to half, then dark red into black smoke that darkens the floor. Toward the inner side fewer and fewer streaks are left, each with soft sides, and nothing is cut out by a threshold. The cut's beginning is older than the place where the blade is: cooler, more dissolved, its white line weaker |
+| "Size (4.5 m, 140 degrees), times, the white blade and the light on the floor stay." | | They stay, and so do the embers and the smoke that rise from it. The effect's settings are unchanged; only the material `M_FX_CutWide` is made anew |
+
+**JUDGED by the session that builds it:**
+
+- **The wide cut's yellow-orange is not the damage type's colour made deeper**: it is that colour's red with a third as much green. At a full hold
+  its brightest streak is 1.26 times that red, the orange-red 0.2 to 0.63 times the colour and the dark red at most 0.21 times it. This replaces,
+  for the wide cut, the third round's "never more than 1.2 times it"; the body is less than half as bright as it was, so the white line carries it.
+- **The smoke hides at most three quarters of the floor behind it**, where the third version's fire hid nine tenths, and all of it is gone with
+  the cut, 0.41 seconds after the swing began.
+- **The basic attack's cut is drawn by the same arithmetic as when it was accepted.** Two parts it never used went out of its words (the lean of a
+  tongue and the choice between tongues and streaks), and its material is not made anew.
+
+**DRAWN OUTSIDE THE ENGINE, and what that shows.** The wide cut's words were copied line for line into Python and drawn at three ages beside a
+picture of the third version from its film and beside the Greataxe's Molten Cleave from its film; the Windows kit's shader compiler accepts both
+kinds of words. That shows the direction of the streaks, the order and width of the colours and how it dissolves. It does not show the engine's
+exposure, bloom or tone curve, or how it reads in the tenth of a second in which it is swept.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
