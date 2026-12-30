@@ -4778,6 +4778,10 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 
   
 
+**Once, for a save from before the limits of 2026-12-30:** a character marked under the old limits whose worn residue is under today's loses the mark when it is loaded. A mark made since stays until the double is dead.
+
+  
+
 **What counts as killed by the double.** The double killed the player when its damage took the last of their health, however late it arrived: its own blows and skills, those of anything it commands, its damage over time even after the player has left its floor, any of its damage that the player's own items or passives turned into Bleeding or spread over time, and the player's own health debt or health costs within five seconds of the double taking health from them. A death sentence that an item gives in place of a killing blow counts for whoever dealt that blow. A death to anything else while the double hunts, a floor that drains health included, is an ordinary death, and so is one to damage left behind by a double the player has already killed.
 
   
@@ -8706,16 +8710,16 @@ add are about one in fifteen of its depth.
   the arenas before it hold bosses at the Boss rung.
 - **Every arena's boss holds 1.75 times the health its rung gives at tier 1, 4.44 times at tier 2, and 3.94, 5.5, 5.9,
   6.2, 6.55 and 6.7 times at tiers 3 to 8**, before what the player's clearing gives it (below), **and its attack damage
-  is multiplied by 0.053 at tier 1, 0.0366 at tier 2, and 0.0234, 0.0191, 0.0198, 0.0204, 0.0207 and 0.0207 at tiers 3
+  is multiplied by 0.053 at tier 1, 0.05 at tier 2, and 0.0234, 0.0191, 0.0198, 0.0204, 0.0207 and 0.0207 at tiers 3
   to 8**. Tiers 2 to 8 were re-fitted from the owner's play on 2026-12-30. The project owner, 2026-12-27: "It feels like
   i'm just breezing through 3 and 4. Same with the bosses." The tier 2 bosses lasted 44 to 61 seconds, tier 3's 23 to 50,
   tier 4's 14 to 26, and from tier 2 on their own blows took at most 3% of the owner's pool. The health is sized for a
   fight of about 1.7 to 2.4 minutes at tier 2, 1.3 to 2.8 at tier 3 and 1.2 to 2.3 at tier 4, against the damage of the
   owner's characters; the tiers after 4 follow the fit's own rise, unplayed. The damage is sized so that a plain hit
   rises from tier to tier as an ordinary enemy's does.
-- **War's Warlord takes six tenths of the health multiple from tier 3 on**, because its shield and its guard already make
+- **War's Warlord takes six tenths of the health multiple from tier 2 on**, because its shield and its guard already make
   its fight the longest: 90 seconds at tier 4 where the other bosses took 14 to 26. With it that fight is about 4 minutes
-  40 seconds, and with all of it 7 minutes 47 seconds.
+  40 seconds, and with all of it 7 minutes 47 seconds. At tier 2 all of it would be 183,911 health.
 - **What stood before 2026-12-30.** 1.89 times the health at tier 2 and 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to
   8; 0.00807 times the damage at tier 2 and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8. Tiers 3 to
   8 were scaled from tier 2 on 2026-12-21; five times the health and an unmoved damage until then, which made tier 3's

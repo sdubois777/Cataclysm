@@ -3296,7 +3296,7 @@ public:
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
 	 * contributions: 1.75 at tier 1, then 4.44, 3.94, 5.5, 5.9, 6.2, 6.55 and 6.7 at tiers 2 to 8 since 2026-12-30. Every
-	 * arena of every Cataclysm, at both rungs; the Warlord takes 0.6 of it from tier 3
+	 * arena of every Cataclysm, at both rungs; the Warlord takes 0.6 of it from tier 2
 	 * (`ACataclysmWarlordCharacter::ShareOfTheArenasHealth`).
 	 *
 	 * SINCE 2026-12-30, FROM THE OWNER'S PLAY. The project owner, 2026-12-27: "It feels like i'm just breezing through 3 and
@@ -3304,7 +3304,7 @@ public:
 	 * 26 at tier 4, and 90 for tier 4's Warlord, against 64 to 496 at tier 1. The ordinary re-fit of the same day
 	 * (`UCataclysmEnemyScore::HealthScaleByTier`) multiplies these bosses too, so the health they stand on is x2.35 at tier
 	 * 2, x3.4 at tier 3 and x5.2 at tier 4 of what it was, and x5.2 at tiers 5 to 8. Expected at the same damage: about 2
-	 * minutes at tier 2, 78 to 170 seconds at tier 3, 73 to 135 seconds at tier 4 and about 4 minutes 40 seconds for its
+	 * minutes at tier 2 (longer for its Warlord), 78 to 170 seconds at tier 3, 73 to 135 seconds at tier 4 and about 4 minutes 40 seconds for its
 	 * Warlord. The coordinating session's ruling. `docs/DECISIONS.md`, 2026-12-30.
 	 *
 	 * WHAT CAME BEFORE, 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 and 1.89 at tier 2 included:
@@ -3339,15 +3339,17 @@ public:
 	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 4.44f, 3.94f, 5.5f, 5.9f, 6.2f, 6.55f, 6.7f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, then 0.0366, 0.0234, 0.0191, 0.0198,
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, then 0.05, 0.0234, 0.0191, 0.0198,
 	 * 0.0204, 0.0207 and 0.0207 at tiers 2 to 8 since 2026-12-30. Every arena of every Cataclysm, at both rungs.
 	 *
 	 * SINCE 2026-12-30, FROM THE OWNER'S PLAY: from tier 2 on, no blow of a last boss took more than 3% of the owner's
-	 * character. The figures are set by the plain hit they give, at the Boss rung on the Pillar: about 111 at tier 2, 181 at
+	 * character. The figures are set by the plain hit they give, at the Boss rung on the Pillar: about 152 at tier 2, 181 at
 	 * tier 3 and 282 at tier 4, then about 1.54 times the tier before's, the rise the ordinary enemies have. A critical 1200%
-	 * blow is then to land 18 to 26% of the owner's pool at tier 2, 26 to 80% at tier 3 and 42 to 90% at tier 4, by the share
+	 * blow is then to land 25 to 36% of the owner's pool at tier 2, 26 to 80% at tier 3 and 42 to 90% at tier 4, by the share
 	 * each boss's blows landed in the logs: the ruling of 2026-12-18 below, a big critical at about 85%, is the ceiling.
-	 * The coordinating session's ruling. `docs/DECISIONS.md`, 2026-12-30.
+	 * The coordinating session's ruling, and its second of the same day for tier 2, 0.05 where the first said 0.0366: the
+	 * owner's rule of 2026-12-19 below is that tier 2's boss hits harder than tier 1's a character that has geared up.
+	 * `docs/DECISIONS.md`, 2026-12-30.
 	 *
 	 * WHAT CAME BEFORE, 0.00807 at tier 2 and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 included.
 	 * The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
@@ -3385,7 +3387,7 @@ public:
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.0366f, 0.0234f, 0.0191f, 0.0198f, 0.0204f, 0.0207f, 0.0207f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.05f, 0.0234f, 0.0191f, 0.0198f, 0.0204f, 0.0207f, 0.0207f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);

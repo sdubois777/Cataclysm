@@ -43,15 +43,16 @@ public:
 	virtual bool TakesHordeAsMoreOfItsOwn() const override { return true; }
 
 	/**
-	 * ITS SHARE OF THE ARENA'S HEALTH MULTIPLE IS 0.6 FROM TIER 3, ruled by the coordinating session on 2026-12-30: in the
+	 * ITS SHARE OF THE ARENA'S HEALTH MULTIPLE IS 0.6 FROM TIER 2, ruled by the coordinating session on 2026-12-30: in the
 	 * owner's logs of tier 4 its fight took 90 seconds where the other three bosses took 14, 19 and 26, because its own
-	 * mechanics keep it from being struck. With the whole multiple it would last about 8 minutes, with this about 4 minutes
-	 * 40 seconds. Tiers 1 and 2 are not touched: nobody has been measured against it there. `docs/DECISIONS.md`, 2026-12-30.
+	 * mechanics keep it from being struck. With the whole multiple that fight would last about 8 minutes, with this about 4
+	 * minutes 40 seconds; at tier 2 the whole multiple would give it 183,911 health and about 5 to 7 minutes. Tier 1, whose
+	 * multiple did not rise, is not touched. Nobody has been measured against it at tiers 1 to 3. `docs/DECISIONS.md`, 2026-12-30.
 	 */
-	static constexpr float ShareOfTheArenasHealthFromThirdTier = 0.6f;
+	static constexpr float ShareOfTheArenasHealthFromSecondTier = 0.6f;
 	virtual float ShareOfTheArenasHealth(int32 DifficultyTier) const override
 	{
-		return DifficultyTier >= 3 ? ShareOfTheArenasHealthFromThirdTier : 1.0f;
+		return DifficultyTier >= 2 ? ShareOfTheArenasHealthFromSecondTier : 1.0f;
 	}
 	/** The owner's play of 2026-12-12: "the timing is off". Every clip and every blow is logged (fix/warlord-play-1). */
 	virtual bool LogsItsClipsAndBlows() const override { return true; }

@@ -1916,7 +1916,7 @@ public:
 	/**
 	 * What share of its arena's health multiple this boss is given at a difficulty tier: all of it, unless its own fight
 	 * already lasts longer than the others'. Read by `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions`. The
-	 * Warlord's is less from tier 3 (2026-12-30).
+	 * Warlord's is less from tier 2 (2026-12-30).
 	 */
 	virtual float ShareOfTheArenasHealth(int32 DifficultyTier) const { return 1.0f; }
 

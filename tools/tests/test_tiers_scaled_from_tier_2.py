@@ -16,7 +16,7 @@ THE TWO STEPS OF EACH FIGURE:
   as hard, tiers 4 to 8 2.5 and 2.8 times; tiers 5 to 8 carry tier 4's step, because nobody has played them.
 - THE LAST BOSSES are re-fitted beside them, from tier 2: their blows took at most 3% of the owner's pool from tier 2 on
   and their fights lasted 14 to 61 seconds. Their health is now 2.35, 3.4 and 5.2 times what it was at tiers 2, 3 and 4,
-  and their plain hit 111, 181 and 282; each later tier's rises as before, x1.5435 and x1.485.
+  and their plain hit 152, 181 and 282; each later tier's rises as before, x1.5435 and x1.485.
 
 What this file holds:
 
@@ -66,7 +66,7 @@ REFIT_HEALTH = {3: 2.0, 4: 2.5, 5: 2.5, 6: 2.5, 7: 2.5, 8: 2.5}
 REFIT_BOSS_HEALTH = {2: 2.35, 3: 3.40, 4: 5.19, 5: 5.21, 6: 5.18, 7: 5.18, 8: 5.17}
 SECOND_TIER_ARENA_HEALTH_BEFORE = 1.89
 #: What a hit of 100% of the last boss sends at the Boss rung on the Pillar, by tier.
-BOSS_PLAIN_HIT = {2: 111.1, 3: 180.9, 4: 282.4}
+BOSS_PLAIN_HIT = {2: 151.7, 3: 180.9, 4: 282.4}
 #: The twelve floor shapes the Common is measured over: (floors in the dungeon, floor).
 SHAPES = ((12, 1), (12, 6), (12, 12), (25, 1), (25, 13), (25, 25), (38, 1), (38, 19), (38, 38), (50, 1), (50, 25),
           (50, 50))
@@ -172,12 +172,12 @@ def test_the_last_bosses_plain_hit_is_the_refits_and_rises_as_the_ordinary_enemi
             PLAYER_HEALTH_GROWTH * HIT_RISE, rel=0.04), f"tier {tier}"
 
 
-def test_the_warlord_takes_six_tenths_of_the_arenas_health_from_the_third_tier():
+def test_the_warlord_takes_six_tenths_of_the_arenas_health_from_the_second_tier():
     """His fight at tier 4 took 90 seconds where the others took 14, 19 and 26. Read as text: continuous integration
     compiles no C++. `Cataclysm.ArenaContributions.` holds it on a placed Warlord."""
     warlord = _code(WARLORD_HEADER)
-    assert re.search(r"ShareOfTheArenasHealthFromThirdTier = 0\.6f;", warlord)
-    assert re.search(r"return DifficultyTier >= 3 \? ShareOfTheArenasHealthFromThirdTier : 1\.0f;", warlord)
+    assert re.search(r"ShareOfTheArenasHealthFromSecondTier = 0\.6f;", warlord)
+    assert re.search(r"return DifficultyTier >= 2 \? ShareOfTheArenasHealthFromSecondTier : 1\.0f;", warlord)
     given = _code(DUNGEON_MODE_SOURCE).split("void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(", 1)[1]
     given = given[given.index("Boss->SetHealth("):]
     assert "Boss->ShareOfTheArenasHealth(Tier)" in given[:given.index(";")]
@@ -251,7 +251,7 @@ def test_the_character_that_finished_tier_two_wins_the_first_floors_of_tier_thre
 
 
 def test_the_character_halfway_through_tier_two_loses_those_floors(walker):
-    """THE CONTROL, AND WHAT THE RE-FIT COSTS: 33 of 77 lost, a median of 40.4% on the rest (measured
+    """THE CONTROL, AND WHAT THE RE-FIT COSTS: 29 of 77 lost, a median of 42% on the rest (measured
     2026-12-30). At the figures of 2026-12-21 it lost 1 of 77 (measured 2026-12-24). At least 20.
     Without it, the test above could pass because the walk had stopped reaching tier 3's figures at all."""
     floors, lost, _ = walker(3, HALFWAY_THROUGH_TIER_2)

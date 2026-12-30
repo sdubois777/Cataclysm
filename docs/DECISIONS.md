@@ -124,7 +124,8 @@ Void floor keeps its own three lights, for the voidlings.
 
 **SAID FIRST.** Nothing here was tried in play. The figures come from 15 logs of the owner's play of 2026-12-21 to 12-29 and from the enemy model; tiers 5 to 8
 have not been played by anybody. **A thin character has it hard:** in the model a character that comes to tier 3 from the middle of tier 2, at level 26 with no
-defences but its class's, dies on 33 of 77 first floors of tier 3; before this change it was 1 of 77. A character that finished tier 2 dies on none.
+defences but its class's, dies on 29 of 77 first floors of tier 3 against the two Cataclysms the tests hold, and on 59 of 88 against the four the game has; before this
+change it was 1 of 77 and none of 88. A character that finished tier 2 dies on none, and neither does the owner's warhammer character as its logs show it.
 
 **The project owner:**
 
@@ -145,8 +146,11 @@ An hour is an hour with a creature in combat. The pool is the character's maximu
 | Enemy damage a minute, % of the pool | 77 | 48 | 9 | 26 | 14 | 85 | 16 |
 | ... of it direct / floor boss / Thorns of Glass | 51 / 0 / 26 | 22 / 0 / 26 | 2 / 2 / 5 | 14 / 3 / 8 | 3 / 2 / 9 | 38 / 1 / 46 | 8 / 4 / 4 |
 | Biggest blow that was not a boss's, % of the pool | 70 | 101 | 6 | 35 | 30 | 104 | 12 |
-| Deaths (an hour) | 1 (4.2) | 7 (2.5) | 0 | 2 (0.7), both by its own drawback | 3 (1.7), two by enemies | 8 (5.2) | 2 (6.2) |
+| Deaths (an hour) | 1 (4.2) | 7 (2.5) | 0 | 2 (0.7), both by its own drawback | 3 (1.7), one by the difficulty | 8 (5.2) | 2 (6.2), one by the difficulty |
 
+- **Three of those deaths were not the difficulty:** two of A's in tier 4 and one of C's in tier 3 were in Horde dungeons whose last enemy, bound by Blood Bond, could not be
+  hurt, and the player let the character die to get out.
+- **C lives at about 40% of its maximum health in tier 3**, by its own choice: under Water to Blood its auras reserve the rest. So the 16% above is 39% of the health it uses.
 - **The character's defences grew about four times faster than the enemies.** Of a blow, 57% landed on A early in tier 2, 20.5% in tier 3 and 15.7% in tier 4.
   The curve of 2026-12-21 carried the character's health to the later tiers and not its armour and resistances.
 - **Enemies died before they acted.** The first blow killed 57% of the Commons and 39% of the Elites in tier 2, 85% and 71% in tier 3, 84% and 65% in tier 4.
@@ -169,11 +173,13 @@ because one of its critical blows already took 35% of A's pool. The cut is not m
 | Health, before | 1.75 | 1.89 | 2.32 | 2.65 | 2.83 | 2.99 | 3.16 | 3.24 |
 | Health, now | 1.75 | 4.44 | 3.94 | 5.5 | 5.9 | 6.2 | 6.55 | 6.7 |
 | Damage, before | 0.053 | 0.00807 | 0.00956 | 0.0105 | 0.0109 | 0.0112 | 0.0114 | 0.0114 |
-| Damage, now | 0.053 | 0.0366 | 0.0234 | 0.0191 | 0.0198 | 0.0204 | 0.0207 | 0.0207 |
+| Damage, now | 0.053 | 0.05 | 0.0234 | 0.0191 | 0.0198 | 0.0204 | 0.0207 | 0.0207 |
 
-War's Warlord takes six tenths of the health from tier 3 on, because his shield and his guard already made his fight the longest. Fights expected at the damage the owner's
+War's Warlord takes six tenths of the health from tier 2 on, because his shield and his guard already made his fight the longest; all of it would be 183,911 health in tier 2. Fights expected at the damage the owner's
 characters dealt: 103 to 143 seconds in tier 2, 78 to 170 in tier 3, 73 to 135 in tier 4, and the Warlord in tier 4 about 280, where the whole multiple would give 467. A
-plain hit is 111 in tier 2, 181 in tier 3 and 282 in tier 4 at the Boss rung (24.5, 36.9 and 55.5 before), and rises as an ordinary enemy's from there.
+plain hit is 152 in tier 2, 181 in tier 3 and 282 in tier 4 at the Boss rung (24.5, 36.9 and 55.5 before), and rises as an ordinary enemy's from there. Tier 2's was first
+ruled at 0.0366, a hit of 111, and raised the same day: the owner's rule of 2026-12-19 is that tier 2's boss hits harder than tier 1's a character that has geared up, and a
+critical 1200% blow took 35 to 38% of A in tier 1.
 
 **3. Thorns of Glass strikes back for 20% of its own attack damage**, not all of it, and its sentence says "for a fifth of its own attack damage". On A in tier 2 that is about 5%
 of the pool a minute where it was 26%, and on B 9% where it was 46%.
@@ -191,15 +197,21 @@ is what brings the corrupted double.
 Tiers 6 to 8 are a judgement: the best rarity stops rising at tier 5, the upgrade levels do not. The rule it replaces was 85% of the least residue with which a character could
 reach the gear expected of the tier, by crafting the worst drops all the way up.
 
-**It follows from rule 1** that a Corrupted Stalker and the corrupted double have more health from tier 3 on (0.47 to 0.62 times a player's build, where it was 0.36 to 0.49): the rule of its
-fit is that it takes as long to kill as a Boss on the same floor. Its damage hardly moves (1.26 to 1.27 at tier 8). At tier 8 the design's reference character still survives every plain
+**A mark from the old limits goes once.** The hunt reads the mark and not the residue, so a character marked at 2,150 of 1,950 would still be hunted at 2,150 of 4,000. When a save
+from before these limits is loaded and its worn residue is under today's, the mark, the build kept with it and a double standing on the saved floor go. Every save since writes that
+this was done (`bMarkIsOfTheLimitsOf20261230`), so taking gear off and loading again clears nothing: only killing the double does, the owner's rule O1. No record version changed.
+
+**It follows from rule 1** that a Corrupted Stalker has more health from tier 3 on (0.47 to 0.62 times a player's build, where it was 0.36 to 0.49): the rule of its
+fit is that it takes as long to kill as a Boss on the same floor. Its damage hardly moves (1.26 to 1.27 at tier 8). The corrupted double is not touched: it is the player's own build and takes no multiple of a tier. At tier 8 the design's reference character still survives every plain
 hit; a level 100 character with no gear at all does not survive the last boss's.
 
 ### What this cannot show
 
 - Blows that were dodged or evaded are not in the logs, and neither is Worn Residue; it was worked out from what was put on and crafted.
 - How many more blows enemies land when they live longer is a guess. The model's forecast for A, with that guess: 49% of the pool a minute in tier 3 (35 to 70) and 26% in tier 4 (16 to 40).
-- Few deaths and few boss blows: one boss's share rests on 1 to 14 blows. C died twice in 19 minutes of tier 3 before this change.
+- Few deaths and few boss blows: one boss's share rests on 1 to 14 blows. C died twice in 19 minutes of tier 3 before this change, once by the difficulty.
+- **To watch: the Imps that tier 4's Gatekeeper calls.** One strikes for 756 where his own plain hit is 282. The coordinating session ruled that they stay until the owner has
+  fought him.
 - If the owner's next character suffers in tier 3, that tier is the first to lower.
 
 **Research.** None was done: only constants of rules that stand moved, and no formula did.

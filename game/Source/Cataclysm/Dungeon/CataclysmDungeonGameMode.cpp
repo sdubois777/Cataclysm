@@ -7964,7 +7964,7 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	if (!bRestored)
 	{
 		// THE ARENA'S MULTIPLE OF ITS HEALTH AND OF ITS DAMAGE AT THIS TIER, ALWAYS, and the contributions' share on top. A
-		// boss whose own fight already lasts longer takes a share of the health multiple (the Warlord, from tier 3). Every
+		// boss whose own fight already lasts longer takes a share of the health multiple (the Warlord, from tier 2). Every
 		// other figure is written only when it moves.
 		const int32 Tier = DifficultyTierIn(this);
 		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier(Tier)
@@ -23120,9 +23120,12 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	// THE CORRUPTED DOUBLE'S FLAG AS THE SAVED FLOOR WAS ENTERED, which wins over the one `GoToFloor` just set from the
 	// mark: a crossing made on the saved floor brings the double on the next floor, never on this one (R2). AND ONE
 	// STANDING AT THE SAVE, RAISED AGAIN AT ONCE WHERE IT STOOD and come on this floor, so the beat raises no second:
-	// with the health and potions the walk put back, and the build the character record put back. Issue #2688.
-	bDoubleHuntsThisFloor = State.bConsumptionDoubleHuntsThisFloor; // A load's: the saved floor's flag.
-	if (State.bConsumptionDoubleStanding && !DoubleHunt.Creature.Get())
+	// with the health and potions the walk put back, and the build the character record put back. Issue #2688. NEITHER FOR
+	// A CHARACTER THE LOAD LEFT UNMARKED: a mark from the limits before 2026-12-30 goes as its record is put back, before
+	// this (`FCataclysmSaveApply::CharacterInto`), and with it the double that hunted for it.
+	const bool bMarked = ThePlayerIsMarkedByConsumption();
+	bDoubleHuntsThisFloor = bMarked && State.bConsumptionDoubleHuntsThisFloor; // A load's: the saved floor's flag.
+	if (bMarked && State.bConsumptionDoubleStanding && !DoubleHunt.Creature.Get())
 	{
 		DoubleHunt.bRaisedThisFloor = true;
 		RaiseTheConsumptionDouble(&State.ConsumptionDoubleLocation); // A load's: the double raised where it stood.
