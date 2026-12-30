@@ -59,6 +59,7 @@
 #include "Items/CataclysmLootFilter.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 
 // WHAT A CSV PROFILE CAPTURE RECORDS OF THIS DISPLAY: how long each part of it took in a frame, one column a part, such
@@ -66,6 +67,12 @@
 // The frame benchmark reads them. Nothing is recorded unless a capture is running, and a build without the profiler
 // compiles them out.
 CSV_DEFINE_CATEGORY(CataclysmHud, true);
+
+/** DEVELOPMENT ONLY: the box whose pop-up is drawn with no cursor over it, counted from 1, so it can be photographed. */
+static TAutoConsoleVariable<int32> GCataclysmSkillPopupPictured(
+	TEXT("Cataclysm.SkillPopup"), 0,
+	TEXT("DEVELOPMENT ONLY. Draw the pop-up of this skill box, counted from 1 at the left; 0 follows the cursor as in play."),
+	ECVF_Cheat);
 
 namespace
 {
@@ -1484,10 +1491,12 @@ void ACataclysmHUD::DrawSkillBar()
 	const APlayerController* Viewer = GetOwningPlayerController();
 	float MouseX = 0.0f;
 	float MouseY = 0.0f;
-	if (Viewer && Viewer->GetMousePosition(MouseX, MouseY))
+	const int32 Pictured = GCataclysmSkillPopupPictured.GetValueOnGameThread() - 1;
+	if (Pictured >= 0 || (Viewer && Viewer->GetMousePosition(MouseX, MouseY)))
 	{
-		const int32 Hovered = UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(), Canvas->SizeX,
-														   Canvas->SizeY, Scale);
+		const int32 Hovered = Pictured >= 0 ? Pictured
+											: UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(),
+																		   Canvas->SizeX, Canvas->SizeY, Scale);
 		// WHAT ONLY A POP-UP SAYS IS READ ONLY WHILE ONE IS SHOWN. Issue #3032.
 		const TArray<FCataclysmSkillBarSlot> Told =
 			Slots.IsValidIndex(Hovered) ? UCataclysmSkillBar::Read(Pawn) : TArray<FCataclysmSkillBarSlot>();
