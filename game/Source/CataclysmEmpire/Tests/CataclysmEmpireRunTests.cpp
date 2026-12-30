@@ -9904,7 +9904,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunDaysAwayTest,
 
 /**
  * `NoteDaysAway` totals the reports it is given: each city once, in the order first hit, its losses summed; a hit that
- * took nothing and felled nothing left out; every city that fell once; the days a surge fired counted, and the
+ * took nothing, added no Void stack and felled nothing left out; every city that fell once; the days a surge fired counted, and the
  * dungeons they landed summed. CONTROL: a run begun has no walk ended. Prints "DAYS AWAY".
  */
 bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
@@ -9921,6 +9921,14 @@ bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
 		Hit.bFelledTheCity = bFelled;
 		return Hit;
 	};
+	// A VOID DUNGEON'S HIT TAKES NO POINTS AND ADDS STACKS; it was left out until 2026-12-30.
+	auto AVoidHit = [](int32 CityId, int32 Stacks)
+	{
+		FCataclysmCityHit Hit;
+		Hit.CityId = CityId;
+		Hit.VoidStacksAdded = Stacks;
+		return Hit;
+	};
 
 	TArray<FCataclysmDayReport> Reports;
 	FCataclysmDayReport& First = Reports.AddDefaulted_GetRef();
@@ -9932,6 +9940,7 @@ bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
 	Second.Surges = 1; // A day a surge fired on, as `FireSurge` writes it: the days away count this since issue #2865.
 	Second.SurgeDungeons = 6;
 	FCataclysmDayReport& Third = Reports.AddDefaulted_GetRef();
+	Third.Hits = {AVoidHit(15, 3), AVoidHit(15, 2), AVoidHit(4, 1)};
 	Third.Fallen = {12};
 
 	Run->NoteDaysAway(3, 9, Reports, /*bEndedInAClear*/ true);
@@ -9953,12 +9962,15 @@ bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("left on day 3"), Away.FromDay, 3);
 	TestEqual(TEXT("back on day 9"), Away.ToDay, 9);
 	TestTrue(TEXT("by a clear"), Away.bEndedInAClear);
-	if (TestEqual(TEXT("two cities lost something; the hit that took nothing is left out"), Away.Cities.Num(), 2))
+	if (TestEqual(TEXT("three cities were hit; the hit that did nothing is left out"), Away.Cities.Num(), 3))
 	{
 		TestEqual(TEXT("the first hit first"), Away.Cities[0].CityId, 4);
 		TestEqual(TEXT("its defence summed over its two hits"), Away.Cities[0].DefenceLost, 125.0f);
 		TestEqual(TEXT("and its people"), Away.Cities[0].PopulationLost, 230.0f);
+		TestEqual(TEXT("and the Void stack another added"), Away.Cities[0].VoidStacksAdded, 1);
 		TestEqual(TEXT("then the city that fell"), Away.Cities[1].CityId, 12);
+		TestEqual(TEXT("**then the city the Void hit twice**"), Away.Cities[2].CityId, 15);
+		TestEqual(TEXT("**with its five stacks**"), Away.Cities[2].VoidStacksAdded, 5);
 	}
 	TestTrue(TEXT("the city that fell is listed once"), Away.Fallen == TArray<int32>({12}));
 	TestEqual(TEXT("one surge"), Away.Surges, 1);

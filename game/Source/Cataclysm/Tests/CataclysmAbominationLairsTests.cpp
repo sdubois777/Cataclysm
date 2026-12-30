@@ -147,12 +147,13 @@ namespace CataclysmAbominationLairsTest
 	};
 
 	/**
-	 * Enters a two-floor dungeon of this kind and sender, Horde, carrying no modifiers, counting `Fallen` cities, with
-	 * only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor boss, or null: a Gatekeeper, and
+	 * Enters a dungeon of `Floors` floors of this kind and sender, Horde, carrying no modifiers, counting `Fallen` cities,
+	 * with only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor boss, or null: a Gatekeeper, and
 	 * the Abyssal Warden where Demonic sent it (2026-12-23).
 	 */
 	ACataclysmEnemyCharacter* TheLastWavesGatekeeper(FAutomationTestBase& Test, UWorld* World, ECataclysmType Sender,
-													  int32 Fallen, ACataclysmDungeonGameMode*& OutMode, int32 Killed = 0)
+													  int32 Fallen, ACataclysmDungeonGameMode*& OutMode, int32 Killed = 0,
+													  int32 Floors = 2)
 	{
 		OutMode = World->SpawnActor<ACataclysmDungeonGameMode>();
 		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
@@ -175,7 +176,7 @@ namespace CataclysmAbominationLairsTest
 			return nullptr;
 		}
 		FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
-		Dungeon.Floors = 2;
+		Dungeon.Floors = Floors;
 		Dungeon.Type = ECataclysmDungeonType::Quest;
 		Dungeon.Cataclysm = Sender;
 		Dungeon.SubType = ECataclysmDungeonSubType::Horde;
@@ -184,7 +185,7 @@ namespace CataclysmAbominationLairsTest
 		Dungeon.Modifiers.Reset();
 		Dungeon.ModifierScore = 0.0f;
 		if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), OutMode->EnterEmpireDungeon(Dungeon.DungeonId))
-			|| !Test.TestTrue(TEXT("set-up: the last floor was reached"), OutMode->GoToFloor(2)))
+			|| !Test.TestTrue(TEXT("set-up: the last floor was reached"), Floors == 1 || OutMode->GoToFloor(Floors)))
 		{
 			return nullptr;
 		}
@@ -547,6 +548,41 @@ bool FCataclysmAbominationLairsKillsStrengthTest::RunTest(const FString& Paramet
 	TestEqual(TEXT("its gear"), Grown->AbominationGearMore, Expected, 1e-4f);
 	TestEqual(TEXT("CONTROL: another Cataclysm's boss does not grow"), Control->GetAbominationDamageMultiplier(), 1.0f);
 	TestEqual(TEXT("CONTROL: nor its gear"), Control->AbominationGearMore, 1.0f);
+	return true;
+}
+
+/**
+ * A LAIR CUT TO ONE FLOOR IS ONE WAVE, AND THE CURSED ABOMINATION WALKS IN WITH IT. The owner, 2026-12-27: "If you reduce the
+ * number of floors in a dungeon to 1, they stop spawning bosses. Even the abomination quests."
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsOneFloorTest,
+	"Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsOneWave",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAbominationLairsOneFloorTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAbominationLairsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FLairPlayer Player(World);
+	ACataclysmDungeonGameMode* TwoMode = nullptr;
+	const ACataclysmEnemyCharacter* const OfTwo = TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 0, TwoMode);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	const ACataclysmEnemyCharacter* const OfOne =
+		TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 0, Mode, /*Killed=*/0, /*Floors=*/1);
+	if (!TestNotNull(TEXT("CONTROL: a lair of two floors has its boss in its last wave"), OfTwo)
+		|| !TestNotNull(TEXT("**a lair of one floor has its boss**"), OfOne))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: it is one floor deep"), Mode->ChooseTotalFloors(), 1);
+	TestTrue(TEXT("set-up: and that floor is a wave"), Mode->FloorBrief.bWaveWalksIn);
+	TestTrue(TEXT("and it is the same boss, the Cursed Abomination"), OfOne->GetClass() == OfTwo->GetClass());
 	return true;
 }
 

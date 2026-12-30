@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from . import combat, scoring
 from .config import CityTier, DungeonType, SurgeMode, TuningConfig
-from .modifiers import (ARENA_NEVER_DRAWS, CORRUPTED_STALKER, DEMONIC_GUIDE,
+from .modifiers import (CORRUPTED_STALKER, DEMONIC_GUIDE, HORDE_NEVER_DRAWS,
                         HOLLOW_NEVER_DRAWS, pool_for)
 from .patterns import DEFAULT as PATTERN_DEFAULT, PATTERNS
 from .world import City, Empire, build_empire
@@ -553,6 +553,11 @@ class Simulation:
             subtype = cfg.QUEST_SUBTYPE_BY_CATACLYSM[source]
         else:
             subtype = self._roll_subtype(dtype, city)
+        # A COW LEVEL'S FLOORS ARE NEVER LOWERED, only added to: the owner,
+        # 2026-12-27, "Cow levels aren't supposed to let you reduce the number of
+        # floors". `UCataclysmSurgeScheduler::MakeDungeon` says the same.
+        if subtype == "Cow Level":
+            floors = max(floors, natural)
         n_mods = cfg.modifiers_per_tier * cfg.tier
         if subtype == "Sacrificial":
             n_mods *= cfg.sacrificial_modifier_multiplier
@@ -573,15 +578,20 @@ class Simulation:
             pool = [row for row in pool if row[0] not in HOLLOW_NEVER_DRAWS
                     and (row[0] != DEMONIC_GUIDE
                          or cfg.tier > cfg.rift_without_the_guide_up_to_tier)]
-        # NOR A DUNGEON OF ARENAS THE ROWS THAT NEED HALLS, 2026-12-24.
-        if subtype == "Horde" or dtype is DungeonType.CATACLYSM:
-            pool = [row for row in pool if row[0] not in ARENA_NEVER_DRAWS]
+        # NOR A HORDE THE ROWS THAT CANNOT WORK IN ITS ONE ARENA, 2026-12-30.
+        if subtype == "Horde":
+            pool = [row for row in pool if row[0] not in HORDE_NEVER_DRAWS]
+        # AND A CATACLYSM DUNGEON CARRIES NONE: its boss's arenas hold no
+        # modifier, so what it drew until 2026-12-30 did nothing in the game.
+        if dtype is DungeonType.CATACLYSM:
+            pool = []
         picked: list[tuple[str, float]] = []
         if pool and n_mods > 0:
             k = min(n_mods, len(pool))
             picked = self.rng.sample(pool, k)
         # THE CORRUPTED STALKER, OUTSIDE THE SLOTS AND OFF `rng`. Issue #1308.
-        if self._carries_the_corrupted_stalker(self._next_did):
+        if (dtype is not DungeonType.CATACLYSM
+                and self._carries_the_corrupted_stalker(self._next_did)):
             picked.append(CORRUPTED_STALKER)
         mod_score = sum(s for _, s in picked)
 

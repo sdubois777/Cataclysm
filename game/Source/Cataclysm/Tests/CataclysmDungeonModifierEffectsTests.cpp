@@ -39166,8 +39166,8 @@ bool FCataclysmDebtDeathTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A ONE-FLOOR ELITE DUNGEON HAS A BOSS FIGHT, SO AN UNPAID DEBT CURSES ITS ONE FLOOR; A ONE-FLOOR ORDINARY DUNGEON HAS
-// NONE, SO IT IS NEVER CURSED.
+// A ONE-FLOOR ELITE DUNGEON HAS A BOSS FIGHT, SO AN UNPAID DEBT CURSES ITS ONE FLOOR; ONE ORDINARY FLOOR OPENED WITHOUT
+// THE EMPIRE, AS THIS TEST OPENS IT, HAS NONE, SO IT IS NEVER CURSED. (A dungeon of the empire cut to one floor has its boss.)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDebtOneFloorTest,
 	"Cataclysm.DungeonModifierEffects.AOneFloorEliteDungeonIsCursedAndAnOrdinaryOneIsNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -39192,7 +39192,7 @@ bool FCataclysmDebtOneFloorTest::RunTest(const FString& Parameters)
 
 	// ORDINARY, ONE FLOOR: NO BOSS AT ITS EXIT, SO NO CURSE.
 	Beat(Mode, 1);
-	TestFalse(TEXT("an ordinary one-floor dungeon has no boss at its exit"), Mode->FloorBrief.bBossAtTheExit);
+	TestFalse(TEXT("one ordinary floor without the empire has no boss at its exit"), Mode->FloorBrief.bBossAtTheExit);
 	TestEqual(TEXT("so no curse"), DebtRuleOn(Player, TEXT("attack_damage")), 0.0f, 0.001f);
 
 	// ELITE, ONE FLOOR: A BOSS AT ITS EXIT, AND NOTHING PAID: 30% LESS.

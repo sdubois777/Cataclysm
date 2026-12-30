@@ -11,6 +11,7 @@ namespace
 		int32 CityId = INDEX_NONE;
 		float Defence = 0.0f;
 		float Population = 0.0f;
+		int32 VoidStacks = 0;
 		bool bStanding = false;
 	};
 
@@ -24,6 +25,7 @@ namespace
 			// down to that maximum. Issue #2741 slice 3a.
 			Before.Defence = Map->DefenceOf(*City);
 			Before.Population = Map->PopulationOf(*City);
+			Before.VoidStacks = City->VoidStacks;
 			Before.bStanding = !City->bFallen;
 		}
 		return Before;
@@ -47,6 +49,7 @@ namespace
 		Hit.PopulationLost = Before.Population - Map->PopulationOf(*After);
 		Hit.Kind = Kind;
 		Hit.bFelledTheCity = Before.bStanding && After->bFallen;
+		Hit.VoidStacksAdded = FMath::Max(0, After->VoidStacks - Before.VoidStacks);
 	}
 
 	/**
@@ -347,15 +350,8 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	TArray<FCataclysmDungeonModifier> Pool =
 		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
 
-	// A HOLLOW'S HOLDS NO ROW THAT KEEPS THE PLAYER FROM ITS SEALS (`HollowPoolFor`), 2026-12-23.
-	if (Dungeon.IsHollow())
-	{
-		Pool = UCataclysmDungeonModifierRules::HollowPoolFor(Pool, DifficultyTier);
-	}
-	// NOR DOES A TOWN'S, A BATTLEFIELD'S OR ONE MADE OF ARENAS HOLD A ROW THAT DOES NOTHING THERE, so a dungeon's kind, its
-	// sub-type and its `Place` are decided before this.
-	Pool = UCataclysmDungeonModifierRules::PoolWithout(
-		Pool, UCataclysmDungeonModifierRules::LeftOutOf(Dungeon));
+	// NO ROW THAT CANNOT WORK THERE, so a dungeon's kind, its sub-type and its `Place` are decided before this.
+	Pool = UCataclysmDungeonModifierRules::PoolThatWorksIn(Dungeon, Pool, DifficultyTier);
 
 	// A RIFT CARRIES WHAT ANY SACRIFICIAL DUNGEON OF THE TIER DOES, two a tier: the owner, 2026-12-02, issue #3028,
 	// "I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." Until
@@ -393,13 +389,32 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	const FName StalkerKey = UCataclysmDungeonModifierRules::CorruptedStalkerKey();
 	const FCataclysmDungeonModifier* Stalker = ModifierPool.FindByPredicate(
 		[&StalkerKey](const FCataclysmDungeonModifier& Row) { return Row.RowKey == StalkerKey; });
-	if (Stalker
+	if (Stalker && Dungeon.Type != ECataclysmDungeonType::Cataclysm
 		&& UCataclysmDungeonModifierRules::CarriesTheCorruptedStalker(CorruptedStalkerSeed,
 																	   Dungeon.WalkSeed(WalkSeedMask)))
 	{
 		Dungeon.Modifiers.Add(Stalker->RowKey);
 		Dungeon.ModifierScore += Stalker->Danger;
 	}
+}
+
+int32 UCataclysmEmpireRun::DropModifiersThatCannotWork()
+{
+	int32 Dropped = 0;
+	for (FCataclysmDungeon& Dungeon : Dungeons)
+	{
+		const TArray<FName> Works = UCataclysmDungeonModifierRules::KeysOf(
+			UCataclysmDungeonModifierRules::PoolThatWorksIn(Dungeon, ModifierPool, DifficultyTier));
+		for (const FCataclysmDungeonModifier& Row : ModifierPool)
+		{
+			if (!Works.Contains(Row.RowKey) && Dungeon.Modifiers.Remove(Row.RowKey) > 0)
+			{
+				Dungeon.ModifierScore = FMath::Max(0.0f, Dungeon.ModifierScore - Row.Danger);
+				++Dropped;
+			}
+		}
+	}
+	return Dropped;
 }
 
 int32 UCataclysmEmpireRun::Day() const
@@ -3405,12 +3420,13 @@ void UCataclysmEmpireRun::NoteDaysAway(int32 FromDay, int32 ToDay, const TArray<
 	Away.bEndedInAClear = bEndedInAClear;
 	for (const FCataclysmDayReport& Day : Reports)
 	{
-		// EVERY HIT THAT TOOK SOMETHING OR FELLED A CITY, summed by city. A hit that took nothing -- a Hollow's, which
-		// adds Void stacks and takes no points, or one on a city already fallen -- is not a city the player lost
-		// anything in, and the line says nothing of it.
+		// EVERY HIT THAT TOOK SOMETHING, ADDED VOID STACKS OR FELLED A CITY, summed by city. A hit that did none of
+		// them -- one on a city already fallen -- is not a city the player lost anything in, and the line says nothing of
+		// it. UNTIL 2026-12-30 A VOID DUNGEON'S HIT WAS LEFT OUT TOO, so a city went from three stacks to ten over a few
+		// walks with no word of it, and read as erased with fewer than ten (the owner, 2026-12-26).
 		for (const FCataclysmCityHit& Hit : Day.Hits)
 		{
-			if (Hit.DefenceLost <= 0.0f && Hit.PopulationLost <= 0.0f && !Hit.bFelledTheCity)
+			if (Hit.DefenceLost <= 0.0f && Hit.PopulationLost <= 0.0f && Hit.VoidStacksAdded <= 0 && !Hit.bFelledTheCity)
 			{
 				continue;
 			}
@@ -3423,6 +3439,7 @@ void UCataclysmEmpireRun::NoteDaysAway(int32 FromDay, int32 ToDay, const TArray<
 			}
 			City->DefenceLost += Hit.DefenceLost;
 			City->PopulationLost += Hit.PopulationLost;
+			City->VoidStacksAdded += Hit.VoidStacksAdded;
 		}
 		for (const int32 CityId : Day.Fallen)
 		{

@@ -3168,6 +3168,10 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 
   
 
+**It keeps its damage from floor to floor** (2026-12-30): it comes to the next floor as hurt as it left the last one. The elite of Blood Bond never goes for it. It is never in a Horde dungeon or in the arena of a last boss. The project owner, 2026-12-27: "Supply wagon shouldn't heal inbetween floors, and the Blood Bonded elite shouldn't target it".
+
+  
+
 **It does not always take the shortest way** (2026-12-24). On each floor up to three ways to the stairs are found: the shortest, the longest and one between them. The wagon takes one of them, each with the same chance, and the same floor always gives the same one. The longest is at most twice as long as the shortest. Two ways are different when at least a quarter of the longer one lies more than 12 meters from the other; a floor with only two different ways, or with one, chooses between those. The panel names the way and its length, and the floor map draws what is left of it.
 
   
@@ -4805,7 +4809,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
   - Procedurally generated layouts. What a floor is spatially is under What a Floor Is below.
   - Each dungeon has: a time-to-clear estimate, a resolve timer, floor count, modifiers, and a dungeon score.
   - More floors = better rewards but more time cost.
-  - Every dungeon has a boss on the final floor.
+  - Every dungeon has a boss on the final floor. **A dungeon cut to one floor has its boss on that floor**, a Horde dungeon's one wave and a lair of the Cursed Abomination included (the project owner, 2026-12-27: "If you reduce the number of floors in a dungeon to 1, they stop spawning bosses. Even the abomination quests.").
   - If a dungeon resolves undefeated, its listed consequence occurs (usually city damage or population loss). An ordinary dungeon hits its city once and then leaves the map.
   - If a city falls, it becomes a Dungeon City — a staging ground with more floors and multiple boss fights, triggering a Surge.
   - Dungeon Cities can be retaken. Floor count equals the number of dungeons that were in the city when it fell (minimum 20/40/60 for Outpost/Bulwark/Sanctuary). **It is retaken by walking it like any other dungeon:** a fallen city's box on the empire map is drawn dim and still opens its city screen, which lists its Dungeon City with a Walk button, and clearing it takes the city back. Until issue #2866 the box could not be pressed, so a fallen city could not be retaken from the map.
@@ -4907,7 +4911,7 @@ This makes a surviving player's escape worth something to the whole party, and i
 | Basic | Standard dungeon. Most common type. Hits its city once when its timer runs out, then leaves. |
 | Quest | When its timer runs out it hits its host city with an ordinary dungeon's hit for that city, then its timer refreshes and it may move to an adjacent city. Required to challenge the Cataclysm. |
 | Fallen City | Captured player city. Must be retaken to restore it. Higher floor count and multiple bosses. |
-| Cataclysm | The final boss dungeon for the current run tier. Grows by one floor for every **ordinary** dungeon the player defeats, before it opens and after; Quest dungeons and retaken Dungeon Cities do not count, and the Last Stand takes none of the growth. Once earned it stands on no city: it never bites one and no timer runs on it. It is never a Cow Level or a Siege. |
+| Cataclysm | The final boss dungeon for the current run tier. Grows by one floor for every **ordinary** dungeon the player defeats, before it opens and after; Quest dungeons and retaken Dungeon Cities do not count, and the Last Stand takes none of the growth. Once earned it stands on no city: it never bites one and no timer runs on it. It is never a Cow Level or a Siege. It carries no dungeon modifiers. |
 
   
 
@@ -5035,7 +5039,7 @@ Its timer follows its depth as an ordinary dungeon's does: a deeper Quest dungeo
 | Elite | Every floor ends with a boss fight. |
 | Siege | Deals 1% damage to city defenses and population per day while active. Increases in power by 2.5 points per day. Pauses city upgrades. Max 1 per city. A Quest dungeon does not roll a sub-type: its Cataclysm fixes it (below), and only War's are Sieges. A War Quest Siege does a quarter of this damage, its growth counts only the days it has stood on the city it stands on now, and a wave brings at most two (see World War). |
 | Volatile | Dungeon modifiers change every floor. |
-| Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. |
+| Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. Its floors cannot be reduced either: not by Tactical Entry, the empire tree or a city upgrade. Floors added still deepen it. (The project owner, 2026-12-27: "Cow levels aren't supposed to let you reduce the number of floors".) The upgrades and nodes that lower floors say so where they are bought. |
 
 Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Sacrificial; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?" Demonic's was Elite until the owner changed it, 2026-12-02, verbatim: "I know we just changed demonic rifts to always have 8 modifiers, but I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers."
 
@@ -5043,24 +5047,24 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 
 ## **Timed Dungeons**
 
-**A Timed dungeon has a clock, and the player dies when it reaches 0:00.** The clock is at the top of the screen for the whole walk, and it is red with 30 seconds or fewer left. Every figure here is a first guess, to be tuned after the owner has played it; `docs/DECISIONS.md` has what they were worked out from.
+**A Timed dungeon has a clock, and the player dies when it reaches 0:00.** The clock is at the top of the screen for the whole walk, and it is red with 30 seconds or fewer left. The figures are set so that a median walk ends with about a quarter of its time left. They come from 56 walks of the owner's play in tiers 1 to 4; tiers 5 to 8 have not been measured and keep tier 4's figure. `docs/DECISIONS.md`, 2026-12-30, has the measurements. The project owner, 2026-12-27: "Timed dungeons are way too generous".
 
 | Difficulty tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Seconds each floor gives | 180 | 165 | 150 | 135 | 120 | 105 | 90 | 75 |
+| Seconds each floor gives | 200 | 110 | 110 | 90 | 90 | 90 | 90 | 90 |
 
-- **Floors give time.** A floor gives its seconds when the player reaches it. The first floor gives twice its tier's seconds, and the last floor gives 60 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
-- **Kills give time.** Each enemy killed by the player, or by anything of the player's, gives 1 second at every tier. An enemy that gives no loot and no experience, because it was raised or summoned, gives no time.
+- **Floors give time.** A floor gives its seconds when the player reaches it. The last floor gives 45 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
+- **Kills give time.** Each enemy killed by the player, or by anything of the player's, gives 0.25 seconds at every tier. An enemy that gives no loot and no experience, because it was raised or summoned, gives no time.
 - **What is left carries over** to the next floor, and there is no upper limit.
 - **At 0:00 the player dies**, whatever they wear, and it costs what any death in that dungeon costs. It never counts as a kill by the corrupted double.
-- **The clock stops when the last floor's boss dies**, so the player can pick up its loot and leave without hurry. A Timed dungeon of one floor has no boss, so its clock runs until the player leaves.
+- **The clock stops when the last floor's boss dies**, so the player can pick up its loot and leave without hurry.
 - **More time left, more items from the last boss.** The boss of a dungeon's last floor is sure to drop some items in any dungeon, and this counts those. With 25% or more of all the time given still left as it dies, it is sure to drop half as many again, rounded up. With 50% or more, it is sure to drop twice as many. The added items are one rarity below the tier's best. Nothing else a dungeon gives changes: not the boss's other drops, gold, experience or any other kill. A line under the clock says how many items the boss would be sure to drop now.
 - **The clock stands still while the game is paused**, and every menu pauses it. It runs under the floor map and while a floor object offers the player a choice.
 - **The time left is saved with the game.** A loaded walk goes on with the seconds it was saved with.
 - **Pestilence's Quest dungeons are Timed and follow the same rules.**
-- **A Cataclysm's boss dungeon has no clock**, also when it is Timed, and its text on the empire map says so.
+- **A Cataclysm's boss dungeon has no clock**, also when it is Timed.
 
-**The player reads all of this before entering.** The empire map and the city screen show the rules of the clock, with the figures of the current tier, for every Timed dungeon.
+**The empire map and the city screen only name the type**, "Timed dungeon", as they do for every other type. The project owner, 2026-12-27: "we don't need the long explanation on the empire map screen for them. Just say it's a Time dungeon like we do with all the other types." In the dungeon the clock itself is at the top of the screen.
 
   
 
@@ -5113,7 +5117,21 @@ amazing".
 
 **A cleared arena keeps the player, and a stairwell opens in its middle.** The owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot". Killing the last wave does not take the player out of the dungeon. A stairwell opens on the free floor cell nearest the arena's middle, and walking into it clears the dungeon, with the same rewards and result clearing the last wave gave before. The stairs take the player on contact, so none opens under the player, and drops lying within its reach are moved just outside it. A death before the player reaches the stairwell loses the dungeon, as a death on any dungeon's last floor does.
 
-**The hunters a modifier raises belong to the arena, not to its wave.** Issue #3227, ruled by the coordinating session under the owner's delegation, 2026-12-09, after the owner's play: "No reaper modifier in horde dungeons? It should be allowed", and "The corrupted double modifier was on my horde dungeon as well, however it wouldn't show up till the final wave". Each wave counts as a floor for the day and the floor number, but The Reaper, the Corrupted Stalker and the corrupted double keep their clocks and their bodies from one wave to the next in the same arena, and only a real floor change starts them again. So The Reaper comes ten seconds into the arena, on whichever wave that is, and one Reaper stays for the whole arena; the Stalker and the double come a minute into the arena rather than a minute into one wave, which a quick wave never lasted. **The Reaper leaves when the last wave is cleared** and is never raised again in that arena, so the player loots the cleared arena without it. A save loaded part way through an arena starts these clocks again, as a load does on any floor. Plague Convergence still never runs on a Horde wave.
+**Seventeen dungeon modifiers are never drawn for a Horde dungeon**, because they cannot work in one arena of waves. The project owner, 2026-12-27, named three: "Supply wagon probably shouldn't spawn in horde dungeons", "Blood Bond can't spawn in horde dungeons, or at least shouldn't be counted in order to finish the dungeon..." and "Demonic Guide shouldn't spawn in horde dungeons". The other fourteen were found by reading every modifier's rule against the arena (2026-12-30).
+
+| Why it cannot work | Modifiers |
+| :-: | :-: |
+| It needs a way to walk | Supply Lines, Demonic Guide, Funereal Procession |
+| Its enemy cannot die, and the last wave has to be cleared | Blood Bond |
+| It closes or changes the stairs, which open only after the last wave | Blood Gates, Infernal Seals, Sanctioned Passage, Unstable Portal |
+| It is never placed in an arena, or waits for a floor to be cleared | Abyssal Rifts, Those in the Dark, Trial of Endurance, Plague Convergence |
+| It needs halls | Lightforged Walls, Fragmented Reality, Soul Chains, The Labrynth, Siege Lines |
+
+A Horde dungeon that already carries one when a save is loaded loses it, and the danger it added.
+
+  
+
+**The hunters a modifier raises belong to the arena, not to its wave.** Issue #3227, ruled by the coordinating session under the owner's delegation, 2026-12-09, after the owner's play: "No reaper modifier in horde dungeons? It should be allowed", and "The corrupted double modifier was on my horde dungeon as well, however it wouldn't show up till the final wave". Each wave counts as a floor for the day and the floor number, but The Reaper, the Corrupted Stalker and the corrupted double keep their clocks and their bodies from one wave to the next in the same arena, and only a real floor change starts them again. So The Reaper comes ten seconds into the arena, on whichever wave that is, and one Reaper stays for the whole arena; the Stalker and the double come a minute into the arena rather than a minute into one wave, which a quick wave never lasted. **The Reaper leaves when the last wave is cleared** and is never raised again in that arena, so the player loots the cleared arena without it. A save loaded part way through an arena starts these clocks again, as a load does on any floor.
 
   
 
@@ -8503,6 +8521,10 @@ Void dungeons accumulate void stacks on cities. When stacks reach a threshold, t
 
 An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, adds void stacks instead of damage each time its timer runs out: 1 the first time, 2 the second and 3 from then on, and no single hit can erase a city that has fewer than 8 stacks. It has four floors; what the player does on them is described below. (Until 2026-12-23 it had 20 to 50 floors, lost one a day down to half of them, and its hit grew with the floors it had lost.) The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds and the Siege were ruled by the coordinating session the same day. The retaking was too, and since 2026-12-21 it is the owner's own ruling, verbatim: "They should be able to be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose it forever." Built in the simulation since 2026-10-18 and in the game since 2026-10-22.
 
+  
+
+**The screens count the stacks** (2026-12-30). A city's box on the empire map has a second line, "Void 4/10", while it holds any. The line of an ordinary Void dungeon says how many stacks it will add, as a Hollow's does. The line about the days a walk took names the stacks each city took and how many it holds now. An erased city says "erased" on the map, and the city screen says how many stacks it was erased with. The project owner, 2026-12-26: "I think cities are being "erased by the void" even if they have less than 10 void marks on them." The rule was right and nothing showed the count.
+
 **The Hollow is four floors, and the player holds two seals on each.** The project owner, 2026-12-23, on a page that offered carrying a light or holding seals, verbatim: "I think I like the idea of having to find and hold seals while waves of enemies come at you. The seals should be pretty small so you have to remain on them, like 4m and then your progress drains while you're off of it." And later that evening: "Let's make it so you have to hold the seals for 2 minutes each and send a wave every 30 seconds that gets progressively stronger. If they step off and come back on below a previous wave threshold it doesn't trigger it again." And: "I agree, 2 seals". No city or tree upgrade changes the four floors.
 
 - Two seals lie on each floor, apart from each other, from the entrance and from the stairs, each near one of the floor's three lights where there is room. They are on the floor map from the start and may be held in either order. They hold the stairs shut; the last one opens them.
@@ -8515,7 +8537,7 @@ An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its 
 - On the last floor the boss sleeps from the start: it does nothing, cannot be hurt and is nobody's target. The last seal wakes it within 2 seconds. Its death ends the dungeon.
 - Stepping off a seal or leaving the dungeon costs the city nothing. The city takes void stacks when the dungeon resolves: when its timer runs out, and when the player dies in it. Nothing done on a walk is kept after a death or for the next walk.
 - How far a seal is shut is seen on the seal itself, whose lids close and open again. Over the game stand the number of seals shut and a thin bar for a seal that is neither open nor shut, with a mark where each of the next three waves comes, dark once it has come.
-- No floor of a Hollow has chasms, which would let the player pass the seals. Four dungeon modifiers are never drawn for one because they keep the player from the seals: Lightforged Walls, Those in the Dark, Supply Lines and, at tier 1, the Demonic Guide.
+- No floor of a Hollow has chasms, which would let the player pass the seals. Four dungeon modifiers are never drawn for one because they keep the player from the seals: Lightforged Walls, Those in the Dark, Supply Lines and, at tier 1, the Demonic Guide. The Reaper is never drawn for one either: the player has to hold a seal, and it does not let them stand. (The project owner, 2026-12-27: "We need to make it so the reaper can't spawn on the void quest dungeons".)
 
 **Every Quest dungeon whose floors are finished one by one pays for each of them**: one item, one rarity below the tier's best, where the floor was finished. That is the Hollow's floors, beside the last seal, and a Rift's floors with an altar, once the altar and the boss have fallen. The last floor pays nothing more, because its boss already drops what the last boss of any dungeon is sure to drop. Death's Quest dungeon is one fight and pays as before. Ruled by the coordinating session, 2026-12-23: four floors give far less loot on the way than the 20 to 50 floors before.
 

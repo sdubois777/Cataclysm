@@ -1950,6 +1950,85 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A COW LEVEL'S FLOORS ARE NEVER LOWERED, and floors added still deepen it. The owner, 2026-12-27: "Cow levels aren't
+ * supposed to let you reduce the number of floors". Four seeds that roll one, each made five times from the same draws: as
+ * it is, with a city that takes 500 floors off, under Tactical Entry, under a tree that takes 5 off, and with a city that
+ * adds 5. CONTROL: a dungeon of another sub-type loses floors to each of the first three.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCowLevelFloorsTest,
+	"Cataclysm.Surge.ACowLevelsFloorsAreNeverLoweredAndAddedOnesStillDeepenIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSurgeCowLevelFloorsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	UCataclysmEmpireMap* Map = MakeMap();
+	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 3);
+	if (!TestEqual(TEXT("set-up: three Outposts"), Rim.Num(), 3))
+	{
+		return false;
+	}
+	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
+	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
+
+	const auto MadeWith = [&](int32 Seed, int32 CityId, int32 HalveFrom, int32 TreeAdds)
+	{
+		Scheduler->HalveFloorsFrom = HalveFrom;
+		Scheduler->FloorsTheTreeAdds = TreeAdds;
+		FRandomStream Stream(Seed);
+		const FCataclysmDungeon Made = Scheduler->MakeDungeon(0, *Map->Find(CityId), 1, Stream);
+		Scheduler->HalveFloorsFrom = 0;
+		Scheduler->FloorsTheTreeAdds = 0;
+		return Made;
+	};
+
+	int32 CowLevels = 0;
+	int32 Others = 0;
+	for (int32 Seed = 1; Seed <= 5000 && (CowLevels < 4 || Others < 4); ++Seed)
+	{
+		const FCataclysmDungeon Plain = MadeWith(Seed, Rim[0], 0, 0);
+		const bool bCow = Plain.SubType == ECataclysmDungeonSubType::CowLevel;
+		if (Plain.Floors <= 6 || (bCow ? CowLevels : Others) >= 4)
+		{
+			continue;
+		}
+		const FCataclysmDungeon CityTakes = MadeWith(Seed, Rim[1], 0, 0);
+		const FCataclysmDungeon Halved = MadeWith(Seed, Rim[0], 1, 0);
+		const FCataclysmDungeon TreeTakes = MadeWith(Seed, Rim[0], 0, -5);
+		if (!bCow)
+		{
+			++Others;
+			TestEqual(TEXT("CONTROL: another dungeon in the same city has one floor"), CityTakes.Floors, 1);
+			TestEqual(TEXT("CONTROL: and half its floors under Tactical Entry"), Halved.Floors,
+					  FMath::DivideAndRoundUp(Plain.Floors, 2));
+			TestEqual(TEXT("CONTROL: and five fewer from the tree"), TreeTakes.Floors, Plain.Floors - 5);
+			continue;
+		}
+		++CowLevels;
+		for (const FCataclysmDungeon* Lowered : { &CityTakes, &Halved, &TreeTakes })
+		{
+			TestEqual(FString::Printf(TEXT("**seed %d: the Cow Level keeps its %d floors**"), Seed, Plain.Floors),
+					  Lowered->Floors, Plain.Floors);
+			TestEqual(TEXT("none counted as added or taken"), Lowered->UpgradeFloors, 0);
+			TestEqual(TEXT("and its walk"), Lowered->WalkDays, Plain.WalkDays, 0.0001f);
+			TestEqual(TEXT("and its timer"), Lowered->ResolveDays, Plain.ResolveDays, 0.0001f);
+		}
+		const FCataclysmDungeon CityAdds = MadeWith(Seed, Rim[2], 0, 0);
+		TestEqual(TEXT("a city that adds five floors still deepens it"), CityAdds.Floors, Plain.Floors + 5);
+		TestEqual(TEXT("counted as added"), CityAdds.UpgradeFloors, 5);
+		TestEqual(TEXT("and its walk is two days for each of them"), CityAdds.WalkDays,
+				  CityAdds.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f, 0.0001f);
+		const FCataclysmDungeon HalvedAndDeeper = MadeWith(Seed, Rim[2], 1, 0);
+		TestEqual(TEXT("under Tactical Entry too: its own floors and five"), HalvedAndDeeper.Floors, Plain.Floors + 5);
+	}
+	TestEqual(TEXT("set-up: four Cow Levels were made"), CowLevels, 4);
+	TestEqual(TEXT("set-up: and four others"), Others, 4);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeWaveSubTypesTest,
 	"Cataclysm.Surge.AWaveRollsASubTypePerDungeon",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
