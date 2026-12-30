@@ -4,7 +4,8 @@ He is posed like the Pallbearer (`bearer_rig.Pose`), only without a coffin. What
 THE NAIL is one piece shown twice, at two bones. `nail_hand` is the one in his left fist, `nail_next` the one that stands in his right shoulder. When he has
 thrown, `nail_hand` waits inside `nail_next`, where nobody can see that there are two; when he takes hold, it leaves with his fist, and `nail_next` begins
 again deep inside him and works its way out of the wound. So he never runs out, and no piece has to be hidden or shown.
-THE LOOSE ENDS of his chains (hip `T`, right wrist `R`, left wrist `L`) are not posed: they swing for a whole movement, held off his body and on the floor.
+THE LOOSE ENDS of his chains (hip `T`, right wrist `R`, left wrist `L`) and the long rag of the cloth nailed over his face (`H`, at his left cheek) are
+not posed: they swing for a whole movement, held off his body and on the floor.
 
 Lengths are centimetres, the front is towards minus y, his left is plus x. No bone is turned at rest.
 """
@@ -19,7 +20,7 @@ import numpy as np
 from bearer_rig import SIDES, Pose
 from moving import ease
 
-ENDS = ("T", "R", "L")
+ENDS = ("T", "R", "L", "H")
 PARENT = {k: v for k, v in base.PARENT.items() if k != "coffin"} | {"nail_hand": "hand_L", "nail_next": "collar_R"}
 #: How far a nail is drawn along its own axis before the fist may take it anywhere, and how deep the next one begins.
 DRAWN, DEEP = 17.0, 45.0
@@ -28,7 +29,7 @@ OUT = 41.0
 #: How high the middle of a loose link lies on the floor.
 LIES = 2.9
 #: What is left of a loose end's speed after each of 240 steps a second: a short one that swung freely would stand out from him at every step.
-AIR = {"T": 0.983, "R": 0.987, "L": 0.983}
+AIR = {"T": 0.983, "R": 0.987, "L": 0.983, "H": 0.975}
 
 
 class Man:
@@ -40,7 +41,9 @@ class Man:
         self.J["root"] = np.zeros(3)
         # the outermost points of every part, nails included, seen from its joint: what the floor may not cover
         hull = json.loads((pathlib.Path(folder) / "nailer_hull.json").read_text(encoding="utf-8"))
-        self.hull = {k: np.array(q, float) - self.J[k] for k, q in hull.items()}
+        self.hull = {k: np.array(q, float) - self.J[k] for k, q in hull["parts"].items()}
+        # the skin round his neck and left shoulder, points and their outward way: what the rag slides over
+        self.skin = {k: np.array(q, float) for k, q in hull["skin"].items()}
         self.links = {k: np.array(q["links"], float) for k, q in d["chains"].items()}
         self.on = {k: q["on"] for k, q in d["chains"].items()}
         self.round = [(a, b, float(r)) for a, b, r in d["round"]]
@@ -80,6 +83,25 @@ def solve(man, pose: Pose, throws=(), takes=(), t=0.0):
     return bones
 
 
+#: How far the middle of the rag stays off his skin.
+RAG = 1.3
+#: How strongly each point of the rag is drawn back, in every step, to where the head would carry it: cloth bends, it does not dangle like a chain.
+BENDS = np.array((0, 0.05, 0.025, 0.012, 0.006))[:, None]
+
+
+def _off_his_skin(man, bones, p):
+    """Pushes the rag's points out of the skin next to them."""
+    at = np.concatenate([(q[:, :3] - man.J[k]) @ bones[k][0].T + bones[k][1] for k, q in man.skin.items()])
+    out = np.concatenate([q[:, 3:] @ bones[k][0].T for k, q in man.skin.items()])
+    for i in range(1, len(p)):
+        far = np.linalg.norm(at - p[i], axis=1)
+        near = np.argsort(far)[:3]
+        if far[near[0]] < 9:
+            way = out[near].mean(0)
+            way /= max(np.linalg.norm(way), 1e-6)
+            p[i] += way * max(0.0, RAG - float(((p[i] - at[near]) @ way).mean()))
+
+
 def swing(man, frames, rate, repeats=False, floor=(0.0, 0.0), steps=8, rounds=14):
     """The loose links' places for every picture. `floor`: how fast the floor runs under him, so that a chain that lies on it is dragged."""
     out, drag = {}, np.array(floor, float)
@@ -95,6 +117,9 @@ def swing(man, frames, rate, repeats=False, floor=(0.0, 0.0), steps=8, rounds=14
             for i in range(steps):
                 hook = hooks[before] + (hooks[k] - hooks[before]) * (i + 1) / steps
                 new = p + (p - q) * AIR[end] + np.array((0, 0, -981.0)) * dt * dt
+                if end == "H":
+                    turn, at = frames[k]["head"]
+                    new += ((rest - man.J["head"]) @ turn.T + at - new) * BENDS
                 p, q = new, p
                 for r in range(rounds):
                     p[0] = hook
@@ -105,7 +130,7 @@ def swing(man, frames, rate, repeats=False, floor=(0.0, 0.0), steps=8, rounds=14
                         p[odd:-1:2] += push
                         p[odd + 1 :: 2] -= push
                     if r % 5 == 0:
-                        base.off_his_parts(man, {a: frames[k][a] for a in frames[k]}, p)
+                        (_off_his_skin if end == "H" else base.off_his_parts)(man, frames[k], p)
                         p[:, 2] = np.maximum(p[:, 2], LIES)
                 p[0] = hook
                 lies = p[:, 2] < LIES + 0.4
