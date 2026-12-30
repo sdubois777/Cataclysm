@@ -71,7 +71,8 @@ calculated with the project's combat numbers for one enemy and not played.
   hands, sub-type, damage type limit, attack rate, basic attack or cells differ from the first of its type, because the game reads those
   off whichever row of the type it meets. It also refuses two bases that would share a row name, which it used to rename without a word.
 - **A drop makes two draws for a weapon and one for anything else**, from sorted lists, so one seed still gives one item. A seeded weapon
-  drop is therefore another weapon than the same seed gave before; nothing saved holds a seed that rolls a base again.
+  drop is therefore another weapon than the same seed gave before; the one saved seed, the merchant's, is never rolled again; its stock is
+  saved as pieces.
 - **Where an item is made without a wish**, all through `UCataclysmDropRoll::RollItem`: kills, chests and dungeon rewards (the drop
   spawner), the merchant's stock (four different weapon types, then a base of each), the boss's hoard (a planned upgrade for a weapon is of
   the worn type, then a base of it), the frame benchmark and the respec pictures. There is no gambling in the game.

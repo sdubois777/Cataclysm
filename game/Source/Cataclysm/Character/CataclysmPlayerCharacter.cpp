@@ -449,9 +449,11 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 
 		// SAID WHEN A BASE HAS NO ROW AT ALL, which is a different thing from a
 		// base that draws nothing on purpose. tools/generate_datatables.py
-		// refuses a weapon base with no row, so reaching this means the table on
-		// disk is older than the design -- exactly the case that would otherwise
-		// look like a weapon quietly failing to appear.
+		// writes a row for every weapon base -- a later base of a weapon type
+		// gets its type's first base's -- and refuses only a type whose FIRST
+		// base has none, so reaching this means the table on disk is older than
+		// the design -- exactly the case that would otherwise look like a weapon
+		// quietly failing to appear.
 		if (Table && !UCataclysmWeaponMeshes::HasRowFor(Table, Worn->Base))
 		{
 			UE_LOG(LogCataclysm, Warning,
