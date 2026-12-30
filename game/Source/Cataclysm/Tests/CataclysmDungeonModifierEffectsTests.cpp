@@ -44194,16 +44194,20 @@ bool FCataclysmShadowyEvasionTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	ACataclysmEnemyCharacter* Imp = AFloorImpAway(Mode, World, Player, 300.0f);
+	// THE IMP AS THE GAME MAKES IT, AND THEN ON THE FLOOR'S LIST: `AFloorImpAway` takes its evasion off, so that blows land.
+	ACataclysmEnemyCharacter* Imp = ACreatureAway(World, ACataclysmImpCharacter::StaticClass(), Player, 300.0f);
 	ACataclysmEnemyCharacter* Brute = ACreatureAway(World, ACataclysmBruteCharacter::StaticClass(), Player, 600.0f);
 	ACataclysmEnemyCharacter* Wraith = ACreatureAway(World, ACataclysmWraithCharacter::StaticClass(), Player, 900.0f);
 	ACataclysmEnemyCharacter* Beacon = ACreatureAway(World, ACataclysmBeaconCharacter::StaticClass(), Player, -600.0f);
+	ACataclysmEnemyCharacter* Voidling = ACreatureAway(World, ACataclysmVoidlingCharacter::StaticClass(), Player, -900.0f);
 	if (!TestNotNull(TEXT("an Imp"), Imp) || !TestNotNull(TEXT("a Brute"), Brute) || !TestNotNull(TEXT("a Wraith"), Wraith)
-		|| !TestNotNull(TEXT("a beacon"), Beacon))
+		|| !TestNotNull(TEXT("a beacon"), Beacon) || !TestNotNull(TEXT("a Voidling"), Voidling))
 	{
 		return false;
 	}
+	Mode->FloorEnemies.Add(Imp);
 	TestEqual(TEXT("CONTROL: an Imp evades 25 by nature"), EvasionOf(Imp), 25.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and so does a Voidling"), EvasionOf(Voidling), 25.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: a Brute 0"), EvasionOf(Brute), 0.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: a Wraith 13"), EvasionOf(Wraith), 13.0f, 0.001f);
 	const float Beacons = EvasionOf(Beacon);
@@ -44212,6 +44216,7 @@ bool FCataclysmShadowyEvasionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**the Brute has 25**"), EvasionOf(Brute), 25.0f, 0.001f);
 	TestEqual(TEXT("**the Wraith has 25, and not 38**"), EvasionOf(Wraith), 25.0f, 0.001f);
 	TestEqual(TEXT("**the Imp has its own 25, and not 50**"), EvasionOf(Imp), 25.0f, 0.001f);
+	TestEqual(TEXT("**and the Voidling**"), EvasionOf(Voidling), 25.0f, 0.001f);
 	TestEqual(TEXT("the beacon, an object, has what it had"), EvasionOf(Beacon), Beacons, 0.001f);
 
 	// ITS ATTRIBUTES WRITTEN AGAIN, as a creature made a boss has them, keep it.

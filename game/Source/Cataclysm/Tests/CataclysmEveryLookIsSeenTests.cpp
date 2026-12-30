@@ -118,7 +118,10 @@ namespace CataclysmEveryLookIsSeenTest
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
 	constexpr EMoment LastMoment = EMoment::Fed;
 
-	enum class EUse { OnEnemies, OnNobody, Kills, AgainstAWall, OutOfATrap, OutOfAGadget };
+	enum class EUse { OnEnemies, OnNobody, Kills, TheyLive, AgainstAWall, OutOfATrap, OutOfAGadget };
+
+	/** A slow of a skill no longer than this is watched to its end on an enemy that lives (`TheyLive`); the longer ones stand in the list above. */
+	constexpr float LongestSlowWatched = 3.0f;
 
 	/** Every enemy is made with this much health, so that a share of it can be left. */
 	void LeaveItHealth(const AActor* Enemy, float Health)
@@ -415,6 +418,13 @@ namespace CataclysmEveryLookIsSeenTest
 			return bUsed;
 		}
 		Scene.Run(Skill->Params.ChargeTime + 1.2f, &Skill->Params);
+		if (Use == EUse::TheyLive)
+		{
+			// NOBODY IS STRUCK AGAIN AND NOBODY DIES, so what the blow laid on its enemy runs out.
+			Scene.Run(Skill->Params.EffectDuration);
+			Note(Scene, Seen);
+			return bUsed;
+		}
 		if (Use == EUse::OnNobody)
 		{
 			// THE SECOND PRESS FROM ELSEWHERE, as whoever goes back to an image does it.
@@ -528,9 +538,17 @@ namespace CataclysmEveryLookIsSeenTest
 				bUsed |= UseByThePlayer(Weapon, Type, Row, Use, Bare);
 			}
 			bool bAtAWall = false;
+			bool bShowsAnEnd = false;
 			{
 				FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
 				bAtAWall = FCataclysmSkillVisuals::HasFor(Row, EMoment::AtTheWall);
+				bShowsAnEnd = FCataclysmSkillVisuals::HasFor(Row, EMoment::Rupture);
+			}
+			// RIME CRACKS OFF WHOEVER OUTLIVES THE SLOW. A skill that strikes only the enemy it is aimed at strikes one that dies in the use above.
+			const FCataclysmWeaponSkill* const Slows = bShowsAnEnd ? Skills.Find(Row) : nullptr;
+			if (Slows && Slows->Params.EffectDuration > 0.0f && Slows->Params.EffectDuration <= LongestSlowWatched)
+			{
+				UseByThePlayer(Weapon, Type, Row, EUse::TheyLive, Bare);
 			}
 			if (bAtAWall)
 			{
