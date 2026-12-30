@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The Pallbearer, the Nailer, the Gorge and the Splinterer wear their own bodies and stand on the floors
+
+**SAID FIRST.** When this is written nothing of the four has been built, run or seen in Unreal: the bodies are made and were looked at in Blender, and what
+they cost in a frame is not measured. Nobody has played them. The Unburied and the Walking Grave stay switched off, because their bodies are not finished.
+
+**RULED by the coordinating session** on 2026-12-30: the four whose bodies are finished go into the game; their attacks use the general effects of attacks,
+and no new ones are made for them now; the Pallbearer's coffin needs 4.5 metres of free height, or he uses his fist; the game draws three chains from
+the Nailer's fists to his three nails from 2.3 seconds on until they strike at 3.3, because without them nobody understood his movement.
+
+**WHAT THE FLOORS HOLD NOW.** On Death's, two Pallbearers where two Brutes were and a Nailer where the Corrupted Sentinel was; Imps and the Abyssal Warden
+stay until the other two are done. The Void's floors hold no demon any more: a Gorge, a Splinterer, one of each together, and two groups of three Voidlings
+where ten Imps were. **So the largest group of the Void is three**, and its town's rule of a free circle for a group of more than four has nothing to do there.
+
+**THE NUMBERS AFTER THE STRONGER TIERS** of the same day, from `sim/analyse_six_new_creatures.py` at tier 8. The figures of 2026-12-24 hold beside the demons',
+because every creature of a tier grew alike and the model's player is made as strong as the owner's measured pace asks. At 72 kills a minute one of each group
+of Death, all four of its new creatures counted, takes 2.6% of a life a second and falls at 75 a minute, of the Void 2.6% and 53; Demonic's 1.9% and 72. (On
+2026-12-24: 2.5% and 72, 2.4% and 51, 2.1% and 72.) So both take about a third more than the demons, where it was a fifth and an eighth. **As the floors are now,
+with Imps and the Abyssal Warden still on Death's, it is 2.2% for Death**, worked out from the same table and not run by itself. Nothing is changed for it;
+the model has no walls, no stuns and no healing. **The Void still has fewer enemies**, 13 for the demons' 17, and a ruling of 2026-12-24 keeps its groups as
+many as before until fights are measured.
+
+**JUDGEMENT, this session's:**
+- **The free height is asked over his middle and a metre before it**, from his chest up, and bodies do not count. A blow that has begun goes on.
+- **A chain to a fist hangs at first and is taut from 2.6 seconds on.** The first nail's goes to his right fist, the other two to his left, as in his movement.
+  They are of Death's rusted chain, which stands still there. As the chains strike they are let go, and the nails fly to the triangle's middle.
+- **A nail flies for 0.14 seconds from his hand**, whatever the distance, because his movement opens the hand so long before it stands.
+- **A creature whose movement is stopped stops at once**: a Gorge that is stunned on its way does not open its mouth, a frightened Nailer lets his chains go.
+- **A body with a movement for a stun, for lying on its back or for fear shows it.** Every creature without one leans over as before.
+- **Which of its two deaths it dies is drawn by lot.**
+- **The Gorge is 75 cm wide to each side**, not 70: its slap reaches as far as before from its middle.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.

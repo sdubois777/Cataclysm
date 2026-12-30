@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHeldMovements.h"
 #include "CataclysmDressedCreatureCharacter.generated.h"
 
 class ACataclysmTelegraphMarker;
@@ -51,12 +52,18 @@ public:
 	virtual float PlayFlinchClip(UAnimSequence* Clip) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 
+	/** A body made with a movement for a stun goes down by itself. */
+	virtual bool ShowsItsOwnStun() const override { return Held.Stunned != nullptr; }
+
 	/**
 	 * Its death, and the circles it drew itself go with it. HERE AND NOT IN `Tick`, because the death switches its Tick
 	 * off (`ACataclysmEnemyCharacter::HandleDeath`), so `DropAbandonedOwnMarkers` never sees it dead. The fault the
 	 * project owner reported of the Psyker on 2026-12-06: the area "should go away if the boss is dead" (issue #3199).
 	 */
 	virtual void HandleDeath() override;
+
+	/** It keeps the placeholder. For measuring what a body costs, and only before it has begun to play. */
+	void WearNothing() { BodyMeshPath = nullptr; }
 
 	/** Loads the skin and the clips; false, keeping the placeholder cylinder, when the pack is not installed. */
 	bool ResolveBody(bool bIncludeAnimation = true);
@@ -75,6 +82,14 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<UAnimSequence> JogAnimation;
+
+	/** What it walks in while it flees from what frightens it; null when its body has nothing for that. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> AfraidAnimation;
+
+	/** What it shows while it is stunned or knocked down. Empty for a body without movements for that. */
+	UPROPERTY(Transient)
+	FCataclysmHeldMovements Held;
 
 	/** Its ordinary swings, played in turn. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -273,10 +288,24 @@ protected:
 	/** Plays a clip once over the loop, never slower than authored, faster only to fit `HoldSeconds`; its length. */
 	float PlayOneShot(UAnimSequence* Animation, float HoldSeconds = 0.0f);
 
-	/** Plays a clip once at exactly `Rate`, begun `StartSeconds` into it; its length at that rate. */
-	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f);
+	/** Plays a clip once at exactly `Rate`, begun `StartSeconds` into it; its length at that rate. With `bStaysToItsEnd` it does not
+	 *  begin to go over into the loop before its last picture: for one that another is to follow. */
+	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f, bool bStaysToItsEnd = false);
+
+	/** The clip of one of its abilities, or null: without the art there is none. */
+	UAnimSequence* ClipOfAbility(int32 Ability) const
+	{
+		return AbilityAnimations.IsValidIndex(Ability) ? AbilityAnimations[Ability].Get() : nullptr;
+	}
+
+	/** Ends `Clip`, if it is the one that still plays: what it shows will not come. */
+	void BreakOff(const UAnimSequence* Clip);
 
 private:
+	/** Whether it is held and shows that. Then nothing else says what loops. */
+	bool ShowItHeld();
+	/** What it wears, when `Wear` was told: the clips of it that the lists above do not name. */
+	const struct FCataclysmVoidBody* Worn = nullptr;
 	void UpdateLoopingAnimation();
 	bool WalksOutOfTheClip() const;
 	void StartPendingWindUpClip();

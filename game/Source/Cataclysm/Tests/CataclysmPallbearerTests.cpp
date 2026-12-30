@@ -7,7 +7,10 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPallbearerCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
 
 /** Death's heavy fighter, in the Void Nexus's round room, 18 m to its wall. 2026-12-24. */
@@ -78,18 +81,50 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerCoffinTest, "Cataclysm.Pallbearer.
 	return true;
 }
 
-CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerSwitchTest, "Cataclysm.Pallbearer.NoneIsOnAFloorWhileItsSwitchIsOff")
+CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerRoomTest, "Cataclysm.Pallbearer.UnderAnythingLowerThanFourAndAHalfMetresHeUsesHisFist")
+{
+	using namespace CataclysmPallbearerTest;
+	FNexusFight Fight(*this);
+	FPallbearer* One = StandOne<FPallbearer>(*this, Fight, 0.0, 0.0, /*bWithItsBrain=*/false);
+	UStaticMesh* const Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!One || !TestNotNull(TEXT("set-up: a block"), Cube))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**in the open there is room**"), One->HasRoomForTheCoffin());
+	TestEqual(TEXT("and he may strike with the coffin from the beginning"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase, 0);
+	AStaticMeshActor* Over = Fight.Room.World->SpawnActor<AStaticMeshActor>();
+	Over->SetMobility(EComponentMobility::Movable);
+	Over->GetStaticMeshComponent()->SetStaticMesh(Cube);
+	Over->SetActorScale3D(FVector(6.0, 6.0, 0.2));
+	const FVector Feet = One->GetActorLocation() - FVector(0.0, 0.0, One->GetSimpleCollisionHalfHeight());
+	Over->SetActorLocation(Feet + FVector(0.0, 0.0, 480.0));
+	TestTrue(TEXT("**4.7 m of free height are enough**"), One->HasRoomForTheCoffin());
+	Over->SetActorLocation(Feet + FVector(0.0, 0.0, 420.0));
+	TestFalse(TEXT("**4.1 m are not**"), One->HasRoomForTheCoffin());
+	TestEqual(TEXT("**so it is never its turn, and his fist goes on**"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase,
+			  FPallbearer::PhaseNeverReached);
+	Fight.PutThePlayer(0.0, 350.0);
+	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
+	TestEqual(TEXT("one that has begun goes on"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase, 0);
+	return true;
+}
+
+CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerSwitchTest, "Cataclysm.Pallbearer.DeathsFloorsHoldHimInTheBrutesPlaceWhileHisSwitchIsOn")
 {
 	using namespace CataclysmPallbearerTest;
 	using ECreature = ECataclysmDungeonCreature;
-	TestFalse(TEXT("**he waits for his body**"), FCataclysmFloorPopulator::bThePallbearerIsPlaced);
-	const TMap<ECreature, int32> Now = WhatFloorsHold(ECataclysmType::Death);
-	TestFalse(TEXT("**no Pallbearer**"), Now.Contains(ECreature::Pallbearer));
+	TestTrue(TEXT("**he has his body and is placed**"), FCataclysmFloorPopulator::bThePallbearerIsPlaced);
+	TMap<ECreature, int32> Now;
+	{
+		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bThePallbearerIsPlaced, false);
+		Now = WhatFloorsHold(ECataclysmType::Death);
+	}
+	TestFalse(TEXT("**switched off there is no Pallbearer**"), Now.Contains(ECreature::Pallbearer));
 	TestTrue(TEXT("CONTROL: the floors hold Brutes"), Now.Contains(ECreature::Brute));
 	{
-		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bThePallbearerIsPlaced, true);
 		TMap<ECreature, int32> Held = WhatFloorsHold(ECataclysmType::Death);
-		TestTrue(TEXT("**switched on they take the Brutes' place**"), Held.Contains(ECreature::Pallbearer) && !Held.Contains(ECreature::Brute));
+		TestTrue(TEXT("**they take the Brutes' place**"), Held.Contains(ECreature::Pallbearer) && !Held.Contains(ECreature::Brute));
 		int32 Many = 0;
 		Held.RemoveAndCopyValue(ECreature::Pallbearer, Many);
 		Held.Add(ECreature::Brute, Many);

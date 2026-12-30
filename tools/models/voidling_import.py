@@ -68,7 +68,7 @@ def pictures(thing="voidling", title="Voidling", third="rough_shade_glow"):
     return out
 
 
-def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=False):
+def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=False, glows=6.0, instances=False):
     """With `dries` it is the skin of one that let go of the player: from the moment `DriedAt` it turns grey and falls apart.
     With `moves` 0 nothing sways: corners without a colour are white for Unreal, and the whole body would wave."""
     path = f"{HERE}/M_{title}"
@@ -76,6 +76,8 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=F
         assets.delete_asset(path)
     m = tools.create_asset(f"M_{title}", HERE, unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property("used_with_skeletal_mesh", bones or title.startswith("Voidling"))
+    if instances:
+        m.set_editor_property("used_with_instanced_static_meshes", True)
     if dries:
         m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
 
@@ -157,7 +159,7 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=F
     out(rough, rough_pin, into.MP_ROUGHNESS)
     out(rest, "G", into.MP_AMBIENT_OCCLUSION)
     violet = node("Constant3Vector", constant=unreal.LinearColor(0.36, 0.09, 1.0, 1.0))
-    glow = node("ScalarParameter", parameter_name="Glow", default_value=6.0)
+    glow = node("ScalarParameter", parameter_name="Glow", default_value=glows)
     # THE LIGHT GOES OUT when it dies, and when it dries.
     glow = two("Multiply", glow, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 0.7)))
     out(two("Multiply", two("Multiply", violet, glow), rest, "", "B"), "", into.MP_EMISSIVE_COLOR)
@@ -184,7 +186,8 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=F
 
 
 def body(seed, wears, skeleton, parts, source="voidling_{}", title="SK_Voidling_{}"):
-    """One body. The first makes the skeleton and the physics parts, and the others are given them."""
+    """One body. The first makes the skeleton and the physics parts, and the others are given them. `wears` is its one material, or
+    one for each of its places by the place's name."""
     ui = unreal.FbxImportUI()
     ui.import_as_skeletal = ui.import_mesh = True
     ui.import_animations = ui.import_materials = ui.import_textures = False
@@ -197,9 +200,15 @@ def body(seed, wears, skeleton, parts, source="voidling_{}", title="SK_Voidling_
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     made = bring(f"{FOLDER}/{source.format(seed)}.fbx", title.format(seed), ui, unreal.FbxFactory())
-    slot = made.get_editor_property("materials")[0]
-    slot.set_editor_property("material_interface", wears)
-    made.set_editor_property("materials", [slot])
+    slots = made.get_editor_property("materials")
+    if not isinstance(wears, dict):
+        slots = [slots[0]]
+    elif {str(slot.get_editor_property("material_slot_name")) for slot in slots} != set(wears):
+        raise RuntimeError(f"its places are {[str(slot.get_editor_property('material_slot_name')) for slot in slots]} and not {list(wears)}")
+    for slot in slots:
+        slot.set_editor_property("material_interface",
+                                 wears[str(slot.get_editor_property("material_slot_name"))] if isinstance(wears, dict) else wears)
+    made.set_editor_property("materials", slots)
     if parts:
         made.set_editor_property("physics_asset", parts)
     meshes = editor_tool(unreal.SkeletalMeshEditorSubsystem)

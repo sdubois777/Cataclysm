@@ -209,12 +209,17 @@ def test_a_lane_can_be_stepped_out_of(name, half_width, seconds):
 @pytest.mark.parametrize("name", HEADER)
 def test_only_the_table_of_bodies_names_what_it_wears(name):
     code = re.sub(r"//[^\n]*", " ", source(CPP[name]))
-    assert "/Game/" not in code
+    # WHAT IS NO PART OF THE BODY is named by the class that shows it: the tear beside a Splinterer, a Nailer's nail and its chain.
+    others = {"Splinterer": {"SplintererTear"}, "Nailer": {"Nailer/SM_Nailer_Nail", "Nailer/M_Nailer_Chain", "SM_Death_chain"}}.get(name, set())
+    named = set(re.findall(r'"(/Game/[^."]+)', code))
+    assert all(any(other in path for other in others) for path in named), named
+    assert not any(f"/SK_{joined(name)}." in path + "." for path in named)
     assert f"FCataclysmVoidBodies::{joined(name)}()" in code
 
 
 @pytest.mark.parametrize("name", HEADER)
 def test_no_build_has_it_before_its_body(name):
-    """THE SWITCH. It is turned in the change that brings the body, and this line with it."""
+    """THE SWITCH. It is turned in the change that brings the body, and this line with it: four on 2026-12-30."""
+    placed = "false" if name in ("Unburied", "Walking Grave") else "true"
     population = source(SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp")
-    assert f"bool FCataclysmFloorPopulator::bThe{joined(name)}IsPlaced = false;" in population
+    assert f"bool FCataclysmFloorPopulator::bThe{joined(name)}IsPlaced = {placed};" in population

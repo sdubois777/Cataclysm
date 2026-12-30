@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Engine/World.h"
@@ -46,7 +47,89 @@ TArray<FCataclysmEnemyAbility> ACataclysmPallbearerCharacter::EnemyAbilities() c
 	Blow.MarkerRadiusCm = CoffinHalfWidthCm;
 	// HE DRAWS HIS OWN: his brain marks no lane narrower than two metres.
 	Blow.bDrawsNoMarker = true;
+	if (OwnMarkersAbility != CoffinAbility && !HasRoomForTheCoffin())
+	{
+		// HELD BACK by a phase no fight reaches, and his fist goes on.
+		Blow.Phase = PhaseNeverReached;
+	}
 	return {Blow};
+}
+
+bool ACataclysmPallbearerCharacter::HasRoomForTheCoffin() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return true;
+	}
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmPallbearerCoffinRoom), /*bInTraceComplex=*/false, this);
+	// NOT A BODY THAT STANDS THERE, however tall.
+	FCollisionResponseParams NoBodies(ECR_Block);
+	NoBodies.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+	const FVector Feet = FeetOf(this);
+	const FVector Ahead = GetActorForwardVector().GetSafeNormal2D() * 100.0;
+	for (const FVector& Where : {Feet, Feet + Ahead})
+	{
+		// FROM HIS CHEST UP, so that no step in the floor counts.
+		if (World->LineTraceTestByChannel(GetActorLocation() + (Where - Feet), Where + FVector(0.0, 0.0, CoffinRisesToCm),
+										  ECC_Visibility, Query, NoBodies))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+void ACataclysmPallbearerCharacter::LoadItsOtherClips()
+{
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Pallbearer();
+	CoffinLiesAnimation = LoadClip(Body.ClipOf(TEXT("Coffin Lies"))->Clip);
+	CoffinLiftAnimation = LoadClip(Body.ClipOf(TEXT("Coffin Lift"))->Clip);
+}
+
+void ACataclysmPallbearerCharacter::StepItsOwnRules()
+{
+	const UWorld* World = GetWorld();
+	if (!World || UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	// TWO FRAMES EARLY, or his loop, which has the coffin on his back, would be seen between two of these movements.
+	const double Soon = World->GetTimeSeconds() + 2.0 * FMath::Min(World->GetDeltaSeconds(), 0.05f);
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const bool bStrikes = Brain && Brain->WindingUpAbility == CoffinAbility;
+	if (bStrikes)
+	{
+		if (LastPlayedAnimation && LastPlayedAnimation == ClipOfAbility(CoffinAbility) && Soon >= WindUpBeganAtSeconds + CoffinWindUpSeconds)
+		{
+			PlayOneShotAtRate(CoffinLiesAnimation, 1.0f, 0.0f, /*bStaysToItsEnd=*/true);
+		}
+		return;
+	}
+	if (CarriesHisCoffin())
+	{
+		// A BLOW THAT NEVER CAME: he has it on his back again.
+		BreakOff(CoffinLiesAnimation);
+		return;
+	}
+	if (UCataclysmSkillEffects::CannotAct(this))
+	{
+		return;
+	}
+	const double UpAt = CoffinFellAtSeconds + CoffinLiesSeconds;
+	if (Soon >= UpAt)
+	{
+		if (LastPlayedAnimation != CoffinLiftAnimation)
+		{
+			// STUNNED WHILE IT LAY, he has less time for it.
+			PlayOneShot(CoffinLiftAnimation, static_cast<float>(FMath::Max(UpAt + CoffinIsLiftedSeconds - World->GetTimeSeconds(), 0.1)));
+		}
+	}
+	else if (!IsPlayingAOneShot())
+	{
+		// STUNNED AND FREE AGAIN while it still lies: from the moment that has come.
+		PlayOneShotAtRate(CoffinLiesAnimation, 1.0f, static_cast<float>(World->GetTimeSeconds() - CoffinFellAtSeconds), /*bStaysToItsEnd=*/true);
+	}
 }
 
 bool ACataclysmPallbearerCharacter::CarriesHisCoffin() const
@@ -88,6 +171,10 @@ void ACataclysmPallbearerCharacter::UseEnemyAbility(int32 Index, AActor* /*Targe
 	DismissOwnMarkers();
 	// OFF HIS BACK BEFORE IT STRIKES, so what whom he strikes gives back he takes whole.
 	CoffinFellAtSeconds = World->GetTimeSeconds();
+	if (!IsPlayingAOneShot() || LastPlayedAnimation != CoffinLiesAnimation)
+	{
+		PlayOneShotAtRate(CoffinLiesAnimation, 1.0f, 0.0f, /*bStaysToItsEnd=*/true);
+	}
 	LastBlowCaught = 0;
 	const FVector Up(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(CoffinTags);

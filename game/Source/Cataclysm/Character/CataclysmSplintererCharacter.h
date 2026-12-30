@@ -4,16 +4,18 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmDressedCreatureCharacter.h"
+#include "Character/CataclysmVoidBodies.h"
 #include "CataclysmSplintererCharacter.generated.h"
 
 class ACataclysmProjectile;
+class USkeletalMeshComponent;
 class UStaticMeshComponent;
 
 /**
  * The Splinterer's second tear: 3 metres from its target while it warns of a shard, and where it will come out while it is
  * gone. Drawing only. ITS SIZE IS KEPT HERE BY TIME, because the movements of its own model hold none (`splinterer_handover.md`):
  * from nothing in its first 0.15 seconds, and to nothing in the last 0.15 of the 0.35 in which it shuts. A flat ball stands
- * in for the model until that is in the game.
+ * in for the model where its files are not there.
  */
 UCLASS(NotPlaceable, Transient)
 class CATACLYSM_API ACataclysmSplintererTear : public AActor
@@ -41,8 +43,21 @@ public:
 	static constexpr float WideCm = 68.0f;
 	static constexpr float HighCm = 120.0f;
 
+	static const TCHAR* const ModelPath;
+	static const TCHAR* const OpensPath;
+	static const TCHAR* const ShutsPath;
+
+	/** Whether it wears its model and not the ball. */
+	bool WearsItsModel() const;
+
+protected:
+	virtual void BeginPlay() override;
+
 private:
 	void ShowItsSize();
+
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> Model;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Ball;
@@ -60,8 +75,8 @@ private:
  * strikes it and a second tear stands open 8 metres away, and unfolds out of that one in half a second more. While it folds and
  * unfolds it stands still and can be struck. ITS SIZE IS KEPT HERE BY TIME, because its movements hold none.
  *
- * ITS BODY stands in `FCataclysmVoidBodies::Splinterer`; no floor holds it before its own is there
- * (`FCataclysmFloorPopulator::bTheSplintererIsPlaced`). The figures are the simulation's
+ * ITS BODY stands in `FCataclysmVoidBodies::Splinterer`; whether floors hold it in
+ * `FCataclysmFloorPopulator::bTheSplintererIsPlaced`. The figures are the simulation's
  * (`tools/tests/test_the_six_new_creatures_match_the_model.py`).
  */
 UCLASS()
@@ -163,7 +178,15 @@ public:
 	UPROPERTY()
 	TObjectPtr<ACataclysmProjectile> LastShotFired;
 
+	/** How it comes out of the second tear. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> ArriveAnimation;
+
+	/** How bright its eye and its tear are, brighter while it warns of a shard. */
+	const FCataclysmVoidLight& GetLight() const { return Light; }
+
 protected:
+	virtual void LoadItsOtherClips() override;
 	virtual void StepItsOwnRules() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -175,6 +198,9 @@ private:
 	void WearItsSize();
 	void OpenATear(const FVector& Feet, const FVector& Toward);
 	void ShutTheTear();
+
+	FCataclysmVoidLight Light;
+	double LightSteppedAtSeconds = 0.0;
 
 	double StepSinceSeconds = 0.0;
 	float WornAt = 1.0f;

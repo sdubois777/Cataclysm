@@ -467,17 +467,22 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererSizeTest, "Cataclysm.Splinterer.Stu
 
 // ---- Both on a floor -------------------------------------------------------------------------------------------------
 
-CATACLYSM_VOID_PAIR_TEST(FCataclysmVoidPairSwitchTest, "Cataclysm.VoidDungeon.NeitherTheGorgeNorTheSplintererIsOnAFloorWhileItsSwitchIsOff")
+CATACLYSM_VOID_PAIR_TEST(FCataclysmVoidPairSwitchTest, "Cataclysm.VoidDungeon.ItsFloorsHoldTheGorgeAndTheSplintererInPlaceOfTheDemonsWhileTheirSwitchesAreOn")
 {
 	using namespace CataclysmGorgeAndSplintererTest;
 	using ECreature = ECataclysmDungeonCreature;
-	TestFalse(TEXT("**the Gorge waits for its body**"), FCataclysmFloorPopulator::bTheGorgeIsPlaced);
-	TestFalse(TEXT("**and the Splinterer**"), FCataclysmFloorPopulator::bTheSplintererIsPlaced);
+	TestTrue(TEXT("**the Gorge has its body and is placed**"), FCataclysmFloorPopulator::bTheGorgeIsPlaced);
+	TestTrue(TEXT("**and the Splinterer**"), FCataclysmFloorPopulator::bTheSplintererIsPlaced);
 	int32 OfBoth = 0;
 	TArray<FString> Wrong;
-	const int32 PairsNow = PairsOfVoidlingGroups(Wrong);
-	const TMap<ECreature, int32> Now = WhatVoidFloorsHold(OfBoth);
-	TestTrue(TEXT("CONTROL: the floors hold Brutes, Wardens, Sentinels and Imps"),
+	int32 PairsNow = 0;
+	TMap<ECreature, int32> Now;
+	{
+		const FPlaced Placed(false, false);
+		PairsNow = PairsOfVoidlingGroups(Wrong);
+		Now = WhatVoidFloorsHold(OfBoth);
+	}
+	TestTrue(TEXT("CONTROL: switched off the floors hold Brutes, Wardens, Sentinels and Imps"),
 			 Now.Contains(ECreature::Brute) && Now.Contains(ECreature::AbyssalWarden)
 			 && Now.Contains(ECreature::CorruptedSentinel) && Now.Contains(ECreature::Imp));
 	TestFalse(TEXT("**no Gorge**"), Now.Contains(ECreature::Gorge));

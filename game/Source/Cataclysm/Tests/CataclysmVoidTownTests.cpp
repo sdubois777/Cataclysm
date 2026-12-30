@@ -260,9 +260,16 @@ bool FCataclysmVoidTownGroupsTest::RunTest(const FString&)
 	float Worst = 1.0f;
 	FCataclysmFloorBrief Brief;
 	Brief.Cataclysm = ECataclysmType::Void;
+	// THE GROUPS OF MORE THAN FOUR ARE THE IMPS, and with the Gorge and the Splinterer placed the Void has none: the rule is
+	// asked with the two switched off, and how full the towns are in both ways.
+	float WorstAsPlayed = 1.0f;
 	for (int32 Seed = 1; Seed <= 60; ++Seed)
 	{
 		const FCataclysmFloorPlan Plan = Town(Seed, 1, /*bBossRoom=*/true);
+		const FCataclysmFloorPopulation AsPlayed = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+		WorstAsPlayed = FMath::Min(WorstAsPlayed, static_cast<float>(AsPlayed.Enemies.Num()) / FMath::Max(1, AsPlayed.Wanted));
+		const TGuardValue<bool> NoGorge(FCataclysmFloorPopulator::bTheGorgeIsPlaced, false);
+		const TGuardValue<bool> NoSplinterer(FCataclysmFloorPopulator::bTheSplintererIsPlaced, false);
 		const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
 		TArray<int32> InGroup;
 		InGroup.SetNumZeroed(People.PackSites.Num());
@@ -292,6 +299,7 @@ bool FCataclysmVoidTownGroupsTest::RunTest(const FString&)
 	TestTrue(TEXT("control: most towns have a group of more than four"), TownsWithNoBigGroup <= 6);
 	TestEqual(TEXT("nothing waits in a chapel kept for a boss"), InTheChapel, 0);
 	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
+	TestTrue(FString::Printf(TEXT("**and with the Gorge and the Splinterer placed: %.2f**"), WorstAsPlayed), WorstAsPlayed >= 0.75f);
 	return true;
 }
 

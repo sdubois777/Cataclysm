@@ -66,6 +66,18 @@ struct CATACLYSM_API FCataclysmVoidBody
 	/** What it plays as it crosses a mark of its health, or null. */
 	const TCHAR* PhaseChange = nullptr;
 	const TCHAR* Death = nullptr;
+	/** Another way to die, or null. One of the two is drawn by lot. */
+	const TCHAR* OtherDeath = nullptr;
+	/** Held (`FCataclysmHeldMovements`): going down as it is stunned, or null; staying down; falling as it is knocked over, lying,
+	 *  getting up. A body without `Stunned` has none of them. */
+	const TCHAR* Stun = nullptr;
+	const TCHAR* Stunned = nullptr;
+	const TCHAR* Falls = nullptr;
+	const TCHAR* Lies = nullptr;
+	const TCHAR* GetsUp = nullptr;
+	/** Running away from what frightens it, or null for its ordinary walk; and how fast that carries it. */
+	const TCHAR* Afraid = nullptr;
+	float AfraidSpeedCmPerSecond = 0.0f;
 	/** Struck from the front, from behind, from the left, from the right. */
 	const TCHAR* Struck[4] = {nullptr, nullptr, nullptr, nullptr};
 	TArray<FCataclysmVoidClip> Attacks;
@@ -105,6 +117,8 @@ struct CATACLYSM_API FCataclysmVoidBody
 	/** The bones a look is hung on. A test asks the mesh for every one named here. */
 	TArray<FName> EyeBones;
 	TArray<FName> FeetBones;
+	/** The right hand and the left. */
+	TArray<FName> FistBones;
 	FName PullingHandBone;
 
 	/** An attack's clip, or null when it has none. */
@@ -121,9 +135,9 @@ struct CATACLYSM_API FCataclysmVoidBody
 };
 
 /**
- * THE BODIES OF THE VOID'S BOSS AND OF THE ANGLER, IN ONE PLACE. Both wear their own, made by the scripts in `tools/models`
- * and brought in by `void_creature_import.py`; the eye the boss drops still wears half a Voidling. The measures are those of
- * the hand-over pages, 2026-12-24. A NEW BODY FILLS ITS FUNCTION HERE AND CHANGES NO RULE of the fight.
+ * THE BODIES OF THE VOID'S BOSS AND OF SEVEN CREATURES, IN ONE PLACE. Six wear their own, made by the scripts in `tools/models`
+ * and brought in by `void_creature_import.py`; the eye the boss drops still wears half a Voidling, and the Unburied and the
+ * Walking Grave two of the player's own dead. The measures are those of the hand-over pages, 2026-12-24 and 2026-12-30. A NEW BODY FILLS ITS FUNCTION HERE AND CHANGES NO RULE of the fight.
  *
  * Functions and not constants, because another file's names are not there yet while constants are made.
  */
@@ -132,12 +146,12 @@ struct CATACLYSM_API FCataclysmVoidBodies
 	static const FCataclysmVoidBody& Watcher();
 	static const FCataclysmVoidBody& DroppedEye();
 	static const FCataclysmVoidBody& Angler();
-	/** 2026-12-24. Both wear another creature's body until theirs are made, and no floor holds them before. */
 	static const FCataclysmVoidBody& Gorge();
 	static const FCataclysmVoidBody& Splinterer();
-	/** Death's, and here because one table is enough: the same day and the same rule. */
-	static const FCataclysmVoidBody& Unburied();
+	/** Death's, and here because one table is enough. */
 	static const FCataclysmVoidBody& Pallbearer();
 	static const FCataclysmVoidBody& Nailer();
+	/** Both wear another's body until theirs are made, and no floor holds them before. */
+	static const FCataclysmVoidBody& Unburied();
 	static const FCataclysmVoidBody& WalkingGrave();
 };

@@ -100,13 +100,21 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerMovementTest, "Cataclysm.Nailer.ThreeNails
 	const int32 Caught = One->LastChainsCaught;
 	Fight.Player->SetActorLocation(FNexusFight::Standing(*Fight.Player, Inside));
 	TestTrue(TEXT("CONTROL: there they are inside it"), One->IsInTheTriangle(Inside, 0.0f));
+	TestTrue(TEXT("**until he has laid hold of the chains none goes to his fists**"),
+			 Drawn.Num() == 3 && Drawn[0].IsValid() && !Drawn[0]->IsPulled());
 	const float InTheWarning = LostTo(Fight, [&] { Fight.Pass(One, 0.9f); });
+	for (int32 Which = 0; Which < Drawn.Num(); ++Which)
+	{
+		TestTrue(FString::Printf(TEXT("**nail %d is pulled at by his fist**"), Which + 1), Drawn[Which].IsValid() && Drawn[Which]->IsPulled());
+	}
+	TestTrue(TEXT("two from one fist and one from the other"), One->FistOf(1).Equals(One->FistOf(2), 0.01) && !One->FistOf(0).Equals(One->FistOf(1), 1.0));
 	TestEqual(TEXT("**in the warning nothing strikes**"), InTheWarning, 0.0f);
 	TestEqual(TEXT("and no chains yet"), One->LastChainsCaught, Caught);
 	const float ToTheChains = LostTo(Fight, [&] { Fight.Pass(One, 0.3f); });
 	TestTrue(TEXT("**1.3 s after the third nail who is inside is struck**"), ToTheChains > 1.0f);
 	TestEqual(TEXT("once"), One->LastChainsCaught, 1);
 	TestTrue(TEXT("the chains are seen"), Drawn.Num() == 3 && Drawn[0].IsValid() && Drawn[0]->IsChained());
+	TestTrue(TEXT("**and those to his fists are let go**"), Drawn.Num() == 3 && Drawn[0].IsValid() && !Drawn[0]->IsPulled());
 	Fight.Pass(One, FNailer::DragSeconds + 0.1f);
 	TestTrue(TEXT("**and dragged to its middle**"), FVector::Dist2D(Fight.Player->GetActorLocation(), Middle) < 10.0);
 	TestEqual(TEXT("then they let go"), One->Dragged().Num(), 0);
@@ -262,18 +270,21 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerOneAtATimeTest, "Cataclysm.Nailer.OneTrian
 	return true;
 }
 
-CATACLYSM_NAILER_TEST(FCataclysmNailerSwitchTest, "Cataclysm.Nailer.NoneIsOnAFloorWhileItsSwitchIsOff")
+CATACLYSM_NAILER_TEST(FCataclysmNailerSwitchTest, "Cataclysm.Nailer.DeathsFloorsHoldHimInTheCorruptedSentinelsPlaceWhileHisSwitchIsOn")
 {
 	using namespace CataclysmNailerTest;
 	using ECreature = ECataclysmDungeonCreature;
-	TestFalse(TEXT("**he waits for his body**"), FCataclysmFloorPopulator::bTheNailerIsPlaced);
-	const TMap<ECreature, int32> Now = WhatFloorsHold(ECataclysmType::Death);
-	TestFalse(TEXT("**no Nailer**"), Now.Contains(ECreature::Nailer));
+	TestTrue(TEXT("**he has his body and is placed**"), FCataclysmFloorPopulator::bTheNailerIsPlaced);
+	TMap<ECreature, int32> Now;
+	{
+		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheNailerIsPlaced, false);
+		Now = WhatFloorsHold(ECataclysmType::Death);
+	}
+	TestFalse(TEXT("**switched off there is no Nailer**"), Now.Contains(ECreature::Nailer));
 	TestTrue(TEXT("CONTROL: the floors hold Corrupted Sentinels"), Now.Contains(ECreature::CorruptedSentinel));
 	{
-		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheNailerIsPlaced, true);
 		TMap<ECreature, int32> Held = WhatFloorsHold(ECataclysmType::Death);
-		TestTrue(TEXT("**switched on he takes the Corrupted Sentinel's place**"),
+		TestTrue(TEXT("**he takes the Corrupted Sentinel's place**"),
 				 Held.Contains(ECreature::Nailer) && !Held.Contains(ECreature::CorruptedSentinel));
 		int32 Many = 0;
 		Held.RemoveAndCopyValue(ECreature::Nailer, Many);

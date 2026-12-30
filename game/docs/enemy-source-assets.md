@@ -292,13 +292,13 @@ being sped up, and the creature starts an attack it has not finished.
 | Gunner | 1.5 s | `SpreadShot` | 1.23 s | 1.00 | Passes as authored |
 | Angler | 1.5 s | `Bolt` | 1.10 s | 1.00 | Passes as authored; our own clip |
 | Centurion | 1.6 s | `PrimaryAttack_A_Slow` | 1.20 s | 1.00 | Passes as authored |
-| Pallbearer | 1.8 s | `AS_BarrowGuard_Strikes` | 1.00 s | 1.00 | Passes as made; the clip of the player's own Barrow Guard, until his own body is made; no floor holds him before |
-| Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Passes at the agreed length; its body and this clip are not in the game, and no floor holds it before |
+| Pallbearer | 1.8 s | `Fist` | 1.20 s | 1.00 | Passes as made; our own clip |
+| Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Passes as made; `Slap_Right` is as long; our own clips |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
 | Walking Grave | 2.4 s | `AS_BarrowGuard_Strikes` | 1.00 s | 1.00 | Passes as made; for both of its attacks; the clip of the player's own Barrow Guard, until its own body is made; no floor holds it before |
-| Splinterer | 2.5 s | `Bolt` | 1.10 s | 1.00 | Passes as made; the Angler's clip, until its own body is made; no floor holds it before |
+| Splinterer | 2.5 s | `Shard` | 1.60 s | 1.00 | Passes as made; our own clip |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
-| Nailer | 6.5 s | `AS_SkeletalMage_Throws` | 1.20 s | 1.00 | Passes as made; played once for each of three nails; the clip of the player's own Skeletal Mage, until his own body is made; no floor holds him before |
+| Nailer | 6.5 s | `Nails` | 4.60 s | 1.00 | Passes as made; one movement for the three nails and the pull at the chains; our own clip |
 
 **None of the seven Demonic enemies needs any compression** since the Corrupted Sentinel has movements of its own
 (2026-12-23): its bolt runs for one second and leaves the barrel half a second in, as its wind-up ends. The art pack's clip

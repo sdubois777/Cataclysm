@@ -7,11 +7,12 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmNailerCharacter.generated.h"
 
+class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 
 /**
  * One of the Nailer's nails: it flies from his hand to its place on the floor and stands there, and a chain can be drawn from it
- * to another. DRAWING ONLY: `ACataclysmNailerCharacter` strikes. Two plain grey shapes until its own model is made.
+ * to another and to his fist. DRAWING ONLY: `ACataclysmNailerCharacter` strikes. Plain grey shapes where its files are not there.
  */
 UCLASS(NotBlueprintable)
 class CATACLYSM_API ACataclysmNailersNail : public AActor
@@ -22,32 +23,64 @@ public:
 	ACataclysmNailersNail();
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Throws one from `Hand`, to stand at `Feet` `FliesSeconds` later. */
+	/** Throws one from `Hand`, where its head is then, to stand at `Feet` `FliesSeconds` later. */
 	static ACataclysmNailersNail* Throw(UWorld* World, const FVector& Hand, const FVector& Feet);
 
 	/** A chain from its head to that of a nail that stands at `OtherFeet`. */
 	void ChainTo(const FVector& OtherFeet);
 	bool IsChained() const;
 
+	/** The chain from its head to his fist, now: its middle hangs `SagsCm` lower than a taut one's. Asked again as the fist moves. */
+	void PullFrom(const FVector& Fist, float SagsCm);
+	bool IsPulled() const;
+
+	/** Torn out of the floor: it flies to `Where` in `TornSeconds` and is gone. */
+	void TearOutTo(const FVector& Where);
+
 	/** Whether it has arrived. */
 	bool Stands() const { return FlownForSeconds >= FliesSeconds; }
 
-	static constexpr float FliesSeconds = 0.3f;
+	/** From where his hand opens to the floor, at any distance: his movement gives it no more. */
+	static constexpr float FliesSeconds = 0.14f;
 	/** How much of it stands above the floor. */
 	static constexpr float HighCm = 45.0f;
+	/** How long it is, its point towards plus X. */
+	static constexpr float LongCm = 54.6f;
 	static constexpr float ThickCm = 4.0f;
 	static constexpr float ChainThickCm = 5.0f;
+	/** How long one piece of chain is, from nought along plus X. */
+	static constexpr float ChainPieceCm = 100.0f;
+	static constexpr float TornSeconds = 0.13f;
+
+	static const TCHAR* const ModelPath;
+	static const TCHAR* const ChainPath;
+	static const TCHAR* const ChainMaterialPath;
+
+protected:
+	virtual void BeginPlay() override;
 
 private:
+	/** Lays pieces of chain from one place to another. */
+	void Lay(UInstancedStaticMeshComponent& Links, const FVector& Begins, const FVector& Ends, float SagsCm) const;
+	void ShowTheShaft(const FVector& Head, const FVector& Points);
+	FVector HeadAsItStands() const;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Shaft;
 
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> Chain;
+	TObjectPtr<UInstancedStaticMeshComponent> Chain;
 
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> ToHisFist;
+
+	bool bOwnNail = false;
+	bool bOwnChain = false;
 	FVector From = FVector::ZeroVector;
 	FVector To = FVector::ZeroVector;
 	float FlownForSeconds = 0.0f;
+	FVector TornTo = FVector::ZeroVector;
+	float TornForSeconds = -1.0f;
 };
 
 /**
@@ -59,8 +92,11 @@ private:
  * ONE TRIANGLE AT A TIME ON A FLOOR, by the rule that holds the Angler's pulls (`ACataclysmDungeonGameMode::APullMayBegin`):
  * another Nailer waits with his nails. WHERE NO TRIANGLE FINDS ROOM he throws his three nails and there are no chains.
  *
- * HIS BODY stands in `FCataclysmVoidBodies::Nailer`; no floor holds him before his own is there
- * (`FCataclysmFloorPopulator::bTheNailerIsPlaced`). The figures are the simulation's
+ * HE PULLS THEM TIGHT WITH HIS OWN HANDS, one in his right fist and two in his left, from the moment he has laid hold of them
+ * until they strike. Without those three chains nobody understood his movement.
+ *
+ * HIS BODY stands in `FCataclysmVoidBodies::Nailer`; whether floors hold him in
+ * `FCataclysmFloorPopulator::bTheNailerIsPlaced`. The figures are the simulation's
  * (`tools/tests/test_the_six_new_creatures_match_the_model.py`).
  */
 UCLASS()
@@ -122,6 +158,20 @@ public:
 	static constexpr float NailLandsAtSeconds(int32 Which) { return NailWarnsSeconds + Which * NailsApartSeconds; }
 	static constexpr float ChainsStrikeAtSeconds = NailWarnsSeconds + (Nails - 1) * NailsApartSeconds + ChainsWarnSeconds;
 
+	/** When the three chains to his fists are seen, and from when on they are taut. */
+	static constexpr float ChainsInHandAtSeconds = 2.3f;
+	static constexpr float ChainsTautAtSeconds = 2.6f;
+	/** How far such a chain hangs down at first, as a share of its length. */
+	static constexpr float ChainsHangShare = 0.08f;
+
+	/** Where the head of a nail is as his hand opens: to his front, to his left and over the floor. */
+	static constexpr float HandAheadCm = 41.0f;
+	static constexpr float HandLeftCm = 45.0f;
+	static constexpr float HandHighCm = 218.0f;
+
+	/** Where the fist is that holds nail `Which`: his right one the first, his left one the others. */
+	FVector FistOf(int32 Which) const;
+
 	/**
 	 * Where the second and the third nail stand for a first one at `First`, towards `Way` where the floor allows; false when no
 	 * side has room for a triangle, and then they stand as far that way as the floor goes.
@@ -160,6 +210,7 @@ private:
 	void WarnOfTheChains();
 	void ChainsStrike();
 	void Drag();
+	void PullAtTheChains(double Since);
 	/** The movement is over; with `bNailsGo` its nails go too. */
 	void End(bool bNailsGo);
 

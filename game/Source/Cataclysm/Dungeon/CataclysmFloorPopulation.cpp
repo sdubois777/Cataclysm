@@ -157,11 +157,11 @@ int32 FCataclysmFloorPopulation::KindsPresent() const
 	return Kinds;
 }
 
-bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = false;
-bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = true;
+bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = true;
 bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
-bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = false;
-bool FCataclysmFloorPopulator::bTheNailerIsPlaced = false;
+bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = true;
+bool FCataclysmFloorPopulator::bTheNailerIsPlaced = true;
 bool FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced = false;
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()

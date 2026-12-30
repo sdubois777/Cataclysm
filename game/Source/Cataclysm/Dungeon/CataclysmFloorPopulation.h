@@ -91,14 +91,14 @@ enum class ECataclysmDungeonCreature : uint8
 	Angler,
 
 	/**
-	 * The Void's heavy fighter and its far shooter, 2026-12-24: on no floor until each has its own body
+	 * The Void's heavy fighter and its far shooter, 2026-12-24; each has a switch
 	 * (`FCataclysmFloorPopulator::bTheGorgeIsPlaced`, `bTheSplintererIsPlaced`). After the Angler, for the same reason.
 	 */
 	Gorge,
 	Splinterer,
 
 	/**
-	 * Death's swarm, its heavy fighter, its far shooter and its large one, 2026-12-24, on no floor until each has its own body
+	 * Death's swarm, its heavy fighter, its far shooter and its large one, 2026-12-24; each has a switch
 	 * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`, `bThePallbearerIsPlaced`, `bTheNailerIsPlaced`,
 	 * `bTheWalkingGraveIsPlaced`).
 	 */
@@ -518,8 +518,8 @@ public:
 	static constexpr int32 MostCellsToTheSecondSpot = 6;
 
 	/**
-	 * WHICH OF THE CREATURES THAT WAIT FOR THEIR OWN BODIES A FLOOR MAY HOLD. False until the body is in the game and seen;
-	 * with every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
+	 * WHICH OF THE SIX CREATURES OF 2026-12-24 A FLOOR MAY HOLD: those whose own body is made. The Unburied and the Walking Grave still wait for
+	 * theirs. With every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
 	 *
 	 * On a Void floor the Gorge alone takes the two Brutes' group, one of it; the Splinterer alone the Corrupted Sentinel's.
 	 * With both, one of each takes the Abyssal Warden's, and two groups of three Voidlings the ten Imps', so that no

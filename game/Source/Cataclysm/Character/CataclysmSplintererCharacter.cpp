@@ -8,12 +8,16 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTerrain.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -145,6 +149,7 @@ void ACataclysmSplintererCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor*
 		LaneTo = TearAt - Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), TearAt, -Way, ShardLaneCm);
 	}
 	OpenATear(TearAt, LaneTo);
+	Light.Grow(ShardWindUpSeconds, 0.1f);
 	MarkUntilTheStrike(ShardAbility, ACataclysmTelegraphMarker::ShowNarrowLine(
 		this, TearAt, LaneTo, ShardRadiusCm, ShardWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
@@ -233,8 +238,27 @@ bool ACataclysmSplintererCharacter::IsStoppedByAnother() const
 		|| ACataclysmTerrain::IsHeldInAPit(this);
 }
 
+void ACataclysmSplintererCharacter::LoadItsOtherClips()
+{
+	ArriveAnimation = LoadClip(FCataclysmVoidBodies::Splinterer().ClipOf(TEXT("Arrive"))->Clip);
+}
+
 void ACataclysmSplintererCharacter::Begin(ESteps What)
 {
+	UAnimSequence* const Folds = ClipOfAbility(StepAbility);
+	if (What == ESteps::GoesIn)
+	{
+		PlayOneShotAtRate(Folds, 1.0f, 0.0f, /*bStaysToItsEnd=*/true);
+	}
+	else if (What == ESteps::ComesOut)
+	{
+		PlayOneShotAtRate(ArriveAnimation, 1.0f);
+	}
+	else
+	{
+		// STOPPED AS IT FOLDED: it unfolds again.
+		BreakOff(Folds);
+	}
 	Steps = What;
 	StepSinceSeconds = GetWorld()->GetTimeSeconds();
 }
@@ -298,6 +322,14 @@ void ACataclysmSplintererCharacter::StepItsOwnRules()
 	}
 	WearItsSize();
 
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (!Brain || Brain->WindingUpAbility != ShardAbility)
+	{
+		Light.Fall();
+	}
+	Light.Step(GetMesh(), static_cast<float>(World->GetTimeSeconds() - LightSteppedAtSeconds));
+	LightSteppedAtSeconds = World->GetTimeSeconds();
+
 	// A SHARD THAT NEVER COMES SHUTS ITS TEAR TOO: its lane is taken away when its brain gives it up.
 	if (Steps == ESteps::Not && OwnMarkersAbility != ShardAbility)
 	{
@@ -319,6 +351,7 @@ void ACataclysmSplintererCharacter::HandleDeath()
 		Steps = ESteps::Not;
 		WearItsSize();
 		ShutTheTear();
+		FCataclysmVoidLight::GoOut(GetMesh());
 	}
 }
 
@@ -386,6 +419,10 @@ void ACataclysmSplintererCharacter::ShutTheTear()
 	}
 }
 
+const TCHAR* const ACataclysmSplintererTear::ModelPath = TEXT("/Game/Creatures/SplintererTear/SK_SplintererTear.SK_SplintererTear");
+const TCHAR* const ACataclysmSplintererTear::OpensPath = TEXT("/Game/Creatures/SplintererTear/Clips/Open.Open");
+const TCHAR* const ACataclysmSplintererTear::ShutsPath = TEXT("/Game/Creatures/SplintererTear/Clips/Shut.Shut");
+
 ACataclysmSplintererTear::ACataclysmSplintererTear()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -398,6 +435,31 @@ ACataclysmSplintererTear::ACataclysmSplintererTear()
 	if (Sphere.Succeeded())
 	{
 		Ball->SetStaticMesh(Sphere.Object);
+	}
+	Model = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Model"));
+	Model->SetupAttachment(RootComponent);
+	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// AS EVERY BODY OF OURS: made looking along plus Y.
+	Model->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
+	ShowItsSize();
+}
+
+bool ACataclysmSplintererTear::WearsItsModel() const
+{
+	return Model->GetSkeletalMeshAsset() != nullptr;
+}
+
+void ACataclysmSplintererTear::BeginPlay()
+{
+	Super::BeginPlay();
+	if (USkeletalMesh* Its = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(ModelPath)))
+	{
+		Model->SetSkeletalMesh(Its);
+		Ball->SetVisibility(false);
+		UCataclysmCreatureAnimInstance::UseOn(Model);
+		// ITS LAST PICTURE STAYS, for a warning that lasts longer.
+		UCataclysmCreatureAnimInstance::PlayLoop(Model, Cast<UAnimSequence>(CataclysmArtLookup::TryLoad(OpensPath)), /*bLooping=*/false);
+		UCataclysmCreatureAnimInstance::ShowTheFirstMoment(Model);
 	}
 	ShowItsSize();
 }
@@ -412,6 +474,10 @@ ACataclysmSplintererTear* ACataclysmSplintererTear::Open(UWorld* World, const FV
 void ACataclysmSplintererTear::Shut()
 {
 	ShutForSeconds = 0.0f;
+	if (WearsItsModel())
+	{
+		UCataclysmCreatureAnimInstance::PlayLoop(Model, Cast<UAnimSequence>(CataclysmArtLookup::TryLoad(ShutsPath)), /*bLooping=*/false);
+	}
 }
 
 float ACataclysmSplintererTear::SizeNow() const
@@ -438,6 +504,10 @@ void ACataclysmSplintererTear::Tick(float DeltaSeconds)
 
 void ACataclysmSplintererTear::ShowItsSize()
 {
+	const double Size = FMath::Max(SizeNow(), 0.01f);
 	// A BALL OF ONE METRE, pressed flat towards its front.
-	Ball->SetRelativeScale3D(FVector(0.1, WideCm / 100.0, HighCm / 100.0) * FMath::Max(SizeNow(), 0.01f));
+	Ball->SetRelativeScale3D(FVector(0.1, WideCm / 100.0, HighCm / 100.0) * Size);
+	// ABOUT ITS MIDDLE, and its model has its own nought on the floor.
+	Model->SetRelativeScale3D(FVector(Size));
+	Model->SetRelativeLocation(FVector(0.0, 0.0, MiddleHighCm * (1.0 - Size)));
 }

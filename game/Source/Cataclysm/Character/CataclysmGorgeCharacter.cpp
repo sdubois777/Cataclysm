@@ -22,6 +22,8 @@ ACataclysmGorgeCharacter::ACataclysmGorgeCharacter()
 	ArchetypeRow = TEXT("Gorge");
 	CreatureLabel = TEXT("Gorge");
 	Wear(FCataclysmVoidBodies::Gorge(), {TEXT("Bite")});
+	// ONCE ITS MOUTH IS SHUT, half a second before the movement ends. Until then its attack still goes on.
+	AbilitiesItStandsFor = {BiteAbility};
 
 	MeleeReachCm = DesignedMeleeReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -95,6 +97,7 @@ void ACataclysmGorgeCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, 
 	{
 		// REFUSED: held in a pit, or by Long Horizon, since the warning began.
 		DismissOwnMarkers();
+		BreakOff(ClipOfAbility(BiteAbility));
 	}
 }
 
@@ -141,6 +144,8 @@ void ACataclysmGorgeCharacter::StepItsOwnRules()
 		bFlies = false;
 		CancelCharge();
 		DismissOwnMarkers();
+		// OR IT WOULD BE SEEN with its mouth open all the same.
+		BreakOff(ClipOfAbility(BiteAbility));
 		return;
 	}
 	if (!IsCharging())

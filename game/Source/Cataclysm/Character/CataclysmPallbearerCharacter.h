@@ -12,8 +12,10 @@
  * and brings the coffin down on it; then it lies on the floor for 2 seconds and he needs 0.9 more to lift it, chained to it,
  * and takes all of every blow. The player makes him strike, steps aside and hits then.
  *
- * HIS BODY stands in `FCataclysmVoidBodies::Pallbearer`; no floor holds him before his own is there
- * (`FCataclysmFloorPopulator::bThePallbearerIsPlaced`). The figures are the simulation's
+ * HE SWINGS IT UP TO 4.5 METRES, so under anything lower he does not begin it and uses his fist.
+ *
+ * HIS BODY stands in `FCataclysmVoidBodies::Pallbearer`; whether floors hold him in
+ * `FCataclysmFloorPopulator::bThePallbearerIsPlaced`. The figures are the simulation's
  * (`tools/tests/test_the_six_new_creatures_match_the_model.py`).
  */
 UCLASS()
@@ -33,6 +35,7 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
 	enum : int32 { CoffinAbility = 0 };
+	static constexpr int32 PhaseNeverReached = 1000;
 
 	static constexpr float DesignedAttackIntervalSeconds = 1.8f;
 	static constexpr float DesignedMeleeReachCm = 130.0f;
@@ -56,6 +59,12 @@ public:
 	static constexpr float CarryingDamageTakenShare = 0.5f;
 	static const TCHAR* CoffinTags;
 
+	/** How high the coffin goes over the floor in the blow, and about as high as he lifts it again. */
+	static constexpr float CoffinRisesToCm = 450.0f;
+
+	/** Whether nothing is in the way of the coffin over him and just before him. */
+	bool HasRoomForTheCoffin() const;
+
 	/** Whether the coffin is on his back: always, but from the moment it strikes until he has lifted it. */
 	bool CarriesHisCoffin() const;
 
@@ -66,7 +75,16 @@ public:
 	/** How many his last coffin blow struck; -1 before the first. */
 	int32 LastBlowCaught = -1;
 
-private:
+	/** How it lies before him, and how he takes it up again. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> CoffinLiesAnimation;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> CoffinLiftAnimation;
 
+protected:
+	virtual void LoadItsOtherClips() override;
+	virtual void StepItsOwnRules() override;
+
+private:
 	double CoffinFellAtSeconds = -1.0;
 };

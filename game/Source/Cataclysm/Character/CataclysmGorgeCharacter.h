@@ -13,8 +13,8 @@
  *
  * A BITE THAT IS STOPPED BITES NOBODY AND LEAVES NO OPEN MOUTH: stunned or pinned on its way it has not arrived.
  *
- * ITS BODY stands in `FCataclysmVoidBodies::Gorge`; no floor holds it before its own is there
- * (`FCataclysmFloorPopulator::bTheGorgeIsPlaced`). The figures are the simulation's
+ * ITS BODY stands in `FCataclysmVoidBodies::Gorge`; whether floors hold it in
+ * `FCataclysmFloorPopulator::bTheGorgeIsPlaced`. The figures are the simulation's
  * (`tools/tests/test_the_six_new_creatures_match_the_model.py`).
  */
 UCLASS()
@@ -45,7 +45,7 @@ public:
 	static constexpr float DesignedEvasionPercent = 0.0f;
 	static constexpr float DesignedWalkSpeedCmPerSecond = 280.0f;
 	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
-	/** FROM MIDDLE TO MIDDLE: an arm's 1.3 metres from the edge of its body, which is 70 cm wide to either side. */
+	/** FROM MIDDLE TO MIDDLE: an arm's 1.25 metres from the edge of its body, which is 75 cm wide to either side. */
 	static constexpr float DesignedMeleeReachCm = 200.0f;
 	static constexpr float GorgeNoticeRadiusCm = 1000.0f;
 	static constexpr float GorgeRoamRadiusCm = 600.0f;

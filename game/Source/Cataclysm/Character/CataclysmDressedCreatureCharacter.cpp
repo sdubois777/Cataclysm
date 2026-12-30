@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmDressedCreatureCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
@@ -25,11 +26,17 @@ ACataclysmDressedCreatureCharacter::ACataclysmDressedCreatureCharacter()
 
 void ACataclysmDressedCreatureCharacter::Wear(const FCataclysmVoidBody& Body, TConstArrayView<const TCHAR*> Attacks)
 {
+	// THE TABLE'S OWN, which lasts as long as the game.
+	Worn = &Body;
 	BodyMeshPath = Body.MeshPath;
 	AnimationFolder = Body.AnimationFolder;
 	IdleClipName = Body.Idle;
 	JogClipName = Body.Walk;
 	DeathClipNames = {Body.Death};
+	if (Body.OtherDeath)
+	{
+		DeathClipNames.Add(Body.OtherDeath);
+	}
 	for (const TCHAR* Attack : Attacks)
 	{
 		const FCataclysmVoidClip* Clip = Body.ClipOf(Attack);
@@ -147,8 +154,10 @@ void ACataclysmDressedCreatureCharacter::StartPendingWindUpClip()
 void ACataclysmDressedCreatureCharacter::PlayWindUpClip(int32 Index, UAnimSequence* Clip, float ReleaseSeconds,
 														float WindUpSeconds)
 {
+	// A CLIP THAT ENDS WITH ITS BLOW would stand half in the loop again as the blow falls.
+	const bool bEndsWithItsBlow = Clip && ReleaseSeconds > 0.0f && Clip->GetPlayLength() - ReleaseSeconds < 0.01f;
 	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(ReleaseSeconds, WindUpSeconds, MinimumPlayRate, MaximumPlayRate),
-					  AbilityStartSeconds.IsValidIndex(Index) ? AbilityStartSeconds[Index] : 0.0f);
+					  AbilityStartSeconds.IsValidIndex(Index) ? AbilityStartSeconds[Index] : 0.0f, bEndsWithItsBlow);
 }
 
 float ACataclysmDressedCreatureCharacter::StrikeSecondsOfSwing(int32 SwingIndex) const
@@ -244,7 +253,8 @@ bool ACataclysmDressedCreatureCharacter::WalksOutOfTheClip() const
 			return AbilityAnimations.IsValidIndex(Ability) && AbilityAnimations[Ability] == LastPlayedAnimation;
 		});
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-	return bStandsForIt && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
+	// NOR WHILE ITS ATTACK GOES ON after the first blow: it does not walk then, but it may be pushed.
+	return bStandsForIt && !IsChannellingItsOwnAttack() && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
 }
 
 float ACataclysmDressedCreatureCharacter::DesignedJogSpeedCmPerSecond() const
@@ -268,7 +278,8 @@ float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
 {
 	const float DesignedSpeed = DesignedJogSpeedCmPerSecond();
 	// A SMALLER BODY TAKES A SHORTER STRIDE, so its feet need a higher rate for the same ground.
-	const float Stride = AuthoredJogSpeedCmPerSecond * BodyScale;
+	const bool bFlees = AfraidAnimation && CurrentLoopingAnimation == AfraidAnimation;
+	const float Stride = (bFlees ? Worn->AfraidSpeedCmPerSecond : AuthoredJogSpeedCmPerSecond) * BodyScale;
 	if (Stride <= 0.0f || DesignedSpeed <= 0.0f)
 	{
 		return StepRateAtItsSize(1.0f, MinimumPlayRate, MaximumPlayRate);
@@ -276,11 +287,51 @@ float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
 	return JogPlayRateAtItsWalkingSpeed(DesignedSpeed / Stride, DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
 }
 
+bool ACataclysmDressedCreatureCharacter::ShowItHeld()
+{
+	if (!Held.Stunned)
+	{
+		return false;
+	}
+	const bool bWas = Held.IsShown();
+	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
+		[this](UAnimSequence* Once, UAnimSequence* Loop, float WithinSeconds)
+		{
+			UCataclysmCreatureAnimInstance::PlayLoop(GetMesh(), Loop, /*bLooping=*/true);
+			if (Once)
+			{
+				PlayOneShot(Once, WithinSeconds);
+			}
+			else
+			{
+				// NOTHING OF ITS OWN FOR GOING DOWN: what it was doing ends, and the loop comes up.
+				BreakOff(LastPlayedAnimation);
+			}
+			CurrentLoopingAnimation = Loop;
+		});
+	if (bWas && !bIs)
+	{
+		CurrentLoopingAnimation = nullptr;
+	}
+	return bIs;
+}
+
+void ACataclysmDressedCreatureCharacter::BreakOff(const UAnimSequence* Clip)
+{
+	if (!Clip || LastPlayedAnimation != Clip || !IsPlayingAOneShot())
+	{
+		return;
+	}
+	UCataclysmCreatureAnimInstance::StopOneShots(
+		GetMesh(), FMath::Max(LoopBlendSeconds, UCataclysmCreatureAnimInstance::DefaultBlendSeconds));
+	OneShotEndsAtSeconds = 0.0f;
+}
+
 void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 {
 	const UWorld* World = GetWorld();
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (!World || !MeshComponent)
+	if (!World || !MeshComponent || ShowItHeld())
 	{
 		return;
 	}
@@ -303,7 +354,9 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 			OneShotEndsAtSeconds = 0.0f;
 		}
 	}
-	UAnimSequence* Wanted = LoopInsteadOf(bMoving ? JogAnimation.Get() : IdleAnimation.Get());
+	FVector FledFrom;
+	const bool bFlees = bMoving && AfraidAnimation && UCataclysmFear::FleeSourceOf(this, FledFrom);
+	UAnimSequence* Wanted = LoopInsteadOf(bFlees ? AfraidAnimation.Get() : bMoving ? JogAnimation.Get() : IdleAnimation.Get());
 	if (!Wanted)
 	{
 		return;
@@ -341,7 +394,8 @@ float ACataclysmDressedCreatureCharacter::BlendInSecondsOf(float PlayedSeconds, 
 														   : UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
 }
 
-float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds)
+float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds,
+															bool bStaysToItsEnd)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
 	ForgetFlinch();
@@ -357,7 +411,7 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 										   GetVelocity().Size2D() <= MovingThresholdCmPerSecond);
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(
 		MeshComponent, Animation, Rate, BlendIn,
-		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
+		bStaysToItsEnd ? 0.0f : UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;
@@ -438,6 +492,15 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 			DeathAnimations.Add(LoadClip(Name));
 		}
 		LoadHitReactionClips();
+		if (Worn)
+		{
+			AfraidAnimation = LoadClip(Worn->Afraid);
+			Held.Stun = LoadClip(Worn->Stun);
+			Held.Stunned = LoadClip(Worn->Stunned);
+			Held.Fall = LoadClip(Worn->Falls);
+			Held.Down = LoadClip(Worn->Lies);
+			Held.GetUp = LoadClip(Worn->GetsUp);
+		}
 		LoadItsOtherClips();
 
 		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: every Paragon hero's hit reactions are additive. Issue #2976. A

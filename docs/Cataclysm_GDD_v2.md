@@ -7876,7 +7876,7 @@ On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 
 
 ### **The Pallbearer**
 
-**The Pallbearer is Death's heavy fighter, two together.** The project owner agreed to him on 2026-12-24. He is a broad dead man in rusted iron bands, his face wrapped in black cloth, and he carries a coffin on chains on his back. **No floor holds him until his own body is made** (`bThePallbearerIsPlaced`); then two take the two Brutes' group in a Death dungeon. His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+**The Pallbearer is Death's heavy fighter, two together.** The project owner agreed to him on 2026-12-24. He is a broad dead man in rusted iron bands, his face wrapped in black cloth, and he carries a coffin on chains on his back. Two take the two Brutes' group in a Death dungeon, since 2026-12-30 (`bThePallbearerIsPlaced`). His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -7885,13 +7885,13 @@ On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 
 
 #### **While he carries the coffin he takes half**
 
-As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide towards the player, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then.
+As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide towards the player, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then. He swings the coffin up to 4.5 metres, so under anything lower he does not begin the blow and uses his fist.
 
 Between those blows he pushes whoever stands before him with his forearm. He walks at 2.8 metres a second and turns at 180 degrees a second, as slowly as the Brute.
 
 ### **The Nailer**
 
-**The Nailer is Death's far shooter, one alone.** The project owner agreed to him on 2026-12-24. He is a tall, thin corpse wrapped in rusted chain, with coffin nails through his arms and shoulders. He walks stiffly, stops to throw and never runs away. **No floor holds him until his own body is made** (`bTheNailerIsPlaced`); then one takes the Corrupted Sentinel's place in a Death dungeon. His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+**The Nailer is Death's far shooter, one alone.** The project owner agreed to him on 2026-12-24. He is a tall, thin corpse wrapped in rusted chain, with coffin nails through his arms and shoulders. He walks stiffly, stops to throw and never runs away. One takes the Corrupted Sentinel's place in a Death dungeon, since 2026-12-30 (`bTheNailerIsPlaced`). His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -7902,7 +7902,7 @@ Between those blows he pushes whoever stands before him with his forearm. He wal
 
 He throws from up to 14 metres and must see whom he throws at. In one movement three nails come down, 0.8, 1.4 and 2.0 seconds after it begins, each in a marked circle 1 metre in radius and each for 150% of his damage. The first stands where the player stood. The other two stand 3.5 metres from it and from each other, on the side the player is walking to, or on any side when they stand still, and always where the floor is free.
 
-Then the triangle between them is marked, and 1.3 seconds later chains jump from nail to nail. Whoever is still inside is struck for 300% of his damage and dragged to its middle, and the nails are gone. For 4 seconds after that he throws nothing. A stun or his death ends the movement and takes the nails away.
+Then the triangle between them is marked. He holds a chain from each nail in his fists and pulls the three tight, and 1.3 seconds after the last nail chains jump from nail to nail. Whoever is still inside is struck for 300% of his damage and dragged to its middle, and the nails are gone. For 4 seconds after that he throws nothing. A stun or his death ends the movement and takes the nails away.
 
 **One triangle at a time on a floor.** Another Nailer waits with his nails until the first is done. Where a triangle finds no room he throws his three nails, no chains come, and the nails stay in the floor for 8 seconds.
 
@@ -8160,7 +8160,7 @@ It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between 
 
 ### **The Gorge**
 
-**The Gorge is the Void's heavy fighter, one alone.** The project owner agreed to it on 2026-12-24. It is wide and low, on four thick limbs, and its whole back is a mouth. Its skin stops most of a blow: it has as much armour as the Abyssal Warden and 35% resistance. **No floor holds it until its own body is made** (`bTheGorgeIsPlaced`). Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+**The Gorge is the Void's heavy fighter, one alone.** The project owner agreed to it on 2026-12-24. It is wide and low, on four thick limbs, and its whole back is a mouth. Its skin stops most of a blow: it has as much armour as the Abyssal Warden and 35% resistance. The Void's floors hold it since 2026-12-30 (`bTheGorgeIsPlaced`). Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -8171,11 +8171,11 @@ It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between 
 
 It marks a lane 5 metres long and 1.6 metres wide towards the player and draws back. Then it throws itself down the lane in 0.35 seconds and bites whoever stands in it as it arrives, for 300% of its damage. After that its mouth stays open for 1.5 seconds and shuts in 0.4. Until it is shut it stands still, begins nothing and takes half as much damage again, from every side. It bites every 5 seconds. Stopped on its way, by a stun, a pin, fear, a wall or whatever holds it, it bites nobody and its mouth does not open.
 
-Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised. The arm reaches 1.3 metres from the edge of its body, which is 2 metres from its middle.
+Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised. The arm reaches 1.25 metres from the edge of its body, which is 2 metres from its middle.
 
 ### **The Splinterer**
 
-**The Splinterer is the Void's far shooter, one alone, and the only one whose shot does not come from it.** The project owner agreed to it on 2026-12-24. It is thin, upright and made of splinters round a tear in the air. A third of its health again is energy shield, and it wears no armour. **No floor holds it until its own body is made** (`bTheSplintererIsPlaced`).
+**The Splinterer is the Void's far shooter, one alone, and the only one whose shot does not come from it.** The project owner agreed to it on 2026-12-24. It is thin, upright and made of splinters round a tear in the air. A third of its health again is energy shield, and it wears no armour. The Void's floors hold it since 2026-12-30 (`bTheSplintererIsPlaced`).
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -8192,7 +8192,7 @@ When somebody is within 4 metres it does not wait for its next shot: it folds in
 
 #### **Where the two stand**
 
-With both bodies in the game no Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there. A Horde wave, whose groups are half as large, has the pair as a pair and one whole group of three Voidlings.
+No Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there. A Horde wave, whose groups are half as large, has the pair as a pair and one whole group of three Voidlings.
 
 # **XI. Cataclysm Quest Mechanics**
 

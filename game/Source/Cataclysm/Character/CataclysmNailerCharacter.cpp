@@ -8,8 +8,11 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -17,6 +20,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 // THE NAIL IS A THING THAT FLIES AND NO SPELL. The chains strike an area at once, from afar, as the Angler's pull.
@@ -185,16 +189,6 @@ void ACataclysmNailerCharacter::Land(int32 Which)
 	{
 		UCataclysmSkillEffects::ApplyHit(this, One, NailDamagePercent, HitTags);
 	}
-	if (IsThrowing() && Which + 1 < Nails)
-	{
-		// THE SAME THROW AGAIN, a little faster, so that the next nail stands in time.
-		float Release = 0.0f;
-		float WindUp = 0.0f;
-		if (UAnimSequence* Clip = ClipFor(NailsAbility, Release, WindUp))
-		{
-			PlayOneShotAtRate(Clip, FMath::Clamp(Release / NailsApartSeconds, MinimumPlayRate, MaximumPlayRate));
-		}
-	}
 }
 
 void ACataclysmNailerCharacter::StepItsOwnRules()
@@ -215,6 +209,7 @@ void ACataclysmNailerCharacter::StepItsOwnRules()
 	if (bGivenUp || UCataclysmSkillEffects::CannotAct(this) || UCataclysmFear::FleeSourceOf(this, FleeSource))
 	{
 		End(/*bNailsGo=*/true);
+		BreakOff(ClipOfAbility(NailsAbility));
 		return;
 	}
 
@@ -230,8 +225,8 @@ void ACataclysmNailerCharacter::StepItsOwnRules()
 	}
 	while (NailsThrown < NailsWarned && Since >= NailLandsAtSeconds(NailsThrown) - ACataclysmNailersNail::FliesSeconds)
 	{
-		// FROM HIS HAND, by the place it has on a body of his height.
-		const FVector Hand = GetActorLocation() + GetActorForwardVector() * 60.0 + FVector(0.0, 0.0, 60.0);
+		// FROM HIS HAND, by the place it has one picture before it opens: in the next the bone is at his shoulder already.
+		const FVector Hand = GetActorTransform().TransformPosition(FVector(HandAheadCm, -HandLeftCm, HandHighCm - CapsuleHalfHeightCm));
 		DrawnNails.Add(ACataclysmNailersNail::Throw(GetWorld(), Hand, NailAt[NailsThrown]));
 		++NailsThrown;
 	}
@@ -244,9 +239,12 @@ void ACataclysmNailerCharacter::StepItsOwnRules()
 	{
 		return;
 	}
+	PullAtTheChains(Since);
 	if (!bIsATriangle)
 	{
+		// NO CHAINS COME, so he does not reach for them either.
 		End(/*bNailsGo=*/false);
+		BreakOff(ClipOfAbility(NailsAbility));
 	}
 	else if (!bChainsWarned)
 	{
@@ -259,6 +257,33 @@ void ACataclysmNailerCharacter::StepItsOwnRules()
 }
 
 // ---- The chains ------------------------------------------------------------------------------------------------------
+
+FVector ACataclysmNailerCharacter::FistOf(int32 Which) const
+{
+	const TArray<FName>& Fists = FCataclysmVoidBodies::Nailer().FistBones;
+	const FName Bone = Fists[Which == 0 ? 0 : 1];
+	const USkeletalMeshComponent* Body = GetMesh();
+	return Body && Body->DoesSocketExist(Bone)
+		? Body->GetSocketLocation(Bone)
+		: GetActorTransform().TransformPosition(FVector(40.0, Which == 0 ? 5.0 : -10.0, 120.0 - CapsuleHalfHeightCm));
+}
+
+void ACataclysmNailerCharacter::PullAtTheChains(double Since)
+{
+	if (!bIsATriangle || Since < ChainsInHandAtSeconds)
+	{
+		return;
+	}
+	const double Hangs = ChainsHangShare * FMath::Clamp((ChainsTautAtSeconds - Since) / (ChainsTautAtSeconds - ChainsInHandAtSeconds), 0.0, 1.0);
+	for (int32 Which = 0; Which < DrawnNails.Num(); ++Which)
+	{
+		if (DrawnNails[Which].IsValid())
+		{
+			const FVector Fist = FistOf(Which);
+			DrawnNails[Which]->PullFrom(Fist, static_cast<float>(FVector::Dist(Fist, NailAt[Which]) * Hangs));
+		}
+	}
+}
 
 void ACataclysmNailerCharacter::WarnOfTheChains()
 {
@@ -298,9 +323,9 @@ void ACataclysmNailerCharacter::ChainsStrike()
 	{
 		if (DrawnNails[Which].IsValid())
 		{
-			// SEEN AS THEY STRIKE AND AS LONG AS THEY DRAG.
+			// SEEN AS THEY STRIKE AND AS LONG AS THEY DRAG. The nails stay for so long, and those to his fists are let go.
 			DrawnNails[Which]->ChainTo(NailAt[(Which + 1) % Nails]);
-			DrawnNails[Which]->SetLifeSpan(DragSeconds);
+			DrawnNails[Which]->TearOutTo(DragsTo);
 		}
 	}
 	DrawnNails.Reset();
@@ -380,28 +405,52 @@ void ACataclysmNailerCharacter::EndPlay(const EEndPlayReason::Type Reason)
 
 // ---- A nail as it is drawn -------------------------------------------------------------------------------------------
 
+const TCHAR* const ACataclysmNailersNail::ModelPath = TEXT("/Game/Creatures/Nailer/SM_Nailer_Nail.SM_Nailer_Nail");
+// DEATH'S RUSTED CHAIN, a metre of it from nought along plus X. Its own material moves it for a skill, so it wears a still one here.
+const TCHAR* const ACataclysmNailersNail::ChainPath = TEXT("/Game/Models/DeathThings/SM_Death_chain.SM_Death_chain");
+const TCHAR* const ACataclysmNailersNail::ChainMaterialPath = TEXT("/Game/Creatures/Nailer/M_Nailer_Chain.M_Nailer_Chain");
+
 ACataclysmNailersNail::ACataclysmNailersNail()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Floor")));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	const auto Bar = [this](const TCHAR* Name)
+	const auto Wears = [this](UStaticMeshComponent* Made)
 	{
-		UStaticMeshComponent* Made = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		Made->SetupAttachment(RootComponent);
 		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		if (Cylinder.Succeeded())
 		{
 			Made->SetStaticMesh(Cylinder.Object);
 		}
-		return Made;
 	};
-	// THE ENGINE'S CYLINDER is a metre across and a metre high round its middle.
-	Shaft = Bar(TEXT("Shaft"));
-	Shaft->SetRelativeScale3D(FVector(ThickCm, ThickCm, HighCm) / 100.0);
-	Shaft->SetRelativeLocation(FVector(0.0, 0.0, HighCm / 2.0));
-	Chain = Bar(TEXT("Chain"));
-	Chain->SetVisibility(false);
+	Shaft = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shaft"));
+	Wears(Shaft);
+	Chain = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Chain"));
+	Wears(Chain);
+	ToHisFist = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ToHisFist"));
+	Wears(ToHisFist);
+}
+
+void ACataclysmNailersNail::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UStaticMesh* Nail = Cast<UStaticMesh>(CataclysmArtLookup::TryLoad(ModelPath)))
+	{
+		bOwnNail = true;
+		Shaft->SetStaticMesh(Nail);
+	}
+	UStaticMesh* Links = Cast<UStaticMesh>(CataclysmArtLookup::TryLoad(ChainPath));
+	UMaterialInterface* Iron = Cast<UMaterialInterface>(CataclysmArtLookup::TryLoad(ChainMaterialPath));
+	if (Links && Iron)
+	{
+		bOwnChain = true;
+		for (UInstancedStaticMeshComponent* One : {Chain.Get(), ToHisFist.Get()})
+		{
+			One->SetStaticMesh(Links);
+			One->SetMaterial(0, Iron);
+		}
+	}
 }
 
 ACataclysmNailersNail* ACataclysmNailersNail::Throw(UWorld* World, const FVector& Hand, const FVector& Feet)
@@ -413,33 +462,109 @@ ACataclysmNailersNail* ACataclysmNailersNail::Throw(UWorld* World, const FVector
 	{
 		Nail->From = Hand;
 		Nail->To = Feet;
+		Nail->ShowTheShaft(Hand, Feet - Hand);
 		// GONE BY ITSELF, whatever becomes of who threw it.
 		Nail->SetLifeSpan(FliesSeconds + ACataclysmNailerCharacter::NailsStaySeconds);
 	}
 	return Nail;
 }
 
+void ACataclysmNailersNail::ShowTheShaft(const FVector& Head, const FVector& Points)
+{
+	const FVector Way = Points.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
+	const FVector Middle = Head + Way * (LongCm / 2.0);
+	if (bOwnNail)
+	{
+		Shaft->SetWorldLocationAndRotation(Middle, Way.ToOrientationQuat());
+		return;
+	}
+	// THE ENGINE'S CYLINDER is a metre across and a metre high round its middle.
+	Shaft->SetWorldLocationAndRotation(Middle, FRotationMatrix::MakeFromZ(Way).ToQuat());
+	Shaft->SetWorldScale3D(FVector(ThickCm, ThickCm, LongCm) / 100.0);
+}
+
+FVector ACataclysmNailersNail::HeadAsItStands() const
+{
+	return To + FVector(0.0, 0.0, HighCm);
+}
+
 void ACataclysmNailersNail::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!Stands())
+	if (TornForSeconds >= 0.0f)
 	{
-		FlownForSeconds = FMath::Min(FlownForSeconds + DeltaSeconds, FliesSeconds);
-		SetActorLocation(FMath::Lerp(From, To, static_cast<double>(FlownForSeconds / FliesSeconds)));
+		TornForSeconds += DeltaSeconds;
+		const double Share = FMath::Clamp(TornForSeconds / TornSeconds, 0.0f, 1.0f);
+		// ITS HEAD FIRST, as the chain on it pulls. Then it is gone, and the chains still drag for a while.
+		ShowTheShaft(FMath::Lerp(HeadAsItStands(), TornTo + FVector(0.0, 0.0, HighCm), Share),
+					 FMath::Lerp(FVector::DownVector, (To - TornTo).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), Share));
+		Shaft->SetVisibility(Share < 1.0);
+		return;
 	}
+	if (Stands())
+	{
+		return;
+	}
+	FlownForSeconds = FMath::Min(FlownForSeconds + DeltaSeconds, FliesSeconds);
+	const double Share = FlownForSeconds / FliesSeconds;
+	SetActorLocation(FMath::Lerp(From, To, Share));
+	// POINT FIRST, and it turns down only at the end of its way.
+	const FVector Flies = (To - From).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
+	ShowTheShaft(FMath::Lerp(From, HeadAsItStands(), Share), FMath::Lerp(Flies, FVector::DownVector, FMath::Pow(Share, 4.0)));
+}
+
+void ACataclysmNailersNail::Lay(UInstancedStaticMeshComponent& Links, const FVector& Begins, const FVector& Ends, float SagsCm) const
+{
+	const double Long = FVector::Dist(Begins, Ends);
+	const int32 Pieces = FMath::Max(1, FMath::RoundToInt32(Long / ChainPieceCm));
+	const auto At = [&](int32 Which)
+	{
+		const double Share = static_cast<double>(Which) / Pieces;
+		return FMath::Lerp(Begins, Ends, Share) - FVector(0.0, 0.0, SagsCm * 4.0 * Share * (1.0 - Share));
+	};
+	TArray<FTransform> Stand;
+	Stand.Reserve(Pieces);
+	for (int32 Which = 0; Which < Pieces; ++Which)
+	{
+		const FVector One = At(Which);
+		const FVector Way = At(Which + 1) - One;
+		Stand.Add(bOwnChain
+			? FTransform(Way.ToOrientationQuat(), One, FVector(Way.Size() / ChainPieceCm, 1.0, 1.0))
+			: FTransform(FRotationMatrix::MakeFromZ(Way).ToQuat(), One + Way / 2.0, FVector(ChainThickCm, ChainThickCm, Way.Size()) / 100.0));
+	}
+	if (Links.GetInstanceCount() == Pieces)
+	{
+		Links.BatchUpdateInstancesTransforms(0, Stand, /*bWorldSpace=*/true, /*bMarkRenderStateDirty=*/true, /*bTeleport=*/true);
+		return;
+	}
+	Links.ClearInstances();
+	Links.AddInstances(Stand, /*bShouldReturnIndices=*/false, /*bWorldSpace=*/true);
 }
 
 bool ACataclysmNailersNail::IsChained() const
 {
-	return Chain->IsVisible();
+	return Chain->GetInstanceCount() > 0;
+}
+
+bool ACataclysmNailersNail::IsPulled() const
+{
+	return ToHisFist->GetInstanceCount() > 0;
 }
 
 void ACataclysmNailersNail::ChainTo(const FVector& OtherFeet)
 {
-	const FVector Head = To + FVector(0.0, 0.0, HighCm);
-	const FVector Other = OtherFeet + FVector(0.0, 0.0, HighCm);
-	const FVector Way = Other - Head;
-	Chain->SetWorldLocationAndRotation((Head + Other) / 2.0, FRotationMatrix::MakeFromZ(Way).Rotator());
-	Chain->SetWorldScale3D(FVector(ChainThickCm, ChainThickCm, Way.Size()) / 100.0);
-	Chain->SetVisibility(true);
+	Lay(*Chain, HeadAsItStands(), OtherFeet + FVector(0.0, 0.0, HighCm), 0.0f);
+}
+
+void ACataclysmNailersNail::PullFrom(const FVector& Fist, float SagsCm)
+{
+	Lay(*ToHisFist, HeadAsItStands(), Fist, SagsCm);
+}
+
+void ACataclysmNailersNail::TearOutTo(const FVector& Where)
+{
+	TornTo = Where;
+	TornForSeconds = 0.0f;
+	ToHisFist->ClearInstances();
+	SetLifeSpan(ACataclysmNailerCharacter::DragSeconds);
 }

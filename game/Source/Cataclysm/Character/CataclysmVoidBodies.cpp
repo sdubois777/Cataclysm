@@ -30,7 +30,8 @@ const FCataclysmVoidClip* FCataclysmVoidBody::ClipToward(FName Attack, float Deg
 
 TArray<const TCHAR*> FCataclysmVoidBody::EveryClip() const
 {
-	TArray<const TCHAR*> Names = {Idle, Walk, Asleep, PhaseChange, Death, TurnLeft, TurnRight, Rise, Spit.Clip};
+	TArray<const TCHAR*> Names = {Idle, Walk, Asleep, PhaseChange, Death, OtherDeath, TurnLeft, TurnRight, Rise, Spit.Clip,
+								  Stun, Stunned, Falls, Lies, GetsUp, Afraid};
 	for (const FCataclysmVoidClip& One : Attacks)
 	{
 		Names.Add(One.Clip);
@@ -198,19 +199,33 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Gorge()
 {
 	static const FCataclysmVoidBody Body = []
 	{
-		// THE WATCHER'S BODY AT ITS COMMON SIZE UNTIL ITS OWN IS MADE: wide, low and on four limbs, as this one will be.
-		FCataclysmVoidBody One = Watcher();
-		One.bStandsIn = true;
-		One.OpenedEnding = nullptr;
-		One.Asleep = One.Rise = One.PhaseChange = One.TurnLeft = One.TurnRight = nullptr;
-		One.Eyes.Reset();
-		One.Spit = FCataclysmVoidClip();
-		One.SpitBones.Reset();
-		One.SpitFrom.Reset();
-		One.Attacks = {{TEXT("Bite"), TEXT("Snap"), 1.5f}};
-		// THE BLOWS FALL WHEN THE AGREED ONES WILL. No clip of the Watcher's falls so soon.
-		One.Swings = {{TEXT("Slap"), nullptr, 0.6f}, {TEXT("Slap"), nullptr, 0.6f}};
-		One.CapsuleRadiusCm = 70.0f;
+		FCataclysmVoidBody One;
+		One.MeshPath = TEXT("/Game/Creatures/Gorge/SK_Gorge.SK_Gorge");
+		One.AnimationFolder = TEXT("/Game/Creatures/Gorge/Clips");
+		One.Idle = TEXT("Idle");
+		One.Walk = TEXT("Walk");
+		One.WalkSpeedCmPerSecond = 280.0f;
+		One.LoopBlendSeconds = 0.2f;
+		One.Afraid = TEXT("Run");
+		One.AfraidSpeedCmPerSecond = 420.0f;
+		One.Death = TEXT("Death_Open");
+		One.OtherDeath = TEXT("Death_Over");
+		One.Struck[0] = TEXT("Hurt_Front");
+		One.Struck[1] = TEXT("Hurt_Back");
+		One.Struck[2] = TEXT("Hurt_Left");
+		One.Struck[3] = TEXT("Hurt_Right");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Down");
+		One.Lies = TEXT("Lying");
+		One.GetsUp = TEXT("Get_Up");
+		// NOT THE BLOW BUT THE MOMENT IT LEAVES THE FLOOR, which is when its warning ends. It flies for 0.35 seconds more, as the
+		// game carries it, and its jaws snap at 1.65.
+		One.Attacks = {{TEXT("Bite"), TEXT("Bite"), 1.3f}};
+		One.Swings = {{TEXT("Slap"), TEXT("Slap_Left"), 0.6f}, {TEXT("Slap"), TEXT("Slap_Right"), 0.6f}};
+		// ITS ARMS REACH A METRE AND A HALF FURTHER and may pass through others.
+		One.CapsuleRadiusCm = 75.0f;
+		One.CapsuleHalfHeightCm = 75.0f;
+		One.FeetBones = {TEXT("hand_fl"), TEXT("hand_fr"), TEXT("hand_bl"), TEXT("hand_br")};
 		return One;
 	}();
 	return Body;
@@ -220,10 +235,31 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Splinterer()
 {
 	static const FCataclysmVoidBody Body = []
 	{
-		// THE ANGLER'S UNTIL ITS OWN IS MADE: tall and thin, as this one will be.
-		FCataclysmVoidBody One = Angler();
-		One.bStandsIn = true;
-		One.Attacks = {{TEXT("Shard"), TEXT("Bolt"), 0.5f}};
+		FCataclysmVoidBody One;
+		One.MeshPath = TEXT("/Game/Creatures/Splinterer/SK_Splinterer.SK_Splinterer");
+		One.AnimationFolder = TEXT("/Game/Creatures/Splinterer/Clips");
+		One.Idle = TEXT("Idle");
+		One.Walk = TEXT("Glide");
+		One.WalkSpeedCmPerSecond = 350.0f;
+		One.LoopBlendSeconds = 0.2f;
+		One.Afraid = TEXT("Flee");
+		One.AfraidSpeedCmPerSecond = 450.0f;
+		One.Death = TEXT("Death_Shut");
+		One.OtherDeath = TEXT("Death_Torn");
+		One.Struck[0] = TEXT("Hurt_Front");
+		One.Struck[1] = TEXT("Hurt_Back");
+		One.Struck[2] = TEXT("Hurt_Left");
+		One.Struck[3] = TEXT("Hurt_Right");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Down");
+		One.Lies = TEXT("Lying");
+		One.GetsUp = TEXT("Get_Up");
+		// THE THIRD IS NO ATTACK: how it comes out of the second tear.
+		One.Attacks = {{TEXT("Shard"), TEXT("Shard"), 1.0f}, {TEXT("Step Through"), TEXT("Step_Through"), 0.0f},
+					   {TEXT("Arrive"), TEXT("Arrive"), 0.0f}};
+		One.CapsuleRadiusCm = 45.0f;
+		One.CapsuleHalfHeightCm = 105.0f;
+		One.EyeBones = {TEXT("eye"), TEXT("tear")};
 		return One;
 	}();
 	return Body;
@@ -255,19 +291,33 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Pallbearer()
 {
 	static const FCataclysmVoidBody Body = []
 	{
-		// THE BARROW GUARD OF THE PLAYER'S OWN DEAD UNTIL HIS OWN IS MADE. It carries no coffin.
 		FCataclysmVoidBody One;
-		One.bStandsIn = true;
-		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_BarrowGuard.SK_BarrowGuard");
-		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
-		One.Idle = TEXT("AS_BarrowGuard_Waits");
-		One.Walk = TEXT("AS_BarrowGuard_Runs");
-		One.Death = TEXT("AS_BarrowGuard_FallsApart");
-		One.Attacks = {{TEXT("Coffin Blow"), TEXT("AS_BarrowGuard_Strikes"), 0.4f}};
-		One.Swings = {{TEXT("Fist"), TEXT("AS_BarrowGuard_Strikes"), 0.55f}};
-		One.MeshScale = 1.15f;
+		One.MeshPath = TEXT("/Game/Creatures/Pallbearer/SK_Pallbearer.SK_Pallbearer");
+		One.AnimationFolder = TEXT("/Game/Creatures/Pallbearer/Clips");
+		One.Idle = TEXT("Wait");
+		One.Walk = TEXT("Walk");
+		One.WalkSpeedCmPerSecond = 280.0f;
+		One.LoopBlendSeconds = 0.15f;
+		One.Afraid = TEXT("Afraid");
+		One.AfraidSpeedCmPerSecond = 280.0f;
+		One.Death = TEXT("Death_Under");
+		One.OtherDeath = TEXT("Death_Side");
+		One.Struck[0] = TEXT("Struck_Front");
+		One.Struck[1] = TEXT("Struck_Back");
+		One.Struck[2] = TEXT("Struck_Left");
+		One.Struck[3] = TEXT("Struck_Right");
+		One.Stun = TEXT("Stun");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Fall");
+		One.Lies = TEXT("Down");
+		One.GetsUp = TEXT("GetUp");
+		// HIS BLOW IS THE LAST PICTURE of its movement. The other two are what comes after it.
+		One.Attacks = {{TEXT("Coffin Blow"), TEXT("Coffin_Blow"), 1.2f}, {TEXT("Coffin Lies"), TEXT("Coffin_Lies"), 0.0f},
+					   {TEXT("Coffin Lift"), TEXT("Coffin_Lift"), 0.0f}};
+		One.Swings = {{TEXT("Fist"), TEXT("Fist"), 0.55f}};
 		One.CapsuleRadiusCm = 50.0f;
-		One.CapsuleHalfHeightCm = 104.0f;
+		One.CapsuleHalfHeightCm = 85.0f;
+		One.FistBones = {TEXT("hand_R")};
 		return One;
 	}();
 	return Body;
@@ -277,19 +327,31 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Nailer()
 {
 	static const FCataclysmVoidBody Body = []
 	{
-		// THE SKELETAL MAGE OF THE PLAYER'S OWN DEAD UNTIL HIS OWN IS MADE: tall and thin, as this one will be.
 		FCataclysmVoidBody One;
-		One.bStandsIn = true;
-		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_SkeletalMage.SK_SkeletalMage");
-		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
-		One.Idle = TEXT("AS_SkeletalMage_Waits");
-		One.Walk = TEXT("AS_SkeletalMage_Walks");
-		One.Death = TEXT("AS_SkeletalMage_FallsApart");
-		// WHEN THE NAIL STANDS: his hand opens at 0.6 seconds and it flies for 0.3.
-		One.Attacks = {{TEXT("Coffin Nails"), TEXT("AS_SkeletalMage_Throws"), 0.9f}};
-		One.MeshScale = 1.08f;
-		One.CapsuleRadiusCm = 38.0f;
-		One.CapsuleHalfHeightCm = 98.0f;
+		One.MeshPath = TEXT("/Game/Creatures/Nailer/SK_Nailer.SK_Nailer");
+		One.AnimationFolder = TEXT("/Game/Creatures/Nailer/Clips");
+		One.Idle = TEXT("Wait");
+		One.Walk = TEXT("Walk");
+		One.WalkSpeedCmPerSecond = 300.0f;
+		One.LoopBlendSeconds = 0.15f;
+		One.Afraid = TEXT("Afraid");
+		One.AfraidSpeedCmPerSecond = 300.0f;
+		One.Death = TEXT("Death_Nailed");
+		One.OtherDeath = TEXT("Death_Flung");
+		One.Struck[0] = TEXT("Struck_Front");
+		One.Struck[1] = TEXT("Struck_Back");
+		One.Struck[2] = TEXT("Struck_Left");
+		One.Struck[3] = TEXT("Struck_Right");
+		One.Stun = TEXT("Stun");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Fall");
+		One.Lies = TEXT("Down");
+		One.GetsUp = TEXT("GetUp");
+		// WHEN THE FIRST NAIL STANDS. All three and the pull at the chains are this one movement of 4.6 seconds.
+		One.Attacks = {{TEXT("Coffin Nails"), TEXT("Nails"), 0.8f}};
+		One.CapsuleRadiusCm = 40.0f;
+		One.CapsuleHalfHeightCm = 105.0f;
+		One.FistBones = {TEXT("hand_R"), TEXT("hand_L")};
 		return One;
 	}();
 	return Body;
