@@ -3675,7 +3675,8 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 											  bool bFromBehind,
 											  bool bCritical,
 											  const UGameplayAbility* BySkill,
-											  int32 ByUse)
+											  int32 ByUse,
+											  const FString& BlowStates)
 {
 	// A WEAPON WAITING ON THE ATTACKER IS BURIED IN WHAT THIS BLOW STRUCK (Hungering Soul's skill enchantment,
 	// DTH-WND-H-4, 2026-12-14). Nothing for an attacker with none waiting, which is every attacker without the row.
@@ -3720,7 +3721,7 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 		if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 		{
 			// WITH WHICH USE OF WHICH SKILL IT WAS, which Martyr's Ember's echo reads (DEM-FST-P-3, 2026-12-19).
-			Buff->NoteBlowLandedInUse(Target, Where, bFromBehind, bCritical, BySkill, ByUse);
+			Buff->NoteBlowLandedInUse(Target, Where, bFromBehind, bCritical, BySkill, ByUse, BlowStates);
 			++Told;
 		}
 		// AND A SUMMON THAT LETS ITS MINIONS OUT BY ITS CASTER'S HITS (Grave Mouth, DTH-STF-S-6, 2026-12-19): one at the

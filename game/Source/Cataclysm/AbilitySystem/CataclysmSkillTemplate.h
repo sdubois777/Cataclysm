@@ -2365,12 +2365,15 @@ public:
 	 *               it struck. Decided by the caller rather than here, because
 	 *               `RearHits=1` lets a row declare it outright and only the
 	 *               skill knows whether its own row says so
+	 * @param BlowStates  the ailment the blow's row states, for a blow whose skill may be gone (a buried weapon's leap, a
+	 *               slow shot): a buff laying the same one with every blow is in that one's sum and lays none apart
 	 * @return how many running self buffs were told, whether or not each one
 	 *         does anything with it
 	 */
 	static int32 NoteBlowLanded(AActor* Attacker, AActor* Target,
 								const FVector& Where, bool bFromBehind = false, bool bCritical = false,
-								const UGameplayAbility* BySkill = nullptr, int32 ByUse = 0);
+								const UGameplayAbility* BySkill = nullptr, int32 ByUse = 0,
+								const FString& BlowStates = FString());
 
 	/**
 	 * The targets of the blow `HitTargets` is dealing now, for the length of that call, else null: what one blow of a

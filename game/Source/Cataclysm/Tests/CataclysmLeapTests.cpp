@@ -840,13 +840,69 @@ CATACLYSM_LEAP_TEST(FCataclysmChargeAtOneTest, "Cataclysm.Leap.AChargeAtAnEnemyS
 		if (Case == ECase::IsCarriedAway)
 		{
 			TestFalse(*(What + TEXT("ONE CARRIED AWAY IS NOT STRUCK")), bStruck);
-			TestTrue(*(What + TEXT("and the line strikes who stands on it")), LostBy(WalksIn) > 0.0f);
+			TestEqual(*(What + TEXT("AND NOBODY IT RAN PAST IN ITS PLACE")), LostBy(WalksIn), 0.0f);
 			continue;
 		}
 		TestTrue(*(What + TEXT("IT IS STRUCK THOUGH IT WALKED ON")), bStruck || UCataclysmSkillEffects::IsDead(Chosen));
 		TestEqual(*(What + TEXT("AND NOBODY IN ITS PLACE")), LostBy(WalksIn), 0.0f);
 		TestTrue(*(What + TEXT("A KILL GIVES THE USE BACK, and nothing else does")),
 				 Leaper.HasUsed(ECataclysmAbilitySlot::Movement) == (Case == ECase::WalksOn));
+	}
+	return true;
+}
+
+/**
+ * THE ENEMY A CHARGE WAS SENT AT DIES, IS CARRIED AWAY OR IS GONE WHILE IT RUNS: the blow strikes the enemy nearest to where the player
+ * lands, within the skill's 1.5 m there, and with none there nobody. Never the one 4 m along, which it ran past. Both cells: one that stops
+ * at its enemy (Emberhaul, Pale Stride) and one that runs on with it (Nail Down), which ends 8 m along too.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmChargeItsEnemyIsGoneTest, "Cataclysm.Leap.AChargeWhoseEnemyIsGoneStrikesTheOneNearestWhereItLands")
+{
+	enum class ECase : uint8 { Dies, IsCarriedAway, IsGone };
+	for (const TCHAR* Cell : {TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; Requires=Target"),
+							  TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Requires=Target; ForcedMovement=Drag")})
+	{
+		for (const ECase Case : {ECase::Dies, ECase::IsCarriedAway, ECase::IsGone})
+		{
+			for (const bool bOneBeside : {true, false})
+			{
+				CATACLYSM_LEAP_WORLD();
+				const FString What = FString::Printf(TEXT("%s, case %d, %s: "), Cell, static_cast<int32>(Case),
+													 bOneBeside ? TEXT("another beside it") : TEXT("nobody beside it"));
+				ACataclysmEnemyCharacter* Chosen = EnemyAt(World, Landing);
+				ACataclysmEnemyCharacter* RunPast = EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f));
+				ACataclysmEnemyCharacter* Beside = EnemyAt(World, FVector(0.0f, 14.0f * M, 0.0f));
+				UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, Cell);
+				if (!TestTrue(*(What + TEXT("set-up: three enemies and a charge")), Chosen && RunPast && Beside && Skill)
+					|| !TestTrue(*(What + TEXT("set-up: it is used and under way")), Leaper.Leap(Skill) && Skill->bInTheAir))
+				{
+					return false;
+				}
+				const FVector Lands = Leaper.Player->GetActorLocation();
+				TestTrue(*(What + TEXT("set-up: it ran past the one 4 m along")), Lands.X > 6.0f * M);
+				if (bOneBeside)
+				{
+					Beside->SetActorLocation(Lands + FVector(0.0f, 1.3f * M, 0.0f));
+				}
+				if (Case == ECase::Dies)
+				{
+					Chosen->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+					TestTrue(*(What + TEXT("set-up: it died")), UCataclysmSkillEffects::IsDead(Chosen));
+				}
+				else if (Case == ECase::IsCarriedAway)
+				{
+					Chosen->SetActorLocation(Landing + FVector(0.0f, -10.0f * M, 0.0f));
+				}
+				else
+				{
+					Chosen->Destroy();
+				}
+				CataclysmTestWorld::RunClock(World, 0.6f);
+				TestFalse(*(What + TEXT("it has arrived")), Skill->IsActive());
+				TestEqual(*(What + TEXT("THE ONE IT RAN PAST IS NOT STRUCK")), LostBy(RunPast), 0.0f);
+				TestTrue(*(What + TEXT("THE ONE BESIDE THE LANDING IS, when there is one")), (LostBy(Beside) > 0.0f) == bOneBeside);
+			}
+		}
 	}
 	return true;
 }

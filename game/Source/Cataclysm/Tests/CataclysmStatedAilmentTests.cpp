@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -329,6 +330,52 @@ CATACLYSM_STATED_AILMENT_TEST(FCataclysmStatedEveryBlowTest,
 	TestFalse(TEXT("and one of 61 does not"), Bleeds(Plain, 61.0f));
 	TestTrue(TEXT("a punch of 30 as well: a roll of 89 lays it"), Bleeds(Bleeding, 89.0f));
 	TestFalse(TEXT("and one of 91 does not"), Bleeds(Bleeding, 91.0f));
+	return true;
+}
+
+/**
+ * AND WITH A BLOW WHOSE SKILL IS GONE: a buried weapon that states a Bleed tears free of its dead host and strikes the next.
+ * 100, the buff's 50 and 45 from gear are one Bleed of 1.95 times. Laid apart, the stronger of two stayed: 1.45.
+ */
+CATACLYSM_STATED_AILMENT_TEST(FCataclysmStatedBuriedWeaponTest,
+	"Cataclysm.StatedAilment.ABuriedWeaponsBleedTakesTheBuffsChanceIntoItsSum")
+{
+	using namespace CataclysmStatedAilmentTest;
+	const auto LeapBleeds = [this](bool bBuff, float Own) -> float
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+		const CataclysmTestWorld::FScopedAilmentRoll OwnChanceLands(0.0f);
+		const FStatedRoll Lands(0.0f);
+		const FStatedBody User(World, FVector::ZeroVector);
+		const FStatedBody Host(World, FVector(5.0f * StatedMetre, 0.0f, 0.0f));
+		const FStatedBody Next(World, FVector(5.0f * StatedMetre, 3.0f * StatedMetre, 0.0f));
+		User.HasChance(TEXT("Bleed"), Own);
+		if (bBuff)
+		{
+			const UCataclysmSelfBuffSkill* Fury = User.Learns<UCataclysmSelfBuffSkill>(ECataclysmAbilitySlot::Ultimate,
+				TEXT("Duration=6; EveryBlow=1; Ailment=Bleed; AilmentChance=50"),
+				TEXT("Item.Weapon.Fist, Element.War, Type.Buff, Slot.Ultimate"));
+			TestTrue(TEXT("set-up: the buff runs"), User.Uses(Fury) && Fury->IsActive());
+		}
+		UCataclysmBuriedWeapon* Buried = UCataclysmBuriedWeapon::BuryIn(Host.Actor, User.Actor, 4.0f * StatedMetre,
+			/*DamagePercent=*/100.0f, UCataclysmSkillShapes::TagsFromCell(StatedWarTags), /*bBurns=*/false);
+		if (!TestNotNull(TEXT("set-up: the weapon is in its host"), Buried))
+		{
+			return 0.0f;
+		}
+		Buried->StatedAilment = TEXT("Bleed");
+		Host.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		TestTrue(TEXT("set-up: the host died"), UCataclysmSkillEffects::MarkDead(Host.Actor));
+		return StatedASecond(Next.Actor, TEXT("Bleed"));
+	};
+	const float One = LeapBleeds(false, 0.0f);
+	if (!TestTrue(TEXT("control: the leap lays its bleed"), One > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with the buff and 45% from gear, 1.95 times"), LeapBleeds(true, 45.0f), 1.95f * One, 0.001f * One);
 	return true;
 }
 

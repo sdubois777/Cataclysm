@@ -11602,8 +11602,10 @@ float UCataclysmSelfBuffSkill::StoreCeiling() const
 }
 
 void UCataclysmSelfBuffSkill::NoteBlowLandedInUse(AActor* Target, const FVector& Where, bool bFromBehind,
-												  bool bCritical, const UGameplayAbility* BySkill, int32 ByUse)
+												  bool bCritical, const UGameplayAbility* BySkill, int32 ByUse,
+												  const FString& BlowStates)
 {
+	TGuardValue<FString> StatesNow(AilmentOfTheBlowNow, BlowStates);
 	TGuardValue<const UGameplayAbility*> BySkillNow(SpendingSkillNow, BySkill);
 	TGuardValue<int32> ByUseNow(SpendingUseNow, ByUse);
 	NoteBlowLanded(Target, Where, bFromBehind, bCritical);
@@ -11959,8 +11961,9 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 			// blow lays one and not two (`EveryBlowChanceOf`).
 			const UCataclysmSkillTemplate* const Striking = Cast<const UCataclysmSkillTemplate>(SpendingSkillNow);
 			const FCataclysmAilmentKind* const Lays = AilmentOfEveryBlow();
-			const bool bLaidByTheBlow = Lays && Striking && !Striking->Params.Ailment.IsEmpty()
-				&& UCataclysmAilments::KindNamedInASkillRow(Striking->Params.Ailment) == Lays;
+			const FString& BlowsOwn = Striking ? Striking->Params.Ailment : AilmentOfTheBlowNow;
+			const bool bLaidByTheBlow =
+				Lays && !BlowsOwn.IsEmpty() && UCataclysmAilments::KindNamedInASkillRow(BlowsOwn) == Lays;
 			if (!bLaidByTheBlow
 				&& ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical, Striking ? Striking : this)
 				&& DrawsItsOwnEffects())
@@ -16485,6 +16488,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 	AActor* const SentAt = Params.MovementMode != ECataclysmMovementMode::Charge || RunsOnWith ? nullptr
 		: bLandsALeap ? ChargesAt.Get()
 					  : RequiredEnemyFrom(Start);
+	// WHETHER ITS ROW SENT IT AT ONE ENEMY, asked of the press for one that ran, although that enemy is gone by now.
+	const bool bWasSentAtOne = Params.MovementMode == ECataclysmMovementMode::Charge
+		&& (RequiresCondition(TEXT("Target")) || RequiresCondition(TEXT("Burning")))
+		&& (bLandsALeap ? !ChargesAt.IsExplicitlyNull() : RunsOnWith || SentAt);
 
 	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
 	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
@@ -16535,6 +16542,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 			{
 				Targets.Remove(First);
 				Targets.Insert(First, 0);
+			}
+			// THE ENEMY IT WAS SENT AT DIED OR IS GONE: whoever is nearest to where the user stands now, within the blow's
+			// reach there, or nobody, and never one it ran past. The coordinating session, 2026-12-30.
+			else if (bWasSentAtOne && Params.MaxTargets > 0)
+			{
+				Targets = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, bLandsALeap ? Self->GetActorLocation() : End,
+																   ScaledRadiusCm(), Params.MaxTargets);
 			}
 			if (Params.MaxTargets > 0 && Targets.Num() > Params.MaxTargets)
 			{

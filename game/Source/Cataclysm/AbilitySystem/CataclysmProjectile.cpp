@@ -1739,7 +1739,8 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// ONCE PER CONTACT, as the Fervour above: a piercing shot through five
 			// enemies spends Martyr's Ember's store five times.
 			UCataclysmSkillTemplate::NoteBlowLanded(
-				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber);
+				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber,
+				StatedAilment);
 
 			// AND WHAT THE FIRING ROW'S BLOW CARRIES BEYOND ITS DAMAGE: the shove, the stun, the forced movement, a
 			// knockdown the firer's rows carry, and the named effects. Ruled by the coordinating session 2026-11-17,

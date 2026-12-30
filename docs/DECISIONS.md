@@ -30,15 +30,16 @@ other ailments are rolled as before.
 **WHAT IT DOES NOT REACH.** A minion's and a thrall's own ailments, which have chances of their own. An effect whose size the row states
 (`Effect=`: a slow of 30%, a Weaken of 20%), which has no strength of 1 to add to.
 
-**WHAT GROWS WITH IT.** An enchantment that gives +200% bleed chance to one skill now gives 300% on a skill that states the bleed, where it gave
-200%. No figure was changed for it.
+**WHAT GROWS WITH IT.** Ashwalk's enchantment adds 100% burn chance to a skill that burns already, so Ashwalk's burn is now 200%. Hemlock, which
+poisons with every blow, adds its 100% to a skill that states poison itself. No figure was changed for either.
 
 ### A move that goes to an enemy goes to the one nearest the cursor
 
 **The project owner, 2026-12-27:** "I need emberhaul to go to the enemy nearest to my cursor... not just wherever it feels like."
 
 Emberhaul took the enemy nearest the CHARACTER. It takes the one nearest the cursor, of those within its 12 meters that can be seen, however far
-from the cursor that one is. It runs past the enemies between and strikes only the one it was sent to. **Flashpoint, Pale Stride and Nail Down do
+from the cursor that one is. It runs past the enemies between and strikes only the one it was sent to. When that enemy dies or is carried off
+during the run, the blow strikes the enemy nearest to where you land, within its reach, or nobody. **Flashpoint, Pale Stride and Nail Down do
 the same**, under the owner's rule that things which work alike must not have exceptions a player has to find out; Flashpoint among the burning
 ones. Nail Down's vault enchantment too. This replaces that part of the entry of 2026-12-22 on moves for which the game picks the enemy.
 

@@ -653,6 +653,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 							 || UCataclysmAilments::BlowCanCarryABleed(NextHost, Resolved.DealtToHealth)))
 				{
 					FCataclysmStatedAilment Stated;
+					Stated.ChancePercent += UCataclysmSkillTemplate::EveryBlowChanceOf(Credited, *Kind);
 					Stated.SkillTags = &Carried.SkillTags;
 					Stated.bCritical = Resolved.bWasCritical;
 					Stated.SkillTagsWithNoSkill = &Carried.SkillTags;
@@ -680,7 +681,8 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 					UCataclysmTargeting::AbilitySystemOf(Credited), Carried.SkillTags,
 					/*EnemiesHit=*/1);
 				UCataclysmSkillTemplate::NoteBlowLanded(
-					Credited, NextHost, NextWhere, bFromBehind, Resolved.bWasCritical);
+					Credited, NextHost, NextWhere, bFromBehind, Resolved.bWasCritical, /*BySkill=*/nullptr, /*ByUse=*/0,
+					Carried.StatedAilment);
 			}
 
 			// THE WEAPON IS NOW THE NEXT HOST'S, credited to whoever this blow was, which is what makes it go on. Copied
