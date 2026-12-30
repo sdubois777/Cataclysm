@@ -35,14 +35,15 @@ def test_the_damage_scale_is_a_twentieth_at_tier_one_and_each_tiers_own_figure_a
     """Issue #2749, ruled 2026-11-19: tier 1 is 0.05, refitted to a character that starts at level 1. Tier 2 is its
     own figure since 2026-12-19 (`docs/DECISIONS.md`), fitted to the character that just beat tier 1's arena boss: 0.0208
     on every ring, then later that day 0.0157 on an Outpost, rising by ring; it was the line's 0.314. Tiers 3 to 8 are
-    scaled from tier 2 since 2026-12-21; they were on the line rising evenly from 0.20 at tier 1 to one at tier 8. Typed
-    rather than read from the constants, so a moved constant fails here."""
+    scaled from tier 2 since 2026-12-21 and re-fitted from the owner's play since 2026-12-30; they were on the line
+    rising evenly from 0.20 at tier 1 to one at tier 8. Typed rather than read from the constants, so a moved constant fails here."""
     assert es.damage_scale(1) == pytest.approx(0.05)
     # 11.7 TIMES 0.0157 SINCE 2026-12-20, the owner's "Flat 11.7x now".
     assert es.damage_scale(2) == pytest.approx(0.1842)
-    # SCALED FROM TIER 2 SINCE 2026-12-21, the owner's "scale it through the rest of the tiers".
+    # SCALED FROM TIER 2 SINCE 2026-12-21, the owner's "scale it through the rest of the tiers", and since 2026-12-30
+    # twice that at tier 3 and 2.8 times it from tier 4: the owner's "i'm just breezing through 3 and 4".
     assert [es.damage_scale(t) for t in range(3, 9)] == pytest.approx(
-        [0.1121, 0.0949, 0.0847, 0.0753, 0.0837, 0.0937])
+        [0.2242, 0.2657, 0.2372, 0.2108, 0.2344, 0.2624])
     # Held at the ends, as the game's DamageScale clamps.
     assert es.damage_scale(0) == es.damage_scale(1)
     assert es.damage_scale(9) == es.damage_scale(8)
@@ -67,11 +68,12 @@ def test_at_tier_one_the_damage_scale_rises_by_the_ring_the_dungeon_was_rolled_o
 def test_every_tier_rises_by_ring_on_tier_ones_ratios():
     """Ruled 2026-11-19: tiers 2 to 8 do not rise by ring in this slice. Reversed for tier 2 on 2026-12-19, after the
     owner's "same with normal mobs", and for tiers 3 to 8 on 2026-12-21, when they were scaled from tier 2: every tier
-    from 2 rises by ring on tier 1's ratios, each figure rounded to four decimal places."""
+    from 2 rises by ring on tier 1's ratios. Each figure of 2026-12-30 is rounded to four decimal places by itself, so a
+    ratio holds to within 0.00015."""
     for tier in range(3, 9):
         outpost = es.damage_scale(tier)
         for ring, ratio in (("Bulwark", 2.0), ("Sanctuary", 2.4), ("Pillar", 1.4)):
-            assert es.damage_scale(tier, ring) == pytest.approx(round(outpost * ratio, 4), abs=1e-9), (tier, ring)
+            assert es.damage_scale(tier, ring) == pytest.approx(outpost * ratio, abs=1.5e-4), (tier, ring)
 
 
 def test_an_unknown_ring_is_refused_rather_than_read_as_an_outpost():

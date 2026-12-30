@@ -838,8 +838,8 @@ public:
 	static float LifeLeechPercent(const TArray<FName>& Rows);
 
 	/**
-	 * Whether the modifiers make the creature strike back at whatever hits it, for its own attack damage: Thorns of
-	 * Glass. Issue #2749 (B2). Its sentence was "Strikes back at whatever hits it, once per hit, for its own attack
+	 * Whether the modifiers make the creature strike back at whatever hits it, for a fifth of its own attack damage: Thorns
+	 * of Glass. Issue #2749 (B2). A fifth since 2026-12-30. Its sentence was "Strikes back at whatever hits it, once per hit, for its own attack
 	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
 	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
 	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
@@ -853,7 +853,7 @@ public:
 	 * creature 50 retaliation, so a level 1 character's own big hit came back at half its size; the owner died to one.
 	 * Before that, until 2026-09-05, it reflected all of it on a creature of one health.
 	 *
-	 * A YES OR NO AND NOT A FIGURE: the strike back's size is the creature's own attack damage, which
+	 * A YES OR NO AND NOT A FIGURE: the strike back's size is a fifth of the creature's own attack damage, which
 	 * `UCataclysmRetaliation::StrikeBack` reads. It changes no health and no stat, so `ApplyModifierAttributes` writes
 	 * nothing for it.
 	 */

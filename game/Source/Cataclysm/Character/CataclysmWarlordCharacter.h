@@ -41,6 +41,18 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 	virtual float PhaseChangeLengthSeconds() const override { return ReforgeLeapSeconds + ReforgeStoneSeconds; }
 	virtual bool TakesHordeAsMoreOfItsOwn() const override { return true; }
+
+	/**
+	 * ITS SHARE OF THE ARENA'S HEALTH MULTIPLE IS 0.6 FROM TIER 3, ruled by the coordinating session on 2026-12-30: in the
+	 * owner's logs of tier 4 its fight took 90 seconds where the other three bosses took 14, 19 and 26, because its own
+	 * mechanics keep it from being struck. With the whole multiple it would last about 8 minutes, with this about 4 minutes
+	 * 40 seconds. Tiers 1 and 2 are not touched: nobody has been measured against it there. `docs/DECISIONS.md`, 2026-12-30.
+	 */
+	static constexpr float ShareOfTheArenasHealthFromThirdTier = 0.6f;
+	virtual float ShareOfTheArenasHealth(int32 DifficultyTier) const override
+	{
+		return DifficultyTier >= 3 ? ShareOfTheArenasHealthFromThirdTier : 1.0f;
+	}
 	/** The owner's play of 2026-12-12: "the timing is off". Every clip and every blow is logged (fix/warlord-play-1). */
 	virtual bool LogsItsClipsAndBlows() const override { return true; }
 	/** The owner, 2026-12-12: "a good sword swing against nearby enemies". His sword chain, at what is in its reach. */

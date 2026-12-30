@@ -376,7 +376,7 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillLosesTheRunTest,
 			return false;
 		}
 		const FString DungeonsName = Run->NameOfDungeon(Dungeon);
-		Mark(Scene, 3000.0f); // Past tier 2's threshold of 2400.
+		Mark(Scene, 6000.0f); // Past tier 2's threshold of 5000.
 		ACataclysmConsumptionDoubleCharacter* Double = nullptr;
 		if (!TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(Dungeon))
 			|| !TestNotNull(TEXT("set-up: the double came on floor 3"), Double = TheDoubleOnFloor(Scene, 3)))
@@ -972,17 +972,17 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmPastTheThresholdUnmarkedTest,
 		FCataclysmThresholdCrossing Crossing;
 		Crossing.Now = Now;
 		Crossing.After = After;
-		Crossing.Threshold = 1950.0f;
+		Crossing.Threshold = 4000.0f;
 		Crossing.bUnmarked = bUnmarked;
 		return Crossing.Crosses();
 	};
-	TestTrue(TEXT("CONTROL: from below to past it asks, marked or not"), Asks(1000.0f, 2000.0f, true)
-		&& Asks(1000.0f, 2000.0f, false));
-	TestFalse(TEXT("CONTROL: staying below it asks nothing"), Asks(1000.0f, 1900.0f, true));
-	TestTrue(TEXT("past it with no mark, more residue asks"), Asks(2000.0f, 2100.0f, true));
-	TestFalse(TEXT("past it with the mark, more residue asks nothing"), Asks(2000.0f, 2100.0f, false));
-	TestFalse(TEXT("the same residue asks nothing"), Asks(2000.0f, 2000.0f, true));
-	TestFalse(TEXT("less of it asks nothing"), Asks(2100.0f, 2000.0f, true));
+	TestTrue(TEXT("CONTROL: from below to past it asks, marked or not"), Asks(3000.0f, 4000.0f, true)
+		&& Asks(3000.0f, 4000.0f, false));
+	TestFalse(TEXT("CONTROL: staying below it asks nothing"), Asks(3000.0f, 3900.0f, true));
+	TestTrue(TEXT("past it with no mark, more residue asks"), Asks(4000.0f, 4100.0f, true));
+	TestFalse(TEXT("past it with the mark, more residue asks nothing"), Asks(4000.0f, 4100.0f, false));
+	TestFalse(TEXT("the same residue asks nothing"), Asks(4000.0f, 4000.0f, true));
+	TestFalse(TEXT("less of it asks nothing"), Asks(4100.0f, 4000.0f, true));
 
 	FDoubleRunScene Scene;
 	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable() && Scene.Character->GetInventory()))
@@ -1008,8 +1008,8 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmPastTheThresholdUnmarkedTest,
 		return Result == ECataclysmWearResult::Worn || Result == ECataclysmWearResult::Swapped;
 	};
 	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
-	if (!TestTrue(TEXT("set-up: a helm of 3000 is worn with a yes"),
-				  WentOn(Scene.Character->WearPastTheThreshold(Carry(TEXT("Head_Helm"), 3000.0f), nullptr, Went)))
+	if (!TestTrue(TEXT("set-up: a helm of 6000 is worn with a yes"),
+				  WentOn(Scene.Character->WearPastTheThreshold(Carry(TEXT("Head_Helm"), 6000.0f), nullptr, Went)))
 		|| !TestTrue(TEXT("set-up: which marked the character"), Scene.State->IsMarkedByConsumption()))
 	{
 		return false;
@@ -1031,7 +1031,7 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmPastTheThresholdUnmarkedTest,
 	Scene.State->ClearConsumptionMark();
 	const float Before = Worn->WornResidue();
 	const ECataclysmWearResult NoResidue = Wear(Carry(TEXT("Boots_Sabatons"), 0.0f));
-	const ECataclysmWearResult Less = Wear(Carry(TEXT("Head_Helm"), 2900.0f));
+	const ECataclysmWearResult Less = Wear(Carry(TEXT("Head_Helm"), 5900.0f));
 	AddInfo(FString::Printf(TEXT("PAST UNMARKED: asked %d, a yes put it on %s, while marked %d; boots of no residue %d, a "
 								 "lighter helm %d; residue %.0f then %.0f; marked %s"),
 							static_cast<int32>(Asked), bYes ? TEXT("yes") : TEXT("NO"), static_cast<int32>(WhileMarked),

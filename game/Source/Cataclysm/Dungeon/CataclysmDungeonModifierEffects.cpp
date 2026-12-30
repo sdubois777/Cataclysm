@@ -3636,8 +3636,11 @@ namespace
 	// TIERS 3 TO 8 RE-FITTED 2026-12-21 BY THE SAME RULE, when they were scaled from tier 2 (`UCataclysmEnemyScore::
 	// DamageScaleFromThirdTier` and `HealthScaleByTier`): health 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 and damage 2.20,
 	// 3.43, 5.11, 6.93, 9.80, 13.43 until then. Tier 3's damage is 0.5750 before rounding.
-	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.36f, 0.37f, 0.38f, 0.46f, 0.49f, 0.47f};
-	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 0.58f, 0.60f, 0.66f, 0.68f, 0.93f, 1.26f};
+	// TIERS 3 TO 8'S HEALTH RE-FITTED 2026-12-30 BY THE SAME RULE, when the owner's play re-fitted those tiers: 0.36, 0.37,
+	// 0.38, 0.46, 0.49 and 0.47 until then. Their damage hardly moved (tier 8's 1.26 to 1.27), because the Boss rung keeps
+	// its blows (`UCataclysmEnemyScore::BossDamageCutByTier`).
+	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.47f, 0.50f, 0.56f, 0.56f, 0.60f, 0.62f};
+	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 0.58f, 0.60f, 0.66f, 0.68f, 0.93f, 1.27f};
 }
 
 float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 DifficultyTier)

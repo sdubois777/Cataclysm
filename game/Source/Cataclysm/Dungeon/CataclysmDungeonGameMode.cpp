@@ -7961,12 +7961,12 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	Boss->ContributedModifiers = Strength.ExtraModifiers;
 	if (!bRestored)
 	{
-		// THE ARENA'S MULTIPLE OF ITS HEALTH, ALWAYS: 1.75 at tier 1 (2026-12-18) and five from tier 2 (2026-12-05), and
-		// the contributions' share on top. AND OF ITS DAMAGE, 0.053 at tier 1 (2026-12-18) and nothing from tier 2, with
-		// the contributions' damage on top. Every other figure is written only when it moves, so a boss given nothing at
-		// tier 2 is otherwise built as it was before slice S4.
+		// THE ARENA'S MULTIPLE OF ITS HEALTH AND OF ITS DAMAGE AT THIS TIER, ALWAYS, and the contributions' share on top. A
+		// boss whose own fight already lasts longer takes a share of the health multiple (the Warlord, from tier 3). Every
+		// other figure is written only when it moves.
 		const int32 Tier = DifficultyTierIn(this);
-		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier(Tier) * Strength.HealthMultiplier);
+		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier(Tier)
+						* Boss->ShareOfTheArenasHealth(Tier) * Strength.HealthMultiplier);
 		const float DamageMultiplier = CataclysmArenaBossDamageMultiplier(Tier) * Strength.DamageMultiplier;
 		if (DamageMultiplier != 1.0f)
 		{
@@ -8001,7 +8001,8 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 								   "the character is level %d"),
 		   *Boss->GetName(),
 		   Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f,
-		   CataclysmArenaBossHealthMultiplier(TierNow), TierNow, UCataclysmSkillEffects::WeaponDamageOf(Its),
+		   CataclysmArenaBossHealthMultiplier(TierNow) * Boss->ShareOfTheArenasHealth(TierNow), TierNow,
+		   UCataclysmSkillEffects::WeaponDamageOf(Its),
 		   CataclysmArenaBossDamageMultiplier(TierNow), Facing ? Facing->GetCharacterLevel() : 0);
 }
 

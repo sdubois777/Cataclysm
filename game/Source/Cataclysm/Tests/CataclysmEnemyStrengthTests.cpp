@@ -265,16 +265,17 @@ bool FCataclysmEnemyStrengthDamageScale::RunTest(const FString& Parameters)
 
 	// ISSUE #2749, ruled 2026-11-19: tier 1 is a twentieth, refitted to a character that starts at level 1. Tiers 3 to
 	// 8 stood on the line rising evenly from a fifth at tier 1 to one at tier 8 until 2026-12-21, when each took its own
-	// figure, scaled from tier 2 (`UCataclysmEnemyScore::DamageScaleFromThirdTier`). Tier 2 is
+	// figure, scaled from tier 2 (`UCataclysmEnemyScore::DamageScaleFromThirdTier`), and since 2026-12-30 twice that at
+	// tier 3 and 2.8 times it from tier 4, from the owner's play ("i'm just breezing through 3 and 4"). Tier 2 is
 	// its own figure since the coordinating session's tier 2 curve of 2026-12-19 (it was 0.20 + 0.80 / 7): 0.0208, and
 	// 0.0157 on an Outpost since tier 2 began to rise by ring later that day, and 0.1842, 11.7 times that, since the
 	// owner's "Flat 11.7x now" of 2026-12-20.
 	TestEqual(TEXT("a twentieth at tier 1"), UCataclysmEnemyScore::DamageScale(1), 0.05, 1e-9);
 	TestEqual(TEXT("tier 2's own figure on an Outpost, 0.1842"), UCataclysmEnemyScore::DamageScale(2), 0.1842, 1e-9);
-	TestEqual(TEXT("tier 3's own figure on an Outpost, 0.1121"), UCataclysmEnemyScore::DamageScale(3), 0.1121, 1e-9);
-	TestEqual(TEXT("tier 4's, 0.0949"), UCataclysmEnemyScore::DamageScale(4), 0.0949, 1e-9);
-	TestEqual(TEXT("tier 8's, 0.0937"), UCataclysmEnemyScore::DamageScale(8), 0.0937, 1e-9);
-	TestEqual(TEXT("held at tier 8 above the tiers there are"), UCataclysmEnemyScore::DamageScale(9), 0.0937, 1e-9);
+	TestEqual(TEXT("tier 3's own figure on an Outpost, 0.2242"), UCataclysmEnemyScore::DamageScale(3), 0.2242, 1e-9);
+	TestEqual(TEXT("tier 4's, 0.2657"), UCataclysmEnemyScore::DamageScale(4), 0.2657, 1e-9);
+	TestEqual(TEXT("tier 8's, 0.2624"), UCataclysmEnemyScore::DamageScale(8), 0.2624, 1e-9);
+	TestEqual(TEXT("held at tier 8 above the tiers there are"), UCataclysmEnemyScore::DamageScale(9), 0.2624, 1e-9);
 	TestEqual(TEXT("held at tier 1 below the tiers there are"), UCataclysmEnemyScore::DamageScale(0), 0.05, 1e-9);
 
 	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
@@ -302,6 +303,72 @@ bool FCataclysmEnemyStrengthDamageScale::RunTest(const FString& Parameters)
 			  Strength * Common->HealthPerScore * Brute->HealthShare, 0.01);
 	TestEqual(TEXT("and its armour too"), static_cast<double>(Built.Armour),
 			  Strength * Common->ArmorPerScore * Brute->ArmorShare, 0.01);
+	return true;
+}
+
+/**
+ * A FLOOR'S OWN BOSS GETS THE HEALTH OF 2026-12-30 AND STRIKES AS IT DID BEFORE. Tier 3's damage scale was doubled that
+ * day and tier 4's made 2.8 times what it was, from the owner's play; the Boss rung's cut takes both back, because one
+ * critical blow of a floor's Boss already took 35% of the owner's pool. CONTROLS: a Legendary is not cut, nothing is cut
+ * at tier 2, and in a Cataclysm boss dungeon the Boss rung is not cut, because its arenas size those blows themselves.
+ * Prints "BOSS CUT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyStrengthBossCut,
+	"Cataclysm.EnemyStrength.AFloorsBossKeepsItsBlowsWhereItsTiersEnemiesHitHarderAndALastBossesDungeonIsNotCut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEnemyStrengthBossCut::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEnemyStrengthTest;
+
+	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+	const UDataTable* Archetypes = UCataclysmEnemyStrength::LoadEnemyArchetypeTable();
+	const FCataclysmEnemyRarityRow* Common = CommonRow(Rarities);
+	const FCataclysmEnemyArchetypeRow* Brute = Archetypes
+		? Archetypes->FindRow<FCataclysmEnemyArchetypeRow>(TEXT("Brute"), TEXT("CataclysmEnemyStrengthTest"), false)
+		: nullptr;
+	if (!TestNotNull(TEXT("Common's row"), Common) || !TestNotNull(TEXT("the Brute's row"), Brute))
+	{
+		return false;
+	}
+
+	constexpr int32 Legendary = 2;
+	constexpr int32 BossRung = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	struct FCase
+	{
+		int32 Tier;
+		ECataclysmDungeonType Type;
+		int32 Rung;
+		double Scale; // The damage left of the score's, typed: the tier's scale of 2026-12-21 where a cut is expected.
+	};
+	const FCase Cases[] = {
+		{2, ECataclysmDungeonType::Basic, BossRung, 0.1842},
+		{3, ECataclysmDungeonType::Basic, BossRung, 0.1121},
+		{4, ECataclysmDungeonType::Basic, BossRung, 0.0957},
+		{3, ECataclysmDungeonType::Basic, Legendary, 0.2242},
+		{3, ECataclysmDungeonType::Cataclysm, BossRung, 0.2242},
+		{4, ECataclysmDungeonType::Cataclysm, BossRung, 0.2657},
+	};
+	FString Seen;
+	for (const FCase& Case : Cases)
+	{
+		const FCataclysmScoredFloor Where = Floor(Case.Tier, Case.Type, 12, 6);
+		const FString Name = FString::Printf(TEXT("tier %d, %s, rung %d"), Case.Tier,
+			Case.Type == ECataclysmDungeonType::Cataclysm ? TEXT("a Cataclysm boss dungeon") : TEXT("a Basic dungeon"),
+			Case.Rung);
+		FCataclysmStartingFigures Built;
+		if (!TestTrue(TEXT("a Brute is built: ") + Name, UCataclysmEnemyStrength::StartingFiguresFor(
+				Rarities, Archetypes, TEXT("Brute"), Where, Case.Rung, Built)))
+		{
+			return false;
+		}
+		const double Unscaled = UCataclysmEnemyScore::StrengthScoreFor(Where, Case.Rung) * Common->DamagePerScore
+			* Brute->DamageShare * UCataclysmEnemyScore::DamageFactor(Case.Tier);
+		Seen += FString::Printf(TEXT("; %s %.4f"), *Name, Built.AttackDamage / Unscaled);
+		TestEqual(TEXT("**the share of its score's damage it strikes for: ") + Name + TEXT("**"),
+				  Built.AttackDamage / Unscaled, Case.Scale, 0.0005);
+	}
+	AddInfo(FString::Printf(TEXT("BOSS CUT: %s"), *Seen.Mid(2)));
 	return true;
 }
 
@@ -426,22 +493,23 @@ bool FCataclysmEnemyStrengthDamageByRing::RunTest(const FString& Parameters)
 			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Sanctuary), 0.442, 1e-9);
 	TestEqual(TEXT("the Pillar's at tier 2 is 0.258"),
 			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Pillar), 0.258, 1e-9);
-	// TIERS 3 TO 8 RISE BY RING SINCE 2026-12-21, on tier 1's ratios to each tier's own Outpost figure, to four places:
+	// TIERS 3 TO 8 RISE BY RING SINCE 2026-12-21, on tier 1's ratios to each tier's own Outpost figure, each rounded to
+	// four places by itself, so the ratio holds within 0.0002:
 	// they were the same on every ring until then, and this test was named
 	// `AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot`.
-	TestEqual(TEXT("a Sanctuary's at tier 3 is 0.2690"),
-			  UCataclysmEnemyScore::DamageScale(3, ECataclysmCityTier::Sanctuary), 0.2690, 1e-9);
-	TestEqual(TEXT("the Pillar's at tier 8 is 0.1312"),
-			  UCataclysmEnemyScore::DamageScale(8, ECataclysmCityTier::Pillar), 0.1312, 1e-9);
+	TestEqual(TEXT("a Sanctuary's at tier 3 is 0.5381"),
+			  UCataclysmEnemyScore::DamageScale(3, ECataclysmCityTier::Sanctuary), 0.5381, 1e-9);
+	TestEqual(TEXT("the Pillar's at tier 8 is 0.3673"),
+			  UCataclysmEnemyScore::DamageScale(8, ECataclysmCityTier::Pillar), 0.3673, 1e-9);
 	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
 		const double Outpost = UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Outpost);
 		TestEqual(FString::Printf(TEXT("tier %d: a Bulwark's is twice an Outpost's"), Tier),
-				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Bulwark), 2.0 * Outpost, 1e-4);
+				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Bulwark), 2.0 * Outpost, 2e-4);
 		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is 2.4 times an Outpost's"), Tier),
-				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Sanctuary), 2.4 * Outpost, 1e-4);
+				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Sanctuary), 2.4 * Outpost, 2e-4);
 		TestEqual(FString::Printf(TEXT("tier %d: the Pillar's is 1.4 times an Outpost's"), Tier),
-				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Pillar), 1.4 * Outpost, 1e-4);
+				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Pillar), 1.4 * Outpost, 2e-4);
 	}
 
 	// AND IT MOVES THE DAMAGE ALONE: the same Brute on the same floor of an Outpost's and a Sanctuary's dungeon.

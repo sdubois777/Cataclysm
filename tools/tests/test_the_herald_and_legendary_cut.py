@@ -130,8 +130,10 @@ def test_a_herald_or_legendary_has_half_its_health_shield_and_damage_and_the_sam
                                       "Succubus", tier=tier)
         # THE TIER'S HEALTH SCALE (2026-12-21) is not the cut, so it is taken into the uncut creature.
         lives = enemy_stats.health_scale(tier)
+        # AND THE BOSS RUNG'S OWN CUT (2026-12-30) is not this one either.
+        boss = enemy_stats.boss_damage_cut(rarity, tier, "Basic")
         return (whole.health * lives, whole.energy_shield * lives,
-                whole.damage_per_hit * enemy_stats.damage_scale(tier, "Outpost"), whole.armor)
+                whole.damage_per_hit * enemy_stats.damage_scale(tier, "Outpost") * boss, whole.armor)
 
     for tier in HALVED_TIERS:
         for rarity in ("Legendary", "Herald"):

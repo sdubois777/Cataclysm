@@ -244,7 +244,8 @@ def test_the_pack_sentence_under_the_table_is_the_models(section):
 
 def test_the_gearless_sentence_is_the_models(section):
     """The Gatekeeper's arena hit at tier 8 as the game builds it, beside the health of a level 100 character with
-    nothing on. The hit was many times that health until tiers 3 to 8 were scaled from tier 2 on 2026-12-21."""
+    nothing on. The hit is larger, and the sentence says so: from 2026-12-21, when tiers 3 to 8 were scaled from tier 2,
+    to 2026-12-30, when they were re-fitted, it was smaller."""
     stated = re.search(r"arena hit at tier 8 averages " + NUMBER + r" before defences, and a Ravager at level 100 with "
                        r"no gear and no attribute points has " + NUMBER + r" health", flat(section))
     assert stated, "the section no longer sets the Gatekeeper's hit beside a gearless character's health"
@@ -254,7 +255,7 @@ def test_the_gearless_sentence_is_the_models(section):
     pool = bare.stat("max_health") + bare.stat("max_energy_shield")
     assert round(hit) == int(stated.group(1).replace(",", "")), f"the model's hit averages {hit:.1f}"
     assert round(pool) == int(stated.group(2).replace(",", "")), f"the model's gearless pool is {pool:.1f}"
-    assert hit < pool, "a plain hit kills a gearless character again: the sentence says it does not"
+    assert hit > pool, "a plain hit no longer kills a gearless character: the sentence says it can"
 
 
 def test_the_imps_reach_quotes_the_same_pack_figures(document):

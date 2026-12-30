@@ -4528,7 +4528,7 @@ The Cataclysmic Forge is a high-stakes, deterministic crafting system built arou
 
   
 
-**What decides whether all this is dangerous is the Consumption Threshold, and it is derived from these bands rather than judged against them.** There is one per difficulty tier, listed under Worn Residue and Consumption in section VII. It is set at 85% of the least Worn Residue a character could have while still reaching the gear the tier expects, so a player who gets there has to spend Purified Essence or invest in Residue Protocols to stay under it. Because the threshold follows these bands, changing a band moves every threshold with it and nothing has to be retuned by hand.
+**What decides whether all this is dangerous is the Consumption Threshold, and it is worked out from these bands rather than judged against them.** There is one per difficulty tier, listed under Worn Residue and Consumption in section VII. It is 1.1 times a full set of the best rarity the tier drops, so a character can wear the best its tier drops as it drops, and what it crafts on that set is what brings it to the threshold. Because the threshold follows these bands, changing a band moves it, and nothing has to be retuned by hand but the last three tiers.
 
   
 
@@ -4722,36 +4722,32 @@ Worn Residue grants nothing. It is not a resource and it does not make the chara
 
   
 
-| Difficulty tier | Consumption Threshold | Worn Residue of the cheapest route to the expected gear |
-| :-: | --: | --: |
-| 1 | 1,950 | 2,280 |
-| 2 | 2,400 | 2,845 |
-| 3 | 2,900 | 3,415 |
-| 4 | 3,400 | 3,980 |
-| 5 | 3,950 | 4,632 |
-| 6 | 4,500 | 5,292 |
-| 7 | 5,050 | 5,932 |
-| 8 | 5,600 | 6,592 |
+| Difficulty tier | Consumption Threshold | Best rarity the tier drops | Worn Residue of a full set of it, as it drops |
+| :-: | --: | :-: | --: |
+| 1 | 4,000 | Masterful | 3,600 |
+| 2 | 5,000 | Legendary | 4,500 |
+| 3 | 6,000 | Mythical | 5,400 |
+| 4 | 7,000 | Ascendant | 6,300 |
+| 5 | 8,000 | Cataclysmic | 7,200 |
+| 6 | 8,350 | Cataclysmic | 7,200 |
+| 7 | 8,700 | Cataclysmic | 7,200 |
+| 8 | 9,000 | Cataclysmic | 7,200 |
 
   
 
-**Where these numbers come from.** They are derived rather than chosen, and every input is already stated elsewhere in this document: what a drop carries, in section VI; what each Forge operation adds, in the operations table above; and the gear a player is expected to have at the end of each tier. Take that expected gear, work out the least Worn Residue a character could reach it with while spending no residue-reducing material, and set the threshold at 85% of it. The derivation is `sim/cataclysm_sim/residue.py` and it recomputes on every change, so no number here is maintained by hand.
+**The rule: a full set of the best rarity the tier drops fits, with a tenth to spare.** Eighteen pieces of rarity number tier + 3, each at the middle of the band it drops with, times 1.1, rounded up to a whole hundred. The project owner, 2026-12-28: "We need to up the limits on corruption. At least in t1 and t2. Right now I can't even equip a full set of gear without already being at the limit." A fully geared tier 1 character wears all Masterful and a tier 2 character all Legendary, by the owner's ruling of 2026-12-12, so those are the sets that have to fit. **Tiers 6 to 8 are stated and not worked out**: the best rarity stops rising at tier 5, and the pieces go on being crafted, so 8,350, 8,700 and 9,000 are a judgement. The numbers are `sim/cataclysm_sim/residue.py`'s.
 
   
 
-**Why one per tier rather than one number for the whole game.** A tier 1 loadout carries about a tenth of the residue a tier 8 loadout does, so a single number set high enough to matter at tier 8 could never be reached at tier 1, and the mechanic would not exist for most of a player's first runs. This replaced "a single fixed number, to be tuned", which is what this section said until 2026-08-18.
+**Why one per tier rather than one number for the whole game.** The best set of tier 1 carries half the residue of tier 5's, so a single number set for the last tiers could never be reached at tier 1, and the mechanic would not exist for most of a player's first runs. This replaced "a single fixed number, to be tuned", which is what this section said until 2026-08-18.
 
   
 
-**The cheapest route uses the worst drops, and that is not a mistake.** Promoting a piece from Everyday all the way to Cataclysmic costs 35 residue in total, because each step is one affix or one imprint. A Cataclysmic drop instead arrives carrying 300 to 500. So the least residue a maxed character can carry comes from taking the worst drops and crafting them all the way up. That is this section's own rule about a better item being more expensive to improve, followed to its end.
+**What brings a character to it is crafting.** A best set leaves 400 at tier 1 and 800 at tier 5, and every craft adds: 25 for an upgrade level, 5 a tier for an affix, 50 for a perfect roll. Lower rarities leave more: a full Superb set carries 2,700. Until 2026-12-30 the threshold assumed a character that crafts the worst drops all the way up (1,950 at tier 1, 2,400 at tier 2), and the first full set a player found was already at it.
 
   
 
-**From tier 4 upward, a full set of good drops is already over the threshold before any crafting.** Eighteen Masterful drops average 3,600 Worn Residue against a tier 4 threshold of 3,400, and the gap widens with every tier above it. That is the intended shape rather than an oversight: it is what makes the cheap route and the residue-reducing materials both worth using, and a player who wants to wear what they found has to manage it rather than ignore it.
-
-  
-
-**Either tool clears it.** One use of Purified Essence halves accumulated residue, which brings the expected build back under the threshold at every tier. Three or four points in Residue Protocols, at 5% ignored per point, does the same. Neither is a large investment, which is the point: the threshold is meant to make a player spend something, not to stop them.
+**Two tools take it back.** Purified Essence halves the residue accumulated on a piece. Each point in Residue Protocols ignores 5% of the Worn Residue. Neither is a large investment, which is the point: the threshold is meant to make a player spend something, not to stop them.
 
   
 
@@ -5362,19 +5358,27 @@ and 0.258 on the Pillar, since 2026-12-20, when the project owner chose "Flat 11
 from tier 2 by the project owner's ruling of 2026-12-21: "the t2 difficulty felt good. Probably good to scale it through
 the rest of the tiers". Each tier's Common hits 1.5435 times and has 1.485 times the health of the tier before's: the
 owner's character grew 1.47 times in health and about 1.35 times in damage a blow from tier 1's boss win to tier 2's
-middle floors, that growth is carried to every later tier because nobody has played past tier 2, and against it each
-tier's enemies hit 5% harder and have 10% more health than the tier before's. Each tier is to be re-fitted from the
-owner's play when the owner reaches it, as tier 2 was. Until then tiers 3 to 8 stood on a line from 0.429 to 1.00, the
-same on every ring, which made tier 3's Common hit 5.9 times tier 2's.
+middle floors, that growth was carried to every later tier because nobody had played past tier 2, and against it each
+tier's enemies hit 5% harder and had 10% more health than the tier before's. Until then tiers 3 to 8 stood on a line from
+0.429 to 1.00, the same on every ring, which made tier 3's Common hit 5.9 times tier 2's.
+
+**Re-fitted from the owner's play on 2026-12-30.** The project owner, 2026-12-27: "Definitely need to fix the difficulty
+in tiers 3+. It feels like i'm just breezing through 3 and 4." In the owner's logs the enemies of tiers 3 and 4 dealt 26%
+and 14% of the character's health a minute, against 48% in the part of tier 2 that felt good, and the first blow killed
+85% of the Commons, against 57%. So tier 3 has twice the damage and twice the health it had, and tiers 4 to 8 have 2.8
+times the damage and 2.5 times the health; tiers 5 to 8 take tier 4's step, a judgement, because nobody has played them.
+**A floor's own boss gets the health and keeps its blows**: at the Boss rung the damage is multiplied by 0.50 at tier 3
+and 0.36 from tier 4, because one of its critical blows already took 35% of the owner's health. That cut is not made in a
+Cataclysm boss dungeon, whose arenas size their bosses' blows themselves (section XI).
 
 | Tier | Outpost | Bulwark | Sanctuary | Pillar | Health multiplied by |
 | :-: | :-: | :-: | :-: | :-: | :-: |
-| 3 | 0.1121 | 0.2242 | 0.2690 | 0.1569 | 0.7266 |
-| 4 | 0.0949 | 0.1898 | 0.2278 | 0.1329 | 0.6878 |
-| 5 | 0.0847 | 0.1694 | 0.2033 | 0.1186 | 0.7194 |
-| 6 | 0.0753 | 0.1506 | 0.1807 | 0.1054 | 0.7391 |
-| 7 | 0.0837 | 0.1674 | 0.2009 | 0.1172 | 0.8519 |
-| 8 | 0.0937 | 0.1874 | 0.2249 | 0.1312 | 1.0121 |
+| 3 | 0.2242 | 0.4484 | 0.5381 | 0.3139 | 1.453 |
+| 4 | 0.2657 | 0.5314 | 0.6377 | 0.3720 | 1.720 |
+| 5 | 0.2372 | 0.4743 | 0.5692 | 0.3320 | 1.799 |
+| 6 | 0.2108 | 0.4217 | 0.5060 | 0.2952 | 1.848 |
+| 7 | 0.2344 | 0.4687 | 0.5625 | 0.3281 | 2.130 |
+| 8 | 0.2624 | 0.5247 | 0.6297 | 0.3673 | 2.530 |
 
 The damage figures do not rise every tier because the design's score does not grow evenly between tiers; the hit built
 from them does rise every tier. The health figure multiplies the creature the game builds and not the design's creature
@@ -5952,17 +5956,19 @@ So a hit lands for about **3%** of itself, 2.95%.
 
 | Enemy at tier 8 | Hits to kill it | Seconds |
 | :-- | :-: | :-: |
-| Common Imp | 770 | 693.0 |
-| Common Hellhound | 336 | 369.6 |
-| Elite Succubus | 371 | 371.0 |
-| Elite Brute | 137 | 164.4 |
-| Legendary Corrupted Sentinel | 629 | 629.0 |
-| Herald Abyssal Warden | 120 | 288.0 |
-| Cataclysm Boss Gatekeeper | 1450 | 4350.0 |
+| Common Imp | 275 | 247.5 |
+| Common Hellhound | 120 | 132.0 |
+| Elite Succubus | 133 | 133.0 |
+| Elite Brute | 49 | 58.8 |
+| Legendary Corrupted Sentinel | 225 | 225.0 |
+| Herald Abyssal Warden | 43 | 103.2 |
+| Cataclysm Boss Gatekeeper | 286 | 858.0 |
 
 **Since 2026-12-21 this table is a result of the tier 2-scaled curve, not its target.** Tiers 3 to 8 were scaled from
-the owner's measured tier 2 play (section X), and the design's reference character is far stronger at tier 8 than the
-owner's character carried there; until then the table was the target, and read 60, 26, 29, 11, 25, 5 and 2 hits.
+the owner's measured tier 2 play (section IX), and the design's reference character is far stronger at tier 8 than the
+owner's character carried there; until then the table was the target, and read 60, 26, 29, 11, 25, 5 and 2 hits. On
+2026-12-30 the owner's play of tiers 3 and 4 raised that curve (section IX); it read 770, 336, 371, 137, 629, 120 and 1450
+hits until then.
 The hits are what `damage.hits_to_kill` in `sim/cataclysm_sim/damage.py` gives for one of that enemy's average hits against
 the reference character at tier 8, each enemy at the rarity it is normally met at, as the game builds it
 (`enemy_stats.strength_on_floor`) on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost, and
@@ -5972,11 +5978,11 @@ both tables and the pack figures below, so a change to the model fails there rat
 
   
 
-**A single Common enemy is not the threat. A pack is.** One Imp takes 693.0 seconds to kill a geared character; ten take 69.3 seconds and twenty take 34.7. That is what makes the design's own description of the Imp — weak individually, overwhelming in packs — a mechanical fact rather than flavour.
+**A single Common enemy is not the threat. A pack is.** One Imp takes 247.5 seconds to kill a geared character; ten take 24.8 seconds and twenty take 12.4. That is what makes the design's own description of the Imp — weak individually, overwhelming in packs — a mechanical fact rather than flavour.
 
   
 
-**A geared character is never one-shot, and since 2026-12-21 a gearless one is not either, by a plain hit.** Nothing in the table above kills in a single hit. The Gatekeeper's arena hit at tier 8 averages 475 before defences, and a Ravager at level 100 with no gear and no attribute points has 2,110 health. Until tiers 3 to 8 were scaled from tier 2 that hit was many times such a character's health, which is what the design intended for a character who arrives unequipped.
+**A geared character is never one-shot by a plain hit.** Nothing in the table above kills in a single hit. A character who arrives unequipped can be: the Gatekeeper's arena hit at tier 8 averages 2,415 before defences, and a Ravager at level 100 with no gear and no attribute points has 2,110 health. That is what the design intended; between 2026-12-21 and 2026-12-30 that hit averaged 475 and did not kill one.
 
 **Below tier 8 a Cataclysm Boss's plain hit is cut, and its big attacks can still kill from full health.** The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed a tier 2 character from full health: no blow is capped, every attack above a plain hit is warned for at least 1.1 seconds and drawn on the ground, and the Cataclysm Boss rung's damage is multiplied by 0.82 at tier 2, rising by 0.03 a tier to 1.00 at tier 8 (`UCataclysmEnemyScore::CataclysmBossDamageCutByTier`, the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`). The tier 2 figure is a prototype, fitted to one character: a plain Cataclysm Boss hit landed about 61% of the owner's level 24 character's health and now lands about half. The table above is at tier 8, where the cut is 1.00. `docs/DECISIONS.md`, 2026-12-12, has the measurement.
 
@@ -6902,7 +6908,7 @@ Two body measurements feed it, and both are already in the project. The player's
 
   
 
-**The Imp's reach is 1.32 metres, which is exactly the second rank.** It is set there because the document's own pack figures require it. Section X states that ten Imps kill a geared character in 69.3 seconds and twenty in 34.7. One rank is seven Imps, and seven take 99.0 seconds. A reach that let only the rank in contact swing would make both of the stated figures false, because the eighth Imp onward would be standing behind the first seven doing nothing.
+**The Imp's reach is 1.32 metres, which is exactly the second rank.** It is set there because the document's own pack figures require it. Section X states that ten Imps kill a geared character in 24.8 seconds and twenty in 12.4. One rank is seven Imps, and seven take 35.4 seconds. A reach that let only the rank in contact swing would make both of the stated figures false, because the eighth Imp onward would be standing behind the first seven doing nothing.
 
   
 
@@ -6926,7 +6932,7 @@ Two ranks are twenty Imps and the third is out of reach, so **twenty is the most
 
   
 
-Ten, because this document already names ten as the pack that kills a geared character in 69.3 seconds. It is three more than one full rank, which is what makes the second rank, and therefore the reach above, matter in an ordinary encounter rather than only in a swarm event.
+Ten, because this document already names ten as the pack that kills a geared character in 24.8 seconds. It is three more than one full rank, which is what makes the second rank, and therefore the reach above, matter in an ordinary encounter rather than only in a swarm event.
 
   
 
@@ -7346,7 +7352,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**Its ordinary slam lands at 0.7% of the reference build's effective health, far under the threshold.** An Elite Brute at difficulty tier 8 kills the reference character in 137 hits, as the game builds it since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. So **the slam does not stun the reference character at all**. It landed at 9.1%, in 11 hits, until then, just under the threshold, which was the clearest evidence the threshold rule was doing work rather than being decoration.
+**Its ordinary slam lands at 2.0% of the reference build's effective health, far under the threshold.** An Elite Brute at difficulty tier 8 kills the reference character in 49 hits, as the game builds it since tiers 3 to 8 were re-fitted on 2026-12-30 (0.7%, in 137 hits, from 2026-12-21). So **the slam does not stun the reference character at all**. It landed at 9.1%, in 11 hits, until 2026-12-21, just under the threshold, which was the clearest evidence the threshold rule was doing work rather than being decoration.
 
   
 
@@ -7354,7 +7360,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**The stomp is a Heavy-slot ability at the Heavy slot's 250%, which lands at 1.8% of the same pool.** Under the threshold, so since 2026-12-21 the stomp does not stun the reference character at tier 8 either; it stuns a character whose pool a stomp takes 10% of. It landed at 22.7%, well over twice the threshold, until then.
+**The stomp is a Heavy-slot ability at the Heavy slot's 250%, which lands at 5.1% of the same pool.** Under the threshold, so since 2026-12-21 the stomp does not stun the reference character at tier 8 either; it stuns a character whose pool a stomp takes 10% of. It landed at 22.7%, well over twice the threshold, until then.
 
   
 
@@ -7459,7 +7465,7 @@ It got all of it when it could not move, and keeps it now that it walks slowly. 
 
 **Its speed of 1400 was derived from that wind-up and is kept, although the reason for it has gone.** The bolt had to land before the next one was marked; the wind-up took 1.0 second of the 2.0 second cycle, so the flight had the other 1.0, and fourteen metres in one second is 1400 centimetres per second, one of the ten speeds `game/Data/WeaponSkills.csv` uses. **It fires every second since 2026-11-21**, the owner's requirement that it be "a basic attack sort of thing", so at long range the next bolt is cast while the last is still in flight. The speed was not re-derived.
 
-**Its damage per second is what it was.** Its attack interval went from 2.0 seconds to 1.0, and the coordinating session ruled its damage per second held, so its damage share went from 1.10 to 0.55: a Legendary Sentinel at tier 8 hits for 1,069 rather than 2,138, at 1,069 a second either way, as the game builds it on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost since tiers 3 to 8 were scaled from tier 2 on 2026-12-21 (4,802 and 9,604 were written before the enemy rebalance of 2026-11-25). **Its mortar went from 150% of a hit to 300%**, so a shell is worth what it was. Infernal Brand's explosion, a Hellfire burst, Holy Repercussions' retaliation and Nothing Is Forgotten's portion read its hit and are half what they were.
+**Its damage per second is what it was.** Its attack interval went from 2.0 seconds to 1.0, and the coordinating session ruled its damage per second held, so its damage share went from 1.10 to 0.55: a Legendary Sentinel at tier 8 hits for 2,993 rather than 5,986, at 2,993 a second either way, as the game builds it on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost since tiers 3 to 8 were re-fitted on 2026-12-30 (1,069 and 2,138 from 2026-12-21; 4,802 and 9,604 were written before the enemy rebalance of 2026-11-25). **Its mortar went from 150% of a hit to 300%**, so a shell is worth what it was. Infernal Brand's explosion, a Hellfire burst, Holy Repercussions' retaliation and Nothing Is Forgotten's portion read its hit and are half what they were.
 
   
 
@@ -8676,19 +8682,28 @@ add are about one in fifteen of its depth.
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
-- **Every arena's boss holds 1.75 times the health its rung gives at tier 1, 1.89 times at tier 2, and 2.32, 2.65,
-  2.83, 2.99, 3.16 and 3.24 times at tiers 3 to 8**, before what the player's clearing gives it (below), **and its
-  attack damage is multiplied by 0.053 at tier 1, 0.00807 at tier 2, and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and
-  0.0114 at tiers 3 to 8**. Tiers 3 to 8 are scaled from tier 2 since 2026-12-21, with the tiers' ordinary enemies
-  (section X): each tier's boss hits 1.54 times as hard as the tier before's and has 1.49 times its health, so every boss
-  hits harder than the last. Each tier is to be re-fitted from the owner's play when the owner reaches it. Five times
-  the health and an unmoved damage until then, which made tier 3's boss hit 441 times tier 2's. The tier 2 figures are the coordinating session's of
+- **Every arena's boss holds 1.75 times the health its rung gives at tier 1, 4.44 times at tier 2, and 3.94, 5.5, 5.9,
+  6.2, 6.55 and 6.7 times at tiers 3 to 8**, before what the player's clearing gives it (below), **and its attack damage
+  is multiplied by 0.053 at tier 1, 0.0366 at tier 2, and 0.0234, 0.0191, 0.0198, 0.0204, 0.0207 and 0.0207 at tiers 3
+  to 8**. Tiers 2 to 8 were re-fitted from the owner's play on 2026-12-30. The project owner, 2026-12-27: "It feels like
+  i'm just breezing through 3 and 4. Same with the bosses." The tier 2 bosses lasted 44 to 61 seconds, tier 3's 23 to 50,
+  tier 4's 14 to 26, and from tier 2 on their own blows took at most 3% of the owner's pool. The health is sized for a
+  fight of about 1.7 to 2.4 minutes at tier 2, 1.3 to 2.8 at tier 3 and 1.2 to 2.3 at tier 4, against the damage of the
+  owner's characters; the tiers after 4 follow the fit's own rise, unplayed. The damage is sized so that a plain hit
+  rises from tier to tier as an ordinary enemy's does.
+- **War's Warlord takes six tenths of the health multiple from tier 3 on**, because its shield and its guard already make
+  its fight the longest: 90 seconds at tier 4 where the other bosses took 14 to 26. With it that fight is about 4 minutes
+  40 seconds, and with all of it 7 minutes 47 seconds.
+- **What stood before 2026-12-30.** 1.89 times the health at tier 2 and 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to
+  8; 0.00807 times the damage at tier 2 and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8. Tiers 3 to
+  8 were scaled from tier 2 on 2026-12-21; five times the health and an unmoved damage until then, which made tier 3's
+  boss hit 441 times tier 2's. The tier 2 figures are the coordinating session's of
   2026-12-19, made with tier 2's lower enemy damage. Its damage follows the end-of-tier rule: the tier 2 boss is as
   dangerous to the character that has finished tier 2 as tier 1's boss is to the character that has finished tier 1,
   measured by its biggest critical blow as a share of that character's health, so it hits about 1.44 times as hard as
   tier 1's. The project owner, 2026-12-19: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be
-  gearing up through the tier." Its health, 1.89, is tier 1's ratio to the tier's own Common Imp on the boss floor and
-  is held there rather than fitted by that rule (`docs/DECISIONS.md`, 2026-12-19). Its damage multiple was 0.0946 until
+  gearing up through the tier." Its health, 1.89 until 2026-12-30, was tier 1's ratio to the tier's own Common Imp on the
+  boss floor and was held there rather than fitted by that rule (`docs/DECISIONS.md`, 2026-12-19). Its damage multiple was 0.0946 until
   2026-12-20, when tier 2's ordinary damage rose 11.7 times and the multiple fell so that its plain hit stays where it
   was (`docs/DECISIONS.md`, 2026-12-20). The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
   end-game character lost the Death boss fight without landing anything on its health: "Cut to x1.75 at tier 1, but

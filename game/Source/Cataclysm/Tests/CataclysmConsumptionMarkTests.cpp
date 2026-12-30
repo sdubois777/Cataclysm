@@ -34,7 +34,7 @@
  * threshold does not. The double itself is the second slice.
  *
  * NO TEST HERE SETS A TIER. A world built by a test has no game mode, so every equip is measured against tier 1's
- * threshold, 1950, the tier `ACataclysmGameMode::DifficultyTierFor` answers without one.
+ * threshold, 4000, the tier `ACataclysmGameMode::DifficultyTierFor` answers without one.
  */
 namespace CataclysmConsumptionMarkTest
 {
@@ -153,12 +153,12 @@ bool FCataclysmConsumptionMarkIsSetByACrossing::RunTest(const FString& Parameter
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	// A helm of 1000 worn and boots of 1000 carried: past tier 1's 1950 once both are on.
+	// A helm of 2100 worn and boots of 2100 carried: past tier 1's 4000 once both are on.
 	UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
 	const float StartingGear = Equipment->WornResidue();
 	TestTrue(TEXT("set-up: the starting gear carries under 950"), StartingGear < 950.0f);
-	Wear(*Scene.Character, Of(HelmBase, 1000.0f));
-	const FCataclysmItem Boots = Of(BootsBase, 1000.0f);
+	Wear(*Scene.Character, Of(HelmBase, 2100.0f));
+	const FCataclysmItem Boots = Of(BootsBase, 2100.0f);
 	const int32 Slot = Scene.Character->GetInventory()->AddItem(Boots);
 
 	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
@@ -211,9 +211,9 @@ bool FCataclysmConsumptionMarkOnlyACrossing::RunTest(const FString& Parameters)
 	TestFalse(TEXT("a confirmed equip that stays below does not mark"), Scene.State->IsMarkedByConsumption());
 
 	// A YES ABOUT ONE ITEM WHEN THE CELL HOLDS ANOTHER: nothing is worn, and the mark set for it is taken back.
-	const FCataclysmItem HeavyHelm = Of(HelmBase, 2000.0f);
+	const FCataclysmItem HeavyHelm = Of(HelmBase, 4000.0f);
 	const int32 HeavySlot = Bag->AddItem(HeavyHelm);
-	const FCataclysmItem NotThere = Of(HelmBase, 2001.0f);
+	const FCataclysmItem NotThere = Of(HelmBase, 4001.0f);
 	const ECataclysmWearResult Moved = Scene.Character->WearPastTheThreshold(HeavySlot, &NotThere, Went);
 	TestTrue(TEXT("set-up: a yes about an item no longer there is refused"), Moved == ECataclysmWearResult::NoLongerThere);
 	TestFalse(TEXT("an equip that did not happen leaves the character unmarked"), Scene.State->IsMarkedByConsumption());
@@ -255,8 +255,8 @@ bool FCataclysmConsumptionMarkWrittenByTheEquip::RunTest(const FString& Paramete
 	const FString CharacterSlot = Scene.Writer->CharacterSlotName();
 	ON_SCOPE_EXIT { Delete(RunSlot); Delete(CharacterSlot); };
 
-	Wear(*Scene.Character, Of(HelmBase, 1000.0f));
-	const FCataclysmItem Boots = Of(BootsBase, 1000.0f);
+	Wear(*Scene.Character, Of(HelmBase, 2100.0f));
+	const FCataclysmItem Boots = Of(BootsBase, 2100.0f);
 	const int32 Slot = Scene.Character->GetInventory()->AddItem(Boots);
 
 	// NO OTHER SAVE BETWEEN THE EQUIP AND THE READ: the record read is the one the equip's own trigger wrote.

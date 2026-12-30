@@ -8206,8 +8206,8 @@ bool FCataclysmSaveLoadCarrionTest::RunTest(const FString&)
 /**
  * A test's kill does nothing to the player who makes it: a creature given Thorns of Glass, by the path the modifier takes
  * at spawn, is killed by `KillOnTheFloor` and the player's health is as it was. The guard for the helper's no-retaliation
- * mark: without it the creature strikes back -- with half the hit until issue #2749, with its own attack damage since
- * (B2) -- and half the hit killed the test player in window w114. Issue #753, Group 3d-2, ruled 2026-10-31. Prints
+ * mark: without it the creature strikes back -- with half the hit until issue #2749, with its own attack damage from
+ * (B2) and a fifth of it since 2026-12-30 -- and half the hit killed the test player in window w114. Issue #753, Group 3d-2, ruled 2026-10-31. Prints
  * "TEST KILL REFLECTS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadTestKillReflectsNothingTest,
@@ -8253,11 +8253,12 @@ bool FCataclysmSaveLoadTestKillReflectsNothingTest::RunTest(const FString&)
 	}
 	Thorned->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::ThornsOfGlassRow));
 	Thorned->ApplyModifierAttributes();
-	// IT STRIKES BACK FOR ITS OWN ATTACK DAMAGE since issue #2749 (B2), and gives no retaliation: what it would deal
-	// back is that attack damage, whatever the hit.
-	const float WouldReflect = Thorned->GetAbilitySystemComponent()->GetNumericAttribute(
+	// IT STRIKES BACK FOR A SHARE OF ITS OWN ATTACK DAMAGE since issue #2749 (B2), and gives no retaliation: what it
+	// would deal back is that share, whatever the hit.
+	const float WouldReflect = UCataclysmRetaliation::StrikeBackDamagePercent / 100.0f
+		* Thorned->GetAbilitySystemComponent()->GetNumericAttribute(
 		UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
-	if (!TestTrue(FString::Printf(TEXT("set-up: it would strike back for its own attack damage (%.1f)"), WouldReflect),
+	if (!TestTrue(FString::Printf(TEXT("set-up: it would strike back for a fifth of its own attack damage (%.1f)"), WouldReflect),
 				  Thorned->StrikesBackWhenHit() && WouldReflect > 0.0f))
 	{
 		return false;

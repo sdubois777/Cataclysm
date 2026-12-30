@@ -68559,14 +68559,16 @@ bool FCataclysmCorruptedStalkerBuildTest::RunTest(const FString& Parameters)
 	// at tier 1 and 2.97 to 13.43 at tier 8.
 	// AND RE-FITTED ON 2026-12-21 BY THE SAME RULE when tiers 3 to 8 were scaled from tier 2 and the Boss rung moved:
 	// health 0.46 to 0.47 at tier 8, damage 13.43 to 1.26, which tier 8's damage scale falling from 1.00 to 0.0937 makes.
+	// AND ON 2026-12-30 BY THE SAME RULE when tiers 3 to 8 were re-fitted from the owner's play: health 0.47 to 0.62 at
+	// tier 8, because a floor's Boss has 2.5 times the health, and damage 1.26 to 1.27, because its blow hardly moved.
 	TestEqual(TEXT("the health multiplier is 0.23 at tier 1"), Effects::CorruptedStalkerHealthMultiplier(1), 0.23f,
 			  0.0001f);
-	TestEqual(TEXT("and 0.47 at tier 8"), Effects::CorruptedStalkerHealthMultiplier(8), 0.47f, 0.0001f);
+	TestEqual(TEXT("and 0.62 at tier 8"), Effects::CorruptedStalkerHealthMultiplier(8), 0.62f, 0.0001f);
 	TestEqual(TEXT("the damage multiplier is 0.05 at tier 1"), Effects::CorruptedStalkerDamageMultiplier(1), 0.05f,
 			  0.0001f);
-	TestEqual(TEXT("and 1.26 at tier 8"), Effects::CorruptedStalkerDamageMultiplier(8), 1.26f, 0.0001f);
+	TestEqual(TEXT("and 1.27 at tier 8"), Effects::CorruptedStalkerDamageMultiplier(8), 1.27f, 0.0001f);
 	TestEqual(TEXT("below tier 1, tier 1's"), Effects::CorruptedStalkerDamageMultiplier(0), 0.05f, 0.0001f);
-	TestEqual(TEXT("above tier 8, tier 8's"), Effects::CorruptedStalkerHealthMultiplier(9), 0.47f, 0.0001f);
+	TestEqual(TEXT("above tier 8, tier 8's"), Effects::CorruptedStalkerHealthMultiplier(9), 0.62f, 0.0001f);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
