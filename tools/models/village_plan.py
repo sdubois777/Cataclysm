@@ -81,13 +81,14 @@ LIDS, BONES = tuple(f"lid_{k}" for k in range(1, 5)), tuple(f"bones_{k}" for k i
 ODD = ("spade", "bucket", "crate", "skulls", "skulls", "spade")
 #: What may lie on walked ground, because nothing stops at it and nothing is hidden by it
 PRINTS = ("prints_1", "prints_2", "prints_3")
-FLAT = LIDS + ("skulls", "loose_bones_1", "loose_bones_2", "loose_bones_3", "cloth_1", "cloth_2") + PRINTS
+LOOSE = tuple(f"loose_bones_{k}" for k in range(1, 10))
+FLAT = LIDS + ("skulls", "cloth_1", "cloth_2") + LOOSE + PRINTS
 #: What is laid on a way where its picture lacks small things, besides the trails: a cloth is the rarest
-LIE = LIDS + ("skulls", "loose_bones_1", "loose_bones_2", "loose_bones_3") * 2 + ("cloth_1", "cloth_2")
+LIE = LIDS + ("skulls",) + LOOSE + ("cloth_1", "cloth_2")
 #: A cart in its own measure: from, to along it, and half its width
 CART_BOX = (-4.0, 1.8, 1.2)
 #: No second heap of bones within this many metres: none comes twice in a view. No second house of the same make within this.
-BONES_APART, SAME_HOUSE_APART, CLOTHS_APART = 30.0, 30.0, 30.0
+BONES_APART, SAME_HOUSE_APART, CLOTHS_APART, SAME_APART = 30.0, 30.0, 30.0, 15.0
 
 
 @dataclasses.dataclass
@@ -851,6 +852,9 @@ class Maker:
             new = np.zeros((0, 2))
             trails = [(t.x, t.y) for t in self.things if t.name in PRINTS]
             cloths = [(t.x, t.y) for t in self.things if t.name.startswith("cloth")]
+            lying = {}
+            for thing in self.things:
+                lying.setdefault(thing.name, []).append((thing.x, thing.y))
             for k in lacking:
                 # What was just laid down for its neighbours lies in this cell's picture too.
                 for _ in range(int(LEAST_SMALL - small[k] - in_picture(players[k][None], new).sum())):
@@ -864,12 +868,16 @@ class Maker:
                     trail = rng.random() < 0.5 and not any(np.hypot(q[0] - p[0], q[1] - p[1]) < 7.0 for q in trails)
                     if trail:
                         trails.append(p)
-                    name = PRINTS[int(rng.integers(len(PRINTS)))] if trail else LIE[int(rng.integers(len(LIE)))]
-                    if name.startswith("cloth"):
-                        # A CLOTH is the palest thing on a way: never two within `CLOTHS_APART`, so never two in one view.
-                        if any(np.hypot(q[0] - p[0], q[1] - p[1]) < CLOTHS_APART for q in cloths):
-                            name = LIE[int(rng.integers(len(LIE) - 2))]
-                        else:
+                    if trail:
+                        name = PRINTS[int(rng.integers(len(PRINTS)))]
+                    else:
+                        # NOTHING LIES TWICE IN ONE VIEW: of what may lie here, what has none of its own make within `SAME_APART`
+                        # (a cloth, the palest thing on a way: `CLOTHS_APART` from any cloth); if all have, the one whose like is farthest.
+                        apart = {n: min((np.hypot(q[0] - p[0], q[1] - p[1]) for q in (cloths if n.startswith("cloth") else lying.get(n, ()))), default=1e9) for n in set(LIE)}
+                        may = [n for n in LIE if apart[n] >= (CLOTHS_APART if n.startswith("cloth") else SAME_APART)]
+                        name = may[int(rng.integers(len(may)))] if may else max((n for n in apart if not n.startswith("cloth")), key=apart.get)
+                        lying.setdefault(name, []).append(p)
+                        if name.startswith("cloth"):
                             cloths.append(p)
                     self.things.append(Thing(name, float(p[0]), float(p[1]), float(-90 + rng.normal(0, 35) if trail else rng.uniform(0, 360)), "flat"))
                     new = np.vstack((new, p[None]))

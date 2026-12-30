@@ -202,10 +202,10 @@ def bones(k):
 def loose_bones(k):
     """Thigh bones and a skull that lie where they were dropped: flat, nothing stops at them."""
     bench = Bench(290 + k)
-    rng, n = bench.rng, (5, 3, 7)[k]
+    rng, n = bench.rng, (5, 3, 7, 2, 4, 6, 1, 3, 5)[k]
     places = np.c_[rng.normal(0, 38, n), rng.normal(0, 30, n), np.full(n, 3.5)]
     bench.bones.put(bench.heap("bone"), "femur", rng, places, parts.turns(rng.uniform(0, 6, n), rng.normal(0, 0.05, n), rng.uniform(0, 6.3, n)))
-    if k != 1:
+    if k % 3 != 1:
         things.skulls(bench, np.array([(rng.normal(0, 30), rng.normal(0, 30), 0.0)]), rng.uniform(0, 6))
     return taken(f"loose_bones_{k + 1}", bench)
 
@@ -303,7 +303,9 @@ for _name, _make, _seed in (
 ):
     CATALOGUE[_name] = (functools.partial(small, _name, _make, _seed), "small")
 for _k in range(3):
-    CATALOGUE[f"loose_bones_{_k + 1}"] = (functools.partial(loose_bones, _k), "small")
+    for _make in range(3 * _k, 3 * _k + 3):
+        # NINE MAKES of loose bones, so that none need lie twice in one view.
+        CATALOGUE[f"loose_bones_{_make + 1}"] = (functools.partial(loose_bones, _make), "small")
     CATALOGUE[f"prints_{_k + 1}"] = (functools.partial(prints, _k), "small")
 for _k, (_wide, _long) in enumerate(((150.0, 190.0), (110.0, 230.0))):
     CATALOGUE[f"cloth_{_k + 1}"] = (functools.partial(small, f"cloth_{_k + 1}", functools.partial(lambda b, w, l: things.dropped_cloth(b, 0.0, 0.0, w, l, 0.4), w=_wide, l=_long), 420 + _k), "small")

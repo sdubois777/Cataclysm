@@ -159,6 +159,10 @@ def test_graves_coffins_and_bones_are_never_set_down_twice_alike(vp, plans):
         cloths = [t for t in plan.things if t.name.startswith("cloth")]
         for k, a in enumerate(cloths):
             assert all(np.hypot(a.x - b.x, a.y - b.y) >= vp.CLOTHS_APART for b in cloths[k + 1 :])
+        # What is laid on a way: nine makes of loose bones, and few pairs of one make within a view's width.
+        lie = [t for t in plan.things if t.kind == "flat" and t.name not in vp.PRINTS]
+        twice = sum(a.name == b.name and np.hypot(a.x - b.x, a.y - b.y) < vp.SAME_APART for k, a in enumerate(lie) for b in lie[k + 1 :])
+        assert len(vp.LOOSE) == 9 and twice < 0.08 * len(lie), (plan.outline, twice, len(lie))
 
 
 def test_only_what_lies_flat_is_on_walked_ground(vp, plans):
