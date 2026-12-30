@@ -50,7 +50,10 @@ def test_a_set_is_learned_by_the_one_row_its_pieces_carry() -> None:
 
 def test_the_dismantle_plans_the_enchantments_it_teaches_and_learns_them_once_done() -> None:
     craft = code(CRAFT_CPP)
-    plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(")
+    # THE PLAN OF A PIECE IS ONE FUNCTION, for the forge's bag and for a drop that Auto-Loot dismantles (2026-12-30).
+    assert "return DismantlePlanOf(WorldContext, " in body(
+        craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(")
+    plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanOf(")
     assert "Plan.TeachesEnchantments = UCataclysmForge::EnchantmentsTaughtByDismantling(" in plan
     dismantle = body(craft, "ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(")
     learned = dismantle.find("LearnWhatTheForgeTaught(WorldContext, Done.Teaches, Done.TeachesEnchantments);")
