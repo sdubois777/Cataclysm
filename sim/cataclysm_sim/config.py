@@ -1158,6 +1158,21 @@ class TuningConfig:
     # FLOORS WAS MEASURED WITH False.
     hit_scales_with_natural_floors: bool = True
 
+    # NEVER BELOW HALF THE FLOORS A DUNGEON STARTED WITH. The owner, 2026-12-30,
+    # of a character with a full tree walking tier 1 in 22 floors against 86:
+    # "limiting how many floors you can reduce dungeons to". A dungeon's floors
+    # after everything the tree takes off are at least this share of its
+    # starting depth, rounded up (`fewest_floors`), and never less than one.
+    # THE GAME: `UCataclysmSurgeScheduler::FewestFloorsFor`, where the city's
+    # upgrades and the tree's floors are held to it together. The model has no
+    # city upgrade that moves floors, so here it holds the tree alone. Until
+    # that day the minimum was one floor: the owner, 2026-12-17, "So you can
+    # lower it down to 1 floor and it would still take 25 days to run."
+    #
+    # NOT THE CATACLYSM BOSS DUNGEON, which stays as it was, and a Cow Level
+    # was never lowered at all. 0.0 IS THE MODEL AS IT WAS: one floor.
+    fewest_floors_share: float = 0.5
+
     #: The chance a Quest dungeon with somewhere adjacent to go actually goes.
     #:
     #: **THE DESIGN'S "MAY" IS A DIE ROLL AND NOT ONLY THE MAP.** Slice 4 of
@@ -1569,6 +1584,14 @@ class TuningConfig:
 
     # ---------------------------------------------------------------------
 
+    def fewest_floors(self, starting_depth: int) -> int:
+        """The fewest floors a dungeon of this starting depth can be made with.
+
+        Half of it, rounded up, and never less than one: 5 keep 3, 10 keep 5,
+        51 keep 26. `fewest_floors_share` has the ruling.
+        """
+        return max(1, math.ceil(starting_depth * self.fewest_floors_share - 1e-9))
+
     def spec(self, dtype: DungeonType, tier: CityTier) -> DungeonSpec:
         return self.DUNGEON_SPECS[(dtype, tier)]
 
@@ -1807,15 +1830,17 @@ TREE_NONE = EmpireTree(name="No tree")
 #   Deep Boring            10 points   +1 floor per point               +10
 #   Infinite Depths        10 points   +2 per active Cataclysm type     +20
 #   Architectural Insight  10 points   +1 per 10 Architect points        +0
-#   Charted Shortcuts      20 points   -1 floor per point               -20
 #   Collapsed Passages     25 points   -1 floor per point               -25
 #                                                                       ---
-#                                                                        +5
+#                                                                       +25
 #
 # It was +40 until 2026-12-06, when Charted Shortcuts and Collapsed Passages
-# replaced Overclock and Temporal Mastery, and -5 until 2026-12-17, when
+# replaced Overclock and Temporal Mastery, -5 until 2026-12-17, when
 # Exclusionary Mapping's -10 became an experience node, which this simulation
-# does not model.
+# does not model, and +5 until 2026-12-30, when Charted Shortcuts (20 points,
+# -1 floor a point) became Hunting Grounds, which raises the rank of a
+# dungeon's Common enemies and takes no floor. THIS SIMULATION DOES NOT MODEL
+# HUNTING GROUNDS: it has no enemy ranks, only a dungeon's power.
 #
 # **`Architectural Insight` IS ZERO BECAUSE THIS IS A PURE EXPLORER BUILD.** It
 # pays +1 floor for every 10 points in the Architect branch, and this preset
@@ -1836,8 +1861,9 @@ TREE_NONE = EmpireTree(name="No tree")
 #
 # THIS IS THE TIER 1 FIGURE AND THE TIER IS NOT A DETAIL. `Infinite Depths`
 # pays per ACTIVE CATACLYSM TYPE, and `TuningConfig.active_cataclysm_count` ties
-# that to the difficulty tier, so the branch adds +5 floors at tier 1 and +145
-# at tier 8 (+40 and +180 until 2026-12-06, -5 and +135 until 2026-12-17). `EmpireTree` holds a float and `experiments.py` sweeps this preset
+# that to the difficulty tier, so the branch adds +25 floors at tier 1 and +165
+# at tier 8 (+40 and +180 until 2026-12-06, -5 and +135 until 2026-12-17, 5 and 145
+# until 2026-12-30). `EmpireTree` holds a float and `experiments.py` sweeps this preset
 # across every tier, so it understates the branch everywhere above tier 1.
 #
 # **`Sovereign's Haste` IS NOT COUNTED SINCE 2026-12-17**, when the owner's edit
@@ -1888,16 +1914,18 @@ TREE_EXPLORER_AS_DESIGNED = EmpireTree(
     #: carried.
     run_days_flat_per_type=0.0,
     run_days_flat_per_type_cap=0.0,
-    #: Architect of Greed +20, Deep Boring +10, Charted Shortcuts -20 and
-    #: Collapsed Passages -25. It was +20 until 2026-12-06, and -25 with
-    #: Exclusionary Mapping's -10 until 2026-12-17.
-    floor_delta=-15.0,
+    #: Architect of Greed +20, Deep Boring +10 and Collapsed Passages -25. It
+    #: was +20 until 2026-12-06, -25 with Exclusionary Mapping's -10 until
+    #: 2026-12-17, and -15 with Charted Shortcuts' -20 until 2026-12-30, when
+    #: that node became Hunting Grounds.
+    floor_delta=5.0,
     #: Infinite Depths, 10 points at +2 floors per point per active type.
     floor_delta_per_type=20.0,
 )
 # THE CHEAP HALF OF THE EXPLORER BRANCH: its three unconditional speed nodes and
-# none of its six depth nodes. 21 of the branch's 316 points. Seven until the
-# owner's edit of 2026-12-17 made Exclusionary Mapping an experience node.
+# none of its five depth nodes. 21 of the branch's 316 points. Seven until the
+# owner's edit of 2026-12-17 made Exclusionary Mapping an experience node, six
+# until Charted Shortcuts became Hunting Grounds on 2026-12-30.
 #
 #   Pacing             10 points   -1% of dungeon run time per point
 #   Rapid Descent      10 points   -2.5% of dungeon run time per point
@@ -1950,8 +1978,9 @@ TREE_EXPLORER_AS_DESIGNED = EmpireTree(
 # was `Infinite Depths`'s 160 plus the tier-independent +20 the other four depth
 # nodes gave. The comment this replaces stated the node as +180, which is issue
 # #1427. From 2026-12-06 the total was +135: the 160 and the tier-independent
-# -25 of the other six. Since 2026-12-17 it is +145, Exclusionary Mapping's -10
-# gone with the owner's edit.
+# -25 of the other six. From 2026-12-17 it was +145, Exclusionary Mapping's -10
+# gone with the owner's edit, and since 2026-12-30 it is +165, Charted Shortcuts'
+# -20 gone when it became Hunting Grounds.
 #
 # **EVERY FIELD IS WRITTEN OUT, INCLUDING THE TEN THAT SIT AT THEIR DATACLASS
 # DEFAULT, AND THAT IS THE POINT RATHER THAN TIDINESS.** A field this build does

@@ -6,8 +6,9 @@ Only tests that need no copy of the workbook, by the owner's choice of 2026-12-1
 WHAT IS HELD. The repository's workbook and `game/Data/CityUpgrades.csv` both say "to a minimum of half the dungeon's
 starting depth", the minimum the game has used since the owner's edit of 2026-12-17 (`FCataclysmDungeon::
 MinimumWalkDays`). The row keeps its name and its numbers, so the C++ that maps it still finds it and the upgrade is
-worth what it was. And "5 fewer floors, to a minimum of 1." is unchanged, because the owner said floors may go down to
-1.
+worth what it was. That script left "5 fewer floors, to a minimum of 1." as it was, because the owner said then that
+floors may go down to 1. SINCE 2026-12-30 THEY MAY NOT: the owner limited the floors to half the starting floors, and
+the cell says so (`docs/DECISIONS.md` of that day; the last test here held the old sentence until then).
 """
 
 from __future__ import annotations
@@ -43,8 +44,9 @@ def test_the_csv_row_keeps_its_name_and_numbers_and_says_the_new_minimum():
     assert f'TEXT("{ROW}")' in MAPPING.read_text(encoding="utf-8"), "the C++ no longer maps the row by this name"
 
 
-def test_the_floor_upgrade_keeps_its_minimum_of_one():
+def test_the_floor_upgrade_says_half_the_starting_floors():
     ws = openpyxl.load_workbook(script.WORKBOOK, read_only=True)[script.SHEET]
     texts = [row[1] for row in ws.iter_rows(min_row=2, values_only=True) if row[0] == "Explorer"]
-    assert "Dungeons here have 5 fewer floors, to a minimum of 1." in texts, texts
+    assert "Dungeons here have 5 fewer floors, to a minimum of half the dungeon's starting floors." in texts, texts
+    assert "Dungeons here have 5 fewer floors, to a minimum of 1." not in texts, texts
     assert script.OLD not in texts

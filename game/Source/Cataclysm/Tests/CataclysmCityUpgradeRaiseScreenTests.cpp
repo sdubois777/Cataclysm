@@ -58,9 +58,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeRaiseOfferTest,
 
 /**
  * "Remove 25% of dungeons on this city" held on the Pillar at difficulty tier 1: its offer is a raise to tier 2 that
- * "removes 50% of this city's dungeons when built", for its Tier 2 Gold, 20,000, and 12 days, the button "Raise to tier
+ * "removes 50% of this city's dungeons when built", for its Tier 2 Gold, 20,000, and 12 days, the button "Raise to level
  * 2: removes 50% of this city's dungeons when built  --  20,000 gold, 12 days to build". Raised to tier 3 it is greyed,
- * "Raise  --  Already at tier 3.". An upgrade the city does not hold has no raise. Prints "RAISE OFFER".
+ * "Raise  --  Already at level 3.". An upgrade the city does not hold has no raise. Prints "RAISE OFFER".
  */
 bool FCataclysmCityUpgradeRaiseOfferTest::RunTest(const FString&)
 {
@@ -99,8 +99,8 @@ bool FCataclysmCityUpgradeRaiseOfferTest::RunTest(const FString&)
 	TestEqual(TEXT("and 12 days"), Remove->RaiseDays, 12);
 	TestTrue(TEXT("which can be paid"), Remove->bCanRaise);
 	TestEqual(TEXT("its button"), Button,
-			  FString(TEXT("Raise to tier 2: removes 50% of this city's dungeons when built  --  20,000 gold, 12 days to build")));
-	TestEqual(TEXT("at tier 3 it says so"), TopButton, FString(TEXT("Raise  --  Already at tier 3.")));
+			  FString(TEXT("Raise to level 2: removes 50% of this city's dungeons when built  --  20,000 gold, 12 days to build")));
+	TestEqual(TEXT("at tier 3 it says so"), TopButton, FString(TEXT("Raise  --  Already at level 3.")));
 	TestTrue(TEXT("and cannot be pressed"), Top != nullptr && !Top->bCanRaise);
 	TestFalse(TEXT("CONTROL: an upgrade not held is offered no raise"), Walls->bRaiseOffered);
 	TestEqual(TEXT("RaiseWhatFor says a raised maximum"),
@@ -109,7 +109,8 @@ bool FCataclysmCityUpgradeRaiseOfferTest::RunTest(const FString&)
 	// WHERE THE PLAYER BUYS FEWER FLOORS, THE SCREEN SAYS A COW LEVEL KEEPS ITS OWN. The owner, 2026-12-27.
 	TestEqual(TEXT("fewer floors, and a Cow Level keeps its own"),
 			  UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 10.0f, 0.0f),
-			  FString(TEXT("dungeons here have 10 fewer floors, to a minimum of 1; a Cow Level keeps its floors")));
+			  FString(TEXT("dungeons here have 10 fewer floors, to a minimum of half the dungeon's starting floors; a Cow "
+						   "Level keeps its floors")));
 	TestTrue(TEXT("and so does the upgrade's own text"),
 			 UCataclysmCityUpgradeMapping::EffectTextFor(TEXT("Explorer_Dungeons_here_have_5_fewer_floors_to_a"))
 				 .EndsWith(TEXT(" A Cow Level keeps its floors.")));
@@ -119,6 +120,77 @@ bool FCataclysmCityUpgradeRaiseOfferTest::RunTest(const FString&)
 	TestEqual(TEXT("and an interval"),
 			  UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect::HealDefenceEvery, 0.1f, 10.0f),
 			  FString(TEXT("every 10 days this city's defences heal 10%")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeRaiseLevelNotOpenTest,
+	"Cataclysm.CityUpgradeRaiseScreen.ALevelNotOpenYetSaysWhichTierOpensItWhereThePriceStood",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's yes of 2026-12-30. In a run that opens with its tier, at difficulty tier 1, "Remove 25% of dungeons on
+ * this city" held on the Pillar offers its raise greyed: "Raise to level 2: removes 50% of this city's dungeons when
+ * built  --  Level 2 opens in tier 2.", with gold enough and the price still its Tier 2 Gold; the purchase refuses it
+ * and the upgrade stays at level 1. At tier 2 the same button says the price again, and once level 2 is held the next
+ * says "Level 3 opens in tier 3.". CONTROL: the same city in a run that does not open with its tier shows the price at
+ * tier 1. Prints "RAISE NOT OPEN".
+ */
+bool FCataclysmCityUpgradeRaiseLevelNotOpenTest::RunTest(const FString&)
+{
+	using namespace CataclysmCityUpgradeRaiseScreenTest;
+
+	const auto ButtonIn = [](UCataclysmEmpireRun* Run, FCataclysmCityUpgradeOffer& OutOffer)
+	{
+		const TArray<FCataclysmCityUpgradeOffer> Offers =
+			UCataclysmCityScreenLayout::OffersFor(nullptr, Run, Run->Map->PillarId, PlentyOfGold);
+		const FCataclysmCityUpgradeOffer* Remove = OfferFor(Offers, RemoveRow);
+		OutOffer = Remove != nullptr ? *Remove : FCataclysmCityUpgradeOffer();
+		return Remove != nullptr ? UCataclysmCityScreenLayout::RaiseButtonTextFor(*Remove) : FString();
+	};
+
+	UCataclysmEmpireRun* Run = MakeRun(1);
+	Run->bOpensWithTheTier = true;
+	const int32 PillarId = Run->Map->PillarId;
+	Run->BuyCityUpgrade(PillarId, UCataclysmCityUpgradeMapping::MakeFromTable(RemoveRow));
+	FCataclysmCityUpgradeOffer AtOne;
+	const FString ButtonAtOne = ButtonIn(Run, AtOne);
+	const ECataclysmCityUpgradeResult Pressed = UCataclysmCityUpgradePurchase::Raise(nullptr, Run, PillarId, RemoveRow);
+	const int32 TierAfterThePress = Held(*Run, PillarId, RemoveRow) ? Held(*Run, PillarId, RemoveRow)->Tier : -1;
+
+	Run->DifficultyTier = 2;
+	FCataclysmCityUpgradeOffer AtTwo;
+	const FString ButtonAtTwo = ButtonIn(Run, AtTwo);
+	Run->RaiseCityUpgrade(PillarId, UCataclysmCityUpgradeMapping::MakeAtTier(RemoveRow, 2));
+	FCataclysmCityUpgradeOffer ThreeAtTwo;
+	const FString ButtonForThree = ButtonIn(Run, ThreeAtTwo);
+
+	UCataclysmEmpireRun* Older = MakeRun(1);
+	Older->BuyCityUpgrade(Older->Map->PillarId, UCataclysmCityUpgradeMapping::MakeFromTable(RemoveRow));
+	FCataclysmCityUpgradeOffer OlderOffer;
+	const FString OlderButton = ButtonIn(Older, OlderOffer);
+
+	AddInfo(FString::Printf(TEXT("RAISE NOT OPEN: at tier 1 \"%s\", price %lld, can %d, pressed \"%s\", level %d; at tier "
+								 "2 \"%s\"; level 3 at tier 2 \"%s\"; an older run at tier 1 \"%s\""),
+							*ButtonAtOne, AtOne.RaisePrice, AtOne.bCanRaise ? 1 : 0,
+							*UCataclysmCityUpgradeRules::ResultText(Pressed), TierAfterThePress, *ButtonAtTwo,
+							*ButtonForThree, *OlderButton));
+
+	TestEqual(TEXT("at tier 1 the button says which tier opens level 2, where the price stood"), ButtonAtOne,
+			  FString(TEXT("Raise to level 2: removes 50% of this city's dungeons when built  --  Level 2 opens in tier 2.")));
+	TestFalse(TEXT("and cannot be pressed, with gold enough"), AtOne.bCanRaise);
+	TestTrue(TEXT("because of the tier"), AtOne.bRaiseLevelNotOpenYet);
+	TestFalse(TEXT("and not for gold"), AtOne.bRaiseShortOfGold);
+	TestEqual(TEXT("the price stays its Tier 2 Gold"), AtOne.RaisePrice, static_cast<int64>(20000));
+	TestEqual(TEXT("the purchase refuses it"), Pressed, ECataclysmCityUpgradeResult::LevelNotOpenYet);
+	TestEqual(TEXT("and the upgrade stays at level 1"), TierAfterThePress, 1);
+	TestEqual(TEXT("at tier 2 the button says the price"), ButtonAtTwo,
+			  FString(TEXT("Raise to level 2: removes 50% of this city's dungeons when built  --  20,000 gold, 12 days to build")));
+	TestTrue(TEXT("and can be pressed"), AtTwo.bCanRaise);
+	TestEqual(TEXT("level 3 waits for tier 3"), ButtonForThree,
+			  FString(TEXT("Raise to level 3: removes 100% of this city's dungeons when built  --  Level 3 opens in tier 3.")));
+	TestEqual(TEXT("CONTROL: a run that does not open with its tier shows the price at tier 1"), OlderButton,
+			  FString(TEXT("Raise to level 2: removes 50% of this city's dungeons when built  --  20,000 gold, 12 days to build")));
+	TestFalse(TEXT("CONTROL: and no tier stops it"), OlderOffer.bRaiseLevelNotOpenYet);
 	return true;
 }
 

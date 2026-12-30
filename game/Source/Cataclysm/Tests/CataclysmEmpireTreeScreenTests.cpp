@@ -2169,9 +2169,10 @@ bool FCataclysmEmpireTreeScreenMapButtonPressTest::RunTest(const FString&)
 }
 
 /**
- * A NODE THAT LOWERS A DUNGEON'S FLOORS SAYS A COW LEVEL KEEPS ITS OWN, where the player would buy it: Tactical Entry,
- * Charted Shortcuts and Collapsed Passages. The owner, 2026-12-27: "Cow levels aren't supposed to let you reduce the number
- * of floors". CONTROL: Deep Boring, which adds floors, says nothing of it.
+ * A NODE THAT LOWERS A DUNGEON'S FLOORS SAYS A COW LEVEL KEEPS ITS OWN, where the player would buy it: Tactical Entry
+ * and Collapsed Passages. The owner, 2026-12-27: "Cow levels aren't supposed to let you reduce the number
+ * of floors". CONTROL: Deep Boring, which adds floors, says nothing of it, nor does Hunting Grounds, which stands where
+ * Charted Shortcuts took floors until 2026-12-30 and takes none.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCowLevelNoteTest,
 	"Cataclysm.EmpireTreeScreen.ANodeThatLowersFloorsSaysACowLevelKeepsItsOwn",
@@ -2185,12 +2186,14 @@ bool FCataclysmEmpireTreeCowLevelNoteTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FString Says = TEXT(" A Cow Level keeps its floors.");
-	for (const TCHAR* Node : { TEXT("keystone_0000002d"), TEXT("basic_expl_t3g"), TEXT("basic_expl_t4f") })
+	for (const TCHAR* Node : { TEXT("keystone_0000002d"), TEXT("basic_expl_t4f") })
 	{
 		TestEqual(FString::Printf(TEXT("%s says so"), Node), UCataclysmEmpireTreeLayout::CowLevelNote(Effects, FName(Node)), Says);
 	}
 	TestEqual(TEXT("CONTROL: Deep Boring says nothing of it"),
 			  UCataclysmEmpireTreeLayout::CowLevelNote(Effects, FName(TEXT("basic_0000002g"))), FString());
+	TestEqual(TEXT("CONTROL: nor does Hunting Grounds, which takes no floor"),
+			  UCataclysmEmpireTreeLayout::CowLevelNote(Effects, FName(TEXT("basic_expl_t3h"))), FString());
 	TestEqual(TEXT("CONTROL: nor does no node"), UCataclysmEmpireTreeLayout::CowLevelNote(Effects, NAME_None), FString());
 	return true;
 }

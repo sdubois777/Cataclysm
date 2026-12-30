@@ -962,6 +962,11 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// false: its run keeps everything open (`UCataclysmEmpireRun::OpenTier`).
 	Run.bOpensWithTheTier = Record.bOpensWithTheTier;
 
+	// AND THE RUN'S COUNT OF ITS GOLD: what it earned and still holds, and what it used of the gold of earlier runs. A
+	// record written before 2026-12-30 holds neither and reads 0 for both. Never below nought, whatever a file says.
+	Run.GoldOfThisRun = FMath::Max<int64>(0, Record.GoldOfThisRun);
+	Run.EarlierGoldUsed = FMath::Max<int64>(0, Record.EarlierGoldUsed);
+
 	// THE CITIES: each saved field onto the rebuilt map, by id.
 	Run.Map->UpgradeSlots = Record.CityUpgradeSlots;
 	for (const FCataclysmCity& Saved : Record.Cities)

@@ -1485,15 +1485,15 @@
       "dragging": false
     },
     {
-      "id": "basic_expl_t3g",
+      "id": "basic_expl_t3h",
       "position": {
         "x": 332.38509656688126,
         "y": 251.13559549363106
       },
       "data": {
         "kind": "basic",
-        "name": "Charted Shortcuts",
-        "description": "-1 floors to dungeons per point.",
+        "name": "Hunting Grounds",
+        "description": "2.5% of a dungeon's ordinary enemies per point become Elites, Legendaries or Heralds instead.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 20
@@ -1668,7 +1668,7 @@
       "data": {
         "kind": "basic",
         "name": "Collapsed Passages",
-        "description": "-1 floors to dungeons per point.",
+        "description": "-1 floors to dungeons per point, to a minimum of half the dungeon's starting floors.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 25
@@ -4550,7 +4550,7 @@
     {
       "id": "edge_expl_000000e2",
       "source": "basic_expl_t2e",
-      "target": "basic_expl_t3g",
+      "target": "basic_expl_t3h",
       "sourceHandle": "e",
       "targetHandle": "w",
       "type": "dependency",
@@ -4560,7 +4560,7 @@
     },
     {
       "id": "edge_expl_000000e3",
-      "source": "basic_expl_t3g",
+      "source": "basic_expl_t3h",
       "target": "basic_expl_t3e",
       "sourceHandle": "s",
       "targetHandle": "n",
@@ -4692,7 +4692,7 @@
     },
     {
       "id": "edge_expl_000000f7",
-      "source": "basic_expl_t3g",
+      "source": "basic_expl_t3h",
       "target": "basic_expl_t3c",
       "sourceHandle": "s",
       "targetHandle": "n",

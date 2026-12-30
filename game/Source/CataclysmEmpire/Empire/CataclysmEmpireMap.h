@@ -370,7 +370,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	/**
 	 * Floors added to every dungeon made, the boss's count too: Deep Boring, Architect of Greed, The Collector's Decree,
 	 * and Architectural Insight to its cap of +10 (W3, W4); Exclusionary Mapping took floors off until the owner's text
-	 * of 2026-12-17. Never below one floor.
+	 * of 2026-12-17. A dungeon never goes below half its starting floors (`UCataclysmSurgeScheduler::FewestFloorsFor`,
+	 * the owner, 2026-12-30; one floor until then).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 FloorsAdded = 0;

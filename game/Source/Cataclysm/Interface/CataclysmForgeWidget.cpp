@@ -157,7 +157,10 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	Stones = UCataclysmForgeLayout::StonesLine(Inventory);
 	// THE GOLD HELD, the screen's top line (crafting slice 1).
 	int64 GoldHeld = 0;
-	GoldWords = UCataclysmGameInstance::GoldHeldBy(Context(), GoldHeld) ? ACataclysmDroppedItem::GoldName(GoldHeld) : FString();
+	// WHAT CAN BE USED, and on one more line what the run's tier has not opened (2026-12-30).
+	GoldWords = UCataclysmGameInstance::GoldHeldBy(Context(), GoldHeld)
+		? UCataclysmGameInstance::WithTheGoldClosedLine(Context(), ACataclysmDroppedItem::GoldName(GoldHeld))
+		: FString();
 
 	// THE PIECE CHOSEN STAYS CHOSEN while it is listed, so a raised piece shows its next step. A piece that is gone --
 	// taken off, put down -- leaves nothing chosen.

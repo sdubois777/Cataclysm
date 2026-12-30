@@ -191,6 +191,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	const ECataclysmSurgeMode Mode = Won->Surges != nullptr ? Won->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Won->Surges != nullptr ? Won->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> WonCataclysms = Won->ActiveCataclysms; // The next run keeps them (step 6).
+	const int64 GoldOfTheWonRun = Won->GoldOfThisRun;	  // And goes on counting its gold where this one stopped:
+	const int64 EarlierGoldTheWonRunUsed = Won->EarlierGoldUsed; // see `UCataclysmEmpireRun::GoldOfThisRun`.
 
 	// 2. THE CHARACTER'S DRAW. One that never drew a seed is given the seed its identifier gives, the seed its record is
 	// written with in any case (`FCataclysmSaveGather::CharacterFrom`), so the boss paid for and the next run agree
@@ -251,6 +253,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, TierNow,
 																NextCataclysms);
 	Next->NoteLastRunWon(WonDay, TierWon, Against, PassivePoints);
+	Next->GoldOfThisRun = GoldOfTheWonRun;
+	Next->EarlierGoldUsed = EarlierGoldTheWonRunUsed;
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Run won on day %d at tier %d against %s: %d passive points. The next run is at tier %d, facing %d "
@@ -288,6 +292,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	const ECataclysmSurgeMode Mode = Lost->Surges != nullptr ? Lost->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Lost->Surges != nullptr ? Lost->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> LostCataclysms = Lost->ActiveCataclysms; // The next run faces them (step 4).
+	const int64 GoldOfTheLostRun = Lost->GoldOfThisRun;		// And counts its gold on, so a loss gives no new limit:
+	const int64 EarlierGoldTheLostRunUsed = Lost->EarlierGoldUsed; // see `UCataclysmEmpireRun::GoldOfThisRun`.
 
 	// 2. THE CHARACTER'S DRAW, given as a win gives it to a character that never drew one, so the next run faces the
 	// Cataclysms its record will say it faces.
@@ -311,6 +317,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, Tier,
 																LostCataclysms, bOpensWithTheTier);
 	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas, bToTheDouble, Dungeon);
+	Next->GoldOfThisRun = GoldOfTheLostRun;
+	Next->EarlierGoldUsed = EarlierGoldTheLostRunUsed;
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Run lost on day %d at tier %d: the character %s %s %d of %d of %s. The next run replays tier %d, facing "
@@ -550,35 +558,112 @@ namespace CataclysmGameInstanceGold
 																	  : nullptr;
 		return Character != nullptr ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 	}
+
+	/**
+	 * THE WHOLE BALANCE OF THE CHARACTER PLAYING, the gold its run's tier has not opened included. Only the functions
+	 * of this file read it, to say what of it can be used; everything else asks `GoldHeldBy`.
+	 */
+	bool WholeBalance(const UObject* WorldContext, int64& OutGold)
+	{
+		OutGold = 0;
+		const ACataclysmPlayerState* State = PlayingState(WorldContext);
+		if (State == nullptr)
+		{
+			return false;
+		}
+
+		// A SOLO SELF-FOUND CHARACTER'S OWN: the design's Storage section, "its gold is its own and is shared with
+		// nothing". Issue #2742, the owner's ruling of 2026-11-18.
+		const FCataclysmCharacterPartition& Partition = State->GetPartition();
+		if (Partition.bSoloSelfFound)
+		{
+			OutGold = State->GetOwnGold();
+			return true;
+		}
+
+		// EVERY OTHER CHARACTER'S LETHALITY MODE'S, held once per partition in the account record.
+		UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(WorldContext);
+		const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(Partition) : nullptr;
+		if (Account == nullptr)
+		{
+			return false;
+		}
+		OutGold = Account->Gold;
+		return true;
+	}
+
+	/** The run whose record counts this world's gold, or null: never begun here. */
+	UCataclysmEmpireRun* RunOf(const UObject* WorldContext)
+	{
+		return UCataclysmGameInstance::EmpireRunFor(WorldContext, /*bStartIfNone=*/false);
+	}
+
+	/**
+	 * WHAT OF A BALANCE CAN BE USED IN THE RUN BEING PLAYED: `UCataclysmEmpireRun::UsableGoldOf`. The owner's yes of
+	 * 2026-12-30. With no run there is no record to count the gold of earlier runs against, and all of it can.
+	 */
+	int64 UsableOf(const UObject* WorldContext, int64 Balance)
+	{
+		const UCataclysmEmpireRun* Run = RunOf(WorldContext);
+		return Run != nullptr ? Run->UsableGoldOf(Balance) : FMath::Max<int64>(0, Balance);
+	}
+
+	/** `Gold` was added to a balance that held `BalanceBefore`: the run being played counts it as its own. */
+	void NoteEarned(const UObject* WorldContext, int64 Gold, int64 BalanceBefore)
+	{
+		if (UCataclysmEmpireRun* Run = RunOf(WorldContext))
+		{
+			Run->NoteGoldEarned(Gold, BalanceBefore);
+		}
+	}
+
+	/** `Gold` was paid from a balance that held `BalanceBefore`: the run's own gold first, then the earlier gold. */
+	void NoteSpent(const UObject* WorldContext, int64 Gold, int64 BalanceBefore)
+	{
+		if (UCataclysmEmpireRun* Run = RunOf(WorldContext))
+		{
+			Run->NoteGoldSpent(Gold, BalanceBefore);
+		}
+	}
 }
 
 bool UCataclysmGameInstance::GoldHeldBy(const UObject* WorldContext, int64& OutGold)
 {
-	OutGold = 0;
-	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
-	if (State == nullptr)
+	int64 Whole = 0;
+	if (!CataclysmGameInstanceGold::WholeBalance(WorldContext, Whole))
 	{
+		OutGold = 0;
 		return false;
 	}
-
-	// A SOLO SELF-FOUND CHARACTER'S OWN: the design's Storage section, "its gold is its own and is shared with
-	// nothing". Issue #2742, the owner's ruling of 2026-11-18.
-	const FCataclysmCharacterPartition& Partition = State->GetPartition();
-	if (Partition.bSoloSelfFound)
-	{
-		OutGold = State->GetOwnGold();
-		return true;
-	}
-
-	// EVERY OTHER CHARACTER'S LETHALITY MODE'S, held once per partition in the account record.
-	UCataclysmGameInstance* Instance = In(WorldContext);
-	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(Partition) : nullptr;
-	if (Account == nullptr)
-	{
-		return false;
-	}
-	OutGold = Account->Gold;
+	OutGold = CataclysmGameInstanceGold::UsableOf(WorldContext, Whole);
 	return true;
+}
+
+bool UCataclysmGameInstance::GoldClosedBy(const UObject* WorldContext, int64& OutClosed)
+{
+	int64 Whole = 0;
+	if (!CataclysmGameInstanceGold::WholeBalance(WorldContext, Whole))
+	{
+		OutClosed = 0;
+		return false;
+	}
+	OutClosed = FMath::Max<int64>(0, Whole - CataclysmGameInstanceGold::UsableOf(WorldContext, Whole));
+	return true;
+}
+
+FString UCataclysmGameInstance::GoldClosedText(const UObject* WorldContext)
+{
+	int64 Closed = 0;
+	return GoldClosedBy(WorldContext, Closed) && Closed > 0
+		? FString::Printf(TEXT("%s more from earlier runs opens in higher tiers."),
+						  *ACataclysmDroppedItem::GoldAmountText(Closed))
+		: FString();
+}
+
+FString UCataclysmGameInstance::WithTheGoldClosedLine(const UObject* WorldContext, const FString& Shown)
+{
+	const FString Closed = Shown.IsEmpty() ? FString() : GoldClosedText(WorldContext);
+	return Closed.IsEmpty() ? Shown : Shown + TEXT("\n") + Closed;
 }
 
 bool UCataclysmGameInstance::AddGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter)
@@ -595,15 +680,24 @@ bool UCataclysmGameInstance::AddGoldFor(const UObject* WorldContext, int64 Gold,
 		return false;
 	}
 
+	// WHATEVER IS ADDED IS THE GOLD OF THE RUN BEING PLAYED, counted beside the balance it went into. 2026-12-30.
 	if (State->GetPartition().bSoloSelfFound)
 	{
+		const int64 Before = State->GetOwnGold();
 		State->AddOwnGold(Gold);
+		CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold, Before);
 		bOutIntoTheCharacter = true;
 		return true;
 	}
 
 	UCataclysmGameInstance* Instance = In(WorldContext);
-	return Instance != nullptr && Instance->BankGold(State->GetPartition(), Gold) != nullptr;
+	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->BankGold(State->GetPartition(), Gold) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold, Account->Gold - Gold);
+	return true;
 }
 
 bool UCataclysmGameInstance::EarnGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter,
@@ -650,13 +744,16 @@ bool UCataclysmGameInstance::SpendGoldFor(const UObject* WorldContext, int64 Gol
 	}
 
 	// A SOLO SELF-FOUND CHARACTER PAYS FROM ITS OWN, as it earns into its own (the owner's ruling of 2026-11-18).
+	// ONLY THE GOLD THAT CAN BE USED PAYS, the run's own first (2026-12-30): `UsableOf`, then `NoteSpent`.
 	if (State->GetPartition().bSoloSelfFound)
 	{
-		if (State->GetOwnGold() < Gold)
+		const int64 Before = State->GetOwnGold();
+		if (CataclysmGameInstanceGold::UsableOf(WorldContext, Before) < Gold)
 		{
 			return false;
 		}
-		State->SetOwnGold(State->GetOwnGold() - Gold);
+		CataclysmGameInstanceGold::NoteSpent(WorldContext, Gold, Before);
+		State->SetOwnGold(Before - Gold);
 		bOutFromTheCharacter = true;
 		return true;
 	}
@@ -664,10 +761,11 @@ bool UCataclysmGameInstance::SpendGoldFor(const UObject* WorldContext, int64 Gol
 	// EVERY OTHER CHARACTER FROM ITS LETHALITY MODE'S ACCOUNT, all or nothing.
 	UCataclysmGameInstance* Instance = In(WorldContext);
 	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
-	if (Account == nullptr || Account->Gold < Gold)
+	if (Account == nullptr || CataclysmGameInstanceGold::UsableOf(WorldContext, Account->Gold) < Gold)
 	{
 		return false;
 	}
+	CataclysmGameInstanceGold::NoteSpent(WorldContext, Gold, Account->Gold);
 	Account->Gold -= Gold;
 	return true;
 }
@@ -931,31 +1029,36 @@ bool UCataclysmGameInstance::SpendGoldOnCreditFor(const UObject* WorldContext, i
 	// A SOLO SELF-FOUND CHARACTER BORROWS AGAINST ITS OWN, as it pays from its own.
 	if (State->GetPartition().bSoloSelfFound)
 	{
-		const int64 Short = Price - State->GetOwnGold();
+		const int64 Before = State->GetOwnGold();
+		const int64 Usable = CataclysmGameInstanceGold::UsableOf(WorldContext, Before);
+		const int64 Short = Price - Usable;
 		if (State->GetOwnGoldOwed() > 0 || Short <= 0 || Short > Allowance)
 		{
 			return false;
 		}
-		State->SetOwnGold(0);
+		CataclysmGameInstanceGold::NoteSpent(WorldContext, Usable, Before);
+		State->SetOwnGold(Before - Usable);
 		State->SetOwnGoldOwed(Short, bRepaidDaily ? CataclysmGameInstanceGold::DailyPartOf(Short) : 0);
 		bOutFromTheCharacter = true;
 		OutOwed = Short;
 		return true;
 	}
 
-	// EVERY OTHER CHARACTER AGAINST ITS LETHALITY MODE'S ACCOUNT: the whole balance, and the rest owed (D2).
+	// EVERY OTHER CHARACTER AGAINST ITS LETHALITY MODE'S ACCOUNT: all the gold that can be used, and the rest owed (D2).
 	UCataclysmGameInstance* Instance = In(WorldContext);
 	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
 	if (Account == nullptr)
 	{
 		return false;
 	}
-	const int64 Short = Price - Account->Gold;
+	const int64 Usable = CataclysmGameInstanceGold::UsableOf(WorldContext, Account->Gold);
+	const int64 Short = Price - Usable;
 	if (Account->GoldOwed > 0 || Short <= 0 || Short > Allowance)
 	{
 		return false;
 	}
-	Account->Gold = 0;
+	CataclysmGameInstanceGold::NoteSpent(WorldContext, Usable, Account->Gold);
+	Account->Gold -= Usable;
 	Account->GoldOwed = Short;
 	Account->GoldOwedEachDay = bRepaidDaily ? CataclysmGameInstanceGold::DailyPartOf(Short) : 0;
 	OutOwed = Short;
@@ -971,6 +1074,7 @@ bool UCataclysmGameInstance::UndoCreditFor(const UObject* WorldContext, int64 Ta
 	}
 	if (State->GetPartition().bSoloSelfFound)
 	{
+		CataclysmGameInstanceGold::NoteEarned(WorldContext, FMath::Max<int64>(0, Taken), State->GetOwnGold());
 		State->SetOwnGold(State->GetOwnGold() + FMath::Max<int64>(0, Taken));
 		State->SetOwnGoldOwed(State->GetOwnGoldOwed() - FMath::Max<int64>(0, Owed), State->GetOwnGoldOwedEachDay());
 		return true;
@@ -981,6 +1085,7 @@ bool UCataclysmGameInstance::UndoCreditFor(const UObject* WorldContext, int64 Ta
 	{
 		return false;
 	}
+	CataclysmGameInstanceGold::NoteEarned(WorldContext, FMath::Max<int64>(0, Taken), Account->Gold);
 	Account->Gold += FMath::Max<int64>(0, Taken);
 	Account->GoldOwed -= FMath::Max<int64>(0, Owed);
 	CataclysmGameInstanceGold::SettleAccountDebt(*Account);
@@ -1015,6 +1120,7 @@ bool UCataclysmGameInstance::AddPickedUpGoldFor(const UObject* WorldContext, int
 	{
 		OutRepaid = FMath::Min(Gold, State->GetOwnGoldOwed());
 		State->SetOwnGoldOwed(State->GetOwnGoldOwed() - OutRepaid, State->GetOwnGoldOwedEachDay());
+		CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold - OutRepaid, State->GetOwnGold());
 		State->AddOwnGold(Gold - OutRepaid);
 		bOutIntoTheCharacter = true;
 		return true;
@@ -1028,6 +1134,7 @@ bool UCataclysmGameInstance::AddPickedUpGoldFor(const UObject* WorldContext, int
 	OutRepaid = FMath::Min(Gold, FMath::Max<int64>(0, Account->GoldOwed));
 	Account->GoldOwed -= OutRepaid;
 	CataclysmGameInstanceGold::SettleAccountDebt(*Account);
+	CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold - OutRepaid, Account->Gold);
 	Account->Gold += Gold - OutRepaid;
 	return true;
 }
@@ -1041,14 +1148,16 @@ int64 UCataclysmGameInstance::RepayTheDaysPartFor(const UObject* WorldContext, b
 		return 0;
 	}
 
-	// THE PART SAVED AT THE PURCHASE, OR THE DEBT OR THE BALANCE IF LESS (D4).
+	// THE PART SAVED AT THE PURCHASE, OR THE DEBT OR THE GOLD THAT CAN BE USED IF LESS (D4).
 	if (State->GetPartition().bSoloSelfFound)
 	{
+		const int64 Before = State->GetOwnGold();
 		const int64 Paid = FMath::Max<int64>(0, FMath::Min3(State->GetOwnGoldOwedEachDay(), State->GetOwnGoldOwed(),
-															 State->GetOwnGold()));
+															 CataclysmGameInstanceGold::UsableOf(WorldContext, Before)));
 		if (Paid > 0)
 		{
-			State->SetOwnGold(State->GetOwnGold() - Paid);
+			CataclysmGameInstanceGold::NoteSpent(WorldContext, Paid, Before);
+			State->SetOwnGold(Before - Paid);
 			State->SetOwnGoldOwed(State->GetOwnGoldOwed() - Paid, State->GetOwnGoldOwedEachDay());
 			bOutFromTheCharacter = true;
 		}
@@ -1060,9 +1169,11 @@ int64 UCataclysmGameInstance::RepayTheDaysPartFor(const UObject* WorldContext, b
 	{
 		return 0;
 	}
-	const int64 Paid = FMath::Max<int64>(0, FMath::Min3(Account->GoldOwedEachDay, Account->GoldOwed, Account->Gold));
+	const int64 Paid = FMath::Max<int64>(0, FMath::Min3(Account->GoldOwedEachDay, Account->GoldOwed,
+														 CataclysmGameInstanceGold::UsableOf(WorldContext, Account->Gold)));
 	if (Paid > 0)
 	{
+		CataclysmGameInstanceGold::NoteSpent(WorldContext, Paid, Account->Gold);
 		Account->Gold -= Paid;
 		Account->GoldOwed -= Paid;
 		CataclysmGameInstanceGold::SettleAccountDebt(*Account);

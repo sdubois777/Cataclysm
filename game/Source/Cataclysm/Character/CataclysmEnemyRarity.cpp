@@ -90,17 +90,51 @@ FString UCataclysmEnemyRarity::RarityNameForStep(
 	return Found;
 }
 
+void UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised(const UDataTable* EnemyRarityTable, float CommonsRaised,
+															TArray<int32>& OutSteps, TArray<float>& OutWeights)
+{
+	SpawnableSteps(EnemyRarityTable, OutSteps);
+	OutWeights.Reset(OutSteps.Num());
+	float Higher = 0.0f;
+	for (const int32 Step : OutSteps)
+	{
+		const float Weight = SpawnWeightForStep(EnemyRarityTable, Step);
+		OutWeights.Add(Weight);
+		Higher += Step > 0 ? Weight : 0.0f;
+	}
+
+	// NOTHING TO MOVE, OR NOWHERE TO MOVE IT: the table's own weights, untouched, so no point in Hunting Grounds draws
+	// exactly as before it existed. The steps are sorted, so Common, step 0, is the first when the table weights it.
+	const float Share = FMath::Clamp(CommonsRaised, 0.0f, 1.0f);
+	if (Share <= 0.0f || Higher <= 0.0f || OutSteps.IsEmpty() || OutSteps[0] != 0)
+	{
+		return;
+	}
+
+	// THE SHARE OF THE COMMONS GOES TO THE HIGHER RANKS IN THEIR OWN PROPORTION, read from the table (20:15:6 for
+	// Elite, Legendary and Herald on 2026-12-30). The sum of the weights is what it was.
+	const float Moved = OutWeights[0] * Share;
+	OutWeights[0] -= Moved;
+	for (int32 Index = 1; Index < OutWeights.Num(); ++Index)
+	{
+		OutWeights[Index] += Moved * OutWeights[Index] / Higher;
+	}
+}
+
 int32 UCataclysmEnemyRarity::RollRarityStep(const UDataTable* EnemyRarityTable,
-											FRandomStream& Stream)
+											FRandomStream& Stream, float CommonsRaised)
 {
 	TArray<int32> Steps;
-	SpawnableSteps(EnemyRarityTable, Steps);
+	TArray<float> Weights;
+	SpawnWeightsWithCommonsRaised(EnemyRarityTable, CommonsRaised, Steps, Weights);
 	if (Steps.IsEmpty())
 	{
 		// COMMON IS THE RIGHT ANSWER TO "SOMETHING WENT WRONG". See the header.
 		return 0;
 	}
 
+	// THE TABLE'S OWN WEIGHTS ADDED UP, AS BEFORE HUNTING GROUNDS, so the one draw below asks the stream for the same
+	// number whatever share is raised: moving weight between the ranks does not change their sum.
 	float Total = 0.0f;
 	for (const int32 Step : Steps)
 	{
@@ -115,15 +149,17 @@ int32 UCataclysmEnemyRarity::RollRarityStep(const UDataTable* EnemyRarityTable,
 	// to write a table whose weights do not sum to one, so it is one here; but
 	// this reads an asset that could have been rebuilt from an older CSV, and a
 	// draw against an assumed total would silently favour the last rung.
+	//
+	// ONE DRAW, WHATEVER IS RAISED, so the stream stands where it stood and every later draw of a floor is unmoved.
 	const float Drawn = Stream.FRandRange(0.0f, Total);
 
 	float Running = 0.0f;
-	for (const int32 Step : Steps)
+	for (int32 Index = 0; Index < Steps.Num(); ++Index)
 	{
-		Running += SpawnWeightForStep(EnemyRarityTable, Step);
+		Running += Weights[Index];
 		if (Drawn <= Running)
 		{
-			return Step;
+			return Steps[Index];
 		}
 	}
 

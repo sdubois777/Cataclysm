@@ -97,6 +97,63 @@ int32 UCataclysmEmpireRun::OpenTierOf(const UCataclysmEmpireRun* Run)
 	return Run != nullptr ? Run->OpenTier() : OpenTierWithoutARun;
 }
 
+int64 UCataclysmEmpireRun::EarlierGoldLimitFor(int32 InOpenTier)
+{
+	if (InOpenTier >= EverythingOpenTier)
+	{
+		return AllEarlierGold;
+	}
+	return InOpenTier == 3 ? EarlierGoldAtOpenTierThree
+						   : InOpenTier == 2 ? EarlierGoldAtOpenTierTwo : EarlierGoldAtOpenTierOne;
+}
+
+namespace CataclysmEmpireRunGold
+{
+	/** This run's gold as it stands in a balance: never more than the balance, which another character of the same
+	 *  account may have paid from since this run last counted. */
+	int64 ThisRunsIn(int64 GoldOfThisRun, int64 Balance)
+	{
+		return FMath::Clamp<int64>(GoldOfThisRun, 0, FMath::Max<int64>(0, Balance));
+	}
+}
+
+int64 UCataclysmEmpireRun::UsableGoldOf(int64 Balance) const
+{
+	const int64 Held = FMath::Max<int64>(0, Balance);
+	const int64 ThisRuns = CataclysmEmpireRunGold::ThisRunsIn(GoldOfThisRun, Held);
+	// WHAT THE LIMIT LEAVES OF THE EARLIER GOLD. Taken as the smaller of two before it is added, so "all of it" cannot
+	// run over.
+	const int64 Open = FMath::Max<int64>(0, EarlierGoldLimitFor(OpenTier()) - FMath::Max<int64>(0, EarlierGoldUsed));
+	return ThisRuns + FMath::Min(Held - ThisRuns, Open);
+}
+
+void UCataclysmEmpireRun::NoteGoldEarned(int64 Gold, int64 BalanceBefore)
+{
+	if (Gold > 0)
+	{
+		GoldOfThisRun = CataclysmEmpireRunGold::ThisRunsIn(GoldOfThisRun, BalanceBefore) + Gold;
+	}
+}
+
+void UCataclysmEmpireRun::NoteGoldSpent(int64 Gold, int64 BalanceBefore)
+{
+	if (Gold <= 0)
+	{
+		return;
+	}
+	const int64 ThisRuns = CataclysmEmpireRunGold::ThisRunsIn(GoldOfThisRun, BalanceBefore);
+	const int64 FromThisRun = FMath::Min(Gold, ThisRuns);
+	GoldOfThisRun = ThisRuns - FromThisRun;
+
+	// COUNTED ONLY WHILE A LIMIT STANDS. A run with everything open, from tier 4 or one played before 2026-12-30 until
+	// it finishes its tier, pays from its earlier gold freely, and that is not held against the limit of the tier it
+	// enters next.
+	if (EarlierGoldLimitFor(OpenTier()) != AllEarlierGold)
+	{
+		EarlierGoldUsed = FMath::Max<int64>(0, EarlierGoldUsed) + (Gold - FromThisRun);
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Starting a run
 // ---------------------------------------------------------------------------
@@ -3687,6 +3744,14 @@ ECataclysmCityUpgradeResult UCataclysmEmpireRun::WouldRaiseCityUpgrade(
 	if (Raised.Tier != Held->Tier + 1)
 	{
 		return ECataclysmCityUpgradeResult::NotAnUpgrade;
+	}
+	// THE LEVEL OPENS WITH THE RUN'S TIER: level 2 from open tier 2, level 3 from 3. The owner's yes of 2026-12-30.
+	// ONLY THE RAISE ASKS: a purchase is level 1, open in every run, and a level held or being built keeps working,
+	// because nothing that reads `FCataclysmCityUpgrade::Tier` asks which tier is open. BEFORE THE BUILD UNDER WAY AND
+	// THE GOLD, which waiting or earning would change; this one changes only with the tier.
+	if (OpenTier() < UCataclysmCityUpgradeRules::OpenTierForLevel(Raised.Tier))
+	{
+		return ECataclysmCityUpgradeResult::LevelNotOpenYet;
 	}
 	// THE CITY'S ONE BUILD AT A TIME (Q8, derived from issue #2825's rule).
 	if (!City->Building.IsEmpty())

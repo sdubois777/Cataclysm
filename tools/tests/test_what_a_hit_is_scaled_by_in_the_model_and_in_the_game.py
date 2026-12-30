@@ -176,7 +176,8 @@ def test_the_game_keeps_the_rolled_depth_apart_from_what_an_upgrade_moved(
     roll = ("Dungeon.Floors = FMath::Max(1, Stream.RandRange("
             "Spec.LeastFloors, Spec.MostFloors));")
     kept = "const int32 Rolled = Dungeon.Floors;"
-    moved = "Dungeon.Floors = FMath::Max(1, Dungeon.Floors + Deeper - Shallower);"
+    # HELD AT HALF THE ROLLED DEPTH SINCE 2026-12-30 (`FewestFloorsFor`); at one floor until then.
+    moved = "Dungeon.Floors = FMath::Max(FewestFloorsFor(Rolled), Dungeon.Floors + Deeper - Shallower);"
     stored = "Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;"
     marks = (roll, kept, moved, stored)
     for mark in marks + ("ECataclysmCityUpgradeEffect::DungeonFloorsMore",

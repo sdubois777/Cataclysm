@@ -117,7 +117,8 @@ FLOOR_NODES = (
     ("Deep Boring", 1.0, "+1 floors to dungeons per point"),
     # Exclusionary Mapping's -1 a point until 2026-12-17; see EXPERIENCE_NODES.
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes.
-    ("Charted Shortcuts", -1.0, "-1 floors to dungeons per point"),
+    # Charted Shortcuts' -1 a point until 2026-12-30, when it became Hunting
+    # Grounds, which raises the rank of Common enemies and moves no floor.
     ("Collapsed Passages", -1.0, "-1 floors to dungeons per point"),
 )
 
@@ -261,8 +262,9 @@ class TestThePresetIsWhatTheGraphSays:
         assert [days_removed(nodes, n) for n in (1, 2, 3, 8)] == [0, 0, 0, 0]
         # [40, 180] until 2026-12-06, when Charted Shortcuts and Collapsed
         # Passages took 45 floors off every tier; [-5, 135] until 2026-12-17,
-        # when Exclusionary Mapping's -10 left.
-        assert [floors_added(nodes, n) for n in (1, 8)] == [5, 145]
+        # when Exclusionary Mapping's -10 left; [5, 145] until 2026-12-30, when
+        # Charted Shortcuts' -20 left.
+        assert [floors_added(nodes, n) for n in (1, 8)] == [25, 165]
 
     def test_the_comment_above_the_constant_states_the_same_totals(self, nodes):
         """**THE TYPED COPY, WHICH IS NOT THE SAME THING AS THE COMPUTED ONE.**
@@ -395,7 +397,7 @@ class TestThePresetIsWhatTheGraphSays:
             "flat days. The four nodes that supplied them moved into "
             "`run_days_mult`; they were not added to a second term.")
 
-    def test_no_flat_days_are_left_and_the_floors_are_the_six_depth_nodes(
+    def test_no_flat_days_are_left_and_the_floors_are_the_five_depth_nodes(
             self, preset):
         """**THE NUMBER 70 IS IN THIS PROJECT'S HISTORY TWICE AND IS NOW
         NEITHER.**
@@ -418,8 +420,10 @@ class TestThePresetIsWhatTheGraphSays:
             "2026-12-17 made Sovereign's Haste an experience node.")
         # 40 until 2026-12-06: Charted Shortcuts and Collapsed Passages remove 45.
         # -5 until 2026-12-17: Exclusionary Mapping's -10 left.
-        assert preset.floors_added(1) == 5.0, (
-            "the branch's six depth nodes. Issue #1386 added the first five.")
+        # 5 until 2026-12-30: Charted Shortcuts' -20 left.
+        assert preset.floors_added(1) == 25.0, (
+            "the branch's five depth nodes. Issue #1386 added the first five; "
+            "it was six until Charted Shortcuts became Hunting Grounds.")
 
 
 class TestTheExclusionsStillHaveTheirReasons:

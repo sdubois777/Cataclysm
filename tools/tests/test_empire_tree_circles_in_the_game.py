@@ -449,6 +449,41 @@ def test_the_example_save_files_hold_the_values() -> None:
 # The automation tests named for these rules
 # --------------------------------------------------------------------------
 
+# --------------------------------------------------------------------------
+# 7. Across the two parts of 2026-12-30: Hunting Grounds
+# --------------------------------------------------------------------------
+
+def test_hunting_grounds_stands_in_circle_3_and_the_dungeon_reads_it_through_the_filter() -> None:
+    """So it raises no enemy's rank in a run of tier 1 or 2 that opens with its tier, and does from tier 3."""
+    with (REPO_ROOT / "game" / "Data" / "EmpireTreeNodes.csv").open(encoding="utf-8", newline="") as handle:
+        rows = {row["Name"]: row for row in csv.DictReader(handle)}
+    assert "basic_expl_t3g" not in rows, "Charted Shortcuts' row is back; its points were returned on 2026-12-30"
+    assert rows["basic_expl_t3h"]["NodeName"] == "Hunting Grounds"
+    assert rows["basic_expl_t3h"]["WorksFromTier"] == "3", (
+        "Hunting Grounds stands where Charted Shortcuts stood, between the circles at 410 and 540")
+    collapsed = [row for row in rows.values() if row["NodeName"] == "Collapsed Passages"]
+    assert [row["WorksFromTier"] for row in collapsed] == ["4"], (
+        "the owner: \"swap charted shortcuts and collapsed passages so the floor cutting one is further up the tree\"")
+    with (REPO_ROOT / "game" / "Data" / "EmpireTreeEffects.csv").open(encoding="utf-8", newline="") as handle:
+        effects = [row for row in csv.DictReader(handle) if row["Node"] == "basic_expl_t3h"]
+    assert [(row["Effect"], row["PerPoint"]) for row in effects] == [("CommonEnemiesRaised", "0.025")]
+
+    # ONE READER OF THE SHARE, the dungeon's, and it asks the game instance, which filters by the tier that is open.
+    mode_cpp = GAME / "Dungeon" / "CataclysmDungeonGameMode.cpp"
+    readers = {name: count for name, count in named_outside_the_tests("CommonEnemiesRaised").items()
+               if "EmpireTree" not in name and "DataRows" not in name}
+    mode = doors.flat(doors.code(mode_cpp))
+    assert "EmpireTreePlayerBonusesHere().CommonEnemiesRaised" in mode, (
+        f"the dungeon no longer reads Hunting Grounds' share where this expects; it is named in {readers}")
+    assert mode.count("PlayerBonusesFor(") == mode.count("UCataclysmGameInstance::EmpireTreePlayerBonusesFor("), (
+        "the dungeon's game mode works a player bonus out of a tree itself, past the filter")
+    here = body(mode_cpp, "FCataclysmEmpireTreePlayerBonuses ACataclysmDungeonGameMode::EmpireTreePlayerBonusesHere(")
+    assert here.endswith("return UCataclysmGameInstance::EmpireTreePlayerBonusesFor(this); }"), (
+        f"the dungeon's bonuses are no longer the filtered ones: {here}")
+    filtered = body(INSTANCE_CPP, "FCataclysmEmpireTreePlayerBonuses UCataclysmGameInstance::EmpireTreePlayerBonusesFor(")
+    assert "WakingEmpireTreeFor(WorldContext, " in filtered
+
+
 def test_the_automation_tests_named_for_the_rules_exist() -> None:
     for path, names in (
         (CIRCLES_TESTS, (
@@ -462,6 +497,7 @@ def test_the_automation_tests_named_for_the_rules_exist() -> None:
             "Cataclysm.EmpireTreeCircles.AFreeRespecWritesTheRunItsCitiesWereScaledIn",
             "Cataclysm.EmpireTreeCircles.AMarkOfTheOldLimitsIsMeasuredWithTheTreeTheLoadedRunHasOpen",
             "Cataclysm.EmpireTreeCircles.APracticeFightOpensWhatTheCampaignsRunOpens",
+            "Cataclysm.EmpireTreeCircles.HuntingGroundsRaisesNoEnemysRankBeforeTier3",
         )),
         (SCREEN_TESTS, (
             "Cataclysm.EmpireTreeScreen.ASleepingNodeIsDrawnDimAndSaysFromWhichTierItWorks",

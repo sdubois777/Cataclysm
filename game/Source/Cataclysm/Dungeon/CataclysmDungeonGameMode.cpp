@@ -1945,6 +1945,10 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	// (`docs/Proposal_Death_Cataclysm_Boss.md`). The ARENA'S Cataclysm, arena N on floor N, and not the one that sent
 	// the dungeon: the two differ whenever several Cataclysms are active.
 	Dungeon.ArenaCataclysm = Dungeon.bCataclysmArenas ? CataclysmTheBossBelongsTo() : ECataclysmType::None;
+	// HUNTING GROUNDS, the owner, 2026-12-30: the share of this dungeon's Commons rolled as a higher rank. In a dungeon
+	// of the empire only, as every player node of the tree acts (`EmpireTreeStatModifiersHere`).
+	Dungeon.CommonEnemiesRaised = (EmpireRun() != nullptr && BoundDungeon() != nullptr)
+		? FMath::Clamp(EmpireTreePlayerBonusesHere().CommonEnemiesRaised, 0.0f, 1.0f) : 0.0f;
 	// AND ON A CARVED DUNGEON THAT IS NOT MADE OF HALLS no rule draws a floor a row that needs them: it would do nothing
 	// there and still be named and paid for. 2026-12-23. A town's, a field's and a
 	// Cataclysm dungeon's pools were narrowed when they were filled.
@@ -8698,7 +8702,8 @@ void ACataclysmDungeonGameMode::DrawTheHollowsWaves()
 				// A SMALL FLOOR'S LIST FROM THE BEGINNING AGAIN.
 				FCataclysmEnemyPlacement& One = Roster.Add_GetRef(Drawn.Enemies[Roster.Num() % Drawn.Enemies.Num()]);
 				FRandomStream Rarity = RarityStreamForPlacement(HollowPlacesFrom + SealIndex * HollowPlacesASeal + First + Place);
-				Rungs.Add(One.Rung != INDEX_NONE ? One.Rung : UCataclysmEnemyRarity::RollRarityStep(Rarities, Rarity));
+				Rungs.Add(One.Rung != INDEX_NONE
+					? One.Rung : UCataclysmEnemyRarity::RollRarityStep(Rarities, Rarity, Brief.CommonEnemiesRaised));
 				bIsAVoidling.Add(One.Creature == ECataclysmDungeonCreature::Voidling);
 				// NOT ONE OF THE FLOOR'S GROUPS, as no creature is that a rule sends.
 				One.Pack = INDEX_NONE;

@@ -925,6 +925,8 @@
 	},
 	"DifficultyTier": 4,
 	"bOpensWithTheTier": true,
+	"GoldOfThisRun": 23750,
+	"EarlierGoldUsed": 50000,
 	"ActiveCataclysms": [
 		"Demonic",
 		"Death",

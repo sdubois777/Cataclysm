@@ -3276,6 +3276,21 @@ public:
 	bool bOpensWithTheTier = false;
 
 	/**
+	 * `UCataclysmEmpireRun::GoldOfThisRun`: the gold earned in this run and not yet spent. The rest of the balance is
+	 * the gold of earlier runs, of which the run's open tier lets it use only so much. The owner's yes of 2026-12-30.
+	 *
+	 * ZERO IS WHAT A FILE WRITTEN BEFORE THIS FIELD EXISTED READS BACK AS. That run does not open with its tier
+	 * (`bOpensWithTheTier` reads false), so all its gold can be used whatever this says. NOT A SCHEMA VERSION BUMP.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int64 GoldOfThisRun = 0;
+
+	/** `UCataclysmEmpireRun::EarlierGoldUsed`: how much gold of earlier runs this run has used, counted against the open
+	 *  tier's limit. Zero in a file written before 2026-12-30, as `GoldOfThisRun` is. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int64 EarlierGoldUsed = 0;
+
+	/**
 	 * The Cataclysms the run faces, in the order the run holds them.
 	 *
 	 * THE LIST ITSELF AND NOT THE SEED IT WAS DRAWN FROM, ruled 2026-10-29 as a

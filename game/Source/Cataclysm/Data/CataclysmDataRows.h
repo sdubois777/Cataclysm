@@ -2848,6 +2848,11 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	 *  of what the merchant pays (0.25), and Auto-Shatter dismantles it. `FCataclysmAutoLoot`. */
 	HiddenDropsSold,
 	HiddenDropsDismantled,
+
+	/** The share of a dungeon's Common enemies that are rolled as a higher rank instead, 0.025 a point: Hunting
+	 *  Grounds, the owner, 2026-12-30. The higher ranks take it in the rarity table's own proportion
+	 *  (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`). LAST, so no earlier value's number moves. */
+	CommonEnemiesRaised,
 };
 
 /**

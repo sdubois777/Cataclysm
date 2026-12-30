@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
@@ -41,7 +42,8 @@
  * an effect read through it; that buying is unchanged; that a line the owner's moves of that day broke loses nothing;
  * and the one free respec, which writes the run its cities were scaled in. THEN THE THREE PLACES THAT ASK WHICH TIER IS
  * OPEN AT AN UNUSUAL MOMENT: a load, which reads the tree while the character goes back; and a practice fight, whose run
- * opens what the campaign's run opens. The screen's words are in `CataclysmEmpireTreeScreenTests.cpp`.
+ * opens what the campaign's run opens. AND HUNTING GROUNDS, the other part's node of that day, which stands in circle 3
+ * and so raises no enemy's rank before tier 3. The screen's words are in `CataclysmEmpireTreeScreenTests.cpp`.
  *
  * WRITTEN BEFORE A BUILD. THE TIERS ARE READ FROM THE TABLE ASSET, which is made from `game/Data/EmpireTreeNodes.csv`:
  * against an asset made before the column existed every node reads tier 1 and the first test here says so.
@@ -63,6 +65,7 @@ namespace CataclysmEmpireTreeCirclesTest
 	const FName Vanguard(TEXT("capstone_0000000o"));			// "as you enter Tier 3"
 	const FName Zenith(TEXT("capstone_0000000p"));				// "as you enter Tier 4"; option 1 is Imperial Prowess
 	const FName ResidueProtocols(TEXT("basic_0000005h"));		// Artisan, circle 4, 10: 5% of Worn Residue a point not counted
+	const FName HuntingGrounds(TEXT("basic_expl_t3h"));			// Explorer, circle 3, 20: 2.5% of the Commons a point raised
 
 	/** A world with this project's game instance, a possessed Solo Self-Found player whose tree is its own, and a run. */
 	struct FCirclesScene
@@ -1017,6 +1020,114 @@ bool FCataclysmEmpireTreeCirclesPracticeTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("PRACTICE: campaign tier 1, boss tier 4: open %d, %.0f road day(s); campaign tier 3, boss "
 								 "tier 1: open %d, %.0f road day(s)"),
 							OpenAgainstAHighBoss, RoadsAgainstAHighBoss, OpenAgainstALowBoss, RoadsAgainstALowBoss));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCirclesHuntingGroundsTest,
+	"Cataclysm.EmpireTreeCircles.HuntingGroundsRaisesNoEnemysRankBeforeTier3",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * ACROSS THE TWO PARTS OF 2026-12-30. Hunting Grounds raises a share of a dungeon's Common enemies to a higher rank,
+ * 2.5% a point; it stands where Charted Shortcuts stood, in circle 3. The dungeon reads its share through the game
+ * instance (`ACataclysmDungeonGameMode::EmpireTreePlayerBonusesHere`), which reads the tree for the tier the run has
+ * open. So with the node in full, in a run that opens with its tier:
+ *
+ * - at tier 1 and at tier 2 the share is 0, and each of 400 enemies is rolled the rank it is rolled without the node;
+ * - at tier 3 the share is one half, and of the same 400 fewer are Common.
+ *
+ * CONTROL: a run of before the rule, at tier 1, has the whole tree and the half. Each enemy is drawn from a stream of
+ * its own seed, as a floor draws it, so the same enemy is compared with itself. Prints "HUNTING GROUNDS BY TIER".
+ */
+bool FCataclysmEmpireTreeCirclesHuntingGroundsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeCirclesTest;
+
+	FCirclesScene Scene = MakeScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+	const UDataTable* Nodes = UCataclysmEmpireTree::LoadNodeTable();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: the enemy rarity table"), Rarities)
+		|| !TestNotNull(TEXT("set-up: the tree's node table"), Nodes))
+	{
+		return false;
+	}
+	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(Nodes, HuntingGrounds);
+	if (!TestNotNull(TEXT("set-up: Hunting Grounds' row"), Row))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: Hunting Grounds stands in circle 3"), Row->WorksFromTier, 3);
+
+	FCataclysmPassiveAllocation Tree;
+	Tree.Add(HuntingGrounds, 20);
+	Scene.State->SetOwnEmpireTree(/*Banked*/ 0.0, Tree);
+
+	const auto Share = [&] { return UCataclysmGameInstance::EmpireTreePlayerBonusesFor(Scene.World).CommonEnemiesRaised; };
+	// THE RANKS OF 400 ENEMIES AT A SHARE, each from a stream of its own seed.
+	const auto RanksAt = [&](float CommonsRaised)
+	{
+		TArray<int32> Ranks;
+		for (int32 Seed = 1; Seed <= 400; ++Seed)
+		{
+			FRandomStream Stream(Seed);
+			Ranks.Add(UCataclysmEnemyRarity::RollRarityStep(Rarities, Stream, CommonsRaised));
+		}
+		return Ranks;
+	};
+	const auto CommonsIn = [](const TArray<int32>& Ranks)
+	{
+		int32 Commons = 0;
+		for (const int32 Rank : Ranks)
+		{
+			Commons += Rank == 0 ? 1 : 0;
+		}
+		return Commons;
+	};
+	const TArray<int32> Plain = RanksAt(0.0f);
+	const int32 PlainCommons = CommonsIn(Plain);
+	TestTrue(TEXT("set-up: without the node some of the 400 are Common and some are not"),
+			 PlainCommons > 100 && PlainCommons < 400);
+
+	// A RUN OF BEFORE THE RULE: the whole tree.
+	const float ShareOfBefore = Share();
+	TestEqual(TEXT("CONTROL: a run of before the rule, at tier 1, has the node's half"), ShareOfBefore, 0.5f, 0.001f);
+
+	// TIER 1 AND TIER 2: asleep.
+	float ShareAt[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+	for (int32 Tier = 1; Tier <= 2; ++Tier)
+	{
+		Scene.PlayAtTier(Tier);
+		ShareAt[Tier] = Share();
+		TestEqual(*FString::Printf(TEXT("**at tier %d the dungeon is handed no share**"), Tier), ShareAt[Tier], 0.0f, 0.0001f);
+		TestTrue(*FString::Printf(TEXT("**and no enemy's rank is raised at tier %d: all 400 as without the node**"), Tier),
+				 RanksAt(ShareAt[Tier]) == Plain);
+	}
+
+	// TIER 3: awake.
+	Scene.PlayAtTier(3);
+	ShareAt[3] = Share();
+	const TArray<int32> Raised = RanksAt(ShareAt[3]);
+	const int32 RaisedCommons = CommonsIn(Raised);
+	int32 Higher = 0;
+	for (int32 Index = 0; Index < Plain.Num(); ++Index)
+	{
+		Higher += Raised[Index] > Plain[Index] ? 1 : 0;
+	}
+	TestEqual(TEXT("**at tier 3 the dungeon is handed the node's half**"), ShareAt[3], 0.5f, 0.001f);
+	TestTrue(TEXT("**and enemies are raised: fewer of the 400 are Common**"), RaisedCommons < PlainCommons);
+	TestTrue(TEXT("each of them the same enemy at a higher rank"), Higher >= PlainCommons - RaisedCommons && Higher > 0);
+
+	AddInfo(FString::Printf(TEXT("HUNTING GROUNDS BY TIER: share %.3f before the rule, %.3f at tier 1, %.3f at tier 2, %.3f at "
+								 "tier 3; of 400 enemies %d are Common without the node and %d at tier 3, %d raised"),
+							ShareOfBefore, ShareAt[1], ShareAt[2], ShareAt[3], PlainCommons, RaisedCommons, Higher));
 	return true;
 }
 

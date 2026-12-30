@@ -235,6 +235,10 @@ def test_the_empire_layer_claim_is_still_true() -> None:
         # for issue #2928. Test support, not something the layer does, so the
         # readme's empire bullet has nothing to add for it.
         "CataclysmTestRun.h",
+        # The gold of earlier runs, added 2026-12-30 with the owner's yes that what a
+        # player owns opens with each tier. The readme's empire bullet now says the
+        # run counts its own gold and the earlier gold it used.
+        "CataclysmEarlierGoldTests.cpp",
     }
     unexpected = sorted(
         path.relative_to(REPO_ROOT).as_posix()
