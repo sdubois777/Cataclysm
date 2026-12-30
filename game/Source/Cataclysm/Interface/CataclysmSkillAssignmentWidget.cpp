@@ -18,6 +18,7 @@
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmSkillPictures.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmTagWords.h"
@@ -254,6 +255,7 @@ void UCataclysmSkillAssignmentWidget::RedrawPanels()
 			if (UCataclysmChoiceButton* Button =
 					ButtonClass ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass) : nullptr)
 			{
+				Button->SetPlainFace();
 				Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleSlotClicked);
 				DescribeSlotButton(*Button, Row);
 				SlotBox->AddChild(Button);
@@ -289,6 +291,7 @@ void UCataclysmSkillAssignmentWidget::RedrawPanels()
 				{
 					continue;
 				}
+				Button->SetPlainFace();
 				if (bBasic)
 				{
 					Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleBasicClicked);
@@ -349,11 +352,14 @@ void UCataclysmSkillAssignmentWidget::WriteLabels()
 	if (ClearLabel)
 	{
 		ClearLabel->SetText(FText::FromString(ClearLabelText));
+		ClearLabel->SetColorAndOpacity(FSlateColor(CanClearSelectedSlot() ? CataclysmCraftingLook::Ink()
+																		  : CataclysmCraftingLook::Greyed()));
 	}
 	if (ClearButton)
 	{
 		if (!bClearBound)
 		{
+			UCataclysmChoiceButton::GivePlainFace(ClearButton);
 			ClearButton->OnClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleClearClicked);
 			bClearBound = true;
 		}

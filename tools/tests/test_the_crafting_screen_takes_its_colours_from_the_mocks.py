@@ -62,7 +62,7 @@ def test_every_colour_the_look_writes_is_the_mocks() -> None:
     code = _code(LOOK)
     hexes = [h.upper() for h in re.findall(r'TEXT\("([0-9A-Fa-f]{6})"\)', code)]
     assert hexes, "CataclysmCraftingLook.h writes no colour, so this checks nothing; read how it is written."
-    stray = [h for h in hexes if h not in spec.COLOURS.values()]
+    stray = [h for h in hexes if h not in (*spec.COLOURS.values(), spec.HOVER_COLOURS["plain_hover"])]
     assert not stray, f"CataclysmCraftingLook.h writes colours the mocks do not have: {stray}"
     assert not re.findall(r"FLinearColor\s*\(\s*[0-9.]+f?\s*,", code), "CataclysmCraftingLook.h writes a float colour"
     for source in ("UCataclysmInventoryScreen::PanelColour()", "UCataclysmInventoryScreen::PanelEdgeHex",
@@ -87,6 +87,21 @@ def test_the_look_says_the_mocks_grey_and_the_pixel_to_point_scale() -> None:
         assert found and float(found.group(1)) == value, f"{name} is not the specification's {value}"
     spacing = re.search(r"HeadingLetterSpacing\s*=\s*([0-9]+)", code)
     assert spacing and int(spacing.group(1)) == spec.HEADING_LETTER_SPACING
+
+
+def test_the_trees_and_the_skills_page_use_the_plain_buttons_look() -> None:
+    """White words on the engine's light gray button could hardly be read (2026-12-30): every button these screens make in
+    a list, and every one of their own, is given the forge's plain look. The trees' marks have a colour of their own."""
+    code = _code(LOOK)
+    for name, value in (("LiftHex", spec.COLOURS["lift"]), ("PlainHoverHex", spec.HOVER_COLOURS["plain_hover"])):
+        found = re.search(rf'{name}\s*=\s*TEXT\("([0-9A-Fa-f]{{6}})"\)', code)
+        assert found and found.group(1).upper() == value, f"{name} is not the specification's {value}"
+    for screen, lists, own in (("EmpireTree", 1, ("RespecButton", "CloseButton")), ("PassiveTree", 1, ("RespecButton",)),
+                               ("SkillAssignment", 2, ("ClearButton",))):
+        source = _code(INTERFACE / f"Cataclysm{screen}Widget.cpp")
+        assert source.count("Button->SetPlainFace();") == lists, f"{screen}: a list's buttons are not dressed"
+        for name in own:
+            assert f"UCataclysmChoiceButton::GivePlainFace({name});" in source, f"{screen}: {name} is not dressed"
 
 
 def test_the_screen_and_its_tab_write_no_colour_of_their_own() -> None:

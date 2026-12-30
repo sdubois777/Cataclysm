@@ -362,6 +362,10 @@ struct FCataclysmCraftRow
 	FString Note;
 	bool bGreyed = false;
 
+	/** A row of the Enchanter's list: its words run up to its note at the right edge, with no room kept for the cost
+	 *  columns (2026-12-30). An enchantment's sentence is too long for the action column alone. */
+	bool bAcrossTheColumns = false;
+
 	/** The row waiting on its confirm, or an option that is on. */
 	bool bChosen = false;
 

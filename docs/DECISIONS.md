@@ -282,7 +282,8 @@ type and the keywords, since affixes, enchantments and tree nodes name skills by
 ### 2. The Enchanter's list
 
 One list holds every learned enchantment that fits the piece. A search field and a button for each kind that the list has (all, general, one skill,
-aura, set) narrow it, and one click chooses. "Previous enchantment" and "Next enchantment" are gone.
+aura, set) narrow it, and one click chooses. "Previous enchantment" and "Next enchantment" are gone. A row has no cost columns, so its sentence runs
+across the whole panel up to its note ("Set", or the skill's name) at the right edge.
 
 **How the genre does it**, read on 2026-12-29. These are player guides, not the current patches; no game was opened to check them.
 
