@@ -69,13 +69,13 @@ def body(bearer, folder, path):
     print("SM1 body", len(thing.data.polygons), "triangles", len(bearer.BONES), "bones, most to a corner", int((kept["weights"] > 0).sum(1).max()), flush=True)
 
 
-def check(bearer, folder):
+def check(bearer, folder, clips=bearer_clips.CLIPS, who="Pallbearer"):
     """Reads each movement as a stranger would and compares every bone in every seventh picture with what was worked out."""
     worst = 0.0
-    for clip, (_, _, _, rate) in bearer_clips.CLIPS.items():
+    for clip, (_, _, _, rate) in clips.items():
         kit.fresh_scene()
         bpy.context.scene.render.fps = rate
-        bpy.ops.import_scene.fbx(filepath=str(folder / f"Pallbearer_{clip}.fbx"))
+        bpy.ops.import_scene.fbx(filepath=str(folder / f"{who}_{clip}.fbx"))
         bones = next(k for k in bpy.data.objects if k.type == "ARMATURE")
         poses = bearer.poses(clip)
         first, last = bones.animation_data.action.frame_range
