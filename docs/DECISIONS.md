@@ -18,17 +18,17 @@ Well's hole and arms, No Way Out and Fold Space's folding floor are as they were
 | Facets of a piece of glass | 3 to 5 to a side, each leaning 12 to 29 degrees its own way | The order. A flat pane takes the light as one face. |
 | How dark a facet is | 10 to 45 of 255 | The order. A light that needs no lamp is shown one for one: measured on the second film. |
 | Lit edge of a piece | 30 to 40 of 100 of its outline, at its point, its broken end and one chip; 0.7 cm wide | The order: a third of the outline, a third of the width, gone elsewhere. |
-| The basic attack's core | 35 to 45 cm (it was 45 to 60), threads 1.2 to 2.7 times as long | The order. |
-| Crush's core | 62 cm of which four fifths are black: 50 cm (it was a fist of 36), for the last 0.12 of the 0.2 seconds it hangs | The order: 40 to 60 cm. |
+| The basic attack's core | 35 to 45 cm (it was 45 to 60); twelve tongues behind it that reach 4 to 12 cm beyond the round; four threads 0.9 to 2.75 times as long as it is wide, 5 cm thick at most | The order, and the correction below. |
+| Crush's core | 62 cm of which seven tenths are black, 43 cm, and tongues of 4 to 12 cm beyond that (it was a fist of 36), for the last 0.12 of the 0.2 seconds it hangs | The order: 40 to 60 cm. |
 | How dark pressed space is | 0.72 in its middle at first, 0.97 as it closes, nothing at its rim | It was 0.58 all over a ball with an edge. Whoever stands in it is still seen. |
 | How far Crush bends what is behind it | up to 54 cm for a blow of 3 m, never more than 68 cm, toward its middle | The order: stronger toward the middle. More, and an enemy in it is not read. |
-| How far the basic attack bends the floor round it | at most 8 cm, and only outside its core | The order: slightly. Shifted itself, a core of 40 cm was seen as one of 25 (the drawing). |
+| The floor round the basic attack | bent by up to 15 cm, only outside its core; a fourth darker at most; both as far as 60 cm from its middle | The correction below: the floor carries it, not more light. Shifted itself, a core of 40 cm was seen as one of 25 (the drawing). |
 | The light where a stuck piece went in | 0.22 of what it was, a hand wide | At 0.6 and twice as wide the whole piece was violet in the drawing, and no glass. |
-| The one arc | a third of the rim, 13 radians a second | The order: one, thin, on a third, turning quickly. |
+| The one arc | a third of the way round, before the core; 1.5 cm thick at most, nothing at its ends, broken twice; about 150 of 255 | The correction below. It turned at 13 radians a second before. |
 | Streams of a well | 16 from the rim and 26 that begin further in; 1.5 m a second at the hole | The order: at most 55 of 100 of the outer half covered. Counted from the text they cover 27; in the drawing 13, and 61 of the inner half. |
 
-**Out with it.** The light that ran into Crush's fist (`bRunsIn`), the violet edge of its ball, the ring of light round the basic attack's ball, and the small
-stones of Fold Space's dust, which lay about the folds as round black dots.
+**Out with it.** The light that ran into Crush's fist (`bRunsIn`), the violet edge of its ball, the ring of light round the basic attack's ball, that ball's
+shine and wet skin, the gaps in its threads, and the small stones of Fold Space's dust, which lay about the folds as round black dots.
 
 **The picture was bent the wrong way, and by a third.** `LENS_BENDS` gave the engine a shift toward the middle with y downward. The engine's own source
 (`DistortionCommon.ush`, `DistortApplyScreenPS.usf`, read in 5.9 on 2026-12-30) takes it with y upward, multiplies it by 0.00023, the picture's width and how
@@ -39,7 +39,25 @@ pushed aside. The drawing showed that on two balls of four. It goes by how the s
 
 **Gravity Well's floor is a kind of its own** (`ECataclysmFloorKind::Streams`, `M_FX_FloorStreams`). In the second round it said `Well`, the slime that
 runs to the middle under a Singularity Well of the Void's dungeons. That well has no hole to run to and was not in this round's order, so it keeps its slime as
-the owner's build shows it. Whether it should have the streams too is one line, and a question for whoever sees both.
+the owner's build shows it in this branch. **The kind `Streams` is meant for that well too** (the coordinating session, 2026-12-30): it gets these streams and a
+small hole of its own later, together with the rework of the other purple patch.
+
+**The basic attack was corrected after its first drawing, the same day.** The coordinating session: it "still looks like a comic bomb: a smooth round ball with a
+shine dot, a thick white arc, and threads like strokes of a felt pen". It is a torn piece of nothing now, by that session's five points:
+
+- **No shine at all.** The ball has a skin of its own and not the wet skin of the other forms: specular 0, no highlight, and the light that falls on it is gone.
+- **No smooth sphere.** Round where it flies to, flatter behind, and there twelve tongues begin inside it and are its back. Seen from above, the outline differs
+  from a circle by 18 to 24 of 100 of the circle's area (15 to 21 of them outside it), measured on 72 balls of three widths in the drawing's copy of the text.
+- **The arc is light bent round the edge**, as the table says, and it lies on the side the ball flies to. Thinner than a line of the picture it is drawn as one
+  such line and fainter by as much.
+- **The threads** grow out of four tongues, taper from 5 cm to a point, are each longer than the one before, and the first two change sides, so they cross
+  from wherever they are seen. The gaps that tore them are out: what the gaps left were the loose round dabs.
+- **Crush's core** has the same arc and is as dull; it is never round, and torn into tongues away from its arc.
+
+**A ball has a front now.** Until this correction a ball and its lens stood as the world does whichever way the shot flew, so the first writing's threads
+trailed toward the world's -X and not behind the ball; its drawing turned them by hand and hid that. `Stands` in `CataclysmVoidForm.cpp` turns both the way
+they are told. A shot in flight is told the way its own actor points. Where a shot ends nothing says which way it flew, so it is taken to have come from its
+user. Crush's pressed space is told no way and stands as the world does.
 
 **No other game was read for this.** The order said what each must be.
 

@@ -22,7 +22,7 @@ from generate_ground_looks import ONE, THREE, code, replace  # noqa: E402
 
 #: How far each may be drawn outside its own box. A sack stands ten metres from its middle, and further with a larger area.
 REACHES = {"Ball": 600.0, "Lens": 900.0, "Stones": 1500.0, "Sack": 3000.0, "Fold": 2600.0}
-SOLID = {"Ball": (texts.BALL, forms.WET_ONLY + texts.BALL_SKIN, False), "Stones": (texts.STONES, forms.WET + texts.STONES_SKIN, False),
+SOLID = {"Ball": (texts.BALL, texts.BALL_SKIN, False), "Stones": (texts.STONES, forms.WET + texts.STONES_SKIN, False),
          "Sack": (texts.SACK, forms.WET + texts.SACK_SKIN, True)}
 
 
@@ -54,8 +54,10 @@ def lens():
     bends = code(g, texts.LENS_BENDS, {"N": forms.carried(g, forms.turned(g, (its, "Bent"), True)), "Told": forms.carried(g, (its, "Told")),
                                        "Drawn": forms.carried(g, has["Drawn"]), "V": has["V"]}, forms.TWO)
     g.out(bends, unreal.MaterialProperty.MP_REFRACTION)
+    # ITS OWN +X IS THE WAY IT FLIES, seen in the world: the arc lies before it.
+    flies = forms.turned(g, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), True)
     light = code(g, texts.LENS_LIGHT, {"N": forms.carried(g, forms.turned(g, (its, "Bent"), True)), "Told": forms.carried(g, (its, "Told")),
-                                       **{key: has[key] for key in ("V", "Now", "Violet", "Sheen")}}, THREE, (("Clear", ONE),))
+                                       "Flies": forms.carried(g, flies), **{key: has[key] for key in ("V", "Now", "Violet", "Sheen")}}, THREE, (("Clear", ONE),))
     g.out((light, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out((light, "Clear"), unreal.MaterialProperty.MP_OPACITY)
     fx.LIBRARY.recompile_material(made)

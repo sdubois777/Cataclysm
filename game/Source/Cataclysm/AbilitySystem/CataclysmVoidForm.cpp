@@ -96,11 +96,16 @@ namespace CataclysmVoidFormFile
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector).ToOrientationQuat(), At);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips
-			|| Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens || Ask.Form == ECataclysmVoidForm::Stones
-			|| Ask.Form == ECataclysmVoidForm::Sack)
+		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens)
 		{
-			// UNTURNED: a hole's and a sack's material take the world's directions for their own, what hangs hangs down, and a ball has no front.
+			// A BALL'S FRONT IS THE WAY IT FLIES: it is round there and torn behind, and the light bent round it lies before it (`BALL` and `LENS_LIGHT` in
+			// `tools/void_staff_texts.py`). Told no way, it stands as the world does.
+			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips
+			|| Ask.Form == ECataclysmVoidForm::Stones || Ask.Form == ECataclysmVoidForm::Sack)
+		{
+			// UNTURNED: a hole's and a sack's material take the world's directions for their own, and what hangs hangs down.
 			return FTransform(At);
 		}
 		if (Ask.bOutOfABody)

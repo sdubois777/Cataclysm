@@ -57,8 +57,10 @@ def test_the_skins_name_nothing_twice():
     dots = "Dots"
     first = set(re.findall(r"\b(?:float\d?|bool) (\w+) =", wet))
     assert {"Deep", "Rim", "Skins"} <= first
-    for text, before in ((texts.BALL_SKIN, first), (texts.STONES_SKIN, first | {dots}), (texts.SACK_SKIN, first | {dots})):
+    for text, before in ((texts.STONES_SKIN, first | {dots}), (texts.SACK_SKIN, first | {dots})):
         assert not before & set(re.findall(r"\b(?:float\d?|bool) (\w+) =", text))
+    # THE BALL'S STANDS ALONE: a hole has no wet skin.
+    assert '"Ball": (texts.BALL, texts.BALL_SKIN, False)' in SCRIPT and '"Stones": (texts.STONES, forms.WET + texts.STONES_SKIN, False)' in SCRIPT
 
 
 def test_the_game_and_the_material_mean_the_same_by_the_third_number():
@@ -160,26 +162,63 @@ def test_pressed_space_has_no_edge_no_ring_and_no_disc():
     assert "float Floor = Crush ? saturate(max(Nn.z * R + 95 * Fall * Fall, 0) / max(V.z, 0.2) / R) : 1;" in texts.PRESSED
     assert "Dark ? 95 * Fall * Fall : 0" in texts.LENS, "the middle rises as far as the text of the pixels says"
     assert texts.LENS_LIGHT.startswith(texts.PRESSED) and texts.LENS_BENDS.startswith(texts.PRESSED)
-    # ALL THAT DARKENS OR SHIFTS goes by that, but for the core and its one arc.
-    assert "float Dark = Space * " in texts.LENS_LIGHT and "* pow(Space, 0.25) * smoothstep(0.12, 0.35, Out)" in texts.LENS_LIGHT
+    # ALL OF CRUSH THAT DARKENS OR SHIFTS goes by that, but for the core and its one arc. ROUND THE SMALL CORE THE FLOOR IS A FOURTH DARKER AT MOST, with no
+    # edge: it is gone before the rim, and reaches further behind the core than before it.
+    darker = float(re.search(r"float Dark = Crush \? Space \* lerp\(0\.72, 0\.97, Fall\) : ([\d.]+) \* smoothstep\(Reach, Reach - 0\.45, Out\);", texts.LENS_LIGHT)[1])
+    assert 0.15 <= darker <= 0.25 and "float Reach = 0.9 - 0.1 * cos(Turn);" in texts.LENS_LIGHT
+    assert "* pow(Space, 0.25) * smoothstep(0.12, 0.35, Out)" in texts.LENS_LIGHT
     assert "Clear = saturate(max(max(max(Dark, Core), max(0.7 * Streak, Smear)), Arc))" in texts.LENS_LIGHT
     assert "return Side * Space * Cm" in texts.LENS_BENDS
     assert "Edge" not in texts.LENS_LIGHT and "Ring" not in texts.LENS_LIGHT + texts.LENS_BENDS
-    # THE ARC LIES ON A THIRD OF THE RIM: where the cosine of the way round is over a half, 60 degrees to either side.
-    least = float(re.search(r"float Third = smoothstep\(([\d.]+), ", texts.LENS_LIGHT)[1])
-    assert abs(2 * math.acos(least) / math.tau - 1 / 3) < 0.01
-    turns = float(re.search(r"float Turn = Round - Now \* ([\d.]+);", texts.LENS_LIGHT)[1])
-    assert turns * 0.12 > math.radians(60), "it turns quickly: a sixth of the way round while it is seen"
-    # THE BLACK CORE IS 40 TO 60 CM, and there for the last 0.12 seconds of the 0.2 it hangs.
+    # THE BLACK CORE IS 40 TO 60 CM with its tongues of 4 to 12, and there for the last 0.12 seconds of the 0.2 it hangs.
     fist = float(re.search(r"constexpr float FistCm = ([\d.]+)f;", ROWS)[1])
     rim = float(re.search(r"float Rim = Crush \? ([\d.]+) ", texts.LENS_LIGHT)[1])
-    assert 40 <= fist * rim <= 60
+    least, more = map(float, re.search(r"\* \(([\d.]+) \+ ([\d.]+) \* Its\) \* pow\(", texts.LENS_LIGHT).groups())
+    assert 40 <= fist * rim and fist * rim + fist / 2 * (least + more) <= 60
+    assert 4 <= fist / 2 * least and fist / 2 * (least + more) <= 12
     assert "smoothstep(0.0, 0.4, Hung)" in texts.LENS_LIGHT and "(Crush ? smoothstep(0.35, 0.5, Hung) : 1)" in texts.LENS_LIGHT
-    # THE BASIC ATTACK'S CORE IS SMALL, a body of its own, and the lens round it lays the arc just outside it.
+    # THE BASIC ATTACK'S CORE IS SMALL, a body of its own, and the lens round it lays the arc a centimetre outside it. The floor is darker and bent as far as
+    # 60 cm from its middle and no further.
     assert "return FMath::Clamp(Scene.Place.RadiusCm, 35.0f, 45.0f);" in ROWS
     wider = float(re.search(r"constexpr float RingIsWider = ([\d.]+)f;", ROWS)[1])
     small = float(re.search(r"Rim = Crush \? .*? : ([\d.]+) \+", texts.LENS_LIGHT)[1])
-    assert 1 / wider < small < 1.25 / wider
+    assert abs(small - 1 / wider) < 0.005 and "abs(Out - Rim - 1.0 / R)" in texts.LENS_LIGHT
+    assert 50 <= 45 * wider / 2 <= 60
+
+
+def srgb(value: float) -> float:
+    return 255 * (value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055)
+
+
+def test_the_one_arc_is_light_bent_round_the_edge_and_no_rim_light():
+    """The coordinating session on the first drawing, 2026-12-30: "a thick white arc". At most 1.5 cm thick in its middle, tapering to nothing at both ends,
+    broken once or twice, on the side it flies towards, brightness about 130 to 170 and not white; the same for Crush's last 0.12 seconds."""
+    light = texts.LENS_LIGHT
+    # ON THE SIDE IT FLIES TO: the lens's own +X, seen in the world and then across the picture. It does not turn round the core.
+    assert "unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 0.0, 0.0, 0.0)), True)" in SCRIPT and '"Flies": forms.carried(g, flies)' in SCRIPT
+    assert "float3 Goes = Flies - V * dot(Flies, V);" in light and "float Turn = Round - atan2(dot(Goes, View.ViewUp), dot(Goes, View.ViewRight) + 0.00001);" in light
+    assert not re.search(r"Turn = [^;]*Now", light), "it lies before the core and does not run round it"
+    # A THIRD OF THE WAY ROUND, AND NOTHING AT ITS ENDS: as thick as one less the square of how far along its half it is.
+    half = float(re.search(r"float Third = Turn / ([\d.]+), Thins = saturate\(1 - Third \* Third\);", light)[1])
+    assert abs(2 * half / math.tau - 1 / 3) < 0.01
+    # AT MOST 1.5 CM THICK: beyond `Thin` to either side of its line there is nothing of it.
+    thin = float(re.search(r"Thin = ([\d.]+) / R \* Thins,", light)[1])
+    assert 1.0 <= 2 * thin <= 1.5
+    # THINNER THAN A LINE OF THE PICTURE it is as wide as one and fainter by as much, so it neither flickers nor grows.
+    assert "Shown = max(max(Thin, 0.5 * Pixel), 0.00001);" in light and "* Thin / Shown * Breaks *" in light
+    # BROKEN TWICE, at places inside its span.
+    at = [float(one) for one in re.findall(r"abs\(Turn [+-] ([\d.]+) ", re.search(r"float Breaks = (.*);", light)[1])]
+    assert len(at) == 2 and all(0.1 < one < half - 0.3 for one in at)
+    # PALE AND NOT WHITE: each colour of it between 120 and 175 of 255, and they differ.
+    share = float(re.search(r"Pale \* ([\d.]+), saturate\(Arc\)\);", light)[1])
+    violet = (0.485, 0.188, 0.913)
+    assert all(str(one) in FORMS for one in violet)
+    pale = [srgb((one * 0.4 + lit * 0.6) * share) for one, lit in zip(violet, (0.86, 0.78, 1.0), strict=True)]
+    assert "float3 Pale = lerp(Violet, float3(0.86, 0.78, 1.0), 0.6)" in light
+    assert all(120 <= one <= 175 for one in pale) and max(pale) - min(pale) >= 20 and 130 <= sum(pale) / 3 <= 170
+    assert "Sheen" not in light.split("float Arc = ")[1], "no parameter makes it brighter"
+    # THE SAME ARC FOR CRUSH: one line of the text draws both.
+    assert light.count("float Arc = ") == 1 and "(Crush ? smoothstep(0.35, 0.5, Hung) : 1)" in light.split("float Arc = ")[1]
 
 
 def test_the_picture_is_shifted_outward_by_the_engines_own_measure():
@@ -192,26 +231,117 @@ def test_the_picture_is_shifted_outward_by_the_engines_own_measure():
     assert "RM_2D_OFFSET" in SCRIPT
     # THE SMALL CORE ITSELF IS NOT SHIFTED: only what lies outside its rim, which is where its arc lies.
     rim = re.search(r"Rim = Crush \? .*? : ([\d.]+) \+", texts.LENS_LIGHT)[1]
-    assert f": 0.6 * R * smoothstep({rim}, 0.62, Out);" in texts.LENS_BENDS
+    assert f": 0.8 * R * smoothstep({rim}, 0.55, Out);" in texts.LENS_BENDS
 
 
-def test_torn_threads_trail_behind_the_ball_that_flies():
-    faces = faces_of("SM_Void_Ball")
-    threads: dict = {}
-    for face in faces:
+def parts_of_the_ball():
+    parts: dict = {}
+    for face in faces_of("SM_Void_Ball"):
         assert len({int(on[0]) for _, on, _ in face}) == 1
-        threads.setdefault(int(face[0][1][0]), []).append(face)
-    assert set(threads) == set(range(shapes.THREADS + 1)) and 3 <= shapes.THREADS <= 4
-    # NO TWO CORNERS OF TWO THREADS ARE ONE PLACE: the editor keeps one corner for a place of this model.
+        parts.setdefault(int(face[0][1][0]), []).append(face)
+    return parts
+
+
+def test_the_ball_is_a_hole_that_throws_nothing_back():
+    """The coordinating session on the first drawing, 2026-12-30: "a smooth round ball with a shine dot". No shine at all: specular 0, no highlight."""
+    skin = texts.BALL_SKIN
+    assert "Spec = 0;" in skin and "Rough = 1;" in skin and "return float3(0, 0, 0);" in skin
+    assert not re.search(r"Shine|Sheen|Violet|Rim|Edge|Wet|\bNoise\b|\bH\b", skin)
+    # WHAT IT HAS OF ITS OWN is under 6 of 255, so that it is not cut out of the picture.
+    glow = [float(one) for one in re.search(r"Glow = float3\(([\d.]+), ([\d.]+), ([\d.]+)\);", skin).groups()]
+    assert all(0 < srgb(one) < 8 for one in glow)
+    # NO GAPS IN A THREAD: the loose round dabs were what the gaps left of it.
+    assert "Cover *=" not in skin and "Told.z > 1.5" not in skin and "Told.z = 2" not in texts.BALL
+
+
+def test_the_ball_tears_into_tongues_behind_and_threads_grow_out_of_four():
+    """The coordinating session, 2026-12-30: rounder in front, and towards the back the edge itself tears into 8 to 14 unequal tongues of 4 to 12 cm that waver,
+    so the threads grow out of the body and do not hang from it. Threads from 5 cm down to under 1 cm, pointed ends, unequal lengths, one or two that cross."""
+    parts, ball = parts_of_the_ball(), texts.BALL
+    assert set(parts) == set(range(shapes.TONGUES + shapes.THREADS + 1)) and 8 <= shapes.TONGUES <= 14 and 3 <= shapes.THREADS <= 4
+    # NO TWO CORNERS OF TWO OF THEM ARE ONE PLACE: the editor keeps one corner for a place of this model.
     places: dict = {}
-    for which in range(1, shapes.THREADS + 1):
-        for face in threads[which]:
+    for which in range(1, shapes.TONGUES + shapes.THREADS + 1):
+        for face in parts[which]:
             for at, _, _ in face:
                 assert places.setdefault(at, which) == which
-        assert all(at[0] < 0 and 0 <= on[1] <= 1 for face in threads[which] for at, on, _ in face), "behind it, along -X"
+        assert all(at[0] < 0 and 0 <= on[1] <= 1 for face in parts[which] for at, on, _ in face), "behind it, along -X"
     assert all(int(on[0]) == 0 for face in faces_of("SM_Void_Lens") for _, on, _ in face), "the lens has none"
-    assert "if (k > 0.5)" in texts.BALL and "To = Shuts ? float3(0, 0, 0) : To;" in texts.BALL and "Told.z = 2 + s;" in texts.BALL
-    assert "if (Told.z > 1.5)" in texts.BALL_SKIN and "Rim" not in texts.BALL_SKIN and "Edge" not in texts.BALL_SKIN
+    assert f"bool Thread = k > {shapes.TONGUES}.5;" in ball and f"float j = k - {shapes.TONGUES}, " in ball and f"sqrt((i - 0.5) / {shapes.TONGUES})" in ball
+    # A TONGUE REACHES 4 TO 12 CM BEYOND THE ROUND IT WOULD BE, for every width the core has; each by its own lot, and it wavers.
+    root = float(re.search(r"float3 Stem = float3\(-Half \* ([\d.]+) - Along \* Long, Half \* Off \+ Wavers\);", ball)[1])
+    least, more = map(float, re.search(r"Long = Half \* \(sqrt\(1 - Far \* Far\) \+ ([\d.]+) \+ ([\d.]+) \* Lot\.x\) \* \(1 - Fall\);", ball).groups())
+    assert 4 <= 35 / 2 * (root + least) and 45 / 2 * (root + least + more) <= 12 and more >= least
+    assert re.search(r"float2 Wavers = float2\(sin\(Along \* [\d.]+ - Now \* [\d.]+ \+ Lot\.y \* 6\.28\)", ball)
+    # A THREAD GROWS OUT OF A TONGUE, past its middle, and is its own: four tongues, each named once.
+    grows = re.search(r"i = !Thread \? k : j < 1\.5 \? (\d+) : j < 2\.5 \? (\d+) : j < 3\.5 \? (\d+) : (\d+), Along = Thread \? ([\d.]+) : s;", ball).groups()
+    assert len(set(grows[:4])) == shapes.THREADS == 4 and all(1 <= int(one) <= shapes.TONGUES for one in grows[:4]) and 0.5 <= float(grows[4]) < 1
+    # 5 CM THICK AT MOST where it begins, under 1 cm from three quarters of its way on, and it ends in a point.
+    thick, own, lot, point = map(float, re.search(r"Thick = max\(([\d.]+) \* \(([\d.]+) \+ ([\d.]+) \* Lots\.y\) \* pow\(saturate\(1 - s\), ([\d.]+)\), "
+                                                 r"0\.4 / Drawn \* saturate\(\(1 - s\) \* 6\)\);", ball).groups())
+    assert 2 * thick * (own + lot) == 5 and 2 * thick * own >= 3.5 and 2 * thick * (own + lot) * 0.25 ** point < 1
+    # EACH LONGER THAN THE ONE BEFORE, whatever its lot.
+    first, step, lots = map(float, re.search(r"Trails = Wide \* \(([\d.]+) \+ ([\d.]+) \* \(j - 1\) \+ ([\d.]+) \* Lots\.x\)", ball).groups())
+    assert step > lots and first >= 0.8
+    # THE FIRST TWO CHANGE SIDES: each ends where the other's tongue is, so each crosses over the other from wherever it is seen.
+    assert f"float Other = j < 1.5 ? {grows[1]} : {grows[0]}," in ball and "Half * (j < 2.5 ? lerp(Off, Others, s) : Off * (1 - 0.4 * s))" in ball
+    # ONE THAT FALLS INTO ITSELF has no threads, and its tongues go into it.
+    assert "Stem = Shuts ? float3(0, 0, 0) : Stem;" in ball and "Thick = Shuts ? 0 : Thick;" in ball
+
+
+def test_seen_from_above_the_balls_outline_is_no_circle():
+    """The coordinating session, 2026-12-30: seen from above, its outline should differ from a circle by at least 15%. Worked out here from the text's own
+    numbers, at rest: a tongue is round across the way it flies, so from above it is as wide as it is thick."""
+    ball = texts.BALL
+    far = float(re.search(r"float Far = ([\d.]+) \* sqrt\(", ball)[1])
+    fans = float(re.search(r"float2 Off = Far \* float2\(cos\(Turn\), sin\(Turn\)\) \* \(1 \+ ([\d.]+) \* Along\);", ball)[1])
+    root = float(re.search(r"float3 Stem = float3\(-Half \* ([\d.]+) - ", ball)[1])
+    least, more = map(float, re.search(r"Long = Half \* \(sqrt\(1 - Far \* Far\) \+ ([\d.]+) \+ ([\d.]+) \* Lot\.x\)", ball).groups())
+    thick, lot, less, point = map(float, re.search(r"float Thick = Half \* \(([\d.]+) \+ ([\d.]+) \* Lot\.z - ([\d.]+) \* Far\) \* pow\(saturate\(1 - s\), ([\d.]+)\);", ball).groups())
+    flat = float(re.search(r"float3\(D\.x < 0 \? ([\d.]+) : 1, 1, 1\);", ball)[1])
+    assert flat < 1, "round where it flies to, flatter behind"
+    # WHERE A TONGUE BEGINS IT IS INSIDE THE BODY, so that no step stands in the outline there.
+    outermost = far * math.sqrt((shapes.TONGUES - 0.5) / shapes.TONGUES)
+    assert outermost + thick + lot - less * outermost <= math.sqrt(1 - (root / flat) ** 2)
+
+    def chance(value):
+        return value - math.floor(value)
+
+    for seed in (0.1, 0.35, 0.6, 0.85):
+        tongues = []
+        for i in range(1, shapes.TONGUES + 1):
+            out = far * math.sqrt((i - 0.5) / shapes.TONGUES)
+            long = math.sqrt(1 - out * out) + least + more * chance(math.sin(i * 12.9 + seed * 78.2) * 43758.5453)
+            wide = thick + lot * chance(math.sin(i * 73.1 + seed * 45.7) * 43758.5453) - less * out
+            tongues.append((out * math.cos(i * 2.39996 + seed * 6.2832), long, wide))
+        inside = apart = 0
+        steps = 80
+        for row in range(-2 * steps, steps + 1):
+            x = row / steps
+            for column in range(-steps, steps + 1):
+                y = column / steps
+                black = (x / (flat if x < 0 else 1)) ** 2 + y * y <= 1
+                for across, long, wide in tongues:
+                    along = (-root - x) / long
+                    black = black or (0 <= along <= 1 and abs(y - across * (1 + fans * along)) <= wide * (1 - along) ** point)
+                round_ = x * x + y * y <= 1
+                inside += round_
+                apart += black != round_
+        assert apart / inside >= 0.15, seed
+
+
+def test_the_ball_and_its_lens_are_turned_the_way_the_shot_flies():
+    """Until 2026-12-30 a ball stood as the world does, whichever way it flew: its threads trailed toward the world's -X."""
+    turned = re.search(r"if \(Ask\.Form == ECataclysmVoidForm::Ball \|\| Ask\.Form == ECataclysmVoidForm::Lens\)\n\t\t\{\n(?:\t\t\t//.*\n)+\t\t\treturn (.*);", PLACED)[1]
+    assert turned == "FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At)"
+    unturned = re.search(r"\t\tif \(([^{]*?)\)\n\t\t\{\n\t\t\t// UNTURNED:", PLACED)[1]
+    assert "Ball" not in unturned and "Lens" not in unturned and "Hole" in unturned and "Sack" in unturned
+    # THE SHOT POINTS THE WAY IT FLIES; where it ends nothing says which way it came, so it came from its user.
+    assert "const FVector Flies = Scene.On ? Scene.On->GetForwardVector() : " in ROWS and "BallInItsRing(Part, Scene.Place.At, Flies, ShotCm(Scene), /*Seconds=*/0.0f);" in ROWS
+    assert "const FVector Flew = (Scene.Place.At - Scene.User.GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);" in ROWS
+    assert "Form(bLens ? EForm::Lens : EForm::Ball, At, At + Flies, 0.0f, bLens ? WideCm * RingIsWider : WideCm, Seconds)" in ROWS
+    # ROUND BEFORE: the body's own +X is where it flies to, and all that tears or trails lies along -X.
+    assert "float3(D.x < 0 ? " in texts.BALL and "float3 Stem = float3(-Half * " in texts.BALL and "Stem.x - s * Trails" in texts.BALL
 
 
 def test_gravity_well_has_its_own_floor_of_streams_that_run_to_the_hole():

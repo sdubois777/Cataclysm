@@ -612,14 +612,15 @@ namespace CataclysmSkillVisualsVoidFile
 		return (Scene.Place.bFromADevice || Scene.Place.bFromACopy) && Scene.Place.Seconds <= 0.0f;
 	}
 
-	/** A black core, and round it the space it presses together: darker and bent toward it, with one arc of light on a third of its rim. In no time it stays
-	 *  until it is ended, and torn threads trail behind it; else it falls into itself. */
-	void BallInItsRing(FCataclysmVoidPart& Part, const FVector& At, float WideCm, float Seconds)
+	/** A black core, round where it flies to and torn behind, and round it the space it presses together: a little darker and bent toward it, as far as 60 cm
+	 *  from its middle, with one thin arc of bent light before it. In no time it stays until it is ended, and threads trail behind it; else it falls into itself.
+	 *  `Flies` is the way it goes, or went. */
+	void BallInItsRing(FCataclysmVoidPart& Part, const FVector& At, const FVector& Flies, float WideCm, float Seconds)
 	{
-		constexpr float RingIsWider = 2.3f;
+		constexpr float RingIsWider = 2.65f;
 		for (const bool bLens : {false, true})
 		{
-			FCataclysmVoidFormAsk& Ball = Part.Asks.Add_GetRef(Form(bLens ? EForm::Lens : EForm::Ball, At, At, 0.0f, bLens ? WideCm * RingIsWider : WideCm, Seconds));
+			FCataclysmVoidFormAsk& Ball = Part.Asks.Add_GetRef(Form(bLens ? EForm::Lens : EForm::Ball, At, At + Flies, 0.0f, bLens ? WideCm * RingIsWider : WideCm, Seconds));
 			Ball.bShrinks = Seconds > 0.0f;
 		}
 	}
@@ -632,14 +633,18 @@ namespace CataclysmSkillVisualsVoidFile
 	void BallThatFlies(const FScene& Scene, FParts& Parts)
 	{
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		BallInItsRing(Part, Scene.Place.At, ShotCm(Scene), /*Seconds=*/0.0f);
+		// THE SHOT POINTS THE WAY IT FLIES, and what hangs on it turns with it from then on.
+		const FVector Flies = Scene.On ? Scene.On->GetForwardVector() : (Scene.Place.Toward - Scene.Place.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		BallInItsRing(Part, Scene.Place.At, Flies, ShotCm(Scene), /*Seconds=*/0.0f);
 		Part.Holds.On = Scene.On;
 	}
-	/** BEFORE THE BODY IT STRUCK and not inside it, where nobody saw it (2026-12-30). A quarter of a second of its time is its fall. */
+	/** BEFORE THE BODY IT STRUCK and not inside it, where nobody saw it (2026-12-30). A quarter of a second of its time is its fall. IT CAME FROM ITS USER:
+	 *  where a shot ends, nothing says which way it flew. */
 	void BallFallsIntoItself(const FScene& Scene, FParts& Parts)
 	{
 		constexpr double BeforeTheBodyCm = 45.0;
-		BallInItsRing(Parts.AddDefaulted_GetRef(), Scene.Place.At + FCataclysmVoidForms::TowardTheCamera(Scene.World) * BeforeTheBodyCm, ShotCm(Scene) * 1.25f, 0.36f);
+		const FVector Flew = (Scene.Place.At - Scene.User.GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		BallInItsRing(Parts.AddDefaulted_GetRef(), Scene.Place.At + FCataclysmVoidForms::TowardTheCamera(Scene.World) * BeforeTheBodyCm, Flew, ShotCm(Scene) * 1.25f, 0.36f);
 	}
 
 	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The streams of slime that run to it are the floor itself (`ECataclysmFloorKind::Streams`). */

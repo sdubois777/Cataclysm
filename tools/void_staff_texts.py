@@ -18,48 +18,60 @@ float Hung = Dark ? saturate((t - (When.y - Hangs)) / Hangs) : 0;
 float Wide = Shuts ? lerp(Shape.y, Shape.x, Fall * Fall * (1.6 - 0.6 * Fall)) : Shape.y;
 Wide *= Shuts ? smoothstep(0.0, 0.10, t) * smoothstep(0.0, Dark ? 0.05 : 0.10, Left) : smoothstep(0.0, 0.14, t) * smoothstep(0.37, 0.44, Left);
 """
-#: A BLACK CORE, never quite round: its skin goes in slow waves, and in quicker, deeper ones while it shrinks, as if something strained against it.
-#: BEHIND ONE THAT FLIES TRAIL A FEW TORN THREADS (`void_staff_shapes.THREADS`), along its own -X, which is where it came from: each as long, as thick and as far
-#: round as its own lot says, thinner toward its end, and it whips. One that falls into itself has none: nobody knows there which way it came.
+#: A TORN PIECE OF NOTHING, never quite round: its skin goes in slow waves, and in quicker, deeper ones while it shrinks, as if something strained against it.
+#: IT IS ROUND BEFORE, where it flies to, which is its own +X (`Stands` in `CataclysmVoidForm.cpp` turns it), AND BEHIND ITS EDGE TEARS INTO TONGUES
+#: (`void_staff_shapes.TONGUES`): they begin inside it, over its whole back, each a golden angle on from the one before and further out, and fan out a little,
+#: so that from every side some stand in its outline; each reaches 4 to 12 cm beyond the round it would be, as its own lot says, is thick where it begins, ends in a point and wavers.
+#: Seen from above, a fifth of its outline lies outside that round, and never less than 15 of 100 (measured on 72 of them, 2026-12-30). They go into it as it falls
+#: into itself. OUT OF FOUR OF THEM GROWS A THREAD (`THREADS`), past the middle of each, 5 cm thick there at most and under one from three quarters of its way on, pointed, each longer
+#: than the one before, and it whips; the first two change sides behind it, so that each crosses over the other from wherever it is seen. A thread is never
+#: thinner than a line of the picture but in its last sixth. One that falls into itself has none.
 BALL = WIDE + """
 float k = floor(UV.x), s = UV.y;
 float3 D = P / 50;
 float Strains = Shuts ? Fall * (1 - Fall) * 4 : 0;
 float Wave = sin(D.x * 3.1 + Now * 2.3 + Seed * 9) * sin(D.y * 2.7 - Now * 1.9 + Seed * 23) + 0.6 * sin(D.z * 4.3 + D.x * 2.2 + Now * 3.1 + Seed * 5);
-float R = 0.5 * Wide * (1 + (0.05 + 0.07 * Strains) * Wave);
+float Half = 0.5 * Wide;
 Bent = N;
-// AS LARGE A FOLD ON A LARGE BALL AS ON A SMALL ONE would be drawn as fine sand there, so it goes by its size.
-float Folds = max(round(Wide / 60), 1);
-On = float2(UV.x / 0.96 * 2 * Folds, UV.y * Folds - Now * 0.05 + Fall * 0.8);
+On = UV;
 Told = float4(saturate(max(See * (1 - 0.85 * Fall * Fall), 1 - t / 0.16)), t, Fall, Wide);
-float3 To = D * R;
+// FLATTER BEHIND: there the tongues begin inside it, and they are its back.
+float3 To = D * Half * (1 + (0.05 + 0.07 * Strains) * Wave) * float3(D.x < 0 ? 0.8 : 1, 1, 1);
 if (k > 0.5)
 {
-    float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
-    float Long = Wide * (1.2 + 1.5 * Lot.x), Thick = Wide * (0.055 + 0.03 * Lot.y) * (1 - 0.75 * s), Turn = k * 1.7 + Lot.z * 1.2, Whips = (0.10 + 0.22 * s) * Wide * s;
-    float3 Root = 0.5 * Wide * float3(-0.70, 0.62 * cos(Turn), 0.62 * sin(Turn)) * float3(1, 1 - 0.55 * s, 1 - 0.55 * s);
-    To = Root + float3(-s * Long, sin(s * 5.3 - Now * 9 + Lot.x * 6.28) * Whips, sin(s * 4.1 - Now * 7 + Lot.y * 6.28) * Whips) + float3(0, P.y, P.z) * Thick;
-    To = Shuts ? float3(0, 0, 0) : To;
-    On = float2(s * 2.2 + Lot.x * 7, k * 0.37);
-    Told.z = 2 + s;
+    bool Thread = k > 12.5;
+    float j = k - 12, i = !Thread ? k : j < 1.5 ? 7 : j < 2.5 ? 11 : j < 3.5 ? 5 : 12, Along = Thread ? 0.6 : s;
+    float3 Lot = frac(sin(float3(i * 12.9 + Seed * 78.2, i * 39.3 + Seed * 11.1, i * 73.1 + Seed * 45.7)) * 43758.5453);
+    float Far = 0.5 * sqrt((i - 0.5) / 12), Turn = i * 2.39996 + Seed * 6.2832, Long = Half * (sqrt(1 - Far * Far) + 0.08 + 0.30 * Lot.x) * (1 - Fall);
+    float2 Off = Far * float2(cos(Turn), sin(Turn)) * (1 + 0.75 * Along);
+    float2 Wavers = float2(sin(Along * 2.6 - Now * 7.3 + Lot.y * 6.28), sin(Along * 2.1 - Now * 5.9 + Lot.z * 6.28)) * 0.2 * Long * Along * Along;
+    float3 Stem = float3(-Half * 0.15 - Along * Long, Half * Off + Wavers);
+    float Thick = Half * (0.46 + 0.12 * Lot.z - 0.4 * Far) * pow(saturate(1 - s), 0.85);
+    if (Thread)
+    {
+        float2 Lots = frac(sin(float2(k * 17.3 + Seed * 31.7, k * 53.1 + Seed * 7.9)) * 43758.5453);
+        float Other = j < 1.5 ? 11 : 7, Trails = Wide * (0.9 + 0.5 * (j - 1) + 0.35 * Lots.x), Whips = (0.10 + 0.28 * s) * Wide * s;
+        float2 Others = 0.5 * 1.45 * sqrt((Other - 0.5) / 12) * float2(cos(Other * 2.39996 + Seed * 6.2832), sin(Other * 2.39996 + Seed * 6.2832));
+        Stem = float3(Stem.x - s * Trails, Half * (j < 2.5 ? lerp(Off, Others, s) : Off * (1 - 0.4 * s))
+                      + float2(sin(s * 5.3 - Now * 9 + Lots.x * 6.28), sin(s * 4.1 - Now * 7 + Lots.y * 6.28)) * Whips);
+        Thick = max(2.5 * (0.75 + 0.25 * Lots.y) * pow(saturate(1 - s), 1.2), 0.4 / Drawn * saturate((1 - s) * 6));
+        Stem = Shuts ? float3(0, 0, 0) : Stem;
+        Thick = Shuts ? 0 : Thick;
+    }
+    To = Stem + float3(0, P.y, P.z) * Thick;
 }
 return To - P;
 """
-#: BLACK ALL THROUGH, with a little of the wet skin's light so that it is a body and not a hole in the picture. No ring and no violet on it: the one arc on its
-#: rim is the lens's. A THREAD IS TORN: there are gaps in it, more of them toward its end, and it has no light at all.
+#: A HOLE THROWS NOTHING BACK: no shine, no wet edge, no skin, and the light that falls on it is gone. Its own colour is the little that keeps it from being cut
+#: out of the picture. The one arc before it is the lens's. It stands alone and not behind the wet skin of the other forms.
 BALL_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 Cover = Told.x > Dots || Told.y <= 0 || Told.w < 0.5 ? 0 : 1;
-Glow = lerp(float3(1, 1, 1), Violet, 0.35) * Shine * Sheen * 0.3;
-if (Told.z > 1.5)
-{
-    Cover *= H / 1.5 > 0.22 + 0.42 * (Told.z - 2) ? 1 : 0;
-    Skin = Nn;
-    Rough = 0.7;
-    Spec = 0.1;
-    Glow = float3(0.0035, 0.003, 0.005) * (0.5 + Deep);
-}
-return Skins * 0.5;
+Skin = normalize(N);
+Rough = 1;
+Spec = 0;
+Glow = float3(0.0016, 0.0013, 0.0022);
+return float3(0, 0, 0);
 """
 #: THE PLACE WHERE SPACE IS PRESSED TOGETHER, whose number says what it is: round a small black core, wider than that (0 and 1); or CRUSH'S OWN (2), as wide as
 #: the blow, which shrinks to a fist whose middle rises over the floor as it does, and hangs. `Told` is which of them, how long it is there, how far it has
@@ -83,37 +95,51 @@ float Space = Face * Face * Face * Floor * Floor;
 float3 Leans = Nn - V * dot(Nn, V);
 float2 Side = float2(dot(Leans, View.ViewRight), dot(Leans, View.ViewUp));
 """
-#: WHAT IS SEEN OF IT. IT IS DARKER TOWARD ITS MIDDLE and dissolves outward: no line, no ring, no disc. AS CRUSH'S CLOSES, short thin dark streaks and wider smears
+#: WHAT IS SEEN OF IT. Round the small core the floor is a fourth darker at most, further behind it than before it, and dissolves outward; Crush's is darker toward
+#: its middle: no line, no ring, no disc. AS CRUSH'S CLOSES, short thin dark streaks and wider smears
 #: of the floor's dust run INTO it, each at its own place, time and speed, a third of the places empty, and none reaches its middle: they are not rays. WHILE IT HANGS it draws together into A BLACK CORE
-#: with an uneven rim, and for its last 0.12 seconds ONE thin pale arc lies on a third of that rim and turns quickly, thicker in its middle, gone at its ends.
-#: Round the small core of the basic attack the same arc lies from the first moment. It comes out of `return`, how much of it covers what is behind out of `Clear`.
+#: that is never round and torn into tongues away from its arc, as dull as the small core is. LIGHT BENT ROUND THE EDGE, and not a light on it: one arc before the
+#: core, on the side it flies to (`Flies`; Crush's stands as the world does), a third of the way round and a centimetre outside it, 1.5 cm thick in its middle
+#: at most and nothing at its ends, broken in two places that wander a little, pale and not white (about 150 of 255). Thinner than a line of the picture it is
+#: drawn as one such line, fainter. Crush's has it for its last 0.12 seconds, the small core from the first moment. It comes out of `return`, how much of it
+#: covers what is behind out of `Clear`.
 LENS_LIGHT = PRESSED + """
 float Round = atan2(Side.y, Side.x);
 float3 Pale = lerp(Violet, float3(0.86, 0.78, 1.0), 0.6), Black = float3(0.002, 0.0015, 0.003), Dust = float3(0.022, 0.020, 0.018);
-// THE CORE'S RIM, as a share of this ball: the small core is a body of its own inside, Crush's is drawn here.
-float Rim = Crush ? 0.80 + 0.035 * sin(Round * 3 + Now * 5) + 0.02 * sin(Round * 7 - Now * 8) : 0.47 + 0.02 * sin(Round * 3 + Now * 4);
-float Core = Crush ? smoothstep(Rim + 0.05, Rim - 0.03, Out) * smoothstep(0.0, 0.4, Hung) : 0;
-float Dark = Space * (Crush ? lerp(0.72, 0.97, Fall) : 0.55);
+// HOW FAR ROUND FROM THE WAY IT FLIES this place lies, across the picture: nought before it, half a turn behind it.
+float3 Goes = Flies - V * dot(Flies, V);
+float Turn = Round - atan2(dot(Goes, View.ViewUp), dot(Goes, View.ViewRight) + 0.00001);
+Turn = atan2(sin(Turn), cos(Turn));
+// THE CORE'S RIM, as a share of this ball: the small core is a body of its own inside, Crush's is drawn here, and that one is never round.
+float Rim = Crush ? 0.70 + 0.05 * sin(Round * 3 + Now * 5 + 1) + 0.03 * sin(Round * 5 - Now * 8) : 0.377 + 0.008 * sin(Round * 3 + Now * 4);
+// AWAY FROM ITS ARC CRUSH'S EDGE IS TORN, as the small core's is behind: thirteen places round it of unequal width, a tongue in two of three, 4 to 12 cm of
+// the fist's 31, pointed, and it wavers.
+float Place = (Turn + 3.14159265 + 0.4 * sin(Turn * 2 + 0.8)) / 6.2831853 * 13 + 0.05 * sin(Now * 6.1 + Turn * 3), Its = frac(sin(fmod(floor(Place) + 13, 13) * 12.9 + 4.1) * 437.5453);
+float Tongue = step(0.34, frac(Its * 7.3 + 0.2)) * (0.13 + 0.25 * Its) * pow(saturate(1 - abs(frac(Place) * 2 - 1)), 1.5) * (0.85 + 0.15 * sin(Now * 7.3 + Its * 6.28)) * smoothstep(0.5, 1.1, abs(Turn));
+float Core = Crush ? smoothstep(0.03, -0.03, Out - Rim - Tongue) * smoothstep(0.0, 0.4, Hung) : 0;
+float Reach = 0.9 - 0.1 * cos(Turn);
+float Dark = Crush ? Space * lerp(0.72, 0.97, Fall) : 0.25 * smoothstep(Reach, Reach - 0.45, Out);
 // WHAT RUNS IN: seventeen places round it.
 float Cell = (Round + 0.35 * sin(Round * 2 + 0.8)) / 6.2831853 * 17, Lot = frac(sin(floor(Cell) * 12.9 + 4.1) * 437.5453), Is = step(0.33, frac(Lot * 7.3 + 0.2));
 float Beside = abs(frac(Cell) - 0.5 - 0.5 * (Lot - 0.5)) / 17 * 6.2831853 * Out * R;
 float Runs = frac(Out * 2.5 + Told.y * (2.5 + 3.5 * Lot) + Lot * 7.3), Closing = Crush ? smoothstep(0.03, 0.3, Fall) * (1 - Hung) * pow(Space, 0.25) * smoothstep(0.12, 0.35, Out) : 0;
 float Streak = smoothstep(1.5 + 0.012 * R, 0.4, Beside) * smoothstep(0.6, 1.0, Runs) * Is * Closing;
 float Smear = smoothstep(7 + 0.04 * R, 2, Beside) * smoothstep(0.3, 0.7, Runs) * smoothstep(1.0, 0.8, Runs) * (1.4 - Is) * Closing * 0.22;
-float Turn = Round - Now * 13;
-float Third = smoothstep(0.5, 0.86, cos(Turn)), Thin = 0.035 + 0.05 * Third;
-float Arc = smoothstep(Thin, Thin * 0.3, abs(Out - Rim)) * Third * (0.45 + 0.55 * pow(0.5 + 0.5 * sin(Turn * 5 + Now * 9), 2)) * (Crush ? smoothstep(0.35, 0.5, Hung) : 1);
+float Third = Turn / 1.05, Thins = saturate(1 - Third * Third);
+float Breaks = smoothstep(0.03, 0.09, abs(Turn - 0.30 - 0.05 * sin(Now * 6))) * smoothstep(0.02, 0.07, abs(Turn + 0.52 + 0.04 * sin(Now * 4.3)));
+float Pixel = length(float2(DDX(Out), DDY(Out))), Thin = 0.75 / R * Thins, Shown = max(max(Thin, 0.5 * Pixel), 0.00001);
+float Arc = smoothstep(Shown, 0.5 * Shown, abs(Out - Rim - 1.0 / R)) * Thin / Shown * Breaks * (Crush ? smoothstep(0.35, 0.5, Hung) : 1);
 Clear = saturate(max(max(max(Dark, Core), max(0.7 * Streak, Smear)), Arc)) * (Told.y > 0 ? 1 : 0);
-return lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Core) * (1 - Streak)), Pale * 2.8 * Sheen, saturate(Arc));
+return lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Core) * (1 - Streak)), Pale * 0.4, saturate(Arc));
 """
 #: HOW FAR IT SHIFTS THE PICTURE: what is drawn at a place is taken from FURTHER OUT, so all that is behind it is seen nearer its middle, pressed together; by
 #: more the nearer the middle as a share of the way there, and by nothing at its rim or where it meets the floor. Through Crush's by at most 60 centimetres, more
-#: as it closes; round the small core by a fourth of its width. THE ENGINE TAKES THIS with x to the right and y upward, multiplies it by 0.00023, by the picture's
+#: as it closes; round the small core by a third of its width. THE ENGINE TAKES THIS with x to the right and y upward, multiplies it by 0.00023, by the picture's
 #: width and by how narrow the view is, and adds it to the place it reads, as a share of the screen (`DistortionCommon.ush`, `DistortApplyScreenPS.usf`, read
 #: 2026-12-30 in 5.9): so it is divided by that here. Until then it bent inward to the sides and outward above and below, by a third of what was written.
 LENS_BENDS = PRESSED + """
 // ROUND THE SMALL CORE ONLY WHAT LIES OUTSIDE IT IS SHIFTED: shifted itself, a core of 40 cm was seen as one of 25.
-float Cm = Crush ? min(lerp(0.5, 0.9, Fall) * R, 210) * (1 - Hung) : 0.6 * R * smoothstep(0.47, 0.62, Out);
+float Cm = Crush ? min(lerp(0.5, 0.9, Fall) * R, 210) * (1 - Hung) : 0.8 * R * smoothstep(0.377, 0.55, Out);
 return Side * Space * Cm * Drawn * View.ViewSizeAndInvSize.zw / (0.00023 * View.ViewSizeAndInvSize.x * View.ViewToClip[0][0]) * (Told.y > 0 ? 1 : 0);
 """
 #: STONES AND DUST DRAWN INTO A HOLE. `Shape` is how far out they begin, how wide the hole is, and whether it is A HOLE IN THE FLOOR (0) or CRUSH'S FIST (1).

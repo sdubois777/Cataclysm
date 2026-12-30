@@ -86,8 +86,8 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffSizesTest, "Cataclysm.VoidStaffLook
 			const FCataclysmVoidFormAsk& Black = Ball[1];
 			TestTrue(TEXT("it is clear and without any grain"), Crumbs.Form == EForm::Stones && Black.Form == EForm::Lens && Black.SeeThrough == 0.0f);
 			TestEqual(TEXT("AS WIDE AS IT STRIKES"), Black.SizeCm, Radius * 2.0f, 0.1f);
-			// THE CORE IS FOUR FIFTHS OF IT (`LENS_LIGHT`): 40 to 60 cm.
-			TestTrue(TEXT("it shrinks to a black core"), Black.bDark && Black.LengthCm * 0.8f > 40.0f && Black.LengthCm * 0.8f < 60.0f);
+			// THE CORE IS SEVEN TENTHS OF IT, and tongues of 4 to 12 cm beyond that (`LENS_LIGHT`): 40 to 60 cm.
+			TestTrue(TEXT("it shrinks to a black core"), Black.bDark && Black.LengthCm * 0.7f > 40.0f && Black.LengthCm * 0.7f + 12.0f < 60.0f);
 			TestEqual(TEXT("UNTIL THE BLOW FALLS, and hangs a moment longer"), Black.Seconds, 0.7f + Hangs, 0.001f);
 			TestTrue(TEXT("THE CRUMBS BEGIN ANYWHERE IN THE BLOW and run into that core in the same time"),
 					 Crumbs.bShrinks && Crumbs.LengthCm == Radius && Crumbs.SizeCm == Black.LengthCm && FMath::IsNearlyEqual(Crumbs.Seconds, Black.Seconds, 0.001f));
@@ -106,6 +106,55 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffSizesTest, "Cataclysm.VoidStaffLook
 			TestEqual(TEXT("and fall into that hole"), Well[1].SizeCm, Well[0].SizeCm, 0.1f);
 			TestTrue(TEXT("both stay until the ground ends"), Well[0].Seconds == 0.0f && Well[1].Seconds == 0.0f);
 		}
+	}
+	return true;
+}
+
+CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFrontTest, "Cataclysm.VoidStaffLook.TheBallIsTurnedTheWayItFliesAndTheWayItCame")
+{
+	using namespace CataclysmVoidStaffLookTest;
+	const FStaffScene Scene;
+	// THE GAME GIVES A FLIGHT NO WAY, only what it hangs on; here nothing flies, so the place says it.
+	FCataclysmVisualPlace Place = Circle(40.0f, 0.0f);
+	Place.Toward = Place.At + FVector(0.0, 100.0, 0.0);
+	const TArray<FCataclysmVoidFormAsk> Flies = Scene.Asks(TEXT("Void_Staff_Basic"), EMoment::Flight, Place);
+	if (!TestTrue(TEXT("the shot is a core and the space round it"), Flies.Num() == 2 && Flies[0].Form == EForm::Ball && Flies[1].Form == EForm::Lens))
+	{
+		return false;
+	}
+	for (const FCataclysmVoidFormAsk& One : Flies)
+	{
+		TestTrue(TEXT("BOTH ARE TOLD THE WAY IT FLIES"), (One.Toward - One.At).GetSafeNormal().Y > 0.99);
+	}
+	// THE FLOOR IS DARKER AND BENT AS FAR AS 60 CM from its middle and no further.
+	TestTrue(TEXT("the pressed space reaches at most 60 cm"), Flies[1].SizeCm > Flies[0].SizeCm * 2.0f && Flies[1].SizeCm <= 120.0f);
+	const ACataclysmModelLook* const Shown = FCataclysmVoidForms::Show(*Scene.User, Flies);
+	for (const EForm Form : {EForm::Ball, EForm::Lens})
+	{
+		const UInstancedStaticMeshComponent* const Drawn = Shown ? Shown->DrawnWith(FCataclysmVoidForms::ModelOf(Form)) : nullptr;
+		FTransform Stands;
+		if (TestTrue(TEXT("it is drawn"), Drawn && Drawn->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true)))
+		{
+			TestTrue(TEXT("ITS OWN FRONT IS THE WAY IT FLIES: round there, torn behind, the arc before it"), Stands.GetUnitAxis(EAxis::X).Y > 0.99);
+		}
+	}
+	// WHERE IT ENDS nothing says which way it flew: it came from its user, who stands at the world's middle here.
+	Place.At = FVector(0.0, -800.0, 0.0);
+	Place.Toward = Place.At;
+	const TArray<FCataclysmVoidFormAsk> Ends = Scene.Asks(TEXT("Void_Staff_Basic"), EMoment::Arrive, Place);
+	if (TestEqual(TEXT("it ends as the same two"), Ends.Num(), 2))
+	{
+		TestTrue(TEXT("AND THEY FACE THE WAY IT CAME, away from its user"), Ends[0].bShrinks && (Ends[0].Toward - Ends[0].At).GetSafeNormal().Y < -0.99
+																			&& (Ends[1].Toward - Ends[1].At).GetSafeNormal().Y < -0.99);
+	}
+	// CONTROL: Crush's pressed space is told no way and stands as the world does.
+	const TArray<FCataclysmVoidFormAsk> Crush = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Readies, Circle(250.0f, 0.7f));
+	const ACataclysmModelLook* const Pressed = FCataclysmVoidForms::Show(*Scene.User, Crush);
+	const UInstancedStaticMeshComponent* const Lens = Pressed ? Pressed->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Lens)) : nullptr;
+	FTransform Stands;
+	if (TestTrue(TEXT("Crush's is drawn"), Lens && Lens->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true)))
+	{
+		TestTrue(TEXT("unturned"), Stands.GetUnitAxis(EAxis::X).X > 0.99 && Stands.GetUnitAxis(EAxis::Z).Z > 0.99);
 	}
 	return true;
 }

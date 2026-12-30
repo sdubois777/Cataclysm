@@ -12,8 +12,9 @@ import math
 from void_form_shapes import _ball, _grid
 
 BALL_SIDES, BALL_ROWS = 40, 24
-#: THREE OR FOUR TORN THREADS trail behind the ball of the basic attack.
-THREADS, THREAD_RINGS, THREAD_SIDES = 4, 9, 3
+#: THE BACK OF THE BALL THAT FLIES TEARS INTO TONGUES, eight to fourteen of them, and a thread grows out of four.
+TONGUES, TONGUE_RINGS, TONGUE_SIDES = 12, 5, 5
+THREADS, THREAD_RINGS, THREAD_SIDES = 4, 14, 3
 #: Larger stones first, then chips, which are seen as dust. A chip has fewer corners.
 STONES, CHIPS = 18, 30
 SACK_ROUND, SACK_UP = 144, 30
@@ -27,19 +28,21 @@ def lens():
 
 
 def ball():
-    """The ball, and the torn threads behind it: each a thin body of three sides along -X, a metre long and one centimetre thick here. The material says how
-    long and how thick it is, and where it hangs. THE WHOLE PART OF ITS FIRST NUMBER SAYS WHICH THREAD IT IS, the second how far along it a corner lies; each
-    lies a centimetre further back than the one before, so that no two corners of two threads are one place."""
+    """The ball, and what hangs behind it: first its tongues and then its threads, each a body along -X that is a metre long and one centimetre thick here.
+    The material says how long and how thick each is, and where it grows. THE WHOLE PART OF ITS FIRST NUMBER SAYS WHICH IT IS, the second how far along it
+    a corner lies; each lies a centimetre further back than the one before AND IS TURNED A LITTLE FURTHER ABOUT ITS WAY, so that no two corners of two of them
+    are one place: a tongue's third ring and a thread's seventh were, before it was turned."""
     points: list = []
     faces = _ball(points, (0.0, 0.0, 0.0), (50.0, 50.0, 50.0), 0.0, BALL_SIDES, BALL_ROWS)
-    for which in range(1, THREADS + 1):
+    for which in range(1, TONGUES + THREADS + 1):
+        rings, sides = (TONGUE_RINGS, TONGUE_SIDES) if which <= TONGUES else (THREAD_RINGS, THREAD_SIDES)
         first = len(points)
-        for ring in range(THREAD_RINGS + 1):
-            along = ring / THREAD_RINGS
-            for side in range(THREAD_SIDES + 1):
-                turn = side / THREAD_SIDES * math.tau
+        for ring in range(rings + 1):
+            along = ring / rings
+            for side in range(sides + 1):
+                turn = side / sides * math.tau + 0.1 * which
                 points.append(((-100.0 * along - which, math.cos(turn), -math.sin(turn)), (which + 0.48, along)))
-        faces += _grid(points, THREAD_RINGS, THREAD_SIDES, first)
+        faces += _grid(points, rings, sides, first)
     return faces
 
 
