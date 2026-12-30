@@ -73,6 +73,17 @@ struct FCataclysmTornRing
 	float Seconds = 0.0f;
 };
 
+/** How a line is torn open, where it is not as `ACataclysmGroundLook::OpenALine` tears one by itself. */
+struct FCataclysmTornLine
+{
+	/** How long the slabs along it are, of the usual 50 to 105 cm. Nought: none lean along it. */
+	float SlabTimes = 1.0f;
+	/** How long nothing of it is seen yet. */
+	float LateSeconds = 0.0f;
+	/** How fast it runs from its near end to its far one. Nought: as fast as every break, 41 m in a second. */
+	float RunsCmASecond = 0.0f;
+};
+
 /** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
 struct FCataclysmGroundLookRow
 {
@@ -121,6 +132,12 @@ struct FCataclysmGroundLookRow
 
 	/** Above nought: it opens under a servant that climbs out of it, this wide and across the way that one faces. */
 	float UnderWhatRisesCm = 0.0f;
+
+	/**
+	 * Its skill's own looks open it where they say: under a machine, along a line. A blow of the skill that strikes an area opens none by itself
+	 * (`UCataclysmSkillTemplate::DrawTheStrikeAt`), or a trap two metres wide would break a field four metres wide each time it went off.
+	 */
+	bool bOnlyWhereItsLooksSay = false;
 
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
@@ -203,7 +220,7 @@ public:
 
 	/** The floor torn open along a line, wall to wall about a third of `HalfWidthCm` either side. Until it is closed, or for so many seconds. */
 	static ACataclysmGroundLook* OpenALine(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float HalfWidthCm, FName DamageType,
-										   float Seconds = 0.0f);
+										   float Seconds = 0.0f, const FCataclysmTornLine& How = FCataclysmTornLine());
 
 	/** A ring torn open round a place, in the pieces it names, by the picture of the row's lines. */
 	static ACataclysmGroundLook* TearARing(AActor& User, FName SkillRow, const FVector& At, const FCataclysmTornRing& Ring, FName DamageType);

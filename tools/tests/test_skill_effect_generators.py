@@ -172,8 +172,9 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
             ("NS_War_Stop", "NS_War_Flung"),
-            # War's Spear: a thrust kicks where it lands, and what the charge leaves behind it ends as its load is thrown down.
-            ("NS_War_Jab", "NS_War_Blade_Nick"), ("NS_War_Gallop", "NS_War_Heel_Marks", "NS_War_Thrown_Down"),
+            # War's Spear: a thrust draws blood or sparks where it lands, what the charge leaves behind it ends as its load is thrown down, and the dust under a bolt
+            # ends where that bolt strikes.
+            ("NS_War_Jab", "NS_War_Spear_Bleeds", "NS_War_Blade_Nick"), ("NS_War_Gallop", "NS_War_Thrown_Down"), ("NS_War_Bolt_Wake", "NS_War_Blade_Nick"),
             # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
             ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
             ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),

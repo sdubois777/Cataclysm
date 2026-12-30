@@ -61,7 +61,8 @@ bool FCataclysmGroundLookRowsTest::RunTest(const FString&)
 	}
 	// EACH IS IN THE PAGE OF LOOKS THE OWNER APPROVED: Unbroken's floor breaks where its skill enchantment plants the user, and Thicket's spears
 	// break out of the ground.
-	TestEqual(TEXT("four skills of the Demonic Warhammer, Unbroken, Thicket and Death's Open Grave leave broken ground"), Breaks, 7);
+	// AND WAR'S SPEAR, 2026-12-30: the floor heaves where Iron Fortress and Ballista bring a machine up, and the Impaler's plate waits in broken earth.
+	TestEqual(TEXT("four skills of the Demonic Warhammer, Unbroken, Thicket, Death's Open Grave and three of War's Spear leave broken ground"), Breaks, 10);
 	return true;
 }
 

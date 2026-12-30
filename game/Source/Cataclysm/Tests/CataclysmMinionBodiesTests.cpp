@@ -1161,7 +1161,7 @@ bool FCataclysmBodiesOfWar::RunTest(const FString&)
 		{TEXT("War_Spear_Ultimate"), TEXT("Ballista"), TEXT("None"), TEXT("War_PlatedBallista_base")},
 		{TEXT("War_Spear_Ultimate"), TEXT("SpikeTrap"), TEXT("None"), TEXT("War_SpikePost_post")},
 		{TEXT("War_Crossbow_Special"), TEXT("BoltTurret"), TEXT("None"), TEXT("War_BoltTurret_post")},
-		{TEXT("War_Spear_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_StakePlate_plate")},
+		{TEXT("War_Spear_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_DentedPlate_plate")},
 		{TEXT("War_Dagger_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_GutWire_peg1")},
 		{TEXT("War_Dagger_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_Mine_earth")},
 		{TEXT("War_Dagger_Ultimate"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_KnifePot_pot")},

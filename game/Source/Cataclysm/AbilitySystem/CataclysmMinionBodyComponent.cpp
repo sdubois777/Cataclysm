@@ -185,7 +185,7 @@ bool UCataclysmMinionBodyComponent::Flinches(const ACataclysmMinion& Minion)
 	return true;
 }
 
-void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
+void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt, float WayCm)
 {
 	// ON ITS LINE AFTER THIS MUCH FLIGHT, so that it meets even an enemy close by where it strikes.
 	constexpr float OnItsLineWithinCm = 250.0f;
@@ -215,18 +215,33 @@ void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACata
 	{
 		return;
 	}
-	// AS LONG AS IT LAY THERE, its middle on the line it flies.
+	// AS LONG AS IT LAY THERE, its middle on the line it flies. ONE THAT IS TOO THIN TO BE SEEN IN THE AIR flies as a thicker one of the same length.
 	const FVector Middle = Model->GetBounds().Origin;
+	UStaticMesh* const Thicker = Shown->Body->ShotFliesAs ? FCataclysmReadyAssets::Get<UStaticMesh>(Shown->Body->ShotFliesAs) : nullptr;
+	UStaticMesh* const Flies = Thicker ? Thicker : Model;
 	for (UNiagaraComponent* const Glow : TInlineComponentArray<UNiagaraComponent*>(&Bolt))
 	{
 		Glow->DestroyComponent();
 	}
-	Bolt.DrawAsAThrownWeapon(Model, FTransform(-Middle));
+	Bolt.DrawAsAThrownWeapon(Flies, FTransform(-Flies->GetBounds().Origin));
 	// WHERE IT LAY A MOMENT AGO, the head already turned to the enemy. By now the part itself counts as shot.
 	FCataclysmBodyPose Before = Shown->Pose;
 	Before.PlacedAt = Before.ShotIsBackAt = Before.StruckAt = FCataclysmBodyPose::Never;
 	const FTransform Lay = Before.PlaceOf(*Shown->Body, Ready, Shown->Now()) * Shown->Stand->GetComponentTransform();
-	Bolt.IsDrawnFrom(Lay.TransformPosition(Middle), OnItsLineWithinCm);
+	const FVector Leaves = Lay.TransformPosition(Middle);
+	Bolt.IsDrawnFrom(Leaves, OnItsLineWithinCm);
+	// AND WHAT ITS FLIGHT LEAVES ALONG ITS WAY, for a skill with such a look: the Ballista's bolt tears up a line of dust under it.
+	const AActor* const Player = Minion.Summoner.Get();
+	const FName SkillRow(Shown->Body->SkillRow);
+	if (Player && WayCm > 0.0f && FCataclysmSkillVisuals::HasFor(SkillRow, ECataclysmVisualMoment::BoltFlies))
+	{
+		FCataclysmVisualPlace Way;
+		Way.At = Leaves;
+		Way.Toward = Leaves + Bolt.TravelDirection().GetSafeNormal2D() * WayCm;
+		Way.bFromADevice = true;
+		Way.Seconds = Minion.BoltSpeedCmPerSecond > 0.0f ? WayCm / Minion.BoltSpeedCmPerSecond : 0.0f;
+		FCataclysmSkillVisuals::Play(Player, SkillRow, ECataclysmVisualMoment::BoltFlies, FName(TEXT("War")), Way);
+	}
 }
 
 void UCataclysmMinionBodyComponent::BlowLanded(const ACataclysmMinion& Minion, AActor& Target)
@@ -256,6 +271,8 @@ void UCataclysmMinionBodyComponent::BlowLanded(const ACataclysmMinion& Minion, A
 
 void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy)
 {
+	// THE IRON TIPS THAT WAIT ROUND AN IMPALER come up whole in the same moment as its five stakes.
+	FCataclysmWarSpearLooks::TrapGoesOff(Minion, Minion.NextSetOffIsSeenLaterSeconds);
 	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
 	if (!Shown)
 	{

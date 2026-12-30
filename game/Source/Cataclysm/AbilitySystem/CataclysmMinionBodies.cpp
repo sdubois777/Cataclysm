@@ -350,6 +350,27 @@ TArray<const FCataclysmMinionBody*> FCataclysmMinionBodies::All()
 	return Rows;
 }
 
+FVector2D FCataclysmMinionBodies::PutDownAt(FName SkillRow)
+{
+	if (!SkillRow.IsNone())
+	{
+		for (const FCataclysmMinionBody* const Row : All())
+		{
+			if (Row->SkillRow && !Row->PutDownAtCm.IsZero() && SkillRow == FName(Row->SkillRow))
+			{
+				return Row->PutDownAtCm;
+			}
+		}
+	}
+	return FVector2D::ZeroVector;
+}
+
+bool FCataclysmMinionBodies::ComesUpRoundItsEnemy(const ACataclysmMinion& Trap)
+{
+	const FCataclysmMinionBody* const Body = For(Trap);
+	return Body && Body->Parts.ContainsByPredicate([](const FCataclysmBodyPart& Part) { return Part.SetOff == ECataclysmBodyPartSetOff::RisesRoundTheEnemy; });
+}
+
 TArray<const FCataclysmMinionBody*> FCataclysmMinionBodies::FindAll(FName SkillRow, const FString& TypeName, FName DamageType)
 {
 	TArray<const FCataclysmMinionBody*> Best;
@@ -424,6 +445,7 @@ TArray<FString> FCataclysmMinionBodies::FilesOf(const FCataclysmMinionBody& Body
 		AddFile(Files, Part.Material);
 	}
 	AddFile(Files, Body.Skeletal);
+	AddFile(Files, Body.ShotFliesAs);
 	for (const TCHAR* Clip :
 		 {Body.Clips.Rises, Body.Clips.Waits, Body.Clips.Walks, Body.Clips.Strikes, Body.Clips.FallsApart, Body.Clips.Flinches})
 	{

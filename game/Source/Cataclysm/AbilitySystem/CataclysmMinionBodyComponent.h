@@ -104,9 +104,10 @@ public:
 	static bool Flinches(const ACataclysmMinion& Minion);
 	/**
 	 * A bolt it has just fired is drawn from where its body throws it. FROM A MACHINE THAT HAS A BOLT LYING READY it is that bolt which flies,
-	 * without a glow, from where it lay; any other bolt is left as it is.
+	 * without a glow, from where it lay; any other bolt is left as it is. `WayCm` is how far it is to what the bolt is shot at: so long is what its flight
+	 * leaves along its way, for a skill with such a look (`ECataclysmVisualMoment::BoltFlies`).
 	 */
-	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
+	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt, float WayCm = 0.0f);
 	/** A blow of its own has landed on `Target`, with all it lays (`FCataclysmMinionBody::bShowsItsHits`). */
 	static void BlowLanded(const ACataclysmMinion& Minion, AActor& Target);
 	/** Its player has just moved it here from `StoodAt`: a body that `bIsDraggedWhenMoved` is seen to come. ITS RULES ARE HERE ALREADY. */

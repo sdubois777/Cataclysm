@@ -306,7 +306,10 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.One
 											   && FVector::Dist(FeetSeen(), Stood + By) < LeaningCm);
 	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f, 0.02f);
 	TestTrue(TEXT("**HEAVED HIGH ON THE WAY**"), Lane.Seen().Z - Ends.Z > 0.7 * FCataclysmBodySlide::HeaveHighCm);
-	CataclysmTestWorld::RunClock(Lane.World, 1.0f, 0.025f);
+	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f + 0.1f, 0.02f);
+	TestTrue(*FString::Printf(TEXT("**SLAMMED DOWN, IT LIES ON ITS BACK** (%.0f degrees)"), LeansNow()), LeansNow() > 75.0);
+	TestTrue(TEXT("on the floor by then, and no longer in the air"), FMath::Abs(Lane.Seen().Z - Ends.Z) < 40.0);
+	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::LiesSlammedSeconds + FCataclysmBodySlide::GetsUpSeconds, 0.025f);
 	TestTrue(TEXT("**AND THEN WHERE THE RULES HAVE IT**"), Lane.Behind() < 0.1 && !FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
 	TestTrue(TEXT("upright again"), LeansNow() < 0.1);
 

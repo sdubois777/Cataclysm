@@ -8347,9 +8347,18 @@ public:
 	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) override;
 
+	/** How far before its user one machine of War stands. */
+	static constexpr float OneMachineStandsAheadCm = 130.0f;
+
 private:
 	/** Fixed at activation: what is put down does not follow the cursor. */
 	FVector DeployLocation = FVector::ZeroVector;
+
+	/**
+	 * WHERE ONE MACHINE OF WAR STANDS THAT ITS USER PUTS DOWN BY ITSELF AND DOES NOT AIM FAR: `OneMachineStandsAheadCm` along the aim from `Feet` when there
+	 * is floor there and neither a wall nor a body in the way, and at `Feet` otherwise, where every such machine stood until 2026-12-30.
+	 */
+	FVector BeforeItsUser(const FVector& Feet) const;
 
 	/**
 	 * Where the `Index`th of the `Count` things a use places stands, of a row stating `RingRadius`: evenly round `Centre`,

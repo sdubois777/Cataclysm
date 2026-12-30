@@ -48,6 +48,8 @@ namespace CataclysmWarBothFilm
 		TArray<FAct> Acts;
 		TArray<FHappens> Happens;
 		const TCHAR* Wears = nullptr;
+		/** Who stands in the running take, when that is others than in the standing one: there the user is elsewhere, and so is what it puts down. */
+		TArray<FStand> RunningEnemies = {};
 	};
 
 	inline void AddBoth(TArray<FTake>& To, const FScene& Scene)
@@ -69,6 +71,10 @@ namespace CataclysmWarBothFilm
 		constexpr float RunsFrom = 0.1f, StepSeconds = 0.1f, StepDegrees = 9.0f, RoundCm = 330.0f;
 		Take.Name = Scene.Running;
 		Take.PlayerAt = FAt(0.0, -RoundCm);
+		if (!Scene.RunningEnemies.IsEmpty())
+		{
+			Take.Enemies = Scene.RunningEnemies;
+		}
 		for (int32 Step = 0; RunsFrom + StepSeconds * Step < Scene.Seconds - 0.3f; ++Step)
 		{
 			const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + StepDegrees * Step);

@@ -238,6 +238,14 @@ enum class ECataclysmVisualMoment : uint8
 	Loosed,
 	/** On an enemy as a coffin nail is driven into it, toward where that came from. HOW MANY IT CARRIES is asked of `UCataclysmCoffinNails`. */
 	Nailed,
+	// AND WHAT THE SECOND ROUND OF WAR'S SPEAR NEEDED, 2026-12-30.
+	/** On an enemy in the moment a charge's spear catches it and runs on with it, away from the runner (Cavalry Charge). */
+	Speared,
+	/**
+	 * Along the way of a bolt that one of the skill's machines shoots, from where it lay to where it is aimed, as it leaves. `Seconds` is how long the
+	 * bolt needs for that way. Asked by `UCataclysmMinionBodyComponent::Throws`.
+	 */
+	BoltFlies,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

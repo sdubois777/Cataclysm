@@ -123,6 +123,7 @@
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmWarCunningLooks.h"
+#include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "Character/CataclysmKneel.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -14458,6 +14459,32 @@ void UCataclysmMovementSkill::HangOnTheSpear(AActor* First, const FVector& From,
 		// ONLY CAUGHT, and not struck: its blow falls where the run ends, and may still be evaded. A load that is slammed is heaved first; one that
 		// is nailed down stays where it hangs.
 		FCataclysmBodySlide::HangOnASpear(One, Hangs - Stands, After, Seconds - After, HeavesItsLoad() ? FCataclysmBodySlide::HeaveHighCm : 0.0f);
+		// ITS FEET TEAR TWO FURROWS INTO THE FLOOR, no faster than it is dragged (the project owner, 2026-12-30: "Two irregular, connected furrows").
+		// Until then small marks were laid along the whole way at the end of the run, "like a line of writing".
+		if (DrawsItsOwnEffects())
+		{
+			const double FeetCm = One->GetSimpleCollisionHalfHeight();
+			FCataclysmWarSpearLooks::IsDragged(const_cast<AActor&>(*Self), LooksAs(), Stands - FVector(0.0, 0.0, FeetCm), Hangs - FVector(0.0, 0.0, FeetCm), After,
+											   Seconds - After);
+			// AND THE MOMENT IN WHICH THE SPEAR CATCHES IT is seen on it, away from the runner.
+			TFunction<void()> Caught = [this, Its = TWeakObjectPtr<AActor>(One), Ahead]()
+			{
+				if (Its.IsValid())
+				{
+					const FVector Seen = FCataclysmBodySlide::SeenAt(*Its);
+					DrawItsOwnEffects(ECataclysmVisualMoment::Speared, Seen, Seen + Ahead * 100.0, Its.Get());
+				}
+			};
+			// NOT A TIMER OF NO LENGTH, which the engine takes for none.
+			if (After > UE_KINDA_SMALL_NUMBER)
+			{
+				ShowLater(After, MoveTemp(Caught));
+			}
+			else
+			{
+				Caught();
+			}
+		}
 		OnTheSpear.Add(One);
 		AheadCm += One->GetSimpleCollisionRadius() * 0.4;
 	}
@@ -21104,6 +21131,12 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	DeployLocation = Params.RangeCm > 0.0f
 		? AimedPointWithin(ScaledRangeCm())
 		: Self->GetActorLocation();
+	// ONE MACHINE OF WAR STANDS BEFORE ITS USER AND NOT ON IT (the order of 2026-12-30, from the films: "The player stands INSIDE the machine"). Bolt Turret and
+	// Ballista; a set stands on its ring, and a row with a Range where it is aimed.
+	if (Params.RangeCm <= 0.0f && Params.RingRadiusCm <= 0.0f && Machines == 1 && PlacesAGadget() && DamageTypeName() == FName(TEXT("War")))
+	{
+		DeployLocation = BeforeItsUser(DeployLocation);
+	}
 	DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), DeployLocation, Self);
 
 	// EVERY KIND THE ROW NAMES, NOT JUST THE FIRST. Iron Fortress writes
@@ -21161,6 +21194,33 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	// list of what is out, and the cap only works if the same instance is used
 	// next time, which InstancedPerActor guarantees.
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+FVector UCataclysmDeployableSkill::BeforeItsUser(const FVector& Feet) const
+{
+	const AActor* const Self = Avatar();
+	const UWorld* const World = GetWorld();
+	const FVector Ahead = AimDirection().GetSafeNormal2D();
+	if (!Self || !World || Ahead.IsNearlyZero())
+	{
+		return Feet;
+	}
+	const FVector There = LaidFrom(Feet, Ahead, OneMachineStandsAheadCm);
+	// STOPPED SHORT BY A WALL it would stand on its user after all, and with no floor there it would stand over nothing: every test world that builds none.
+	constexpr double ShortByAtMostCm = 1.0;
+	float FloorZ = 0.0f;
+	if (FVector::Dist2D(Feet, There) < OneMachineStandsAheadCm - ShortByAtMostCm || !CataclysmEffectPlacement::FloorSurfaceUnder(World, There, FloorZ))
+	{
+		return Feet;
+	}
+	// AND NOT INTO A BODY that stands there, an enemy's or another machine's.
+	constexpr float BodyCm = 45.0f;
+	FCollisionQueryParams Asked(SCENE_QUERY_STAT(CataclysmOneMachineBeforeItsUser), /*bInTraceComplex=*/false, Self);
+	if (World->OverlapAnyTestByObjectType(There, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(BodyCm), Asked))
+	{
+		return Feet;
+	}
+	return There;
 }
 
 FVector UCataclysmDeployableSkill::PlaceOnTheRing(const FVector& Centre, int32 Index, int32 Count) const

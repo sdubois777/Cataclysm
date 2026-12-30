@@ -432,7 +432,7 @@ void ACataclysmGroundLook::LastAsLongAs(ACataclysmGroundZone& Ground)
 }
 
 ACataclysmGroundLook* ACataclysmGroundLook::OpenALine(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float HalfWidthCm,
-													  FName DamageType, float Seconds)
+													  FName DamageType, float Seconds, const FCataclysmTornLine& How)
 {
 	using namespace CataclysmGroundLookFile;
 	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);
@@ -456,17 +456,20 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenALine(AActor& User, FName SkillR
 	const int32 Count = FMath::Max(1, FMath::RoundToInt(LongCm / (2.0f * JoinsShare * TrenchForAWidth * HalfWidthCm)));
 	const float EachCm = LongCm / (2.0f * JoinsShare * Count);
 	FRandomStream Lot(FMath::Rand());
+	// WHEN EACH PLACE ALONG IT BREAKS: as fast as every break, or as fast as what tears it goes.
+	const float RunsCmASecond = How.RunsCmASecond > 0.0f ? How.RunsCmASecond : BreaksCmASecond;
+	const auto BreaksAfter = [&How, RunsCmASecond](float AtCm) { return How.LateSeconds + AtCm / RunsCmASecond; };
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const float AtCm = LongCm * (Index + 0.5f) / Count;
 		// TURNED HALF ROUND OR NOT, so that two pieces are not the same twice; both its ends are alike.
 		const float Turn = static_cast<float>(Along.Rotation().Yaw) + (Lot.FRand() < 0.5f ? 180.0f : 0.0f);
-		Made->LayAPicture(Begins + Along * AtCm, EachCm, Row->DepthCm, Turn, DamageType, AtCm / BreaksCmASecond, Row->AlongALine);
+		Made->LayAPicture(Begins + Along * AtCm, EachCm, Row->DepthCm, Turn, DamageType, BreaksAfter(AtCm), Row->AlongALine);
 		Made->Settles.Add({Begins + Along * AtCm, EachCm});
 	}
 	// SLABS OF THE FLOOR LEAN AWAY FROM IT on both sides, one side after the other.
 	int32 Place = 0;
-	for (float AtCm = FootSlabEveryCm * 0.5f; AtCm < LongCm; AtCm += FootSlabEveryCm * 0.5f, ++Place)
+	for (float AtCm = FootSlabEveryCm * 0.5f; How.SlabTimes > 0.0f && AtCm < LongCm; AtCm += FootSlabEveryCm * 0.5f, ++Place)
 	{
 		const FVector Out = Beside * (Place % 2 ? 1.0 : -1.0);
 		const FVector Here = Begins + Along * (AtCm + Lot.FRandRange(-18.0f, 18.0f)) + Out * HalfWidthCm * Lot.FRandRange(0.4f, 0.72f);
@@ -475,7 +478,7 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenALine(AActor& User, FName SkillR
 			continue;
 		}
 		Made->LeanASlab(Here, FQuat(FVector::UpVector, FMath::DegreesToRadians(Lot.FRandRange(-24.0f, 24.0f))).RotateVector(Out),
-						Lot.FRandRange(50.0f, 105.0f), Lot.FRandRange(10.0f, 34.0f), AtCm / BreaksCmASecond, Lot);
+						Lot.FRandRange(50.0f, 105.0f) * How.SlabTimes, Lot.FRandRange(10.0f, 34.0f), BreaksAfter(AtCm), Lot);
 	}
 	Made->PaintTheStones(DamageType);
 	if (Seconds > 0.0f)

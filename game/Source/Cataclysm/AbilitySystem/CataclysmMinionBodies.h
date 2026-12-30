@@ -191,6 +191,19 @@ struct FCataclysmMinionBody
 	bool bIsDraggedWhenMoved = false;
 
 	/**
+	 * For a trap its player drives into the floor with the weapon: where that weapon's point goes in, ahead of the player's feet and to the right of them.
+	 * THE RULE PLACES THE TRAP THERE (`UCataclysmSkillTemplate::PlaceItsTrapInstead`), so that what is seen and what goes off are one place, beside the
+	 * foot and clear of the body. Nought for one that lies at the feet.
+	 */
+	FVector2D PutDownAtCm = FVector2D::ZeroVector;
+
+	/**
+	 * For a machine whose bolt is too thin to be seen in the air from the game's camera: the model that flies in place of the one that lay on it, its
+	 * string end at nought and its point along +X. Null for a bolt that flies as it lay.
+	 */
+	const TCHAR* ShotFliesAs = nullptr;
+
+	/**
 	 * THE BODY IT WEARS INSTEAD once its player holds at least `WithAtLeast` of this stat for it, asked with its type's tags and those of the skill that placed
 	 * it or lies in it: an enchantment that is seen on the machine itself. Null for none. THAT BODY MAY HAVE ONE TOO, for more of the same stat (a third, a
 	 * fourth and a fifth bolt).
@@ -314,6 +327,12 @@ struct CATACLYSM_API FCataclysmMinionBodies
 
 	/** The first of them, or null. */
 	static const FCataclysmMinionBody* Find(FName SkillRow, const FString& TypeName, FName DamageType);
+
+	/** Where the player who uses this skill puts its trap down (`FCataclysmMinionBody::PutDownAtCm`): nought for a skill none of whose bodies says. */
+	static FVector2D PutDownAt(FName SkillRow);
+
+	/** Whether what this trap shows as it goes off comes up round the enemy that set it off (`ECataclysmBodyPartSetOff::RisesRoundTheEnemy`), and not at itself. */
+	static bool ComesUpRoundItsEnemy(const ACataclysmMinion& Trap);
 
 	/** The same, for a minion as it stands, or as one that this skill placed. */
 	static const FCataclysmMinionBody* For(const ACataclysmMinion& Minion, FName AsPlacedBy = NAME_None);

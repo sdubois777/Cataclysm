@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmWarSpearLooks.generated.h"
 
+class ACataclysmGroundLook;
 class ACataclysmMinion;
 class ACataclysmModelLook;
 class ACharacter;
@@ -14,7 +15,9 @@ class UStaticMeshComponent;
 
 /**
  * WHAT WAR'S SPEAR SHOWS AS MODELS beside its machines: iron through the foot of whoever is pinned, torn cloth on the arm and on the spear, the plank shields that
- * clap up round each machine Phalanx Stance helps, and the iron tips that come up round an Impaler that grows while it waits. The machines are bodies
+ * clap up round each machine Phalanx Stance helps, and the iron tips that come up round an Impaler that grows while it waits. AND THE FLOOR IT BREAKS
+ * (`CataclysmWarGround.cpp`): slabs that stay tilted round each machine it brings up, cracks that run to them, the earth its plate waits in, the furrows
+ * of feet that are dragged and the stone under a body slammed down. The machines are bodies
  * (`CataclysmMinionBodiesWar.cpp`), the effects are in `CataclysmSkillVisualsWarSpear.cpp`, and `docs/Skill_Looks.md`, "War", says what each means.
  */
 struct CATACLYSM_API FCataclysmWarSpearLooks
@@ -27,6 +30,29 @@ struct CATACLYSM_API FCataclysmWarSpearLooks
 
 	/** A rope from the player's hands to a machine that is dragged to them, for as long as that takes. */
 	static void IsHauled(const ACataclysmMinion& Machine, FName SkillRow, float Seconds);
+
+	/** A trap is seen to go off so much later than now: the iron tips that wait round an Impaler come up whole then, and not before. */
+	static void TrapGoesOff(const ACataclysmMinion& Trap, float LaterSeconds);
+
+	/**
+	 * An enemy hangs on the spear of a Cavalry Charge and its feet drag from here to there, beginning after so long and taking so long: two furrows
+	 * are torn into the floor no faster than it is dragged. Nothing for a skill without that ground.
+	 */
+	static void IsDragged(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float AfterSeconds, float ForSeconds);
+
+	/** How wide the floor is broken along a crack of Iron Fortress and along a furrow: the trench itself is two thirds of it. */
+	static constexpr float CrackHalfWidthCm = 38.0f;
+	static constexpr float FurrowHalfWidthCm = 23.0f;
+	/** The two feet of one that is dragged, so far to each side of its way. */
+	static constexpr float FurrowsApartCm = 15.0f;
+	static constexpr float CrackStaysSeconds = 3.0f;
+	static constexpr float FurrowsStaySeconds = 3.0f;
+	/** The stone under a body that a Cavalry Charge slams down breaks two metres wide. */
+	static constexpr float SlammedRadiusCm = 100.0f;
+	static constexpr float SlammedStaysSeconds = 2.5f;
+	/** The earth round the enemy an Impaler goes off under, for as long as it is pinned. */
+	static constexpr float StakesBreakRadiusCm = 75.0f;
+	static constexpr float StakesBreakSeconds = 2.0f;
 };
 
 /** WHAT OF THE SPEAR'S MODELS MOVES BY ITSELF, or holds several looks together, until it is told to end. */
@@ -48,6 +74,10 @@ public:
 		Tips,
 		/** From a machine that is dragged to the hands that drag it. */
 		Rope,
+		/** The floor a machine or a trap broke as it came: it stays broken until that one goes, or is dragged away. */
+		BrokenFloor,
+		/** What nailed an enemy down, through its foot and in the floor, for as long as it is pinned: a split stake of the Impaler, a bolt of the Ballista. */
+		ThroughTheFoot,
 	};
 
 	static constexpr int32 ShieldsEach = 3;
@@ -57,14 +87,17 @@ public:
 	/** A MACHINE THAT SHOOTS AS ITS SHIELDS COME (every machine fires, an enchantment) has them flat for so long after its shot. */
 	static constexpr float LiesFlatForAShotSeconds = 0.4f;
 	static constexpr float ComesWithAShotWithinSeconds = 0.6f;
-	/** How far a shield that lies is turned from one that stands. */
+	/** How far a shield that lies is turned from one that stands upright. */
 	static constexpr float LiesAtDegrees = 88.0f;
+	/** A STANDING SHIELD LEANS BACK ON ITS PROP by so much, so that the camera, which looks down, sees its face and not its upper edge. */
+	static constexpr float LeansBackDegrees = 10.0f;
 
 	static constexpr int32 MostTips = 24;
 	static constexpr float TipsFromCm = 220.0f;
 	/** `ACataclysmMinion::TrapBlastGrowsToCm`, less than half a stake. */
 	static constexpr float TipsToCm = 480.0f;
-	static constexpr float TipShowsCm = 22.0f;
+	/** The whole iron point of a stake (`tools/models/war_spear_round_2.py`), which is what "iron tips" are. */
+	static constexpr float TipShowsCm = 26.0f;
 	static constexpr float TipComesSeconds = 0.18f;
 	/** AS THE FIVE ROUND THE ENEMY DO (`CataclysmMinionBodiesWar.cpp`). */
 	static constexpr float StakesRiseSeconds = 0.1f;
@@ -83,8 +116,21 @@ public:
 	/** It folds down, or goes at once, and is destroyed. MAY BE ASKED TWICE. */
 	void Close();
 	bool IsClosing() const { return bCloses; }
-	/** The trap has gone off: every stake that waited comes up whole, and sinks back. */
-	void GoOff();
+	/** The trap is seen to go off so much later: every stake that waited comes up whole then, and sinks back. */
+	void GoOff(float LaterSeconds = 0.0f);
+	/** The broken floor it holds open. */
+	void KeepOpen(ACataclysmGroundLook* Ground);
+	/** It stands through the foot that is nearer to where it came from: that way, flat on the floor, or nought for one that came from below. */
+	void NailTheFoot(const FVector& CameFrom);
+	/** How much of a bolt is in the stone, how steeply it stands in the foot, and how large the stake through a foot is against those round the enemy. */
+	static constexpr float BoltInTheStoneCm = 22.0f;
+	static constexpr float BoltStandsDegrees = 38.0f;
+	static constexpr float StakeInAFootTimes = 0.55f;
+	static constexpr float StakeInAFootSlantsDegrees = 18.0f;
+	/** A foot stands so far before the middle of its body and so far beside it. */
+	static constexpr float FootAheadCm = 13.0f;
+	static constexpr float FootBesideCm = 10.0f;
+	int32 BrokenFloors() const { return Broken.Num(); }
 
 	EDoes Does() const { return Doing; }
 	const AActor* WhatItIsOn() const { return On.Get(); }
@@ -109,6 +155,10 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> Models;
 
 	TArray<TWeakObjectPtr<ACataclysmModelLook>> Its;
+	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Broken;
+	/** Where what broke the floor stood then. */
+	FVector BrokeAt = FVector::ZeroVector;
+	bool HoldTheFloorOpen();
 	TWeakObjectPtr<const AActor> On;
 	FName SkillRow;
 	EDoes Doing = EDoes::Holds;

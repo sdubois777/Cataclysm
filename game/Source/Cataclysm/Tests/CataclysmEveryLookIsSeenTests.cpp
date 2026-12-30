@@ -112,6 +112,8 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Heavy"), LineAhead, TEXT("its shockwave is a share of the blow, and the blow of a shield alone deals nothing here")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Support"), Spent, TEXT("it is spent by the next attack while its store holds something")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Ultimate"), AllRound, TEXT("its enchantment strikes with what its user lost shortly before it ended")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Support"), Rises, TEXT("the dust under a plank shield that claps up: the shields are models, and here those are only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Ultimate"), Between, TEXT("the rope to a machine that is called back, which is drawn by a model that is only noted here")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Sword_Heavy"), LineAhead, TEXT("its enchantment asks for a critical strike")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Whip_Heavy"), Rupture, TEXT("its enchantment asks for a critical strike on one that bleeds")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Whip_Ultimate"), ReachesOut, TEXT("its enchantment asks for a critical strike")),
@@ -119,7 +121,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::Nailed;
+	constexpr EMoment LastMoment = EMoment::BoltFlies;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, TheyLive, AgainstAWall, OutOfATrap, OutOfAGadget };
 

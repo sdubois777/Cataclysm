@@ -321,6 +321,11 @@ def call_sites() -> dict[tuple[str, str], list[str]]:
 
 
 INVENTORY = {
+    # WAR'S SPEAR (2026-12-30): which body a machine wears when an enchantment gives it another (the wider ballista, the barbed stakes).
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinionBodies.cpp',
+     'FName(Wears->WithStat), Asking, 0.0f'):
+        "what an enchantment gives a machine's body, read on its summoner with the tags of the machine and of the skill that placed it (and of "
+        "the skill inside a trap); it chooses a model and no blow, so there is no target and no damage to hand over",
     # THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5, two flags read on the actor whose hit it is, with no
     # skill tags, because the rules are of the hit rather than of one skill and the rows that grant them name none.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmChanceRolls.cpp',

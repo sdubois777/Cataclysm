@@ -1,16 +1,21 @@
-"""Build what War's Spear leaves in the air and on the floor: seven effects of dust, clods and stones. In the editor:
+"""Build what War's Spear leaves in the air and on the floor: eight effects of dust, clods, stones, a little dark blood and one streak of pale steel. In the editor:
 
     python tools/run_editor_python.py --allow-rendering tools/generate_war_spear.py     # again until its last line says nothing is left
 
-NOT RUN YET (2026-12-30). It runs after `generate_war_effects.py`, whose materials and words it uses, and makes no picture, material or model of its own. It
-builds what has no file: to build one anew, remove its `.uasset` and run it again.
+It runs after `generate_war_effects.py`, whose materials and words it uses, and makes no picture, material or model of its own. It builds what has no file: to
+build one anew, remove its `.uasset` and run it again.
+
+THE SECOND ROUND, 2026-12-30. The first was run that morning and not accepted by the project owner: what it threw up was "thin, small and as dark as the floor
+joints". So everything here is larger, paler or browner than it was: the measure is one picture of 1280 by 720 from the game's camera, halved, in which a
+stranger names the thing, on a floor whose brightness is 72 of 255.
 
 NOTHING HERE GLOWS, and none of it lays a floor or draws a ring (`docs/Skill_Looks.md`, "War"). The machines, the stakes, the shields and the bolts are models
-(`CataclysmMinionBodiesWar.cpp`, `CataclysmWarSpearLooks.cpp`). THERE IS NO STEEL IN THE AIR: the spear is in the hand and is seen there, so a bright streak along its
-thrust would be a second one.
+(`CataclysmMinionBodiesWar.cpp`, `CataclysmWarSpearLooks.cpp`), and the floor that breaks is the floor itself (`CataclysmWarGround.cpp`). ONE STREAK OF STEEL: at
+the basic attack's strike, along the last 1.4 m of the spear, for a tenth of a second.
 
-HOW LARGE EACH IS: `_Jab` and `_Heel_Marks` run along their own X, 300 and 800 cm; `_Stakes`, `_Upheaved` and `_Clap` reach 200, 100 and 40 cm from their middle; `_Gallop` and
-`_Thrown_Down` are made for a body 180 cm high. `CataclysmSkillVisualsWarSpear.cpp` holds these sizes.
+HOW LARGE EACH IS: `_Jab` runs along its own X for 300 cm and `_Bolt_Wake` for 1000; `_Stakes`, `_Upheaved` and `_Clap` reach 200, 100 and 40 cm from their middle;
+`_Gallop`, `_Thrown_Down` and `_Spear_Bleeds` are made for a body 180 cm high. `CataclysmSkillVisualsWarSpear.cpp` holds these sizes. THE GAME DRAWS ONE LARGER OR
+SMALLER BY ITS SCALE, places, speeds and sizes alike; what has to stay where a model stands or as high as it was made is divided by that scale here.
 """
 from __future__ import annotations
 
@@ -24,86 +29,124 @@ import generate_skill_effects as effects  # noqa: E402
 import generate_war_effects as war  # noqa: E402
 import generate_war_greatsword as greatsword  # noqa: E402
 
-ALONG, EASE, NUMBER, OUT, THICK = effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT, effects.THICK
+ALONG, BESIDE, EASE, NUMBER, OUT, S, THICK = effects.ALONG, effects.BESIDE, effects.EASE, effects.NUMBER, effects.OUT, effects.S, effects.THICK
 on_the_floor = effects.on_the_floor
-DUST, FADES = war.DUST, war.FADES
-crumbs, drops, dust, sparks = war.crumbs, war.drops, war.dust, war.sparks
-CLOD, PALE, SIDE, kick, splinters = greatsword.CLOD, greatsword.PALE, greatsword.SIDE, greatsword.kick, greatsword.splinters
+FADES, IRON, STEEL = war.FADES, war.IRON, war.STEEL
+crumbs, drops, dust = war.crumbs, war.drops, war.dust
+BROWN, PALE, kick, splinters = greatsword.BROWN, greatsword.PALE, greatsword.kick, greatsword.splinters
 
-#: WHERE IMPALER'S FIVE STAKES COME OUT, a fifth of a turn apart and about 110 cm from the enemy between them (`CataclysmMinionBodiesWar.cpp`), each heap somewhat out of its
-#: place and of a strength of its own, so that five are seen and no ring.
+#: A CLOD THAT IS SEEN AS BROWN EARTH. A clod's picture never reaches its own colour (`MI_FX_Chunk`), so it is told a lighter one, and by which figures decides what
+#: is seen: three times all three alike were "orange leaves" in the films of 2026-12-26, and the Greatsword's (1.8, 2.7, 4.8) were blue-grey crumbs in this
+#: weapon's films of 2026-12-30. Between the two. A JUDGEMENT until a film shows it.
+CLOD = f"({BROWN} * float3(2.2, 2.8, 3.8))"
+#: DARK BLOOD THAT IS SEEN ON A FLOOR OF 72: the shared one is nearly black there.
+RED = f"({war.BLOOD} * 2.4)"
+
+#: WHERE IMPALER'S FIVE STAKES COME OUT ROUND WHOEVER STEPPED ON IT: about a fifth of a turn apart and 34 to 46 cm from that enemy
+#: (`StakesStand` in `CataclysmMinionBodiesWar.cpp`), each heap of a strength of its own, so that five are seen and no ring. NOT FARTHER OUT WHERE THE BLOW REACHES
+#: FARTHER: the stakes stand where they stand, so the place is divided by the scale.
 STAKE = f"floor(fmod({NUMBER}, 5.0))"
 LOT = f"frac(sin({STAKE} * 78.233 + 1.7) * 437.58)"
-STAKE_WAY = f"float3(cos({STAKE} * 1.256637 + 0.3 * {LOT}), sin({STAKE} * 1.256637 + 0.3 * {LOT}), 0.0)"
-STRONG = f"(0.45 + 0.55 * {LOT})"
+STAKE_WAY = f"float3(cos(0.14 + {STAKE} * 1.26), sin(0.14 + {STAKE} * 1.26), 0.0)"
+AT_A_STAKE = f"{STAKE_WAY} * ((34.0 + 12.0 * {LOT} + rand(8.0)) / {S})"
+STRONG = f"(0.55 + 0.45 * {LOT})"
+#: AS HIGH AS IT WAS MADE under a small machine too, or nearly: what rises is faster by this where the game draws the effect smaller.
+RISES = BESIDE
+#: WHEN A BOLT PASSES A PLACE ON ITS WAY: it flies 4,000 cm a second (`game/Data/MinionTypes.csv`, Ballista), and the way is 1,000 cm long at scale one.
+BOLT_PASSES = f"({ALONG} * {S} * 0.25)"
 
 SYSTEMS = {
-    # THE BASIC ATTACK, 300 cm along X: a short jet of dust off the POINT of the spear, narrow, that stops as hard as the arm does.
+    # THE BASIC ATTACK, 300 cm along X, which is as far as the spear reaches. AT THE STRIKE a pale streak of steel lies along its last 1.4 m for a tenth of a second,
+    # THEN a jet of dust leaves from the POINT, beside the shaft, about a metre long, and stops as hard as the arm does. The streak is 1.4 m however far the spear
+    # reaches, and ends at the point.
     "NS_War_Jab": {
-        "Jet": dust(13, "float3(168.0 + rand(46.0), (rand(2.0) - 1.0) * 5.0, 8.0 + (rand(2.0) - 1.0) * 5.0)", "float3(560.0 + rand(520.0), (rand(2.0) - 1.0) * 34.0, (rand(2.0) - 1.0) * 26.0)",
-                    (20, 40), 0.75, life=(0.16, 0.34), drag=7.0, tall=(13, 24), tilt=10, follows=True, colour=PALE),
-        "Grains": crumbs(5, "float3(190.0, (rand(2.0) - 1.0) * 6.0, 8.0)", "float3(420.0 + rand(380.0), (rand(2.0) - 1.0) * 70.0, 20.0 + rand(70.0))", CLOD, (3, 6), life=(0.2, 0.38), follows=True,
-                         drag=1.8),
+        "Streak": {"material": STEEL, "burst": 1, "life": (0.1, 0.1), "wide": (9, 9), "tall": (140, 140), "at": f"float3(300.0 - 70.0 / {S}, 0.0, 14.0)", "speed": "float3(5, 0, 0)", "follows": True,
+                   "along": True, "size": f"float2({THICK}, 1.0)", "colour": f"{IRON} * 1.5", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+        "Sheen": {"material": STEEL, "burst": 2, "life": (0.1, 0.12), "wide": (20, 28), "tall": (120, 140), "at": f"float3(300.0 - 72.0 / {S}, (rand(2.0) - 1.0) * 3.0, 12.0 + rand(4.0))",
+                  "speed": "float3(5, 0, 0)", "follows": True, "along": True, "size": f"float2({THICK}, 1.0)", "colour": f"{IRON} * 0.6", "alpha": "0.7 * (1.0 - {age})",
+                  "grow": "1.0 - 0.2 * {age}", "behind": True},
+        "Jet": dust(16, f"float3(300.0 - (4.0 + rand(34.0)) / {S}, (rand(2.0) - 1.0) * 7.0, 12.0 + (rand(2.0) - 1.0) * 6.0)", "float3(420.0 + rand(380.0), (rand(2.0) - 1.0) * 30.0, (rand(2.0) - 1.0) * 24.0)",
+                    (30, 54), 0.85, after=0.07, life=(0.2, 0.4), drag=7.0, tall=(18, 32), tilt=10, follows=True, colour=PALE),
+        "Grains": crumbs(7, "float3(292.0, (rand(2.0) - 1.0) * 6.0, 12.0)", "float3(360.0 + rand(380.0), (rand(2.0) - 1.0) * 80.0, 20.0 + rand(80.0))", CLOD, (4, 8), after=0.07,
+                         life=(0.22, 0.4), follows=True, drag=1.8),
         # THE HALF STEP that goes with it.
-        "Foot": dust(5, f"float3(46.0, 10.0, 0.0) + {OUT} * 8.0 + " + on_the_floor("8.0"), f"{OUT} * (50.0 + rand(60.0)) + float3(40.0, 0.0, 12.0)", (28, 50), 0.4, follows=True),
+        "Foot": dust(6, f"float3(46.0, 10.0, 0.0) + {OUT} * 8.0 + " + on_the_floor("8.0"), f"{OUT} * (50.0 + rand(60.0)) + float3(40.0, 0.0, 12.0)", (34, 58), 0.5, follows=True, colour=PALE),
     },
-    # IMPALER GOES OFF, 200 cm: where each stake breaks out the earth jumps up in a heap of its own, and stones fly outward as far as it strikes.
+    # WHERE THE POINT GOES INTO FLESH, on a body 180 cm high, +X away from whoever thrusts: a little dark blood, most of it back along the shaft. For the basic attack,
+    # for the stakes of the Impaler, and for the moment in which a Cavalry Charge catches its load. IT STAYS WHERE IT WAS SHED when the body is carried on.
+    "NS_War_Spear_Bleeds": {
+        "Spray": dust(4, "float3(-16.0, 0.0, 12.0)", "float3(-(70.0 + rand(110.0)), (rand(2.0) - 1.0) * 50.0, 20.0 + rand(50.0))", (26, 44), 0.6, life=(0.08, 0.12), drag=5.0,
+                      colour=RED),
+        "Spurt": drops(11, "float3(-18.0, (rand(2.0) - 1.0) * 5.0, 12.0)", "float3(-(120.0 + rand(230.0)), (rand(2.0) - 1.0) * 110.0, 50.0 + rand(150.0))", wide=(5, 11), tall=(14, 30),
+                       colour=RED),
+        "Through": drops(4, "float3(16.0, 0.0, 14.0)", "float3(90.0 + rand(160.0), (rand(2.0) - 1.0) * 70.0, 30.0 + rand(90.0))", wide=(4, 9), colour=RED),
+    },
+    # IMPALER GOES OFF, 200 cm, ROUND THE ENEMY THAT STEPPED ON IT: where each of the five stakes breaks out, brown clods and dust are thrown 1.2 to 1.8 m high, and
+    # stones fly outward. Its middle is that enemy.
     "NS_War_Stakes": {
-        "Kick": kick(210, 120, on_the_floor("36.0")),
-        "Heaps": dust(40, f"{STAKE_WAY} * (104.0 + rand(26.0)) + {OUT} * rand(16.0) + " + on_the_floor("16.0"), f"{STAKE_WAY} * (30.0 + rand(60.0)) + float3(0.0, 0.0, (130.0 + rand(230.0)) * {STRONG})",
-                      (60, 116), 0.8, life=(0.4, 0.75), drag=2.4, falls=-240, colour=PALE) | {"alpha": f"0.8 * {STRONG} * (1.0 - {{age}} * {{age}})"},
-        "Clods": crumbs(45, f"{STAKE_WAY} * (102.0 + rand(28.0)) + {OUT} * rand(12.0) + " + on_the_floor("6.0"),
-                        f"{STAKE_WAY} * (20.0 + rand(130.0)) + {OUT} * rand(80.0) + float3(0.0, 0.0, 170.0 + rand(330.0) * {STRONG})", CLOD, (7, 21)),
-        "Stones": splinters(26, f"{OUT} * (70.0 + rand(80.0)) + " + on_the_floor("14.0"), f"{OUT} * (210.0 + rand(260.0)) + float3(0.0, 0.0, 120.0 + rand(230.0))", colour=CLOD),
-        "Rolls": dust(18, f"{OUT} * (60.0 + rand(90.0)) + " + on_the_floor("18.0"), f"{OUT} * (260.0 + rand(200.0)) + float3(0.0, 0.0, 14.0 + rand(24.0))", (80, 140), 0.45, life=(0.4, 0.7), drag=3.6,
-                      tall=(36, 66), tilt=14),
+        "Kick": kick(150, 110, on_the_floor("40.0")),
+        "Clods": crumbs(55, f"{AT_A_STAKE} + {OUT} * rand(9.0) + " + on_the_floor("8.0"),
+                        f"{STAKE_WAY} * (30.0 + rand(110.0)) + {OUT} * rand(70.0) + float3(0.0, 0.0, 490.0 + rand(110.0))", CLOD, (9, 24), life=(0.55, 0.9)),
+        "Heaps": dust(44, f"{AT_A_STAKE} + {OUT} * rand(12.0) + " + on_the_floor("20.0"), f"{STAKE_WAY} * (20.0 + rand(60.0)) + float3(0.0, 0.0, (380.0 + rand(160.0)) * {STRONG})",
+                      (70, 130), 0.85, life=(0.5, 0.9), drag=2.4, falls=-240, colour=PALE) | {"alpha": f"0.85 * {STRONG} * (1.0 - {{age}} * {{age}})"},
+        "Stones": splinters(18, f"{OUT} * ((30.0 + rand(50.0)) / {S}) + " + on_the_floor("14.0"), f"{OUT} * (160.0 + rand(220.0)) + float3(0.0, 0.0, 150.0 + rand(250.0))", colour=CLOD),
+        "Rolls": dust(12, f"{OUT} * ((40.0 + rand(50.0)) / {S}) + " + on_the_floor("18.0"), f"{OUT} * (180.0 + rand(160.0)) + float3(0.0, 0.0, 14.0 + rand(24.0))", (70, 120), 0.45,
+                      life=(0.4, 0.7), drag=3.6, tall=(36, 66), tilt=14, colour=PALE),
         # WHAT FALLS BACK as they sink again, 0.8 seconds after they came (`StakesSinkBackAfterSeconds`).
-        "Settles": dust(15, f"{STAKE_WAY} * (98.0 + rand(30.0)) + " + on_the_floor("14.0"), f"{OUT} * (30.0 + rand(50.0)) + float3(0.0, 0.0, 16.0 + rand(30.0))", (50, 90), 0.4, after=0.8,
-                        life=(0.4, 0.7), tilt=20),
+        "Settles": dust(14, f"{AT_A_STAKE} + " + on_the_floor("14.0"), f"{OUT} * (30.0 + rand(50.0)) + float3(0.0, 0.0, 16.0 + rand(30.0))", (50, 90), 0.5, after=0.8, life=(0.4, 0.7),
+                        tilt=20, colour=PALE),
     },
-    # A MACHINE COMES UP THROUGH THE FLOOR, 100 cm: broken earth is pushed up and to the sides, and dust stands over it for a moment. More to one side (+X) than to the
-    # other: the game turns each another way, so that no two of the five of Iron Fortress are the same.
+    # THE FLOOR HEAVES WHERE A MACHINE COMES UP, 100 cm: dust stands 2 m high over it for 0.8 seconds, and broken earth is pushed up and to the sides. More to one
+    # side (+X) than to the other: the game turns each another way, so that no two of the five of Iron Fortress are the same.
     "NS_War_Upheaved": {
-        "Kick": kick(150, 80, on_the_floor("24.0")),
-        "Pushed": crumbs(30, f"{OUT} * (14.0 + rand(58.0)) + " + on_the_floor("5.0"), f"{OUT} * (50.0 + rand(130.0)) + float3(rand(150.0), 0.0, 120.0 + rand(230.0))", CLOD, (7, 22), follows=True),
-        "Stones": splinters(9, f"{OUT} * (20.0 + rand(40.0)) + " + on_the_floor("8.0"), f"{OUT} * (90.0 + rand(120.0)) + float3(rand(170.0), 0.0, 150.0 + rand(190.0))", colour=CLOD, follows=True),
-        "Dust": dust(20, f"{OUT} * (20.0 + rand(50.0)) + " + on_the_floor("16.0"), f"{OUT} * (120.0 + rand(170.0)) + float3(rand(120.0), 0.0, 40.0 + rand(90.0))", (60, 112), 0.7, life=(0.45, 0.85),
-                     tall=(44, 80), tilt=24, follows=True, colour=PALE),
-        "Trickles": crumbs(14, f"{OUT} * (30.0 + rand(56.0)) + " + on_the_floor("16.0 + rand(14.0)"), f"{OUT} * (20.0 + rand(40.0))", CLOD, (4, 10), after=0.24, life=(0.3, 0.5), follows=True),
+        "Kick": kick(190, 110, on_the_floor("30.0")),
+        "Stands": dust(34, f"{OUT} * (10.0 + rand(60.0)) + " + on_the_floor("20.0"), f"{OUT} * (30.0 + rand(70.0)) + float3(rand(90.0), 0.0, (520.0 + rand(260.0)) * {RISES})", (80, 150),
+                       0.85, life=(0.7, 0.95), drag=3.0, tall=(70, 120), tilt=20, colour=PALE),
+        "Pushed": crumbs(36, f"{OUT} * (14.0 + rand(58.0)) + " + on_the_floor("5.0"), f"{OUT} * (50.0 + rand(130.0)) + float3(rand(150.0), 0.0, (220.0 + rand(280.0)) * {RISES})", CLOD,
+                         (8, 24)),
+        "Stones": splinters(12, f"{OUT} * (20.0 + rand(40.0)) + " + on_the_floor("8.0"), f"{OUT} * (90.0 + rand(120.0)) + float3(rand(170.0), 0.0, (160.0 + rand(200.0)) * {RISES})",
+                            colour=CLOD),
+        "Rolls": dust(14, f"{OUT} * (30.0 + rand(50.0)) + " + on_the_floor("16.0"), f"{OUT} * (160.0 + rand(170.0)) + float3(rand(120.0), 0.0, 20.0 + rand(40.0))", (70, 120), 0.6,
+                      life=(0.45, 0.85), tall=(44, 80), tilt=24, colour=PALE),
+        "Trickles": crumbs(14, f"{OUT} * (30.0 + rand(56.0)) + " + on_the_floor("16.0 + rand(14.0)"), f"{OUT} * (20.0 + rand(40.0))", CLOD, (5, 11), after=0.3, life=(0.3, 0.5)),
     },
-    # A PLANK SHIELD CLAPS UP, 40 cm: dust pressed out ahead of it (+X) and to both sides, low.
+    # A PLANK SHIELD CLAPS UP, 40 cm: dust is pressed out ahead of it (+X) and to both sides and rolls up to the knee.
     "NS_War_Clap": {
-        "Kick": kick(64, 34, on_the_floor("12.0")),
-        "Dust": dust(9, "float3(6.0, (rand(2.0) - 1.0) * 22.0, 0.0) + " + on_the_floor("8.0"), "float3(70.0 + rand(110.0), (rand(2.0) - 1.0) * 90.0, 8.0 + rand(30.0))", (30, 58), 0.6, life=(0.3, 0.55),
-                     tall=(20, 36), tilt=18, follows=True, colour=PALE),
-        "Grit": crumbs(7, "float3(4.0, (rand(2.0) - 1.0) * 22.0, 0.0) + " + on_the_floor("4.0"), "float3(30.0 + rand(90.0), (rand(2.0) - 1.0) * 60.0, 60.0 + rand(110.0))", CLOD, (4, 9),
-                       life=(0.25, 0.45), follows=True),
+        "Kick": kick(96, 54, on_the_floor("16.0")),
+        "Dust": dust(14, "float3(6.0, (rand(2.0) - 1.0) * 26.0, 0.0) + " + on_the_floor("10.0"), "float3(90.0 + rand(150.0), (rand(2.0) - 1.0) * 120.0, 60.0 + rand(90.0))", (44, 80), 0.75,
+                     life=(0.35, 0.65), tall=(30, 54), tilt=18, colour=PALE),
+        "Grit": crumbs(9, "float3(4.0, (rand(2.0) - 1.0) * 26.0, 0.0) + " + on_the_floor("4.0"), "float3(30.0 + rand(110.0), (rand(2.0) - 1.0) * 70.0, 80.0 + rand(140.0))", CLOD, (5, 11),
+                       life=(0.25, 0.45)),
     },
-    # CAVALRY CHARGE, as long as it runs: dust and grit from under the feet, low, that stays behind the runner.
+    # CAVALRY CHARGE, as long as it runs: dust from under the feet, 0.6 to 1 m high, that stays behind the runner, and grit.
     "NS_War_Gallop": {
-        "Dust": {"material": "MI_FX_Dust", "rate": 74, "life": (0.4, 0.8), "wide": (50, 96), "tall": (28, 54), "at": f"{OUT} * rand(22.0) + " + on_the_floor("14.0"),
-                 "speed": f"{OUT} * (30.0 + rand(60.0)) + float3(0.0, 0.0, 14.0 + rand(40.0))", "drag": 1.6, "tilt": 16, "colour": PALE, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.8 * {EASE}",
-                 "behind": True},
-        "Grit": {"material": "MI_FX_Chunk", "rate": 60, "life": (0.3, 0.55), "wide": (5, 12), "tall": (6, 15), "at": f"{OUT} * rand(18.0) + " + on_the_floor("5.0"),
-                 "speed": f"{OUT} * (40.0 + rand(110.0)) + float3(0.0, 0.0, 90.0 + rand(150.0))", "falls": -900, "tilt": 180, "spin": 460, "colour": CLOD, "alpha": FADES, "grow": "1.0 - 0.2 * {age}"},
+        "Dust": {"material": "MI_FX_Dust", "rate": 90, "life": (0.45, 0.85), "wide": (64, 116), "tall": (60, 100), "at": f"{OUT} * rand(24.0) + " + on_the_floor("24.0"),
+                 "speed": f"{OUT} * (30.0 + rand(60.0)) + float3(0.0, 0.0, 90.0 + rand(80.0))", "drag": 1.6, "tilt": 16, "colour": PALE, "alpha": "0.7 * (1.0 - {age})",
+                 "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
+        "Grit": {"material": "MI_FX_Chunk", "rate": 70, "life": (0.3, 0.55), "wide": (6, 13), "tall": (7, 16), "at": f"{OUT} * rand(18.0) + " + on_the_floor("5.0"),
+                 "speed": f"{OUT} * (40.0 + rand(110.0)) + float3(0.0, 0.0, 110.0 + rand(170.0))", "falls": -900, "tilt": 180, "spin": 460, "colour": CLOD, "alpha": FADES,
+                 "grow": "1.0 - 0.2 * {age}"},
     },
-    # AND ITS LOAD'S HEELS, 800 cm along X: two furrows that end where it was heaved up, and the dust that hangs over them.
-    "NS_War_Heel_Marks": {
-        "Furrows": {"material": "MI_FX_Scorch", "burst": 120, "life": (1.3, 1.9), "wide": (18, 26), "tall": (18, 26), "at": f"float3(20.0 + {ALONG} * 760.0, {SIDE} * (12.0 + rand(3.0)), 1.0)", "floor": True,
-                    "follows": True, "size": THICK, "tilt": 180, "colour": "float3(0.030, 0.024, 0.018)", "alpha": "0.85 * (1.0 - {age} * {age})", "grow": "1.0 - 0.15 * {age}", "behind": True},
-        "Thrown": crumbs(26, f"float3(40.0 + rand(740.0), {SIDE} * 16.0, 0.0) + " + on_the_floor("4.0"), f"float3(rand(60.0), {SIDE} * (40.0 + rand(90.0)), 50.0 + rand(80.0))", CLOD, (4, 10),
-                         life=(0.25, 0.45), follows=True, size=THICK),
-        "Hangs": dust(26, f"float3(60.0 + rand(720.0), {SIDE} * 14.0, 0.0) + " + on_the_floor("14.0"), f"float3(40.0 + rand(60.0), {SIDE} * (12.0 + rand(30.0)), 12.0 + rand(22.0))", (44, 82), 0.5,
-                      life=(0.45, 0.95), tall=(26, 46), tilt=14, follows=True, size=THICK),
-    },
-    # IT IS SLAMMED ONTO ITS BACK, once its body is down: dust is pressed out from under it, flat and to all sides, clods jump, and a little dark blood.
+    # ITS LOAD IS SLAMMED ONTO ITS BACK, once the body is down: dust shoots out from under it to the sides, flat, clods and stones jump, and a little dark blood.
     "NS_War_Thrown_Down": {
-        "Kick": kick(260, 80, on_the_floor("24.0")),
-        "Pressed": dust(34, f"{OUT} * (30.0 + rand(34.0)) + " + on_the_floor("14.0"), f"{OUT} * (520.0 + rand(420.0)) + float3(0.0, 0.0, 10.0 + rand(40.0))", (80, 145), 0.8, life=(0.4, 0.75), drag=4.6,
-                        tall=(40, 74), tilt=14, colour=PALE) | {"alpha": "(0.45 + 0.4 * rand(1.0)) * (1.0 - {age})"},
-        "Clods": crumbs(30, f"{OUT} * (24.0 + rand(40.0)) + " + on_the_floor("6.0"), f"{OUT} * (80.0 + rand(240.0)) + float3(0.0, 0.0, 170.0 + rand(270.0))", CLOD, (7, 20)),
-        "Stones": splinters(12, f"{OUT} * 30.0 + " + on_the_floor("8.0"), f"{OUT} * (180.0 + rand(250.0)) + float3(0.0, 0.0, 110.0 + rand(170.0))", colour=CLOD),
-        "Drops": drops(8, f"{OUT} * 8.0 + " + on_the_floor("34.0"), f"{OUT} * (50.0 + rand(120.0)) + float3(0.0, 0.0, 90.0 + rand(120.0))"),
+        "Kick": kick(300, 100, on_the_floor("28.0")),
+        "Pressed": dust(42, f"{OUT} * (30.0 + rand(34.0)) + " + on_the_floor("16.0"), f"{OUT} * (600.0 + rand(480.0)) + float3(0.0, 0.0, 10.0 + rand(50.0))", (90, 160), 0.85,
+                        life=(0.45, 0.8), drag=4.6, tall=(46, 84), tilt=14, colour=PALE) | {"alpha": "(0.5 + 0.4 * rand(1.0)) * (1.0 - {age})"},
+        "Clods": crumbs(34, f"{OUT} * (24.0 + rand(40.0)) + " + on_the_floor("6.0"), f"{OUT} * (80.0 + rand(240.0)) + float3(0.0, 0.0, 200.0 + rand(300.0))", CLOD, (8, 22)),
+        "Stones": splinters(14, f"{OUT} * 30.0 + " + on_the_floor("8.0"), f"{OUT} * (180.0 + rand(250.0)) + float3(0.0, 0.0, 110.0 + rand(170.0))", colour=CLOD),
+        "Drops": drops(12, f"{OUT} * 8.0 + " + on_the_floor("34.0"), f"{OUT} * (50.0 + rand(140.0)) + float3(0.0, 0.0, 90.0 + rand(130.0))", wide=(5, 11), tall=(13, 28), colour=RED),
+    },
+    # A BALLISTA'S BOLT FLIES, 1000 cm along X from the bow to what it is shot at: a line of dust is torn up from the floor under its way, no faster than the bolt
+    # passes, and hangs there for less than a second. The bolt itself is a model (`FCataclysmMinionBody::ShotFliesAs`).
+    "NS_War_Bolt_Wake": {
+        "Torn": {"material": "MI_FX_Dust", "burst": 36, "life": (0.8, 1.1), "wide": (46, 84), "tall": (30, 54),
+                 "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 14.0 * {BESIDE}, 0.0) + " + on_the_floor("12.0"),
+                 "speed": "float3(30.0 + rand(50.0), (rand(2.0) - 1.0) * 26.0, 10.0 + rand(24.0))", "drag": 1.2, "tilt": 16, "follows": True, "size": THICK, "colour": PALE,
+                 "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 0.65 * (1.0 - {{age}}))", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        "Grit": {"material": "MI_FX_Chunk", "burst": 22, "life": (0.6, 0.9), "wide": (4, 9), "tall": (5, 11),
+                 "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 10.0 * {BESIDE}, 0.0) + " + on_the_floor("4.0"), "speed": "float3(20.0 + rand(40.0), (rand(2.0) - 1.0) * 20.0, 0.0)",
+                 "drag": 2.0, "tilt": 180, "follows": True, "size": THICK, "colour": CLOD, "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 1.0 - {{age}} * {{age}})",
+                 "grow": "1.0 - 0.2 * {age}"},
     },
 }
 

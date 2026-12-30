@@ -3645,7 +3645,9 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 			BoltsOfTheLastShot.Add(Bolt);
 			// DRESSED FIRST, so that what it wears begins at the body's hand or mouth with the rest of the shot.
 			FCataclysmDeathLooks::DressABolt(*this, *Bolt);
-			UCataclysmMinionBodyComponent::Throws(*this, *Bolt);
+			// AS FAR AS THE ENEMY IT IS SHOT AT, and for one that flies straight as far as it flies.
+			UCataclysmMinionBodyComponent::Throws(*this, *Bolt,
+												  AimedAt ? static_cast<float>(FVector::Dist2D(From, AimedAt->GetActorLocation())) : RangeCm);
 		}
 		return Bolt;
 	};
@@ -6802,8 +6804,8 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 	// motion can choose it again.
 	for (ACataclysmMinion* Each : Standing)
 	{
-		Theirs->SkillTrapsSetOffThisChain.Add(TWeakObjectPtr<AActor>(Each));
 		Each->NextSetOffIsSeenLaterSeconds = SeenLaterSeconds;
+		Theirs->SkillTrapsSetOffThisChain.Add(TWeakObjectPtr<AActor>(Each));
 		Theirs->QueueSkillTrapSetOff(Each, bEvenForADeadPlayer);
 	}
 	return Standing.Num();

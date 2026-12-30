@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — War's Spear, second round: what its skills show is large and pale enough to be seen, a single machine stands before its user, and the Impaler's earth breaks round whoever stepped on it
+
+**SAID FIRST.** Written and read, compiled by nobody and seen in no picture when this was recorded: the second engine run of this branch films it.
+
+**WHY.** The project owner's standing rule, 2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx,
+vfx that fits how the skill is intended to look", and of the character: "Also, include the character animations when using abilities into that."
+The first films of the Spear (2026-12-30) were not accepted by the coordinating session, whose order of that day says what was wrong: the movements
+are good, and what each approved line of `docs/Skill_Looks.md` names was "thin, small and as dark as the joints of the floor". Its measure: one picture of
+1280 by 720 from the game's camera, halved, in which a stranger names the thing; the floor's brightness is 72, and what must be seen is at least one and
+a half times as bright or clearly larger than a floor stone. The approved lines stand word for word.
+
+**WHAT A PLAYER SEES NOW, by skill.**
+
+- **Basic attack.** A pale steel streak along the last 1.4 m of the spear for a tenth of a second, then a jet of dust beside the shaft from the point,
+  about 1 m long. On flesh a little dark blood, on heavy armor a spark as well.
+- **Phalanx Stance.** Three plank shields round each machine, 94 cm high and 57 cm wide, of pale split oak with two iron bands, clapping up one after
+  another with dust at the foot; the middle one carries a torn blue-grey cloth. They lean back 10 degrees on their prop, because the camera looks
+  down and saw only the upper edge of an upright one. WHY NONE WAS SEEN IN THE FIRST FILMS IS NOT PROVED: the piece is made by a path that has no
+  condition, its four models were loaded, and one dark upright sliver stands beside the machine in the near film; so they most likely came and
+  could not be read; the first film's log names the four models as they were put on at the press. The log now says how many stand and how many of
+  their models are there.
+- **Impaler.** A dented iron plate in broken earth, put down where the spear's point goes in: 62 cm ahead and 46 cm to the right of its user, clear
+  of the body, where there is floor and no wall (at the feet otherwise). Stepped on, five split stakes of pale wood with iron points, 130 to 150 cm
+  long and 14 cm thick at the foot, come up slanting round WHOEVER STEPPED ON IT, and the earth bursts there and not at the plate, which lies up to
+  1.5 m beside it (up to 3 m after a Cavalry Charge). Each struck enemy keeps a stake through its foot for the 2 seconds it is pinned.
+- **Iron Fortress.** A crack runs from the butt of the spear to each of the five places, a star and no ring; at each place slabs of the floor tilt up
+  and stay tilted until that machine goes or is called away, and dust stands 2 m high. Two sizes, five ways round, within 0.2 seconds.
+- **Cavalry Charge.** Two connected furrows are torn into the floor by the feet of each enemy on the spear, no faster than it is dragged; dark blood
+  in the moment the spear catches it; at the end it lies on its back for half a second and the stone under it breaks 2 m wide.
+- **Ballista.** It stands 1.3 m before its user and no longer on it. Its bolt flies as a pale one, a hand thick, with a line of dust under its way,
+  and stands in the foot of whoever it nails down for as long as that one is pinned.
+
+**RULED IN THE ORDER, each by the coordinating session on 2026-12-30.**
+
+- **Iron Fortress's machines act from the blow that places them.** The entry of this log on bodies that rise says "A row whose own text says otherwise
+  keeps its text. Two do: Iron Fortress, \"fully armed immediately\"". This is the exception to that sentence: the five come up as the spear strikes the
+  floor, up to 0.2 seconds apart, and act from then; they need no arming and no unfolding time after it, which is what "immediately" keeps meaning.
+  A trap's life is longer by the same seconds, so nothing is lost.
+- **A single machine of War that its user puts down without aiming far stands 1.3 m before its user, the way it is aimed**, when that floor is free:
+  Ballista and Bolt Turret. With no floor there, short of a wall, or where somebody stands, it stands at the feet as before. A set stands on its ring
+  and a row with a range where it is aimed. The Ballista's text says "at your location" and not "at your feet", which the order's rule reads as this.
+- **The white flash beside struck enemies** is all four Cataclysms' and is not changed here.
+
+**FOUND WHILE BUILDING, and corrected.**
+
+- **A trap that a thrown body sets off showed neither its dust nor its blood**, in the game as in its test: what is seen later was held by the skill
+  the trap cast, and that skill is taken from its player as its cast ends. It is held by the player's body now.
+- **The Spear's tests ran their world two and a half times as fast as the pieces they measure**, which is what four of them failed by in the first run.
+- **The test of what every skill strikes took any forced movement of a trap for a pull**; only a row that pulls or drags casts from the trap itself
+  (the ruling of 2026-11-28), so the Impaler, which pins, strikes round whoever set it off there too.
+
+**JUDGEMENTS OF THE AUTHOR, unseen so far:** the plate's 62 and 46 cm; the 10 degrees; how brown the clods are; that on heavy armor both the blood and
+the spark are drawn, as War's Fist does it; that the bolts of Iron Fortress's ballistas leave no bolt in a foot (its row pins nobody).
+
+**THE MODELS** are made by `tools/models/war_spear_round_2.py` and the effects by `tools/generate_war_spear.py`. The first round's knee-high shields,
+dark stakes and marks of heels are gone, and so are their drawings. The old stake plate's four models are deleted and no longer imported; its
+drawing stays in `tools/models/war_machines_more.py`, on the sheet of War's machines the owner approved.
+
+**TESTS.** `Cataclysm.WarSpearLooks.` holds where the plate lies, where the earth bursts, the stake through the foot, the single machine's place, the
+floor that stays broken, the furrows, the pale bolt and its dust, and the height of a shield. How any of it looks is judged in films.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
