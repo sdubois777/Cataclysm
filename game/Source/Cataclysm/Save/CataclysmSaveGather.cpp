@@ -814,6 +814,7 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 		// AND ITS OWN EMPIRE UPGRADE POINTS AND TREE, 0 and empty for any other character. Issue #2741 slice 1c.
 		Record.PrivateEmpireUpgradePoints = State->GetOwnEmpireUpgradePoints(); // A save's: its own bank.
 		Record.PrivateEmpireTree = State->GetOwnEmpireTree(); // A save's: its own tree.
+		Record.PrivateFreeEmpireTreeRespecs = State->GetOwnFreeEmpireTreeRespecs(); // And its free respecs (2026-12-30).
 
 		// AND THE CATACLYSM ORDER SEED, ALWAYS, issue #1324 slice 6a: the one the creator drew or a load set, and for a
 		// character that never had one the seed its identifier gives, the rule a version 6 file migrates by. The writer

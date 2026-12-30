@@ -455,6 +455,9 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 		Fresh->SchemaVersion = UCataclysmAccountSave::SchemaVersionNow;
 		Fresh->Lethality = Partition.Lethality;
 		Fresh->Population = Partition.Population;
+		// NO FREE RESPEC FOR A NEW ACCOUNT: the one of 2026-12-30 is for the accounts that existed that day, whose files
+		// do not hold the field and so read its default of 1.
+		Fresh->FreeEmpireTreeRespecs = 0;
 		HeldAccount = Fresh;
 		return HeldAccount;
 	}
@@ -1099,15 +1102,30 @@ bool UCataclysmGameInstance::BankEmpirePointsFor(const UObject* WorldContext, do
 	return true;
 }
 
-FCataclysmEmpireTreeBonuses UCataclysmGameInstance::EmpireTreeBonusesFor(const UObject* WorldContext)
+bool UCataclysmGameInstance::WakingEmpireTreeFor(const UObject* WorldContext, FCataclysmPassiveAllocation& OutWaking)
 {
 	FCataclysmHeldEmpireTree Held;
 	if (!EmpireTreeHeldBy(WorldContext, Held))
 	{
+		return false;
+	}
+	// THE ONE PLACE A SLEEPING NODE IS TAKEN OUT, before any reader of an effect sees the tree. The tier is the run's
+	// open one, and 1 with no run. The owner's yes of 2026-12-30.
+	OutWaking = UCataclysmEmpireTree::WakingAllocation(UCataclysmEmpireTree::LoadNodeTable(),
+													   UCataclysmEmpireTree::LoadEffectTable(), *Held.Allocation,
+													   OpenTierFor(WorldContext));
+	return true;
+}
+
+FCataclysmEmpireTreeBonuses UCataclysmGameInstance::EmpireTreeBonusesFor(const UObject* WorldContext)
+{
+	FCataclysmPassiveAllocation Waking;
+	if (!WakingEmpireTreeFor(WorldContext, Waking))
+	{
 		return FCataclysmEmpireTreeBonuses();
 	}
 	FCataclysmEmpireTreeBonuses Bonuses = UCataclysmEmpireTree::CityBonusesFor(
-		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), *Held.Allocation);
+		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Waking);
 
 	// AND REINVESTMENT'S SHARE, which reads the gold spent across runs that this module holds and the run's cannot
 	// (issue #2741 slice 9, V2, V3).
@@ -1120,13 +1138,13 @@ FCataclysmEmpireTreeBonuses UCataclysmGameInstance::EmpireTreeBonusesFor(const U
 
 FCataclysmEmpireTreePlayerBonuses UCataclysmGameInstance::EmpireTreePlayerBonusesFor(const UObject* WorldContext)
 {
-	FCataclysmHeldEmpireTree Held;
-	if (!EmpireTreeHeldBy(WorldContext, Held))
+	FCataclysmPassiveAllocation Waking;
+	if (!WakingEmpireTreeFor(WorldContext, Waking))
 	{
 		return FCataclysmEmpireTreePlayerBonuses();
 	}
 	return UCataclysmEmpireTree::PlayerBonusesFor(UCataclysmEmpireTree::LoadNodeTable(),
-												  UCataclysmEmpireTree::LoadEffectTable(), *Held.Allocation);
+												  UCataclysmEmpireTree::LoadEffectTable(), Waking);
 }
 
 void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext, UCataclysmEmpireRun* Run)
@@ -1322,6 +1340,7 @@ bool UCataclysmGameInstance::EmpireTreeHeldBy(const UObject* WorldContext, FCata
 	{
 		OutHeld.Bank = &State->EditOwnEmpireUpgradePoints();
 		OutHeld.Allocation = &State->EditOwnEmpireTree();
+		OutHeld.FreeRespecs = &State->EditOwnFreeEmpireTreeRespecs();
 		OutHeld.bTheCharactersOwn = true;
 		return true;
 	}
@@ -1344,6 +1363,7 @@ bool UCataclysmGameInstance::EmpireTreeHeldBy(const UObject* WorldContext, FCata
 
 	OutHeld.Bank = &Account->EmpireUpgradePoints;
 	OutHeld.Allocation = &Account->EmpireTree;
+	OutHeld.FreeRespecs = &Account->FreeEmpireTreeRespecs;
 	return true;
 }
 
@@ -1528,15 +1548,16 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 		return false;
 	}
 
-	// THE RUN THE DAYS COME OFF: the one this game instance holds, and none is begun to pay for a respec.
+	// THE RUN THE DAYS COME OFF: the one this game instance holds, and none is begun to pay for a respec. A FREE RESPEC
+	// TAKES NO DAYS, so it needs no run to take them from (the owner's yes of 2026-12-30).
+	const bool bFree = Held.HasAFreeRespec();
 	UCataclysmEmpireRun* Run = EmpireRunFor(WorldContext, /*bStartIfNone*/ false);
-	OutReason = UCataclysmEmpireTree::RefusalForRespec(*Held.Allocation, Run != nullptr);
+	OutReason = UCataclysmEmpireTree::RefusalForRespec(*Held.Allocation, bFree || Run != nullptr);
 	if (!OutReason.IsEmpty())
 	{
 		return false;
 	}
 
-	const int32 Days = UCataclysmEmpireTree::RespecDays(Run->Surges != nullptr ? Run->Surges->LethalityRung : 0);
 	OutPointsReturned = UCataclysmEmpireTree::Respec(*Held.Allocation, *Held.Bank, /*bRunBeingPlayed*/ true, OutReason);
 	if (!OutReason.IsEmpty())
 	{
@@ -1546,11 +1567,27 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 	// THE TREE GOES BEFORE THE DAYS PASS, so they pass without it. Issue #2741 slice 3a.
 	RefreshEmpireTreeBonuses(WorldContext);
 
+	// THE FREE ONE IS USED FIRST, AND THAT IS ALL IT COSTS: no day passes, so nothing resolves and the run record has
+	// nothing new to hold. The record that holds the tree holds the count too, and is saved with it.
+	if (bFree)
+	{
+		--*Held.FreeRespecs;
+	}
+	const int32 Days = bFree || Run == nullptr
+		? 0
+		: UCataclysmEmpireTree::RespecDays(Run->Surges != nullptr ? Run->Surges->LethalityRung : 0);
+
 	// THE DAYS, through the call every other run of days goes through; THEIR REPORTS KEPT, and the dungeons standing named
 	// before them, since a dungeon the days resolve is gone from the run after. Issue #2857.
-	const int32 DayBefore = Run->Day();
-	const TMap<int32, FString> NamesBeforeTheDays = FCataclysmPlayLoopLog::NamesStanding(Run);
-	const TArray<FCataclysmDayReport> TheDays = Run->AdvanceDays(Days);
+	const int32 DayBefore = Run != nullptr ? Run->Day() : 0;
+	TMap<int32, FString> NamesBeforeTheDays;
+	TArray<FCataclysmDayReport> TheDays;
+	if (Days > 0)
+	{
+		NamesBeforeTheDays = FCataclysmPlayLoopLog::NamesStanding(Run);
+		TheDays = Run->AdvanceDays(Days);
+	}
+	const int32 DayAfter = Run != nullptr ? Run->Day() : 0;
 	int32 Resolved = 0;
 	int32 Fallen = 0;
 	for (const FCataclysmDayReport& Report : TheDays)
@@ -1562,11 +1599,21 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Empire upgrade tree respecced: %d point(s) returned, %.3f banked. It cost %d days, day %d to day %d, "
-				"in which %d dungeon(s) resolved and %d city(ies) fell."),
-		   OutPointsReturned, *Held.Bank, Days, DayBefore, Run->Day(), Resolved, Fallen);
+				"in which %d dungeon(s) resolved and %d city(ies) fell. %d free respec(s) left."),
+		   OutPointsReturned, *Held.Bank, Days, DayBefore, DayAfter, Resolved, Fallen,
+		   Held.FreeRespecs != nullptr ? *Held.FreeRespecs : 0);
 	// THE PLAY LOOP: the points back, the bank, and the days it cost. Issue #2741 slice 2.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::TreeRespecLine(OutPointsReturned, *Held.Bank, Days, DayBefore,
-		Run->Day()));
+		DayAfter));
+
+	if (Days <= 0)
+	{
+		// A FREE RESPEC PASSED NO DAY: nothing to tell of them, and the run record holds nothing new. Saved are the points
+		// and the free respecs left, in the record that holds the tree.
+		NoteTheEmpireTreeChanged(WorldContext, Held);
+		return true;
+	}
+
 	// AND WHAT THOSE DAYS DID, in the walk's words after the respec's own lead, said whatever they did; and kept for the
 	// tree's screen to show when they did something. Issue #2857.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount(DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run,

@@ -1369,6 +1369,87 @@ int32 UCataclysmEmpireTree::SpentInBranch(const UDataTable* NodeTable, const FCa
 	return Sum;
 }
 
+// ---------------------------------------------------------------------------
+// The circles: which nodes work in a run of which tier
+// ---------------------------------------------------------------------------
+
+int32 UCataclysmEmpireTree::WorksFromTier(const UDataTable* NodeTable, FName Node)
+{
+	const FCataclysmEmpireTreeNodeRow* Row = FindNode(NodeTable, Node);
+	return Row ? FMath::Clamp(Row->WorksFromTier, 1, UCataclysmEmpireRun::EverythingOpenTier) : 1;
+}
+
+bool UCataclysmEmpireTree::IsAsleep(const UDataTable* NodeTable, FName Node, int32 OpenTier)
+{
+	return WorksFromTier(NodeTable, Node) > OpenTier;
+}
+
+FCataclysmPassiveAllocation UCataclysmEmpireTree::WakingAllocation(const UDataTable* NodeTable,
+																   const UDataTable* EffectTable,
+																   const FCataclysmPassiveAllocation& Allocation,
+																   int32 OpenTier)
+{
+	FCataclysmPassiveAllocation Waking = Allocation;
+	if (OpenTier >= UCataclysmEmpireRun::EverythingOpenTier)
+	{
+		return Waking;
+	}
+
+	Waking.Nodes.RemoveAll([NodeTable, OpenTier](const FCataclysmSpentNode& Spent)
+	{
+		return IsAsleep(NodeTable, Spent.Node, OpenTier);
+	});
+
+	if (Waking.ExtraOption > 0)
+	{
+		// THE EXTRA OPTION SLEEPS WITH THE MILESTONE IT IS ON, AND WITH THE MILESTONE THAT GRANTS IT. The second is read
+		// from the effect row, as `RefusalForChoosingExtraOption` reads it: Imperial Prowess is an option of the last
+		// milestone, which works from tier 4, and its pick sits on an earlier one that works sooner.
+		bool bGranterAwake = false;
+		if (EffectTable)
+		{
+			for (const TPair<FName, uint8*>& Pair : EffectTable->GetRowMap())
+			{
+				const FCataclysmEmpireTreeEffectRow* Row = reinterpret_cast<const FCataclysmEmpireTreeEffectRow*>(Pair.Value);
+				if (Row && Row->Effect == ECataclysmEmpireTreeEffect::ExtraEarlierMilestoneOption)
+				{
+					bGranterAwake = !IsAsleep(NodeTable, FName(*Row->Node), OpenTier);
+					break;
+				}
+			}
+		}
+		if (!bGranterAwake || IsAsleep(NodeTable, Waking.ExtraOptionNode, OpenTier))
+		{
+			Waking.SetExtraOption(NAME_None, 0);
+		}
+	}
+	return Waking;
+}
+
+int32 UCataclysmEmpireTree::SpentAwake(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
+									   int32 OpenTier)
+{
+	int32 Sum = 0;
+	for (const FCataclysmSpentNode& Spent : Allocation.Nodes)
+	{
+		if (Spent.Points > 0 && !IsAsleep(NodeTable, Spent.Node, OpenTier))
+		{
+			Sum += Spent.Points;
+		}
+	}
+	return Sum;
+}
+
+FString UCataclysmEmpireTree::SleepingLine(const UDataTable* NodeTable, FName Node, int32 OpenTier)
+{
+	if (!IsAsleep(NodeTable, Node, OpenTier))
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("Works from tier %d. This run is in tier %d."), WorksFromTier(NodeTable, Node),
+						   FMath::Max(1, OpenTier));
+}
+
 int32 UCataclysmEmpireTree::WholePointsIn(double Bank)
 {
 	return FMath::Max(0, static_cast<int32>(FMath::FloorToDouble(Bank + BankNoise)));
@@ -1409,8 +1490,9 @@ bool UCataclysmEmpireTree::EdgesAllow(const UDataTable* NodeTable, const UDataTa
 		}
 	});
 
-	// NO EDGE MEANS OPEN: twenty nodes start the tree, one or more at the inner edge of each branch. ANY ONE SATISFIED
-	// EDGE OPENS IT: nineteen nodes have two, and two edges into one node are two routes to it (C2).
+	// NO EDGE MEANS OPEN: nineteen nodes start the tree since the moves of 2026-12-30, one or more at the inner edge of
+	// each branch. ANY ONE SATISFIED EDGE OPENS IT: twenty nodes have two, and two edges into one node are two routes to
+	// it (C2).
 	return !bAnyEdge || bAnySatisfied;
 }
 

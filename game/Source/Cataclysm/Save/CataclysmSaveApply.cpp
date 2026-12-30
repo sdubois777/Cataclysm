@@ -1175,6 +1175,8 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	State->SetMerchantBuyBack(Record.MerchantBuyBack); // And the recent sales it can sell back.
 	// A load's: a Solo Self-Found character's own empire upgrade points and tree. Issue #2741 slice 1c.
 	State->SetOwnEmpireTree(Record.PrivateEmpireUpgradePoints, Record.PrivateEmpireTree);
+	// And its free respecs: 1 from a file saved before 2026-12-30, which does not hold the field.
+	State->SetOwnFreeEmpireTreeRespecs(Record.PrivateFreeEmpireTreeRespecs);
 	// And a retired node's points back to its bank, free (the coordinating session, 2026-12-06).
 	UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(UCataclysmEmpireTree::LoadNodeTable(), State->EditOwnEmpireTree(),
 													 State->EditOwnEmpireUpgradePoints());

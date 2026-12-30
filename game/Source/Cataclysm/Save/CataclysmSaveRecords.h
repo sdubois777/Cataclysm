@@ -1869,6 +1869,18 @@ public:
 	FCataclysmPassiveAllocation EmpireTree;
 
 	/**
+	 * How many respecs of the partition's empire upgrade tree are free: one costs no days and is used before a paid
+	 * one (`UCataclysmGameInstance::RespecEmpireTree`). The owner's yes of 2026-12-30: the tree's circles put to sleep
+	 * nodes an account bought to work at once, so every account that existed that day has one.
+	 *
+	 * 1 IN A FILE THAT DOES NOT HOLD IT, which is every account saved before 2026-12-30: a field a file lacks keeps
+	 * this default, so the record stays at version 8. A NEW ACCOUNT HAS NONE: `UCataclysmGameInstance::AccountFor` sets
+	 * 0 in the record it makes for an empty slot.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 FreeEmpireTreeRespecs = 1;
+
+	/**
 	 * The characters belonging to this partition, by identifier.
 	 *
 	 * AN ACCOUNT'S 24 CHARACTER SLOTS ARE ONE POOL ACROSS ALL SIX PARTITIONS, so
@@ -2554,6 +2566,17 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	FCataclysmPassiveAllocation PrivateEmpireTree;
+
+	/**
+	 * How many respecs of a Solo Self-Found character's own tree are free, as `UCataclysmAccountSave::
+	 * FreeEmpireTreeRespecs` is for a partition's. The owner's yes of 2026-12-30. Unused for every other character.
+	 *
+	 * 1 IN A FILE THAT DOES NOT HOLD IT, which is every character saved before 2026-12-30, so the record stays at
+	 * version 19. A NEW CHARACTER HAS NONE: its player state begins at 0 (`ACataclysmPlayerState::
+	 * GetOwnFreeEmpireTreeRespecs`), and the gatherer writes what the state holds.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 PrivateFreeEmpireTreeRespecs = 1;
 
 	/**
 	 * A Solo Self-Found character's own 600-slot stash, for the same reason.

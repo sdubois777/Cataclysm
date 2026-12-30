@@ -239,13 +239,18 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 			  UCataclysmEmpireTreeLayout::BankLine(1.0, true),
 			  FString(TEXT("1 empire upgrade point to spend; this character's own")));
 
-	TestEqual(TEXT("a branch's points, one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Centre"), 1, 26),
+	TestEqual(TEXT("a branch's points, one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Centre"), 1, 26, 26),
 			  FString(TEXT("The centre: 1 point spent here, 26 in the whole tree")));
-	TestEqual(TEXT("and more than one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Architect"), 3, 3),
+	TestEqual(TEXT("and more than one"), UCataclysmEmpireTreeLayout::BranchLine(TEXT("Architect"), 3, 3, 3),
 			  FString(TEXT("Architect: 3 points spent here, 3 in the whole tree")));
-	TestEqual(TEXT("the whole tree's line says the tree's points once"),
-			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 26, 26),
-			  FString(TEXT("The whole tree: 26 points spent")));
+	// AND HOW MANY OF THEM WORK IN THE TIER THE RUN HAS OPEN, since 2026-12-30: until then "The whole tree: 26 points
+	// spent".
+	TestEqual(TEXT("the whole tree's line says the tree's points once, and how many work now"),
+			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 26, 26, 14),
+			  FString(TEXT("The whole tree: 26 points spent, 14 work now")));
+	TestEqual(TEXT("one point, and one that works"),
+			  UCataclysmEmpireTreeLayout::BranchLine(UCataclysmEmpireTreeLayout::WholeTreeView, 1, 1, 1),
+			  FString(TEXT("The whole tree: 1 point spent, 1 works now")));
 
 	TestEqual(TEXT("a node's name beside its mark: its name and points"), UCataclysmEmpireTreeLayout::NodeLabel(*Integrity, 2),
 			  FString(TEXT("Structural Integrity  2/10")));
@@ -849,7 +854,8 @@ bool FCataclysmEmpireTreeScreenClickTest::RunTest(const FString&)
 /**
  * A node not built yet whose edge is open says so on its tool tip, issue #3015: Scorched Earth, with Imperial Roads full,
  * reads "Scorched Earth (not built yet: it does nothing)" and is not dimmed, so the player can see it buys nothing and
- * still opens the nodes behind it. CONTROL: Structural Integrity, which is built, has no tool tip; Merchant Guild, not
+ * still opens the nodes behind it. AND AFTER IT, SINCE 2026-12-30, THAT IT SLEEPS: it stands in the third circle and the
+ * scene has no run, which is read as tier 1. CONTROL: Structural Integrity, which is built, has no tool tip; Merchant Guild, not
  * built and with its edge shut, names the shut edge. The save writer is not begun, so nothing is written. Prints
  * "NOT BUILT TIP".
  */
@@ -902,8 +908,9 @@ bool FCataclysmEmpireTreeScreenNotBuiltTipTest::RunTest(const FString&)
 								 "Guild \"%s\""),
 							*Tip, NotBuilt->IsDimmed() ? TEXT("yes") : TEXT("no"),
 							*Built->GetToolTipText().ToString(), *Shut->GetToolTipText().ToString()));
-	TestEqual(TEXT("**Scorched Earth's tool tip says it is not built yet**"), Tip,
-			  UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName));
+	TestEqual(TEXT("**Scorched Earth's tool tip says it is not built yet, and then that it sleeps**"), Tip,
+			  UCataclysmPassiveTree::MarkedNotBuiltYet(Row->NodeName)
+				  + TEXT(" Works from tier 3. This run is in tier 1."));
 	TestTrue(TEXT("in those words"), Tip.Contains(TEXT("not built yet")));
 	TestFalse(TEXT("**and it is not dimmed: it can be bought**"), NotBuilt->IsDimmed());
 	TestTrue(TEXT("CONTROL: a built node has no tool tip"), Built->GetToolTipText().IsEmpty());
@@ -2316,6 +2323,184 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 	UUserWidget* const Plain = PlainClass ? CreateWidget<UUserWidget>(World, PlainClass) : nullptr;
 	const UButton* const Untold = Plain ? Cast<UButton>(Plain->WidgetTree->FindWidget(TEXT("ChoiceButton"))) : nullptr;
 	TestTrue(TEXT("CONTROL: a choice button never told so is light"), Untold && Brightness(Untold->GetStyle().Normal) > 0.2f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The circles and the free respec: the owner's yes of 2026-12-30
+// ---------------------------------------------------------------------------
+
+/**
+ * A NODE WHOSE CIRCLE THE RUN'S TIER HAS NOT OPENED IS DRAWN DIM AND SAYS SO, where the player reads it before a point is
+ * spent: on its tool tip and in the line under the branch, "Works from tier 2. This run is in tier 1." It is not dimmed
+ * as a node that cannot be bought is, because it can be. The whole tree's line says how many points were spent and how
+ * many work now. A run of tier 2 wakes the second circle. Without a run the tree is read as in tier 1. CONTROL: a node of
+ * the first circle is drawn in full and says nothing of it. Prints "SLEEPING".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenSleepingTest,
+	"Cataclysm.EmpireTreeScreen.ASleepingNodeIsDrawnDimAndSaysFromWhichTierItWorks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenSleepingTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	const FName ImperialRoads(TEXT("basic_arch_t3d")); // Architect, the third circle.
+	const FString SleepsAtOne = TEXT("Works from tier 2. This run is in tier 1.");
+
+	// A RUN BEGUN AS THE GAME BEGINS ONE, at tier 1: it opens with its tier.
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ true);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireRun* Run = Scene.Run();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and a run"), Run)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen)
+		|| !TestEqual(TEXT("set-up: the run the game began has tier 1 open"),
+					  UCataclysmGameInstance::OpenTierFor(Scene.World), 1))
+	{
+		return false;
+	}
+	Account->EmpireUpgradePoints = 2.0;
+	Account->EmpireTree.Add(StructuralIntegrity, 10); // The first circle.
+	Account->EmpireTree.Add(FortifiedGates, 6);		 // The first circle; it opens Masonry Techniques.
+	Account->EmpireTree.Add(MasonryTechniques, 5);	 // The second circle: asleep in tier 1.
+	Screen->ShowBranch(UCataclysmEmpireTreeLayout::WholeTreeView);
+
+	const auto Mark = [&](FName Node)
+	{
+		UCataclysmChoiceButton* Button = NewObject<UCataclysmChoiceButton>();
+		Screen->DescribeNodeButtonForTests(*Button, Node);
+		return Button;
+	};
+
+	// TIER 1.
+	UCataclysmChoiceButton* Asleep = Mark(MasonryTechniques);
+	UCataclysmChoiceButton* Awake = Mark(FortifiedGates);
+	const FString WholeAtOne = Screen->BranchText().ToString();
+	Screen->HoverNodeForTests(MasonryTechniques);
+	const FString ReadBeforeBuying = Screen->DescriptionText().ToString();
+	Screen->HoverNodeForTests(FortifiedGates);
+	const FString ReadOfAnAwakeNode = Screen->DescriptionText().ToString();
+
+	AddInfo(FString::Printf(TEXT("SLEEPING: \"%s\"; Masonry Techniques' mark at %.2f, tip \"%s\", detail \"%s\"; Fortified "
+								 "Gates' mark at %.2f, tip \"%s\""),
+							*WholeAtOne, Asleep->GetMarkColour().A, *Asleep->GetToolTipText().ToString(), *ReadBeforeBuying,
+							Awake->GetMarkColour().A, *Awake->GetToolTipText().ToString()));
+	TestEqual(TEXT("**a sleeping node's mark is drawn dim**"), Asleep->GetMarkColour().A,
+			  UCataclysmEmpireTreeLayout::SleepingMarkOpacity, 0.001f);
+	TestEqual(TEXT("**its tool tip says from which tier it works**"), Asleep->GetToolTipText().ToString(), SleepsAtOne);
+	TestFalse(TEXT("it is not dimmed as a node that cannot be bought is: it can be"), Asleep->IsDimmed());
+	TestTrue(TEXT("**the line under the branch says so too, read by hovering**"),
+			 ReadBeforeBuying.EndsWith(TEXT(" ") + SleepsAtOne));
+	TestTrue(TEXT("after the node's own line"),
+			 ReadBeforeBuying.StartsWith(TEXT("Masonry Techniques (Architect, 5 of 15): ")));
+	TestEqual(TEXT("**and nothing was spent to read it**"), Account->EmpireTree.PointsIn(MasonryTechniques), 5);
+	TestTrue(TEXT("nor from the bank"), Account->EmpireUpgradePoints == 2.0);
+	TestEqual(TEXT("CONTROL: a node of the first circle is drawn in full"), Awake->GetMarkColour().A, 1.0f, 0.001f);
+	TestTrue(TEXT("CONTROL: with no tool tip"), Awake->GetToolTipText().IsEmpty());
+	TestFalse(TEXT("CONTROL: and its line says nothing of a tier"), ReadOfAnAwakeNode.Contains(TEXT("Works from tier")));
+	TestEqual(TEXT("**the whole tree's line says how many points work now**"), WholeAtOne,
+			  FString(TEXT("The whole tree: 21 points spent, 16 work now")));
+
+	// TIER 2: the second circle wakes, the third still sleeps.
+	Run->DifficultyTier = 2;
+	UCataclysmChoiceButton* Woken = Mark(MasonryTechniques);
+	TestEqual(TEXT("in tier 2 the second circle's mark is drawn in full"), Woken->GetMarkColour().A, 1.0f, 0.001f);
+	TestTrue(TEXT("with no tool tip"), Woken->GetToolTipText().IsEmpty());
+	TestEqual(TEXT("and every point works"), Screen->BranchText().ToString(),
+			  FString(TEXT("The whole tree: 21 points spent, 21 work now")));
+	Screen->HoverNodeForTests(ImperialRoads);
+	TestTrue(TEXT("a node of the third circle names the run's tier"),
+			 Screen->DescriptionText().ToString().Contains(TEXT(" Works from tier 3. This run is in tier 2.")));
+
+	// WITHOUT A RUN: as tier 1.
+	Scene.Instance->EmpireRun = nullptr;
+	TestEqual(TEXT("without a run the second circle sleeps, as in tier 1"),
+			  Mark(MasonryTechniques)->GetToolTipText().ToString(), SleepsAtOne);
+	TestEqual(TEXT("and the whole tree's line counts as tier 1 does"), Screen->BranchText().ToString(),
+			  FString(TEXT("The whole tree: 21 points spent, 16 work now")));
+	return true;
+}
+
+/**
+ * THE ONE FREE RESPEC. A new account has none, and its button says the days. An account that has one, as every account
+ * saved before 2026-12-30 loads with, reads "Respec: free", and "Press again to respec: free" after the first press; the
+ * second press returns the points, passes no day and uses it, and the button says the days again. Prints "FREE RESPEC".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenFreeRespecTest,
+	"Cataclysm.EmpireTreeScreen.TheFreeRespecSaysFreeAndPassesNoDay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenFreeRespecTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	TestEqual(TEXT("the free respec's button"), UCataclysmEmpireTreeLayout::FreeRespecLabel(false),
+			  FString(TEXT("Respec: free")));
+	TestEqual(TEXT("and after its first press"), UCataclysmEmpireTreeLayout::FreeRespecLabel(true),
+			  FString(TEXT("Press again to respec: free")));
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ true);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireRun* Run = Scene.Run();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestNotNull(TEXT("set-up: with its account record"), Account)
+		|| !TestNotNull(TEXT("set-up: and a run"), Run)
+		|| !TestNotNull(TEXT("set-up: and the screen"), Screen))
+	{
+		return false;
+	}
+	const FString Paid = TEXT("Respec: 5 days of the run");
+
+	TestEqual(TEXT("**a new account has no free respec**"), Account->FreeEmpireTreeRespecs, 0);
+	TestEqual(TEXT("CONTROL: so its button says the days"), Screen->RespecText().ToString(), Paid);
+
+	// ONE FREE RESPEC, as an account saved before 2026-12-30 loads with.
+	Account->FreeEmpireTreeRespecs = 1;
+	Account->EmpireTree.Add(StructuralIntegrity, 2);
+	Account->EmpireUpgradePoints = 1.0;
+	const int32 DayBefore = Run->Day();
+	const FString Before = Screen->RespecText().ToString();
+	const bool bFirst = Screen->PressRespec();
+	const bool bAwaiting = Screen->IsAwaitingTheSecondRespecPress();
+	const FString Asking = Screen->RespecText().ToString();
+	const bool bSecond = Screen->PressRespec();
+	const FString After = Screen->RespecText().ToString();
+
+	AddInfo(FString::Printf(TEXT("FREE RESPEC: \"%s\"; a first press %s, \"%s\"; a second %s, day %d to %d, %d point(s) "
+								 "and %g banked, %d free left; then \"%s\", \"%s\""),
+							*Before, bFirst ? TEXT("done") : TEXT("asked"), *Asking,
+							bSecond ? TEXT("done") : TEXT("refused"), DayBefore, Run->Day(), Account->EmpireTree.Total(),
+							Account->EmpireUpgradePoints, Account->FreeEmpireTreeRespecs, *After,
+							*Screen->RefusalText().ToString()));
+	TestEqual(TEXT("**the button says it is free**"), Before, FString(TEXT("Respec: free")));
+	TestFalse(TEXT("a first press respecs nothing"), bFirst);
+	TestTrue(TEXT("and asks for a second"), bAwaiting);
+	TestEqual(TEXT("**in the free one's words**"), Asking, FString(TEXT("Press again to respec: free")));
+	TestTrue(TEXT("the second press respecs"), bSecond);
+	TestEqual(TEXT("the tree holds nothing"), Account->EmpireTree.Total(), 0);
+	TestTrue(TEXT("the points are back in the bank, 1 to 3"), Account->EmpireUpgradePoints == 3.0);
+	TestEqual(TEXT("**no day passed**"), Run->Day(), DayBefore);
+	TestEqual(TEXT("**the free one is used**"), Account->FreeEmpireTreeRespecs, 0);
+	TestEqual(TEXT("and the button says the days again"), After, Paid);
+	TestTrue(TEXT("with nothing said of days in the capital, since none passed"), Screen->RefusalText().IsEmpty());
 	return true;
 }
 

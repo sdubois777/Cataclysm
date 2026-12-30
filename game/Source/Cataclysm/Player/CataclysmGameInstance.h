@@ -35,6 +35,16 @@ struct FCataclysmHeldEmpireTree
 	/** What the tree has bought; null when there is no tree. */
 	FCataclysmPassiveAllocation* Allocation = nullptr;
 
+	/**
+	 * How many respecs of this tree are free; null when there is no tree. The owner's yes of 2026-12-30: one for every
+	 * account and every Solo Self-Found character that existed that day, none for a new one. A free respec costs no
+	 * days and is used before a paid one (`UCataclysmGameInstance::RespecEmpireTree`).
+	 */
+	int32* FreeRespecs = nullptr;
+
+	/** Whether the next respec of this tree is free. */
+	bool HasAFreeRespec() const { return FreeRespecs != nullptr && *FreeRespecs > 0; }
+
 	/** Why there is no tree, in a sentence a screen or a log can show; empty when there is one. */
 	FString Why;
 
@@ -793,6 +803,17 @@ public:
 	 * Issue #2741 slice 3a; `UCataclysmEmpireTree::CityBonusesFor` does the adding.
 	 */
 	static FCataclysmEmpireTreeBonuses EmpireTreeBonusesFor(const UObject* WorldContext);
+
+	/**
+	 * THE TREE AS ITS EFFECTS READ IT: the allocation `EmpireTreeHeldBy` names with every sleeping node taken out
+	 * (`UCataclysmEmpireTree::WakingAllocation`), for the tier this world's run has open, `OpenTierFor`, which is 1
+	 * without a run. `EmpireTreeBonusesFor` and `EmpireTreePlayerBonusesFor` read this and nothing else reads an
+	 * effect, so a node whose circle is not open does nothing anywhere. Buying reads the whole allocation instead.
+	 * The owner's yes of 2026-12-30.
+	 *
+	 * @return false when nobody holds a tree, with `OutWaking` unchanged
+	 */
+	static bool WakingEmpireTreeFor(const UObject* WorldContext, FCataclysmPassiveAllocation& OutWaking);
 
 	/**
 	 * What the tree `EmpireTreeHeldBy` reads adds up to for the player inside a dungeon, or no bonuses when nobody
