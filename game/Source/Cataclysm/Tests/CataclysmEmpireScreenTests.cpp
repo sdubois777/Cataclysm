@@ -13,6 +13,7 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Player/CataclysmGameInstance.h"
@@ -1204,6 +1205,16 @@ bool FCataclysmEmpireVoidStacksShownTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**and the erased city says how many it had**"), Layout::FallenCityDetail(Run, City),
 			  FString(TEXT("erased by the Void with 10 Void stacks, it can never be retaken")));
 	TestEqual(TEXT("an erased city's box has no second line"), Layout::VoidMark(Map, City), FString());
+
+	// THREE STACKS ONTO NINE ARE TWELVE, AND NO LINE SAYS MORE THAN TEN.
+	Map->FindMutable(City)->VoidStacks = 12;
+	TestEqual(TEXT("**twelve are shown as ten once it is erased**"), Layout::FallenCityDetail(Run, City),
+			  FString(TEXT("erased by the Void with 10 Void stacks, it can never be retaken")));
+	TestTrue(TEXT("**on the city screen too**"),
+			 UCataclysmCityScreenLayout::StatusTextFor(Run, City).Contains(TEXT("Erased by the Void with 10 Void stacks")));
+	TestEqual(TEXT("**and in what it took**"), Layout::CityLossWords(Run, City, Name, 0.0f, 0.0f, 3),
+			  Name + TEXT(" took 3 Void stacks and was erased (10 / 10)"));
+	TestEqual(TEXT("CONTROL: the count itself stays"), Map->Find(City)->VoidStacks, 12);
 	return true;
 }
 

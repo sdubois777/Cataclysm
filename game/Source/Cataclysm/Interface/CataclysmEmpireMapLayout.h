@@ -255,6 +255,9 @@ public:
 	/** What two lines are drawn at, of one line's size: 12 points of 16, two lines of which fit the box's height. */
 	static constexpr float TwoLineLabelShare = 0.75f;
 
+	/** How many Void stacks a city is said to have: at most the ten that erase it. The last hit can take the count to 12. */
+	static int32 VoidStacksShown(const FCataclysmCity& City);
+
 	/** "Void stacks 4 / 10", as the city screen and the line under the map both say it. Empty with none. */
 	static FString VoidStacksPart(const FCataclysmCity& City);
 

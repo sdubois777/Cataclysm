@@ -5057,7 +5057,7 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | Seconds each floor gives | 200 | 110 | 110 | 90 | 90 | 90 | 90 | 90 |
 
-- **Floors give time.** A floor gives its seconds when the player reaches it. The last floor gives 45 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
+- **Floors give time.** A floor gives its seconds when the player reaches it. At tier 1 the first floor gives twice its seconds, because a new character is slowest there. The last floor gives 45 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
 - **Kills give time.** Each enemy killed by the player, or by anything of the player's, gives 0.25 seconds at every tier. An enemy that gives no loot and no experience, because it was raised or summoned, gives no time.
 - **What is left carries over** to the next floor, and there is no upper limit.
 - **At 0:00 the player dies**, whatever they wear, and it costs what any death in that dungeon costs. It never counts as a kill by the corrupted double.
@@ -8517,7 +8517,7 @@ An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its 
 
   
 
-**The screens count the stacks** (2026-12-30). A city's box on the empire map has a second line, "Void 4/10", while it holds any. The line of an ordinary Void dungeon says how many stacks it will add, as a Hollow's does. The line about the days a walk took names the stacks each city took and how many it holds now; it names an erased city first, then those that took stacks, because it names only three. An erased city says "erased" on the map, and the city screen says how many stacks it was erased with. The project owner, 2026-12-26: "I think cities are being "erased by the void" even if they have less than 10 void marks on them." The rule was right and nothing showed the count.
+**The screens count the stacks** (2026-12-30). A city's box on the empire map has a second line, "Void 4/10", while it holds any. The line of an ordinary Void dungeon says how many stacks it will add, as a Hollow's does. The line about the days a walk took names the stacks each city took and how many it holds now; it names an erased city first, then those that took stacks, because it names only three. An erased city says "erased" on the map, and the city screen says how many stacks it was erased with. No line says more than ten, though the last hit can bring the count to 12. The project owner, 2026-12-26: "I think cities are being "erased by the void" even if they have less than 10 void marks on them." The rule was right and nothing showed the count.
 
 **The Hollow is four floors, and the player holds two seals on each.** The project owner, 2026-12-23, on a page that offered carrying a light or holding seals, verbatim: "I think I like the idea of having to find and hold seals while waves of enemies come at you. The seals should be pretty small so you have to remain on them, like 4m and then your progress drains while you're off of it." And later that evening: "Let's make it so you have to hold the seals for 2 minutes each and send a wave every 30 seconds that gets progressively stronger. If they step off and come back on below a previous wave threshold it doesn't trigger it again." And: "I agree, 2 seals". No city or tree upgrade changes the four floors.
 

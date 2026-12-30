@@ -192,7 +192,7 @@ FString UCataclysmEmpireMapLayout::FallenCityDetail(const UCataclysmEmpireRun* R
 	// AN ERASED CITY LEAVES NO FALLEN CITY DUNGEON (`UCataclysmEmpireRun::AddFallenCityDungeon`), and `Retake` refuses it.
 	if (City->bErased)
 	{
-		return FString::Printf(TEXT("erased by the Void with %d Void stacks, it can never be retaken"), City->VoidStacks);
+		return FString::Printf(TEXT("erased by the Void with %d Void stacks, it can never be retaken"), VoidStacksShown(*City));
 	}
 
 	// HOW IT COMES BACK, while the dungeon that brings it back stands on it. Issue #2866.
@@ -216,7 +216,7 @@ FString UCataclysmEmpireMapLayout::VoidMark(const UCataclysmEmpireMap* Map, int3
 {
 	const FCataclysmCity* City = Map != nullptr ? Map->Find(CityId) : nullptr;
 	return City != nullptr && !City->bFallen && City->VoidStacks > 0
-		? FString::Printf(TEXT("\nVoid %d/%d"), City->VoidStacks, UCataclysmEmpireMap::VoidStacksToErase)
+		? FString::Printf(TEXT("\nVoid %d/%d"), VoidStacksShown(*City), UCataclysmEmpireMap::VoidStacksToErase)
 		: FString();
 }
 
@@ -226,10 +226,15 @@ float UCataclysmEmpireMapLayout::CityLabelScale(const UCataclysmEmpireMap* Map, 
 	return VoidMark(Map, CityId).IsEmpty() && !(City != nullptr && City->bErased) ? Scale : Scale * TwoLineLabelShare;
 }
 
+int32 UCataclysmEmpireMapLayout::VoidStacksShown(const FCataclysmCity& City)
+{
+	return FMath::Min(City.VoidStacks, UCataclysmEmpireMap::VoidStacksToErase);
+}
+
 FString UCataclysmEmpireMapLayout::VoidStacksPart(const FCataclysmCity& City)
 {
 	return City.VoidStacks > 0
-		? FString::Printf(TEXT("Void stacks %d / %d"), City.VoidStacks, UCataclysmEmpireMap::VoidStacksToErase)
+		? FString::Printf(TEXT("Void stacks %d / %d"), VoidStacksShown(City), UCataclysmEmpireMap::VoidStacksToErase)
 		: FString();
 }
 
@@ -262,7 +267,7 @@ FString UCataclysmEmpireMapLayout::CityLossWords(const UCataclysmEmpireRun* Run,
 	}
 	const FString Stacks = FString::Printf(TEXT("took %d Void stack%s%s (%d / %d)"), VoidStacksAdded,
 										   VoidStacksAdded == 1 ? TEXT("") : TEXT("s"),
-										   City->bErased ? TEXT(" and was erased") : TEXT(""), City->VoidStacks,
+										   City->bErased ? TEXT(" and was erased") : TEXT(""), VoidStacksShown(*City),
 										   UCataclysmEmpireMap::VoidStacksToErase);
 	return City->bErased || (DefenceLost <= 0.0f && PopulationLost <= 0.0f)
 		? FString::Printf(TEXT("%s %s"), *Name, *Stacks)

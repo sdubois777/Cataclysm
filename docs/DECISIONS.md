@@ -39,16 +39,18 @@ shouldn't target it". It got a quarter of its health back on each floor until no
 say it's a Time dungeon like we do with all the other types." The aim set for this change: the owner's median walk ends with about a quarter of
 its time left.
 
-- **Measured in the owner's game logs of 2026-12-26 to 2026-12-29:** 11 walks of Timed dungeons. Ten ended with 65% to 92% of the time left, one with 24%.
+- **Measured in the owner's game logs of 2026-12-26 to 2026-12-29:** 11 finished walks of Timed dungeons. Ten ended with 65% to 92% of the time left, one with 24%.
   A median floor took 153 seconds and 96 kills at tier 1, 82 and 58 at tier 2, 102 and 96 at tier 3, 69 and 78 at tier 4.
 - **Why it was so much:** a kill gave a whole second, and the owner kills one or more a second, so the clock hardly ever fell.
 - **The new figures:** a kill gives 0.25 seconds. A floor gives 200 seconds at tier 1, 110 at tiers 2 and 3, and 90 from tier 4. The last floor gives 45
-  more for its boss. The first floor no longer gives twice its time.
+  more for its boss. The first floor gives twice its time at tier 1 only (400 seconds) and no longer at the other tiers: a new character is slowest
+  there, and the project owner's words come from tiers 3 and 4.
 - **Worked through 56 complete walks of every type**, with 45 seconds added for the boss where a dungeon of one floor had none: the median walk ends with
-  36% left, where the old figures gave 71%. The ten Timed walks among them end at 29%. By tier: 28%, 38%, 46% and 32%. In 13 of the 56 the time would
-  have run out; the owner was in no hurry in most of them, because they had no clock.
-- **Not measured:** tiers 5 to 8, which keep tier 4's figure, and a new character. A level 1 character's first floor once took 459 seconds, which would run
-  out at tier 1.
+  38% left, where the old figures gave 71%. The ten Timed walks among them end at 34%. By tier: 49%, 38%, 46% and 32%. In 10 of the 56 the time would
+  have run out; the owner was in no hurry in most of them, because they had no clock. The eleventh Timed walk is not among the 56: its log goes from
+  floor 1 to the boss of floor 9 and names no floor between, so its floors cannot be timed.
+- **Not measured:** tiers 5 to 8, which keep tier 4's figure, and a new character. A level 1 character's first floor once took 459 seconds, which
+  could still run out at tier 1: it gives 400, and about 25 more for a hundred kills.
 - **On the empire map and the city screen only the type is named.**
 
 **Cities erased with fewer than ten Void stacks.** "I think cities are being "erased by the void" even if they have less than 10 void marks on them." No case was

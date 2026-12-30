@@ -1,7 +1,7 @@
 """A Timed dungeon's clock gives the seconds the design document says it gives.
 
-`docs/Cataclysm_GDD_v2.md`, "Timed Dungeons", holds the seconds a floor gives at each difficulty tier, the last floor's extra
-seconds, what a kill gives, the seconds at which the clock turns red, and the shares of the time left at which the last boss
+`docs/Cataclysm_GDD_v2.md`, "Timed Dungeons", holds the seconds a floor gives at each difficulty tier, how many
+times that tier 1's first floor gives, the last floor's extra seconds, what a kill gives, the seconds at which the clock turns red, and the shares of the time left at which the last boss
 drops more items.
 `game/Source/Cataclysm/Dungeon/CataclysmTimedClock.h` holds the same figures for the game. They are tuned against the owner's
 play, so one of the two will be changed by somebody who does not know of the other.
@@ -47,6 +47,8 @@ def test_each_tiers_seconds_a_floor_are_the_designs() -> None:
 
 def test_the_other_seconds_are_the_designs() -> None:
     section = the_section()
+    the_only(r"At tier 1 the first floor gives twice its seconds", section, "tier 1's first floor")
+    assert the_games("TimesOnTheFirstFloorOfTierOne") == 2.0
     more = float(the_only(r"The last floor gives (\d+) seconds more", section, "the last floor's extra"))
     assert the_games("SecondsMoreOnTheLastFloor") == more
     assert the_games("SecondsAKill") == float(the_only(r"gives ([\d.]+) seconds at every tier", section, "a kill's"))

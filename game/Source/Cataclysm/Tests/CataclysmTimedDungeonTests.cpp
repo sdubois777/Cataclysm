@@ -199,20 +199,29 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedFiguresTest, "Cataclysm.TimedDungeon
 	TestEqual(TEXT("and one above the last is the last"), Clock::SecondsAFloor(9), 90.0f);
 
 	Clock One;
-	One.ReachFloor(1, false);
+	One.ReachFloor(1, false, false);
 	One.NoteKill();
 	TestEqual(TEXT("CONTROL: a clock that has not begun is given nothing"), One.SecondsLeft(), 0.0f);
 	TestFalse(TEXT("and never runs out"), One.Step(1.0f));
 
+	for (int32 AtTier = 1; AtTier <= 8; ++AtTier)
+	{
+		Clock First;
+		First.Begin();
+		First.ReachFloor(AtTier, /*bFirstFloor=*/true, false);
+		TestEqual(FString::Printf(TEXT("tier %d: the first floor gives twice a floor's seconds at tier 1 alone"), AtTier),
+				  First.SecondsLeft(), Expected[AtTier - 1] * (AtTier == 1 ? 2.0f : 1.0f));
+	}
+
 	One.Begin();
-	One.ReachFloor(1, false);
-	TestEqual(TEXT("the first floor gives a floor's seconds and no more"), One.SecondsLeft(), 200.0f);
+	One.ReachFloor(1, false, false);
+	TestEqual(TEXT("a floor gives its seconds"), One.SecondsLeft(), 200.0f);
 	TestFalse(TEXT("play takes seconds off"), One.Step(100.0f));
-	One.ReachFloor(1, false);
+	One.ReachFloor(1, false, false);
 	TestEqual(TEXT("what is left carries over to the next floor"), One.SecondsLeft(), 300.0f);
 	One.NoteKill();
 	TestEqual(TEXT("a kill gives a quarter of a second"), One.SecondsLeft(), 300.25f);
-	One.ReachFloor(1, true);
+	One.ReachFloor(1, false, true);
 	TestEqual(TEXT("the last floor gives its seconds and 45 more"), One.SecondsLeft(), 545.25f);
 	TestEqual(TEXT("and all of it is counted as given"), One.SecondsGiven(), 645.25f);
 	TestTrue(TEXT("it runs out"), One.Step(1000.0f));
