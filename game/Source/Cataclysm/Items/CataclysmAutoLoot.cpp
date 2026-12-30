@@ -63,7 +63,7 @@ FString FCataclysmAutoLootTally::Text() const
 		}
 		Parts.Add(Part);
 	}
-	return Parts.IsEmpty() ? FString() : TEXT("Auto-Loot ") + FString::Join(Parts, TEXT(" and "));
+	return Parts.IsEmpty() ? FString() : FCataclysmPlayLoopLog::AutoLootLine(FString::Join(Parts, TEXT(" and ")));
 }
 
 FCataclysmAutoLoot::FCataclysmAutoLoot(UWorld* InWorld, float InMagicFind)

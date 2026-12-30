@@ -374,7 +374,11 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 */
 	static FString ForgeLearnedLine(const FString& ItemName, const FString& Taught);
 
-	/** The same for a piece that Auto-Loot dismantled as it dropped. Said by `FCataclysmAutoLoot`, before its own line
+	/** What Auto-Loot took from one lot of drops, on the screen and in the log: "Auto-Loot sold 3 hidden items for 120
+	 *  gold". `What` is built by `FCataclysmAutoLootTally::Text`. */
+	static FString AutoLootLine(const FString& What);
+
+	/** `ForgeLearnedLine` for a piece that Auto-Loot dismantled as it dropped. Said by `FCataclysmAutoLoot`, before its own line
 	 *  (`FCataclysmAutoLootTally::Text`), and only when anything was learned. */
 	static FString AutoLootLearnedLine(const FString& ItemName, const FString& Taught);
 

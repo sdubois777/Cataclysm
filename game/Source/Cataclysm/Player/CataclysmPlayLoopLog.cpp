@@ -633,6 +633,11 @@ FString FCataclysmPlayLoopLog::ForgeLearnedLine(const FString& ItemName, const F
 	return FString::Printf(TEXT("learned at the forge from %s: %s"), *ItemName, *Taught);
 }
 
+FString FCataclysmPlayLoopLog::AutoLootLine(const FString& What)
+{
+	return FString::Printf(TEXT("Auto-Loot %s"), *What);
+}
+
 FString FCataclysmPlayLoopLog::AutoLootLearnedLine(const FString& ItemName, const FString& Taught)
 {
 	return FString::Printf(TEXT("learned from %s, which Auto-Loot dismantled: %s"), *ItemName, *Taught);
