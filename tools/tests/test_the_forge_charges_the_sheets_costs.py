@@ -132,6 +132,9 @@ def test_both_combines_read_one_price_and_it_doubles_by_rung() -> None:
     ("FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(",
      "Out.Gold = GoldFor(BaseGoldOf(InfuseSpecificDamageTypeOperationRow, BaseGoldFor(InfuseSpecificDamageTypeBaseDays)), "
      "Item.Residue, DifficultyTier);"),
+    # THE OWNER'S "Yes, all three" OF 2026-12-30: Change Base, 2 base days and so 500.
+    ("FCataclysmForgeBaseChange UCataclysmForge::ChangeBaseOf(",
+     "Out.Gold = GoldFor(BaseGoldOf(ChangeBaseOperationRow, BaseGoldFor(ChangeBaseBaseDays)), Item.Residue, DifficultyTier);"),
 ])
 def test_every_built_craft_prices_itself_and_refuses_too_little_gold(signature: str, priced: str) -> None:
     text = rule(signature)
@@ -207,7 +210,9 @@ def test_the_sheets_base_gold_is_what_the_forge_falls_back_on() -> None:
                 # ISSUE #47 SLICE F5: the residue tools, each one day's price, the sheet's 250 (G1).
                 "ReduceResidueGainOperationRow": constant("GoldPerCraftDay"),
                 "AccelerateCraftOperationRow": constant("GoldPerCraftDay"),
-                "CleanseOperationRow": constant("GoldPerCraftDay")}
+                "CleanseOperationRow": constant("GoldPerCraftDay"),
+                # CHANGE BASE, the owner's "Yes, all three" of 2026-12-30: its 2 base days' price, 500.
+                "ChangeBaseOperationRow": constant("GoldPerCraftDay") * constant("ChangeBaseBaseDays")}
     assert set(named) == set(expected), f"the forge names the operation rows {sorted(named)}"
     for field, figure in expected.items():
         row = rows.get(named[field])

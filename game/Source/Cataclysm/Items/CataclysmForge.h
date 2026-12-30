@@ -415,6 +415,35 @@ struct FCataclysmForgeDamageTypeWork
 };
 
 /**
+ * What changing a piece's base would take, or why it cannot: the forge's Change Base, the second step of the 126 item
+ * bases (the owner, 2026-12-30, "Yes, all three").
+ */
+struct FCataclysmForgeBaseChange
+{
+	bool bPossible = false;
+	FString Refusal;
+
+	/** The base the piece has and the one it becomes, another of its kind (`UCataclysmItemModifiers::AreBasesOfOneKind`). */
+	FName FromBase;
+	FName ToBase;
+
+	/** Their names as a player reads them, "Helm" and "Hood"; the row's name for a base the table lacks. */
+	FString FromName;
+	FString ToName;
+
+	/** The item's residue before the craft, and after it adds its own. */
+	float ResidueBefore = 0.0f;
+	float ResidueAfter = 0.0f;
+
+	/** The days of the run it costs: its base days, and the residue's time penalty read before the craft. */
+	int32 Days = 0;
+
+	/** The gold it costs at the difficulty tier of the run, and the gold held. It takes no material. */
+	int64 Gold = 0;
+	int64 GoldHeld = 0;
+};
+
+/**
  * What imprinting an enchantment on an item, or changing one enchantment's negative, would take, or why it cannot.
  * Issue #47, slice F3.
  */
@@ -1337,6 +1366,49 @@ public:
 	 * type: one Prismatic Catalyst, ...; the new type is drawn among those the weapon lacks."
 	 */
 	static FString DamageTypeQuestion(const FCataclysmForgeDamageTypeWork& Plan);
+
+	// -- the base, changed ---------------------------------------------------------------------------------------------
+	//
+	// CHANGE BASE, the second step of the 126 item bases. The owner, 2026-12-30, "Yes, all three", to a page whose third
+	// question was whether the forge should turn a piece into another base of its type: "yes, for days and gold, with
+	// the random stats kept, as a second step after the bases are in". `docs/DECISIONS.md` has the entry.
+	//
+	// THE PIECE BECOMES ANOTHER BASE OF ITS KIND: of its slot, and a weapon of its weapon type. ONLY `FCataclysmItem::Base`
+	// CHANGES, so its name and its built-in stats do, at the piece's own upgrade level, and everything else on it is
+	// kept: every affix with tier and roll, the enchantments (a set piece keeps its set), sockets and gems, damage types,
+	// level, residue, kills, whether it was made at creation. The weapon made at creation is not refused: it is known by
+	// its mark and its weapon type, and both stay.
+	//
+	// THE SHEET'S ROW: "Change Base | No material | 10 CR | 2", Base Gold 500, through `DaysFor` and `GoldFor` as every
+	// craft. NO MATERIAL, the one craft that changes a piece and takes no material; a price with none is read at material tier 0's factor.
+
+	/** The operation's row in `game/Data/ForgeOperations.csv`, whose Base Gold `BaseGoldOf` reads. */
+	static const TCHAR* ChangeBaseOperationRow;
+
+	/** The residue it adds, the sheet's CR impact, and its days before the residue's time penalty, the sheet's Base Days. */
+	static constexpr float ChangeBaseResidue = 10.0f;
+	static constexpr int32 ChangeBaseBaseDays = 2;
+
+	/**
+	 * What turning `Item` into `ToBase` would take, or why it cannot. Refused, in this order: nothing there; a base the
+	 * table lacks; the base the piece has already; a base of another kind; too little gold.
+	 */
+	static FCataclysmForgeBaseChange ChangeBaseOf(const FCataclysmItem& Item, FName ToBase, const UDataTable* BaseTable,
+												  int32 DifficultyTier, int64 GoldHeld,
+		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing());
+
+	/**
+	 * What the first press asks: "Press again to change its base from Helm to Hood: 500 gold, residue 0 to 10, 1 day of
+	 * the run. Everything else on the piece is kept." NO ARTICLE BEFORE A BASE'S NAME in any text of this craft: 30 of
+	 * the 126 names read wrong after "a", as "a Gauntlets" and "a Amulet".
+	 */
+	static FString ChangeBaseQuestion(const FCataclysmForgeBaseChange& Plan);
+
+	/**
+	 * What is said when it is done: "Its base is Hood now, from Helm. It cost 500 gold and 1 day of the run." `Done.Days`
+	 * is days of the run here, as the craft reports them.
+	 */
+	static FString ChangeBaseDoneText(const FCataclysmForgeBaseChange& Done);
 
 	//~ Imprinting an enchantment and changing an enchantment's negative. Issue #47, slice F3, ruled by the coordinating
 	//~ session on 2026-11-22 (the forge survey's Q14 to Q18).

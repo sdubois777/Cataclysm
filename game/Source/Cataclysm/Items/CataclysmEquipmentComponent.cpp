@@ -222,10 +222,18 @@ const FCataclysmItem* UCataclysmEquipmentComponent::EquippedAt(ECataclysmGearSlo
 	return &Slots[Index];
 }
 
-bool UCataclysmEquipmentComponent::ReplaceEquippedAt(ECataclysmGearSlot Slot, const FCataclysmItem& Changed)
+bool UCataclysmEquipmentComponent::ReplaceEquippedAt(ECataclysmGearSlot Slot, const FCataclysmItem& Changed,
+															bool bAnotherBaseOfItsKind)
 {
 	const int32 Index = static_cast<int32>(Slot);
-	if (EquippedAt(Slot) == nullptr || Changed.Base != Slots[Index].Base)
+	if (EquippedAt(Slot) == nullptr)
+	{
+		return false;
+	}
+	if (Changed.Base != Slots[Index].Base
+		&& !(bAnotherBaseOfItsKind
+			 && UCataclysmItemModifiers::AreBasesOfOneKind(UCataclysmItemModifiers::LoadBaseTable(), Slots[Index].Base,
+														   Changed.Base)))
 	{
 		return false;
 	}

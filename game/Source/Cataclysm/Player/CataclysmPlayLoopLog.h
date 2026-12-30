@@ -422,6 +422,14 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 									   int32 ResidueAfter, int32 Days, int32 DayFrom, int32 DayTo);
 
 	/**
+	 * A piece turned into another base of its kind at the forge, named as it was before: "changed the base of Quality
+	 * Helm to Hood for 500 gold; residue 0 to 10; it cost 1 day, day 20 to day 21". The owner's Change Base, 2026-12-30. Said by
+	 * `UCataclysmForgeCraft::ChangeBase`, after the craft and the days.
+	 */
+	static FString ForgeBaseChangeLine(const FString& ItemName, const FString& ToBaseName, int64 Gold, int32 ResidueBefore,
+									   int32 ResidueAfter, int32 Days, int32 DayFrom, int32 DayTo);
+
+	/**
 	 * An enchantment imprinted or an enchantment's drawback changed at the forge, the item named as it was before and
 	 * each half as the tool tip reads it, the drawback without its "Drawback: " word: "imprinted Gain 20% increased
 	 * health, drawback You have no armor, on Masterful Helm of Warding, for 2,300 gold; residue 180 to 185; it cost 3

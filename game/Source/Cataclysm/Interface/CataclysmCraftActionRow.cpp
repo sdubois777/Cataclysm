@@ -17,7 +17,8 @@ void UCataclysmCraftActionRow::SetRow(const FCataclysmCraftRow& Row)
 	Reason = Row.Cost.bCosted && !Row.Cost.bPossible ? Row.Cost.Refusal : FString();
 	// A ROW OF THE ADD-AN-AFFIX LIST (2026-12-18): its note in the material column's place and no cost, greyed when it
 	// cannot be chosen.
-	bGreyed = Row.bGreyed;
+	// AND AN ACTION THAT CANNOT BE DONE NOW, whose reason may stand once over a group of rows (CHANGE BASE, 2026-12-30).
+	bGreyed = Row.bGreyed || (Row.Cost.bCosted && !Row.Cost.bPossible);
 	bAcrossTheColumns = Row.bAcrossTheColumns;
 	if (!Row.Note.IsEmpty() || Row.bGreyed)
 	{

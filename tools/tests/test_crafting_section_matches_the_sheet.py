@@ -114,9 +114,10 @@ def test_the_sheet_still_has_the_shape_this_file_assumes(split):
         "document's material table too and update this number."
     )
     # 19 SINCE #2830: the Combine row, one price for two stones or two gems. 20 SINCE #2919, crafting slice 4: the
-    # Chosen Enchantment row.
-    assert len(actions) == 20, (
-        f"Expected 20 operations after the {ACTIONS_HEADER!r} row, found "
+    # Chosen Enchantment row. 21 SINCE 2026-12-30: the Change Base row, the owner's "Yes, all three" to the page of 126
+    # bases.
+    assert len(actions) == 21, (
+        f"Expected 21 operations after the {ACTIONS_HEADER!r} row, found "
         f"{len(actions)}."
     )
 

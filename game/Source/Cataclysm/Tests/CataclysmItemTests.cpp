@@ -294,7 +294,8 @@ bool FCataclysmItemImplicitWholeTest::RunTest(const FString& Parameters)
 					Implicit.Value >= 1);
 			}
 		});
-	TestEqual(TEXT("every implicit in the data was read"), Implicits, 76);
+	// 208 SINCE THE 126 BASES OF 2026-12-30: 44 with one built-in stat and 82 with two. 76 on the 55 of before.
+	TestEqual(TEXT("every implicit in the data was read"), Implicits, 208);
 	return true;
 }
 

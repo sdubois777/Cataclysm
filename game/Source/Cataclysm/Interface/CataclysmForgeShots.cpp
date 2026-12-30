@@ -7,6 +7,8 @@
 #include "Cataclysm.h"
 // Real-time steps, which run while the forge's screen pauses the game.
 #include "Components/EditableTextBox.h"
+#include "Components/PanelWidget.h"
+#include "Components/ScrollBox.h"
 #include "Containers/Ticker.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
@@ -57,14 +59,19 @@
  *   13. THE ENCHANTER'S LIST (2026-12-30): a third piece, a Masterful War sword, chosen and its "Imprint an enchantment you
  *      have learned..." list open, after one in ten of all enchantments and every set's has been taught;
  *   14. the same with "damage" typed in the search and the filter "One skill" on;
- *   15. the list's first enchantment pressed once: it is named on the row, and the foot shows the craft and its confirm.
+ *   15. the list's first enchantment pressed once: it is named on the row, and the foot shows the craft and its confirm;
+ *   16. CHANGE BASE (2026-12-30): a fourth piece, a cuirass with four affixes, chosen on the Forge tab, its actions
+ *      scrolled to the group CHANGE BASE, with enough gold;
+ *   17. the same with 120 gold held, too little: the rest is taken before the shot and given back after it;
+ *   18. the top of the same tab, as it is before a player scrolls, with the gold given back.
  * Captures 1 to 10 each write a "FORGE SHOT n" line saying the tab, its rows, how many are greyed and the confirm's and
  * the message's words; 4 adds a "FORGE SHOT 4 DISMANTLE" line with the view's lines, 5 a "FORGE SHOT 5 LEARNED" line
  * with the slot chosen, 6 a "FORGE SHOT 6 ADD LIST" line counting its rows, 7 to 9 a "FORGE SHOT n VIEW" line with the
  * actions column's head and the part selected, and 10 a "FORGE SHOT 10 TYPE LIST" line; 11 writes a "MERCHANT SHOT 11"
  * line in `Cataclysm.MerchantShots`' words; 12 a "FORGE SHOT 12 CONFIRM" line with the ticked rarities, the button's
  * words, the confirm's words with each ticked rarity's count, the confirm button's words and the carried pieces before
- * and after, which must be equal; 13 to 15 a "FORGE SHOT n ENCHANTMENTS" line with the rows listed and the one chosen. THE
+ * and after, which must be equal; 13 to 15 a "FORGE SHOT n ENCHANTMENTS" line with the rows listed and the one chosen; 16 to
+ * 18 a "FORGE SHOT n BASES" line with the gold held, how far the actions are scrolled and the group's lines. THE
  * STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
  * timers: the forge's screen pauses the game (`ACataclysmPlayerController::IsAFullScreenOpen`), and a world timer does
  * not run while it is paused, which is why the first window's captures never came. It has no automated test: it is a
@@ -83,12 +90,22 @@ namespace CataclysmForgeShots
 	constexpr int32 EnchantmentListShot = 13;
 	constexpr int32 EnchantmentSearchShot = 14;
 	constexpr int32 EnchantmentChosenShot = 15;
+	constexpr int32 BasesShot = 16;
+	constexpr int32 BasesTooLittleGoldShot = 17;
+	constexpr int32 BasesTopShot = 18;
+
+	/** What shot 17 leaves the player: less than any base change costs. */
+	constexpr int64 TooLittleGold = 120;
 
 	/** The helm's and the sword's cells in the bag, set when they are put there. */
 	int32 HelmCell = INDEX_NONE;
 	int32 SwordCell = INDEX_NONE;
 	/** And the Masterful sword's, for the Enchanter's list of learned enchantments. */
 	int32 MasterfulCell = INDEX_NONE;
+	/** And the cuirass's, for CHANGE BASE. */
+	int32 CuirassCell = INDEX_NONE;
+	/** The gold taken for shot 17, given back at shot 18. */
+	int64 GoldTaken = 0;
 	/** The carried pieces when shot 12's button is pressed, for its line's before and after. */
 	int32 CarriedBeforeDismantleChecked = INDEX_NONE;
 
@@ -101,6 +118,7 @@ namespace CataclysmForgeShots
 	void ShowDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld);
 	void CaptureDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld);
 	void ShowEnchantments(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
+	void ShowBases(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
 
 	ACataclysmPlayerController* ControllerIn(UWorld* World)
 	{
@@ -191,6 +209,19 @@ namespace CataclysmForgeShots
 		}
 		MasterfulCell = Bag->AddItem(Masterful);
 		Bag->AddMaterial(UCataclysmForge::AetherialShardRow, 1);
+		// A CUIRASS WITH FOUR AFFIXES, two prefixes and two suffixes a chest piece can take: shots 16 to 18.
+		FCataclysmItem Cuirass;
+		Cuirass.Base = FName(TEXT("Chest_Cuirass"));
+		Cuirass.GearLevel = 4;
+		for (const TCHAR* Row : {TEXT("Stat_Flat_maximum_health"), TEXT("Stat_Flat_armor"),
+								 TEXT("Stat_Flat_health_regeneration"), TEXT("Stat_Increased_vitality")})
+		{
+			FCataclysmRolledAffix& Affix = Cuirass.Affixes.AddDefaulted_GetRef();
+			Affix.Affix = FName(Row);
+			Affix.Tier = 3;
+			Affix.Roll = 0.5f;
+		}
+		CuirassCell = Bag->AddItem(Cuirass);
 		const TArray<FCataclysmLearnedEnchantment> Learnable = UCataclysmForgeCraft::LearnedEnchantmentListFor(World);
 		for (int32 Index = 0; Index < Learnable.Num(); ++Index)
 		{
@@ -260,6 +291,13 @@ namespace CataclysmForgeShots
 		{
 			const float At = MerchantAt + 4.0f + 2.0f * (Number - EnchantmentListShot);
 			After(1.0f + At, [WeakWorld, Number]() { ShowEnchantments(WeakWorld, Number); });
+			After(2.0f + At, [WeakWorld, Number]() { Capture(WeakWorld, Number); });
+		}
+		// THEN CHANGE BASE, shots 16 to 18.
+		for (int32 Number = BasesShot; Number <= BasesTopShot; ++Number)
+		{
+			const float At = MerchantAt + 4.0f + 2.0f * (Number - EnchantmentListShot);
+			After(1.0f + At, [WeakWorld, Number]() { ShowBases(WeakWorld, Number); });
 			After(2.0f + At, [WeakWorld, Number]() { Capture(WeakWorld, Number); });
 		}
 	}
@@ -417,6 +455,25 @@ namespace CataclysmForgeShots
 			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOT %d TYPE LIST: open %s, %d types: %s"), Number,
 				   Screen->IsDamageTypeListOpen() ? TEXT("yes") : TEXT("no"), Types.Num(), *FString::Join(Types, TEXT(", ")));
 		}
+		else if (Number >= BasesShot)
+		{
+			TArray<FString> Lines;
+			for (const FCataclysmCraftRow& Row : Screen->RowsShown())
+			{
+				if (Row.Family == ECataclysmCraftFamily::Base)
+				{
+					Lines.Add(Row.Cost.bCosted ? FString::Printf(TEXT("%s, %lld gold, %d day(s), %s"), *Row.Label, Row.Cost.Gold,
+																  Row.Cost.Days, Row.Cost.bPossible ? TEXT("possible") : TEXT("greyed"))
+											   : Row.Label);
+				}
+			}
+			int64 Held = 0;
+			UCataclysmGameInstance::GoldHeldBy(WeakWorld.Get(), Held);
+			const UScrollBox* Scroll = Cast<UScrollBox>(Screen->GetWidgetFromName(FName(TEXT("ActionScroll"))));
+			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOT %d BASES: %lld gold held, scrolled %.0f of %.0f; %s"), Number, Held,
+				   Scroll ? Scroll->GetScrollOffset() : -1.0f, Scroll ? Scroll->GetScrollOffsetOfEnd() : -1.0f,
+				   *FString::Join(Lines, TEXT(" | ")));
+		}
 		else if (Number >= EnchantmentListShot)
 		{
 			UE_LOG(LogCataclysm, Log,
@@ -456,6 +513,50 @@ namespace CataclysmForgeShots
 		{
 			Screen->ClickActionForTests(UCataclysmForgeLayout::EnchantmentChoiceButtonNameFor(
 				Screen->EnchantmentChoicesShown()[0].Positive));
+		}
+	}
+
+	void ShowBases(TWeakObjectPtr<UWorld> WeakWorld, int32 Number)
+	{
+		UWorld* World = WeakWorld.Get();
+		// THE GOLD FIRST, before anything can stop the shot: what shot 17 takes, shot 18 gives back.
+		bool bTheCharacters = false;
+		int64 Held = 0;
+		if (Number == BasesTooLittleGoldShot && UCataclysmGameInstance::GoldHeldBy(World, Held) && Held > TooLittleGold
+			&& UCataclysmGameInstance::SpendGoldFor(World, Held - TooLittleGold, bTheCharacters))
+		{
+			GoldTaken = Held - TooLittleGold;
+		}
+		else if (Number == BasesTopShot && GoldTaken > 0
+				 && UCataclysmGameInstance::AddGoldFor(World, GoldTaken, bTheCharacters))
+		{
+			GoldTaken = 0;
+		}
+		UCataclysmForgeWidget* Screen = ScreenIn(World);
+		if (!Screen)
+		{
+			return;
+		}
+		Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(CuirassCell)));
+		Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+		UScrollBox* Scroll = Cast<UScrollBox>(Screen->GetWidgetFromName(FName(TEXT("ActionScroll"))));
+		const UPanelWidget* Drawn = Cast<UPanelWidget>(Screen->GetWidgetFromName(FName(TEXT("ActionBox"))));
+		if (!Scroll || !Drawn)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOTS: the actions' list was not found, so shot %d is not scrolled"), Number);
+			return;
+		}
+		if (Number == BasesTopShot)
+		{
+			Scroll->ScrollToStart();
+			return;
+		}
+		// THE GROUP'S HEADING AT THE TOP OF THE LIST. One widget is drawn for each row shown, in the same order.
+		const int32 Heading = Screen->RowsShown().IndexOfByPredicate(
+			[](const FCataclysmCraftRow& Row) { return Row.bHeading && Row.Family == ECataclysmCraftFamily::Base; });
+		if (UWidget* Group = Drawn->GetChildAt(Heading))
+		{
+			Scroll->ScrollWidgetIntoView(Group, /*AnimateScroll=*/false, EDescendantScrollDestination::TopOrLeft);
 		}
 	}
 
@@ -608,7 +709,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsComma
 		 "affixes, open the forge's screen, then show and capture each of its tabs two seconds apart, the add-an-affix "
 		 "list, the Forge's opening and affix views, the Jeweler's socket view, the Enchanter's damage-type list, and "
 		 "the merchant's screen, then the Dismantle tab's confirm for the ticked rarities, then the Enchanter's list of learned "
-		 "enchantments: whole, searched, and one chosen: Cataclysm.ForgeShots 8. Each "
+		 "enchantments: whole, searched, and one chosen, then a cuirass's CHANGE BASE group with enough gold and with too "
+		 "little, and the top of that tab: Cataclysm.ForgeShots 8. Each "
 		 "capture logs a FORGE SHOT or MERCHANT SHOT line."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
@@ -624,7 +726,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsComma
 			World->GetTimerManager().SetTimer(Opening, FTimerDelegate::CreateStatic(&CataclysmForgeShots::Open, WeakWorld),
 											  Start, false);
 			Ar.Logf(TEXT("Forge shots: the screen opens at %.1f s; %d capture(s) follow it in real seconds."), Start,
-					CataclysmForgeShots::DismantleCheckedShot);
+					CataclysmForgeShots::BasesTopShot);
 		}));
 
 #endif // !UE_BUILD_SHIPPING

@@ -1,20 +1,27 @@
 """The inventory screen design's arithmetic, checked against the real item bases.
 
 WHY THIS EXISTS. `docs/Inventory_Screen_Design.md` picks a grid of 240 cells and
-justifies it with a calculation: the average item footprint over every base in
-`game/Data/ItemBases.csv` is 4.24 cells, so the 48 items the Storage section of
-`docs/Cataclysm_GDD_v2.md` tuned need about 203 cells packed perfectly and about
-239 at a realistic packing efficiency. Issue #854.
+justifies it with a calculation: the average footprint of a drop, worked out
+from `game/Data/ItemBases.csv`, is 3.55 cells, so the 48 items the Storage
+section of `docs/Cataclysm_GDD_v2.md` tuned need about 170 cells packed
+perfectly and about 201 at a realistic packing efficiency. Issue #854.
+
+THE AVERAGE IS OF A DROP, NOT OF A BASE, since the 126 bases of 2026-12-30. Until
+then it counted each of the 55 bases once and came to 4.24, which is what the
+grid was sized on. A drop picks its slot, then for a weapon its weapon type,
+then the base, each an even pick (`UCataclysmDropRoll::RollBase`), so 70 weapon
+bases in 126 are still one drop in eleven; counted once each they would come to
+5.33 cells and say the bag had shrunk when nothing a player carries had changed.
 
 WHAT WOULD GO WRONG WITHOUT IT. Every number in that argument depends on data
-that changes. Adding six more two-handed weapon bases raises the average
+that changes. A weapon type given a larger footprint raises the average
 footprint and 240 cells quietly stops holding 48 items, with nothing anywhere
 saying so. Adding a new equipment slot leaves an item with no footprint at all.
 Changing 48 in the Storage section leaves the grid sized for a capacity the
 design no longer asks for. None of those produce an error; they produce a
 document whose reasoning has stopped being true.
 
-WHAT IS PINNED AND WHAT IS NOT. Nothing here asserts 240, or 4.24, or 48. Every
+WHAT IS PINNED AND WHAT IS NOT. Nothing here asserts 240, or 3.55, or 48. Every
 figure is read out of a document and checked against what the data comes to, so
 changing the design deliberately and consistently passes, and changing one number
 without the others fails.
@@ -51,8 +58,9 @@ FOOTPRINT_ROW = re.compile(
     r"^\|\s*([^|]+?)\s*\|\s*(\d+) by (\d+)\s*\|\s*(\d+)\s*\|$", re.MULTILINE)
 
 #: The capacity argument.
+BASE_COUNT = re.compile(r"the game has (\d+) item bases, (\d+) of them weapons")
 AVERAGE = re.compile(
-    r"average footprint over all (\d+) item bases is ([\d.]+) cells, so "
+    r"average footprint of a drop is ([\d.]+) cells, so "
     r"(\d+) items need (\d+) cells packed perfectly")
 PACKING = re.compile(
     r"at a realistic (\d+) per cent, \d+ items need about (\d+)")
@@ -128,10 +136,21 @@ def footprint_of(row: dict, footprints: dict) -> tuple[int, int]:
     return wide, high
 
 
-def total_cells(bases: list[dict], footprints: dict) -> int:
-    return sum(wide * high
-               for row in bases
-               for wide, high in [footprint_of(row, footprints)])
+def average_cells_of_a_drop(bases: list[dict], footprints: dict) -> float:
+    """The cells an item takes on average, picked the way a drop is: the slot,
+    then for a weapon its weapon type, then the base, each an even pick."""
+    by_slot: dict[str, dict[str, list[int]]] = {}
+    for row in bases:
+        wide, high = footprint_of(row, footprints)
+        by_type = by_slot.setdefault(row["Slot"].strip(), {})
+        by_type.setdefault(row["WeaponType"].strip(), []).append(wide * high)
+
+    def mean(values) -> float:
+        values = list(values)
+        return sum(values) / len(values)
+
+    return mean(mean(mean(cells) for cells in by_type.values())
+                for by_type in by_slot.values())
 
 
 # --------------------------------------------------------------------------
@@ -205,29 +224,43 @@ def test_the_footprint_table_invents_no_slot(bases, footprints) -> None:
 
 
 def test_the_stated_base_count_is_the_real_one(prose, bases) -> None:
-    stated = AVERAGE.search(prose)
-    assert stated, (
+    assert AVERAGE.search(prose), (
         f"{DESIGN.name} no longer states the average footprint in the form "
-        "'average footprint over all 55 item bases is 4.24 cells, so 48 items "
-        "need 203 cells packed perfectly'")
-    assert int(stated.group(1)) == len(bases), (
-        f"the design says {stated.group(1)} item bases; "
-        f"game/Data/ItemBases.csv has {len(bases)}")
+        "'average footprint of a drop is 3.55 cells, so 48 items need 170 "
+        "cells packed perfectly'")
+    stated = BASE_COUNT.search(prose)
+    assert stated, (
+        f"{DESIGN.name} no longer states the bases in the form 'the game has "
+        "126 item bases, 70 of them weapons'")
+    weapons = sum(1 for row in bases if row["Slot"].strip() == "Weapon")
+    assert (int(stated.group(1)), int(stated.group(2))) == (len(bases), weapons), (
+        f"the design says {stated.group(1)} item bases, {stated.group(2)} of "
+        f"them weapons; game/Data/ItemBases.csv has {len(bases)} and {weapons}")
+
+
+def test_every_base_of_a_slot_and_of_a_weapon_type_takes_the_same_cells(bases) -> None:
+    """What lets the design say more bases do not change what a bag holds."""
+    seen: dict[tuple[str, str], tuple[str, str]] = {}
+    for row in bases:
+        key = (row["Slot"].strip(), row["WeaponType"].strip())
+        cells = (row["CellsWide"], row["CellsHigh"])
+        assert seen.setdefault(key, cells) == cells, (
+            f"{row['BaseName']} is {cells[0]} by {cells[1]} and another base of "
+            f"{key} is {seen[key][0]} by {seen[key][1]}")
 
 
 def test_the_stated_average_footprint_is_what_the_bases_come_to(
         prose, bases, footprints) -> None:
     """THE LOAD-BEARING NUMBER. The grid size was solved backwards from it, so a
     change to the item bases that moves it invalidates the grid."""
-    said = float(AVERAGE.search(prose).group(2))
+    said = float(AVERAGE.search(prose).group(1))
 
-    total = total_cells(bases, footprints)
-    real = total / len(bases)
+    real = average_cells_of_a_drop(bases, footprints)
 
     assert abs(real - said) < 0.01, (
-        f"the design says the average footprint is {said} cells; the footprint "
-        f"table applied to game/Data/ItemBases.csv comes to {real:.2f} "
-        f"({total} cells over {len(bases)} bases)")
+        f"the design says the average footprint of a drop is {said} cells; the "
+        f"footprint table applied to game/Data/ItemBases.csv, picked slot first "
+        f"and weapon type second, comes to {real:.2f}")
 
 
 def test_the_capacity_arithmetic_holds(prose, bases, footprints) -> None:
@@ -239,12 +272,12 @@ def test_the_capacity_arithmetic_holds(prose, bases, footprints) -> None:
         f"{DESIGN.name} no longer states a packing efficiency in the form "
         "'at a realistic 85 per cent, 48 items need about 239'")
 
-    items = int(stated.group(3))
-    perfect_said = int(stated.group(4))
+    items = int(stated.group(2))
+    perfect_said = int(stated.group(3))
     efficiency = int(packing.group(1)) / 100.0
     with_slack_said = int(packing.group(2))
 
-    average = total_cells(bases, footprints) / len(bases)
+    average = average_cells_of_a_drop(bases, footprints)
     perfect = items * average
     with_slack = perfect / efficiency
 
@@ -267,7 +300,7 @@ def test_the_design_carries_the_item_count_the_storage_section_states(
     """The 48 the grid was sized for is not a number this design chose. It comes
     from the Storage section of the game design document, and if that changes
     this grid is sized for a capacity nothing asks for any more."""
-    in_design = int(AVERAGE.search(prose).group(3))
+    in_design = int(AVERAGE.search(prose).group(2))
 
     storage = STORAGE_SIZE.search(flatten(text(GDD)))
     assert storage, (

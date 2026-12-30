@@ -1119,8 +1119,13 @@ def test_that_base_choice_check_actually_fires():
 
 @pytest.mark.parametrize("slot", sorted(af.GEAR_SLOTS))
 def test_no_two_bases_in_a_slot_grant_the_same_thing(slot):
-    """Two identical bases are one base written twice."""
-    keys = [tuple(sorted((i.stat, i.kind, i.value) for i in b.implicits))
+    """Two identical bases are one base written twice.
+
+    WITHIN ONE WEAPON TYPE, for a weapon, since the 126 bases of 2026-12-30: a
+    Hatchet and a Sword both grant 40 damage and 5% attack speed, and they are
+    an axe and a sword."""
+    keys = [(getattr(b, "weapon_type", ""),)
+            + tuple(sorted((i.stat, i.kind, i.value) for i in b.implicits))
             for b in af.bases_for(slot)]
     assert len(keys) == len(set(keys))
 
@@ -1207,7 +1212,43 @@ def test_there_is_a_base_for_every_weapon_type_the_design_lists():
                           "Shield", "Crossbow"}
     assert two_handed == {"Greatsword", "Greataxe", "Spear", "Staff",
                           "2H Crossbow", "Warhammer"}
-    assert len(af.WEAPON_BASES) == 14
+    # FIVE BASES OF EACH TYPE since 2026-12-30; one of each, 14, until then.
+    assert len(af.WEAPON_BASES) == 70
+    assert af.weapon_types() == (
+        "Sword", "Dagger", "Axe", "Fist", "Wand", "Whip", "Shield", "Crossbow",
+        "Greatsword", "Greataxe", "Spear", "Staff", "2H Crossbow", "Warhammer")
+    for weapon_type in af.weapon_types():
+        of_type = [b for b in af.WEAPON_BASES if b.weapon_type == weapon_type]
+        assert len(of_type) == 5, weapon_type
+        assert af.first_base_of(weapon_type) is of_type[0]
+
+
+def test_a_weapon_types_bases_share_everything_but_their_built_in_stats():
+    """A weapon's rate, sub-type, hands, damage type cap and basic attack belong
+    to its TYPE. A base is its one or two built-in stats and nothing else: the
+    owner's page of 2026-12-30, decision 1. The game reads several of these
+    from whichever row of the type it finds first
+    (`tools/generate_datatables.py` refuses a row that differs)."""
+    for weapon_type in af.weapon_types():
+        first = af.first_base_of(weapon_type)
+        for base in af.WEAPON_BASES:
+            if base.weapon_type != weapon_type:
+                continue
+            for field in ("slot", "hands", "sub_type", "attack_speed",
+                          "max_damage_types_on_base", "basic_shape",
+                          "basic_shape_params"):
+                assert getattr(base, field) == getattr(first, field), (
+                    base.name, field)
+
+
+def test_the_first_base_of_a_weapon_type_is_the_one_it_had_before():
+    """Whatever asks for "a" Sword gets the Sword, not a Falchion."""
+    assert [af.first_base_of(t).name for t in af.weapon_types()] == [
+        "Sword", "Dagger", "Axe", "Fist", "Wand", "Whip", "Shield", "Crossbow",
+        "Greatsword", "Greataxe", "Spear", "Staff", "Two-Handed Crossbow",
+        "Warhammer"]
+    with pytest.raises(ValueError, match="no weapon base of type"):
+        af.first_base_of("Halberd")
 
 
 def test_that_weapon_type_check_actually_fires():

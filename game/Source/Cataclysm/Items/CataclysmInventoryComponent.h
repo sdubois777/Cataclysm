@@ -235,8 +235,12 @@ public:
 	 *
 	 * IT RAISES NO SAVE TRIGGER, and counts a change. The forge raises `ForgeCrafted`, which writes the character record
 	 * this slot is in; raising `InventoryChanged` here too would ask for the same write twice.
+	 *
+	 * @param bAnotherBaseOfItsKind the forge's Change Base (2026-12-30): the replacement may be of another base of the
+	 *        carried piece's kind (`UCataclysmItemModifiers::AreBasesOfOneKind`), which takes the same cells, so the
+	 *        piece keeps its place. A base of another kind is refused with it as without it.
 	 */
-	bool ReplaceItemAt(int32 Slot, const FCataclysmItem& Changed);
+	bool ReplaceItemAt(int32 Slot, const FCataclysmItem& Changed, bool bAnotherBaseOfItsKind = false);
 
 	/** Empties every slot. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Inventory")

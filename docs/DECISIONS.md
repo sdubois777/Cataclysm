@@ -2,6 +2,179 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
+`docs/Play_Loop_Checklist.md` (step 37), `docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Crafting), `game/Data/ForgeOperations.csv`,
+`game/Source/Cataclysm/Items/CataclysmForge.*`, `game/Source/Cataclysm/Items/CataclysmItem.*`,
+`game/Source/Cataclysm/Items/CataclysmInventoryComponent.*`, `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.*`,
+`game/Source/Cataclysm/Player/CataclysmForgeCraft.*`, `game/Source/Cataclysm/Player/CataclysmPlayLoopLog.*`,
+`game/Source/Cataclysm/Interface/CataclysmForgeLayout.*`, `game/Source/Cataclysm/Interface/CataclysmForgeWidget.*`,
+`game/Source/Cataclysm/Tests/CataclysmForgeBaseChangeTests.cpp`, `tools/tests/test_the_forge_changes_a_base.py`.
+
+**The owner, 2026-12-30, "Yes, all three"**, to the page of 126 bases, whose third question was whether the forge should turn a piece into
+another base of its type for days and gold, with its random stats kept. The entry below this one recorded it as approved and not built. This
+is the second step.
+
+**The rule.**
+
+- **An operation of its own, Change Base.** The piece becomes another base of its slot, and a weapon another base of its weapon type. The
+  base it has cannot be chosen.
+- **Changed:** the base, so the piece's name and its built-in stats, read at the piece's own upgrade level. A saved item holds its base's
+  name and reads the stats from the table, so the craft writes one field and no save changes.
+- **Kept:** the rarity, every affix with tier and roll, the enchantments and so a set piece's set, the sockets and gems, the damage types,
+  the upgrade level, the residue it had, and its place. A piece worn while it changes is worn on and the wearer's stats are refreshed once;
+  a carried piece stays in its cell.
+- **Cost:** no material, 10 residue, 2 base days, 500 base gold, the sheet's 250 a base day. The coordinating session's figures, by the
+  table's own pattern; the page said days and gold. Two forge days are one day of the run.
+- **As every other craft:** the residue's gold and days, the tier's gold, the Consumption Threshold's question for a worn piece, a Chaos
+  Stabilizer and Tainted Shards, the empire tree's forge nodes, and the days it takes, which can end a dungeon's time.
+- **Refused:** a base of another slot or weapon type, the base the piece has, too little gold, and whatever the forge refuses for every
+  craft.
+
+**The screen.** The owner, 2026-12-27, about the enchanter: "Right now you have to click through the entire list to find the one you want
+and that's terrible." So every base the piece can become stands on the Forge tab at once, under CHANGE BASE: the line for today's base, then
+each other base with its gold and days and, under it, its built-in stats at this piece's level beside today's. One press chooses a base and
+asks; the confirm button makes it.
+
+**What other games do.** Path of Exile changes the built-in part of a piece apart from the random part, and never the base: a [Blessed
+Orb](https://poedb.tw/us/Blessed_Orb) draws the values of the implicit modifiers again, and an [Eldritch
+Ember](https://poedb.tw/us/Lesser_Eldritch_Ember) puts a new implicit modifier on a body armour, boots, gloves or a helmet in place of the
+ones it had. Last Epoch has both: by Maxroll's [crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide) a Rune of
+Shaping rerolls implicits that have a range, and a Glyph of Envy "Changes the base of an item", used to get an Exalted item onto the wanted
+base. That page does not say whether the player picks the new base or what is kept, and it was not looked up further.
+
+**What the research settles and what is ours.** It settles that shipped games sell a change of a piece's built-in part without touching its
+random part, and that one of them changes the base itself. Ours, and judgements: the player picks the base from the whole list instead of
+drawing one; the price is days, gold and residue with no material; and the built-in stats never roll, so there is nothing to reroll and a
+base change is the only craft on them.
+
+**Judgements made while building it, each to change freely.**
+
+1. **CHANGE BASE is the last group of the Forge tab**, under the item level, the affixes and the residue. It is used less often than those,
+   and the mock draws them first.
+2. **The words beside today's stats**: "new" for a stat the piece gains, "as now" for an equal figure, "up 8" and "down 8" as the comparison
+   of two pieces says them, and "loses" for a stat given up. Words only, as that comparison is; nothing is coloured.
+3. **The empire tree's affix nodes act on it**, as on every item craft but the dismantle: Rough Draft, Apprentice Smith and Quality
+   Materials can change an affix after a base change. Turning them off would be an exception a player finds by testing. It is the one craft
+   they act on that takes no material, so it is the cheapest way to roll them; the residue it adds each time is what limits that.
+4. **The weapon made at creation can change its base.** It is known by its mark and its weapon type, and both stay.
+5. **Bases of one kind are alike in hands and cells** in today's table, and the rule asks it, so a piece never changes the hand or the cells
+   it takes.
+6. **No text of this craft puts "a" or "an" before a base's name.** 30 of the 126 names read wrong after "a": Gauntlets, Greaves, Amulet.
+   So "Base now: Gauntlets", "from Gauntlets to Grips", "Its base is Grips now".
+7. **A refusal every base shares is said once, under the heading.** Every base costs the same, so with too little gold each row repeated the
+   same sentence. The rows keep their price and stay greyed.
+
+**Not built, and not asked for:** a base change that draws its base at random, and a preview of the piece's look before the change. A
+weapon's look follows its base's row as everywhere, so a changed weapon looks like its new base.
+
+---
+
+## 2026-12-30 — 126 item bases instead of 55: five or six for each type of item, a base is its built-in stats, and a drop picks the weapon type before the base
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Item Bases and Implicits, Drop Rates, Item Rarities), `docs/Inventory_Screen_Design.md`,
+`docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Item Bases), `tools/generate_datatables.py`, `game/Data/ItemBases.csv`,
+`game/Data/WeaponMeshes.csv`, `game/Source/Cataclysm/Items/CataclysmItem.*`, `game/Source/Cataclysm/Items/CataclysmDropRoll.*`,
+`game/Source/Cataclysm/Items/CataclysmWhipRope.*`, `game/Source/Cataclysm/Character/CataclysmCharacterCreation.*`,
+`game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`, `game/Source/Cataclysm/Tests/CataclysmItemBasesTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmHoardTests.cpp`, `sim/cataclysm_sim/affixes.py`, `sim/cataclysm_sim/loot.py`,
+`sim/measure_drop_supply.py`, `tools/tests/test_the_126_item_bases.py`.
+
+**The owner, 2026-12-25:** "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter
+when gearing." A page listed all 126 bases with their numbers, five decisions and three questions. **The owner, 2026-12-30 08:48, to the
+three questions: "Yes, all three".** The numbers are the page's, to the digit; `tools/tests/test_the_126_item_bases.py` holds the page and
+compares the table, the game's own test and the design document's table with it.
+
+**What is decided (the page's five decisions, approved whole).**
+
+1. **A base changes its one or two built-in stats, the same on every copy.** They never roll and the forge cannot reroll them. On a
+   weapon, speed, reach and skills stay those of its weapon type.
+2. **A base favours no random stat.** Every helmet can roll everything a helmet can roll. Several bases give a stat their slot can never
+   roll: cooldown reduction on a helmet, block chance on a belt.
+3. **Every base drops from tier 1 on.** None is a better version of another, so none is outgrown.
+4. **A drop picks the item slot, for a weapon then the weapon type, and only then the base, each an even pick**, so the 14 weapon types
+   stay equally common. One certain weapon base is 1 gear drop in 770 (11 x 14 x 5), where a dagger was 1 in 154.
+5. **The 55 bases stay, with their names.** The Mantle, the Epaulets and the Cord are stronger and none is weaker.
+
+**The three questions, each answered yes.** (1) A base is ONLY its built-in stats; "comes with different affixes" is not read as a base
+deciding which random stats can roll. (2) The new axes, greatswords and warhammers hit 11 to 13% less hard than the Axe, the Greatsword and
+the Warhammer and carry a second built-in stat; those three are untouched. This is a stated exception to the owner's word of 2026-12-13
+that weapon numbers are fine as they are, which is why it was asked. (3) The forge may turn a piece into another base of its type, for
+days and gold, with the random stats kept: **approved, a second step, not built here.**
+
+| | Was | Is |
+|---|---|---|
+| Bases | 55 | 126 |
+| Armor and jewelry bases a slot | 4 or 5 | 5 or 6 (56 in all) |
+| Bases a weapon type | 1 | 5 (70 in all) |
+| Bases with a second built-in stat | 21 | 82 |
+| Mantle, evasion at +0 and +10 | 1 and 3 | 2 and 5 |
+| Epaulets, health a second at +0 and +10 | 1 and 3 | 3 and 8 |
+| Cord, health a second at +0 and +10 | 1 and 3 | 4 and 10 |
+
+**What other games do, from the page.** Path of Exile 2 has very many bases, [29 rings](https://poe2db.tw/us/Rings) and
+[39 quarterstaves](https://poe2db.tw/us/Quarterstaves), most behind a character level; a helmet's kind also
+[decides what it can roll](https://rankedboost.com/path-of-exile-2/crafting/helmet/); a player complains that
+[bases do not feel meaningful there](https://www.pathofexile.com/forum/view-thread/3754260), and others want
+[speed built into all boots](https://www.pathofexile.com/forum/view-thread/3637570). Last Epoch has
+[15 boots, from level 1 to 85](https://arreatsummit.gg/last-epoch/database/items/boots), each with its own stats, and added belts because
+[there was too little to choose from](https://maxroll.gg/last-epoch/news/new-items-and-affixes-revealed). Torchlight Infinite has
+[12 strength helmets](https://tlidb.com/en/STR_Helmet) that all give only armor, each the last one with a bigger number. Diablo IV gives
+[each weapon type one built-in stat](https://icy-veins.com/d4/news/weapon-changes-in-diablo-4-season-5) (the page's author read only a
+search summary of that one), and a player there asks for
+[more bases in each slot](https://us.forums.blizzard.com/en/d4/t/stop-being-general/103943). **Taken from it:** fixed stats as in Last
+Epoch, no ladder of levels, and few bases that differ. The research settles the shape; the numbers are the page author's judgement,
+calculated with the project's combat numbers for one enemy and not played.
+
+**How it is built. Each of these is a judgement of the author of the change, where the order did not say.**
+
+- **Row names.** The 55 keep theirs, because a saved item holds the row name. A new armor or jewelry base is `<Slot>_<Name>`, as before.
+  A later weapon base is `<its type's first base>_<Name>` with an apostrophe dropped: `Weapon_Sword_Falchion`,
+  `Weapon_Crossbow_Trappers_Crossbow`, `Weapon_Two_Handed_Crossbow_Rampart_Crossbow`. So the base a weapon type had is the smallest row
+  name of its type, and that is how the game finds it without reading a table's row order.
+- **"A" weapon of a type is the base the type had.** `UCataclysmItemModifiers::FirstBaseOfWeaponType` answers it, and a new
+  character's weapon (`UCataclysmCharacterCreation::ItemBaseFor`), `WeaponDamageForType` and `WeaponAttackSpeedForType` ask it. A skill's
+  damage reads the weapon that is worn, as it did.
+- **Two bases of one weapon type may differ only in their built-in stats.** `tools/generate_datatables.py` refuses a later base whose
+  hands, sub-type, damage type limit, attack rate, basic attack or cells differ from the first of its type, because the game reads those
+  off whichever row of the type it meets. It also refuses two bases that would share a row name, which it used to rename without a word.
+- **A drop makes two draws for a weapon and one for anything else**, from sorted lists, so one seed still gives one item. A seeded weapon
+  drop is therefore another weapon than the same seed gave before; the one saved seed, the merchant's, is never rolled again; its stock is
+  saved as pieces.
+- **Where an item is made without a wish**, all through `UCataclysmDropRoll::RollItem`: kills, chests and dungeon rewards (the drop
+  spawner), the merchant's stock (four different weapon types, then a base of each), the boss's hoard (a planned upgrade for a weapon is of
+  the worn type, then a base of it), the frame benchmark and the respec pictures. There is no gambling in the game.
+- **A new weapon base is held with the model of its type's base**, the owner's order: "A new weapon base is held with the model of its
+  type's present base and is thrown when its type is thrown; own models come with the gear models later. No base may end up without a
+  model in the hand." `game/Data/WeaponMeshes.csv` gets a row for every weapon base, copied from the first of its type unless the Weapon
+  Meshes sheet names the base itself; the sheet is unchanged. The four new fist bases draw nothing, as the Fist does. The whip's rope is
+  drawn for a whip of any base (`UCataclysmWhipRopeComponent::IsAWhip`), where it compared the worn base with one name. Thrown, buried and
+  planted weapons took their model from the skill's weapon type already.
+- **Nothing in a save changes.** A saved item holds its base's row name and its upgrade level; the built-in values are read from the table
+  when the item is asked what it gives (`UCataclysmItemModifiers::AccumulateInto`). So a saved Mantle is stronger from the first load and
+  a saved Sword is what it was, with no step that upgrades a save. `SchemaVersionNow` stays 23.
+- **The Codex's spell damage raises the whole spell hit**, as the Wand's and the Staff's do: a built-in "increased spell damage" is one
+  stat wherever it sits.
+- **The inventory grid stays 12 by 20.** Its sizing counted each of the 55 bases once (4.24 cells an item). Counted that way 126 bases
+  come to 5.33, only because weapons are now 70 of them, and they are still one drop in eleven. `docs/Inventory_Screen_Design.md` now
+  counts as an item drops: 3.55 cells, for 55 bases and for 126 alike, so 48 items need about 201 of the 240 cells at 85 per cent.
+- **The gear model count in the design document is 126**, one for each base, where it was 55.
+
+**A test's name changed.** The entry of 2026-12-04 on the boss's hoard cites `Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsAsBefore`.
+It is `Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsTheTypeFirst` now, because a roll without a filter is no longer as
+before: it draws the weapon type first.
+
+**Not part of this:** the forge step; a model or a picture of any single base; any change to a random stat; a loot filter by base (it
+filters by slot today); any change to the other 52 bases of before.
+
+**NOT PROVED.** No Unreal build or test ran for this change: the six tests of `Cataclysm.ItemBases.` (each of the 126 bases worn alone at
++0 and at +10, a saved Mantle and a saved Sword, the drop's order over 28,000 weapons, the models in the hand) were compile-checked and
+not run. That the long names fit their fields is argued from their length, 19 letters at most, which is today's longest, and was not seen
+on a screen. Nobody has played the bases.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
