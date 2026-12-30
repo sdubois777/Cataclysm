@@ -7,12 +7,11 @@ as constants, and each is stated elsewhere first:
 
   - the design document's operations rows, "Socket Gem | Jeweler's Setting Agent | 5 | 1" and "Unsocket Gem |
     Dismantling Dust | 3 | 1" (material, residue added, base days);
-  - `game/Data/CraftingMaterials.csv`'s operation rows, generated from the workbook's Crafting sheet;
-  - `sim/cataclysm_sim/residue.py`'s `SOCKET_GEM_RESIDUE`, which the Consumption Thresholds are derived from.
+  - `game/Data/ForgeOperations.csv`'s rows, generated from the workbook's Crafting sheet.
 
 WHAT IS CHECKED:
 
-  1. the residue and days of both crafts are the design table's, the Crafting sheet's and the simulation's;
+  1. the residue and days of both crafts are the design table's and the Crafting sheet's;
   2. the materials they consume are the rows those operations name;
   3. there is no free removal: Unsocket Gem is refused without Dust;
   4. each craft is refused during a walk, passes its days through the run, says its PLAY LOOP line and saves;
@@ -28,7 +27,6 @@ from __future__ import annotations
 import csv
 import pathlib
 import re
-import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
@@ -42,10 +40,6 @@ MATERIALS = REPO_ROOT / "game" / "Data" / "CraftingMaterials.csv"
 # THE OPERATIONS TABLE HAS ITS OWN FILE since #2830; until then its rows were in CraftingMaterials.csv under the
 # materials' column names (materials under TierAndSource, CR under PrimaryUse, days under Functions).
 OPERATIONS = REPO_ROOT / "game" / "Data" / "ForgeOperations.csv"
-
-sys.path.insert(0, str(REPO_ROOT / "sim"))
-
-from cataclysm_sim import residue  # noqa: E402
 
 
 def code(path: pathlib.Path) -> str:
@@ -103,7 +97,7 @@ def design_row(action: str) -> list[str]:
     raise AssertionError(f"the design document's operations table has no row {action!r}")
 
 
-def test_the_residue_and_days_are_the_designs_the_sheets_and_the_simulations() -> None:
+def test_the_residue_and_days_are_the_designs_and_the_sheets() -> None:
     rows = operations()
     for action, residue_name, days_name, sheet_row in (
             ("Socket Gem", "SocketGemResidue", "SocketGemBaseDays", "Operation_Socket_Gem"),
@@ -114,8 +108,6 @@ def test_the_residue_and_days_are_the_designs_the_sheets_and_the_simulations() -
         sheet = rows[sheet_row]
         assert sheet["CRImpact"] == f"{int(constant(residue_name))} CR", f"{sheet_row} states {sheet['CRImpact']!r}"
         assert sheet["BaseDays"] == str(int(constant(days_name))), f"{sheet_row} states {sheet['BaseDays']!r} days"
-    assert constant("SocketGemResidue") == residue.SOCKET_GEM_RESIDUE, (
-        "the simulation's SOCKET_GEM_RESIDUE, which the Consumption Thresholds are derived from, differs")
 
 
 def test_the_materials_are_the_rows_the_operations_name() -> None:

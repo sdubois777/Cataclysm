@@ -515,12 +515,12 @@ CATACLYSM_MODIFIER_TEST(FCataclysmModifierStatEffectsTest,
 			  UCataclysmEnemyModifiers::LifeLeechPercent({Bloodthirsty}), 10.0f);
 
 	// THORNS OF GLASS: "Strikes back at whatever hits it, at most once per its
-	// own attack interval, for its own attack damage." Issue #2749 (B2), the
+	// own attack interval, for a fifth of its own attack damage." Issue #2749 (B2), the
 	// owner's rulings of 2026-11-18 and 2026-11-19.
 	//
 	// IT REFLECTED HALF OF EACH HIT UNTIL THEN, AND THE WHOLE HIT ON A CREATURE OF
 	// ONE HEALTH UNTIL 2026-09-05. A yes or no now: the strike back's size is the
-	// creature's own attack damage, which `Cataclysm.ThornsOfGlass.` checks. This
+	// a fifth of the creature's own attack damage, which `Cataclysm.ThornsOfGlass.` checks. This
 	// still checks that it leaves health alone.
 	TestTrue(TEXT("Thorns of Glass strikes back"), UCataclysmEnemyModifiers::StrikesBack({Thorns}));
 	TestEqual(TEXT("and does not touch the creature's health"),

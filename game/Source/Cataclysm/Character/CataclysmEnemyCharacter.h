@@ -429,7 +429,8 @@ public:
 	// worse than a creature carrying one modifier too many.
 
 	/**
-	 * Whether this creature strikes back at whatever hits it, for its own attack damage: it carries Thorns of Glass.
+	 * Whether this creature strikes back at whatever hits it, for a fifth of its own attack damage: it carries Thorns of
+	 * Glass.
 	 * Issue #2749 (B2). `UCataclysmVitalAttributeSet` asks it of the body a hit lands on, where it decides retaliation,
 	 * and `UCataclysmRetaliation::StrikeBack` deals the blow, when `TakeAStrikeBackIfDue` agrees.
 	 */
@@ -1901,6 +1902,13 @@ public:
 	 * boss; the coordinating session's ruling J8 of 2026-12-12).
 	 */
 	virtual bool TakesHordeAsMoreOfItsOwn() const { return false; }
+
+	/**
+	 * What share of its arena's health multiple this boss is given at a difficulty tier: all of it, unless its own fight
+	 * already lasts longer than the others'. Read by `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions`. The
+	 * Warlord's is less from tier 3 (2026-12-30).
+	 */
+	virtual float ShareOfTheArenasHealth(int32 DifficultyTier) const { return 1.0f; }
 
 	/**
 	 * Whether, with its target out of its reach and nothing else chosen, it swings its basic attack at the nearest other

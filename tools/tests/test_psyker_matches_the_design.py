@@ -670,8 +670,7 @@ def arena_table(code, name):
 
 def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
     """The GDD, "The arenas": every arena's boss holds 1.75 times the health its rung gives at tier 1 (the owner's
-    ruling of 2026-12-18), 1.89 times at tier 2 (the coordinating session's of 2026-12-19), and six figures at tiers 3
-    to 8, scaled from tier 2 on 2026-12-21 (five at each until then)."""
+    ruling of 2026-12-18), and a figure of its own at each of tiers 2 to 8, from the owner's play since 2026-12-30."""
     health = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossHealthMultiplierByTier")
     stated = re.search(r"Every arena's boss holds (\d+(?:\.\d+)?) times the health its rung gives at tier 1, "
                        r"(\d+(?:\.\d+)?) times at tier 2, and ([\d.,\s]+?) and (\d+(?:\.\d+)?) times at tiers 3 to 8",
@@ -683,9 +682,7 @@ def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
 
 def test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage():
     """The GDD, "The arenas": every arena boss's attack damage is multiplied by 0.053 at tier 1 (the owner's ruling of
-    2026-12-18), by 0.00807 at tier 2 (the coordinating session's end-of-tier rule of 2026-12-19, held at the same plain hit when tier
-    2's ordinary damage rose 11.7 times on 2026-12-20), and at tiers 3 to 8 by six figures scaled from tier 2 on
-    2026-12-21 (by nothing until then)."""
+    2026-12-18), and by a figure of its own at each of tiers 2 to 8, from the owner's play since 2026-12-30."""
     damage = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossDamageMultiplierByTier")
     stated = re.search(r"attack damage is multiplied by (\d+(?:\.\d+)?) at tier 1, (\d+(?:\.\d+)?) at tier 2, and "
                        r"([\d.,\s]+?) and (\d+(?:\.\d+)?) at tiers 3 to 8", " ".join(read(DESIGN).split()))

@@ -2,6 +2,96 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — Tiers 3 to 8 are harder, the last bosses last and hit, Thorns of Glass strikes back for a fifth, and a full set of a tier's best gear fits under the corruption limit
+
+**SAID FIRST.** Nothing here was tried in play. The figures come from 15 logs of the owner's play of 2026-12-21 to 12-29 and from the enemy model; tiers 5 to 8
+have not been played by anybody. **A thin character has it hard:** in the model a character that comes to tier 3 from the middle of tier 2, at level 26 with no
+defences but its class's, dies on 33 of 77 first floors of tier 3; before this change it was 1 of 77. A character that finished tier 2 dies on none.
+
+**The project owner:**
+
+- 2026-12-27: "Definitely need to fix the difficulty in tiers 3+. It feels like i'm just breezing through 3 and 4. Same with the bosses"
+- 2026-12-26: "Thorns of glass or whatever it's call is still way too strong."
+- 2026-12-28: "We need to up the limits on corruption. At least in t1 and t2. Right now I can't even equip a full set of gear without already being at the limit."
+
+The numbers below are the coordinating session's rulings of 2026-12-30, made on the measurement. The project owner has not ruled on them.
+
+### What the logs say
+
+An hour is an hour with a creature in combat. The pool is the character's maximum health. A wore whip and axe, B a void staff, C a warhammer; D is the commander of
+2026-12-21, of whom the owner said "the t2 difficulty felt good".
+
+| | D, tier 2 | A, tier 2, level 15-30 | A, tier 2, level 31-34 | A, tier 3 | A, tier 4 | B, tier 2 | C, tier 3 |
+|---|---|---|---|---|---|---|---|
+| Hours in combat | 0.24 | 2.84 | 1.95 | 3.07 | 1.72 | 1.53 | 0.32 |
+| Enemy damage a minute, % of the pool | 77 | 48 | 9 | 26 | 14 | 85 | 16 |
+| ... of it direct / floor boss / Thorns of Glass | 51 / 0 / 26 | 22 / 0 / 26 | 2 / 2 / 5 | 14 / 3 / 8 | 3 / 2 / 9 | 38 / 1 / 46 | 8 / 4 / 4 |
+| Biggest blow that was not a boss's, % of the pool | 70 | 101 | 6 | 35 | 30 | 104 | 12 |
+| Deaths (an hour) | 1 (4.2) | 7 (2.5) | 0 | 2 (0.7), both by its own drawback | 3 (1.7), two by enemies | 8 (5.2) | 2 (6.2) |
+
+- **The character's defences grew about four times faster than the enemies.** Of a blow, 57% landed on A early in tier 2, 20.5% in tier 3 and 15.7% in tier 4.
+  The curve of 2026-12-21 carried the character's health to the later tiers and not its armour and resistances.
+- **Enemies died before they acted.** The first blow killed 57% of the Commons and 39% of the Elites in tier 2, 85% and 71% in tier 3, 84% and 65% in tier 4.
+- **The last bosses fell in** 44 to 61 seconds in tier 2, 23 to 50 in tier 3 and 14 to 26 in tier 4 (the Warlord 90), and from tier 2 on their own blows took at
+  most 3% of A's pool. Tier 1's lasted 64 to 496 seconds and took 19 to 54%.
+- **Thorns of Glass** was carried by about 3 enemies in 100 and dealt about 54% of all enemy damage to A in tier 2, 31% in tier 3 and more than half in tier 4. One
+  strike took up to 95% of A's pool and 124% of B's.
+- **The corrupted double** came 13 times in tiers 1 and 2 and never in tiers 3 and 4. B's first full set of gear was worth 1,950 Worn Residue: exactly tier 1's limit.
+
+### The rules
+
+**1. Ordinary enemies.** Tier 3 has twice the health and twice the damage it had. Tiers 4 to 8 have 2.5 times the health and 2.8 times the damage. Tier 2 stays as it is,
+also where the weaker Thorns of Glass makes it easier. **A floor's own boss gets the health and keeps its blows**, through a new cut of 0.50 in tier 3 and 0.36 from tier 4,
+because one of its critical blows already took 35% of A's pool. The cut is not made in a Cataclysm boss dungeon.
+
+**2. The last bosses**, as multiples of what their rung gives:
+
+| Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Health, before | 1.75 | 1.89 | 2.32 | 2.65 | 2.83 | 2.99 | 3.16 | 3.24 |
+| Health, now | 1.75 | 4.44 | 3.94 | 5.5 | 5.9 | 6.2 | 6.55 | 6.7 |
+| Damage, before | 0.053 | 0.00807 | 0.00956 | 0.0105 | 0.0109 | 0.0112 | 0.0114 | 0.0114 |
+| Damage, now | 0.053 | 0.0366 | 0.0234 | 0.0191 | 0.0198 | 0.0204 | 0.0207 | 0.0207 |
+
+War's Warlord takes six tenths of the health from tier 3 on, because his shield and his guard already made his fight the longest. Fights expected at the damage the owner's
+characters dealt: 103 to 143 seconds in tier 2, 78 to 170 in tier 3, 73 to 135 in tier 4, and the Warlord in tier 4 about 280, where the whole multiple would give 467. A
+plain hit is 111 in tier 2, 181 in tier 3 and 282 in tier 4 at the Boss rung (24.5, 36.9 and 55.5 before), and rises as an ordinary enemy's from there.
+
+**3. Thorns of Glass strikes back for 20% of its own attack damage**, not all of it, and its sentence says "for a fifth of its own attack damage". On A in tier 2 that is about 5%
+of the pool a minute where it was 26%, and on B 9% where it was 46%.
+
+**4. The Consumption Threshold is 1.1 times a full set of the best rarity the tier drops, as it drops.** Eighteen pieces of rarity number tier + 3, rounded up to a hundred: a
+fully geared tier 1 character wears all Masterful and a tier 2 character all Legendary, by the owner's ruling of 2026-12-12, and that set has to fit. Upgrading and crafting on it
+is what brings the corrupted double.
+
+| Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Before | 1,950 | 2,400 | 2,900 | 3,400 | 3,950 | 4,500 | 5,050 | 5,600 |
+| A full set of the best rarity | 3,600 | 4,500 | 5,400 | 6,300 | 7,200 | 7,200 | 7,200 | 7,200 |
+| Now | 4,000 | 5,000 | 6,000 | 7,000 | 8,000 | 8,350 | 8,700 | 9,000 |
+
+Tiers 6 to 8 are a judgement: the best rarity stops rising at tier 5, the upgrade levels do not. The rule it replaces was 85% of the least residue with which a character could
+reach the gear expected of the tier, by crafting the worst drops all the way up.
+
+**It follows from rule 1** that a Corrupted Stalker and the corrupted double have more health from tier 3 on (0.47 to 0.62 times a player's build, where it was 0.36 to 0.49): the rule of its
+fit is that it takes as long to kill as a Boss on the same floor. Its damage hardly moves (1.26 to 1.27 at tier 8). At tier 8 the design's reference character still survives every plain
+hit; a level 100 character with no gear at all does not survive the last boss's.
+
+### What this cannot show
+
+- Blows that were dodged or evaded are not in the logs, and neither is Worn Residue; it was worked out from what was put on and crafted.
+- How many more blows enemies land when they live longer is a guess. The model's forecast for A, with that guess: 49% of the pool a minute in tier 3 (35 to 70) and 26% in tier 4 (16 to 40).
+- Few deaths and few boss blows: one boss's share rests on 1 to 14 blows. C died twice in 19 minutes of tier 3 before this change.
+- If the owner's next character suffers in tier 3, that tier is the first to lower.
+
+**Research.** None was done: only constants of rules that stand moved, and no formula did.
+
+**Tests.** `tools/tests/test_tiers_scaled_from_tier_2.py::test_an_ordinary_enemy_is_tier_twos_scaled_and_then_refitted` fails when tier 3's or tier 4's figures go back.
+`tools/tests/test_the_boss_damage_cut.py`, `sim/tests/test_residue.py`, `tools/tests/test_the_consumption_threshold_is_the_designs.py` and
+`tools/tests/test_thorns_of_glass_strikes_back.py` hold the rest, and in the engine `Cataclysm.EnemyStrength.`, `Cataclysm.ArenaContributions.` and `Cataclysm.ThornsOfGlass.`.
+
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".

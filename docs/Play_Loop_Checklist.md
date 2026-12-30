@@ -835,7 +835,7 @@ Two more crafting nodes of the empire tree's Artisan branch (issue #2741, crafti
 
 - **Ancient Techniques** at 10 points: a craft on a piece that already has four affixes takes 10 days fewer, and still
   at least one; the question's words name the days, as Master Craftsman's do. A piece with three affixes takes no fewer.
-- **Residue Protocols** at 10 points: the character sheet's line reads "Worn Residue 750 of 1950 (tier 1), 50% ignored
+- **Residue Protocols** at 10 points: the character sheet's line reads "Worn Residue 750 of 4000 (tier 1), 50% ignored
   by Residue Protocols" for 1,500 worn. Putting on a piece is asked about the Consumption Threshold only when the counted
   total crosses it, and so is a forge craft on a worn piece. Each piece still shows its own residue, and a craft's gold
   and days are unchanged.

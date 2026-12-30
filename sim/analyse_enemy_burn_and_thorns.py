@@ -5,7 +5,9 @@ with 228 maximum health. Most of it was Hellfire Aura's burn, the status table's
 or floor scaled; and on floor 1 one Elite Brute carrying Thorns of Glass struck back seven times in four seconds, once
 for every hit. The coordinating session ruled that an enemy-applied damage over time is sized from what applies it
 (the share is section 1's measurement), and the owner ruled that Thorns of Glass strikes back at most once per its
-own attack interval (section 3 prices both rules). This file writes no constant.
+own attack interval (section 3 prices both rules). This file writes no constant. SINCE 2026-12-30 A STRIKE BACK IS A
+FIFTH OF THE ATTACK DAMAGE; section 3 is that measurement of 2026-11-19 and prices it whole, so divide its figures by
+five for today's game.
 
 THE FIGHT IS THE PACK TEST'S OWN, run from `tools/tests/test_the_starting_character_survives_a_pack.py` so the
 measurement and the guard cannot part company: 10 Common Imps as the game builds them on a floor, the starting Ravager

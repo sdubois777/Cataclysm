@@ -261,9 +261,9 @@ CATACLYSM_ANCIENT_PROTOCOLS_TEST(FCataclysmForgeAncientProtocolsCountedTest,
 // P4. In a world: the equip crossing counts Worn Residue with Residue Protocols, and so does the sheet's line.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * A cuirass worn at 1,500 and a helm carried at 600, on tier 1 (1,950): with no node, putting the helm on takes Worn
- * Residue from 1,500 to 2,100 and crosses. With Residue Protocols at 10 it counts 750 to 1,050 and does not cross; the
- * sheet's line reads "Worn Residue 750 of 1950 (tier 1), 50% ignored by Residue Protocols"; the items keep their residue.
+ * A cuirass worn at 3,500 and a helm carried at 600, on tier 1 (4,000): with no node, putting the helm on takes Worn
+ * Residue from 3,500 to 4,100 and crosses. With Residue Protocols at 10 it counts 1,750 to 2,050 and does not cross; the
+ * sheet's line reads "Worn Residue 1750 of 4000 (tier 1), 50% ignored by Residue Protocols"; the items keep their residue.
  * Prints "CROSSING".
  */
 CATACLYSM_ANCIENT_PROTOCOLS_TEST(FCataclysmForgeAncientProtocolsCrossingTest,
@@ -286,7 +286,7 @@ CATACLYSM_ANCIENT_PROTOCOLS_TEST(FCataclysmForgeAncientProtocolsCrossingTest,
 		return false;
 	}
 	UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
-	Equipment->RestoreWornGear({TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Chest, Cuirass(1500.0f))});
+	Equipment->RestoreWornGear({TPair<ECataclysmGearSlot, FCataclysmItem>(ECataclysmGearSlot::Chest, Cuirass(3500.0f))});
 	const int32 Cell = Scene.Bag()->AddItem(Helm(0, 600.0f));
 	const FCataclysmThresholdCrossing Bare =
 		UCataclysmWearing::CrossingFor(Scene.Bag(), Equipment, Cell, 1, ECataclysmGearSlot::Head);
@@ -302,30 +302,30 @@ CATACLYSM_ANCIENT_PROTOCOLS_TEST(FCataclysmForgeAncientProtocolsCrossingTest,
 							Ignored.Now, Ignored.After, Ignored.Crosses() ? TEXT("crosses") : TEXT("does not cross"), *Line,
 							Equipment->WornResidue()));
 
-	TestEqual(TEXT("CONTROL: no node, 1,500 to 2,100"), Bare.After, 2100.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: no node, 3,500 to 4,100"), Bare.After, 4100.0f, 0.01f);
 	TestTrue(TEXT("CONTROL: and it crosses"), Bare.Crosses());
-	TestEqual(TEXT("**Residue Protocols at 10: 750 counted**"), Ignored.Now, 750.0f, 0.01f);
-	TestEqual(TEXT("**to 1,050**"), Ignored.After, 1050.0f, 0.01f);
+	TestEqual(TEXT("**Residue Protocols at 10: 1,750 counted**"), Ignored.Now, 1750.0f, 0.01f);
+	TestEqual(TEXT("**to 2,050**"), Ignored.After, 2050.0f, 0.01f);
 	TestFalse(TEXT("**and it does not cross**"), Ignored.Crosses());
 	TestEqual(TEXT("**the sheet's line says what the threshold counts**"), Line,
-			  FString(TEXT("Worn Residue 750 of 1950 (tier 1), 50% ignored by Residue Protocols")));
-	TestEqual(TEXT("the items keep their residue"), Equipment->WornResidue(), 1500.0f, 0.01f);
+			  FString(TEXT("Worn Residue 1750 of 4000 (tier 1), 50% ignored by Residue Protocols")));
+	TestEqual(TEXT("the items keep their residue"), Equipment->WornResidue(), 3500.0f, 0.01f);
 	return true;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
 // P5. The sheet's line with nothing ignored is as before.
 // --------------------------------------------------------------------------------------------------------------------
-/** "Worn Residue 2150 of 2400 (tier 2)" with no share; with a quarter, the share is named. Prints "SHEET LINE". */
+/** "Worn Residue 2150 of 5000 (tier 2)" with no share; with a quarter, the share is named. Prints "SHEET LINE". */
 CATACLYSM_ANCIENT_PROTOCOLS_TEST(FCataclysmForgeAncientProtocolsSheetTest,
 	"Cataclysm.ForgeAncientProtocols.TheSheetLineNamesTheShareIgnoredOnlyWhenThereIsOne")
 {
 	const FString None = UCataclysmCharacterSheetLayout::WornResidueLine(2150.4f, 2);
 	const FString Quarter = UCataclysmCharacterSheetLayout::WornResidueLine(1612.8f, 2, 0.25f);
 	AddInfo(FString::Printf(TEXT("SHEET LINE: \"%s\"; \"%s\""), *None, *Quarter));
-	TestEqual(TEXT("CONTROL: nothing ignored, the line as before"), None, FString(TEXT("Worn Residue 2150 of 2400 (tier 2)")));
+	TestEqual(TEXT("CONTROL: nothing ignored, the line as before"), None, FString(TEXT("Worn Residue 2150 of 5000 (tier 2)")));
 	TestEqual(TEXT("**a quarter ignored is named**"), Quarter,
-			  FString(TEXT("Worn Residue 1613 of 2400 (tier 2), 25% ignored by Residue Protocols")));
+			  FString(TEXT("Worn Residue 1613 of 5000 (tier 2), 25% ignored by Residue Protocols")));
 	return true;
 }
 

@@ -3336,7 +3336,7 @@ void ACataclysmEnemyCharacter::ApplyModifierAttributes()
 	}
 
 	// THORNS OF GLASS WRITES NO STAT. Since issue #2749 (B2) it strikes back at
-	// whatever hits it for its own attack damage, which the attribute set asks
+	// whatever hits it for a fifth of its own attack damage, which the attribute set asks
 	// of the creature through `StrikesBackWhenHit`; until then it wrote 50
 	// retaliation here, and half of every hit taken went back.
 

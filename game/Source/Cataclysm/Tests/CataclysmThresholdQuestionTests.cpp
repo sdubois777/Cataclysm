@@ -21,7 +21,7 @@
  * #2688; the rest is here.
  *
  * EVERY TEST NAMES ITS TIER, so no test depends on the tier a world without a game mode answers. Tier 1's threshold is
- * 1950 and tier 8's is 5600, the design's table.
+ * 4000 and tier 8's is 9000, the design's table.
  */
 namespace CataclysmThresholdQuestionTest
 {
@@ -97,19 +97,19 @@ bool FCataclysmThresholdQuestionAsksBeforeACrossing::RunTest(const FString& Para
 {
 	using namespace CataclysmThresholdQuestionTest;
 
-	// A helm of 1000 worn and boots of 1000 carried: 2000 once both are on, past tier 1's 1950.
+	// A helm of 2100 worn and boots of 2100 carried: 4200 once both are on, past tier 1's 4000.
 	FCarriedAndWorn Character;
-	Character.Wear(Of(HelmBase, 1000.0f));
-	const FCataclysmItem Boots = Of(BootsBase, 1000.0f);
+	Character.Wear(Of(HelmBase, 2100.0f));
+	const FCataclysmItem Boots = Of(BootsBase, 2100.0f);
 	const int32 Slot = Character.Inventory->AddItem(Boots);
 	const int32 Before = Character.Everything();
 
 	// CONTROL: what the question will say, read without wearing anything.
 	const FCataclysmThresholdCrossing Crossing =
 		UCataclysmWearing::CrossingFor(Character.Inventory, Character.Equipment, Slot, /*DifficultyTier=*/1);
-	TestEqual(TEXT("CONTROL: the Worn Residue now is the helm's"), Crossing.Now, 1000.0f);
-	TestEqual(TEXT("CONTROL: and with the boots on it would be 2000"), Crossing.After, 2000.0f);
-	TestEqual(TEXT("CONTROL: against tier 1's threshold of 1950"), Crossing.Threshold, 1950.0f);
+	TestEqual(TEXT("CONTROL: the Worn Residue now is the helm's"), Crossing.Now, 2100.0f);
+	TestEqual(TEXT("CONTROL: and with the boots on it would be 4200"), Crossing.After, 4200.0f);
+	TestEqual(TEXT("CONTROL: against tier 1's threshold of 4000"), Crossing.Threshold, 4000.0f);
 	TestTrue(TEXT("CONTROL: which is a crossing"), Crossing.Crosses());
 
 	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
@@ -117,13 +117,13 @@ bool FCataclysmThresholdQuestionAsksBeforeACrossing::RunTest(const FString& Para
 		Character.Inventory, Character.Equipment, Slot, Went, /*bConfirmedPastThreshold=*/false, 1);
 	TestTrue(TEXT("a crossing equip is asked about"), Asked == ECataclysmWearResult::WouldCrossConsumptionThreshold);
 	TestNotNull(TEXT("and the boots are still carried"), Character.Inventory->ItemAt(Slot));
-	TestEqual(TEXT("and the Worn Residue is still 1000"), Character.Equipment->WornResidue(), 1000.0f);
+	TestEqual(TEXT("and the Worn Residue is still 2100"), Character.Equipment->WornResidue(), 2100.0f);
 	TestEqual(TEXT("and nothing was lost"), Character.Everything(), Before);
 
 	const ECataclysmWearResult Yes = UCataclysmWearing::WearAfterConfirming(
 		Character.Inventory, Character.Equipment, Slot, Boots, Went, 1);
 	TestTrue(TEXT("a yes puts the boots on"), Yes == ECataclysmWearResult::Worn);
-	TestEqual(TEXT("and the Worn Residue is then 2000"), Character.Equipment->WornResidue(), 2000.0f);
+	TestEqual(TEXT("and the Worn Residue is then 4200"), Character.Equipment->WornResidue(), 4200.0f);
 	TestEqual(TEXT("and still nothing was lost"), Character.Everything(), Before);
 
 	AddInfo(FString::Printf(TEXT("THRESHOLD QUESTION: now %.0f, after %.0f, threshold %.0f; asked '%s', yes '%s'"),
@@ -150,14 +150,14 @@ bool FCataclysmThresholdQuestionOnlyACrossingAsks::RunTest(const FString& Parame
 	TestFalse(TEXT("below it and still below it: not asked"),
 			  IsAsked(*this, TEXT("500 worn, 500 more"), Of(HelmBase, 500.0f), Of(BootsBase, 500.0f), 1));
 	TestFalse(TEXT("a swap from past it to below it: not asked"),
-			  IsAsked(*this, TEXT("a helm of 2000 swapped for one of 100"), Of(HelmBase, 2000.0f),
+			  IsAsked(*this, TEXT("a helm of 4000 swapped for one of 100"), Of(HelmBase, 4000.0f),
 					  Of(HelmBase, 100.0f), 1));
 	TestFalse(TEXT("already past it and still past it: not asked"),
-			  IsAsked(*this, TEXT("2000 worn, 100 more"), Of(HelmBase, 2000.0f), Of(BootsBase, 100.0f), 1));
+			  IsAsked(*this, TEXT("4000 worn, 100 more"), Of(HelmBase, 4000.0f), Of(BootsBase, 100.0f), 1));
 	TestTrue(TEXT("to exactly the threshold: asked"),
-			 IsAsked(*this, TEXT("950 worn, 1000 more"), Of(HelmBase, 950.0f), Of(BootsBase, 1000.0f), 1));
-	TestFalse(TEXT("the crossing at tier 1 is not one at tier 8, whose threshold is 5600"),
-			  IsAsked(*this, TEXT("1000 worn, 1000 more, tier 8"), Of(HelmBase, 1000.0f), Of(BootsBase, 1000.0f), 8));
+			 IsAsked(*this, TEXT("2000 worn, 2000 more"), Of(HelmBase, 2000.0f), Of(BootsBase, 2000.0f), 1));
+	TestFalse(TEXT("the crossing at tier 1 is not one at tier 8, whose threshold is 9000"),
+			  IsAsked(*this, TEXT("2100 worn, 2100 more, tier 8"), Of(HelmBase, 2100.0f), Of(BootsBase, 2100.0f), 8));
 	return true;
 }
 
@@ -176,18 +176,18 @@ bool FCataclysmThresholdQuestionWordsAndWhatComesOff::RunTest(const FString& Par
 	// THE WORDS: the total and the threshold, and the consequence in the design's words, since issue #2688 made the
 	// mark and the double real.
 	FCataclysmThresholdCrossing Crossing;
-	Crossing.Now = 1000.0f;
-	Crossing.After = 2000.4f;
-	Crossing.Threshold = 1950.0f;
+	Crossing.Now = 2100.0f;
+	Crossing.After = 4200.4f;
+	Crossing.Threshold = 4000.0f;
 	TestEqual(TEXT("the question names the item, the total and the threshold"),
 			  UCataclysmWearing::ThresholdQuestion(TEXT("Iron Sabatons"), Crossing),
-			  FString(TEXT("Wearing Iron Sabatons brings your Worn Residue to 2000, past this tier's Consumption "
-						   "Threshold of 1950. The character is marked. On entering the next dungeon floor, a corrupted "
+			  FString(TEXT("Wearing Iron Sabatons brings your Worn Residue to 4200, past this tier's Consumption "
+						   "Threshold of 4000. The character is marked. On entering the next dungeon floor, a corrupted "
 						   "double of the character is placed in the dungeon and hunts the player: same class, same "
 						   "level, same equipment, same skills. If the double kills the player, the run is lost.")));
 	TestEqual(TEXT("and an item with no name is 'this'"), UCataclysmWearing::ThresholdQuestion(FString(), Crossing),
-			  FString(TEXT("Wearing this brings your Worn Residue to 2000, past this tier's Consumption Threshold of "
-						   "1950. The character is marked. On entering the next dungeon floor, a corrupted double of the "
+			  FString(TEXT("Wearing this brings your Worn Residue to 4200, past this tier's Consumption Threshold of "
+						   "4000. The character is marked. On entering the next dungeon floor, a corrupted double of the "
 						   "character is placed in the dungeon and hunts the player: same class, same level, same "
 						   "equipment, same skills. If the double kills the player, the run is lost.")));
 

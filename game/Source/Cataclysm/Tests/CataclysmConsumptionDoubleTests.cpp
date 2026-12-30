@@ -634,8 +634,8 @@ namespace CataclysmDoubleHuntTest
 	}
 
 	/**
-	 * The crossing, as the player makes it: a helm of 1000 worn and boots of 1000 carried, the boots put on with a yes.
-	 * Past tier 1's 1950 once both are on (the starting Greataxe carries under 950). True when the boots went on and
+	 * The crossing, as the player makes it: a helm of 2100 worn and boots of 2100 carried, the boots put on with a yes.
+	 * Past tier 1's 4000 once both are on (the starting Greataxe carries under 950). True when the boots went on and
 	 * the character is marked.
 	 */
 	bool CrossTheThreshold(FHuntScene& Scene)
@@ -643,8 +643,8 @@ namespace CataclysmDoubleHuntTest
 		FCataclysmItem First;
 		FCataclysmItem Second;
 		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
-		Scene.Character->GetEquipment()->Equip(WithResidue(TEXT("Head_Helm"), 1000.0f), First, Second, Went);
-		const FCataclysmItem Boots = WithResidue(TEXT("Boots_Sabatons"), 1000.0f);
+		Scene.Character->GetEquipment()->Equip(WithResidue(TEXT("Head_Helm"), 2100.0f), First, Second, Went);
+		const FCataclysmItem Boots = WithResidue(TEXT("Boots_Sabatons"), 2100.0f);
 		const int32 Slot = Scene.Character->GetInventory()->AddItem(Boots);
 		const ECataclysmWearResult Yes = Scene.Character->WearPastTheThreshold(Slot, &Boots, Went);
 		return Yes == ECataclysmWearResult::Worn && Scene.State->IsMarkedByConsumption();
@@ -757,7 +757,7 @@ bool FCataclysmConsumptionDoubleCaptureTest::RunTest(const FString& Parameters)
 	int32 BootsHeld = 0;
 	for (const FCataclysmWornItem& Entry : Held.Worn)
 	{
-		BootsHeld += Entry.Item.Base == FName(TEXT("Boots_Sabatons")) && Entry.Item.Residue == 1000.0f ? 1 : 0;
+		BootsHeld += Entry.Item.Base == FName(TEXT("Boots_Sabatons")) && Entry.Item.Residue == 2100.0f ? 1 : 0;
 	}
 	const int32 WornNow = Scene.Character->GetEquipment()->NumEquipped();
 
@@ -1302,7 +1302,7 @@ bool FCataclysmConsumptionDoubleKilledTest::RunTest(const FString& Parameters)
 							Record && Record->bMarkedByConsumption ? TEXT("yes") : TEXT("no"),
 							Record ? Record->ConsumptionBuild.Worn.Num() : -1));
 
-	TestTrue(TEXT("set-up: the worn residue was past the threshold"), WornBefore >= 1950.0f);
+	TestTrue(TEXT("set-up: the worn residue was past the threshold"), WornBefore >= UCataclysmEquipmentComponent::ConsumptionThresholdFor(1));
 	TestEqual(TEXT("every worn item's residue is zero"), WornWithResidue, 0);
 	TestEqual(TEXT("CONTROL: the carried ring keeps its residue"), Carried ? Carried->Residue : -1.0f, 300.0f);
 	TestTrue(TEXT("and the character keeps its equipment"), Equipment->NumEquipped() > 0);
@@ -1451,7 +1451,7 @@ bool FCataclysmConsumptionDoubleWearsTheCaptureTest::RunTest(const FString& Para
 							Fallback ? Fallback->WornBuild().Worn.Num() : -1, Equipment->NumEquipped()));
 	TestTrue(TEXT("set-up: the crossing captured the helm, the boots and what was worn before"), Captured >= 2);
 	TestEqual(TEXT("the double wears every item captured at the crossing"), Double->WornBuild().Worn.Num(), Captured);
-	TestTrue(TEXT("their residue among them, the helm's and the boots' 2000"), DoubleResidue >= 2000.0f);
+	TestTrue(TEXT("their residue among them, the helm's and the boots' 4200"), DoubleResidue >= 4200.0f);
 	if (!TestNotNull(TEXT("set-up: with no build held, a double came"), Fallback))
 	{
 		return false;
