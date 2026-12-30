@@ -28,6 +28,7 @@ namespace CataclysmSkillMovementsWarSpearFile
 
 		// Iron Fortress: once round over the head, and down upright. MOVED TO THE USER, its enchantment, the hands heave at the ropes.
 		{TEXT("War_Spear_Ultimate"), EPart::Start, OURS("Spear_Fortress"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("War_Spear_Ultimate"), EPart::Otherwise, OURS("Gsword_Yank"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 
 		// Cavalry Charge: run low behind the level spear, and the load thrown down over the knee.
 		{TEXT("War_Spear_Movement"), EPart::SetsOff, OURS("Spear_Level"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},

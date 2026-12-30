@@ -24,6 +24,9 @@ struct CATACLYSM_API FCataclysmWarSpearLooks
 
 	/** A skill trap waits from now on: iron tips come up round it, for an Impaler that grows while it does. Nothing for any other. */
 	static void TrapIsArmed(const ACataclysmMinion& Trap);
+
+	/** A rope from the player's hands to a machine that is dragged to them, for as long as that takes. */
+	static void IsHauled(const ACataclysmMinion& Machine, FName SkillRow, float Seconds);
 };
 
 /** WHAT OF THE SPEAR'S MODELS MOVES BY ITSELF, or holds several looks together, until it is told to end. */
@@ -43,6 +46,8 @@ public:
 		Shields,
 		/** Iron tips at uneven places, more of them as the circle they strike in grows; the whole stakes once it goes off. */
 		Tips,
+		/** From a machine that is dragged to the hands that drag it. */
+		Rope,
 	};
 
 	static constexpr int32 ShieldsEach = 3;
@@ -125,4 +130,11 @@ private:
 	};
 	TArray<FTip> Tips;
 	float WentOffAt = -1.0f;
+	/** How long its trap has been gone: one that a falling body set off is seen to go off a little later than it is destroyed. */
+	float TrapGoneSeconds = 0.0f;
+
+	FCataclysmLineBetween Line;
+	float HaulsForSeconds = 0.0f;
+	bool PlaceTheRope();
+	friend struct FCataclysmWarSpearLooks;
 };

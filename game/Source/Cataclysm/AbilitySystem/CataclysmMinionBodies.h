@@ -185,6 +185,17 @@ struct FCataclysmMinionBody
 	 */
 	bool bShowsItsHits = false;
 
+	/** Moved while it stands it folds up, is dragged along the floor and opens again: the picture alone, for up to a third of a second. */
+	bool bIsDraggedWhenMoved = false;
+
+	/**
+	 * THE BODY IT WEARS INSTEAD once its player holds at least `WithAtLeast` of this stat for it, asked with its type's tags and those of the skill that placed
+	 * it or lies in it: an enchantment that is seen on the machine itself. Null for none.
+	 */
+	const FCataclysmMinionBody* With = nullptr;
+	const TCHAR* WithStat = nullptr;
+	float WithAtLeast = 1.0f;
+
 	const FCataclysmBodyPart* Head() const;
 };
 
@@ -205,6 +216,7 @@ struct CATACLYSM_API FCataclysmBodyPose
 	static constexpr float ShutsInSeconds = 0.06f;
 	/** How long a part that moved as its trap went off takes to come back. */
 	static constexpr float ComesBackInSeconds = 0.12f;
+	static constexpr float FoldsInSeconds = 0.1f;
 	static constexpr float StabsInSeconds = 0.06f;
 	static constexpr float SlidesInSeconds = 0.4f;
 	static constexpr float RocksBackInSeconds = 0.05f;
@@ -216,7 +228,11 @@ struct CATACLYSM_API FCataclysmBodyPose
 	double StruckAt = Never;
 	/** Below it, its shot is away. */
 	double ShotIsBackAt = Never;
+	/** MAY LIE AHEAD, for a trap whose going off is seen later than its blows. */
 	double WentOffAt = Never;
+	/** For one that is moved while it stands: when it folds up, and from when it opens again. */
+	double FoldsAt = Never;
+	double OpensAgainAt = Never;
 	/** When what its trap's going off had taken away began to open again. */
 	double BackAt = Never;
 	bool bArmed = false;

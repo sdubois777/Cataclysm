@@ -17520,7 +17520,9 @@ int32 UCataclysmMovementSkill::SetOffTrapsOnArrival(AActor* Self, const TArray<A
 	// (its H4), each at most once in a chain (its H5 (b)). Recorded there; set off by the drain below.
 	TrapsSetOff = ACataclysmMinion::SetOffSkillTrapsNear(Self, &TrapSetOffCentre, Params.SetsOffTrapsWithinCm,
 														 /*bNearestOnly=*/false, /*Except=*/nullptr,
-														 /*bEvenForADeadPlayer=*/false);
+														 /*bEvenForADeadPlayer=*/false,
+														 // SEEN AS THE BODY COMES DOWN ON THEM, and not while it is thrown up.
+														 !OnTheSpear.IsEmpty() && HeavesItsLoad() ? FCataclysmBodySlide::HeaveSeconds : 0.0f);
 	if (TrapsSetOff > 0)
 	{
 		// NOW, OR WHEN THE ACTIVATION THAT LOCKED THE ABILITY LIST ENDS: the drain returns at once under that lock or
@@ -21090,11 +21092,20 @@ void UCataclysmDeployableSkill::InputPressed(const FGameplayAbilitySpecHandle Ha
 	const TArray<ACataclysmMinion*> Gadgets = GadgetsStanding();
 	const FVector Centre = Self->GetActorLocation();
 	const int32 Count = Gadgets.Num();
+	// THE HANDS HEAVE AT THE ROPES, for a skill that has such a movement, and each machine is seen on its way (`IsPulledHere`).
+	if (ACataclysmCharacterBase* const Player = Count > 0 && FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Otherwise, 0)
+			? Cast<ACataclysmCharacterBase>(Self)
+			: nullptr)
+	{
+		Player->PlaySkillMovement(LooksAs(), ECataclysmMovementPart::Otherwise);
+	}
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
+		const FVector StoodAt = Gadgets[Index]->GetActorLocation();
 		const float Radians = 2.0f * UE_PI * static_cast<float>(Index) / static_cast<float>(Count);
 		Gadgets[Index]->MoveGadgetTo(
 			Centre + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * ACataclysmMinion::GadgetMoveRingRadiusCm);
+		UCataclysmMinionBodyComponent::IsPulledHere(*Gadgets[Index], StoodAt);
 		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Gadgets[Index]))
 		{
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),

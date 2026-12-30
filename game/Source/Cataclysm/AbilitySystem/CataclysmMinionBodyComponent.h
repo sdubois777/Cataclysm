@@ -102,6 +102,8 @@ public:
 	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
 	/** A blow of its own has landed on `Target`, with all it lays (`FCataclysmMinionBody::bShowsItsHits`). */
 	static void BlowLanded(const ACataclysmMinion& Minion, AActor& Target);
+	/** Its player has just moved it here from `StoodAt`: a body that `bIsDraggedWhenMoved` is seen to come. ITS RULES ARE HERE ALREADY. */
+	static void IsPulledHere(const ACataclysmMinion& Minion, const FVector& StoodAt);
 	/** A trap goes off, set off by `Enemy`, which may be null. */
 	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
 	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);
@@ -233,6 +235,14 @@ private:
 	double ClipStrikesAt = FCataclysmBodyPose::Never;
 	/** When the movement that placed it strikes. Read for a body that `bComesWithTheBlow`. */
 	double ComesAt = FCataclysmBodyPose::Never;
+	/** Where it was dragged from, how long that takes, and where its stand belongs on its owner. */
+	FVector DraggedFrom = FVector::ZeroVector;
+	double DraggedAt = FCataclysmBodyPose::Never;
+	float DraggedForSeconds = 0.0f;
+	FVector StandBelongs = FVector::ZeroVector;
+	bool IsDragged() const { return DraggedAt != FCataclysmBodyPose::Never; }
+	void PutWhereItIsDragged();
+	void IsDraggedNoMore();
 	bool bWillBreakTheFloor = false;
 	double FlinchedAt = FCataclysmBodyPose::Never;
 

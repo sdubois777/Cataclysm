@@ -36,8 +36,8 @@ WAR = "/Game/Models/War"
 DEVICES = "/Game/Models/Devices"
 #: As `FCataclysmMinionBodies::LightParameter` names it.
 LIGHT_PARAMETER = "LightColor"
-#: War's one part of cloth; everything else wears the one hard material.
-CLOTH = ("Banner_cloth",)
+#: War's parts of cloth; everything else wears the one hard material.
+CLOTH = ("Banner_cloth", "PlankShield_cloth")
 #: The machines and their parts, as `tools/models/war_machine_places.py` names them.
 MACHINES = {
     "Ballista": "base head bolt", "PlatedBallista": "base head bolt plates", "BoltTurret": "post leg1 leg2 leg3 head bolt",
@@ -45,7 +45,7 @@ MACHINES = {
     "KnifePot": "pot knives lid", "BladeTrap": "base wheel sickle1 sickle2 sickle3", "Winch": "frame drum", "TripMine": "box pegs",
     "TailMine": "tail leg1 leg2 leg3", "BoltTrap": "base table bow bolt", "TrapLid": "frame lid bolts", "Gadget": "frame arm weapon",
     "ShieldWall": "shield left right", "ShieldWallRound": "shield left1 left2 left3 right1 right2 right3", "StandingSword": "sword rut splinters", "Banner": "pole cloth", "DroppedAxe": "axe strap",
-    "WhipPost": "post lash",
+    "WhipPost": "post lash", "PlankShield": "foot shield prop cloth", "BarbedStake1": "stake", "BarbedStake2": "stake", "BarbedStake3": "stake",
 }
 HAND_DEVICES = {"IronJaw": "frame plate jaw_left jaw_right", "LanternStaff": "staff cage"}
 #: How far the free end of the cloth swings, in cm.

@@ -2,11 +2,13 @@
 
 #include "AbilitySystem/CataclysmMinionBodies.h"
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -159,7 +161,7 @@ FTransform FCataclysmBodyPose::OwnPlaceOf(const FCataclysmBodyPart& Part, double
 {
 	using namespace CataclysmMinionBodiesFile;
 	const double SinceOff = Time - WentOffAt;
-	const bool bWentOff = WentOffAt != Never;
+	const bool bWentOff = WentOffAt != Never && SinceOff >= 0.0;
 	if (Part.Job == ECataclysmBodyPartJob::Stabs)
 	{
 		return Part.PlaceOpenBy(ThereAndBack(Time - StruckAt, StabsInSeconds, SlidesInSeconds));
@@ -182,6 +184,10 @@ FTransform FCataclysmBodyPose::OwnPlaceOf(const FCataclysmBodyPart& Part, double
 	{
 		// THE WAY BACK is the way there, run backwards; and never armed is closed.
 		Along = bArmed ? Time - FMath::Max(ArmedChangedAt, BackSince) : (ArmedChangedAt == Never ? 0.0 : OpenAfter - (Time - ArmedChangedAt));
+	}
+	else if (FoldsAt != Never)
+	{
+		Along = FMath::Min(Along, Time < OpensAgainAt ? OpenAfter * (1.0 - Share(Time - FoldsAt, FoldsInSeconds)) : Time - OpensAgainAt);
 	}
 	FTransform Place = Part.PlaceAfter(static_cast<float>(FMath::Clamp(Along, 0.0, static_cast<double>(OpenAfter))));
 	if (!bWentOff)
@@ -267,7 +273,7 @@ bool FCataclysmBodyPose::IsSeen(const FCataclysmMinionBody& Body, int32 Index, d
 	{
 		return Time >= StruckAt && Time < StruckAt + StabsInSeconds + SlidesInSeconds;
 	}
-	const bool bWentOff = WentOffAt != Never;
+	const bool bWentOff = WentOffAt != Never && Time >= WentOffAt;
 	switch (Part.SetOff)
 	{
 	case ECataclysmBodyPartSetOff::Hidden:
@@ -284,12 +290,13 @@ bool FCataclysmBodyPose::IsSeen(const FCataclysmMinionBody& Body, int32 Index, d
 bool FCataclysmBodyPose::Moves(const FCataclysmMinionBody& Body, double Time) const
 {
 	const auto Runs = [Time](double Began, float Lasts) { return Began != Never && Time >= Began && Time < Began + Lasts; };
-	bool bAny = Time < PlacedAt || Runs(StruckAt, Body.Head() ? Body.RocksForSeconds : 0.0f)
+	bool bAny = Time < PlacedAt || Time < WentOffAt || Runs(StruckAt, Body.Head() ? Body.RocksForSeconds : 0.0f)
 		|| Runs(WentOffAt, Body.HeadSpinsDegrees != 0.0f ? Body.HeadSpinsInSeconds : 0.0f)
 		|| Runs(WentOffAt, Body.bHeadWhipsRound ? ShutsInSeconds : 0.0f);
 	for (const FCataclysmBodyPart& Part : Body.Parts)
 	{
 		bAny |= Runs(Part.Opens == ECataclysmBodyPartOpens::AsArmed ? ArmedChangedAt : PlacedAt, Part.Starts + Part.Lasts)
+			|| Runs(FoldsAt, static_cast<float>(OpensAgainAt - FoldsAt) + Part.Starts + Part.Lasts)
 			|| Runs(ShotIsBackAt, Part.IsAShot() ? LoadsInSeconds : 0.0f)
 			|| Runs(StruckAt, Part.Job == ECataclysmBodyPartJob::Stabs ? StabsInSeconds + SlidesInSeconds : 0.0f)
 			|| Runs(WentOffAt, CataclysmMinionBodiesFile::SetOffLasts(Part))
@@ -381,7 +388,19 @@ const FCataclysmMinionBody* FCataclysmMinionBodies::For(const ACataclysmMinion& 
 	const TArray<const FCataclysmMinionBody*> Fit = FindAll(SkillRow, Minion.TypeName, DamageTypeInside(Minion));
 	// EACH THE NEXT, by its place among all minions as it was first made, so that one keeps its body however often it is asked for
 	// and after a load.
-	return Fit.IsEmpty() ? nullptr : Fit[Minion.BodyNumber % Fit.Num()];
+	const FCataclysmMinionBody* const Wears = Fit.IsEmpty() ? nullptr : Fit[Minion.BodyNumber % Fit.Num()];
+	if (Wears && Wears->With)
+	{
+		const UCataclysmAbilitySystemComponent* const Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Minion.Summoner));
+		FGameplayTagContainer Asking = Minion.TypeAndPlacingSkillTags();
+		if (FCataclysmWeaponSkill Inside; Minion.IsSkillTrap() && Minion.SkillTrapsSkill(Inside))
+		{
+			Asking.AppendTags(Inside.Tags);
+		}
+		return Theirs && Theirs->StatForSkill(FName(Wears->WithStat), Asking, 0.0f) >= Wears->WithAtLeast ? Wears->With : Wears;
+	}
+	return Wears;
 }
 
 FName FCataclysmMinionBodies::DamageTypeInside(const ACataclysmMinion& Minion)
@@ -418,6 +437,10 @@ TArray<FString> FCataclysmMinionBodies::FilesFor(TConstArrayView<FCataclysmWeapo
 		for (const FCataclysmMinionBody* const Body : Bodies)
 		{
 			for (const FString& File : FilesOf(*Body))
+			{
+				Files.AddUnique(File);
+			}
+			for (const FString& File : Body->With ? FilesOf(*Body->With) : TArray<FString>())
 			{
 				Files.AddUnique(File);
 			}

@@ -222,6 +222,15 @@ void FCataclysmWarSpearLooks::TrapIsArmed(const ACataclysmMinion& Trap)
 	ACataclysmSpearPiece::Show(Trap, Skill.RowName, EPiece::Tips);
 }
 
+void FCataclysmWarSpearLooks::IsHauled(const ACataclysmMinion& Machine, FName SkillRow, float Seconds)
+{
+	if (ACataclysmSpearPiece* const Rope = ACataclysmSpearPiece::Show(Machine, SkillRow, ACataclysmSpearPiece::EDoes::Rope))
+	{
+		Rope->HaulsForSeconds = Seconds;
+		Rope->PlaceTheRope();
+	}
+}
+
 // ==========================================================================
 
 ACataclysmSpearPiece::ACataclysmSpearPiece()
@@ -280,6 +289,8 @@ ACataclysmSpearPiece* ACataclysmSpearPiece::Show(const AActor& On, FName SkillRo
 		break;
 	case EDoes::Tips:
 		Made->MakeTips();
+		break;
+	case EDoes::Rope:
 		break;
 	}
 	return Made;
@@ -341,6 +352,28 @@ void ACataclysmSpearPiece::PlaceTheCloth()
 		const float Sways = 7.0f * FMath::Sin(Since * (5.3f + 1.7f * Index) + Index);
 		Models[Index]->SetWorldTransform(FTransform(FRotator(Sways, Looks + 18.0f * Index - 9.0f, 0.6f * Sways), Top, FVector(Large[Index], Large[Index], Large[Index] * Long)));
 	}
+}
+
+bool ACataclysmSpearPiece::PlaceTheRope()
+{
+	using namespace CataclysmWarSpearLooksFile;
+	const ACataclysmMinion* const Machine = Cast<ACataclysmMinion>(On.Get());
+	const ACharacter* const Puller = Machine ? Cast<ACharacter>(Machine->Summoner) : nullptr;
+	if (!Puller || Since >= HaulsForSeconds)
+	{
+		Line.End();
+		return false;
+	}
+	constexpr double TiedAtCm = 45.0;
+	const FVector Tied = FootOf(*Machine) + FVector(0.0, 0.0, TiedAtCm);
+	const UStaticMeshComponent* const Spear = FCataclysmSkillBodies::WeaponInTheHand(*Puller, SkillRow);
+	const FVector Hands = Spear && Spear->GetAttachParent() ? Spear->GetAttachParent()->GetSocketLocation(Spear->GetAttachSocketName()) : Puller->GetActorLocation();
+	if (!Line.HasBegun())
+	{
+		Line.Begin(*Puller, SkillRow, FName(TEXT("War")), Tied, Hands, 1.0f);
+	}
+	Line.Follow(Tied, Hands, 1.0f);
+	return true;
 }
 
 void ACataclysmSpearPiece::MakeShields()
@@ -472,7 +505,9 @@ bool ACataclysmSpearPiece::PlaceTheTips(float DeltaSeconds)
 	using namespace CataclysmWarSpearLooksFile;
 	const ACataclysmMinion* const Trap = Cast<ACataclysmMinion>(On.Get());
 	const float Gone = WentOffAt >= 0.0f ? Since - WentOffAt : -1.0f;
-	if (!Trap && Gone < 0.0f)
+	constexpr float SeenLaterAtMostSeconds = 0.25f;
+	TrapGoneSeconds += Trap ? 0.0f : DeltaSeconds;
+	if (!Trap && Gone < 0.0f && TrapGoneSeconds > SeenLaterAtMostSeconds)
 	{
 		// IT IS GONE WITHOUT GOING OFF.
 		bCloses = true;
@@ -510,7 +545,7 @@ bool ACataclysmSpearPiece::PlaceTheTips(float DeltaSeconds)
 		}
 		else
 		{
-			const bool bIsOut = !bCloses && ReachCm >= Tip.OutCm;
+			const bool bIsOut = !bCloses && (Trap ? ReachCm >= Tip.OutCm : Tip.Up > 0.0f);
 			Tip.Up = FMath::Clamp(FMath::Min(Tip.Up, 1.0f) + DeltaSeconds * (bIsOut ? 1.0f : -1.0f) / TipComesSeconds, 0.0f, 1.0f);
 		}
 		bAnyUp |= Tip.Up > 0.0f;
@@ -560,6 +595,9 @@ void ACataclysmSpearPiece::Tick(float DeltaSeconds)
 			Close();
 		}
 		bGoesOn = PlaceTheShields(DeltaSeconds);
+		break;
+	case EDoes::Rope:
+		bGoesOn = PlaceTheRope();
 		break;
 	case EDoes::Tips:
 		bGoesOn = PlaceTheTips(DeltaSeconds);

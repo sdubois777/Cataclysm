@@ -95,6 +95,11 @@ float UCataclysmMinionBodyComponent::SecondsUntilItsPlayerStrikes(const ACatacly
 void UCataclysmMinionBodyComponent::IsThereByNow()
 {
 	Pose.PlacedAt = FMath::Min(Pose.PlacedAt, Now());
+	if (IsDragged())
+	{
+		IsDraggedNoMore();
+	}
+	Pose.FoldsAt = Pose.OpensAgainAt = FCataclysmBodyPose::Never;
 }
 
 void UCataclysmMinionBodyComponent::GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
@@ -238,7 +243,7 @@ void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, cons
 	}
 	FCataclysmBodyPose& Pose = Shown->Pose;
 	Shown->IsThereByNow();
-	Pose.WentOffAt = Shown->Now();
+	Pose.WentOffAt = Shown->Now() + Minion.NextSetOffIsSeenLaterSeconds;
 	// ONE THAT STRIKES EACH ENEMY IS NOT USED UP BY THIS ONE (`TriggerSkillTrap`), and nobody arms it again.
 	Pose.bStays = Enemy && Minion.SkillTrapStrikesEachEnemyOnce();
 	if (Pose.bStays)
@@ -588,7 +593,7 @@ void UCataclysmMinionBodyComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 		// A TRAP THAT GOES OFF FOR THE LAST TIME IS DESTROYED IN THE SAME MOMENT. Any other destruction of a minion is a
 		// clearing away. What is no minion says nothing as its time runs out: it is told by the time it has left.
 		const ACataclysmMinion* const Each = Minion();
-		if (Each && (Each->bGoingOff || Pose.WentOffAt == Now()))
+		if (Each && (Each->bGoingOff || Pose.WentOffAt >= Now()))
 		{
 			End(ECataclysmBodyEnd::SetOff);
 		}
@@ -629,8 +634,58 @@ void UCataclysmMinionBodyComponent::BreakTheFloor()
 	FCataclysmSkillVisuals::Play(Owner->Summoner.Get(), FName(Body->SkillRow), ECataclysmVisualMoment::Ground, FName(TEXT("War")), Place);
 }
 
+void UCataclysmMinionBodyComponent::IsPulledHere(const ACataclysmMinion& Minion, const FVector& StoodAt)
+{
+	// A TENTH OF A SECOND TO FOLD, and a fortieth more for each metre.
+	constexpr float ForACm = 0.00025f, AtMostSeconds = 0.3f, TooNearCm = 60.0f;
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	const FVector Way = Minion.GetActorLocation() - StoodAt;
+	if (!Shown || !Shown->Stand || !Shown->Body || !Shown->Body->bIsDraggedWhenMoved || Shown->bEnded || Way.Size2D() < TooNearCm)
+	{
+		return;
+	}
+	Shown->IsThereByNow();
+	Shown->StandBelongs = Shown->Stand->GetRelativeLocation();
+	Shown->DraggedFrom = Shown->Stand->GetComponentLocation() - Way;
+	Shown->DraggedAt = Shown->Pose.FoldsAt = Shown->Now();
+	Shown->DraggedForSeconds = FMath::Min(FCataclysmBodyPose::FoldsInSeconds + ForACm * static_cast<float>(Way.Size2D()), AtMostSeconds);
+	Shown->Pose.OpensAgainAt = Shown->DraggedAt + Shown->DraggedForSeconds;
+	Shown->ShowTheChange();
+	FCataclysmWarSpearLooks::IsHauled(Minion, FName(Shown->Body->SkillRow), Shown->DraggedForSeconds);
+}
+
+void UCataclysmMinionBodyComponent::PutWhereItIsDragged()
+{
+	const float Along = FMath::Clamp(static_cast<float>(Now() - DraggedAt) / FMath::Max(DraggedForSeconds, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
+	if (Along >= 1.0f)
+	{
+		IsDraggedNoMore();
+		if (Body->BreaksTheFloorCm > 0.0f)
+		{
+			BreakTheFloor();
+		}
+		return;
+	}
+	const FVector There = GetOwner()->GetActorTransform().TransformPosition(StandBelongs);
+	// WITH A JERK, and it slows as it comes.
+	Stand->SetWorldLocation(FMath::Lerp(DraggedFrom, There, FMath::InterpEaseOut(0.0f, 1.0f, Along, 1.7f)));
+}
+
+void UCataclysmMinionBodyComponent::IsDraggedNoMore()
+{
+	DraggedAt = FCataclysmBodyPose::Never;
+	if (Stand)
+	{
+		Stand->SetRelativeLocation(StandBelongs);
+	}
+}
+
 void UCataclysmMinionBodyComponent::ShowNow()
 {
+	if (IsDragged() && Stand && Body)
+	{
+		PutWhereItIsDragged();
+	}
 	if (bWillBreakTheFloor && Now() >= Pose.PlacedAt)
 	{
 		BreakTheFloor();
@@ -650,7 +705,7 @@ void UCataclysmMinionBodyComponent::ShowTheChange()
 	if (Stand && !bEnded)
 	{
 		ShowNow();
-		SetComponentTickEnabled(Pose.Moves(*Body, Now()));
+		SetComponentTickEnabled(IsDragged() || Pose.Moves(*Body, Now()));
 	}
 }
 

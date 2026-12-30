@@ -736,6 +736,27 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const ACataclysmMinion* const Device = CastingDevice();
 	const bool bGreater = Device && FreeRepeatDamageShare >= GreaterShotIsSeenFrom;
 	Place.bFromADevice = Device != nullptr;
+	// A TRAP THAT A FALLING BODY SETS OFF is seen to go off as that body lands (`ACataclysmMinion::NextSetOffIsSeenLaterSeconds`). ITS PLACE IS TAKEN NOW: the
+	// trap may be gone by then.
+	const float Later = Device ? Device->NextSetOffIsSeenLaterSeconds : 0.0f;
+	const auto Draw = [this, Later](ECataclysmVisualMoment What, const FCataclysmVisualPlace& Where)
+	{
+		const FName Row = LooksAs(), Type = TypeItsEffectsAreDrawnAs();
+		if (Later <= 0.0f)
+		{
+			FCataclysmSkillVisuals::Play(Avatar(), Row, What, Type, Where);
+			return;
+		}
+		ShowLater(Later, [this, Row, Type, What, Where, bOnABody = Where.Body != nullptr, Its = TWeakObjectPtr<const AActor>(Where.Body)]()
+		{
+			FCataclysmVisualPlace Then = Where;
+			Then.Body = Its.Get();
+			if (!bOnABody || Then.Body)
+			{
+				FCataclysmSkillVisuals::Play(Avatar(), Row, What, Type, Then);
+			}
+		});
+	};
 	Place.bLaterBlow = bRepeatsTheUse;
 	Place.bByItself = bByItself;
 	Place.Seconds = Seconds;
@@ -772,7 +793,7 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	const bool bItsOwnWay = Device && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::AtTheDevice);
 	if (!bTheDeviceDoesIt && !(bItsOwnWay && Moment == ECataclysmVisualMoment::Way))
 	{
-		FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+		Draw(Moment, Place);
 	}
 	if (Device && DrawsItsOwnEffects())
 	{
@@ -795,11 +816,11 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 				Hole.Strength = FVector::Dist2D(Hole.At, At) > FCataclysmSkillVisuals::ShortestLineCm ? 1.0f : 0.0f;
 				Off.At = At;
 				Off.Toward = At + Device->GetActorForwardVector() * 100.0;
-				FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::HopsOut, TypeItsEffectsAreDrawnAs(), Hole);
+				Draw(ECataclysmVisualMoment::HopsOut, Hole);
 			}
 			// ONE THAT STAYS AND CUTS EACH ENEMY ONCE is not torn out of the ground by the first.
 			Off.Strength = Params.bTrapStrikesEach ? 0.0f : 1.0f;
-			FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), ECataclysmVisualMoment::AtTheDevice, TypeItsEffectsAreDrawnAs(), Off);
+			Draw(ECataclysmVisualMoment::AtTheDevice, Off);
 		}
 		else if (bItsOwnWay && Moment == ECataclysmVisualMoment::Way)
 		{
@@ -809,7 +830,7 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 		{
 			// WHAT GOES FROM WHOEVER CASTS TO THE ENEMY goes from the device then (Whisper of Madness: a thread of smoke).
 			Place.At = Top;
-			FCataclysmSkillVisuals::Play(Avatar(), LooksAs(), Moment, TypeItsEffectsAreDrawnAs(), Place);
+			Draw(Moment, Place);
 		}
 		else if (bTheDeviceDoesIt
 				 || (Moment == ECataclysmVisualMoment::Way
@@ -852,12 +873,31 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	}
 	else if (Moment == ECataclysmVisualMoment::Hit && Body && Body != Self)
 	{
-		DrawItsWoundOn(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation(), Device != nullptr);
-		ShowWhatPins(*const_cast<AActor*>(Body), Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation());
+		const FVector From = Device ? Device->GetActorLocation() : StartsElsewhere() ? CastOrigin() : Self->GetActorLocation();
+		const bool bFromADevice = Device != nullptr;
+		const auto Mark = [this, From, bFromADevice](AActor& Struck)
+		{
+			DrawItsWoundOn(Struck, From, bFromADevice);
+			ShowWhatPins(Struck, From, bFromADevice);
+		};
+		if (Later > 0.0f)
+		{
+			ShowLater(Later, [Mark, Its = TWeakObjectPtr<AActor>(const_cast<AActor*>(Body))]()
+			{
+				if (Its.IsValid())
+				{
+					Mark(*Its);
+				}
+			});
+		}
+		else
+		{
+			Mark(*const_cast<AActor*>(Body));
+		}
 	}
 }
 
-void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const
+void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& StruckFrom, bool bFromADevice) const
 {
 	// NOT ON ONE THE WEAPON IS TORN OUT OF INSTEAD (`LeavesThePinOff`). AN ENEMY THAT CANNOT BE PINNED carries no such tag, so on it the look
 	// ends at the first time that is asked, a fifth of a second later.
@@ -868,7 +908,7 @@ void UCataclysmSkillTemplate::ShowWhatPins(AActor& Struck, const FVector& Struck
 		// THROWN HIGH IT COMES APART over a wide circle, and each enemy gets a part of it: one of the bolas' three balls.
 		const float Share = RadiusIsAnAreaWithoutItsTag() ? FCataclysmWarCloseLooks::OneBallsStrength : 1.0f;
 		FCataclysmSkillVisuals::BeginWound(*Self, Struck, LooksAs(), TypeItsEffectsAreDrawnAs(), StruckFrom, MakeArrayView(&Pin, 1),
-										   ECataclysmVisualMoment::Pinned, 0.0f, 0.0f, CastingDevice() != nullptr, bRepeatsTheUse, Share);
+										   ECataclysmVisualMoment::Pinned, 0.0f, 0.0f, bFromADevice, bRepeatsTheUse, Share);
 	}
 }
 
@@ -972,7 +1012,7 @@ void UCataclysmSkillTemplate::DrawWhatAShotStruck(AActor* Struck, const FVector&
 	Place.Strength = FCataclysmSkillVisuals::BounceStrength(Bounces);
 	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Hit, TypeItsEffectsAreDrawnAs(), Place);
 	DrawItsWoundOn(*Struck, CameFrom, bFromADevice);
-	ShowWhatPins(*Struck, CameFrom);
+	ShowWhatPins(*Struck, CameFrom, bFromADevice);
 }
 
 void UCataclysmSkillTemplate::DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice) const

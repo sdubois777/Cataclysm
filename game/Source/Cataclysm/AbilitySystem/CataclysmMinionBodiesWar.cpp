@@ -90,6 +90,11 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.Mesh = CATACLYSM_WAR("StakePlate_plate"), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f), .ClosedTurned = FRotator(-9.0f, 0.0f, 0.0f),
 		 .Lasts = 0.1f},
 		Stake(Stakes[0], 0), Stake(Stakes[1], 1), Stake(Stakes[2], 2), Stake(Stakes[0], 3), Stake(Stakes[1], 4)};
+	// WITH BARBS once its bleed lands at twice its strength (WAR-SPR-H-7).
+	static const TCHAR* const Barbed[] = {CATACLYSM_WAR("BarbedStake1_stake"), CATACLYSM_WAR("BarbedStake2_stake"), CATACLYSM_WAR("BarbedStake3_stake")};
+	static const FCataclysmBodyPart BarbedPlate[] = {StakePlate[0], Stake(Barbed[0], 0), Stake(Barbed[1], 1), Stake(Barbed[2], 2), Stake(Barbed[0], 3), Stake(Barbed[1], 4)};
+	static const FCataclysmMinionBody Barbs = {.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ACataclysmMinion::SkillTrapTypeName, .Parts = BarbedPlate, .EndSeconds = 1.0f,
+											   .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f};
 	// THE FIRST TO CROSS RIPS BOTH PEGS OUT, AND WHERE THE WIRE STAYS THE PEGS HOLD. How far apart they stand is the skill's.
 	static const FCataclysmBodyPart GutWire[] = {
 		{.Mesh = CATACLYSM_WAR("GutWire_peg1"), .OpenAt = FVector(0.0f, 150.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 60.0f), .Lasts = 0.1f,
@@ -234,12 +239,13 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.SkillRow = TEXT("War_Spear_Special"), .TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f, .bComesWithTheBlow = true,
 		 .BreaksTheFloorCm = 70.0f, .bShowsItsHits = true},
 		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f,
-		 .bComesWithTheBlow = true, .BreaksTheFloorCm = 95.0f, .ComesWithinSeconds = 0.2f, .bShowsItsHits = true},
+		 .bComesWithTheBlow = true, .BreaksTheFloorCm = 95.0f, .ComesWithinSeconds = 0.2f, .bShowsItsHits = true, .bIsDraggedWhenMoved = true},
 		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("SpikeTrap"), .Parts = SpikePost, .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f,
 		 .ComesWithinSeconds = 0.2f, .bShowsItsHits = true},
 		{.TypeName = TEXT("SpikeTrap"), .Parts = SpikePost},
 		{.TypeName = TEXT("BoltTurret"), .Parts = BoltTurret, .RocksBackCm = 5.0f, .RocksForSeconds = 0.3f},
-		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f, .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f},
+		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f, .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f,
+		 .With = &Barbs, .WithStat = TEXT("bleed_chance"), .WithAtLeast = 200.0f},
 		{.SkillRow = TEXT("War_Dagger_Heavy"), .TypeName = ATrap, .Parts = GutWire, .WireHalfCm = 150.0f},
 		{.SkillRow = TEXT("War_Dagger_Special"), .TypeName = ATrap, .Parts = Mine},
 		{.SkillRow = TEXT("War_Dagger_Ultimate"), .TypeName = ATrap, .Parts = KnifePot, .EndSeconds = 0.8f},

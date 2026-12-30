@@ -29,6 +29,7 @@ namespace CataclysmSkillVisualsWarSpearFile
 
 	// Shared with the rest of War.
 	constexpr const TCHAR* Heaped = TEXT("/Game/Effects/Systems/Skills/NS_War_Heaped.NS_War_Heaped");
+	constexpr const TCHAR* Rope = TEXT("/Game/Effects/Systems/Skills/NS_War_Taut.NS_War_Taut");
 	constexpr const TCHAR* Drops = TEXT("/Game/Effects/Systems/Skills/NS_War_Drops.NS_War_Drops");
 	constexpr const TCHAR* WhileItBleeds = TEXT("Keyword.DoT.Bleed");
 
@@ -39,6 +40,7 @@ namespace CataclysmSkillVisualsWarSpearFile
 	constexpr float UpheavedRadiusCm = 100.0f;
 	constexpr float ClapRadiusCm = 40.0f;
 	constexpr float HeelMarksLengthCm = 800.0f;
+	constexpr float RopeLengthCm = 400.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		{TEXT("War_Spear_Basic"), EMoment::Way, Jab, ESize::Length, JabLengthCm, 2},
@@ -57,6 +59,8 @@ namespace CataclysmSkillVisualsWarSpearFile
 		// Iron Fortress: the floor heaves at each of the five.
 		{TEXT("War_Spear_Ultimate"), EMoment::Ground, Upheaved, ESize::Radius, UpheavedRadiusCm, 10},
 		{TEXT("War_Spear_Ultimate"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
+		// WITH ITS ENCHANTMENT both ballistas are dragged to the user on ropes (`ACataclysmSpearPiece`).
+		{TEXT("War_Spear_Ultimate"), EMoment::Between, Rope, ESize::Length, RopeLengthCm, 6},
 
 		// Cavalry Charge.
 		{TEXT("War_Spear_Movement"), EMoment::Leave, Heaped, ESize::Body, BodyCm, 2},

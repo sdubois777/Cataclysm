@@ -243,7 +243,7 @@ public:
 	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
 
 	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
-	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom, bool bFromADevice) const;
 
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }

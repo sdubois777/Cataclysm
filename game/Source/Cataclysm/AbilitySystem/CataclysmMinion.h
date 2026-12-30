@@ -2774,7 +2774,13 @@ public:
 	 * `bEvenForADeadPlayer` for the player's death alone. How many recorded.
 	 */
 	static int32 SetOffSkillTrapsNear(AActor* Player, const FVector* Place, float RadiusCm, bool bNearestOnly,
-									  const AActor* Except, bool bEvenForADeadPlayer);
+									  const AActor* Except, bool bEvenForADeadPlayer, float SeenLaterSeconds = 0.0f);
+
+	/**
+	 * HOW MUCH LATER THAN ITS BLOWS ITS NEXT GOING OFF IS SEEN: for a trap set off by a body that is still seen in the air above it (Cavalry Charge
+	 * throws its load down on it). A picture's figure; no rule reads it, and it is nought again once the trap has gone off.
+	 */
+	float NextSetOffIsSeenLaterSeconds = 0.0f;
 
 	/**
 	 * THE TRIGGERING ENEMY OF A TRAP SET OFF BY A ROW (H6 (a)): the nearest living enemy within this trap's own trigger

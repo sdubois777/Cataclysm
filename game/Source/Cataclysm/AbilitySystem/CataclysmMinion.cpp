@@ -6407,6 +6407,7 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	}
 
 	UCataclysmMinionBodyComponent::GoesOff(*this, Enemy);
+	NextSetOffIsSeenLaterSeconds = 0.0f;
 
 	// AND THE ENEMY THAT SET IT OFF REMEMBERS IT, the first triggering of this player's traps it set off and no later
 	// one: this trap and this triggering's count. The Saboteur's device conditions, 2026-11-25, for Ambush's
@@ -6748,7 +6749,7 @@ int32 ACataclysmMinion::ArmSkillTrapsNear(const AActor* Player, const FVector& P
 }
 
 int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Place, float RadiusCm, bool bNearestOnly,
-											 const AActor* Except, bool bEvenForADeadPlayer)
+											 const AActor* Except, bool bEvenForADeadPlayer, float SeenLaterSeconds)
 {
 	UCataclysmAbilitySystemComponent* Theirs =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
@@ -6787,6 +6788,7 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 	for (ACataclysmMinion* Each : Standing)
 	{
 		Theirs->SkillTrapsSetOffThisChain.Add(TWeakObjectPtr<AActor>(Each));
+		Each->NextSetOffIsSeenLaterSeconds = SeenLaterSeconds;
 		Theirs->QueueSkillTrapSetOff(Each, bEvenForADeadPlayer);
 	}
 	return Standing.Num();
