@@ -16,11 +16,15 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "UnrealClient.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
@@ -36,7 +40,8 @@ namespace CataclysmDeathGroundsFilm
 	constexpr int32 FramesPerSecond = 30;
 	/** For the looks to load and the fog to be laid. */
 	constexpr int32 FramesBefore = 3 * FramesPerSecond;
-	/** Six pictures a second while it cracks, falls in and they climb out, then two a second. */
+	/** A picture of every frame while it cracks and falls in, 1.6 seconds, then six a second while they climb out, then two. */
+	constexpr int32 EveryFrames = 48;
 	constexpr int32 CloseFrames = 5 * FramesPerSecond;
 	constexpr int32 LastFrame = 12 * FramesPerSecond;
 	constexpr double MostSecondsToAFloor = 900.0;
@@ -74,6 +79,29 @@ namespace CataclysmDeathGroundsFilm
 #else
 		return false;
 #endif
+	}
+
+	/** How many frames lie between two pictures at this point. */
+	int32 Between(int32 Since)
+	{
+		return Since < EveryFrames ? 1 : Since < CloseFrames ? FramesPerSecond / 6 : FramesPerSecond / 2;
+	}
+
+	/**
+	 * THE PIT'S PICTURE, showing nothing, AND ITS DUST ARE DRAWN ONCE BEFORE THE FILM, because the editor compiles a material's shaders only when it
+	 * is first seen and draws its own pale green stand-in until then: that was the flat square of the first film. A packaged
+	 * game has them all, and no decal is drawn there before its drawing states are ready (`UDecalComponent::CreateSceneProxy`).
+	 */
+	void DrawOnceBefore(UWorld& World, const FVector& Where)
+	{
+		if (UMaterialInterface* const Look = LoadObject<UMaterialInterface>(nullptr, ACataclysmFloorObstacle::PitMaterialPath))
+		{
+			UGameplayStatics::SpawnDecalAtLocation(&World, Look, FVector(100.0), Where, FRotator(-90.0f, 0.0f, 0.0f), /*LifeSpan=*/2.0f);
+		}
+		if (UNiagaraSystem* const Dust = LoadObject<UNiagaraSystem>(nullptr, ACataclysmFloorObstacle::PitDustPath))
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(&World, Dust, Where);
+		}
 	}
 
 	/** The section that may fall nearest to a place seven metres up the picture from the player. */
@@ -118,6 +146,10 @@ namespace CataclysmDeathGroundsFilm
 				return true;
 			}
 			const int32 Since = Frame++ - FramesBefore;
+			if (Since == -FramesBefore)
+			{
+				DrawOnceBefore(*World, Player->GetActorLocation());
+			}
 			if (Since == 0)
 			{
 				Pit = FallBefore(*Mode, Player->GetActorLocation());
@@ -127,7 +159,7 @@ namespace CataclysmDeathGroundsFilm
 					return false;
 				}
 			}
-			if (Since >= 0 && Since % (Since < CloseFrames ? FramesPerSecond / 6 : FramesPerSecond / 2) == 0)
+			if (Since >= 0 && Since % Between(Since) == 0)
 			{
 				FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("death_grounds_%04d.png"), Since), /*bInShowUI=*/false,
 													  /*bAddFilenameSuffix=*/false);

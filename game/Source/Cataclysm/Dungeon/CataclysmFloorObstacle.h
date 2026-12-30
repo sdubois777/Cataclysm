@@ -118,11 +118,25 @@ public:
 	/** Puts the pit's picture on it, once it has been loaded. Asked again on every beat until then. */
 	void DrawThePit();
 
+	/** Where dust rose as the floor fell in: its middle and four places toward its rim. Empty before that, and for a pillar. */
+	const TArray<FVector>& DustPlaces() const { return DustRose; }
+
 	/** Whether a place on the floor lies in the pit's eight sides, or within `BeyondCm` of them. */
 	bool IsInThePit(const FVector& Where, float BeyondCm = 0.0f) const;
 
 	/** The pit's picture, made by `tools/generate_death_modifier_grounds.py`. */
 	static const TCHAR* const PitMaterialPath;
+
+	/**
+	 * THE DUST OF ITS FALL IS OPEN GRAVE'S (`NS_Death_Collapse`), where a floor falls in as well: grey-brown dust pressed up out
+	 * of the hole, and stones and earth that slide in after it, gone after 1.2 seconds. It is made for a hole of 5 m and rises
+	 * above the head at that size, so a pit has five small ones, 2.25 m each, which stay below the hip.
+	 */
+	static const TCHAR* const PitDustPath;
+	static constexpr float PitDustMadeForCm = 500.0f;
+	static constexpr float PitDustRadiusCm = 225.0f;
+	/** How far from the middle four of the five lie, so that they reach just over the rim. */
+	static constexpr float PitDustAsideCm = 230.0f;
 
 	/** Everything a pit needs to be seen, to be loaded before the first one opens. */
 	static TArray<FString> PitFiles();
@@ -173,9 +187,13 @@ private:
 	float FellAt = 0.0f;
 	/** A quarter turn or several, so that no two pits look the same. Its eight sides fit all of them. */
 	int32 QuarterTurns = 0;
+	TArray<FVector> DustRose;
 
 	/** The floor falls in: the pit's picture, what stops a step at its rim, and its part of the navigation mesh. */
 	void OpenThePit();
+
+	/** Dust rises out of it as it falls in, and with it the last stones slide down. */
+	void RaiseTheDust();
 
 	/** Sets what a pillar draws: the thin plate of its warning, or its full height. */
 	void DrawAs(bool bFullHeight);

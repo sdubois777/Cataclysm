@@ -8,7 +8,8 @@ arithmetic with numpy, the same picture every time. `generate_death_modifier_gro
 
 The form is that of `ground_pictures.py`, with two channels read otherwise, by the pit's own material:
 _A: R how deep, G HOW PALE THE BONE IS (0 is earth and stone), B when it gives way, one value for each plate of the old floor, A how much is replaced.
-_B: R and G the slope of R, B how open to the light, A THE CRACKS that run through the floor in the second before it gives way.
+_B: R and G the slope of R, B how open to the light, A THE CRACKS that run through the floor in the second before it gives way: 1 in the
+middle of one and falling evenly to nought beside it, so that the material says how far they gape (`gape`).
 """
 import pathlib
 import sys
@@ -27,6 +28,9 @@ RADIUS, DEEP = 400.0, 150.0
 #: THE PIT IS AN OCTAGON, WHOSE CORNERS LIE THIS FAR FROM THE MIDDLE OF A SIDE, as a share of its half width. What blocks the way has the same outline:
 #: `ACataclysmFloorObstacle::PitCornerShare`, so nobody is stopped by whole floor.
 CORNER = 0.6
+#: HOW FAR FROM ITS MIDDLE A CRACK IS KNOWN, 28 cm, and how much of that it gapes: hardly at first, 14 cm to each side when the floor gives way, and half of that once the pit is open.
+#: Seen from the game's camera the first ones, 4 cm to each side, were lost among the joints of the floor's own stones (2026-12-30).
+KNOWN, GAPES, STAYS = 0.07, 0.50, 0.25
 #: How much larger than life the bones are: seen from 8 m a true finger is one point wide. And how many fall.
 LARGER = 1.6
 FALLEN = 2600
@@ -194,11 +198,19 @@ def pit(seed=77, size=SIZE):
     turn = np.clip(np.hypot(*middles.T) * 0.8 + rng.uniform(-0.15, 0.15, len(middles)), 0, 1)
     a[..., 2] = np.where(torn > -0.08, turn[which], far)
     a[..., 1] = pale
-    # THE CRACKS: between the plates, and thinner a little way beyond them.
+    # THE CRACKS: between the plates, here wide and there narrow with ragged edges, and thinner a little way beyond them.
     near = smooth(-0.20, -0.02, torn)
-    lines = 1 - smooth(0.002 + 0.008 * noise(rng, 20, size), 0.014, crack)
-    b[..., 3] = np.clip(lines * near * (0.55 + 0.6 * noise(rng, 30, size)), 0, 1)
+    b[..., 3] = np.clip(1 - (crack + 0.024 * (noise(rng, 45, size) - 0.5) + 0.030 * (grain - 0.5)) / (KNOWN * (0.45 + 1.1 * noise(rng, 14, size))), 0, 1) * near
     return a, b
+
+
+def gape(crack, share):
+    """What of the cracks' picture is open when they gape by this share. The material's `GAPE`."""
+    return smooth(1 - share - 0.001, 1 - 0.75 * share, crack) * smooth(0.0, 0.08, share)
+
+
+#: What Death's enemies shine in, as the game gives it to the material (measured in its first film). For the drawing only.
+PALE = np.array([0.22, 0.75, 0.50])
 
 
 def seen(a, b, floor, warned=None, at=(0.0, 0.0), wide=1100, high=720, fov=90.0, arm=800.0, pitch=60.0):
@@ -221,9 +233,11 @@ def seen(a, b, floor, warned=None, at=(0.0, 0.0), wide=1100, high=720, fov=90.0,
         q = on[..., :2]
         pa, pb = look(a, q), look(b, q)
         out = np.hypot(q[..., 0], q[..., 1])[..., None] / RADIUS
-        come = smooth(0.0, 0.25, 1.5 * warned - out)
-        line = pb[..., 3:4] * come * within
-        colour = ground * (1 - 0.30 * pa[..., 3:4] * come * within) * (1 - 0.95 * line) + line * np.array([0.27, 0.69, 0.84]) * 0.32 * smooth(0.35, 0.95, pb[..., 3:4])
+        come = smooth(0.0, 0.4, 1.5 * warned + 0.1 - out)
+        line = gape(pb[..., 3:4], GAPES * come) * within
+        deep = smooth(1 - 0.8 * GAPES * come, 1.02, look(b, q + slope * 30)[..., 3:4]) * smooth(0.0, 0.08, come) * line
+        cover = 1 - (1 - 0.30 * pa[..., 3:4] * come * within) * (1 - 0.97 * line)
+        colour = ground * (1 - cover) + np.array([0.045, 0.037, 0.030]) * (0.15 + pb[..., 2:3] * look(a, q * 3)[..., 0:1]) * line * (1 - deep) * cover + PALE * 0.09 * deep * smooth(0.1, 0.6, warned)
         return np.clip(colour, 0, 1) ** (1 / 2.2)
     hit, done = np.ones(on.shape[:2]), np.zeros(on.shape[:2], bool)
     for k in range(1, 129):
@@ -244,7 +258,7 @@ def seen(a, b, floor, warned=None, at=(0.0, 0.0), wide=1100, high=720, fov=90.0,
     colour = colour * (0.12 + 0.88 * smooth(0.30, 0.62, n[..., 2:3]))
     dark = (0.04 + 0.96 * pb[..., 2:3] ** 1.5) * (1 - 0.62 * smooth(0.25, 1.0, pa[..., 0:1]))
     cover = pa[..., 3:4] * within
-    line = pb[..., 3:4] * within * (1 - cover)
+    line = gape(pb[..., 3:4], STAYS) * within * (1 - cover)
     out = ground * (1 - 0.9 * line) * (1 - cover) + colour * dark * lit * cover
     return np.clip(out, 0, 1) ** (1 / 2.2)
 

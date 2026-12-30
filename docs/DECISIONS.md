@@ -11,12 +11,15 @@ think."
 **Cryptquake.** The rule did run: the logs show one or two sections a floor. It could not be seen for what it was. A section was the engine's grey cube pressed
 flat, and three of the floor's own creatures came beside it.
 
-- **A section is a pit of old bones in the floor.** For one second the slabs crack, then they fall in from the middle outward. The pit looks 1.5 m deep; plates
+- **A section is a pit of old bones in the floor.** For one second dark cracks run through the slabs from the middle outward and gape wider, up to 28 cm, with a
+  faint pale green deep inside; then the slabs fall in, in the same order. Grey-brown dust rises below the hip, a few stones slide in, and both are gone
+  after about a second: Open Grave's dust, because a floor falls in there too. The pit looks 1.5 m deep; plates
   of the floor hang at its rim and skeleton hands reach over it.
 - **It stays a hole you walk around**, as the owner chose on 2026-11-29. What stops a step is what is seen to be open: eight sides, no longer a square. Shots
   still fly over it.
 - **Eight skeletons climb out of it, over its rim on every side**, and come for the player. They wear the body of the Risen of the Death arena, have an Imp's
-  health and hit, are Common, and take 1.5 seconds to climb. Before, it was three of whatever the floor had.
+  health and hit, are Common, and take 1.5 seconds to climb. **Whatever climbs out of the ground has its name and health bar once half of it is out**, in every
+  fight. Before, it was three of whatever the floor had.
 - **It falls where the player sees it:** 6 to 9 m away first, and up to 12 m only when there is no room nearer. Before, it was always 6 to 12 m, and the picture
   ends about 8 m to each side.
 - **Every 10 seconds and three sections a floor stay.**

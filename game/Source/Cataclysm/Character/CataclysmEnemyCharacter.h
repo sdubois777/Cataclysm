@@ -1656,6 +1656,9 @@ public:
 	/** Whether it is still climbing out of the ground. */
 	bool IsClimbing() const { return bClimbing; }
 
+	/** Whether more than half of its climb is still before it: nothing is written over it until then, since there is hardly a body under the words. */
+	bool IsMostlyInTheGround() const;
+
 	/** Seconds since its climb began. */
 	float ClimbedSeconds() const { return ClimbSeconds; }
 

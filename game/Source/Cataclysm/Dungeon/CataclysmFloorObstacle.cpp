@@ -16,16 +16,20 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NavAreas/NavArea_Null.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 const FName ACataclysmFloorObstacle::PillarProfile(TEXT("BlockAll"));
 const FName ACataclysmFloorObstacle::PitProfile(TEXT("InvisibleWall"));
 const TCHAR* const ACataclysmFloorObstacle::PitMaterialPath = TEXT("/Game/Effects/Materials/M_Death_BonePit.M_Death_BonePit");
+const TCHAR* const ACataclysmFloorObstacle::PitDustPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Collapse.NS_Death_Collapse");
 
 TArray<FString> ACataclysmFloorObstacle::PitFiles()
 {
-	return {PitMaterialPath};
+	return {PitMaterialPath, PitDustPath};
 }
 
 void UCataclysmPitNavigationBlock::GetNavigationData(FNavigationRelevantData& Data) const
@@ -159,6 +163,7 @@ void ACataclysmFloorObstacle::OpenThePit()
 {
 	FellAt = static_cast<float>(GetWorld()->GetTimeSeconds());
 	DrawThePit();
+	RaiseTheDust();
 
 	TArray<FVector2D> Corners;
 	for (const FVector2D& One : {FVector2D(1.0, PitCornerShare), FVector2D(PitCornerShare, 1.0), FVector2D(-PitCornerShare, 1.0), FVector2D(-1.0, PitCornerShare),
@@ -195,6 +200,31 @@ void ACataclysmFloorObstacle::OpenThePit()
 		Hole->Corners.Add(FVector2D(GetActorLocation()) + Corner);
 	}
 	NavBlock = Hole;
+}
+
+void ACataclysmFloorObstacle::RaiseTheDust()
+{
+	const FVector Middle(GetActorLocation().X, GetActorLocation().Y, FloorZ);
+	DustRose = {Middle};
+	// NOT IN LINE WITH ITS SIDES, nor the same way twice.
+	const float Turned = FMath::FRandRange(0.0f, 90.0f);
+	for (int32 Each = 0; Each < 4; ++Each)
+	{
+		DustRose.Add(Middle + FRotator(0.0f, Turned + 90.0f * Each, 0.0f).Vector() * PitDustAsideCm);
+	}
+	UNiagaraSystem* const System = FCataclysmReadyAssets::Get<UNiagaraSystem>(PitDustPath);
+	for (const FVector& Where : DustRose)
+	{
+		UNiagaraComponent* const Dust = System ? UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(), System, Where, FRotator::ZeroRotator, FVector(PitDustRadiusCm / PitDustMadeForCm), /*bAutoDestroy=*/true,
+			/*bAutoActivate=*/false) : nullptr;
+		if (Dust)
+		{
+			// THE EFFECT IS TOLD HOW FAR BELOW IT THE FLOOR LIES, and it starts on it.
+			Dust->SetVariableFloat(TEXT("Floor"), 0.0f);
+			Dust->Activate(/*bReset=*/true);
+		}
+	}
 }
 
 bool ACataclysmFloorObstacle::IsInThePit(const FVector& Where, float BeyondCm) const
