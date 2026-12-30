@@ -1019,13 +1019,23 @@ bool FCataclysmLooksGoToTheShotTest::RunTest(const FString&)
 	Give(Answer, Row, {EMoment::Leave, EMoment::Arrive}, ESize::Body);
 	FUser User(World, TEXT("Greataxe"));
 	UCataclysmProjectileSkill* Skill = User.System ? Cast<UCataclysmProjectileSkill>(User.Learn(Row)) : nullptr;
-	if (!TestNotNull(TEXT("set-up: the skill"), Skill)
-		|| !TestTrue(TEXT("set-up: it is thrown"), User.UseAimedAt(*Skill, FVector(8.0f * M, 0.0f, 0.0f))))
+	if (!TestNotNull(TEXT("set-up: the skill"), Skill))
+	{
+		return false;
+	}
+	// WITH THE ROW THAT GIVES THE SECOND PRESS ITS MEANING: only then does a player's throw wait for what it threw, and
+	// only a use that waits can be taken to its shot (the owner's rule of 2026-12-30).
+	Wears(User, {{UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 1.0f}});
+	if (!TestTrue(TEXT("set-up: it is thrown"), User.UseAimedAt(*Skill, FVector(8.0f * M, 0.0f, 0.0f))))
 	{
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 1.5f);
 	Fly(World, 0.2f);
+	if (!TestTrue(TEXT("set-up: its use waits for the axe"), Skill->IsActive() && Skill->InFlight))
+	{
+		return false;
+	}
 	const FVector Was = User.Character->GetActorLocation();
 	if (!TestTrue(TEXT("set-up: the user goes to it"), Skill->GoToTheShot()))
 	{

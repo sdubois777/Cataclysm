@@ -5808,6 +5808,18 @@ void UCataclysmAbilitySystemComponent::NoteSkillUseBegan(const FGameplayAbilityS
 	if (SwingSeconds > 0.0f && World)
 	{
 		const float Now = World->GetTimeSeconds();
+		// A HELD KEY LOSES NO TIME TO WHOLE FRAMES. A skill that waits out its own swing begins again in the first frame
+		// after that swing was over, and its next was counted from that frame, so every use of a held Heavy took up to a
+		// frame longer than its use time states. It is counted from when the last swing was over, if that was within
+		// this frame: the basic attack's rule of 2026-12-21 (`ACataclysmPlayerController::TrySwing`), the owner's of
+		// 2026-12-30 for every skill with no cooldown. One over earlier than that, because no key was held, is counted
+		// from now, so no time is ever owed.
+		float From = Now;
+		if (const float* const LastWasOver = SwingsInUse.Find(Handle);
+			LastWasOver && *LastWasOver <= Now && Now - *LastWasOver <= World->GetDeltaSeconds() && WaitsOutItsOwnSwing(Handle))
+		{
+			From = *LastWasOver;
+		}
 		for (auto Swing = SwingsInUse.CreateIterator(); Swing; ++Swing)
 		{
 			if (Swing.Value() <= Now)
@@ -5815,7 +5827,7 @@ void UCataclysmAbilitySystemComponent::NoteSkillUseBegan(const FGameplayAbilityS
 				Swing.RemoveCurrent();
 			}
 		}
-		SwingsInUse.Add(Handle, Now + SwingSeconds);
+		SwingsInUse.Add(Handle, From + SwingSeconds);
 	}
 	if (bWholeRunBlocks)
 	{
@@ -5841,6 +5853,13 @@ bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilityS
 
 	// OR ANOTHER SKILL IN USE, for every skill but one that places a gadget in the hands of a Field Engineer.
 	return AnotherSkillIsInUse(Pressing) && !MayBeginBesideAnother(Pressing);
+}
+
+bool UCataclysmAbilitySystemComponent::IsInsideItsOwnSwing(const FGameplayAbilitySpecHandle Of) const
+{
+	const UWorld* World = GetWorld();
+	const float* const ItsOwnEnds = SwingsInUse.Find(Of);
+	return World && ItsOwnEnds && World->GetTimeSeconds() < *ItsOwnEnds;
 }
 
 bool UCataclysmAbilitySystemComponent::AnotherSkillIsInUse(const FGameplayAbilitySpecHandle Than) const

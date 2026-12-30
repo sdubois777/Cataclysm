@@ -915,6 +915,9 @@ bool FCataclysmRemovedShotTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// A THROW WHOSE SECOND PRESS HAS A MEANING WHILE IT FLIES, so its use waits for it: since 2026-12-30 a player's throw
+	// with no such text is over as it leaves the hand (`UCataclysmProjectileSkill::UseEndsAsItsShotsLeave`).
+	Keys.Wears(UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 1.0f);
 	Keys.Press(ECataclysmAbilitySlot::Heavy, 3);
 	// IT LEAVES THE HAND WHEN THE THROW'S SWING CONNECTS, a part of a second after the press.
 	int32 Flying = 0;

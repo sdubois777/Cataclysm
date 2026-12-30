@@ -2,6 +2,104 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — A skill can be used again when its own swing is over: nothing it has thrown, left behind or still does keeps it waiting
+
+**SAID FIRST.**
+- **Nothing here has been run in Unreal, and nobody has played it.** The tests named below were written and not run.
+- **One reading of the rule is a judgement and is the owner's to overturn:** a skill WITH a cooldown is still not held by its own
+  swing (2026-12-16, below). Only what it threw no longer holds it.
+- **Not changed:** a ring that rolls out (Requiem's row), hauls (Last Toll) and bowls still hold their use. All are Ultimates or rows
+  on long cooldowns, and none can be used again sooner today.
+
+**THE OWNER, 2026-12-30.** 10:38: "Can you also verify for me that attack speed actually lowers the attack animations for abilities
+with no cd? I was trying it with the demonic axe heavy attack and it felt like I wasn't allowed to throw it again until it returned
+to me. Which kinda defeats the point." And about 10:41: "Yeah, all of them should be able to be used again, it should just be based
+on the character animation time for the swing effect I think? Otherwise, increasing attack speed does nothing if it's blocked on
+the full animation of whatever ability."
+
+**WHAT WAS WRONG.** Attack speed did shorten the movement and the wait (`AttackClipPlayRate`, `SecondsOfTheWholeSwing`). But a
+player's throw stayed in use until its last shot had finished (2026-10-12; kept for every skill but the basic attack on 2026-12-21,
+below), and an ability cannot begin again while it is in use, so a held key threw the next axe when the first was back. In the
+owner's log of 2026-12-29, 1,010 Caroms: the shortest time between two throws is 0.60 s, the swing; with four or more enemies
+touched it is 1.3 to 1.4 s. Of the 45 built skills without a cooldown nine fly and waited so: Carom, Siege Bolt, Armor Piercing
+Bolt, Lance of Nothing, Malefice, Null Bolt, Hungering Soul, Marrow Lance, Coffin Nail. So did every throw with a cooldown shorter
+than its flight.
+
+**THE RULING.** The owner's, above. Written out:
+
+1. **A player's skill can begin again when its own swing is over** (its use time times the swing interval), its cooldown has passed
+   and its cost can be paid. Nothing it has sent out (axe, bolt, lance, soul; bounces, the way back, splits, an end burst), left
+   behind (ground, a nail, an eye) or still does by itself (a wave, eruptions, the lances of detonated minions, a second blow)
+   keeps it waiting. For every slot.
+2. **Each use is its own.** A shot in the air has the damage, the charges and Fervour spent, the health paid, the bounces, "strikes
+   an enemy at most once" and the place of the use that fired it. A later use changes nothing about it, and a shot that lands
+   changes nothing about the use that runs by then.
+3. **Each use pays its cost. Nothing limits how many may fly at once.**
+4. **A held key loses no time to whole frames**: the next use of a skill without a cooldown is counted from when its swing was
+   over, if that was within the frame, as the basic attack's is since 2026-12-21.
+5. **Each throw is seen as its own axe.** The hand holds the weapon again as the next throw's movement begins, or as one comes back.
+   The catching movement plays only while the body does nothing else, so also after the use is over; a returning axe never cuts a
+   swing short and never empties the hand.
+6. **Not touched:** a use started in the player's name (a trap's, a gadget's, a copy's, an afterimage's), creatures and minions.
+
+**WHAT STILL WAITS, each by its own text.**
+
+| What | Its text | What holds it |
+|---|---|---|
+| Backswing, The Whole Weight, Warlord's Decree, Skull Splitter | "Draw the greatsword back and hold. Release at any time" | the hold |
+| Restless Spirits, Shard Rain, every rack | "Let six restless spirits loose over 2 seconds" | the rack while it throws; not their flight |
+| Wraith Knife with DTH-DAG-S-2 | "Casting Wraith Knife again while it is out takes you to the knife" | the second press has a meaning |
+| Soul Lance with DTH-SPR-S-1 | "stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back" | the second press has a meaning |
+| Emberhurl with DEM-GAX-S-1 | "Emberhurl carries you with the greataxe" | until you arrive |
+| Sundering Throw, Buried Fire | "Recall the sword after 5 seconds", "You fight unarmed until you do" | the weapon is away |
+| Gravepoint with DTH-DAG-H-6 | "cannot be used again until it returns 4 seconds later" | its text; it refuses from the throw, as before |
+| Cleaving Blow with WAR-AXE-H-7 | "until you walk over it you fight unarmed" | the weapon is away |
+| Grim Swath with DTH-GAX-H-4 | "can be held for up to 1.5 seconds" | the hold |
+| A channel, a spin, a cast that holds its caster, a charge, leap, flicker or pull, an aura, a lasting buff | | as before |
+
+Gut Wire and Impaler do not wait; what limits them is the 5 Fervour each trap reserves.
+
+**WHAT CHANGED.**
+- **`UCataclysmProjectileSkill::UseEndsAsItsShotsLeave` is true for a player's own throw of any slot**, unless its own text makes
+  it wait (`WaitsForWhatItThrew`: the four rows of the table that are throws). The shot is told as it leaves that its use is over.
+- **A shot carries the figures of its use** (`ACataclysmProjectile::FiguresOfItsUse`), and the skill is held to them while the shot
+  asks anything of it (`FCataclysmAsAnEarlierUse`): each hit, its landing and what that leaves, its splits, its burst, the lances
+  of the minions it detonated, a returning thrown blow.
+- **Eruptions and waves are kept by the use that made them.** Blood Pyre's row (DEM-FST-S-5) and Grim Swath's (DTH-GAX-H-3) held
+  one set for the skill; a second use would have overwritten the first, or ended it. A player's wave no longer holds its swing's
+  use open. A creature's still does.
+- **Sundering Arc's recall (WAR-GAX-H-1) takes the Spinning Axe thrown last that is still out**, whether its throw still runs or
+  not; another one flies on.
+- **The catching movement** plays for a shot whose use is over when no throw of that skill is being made and the body is free.
+- **The pace of a held key** in `UCataclysmAbilitySystemComponent::NoteSkillUseBegan`, for a skill without a cooldown.
+
+**A JUDGEMENT, NAMED AS ONE.** The rule's first point read to the letter, "its own swing is over AND its cooldown has passed", would
+make a skill with a cooldown wait for its own swing too. The decisions of 2026-12-16 ("No minimum cooldown is added. Pressing the
+same skill again is not blocked by its own swing") and of 2026-12-24 say it does not, and
+`Cataclysm.HeavyNoCooldown.ASkillWithACooldownIsNotBlockedByItsOwnSwing` holds it. They stand: the owner's complaint was a skill
+kept waiting too long, and nothing in it asks for a new wait. So a throw whose cooldown is cut below its swing can begin inside
+its own swing, as a strike with a cooldown already can.
+
+**THE GENRE.** In Path of Exile an attack's own time decides when the next begins, and Spectral Throw's copy of the weapon flies
+out and comes back, about 1.8 seconds at base, with an attack speed of 120% of base and no cooldown; the page speaks of an enemy
+being hit once "per attack" every 0.3 seconds ([Spectral Throw on poedb](https://poedb.tw/us/Spectral_Throw), read 2026-12-30; the
+wiki page the order named, <https://www.poewiki.net/wiki/Spectral_Throw>, refuses our reader). On the Last Epoch forum a player,
+not a developer, answers of Hammer Throw: "You can recast it as fast as your throwing attack speed allows"
+([Hammer Skill tree question](https://forum.lastepoch.com/t/hammer-skill-tree-question/54934), 2023-03-19). **No page was found
+that says in so many words that a second throw may begin before the first is back.** Both fit it and neither states it, so the
+owner's word decides.
+
+**This replaces** "For the basic attack only" and "Every other skill runs until its last projectile has finished" in the entry of
+2026-12-21 below, and for a player's own use the rule of 2026-10-12.
+
+**Tests:** `Cataclysm.ReadyAfterTheSwing.`, thirteen, in `game/Source/Cataclysm/Tests/CataclysmReadyAfterTheSwingTests.cpp`: Carom
+held at one, two and three times attack speed among three enemies; every built skill without a cooldown read from the table at each
+of the three, so a row added later is asked too; a held key and whole frames; the throws that still wait; two axes in the air; the
+figures of an earlier use; what a late shot leaves; eruptions; the recall; the wave; a throw with a short cooldown. **Without a
+test:** spread curses, a detonated minion's lance, a soul's leap, an eye, splits, and what the hand looks like.
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
@@ -6926,6 +7024,10 @@ as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated atta
 
 **WHAT DOES NOT CHANGE.** Every other skill runs until its last projectile has finished (2026-10-12). Another skill still
 waits for the whole swing of a basic attack.
+
+**REPLACED 2026-12-30 by the owner's word, for a player's own use:** "For the basic attack only" in the ruling above, and the first
+sentence of the paragraph above. Every skill's use is over as its shots leave the hand, but for those whose own text makes them
+wait. See the entry of 2026-12-30, "A skill can be used again when its own swing is over".
 
 **Tests:** `Cataclysm.BasicAttackPace.`, six.
 
