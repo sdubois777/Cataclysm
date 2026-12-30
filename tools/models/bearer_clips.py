@@ -346,8 +346,8 @@ def death_under(man, t, whole=1.5):
     knees = Pose(body=(5, 2, -44), lean=(8, 6, 6), waist=(8, 4, 3), chest=(8, 4, 4), neck=(10, 0, 0), head=(16, 8, 8), foot_R=(0, 30, 0), foot_L=(4, 34, 0), heels=(58, 60), hand_L=(8, -4, -14), hand_R=(-6, 0, -16), rocked=(-5, 4, 3), slid=(0, -3, 5), shrug_L=(0, -3), shrug_R=(0, -3))
     hangs = shifted(knees, body=(1, -2, -2), lean=(5, 1, 1), head=(6, 3, 3), rocked=(3, 1, 1))
     flat = _under_it(man)
-    rest = replace(flat, box=(17, 10, 61, 37, 18, 23), body=(5, -16, -81), head=(10, 18, 30))
-    return along([(0, _worn_as_free(man, Pose())), (0.34, _worn_as_free(man, knees)), (0.62, _worn_as_free(man, hangs)), (0.95, flat), (1.04, shifted(flat, body=(0, 0, 2.5), box=(1, 0, 5, 1, 2, 1))), (whole, rest)], t)
+    rest = replace(flat, box=(44, 0, 51, 43.2, 43.5, 7.8), body=(5, -16, -81), head=(10, 18, 30))
+    return along([(0, _worn_as_free(man, Pose())), (0.34, _worn_as_free(man, knees)), (0.62, _worn_as_free(man, hangs)), (0.95, flat), (1.04, shifted(flat, body=(0, 0, 2.5), box=(1, 0, 5, 1, 2, 1))), (1.36, rest), (1.43, shifted(rest, box=(0.5, 0, 1.5, 0.5, -2.0, 0))), (whole, rest)], t)
 
 
 def _on_his_side(man):
