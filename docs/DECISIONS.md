@@ -487,6 +487,10 @@ of the three, so a row added later is asked too; a held key and whole frames; th
 figures of an earlier use, and of one begun meanwhile; what a late shot leaves; eruptions; the recall; the wave, and its timer when the
 skill is taken away; a throw with a short cooldown. **Without a test:** spread curses, a detonated minion's lance, a soul's leap, an eye, splits, and what the hand looks like.
 
+**How many of a skill's flying effects are seen at once was raised with it**, because the axes of several throws are in the air together now and one effect more
+than the number allowed ends the oldest, whose axe or bolt then flies on without it: Carom 6 to 18, Harrower 6 to 12, Malefice 4 to 12, Hungering Soul 6 to 12,
+Coffin Nail 8 to 12, Thrown Axe 6 to 12 and 3 to 6 on its way back. All effects of players' skills together still stop at 40 (`FXT_PlayerSkill`).
+
 ---
 
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is

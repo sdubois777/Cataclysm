@@ -361,7 +361,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Axe_Support"), EMoment::Step, DemonicStreak, ESize::Length, WayLengthCm, 3},
 
 		// Carom: the axe spins from one enemy to the next, and each blow is brighter than the last.
-		{TEXT("Demonic_Axe_Heavy"), EMoment::Flight, DemonicWhirl, ESize::Body, FlightBodyCm, 6},
+		{TEXT("Demonic_Axe_Heavy"), EMoment::Flight, DemonicWhirl, ESize::Body, FlightBodyCm, 18},
 		{TEXT("Demonic_Axe_Heavy"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
 
 		// Butcher's Bill: a short tail of flame on each axe and no more, because thirty are thrown in eight seconds.
@@ -376,7 +376,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Axe_Movement"), EMoment::AtAPlace, DemonicThump, ESize::Body, NickBodyCm, 2},
 
 		// Harrower: the axe stays in the enemy and burns there, and a streak of fire goes with it into the next.
-		{TEXT("Demonic_Axe_Special"), EMoment::Flight, DemonicWhirl, ESize::Body, FlightBodyCm, 6},
+		{TEXT("Demonic_Axe_Special"), EMoment::Flight, DemonicWhirl, ESize::Body, FlightBodyCm, 12},
 		{TEXT("Demonic_Axe_Special"), EMoment::Hit, DemonicBite, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Axe_Special"), EMoment::Buried, DemonicLodged, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Axe_Special"), EMoment::TornFree, DemonicStreak, ESize::Length, WayLengthCm, 4},
@@ -563,7 +563,7 @@ namespace CataclysmSkillVisualsDemonicFile
 		{TEXT("Demonic_Wand_Support"), EMoment::Splashes, DemonicHexSpark, ESize::Length, WayLengthCm, StruckAtOnce},
 
 		// Malefice: a thin, crooked bolt, whose trail draws the bend when it seeks, and black threads that carry the struck one's curses to others.
-		{TEXT("Demonic_Wand_Heavy"), EMoment::Flight, DemonicCrooked, ESize::Body, FlightBodyCm, 4},
+		{TEXT("Demonic_Wand_Heavy"), EMoment::Flight, DemonicCrooked, ESize::Body, FlightBodyCm, 12},
 		{TEXT("Demonic_Wand_Heavy"), EMoment::Hit, DemonicHellBite, ESize::Body, NickBodyCm, StruckAtOnce},
 		{TEXT("Demonic_Wand_Heavy"), EMoment::Arrive, DemonicPuff, ESize::Body, NickBodyCm, 4},
 		{TEXT("Demonic_Wand_Heavy"), EMoment::HandedOn, DemonicBlackThread, ESize::Length, WayLengthCm, StruckAtOnce},
