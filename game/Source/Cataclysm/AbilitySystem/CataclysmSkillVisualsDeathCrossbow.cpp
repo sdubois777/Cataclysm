@@ -383,7 +383,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 		{TEXT("Death_Crossbow_Support"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Coffin Nail.
-		{TEXT("Death_Crossbow_Heavy"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 8},
+		{TEXT("Death_Crossbow_Heavy"), EMoment::Flight, DeathBoltTail, ESize::Radius, BoltTailCm, 12},
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Crossbow_Heavy"), EMoment::Nailed, DeathNailed, ESize::Body, BodyCm, StruckAtOnce},
 

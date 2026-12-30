@@ -157,7 +157,8 @@ def test_every_priced_question_says_the_chances_and_only_the_two_draws_say_the_r
     questions = re.findall(r"Message = UCataclysmForge::(\w+Question)\((.*?);", widget, flags=re.S)
     priced = [(name, flat(statement)) for name, statement in questions
               if "UCataclysmForgeCraft::KeptTextFor(" in statement]
-    assert len(priced) == 8, [name for name, _ in priced]
+    # NINE SINCE 2026-12-30: Change Base, which draws no roll.
+    assert len(priced) == 9, [name for name, _ in priced]
     draws = {"AffixWorkQuestion": "Plan.Craft == ECataclysmForgeAffixCraft::RerollValue",
              "AffixChangeQuestion": "!Plan.bShift"}
     for name, text in priced:

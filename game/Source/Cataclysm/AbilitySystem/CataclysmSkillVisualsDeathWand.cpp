@@ -434,7 +434,7 @@ namespace CataclysmSkillVisualsDeathWandFile
 		{TEXT("Death_Wand_Support"), HeldWispFlies, DeathFlies, ESize::Length, FliesCm, 6},
 
 		// Hungering Soul.
-		{TEXT("Death_Wand_Heavy"), EMoment::Flight, DeathWake, ESize::Radius, WakeCm, 6},
+		{TEXT("Death_Wand_Heavy"), EMoment::Flight, DeathWake, ESize::Radius, WakeCm, 12},
 		{TEXT("Death_Wand_Heavy"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("Death_Wand_Heavy"), BreathToTheUser, DeathBreath, ESize::Length, BreathCm, StruckAtOnce},
 		{TEXT("Death_Wand_Heavy"), GnawsInTheChest, DeathGnaws, ESize::Body, BodyCm, StruckAtOnce},

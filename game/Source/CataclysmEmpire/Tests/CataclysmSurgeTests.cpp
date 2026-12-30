@@ -982,8 +982,10 @@ bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// TWO FEWER AND NOT FIVE, since 2026-12-30: a dungeon's floors stop at half its starting depth, and five off an
+	// Outpost's 7 to 10 would be stopped there. The stopped case is the last check of this test.
 	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
-	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 5.0f);
+	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
 	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
 	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
 
@@ -1001,8 +1003,8 @@ bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
 	const FCataclysmDungeon Both =
 		Scheduler->MakeDungeon(3, *Map->Find(Rim[3]), 1, D);
 
-	// THE CONTROL. If the plain dungeon were already near the floor of one,
-	// taking five off would be clamped and nothing below would mean anything.
+	// THE CONTROL. If the plain dungeon were already near half its depth,
+	// taking two off would be clamped and nothing below would mean anything.
 	if (!TestTrue(TEXT("the plain dungeon is deep enough to shorten"),
 				  Plain.Floors > 6))
 	{
@@ -1011,8 +1013,8 @@ bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("five more floors is five more floors"), Deeper.Floors,
 			  Plain.Floors + 5);
-	TestEqual(TEXT("five fewer is five fewer"), Shallower.Floors,
-			  Plain.Floors - 5);
+	TestEqual(TEXT("two fewer is two fewer"), Shallower.Floors,
+			  Plain.Floors - 2);
 	TestEqual(TEXT("and holding both gives the difference"), Both.Floors,
 			  Plain.Floors + 3);
 
@@ -1040,16 +1042,33 @@ bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and a shallower one bites sooner"),
 			 Shallower.ResolveDays < Plain.ResolveDays);
 
-	// A DUNGEON NEVER HAS FEWER THAN ONE FLOOR, which is what "to a minimum of 1"
-	// in the sheet says and what would otherwise be an unwalkable dungeon.
+	// A DUNGEON NEVER HAS FEWER THAN HALF THE FLOORS IT STARTED WITH, ROUNDED UP: the owner, 2026-12-30, "limiting how
+	// many floors you can reduce dungeons to". Until then this was one floor, "to a minimum of 1" in the sheet.
 	Give(*Map, Rim[4], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
 
 	FRandomStream E(9001);
 	const FCataclysmDungeon Floored =
 		Scheduler->MakeDungeon(4, *Map->Find(Rim[4]), 1, E);
 
-	TestEqual(TEXT("five hundred fewer floors still leaves one"),
-			  Floored.Floors, 1);
+	TestEqual(TEXT("**five hundred fewer floors still leaves half of them, rounded up**"),
+			  Floored.Floors, FMath::DivideAndRoundUp(Plain.Floors, 2));
+	TestTrue(TEXT("which is more than the one floor it left until 2026-12-30"), Floored.Floors > 1);
+
+	// AND THE CITY AND THE TREE TOGETHER STOP AT THE SAME HALF: three from the tree on top of the city's five hundred,
+	// and three from the tree on top of the city's two, which alone would not reach it.
+	Scheduler->FloorsTheTreeAdds = -3;
+	FRandomStream F(9001), G(9001);
+	const FCataclysmDungeon Together = Scheduler->MakeDungeon(5, *Map->Find(Rim[4]), 1, F);
+	const FCataclysmDungeon CityAndTree = Scheduler->MakeDungeon(6, *Map->Find(Rim[2]), 1, G);
+	Scheduler->FloorsTheTreeAdds = 0;
+	TestEqual(TEXT("**the tree's floors on top of the city's take no more**"), Together.Floors, Floored.Floors);
+	TestEqual(TEXT("**two from the city and three from the tree: five fewer, or half, whichever is more**"),
+			  CityAndTree.Floors, FMath::Max(FMath::DivideAndRoundUp(Plain.Floors, 2), Plain.Floors - 5));
+	TestEqual(TEXT("the starting depth is still the roll"), Together.BaseFloors(), Plain.Floors);
+	TestEqual(TEXT("the fewest floors of 5 are 3"), UCataclysmSurgeScheduler::FewestFloorsFor(5), 3);
+	TestEqual(TEXT("of 10, 5"), UCataclysmSurgeScheduler::FewestFloorsFor(10), 5);
+	TestEqual(TEXT("of 51, 26"), UCataclysmSurgeScheduler::FewestFloorsFor(51), 26);
+	TestEqual(TEXT("and of 1, 1"), UCataclysmSurgeScheduler::FewestFloorsFor(1), 1);
 
 	return true;
 }
@@ -1953,8 +1972,9 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 /**
  * A COW LEVEL'S FLOORS ARE NEVER LOWERED, and floors added still deepen it. The owner, 2026-12-27: "Cow levels aren't
  * supposed to let you reduce the number of floors". Four seeds that roll one, each made five times from the same draws: as
- * it is, with a city that takes 500 floors off, under Tactical Entry, under a tree that takes 5 off, and with a city that
- * adds 5. CONTROL: a dungeon of another sub-type loses floors to each of the first three.
+ * it is, with a city that takes 500 floors off, under Tactical Entry, under a tree that takes 2 off, and with a city that
+ * adds 5. CONTROL: a dungeon of another sub-type loses floors to each of the first three (to half of them at most, since
+ * 2026-12-30).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCowLevelFloorsTest,
 	"Cataclysm.Surge.ACowLevelsFloorsAreNeverLoweredAndAddedOnesStillDeepenIt",
@@ -1997,14 +2017,15 @@ bool FCataclysmSurgeCowLevelFloorsTest::RunTest(const FString& Parameters)
 		}
 		const FCataclysmDungeon CityTakes = MadeWith(Seed, Rim[1], 0, 0);
 		const FCataclysmDungeon Halved = MadeWith(Seed, Rim[0], 1, 0);
-		const FCataclysmDungeon TreeTakes = MadeWith(Seed, Rim[0], 0, -5);
+		const FCataclysmDungeon TreeTakes = MadeWith(Seed, Rim[0], 0, -2);
 		if (!bCow)
 		{
 			++Others;
-			TestEqual(TEXT("CONTROL: another dungeon in the same city has one floor"), CityTakes.Floors, 1);
+			TestEqual(TEXT("CONTROL: another dungeon in the same city has half its floors, rounded up"), CityTakes.Floors,
+					  FMath::DivideAndRoundUp(Plain.Floors, 2));
 			TestEqual(TEXT("CONTROL: and half its floors under Tactical Entry"), Halved.Floors,
 					  FMath::DivideAndRoundUp(Plain.Floors, 2));
-			TestEqual(TEXT("CONTROL: and five fewer from the tree"), TreeTakes.Floors, Plain.Floors - 5);
+			TestEqual(TEXT("CONTROL: and two fewer from the tree"), TreeTakes.Floors, Plain.Floors - 2);
 			continue;
 		}
 		++CowLevels;
@@ -4375,11 +4396,12 @@ bool FCataclysmSurgeFloorUpgradeHitTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE FOUR COMBINATIONS, AND A FIFTH THAT THE CLAMP AT ONE FLOOR STOPS
-	// SHORT: none, deeper by five, shallower by five, both (five more and two
-	// fewer), and five hundred fewer.
+	// THE FOUR COMBINATIONS, AND A FIFTH THAT THE CLAMP AT HALF THE STARTING
+	// DEPTH STOPS SHORT: none, deeper by five, shallower by two, both (five more
+	// and two fewer), and five hundred fewer. Shallower by five until 2026-12-30,
+	// which that clamp would now stop on an Outpost's 7 to 10 floors.
 	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
-	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 5.0f);
+	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
 	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
 	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
 	Give(*Map, Rim[4], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
@@ -4399,7 +4421,7 @@ bool FCataclysmSurgeFloorUpgradeHitTest::RunTest(const FString& Parameters)
 	const FCataclysmDungeon Floored =
 		Scheduler->MakeDungeon(4, *Map->Find(Rim[4]), 1, E);
 
-	// SET-UP. Near one floor, taking five off would be clamped and the
+	// SET-UP. Near half its depth, taking two off would be clamped and the
 	// "shallower" case would be the clamped case twice.
 	if (!TestTrue(TEXT("set-up: the plain dungeon is deep enough to shorten"),
 				  Plain.Floors > 6))
@@ -4430,12 +4452,12 @@ bool FCataclysmSurgeFloorUpgradeHitTest::RunTest(const FString& Parameters)
 	// upgrade that did nothing at all would leave the hit alone too.
 	TestEqual(TEXT("CONTROL: the deeper dungeon has five more floors"),
 			  Deeper.Floors, Plain.Floors + 5);
-	TestEqual(TEXT("CONTROL: the shallower one has five fewer"),
-			  Shallower.Floors, Plain.Floors - 5);
+	TestEqual(TEXT("CONTROL: the shallower one has two fewer"),
+			  Shallower.Floors, Plain.Floors - 2);
 	TestEqual(TEXT("CONTROL: the one holding both has three more"),
 			  Both.Floors, Plain.Floors + 3);
-	TestEqual(TEXT("CONTROL: five hundred fewer leaves one floor"),
-			  Floored.Floors, 1);
+	TestEqual(TEXT("CONTROL: five hundred fewer leaves half the floors, rounded up"),
+			  Floored.Floors, FMath::DivideAndRoundUp(Plain.Floors, 2));
 
 	TestTrue(TEXT("CONTROL: the deeper dungeon takes longer to walk"),
 			 Deeper.WalkDays > Plain.WalkDays);
@@ -4449,13 +4471,13 @@ bool FCataclysmSurgeFloorUpgradeHitTest::RunTest(const FString& Parameters)
 	// WHAT EACH DUNGEON STORES: the floors the upgrades moved, after the clamp.
 	TestEqual(TEXT("the deeper dungeon stores five floors added"),
 			  Deeper.UpgradeFloors, 5);
-	TestEqual(TEXT("the shallower one stores five removed"),
-			  Shallower.UpgradeFloors, -5);
+	TestEqual(TEXT("the shallower one stores two removed"),
+			  Shallower.UpgradeFloors, -2);
 	TestEqual(TEXT("the one holding both stores three added"),
 			  Both.UpgradeFloors, 3);
 	TestEqual(TEXT("the clamped one stores what was removed and not five "
 				   "hundred"),
-			  Floored.UpgradeFloors, 1 - Plain.Floors);
+			  Floored.UpgradeFloors, FMath::DivideAndRoundUp(Plain.Floors, 2) - Plain.Floors);
 
 	// AND THE HIT IS THE PLAIN DUNGEON'S, FOR EVERY ONE OF THEM.
 	TestEqual(TEXT("the deeper dungeon hits at the plain one's scale"),
@@ -4464,7 +4486,7 @@ bool FCataclysmSurgeFloorUpgradeHitTest::RunTest(const FString& Parameters)
 			  Shallower.BiteScale(), Plain.BiteScale(), 0.0001f);
 	TestEqual(TEXT("the one holding both hits at the plain one's scale"),
 			  Both.BiteScale(), Plain.BiteScale(), 0.0001f);
-	TestEqual(TEXT("the one-floor dungeon hits at the plain one's scale"),
+	TestEqual(TEXT("the dungeon cut to half hits at the plain one's scale"),
 			  Floored.BiteScale(), Plain.BiteScale(), 0.0001f);
 
 	return true;

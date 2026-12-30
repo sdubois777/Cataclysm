@@ -308,12 +308,21 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 		}
 	}
 
-	// 5. THE CHARACTER, WHICH REFUSES BEFORE IT CHANGES ANYTHING.
+	// 5. THE CHARACTER, WHICH REFUSES BEFORE IT CHANGES ANYTHING. THE RESTORED RUN IS THE GAME'S FIRST, none when the
+	// record holds none: the character going back reads the empire upgrade tree for the tier its run has open
+	// (`UCataclysmGameInstance::OpenTierFor`), when a Consumption mark of the old limits is measured against the residue
+	// Residue Protocols leaves. With the run held before, or none, that was another character's tier or tier 1, the node
+	// slept, the mark stayed, and the next save said the check was done. A RUN THAT COULD NOT BE READ is begun below,
+	// after the character, whose tree its cities are built from: its character goes back with no run held.
+	// THE RUN HELD BEFORE COMES BACK WHEN THE CHARACTER REFUSES, so a refused load still changes nothing.
 	FCataclysmLoadReport Report;
 	{
+		UCataclysmEmpireRun* HeldBefore = Instance->EmpireRun.Get();
+		Instance->EmpireRun = RestoredEmpire;
 		FString Why;
 		if (!FCataclysmSaveApply::CharacterInto(*SavedCharacter, Character, Report.SkillsRefused, Why))
 		{
+			Instance->EmpireRun = HeldBefore;
 			return Refused(FString::Printf(TEXT("the character record would not go back: %s"), *Why));
 		}
 	}
@@ -325,13 +334,12 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 		CharactersOnTheFloor = SavedRun->Floor.Characters;
 	}
 
-	// NOTHING BELOW REFUSES. The run becomes the game's, a new one when it could not be read.
+	// NOTHING BELOW REFUSES. The restored run is the game's already (step 5); a new one is begun when it could not be read.
 	FGuid RunId;
 	int32 ResumeFloor = 1; // The floor a resumed walk goes on at.
 	if (SavedRun)
 	{
 		RunId = SavedRun->RunId;
-		Instance->EmpireRun = RestoredEmpire;
 
 		// AND THE EMPIRE UPGRADE TREE THE LOADED CHARACTER HOLDS, which the saved run does not: its cities and timers were
 		// saved as the tree's base. The character went back above, so its tree is the one read. Issue #2741 slice 3a.
@@ -469,6 +477,20 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 		Instance->BeginACharactersEmpireRun(Seed, SavedCharacter->CataclysmOrderSeed, ECataclysmSurgeMode::Static,
 											static_cast<int32>(SavedCharacter->Partition.Lethality),
 											SavedCharacter->DifficultyTier); // A load's new run: at the character's tier.
+	}
+
+	// A SOLO SELF-FOUND CHARACTER'S GOLD IS ALL ITS OWN: its balance is shared with nothing, so none of it can be gold of
+	// earlier runs. A run record written before 2026-12-30 holds no `GoldOfThisRun` and reads 0, and a run begun above
+	// because the record could not be read starts at 0; without this, what the character saved before that day would
+	// be closed above 150,000 or 400,000 once it wins its present tier. AN ORDINARY CHARACTER IS LEFT AS READ: nothing
+	// can tell what it earned from what its account held before. `docs/DECISIONS.md`, 2026-12-30.
+	if (const ACataclysmPlayerState* State = Character.GetPlayerState<ACataclysmPlayerState>())
+	{
+		UCataclysmEmpireRun* Run = Instance->EmpireRun.Get();
+		if (Run != nullptr && State->GetPartition().bSoloSelfFound)
+		{
+			Run->GoldOfThisRun = FMath::Max(Run->GoldOfThisRun, State->GetOwnGold());
+		}
 	}
 
 	// THE WRITER GOES ON INTO THE LOADED SLOTS, FROM THE LOADED RECORDS, on the saved floor when there is one.

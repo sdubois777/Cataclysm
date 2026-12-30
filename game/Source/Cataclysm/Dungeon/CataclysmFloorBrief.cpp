@@ -539,6 +539,8 @@ FCataclysmFloorBrief FCataclysmDungeonFloorRules::BriefFor(
 	Brief.bArena = Dungeon.bCataclysmArenas;
 	// AND WHOSE ARENA, on an arena only (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
 	Brief.ArenaCataclysm = Dungeon.bCataclysmArenas ? Dungeon.ArenaCataclysm : ECataclysmType::None;
+	// AND THE SHARE OF ITS COMMONS THE TREE RAISES (Hunting Grounds, 2026-12-30), for every rank rolled on the floor.
+	Brief.CommonEnemiesRaised = FMath::Clamp(Dungeon.CommonEnemiesRaised, 0.0f, 1.0f);
 
 	return Brief;
 }

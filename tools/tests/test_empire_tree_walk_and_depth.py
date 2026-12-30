@@ -84,8 +84,9 @@ def test_the_tables_walk_and_floor_nodes_are_the_simulations_explorer_preset() -
     assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type == 0.0
     assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type_cap == 0.0
 
-    # THE FLAT FLOOR NODES OF THE EXPLORER BRANCH at full: Architect of Greed, Deep Boring, Charted Shortcuts and
-    # Collapsed Passages; Exclusionary Mapping until 2026-12-17, an experience node since. The
+    # THE FLAT FLOOR NODES OF THE EXPLORER BRANCH at full: Architect of Greed, Deep Boring and Collapsed Passages;
+    # Exclusionary Mapping until 2026-12-17, an experience node since, and Charted Shortcuts until 2026-12-30, Hunting
+    # Grounds since, which moves no floor. The
     # Collector's Decree is a capstone option and Architectural Insight counts Architect points; the preset, a pure
     # Explorer build, holds neither (config.py, beside `TREE_EXPLORER_AS_DESIGNED`).
     branch = sum(effect[1] * points[name] for name, effect in effects_of("FloorsAdded") if name in points)

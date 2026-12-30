@@ -225,6 +225,125 @@ bool FCataclysmRarityDrawTest::RunTest(const FString&)
 }
 
 /**
+ * HUNTING GROUNDS: a share of the Commons is rolled as a higher rank, in the higher ranks' own proportion, from the same
+ * one draw. The owner, 2026-12-30: "changing those to something like increasing enemy rarities? So the player could
+ * "juice" their dungeons by ramping the number of stronger enemies". The node's text: "2.5% of a dungeon's ordinary
+ * enemies per point become Elites, Legendaries or Heralds instead."
+ *
+ * - THE WEIGHTS at a share of 0.5, the node's 20 points: Common keeps half its weight and each higher rank gains the
+ *   moved half in the proportion of the table's own weights (20:15:6 on 2026-12-30), so their sum is what it was and a
+ *   boss rank stays at 0.
+ * - AT A SHARE OF 0 every draw of 20,000 is the draw without the parameter, and the weights are the table's own.
+ * - ONE DRAW EITHER WAY: after the same number of rolls two streams from one seed stand at the same place, whatever
+ *   share is raised, so nothing drawn after a rank moves.
+ * - A RAISED DRAW IS NEVER A LOWER RANK than the draw at the table's weights from the same stream, and over 20,000
+ *   draws each rank comes up about as often as its raised weight says.
+ * Prints "HUNTING".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRarityCommonsRaisedTest,
+	"Cataclysm.EnemyRarity.HuntingGroundsRaisesAShareOfTheCommonsFromTheSameOneDraw",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRarityCommonsRaisedTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnemyRarityTest;
+
+	const UDataTable* Table = FRarity::LoadEnemyRarityTable();
+	if (!TestNotNull(TEXT("set-up: DT_EnemyRarities"), Table))
+	{
+		return false;
+	}
+
+	TArray<int32> Steps, PlainSteps;
+	TArray<float> Raised, Plain;
+	FRarity::SpawnWeightsWithCommonsRaised(Table, 0.5f, Steps, Raised);
+	FRarity::SpawnWeightsWithCommonsRaised(Table, 0.0f, PlainSteps, Plain);
+	if (!TestEqual(TEXT("set-up: four ranks are rolled"), Steps.Num(), 4)
+		|| !TestEqual(TEXT("set-up: at no share too"), Plain.Num(), 4)
+		|| !TestEqual(TEXT("set-up: Common first"), Steps[0], CommonStep))
+	{
+		return false;
+	}
+	const float Common = FRarity::SpawnWeightForStep(Table, CommonStep);
+	float AboveCommon = 0.0f;
+	float Sum = 0.0f;
+	float PlainSum = 0.0f;
+	for (int32 Index = 0; Index < Steps.Num(); ++Index)
+	{
+		AboveCommon += Index > 0 ? Plain[Index] : 0.0f;
+		Sum += Raised[Index];
+		PlainSum += Plain[Index];
+		TestEqual(FString::Printf(TEXT("at no share step %d weighs what the table says"), Steps[Index]), Plain[Index],
+				  FRarity::SpawnWeightForStep(Table, Steps[Index]));
+	}
+	AddInfo(FString::Printf(TEXT("HUNTING: at 0.5 the weights are %.4f / %.4f / %.4f / %.4f, summing to %.4f (the table's "
+								 "%.4f)"),
+							Raised[0], Raised[1], Raised[2], Raised[3], Sum, PlainSum));
+	if (!TestTrue(TEXT("set-up: the table weights Common and the higher ranks"), Common > 0.0f && AboveCommon > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**Common keeps half its weight**"), Raised[0], 0.5f * Common, 0.0001f);
+	for (int32 Index = 1; Index < Steps.Num(); ++Index)
+	{
+		TestEqual(FString::Printf(TEXT("**step %d gains the moved half in its own proportion**"), Steps[Index]),
+				  Raised[Index], Plain[Index] + 0.5f * Common * Plain[Index] / AboveCommon, 0.0001f);
+	}
+	TestEqual(TEXT("the weights add up to what they did"), Sum, PlainSum, 0.0001f);
+	TestEqual(TEXT("with today's table: Common 0.295"), Raised[0], 0.295f, 0.0001f);
+	TestEqual(TEXT("Elite 0.2 + 0.295 x 20/41"), Raised[1], 0.2f + 0.295f * 20.0f / 41.0f, 0.0001f);
+	TestEqual(TEXT("Legendary 0.15 + 0.295 x 15/41"), Raised[2], 0.15f + 0.295f * 15.0f / 41.0f, 0.0001f);
+	TestEqual(TEXT("Herald 0.06 + 0.295 x 6/41"), Raised[3], 0.06f + 0.295f * 6.0f / 41.0f, 0.0001f);
+
+	// THE SAME ONE DRAW. Three streams from one seed: the roll as it was, the roll at no share, the roll at a half.
+	FRandomStream Before(20261230), AtNothing(20261230), AtHalf(20261230);
+	int32 Different = 0;
+	int32 LowerRank = 0;
+	int32 HigherRank = 0;
+	TMap<int32, int32> Drawn;
+	for (int32 Draw = 0; Draw < Draws; ++Draw)
+	{
+		const int32 Was = FRarity::RollRarityStep(Table, Before);
+		const int32 Same = FRarity::RollRarityStep(Table, AtNothing, 0.0f);
+		const int32 Now = FRarity::RollRarityStep(Table, AtHalf, 0.5f);
+		Different += Was != Same ? 1 : 0;
+		LowerRank += Now < Was ? 1 : 0;
+		HigherRank += Now > Was ? 1 : 0;
+		++Drawn.FindOrAdd(Now);
+	}
+	AddInfo(FString::Printf(TEXT("HUNTING: of %d draws %d differ at no share, %d are a higher rank at 0.5 and %d a lower; "
+								 "drawn %d / %d / %d / %d"),
+							Draws, Different, HigherRank, LowerRank, Drawn.FindRef(0), Drawn.FindRef(1), Drawn.FindRef(2),
+							Drawn.FindRef(3)));
+	TestEqual(TEXT("**no share draws exactly as the roll did before**"), Different, 0);
+	TestEqual(TEXT("**the streams stand at the same place after the same rolls**"), AtHalf.GetCurrentSeed(),
+			  Before.GetCurrentSeed());
+	TestEqual(TEXT("a raised draw is never a lower rank"), LowerRank, 0);
+	TestTrue(TEXT("and some are a higher one"), HigherRank > 0);
+	for (int32 Index = 0; Index < Steps.Num(); ++Index)
+	{
+		TestEqual(FString::Printf(TEXT("step %d came up about as often as its raised weight says"), Steps[Index]),
+				  static_cast<float>(Drawn.FindRef(Steps[Index])) / static_cast<float>(Draws), Raised[Index] / Sum, 0.02f);
+	}
+	TestEqual(TEXT("a Boss was never drawn"), Drawn.FindRef(BossStep), 0);
+	TestEqual(TEXT("nor a Cataclysm Boss"), Drawn.FindRef(CataclysmBossStep), 0);
+
+	// THE WHOLE OF THE COMMONS, AND MORE THAN THE WHOLE: no Common is drawn, and a share above 1 is held at 1.
+	FRandomStream All(7), Over(7);
+	int32 Commons = 0;
+	int32 Apart = 0;
+	for (int32 Draw = 0; Draw < 2000; ++Draw)
+	{
+		const int32 Whole = FRarity::RollRarityStep(Table, All, 1.0f);
+		Commons += Whole == CommonStep ? 1 : 0;
+		Apart += Whole != FRarity::RollRarityStep(Table, Over, 7.5f) ? 1 : 0;
+	}
+	TestEqual(TEXT("at a share of 1 no Common is drawn"), Commons, 0);
+	TestEqual(TEXT("and a share above 1 is a share of 1"), Apart, 0);
+	return true;
+}
+
+/**
  * A draw with nothing to draw from answers Common.
  *
  * COMMON IS THE RIGHT ANSWER TO "SOMETHING WENT WRONG". It is what every

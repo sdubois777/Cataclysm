@@ -708,13 +708,14 @@ public:
 	 * `strike_recalls_the_thrown_axe_metres`: "Using Sundering Arc while your Spinning Axe is in flight pulls the axe back
 	 * into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres" (Sundering Arc's skill
 	 * enchantment, WAR-GAX-H-1, approved by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's
-	 * tags: the cap. Above nought, AT THE PRESS (`ActivateAbility`, before the swing waits for its animation), the user's
-	 * running projectile skill of the same weapon's Special slot that returns and has a shot in flight is found
-	 * (`ThrownAxeInFlight`); its shot is ended where it is (`ACataclysmProjectile::EndRecalledToTheHand`), so that use ends
-	 * as it would at the hand and its cooldown is left as it was; and this use's swing reaches the axe's distance from
-	 * the user along the ground, capped at this many metres, or its own reach if that is further (`SwingReachCm`). The
-	 * arc's angle is its own. With no axe in flight, nothing changes. Not for a free repeat, which is not a use. No
-	 * gameplay attribute.
+	 * tags: the cap. Above nought, AT THE PRESS (`ActivateAbility`, before the swing waits for its animation), the axe
+	 * that the user's projectile skill of the same weapon's Special slot threw, that returns and is still in flight, is
+	 * found (`ThrownAxeInFlight`); it is ended where it is (`ACataclysmProjectile::EndRecalledToTheHand`), so a use that
+	 * still waited for it ends as it would at the hand and its cooldown is left as it was; and this use's swing reaches
+	 * the axe's distance from the user along the ground, capped at this many metres, or its own reach if that is further
+	 * (`SwingReachCm`). The arc's angle is its own. With no axe in flight, nothing changes. WITH SEVERAL IN FLIGHT, which a
+	 * player can have since their throw's use ends as the axe leaves the hand (2026-12-30), THE ONE THROWN LAST, and the
+	 * others fly on. Not for a free repeat, which is not a use. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeRecallsTheThrownAxeMetresStat;
 
@@ -722,11 +723,12 @@ public:
 	float RecallsTheThrownAxeCm() const;
 
 	/**
-	 * The user's projectile skill that `StrikeRecallsTheThrownAxeMetresStat` recalls from: running, of this skill's
-	 * weapon (`Item.Weapon.*`) and the Special slot, stating `Returns`, with a shot in flight that has not finished. Null
-	 * with none.
+	 * The axe `StrikeRecallsTheThrownAxeMetresStat` recalls: the one thrown last, and still in flight, by the user's
+	 * projectile skill of this skill's weapon (`Item.Weapon.*`) and the Special slot that states `Returns`
+	 * (`UCataclysmProjectileSkill::ThrownLastAndStillOut`). Whether that skill still runs is not asked: a player's use
+	 * of it is over as the axe leaves the hand. Null with none.
 	 */
-	UCataclysmProjectileSkill* ThrownAxeInFlight() const;
+	ACataclysmProjectile* ThrownAxeInFlight() const;
 
 	/** How far this use's swing reaches: its own reach, or the recalled axe's distance when that is further. */
 	float SwingReachCm() const;
@@ -795,8 +797,12 @@ public:
 	 * swing's own arc, from where the use was cast and toward where it was aimed then, at `WaveSpeedCmPerSecond`
 	 * (judgement 1, accepted: 6 m in 0.3 s). Each enemy its edge reaches is struck once, for that percent of the figure
 	 * the swing struck an unconsumed enemy for, Fervour scaling included (judgement 2, accepted); an enemy the swing
-	 * itself struck is not struck again. A kill by it pays the row's Fervour as the swing's kills do. The use stays
-	 * running until the wave is out, and a hit does not interrupt it. No gameplay attribute.
+	 * itself struck is not struck again. A kill by it pays the row's Fervour as the swing's kills do. A creature's use,
+	 * and one started in the user's name, stays running until the wave is out, and a hit does not interrupt it. A PLAYER'S
+	 * OWN USE ENDS AS ITS BLOW LANDS, as every strike's does, and the wave goes on by itself while the next swing begins:
+	 * the owner's rule of 2026-12-30, "it should just be based on the character animation time for the swing effect".
+	 * Each wave strikes as part of the use that sent it (`FCataclysmAsAnEarlierUse`), and a later use neither stops it
+	 * nor shares whom it struck. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeWaveMetresStat;
 	static const TCHAR* StrikeWaveDamagePercentStat;
@@ -813,8 +819,11 @@ public:
 	/** How often the wave looks for enemies its edge has reached, in seconds: the ring's own interval. */
 	static constexpr float WaveTickSeconds = 0.05f;
 
-	/** Whether this use's wave is still travelling. Read by tests. */
-	bool IsWaveTravelling() const { return bWaveTravelling; }
+	/** Whether a wave of this skill is still travelling, of whichever use. Read by tests. */
+	bool IsWaveTravelling() const { return !WavesOut.IsEmpty(); }
+
+	/** The timer of the wave sent last that still travels, or one that is not valid. Read by tests. */
+	FTimerHandle TimerOfTheLastWave() const { return WavesOut.IsEmpty() ? FTimerHandle() : WavesOut.Last().Timer; }
 
 	/**
 	 * `strike_dealt_by_minion_metres`: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that
@@ -1634,34 +1643,42 @@ private:
 	void BeginTheWave(const FVector& Apex, const FVector& Facing, float SwingPercent,
 					  const TArray<AActor*>& SwingStruck);
 
-	/** Shows the wave as it sets out, for a skill with effects of its own: `Wave`, or a sweep as far as it comes. */
-	void DrawTheWave() const;
-
 	/** The same for any blow that travels outward: a wave, or a ring that rolls out (`StrikeRollsOutAsARingStat`). */
 	void DrawAWave(const FVector& Apex, const FVector& Facing, float ToCm, float Seconds, bool bAllRound) const;
 
-	/** One look of the wave: strike every enemy its edge has newly reached; end the use when it is out. */
-	void TravelTheWave();
+	/** One look of the wave numbered `Id`: strike every enemy its edge has newly reached; end a use that waits for it when it is out. */
+	void TravelTheWave(int32 Id);
 
-	/** Stop the wave's timer and forget what it struck. */
+	/** Stop the waves the running use waits for and forget what they struck. One whose use is over goes on. */
 	void StopTheWave();
 
-	/** Whether this use's wave is travelling. */
-	bool bWaveTravelling = false;
+	/** Whether a wave travels that the running use waits for: a creature's, or one started in the user's name. */
+	bool AWaveKeepsTheUse() const;
 
-	/** Where the wave starts and faces, when it began, from and to how far, and the percent it strikes for. */
-	FVector WaveApex = FVector::ZeroVector;
-	FVector WaveFacing = FVector::ForwardVector;
-	double WaveBeganAtSeconds = 0.0;
-	float WaveFromCm = 0.0f;
-	float WaveToCm = 0.0f;
-	float WaveArcDegrees = 0.0f;
-	float WavePercent = 0.0f;
+	/** A wave on its way. Each use's is its own, and a later use changes nothing about it (2026-12-30). */
+	struct FWaveOut
+	{
+		int32 Id = 0;
+		/** What the use that sent it held for its blows (`FCataclysmUseFigures`). */
+		FCataclysmUseFigures Figures;
+		/** Whether its use stays open until it is out: every use but a player's own. */
+		bool bItsUseWaits = false;
+		/** Where the wave starts and faces, when it began, from and to how far, and the percent it strikes for. */
+		FVector Apex = FVector::ZeroVector;
+		FVector Facing = FVector::ForwardVector;
+		double BeganAtSeconds = 0.0;
+		float FromCm = 0.0f;
+		float ToCm = 0.0f;
+		float ArcDegrees = 0.0f;
+		float Percent = 0.0f;
+		/** What it may not strike: what its swing struck, and each enemy it has struck itself. */
+		TArray<TWeakObjectPtr<AActor>> Struck;
+		FTimerHandle Timer;
+	};
 
-	/** What the wave may not strike this use: what the swing struck, and each enemy it has struck itself. */
-	TArray<TWeakObjectPtr<AActor>> WaveStruck;
-
-	FTimerHandle WaveTimer;
+	/** The waves on their way, and how many this skill has ever sent, which numbers them. */
+	TArray<FWaveOut> WavesOut;
+	int32 WavesSent = 0;
 
 	/**
 	 * The creature that deals this swing for its user, and its target, when `DealtByMinionCm` finds one; false
@@ -1890,35 +1907,73 @@ public:
 	 * hand and while a rack is being emptied, AND NOT ONCE ITS ONE SHOT IS IN THE
 	 * AIR. Ruled 2026-10-08, the last clause a judgement of the writing session.
 	 *
-	 * A skill that throws once stays active until its shot finishes, so that it
-	 * can leave the ground the flight earned; it has nothing more to do itself.
-	 * The ruling keeps "a projectile in flight", so there is nothing a hit could
-	 * take from it, and ending it would only change what its end is called.
+	 * A use that waits for its shot (a creature's, one started in the user's name, and a player's whose own text makes it
+	 * wait: `WaitsForWhatItThrew`) stays active until that shot finishes; it has nothing more to do itself. The ruling
+	 * keeps "a projectile in flight", so there is nothing a hit could take from it, and ending it would only change what
+	 * its end is called.
 	 *
-	 * THE BASIC ATTACK'S USE IS OVER BY THEN (`UseEndsAsItsShotsLeave`), so a hit meets either no use or its next wind-up,
-	 * which it cuts short whatever is still in the air.
+	 * A PLAYER'S OWN USE AND THE BASIC ATTACK'S ARE OVER BY THEN (`UseEndsAsItsShotsLeave`), so a hit meets either no use
+	 * or the next wind-up, which it cuts short whatever is still in the air or still erupts.
 	 */
 	virtual bool CanBeInterruptedByAHit() const override;
 
 	/**
-	 * Whether this use ends as its last shot leaves the hand, and not when that shot has finished its flight. TRUE FOR THE
-	 * BASIC ATTACK, AND FOR NO OTHER SKILL -- but for one whose shot hangs before it bursts, which `Release` asks of the shot
-	 * (`HangsBeforeItBurstsSecondsStat`, 2026-12-23). Ruled by the coordinating session on 2026-12-21: "For the basic attack only, the
-	 * use ends as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated attack speed is what the player
-	 * gets."
+	 * Whether this use ends as its last shot leaves the hand, and not when that shot has finished its flight. TRUE FOR
+	 * EVERY SKILL A PLAYER USES THEMSELVES, AND FOR THE BASIC ATTACK. The owner, 2026-12-30, of the Demonic Axe's Carom:
+	 * "it felt like I wasn't allowed to throw it again until it returned to me. Which kinda defeats the point", and "all of
+	 * them should be able to be used again, it should just be based on the character animation time for the swing effect
+	 * I think? Otherwise, increasing attack speed does nothing if it's blocked on the full animation of whatever ability."
+	 * So a skill can be used again when its own swing is over, its cooldown has passed and its cost can be paid, and
+	 * nothing it has sent out keeps it waiting. Until then this was true of the basic attack alone (the coordinating
+	 * session's ruling of 2026-12-21, "For the basic attack only ...", which the owner's replaces), and of a shot that
+	 * hangs before it bursts, which `Release` still asks of the shot (`HangsBeforeItBurstsSecondsStat`, 2026-12-23).
 	 *
-	 * WHY. The basic attack starts no swing while its last use runs (`UCataclysmBasicAttack::Swing`). A bolt flying its
-	 * whole range is in the air for longer than what is left of the interval once it has left the hand, so a held attack
-	 * waited for each bolt to stop and fired more slowly than the weapon states.
+	 * WHY. An ability cannot begin again while its last use is active. A thrown axe that bounces and comes back is in the
+	 * air for longer than its swing, so a held key threw the next one when the first was back, and attack speed bought
+	 * nothing.
 	 *
-	 * WHAT THE SHOT STILL LEAVES WHERE IT ENDS IS LEFT ALL THE SAME: `OnProjectileFinished` hears it and says nothing about
-	 * the use, which may be the next one by then.
+	 * WHAT THE SHOT STILL DOES AND LEAVES IS DONE AND LEFT ALL THE SAME, AS PART OF THE USE THAT FIRED IT: its damage and
+	 * bounces, its splits, the ground, the eruptions, the buried weapon, the lances of the minions it detonates.
+	 * `OnProjectileFinished` hears it and says nothing about the use that runs by then, and the skill answers the shot
+	 * with that earlier use's figures (`FCataclysmAsAnEarlierUse`, `ACataclysmProjectile::FiguresOfItsUse`).
 	 *
-	 * NOT FOR A BASIC ATTACK STARTED IN THE USER'S NAME (`bFreeRepeat`): a trap's, a gadget's, an afterimage's, a Stalker's.
-	 * Each is an ability of its own, granted for one use and removed as that use ends (`UCataclysmTriggeredSkill`), so ending
-	 * it at the release would lose what its shot leaves, and no swing ever waits for it.
+	 * NOT FOR A USE STARTED IN THE USER'S NAME (`bFreeRepeat`): a trap's, a gadget's, a copy's, an afterimage's, a
+	 * Stalker's. Each is an ability of its own, granted for one use and removed as that use ends
+	 * (`UCataclysmTriggeredSkill`), so ending it at the release would lose what its shot leaves, and no swing ever waits
+	 * for it. NOR FOR A CREATURE'S OR A MINION'S SKILL (`IsAPlayersOwnUse`), which are as they were. NOR FOR A SKILL WHOSE
+	 * OWN TEXT MAKES IT WAIT (`WaitsForWhatItThrew`).
 	 */
 	bool UseEndsAsItsShotsLeave() const;
+
+	/**
+	 * Whether this skill's own text makes its use wait for the shot, so `UseEndsAsItsShotsLeave` is false for it. Read off
+	 * the row and the player's worn rows each time it is asked:
+	 * - "Casting Wraith Knife again while it is out takes you to the knife" (`RecastGoesToIt`): the second press has a
+	 *   meaning while the knife flies.
+	 * - "Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back to you"
+	 *   (`StaysSeconds`): the lance stands and is called back.
+	 * - Emberhurl carrying its thrower (`CarriesYouWithRows`): the character travels with it, as on a charge, until it
+	 *   arrives.
+	 * - "Hurl your greatsword ... embedding itself in the ground ... Recall the sword after 5 seconds"
+	 *   (`DisarmsUntilRecalled`, Sundering Throw): the sword is out of the hand from the throw.
+	 * A rack while it throws, a cast that waits its delay and a standing Axis never reach the question: they end or stay
+	 * before any shot of theirs has left. The owner's rule of 2026-12-30; the list is the building session's reading of
+	 * each text.
+	 */
+	bool WaitsForWhatItThrew() const;
+
+	/**
+	 * The shot this skill fired last that is still in flight, whether or not its use still runs; null with none. By the
+	 * number of the use that fired it, and among one use's shots the one the use waits for when there is one. Asked by
+	 * the recall of War's thrown axe (`UCataclysmStrikeSkill::ThrownAxeInFlight`).
+	 */
+	ACataclysmProjectile* ThrownLastAndStillOut() const;
+
+	/**
+	 * Whether this skill is neither running nor inside the time of its own last swing: a later throw of it is not being
+	 * made, so a weapon of an earlier throw that comes back may be caught (`OnProjectileFinished`).
+	 */
+	bool NoThrowOfItsOwnIsBeingMade() const;
 
 	/**
 	 * Resolve the hit as a beam, with no actor and no flight.
@@ -1979,9 +2034,9 @@ public:
 	 * NOT FOR A SKILL THAT THROWS REPEATEDLY, whose count is its own, AND NOT FOR ONE THAT STATES NO SPEED, which is
 	 * a beam and puts nothing in the air. `ProjectilesOfOneUse` answers one for both.
 	 *
-	 * THE USE IS STILL ONE USE: one cost, one cooldown, one announcement. It ends when the last of its projectiles
-	 * has finished, and until then a hit does not cut it short, as with one shot in the air. THE BASIC ATTACK'S ENDS AS
-	 * THEY LEAVE THE HAND: see `UseEndsAsItsShotsLeave`.
+	 * THE USE IS STILL ONE USE: one cost, one cooldown, one announcement. A use that waits for its shots ends when the
+	 * last of them has finished, and until then a hit does not cut it short, as with one shot in the air. A PLAYER'S OWN
+	 * AND THE BASIC ATTACK'S END AS THEY LEAVE THE HAND: see `UseEndsAsItsShotsLeave`.
 	 */
 	static const TCHAR* ProjectileCountStat;
 
@@ -2100,8 +2155,9 @@ public:
 	 * `hangs_before_it_bursts_seconds`: how long a shot that bursts where it stops hangs there first (Dark Star, VOI-GS-S-2,
 	 * approved by the owner 2026-12-23; `ACataclysmProjectile::HangsForSeconds`). What it draws meanwhile are
 	 * `HoleDrawsWithinMetresStat` and `HoleDrawsMetresPerSecondStat`, as for a hole a strike leaves. THE USE ENDS AS THE SHOT
-	 * LEAVES, unlike other skills': Dark Star's cooldown is 1.9 seconds, and a use that waited 3 more would make the player
-	 * wait longer for the next one, which the sentence does not say. So two can hang at once. No gameplay attribute.
+	 * LEAVES, whoever fired it but a use started in the user's name: Dark Star's cooldown is 1.9 seconds, and a use that
+	 * waited 3 more would make the player wait longer for the next one, which the sentence does not say. So two can hang
+	 * at once. Since 2026-12-30 that is every skill's rule for a player (`UseEndsAsItsShotsLeave`). No gameplay attribute.
 	 */
 	static const TCHAR* HangsBeforeItBurstsSecondsStat;
 
@@ -2755,7 +2811,7 @@ public:
 	/**
 	 * The projectiles of this use still in the air beside `InFlight`, in the order they were fired. When `InFlight`
 	 * finishes, the first of these takes its place, so `InFlight` is null only when none of the use is in the air. EMPTY FOR
-	 * THE BASIC ATTACK, whose use is over by then (`UseEndsAsItsShotsLeave`).
+	 * A PLAYER'S OWN USE AND THE BASIC ATTACK'S, which are over by then (`UseEndsAsItsShotsLeave`).
 	 */
 	UPROPERTY()
 	TArray<TObjectPtr<ACataclysmProjectile>> AlsoInFlight;
@@ -2765,8 +2821,8 @@ public:
 	int32 Landings = 0;
 
 	/**
-	 * The projectile this use waits for, or null when there is none. Read by tests. NULL FOR THE BASIC ATTACK, whose use ends
-	 * as its shots leave (`UseEndsAsItsShotsLeave`); `FiredThisUse` still lists them.
+	 * The projectile this use waits for, or null when there is none. Read by tests. NULL FOR A PLAYER'S OWN USE AND THE
+	 * BASIC ATTACK'S, which end as their shots leave (`UseEndsAsItsShotsLeave`); `FiredThisUse` still lists them.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	TObjectPtr<ACataclysmProjectile> InFlight;
@@ -3172,12 +3228,16 @@ public:
 	 * - REPEATS IN TIME HIT WHAT IS THERE (ruled 2026-12-19): each eruption strikes whatever stands in it, an enemy the
 	 *   impact or an earlier eruption struck among them, as Artillery Barrage's second burst does.
 	 * - COPIES IN SPACE ARE INSTANCES (ruled): with several shots, each point erupts for itself, but an enemy one shot's
-	 *   eruptions struck is not struck by another shot's in the same use (`EruptionStruckBy`), unless the skill can
+	 *   eruptions struck is not struck by another shot's in the same use (`FEruptionsOfAUse::StruckBy`), unless the skill can
 	 *   shotgun.
 	 * - THE HEAL GOES WITH THE PYRE (ruled): Blood Pyre's `OwnGroundRegenPercent` is read by its pyre, so with no pyre
 	 *   there is no doubled regeneration for its owner.
-	 * - The use stays open while eruptions wait (`EruptionsPending`), as a rack waits for its second bursts, and a hit
-	 *   does not cut it short then; health is paid once, at the cast.
+	 * - A use that waits for its shot stays open while eruptions wait (`EruptionsItsUseWaitsFor`), as a rack waits for
+	 *   its second bursts, and a hit does not cut it short then; health is paid once, at the cast. A PLAYER'S OWN USE IS
+	 *   OVER AS ITS SHOT LEAVES (`UseEndsAsItsShotsLeave`, the owner's rule of 2026-12-30): its impact erupts all the
+	 *   same, each eruption as part of the use that threw the pyre (`FCataclysmAsAnEarlierUse`), while the skill is
+	 *   thrown again, and a later use neither stops nor shares them. So their timers are not the ability's own, which
+	 *   every end of a use clears.
 	 * Judgements of the proposal: the first eruption 1 s after impact; 50% of the skill's percent, not of a shot's figure
 	 * changed by pierce or glance. Diablo 3's Meteor Shower and Path of Exile's Explosive Arrow were read; neither repeats
 	 * at one point, so this shape is this game's own. No gameplay attribute.
@@ -3193,10 +3253,10 @@ public:
 	/** The seconds between the impact and its first eruption, and between eruptions: the sentence's once a second. */
 	static constexpr float EruptionEverySeconds = 1.0f;
 
-	/** How many eruptions this use has set and not yet struck. Read by tests. */
+	/** How many eruptions are set and not yet struck, of every use of this skill. Read by tests. */
 	int32 EruptionsPending = 0;
 
-	/** How many eruptions this use has struck, and how many blows they struck in all. Read by tests. */
+	/** How many eruptions the latest use to erupt has struck, and how many blows they struck in all. Read by tests. */
 	int32 EruptionsThisUse = 0;
 	int32 EruptionBlowsThisUse = 0;
 
@@ -3209,19 +3269,36 @@ public:
 
 private:
 
-	/** Strike one eruption of the shot numbered `Shot` at `Point`, for `Percent`; end a use that waited on it. */
-	void EruptOnce(FVector Point, int32 Shot, float Percent);
+	/** Strike one eruption of the shot numbered `Shot` of the use numbered `Use` at `Point`, for `Percent`; end a use that waited on it. */
+	void EruptOnce(FVector Point, int32 Use, int32 Shot, float Percent);
 
-	/** Which shot's eruptions struck each enemy this use: an enemy is struck by one shot's eruptions only. */
-	TMap<TWeakObjectPtr<AActor>, int32> EruptionStruckBy;
+	/** The eruptions of one use: each use's are its own, and a later use changes nothing about them (2026-12-30). */
+	struct FEruptionsOfAUse
+	{
+		/** What the use held for its blows when its first shot struck (`FCataclysmUseFigures`). */
+		FCataclysmUseFigures Figures;
+		/** Which shot's eruptions struck each enemy: an enemy is struck by one shot's eruptions only. */
+		TMap<TWeakObjectPtr<AActor>, int32> StruckBy;
+		/** How many impacts have begun eruptions, numbering the shots. */
+		int32 Shots = 0;
+		/** How many are set and not yet struck. */
+		int32 Pending = 0;
+		/** Whether the use stays open for them, so the last ends it: every use but one that ended as its shot left. */
+		bool bItsUseWaits = false;
+		/** Their timers, so an end cut short clears them by name. */
+		TArray<FTimerHandle> Timers;
+	};
 
-	/** How many impacts have begun eruptions this use, numbering the shots. */
-	int32 EruptingShotsThisUse = 0;
+	/** The eruptions still to strike, by the number of the use that set them. */
+	TMap<int32, FEruptionsOfAUse> EruptionsOut;
 
-	/** The timers of eruptions still to strike, so an end cut short clears them by name. */
-	TArray<FTimerHandle> EruptionTimers;
+	/** How many eruptions the running use waits for (`FEruptionsOfAUse::bItsUseWaits`). */
+	int32 EruptionsItsUseWaitsFor = 0;
 
-	/** Forget this use's eruptions and clear their timers. */
+	/** Whether the shot `FinishOneShot` is finishing now is one whose use ended as it left (`ACataclysmProjectile::bItsUseIsOver`). */
+	bool bFinishingForAUseThatIsOver = false;
+
+	/** Forget the eruptions the running use waits for and clear their timers. Those of a use already over go on. */
 	void StopTheEruptions();
 
 	/** True when the use's last shot has finished and only eruptions keep it open, so the last of them ends it. */
@@ -3445,7 +3522,8 @@ private:
 
 	/**
 	 * Called when a fired projectile stops. Leaves ground and ends the ability, unless the use ended as the projectile left
-	 * (`UseEndsAsItsShotsLeave`): then it leaves what it leaves and nothing about any use.
+	 * (`UseEndsAsItsShotsLeave`, `ACataclysmProjectile::bItsUseIsOver`): then it leaves what it leaves, as part of the use
+	 * that fired it, and nothing about any use.
 	 */
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
 

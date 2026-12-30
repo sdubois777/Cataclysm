@@ -474,9 +474,10 @@ public:
 	/**
 	 * Draws a squad's rung from the floor's seed and the squad's index, at the rarity table's own weights
 	 * (`UCataclysmEnemyRarity::RollRarityStep`), so a boss rung, weighted 0, is never drawn. A stream of its own
-	 * (`WarSquadRaritySalt`), so the floor's layout does not move when the rarity weights do.
+	 * (`WarSquadRaritySalt`), so the floor's layout does not move when the rarity weights do. `CommonsRaised` is the
+	 * floor's `FCataclysmFloorBrief::CommonEnemiesRaised` (Hunting Grounds): the same one draw, at the raised weights.
 	 */
-	static int32 DrawWarSquadRung(int32 FloorSeed, int32 Squad);
+	static int32 DrawWarSquadRung(int32 FloorSeed, int32 Squad, float CommonsRaised = 0.0f);
 	static constexpr int32 WarSquadRaritySalt = 0x737164;
 
 	/**

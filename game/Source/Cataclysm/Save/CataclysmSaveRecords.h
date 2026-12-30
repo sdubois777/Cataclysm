@@ -1869,6 +1869,18 @@ public:
 	FCataclysmPassiveAllocation EmpireTree;
 
 	/**
+	 * How many respecs of the partition's empire upgrade tree are free: one costs no days and is used before a paid
+	 * one (`UCataclysmGameInstance::RespecEmpireTree`). The owner's yes of 2026-12-30: the tree's circles put to sleep
+	 * nodes an account bought to work at once, so every account that existed that day has one.
+	 *
+	 * 1 IN A FILE THAT DOES NOT HOLD IT, which is every account saved before 2026-12-30: a field a file lacks keeps
+	 * this default, so the record stays at version 8. A NEW ACCOUNT HAS NONE: `UCataclysmGameInstance::AccountFor` sets
+	 * 0 in the record it makes for an empty slot.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 FreeEmpireTreeRespecs = 1;
+
+	/**
 	 * The characters belonging to this partition, by identifier.
 	 *
 	 * AN ACCOUNT'S 24 CHARACTER SLOTS ARE ONE POOL ACROSS ALL SIX PARTITIONS, so
@@ -2556,6 +2568,17 @@ public:
 	FCataclysmPassiveAllocation PrivateEmpireTree;
 
 	/**
+	 * How many respecs of a Solo Self-Found character's own tree are free, as `UCataclysmAccountSave::
+	 * FreeEmpireTreeRespecs` is for a partition's. The owner's yes of 2026-12-30. Unused for every other character.
+	 *
+	 * 1 IN A FILE THAT DOES NOT HOLD IT, which is every character saved before 2026-12-30, so the record stays at
+	 * version 19. A NEW CHARACTER HAS NONE: its player state begins at 0 (`ACataclysmPlayerState::
+	 * GetOwnFreeEmpireTreeRespecs`), and the gatherer writes what the state holds.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 PrivateFreeEmpireTreeRespecs = 1;
+
+	/**
 	 * A Solo Self-Found character's own 600-slot stash, for the same reason.
 	 *
 	 * THIS IS WHY A SOLO SELF-FOUND RECORD IS ABOUT TEN TIMES THE SIZE of an
@@ -3240,6 +3263,32 @@ public:
 	/** The difficulty tier the run is played at, 1 to 8. */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 DifficultyTier = 1;
+
+	/**
+	 * `UCataclysmEmpireRun::bOpensWithTheTier`: whether the tree's circles, the gold of earlier runs and the city upgrade
+	 * levels open with this run's tier. The owner's yes of 2026-12-30.
+	 *
+	 * FALSE IS WHAT A FILE WRITTEN BEFORE THIS FIELD EXISTED READS BACK AS, and what it meant: that run has everything
+	 * open (`UCataclysmEmpireRun::OpenTier` answers 4) until its character finishes the tier. Every run the game begins
+	 * since then writes true. NOT A SCHEMA VERSION BUMP, for `PartialDay`'s reason above.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bOpensWithTheTier = false;
+
+	/**
+	 * `UCataclysmEmpireRun::GoldOfThisRun`: the gold earned in this run and not yet spent. The rest of the balance is
+	 * the gold of earlier runs, of which the run's open tier lets it use only so much. The owner's yes of 2026-12-30.
+	 *
+	 * ZERO IS WHAT A FILE WRITTEN BEFORE THIS FIELD EXISTED READS BACK AS. That run does not open with its tier
+	 * (`bOpensWithTheTier` reads false), so all its gold can be used whatever this says. NOT A SCHEMA VERSION BUMP.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int64 GoldOfThisRun = 0;
+
+	/** `UCataclysmEmpireRun::EarlierGoldUsed`: how much gold of earlier runs this run has used, counted against the open
+	 *  tier's limit. Zero in a file written before 2026-12-30, as `GoldOfThisRun` is. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int64 EarlierGoldUsed = 0;
 
 	/**
 	 * The Cataclysms the run faces, in the order the run holds them.

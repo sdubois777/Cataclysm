@@ -27,12 +27,18 @@ the comparison is what shows they no longer fit.
 
 WHAT SUMMING CHANGES, and it is not small. Two one-handed bases sum to more than
 any two-handed base: an Axe and a Sword give 85 against a Greatsword's 78. The
-six two-handed bases average 1.01 times two one-handed ones, which is parity, so
+thirty two-handed bases average 0.99 times two one-handed ones, which is parity, so
 a two-handed weapon has no base damage advantage at all. Section VI states that
 the two-hander stays ahead on raw damage, and under summing it is not.
 
 (86 and 1.00 UNTIL ISSUE #2883 made each implicit a whole number at +0; the
 Axe's 46 is 45 at +10.)
+
+(SIX AND 1.01 UNTIL THE 126 BASES OF 2026-12-30. Each weapon type has five bases
+since then, 35 one-handed and 30 two-handed that supply damage, and the new
+axes, greatswords and warhammers hit 11 to 13% less hard than the one their
+type had and carry a second built-in stat for it. The three compared
+below are the ones their types had before.)
 
 THAT SENTENCE USED TO READ "the five two-handed bases average 1.03 times two
 one-handed ones", and it was true when it was written. Issue #146 then gave the

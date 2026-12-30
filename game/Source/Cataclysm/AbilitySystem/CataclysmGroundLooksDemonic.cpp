@@ -89,10 +89,13 @@ namespace CataclysmGroundLooksDemonicFile
 		{TEXT("Demonic_Axe_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
 		{TEXT("Demonic_Fist_Movement"), Burnt, 6.0f, 0, 0.0f, 0.0f, Trail, /*bOneAfterAnother=*/true},
 		{TEXT("Demonic_Fist_Special"), Burnt, 6.0f, 0, 0.0f, 0.0f, TallFire},
-		// THE GREATSWORD AND THE SPEAR: FLAT CRACKS AND BURNS ONLY, no stone thrown, no slab leaning and no open cleft. Those are the Warhammer's.
-		{TEXT("Demonic_Greatsword_Support"), Split, 14.0f, 0, 0.0f, 0.0f, nullptr, false, {SplitTwo, SplitThree}},
-		{TEXT("Demonic_Greatsword_Ultimate"), Split, 16.0f, 0, 420.0f, 3.5f, nullptr, false, {SplitTwo, SplitThree}},
-		{TEXT("Demonic_Greatsword_Special"), Split, 16.0f, 0, 0.0f, 0.0f, Simmer, false, {SplitTwo, SplitThree}},
+		// THE GREATSWORD AND THE SPEAR: CRACKS AND BURNS ONLY, no stone thrown and no slab leaning. Those are the Warhammer's.
+		// THE GREATSWORD'S ARE DEEP ENOUGH TO BE CRACKS, since 2026-12-30: at 14 and 16 cm their walls were most of their width from the game's camera, and
+		// what was seen was a soft dark red stain (the film of 2026-12-26). The Warhammer's crack is seen at 45. The leap's stay the flattest, as its
+		// approved line says; Buried Fire's are what `GlowAs` brightens every second.
+		{TEXT("Demonic_Greatsword_Support"), Split, 26.0f, 0, 0.0f, 0.0f, nullptr, false, {SplitTwo, SplitThree}},
+		{TEXT("Demonic_Greatsword_Ultimate"), Split, 38.0f, 0, 520.0f, 4.5f, nullptr, false, {SplitTwo, SplitThree}},
+		{TEXT("Demonic_Greatsword_Special"), Split, 40.0f, 0, 0.0f, 0.0f, Simmer, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Movement"), Split, 14.0f, 0, 150.0f, 3.0f, nullptr, false, {SplitTwo, SplitThree}},
 		{TEXT("Demonic_Spear_Ultimate"), Singed, 6.0f, 0, 0.0f, 0.0f},
 		// THE STAFF: both ends of Vesselstep, in the dark fire of a curse.

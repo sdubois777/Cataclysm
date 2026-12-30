@@ -35,6 +35,499 @@ many as before until fights are measured.
 
 ---
 
+## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
+`docs/Play_Loop_Checklist.md` (step 37), `docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Crafting), `game/Data/ForgeOperations.csv`,
+`game/Source/Cataclysm/Items/CataclysmForge.*`, `game/Source/Cataclysm/Items/CataclysmItem.*`,
+`game/Source/Cataclysm/Items/CataclysmInventoryComponent.*`, `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.*`,
+`game/Source/Cataclysm/Player/CataclysmForgeCraft.*`, `game/Source/Cataclysm/Player/CataclysmPlayLoopLog.*`,
+`game/Source/Cataclysm/Interface/CataclysmForgeLayout.*`, `game/Source/Cataclysm/Interface/CataclysmForgeWidget.*`,
+`game/Source/Cataclysm/Tests/CataclysmForgeBaseChangeTests.cpp`, `tools/tests/test_the_forge_changes_a_base.py`.
+
+**The owner, 2026-12-30, "Yes, all three"**, to the page of 126 bases, whose third question was whether the forge should turn a piece into
+another base of its type for days and gold, with its random stats kept. The entry below this one recorded it as approved and not built. This
+is the second step.
+
+**The rule.**
+
+- **An operation of its own, Change Base.** The piece becomes another base of its slot, and a weapon another base of its weapon type. The
+  base it has cannot be chosen.
+- **Changed:** the base, so the piece's name and its built-in stats, read at the piece's own upgrade level. A saved item holds its base's
+  name and reads the stats from the table, so the craft writes one field and no save changes.
+- **Kept:** the rarity, every affix with tier and roll, the enchantments and so a set piece's set, the sockets and gems, the damage types,
+  the upgrade level, the residue it had, and its place. A piece worn while it changes is worn on and the wearer's stats are refreshed once;
+  a carried piece stays in its cell.
+- **Cost:** no material, 10 residue, 2 base days, 500 base gold, the sheet's 250 a base day. The coordinating session's figures, by the
+  table's own pattern; the page said days and gold. Two forge days are one day of the run.
+- **As every other craft:** the residue's gold and days, the tier's gold, the Consumption Threshold's question for a worn piece, a Chaos
+  Stabilizer and Tainted Shards, the empire tree's forge nodes, and the days it takes, which can end a dungeon's time.
+- **Refused:** a base of another slot or weapon type, the base the piece has, too little gold, and whatever the forge refuses for every
+  craft.
+
+**The screen.** The owner, 2026-12-27, about the enchanter: "Right now you have to click through the entire list to find the one you want
+and that's terrible." So every base the piece can become stands on the Forge tab at once, under CHANGE BASE: the line for today's base, then
+each other base with its gold and days and, under it, its built-in stats at this piece's level beside today's. One press chooses a base and
+asks; the confirm button makes it.
+
+**What other games do.** Path of Exile changes the built-in part of a piece apart from the random part, and never the base: a [Blessed
+Orb](https://poedb.tw/us/Blessed_Orb) draws the values of the implicit modifiers again, and an [Eldritch
+Ember](https://poedb.tw/us/Lesser_Eldritch_Ember) puts a new implicit modifier on a body armour, boots, gloves or a helmet in place of the
+ones it had. Last Epoch has both: by Maxroll's [crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide) a Rune of
+Shaping rerolls implicits that have a range, and a Glyph of Envy "Changes the base of an item", used to get an Exalted item onto the wanted
+base. That page does not say whether the player picks the new base or what is kept, and it was not looked up further.
+
+**What the research settles and what is ours.** It settles that shipped games sell a change of a piece's built-in part without touching its
+random part, and that one of them changes the base itself. Ours, and judgements: the player picks the base from the whole list instead of
+drawing one; the price is days, gold and residue with no material; and the built-in stats never roll, so there is nothing to reroll and a
+base change is the only craft on them.
+
+**Judgements made while building it, each to change freely.**
+
+1. **CHANGE BASE is the last group of the Forge tab**, under the item level, the affixes and the residue. It is used less often than those,
+   and the mock draws them first.
+2. **The words beside today's stats**: "new" for a stat the piece gains, "as now" for an equal figure, "up 8" and "down 8" as the comparison
+   of two pieces says them, and "loses" for a stat given up. Words only, as that comparison is; nothing is coloured.
+3. **The empire tree's affix nodes act on it**, as on every item craft but the dismantle: Rough Draft, Apprentice Smith and Quality
+   Materials can change an affix after a base change. Turning them off would be an exception a player finds by testing. It is the one craft
+   they act on that takes no material, so it is the cheapest way to roll them; the residue it adds each time is what limits that.
+4. **The weapon made at creation can change its base.** It is known by its mark and its weapon type, and both stay.
+5. **Bases of one kind are alike in hands and cells** in today's table, and the rule asks it, so a piece never changes the hand or the cells
+   it takes.
+6. **No text of this craft puts "a" or "an" before a base's name.** 30 of the 126 names read wrong after "a": Gauntlets, Greaves, Amulet.
+   So "Base now: Gauntlets", "from Gauntlets to Grips", "Its base is Grips now".
+7. **A refusal every base shares is said once, under the heading.** Every base costs the same, so with too little gold each row repeated the
+   same sentence. The rows keep their price and stay greyed.
+
+**Not built, and not asked for:** a base change that draws its base at random, and a preview of the piece's look before the change. A
+weapon's look follows its base's row as everywhere, so a changed weapon looks like its new base.
+
+---
+
+## 2026-12-30 — 126 item bases instead of 55: five or six for each type of item, a base is its built-in stats, and a drop picks the weapon type before the base
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Item Bases and Implicits, Drop Rates, Item Rarities), `docs/Inventory_Screen_Design.md`,
+`docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Item Bases), `tools/generate_datatables.py`, `game/Data/ItemBases.csv`,
+`game/Data/WeaponMeshes.csv`, `game/Source/Cataclysm/Items/CataclysmItem.*`, `game/Source/Cataclysm/Items/CataclysmDropRoll.*`,
+`game/Source/Cataclysm/Items/CataclysmWhipRope.*`, `game/Source/Cataclysm/Character/CataclysmCharacterCreation.*`,
+`game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`, `game/Source/Cataclysm/Tests/CataclysmItemBasesTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmHoardTests.cpp`, `sim/cataclysm_sim/affixes.py`, `sim/cataclysm_sim/loot.py`,
+`sim/measure_drop_supply.py`, `tools/tests/test_the_126_item_bases.py`.
+
+**The owner, 2026-12-25:** "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter
+when gearing." A page listed all 126 bases with their numbers, five decisions and three questions. **The owner, 2026-12-30 08:48, to the
+three questions: "Yes, all three".** The numbers are the page's, to the digit; `tools/tests/test_the_126_item_bases.py` holds the page and
+compares the table, the game's own test and the design document's table with it.
+
+**What is decided (the page's five decisions, approved whole).**
+
+1. **A base changes its one or two built-in stats, the same on every copy.** They never roll and the forge cannot reroll them. On a
+   weapon, speed, reach and skills stay those of its weapon type.
+2. **A base favours no random stat.** Every helmet can roll everything a helmet can roll. Several bases give a stat their slot can never
+   roll: cooldown reduction on a helmet, block chance on a belt.
+3. **Every base drops from tier 1 on.** None is a better version of another, so none is outgrown.
+4. **A drop picks the item slot, for a weapon then the weapon type, and only then the base, each an even pick**, so the 14 weapon types
+   stay equally common. One certain weapon base is 1 gear drop in 770 (11 x 14 x 5), where a dagger was 1 in 154.
+5. **The 55 bases stay, with their names.** The Mantle, the Epaulets and the Cord are stronger and none is weaker.
+
+**The three questions, each answered yes.** (1) A base is ONLY its built-in stats; "comes with different affixes" is not read as a base
+deciding which random stats can roll. (2) The new axes, greatswords and warhammers hit 11 to 13% less hard than the Axe, the Greatsword and
+the Warhammer and carry a second built-in stat; those three are untouched. This is a stated exception to the owner's word of 2026-12-13
+that weapon numbers are fine as they are, which is why it was asked. (3) The forge may turn a piece into another base of its type, for
+days and gold, with the random stats kept: **approved, a second step, not built here.**
+
+| | Was | Is |
+|---|---|---|
+| Bases | 55 | 126 |
+| Armor and jewelry bases a slot | 4 or 5 | 5 or 6 (56 in all) |
+| Bases a weapon type | 1 | 5 (70 in all) |
+| Bases with a second built-in stat | 21 | 82 |
+| Mantle, evasion at +0 and +10 | 1 and 3 | 2 and 5 |
+| Epaulets, health a second at +0 and +10 | 1 and 3 | 3 and 8 |
+| Cord, health a second at +0 and +10 | 1 and 3 | 4 and 10 |
+
+**What other games do, from the page.** Path of Exile 2 has very many bases, [29 rings](https://poe2db.tw/us/Rings) and
+[39 quarterstaves](https://poe2db.tw/us/Quarterstaves), most behind a character level; a helmet's kind also
+[decides what it can roll](https://rankedboost.com/path-of-exile-2/crafting/helmet/); a player complains that
+[bases do not feel meaningful there](https://www.pathofexile.com/forum/view-thread/3754260), and others want
+[speed built into all boots](https://www.pathofexile.com/forum/view-thread/3637570). Last Epoch has
+[15 boots, from level 1 to 85](https://arreatsummit.gg/last-epoch/database/items/boots), each with its own stats, and added belts because
+[there was too little to choose from](https://maxroll.gg/last-epoch/news/new-items-and-affixes-revealed). Torchlight Infinite has
+[12 strength helmets](https://tlidb.com/en/STR_Helmet) that all give only armor, each the last one with a bigger number. Diablo IV gives
+[each weapon type one built-in stat](https://icy-veins.com/d4/news/weapon-changes-in-diablo-4-season-5) (the page's author read only a
+search summary of that one), and a player there asks for
+[more bases in each slot](https://us.forums.blizzard.com/en/d4/t/stop-being-general/103943). **Taken from it:** fixed stats as in Last
+Epoch, no ladder of levels, and few bases that differ. The research settles the shape; the numbers are the page author's judgement,
+calculated with the project's combat numbers for one enemy and not played.
+
+**How it is built. Each of these is a judgement of the author of the change, where the order did not say.**
+
+- **Row names.** The 55 keep theirs, because a saved item holds the row name. A new armor or jewelry base is `<Slot>_<Name>`, as before.
+  A later weapon base is `<its type's first base>_<Name>` with an apostrophe dropped: `Weapon_Sword_Falchion`,
+  `Weapon_Crossbow_Trappers_Crossbow`, `Weapon_Two_Handed_Crossbow_Rampart_Crossbow`. So the base a weapon type had is the smallest row
+  name of its type, and that is how the game finds it without reading a table's row order.
+- **"A" weapon of a type is the base the type had.** `UCataclysmItemModifiers::FirstBaseOfWeaponType` answers it, and a new
+  character's weapon (`UCataclysmCharacterCreation::ItemBaseFor`), `WeaponDamageForType` and `WeaponAttackSpeedForType` ask it. A skill's
+  damage reads the weapon that is worn, as it did.
+- **Two bases of one weapon type may differ only in their built-in stats.** `tools/generate_datatables.py` refuses a later base whose
+  hands, sub-type, damage type limit, attack rate, basic attack or cells differ from the first of its type, because the game reads those
+  off whichever row of the type it meets. It also refuses two bases that would share a row name, which it used to rename without a word.
+- **A drop makes two draws for a weapon and one for anything else**, from sorted lists, so one seed still gives one item. A seeded weapon
+  drop is therefore another weapon than the same seed gave before; the one saved seed, the merchant's, is never rolled again; its stock is
+  saved as pieces.
+- **Where an item is made without a wish**, all through `UCataclysmDropRoll::RollItem`: kills, chests and dungeon rewards (the drop
+  spawner), the merchant's stock (four different weapon types, then a base of each), the boss's hoard (a planned upgrade for a weapon is of
+  the worn type, then a base of it), the frame benchmark and the respec pictures. There is no gambling in the game.
+- **A new weapon base is held with the model of its type's base**, the owner's order: "A new weapon base is held with the model of its
+  type's present base and is thrown when its type is thrown; own models come with the gear models later. No base may end up without a
+  model in the hand." `game/Data/WeaponMeshes.csv` gets a row for every weapon base, copied from the first of its type unless the Weapon
+  Meshes sheet names the base itself; the sheet is unchanged. The four new fist bases draw nothing, as the Fist does. The whip's rope is
+  drawn for a whip of any base (`UCataclysmWhipRopeComponent::IsAWhip`), where it compared the worn base with one name. Thrown, buried and
+  planted weapons took their model from the skill's weapon type already.
+- **Nothing in a save changes.** A saved item holds its base's row name and its upgrade level; the built-in values are read from the table
+  when the item is asked what it gives (`UCataclysmItemModifiers::AccumulateInto`). So a saved Mantle is stronger from the first load and
+  a saved Sword is what it was, with no step that upgrades a save. `SchemaVersionNow` stays 23.
+- **The Codex's spell damage raises the whole spell hit**, as the Wand's and the Staff's do: a built-in "increased spell damage" is one
+  stat wherever it sits.
+- **The inventory grid stays 12 by 20.** Its sizing counted each of the 55 bases once (4.24 cells an item). Counted that way 126 bases
+  come to 5.33, only because weapons are now 70 of them, and they are still one drop in eleven. `docs/Inventory_Screen_Design.md` now
+  counts as an item drops: 3.55 cells, for 55 bases and for 126 alike, so 48 items need about 201 of the 240 cells at 85 per cent.
+- **The gear model count in the design document is 126**, one for each base, where it was 55.
+
+**A test's name changed.** The entry of 2026-12-04 on the boss's hoard cites `Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsAsBefore`.
+It is `Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsTheTypeFirst` now, because a roll without a filter is no longer as
+before: it draws the weapon type first.
+
+**Not part of this:** the forge step; a model or a picture of any single base; any change to a random stat; a loot filter by base (it
+filters by slot today); any change to the other 52 bases of before.
+
+**NOT PROVED.** No Unreal build or test ran for this change: the six tests of `Cataclysm.ItemBases.` (each of the 126 bases worn alone at
++0 and at +10, a saved Mantle and a saved Sword, the drop's order over 28,000 weapons, the models in the hand) were compile-checked and
+not run. That the long names fit their fields is argued from their length, 19 letters at most, which is today's longest, and was not seen
+on a screen. Nobody has played the bases.
+
+---
+
+## 2026-12-30 — The Demonic Greatsword's six looks and movements are made anew
+
+**SAID FIRST.** The engine has built, tested and filmed it four times on 2026-12-30 (each time is named below), and nobody has played it. It changes no damage, no reach
+and no time. The lines the owner approved in `docs/Skill_Looks.md` stand word for word; what changes is how near the game comes to them.
+
+**Why.** The owner's rule of 2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that fits
+how the skill is intended to look." And: "Also, include the character animations when using abilities into that." The measure is what the owner
+said of the Dagger's sample ("these look fantastic") and of the Warhammer and the Greataxe on 2026-12-23 ("Looks right now"): stone first, thin
+deep glow. The owner was sent a film of all six attacks on 2026-12-30. The coordinating session did not accept the film of
+2026-12-26 and called it the weakest of the ten Demonic weapons. A skill is right when a stranger who sees one second of it could write the
+approved line down.
+
+**What a stranger saw in that film, weakest first, and what was behind it.**
+
+| Skill | What was seen | The cause |
+|---|---|---|
+| The Whole Weight | A thin flame on the raised blade; then a thick closed orange half ring far out that runs away; blurred red stains | The fall was a front that began 110 cm out, apart from the sword. A closed band is forbidden. The cracks were 16 cm deep |
+| Unbroken | A man with his legs apart; a dark lump on one foot | The plates were 26 to 42 cm long and their cracks glowed at 0.8; nothing came off them while they stood |
+| Buried Fire | The sword lying flat and black behind him among red stains; later a white ball and a slanted spray | It was placed as a weapon lodged in a standing body, 15 degrees below level. The cracks never changed. The column was thrown flames and a glow ball |
+| Basic attack | A short, thick, ragged crescent beyond the enemy | Flames along the arc in place of an edge; the stepping foot was pushed 53 cm along the floor |
+| Backswing | An orange patch on the floor while he waits, then a feathery band | The heat showed only as thin lines on dark iron; what was seen was its light on the floor |
+| Inexorable | Dark scratches and a faint glow | The wall's brightness went by the way run over twice the skill's own, so it never passed half |
+
+**JUDGED by the session that builds it** (the coordinating session and the owner have not ruled on these):
+
+- **A weapon driven into the floor stands on its striking end**, its grip above it and leaning 12 degrees back toward the one who drove it in
+  (`UCataclysmWeaponMeshes::StandingInTheFloorFor`). A weapon lodged in a body keeps its 15 degrees below level.
+- **Buried Fire's cracks brighten with the seconds the sword has stood**, from a fifth of their glow to all of it over the skill's ten seconds
+  (`ACataclysmGroundLook::GlowAs`), and the whole blade heats with them.
+- **The whole blade heats, not only its lines**, for Backswing and The Whole Weight and for the sword that stands: iron, dull red, orange, and
+  white at the edge when the hold is full. A weapon that is heated by another skill looks as it did.
+- **The Greatsword's cracks are 26, 38 and 40 cm deep** (Unbroken's leap, The Whole Weight, Buried Fire; they were 14, 16 and 16). At 14 the walls
+  of a crack were most of its width from the game's camera. The Warhammer's is seen at 45, and the Greatsword stays under it. No stone is thrown
+  and no slab leans: the ruling of 2026-12-23 stands.
+- **The Whole Weight's fire climbs from 90 cm above the blade to 420** with the hits taken, and falls WITH the sword: a sheet from overhead to the
+  floor, then tongues of uneven reach over the half circle, or the whole one. No closed front. (The tongues were replaced the same day by a wall
+  that is no even band, below.)
+- **Inexorable's wall is a wall from the first step.** How far the run has gone is seen at its edges, which grow brighter up to the skill's own
+  14 metres and turn white beyond them. That keeps the judgement of 2026-12-23, that the enchantment's 28 metres are seen to go on growing, and
+  ends its cost, a wall nobody saw.
+- **Buried Fire's column is 320 cm high and 740 after ten seconds**, a shaft that stands for a moment in place of flames thrown up.
+- **Unbroken's stone is half as large again** (plates of 36 to 62 cm) and its cracks glow at 1.4. While it stands, embers and grit come off it.
+  It shatters into pieces and lines. (Replaced the same day by a crust of small plates, below.)
+- **The leap's trail and the sword called back have effects of their own**: a burning bow through the air, and a streak at chest height. Both were
+  the streak that every Demonic skill shares.
+- **A foot that travels is off the floor.** In the two basic cuts, in Backswing let go, in The Whole Weight's fall, in Buried Fire and at the end of
+  the charge, a foot was moved from one key pose to the next with both on the floor. Each is a step now, and the swing of Backswing turns over
+  feet that stay. `tools/tests/test_own_movements.py` measures it on a body of straight limbs: no more than 14 cm of a clip is spent within 1.5 cm
+  of the floor while travelling.
+- **Death's greatsword changes with it**: its basic attack plays the same two movements (`PM_Own_Greatsword_Slant`, `PM_Own_Greatsword_Rise`) and
+  therefore winds up further, goes deeper and steps with a lifted foot since this change, with the same strike time (0.3 s) and length (0.8 s).
+- **Each skill has a film scene out of a run in a curve** beside the standing one (`basic_running` and the five like it).
+
+**Not changed, and seen while reading:** the Fire Skewer's spear in the ground is placed in the same way as the sword was and probably lies as
+flat. It is the Spear's.
+
+### The same day, after the first film: eight corrections
+
+The coordinating session laid the first film beside the old one, picture by picture, and sent eight corrections. It accepted Inexorable, Buried
+Fire's column, the blade that heats, and The Whole Weight's climbing fire and cracks. **What is below was built and filmed in the second of four
+engine runs on 2026-12-30**; what that film showed is in the next part. The owner has not seen either film. The session's rule for every look from
+now on: "before you call it finished, lay old and new side by side at the strongest moment. The new one must be at least as strong there."
+
+| What was seen | The cause | What is made now |
+|---|---|---|
+| The arcs of Backswing and the basic attack were rows of separate white drops | An arc was rows of strokes (`sweep`). Each stroke of `MI_FX_Slash` is one comet with a head of its own, and the edges were 10 cm wide where they stood up to 19 cm apart. `fire_sweep` already said "strokes of one kind side by side looked like beads (seen 2026-12-23)" | One cut is one sprite in the plane of the cut (`arc`, `T_FX_Arc`): a clean outer edge, an inner side the noise tears, and a tail that reaches back to where the cut began |
+| They were white to pale pink | White was added to the colour, and Demonic's red (1, 0.19, 0.03) made pale is pink | The edge's own colour is that red made yellow, which pales to the white of a flame at the outer fifth; the body is orange and dark red behind it. No white is added |
+| The basic attack's arc was smaller than the old one | It was sized by the way to the one enemy it strikes, and drawn at 198 of 230 cm over 120 degrees | Sized by the attack's reach: its outer edge lies at the reach of 270 cm and it spans the attack's 140 degrees (`ItemBases.csv`). Backswing's lies at its 450 cm, over its 140 degrees |
+| The Whole Weight's blow was weaker than the old wall: a fan from the sword's tip that broke into dark shreds at 5 m | Tongues of uneven reach in place of the wall | A wall of fire as high and as bright as the old one, begun where the blade lands, thrown out round the user to the blow's 9 m and slowed there. No two flames alike, gaps as they go out, lower fire left on the floor it crossed, and nothing made later than the rest: the old wall had one picture without fire |
+| A small flame and a white star stayed in the air when the blade swung off | The flames and drops of the held blade were left in the world | Everything on the held and on the raised blade goes with it |
+| Unbroken was one or two flat black plates before one leg, the glow behind them and a red patch on the floor | Sixteen plates of 36 to 62 cm; only their own seams glowed | Twelve plates a leg, 11 to 14 cm wide and 15 to 21 long, round shin and thigh, leaning like bark, in four rings of six. Under each lies the same stone a little larger that glows (`M_FX_CrustGlow`), so its rim is seen between the plates from every side and is the broken side of a piece that flies, cooling in 0.7 s. The pieces of the effect are as dark, each with a glowing side. The light at the knees is half as strong |
+| Buried Fire: pale blue smoke at the column's foot, a closed bright ring in its first picture, a red-brown smear over the cracks | The dust was neutral grey, which is blue beside fire. Twenty-two equal flames began on one circle. A haze in the damage type's dark colour and faint flames lay on cracks that were still dark | Warm grey-brown dust (The Whole Weight's too). Thirteen uneven tongues, some late. No haze, no flames until the cracks are a quarter hot, and the dimmest crack shows a fifth of its glow in place of a tenth |
+
+**JUDGED by the session that builds it:**
+
+- **A plate is 11 to 14 cm wide, as ordered (8 to 15), and 15 to 21 cm long, which is longer than ordered.** Twelve plates of at most 15 by 15 cm
+  cover 2,700 square cm at best, and a shin and a thigh have about 4,300. Longer along the leg, they lie over one another.
+- **An arc is drawn where the blade has been.** Its head runs the cut's angle within 0.09 seconds (the basic attack) or 0.11 (Backswing) and the
+  tail is shown only as far back as the cut's beginning; it then goes out from the tail's end and the inner side within 0.16 to 0.34 seconds.
+- **The basic attack's arc lies 11 degrees off level**, high where the cut begins, so that its low end stays over the floor when the attack
+  reaches half as far again. The rising cut is the same arc turned over.
+- **The falling arc of The Whole Weight stays a row**, of soft lights that add up to one line and of torn flames, because one sprite in the plane
+  of the fall is seen from its edge whenever the user faces toward or away from the camera.
+- **Whoever strikes the held blade is cut by strokes still** (the worn enchantment), wider than they stand apart and gone within 0.08 seconds.
+
+### The same day, after the second film: Backswing, the basic attack and Unbroken once more, and one line of The Whole Weight
+
+The coordinating session accepted Inexorable, Buried Fire (cracks, white flash, column) and The Whole Weight but for one line, and sent four
+points. **What is below was built and filmed in the third of four engine runs on 2026-12-30.** From that run the coordinating session accepted the
+basic attack, Unbroken and The Whole Weight, and not Backswing. The owner has seen none of the three films. What was drawn outside the engine is
+said at the end.
+
+| What was seen, in the coordinating session's words | The cause | What is made now |
+|---|---|---|
+| Backswing: "a smooth pale yellow banana with a cut-off end and brown spots, 3 m away from the sword. The old look was better at that moment: torn flame, dark orange into black." | One picture of an arc on `M_FX_Sprite`. That material shows every part of a picture that is not black at full cover and turns it pale above a brightness, so a band that is bright over its whole width is a filled pale band; its noise only spots it. The picture's head was five degrees long, and the band was three tenths of the radius wide at the outer reach | One sprite whose material draws the whole cut (`tools/cut_fire.py`, `M_FX_CutWide`): a clean part of a circle outside, white-hot only as a line a twelfth of the fire's width there, then the damage type's colour made deeper, then dark red tongues that trail inward and lean back against the swing. Half the radius wide, so at 450 cm it reaches in to 2.25 m. Each end runs out to a point over three tenths of the length. Swept with the blade in 0.1 seconds, and it then dies from its beginning; smoke and embers are left |
+| The basic attack: "the same smooth band, thinner, with a blunt beginning." | The same | The same material with other numbers (`M_FX_CutThin`): an eighth of the radius wide, pointed over a third of the length at each end, a hot line on the outer edge, and behind it deep orange in fine streaks along the sweep with dark between them |
+| Unbroken: "the glowing lines are as wide as the stones and yellow, so the legs wear a burning net, not stone." | Under each plate lay a copy of it, 40 to 50 percent larger, that glowed all over at up to 5.5 times the colour: a frame about 3 cm wide round a plate 11 to 14 cm wide. The plates wore `M_FX_Rock`, which lit is as grey as the floor, were a third of their width thick and stood partly in the leg, and twelve of them left much of a leg bare | The plates wear a stone of their own (`M_FX_CrustStone`): basalt half as bright as `M_FX_Rock`, lit by the scene, no face of which glows. What glows is one seam round a plate's sides, 1.4 cm wide, in the colour made deeper and not above 1.6 times it. Sixteen plates a leg, 12 to 15 cm wide, 5 to 6.3 cm thick, and the whole thickness stands out from the skin |
+| "The flying plates are whole yellow on one side and read as scraps of paper." | The glowing copy went with the plate, and in the burst at the end each piece of stone wore a glowing sprite | A plate that breaks off is the same thick plate, dark on both faces; its seam glows twice as bright at the break and is dark 0.4 seconds later. The burst at the end throws the same plates as before and in the same way; its sprites of stone are smaller, dark, and none glows |
+| The Whole Weight: "the bright core of the falling sword's arc breaks up into equal dashes, like a painted road line." | The core is fourteen soft lights in a row. `MI_FX_Glow` goes out by shrinking to its middle, and all fourteen were alike and went out within the same quarter second | The same lights on an instance that fades as a whole (`MI_FX_GlowEven`), 80 to 150 cm long and living 0.16 to 0.36 seconds, each by its own share: the line fades as a line and tears unevenly. Nothing else of The Whole Weight is changed |
+
+**JUDGED by the session that builds it:**
+
+- **Sixteen plates a leg and not twelve**, in four rings of eight, so that the four of a ring face the four sides of a leg. A plate stays 12 to
+  15 cm wide, as ordered, and 16 to 21 long, as before.
+- **Where a leg's skin is, is an estimate**: 3.5 cm from the bone on the foot to 8.6 on the upper thigh. No model of the body can be measured
+  outside the engine. A plate's underside is laid there whatever the stone's own middle is, and its seam is two fifths of its thickness up, so a
+  plate may stand a centimetre in the leg or off it and still show both.
+- **The first step's blaze is half as bright as it was** (the cracks at twice their glow for a third of a second), or the thin seams are yellow
+  again for that moment.
+- **A cut's fire is the damage type's colour and never more than 1.2 times it** (Backswing at a full hold; the basic attack 0.9 times), deeper
+  toward the tongues and dark red at their ends. The second version's reached 2.6 times a colour made pale, which was the pale yellow.
+- **The white line of a cut is a twelfth to a tenth of the fire's width at each place**, so it is thinner toward the points, and 8 to 10 percent of
+  the fire's area at the full sweep, when it is largest.
+
+**DRAWN OUTSIDE THE ENGINE, and what that shows.** The words of the cut were copied line for line into Python and drawn over the film floor's
+colour, with the game's noise picture and a film curve, for both cuts at three ages; the Windows kit's shader compiler accepts the words of the cut
+and of the stone. That shows the shape, the tearing and the order of the colours. It does not show the engine's exposure, bloom or tone curve,
+the sprite's place against the sword in the animation, or anything of the plates on a leg.
+
+### The same day, after the third film: Backswing once more
+
+The coordinating session accepted the basic attack ("thin, pointed, fine lines along the arc: exactly the line of the page"), Unbroken and The
+Whole Weight, and sent one point. **What is below was built in the fourth and last engine run of 2026-12-30, with 93 near tests passed
+and two films of Backswing**, and the coordinating session accepted Backswing from it. The owner has seen none of the films.
+
+| What was seen, in the coordinating session's words | The cause | What is made now |
+|---|---|---|
+| Backswing: "Its outline is strong at last, but near and from the side it reads as a torn orange flag: one flat bright orange, holes with hard edges, and flaps that point INWARD. A blade tears its fire ALONG its path." | The wide cut's noise was twelve times longer across the fire than along it and leaned back against the swing, which draws flaps that point inward. What was cooler than a threshold was not drawn, which cuts holes with hard edges. And the body was one colour over nearly its whole width, up to 1.2 times the damage type's | The wide cut has words of its own (`WIDE` in `tools/cut_fire.py`). Its noise is nearly thirteen times longer along the cut than across it, so every streak and every tear follows the arc. Across the width, from the leading edge inward: the white line to 5.5 percent, yellow-orange to a quarter, deep orange-red to half, then dark red into black smoke that darkens the floor. Toward the inner side fewer and fewer streaks are left, each with soft sides, and nothing is cut out by a threshold. The cut's beginning is older than the place where the blade is: cooler, more dissolved, its white line weaker |
+| "Size (4.5 m, 140 degrees), times, the white blade and the light on the floor stay." | | They stay, and so do the embers and the smoke that rise from it. The effect's settings are unchanged; only the material `M_FX_CutWide` is made anew |
+
+**JUDGED by the session that builds it:**
+
+- **The wide cut's yellow-orange is not the damage type's colour made deeper**: it is that colour's red with a third as much green. At a full hold
+  its brightest streak is 1.26 times that red, the orange-red 0.2 to 0.63 times the colour and the dark red at most 0.21 times it. This replaces,
+  for the wide cut, the third round's "never more than 1.2 times it"; the body is less than half as bright as it was, so the white line carries it.
+- **The smoke hides at most three quarters of the floor behind it**, where the third version's fire hid nine tenths, and all of it is gone with
+  the cut, 0.41 seconds after the swing began.
+- **The basic attack's cut is drawn by the same arithmetic as when it was accepted.** Two parts it never used went out of its words (the lean of a
+  tongue and the choice between tongues and streaks), and its material is not made anew.
+
+**DRAWN OUTSIDE THE ENGINE, and what that shows.** The wide cut's words were copied line for line into Python and drawn at three ages beside a
+picture of the third version from its film and beside the Greataxe's Molten Cleave from its film; the Windows kit's shader compiler accepts both
+kinds of words. That shows the direction of the streaks, the order and width of the colours and how it dissolves. It does not show the engine's
+exposure, bloom or tone curve, or how it reads in the tenth of a second in which it is swept.
+
+---
+
+## 2026-12-30 — The empire tree's circles open with the run's tier, seven crafting and gold nodes move, and one respec is free
+
+**The project owner, 2026-12-30, verbatim:** "On a fresh start such as ssf, the game is pretty difficult. Like perfect through t1 and then if you rush
+it you have a bad time in t2. However, if I play on a character with my gold and full empire tree... it's way too easy. I think I got to t3 by level 18
+with no issues and had ridiculous gear." And: "I think the solution might be a mix of giving less dungeon passive points and moving some of the more
+powerful crafting nodes further up the tree, as well as limiting how many floors you can reduce dungeons to." To the coordinating session's plan: "Yes,
+build it", and of the circles: "You know what, I completely forgot abut the circles on the tree. Great call on that."
+
+**Measured in the owner's logs by the coordinating session:** tier 1 took 22 floors with the full tree against 86 for the Solo Self-Found character; at
+level 15 in tier 2 the crafted affixes on the gear were worth 3.3 times as much; Tax Collection paid 333,507 gold in tier 2 and the dungeons 137,104.
+
+**The one rule, which gold and city upgrade levels share (their entry is the other part's).** A run has an OPEN TIER: its difficulty tier, at most 4.
+A run saved before this day keeps everything open, tier 4, until it is won: the run after a loss replays the same tier and keeps what the lost
+run had open, and the run after the win opens with its tier, as every new run does. Without a run, in the front end, the tree is read as in tier 1.
+A practice fight opens what the campaign's run opens, whatever tier the practised boss has: a practice is fought with the character as it stands in
+its campaign (the coordinating session's ruling, 2026-12-30).
+
+**What is decided for the tree.**
+
+- **A node works only while the open tier is at least the tier of the circle it stands in.** The tree file draws circles at 280, 410 and 540 and
+  labels the four bands TIER 1 to TIER 4; a node's tier is its band. The four picks of the centre follow their text ("as you enter Tier 1" to "Tier
+  4"), not their place, and the four branch capstones are of tier 4. That gives 37, 39, 41 and 42 nodes.
+- **A node below the open tier sleeps.** It keeps its points and does nothing. A node that counts the points of a branch counts the waking ones only.
+  Imperial Prowess's extra option sleeps with the milestone that grants it, which is the last one.
+- **Buying is unchanged.** A sleeping node can be bought; a line's requirement and the 25, 50, 100 and 200 points of the milestones count every point.
+- **The screen says it before a point is spent.** A sleeping node's mark is drawn faint, and its tool tip and its detail end "Works from tier 3. This run
+  is in tier 1." The whole tree's line reads "The whole tree: 26 points spent, 14 work now", and a branch's, while some of its points sleep,
+  "Explorer: 26 points spent here, 8 work now; 106 in the whole tree".
+- **One respec is free** for every account record and every Solo Self-Found character saved before this day; a new account or character has none. It
+  is used before a paid one, passes no day, and its button reads "Respec: free". The records keep their versions, 8 and 19: a file without the value
+  reads 1.
+
+**What moved in the tree file.** Every node kept its row name, so no save loses a point.
+
+| Node | Circle | Opens from | Leads to |
+|---|---|---|---|
+| Tool Maintenance | 1 to 3 | Stable Compounds 8 | Residue Protocols 4, Tempting Fate 8, Limited Knowledge 2 |
+| Limited Knowledge | 1 to 3 | Tool Maintenance 2 | |
+| Architectural Synergy | 2 to 3 | Stable Compounds 8 | |
+| Tax Collection | 1 to 3 | Golden Age 3 | |
+| Apprentice Smith | 1 to 2 | Industrial Speed 1 | Master Craftsman 4 |
+| Heat Shielding | 3 to 1, a starting node | | Stable Compounds 4 |
+| Forge Upgrades | 2 to 1 | Workshop Upgrades 2 or Rough Draft 2 | Industrial Speed 4 |
+| Steady Hands | stays | Stable Compounds 10 | |
+| Master Trader | stays | Minting Rights 2 | Thrifty 8 |
+
+The tree has 159 nodes and 160 lines, one more line than before: Tax Collection was a starting node and now has one into it.
+
+**Two rulings of the coordinating session, 2026-12-30, where the plan's numbers could not stand.** Tempting Fate asks for Tool Maintenance in full, 8
+points, where the plan said 5: a keystone asks its parent in full, and that rule and its test stay. The keystone therefore costs 3 points more on its way.
+Master Trader hangs on Minting Rights at 2, where the plan said Coinage: the line from Coinage passed 16.6 units from Minting Rights' mark and crossed
+another line; the one from Minting Rights is 84.6 long and crosses nothing.
+
+**Judgements of the session that built it, not rulings of the owner.** Where Limited Knowledge, Architectural Synergy and Tax Collection stand inside
+their circle. That a sleeping mark is its kind's colour at 35%. That a free
+respec needs no run, since it takes no days from one. That the free respec is a count beside the tree in the record that holds the tree.
+
+**A tree whose line the moves broke loses nothing.** A load returns the points of nodes the table no longer has and does nothing else to a tree; a line
+is asked about only when a point is spent. So 5 points in Limited Knowledge without Tool Maintenance stay and work (from tier 3), and a sixth is refused
+until the line is open again. The free respec is there for whoever wants them elsewhere.
+
+**The generator guards the circles.** `tools/generate_datatables.py` works the column `WorksFromTier` of `game/Data/EmpireTreeNodes.csv` out of
+`docs/Empire_Development_Tree_Final.json` and refuses a line that leads from an outer circle to an inner one, a node nearer than 1 unit to a circle,
+and a pick of the centre whose text names no tier. `tools/tests/test_empire_tree_circles.py` and `tools/tests/test_empire_tree_circles_in_the_game.py`
+hold the rules.
+
+---
+
+## 2026-12-30 — A skill can be used again when its own swing is over: nothing it has thrown, left behind or still does keeps it waiting
+
+**SAID FIRST.**
+- **Nothing here has been run in Unreal, and nobody has played it.** The tests named below were written and not run.
+- **One reading of the rule is a judgement and is the owner's to overturn:** a skill WITH a cooldown is still not held by its own
+  swing (2026-12-16, below). Only what it threw no longer holds it.
+- **Not changed:** a ring that rolls out (Requiem's row), hauls (Last Toll) and bowls still hold their use. All are Ultimates or rows
+  on long cooldowns, and none can be used again sooner today.
+
+**THE OWNER, 2026-12-30.** 10:38: "Can you also verify for me that attack speed actually lowers the attack animations for abilities
+with no cd? I was trying it with the demonic axe heavy attack and it felt like I wasn't allowed to throw it again until it returned
+to me. Which kinda defeats the point." And about 10:41: "Yeah, all of them should be able to be used again, it should just be based
+on the character animation time for the swing effect I think? Otherwise, increasing attack speed does nothing if it's blocked on
+the full animation of whatever ability."
+
+**WHAT WAS WRONG.** Attack speed did shorten the movement and the wait (`AttackClipPlayRate`, `SecondsOfTheWholeSwing`). But a
+player's throw stayed in use until its last shot had finished (2026-10-12; kept for every skill but the basic attack on 2026-12-21,
+below), and an ability cannot begin again while it is in use, so a held key threw the next axe when the first was back. In the
+owner's log of 2026-12-29, 1,010 Caroms: the shortest time between two throws is 0.60 s, the swing; with four or more enemies
+touched it is 1.3 to 1.4 s. Of the 45 built skills without a cooldown nine fly and waited so: Carom, Siege Bolt, Armor Piercing
+Bolt, Lance of Nothing, Malefice, Null Bolt, Hungering Soul, Marrow Lance, Coffin Nail. So did every throw with a cooldown shorter
+than its flight.
+
+**THE RULING.** The owner's, above. Written out:
+
+1. **A player's skill can begin again when its own swing is over** (its use time times the swing interval), its cooldown has passed
+   and its cost can be paid. Nothing it has sent out (axe, bolt, lance, soul; bounces, the way back, splits, an end burst), left
+   behind (ground, a nail, an eye) or still does by itself (a wave, eruptions, the lances of detonated minions, a second blow)
+   keeps it waiting. For every slot.
+2. **Each use is its own.** A shot in the air has the damage, the charges and Fervour spent, the health paid, the bounces, "strikes
+   an enemy at most once" and the place of the use that fired it. A later use changes nothing about it, and a shot that lands
+   changes nothing about the use that runs by then.
+3. **Each use pays its cost. Nothing limits how many may fly at once.**
+4. **A held key loses no time to whole frames**: the next use of a skill without a cooldown is counted from when its swing was
+   over, if that was within the frame, as the basic attack's is since 2026-12-21. Two milliseconds more are allowed for the clock's
+   rounding: a held Gravebell, whose swing is exactly 108 frames, took 109 without them.
+5. **Each throw is seen as its own axe.** The hand holds the weapon again as the next throw's movement begins, or as one comes back.
+   The catching movement plays only while the body does nothing else, so also after the use is over; a returning axe never cuts a
+   swing short and never empties the hand.
+6. **Not touched:** a use started in the player's name (a trap's, a gadget's, a copy's, an afterimage's), creatures and minions.
+
+**WHAT STILL WAITS, each by its own text.**
+
+| What | Its text | What holds it |
+|---|---|---|
+| Backswing, The Whole Weight, Warlord's Decree, Skull Splitter | "Draw the greatsword back and hold. Release at any time" | the hold |
+| Restless Spirits, Shard Rain, every rack but the next two | "Let six restless spirits loose over 2 seconds" | the rack while it throws; not their flight |
+| None Spared with DTH-XB-U-1 | "Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more" | the rack, and after it the flight of its bolts: one that kills adds a bolt |
+| Artillery Barrage with WAR-XB-U-3 | "each bolt bursts twice, the second burst 0.5 seconds later for 50% damage" | the rack, and after it its last second burst |
+| Wraith Knife with DTH-DAG-S-2 | "Casting Wraith Knife again while it is out takes you to the knife" | the second press has a meaning |
+| Soul Lance with DTH-SPR-S-1 | "stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back" | the second press has a meaning |
+| Emberhurl with DEM-GAX-S-1 | "Emberhurl carries you with the greataxe" | until you arrive |
+| Sundering Throw, Buried Fire | "Recall the sword after 5 seconds", "You fight unarmed until you do" | the weapon is away |
+| Gravepoint with DTH-DAG-H-6 | "cannot be used again until it returns 4 seconds later" | its text; it refuses from the throw, as before |
+| Cleaving Blow with WAR-AXE-H-7 | "until you walk over it you fight unarmed" | the weapon is away |
+| Grim Swath with DTH-GAX-H-4 | "can be held for up to 1.5 seconds" | the hold |
+| A channel, a spin, a cast that holds its caster, a charge, leap, flicker or pull, an aura, a lasting buff | | as before |
+
+Gut Wire and Impaler do not wait; what limits them is the 5 Fervour each trap reserves.
+
+**WHAT CHANGED.**
+- **`UCataclysmProjectileSkill::UseEndsAsItsShotsLeave` is true for a player's own throw of any slot**, unless its own text makes
+  it wait (`WaitsForWhatItThrew`: the four rows of the table that are throws). The shot is told as it leaves that its use is over.
+- **A shot carries the figures of its use** (`ACataclysmProjectile::FiguresOfItsUse`), and the skill is held to them while the shot
+  asks anything of it (`FCataclysmAsAnEarlierUse`): each hit, its landing and what that leaves, its splits, its burst, the lances
+  of the minions it detonated, a returning thrown blow.
+- **Eruptions and waves are kept by the use that made them.** Blood Pyre's row (DEM-FST-S-5) and Grim Swath's (DTH-GAX-H-3) held
+  one set for the skill; a second use would have overwritten the first, or ended it. A player's wave no longer holds its swing's
+  use open. A creature's still does.
+- **Sundering Arc's recall (WAR-GAX-H-1) takes the Spinning Axe thrown last that is still out**, whether its throw still runs or
+  not; another one flies on.
+- **The catching movement** plays for a shot whose use is over when no throw of that skill is being made and the body is free.
+- **The pace of a held key** in `UCataclysmAbilitySystemComponent::NoteSkillUseBegan`, for a skill without a cooldown.
+
+**A JUDGEMENT, NAMED AS ONE.** The rule's first point read to the letter, "its own swing is over AND its cooldown has passed", would
+make a skill with a cooldown wait for its own swing too. The decisions of 2026-12-16 ("No minimum cooldown is added. Pressing the
+same skill again is not blocked by its own swing") and of 2026-12-24 say it does not, and
+`Cataclysm.HeavyNoCooldown.ASkillWithACooldownIsNotBlockedByItsOwnSwing` holds it. They stand: the owner's complaint was a skill
+kept waiting too long, and nothing in it asks for a new wait. So a throw whose cooldown is cut below its swing can begin inside
+its own swing, as a strike with a cooldown already can.
+
+**THE GENRE.** In Path of Exile an attack's own time decides when the next begins, and Spectral Throw's copy of the weapon flies
+out and comes back, about 1.8 seconds at base, with an attack speed of 120% of base and no cooldown; the page speaks of an enemy
+being hit once "per attack" every 0.3 seconds ([Spectral Throw on poedb](https://poedb.tw/us/Spectral_Throw), read 2026-12-30; the
+wiki page the order named, <https://www.poewiki.net/wiki/Spectral_Throw>, refuses our reader). On the Last Epoch forum a player,
+not a developer, answers of Hammer Throw: "You can recast it as fast as your throwing attack speed allows"
+([Hammer Skill tree question](https://forum.lastepoch.com/t/hammer-skill-tree-question/54934), 2023-03-19). **No page was found
+that says in so many words that a second throw may begin before the first is back.** Both fit it and neither states it, so the
+owner's word decides.
+
+**This replaces** "For the basic attack only" and "Every other skill runs until its last projectile has finished" in the entry of
+2026-12-21 below, and for a player's own use the rule of 2026-10-12.
+
+**Tests:** `Cataclysm.ReadyAfterTheSwing.`, fifteen, in `game/Source/Cataclysm/Tests/CataclysmReadyAfterTheSwingTests.cpp`: Carom
+held at one, two and three times attack speed among three enemies; every built skill without a cooldown read from the table at each
+of the three, so a row added later is asked too; a held key and whole frames; the throws that still wait; two axes in the air; the
+figures of an earlier use, and of one begun meanwhile; what a late shot leaves; eruptions; the recall; the wave, and its timer when the
+skill is taken away; a throw with a short cooldown. **Without a test:** spread curses, a detonated minion's lance, a soul's leap, an eye, splits, and what the hand looks like.
+
+**How many of a skill's flying effects are seen at once was raised with it**, because the axes of several throws are in the air together now and one effect more
+than the number allowed ends the oldest, whose axe or bolt then flies on without it: Carom 6 to 18, Harrower 6 to 12, Malefice 4 to 12, Hungering Soul 6 to 12,
+Coffin Nail 8 to 12, Thrown Axe 6 to 12 and 3 to 6 on its way back. All effects of players' skills together still stop at 40 (`FXT_PlayerSkill`).
+
+---
+
 ## 2026-12-30 — A pillar a rule raises is a piece of wall, the colosseum's stone lies under what is drawn on the floor, and a boss says where its body is
 
 Two things the project owner saw in play.
@@ -246,9 +739,12 @@ thrown off as chips of the SAME stone. Darker than the floor round him (the floo
   `tools/warlord_granite.py`). `M_WarlordStone` is NOT his alone, as that ruling supposed: the Brute's rock, the stone of the Void
   Nexus's room and three film scenes wear it, so it stays as it is. Ruling J7's grey, `8C8C8C`, is gone with `StoneColourHex`.
 - **Worked out from where a point lies on his body as it was made**, in its own centimetres, so grain and cracks stay on his skin as he
-  crouches and rises: specks of 2.2 cm, clouding of 7 cm, patches of 16 and 42 cm, plates of 30 cm with bent seams between them.
+  crouches and rises: crystals of 4 and 1.4 mm (10 and 3.5 mm as he is drawn), soft differences 16 and 42 cm wide, plates of 30 cm with
+  bent seams between them. A crystal too small for a pixel is drawn as the stone's middle, so from the game's camera no grain is seen.
 - **It is the stone of the chips.** The chips wear `M_War_Rock`, whose broken side is (0.030, 0.025, 0.019) and whose top (0.108, 0.100,
-  0.087). The granite's darkest is 0.4 of the first and its lightest 0.62 of the second, and a test holds it to them.
+  0.087). The granite is one dark gray between the two, (0.038, 0.036, 0.037), gray where they are brown, and a test holds it to them.
+  What is wide in it differs by at most 12%; the crystals by up to 54% more. **Its first look had patches five times as light as its dark
+  ones and read as camouflage cloth** from the game's camera in the finished build of 2026-12-30; this replaces it.
 - **It breaks over the stone's last second.** The game tells the material one number, `Breaks`, 0 while he crouches and rising evenly to
   1 from 3.4 s to 4.4 s (`StoneBreaksShare`). At 0 about half the seams show as hair cracks under a centimetre wide; at 1 every seam is
   open 2.4 cm and smoulders in the project's fire colour at half strength (the floor's glowing seams are 0.65 to 3). Chips fly as the
@@ -256,10 +752,10 @@ thrown off as chips of the SAME stone. Darker than the floor round him (the floo
 
 | What a picture should show (worked out from `stone_two.jpg`, in which the old stone's 0.262 was drawn at 161; NOT SEEN) | |
 |---|---|
-| The middle of his lit side | about 63 of 255; nine tenths of it between 43 and 81 |
-| His lightest crystal in the brightest light | about 104, where the old stone was 201 |
-| His side in his own shade | about 30 |
-| Patches, as the mean of 20 cm of his own | from about 53 to 74 |
+| The middle of his lit side | about 66 of 255; from the game's camera nine tenths of it between 64 and 67, from near between 47 and 79 |
+| His lightest crystal in the brightest light | about 107, where the old stone was 201 |
+| His side in his own shade | about 32 |
+| The wide soft differences, at most | from about 62 to 69 |
 | Cracks while he crouches | 3 to 5% of his skin, nearly black |
 | Cracks as he breaks out | 17 to 20% of his skin; their middles about (172, 83, 38), red twice green |
 
@@ -286,6 +782,92 @@ thrown up over the struck quarter". The red warning before it stays as it is.
 
 It had three users, all the Warlord's, and all three are changed alike: the Volley, each Siege Standard's salvo, and Kingsfall's sand
 (which leaves the centre stone out). The figures of the ground are judgements, unseen so far.
+
+---
+
+## 2026-12-30 — What you own opens with each tier: half the floors, Hunting Grounds, city upgrade levels and the gold of earlier runs
+
+The project owner, 2026-12-30: "On a fresh start such as ssf, the game is pretty difficult. Like perfect through t1 and then if you rush it you
+have a bad time in t2. However, if I play on a character with my gold and full empire tree... it's way too easy. I think I got to t3 by level 18
+with no issues and had ridiculous gear." And: "I think the solution might be a mix of giving less dungeon passive points and moving some of the
+more powerful crafting nodes further up the tree, as well as limiting how many floors you can reduce dungeons to." To the plan the coordinating
+session wrote from that: "Yes, build it".
+
+Measured in the owner's logs: tier 1 in 22 floors, against 86 for the Solo Self-Found character; Tax Collection paid 333,507 gold in tier 2 and
+the dungeons 137,104. This entry is the part about dungeons, city upgrades and gold. The empire tree's circles have their own entry.
+
+**The one rule all of it shares.** The open tier is the difficulty tier of the run, at most 4, and at 4 everything is open
+(`UCataclysmEmpireRun::OpenTier`). A run that was being played before this day answers 4 until it enters its next tier, so the character the
+owner is playing keeps what it has until then. A character made on an account that holds nothing loses nothing by it, and a Solo Self-Found
+character never has gold closed, because all its gold is its own (below).
+
+**A dungeon never has fewer than half its starting floors, rounded up.** The starting floors are the ones the walk's minimum of 2026-12-17 is
+counted from: the roll, halved first by Tactical Entry. The city's Explorer upgrade and the tree's Collapsed Passages are held to it together
+(`UCataclysmSurgeScheduler::FewestFloorsFor`), in an ordinary dungeon and in a Fallen City's. 50 floors keep 25, 5 keep 3. This replaces the
+owner's sentence of 2026-12-17, "So you can lower it down to 1 floor and it would still take 25 days to run": the walk's minimum stands, the one
+floor does not. A Cow Level, a Rift and a Hollow keep their floors as before, and so does the Cataclysm boss dungeon. A dungeon already on the
+map keeps the floors it has. The simulation holds the same limit (`fewest_floors_share` in `sim/cataclysm_sim/config.py`).
+
+**Hunting Grounds takes Charted Shortcuts' place.** The owner: "For some of the nodes that cut the number of floors, what do you think about
+changing those to something like increasing enemy rarities? So the player could "juice" their dungeons by ramping the number of stronger
+enemies", and of where the two floor nodes stand: "I like it. But swap charted shortcuts and collapsed passages so the floor cutting one is
+further up the tree." Charted Shortcuts removed one floor a point, 20 points. Hunting Grounds has its place, its lines and its 20 points, and
+reads: "2.5% of a dungeon's ordinary enemies per point become Elites, Legendaries or Heralds instead."
+
+- **How it is rolled.** An enemy's rank is one draw against the tier's shares. The node moves a part of the Common share to the three ranks
+  above it, in the proportion they already have, and the draw is the same draw, so a floor's other rolls do not shift. At 20 points half the
+  Commons are raised. It is not doubled by One-Day Specialist.
+- **Where it acts.** In every dungeon of the empire, on every rank that is rolled: a floor's enemies, waves, ambushes, a Hollow seal's waves
+  and a War squad's rung. A creature placed with a set rank is not touched, and a floor opened without the empire rolls as before.
+- **It is a new row**, `basic_expl_t3h`, because a saved point in the old row meant a floor less. The old row is gone, so its points come back
+  free (`ReturnPointsOfRetiredNodes`). When the points of Charted Shortcuts come back, points in Rapid Descent and Relentless Pursuit stay and
+  work, but more are refused until Hunting Grounds holds 4 points (Rapid Descent) or 16 (Relentless Pursuit), unless another line into the
+  node is open, as Pathfinding's is to Relentless Pursuit at 8.
+- **Judgements, unplayed:** 2.5% a point; that the three ranks share the raise in their own proportion; that it is not modelled in the
+  simulation, whose Explorer preset now adds 5 floors at tier 1 where it removed 15.
+
+**Level 2 of a city upgrade opens in tier 2, and level 3 in tier 3.** The city screen says "level" for a city upgrade everywhere since this
+day, "Raise to level 2" and "Already at level 3." (it said "tier", the word for the difficulty). One-time upgrades alike. `UCataclysmEmpireRun::WouldRaiseCityUpgrade`
+refuses the raise with `LevelNotOpenYet`; a purchase is level 1 and open in every run. A level that is built or being built keeps working in
+any tier, because nothing that finishes or reads a level asks which tier is open. Prices stay. Where the price stood the city screen says
+"Level 2 opens in tier 2."
+
+**The gold of earlier runs: 50,000 can be used in tier 1, 150,000 in tier 2, 400,000 in tier 3, all of it from tier 4.** The limit is a total
+over the run. The run record keeps two numbers: the gold earned in this run and not yet spent, and how much earlier gold the run has used.
+
+- **Usable gold = this run's gold + (the limit - the earlier gold used), at most the balance.** A payment takes this run's gold first.
+  Everything added to the balance is this run's: a dungeon's gold, the day's income, a sale, a price given back.
+- **One place.** The balance is read and written only by the gold functions of `game/Source/Cataclysm/Player/CataclysmGameInstance.cpp`.
+  `GoldHeldBy` answers the usable gold, so every price check and every effect that counts gold held counts only that: Venture Capital,
+  Imperial Reserve, The Gilded Path, Wealth Interest, Treasury Guard. A purchase on credit takes the usable gold and owes the rest, and a
+  debt's daily part is paid from usable gold.
+- **What the player reads.** The usable gold where gold is shown, and while some is closed one more line: "1,179,083 more from earlier runs
+  opens in higher tiers." The city screen, the empire map, the forge and the merchant show it. The inventory shows the usable gold only:
+  its header is one line high and the sentence does not fit beside the count, a held item's name and the tabs.
+- **"This run" is the character's whole climb.** A win and a loss hand both numbers to the next run, so what a character earned in tier 1 is
+  still its own in tier 2, the limit is one total (150,000 in tier 2 includes what tier 1 used), and a loss gives no new limit. The gold of
+  earlier runs is what the balance held before the character began, and what other characters of the account add.
+- **A Solo Self-Found character's own balance follows the same functions.** One made after this day earns all its gold itself, so none of it
+  is ever closed. ONE THAT EXISTS TODAY was saved without the count of its own gold, which would read 0 and close what it had saved once it
+  wins its present tier. Its balance has no other source, so a load counts all of it as its own
+  (`FCataclysmSaveLoad::CharacterAndRun`), with its run record and when that record is missing and a new run is begun.
+- **An ordinary character whose run record is missing** gets a new run that counts from 0, and all the gold of its account is then gold of
+  earlier runs: nothing can tell what the character earned from what the account held before it. Left as it is.
+- **A character played before this day** has everything open until it finishes its tier. What it earns from now on is counted as its own;
+  what it pays from its earlier gold until then is not counted against the limit of the tier it enters next.
+- **Saved** as two new values of the run record with the default 0; the record's version stays 23.
+- **Judgements of the session that built it:** a price given back counts as this run's gold, which leaves exactly as much usable as before
+  the payment; the gold a run earned is never counted as more than the balance holds, because another character of the account may have
+  spent it; the two numbers go on from run to run of a character, and the earlier gold a run pays while everything is open is not counted;
+  with no run at all (the front end) the whole balance is shown.
+
+**Sources.** No other game was looked at for the limits: they come from the owner's own logs above and are this game's judgement. Holding back
+what earlier play earned until the player reaches the content it was earned in has the shape of Path of Exile's atlas and Last Epoch's
+monolith, which open their stronger rewards by progress; that likeness is from memory and was not fetched again for this entry.
+
+**Not proved.** The Unreal tests of all four were not run by the session that wrote them (`Cataclysm.Surge.`, `Cataclysm.EmpireTreeWalk.`,
+`Cataclysm.EnemyRarity.`, `Cataclysm.CityUpgradeRaise.`, `Cataclysm.EarlierGold.`, `Cataclysm.EarlierGoldOfTheRun.`). Nobody has played a
+dungeon with Hunting Grounds or read the new lines on a screen.
 
 ---
 
@@ -7103,6 +7685,10 @@ as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated atta
 
 **WHAT DOES NOT CHANGE.** Every other skill runs until its last projectile has finished (2026-10-12). Another skill still
 waits for the whole swing of a basic attack.
+
+**REPLACED 2026-12-30 by the owner's word, for a player's own use:** "For the basic attack only" in the ruling above, and the first
+sentence of the paragraph above. Every skill's use is over as its shots leave the hand, but for those whose own text makes them
+wait. See the entry of 2026-12-30, "A skill can be used again when its own swing is over".
 
 **Tests:** `Cataclysm.BasicAttackPace.`, six.
 

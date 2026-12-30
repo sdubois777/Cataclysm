@@ -381,6 +381,10 @@ CATACLYSM_PACE_TEST(FCataclysmPaceFramesTest,
 		{TEXT("Wand"), 2.7f, 0.05f},
 		{TEXT("2H Crossbow"), 1.3f, 0.05f},
 		{TEXT("Wand"), 2.7f, PaceFrame},
+		// INTERVALS OF A WHOLE NUMBER OF FRAMES, 24 and 10: such a swing ends on a frame, and the clock's rounding made some
+		// of them one frame late, each of which the next interval was counted from until 2026-12-30.
+		{TEXT("Whip"), 2.5f, PaceFrame},
+		{TEXT("Wand"), 2.0f, 0.05f},
 	};
 	constexpr float HeldSeconds = 8.0f;
 

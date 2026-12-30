@@ -1,7 +1,7 @@
 """`TREE_EXPLORER_DAY_NODES_ONLY` is the build its own comment describes.
 
 Issue #1420. The preset is the cheap Explorer sub-build: the branch's three
-unconditional speed nodes and none of its six depth nodes, 21 of the branch's
+unconditional speed nodes and none of its five depth nodes, 21 of the branch's
 316 points. **IT WAS FOUR SPEED NODES AND 56 POINTS UNTIL 2026-12-06**, when
 Temporal Mastery and Overclock became the floor nodes Charted Shortcuts and
 Collapsed Passages and the coordinating session ruled the preset kept with the
@@ -85,17 +85,17 @@ SPEED_NODES = (
     ("Fleet Footed", 0.12, "-12% of dungeon run time"),
 )
 
-#: The six nodes the build is NOT. Named so that "none of its six depth
+#: The five nodes the build is NOT. Named so that "none of its five depth
 #: nodes" is checkable rather than assertable, and counted in the graph below so
-#: that a seventh appearing is a failure rather than a quietly wrong six.
+#: that a sixth appearing is a failure rather than a quietly wrong five.
 #: Charted Shortcuts and Collapsed Passages joined on 2026-12-06; Exclusionary
-#: Mapping left on 2026-12-17, when the owner's edit made it an experience node.
+#: Mapping left on 2026-12-17, when the owner's edit made it an experience node,
+#: and Charted Shortcuts on 2026-12-30, when it became Hunting Grounds.
 DEPTH_NODES = (
     "Architect of Greed",
     "Deep Boring",
     "Infinite Depths",
     "Architectural Insight",
-    "Charted Shortcuts",
     "Collapsed Passages",
 )
 
@@ -117,7 +117,7 @@ FLAT_DAY_NODE = "Sovereign's Haste"
 #: Sentences the comment above the preset must still contain, because the
 #: comment is the only description a reader gets and it is hand-typed.
 PHRASES = (
-    "none of its six depth nodes",
+    "none of its five depth nodes",
     "IT REMOVES NO FLAT DAYS AT ALL AND ITS SPEED IS ENTIRELY",
     "the sub-build is still the branch's speed nodes and none of its depth nodes",
 )
@@ -385,7 +385,7 @@ class TestItBuysTheThreeSpeedNodes:
 # The seven nodes it does not have
 # ---------------------------------------------------------------------------
 
-class TestItBuysNoneOfTheSixDepthNodes:
+class TestItBuysNoneOfTheFiveDepthNodes:
     def test_it_adds_no_floors_at_any_tier(self, preset):
         """**THE ASSERTION THE 2026-09-07 DEFECT WOULD HAVE FAILED.** It had +20
         floors at difficulty tier 1 and +160 at tier 8, from `Infinite Depths`,
@@ -394,23 +394,23 @@ class TestItBuysNoneOfTheSixDepthNodes:
         assert added == {0.0}, (
             f"the preset adds {sorted(added)} floors across the eight active "
             "Cataclysm counts and is defined as buying none of the branch's "
-            "six depth nodes.")
+            "five depth nodes.")
         assert preset.floor_delta == 0.0
         assert preset.floor_delta_per_type == 0.0
 
     @pytest.mark.parametrize("name", DEPTH_NODES)
     def test_the_node_it_excludes_is_still_in_the_branch(self, nodes, name):
         """An exclusion outlives the thing it excludes unless somebody checks.
-        A deleted or renamed depth node makes "none of its six" a claim about
-        five."""
+        A deleted or renamed depth node makes "none of its five" a claim about
+        four."""
         assert branch_of(find(nodes, name)) == "Explorer"
 
-    def test_the_branch_has_exactly_those_six_and_no_seventh(self, nodes):
-        """**THE HALF THAT NAMING SIX NODES CANNOT COVER.** Asserting each of
-        six exists says nothing about a seventh arriving. If the design gains
-        one the comment's "six" is wrong and this build would have to say what
+    def test_the_branch_has_exactly_those_five_and_no_sixth(self, nodes):
+        """**THE HALF THAT NAMING FIVE NODES CANNOT COVER.** Asserting each of
+        five exists says nothing about a sixth arriving. If the design gains
+        one the comment's "five" is wrong and this build would have to say what
         it does about it, so the graph is counted rather than trusted. It was
-        five until 2026-12-06 and seven until 2026-12-17."""
+        five until 2026-12-06, seven until 2026-12-17 and six until 2026-12-30."""
         found = sorted(
             node["data"]["name"] for node in nodes
             if branch_of(node) == "Explorer"
@@ -418,7 +418,7 @@ class TestItBuysNoneOfTheSixDepthNodes:
         assert found == sorted(DEPTH_NODES), (
             f"the Explorer branch's depth nodes are now {found} and this file "
             f"lists {sorted(DEPTH_NODES)}. The preset's comment says it buys "
-            "none of six; if there is a seventh, decide what this build does "
+            "none of five; if there is a sixth, decide what this build does "
             "about it and say so in that comment.")
 
     def test_the_search_for_depth_nodes_rejects_a_node_that_only_mentions_floors(

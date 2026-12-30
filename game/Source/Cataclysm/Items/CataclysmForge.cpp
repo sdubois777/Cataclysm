@@ -48,6 +48,7 @@ const TCHAR* UCataclysmForge::PrismaticCatalystRow = TEXT("Material_Prismatic_Ca
 const TCHAR* UCataclysmForge::InfuseRandomDamageTypeOperationRow = TEXT("Operation_Infuse_Random_Damage_Type");
 const TCHAR* UCataclysmForge::InfuseSpecificDamageTypeOperationRow = TEXT("Operation_Infuse_Specific_Damage_Type");
 const TCHAR* UCataclysmForge::ChangeDamageTypeOperationRow = TEXT("Operation_Change_Damage_Type");
+const TCHAR* UCataclysmForge::ChangeBaseOperationRow = TEXT("Operation_Change_Base");
 const TCHAR* UCataclysmForge::ChaosStabilizerRow = TEXT("Material_Chaos_Stabilizer");
 const TCHAR* UCataclysmForge::TaintedShardRow = TEXT("Material_Tainted_Shard");
 const TCHAR* UCataclysmForge::PurifiedEssenceRow = TEXT("Material_Purified_Essence");
@@ -1895,6 +1896,84 @@ FString UCataclysmForge::DamageTypeQuestion(const FCataclysmForgeDamageTypeWork&
 									"among those the weapon can take."),
 							   *Cost);
 	}
+}
+
+FCataclysmForgeBaseChange UCataclysmForge::ChangeBaseOf(const FCataclysmItem& Item, FName ToBase,
+														 const UDataTable* BaseTable, int32 DifficultyTier, int64 GoldHeld,
+	const FCataclysmForgePricing& Pricing)
+{
+	FCataclysmForgeBaseChange Out;
+	Out.FromBase = Item.Base;
+	Out.ToBase = ToBase;
+	Out.FromName = Item.Base.ToString();
+	Out.ToName = ToBase.ToString();
+	Out.ResidueBefore = Item.Residue;
+	Out.ResidueAfter = Item.Residue + ChangeBaseResidue;
+	Out.Days = DaysFor(Item.Residue, ChangeBaseBaseDays);
+	Out.GoldHeld = FMath::Max<int64>(0, GoldHeld);
+	Out.Gold = GoldFor(BaseGoldOf(ChangeBaseOperationRow, BaseGoldFor(ChangeBaseBaseDays)), Item.Residue, DifficultyTier);
+	// THE EMPIRE TREE'S FORGE GOLD NODES, as on every craft. NO MATERIAL, so the price is read at material tier 0's factor.
+	Out.Gold = Pricing.Apply(Out.Gold, NAME_None);
+
+	if (Item.Base.IsNone())
+	{
+		Out.Refusal = TEXT("There is nothing there to craft.");
+		return Out;
+	}
+	const TCHAR* Context = TEXT("UCataclysmForge::ChangeBaseOf");
+	const FCataclysmItemBaseRow* From = BaseTable != nullptr
+		? BaseTable->FindRow<FCataclysmItemBaseRow>(Item.Base, Context, /*bWarnIfMissing=*/false)
+		: nullptr;
+	if (From == nullptr)
+	{
+		Out.Refusal = TEXT("What that piece is cannot be found.");
+		return Out;
+	}
+	Out.FromName = From->BaseName;
+	const FCataclysmItemBaseRow* To = ToBase.IsNone()
+		? nullptr
+		: BaseTable->FindRow<FCataclysmItemBaseRow>(ToBase, Context, /*bWarnIfMissing=*/false);
+	if (To == nullptr)
+	{
+		Out.Refusal = TEXT("That base cannot be found.");
+		return Out;
+	}
+	Out.ToName = To->BaseName;
+	if (ToBase == Item.Base)
+	{
+		Out.Refusal = FString::Printf(TEXT("Its base is %s already."), *Out.FromName);
+		return Out;
+	}
+	if (!UCataclysmItemModifiers::AreBasesOfOneKind(BaseTable, Item.Base, ToBase))
+	{
+		Out.Refusal = FString::Printf(TEXT("%s cannot change into %s: a piece changes into another base of its slot, a "
+										   "weapon into another of its weapon type."),
+									  *Out.FromName, *Out.ToName);
+		return Out;
+	}
+	if (Out.GoldHeld < Out.Gold)
+	{
+		Out.Refusal = GoldRefusal(TEXT("Changing the base"), Out.Gold, Out.GoldHeld);
+		return Out;
+	}
+	Out.bPossible = true;
+	return Out;
+}
+
+FString UCataclysmForge::ChangeBaseQuestion(const FCataclysmForgeBaseChange& Plan)
+{
+	return FString::Printf(TEXT("Press again to change its base from %s to %s: %s, residue %d to %d, %d day%s of the run. "
+								"Everything else on the piece is kept."),
+						   *Plan.FromName, *Plan.ToName, *ACataclysmDroppedItem::GoldName(Plan.Gold),
+						   FMath::RoundToInt(Plan.ResidueBefore), FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+						   RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmForge::ChangeBaseDoneText(const FCataclysmForgeBaseChange& Done)
+{
+	return FString::Printf(TEXT("Its base is %s now, from %s. It cost %s and %d day%s of the run."), *Done.ToName,
+						   *Done.FromName, *ACataclysmDroppedItem::GoldName(Done.Gold), Done.Days,
+						   Done.Days == 1 ? TEXT("") : TEXT("s"));
 }
 
 namespace CataclysmForgeImprintPieces

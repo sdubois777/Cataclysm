@@ -116,14 +116,15 @@ int32 FCataclysmFloorPopulator::WarSquadLeaderRung(int32 SquadRung)
 	return FMath::Min(SquadRung + 1, HighestWarSquadRung());
 }
 
-int32 FCataclysmFloorPopulator::DrawWarSquadRung(int32 FloorSeed, int32 Squad)
+int32 FCataclysmFloorPopulator::DrawWarSquadRung(int32 FloorSeed, int32 Squad, float CommonsRaised)
 {
 	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(
 		static_cast<int32>(HashCombine(GetTypeHash(FloorSeed), GetTypeHash(Squad))), WarSquadRaritySalt));
 	// HELD BELOW THE BOSS RUNGS as well as weighted away from them: a table edited to weight a boss rung must not put a
 	// squad of bosses on a floor.
-	return FMath::Clamp(UCataclysmEnemyRarity::RollRarityStep(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Stream), 0,
-						HighestWarSquadRung());
+	return FMath::Clamp(
+		UCataclysmEnemyRarity::RollRarityStep(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Stream, CommonsRaised), 0,
+		HighestWarSquadRung());
 }
 
 int32 FCataclysmFloorPopulator::WarSquadInAWave(int32 FullHere)
@@ -643,7 +644,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 				GuardCells.Add(Cell);
 			}
 		}
-		const int32 GuardRung = DrawWarSquadRung(Plan.Seed, Out.PackCount);
+		const int32 GuardRung = DrawWarSquadRung(Plan.Seed, Out.PackCount, Brief.CommonEnemiesRaised);
 		const TArray<ECataclysmDungeonCreature> Guard = WarSquadMembers(GuardRung);
 		const int32 GuardHere = FMath::Min(Guard.Num(), GuardCells.Num());
 		const int32 GuardPack = Out.PackCount++;
@@ -914,7 +915,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// wave places its leader and half its members (Q9), and no escort joins it (Q8).
 		if (Brief.Cataclysm == ECataclysmType::War)
 		{
-			const int32 SquadRung = DrawWarSquadRung(Plan.Seed, Out.PackCount);
+			const int32 SquadRung = DrawWarSquadRung(Plan.Seed, Out.PackCount, Brief.CommonEnemiesRaised);
 			const TArray<ECataclysmDungeonCreature> Squad = WarSquadMembers(SquadRung);
 			const int32 SquadHere = FMath::Min(Squad.Num(), Nearby.Num());
 			if (SquadHere <= 0)

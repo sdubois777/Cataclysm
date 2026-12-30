@@ -69,9 +69,15 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRun(
 
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode, int32 LethalityRung,
-	int32 DifficultyTier, const TArray<ECataclysmType>& Facing)
+	int32 DifficultyTier, const TArray<ECataclysmType>& Facing, bool bOpensWithTheTier, int32 OpenTierOfTheCampaign)
 {
 	EmpireRun = NewObject<UCataclysmEmpireRun>(this);
+
+	// WHAT THE PLAYER OWNS OPENS WITH THIS RUN'S TIER, in every run begun since 2026-12-30 but the replay of a tier
+	// after a loss, which hands over the lost run's value. HERE, because every new run of the game comes through this
+	// function, and `Begin` is also how a saved run is rebuilt. See `UCataclysmEmpireRun::bOpensWithTheTier`.
+	EmpireRun->bOpensWithTheTier = bOpensWithTheTier;
+	EmpireRun->OpenTierOfTheCampaign = OpenTierOfTheCampaign; // A practice fight's run only; 0 otherwise.
 
 	// WHICH TIER THE GAME IS BEING PLAYED AT, WHEN NOBODY SAID.
 	// `ACataclysmGameMode::DifficultyTierIn` is the one place that answers that
@@ -97,6 +103,10 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	const int32 Tier = DifficultyTier > 0
 		? DifficultyTier
 		: ACataclysmGameMode::DifficultyTierIn(this);
+
+	// KNOWN TO THE RUN BEFORE `Begin` KEEPS IT, so `UCataclysmEmpireRun::OpenTier` already answers for this run when the
+	// tree's bonuses are read below, which is before the cities are built.
+	EmpireRun->DifficultyTier = Tier;
 
 	// THE MODIFIER TABLE BEFORE THE RUN BEGINS, so the first wave -- which is
 	// due on day 0 -- already draws from it. Filling it afterwards would leave
@@ -156,8 +166,11 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginEmpireRunFacing(int32 Seed, co
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier)
 {
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
+	// WHAT THE CAMPAIGN'S RUN OPENS, READ BEFORE THIS RUN REPLACES IT: the practice is fought with the character as it
+	// stands in its campaign, whatever tier the practised boss has. No run held reads as tier 1, as everywhere.
+	const int32 OpenInTheCampaign = UCataclysmEmpireRun::OpenTierOf(EmpireRun.Get());
 	return BeginACharactersEmpireRunFacing(Seed, Seed, ECataclysmSurgeMode::Static, /*LethalityRung=*/0, Tier,
-										   {Cataclysm});
+										   {Cataclysm}, /*bOpensWithTheTier=*/true, OpenInTheCampaign);
 }
 
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlayerState& Winner,
@@ -178,6 +191,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	const ECataclysmSurgeMode Mode = Won->Surges != nullptr ? Won->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Won->Surges != nullptr ? Won->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> WonCataclysms = Won->ActiveCataclysms; // The next run keeps them (step 6).
+	const int64 GoldOfTheWonRun = Won->GoldOfThisRun;	  // And goes on counting its gold where this one stopped:
+	const int64 EarlierGoldTheWonRunUsed = Won->EarlierGoldUsed; // see `UCataclysmEmpireRun::GoldOfThisRun`.
 
 	// 2. THE CHARACTER'S DRAW. One that never drew a seed is given the seed its identifier gives, the seed its record is
 	// written with in any case (`FCataclysmSaveGather::CharacterFrom`), so the boss paid for and the next run agree
@@ -238,6 +253,8 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlay
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, TierNow,
 																NextCataclysms);
 	Next->NoteLastRunWon(WonDay, TierWon, Against, PassivePoints);
+	Next->GoldOfThisRun = GoldOfTheWonRun;
+	Next->EarlierGoldUsed = EarlierGoldTheWonRunUsed;
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Run won on day %d at tier %d against %s: %d passive points. The next run is at tier %d, facing %d "
@@ -271,9 +288,12 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	const int32 Tier = FMath::Clamp(Lost->DifficultyTier, ACataclysmGameMode::LowestDifficultyTier,
 									ACataclysmGameMode::HighestDifficultyTier);
 	const int32 LostDay = Lost->LostDay;
+	const bool bOpensWithTheTier = Lost->bOpensWithTheTier; // The same tier again, so what was open stays open.
 	const ECataclysmSurgeMode Mode = Lost->Surges != nullptr ? Lost->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Lost->Surges != nullptr ? Lost->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> LostCataclysms = Lost->ActiveCataclysms; // The next run faces them (step 4).
+	const int64 GoldOfTheLostRun = Lost->GoldOfThisRun;		// And counts its gold on, so a loss gives no new limit:
+	const int64 EarlierGoldTheLostRunUsed = Lost->EarlierGoldUsed; // see `UCataclysmEmpireRun::GoldOfThisRun`.
 
 	// 2. THE CHARACTER'S DRAW, given as a win gives it to a character that never drew one, so the next run faces the
 	// Cataclysms its record will say it faces.
@@ -295,8 +315,10 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	// no boss defeat recorded.
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, Tier,
-																LostCataclysms);
+																LostCataclysms, bOpensWithTheTier);
 	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas, bToTheDouble, Dungeon);
+	Next->GoldOfThisRun = GoldOfTheLostRun;
+	Next->EarlierGoldUsed = EarlierGoldTheLostRunUsed;
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Run lost on day %d at tier %d: the character %s %s %d of %d of %s. The next run replays tier %d, facing "
@@ -341,6 +363,11 @@ UCataclysmEmpireRun* UCataclysmGameInstance::EmpireRunFor(
 
 	return bStartIfNone ? Instance->GetOrBeginEmpireRun()
 						: Instance->EmpireRun.Get();
+}
+
+int32 UCataclysmGameInstance::OpenTierFor(const UObject* WorldContext)
+{
+	return UCataclysmEmpireRun::OpenTierOf(EmpireRunFor(WorldContext, /*bStartIfNone=*/false));
 }
 
 UCataclysmGameInstance* UCataclysmGameInstance::In(const UObject* WorldContext)
@@ -440,6 +467,9 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 		Fresh->SchemaVersion = UCataclysmAccountSave::SchemaVersionNow;
 		Fresh->Lethality = Partition.Lethality;
 		Fresh->Population = Partition.Population;
+		// NO FREE RESPEC FOR A NEW ACCOUNT: the one of 2026-12-30 is for the accounts that existed that day, whose files
+		// do not hold the field and so read its default of 1.
+		Fresh->FreeEmpireTreeRespecs = 0;
 		HeldAccount = Fresh;
 		return HeldAccount;
 	}
@@ -528,35 +558,112 @@ namespace CataclysmGameInstanceGold
 																	  : nullptr;
 		return Character != nullptr ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 	}
+
+	/**
+	 * THE WHOLE BALANCE OF THE CHARACTER PLAYING, the gold its run's tier has not opened included. Only the functions
+	 * of this file read it, to say what of it can be used; everything else asks `GoldHeldBy`.
+	 */
+	bool WholeBalance(const UObject* WorldContext, int64& OutGold)
+	{
+		OutGold = 0;
+		const ACataclysmPlayerState* State = PlayingState(WorldContext);
+		if (State == nullptr)
+		{
+			return false;
+		}
+
+		// A SOLO SELF-FOUND CHARACTER'S OWN: the design's Storage section, "its gold is its own and is shared with
+		// nothing". Issue #2742, the owner's ruling of 2026-11-18.
+		const FCataclysmCharacterPartition& Partition = State->GetPartition();
+		if (Partition.bSoloSelfFound)
+		{
+			OutGold = State->GetOwnGold();
+			return true;
+		}
+
+		// EVERY OTHER CHARACTER'S LETHALITY MODE'S, held once per partition in the account record.
+		UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(WorldContext);
+		const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(Partition) : nullptr;
+		if (Account == nullptr)
+		{
+			return false;
+		}
+		OutGold = Account->Gold;
+		return true;
+	}
+
+	/** The run whose record counts this world's gold, or null: never begun here. */
+	UCataclysmEmpireRun* RunOf(const UObject* WorldContext)
+	{
+		return UCataclysmGameInstance::EmpireRunFor(WorldContext, /*bStartIfNone=*/false);
+	}
+
+	/**
+	 * WHAT OF A BALANCE CAN BE USED IN THE RUN BEING PLAYED: `UCataclysmEmpireRun::UsableGoldOf`. The owner's yes of
+	 * 2026-12-30. With no run there is no record to count the gold of earlier runs against, and all of it can.
+	 */
+	int64 UsableOf(const UObject* WorldContext, int64 Balance)
+	{
+		const UCataclysmEmpireRun* Run = RunOf(WorldContext);
+		return Run != nullptr ? Run->UsableGoldOf(Balance) : FMath::Max<int64>(0, Balance);
+	}
+
+	/** `Gold` was added to a balance that held `BalanceBefore`: the run being played counts it as its own. */
+	void NoteEarned(const UObject* WorldContext, int64 Gold, int64 BalanceBefore)
+	{
+		if (UCataclysmEmpireRun* Run = RunOf(WorldContext))
+		{
+			Run->NoteGoldEarned(Gold, BalanceBefore);
+		}
+	}
+
+	/** `Gold` was paid from a balance that held `BalanceBefore`: the run's own gold first, then the earlier gold. */
+	void NoteSpent(const UObject* WorldContext, int64 Gold, int64 BalanceBefore)
+	{
+		if (UCataclysmEmpireRun* Run = RunOf(WorldContext))
+		{
+			Run->NoteGoldSpent(Gold, BalanceBefore);
+		}
+	}
 }
 
 bool UCataclysmGameInstance::GoldHeldBy(const UObject* WorldContext, int64& OutGold)
 {
-	OutGold = 0;
-	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
-	if (State == nullptr)
+	int64 Whole = 0;
+	if (!CataclysmGameInstanceGold::WholeBalance(WorldContext, Whole))
 	{
+		OutGold = 0;
 		return false;
 	}
-
-	// A SOLO SELF-FOUND CHARACTER'S OWN: the design's Storage section, "its gold is its own and is shared with
-	// nothing". Issue #2742, the owner's ruling of 2026-11-18.
-	const FCataclysmCharacterPartition& Partition = State->GetPartition();
-	if (Partition.bSoloSelfFound)
-	{
-		OutGold = State->GetOwnGold();
-		return true;
-	}
-
-	// EVERY OTHER CHARACTER'S LETHALITY MODE'S, held once per partition in the account record.
-	UCataclysmGameInstance* Instance = In(WorldContext);
-	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(Partition) : nullptr;
-	if (Account == nullptr)
-	{
-		return false;
-	}
-	OutGold = Account->Gold;
+	OutGold = CataclysmGameInstanceGold::UsableOf(WorldContext, Whole);
 	return true;
+}
+
+bool UCataclysmGameInstance::GoldClosedBy(const UObject* WorldContext, int64& OutClosed)
+{
+	int64 Whole = 0;
+	if (!CataclysmGameInstanceGold::WholeBalance(WorldContext, Whole))
+	{
+		OutClosed = 0;
+		return false;
+	}
+	OutClosed = FMath::Max<int64>(0, Whole - CataclysmGameInstanceGold::UsableOf(WorldContext, Whole));
+	return true;
+}
+
+FString UCataclysmGameInstance::GoldClosedText(const UObject* WorldContext)
+{
+	int64 Closed = 0;
+	return GoldClosedBy(WorldContext, Closed) && Closed > 0
+		? FString::Printf(TEXT("%s more from earlier runs opens in higher tiers."),
+						  *ACataclysmDroppedItem::GoldAmountText(Closed))
+		: FString();
+}
+
+FString UCataclysmGameInstance::WithTheGoldClosedLine(const UObject* WorldContext, const FString& Shown)
+{
+	const FString Closed = Shown.IsEmpty() ? FString() : GoldClosedText(WorldContext);
+	return Closed.IsEmpty() ? Shown : Shown + TEXT("\n") + Closed;
 }
 
 bool UCataclysmGameInstance::AddGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter)
@@ -573,15 +680,24 @@ bool UCataclysmGameInstance::AddGoldFor(const UObject* WorldContext, int64 Gold,
 		return false;
 	}
 
+	// WHATEVER IS ADDED IS THE GOLD OF THE RUN BEING PLAYED, counted beside the balance it went into. 2026-12-30.
 	if (State->GetPartition().bSoloSelfFound)
 	{
+		const int64 Before = State->GetOwnGold();
 		State->AddOwnGold(Gold);
+		CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold, Before);
 		bOutIntoTheCharacter = true;
 		return true;
 	}
 
 	UCataclysmGameInstance* Instance = In(WorldContext);
-	return Instance != nullptr && Instance->BankGold(State->GetPartition(), Gold) != nullptr;
+	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->BankGold(State->GetPartition(), Gold) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold, Account->Gold - Gold);
+	return true;
 }
 
 bool UCataclysmGameInstance::EarnGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter,
@@ -628,13 +744,16 @@ bool UCataclysmGameInstance::SpendGoldFor(const UObject* WorldContext, int64 Gol
 	}
 
 	// A SOLO SELF-FOUND CHARACTER PAYS FROM ITS OWN, as it earns into its own (the owner's ruling of 2026-11-18).
+	// ONLY THE GOLD THAT CAN BE USED PAYS, the run's own first (2026-12-30): `UsableOf`, then `NoteSpent`.
 	if (State->GetPartition().bSoloSelfFound)
 	{
-		if (State->GetOwnGold() < Gold)
+		const int64 Before = State->GetOwnGold();
+		if (CataclysmGameInstanceGold::UsableOf(WorldContext, Before) < Gold)
 		{
 			return false;
 		}
-		State->SetOwnGold(State->GetOwnGold() - Gold);
+		CataclysmGameInstanceGold::NoteSpent(WorldContext, Gold, Before);
+		State->SetOwnGold(Before - Gold);
 		bOutFromTheCharacter = true;
 		return true;
 	}
@@ -642,10 +761,11 @@ bool UCataclysmGameInstance::SpendGoldFor(const UObject* WorldContext, int64 Gol
 	// EVERY OTHER CHARACTER FROM ITS LETHALITY MODE'S ACCOUNT, all or nothing.
 	UCataclysmGameInstance* Instance = In(WorldContext);
 	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
-	if (Account == nullptr || Account->Gold < Gold)
+	if (Account == nullptr || CataclysmGameInstanceGold::UsableOf(WorldContext, Account->Gold) < Gold)
 	{
 		return false;
 	}
+	CataclysmGameInstanceGold::NoteSpent(WorldContext, Gold, Account->Gold);
 	Account->Gold -= Gold;
 	return true;
 }
@@ -909,31 +1029,36 @@ bool UCataclysmGameInstance::SpendGoldOnCreditFor(const UObject* WorldContext, i
 	// A SOLO SELF-FOUND CHARACTER BORROWS AGAINST ITS OWN, as it pays from its own.
 	if (State->GetPartition().bSoloSelfFound)
 	{
-		const int64 Short = Price - State->GetOwnGold();
+		const int64 Before = State->GetOwnGold();
+		const int64 Usable = CataclysmGameInstanceGold::UsableOf(WorldContext, Before);
+		const int64 Short = Price - Usable;
 		if (State->GetOwnGoldOwed() > 0 || Short <= 0 || Short > Allowance)
 		{
 			return false;
 		}
-		State->SetOwnGold(0);
+		CataclysmGameInstanceGold::NoteSpent(WorldContext, Usable, Before);
+		State->SetOwnGold(Before - Usable);
 		State->SetOwnGoldOwed(Short, bRepaidDaily ? CataclysmGameInstanceGold::DailyPartOf(Short) : 0);
 		bOutFromTheCharacter = true;
 		OutOwed = Short;
 		return true;
 	}
 
-	// EVERY OTHER CHARACTER AGAINST ITS LETHALITY MODE'S ACCOUNT: the whole balance, and the rest owed (D2).
+	// EVERY OTHER CHARACTER AGAINST ITS LETHALITY MODE'S ACCOUNT: all the gold that can be used, and the rest owed (D2).
 	UCataclysmGameInstance* Instance = In(WorldContext);
 	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
 	if (Account == nullptr)
 	{
 		return false;
 	}
-	const int64 Short = Price - Account->Gold;
+	const int64 Usable = CataclysmGameInstanceGold::UsableOf(WorldContext, Account->Gold);
+	const int64 Short = Price - Usable;
 	if (Account->GoldOwed > 0 || Short <= 0 || Short > Allowance)
 	{
 		return false;
 	}
-	Account->Gold = 0;
+	CataclysmGameInstanceGold::NoteSpent(WorldContext, Usable, Account->Gold);
+	Account->Gold -= Usable;
 	Account->GoldOwed = Short;
 	Account->GoldOwedEachDay = bRepaidDaily ? CataclysmGameInstanceGold::DailyPartOf(Short) : 0;
 	OutOwed = Short;
@@ -949,6 +1074,7 @@ bool UCataclysmGameInstance::UndoCreditFor(const UObject* WorldContext, int64 Ta
 	}
 	if (State->GetPartition().bSoloSelfFound)
 	{
+		CataclysmGameInstanceGold::NoteEarned(WorldContext, FMath::Max<int64>(0, Taken), State->GetOwnGold());
 		State->SetOwnGold(State->GetOwnGold() + FMath::Max<int64>(0, Taken));
 		State->SetOwnGoldOwed(State->GetOwnGoldOwed() - FMath::Max<int64>(0, Owed), State->GetOwnGoldOwedEachDay());
 		return true;
@@ -959,6 +1085,7 @@ bool UCataclysmGameInstance::UndoCreditFor(const UObject* WorldContext, int64 Ta
 	{
 		return false;
 	}
+	CataclysmGameInstanceGold::NoteEarned(WorldContext, FMath::Max<int64>(0, Taken), Account->Gold);
 	Account->Gold += FMath::Max<int64>(0, Taken);
 	Account->GoldOwed -= FMath::Max<int64>(0, Owed);
 	CataclysmGameInstanceGold::SettleAccountDebt(*Account);
@@ -993,6 +1120,7 @@ bool UCataclysmGameInstance::AddPickedUpGoldFor(const UObject* WorldContext, int
 	{
 		OutRepaid = FMath::Min(Gold, State->GetOwnGoldOwed());
 		State->SetOwnGoldOwed(State->GetOwnGoldOwed() - OutRepaid, State->GetOwnGoldOwedEachDay());
+		CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold - OutRepaid, State->GetOwnGold());
 		State->AddOwnGold(Gold - OutRepaid);
 		bOutIntoTheCharacter = true;
 		return true;
@@ -1006,6 +1134,7 @@ bool UCataclysmGameInstance::AddPickedUpGoldFor(const UObject* WorldContext, int
 	OutRepaid = FMath::Min(Gold, FMath::Max<int64>(0, Account->GoldOwed));
 	Account->GoldOwed -= OutRepaid;
 	CataclysmGameInstanceGold::SettleAccountDebt(*Account);
+	CataclysmGameInstanceGold::NoteEarned(WorldContext, Gold - OutRepaid, Account->Gold);
 	Account->Gold += Gold - OutRepaid;
 	return true;
 }
@@ -1019,14 +1148,16 @@ int64 UCataclysmGameInstance::RepayTheDaysPartFor(const UObject* WorldContext, b
 		return 0;
 	}
 
-	// THE PART SAVED AT THE PURCHASE, OR THE DEBT OR THE BALANCE IF LESS (D4).
+	// THE PART SAVED AT THE PURCHASE, OR THE DEBT OR THE GOLD THAT CAN BE USED IF LESS (D4).
 	if (State->GetPartition().bSoloSelfFound)
 	{
+		const int64 Before = State->GetOwnGold();
 		const int64 Paid = FMath::Max<int64>(0, FMath::Min3(State->GetOwnGoldOwedEachDay(), State->GetOwnGoldOwed(),
-															 State->GetOwnGold()));
+															 CataclysmGameInstanceGold::UsableOf(WorldContext, Before)));
 		if (Paid > 0)
 		{
-			State->SetOwnGold(State->GetOwnGold() - Paid);
+			CataclysmGameInstanceGold::NoteSpent(WorldContext, Paid, Before);
+			State->SetOwnGold(Before - Paid);
 			State->SetOwnGoldOwed(State->GetOwnGoldOwed() - Paid, State->GetOwnGoldOwedEachDay());
 			bOutFromTheCharacter = true;
 		}
@@ -1038,9 +1169,11 @@ int64 UCataclysmGameInstance::RepayTheDaysPartFor(const UObject* WorldContext, b
 	{
 		return 0;
 	}
-	const int64 Paid = FMath::Max<int64>(0, FMath::Min3(Account->GoldOwedEachDay, Account->GoldOwed, Account->Gold));
+	const int64 Paid = FMath::Max<int64>(0, FMath::Min3(Account->GoldOwedEachDay, Account->GoldOwed,
+														 CataclysmGameInstanceGold::UsableOf(WorldContext, Account->Gold)));
 	if (Paid > 0)
 	{
+		CataclysmGameInstanceGold::NoteSpent(WorldContext, Paid, Account->Gold);
 		Account->Gold -= Paid;
 		Account->GoldOwed -= Paid;
 		CataclysmGameInstanceGold::SettleAccountDebt(*Account);
@@ -1084,15 +1217,30 @@ bool UCataclysmGameInstance::BankEmpirePointsFor(const UObject* WorldContext, do
 	return true;
 }
 
-FCataclysmEmpireTreeBonuses UCataclysmGameInstance::EmpireTreeBonusesFor(const UObject* WorldContext)
+bool UCataclysmGameInstance::WakingEmpireTreeFor(const UObject* WorldContext, FCataclysmPassiveAllocation& OutWaking)
 {
 	FCataclysmHeldEmpireTree Held;
 	if (!EmpireTreeHeldBy(WorldContext, Held))
 	{
+		return false;
+	}
+	// THE ONE PLACE A SLEEPING NODE IS TAKEN OUT, before any reader of an effect sees the tree. The tier is the run's
+	// open one, and 1 with no run. The owner's yes of 2026-12-30.
+	OutWaking = UCataclysmEmpireTree::WakingAllocation(UCataclysmEmpireTree::LoadNodeTable(),
+													   UCataclysmEmpireTree::LoadEffectTable(), *Held.Allocation,
+													   OpenTierFor(WorldContext));
+	return true;
+}
+
+FCataclysmEmpireTreeBonuses UCataclysmGameInstance::EmpireTreeBonusesFor(const UObject* WorldContext)
+{
+	FCataclysmPassiveAllocation Waking;
+	if (!WakingEmpireTreeFor(WorldContext, Waking))
+	{
 		return FCataclysmEmpireTreeBonuses();
 	}
 	FCataclysmEmpireTreeBonuses Bonuses = UCataclysmEmpireTree::CityBonusesFor(
-		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), *Held.Allocation);
+		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Waking);
 
 	// AND REINVESTMENT'S SHARE, which reads the gold spent across runs that this module holds and the run's cannot
 	// (issue #2741 slice 9, V2, V3).
@@ -1105,13 +1253,13 @@ FCataclysmEmpireTreeBonuses UCataclysmGameInstance::EmpireTreeBonusesFor(const U
 
 FCataclysmEmpireTreePlayerBonuses UCataclysmGameInstance::EmpireTreePlayerBonusesFor(const UObject* WorldContext)
 {
-	FCataclysmHeldEmpireTree Held;
-	if (!EmpireTreeHeldBy(WorldContext, Held))
+	FCataclysmPassiveAllocation Waking;
+	if (!WakingEmpireTreeFor(WorldContext, Waking))
 	{
 		return FCataclysmEmpireTreePlayerBonuses();
 	}
 	return UCataclysmEmpireTree::PlayerBonusesFor(UCataclysmEmpireTree::LoadNodeTable(),
-												  UCataclysmEmpireTree::LoadEffectTable(), *Held.Allocation);
+												  UCataclysmEmpireTree::LoadEffectTable(), Waking);
 }
 
 void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext, UCataclysmEmpireRun* Run)
@@ -1307,6 +1455,7 @@ bool UCataclysmGameInstance::EmpireTreeHeldBy(const UObject* WorldContext, FCata
 	{
 		OutHeld.Bank = &State->EditOwnEmpireUpgradePoints();
 		OutHeld.Allocation = &State->EditOwnEmpireTree();
+		OutHeld.FreeRespecs = &State->EditOwnFreeEmpireTreeRespecs();
 		OutHeld.bTheCharactersOwn = true;
 		return true;
 	}
@@ -1329,6 +1478,7 @@ bool UCataclysmGameInstance::EmpireTreeHeldBy(const UObject* WorldContext, FCata
 
 	OutHeld.Bank = &Account->EmpireUpgradePoints;
 	OutHeld.Allocation = &Account->EmpireTree;
+	OutHeld.FreeRespecs = &Account->FreeEmpireTreeRespecs;
 	return true;
 }
 
@@ -1513,15 +1663,16 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 		return false;
 	}
 
-	// THE RUN THE DAYS COME OFF: the one this game instance holds, and none is begun to pay for a respec.
+	// THE RUN THE DAYS COME OFF: the one this game instance holds, and none is begun to pay for a respec. A FREE RESPEC
+	// TAKES NO DAYS, so it needs no run to take them from (the owner's yes of 2026-12-30).
+	const bool bFree = Held.HasAFreeRespec();
 	UCataclysmEmpireRun* Run = EmpireRunFor(WorldContext, /*bStartIfNone*/ false);
-	OutReason = UCataclysmEmpireTree::RefusalForRespec(*Held.Allocation, Run != nullptr);
+	OutReason = UCataclysmEmpireTree::RefusalForRespec(*Held.Allocation, bFree || Run != nullptr);
 	if (!OutReason.IsEmpty())
 	{
 		return false;
 	}
 
-	const int32 Days = UCataclysmEmpireTree::RespecDays(Run->Surges != nullptr ? Run->Surges->LethalityRung : 0);
 	OutPointsReturned = UCataclysmEmpireTree::Respec(*Held.Allocation, *Held.Bank, /*bRunBeingPlayed*/ true, OutReason);
 	if (!OutReason.IsEmpty())
 	{
@@ -1531,11 +1682,27 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 	// THE TREE GOES BEFORE THE DAYS PASS, so they pass without it. Issue #2741 slice 3a.
 	RefreshEmpireTreeBonuses(WorldContext);
 
+	// THE FREE ONE IS USED FIRST, AND THAT IS ALL IT COSTS: no day passes, so nothing resolves. The record that holds
+	// the tree holds the count too, and is saved with it.
+	if (bFree)
+	{
+		--*Held.FreeRespecs;
+	}
+	const int32 Days = bFree || Run == nullptr
+		? 0
+		: UCataclysmEmpireTree::RespecDays(Run->Surges != nullptr ? Run->Surges->LethalityRung : 0);
+
 	// THE DAYS, through the call every other run of days goes through; THEIR REPORTS KEPT, and the dungeons standing named
 	// before them, since a dungeon the days resolve is gone from the run after. Issue #2857.
-	const int32 DayBefore = Run->Day();
-	const TMap<int32, FString> NamesBeforeTheDays = FCataclysmPlayLoopLog::NamesStanding(Run);
-	const TArray<FCataclysmDayReport> TheDays = Run->AdvanceDays(Days);
+	const int32 DayBefore = Run != nullptr ? Run->Day() : 0;
+	TMap<int32, FString> NamesBeforeTheDays;
+	TArray<FCataclysmDayReport> TheDays;
+	if (Days > 0)
+	{
+		NamesBeforeTheDays = FCataclysmPlayLoopLog::NamesStanding(Run);
+		TheDays = Run->AdvanceDays(Days);
+	}
+	const int32 DayAfter = Run != nullptr ? Run->Day() : 0;
 	int32 Resolved = 0;
 	int32 Fallen = 0;
 	for (const FCataclysmDayReport& Report : TheDays)
@@ -1547,23 +1714,34 @@ bool UCataclysmGameInstance::RespecEmpireTree(const UObject* WorldContext, int32
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Empire upgrade tree respecced: %d point(s) returned, %.3f banked. It cost %d days, day %d to day %d, "
-				"in which %d dungeon(s) resolved and %d city(ies) fell."),
-		   OutPointsReturned, *Held.Bank, Days, DayBefore, Run->Day(), Resolved, Fallen);
+				"in which %d dungeon(s) resolved and %d city(ies) fell. %d free respec(s) left."),
+		   OutPointsReturned, *Held.Bank, Days, DayBefore, DayAfter, Resolved, Fallen,
+		   Held.FreeRespecs != nullptr ? *Held.FreeRespecs : 0);
 	// THE PLAY LOOP: the points back, the bank, and the days it cost. Issue #2741 slice 2.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::TreeRespecLine(OutPointsReturned, *Held.Bank, Days, DayBefore,
-		Run->Day()));
-	// AND WHAT THOSE DAYS DID, in the walk's words after the respec's own lead, said whatever they did; and kept for the
-	// tree's screen to show when they did something. Issue #2857.
-	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount(DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run,
-																  TEXT("for the respec")));
-	KeepCapitalDays(WorldContext, DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run);
+		DayAfter));
 
-	// SAVED WHOLE: the points, in the record that holds the tree, and the run's days by a trigger that writes the run
-	// record whatever else wrote it earlier in this frame. `Clock` would have been skipped then; the coordinating
-	// session's ruling of 2026-11-18.
+	if (Days > 0)
+	{
+		// AND WHAT THOSE DAYS DID, in the walk's words after the respec's own lead, said whatever they did; and kept for
+		// the tree's screen to show when they did something. Issue #2857. A FREE RESPEC PASSED NO DAY and tells of none.
+		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount(DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run,
+																	  TEXT("for the respec")));
+		KeepCapitalDays(WorldContext, DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run);
+	}
+
+	// SAVED WHOLE: the points and the free respecs left, in the record that holds the tree, and the run by a trigger that
+	// writes the run record whatever else wrote it earlier in this frame. `Clock` would have been skipped then; the
+	// coordinating session's ruling of 2026-11-18. THE RUN OF A FREE RESPEC TOO: it passed no day, but the tree handed
+	// over above scaled every city's defence and population, and a player who quit before the next run write would come
+	// back to cities that still held what the respecced nodes gave. That trigger writes the run record and does nothing
+	// else. No run, as a free respec may have none, and there is nothing of one to write.
 	NoteTheEmpireTreeChanged(WorldContext, Held);
-	UCataclysmSaveWriter::NoteTriggerIn(CataclysmGameInstanceEmpireTree::WorldOf(WorldContext),
-										ECataclysmSaveTrigger::EmpireTreeRespecced);
+	if (Run != nullptr)
+	{
+		UCataclysmSaveWriter::NoteTriggerIn(CataclysmGameInstanceEmpireTree::WorldOf(WorldContext),
+											ECataclysmSaveTrigger::EmpireTreeRespecced);
+	}
 	return true;
 }
 

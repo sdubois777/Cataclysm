@@ -139,7 +139,7 @@ def test_the_next_run_is_begun_at_the_lost_runs_tier() -> None:
         code)
     begin = re.search(
         r"BeginACharactersEmpireRunFacing\(Seed, OrderSeed, Mode, LethalityRung, "
-        r"Tier,\s*LostCataclysms\)", code)
+        r"Tier,\s*LostCataclysms,\s*bOpensWithTheTier\)", code)  # and what was open, since 2026-12-30
     assert kept and begin, (
         "The next run is no longer begun with the lost run's tier, the "
         "character's order seed and the lost run's Cataclysms, which is what "

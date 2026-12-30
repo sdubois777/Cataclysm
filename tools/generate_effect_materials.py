@@ -9,7 +9,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
 `game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-FIFTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+NINETEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -77,6 +77,11 @@ INSTANCES = {
                                                "Cover": 1.0, "Falloff": 0.8}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15, "Falloff": 2.2}),
+    # THE SAME SOFT LIGHT, WHICH GOES OUT AS A WHOLE. The edge that eats the shape stands this far below it, so at half its alpha every part of it
+    # is about half as bright and none is gone. `MI_FX_Glow` shrinks to its middle instead: a line of them broke up into equal dashes as it went
+    # out (the falling sword of The Whole Weight, the film of 2026-12-30).
+    "MI_FX_GlowEven": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 6.0, "Heat": 1.0,
+                                                   "Cover": 0.15, "Falloff": 2.2}),
     "MI_FX_Ember": ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 1.0, "Heat": 4.0,
                                                  "Cover": 0.6, "FadeNear": 4.0}),
     "MI_FX_Ring": ("T_FX_Ring", "T_FX_Noise", {"NoiseScale": 1.5, "NoiseAmount": 0.7, "Wobble": 0.08, "Softness": 0.2,

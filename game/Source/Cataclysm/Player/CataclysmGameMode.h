@@ -394,6 +394,9 @@ public:
 	 *
 	 * @return Common when there is no world or no creature, which is what every
 	 *         creature spawned as before anything drew a rarity at all
+	 *
+	 * A ROLLED RANK IS DRAWN AT `CommonEnemiesRaised`'s WEIGHTS: the floor's creatures, a wave's, an ambush's and a
+	 * summons's all come here. A rank that was asked for is returned as it is and is not raised.
 	 */
 	int32 RarityStepFor(int32 Setting, const AActor* Spawned,
 						const FRandomStream* FromTheFloor = nullptr) const;
@@ -526,6 +529,13 @@ public:
 	 * authority game mode, so a test asks the mode it spawned.
 	 */
 	virtual bool DropsAreChaotic() const { return false; }
+
+	/**
+	 * The share of the Common enemies this mode rolls that become a higher rank instead (the empire tree's Hunting
+	 * Grounds, the owner, 2026-12-30). 0 here, so the sandbox rolls at the rarity table's own weights; the dungeon game
+	 * mode answers from its floor's brief. `RarityStepFor` hands it to `UCataclysmEnemyRarity::RollRarityStep`.
+	 */
+	virtual float CommonEnemiesRaised() const { return 0.0f; }
 
 	/**
 	 * The difficulty tier whose rarity chances gear and gem drops in this world roll at:
