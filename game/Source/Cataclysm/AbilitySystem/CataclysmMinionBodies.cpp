@@ -388,7 +388,7 @@ const FCataclysmMinionBody* FCataclysmMinionBodies::For(const ACataclysmMinion& 
 	const TArray<const FCataclysmMinionBody*> Fit = FindAll(SkillRow, Minion.TypeName, DamageTypeInside(Minion));
 	// EACH THE NEXT, by its place among all minions as it was first made, so that one keeps its body however often it is asked for
 	// and after a load.
-	const FCataclysmMinionBody* const Wears = Fit.IsEmpty() ? nullptr : Fit[Minion.BodyNumber % Fit.Num()];
+	const FCataclysmMinionBody* Wears = Fit.IsEmpty() ? nullptr : Fit[Minion.BodyNumber % Fit.Num()];
 	if (Wears && Wears->With)
 	{
 		const UCataclysmAbilitySystemComponent* const Theirs =
@@ -398,7 +398,10 @@ const FCataclysmMinionBody* FCataclysmMinionBodies::For(const ACataclysmMinion& 
 		{
 			Asking.AppendTags(Inside.Tags);
 		}
-		return Theirs && Theirs->StatForSkill(FName(Wears->WithStat), Asking, 0.0f) >= Wears->WithAtLeast ? Wears->With : Wears;
+		while (Theirs && Wears->With && Theirs->StatForSkill(FName(Wears->WithStat), Asking, 0.0f) >= Wears->WithAtLeast)
+		{
+			Wears = Wears->With;
+		}
 	}
 	return Wears;
 }
@@ -436,13 +439,12 @@ TArray<FString> FCataclysmMinionBodies::FilesFor(TConstArrayView<FCataclysmWeapo
 	{
 		for (const FCataclysmMinionBody* const Body : Bodies)
 		{
-			for (const FString& File : FilesOf(*Body))
+			for (const FCataclysmMinionBody* Each = Body; Each; Each = Each->With)
 			{
-				Files.AddUnique(File);
-			}
-			for (const FString& File : Body->With ? FilesOf(*Body->With) : TArray<FString>())
-			{
-				Files.AddUnique(File);
+				for (const FString& File : FilesOf(*Each))
+				{
+					Files.AddUnique(File);
+				}
 			}
 		}
 	};

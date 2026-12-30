@@ -173,6 +173,13 @@ public:
 	/** It stands ready at once and its life is not longer for it, as one put back by a save. */
 	void StandsReady();
 
+	/**
+	 * THE BLOW THAT PLACES IT FALLS ONLY IN SO MANY SECONDS, and it does nothing before: no machine shoots out of the bare floor while its player still
+	 * swings the spear down on it. Ruled by the coordinating session, 2026-12-30. ON TOP OF its rising or unfolding, which begins with that blow; its life
+	 * is longer by as much.
+	 */
+	void WaitsForTheBlow(float Seconds);
+
 	/** Whether this skill row's own text says that what it places is ready at once: Iron Fortress's "fully armed immediately". */
 	static bool RowPlacesItReady(FName SkillRow) { return SkillRow == FName(TEXT("War_Spear_Ultimate")); }
 

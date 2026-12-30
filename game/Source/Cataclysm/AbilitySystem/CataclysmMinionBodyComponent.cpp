@@ -92,6 +92,15 @@ float UCataclysmMinionBodyComponent::SecondsUntilItsPlayerStrikes(const ACatacly
 	return Began && Began->GetPosition() <= HasNotMovedSeconds ? FMath::Max(0.0f, Player->SecondsUntilTheSwingConnects()) : 0.0f;
 }
 
+float UCataclysmMinionBodyComponent::SecondsUntilItComes(const ACataclysmMinion& Minion)
+{
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	const FCataclysmMinionBody* const Row = Shown ? Shown->Choose() : nullptr;
+	const float Blow = Row && Row->bComesWithTheBlow ? static_cast<float>(Shown->ComesAt - Shown->Now()) : 0.0f;
+	// AS `Dress` PLACES IT: with the blow, and by its own share later.
+	return Blow > 0.0f ? Blow + Row->ComesWithinSeconds * Shown->OwnShare() : 0.0f;
+}
+
 void UCataclysmMinionBodyComponent::IsThereByNow()
 {
 	Pose.PlacedAt = FMath::Min(Pose.PlacedAt, Now());
@@ -190,7 +199,17 @@ void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACata
 	{
 		return;
 	}
-	const int32 Ready = Shown->Body->Parts.IndexOfByPredicate([](const FCataclysmBodyPart& Each) { return Each.IsAShot(); });
+	// EACH BOLT OF A FAN IS THE ONE THAT LAY IN ITS OWN GROOVE; one more than there are grooves leaves from the first.
+	TArray<int32, TInlineAllocator<5>> Shots;
+	for (int32 Index = 0; Index < Shown->Body->Parts.Num(); ++Index)
+	{
+		if (Shown->Body->Parts[Index].IsAShot())
+		{
+			Shots.Add(Index);
+		}
+	}
+	const int32 Number = Minion.BoltsOfTheLastShot.Num() - 1;
+	const int32 Ready = Shots.IsEmpty() ? INDEX_NONE : Shots[Shots.IsValidIndex(Number) ? Number : 0];
 	UStaticMesh* const Model = Ready == INDEX_NONE ? nullptr : FCataclysmReadyAssets::Get<UStaticMesh>(Shown->Body->Parts[Ready].Mesh);
 	if (!Model)
 	{

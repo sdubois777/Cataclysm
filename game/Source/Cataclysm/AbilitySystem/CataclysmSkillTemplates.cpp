@@ -20778,6 +20778,8 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		{
 			Machine->StandsReady();
 		}
+		// AND NOT BEFORE THE BLOW THAT BRINGS IT, Iron Fortress's too: "immediately" is from when it stands there.
+		Machine->WaitsForTheBlow(UCataclysmMinionBodyComponent::SecondsUntilItComes(*Machine));
 		// AND THIS SKILL'S ROW TAGS, which the stats naming one machine skill are asked with (Ballista's fan, 2026-12-10).
 		// The row's, not the effective ones a worn tag row may have changed, because rows match row tags.
 		Machine->SummoningSkillTags = bSkillTagsStamped ? StampedSkillTags : SkillTags;

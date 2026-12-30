@@ -57,6 +57,25 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 	};
 	static const FCataclysmBodyPart Ballista[] = {BallistaBase(CATACLYSM_WAR("Ballista_base")), BallistaHead(CATACLYSM_WAR("Ballista_head")),
 												  BallistaBolt(CATACLYSM_WAR("Ballista_bolt"))};
+	// WITH THREE, FOUR OR FIVE BOLTS side by side on a wider bow (WAR-SPR-S-1), each in a groove of its own and turned outward by 5 degrees. IN THE ORDER IN
+	// WHICH THEY ARE FIRED (`ACataclysmMinion::ExtraBoltDegrees`): the middle one, then one to the left and one to the right, then the two outside. Four leave
+	// the outer right groove empty. SEVEN PARTS, one more than any other machine: allowed by the coordinating session, 2026-12-30, below 8,000 triangles.
+	const auto BoltInAGroove = [](int32 Order) -> FCataclysmBodyPart
+	{
+		const float Groove = Order == 0 ? 0.0f : (Order % 2 ? -1.0f : 1.0f) * static_cast<float>((Order + 1) / 2);
+		return {.Mesh = CATACLYSM_WAR("LightBolt_bolt"), .OpenAt = FVector(-34.0f, 15.5f * Groove, 77.6f), .OpenTurned = FRotator(0.0f, 5.0f * Groove, 0.0f),
+				.ClosedMoved = FVector(-40.0f, 0.0f, 0.0f), .Starts = 0.32f - 0.02f * Order, .Lasts = 0.12f, .Job = EJob::ShotWithHead};
+	};
+	static const FCataclysmBodyPart WideBallista[] = {BallistaBase(CATACLYSM_WAR("Ballista_base")), BallistaHead(CATACLYSM_WAR("WideBallista_head")),
+													  BoltInAGroove(0), BoltInAGroove(1), BoltInAGroove(2), BoltInAGroove(3), BoltInAGroove(4)};
+	const auto Wide = [](int32 Bolts, const FCataclysmMinionBody* More) -> FCataclysmMinionBody
+	{
+		return {.SkillRow = TEXT("War_Spear_Special"), .TypeName = TEXT("Ballista"), .Parts = MakeArrayView(WideBallista, 2 + Bolts), .RocksBackCm = 14.0f,
+				.bComesWithTheBlow = true, .BreaksTheFloorCm = 70.0f, .bShowsItsHits = true, .With = More, .WithStat = ACataclysmMinion::MachineExtraBoltsStat,
+				// ROUNDED AS `ExtraBoltsOfAShot` ROUNDS IT: the next body is for one bolt more than this one shows.
+				.WithAtLeast = static_cast<float>(Bolts) - 0.5f};
+	};
+	static const FCataclysmMinionBody FiveBolts = Wide(5, nullptr), FourBolts = Wide(4, &FiveBolts), ThreeBolts = Wide(3, &FourBolts);
 	static const FCataclysmBodyPart PlatedBallista[] = {
 		BallistaBase(CATACLYSM_WAR("PlatedBallista_base")), BallistaHead(CATACLYSM_WAR("PlatedBallista_head")),
 		BallistaBolt(CATACLYSM_WAR("PlatedBallista_bolt")),
@@ -238,7 +257,7 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 		{.TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f},
 		// THE SPEAR'S USER DRIVES THE STAKE IN, STABS THE PLATE DOWN OR LEVERS THE EARTH UP, and with that it is there.
 		{.SkillRow = TEXT("War_Spear_Special"), .TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f, .bComesWithTheBlow = true,
-		 .BreaksTheFloorCm = 70.0f, .bShowsItsHits = true},
+		 .BreaksTheFloorCm = 70.0f, .bShowsItsHits = true, .With = &ThreeBolts, .WithStat = ACataclysmMinion::MachineExtraBoltsStat, .WithAtLeast = 1.5f},
 		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f,
 		 .bComesWithTheBlow = true, .BreaksTheFloorCm = 95.0f, .ComesWithinSeconds = 0.2f, .bShowsItsHits = true, .bIsDraggedWhenMoved = true},
 		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("SpikeTrap"), .Parts = SpikePost, .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f,

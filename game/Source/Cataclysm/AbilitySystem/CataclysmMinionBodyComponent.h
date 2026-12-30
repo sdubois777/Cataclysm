@@ -78,6 +78,12 @@ public:
 	static void Give(ACataclysmMinion& Minion, float FacingYaw);
 
 	/**
+	 * How long until this machine is seen to come out of the floor, because its player's blow that brings it falls only then: nought for one that is there at
+	 * once. ASKED BY THE SKILL THAT PLACES IT, once its row is on the machine, so that the machine waits as long (`ACataclysmMinion::WaitsForTheBlow`).
+	 */
+	static float SecondsUntilItComes(const ACataclysmMinion& Minion);
+
+	/**
 	 * Gives another thing a skill puts on the floor its body: the row of the table that names `SkillRow` and `TypeName`. It
 	 * stands with its foot at `FootAt`, turned by `Yaw`. `InsteadOf` is what is drawn while there is none, or null.
 	 * `GroundCm` is how far the ground round it strikes, for a part that shows that (`FCataclysmBodyPart::MadeForGroundCm`).

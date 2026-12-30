@@ -2547,6 +2547,21 @@ void ACataclysmMinion::StandsReady()
 	ActsFrom = 0.0f;
 }
 
+void ACataclysmMinion::WaitsForTheBlow(float Seconds)
+{
+	const UWorld* const World = GetWorld();
+	if (!World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	ActsFrom = FMath::Max(ActsFrom, static_cast<float>(World->GetTimeSeconds())) + Seconds;
+	// ONE THAT STANDS FOR GOOD HAS NO SPAN TO LENGTHEN.
+	if (GetLifeSpan() > 0.0f)
+	{
+		SetLifeSpan(GetLifeSpan() + Seconds);
+	}
+}
+
 void ACataclysmMinion::HasRisen()
 {
 	const UWorld* const World = GetWorld();

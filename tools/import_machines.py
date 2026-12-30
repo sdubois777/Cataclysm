@@ -46,6 +46,7 @@ MACHINES = {
     "TailMine": "tail leg1 leg2 leg3", "BoltTrap": "base table bow bolt", "TrapLid": "frame lid bolts", "Gadget": "frame arm weapon",
     "ShieldWall": "shield left right", "ShieldWallRound": "shield left1 left2 left3 right1 right2 right3", "StandingSword": "sword rut splinters", "Banner": "pole cloth", "DroppedAxe": "axe strap",
     "WhipPost": "post lash", "PlankShield": "foot shield prop cloth", "BarbedStake1": "stake", "BarbedStake2": "stake", "BarbedStake3": "stake",
+    "WideBallista": "head", "LightBolt": "bolt",
 }
 HAND_DEVICES = {"IronJaw": "frame plate jaw_left jaw_right", "LanternStaff": "staff cage"}
 #: How far the free end of the cloth swings, in cm.

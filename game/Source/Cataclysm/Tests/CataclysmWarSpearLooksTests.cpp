@@ -18,6 +18,7 @@
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmWarLooksStage.h"
 
 /**
@@ -120,9 +121,12 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearFilesTest, "Cataclysm.WarSpearLooks.E
 	TestTrue(*FString::Printf(TEXT("control: files were asked for (%d)"), Files), Files > 8);
 	for (const FCataclysmMinionBody* const Body : FCataclysmMinionBodies::All())
 	{
-		for (const FString& File : Body->With ? FCataclysmMinionBodies::FilesOf(*Body->With) : TArray<FString>())
+		for (const FCataclysmMinionBody* With = Body->With; With; With = With->With)
 		{
-			TestNotNull(*(File + TEXT(", which an enchantment puts on, is there")), LoadObject<UObject>(nullptr, *File));
+			for (const FString& File : FCataclysmMinionBodies::FilesOf(*With))
+			{
+				TestNotNull(*(File + TEXT(", which an enchantment puts on, is there")), LoadObject<UObject>(nullptr, *File));
+			}
 		}
 	}
 	return true;
@@ -345,6 +349,81 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearBarbsTest, "Cataclysm.WarSpearLooks.I
 	return true;
 }
 
+CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearFanTest, "Cataclysm.WarSpearLooks.EachBoltOfAFanLiesInAGrooveOfItsOwnAndLeavesFromThere")
+{
+	using namespace CataclysmWarSpearLooksTest;
+	for (const int32 Extra : {0, 2, 3, 4})
+	{
+		const FStage Scene(TEXT("Spear"));
+		if (Extra > 0)
+		{
+			Scene.Wears({{ACataclysmMinion::MachineExtraBoltsStat, static_cast<float>(Extra)}});
+		}
+		auto* const Skill = Scene.Learn<UCataclysmDeployableSkill>(Ballista);
+		if (!TestTrue(TEXT("set-up: a ballista is placed"), Scene.Uses(Skill, FVector(3.0f * M, 0.0f, 0.0f)) && Skill->Deployed.Num() == 1))
+		{
+			return false;
+		}
+		ACataclysmMinion* const Machine = Skill->Deployed[0];
+		const FString Said = FString::Printf(TEXT("%d more bolts"), Extra);
+		const FCataclysmMinionBody* const Body = FCataclysmMinionBodies::For(*Machine);
+		if (!TestNotNull(*(Said + TEXT(": it has a body")), Body))
+		{
+			return false;
+		}
+		TArray<const FCataclysmBodyPart*> Lie;
+		int32 Triangles = 0;
+		TSet<const UMaterialInterface*> Wears;
+		for (const FCataclysmBodyPart& Part : Body->Parts)
+		{
+			if (Part.IsAShot())
+			{
+				Lie.Add(&Part);
+			}
+			const UStaticMesh* const Model = LoadObject<UStaticMesh>(nullptr, Part.Mesh);
+			if (TestNotNull(*(Said + TEXT(": ") + Part.Mesh + TEXT(" is there")), Model))
+			{
+				Triangles += Model->GetNumTriangles(0);
+				for (const FStaticMaterial& Each : Model->GetStaticMaterials())
+				{
+					Wears.Add(Each.MaterialInterface);
+				}
+			}
+		}
+		TestEqual(*(Said + TEXT(": **AS MANY LIE ON IT AS ONE SHOT FIRES**")), Lie.Num(), 1 + Extra);
+		TestTrue(*(Said + FString::Printf(TEXT(": %d parts, %d triangles, %d materials"), Body->Parts.Num(), Triangles, Wears.Num())),
+				 Body->Parts.Num() <= (Extra == 4 ? FCataclysmMinionBodies::MostPartsOfTheRoundWall : FCataclysmMinionBodies::MostParts) && Triangles < 8000 && Wears.Num() <= 2);
+		TestTrue(*(Said + TEXT(": it comes with the blow as the plain one does")), Body->bComesWithTheBlow && Body->bShowsItsHits);
+
+		ACataclysmEnemyCharacter* const Enemy = Scene.EnemyAt(FVector(12.0f * M, 0.0f, 0.0f));
+		Run(Scene, 1.5f);
+		if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
+		{
+			return false;
+		}
+		Machine->FireShotOfBolts(Enemy, Machine->ExtraBoltsOfAShot());
+		if (!TestEqual(*(Said + TEXT(": the shot")), Machine->BoltsOfTheLastShot.Num(), Lie.Num()))
+		{
+			return false;
+		}
+		for (int32 Index = 1; Index < Lie.Num(); ++Index)
+		{
+			// THE SAME SIDE: the one that lies to the left flies to the left, and the outer one farther out.
+			const float Flies = ACataclysmMinion::ExtraBoltDegrees(Index - 1);
+			TestEqual(*FString::Printf(TEXT("%s: **BOLT %d LIES ON THE SIDE IT FLIES TO**"), *Said, Index), Lie[Index]->OpenTurned.Yaw, 0.5 * Flies, 0.01);
+			TestTrue(*FString::Printf(TEXT("%s: bolt %d beside the middle"), *Said, Index), Lie[Index]->OpenAt.Y * Flies > 0.0);
+			const ACataclysmProjectile* const One = Cast<ACataclysmProjectile>(Machine->BoltsOfTheLastShot[Index].Get());
+			const ACataclysmProjectile* const Middle = Cast<ACataclysmProjectile>(Machine->BoltsOfTheLastShot[0].Get());
+			if (One && Middle && One->PlaceholderBody && Middle->PlaceholderBody && One->PlaceholderBody->GetStaticMesh())
+			{
+				const double Apart = FVector::Dist2D(One->PlaceholderBody->GetComponentLocation(), Middle->PlaceholderBody->GetComponentLocation());
+				TestTrue(*FString::Printf(TEXT("%s: **AND BOLT %d LEAVES FROM ITS OWN GROOVE** (%.0f cm beside the middle one)"), *Said, Index, Apart), Apart > 10.0);
+			}
+		}
+	}
+	return true;
+}
+
 CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearDraggedTest, "Cataclysm.WarSpearLooks.AMachineCalledBackIsSeenToComeAndStandsWhereItIs")
 {
 	using namespace CataclysmWarSpearLooksTest;
@@ -394,6 +473,58 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearDraggedTest, "Cataclysm.WarSpearLooks
 		TestEqual(TEXT("open again"), Shown->PartPlaceNow(1).GetLocation().Z, 60.0, 0.1);
 		TestEqual(TEXT("**NO ROPE IS LEFT**"), Pieces(Scene.World, EPiece::Rope).Num(), 0);
 		Machine->Destroy();
+	}
+	return true;
+}
+
+CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearWaitsTest, "Cataclysm.WarSpearLooks.AMachineDoesNothingBeforeTheBlowThatBringsIt")
+{
+	using namespace CataclysmWarSpearLooksTest;
+	for (const TCHAR* const Row : {Ballista, IronFortress})
+	{
+		const FStage Scene(TEXT("Spear"));
+		auto* const Skill = Scene.Learn<UCataclysmDeployableSkill>(Row);
+		if (!TestTrue(*FString::Printf(TEXT("set-up: %s is used"), Row), Scene.Uses(Skill, FVector(3.0f * M, 0.0f, 0.0f))) || !TestFalse(TEXT("set-up: it places machines"), Skill->Deployed.IsEmpty()))
+		{
+			return false;
+		}
+		const float Blow = Scene.Player->SecondsUntilTheSwingConnects();
+		if (Blow <= 0.0f)
+		{
+			CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("the movement of %s is not made yet, so no blow lies ahead"), Row));
+			continue;
+		}
+		const float Now = static_cast<float>(Scene.World->GetTimeSeconds());
+		float Last = 0.0f;
+		for (const ACataclysmMinion* const Machine : Skill->Deployed)
+		{
+			const FString Each = FString::Printf(TEXT("%s, %s"), Row, *Machine->TypeName);
+			const float Waits = Machine->ActsFromSeconds() - Now;
+			// UNFOLDED FIRST, but for the one whose text says that it is armed at once.
+			const float Unfolds = Row == IronFortress ? 0.0f : ACataclysmMinion::SecondsToRise(Machine->TypeName);
+			TestTrue(*(Each + FString::Printf(TEXT(": **NOTHING BEFORE THE BLOW** (acts after %.2f s, the blow falls after %.2f)"), Waits, Blow)), Waits >= Blow + Unfolds - 0.001f);
+			TestTrue(*(Each + TEXT(": and at most a fifth of a second later")), Waits <= Blow + Unfolds + 0.201f);
+			TestTrue(*(Each + TEXT(": the rules know")), Machine->IsStillRising());
+			if (Machine->IsGadget())
+			{
+				TestEqual(*(Each + TEXT(": it stands for good all the same")), Machine->GetLifeSpan(), 0.0f, 0.001f);
+			}
+			else
+			{
+				TestEqual(*(Each + TEXT(": **AND ITS TIME IS LONGER BY THAT**")), Machine->GetLifeSpan(), ACataclysmMinion::SkillTrapSeconds + Waits, 0.01f);
+			}
+			Last = FMath::Max(Last, Waits);
+		}
+		Run(Scene, Last + 0.05f);
+		for (const ACataclysmMinion* const Machine : Skill->Deployed)
+		{
+			TestFalse(*(FString(Row) + TEXT(": then it acts")), Machine->IsStillRising());
+		}
+		// CONTROL: one that no blow brings waits for its unfolding alone.
+		const ACataclysmMinion* const Other = ACataclysmMinion::Spawn(Scene.Player, FVector(0.0f, 5.0f * M, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Ballista"));
+		TestTrue(TEXT("CONTROL: one placed without a blow does not wait for one"),
+				 Other && FMath::IsNearlyEqual(Other->ActsFromSeconds() - static_cast<float>(Scene.World->GetTimeSeconds()), ACataclysmMinion::SecondsToRise(TEXT("Ballista")), 0.01f)
+					 && UCataclysmMinionBodyComponent::SecondsUntilItComes(*Other) == 0.0f);
 	}
 	return true;
 }

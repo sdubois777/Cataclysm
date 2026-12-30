@@ -192,7 +192,8 @@ struct FCataclysmMinionBody
 
 	/**
 	 * THE BODY IT WEARS INSTEAD once its player holds at least `WithAtLeast` of this stat for it, asked with its type's tags and those of the skill that placed
-	 * it or lies in it: an enchantment that is seen on the machine itself. Null for none.
+	 * it or lies in it: an enchantment that is seen on the machine itself. Null for none. THAT BODY MAY HAVE ONE TOO, for more of the same stat (a third, a
+	 * fourth and a fifth bolt).
 	 */
 	const FCataclysmMinionBody* With = nullptr;
 	const TCHAR* WithStat = nullptr;
@@ -287,7 +288,8 @@ private:
 struct CATACLYSM_API FCataclysmMinionBodies
 {
 	static constexpr int32 MostParts = 6;
-	/** AND FOR ONE BODY SEVEN, the coordinating session's ruling of 2026-12-23: `ShieldWallRound`, an iron shield and three panels a side. */
+	/** AND FOR ONE BODY SEVEN, the coordinating session's ruling of 2026-12-23: `ShieldWallRound`, an iron shield and three panels a side. AND FOR THE
+	 * WIDE BALLISTA with five bolts, its ruling of 2026-12-30, which no row holds by itself: it is another row's `With`. */
 	static constexpr int32 MostPartsOfTheRoundWall = 7;
 
 	/** The `TypeName` of what a skill puts on the floor that is no minion (`UCataclysmMinionBodyComponent::GiveTo`). */
