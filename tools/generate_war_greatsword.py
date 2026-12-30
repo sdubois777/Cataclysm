@@ -28,7 +28,7 @@ import generate_war_signs as signs  # noqa: E402
 ALONG, EASE, NUMBER, OUT, ROUND, S, THICK = effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT, effects.ROUND, effects.S, effects.THICK
 on_the_floor, rising, torn = effects.on_the_floor, effects.rising, effects.torn
 CHIP, DUST, EARTH, FADES, STEEL = war.CHIP, war.DUST, war.EARTH, war.FADES, war.STEEL
-crumbs, drops, dust, glint = war.crumbs, war.drops, war.dust, war.glint
+crumbs, drops, dust, glint, sparks, ON = war.crumbs, war.drops, war.dust, war.glint, war.sparks, war.ON
 PALE, kick, splinters = heavy.PALE, heavy.kick, heavy.splinters
 
 #: THE NECK OF WHO STANDS UPRIGHT, over the floor, however far the blow reaches: 150 cm. A blow is drawn from the middle of a body, 96 cm up.
@@ -92,7 +92,18 @@ def broad_arc(reach: float, half: float, run: float, deep: float, count: int, lo
             **streaks, "Edge": band(reach, 9.0, f"{war.IRON} * 0.75", 0.2, 1.0)}
 
 
+
+def struck(name: str, at: str, back: str) -> dict:
+    """War's own hit, without its ball of light: at the game's camera that was as large as a head, soft and white. A few thin needles of iron in its place."""
+    return {part: spec for part, spec in war.SYSTEMS[name].items() if part != "Glint"} | {
+        "Needles": sparks(5, at, back, follows=True, life=(0.07, 0.12), wide=(2.5, 4.0), tall=(34, 70), drag=0.8)}
+
+
 SYSTEMS = {
+    # A STEEL BLADE MEETS A BODY, for the three kinds of blow this weapon deals: a cut, a slam and a landing.
+    "NS_War_Blade_Nick": struck("NS_War_Nick", "float3(20.0, 0.0, 60.0)", f"{ON} * (420.0 + rand(380.0))"),
+    "NS_War_Blade_Slam": struck("NS_War_Slam", "float3(-26.0, 0.0, 30.0)", "float3(-260.0 - rand(240.0), (rand(2.0) - 1.0) * 420.0, (rand(2.0) - 0.6) * 300.0)"),
+    "NS_War_Blade_Lands": struck("NS_War_Bash", "float3(-14.0, 0.0, 62.0)", "float3((rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 480.0, 200.0 + rand(380.0))"),
     # THE BASIC ATTACK, 250 cm: longer than the sword's cut, dull, with ONE hard glint. It can be turned half round, so it has no height of its own.
     "NS_War_Long": {
         **broad_arc(240.0, 1.0, 0.08, 130.0, 30, 150.0),
@@ -247,7 +258,21 @@ def held_cloth() -> None:
     signs.fx.save(made)
 
 
-SURFACES = {"M_War_Stump": stump, "M_War_Cloth_Held": held_cloth, "MI_War_Ground_Trodden": trodden,
+def slab() -> None:
+    """`M_War_Rock` once more for the two slabs that stand on their edge. THE SIDE THAT FACES AWAY FROM THE LIGHT is fourteen times as light as a small stone's: it
+    was at 21 where the floor beside it is at 77 (measured in the film of 2026-12-26). The side the sun is on is only five times as light, as it was."""
+    stone, name = heavy.moves.STONE, heavy.ROCK
+    lit = "Broken *= 0.6 + 0.4 * saturate(Skin.z + 0.6);"
+    if stone.count(lit) != 1:
+        signs.fx.stop("the stone's words are not as they were: M_War_Slab would look like M_War_Rock")
+    heavy.moves.STONE, heavy.ROCK = stone.replace(lit, lit + "\nBroken *= lerp(14.0, 5.0, saturate(Skin.z * 2.0 + 0.2));"), "M_War_Slab"
+    try:
+        heavy.rock()
+    finally:
+        heavy.moves.STONE, heavy.ROCK = stone, name
+
+
+SURFACES = {"M_War_Stump": stump, "M_War_Slab": slab, "M_War_Cloth_Held": held_cloth, "MI_War_Ground_Trodden": trodden,
             "M_War_Stripe": lambda: signs.layer("Stripe", signs.moves.STRIPE, signs.moves.STRIPE_NUMBERS, signs.of_the_stripe)}
 
 

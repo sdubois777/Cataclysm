@@ -76,7 +76,8 @@ namespace CataclysmWarGreatswordLooksFile
 	/** The two largest slabs of the floor, in War's stone. The ground's row reads them in (`CataclysmWarGround.cpp`). */
 	constexpr const TCHAR* Slabs[] = {TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_6.SM_FX_Stone_Slab_6"),
 									  TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_5.SM_FX_Stone_Slab_5")};
-	constexpr const TCHAR* Rock = TEXT("/Game/Effects/Materials/M_War_Rock.M_War_Rock");
+	/** `M_War_Rock` with light earth on the side that faces away from the sun. */
+	constexpr const TCHAR* SlabStone = TEXT("/Game/Effects/Materials/M_War_Slab.M_War_Slab");
 
 	/** WHAT IS LEFT WHERE A HEAD WAS: a lump of a ragged stone's shape in dark wet flesh, and the blood that jumps out of it three times, each time lower. */
 	constexpr const TCHAR* Lump = TEXT("/Game/Effects/Meshes/SM_FX_Stone_Flying_5.SM_FX_Stone_Flying_5");
@@ -176,6 +177,10 @@ namespace CataclysmWarGreatswordLooksFile
 		{
 			Files.Append({Lump, Flesh, NeckBleeds});
 		}
+		if (SkillRow == FName(Cleave))
+		{
+			Files.Append({Slabs[0], Slabs[1], SlabStone});
+		}
 		return Files;
 	}
 
@@ -203,9 +208,9 @@ namespace CataclysmWarGreatswordLooksFile
 		return false;
 	}
 
-	/** THE BROKEN SIDES AND UNDERSIDES OF STONE are nearly black in `M_War_Rock`, which is right for a stone as large as a hand. On a slab that stands on its
-	 *  edge that side is most of what one sees, and it is earth and broken stone. */
-	constexpr float EarthIsSeen = 8.0f;
+	/** THE BROKEN SIDES AND UNDERSIDES OF STONE are nearly black in `M_War_Rock`, which is right for a stone as large as a hand. On what is as large as a
+	 *  plate that side is most of what one sees, and it is earth and broken stone. The two slabs have a material of their own for it. */
+	constexpr float EarthIsSeen = 5.0f;
 
 	void ShowTheEarthOn(const AActor* Stones)
 	{
@@ -760,7 +765,7 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 	{
 		for (const TCHAR* const Slab : Slabs)
 		{
-			if (UMaterialInterface* const Stone = FCataclysmReadyAssets::Get<UMaterialInterface>(Rock))
+			if (UMaterialInterface* const Stone = FCataclysmReadyAssets::Get<UMaterialInterface>(SlabStone))
 			{
 				Made->Add(Slab)->SetMaterial(0, UMaterialInstanceDynamic::Create(Stone, Made));
 			}
@@ -776,7 +781,6 @@ ACataclysmGreatswordPiece* ACataclysmGreatswordPiece::Show(const AActor& User, F
 			Banner->SetMaterial(0, Lighter);
 		}
 	}
-	ShowTheEarthOn(Made);
 	Made->Place();
 	return Made;
 }

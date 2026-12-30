@@ -27,15 +27,17 @@ namespace CataclysmSkillVisualsWarGreatswordFile
 	constexpr const TCHAR* BannerDust = TEXT("/Game/Effects/Systems/Skills/NS_War_Banner_Dust.NS_War_Banner_Dust");
 	constexpr const TCHAR* ClothDust = TEXT("/Game/Effects/Systems/Skills/NS_War_Cloth_Dust.NS_War_Cloth_Dust");
 
+	// ITS OWN HITS: War's without the ball of light.
+	constexpr const TCHAR* Nick = TEXT("/Game/Effects/Systems/Skills/NS_War_Blade_Nick.NS_War_Blade_Nick");
+	constexpr const TCHAR* Slam = TEXT("/Game/Effects/Systems/Skills/NS_War_Blade_Slam.NS_War_Blade_Slam");
+	constexpr const TCHAR* Lands = TEXT("/Game/Effects/Systems/Skills/NS_War_Blade_Lands.NS_War_Blade_Lands");
+
 	// Shared with the rest of War, `tools/generate_war_effects.py`.
 	constexpr const TCHAR* Drops = TEXT("/Game/Effects/Systems/Skills/NS_War_Drops.NS_War_Drops");
-	constexpr const TCHAR* Nick = TEXT("/Game/Effects/Systems/Skills/NS_War_Nick.NS_War_Nick");
 	constexpr const TCHAR* Torn = TEXT("/Game/Effects/Systems/Skills/NS_War_Torn.NS_War_Torn");
 	constexpr const TCHAR* Trail = TEXT("/Game/Effects/Systems/Skills/NS_War_Trail.NS_War_Trail");
-	constexpr const TCHAR* Bash = TEXT("/Game/Effects/Systems/Skills/NS_War_Bash.NS_War_Bash");
 	constexpr const TCHAR* Heaped = TEXT("/Game/Effects/Systems/Skills/NS_War_Heaped.NS_War_Heaped");
 	constexpr const TCHAR* Grit = TEXT("/Game/Effects/Systems/Skills/NS_War_Grit.NS_War_Grit");
-	constexpr const TCHAR* Slam = TEXT("/Game/Effects/Systems/Skills/NS_War_Slam.NS_War_Slam");
 
 	// HOW LARGE EACH IS AT SCALE ONE: what it is built with in those scripts.
 	constexpr float BodyCm = 180.0f;
@@ -74,7 +76,7 @@ namespace CataclysmSkillVisualsWarGreatswordFile
 		// Leaping Cleave: a boot's worth of earth where it leaves, and the dust between the two slabs where it lands.
 		{TEXT("War_Greatsword_Movement"), EMoment::Leave, Heaped, ESize::Body, BodyCm, 2},
 		{TEXT("War_Greatsword_Movement"), EMoment::Arrive, Cleft, ESize::Radius, CleftRadiusCm, 2},
-		{TEXT("War_Greatsword_Movement"), EMoment::Hit, Bash, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("War_Greatsword_Movement"), EMoment::Hit, Lands, ESize::Body, BodyCm, StruckAtOnce},
 		// WITH ITS ENCHANTMENT the split runs on.
 		{TEXT("War_Greatsword_Movement"), EMoment::LineAhead, Grit, ESize::Length, AheadLengthCm, 2},
 
