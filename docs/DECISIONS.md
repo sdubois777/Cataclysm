@@ -326,6 +326,124 @@ in the game read it. Now buying it asks for the choice at once, and a click on i
 
 **What Auto-Shatter is worth is small by the forge's own rates** (2026-11-22): a piece below Legendary gives on average 0.06 Schematic Fragments and 0.025
 upgrade stones. Its larger worth is the learning. Nobody has played either option yet.
+## 2026-12-30 — The Void's dungeons after the owner played them: chasms that are seen and pull, a dark floor in fog, seals of stone held 90 seconds, a beam of light
+
+**The project owner, after playing, 2026-12-26 and 2026-12-27, verbatim:**
+
+- "The void dungeon modifier that places chasms you can fall into, you can't see the chasms? And then when it's "those in the dark" there's no
+  atmosphere, it seems like you can see the entire floor until enemies just start appearing out of nowhere. I'm thinking it should be like really
+  thick, deeeep purple fog. Also, every enemy in there should be a Herald and we should increase the loot drops by a significant amount. And give
+  the chasms a significant gravitational pull if the player is within 8 meters. Significant meaning most players will need to use a movement
+  ability to get out of the pull. I think the pull of the death boss is a good start."
+- "The seals in the void quest dungeons look pretty bad, they're just some super bright purple spot. I think we can do better and create an
+  actual texture for it."
+- "The "light" you use to cleanse yourself of the voidling debuffs are like impact spots on the ground with yellow in the cracks. I think we
+  should make them actual beams of searing light, so they're more obvious."
+- "make the seals in void quest dungeons only require 90 seconds. Still 3 waves, but the third wave will happen at the end"
+
+**What was there.** A chasm was a ground zone that deals no damage, which is drawn as faint rings of an impact; nothing pulled. The dark floor had a
+sight of 10 metres that hides creatures and a darkened screen edge, no fog; its creatures stood one rung higher than drawn; it paid nothing more. A
+seal was a black disc with a violet rim and eye in the red warnings' material, held for 120 seconds, with four waves at 0, 30, 60 and 90 seconds. A
+light was a ground zone in Celestial's colours, the same rings.
+
+**A chasm is seen, and pulls.**
+
+- **A hole in the floor** as large as the ring that falls (2 metres in radius): a torn edge that never lies past that ring, the floor's own stone
+  broken through, walls lost in the dark, dark violet mist far below that is seen further aside the lower one looks. The floor round it has sagged
+  and cracked for 70 cm more. It lies with what opens: over ground that hurts and a light's pale stone, under every effect and every red warning.
+- **It pulls a player within 8 metres of its middle, every frame, faster the nearer: 3.5 metres a second at 8 metres, growing evenly to 6 metres
+  a second at the hole's edge**, 2 metres from the middle. 8 metres are the owner's. 3.5 metres a second is the pull of Death's boss
+  (`FCataclysmDeathBossAttacks::ReapingPullCmPerSecond`), as the owner named it for a start. **The growth was ruled by the coordinating session
+  the same day**, on the owner's "most players will need to use a movement ability to get out of the pull": at 3.5 the whole way, against a walk
+  of 4 metres a second, everybody walked out, only slowly. Now a character at the ordinary 4 metres a second walks out only from further than 6.8
+  metres from the middle, and one with 30% more movement speed from further than 3.9; nearer, a movement skill is the way out.
+- **A movement skill gets the player out.** Nothing pulls while one carries them, a dash, a charge, a leap or anything else that moves the body
+  by root motion, and it pulls again the moment that ends.
+- **Not through a wall.** One line across the floor's plan, from where the player stands to the nearest chasm's middle: a chasm in the next room
+  pulls nobody.
+- **By the one step every steady pull makes** (`UCataclysmSkillEffects::DrawSteadily`): a wall holds, an immunity to crowd control stops it,
+  resistance to it shortens it. Only the player, as only the player falls. The nearest chasm only. Nothing pulls after the floor's one fall.
+- **A steady pull moves the body and does not turn it.** That step ended a player's facing of their aim on every frame, as a single push does,
+  so a player who attacked inside a pull turned back to the way they walked, away from the enemy. It no longer does. The fault was in the shared
+  step (`UCataclysmSkillEffects::MoveSteadily`), so the Harvest and the Reaping of Death's boss, the wells of a Void dungeon and every other
+  steady pull had it and are corrected with it. A single push, pull or throw still ends the facing.
+- **As far as it pulls, shadow and dust run toward the hole** in long streaks, with thin violet threads among them: nothing where the pull ends,
+  most at the hole. It lies where ground that hurts lies, under the hole.
+- **One chasm for every 60 walkable cells, no two nearer than 20 metres, none within 12 metres of the stairs or 20 of the entrance.** Ruled by
+  the coordinating session the same day: with one for every 25 cells and no two side by side, ruled 2026-10-09 when a chasm did not pull, 32 to
+  42% of the ground lay inside a pull. 13 cells lie within 8 metres of a chasm's middle, so now at most 13 of every 60, 22%, do.
+- **And none where the way must pass near it.** Whether the floor can still be crossed is asked with the three by three cells round the chasm
+  closed, and those of every chasm already chosen stay closed for the next. So a way from the entrance to the stairs and to every other cell
+  stays that comes no nearer than 6 metres to a chasm's middle. **An obstacle raised later and a solid thing are asked the same**
+  (`ACataclysmDungeonGameMode::AnObstacleMayClose`, `FCataclysmPlacedThingRoom::MayStandAt`): those nine cells count as closed, where until
+  now the chasm's own cell did, so nothing that comes while the floor is played leaves only a way through them. Of the nine the player stands
+  in, only the chasm's own cell counts for an obstacle, or none could rise while they stand there. The ways of Funereal Procession and of Supply
+  Lines' wagon still only keep off the chasm's own cell: neither is pulled. This is the building session's judgement, from the ruling above it.
+- **The rules are one function that reads a plan** (`UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn`); the floor that is played
+  adds what it holds. The Unreal test `Cataclysm.DungeonModifierEffects.ThoseInTheDarkOnTwoHundredPlansNoStairsLieInAPullAndTheShareOfTheGroundInOneIsLogged`
+  counts 200 plans with it, halls and caverns: the share of the ground in a pull, the chasms a floor and the floors with fewer than three are
+  logged, and stairs or an entrance in a pull fail it. It had not been run when this was written. The console variable
+  `Cataclysm.ChasmPullCmPerSecond` is the speed at 8 metres and scales the whole curve for a try in play (0: none).
+- A fall is still the row's own: the player lands on the dark floor, unhurt.
+
+**The dark floor lies in fog, every creature there is a Herald, and it pays twice.**
+
+- **Fog on three sheets that go with the player** while its wisps stay where they are in the world: clear as far as the player sees there (10
+  metres), thick and deep purple beyond, with a thin mist round the feet. Nothing nearer than 6 metres is under more than that mist; the highest
+  sheet, which would lie over a creature's head, begins at 8 metres. It is drawn before every effect and every red warning, so those are seen
+  through it. Beyond 10 metres the game already hides creatures; the fog now hides the floor they come out of. `Cataclysm.DarkFog 0` takes it away
+  for a comparison.
+- **Every enemy placed on the dark floor stands at Herald**: the floor's own, and those a floor rule adds while it is played, such as
+  Necrotic Bloom's, a sarcophagus's guards and Void Twin's second body. It is done where every placed creature is made
+  (`ACataclysmDungeonGameMode::SpawnPlacedCreature`), so no rule can forget it; as it was first built only the floor's own were raised and the
+  rest stood at Common, against the owner's "every enemy in there". One built above Herald, a boss, keeps its rung. Not one that stands on the
+  player's side: the Demonic Guide, War's allies.
+- **What dies there drops twice as much**: gear, materials, the trees' extra drops and gems, by the one number those already share. Gold and
+  experience are as elsewhere. **Why twice:** the owner asked for "a significant amount" and the row promises "great rewards"; the Cow Level, the
+  one other floor that pays more for itself, pays "twice the rolled gear"; and a Herald already drops 1.0 gear where a Common drops 0.08, so the
+  floor of Heralds with twice on top is the richest floor of a dungeon without being a second dungeon. It is a first number for play, not derived.
+  Path of Exile ties harder ground to more drops in the same way: its map page says modifiers make a map "more difficult and (usually) resulting in
+  increased item quantity for all drops on that map", and its hardest unique maps carry "(120—200)% increased Atlas Drops in this Area"
+  (https://poedb.tw/us/Maps, read 2026-12-30 through a fetch tool's summary, not the game's files). Its Delve league uses darkness the same way:
+  "The darkness in this mine obscures your vision, but it also deals you damage" (https://poedb.tw/us/Delve, read the same way). Ours deals none;
+  that part is specific to this game. poewiki.net refused the fetch, and no source was found for the pull, which is the owner's own figure.
+
+**A seal is held for 90 seconds and has three waves, the last as it shuts.**
+
+- **Waves after 30, 60 and 90 seconds of progress**, each once however often the progress falls and rises. None as the seal is first stepped on.
+- **The three strongest of the four stay**: 30 creatures with 2 Heralds, 40 with 4, 50 with 4 and a Boss, out of 6, 8 and 10 cracks. The wave of 20
+  at stepping on is the one that went, because the owner's third wave "at the end" leaves no place for a fourth and a seal should not begin easier
+  than it ends. So 70 creatures come in the last 60 seconds held, a little over the owner's own 60 kills a minute, and the 50 with the Boss rise
+  when the seal is already shut. The Boss wave on the last floor comes with the floor's boss waking: that is the owner's order, and the hardest
+  moment of the dungeon.
+- **Voidlings rise in the first 30 seconds too**, since no creature of a wave is left then: one a second, ten at most, as between waves before.
+- **An older save** with more than 90 seconds held or a fourth wave is held to 90 seconds and three waves when it is loaded, and shuts as the seal
+  is next stood on. A seal that was partly held in such a save counts its waves by their number, and the three that stay are larger than the
+  first three of the four were, so it sends 10 to 30 creatures more, once. Accepted by the coordinating session, 2026-12-30. The save's version
+  does not move.
+- **A slab of black, worn stone let into the floor**, 4 metres wide as before, with three carved rings, channels at uneven bearings, a ring of
+  strokes and an eye. Violet light fills the lines from the rim inward as it is held and runs out as it is left; it reaches the second ring as the
+  first wave comes and the third as the second comes. The eye is open while the seal is and shuts in the last eighth; shut, every line is lit, pale
+  and still. Only the lines give light, so it is no bright spot.
+
+**A light is a beam from above.** A wide, faint shaft 22 metres high that only adds light, a thin nearly white line in it that begins over a
+creature's head, and under it seared pale stone and light on the floor that ends where the light stops taking voidlings off. The ground that does
+the work is unchanged and is no longer drawn itself. Shadowy Enemies has no lights of its own since the entry under this one; a Void floor that carries it keeps these three.
+**A seal that is shut is also a light**, so the pale stone and the seal's slab lie at one place: the stone lies under the slab, over ground that
+hurts, and the closed eye is seen. As it was first built both had one order there and the stone could hide the eye.
+
+**Each is one material, made by `tools/generate_void_dungeons.py`**, laid by `CataclysmVoidFloorLooks.cpp` on a decal or on a flat shape the game
+makes. Until a material's file is there a chasm and a seal are marked flat and a light is drawn as before, so none is ever unmarked. Their measures
+are in `tools/void_dungeon_shapes.py`. A floor that shows one of them asks for all their files as it is built, so none comes late the first time
+it is seen. No real light is placed, and nothing here was seen in the game when this was written. `tools/void_dungeons_film.py` films the four
+out of the game, from its own camera: a chasm from 10 metres, walked past at 7 and at 5 and leapt out of, the dark floor, a seal untouched, held
+and shut, and a light with voidlings on the player.
+
+**Whose decision.** The looks' kind, 8 metres, the Death boss's pull, Heralds, 90 seconds and three waves with the third at the end are the project
+owner's. Twice the loot, which wave went and every measure of the looks are the judgement of the session that built this, for the owner to
+play. One chasm for 60 cells, the 20 and the 12 metres, the three by three cells, the pull's growth to 6 metres a second, no pull through a wall
+or while a movement skill carries, the facing kept, Heralds for what a rule adds, and the stone under the slab are the coordinating session's
+rulings of 2026-12-30 on the first build, which a reader had gone through.
 
 ---
 

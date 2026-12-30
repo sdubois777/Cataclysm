@@ -409,7 +409,10 @@ public:
 	/** The blow of `Skill` lands now: the body follows its aim no longer, and keeps the way the blow struck. */
 	void KeepTheFacingOfTheBlow(const UCataclysmSkillTemplate* Skill);
 
-	/** Walking turns the body again, at once: a movement skill, a swing cut short, a player pushed or pulled. */
+	/**
+	 * Walking turns the body again, at once: a movement skill, a swing cut short, a player moved once by a push, a pull or a throw. NOT A
+	 * STEADY PULL (`UCataclysmSkillEffects::MoveSteadily`), which moves the body frame after frame and leaves it facing.
+	 */
 	void StopFacingTheAim();
 
 	/**

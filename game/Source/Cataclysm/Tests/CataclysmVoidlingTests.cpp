@@ -35,6 +35,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmVoidFloorLooks.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmRoster.h"
 #include "Engine/DataTable.h"
@@ -769,6 +770,37 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 		TestTrue(FString::Printf(TEXT("light %d reaches 2.5 m"), Index), Three[Index]->Covers(Middle + FVector(250.0, 0.0, 0.0)));
 		TestFalse(FString::Printf(TEXT("and not 3.5 m, light %d"), Index),
 				  Three[Index]->Covers(Middle + FVector(350.0, 0.0, 0.0)));
+	}
+
+	// WHAT IS SEEN OF EACH: A BEAM OF LIGHT FROM ABOVE. The owner, 2026-12-26: "like impact spots on the ground with yellow
+	// in the cracks. I think we should make them actual beams of searing light, so they're more obvious." Until 2026-12-30
+	// each was only the ground's own drawing, rings of an impact. THE GROUND STAYS, because it is what takes voidlings off.
+	int32 Beams = 0;
+	int32 SeenTwiceOrNotAtAll = 0;
+	for (const ACataclysmGroundZone* Light : Three)
+	{
+		const bool bBeam = FCataclysmCleansingLight::StandsOn(*Light);
+		Beams += bBeam ? 1 : 0;
+		SeenTwiceOrNotAtAll += bBeam != Light->bIsDrawn ? 0 : 1;
+	}
+	TestEqual(TEXT("**lights with both a beam and the old rings, or with neither**"), SeenTwiceOrNotAtAll, 0);
+	if (Beams == Three.Num())
+	{
+		Scene.Beat();
+		Scene.Beat();
+		int32 Parts = 0;
+		for (const ACataclysmGroundZone* Light : Three)
+		{
+			Parts += Light->GetComponentsByTag(UActorComponent::StaticClass(), FCataclysmCleansingLight::Tag).Num();
+		}
+		TestEqual(TEXT("**each light has one beam and one pool of light under it, and later beats raise no second**"), Parts,
+				  2 * Three.Num());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(
+			*this, TEXT("the beam's two materials are not made yet (tools/generate_void_dungeons.py): that a beam stands on "
+						"each light is not checked; that each is still drawn as ground is"));
 	}
 
 	const auto LightsAfterABeat = [this, &Scene](ECataclysmType Sender, const TArray<FName>& Rows, int32 FloorNumber)

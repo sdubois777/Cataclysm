@@ -121,7 +121,7 @@ def test_a_war_squad_creature_never_stands_at_the_boss_rung():
     leader = squeezed(body(POPULATION, "int32 FCataclysmFloorPopulator::WarSquadLeaderRung("))
     assert "returnFMath::Min(SquadRung+1,HighestWarSquadRung());" in leader
     assert constant(EFFECTS_HEADER, "VolatileEvolutionHighestRung") < first_boss
-    assert "ThoseInTheDarkHighestRung = VolatileEvolutionHighestRung;" in code(EFFECTS_HEADER)
+    assert "ThoseInTheDarkHeraldRung = VolatileEvolutionHighestRung;" in code(EFFECTS_HEADER)
 
 
 def test_the_game_mode_names_the_floors_boss_by_the_flag_and_finds_it_again_by_kind_and_rung():
