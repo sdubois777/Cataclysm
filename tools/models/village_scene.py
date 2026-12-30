@@ -18,16 +18,21 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import blender_kit as kit
 import village_scene_things as things
 import numpy as np
-import village_looks as looks
 import village_parts as parts
 from field import noise, spline
-from mathutils import Matrix, Vector
 from village_parts import Heap, beam, blocks, grass, planks, tube, turns, wheel
 
-bpy = kit.bpy
+try:
+    import blender_kit as kit
+    import village_looks as looks
+    from mathutils import Matrix, Vector
+
+    bpy = kit.bpy
+except ImportError:
+    # OUTSIDE BLENDER the shapes can still be made (`village_pieces.py`, the tests); only a drawing needs it.
+    kit = looks = bpy = Matrix = Vector = None
 START = time.time()
 
 #: The moon stands behind the chapel, to the left: what stands gets a bright rim, and the spire's shadow falls over the ranks.
@@ -87,6 +92,8 @@ def pour(big: Heap, small: Heap, move):
         big.tone.append(tone)
     if big.grain is not None:
         big.grain += small.grain
+    big.own += small.own
+    big.long += small.long
     if isinstance(big, things.Stones):
         big.crack += small.crack if isinstance(small, things.Stones) else [np.tile(np.float32((1e3, -1, 1e3)), (small.count, 1))]
         big.cracked += getattr(small, "cracked", 0)
@@ -430,6 +437,10 @@ class Village:
             for _ in range(7):
                 u, v, t = rng.uniform(-hx * 0.6, hx * 0.6), rng.uniform(-hy * 0.6, hy * 0.6), rng.uniform(0, 6)
                 beam(wood, rng, (u, v, 60), (u + 210 * np.cos(t), np.clip(v + 210 * np.sin(t), -hy * 0.9, hy * 0.9), rng.uniform(70, 260)), 11, name="fallen rafter")
+        if kind == "half":
+            # HALF THE ROOF IS GONE, from one gable to a torn line near the middle: the rafters stand bare over the room.
+            ragged = rng.uniform(0, 9e3)
+            gone = lambda m, k: m > hx * (0.04 + 0.10 * k) + 70 * noise(np.c_[m, np.full(len(m), 300 * k), np.full(len(m), ragged)], 90, 14)  # noqa: E731
         for side in (-1, 1):
             self.roof_side(top, long, hy, walls, roof, side, holes, 4, gone)
         if kind == "chimney":
@@ -482,9 +493,12 @@ class Village:
         for name, small in room.heaps.items():
             pour(self.heap(name), small, move)
         spot = move(np.array([(middle + 62, -hy + 150, 196.0), (middle + 16, -hy + 40, 60.0), (middle, -hy - 26, 150.0), (middle, -hy - 300, 0.0)]))
-        inside = kit.lamp(Vector(spot[0]), Vector(spot[1]), 26, WINDOW[0], (0.66, 0.82, 1.0))
-        outside = kit.lamp(Vector(spot[2]), Vector(spot[3]), 60, WINDOW[1], (0.62, 0.80, 1.0))
-        inside.name, outside.name = "room's light", "window light"
+        #: where the room's lamp and the window's stand and shine to: a piece carries them, and a floor sets the lamps
+        self.lit = spot
+        if kit and not parts.LIGHT[0]:
+            inside = kit.lamp(Vector(spot[0]), Vector(spot[1]), 26, WINDOW[0], (0.66, 0.82, 1.0))
+            outside = kit.lamp(Vector(spot[2]), Vector(spot[3]), 60, WINDOW[1], (0.62, 0.80, 1.0))
+            inside.name, outside.name = "room's light", "window light"
 
     def chapel(self):
         """Stone below, shakes above; its door looks at the city, and a tall crooked spire stands over it."""
@@ -587,7 +601,8 @@ class Village:
             if small.count:
                 pour(self.heap(name), small, move)
         door = move(np.array([(-hx - 1.2 * t, 0, 190.0), (-hx - 5 * t, 0, 0.0)]))
-        kit.lamp(Vector(door[0]), Vector(door[1]), 130, NAVE, (0.60, 0.79, 1.0))
+        if kit and not parts.LIGHT[0]:
+            kit.lamp(Vector(door[0]), Vector(door[1]), 130, NAVE, (0.60, 0.79, 1.0))
         self.door = door
 
     # graves --------------------------------------------------------------------------------------------------------------------------
@@ -647,10 +662,10 @@ class Village:
         """Of planks: two boards high all round, a bottom, and a lid of three that may have slid aside by `lid` cm (None: there is none)."""
         things.coffin(self, np.asarray(place, float), turn, lid, size, missing)
 
-    def shed(self):
-        """An open shed: a roof of a few last boards on posts, and coffins in rows under it and before it."""
+    def shed(self, half=680.0, where=None):
+        """An open shed: a roof of a few last boards on posts, and coffins in rows under it and before it. `half` is half its length in cm."""
         rng, wood = self.rng, self.heap("wood")
-        x, y, turn = SHED
+        x, y, turn = where or SHED
         a = np.radians(turn)
         own = turns(np.zeros(1), np.zeros(1), np.array([a]))[0]
 
@@ -658,19 +673,19 @@ class Village:
             q = own @ (u, v, 0.0)
             return np.array((100 * x + q[0], 100 * y + q[1], float(self.z((x + q[0] / 100, y + q[1] / 100))) + up))
 
-        for u in (-620, -210, 210, 620):
+        for u in np.linspace(-half + 60, half - 60, max(2, round(half / 205) + 1)):
             for v, high in ((-240, 250), (240, 330)):
                 beam(wood, rng, at(u, v, -20), at(u + rng.normal(0, 14), v + rng.normal(0, 10), high), 19, name="post")
             beam(wood, rng, at(u, -300, 238), at(u, 300, 345), 15, name="rafter")
         for v, high in ((-240, 256), (0, 300), (240, 340)):
-            beam(wood, rng, at(-680, v, high), at(690, v, high + rng.normal(0, 8)), 12, name="purlin")
-        there = [u for u in np.arange(-680, 690, 27) if rng.random() < 0.40 and not -330 < u < 60]
+            beam(wood, rng, at(-half, v, high), at(half + 10, v, high + rng.normal(0, 8)), 12, name="purlin")
+        there = [u for u in np.arange(-half, half + 10, 27) if rng.random() < 0.40 and not -0.49 * half < u < 0.09 * half]
         for u in there:
             beam(self.heap("roof"), rng, at(u, -330, 252), at(u + rng.normal(0, 6), 330, 368), 25, 3, name="roof board")
         # NO TWO ALIKE and none in line with the next: whoever needed the space pushed the others aside.
         for row, v in enumerate((-590, -140, 135)):
-            u = -630.0
-            while u < 640:
+            u = 50.0 - half
+            while u < half - 40:
                 size = things.a_size(rng)
                 turned = own @ turns(np.zeros(1), np.zeros(1), np.array([np.pi / 2 + rng.normal(0, 0.24) + (np.pi if rng.random() < 0.3 else 0)]))[0]
                 if rng.random() > (0.24 if row == 0 else 0.10):
@@ -685,15 +700,15 @@ class Village:
                     elif lid == 0.0 and row == 2 and rng.random() < 0.7:
                         self.coffin(at(u + rng.normal(0, 12), v, 2 + 47 * size[2]), own @ turns(np.zeros(1), np.zeros(1), np.array([np.pi / 2 + rng.normal(0, 0.3)]))[0], rng.choice((0.0, 30.0)), things.a_size(rng))
                 u += 88 + 44 * size[1] + rng.uniform(-6, 26)
-        for u, tip in ((-690, 0.24), (700, -0.30)):
+        for u, tip in ((-half - 10, 0.24), (half + 20, -0.30)):
             # ONE STANDS leaning at each end of the shed.
             stands = own @ turns(np.array([0.0]), np.array([np.pi / 2 - 0.24]), np.array([0.0]))[0]
             self.coffin(at(u, 150 + 400 * tip, 96), stands if u > 0 else flat(np.pi) @ stands, 0.0, things.a_size(rng))
 
-    def carts(self):
+    def carts(self, places=((-19.6, -5.0, 100), (-20.4, -10.3, 97), (3.6, 2.6, 104), (4.4, -3.0, 98)), first=0):
         """Four carts in a line beside the road, each with coffins across it, their shafts towards the city."""
         rng = self.rng
-        for k, (x, y, turn) in enumerate(((-19.6, -5.0, 100), (-20.4, -10.3, 97), (3.6, 2.6, 104), (4.4, -3.0, 98))):
+        for k, (x, y, turn) in enumerate(places, first):
             a = np.radians(turn)
             own = turns(np.array([rng.normal(0, 0.02)]), np.array([0.05]), np.array([a]))[0]
             foot = self.at(x, y, 72)
@@ -711,9 +726,9 @@ class Village:
 
     # things --------------------------------------------------------------------------------------------------------------------------
 
-    def well(self):
+    def well(self, where=None):
         rng = self.rng
-        x, y = WELL
+        x, y = WELL if where is None else where
         foot = self.at(x, y)
         for row in range(5):
             n = 15
@@ -743,6 +758,42 @@ class Village:
                 if rng.random() < 0.86:
                     drop = -high * 0.9 if rng.random() < 0.09 else 0
                     beam(wood, rng, a + (*(d * high / 110), high), b + (*(e * high / 110), high + drop), 9, 5, name="fence rail")
+
+    def light_tree(self, place, size, spread=1.0, far=False):
+        """The same tree for the game, about 900 triangles: trunk and boughs round, twigs as flat strips that look up; `far` leaves the thinnest out."""
+        rng, bark = self.rng, self.heap("bark")
+
+        def grow(at, way, long, r, depth):
+            n = 4 if depth else 6
+            points, d = [at], way / np.linalg.norm(way)
+            for _ in range(n - 1):
+                d = d + rng.normal(0, 0.20 + 0.04 * depth, 3) + (0, 0, 0.06 if depth < 3 else 0.0)
+                d /= np.linalg.norm(d)
+                points.append(points[-1] + d * long / (n - 1))
+            points = np.array(points)
+            t = np.linspace(0, 1, n)
+            radii = r * (1 - 0.42 * t if depth < 4 else 1 - 0.85 * t)
+            if not depth:
+                radii = radii * (1 + 0.95 * np.exp(-t * 9))
+            if depth < (2 if far else 3):
+                tube(bark, "tree", rng, points, radii, (12, 8, 8)[depth])
+            elif depth < 4 or not far:
+                # A TWIG is a strip of four triangles, its flat side up, where the game's camera is.
+                ridge = points[[0, 2, 3]]
+                side = np.cross(ridge[-1] - ridge[0], (0, 0, 1.0))
+                side = side / max(np.linalg.norm(side), 1e-6) * np.array((1.6, 1.0, 0.4))[:, None] * max(radii[0], 1.2)
+                bark.add("twig", np.vstack((ridge - side, ridge + side)), np.array([(0, 1, 4, 3), (1, 2, 5, 4)]), rng.random())
+            if depth == 4:
+                return
+            for k in range((3, 3, 3, 3)[depth]):
+                j = n - 1 if k == 0 else rng.integers(n // 2, n)
+                turn = rng.normal(0, 1, 3)
+                turn -= d * (turn @ d)
+                turn /= np.linalg.norm(turn)
+                open_ = rng.uniform(0.35, 0.62) if k == 0 else rng.uniform(0.65, 1.15)
+                grow(points[j], d * np.cos(open_) + turn * np.sin(open_) * spread, long * rng.uniform(0.60, 0.80) * (0.75 if not depth else 1), radii[j] * (0.86 if k == 0 else rng.uniform(0.5, 0.72)), depth + 1)
+
+        grow(np.asarray(place, float) - (0, 0, 30), np.array((rng.normal(0, 0.12), rng.normal(0, 0.12), 1.0)), 640 * size, 44 * size, 0)
 
     def tree(self, place, size, spread=1.0):
         """A bare old beech: the trunk splits, and every branch splits again."""

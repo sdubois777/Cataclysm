@@ -16,7 +16,9 @@ from field import noise
 #: Everything below reads `LIGHT[0]`; with it off the shapes are the look sample's own.
 LIGHT = [False]
 #: Left out of the light shapes: smaller than a point of the picture.
-TOO_SMALL = {"nail"}
+TOO_SMALL = {"nail", "thorn"}
+#: Stones that stand in a wall of many: a box of 12 triangles each, though their rounding would be seen on one alone.
+BOXES = {"chimney stone", "wall stone", "field stone", "well stone"}
 
 
 def light(on=True):
@@ -31,8 +33,10 @@ class Heap:
         #: For timber: each point's place in its own piece, pressed together along the piece, so that the grain runs with it.
         self.grain = [] if grain else None
         self.pieces, self.triangles = Counter(), Counter()
+        #: For pictures: each point's place in its own piece in cm, and which of its three directions is its piece's longest.
+        self.own, self.long = [], []
 
-    def add(self, name, corners, faces, tone, grain=None):
+    def add(self, name, corners, faces, tone, grain=None, own=None, long=None):
         """`corners` is (pieces, points, 3), `faces` the same for all of them, `tone` one number for each piece."""
         corners = np.asarray(corners, np.float32)
         if corners.ndim == 2:
@@ -48,12 +52,32 @@ class Heap:
             self.grain.append((own + shift).reshape(-1, 3))
         self.faces.append((faces[None] + (self.count + np.arange(many) * points)[:, None, None]).reshape(-1, 4))
         self.tone.append(np.repeat(np.broadcast_to(np.asarray(tone, np.float32), (many,)), points))
+        self.own.append((corners if own is None else np.asarray(own, np.float32)).reshape(-1, 3))
+        self.long.append(np.repeat(np.broadcast_to(np.asarray(2 if long is None else long, np.int8), (many,)), points))
         self.count += many * points
         self.pieces[name] += many
         self.triangles[name] += many * 2 * len(faces)
 
     def all(self):
         return np.vstack(self.corners), np.vstack(self.faces), np.concatenate(self.tone)
+
+    def laid_out(self):
+        """Where each corner of each face lies on a picture, in cm: (faces, 4, 2). See `laid_out`."""
+        return laid_out(np.vstack(self.own), np.concatenate(self.long), np.vstack(self.faces))
+
+
+def laid_out(own, long, faces):
+    """A picture laid on every face from the side it looks to most, as on the six sides of a box, so that no model needs to be unfolded.
+
+    `own` is each point's place in its own piece. A piece's longest direction runs up the picture, so that wood's grain runs along a board.
+    """
+    p = own[faces]
+    out = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 3] - p[:, 0])).argmax(1)
+    a, b = np.where(out == 0, 1, 0), np.where(out == 2, 1, 2)
+    swap = long[faces[:, 0]] == a
+    a, b = np.where(swap, b, a), np.where(swap, a, b)
+    rows = np.arange(len(faces))[:, None]
+    return np.stack((p[rows, np.arange(4)[None], a[:, None]], p[rows, np.arange(4)[None], b[:, None]]), -1)
 
 
 def turns(x, y, z):
@@ -105,7 +129,7 @@ def blocks(heap, name, rng, middle, half, turn=None, round_=2.5, chips=1.2, k=4,
     if LIGHT[0]:
         if name in TOO_SMALL:
             return
-        k = 1 if np.max(round_) < 2.0 or k < 4 else 2
+        k = 1 if np.max(round_) < 2.0 or k < 4 or name in BOXES else 2
     unit, faces = CUBES[k]
     r = np.minimum(np.broadcast_to(np.asarray(round_, float), (n,)), half.min(1) * 0.9)[:, None, None]
     # MORE POINTS NEAR THE EDGES, where the shape turns.
@@ -131,9 +155,11 @@ def blocks(heap, name, rng, middle, half, turn=None, round_=2.5, chips=1.2, k=4,
     grain = None
     if heap.grain is not None:
         grain = p * np.where(np.arange(3)[None] == half.argmax(1)[:, None], 0.05, 1.0)[:, None]
+    # EACH PIECE lies on another part of its picture: 61 and 37 cm further for every piece made before it.
+    own = p + ((heap.count // 8 + np.arange(n)) % 97)[:, None, None] * np.array((61.0, 37.0, 53.0))
     if turn is not None:
         p = p @ np.swapaxes(turn, 1, 2)
-    heap.add(name, p + middle[:, None], faces, rng.random(n) if tone is None else tone, grain)
+    heap.add(name, p + middle[:, None], faces, rng.random(n) if tone is None else tone, grain, own, half.argmax(1))
 
 
 def rocks(heap, name, rng, middle, size, k=4, flat=0.75, cuts=11, tone=None):
@@ -193,6 +219,8 @@ def tube(heap, name, rng, points, radii, around=8, tone=None):
     from field import tube_mesh
 
     if LIGHT[0]:
+        if name in TOO_SMALL:
+            return
         around = max(4, around // 4 * 2)
     corners, faces, _ = tube_mesh(points, radii, around)
     n = len(points)

@@ -175,6 +175,8 @@ class Bones:
         if LIGHT[0]:
             (femur, faces), self.skull, self.hollows = light_bones()
             self.femur, self.stacked = (femur * (1.0, 1.15, 1.15), faces), (femur * (1.0, 1.9, 1.9), faces)
+            # A BONE UNDER OTHERS shows its two ends only: its shaft, the middle three of its seven rings of faces, is left out.
+            self.stub = self.stacked[0], np.vstack((faces[:12], faces[30:]))
             return
         kept = np.load(path)
         self.femur = kept["leg_femur|corners"].astype(float), kept["leg_femur|faces"]
@@ -210,7 +212,7 @@ def femur_stack(village, x, y, angle, wide=200.0, high=92.0):
             beam(village.heap("wood"), rng, foot_ + own @ (u, v, -30), foot_ + own @ (u * 1.04, v, up), 9, name="stake")
     for v in (-50, 26):
         beam(village.heap("wood"), rng, foot_ + own @ (-wide / 2, v, -2), foot_ + own @ (wide / 2, v, -2), 8, name="sleeper")
-    places, angles, tips, heads = [], [], [], []
+    places, angles, tips, heads, under = [], [], [], [], []
     for middle, top in ((-36, high * 0.45), (14, high)):
         rows = int(top / 10.4)
         for row in range(rows):
@@ -227,8 +229,12 @@ def femur_stack(village, x, y, angle, wide=200.0, high=92.0):
             places.append(np.c_[u, middle + rng.normal(0, 1.6, len(u)), up][keep])
             angles.append((np.where(rng.random(len(u)) < 0.5, 0, np.pi) + np.pi / 2 + rng.normal(0, 0.28 if last else 0.035, len(u)))[keep])
             tips.append(rng.normal(0, 0.09 if last else 0.02, len(u))[keep])
-    p, a, tip = np.vstack(places), np.concatenate(angles), np.concatenate(tips)
-    village.bones.put(heap, "stacked", rng, foot_ + p @ own.T, own @ turns(rng.uniform(0, 6, len(p)), tip, a))
+            under.append(np.full(int(keep.sum()), LIGHT[0] and row < rows - 2))
+    p, a, tip, low = np.vstack(places), np.concatenate(angles), np.concatenate(tips), np.concatenate(under)
+    each = own @ turns(rng.uniform(0, 6, len(p)), tip, a)
+    for which, part in (("stacked", ~low), ("stub", low)):
+        if part.any():
+            village.bones.put(heap, which, rng, foot_ + p[part] @ own.T, each[part])
     h = np.vstack((*heads, [(-wide * 0.30, -36, high * 0.45 - 3), (wide * 0.12, 8, high - 1), (wide * 0.34, 10, high - 9)]))
     skulls(village, foot_ + h @ own.T, angle - np.pi / 2)
     # What has slid down lies before it, still nearly the same way.
@@ -260,8 +266,8 @@ class Stones(Heap):
         super().__init__()
         self.crack, self.dice, self.share, self.frame, self.cracked = [], np.random.default_rng(4300 + seed), share, np.eye(3), 0
 
-    def add(self, name, corners, faces, tone, grain=None):
-        super().add(name, corners, faces, tone, grain)
+    def add(self, name, corners, faces, tone, grain=None, own=None, long=None):
+        super().add(name, corners, faces, tone, grain, own, long)
         p = np.asarray(corners, float)
         p = (p[None] if p.ndim == 2 else p) @ self.frame
         out = np.zeros(p.shape, np.float32)
@@ -373,6 +379,11 @@ def masonry(stone, mortar, rng, a, b, high, top, skip=(), fine=False):
     middle = np.c_[(s0_ + s1_) / 2, np.zeros(n), (z0_ + z1_) / 2]
     half = np.c_[(s1_ - s0_) / 2, 35.5 + rng.uniform(-1.0, 1.4, n), (z1_ - z0_) / 2]
     each = turns(rng.normal(0, 0.006, n), rng.normal(0, 0.006, n), rng.normal(0, 0.006, n))
+    if LIGHT[0]:
+        # LIGHT: every stone a box of 12 triangles and the mortar behind it another; the joints between them stay real.
+        blocks(stone, "wall stone", rng, foot + middle @ turn.T, half, turn @ each, 1.0, 0.8, 1)
+        blocks(mortar, "core", rng, foot + np.c_[middle[:, 0], np.zeros(n), (z0 + z1) / 2] @ turn.T, np.c_[half[:, 0] + 1.5, np.full(n, 30.0), (z1 - z0) / 2 + 1.5], np.repeat(turn[None], n, 0), 0, 0, 1)
+        return
     hewn(stone, "wall stone", rng, foot + middle @ turn.T, half, turn @ each, 12 if fine else 6)
     # THE CORE: mortar in the depth of the wall, which one sees between the stones beside a door.
     core = np.c_[half[:, 0] - 2.4, np.full(n, 23.0), (z1 - z0) / 2]
