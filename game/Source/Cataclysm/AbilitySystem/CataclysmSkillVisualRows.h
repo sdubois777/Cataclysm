@@ -32,6 +32,8 @@ namespace CataclysmSkillVisualRows
 	TConstArrayView<FCataclysmSkillVisual> WarHeavy();
 	/** War's Greatsword. */
 	TConstArrayView<FCataclysmSkillVisual> WarGreatsword();
+	/** War's Spear. */
+	TConstArrayView<FCataclysmSkillVisual> WarSpear();
 	TConstArrayView<FCataclysmSkillVisual> WarClose();
 	/** War's Dagger and Whip. */
 	TConstArrayView<FCataclysmSkillVisual> WarCunning();

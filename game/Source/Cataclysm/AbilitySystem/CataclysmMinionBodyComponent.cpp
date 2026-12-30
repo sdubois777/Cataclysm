@@ -11,7 +11,9 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
+#include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -127,6 +129,10 @@ void UCataclysmMinionBodyComponent::Armed(const ACataclysmMinion& Minion, bool b
 		Shown->IsBack();
 	}
 	Shown->ShowTheChange();
+	if (bArmed)
+	{
+		FCataclysmWarSpearLooks::TrapIsArmed(Minion);
+	}
 }
 
 void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, const AActor* Target)
@@ -196,6 +202,31 @@ void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACata
 	Before.PlacedAt = Before.ShotIsBackAt = Before.StruckAt = FCataclysmBodyPose::Never;
 	const FTransform Lay = Before.PlaceOf(*Shown->Body, Ready, Shown->Now()) * Shown->Stand->GetComponentTransform();
 	Bolt.IsDrawnFrom(Lay.TransformPosition(Middle), OnItsLineWithinCm);
+}
+
+void UCataclysmMinionBodyComponent::BlowLanded(const ACataclysmMinion& Minion, AActor& Target)
+{
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	const AActor* const Player = Minion.Summoner.Get();
+	if (!Shown || !Shown->Body || !Shown->Body->bShowsItsHits || !Player)
+	{
+		return;
+	}
+	const FName SkillRow(Shown->Body->SkillRow);
+	const FName War(TEXT("War"));
+	const FVector From = Minion.GetActorLocation();
+	FCataclysmVisualPlace Place;
+	Place.At = Target.GetActorLocation();
+	Place.Toward = Place.At + FVector(Place.At.X - From.X, Place.At.Y - From.Y, 0.0).GetSafeNormal() * 100.0;
+	Place.Body = &Target;
+	Place.bFromADevice = true;
+	FCataclysmSkillVisuals::Play(Player, SkillRow, ECataclysmVisualMoment::Hit, War, Place);
+	if (UCataclysmSkillEffects::IsPinned(&Target) && !UCataclysmSkillEffects::IsDead(&Target))
+	{
+		const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+		FCataclysmSkillVisuals::BeginWound(*Player, Target, SkillRow, War, From, MakeArrayView(&Pin, 1), ECataclysmVisualMoment::Pinned,
+										   /*AtMostSeconds=*/0.0f, /*LaidSeconds=*/0.0f, /*bFromADevice=*/true);
+	}
 }
 
 void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy)
@@ -359,6 +390,11 @@ void UCataclysmMinionBodyComponent::Dress()
 			 && Pose.WentOffAt == FCataclysmBodyPose::Never)
 	{
 		Pose.PlacedAt = FMath::Max(Pose.PlacedAt, ComesAt);
+		if (const ACataclysmMinion* const Placed = Minion())
+		{
+			Pose.PlacedAt += Row->ComesWithinSeconds * OwnShare();
+			bWillBreakTheFloor = Row->BreaksTheFloorCm > 0.0f && !Placed->IsWorn();
+		}
 	}
 	bChanges = false;
 	Body = Row;
@@ -576,8 +612,29 @@ void UCataclysmMinionBodyComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 // Parts
 // ==========================================================================
 
+void UCataclysmMinionBodyComponent::BreakTheFloor()
+{
+	bWillBreakTheFloor = false;
+	const ACataclysmMinion* const Owner = Minion();
+	if (!Owner || !Stand)
+	{
+		return;
+	}
+	// AS HIGH OVER THE FLOOR as every effect of a skill begins, and turned another way for each, so that no two bursts are the same.
+	constexpr double OverTheFloorCm = 96.0;
+	FCataclysmVisualPlace Place;
+	Place.At = Stand->GetComponentLocation() + FVector(0.0, 0.0, OverTheFloorCm);
+	Place.Toward = Place.At + FRotator(0.0f, Pose.StandYaw + 360.0f * OwnShare(), 0.0f).Vector() * 100.0;
+	Place.RadiusCm = Body->BreaksTheFloorCm;
+	FCataclysmSkillVisuals::Play(Owner->Summoner.Get(), FName(Body->SkillRow), ECataclysmVisualMoment::Ground, FName(TEXT("War")), Place);
+}
+
 void UCataclysmMinionBodyComponent::ShowNow()
 {
+	if (bWillBreakTheFloor && Now() >= Pose.PlacedAt)
+	{
+		BreakTheFloor();
+	}
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
 	{
 		if (UStaticMeshComponent* const Part = Parts[Index])

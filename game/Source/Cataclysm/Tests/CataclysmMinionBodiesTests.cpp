@@ -1289,8 +1289,8 @@ bool FCataclysmBodiesComesWithTheBlow::RunTest(const FString&)
 	TestTrue(TEXT("CONTROL: placed while nobody swings it is there at once"), IsSeen(*ShownAtOnce));
 
 	Here.Player->PlayAttackAnimation();
-	const float Strikes = Here.Player->SecondsUntilTheSwingConnects();
-	if (!TestTrue(TEXT("set-up: the player swings"), Strikes > 0.12f))
+	const float BlowIn = Here.Player->SecondsUntilTheSwingConnects();
+	if (!TestTrue(TEXT("set-up: the player swings"), BlowIn > 0.12f))
 	{
 		return false;
 	}
@@ -1304,7 +1304,7 @@ bool FCataclysmBodiesComesWithTheBlow::RunTest(const FString&)
 	TestFalse(TEXT("**PLACED IN THE MOMENT THE SWING BEGINS IT IS NOT SEEN YET**"), IsSeen(*Shown));
 	TestFalse(TEXT("nor drawn"), Shown->GetParts()[0]->IsVisible());
 	TestTrue(TEXT("and it asks again each frame"), Shown->IsComponentTickEnabled());
-	Here.Run(Strikes - 0.05f + 0.02f);
+	Here.Run(BlowIn - 0.05f + 0.02f);
 	TestTrue(TEXT("**WITH THE BLOW IT IS**"), IsSeen(*Shown));
 	TestTrue(TEXT("and begins to unfold then"), Shown->PartPlaceNow(1).GetLocation().Z < 40.0);
 	Here.Run(0.5f);

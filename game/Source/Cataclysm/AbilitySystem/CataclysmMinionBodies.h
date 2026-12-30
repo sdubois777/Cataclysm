@@ -172,6 +172,19 @@ struct FCataclysmMinionBody
 	 */
 	bool bComesWithTheBlow = false;
 
+	/**
+	 * For such a one: how far round its foot the floor breaks open as it comes (`ECataclysmVisualMoment::Ground` of the skill that placed it). Nought
+	 * breaks nothing. And up to how much later than the blow it may come, each at a moment of its own, so that several do not rise as one.
+	 */
+	float BreaksTheFloorCm = 0.0f;
+	float ComesWithinSeconds = 0.0f;
+
+	/**
+	 * Each enemy its blows land on shows the `Hit` of the skill that placed it, and its `Pinned` for as long as it is pinned. FOR A MACHINE WHOSE BLOWS ARE
+	 * WHAT ITS SKILL DOES; a servant's are its own.
+	 */
+	bool bShowsItsHits = false;
+
 	const FCataclysmBodyPart* Head() const;
 };
 

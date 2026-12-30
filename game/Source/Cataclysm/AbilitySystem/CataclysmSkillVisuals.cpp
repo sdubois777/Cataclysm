@@ -383,7 +383,7 @@ TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 		TArray<FCataclysmSkillVisual> Joined;
 		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::Death(), CataclysmSkillVisualRows::Void(),
 															   CataclysmSkillVisualRows::War(), CataclysmSkillVisualRows::WarHeavy(),
-															   CataclysmSkillVisualRows::WarGreatsword(),
+															   CataclysmSkillVisualRows::WarGreatsword(), CataclysmSkillVisualRows::WarSpear(),
 															   CataclysmSkillVisualRows::WarClose(), CataclysmSkillVisualRows::WarCunning()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());

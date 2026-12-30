@@ -100,6 +100,8 @@ public:
 	 * without a glow, from where it lay; any other bolt is left as it is.
 	 */
 	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
+	/** A blow of its own has landed on `Target`, with all it lays (`FCataclysmMinionBody::bShowsItsHits`). */
+	static void BlowLanded(const ACataclysmMinion& Minion, AActor& Target);
 	/** A trap goes off, set off by `Enemy`, which may be null. */
 	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
 	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);
@@ -142,6 +144,8 @@ private:
 	static UCataclysmMinionBodyComponent* MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf);
 	/** How long until the movement this one's player began in this very moment strikes; nought when none did. */
 	static float SecondsUntilItsPlayerStrikes(const ACataclysmMinion& Minion);
+	/** The floor breaks round it, once, as it comes (`FCataclysmMinionBody::BreaksTheFloorCm`). */
+	void BreakTheFloor();
 	/** It strikes, goes off or ends before the movement that places it has struck: it is there from now on. */
 	void IsThereByNow();
 	/** Null for a body that is not a minion's. */
@@ -229,6 +233,7 @@ private:
 	double ClipStrikesAt = FCataclysmBodyPose::Never;
 	/** When the movement that placed it strikes. Read for a body that `bComesWithTheBlow`. */
 	double ComesAt = FCataclysmBodyPose::Never;
+	bool bWillBreakTheFloor = false;
 	double FlinchedAt = FCataclysmBodyPose::Never;
 
 	FTimerHandle AskAgain;

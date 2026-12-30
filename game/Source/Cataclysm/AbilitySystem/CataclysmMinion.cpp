@@ -3286,6 +3286,12 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		UCataclysmSkillEffects::ApplyPin(this, Target, PinSecondsItsBlowsLay);
 	}
 
+	// AND IT IS SEEN ON THE ONE STRUCK, for a machine whose skill shows that (Ballista, Iron Fortress). A picture only.
+	if (!Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+	{
+		UCataclysmMinionBodyComponent::BlowLanded(*this, *Target);
+	}
+
 	// AND THE DAMAGE OVER TIME IT WAS TAUGHT, on a blow that landed and on a target still alive. The Bolt Turret's Bleed,
 	// the Saboteur rework's slice (a), 2026-12-02. AS THE IMP'S BURN ABOVE, a judgement of that slice: the table's figure,
 	// not scaled by this minion (`bScalesWithInstigator` false), sized on a creature by the skill's level at the making,
