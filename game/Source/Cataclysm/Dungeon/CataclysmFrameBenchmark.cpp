@@ -178,7 +178,7 @@ bool CataclysmFrameBenchmark::IsBossKeyDown(ECataclysmAbilitySlot Slot, int32 Fr
 
 bool CataclysmFrameBenchmark::BossAbilityBegun(const FString& Line, FString& OutAbility)
 {
-	static const FString Began(TEXT(" (Boss) began "));
+	static const FString Began(TEXT("Boss) began "));
 	const int32 At = Line.Find(Began, ESearchCase::CaseSensitive);
 	if (At == INDEX_NONE || !Line.Contains(TEXT("ABILITY: "), ESearchCase::CaseSensitive))
 	{
@@ -192,6 +192,28 @@ bool CataclysmFrameBenchmark::BossAbilityBegun(const FString& Line, FString& Out
 	}
 	OutAbility = Line.Mid(From, To - From);
 	return true;
+}
+
+FString CataclysmFrameBenchmark::BossRoundWaitsFor(bool bFloorBuilt, bool bColosseum, bool bLivingBoss, bool bTheBossOfTheRoundBefore)
+{
+	if (!bFloorBuilt)
+	{
+		return TEXT("no floor is built");
+	}
+	if (!bColosseum)
+	{
+		return TEXT("the floor is not a colosseum");
+	}
+	if (!bLivingBoss)
+	{
+		return TEXT("no living boss stands on the colosseum");
+	}
+	return bTheBossOfTheRoundBefore ? TEXT("the only boss on the colosseum is the one of the round before") : TEXT("");
+}
+
+bool CataclysmFrameBenchmark::IsBossLostFromSight(float NotDrawnForSeconds, float WithinTheScreenForSeconds, bool bHidden)
+{
+	return !bHidden && NotDrawnForSeconds > BossLostSeconds && WithinTheScreenForSeconds > BossLostSeconds;
 }
 
 FString CataclysmFrameBenchmark::BossFightSummary(const FBossFightCount& Count)
@@ -869,6 +891,8 @@ namespace CataclysmFrameBenchmarkRun
 		double FoughtSince = 0.0;
 		TWeakObjectPtr<ACataclysmDungeonFloor> Arena;
 		TWeakObjectPtr<ACataclysmEnemyCharacter> Boss;
+		/** The one the round before fought, whom the next round must not take for its own. */
+		TWeakObjectPtr<ACataclysmEnemyCharacter> BossBefore;
 		FCataclysmColosseumShape Shape;
 		float ShareHeld = -1.0f;
 		int32 Leg = -1;
@@ -991,6 +1015,7 @@ namespace CataclysmFrameBenchmarkRun
 		}
 		Fight.Stage = EBossStage::WaitsForTheBoss;
 		Fight.WaitsSince = FPlatformTime::Seconds();
+		Fight.BossBefore = Fight.Boss;
 		Fight.Boss = nullptr;
 		return true;
 	}
@@ -1138,6 +1163,21 @@ namespace CataclysmFrameBenchmarkRun
 			UE_LOG(LogCataclysm, Log, TEXT("%s"), *Boss.BossBodyLine(TEXT("each second of the played fight")));
 		}
 
+		// AND THE RUN FAILS WHEN HE IS LOST: not drawn for over 2 s though he has stood within the screen as long. What
+		// was counted until then is said with it.
+		const ACataclysmEnemyCharacter::FBodySeen Seen = Boss.BodySeenNow();
+		if (IsBossLostFromSight(Seen.UnseenForSeconds, Seen.OnScreenForSeconds, Seen.bActorHidden || Seen.bMeshHidden))
+		{
+			Fight.Count.GameSeconds = static_cast<float>(Fight.Frame * SecondsPerFrame);
+			Fight.Count.RealSeconds = static_cast<float>(FPlatformTime::Seconds() - Fight.FoughtSince);
+			End(ExitSceneBroke,
+				FString::Printf(TEXT("THE BOSS WAS LOST FROM SIGHT %.1f s into round %d (%.1f s of the fight): not drawn for %.1f s though "
+									 "he has stood within the screen for %.1f s. %s | Until then: %s"),
+								RoundSeconds, Fight.Count.Rounds, Fight.Count.GameSeconds, Seen.UnseenForSeconds,
+								Seen.OnScreenForSeconds, *Boss.BossBodyLine(TEXT("lost from sight")), *BossFightSummary(Fight.Count)));
+			return false;
+		}
+
 		// THE WALK, by the movement keys: toward him, away, across the centre stone, round him; and to the stone's edge
 		// while he leaps there and is stone, where the camera has him.
 		const FVector At = Player.GetActorLocation();
@@ -1278,14 +1318,17 @@ namespace CataclysmFrameBenchmarkRun
 
 		if (Fight.Stage == EBossStage::WaitsForTheBoss)
 		{
-			// THE FLOOR MAY BE GONE FOR SOME FRAMES while the arena is built: that is waited for, not a failure.
-			ACataclysmEnemyCharacter* Boss =
-				bFloor && Mode->CurrentFloor->IsColosseum() && Mode->CurrentFloor != Fight.Arena.Get() ? BossOf(*Mode) : nullptr;
-			if (!Boss)
+			// THE FLOOR MAY BE GONE FOR SOME FRAMES while the arena is built: that is waited for, not a failure. THE ROUND IS
+			// KNOWN BY ITS BOSS AND NOT BY ITS FLOOR, which a practice fight begun again builds on again (`BossRoundWaitsFor`).
+			ACataclysmEnemyCharacter* const Boss = bFloor ? BossOf(*Mode) : nullptr;
+			const FString WaitsFor = BossRoundWaitsFor(bFloor, bFloor && Mode->CurrentFloor->IsColosseum(), Boss != nullptr,
+													   Boss && Boss == Fight.BossBefore.Get());
+			if (!WaitsFor.IsEmpty())
 			{
-				if (FPlatformTime::Seconds() - Fight.WaitsSince > MostSecondsToAFloor)
+				if (FPlatformTime::Seconds() - Fight.WaitsSince > BossRoundWaitSeconds)
 				{
-					End(ExitNoFloor, TEXT("the practice fight's colosseum with its boss did not appear"));
+					End(ExitNoFloor, FString::Printf(TEXT("round %d did not begin within %.0f s of real time: %s"),
+													 Fight.Count.Rounds + 1, BossRoundWaitSeconds, *WaitsFor));
 					return false;
 				}
 				return true;

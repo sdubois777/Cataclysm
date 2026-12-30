@@ -103,7 +103,9 @@ def test_the_words_the_scene_looks_for_in_the_log_are_the_words_the_game_writes(
     # A BOSS BEGINNING AN ABILITY.
     assert 'AbilityStartPrefix = TEXT("ABILITY: ")' in hit_log
     assert 'TEXT("%s%s began %s on %s, %s"), AbilityStartPrefix' in hit_log
-    assert 'TEXT(" (Boss) began ")' in source and 'TEXT("ABILITY: ")' in source and 'TEXT(" on ")' in source
+    # "(Boss) began" in a dungeon and "(Cataclysm Boss) began" in the practice fight the scene plays: the second run of
+    # 2026-12-30 counted none of his abilities, because only the first was looked for.
+    assert 'TEXT("Boss) began ")' in source and 'TEXT("ABILITY: ")' in source and 'TEXT(" on ")' in source
     # AND THE LINE THE BOSS WRITES EACH SECOND IS HIS OWN, whole.
     assert 'Boss.BossBodyLine(TEXT("each second of the played fight"))' in source
 
@@ -121,6 +123,44 @@ def test_it_ends_with_the_line_the_packaged_test_waits_for_and_takes_its_values_
     # THE LOG IS NOT READ ANY MORE WHEN THE GAME CLOSES, whichever way the run ends.
     end = source[source.index("\tvoid End(uint8 Code, const FString& Why)"):]
     assert "StopReadingTheLog();" in end[: end.index("RequestExitWithStatus")]
+
+
+def test_a_round_is_known_by_its_boss_and_the_wait_for_it_ends_after_half_a_minute() -> None:
+    """The second run of 2026-12-30 played one round and then stood idle for nine minutes: the next round was waited for
+    by another floor actor, and a practice fight begun again builds on the same one. A round is now known by a living boss
+    that is not the one of the round before, and the wait fails after 30 s of real time and says what is missing."""
+    header = read(BENCH_H)
+    source = read(BENCH_CPP)
+    assert number(header, "BossRoundWaitSeconds") == 30.0
+    assert "Fight.BossBefore = Fight.Boss;" in source, "the boss of the round before is not remembered"
+    waits = source[source.index("if (Fight.Stage == EBossStage::WaitsForTheBoss)"):]
+    waits = waits[: waits.index("Fight.Stage = EBossStage::Fights;")]
+    assert "Boss && Boss == Fight.BossBefore.Get()" in waits
+    assert "CurrentFloor != Fight.Arena" not in waits, "the round is known by its floor again, which is built on again"
+    assert "FPlatformTime::Seconds() - Fight.WaitsSince > BossRoundWaitSeconds" in waits
+    assert 'TEXT("round %d did not begin within %.0f s of real time: %s")' in waits
+    for missing in ("no floor is built", "the floor is not a colosseum", "no living boss stands on the colosseum",
+                    "the only boss on the colosseum is the one of the round before"):
+        assert f'TEXT("{missing}")' in source, f"the wait no longer says: {missing}"
+
+
+def test_the_run_fails_when_the_boss_is_not_drawn_for_two_seconds_though_he_stands_within_the_screen() -> None:
+    """What the owner saw: "he glitched out and went invisible". The scene now ends with a failure that says so."""
+    header = read(BENCH_H)
+    source = read(BENCH_CPP)
+    assert number(header, "BossLostSeconds") == 2.0
+    assert ("return !bHidden && NotDrawnForSeconds > BossLostSeconds && WithinTheScreenForSeconds > BossLostSeconds;"
+            in source)
+    assert "IsBossLostFromSight(Seen.UnseenForSeconds, Seen.OnScreenForSeconds, Seen.bActorHidden || Seen.bMeshHidden)" in source
+    lost = source[source.index("if (IsBossLostFromSight("):]
+    lost = lost[: lost.index("return false;")]
+    assert "End(ExitSceneBroke," in lost and "THE BOSS WAS LOST FROM SIGHT" in lost
+    assert "BossFightSummary(Fight.Count)" in lost, "what was counted until then is no longer said with the failure"
+    # AND THE LINE MEASURES THE DRAWN BODY: where the middle of his bones is, and for how long he has been within the screen.
+    enemy = read(ENEMY_CPP)
+    assert "their middle %.0f cm from where it was made" in enemy
+    assert "within the screen for %.1f s" in enemy
+    assert "BossBodyTargetNearCm" not in enemy, "not drawn is judged by the screen, not by a target within 12 m"
 
 
 def test_the_automation_tests_of_its_deciding_parts_are_there() -> None:

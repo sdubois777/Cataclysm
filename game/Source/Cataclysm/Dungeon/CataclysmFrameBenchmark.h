@@ -166,9 +166,26 @@ namespace CataclysmFrameBenchmark
 	 */
 	CATACLYSM_API bool IsBossKeyDown(ECataclysmAbilitySlot Slot, int32 Frame);
 
-	/** Whether `Line` of the log says a boss began an ability (`FCataclysmHitLog`'s "ABILITY: ... (Boss) began X on"),
-	 *  and which. */
+	/** Whether `Line` of the log says a boss began an ability (`FCataclysmHitLog`'s "ABILITY: ... (Boss) began X on",
+	 *  and "(Cataclysm Boss)" for a last boss, which the played fight of 2026-12-30 did not count), and which. */
 	CATACLYSM_API bool BossAbilityBegun(const FString& Line, FString& OutAbility);
+
+	/** A round that has not begun so long after the practice fight was asked for fails the run, in real seconds. */
+	constexpr float BossRoundWaitSeconds = 30.0f;
+
+	/**
+	 * What a round still waits for, in words for the failure, or nothing when it can begin. A NEW ROUND IS KNOWN BY ITS
+	 * BOSS, another one than the round before fought. Until the played fight of 2026-12-30 it was known by its floor,
+	 * and a practice fight begun again is built on the same floor: the second round never began and the game stood.
+	 */
+	CATACLYSM_API FString BossRoundWaitsFor(bool bFloorBuilt, bool bColosseum, bool bLivingBoss, bool bTheBossOfTheRoundBefore);
+
+	/** The boss not drawn for longer than this, though he has stood within the screen for as long, ends the run as a
+	 *  failure, in game seconds. */
+	constexpr float BossLostSeconds = 2.0f;
+
+	/** Whether that is so. A body hidden on purpose is not lost. */
+	CATACLYSM_API bool IsBossLostFromSight(float NotDrawnForSeconds, float WithinTheScreenForSeconds, bool bHidden);
 
 	/** Pictures are taken 15 a second: every fourth frame. */
 	constexpr int32 BossFramesPerPicture = 4;

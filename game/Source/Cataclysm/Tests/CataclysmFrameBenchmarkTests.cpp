@@ -246,11 +246,33 @@ bool FCataclysmFrameBenchmarkBossLastLine::RunTest(const FString& Parameters)
 			 BossAbilityBegun(TEXT("ABILITY: CataclysmWarlordCharacter_2146553130 (Boss) began Deflect on "
 								   "CataclysmPlayerCharacter_2146553902, at once"), Ability));
 	TestEqual(TEXT("with its name"), Ability, FString(TEXT("Deflect")));
+	TestTrue(TEXT("**a last boss too, whose line names it a Cataclysm Boss**"),
+			 BossAbilityBegun(TEXT("ABILITY: CataclysmWarlordCharacter_0 (Cataclysm Boss) began Make Way on "
+								   "CataclysmPlayerCharacter_0, landing in 0.60 s"), Ability));
+	TestEqual(TEXT("with its name"), Ability, FString(TEXT("Make Way")));
 	TestFalse(TEXT("**a creature below a boss is not counted**"),
 			  BossAbilityBegun(TEXT("ABILITY: CataclysmArcherCharacter_3 (Elite) began Volley on CataclysmPlayerCharacter_1, at once"), Ability));
 	TestFalse(TEXT("nor a blow on a boss"),
 			  BossAbilityBegun(TEXT("HIT OUT: Snatch on CataclysmWarlordCharacter_2146553130 (Boss): sent 1349, landed 1655"), Ability));
 	TestFalse(TEXT("nor a line cut off after the name"), BossAbilityBegun(TEXT("ABILITY: X (Boss) began Volley"), Ability));
+
+	// A ROUND IS KNOWN BY ITS BOSS. The played fight of 2026-12-30 stood for nine minutes after its first round: the
+	// practice fight begun again builds on the same floor, and the round waited for another one.
+	TestEqual(TEXT("**a living boss that is not the one before, on a built colosseum: the round begins**"),
+			  BossRoundWaitsFor(true, true, true, false), FString());
+	TestEqual(TEXT("**the boss of the round before is not the next round's**"), BossRoundWaitsFor(true, true, true, true),
+			  FString(TEXT("the only boss on the colosseum is the one of the round before")));
+	TestEqual(TEXT("no boss yet"), BossRoundWaitsFor(true, true, false, false), FString(TEXT("no living boss stands on the colosseum")));
+	TestEqual(TEXT("another floor"), BossRoundWaitsFor(true, false, true, false), FString(TEXT("the floor is not a colosseum")));
+	TestEqual(TEXT("no floor"), BossRoundWaitsFor(false, true, true, false), FString(TEXT("no floor is built")));
+	TestEqual(TEXT("**and that is waited for 30 s of real time, not 15 minutes**"), BossRoundWaitSeconds, 30.0f);
+
+	// AND THE RUN FAILS WHEN HE IS LOST FROM SIGHT.
+	TestTrue(TEXT("**not drawn for 2.5 s after 3 s within the screen: lost**"), IsBossLostFromSight(2.5f, 3.0f, false));
+	TestFalse(TEXT("**beyond the screen's edge he is not lost, however long he was not drawn**"), IsBossLostFromSight(40.0f, 0.0f, false));
+	TestFalse(TEXT("nor when he has just come into it"), IsBossLostFromSight(40.0f, 1.5f, false));
+	TestFalse(TEXT("nor hidden on purpose"), IsBossLostFromSight(2.5f, 3.0f, true));
+	TestFalse(TEXT("two seconds are not yet lost"), IsBossLostFromSight(BossLostSeconds, BossLostSeconds, false));
 
 	FBossFightCount Count;
 	Count.GameSeconds = 300.0f;

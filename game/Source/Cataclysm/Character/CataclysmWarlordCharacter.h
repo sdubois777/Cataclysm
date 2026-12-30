@@ -297,11 +297,37 @@ public:
 	 */
 	static constexpr int32 VolleyRays = 720;
 
-	/** How long the marked quarters show that the arrows have landed. A judgement of slice L2. */
-	static constexpr float VolleyLandedSeconds = 0.4f;
+	/** How long the edge of the marked quarters stays lit as the arrows land: 0.15 s, the coordinating session's figure
+	 *  of 2026-12-30. Until then the whole area was painted for 0.4 s (`ACataclysmTelegraphMarker::ShowItLanded`). */
+	static constexpr float VolleyLandedSeconds = 0.15f;
 
-	/** The colour they show it in, sRGB hex: a pale yellow, apart from the warning's red. A judgement of slice L2. */
+	/** The colour that edge is lit in, sRGB hex: a pale yellow, apart from the warning's red. A judgement of slice L2. */
 	static const TCHAR* VolleyLandedColourHex;
+
+	/**
+	 * WHAT ARROWS DO TO THE GROUND THEY LAND ON: stone chips thrown up and low dust, in places spread over the struck
+	 * area (`StruckPlaces`). War's own stones and dust, those of the Catapult Stone's pieces. The Volley, each Siege
+	 * Standard's salvo and Kingsfall's sand show it, which are the three that lit the whole area until 2026-12-30.
+	 * JUDGEMENTS, to be looked at in the film: a place every 30 degrees, at 45% and 80% of the way from the unmarked
+	 * middle to the wall; each 3.5 m wide with 12 chips, which lie 1.5 s.
+	 */
+	static const TCHAR* StruckGroundSkillRow;
+	static constexpr int32 StruckBearings = 12;
+	static constexpr float StruckNearShare = 0.45f;
+	static constexpr float StruckFarShare = 0.8f;
+	static constexpr float StruckChipsRadiusCm = 350.0f;
+	static constexpr int32 StruckChips = 12;
+	static constexpr float StruckChipsLieSeconds = 1.5f;
+
+	/**
+	 * Where the ground is thrown up for an area struck from `Centre`: on every one of `StruckBearings` bearings whose
+	 * ray reaches further than `InnerRadiusCm`, two places between that radius and the ray's end. The bearings stand half
+	 * a step off the paths' middle lines, where a quarter's rays are nought. `ReachByRayCm` as `ShowReach` takes it.
+	 */
+	static TArray<FVector> StruckPlaces(const FVector& Centre, const TArray<float>& ReachByRayCm, float InnerRadiusCm);
+
+	/** How many places the last blow threw the ground up in, whether or not anything could be drawn there. For tests. */
+	int32 LastStruckPlaces() const { return LastStruckPlaceCount; }
 
 	/** "Emote_Taunt_SwordPoint_T1 3.800, its first 3.0 s": he points his sword for the warning. */
 	static const TCHAR* VolleyClipName;
@@ -379,9 +405,47 @@ public:
 	/** "The circle marked for the last 1.7 s" of the stone. */
 	static constexpr float ReforgeCircleMarkedSeconds = 1.7f;
 
-	/** His leap's clip and his stone's ("Ability_Ultimate 4.367", played once and its last pose held). */
+	/** His leap's clip and his stone's ("Ability_Ultimate 4.367", of which two parts are played: see below). */
 	static const TCHAR* LeapClipName;
 	static const TCHAR* StoneClipName;
+
+	/**
+	 * WHICH PARTS OF THE STONE'S CLIP ARE PLAYED, AND WHY ITS MIDDLE IS CUT OUT. `Ability_Ultimate` is Greystone's leap
+	 * into the sky and his landing. Measured on 2026-12-30 (`tools/measure_clip_body.py`): its root bone stands until
+	 * 1.53 s, is 39.4 m up at 1.60 s, which at the Warlord's size is 98 m, and is on the ground again from 3.35 s.
+	 * Played whole, as it was until then, his body left the screen 1.5 s into every stone; the engine then stopped
+	 * bringing his bones up to date and he was never drawn again. The owner, 2026-12-27: "he glitched out and went
+	 * invisible".
+	 *
+	 * SO: he sinks into the crouch as the clip begins; from `StoneClipHoldAtSeconds` that pose is HELD (the clip does not
+	 * move between 1.02 and 1.53 s); and for the stone's last `StoneRiseSeconds` the clip's last second plays, in
+	 * which he rises from the crouch he landed in, blended in over `StoneRiseBlendSeconds`. NOTHING BETWEEN IS EVER
+	 * PLAYED. The coordinating session's ruling of 2026-12-30; the design says stone for 4.4 s, and he is seen for all
+	 * of it. A stone longer or shorter than 4.4 s holds the pose longer or shorter. THE LAST SECOND and not the "about
+	 * 1.07 s" of that ruling: at 3.275 s his root is still 138 cm up, which is 3.4 m at his size, and it is on the
+	 * ground in the next measurement, at 3.348 s. The last second begins at 3.367 s.
+	 */
+	static constexpr float StoneClipHoldAtSeconds = 1.3f;
+	static constexpr float StoneRiseSeconds = 1.0f;
+	static constexpr float StoneRiseBlendSeconds = 0.2f;
+
+	/** Where in a stone's clip so long its last part begins. */
+	static float StoneClipRisesFromSeconds(float ClipSeconds) { return FMath::Max(0.0f, ClipSeconds - StoneRiseSeconds); }
+
+	/** Whether the stone's pose is held now, and whether he is rising out of it. For tests. */
+	bool IsStoneHeld() const { return bStoneHeld; }
+	bool IsRisingFromTheStone() const { return bStoneRises; }
+
+	/**
+	 * THE STONE CRACKS AND FALLS OFF HIM: chips thrown out from his feet and low dust, as he begins to rise and again as
+	 * he breaks out. The same stones and dust as `StruckGroundSkillRow`. Judgements: 4.5 m wide, 24 chips, lying 2 s.
+	 */
+	static constexpr float StoneChipsRadiusCm = 450.0f;
+	static constexpr int32 StoneChips = 24;
+	static constexpr float StoneChipsLieSeconds = 2.0f;
+
+	/** How often the stone has fallen off him. For tests. */
+	int32 TimesStoneFellOff() const { return StoneFellOffCount; }
 
 	/** The two clips as loaded, or null without the pack. For tests. */
 	class UAnimSequence* LeapClip() const { return LeapAnimation; }
@@ -802,6 +866,12 @@ private:
 	/** His body and helm in grey, or their own materials again. */
 	void WearTheStone(bool bStoneNow);
 
+	/** Chips of the stone thrown out from his feet, and dust. */
+	void ShedStone();
+
+	/** The ground thrown up over an area struck from `Centre` (`StruckPlaces`). */
+	void ThrowUpTheStruckGround(const FVector& Centre, const TArray<float>& ReachByRayCm, float InnerRadiusCm);
+
 	/** Plants this Reforged's standards round `ReforgeAt`, away from the player's quarter. */
 	void PlantTheStandards();
 
@@ -960,6 +1030,10 @@ private:
 	int32 ReforgesBegun = 0;
 	bool bLeaping = false;
 	bool bStone = false;
+	bool bStoneHeld = false;
+	bool bStoneRises = false;
+	int32 StoneFellOffCount = 0;
+	int32 LastStruckPlaceCount = 0;
 	float LeapBeganAt = 0.0f;
 	float StoneBeganAt = 0.0f;
 	FVector LeapFrom = FVector::ZeroVector;

@@ -2868,8 +2868,15 @@ public:
 		/** How large its bones are drawn against the pose it was made in, in percent: the middle one of them all, so a
 		 *  weapon or a finger scaled away by a clip does not count and a body scaled at its root does. */
 		float SizePercent = 100.0f;
+		/** How far the middle of its bones, as they are drawn, lies from the middle of the pose the body was made in, in cm
+		 *  of the world. THE COMPONENT CAN REST ON THE CAPSULE WHILE A CLIP HAS THE BONES ELSEWHERE: Greystone's
+		 *  `Ability_Ultimate` lifts the root bone 39 m, which at the Warlord's size is 98 m, and `AstrayCm` read 0. */
+		float BonesAwayCm = 0.0f;
 		/** Seconds since the body was last drawn on the screen. */
 		float UnseenForSeconds = 0.0f;
+		/** For how many seconds its capsule's middle has stood within the first player's screen without a break; nought
+		 *  when it does not, or with no player's view. */
+		float OnScreenForSeconds = 0.0f;
 		/** How far its target stands, in cm; below nought with none. */
 		float TargetCm = -1.0f;
 	};
@@ -2885,6 +2892,7 @@ public:
 	static constexpr uint32 BodyTurned = 128;
 	static constexpr uint32 BodyWrongSize = 256;
 	static constexpr uint32 BodyNotDrawn = 512;
+	static constexpr uint32 BodyBonesAway = 1024;
 
 	/** The measurement, now. */
 	FBodySeen BodySeenNow() const;
@@ -2903,12 +2911,27 @@ public:
 	/**
 	 * How large a body's bones are drawn against the pose it was made in, in percent: the middle one of all of them.
 	 * `Drawn` are the bones in the body's space as they are drawn now, `MadeIn` each bone against its parent as the body
-	 * was made, `Parents` each one's parent or -1. A clip that holds scale tracks (Greystone's `Ability_Ultimate`, which
-	 * the Warlord plays as stone, does) can draw a body small, large or not at all while the component's own scale stays
-	 * 1 and nothing is hidden. 100 for a body without bones, or whose three lists differ in length.
+	 * was made, `Parents` each one's parent or -1. A clip that holds scale tracks can draw a body small, large or not at
+	 * all while the component's own scale stays 1 and nothing is hidden. (Greystone's `Ability_Ultimate`, which the
+	 * Warlord plays as stone, was thought to on 2026-12-30 and does not: measured, no bone of it changes its size. It
+	 * lifts its root 39 m, which `BonesMiddleAwayCm` sees.) 100 for a body without bones, or whose three lists differ in
+	 * length.
 	 */
 	static float BonesSizePercent(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
 								  TConstArrayView<int32> Parents);
+
+	/**
+	 * How far the middle of a body's bones lies from the middle of the pose it was made in, in cm of the body's own
+	 * space, before its scale. The same three lists as `BonesSizePercent`. THE MIDDLE OF ALL OF THEM, so no bone's name
+	 * is needed and one arm or a weapon swung wide hardly moves it, while a root or a pelvis moved away moves it
+	 * whole. 0 for a body without bones, or whose three lists differ in length. A clip is read with it as well
+	 * (`Cataclysm.ClipBody.`), so a drawn body and a clip are held to one measure.
+	 */
+	static float BonesMiddleAwayCm(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
+								   TConstArrayView<int32> Parents);
+
+	/** Whether its capsule's middle lies within the first player's screen now. False with no player's view. */
+	bool IsWithinThePlayersScreen() const;
 
 	/**
 	 * One line with the whole measurement and what is wrong with it. Written with each health line, and at once
@@ -2948,10 +2971,16 @@ public:
 	/** A mesh scaled under this is not seen. A judgement. */
 	static constexpr float BossBodySmallestScale = 0.05f;
 
-	/** Not drawn on the screen for this long, with its target no further than `BossBodyTargetNearCm`, is unseen: one
-	 *  second, and 12 m, which the camera shows round the player. Judgements. */
+	/** The middle of its drawn bones further than this from where the body was made with it is out of place: 2 m for a
+	 *  body of scale 1, and as many times more as a larger one is scaled (the Warlord's 2.49 makes it 4.98 m). The
+	 *  furthest any played part of a Greystone clip measured on 2026-12-30 has it is 62 cm, as he lands. A judgement. */
+	static constexpr float BossBodyBonesAwayCm = 200.0f;
+
+	/** Not drawn for this long, though its capsule's middle has stood within the player's screen for as long, is
+	 *  unseen: one second, after which the engine stops bringing a body's bones up to date. UNTIL THE PLAYED FIGHT OF
+	 *  2026-12-30 "WITHIN THE SCREEN" WAS GUESSED from a target within 12 m, and five of that fight's first six lines
+	 *  named a boss that stood beyond the screen's edge. */
 	static constexpr float BossBodyUnseenSeconds = 1.0f;
-	static constexpr float BossBodyTargetNearCm = 1200.0f;
 
 	/**
 	 * One frame of its fight, `bInCombat` being whether its brain has a target. The first such frame sets
@@ -2991,6 +3020,10 @@ public:
 	/** The second in which such lines are counted, and how many it has had. */
 	float BodyLinesCountedFromSeconds = -1.0f;
 	int32 BodyLinesCounted = 0;
+
+	/** Since when its capsule's middle has stood within the player's screen, in world seconds; below nought while it
+	 *  does not. Kept each frame of a boss's fight (`NoteCombatFrame`). */
+	float OnScreenSinceSeconds = -1.0f;
 
 	/** When the Relentless line's window began, in world seconds; below nought before its first health line. */
 	float RegenerationWindowBeganAtSeconds = -1.0f;

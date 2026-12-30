@@ -570,24 +570,73 @@ bool FCataclysmBossBodyFaultsAreNamed::RunTest(const FString&)
 			  10.0f, 0.01f);
 	TestEqual(TEXT("a body without bones is 100 %"), FBoss::BonesSizePercent(TConstArrayView<FTransform>(), TConstArrayView<FTransform>(), TConstArrayView<int32>()), 100.0f);
 
+	// THE MIDDLE OF ITS BONES AGAINST WHERE THE BODY WAS MADE WITH IT: the same five, the pelvis 100 cm up, the spine 30
+	// over it, the head and the weapon 40 over that. A CLIP THAT LIFTS THE ROOT lifts every bone and leaves the
+	// component on its capsule, which is how War's last boss was lost (Greystone's `Ability_Ultimate`, 39 m).
+	TArray<FTransform> MadeAt;
+	MadeAt.Init(FTransform::Identity, 5);
+	MadeAt[1].SetLocation(FVector(0.0, 0.0, 100.0));
+	MadeAt[2].SetLocation(FVector(0.0, 0.0, 30.0));
+	MadeAt[3].SetLocation(FVector(0.0, 0.0, 40.0));
+	MadeAt[4].SetLocation(FVector(40.0, 0.0, 0.0));
+	TArray<FTransform> DrawnAt;
+	DrawnAt.Init(FTransform::Identity, 5);
+	DrawnAt[1].SetLocation(FVector(0.0, 0.0, 100.0));
+	DrawnAt[2].SetLocation(FVector(0.0, 0.0, 130.0));
+	DrawnAt[3].SetLocation(FVector(0.0, 0.0, 170.0));
+	DrawnAt[4].SetLocation(FVector(40.0, 0.0, 130.0));
+	TestEqual(TEXT("**drawn as it was made, the middle of its bones is where it was made**"),
+			  FBoss::BonesMiddleAwayCm(DrawnAt, MadeAt, Parents), 0.0f, 0.01f);
+	DrawnAt[4].SetLocation(FVector(40.0, 300.0, 130.0));
+	TestEqual(TEXT("**a weapon swung 3 m wide moves the middle of five bones 60 cm**"),
+			  FBoss::BonesMiddleAwayCm(DrawnAt, MadeAt, Parents), 60.0f, 0.01f);
+	DrawnAt[4].SetLocation(FVector(40.0, 0.0, 130.0));
+	for (FTransform& Bone : DrawnAt)
+	{
+		Bone.AddToTranslation(FVector(0.0, 0.0, 3944.0));
+	}
+	TestEqual(TEXT("**a root a clip lifts 39.44 m takes the middle with it, whole**"),
+			  FBoss::BonesMiddleAwayCm(DrawnAt, MadeAt, Parents), 3944.0f, 0.01f);
+	TestEqual(TEXT("a body without bones is 0 cm away"),
+			  FBoss::BonesMiddleAwayCm(TConstArrayView<FTransform>(), TConstArrayView<FTransform>(), TConstArrayView<int32>()), 0.0f);
+	FSeen Lifted;
+	Lifted.BonesAwayCm = 9820.0f;
+	Lifted.SmallestScale = 2.49f;
+	TestTrue(TEXT("**bones a clip has taken away are named, with how far in the world**"),
+			 FBoss::WhatIsWrongWith(Lifted).Contains(TEXT("the middle of its drawn bones is 9820 cm from where its body was made with it")));
+	TestTrue(TEXT("**that kind alone**"), FBoss::KindsWrongWith(Lifted) == FBoss::BodyBonesAway);
+	Lifted.BonesAwayCm = 2.49f * FBoss::BossBodyBonesAwayCm;
+	TestTrue(TEXT("2 m times its scale is not yet away: a body 2.49 times as large reaches 2.49 times as far"),
+			 FBoss::WhatIsWrongWith(Lifted).IsEmpty());
+	Lifted.SmallestScale = 0.5f;
+	Lifted.BonesAwayCm = FBoss::BossBodyBonesAwayCm;
+	TestTrue(TEXT("and for a body scaled under 1 it stays 2 m"), FBoss::WhatIsWrongWith(Lifted).IsEmpty());
+	Lifted.BonesAwayCm = FBoss::BossBodyBonesAwayCm + 1.0f;
+	TestTrue(TEXT("**over which it is away**"), FBoss::KindsWrongWith(Lifted) == FBoss::BodyBonesAway);
+
 	FSeen Slides;
 	Slides.SlidCm = 300.0f;
 	TestTrue(TEXT("**a slide alone is not wrong: it is meant**"), FBoss::WhatIsWrongWith(Slides).IsEmpty());
 
+	// NOT DRAWN IS WRONG ONLY FOR ONE THAT HAS STOOD WITHIN THE SCREEN AS LONG. Until the played fight of 2026-12-30 a
+	// target within 12 m stood in for that, and a boss beyond the screen's edge with its target 9 m away was named.
 	FSeen Unseen;
 	Unseen.UnseenForSeconds = 2.5f;
-	TestTrue(TEXT("unseen with no target is not wrong"), FBoss::WhatIsWrongWith(Unseen).IsEmpty());
-	Unseen.TargetCm = 3000.0f;
-	TestTrue(TEXT("unseen with its target 30 m away is not wrong: it is off the screen"), FBoss::WhatIsWrongWith(Unseen).IsEmpty());
 	Unseen.TargetCm = 600.0f;
-	TestTrue(TEXT("**not drawn for 2.5 s with its target 6 m away is named**"),
-			 FBoss::WhatIsWrongWith(Unseen).Contains(TEXT("it was not drawn on the screen for 2.5 s though its target stands 600 cm away")));
+	TestTrue(TEXT("**not drawn beyond the screen's edge is not wrong, however near its target stands**"),
+			 FBoss::WhatIsWrongWith(Unseen).IsEmpty());
+	Unseen.OnScreenForSeconds = 0.4f;
+	TestTrue(TEXT("**nor one that has just walked into the screen: it was not drawn out there**"),
+			 FBoss::WhatIsWrongWith(Unseen).IsEmpty());
+	Unseen.OnScreenForSeconds = 2.0f;
+	TestTrue(TEXT("**not drawn for 2.5 s after 2 s within the screen is named**"),
+			 FBoss::WhatIsWrongWith(Unseen).Contains(TEXT("it was not drawn for 2.5 s though it has stood within the screen for 2.0 s")));
 	// THE KINDS ARE WHAT A LINE IS WRITTEN FOR, and they do not change while the numbers run.
 	const uint32 At2Point5 = FBoss::KindsWrongWith(Unseen);
 	const FString WordsAt2Point5 = FBoss::WhatIsWrongWith(Unseen);
 	Unseen.UnseenForSeconds = 7.5f;
-	Unseen.TargetCm = 640.0f;
-	TestTrue(TEXT("**five seconds and 40 cm later the same kind is wrong**"), FBoss::KindsWrongWith(Unseen) == At2Point5);
+	Unseen.OnScreenForSeconds = 7.0f;
+	TestTrue(TEXT("**five seconds later the same kind is wrong**"), FBoss::KindsWrongWith(Unseen) == At2Point5);
 	TestTrue(TEXT("**which is this one alone**"), At2Point5 == FBoss::BodyNotDrawn);
 	TestNotEqual(TEXT("CONTROL: though the words differ, which were compared until 2026-12-30"), FBoss::WhatIsWrongWith(Unseen),
 				 WordsAt2Point5);
@@ -599,7 +648,6 @@ bool FCataclysmBossBodyFaultsAreNamed::RunTest(const FString&)
 	Unseen.bMeshHidden = true;
 	TestTrue(TEXT("**and so is a hidden mesh**"), FBoss::KindsWrongWith(Unseen) == FBoss::BodyMeshHidden);
 	Unseen.bMeshHidden = false;
-	Unseen.TargetCm = 600.0f;
 	Unseen.UnseenForSeconds = FBoss::BossBodyUnseenSeconds;
 	TestTrue(TEXT("one second is not yet unseen"), FBoss::WhatIsWrongWith(Unseen).IsEmpty());
 
@@ -636,6 +684,19 @@ bool FCataclysmBossSaysAtOnceWhenItsBodyIsOutOfPlace::RunTest(const FString&)
 	{
 		return false;
 	}
+
+	// A BOSS'S BONES ARE BROUGHT UP TO DATE WHETHER IT IS DRAWN OR NOT, so no clip that takes them out of sight can keep
+	// them there (War's last boss, 2026-12-27 and 2026-12-30). One below the boss rungs keeps the engine's way.
+	TestTrue(TEXT("**a boss's bones are brought up to date in every frame, drawn or not**"),
+			 Boss->GetMesh()->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones);
+	TestTrue(TEXT("CONTROL: one below the boss rungs only while it was drawn within the last second"),
+			 Herald->GetMesh()->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPose);
+	Herald->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+	TestTrue(TEXT("**made a boss, it does as a boss**"),
+			 Herald->GetMesh()->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones);
+	Herald->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep - 1);
+	TestTrue(TEXT("**and below the boss rungs again, as before**"),
+			 Herald->GetMesh()->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPose);
 
 	FHealthLineCapture Capture(TEXT("BOSS BODY"));
 	const auto Last = [&Capture]() { return Capture.Read().IsEmpty() ? FString() : Capture.Read().Last(); };
@@ -727,6 +788,8 @@ bool FCataclysmBossSaysAtOnceWhenItsBodyIsOutOfPlace::RunTest(const FString&)
 			 Capture.Read().Num() == 11 && Last().Contains(TEXT("BOSS BODY (every 5 s in combat)")));
 	TestTrue(TEXT("**which carries the turn and the size of its bones**"),
 			 Last().Contains(TEXT("turned 0 degrees from it")) && Last().Contains(TEXT("bones at 100 % of their size")));
+	TestTrue(TEXT("**where the middle of its bones is, and for how long it has stood within the screen**"),
+			 Last().Contains(TEXT("their middle 0 cm from where it was made")) && Last().Contains(TEXT("within the screen for 0.0 s")));
 
 	// HOWEVER FAST WHAT IS WRONG CHANGES, NO MORE THAN TEN LINES IN A SECOND: a mesh hidden and shown 30 times in one.
 	for (int32 Frame = 0; Frame < 30; ++Frame)
