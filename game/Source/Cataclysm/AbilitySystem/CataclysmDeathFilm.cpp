@@ -509,9 +509,12 @@ namespace CataclysmDeathFilm
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{11.0f, ESlot::BasicAttack}, FAct{11.5f, ESlot::BasicAttack}, FAct{12.0f, ESlot::BasicAttack},
 				FAct{12.6f, ESlot::None, FAt(4000.0, 0.0), 0.8f}},
 			   TEXT("Positive_When_Grim_Reach_ends_your_grip_slides_back_for"));
-		To.Add(TEXT("worn_cleaves_a_line"), 4.4f, FAt(0.0, -700.0), FAt(0.0, 100.0),
+		// THE WHOLE 17 METERS ARE SEEN: the camera stands as far away as the wheel allows, and looks at the middle of the line.
+		FTake& Line = To.Add(TEXT("worn_cleaves_a_line"), 4.4f, FAt(0.0, -700.0), FAt(0.0, 100.0),
 			   {FStand{FAt(-60.0, -300.0), -90.0f}, Dark(40.0, 200.0, -90.0f), FStand{FAt(-20.0, 600.0), -90.0f}}, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 200.0)}},
 			   TEXT("Positive_Your_Reaping_Arc_also_cleaves_a_line_17_meters_s"));
+		Line.CameraCm = 1200.0f;
+		Line.CameraBeside = FAt(0.0, 650.0);
 		To.Add(TEXT("worn_full_circle"), 5.0f, FAt(0.0, -700.0), FAt(0.0, 100.0),
 			   {FStand{FAt(0.0, 420.0), -90.0f}, Dark(430.0, 60.0, 180.0f), FStand{FAt(-420.0, 160.0), 0.0f}, Dark(-120.0, -400.0, 90.0f)},
 			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 100.0)}, FAct{1.1f, ESlot::Heavy, FAt(0.0, 300.0)}}, TEXT("Positive_Your_Reaping_Arc_sweeps_a_full_circle_when_you_u"));

@@ -116,6 +116,9 @@ namespace CataclysmSkillFilm
 		bool bStartsEmpty = false;
 		/** A husk of the user's stands here as it begins, for a skill that a servant deals. */
 		TOptional<FVector2D> HuskAt;
+		/** How far away the camera stands, up to what the wheel allows, and how far beside the player it looks; nought is the game's own. For a line longer than the picture. */
+		float CameraCm = 0.0f;
+		FVector2D CameraBeside = FVector2D::ZeroVector;
 		/** Which way the player faces as it begins. */
 		float StartsYaw = 90.0f;
 	};

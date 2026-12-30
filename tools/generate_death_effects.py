@@ -448,6 +448,13 @@ SYSTEMS = {
                     "speed": f"{OUT} * -85.0", "follows": True, "along": True, "size": THICK, "colour": f"{ICE} * 0.6 + 0.25", "alpha": "sin({age} * 3.14159)",
                     "grow": "1.0 - 0.6 * {age}"},
     },
+    # SOUL LANCE'S BREATH: the same strands, but NOTHING STANDS ROUND THE USER as they arrive (the coordinating session, 2026-12-30). They go into the chest, and a little of them thins out
+    # along the shoulders.
+    "NS_Death_Breath_Goes_In": BREATHES | {
+        "Shoulders": {"material": BREATH, "burst": 4, "after": 0.46, "life": (0.22, 0.34), "wide": (22, 34), "tall": (16, 26), "at": "float3(384.0, (rand(2.0) - 1.0) * 6.0, 6.0)",
+                      "speed": "float3(45.0, (rand(2.0) - 1.0) * 70.0, 14.0)", "drag": 2.0, "follows": True, "size": THICK, "tilt": 40, "colour": f"{ICE} * 0.35 + 0.15",
+                      "alpha": "0.5 * (1.0 - {age})", "grow": "1.0 - 0.5 * {age}"},
+    },
     "NS_Death_Earth": {
         "Crumbs": {"material": "MI_FX_Chunk", "burst": 46, "life": (0.4, 0.75), "wide": (7, 17), "tall": (8, 21),
                    "at": f"{OUT} * rand(34.0) + " + effects.on_the_floor("6.0"),
@@ -1021,11 +1028,19 @@ SYSTEMS |= {
     },
     # A BLACK IRON BOLT flies along X, 100 cm to each side: a short pale tail and a thread of dust. THE BOLT IS A SIGN.
     "NS_Death_Bolt_Tail": {
-        "Tail": {"material": EDGE, "rate": 60, "life": (0.09, 0.13), "wide": (11, 16), "tall": (165, 185), "at": "float3(-84.0 - rand(10.0), 0.0, 0.0)", "speed": "float3(-90.0, 0.0, 0.0)", "follows": True,
-                 "along": True, "size": THICK, "colour": f"{COLD} * 1.6", "alpha": "1.0 - {age}", "grow": "1.0 - 0.5 * {age}"},
-        # THREE BOLTS LONG, 180 cm, however fast it flies.
-        "Dust": {"material": DUSTY, "rate": 240, "life": (0.07, 0.11), "wide": (10, 16), "tall": (44, 70), "at": f"float3(-24.0 - rand(156.0), 0.0, 0.0) + {OUT} * rand(4.0)", "speed": "float3(-60.0, 0.0, 0.0)",
-                 "follows": True, "along": True, "size": THICK, "colour": TRAIL, "alpha": "0.9 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+        # SHORT: as long as the bolt, 60 cm, and it begins at the bolt's own end.
+        "Tail": {"material": EDGE, "rate": 60, "life": (0.09, 0.13), "wide": (10, 14), "tall": (62, 70), "at": "float3(-52.0 - rand(5.0), 0.0, 0.0)", "speed": "float3(-60.0, 0.0, 0.0)", "follows": True,
+                 "along": True, "size": THICK, "colour": f"{COLD} * 0.62", "alpha": "0.9 * (1.0 - {age})", "grow": "1.0 - 0.4 * {age}"},
+        "Dust": {"material": DUSTY, "rate": 150, "life": (0.07, 0.11), "wide": (9, 14), "tall": (24, 36), "at": f"float3(-30.0 - rand(44.0), 0.0, 0.0) + {OUT} * rand(4.0)", "speed": "float3(-60.0, 0.0, 0.0)",
+                 "follows": True, "along": True, "size": THICK, "colour": TRAIL, "alpha": "0.8 * (1.0 - {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    },
+    # WHERE THE CROSSBOW'S BASIC BOLT STRIKES a body 180 cm high: a pinch of grave dust knocked out of it, light enough to be seen from the game's camera, that falls to the floor.
+    "NS_Death_Bolt_Strikes": {
+        "Dust": dust(13, (0.55, 0.95), (30, 56), f"{OUT} * 14.0 + float3(-26.0, 0.0, 26.0)", f"{OUT} * 48.0 + float3(-60.0, 0.0, 30.0)", "0.8 * (1.0 - {age} * {age})", drag=1.4, falls=-230)
+                | {"colour": TRAIL, "behind": False},
+        "Grains": {"material": DROP, "burst": 18, "life": (0.45, 0.75), "wide": (4, 8), "tall": (5, 10), "at": f"{OUT} * 12.0 + float3(-24.0, 0.0, 18.0 + rand(24.0))",
+                   "speed": f"{OUT} * (40.0 + rand(80.0)) + float3(-50.0, 0.0, 30.0 + rand(60.0))", "falls": -760, "tilt": 180, "colour": TRAIL,
+                   "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
     },
     # A LONG PALE LINE THROUGH EVERY BODY, 600 cm along X: a bolt that stops at none of them.
     "NS_Death_Bolt_Line": {

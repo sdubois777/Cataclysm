@@ -30,6 +30,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	using FScene = FCataclysmDeathScene;
 
 	constexpr const TCHAR* DeathBoltTail = TEXT("/Game/Effects/Systems/Skills/NS_Death_Bolt_Tail.NS_Death_Bolt_Tail");
+	constexpr const TCHAR* DeathBoltStrikes = TEXT("/Game/Effects/Systems/Skills/NS_Death_Bolt_Strikes.NS_Death_Bolt_Strikes");
 	constexpr const TCHAR* DeathBoltLine = TEXT("/Game/Effects/Systems/Skills/NS_Death_Bolt_Line.NS_Death_Bolt_Line");
 	constexpr const TCHAR* DeathCandleGoes = TEXT("/Game/Effects/Systems/Skills/NS_Death_Candle_Goes.NS_Death_Candle_Goes");
 	constexpr const TCHAR* DeathNailed = TEXT("/Game/Effects/Systems/Skills/NS_Death_Nailed.NS_Death_Nailed");
@@ -374,7 +375,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 	constexpr FCataclysmSkillVisual Effects[] = {
 		// NOT BY THE SHOT'S OWN RADIUS: 40 cm made the tail less than half as long as it is meant.
 		{TEXT("Death_Crossbow_Basic"), EMoment::Flight, DeathBoltTail, ESize::Body, BodyCm, 12},
-		{TEXT("Death_Crossbow_Basic"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
+		{TEXT("Death_Crossbow_Basic"), EMoment::Hit, DeathBoltStrikes, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Carrion Crows.
 		{TEXT("Death_Crossbow_Support"), CrowStrikes, DeathFeathers, ESize::Body, BodyCm, 8},
