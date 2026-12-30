@@ -164,9 +164,11 @@ def test_the_tier_one_boss_beater_wins_the_first_floor_of_every_tier_two_opening
     """MEASURED 2026-12-20 at 11.7 times tier 2's damage, with the owner's character: 90 floors, 2 lost, the lowest
     health on a won floor a median 76.7% of the pool. The owner's rule of 2026-12-19 is "not wrecked every dungeon", and
     the coordinating session ruled that 2 of 90 meets it. At most 2, and a median of at least 70%. Until 2026-12-20, with
-    the fit's gate character at tier 2's earlier figures: none lost, a median of 82%."""
+    the fit's gate character at tier 2's earlier figures: none lost, a median of 82%. SINCE 2026-12-30 THEY ARE 83
+    FLOORS, none lost and a median of 95.3%: every Surge brings a Quest dungeon now, so fewer Rifts stand among the first five
+    clears of a campaign and other dungeons do; the median had already risen with Pyroclasm on 2026-12-22 (the control below)."""
     model, opening, tables = first_floors
-    assert len(opening) == 90, f"{len(opening)} opening dungeons on seeds 0 and 1, not the 90 measured"
+    assert len(opening) == 83, f"{len(opening)} opening dungeons on seeds 0 and 1, not the 83 measured"
     walked = [_first_floor(clear, model, tables, None) for clear in opening]
     lost = sum(1 for won, _ in walked if not won)
     median_lowest = statistics.median(low for won, low in walked if won)

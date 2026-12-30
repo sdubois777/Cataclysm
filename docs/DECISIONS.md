@@ -227,6 +227,9 @@ everything under one flat colour.
 
 **Whose decision.** The words above are the owner's. Every number is the working session's judgement: eight skeletons because the owner kills about sixty
 enemies a minute, so a section is eight seconds' work. How both look was judged in drawings outside the engine and has still to be seen in the game.
+
+---
+
 ## 2026-12-30 — Every Surge brings a Quest dungeon that still counts
 
 **The project owner, 2026-12-27, verbatim:** "Instead of making a guaranteed quest dungeon every 30 days, make it so at least one comes with every surge."
@@ -257,6 +260,9 @@ run again.
 **What a Siege leaves, measured again** over 10,000 campaigns (seeds 0 to 9999, 773,697 dungeons), on the tests' two Cataclysms, Demonic and Death.
 Against a median walk of 6 / 9 / 4 days to an Outpost, a Bulwark and a Sanctuary, the slack is nineteen, thirty and fifty-one days. The Bulwark's walk was
 15: almost half of its dungeons are now Rifts of four days. 47,689 Sieges reached the map, about 4.77 a campaign where it was 5.87.
+
+---
+
 ## 2026-12-30 — Skill tags on tooltips, a list to find an enchantment in, set enchantments are learned, and Auto-Loot works
 
 **The project owner, 2026-12-27, from play:**
@@ -377,6 +383,9 @@ stop, it does not stop here: area damage and damage over time land.
 Void floor keeps its own three lights, for the voidlings.
 
 **Research.** None: the owner gave the rule and the brief the figure.
+
+---
+
 ## 2026-12-30 — Tiers 3 to 8 are harder, the last bosses last and hit, Thorns of Glass strikes back for a fifth, and a full set of a tier's best gear fits under the corruption limit
 
 **SAID FIRST.** Nothing here was tried in play. The figures come from 15 logs of the owner's play of 2026-12-21 to 12-29 and from the enemy model; tiers 5 to 8
@@ -476,6 +485,9 @@ hit; a level 100 character with no gear at all does not survive the last boss's.
 **Tests.** `tools/tests/test_tiers_scaled_from_tier_2.py::test_an_ordinary_enemy_is_tier_twos_scaled_and_then_refitted` fails when tier 3's or tier 4's figures go back.
 `tools/tests/test_the_boss_damage_cut.py`, `sim/tests/test_residue.py`, `tools/tests/test_the_consumption_threshold_is_the_designs.py` and
 `tools/tests/test_thorns_of_glass_strikes_back.py` hold the rest, and in the engine `Cataclysm.EnemyStrength.`, `Cataclysm.ArenaContributions.` and `Cataclysm.ThornsOfGlass.`.
+
+---
+
 ## 2026-12-30 — Dungeon rules from play: one floor, Horde dungeons, Cow Levels, the wagon, the Timed clock and Void stacks
 
 The project owner reported all of this from play on 2026-12-26 and 2026-12-27. Each point has their words, what was wrong and the rule.
