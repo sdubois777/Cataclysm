@@ -69,9 +69,14 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRun(
 
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode, int32 LethalityRung,
-	int32 DifficultyTier, const TArray<ECataclysmType>& Facing)
+	int32 DifficultyTier, const TArray<ECataclysmType>& Facing, bool bOpensWithTheTier)
 {
 	EmpireRun = NewObject<UCataclysmEmpireRun>(this);
+
+	// WHAT THE PLAYER OWNS OPENS WITH THIS RUN'S TIER, in every run begun since 2026-12-30 but the replay of a tier
+	// after a loss, which hands over the lost run's value. HERE, because every new run of the game comes through this
+	// function, and `Begin` is also how a saved run is rebuilt. See `UCataclysmEmpireRun::bOpensWithTheTier`.
+	EmpireRun->bOpensWithTheTier = bOpensWithTheTier;
 
 	// WHICH TIER THE GAME IS BEING PLAYED AT, WHEN NOBODY SAID.
 	// `ACataclysmGameMode::DifficultyTierIn` is the one place that answers that
@@ -97,6 +102,10 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	const int32 Tier = DifficultyTier > 0
 		? DifficultyTier
 		: ACataclysmGameMode::DifficultyTierIn(this);
+
+	// KNOWN TO THE RUN BEFORE `Begin` KEEPS IT, so `UCataclysmEmpireRun::OpenTier` already answers for this run when the
+	// tree's bonuses are read below, which is before the cities are built.
+	EmpireRun->DifficultyTier = Tier;
 
 	// THE MODIFIER TABLE BEFORE THE RUN BEGINS, so the first wave -- which is
 	// due on day 0 -- already draws from it. Filling it afterwards would leave
@@ -271,6 +280,7 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	const int32 Tier = FMath::Clamp(Lost->DifficultyTier, ACataclysmGameMode::LowestDifficultyTier,
 									ACataclysmGameMode::HighestDifficultyTier);
 	const int32 LostDay = Lost->LostDay;
+	const bool bOpensWithTheTier = Lost->bOpensWithTheTier; // The same tier again, so what was open stays open.
 	const ECataclysmSurgeMode Mode = Lost->Surges != nullptr ? Lost->Surges->Mode : ECataclysmSurgeMode::Static;
 	const int32 LethalityRung = Lost->Surges != nullptr ? Lost->Surges->LethalityRung : 0;
 	const TArray<ECataclysmType> LostCataclysms = Lost->ActiveCataclysms; // The next run faces them (step 4).
@@ -295,7 +305,7 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterALoss(ACataclysmPla
 	// no boss defeat recorded.
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
 	UCataclysmEmpireRun* Next = BeginACharactersEmpireRunFacing(Seed, OrderSeed, Mode, LethalityRung, Tier,
-																LostCataclysms);
+																LostCataclysms, bOpensWithTheTier);
 	Next->NoteLastRunLost(LostDay, Tier, Arena, Arenas, bToTheDouble, Dungeon);
 
 	UE_LOG(LogCataclysm, Log,
@@ -341,6 +351,11 @@ UCataclysmEmpireRun* UCataclysmGameInstance::EmpireRunFor(
 
 	return bStartIfNone ? Instance->GetOrBeginEmpireRun()
 						: Instance->EmpireRun.Get();
+}
+
+int32 UCataclysmGameInstance::OpenTierFor(const UObject* WorldContext)
+{
+	return UCataclysmEmpireRun::OpenTierOf(EmpireRunFor(WorldContext, /*bStartIfNone=*/false));
 }
 
 UCataclysmGameInstance* UCataclysmGameInstance::In(const UObject* WorldContext)

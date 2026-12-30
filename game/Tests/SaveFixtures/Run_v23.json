@@ -924,6 +924,7 @@
 		"SurgeDungeons": 6
 	},
 	"DifficultyTier": 4,
+	"bOpensWithTheTier": true,
 	"ActiveCataclysms": [
 		"Demonic",
 		"Death",

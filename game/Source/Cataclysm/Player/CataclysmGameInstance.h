@@ -311,10 +311,16 @@ private:
 	 * the character already faced, and a practice fight's run faces the one named. An empty `Facing` draws, which is how
 	 * `BeginACharactersEmpireRun` calls it. Ruled 2026-12-05. Private: its other callers are those three and
 	 * `BeginEmpireRunFacing`, all in this class.
+	 *
+	 * @param bOpensWithTheTier `UCataclysmEmpireRun::bOpensWithTheTier` of the run begun. True for every new run; the
+	 *                          run after a loss hands over the lost run's, because it replays a tier the character has
+	 *                          not finished. Set before the tree's bonuses are read, so the cities are built at the
+	 *                          maxima of the tree that is open.
 	 */
 	UCataclysmEmpireRun* BeginACharactersEmpireRunFacing(int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode,
 														 int32 LethalityRung, int32 DifficultyTier,
-														 const TArray<ECataclysmType>& Facing);
+														 const TArray<ECataclysmType>& Facing,
+														 bool bOpensWithTheTier = true);
 
 public:
 
@@ -427,6 +433,16 @@ public:
 	 */
 	static UCataclysmEmpireRun* EmpireRunFor(const UObject* WorldContext,
 											 bool bStartIfNone = false);
+
+	/**
+	 * WHICH TIER IS OPEN IN THE WORLD GIVEN, 1 to 4: `UCataclysmEmpireRun::OpenTier` of the run `EmpireRunFor` finds,
+	 * without starting one, and `UCataclysmEmpireRun::OpenTierWithoutARun` (1) where there is none -- the front end, or
+	 * a world nobody plays a run in. The owner's yes of 2026-12-30.
+	 *
+	 * THE ONE HELPER: the empire upgrade tree's circles, the gold of earlier runs and the city upgrade levels all ask
+	 * it, here or of the run itself, so what the player owns opens together.
+	 */
+	static int32 OpenTierFor(const UObject* WorldContext);
 
 	// ----------------------------------------------------------------------
 	// The empire upgrade point bank -- issue #52, the first slice

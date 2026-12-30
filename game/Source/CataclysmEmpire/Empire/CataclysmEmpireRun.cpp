@@ -78,6 +78,25 @@ namespace
 }
 
 // ---------------------------------------------------------------------------
+// What the run has open
+// ---------------------------------------------------------------------------
+
+int32 UCataclysmEmpireRun::OpenTierFor(int32 InDifficultyTier, bool bInOpensWithTheTier)
+{
+	return bInOpensWithTheTier ? FMath::Clamp(InDifficultyTier, 1, EverythingOpenTier) : EverythingOpenTier;
+}
+
+int32 UCataclysmEmpireRun::OpenTier() const
+{
+	return OpenTierFor(DifficultyTier, bOpensWithTheTier);
+}
+
+int32 UCataclysmEmpireRun::OpenTierOf(const UCataclysmEmpireRun* Run)
+{
+	return Run != nullptr ? Run->OpenTier() : OpenTierWithoutARun;
+}
+
+// ---------------------------------------------------------------------------
 // Starting a run
 // ---------------------------------------------------------------------------
 

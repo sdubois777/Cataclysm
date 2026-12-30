@@ -958,6 +958,10 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// tier. Everything it draws from the seed of 0 is written over below.
 	Run.Begin(0, Record.SurgeMode, Record.SurgeLethalityRung, Record.DifficultyTier);
 
+	// AND WHETHER WHAT THE PLAYER OWNS OPENS WITH THAT TIER. A record written before 2026-12-30 holds none and reads
+	// false: its run keeps everything open (`UCataclysmEmpireRun::OpenTier`).
+	Run.bOpensWithTheTier = Record.bOpensWithTheTier;
+
 	// THE CITIES: each saved field onto the rebuilt map, by id.
 	Run.Map->UpgradeSlots = Record.CityUpgradeSlots;
 	for (const FCataclysmCity& Saved : Record.Cities)

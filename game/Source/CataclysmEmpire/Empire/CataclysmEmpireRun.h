@@ -1142,6 +1142,50 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 DifficultyTier = 1;
 
+	// ----------------------------------------------------------------------
+	// What the run has open: `OpenTier`. The owner's yes of 2026-12-30.
+	// ----------------------------------------------------------------------
+
+	/** The open tier at which everything is open. A run at tier 4 or higher has it, and so has a run that does not open with its tier. */
+	static constexpr int32 EverythingOpenTier = 4;
+
+	/** The open tier where there is no run: the front end, and a world nobody plays a run in. As a run at tier 1. */
+	static constexpr int32 OpenTierWithoutARun = 1;
+
+	/**
+	 * WHETHER WHAT THE PLAYER OWNS OPENS WITH THIS RUN'S TIER: the empire upgrade tree's circles, the gold of earlier
+	 * runs and the levels of the city upgrades. The owner, 2026-12-30: "On a fresh start such as ssf, the game is pretty
+	 * difficult. ... However, if I play on a character with my gold and full empire tree... it's way too easy."
+	 *
+	 * FALSE IN A RUN SAVED BEFORE 2026-12-30, so the character being played keeps the whole tree, all its gold and every
+	 * city upgrade level until it finishes its present tier: `OpenTier` then answers `EverythingOpenTier`. TRUE IN EVERY
+	 * RUN THE GAME BEGINS (`UCataclysmGameInstance::BeginACharactersEmpireRunFacing`), the run after a win among them,
+	 * which is how a run enters its next tier. THE RUN AFTER A LOSS KEEPS THE LOST RUN'S VALUE: it replays the same
+	 * tier, which the character has not finished (`UCataclysmGameInstance::BeginTheRunAfterALoss`).
+	 *
+	 * `Begin` DOES NOT TOUCH IT. It says which run this is and not what happened in it, and whoever makes the run says
+	 * so: the game instance for a new run, `FCataclysmSaveApply::RunInto` for a loaded one. A run built bare, as most
+	 * tests build one, has everything open, as every run had before.
+	 *
+	 * SAVED, `UCataclysmRunSave::bOpensWithTheTier`, by `FCataclysmSaveGather::IdentityFrom`. Not a schema version bump:
+	 * a file without it reads false, which is what it meant.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bOpensWithTheTier = false;
+
+	/**
+	 * THE ONE ANSWER TO "WHICH TIER IS OPEN", 1 to `EverythingOpenTier`: the tier of a run that opens with its tier, at
+	 * most 4, and 4 for a run that does not. The tree's circles, the gold of earlier runs and the city upgrade levels all
+	 * ask it, so they open together.
+	 */
+	static int32 OpenTierFor(int32 InDifficultyTier, bool bInOpensWithTheTier);
+
+	/** `OpenTierFor` of this run's tier and its `bOpensWithTheTier`. */
+	int32 OpenTier() const;
+
+	/** `OpenTier` of the run given, or `OpenTierWithoutARun` for none. */
+	static int32 OpenTierOf(const UCataclysmEmpireRun* Run);
+
 	/**
 	 * Every dungeon modifier the table holds, or empty.
 	 *
