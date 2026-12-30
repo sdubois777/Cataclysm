@@ -358,7 +358,7 @@ public:
 	/**
 	 * It claws its way out of the ground at `FloorZ`, below where it stands: it does nothing hostile until it is out and can be
 	 * struck meanwhile (`BeginTheClimb`). FOR WHAT IS SAID TO COME OUT OF THE GROUND, ruled 2026-12-23: the Gatekeeper's Call
-	 * the Damned, Grave Tide and Cryptquake. Every other Imp that a rule brings stands there at once, as before.
+	 * the Damned and Grave Tide. Every other Imp that a rule brings stands there at once, as before.
 	 */
 	void ClawOutOfTheGround(double FloorZ);
 

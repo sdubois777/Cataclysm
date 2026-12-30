@@ -19,6 +19,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmHurtingFloor.h"
@@ -27,6 +28,7 @@
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "Interface/CataclysmBossBar.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -53,6 +55,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmCryptSkeletonCharacter.h"
 #include "Character/CataclysmBeaconCharacter.h"
 #include "Character/CataclysmBloomCharacter.h"
 #include "Character/CataclysmChorusSourceCharacter.h"
@@ -72,9 +75,10 @@
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/DecalComponent.h"
 #include "UObject/UObjectIterator.h"
 #include "Components/MeshComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/Material.h"
@@ -100,6 +104,8 @@
 #include "Dungeon/CataclysmFunerealProcession.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmFloorObstacle.h"
+#include "Dungeon/CataclysmLowFog.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
@@ -12943,7 +12949,7 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 	}
 
 	// AND NECROTIC GROUND DREW ITS FOG, WHICH IS NO ZONE. Issue #3026.
-	const TWeakObjectPtr<UExponentialHeightFogComponent> LastWavesFog = Mode->NecroticGroundFogNow();
+	const TWeakObjectPtr<ACataclysmLowFog> LastWavesFog = Mode->NecroticGroundFogNow();
 	if (!TestTrue(TEXT("Necrotic Ground drew its fog"), LastWavesFog.IsValid()))
 	{
 		return false;
@@ -13003,19 +13009,15 @@ bool FCataclysmSameArenaZonesTest::RunTest(const FString& Parameters)
 namespace CataclysmDungeonModifierEffectsTest
 {
 	/**
-	 * How many height fogs stand in `World`, registered and not destroyed. Issue #3026: Necrotic Ground draws one over
-	 * the whole floor. COUNTED IN THE WORLD AND NOT ASKED OF THE GAME MODE, so a second fog, or one a floor change left
-	 * behind, is seen even when the game mode has forgotten it.
+	 * How many of Necrotic Ground's fogs lie in `World`. COUNTED IN THE WORLD AND NOT ASKED OF THE GAME MODE, so a second
+	 * fog, or one a floor change left behind, is seen even when the game mode has forgotten it.
 	 */
 	int32 FogsIn(const UWorld* World)
 	{
 		int32 Count = 0;
-		for (TObjectIterator<UExponentialHeightFogComponent> It; It; ++It)
+		for (TActorIterator<ACataclysmLowFog> It(World); It; ++It)
 		{
-			if (IsValid(*It) && It->IsRegistered() && It->GetWorld() == World)
-			{
-				++Count;
-			}
+			Count += IsValid(*It) ? 1 : 0;
 		}
 		return Count;
 	}
@@ -13045,8 +13047,9 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	// ISSUE #3026, THE OWNER: "The entire floor should be covered in a necrotic fog, not some random spots here and
-	// there at the start." So one fog the floor owns, drawn on the floor's first beat, low and thick and in Death's
-	// colour, and no ground zone at all; and none on a floor without the row.
+	// there at the start." So one fog the floor owns, drawn on the floor's first beat, and no ground zone at all; and none
+	// on a floor without the row. AND LOW AND THIN, the owner, 2026-12-26: "Necrotic ground is making it impossible to see
+	// much of anything, needs to be pulled back a lot, and turned into an actual fog effect I think."
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -13073,7 +13076,7 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("no fog before the floor's first beat"), FogsIn(World), 0);
 	Beat(Mode, 1);
-	UExponentialHeightFogComponent* Fog = Mode->NecroticGroundFogNow();
+	ACataclysmLowFog* Fog = Mode->NecroticGroundFogNow();
 	if (!TestNotNull(TEXT("the first beat drew the fog"), Fog))
 	{
 		return false;
@@ -13086,33 +13089,90 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 	// `ShouldRender` reads the in-game hidden flags as play does.
 	TestTrue(TEXT("this test world uses the in-game hidden flags, as play does"), World->UsesGameHiddenFlags());
 	TestTrue(TEXT("the game mode is hidden in game, which is why it cannot hold the fog"), Mode->IsHidden());
-	TestTrue(TEXT("the fog is visible"), Fog->IsVisible());
-	TestTrue(FString::Printf(TEXT("and it renders: its owner %s is not hidden in game"),
-							 *GetNameSafe(Fog->GetOwner())),
-			 Fog->ShouldRender());
-	TestTrue(TEXT("and the floor's rule is what holds it"),
-			 Fog->GetOwner() != nullptr && Fog->GetOwner()->GetOwner() == Mode);
-	TestEqual(TEXT("thick at the floor"), Fog->FogDensity, Effects::NecroticGroundFogDensity, 0.0001f);
-	TestEqual(TEXT("thinning as it rises"), Fog->FogHeightFalloff, Effects::NecroticGroundFogHeightFalloff, 0.0001f);
-	TestEqual(TEXT("hiding at most its share"), Fog->FogMaxOpacity, Effects::NecroticGroundFogMostOpacity, 0.0001f);
-	TestTrue(FString::Printf(TEXT("its base is under the player's centre, at their feet: %.1f against %.1f"),
-							 Fog->GetComponentLocation().Z, Player.Character->GetActorLocation().Z),
-			 Fog->GetComponentLocation().Z < Player.Character->GetActorLocation().Z);
-	FLinearColor Primary;
-	FLinearColor Secondary;
-	if (TestTrue(TEXT("Death has a row in DT_ElementVisuals"),
-				 UCataclysmElementVisuals::ColoursFor(FName(TEXT("Death")), Primary, Secondary)))
+	UProceduralMeshComponent* const Sheets = Fog->Sheets();
+	TestTrue(FString::Printf(TEXT("the fog is visible; it is not before its look %s is loaded"), ACataclysmLowFog::MaterialPath),
+			 Sheets->IsVisible());
+	TestTrue(FString::Printf(TEXT("and it renders: %s is not hidden in game"), *GetNameSafe(Fog)), Sheets->ShouldRender());
+	TestTrue(TEXT("and the floor's rule is what holds it"), Fog->GetOwner() == Mode);
+
+	// LOW: no part of it higher than a knee. The height fog it was until 2026-12-30 reached the camera, 8 m up.
+	const FProcMeshSection* const Made = Sheets->GetProcMeshSection(0);
+	if (!TestTrue(TEXT("the fog was laid"), Made && Made->ProcVertexBuffer.Num() > 0))
 	{
-		TestTrue(FString::Printf(TEXT("the fog is tinted Death's primary colour: %s against %s"),
-								 *Fog->FogInscatteringLuminance.ToString(), *Primary.ToString()),
-				 Fog->FogInscatteringLuminance.Equals(Primary, 0.0001f));
+		return false;
 	}
+	const double FloorZ = Mode->CurrentFloor->WorldOfCell(Mode->CurrentFloor->GetPlan().Entrance).Z;
+	const FTransform At = Sheets->GetComponentTransform();
+	double Lowest = UE_BIG_NUMBER;
+	double Highest = -UE_BIG_NUMBER;
+	for (const FProcMeshVertex& Corner : Made->ProcVertexBuffer)
+	{
+		const double Over = At.TransformPosition(Corner.Position).Z - FloorZ;
+		Lowest = FMath::Min(Lowest, Over);
+		Highest = FMath::Max(Highest, Over);
+	}
+	TestTrue(FString::Printf(TEXT("it lies over the floor and below a knee, 50 cm: %.1f to %.1f"), Lowest, Highest),
+			 Lowest > 0.0 && Highest <= 50.0);
+
+	// THIN: where all its sheets are thickest, what lies under them is still mostly seen.
+	const double HidesAtMost = 1.0 - FMath::Pow(1.0 - ACataclysmLowFog::MostEachHides, static_cast<double>(ACataclysmLowFog::SheetCount));
+	TestTrue(FString::Printf(TEXT("it hides at most two fifths of what lies under it: %.2f"), HidesAtMost),
+			 HidesAtMost > 0.1 && HidesAtMost <= 0.4);
+	TestTrue(TEXT("and every effect and every warning is drawn over it"),
+			 Sheets->TranslucencySortPriority < FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+	TestFalse(TEXT("nothing is stopped by it"), Sheets->IsCollisionEnabled());
+
+	// OVER THE WHOLE FLOOR: every cell of floor has every sheet, and no sheet lies over rock.
+	const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+	TArray<double> Covered;
+	Covered.Init(0.0, ACataclysmLowFog::SheetCount);
+	for (int32 Each = 0; Each + 2 < Made->ProcVertexBuffer.Num(); Each += 4)
+	{
+		const FProcMeshVertex& One = Made->ProcVertexBuffer[Each];
+		const FProcMeshVertex& Other = Made->ProcVertexBuffer[Each + 2];
+		Covered[FMath::RoundToInt32(One.UV0.X)] +=
+			FMath::Abs((Other.Position.X - One.Position.X) * (Other.Position.Y - One.Position.Y));
+	}
+	int32 FloorCells = 0;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		FloorCells += Plan.IsFloor(Plan.CellAt(Index)) ? 1 : 0;
+	}
+	for (int32 Sheet = 0; Sheet < Covered.Num(); ++Sheet)
+	{
+		TestEqual(FString::Printf(TEXT("sheet %d covers the floor's cells and no others"), Sheet),
+				  Covered[Sheet] / FMath::Square(static_cast<double>(FCataclysmFloorGenerator::CellSizeCm)),
+				  static_cast<double>(FloorCells), 0.01);
+	}
+	const FVector LaidAt = Fog->GetActorLocation();
 
 	// FIFTEEN SECONDS, THREE OF THE OLD CADENCE'S PATCHES: still the one fog, and no ground zone at all.
 	Beat(Mode, BeatsFor(15.0f));
 	TestEqual(TEXT("still one fog fifteen seconds on"), FogsIn(World), 1);
 	TestTrue(TEXT("and the same one"), Mode->NecroticGroundFogNow() == Fog);
+	TestTrue(TEXT("lying where it was laid"), Fog->GetActorLocation().Equals(LaidAt));
 	TestEqual(TEXT("and the rule put down no ground zone: the fog is not patches"), ZonesOnTheFloor(World), 0);
+
+	// GROUND THAT HURTS IS THE FLOOR ITSELF AND LIES UNDER THE FOG, so the fog thins out over it for as long as it is there.
+	TestEqual(TEXT("nothing hurts here yet, and the fog is as thick everywhere"), Fog->ThinnedOver().Num(), 0);
+	const FVector Hurts = Player.Character->GetActorLocation() + FVector(500.0, 0.0, 0.0);
+	ACataclysmGroundZone* const Zone = ACataclysmGroundZone::SpawnForTheFloor(ACataclysmFloorHazardSource::ForFloor(World), Hurts, Hurts,
+																			 300.0f, 5.0f, /*bAffectsEveryone=*/false, FName(TEXT("Death")));
+	if (!TestNotNull(TEXT("set-up: ground that hurts"), Zone))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestTrue(TEXT("**the fog thins out over ground that hurts, as far as that reaches**"),
+			 Fog->ThinnedOver().Num() == 1 && Fog->ThinnedOver()[0].Equals(FVector(Hurts.X, Hurts.Y, 300.0), 1.0));
+	if (UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(Sheets->GetMaterial(0)))
+	{
+		TestTrue(TEXT("**and its look is told so**"),
+				 FVector(Paint->K2_GetVectorParameterValue(TEXT("Thin0"))).Equals(FVector(Hurts.X, Hurts.Y, 300.0), 1.0));
+	}
+	Zone->Destroy();
+	Beat(Mode, 1);
+	TestEqual(TEXT("and it closes again when that is gone"), Fog->ThinnedOver().Num(), 0);
 
 	// THE PANEL SAYS WHAT THE FOG DOES TO EACH SIDE AND COUNTS NOTHING; it said "N of 12" while the fog was patches.
 	const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
@@ -13120,7 +13180,7 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the floor panel's line"), Line ? *Line : FString(TEXT("no line")), NecroticFogPanelLine());
 
 	// A FLOOR WITHOUT THE ROW HAS NO FOG, on arriving and after its beats.
-	const TWeakObjectPtr<UExponentialHeightFogComponent> FirstFloorsFog = Fog;
+	const TWeakObjectPtr<ACataclysmLowFog> FirstFloorsFog = Fog;
 	Mode->DungeonModifiers = {RavenousHoard};
 	if (!TestTrue(TEXT("the second floor was reached"), Mode->GoToFloor(2))
 		|| !TestFalse(TEXT("and it does not carry the fog"), Mode->FloorBrief.Modifiers.Contains(NecroticGround)))
@@ -52441,6 +52501,23 @@ namespace CataclysmDungeonModifierEffectsTest
 		return Allowed;
 	}
 
+	/** How near the two nearest of the floor's creatures stand to each other. */
+	double ClosestTwoOfTheSwarm(const ACataclysmDungeonGameMode* Mode)
+	{
+		double Closest = UE_BIG_NUMBER;
+		for (int32 One = 0; One < Mode->FloorEnemies.Num(); ++One)
+		{
+			for (int32 Other = 0; Other < One; ++Other)
+			{
+				if (IsValid(Mode->FloorEnemies[One]) && IsValid(Mode->FloorEnemies[Other]))
+				{
+					Closest = FMath::Min(Closest, FVector::Dist2D(Mode->FloorEnemies[One]->GetActorLocation(), Mode->FloorEnemies[Other]->GetActorLocation()));
+				}
+			}
+		}
+		return Closest;
+	}
+
 	/** A dungeon game mode on floor 2 carrying these rows, with its creatures cleared so nothing stands in the way. */
 	ACataclysmDungeonGameMode* AnObstacleFloor(FAutomationTestBase& Test, UWorld* World, const FPossessedPlayer& Player,
 											   const TArray<FName>& Rows)
@@ -52627,7 +52704,7 @@ bool FCataclysmObstacleWearsTheWallTest::RunTest(const FString& Parameters)
 			return false;
 		}
 
-		// THE WARNING IS PAINTED IN ITS TYPE'S COLOUR, which needs a material that has the parameter.
+		// THE CUBE NEVER WEARS THE GREY CHECKER, a pit's hidden one included.
 		const UMaterialInterface* Warning = Obstacle->Shape()->GetMaterial(0);
 		TestFalse(FString::Printf(TEXT("**the %s's warning is not drawn in the engine's grey checker**"), Name),
 				  IsTheGreyChecker(Warning));
@@ -52635,10 +52712,19 @@ bool FCataclysmObstacleWearsTheWallTest::RunTest(const FString& Parameters)
 		const bool bHasTheColour = Warning && Warning->GetMaterial()->GetVectorParameterValue(
 			FMaterialParameterInfo(TEXT("Color")), Painted);
 		TestTrue(FString::Printf(TEXT("**the material under the %s's warning has the parameter Color**"), Name), bHasTheColour);
-		Painted = FLinearColor::Black;
-		TestTrue(FString::Printf(TEXT("**and the %s's warning carries its type's colour**"), Name),
-				 Warning && Warning->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Color")), Painted)
-					 && Painted.Equals(Primary, 0.001f));
+		if (Kind == ECataclysmObstacleKind::Pillar)
+		{
+			// A PILLAR'S WARNING IS PAINTED IN ITS TYPE'S COLOUR, which needs a material that has the parameter.
+			Painted = FLinearColor::Black;
+			TestTrue(TEXT("**and the pillar's warning carries its type's colour**"),
+					 Warning && Warning->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Color")), Painted)
+						 && Painted.Equals(Primary, 0.001f));
+		}
+		else
+		{
+			// A PIT IS ITS OWN PICTURE ON THE FLOOR (`DrawThePit`): its cube is not seen.
+			TestFalse(TEXT("a pit's cube is hidden while it warns"), Obstacle->Shape()->IsVisible());
+		}
 		TestEqual(FString::Printf(TEXT("a %s's warning has no wall tops"), Name), Obstacle->WallTopPieces().Num(), 0);
 
 		Obstacle->Raise();
@@ -52682,11 +52768,9 @@ bool FCataclysmObstacleWearsTheWallTest::RunTest(const FString& Parameters)
 		}
 		else
 		{
-			// A PIT KEEPS ITS TYPE'S COLOUR, NEAR BLACK.
-			Painted = FLinearColor::White;
-			TestTrue(TEXT("**a raised pit is its type's colour, near black**"),
-					 Raised && Raised->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Color")), Painted)
-						 && Painted.Equals(Primary * ACataclysmFloorObstacle::PitBrightness, 0.001f));
+			// A PIT IS NOT A PIECE OF WALL.
+			TestFalse(TEXT("a pit's cube is hidden when it has opened"), Obstacle->Shape()->IsVisible());
+			TestFalse(TEXT("**an open pit does not wear the stone of the floor's walls**"), Raised == WallStone);
 			TestEqual(TEXT("a pit has no wall tops"), Obstacle->WallTopPieces().Num(), 0);
 		}
 		Obstacle->Destroy();
@@ -52992,7 +53076,8 @@ bool FCataclysmCryptquakeFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a collapse every 10 s"), Effects::CryptquakeSecondsBetween, 10.0f, 0.001f);
 	TestEqual(TEXT("three sections a floor"), Effects::CryptquakeMostSections, 3);
 	TestEqual(TEXT("a section is two cells by two"), Effects::CryptquakeSectionSide, 2);
-	TestEqual(TEXT("three creatures from each"), Effects::CryptquakeCreaturesPerSection, 3);
+	TestEqual(TEXT("eight skeletons from each"), Effects::CryptquakeCreaturesPerSection, 8);
+	TestEqual(TEXT("tried within 900 cm of the player first, where it is seen"), Effects::CryptquakeSeenWithinCm, 900.0f, 0.001f);
 	TestEqual(TEXT("at Common"), Effects::CryptquakeCreatureRung, 0);
 	TestEqual(TEXT("the row is built"), static_cast<int32>(Effects::BuiltStateOf(CryptquakeRow)),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
@@ -53000,7 +53085,7 @@ bool FCataclysmCryptquakeFiguresTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakeCollapsesTest,
-	"Cataclysm.DungeonModifierEffects.CryptquakeCollapsesATwoByTwoSectionAndBringsThreeRaisedCreaturesBesideIt",
+	"Cataclysm.DungeonModifierEffects.CryptquakeCollapsesATwoByTwoSectionAndSkeletonsClimbOutOnEverySide",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
@@ -53039,8 +53124,10 @@ bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("one section"), Mode->CryptquakeSectionsCollapsed(), 1);
 
-	// THE SWARM: three, Common, raised by a rule, none in the pit, and holding nothing.
+	// THE SWARM, "skeletal swarms from below": skeletons, climbing, Common, raised by a rule, round the pit and none in it,
+	// and holding nothing. Until 2026-12-30 three of the floor's own kinds came, all beside one point.
 	int32 Swarm = 0;
+	TSet<FIntPoint> Stood;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
 	{
 		if (!IsValid(Creature))
@@ -53050,10 +53137,20 @@ bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
 		++Swarm;
 		TestTrue(TEXT("raised by a rule"), Creature->bRaisedByARule);
 		TestEqual(TEXT("at Common"), Creature->RarityStep, 0);
-		TestFalse(TEXT("not in the pit"),
-				  Warning->CoveredCells().Contains(Mode->CurrentFloor->CellOfWorld(Creature->GetActorLocation())));
+		TestTrue(FString::Printf(TEXT("a skeleton: %s"), *GetNameSafe(Creature->GetClass())), Creature->IsA<ACataclysmCryptSkeletonCharacter>());
+		TestTrue(TEXT("climbing out of the ground"), Creature->IsClimbing());
+		TestTrue(TEXT("with something to live on and to hit with"), HealthOf(Creature) > 0.0f && AttackDamageOf(Creature) > 0.0f);
+		const FIntPoint Cell = Mode->CurrentFloor->CellOfWorld(Creature->GetActorLocation());
+		TestTrue(TEXT("on floor"), Mode->CurrentFloor->GetPlan().IsFloor(Cell));
+		TestFalse(TEXT("not in the pit"), Warning->IsInThePit(Creature->GetActorLocation()));
+		// IT HAS THE BODY OF A RISEN OF THE DEATH ARENA AND IS NONE: nothing on the screen may call it one.
+		TestEqual(TEXT("**no \"Risen\" under its bar**"), UCataclysmCombatOverlay::RisenTextFor(Creature), FString());
+		TestFalse(TEXT("**and it is none of a boss fight's creatures**"), UCataclysmBossBar::RaisedByTheFight(Creature));
+		Stood.Add(Cell);
 	}
-	TestEqual(TEXT("three creatures"), Swarm, Effects::CryptquakeCreaturesPerSection);
+	TestEqual(TEXT("the whole swarm"), Swarm, Effects::CryptquakeCreaturesPerSection);
+	TestTrue(FString::Printf(TEXT("in %d different cells round it"), Stood.Num()), Stood.Num() >= 3);
+	TestTrue(TEXT("no two in one place"), ClosestTwoOfTheSwarm(Mode) >= 2.0 * Effects::CryptquakeSwarmRoomCm - 1.0);
 	TestEqual(TEXT("which do not hold the floor uncleared"), Mode->LivingFloorEnemies(), 0);
 	TestEqual(TEXT("nor Lightforged Walls shut"), Mode->LightforgedWallsStanding(), 0);
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(CryptquakeRow),
@@ -53061,11 +53158,10 @@ bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A COLLAPSED PIT IS DRAWN LEVEL WITH THE FLOOR AND DARK, AND ITS SWARM IS SEEN RISING (issue #2989, the owner,
-// 2026-11-29: "Hole + swarm (Rec.)" and "Flush and dark (Rec.)"). CONTROL: the warning before it still stands its plate
-// on the floor. Prints "PIT FLUSH".
+// A COLLAPSED SECTION IS A PIT OF BONES IN THE FLOOR, AND ITS SWARM IS SEEN RISING. The owner, 2026-12-27: "still doesn't do
+// anything and is just grey squares that block your movement instead of pits of bone". It was the engine's cube, pressed flat.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakePitFlushTest,
-	"Cataclysm.DungeonModifierEffects.ACollapsedPitIsDrawnLevelWithTheFloorAndItsSwarmIsSeenRising",
+	"Cataclysm.DungeonModifierEffects.ACollapsedSectionIsDrawnAsAPitOfBonesAndItsSwarmIsSeenRising",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
@@ -53091,14 +53187,36 @@ bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const float FloorZ = Pit->FloorHeight();
-	const float WarningTop = Pit->DrawnTopZ() - FloorZ;
+	// THE CRACKS FIRST, in the same picture that will fall in.
+	UDecalComponent* const Picture = Pit->Pit();
+	UMaterialInstanceDynamic* const Paint = Picture ? Cast<UMaterialInstanceDynamic>(Picture->GetDecalMaterial()) : nullptr;
+	if (!TestNotNull(FString::Printf(TEXT("the warning draws %s; make it with tools/generate_death_modifier_grounds.py"),
+									 ACataclysmFloorObstacle::PitMaterialPath), Paint))
+	{
+		return false;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	TestTrue(TEXT("cracking since now"), FMath::IsNearlyEqual(Paint->K2_GetScalarParameterValue(TEXT("WarnsAt")), Now, 2.0f));
+	TestTrue(TEXT("and not fallen in"), Paint->K2_GetScalarParameterValue(TEXT("BornAt")) > Now + 1000.0f);
+	TestFalse(TEXT("**no grey cube is drawn, neither for the warning**"), Pit->Shape()->IsVisible());
+
 	Beat(Mode, WarningBeats());
 	if (!TestFalse(TEXT("set-up: it collapsed"), Pit->IsWarning()))
 	{
 		return false;
 	}
-	const float PitTop = Pit->DrawnTopZ() - FloorZ;
+	TestTrue(TEXT("the same picture has fallen in"), Pit->Pit() == Picture
+				 && Paint->K2_GetScalarParameterValue(TEXT("BornAt")) <= static_cast<float>(World->GetTimeSeconds()));
+	TestFalse(TEXT("**nor for the pit**"), Pit->Shape()->IsVisible());
+	TestTrue(TEXT("the pit is drawn"), Picture->IsVisible() && Picture->IsRegistered());
+	TestEqual(TEXT("on the floor"), static_cast<float>(Picture->GetComponentLocation().Z), Pit->FloorHeight(), 0.1f);
+	TestTrue(TEXT("and into nothing that stands on it"), Picture->DecalSize.X <= 10.0);
+	TestTrue(TEXT("as wide as the section and its cracks a little wider"),
+			 Picture->DecalSize.Y >= Pit->HalfWidthCm() && Picture->DecalSize.Y <= Pit->HalfWidthCm() * 1.5);
+	TestEqual(TEXT("as deep as its picture was made"), Paint->K2_GetScalarParameterValue(TEXT("DepthCm")),
+			  ACataclysmFloorObstacle::PitDepthCm, 0.1f);
+	TestTrue(TEXT("under every warning"), Picture->SortOrder < FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+
 	int32 Swarm = 0;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
 	{
@@ -53110,16 +53228,134 @@ bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
 		Marks += IsValid(*It) && FMath::IsNearlyEqual(It->GetLifeSpan(), Effects::GraveTideRiseMarkSeconds, 0.01f) ? 1 : 0;
 	}
 
-	AddInfo(FString::Printf(TEXT("PIT FLUSH: the warning's top %.1f cm above the floor, the pit's %.1f cm; %d risen, %d marks"),
-							WarningTop, PitTop, Swarm, Marks));
-	TestEqual(TEXT("CONTROL: the warning stands its plate on the floor"), WarningTop,
-			  ACataclysmFloorObstacle::PlateThicknessCm, 0.5f);
-	TestEqual(TEXT("**the collapsed pit's top is level with the floor, half a centimetre up**"), PitTop,
-			  ACataclysmFloorObstacle::PitTopAboveFloorCm, 0.25f);
-	TestTrue(TEXT("**not standing on it as it did**"), PitTop < ACataclysmFloorObstacle::PlateThicknessCm - 1.0f);
-	TestTrue(TEXT("and dark: near black"), ACataclysmFloorObstacle::PitBrightness < 0.1f);
 	TestEqual(TEXT("set-up: the swarm rose"), Swarm, Effects::CryptquakeCreaturesPerSection);
 	TestEqual(TEXT("**a mark under each of the swarm, going after a second and a half**"), Marks, Swarm);
+	return true;
+}
+
+// WHAT STOPS A STEP IS WHAT IS SEEN TO BE OPEN. The pit has eight sides, and until 2026-12-30 a square stopped the player.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakePitOutlineTest,
+	"Cataclysm.DungeonModifierEffects.APitStopsAStepWhereItIsOpenAndNotInTheCornersOfItsSquare",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCryptquakePitOutlineTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {CryptquakeRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	// WITH FLOOR ALL ROUND IT, so that whoever is put out of it has somewhere to stand.
+	int32 Open = -1;
+	const FIntPoint Middle = MostOpenCell(Mode->CurrentFloor->GetPlan(), Open);
+	if (!TestTrue(FString::Printf(TEXT("set-up: an open area %d cells each way"), Open), Open >= 3))
+	{
+		return false;
+	}
+	ACataclysmFloorObstacle* const Pit = ACataclysmFloorObstacle::Place(
+		World, *Mode->CurrentFloor, ObstacleBlock(Middle, 2, 2), ECataclysmObstacleKind::Pit, CryptquakeRow, FName(TEXT("Death")));
+	if (!TestNotNull(TEXT("a pit was placed"), Pit))
+	{
+		return false;
+	}
+	Pit->Raise();
+
+	const double Half = Pit->HalfWidthCm();
+	const auto Stops = [&](double X, double Y)
+	{
+		const FVector Where = FVector(Pit->GetActorLocation().X + X * Half, Pit->GetActorLocation().Y + Y * Half, Pit->FloorHeight() + 100.0);
+		return Pit->PitBlocker() && Pit->PitBlocker()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
+			&& Pit->PitBlocker()->OverlapComponent(Where, FQuat::Identity, FCollisionShape::MakeSphere(1.0f));
+	};
+	for (const double Side : {-1.0, 1.0})
+	{
+		TestTrue(TEXT("its sides stop a step"), Stops(0.97 * Side, 0.0) && Stops(0.0, 0.97 * Side));
+		for (const double Other : {-1.0, 1.0})
+		{
+			TestTrue(TEXT("just inside a slanted side it stops too"), Stops(0.77 * Side, 0.77 * Other));
+			TestFalse(TEXT("the square's corner is floor to walk on"), Stops(0.9 * Side, 0.9 * Other));
+			TestFalse(TEXT("and is not counted as the pit"),
+					  Pit->IsInThePit(Pit->GetActorLocation() + FVector(0.9 * Side * Half, 0.9 * Other * Half, 0.0)));
+		}
+	}
+	TestTrue(TEXT("its middle stops a step"), Stops(0.0, 0.0));
+	const UCataclysmPitNavigationBlock* const Hole = Cast<UCataclysmPitNavigationBlock>(Pit->NavigationBlock());
+	TestTrue(TEXT("and the hole in the navigation mesh has the same eight sides"), Hole && Hole->Corners.Num() == 8);
+
+	// WHOEVER A SKILL PUTS INTO IT IS PUT OUT AT ITS EDGE, which `UWorld::FindTeleportSpot` tries once: a user who goes to its
+	// shot over the pit, a pulled enemy. With several bodies that crossed, their ways out were added up and it found nothing.
+	const double PlayersZ = CellAtThePlayersHeight(Mode, Player, Middle).Z;
+	const auto At = [&](double X, double Y) { return FVector(Pit->GetActorLocation().X + X, Pit->GetActorLocation().Y + Y, PlayersZ); };
+	FVector Beside = At(600.0, 0.0);
+	TestTrue(TEXT("CONTROL: beside the pit there is room where it was asked for"),
+			 World->FindTeleportSpot(Player.Character, Beside, FRotator::ZeroRotator) && FVector::Dist2D(Beside, At(600.0, 0.0)) < 1.0);
+	for (const FVector2D& Into : {FVector2D(200.0, 200.0), FVector2D(150.0, 0.0), FVector2D(-150.0, 0.0), FVector2D(60.0, -300.0)})
+	{
+		FVector Spot = At(Into.X, Into.Y);
+		const bool bFound = World->FindTeleportSpot(Player.Character, Spot, FRotator::ZeroRotator);
+		TestTrue(FString::Printf(TEXT("**(%.0f, %.0f) from its middle: room is found, at (%.0f, %.0f)**"), Into.X, Into.Y,
+								 Spot.X - Pit->GetActorLocation().X, Spot.Y - Pit->GetActorLocation().Y), bFound);
+		TestFalse(TEXT("outside the pit"), Pit->IsInThePit(Spot));
+		TestTrue(TEXT("at its nearest edge and on the floor"), FVector::Dist2D(Spot, At(Into.X, Into.Y)) < 320.0 && FMath::Abs(Spot.Z - PlayersZ) < 5.0);
+	}
+	return true;
+}
+
+// NEVER TWO OF THE SWARM IN ONE PLACE. Where there is no room the rest wait below and come when it is free.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakeCrowdedRimTest,
+	"Cataclysm.DungeonModifierEffects.CryptquakesSwarmWaitsForRoomRatherThanStandingInEachOther",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCryptquakeCrowdedRimTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {CryptquakeRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmFloorObstacle* const Pit = BeatUntilAWarning(Mode, BeatsFor(Effects::CryptquakeSecondsBetween) + 40);
+	if (!TestNotNull(TEXT("a warning was placed"), Pit))
+	{
+		return false;
+	}
+	Beat(Mode, WarningBeats());
+	if (!TestFalse(TEXT("set-up: it collapsed"), Pit->IsWarning()))
+	{
+		return false;
+	}
+	// FAR MORE THAN CAN STAND THERE. Nothing walks in this world, so whoever has come stays where it is.
+	constexpr int32 Many = 200;
+	Pit->StillToCome = Many;
+	Beat(Mode, 4);
+	const int32 Waiting = Pit->StillToCome;
+	TestTrue(FString::Printf(TEXT("some came and %d still wait"), Waiting), Waiting > 0 && Waiting < Many);
+	TestTrue(FString::Printf(TEXT("**no two in one place: the nearest stand %.0f cm apart**"), ClosestTwoOfTheSwarm(Mode)),
+			 ClosestTwoOfTheSwarm(Mode) >= 2.0 * Effects::CryptquakeSwarmRoomCm - 1.0);
+
+	Mode->ClearFloorEnemies();
+	Beat(Mode, 1);
+	TestTrue(TEXT("**as soon as there is room the next come**"), Pit->StillToCome < Waiting);
 	return true;
 }
 
@@ -53157,7 +53393,17 @@ bool FCataclysmCryptquakeCapTest::RunTest(const FString& Parameters)
 	}
 	StandThePlayerAt(Player, CellAtThePlayersHeight(Mode, Player, Middle));
 
-	Beat(Mode, BeatsFor(Effects::CryptquakeSecondsBetween) * Effects::CryptquakeMostSections * 2 + 80);
+	// THE SWARM AND ITS MARKS ARE TAKEN AWAY ON EVERY BEAT: nothing walks in this world, and what a creature stands on is never
+	// closed. In play they leave their places for the player at once.
+	for (int32 Left = BeatsFor(Effects::CryptquakeSecondsBetween) * Effects::CryptquakeMostSections * 2 + 80; Left > 0; --Left)
+	{
+		Beat(Mode, 1);
+		Mode->ClearFloorEnemies();
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			It->Destroy();
+		}
+	}
 	TestEqual(FString::Printf(TEXT("three sections and no more (%d squares near the player still allowed)"),
 							  SectionsStillAllowed(Mode, Player)),
 			  Mode->CryptquakeSectionsCollapsed(), Effects::CryptquakeMostSections);
@@ -54532,39 +54778,15 @@ bool FCataclysmWildMagicSmallPoolTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// ISSUE #2219. A Cryptquake collapse sometimes brought no creatures: the angle they arrive at was drawn, and when it
-// pointed at rock the fallback looked around the pit's own centre, whose cells are rock once it has collapsed.
+// ISSUE #2219. A Cryptquake collapse sometimes brought no creatures: they were looked for on one side of the pit, by chance,
+// and that side could be rock.
 namespace CataclysmDungeonModifierEffectsTest
 {
-	/** The angle `BringCreaturesNear` looks along, pinned in degrees and put back to "drawn" afterwards. */
-	struct FBringCreaturesAnglePinned
-	{
-		explicit FBringCreaturesAnglePinned(float Degrees)
-		{
-			Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.BringCreaturesAngle"));
-			if (Variable)
-			{
-				Variable->Set(*FString::SanitizeFloat(Degrees), ECVF_SetByConsole);
-			}
-		}
-
-		~FBringCreaturesAnglePinned()
-		{
-			if (Variable)
-			{
-				Variable->Set(TEXT("-1"), ECVF_SetByConsole);
-			}
-		}
-
-		IConsoleVariable* Variable = nullptr;
-	};
-
 	/**
-	 * A 2 by 2 block of floor and an angle, in degrees, such that the point the swarm would arrive beside -- 600 cm
-	 * from the block's centre at that angle -- has no floor cell within reach once the block is rock. That is a block
-	 * against a wall at least two cells thick. False when the floor has none.
+	 * A 2 by 2 block of floor with a whole side of it against a wall at least two cells thick: 600 cm from its middle on that
+	 * side no floor cell is within reach. False when the floor has none.
 	 */
-	bool APitSiteAgainstRock(const ACataclysmDungeonFloor& Floor, TArray<FIntPoint>& OutCells, float& OutDegrees)
+	bool APitSiteAgainstRock(const ACataclysmDungeonFloor& Floor, TArray<FIntPoint>& OutCells)
 	{
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		const float Away = FCataclysmFloorGenerator::CellSizeCm * 1.5f;
@@ -54598,7 +54820,6 @@ namespace CataclysmDungeonModifierEffectsTest
 				if (!bFloorInReach)
 				{
 					OutCells = Block;
-					OutDegrees = Degrees;
 					return true;
 				}
 			}
@@ -54608,7 +54829,7 @@ namespace CataclysmDungeonModifierEffectsTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakeAgainstRockTest,
-	"Cataclysm.DungeonModifierEffects.CryptquakeBringsItsSwarmWhenTheAngleItArrivesAtPointsAtRock",
+	"Cataclysm.DungeonModifierEffects.CryptquakeBringsItsWholeSwarmWhenThePitLiesAgainstRock",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCryptquakeAgainstRockTest::RunTest(const FString& Parameters)
@@ -54630,13 +54851,9 @@ bool FCataclysmCryptquakeAgainstRockTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// A PIT AGAINST ROCK, AND THE ANGLE THAT POINTS AT THE ROCK, searched for by seed: a block the floor lets a pit
-	// take, where the point the swarm would arrive beside has no floor in reach. THE FALLBACK AROUND THE PIT'S CENTRE
-	// FINDS NOTHING EITHER, on any floor: the cells beside a 2 by 2 pit are 632 cm from its centre and the search
-	// reaches 600. So before issue #2219 was fixed this brought no creature at all.
+	// A PIT AGAINST ROCK, searched for by seed: a block the floor lets a pit take, with no floor on one side of it.
 	TWeakObjectPtr<ACataclysmFloorObstacle> Warning;
 	TArray<FIntPoint> Pit;
-	float Degrees = 0.0f;
 	int32 SeedUsed = 0;
 	for (int32 Seed = 1; Seed <= 20 && !Warning.IsValid(); ++Seed)
 	{
@@ -54646,7 +54863,7 @@ bool FCataclysmCryptquakeAgainstRockTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		Mode->ClearFloorEnemies();
-		if (APitSiteAgainstRock(*Mode->CurrentFloor, Pit, Degrees))
+		if (APitSiteAgainstRock(*Mode->CurrentFloor, Pit))
 		{
 			Warning = Mode->WarnOfAnObstacle(Pit, ECataclysmObstacleKind::Pit, CryptquakeRow);
 			SeedUsed = Seed;
@@ -54656,15 +54873,9 @@ bool FCataclysmCryptquakeAgainstRockTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	AddInfo(FString::Printf(TEXT("cryptquake against rock: dungeon seed %d, pit corner %s, angle %.0f degrees"), SeedUsed,
-							*Pit[0].ToString(), Degrees));
+	AddInfo(FString::Printf(TEXT("cryptquake against rock: dungeon seed %d, pit corner %s"), SeedUsed, *Pit[0].ToString()));
 	TestEqual(TEXT("set-up: no creature before the collapse"), Mode->FloorEnemies.Num(), 0);
 
-	FBringCreaturesAnglePinned Pinned(Degrees);
-	if (!TestNotNull(TEXT("the angle can be pinned"), Pinned.Variable))
-	{
-		return false;
-	}
 	Beat(Mode, WarningBeats());
 	if (!TestTrue(TEXT("set-up: the section collapsed"), Warning.IsValid() && !Warning->IsWarning()))
 	{
@@ -54686,7 +54897,18 @@ bool FCataclysmCryptquakeAgainstRockTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("and within two cells of the pit's edge"),
 				 Cell.X >= Pit[0].X - 2 && Cell.X <= Pit[0].X + 3 && Cell.Y >= Pit[0].Y - 2 && Cell.Y <= Pit[0].Y + 3);
 	}
-	TestEqual(TEXT("three creatures came, though the angle pointed at rock"), Swarm,
+	TestTrue(TEXT("no two of them in one place"), ClosestTwoOfTheSwarm(Mode) >= 2.0 * Effects::CryptquakeSwarmRoomCm - 1.0);
+	// WHOEVER HAD NO ROOM COMES WHEN THOSE BEFORE IT HAVE GONE, which here they do only because they are taken away.
+	for (int32 Left = 8; Left > 0 && Warning->StillToCome > 0; --Left)
+	{
+		Mode->ClearFloorEnemies();
+		Beat(Mode, 1);
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
+		{
+			Swarm += IsValid(Creature) ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("the whole swarm came, though one side of the pit is rock"), Swarm,
 			  Effects::CryptquakeCreaturesPerSection);
 	return true;
 }

@@ -67,7 +67,7 @@ def test_the_obstacle_puts_a_material_that_takes_a_colour_on_the_cube() -> None:
     assert "FObjectFinder<UMaterialInterface> Painted(PaintedMaterialPath)" in constructor
     assert "Drawn->SetMaterial(0, Painted.Object);" in constructor, "the cube is left in its own grey checker"
     draws = body(source, "void ACataclysmFloorObstacle::DrawAs(")
-    assert 'SetVectorParameterValue(TEXT("Color"), Primary * Brightness)' in draws
+    assert 'SetVectorParameterValue(TEXT("Color"), Primary)' in draws
 
 
 def test_a_raised_pillar_wears_the_walls_stone_and_their_tops_and_a_pit_does_not() -> None:
@@ -76,6 +76,11 @@ def test_a_raised_pillar_wears_the_walls_stone_and_their_tops_and_a_pit_does_not
     pillar = body(raises, "if (Kind == ECataclysmObstacleKind::Pillar)")
     assert pillar.index("DrawAs(") < pillar.index("WearTheWalls();"), "the walls' stone is put on before the size is set"
     assert raises.count("WearTheWalls();") == 1, "a pit is not a piece of wall"
+    # A PIT IS ITS OWN PICTURE SINCE 2026-12-30 (Cryptquake's pits of bone): its cube is hidden, and it opens by itself.
+    assert "OpenThePit();" in raises and "WearTheWalls" not in body(source, "void ACataclysmFloorObstacle::OpenThePit()")
+    places = body(source, "ACataclysmFloorObstacle* ACataclysmFloorObstacle::Place(")
+    assert places.index("Obstacle->OnFloor = ") < places.index("Obstacle->DrawAs("), "the floor is known before anything is drawn"
+    assert "Obstacle->Drawn->SetVisibility(false);" in places
     assert "Obstacle->OnFloor = const_cast<ACataclysmDungeonFloor*>(&Floor);" in body(
         source, "ACataclysmFloorObstacle* ACataclysmFloorObstacle::Place("
     )

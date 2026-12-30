@@ -20,8 +20,8 @@ art pack) or "built" (already in the game).** The War Cataclysm's boss is propos
 - **The three sources read for the headstones give no time in seconds.** None says how often a spawner makes a
   creature or how long one takes to break. One gives a ratio of health. So a headstone's health, its timer and the
   schedule are judgements. See "What the research settles, and what it does not".
-- **Whether a ground marker shows through Necrotic Ground's fog is not known, because nobody has seen that fog.** It
-  is set to hide up to 70% of what lies under it. The rule that every attack can be seen comes first.
+- **A red warning is drawn over Necrotic Ground's fog**, since 2026-12-30. Ground that hurts lies under the fog, which thins
+  out over it. Until then the fog hid up to 70% of what lay under it. The rule that every attack can be seen comes first.
 - **How far the game's pull goes is not known.** The game has one: the Wraith's Soul Grab is `ForcedMovement=Pull`
   in the design document, and that name is in `CataclysmSkillShape.cpp`. Whether it can pull for 3 seconds without
   stopping, and pull many creatures at once, was not read.
@@ -712,7 +712,7 @@ design document. The session that builds this fight checks each.
 | Moving the player | The Wraith's Soul Grab (`ForcedMovement=Pull` in the design document; the name is in `CataclysmSkillShape.cpp`) | A pull that lasts 3.1 s and acts on the player and on every Risen; the Grasp's drag |
 | An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health by a random draw within two limits, with a health bar and a word under it, as the design document gives a Rift's altar |
 | An arrow at the screen's edge for something off screen | Not looked for | For active headstones |
-| A fog over the floor | Code for a still fog over a whole floor: Necrotic Ground's `UExponentialHeightFogComponent` (`NecroticGroundFog`). The owner has never seen it in play; the likely cause and an uncompiled fix are in issue #3251, on the backlog | A fog that moves: later work on top of the modifier's fog |
+| A fog over the floor | Necrotic Ground's low fog, `ACataclysmLowFog`: banks that drift over the whole floor below the knee, since 2026-12-30 | Nothing |
 | Necrotic Ground: halved healing, the player's burn, creatures' regeneration | Built, as a dungeon modifier a run may roll | The modifier on this floor always, whatever the run rolled, and without the boss's regeneration |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |

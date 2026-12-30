@@ -470,7 +470,7 @@ public:
 	/** The material the look is drawn with. It can be pointed elsewhere for one session with
 	 *  `Cataclysm.HazardGround.Material`, which is how a test makes it missing. */
 	static const TCHAR* const HazardMaterialPath;
-	/** The same look as a picture on the floor, which is what is seen everywhere but in Necrotic Ground's fog. */
+	/** The same look as a picture on the floor, which is what is seen. The other is for a game in which this one is not ready. */
 	static const TCHAR* const HazardFloorMaterialPath;
 
 	/**

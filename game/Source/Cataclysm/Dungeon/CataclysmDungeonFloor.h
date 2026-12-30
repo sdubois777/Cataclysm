@@ -320,8 +320,8 @@ public:
 	 * wall's inner face. MARKS, AND NOTHING ELSE: they "change nothing in play", so their section is made with no
 	 * collision. `ColosseumPathHeightCm` is clear of the floor's top, and under the centre stone's 1 cm so the stone is
 	 * drawn over the crossing. HALF A CENTIMETRE SINCE 2026-12-30, when the stone came down from 2 cm to 1; it was 1 cm.
-	 * Half a centimetre is what a raised pit's plate stands over the floor without flickering against it
-	 * (`ACataclysmFloorObstacle::PitTopAboveFloorCm`, seen in play, issue #2989).
+	 * Half a centimetre is what a raised pit's plate stood over the floor without flickering against it, while a pit was
+	 * a plate (seen in play, issue #2989).
 	 */
 	static constexpr float ColosseumPathHalfWidthCm = 100.0f;
 	static constexpr float ColosseumPathHeightCm = 0.5f;

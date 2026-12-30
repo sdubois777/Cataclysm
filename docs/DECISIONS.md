@@ -23,10 +23,11 @@ logs left of that day is the Sacrificial dungeon 111 (Soul Chains, "Gated shortc
 - **A raised pillar is a piece of wall.** It wears the stone of the floor's walls and their broken tops: two pieces of 4 by 2 m on a cell
   of 4 by 4 m, laid by the rule the floor's own are laid by (`ACataclysmDungeonFloor::WallTopsOver`, taken out of `LayTheWallTops`).
   A judgement: the owner read these blocks as wall, and a passage closed by wall is what they are until each gate has its own look.
-- **The warning plate and a pit's plate take their Cataclysm's colour**, as was meant from the start: the cube now wears
-  `BasicShapeMaterial`, so the colour that was always set is seen. A raised pit is near black (`PitBrightness` 0.05).
+- **A pillar's warning plate takes its Cataclysm's colour**, as was meant from the start: the cube now wears
+  `BasicShapeMaterial`, so the colour that was always set is seen. A pit is no plate any more: the entry after this one makes it a pit
+  of bones with its own picture, and its cube is hidden.
 - **Not built here:** the approved looks of the gates themselves (Soul Chains' rusted chains, the Warzone's gate of planks,
-  `looks_of_enemies_and_objects_for_the_owner_2026-12-23.md`) and Cryptquake's pits of bone.
+  `looks_of_enemies_and_objects_for_the_owner_2026-12-23.md`).
 - **The same bare cube stood in two more places** (the second reader of this change). **A wall a skill raises** (`ACataclysmTerrain`,
   along a line or in a ring) is a wall of the dungeon to look at, which its own source says the cube was chosen for: it wears the stone of
   the floor's walls, and a skill's own look is drawn over it as before. Where there is no floor it is a painted cube, a dark grey (`4A4642`,
@@ -123,6 +124,40 @@ Feeding Dark on Aura, Many Arms on Ultimate, Emberhaul on Movement. What is chos
 Its last line counts what the boss began, what the player used, the out-of-place lines with the first five, and the side finding of the
 first writing (a material drawn as the default one for a missing usage flag) only when it showed. NOT RUN YET: nothing in this entry
 about the scene has been seen on the machine.
+
+---
+
+## 2026-12-30 — Cryptquake opens pits of bones, and Necrotic Ground's fog is low and thin
+
+**The project owner, 2026-12-27, on Cryptquake:** "still doesn't do anything and is just grey squares that block your movement instead of pits of bone".
+**And 2026-12-26, on Necrotic Ground:** "making it impossible to see much of anything, needs to be pulled back a lot, and turned into an actual fog effect I
+think."
+
+**Cryptquake.** The rule did run: the logs show one or two sections a floor. It could not be seen for what it was. A section was the engine's grey cube pressed
+flat, and three of the floor's own creatures came beside it.
+
+- **A section is a pit of old bones in the floor.** For one second the slabs crack, then they fall in from the middle outward. The pit looks 1.5 m deep; plates
+  of the floor hang at its rim and skeleton hands reach over it.
+- **It stays a hole you walk around**, as the owner chose on 2026-11-29. What stops a step is what is seen to be open: eight sides, no longer a square. Shots
+  still fly over it.
+- **Eight skeletons climb out of it, over its rim on every side**, and come for the player. They wear the body of the Risen of the Death arena, have an Imp's
+  health and hit, are Common, and take 1.5 seconds to climb. Before, it was three of whatever the floor had.
+- **It falls where the player sees it:** 6 to 9 m away first, and up to 12 m only when there is no room nearer. Before, it was always 6 to 12 m, and the picture
+  ends about 8 m to each side.
+- **Every 10 seconds and three sections a floor stay.**
+
+**Necrotic Ground.** The fog was the engine's height fog. It was half as thick only every 5 m upward, so it filled the whole 8 m to the camera and hid up to 70% of
+everything under one flat colour.
+
+- **It is banks of fog that drift low over the floor**, with bare floor between them, in three layers at 14, 30 and 48 cm: below the knee, so enemies stand out
+  of it.
+- **It hides at most 39% of the floor where it is thickest.** In a drawing of it from the game's camera that was 11% on the average.
+- **Red warnings and the effects of skills are drawn over it.** Ground that hurts is the floor itself and lies under it, so over such ground the fog thins out
+  to less than a third of its strength.
+- **What it does stays:** the whole floor counts as fog, with the healing cut, the burn and the regeneration of the row.
+
+**Whose decision.** The words above are the owner's. Every number is the working session's judgement: eight skeletons because the owner kills about sixty
+enemies a minute, so a section is eight seconds' work. How both look was judged in drawings outside the engine and has still to be seen in the game.
 
 ---
 
