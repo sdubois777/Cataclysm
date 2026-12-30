@@ -1257,6 +1257,70 @@ bool FCataclysmPlacedBossDropsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * AN ORDINARY DUNGEON CUT TO ONE FLOOR: its boss stands at the exit of that floor, seals the stairs while it lives, and pays
+ * what a dungeon's last boss pays, one item at the tier's best rarity and one below. The owner, 2026-12-27: "If you reduce
+ * the number of floors in a dungeon to 1, they stop spawning bosses." Prints "ONE FLOOR".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossOneFloorTest,
+	"Cataclysm.PlacedBoss.AnOrdinaryDungeonOfOneFloorHasItsLastBossAndTheItemsOfALastBoss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossOneFloorTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// PLAY BEGUN, so the game mode hears the boss die (`AFloorBossesDeathDropsItsGuaranteedItems` says why).
+	Mode->StartPlay();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 1, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None,
+							  /*bWakeTheBoss=*/true, ECataclysmType::Demonic) == INDEX_NONE
+		|| !TestEqual(TEXT("set-up: it is one floor deep"), Mode->ChooseTotalFloors(), 1))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* const Boss = BossFloorGatekeeper(Mode);
+	if (!TestTrue(TEXT("**its one floor has a boss at the exit**"), Mode->FloorBrief.bBossAtTheExit)
+		|| !TestNotNull(TEXT("**and it stands there**"), Boss))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the stairs are sealed while it lives"), Mode->StairsSealedBy().IsEmpty());
+
+	ECataclysmRarity Best = ECataclysmRarity::Everyday;
+	ECataclysmRarity Below = ECataclysmRarity::Everyday;
+	BestAndBelow(World, Best, Below);
+	const TMap<ECataclysmRarity, int32> Before = GuaranteedItemsStanding(World);
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	const TMap<ECataclysmRarity, int32> After = GuaranteedItemsStanding(World);
+	AddInfo(FString::Printf(TEXT("ONE FLOOR: its boss dropped %d guaranteed items"),
+							GuaranteedItemsInAll(After) - GuaranteedItemsInAll(Before)));
+	TestEqual(TEXT("**it drops what a last boss drops: two items**"),
+			  GuaranteedItemsInAll(After) - GuaranteedItemsInAll(Before), 2);
+	TestEqual(TEXT("one at the tier's best"), After.FindRef(Best) - Before.FindRef(Best), 1);
+	TestEqual(TEXT("one a rung below"), After.FindRef(Below) - Before.FindRef(Below), 1);
+	TestTrue(TEXT("and the stairs are open"), Mode->StairsSealedBy().IsEmpty());
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // The Demonic Cataclysm's boss is the Psyker, and a load puts it back as the Psyker. Issue #3037, slice S4.
 // ---------------------------------------------------------------------------

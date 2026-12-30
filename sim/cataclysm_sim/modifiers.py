@@ -231,17 +231,29 @@ assert any(name == DEMONIC_GUIDE for name, _ in MODIFIERS['Demonic']), DEMONIC_G
 
 #: The rows a Hollow never draws, since 2026-12-23: the first shuts the way
 #: between its seals, the second opens chasms that would skip them, the third
-#: has a cart to walk beside, which nobody can who holds a seal. The game's
-#: `UCataclysmDungeonModifierRules::HollowPoolFor`.
-HOLLOW_NEVER_DRAWS = ('Lightforged Walls', 'Those in the Dark', 'Supply Lines')
+#: has a cart to walk beside, which nobody can who holds a seal. And the Reaper:
+#: the owner, 2026-12-27, "make it so the reaper can't spawn on the void quest
+#: dungeons". The game's `UCataclysmDungeonModifierRules::HollowPoolFor`.
+HOLLOW_NEVER_DRAWS = ('Lightforged Walls', 'Those in the Dark', 'Supply Lines',
+                      'The Reaper')
 assert any(name == HOLLOW_NEVER_DRAWS[0] for name, _ in MODIFIERS['Celestial'])
 assert any(name == HOLLOW_NEVER_DRAWS[1] for name, _ in MODIFIERS['Void'])
 assert any(name == HOLLOW_NEVER_DRAWS[2] for name, _ in MODIFIERS['War'])
+assert any(name == HOLLOW_NEVER_DRAWS[3] for name, _ in MODIFIERS['Death'])
 
-#: The rows a Horde and a Cataclysm dungeon never draw, since 2026-12-24: they
-#: need a floor made of halls, and in those two dungeons' arenas did nothing.
-#: The game's `UCataclysmDungeonModifierRules::RowsThatNeedHalls`.
-ARENA_NEVER_DRAWS = ('Lightforged Walls', 'Fragmented Reality', 'Soul Chains',
-                     'The Labrynth', 'Siege Lines')
+#: The rows a Horde never draws: the first five need a floor made of halls
+#: (2026-12-24), and the others need a way to go, stairs, or a last wave that can
+#: be killed to the last enemy, none of which its one arena of waves has. The
+#: owner, 2026-12-27, of Supply Lines, Blood Bond and the Demonic Guide:
+#: "shouldn't spawn in horde dungeons". The game's
+#: `UCataclysmDungeonModifierRules::RowsAHordeNeverHas`, in its order. A
+#: Cataclysm dungeon draws none at all: its boss's arenas hold no modifier.
+HORDE_NEVER_DRAWS = ('Lightforged Walls', 'Fragmented Reality', 'Soul Chains',
+                     'The Labrynth', 'Siege Lines',
+                     'Supply Lines', 'Demonic Guide', 'Funereal Procession',
+                     'Blood Bond', 'Blood Gates', 'Infernal Seals',
+                     'Sanctioned Passage', 'Unstable Portal', 'Abyssal Rifts',
+                     'Those in the Dark', 'Trial of Endurance',
+                     'Plague Convergence')
 assert all(any(name == row for column in MODIFIERS.values() for name, _ in column)
-           for row in ARENA_NEVER_DRAWS)
+           for row in HORDE_NEVER_DRAWS)

@@ -147,7 +147,8 @@ public:
 	 * The pool a Hollow of this tier draws from: `Pool` without the rows that keep the player from its seals, or do nothing
 	 * there. LIGHTFORGED WALLS shut the way between the seals until every enemy of a section is dead; THOSE IN THE DARK opens
 	 * chasms, which would skip a floor's seals and so are not opened there; SUPPLY LINES has a cart to walk beside, which
-	 * nobody can who holds a seal; THE DEMONIC GUIDE at `RiftWithoutTheGuideUpToTier` and below, as for a Rift
+	 * nobody can who holds a seal; THE REAPER, the owner, 2026-12-27: "We need to make it so the reaper can't spawn on the
+	 * void quest dungeons"; THE DEMONIC GUIDE at `RiftWithoutTheGuideUpToTier` and below, as for a Rift
 	 * (`RiftPoolFor`), because a place to stand on away from the guide costs health. The coordinating session, 2026-12-23.
 	 * The model's `HOLLOW_NEVER_DRAWS`.
 	 */
@@ -169,11 +170,28 @@ public:
 	static const TArray<FName>& LeftOutOf(ECataclysmDungeonPlace Place);
 
 	/**
-	 * THE SAME FOR A WHOLE DUNGEON, WHICH IS WHAT A DRAW ASKS: a Horde dungeon and a Cataclysm dungeon leave out all five
-	 * whatever their place, because their floors are arenas and not Halls. The coordinating session, 2026-12-24. The
-	 * model's `ARENA_NEVER_DRAWS`, so both draw from the same rows.
+	 * THE SAME FOR A WHOLE DUNGEON: a Horde dungeon leaves out `RowsAHordeNeverHas` whatever its place, because all its
+	 * floors are one arena.
 	 */
 	static const TArray<FName>& LeftOutOf(const FCataclysmDungeon& Dungeon);
+
+	/**
+	 * THE ROWS OF `Pool` THAT CAN WORK IN A DUNGEON, WHICH IS WHAT A DRAW ASKS AND WHAT A LOAD HOLDS A STANDING DUNGEON TO:
+	 * all but `LeftOutOf`, all but a Hollow's (`HollowPoolFor`), and NONE FOR A CATACLYSM DUNGEON, whose arenas hold no
+	 * modifier: until 2026-12-30 it drew some, which did nothing and were still named and counted in its score.
+	 */
+	static TArray<FCataclysmDungeonModifier> PoolThatWorksIn(const FCataclysmDungeon& Dungeon,
+															 const TArray<FCataclysmDungeonModifier>& Pool,
+															 int32 DifficultyTier);
+
+	/**
+	 * The seventeen rows that cannot work in a Horde dungeon, whose floors are waves in one arena without stairs: the five of
+	 * `RowsThatNeedHalls` and twelve more, each with its reason in the function. The owner, 2026-12-27: "Supply wagon probably
+	 * shouldn't spawn in horde dungeons", "Blood Bond can't spawn in horde dungeons", "Demonic Guide shouldn't spawn in horde
+	 * dungeons". The other nine did nothing there. THE REAPER STAYS: the owner, 2026-12-09, "It should be allowed". The
+	 * model's `HORDE_NEVER_DRAWS`.
+	 */
+	static const TArray<FName>& RowsAHordeNeverHas();
 
 	/** The five rows that do nothing on a floor that is not Halls, unless the place gives them a form of its own. */
 	static const TArray<FName>& RowsThatNeedHalls();

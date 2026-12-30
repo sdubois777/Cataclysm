@@ -772,6 +772,14 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	TMap<FName, float> AilmentChances;
 
 	/**
+	 * The ailments the skill dealing this blow lays by its own sentence, or a running buff lays with it, one bit each
+	 * (`UCataclysmAilments::BitOf`). The blow does not roll those: whoever set this lays each once through
+	 * `UCataclysmAilments::LayStated`, or `ApplyBurn` for a burn, with the character's own chance in its strength.
+	 * Nought for a blow that lays none of its own, and for an extra strike, which nothing is laid after.
+	 */
+	int32 AilmentsItsSkillLays = 0;
+
+	/**
 	 * The share of the target's current health each tick of this effect takes,
 	 * as a fraction, so 0.01 is 1%. Or -1 for every effect that is not Void
 	 * Splinter. Issue #915.
@@ -2870,6 +2878,9 @@ public:
 	 * `StatedMagnitudeDataName` above gives.
 	 */
 	static const TCHAR* ShareOfCurrentHealthDataName;
+
+	/** The name `FCataclysmHitDelivery::AilmentsItsSkillLays` travels under on a damage effect. */
+	static const TCHAR* AilmentsItsSkillLaysDataName;
 
 	/**
 	 * The name `FCataclysmHitDelivery::EnemiesStruckTogether` travels under on

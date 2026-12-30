@@ -79,7 +79,8 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 
 	/**
 	 * Whether a thing of `Row` may stand at `Where` beside `Others`. Yes for a row without its models, which is not solid.
-	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark, nor end at a section barrier that will open. AND NONE STANDS ON A
+	 * NO WAY MAY LEAD OVER A CHASM of Those in the Dark OR THROUGH THE THREE BY THREE CELLS ROUND IT, where its pull is not
+	 * walked out of (2026-12-30), nor end at a section barrier that will open. AND NONE STANDS ON A
 	 * SQUAD'S PLACE of a War field, which that floor keeps free (`OnASquadsPlace`).
 	 *
 	 * NOR IN THE WAY OF SUPPLY LINES' WAGON OR OF FUNEREAL PROCESSION. The coordinating session, 2026-12-23. Their ways are

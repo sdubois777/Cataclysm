@@ -651,18 +651,21 @@ bool FCataclysmEmpireTreeWalkPerTypeTest::RunTest(const FString&)
 	const int32 Types = Deep->ActiveCataclysms.Num();
 	const int32 Added = Deep->Dungeons.Num() > 0 && Plain->Dungeons.Num() > 0
 		? Deep->Dungeons[0].Floors - Plain->Dungeons[0].Floors : -1;
+	// A COW LEVEL KEEPS ITS FLOORS, since 2026-12-30; the two runs make the same dungeons in the same order.
 	int32 OneFloor = 0;
-	for (const FCataclysmDungeon& Dungeon : Flat->Dungeons)
+	for (int32 Index = 0; Index < Flat->Dungeons.Num() && Plain->Dungeons.IsValidIndex(Index); ++Index)
 	{
-		OneFloor += Dungeon.Floors == 1 ? 1 : 0;
+		const FCataclysmDungeon& Dungeon = Flat->Dungeons[Index];
+		const bool bCow = Dungeon.SubType == ECataclysmDungeonSubType::CowLevel;
+		OneFloor += Dungeon.Floors == (bCow ? Plain->Dungeons[Index].Floors : 1) ? 1 : 0;
 	}
 
-	AddInfo(FString::Printf(TEXT("PER TYPE: %d active types add %d floors; %d of %d dungeons at one floor"), Types, Added,
+	AddInfo(FString::Printf(TEXT("PER TYPE: %d active types add %d floors; %d of %d dungeons at one floor, or a Cow Level at its own"), Types, Added,
 							OneFloor, Flat->Dungeons.Num()));
 	TestTrue(TEXT("set-up: the run faces at least one type"), Types > 0);
 	TestEqual(TEXT("2 floors for each active type"), Added, 2 * Types);
 	TestTrue(TEXT("set-up: a surge landed"), Flat->Dungeons.Num() > 0);
-	TestEqual(TEXT("500 floors fewer leaves every dungeon one floor"), OneFloor, Flat->Dungeons.Num());
+	TestEqual(TEXT("500 floors fewer leaves every dungeon one floor, and a Cow Level its own"), OneFloor, Flat->Dungeons.Num());
 	return true;
 }
 
@@ -847,14 +850,16 @@ bool FCataclysmEmpireTreeWalkTacticalSurgeTest::RunTest(const FString&)
 			continue;
 		}
 		++Checked;
-		HalvedRight += (B.Floors == FMath::DivideAndRoundUp(A.Floors, 2) && B.UpgradeFloors == 0
+		// A COW LEVEL KEEPS ITS FLOORS, since 2026-12-30.
+		const int32 Expected = A.SubType == ECataclysmDungeonSubType::CowLevel ? A.Floors : FMath::DivideAndRoundUp(A.Floors, 2);
+		HalvedRight += (B.Floors == Expected && B.UpgradeFloors == 0
 						&& B.BaseFloors() == B.Floors) ? 1 : 0;
 	}
 
 	AddInfo(FString::Printf(TEXT("TACTICAL SURGE: %d dungeons, %d not Quests, %d of them halved as made; %d Quests"),
 							Plain->Dungeons.Num(), Checked, HalvedRight, Quests));
 	TestTrue(TEXT("set-up: the surge made a dungeon that is not a Quest"), Checked > 0);
-	TestEqual(TEXT("every one is made with half its floors, none counted as added"), HalvedRight, Checked);
+	TestEqual(TEXT("every one is made with half its floors, a Cow Level with all of them, none counted as added"), HalvedRight, Checked);
 	return true;
 }
 

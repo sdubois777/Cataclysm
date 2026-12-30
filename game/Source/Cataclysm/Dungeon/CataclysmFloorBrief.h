@@ -120,6 +120,13 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	bool bTheDarkFloor = false;
 
 	/**
+	 * Whether the floor belongs to a dungeon of the empire. Set by `ACataclysmDungeonGameMode::DungeonIdentity`; false on a
+	 * floor opened without one, whose stairs go down for ever. READ ONLY BY `BossAtTheExit`: a dungeon of the empire has
+	 * its final boss although it is one floor deep. 2026-12-30.
+	 */
+	bool bOfTheEmpire = false;
+
+	/**
 	 * The seed of the dungeon as a whole, which an Ascendant's Edicts are drawn
 	 * on, or nought for "the same as `DungeonSeed`". Since 2026-10-22.
 	 *

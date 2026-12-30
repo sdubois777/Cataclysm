@@ -284,19 +284,20 @@ int32 UCataclysmEquipmentComponent::ClearResidueOnEveryWornItem()
 namespace CataclysmConsumptionThreshold
 {
 	/**
-	 * `docs/Cataclysm_GDD_v2.md`, "The Consumption Threshold, one per difficulty tier", tier 1 first. Derived there, not
-	 * chosen; `tools/tests/test_the_consumption_threshold_is_the_designs.py` reads these lines and that table and fails
-	 * when they differ. One per line, so a change to one tier is a change to one line. Issue #1251.
+	 * `docs/Cataclysm_GDD_v2.md`, "The Consumption Threshold, one per difficulty tier", tier 1 first: 1.1 times a full set
+	 * of the best rarity the tier drops since 2026-12-30, tiers 6 to 8 stated. `tools/tests/
+	 * test_the_consumption_threshold_is_the_designs.py` reads these lines and that table and fails when they differ. One
+	 * per line, so a change to one tier is a change to one line. Issue #1251.
 	 */
 	constexpr float ByTier[] = {
-		1950.0f, // tier 1
-		2400.0f, // tier 2
-		2900.0f, // tier 3
-		3400.0f, // tier 4
-		3950.0f, // tier 5
-		4500.0f, // tier 6
-		5050.0f, // tier 7
-		5600.0f, // tier 8
+		4000.0f, // tier 1
+		5000.0f, // tier 2
+		6000.0f, // tier 3
+		7000.0f, // tier 4
+		8000.0f, // tier 5
+		8350.0f, // tier 6
+		8700.0f, // tier 7
+		9000.0f, // tier 8
 	};
 	static_assert(UE_ARRAY_COUNT(ByTier) == 8, "one Consumption Threshold for each of the eight difficulty tiers");
 }

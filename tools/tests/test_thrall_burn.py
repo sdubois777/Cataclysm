@@ -84,7 +84,7 @@ def test_a_thrall_is_a_creature_the_player_commands() -> None:
 
 def test_apply_burn_multiplies_its_figure_by_the_level_factor() -> None:
     burn = body(code(EFFECTS_CPP), "bool UCataclysmSkillEffects::ApplyBurn(")
-    assert "Burn.DamagePerTickAgainst(HitDamage) * FMath::Max(0.0f, LevelFactor)" in burn, (
+    assert "Burn.DamagePerTickAgainst(HitDamage) * Strength * FMath::Max(0.0f, LevelFactor)" in burn, (
         "ApplyBurn does not multiply the burn's figure by LevelFactor (Q4)")
 
 

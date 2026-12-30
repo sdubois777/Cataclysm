@@ -2114,8 +2114,8 @@ private:
 	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
 
 	/**
-	 * An Imp that a rule raises from the ground claws its way out of it (ruled 2026-12-23): Grave Tide's, "rise from the ground",
-	 * and Cryptquake's, "from below". The other kinds have no movement for it and stand there at once.
+	 * An Imp that a rule raises from the ground claws its way out of it (ruled 2026-12-23): Grave Tide's, "rise from the ground".
+	 * The other kinds have no movement for it and stand there at once.
 	 */
 	void LetAnImpClawOut(class ACataclysmEnemyCharacter* Risen) const;
 
@@ -3191,8 +3191,8 @@ public:
 	 * is. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
 	 *
 	 * A PLAYER CANNOT LEAD ONE ANYWHERE, so a floor rule that makes a creature unkillable where it stands makes one of
-	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The two rules that could,
-	 * Shadowy Enemies and Necrotic Ground, ask this.
+	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The rule that could,
+	 * Necrotic Ground, asks this.
 	 */
 	static bool CreatureCannotMove(const AActor* Creature);
 
@@ -3200,7 +3200,7 @@ public:
 	 * The fog Necrotic Ground draws over this floor, or null when the floor has none: before the row's first beat, and
 	 * on a floor without the row. Issue #3026.
 	 */
-	class UExponentialHeightFogComponent* NecroticGroundFogNow() const;
+	class ACataclysmLowFog* NecroticGroundFogNow() const;
 
 	/** Whether a Heavenly Core stands on this floor. */
 	bool HeavenlyCoreStands() const { return HeavenlyCoreNow() != nullptr; }
@@ -3295,8 +3295,19 @@ public:
 
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
-	 * contributions: 1.75 at tier 1, 1.89 at tier 2, then 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 since
-	 * 2026-12-21 (five from tier 3 until then). Every arena of every Cataclysm, at both rungs.
+	 * contributions: 1.75 at tier 1, then 4.44, 3.94, 5.5, 5.9, 6.2, 6.55 and 6.7 at tiers 2 to 8 since 2026-12-30. Every
+	 * arena of every Cataclysm, at both rungs; the Warlord takes 0.6 of it from tier 2
+	 * (`ACataclysmWarlordCharacter::ShareOfTheArenasHealth`).
+	 *
+	 * SINCE 2026-12-30, FROM THE OWNER'S PLAY. The project owner, 2026-12-27: "It feels like i'm just breezing through 3 and
+	 * 4. Same with the bosses". Their fights in the logs: 44 to 61 seconds at tier 2, 23, 37 and 50 at tier 3, 14, 19 and
+	 * 26 at tier 4, and 90 for tier 4's Warlord, against 64 to 496 at tier 1. The ordinary re-fit of the same day
+	 * (`UCataclysmEnemyScore::HealthScaleByTier`) multiplies these bosses too, so the health they stand on is x2.35 at tier
+	 * 2, x3.4 at tier 3 and x5.2 at tier 4 of what it was, and x5.2 at tiers 5 to 8. Expected at the same damage: about 2
+	 * minutes at tier 2 (longer for its Warlord), 78 to 170 seconds at tier 3, 73 to 135 seconds at tier 4 and about 4 minutes 40 seconds for its
+	 * Warlord. The coordinating session's ruling. `docs/DECISIONS.md`, 2026-12-30.
+	 *
+	 * WHAT CAME BEFORE, 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 and 1.89 at tier 2 included:
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3325,12 +3336,23 @@ public:
 	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 2.32f, 2.65f, 2.83f, 2.99f, 3.16f, 3.24f };
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 4.44f, 3.94f, 5.5f, 5.9f, 6.2f, 6.55f, 6.7f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, then 0.00956,
-	 * 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 since 2026-12-21 (nothing from tier 3 until then). Every arena of
-	 * every Cataclysm, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, then 0.05, 0.0234, 0.0191, 0.0198,
+	 * 0.0204, 0.0207 and 0.0207 at tiers 2 to 8 since 2026-12-30. Every arena of every Cataclysm, at both rungs.
+	 *
+	 * SINCE 2026-12-30, FROM THE OWNER'S PLAY: from tier 2 on, no blow of a last boss took more than 3% of the owner's
+	 * character. The figures are set by the plain hit they give, at the Boss rung on the Pillar: about 152 at tier 2, 181 at
+	 * tier 3 and 282 at tier 4, then about 1.54 times the tier before's, the rise the ordinary enemies have. A critical 1200%
+	 * blow is then to land 25 to 36% of the owner's pool at tier 2, 26 to 80% at tier 3 and 42 to 90% at tier 4, by the share
+	 * each boss's blows landed in the logs: the ruling of 2026-12-18 below, a big critical at about 85%, is the ceiling.
+	 * The coordinating session's ruling, and its second of the same day for tier 2, 0.05 where the first said 0.0366: the
+	 * owner's rule of 2026-12-19 below is that tier 2's boss hits harder than tier 1's a character that has geared up.
+	 * `docs/DECISIONS.md`, 2026-12-30.
+	 *
+	 * WHAT CAME BEFORE, 0.00807 at tier 2 and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 included.
+	 * The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
 	 *
@@ -3365,7 +3387,7 @@ public:
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 0.00956f, 0.0105f, 0.0109f, 0.0112f, 0.0114f, 0.0114f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.05f, 0.0234f, 0.0191f, 0.0198f, 0.0204f, 0.0207f, 0.0207f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);
@@ -3714,7 +3736,7 @@ public:
 	 * 2026-10-08, each a labelled judgement by the coordinating session under the owner's delegation.
 	 *
 	 * `FloorGetsSections` IS THE ONE CONDITION: the floor carries Lightforged Walls or Fragmented Reality, its plan
-	 * is Halls, it is not a Horde arena, and it does not carry Shadowy Enemies. On every other floor Lightforged
+	 * is Halls and it is not a Horde arena. On every other floor Lightforged
 	 * Walls is the sealed stairs only and Fragmented Reality does nothing. BARRIERS STAND ONLY ON A FLOOR CARRYING
 	 * LIGHTFORGED WALLS: with Fragmented Reality alone the sections are planned and nothing is closed.
 	 * `FloorSectionsNow` is what the search found for this floor, with no boundaries when it found none or was not
@@ -3879,11 +3901,11 @@ public:
 		int32 WalkableNow = 0;
 		int32 AfterTheEntranceAndStairs = 0;
 		int32 AfterHeldAndBarriers = 0;
-		int32 AfterNoTwoSideBySide = 0;
+		int32 AfterNoTwoNear = 0;
 		int32 AfterTheCrossingQuestion = 0;
-		int32 RefusedNearTheEntranceOrOnTheStairs = 0;
+		int32 RefusedNearTheEntranceOrTheStairs = 0;
 		int32 RefusedHeldOrOnABarrier = 0;
-		int32 RefusedBesideAChasm = 0;
+		int32 RefusedNearAChasm = 0;
 		int32 RefusedByTheCrossingQuestion = 0;
 	};
 	FThoseInTheDarkRuleCounts ThoseInTheDarkCountsRuleByRule() const;
@@ -3893,8 +3915,8 @@ public:
 	 * 2026-10-09; see `UCataclysmDungeonModifierEffects::ThoseInTheDarkKey`.
 	 *
 	 * `ThoseInTheDarkChasmCellsNow` is this floor's chasm cells, in the order they were chosen. Each is walkable in
-	 * the plan. `ThoseInTheDarkChasmZonesDrawn` is how many of their marks stand now; the marks are made on the
-	 * beat, and made again there when one is lost. `ThoseInTheDarkFallsOnThisFloor` is how many falls this floor has
+	 * the plan. `ThoseInTheDarkChasmsOpen` is how many of their holes are drawn now (`ACataclysmChasm`); they are made
+	 * on the beat, and made again there when one is lost. `ThoseInTheDarkFallsOnThisFloor` is how many falls this floor has
 	 * recorded, which is nought or one.
 	 *
 	 * `ThePlayerIsOnTheDarkFloor` IS THE ONE FLAG OF LAYER 2: true from a fall until the dark floor's stairs are
@@ -3923,7 +3945,30 @@ public:
 	 * player stands, and `UCataclysmMovement::AutomaticMoveMayEndAt` of where a move the player did not choose would end.
 	 */
 	bool APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm = nullptr) const;
-	int32 ThoseInTheDarkChasmZonesDrawn() const;
+	int32 ThoseInTheDarkChasmsOpen() const;
+	TArray<class ACataclysmChasm*> ThoseInTheDarkChasmsNow() const;
+
+	/**
+	 * Those in the Dark: whether a chasm pulls a player standing at `Point`, and then `OutMiddle` is the middle of the
+	 * nearest: within `ThoseInTheDarkPullWithinCm` of it, flat, WITH NO WALL BETWEEN THE TWO, on a floor that has recorded
+	 * no fall. The owner's of 2026-12-26; see `UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm`.
+	 */
+	bool AChasmPullsAt(const FVector& Point, FVector* OutMiddle = nullptr) const;
+
+	/**
+	 * Whether a movement skill carries this player now: a dash, a charge, a leap, or anything else that moves the body by
+	 * root motion. A chasm does not pull them meanwhile, and does again the moment it ends.
+	 */
+	static bool AMovementSkillCarries(const ACataclysmPlayerCharacter& Player);
+
+	/** The fog of the dark floor, or null: before the dark floor's first beat and off it. For tests. */
+	const class ACataclysmDarkFog* DarkFogNow() const { return DarkFog.Get(); }
+
+	/**
+	 * How many times as much a creature killed in this world drops because it died on the dark floor
+	 * (`ThoseInTheDarkLootMore`), and 1 anywhere else: what `ACataclysmEnemyCharacter::HandleDeath` asks.
+	 */
+	static float DarkFloorLootMoreIn(UWorld* World);
 	int32 ThoseInTheDarkFallsOnThisFloor() const { return ThoseInTheDarkFallsNoted; }
 	const FThoseInTheDarkCount& ThoseInTheDarkCountNow() const { return ThoseInTheDarkCount; }
 	bool ThePlayerIsOnTheDarkFloor() const { return bOnTheDarkFloor; }
@@ -4160,13 +4205,11 @@ public:
 	void EndTheVoidlings(const TCHAR* Why);
 
 	/**
-	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off in or one of
-	 * Shadowy Enemies'. EITHER KIND DOES BOTH JOBS, taking voidlings off the player and lighting a shrouded creature, so
-	 * a player learns one thing about light. The coordinating session, 2026-12-21.
+	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off the player in.
 	 */
 	bool StandsInALight(const FVector& At) const;
 
-	/** The centres of every light zone of this floor, of either kind: what the arrow at the screen's edge chooses from. */
+	/** The centres of every light zone of this floor: what the arrow at the screen's edge chooses from. */
 	TArray<FVector> LightsOfThisFloor() const;
 
 	/** Wasting Sickness, for tests: how many stacks the player carries. */
@@ -4392,15 +4435,6 @@ public:
 
 	/** The first of them, which is Void Parasite's only one, or null. For tests. */
 	class ACataclysmGroundZone* VoidParasiteLightNow() const;
-
-	/**
-	 * Shadowy Enemies, for tests: the centres of this floor's light zones, the exit's last when a boss stands there;
-	 * empty on a floor without the row. Issues #1820 and #41.
-	 */
-	TArray<FVector> ShadowyEnemiesLightsNow() const;
-
-	/** Shadowy Enemies, for tests: how many of this floor's light zones are drawn now. */
-	int32 ShadowyEnemiesLightZonesDrawn() const;
 
 	/** Necrotic Bloom, for the panel and tests: the flowers still standing. */
 	TArray<ACataclysmEnemyCharacter*> NecroticBloomFlowersNow() const;
@@ -4796,7 +4830,7 @@ public:
 
 	/**
 	 * Put the warning for an obstacle on these cells now, as the rule does on its cadence. Null when the placement
-	 * rule refuses them. Public for a test that must choose the cells.
+	 * rule refuses them. Public for a test or a film that must choose the cells.
 	 */
 	ACataclysmFloorObstacle* WarnOfAnObstacle(const TArray<FIntPoint>& Cells, ECataclysmObstacleKind Kind,
 											  FName RowKey);
@@ -4984,7 +5018,7 @@ private:
 
 	/**
 	 * Whether this is the dungeon's final floor, whose exit holds its final boss: at or past
-	 * the dungeon's floor count, when it has more than one floor. The same test
+	 * the dungeon's floor count, in a dungeon of the empire or of more than one floor. The same test
 	 * `FCataclysmDungeonFloorRules::BossAtTheExit` makes of depth.
 	 */
 	bool IsTheFinalFloorForItsBoss() const;
@@ -5265,31 +5299,14 @@ private:
 	 */
 	TSet<TWeakObjectPtr<ACataclysmEnemyCharacter>> InvisibleStalkers;
 
-	/**
-	 * Shadowy Enemies: this floor's light zones' cells, the exit's last when a boss stands there; the zones drawn on
-	 * them; the creatures shrouded now, so only those are released; and the seconds each fire-hit creature stays
-	 * exposed. Issues #1820 and #41.
-	 */
-	TArray<FIntPoint> ShadowLightCells;
-	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> ShadowLights;
-	TSet<TWeakObjectPtr<ACataclysmEnemyCharacter>> ShroudedCreatures;
-	TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, float> ShadowFireSecondsLeft;
+	/** Whether the last beat gave the enemies Shadowy Enemies' evasion, so a floor without the row takes it off once. */
+	bool bShadowyEnemiesHeld = false;
 
 	/**
-	 * Shadowy Enemies, on the beat: the light zones kept drawn, and every floor creature shrouded or exposed as the
-	 * lights (`StandsInALight`), The Blackest Shadow's light and its fire seconds say; on a floor without the row, every
-	 * shroud taken off.
+	 * Shadowy Enemies, on the beat: every enemy evades at least the row's share of hits
+	 * (`ACataclysmEnemyCharacter::SetLeastEvasionPercent`), and on a floor without the row none does for it.
 	 */
-	void StepShadowyEnemies(class ACataclysmPlayerCharacter* Player);
-
-	/** Shadowy Enemies, on every blow: a fire hit on a floor creature exposes it at once, for the row's seconds. */
-	void NoteHitForShadowyEnemies(const struct FCataclysmHitNotice& Notice);
-
-	/** Shadowy Enemies: this arena's light cells chosen, where a new arena is populated. Drawn on the next beat. */
-	void PlaceTheShadowLights();
-
-	/** Shadowy Enemies: the light zones destroyed and forgotten, and the fire seconds; the floor has ended. */
-	void ForgetTheShadowLights();
+	void StepShadowyEnemies();
 
 	/** Blood Bond, on every death: the player's death kills the elite bonded on this floor. */
 	void NoteDeathForBloodBond(const struct FCataclysmDeathNotice& Notice);
@@ -5522,8 +5539,8 @@ private:
 
 	/**
 	 * Supply Lines: this floor's wagon beside the player's arrival, where a new floor is populated, with what health it has
-	 * left. `Saved` is a loaded walk's record, which says how far it had rolled. In an arena whose waves walk in and on a
-	 * Cataclysm boss's floor it stands aside and cannot be hurt. None on the dark floor under a chasm, nor once destroyed.
+	 * left. `Saved` is a loaded walk's record, which says how far it had rolled. None in a Horde arena, on a Cataclysm
+	 * boss's floor, on the dark floor under a chasm, nor once destroyed.
 	 */
 	void PlaceTheWagon(const struct FCataclysmSavedWalk* Saved = nullptr);
 
@@ -5759,8 +5776,7 @@ private:
 
 	/**
 	 * Up to `Count` creatures of the floor's own kinds, on cells beside a point `AwayCm` from `At` at a random angle --
-	 * or around `At` when that point has no floor within reach, or on the floor cells nearest `At` when it has none
-	 * either, which is a collapsed pit (issue #2219) -- at `FixedRung`, or a rung drawn as usual when it is
+	 * or around `At` when that point has no floor within reach -- at `FixedRung`, or a rung drawn as usual when it is
 	 * -1, noticing the player from `SightMultiplier` times the ordinary distance. Each is raised by a rule and is one of
 	 * the floor's creatures, paying as its rung does. Issues #1820 and #41. Taken out of Grim Totems' embrace so every
 	 * rule that brings creatures after the player brings them the one way.
@@ -6952,9 +6968,17 @@ private:
 
 	/**
 	 * A square of cells `Side` across, in the band around the player, that the placement rule allows, or false.
-	 * `CellsTheFloorHolds` plus the cells of every warning still pending, so two warnings never share a cell.
+	 * `CellsTheFloorHolds` plus the cells of every warning still pending, so two warnings never share a cell. The band
+	 * ends `FurthestCm` from the player, or at `FloorObstacleFurthestCm` when that is nought.
 	 */
-	bool ChooseObstacleCells(const class ACataclysmPlayerCharacter* Player, int32 Side, TArray<FIntPoint>& Out) const;
+	bool ChooseObstacleCells(const class ACataclysmPlayerCharacter* Player, int32 Side, TArray<FIntPoint>& Out,
+							 float FurthestCm = 0.0f) const;
+
+	/** As many of a pit's skeletons as there is room for begin to climb out, each with its mark. How many; the rest come on a later beat. */
+	int32 BringTheSwarm(ACataclysmFloorObstacle& Pit);
+
+	/** Those skeletons, standing round the pit's rim, no two in one place. None has begun its climb yet. */
+	TArray<ACataclysmEnemyCharacter*> RaiseTheSwarmRound(const ACataclysmFloorObstacle& Pit);
 
 	/** `CellsTheFloorHolds` and the cells of every warning still pending but `Except`. */
 	TSet<FIntPoint> CellsHeldOrWarned(const ACataclysmFloorObstacle* Except = nullptr) const;
@@ -7040,8 +7064,14 @@ private:
 	 */
 	TArray<FIntPoint> ThoseInTheDarkChasmCells;
 
-	/** The mark over each chasm cell, by the cell's index. Made on the beat, and made again there when lost. */
-	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> ThoseInTheDarkChasmZones;
+	/** The hole over each chasm cell, by the cell's index. Made on the beat, and made again there when lost. */
+	TArray<TWeakObjectPtr<class ACataclysmChasm>> ThoseInTheDarkChasms;
+
+	/** One frame of the chasms' pull on the player (`AChasmPullsAt`). Nothing on a floor without one. */
+	void PullTowardsTheChasms(float DeltaSeconds);
+
+	/** The fog of the dark floor, while the player is on it. It goes of itself (`ACataclysmDarkFog`). */
+	TWeakObjectPtr<class ACataclysmDarkFog> DarkFog;
 
 	/** What the placement counted on this floor. */
 	FThoseInTheDarkCount ThoseInTheDarkCount;
@@ -7067,23 +7097,13 @@ private:
 	/** The count of the standing the panel last showed on the dark floor, so it is drawn again when it moves. */
 	int32 DarkFloorPanelStanding = -1;
 
-	/** Mixed with the floor's seed for the stream the chasms are drawn on, as `GatedShortcutSalt` is. */
-	static constexpr int32 ThoseInTheDarkSalt = 0x7D4B;
-
-	/** The placement's rules in the order they are applied. `ChooseTheChasmCells` applies the first so many. */
-	static constexpr int32 ChasmRuleEntranceAndStairs = 1;
-	static constexpr int32 ChasmRuleHeldAndBarriers = 2;
-	static constexpr int32 ChasmRuleNoTwoSideBySide = 3;
-	static constexpr int32 ChasmRuleCrossable = 4;
-
 	/**
-	 * The chasm cells the seeded draw gives this floor with the first `RulesApplied` rules applied. Every walkable
-	 * cell of the plan as it stands, row by row, shuffled on a stream made from the plan's seed and
-	 * `ThoseInTheDarkSalt`; then taken in that order until one for every
-	 * `ThoseInTheDarkWalkableCellsPerChasm` walkable cells is chosen or the cells run out. `OutWalkable` is how many
-	 * walkable cells there were. Changes nothing. The floor's own chasm cells are left out of the held cells, so a
-	 * draw made again after the chasms are placed may choose them again. `OutRefusedByRule`, when given, is set to
-	 * four counts, one a rule in the order above: the cells the draw came to and skipped for that rule.
+	 * The chasm cells the seeded draw gives this floor with the first `RulesApplied` rules applied: what
+	 * `UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn` gives for this floor's plan, with what the floor
+	 * holds, its section barriers and the things that are as wide as they look. `OutWalkable`
+	 * is how many walkable cells there were. Changes nothing. The floor's own chasm cells are left out of the held cells,
+	 * so a draw made again after the chasms are placed may choose them again. `OutRefusedByRule`, when given, is set to
+	 * four counts, one a rule in their order: the cells the draw came to and skipped for that rule.
 	 */
 	TArray<FIntPoint> ChooseTheChasmCells(int32 RulesApplied, int32& OutWalkable,
 										  TArray<int32>* OutRefusedByRule = nullptr) const;
@@ -7117,11 +7137,29 @@ private:
 	bool LeaveTheDarkFloor(APawn* PawnToMove);
 
 	/**
-	 * One creature the dark floor's population placed, raised to the rung
+	 * One enemy placed on the dark floor, by its population or by a rule, raised to the rung
 	 * `UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor` gives, with the modifiers the new rung
-	 * carries, and stood again on its cell now its size is known. Nothing for a creature already at the ceiling.
+	 * carries drawn from `ModifierSeed` (nought: from its identity and the clock), and stood again on its cell now its
+	 * size is known. Nothing for a creature already at that rung or above it. Called by `SpawnPlacedCreature` and by
+	 * nothing else.
 	 */
-	void RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell, int32 PlacementIndex);
+	void RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell, int32 ModifierSeed);
+
+	/**
+	 * The rank a row looks for when it chooses one of this floor's own creatures by rank: `Asked`, and on the dark floor
+	 * what a creature of that rank was raised to there (`UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor`),
+	 * a Herald. EVERY ROW THAT CHOOSES BY AN EXACT RANK ASKS THIS: The Plaguebearer and Blood Bond, 2026-12-30. Without it
+	 * such a row found nobody on the dark floor, where every enemy is a Herald. The one chosen keeps its rank. A row that
+	 * takes the highest rank, or any rank from one upward, needs nothing.
+	 */
+	int32 RankAskedOnThisFloor(int32 Asked) const;
+
+	/**
+	 * The seed of the modifiers a raise to Herald adds, while one of the dark floor's own population is being placed:
+	 * from the floor's seed and the creature's place in the list, under `DarkFloorModifiersSalt`. Nought at every other
+	 * time. Set beside `ModifierSeedNow`.
+	 */
+	int32 DarkFloorModifierSeedNow = 0;
 
 	/** Infernal Rain: a patch at this point, typed and burning once a second with the others; null if none came. */
 	class ACataclysmGroundZone* PlaceAnInfernalRainPatch(UWorld* World, const FVector& Where, float DamagePerSecond,
@@ -7235,15 +7273,7 @@ private:
 	 * none, and the burn clock starts at nought, so the next floor's first beat burns.
 	 */
 	UPROPERTY(Transient)
-	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
-	/**
-	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
-	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
-	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
-	 * worked and was never seen.
-	 */
-	UPROPERTY(Transient)
-	TObjectPtr<AActor> NecroticGroundFogHolder;
+	TObjectPtr<class ACataclysmLowFog> NecroticGroundFog;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 
@@ -8605,10 +8635,16 @@ private:
 	 * creature's modifiers are drawn: setting it afterwards would leave the modifiers
 	 * of whatever rung was drawn first, because drawing only ever adds. Issues #1820
 	 * and #41. Left at `RollTheRarity`, every other caller's behaviour is unchanged.
+	 *
+	 * ON THE DARK FLOOR OF THOSE IN THE DARK IT IS THEN RAISED TO HERALD (`RaiseForTheDarkFloor`), whoever placed it and
+	 * at whatever rung, unless `bOnThePlayersSide`: Demonic Guide's guide and a Warzone's allies pass that.
+	 *
+	 * `InItsPlace` IS THE CLASS THAT COMES INSTEAD of the placement's own, with that one's designed figures: Cryptquake's
+	 * skeletons, which no floor's population holds.
 	 */
 	ACataclysmEnemyCharacter* SpawnPlacedCreature(
 		const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
-		int32 FixedRung = -1);
+		int32 FixedRung = -1, bool bOnThePlayersSide = false, TSubclassOf<ACataclysmEnemyCharacter> InItsPlace = nullptr);
 
 	// ----------------------------------------------------------------------
 	// Reaching the empire from a dungeon, issue #1092

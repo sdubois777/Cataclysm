@@ -1493,7 +1493,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsPaleStrideTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Sword's Pale Stride, its own row: "Lunge at the first enemy within 12 meters and cut it as you arrive, Crippling
+ * The Sword's Pale Stride, its own row: "Lunge at the enemy nearest your cursor within 12 meters and cut it as you arrive, Crippling
  * it so it moves and attacks 30% slower for 3 seconds. If the cut kills, the stride is yours again at once."
  *
  * The first enemy 4 m along +X is reached and Crippled at 30 for 3 s; a second enemy beside it, 1 m off the line at

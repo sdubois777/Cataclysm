@@ -8,9 +8,7 @@ constants. Each one is stated somewhere else first, and a copy drifts:
 
   1. two stones per upgrade -- the design workbook's Crafting sheet, "Uses two
      +x upgrade stones", and the operations row of `docs/Cataclysm_GDD_v2.md`;
-  2. 25 residue per level -- the workbook's "25 CR per tier", and
-     `sim/cataclysm_sim/residue.py`'s `UPGRADE_LEVEL_RESIDUE_PER_LEVEL`, which
-     the Consumption Thresholds are derived from;
+  2. 25 residue per level -- the workbook's "25 CR per tier";
   3. one day per level -- the workbook's "1 day per tier";
   4. the time penalty's 100 -- the design's "Craft time penalty in days:
      `CR / 100`, rounded down";
@@ -32,7 +30,6 @@ from __future__ import annotations
 import csv
 import pathlib
 import re
-import sys
 
 import pytest
 
@@ -63,22 +60,13 @@ def test_two_stones_one_day_and_the_penalty_are_the_designs() -> None:
     upgrade = SOURCE.read_text(encoding="utf-8")
     assert "Out.Days = DaysFor(Item.Residue, Out.ToLevel);" in upgrade, (
         "an upgrade's base days are no longer the level it reaches, which the owner ruled on 2026-11-21")
+    assert constant("ResiduePerLevel") == 25, "an upgrade adds 25 residue (the operations row)"
     assert constant("ResiduePerPenaltyDay") == 100, "the design's craft time penalty is CR / 100"
     gdd = GDD.read_text(encoding="utf-8")
     assert "Craft time penalty in days: `CR / 100`, rounded down" in gdd, (
         "docs/Cataclysm_GDD_v2.md no longer states the time penalty this checks the 100 against")
     assert "| Upgrade Item Level | Upgrade Stone | 25 per tier | 1 per tier, maximum 10 | Consumes two upgrade " \
            "stones |" in gdd, "the design's operations row for an upgrade changed; read it again"
-
-
-def test_the_residue_per_level_is_the_simulations() -> None:
-    if str(REPO_ROOT / "sim") not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT / "sim"))
-    from cataclysm_sim import residue
-
-    assert constant("ResiduePerLevel") == residue.UPGRADE_LEVEL_RESIDUE_PER_LEVEL, (
-        "UCataclysmForge::ResiduePerLevel and residue.py's UPGRADE_LEVEL_RESIDUE_PER_LEVEL disagree; the "
-        "Consumption Thresholds are derived from the simulation's")
 
 
 def test_the_workbook_row_says_two_stones_25_residue_and_a_day() -> None:

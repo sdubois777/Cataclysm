@@ -1473,8 +1473,7 @@ public:
 	 * health a second, EXCEPT ONE THAT CANNOT MOVE (issue #2334): a fog over the whole floor is one no player can lead
 	 * it out of, so it would heal for good a creature a floor may need dead.
 	 *
-	 * DRAWN AS LOW GROUND FOG OVER THE WHOLE FLOOR: one height-fog component the floor owns, in Death's colour from
-	 * `DT_ElementVisuals`, destroyed when the floor's rules are cleared.
+	 * DRAWN AS BANKS OF FOG LOW OVER THE WHOLE FLOOR (`ACataclysmLowFog`), taken away when the floor's rules are cleared.
 	 */
 	static const TCHAR* NecroticGroundKey;
 
@@ -2017,11 +2016,9 @@ public:
 	 * floor that gets no sections.
 	 *
 	 * SECTIONS, RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-10-08, each a labelled judgement:
-	 * - WHICH FLOORS: one that carries this row, has the Halls layout, is not a Horde arena and does not carry
-	 *   `ShadowyEnemiesKey` (`ACataclysmDungeonGameMode::FloorGetsSections`). Under Shadowy Enemies a creature takes
-	 *   no damage unless lit and still counts as standing, and the light zones are placed without regard to
-	 *   sections, so a character with no fire damage could be unable to clear a section. A Halls floor on which the
-	 *   search finds no sections has none either.
+	 * - WHICH FLOORS: one that carries this row, has the Halls layout and is not a Horde arena
+	 *   (`ACataclysmDungeonGameMode::FloorGetsSections`). A Halls floor on which the search finds no sections has none
+	 *   either.
 	 * - A BARRIER is the cells of one boundary closed with pillars in this row's colour, standing from the moment the
 	 *   floor begins with no warning. Barrier i opens when no creature the floor placed in section i still stands,
 	 *   asked on the quarter-second beat, and stays open for the floor, also after the player dies and returns. A
@@ -2077,9 +2074,8 @@ public:
 	 *
 	 * ON WAR'S FIELD IT CLOSES WAYS OVER THE TRENCHES INSTEAD (`SiegeLinesOnAField`), since 2026-12-23.
 	 *
-	 * IT DOES NOTHING on any other floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
-	 * sections, for Lightforged Walls' reason), a Halls floor on which the search finds none, and a floor whose
-	 * barricades would strand a walkable cell. The floor panel says so.
+	 * IT DOES NOTHING on any other floor with no sections: a Horde arena, a Halls floor on which the search finds none, and
+	 * a floor whose barricades would strand a walkable cell. The floor panel says so.
 	 */
 	static const TCHAR* SiegeLinesKey;
 
@@ -2208,16 +2204,26 @@ public:
 	 * - CREATURES WALK ACROSS CHASMS AND DO NOT FALL. A player will see creatures walk over a hole. A minion or
 	 *   follower does not fall.
 	 * - HOW MANY: one for every `ThoseInTheDarkWalkableCellsPerChasm` walkable cells, rounded down.
-	 * - WHERE: none within `ThoseInTheDarkClearOfTheEntranceCm` of the entrance and never the stairs' cell; none on
-	 *   a cell another rule holds and none on a section barrier's cell, closed or open; no two side by side; and the
-	 *   floor can always be crossed without falling, which is the question obstacles are asked
-	 *   (`CataclysmFloorCanBlockBesideBarriers`) asked of each chasm as it is added with the chasms already chosen
-	 *   counted as closed. A cell that fails is skipped, so a floor may have fewer.
+	 * - WHERE (`ThoseInTheDarkChasmCellsOn`): none within `ThoseInTheDarkClearOfTheEntranceCm` of the entrance and none
+	 *   within `ThoseInTheDarkClearOfTheStairsCm` of the stairs, which stand on the plan's exit; none on a cell another rule holds and none on a section
+	 *   barrier's cell, closed or open; no two within `ThoseInTheDarkApartCm` of each other; and the floor can always be
+	 *   crossed WITHOUT COMING NEAR ONE, which is the question obstacles are asked
+	 *   (`CataclysmFloorCanBlockBesideBarriers`) asked of each chasm as it is added, of its own cell AND OF THE THREE BY
+	 *   THREE CELLS ROUND IT (`ThoseInTheDarkBlockOf`), with those of the chasms already chosen counted as closed. So a
+	 *   way to every walkable cell stays that is 6 metres or more from every chasm's middle. A cell that fails is
+	 *   skipped, so a floor may have fewer. Until 2026-12-30 the stairs' own cell only, no two side by side, and the
+	 *   chasm's own cell only.
 	 * - THE DRAW IS SEEDED: a stream of its own made from the floor's seed, so the same dungeon seed and floor give
 	 *   the same chasms.
 	 * - NONE on the final floor, none on a Horde arena, and none while the player is on the dark floor.
-	 * - WHAT A PLAYER SEES: a floor-lasting ground zone over each chasm cell, drawn in the Void type's colours,
-	 *   dealing no damage, `ThoseInTheDarkMarkRadiusCm` in radius.
+	 * - WHAT A PLAYER SEES: A HOLE IN THE FLOOR over each chasm cell (`ACataclysmChasm`), `ThoseInTheDarkMarkRadiusCm`
+	 *   in radius: a torn edge, a shaft, dark violet far below. Until 2026-12-30 it was a ground zone that dealt no
+	 *   damage, drawn in the Void type's colours, of which the owner wrote after playing, 2026-12-26: "you can't see
+	 *   the chasms?"
+	 * - IT PULLS, the owner the same day: "give the chasms a significant gravitational pull if the player is within 8
+	 *   meters. Significant meaning most players will need to use a movement ability to get out of the pull. I think
+	 *   the pull of the death boss is a good start." The figures are at `ThoseInTheDarkPullWithinCm`.
+	 *   Not through a wall, and not while a movement skill carries the player.
 	 * - THE PANEL: "those in the dark: N chasms".
 	 * - THE FALL: `ACataclysmDungeonGameMode::ThePlayerFellIntoAChasm`, once a floor. Until layer 2 it recorded the
 	 *   fall and logged it and nothing else; since layer 2 it takes the player to the dark floor.
@@ -2231,9 +2237,8 @@ public:
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-10-08, each a labelled judgement. Every
 	 * figure is a judged number for the owner's play-check:
-	 * - THE ROW DOES NOTHING ON A FLOOR WITH NO SECTIONS: Caverns, Arena, a Horde arena, a Halls floor the search
-	 *   could not divide, and a floor carrying Shadowy Enemies, which `ACataclysmDungeonGameMode::FloorGetsSections`
-	 *   refuses before sections are planned.
+	 * - THE ROW DOES NOTHING ON A FLOOR WITH NO SECTIONS: Caverns, Arena, a Horde arena, and a Halls floor the search
+	 *   could not divide.
 	 * - ONE SECTION OF THE FLOOR IS FRAGMENTED, NEVER THE ENTRANCE'S. With two sections it is the stairs' section.
 	 *   With three it is one of the two that do not hold the entrance, drawn from the floor's seed mixed with
 	 *   `FragmentedRealitySectionSalt`, so the same dungeon seed and floor give the same section
@@ -2353,14 +2358,16 @@ public:
 	 *   `CryptquakeSecondsBetween`, in the same band and after the same warning, up to `CryptquakeMostSections`.
 	 * - A PIT STOPS MOVEMENT AND NOT A SHOT: a shot flies over a hole. Its blocker is the full wall height, so the
 	 *   Warden's charge, which looks for walls with a sphere at body height, stops at its edge.
-	 * - THE SWARM IS `CryptquakeCreaturesPerSection` OF THE FLOOR'S OWN KINDS, at Common, raised by a rule, arriving
-	 *   beside the pit. No skeleton creature exists; one waits for its own work. Raised by a rule, the swarm never holds
-	 *   the floor uncleared nor Lightforged Walls shut (`IsOneOfTheFloorsOwnStanding`).
+	 * - THE SWARM IS `CryptquakeCreaturesPerSection` SKELETONS (`ACataclysmCryptSkeletonCharacter`), at Common, that climb
+	 *   out of the pit over its rim on every side. Raised by a rule, the swarm never holds the floor uncleared nor
+	 *   Lightforged Walls shut (`IsOneOfTheFloorsOwnStanding`). Until 2026-12-30 it was three of the floor's own kinds.
 	 * - THE OWNER, 2026-11-29 (issue #2989), after a play-test that saw "square areas that are slightly raised" and
-	 *   no skeletons: "Hole + swarm (Rec.)" -- THE PIT STAYS A HOLE YOU WALK AROUND, the collapse raises the swarm beside
-	 *   it, and nothing happens on stepping near it -- and "Flush and dark (Rec.)": the pit is drawn as a near-black
-	 *   plate level with the floor (`ACataclysmFloorObstacle::PitTopAboveFloorCm`), not a plate standing on it. THE
-	 *   SWARM IS SEEN RISING, a Death mark under each for `GraveTideRiseMarkSeconds`, and each collapse is logged.
+	 *   no skeletons: "Hole + swarm (Rec.)" -- THE PIT STAYS A HOLE YOU WALK AROUND, the collapse raises the swarm, and
+	 *   nothing happens on stepping near it. THE SWARM IS SEEN RISING, a Death mark under each for
+	 *   `GraveTideRiseMarkSeconds`, and each collapse is logged.
+	 * - THE OWNER, 2026-12-27, from play: "still doesn't do anything and is just grey squares that block your movement
+	 *   instead of pits of bone". So the floor cracks, falls in and is a pit of bones (`ACataclysmFloorObstacle`), its edge
+	 *   is what stops a step, and it falls where the player sees it (`CryptquakeSeenWithinCm`).
 	 */
 	static const TCHAR* CryptquakeKey;
 
@@ -2582,8 +2589,7 @@ public:
 	 *   under the owner's delegation, because uncapped damage over a long dungeon could make
 	 *   a fight the player cannot survive; a play-test point. The uncapped health is one too.
 	 * - THE FINAL BOSS ONLY: the Gatekeeper the last floor places at its exit, even in an
-	 *   Elite dungeon where every floor ends with one. A dungeon of one floor has no final
-	 *   boss at its exit, so there the row feeds nothing.
+	 *   Elite dungeon where every floor ends with one.
 	 * - THE PLAYER'S KILLS OF UNMARKED CREATURES, only on floors carrying the row. A risen
 	 *   creature's second death feeds nothing. The total empties when the player leaves.
 	 */
@@ -3854,24 +3860,15 @@ public:
 	static const TCHAR* BlackestShadowKey;
 
 	/**
-	 * The row whose creatures take no damage until light reaches them. Issues #1820 and #41.
+	 * The row whose enemies evade more: "Every enemy has at least 25% evasion."
 	 *
-	 * "Void dungeons could be infested with shadowy enemies that can only be harmed when exposed to light. Players
-	 * must use their abilities or environmental factors to illuminate and weaken these foes."
-	 *
-	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-26. The row states no figure:
-	 * - EVERY CREATURE THE FLOOR PUTS THERE IS SHROUDED (`ACataclysmEnemyCharacter::bShrouded`), the floor's boss and
-	 *   the exit's Gatekeeper included; not a creature a rule raised, and not one that cannot be hurt anyway. A
-	 *   shrouded creature takes no damage; its blows, and the blows on it, still resolve.
-	 * - IT IS EXPOSED, and takes damage as any creature does, while it stands within `ShadowyEnemiesLightRadiusCm`
-	 *   of a light zone's centre; while it stands in The Blackest Shadow's light on a floor carrying both rows; and
-	 *   for `ShadowyEnemiesFireExposureSeconds` after a fire hit reaches it: a blow carrying `Element.Demonic` from
-	 *   anyone but a creature, not evaded. The fire hit itself deals nothing.
-	 * - `ShadowyEnemiesLightZonesPerFloor` LIGHT ZONES A FLOOR, placed as Eternal Chorus's sources are, AND ONE MORE
-	 *   ON THE EXIT when a boss stands there, so the fight at the exit can always be won by a character with no fire.
-	 *   Visible and doing no damage; a Horde arena keeps its zones for its waves.
-	 * - BURNING GROUND EXPOSES NOTHING: a zone carries no element tag of its own. A flare the player carries, which
-	 *   would give every class a light of its own, is a later change.
+	 * RULED BY THE OWNER, 2026-12-28, from play: "Shadowy Enemies should probably just give all mobs like a high evasion
+	 * chance. Right now it seems really annoying to deal with." Until then a creature took no damage until a light or a
+	 * fire hit reached it. `ShadowyEnemiesEvasionPercent` IS THE FLOOR OF A CREATURE'S OWN EVASION AND NOT AN ADDITION TO
+	 * IT: an Imp, which evades 25% by nature, stays at 25. The higher of the two, because a sum would make the quick
+	 * creatures evade half of all hits, twice as annoying as what the owner took off. EVASION'S OWN RULES HOLD: area
+	 * damage and damage over time are not evaded, and Overwhelm lowers it. Every enemy: bosses, waves and raised creatures too, and
+	 * not a player's thrall or a floor source.
 	 */
 	static const TCHAR* ShadowyEnemiesKey;
 
@@ -3911,8 +3908,8 @@ public:
 	 *   six per cent OF the resistance and not six points of it; AND OFF MOVEMENT SPEED.
 	 * - ONE LIGHT ZONE A FLOOR, `VoidParasiteLightRadiusCm` across the radius, at least
 	 *   `EternalChorusApartCm` from the entrance, visible and doing no damage. Standing in it clears every
-	 *   stack. It stays. A Horde arena has one, kept for its waves. ANY LIGHT ZONE CLEARS THEM, Shadowy
-	 *   Enemies' among them; a Void floor without this row has `VoidFloorLightZonesPerFloor` of its own.
+	 *   stack. It stays. A Horde arena has one, kept for its waves. ANY LIGHT ZONE CLEARS THEM; a Void
+	 *   floor without this row has `VoidFloorLightZonesPerFloor` of its own.
 	 * - STACKS CLEAR WHEN THE FLOOR ENDS; a Horde arena keeps them for its waves.
 	 */
 	static const TCHAR* VoidParasiteKey;
@@ -5178,24 +5175,9 @@ public:
 	/** How often the burn lands, which is what "a second" in the figure above means. */
 	static constexpr float NecroticGroundSecondsBetweenBurns = 1.0f;
 
-	/**
-	 * How the fog is drawn: a height fog this dense at the floor, thinning by this falloff as it rises, hiding at most
-	 * this share of what lies under it.
-	 *
-	 * A JUDGEMENT FOR THE TOP-DOWN CAMERA, issue #3026: thick at a creature's feet and thin by its head, so the floor
-	 * reads as fogged while the fight on it stays readable. The engine's own default density is 0.02, a haze.
-	 */
-	static constexpr float NecroticGroundFogDensity = 2.0f;
-	static constexpr float NecroticGroundFogHeightFalloff = 2.0f;
-	static constexpr float NecroticGroundFogMostOpacity = 0.7f;
-
 	static_assert(
 		NecroticGroundHealingLessPercent > 0.0f && NecroticGroundHealingLessPercent <= 100.0f,
 		"The healing cut is a share of a hundred, and at zero the fog cuts nothing.");
-
-	static_assert(
-		NecroticGroundFogDensity > 0.0f && NecroticGroundFogMostOpacity > 0.0f && NecroticGroundFogMostOpacity <= 1.0f,
-		"A fog of no density or no opacity is not drawn, and an opacity is a share of one.");
 
 	/**
 	 * How long a creature must stay alive for each stack of Ravenous Hoard.
@@ -6668,7 +6650,6 @@ public:
 	static constexpr int32 LuxuryHoardersCellsSalt = 0x5CEE;
 	static constexpr int32 RealityRiftsCellsSalt = 0x5CEF;
 	static constexpr int32 InfestedVeinsCellsSalt = 0x5CF0;
-	static constexpr int32 ShadowyEnemiesCellsSalt = 0x5CF1;
 	static constexpr int32 VoidParasiteCellsSalt = 0x5CF2;
 	static constexpr int32 CarrionFeastCellsSalt = 0x5CF3;
 	static constexpr int32 BattlefieldRelicsCellsSalt = 0x5CF4;
@@ -6896,8 +6877,17 @@ public:
 	static constexpr float CryptquakeSecondsBetween = 10.0f;
 	static constexpr int32 CryptquakeMostSections = 3;
 	static constexpr int32 CryptquakeSectionSide = 2;
-	static constexpr int32 CryptquakeCreaturesPerSection = 3;
+	/**
+	 * EIGHT, BY THE OWNER'S OWN KILLING: about sixty a minute, so a section's swarm is eight seconds' work and the three of a
+	 * floor hold 24. Three were killed before they were seen to be a swarm.
+	 */
+	static constexpr int32 CryptquakeCreaturesPerSection = 8;
 	static constexpr int32 CryptquakeCreatureRung = 0;
+	/** A section is tried this near first: the picture ends about 800 cm to each side and before the player. */
+	static constexpr float CryptquakeSeenWithinCm = 900.0f;
+	/** How far outside the pit's square a skeleton stands, and the room it needs to each side: its capsule is 48 cm. */
+	static constexpr float CryptquakeSwarmBeyondTheRimCm = 75.0f;
+	static constexpr float CryptquakeSwarmRoomCm = 50.0f;
 
 	/** The gated shortcuts' figures: Warzone's, Soul Chains' and The Labrynth's. Each ruled 2026-10-04; see the keys. */
 	static constexpr int32 WarzoneShortcutNearCells = 8;
@@ -7349,18 +7339,15 @@ public:
 	static constexpr float InvisibleStalkerDamageMorePercent = 100.0f;
 	static constexpr float InvisibleStalkerAttackSpeedMorePercent = 50.0f;
 
-	/** Shadowy Enemies' figures, play-test values the row does not state. See the key. */
-	static constexpr int32 ShadowyEnemiesLightZonesPerFloor = 3;
-	static constexpr float ShadowyEnemiesLightRadiusCm = 400.0f;
-	static constexpr float ShadowyEnemiesFireExposureSeconds = 4.0f;
+	/** Shadowy Enemies' figure, as the row states it: the least evasion an enemy has. See the key. */
+	static constexpr float ShadowyEnemiesEvasionPercent = 25.0f;
 
 	/**
-	 * How many light zones a Void dungeon's floor has of its own, for the voidlings its groups bring: as many as Shadowy
-	 * Enemies puts on a floor, and one more at the stairs where a boss stands, as that row does. A FLOOR WITH VOID
-	 * PARASITE KEEPS ITS ONE, because its words are that they are rare. The coordinating session's ruling of 2026-12-21
-	 * (step 5b of the Void plan); a play-test value.
+	 * How many light zones a Void dungeon's floor has of its own, for the voidlings its groups bring, and one more at the
+	 * stairs where a boss stands. A FLOOR WITH VOID PARASITE KEEPS ITS ONE, because its words are that they are rare. The
+	 * coordinating session's ruling of 2026-12-21 (step 5b of the Void plan); a play-test value.
 	 */
-	static constexpr int32 VoidFloorLightZonesPerFloor = ShadowyEnemiesLightZonesPerFloor;
+	static constexpr int32 VoidFloorLightZonesPerFloor = 3;
 
 	static_assert(VoidFloorLightZonesPerFloor > VoidParasiteLightZonesPerFloor,
 		"Void Parasite calls its light rare, and a Void floor without it has no more.");
@@ -7429,7 +7416,7 @@ public:
 	/**
 	 * Angelic Wardens' figures. See the key. Each is a judged number for the owner's play-check, ruled by the
 	 * coordinating session under the owner's delegation, 2026-10-08, with its reason:
-	 * - THREE STATUES A FLOOR: the count of Shadowy Enemies' light zones, which the same picker places; the row's
+	 * - THREE STATUES A FLOOR: the count of a Void floor's light zones, which the same picker places; the row's
 	 *   danger is 10, the lowest band.
 	 * - WOKEN FROM 5 METRES: a cell is 4 metres, so a statue against the wall of a hall two or more cells wide can be
 	 *   passed along the far wall.
@@ -7459,23 +7446,96 @@ public:
 	/**
 	 * Those in the Dark's figures, layer 1 of 2. Issues #1820 and #41. Each a judged number for the owner's
 	 * play-check.
-	 * - ONE CHASM FOR EVERY 25 WALKABLE CELLS, rounded down, ruled: a blind dash that lands on a random walkable
-	 *   cell lands on a chasm about 1 time in 25.
+	 * - ONE CHASM FOR EVERY 60 WALKABLE CELLS, rounded down, ruled by the coordinating session on 2026-12-30, when a
+	 *   chasm began to pull: at one for every 25, as it was since 2026-10-08, a third and more of a floor's ground lay
+	 *   inside a pull.
 	 * - NONE WITHIN 20 METRES OF THE ENTRANCE, ruled; measured flat from the middle of the entrance's cell to the
 	 *   middle of the chasm's. A cell is 4 metres, so 20 metres is five cells in a straight line.
+	 * - NONE WITHIN 12 METRES OF THE STAIRS, which is further than it pulls, and NO TWO WITHIN 20 METRES of each other,
+	 *   so no place is within two pulls. Both ruled 2026-12-30.
 	 * - THE MARK'S RADIUS IS 2 METRES, half a cell, AND THE SAME 2 METRES IS WHERE A PLAYER FALLS, ruled
 	 *   2026-10-09: the drawn ring touches the four sides of the chasm's cell and reaches into no neighbour, and
 	 *   the cell's four corners, which lie outside the ring, are safe ground. The reading not taken is 2.83
 	 *   metres, half the cell's diagonal, which reaches 83 centimetres into each neighbouring cell.
 	 */
-	static constexpr int32 ThoseInTheDarkWalkableCellsPerChasm = 25;
+	static constexpr int32 ThoseInTheDarkWalkableCellsPerChasm = 60;
 	static constexpr float ThoseInTheDarkClearOfTheEntranceCm = 2000.0f;
+	static constexpr float ThoseInTheDarkClearOfTheStairsCm = 1200.0f;
+	static constexpr float ThoseInTheDarkApartCm = 2000.0f;
 	static constexpr float ThoseInTheDarkMarkRadiusCm = 200.0f;
+
+	/**
+	 * A CHASM'S PULL, the owner's of 2026-12-26 (quoted at `ThoseInTheDarkKey`). WITHIN 8 METRES of a chasm's middle,
+	 * flat, the player is drawn towards it. AT THE DEATH BOSS'S 3.5 METRES A SECOND WHERE IT BEGINS
+	 * (`FCataclysmDeathBossAttacks::ReapingPullCmPerSecond`, which a test holds this to), GROWING EVENLY TO 6 METRES A
+	 * SECOND AT THE HOLE'S EDGE (`ThoseInTheDarkPullCmPerSecondAt`), the coordinating session's ruling of 2026-12-30:
+	 * at 3.5 everywhere, as it was first built, everybody walked out, only slowly. A character walks 4 metres a second,
+	 * so whoever is nearer than 6.8 metres needs a movement skill to get out, and with 30% more speed nearer than 3.9.
+	 * EVERY FRAME and not on the beat, by the one step every steady pull makes (`UCataclysmSkillEffects::DrawSteadily`):
+	 * a wall holds the player, an immunity to crowd control stops it and resistance shortens it. THE PLAYER ONLY, as
+	 * only the player falls. NOT THROUGH A WALL (`ThoseInTheDarkAWallIsBetween`): a chasm in the next room pulls nobody.
+	 * NOT WHILE A MOVEMENT SKILL CARRIES THE PLAYER, and again the moment it ends. NOT ONCE THE FLOOR'S ONE FALL IS
+	 * TAKEN, when a chasm takes nobody.
+	 */
+	static constexpr float ThoseInTheDarkPullWithinCm = 800.0f;
+	static constexpr float ThoseInTheDarkPullCmPerSecond = 350.0f;
+	static constexpr float ThoseInTheDarkPullAtTheHoleCmPerSecond = 600.0f;
 
 	static_assert(
 		ThoseInTheDarkWalkableCellsPerChasm > 1 && ThoseInTheDarkClearOfTheEntranceCm > 0.0f
-			&& ThoseInTheDarkMarkRadiusCm > 0.0f,
-		"A chasm on every walkable cell, a chasm where the player arrives, or a chasm with no mark is not the row.");
+			&& ThoseInTheDarkMarkRadiusCm > 0.0f && ThoseInTheDarkPullWithinCm > ThoseInTheDarkMarkRadiusCm
+			&& ThoseInTheDarkPullCmPerSecond > 0.0f && ThoseInTheDarkPullAtTheHoleCmPerSecond >= ThoseInTheDarkPullCmPerSecond
+			&& ThoseInTheDarkClearOfTheStairsCm > ThoseInTheDarkPullWithinCm
+			&& ThoseInTheDarkApartCm >= 2.0f * ThoseInTheDarkPullWithinCm,
+		"A chasm on every walkable cell, a chasm where the player arrives, a chasm with no mark, one that pulls "
+		"nobody who is not already falling, one that pulls at the stairs, or a place within two pulls is not the row.");
+
+	/** Mixed with the floor's seed for the stream the chasms are drawn on, as the gated shortcuts' salt is. */
+	static constexpr int32 ThoseInTheDarkSalt = 0x7D4B;
+
+	/** The placement's rules in the order they are asked. `ThoseInTheDarkChasmCellsOn` applies the first so many. */
+	static constexpr int32 ThoseInTheDarkRuleEntranceAndStairs = 1;
+	static constexpr int32 ThoseInTheDarkRuleHeldAndBarriers = 2;
+	static constexpr int32 ThoseInTheDarkRuleApart = 3;
+	static constexpr int32 ThoseInTheDarkRuleCrossable = 4;
+
+	/** What the chasms' placement reads of a floor besides its plan. A bare plan has none of it. */
+	struct FThoseInTheDarkGround
+	{
+		/** The cells the floor still has a use for. */
+		TSet<FIntPoint> Held;
+		/** Every section boundary's cells, closed or open. */
+		TSet<FIntPoint> OnABarrier;
+		/** The cells of every section barrier still closed, which are Solid in the plan. */
+		TArray<FIntPoint> ClosedBarriers;
+		/** Whether every way round the things that are as wide as they look stays open on this plan. Unset: yes. */
+		TFunction<bool(const FCataclysmFloorPlan& Shut)> EveryWayRoundThingsStaysOpen;
+	};
+
+	/** The walkable cells among a chasm's own and the eight round it: what must be gone round to stay out of its reach. */
+	static TArray<FIntPoint> ThoseInTheDarkBlockOf(const FCataclysmFloorPlan& Plan, FIntPoint Chasm);
+
+	/**
+	 * The chasm cells the seeded draw gives this plan with the first `RulesApplied` rules applied (see `ThoseInTheDarkKey`).
+	 * Every walkable cell of the plan as it stands, row by row, shuffled on a stream made from the plan's seed and
+	 * `ThoseInTheDarkSalt`; then taken in that order until one for every `ThoseInTheDarkWalkableCellsPerChasm` walkable
+	 * cells is chosen or the cells run out. `OutWalkable` is how many walkable cells there were. `OutRefusedByRule`, when
+	 * given, is set to four counts, one a rule in their order: the cells the draw came to and skipped for that rule.
+	 * BY THE PLAN ALONE, so that many floors can be counted without building one.
+	 */
+	static TArray<FIntPoint> ThoseInTheDarkChasmCellsOn(const FCataclysmFloorPlan& Plan, const FThoseInTheDarkGround& Ground,
+														int32 RulesApplied, int32& OutWalkable,
+														TArray<int32>* OutRefusedByRule = nullptr);
+
+	/** How fast a chasm pulls somebody this far, flat, from its middle: nought beyond `ThoseInTheDarkPullWithinCm`. */
+	static float ThoseInTheDarkPullCmPerSecondAt(float CmFromTheMiddle);
+
+	/**
+	 * Whether rock lies on the straight line between two places of a plan, each in cells and fractions of one (a cell's
+	 * middle is its own two numbers). Asked every eighth of a cell, 50 cm. Rock is what is Solid in the plan: a wall, and
+	 * on a floor that is played a closed section barrier and a standing statue as well.
+	 */
+	static bool ThoseInTheDarkAWallIsBetween(const FCataclysmFloorPlan& Plan, FVector2D From, FVector2D To);
 
 	/**
 	 * Those in the Dark, layer 2 of 2: the dark floor a fall leads to. Issues #1820 and #41. The row and the owner's
@@ -7499,22 +7559,31 @@ public:
 	 * - ITS STAIRS ARE SEALED UNTIL EVERY CREATURE THE FLOOR PLACED IS SLAIN, counted as Lightforged Walls counts
 	 *   them (`ACataclysmDungeonGameMode::IsOneOfTheFloorsOwnStanding`): a creature a rule raised does not hold
 	 *   them. The dungeon's own sealing rows hold as well.
-	 * - MORE POWERFUL ENEMIES: each creature the dark floor places is `ThoseInTheDarkRungsRaised` rarity rung
-	 *   higher than it was drawn, never above `ThoseInTheDarkHighestRung`, Herald, the ceiling every floor rule
-	 *   that raises a rung holds to; a creature drawn at Herald or above keeps its rung
-	 *   (`ThoseInTheDarkRungOnTheDarkFloor`).
-	 * - DARK, a judgement by the writing session for the coordinating session to confirm: on the dark floor the
-	 *   player sees `ThoseInTheDarkSightCm`, Fog of War's distance, through the vision system. Creatures beyond it
-	 *   are hidden and the camera is darkened. No creature is made stronger by it.
+	 * - EVERY ENEMY THERE IS A HERALD, the owner after playing it, 2026-12-26: "every enemy in there should be a
+	 *   Herald and we should increase the loot drops by a significant amount." Each enemy placed there, by the floor
+	 *   or by a rule that adds one while it is played (`ACataclysmDungeonGameMode::SpawnPlacedCreature`), stands at
+	 *   `ThoseInTheDarkHeraldRung`, the ceiling every floor rule that raises a rung holds to, and one built above it,
+	 *   a boss, keeps its rung (`ThoseInTheDarkRungOnTheDarkFloor`). Not one on the player's side: a guide, an ally.
+	 *   Until 2026-12-30 each of the floor's own was raised by one rung and what a rule added stayed as it was.
+	 * - TWICE THE LOOT: what a creature killed on the dark floor drops is `ThoseInTheDarkLootMore` times as many, as
+	 *   a city's Treasurer multiplies it. A JUDGEMENT OF 2026-12-30, the owner's word being "significant": a floor of
+	 *   Heralds alone gives about what the ten floors it passes over would have (a Herald's gear is 1.0 a kill, a
+	 *   Common's 0.08, `game/Data/EnemyDrops.csv`), and the row promises "great rewards". Twice is what the Cow Level
+	 *   gives over its own table. Gold and experience are not changed.
+	 * - DARK: on the dark floor the player sees `ThoseInTheDarkSightCm`, Fog of War's distance, through the vision
+	 *   system. Creatures beyond it are hidden and the camera is darkened. No creature is made stronger by it. AND
+	 *   SINCE 2026-12-30 THE FLOOR LIES IN THICK, DEEP PURPLE FOG beyond that distance (`ACataclysmDarkFog`), the
+	 *   owner: "it seems like you can see the entire floor until enemies just start appearing out of nowhere. I'm
+	 *   thinking it should be like really thick, deeeep purple fog."
 	 */
 	static constexpr int32 ThoseInTheDarkFloorsDeeper = 10;
-	static constexpr int32 ThoseInTheDarkRungsRaised = 1;
-	static constexpr int32 ThoseInTheDarkHighestRung = VolatileEvolutionHighestRung;
+	static constexpr int32 ThoseInTheDarkHeraldRung = VolatileEvolutionHighestRung;
+	static constexpr float ThoseInTheDarkLootMore = 2.0f;
 	static constexpr float ThoseInTheDarkSightCm = FogOfWarSightCm;
 
 	static_assert(
-		ThoseInTheDarkFloorsDeeper > 0 && ThoseInTheDarkRungsRaised > 0 && ThoseInTheDarkSightCm > 0.0f,
-		"A fall that leads no deeper, creatures no rarer, or a dark floor with unlimited sight is not the ruling.");
+		ThoseInTheDarkFloorsDeeper > 0 && ThoseInTheDarkLootMore > 1.0f && ThoseInTheDarkSightCm > 0.0f,
+		"A fall that leads no deeper, a dark floor that pays no more, or one with unlimited sight is not the ruling.");
 
 	/**
 	 * The number of the floor a fall from `FellFromFloor` leads to: `ThoseInTheDarkFloorsDeeper` deeper, or
@@ -8611,8 +8680,9 @@ public:
 
 	/**
 	 * What a Corrupted Stalker's maximum health is multiplied by at a tier, 1 to 8, held at the end above and below:
-	 * 0.23, 0.38, 0.36, 0.37, 0.38, 0.46, 0.49, 0.47 since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. Tiers 3 to 8
-	 * were 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 from the re-fit of 2026-11-25 for the whole-number affix ranges and the enemy
+	 * 0.23, 0.38, 0.47, 0.50, 0.56, 0.56, 0.60, 0.62 since tiers 3 to 8 were re-fitted from the owner's play on 2026-12-30;
+	 * those six were 0.36, 0.37, 0.38, 0.46, 0.49, 0.47 from 2026-12-21, when they were scaled from tier 2, and before that
+	 * 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 from the re-fit of 2026-11-25 for the whole-number affix ranges and the enemy
 	 * rebalance (issues #2883 and #2884), from window ar-w1's measurement. It was 0.49, 0.77, 0.87, 1.01, 1.06, 1.04,
 	 * 1.19, 1.15 until then, and 0.49, 0.76, 0.91, 1.07, 1.15, 1.15, 1.32, 1.33 until the re-fit of 2026-10-30 for issue
 	 * #1569. Ruled by the coordinating session on 2026-10-26 from the fight model
@@ -8625,7 +8695,8 @@ public:
 
 	/**
 	 * What a Corrupted Stalker's attack damage is multiplied by at a tier, 1 to 8, held at the end above and below:
-	 * 0.05, 0.58, 0.58, 0.60, 0.66, 0.68, 0.93, 1.26 since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. Tiers 3 to 8
+	 * 0.05, 0.58, 0.58, 0.60, 0.66, 0.68, 0.93, 1.27 since 2026-12-30 (tier 8's was 1.26 from 2026-12-21, when tiers 3 to 8
+	 * were scaled from tier 2; the Boss it is set beside keeps its blows in the re-fit of 2026-12-30). Tiers 3 to 8
 	 * were 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 until then; tier 2 was 1.00 until 2026-12-19, then 0.07 and 0.05, and 0.58
 	 * since 2026-12-20. 0.05, 1.00, 2.20, ... since the re-fit of 2026-11-25 (issues #2883 and #2884), and 0.06, 0.58, 1.01, 1.39,
 	 * 1.68, 1.86, 2.40, 2.97 before it. It was 1.12, 2.12, 2.76, 3.04, 3.08, 2.95, 3.32, 3.68 until the
@@ -8647,11 +8718,12 @@ public:
 												  ECataclysmCityTier Ring = ECataclysmCityTier::Outpost);
 
 	/**
-	 * Whether a creature may take the Blood Bond: at `BloodBondRung`, not a floor's boss, and
-	 * with the player within the distance it notices from.
+	 * Whether a creature may take the Blood Bond: at `RungAsked`, not a floor's boss, and
+	 * with the player within the distance it notices from. `RungAsked` is `BloodBondRung`, and on the dark floor of
+	 * Those in the Dark what that rung was raised to there (`ACataclysmDungeonGameMode::RankAskedOnThisFloor`).
 	 */
 	static bool BloodBondMayBond(int32 Rung, bool bIsAFloorsBoss, float DistanceCm,
-								 float NoticesFromCm);
+								 float NoticesFromCm, int32 RungAsked = BloodBondRung);
 
 	/** Whether Plague Convergence has begun after this long on a floor. */
 	static bool PlagueConvergenceHasBegun(float SecondsOnFloor);

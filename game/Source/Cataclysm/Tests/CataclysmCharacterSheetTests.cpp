@@ -542,12 +542,12 @@ bool FCataclysmSheetShowsWornResidue::RunTest(const FString& Parameters)
 {
 	const FString AtTwo = UCataclysmCharacterSheetLayout::WornResidueLine(2150.4f, 2);
 	const FString AtEight = UCataclysmCharacterSheetLayout::WornResidueLine(0.0f, 8);
-	const FString PastEight = UCataclysmCharacterSheetLayout::WornResidueLine(6000.0f, 12);
+	const FString PastEight = UCataclysmCharacterSheetLayout::WornResidueLine(9500.0f, 12);
 	AddInfo(FString::Printf(TEXT("RESIDUE LINE: '%s' | '%s' | '%s'"), *AtTwo, *AtEight, *PastEight));
 
-	TestEqual(TEXT("the sum, tier 2's threshold and the tier"), AtTwo, FString(TEXT("Worn Residue 2150 of 2400 (tier 2)")));
-	TestEqual(TEXT("nothing worn reads nought"), AtEight, FString(TEXT("Worn Residue 0 of 5600 (tier 8)")));
-	TestEqual(TEXT("a tier past 8 is shown as 8"), PastEight, FString(TEXT("Worn Residue 6000 of 5600 (tier 8)")));
+	TestEqual(TEXT("the sum, tier 2's threshold and the tier"), AtTwo, FString(TEXT("Worn Residue 2150 of 5000 (tier 2)")));
+	TestEqual(TEXT("nothing worn reads nought"), AtEight, FString(TEXT("Worn Residue 0 of 9000 (tier 8)")));
+	TestEqual(TEXT("a tier past 8 is shown as 8"), PastEight, FString(TEXT("Worn Residue 9500 of 9000 (tier 8)")));
 	return true;
 }
 

@@ -73,7 +73,8 @@ def test_the_wave_caps_by_the_day_and_re_draws_in_both() -> None:
     named inside it."""
     wave = body(read(SURGE_CPP), "TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(")
     assert "int32 QuestSiegesToday = QuestSiegesAlreadyToday;" in wave
-    assert "if (QuestSiegesToday >= QuestSiegesPerDay)" in wave
+    # THE ONE QUEST DUNGEON EVERY SURGE OWES COMES PAST THE TWO, the owner, 2026-12-27.
+    assert "if (QuestSiegesToday >= QuestSiegesPerDay && !bOwed)" in wave
     assert "Kind = ECataclysmDungeonType::Basic;" in wave
     redraw = wave[wave.index("if (!bSiegeAllowed)"):wave.index("bSiegeAllowed = true;")]
     assert "PickCityWithoutASiege(Map, Draws, Standing, Sieges)" in redraw
@@ -84,7 +85,7 @@ def test_the_wave_caps_by_the_day_and_re_draws_in_both() -> None:
     engine = read(ENGINE)
     surge = engine[engine.index("    def trigger_surge("):engine.index("    def _rift_spawns(")]
     assert "quest_sieges: dict[str, int] = self.quest_sieges_made_today()" in surge
-    assert ">= cfg.quest_sieges_per_day_max" in surge
+    assert ">= cfg.quest_sieges_per_day_max and not owed:" in surge
 
 
 def test_growth_counts_from_arrival_and_the_quest_share_bites_in_both() -> None:

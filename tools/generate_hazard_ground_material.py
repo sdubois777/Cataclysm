@@ -151,7 +151,7 @@ def build(on_the_floor: bool) -> None:
     else:
         fx.set_and_check(material, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         # NOT FOGGED, for the reason `generate_telegraph_material.py` gives: Necrotic Ground's fog must not hide ground that
-        # can hurt the player. Issue #3251. A decal takes the fog of the floor it lies on, so the game keeps to this one there.
+        # can hurt the player. Issue #3251. (That fog has been the game's own sheets since 2026-12-30, and lies under this anyway.)
         fx.set_and_check(material, "use_translucency_vertex_fog", False)
     pattern, noise = (unreal.EditorAssetLibrary.load_asset(path) or fx.stop(f"{path} is not there")
                       for path in (PATTERN_TEXTURE_PATH, NOISE_TEXTURE_PATH))

@@ -360,6 +360,13 @@ namespace
 		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Searcher);
 		return Creature && Creature->IsBoss();
 	}
+
+	/** The enemy Blood Bond has bound to the player. */
+	bool IsBloodBondedSearching(const ACataclysmCharacterBase* Searcher)
+	{
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Searcher);
+		return Creature && Creature->bBloodBonded;
+	}
 }
 
 bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Searcher, ACataclysmCharacterBase* Candidate,
@@ -381,7 +388,10 @@ bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Search
 		// AND THE CHARACTER WHOSE DOING ITS MADNESS IS, for an enemy that leaves it alone (Not You, 2026-12-22).
 		&& !UCataclysmMadness::PassesOver(Searcher, Candidate)
 		// AND SUPPLY LINES' WAGON, FOR A BOSS: a boss fights whoever came to fight it. The coordinating session, 2026-12-23.
-		&& !(Candidate->IsA<ACataclysmSupplyWagonCharacter>() && IsABossSearching(Searcher));
+		// AND FOR THE ENEMY BLOOD BOND BINDS, which nobody can stop. The owner, 2026-12-27: "the Blood Bonded elite shouldn't
+		// target it".
+		&& !(Candidate->IsA<ACataclysmSupplyWagonCharacter>()
+			 && (IsABossSearching(Searcher) || IsBloodBondedSearching(Searcher)));
 }
 
 AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase* Searcher,

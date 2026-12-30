@@ -37,6 +37,9 @@ namespace CataclysmCraftingLook
 	/** The mocks' `.row .t`, the grey note at a card line's right, in pixels. Crafting screen slice 2a. */
 	constexpr float NoteFontPx = 14.0f;
 
+	/** The space between a line's words and its note, which `WBP_CraftLine` is built with; the Enchanter's list keeps it too. */
+	constexpr float NoteGapPx = 12.0f;
+
 	/** The mocks' `.head` letter spacing, 1 px at 13 px, in the thousandths of an em Slate counts in. */
 	constexpr int32 HeadingLetterSpacing = 77;
 
@@ -99,6 +102,9 @@ namespace CataclysmCraftingLook
 	inline const TCHAR* GoldHex = TEXT("C8B078");
 	// What the days will do (`.warn`), and the merchant's "Hold Shift" and refusals. Crafting slice 5.
 	inline const TCHAR* WarnHex = TEXT("D8B56A");
+	// The plain button's face (`.btn.plain`), and its face under the cursor (`plain_hover`).
+	inline const TCHAR* LiftHex = TEXT("1C2228");
+	inline const TCHAR* PlainHoverHex = TEXT("262E36");
 
 	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
 	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
@@ -114,6 +120,8 @@ namespace CataclysmCraftingLook
 	inline FLinearColor Material() { return UCataclysmCombatOverlay::ColourFromHex(MaterialHex); }
 	inline FLinearColor Gold() { return UCataclysmCombatOverlay::ColourFromHex(GoldHex); }
 	inline FLinearColor Warn() { return UCataclysmCombatOverlay::ColourFromHex(WarnHex); }
+	inline FLinearColor Lift() { return UCataclysmCombatOverlay::ColourFromHex(LiftHex); }
+	inline FLinearColor PlainHover() { return UCataclysmCombatOverlay::ColourFromHex(PlainHoverHex); }
 
 	inline float Points(float Px) { return Px * PxToPoints; }
 }

@@ -450,6 +450,11 @@ on what evidence at the time.
   **`surge_interval_min` is the only brake on it**, and it is the same constant
   that floors the gap under the escalating surge modes, so moving it moves both.
   `sim/analyse_board_empty_surge.py` sweeps it.
+- **Every surge brings at least one Quest dungeon that still counts**, since
+  2026-12-30: one of a living Cataclysm whose objectives are not complete. When
+  the rolls give none, the surge's last dungeon becomes one. The project owner,
+  2026-12-27, verbatim: "make it so at least one comes with every surge."
+  `TuningConfig.surge_always_holds_a_quest` carries it.
 - **A surge never brings more than `surge_count_max` dungeons, and that
   ceiling applies to the BASE count and not only to escalation growth.** It is
   14, matching `MostDungeonsPerSurge` in `CataclysmSurge.h`. The project owner

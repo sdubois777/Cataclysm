@@ -2964,9 +2964,163 @@ int32 UCataclysmDungeonModifierEffects::ThoseInTheDarkDestinationFloor(int32 Fel
 
 int32 UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor(int32 DrawnRung)
 {
-	// RAISED, HELD TO THE CEILING, AND NEVER LOWERED: a creature drawn at the ceiling or above keeps its rung.
+	// TO HERALD, AND NEVER LOWERED: a creature drawn above it, a boss, keeps its rung.
 	const int32 Drawn = FMath::Max(0, DrawnRung);
-	return FMath::Max(Drawn, FMath::Min(Drawn + ThoseInTheDarkRungsRaised, ThoseInTheDarkHighestRung));
+	return FMath::Max(Drawn, ThoseInTheDarkHeraldRung);
+}
+
+TArray<FIntPoint> UCataclysmDungeonModifierEffects::ThoseInTheDarkBlockOf(const FCataclysmFloorPlan& Plan, FIntPoint Chasm)
+{
+	TArray<FIntPoint> Block;
+	for (int32 Y = -1; Y <= 1; ++Y)
+	{
+		for (int32 X = -1; X <= 1; ++X)
+		{
+			const FIntPoint Cell = Chasm + FIntPoint(X, Y);
+			if (Plan.IsFloor(Cell))
+			{
+				Block.Add(Cell);
+			}
+		}
+	}
+	return Block;
+}
+
+TArray<FIntPoint> UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn(
+	const FCataclysmFloorPlan& Plan, const FThoseInTheDarkGround& Ground, int32 RulesApplied, int32& OutWalkable,
+	TArray<int32>* OutRefusedByRule)
+{
+	TArray<FIntPoint> Chosen;
+	OutWalkable = 0;
+	if (OutRefusedByRule)
+	{
+		OutRefusedByRule->Init(0, ThoseInTheDarkRuleCrossable);
+	}
+
+	// EVERY WALKABLE CELL OF THE PLAN AS IT STANDS, ROW BY ROW, THEN SHUFFLED ON THE RULE'S OWN STREAM. The stream is
+	// made from the plan's seed as `PlanTheGatedShortcuts` makes its own, with this rule's salt, so the same dungeon
+	// seed and floor give the same order. A closed section barrier's cell and a standing statue's cell are Solid in the
+	// plan of a floor that is played and are not among them.
+	TArray<FIntPoint> Candidates;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
+		{
+			Candidates.Add(Plan.CellAt(Index));
+		}
+	}
+	OutWalkable = Candidates.Num();
+	const int32 ChasmsAsked = OutWalkable / ThoseInTheDarkWalkableCellsPerChasm;
+	FRandomStream ChasmStream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, ThoseInTheDarkSalt));
+	for (int32 Index = Candidates.Num() - 1; Index > 0; --Index)
+	{
+		Candidates.Swap(Index, ChasmStream.RandRange(0, Index));
+	}
+
+	// `Crossing` is the plan with the three by three cells of every chasm chosen so far closed; the plan itself is never
+	// changed. FLAT BETWEEN THE MIDDLES OF TWO CELLS, as every distance of these rules is.
+	FCataclysmFloorPlan Crossing = Plan;
+	const auto CmBetween = [](FIntPoint One, FIntPoint Other)
+	{
+		return static_cast<float>(FVector2D(One - Other).Size()) * FCataclysmFloorGenerator::CellSizeCm;
+	};
+	const auto NoteRefusedBy = [OutRefusedByRule](int32 Rule)
+	{
+		if (OutRefusedByRule)
+		{
+			++(*OutRefusedByRule)[Rule - 1];
+		}
+	};
+
+	for (const FIntPoint& Cell : Candidates)
+	{
+		if (Chosen.Num() >= ChasmsAsked)
+		{
+			break;
+		}
+
+		// RULE 1: NOT WITHIN 20 METRES OF THE ENTRANCE AND NOT WITHIN 12 OF THE STAIRS, which is further than it pulls. The
+		// stairs stand on the plan's exit; the one stairs actor still stands on the floor before's while this is asked.
+		const bool bNearTheEntranceOrStairs = CmBetween(Cell, Plan.Entrance) < ThoseInTheDarkClearOfTheEntranceCm
+			|| CmBetween(Cell, Plan.Exit) < ThoseInTheDarkClearOfTheStairsCm;
+		if (RulesApplied >= ThoseInTheDarkRuleEntranceAndStairs && bNearTheEntranceOrStairs)
+		{
+			NoteRefusedBy(ThoseInTheDarkRuleEntranceAndStairs);
+			continue;
+		}
+
+		// RULE 2: NOT A CELL ANOTHER RULE HOLDS, AND NOT A SECTION BARRIER'S CELL, CLOSED OR OPEN.
+		if (RulesApplied >= ThoseInTheDarkRuleHeldAndBarriers && (Ground.Held.Contains(Cell) || Ground.OnABarrier.Contains(Cell)))
+		{
+			NoteRefusedBy(ThoseInTheDarkRuleHeldAndBarriers);
+			continue;
+		}
+
+		// RULE 3: NO TWO WITHIN 20 METRES, so each is gone round by itself and no place is within two pulls.
+		const bool bNearAChosenChasm = Chosen.ContainsByPredicate([&CmBetween, Cell](const FIntPoint& Other)
+		{
+			return CmBetween(Cell, Other) < ThoseInTheDarkApartCm;
+		});
+		if (RulesApplied >= ThoseInTheDarkRuleApart && bNearAChosenChasm)
+		{
+			NoteRefusedBy(ThoseInTheDarkRuleApart);
+			continue;
+		}
+
+		// RULE 4: THE FLOOR CAN STILL BE CROSSED WITHOUT COMING NEAR ONE. The question every obstacle is asked, from the
+		// entrance, on the plan with the chasms already chosen closed: of this one cell, with what the floor holds; AND OF
+		// THE THREE BY THREE CELLS ROUND IT, which is what its pull makes hard to pass. With every section barrier treated as
+		// open no walkable cell is stranded, and with the barriers shut no area is split.
+		if (RulesApplied >= ThoseInTheDarkRuleCrossable)
+		{
+			const TArray<FIntPoint> Block = ThoseInTheDarkBlockOf(Crossing, Cell);
+			FCataclysmFloorPlan Shut = Crossing;
+			for (const FIntPoint& Closed : Block)
+			{
+				Shut.Fill(Closed);
+			}
+			if (!CataclysmFloorCanBlockBesideBarriers(Crossing, {Cell}, Plan.Entrance, Ground.Held, Ground.ClosedBarriers)
+				|| !CataclysmFloorCanBlockBesideBarriers(Crossing, Block, Plan.Entrance, TSet<FIntPoint>(), Ground.ClosedBarriers)
+				|| (Ground.EveryWayRoundThingsStaysOpen && !Ground.EveryWayRoundThingsStaysOpen(Shut)))
+			{
+				NoteRefusedBy(ThoseInTheDarkRuleCrossable);
+				continue;
+			}
+		}
+
+		Chosen.Add(Cell);
+		for (const FIntPoint& Closed : ThoseInTheDarkBlockOf(Crossing, Cell))
+		{
+			Crossing.Fill(Closed);
+		}
+	}
+	return Chosen;
+}
+
+float UCataclysmDungeonModifierEffects::ThoseInTheDarkPullCmPerSecondAt(float CmFromTheMiddle)
+{
+	if (!(CmFromTheMiddle <= ThoseInTheDarkPullWithinCm))
+	{
+		return 0.0f;
+	}
+	// EVENLY FROM WHERE IT BEGINS TO THE HOLE'S EDGE, and no faster inside the hole.
+	const float Nearer = FMath::Clamp(
+		(ThoseInTheDarkPullWithinCm - CmFromTheMiddle) / (ThoseInTheDarkPullWithinCm - ThoseInTheDarkMarkRadiusCm), 0.0f, 1.0f);
+	return FMath::Lerp(ThoseInTheDarkPullCmPerSecond, ThoseInTheDarkPullAtTheHoleCmPerSecond, Nearer);
+}
+
+bool UCataclysmDungeonModifierEffects::ThoseInTheDarkAWallIsBetween(const FCataclysmFloorPlan& Plan, FVector2D From, FVector2D To)
+{
+	const int32 Steps = FMath::Max(1, FMath::CeilToInt32(FVector2D::Distance(From, To) * 8.0));
+	for (int32 Step = 0; Step <= Steps; ++Step)
+	{
+		const FVector2D At = FMath::Lerp(From, To, static_cast<double>(Step) / Steps);
+		if (!Plan.IsFloor(FIntPoint(FMath::RoundToInt32(At.X), FMath::RoundToInt32(At.Y))))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool UCataclysmDungeonModifierEffects::RoyalGuardIsWounded(float Health,
@@ -3636,8 +3790,11 @@ namespace
 	// TIERS 3 TO 8 RE-FITTED 2026-12-21 BY THE SAME RULE, when they were scaled from tier 2 (`UCataclysmEnemyScore::
 	// DamageScaleFromThirdTier` and `HealthScaleByTier`): health 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 and damage 2.20,
 	// 3.43, 5.11, 6.93, 9.80, 13.43 until then. Tier 3's damage is 0.5750 before rounding.
-	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.36f, 0.37f, 0.38f, 0.46f, 0.49f, 0.47f};
-	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 0.58f, 0.60f, 0.66f, 0.68f, 0.93f, 1.26f};
+	// TIERS 3 TO 8'S HEALTH RE-FITTED 2026-12-30 BY THE SAME RULE, when the owner's play re-fitted those tiers: 0.36, 0.37,
+	// 0.38, 0.46, 0.49 and 0.47 until then. Their damage hardly moved (tier 8's 1.26 to 1.27), because the Boss rung keeps
+	// its blows (`UCataclysmEnemyScore::BossDamageCutByTier`).
+	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.47f, 0.50f, 0.56f, 0.56f, 0.60f, 0.62f};
+	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 0.58f, 0.60f, 0.66f, 0.68f, 0.93f, 1.27f};
 }
 
 float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 DifficultyTier)
@@ -3778,12 +3935,12 @@ float UCataclysmDungeonModifierEffects::PlagueConvergenceDiseasePercentPerSecond
 }
 
 bool UCataclysmDungeonModifierEffects::BloodBondMayBond(int32 Rung, bool bIsAFloorsBoss,
-														 float DistanceCm, float NoticesFromCm)
+														 float DistanceCm, float NoticesFromCm, int32 RungAsked)
 {
 	// EXACTLY THE ELITE RUNG: the rungs above it have names of their own. AND NEVER A
 	// FLOOR'S BOSS, whose death is what ends the floor: a Gatekeeper at the Elite rung that
 	// could not die would leave the floor with no end.
-	return Rung == BloodBondRung && !bIsAFloorsBoss && NoticesFromCm > 0.0f
+	return Rung == RungAsked && !bIsAFloorsBoss && NoticesFromCm > 0.0f
 		&& DistanceCm <= NoticesFromCm;
 }
 

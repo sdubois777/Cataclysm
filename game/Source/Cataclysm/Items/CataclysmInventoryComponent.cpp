@@ -251,6 +251,33 @@ bool UCataclysmInventoryComponent::AddGems(FName Gem, ECataclysmRarity Rarity, i
 	return true;
 }
 
+bool UCataclysmInventoryComponent::AddMaterialsAndGems(const TMap<FName, int32>& Materials,
+													   const TArray<TPair<FName, ECataclysmRarity>>& Gems)
+{
+	bool bAdded = false;
+	for (const TPair<FName, int32>& Each : Materials)
+	{
+		if (!Each.Key.IsNone() && Each.Value > 0)
+		{
+			PutMaterial(Each.Key, Each.Value);
+			bAdded = true;
+		}
+	}
+	for (const TPair<FName, ECataclysmRarity>& Each : Gems)
+	{
+		if (!Each.Key.IsNone())
+		{
+			PutGems(Each.Key, Each.Value, 1);
+			bAdded = true;
+		}
+	}
+	if (bAdded)
+	{
+		NoteChanged();
+	}
+	return bAdded;
+}
+
 bool UCataclysmInventoryComponent::SwapSlots(int32 First, int32 Second)
 {
 	if (!Slots.IsValidIndex(First) || !Slots.IsValidIndex(Second))

@@ -106,6 +106,16 @@ bool FCataclysmCityUpgradeRaiseOfferTest::RunTest(const FString&)
 	TestEqual(TEXT("RaiseWhatFor says a raised maximum"),
 			  UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect::MaxDefence, 0.3f, 0.0f),
 			  FString(TEXT("raises max defence by 30%")));
+	// WHERE THE PLAYER BUYS FEWER FLOORS, THE SCREEN SAYS A COW LEVEL KEEPS ITS OWN. The owner, 2026-12-27.
+	TestEqual(TEXT("fewer floors, and a Cow Level keeps its own"),
+			  UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 10.0f, 0.0f),
+			  FString(TEXT("dungeons here have 10 fewer floors, to a minimum of 1; a Cow Level keeps its floors")));
+	TestTrue(TEXT("and so does the upgrade's own text"),
+			 UCataclysmCityUpgradeMapping::EffectTextFor(TEXT("Explorer_Dungeons_here_have_5_fewer_floors_to_a"))
+				 .EndsWith(TEXT(" A Cow Level keeps its floors.")));
+	TestFalse(TEXT("CONTROL: the upgrade that adds floors does not"),
+			  UCataclysmCityUpgradeMapping::EffectTextFor(TEXT("Explorer_Dungeons_here_have_5_more_floors"))
+				  .Contains(TEXT("Cow Level")));
 	TestEqual(TEXT("and an interval"),
 			  UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect::HealDefenceEvery, 0.1f, 10.0f),
 			  FString(TEXT("every 10 days this city's defences heal 10%")));

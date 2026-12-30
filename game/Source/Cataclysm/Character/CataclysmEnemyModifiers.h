@@ -572,7 +572,7 @@ public:
 	 *
 	 * OUT OF EXISTENCE FOR FIVE SECONDS IN EVERY FIFTEEN. The five are Diablo III's Shielding elite affix's ("5 sec
 	 * duration", Maxroll); the fifteen are a judgement, so the creature can be hurt two thirds of the time. While out
-	 * it takes no damage of any kind, as a shrouded creature does, and it goes on acting, as Diablo III's shielded
+	 * it takes no damage of any kind and it goes on acting, as Diablo III's shielded
 	 * elite and Diablo IV's Shielded do.
 	 */
 	static constexpr float SpectralShiftOutSeconds = 5.0f;
@@ -838,8 +838,8 @@ public:
 	static float LifeLeechPercent(const TArray<FName>& Rows);
 
 	/**
-	 * Whether the modifiers make the creature strike back at whatever hits it, for its own attack damage: Thorns of
-	 * Glass. Issue #2749 (B2). Its sentence was "Strikes back at whatever hits it, once per hit, for its own attack
+	 * Whether the modifiers make the creature strike back at whatever hits it, for a fifth of its own attack damage: Thorns
+	 * of Glass. Issue #2749 (B2). A fifth since 2026-12-30. Its sentence was "Strikes back at whatever hits it, once per hit, for its own attack
 	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
 	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
 	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
@@ -853,7 +853,7 @@ public:
 	 * creature 50 retaliation, so a level 1 character's own big hit came back at half its size; the owner died to one.
 	 * Before that, until 2026-09-05, it reflected all of it on a creature of one health.
 	 *
-	 * A YES OR NO AND NOT A FIGURE: the strike back's size is the creature's own attack damage, which
+	 * A YES OR NO AND NOT A FIGURE: the strike back's size is a fifth of the creature's own attack damage, which
 	 * `UCataclysmRetaliation::StrikeBack` reads. It changes no health and no stat, so `ApplyModifierAttributes` writes
 	 * nothing for it.
 	 */
@@ -952,7 +952,7 @@ public:
 	 * AN ALLY IS A CREATURE THAT CAN LOSE HEALTH. Issue #1559, ruled 2026-09-30:
 	 * a floor-rule object (a spire, a beacon, a carcass and the rest, every
 	 * `ACataclysmFloorSourceCharacter`) is not an ally in the row's sense, and a
-	 * creature that cannot be hurt or is shrouded would take a share and lose
+	 * creature that cannot be hurt would take a share and lose
 	 * nothing. A creature standing in an Unholy Sigil still counts.
 	 *
 	 * @param OutSharing  filled with the allies the rest is divided among, when

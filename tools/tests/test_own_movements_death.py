@@ -1,4 +1,4 @@
-"""Death's own clips (`tools/own_movements_death.py`, and its files 2, 3 and 4), on the body of straight limbs that `test_own_movements.py` bends.
+"""Death's own clips (`tools/own_movements_death.py`, and its files 2 to 5), on the body of straight limbs that `test_own_movements.py` bends.
 
 WHAT HOLDS FOR EVERY CLIP is tested there, Death's included; here stands what only these have to do."""
 from __future__ import annotations
@@ -18,9 +18,10 @@ import own_movements_death as death  # noqa: E402
 import own_movements_death_2 as second_file  # noqa: E402
 import own_movements_death_3 as third_file  # noqa: E402
 import own_movements_death_4 as fourth_file  # noqa: E402
+import own_movements_death_5 as fifth_file  # noqa: E402
 from test_own_movements import BLADE, body  # noqa: E402
 
-CLIPS = {**death.CLIPS, **second_file.CLIPS, **third_file.CLIPS, **fourth_file.CLIPS}
+CLIPS = {**death.CLIPS, **second_file.CLIPS, **third_file.CLIPS, **fourth_file.CLIPS, **fifth_file.CLIPS}
 
 
 def frames(name):
@@ -207,3 +208,27 @@ def test_the_whips_skills_haul_after_their_blow():
 def test_last_toll_is_on_both_knees_as_the_noose_shuts():
     keys, strike = CLIPS["PM_Own_Whip_Toll"]["keys"], CLIPS["PM_Own_Whip_Toll"]["strike"]
     assert own.between(keys, "pelvis", strike)[2] <= -50.0 and own.between(keys, "spins", strike) == 360.0 and own.between(keys, "pelvis", 0.36)[2] > 0.0
+
+
+def test_the_rider_sits_over_the_saddle_and_the_ride_ends_where_it_began():
+    """THE SADDLE IS 105 cm over the floor (`tools/models`, the horse): the hips stay over it and the feet stay off the floor for a whole stride."""
+    for _, at in frames("PM_Own_Spear_Ride"):
+        assert at["pelvis"][0][2] > 105.0 and min(at["foot_l"][0][2], at["foot_r"][0][2]) > 40.0
+    ride, mount, drop = (CLIPS[f"PM_Own_Spear_{name}"]["keys"] for name in ("Ride", "Mount", "Dismount"))
+    names = [name for name in ride[0] if name != "at"]
+    assert all(ride[0][name] == ride[-1][name] == mount[-1][name] == drop[0][name] for name in names)
+
+
+def test_none_spared_turns_only_what_is_over_the_hips():
+    """The bolts go for a second and a half from its first; until then no foot moves."""
+    clip = CLIPS["PM_Own_Bow_Spare"]
+    for side in "lr":
+        places = {own.between(clip["keys"], f"foot_{side}", clip["strike"] + part * 0.1) for part in range(16)}
+        assert len(places) == 1
+    turns = [own.between(clip["keys"], "chest_turn", clip["strike"] + part * 0.1) for part in range(16)]
+    assert min(turns) < -30.0 and max(turns) > 65.0
+
+
+def test_the_reaping_arc_leans_back_against_its_weight():
+    clip = CLIPS["PM_Own_Spear_Reap"]
+    assert own.between(clip["keys"], "lean", clip["strike"]) < 0.0 and own.between(clip["keys"], "blade", 0.45)[0] < -0.9 and own.between(clip["keys"], "blade", 0.94)[0] > 0.9

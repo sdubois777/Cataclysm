@@ -1865,7 +1865,8 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
 
     AND A MOVE THAT CROSSES THE EDGE OF A TOWN'S GROUND, a leap, a blink or a
     return, goes by `LeapWithoutSticking` since 2026-12-23; every other one by
-    `MoveWithoutSticking`, as before."""
+    `MoveWithoutSticking`, as before, inside `RunPastTheOthersTo` since 2026-12-30: a
+    charge sent at one enemy passes the others on its way."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
@@ -1873,7 +1874,7 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     assert re.search(r"if \(bThroughEnemies\)\s*\{\s*PassThroughEnemies\(true\);\s*\}\s*"
                      r"bStoppedByAWall = bCrossesTheEdge\s*"
                      r"\? UCataclysmMovement::LeapWithoutSticking\(Self, End - Self->GetActorLocation\(\)\)\s*"
-                     r": UCataclysmMovement::MoveWithoutSticking\(Self, End - Self->GetActorLocation\(\)\);\s*"
+                     r": RunPastTheOthersTo\(bThroughEnemies \? nullptr : SentAt, Start, End\);\s*"
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     # A ROW THAT PASSES BODIES HITS THE LINE TOO, unless it states how many it strikes: Nail Down's one, 2026-12-23.

@@ -201,6 +201,12 @@ public:
 	/** How many pieces this wall stands as: one for a wall along a line, `WallRingPieces` for a ring. Read by tests. */
 	int32 WallPieces() const;
 
+	/** What a wall's blocks are drawn in: see `WearTheFloorsStone`. Read by tests. */
+	UMaterialInterface* WallMaterial() const;
+
+	/** The colour of a wall raised where there is no floor whose stone it could wear: a dark, worn grey. A judgement. */
+	static FLinearColor WallColourWithoutAFloor();
+
 	/**
 	 * Whether `Who` passes through this terrain: true only for a ring of wall and only for its raiser or a creature on
 	 * its raiser's side (`UCataclysmTargeting::IsFriendlyTo`). See `SpawnWallRing`.
@@ -438,6 +444,15 @@ protected:
 	 */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Terrain")
 	TObjectPtr<UInstancedStaticMeshComponent> Blocks;
+
+	/**
+	 * A WALL A SKILL RAISES LOOKS LIKE A WALL OF THE DUNGEON, which is what the cube was chosen for: it wears the stone
+	 * of the floor's walls (`ACataclysmDungeonFloor::WallStoneIn`). Where there is no floor it stays the painted cube the
+	 * constructor made it, in `WallColourWithoutAFloor`. Until 2026-12-30 it wore the cube's own material, the engine's
+	 * grey checker, as the pillars of a rule did (the owner, 2026-12-26: "Some sections of wall aren't being painted with
+	 * the texture"). A skill with a look of its own draws that over it (`WearTheLookOf`).
+	 */
+	void WearTheFloorsStone();
 
 	/**
 	 * The drawn part of a crack: the engine's cube squashed into a flat strip, in the telegraph markers' unlit material,

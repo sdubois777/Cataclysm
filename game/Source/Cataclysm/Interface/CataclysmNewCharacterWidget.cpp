@@ -151,6 +151,8 @@ void UCataclysmNewCharacterWidget::NativeConstruct()
 	Super::NativeConstruct();
 	if (NameBox)
 	{
+		// ENTER LEAVES THE BOX TYPED INTO. By the engine's default it takes the keyboard from everything until a click.
+		NameBox->SetClearKeyboardFocusOnCommit(false);
 		NameBox->OnTextChanged.AddDynamic(this, &UCataclysmNewCharacterWidget::HandleNameChanged);
 	}
 	if (SoloSelfFoundBox)
@@ -205,6 +207,7 @@ void UCataclysmNewCharacterWidget::FillTheLockedChoices()
 			}
 		}
 	}
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmNewCharacterWidget::HandleNameChanged(const FText& Text)

@@ -177,7 +177,7 @@ void BreathOfTheKilled(const FScene& Scene)
 }
 
 /** Where one of the user's own dead climbs out: a grave as long as its body, its foot toward the user. NOT DEEP, like all but three of Death's. */
-void GraveUnder(const FScene& Scene)
+static void GraveOf(const FScene& Scene, bool bBrokeOpen)
 {
 	constexpr double LongShare = 1.12;
 	constexpr double WideShare = 0.48;
@@ -185,7 +185,17 @@ void GraveUnder(const FScene& Scene)
 	const double High = HeightOf(Scene.Place.Body);
 	const FVector Toward = Scene.User.GetActorLocation();
 	Scene.Shown.Add(FCataclysmDeathGraves::Earth(Scene.User, Scene.Place.At, FVector::Dist2D(Toward, Scene.Place.At) > 20.0 ? Toward : Scene.Place.At + FVector::ForwardVector,
-												 static_cast<float>(High * LongShare), static_cast<float>(High * WideShare), /*bFrozen=*/false, OpenSeconds));
+												 static_cast<float>(High * LongShare), static_cast<float>(High * WideShare), /*bFrozen=*/false, OpenSeconds, {}, bBrokeOpen));
+}
+
+void GraveUnder(const FScene& Scene)
+{
+	GraveOf(Scene, /*bBrokeOpen=*/false);
+}
+
+void BrokenGraveUnder(const FScene& Scene)
+{
+	GraveOf(Scene, /*bBrokeOpen=*/true);
 }
 
 bool IsTheUsersOwnSwing(const FScene& Scene)

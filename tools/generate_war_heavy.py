@@ -42,7 +42,7 @@ FEWER = f"(frac({NUMBER} * 0.618034) < User.Strength ? 1.0 : 0.0) * {FADES}"
 ROCK = "M_War_Rock"
 #: What differs from `M_FX_BrokenGround`'s defaults. `Spread` is how long the break takes from the middle to the edge.
 LOOKS = {"Plates": {"Spread": 0.14, "Steps": 32.0, "Char": 0.15}, "Trench": {"Spread": 0.12, "Steps": 32.0, "Char": 0.3},
-         "Ruts": {"Spread": 0.16, "Steps": 16.0, "Char": 0.35}}
+         "Ruts": {"Spread": 0.16, "Steps": 16.0, "Char": 0.35}, "Trodden": {"Spread": 0.22, "Steps": 10.0, "Char": 0.0}}
 
 #: PALE STONE DUST beside the brown, so that a wave of it is seen on dark floor.
 PALE = "lerp(float3(0.120, 0.105, 0.085), float3(0.330, 0.295, 0.245), rand(1.0))"

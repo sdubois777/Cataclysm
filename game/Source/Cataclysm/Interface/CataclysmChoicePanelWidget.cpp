@@ -103,6 +103,7 @@ void UCataclysmChoicePanelWidget::Refresh()
 		}
 	}
 	AddButton(LeaveKey, LeaveLabel, /*bAvailable=*/true);
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmChoicePanelWidget::HandleChoiceClicked(FName Value)

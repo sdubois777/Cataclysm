@@ -41,7 +41,7 @@ public:
 	 */
 	virtual bool NothingMovesIt() const override { return true; }
 
-	/** Whether nobody can hurt it now: before a floor's boss, in an arena and once it is delivered. */
+	/** Whether nobody can hurt it now: before a floor's boss and once it is delivered. */
 	void SetSafe(bool bSafe);
 
 	/**
@@ -77,9 +77,6 @@ enum class ECataclysmWagonState : uint8
 
 	/** The last floor's: it has been brought to the end of the dungeon. */
 	Delivered,
-
-	/** An arena's: it stands at the edge, goes nowhere, and nobody can hurt it. */
-	StandsAside,
 
 	/** It was destroyed. */
 	Destroyed
@@ -119,9 +116,6 @@ public:
 	 */
 	static constexpr float HeldUpAtMostSeconds = 10.0f;
 
-	/** It gets this share of its health back between two floors. */
-	static constexpr float MendsBetweenFloors = 0.25f;
-
 	/** Its health is what this many ordinary enemies of the floor deal in this many seconds. */
 	static constexpr float OrdinaryEnemies = 3.0f;
 	static constexpr float SecondsTheyNeed = 20.0f;
@@ -132,10 +126,10 @@ public:
 
 	/**
 	 * Puts it `AlongCm` of `InWay`. `InBossRoomBeginsCm` is how far along the way the boss's room begins, or a negative
-	 * number on a floor without one. `bInAside`: it goes nowhere, and nobody can hurt it.
+	 * number on a floor without one.
 	 */
 	void Begin(const FCataclysmFloorWay& InWay, ACataclysmSupplyWagonCharacter* InBody, float AlongCm,
-			   float InBossRoomBeginsCm, bool bInAside);
+			   float InBossRoomBeginsCm);
 
 	/** `Seconds` of it. `Escort` is whoever it goes with, or null. */
 	void Step(float Seconds, const AActor* Escort);
@@ -182,7 +176,7 @@ public:
 	const UCataclysmSupplyWagonLook* Drawn() const { return Look; }
 
 private:
-	/** Whether it rolls, or will again: not in an arena, nor once it is delivered or destroyed. */
+	/** Whether it rolls, or will again: not once it is delivered or destroyed. */
 	bool HasAWayToGo() const;
 
 	/** How far it may roll now: to the end of its way, or to where it waits for the boss. */
@@ -209,6 +203,5 @@ private:
 	float Yaw = 0.0f;
 	float HeldUpSeconds = 0.0f;
 	bool bBossStands = false;
-	bool bAside = false;
 	ECataclysmWagonState State = ECataclysmWagonState::WaitsForThePlayer;
 };

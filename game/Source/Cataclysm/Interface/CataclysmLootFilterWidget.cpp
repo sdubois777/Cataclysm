@@ -31,6 +31,11 @@ void UCataclysmLootFilterWidget::NativeConstruct()
 	{
 		TitleLabel->SetText(FText::FromString(TitleText));
 	}
+	if (NameBox)
+	{
+		// ENTER LEAVES THE BOX TYPED INTO. By the engine's default it takes the keyboard from everything until a click.
+		NameBox->SetClearKeyboardFocusOnCommit(false);
+	}
 	Refresh();
 }
 
@@ -329,6 +334,7 @@ void UCataclysmLootFilterWidget::Redraw()
 			AddButton(EditorBox, ButtonClass, TEXT("Edit:") + Each.Command, Each.Label, Each.bChosen);
 		}
 	}
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmLootFilterWidget::HandleClicked(FName Value)

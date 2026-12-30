@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -24,6 +25,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmSkillPictures.h"
+#include "Interface/CataclysmTagWords.h"
 #include "Player/CataclysmPlayerController.h"
 // For each box's skill level. Issue #2764.
 #include "Character/CataclysmSkillLevels.h"
@@ -187,22 +189,31 @@ TArray<FString> UCataclysmSkillBar::PopupLinesFor(const FCataclysmSkillBarSlot& 
 	{
 		Lines.Add(Cost);
 	}
-
-	TArray<FString> Words;
-	Slot.Description.ParseIntoArrayWS(Words);
-	FString Line;
-	for (const FString& Word : Words)
+	// AND WHAT AILMENTS IT LAYS, AND HOW STRONGLY, the owner's question from play on 2026-12-28.
+	if (!Slot.AilmentText.IsEmpty())
 	{
-		if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > PopupWrapChars)
+		Lines.Add(Slot.AilmentText);
+	}
+
+	// THE DESCRIPTION, AND THE TAGS LAST, each starting a line of its own.
+	for (const FString& Text : {Slot.Description, Slot.TagsLine})
+	{
+		TArray<FString> Words;
+		Text.ParseIntoArrayWS(Words);
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > PopupWrapChars)
+			{
+				Lines.Add(Line);
+				Line.Reset();
+			}
+			Line = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		}
+		if (!Line.IsEmpty())
 		{
 			Lines.Add(Line);
-			Line.Reset();
 		}
-		Line = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
-	}
-	if (!Line.IsEmpty())
-	{
-		Lines.Add(Line);
 	}
 	return Lines;
 }
@@ -821,6 +832,50 @@ float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Abi
 		* Ability.GetUseTime();
 }
 
+FString UCataclysmSkillBar::AilmentLineFor(const UCataclysmSkillTemplate& Skill, const UAbilitySystemComponent* Abilities)
+{
+	if (!Abilities)
+	{
+		return FString();
+	}
+	// AS THE CHARACTER'S ROWS LEAVE IT NOW, asked of the character handed in: a skill made for a tooltip has no holder.
+	const FCataclysmSkillShapeParams Now = Skill.CurrentParams(Abilities->AbilityActorInfo.Get());
+
+	// A FIGURE WITHOUT ITS EMPTY DECIMALS: 145, 1.45, 2.5.
+	auto Figure = [](float Value, float Steps) { return FString::SanitizeFloat(FMath::RoundToFloat(Value * Steps) / Steps, 0); };
+	TArray<const FCataclysmAilmentKind*> Named;
+	TArray<FString> Parts;
+	auto Add = [&](const FCataclysmAilmentKind* Kind, float RowChance, float RowMagnitude)
+	{
+		// ONE PART FOR EACH AILMENT, the first way the skill lays it.
+		if (!Kind || Named.Contains(Kind))
+		{
+			return;
+		}
+		Named.Add(Kind);
+		const float Own = UCataclysmAilments::OwnChance(Abilities, *Kind, Skill.SkillTags);
+		float Chance = 0.0f;
+		float Strength = 1.0f;
+		UCataclysmAilments::StatedApplication(RowChance, Own, RowMagnitude, Chance, Strength);
+		FString Part = FString::Printf(TEXT("%s: %s%% chance"), Kind->Ailment, *Figure(RowChance + Own, 10.0f));
+		if (!FMath::IsNearlyEqual(Strength, 1.0f, 0.005f))
+		{
+			Part += FString::Printf(TEXT(", %sx strength"), *Figure(Strength, 100.0f));
+		}
+		Parts.Add(Part);
+	};
+	auto InARow = [](const FString& Written) -> const FCataclysmAilmentKind*
+	{
+		return Written.IsEmpty() ? nullptr : UCataclysmAilments::KindNamedInASkillRow(Written);
+	};
+	Add(Now.bBurns || Now.bBurnsAttackers ? UCataclysmAilments::KindNamed(TEXT("Burn")) : nullptr, 100.0f, 1.0f);
+	Add(InARow(Now.Ailment), Now.AilmentChancePercent, Now.AilmentMagnitude);
+	Add(InARow(Now.TrapAilment), 100.0f, Now.TrapAilmentMagnitude > 0.0f ? Now.TrapAilmentMagnitude : 1.0f);
+	Add(InARow(Now.GroundAilment), 100.0f, 1.0f);
+	Add(InARow(Now.OnDeathAilment), 100.0f, Now.OnDeathAilmentMagnitude > 0.0f ? Now.OnDeathAilmentMagnitude : 1.0f);
+	return FString::Join(Parts, TEXT("; "));
+}
+
 FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 {
 	if (!Slot.bFilled)
@@ -1191,6 +1246,9 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		if (bWithThePopupsFacts)
 		{
 			Box.Description = Ability->DisplayedDescription(); // The skill's written description. Issue #1193.
+			Box.TagsLine = FCataclysmTagWords::LineFor(Ability->SkillTagsForStats());
+			const UCataclysmSkillTemplate* const Laying = Cast<UCataclysmSkillTemplate>(Ability);
+			Box.AilmentText = Laying ? AilmentLineFor(*Laying, Abilities) : FString();
 		}
 		if (Box.Name.IsEmpty())
 		{

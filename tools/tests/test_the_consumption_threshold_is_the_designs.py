@@ -1,7 +1,7 @@
 """The game's Consumption Threshold for each difficulty tier is the design document's.
 
 WHY THIS EXISTS. Issue #1251. `docs/Cataclysm_GDD_v2.md`, "The Consumption Threshold, one per difficulty tier", gives
-eight numbers, derived there from the drop and Forge figures; `UCataclysmEquipmentComponent::ConsumptionThresholdFor`
+eight numbers, worked out from the drop bands; `UCataclysmEquipmentComponent::ConsumptionThresholdFor`
 in `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.cpp` holds a copy, one per line, which the character sheet
 shows beside Worn Residue. Two copies of one table drift unless something compares them. Continuous integration
 compiles no C++, so the comparison is made here, reading both as text.
@@ -19,10 +19,10 @@ SOURCE = REPO / "game" / "Source" / "Cataclysm" / "Items" / "CataclysmEquipmentC
 #: The heading sentence the design's table follows, quoted as the document writes it.
 DESIGN_LEAD = "**The Consumption Threshold, one per difficulty tier.**"
 
-#: A row of that table: `| 3 | 2,900 | 3,415 |`.
-DESIGN_ROW = re.compile(r"^\|\s*(\d)\s*\|\s*([\d,]+)\s*\|\s*[\d,]+\s*\|\s*$")
+#: A row of that table: `| 3 | 6,000 | Mythical | 5,400 |`.
+DESIGN_ROW = re.compile(r"^\|\s*(\d)\s*\|\s*([\d,]+)\s*\|\s*\w+\s*\|\s*[\d,]+\s*\|\s*$")
 
-#: A line of the C++ table: `2900.0f, // tier 3`.
+#: A line of the C++ table: `6000.0f, // tier 3`.
 SOURCE_ROW = re.compile(r"^\s*(\d+(?:\.\d+)?)f,\s*// tier (\d)\s*$")
 
 

@@ -493,10 +493,10 @@ bool FCataclysmWearHeldIntoPastTheThreshold::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWearHeldIntoTest;
 
-	// A helm of 1000 worn and boots of 1000 held: 2000 once both are on, past tier 1's 1950.
+	// A helm of 2100 worn and boots of 2100 held: 4200 once both are on, past tier 1's 4000.
 	FCarriedAndWorn Character;
-	Character.WearIn(Of(HelmBase, 0, 1000.0f), ECataclysmGearSlot::Head);
-	const FCataclysmItem Boots = Of(BootsBase, 6, 1000.0f);
+	Character.WearIn(Of(HelmBase, 0, 2100.0f), ECataclysmGearSlot::Head);
+	const FCataclysmItem Boots = Of(BootsBase, 6, 2100.0f);
 	const int32 Cell = Character.Hold(Boots);
 	const int32 Before = Character.Everything();
 
@@ -513,7 +513,7 @@ bool FCataclysmWearHeldIntoPastTheThreshold::RunTest(const FString& Parameters)
 													 ECataclysmGearSlot::Boots),
 			  ECataclysmWearResult::Worn);
 	TestEqual(TEXT("on the feet"), Character.LevelIn(ECataclysmGearSlot::Boots), 6);
-	TestEqual(TEXT("the Worn Residue is then 2000"), Character.Equipment->WornResidue(), 2000.0f);
+	TestEqual(TEXT("the Worn Residue is then 4200"), Character.Equipment->WornResidue(), 4200.0f);
 	TestEqual(TEXT("and still nothing was lost"), Character.Everything(), Before);
 	return true;
 }
@@ -526,10 +526,10 @@ bool FCataclysmWearHeldIntoTheQuestionIsAboutTheSlot::RunTest(const FString& Par
 {
 	using namespace CataclysmWearHeldIntoTest;
 
-	// A RING OF 1500 WORN IN THE FIRST RING SLOT AND ONE OF 600 HELD. Into a free ring slot the total is 2100, past
-	// tier 1's 1950; over the first ring it is 600.
+	// A RING OF 3500 WORN IN THE FIRST RING SLOT AND ONE OF 600 HELD. Into a free ring slot the total is 4100, past
+	// tier 1's 4000; over the first ring it is 600.
 	FCarriedAndWorn Character;
-	Character.WearIn(Of(RingBase, 1, 1500.0f), ECataclysmGearSlot::Ring1);
+	Character.WearIn(Of(RingBase, 1, 3500.0f), ECataclysmGearSlot::Ring1);
 	const int32 Cell = Character.Hold(Of(RingBase, 2, 600.0f));
 
 	const FCataclysmThresholdCrossing OverTheFirst = UCataclysmWearing::CrossingFor(
@@ -538,7 +538,7 @@ bool FCataclysmWearHeldIntoTheQuestionIsAboutTheSlot::RunTest(const FString& Par
 		UCataclysmWearing::CrossingFor(Character.Inventory, Character.Equipment, Cell, 1);
 	TestEqual(TEXT("over the first ring the total would be 600"), OverTheFirst.After, 600.0f);
 	TestFalse(TEXT("which crosses nothing"), OverTheFirst.Crosses());
-	TestEqual(TEXT("CONTROL: in the first free ring slot it would be 2100"), AnywhereFree.After, 2100.0f);
+	TestEqual(TEXT("CONTROL: in the first free ring slot it would be 4100"), AnywhereFree.After, 4100.0f);
 	TestTrue(TEXT("CONTROL: which crosses"), AnywhereFree.Crosses());
 
 	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;

@@ -1807,11 +1807,11 @@
         "options": [
           {
             "name": "Auto-Seller",
-            "description": "Items hidden by loot filter automatically sold for 25% gold value."
+            "description": "Items hidden by loot filter automatically sold for 25% gold value. Infested items are left."
           },
           {
             "name": "Auto-Shatter",
-            "description": "Items hidden by loot filter automatically converted into crafting materials upon drop."
+            "description": "Items hidden by loot filter automatically converted into crafting materials upon drop. Infested items are left."
           }
         ],
         "selectedOption": null

@@ -1,0 +1,122 @@
+{
+ "unit": "centimetres and degrees, in the FBX file's own axes: +x front, +y LEFT, +z up, zero in the middle of the body",
+ "turning_points": {
+  "shoulder": {
+   "y_left": 4.5,
+   "y_right": -4.5,
+   "z": 3.0,
+   "x": 6.0
+  },
+  "wrist": {
+   "y_left": 22.0,
+   "y_right": -22.0,
+   "z": 2.9,
+   "x": 9.5
+  }
+ },
+ "corner": {
+  "UV0": "death_reach pictures",
+  "UV1": "(y, z) of the shoulder",
+  "UV2": "(y, z) of the wrist",
+  "UV3": "(x of the shoulder, x of the wrist)",
+  "R": "0 body, head, tail, feet; 128 inner wing; 255 outer wing",
+  "G": "0 left, 255 right",
+  "B": "random for each feather; 128 on flesh, beak and feet"
+ },
+ "how_to_turn": [
+  "out = (y - joint.y) * s, where s is the sign of joint.y; x = x - joint.x; z = z - joint.z",
+  "first back: x1 = x*cos(back) - out*sin(back); out1 = out*cos(back) + x*sin(back)",
+  "then up: out2 = out1*cos(up) - z*sin(up); z2 = z*cos(up) + out1*sin(up)",
+  "add the joint again (y = joint.y + s*out2). R = 255 is turned about the wrist FIRST and then, like R = 128, about the shoulder. Normals the same without the joints."
+ ],
+ "unreal": "its importer makes y = -y of every corner and v = 1 - v of every row of UVs: there the shoulder's y is -UV1.x and its z is 1 - UV1.y; the same for UV2; the wrist's x is 1 - UV3.y",
+ "beat_seconds": 0.36,
+ "phases": 12,
+ "beat": {
+  "shoulder_up": [
+   40,
+   31,
+   15,
+   -4,
+   -20,
+   -30,
+   -28,
+   -14,
+   6,
+   24,
+   36,
+   42
+  ],
+  "wrist_up": [
+   -6,
+   5,
+   11,
+   11,
+   7,
+   -3,
+   -20,
+   -36,
+   -44,
+   -40,
+   -29,
+   -16
+  ],
+  "shoulder_back": [
+   -3,
+   -6,
+   -8,
+   -8,
+   -6,
+   -2,
+   4,
+   8,
+   10,
+   8,
+   4,
+   0
+  ],
+  "wrist_back": [
+   6,
+   0,
+   -3,
+   -3,
+   0,
+   5,
+   15,
+   27,
+   33,
+   29,
+   20,
+   12
+  ]
+ },
+ "gliding": {
+  "shoulder_up": 9,
+  "wrist_up": 4,
+  "shoulder_back": -3,
+  "wrist_back": 3
+ },
+ "folded": {
+  "shoulder_up": -17,
+  "wrist_up": 2,
+  "shoulder_back": 80,
+  "wrist_back": 5
+ },
+ "lowest_z_from_the_zero": {
+  "phase_0": -7.0,
+  "phase_1": -7.0,
+  "phase_2": -7.0,
+  "phase_3": -7.0,
+  "phase_4": -9.1,
+  "phase_5": -20.9,
+  "phase_6": -24.5,
+  "phase_7": -18.4,
+  "phase_8": -7.4,
+  "phase_9": -7.0,
+  "phase_10": -7.0,
+  "phase_11": -7.0,
+  "gliding": -7.0,
+  "folded": -7.0
+ },
+ "least_height_of_the_zero_above_the_floor": 25
+}

@@ -291,7 +291,12 @@ FCataclysmLootFacts UCataclysmLootFilterRules::FactsOf(const ACataclysmDroppedIt
 		return Facts;
 	}
 
-	const FCataclysmItem& Item = Drop.Item;
+	return FactsOfGear(Drop.Item, BaseTable);
+}
+
+FCataclysmLootFacts UCataclysmLootFilterRules::FactsOfGear(const FCataclysmItem& Item, const UDataTable* BaseTable)
+{
+	FCataclysmLootFacts Facts;
 	Facts.Kind = ECataclysmLootKind::Gear;
 	// THE RARITY FROM THE ITEM ITSELF, by the definition of rarity, rather than the drop's `Rarity` field, which only
 	// a described drop has set.

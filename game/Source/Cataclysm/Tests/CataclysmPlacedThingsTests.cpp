@@ -1519,9 +1519,11 @@ bool FCataclysmPlacedThingsBarrierTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// NO WAY LEADS OVER A CHASM: beside one in a passage no solid thing stands, and beside a solid thing no chasm opens. The
-// second is asked of the draw itself, by making a thing beside a chasm solid by hand and drawing again: the draw refuses
-// other cells than before, and nothing but the thing's width has changed.
+// NO WAY LEADS OVER A CHASM, NOR THROUGH THE THREE BY THREE CELLS ROUND IT, where its pull is not walked out of: where the
+// only way past those cells is one cell wide no solid thing stands in it, and beside a solid thing no chasm opens. The
+// second is asked of the draw itself, by making a thing there solid by hand and drawing again: the draw refuses other
+// cells than before, and nothing but the thing's width has changed. UNTIL 2026-12-30 IT WAS THE CHASM'S OWN CELL, and
+// this test looked for a chasm in a passage two cells wide; none opens there any more.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedThingsChasmTest,
 								 "Cataclysm.PlacedThings.NoWayPastAThingLeadsOverAChasm",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -1543,7 +1545,7 @@ bool FCataclysmPlacedThingsChasmTest::RunTest(const FString& Parameters)
 	}
 	int32 Asked = 0;
 	int32 Answered = 0;
-	for (int32 Seed = 1; Seed <= 10 && Answered == 0; ++Seed)
+	for (int32 Seed = 1; Seed <= 20 && Answered == 0; ++Seed)
 	{
 		Scene.Mode->DungeonSeed = Seed;
 		if (!TestTrue(TEXT("set-up: the floor was reached"), Scene.Mode->GoToFloor(1)))
@@ -1553,21 +1555,30 @@ bool FCataclysmPlacedThingsChasmTest::RunTest(const FString& Parameters)
 		const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		const TArray<FIntPoint> Chasms = Scene.Mode->ThoseInTheDarkChasmCellsNow();
+		// THE THREE BY THREE CELLS ROUND EVERY CHASM CLOSED, as the game closes them for this question.
 		FCataclysmFloorPlan Crossed = Plan;
 		for (const FIntPoint& Chasm : Chasms)
 		{
-			Crossed.Fill(Chasm);
+			for (const FIntPoint& Cell : Effects::ThoseInTheDarkBlockOf(Plan, Chasm))
+			{
+				Crossed.Fill(Cell);
+			}
 		}
+		// THE CELLS JUST OUTSIDE THOSE, two from a chasm, that are the only way past it.
 		TSet<FIntPoint> Beside;
 		for (const FIntPoint& Chasm : Chasms)
 		{
-			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			for (int32 Y = -2; Y <= 2; ++Y)
 			{
-				const FIntPoint Cell = Chasm + Step;
-				if (Crossed.IsFloor(Cell) && Cell != Plan.Entrance && Cell != Plan.Exit
-					&& CataclysmFloorClosingSplitsAnArea(Crossed, {Cell}) && !CataclysmFloorClosingSplitsAnArea(Plan, {Cell}))
+				for (int32 X = -2; X <= 2; ++X)
 				{
-					Beside.Add(Cell);
+					const FIntPoint Cell = Chasm + FIntPoint(X, Y);
+					if (FMath::Max(FMath::Abs(X), FMath::Abs(Y)) == 2 && Crossed.IsFloor(Cell) && Cell != Plan.Entrance
+						&& Cell != Plan.Exit && CataclysmFloorClosingSplitsAnArea(Crossed, {Cell})
+						&& !CataclysmFloorClosingSplitsAnArea(Plan, {Cell}))
+					{
+						Beside.Add(Cell);
+					}
 				}
 			}
 		}
@@ -1577,7 +1588,7 @@ bool FCataclysmPlacedThingsChasmTest::RunTest(const FString& Parameters)
 			const FVector Where = Floor.WorldOfCell(Cell);
 			TestTrue(TEXT("but for the chasm it could stand there"),
 					 FRoom::EveryWayStaysOpen(Plan, {FRoom::InCells(Floor, *Row, Where)}, FRoom::WidestWalkerOn(Floor)));
-			TestFalse(TEXT("no thing stands where only the chasm is left"), FRoom::MayStandAt(Floor, Row, Where, {}));
+			TestFalse(TEXT("no thing stands where only the cells round the chasm are left"), FRoom::MayStandAt(Floor, Row, Where, {}));
 
 			ACataclysmFloorObject* Thing = Scene.World->SpawnActor<ACataclysmFloorObject>(Where, FRotator::ZeroRotator);
 			Thing->RuleKey = Portal.Rule;
@@ -1591,8 +1602,8 @@ bool FCataclysmPlacedThingsChasmTest::RunTest(const FString& Parameters)
 				|| After.AfterTheCrossingQuestion != Before.AfterTheCrossingQuestion ? 1 : 0;
 		}
 	}
-	AddInfo(FString::Printf(TEXT("%d cells beside a chasm; at %d the draw changed for a solid thing"), Asked, Answered));
-	TestTrue(TEXT("set-up: chasms lie in passages"), Asked > 0);
+	AddInfo(FString::Printf(TEXT("%d cells that are the only way past a chasm; at %d the draw changed for a solid thing"), Asked, Answered));
+	TestTrue(TEXT("set-up: on one of 20 floors the way past a chasm's three by three cells is one cell wide"), Asked > 0);
 	TestTrue(TEXT("no chasm opens where only a solid thing is left beside it"), Answered > 0);
 	return true;
 }
