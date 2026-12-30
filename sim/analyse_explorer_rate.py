@@ -86,7 +86,8 @@ from cataclysm_sim.engine import Simulation
 #: entry. Every figure this file prints describes the branch before that date.
 RETIRED_2026_12_06 = {
     # today's name: (the name and description until 2026-12-06)
-    "Charted Shortcuts": ("Overclock", "-2.5% of dungeon run time per point, multiplicative."),
+    # Charted Shortcuts until 2026-12-30, when the node became Hunting Grounds on a new key.
+    "Hunting Grounds": ("Overclock", "-2.5% of dungeon run time per point, multiplicative."),
     "Collapsed Passages": ("Temporal Mastery", "-2.5% of dungeon run time per point, multiplicative."),
 }
 #: THE OWNER'S EDIT OF THE TREE, 2026-12-17, REWORDED EIGHT NODES THESE FIGURES

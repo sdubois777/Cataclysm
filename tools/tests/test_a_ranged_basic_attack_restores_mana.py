@@ -35,8 +35,9 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = REPO_ROOT / "game" / "Data"
 ABILITIES = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
 
-#: The four weapons issue #2722 names, by their row in `ItemBases.csv`.
-RANGED_BASICS = {"Weapon_Wand", "Weapon_Crossbow", "Weapon_Staff", "Weapon_Two_Handed_Crossbow"}
+#: The four weapons issue #2722 names, by their weapon type in `ItemBases.csv`. Each type has five bases since
+#: 2026-12-30, and a type's bases share one basic attack (`tools/generate_datatables.py` refuses one that differs).
+RANGED_BASICS = {"Wand", "Crossbow", "Staff", "2H Crossbow"}
 
 
 def code(path: pathlib.Path) -> str:
@@ -77,12 +78,17 @@ def test_the_four_ranged_basic_attacks_are_shots_with_a_speed() -> None:
         rows = list(csv.DictReader(handle))
     first = next(iter(rows[0]))
     shooting = {}
+    types = set()
     for row in rows:
         speed = re.search(r"\bSpeed=([0-9.]+)", row.get("BasicShapeParams") or "")
         if speed and float(speed.group(1)) > 0.0:
             shooting[row[first]] = row["BasicShape"]
-    assert set(shooting) == RANGED_BASICS, f"the weapons whose basic attack flies are {sorted(shooting)}"
+            types.add(row["WeaponType"])
+    assert types == RANGED_BASICS, f"the weapons whose basic attack flies are {sorted(shooting)}"
     assert set(shooting.values()) == {"Projectile"}, f"their basic attacks' shapes are {shooting}"
+    # EVERY BASE OF THE FOUR TYPES, AND NO OTHER BASE.
+    assert set(shooting) == {row[first] for row in rows if row["WeaponType"] in RANGED_BASICS}
+    assert len(shooting) == 20
 
 
 def test_a_landed_shot_pays_once_per_use_to_its_firer() -> None:

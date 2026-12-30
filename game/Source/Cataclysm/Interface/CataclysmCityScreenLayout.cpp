@@ -189,7 +189,8 @@ FString UCataclysmCityScreenLayout::SlotsAndGoldTextFor(const UObject* WorldCont
 	{
 		return Slots;
 	}
-	return FString::Printf(TEXT("%s   %s"), *Slots, *Gold);
+	// THE GOLD THAT CAN BE USED, and on one more line what the run's tier has not opened. 2026-12-30.
+	return UCataclysmGameInstance::WithTheGoldClosedLine(WorldContext, FString::Printf(TEXT("%s   %s"), *Slots, *Gold));
 }
 
 TArray<int32> UCataclysmCityScreenLayout::DungeonIdsFor(
@@ -587,7 +588,11 @@ void UCataclysmCityScreenLayout::AddTheRaise(const UObject* WorldContext, const 
 	Offer.bCanRaise = Result == ECataclysmCityUpgradeResult::Bought;
 	Offer.bRaiseShortOfGold = Result == ECataclysmCityUpgradeResult::NotEnoughGold;
 	Offer.RaiseOwedIfBought = Offer.bCanRaise && Offer.RaisePrice > GoldHeld ? Offer.RaisePrice - GoldHeld : 0;
-	Offer.RaiseRefusal = UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Result, Offer.RaisePrice, GoldHeld);
+	// A LEVEL THE RUN'S TIER HAS NOT OPENED SAYS WHICH LEVEL AND WHICH TIER, where the price stood. 2026-12-30.
+	Offer.bRaiseLevelNotOpenYet = Result == ECataclysmCityUpgradeResult::LevelNotOpenYet;
+	Offer.RaiseRefusal = Offer.bRaiseLevelNotOpenYet
+		? UCataclysmCityUpgradeRules::LevelOpensText(Offer.RaiseTier)
+		: UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Result, Offer.RaisePrice, GoldHeld);
 
 	if (Offer.bRushOffered)
 	{
@@ -604,19 +609,21 @@ void UCataclysmCityScreenLayout::AddTheRaise(const UObject* WorldContext, const 
 		Offer.bRaiseRushShortOfGold = Rush == ECataclysmCityUpgradeResult::NotEnoughGold;
 		Offer.RaiseRushOwedIfBought =
 			Offer.bCanRaiseRush && Offer.RaiseRushPrice > GoldHeld ? Offer.RaiseRushPrice - GoldHeld : 0;
-		Offer.RaiseRushRefusal =
-			UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Rush, Offer.RaiseRushPrice, GoldHeld);
+		Offer.RaiseRushRefusal = Rush == ECataclysmCityUpgradeResult::LevelNotOpenYet
+			? UCataclysmCityUpgradeRules::LevelOpensText(Offer.RaiseTier)
+			: UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Rush, Offer.RaiseRushPrice, GoldHeld);
 	}
 }
 
 FString UCataclysmCityScreenLayout::RaiseButtonTextFor(const FCataclysmCityUpgradeOffer& Offer)
 {
-	if (Offer.RaiseWhat.IsEmpty() || (!Offer.bCanRaise && !Offer.bRaiseShortOfGold))
+	if (Offer.RaiseWhat.IsEmpty() || (!Offer.bCanRaise && !Offer.bRaiseShortOfGold && !Offer.bRaiseLevelNotOpenYet))
 	{
 		return FString::Printf(TEXT("Raise  --  %s"), *Offer.RaiseRefusal);
 	}
-	const FString What = FString::Printf(TEXT("Raise to tier %d: %s"), Offer.RaiseTier, *Offer.RaiseWhat);
-	if (Offer.bRaiseShortOfGold)
+	const FString What = FString::Printf(TEXT("Raise to level %d: %s"), Offer.RaiseTier, *Offer.RaiseWhat);
+	// SHORT OF GOLD, OR A LEVEL NOT OPEN YET: what the raise would do, and the reason where the price stood.
+	if (Offer.bRaiseShortOfGold || Offer.bRaiseLevelNotOpenYet)
 	{
 		return FString::Printf(TEXT("%s  --  %s"), *What, *Offer.RaiseRefusal);
 	}
@@ -684,7 +691,8 @@ FString UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect Eff
 	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:
 		return FString::Printf(TEXT("dungeons here have %d more floors"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:
-		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of 1; a Cow Level keeps its floors"),
+		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of half the dungeon's starting "
+									"floors; a Cow Level keeps its floors"),
 							   Count);
 	case ECataclysmCityUpgradeEffect::DungeonExperience:
 		return FString::Printf(TEXT("dungeons here give %dx the experience"), Count);

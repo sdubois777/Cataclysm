@@ -571,14 +571,19 @@ void UCataclysmEmpireMapWidget::WriteStatus()
 		//
 		// AND HOW MANY OF THE DUNGEONS STANDING ARE QUEST DUNGEONS, in brackets after their count, since issue #2800:
 		// "2 dungeons standing (2 Quest)". See `UCataclysmEmpireMapLayout::StandingPart`.
-		StatusLabel->SetText(FText::FromString(FString::Printf(
+		//
+		// AND UNDER IT, WHEN THE RUN'S TIER HAS NOT OPENED ALL THE GOLD OF EARLIER RUNS, how much is closed, since
+		// 2026-12-30: the gold in the line above is what can be used.
+		const FString Status = FString::Printf(
 			TEXT("Day %d%s   %d cities lost of 24   %s   %s%s%s%s%s"),
 			Run->Day(), Owed.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" (%s)"), *Owed),
 			Run->Map->FallenCityCount(),
 			*UCataclysmEmpireMapLayout::StandingPart(Run),
 			*UCataclysmEmpireMapLayout::ProgressLine(Run),
 			Bank.IsEmpty() ? TEXT("") : TEXT("   "), *Bank,
-			Gold.IsEmpty() ? TEXT("") : TEXT("   "), *Gold)));
+			Gold.IsEmpty() ? TEXT("") : TEXT("   "), *Gold);
+		StatusLabel->SetText(FText::FromString(
+			Gold.IsEmpty() ? Status : UCataclysmGameInstance::WithTheGoldClosedLine(this, Status)));
 	}
 
 	if (SurgeLabel)

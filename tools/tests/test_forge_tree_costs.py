@@ -98,6 +98,7 @@ def test_options_on_keeps_the_options_figures_then_applies_the_tree_before_its_r
 def test_every_options_call_and_the_cleanse_pass_the_costs_with_the_crafts_own_material() -> None:
     craft = code(CRAFT_CPP)
     calls = 0
+    none = 0
     for path, costs in ((CRAFT_CPP, "CostsFor(WorldContext, Target, "),
                         (WIDGET_CPP, "UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, ")):
         text = code(path)
@@ -107,9 +108,14 @@ def test_every_options_call_and_the_cleanse_pass_the_costs_with_the_crafts_own_m
                 continue  # the declaration or the definition
             assert costs in statement, f"{path.name}: an options call without the costs: {statement[:120]}"
             material = statement.split(costs, 1)[1]
-            assert material.startswith(("Plan.Material)", "Plan.Stone)")), f"{path.name}: the costs of another material"
+            # CHANGE BASE (2026-12-30) TAKES NO MATERIAL, so its craft and its question read the costs with a material of
+            # none: one call in each file, counted below.
+            assert material.startswith(("Plan.Material)", "Plan.Stone)", "NAME_None)")), (
+                f"{path.name}: the costs of another material")
+            none += 1 if material.startswith("NAME_None)") else 0
             calls += 1
-    assert calls == 14, f"{calls} options calls: seven crafts and the screen's seven questions are expected"
+    assert calls == 16, f"{calls} options calls: eight crafts and the screen's eight questions are expected"
+    assert none == 2, f"{none} options calls read the costs with no material; Change Base's craft and question are the two"
     upgrade = flat(body(craft, "ECataclysmForgeResult UCataclysmForgeCraft::Upgrade("))
     assert "CostsFor(WorldContext, Target, Plan.Stone)" in upgrade, "the upgrade's costs are not its stone's"
     cleanse = flat(body(craft, "FCataclysmForgeCleanse UCataclysmForgeCraft::CleansePlanFor("))
@@ -121,7 +127,7 @@ def test_every_question_with_options_and_the_cleanse_say_what_the_tree_changed()
     widget = code(WIDGET_CPP)
     questions = re.findall(r"Message = UCataclysmForge::(\w+Question)\((.*?);", widget, flags=re.S)
     with_options = [(name, flat(statement)) for name, statement in questions if "OptionsQuestion(Effect" in statement]
-    assert len(with_options) == 7, [name for name, _ in with_options]
+    assert len(with_options) == 8, [name for name, _ in with_options]
     for name, text in with_options:
         options = text.find("UCataclysmForge::OptionsQuestion(Effect, Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days)")
         costs = text.find("UCataclysmForge::CostsText(Effect, Plan.ResidueBefore)")

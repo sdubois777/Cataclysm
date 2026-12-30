@@ -206,8 +206,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|EmpireTree")
 	FText DescriptionText() const;
 
-	/** The days a respec would take off the run now: the run's death cost, or 0 with no run. */
+	/** The days a respec would take off the run now: the run's death cost; 0 with no run, and 0 while the free respec
+	 *  is unused. */
 	int32 RespecDaysNow() const;
+
+	/** Whether the next respec of the tree the character playing has is free: the one of 2026-12-30, unused. */
+	bool HasAFreeRespec() const;
 
 	/** Rewrite every bound widget from the current state. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|EmpireTree")
@@ -269,6 +273,9 @@ public:
 
 	/** How the node buttons for the view shown are described, for a test that made its own button. */
 	void DescribeNodeButtonForTests(UCataclysmChoiceButton& Button, FName Node);
+
+	/** What the cursor over a node's mark does, for a test: the description is of that node, and nothing is bought. */
+	void HoverNodeForTests(FName Node);
 
 protected:
 	/** Where the six views' buttons go, each with its points, or a capstone's three options while one is being decided. */

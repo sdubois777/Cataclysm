@@ -876,7 +876,7 @@ def test_the_script_docstring_quotes_the_current_fleet_figures():
     _, ns = run("analyse_two_handed_multiplier.py")
     doc = unwrapped(source("analyse_two_handed_multiplier.py"))
     _, two_handed = ns["damage_weapon_bases"]()
-    count = {5: "five", 6: "six", 7: "seven", 8: "eight"}.get(len(two_handed))
+    count = {5: "five", 6: "six", 7: "seven", 8: "eight", 30: "thirty"}.get(len(two_handed))
     assert count is not None, (
         f"there are now {len(two_handed)} two-handed damage bases and the "
         f"docstring spells the count as a word. Add it to the map above.")

@@ -311,24 +311,10 @@ FName UCataclysmCharacterCreation::ItemBaseFor(const UDataTable* BaseTable,
 		return NAME_None;
 	}
 
-	// THE SMALLEST ROW KEY RATHER THAN THE FIRST ONE FOUND. `ItemBases.csv` has
-	// exactly one row per weapon type today, so there is nothing to choose
-	// between -- but a TMap's iteration order is not the CSV's, so were a second
-	// ever added this would otherwise answer differently on different runs and
-	// the character would begin holding a different item each time.
-	FName Best = NAME_None;
-	for (const TPair<FName, uint8*>& Pair : BaseTable->GetRowMap())
-	{
-		const FCataclysmItemBaseRow* Row =
-			reinterpret_cast<const FCataclysmItemBaseRow*>(Pair.Value);
-		if (Row && FName(*Row->WeaponType) == WeaponType &&
-			(Best.IsNone() || Pair.Key.LexicalLess(Best)))
-		{
-			Best = Pair.Key;
-		}
-	}
-
-	return Best;
+	// THE FIRST BASE OF THE TYPE, which is its smallest row key: `Weapon_Sword` and never `Weapon_Sword_Falchion`.
+	// `ItemBases.csv` has five rows for each weapon type since 2026-12-30, and a new character begins with the one that
+	// was the type's only base until then. One rule for every place that turns a weapon type into a base.
+	return UCataclysmItemModifiers::FirstBaseOfWeaponType(BaseTable, WeaponType.ToString());
 }
 
 FString UCataclysmCharacterCreation::SummaryFor(

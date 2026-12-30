@@ -88,7 +88,9 @@ RULING_HEADING = ("## 2026-12-04 — Rapid Descent is a share of the walk, "
 #: new keys, in the same places with the same points. The 2026-09-06 entry still
 #: names them, because that is what was ruled then; the state checks below hold
 #: the three that remain, and the entry for 2026-12-06 has to name the two.
-RETIRED_LATER = {"Overclock": "Charted Shortcuts", "Temporal Mastery": "Collapsed Passages"}
+#: OVERCLOCK'S PLACE HOLDS HUNTING GROUNDS SINCE 2026-12-30: Charted Shortcuts, the
+#: floor node of 2026-12-06, became it on a new key, with the same place and points.
+RETIRED_LATER = {"Overclock": "Hunting Grounds", "Temporal Mastery": "Collapsed Passages"}
 RETIRED_HEADING = ("## 2026-12-06 — Overclock and Temporal Mastery become Charted "
                    "Shortcuts and Collapsed Passages")
 

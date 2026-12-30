@@ -262,3 +262,35 @@ def test_a_running_body_turns_as_one_and_not_at_the_waist():
                 spun = abs(own.between(clip["keys"], "spins", frame / 60) - own.between(clip["keys"], "spins", (frame - 1) / 60))
                 assert moved[0] <= max(moved[1], spun) + 0.5, f"{name}, picture {frame}: the legs jump {moved[0]:.0f} degrees round"
             was = (ahead, chest)
+
+
+def on_the_floor(name: str, foot: str) -> float:
+    """How far a foot travels over the floor in a clip while it is less than 1.5 cm off it, in cm."""
+    base, parents = body()
+    clip, slid, was = CLIPS[name], 0.0, None
+    for frame in range(round(clip["seconds"] * 60) + 1):
+        at = own.pose(base, parents, clip["keys"], frame / 60, BLADE)[foot][0]
+        if was is not None and min(at[2], was[2]) - base[foot][0][2] < 1.5:
+            slid += math.hypot(at[0] - was[0], at[1] - was[1])
+        was = at
+    return slid
+
+
+def the_demonic_greatswords() -> list[str]:
+    table = (Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillMovementsDemonic.cpp").read_text(encoding="utf-8")
+    used = {f"PM_Own_{name}" for name in re.findall(r'\{TEXT\("Demonic_Greatsword_\w+"\), EPart::\w+, OURS\("(\w+)"\)', table)}
+    # NOT THE RUN, whose feet go back along the floor as the body goes forward, and not a turn on the spot, whose feet turn where they stand.
+    return sorted(name for name in used if "lifts" not in CLIPS[name] and not name.endswith(("_Round", "_Level")))
+
+
+@pytest.mark.parametrize("name", the_demonic_greatswords())
+def test_a_foot_of_the_demonic_greatsword_that_travels_is_off_the_floor(name):
+    """The brief of 2026-12-30: "whole body, both hands on the grip, feet that do not slide".
+
+    Until then a foot was moved from one key to the next with both at the floor: 53 cm in each of the two basic cuts, 29 and 32 as The Whole Weight came
+    down, 29 as Backswing was let go. A step leaves the floor and comes down again, and 13 cm is the most a step of 30 cm there and back spends within
+    1.5 cm of it.
+    """
+    assert len(the_demonic_greatswords()) >= 15, "the table is read wrongly"
+    for foot in ("foot_l", "foot_r"):
+        assert on_the_floor(name, foot) < 14.0, f"{name}: {foot} is pushed {on_the_floor(name, foot):.1f} cm along the floor"

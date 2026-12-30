@@ -435,10 +435,11 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * The dungeon's base depth: the floors it was rolled with, after Tactical Entry's halving, before every floor
 	 * modifier. `Floors` less `UpgradeFloors`, never below one; the arenas walked for a Cataclysm boss dungeon.
 	 *
-	 * THE OWNER, 2026-12-17: "You can still lower the amount of floors below that, but not the run time. So you can
-	 * lower it down to 1 floor and it would still take 25 days to run." And Tactical Entry: "it's reduced to half
-	 * before any floor addition/subtractions." So the base is what the minimum walk is half of, and floors a city
-	 * upgrade or the tree removes later never lower it.
+	 * THE OWNER, 2026-12-17, of Tactical Entry: "it's reduced to half before any floor addition/subtractions." So the
+	 * base is what the minimum walk is half of, and floors a city upgrade or the tree removes later never lower it.
+	 * SINCE 2026-12-30 THE FLOORS STOP AT THE SAME HALF (`UCataclysmSurgeScheduler::FewestFloorsFor`): until then the
+	 * owner's sentence stood, "So you can lower it down to 1 floor and it would still take 25 days to run." A dungeon
+	 * made before that day keeps the floors it has.
 	 *
 	 * A BOSS DUNGEON IS ITS ARENAS, the coordinating session's ruling of 2026-12-17: it is 125 floors deep and walks
 	 * one arena, so half its depth would be a 63-day minimum for a one-floor walk.
@@ -1867,6 +1868,19 @@ public:
 
 	/** `Floors` halved, rounded up, when `HalveFloorsFrom` is set and `Floors` reaches it; `Floors` otherwise. */
 	static int32 HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom);
+
+	/**
+	 * The fewest floors a dungeon of this starting depth can be made with, however many floors the city's upgrades and
+	 * the empire tree take off together: half of it, rounded up, and never less than one. THE OWNER, 2026-12-30: "limiting
+	 * how many floors you can reduce dungeons to". The starting depth is the one `FCataclysmDungeon::MinimumWalkDays`
+	 * reads: the roll, halved first by Tactical Entry. So an Outpost's 5 to 10 floors are 3 to 5 at the shortest.
+	 *
+	 * IT REPLACES the owner's sentence of 2026-12-17, "So you can lower it down to 1 floor and it would still take 25
+	 * days to run": the walk's minimum is unchanged, and the floors now stop at the same half. `MakeDungeon` and
+	 * `MakeFallenCityDungeon` both ask it. NOT ASKED for a Cow Level (never lowered at all), a Rift or a Hollow (fixed
+	 * floors) or the Cataclysm boss dungeon. A dungeon already standing on a map keeps the floors it was made with.
+	 */
+	static int32 FewestFloorsFor(int32 StartingDepth);
 
 	/**
 	 * How many days it has been since a surge last fired.

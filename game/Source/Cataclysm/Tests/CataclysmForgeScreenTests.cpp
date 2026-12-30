@@ -526,6 +526,14 @@ namespace CataclysmForgeScreenTest
 		for (const auto& Each : Screen.AffixActionsShown()) { Out.Add(Each.ButtonName); }
 		for (const auto& Each : Screen.AffixChangeActionsShown()) { Out.Add(Each.ButtonName); }
 		for (const auto& Each : Screen.DamageTypeActionsShown()) { Out.Add(Each.ButtonName); }
+		// EVERY BASE THE PIECE CAN BECOME (Change Base, 2026-12-30); the one it has is a line of words, no action.
+		for (const auto& Each : Screen.BaseActionsShown())
+		{
+			if (!Each.bToday)
+			{
+				Out.Add(Each.ButtonName);
+			}
+		}
 		for (const auto& Each : Screen.EnchantmentActionsShown()) { Out.Add(Each.ButtonName); }
 		for (const auto& Each : Screen.OptionActionsShown()) { Out.Add(Each.ButtonName); }
 		for (const auto& Each : Screen.DismantleActionsShown()) { Out.Add(Each.ButtonName); }

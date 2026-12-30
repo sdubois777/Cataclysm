@@ -159,6 +159,9 @@ public:
 	const TArray<FCataclysmForgeDamageTypeAction>& DamageTypeActionsShown() const { return ShownDamageTypeActions; }
 	void ClickDamageTypeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
+	/** The bases of the chosen piece's kind on the Forge tab, the one it has first. Change Base, 2026-12-30. */
+	const TArray<FCataclysmForgeBaseAction>& BaseActionsShown() const { return ShownBaseActions; }
+
 	/** The imprints and drawback changes shown for the piece chosen. Issue #47, slice F3. */
 	const TArray<FCataclysmForgeEnchantmentAction>& EnchantmentActionsShown() const { return ShownEnchantmentActions; }
 
@@ -557,6 +560,10 @@ private:
 	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
 	void ComposeRows();
 
+	/** Under the heading of CHANGE BASE: when every base's row, from `First` on, is refused with the same words, says them
+	 *  once above the rows and takes them off each. The rows stay greyed with their price. */
+	void SayTheBasesRefusalOnce(int32 First, int32& Reasons);
+
 	/** What the action row `ButtonName` costs now, from the quote its first press uses; not costed for any other row. */
 	FCataclysmForgeRowCost RowCostFor(FName ButtonName) const;
 
@@ -575,6 +582,7 @@ private:
 		const FCataclysmForgeDamageTypeAction& DamageTypeWork) const;
 	TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> QuoteEnchantmentWork(
 		const FCataclysmForgeEnchantmentAction& EnchantmentWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeBaseChange> QuoteBaseChange(const FCataclysmForgeBaseAction& BaseChange) const;
 	TCataclysmForgeQuote<FCataclysmForgeUpgrade> QuoteUpgrade() const;
 
 
@@ -618,6 +626,9 @@ private:
 	TArray<FCataclysmForgeEnchantmentAction> ShownEnchantmentActions;
 	TArray<FCataclysmForgeAffixChangeAction> ShownAffixChangeActions;
 	TArray<FCataclysmForgeDamageTypeAction> ShownDamageTypeActions;
+
+	/** The bases of the chosen piece's kind, the one it has first. Change Base, 2026-12-30. */
+	TArray<FCataclysmForgeBaseAction> ShownBaseActions;
 
 	/** The residue tools' buttons, and the options the next craft on the chosen piece uses. Issue #47, slice F5. */
 	TArray<FCataclysmForgeOptionAction> ShownOptionActions;

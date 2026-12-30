@@ -45,7 +45,7 @@ body = sockets.body
 constant = sockets.constant
 
 ITEM_CRAFTS = ["Upgrade", "DoSocketing", "DoSocketWork", "CraftAffix", "DoAffixChange", "CraftDamageType",
-               "DoEnchantmentWork", "Cleanse"]
+               "DoEnchantmentWork", "Cleanse", "ChangeBase"]
 
 
 def squeeze(text: str) -> str:

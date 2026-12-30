@@ -449,9 +449,11 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 
 		// SAID WHEN A BASE HAS NO ROW AT ALL, which is a different thing from a
 		// base that draws nothing on purpose. tools/generate_datatables.py
-		// refuses a weapon base with no row, so reaching this means the table on
-		// disk is older than the design -- exactly the case that would otherwise
-		// look like a weapon quietly failing to appear.
+		// writes a row for every weapon base -- a later base of a weapon type
+		// gets its type's first base's -- and refuses only a type whose FIRST
+		// base has none, so reaching this means the table on disk is older than
+		// the design -- exactly the case that would otherwise look like a weapon
+		// quietly failing to appear.
 		if (Table && !UCataclysmWeaponMeshes::HasRowFor(Table, Worn->Base))
 		{
 			UE_LOG(LogCataclysm, Warning,
@@ -476,7 +478,7 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
 		Hand.Value->SetRelativeTransform(UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale));
 		// A WHIP'S LASH FALLS TO THE FLOOR AND DRAGS. The coil stays the hand's model and is not drawn. The owner, 2026-12-25.
-		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && Worn->Base == UCataclysmWhipRopeComponent::Base);
+		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && UCataclysmWhipRopeComponent::IsAWhip(Worn->Base));
 	}
 }
 

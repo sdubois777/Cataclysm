@@ -824,12 +824,18 @@ public:
 	 *  the same as every WORN position being equally likely. */
 	static FString RollSlot(const UDataTable* BaseTable, FRandomStream& Stream);
 
-	/** A random base within one slot, all equally likely. Returns NAME_None
-	 *  when the slot has no bases.
+	/** A random base within one slot. Returns NAME_None when the slot has no bases.
 	 *
-	 *  `WeaponType`, when given, keeps only the bases whose `WeaponType` is it: the hoard's guaranteed upgrade for a
-	 *  weapon slot is the worn weapon's own type (issue #3037, slice S6, ruling R3). Empty, every other caller's, keeps
-	 *  every base in the slot and draws exactly what it drew before. */
+	 *  THE WEAPON TYPE FIRST, THEN THE BASE, EACH AN EVEN PICK, since 2026-12-30: the owner's page of that day, decision
+	 *  4, "the game picks the item slot first, for a weapon then the weapon type, and only then the base. Each step is
+	 *  an even pick, so all 14 weapon types stay equally common." So where the slot's bases are of more than one weapon
+	 *  type and none is asked for, one type is drawn, and then one of its bases: two draws. A slot with no weapon types
+	 *  draws once, one of its bases, as before. Every floor, chest, merchant, quest reward and hoard makes its items
+	 *  through `RollItem`, and so through here. `loot.roll_base` in the Python model.
+	 *
+	 *  `WeaponType`, when given, keeps only the bases whose `WeaponType` is it, and draws once among them: the hoard's
+	 *  guaranteed upgrade for a weapon slot is the worn weapon's own type (issue #3037, slice S6, ruling R3), and the
+	 *  merchant's four weapons are of four types it drew itself. */
 	static FName RollBase(const UDataTable* BaseTable, const FString& Slot,
 						  FRandomStream& Stream, const FString& WeaponType = FString());
 
@@ -1430,8 +1436,8 @@ public:
 	 * @param HeldWeapons  the weapons the player holds as the item drops, which a ring's skill-specific enchantments
 	 *        favour (issue #2882); null is none. A weapon favours its own skills whatever this holds.
 	 * @param WeaponType  the weapon type its base must be (`RollBase`); empty, every caller's but the hoard's guaranteed
-	 *        upgrade for a weapon slot (issue #3037, slice S6), is any base in the slot, and draws exactly what it drew
-	 *        before
+	 *        upgrade for a weapon slot (issue #3037, slice S6) and the merchant's weapons, is any base in the slot,
+	 *        the weapon type drawn first where the slot has several
 	 * @return false when a table is missing or the pool cannot fill the item
 	 */
 	static bool RollItem(const UDataTable* BaseTable,

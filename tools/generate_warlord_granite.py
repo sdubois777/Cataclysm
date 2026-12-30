@@ -1,12 +1,12 @@
-"""Build the stone War's boss turns to in Reforged: dark granite with a grain, patches and cracks that open and smoulder as he breaks out.
+"""Build the stone War's boss turns to in Reforged: one dark gray granite with a fine grain and cracks that open and smoulder as he breaks out.
 
     python tools/run_editor_python.py --allow-rendering tools/generate_warlord_granite.py
 
 **`--allow-rendering` is required from Unreal 5.9**: without a renderer its `recompile_material` refuses to compile a material in a commandlet. See
 `run_editor_python.ALLOW_RENDERING`. This runs inside the editor's interpreter, not the system Python.
 
-NOT RUN YET (2026-12-30). The asset it makes, `game/Content/Effects/M_WarlordGranite.uasset`, is in nobody's tree until it has run, and the game names
-it (`ACataclysmWarlordCharacter::StoneMaterialPath`): RUN THIS AND COMMIT THE FILE BEFORE THE GAME IS BUILT AND TESTED.
+AFTER A CHANGE OF ITS WORDS, RUN IT AGAIN AND COMMIT THE FILE it makes, `game/Content/Effects/M_WarlordGranite.uasset`, which the game names
+(`ACataclysmWarlordCharacter::StoneMaterialPath`).
 
 **Remove the asset first when it is there**, as `tools/generate_stone_material.py` asks for its own: the boss's class holds the material from the
 editor's start, and `tools/generate_telegraph_material.py`'s `build()` records why a delete or an edit inside the editor both fail then.
@@ -42,7 +42,10 @@ def build() -> None:
     # WHERE THE POINT LIES ON THE BODY AS IT WAS MADE. Known at the corners only, so it is carried to the pixels, as Death's servants do theirs.
     carried = g.node(unreal.MaterialExpressionVertexInterpolator)
     g.wire(g.node(unreal.MaterialExpressionPreSkinnedPosition), carried, "")
-    asked = {"P": carried, "Now": g.node(unreal.MaterialExpressionTime),
+    # AND WHICH WAY IT FACES THERE, for the edges that are worn: from how fast this turns from pixel to pixel.
+    faces = g.node(unreal.MaterialExpressionVertexInterpolator)
+    g.wire(g.node(unreal.MaterialExpressionPreSkinnedNormal), faces, "")
+    asked = {"P": carried, "N": faces, "Now": g.node(unreal.MaterialExpressionTime),
              granite.BREAKS: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=granite.BREAKS, default_value=0.0)}
     look = code(g, granite.words(), {name: asked[name] for name in granite.ASKS}, THREE,
                 tuple((name, {1: ONE, 3: THREE}[many]) for name, many in granite.GIVES.items()))

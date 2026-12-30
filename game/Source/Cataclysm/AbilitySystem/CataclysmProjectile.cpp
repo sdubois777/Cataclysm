@@ -528,6 +528,8 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 
 		// AND THE USE THAT FIRED IT, for "Each of your skills hits at most one enemy per use" (D1-1). See `UseNumber`.
 		Projectile->UseNumber = Firing->UseNumber;
+		// AND THE REST OF WHAT THAT USE HOLDS FOR ITS BLOWS (2026-12-30). See `FiguresOfItsUse`.
+		Projectile->FiguresOfItsUse = MakeShared<const FCataclysmUseFigures>(Firing->FiguresOfThisUse());
 
 		// AND THE SKILL'S RANGE WITH ITS INCREASES, read now while the use is live, for the line `Finish` logs: a shot
 		// given less than this was sent short of its skill's range. The owner's report of 2026-12-02.
@@ -994,8 +996,21 @@ void ACataclysmProjectile::CarriesWhatWasFiredWith(const ACataclysmProjectile& P
 	// AND OF THE SAME USE, for "one enemy per use" (D1-1) and for the cast of a gadget's volley its parent was: `Fire` gave it
 	// the number of the skill's use now, which for a basic attack is often the next one (2026-12-21).
 	UseNumber = Parent.UseNumber;
+	FiguresOfItsUse = Parent.FiguresOfItsUse;
+	// AND ITS FINISH SAYS AS LITTLE OF THE USE THAT RUNS THEN as its parent's did (2026-12-30).
+	bItsUseIsOver = Parent.bItsUseIsOver;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
+}
+
+FCataclysmUseFigures ACataclysmProjectile::FiguresItCarries() const
+{
+	FCataclysmUseFigures Figures = FiguresOfItsUse.IsValid() ? *FiguresOfItsUse : FCataclysmUseFigures();
+	Figures.UseNumber = UseNumber;
+	Figures.IncreasePercent = SpentIncreasePercent;
+	Figures.MoreMultiplier = SpentMoreMultiplier;
+	Figures.HealthCostPercent = SkillHealthCostPercent;
+	return Figures;
 }
 
 void ACataclysmProjectile::BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck)
@@ -1472,6 +1487,11 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		return;
 	}
 	const FCataclysmEnemyVisuals::FScopedAttack ItsAttack(*this);
+
+	// WHATEVER THIS CONTACT ASKS OF THE FIRING SKILL, IT IS ANSWERED AS THE USE THAT FIRED THE SHOT: the burn of a use that
+	// deals no damage, the strength of a stated burn by what that use cost, where it was cast from. The skill may be on
+	// a later use by now (the owner's rule of 2026-12-30). Nothing while the skill still holds this shot's use.
+	const FCataclysmAsAnEarlierUse AsItsOwnUse(FiringSkill.Get(), FiguresItCarries());
 
 	// WHETHER THIS CAN BE EVADED COMES FROM SkillTags, which is carried from the
 	// skill that fired it. Emberhurl is `Type.Projectile` and nothing else, so it

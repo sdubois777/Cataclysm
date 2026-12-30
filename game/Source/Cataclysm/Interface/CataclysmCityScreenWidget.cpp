@@ -159,7 +159,7 @@ void UCataclysmCityScreenWidget::BuildOfferButtons()
 			 this, Run, CityId, UCataclysmCityUpgradePurchase::GoldHeldIn(this)))
 	{
 		// A HELD UPGRADE GETS A RAISE BUTTON, since issue #1265: pressable, or greyed saying why -- the gold, a Siege,
-		// another build, or "Already at tier 3." -- and, with Rapid Funding held, a rush of the raise under it.
+		// another build, or "Already at level 3." -- and, with Rapid Funding held, a rush of the raise under it.
 		if (Offer.bRaiseOffered)
 		{
 			AddRaiseButtons(Offer, ButtonClass);

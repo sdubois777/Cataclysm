@@ -20,6 +20,17 @@ int32 UCataclysmCityUpgradeRules::BuildDaysFor(int32 UpgradeTier)
 	return UpgradeTier == 2 ? BuildDaysTier2 : BuildDaysTier1;
 }
 
+int32 UCataclysmCityUpgradeRules::OpenTierForLevel(int32 Level)
+{
+	return FMath::Clamp(Level, 1, HighestTier);
+}
+
+FString UCataclysmCityUpgradeRules::LevelOpensText(int32 Level)
+{
+	const int32 Shown = FMath::Clamp(Level, 1, HighestTier);
+	return FString::Printf(TEXT("Level %d opens in tier %d."), Shown, OpenTierForLevel(Shown));
+}
+
 bool UCataclysmCityUpgradeRules::IsBuilt(ECataclysmCityUpgradeEffect Effect)
 {
 	switch (Effect)
@@ -237,12 +248,16 @@ FString UCataclysmCityUpgradeRules::ResultText(
 		// ISSUE #2838: the same ruling's words. Once a run, on any city.
 		return TEXT("Already bought this run.");
 	case ECataclysmCityUpgradeResult::AtTheTopTier:
-		// ISSUE #1265: the words the coordinating session accepted on 2026-11-22.
-		return FString::Printf(TEXT("Already at tier %d."), UCataclysmCityUpgradeRules::HighestTier);
+		// ISSUE #1265: the words the coordinating session accepted on 2026-11-22. "LEVEL" SINCE 2026-12-30, the word the
+		// city screen uses for a city upgrade everywhere; "tier" is the difficulty's.
+		return FString::Printf(TEXT("Already at level %d."), UCataclysmCityUpgradeRules::HighestTier);
 	case ECataclysmCityUpgradeResult::NotHeld:
 		return TEXT("This city does not hold that upgrade, so there is nothing to raise.");
 	case ECataclysmCityUpgradeResult::NoTierToRaiseTo:
-		return TEXT("That upgrade has no tier to raise it to.");
+		return TEXT("That upgrade has no level to raise it to.");
+	case ECataclysmCityUpgradeResult::LevelNotOpenYet:
+		// WITHOUT THE LEVEL, which this function is not told. The city screen says which, with `LevelOpensText`.
+		return TEXT("That level opens in a higher tier.");
 	default:
 		return TEXT("Refused.");
 	}

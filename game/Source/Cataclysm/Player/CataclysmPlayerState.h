@@ -592,6 +592,16 @@ public:
 	}
 
 	/**
+	 * How many respecs of a Solo Self-Found character's own empire tree are free, which its character record holds
+	 * (`UCataclysmCharacterSave::PrivateFreeEmpireTreeRespecs`). The owner's yes of 2026-12-30. NONE FOR A NEW
+	 * CHARACTER; a character saved before that day loads with one. `UCataclysmGameInstance::EmpireTreeHeldBy` hands
+	 * the field out beside the tree it belongs to, so nothing else should read it.
+	 */
+	int32 GetOwnFreeEmpireTreeRespecs() const { return OwnFreeEmpireTreeRespecs; }
+	int32& EditOwnFreeEmpireTreeRespecs() { return OwnFreeEmpireTreeRespecs; }
+	void SetOwnFreeEmpireTreeRespecs(int32 Free) { OwnFreeEmpireTreeRespecs = FMath::Max(0, Free); }
+
+	/**
 	 * Take the mark off, and the build captured with it.
 	 *
 	 * IN PLAY, KILLING THE DOUBLE IS WHAT CALLS THIS (O1): `ACataclysmDungeonGameMode`'s note of the double's death,
@@ -1380,6 +1390,9 @@ protected:
 	/** See `GetOwnEmpireUpgradePoints`. Issue #2741 slice 1c. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
 	double OwnEmpireUpgradePoints = 0.0;
+
+	/** See `GetOwnFreeEmpireTreeRespecs`. 2026-12-30. */
+	int32 OwnFreeEmpireTreeRespecs = 0;
 
 	/** See `GetOwnEmpireTree`. Issue #2741 slice 1c. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")

@@ -121,6 +121,10 @@ struct FCataclysmForgeCraftStep
 	 *  but the dismantle, which ends the piece (G1). */
 	bool bTreeAffixNodes = true;
 
+	/** Whether the craft turns the piece into another base of its kind: Change Base only (2026-12-30). The piece is then
+	 *  put back in its slot or its cell with the new base, which every other craft is refused. */
+	bool bAnotherBase = false;
+
 	/** The refusals with no run, and with nothing at the target. */
 	FString NoRunRefusal = TEXT("There is no run to take the craft's days from.");
 	FString NothingThereRefusal = TEXT("There is nothing there to craft.");
@@ -377,6 +381,23 @@ public:
 	 */
 	static ECataclysmForgeResult ShiftAffix(const UObject* WorldContext, const FCataclysmForgeTarget& Target, int32 Affix,
 											bool bConfirmedPastThreshold, FCataclysmForgeAffixChange& OutDone,
+											FString& OutMessage,
+		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
+
+	//~ Change Base: the piece becomes another base of its kind. The owner, 2026-12-30, "Yes, all three".
+
+	/** What turning the piece at a target into `ToBase` would take now, at the prices the empire tree leaves. */
+	static FCataclysmForgeBaseChange ChangeBasePlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
+													   FName ToBase);
+
+	/**
+	 * Turn the piece at a target, carried or worn, into `ToBase`, another base of its slot and for a weapon of its weapon
+	 * type: the gold is paid, only the piece's base changes, it carries the craft's residue, and the days pass. No
+	 * material. A worn piece stays worn, and its wearer's stats are refreshed once. Asks about the threshold as
+	 * `SocketGem` does.
+	 */
+	static ECataclysmForgeResult ChangeBase(const UObject* WorldContext, const FCataclysmForgeTarget& Target, FName ToBase,
+											bool bConfirmedPastThreshold, FCataclysmForgeBaseChange& OutDone,
 											FString& OutMessage,
 		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
 

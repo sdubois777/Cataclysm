@@ -197,13 +197,16 @@ namespace CataclysmSkillEnchantmentRollTest
 		return Lines;
 	}
 
-	/** The same for whole chest items: seed, base, gear level, counts, then each pair's positive and negative. */
+	/**
+	 * The same for whole chest items: seed, base, gear level, counts, then each pair's positive and negative. THE 71 BASES
+	 * ADDED ON 2026-12-30 CHANGED WHAT A CHEST WITH NO BASE NAMED DRAWS: seed 7331 gave a Cuirass until then.
+	 */
 	const TArray<FString>& GoldenChests()
 	{
 		static const TArray<FString> Lines = {
 			TEXT("2882|Chest_Vestment|level 0|3 affixes|0 enchantments"),
 			TEXT("20261204|Chest_Cuirass|level 0|1 affixes|0 enchantments"),
-			TEXT("7331|Chest_Cuirass|level 0|1 affixes|0 enchantments"),
+			TEXT("7331|Chest_Carapace|level 0|1 affixes|0 enchantments"),
 		};
 		return Lines;
 	}
