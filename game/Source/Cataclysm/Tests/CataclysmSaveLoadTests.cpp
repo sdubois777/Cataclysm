@@ -3426,8 +3426,7 @@ namespace CataclysmSaveLoadTest
 
 	/**
 	 * THE FIRST FLOOR'S RULES: the objects a choice is made at, and the rules that close cells -- the statues, the
-	 * chasms, the Soul Chains gates and the section barriers. Shadowy Enemies cannot stand with Lightforged Walls, so it
-	 * is on the second floor. Issue #753, Group 3a.
+	 * chasms, the Soul Chains gates and the section barriers. Issue #753, Group 3a.
 	 */
 	TArray<FName> ChoiceAndCellRules()
 	{
@@ -3448,7 +3447,7 @@ namespace CataclysmSaveLoadTest
 				FName(Effects::PestilentEmpowermentKey), FName(Effects::PortalUnleashingKey),
 				FName(Effects::QuarantineBreachKey), FName(Effects::InfectionBloomKey), FName(Effects::AbyssalRiftsKey),
 				FName(Effects::InfestedVeinsKey), FName(Effects::ObsidianSarcophagiKey),
-				FName(Effects::WarzoneControlPointsKey), FName(Effects::ShadowyEnemiesKey)};
+				FName(Effects::WarzoneControlPointsKey)};
 	}
 
 	/**
@@ -3500,7 +3499,6 @@ namespace CataclysmSaveLoadTest
 			Rules.Emplace(TEXT("sarcophagi"), CellsOfActors(Mode, Mode.SarcophagiNow()));
 			Rules.Emplace(TEXT("warzone points"), Mode.WarzonePointCellsNow());
 			Rules.Emplace(TEXT("warzone gates"), GateCellsOf(Mode, Effects::WarzoneControlPointsKey));
-			Rules.Emplace(TEXT("shadow lights"), CellsOfPoints(Mode, Mode.ShadowyEnemiesLightsNow()));
 		}
 		return Rules;
 	}
@@ -3644,7 +3642,7 @@ namespace CataclysmSaveLoadTest
 /**
  * A rebuilt floor places every rule's objects, and the pillars and pits, on the cells and in the order it placed them
  * before the save, which is what a save keyed by rule and placement index rests on. Issue #753, Group 3a, ruled
- * 2026-10-30. Two floors, because Shadowy Enemies cannot stand with Lightforged Walls. Each prints "LOAD REBUILD".
+ * 2026-10-30. Two floors, the rules shared between them. Each prints "LOAD REBUILD".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadRebuildOrderTest,
 	"Cataclysm.SaveLoad.AFloorsRuleObjectsAreRebuiltInTheSameOrderByALoad",
@@ -6624,6 +6622,55 @@ bool FCataclysmSaveLoadEchoesStruckTest::RunTest(const FString&)
 }
 
 /**
+ * A HORDE DUNGEON SAVED WITH BLOOD BOND AND SUPPLY LINES CAN BE FINISHED ONCE LOADED: neither is carried any more, by the
+ * dungeon or by the wave stood in, no wagon stands there, and no enemy is bound. A Horde that stood before 2026-12-30 may
+ * have drawn them; the owner, 2026-12-27: "Blood Bond can't spawn in horde dungeons, or at least shouldn't be counted in
+ * order to finish the dungeon". CONTROL: the row beside them, which works in an arena, is still carried.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadHordeRowsTest,
+	"Cataclysm.SaveLoad.AHordeDungeonSavedWithBloodBondAndSupplyLinesLoadsWithoutThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadHordeRowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		const FName Bond(Effects::BloodBondKey);
+		const FName Wagon(Effects::SupplyLinesKey);
+		const FName Works(Effects::StarvationCurseKey);
+		return ARoundTripOfRows(*this, {Bond, Wagon, Works},
+			[this, Bond, Wagon](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&, FPinnedDungeonSeed&)
+			{
+				return TestTrue(TEXT("set-up: the dungeon is saved carrying both"),
+								Mode.DungeonModifiers.Contains(Bond) && Mode.DungeonModifiers.Contains(Wagon))
+					&& TestTrue(TEXT("set-up: in a wave"), Mode.FloorBrief.bWaveWalksIn);
+			},
+			[this, Bond, Wagon, Works](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&,
+									   const FCataclysmLoadReport&)
+			{
+				TestTrue(TEXT("set-up: it is a wave again"), Mode.FloorBrief.bWaveWalksIn);
+				TestFalse(TEXT("**the dungeon no longer carries Blood Bond**"), Mode.DungeonModifiers.Contains(Bond));
+				TestFalse(TEXT("**nor Supply Lines**"), Mode.DungeonModifiers.Contains(Wagon));
+				TestFalse(TEXT("**and the wave does neither**"),
+						  Mode.FloorBrief.Modifiers.Contains(Bond) || Mode.FloorBrief.Modifiers.Contains(Wagon));
+				TestTrue(TEXT("no wagon stands there"), Mode.SupplyWagonNow() == nullptr);
+				TestTrue(TEXT("CONTROL: the row that works in an arena is still carried"),
+						 Mode.DungeonModifiers.Contains(Works) && Mode.FloorBrief.Modifiers.Contains(Works));
+				int32 Bound = 0;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					Bound += IsValid(Enemy) && Enemy->bBloodBonded ? 1 : 0;
+				}
+				TestEqual(TEXT("no enemy is bound"), Bound, 0);
+			},
+			ECataclysmDungeonSubType::Horde);
+	});
+}
+
+/**
  * Echoes standing and not yet struck at the save rise again after the load, and each still strikes once it comes within
  * its reach: the strike still owed is kept, its clock restarted (D1). Issue #753, Group 3d-1, ruled 2026-10-30 (Q1);
  * per echo since issue #2740. Prints "LOAD ECHOES PENDING".
@@ -8208,8 +8255,8 @@ bool FCataclysmSaveLoadCarrionTest::RunTest(const FString&)
 /**
  * A test's kill does nothing to the player who makes it: a creature given Thorns of Glass, by the path the modifier takes
  * at spawn, is killed by `KillOnTheFloor` and the player's health is as it was. The guard for the helper's no-retaliation
- * mark: without it the creature strikes back -- with half the hit until issue #2749, with its own attack damage since
- * (B2) -- and half the hit killed the test player in window w114. Issue #753, Group 3d-2, ruled 2026-10-31. Prints
+ * mark: without it the creature strikes back -- with half the hit until issue #2749, with its own attack damage from
+ * (B2) and a fifth of it since 2026-12-30 -- and half the hit killed the test player in window w114. Issue #753, Group 3d-2, ruled 2026-10-31. Prints
  * "TEST KILL REFLECTS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadTestKillReflectsNothingTest,
@@ -8255,11 +8302,12 @@ bool FCataclysmSaveLoadTestKillReflectsNothingTest::RunTest(const FString&)
 	}
 	Thorned->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::ThornsOfGlassRow));
 	Thorned->ApplyModifierAttributes();
-	// IT STRIKES BACK FOR ITS OWN ATTACK DAMAGE since issue #2749 (B2), and gives no retaliation: what it would deal
-	// back is that attack damage, whatever the hit.
-	const float WouldReflect = Thorned->GetAbilitySystemComponent()->GetNumericAttribute(
+	// IT STRIKES BACK FOR A SHARE OF ITS OWN ATTACK DAMAGE since issue #2749 (B2), and gives no retaliation: what it
+	// would deal back is that share, whatever the hit.
+	const float WouldReflect = UCataclysmRetaliation::StrikeBackDamagePercent / 100.0f
+		* Thorned->GetAbilitySystemComponent()->GetNumericAttribute(
 		UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
-	if (!TestTrue(FString::Printf(TEXT("set-up: it would strike back for its own attack damage (%.1f)"), WouldReflect),
+	if (!TestTrue(FString::Printf(TEXT("set-up: it would strike back for a fifth of its own attack damage (%.1f)"), WouldReflect),
 				  Thorned->StrikesBackWhenHit() && WouldReflect > 0.0f))
 	{
 		return false;
@@ -13995,13 +14043,68 @@ bool FCataclysmTravelCommittedFileTest::RunTest(const FString&)
 		TestEqual(TEXT("city 17 first"), Away.Cities[0].CityId, 17);
 		TestEqual(TEXT("which lost 1000 defence"), Away.Cities[0].DefenceLost, 1000.0f);
 		TestEqual(TEXT("and 5000 people"), Away.Cities[0].PopulationLost, 5000.0f);
+		TestEqual(TEXT("and took 2 Void stacks"), Away.Cities[0].VoidStacksAdded, 2);
 		TestEqual(TEXT("then city 23"), Away.Cities[1].CityId, 23);
 		TestEqual(TEXT("which lost 750.5 defence"), Away.Cities[1].DefenceLost, 750.5f);
 		TestEqual(TEXT("and 2400.25 people"), Away.Cities[1].PopulationLost, 2400.25f);
+		TestEqual(TEXT("and took 1 Void stack"), Away.Cities[1].VoidStacksAdded, 1);
 	}
 	TestTrue(TEXT("cities 17 and 23 fell"), Away.Fallen == TArray<int32>({17, 23}));
 	TestEqual(TEXT("one surge"), Away.Surges, 1);
 	TestEqual(TEXT("bringing six dungeons"), Away.SurgeDungeons, 6);
+	return true;
+}
+
+/**
+ * A RUN FILE FROM BEFORE 2026-12-30 STILL LOADS: its days away hold no `VoidStacksAdded`, the field added without raising
+ * the version, and it reads nought. The committed file with its two lines taken out stands for one.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTravelFileWithoutVoidStacksTest,
+	"Cataclysm.Travel.ARunFileWhoseDaysAwayCountNoVoidStacksStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTravelFileWithoutVoidStacksTest::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	int32 Taken = 0;
+	for (const TCHAR* Field : {TEXT("\"VoidStacksAdded\": 2"), TEXT("\"VoidStacksAdded\": 1")})
+	{
+		// WITH THE COMMA OF THE LINE BEFORE IT, whatever ends that line.
+		const int32 At = Text.Find(Field, ESearchCase::CaseSensitive);
+		const int32 Comma = At == INDEX_NONE ? INDEX_NONE
+			: Text.Find(TEXT(","), ESearchCase::CaseSensitive, ESearchDir::FromEnd, At);
+		if (Comma != INDEX_NONE)
+		{
+			Text.RemoveAt(Comma, At + FCString::Strlen(Field) - Comma);
+			++Taken;
+		}
+	}
+	if (!TestEqual(TEXT("set-up: both lines are taken out"), Taken, 2)
+		|| !TestFalse(TEXT("set-up: none is left"), Text.Contains(TEXT("VoidStacksAdded"))))
+	{
+		return false;
+	}
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+		Text, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
+	if (!TestNotNull(TEXT("**the file loads**"), Read))
+	{
+		AddError(FString::Printf(TEXT("%s -- %s"), FCataclysmSaveStorage::Describe(Result), *Message));
+		return false;
+	}
+	if (TestEqual(TEXT("with its two cities"), Read->LastDaysAway.Cities.Num(), 2))
+	{
+		TestEqual(TEXT("which took no stacks"), Read->LastDaysAway.Cities[0].VoidStacksAdded, 0);
+		TestEqual(TEXT("neither of them"), Read->LastDaysAway.Cities[1].VoidStacksAdded, 0);
+		TestEqual(TEXT("CONTROL: what the file still states is read"), Read->LastDaysAway.Cities[0].DefenceLost, 1000.0f);
+	}
 	return true;
 }
 

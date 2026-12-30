@@ -889,8 +889,7 @@ float ACataclysmGatekeeperCharacter::PlayOneShot(UAnimSequence* Animation,
 	return PlayOneShotAtRate(Animation, Rate);
 }
 
-float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
-													   float Rate)
+float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds, float BlendInSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH, so the flinch is over. Issue #745, ruled 2026-11-02 (a). Here rather
 	// than in `PlayOneShot`, which passes through here, so the sweep played at its own rate ends one too.
@@ -929,11 +928,16 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 
 	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
 	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
-	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
-	if (Seconds <= 0.0f)
+	const bool bFromItsMiddle = StartSeconds > 0.0f && StartSeconds < Length;
+	const float Whole = UCataclysmCreatureAnimInstance::PlayOneShot(
+		MeshComponent, Animation, Rate, BlendInSeconds >= 0.0f ? BlendInSeconds : UCataclysmCreatureAnimInstance::DefaultBlendSeconds,
+		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, bFromItsMiddle ? StartSeconds : 0.0f, /*bThenItsBeginning=*/false);
+	if (Whole <= 0.0f)
 	{
 		return 0.0f;
 	}
+	// BEGUN IN ITS MIDDLE IT PLAYS ONLY WHAT IS LEFT OF IT.
+	const float Seconds = bFromItsMiddle ? (Length - StartSeconds) / Rate : Whole;
 
 	// AND ITS END RECORDED, which `UpdateLoopingAnimation` and `IsPlayingAOneShot` read.
 	if (const UWorld* World = GetWorld())
@@ -958,7 +962,16 @@ void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
 	{
 		return;
 	}
-	PlayOneShot(SoulfallAnimation.Get(), Seconds);
+	UAnimSequence* const Clip = SoulfallAnimation.Get();
+	const float Length = Clip ? Clip->GetPlayLength() : 0.0f;
+	const float From = PhaseChangeClipBeginsAtSeconds();
+	if (From > 0.0f && From < Length && Seconds > 0.0f)
+	{
+		// WHAT IS LEFT OF IT, by `PlayOneShot`'s rule: never slower than it was made, and faster only when it must be.
+		PlayOneShotAtRate(Clip, FMath::Clamp(FMath::Max(1.0f, (Length - From) / Seconds), MinimumPlayRate, MaximumPlayRate), From);
+		return;
+	}
+	PlayOneShot(Clip, Seconds);
 }
 
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const

@@ -1172,6 +1172,9 @@ bool FCataclysmBodiesOfWar::RunTest(const FString&)
 		{TEXT("War_2H_Crossbow_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_BoltTrap_base")},
 		{TEXT("War_Shield_Special"), FCataclysmMinionBodies::ShieldWall, TEXT("None"), TEXT("War_ShieldWall_shield")},
 		{TEXT("War_Shield_Special"), FCataclysmMinionBodies::ShieldWallRound, TEXT("None"), TEXT("War_ShieldWallRound_shield")},
+		{TEXT("War_Greatsword_Special"), FCataclysmMinionBodies::StandingSword, TEXT("None"), TEXT("War_StandingSword_sword")},
+		{TEXT("War_Greatsword_Special"), FCataclysmMinionBodies::StandingSplinters, TEXT("None"), TEXT("War_StandingSword_splinters")},
+		{TEXT("War_Greatsword_Support"), FCataclysmMinionBodies::PlantedBanner, TEXT("None"), TEXT("War_Banner_pole")},
 		{TEXT("None"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_TrapLid_frame")},
 		{TEXT("None"), TEXT("SkillGadget"), TEXT("War"), TEXT("War_Gadget_frame")},
 		{TEXT("None"), TEXT("SkillTrap"), TEXT("Death"), TEXT("Device_IronJaw_frame")},
@@ -2057,7 +2060,9 @@ bool FCataclysmBodiesUpInTime::RunTest(const FString&)
 					  Unfolds, Rule, 0.001f);
 		}
 	}
-	TestEqual(TEXT("four of Death's servants, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 17);
+	// THE EFFIGY OF DEATH'S CROSSBOW climbs out of its grave; above its body is held to this figure.
+	TestEqual(TEXT("**THE EFFIGY IS UP AFTER 0.8 SECONDS**"), ACataclysmMinion::SecondsToRise(TEXT("Effigy")), 0.8f, 0.001f);
+	TestEqual(TEXT("four of Death's servants, the Effigy, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 18);
 	return true;
 }
 

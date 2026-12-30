@@ -353,10 +353,6 @@ void UCataclysmVitalAttributeSet::PreAttributeChange(
 		// the lowered value before `PostGameplayEffectExecute` could put it back. Seen in the
 		// whole-suite run of 2026-09-24, where a write straight to health left the Reaper dead
 		// at full health.
-		//
-		// AND A SHROUDED ONE IS HELD WHERE IT IS: Shadowy Enemies. Issues #1820 and #41. Not at its
-		// maximum, since a creature hurt while it stood in the light keeps that hurt when it leaves
-		// it; its health may rise and may not fall.
 		const ACataclysmEnemyCharacter* Unhurt =
 			Cast<ACataclysmEnemyCharacter>(GetOwningActor());
 		if (Unhurt && Unhurt->bCannotBeHurt)
@@ -365,8 +361,9 @@ void UCataclysmVitalAttributeSet::PreAttributeChange(
 		}
 		else if (Unhurt && Unhurt->TakesNoDamage())
 		{
-			// AND ONE DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, HELD THE SAME WAY, 2026-11-24: "becoming immune to
-			// damage" while it is out, keeping whatever hurt it carried in.
+			// ONE DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE IS HELD WHERE IT IS, 2026-11-24: "becoming immune to
+			// damage" while it is out, keeping whatever hurt it carried in. Its health may rise and may not fall. So is one
+			// a floor's rule has asleep.
 			NewValue = FMath::Clamp(FMath::Max(NewValue, GetHealth()), 0.0f, GetMaxHealth());
 		}
 		else
@@ -2310,9 +2307,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// AND A CREATURE NO DAMAGE REACHES: The Reaper. Issues #1820 and #41. The blow
 			// has resolved -- evaded, blocked or not -- and deals nothing, the way the
 			// immunity above deals nothing. After the save, so nothing is ever saved from a
-			// blow this then empties. AND A SHROUDED ONE, Shadowy Enemies, the same way: the blow
-			// still reaches the announcement below, which is how a fire hit on a shrouded
-			// creature exposes it.
+			// blow this then empties.
 			if (AsEnemy && AsEnemy->TakesNoDamage())
 			{
 				Resolved.DealtToHealth = 0.0f;
@@ -3934,7 +3929,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 		// held the CURRENT value at the maximum, which is what keeps it alive; the base the
 		// effect lowered is left behind, and this writes it back so the two agree.
 		//
-		// A SHROUDED CREATURE NEEDS NOTHING HERE, Shadowy Enemies: `PreAttributeChange` held its
+		// A PHASED OR SLEEPING CREATURE NEEDS NOTHING HERE: `PreAttributeChange` held its
 		// current value where it was, and the clamp below writes that current value to the base.
 		const ACataclysmEnemyCharacter* Unhurt =
 			Cast<ACataclysmEnemyCharacter>(GetOwningActor());

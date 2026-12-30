@@ -86,21 +86,20 @@ ACataclysmSupplyWagon::ACataclysmSupplyWagon()
 }
 
 void ACataclysmSupplyWagon::Begin(const FCataclysmFloorWay& InWay, ACataclysmSupplyWagonCharacter* InBody, float AlongCm,
-								  float InBossRoomBeginsCm, bool bInAside)
+								  float InBossRoomBeginsCm)
 {
 	Way = InWay;
 	Body = InBody;
 	BossRoomBeginsCm = InBossRoomBeginsCm;
-	bAside = bInAside;
 	Along = FMath::Clamp(AlongCm, 0.0f, Way.LengthCm());
 	const FVector Ahead = Way.At(Along + WagonAimsAheadCm) - Way.At(Along);
 	Yaw = Ahead.IsNearlyZero(1.0) ? 0.0f : static_cast<float>(Ahead.Rotation().Yaw);
 	Look->Begin();
 	PutAt(Along, 0.0f);
-	State = bAside ? ECataclysmWagonState::StandsAside : ECataclysmWagonState::WaitsForThePlayer;
+	State = ECataclysmWagonState::WaitsForThePlayer;
 	if (Body.IsValid())
 	{
-		Body->SetSafe(bAside);
+		Body->SetSafe(false);
 	}
 }
 
@@ -125,7 +124,7 @@ void ACataclysmSupplyWagon::Step(float Seconds, const AActor* Escort)
 	}
 	Look->SetCondition(HealthShare() < UCataclysmSupplyWagonLook::DamagedBelow ? ECataclysmWagonCondition::Damaged
 																			   : ECataclysmWagonCondition::Whole);
-	if (State == ECataclysmWagonState::Delivered || State == ECataclysmWagonState::StandsAside)
+	if (State == ECataclysmWagonState::Delivered)
 	{
 		return;
 	}
@@ -227,7 +226,7 @@ float ACataclysmSupplyWagon::HealthShare() const
 
 bool ACataclysmSupplyWagon::HasAWayToGo() const
 {
-	return !bAside && State != ECataclysmWagonState::Delivered && State != ECataclysmWagonState::Destroyed;
+	return State != ECataclysmWagonState::Delivered && State != ECataclysmWagonState::Destroyed;
 }
 
 TSet<FIntPoint> ACataclysmSupplyWagon::CellsStillToRoll() const
@@ -346,8 +345,7 @@ void ACataclysmSupplyWagon::SetState(ECataclysmWagonState NewState)
 		   *UEnum::GetValueAsString(NewState), Along / 100.0f, Way.LengthCm() / 100.0f, HealthShare() * 100.0f);
 	if (Body.IsValid())
 	{
-		Body->SetSafe(NewState == ECataclysmWagonState::WaitsForTheBoss || NewState == ECataclysmWagonState::Delivered
-					  || NewState == ECataclysmWagonState::StandsAside);
+		Body->SetSafe(NewState == ECataclysmWagonState::WaitsForTheBoss || NewState == ECataclysmWagonState::Delivered);
 	}
 	Look->SetRolling(NewState == ECataclysmWagonState::Rolling);
 	if (NewState == ECataclysmWagonState::Destroyed)

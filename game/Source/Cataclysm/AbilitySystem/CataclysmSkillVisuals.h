@@ -183,7 +183,7 @@ enum class ECataclysmVisualMoment : uint8
 	/** Where the user will come up again, for as long as it is held under the floor. It is moved with the aim. */
 	Under,
 	// AND WHAT WAR'S WARHAMMER AND GREATAXE NEEDED, 2026-12-23.
-	/** Round the user as far as a shout reaches that makes enemies come. One that goes out as a cone is `LineAhead`, as long as that. */
+	/** Round the user as far as a shout reaches that makes enemies come, or that helps allies. One that goes out as a cone is `LineAhead`, as long as that. */
 	Shout,
 	/** While a shot is made ready, from the press until it leaves (`Place.Seconds`): at the user, toward where it goes. FOR ONE THAT DOES NOT FLY and
 	 *  strikes after a delay, where it will strike. */
@@ -227,6 +227,17 @@ enum class ECataclysmVisualMoment : uint8
 	HopsOut,
 	/** On the user, as what its aura ate where an enemy died has run under the floor to it (Feeding Dark). */
 	Fed,
+	// AND WHAT DEATH'S SPEAR AND CROSSBOW NEEDED, 2026-12-25.
+	/** Behind the user, as far as the back of a swing reaches that a row adds (`StrikeRearMetresStat`). */
+	Behind,
+	/** On the user's body for the seconds after a buff in which a row has it hold its weapon short (`UCataclysmSelfBuffSkill::SlideTheGripBack`). */
+	ShortGrip,
+	/** From an enemy that a shot struck to the user, as the row pays Fervour for that one: not for those beyond its cap. */
+	PaysFervour,
+	/** As a volley looses one of its shots, from where it is cast: `HowMany` it began with, and `Strength` is the share of those still to come. */
+	Loosed,
+	/** On an enemy as a coffin nail is driven into it, toward where that came from. HOW MANY IT CARRIES is asked of `UCataclysmCoffinNails`. */
+	Nailed,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -293,7 +304,7 @@ struct FCataclysmVisualPlace
 	bool bLaterBlow = false;
 	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
 	bool bByItself = false;
-	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). */
+	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). For `Eaten`: whether it was nearly dead before the blow. */
 	bool bTearsSomethingOut = false;
 	/** For the `Cast` of a strike, and for `Readies`: how long until its blow falls or its shot leaves. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */
@@ -305,6 +316,8 @@ struct FCataclysmVisualPlace
 	 * that asks for it reads `User.Strength`; every other is drawn the same. 1 where nobody counts anything.
 	 */
 	float Strength = 1.0f;
+	/** For a `Loosed`: how many shots its volley began with. */
+	int32 HowMany = 0;
 };
 
 /**

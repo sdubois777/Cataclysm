@@ -4,6 +4,7 @@
 // A skill priced for the tooltip: its template, stamped from its row, and the pools it is paid from. Issue #2804.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
@@ -17,8 +18,10 @@
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmSkillPictures.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmTagWords.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -252,6 +255,7 @@ void UCataclysmSkillAssignmentWidget::RedrawPanels()
 			if (UCataclysmChoiceButton* Button =
 					ButtonClass ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass) : nullptr)
 			{
+				Button->SetPlainFace();
 				Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleSlotClicked);
 				DescribeSlotButton(*Button, Row);
 				SlotBox->AddChild(Button);
@@ -287,6 +291,7 @@ void UCataclysmSkillAssignmentWidget::RedrawPanels()
 				{
 					continue;
 				}
+				Button->SetPlainFace();
 				if (bBasic)
 				{
 					Button->OnChoiceClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleBasicClicked);
@@ -347,11 +352,14 @@ void UCataclysmSkillAssignmentWidget::WriteLabels()
 	if (ClearLabel)
 	{
 		ClearLabel->SetText(FText::FromString(ClearLabelText));
+		ClearLabel->SetColorAndOpacity(FSlateColor(CanClearSelectedSlot() ? CataclysmCraftingLook::Ink()
+																		  : CataclysmCraftingLook::Greyed()));
 	}
 	if (ClearButton)
 	{
 		if (!bClearBound)
 		{
+			UCataclysmChoiceButton::GivePlainFace(ClearButton);
 			ClearButton->OnClicked.AddDynamic(this, &UCataclysmSkillAssignmentWidget::HandleClearClicked);
 			bClearBound = true;
 		}
@@ -534,7 +542,7 @@ void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton
 	const FString Label = FString::Printf(TEXT("%s: %s%s"), *Basic.WeaponType, *SkillScreenName(Basic),
 										  bInUse ? TEXT(", in use") : TEXT(""));
 	Button.SetChoice(FName(*Basic.WeaponType), FText::FromString(Label), /*bInChosen=*/bInUse, /*bInAvailable=*/true);
-	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None)));
+	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None, ShownState())));
 	Button.SetPicture(FCataclysmSkillPictures::PathFor(Basic));
 }
 
@@ -570,9 +578,15 @@ void UCataclysmSkillAssignmentWidget::DescribeButtonForTests(UCataclysmChoiceBut
 
 FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey)
 {
-	// FOUR LINES, AND THE COST IN THE THREE-ARGUMENT FORM BELOW. Ruled Q7 had no numbers here, because a skill's
-	// numbers would put the designed slot's fallback in a second place, which `CataclysmWeaponSkills.cpp` warns
-	// against; issue #2804 states the cost read through the press's own functions instead, which makes no second copy.
+	return ToolTipFor(Skill, OnKey, /*Holder=*/nullptr);
+}
+
+FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey,
+													const ACataclysmPlayerState* Holder)
+{
+	// Ruled Q7 had no numbers here, because a skill's numbers would put the designed slot's fallback in a second place,
+	// which `CataclysmWeaponSkills.cpp` warns against; issue #2804 states the cost read through the press's own functions
+	// instead, which makes no second copy.
 	TArray<FString> Lines;
 	Lines.Add(SkillScreenName(Skill));
 	const ECataclysmAbilitySlot Designed = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
@@ -583,43 +597,72 @@ FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill&
 	}
 	Lines.Add(MadeFor);
 	Lines.Add(FString::Printf(TEXT("%s%s%s"), *Skill.WeaponType, SkillScreenDot, *Skill.DamageType));
+	// THE COST ABOVE THE DESCRIPTION, as the skill bar's pop-up puts it. Issue #2804. None with no holder.
+	const FString Cost = CostLineFor(Skill, Holder);
+	if (!Cost.IsEmpty())
+	{
+		Lines.Add(Cost);
+	}
+	// AND THE AILMENTS IT LAYS UNDER THE COST, as the skill bar's pop-up puts them.
+	const FString Ailments = AilmentLineFor(Skill, Holder);
+	if (!Ailments.IsEmpty())
+	{
+		Lines.Add(Ailments);
+	}
 	Lines.Add(Skill.Description);
+	// AND THE TAGS LAST, as the holder's worn gear changes them, which is what the skill bar's pop-up shows once it is used.
+	const UCataclysmAbilitySystemComponent* Abilities =
+		Holder ? Cast<const UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+	const FString Tags = FCataclysmTagWords::LineFor(
+		Abilities ? UCataclysmStatPipeline::EffectiveSkillTags(Skill.Tags, Abilities->GetSkillTagChanges()) : Skill.Tags);
+	if (!Tags.IsEmpty())
+	{
+		Lines.Add(Tags);
+	}
 	return FString::Join(Lines, TEXT("\n"));
 }
 
-FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey,
-													const ACataclysmPlayerState* Holder)
+namespace
 {
-	// THE FOUR LINES, WITH THE COST ABOVE THE DESCRIPTION, as the skill bar's pop-up puts it. Issue #2804.
-	TArray<FString> Lines;
-	ToolTipFor(Skill, OnKey).ParseIntoArray(Lines, TEXT("\n"), /*InCullEmpty=*/false);
-	const FString Cost = CostLineFor(Skill, Holder);
-	if (!Cost.IsEmpty() && Lines.Num() >= 1)
+	/** `Skill` made for its tooltip as `Holder` would cast it, or null when `Holder` has no ability system. */
+	UCataclysmSkillTemplate* AsHolderWouldCastIt(const FCataclysmWeaponSkill& Skill, const ACataclysmPlayerState* Holder)
 	{
-		Lines.Insert(Cost, Lines.Num() - 1);
+		const UAbilitySystemComponent* Abilities = Holder ? Holder->GetAbilitySystemComponent() : nullptr;
+		const TSubclassOf<UCataclysmGameplayAbility> Shape = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
+		UCataclysmSkillTemplate* Priced = Abilities && Shape
+			? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Shape.Get())
+			: nullptr;
+		if (!Priced)
+		{
+			return nullptr;
+		}
+		UCataclysmWeaponSkills::StampOnto(*Priced, Skill);
+		// PRICED WITH THE TAGS THE HOLDER'S WORN TAG ROWS GIVE IT, as the skill it casts is. Ruled by the owner 2026-12-09.
+		if (const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Abilities))
+		{
+			Priced->ApplySkillTagChanges(Cataclysm->GetSkillTagChanges());
+		}
+		Priced->PreviewSkillLevel = FMath::Max(1, Holder->SkillLevelOf(Skill.RowName));
+		return Priced;
 	}
-	return FString::Join(Lines, TEXT("\n"));
+}
+
+FString UCataclysmSkillAssignmentWidget::AilmentLineFor(const FCataclysmWeaponSkill& Skill,
+														const ACataclysmPlayerState* Holder)
+{
+	const UCataclysmSkillTemplate* const Laying = AsHolderWouldCastIt(Skill, Holder);
+	return Laying ? UCataclysmSkillBar::AilmentLineFor(*Laying, Holder->GetAbilitySystemComponent()) : FString();
 }
 
 FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill& Skill,
 													 const ACataclysmPlayerState* Holder)
 {
 	const UAbilitySystemComponent* Abilities = Holder ? Holder->GetAbilitySystemComponent() : nullptr;
-	const TSubclassOf<UCataclysmGameplayAbility> Shape = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
-	UCataclysmSkillTemplate* Priced = Abilities && Shape
-		? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Shape.Get())
-		: nullptr;
+	UCataclysmSkillTemplate* const Priced = AsHolderWouldCastIt(Skill, Holder);
 	if (!Priced)
 	{
 		return FString();
 	}
-	UCataclysmWeaponSkills::StampOnto(*Priced, Skill);
-	// PRICED WITH THE TAGS THE HOLDER'S WORN TAG ROWS GIVE IT, as the skill it casts is. Ruled by the owner 2026-12-09.
-	if (const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Abilities))
-	{
-		Priced->ApplySkillTagChanges(Cataclysm->GetSkillTagChanges());
-	}
-	Priced->PreviewSkillLevel = FMath::Max(1, Holder->SkillLevelOf(Skill.RowName));
 
 	FCataclysmSkillBarSlot Box;
 	Box.bFilled = true;

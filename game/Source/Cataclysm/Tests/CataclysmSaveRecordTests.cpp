@@ -973,6 +973,55 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 }
 
 /**
+ * A run file written from 2026-12-26 to 2026-12-30 holds two values of a rule that is gone: the last day with a Quest
+ * dungeon, and who opened one after a long wait. It loads, and reads as the same run without them.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunWithTheLongWaitLoads,
+	"Cataclysm.SaveRecords.ARunFileWithTheRemovedLongWaitForAQuestDungeonStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunWithTheLongWaitLoads::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Away = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("LastDaysAway"), Away))
+	{
+		AddError(TEXT("Run_v23.json has no LastDaysAway object, so this test would prove nothing"));
+		return false;
+	}
+	TArray<TSharedPtr<FJsonValue>> OpenedOne;
+	OpenedOne.Add(MakeShared<FJsonValueString>(TEXT("Void")));
+	(*Away)->SetArrayField(TEXT("QuestAfterALongWait"), OpenedOne);
+	Json->SetNumberField(TEXT("LastDayWithAQuestDungeon"), 101);
+	FString WithThem;
+	FJsonSerializer::Serialize(Json.ToSharedRef(), TJsonWriterFactory<>::Create(&WithThem));
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+		WithThem, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
+	FString Again;
+	if (Read == nullptr || !FCataclysmSaveStorage::ToJson(Read, Again, Message))
+	{
+		AddError(FString::Printf(TEXT("the file with the two values would not load and be written: %s -- %s"),
+			FCataclysmSaveStorage::Describe(Result), *Message));
+		return false;
+	}
+	FString Where;
+	const bool bSame =
+		CataclysmSaveFixtures::SameObject(CataclysmSaveFixtures::Parse(Text), CataclysmSaveFixtures::Parse(Again), Where);
+	TestTrue(FString::Printf(TEXT("it is the run the file without them holds; differing at '%s'"), *Where), bSame);
+	return true;
+}
+
+/**
  * A file that predates a field still loads, and the field takes its default.
  *
  * WHAT THIS IS THE TEST FOR. Issue #1299 added `UCataclysmRunSave::PartialDay`

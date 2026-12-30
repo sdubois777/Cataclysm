@@ -181,7 +181,7 @@ The warning on the floor stays on top of everything below. MODEL = a thing that 
 | **Obsidian Sarcophagus** | A black glass coffin with eight iron bands. Enemies near it turn glassy black. Each death breaks a band. *Open:* a pale lord rises. | BOTH |
 | **Soul Chains** | Rusted chains with pale faces close a passage. Each of two guards drags a loose end. *Open:* the chains lie on the floor. | BOTH |
 | **Vengeful Wraiths** | Black cloth is pulled out of the fresh corpse and stands up as a Wraith. It keeps the dead one's skull under its hood. | EFFECT |
-| **Necrotic Ground** | The low grey fog (stays), also in the boss's graveyard. Round a wounded enemy it turns slowly inward: it heals. | EFFECT |
+| **Necrotic Ground** | The low grey fog (stays), also in the boss's graveyard. Round a wounded enemy it turns slowly inward: it heals. *Since 2026-12-30 the fog is low banks that drift below the knee. The turning round a wounded enemy is not made yet.* | EFFECT |
 
 Death's Embrace only changes numbers and gets no line.
 
@@ -252,6 +252,9 @@ When the Centurion gives an order, the black pennant on its back snaps upright.
 | **A new life** | Grey stone grows up from his boots. Cracks run through it; then slabs fly 8 meters, and his plates are whole again. | Leaps to the middle and freezes. |
 | **Kingsfall** | Arrows from the whole army cover all sand except the middle stone. Then he splits that stone; its pieces tip up and sink back. | Sword held high, then straight down. |
 | **The four gates** | Whole: straight iron bars. Shaking, with dust trickling: it will stop him. One crash: bent. Two: torn open on one hinge, useless. | |
+
+**A new life, since 2026-12-30:** his stone is dark granite, and in its last second the cracks open and glow a dull orange. The coordinator
+decided it and told the owner on 2026-12-30; the owner may still say no.
 
 ### What dungeon modifiers put into the world
 
@@ -342,16 +345,17 @@ The third creature (the Angler) and the boss of the last floor (the Watcher) get
 | **Grasping Tentacles** | Waiting: a crack with four arms, tips feeling over the floor. Grabbing: they shoot up around your legs, to the hip. After 1.5 seconds they slip off and lie limp until they can grab again. | MODEL |
 | **Singularity Wells** | A black ball full of closed eyes hangs low over the floor and swells like a heart. Threads pull you; small arms hold your ankles. Projectiles bend toward it. | BOTH |
 | **Anti-Magic Zones** | One great closed mouth lies in the floor, with black skin grown over it. Try a spell there and the skin bulges. | EFFECT |
-| **Those in the Dark, chasm** | A real hole, 4 meters wide, with torn edges, wet folds going down and violet light far below. | MODEL |
-| **Light places** (every Void floor) | A small, pale stone like the boss's seals. White light stands over it as high as your knee. | BOTH |
-| **Shadowy Enemies** | A hanging coat of slime covers the enemy; you see its outline only. In light the slime runs off it. | EFFECT |
+| **Those in the Dark, chasm** | A real hole, 4 meters wide, with torn edges, wet folds going down and dim violet mist far below, with no bright spot. The floor round it has sagged and cracked. As far as it pulls you, 8 meters, shadow and dust run toward it in long streaks, with thin violet threads among them. | EFFECT |
+| **Those in the Dark, the floor you fall to** | Thick, deep purple fog lies beyond the 10 meters you see, in billows 3 to 6 meters large that roll slowly, lighter violet on one side and darker on the other. Its edge is uneven, wisps drift 3 meters into the clear ground at knee height, and a thin veil lies over the ground round you. Red warnings are seen through it. | EFFECT |
+| **Light places** (every Void floor) | A beam of searing light from above, seen from afar: a thin, nearly white line that fades out toward its outline, in a wide, faint shaft of warm white with a little gold and motes rising in it. Where it stands the stone is seared pale; its light lies on the floor as far as it takes voidlings off and ends in a thin broken line. (Until 2026-12-30: a small pale stone with light as high as your knee, which was built as rings of an impact.) | EFFECT |
+| **The Hollow's seals** (the Void's Quest dungeon) | A slab of black, worn stone let into the floor, 4 meters wide, with carved rings, channels between them and an eye in the middle. Violet light fills the lines from the rim inward while you hold it, a ring as each wave comes. The eye is open while the seal is, a slit of violet in it, and shuts with it; then every line is lit, pale and still. | EFFECT |
 | **The Blackest Shadow** | A small pale light floats at your shoulder. Beyond it everything is black. What steps into it comes out of the dark dripping. | BOTH |
 | **Void Parasite** | The dead enemy swells and splits, and a voidling climbs out. | EFFECT |
 | **Mind-Shattering Illusions** | An enemy like the others, but it casts no shadow. One hit, and it falls apart into black drops. | EFFECT |
 | **Insanity Bursts** | For 3 seconds, eyes open around you in the air and come nearer. Then they shut: black skin covers your mouth, or you go down on one knee, or your minions' eyes turn violet. | EFFECT |
 | **Nothing Is Forgotten** | A violet light leaves each dead enemy and runs under the floor to the stairs. On the last floor the boss has more open eyes the more it was fed, ten at most. | EFFECT |
 
-**The Nihil's Embrace** only changes numbers and puts nothing on the floor.
+**The Nihil's Embrace** and **Shadowy Enemies** only change numbers and put nothing on the floor.
 
 ### What enemy modifiers show
 

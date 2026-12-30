@@ -250,7 +250,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGroundDrawsTest,
 
 /**
  * 400 dungeons of each place drawn by a run that faces every Cataclysm: none carries a row its place leaves out, and carved
- * ones carry each of them. 400 Horde and 400 Cataclysm dungeons of each place: none carries one.
+ * ones carry each of them. 400 Horde dungeons of each place: none carries a row a Horde never has. 400 Cataclysm dungeons
+ * of each place: none carries any row at all, since 2026-12-30.
  * Then the game mode's own pools for a town, a field, islands and a carved dungeon, and 600 floors drawn from
  * each, half by a Volatile dungeon's rule and half by Reality Twister's. Prints "PLACES".
  */
@@ -296,7 +297,18 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 		TestTrue(TEXT("and every dungeon still carries its number of rows"), Fewest >= FRules::CountFor(8, ECataclysmDungeonSubType::None));
 	}
 
-	// A DUNGEON OF ARENAS CARRIES NONE OF THE FIVE, whatever its place; the carved ones above carried each.
+	// A HORDE CARRIES NONE OF ITS SEVENTEEN, whatever its place, and a last boss's dungeon carries nothing.
+	const TArray<FName>& NeverInAHorde = FRules::RowsAHordeNeverHas();
+	const UDataTable* EveryRow = UCataclysmDungeonModifierTable::LoadDungeonModifierTable();
+	if (!TestNotNull(TEXT("set-up: the modifiers' table"), EveryRow))
+	{
+		return false;
+	}
+	for (const FName& Row : NeverInAHorde)
+	{
+		TestTrue(FString::Printf(TEXT("%s, never in a Horde, is a row of the table"), *Row.ToString()),
+				 EveryRow->GetRowMap().Contains(Row));
+	}
 	for (const bool bHorde : {true, false})
 	{
 		for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown,
@@ -312,13 +324,16 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 				Arenas.Place = Place;
 				Run->GiveModifiers(Arenas);
 				Fewest = FMath::Min(Fewest, Arenas.Modifiers.Num());
-				Carried += HowManyOf(Arenas.Modifiers, Five);
+				Carried += bHorde ? HowManyOf(Arenas.Modifiers, NeverInAHorde) : Arenas.Modifiers.Num();
 			}
-			TestEqual(FString::Printf(TEXT("**none of 400 %s dungeons of place %d carries a row that needs halls**"),
+			TestEqual(FString::Printf(TEXT("**none of 400 %s dungeons of place %d carries a row that cannot work there**"),
 									  bHorde ? TEXT("Horde") : TEXT("Cataclysm"), static_cast<int32>(Place)),
 					  Carried, 0);
-			TestTrue(TEXT("and every one still carries its number of rows"),
-					 Fewest >= FRules::CountFor(8, ECataclysmDungeonSubType::None));
+			if (bHorde)
+			{
+				TestTrue(TEXT("and every one still carries its number of rows"),
+						 Fewest >= FRules::CountFor(8, ECataclysmDungeonSubType::None));
+			}
 		}
 	}
 

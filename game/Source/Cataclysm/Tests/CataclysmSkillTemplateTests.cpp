@@ -23834,12 +23834,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExecuteSparesBossesTest,
  *
  * THE CONTROLS: an ordinary creature and a Herald, the rung below Boss, are each executed by the blow.
  *   - a Boss and a Cataclysm Boss each lose something to the blow and live.
- *   - a creature made unhurtable after it was lowered to 5%, and a shrouded one, each live. No damage reaches them,
+ *   - a creature made unhurtable after it was lowered to 5%, and a sleeping one, each live. No damage reaches them,
  *     so the blow takes nothing; the next lines are what test the refusal itself.
  *   - `CanBeExecuted` answers for each of the six.
- *   - BY HAND: the player's request acted on directly on the Boss, the unhurtable creature and the shrouded one
+ *   - BY HAND: the player's request acted on directly on the Boss, the unhurtable creature and the sleeping one
  *     kills none of them. The Boss holds the player's blow on its record, so only the boss rule refuses it. The
- *     other two were struck by the player BEFORE they were made unhurtable or shrouded, for the same reason.
+ *     other two were struck by the player BEFORE they were made unhurtable or put to sleep, for the same reason.
  *
  * STANDING: the player at the origin; six creatures 8 m apart along +X from 8 m to 48 m, because a boss's body is
  * larger; the measuring creature 30 m along +Y.
@@ -23867,13 +23867,13 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* Boss = CreatureNumber(World, 6);
 	ACataclysmEnemyCharacter* CataclysmBoss = CreatureNumber(World, 8);
 	ACataclysmEnemyCharacter* Unhurtable = CreatureNumber(World, 10);
-	ACataclysmEnemyCharacter* Shrouded = CreatureNumber(World, 12);
+	ACataclysmEnemyCharacter* Asleep = CreatureNumber(World, 12);
 	ACataclysmEnemyCharacter* Far = CreatureAt(World, FVector(0, 30 * M, 0), 10000.0f);
 	if (!TestNotNull(TEXT("set-up: the ordinary creature"), Ordinary) || !TestNotNull(TEXT("set-up: the Herald"), Herald)
 		|| !TestNotNull(TEXT("set-up: the Boss"), Boss)
 		|| !TestNotNull(TEXT("set-up: the Cataclysm Boss"), CataclysmBoss)
 		|| !TestNotNull(TEXT("set-up: the unhurtable creature"), Unhurtable)
-		|| !TestNotNull(TEXT("set-up: the shrouded creature"), Shrouded)
+		|| !TestNotNull(TEXT("set-up: the sleeping creature"), Asleep)
 		|| !TestNotNull(TEXT("set-up: the measuring creature"), Far))
 	{
 		return false;
@@ -23892,7 +23892,7 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 	Blow(Killer, Far, nullptr);
 	const float Taken = 10000.0f - HealthOf(Far);
 	float SmallestMaximum = MaximumOf(Ordinary);
-	for (ACataclysmEnemyCharacter* Creature : {Ordinary, Herald, Boss, CataclysmBoss, Unhurtable, Shrouded})
+	for (ACataclysmEnemyCharacter* Creature : {Ordinary, Herald, Boss, CataclysmBoss, Unhurtable, Asleep})
 	{
 		SmallestMaximum = FMath::Min(SmallestMaximum, MaximumOf(Creature));
 		Hold(Creature, ShareOf(Creature, 5.0f));
@@ -23905,20 +23905,20 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 	}
 
 	// THE TWO THAT NO DAMAGE WILL REACH ARE STRUCK ONCE FIRST, with no row worn, so each holds the player's blow on
-	// its record; then lowered to 5% again and made unhurtable and shrouded.
+	// its record; then lowered to 5% again and made unhurtable and put to sleep.
 	Blow(Killer, Unhurtable, nullptr);
-	Blow(Killer, Shrouded, nullptr);
+	Blow(Killer, Asleep, nullptr);
 	if (!TestTrue(TEXT("set-up: the blow reached the creature that will be unhurtable"),
 				  HealthOf(Unhurtable) < ShareOf(Unhurtable, 5.0f))
-		|| !TestTrue(TEXT("set-up: and the creature that will be shrouded"),
-					 HealthOf(Shrouded) < ShareOf(Shrouded, 5.0f)))
+		|| !TestTrue(TEXT("set-up: and the creature that will sleep"),
+					 HealthOf(Asleep) < ShareOf(Asleep, 5.0f)))
 	{
 		return false;
 	}
 	Unhurtable->bCannotBeHurt = true;
-	Shrouded->bShrouded = true;
+	Asleep->bAsleepForTheFloorRule = true;
 	const float UnhurtableHeld = HealthOf(Unhurtable);
-	const float ShroudedHeld = HealthOf(Shrouded);
+	const float AsleepHeld = HealthOf(Asleep);
 
 	Killer.AbilitySystem->SetPoolActions({AnExecuteRow(TEXT("Test:execute"), 100.0f, 15.0f, nullptr)});
 
@@ -23945,9 +23945,9 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 
 	// THE TWO THAT NO DAMAGE REACHES.
 	Blow(Killer, Unhurtable, nullptr);
-	Blow(Killer, Shrouded, nullptr);
-	TestFalse(TEXT("the shrouded creature lives"), IsGone(Shrouded));
-	TestEqual(TEXT("and holds what it held"), HealthOf(Shrouded), ShroudedHeld, 0.001f);
+	Blow(Killer, Asleep, nullptr);
+	TestFalse(TEXT("the sleeping creature lives"), IsGone(Asleep));
+	TestEqual(TEXT("and holds what it held"), HealthOf(Asleep), AsleepHeld, 0.001f);
 	TestFalse(TEXT("the unhurtable creature lives"), IsGone(Unhurtable));
 
 	// WHAT THE RULE ANSWERS FOR EACH.
@@ -23956,8 +23956,8 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 			  UCataclysmAbilitySystemComponent::CanBeExecuted(CataclysmBoss));
 	TestFalse(TEXT("CanBeExecuted: not an unhurtable creature"),
 			  UCataclysmAbilitySystemComponent::CanBeExecuted(Unhurtable));
-	TestFalse(TEXT("CanBeExecuted: not a shrouded creature"),
-			  UCataclysmAbilitySystemComponent::CanBeExecuted(Shrouded));
+	TestFalse(TEXT("CanBeExecuted: not a sleeping creature"),
+			  UCataclysmAbilitySystemComponent::CanBeExecuted(Asleep));
 	TestFalse(TEXT("CanBeExecuted: not the dead"), UCataclysmAbilitySystemComponent::CanBeExecuted(Ordinary));
 	TestTrue(TEXT("CanBeExecuted: the measuring creature, which is ordinary and alive"),
 			 UCataclysmAbilitySystemComponent::CanBeExecuted(Far));
@@ -23967,7 +23967,7 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 	UCataclysmAbilitySystemComponent::FExecuteAsked ByThePlayer;
 	ByThePlayer.By = Killer.Character;
 	ByThePlayer.BelowPercent = 15.0f;
-	for (ACataclysmEnemyCharacter* Creature : {Boss, CataclysmBoss, Unhurtable, Shrouded})
+	for (ACataclysmEnemyCharacter* Creature : {Boss, CataclysmBoss, Unhurtable, Asleep})
 	{
 		UCataclysmAbilitySystemComponent* Its = SystemOf(Creature);
 		if (TestNotNull(TEXT("by hand: the creature's ability system"), Its))
@@ -23980,7 +23980,7 @@ bool FCataclysmExecuteSparesBossesTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("by hand: the unhurtable creature holds what it held, so nothing was written to its health"),
 			  HealthOf(Unhurtable), UnhurtableHeld, 0.001f);
-	TestEqual(TEXT("by hand: and so does the shrouded one"), HealthOf(Shrouded), ShroudedHeld, 0.001f);
+	TestEqual(TEXT("by hand: and so does the sleeping one"), HealthOf(Asleep), AsleepHeld, 0.001f);
 	return true;
 }
 

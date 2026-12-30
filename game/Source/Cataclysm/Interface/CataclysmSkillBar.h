@@ -44,6 +44,20 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	FString Description;
 
 	/**
+	 * The skill's tags in words, "Tags: Demonic, Heavy, Melee" (`FCataclysmTagWords`), the pop-up's last line: the tags it
+	 * has now, with what worn gear changes. Empty for a box with no skill. The owner, 2026-12-27.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	FString TagsLine;
+
+	/**
+	 * The ailments the skill lays by its own sentence, with the chance and the strength this character lays them at now
+	 * (`UCataclysmSkillBar::AilmentLineFor`), for the pop-up. Empty for a skill that lays none. The owner, 2026-12-28.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	FString AilmentText;
+
+	/**
 	 * The key that fires it, short enough to fit in the box.
 	 *
 	 * READ FROM THE KEYS ACTUALLY BOUND rather than written down here, and that
@@ -487,7 +501,8 @@ public:
 	static constexpr int32 PopupWrapChars = 48;
 
 	/**
-	 * The pop-up's lines: the box's name, then its description wrapped at `PopupWrapChars`. Issue #1193.
+	 * The pop-up's lines: the box's name, then its description, then its tags, both wrapped at `PopupWrapChars`. Issue
+	 * #1193; the tags are the owner's request of 2026-12-27.
 	 *
 	 * THE WRAPPING RULE: words are kept whole and separated by single spaces; a line takes the next word while the line
 	 * with it is no longer than `PopupWrapChars`; a word longer than that is put on a line of its own, unbroken. A box
@@ -621,6 +636,15 @@ public:
 	 * a whole number without it. More than one charge is named.
 	 */
 	static FString CostLineFor(const FCataclysmSkillBarSlot& Slot);
+
+	/**
+	 * What `Skill` lays by its own sentence when the character `Abilities` belongs to uses it: "Void Splinter: 145% chance,
+	 * 1.45x strength" for a certain one with 45% chance from gear, "Bleed: 75% chance" for a 30% one, several parted by a
+	 * semicolon; empty for none. THE SUM AND THE STRENGTH ARE `UCataclysmAilments::StatedApplication`'S, which is what lays
+	 * it, asked with the skill's tags and no enemy in hand, so a row that asks about the enemy is not in it. One function
+	 * for the skill bar and the skill assignment screen, as the cost line is.
+	 */
+	static FString AilmentLineFor(const class UCataclysmSkillTemplate& Skill, const class UAbilitySystemComponent* Abilities);
 
 	/**
 	 * How long a use puts `Ability` on cooldown for the character `Abilities` belongs to, or 0 for none: the base after the

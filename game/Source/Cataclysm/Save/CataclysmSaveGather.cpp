@@ -565,7 +565,6 @@ bool FCataclysmSaveGather::SurgeScheduleFrom(const UCataclysmEmpireRun& Run,
 	// Stalker's seed. The three were made from the seed the run began with,
 	// which is not kept, so none can be worked out again on a restore.
 	Record.LastSurgeDay = Surges->LastSurgeDay;
-	Record.LastDayWithAQuestDungeon = Run.LastDayWithAQuestDungeon;
 	Record.CataclysmStreamSeed = Run.CataclysmStream.GetCurrentSeed();
 	Record.ModifierStreamSeed = Run.ModifierStream.GetCurrentSeed();
 	Record.CorruptedStalkerSeed = Run.CorruptedStalkerSeed;
@@ -798,6 +797,7 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 		// AND THE DIFFICULTY TIER, ALWAYS: a character without one set is at tier 1, which is the truth. Issue #1472.
 		Record.DifficultyTier = State->GetDifficultyTier(); // A save's: the character's tier.
 		Record.bMarkedByConsumption = State->IsMarkedByConsumption(); // A save's: the Consumption mark. Issue #2688.
+		Record.bMarkIsOfTheLimitsOf20261230 = true; // A save's, always: a load has taken off a mark of the old limits.
 		Record.ConsumptionBuild = State->ConsumptionBuild(); // A save's: the build captured at the crossing (O4).
 		Record.Gold = State->GetOwnGold(); // A save's: a Solo Self-Found character's own gold, 0 for any other. #2742.
 		Record.GoldOwed = State->GetOwnGoldOwed(); // A save's: its own debt (#2741 slice 6e), 0 for any other.

@@ -3478,9 +3478,9 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 	}
 }
 
-void ACataclysmPlayerController::SteerByAKeyForTest()
+void ACataclysmPlayerController::SteerByAKeyForTest(const FVector2D& Axis)
 {
-	Input_Move(FInputActionValue(FVector2D(1.0f, 0.0f)));
+	Input_Move(FInputActionValue(Axis));
 }
 
 void ACataclysmPlayerController::UseControlSchemeForTest(UInputMappingContext* Scheme)

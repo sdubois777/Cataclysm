@@ -85,7 +85,10 @@ def test_every_comparison_with_the_threshold_reads_the_one_function() -> None:
     # (the equip crossing's, the forge's two and the sheet's), each inside `CountedWornResidue`, or Residue Mastery's
     # (empire tree slices 6 and 7, 2026-12-17), which reads the raw total into the Exalted chance and no threshold: its
     # text is "Every 500 total CR on your equipment", and Residue Protocols ignores a share only "when it is measured
-    # against the Consumption Threshold".
+    # against the Consumption Threshold". A LOADED CHARACTER'S OLD MARK is measured the same way (2026-12-30): one from the
+    # lower limits goes when the gear is under the limit of today.
+    loaded = flat(code(SOURCE / "Save" / "CataclysmSaveApply.cpp"))
+    assert "const float Residue = UCataclysmWearing::CountedWornResidue(Equipment, Equipment->WornResidue());" in loaded
     nodes = flat(body(code(CRAFT_CPP), "FCataclysmForgeAffixNodes UCataclysmForgeCraft::AffixNodesFor("))
     assert ("UCataclysmEmpireTree::ExaltedChanceFromResidueFor(Tree, Equipment != nullptr ? Equipment->WornResidue() "
             ": 0.0f);") in nodes, "Residue Mastery's chance does not read the raw total worn"
@@ -96,7 +99,8 @@ def test_every_comparison_with_the_threshold_reads_the_one_function() -> None:
             continue
         raw += [path.name for _ in re.finditer(r"->WornResidue\(\)", code(path))]
     assert sorted(raw) == sorted(["CataclysmWearing.cpp", "CataclysmForgeCraft.cpp", "CataclysmForgeCraft.cpp",
-                                  "CataclysmForgeCraft.cpp", "CataclysmCharacterSheetWidget.cpp"]), raw
+                                  "CataclysmForgeCraft.cpp", "CataclysmCharacterSheetWidget.cpp",
+                                  "CataclysmSaveApply.cpp"]), raw
 
 
 def test_ancient_techniques_reads_the_item_before_the_craft_at_four_affixes() -> None:

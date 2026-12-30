@@ -1340,11 +1340,6 @@ int32 UCataclysmSurgeScheduler::LairSeedFor(int32 RunSeed, int32 DungeonId)
 	return CataclysmSeedMix::Mix(CataclysmSeedMix::Mix(RunSeed, LairSalt, DungeonId), LairSalt, 0);
 }
 
-int32 UCataclysmSurgeScheduler::QuestAfterAWaitSeedFor(int32 RunSeed, int32 DungeonId)
-{
-	return CataclysmSeedMix::Mix(CataclysmSeedMix::Mix(RunSeed, QuestAfterAWaitSalt, DungeonId), QuestAfterAWaitSalt, 0);
-}
-
 int32 UCataclysmSurgeScheduler::PickCityWithoutASiege(const UCataclysmEmpireMap& Map, FRandomStream& Draws,
 													  const TArray<int32>& DungeonsPerCity,
 													  const TArray<int32>& SiegesPerCityNow)
@@ -1563,6 +1558,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// TACTICAL ENTRY HALVES THE ROLL, BEFORE EVERY FLOOR MODIFIER: the owner, 2026-12-17, "it's reduced to half before
 	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's nor a
 	// Hollow's, as no floor modifier below moves one.
+	const int32 BeforeTheHalving = Dungeon.Floors; // A Cow Level's own depth, below.
 	if (!bFixedFloors)
 	{
 		Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);
@@ -1631,6 +1627,16 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 		&& Fixed != ECataclysmDungeonSubType::None)
 	{
 		Dungeon.SubType = Fixed;
+	}
+
+	// A COW LEVEL'S FLOORS ARE NEVER LOWERED: not by Tactical Entry, the empire tree or the city. The owner, 2026-12-27:
+	// "Cow levels aren't supposed to let you reduce the number of floors". Floors added still deepen it: it is what it
+	// rolled plus what is added less what is taken, and never less than it rolled. Put right here, after the draw that
+	// makes it one, so no draw moves; and before the walk, the timer and the bite, which all read its depth.
+	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
+	{
+		Dungeon.Floors = FMath::Max(BeforeTheHalving, BeforeTheHalving + Deeper - Shallower);
+		Dungeon.UpgradeFloors = Dungeon.Floors - BeforeTheHalving;
 	}
 
 	// AND HOW LONG WALKING IT COSTS, WHICH IS NOT THE SAME QUESTION AS HOW DEEP
@@ -1714,9 +1720,12 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 	FRandomStream& Stream, const TArray<int32>& DungeonsPerCity,
 	const TArray<int32>& SiegesPerCityNow,
 	const TFunction<ECataclysmType()>& DrawCataclysm, bool bFromEmptyBoard, int32 RiftSeed,
-	int32 QuestSiegesAlreadyToday, bool bFromCityFall) const
+	int32 QuestSiegesAlreadyToday, bool bFromCityFall, const TArray<ECataclysmType>& StillNeedingQuests) const
 {
 	TArray<FCataclysmDungeon> Wave;
+
+	// WHETHER THIS WAVE HOLDS A QUEST DUNGEON THAT STILL COUNTS. True from the start when nobody needs one.
+	bool bHoldsAQuest = StillNeedingQuests.IsEmpty();
 
 	// WAR'S QUEST SIEGES MADE TODAY, this wave's counted as it makes them. See `QuestSiegesPerDay`. Issue #51 slice B4.
 	int32 QuestSiegesToday = QuestSiegesAlreadyToday;
@@ -1785,8 +1794,23 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 		// A TARGET NOT ON THE MAP, skipped above, still had its sender drawn.
 		// No built map has one, since every target comes from the map's own
 		// exposed cities.
-		const ECataclysmType Sender =
+		ECataclysmType Sender =
 			Senders.IsValidIndex(Index) ? Senders[Index] : ECataclysmType::None;
+
+		// **EVERY WAVE HOLDS AT LEAST ONE QUEST DUNGEON THAT STILL COUNTS**: when none before it did, the last dungeon
+		// is one. The owner, 2026-12-27, verbatim: "Instead of making a guaranteed quest dungeon every 30 days, make it
+		// so at least one comes with every surge." Its own sender keeps it when it still needs one; otherwise the first
+		// of `StillNeedingQuests`, the furthest behind, sends it instead. NO DRAW IS ADDED OR SKIPPED: its kind and its
+		// sender were drawn above, and every kind takes the same draws in `MakeDungeon`.
+		const bool bOwed = !bHoldsAQuest && Index == Targets.Num() - 1;
+		if (bOwed)
+		{
+			Kind = ECataclysmDungeonType::Quest;
+			if (!StillNeedingQuests.Contains(Sender))
+			{
+				Sender = StillNeedingQuests[0];
+			}
+		}
 
 		// **WAR'S QUEST DUNGEONS ARE SIEGES, AT MOST `QuestSiegesPerDay` MADE ON ONE DAY**, and one drawn onto a city
 		// that already holds a Siege re-draws its city among the front's cities that hold none. The model's two rules
@@ -1794,10 +1818,11 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 		// here, before the depth is rolled, as the model decides it before `_make_dungeon`. THE RE-DRAW FROM A STREAM OF
 		// ITS OWN (`WarSiegeSeedFor`), so `Stream` moves exactly as it did; none free, it lands where it was drawn, the
 		// only way a city holds two, as in the model. Read by sub-type rather than by name, so a Cataclysm given Siege
-		// later takes the same rules.
+		// later takes the same rules. THE ONE THE WAVE OWES IS MADE PAST THAT NUMBER TOO, or a second wave on a day could
+		// bring none; it still counts, and still re-draws its city.
 		if (Kind == ECataclysmDungeonType::Quest && QuestSubTypeFor(Sender) == ECataclysmDungeonSubType::Siege)
 		{
-			if (QuestSiegesToday >= QuestSiegesPerDay)
+			if (QuestSiegesToday >= QuestSiegesPerDay && !bOwed)
 			{
 				Kind = ECataclysmDungeonType::Basic;
 			}
@@ -1834,6 +1859,7 @@ TArray<FCataclysmDungeon> UCataclysmSurgeScheduler::RollWave(
 												Day, Stream, bSiegeAllowed,
 												Kind, Sender);
 		Dungeon.Cataclysm = Sender;
+		bHoldsAQuest = bHoldsAQuest || (Kind == ECataclysmDungeonType::Quest && StillNeedingQuests.Contains(Sender));
 
 		// AN ABOMINATION LAIR COUNTS THE CITIES FALLEN AS IT LANDS. No draw. Issue #51 slice B5.
 		if (Dungeon.IsALair())

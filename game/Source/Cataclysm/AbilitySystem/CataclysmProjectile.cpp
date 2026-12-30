@@ -306,6 +306,15 @@ void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransfo
 	PlaceholderBody->SetRelativeTransform(Relative);
 }
 
+void ACataclysmProjectile::FliesHandleFirst()
+{
+	bFliesHandleFirst = true;
+	if (PlaceholderBody)
+	{
+		PlaceholderBody->SetRelativeTransform(PlaceholderBody->GetRelativeTransform() * FTransform(FQuat(FVector::UpVector, UE_PI)));
+	}
+}
+
 void ACataclysmProjectile::SpinsAsThrown(float TurnsPerSecond)
 {
 	SpinTurnsPerSecond = FMath::Max(0.0f, TurnsPerSecond);
@@ -1596,6 +1605,9 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		? UCataclysmSkillTemplate::HealthShareOf(Target)
 		: -1.0f;
 
+	// WHAT IS LAID BELOW BY THE FIRING ROW'S OWN SENTENCE, or by a running buff of the firer's, the contact does not roll.
+	Delivery.AilmentsItsSkillLays = UCataclysmSkillTemplate::AilmentsABlowLays(Firer, bBurns, StatedAilment);
+
 	FCataclysmDamageResult Resolved;
 	const float Dealt = UCataclysmSkillEffects::ApplyHit(
 		Firer, Target, Percent, SkillTags, Delivery, &Resolved);
@@ -1685,18 +1697,24 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		// AND THE AILMENT THE FIRING ROW STATES, BY THE BURN'S OWN RULE: landed, and carrying damage. Issue #2580,
 		// [N1]. With the firing skill when it is still there, as `UCataclysmSkillTemplate::ApplyStatedAilmentTo` lays it
 		// for every blow that passes through `HitTargets`: AT THE ROW'S CHANCE AND MAGNITUDE since issue #3098 (ruled by
-		// the coordinating session 2026-12-05), which until then this left out, laying it certainly and at one.
+		// the coordinating session 2026-12-05), which until then this left out, laying it certainly and at one. AND WITH THE
+		// FIRER'S OWN CHANCE ADDED (`UCataclysmAilments::LayStated`), asked with the tags it was fired with.
 		if (!StatedAilment.IsEmpty() && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f && bMayInflictAilments)
 		{
 			const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(StatedAilment);
 			// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
 			if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
-						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth))
-				&& UCataclysmSkillTemplate::StatedAilmentChanceLands(StatedAilmentChancePercent, Firer))
+						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth)))
 			{
-				UCataclysmAilments::Apply(Firer, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, StatedAilmentMagnitude),
-					FiringSkill.Get(), /*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/nullptr,
-					/*SkillRowWithNoSkill=*/FiringSkillRow);
+				FCataclysmStatedAilment Stated;
+				Stated.ChancePercent = StatedAilmentChancePercent + UCataclysmSkillTemplate::EveryBlowChanceOf(Firer, *Kind);
+				Stated.Magnitude = StatedAilmentMagnitude;
+				Stated.SkillTags = &SkillTags;
+				Stated.SkillHealthCostPercent = SkillHealthCostPercent;
+				Stated.bCritical = Resolved.bWasCritical;
+				Stated.Skill = FiringSkill.Get();
+				Stated.SkillRowWithNoSkill = FiringSkillRow;
+				UCataclysmAilments::LayStated(Firer, Target, *Kind, Stated);
 			}
 		}
 
@@ -1730,7 +1748,8 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// ONCE PER CONTACT, as the Fervour above: a piercing shot through five
 			// enemies spends Martyr's Ember's store five times.
 			UCataclysmSkillTemplate::NoteBlowLanded(
-				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber);
+				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber,
+				StatedAilment);
 
 			// AND WHAT THE FIRING ROW'S BLOW CARRIES BEYOND ITS DAMAGE: the shove, the stun, the forced movement, a
 			// knockdown the firer's rows carry, and the named effects. Ruled by the coordinating session 2026-11-17,
@@ -1771,8 +1790,14 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
 					// damage. Counted against the record the use's projectiles share, or this shot's own when it was
 					// handed none. Nothing for a row stating no `HitFervour`, which is every other.
-					Firing->PayHitFervourFor(Firer, HitFervourStatedInItsUse.IsValid() ? *HitFervourStatedInItsUse
-																					  : HitFervourStatedByThisShot);
+					float& Stated = HitFervourStatedInItsUse.IsValid() ? *HitFervourStatedInItsUse : HitFervourStatedByThisShot;
+					const float StatedBefore = Stated;
+					Firing->PayHitFervourFor(Firer, Stated);
+					if (Firer && Stated > StatedBefore)
+					{
+						// SEEN FROM EACH THAT PAID, whether the user has room for more or not.
+						Firing->DrawItsOwnEffects(ECataclysmVisualMoment::PaysFervour, Target->GetActorLocation(), Firer->GetActorLocation(), Target);
+					}
 
 					// AND THE FIRING SLOT'S MANA ON HIT, TO THE FIRER, AT THE FIRST LANDING OF THE USE. Issue #2722,
 					// approved by the coordinating session on 2026-11-19: "The basic attack returns 6 mana each time it

@@ -227,10 +227,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillChoiceScreenToolTipTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q7: four lines and no numbers. Pyroclasm's tool tip names it, the slot it was made for, its weapon type and damage
- * type, and its description; on another key it says which. The control: Molten Cleave's tool tip does not carry
- * Pyroclasm's description. A pool button the test made carries the same four lines with WHAT A PRESS COSTS above the
- * description, since issue #2804: the screen has a player, so its buttons state the cost to that player.
+ * Q7: no numbers. Pyroclasm's tool tip names it, the slot it was made for, its weapon type and damage type, its
+ * description and, since 2026-12-27, its tags; on another key it says which. The control: Molten Cleave's tool tip does
+ * not carry Pyroclasm's description. A pool button the test made carries the same five lines with WHAT A PRESS COSTS
+ * above the description, since issue #2804, and under the cost the ailment it lays, since 2026-12-30: the screen has a
+ * player, so its buttons state both for that player.
  */
 bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 {
@@ -252,8 +253,11 @@ bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 	TestTrue(TEXT("Pyroclasm's tool tip names it"), Tip.StartsWith(TEXT("Pyroclasm\n")));
 	TestTrue(TEXT("names the slot it was made for"), Tip.Contains(TEXT("\nMade for the Ultimate slot\n")));
 	TestTrue(TEXT("its weapon type and damage type"), Tip.Contains(TEXT("\nGreataxe \u00B7 Demonic\n")));
-	TestTrue(TEXT("and its description"), Tip.EndsWith(*Pyroclasm->Description));
-	TestEqual(TEXT("in four lines"), Tip.Len() - Tip.Replace(TEXT("\n"), TEXT("")).Len(), 3);
+	TestTrue(TEXT("its description"), Tip.Contains(TEXT("\n") + Pyroclasm->Description + TEXT("\n")));
+	// AND ITS TAGS LAST. The owner, 2026-12-27: "We need to add the tags to the bottom of skill tooltips".
+	TestTrue(*FString::Printf(TEXT("and its tags at the bottom: %s"), *Tip.RightChop(Tip.Find(TEXT("\nTags: ")) + 1)),
+			 Tip.Contains(TEXT("\nTags: Demonic, Ultimate, ")));
+	TestEqual(TEXT("in five lines"), Tip.Len() - Tip.Replace(TEXT("\n"), TEXT("")).Len(), 4);
 	TestFalse(TEXT("control: Molten Cleave's tool tip does not carry Pyroclasm's description"),
 			  UCataclysmSkillAssignmentWidget::ToolTipFor(*Cleave, ECataclysmAbilitySlot::Heavy)
 				  .Contains(Pyroclasm->Description));
@@ -275,13 +279,17 @@ bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 	TArray<FString> ButtonLines;
 	Tip.ParseIntoArray(TipLines, TEXT("\n"), /*InCullEmpty=*/false);
 	Button->GetToolTipText().ToString().ParseIntoArray(ButtonLines, TEXT("\n"), /*InCullEmpty=*/false);
-	if (TestEqual(TEXT("a pool button carries that tool tip and its cost: five lines"), ButtonLines.Num(), 5)
-		&& TestEqual(TEXT("set-up: the tool tip's own four"), TipLines.Num(), 4))
+	if (TestEqual(TEXT("a pool button carries that tool tip, its cost and the burn it lays: seven lines"),
+				  ButtonLines.Num(), 7)
+		&& TestEqual(TEXT("set-up: the tool tip's own five"), TipLines.Num(), 5))
 	{
 		TestTrue(TEXT("its first three are the tool tip's"),
 				 ButtonLines[0] == TipLines[0] && ButtonLines[1] == TipLines[1] && ButtonLines[2] == TipLines[2]);
 		TestTrue(TEXT("its fourth what a press costs"), ButtonLines[3].StartsWith(TEXT("Costs ")));
-		TestEqual(TEXT("and its fifth the description"), ButtonLines[4], TipLines[3]);
+		TestTrue(*FString::Printf(TEXT("its fifth the burn it lays: %s"), *ButtonLines[4]),
+				 ButtonLines[4].StartsWith(TEXT("Burn: 100% chance")));
+		TestEqual(TEXT("its sixth the description"), ButtonLines[5], TipLines[3]);
+		TestEqual(TEXT("and its seventh the tags"), ButtonLines[6], TipLines[4]);
 	}
 	TestTrue(TEXT("and it shows the skill's picture"),
 			 Button->GetPicture().EndsWith(TEXT(".T_Skill_Demonic_Greataxe_Pyroclasm")));

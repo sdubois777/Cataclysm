@@ -331,6 +331,8 @@ CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesStripeTest, "Cataclysm.SignsOnOwnBo
 			}
 		}
 		const double Share = static_cast<double>(Painted) / Its.Skin.Num();
+		// SAID ALSO WHEN IT PASSES, so that a run shows how near the edge each body lies.
+		AddInfo(FString::Printf(TEXT("%s: a stripe of %.1f cm on %.2f%% of its skin"), *Name, Stripe->WideCm, 100.0 * Share));
 		TestTrue(FString::Printf(TEXT("**%s: IT IS SEEN AND DOES NOT COVER IT**: %.1f%% of the skin"), *Name, 100.0 * Share), Share > 0.02 && Share < 0.35);
 		TestTrue(Name + TEXT(": a good part of it on the upper side"), !Kind.bLevel || PaintedFromAbove > Painted / 5);
 	});

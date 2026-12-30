@@ -344,7 +344,7 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonWaysTest,
 			return false;
 		}
 		const int32 Which = static_cast<int32>(Scene.Mode->SupplyWagonWayNow());
-		if (Seen.Contains(Which) || Scene.Now()->StateNow() == ECataclysmWagonState::StandsAside)
+		if (Seen.Contains(Which))
 		{
 			continue;
 		}
@@ -573,7 +573,7 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonBlowTest,
 
 /**
  * AN ENEMY GOES FOR THE NEAREST, THE WAGON INCLUDED; ONE THE PLAYER STRUCK IN THE LAST FIVE SECONDS GOES FOR THE PLAYER; A
- * BOSS NEVER GOES FOR THE WAGON; AND NOBODY DOES WHERE IT CANNOT BE HURT.
+ * BOSS NEVER GOES FOR THE WAGON, NOR DOES THE ENEMY BLOOD BOND BINDS; AND NOBODY DOES WHERE IT CANNOT BE HURT.
  */
 CATACLYSM_WAGON_TEST(FCataclysmWagonChosenTest,
 	"Cataclysm.SupplyWagon.AnEnemyGoesForTheWagonUntilThePlayerStrikesItAndABossNever")
@@ -610,6 +610,10 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonChosenTest,
 	}
 	Enemy->SetRarityStep(0);
 	TestTrue(TEXT("CONTROL: no boss any more, it goes for the wagon"), Brain->ChooseTarget() == Body);
+	Enemy->bBloodBonded = true;
+	TestTrue(TEXT("**bound by Blood Bond, it leaves the wagon it was going for**"), Brain->ChooseTarget() != Body);
+	Enemy->bBloodBonded = false;
+	TestTrue(TEXT("CONTROL: bound no more, it goes for the wagon"), Brain->ChooseTarget() == Body);
 	Scene.Now()->Deliver();
 	TestTrue(TEXT("**nobody goes for it where nobody can hurt it**"), Brain->ChooseTarget() != Body);
 	return true;
@@ -664,9 +668,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonBossTest,
 	return true;
 }
 
-/** IT COMES ALONG BY THE STAIRS WITH A QUARTER OF ITS HEALTH BACK, AND A SAVE KEEPS ITS HEALTH AND ITS PLACE. */
+/** IT COMES ALONG BY THE STAIRS AS HURT AS IT WAS, AND A SAVE KEEPS ITS HEALTH AND ITS PLACE. */
 CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
-	"Cataclysm.SupplyWagon.TheWagonMendsAQuarterBetweenFloorsAndASaveKeepsItsHealthAndPlace")
+	"Cataclysm.SupplyWagon.TheWagonKeepsItsDamageBetweenFloorsAndASaveKeepsItsHealthAndPlace")
 {
 	using namespace CataclysmSupplyWagonTest;
 	FWagonScene Scene;
@@ -679,14 +683,14 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("**0.4 became 0.65**"), Scene.Now()->HealthShare(), 0.65f, 0.01f);
+	TestEqual(TEXT("**0.4 stayed 0.4**"), Scene.Now()->HealthShare(), 0.4f, 0.01f);
 	TestEqual(TEXT("at the beginning of its way"), Scene.Now()->WalkedCm(), 0.0f, 0.1f);
 	SetTheWagonsShare(Scene, 0.9f);
 	if (!TestTrue(TEXT("floor 4 was reached"), Scene.Mode->GoToFloor(4)) || !TestNotNull(TEXT("with the wagon still"), Scene.Now()))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**0.9 became whole and no more**"), Scene.Now()->HealthShare(), 1.0f, 0.01f);
+	TestEqual(TEXT("**0.9 stayed 0.9**"), Scene.Now()->HealthShare(), 0.9f, 0.01f);
 
 	Scene.Mode->ClearFloorEnemies();
 	RollTheWagon(Scene, 4.0f);
@@ -720,9 +724,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
 	return true;
 }
 
-/** IN A HORDE ARENA IT STANDS ASIDE, HOLDS NO STAIRS AND CANNOT BE HURT. */
+/** A HORDE ARENA HAS NO WAGON AND NOTHING THERE WAITS FOR ONE. CONTROL: the same dungeon with ordinary floors has one. */
 CATACLYSM_WAGON_TEST(FCataclysmWagonHordeTest,
-	"Cataclysm.SupplyWagon.InAHordeArenaTheWagonStandsAsideUnhurt")
+	"Cataclysm.SupplyWagon.AHordeArenaHasNoWagon")
 {
 	using namespace CataclysmSupplyWagonTest;
 	FWagonScene Scene;
@@ -731,20 +735,21 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonHordeTest,
 		return false;
 	}
 	Scene.Mode->DungeonModifiers = {WagonRow};
-	Scene.Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
 	Scene.Mode->EnemyScale = 0.2f;
-	if (!TestTrue(TEXT("a Horde floor was reached"), Scene.Mode->GoToFloor(3))
-		|| !TestTrue(TEXT("set-up: it is one"), Scene.Mode->FloorBrief.bWaveWalksIn)
-		|| !TestNotNull(TEXT("it has the wagon"), Scene.Now()))
+	if (!TestTrue(TEXT("set-up: an ordinary floor was reached"), Scene.Mode->GoToFloor(2)))
 	{
 		return false;
 	}
-	RollTheWagon(Scene, 5.0f);
-	TestTrue(TEXT("**it stands aside**"), Scene.Now()->StateNow() == ECataclysmWagonState::StandsAside);
-	TestTrue(TEXT("**nobody can hurt it**"), Scene.Now()->BodyNow()->bCannotBeHurt);
-	TestFalse(TEXT("**and it holds no stairs**"), WagonHoldsTheStairs(Scene));
-	TestTrue(TEXT("on open ground"), Scene.Mode->CurrentFloor->GetPlan().IsFloor(
-										 Scene.Mode->CurrentFloor->CellOfWorld(Scene.Now()->GroundPlace())));
+	TestNotNull(TEXT("CONTROL: it has the wagon"), Scene.Now());
+
+	Scene.Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	if (!TestTrue(TEXT("a Horde floor was reached"), Scene.Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: it is one"), Scene.Mode->FloorBrief.bWaveWalksIn))
+	{
+		return false;
+	}
+	TestNull(TEXT("**it has no wagon**"), Scene.Now());
+	TestFalse(TEXT("**and no stairs wait for one**"), WagonHoldsTheStairs(Scene));
 	return true;
 }
 

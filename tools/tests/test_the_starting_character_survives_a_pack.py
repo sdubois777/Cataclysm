@@ -256,7 +256,8 @@ OPEN_QUESTIONS = ("ultimate-spent",)
 #: "played": THE RULES AS THE OWNER'S LOGS WERE PLAYED, for the rows that check the model against those logs ONLY, never
 #: for a row a figure is tuned at (the coordinating session, 2026-12-16). Every log line was written before 13:21 on
 #: 2026-12-16 (local time), and the packaged game that wrote them predates three changes, so under "played":
-#: Thorns of Glass also answers the aura's blows (`fix/thorns-answer-hits-only` stops that); Relentless regenerates
+#: Thorns of Glass also answers the aura's blows (`fix/thorns-answer-hits-only` stops that), for its whole attack damage
+#: and not the fifth of it of 2026-12-30; Relentless regenerates
 #: `PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE` a second, 2%, not the game's `RelentlessHealthPerSecondShare`; and the Heavy,
 #: Molten Cleave, has the cooldown issue #3379 took away (merged 15:27 that day), with `PLAYED_HEAVY`'s figures.
 CHECK_RULES = ("played",)
@@ -680,6 +681,7 @@ PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE = 0.02
 #: The game's files a modifier's figures are read from, beside the header itself.
 REGENERATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRegeneration.h"
 LEECH_HEADER = SOURCE / "AbilitySystem" / "CataclysmLeech.h"
+RETALIATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRetaliation.h"
 STACKS_SOURCE = SOURCE / "AbilitySystem" / "CataclysmStacks.cpp"
 ENEMY_HEADER = SOURCE / "Character" / "CataclysmEnemyCharacter.h"
 MODIFIERS_HEADER = SOURCE / "Character" / "CataclysmEnemyModifiers.h"
@@ -691,7 +693,8 @@ def modifier_figures() -> dict[str, float]:
     """Every `static constexpr float` in `CataclysmEnemyModifiers.h`, by name, and the few figures a modifier reads from
     elsewhere: a creature's shield refill (`EnergyShieldRegenShareOfMaximum`, `ShieldRefillDelaySeconds`), Commander's
     20% (`CommanderIncreasePercent`), leech's three-second payout (`PayoutSeconds`) and Infernal Brand's eight-second
-    window and five-stack cap (`UCataclysmStacks::WindowSecondsFor`, `CapFor`)."""
+    window and five-stack cap (`UCataclysmStacks::WindowSecondsFor`, `CapFor`), and Thorns of Glass's strike back
+    (`UCataclysmRetaliation::StrikeBackDamagePercent`)."""
     figures: dict[str, float] = {}
     pattern = re.compile(r"static constexpr float (\w+)\s*=\s*(-?[\d.]+)f")
     for path in (MODIFIERS_HEADER, REGENERATION_HEADER, LEECH_HEADER, ENEMY_HEADER, DAMAGE_HEADER, GUNNER_HEADER):
@@ -702,6 +705,11 @@ def modifier_figures() -> dict[str, float]:
     cap = re.search(r"case ECataclysmStackKind::InfernalBrand:\s*return (\d+);", stacks)
     if window is None or cap is None:
         raise AssertionError(f"Infernal Brand's window or cap is not where {STACKS_SOURCE.name} kept it")
+    strike_back = re.search(r"static constexpr float StrikeBackDamagePercent\s*=\s*([\d.]+)f;",
+                            RETALIATION_HEADER.read_text(encoding="utf-8"))
+    if strike_back is None:
+        raise AssertionError(f"Thorns of Glass's strike back is not where {RETALIATION_HEADER.name} kept it")
+    figures["StrikeBackDamagePercent"] = float(strike_back.group(1))
     figures["InfernalBrandWindowSeconds"] = float(window.group(1))
     figures["InfernalBrandCap"] = float(cap.group(1))
     pellets = re.search(r"static constexpr int32 SpreadShotPellets\s*=\s*(\d+);", GUNNER_HEADER.read_text(encoding="utf-8"))
@@ -1158,6 +1166,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     modded = any(foe["m"] or foe.get("dominion") for foe in foes)
     led = any(foe.get("leader") for foe in foes)
     commander = 1.0 + figures["CommanderIncreasePercent"] / 100.0
+    strike_back = figures["StrikeBackDamagePercent"] / 100.0
     drums = 1.0 + figures["DrumsOfWarIncreasePercent"] / 100.0
     relentless = PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE if "played" in rules else figures["RelentlessHealthPerSecondShare"]
     volleys: list[tuple[float, dict]] = []
@@ -1327,11 +1336,12 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 # damage over time is refused as well, and this fight deals none. As built on the branch
                 # fix/thorns-answer-hits-only, confirmed by the session building it on 2026-12-16; that branch had not
                 # been compiled or merged when this was written.
-                # Under "played", as the logs were played, the aura's blows set it off too.
+                # Under "played", as the logs were played, the aura's blows set it off too, for its whole attack damage: it
+                # is a fifth of it since 2026-12-30.
                 if ("Generic_Thorns_of_Glass" in foe["m"] and (slot != "Aura" or "played" in rules)
                         and (lost > 0.0 or absorbed > 0.0)
                         and elapsed >= foe["thorns_ready"]):
-                    reflected += foe["damage"]
+                    reflected += foe["damage"] * (1.0 if "played" in rules else strike_back)
                     foe["thorns_ready"] = elapsed + gap_of(foe)
                 heal(hit * leech)
 
@@ -2476,11 +2486,11 @@ def test_horde_leaders_death_hastens_the_others_for_five_seconds(constants, clas
 
 
 def test_thorns_of_glass_answers_hits_and_not_the_aura(constants, class_lines, slots, weapon) -> None:
-    """Once per its attack interval for its attack damage: a creature that never swings answers once. A creature
+    """Once per its attack interval for a fifth of its attack damage: a creature that never swings answers once. A creature
     that evades every blow but the aura's answers nothing, under the owner's ruling that auras do not set it off."""
-    thorns = one_creature(damage=20.0, interval=NEVER, mods=("Generic_Thorns_of_Glass",))
+    thorns = one_creature(damage=100.0, interval=NEVER, mods=("Generic_Thorns_of_Glass",))
     result, _ = against([thorns], constants, class_lines, slots, weapon)
-    assert result["lowest"] == pytest.approx(1.0 - 20.0 * hit_taken(constants, class_lines)
+    assert result["lowest"] == pytest.approx(1.0 - 0.2 * 100.0 * hit_taken(constants, class_lines)
                                              / most_health(constants, class_lines), abs=0.01)
     assert result["lowest"] < 1.0
     result, left = against([dict(thorns, evasion=100.0)], constants, class_lines, slots, weapon)

@@ -48,8 +48,8 @@ struct CATACLYSM_API FCataclysmMerchantSale
 };
 
 /**
- * The merchant at the capital: what a carried piece of gear sells for, and selling it. Issue #48, slice S1, which the
- * Auto-Loot keystone's Auto-Seller then applies (#2846, slice LF3).
+ * The merchant at the capital: what a carried piece of gear sells for, and selling it. Issue #48, slice S1. The Auto-Loot
+ * keystone's Auto-Seller pays 25% of the same price for a drop the loot filter hides (#2846, `FCataclysmAutoLoot`).
  *
  * THE PRICE, THE OWNER'S RULING OF 2026-12-17 (docs/DECISIONS.md): 100 gold for each tier of each affix, 500 for each
  * enchantment and 200 for each upgrade level, the same at every difficulty tier. It replaced the rulings of 2026-11-22

@@ -241,6 +241,7 @@ void UCataclysmCharacterCreationWidget::RefreshDisplay()
 	{
 		ConfirmButton->SetIsEnabled(CanConfirm());
 	}
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmCharacterCreationWidget::FillChoicePanel(

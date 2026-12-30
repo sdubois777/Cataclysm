@@ -41,6 +41,19 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 	virtual float PhaseChangeLengthSeconds() const override { return ReforgeLeapSeconds + ReforgeStoneSeconds; }
 	virtual bool TakesHordeAsMoreOfItsOwn() const override { return true; }
+
+	/**
+	 * ITS SHARE OF THE ARENA'S HEALTH MULTIPLE IS 0.6 FROM TIER 2, ruled by the coordinating session on 2026-12-30: in the
+	 * owner's logs of tier 4 its fight took 90 seconds where the other three bosses took 14, 19 and 26, because its own
+	 * mechanics keep it from being struck. With the whole multiple that fight would last about 8 minutes, with this about 4
+	 * minutes 40 seconds; at tier 2 the whole multiple would give it 183,911 health and about 5 to 7 minutes. Tier 1, whose
+	 * multiple did not rise, is not touched. Nobody has been measured against it at tiers 1 to 3. `docs/DECISIONS.md`, 2026-12-30.
+	 */
+	static constexpr float ShareOfTheArenasHealthFromSecondTier = 0.6f;
+	virtual float ShareOfTheArenasHealth(int32 DifficultyTier) const override
+	{
+		return DifficultyTier >= 2 ? ShareOfTheArenasHealthFromSecondTier : 1.0f;
+	}
 	/** The owner's play of 2026-12-12: "the timing is off". Every clip and every blow is logged (fix/warlord-play-1). */
 	virtual bool LogsItsClipsAndBlows() const override { return true; }
 	/** The owner, 2026-12-12: "a good sword swing against nearby enemies". His sword chain, at what is in its reach. */
@@ -297,11 +310,37 @@ public:
 	 */
 	static constexpr int32 VolleyRays = 720;
 
-	/** How long the marked quarters show that the arrows have landed. A judgement of slice L2. */
-	static constexpr float VolleyLandedSeconds = 0.4f;
+	/** How long the edge of the marked quarters stays lit as the arrows land: 0.15 s, the coordinating session's figure
+	 *  of 2026-12-30. Until then the whole area was painted for 0.4 s (`ACataclysmTelegraphMarker::ShowItLanded`). */
+	static constexpr float VolleyLandedSeconds = 0.15f;
 
-	/** The colour they show it in, sRGB hex: a pale yellow, apart from the warning's red. A judgement of slice L2. */
+	/** The colour that edge is lit in, sRGB hex: a pale yellow, apart from the warning's red. A judgement of slice L2. */
 	static const TCHAR* VolleyLandedColourHex;
+
+	/**
+	 * WHAT ARROWS DO TO THE GROUND THEY LAND ON: stone chips thrown up and low dust, in places spread over the struck
+	 * area (`StruckPlaces`). War's own stones and dust, those of the Catapult Stone's pieces. The Volley, each Siege
+	 * Standard's salvo and Kingsfall's sand show it, which are the three that lit the whole area until 2026-12-30.
+	 * JUDGEMENTS, to be looked at in the film: a place every 30 degrees, at 45% and 80% of the way from the unmarked
+	 * middle to the wall; each 3.5 m wide with 12 chips, which lie 1.5 s.
+	 */
+	static const TCHAR* StruckGroundSkillRow;
+	static constexpr int32 StruckBearings = 12;
+	static constexpr float StruckNearShare = 0.45f;
+	static constexpr float StruckFarShare = 0.8f;
+	static constexpr float StruckChipsRadiusCm = 350.0f;
+	static constexpr int32 StruckChips = 12;
+	static constexpr float StruckChipsLieSeconds = 1.5f;
+
+	/**
+	 * Where the ground is thrown up for an area struck from `Centre`: on every one of `StruckBearings` bearings whose
+	 * ray reaches further than `InnerRadiusCm`, two places between that radius and the ray's end. The bearings stand half
+	 * a step off the paths' middle lines, where a quarter's rays are nought. `ReachByRayCm` as `ShowReach` takes it.
+	 */
+	static TArray<FVector> StruckPlaces(const FVector& Centre, const TArray<float>& ReachByRayCm, float InnerRadiusCm);
+
+	/** How many places the last blow threw the ground up in, whether or not anything could be drawn there. For tests. */
+	int32 LastStruckPlaces() const { return LastStruckPlaceCount; }
 
 	/** "Emote_Taunt_SwordPoint_T1 3.800, its first 3.0 s": he points his sword for the warning. */
 	static const TCHAR* VolleyClipName;
@@ -379,20 +418,75 @@ public:
 	/** "The circle marked for the last 1.7 s" of the stone. */
 	static constexpr float ReforgeCircleMarkedSeconds = 1.7f;
 
-	/** His leap's clip and his stone's ("Ability_Ultimate 4.367", played once and its last pose held). */
+	/** His leap's clip and his stone's ("Ability_Ultimate 4.367", of which two parts are played: see below). */
 	static const TCHAR* LeapClipName;
 	static const TCHAR* StoneClipName;
+
+	/**
+	 * WHICH PARTS OF THE STONE'S CLIP ARE PLAYED, AND WHY ITS MIDDLE IS CUT OUT. `Ability_Ultimate` is Greystone's leap
+	 * into the sky and his landing. Measured on 2026-12-30 (`tools/measure_clip_body.py`): its root bone stands until
+	 * 1.53 s, is 39.4 m up at 1.60 s, which at the Warlord's size is 98 m, and is on the ground again from 3.35 s.
+	 * Played whole, as it was until then, his body left the screen 1.5 s into every stone; the engine then stopped
+	 * bringing his bones up to date and he was never drawn again. The owner, 2026-12-27: "he glitched out and went
+	 * invisible".
+	 *
+	 * SO: he sinks into the crouch as the clip begins; from `StoneClipHoldAtSeconds` that pose is HELD (the clip does not
+	 * move between 1.02 and 1.53 s); and for the stone's last `StoneRiseSeconds` the clip's last second plays, in
+	 * which he rises from the crouch he landed in, blended in over `StoneRiseBlendSeconds`. NOTHING BETWEEN IS EVER
+	 * PLAYED. The coordinating session's ruling of 2026-12-30; the design says stone for 4.4 s, and he is seen for all
+	 * of it. A stone longer or shorter than 4.4 s holds the pose longer or shorter. THE LAST SECOND and not the "about
+	 * 1.07 s" of that ruling: at 3.275 s his root is still 138 cm up, which is 3.4 m at his size, and it is on the
+	 * ground in the next measurement, at 3.348 s. The last second begins at 3.367 s.
+	 */
+	static constexpr float StoneClipHoldAtSeconds = 1.3f;
+	static constexpr float StoneRiseSeconds = 1.0f;
+	static constexpr float StoneRiseBlendSeconds = 0.2f;
+
+	/** Where in a stone's clip so long its last part begins. */
+	static float StoneClipRisesFromSeconds(float ClipSeconds) { return FMath::Max(0.0f, ClipSeconds - StoneRiseSeconds); }
+
+	/** Whether the stone's pose is held now, and whether he is rising out of it. For tests. */
+	bool IsStoneHeld() const { return bStoneHeld; }
+	bool IsRisingFromTheStone() const { return bStoneRises; }
+
+	/**
+	 * HOW FAR THE STONE IS BROKEN, 0 to 1, when he has been stone for `SecondsOfStone`: nought while he sinks and
+	 * crouches, rising evenly to 1 over the stone's last `StoneRiseSeconds`, in which he rises. The stone he wears is
+	 * told it in every frame of that second (`StoneBreaksParameter`): its cracks widen from hair cracks and a dull ember
+	 * smoulders in them (`tools/warlord_granite.py`). The coordinating session, 2026-12-30: "in the last second before he
+	 * breaks out the cracks widen and a dull ember glow shows in them, then the stone is thrown off as chips".
+	 */
+	static float StoneBreaksShare(float SecondsOfStone)
+	{
+		return FMath::Clamp((SecondsOfStone - (ReforgeStoneSeconds - StoneRiseSeconds)) / StoneRiseSeconds, 0.0f, 1.0f);
+	}
+
+	/** The stone's one number, as the material names it. */
+	static const TCHAR* StoneBreaksParameter;
+
+	/** The stone as he wears it now, or null while he is flesh. For tests. */
+	class UMaterialInstanceDynamic* StoneWorn() const { return WornStone; }
+
+	/**
+	 * THE STONE CRACKS AND FALLS OFF HIM: chips thrown out from his feet and low dust, as he begins to rise and again as
+	 * he breaks out. The same stones and dust as `StruckGroundSkillRow`. Judgements: 4.5 m wide, 24 chips, lying 2 s.
+	 */
+	static constexpr float StoneChipsRadiusCm = 450.0f;
+	static constexpr int32 StoneChips = 24;
+	static constexpr float StoneChipsLieSeconds = 2.0f;
+
+	/** How often the stone has fallen off him. For tests. */
+	int32 TimesStoneFellOff() const { return StoneFellOffCount; }
 
 	/** The two clips as loaded, or null without the pack. For tests. */
 	class UAnimSequence* LeapClip() const { return LeapAnimation; }
 	class UAnimSequence* StoneClip() const { return StoneAnimation; }
 
-	/** The grey he turns, sRGB hex (ruling J7). A judgement of slice L3. */
-	static const TCHAR* StoneColourHex;
-
-	/** The stone's material: a project one marked for skeletal meshes, built by `tools/generate_stone_material.py`.
-	 * Not the engine's `BasicShapeMaterial`, which ruling J7 chose: it lacks that mark, so the packaged game of
-	 * 2026-12-12 drew his body with the engine's default material while he was stone (fix/warlord-play-1). */
+	/** The stone's material: DARK GRANITE of his own, a project material marked for skeletal meshes, built by
+	 * `tools/generate_warlord_granite.py`. Not the engine's `BasicShapeMaterial`, which ruling J7 chose: it lacks that
+	 * mark, so the packaged game of 2026-12-12 drew his body with the engine's default material while he was stone
+	 * (fix/warlord-play-1). And not the flat grey `M_WarlordStone` of that day, which in the film of 2026-12-30 "looks
+	 * like unpainted plaster"; the Brute's rock and the Void Nexus's room still wear that one. */
 	static const TCHAR* StoneMaterialPath;
 
 	/** The material he turns to stone with, or null where it is absent. For tests. */
@@ -799,8 +893,14 @@ private:
 	/** He breaks out: the circle strikes, and he is flesh again. */
 	void BreakOut();
 
-	/** His body and helm in grey, or their own materials again. */
+	/** His body and helm in the stone, or their own materials again. */
 	void WearTheStone(bool bStoneNow);
+
+	/** Chips of the stone thrown out from his feet, and dust. */
+	void ShedStone();
+
+	/** The ground thrown up over an area struck from `Centre` (`StruckPlaces`). */
+	void ThrowUpTheStruckGround(const FVector& Centre, const TArray<float>& ReachByRayCm, float InnerRadiusCm);
 
 	/** Plants this Reforged's standards round `ReforgeAt`, away from the player's quarter. */
 	void PlantTheStandards();
@@ -949,9 +1049,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UAnimSequence> StoneAnimation;
 
-	/** The stone's material (`StoneMaterialPath`), painted grey for the stone. */
+	/** The stone's material (`StoneMaterialPath`). */
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInterface> StoneBase;
+
+	/** The stone as he wears it, which is told how far it is broken. Null while he is flesh. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> WornStone;
 
 	/** His own materials while he is stone, body's then helm's, to put back. */
 	UPROPERTY(Transient)
@@ -960,6 +1064,10 @@ private:
 	int32 ReforgesBegun = 0;
 	bool bLeaping = false;
 	bool bStone = false;
+	bool bStoneHeld = false;
+	bool bStoneRises = false;
+	int32 StoneFellOffCount = 0;
+	int32 LastStruckPlaceCount = 0;
 	float LeapBeganAt = 0.0f;
 	float StoneBeganAt = 0.0f;
 	FVector LeapFrom = FVector::ZeroVector;

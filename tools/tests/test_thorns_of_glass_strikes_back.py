@@ -1,4 +1,4 @@
-"""Thorns of Glass strikes back for the creature's own attack damage. Issue #2749 (B2).
+"""Thorns of Glass strikes back for a fifth of the creature's own attack damage. Issue #2749 (B2).
 
 THE RULING. The project owner, 2026-11-18: reflect becomes a fixed hit from the
 creature, so it no longer grows with the player's damage. The coordinating session
@@ -7,6 +7,11 @@ per hit, for its own attack damage." It replaced "Reflects 50% of all damage tak
 back to the attacker", which the creature carried out by writing 50 into its
 `Retaliation` attribute, so `UCataclysmRetaliation::Pay` sent half of every blow
 back and a stronger player was punished harder.
+
+A FIFTH SINCE 2026-12-30, and all of it until then. The project owner,
+2026-12-26: "Thorns of glass or whatever it's call is still way too strong."
+In the owner's logs about three enemies in a hundred carried it, and it dealt
+about half of all the damage the owner took in tier 2.
 
 WHY PYTHON READS C++ HERE. Continuous integration compiles no C++. The Unreal tests
 in `Cataclysm.ThornsOfGlass.` hold the figures; these hold the shape, so a pull
@@ -35,9 +40,9 @@ RETALIATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRetaliation.h"
 #: 2026-11-19: "Strikes back at whatever hits it, at most once per its own attack interval, for its own attack damage."
 #: "It cannot kill you" was added by the owner's ruling of 2026-12-21 ("I think we just need to make it so it can't kill
 #: you"), and the rest of that sentence by the coordinating session's ruling of that day; both written by
-#: `tools/apply_thorns_cannot_kill_2026_12_21.py`.
+#: `tools/apply_thorns_cannot_kill_2026_12_21.py`. "for a fifth of" is the coordinating session's ruling of 2026-12-30.
 RULED_SENTENCE = ("Strikes back at whatever hits it with an attack or a skill, at most once per its own attack "
-                  "interval, for its own attack damage. Auras and damage over time do not set it off. It cannot kill "
+                  "interval, for a fifth of its own attack damage. Auras and damage over time do not set it off. It cannot kill "
                   "you, and its damage to you is never delayed or turned into Bleeding.")
 VITAL = SOURCE / "AbilitySystem" / "CataclysmVitalAttributeSet.cpp"
 
@@ -113,10 +118,10 @@ def test_the_creature_writes_no_retaliation_for_its_rows():
     assert "RetaliationPercent" not in without_comments(read(MODIFIERS_HEADER))
 
 
-def test_the_strike_back_is_the_creatures_own_hit_at_its_whole_attack_damage():
+def test_the_strike_back_is_the_creatures_own_hit_at_a_fifth_of_its_attack_damage():
     """One `ApplyHit` from the creature at the attacker, at
-    `StrikeBackDamagePercent`, which is 100: the creature's own attack damage
-    through its own attack's pipeline, and nothing taken from the blow it took.
+    `StrikeBackDamagePercent`, which is 20: a fifth of the creature's own attack
+    damage through its own attack's pipeline, and nothing taken from the blow it took.
     And marked as a returned blow that cannot itself be retaliated against."""
     body = body_of(without_comments(read(RETALIATION)), "float UCataclysmRetaliation::StrikeBack(")
     hits = calls_of(body, "UCataclysmSkillEffects::ApplyHit")
@@ -124,7 +129,7 @@ def test_the_strike_back_is_the_creatures_own_hit_at_its_whole_attack_damage():
     assert len(hits) == 1, hits
     assert re.fullmatch(r"UCataclysmSkillEffects::ApplyHit\(\s*Creature\s*,\s*Attacker\s*,"
                         r"\s*StrikeBackDamagePercent\s*,.*", hits[0], flags=re.DOTALL), hits[0]
-    assert re.search(r"static constexpr float StrikeBackDamagePercent = 100\.0f;",
+    assert re.search(r"static constexpr float StrikeBackDamagePercent = 20\.0f;",
                      without_comments(read(RETALIATION_HEADER)))
     for mark in ("bCannotBeRetaliatedAgainst", "bIsRetaliation"):
         assert re.search(rf"Delivery\.{mark}\s*=\s*true;", body), mark

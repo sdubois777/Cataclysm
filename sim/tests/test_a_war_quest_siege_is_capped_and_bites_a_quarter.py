@@ -55,8 +55,11 @@ def test_a_war_wave_carries_at_most_two_quest_dungeons() -> None:
 def test_the_cap_is_per_day() -> None:
     """Two waves on one day make two War Quest Sieges between them, since
     2026-11-25; until then this was `test_the_cap_is_per_wave` and asserted four.
-    CONTROL: a wave on the next day makes two more."""
-    sim = simulation("War", quest_dungeon_chance=1.0, surge_opening_count=4, surge_dungeon_count=4)
+    CONTROL: a wave on the next day makes two more. THE ONE EVERY SURGE OWES IS
+    TAKEN OUT, since 2026-12-30: it comes past the two, and
+    `test_every_surge_holds_a_quest_dungeon.py` has it."""
+    sim = simulation("War", quest_dungeon_chance=1.0, surge_opening_count=4, surge_dungeon_count=4,
+                     surge_always_holds_a_quest=False)
     sim.trigger_surge()
     sim.trigger_surge()
     quests = [d for d in sim.dungeons.values() if d.dtype is DungeonType.QUEST]

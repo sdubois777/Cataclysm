@@ -17,6 +17,7 @@
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmCryptSkeletonCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
@@ -93,6 +94,7 @@ namespace CataclysmStepsFitTheSizeTest
 			{ACataclysmPsykerBodyCharacter::StaticClass()},
 			{ACataclysmWarlordCharacter::StaticClass()},
 			{ACataclysmGraveRisenCharacter::StaticClass(), ACataclysmLichCharacter::AuthoredJogSpeedCmPerSecond},
+			{ACataclysmCryptSkeletonCharacter::StaticClass(), ACataclysmLichCharacter::AuthoredJogSpeedCmPerSecond},
 			{ACataclysmLichCharacter::StaticClass(), ACataclysmLichCharacter::AuthoredJogSpeedCmPerSecond},
 		};
 	}

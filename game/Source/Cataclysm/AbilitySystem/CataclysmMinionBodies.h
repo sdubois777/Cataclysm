@@ -83,6 +83,8 @@ struct CATACLYSM_API FCataclysmBodyPart
 	bool bSetOffToTheEnemy = false;
 	/** Whether it is drawn out to the length of its trap's wire (`FCataclysmMinionBody::WireHalfCm`). */
 	bool bLongAsTheWire = false;
+	/** For what shows how far its ground strikes: the radius its model is made for, so that it grows with that ground. Nought for all else. */
+	float MadeForGroundCm = 0.0f;
 	/** Whether its material's light takes the colour of the skill inside (`FCataclysmMinionBodies::LightParameter`). */
 	bool bLightOfTheSkill = false;
 
@@ -256,6 +258,9 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
 	static constexpr const TCHAR* ShieldWallRound = TEXT("ShieldWallRound");
 	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
+	/** What is left of that when a row gives the sword back at once: the iron splinters alone. */
+	static constexpr const TCHAR* StandingSplinters = TEXT("StandingSplinters");
+	static constexpr const TCHAR* PlantedBanner = TEXT("PlantedBanner");
 	static constexpr const TCHAR* WhipPost = TEXT("WhipPost");
 
 	/** The colour a part's light has, as its material names it. */

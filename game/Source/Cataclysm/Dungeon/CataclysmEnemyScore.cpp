@@ -306,6 +306,16 @@ double UCataclysmEnemyScore::CataclysmBossDamageCut(int32 Tier, int32 RarityStep
 	return CataclysmBossDamageCutByTier[Held - LowestDifficultyTier];
 }
 
+double UCataclysmEnemyScore::BossDamageCut(int32 Tier, int32 RarityStep, ECataclysmDungeonType DungeonType)
+{
+	if (RarityStep != BossRarityStep || DungeonType == ECataclysmDungeonType::Cataclysm)
+	{
+		return 1.0;
+	}
+	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
+	return BossDamageCutByTier[Held - LowestDifficultyTier];
+}
+
 double UCataclysmEnemyScore::DamageFactor(int32 Tier)
 {
 	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);

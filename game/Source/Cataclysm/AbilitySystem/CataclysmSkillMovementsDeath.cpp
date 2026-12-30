@@ -211,6 +211,52 @@ namespace CataclysmSkillMovementsDeathFile
 
 		// Gallows Chain: heaved from below, and leaned back into.
 		{TEXT("Death_Whip_Special"), EPart::Start, OURS("Whip_Heave"), EGoes::NotAcross},
+
+		// THE SPEAR. A thrust at the chest, and a lower one with half a step. ONE THAT IS WIDENED is swung level.
+		{TEXT("Death_Spear_Basic"), EPart::Start, OURS("Spear_Thrust"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Basic"), EPart::Start, OURS("Spear_Low"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Basic"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Basic"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Grim Reach: the shaft slides through both hands and is caught at its end; when it is over the hands close behind the head.
+		{TEXT("Death_Spear_Support"), EPart::Start, OURS("Spear_Slide"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Support"), EPart::End, OURS("Spear_Close"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Reaping Arc: a wide step, and mown leaning back. To half a circle its own way goes far enough.
+		{TEXT("Death_Spear_Heavy"), EPart::Start, OURS("Spear_Reap"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Heavy"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Pale Rider: up onto it, the ride, and off it running.
+		{TEXT("Death_Spear_Ultimate"), EPart::SetsOff, OURS("Spear_Mount"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Ultimate"), EPart::Held, OURS("Spear_Ride"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Ultimate"), EPart::End, OURS("Spear_Dismount"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
+		// Pale Vault: sideways over the planted spear, and stabbed down.
+		{TEXT("Death_Spear_Movement"), EPart::Air, OURS("Spear_Over"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Death_Spear_Movement"), EPart::End, OURS("Spear_Stab"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+
+		// Soul Lance: driven off with the palm.
+		{TEXT("Death_Spear_Special"), EPart::Start, OURS("Spear_Palm"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
+
+		// THE CROSSBOW. A shot at arm's length, and one from the chest with the other foot forward.
+		{TEXT("Death_Crossbow_Basic"), EPart::Start, OURS("Bow_Reach"), EGoes::NotAcross},
+		{TEXT("Death_Crossbow_Basic"), EPart::Start, OURS("Bow_Chest"), EGoes::NotAcross},
+
+		// Carrion Crows: one shot straight up.
+		{TEXT("Death_Crossbow_Support"), EPart::Start, OURS("Bow_Sky"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
+
+		// Coffin Nail: on one knee, over the forearm.
+		{TEXT("Death_Crossbow_Heavy"), EPart::Start, OURS("Bow_Kneel"), EGoes::NotAcross},
+
+		// None Spared: only what is over the hips goes round.
+		{TEXT("Death_Crossbow_Ultimate"), EPart::Start, OURS("Bow_Spare"), EGoes::NotAcross},
+
+		// Parting Shot: a twist in the air, and from the hip as it lands.
+		{TEXT("Death_Crossbow_Movement"), EPart::Air, OURS("Bow_Twist"), EGoes::NotAcross},
+		{TEXT("Death_Crossbow_Movement"), EPart::End, OURS("Bow_Low"), EGoes::NotAcross, 0.1f, 0.0f},
+
+		// Effigy: one high shot, and the head bowed.
+		{TEXT("Death_Crossbow_Special"), EPart::Start, OURS("Bow_High"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 	};
 #undef COUNTESS
 #undef OURS

@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmUntilOver.h"
+#include "AbilitySystem/CataclysmWarGreatswordLooks.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmOneOnOneArena.h"
@@ -196,6 +197,10 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
 	// AND WHAT A USE LEFT AT WORK AT A PLACE: a standing cut, a tear, a spear that flies on, an eye (2026-12-23).
 	FCataclysmUntilOver::EndAll(World);
+	// AND THE GREATSWORD'S BANNER, SLABS AND SWORD ON ITS CHAIN: the banner stood on the next floor for the rest of its ten seconds. BEFORE THE
+	// BROKEN GROUND: a sword stopped in the air tears the last piece of its rut as it goes. Its hand holds it again.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGreatswordPiece>(World);
+	Destroyed += FloorContentsDestroyEvery<ACataclysmSwordOnAChain>(World);
 	// AND WHAT THE BROKEN GROUND IS DRAWN AS, in every branch and before the zones and the terrain below: theirs would otherwise close by
 	// itself, with dust and for three seconds more, on a new floor built at the same coordinates. 2026-12-23.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmGroundLook>(World);

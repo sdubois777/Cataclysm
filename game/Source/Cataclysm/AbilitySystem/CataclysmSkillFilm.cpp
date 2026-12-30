@@ -21,6 +21,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
@@ -868,6 +869,8 @@ namespace CataclysmSkillFilm
 		/** Which modes are filmed. */
 		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
 		float ArmCm = 0.0f;
+		/** Where the camera's arm begins without a scene of its own. */
+		TOptional<FVector> ArmBeside;
 		TArray<float> GpuMs;
 		/** `-CataclysmSkillFilmCost`: no pictures are taken; each take's frames are timed instead, those of the half second it settles in too. */
 		bool bTiming = false;
@@ -1137,6 +1140,11 @@ namespace CataclysmSkillFilm
 			Enemy->DetachFromControllerPendingDestroy();
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>())
+			{
+				// A BOSS BY ITS RUNG, as the game mode places it: nothing cuts its head off.
+				Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			}
 			Enemy->SetHealth(One.Health > 0.0f ? One.Health : 100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 			{
@@ -1225,8 +1233,10 @@ namespace CataclysmSkillFilm
 			Player.AddCameraZoom(static_cast<EMode>(Run.Mode) == EMode::Close ? 100.0f : -100.0f);
 			if (static_cast<EMode>(Run.Mode) != EMode::Close)
 			{
-				Player.AddCameraZoom((Player.GetTargetCameraDistance() - Run.ArmCm) / 100.0f);
+				Player.AddCameraZoom((Player.GetTargetCameraDistance() - (Take.CameraCm > 0.0f ? Take.CameraCm : Run.ArmCm)) / 100.0f);
 			}
+			Run.ArmBeside = Run.ArmBeside.IsSet() ? Run.ArmBeside : Arm->TargetOffset;
+			Arm->TargetOffset = *Run.ArmBeside + FVector(Take.CameraBeside, 0.0);
 			Arm->TargetArmLength = Player.GetTargetCameraDistance();
 		}
 		return true;

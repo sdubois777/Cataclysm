@@ -96,6 +96,17 @@ public:
 	 */
 	static void ShowTheFirstMoment(USkeletalMeshComponent* Mesh);
 
+	/**
+	 * Holds the one-shot in the slot `AtSeconds` into its clip, until another is played or `StopOneShots`: its pose stays
+	 * and its time stands. Below nought, at the moment it has reached. For the Warlord's stone, which holds one pose of
+	 * its clip and must never show what follows it, however long a frame took. On a mesh without this instance the
+	 * single-node clip is stopped there. False when nothing plays.
+	 */
+	static bool HoldOneShots(USkeletalMeshComponent* Mesh, float AtSeconds = -1.0f);
+
+	/** How far into its clip the newest one-shot in the slot is, in seconds; below nought when none plays. Read by tests. */
+	static float OneShotPosition(const USkeletalMeshComponent* Mesh);
+
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);
 

@@ -6,6 +6,8 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -15,6 +17,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -64,8 +67,9 @@ const TCHAR* ACataclysmWarlordCharacter::VolleyLandedColourHex = TEXT("FFE680");
 const TCHAR* ACataclysmWarlordCharacter::VolleyTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 const TCHAR* ACataclysmWarlordCharacter::LeapClipName = TEXT("Ability_E");
 const TCHAR* ACataclysmWarlordCharacter::StoneClipName = TEXT("Ability_Ultimate");
-const TCHAR* ACataclysmWarlordCharacter::StoneColourHex = TEXT("8C8C8C");
-const TCHAR* ACataclysmWarlordCharacter::StoneMaterialPath = TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone");
+const TCHAR* ACataclysmWarlordCharacter::StruckGroundSkillRow = TEXT("War_Warhammer_Special");
+const TCHAR* ACataclysmWarlordCharacter::StoneMaterialPath = TEXT("/Game/Effects/M_WarlordGranite.M_WarlordGranite");
+const TCHAR* ACataclysmWarlordCharacter::StoneBreaksParameter = TEXT("Breaks");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
 // THE PROPOSAL'S ROW 7: "Ability_Q 0.933, repeated; the effects P_Greystone_SwordSpinning_*" (ruling M7).
@@ -150,8 +154,8 @@ ACataclysmWarlordCharacter::ACataclysmWarlordCharacter()
 	HelmMesh->SetCanEverAffectNavigation(false);
 	HelmMesh->CanCharacterStepUpOn = ECB_No;
 
-	// THE STONE'S MATERIAL: a project one marked for skeletal meshes. Not the engine's basic one of ruling J7, which a
-	// packaged game draws as its default material on his body (the owner's play of 2026-12-12, fix/warlord-play-1).
+	// THE STONE'S MATERIAL: dark granite, a project one marked for skeletal meshes. Not the engine's basic one of ruling
+	// J7, which a packaged game draws as its default material on his body (the owner's play of 2026-12-12).
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stone(StoneMaterialPath);
 	if (Stone.Succeeded())
 	{
@@ -202,6 +206,11 @@ FQuat ACataclysmWarlordCharacter::HelmRotationFor(const USkeletalMesh* Body)
 
 bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 {
+	if (bIncludeAnimation)
+	{
+		// THE STONES AND THE DUST HIS BLOWS THROW UP, so that the first Volley does not wait for them.
+		FCataclysmReadyAssets::LoadAhead(ACataclysmGroundLook::FilesOf(StruckGroundSkillRow), /*bWait=*/false);
+	}
 	USkeletalMeshComponent* MeshComponent = GetMesh();
 	if (!MeshComponent)
 	{
@@ -1104,6 +1113,7 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 		Area->Dismiss();
 		VolleyArea = nullptr;
 	}
+	ThrowUpTheStruckGround(VolleyShape.Centre, VolleyReachByRay(VolleyShape, VolleyFirst, VolleySecond), 0.0f);
 
 	// "EACH ONE STANDING ADDS ONE MORE SALVO" (row 6, slice L3), on the player's quarter: `MarkTheSalvo` aims it.
 	SalvosThisVolley = 0;
@@ -1380,6 +1390,10 @@ void ACataclysmWarlordCharacter::StepTheReforging(float NowSeconds)
 		// A STEP OF A MOVEMENT AND NOT A TELEPORT: a teleport tells the renderer that nothing moved in this frame, and one
 		// in every frame draws him grainy and without motion blur for the whole leap (2026-12-24).
 		SetActorLocation(FMath::Lerp(LeapFrom, To, Share), /*bSweep=*/false);
+		// AND HIS BODY IS ON THAT LINE WITH HIM. A slide that was under way as he leapt, or one a drag begins in the air,
+		// would draw it beside the line for up to 0.3 s after each: the leap puts him back in the next frame and the slide
+		// does not know (the second reader, 2026-12-30).
+		FCataclysmBodySlide::End(this);
 		if (Share >= 1.0f)
 		{
 			TurnToStone(LeapBeganAt + ReforgeLeapSeconds);
@@ -1390,6 +1404,33 @@ void ACataclysmWarlordCharacter::StepTheReforging(float NowSeconds)
 		return;
 	}
 	const float EndsAt = StoneBeganAt + ReforgeStoneSeconds;
+	// THE CROUCH IS HELD, and the clip's middle, his leap into the sky, is never played: see `StoneClipHoldAtSeconds`.
+	if (!bStoneHeld && !bStoneRises && NowSeconds + UE_KINDA_SMALL_NUMBER >= StoneBeganAt + StoneClipHoldAtSeconds)
+	{
+		bStoneHeld = true;
+		if (StoneAnimation && UCataclysmCreatureAnimInstance::HoldOneShots(GetMesh(), StoneClipHoldAtSeconds))
+		{
+			// IT COUNTS AS PLAYING FOR ALL OF THE STONE, so that no flinch takes the slot from the held pose.
+			OneShotEndsAtSeconds = EndsAt;
+		}
+	}
+	// AND HE RISES OUT OF IT for the stone's last second, on the clip's last second, as the stone cracks.
+	if (!bStoneRises && NowSeconds + UE_KINDA_SMALL_NUMBER >= EndsAt - StoneRiseSeconds)
+	{
+		bStoneRises = true;
+		bStoneHeld = false;
+		if (StoneAnimation)
+		{
+			PlayOneShotAtRate(StoneAnimation.Get(), 1.0f, StoneClipRisesFromSeconds(StoneAnimation->GetPlayLength()),
+							  StoneRiseBlendSeconds);
+		}
+		ShedStone();
+	}
+	// AND THE STONE BREAKS AS HE RISES: its cracks widen and an ember smoulders in them (`StoneBreaksShare`).
+	if (bStoneRises && WornStone)
+	{
+		WornStone->SetScalarParameterValue(StoneBreaksParameter, StoneBreaksShare(NowSeconds - StoneBeganAt));
+	}
 	// "THE CIRCLE MARKED FOR THE LAST 1.7 s".
 	if (!bCircleShown && NowSeconds + UE_KINDA_SMALL_NUMBER >= EndsAt - ReforgeCircleMarkedSeconds)
 	{
@@ -1406,21 +1447,78 @@ void ACataclysmWarlordCharacter::TurnToStone(float NowSeconds)
 {
 	bLeaping = false;
 	bStone = true;
+	bStoneHeld = false;
+	bStoneRises = false;
 	StoneBeganAt = NowSeconds;
 	bCircleShown = false;
 	WearTheStone(true);
+	if (WornStone)
+	{
+		// WHOLE AGAIN when he still wears the stone of the Reforged before this one, which had begun to break.
+		WornStone->SetScalarParameterValue(StoneBreaksParameter, 0.0f);
+	}
 	if (StoneAnimation)
 	{
-		PlayOneShot(StoneAnimation.Get(), ReforgeStoneSeconds);
+		// FROM ITS BEGINNING, AT ITS OWN SPEED: he sinks into the crouch, which `StepTheReforging` then holds.
+		PlayOneShotAtRate(StoneAnimation.Get(), 1.0f);
 	}
 	// "THE STANDARDS RISE" as the stone begins, the player's quarter read then (ruling U7).
 	PlantTheStandards();
 }
 
+void ACataclysmWarlordCharacter::ShedStone()
+{
+	++StoneFellOffCount;
+	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	ACataclysmGroundLook::ThrowUpChips(*this, StruckGroundSkillRow, GetActorLocation() - FVector(0.0, 0.0, HalfHeight),
+									   StoneChipsRadiusCm, StoneChips, StoneChipsLieSeconds, TEXT("War"));
+}
+
+TArray<FVector> ACataclysmWarlordCharacter::StruckPlaces(const FVector& Centre, const TArray<float>& ReachByRayCm, float InnerRadiusCm)
+{
+	TArray<FVector> Places;
+	const int32 Rays = ReachByRayCm.Num();
+	if (Rays <= 0)
+	{
+		return Places;
+	}
+	for (int32 Bearing = 0; Bearing < StruckBearings; ++Bearing)
+	{
+		// HALF A STEP OFF THE PATHS' MIDDLE LINES, which lie at every quarter turn and on which a quarter's rays are nought.
+		const double Turn = (Bearing + 0.5) / StruckBearings;
+		const float Reach = ReachByRayCm[FMath::Clamp(FMath::RoundToInt32(Turn * Rays), 0, Rays - 1)];
+		if (Reach <= InnerRadiusCm)
+		{
+			continue;
+		}
+		const FVector Out(FMath::Cos(UE_DOUBLE_TWO_PI * Turn), FMath::Sin(UE_DOUBLE_TWO_PI * Turn), 0.0);
+		for (const float Share : {StruckNearShare, StruckFarShare})
+		{
+			Places.Add(Centre + Out * FMath::Lerp(InnerRadiusCm, Reach, Share));
+		}
+	}
+	return Places;
+}
+
+void ACataclysmWarlordCharacter::ThrowUpTheStruckGround(const FVector& Centre, const TArray<float>& ReachByRayCm, float InnerRadiusCm)
+{
+	const TArray<FVector> Places = StruckPlaces(Centre, ReachByRayCm, InnerRadiusCm);
+	LastStruckPlaceCount = Places.Num();
+	for (const FVector& Place : Places)
+	{
+		ACataclysmGroundLook::ThrowUpChips(*this, StruckGroundSkillRow, Place, StruckChipsRadiusCm, StruckChips, StruckChipsLieSeconds,
+										   TEXT("War"));
+	}
+}
+
 void ACataclysmWarlordCharacter::BreakOut()
 {
 	bStone = false;
+	bStoneHeld = false;
+	bStoneRises = false;
 	WearTheStone(false);
+	// WHAT IS LEFT OF THE STONE FALLS OFF HIM as he stands.
+	ShedStone();
 	if (ACataclysmTelegraphMarker* Shown = CircleMarker.Get())
 	{
 		Shown->Dismiss();
@@ -1460,22 +1558,23 @@ void ACataclysmWarlordCharacter::WearTheStone(bool bStoneNow)
 		{
 			return;
 		}
-		UMaterialInstanceDynamic* Grey = UMaterialInstanceDynamic::Create(StoneBase, this);
-		if (!Grey)
+		// ONE STONE FOR ALL OF HIM, whole as it is made: its one number is nought until he rises (`StepTheReforging`).
+		WornStone = UMaterialInstanceDynamic::Create(StoneBase, this);
+		if (!WornStone)
 		{
 			return;
 		}
-		Grey->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(StoneColourHex)));
 		for (UMeshComponent* Part : Parts)
 		{
 			for (int32 Slot = 0; Part && Slot < Part->GetNumMaterials(); ++Slot)
 			{
 				OwnMaterials.Add(Part->GetMaterial(Slot));
-				Part->SetMaterial(Slot, Grey);
+				Part->SetMaterial(Slot, WornStone);
 			}
 		}
 		return;
 	}
+	WornStone = nullptr;
 	// HIS OWN AGAIN, slot for slot in the order they were taken off.
 	int32 Taken = 0;
 	for (UMeshComponent* Part : Parts)
@@ -1691,6 +1790,7 @@ void ACataclysmWarlordCharacter::FireTheSalvo(float NowSeconds)
 	{
 		Area->Dismiss();
 	}
+	ThrowUpTheStruckGround(VolleyShape.Centre, VolleyReachByRay(VolleyShape, SalvoFirst, SalvoSecond), 0.0f);
 
 	// THE NEXT, while a standard stands for it, on the player's quarter again: `MarkTheSalvo` aims it.
 	if (SalvosThisVolley < StandardsStanding())
@@ -1804,6 +1904,8 @@ void ACataclysmWarlordCharacter::HandleDeath()
 		EndEverythingUnderWay();
 		bLeaping = false;
 		bStone = false;
+		bStoneHeld = false;
+		bStoneRises = false;
 		WearTheStone(false);
 		if (ACataclysmTelegraphMarker* Shown = CircleMarker.Get())
 		{
@@ -1882,6 +1984,8 @@ void ACataclysmWarlordCharacter::PlaceOnTheLeap(const FVector& From, const FVect
 	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
 	const FVector Landing(To.X, To.Y, To.Z + HalfHeight);
 	SetActorLocation(FMath::Lerp(From, Landing, FMath::Clamp(Share, 0.0f, 1.0f)), /*bSweep=*/false, nullptr, MovedAs);
+	// HIS BODY WITH HIM, as in Reforged's leap (`StepTheReforging`).
+	FCataclysmBodySlide::End(this);
 }
 
 void ACataclysmWarlordCharacter::ShowTheMakeWayRing()
@@ -2197,6 +2301,7 @@ void ACataclysmWarlordCharacter::FireTheKingsfall(float NowSeconds)
 	{
 		Sand->Dismiss();
 	}
+	ThrowUpTheStruckGround(KingsfallShape.Centre, KingsfallReachByRay(KingsfallShape), KingsfallStoneRadiusCm);
 	// "THEN THE CENTRE STONE MARKED FOR 2.3 s", and his blow on it.
 	if (ACataclysmTelegraphMarker* Shown = KingsfallStone.Get())
 	{
