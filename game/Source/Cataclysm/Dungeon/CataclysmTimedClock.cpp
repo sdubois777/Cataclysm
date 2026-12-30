@@ -50,11 +50,12 @@ void FCataclysmTimedClock::Stop()
 	bRunning = false;
 }
 
-void FCataclysmTimedClock::ReachFloor(int32 DifficultyTier, bool bLastFloor)
+void FCataclysmTimedClock::ReachFloor(int32 DifficultyTier, bool bFirstFloor, bool bLastFloor)
 {
 	if (bRunning)
 	{
-		const float Gives = SecondsAFloor(DifficultyTier) + (bLastFloor ? SecondsMoreOnTheLastFloor : 0.0f);
+		const float Gives = SecondsAFloor(DifficultyTier) * (bFirstFloor && DifficultyTier <= 1 ? TimesOnTheFirstFloorOfTierOne : 1.0f)
+			+ (bLastFloor ? SecondsMoreOnTheLastFloor : 0.0f);
 		Left += Gives;
 		Given += Gives;
 	}

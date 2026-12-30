@@ -13,6 +13,7 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Player/CataclysmGameInstance.h"
@@ -1179,13 +1180,41 @@ bool FCataclysmEmpireVoidStacksShownTest::RunTest(const FString& Parameters)
 	const TArray<FCataclysmDayReport> Days = Run->AdvanceDays(1);
 	Run->NoteDaysAway(From, Run->Day(), Days, /*bEndedInAClear*/ false);
 	TestTrue(TEXT("set-up: the tenth stack erased it"), Map->Find(City)->bErased);
+	// THREE OTHER CITIES HIT BEFORE IT AND ONE MORE THAT TOOK A STACK, one more than the line names: the stacks still show.
+	Run->LastDaysAway.Cities.RemoveAll([City](const FCataclysmCityLosses& Lost) { return Lost.CityId != City; });
+	for (const int32 Other : {1, 2, 3, 4})
+	{
+		FCataclysmCityLosses Lost;
+		Lost.CityId = Other;
+		Lost.DefenceLost = 10.0f;
+		Lost.PopulationLost = 50.0f;
+		Lost.VoidStacksAdded = Other == 4 ? 2 : 0;
+		Run->LastDaysAway.Cities.Insert(Lost, Other - 1);
+	}
+	Run->LastDaysAway.Fallen = {City, 1};
 	const FString Away = Layout::DaysAwayLine(Run);
 	AddInfo(FString::Printf(TEXT("VOID STACKS SHOWN: \"%s\" | \"%s\""), *Away, *Layout::FallenCityDetail(Run, City)));
 	TestTrue(TEXT("**the days away name the stack and the count it was erased at**"),
 			 Away.Contains(Name + TEXT(" took 1 Void stack and was erased (10 / 10)")));
+	TestTrue(TEXT("**and the city that took two**"),
+			 Away.Contains(Map->Find(4)->Name + TEXT(" lost 10 defence and 50 people and took 2 Void stacks (")));
+	TestTrue(TEXT("CONTROL: two of the other three are counted"), Away.Contains(TEXT("and 2 more cities were hit")));
+	TestTrue(TEXT("CONTROL: a city that fell and stands to be retaken is said to have fallen"),
+			 Away.Contains(TEXT("; ") + Map->Find(1)->Name + TEXT(" fell")));
+	TestFalse(TEXT("**and the erased one is not**"), Away.Contains(Name + TEXT(" fell")) || Away.Contains(Name + TEXT(" and ")));
 	TestEqual(TEXT("**and the erased city says how many it had**"), Layout::FallenCityDetail(Run, City),
 			  FString(TEXT("erased by the Void with 10 Void stacks, it can never be retaken")));
 	TestEqual(TEXT("an erased city's box has no second line"), Layout::VoidMark(Map, City), FString());
+
+	// THREE STACKS ONTO NINE ARE TWELVE, AND NO LINE SAYS MORE THAN TEN.
+	Map->FindMutable(City)->VoidStacks = 12;
+	TestEqual(TEXT("**twelve are shown as ten once it is erased**"), Layout::FallenCityDetail(Run, City),
+			  FString(TEXT("erased by the Void with 10 Void stacks, it can never be retaken")));
+	TestTrue(TEXT("**on the city screen too**"),
+			 UCataclysmCityScreenLayout::StatusTextFor(Run, City).Contains(TEXT("Erased by the Void with 10 Void stacks")));
+	TestEqual(TEXT("**and in what it took**"), Layout::CityLossWords(Run, City, Name, 0.0f, 0.0f, 3),
+			  Name + TEXT(" took 3 Void stacks and was erased (10 / 10)"));
+	TestEqual(TEXT("CONTROL: the count itself stays"), Map->Find(City)->VoidStacks, 12);
 	return true;
 }
 

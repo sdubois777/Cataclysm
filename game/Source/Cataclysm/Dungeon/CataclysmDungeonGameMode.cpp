@@ -4902,7 +4902,8 @@ void ACataclysmDungeonGameMode::GiveTheTimedClockThisFloor()
 	// THE RUN'S OWN TIER, which is the tier of the text the player read, and not this mode's: a load resumes the walk before
 	// the mode has taken its run's tier.
 	const UCataclysmEmpireRun* Run = EmpireRun();
-	TimedClock.ReachFloor(Run ? Run->DifficultyTier : DifficultyTierIn(this), IsOnTheLastFloor());
+	TimedClock.ReachFloor(Run ? Run->DifficultyTier : DifficultyTierIn(this), FloorNumber == 1 && !bOnTheDarkFloor,
+						  IsOnTheLastFloor());
 }
 
 void ACataclysmDungeonGameMode::StepTheTimedClock(float DeltaSeconds)

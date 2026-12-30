@@ -87,7 +87,8 @@ FString UCataclysmCityScreenLayout::StatusTextFor(const UCataclysmEmpireRun* Run
 		// because retaking it is a thing a player can plan for.
 		if (City->bErased)
 		{
-			return FString::Printf(TEXT("Erased by the Void with %d Void stacks. It can never be retaken."), City->VoidStacks);
+			return FString::Printf(TEXT("Erased by the Void with %d Void stacks. It can never be retaken."),
+								   UCataclysmEmpireMapLayout::VoidStacksShown(*City));
 		}
 
 		FString Fallen =

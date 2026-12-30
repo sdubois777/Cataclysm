@@ -255,6 +255,9 @@ public:
 	/** What two lines are drawn at, of one line's size: 12 points of 16, two lines of which fit the box's height. */
 	static constexpr float TwoLineLabelShare = 0.75f;
 
+	/** How many Void stacks a city is said to have: at most the ten that erase it. The last hit can take the count to 12. */
+	static int32 VoidStacksShown(const FCataclysmCity& City);
+
 	/** "Void stacks 4 / 10", as the city screen and the line under the map both say it. Empty with none. */
 	static FString VoidStacksPart(const FCataclysmCity& City);
 
@@ -559,7 +562,8 @@ public:
 	 *
 	 * THE FIGURES ARE THE DAYS' OWN, totalled per city from each day's `FCataclysmDayReport::Hits`, and written as the
 	 * map writes a city's defence and people elsewhere, "%.0f". AT MOST `DaysAwayCitiesNamed` CITIES ARE NAMED in each
-	 * part, the rest counted, so the line fits the map. "nothing was hit" when no hit took anything. No fallen part
+	 * part, the rest counted, so the line fits the map; a city the Void erased comes first, then those that took Void stacks,
+	 * and an erased city is not said to have fallen. "nothing was hit" when no hit took anything. No fallen part
 	 * and no surge part when there was none. "While you were away no day passed." for a walk that cost no whole day.
 	 *
 	 * @param Run the run to describe. Null, one that has not begun, and one in which no walk has ended answer an empty
