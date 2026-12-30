@@ -106,6 +106,23 @@ void UCataclysmChoiceButton::GivePlainFace(UButton* Button)
 	Button->SetBackgroundColor(FLinearColor::White);
 }
 
+void UCataclysmChoiceButton::GiveEveryButtonThePlainFace(const UUserWidget& Screen)
+{
+	if (!Screen.WidgetTree)
+	{
+		return;
+	}
+	Screen.WidgetTree->ForEachWidget([](UWidget* Widget)
+	{
+		if (UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(Widget))
+		{
+			Choice->SetPlainFace();
+			return;
+		}
+		GivePlainFace(Cast<UButton>(Widget));
+	});
+}
+
 void UCataclysmChoiceButton::SetDimmed(bool bInDimmed)
 {
 	bDimmed = bInDimmed;

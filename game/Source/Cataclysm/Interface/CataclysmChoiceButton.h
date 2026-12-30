@@ -164,6 +164,10 @@ public:
 	/** The same look for a screen's own button, "Respec" or "Close". Does nothing without one. */
 	static void GivePlainFace(UButton* Button);
 
+	/** The same look for every button a screen holds now, its lists' choice buttons and its own. Call it when the lists are
+	 *  filled. A chosen option keeps its gold words, one that cannot be taken its gray ones. */
+	static void GiveEveryButtonThePlainFace(const UUserWidget& Screen);
+
 	/** The colour `SetMarkColour` last gave, and whether it was ever given. For tests. */
 	const FLinearColor& GetMarkColour() const { return MarkColour; }
 	bool HasMarkColour() const { return bHasMarkColour; }

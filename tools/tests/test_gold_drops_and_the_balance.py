@@ -206,7 +206,7 @@ def test_a_paid_death_drops_gold_after_its_items_and_only_where_gold_drops() -> 
     # `tools/tests/test_empire_tree_gold_nodes.py` holds that argument.
     spawn = "UCataclysmDropSpawner::SpawnGoldFor(World, RarityStepItPaysAs(), GetActorLocation(), Stream,"
     gate = "if (UCataclysmDropSpawner::GoldDropsIn(World))"
-    worn = "DropWhatItWore(World, GetActorLocation(), Stream);"
+    worn = "DropWhatItWore(World, GetActorLocation(), Stream, MagicFind);"
     for piece in (spawn, gate, worn):
         assert piece in block, f"a paid death no longer does {piece!r}"
     assert block.index(worn) < block.index(gate) < block.index(spawn), (

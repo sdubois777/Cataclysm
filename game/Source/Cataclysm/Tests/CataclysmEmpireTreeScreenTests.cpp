@@ -23,6 +23,7 @@
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCityScreenWidget.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Interface/CataclysmEmpireTreeLayout.h"
@@ -2156,7 +2157,8 @@ bool FCataclysmEmpireTreeScreenMapButtonPressTest::RunTest(const FString&)
 }
 
 /**
- * WHITE WORDS STAND ON DARK BUTTONS on the empire tree, the class trees and the skills page, the three real screens: the
+ * WHITE WORDS STAND ON DARK BUTTONS on the empire tree, the class trees and the skills page, and on the character sheet, the
+ * loot filter, the city screen, the two screens that make a character and the empire map, all the real screens: the
  * engine's light gray button left "1 Auto-Seller" hard to read in the packaged game, 2026-12-30. With no character the class
  * trees' list is empty, so only its Respec is asked here; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`
  * reads that its list is dressed too. CONTROL: a choice button never told so is light.
@@ -2195,7 +2197,18 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 	const TArray<FScreen> Screens = {
 		{TEXT("/Game/Interface/WBP_EmpireTree.WBP_EmpireTree_C"), {TEXT("RespecButton"), TEXT("CloseButton")}, {TEXT("BranchBox")}},
 		{TEXT("/Game/Interface/WBP_PassiveTree.WBP_PassiveTree_C"), {TEXT("RespecButton")}, {}},
-		{TEXT("/Game/Interface/WBP_SkillAssignment.WBP_SkillAssignment_C"), {TEXT("ClearButton")}, {TEXT("SlotBox")}}};
+		{TEXT("/Game/Interface/WBP_SkillAssignment.WBP_SkillAssignment_C"), {TEXT("ClearButton")}, {TEXT("SlotBox")}},
+		{TEXT("/Game/Interface/WBP_CharacterSheet.WBP_CharacterSheet_C"), {TEXT("RespecButton")}, {TEXT("AttributeBox")}},
+		{TEXT("/Game/Interface/WBP_LootFilter.WBP_LootFilter_C"), {}, {TEXT("FilterBox"), TEXT("RuleBox")}},
+		{TEXT("/Game/Interface/WBP_CityScreen.WBP_CityScreen_C"), {}, {TEXT("OfferBox")}},
+		{TEXT("/Game/Interface/WBP_CharacterCreation.WBP_CharacterCreation_C"), {TEXT("ConfirmButton")}, {TEXT("WeaponTypeBox")}},
+		{TEXT("/Game/Interface/WBP_NewCharacter.WBP_NewCharacter_C"), {TEXT("ConfirmButton"), TEXT("BackButton")},
+		 {TEXT("WeaponTypeBox"), TEXT("LethalityBox"), TEXT("PopulationBox")}},
+		{TEXT("/Game/Interface/WBP_EmpireMap.WBP_EmpireMap_C"), {}, {TEXT("MapCanvas")}}};
+	// THE CITY SCREEN AND THE MAP DRAW NOTHING WITHOUT A RUN.
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten;
+	UCataclysmEmpireRun* const Run = NewObject<UCataclysmEmpireRun>();
+	Run->Begin(3);
 	for (const FScreen& Each : Screens)
 	{
 		UClass* const ScreenClass = LoadClass<UUserWidget>(nullptr, Each.Path);
@@ -2203,6 +2216,15 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s is made"), Each.Path), Screen))
 		{
 			continue;
+		}
+		if (UCataclysmEmpireMapWidget* const Map = Cast<UCataclysmEmpireMapWidget>(Screen))
+		{
+			Map->SetRunForTests(Run);
+		}
+		if (UCataclysmCityScreenWidget* const City = Cast<UCataclysmCityScreenWidget>(Screen))
+		{
+			City->SetRunForTests(Run);
+			City->SetCity(0);
 		}
 		const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
 		for (const TCHAR* const Name : Each.Buttons)
@@ -2213,16 +2235,26 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 		{
 			const UPanelWidget* const List = Cast<UPanelWidget>(Screen->WidgetTree->FindWidget(Name));
 			int32 Found = 0;
+			bool bChosenTold = true;
 			for (int32 Index = 0; List && Index < List->GetChildrenCount(); ++Index)
 			{
-				if (const UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(List->GetChildAt(Index)))
+				if (UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(List->GetChildAt(Index)))
 				{
 					++Found;
 					Check(FString::Printf(TEXT("%s's '%s'"), Name, *Choice->GetLabel().ToString()),
 						  Cast<UButton>(Choice->WidgetTree->FindWidget(TEXT("ChoiceButton"))));
+					// A CHOSEN ONE STAYS APART: its words are another colour than those of one that is not.
+					const auto Ink = [Choice](bool bChosen)
+					{
+						Choice->SetChoice(Choice->GetChoiceValue(), Choice->GetLabel(), bChosen, /*bInAvailable=*/true);
+						const UTextBlock* const Words = Cast<UTextBlock>(Choice->WidgetTree->FindWidget(TEXT("ChoiceLabel")));
+						return Words ? Words->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+					};
+					bChosenTold &= Choice->IsDimmed() || !Ink(true).Equals(Ink(false), 0.2f);
 				}
 			}
 			TestTrue(*FString::Printf(TEXT("set-up: %s holds buttons (%d)"), Name, Found), Found > 0);
+			TestTrue(*FString::Printf(TEXT("**%s's chosen option has words of another colour**"), Name), bChosenTold);
 		}
 	}
 	UClass* const PlainClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Interface/WBP_ChoiceButton.WBP_ChoiceButton_C"));

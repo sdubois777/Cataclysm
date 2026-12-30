@@ -334,6 +334,7 @@ void UCataclysmLootFilterWidget::Redraw()
 			AddButton(EditorBox, ButtonClass, TEXT("Edit:") + Each.Command, Each.Label, Each.bChosen);
 		}
 	}
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmLootFilterWidget::HandleClicked(FName Value)
