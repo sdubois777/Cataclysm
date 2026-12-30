@@ -605,6 +605,9 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			Delivery.SkillTagsWithNoSkill = &Carried.SkillTags;
 			// AND THE THROWING SKILL'S ROW, so the leap scales by that skill's level and credits it. Issue #2764, 2a.
 			Delivery.SkillRowWithNoSkill = Carried.SkillRow;
+			// AND WHAT IS LAID BELOW BY THE THROWING ROW'S OWN SENTENCE, which this blow does not roll as well.
+			Delivery.AilmentsItsSkillLays =
+				UCataclysmSkillTemplate::AilmentsABlowLays(Credited, Carried.bBurns, Carried.StatedAilment);
 
 			// AND ITS BLOW IS SEEN AS THE SKILL'S (`ShowTheLeap`), so not as the general burst too: it names no skill that would say so.
 			const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(
@@ -649,9 +652,12 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 				if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
 							 || UCataclysmAilments::BlowCanCarryABleed(NextHost, Resolved.DealtToHealth)))
 				{
-					UCataclysmAilments::Apply(Credited, NextHost, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
-						/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
-						/*SkillRowWithNoSkill=*/Carried.SkillRow);
+					FCataclysmStatedAilment Stated;
+					Stated.SkillTags = &Carried.SkillTags;
+					Stated.bCritical = Resolved.bWasCritical;
+					Stated.SkillTagsWithNoSkill = &Carried.SkillTags;
+					Stated.SkillRowWithNoSkill = Carried.SkillRow;
+					UCataclysmAilments::LayStated(Credited, NextHost, *Kind, Stated);
 				}
 			}
 
@@ -846,9 +852,12 @@ bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target, bool
 	{
 		if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment))
 		{
-			UCataclysmAilments::Apply(Attacker, Target, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
-				/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
-				/*SkillRowWithNoSkill=*/Carried.SkillRow);
+			FCataclysmStatedAilment Stated;
+			Stated.SkillTags = &Carried.SkillTags;
+			Stated.bCritical = bCritical;
+			Stated.SkillTagsWithNoSkill = &Carried.SkillTags;
+			Stated.SkillRowWithNoSkill = Carried.SkillRow;
+			UCataclysmAilments::LayStated(Attacker, Target, *Kind, Stated);
 		}
 	}
 	UE_LOG(LogCataclysm, Display, TEXT("%s%s weapon, waiting on %s, lodges in %s, struck by its blow."),

@@ -75,12 +75,13 @@ def _kind(stat: str, kind: str, figure: float) -> tuple[tuple[str, object], ...]
 
 
 SKILL_ENCHANTMENTS = (
-    # MODE=CHARGE BECOMES MODE=LEAP; `Requires=Target` still sends it to the nearest enemy. The landing strikes the
+    # MODE=CHARGE BECOMES MODE=LEAP; `Requires=Target` still sends it to the enemy nearest
+    # the cursor (its words since 2026-12-30). The landing strikes the
     # skill's 1.5 metre Radius, up to MaxTargets, and pins each struck enemy for the skill's own 3 seconds.
     SkillEnchantment(
         "DEM-SPR-M-3",
-        "Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, passing over everything between, "
-        "and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds", 2,
+        "Nail Down becomes a vault: you leap onto the nearest enemy to your cursor within 12 meters, passing over "
+        "everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds", 2,
         NAIL_DOWN, (_flat("shape_mode_leap", 1), _flat("shape_max_targets", 3))),
     # A PULL WITH NO DISTANCE GOES THE WHOLE WAY (`ApplyPullFrom`), laid on each landed blow before its effects.
     SkillEnchantment(

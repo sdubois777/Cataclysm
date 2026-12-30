@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -161,6 +162,12 @@ namespace
 		return FString(Kind.DataName) + TEXT(".Magnitude");
 	}
 
+	/** Whether Lethal Dose lends a critical strike's increases to this ailment: a Poison or a Bleed. */
+	bool LethalDoseLendsTo(const FCataclysmAilmentKind& Kind)
+	{
+		return FCString::Strcmp(Kind.Ailment, TEXT("Poison")) == 0 || FCString::Strcmp(Kind.Ailment, TEXT("Bleed")) == 0;
+	}
+
 	/**
 	 * The roll one chance is compared with: pinned, or drawn. Drawn a second time, the higher kept, for a hit of a
 	 * holder of "Chance rolls on your hits are made twice and the worse result kept" (D2-5): an ailment lands when the
@@ -246,6 +253,107 @@ void UCataclysmAilments::Application(float TotalChance, float& OutChance,
 	OutMagnitude *= FMath::Max(0.0f, MagnitudePercent) / NormalMagnitude;
 }
 
+namespace
+{
+	/** Where the enemy a chance is asked against stands and whether it is staggered, asked once for all eleven. */
+	struct FAskedAgainst
+	{
+		explicit FAskedAgainst(const UAbilitySystemComponent& Attacker, const AActor* InTarget)
+			: Target(InTarget)
+			, Metres(InTarget ? UCataclysmTargeting::MetresBetween(Attacker.GetAvatarActor(), InTarget) : -1.0f)
+			, bStaggered(UCataclysmSkillEffects::IsStaggered(InTarget))
+		{
+		}
+		const AActor* Target;
+		float Metres;
+		bool bStaggered;
+	};
+
+	/** What `Attacker`'s own rows give one ailment's chance with these tags. */
+	float ChanceOfOne(const UAbilitySystemComponent& Attacker, const FCataclysmAilmentKind& Kind,
+					  const FGameplayTagContainer& SkillTags, float SkillHealthCostPercent, const FAskedAgainst& Against)
+	{
+		const FGameplayAttribute Attribute = Kind.Attribute();
+		if (!Attacker.HasAttributeSetForAttribute(Attribute))
+		{
+			return 0.0f;
+		}
+		// ASKED FOR RATHER THAN READ, the way `UCataclysmSkillEffects::SpellDamageOf`
+		// asks for spell damage. The attribute was worked out with no skill in hand
+		// and nothing known about the character, so a row requiring a tag or a
+		// state is missing from it.
+		const float FromAttribute = Attacker.GetNumericAttribute(Attribute);
+		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(&Attacker);
+		return Cataclysm
+			? Cataclysm->StatForSkill(FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent,
+									  FCataclysmBlowContext(), -1.0f, Against.Metres, Against.bStaggered, Against.Target)
+			: FromAttribute;
+	}
+}
+
+float UCataclysmAilments::OwnChance(const UAbilitySystemComponent* Attacker, const FCataclysmAilmentKind& Kind,
+									const FGameplayTagContainer& SkillTags, float SkillHealthCostPercent,
+									const AActor* Target)
+{
+	return Attacker
+		? FMath::Max(0.0f, ChanceOfOne(*Attacker, Kind, SkillTags, SkillHealthCostPercent, FAskedAgainst(*Attacker, Target)))
+		: 0.0f;
+}
+
+void UCataclysmAilments::StatedApplication(float RowChancePercent, float OwnChancePercent, float RowMagnitude,
+										   float& OutChance, float& OutMagnitude)
+{
+	Application(FMath::Max(0.0f, RowChancePercent) + FMath::Max(0.0f, OwnChancePercent), OutChance, OutMagnitude);
+	OutMagnitude = FMath::Max(0.0f, OutMagnitude + RowMagnitude - 1.0f);
+}
+
+int32 UCataclysmAilments::BitOf(const FCataclysmAilmentKind& Kind)
+{
+	return 1 << UE_PTRDIFF_TO_INT32(&Kind - &EveryKind[0]);
+}
+
+bool UCataclysmAilments::LayStated(AActor* By, AActor* Target, const FCataclysmAilmentKind& Kind,
+								   const FCataclysmStatedAilment& Stated)
+{
+	if (!IsValid(By) || !IsValid(Target))
+	{
+		return false;
+	}
+	const FGameplayTagContainer NoTags;
+	float Own = Stated.OwnChancePercent.IsSet()
+		? Stated.OwnChancePercent.GetValue()
+		: OwnChance(UCataclysmTargeting::AbilitySystemOf(By), Kind, Stated.SkillTags ? *Stated.SkillTags : NoTags,
+					Stated.SkillHealthCostPercent, Target);
+
+	// AND WHAT A SKILL SET ON THE ENEMY, for a blow, in the one sum: Hemlock's 100, or the floor of 100 Blade Echo sets,
+	// which a chance already at 100 does not feel.
+	if (Stated.bOfABlow)
+	{
+		TMap<FName, float> Sum;
+		Sum.Add(FName(Kind.DataName), Stated.ChancePercent + Own);
+		AddChancesSetOn(Target, Sum);
+		Own = Sum.FindRef(FName(Kind.DataName)) - Stated.ChancePercent;
+	}
+
+	float Chance = 0.0f;
+	float Magnitude = 1.0f;
+	StatedApplication(Stated.ChancePercent, Own, Stated.Magnitude, Chance, Magnitude);
+	if (!UCataclysmSkillTemplate::StatedAilmentChanceLands(Chance, By))
+	{
+		return false;
+	}
+
+	// LETHAL DOSE LENDS TO IT, as it does to one a chance rolled (`RollChancesOn`).
+	UCataclysmAbilitySystemComponent* const Lender = Stated.bCritical && LethalDoseLendsTo(Kind)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(By))
+		: nullptr;
+	float Unlent = 0.0f;
+	float& LentSlot = Lender ? Lender->AilmentIncreasePercentLentByCritical : Unlent;
+	TGuardValue<float> LendsIt(LentSlot, Lender ? UCataclysmAbilitySystemComponent::LethalDoseLentBy(Lender) : 0.0f);
+	return Apply(By, Target, Kind, Magnitude * Stated.Times, Stated.Skill, NAME_None, /*Seconds=*/0.0f,
+				 Stated.SkillTagsWithNoSkill, Stated.SkillRowWithNoSkill);
+}
+
 TMap<FName, float> UCataclysmAilments::ChancesFor(
 	const UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags,
 	float SkillHealthCostPercent, const AActor* Target)
@@ -256,28 +364,13 @@ TMap<FName, float> UCataclysmAilments::ChancesFor(
 		return Chances;
 	}
 
-	// ASKED FOR RATHER THAN READ, the way `UCataclysmSkillEffects::SpellDamageOf`
-	// asks for spell damage. The attribute was worked out with no skill in hand
-	// and nothing known about the character, so a row requiring a tag or a
-	// state is missing from it.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(Attacker);
-	const float Metres = Target ? UCataclysmTargeting::MetresBetween(Attacker->GetAvatarActor(), Target) : -1.0f;
-	const bool bStaggered = UCataclysmSkillEffects::IsStaggered(Target);
+	const FAskedAgainst Against(*Attacker, Target);
 
 	for (const FCataclysmAilmentKind& Kind : EveryKind)
 	{
-		const FGameplayAttribute Attribute = Kind.Attribute();
-		if (!Attacker->HasAttributeSetForAttribute(Attribute))
-		{
-			continue;
-		}
-
-		const float FromAttribute = Attacker->GetNumericAttribute(Attribute);
-		const float Chance = Cataclysm
-			? Cataclysm->StatForSkill(FName(Kind.Stat), SkillTags, FromAttribute,
-									  SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Metres, bStaggered, Target)
-			: FromAttribute;
+		const float Chance = ChanceOfOne(*Attacker, Kind, SkillTags, SkillHealthCostPercent, Against);
 
 		if (Chance > 0.0f)
 		{
@@ -780,6 +873,17 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 	{
 		AddChancesSetOn(Defender, Chances);
 	}
+	// BUT NOT THE ONES THIS BLOW'S SKILL LAYS BY ITS OWN SENTENCE: `LayStated` lays each once, with the character's own
+	// chance in its sum, so a blow never lays two of one ailment. The owner's rule of 2026-12-03, from play 2026-12-28.
+	const int32 LaidByItsSkill = FMath::RoundToInt32(Spec.GetSetByCallerMagnitude(
+		FName(UCataclysmSkillEffects::AilmentsItsSkillLaysDataName), /*WarnIfNotFound=*/false, /*DefaultIfNotFound=*/0.0f));
+	for (const FCataclysmAilmentKind& Kind : EveryKind)
+	{
+		if (LaidByItsSkill & BitOf(Kind))
+		{
+			Chances.Remove(FName(Kind.DataName));
+		}
+	}
 	return RollChancesOn(Chances, Spec.GetContext().GetInstigator(), Defender, DealtToHealth, bIsBlunt, bCritical,
 						 Spec.GetContext().GetAbilityInstance_NotReplicated(), /*LaidByAMinion=*/nullptr,
 						 /*RolledForAHitOf=*/HitOf);
@@ -883,7 +987,7 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		// added to `dot_damage`'s increases for this application alone.
 		UCataclysmAbilitySystemComponent* Lender = nullptr;
 		float Lent = 0.0f;
-		if (bCritical && (FCString::Strcmp(Kind.Ailment, TEXT("Poison")) == 0 || FCString::Strcmp(Kind.Ailment, TEXT("Bleed")) == 0))
+		if (bCritical && LethalDoseLendsTo(Kind))
 		{
 			Lender = Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy));
 			Lent = UCataclysmAbilitySystemComponent::LethalDoseLentBy(Lender);

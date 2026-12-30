@@ -299,8 +299,8 @@ public:
 
 	/**
 	 * The ailment each sweep lays on whoever stands inside, by name, or none. Ruled 2026-10-06: "Persistent AOE zones
-	 * apply a DoT to enemies standing in them" is the ailment of the zone's own damage type, at that ailment's
-	 * ordinary figures, applied by the zone's owner. Set where the zone is left, from
+	 * apply a DoT to enemies standing in them" is the ailment of the zone's own damage type, certain, at the strength
+	 * the owner's own chance for it gives (2026-12-30), applied by the zone's owner. Set where the zone is left, from
 	 * `UCataclysmAilments::AilmentOfDamageType`.
 	 */
 	UPROPERTY(Transient)
@@ -309,7 +309,8 @@ public:
 	/**
 	 * The ailment chances of the skill that left this zone, as `UCataclysmAilments::ChancesFor` gives them with that
 	 * skill's tags, asked once when the zone was left. Issue #3098, Part 4(a): every sweep rolls them on each enemy it
-	 * damaged, as a blow rolls the chances it carries (`UCataclysmAilments::RollChancesOn`). Empty for a zone no skill
+	 * damaged, as a blow rolls the chances it carries (`UCataclysmAilments::RollChancesOn`), but for the zone's own
+	 * ailment's, which goes into that one's strength. Empty for a zone no skill
 	 * left, so a minion's pool and a floor rule's patch roll nothing.
 	 *
 	 * THE ONE DAMAGE OVER TIME THAT ROLLS, a judgement of this change: a tick of an ailment carries no chance

@@ -344,7 +344,7 @@ The third creature (the Angler) and the boss of the last floor (the Watcher) get
 | **Anti-Magic Zones** | One great closed mouth lies in the floor, with black skin grown over it. Try a spell there and the skin bulges. | EFFECT |
 | **Those in the Dark, chasm** | A real hole, 4 meters wide, with torn edges, wet folds going down and violet light far below. | MODEL |
 | **Light places** (every Void floor) | A small, pale stone like the boss's seals. White light stands over it as high as your knee. | BOTH |
-| **Shadowy Enemies** | A hanging coat of slime covers the enemy; you see its outline only. In light the slime runs off it. | EFFECT |
+| **Shadowy Enemies** | A hanging coat of slime covers the enemy; you see its outline only. | EFFECT |
 | **The Blackest Shadow** | A small pale light floats at your shoulder. Beyond it everything is black. What steps into it comes out of the dark dripping. | BOTH |
 | **Void Parasite** | The dead enemy swells and splits, and a voidling climbs out. | EFFECT |
 | **Mind-Shattering Illusions** | An enemy like the others, but it casts no shadow. One hit, and it falls apart into black drops. | EFFECT |

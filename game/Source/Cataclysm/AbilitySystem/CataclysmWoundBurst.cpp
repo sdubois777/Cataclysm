@@ -99,7 +99,8 @@ namespace CataclysmWoundBurstLaying
 {
 	/**
 	 * Lay `Skill`'s wound on `Near` as its caster would lay it now (`BurstOpensTheWoundStat`): the ailment its current
-	 * rows name, at their magnitude and chance, in the caster's name and the skill's. Answers whether it was laid.
+	 * rows name, at their magnitude and chance with the caster's own chance added, in the caster's name and the skill's.
+	 * Answers whether it was laid.
 	 */
 	bool LayTheWoundOn(AActor* Caster, AActor* Near, const UCataclysmSkillTemplate* Skill,
 					   const FCataclysmSkillShapeParams& Rows)
@@ -119,11 +120,13 @@ namespace CataclysmWoundBurstLaying
 		{
 			return false;
 		}
-		if (!UCataclysmSkillTemplate::StatedAilmentChanceLands(Rows.AilmentChancePercent, Caster))
-		{
-			return false;
-		}
-		return UCataclysmAilments::Apply(Caster, Near, *Kind, FMath::Max(0.0f, Rows.AilmentMagnitude), Skill);
+		FCataclysmStatedAilment Stated;
+		Stated.ChancePercent = Rows.AilmentChancePercent;
+		Stated.Magnitude = Rows.AilmentMagnitude;
+		Stated.SkillTags = &Skill->SkillTags;
+		Stated.bOfABlow = false;
+		Stated.Skill = Skill;
+		return UCataclysmAilments::LayStated(Caster, Near, *Kind, Stated);
 	}
 }
 
@@ -272,8 +275,14 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 
 	// AT THE ROW'S MAGNITUDE, the ailment's normal damage where it states none, IN THE CASTER'S NAME AND THE SKILL'S, so
 	// every tick names Skull Splitter. No damage of the explosion's own: the sentence gives it only the bleed.
+	// AND THE CASTER'S OWN CHANCE ADDED, as every stated ailment takes it.
 	const float Magnitude =
 		Rows.OnDeathAilmentMagnitude > 0.0f ? Rows.OnDeathAilmentMagnitude : 1.0f;
+	FCataclysmStatedAilment Stated;
+	Stated.Magnitude = Magnitude;
+	Stated.SkillTags = &Skill->SkillTags;
+	Stated.bOfABlow = false;
+	Stated.Skill = Skill;
 	int32 Laid = 0;
 	for (AActor* Near : Caught)
 	{
@@ -281,7 +290,7 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 		{
 			continue;
 		}
-		if (UCataclysmAilments::Apply(Caster, Near, *Kind, Magnitude, Skill))
+		if (UCataclysmAilments::LayStated(Caster, Near, *Kind, Stated))
 		{
 			++Laid;
 		}

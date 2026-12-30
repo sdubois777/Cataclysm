@@ -1479,6 +1479,15 @@ bool FCataclysmSkillBarPopupLinesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("and neither is wider than the width"),
 				 Tagged[Lines.Num()].Len() <= UCataclysmSkillBar::PopupWrapChars
 					 && Tagged.Last().Len() <= UCataclysmSkillBar::PopupWrapChars);
+		// AND THE AILMENTS IT LAYS STAND ABOVE THE DESCRIPTION, WITH THE TAGS STILL LAST.
+		Box.AilmentText = TEXT("Burn: 145% chance, 1.45x strength");
+		const TArray<FString> Laying = UCataclysmSkillBar::PopupLinesFor(Box);
+		const int32 At = Laying.Find(Box.AilmentText);
+		TestEqual(TEXT("the ailments take one line more"), Laying.Num(), Tagged.Num() + 1);
+		TestTrue(TEXT("and the description starts under them"),
+				 Laying.IsValidIndex(At + 1) && At > 0 && Box.Description.StartsWith(Laying[At + 1]));
+		TestEqual(TEXT("the tags are still last"), Laying.Last(), Tagged.Last());
+		Box.AilmentText.Reset();
 	}
 
 	FCataclysmSkillBarSlot Long;
