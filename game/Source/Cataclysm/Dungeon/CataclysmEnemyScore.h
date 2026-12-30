@@ -397,15 +397,15 @@ public:
 
 	/**
 	 * TIERS 3 TO 8'S DAMAGE SCALE BY RING, RE-FITTED FROM THE OWNER'S PLAY SINCE 2026-12-30: rows Outpost, Bulwark,
-	 * Sanctuary and Pillar, columns tiers 3 to 8. The figures of 2026-12-21 below, times 2.0 at tier 3 and 2.8 at tiers 4 to 8. The
-	 * project owner, 2026-12-27: "Definitely need to fix the difficulty in tiers 3+. It feels like i'm just breezing
+	 * Sanctuary and Pillar, columns tiers 3 to 8. The figures of 2026-12-21 below, times 2.0 at tier 3 and 2.8 at tiers
+	 * 4 to 8. The project owner, 2026-12-27: "Definitely need to fix the difficulty in tiers 3+. It feels like i'm just breezing
 	 * through 3 and 4." The owner's logs: enemies dealt 26% and 14% of the character's pool a minute in tiers 3 and 4,
 	 * against 48% in the good part of tier 2. Tiers 5 to 8 carry tier 4's step, a judgement: nobody has played them.
 	 *
 	 * THE FIGURES OF 2026-12-21, when the tiers were scaled from tier 2. The project owner, after playing tier 2: "the t2
 	 * difficulty felt good. Probably good to scale it through the rest of the tiers". The owner's character grew x1.47
-	 * in health and about x1.35 in damage a blow from tier 1's boss win to tier 2's middle floors, read from the owner's logs; that growth is carried to every
-	 * later tier, a judgement, because nobody had played past tier 2. Against it each tier's Common hits x1.05 and has
+	 * in health and about x1.35 in damage a blow from tier 1's boss win to tier 2's middle floors, read from the
+	 * owner's logs; that growth is carried to every later tier, a judgement, because nobody had played past tier 2. Against it each tier's Common hits x1.05 and has
 	 * x1.10 the health of the tier before's (the coordinating session's rulings of 2026-12-21). Each Outpost figure is
 	 * the scale at which the median Common's hit, over twelve floor positions in dungeons of 12, 25, 38 and 50 floors,
 	 * is tier 2's Outpost hit times 1.5435 for each tier past 2; the other rings are tier 1's ratios to it, x2.0, x2.4
