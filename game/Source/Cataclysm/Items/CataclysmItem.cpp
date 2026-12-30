@@ -2299,6 +2299,38 @@ FName UCataclysmItemModifiers::FirstBaseOfWeaponType(const UDataTable* BaseTable
 	return First;
 }
 
+bool UCataclysmItemModifiers::AreBasesOfOneKind(const UDataTable* BaseTable, FName One, FName Other)
+{
+	if (!BaseTable || One.IsNone() || Other.IsNone())
+	{
+		return false;
+	}
+	const TCHAR* Context = TEXT("UCataclysmItemModifiers::AreBasesOfOneKind");
+	const FCataclysmItemBaseRow* First = BaseTable->FindRow<FCataclysmItemBaseRow>(One, Context, /*bWarnIfMissing=*/false);
+	const FCataclysmItemBaseRow* Second = BaseTable->FindRow<FCataclysmItemBaseRow>(Other, Context, /*bWarnIfMissing=*/false);
+	return First && Second && First->Slot.Equals(Second->Slot, ESearchCase::IgnoreCase)
+		&& First->WeaponType.Equals(Second->WeaponType, ESearchCase::IgnoreCase) && First->Hands == Second->Hands
+		&& First->CellsWide == Second->CellsWide && First->CellsHigh == Second->CellsHigh;
+}
+
+TArray<FName> UCataclysmItemModifiers::BasesOfTheKindOf(const UDataTable* BaseTable, FName Base)
+{
+	TArray<FName> Kind;
+	if (!BaseTable)
+	{
+		return Kind;
+	}
+	for (const FName& Key : BaseTable->GetRowNames())
+	{
+		if (AreBasesOfOneKind(BaseTable, Base, Key))
+		{
+			Kind.Add(Key);
+		}
+	}
+	Kind.Sort(FNameLexicalLess());
+	return Kind;
+}
+
 float UCataclysmItemModifiers::WeaponDamageForType(
 	const UDataTable* BaseTable, const FString& WeaponType, int32 GearLevel)
 {

@@ -662,6 +662,15 @@ FString FCataclysmPlayLoopLog::ForgeCriticalLine(const FString& ItemName)
 		*ItemName);
 }
 
+FString FCataclysmPlayLoopLog::ForgeBaseChangeLine(const FString& ItemName, const FString& ToBaseName, int64 Gold,
+												   int32 ResidueBefore, int32 ResidueAfter, int32 Days, int32 DayFrom,
+												   int32 DayTo)
+{
+	return FString::Printf(TEXT("made %s a %s for %s; residue %d to %d; it cost %d day%s, day %d to day %d"), *ItemName,
+						   *ToBaseName, *ACataclysmDroppedItem::GoldName(Gold), ResidueBefore, ResidueAfter, Days,
+						   Days == 1 ? TEXT("") : TEXT("s"), DayFrom, DayTo);
+}
+
 FString FCataclysmPlayLoopLog::ForgeDamageTypeLine(ECataclysmForgeDamageTypeCraft Craft, const FString& ItemName,
 												   const FString& FromType, const FString& ToType, int64 Gold,
 												   int32 ResidueBefore, int32 ResidueAfter, int32 Days, int32 DayFrom,
