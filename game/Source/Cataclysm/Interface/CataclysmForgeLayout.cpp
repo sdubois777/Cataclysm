@@ -175,7 +175,10 @@ TArray<ECataclysmCraftFamily> UCataclysmForgeLayout::FamiliesOn(ECataclysmCraftT
 		return {ECataclysmCraftFamily::Learned};
 	case ECataclysmCraftTab::Forge:
 	default:
-		return {ECataclysmCraftFamily::ItemLevel, ECataclysmCraftFamily::Affixes, ECataclysmCraftFamily::Residue};
+		// THE BASE LAST (2026-12-30): a craft of two days used far less often than the three above it, whose rows the
+		// mock `7_forge_item.png` draws first. A judgement.
+		return {ECataclysmCraftFamily::ItemLevel, ECataclysmCraftFamily::Affixes, ECataclysmCraftFamily::Residue,
+				ECataclysmCraftFamily::Base};
 	}
 }
 
@@ -199,6 +202,8 @@ FString UCataclysmForgeLayout::FamilyHeading(ECataclysmCraftFamily Family)
 		return TEXT("AFFIXES");
 	case ECataclysmCraftFamily::Residue:
 		return TEXT("RESIDUE");
+	case ECataclysmCraftFamily::Base:
+		return TEXT("CHANGE BASE");
 	case ECataclysmCraftFamily::Enchantments:
 		return TEXT("ENCHANTMENTS");
 	case ECataclysmCraftFamily::DamageTypes:
@@ -242,6 +247,8 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 		return TEXT("The forge offers no affix craft for this piece.");
 	case ECataclysmCraftFamily::Residue:
 		return TEXT("No residue tool applies to this piece.");
+	case ECataclysmCraftFamily::Base:
+		return TEXT("This piece has no other base to become.");
 	case ECataclysmCraftFamily::Enchantments:
 		return TEXT("The forge offers no enchantment craft for this piece.");
 	case ECataclysmCraftFamily::DamageTypes:
@@ -1306,6 +1313,160 @@ FString UCataclysmForgeLayout::SocketKeepsItsTypeText(bool bFilled)
 FString UCataclysmForgeLayout::SelectSocketHint()
 {
 	return TEXT("Select a socket on the card to put a gem in, take one out or change its type.");
+}
+
+FString UCataclysmForgeLayout::BaseStatsOf(const FCataclysmItemBaseRow& Row, int32 GearLevel, const UDataTable* AffixTable)
+{
+	const bool bTwoHanded = Row.Hands == 2;
+	TArray<FString> Lines;
+	for (const FString& Line :
+		 {UCataclysmItemTooltip::ImplicitLine(Row.Implicit1Stat, Row.Implicit1Kind, Row.Implicit1AtZero, GearLevel, bTwoHanded,
+											  AffixTable),
+		  UCataclysmItemTooltip::ImplicitLine(Row.Implicit2Stat, Row.Implicit2Kind, Row.Implicit2AtZero, GearLevel, bTwoHanded,
+											  AffixTable)})
+	{
+		if (!Line.IsEmpty())
+		{
+			Lines.Add(Line);
+		}
+	}
+	return FString::Join(Lines, TEXT("; "));
+}
+
+namespace CataclysmForgeLayoutBases
+{
+	/** One built-in stat of a base: what it is, its value at +0, and whether the row holds it at all. */
+	struct FBuiltIn
+	{
+		FString Stat;
+		FString Kind;
+		int32 AtZero = 0;
+	};
+
+	TArray<FBuiltIn> BuiltInsOf(const FCataclysmItemBaseRow& Row)
+	{
+		TArray<FBuiltIn> Out;
+		if (!Row.Implicit1Stat.IsEmpty())
+		{
+			Out.Add({Row.Implicit1Stat, Row.Implicit1Kind, Row.Implicit1AtZero});
+		}
+		if (!Row.Implicit2Stat.IsEmpty())
+		{
+			Out.Add({Row.Implicit2Stat, Row.Implicit2Kind, Row.Implicit2AtZero});
+		}
+		return Out;
+	}
+
+	/** The same stat counted the same way: a flat and an increased figure of one stat are two built-in stats. */
+	bool IsSame(const FBuiltIn& One, const FBuiltIn& Other)
+	{
+		return One.Stat.Equals(Other.Stat, ESearchCase::IgnoreCase) && One.Kind.Equals(Other.Kind, ESearchCase::IgnoreCase);
+	}
+}
+
+FString UCataclysmForgeLayout::BaseStatsBeside(const FCataclysmItemBaseRow& From, const FCataclysmItemBaseRow& To,
+											   int32 GearLevel, const UDataTable* AffixTable)
+{
+	using namespace CataclysmForgeLayoutBases;
+	// BOTH OF A KIND, so both take the same hands (`UCataclysmItemModifiers::AreBasesOfOneKind`).
+	const bool bTwoHanded = To.Hands == 2;
+	const TArray<FBuiltIn> Now = BuiltInsOf(From);
+	const TArray<FBuiltIn> With = BuiltInsOf(To);
+	const auto Written = [&](const FBuiltIn& Each)
+	{
+		return UCataclysmItemTooltip::ImplicitLine(Each.Stat, Each.Kind, Each.AtZero, GearLevel, bTwoHanded, AffixTable);
+	};
+	TArray<FString> Parts;
+	for (const FBuiltIn& Each : With)
+	{
+		const FString Line = Written(Each);
+		const FBuiltIn* Before = Now.FindByPredicate([&Each](const FBuiltIn& Held) { return IsSame(Held, Each); });
+		if (Before == nullptr)
+		{
+			Parts.Add(Line + TEXT(", new"));
+			continue;
+		}
+		// THE FIGURES AS WRITTEN DECIDE, as the comparison of two pieces does (`UCataclysmItemComparison::ChangeLineNamed`):
+		// two values that read the same are "as now". "up" and "down" are that comparison's words.
+		if (Line == Written(*Before))
+		{
+			Parts.Add(Line + TEXT(", as now"));
+			continue;
+		}
+		const float Value = UCataclysmItemValues::ImplicitValueAtLevel(Each.AtZero, GearLevel, bTwoHanded);
+		const float Held = UCataclysmItemValues::ImplicitValueAtLevel(Before->AtZero, GearLevel, bTwoHanded);
+		Parts.Add(FString::Printf(TEXT("%s, %s %s%s"), *Line, Value > Held ? TEXT("up") : TEXT("down"),
+								  *UCataclysmItemTooltip::NumberInWords(FMath::Abs(Value - Held)),
+								  Line.Contains(TEXT("%")) ? TEXT("%") : TEXT("")));
+	}
+	for (const FBuiltIn& Each : Now)
+	{
+		if (!With.ContainsByPredicate([&Each](const FBuiltIn& Offered) { return IsSame(Offered, Each); }))
+		{
+			Parts.Add(TEXT("loses ") + Written(Each));
+		}
+	}
+	return FString::Join(Parts, TEXT("; "));
+}
+
+FName UCataclysmForgeLayout::ChangeBaseButtonNameFor(FName Base)
+{
+	return FName(*FString::Printf(TEXT("ChangeBase_%s"), *Base.ToString()));
+}
+
+FString UCataclysmForgeLayout::BaseTodayLine(const FCataclysmForgeBaseAction& Today)
+{
+	return Today.Stats.IsEmpty() ? FString::Printf(TEXT("This piece is a %s."), *Today.Label)
+								 : FString::Printf(TEXT("This piece is a %s: %s"), *Today.Label, *Today.Stats);
+}
+
+TArray<FCataclysmForgeBaseAction> UCataclysmForgeLayout::BaseActionsFor(const FCataclysmItem& Item,
+																		 const UDataTable* BaseTable,
+																		 const UDataTable* AffixTable)
+{
+	TArray<FCataclysmForgeBaseAction> Out;
+	const TCHAR* Context = TEXT("UCataclysmForgeLayout::BaseActionsFor");
+	const FCataclysmItemBaseRow* From = BaseTable != nullptr && !Item.Base.IsNone()
+		? BaseTable->FindRow<FCataclysmItemBaseRow>(Item.Base, Context, /*bWarnIfMissing=*/false)
+		: nullptr;
+	if (From == nullptr)
+	{
+		return Out;
+	}
+	FCataclysmForgeBaseAction& Today = Out.AddDefaulted_GetRef();
+	Today.Base = Item.Base;
+	Today.Label = From->BaseName;
+	Today.bToday = true;
+	Today.Stats = BaseStatsOf(*From, Item.GearLevel, AffixTable);
+	// EVERY OTHER BASE OF ITS KIND, the ones the rule takes (`UCataclysmForge::ChangeBaseOf`), by row name.
+	for (const FName& Base : UCataclysmItemModifiers::BasesOfTheKindOf(BaseTable, Item.Base))
+	{
+		const FCataclysmItemBaseRow* To = BaseTable->FindRow<FCataclysmItemBaseRow>(Base, Context, /*bWarnIfMissing=*/false);
+		if (Base == Item.Base || To == nullptr)
+		{
+			continue;
+		}
+		FCataclysmForgeBaseAction& Offered = Out.AddDefaulted_GetRef();
+		Offered.Base = Base;
+		Offered.ButtonName = ChangeBaseButtonNameFor(Base);
+		Offered.Label = To->BaseName;
+		Offered.Stats = BaseStatsBeside(*From, *To, Item.GearLevel, AffixTable);
+	}
+	return Out;
+}
+
+bool UCataclysmForgeLayout::BaseActionForButton(FName ButtonName, const TArray<FCataclysmForgeBaseAction>& Shown,
+												FCataclysmForgeBaseAction& OutAction)
+{
+	for (const FCataclysmForgeBaseAction& Action : Shown)
+	{
+		if (!Action.bToday && Action.ButtonName == ButtonName)
+		{
+			OutAction = Action;
+			return true;
+		}
+	}
+	return false;
 }
 
 bool UCataclysmForgeLayout::DamageTypeActionForButton(FName ButtonName,

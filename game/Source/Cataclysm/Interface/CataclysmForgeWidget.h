@@ -159,6 +159,9 @@ public:
 	const TArray<FCataclysmForgeDamageTypeAction>& DamageTypeActionsShown() const { return ShownDamageTypeActions; }
 	void ClickDamageTypeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
+	/** The bases of the chosen piece's kind on the Forge tab, the one it has first. Change Base, 2026-12-30. */
+	const TArray<FCataclysmForgeBaseAction>& BaseActionsShown() const { return ShownBaseActions; }
+
 	/** The imprints and drawback changes shown for the piece chosen. Issue #47, slice F3. */
 	const TArray<FCataclysmForgeEnchantmentAction>& EnchantmentActionsShown() const { return ShownEnchantmentActions; }
 
@@ -575,6 +578,7 @@ private:
 		const FCataclysmForgeDamageTypeAction& DamageTypeWork) const;
 	TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> QuoteEnchantmentWork(
 		const FCataclysmForgeEnchantmentAction& EnchantmentWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeBaseChange> QuoteBaseChange(const FCataclysmForgeBaseAction& BaseChange) const;
 	TCataclysmForgeQuote<FCataclysmForgeUpgrade> QuoteUpgrade() const;
 
 
@@ -618,6 +622,9 @@ private:
 	TArray<FCataclysmForgeEnchantmentAction> ShownEnchantmentActions;
 	TArray<FCataclysmForgeAffixChangeAction> ShownAffixChangeActions;
 	TArray<FCataclysmForgeDamageTypeAction> ShownDamageTypeActions;
+
+	/** The bases of the chosen piece's kind, the one it has first. Change Base, 2026-12-30. */
+	TArray<FCataclysmForgeBaseAction> ShownBaseActions;
 
 	/** The residue tools' buttons, and the options the next craft on the chosen piece uses. Issue #47, slice F5. */
 	TArray<FCataclysmForgeOptionAction> ShownOptionActions;
