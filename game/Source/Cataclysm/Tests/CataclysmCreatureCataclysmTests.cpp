@@ -745,8 +745,6 @@ bool FCataclysmCreatureCataclysmCalledImpsTest::RunTest(const FString& Parameter
 
 	// THE BOSS AND NOTHING ELSE: a two-floor dungeon walked to its second floor, its last, and a density of nought
 	// places the boss alone (`FCataclysmFloorPopulator::Populate` places it before it asks the density for anything).
-	// NOT A ONE-FLOOR DUNGEON: one floor or fewer has no bottom to put a boss on
-	// (`FCataclysmDungeonFloorRules::BossAtTheExit`, since issue #1465), which window b4-w1 found this test assuming.
 	const FCreatureCataclysmScene Scene = MakeCreatureCataclysmScene(World, /*bStartPlay=*/false, /*Density=*/0.0f);
 	if (!TestTrue(TEXT("set-up: a dungeon game mode and a run"), Scene.IsUsable()))
 	{

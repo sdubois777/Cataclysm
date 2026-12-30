@@ -4984,7 +4984,7 @@ private:
 
 	/**
 	 * Whether this is the dungeon's final floor, whose exit holds its final boss: at or past
-	 * the dungeon's floor count, when it has more than one floor. The same test
+	 * the dungeon's floor count, in a dungeon of the empire or of more than one floor. The same test
 	 * `FCataclysmDungeonFloorRules::BossAtTheExit` makes of depth.
 	 */
 	bool IsTheFinalFloorForItsBoss() const;
@@ -5522,8 +5522,8 @@ private:
 
 	/**
 	 * Supply Lines: this floor's wagon beside the player's arrival, where a new floor is populated, with what health it has
-	 * left. `Saved` is a loaded walk's record, which says how far it had rolled. In an arena whose waves walk in and on a
-	 * Cataclysm boss's floor it stands aside and cannot be hurt. None on the dark floor under a chasm, nor once destroyed.
+	 * left. `Saved` is a loaded walk's record, which says how far it had rolled. None in a Horde arena, on a Cataclysm
+	 * boss's floor, on the dark floor under a chasm, nor once destroyed.
 	 */
 	void PlaceTheWagon(const struct FCataclysmSavedWalk* Saved = nullptr);
 

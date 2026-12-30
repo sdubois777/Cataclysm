@@ -1471,8 +1471,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierHollowPoolTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `UCataclysmDungeonModifierRules::HollowPoolFor`: without Lightforged Walls, Those in the Dark and Supply Lines at every
- * tier, and without the Demonic Guide at tier 1. CONTROL: the other rows stay, in their order.
+ * `UCataclysmDungeonModifierRules::HollowPoolFor`: without Lightforged Walls, Those in the Dark, Supply Lines and The Reaper
+ * at every tier, and without the Demonic Guide at tier 1. The Reaper since 2026-12-30: the owner, 2026-12-27, "We need to
+ * make it so the reaper can't spawn on the void quest dungeons". CONTROL: the other rows stay, in their order.
  */
 bool FCataclysmDungeonModifierHollowPoolTest::RunTest(const FString& Parameters)
 {
@@ -1486,13 +1487,131 @@ bool FCataclysmDungeonModifierHollowPoolTest::RunTest(const FString& Parameters)
 	Pool.Add(Make(TEXT("Celestial_Lightforged_Walls"), ECataclysmType::Celestial, 10.0f));
 	Pool.Add(Make(TEXT("Void_Shadowy_Enemies"), ECataclysmType::Void, 10.0f));
 	Pool.Add(Make(TEXT("War_Supply_Lines"), ECataclysmType::War, 20.0f));
+	Pool.Add(Make(TEXT("Death_The_Reaper"), ECataclysmType::Death, 20.0f));
 
 	const TArray<FCataclysmDungeonModifier> First = Rules::HollowPoolFor(Pool, 1);
-	TestTrue(TEXT("at tier 1 four rows go and the others keep their order"),
+	TestTrue(TEXT("at tier 1 five rows go, The Reaper among them, and the others keep their order"),
 			 First.Num() == 2 && First[0].RowKey == Pool[0].RowKey && First[1].RowKey == Pool[4].RowKey);
 	const TArray<FCataclysmDungeonModifier> Second = Rules::HollowPoolFor(Pool, 2);
-	TestTrue(TEXT("at tier 2 the Guide stays and the three still go"),
+	TestTrue(TEXT("at tier 2 the Guide stays and the four still go"),
 			 Second.Num() == 3 && Second[1].RowKey == Rules::DemonicGuideKey() && Second[2].RowKey == Pool[4].RowKey);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierHordePoolTest,
+	"Cataclysm.DungeonModifiers.AHordeNeverDrawsARowThatCannotWorkInAnArenaAndTheLastBosssDungeonDrawsNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-27: no Supply Lines, no Blood Bond and no Demonic Guide in a Horde dungeon. A tier 8 run whose pool is
+ * those three, The Reaper and eight rows of no meaning: 200 Horde dungeons draw none of the three and still their number of
+ * rows, 200 Cataclysm dungeons draw nothing, the Corrupted Stalker included. CONTROLS: 200 plain dungeons draw each of the
+ * three, and The Reaper is still drawn for a Horde (the owner, 2026-12-09, "It should be allowed").
+ */
+bool FCataclysmDungeonModifierHordePoolTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierTest;
+	using Rules = UCataclysmDungeonModifierRules;
+
+	UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 30, /* DifficultyTier */ 8);
+	const TArray<FName> TheThree = { FName(TEXT("War_Supply_Lines")), FName(TEXT("Demonic_Blood_Bond")),
+									 Rules::DemonicGuideKey() };
+	const FName Reaper(TEXT("Death_The_Reaper"));
+	Run->ActiveCataclysms = { ECataclysmType::War };
+	Run->ModifierPool = { Make(TEXT("War_Supply_Lines"), ECataclysmType::War, 20.0f),
+						  Make(TEXT("Demonic_Blood_Bond"), ECataclysmType::War, 20.0f),
+						  Make(*Rules::DemonicGuideKey().ToString(), ECataclysmType::War, 10.0f),
+						  Make(*Reaper.ToString(), ECataclysmType::War, 20.0f),
+						  Make(*Rules::CorruptedStalkerKey().ToString(), ECataclysmType::None, 20.0f) };
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		Run->ModifierPool.Add(Make(*FString::Printf(TEXT("War_%d"), Index), ECataclysmType::War, 5.0f));
+	}
+	const FScopedStalkerRoll Rolls(0.0f); // Every dungeon that may carry the Corrupted Stalker carries it.
+
+	TMap<FName, int32> InHordes;
+	TMap<FName, int32> InPlain;
+	int32 Fewest = MAX_int32;
+	int32 OnTheLastBoss = 0;
+	for (int32 Id = 0; Id < 200; ++Id)
+	{
+		FCataclysmDungeon Horde = Dungeon(Id, ECataclysmDungeonSubType::Horde);
+		FCataclysmDungeon Plain = Dungeon(Id, ECataclysmDungeonSubType::None);
+		FCataclysmDungeon Last = Dungeon(Id, ECataclysmDungeonSubType::None);
+		Last.Type = ECataclysmDungeonType::Cataclysm;
+		Run->GiveModifiers(Horde);
+		Run->GiveModifiers(Plain);
+		Run->GiveModifiers(Last);
+		Fewest = FMath::Min(Fewest, SlotsOf(Horde).Num());
+		OnTheLastBoss += Last.Modifiers.Num();
+		for (const FName& Row : Horde.Modifiers)
+		{
+			++InHordes.FindOrAdd(Row);
+		}
+		for (const FName& Row : Plain.Modifiers)
+		{
+			++InPlain.FindOrAdd(Row);
+		}
+	}
+	for (const FName& Row : TheThree)
+	{
+		TestEqual(FString::Printf(TEXT("**no Horde dungeon draws %s**"), *Row.ToString()), InHordes.FindRef(Row), 0);
+		TestTrue(FString::Printf(TEXT("CONTROL: a plain one does draw %s"), *Row.ToString()), InPlain.FindRef(Row) > 0);
+	}
+	TestTrue(TEXT("CONTROL: The Reaper is still drawn for a Horde"), InHordes.FindRef(Reaper) > 0);
+	TestEqual(TEXT("and a Horde dungeon still draws its number of rows"), Fewest,
+			  Rules::CountFor(8, ECataclysmDungeonSubType::Horde));
+	TestEqual(TEXT("**the last boss's dungeon carries nothing**"), OnTheLastBoss, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModifierDropTest,
+	"Cataclysm.DungeonModifiers.ADungeonAlreadyStandingLosesTheRowsThatCannotWorkThereAndTheirDanger",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmEmpireRun::DropModifiersThatCannotWork`, which a loaded save asks: a Horde dungeon that drew Blood Bond and
+ * Supply Lines before the rule keeps only its other row, and its danger is that row's; a Void Quest dungeon loses The
+ * Reaper; a last-boss dungeon loses all. CONTROL: a plain dungeon with the same rows keeps them. A second call drops none.
+ */
+bool FCataclysmDungeonModifierDropTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierTest;
+
+	UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 30, /* DifficultyTier */ 3);
+	const FName Bond(TEXT("Demonic_Blood_Bond"));
+	const FName Wagon(TEXT("War_Supply_Lines"));
+	const FName Reaper(TEXT("Death_The_Reaper"));
+	const FName Works(TEXT("War_Works"));
+	Run->ModifierPool = { Make(*Bond.ToString(), ECataclysmType::Demonic, 20.0f), Make(*Wagon.ToString(), ECataclysmType::War, 15.0f),
+						  Make(*Reaper.ToString(), ECataclysmType::Death, 10.0f), Make(*Works.ToString(), ECataclysmType::War, 5.0f) };
+	const auto Standing = [&](int32 Id, ECataclysmDungeonType Type, ECataclysmDungeonSubType SubType, ECataclysmType Sender)
+	{
+		FCataclysmDungeon Made = Dungeon(Id, SubType);
+		Made.Type = Type;
+		Made.Cataclysm = Sender;
+		Made.Modifiers = { Bond, Wagon, Reaper, Works };
+		Made.ModifierScore = 50.0f;
+		return Made;
+	};
+	Run->Dungeons = {
+		Standing(1, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Horde, ECataclysmType::War),
+		Standing(2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Hollow, ECataclysmType::Void),
+		Standing(3, ECataclysmDungeonType::Cataclysm, ECataclysmDungeonSubType::None, ECataclysmType::War),
+		Standing(4, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None, ECataclysmType::War) };
+
+	TestEqual(TEXT("eight rows are dropped"), Run->DropModifiersThatCannotWork(), 8);
+	TestTrue(TEXT("**the Horde dungeon keeps The Reaper and the row that works**"),
+			 Run->Dungeons[0].Modifiers == TArray<FName>({ Reaper, Works }));
+	TestEqual(TEXT("and their danger"), Run->Dungeons[0].ModifierScore, 15.0f);
+	TestTrue(TEXT("**the Void's Quest dungeon keeps Blood Bond and the row that works**"),
+			 Run->Dungeons[1].Modifiers == TArray<FName>({ Bond, Works }));
+	TestEqual(TEXT("and their danger, too"), Run->Dungeons[1].ModifierScore, 25.0f);
+	TestEqual(TEXT("the last boss's dungeon keeps none"), Run->Dungeons[2].Modifiers.Num(), 0);
+	TestEqual(TEXT("and no danger"), Run->Dungeons[2].ModifierScore, 0.0f);
+	TestEqual(TEXT("CONTROL: the plain dungeon keeps its four"), Run->Dungeons[3].Modifiers.Num(), 4);
+	TestEqual(TEXT("CONTROL: and its danger"), Run->Dungeons[3].ModifierScore, 50.0f);
+	TestEqual(TEXT("a second call drops none"), Run->DropModifiersThatCannotWork(), 0);
 	return true;
 }
 

@@ -6624,6 +6624,55 @@ bool FCataclysmSaveLoadEchoesStruckTest::RunTest(const FString&)
 }
 
 /**
+ * A HORDE DUNGEON SAVED WITH BLOOD BOND AND SUPPLY LINES CAN BE FINISHED ONCE LOADED: neither is carried any more, by the
+ * dungeon or by the wave stood in, no wagon stands there, and no enemy is bound. A Horde that stood before 2026-12-30 may
+ * have drawn them; the owner, 2026-12-27: "Blood Bond can't spawn in horde dungeons, or at least shouldn't be counted in
+ * order to finish the dungeon". CONTROL: the row beside them, which works in an arena, is still carried.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadHordeRowsTest,
+	"Cataclysm.SaveLoad.AHordeDungeonSavedWithBloodBondAndSupplyLinesLoadsWithoutThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadHordeRowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		const FName Bond(Effects::BloodBondKey);
+		const FName Wagon(Effects::SupplyLinesKey);
+		const FName Works(Effects::StarvationCurseKey);
+		return ARoundTripOfRows(*this, {Bond, Wagon, Works},
+			[this, Bond, Wagon](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&, FPinnedDungeonSeed&)
+			{
+				return TestTrue(TEXT("set-up: the dungeon is saved carrying both"),
+								Mode.DungeonModifiers.Contains(Bond) && Mode.DungeonModifiers.Contains(Wagon))
+					&& TestTrue(TEXT("set-up: in a wave"), Mode.FloorBrief.bWaveWalksIn);
+			},
+			[this, Bond, Wagon, Works](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&,
+									   const FCataclysmLoadReport&)
+			{
+				TestTrue(TEXT("set-up: it is a wave again"), Mode.FloorBrief.bWaveWalksIn);
+				TestFalse(TEXT("**the dungeon no longer carries Blood Bond**"), Mode.DungeonModifiers.Contains(Bond));
+				TestFalse(TEXT("**nor Supply Lines**"), Mode.DungeonModifiers.Contains(Wagon));
+				TestFalse(TEXT("**and the wave does neither**"),
+						  Mode.FloorBrief.Modifiers.Contains(Bond) || Mode.FloorBrief.Modifiers.Contains(Wagon));
+				TestTrue(TEXT("no wagon stands there"), Mode.SupplyWagonNow() == nullptr);
+				TestTrue(TEXT("CONTROL: the row that works in an arena is still carried"),
+						 Mode.DungeonModifiers.Contains(Works) && Mode.FloorBrief.Modifiers.Contains(Works));
+				int32 Bound = 0;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					Bound += IsValid(Enemy) && Enemy->bBloodBonded ? 1 : 0;
+				}
+				TestEqual(TEXT("no enemy is bound"), Bound, 0);
+			},
+			ECataclysmDungeonSubType::Horde);
+	});
+}
+
+/**
  * Echoes standing and not yet struck at the save rise again after the load, and each still strikes once it comes within
  * its reach: the strike still owed is kept, its clock restarted (D1). Issue #753, Group 3d-1, ruled 2026-10-30 (Q1);
  * per echo since issue #2740. Prints "LOAD ECHOES PENDING".

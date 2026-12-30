@@ -152,7 +152,7 @@ def test_the_rows_a_hollow_never_draws_are_the_same() -> None:
     with MODIFIERS_CSV.open(encoding="cp1252", newline="") as handle:
         names = {row["Name"].lstrip("\ufeff"): row["ModifierName"] for row in csv.DictReader(handle)}
     assert [names[key] for key in keys] == list(HOLLOW_NEVER_DRAWS)
-    assert "return RiftPoolFor(Pool, DifficultyTier).FilterByPredicate(" in code, "the Guide's rule is the Rift's"
+    assert "return PoolWithout(RiftPoolFor(Pool, DifficultyTier), Never);" in code, "the Guide's rule is the Rift's"
 
 
 def seal_sentences(header: str) -> list[str]:

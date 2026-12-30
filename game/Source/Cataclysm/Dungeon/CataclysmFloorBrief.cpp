@@ -158,16 +158,17 @@ bool FCataclysmDungeonFloorRules::BossAtTheExit(
 	}
 
 	// EVERY ARENA OF A CATACLYSM DUNGEON HOLDS A BOSS, A ONE-ARENA DUNGEON'S INCLUDED: the arena is the boss's room.
-	// Before the floor-count test below, which answers no for a dungeon one floor deep. Slice S3, 2026-12-04.
+	// Slice S3, 2026-12-04.
 	if (Dungeon.bCataclysmArenas || Dungeon.SubType == ECataclysmDungeonSubType::Elite)
 	{
 		return true;
 	}
 
-	// A DUNGEON WITH ONE FLOOR OR FEWER HAS NO BOTTOM TO PUT A BOSS ON. That is
-	// what `ACataclysmDungeonGameMode::IsOnTheLastFloor` says about the same
-	// case: no floor count means no bottom, and descending goes on for ever.
-	if (Dungeon.TotalFloors <= 1)
+	// THE SANDBOX'S FLOOR HAS NO BOTTOM TO PUT A BOSS ON: a floor opened without a dungeon of the empire counts as one
+	// floor deep and its stairs go down for ever (`ACataclysmDungeonGameMode::IsOnTheLastFloor`). A DUNGEON OF THE EMPIRE
+	// CUT TO ONE FLOOR HAS ITS FINAL BOSS THERE. The owner, 2026-12-27: "If you reduce the number of floors in a dungeon
+	// to 1, they stop spawning bosses."
+	if (Dungeon.TotalFloors < 1 || (Dungeon.TotalFloors == 1 && !Dungeon.bOfTheEmpire))
 	{
 		return false;
 	}

@@ -19,7 +19,6 @@
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
-#include "Dungeon/CataclysmTimedClock.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
@@ -137,7 +136,8 @@ FString UCataclysmEmpireMapLayout::CityLabel(const UCataclysmEmpireMap* Map,
 
 	if (City->bFallen)
 	{
-		return FString::Printf(TEXT("%s lost"), *Tier);
+		// AN ERASED CITY IS NOT A LOST ONE: a lost one can be retaken.
+		return City->bErased ? FString::Printf(TEXT("%s erased"), *Tier) : FString::Printf(TEXT("%s lost"), *Tier);
 	}
 
 	// ROUNDED UP, SO A CITY WITH ANYTHING LEFT NEVER READS AS 0%. A player told
@@ -192,7 +192,7 @@ FString UCataclysmEmpireMapLayout::FallenCityDetail(const UCataclysmEmpireRun* R
 	// AN ERASED CITY LEAVES NO FALLEN CITY DUNGEON (`UCataclysmEmpireRun::AddFallenCityDungeon`), and `Retake` refuses it.
 	if (City->bErased)
 	{
-		return TEXT("erased by the Void, it can never be retaken");
+		return FString::Printf(TEXT("erased by the Void with %d Void stacks, it can never be retaken"), City->VoidStacks);
 	}
 
 	// HOW IT COMES BACK, while the dungeon that brings it back stands on it. Issue #2866.
@@ -210,6 +210,63 @@ FString UCataclysmEmpireMapLayout::RiftMark(const UCataclysmEmpireRun* Run, int3
 		return FString();
 	}
 	return Rifts == 1 ? FString(TEXT(", Rift")) : FString::Printf(TEXT(", %d Rifts"), Rifts);
+}
+
+FString UCataclysmEmpireMapLayout::VoidMark(const UCataclysmEmpireMap* Map, int32 CityId)
+{
+	const FCataclysmCity* City = Map != nullptr ? Map->Find(CityId) : nullptr;
+	return City != nullptr && !City->bFallen && City->VoidStacks > 0
+		? FString::Printf(TEXT("\nVoid %d/%d"), City->VoidStacks, UCataclysmEmpireMap::VoidStacksToErase)
+		: FString();
+}
+
+float UCataclysmEmpireMapLayout::CityLabelScale(const UCataclysmEmpireMap* Map, int32 CityId, float Scale)
+{
+	const FCataclysmCity* City = Map != nullptr ? Map->Find(CityId) : nullptr;
+	return VoidMark(Map, CityId).IsEmpty() && !(City != nullptr && City->bErased) ? Scale : Scale * TwoLineLabelShare;
+}
+
+FString UCataclysmEmpireMapLayout::VoidStacksPart(const FCataclysmCity& City)
+{
+	return City.VoidStacks > 0
+		? FString::Printf(TEXT("Void stacks %d / %d"), City.VoidStacks, UCataclysmEmpireMap::VoidStacksToErase)
+		: FString();
+}
+
+int32 UCataclysmEmpireMapLayout::VoidStacksItsHitAdds(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
+	const FCataclysmCity* City = Dungeon != nullptr && Run->Map != nullptr ? Run->Map->Find(Dungeon->CityId) : nullptr;
+	if (City == nullptr || City->bFallen)
+	{
+		return 0;
+	}
+	if (Dungeon->IsHollow())
+	{
+		// EACH OF A HOLLOW'S HITS ADDS MORE THAN THE LAST.
+		const FCataclysmDungeonTimer* Timer = Run->Clock != nullptr ? Run->Clock->FindTimer(DungeonId) : nullptr;
+		return Dungeon->HollowStacksOnto(City->VoidStacks, Timer != nullptr ? Timer->TimesResolved + 1 : 1);
+	}
+	return Dungeon->AddsVoidStacks() ? Dungeon->VoidStacksItAdds() : 0;
+}
+
+FString UCataclysmEmpireMapLayout::CityLossWords(const UCataclysmEmpireRun* Run, int32 CityId, const FString& Name,
+												 float DefenceLost, float PopulationLost, int32 VoidStacksAdded)
+{
+	const FString Points =
+		FString::Printf(TEXT("lost %.0f defence and %.0f people"), DefenceLost, PopulationLost);
+	const FCataclysmCity* City = Run != nullptr && Run->Map != nullptr ? Run->Map->Find(CityId) : nullptr;
+	if (VoidStacksAdded <= 0 || City == nullptr)
+	{
+		return FString::Printf(TEXT("%s %s"), *Name, *Points);
+	}
+	const FString Stacks = FString::Printf(TEXT("took %d Void stack%s%s (%d / %d)"), VoidStacksAdded,
+										   VoidStacksAdded == 1 ? TEXT("") : TEXT("s"),
+										   City->bErased ? TEXT(" and was erased") : TEXT(""), City->VoidStacks,
+										   UCataclysmEmpireMap::VoidStacksToErase);
+	return City->bErased || (DefenceLost <= 0.0f && PopulationLost <= 0.0f)
+		? FString::Printf(TEXT("%s %s"), *Name, *Stacks)
+		: FString::Printf(TEXT("%s %s and %s"), *Name, *Points, *Stacks);
 }
 
 FString UCataclysmEmpireMapLayout::StandingPart(const UCataclysmEmpireRun* Run)
@@ -291,8 +348,13 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	}
 	Words.Add(TEXT("dungeon"));
 
-	return FString::Printf(TEXT("%s of %d floors, %s, %.0f days left"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
-						   *Walk, Run->Clock->DaysUntilResolveFor(DungeonId));
+	// AND WHAT A VOID DUNGEON WILL ADD TO ITS CITY, since 2026-12-30: one of them adds up to three of the ten that erase it.
+	const int32 Adds = VoidStacksItsHitAdds(Run, DungeonId);
+	const FString Then = Adds > 0
+		? FString::Printf(TEXT(", then it adds %d Void stack%s"), Adds, Adds == 1 ? TEXT("") : TEXT("s"))
+		: FString();
+	return FString::Printf(TEXT("%s of %d floors, %s, %.0f days left%s"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
+						   *Walk, Run->Clock->DaysUntilResolveFor(DungeonId), *Then);
 }
 
 FString UCataclysmEmpireMapLayout::WalkDaysShown(float Days)
@@ -332,14 +394,6 @@ FString UCataclysmEmpireMapLayout::WalkPartFor(const UCataclysmEmpireRun* Run, i
 {
 	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
 	return Dungeon != nullptr ? WalkDaysShown(Run->EffectiveWalkDaysFor(*Dungeon)) : FString();
-}
-
-FString UCataclysmEmpireMapLayout::ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
-{
-	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
-	return Dungeon != nullptr && FCataclysmTimedClock::HasOne(*Dungeon)
-		? FCataclysmTimedClock::HowItWorks(Run->DifficultyTier, Dungeon->Floors)
-		: FString();
 }
 
 FString UCataclysmEmpireMapLayout::ProgressLine(const UCataclysmEmpireRun* Run)
@@ -677,8 +731,8 @@ FString UCataclysmEmpireMapLayout::DaysAwayLine(const UCataclysmEmpireRun* Run)
 	for (int32 Index = 0; Index < Away.Cities.Num() && Index < DaysAwayCitiesNamed; ++Index)
 	{
 		const FCataclysmCityLosses& City = Away.Cities[Index];
-		Hit.Add(FString::Printf(TEXT("%s lost %.0f defence and %.0f people"), *CityNameIn(*Run, City.CityId),
-								City.DefenceLost, City.PopulationLost));
+		Hit.Add(CityLossWords(Run, City.CityId, CityNameIn(*Run, City.CityId), City.DefenceLost, City.PopulationLost,
+							  City.VoidStacksAdded));
 	}
 	const int32 MoreHit = Away.Cities.Num() - Hit.Num();
 	if (Hit.IsEmpty())
@@ -918,11 +972,6 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 		? FString()
 		: FString::Printf(TEXT(" (%s)"), *FString::Join(Marks, TEXT(", ")));
 
-	// A TIMED BOSS DUNGEON HAS NO CLOCK (`FCataclysmTimedClock::HasOne`), and says so.
-	const FString NoClock = Boss->SubType == ECataclysmDungeonSubType::Timed
-		? FString(TEXT(" It is Timed, but a boss dungeon has no clock."))
-		: FString();
-
 	// THE ARENAS, AS THE BOX SHOWS THEM, since slice S3: one for each active Cataclysm, which is what is walked. AND EACH
 	// ARENA'S BOSS AND WHAT IT HAS TAKEN, in the order they are fought, since slice S7 (`ArenaBossLine`), so the player
 	// can see it before entering.
@@ -942,9 +991,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 			: FString();
 		return FString::Printf(
 			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each Cataclysm its death stops, %s. %s It stands on "
-				 "no city and never resolves.%s Walk, under this box, enters it.%s"),
+				 "no city and never resolves. Walk, under this box, enters it.%s"),
 			*Marked, Boss->Arenas.Num(), Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"),
-			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *NoClock, *Next);
+			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *Next);
 	}
 
 	// A BOSS WITH NO ARENAS, which only a run built by hand has, as every boss read before S3. THE FLOORS THE ORDINARY
@@ -971,9 +1020,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 	// one figure of days it has.
 	return FString::Printf(
 		TEXT("The Cataclysm boss dungeon%s: %d floor%s, %s, %s. Every ordinary dungeon defeated adds a floor. It stands "
-			 "on no city and never resolves.%s Walk, under this box, enters it."),
+			 "on no city and never resolves. Walk, under this box, enters it."),
 		*Marked, Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"), *AddedPart,
-		*WalkPartFor(Run, Boss->DungeonId), *NoClock);
+		*WalkPartFor(Run, Boss->DungeonId));
 }
 
 // A NAMED NAMESPACE AND NOT AN ANONYMOUS ONE: a unity build joins this file to others, and an anonymous namespace is

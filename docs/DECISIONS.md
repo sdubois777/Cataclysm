@@ -2,6 +2,71 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — Dungeon rules from play: one floor, Horde dungeons, Cow Levels, the wagon, the Timed clock and Void stacks
+
+The project owner reported all of this from play on 2026-12-26 and 2026-12-27. Each point has their words, what was wrong and the rule.
+
+**A dungeon of one floor has its final boss.** "If you reduce the number of floors in a dungeon to 1, they stop spawning bosses. Even the
+abomination quests." Two rules asked for more than one floor. They exist for a floor opened without the empire, whose stairs go down for ever and
+which has no last floor; that one still has no boss. Every dungeon of the empire now has one on its last floor, whatever its depth, and it pays
+what a last boss pays.
+
+**What a Horde dungeon never draws.** "Supply wagon probably shouldn't spawn in horde dungeons", "Blood Bond can't spawn in horde dungeons, or at
+least shouldn't be counted in order to finish the dungeon...", "Demonic Guide shouldn't spawn in horde dungeons". Every dungeon modifier was read
+against the arena. Seventeen cannot work there and are never drawn:
+
+- **They need a way to walk:** Supply Lines, Demonic Guide, Funereal Procession.
+- **Its enemy cannot die, and the last wave has to be cleared:** Blood Bond.
+- **They close or change the stairs, which open only after the last wave:** Blood Gates, Infernal Seals, Sanctioned Passage, Unstable Portal.
+- **They are never placed in an arena, or wait for a cleared floor:** Abyssal Rifts, Those in the Dark, Trial of Endurance, Plague Convergence.
+- **They need halls, and were left out already:** Lightforged Walls, Fragmented Reality, Soul Chains, The Labrynth, Siege Lines.
+
+The Reaper stays in Horde dungeons, as the project owner ruled on 2026-12-09. A last boss's dungeon carries no modifiers at all: its arenas never
+used them, and it still showed them and was scored for them. A dungeon standing in a save loses the rows that cannot work in it when the save is
+loaded, and the danger they added, so it can be finished.
+
+**The Reaper is never drawn for the Void's Quest dungeon.** "We need to make it so the reaper can't spawn on the void quest dungeons". The player has
+to hold a seal there, and the Reaper does not let them stand.
+
+**A Cow Level's floors are never lowered.** "Cow levels aren't supposed to let you reduce the number of floors". Tactical Entry, the empire tree and the
+city upgrade leave them alone, and floors added still deepen it. Where both apply, what is taken only cancels what is added. The upgrade and the
+three nodes that lower floors say "A Cow Level keeps its floors." A Cow Level already standing with fewer floors keeps the floors it has.
+
+**The wagon keeps its damage, and the elite of Blood Bond leaves it alone.** "Supply wagon shouldn't heal inbetween floors, and the Blood Bonded elite
+shouldn't target it". It got a quarter of its health back on each floor until now.
+
+**A Timed dungeon gives less time.** "Timed dungeons are way too generous, and we don't need the long explanation on the empire map screen for them. Just
+say it's a Time dungeon like we do with all the other types." The aim set for this change: the owner's median walk ends with about a quarter of
+its time left.
+
+- **Measured in the owner's game logs of 2026-12-26 to 2026-12-29:** 11 walks of Timed dungeons. Ten ended with 65% to 92% of the time left, one with 24%.
+  A median floor took 153 seconds and 96 kills at tier 1, 82 and 58 at tier 2, 102 and 96 at tier 3, 69 and 78 at tier 4.
+- **Why it was so much:** a kill gave a whole second, and the owner kills one or more a second, so the clock hardly ever fell.
+- **The new figures:** a kill gives 0.25 seconds. A floor gives 200 seconds at tier 1, 110 at tiers 2 and 3, and 90 from tier 4. The last floor gives 45
+  more for its boss. The first floor no longer gives twice its time.
+- **Worked through 56 complete walks of every type**, with 45 seconds added for the boss where a dungeon of one floor had none: the median walk ends with
+  36% left, where the old figures gave 71%. The ten Timed walks among them end at 29%. By tier: 28%, 38%, 46% and 32%. In 13 of the 56 the time would
+  have run out; the owner was in no hurry in most of them, because they had no clock.
+- **Not measured:** tiers 5 to 8, which keep tier 4's figure, and a new character. A level 1 character's first floor once took 459 seconds, which would run
+  out at tier 1.
+- **On the empire map and the city screen only the type is named.**
+
+**Cities erased with fewer than ten Void stacks.** "I think cities are being "erased by the void" even if they have less than 10 void marks on them." No case was
+found, in the code or in the logs. Only the tenth stack erases a city, and none of about 40 fallen cities in the logs is shown to have been erased
+with fewer. What was wrong is that nothing said how many stacks a city had:
+
+- The count stood only in the city screen.
+- The line about the days a walk took left a Void dungeon's hits out, or said "lost 0 defence and 0 people".
+- An ordinary Void dungeon adds up to 3 stacks and did not say so, and several can run out during one walk.
+
+So the map's box counts them ("Void 4/10"), a Void dungeon's line says what it will add, the days away name what each city took and holds, and an
+erased city says so with its count. A hit's stacks are a new saved value; a save without it reads 0.
+
+**Whose decision.** The rules are the project owner's. The fourteen further modifiers, every figure of the clock, the Cow Level's sum and the
+wording are judgements made while building this, and the project owner has not ruled on them.
+
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".

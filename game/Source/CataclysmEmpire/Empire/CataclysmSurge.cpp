@@ -1563,6 +1563,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// TACTICAL ENTRY HALVES THE ROLL, BEFORE EVERY FLOOR MODIFIER: the owner, 2026-12-17, "it's reduced to half before
 	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's nor a
 	// Hollow's, as no floor modifier below moves one.
+	const int32 BeforeTheHalving = Dungeon.Floors; // A Cow Level's own depth, below.
 	if (!bFixedFloors)
 	{
 		Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);
@@ -1631,6 +1632,16 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 		&& Fixed != ECataclysmDungeonSubType::None)
 	{
 		Dungeon.SubType = Fixed;
+	}
+
+	// A COW LEVEL'S FLOORS ARE NEVER LOWERED: not by Tactical Entry, the empire tree or the city. The owner, 2026-12-27:
+	// "Cow levels aren't supposed to let you reduce the number of floors". Floors added still deepen it: it is what it
+	// rolled plus what is added less what is taken, and never less than it rolled. Put right here, after the draw that
+	// makes it one, so no draw moves; and before the walk, the timer and the bite, which all read its depth.
+	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
+	{
+		Dungeon.Floors = FMath::Max(BeforeTheHalving, BeforeTheHalving + Deeper - Shallower);
+		Dungeon.UpgradeFloors = Dungeon.Floors - BeforeTheHalving;
 	}
 
 	// AND HOW LONG WALKING IT COSTS, WHICH IS NOT THE SAME QUESTION AS HOW DEEP

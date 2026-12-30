@@ -423,6 +423,11 @@ bool FCataclysmEmpireLayoutLabelTest::RunTest(const FString& Parameters)
 			  UCataclysmEmpireMapLayout::CityLabel(Map, 3),
 			  FString(TEXT("Outpost lost")));
 
+	// AND AN ERASED ONE SAYS THAT INSTEAD, since 2026-12-30: a lost city can be retaken and an erased one cannot.
+	TestTrue(TEXT("set-up: ten Void stacks erase city 5"), Map->AddVoidStacks(5, 10));
+	TestTrue(TEXT("an erased city says it is erased"),
+			 UCataclysmEmpireMapLayout::CityLabel(Map, 5).EndsWith(TEXT(" erased")));
+
 	TestEqual(TEXT("no map gives no label"),
 			  UCataclysmEmpireMapLayout::CityLabel(nullptr, 0), FString());
 
@@ -596,7 +601,23 @@ bool FCataclysmEmpireLabelFitsTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	TestTrue(TEXT("there are labels to measure"), Labels.Num() > 0);
+	// AND THE ONES DRAWN SMALLER, since 2026-12-30: a city that holds Void stacks, whose second line says how many, and an
+	// erased one. Each line of the two is measured on its own.
+	TSet<FString> SmallLabels;
+	UCataclysmEmpireMap* Marked = MakeMap();
+	UCataclysmEmpireMap* Erased = MakeMap();
+	for (const FCataclysmCity& City : Marked->Cities)
+	{
+		Marked->AddVoidStacks(City.CityId, 9);
+		Erased->AddVoidStacks(City.CityId, 10);
+		TArray<FString> Lines;
+		(UCataclysmEmpireMapLayout::CityLabel(Marked, City.CityId) + UCataclysmEmpireMapLayout::VoidMark(Marked, City.CityId))
+			.ParseIntoArray(Lines, TEXT("\n"));
+		SmallLabels.Append(Lines);
+		SmallLabels.Add(UCataclysmEmpireMapLayout::CityLabel(Erased, City.CityId));
+	}
+
+	TestTrue(TEXT("there are labels to measure"), Labels.Num() > 0 && SmallLabels.Num() > 0);
 
 	// THE SAME ARITHMETIC THE BUTTON DOES. See
 	// `UCataclysmChoiceButton::RefreshDisplay`: the font size is the designed
@@ -634,6 +655,14 @@ bool FCataclysmEmpireLabelFitsTest::RunTest(const FString& Parameters)
 			Worst = Needed / Room;
 			WorstLabel = Text;
 		}
+	}
+
+	for (const FString& Text : SmallLabels)
+	{
+		const float Needed = NeededAt(Text, UCataclysmEmpireMapLayout::TwoLineLabelShare);
+		TestTrue(FString::Printf(TEXT("a marked or erased city's \"%s\" needs %.0f pixels of %.0f"), *Text, Needed,
+								 UCataclysmEmpireMapLayout::CityWidthPx),
+				 Needed <= UCataclysmEmpireMapLayout::CityWidthPx);
 	}
 
 	AddInfo(FString::Printf(
@@ -1071,6 +1100,92 @@ bool FCataclysmEmpireCityDetailKindTest::RunTest(const FString& Parameters)
 			  FString(TEXT("Quest dungeon of 25 floors, walk 25 days, 20 days left")));
 	TestEqual(TEXT("a dungeon the run does not hold says nothing"),
 			  UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 999), FString());
+	return true;
+}
+
+/**
+ * THE MAP SAYS HOW MANY VOID STACKS A CITY HOLDS AND WHAT IS COMING. The owner, 2026-12-26: "I think cities are being
+ * "erased by the void" even if they have less than 10 void marks on them." None was: no line of the map counted them, and
+ * the line of the days away left a Void dungeon's hits out. So a city's box counts them, an erased city says how many it
+ * ended with, a Void dungeon's line says what it will add, and the days away say what was added.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireVoidStacksShownTest,
+	"Cataclysm.EmpireScreen.TheMapCountsACitysVoidStacksAndSaysWhatAddsThemAndWhatTheyErased",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireVoidStacksShownTest::RunTest(const FString& Parameters)
+{
+	using Layout = UCataclysmEmpireMapLayout;
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten AsWritten;
+	Run->Begin(7);
+	UCataclysmEmpireMap* Map = Run->Map;
+	if (!TestTrue(TEXT("set-up: the run has a map and a clock"), Map != nullptr && Run->Clock != nullptr))
+	{
+		return false;
+	}
+	const int32 City = 0;
+	const FString Name = Map->Find(City)->Name;
+	Run->Dungeons.Empty();
+	Run->Clock->Timers.Empty();
+	const auto Place = [&](int32 DungeonId, ECataclysmType Sender, int32 Floors)
+	{
+		FCataclysmDungeon Dungeon;
+		Dungeon.DungeonId = DungeonId;
+		Dungeon.CityId = City;
+		Dungeon.CityTier = Map->Find(City)->Tier;
+		Dungeon.Cataclysm = Sender;
+		Dungeon.Floors = Floors;
+		Dungeon.ResolveDays = 9.0f;
+		Run->Dungeons.Add(Dungeon);
+		Run->Clock->AddDungeon(DungeonId, Floors);
+		Run->Clock->SetResolveDays(DungeonId, 9.0f);
+	};
+	const FCataclysmDungeonSpec Spec =
+		UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::Basic, Map->Find(City)->Tier);
+	Place(960, ECataclysmType::Void, Spec.MostFloors);
+	Place(961, ECataclysmType::Void, Spec.LeastFloors);
+	Place(962, ECataclysmType::Death, Spec.MostFloors);
+
+	// NOTHING OF THE VOID ON A CITY IT HAS NOT TOUCHED.
+	TestEqual(TEXT("CONTROL: a city with no stacks has one line"), Layout::VoidMark(Map, City), FString());
+	TestEqual(TEXT("CONTROL: at the map's size"), Layout::CityLabelScale(Map, City, 1.0f), 1.0f);
+
+	// WHAT EACH DUNGEON WILL ADD.
+	TestTrue(TEXT("**the deepest Void dungeon says it adds three**"),
+			 Layout::CityDetailDungeonLine(Run, 960).EndsWith(TEXT(", 9 days left, then it adds 3 Void stacks")));
+	TestTrue(TEXT("and the shallowest one"),
+			 Layout::CityDetailDungeonLine(Run, 961).EndsWith(TEXT(", 9 days left, then it adds 1 Void stack")));
+	TestTrue(TEXT("CONTROL: Death's says nothing of them"),
+			 Layout::CityDetailDungeonLine(Run, 962).EndsWith(TEXT(", 9 days left")));
+
+	// NINE STACKS: THE CITY STANDS, AND ITS BOX COUNTS THEM.
+	TestFalse(TEXT("**nine stacks do not erase a city**"), Map->AddVoidStacks(City, 9));
+	TestFalse(TEXT("it stands"), Map->Find(City)->bFallen);
+	TestEqual(TEXT("**its box counts them**"), Layout::VoidMark(Map, City), FString(TEXT("\nVoid 9/10")));
+	TestEqual(TEXT("in smaller words, for the second line"), Layout::CityLabelScale(Map, City, 1.0f),
+			  Layout::TwoLineLabelShare);
+	TestEqual(TEXT("and what it took, with how many it holds"), Layout::CityLossWords(Run, City, Name, 0.0f, 0.0f, 3),
+			  Name + TEXT(" took 3 Void stacks (9 / 10)"));
+	TestEqual(TEXT("with what else it lost"), Layout::CityLossWords(Run, City, Name, 40.0f, 86.0f, 1),
+			  Name + TEXT(" lost 40 defence and 86 people and took 1 Void stack (9 / 10)"));
+	TestEqual(TEXT("CONTROL: a city that took none reads as before"), Layout::CityLossWords(Run, City, Name, 40.0f, 86.0f, 0),
+			  Name + TEXT(" lost 40 defence and 86 people"));
+
+	// THE TENTH, FROM A DUNGEON OF THE VOID WHOSE TIMER RUNS OUT, AND THE DAYS AWAY SAY SO.
+	Run->Clock->SetResolveDays(961, 1.0f);
+	const int32 From = Run->Day();
+	const TArray<FCataclysmDayReport> Days = Run->AdvanceDays(1);
+	Run->NoteDaysAway(From, Run->Day(), Days, /*bEndedInAClear*/ false);
+	TestTrue(TEXT("set-up: the tenth stack erased it"), Map->Find(City)->bErased);
+	const FString Away = Layout::DaysAwayLine(Run);
+	AddInfo(FString::Printf(TEXT("VOID STACKS SHOWN: \"%s\" | \"%s\""), *Away, *Layout::FallenCityDetail(Run, City)));
+	TestTrue(TEXT("**the days away name the stack and the count it was erased at**"),
+			 Away.Contains(Name + TEXT(" took 1 Void stack and was erased (10 / 10)")));
+	TestEqual(TEXT("**and the erased city says how many it had**"), Layout::FallenCityDetail(Run, City),
+			  FString(TEXT("erased by the Void with 10 Void stacks, it can never be retaken")));
+	TestEqual(TEXT("an erased city's box has no second line"), Layout::VoidMark(Map, City), FString());
 	return true;
 }
 

@@ -985,6 +985,10 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.Clock->CurrentDungeonId = Record.CurrentDungeonId;
 	Run.Clock->Timers = Record.DungeonTimers;
 	Run.Dungeons = Record.Dungeons;
+	if (const int32 Dropped = Run.DropModifiersThatCannotWork(); Dropped > 0)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("The saved dungeons carried %d modifiers that cannot work in them; they are gone."), Dropped);
+	}
 	Run.OwedDays = Record.DaysOwed;
 
 	// THE SCHEDULER. Its mode and rung came through `Begin`.

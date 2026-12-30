@@ -2582,8 +2582,7 @@ public:
 	 *   under the owner's delegation, because uncapped damage over a long dungeon could make
 	 *   a fight the player cannot survive; a play-test point. The uncapped health is one too.
 	 * - THE FINAL BOSS ONLY: the Gatekeeper the last floor places at its exit, even in an
-	 *   Elite dungeon where every floor ends with one. A dungeon of one floor has no final
-	 *   boss at its exit, so there the row feeds nothing.
+	 *   Elite dungeon where every floor ends with one.
 	 * - THE PLAYER'S KILLS OF UNMARKED CREATURES, only on floors carrying the row. A risen
 	 *   creature's second death feeds nothing. The total empties when the player leaves.
 	 */

@@ -38,7 +38,7 @@
  *
  * WHAT THESE COVER: the figures of every tier; which dungeons have a clock; what a floor and a kill give; the death at
  * nought and that it is an ordinary one; that the clock stands still while the game is paused; the save; the items the
- * last floor's boss drops for the time left; and the words a player reads before entering. NOT COVERED: how the clock and
+ * last floor's boss drops for the time left; and that the empire map only names the type. NOT COVERED: how the clock and
  * the line under it look on the screen, which no headless run draws.
  */
 namespace CataclysmTimedDungeonTest
@@ -184,37 +184,37 @@ namespace CataclysmTimedDungeonTest
 		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
 	bool TestClass::RunTest(const FString& Parameters)
 
-/** The clock alone: each tier's seconds, the first and the last floor's, a kill's, what stops it, and how it is shown. */
+/** The clock alone: each tier's seconds, the last floor's, a kill's, what stops it, and how it is shown. */
 CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedFiguresTest, "Cataclysm.TimedDungeon.EachTierGivesItsSecondsAndTheyCarryOver")
 {
 	using namespace CataclysmTimedDungeonTest;
 
-	const float Expected[] = {180.0f, 165.0f, 150.0f, 135.0f, 120.0f, 105.0f, 90.0f, 75.0f};
+	const float Expected[] = {200.0f, 110.0f, 110.0f, 90.0f, 90.0f, 90.0f, 90.0f, 90.0f};
 	for (int32 AtTier = 1; AtTier <= 8; ++AtTier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d: a floor's seconds"), AtTier), Clock::SecondsAFloor(AtTier),
 				  Expected[AtTier - 1]);
 	}
-	TestEqual(TEXT("a tier below the first is the first"), Clock::SecondsAFloor(0), 180.0f);
-	TestEqual(TEXT("and one above the last is the last"), Clock::SecondsAFloor(9), 75.0f);
+	TestEqual(TEXT("a tier below the first is the first"), Clock::SecondsAFloor(0), 200.0f);
+	TestEqual(TEXT("and one above the last is the last"), Clock::SecondsAFloor(9), 90.0f);
 
 	Clock One;
-	One.ReachFloor(1, true, false);
+	One.ReachFloor(1, false);
 	One.NoteKill();
 	TestEqual(TEXT("CONTROL: a clock that has not begun is given nothing"), One.SecondsLeft(), 0.0f);
 	TestFalse(TEXT("and never runs out"), One.Step(1.0f));
 
 	One.Begin();
-	One.ReachFloor(1, true, false);
-	TestEqual(TEXT("the first floor gives twice its seconds"), One.SecondsLeft(), 360.0f);
+	One.ReachFloor(1, false);
+	TestEqual(TEXT("the first floor gives a floor's seconds and no more"), One.SecondsLeft(), 200.0f);
 	TestFalse(TEXT("play takes seconds off"), One.Step(100.0f));
-	One.ReachFloor(1, false, false);
-	TestEqual(TEXT("what is left carries over to the next floor"), One.SecondsLeft(), 440.0f);
+	One.ReachFloor(1, false);
+	TestEqual(TEXT("what is left carries over to the next floor"), One.SecondsLeft(), 300.0f);
 	One.NoteKill();
-	TestEqual(TEXT("a kill gives one"), One.SecondsLeft(), 441.0f);
-	One.ReachFloor(1, false, true);
-	TestEqual(TEXT("the last floor gives its seconds and a minute"), One.SecondsLeft(), 681.0f);
-	TestEqual(TEXT("and all of it is counted as given"), One.SecondsGiven(), 781.0f);
+	TestEqual(TEXT("a kill gives a quarter of a second"), One.SecondsLeft(), 300.25f);
+	One.ReachFloor(1, true);
+	TestEqual(TEXT("the last floor gives its seconds and 45 more"), One.SecondsLeft(), 545.25f);
+	TestEqual(TEXT("and all of it is counted as given"), One.SecondsGiven(), 645.25f);
 	TestTrue(TEXT("it runs out"), One.Step(1000.0f));
 	TestEqual(TEXT("at nought and not below"), One.SecondsLeft(), 0.0f);
 	TestTrue(TEXT("and says so again on the next step, for a character something kept alive"), One.Step(0.25f));
@@ -251,37 +251,34 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedWalkTest, "Cataclysm.TimedDungeon.On
 								Scene.Runs() ? TEXT("yes") : TEXT("no"), Scene.Left()));
 		TestEqual(FString::Printf(TEXT("%s: whether a clock runs"), Case.Name), Scene.Runs(), Case.bHasOne);
 		TestEqual(FString::Printf(TEXT("%s: its first floor's seconds"), Case.Name), Scene.Left(),
-				  Case.bHasOne ? 330.0f : 0.0f);
+				  Case.bHasOne ? 110.0f : 0.0f);
 
-		// WHAT THE PLAYER READS BEFORE ENTERING, on the empire map and the city screen.
-		const FString Told = UCataclysmEmpireMapLayout::ClockPartFor(Scene.Instance->EmpireRun, Dungeon);
-		TestEqual(FString::Printf(TEXT("%s: whether its clock is explained"), Case.Name), !Told.IsEmpty(), Case.bHasOne);
-		if (Case.Type == ECataclysmDungeonType::Cataclysm)
-		{
-			TestTrue(TEXT("a Timed boss dungeon says it has no clock"),
-					 UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Scene.Instance->EmpireRun)
-						 .Contains(TEXT("It is Timed, but a boss dungeon has no clock.")));
-		}
+		// THE EMPIRE MAP ONLY NAMES THE TYPE, as it does every other: the owner, 2026-12-27, "we don't need the long
+		// explanation on the empire map screen for them".
+		const FString Told = Case.Type == ECataclysmDungeonType::Cataclysm
+			? UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Scene.Instance->EmpireRun)
+			: UCataclysmEmpireMapLayout::CityDetailDungeonLine(Scene.Instance->EmpireRun, Dungeon);
+		TestFalse(FString::Printf(TEXT("%s: the empire map does not explain a clock: %s"), Case.Name, *Told),
+				  Told.IsEmpty() || Told.Contains(TEXT("clock")));
 		if (!Case.bHasOne)
 		{
 			continue;
 		}
-		TestTrue(TEXT("with this tier's own figure"),
-				 Told.Contains(TEXT("Each floor gives 2:45, the first one twice that, the last one 1:00 more.")));
+		TestTrue(FString::Printf(TEXT("%s: it is named Timed"), Case.Name), Told.StartsWith(TEXT("Timed ")));
 
 		TestTrue(TEXT("set-up: down to floor 2"), Scene.Mode->GoDownOneFloor(Scene.Character));
-		TestEqual(TEXT("floor 2 adds its seconds to what is left"), Scene.Left(), 495.0f);
+		TestEqual(TEXT("floor 2 adds its seconds to what is left"), Scene.Left(), 220.0f);
 		TestTrue(TEXT("set-up: down to floor 3, the last"),
 				 Scene.Mode->GoDownOneFloor(Scene.Character) && Scene.Mode->IsOnTheLastFloor());
-		TestEqual(TEXT("the last floor adds a minute more"), Scene.Left(), 720.0f);
+		TestEqual(TEXT("the last floor adds 45 seconds more"), Scene.Left(), 375.0f);
 		Scene.Mode->LeaveEmpireDungeon();
 		TestFalse(TEXT("and no clock runs once the dungeon is left"), Scene.Runs());
 	}
 	return true;
 }
 
-/** The player's kill gives a second. CONTROLS: a creature whose death pays nothing, and one another creature killed. */
-CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedKillTest, "Cataclysm.TimedDungeon.AKillThatPaysGivesASecondAndNoOtherDeathDoes")
+/** The player's kill gives a quarter of a second. CONTROLS: a creature whose death pays nothing, and one another creature killed. */
+CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedKillTest, "Cataclysm.TimedDungeon.AKillThatPaysGivesTimeAndNoOtherDeathDoes")
 {
 	using namespace CataclysmTimedDungeonTest;
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest;
@@ -318,7 +315,7 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedKillTest, "Cataclysm.TimedDungeon.AK
 
 	KillByABlow(Scene.Character, Paying);
 	TestTrue(TEXT("set-up: the player's victim died"), UCataclysmSkillEffects::IsDead(Paying));
-	TestEqual(TEXT("the player's kill gives a second"), Scene.Left(), Before + 1.0f);
+	TestEqual(TEXT("the player's kill gives a quarter of a second"), Scene.Left(), Before + 0.25f);
 	return true;
 }
 
@@ -453,14 +450,14 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedSaveTest, "Cataclysm.TimedDungeon.AL
 			return false;
 		}
 		TestTrue(FString::Printf(TEXT("%s: the clock runs"), Case), Scene.Runs());
-		TestEqual(FString::Printf(TEXT("%s: the seconds left"), Case), Scene.Left(), bFromBeforeTheClock ? 165.0f : Left);
+		TestEqual(FString::Printf(TEXT("%s: the seconds left"), Case), Scene.Left(), bFromBeforeTheClock ? 110.0f : Left);
 		TestEqual(FString::Printf(TEXT("%s: the seconds given"), Case), Scene.Mode->ClockOfTheWalk().SecondsGiven(),
-				  bFromBeforeTheClock ? 165.0f : Given);
+				  bFromBeforeTheClock ? 110.0f : Given);
 	}
 	return true;
 }
 
-/** The scale alone, at each side of both steps, worked by hand; and the words that state it for a dungeon of 12 floors. */
+/** The scale alone, at each side of both steps, worked by hand; and the items of a dungeon of one floor. */
 CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedLootScaleTest, "Cataclysm.TimedDungeon.AQuarterAndAHalfOfTheTimeLeftAddItems")
 {
 	using namespace CataclysmTimedDungeonTest;
@@ -472,16 +469,9 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedLootScaleTest, "Cataclysm.TimedDunge
 		TestEqual(FString::Printf(TEXT("%d items with %.2f%% of the time left"), Row.Items, Row.Share * 100.0f),
 				  Clock::ItemsWithLeft(Row.Items, Row.Share), Row.Dropped);
 	}
-	TestTrue(TEXT("the entry text states the scale in this dungeon's own numbers"),
-			 Clock::HowItWorks(1, 12).Contains(TEXT("That boss is sure to drop 3 items besides its other loot: 5 with 25% or "
-													"more of all the time given still left, 6 with 50% or more.")));
-
-	// A DUNGEON OF ONE FLOOR HAS NO BOSS, so nothing is said of one's items.
-	TestEqual(TEXT("one floor: no boss and no items"), Clock::LastBossItems(1), 0);
+	// A DUNGEON OF ONE FLOOR HAS A BOSS TOO, since 2026-12-30, and so its items.
+	TestEqual(TEXT("one floor: two items"), Clock::LastBossItems(1), 2);
 	TestEqual(TEXT("CONTROL: two floors: two items"), Clock::LastBossItems(2), 2);
-	TestFalse(TEXT("one floor: the entry text promises no items"), Clock::HowItWorks(1, 1).Contains(TEXT("sure to drop")));
-	TestTrue(TEXT("one floor: and says that there is no boss"),
-			 Clock::HowItWorks(1, 1).Contains(TEXT("A dungeon of one floor has no boss, so the clock runs until you leave.")));
 	return true;
 }
 
@@ -496,8 +486,8 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedLootTest, "Cataclysm.TimedDungeon.Th
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest;
 
 	struct FCase { ECataclysmDungeonSubType SubType; int32 SecondsPlayed; int32 Items; };
-	for (const FCase& Case : {FCase{ECataclysmDungeonSubType::Timed, 300, 4}, FCase{ECataclysmDungeonSubType::Timed, 480, 3},
-							  FCase{ECataclysmDungeonSubType::Timed, 600, 2}, FCase{ECataclysmDungeonSubType::None, 0, 2}})
+	for (const FCase& Case : {FCase{ECataclysmDungeonSubType::Timed, 150, 4}, FCase{ECataclysmDungeonSubType::Timed, 250, 3},
+							  FCase{ECataclysmDungeonSubType::Timed, 320, 2}, FCase{ECataclysmDungeonSubType::None, 0, 2}})
 	{
 		FTimedScene Scene;
 		const int32 Dungeon = Scene.IsUsable() ? BeginARunWith(Scene, Case.SubType, ECataclysmDungeonType::Basic) : INDEX_NONE;
