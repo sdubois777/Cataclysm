@@ -2,6 +2,9 @@
 
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 
+// ITS OWN, and not what a neighbour in the build's group brings along: the rows below name the class's stats and its trap type (2026-12-30).
+#include "AbilitySystem/CataclysmMinion.h"
+
 /**
  * War's machines, as "The bodies of War's machines" in `docs/Skill_Looks.md` describes them. `tools/import_machines.py` makes
  * the files. The places are those of the models (`tools/models/war_machine_places.py`), turned from Blender's axes to
