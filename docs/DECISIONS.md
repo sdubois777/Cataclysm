@@ -47,7 +47,9 @@ than its flight.
 | What | Its text | What holds it |
 |---|---|---|
 | Backswing, The Whole Weight, Warlord's Decree, Skull Splitter | "Draw the greatsword back and hold. Release at any time" | the hold |
-| Restless Spirits, Shard Rain, every rack | "Let six restless spirits loose over 2 seconds" | the rack while it throws; not their flight |
+| Restless Spirits, Shard Rain, every rack but the next two | "Let six restless spirits loose over 2 seconds" | the rack while it throws; not their flight |
+| None Spared with DTH-XB-U-1 | "Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more" | the rack, and after it the flight of its bolts: one that kills adds a bolt |
+| Artillery Barrage with WAR-XB-U-3 | "each bolt bursts twice, the second burst 0.5 seconds later for 50% damage" | the rack, and after it its last second burst |
 | Wraith Knife with DTH-DAG-S-2 | "Casting Wraith Knife again while it is out takes you to the knife" | the second press has a meaning |
 | Soul Lance with DTH-SPR-S-1 | "stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back" | the second press has a meaning |
 | Emberhurl with DEM-GAX-S-1 | "Emberhurl carries you with the greataxe" | until you arrive |
@@ -92,11 +94,11 @@ owner's word decides.
 **This replaces** "For the basic attack only" and "Every other skill runs until its last projectile has finished" in the entry of
 2026-12-21 below, and for a player's own use the rule of 2026-10-12.
 
-**Tests:** `Cataclysm.ReadyAfterTheSwing.`, thirteen, in `game/Source/Cataclysm/Tests/CataclysmReadyAfterTheSwingTests.cpp`: Carom
+**Tests:** `Cataclysm.ReadyAfterTheSwing.`, fifteen, in `game/Source/Cataclysm/Tests/CataclysmReadyAfterTheSwingTests.cpp`: Carom
 held at one, two and three times attack speed among three enemies; every built skill without a cooldown read from the table at each
 of the three, so a row added later is asked too; a held key and whole frames; the throws that still wait; two axes in the air; the
-figures of an earlier use; what a late shot leaves; eruptions; the recall; the wave; a throw with a short cooldown. **Without a
-test:** spread curses, a detonated minion's lance, a soul's leap, an eye, splits, and what the hand looks like.
+figures of an earlier use, and of one begun meanwhile; what a late shot leaves; eruptions; the recall; the wave, and its timer when the
+skill is taken away; a throw with a short cooldown. **Without a test:** spread curses, a detonated minion's lance, a soul's leap, an eye, splits, and what the hand looks like.
 
 ---
 

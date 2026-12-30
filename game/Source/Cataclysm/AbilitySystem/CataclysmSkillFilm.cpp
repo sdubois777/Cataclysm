@@ -63,6 +63,9 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "NiagaraComponent.h"
+#include "NiagaraEffectType.h"
+#include "NiagaraSystem.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "UObject/UObjectIterator.h"
@@ -462,6 +465,22 @@ namespace CataclysmSkillFilm
 			const std::initializer_list<FStand> Scattered = {FStand{FAt(0.0, 0.0), -90.0f}, FStand{FAt(190.0, 160.0), 180.0f}, FStand{FAt(-150.0, 290.0), -90.0f},
 															 FStand{FAt(110.0, 450.0), -90.0f}};
 			Add({TEXT("carom"), 3.8f, FAt(0.0, -450.0), FAt(0.0, 200.0)}, Scattered, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 0.0)}});
+			// THE KEY HELD FOR FIVE SECONDS, five enemies 5 to 9 m off who do not die: a throw begins as the swing before it is over, whatever still
+			// flies (the owner, 2026-12-30). Standing, at three swings a second and with two more projectiles; and running in a curve, at one and a half.
+			const std::initializer_list<FStand> FiveOff = {FStand{FAt(0.0, 50.0), -90.0f}, FStand{FAt(250.0, 120.0), 180.0f}, FStand{FAt(-260.0, 230.0), 0.0f},
+														   FStand{FAt(150.0, 330.0), -90.0f}, FStand{FAt(-60.0, 440.0), -90.0f}};
+			const FAct HoldsTheKey{PressSeconds, ESlot::Heavy, FAt(0.0, 50.0), 0.0f, 5.0f};
+			Add({TEXT("carom_held_fast"), 7.0f, FAt(0.0, -450.0), FAt(0.0, 200.0)}, FiveOff, {HoldsTheKey},
+				TEXT("Positive_Skills_get_1_4_to_projectile_count"));
+			All.Last().WearsRolled = 1.0f / 3.0f;
+			All.Last().HeldAtAttackSpeed = 3.0f;
+			Add({TEXT("carom_held_running"), 7.0f, FAt(260.0, -420.0), FAt(0.0, 200.0)}, FiveOff, {HoldsTheKey});
+			All.Last().HeldAtAttackSpeed = 1.5f;
+			for (int32 Step = 0; Step < 27; ++Step)
+			{
+				const float Heads = FMath::DegreesToRadians(90.0f + 14.4f * Step);
+				All.Last().Acts.Add(FAct{0.1f + 0.2f * Step, ESlot::None, FAt(FMath::Cos(Heads), FMath::Sin(Heads)) * 100000.0, 0.2f});
+			}
 			// THE AXE'S FIRST HOLDER FALLS to its burn, and the axe goes on to the next.
 			Add({TEXT("harrower"), 5.2f, FAt(0.0, -450.0), FAt(0.0, 200.0)}, Scattered, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)}});
 			Happens({{2.0f, EHappens::Weakened, 0, 0.0f}});
@@ -875,6 +894,11 @@ namespace CataclysmSkillFilm
 		/** `-CataclysmSkillFilmCost`: no pictures are taken; each take's frames are timed instead, those of the half second it settles in too. */
 		bool bTiming = false;
 		TArray<float> GameMs;
+		/** What `CountTheThrows` counts in the take that plays. */
+		int32 LastUseNumber = 0;
+		int32 Throws = 0;
+		int32 MostInTheAir = 0;
+		int32 MostEffects = 0;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -1183,6 +1207,7 @@ namespace CataclysmSkillFilm
 					{
 						FCataclysmRolledEnchantment Rolled;
 						Rolled.Positive = Take.Wears ? FName(Take.Wears) : NAME_None;
+						Rolled.PositiveRoll = Take.WearsRolled;
 						Rolled.Negative = Take.Suffers ? FName(Take.Suffers) : NAME_None;
 						Helm.Enchantments.Add(Rolled);
 						Helm.EnchantmentCount = 1;
@@ -1214,6 +1239,11 @@ namespace CataclysmSkillFilm
 			{
 				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 100.0f);
 			}
+			// THE NEXT SCENE HAS THE PLAYER'S OWN AGAIN, from the same `RefreshAttributes`.
+			if (Take.HeldAtAttackSpeed > 0.0f)
+			{
+				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), Take.HeldAtAttackSpeed);
+			}
 			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
 			MakeEverythingReady(*Abilities);
 			if (Take.HuskAt && !UCataclysmDetonation::RaiseHuskAt(&Player, Spot(Run, *Take.HuskAt, 90.0f), Take.Seconds + 1.0f))
@@ -1242,8 +1272,8 @@ namespace CataclysmSkillFilm
 		return true;
 	}
 
-	/** How far the skill in this slot strikes now, or nought. */
-	float ReachOf(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
+	/** The skill in this slot, or null. */
+	const UCataclysmSkillTemplate* SkillIn(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
 	{
 		const UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player);
 		for (const FGameplayAbilitySpec& Spec : Abilities ? Abilities->GetActivatableAbilities() : TArray<FGameplayAbilitySpec>())
@@ -1251,10 +1281,68 @@ namespace CataclysmSkillFilm
 			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
 			if (Skill && Skill->Slot == Slot)
 			{
-				return Skill->ScaledRadiusCm();
+				return Skill;
 			}
 		}
-		return 0.0f;
+		return nullptr;
+	}
+
+	/** How far the skill in this slot strikes now, or nought. */
+	float ReachOf(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmSkillTemplate* const Skill = SkillIn(Player, Slot);
+		return Skill ? Skill->ScaledRadiusCm() : 0.0f;
+	}
+
+	/**
+	 * How often the held skill was used, how many of its shots flew at once, and how many effects of the type that player skills use lived at once.
+	 * THE ENGINE DRAWS NO MORE OF THAT TYPE THAN ITS LIMIT (`tools/generate_effect_types.py`), so a count at the limit says that some were left out,
+	 * and not how many. One line at the end of the filmed take.
+	 */
+	void CountTheThrows(FRun& Run, const FTake& Take, int32 Frame, int32 Last)
+	{
+		const UCataclysmSkillTemplate* const Skill = Take.Acts.IsEmpty() ? nullptr : SkillIn(*Run.Player, Take.Acts[0].Slot);
+		static const TCHAR* const TypesPath = TEXT("/Game/Effects/EffectTypes/FXT_PlayerSkill.FXT_PlayerSkill");
+		const UNiagaraEffectType* const Type = LoadObject<UNiagaraEffectType>(nullptr, TypesPath);
+		if (!Skill || !Type)
+		{
+			if (Frame == 0)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: %s counts nothing: there is no %s"), Take.Name, Skill ? TypesPath : TEXT("skill on its key"));
+			}
+			return;
+		}
+		if (Frame == 0)
+		{
+			Run.LastUseNumber = Skill->UseNumber;
+			Run.Throws = Run.MostInTheAir = Run.MostEffects = 0;
+		}
+		// EACH USE HAS A NUMBER OF ITS OWN, and no swing is as short as a frame.
+		if (Skill->UseNumber != Run.LastUseNumber)
+		{
+			Run.LastUseNumber = Skill->UseNumber;
+			++Run.Throws;
+		}
+		int32 InTheAir = 0;
+		for (TActorIterator<ACataclysmProjectile> Shot(Run.World.Get()); Shot; ++Shot)
+		{
+			InTheAir += !Shot->bFinished && !Shot->IsOnlySeen() && Shot->WasFiredBy(Skill) ? 1 : 0;
+		}
+		int32 Effects = 0;
+		for (TObjectIterator<UNiagaraComponent> Effect; Effect; ++Effect)
+		{
+			const UNiagaraSystem* const System = Effect->GetWorld() == Run.World.Get() && Effect->IsActive() ? Effect->GetAsset() : nullptr;
+			Effects += System && System->GetEffectType() == Type ? 1 : 0;
+		}
+		Run.MostInTheAir = FMath::Max(Run.MostInTheAir, InTheAir);
+		Run.MostEffects = FMath::Max(Run.MostEffects, Effects);
+		if (Run.bFilming && Frame == Last - 1)
+		{
+			UE_LOG(LogCataclysm, Display,
+				   TEXT("SKILL FILM: carom held: %d throws in %.1f s, at most %d axes in the air, at most %d skill effects at once of %d allowed (%s, %s)"),
+				   Run.Throws, FMath::Min(Take.Acts[0].KeySeconds, Take.Seconds - Take.Acts[0].At), Run.MostInTheAir, Run.MostEffects, Type->GetActiveSystemScalabilitySettings().MaxInstances,
+				   Take.Name, ModeNames[Run.Mode]);
+		}
 	}
 
 	/**
@@ -1521,6 +1609,13 @@ namespace CataclysmSkillFilm
 			else if (Now(Act.At + Act.KeySeconds) && Act.Slot != ECataclysmAbilitySlot::BasicAttack)
 			{
 				Abilities->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(Act.Slot));
+			}
+			else if (Take.HeldAtAttackSpeed > 0.0f && Seconds > Act.At && Seconds < Act.At + Act.KeySeconds)
+			{
+				// AS THE GAME'S OWN BINDING DOES on every frame a key is down.
+				Abilities->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Act.Slot));
+				Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(),
+												   Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
 			}
 		}
 		for (const FHappens& One : Take.Happens)
@@ -1880,6 +1975,10 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			if (Take.HeldAtAttackSpeed > 0.0f)
+			{
+				CountTheThrows(Run, Take, Frame, Last);
+			}
 			if (const float ReachCm = Take.RingOf != ECataclysmAbilitySlot::None ? ReachOf(*Run.Player, Take.RingOf) : 0.0f; ReachCm > 0.0f)
 			{
 				DrawDebugCircle(World, Spot(Run, Take.RingAt, 6.0f), ReachCm, 128, FColor(90, 220, 255), /*bPersistentLines=*/false,

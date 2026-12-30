@@ -2576,17 +2576,27 @@ void UCataclysmStrikeSkill::BeginTheWave(const FVector& Apex, const FVector& Fac
 			  /*bAllRound=*/Wave.ArcDegrees > 180.0f);
 
 	// NOT A TIMER OF THIS ABILITY'S OWN, which the end of any use of it clears: the user's ability system keeps it, and the
-	// skill is asked for only while it is still there.
+	// skill is asked for only while it is still there. WITH THE SKILL GONE, its weapon taken off while the wave travels,
+	// the timer ends itself: the wave that held its handle went with the skill.
+	const TSharedRef<FTimerHandle> ItsTimer = MakeShared<FTimerHandle>();
 	World->GetTimerManager().SetTimer(
-		Wave.Timer,
-		FTimerDelegate::CreateWeakLambda(Keeper, [Skill = TWeakObjectPtr<UCataclysmStrikeSkill>(this), Id = Wave.Id]()
+		*ItsTimer,
+		FTimerDelegate::CreateWeakLambda(Keeper, [Skill = TWeakObjectPtr<UCataclysmStrikeSkill>(this), Id = Wave.Id, Keeper, ItsTimer]()
 		{
 			if (UCataclysmStrikeSkill* const Sending = Skill.Get())
 			{
 				Sending->TravelTheWave(Id);
+				return;
+			}
+			// A COPY OF THE HANDLE, because clearing a timer that is running destroys this lambda and what it holds.
+			FTimerHandle Own = *ItsTimer;
+			if (UWorld* const Its = Keeper->GetWorld())
+			{
+				Its->GetTimerManager().ClearTimer(Own);
 			}
 		}),
 		WaveTickSeconds, /*bLoop=*/true, /*InFirstDelay=*/WaveTickSeconds);
+	Wave.Timer = *ItsTimer;
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent a wave on from %.0fcm to %.0fcm, for %.1f%%."), *SkillName,
 		   Wave.FromCm, Wave.ToCm, Wave.Percent);
 }

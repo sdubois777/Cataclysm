@@ -118,6 +118,7 @@ struct FCataclysmUseFigures
  * figures of the use that sent it (`FCataclysmUseFigures`), and it changes none of the use that runs by then.
  *
  * NOTHING WHEN THE SKILL STILL HOLDS THAT USE, by its number: then what is written meanwhile is that use's own and stays.
+ * AND NOTHING IS GIVEN BACK WHEN THE SKILL BEGAN A NEW USE MEANWHILE, by its number too: that use keeps its own figures.
  * And nothing for a skill that is gone, or that is no template.
  */
 struct CATACLYSM_API FCataclysmAsAnEarlierUse
@@ -130,6 +131,8 @@ struct CATACLYSM_API FCataclysmAsAnEarlierUse
 private:
 	TWeakObjectPtr<UCataclysmSkillTemplate> Skill;
 	FCataclysmUseFigures UseThatRuns;
+	/** The number of the earlier use, which the skill holds until this ends or a new use begins. */
+	int32 NumberPutIn = 0;
 };
 
 /** What a worn row changes about a blow that lands later (Fault's two enchantments, 2026-12-23). Read at the first blow. */

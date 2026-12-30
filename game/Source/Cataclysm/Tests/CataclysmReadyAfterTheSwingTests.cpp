@@ -758,6 +758,73 @@ bool FCataclysmReadyFiguresTest::RunTest(const FString&)
 }
 
 /**
+ * A USE THAT BEGINS WHILE AN EARLIER USE'S SHOT ASKS KEEPS ITS OWN FIGURES (`FCataclysmAsAnEarlierUse`): its number, the
+ * charge it spent and where it starts. Nothing of the use that ran before is written over it afterwards.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReadyBegunMeanwhileTest, "Cataclysm.ReadyAfterTheSwing.AUseBegunWhileAnEarlierUsesShotAsksKeepsItsOwnFigures",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReadyBegunMeanwhileTest::RunTest(const FString&)
+{
+	using namespace CataclysmReadyAfterTheSwingTest;
+	const FName Charge(TEXT("ReadyAfterTheSwingMeanwhile"));
+	FKeyedPlayer Keys;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	ReadyBegin(Keys, 2.0f);
+	UCataclysmSkillTemplate* const Carom = ReadyLearn(Keys, TEXT("Demonic_Axe_Heavy"));
+	FLastVoidCreature Enemy(Keys.World, FVector(5.0f * ReadyMetre, 0.0f, 0.0f));
+	Keys.Controller->PointCursorForTest(Enemy.Actor, Enemy.Actor->GetActorLocation());
+	if (!TestTrue(TEXT("set-up: Carom is thrown once"), Carom && ReadyThrow(Keys, ECataclysmAbilitySlot::Heavy, Carom)))
+	{
+		return false;
+	}
+	// THE USE THE SKILL IS ON, and an earlier one, each with a charge and a start that a new use has not.
+	const FVector RanFrom(700.0f, 0.0f, 0.0f);
+	Carom->LastNextUseIncreasePercent = 25.0f;
+	Carom->StartsFrom.At = RanFrom;
+	const int32 Ran = Carom->UseNumber;
+	FCataclysmUseFigures Earlier = Carom->FiguresOfThisUse();
+	Earlier.UseNumber = Ran + 1000;
+	Earlier.IncreasePercent = 60.0f;
+	Earlier.Start.At = FVector(900.0f, 0.0f, 0.0f);
+
+	int32 Begun = 0;
+	{
+		const FCataclysmAsAnEarlierUse AsTheEarlier(Carom, Earlier);
+		if (!TestEqual(TEXT("set-up: the skill holds the earlier use"), Carom->UseNumber, Earlier.UseNumber))
+		{
+			return false;
+		}
+		Keys.System->GrantNextUseCharge(Charge, /*bAttack=*/true, 100.0f, /*Cap=*/1);
+		if (!TestTrue(TEXT("set-up: it is used again meanwhile"), ReadyPress(Keys, ECataclysmAbilitySlot::Heavy, Carom)))
+		{
+			return false;
+		}
+		Begun = Carom->UseNumber;
+		TestTrue(TEXT("set-up: that is a use of its own"), Begun != Ran && Begun != Earlier.UseNumber);
+		TestEqual(TEXT("set-up: which spent the charge"), Carom->LastNextUseIncreasePercent, 100.0f, 0.01f);
+		TestFalse(TEXT("set-up: and starts from its user"), Carom->StartsFrom.IsSet());
+	}
+	TestEqual(TEXT("**AFTERWARDS THE USE BEGUN MEANWHILE HAS ITS OWN NUMBER**"), Carom->UseNumber, Begun);
+	TestEqual(TEXT("**THE CHARGE IT SPENT**"), Carom->LastNextUseIncreasePercent, 100.0f, 0.01f);
+	TestFalse(TEXT("**AND ITS OWN START**"), Carom->StartsFrom.IsSet());
+
+	// CONTROL: with no use begun meanwhile, the use that ran is given back.
+	Carom->StartsFrom.At = RanFrom;
+	{
+		const FCataclysmAsAnEarlierUse AsTheEarlier(Carom, Earlier);
+		TestEqual(TEXT("CONTROL: the skill holds the earlier use's charge"), Carom->LastNextUseIncreasePercent, 60.0f, 0.01f);
+	}
+	TestEqual(TEXT("CONTROL: with none begun, the number is given back"), Carom->UseNumber, Begun);
+	TestEqual(TEXT("CONTROL: and the charge"), Carom->LastNextUseIncreasePercent, 100.0f, 0.01f);
+	TestTrue(TEXT("CONTROL: and the start"), Carom->StartsFrom.At.IsSet() && Carom->StartsFrom.At->Equals(RanFrom));
+	return true;
+}
+
+/**
  * WHAT A LATE SHOT LEAVES IS LEFT WHILE THE NEXT USE WINDS UP, and its landing changes nothing about that use. Blood Pyre
  * with half a second before each throw leaves the hand: the first pyre is held in the air until the second throw is
  * winding up, lands then, and its burning ground lies where it landed; the throw that winds up is still being made, and
@@ -1058,6 +1125,57 @@ bool FCataclysmReadyWaveTest::RunTest(const FString&)
 	Keys.Seconds(1.5f);
 	TestEqual(TEXT("**EACH WAVE STRUCK IT ONCE**"), Far.Lost(), 2.0f * OfOneWave, OfOneWave * 0.25f);
 	TestFalse(TEXT("and both are out"), Swath->IsWaveTravelling());
+	return true;
+}
+
+/**
+ * A WAVE'S TIMER ENDS WITH ITS SKILL. Grim Swath's wave is sent on and the skill is taken away while it travels, as a weapon
+ * taken off takes it: the timer, which the user's ability system keeps, is gone a moment later and does not go on for ever.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReadyWaveOfASkillTakenAwayTest, "Cataclysm.ReadyAfterTheSwing.AWavesTimerIsGoneAfterItsSkillWasTakenAway",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReadyWaveOfASkillTakenAwayTest::RunTest(const FString&)
+{
+	using namespace CataclysmReadyAfterTheSwingTest;
+	FKeyedPlayer Keys;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a key pressed here reaches a skill (%s)"), *Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	ReadyBegin(Keys, 3.0f);
+	UCataclysmStrikeSkill* const Swath = Cast<UCataclysmStrikeSkill>(ReadyLearn(Keys, TEXT("Death_Greataxe_Heavy")));
+	FLastVoidCreature Near(Keys.World, FVector(1.5f * ReadyMetre, 0.0f, 0.0f));
+	Keys.Controller->PointCursorForTest(Near.Actor, Near.Actor->GetActorLocation());
+	if (!TestNotNull(TEXT("set-up: Grim Swath"), Swath))
+	{
+		return false;
+	}
+	ReadyWear(Keys, {{UCataclysmStrikeSkill::StrikeWaveMetresStat, 30.0f}, {UCataclysmStrikeSkill::StrikeWaveDamagePercentStat, 50.0f}});
+	if (!TestTrue(TEXT("set-up: it is swung"), ReadyPress(Keys, ECataclysmAbilitySlot::Heavy, Swath)))
+	{
+		return false;
+	}
+	for (int32 Frame = 0; Frame < 120 && !Swath->IsWaveTravelling(); ++Frame)
+	{
+		ReadyTick(Keys, 1);
+	}
+	const FTimerHandle Timer = Swath->TimerOfTheLastWave();
+	// THREE LOOKS OF THE WAVE, of the 1.3 seconds it travels: the timer goes on while its skill is there.
+	ReadyTick(Keys, 9);
+	if (!TestTrue(TEXT("set-up: its wave travels"), Swath->IsWaveTravelling())
+		|| !TestTrue(TEXT("CONTROL: with the skill there the wave's timer runs"), Keys.World->GetTimerManager().TimerExists(Timer)))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<UCataclysmStrikeSkill> Taken(Swath);
+	Keys.System->ClearAllAbilities();
+	if (!TestFalse(TEXT("set-up: the skill is taken away"), Taken.IsValid()))
+	{
+		return false;
+	}
+	ReadyTick(Keys, 9);
+	TestFalse(TEXT("**THE WAVE'S TIMER IS GONE WITH ITS SKILL**"), Keys.World->GetTimerManager().TimerExists(Timer));
 	return true;
 }
 

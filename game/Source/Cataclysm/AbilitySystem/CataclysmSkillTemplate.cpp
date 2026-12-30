@@ -5591,12 +5591,14 @@ FCataclysmAsAnEarlierUse::FCataclysmAsAnEarlierUse(const UGameplayAbility* InSki
 	}
 	Skill = Its;
 	UseThatRuns = Its->FiguresOfThisUse();
+	NumberPutIn = Earlier.UseNumber;
 	Its->TakeTheFiguresOf(Earlier);
 }
 
 FCataclysmAsAnEarlierUse::~FCataclysmAsAnEarlierUse()
 {
-	if (UCataclysmSkillTemplate* const Its = Skill.Get())
+	// ONLY WHILE IT HOLDS THE NUMBER PUT IN: a use that began meanwhile has written figures of its own, and keeps them.
+	if (UCataclysmSkillTemplate* const Its = Skill.Get(); Its && Its->UseNumber == NumberPutIn)
 	{
 		Its->TakeTheFiguresOf(UseThatRuns);
 	}

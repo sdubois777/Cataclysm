@@ -822,6 +822,9 @@ public:
 	/** Whether a wave of this skill is still travelling, of whichever use. Read by tests. */
 	bool IsWaveTravelling() const { return !WavesOut.IsEmpty(); }
 
+	/** The timer of the wave sent last that still travels, or one that is not valid. Read by tests. */
+	FTimerHandle TimerOfTheLastWave() const { return WavesOut.IsEmpty() ? FTimerHandle() : WavesOut.Last().Timer; }
+
 	/**
 	 * `strike_dealt_by_minion_metres`: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that
 	 * minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost" (Mercy Stroke's skill
