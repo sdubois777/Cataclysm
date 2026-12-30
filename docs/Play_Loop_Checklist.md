@@ -894,20 +894,22 @@ Two crafting nodes of the empire tree's Artisan branch (empire tree slices 6 and
 At the forge (step 16), for a piece chosen: the last group of the Forge tab, **CHANGE BASE**. It needs no material.
 
 - **You should see every base the piece can become at once**, with no list to click through. For a Helm: the line
-  "This piece is a Helm: +80 to armor", then Circlet, Diadem, Hood and Visage, each with its gold and days, and under
+  "Base now: Helm: +80 to armor", then Circlet, Diadem, Hood and Visage, each with its gold and days, and under
   each its built-in stats at this piece's level beside today's: "+2% to evasion, new; loses +80 to armor". A weapon
   lists the bases of its weapon type, and a higher or lower figure reads "up" or "down": for a Greatsword, the
   Claymore's "+54 to attack damage, down 8; 6% increased area of effect, new".
-- **Click "Hood".** The message asks: "Press again to make this Helm a Hood: 500 gold, residue 0 to 10, 1 day of the
-  run. Everything else on the piece is kept." The button at the foot reads "Change to Hood: 500 gold, 1 day". Clicking
+- **Click "Hood".** The message asks: "Press again to change its base from Helm to Hood: 500 gold, residue 0 to 10,
+  1 day of the run. Everything else on the piece is kept." The button at the foot reads "Change to Hood: 500 gold, 1 day". Clicking
   another base chooses that one instead.
-- **Click the button at the foot.** "The Helm is a Hood now. It cost 500 gold and 1 day of the run." Hover the piece:
+- **Click the button at the foot.** "Its base is Hood now, from Helm. It cost 500 gold and 1 day of the run." Hover the piece:
   its name and its built-in stats are the Hood's; its affixes, enchantments, sockets, gems and level are as they were.
   A piece you wear stays worn, and the character sheet follows the new built-in stats.
 - **In the log:**
 
-  `PLAY LOOP: made Quality Helm a Hood for 500 gold; residue 0 to 10; it cost 1 day, day 20 to day 21`
+  `PLAY LOOP: changed the base of Quality Helm to Hood for 500 gold; residue 0 to 10; it cost 1 day, day 20 to day 21`
 
+- **With too little gold**, one line under CHANGE BASE says "Changing the base takes 500 gold; 120 gold held.", and the
+  bases under it are greyed with their price.
 - **Save, quit and load.** The piece is still the new base.
 
 ## If a step does not show what it should

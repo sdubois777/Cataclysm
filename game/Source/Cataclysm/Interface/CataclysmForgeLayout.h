@@ -315,7 +315,8 @@ struct FCataclysmForgeRowCost
 	/** True for a row with a craft behind it. An option or a chooser's step has none, and its columns stay empty. */
 	bool bCosted = false;
 
-	/** Whether a press could do it now, and if not why: the rules', the plan's or the options' refusal. */
+	/** Whether a press could do it now, and if not why: the rules', the plan's or the options' refusal. The refusal is
+	 *  empty on the rows of CHANGE BASE when all of them share it: it stands once under their heading (2026-12-30). */
 	bool bPossible = true;
 	FString Refusal;
 
@@ -923,7 +924,7 @@ public:
 	/** The button that turns the piece into `Base`: `ChangeBase_Head_Hood`. */
 	static FName ChangeBaseButtonNameFor(FName Base);
 
-	/** What the row of the base the piece has reads: "This piece is a Helm: +40 to armor". */
+	/** What the row of the base the piece has reads: "Base now: Helm: +40 to armor". */
 	static FString BaseTodayLine(const FCataclysmForgeBaseAction& Today);
 
 	/** The offered base a button stands for, among those shown. False for a button that is none of them. */

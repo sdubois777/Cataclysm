@@ -61,6 +61,10 @@ base change is the only craft on them.
 4. **The weapon made at creation can change its base.** It is known by its mark and its weapon type, and both stay.
 5. **Bases of one kind are alike in hands and cells** in today's table, and the rule asks it, so a piece never changes the hand or the cells
    it takes.
+6. **No text of this craft puts "a" or "an" before a base's name.** 30 of the 126 names read wrong after "a": Gauntlets, Greaves, Amulet.
+   So "Base now: Gauntlets", "from Gauntlets to Grips", "Its base is Grips now".
+7. **A refusal every base shares is said once, under the heading.** Every base costs the same, so with too little gold each row repeated the
+   same sentence. The rows keep their price and stay greyed.
 
 **Not built, and not asked for:** a base change that draws its base at random, and a preview of the piece's look before the change. A
 weapon's look follows its base's row as everywhere, so a changed weapon looks like its new base.

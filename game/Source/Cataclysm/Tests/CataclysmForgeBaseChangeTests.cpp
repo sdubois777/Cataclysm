@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
+#include "Blueprint/UserWidget.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -13,6 +14,8 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Interface/CataclysmCraftActionRow.h"
+#include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmForgeLayout.h"
 #include "Interface/CataclysmForgeWidget.h"
 #include "Interface/CataclysmItemTooltip.h"
@@ -26,6 +29,7 @@
 #include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmGameMode.h"
+#include "Player/CataclysmPlayLoopLog.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
@@ -270,8 +274,8 @@ bool FCataclysmForgeBaseChangeRuleTest::RunTest(const FString&)
 	TestEqual(TEXT("2 forge days"), Fresh.Days, 2);
 	TestEqual(TEXT("residue 0 becomes 10"), Fresh.ResidueAfter, 10.0f, 0.001f);
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::ChangeBaseQuestion(Fresh),
-			  FString(TEXT("Press again to make this Helm a Hood: 500 gold, residue 0 to 10, 1 day of the run. Everything "
-						   "else on the piece is kept.")));
+			  FString(TEXT("Press again to change its base from Helm to Hood: 500 gold, residue 0 to 10, 1 day of the "
+						   "run. Everything else on the piece is kept.")));
 
 	// THE RESIDUE'S GOLD AND DAYS ACT ON IT AS ON EVERY CRAFT: at 40 the sheet's multiplier is 1.8, at 250 it is 6 and
 	// two penalty days join the two.
@@ -310,13 +314,13 @@ bool FCataclysmForgeBaseChangeRuleTest::RunTest(const FString&)
 	TestEqual(TEXT("a base the table lacks"), Rule(Piece(Helm), FName(TEXT("Head_Nothing"))).Refusal,
 			  FString(TEXT("That base cannot be found.")));
 	TestEqual(TEXT("no base named"), Rule(Piece(Helm), NAME_None).Refusal, FString(TEXT("That base cannot be found.")));
-	TestEqual(TEXT("the base it has"), Rule(Piece(Helm), Helm).Refusal, FString(TEXT("That piece is a Helm already.")));
+	TestEqual(TEXT("the base it has"), Rule(Piece(Helm), Helm).Refusal, FString(TEXT("Its base is Helm already.")));
 	TestEqual(TEXT("a base of another slot"), Rule(Piece(Helm), FName(TEXT("Ring_Band"))).Refusal,
-			  FString(TEXT("A Helm cannot become a Band. A piece changes into another base of its slot, a weapon into another "
-						   "of its weapon type.")));
-	TestEqual(TEXT("a weapon of another type"), Rule(Piece(Sword), Claymore).Refusal,
-			  FString(TEXT("A Sword cannot become a Claymore. A piece changes into another base of its slot, a weapon into "
+			  FString(TEXT("Helm cannot change into Band: a piece changes into another base of its slot, a weapon into "
 						   "another of its weapon type.")));
+	TestEqual(TEXT("a weapon of another type"), Rule(Piece(Sword), Claymore).Refusal,
+			  FString(TEXT("Sword cannot change into Claymore: a piece changes into another base of its slot, a weapon "
+						   "into another of its weapon type.")));
 	TestEqual(TEXT("too little gold"), Rule(Piece(Helm), Hood, 499).Refusal,
 			  FString(TEXT("Changing the base takes 500 gold; 499 gold held.")));
 	TestTrue(TEXT("CONTROL: with 500 held it is possible"), Rule(Piece(Helm), Hood, 500).bPossible);
@@ -417,7 +421,7 @@ bool FCataclysmForgeBaseChangeCarriedTest::RunTest(const FString&)
 	Scene.State->SetOwnGold(1000000);
 	const ECataclysmForgeResult Wrong = UCataclysmForgeCraft::ChangeBase(Scene.World, Target, Claymore, false, Done, Message);
 	TestEqual(TEXT("a greatsword's base is refused"), static_cast<int32>(Wrong), static_cast<int32>(ECataclysmForgeResult::Refused));
-	TestTrue(TEXT("with the rule's words"), Message.StartsWith(TEXT("A Falchion cannot become a Claymore.")));
+	TestTrue(TEXT("with the rule's words"), Message.StartsWith(TEXT("Falchion cannot change into Claymore:")));
 	TestEqual(TEXT("and the piece is a Falchion still"), Scene.Bag()->ItemAt(Cell)->Base, Falchion);
 	return true;
 }
@@ -735,7 +739,7 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("today's base and what it grants"), Under[0], FString(TEXT("This piece is a Helm: +80 to armor")));
+	TestEqual(TEXT("today's base and what it grants"), Under[0], FString(TEXT("Base now: Helm: +80 to armor")));
 	TestEqual(TEXT("a row a press reaches"), Under[5], FString(TEXT("[Hood]")));
 	TestEqual(TEXT("and its stats beside today's under it"), Under[6], FString(TEXT("+2% to evasion, new; loses +80 to armor")));
 	int64 GoldShown = 0;
@@ -765,7 +769,7 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	Screen->ClickActionForTests(UCataclysmForgeLayout::ChangeBaseButtonNameFor(Hood));
 	TestTrue(TEXT("**one press chooses the hood and waits on the confirm**"), Screen->IsConfirmWaiting());
 	TestEqual(TEXT("the confirm names it and the price"), Screen->ConfirmText(), FString(TEXT("Change to Hood: 900 gold, 1 day")));
-	TestTrue(TEXT("the message asks"), Screen->MessageText().StartsWith(TEXT("Press again to make this Helm a Hood: 900 gold")));
+	TestTrue(TEXT("the message asks"), Screen->MessageText().StartsWith(TEXT("Press again to change its base from Helm to Hood: 900 gold")));
 	const FCataclysmCraftRow* Chosen = Screen->RowsShown().FindByPredicate(
 		[](const FCataclysmCraftRow& Row) { return Row.ButtonName == UCataclysmForgeLayout::ChangeBaseButtonNameFor(Hood); });
 	TestTrue(TEXT("its row is on the chosen ground"), Chosen != nullptr && Chosen->bChosen);
@@ -789,13 +793,181 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("**the price the rows showed is the price paid**"), GoldBefore - Scene.State->GetOwnGold(), GoldShown);
 	TestEqual(TEXT("and one day passed"), Scene.Run->Day(), DayBefore + 1);
 	TestTrue(TEXT("the screen says so"),
-			 Screen->MessageText().StartsWith(TEXT("The Helm is a Visage now. It cost 900 gold and 1 day of the run.")));
+			 Screen->MessageText().StartsWith(TEXT("Its base is Visage now, from Helm. It cost 900 gold and 1 day of the run.")));
 	TestFalse(TEXT("nothing waits"), Screen->IsConfirmWaiting());
 	// THE LIST FOLLOWS THE PIECE: the visage is today's, and the helm is one it can become.
 	const TArray<FCataclysmForgeBaseAction> Now = Screen->BaseActionsShown();
 	TestEqual(TEXT("the list follows the piece"),
 			  FString::JoinBy(Now, TEXT(" | "), [](const FCataclysmForgeBaseAction& Each) { return Each.Label; }),
 			  FString(TEXT("Visage | Circlet | Diadem | Helm | Hood")));
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// FB7. The words: no text of this craft puts "a" or "an" before a base's name, for each of the 126 bases.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeBaseChangeNoArticleTest,
+	"Cataclysm.ForgeBaseChange.NoTextPutsAnArticleBeforeABasesName",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeBaseChangeNoArticleTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeBaseChangeTest;
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	if (!TestNotNull(TEXT("set-up: the base table"), Bases) || !TestNotNull(TEXT("set-up: the affix table"), Affixes))
+	{
+		return false;
+	}
+	const auto HasArticleBefore = [](const FString& Text, const FString& Name)
+	{
+		const FString Padded = TEXT(" ") + Text;
+		return Padded.Contains(TEXT(" a ") + Name, ESearchCase::IgnoreCase)
+			|| Padded.Contains(TEXT(" an ") + Name, ESearchCase::IgnoreCase);
+	};
+	TestTrue(TEXT("CONTROL: an article is found inside a text"),
+			 HasArticleBefore(TEXT("This piece is a Gauntlets."), TEXT("Gauntlets")));
+	TestTrue(TEXT("CONTROL: and at its start"), HasArticleBefore(TEXT("An Amulet cannot"), TEXT("Amulet")));
+
+	const TArray<FName> All = Bases->GetRowNames();
+	TestEqual(TEXT("126 bases are read"), All.Num(), 126);
+	int32 Read = 0;
+	for (const FName& From : All)
+	{
+		FCataclysmItem Item = Piece(From);
+		// ITS TODAY'S LINE, with its built-in stats and without.
+		TArray<FString> Texts;
+		for (const FCataclysmForgeBaseAction& Each : UCataclysmForgeLayout::BaseActionsFor(Item, Bases, Affixes))
+		{
+			if (Each.bToday)
+			{
+				Texts.Add(UCataclysmForgeLayout::BaseTodayLine(Each));
+				FCataclysmForgeBaseAction Bare = Each;
+				Bare.Stats.Reset();
+				Texts.Add(UCataclysmForgeLayout::BaseTodayLine(Bare));
+			}
+		}
+		// THE NEXT BASE OF ITS KIND, so each base is named once as the old one and once as the new one.
+		const TArray<FName> Kind = UCataclysmItemModifiers::BasesOfTheKindOf(Bases, From);
+		const FName To = Kind.IsEmpty() ? NAME_None : Kind[(Kind.IndexOfByKey(From) + 1) % Kind.Num()];
+		const FCataclysmForgeBaseChange Plan = Rule(Item, To);
+		if (!TestTrue(*FString::Printf(TEXT("set-up: %s can become %s"), *From.ToString(), *To.ToString()), Plan.bPossible))
+		{
+			continue;
+		}
+		Texts.Add(UCataclysmForge::ChangeBaseQuestion(Plan));
+		Texts.Add(UCataclysmForge::ChangeBaseDoneText(Plan));
+		Texts.Add(FCataclysmPlayLoopLog::ForgeBaseChangeLine(Plan.FromName, Plan.ToName, Plan.Gold, 0, 10, 1, 20, 21));
+		// AND THE REFUSALS THAT NAME A BASE: the one it has, and one of another kind each way round.
+		const FName Other = Kind.Contains(Helm) ? Sword : Helm;
+		const FCataclysmForgeBaseChange Away = Rule(Item, Other);
+		const FCataclysmForgeBaseChange Back = Rule(Piece(Other), From);
+		Texts.Add(Rule(Item, From).Refusal);
+		Texts.Add(Away.Refusal);
+		Texts.Add(Back.Refusal);
+		TestTrue(*FString::Printf(TEXT("set-up: %s has all eight texts"), *From.ToString()),
+				 Texts.Num() == 8 && !Texts.ContainsByPredicate([](const FString& Text) { return Text.IsEmpty(); }));
+		for (const FString& Text : Texts)
+		{
+			for (const FString& Name : {Plan.FromName, Plan.ToName, Away.ToName})
+			{
+				TestFalse(*FString::Printf(TEXT("an article before %s in '%s'"), *Name, *Text), HasArticleBefore(Text, Name));
+			}
+			++Read;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("NO ARTICLE: %d texts of %d bases read"), Read, All.Num()));
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// FB8. Too little gold: said once under the heading, and each base's row keeps its price, greyed, with no reason of its
+// own. On the generated screen, so what is drawn is read.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeBaseChangeTooLittleGoldTest,
+	"Cataclysm.ForgeBaseChange.TooLittleGoldIsSaidOnceUnderTheHeadingAndTheRowsKeepTheirPriceGreyed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeBaseChangeTooLittleGoldTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeBaseChangeTest;
+	const TSubclassOf<UCataclysmForgeWidget> ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C"))).LoadSynchronous();
+	if (!TestNotNull(TEXT("set-up: WBP_CraftingScreen loads"), ScreenClass.Get()))
+	{
+		return false;
+	}
+	FBaseChangeScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const int32 Cell = Scene.Bag()->AddItem(Piece(Helm));
+	UCataclysmForgeWidget* Screen = CreateWidget<UCataclysmForgeWidget>(Scene.World, ScreenClass);
+	if (!TestNotNull(TEXT("set-up: the screen was made from the asset"), Screen))
+	{
+		return false;
+	}
+	const FString Why = TEXT("Changing the base takes 500 gold; 120 gold held.");
+	const FName HoodButton = UCataclysmForgeLayout::ChangeBaseButtonNameFor(Hood);
+	const auto TimesSaid = [Screen, &Why]()
+	{
+		int32 Times = 0;
+		for (const FCataclysmCraftRow& Row : Screen->RowsShown())
+		{
+			Times += (Row.Label == Why ? 1 : 0) + (Row.Cost.Refusal == Why ? 1 : 0);
+		}
+		return Times;
+	};
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	const UCataclysmCraftActionRow* Drawn = Screen->ActionRowForTests(HoodButton);
+	TestTrue(TEXT("CONTROL: with enough gold the hood's row is drawn in the ink"),
+			 Drawn != nullptr && Drawn->ActionColourShown() == CataclysmCraftingLook::Ink());
+	TestEqual(TEXT("CONTROL: and nothing is said"), TimesSaid(), 0);
+
+	Scene.State->SetOwnGold(120);
+	Screen->RefreshDisplay();
+	const TArray<FCataclysmCraftRow> Rows = Screen->RowsShown();
+	const int32 Heading = Rows.IndexOfByPredicate(
+		[](const FCataclysmCraftRow& Row) { return Row.bHeading && Row.Family == ECataclysmCraftFamily::Base; });
+	if (!TestTrue(TEXT("set-up: the group is listed"), Heading != INDEX_NONE && Rows.IsValidIndex(Heading + 2)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**it is said once**"), TimesSaid(), 1);
+	TestEqual(TEXT("**right under the heading**"), Rows[Heading + 1].Label, Why);
+	TestEqual(TEXT("then today's base"), Rows[Heading + 2].Label, FString(TEXT("Base now: Helm: +80 to armor")));
+	int32 Offered = 0;
+	for (const FCataclysmForgeBaseAction& Each : Screen->BaseActionsShown())
+	{
+		if (Each.bToday)
+		{
+			continue;
+		}
+		const UCataclysmCraftActionRow* Row = Screen->ActionRowForTests(Each.ButtonName);
+		if (!TestNotNull(*FString::Printf(TEXT("%s's row is drawn"), *Each.Label), Row))
+		{
+			continue;
+		}
+		++Offered;
+		TestEqual(*FString::Printf(TEXT("%s keeps its gold"), *Each.Label), Row->GoldShown(), FString(TEXT("500")));
+		TestEqual(*FString::Printf(TEXT("%s keeps its days"), *Each.Label), Row->DaysShown(), FString(TEXT("1")));
+		TestFalse(*FString::Printf(TEXT("%s has no reason of its own"), *Each.Label), Row->IsReasonShown());
+		TestEqual(*FString::Printf(TEXT("%s is greyed"), *Each.Label), Row->ActionColourShown(), CataclysmCraftingLook::Greyed());
+	}
+	TestEqual(TEXT("four bases are offered"), Offered, 4);
+	// A PRESS STILL SAYS WHY, and asks nothing.
+	Screen->ClickActionForTests(HoodButton);
+	TestEqual(TEXT("a press says why"), Screen->MessageText(), Why);
+	TestFalse(TEXT("and nothing waits"), Screen->IsConfirmWaiting());
 	return true;
 }
 

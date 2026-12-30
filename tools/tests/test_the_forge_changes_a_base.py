@@ -36,6 +36,7 @@ FORGE_CPP = SOURCE / "Items" / "CataclysmForge.cpp"
 ITEM_CPP = SOURCE / "Items" / "CataclysmItem.cpp"
 CRAFT_CPP = SOURCE / "Player" / "CataclysmForgeCraft.cpp"
 CRAFT_H = SOURCE / "Player" / "CataclysmForgeCraft.h"
+LOG_CPP = SOURCE / "Player" / "CataclysmPlayLoopLog.cpp"
 BAG_CPP = SOURCE / "Items" / "CataclysmInventoryComponent.cpp"
 WORN_CPP = SOURCE / "Items" / "CataclysmEquipmentComponent.cpp"
 LAYOUT_CPP = SOURCE / "Interface" / "CataclysmForgeLayout.cpp"
@@ -159,7 +160,7 @@ def test_only_change_base_asks_for_another_base() -> None:
 def test_the_rule_refuses_in_its_order_and_gold_last() -> None:
     rule = flat(body(code(FORGE_CPP), "FCataclysmForgeBaseChange UCataclysmForge::ChangeBaseOf("))
     steps = ['TEXT("There is nothing there to craft.")', 'TEXT("What that piece is cannot be found.")',
-             'TEXT("That base cannot be found.")', 'TEXT("That piece is a %s already.")',
+             'TEXT("That base cannot be found.")', 'TEXT("Its base is %s already.")',
              "if (!UCataclysmItemModifiers::AreBasesOfOneKind(BaseTable, Item.Base, ToBase))",
              'GoldRefusal(TEXT("Changing the base"), Out.Gold, Out.GoldHeld);', "Out.bPossible = true;"]
     places = [rule.find(step) for step in steps]
@@ -190,13 +191,31 @@ def test_the_screen_lists_every_base_of_the_kind_under_one_heading() -> None:
         assert word in beside, f"the stats beside today's no longer say {word}"
 
 
+def test_no_text_of_the_craft_puts_an_article_before_a_name() -> None:
+    # `Cataclysm.ForgeBaseChange.NoTextPutsAnArticleBeforeABasesName` reads the finished texts over the 126 bases. This
+    # one also reads the developer's log line, which no automation test can.
+    article = re.compile(r"\b[Aa]n? %s")
+    assert article.search('TEXT("This piece is a %s.")'), "the search finds no article where one stands"
+    for path, signature in ((FORGE_CPP, "FCataclysmForgeBaseChange UCataclysmForge::ChangeBaseOf("),
+                            (FORGE_CPP, "FString UCataclysmForge::ChangeBaseQuestion("),
+                            (FORGE_CPP, "FString UCataclysmForge::ChangeBaseDoneText("),
+                            (LAYOUT_CPP, "FString UCataclysmForgeLayout::BaseTodayLine("),
+                            (CRAFT_CPP, "ECataclysmForgeResult UCataclysmForgeCraft::ChangeBase("),
+                            (LOG_CPP, "FString FCataclysmPlayLoopLog::ForgeBaseChangeLine(")):
+        text = body(code(path), signature)
+        assert "TEXT(" in text, f"{signature} holds no text to read"
+        assert not article.search(text), f"{signature} puts an article before a name: {article.search(text)}"
+
+
 def test_a_press_on_a_base_asks_and_the_second_makes_it() -> None:
     widget = code(WIDGET_CPP)
     pressed = flat(body(widget, "void UCataclysmForgeWidget::HandleActionClicked("))
     asked = pressed.find("UCataclysmForge::ChangeBaseQuestion(Plan)")
     made = pressed.find("UCataclysmForgeCraft::ChangeBase(")
     assert -1 < asked < made, "a base's first press no longer asks before the second makes it"
-    assert 'TEXT("The %s is a %s now. It cost %s and %d day%s of the run.")' in pressed
+    assert "Message = UCataclysmForge::ChangeBaseDoneText(Done) + WhatTheDaysDid();" in pressed
+    said = flat(body(code(FORGE_CPP), "FString UCataclysmForge::ChangeBaseDoneText("))
+    assert 'TEXT("Its base is %s now, from %s. It cost %s and %d day%s of the run.")' in said
     shown = flat(body(widget, "void UCataclysmForgeWidget::RefreshDisplay("))
     assert "ShownBaseActions = UCataclysmForgeLayout::BaseActionsFor(" in shown, (
         "the screen no longer reads the bases when it is drawn, so they would not follow the piece")

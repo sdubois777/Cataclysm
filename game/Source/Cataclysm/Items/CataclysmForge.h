@@ -1380,7 +1380,7 @@ public:
 	// its mark and its weapon type, and both stay.
 	//
 	// THE SHEET'S ROW: "Change Base | No material | 10 CR | 2", Base Gold 500, through `DaysFor` and `GoldFor` as every
-	// craft. NO MATERIAL, the one item craft without one; a price with none is read at material tier 0's factor.
+	// craft. NO MATERIAL, the one craft that changes a piece and takes no material; a price with none is read at material tier 0's factor.
 
 	/** The operation's row in `game/Data/ForgeOperations.csv`, whose Base Gold `BaseGoldOf` reads. */
 	static const TCHAR* ChangeBaseOperationRow;
@@ -1398,10 +1398,17 @@ public:
 		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing());
 
 	/**
-	 * What the first press asks: "Press again to make this Helm a Hood: 500 gold, residue 0 to 10, 1 day of the run.
-	 * Everything else on the piece is kept."
+	 * What the first press asks: "Press again to change its base from Helm to Hood: 500 gold, residue 0 to 10, 1 day of
+	 * the run. Everything else on the piece is kept." NO ARTICLE BEFORE A BASE'S NAME in any text of this craft: 30 of
+	 * the 126 names read wrong after "a", as "a Gauntlets" and "a Amulet".
 	 */
 	static FString ChangeBaseQuestion(const FCataclysmForgeBaseChange& Plan);
+
+	/**
+	 * What is said when it is done: "Its base is Hood now, from Helm. It cost 500 gold and 1 day of the run." `Done.Days`
+	 * is days of the run here, as the craft reports them.
+	 */
+	static FString ChangeBaseDoneText(const FCataclysmForgeBaseChange& Done);
 
 	//~ Imprinting an enchantment and changing an enchantment's negative. Issue #47, slice F3, ruled by the coordinating
 	//~ session on 2026-11-22 (the forge survey's Q14 to Q18).

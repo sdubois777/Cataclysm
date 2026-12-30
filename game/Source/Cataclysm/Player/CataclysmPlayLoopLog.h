@@ -422,8 +422,8 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 									   int32 ResidueAfter, int32 Days, int32 DayFrom, int32 DayTo);
 
 	/**
-	 * A piece turned into another base of its kind at the forge, named as it was before: "made Quality Helm a Hood for
-	 * 500 gold; residue 0 to 10; it cost 1 day, day 20 to day 21". The owner's Change Base, 2026-12-30. Said by
+	 * A piece turned into another base of its kind at the forge, named as it was before: "changed the base of Quality
+	 * Helm to Hood for 500 gold; residue 0 to 10; it cost 1 day, day 20 to day 21". The owner's Change Base, 2026-12-30. Said by
 	 * `UCataclysmForgeCraft::ChangeBase`, after the craft and the days.
 	 */
 	static FString ForgeBaseChangeLine(const FString& ItemName, const FString& ToBaseName, int64 Gold, int32 ResidueBefore,

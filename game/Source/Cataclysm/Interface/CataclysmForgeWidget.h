@@ -560,6 +560,10 @@ private:
 	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
 	void ComposeRows();
 
+	/** Under the heading of CHANGE BASE: when every base's row, from `First` on, is refused with the same words, says them
+	 *  once above the rows and takes them off each. The rows stay greyed with their price. */
+	void SayTheBasesRefusalOnce(int32 First, int32& Reasons);
+
 	/** What the action row `ButtonName` costs now, from the quote its first press uses; not costed for any other row. */
 	FCataclysmForgeRowCost RowCostFor(FName ButtonName) const;
 

@@ -1416,8 +1416,9 @@ FName UCataclysmForgeLayout::ChangeBaseButtonNameFor(FName Base)
 
 FString UCataclysmForgeLayout::BaseTodayLine(const FCataclysmForgeBaseAction& Today)
 {
-	return Today.Stats.IsEmpty() ? FString::Printf(TEXT("This piece is a %s."), *Today.Label)
-								 : FString::Printf(TEXT("This piece is a %s: %s"), *Today.Label, *Today.Stats);
+	// NO ARTICLE BEFORE A BASE'S NAME, here and in every text of this craft: "a Gauntlets" and "a Amulet" are wrong.
+	return Today.Stats.IsEmpty() ? FString::Printf(TEXT("Base now: %s"), *Today.Label)
+								 : FString::Printf(TEXT("Base now: %s: %s"), *Today.Label, *Today.Stats);
 }
 
 TArray<FCataclysmForgeBaseAction> UCataclysmForgeLayout::BaseActionsFor(const FCataclysmItem& Item,

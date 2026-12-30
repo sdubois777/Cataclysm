@@ -1941,13 +1941,13 @@ FCataclysmForgeBaseChange UCataclysmForge::ChangeBaseOf(const FCataclysmItem& It
 	Out.ToName = To->BaseName;
 	if (ToBase == Item.Base)
 	{
-		Out.Refusal = FString::Printf(TEXT("That piece is a %s already."), *Out.FromName);
+		Out.Refusal = FString::Printf(TEXT("Its base is %s already."), *Out.FromName);
 		return Out;
 	}
 	if (!UCataclysmItemModifiers::AreBasesOfOneKind(BaseTable, Item.Base, ToBase))
 	{
-		Out.Refusal = FString::Printf(TEXT("A %s cannot become a %s. A piece changes into another base of its slot, a weapon "
-										   "into another of its weapon type."),
+		Out.Refusal = FString::Printf(TEXT("%s cannot change into %s: a piece changes into another base of its slot, a "
+										   "weapon into another of its weapon type."),
 									  *Out.FromName, *Out.ToName);
 		return Out;
 	}
@@ -1962,11 +1962,18 @@ FCataclysmForgeBaseChange UCataclysmForge::ChangeBaseOf(const FCataclysmItem& It
 
 FString UCataclysmForge::ChangeBaseQuestion(const FCataclysmForgeBaseChange& Plan)
 {
-	return FString::Printf(TEXT("Press again to make this %s a %s: %s, residue %d to %d, %d day%s of the run. Everything "
-								"else on the piece is kept."),
+	return FString::Printf(TEXT("Press again to change its base from %s to %s: %s, residue %d to %d, %d day%s of the run. "
+								"Everything else on the piece is kept."),
 						   *Plan.FromName, *Plan.ToName, *ACataclysmDroppedItem::GoldName(Plan.Gold),
 						   FMath::RoundToInt(Plan.ResidueBefore), FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
 						   RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmForge::ChangeBaseDoneText(const FCataclysmForgeBaseChange& Done)
+{
+	return FString::Printf(TEXT("Its base is %s now, from %s. It cost %s and %d day%s of the run."), *Done.ToName,
+						   *Done.FromName, *ACataclysmDroppedItem::GoldName(Done.Gold), Done.Days,
+						   Done.Days == 1 ? TEXT("") : TEXT("s"));
 }
 
 namespace CataclysmForgeImprintPieces

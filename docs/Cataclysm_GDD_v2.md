@@ -4701,7 +4701,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 ## **What a Player Can Do at the Forge**
 
-Twenty operations, and Combine. Each names the material it consumes, the residue it adds to
+Twenty operations, and Combine. Each names the material it consumes, if any, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
 applied. Every day in the table is a forge day: the run spends a fifth of a craft's forge days, rounded, and at least one (above).
 
@@ -4761,7 +4761,7 @@ Each fractional yield gives its whole part and one more with the fraction's chan
 - **What is kept.** The rarity, every affix with its tier and roll, the enchantments and so a set piece's set, the sockets and gems, the damage types, the upgrade level, the residue it had, and its place: a piece worn while it changes is worn on, and a carried one stays in its cell.
 - **What it costs.** No material. 10 residue, 2 forge days and 500 base gold, so one day of the run and 500 gold on a piece with no residue at tier 1. The residue's gold and days, the tier's gold, a Chaos Stabilizer, Tainted Shards and the empire tree's forge nodes act on it as on every other craft, and a day it takes can end a dungeon's time.
 - **What it refuses.** A base of another slot or weapon type, the base the piece has, and too little gold. A worn piece whose change would cross the Consumption Threshold asks first, as every craft does.
-- **On the screen.** The Forge tab's last group, CHANGE BASE, lists every base the chosen piece can become at once: the line "This piece is a Helm: +80 to armor", then each other base with its price and days, and under it its built-in stats at this piece's level beside today's, as "+2% to evasion, new; loses +80 to armor" or "+54 to attack damage, down 8". One press chooses a base and the confirm button makes it.
+- **On the screen.** The Forge tab's last group, CHANGE BASE, lists every base the chosen piece can become at once: the line "Base now: Helm: +80 to armor", then each other base with its price and days, and under it its built-in stats at this piece's level beside today's, as "+2% to evasion, new; loses +80 to armor" or "+54 to attack damage, down 8". One press chooses a base and the confirm button makes it. With too little gold, one line under the heading says so and the bases are greyed with their price.
 
   
 

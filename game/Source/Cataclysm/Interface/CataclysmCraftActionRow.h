@@ -72,7 +72,8 @@ private:
 	FString Days;
 	FString Reason;
 
-	/** A row of the add-an-affix list that cannot be chosen: drawn greyed, with its note and no reason line. */
+	/** Drawn greyed: a row of the add-an-affix list that cannot be chosen, with its note and no reason line, or an action
+	 *  that cannot be done now, with or without a reason line of its own. */
 	bool bGreyed = false;
 
 	/** A row of the Enchanter's list: see `FCataclysmCraftRow::bAcrossTheColumns`. */

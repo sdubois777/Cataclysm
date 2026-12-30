@@ -666,7 +666,7 @@ FString FCataclysmPlayLoopLog::ForgeBaseChangeLine(const FString& ItemName, cons
 												   int32 ResidueBefore, int32 ResidueAfter, int32 Days, int32 DayFrom,
 												   int32 DayTo)
 {
-	return FString::Printf(TEXT("made %s a %s for %s; residue %d to %d; it cost %d day%s, day %d to day %d"), *ItemName,
+	return FString::Printf(TEXT("changed the base of %s to %s for %s; residue %d to %d; it cost %d day%s, day %d to day %d"), *ItemName,
 						   *ToBaseName, *ACataclysmDroppedItem::GoldName(Gold), ResidueBefore, ResidueAfter, Days,
 						   Days == 1 ? TEXT("") : TEXT("s"), DayFrom, DayTo);
 }

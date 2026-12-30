@@ -1058,8 +1058,8 @@ ECataclysmForgeResult UCataclysmForgeCraft::ChangeBase(const UObject* WorldConte
 		},
 		[&](const FString& Name, int32 DayFrom, int32 DayTo)
 		{
-			UE_LOG(LogCataclysm, Log, TEXT("The forge made %s a %s (%s to %s); residue %.0f to %.0f; %d day(s), day %d to day "
-										   "%d."),
+			UE_LOG(LogCataclysm, Log, TEXT("The forge changed the base of %s to %s (%s to %s); residue %.0f to %.0f; %d day(s), "
+										   "day %d to day %d."),
 				   *Name, *Plan.ToName, *Plan.FromBase.ToString(), *Plan.ToBase.ToString(), Plan.ResidueBefore,
 				   Done.ResidueAfter, Done.Days, DayFrom, DayTo);
 			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeBaseChangeLine(

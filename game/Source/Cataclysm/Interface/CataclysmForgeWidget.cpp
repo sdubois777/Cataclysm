@@ -746,6 +746,39 @@ void UCataclysmForgeWidget::BuildCard()
 	}
 }
 
+void UCataclysmForgeWidget::SayTheBasesRefusalOnce(int32 First, int32& Reasons)
+{
+	// EVERY BASE COSTS THE SAME, so what refuses one refuses all: too little gold, the forge's rules or an option.
+	FString Shared;
+	for (int32 Index = First; Index < ShownRows.Num(); ++Index)
+	{
+		const FCataclysmForgeRowCost& Cost = ShownRows[Index].Cost;
+		if (!Cost.bCosted)
+		{
+			continue;
+		}
+		if (Cost.Refusal.IsEmpty() || (!Shared.IsEmpty() && Cost.Refusal != Shared))
+		{
+			return;
+		}
+		Shared = Cost.Refusal;
+	}
+	if (Shared.IsEmpty())
+	{
+		return;
+	}
+	for (int32 Index = First; Index < ShownRows.Num(); ++Index)
+	{
+		ShownRows[Index].Cost.Refusal.Reset();
+	}
+	FCataclysmCraftRow Why;
+	Why.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(Reasons++);
+	Why.Label = Shared;
+	Why.Family = ECataclysmCraftFamily::Base;
+	Why.bAvailable = false;
+	ShownRows.Insert(Why, First);
+}
+
 void UCataclysmForgeWidget::ComposeRows()
 {
 	ShownRows.Reset();
@@ -912,6 +945,7 @@ void UCataclysmForgeWidget::ComposeRows()
 					ShownRows.Add(Stats);
 				}
 			}
+			SayTheBasesRefusalOnce(Before, Reasons);
 			break;
 		case ECataclysmCraftFamily::Enchantments:
 			for (const FCataclysmForgeEnchantmentAction& Action : ShownEnchantmentActions)
@@ -2554,8 +2588,6 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		return;
 	}
 
-	// A DAMAGE TYPE INFUSED OR CHANGED, ASKED ON ITS FIRST PRESS AND DONE ON ITS SECOND, as the other crafts are. Issue
-	// #47, slice F4.
 	// A BASE CHOSEN BY ONE PRESS OF ITS ROW AND MADE BY THE CONFIRM, as a socket's craft is. Change Base, 2026-12-30.
 	FCataclysmForgeBaseAction BaseChange;
 	if (bHasChosen && UCataclysmForgeLayout::BaseActionForButton(ButtonName, ShownBaseActions, BaseChange))
@@ -2601,10 +2633,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 			Message = Said + TEXT(" Press it again to go on.");
 			break;
 		case ECataclysmForgeResult::Done:
-			Message = FString::Printf(TEXT("The %s is a %s now. It cost %s and %d day%s of the run."), *Done.FromName,
-									  *Done.ToName, *ACataclysmDroppedItem::GoldName(Done.Gold), Done.Days,
-									  Done.Days == 1 ? TEXT("") : TEXT("s"))
-				+ WhatTheDaysDid();
+			Message = UCataclysmForge::ChangeBaseDoneText(Done) + WhatTheDaysDid();
 			break;
 		case ECataclysmForgeResult::Refused:
 		default:
@@ -2615,6 +2644,8 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		return;
 	}
 
+	// A DAMAGE TYPE INFUSED OR CHANGED, ASKED ON ITS FIRST PRESS AND DONE ON ITS SECOND, as the other crafts are. Issue
+	// #47, slice F4.
 	FCataclysmForgeDamageTypeAction DamageTypeWork;
 	if (bHasChosen && UCataclysmForgeLayout::DamageTypeActionForButton(ButtonName, ShownDamageTypeActions, DamageTypeWork))
 	{
