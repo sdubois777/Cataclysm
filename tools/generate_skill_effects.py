@@ -39,6 +39,7 @@ import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import burnt_places  # noqa: E402 -- it lies beside this script
+import cut_fire  # noqa: E402 -- and so does this
 import effect_settings  # noqa: E402 -- and so does this
 
 FOLDER = "/Game/Effects/Systems/Skills"
@@ -77,7 +78,7 @@ EASE = "(1.0 - pow(1.0 - {age}, 3.0))"
 #: One emitter: how many, how long, how large, from where, how fast, in what colour, and how it changes.
 #: `burst` makes them at once, `after` that many seconds late; `rate` so many a second for as long as the effect lasts.
 #: `follows` keeps them in the effect's own space. `floor` lays them on the ground, and `flat` just as level but at the height it says. `plane` lays
-#: one in the plane whose upward side it names, and `turns` turns it there to the angle it says, in degrees from X toward Y, from `turned` at its birth. `drag` slows them. `light` makes the
+#: one in the plane whose upward side it names, its picture's top along X. `drag` slows them. `light` makes the
 #: particle a light of that many cm and draws nothing.
 LAYER = {
     # A mark on the ground that cools. It is under everything else.
@@ -669,32 +670,25 @@ def rising(spec: dict, up: str) -> dict:
     return spec | {"speed": spec["speed"].replace("UPWARD", up)}
 
 
-#: THE GREATSWORD'S ARCS, 2026-12-30: ONE CUT IS ONE SPRITE (`T_FX_Arc` and its kin, `tools/generate_effect_textures.py`). An alpha of 1 shows this many
-#: degrees of the picture's tail: its 123 degrees times one and the instances' `Softness` of 0.2.
-ARC_SHOWS = 147.6
-#: WHITE-HOT ONLY AT THE EDGE, THEN YELLOW, ORANGE AND DARK RED, AND NO PINK. The damage type's red made pale is pink, which is what an arc with white
-#: added to its colour was (the film of 2026-12-30). The edge's own colour is that red made yellow, which pales to the white of a flame; the body's is orange.
+#: WHITE-HOT ONLY AT THE EDGE, THEN YELLOW, ORANGE AND DARK RED, AND NO PINK. The damage type's red made pale is pink, which is what a fire with white
+#: added to its colour was (the film of 2026-12-30). The hot colour is that red made yellow, which pales to the white of a flame.
 ARC_HOT = f"({FIRE} * 0.55 + float3(0.45, 0.42, 0.1))"
-ARC_FIRE = f"({FIRE} * 0.8 + float3(0.12, 0.09, 0.0))"
 
 
-def arc(reach: float, half: float, run: float, fades: float, material: str, colour: str, slant: float = 0.0, behind: bool = False) -> dict:
-    """ONE CUT AS ONE SURFACE: an arc of `half` radians to each side of X whose outer edge lies at `reach` cm, in a plane `slant` radians off level.
+def cut(reach: float, material: str, seconds: float, colour: str, slant: float = 0.0, behind: bool = False) -> dict:
+    """ONE CUT AS ONE SURFACE: a single sprite in the plane of the cut, `slant` radians off level, whose outer edge lies at `reach` cm.
 
-    Its head goes from the right to the left within `run` seconds and the tail behind it reaches back to where the cut began, so it is drawn where the
-    blade has been and nowhere else. It then goes out within `fades`, from the tail's end and from the inner side, as fire does. Until 2026-12-30 an arc
-    was a row of strokes (`sweep`), each a comet with a head of its own: rows of white drops in the film of that day.
+    The material draws all of it (`tools/cut_fire.py`): the fire is swept from the cut's beginning on the right to its end on the left within
+    `seconds`, with the blade, and then dies from its beginning. The sprite does not turn; its alpha is nothing but its age, which is what the
+    material goes by. Until 2026-12-30 an arc was a row of strokes (`sweep`), each a comet with a head of its own: rows of white drops in the film
+    of that day. Its second version was one picture of an arc, turned with the blade and eaten away by `M_FX_Sprite`: a smooth filled band, pale
+    yellow, with a blunt head.
     """
-    angle, life = math.degrees(2.0 * half), run + fades
-    if angle > ARC_SHOWS:
-        raise ValueError(f"an arc of {angle:.0f} degrees is longer than the picture's tail shows")
-    size = 2.0 * reach / 0.96
+    life = seconds / cut_fire.CUTS[material]["SWEEP"]
+    size = 2.0 * reach / cut_fire.EDGE_AT
     return {"material": material, "burst": 1, "life": (life, life), "wide": (size, size), "tall": (size, size), "at": "float3(0, 0, 0)", "follows": True,
             # HIGH ON THE RIGHT, where the cut begins, and low on the left.
-            "plane": (0.0, -math.sin(slant), math.cos(slant)), "turned": angle / 2.0,
-            "turns": f"{angle / 2.0:.2f} - {angle:.2f} * saturate(Particles.Age / {run})", "colour": colour,
-            "alpha": f"{angle / ARC_SHOWS:.4f} * saturate({{age}} * {life / run:.4f}) * saturate((1.0 - {{age}}) * {life / fades:.4f})",
-            "grow": "1.0 + 0.02 * {age}", "behind": behind}
+            "plane": (0.0, -math.sin(slant), math.cos(slant)), "colour": colour, "alpha": "1.0 - {age}", "grow": "1.0 + 0.0 * {age}", "behind": behind}
 
 
 #: THE BASIC ATTACK, made for 240 cm: a dark red arc with a ragged edge, gone 0.15 seconds after it began, and a few sparks out to the side.
@@ -1462,13 +1456,14 @@ PRIMED = {
 #: THE GREATSWORD'S, MADE ANEW 2026-12-30. Its film of 2026-12-26 was the weakest of the ten Demonic weapons: fire that stood away from the sword as
 #: thick orange bands, and soft red stains on the floor. WHAT HOLDS NOW: every fire begins at the sword, a line is thin and bright in a dark body,
 #: nothing runs as a closed band, and no soft mark is laid on the floor. STONE FIRST, A THIN DEEP GLOW (the owner on the film of 2026-12-23).
-#: THE BASIC ATTACK: ONE long, clean, thin arc from high to low, the largest of the ten, and four sparks. Its outer edge lies AT THE ATTACK'S REACH and
+#: THE BASIC ATTACK: ONE long, clean, thin arc from high to low, the largest of the ten, and four sparks: pointed at both ends, a thin hot line on its
+#: outer edge, and behind that deep orange in fine streaks along the sweep with dark between them (`M_FX_CutThin`). Its second version was a smooth
+#: filled band with a blunt beginning (the film of 2026-12-30). Its outer edge lies AT THE ATTACK'S REACH and
 #: it spans the attack's angle: made for a reach of 270 cm (`ESize::Radius`) and 140 degrees. Until 2026-12-30 it was sized by the way to the enemy
 #: struck, drawn at 198 of 230 cm over 120 degrees, so against an enemy at arm's length it was half as large as the attack.
 SLANT = {
     # 0.2 RADIANS OFF LEVEL: its low end is 51 cm under the hands, and still over the floor when the attack reaches half as far again.
-    "Fire": arc(270.0, 1.2217, 0.09, 0.2, "MI_FX_ArcThin", f"{ARC_FIRE} * 0.9", slant=0.2, behind=True),
-    "Edge": arc(270.0, 1.2217, 0.09, 0.16, "MI_FX_ArcLine", f"{ARC_HOT} * 1.1", slant=0.2),
+    "Fire": cut(270.0, "M_FX_CutThin", 0.09, f"{FIRE} * 1.1", slant=0.2),
     "Sparks": rising(torn(4, 262.0, 0.3, 0.09, 180.0, 260.0, material="MI_FX_Ember", life=(0.15, 0.3), wide=(4, 6), tall=(16, 30), drag=1.6,
                           colour=f"{FIRE} * (3.0 + rand(4.0))", alpha="1.0 - {age} * {age}", grow="1.0 - 0.7 * {age}"), "rand(40.0) - 20.0"),
 }
@@ -1490,13 +1485,15 @@ HEFT = {
     "Light": {"light": 190.0, "rate": 10, "life": (0.2, 0.2), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 0)", "follows": True, "colour": f"{FIRE} * (1.5 + 5.0 * {FULL})",
               "alpha": f"{FULL} * sin({{age}} * 3.14159)", "grow": "1.0"},
 }
-#: AND LET GO: ONE WIDE, CLEAN ARC OF FIRE, as one surface (`arc`): a smooth outer edge at the swing's reach, pale only there, then yellow, orange and
-#: dark red, and an inner side torn like flame. The fuller the hold, the brighter. Made for the swing's 450 cm and 140 degrees. Until 2026-12-30 it
-#: was three rows of even strokes, which were rows of white drops, white to pale pink (the film of that day).
+#: AND LET GO: ONE WIDE, CLEAN ARC OF FIRE, as one surface (`cut`, `M_FX_CutWide`): a clean outer edge at the swing's reach, white-hot only as a thin
+#: line there, then orange, then dark red tongues that trail inward and back against the swing as far as the sword's tip, and a point at both ends.
+#: It is swept with the blade in a tenth of a second and dies from its beginning into smoke and a few embers. The fuller the hold, the brighter.
+#: Made for the swing's 450 cm and 140 degrees. Until 2026-12-30 it was three rows of even strokes, which were rows of white drops, white to pale
+#: pink; its second version was "a smooth pale yellow banana with a cut-off end and brown spots, 3 m away from the sword" (the films of that day).
 REAP = {
     "Light": LAYER["Light"] | {"light": 560.0, "life": (0.4, 0.4), "at": "float3(260, 0, 40)", "follows": True, "colour": f"{FIRE} * (6.0 + 16.0 * {FULL})"},
-    "Fire": arc(450.0, 1.2217, 0.11, 0.34, "MI_FX_Arc", f"{ARC_FIRE} * (0.55 + 0.6 * {FULL})", behind=True),
-    "Edge": arc(450.0, 1.2217, 0.11, 0.24, "MI_FX_ArcEdge", f"{ARC_HOT} * (0.5 + 0.9 * {FULL})"),
+    # AT A FULL HOLD ONE AND A HALF TIMES THE COLOUR: at its warmest the fire is then 1.2 times it, a bright orange with nothing of blue in it.
+    "Fire": cut(450.0, "M_FX_CutWide", 0.1, f"{FIRE} * (0.9 + 0.6 * {FULL})"),
     "Drops": rising(torn(18, 440.0, 1.18, 0.11, 300.0, 340.0, material="MI_FX_Ember", life=(0.3, 0.7), wide=(5, 10), tall=(22, 48), drag=1.0, falls=-850,
                          colour=f"{FIRE} * (4.0 + rand(6.0) + 4.0 * {FULL})", alpha=f"(0.3 + 0.7 * {FULL}) * (1.0 - {{age}} * {{age}})",
                          grow="1.0 - 0.6 * {age}"), "40.0 + rand(190.0)"),
@@ -1571,11 +1568,12 @@ def topple(half: float, many: float) -> dict:
     down = f"((1.0 - {share}) * 1.75)"
     fall = {"burst": 14, "follows": True, "along": True, "at": f"float3(cos({down}) * 200.0 - 50.0, 0.0, 0.0) + " + on_the_floor(f"20.0 + sin({down}) * 250.0")}
     return {
-        # ONE SMOOTH LINE: soft lights three times as long as they stand apart, which add up. Strokes with heads of their own were a row of drops.
-        "Fall": fall | {"material": "MI_FX_Glow", "life": (0.3, 0.3), "wide": (20, 20), "tall": (100, 100), "speed": f"float3(sin({down}), 0.0, -cos({down})) * 5.0",
-                        "colour": f"{ARC_HOT} * (1.6 + 1.6 * {FULL})",
-                        "alpha": f"(Particles.Age < {share} * 0.05 ? 0.0 : 1.0) * saturate(1.0 - (Particles.Age - {share} * 0.05) / 0.25) * (1.0 - 0.1 * {{age}})",
-                        "grow": "1.0 - 0.15 * {age}"},
+        # ONE SMOOTH LINE: soft lights about three times as long as they stand apart, which add up. Strokes with heads of their own were a row of drops.
+        # IT GOES OUT AS A LINE AND UNEVENLY: each light fades as a whole (`MI_FX_GlowEven`), and no two are as long or last as long. Lights that
+        # shrank to their middles, all alike and all at once, were equal dashes "like a painted road line" (the film of 2026-12-30).
+        "Fall": fall | {"material": "MI_FX_GlowEven", "life": (0.16, 0.36), "wide": (20, 20), "tall": (80, 150),
+                        "speed": f"float3(sin({down}), 0.0, -cos({down})) * 5.0", "colour": f"{ARC_HOT} * (1.6 + 1.6 * {FULL})",
+                        "alpha": f"(Particles.Age < {share} * 0.05 ? 0.0 : 1.0) * (1.0 - {{age}})", "grow": "1.0 - 0.15 * {age}"},
         "Sheet": fall | {"material": "MI_FX_FlameDeep", "life": (0.3, 0.45), "wide": (44, 80), "tall": (100, 170), "drag": 2.0,
                          "speed": f"float3(sin({down}), 0.0, -cos({down})) * (60.0 + rand(120.0))", "colour": f"{DIM_FIRE} * (0.45 + rand(0.3)) + {FIRE} * (0.15 + 0.4 * {FULL})",
                          "alpha": f"(Particles.Age < {share} * 0.05 ? 0.0 : 1.0) * (1.0 - {{age}})", "grow": "1.0 - 0.3 * {age}", "behind": True},
@@ -1755,8 +1753,10 @@ ROOTED = {
     "Light": {"light": 150.0, "rate": 10, "life": (0.2, 0.2), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, -50.0)", "follows": True, "colour": f"{FIRE} * (0.5 + 1.5 * {FULL})",
               "alpha": f"{FULL} * sin({{age}} * 3.14159)", "grow": "1.0"},
 }
-#: UNBROKEN ENDS: what stone is left on the legs bursts (`ACataclysmSkillModel` throws the plates). The light of its cracks leaves it as thin lines,
-#: and with it pieces, chips, sparks and dust.
+#: UNBROKEN ENDS: what stone is left on the legs bursts. THE PLATES THEMSELVES ARE WHAT FLIES (`ACataclysmSkillModel` throws them): thick, dark on
+#: both faces, their broken edge glowing for 0.4 seconds. Here is what goes with them: the light of the cracks leaves as thin lines, and small dark
+#: pieces, chips, sparks and dust. Until 2026-12-30 each piece here wore a glowing sprite, which was "whole yellow on one side" and read "as scraps
+#: of paper" (the film of that day): a sprite has no thickness and no edge.
 PIECE = {"material": "MI_FX_Chunk", "burst": 22, "life": (0.8, 0.8), "spin": 420, "falls": -980,
          "at": f"{OUT} * 20.0 + " + on_the_floor(f"14.0 + 80.0 * {ALONG}"),
          "speed": f"{OUT} * (140.0 + 300.0 * frac({NUMBER} * 0.7548777 + 0.31)) * (0.4 + 0.8 * {FULL}) + float3(0, 0, 120.0 + 240.0 * frac({NUMBER} * 0.5698403 + 0.11))"}
@@ -1766,12 +1766,9 @@ SHATTER = {
     "Lines": {"material": "MI_FX_Slash", "burst": 12, "life": (0.12, 0.2), "wide": (6, 10), "tall": (70, 130), "along": True, "drag": 5.0,
               "at": f"{OUT} * 16.0 + " + on_the_floor("20.0 + rand(70.0)"), "speed": f"{OUT} * (500.0 + rand(400.0)) + float3(0, 0, rand(160.0) - 40.0)",
               "colour": f"{ARC_HOT} * 1.3", "alpha": f"{FULL} * (1.0 - {{age}})", "grow": "1.0 - 0.3 * {age}"},
-    # THE SAME DARK STONE AS THE PLATES, each piece with a glowing broken side that cools in flight: `Broken` is made at the same place as its
-    # piece and thrown the same way, smaller and before it, and goes dark within its flight. Nothing random is in either, or they would part.
-    "Pieces": PIECE | {"wide": (22, 22), "tall": (28, 28), "size": f"{S} * (0.65 + 0.7 * frac({NUMBER} * 0.2360680))", "colour": CRUST_STONE,
+    # THE SAME DARK STONE AS THE PLATES, in pieces half their size, thrown as they are. None of them glows.
+    "Pieces": PIECE | {"wide": (11, 11), "tall": (14, 14), "size": f"{S} * (0.65 + 0.7 * frac({NUMBER} * 0.2360680))", "colour": CRUST_STONE,
                        "alpha": f"{FULL} * (1.0 - {{age}} * {{age}} * {{age}})", "grow": "1.0 - 0.3 * {age}", "behind": True},
-    "Broken": PIECE | {"wide": (11, 11), "tall": (14, 14), "size": f"{S} * (0.65 + 0.7 * frac({NUMBER} * 0.2360680))", "colour": f"{ARC_FIRE} * 2.4",
-                       "alpha": f"{FULL} * pow(1.0 - {{age}}, 1.6)", "grow": "1.0 - 0.3 * {age}"},
     "Chips": {"material": "MI_FX_Chunk", "burst": 36, "life": (0.4, 0.8), "wide": (5, 12), "tall": (7, 18), "tilt": 180, "spin": 540, "falls": -980,
               "at": f"{OUT} * 20.0 + " + on_the_floor("14.0 + rand(70.0)"), "speed": f"{OUT} * (110.0 + rand(380.0)) * (0.4 + 0.8 * {FULL}) + float3(0, 0, 100.0 + rand(260.0))",
               "colour": CRUST_STONE, "alpha": f"{FULL} * (1.0 - {{age}} * {{age}} * {{age}})", "grow": "1.0 - 0.3 * {age}"},
@@ -2804,9 +2801,6 @@ class System:
         if "tilt" in spec:
             self.set(name, SPAWN, "InitializeParticle", Sprite_Rotation_Mode="Direct Angle (Degrees)",
                      Sprite_Rotation_Angle=f"=(rand(2.0) - 1.0) * {float(spec['tilt'])}")
-        if "turns" in spec:
-            self.set(name, SPAWN, "InitializeParticle", Sprite_Rotation_Mode="Direct Angle (Degrees)",
-                     Sprite_Rotation_Angle=f"={float(spec['turned'])}")
         if "speed" in spec:
             self.module(name, SPAWN, "/Niagara/Modules/Spawn/Velocity/AddVelocity", Velocity=f"=({spec['speed']}) * {'1.0' if spec.get('follows') else S}")
         if "falls" in spec:
@@ -2823,12 +2817,6 @@ class System:
         if "spin" in spec:
             self.module(name, UPDATE, "/Niagara/Modules/Update/Orientation/SpriteRotationRate",
                         Rotation_Rate=f"=({NUMBER} * 0.37 - floor({NUMBER} * 0.37) - 0.5) * {float(spec['spin']) * 2.0}")
-        if "turns" in spec:
-            # TURNED TO WHERE IT SAYS, however long the frame was. The engine's module adds a rate times the frame's time to the angle
-            # (`SpriteRotationRate`, "Input is in Degrees"), so the rate is what is still missing, over that time: after the frame the angle is
-            # the one asked for. A plain rate that stops at a time overshoots by up to a frame, which at 30 frames is a third of a cut.
-            self.module(name, UPDATE, "/Niagara/Modules/Update/Orientation/SpriteRotationRate",
-                        Rotation_Rate=f"=(({spec['turns']}) - Particles.SpriteRotation) / max(Engine.DeltaTime, 0.0005)")
         if "light" in spec:
             self.parameters(name, {"Particles.LightRadius": (FLOAT, {"value": spec["light"]})})
             tool("RemoveRenderer", rendererRef=self.at(name, renderer=0))

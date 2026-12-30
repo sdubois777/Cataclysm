@@ -51,8 +51,11 @@ namespace CataclysmSkillModelFile
 
 	/** Dark iron that rises out of the ground and sinks again, with the heat in its cracks. For the wood. */
 	constexpr const TCHAR* IronPaint = TEXT("/Game/Effects/Materials/M_FX_HotIron.M_FX_HotIron");
-	/** The broken stone every Demonic skill throws, and its slabs. */
-	constexpr const TCHAR* StonePaint = TEXT("/Game/Effects/Materials/M_FX_Rock.M_FX_Rock");
+	/**
+	 * THE CRUST'S OWN STONE, on the slabs every Demonic skill throws: dark basalt that the scene lights, and only a thin seam round a plate's sides
+	 * glows (`tools/generate_body_materials.py`). Until 2026-12-30 the plates wore `M_FX_Rock`, which on a lit leg was as grey as the floor.
+	 */
+	constexpr const TCHAR* CrustPaint = TEXT("/Game/Effects/Materials/M_FX_CrustStone.M_FX_CrustStone");
 	const TCHAR* const Slabs[] = {
 		TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_1.SM_FX_Stone_Slab_1"),
 		TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_2.SM_FX_Stone_Slab_2"),
@@ -77,27 +80,31 @@ namespace CataclysmSkillModelFile
 	constexpr float PlateFallsForSeconds = 1.1f;
 	constexpr float PlateShrinksInSeconds = 0.25f;
 	/** How the cracks of the stone glow while it is worn, how much brighter at the first step, and how fast that is over. */
-	constexpr float CracksGlow = 1.4f;
+	constexpr float CracksGlow = 1.0f;
+	constexpr float CracksBlaze = 1.0f;
+	constexpr float BlazesForSeconds = 0.35f;
 	/**
-	 * WHAT GLOWS BETWEEN THE PLATES: under each lies the same stone, this much longer and wider and a third of its thickness deeper, wearing
-	 * `M_FX_CrustGlow`. Its rim is seen round the dark plate from every side, the game's camera too, and it is the plate's broken side once that
-	 * flies, where it cools within `UnderCoolsInSeconds`. A plate is this thick against its width, and its upper end stands out from the leg by
-	 * between `LeansFrom` and that plus `LeansMore`, as bark does.
+	 * STONE FIRST, AND THE GLOW ONLY AS THIN CRACKS. What glows is a seam round each plate's sides, `SeamIsWideCm` wide and `SeamIsUp` of the
+	 * plate's thickness above its underside: between two plates that is a crack, and on a plate that flies its broken edge, which glows
+	 * `EdgeGlowsAtTheBreak` at that moment and is dark `EdgeIsDarkAfterSeconds` later. Both its faces are dark stone. A plate is `PlateIsThick` of
+	 * its width thick, so it is a shell on the leg and a piece with sides in flight, and its upper end stands out from the leg by between
+	 * `LeansFrom` and that plus `LeansMore`, as bark does.
+	 *
+	 * UNTIL 2026-12-30 a larger copy of each plate lay under it and glowed all over. Its rim was as wide as the stones and yellow, "so the legs
+	 * wear a burning net, not stone", and a plate in flight was "whole yellow on one side" and read "as scraps of paper" (the film of that day).
 	 */
-	constexpr const TCHAR* GlowPaint = TEXT("/Game/Effects/Materials/M_FX_CrustGlow.M_FX_CrustGlow");
-	constexpr float GlowsUnder = 2.0f;
-	constexpr float UnderCoolsInSeconds = 0.7f;
-	constexpr float PlateIsThick = 0.32f;
+	constexpr float SeamIsWideCm = 1.4f;
+	constexpr float SeamIsUp = 0.4f;
+	constexpr float EdgeGlowsAtTheBreak = 2.0f;
+	constexpr float EdgeIsDarkAfterSeconds = 0.4f;
+	constexpr float PlateIsThick = 0.42f;
 	constexpr float LeansFrom = 0.08f;
 	constexpr float LeansMore = 0.12f;
 	constexpr float TurnsUpToDegrees = 14.0f;
-	const FVector UnderIsLarger(1.4, 1.5, 0.85);
-	constexpr float CracksBlaze = 2.6f;
-	constexpr float BlazesForSeconds = 0.35f;
 
 	/**
 	 * Where a plate sits: from a bone toward the next one, how far along, to which side of the leg it faces (degrees from the front, outward), how
-	 * long it is along the leg, how wide, and how far its middle stands from the bone.
+	 * long it is along the leg, how wide, and how far the middle of its underside stands from the bone, which is where the leg's skin is.
 	 */
 	struct FPlatePlace
 	{
@@ -110,27 +117,33 @@ namespace CataclysmSkillModelFile
 		float OutCm;
 	};
 	/**
-	 * A CRUST ROUND BOTH LEGS, TWELVE PLATES A LEG, from the feet up, right and left in turn. SIX AT A TIME, three a leg, one step for each second
-	 * that the user stands: ankles, shins, knees, thighs. Each ring's three face other sides than the ring below, and each is longer than the rings
-	 * stand apart, so they lie over one another like bark all round the leg; the topmost three end at three heights, which is its broken upper edge.
+	 * A CRUST ROUND BOTH LEGS, SIXTEEN PLATES A LEG, from the feet up, right and left in turn. EIGHT AT A TIME, four a leg, one step for each second
+	 * that the user stands: ankles, shins, knees, thighs. Each ring's four face the four sides of the leg, turned against the ring below, and each
+	 * is longer than the rings stand apart, so they lie over one another like bark and close round the leg as a shell; the topmost four end at four
+	 * heights, which is its broken upper edge.
 	 *
-	 * 11 TO 14 CM WIDE AND 15 TO 21 LONG since 2026-12-30. Until then sixteen of 36 to 62 cm, which from the game's camera were one or two flat
-	 * black plates in front of one leg (the film of that day). The order asked for 8 to 15 cm each; twelve of that size do not close round a shin
-	 * and a thigh, so they are that wide and longer along the leg.
+	 * 12 TO 15 CM WIDE AND 16 TO 21 LONG. Until 2026-12-30 sixteen of 36 to 62 cm, which from the game's camera were one or two flat black plates
+	 * in front of one leg; then twelve a leg, thinner and standing in the leg, between which the light body showed (the films of that day). The
+	 * order asked for 8 to 15 cm each; plates of that size do not close round a shin and a thigh, so they are that wide and longer along the leg.
+	 * THE LAST NUMBER IS WHERE THE SKIN IS, from the bone: an estimate of the mannequin's leg, a little inside it, so no plate floats.
 	 */
 	constexpr FPlatePlace OnTheLegs[] = {
-		{TEXT("foot_r"), TEXT("ball_r"), 0.45f, 0.0f, 15.0f, 11.0f, 5.0f},		{TEXT("foot_l"), TEXT("ball_l"), 0.45f, 0.0f, 15.0f, 11.0f, 5.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.84f, 40.0f, 16.0f, 11.0f, 6.5f},		{TEXT("calf_l"), TEXT("foot_l"), 0.86f, 50.0f, 15.0f, 11.0f, 6.5f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.80f, 190.0f, 17.0f, 12.0f, 6.5f},	{TEXT("calf_l"), TEXT("foot_l"), 0.78f, 175.0f, 17.0f, 12.0f, 6.5f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.62f, -70.0f, 18.0f, 12.0f, 7.2f},	{TEXT("calf_l"), TEXT("foot_l"), 0.60f, -60.0f, 18.0f, 12.0f, 7.2f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.50f, 110.0f, 19.0f, 13.0f, 7.6f},	{TEXT("calf_l"), TEXT("foot_l"), 0.52f, 120.0f, 19.0f, 13.0f, 7.6f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.36f, 5.0f, 18.0f, 12.0f, 7.6f},		{TEXT("calf_l"), TEXT("foot_l"), 0.34f, 15.0f, 18.0f, 12.0f, 7.6f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.16f, 215.0f, 18.0f, 13.0f, 8.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.18f, 205.0f, 18.0f, 13.0f, 8.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.04f, 20.0f, 16.0f, 13.0f, 8.6f},		{TEXT("calf_l"), TEXT("foot_l"), 0.04f, 10.0f, 16.0f, 13.0f, 8.6f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.84f, 120.0f, 19.0f, 13.0f, 9.4f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.82f, 130.0f, 19.0f, 13.0f, 9.4f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.62f, -40.0f, 20.0f, 14.0f, 10.4f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.64f, -50.0f, 20.0f, 14.0f, 10.4f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.46f, 75.0f, 21.0f, 14.0f, 10.8f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.44f, 85.0f, 21.0f, 14.0f, 10.8f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.30f, 200.0f, 19.0f, 13.0f, 11.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.33f, 190.0f, 19.0f, 13.0f, 11.0f}};
+		{TEXT("foot_r"), TEXT("ball_r"), 0.45f, 0.0f, 16.0f, 12.0f, 3.5f},	{TEXT("foot_l"), TEXT("ball_l"), 0.45f, 0.0f, 16.0f, 12.0f, 3.5f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.90f, 45.0f, 16.0f, 12.0f, 4.2f},	{TEXT("calf_l"), TEXT("foot_l"), 0.91f, 55.0f, 16.0f, 12.0f, 4.2f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.84f, 185.0f, 17.0f, 12.0f, 4.4f},	{TEXT("calf_l"), TEXT("foot_l"), 0.83f, 175.0f, 17.0f, 12.0f, 4.4f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.76f, -75.0f, 17.0f, 13.0f, 4.8f},	{TEXT("calf_l"), TEXT("foot_l"), 0.77f, -65.0f, 17.0f, 13.0f, 4.8f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.63f, 110.0f, 18.0f, 13.0f, 5.4f},	{TEXT("calf_l"), TEXT("foot_l"), 0.61f, 120.0f, 18.0f, 13.0f, 5.4f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.51f, 5.0f, 19.0f, 13.0f, 5.6f},	{TEXT("calf_l"), TEXT("foot_l"), 0.52f, 15.0f, 19.0f, 13.0f, 5.6f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.39f, 215.0f, 19.0f, 14.0f, 5.8f},	{TEXT("calf_l"), TEXT("foot_l"), 0.40f, 205.0f, 19.0f, 14.0f, 5.8f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.26f, -60.0f, 18.0f, 13.0f, 5.8f},	{TEXT("calf_l"), TEXT("foot_l"), 0.25f, -50.0f, 18.0f, 13.0f, 5.8f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.06f, 15.0f, 17.0f, 14.0f, 6.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.06f, 5.0f, 17.0f, 14.0f, 6.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.90f, 125.0f, 18.0f, 14.0f, 6.4f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.89f, 135.0f, 18.0f, 14.0f, 6.4f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.80f, -40.0f, 19.0f, 14.0f, 6.8f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.81f, -50.0f, 19.0f, 14.0f, 6.8f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.70f, 230.0f, 20.0f, 15.0f, 7.2f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.69f, 220.0f, 20.0f, 15.0f, 7.2f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.59f, 70.0f, 20.0f, 15.0f, 7.6f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.60f, 80.0f, 20.0f, 15.0f, 7.6f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.49f, 180.0f, 21.0f, 15.0f, 8.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.47f, 170.0f, 21.0f, 15.0f, 8.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.39f, -75.0f, 20.0f, 15.0f, 8.4f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.41f, -65.0f, 20.0f, 15.0f, 8.4f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.30f, 5.0f, 19.0f, 14.0f, 8.6f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.33f, 15.0f, 19.0f, 14.0f, 8.6f}};
 	static_assert(UE_ARRAY_COUNT(OnTheLegs) == ACataclysmSkillModel::MostPlates);
 
 	UMaterialInstanceDynamic* PaintedWith(const TCHAR* Path, UObject& Owner, FName DamageType, double Now)
@@ -181,8 +194,7 @@ const FCataclysmOtherLook ACataclysmSkillModel::Look = {
 				Files.AddUnique(IronPaint);
 				break;
 			case ECataclysmSkillModel::StoneOnTheLegs:
-				Files.AddUnique(StonePaint);
-				Files.AddUnique(GlowPaint);
+				Files.AddUnique(CrustPaint);
 				for (const TCHAR* const Slab : Slabs)
 				{
 					Files.AddUnique(Slab);
@@ -431,14 +443,15 @@ TArray<FVector> ACataclysmSkillModel::PlateMeasures()
 	return Measures;
 }
 
-int32 ACataclysmSkillModel::GlowingUnder() const
+float ACataclysmSkillModel::PlateThickCm(float WideCm)
 {
-	int32 Count = 0;
-	for (const UStaticMeshComponent* const One : Unders)
-	{
-		Count += One ? 1 : 0;
-	}
-	return Count;
+	return WideCm * CataclysmSkillModelFile::PlateIsThick;
+}
+
+float ACataclysmSkillModel::EdgeGlowAfter(float FlownSeconds)
+{
+	const float Hot = FMath::Clamp(1.0f - FlownSeconds / CataclysmSkillModelFile::EdgeIsDarkAfterSeconds, 0.0f, 1.0f);
+	return Hot * Hot;
 }
 
 int32 ACataclysmSkillModel::LeftWithoutTheTopmostRing(int32 Worn)
@@ -451,14 +464,12 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 	using namespace CataclysmSkillModelFile;
 	const ACharacter* const Body = Cast<ACharacter>(&User);
 	Legs = Body ? Body->GetMesh() : nullptr;
-	Paint = Legs.IsValid() && Legs->GetSkeletalMeshAsset() ? PaintedWith(StonePaint, *this, DamageType, GetWorld()->GetTimeSeconds()) : nullptr;
-	if (!Paint)
+	if (!Legs.IsValid() || !Legs->GetSkeletalMeshAsset() || !FCataclysmReadyAssets::Get<UMaterialInterface>(CrustPaint))
 	{
 		return false;
 	}
-	// ITS CRACKS GLOW for as long as it is worn.
-	Paint->SetScalarParameterValue(TEXT("Glows"), CracksGlow);
 	FindTheFloor(User);
+	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector Ahead = User.GetActorForwardVector();
 	for (int32 Index = 0; Index < MostPlates; ++Index)
 	{
@@ -468,11 +479,12 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 		PlateSits.Add(FTransform::Identity);
 		UStaticMeshComponent* const Plate = NewObject<UStaticMeshComponent>(this);
 		Plates.Add(Plate);
-		Unders.Add(nullptr);
-		UnderPaints.Add(nullptr);
+		// EACH HAS ITS OWN PAINT: the edge of one that has broken off goes dark while the cracks of those still worn glow on.
+		UMaterialInstanceDynamic* const ItsPaint = PaintedWith(CrustPaint, *this, DamageType, Now);
+		PlatePaints.Add(ItsPaint);
 		OnlyALook(*Plate);
 		Plate->SetStaticMesh(Shape);
-		Plate->SetMaterial(0, Paint);
+		Plate->SetMaterial(0, ItsPaint);
 		Plate->SetReceivesDecals(false);
 		Plate->SetVisibility(false);
 		if (!Shape || !Legs->DoesSocketExist(Its.Bone) || !Legs->DoesSocketExist(Its.Next))
@@ -490,34 +502,29 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 		const FVector Faces = FVector::VectorPlaneProject(FString(Its.Bone).StartsWith(TEXT("foot")) ? FVector::UpVector : Asked, Way).GetSafeNormal();
 		const FVector Out = Faces.IsNearlyZero() ? Ahead : Faces;
 		// AS LONG, AS WIDE AND AS THICK AS IT SAYS, whatever the stone's own measures are.
-		const FVector SizeCm = Shape->GetBounds().BoxExtent * 2.0;
-		State.Scale = SizeCm.GetMin() > 0.1 ? FVector(Its.LongCm / SizeCm.X, Its.WideCm / SizeCm.Y, Its.WideCm * PlateIsThick / SizeCm.Z) : FVector::OneVector;
+		const FBoxSphereBounds Box = Shape->GetBounds();
+		const FVector SizeCm = Box.BoxExtent * 2.0;
+		State.Scale = SizeCm.GetMin() > 0.1 ? FVector(Its.LongCm / SizeCm.X, Its.WideCm / SizeCm.Y, PlateThickCm(Its.WideCm) / SizeCm.Z) : FVector::OneVector;
+		// THE SEAM THAT GLOWS, in the stone's own measures: that high above its underside, and that wide whatever the stone is scaled by.
+		const double Underside = Box.Origin.Z - Box.BoxExtent.Z;
+		if (ItsPaint)
+		{
+			ItsPaint->SetScalarParameterValue(TEXT("Glows"), CracksGlow);
+			ItsPaint->SetScalarParameterValue(TEXT("SeamZ"), static_cast<float>(Underside + SizeCm.Z * SeamIsUp));
+			ItsPaint->SetScalarParameterValue(TEXT("SeamThin"), static_cast<float>(SeamIsWideCm * 0.5 / State.Scale.Z));
+		}
 		// NO TWO LIE ALIKE: each is turned a little on the leg and its upper end stands out, each by its own share.
 		const float Share = FMath::Frac(0.618034f * (Index + 1));
 		const FVector Along = FQuat(Out, FMath::DegreesToRadians((Share - 0.5f) * 2.0f * TurnsUpToDegrees)).RotateVector(Way);
 		const FVector Leaning = (Out + Way * (LeansFrom + LeansMore * FMath::Frac(0.381966f * (Index + 1)))).GetSafeNormal();
-		const FTransform Sits(FRotationMatrix::MakeFromZX(Leaning, Along).ToQuat(), From + Down * Its.Along + Out * Its.OutCm, FVector(KINDA_SMALL_NUMBER));
+		// THE MIDDLE OF ITS UNDERSIDE LIES ON THE LEG, wherever the stone's own middle is: the whole of its thickness stands out from the skin.
+		const FQuat Turned = FRotationMatrix::MakeFromZX(Leaning, Along).ToQuat();
+		const FVector OnTheSkin = From + Down * Its.Along + Out * Its.OutCm;
+		const FTransform Sits(Turned, OnTheSkin - Turned.RotateVector(FVector(Box.Origin.X, Box.Origin.Y, Underside) * State.Scale), FVector(KINDA_SMALL_NUMBER));
 		PlateSits[Index] = Sits.GetRelativeTransform(Legs->GetSocketTransform(Its.Bone));
 		Plate->SetupAttachment(Legs.Get(), Its.Bone);
 		Plate->SetRelativeTransform(PlateSits[Index]);
 		Plate->RegisterComponent();
-		// AND WHAT GLOWS UNDER IT. Without its paint the stone is worn as it was, with the cracks of its own.
-		UnderPaints[Index] = PaintedWith(GlowPaint, *this, DamageType, GetWorld()->GetTimeSeconds());
-		if (UnderPaints[Index])
-		{
-			UnderPaints[Index]->SetScalarParameterValue(TEXT("Glows"), GlowsUnder);
-			UStaticMeshComponent* const Under = NewObject<UStaticMeshComponent>(this);
-			Unders[Index] = Under;
-			OnlyALook(*Under);
-			Under->SetStaticMesh(Shape);
-			Under->SetMaterial(0, UnderPaints[Index]);
-			Under->SetReceivesDecals(false);
-			Under->SetCastShadow(false);
-			Under->SetVisibility(false);
-			Under->SetupAttachment(Plate);
-			Under->SetRelativeTransform(FTransform(FQuat::Identity, FVector(0.0, 0.0, -SizeCm.Z / 3.0), UnderIsLarger));
-			Under->RegisterComponent();
-		}
 	}
 	return true;
 }
@@ -544,10 +551,10 @@ void ACataclysmSkillModel::WearPlates(int32 Count, bool bShatters)
 			State.FlownSeconds = -1.0f;
 		}
 		State.Full = 0.0f;
-		Plates[PlatesWorn]->SetVisibility(true, /*bPropagateToChildren=*/true);
-		if (UnderPaints[PlatesWorn])
+		Plates[PlatesWorn]->SetVisibility(true);
+		if (PlatePaints[PlatesWorn])
 		{
-			UnderPaints[PlatesWorn]->SetScalarParameterValue(TEXT("Glows"), CataclysmSkillModelFile::GlowsUnder);
+			PlatePaints[PlatesWorn]->SetScalarParameterValue(TEXT("Glows"), CataclysmSkillModelFile::CracksGlow);
 		}
 	}
 	while (PlatesWorn > Count)
@@ -579,10 +586,17 @@ void ACataclysmSkillModel::Tick(float DeltaSeconds)
 	using namespace CataclysmSkillModelFile;
 	Super::Tick(DeltaSeconds);
 	bool bMoves = false;
-	if (Blaze > 0.0f && Paint)
+	if (Blaze > 0.0f)
 	{
+		// THE CRACKS OF WHAT IS STILL WORN BLAZE; what has broken off cools by its own time, below.
 		Blaze = FMath::Max(Blaze - DeltaSeconds / BlazesForSeconds, 0.0f);
-		Paint->SetScalarParameterValue(TEXT("Glows"), CracksGlow + CracksBlaze * Blaze * Blaze);
+		for (int32 Index = 0; Index < PlatesWorn; ++Index)
+		{
+			if (PlatePaints[Index])
+			{
+				PlatePaints[Index]->SetScalarParameterValue(TEXT("Glows"), CracksGlow + CracksBlaze * Blaze * Blaze);
+			}
+		}
 		bMoves = true;
 	}
 	for (int32 Index = 0; Index < Plates.Num(); ++Index)
@@ -599,15 +613,14 @@ void ACataclysmSkillModel::Tick(float DeltaSeconds)
 			const float Left = PlateFallsForSeconds - State.FlownSeconds;
 			if (Left <= 0.0f)
 			{
-				Plate->SetVisibility(false, /*bPropagateToChildren=*/true);
+				Plate->SetVisibility(false);
 				continue;
 			}
 			bMoves = true;
-			// ITS BROKEN SIDE COOLS IN FLIGHT.
-			if (UnderPaints[Index])
+			// ITS BROKEN EDGE COOLS IN FLIGHT, and both its faces were dark all along.
+			if (PlatePaints[Index])
 			{
-				const float Hot = FMath::Max(1.0f - State.FlownSeconds / UnderCoolsInSeconds, 0.0f);
-				UnderPaints[Index]->SetScalarParameterValue(TEXT("Glows"), GlowsUnder * Hot * Hot);
+				PlatePaints[Index]->SetScalarParameterValue(TEXT("Glows"), EdgeGlowsAtTheBreak * EdgeGlowAfter(State.FlownSeconds));
 			}
 			FVector At = Plate->GetComponentLocation() + State.Speed * DeltaSeconds;
 			State.Speed.Z -= 980.0f * DeltaSeconds;

@@ -22,10 +22,6 @@ slide over each other and are multiplied never seem to repeat, and a soft shape 
     T_FX_BurntRing  a strip of burnt ground in a ring, in pieces that thin out, unrolled: across is once round it, the upper side is the outer one. Its red says
                     how much of the floor is hidden, all of it only along a crack, and its green how hot the cracks are where it may glow.
     T_FX_FlameLow   the tongue of flame again, bright only in its lower half: its brightness is its temperature, so its point is dark.
-    T_FX_Arc        a cut's arc as one surface, three tenths of its radius wide: a clean outer edge, cooler inward and along its tail.
-    T_FX_ArcEdge    the same a tenth wide: its hot outer edge.
-    T_FX_ArcThin    the same an eighth wide: a thin cut.
-    T_FX_ArcLine    the same a twentieth wide: the thin cut's hot edge.
 
 EVERYTHING IS CALCULATED HERE from a fixed seed; nothing is copied or taken from an art pack. Only Pillow and the
 standard library are used, because those are what `tools/requirements.txt` has.
@@ -153,32 +149,6 @@ def comet(x: float, y: float) -> float:
     # The head's point stands at the top, it is widest a tenth of the way down, and the tail thins out to nought.
     width = 0.80 * min(1.0, (1.0 - up) / 0.10) ** 0.6 * up ** 1.6
     return max(0.0, 1.0 - (abs(x) / max(width, 1e-6)) ** 1.5) * up ** 1.2
-
-
-#: A CUT'S ARC. Its outer edge lies at 0.96 of the half picture; its tail reaches this many degrees behind its head. `tools/generate_skill_effects.py`
-#: (`arc`) turns the sprite so that the head goes where the blade goes, and shows as much of the tail as the blade has passed.
-ARC_TAIL = 123.0
-
-
-def arc_at(band: float, x: float, y: float) -> float:
-    """ONE CUT AS ONE SURFACE: the head at the top, the tail behind it to the right, `band` of the radius wide at the head.
-
-    The outer edge is a clean part of a circle. Inward it cools evenly, so the edge that eats the shape (`M_FX_Sprite`) tears the inner side and
-    leaves the outer one whole; along the tail it cools as evenly, so the same edge eats the tail from its end. Rows of strokes side by side were
-    rows of drops (the Greatsword's film of 2026-12-30): each stroke of `MI_FX_Slash` is one comet with a head of its own.
-    """
-    out = math.hypot(x, y) / 0.96
-    if out > 1.0 or out < 1.0 - band:
-        return 0.0
-    behind = math.degrees(math.atan2(x, y))
-    # A BLUNT HEAD, five degrees long, and a tail that is cold at its end.
-    along = max(0.0, 1.0 + behind / 5.0) if behind < 0.0 else max(0.0, 1.0 - behind / ARC_TAIL)
-    # SHARP WITHIN A HUNDREDTH OF THE RADIUS, which is two or three dots of the picture.
-    return min(1.0, (1.0 - out) / 0.01) * (1.0 - (1.0 - out) / band) * along
-
-
-def arc(band: float):
-    return drawn(lambda x, y: arc_at(band, x, y), 512)
 
 
 def ring() -> list[float]:
@@ -409,11 +379,6 @@ PICTURES = {
     "T_FX_SignRing": lambda: drawn(sign_ring, 512),
     "T_FX_BurntRing": burnt_ring,
     "T_FX_FlameLow": lambda: drawn(flame_low),
-    # THE GREATSWORD'S ARCS, 2026-12-30: a wide one of fire, its hot edge, a thin one, and the thin one's edge.
-    "T_FX_Arc": lambda: arc(0.30),
-    "T_FX_ArcEdge": lambda: arc(0.10),
-    "T_FX_ArcThin": lambda: arc(0.13),
-    "T_FX_ArcLine": lambda: arc(0.05),
 }
 
 

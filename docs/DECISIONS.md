@@ -85,6 +85,39 @@ the strongest moment. The new one must be at least as strong there."
   of the fall is seen from its edge whenever the user faces toward or away from the camera.
 - **Whoever strikes the held blade is cut by strokes still** (the worn enchantment), wider than they stand apart and gone within 0.08 seconds.
 
+### The same day, after the second film: Backswing, the basic attack and Unbroken once more, and one line of The Whole Weight
+
+The coordinating session accepted Inexorable, Buried Fire (cracks, white flash, column) and The Whole Weight but for one line, and sent four
+points. **Nothing below has been built or filmed when this is written**, and the owner has seen none of the three films. What was drawn outside
+the engine is said at the end.
+
+| What was seen, in the coordinating session's words | The cause | What is made now |
+|---|---|---|
+| Backswing: "a smooth pale yellow banana with a cut-off end and brown spots, 3 m away from the sword. The old look was better at that moment: torn flame, dark orange into black." | One picture of an arc on `M_FX_Sprite`. That material shows every part of a picture that is not black at full cover and turns it pale above a brightness, so a band that is bright over its whole width is a filled pale band; its noise only spots it. The picture's head was five degrees long, and the band was three tenths of the radius wide at the outer reach | One sprite whose material draws the whole cut (`tools/cut_fire.py`, `M_FX_CutWide`): a clean part of a circle outside, white-hot only as a line a twelfth of the fire's width there, then the damage type's colour made deeper, then dark red tongues that trail inward and lean back against the swing. Half the radius wide, so at 450 cm it reaches in to 2.25 m. Each end runs out to a point over three tenths of the length. Swept with the blade in 0.1 seconds, and it then dies from its beginning; smoke and embers are left |
+| The basic attack: "the same smooth band, thinner, with a blunt beginning." | The same | The same material with other numbers (`M_FX_CutThin`): an eighth of the radius wide, pointed over a third of the length at each end, a hot line on the outer edge, and behind it deep orange in fine streaks along the sweep with dark between them |
+| Unbroken: "the glowing lines are as wide as the stones and yellow, so the legs wear a burning net, not stone." | Under each plate lay a copy of it, 40 to 50 percent larger, that glowed all over at up to 5.5 times the colour: a frame about 3 cm wide round a plate 11 to 14 cm wide. The plates wore `M_FX_Rock`, which lit is as grey as the floor, were a third of their width thick and stood partly in the leg, and twelve of them left much of a leg bare | The plates wear a stone of their own (`M_FX_CrustStone`): basalt half as bright as `M_FX_Rock`, lit by the scene, no face of which glows. What glows is one seam round a plate's sides, 1.4 cm wide, in the colour made deeper and not above 1.6 times it. Sixteen plates a leg, 12 to 15 cm wide, 5 to 6.3 cm thick, and the whole thickness stands out from the skin |
+| "The flying plates are whole yellow on one side and read as scraps of paper." | The glowing copy went with the plate, and in the burst at the end each piece of stone wore a glowing sprite | A plate that breaks off is the same thick plate, dark on both faces; its seam glows twice as bright at the break and is dark 0.4 seconds later. The burst at the end throws the same plates as before and in the same way; its sprites of stone are smaller, dark, and none glows |
+| The Whole Weight: "the bright core of the falling sword's arc breaks up into equal dashes, like a painted road line." | The core is fourteen soft lights in a row. `MI_FX_Glow` goes out by shrinking to its middle, and all fourteen were alike and went out within the same quarter second | The same lights on an instance that fades as a whole (`MI_FX_GlowEven`), 80 to 150 cm long and living 0.16 to 0.36 seconds, each by its own share: the line fades as a line and tears unevenly. Nothing else of The Whole Weight is changed |
+
+**JUDGED by the session that builds it:**
+
+- **Sixteen plates a leg and not twelve**, in four rings of eight, so that the four of a ring face the four sides of a leg. A plate stays 12 to
+  15 cm wide, as ordered, and 16 to 21 long, as before.
+- **Where a leg's skin is, is an estimate**: 3.5 cm from the bone on the foot to 8.6 on the upper thigh. No model of the body can be measured
+  outside the engine. A plate's underside is laid there whatever the stone's own middle is, and its seam is two fifths of its thickness up, so a
+  plate may stand a centimetre in the leg or off it and still show both.
+- **The first step's blaze is half as bright as it was** (the cracks at twice their glow for a third of a second), or the thin seams are yellow
+  again for that moment.
+- **A cut's fire is the damage type's colour and never more than 1.2 times it** (Backswing at a full hold; the basic attack 0.9 times), deeper
+  toward the tongues and dark red at their ends. The second version's reached 2.6 times a colour made pale, which was the pale yellow.
+- **The white line of a cut is a twelfth to a tenth of the fire's width at each place**, so it is thinner toward the points, and 8 to 10 percent of
+  the fire's area at the full sweep, when it is largest.
+
+**DRAWN OUTSIDE THE ENGINE, and what that shows.** The words of the cut were copied line for line into Python and drawn over the film floor's
+colour, with the game's noise picture and a film curve, for both cuts at three ages; the Windows kit's shader compiler accepts the words of the cut
+and of the stone. That shows the shape, the tearing and the order of the colours. It does not show the engine's exposure, bloom or tone curve,
+the sprite's place against the sword in the animation, or anything of the plates on a leg.
+
 ---
 
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one

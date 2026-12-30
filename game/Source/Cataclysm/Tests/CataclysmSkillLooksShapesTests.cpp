@@ -2644,7 +2644,7 @@ bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
 	TestEqual(TEXT("a little, one plate"), ACataclysmSkillModel::PlatesAt(0.02f), 1);
 	TestEqual(TEXT("half, half of them"), ACataclysmSkillModel::PlatesAt(0.5f), ACataclysmSkillModel::MostPlates / 2);
 	TestEqual(TEXT("all of it, all of them"), ACataclysmSkillModel::PlatesAt(1.0f), ACataclysmSkillModel::MostPlates);
-	TestTrue(TEXT("**TEN TO FOURTEEN PLATES A LEG**"), ACataclysmSkillModel::MostPlates / 2 >= 10 && ACataclysmSkillModel::MostPlates / 2 <= 14);
+	TestTrue(TEXT("**FOURTEEN TO EIGHTEEN PLATES A LEG**"), ACataclysmSkillModel::MostPlates / 2 >= 14 && ACataclysmSkillModel::MostPlates / 2 <= 18);
 	TestEqual(TEXT("in four steps, one for each second stood"), ACataclysmSkillModel::PlatesInARing * 4, ACataclysmSkillModel::MostPlates);
 	// A CRUST AND NOT A FEW SLABS: until 2026-12-30 sixteen plates of 36 to 62 cm, which were one or two black plates before one leg.
 	const TArray<FVector> Plates = ACataclysmSkillModel::PlateMeasures();
@@ -2654,14 +2654,20 @@ bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
 	{
 		TestTrue(*FString::Printf(TEXT("**A PLATE IS 8 TO 15 CM WIDE AND AT MOST 21 LONG** (%d: %.0f by %.0f)"), Index, Plates[Index].X, Plates[Index].Y),
 				 Plates[Index].Y >= 8.0 && Plates[Index].Y <= 15.0 && Plates[Index].X >= Plates[Index].Y && Plates[Index].X <= 21.0);
+		// A SHELL AND NOT A SKIN: until 2026-12-30 a plate was a third of its width thick and stood half in the leg.
+		TestTrue(*FString::Printf(TEXT("**A PLATE IS AT LEAST 5 CM THICK** (%d)"), Index), ACataclysmSkillModel::PlateThickCm(static_cast<float>(Plates[Index].Y)) >= 5.0f);
 		if (Index % 2 == 0)
 		{
 			SidesOfTheRightLeg.Add(FMath::FloorToInt32(FRotator::ClampAxis(static_cast<float>(Plates[Index].Z)) / 90.0f));
 		}
 	}
 	TestEqual(TEXT("**THEY FACE ALL FOUR SIDES OF THE LEG**"), SidesOfTheRightLeg.Num(), 4);
-	TestEqual(TEXT("**AT THE FIRST STEP THE THIGHS' RING IS GONE**"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(24), 18);
-	TestEqual(TEXT("a ring not yet whole goes too"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(10), 6);
+	TestEqual(TEXT("**AT THE FIRST STEP THE THIGHS' RING IS GONE**"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(32), 24);
+	TestEqual(TEXT("a ring not yet whole goes too"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(10), 8);
+	// ONLY THE BROKEN EDGE GLOWS, AND NOT FOR LONG: a plate in flight was whole yellow on one side for 0.7 seconds (the film of 2026-12-30).
+	TestEqual(TEXT("the edge of a plate glows as it breaks off"), ACataclysmSkillModel::EdgeGlowAfter(0.0f), 1.0f);
+	TestTrue(TEXT("less soon after"), ACataclysmSkillModel::EdgeGlowAfter(0.2f) > 0.0f && ACataclysmSkillModel::EdgeGlowAfter(0.2f) < 0.5f);
+	TestEqual(TEXT("**AND IS DARK AFTER 0.4 SECONDS**"), ACataclysmSkillModel::EdgeGlowAfter(0.4f), 0.0f);
 	TestEqual(TEXT("of the first ring one plate stays while there is a bonus"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(3), 1);
 	TestEqual(TEXT("of none, none"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(0), 0);
 	TestTrue(TEXT("Impale's spear is a model"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Pinned).IsSet());

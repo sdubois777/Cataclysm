@@ -21,7 +21,7 @@ enum class ECataclysmSkillModel : uint8
 	WoodOfWeapons,
 	/** The same weapon once, slanting out of the floor where a shot came to rest, and hot for as long as the ground there burns. */
 	WeaponInTheGround,
-	/** Plates of dark stone with glowing cracks round the user's legs, from the feet up, as many as the strength says. */
+	/** Thick plates of dark stone round the user's legs, their edges glowing as thin cracks, from the feet up, as many as the strength says. */
 	StoneOnTheLegs,
 };
 
@@ -47,7 +47,7 @@ public:
 
 	/** The most weapons in a wood, and the plates on a pair of legs. */
 	static constexpr int32 MostInAWood = 40;
-	static constexpr int32 MostPlates = 24;
+	static constexpr int32 MostPlates = 32;
 
 	/** Where the weapons of a wood stand, flat and from its middle: over a circle this wide, none nearer than a body needs. */
 	static TArray<FVector2D> PlacesInACircle(float RadiusCm);
@@ -55,18 +55,20 @@ public:
 	/** How many plates of stone are on the legs at a strength from 0 to 1. The whole of it at 1, and one as soon as there is any. */
 	static int32 PlatesAt(float Strength);
 	/**
-	 * Six plates make one ring, three on each leg: ankles, shins, knees, thighs. How many are left once the topmost ring has burst off, and never
+	 * Eight plates make one ring, four on each leg: ankles, shins, knees, thighs. How many are left once the topmost ring has burst off, and never
 	 * fewer than one.
 	 */
-	static constexpr int32 PlatesInARing = 6;
+	static constexpr int32 PlatesInARing = 8;
 	static int32 LeftWithoutTheTopmostRing(int32 Worn);
 	/** Of each plate, in the order they grow, right leg and left in turn: how long it is along the leg and how wide, in cm, and the side it faces in degrees from the front. */
 	static TArray<FVector> PlateMeasures();
+	/** How thick a plate of this width is, in cm: a shell on the leg, and a piece with sides once it flies. */
+	static float PlateThickCm(float WideCm);
+	/** How much of its glow the edge of a plate still has this long after it broke off: all of it at once, none after 0.4 seconds. */
+	static float EdgeGlowAfter(float FlownSeconds);
 
 	int32 WeaponsStanding() const;
 	int32 PlatesOn() const { return PlatesWorn; }
-	/** How many plates have something that glows under them, which is what is seen between two of them. */
-	int32 GlowingUnder() const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -98,7 +100,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Wood;
 
-	/** The paint of the wood or of the plates, one for all of them. */
+	/** The paint of the wood, one for all of it. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> Paint;
 
@@ -114,11 +116,9 @@ private:
 		float FlownSeconds = -1.0f;
 	};
 	TArray<FPlate> PlateStates;
-	/** Under each plate, larger than it and deeper: what glows round its edge, and on its broken side once it flies. Each has its own paint. */
+	/** Each plate's own paint: dark stone whose edge glows, which goes dark on one that has broken off while the others keep it. */
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Unders;
-	UPROPERTY()
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> UnderPaints;
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> PlatePaints;
 	/** Where each sits on its bone, to put it back after it has fallen. */
 	TArray<FTransform> PlateSits;
 	TWeakObjectPtr<USkeletalMeshComponent> Legs;

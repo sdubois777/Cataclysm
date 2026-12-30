@@ -44,7 +44,7 @@ MATERIALS = "/Game/Effects/Materials"
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
             "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
             "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": True,
-            "T_FX_FlameLow": False, "T_FX_Arc": False, "T_FX_ArcEdge": False, "T_FX_ArcThin": False, "T_FX_ArcLine": False}
+            "T_FX_FlameLow": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -77,6 +77,11 @@ INSTANCES = {
                                                "Cover": 1.0, "Falloff": 0.8}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15, "Falloff": 2.2}),
+    # THE SAME SOFT LIGHT, WHICH GOES OUT AS A WHOLE. The edge that eats the shape stands this far below it, so at half its alpha every part of it
+    # is about half as bright and none is gone. `MI_FX_Glow` shrinks to its middle instead: a line of them broke up into equal dashes as it went
+    # out (the falling sword of The Whole Weight, the film of 2026-12-30).
+    "MI_FX_GlowEven": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 6.0, "Heat": 1.0,
+                                                   "Cover": 0.15, "Falloff": 2.2}),
     "MI_FX_Ember": ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 1.0, "Heat": 4.0,
                                                  "Cover": 0.6, "FadeNear": 4.0}),
     "MI_FX_Ring": ("T_FX_Ring", "T_FX_Noise", {"NoiseScale": 1.5, "NoiseAmount": 0.7, "Wobble": 0.08, "Softness": 0.2,
@@ -84,17 +89,6 @@ INSTANCES = {
     "MI_FX_Slash": ("T_FX_Comet", "T_FX_Streaks", {"NoiseSpeed": 2.5, "NoiseAmount": 0.95, "Wobble": 0.2, "Softness": 0.2,
                                                    "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0,
                                                    "Chars": 1.0}),
-    # A CUT'S ARC, 2026-12-30: ONE SPRITE in the plane of the cut (`arc` in `tools/generate_skill_effects.py`). The body's own colour stays to its
-    # core and the noise tears its inner side; the edge is hardly torn and is pale where it is hottest. `Softness` 0.2 IS COUNTED ON: with the
-    # picture's tail it says how much tail an alpha shows. Hardly any wobble, or the outer edge is not a clean part of a circle.
-    "MI_FX_Arc": ("T_FX_Arc", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.75, "Wobble": 0.004, "Softness": 0.2,
-                                             "Heat": 2.6, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0, "FadeNear": 8.0}),
-    "MI_FX_ArcEdge": ("T_FX_ArcEdge", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.25, "Wobble": 0.004, "Softness": 0.2,
-                                                     "Heat": 4.0, "Cover": 0.6, "Ramp": 1.0, "MainAt": 0.3, "Chars": 1.0, "FadeNear": 8.0}),
-    "MI_FX_ArcThin": ("T_FX_ArcThin", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.5, "Wobble": 0.004, "Softness": 0.2,
-                                                     "Heat": 2.6, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0, "FadeNear": 8.0}),
-    "MI_FX_ArcLine": ("T_FX_ArcLine", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.25, "Wobble": 0.004, "Softness": 0.2,
-                                                     "Heat": 4.0, "Cover": 0.6, "Ramp": 1.0, "MainAt": 0.3, "Chars": 1.0, "FadeNear": 8.0}),
     "MI_FX_Chunk": ("T_FX_Chunk", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.1, "Heat": 3.0,
                                                  "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
     "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.4, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
