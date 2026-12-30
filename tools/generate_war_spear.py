@@ -73,6 +73,7 @@ SYSTEMS = {
     },
     # A PLANK SHIELD CLAPS UP, 40 cm: dust pressed out ahead of it (+X) and to both sides, low.
     "NS_War_Clap": {
+        "Kick": kick(64, 34, on_the_floor("12.0")),
         "Dust": dust(9, "float3(6.0, (rand(2.0) - 1.0) * 22.0, 0.0) + " + on_the_floor("8.0"), "float3(70.0 + rand(110.0), (rand(2.0) - 1.0) * 90.0, 8.0 + rand(30.0))", (30, 58), 0.6, life=(0.3, 0.55),
                      tall=(20, 36), tilt=18, follows=True, colour=PALE),
         "Grit": crumbs(7, "float3(4.0, (rand(2.0) - 1.0) * 22.0, 0.0) + " + on_the_floor("4.0"), "float3(30.0 + rand(90.0), (rand(2.0) - 1.0) * 60.0, 60.0 + rand(110.0))", CLOD, (4, 9),

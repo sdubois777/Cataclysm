@@ -49,8 +49,10 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
             WAR_CLOSE = tables("generate_war_close")
             WAR_CUNNING = tables("generate_war_cunning")
             WAR_GREATSWORD = tables("generate_war_greatsword")
+            with mock.patch.dict(sys.modules, {"generate_war_greatsword": WAR_GREATSWORD}):
+                WAR_SPEAR = tables("generate_war_spear")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
-SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS}
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS, **WAR_SPEAR.SYSTEMS}
 #: Every system that skills play.
 PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
@@ -105,7 +107,7 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, DEATH)), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
@@ -115,7 +117,7 @@ def test_what_ends_by_itself_and_what_lasts():
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
                      "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut",
-                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain"}
+                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain", "NS_War_Gallop"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -168,6 +170,8 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
             ("NS_War_Stop", "NS_War_Flung"),
+            # War's Spear: a thrust kicks where it lands, and what the charge leaves behind it ends as its load is thrown down.
+            ("NS_War_Jab", "NS_War_Blade_Nick"), ("NS_War_Gallop", "NS_War_Heel_Marks", "NS_War_Thrown_Down"),
             # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
             ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
             ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),
@@ -241,7 +245,9 @@ def drawn_by_radius_in(played: str):
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=", 1) for part in shapes[row].split(";")) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
-        metres = base[size] / 100.0 if no_skill or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
+        # NOR IS WHAT BREAKS OUT ROUND ONE MACHINE as it comes (`BreaksTheFloorCm`, at most what the effect is made at), or under a shield that claps up.
+        a_machines = moment == "Rises" or (moment == "Ground" and "TerrainSize" not in said)
+        metres = base[size] / 100.0 if no_skill or a_machines or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
                                                                                # A SHOUT THAT HELPS goes out as far as it helps.
                                                                                "AllyRadius" if moment == "Shout" and "Radius" not in said else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
