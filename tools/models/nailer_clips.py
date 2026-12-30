@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import numpy as np
-from bearer_clips import _step, along, kept_up, reaching, shifted, swell
-from bearer_rig import Pose, _between, _shortest
-from moving import angles
+from bearer_clips import BACK, UP, _lifted, _step, along, kept_up, reaching, shifted, swell
+from bearer_rig import SIDES, Pose, _between, _shortest
+from moving import angles, ease, turned
 from nailer_rig import solve
 
 SPEED, STRIDE = 300.0, 0.66
@@ -48,6 +48,42 @@ def at_the_nail(man, pose, down=9.0):
     bones = solve(man, pose)
     turn, head = bones["nail_next"]
     return gripping(man, pose, "L", head + turn @ man.nail["next"][1] * down)
+
+
+def _lifts(man, pose, rounds=24):
+    """How far a pose has to be lifted so that no part of him, no nail in his back and not the one in his fist sinks into the floor."""
+    trunk, feet, hands = 0.0, np.zeros((2, 3)), np.zeros(2)
+    for _ in range(rounds):
+        bones = solve(man, _lifted(man, pose, trunk, feet, hands))
+        sunk = {k: max(0.0, -float((q @ bones[k][0].T + bones[k][1])[:, 2].min())) for k, q in man.hull.items()}
+        trunk += max(sunk[k] for k in sunk if k.split("_")[0] in ("pelvis", "waist", "chest", "neck", "head", "collar", "upperarm", "thigh"))
+        for k, s in enumerate(SIDES):
+            knee, sole = sunk[f"shin_{s}"], max(sunk[f"foot_{s}"], sunk[f"toes_{s}"]) * float(ease(pose.limp / 0.3))
+            feet[k] += (0, BACK * knee, UP * knee + 0.9 * sole)
+            hands[k] += 0.8 * max(sunk[f"hand_{s}"], sunk[f"lowerarm_{s}"])
+    return np.concatenate(([trunk], feet.ravel(), hands))
+
+
+def lying_free(clip, whole, repeats=False):
+    return kept_up(clip, whole, repeats, lifts=_lifts)
+
+
+def steps(keys, t, whole, *which):
+    """`along` with feet that stand: one is only moved in its own steps (foot, from, to, how high), and between two of them it stays where it is."""
+    pose = along(keys, t)
+    for s in SIDES:
+        name, mine = f"foot_{s}", [k[1:] for k in which if k[0] == s]
+        if not mine:
+            continue
+        place = np.array(getattr(along(keys, 0), name), float)
+        for k, (start, end, high) in enumerate(mine):
+            if t <= start:
+                break
+            goal = np.array(getattr(along(keys, mine[k + 1][0] if k + 1 < len(mine) else whole), name), float)
+            x = min((t - start) / (end - start), 1.0)
+            place = place + (goal - place) * float(ease(x)) + (0, 0, high * float(np.sin(np.pi * x) ** 0.7))
+        pose = replace(pose, **{name: tuple(place)})
+    return pose
 
 
 # waiting and going ---------------------------------------------------------------------------------------------------------
@@ -97,30 +133,32 @@ def nails(man, t, whole=NAILS):
     """Three throws. Each comes out of the whole body: the hind leg, the hips, then the shoulder, last the wrist. Between them the fist strikes up to his own shoulder and tears out the next nail; that tears his shoulder up and his head aside. Then both hands go into the chain, he hangs himself into it, and at 3.3 s it comes."""
     coil = stand(body=(2, 13, -7), lean=(-7, 3, 13), waist=(-5, 3, 9), chest=(-9, 4, 17), neck=(2, -3, -17), head=(4, -4, -16), shrug_L=(-5, 5), shrug_R=(4, -1), hand_L=(4, 24, 36), wrist_L=(-26, 0, 0), elbows=(12, 0), hand_R=(-10, -26, 18), foot_R=(0, -5, 3), heels=(-3, 6))
     coil = aiming(man, coil, (0.10, -1, 0.30))
-    lets = stand(body=(-1, -13, -9), lean=(8, -2, -12), waist=(7, -3, -13), chest=(10, -4, -22), neck=(-5, 2, 16), head=(-9, 3, 15), shrug_L=(8, 2), shrug_R=(-4, 0), wrist_L=(18, 0, 0), elbows=(6, 0), hand_R=(-13, 18, 6), foot_R=(0, -15, 0), foot_L=(0, -3, 0), heels=(24, -4))
+    lets = stand(body=(-1, -13, -9), lean=(8, -2, -12), waist=(7, -3, -13), chest=(10, -4, -22), neck=(-5, 2, 16), head=(-9, 3, 15), shrug_L=(8, 2), shrug_R=(-4, 0), wrist_L=(18, 0, 0), elbows=(6, 0), hand_R=(-13, 18, 6), foot_R=(0, -15, 0), heels=(24, -4))
     lets = aiming(man, gripping(man, lets, "L", (10, -78, 196)), (-0.10, -1, -0.10))
     lets = aiming(man, gripping(man, lets, "L", (10, -78, 196)), (-0.10, -1, -0.10))
     ends = shifted(lets, body=(-1, -4, -3), lean=(5, -2, -6), waist=(4, 0, -4), chest=(5, -2, -8), neck=(-3, 0, 5), head=(-6, 4, 5), wrist_L=(26, 0, 0), hand_R=(-3, 10, 4), heels=(10, 0))
     ends = gripping(man, ends, "L", (-14, -70, 134))
     grabs = stand(body=(0, -5, -8), lean=(3, 2, -9), waist=(2, 4, -7), chest=(2, 5, -13), neck=(6, 9, 12), head=(3, 17, 10), shrug_L=(9, 6), shrug_R=(4, 5), wrist_L=(-10, 0, -20), elbows=(-50, 0), hand_R=(-6, 3, -3), foot_R=(0, -15, 0), heels=(12, 0))
-    tears = shifted(grabs, body=(3, 5, 3), lean=(-6, -2, 9), waist=(-4, -4, 6), chest=(-7, -8, 11), neck=(-4, 4, -7), head=(-9, 9, -8), shrug_R=(1, 5), wrist_L=(-12, 0, 6), hand_R=(-4, -6, 7), foot_R=(0, 5, 2), heels=(-8, 4))
+    tears = shifted(grabs, body=(3, 5, 3), lean=(-6, -2, 9), waist=(-4, -4, 6), chest=(-7, -8, 11), neck=(-4, 4, -7), head=(-9, 9, -8), shrug_R=(1, 5), wrist_L=(-12, 0, 6), elbows=(26, 0), hand_R=(-4, -6, 7), foot_R=(0, 5, 2), heels=(-8, 4))
     grabs = at_the_nail(man, grabs)
     head = solve(man, tears)["nail_next"]
     tears = gripping(man, tears, "L", head[1] + head[0] @ man.nail["next"][1] * (9 - 19) + (3, -7, 0))
+    # the wrist is half on its way to the next throw already, or it would have to snap round
+    tears = replace(tears, wrist_L=angles(_between(turned(*tears.wrist_L), turned(*coil.wrist_L), 0.5)))
     # the chain: both fists into it, the arms stretched, and back with the whole weight
-    seeks = stand(body=(0, -6, -10), lean=(9, 0, -4), waist=(7, 0, -5), chest=(9, 0, -8), neck=(-5, 0, 4), head=(-4, 0, 3), shrug_L=(7, -1), shrug_R=(5, 0), foot_R=(0, -13, 0), heels=(14, 0), elbows=(-10, 0))
+    seeks = stand(body=(0, -6, -10), lean=(9, 0, -4), waist=(7, 0, -5), chest=(9, 0, -8), neck=(-5, 0, 4), head=(-4, 0, 3), shrug_L=(7, -1), shrug_R=(5, 0), foot_R=(0, -15, 0), heels=(14, 0), elbows=(-10, 0))
     seeks = gripping(man, gripping(man, seeks, "R", (-17, -52, 126)), "L", (-9, -50, 139))
-    lays = stand(body=(1, 7, -14), lean=(-6, 0, 5), waist=(-5, 0, 3), chest=(-4, 0, 4), neck=(4, 0, -4), head=(9, 0, -4), shrug_L=(8, 2), shrug_R=(8, 2), foot_R=(0, -16, 0), heels=(-4, -6), elbows=(-10, 0))
+    lays = stand(body=(1, 7, -14), lean=(-6, 0, 5), waist=(-5, 0, 3), chest=(-4, 0, 4), neck=(4, 0, -4), head=(9, 0, -4), shrug_L=(8, 2), shrug_R=(8, 2), foot_R=(0, -15, 0), heels=(-4, -6), elbows=(-10, 0))
     lays = gripping(man, gripping(man, lays, "R", (-13, -66, 153)), "L", (-3, -60, 162))
-    hauls = stand(body=(5, 19, -23), lean=(-13, 4, 15), waist=(-9, 3, 11), chest=(-10, 4, 17), neck=(3, -3, -14), head=(-6, -4, -14), shrug_L=(-2, 3), shrug_R=(1, 5), foot_R=(0, -16, 0), heels=(-9, -4), elbows=(-6, 0))
+    hauls = stand(body=(5, 19, -23), lean=(-13, 4, 15), waist=(-9, 3, 11), chest=(-10, 4, 17), neck=(3, -3, -14), head=(-6, -4, -14), shrug_L=(-2, 3), shrug_R=(1, 5), foot_R=(0, -15, 0), heels=(-9, -4), elbows=(-6, 0))
     hauls = gripping(man, gripping(man, hauls, "R", (4, -31, 122)), "L", (17, -28, 129))
-    rests = stand(body=(2, 6, -10), lean=(4, 2, 5), waist=(6, 0, 3), chest=(8, 0, 4), neck=(8, 0, 0), head=(14, -5, 0), shrug_L=(3, -3), shrug_R=(2, -3), foot_R=(0, -8, 0), hand_L=(-10, -6, -26), elbows=(-14, 0))
+    rests = stand(body=(2, 6, -10), lean=(4, 2, 5), waist=(6, 0, 3), chest=(8, 0, 4), neck=(8, 0, 0), head=(14, -5, 0), shrug_L=(3, -3), shrug_R=(2, -3), foot_R=(0, -15, 0), hand_L=(-10, -6, -26), elbows=(-14, 0))
     keys = [(0, stand()), (0.40, coil), (THROWS[0] - 0.10, shifted(coil, body=(-1, -5, -1), lean=(3, 0, -8), waist=(2, 0, -8), chest=(1, 0, -6), hand_L=(0, 3, 2)))]
     for k in (0, 1, 2):
         go = THROWS[k]
         keys += [(go, lets), (go + 0.09, ends)]
         if k < 2:
-            keys += [(TAKES[k] - 0.01, grabs), (TAKES[k] + 0.04, shifted(grabs, body=(0, 0, -2), shrug_R=(0, -2), head=(4, 3, 0))), (TAKES[k] + 0.13, tears), (THROWS[k + 1] - 0.13, coil)]
+            keys += [(TAKES[k] - 0.01, grabs), (TAKES[k] + 0.04, shifted(grabs, body=(0, 0, -2), shrug_R=(0, -2), head=(4, 3, 0))), (TAKES[k] + 0.11, tears), (THROWS[k + 1] - 0.13, coil)]
     keys += [(2.22, seeks), (2.52, lays), (PULL - 0.10, shifted(lays, body=(0, 2, -2), lean=(-2, 0, 0), chest=(-2, 0, 0))), (PULL, hauls), (PULL + 0.10, shifted(hauls, body=(1, 4, -3), chest=(-3, 0, 4), head=(-6, 0, 0))), (3.70, rests), (TAKES[2] - 0.02, grabs), (TAKES[2] + 0.06, shifted(grabs, body=(0, 0, -2), head=(4, 3, 0))), (TAKES[2] + 0.18, tears), (whole, stand())]
     pose = along(keys, t)
     # he strains: the chain shakes his arms, and the shaking goes down into his back
@@ -157,23 +195,24 @@ def stunned(man, t, whole=1.6):
 
 def to_his_knee(man, t, whole=0.40):
     gives = stand(body=(5, 5, -23), lean=(4, 5, 9), waist=(6, 4, 5), chest=(8, 3, 6), neck=(8, 0, 6), head=(14, 9, 9), foot_R=(1, 22, 1), heels=(0, 40), hand_L=(-4, -6, -22), hand_R=(-6, 6, 4))
-    return along([(0, stand()), (0.20, gives), (whole, _kneels(man, 0))], t)
+    return steps([(0, stand()), (0.20, gives), (whole, _kneels(man, 0))], t, whole, ("L", 0.0, 0.18, 4), ("R", 0.12, 0.38, 9))
 
 
 def _on_his_back(man, lives=0.0, a=0.0):
     """Knocked over he lies on his right side and half on his back, for the nails in his back hold him up; only `lives` moves him."""
     pull, push = lives * np.sin(a), lives * np.sin(a - 1.2)
     pose = Pose(body=(4, 22, -97), lean=(-66 + 2 * push, -4 + 4 * pull, -14 + 3 * pull), waist=(-2 + 5 * push, 3 * pull, -4 * pull), chest=(3 + 6 * push, 4 * pull, -5 - 5 * pull), neck=(10 + 6 * push, 0, 8), head=(6 + 9 * push, -8, 16 + 9 * pull), shrug_L=(4, 2), shrug_R=(3, 0),
-                foot_L=(-4, -74 + 9 * pull, 5), foot_R=(-9, -38 - 9 * pull, 2), heels=(-20, -8), outward=(16, 20), limp=0.45, elbows=(14, 0))  # fmt: skip
+                foot_L=(-4, -74 + 7 * pull, 5 + 6 * lives * abs(np.cos(a))), foot_R=(-9, -38 - 7 * pull, 2 + 6 * lives * abs(np.cos(a))), heels=(-20, -8), outward=(16, 20), limp=0.45, elbows=(14, 0))  # fmt: skip
     pose = reaching(man, pose, L=(47, 66 + 7 * pull, 40 + 6 * push), R=(-56, 52 - 6 * pull, 9))
-    return aiming(man, pose, (0.7, -0.5, 0.6), 75)
+    # the wrist is set once, for the body at rest: the nail lies on his chest and is only carried by it
+    return aiming(man, pose, (0.7, -0.5, 0.6), 75) if not lives else replace(pose, wrist_L=_on_his_back(man).wrist_L)
 
 
 def falling(man, t, whole=0.6):
     """The feet are taken from under him and he goes over backwards like a board; the arms fly up."""
     goes = stand(body=(2, 12, -14), lean=(-26, -2, -6), waist=(-6, 0, -3), chest=(-6, 0, -4), neck=(12, 0, 4), head=(16, 0, 6), shrug_L=(3, 5), shrug_R=(3, 5), hand_L=(10, -30, 24), hand_R=(-20, -42, 46), foot_L=(0, -26, 12), foot_R=(0, -14, 5), heels=(-26, -14))
     lies = _on_his_back(man)
-    return along([(0, stand()), (0.24, goes), (0.46, shifted(lies, body=(0, 0, 2), neck=(-6, 0, 0), head=(-12, 0, 0), foot_L=(0, 0, 14))), (whole, lies)], t)
+    return along([(0, stand()), (0.24, goes), (0.46, shifted(lies, body=(0, 0, 2), neck=(-6, 0, 0), head=(-12, 0, 0), foot_L=(0, 0, 14), foot_R=(0, 0, 7))), (whole, lies)], t)
 
 
 def lying(man, t, whole=1.8):
@@ -185,7 +224,7 @@ def getting_up(man, t, whole=0.9):
     lies = _on_his_back(man, 1.0, 0)
     sits = reaching(man, Pose(body=(3, 16, -86), lean=(-14, 3, -8), waist=(12, 0, 0), chest=(12, 0, 4), neck=(4, 0, 4), head=(6, -5, 6), foot_L=(-3, -52, 3), foot_R=(-6, -10, 0), heels=(-12, 0), outward=(10, 12), limp=0.2, elbows=(4, 0)), L=(40, -30, 82), R=(-46, 28, 14))
     knee = stand(body=(3, 9, -50), lean=(14, 2, 2), waist=(10, 0, 0), chest=(8, 0, 0), neck=(-4, 0, 0), head=(-2, 3, 3), foot_L=(-2, -14, 0), foot_R=(2, 36, 0), heels=(0, 62), hand_L=(-6, -14, -28), hand_R=(-6, -10, 6))
-    return along([(0, lies), (0.26, sits), (0.56, knee), (whole, stand())], t)
+    return steps([(0, lies), (0.26, sits), (0.56, knee), (whole, stand())], t, whole, ("L", 0.02, 0.26, 7), ("L", 0.28, 0.54, 9), ("R", 0.04, 0.50, 9), ("R", 0.60, 0.86, 9), ("L", 0.70, 0.88, 5))
 
 
 def death_nailed(man, t, whole=1.6):
@@ -194,18 +233,18 @@ def death_nailed(man, t, whole=1.6):
     knees = stand(body=(3, -4, -56), lean=(-5, 2, 3), waist=(3, 2, 0), chest=(5, 3, 0), neck=(12, 3, 0), head=(20, 9, 4), shrug_L=(0, -4), shrug_R=(0, -4), hand_L=(4, 6, -48), hand_R=(-2, 6, 0), foot_L=(-4, 36, 0), foot_R=(2, 52, 0), heels=(62, 66), elbows=(18, 0))
     flat = Pose(body=(4, -46, -100), lean=(80, 3, 7), waist=(-4, 0, 2), chest=(-3, -2, 3), neck=(-12, 0, 8), head=(-4, 16, 30), shrug_L=(3, 2), shrug_R=(2, 0), foot_L=(4, 90, 5), foot_R=(-7, 118, 5), heels=(80, 82), outward=(20, 26), limp=0.6)
     flat = reaching(man, flat, L=(52, -116, 8), R=(-46, -40, 8))
-    return along([(0, stand()), (0.28, seeks), (0.62, knees), (0.86, shifted(knees, body=(0, -3, -1), lean=(5, 1, 1), head=(5, 2, 0))), (1.18, flat), (1.27, shifted(flat, body=(0, -1, 2.5), lean=(-2, 0, 0), head=(-6, 0, 0))), (whole, flat)], t)
+    return steps([(0, stand()), (0.28, seeks), (0.62, knees), (0.86, shifted(knees, body=(0, -3, -1), lean=(5, 1, 1), head=(5, 2, 0))), (1.18, flat), (1.27, shifted(flat, body=(0, -1, 2.5), lean=(-2, 0, 0), head=(-6, 0, 0))), (whole, flat)], t, whole, ("R", 0.02, 0.24, 4), ("R", 0.30, 0.58, 9), ("L", 0.36, 0.62, 9))
 
 
 def death_flung(man, t, whole=1.5):
-    """The blow turns him about, one leg catches the other, and he falls on his left side and rolls half on his back; the arm with the nail falls last."""
+    """The blow turns him about, one leg catches the other, and he goes down over his left side and half on his face, the arms before him; the nails in his back stand out to one side."""
     reels = stand(body=(5, 9, -12), lean=(-9, 9, 20), waist=(-6, 6, 12), chest=(-7, 8, 16), neck=(-5, 8, 12), head=(-12, 12, 14), shrug_L=(-3, 3), shrug_R=(5, 4), hand_L=(14, 6, 16), hand_R=(-18, -18, 28), foot_R=(10, -14, 6), heels=(0, 26))
-    tips = stand(body=(9, 10, -48), lean=(-10, 44, 26), waist=(-3, 10, 7), chest=(-3, 9, 6), neck=(0, 12, 5), head=(-4, 18, 8), hand_L=(22, -8, -4), hand_R=(-10, -24, 24), foot_L=(-16, 4, 2), foot_R=(-2, -14, 15), heels=(22, 30), outward=(0, 12))
+    tips = stand(body=(26, 10, -48), lean=(-10, 44, 26), waist=(-3, 10, 7), chest=(-3, 9, 6), neck=(0, 12, 5), head=(-4, 18, 8), hand_L=(22, -8, -4), hand_R=(-10, -24, 24), foot_L=(-10, 14, 2), foot_R=(-2, -14, 15), heels=(22, 30), outward=(0, 12))
     tips = replace(tips, limp=0.15)
-    lies = Pose(body=(6, 10, -98), lean=(-12, 74, 24), waist=(-3, -6, -4), chest=(2, -5, -8), neck=(6, 8, 0), head=(10, 8, 12), shrug_L=(8, 4), shrug_R=(3, -2), foot_L=(-84, -16, 4), foot_R=(-34, -34, 10), heels=(22, 32), outward=(-18, 22), limp=0.3)
-    lies = reaching(man, lies, L=(108, -58, 8), R=(62, -74, 12))
-    up = reaching(man, shifted(lies, chest=(-2, 4, 4), head=(-8, 10, 0)), L=(104, -40, 34), R=(66, -50, 30))
-    return along([(0, stand()), (0.22, reels), (0.50, tips), (0.74, up), (0.94, shifted(lies, head=(5, -8, 4), chest=(2, -3, -2))), (whole, lies)], t)
+    lies = Pose(body=(58, 10, -98), lean=(54, 80, 0), waist=(-3, -6, -4), chest=(2, -5, -8), neck=(6, 12, 0), head=(6, 14, 14), shrug_L=(8, 4), shrug_R=(3, -2), foot_L=(-58, 52, 14), foot_R=(-30, -14, 9), heels=(40, 40), outward=(-18, 22), limp=0.6)
+    lies = reaching(man, lies, L=(156, -56, 9), R=(92, -66, 9))
+    up = reaching(man, shifted(lies, chest=(-2, 4, 4), head=(-8, 10, 0)), L=(150, -52, 26), R=(94, -62, 24))
+    return steps([(0, stand()), (0.22, reels), (0.50, tips), (0.74, up), (0.94, shifted(lies, head=(5, -8, 4), chest=(2, -3, -2))), (whole, lies)], t, whole, ("L", 0.22, 0.60, 8))
 
 
 #: Which nail is where: when it is thrown and when the next is taken. A movement that is not named keeps the nail in his fist.
@@ -221,9 +260,9 @@ CLIPS = {
     **{f"Struck_{way.title()}": (struck(way), 0.33, False, 60) for way in ("front", "back", "left", "right")},
     "Stun": (to_his_knee, 0.40, False, 60),
     "Stunned": (stunned, 1.6, True, 30),
-    "Fall": (kept_up(falling, 0.6), 0.6, False, 60),
-    "Down": (kept_up(lying, 1.8, True), 1.8, True, 30),
-    "GetUp": (kept_up(getting_up, 0.9), 0.9, False, 60),
-    "Death_Nailed": (kept_up(death_nailed, 1.6), 1.6, False, 60),
-    "Death_Flung": (kept_up(death_flung, 1.5), 1.5, False, 60),
+    "Fall": (lying_free(falling, 0.6), 0.6, False, 60),
+    "Down": (lying_free(lying, 1.8, True), 1.8, True, 30),
+    "GetUp": (lying_free(getting_up, 0.9), 0.9, False, 60),
+    "Death_Nailed": (lying_free(death_nailed, 1.6), 1.6, False, 60),
+    "Death_Flung": (lying_free(death_flung, 1.5), 1.5, False, 60),
 }

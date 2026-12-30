@@ -96,14 +96,14 @@ def _lifted(man, pose, trunk, feet, hands, coffin=True):
     return shifted(pose, **more)
 
 
-def kept_up(clip, whole, repeats=False, coffin=True):
-    """A movement in which every joint is held above the floor. What that takes is worked out for the whole movement at once and made even in time, so that nothing jumps."""
+def kept_up(clip, whole, repeats=False, coffin=True, lifts=_lifts):
+    """A movement in which every joint is held above the floor. What that takes (`lifts`) is worked out for the whole movement at once and made even in time, so that nothing jumps."""
     kept = {}
 
     def at(man, t, *more):
         if id(man) not in kept:
             times = np.linspace(0, whole, round(whole * 60) + 1)
-            need = np.array([_lifts(man, clip(man, x)) for x in times])
+            need = np.array([lifts(man, clip(man, x)) for x in times])
             far, reach = np.arange(-9, 10), 5
             rows = np.arange(len(times))[:, None] + far
             rows = rows % (len(times) - 1) if repeats else np.clip(rows, 0, len(times) - 1)

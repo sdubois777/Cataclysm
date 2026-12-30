@@ -16,7 +16,7 @@ import pathlib
 
 import bearer_rig as base
 import numpy as np
-from bearer_rig import SIDES, Pose, chain_bones
+from bearer_rig import SIDES, Pose
 from moving import ease
 
 ENDS = ("T", "R", "L")
@@ -25,6 +25,8 @@ PARENT = {k: v for k, v in base.PARENT.items() if k != "coffin"} | {"nail_hand":
 DRAWN, DEEP = 17.0, 45.0
 #: How much of a nail stands out of the wound.
 OUT = 41.0
+#: How high the middle of a loose link lies on the floor.
+LIES = 2.9
 #: What is left of a loose end's speed after each of 240 steps a second: a short one that swung freely would stand out from him at every step.
 AIR = {"T": 0.983, "R": 0.987, "L": 0.983}
 
@@ -36,6 +38,9 @@ class Man:
         d = json.loads((pathlib.Path(folder) / "nailer_joints.json").read_text(encoding="utf-8"))
         self.J = {k: np.array(q, float) for k, q in d["joints"].items()}
         self.J["root"] = np.zeros(3)
+        # the outermost points of every part, nails included, seen from its joint: what the floor may not cover
+        hull = json.loads((pathlib.Path(folder) / "nailer_hull.json").read_text(encoding="utf-8"))
+        self.hull = {k: np.array(q, float) - self.J[k] for k, q in hull.items()}
         self.links = {k: np.array(q["links"], float) for k, q in d["chains"].items()}
         self.on = {k: q["on"] for k, q in d["chains"].items()}
         self.round = [(a, b, float(r)) for a, b, r in d["round"]]
@@ -101,9 +106,9 @@ def swing(man, frames, rate, repeats=False, floor=(0.0, 0.0), steps=8, rounds=14
                         p[odd + 1 :: 2] -= push
                     if r % 5 == 0:
                         base.off_his_parts(man, {a: frames[k][a] for a in frames[k]}, p)
-                        p[:, 2] = np.maximum(p[:, 2], 1.4)
+                        p[:, 2] = np.maximum(p[:, 2], LIES)
                 p[0] = hook
-                lies = p[:, 2] < 1.8
+                lies = p[:, 2] < LIES + 0.4
                 lies[0] = False
                 q[lies, :2] += ((p[lies, :2] - drag * dt) - q[lies, :2]) * 0.22  # what lies on the floor is held by it
             before = k
@@ -122,25 +127,29 @@ def swing(man, frames, rate, repeats=False, floor=(0.0, 0.0), steps=8, rounds=14
                     push = way * (0.5 * (far - long[odd::2]) / far)
                     k[:, odd:-1:2] += push
                     k[:, odd + 1 :: 2] -= push
-                k[..., 2] = np.maximum(k[..., 2], 1.4)
+                k[..., 2] = np.maximum(k[..., 2], LIES)
             k[:, :1] = hook
             out[end] = k
     return out
 
 
+def _bones(rest, places, end):
+    """One bone for every two loose links, the last one for what is left (two or three): name, how it is turned and where it is, where it was at rest."""
+    starts = range(0, len(rest) - 1, 2)
+    for k in starts:
+        last = len(rest) - 1 if k == starts[-1] else k + 1
+        way = base._shortest(rest[last] - rest[k], places[last] - places[k])
+        yield f"chain_{end}_{k // 2 + 1}", (way, places[k : last + 1].mean(0)), rest[k : last + 1].mean(0)
+
+
 def bones_of(man, frames, chains):
-    """The same pictures with a bone for every two loose links. The first link of an end stays on him and has none."""
+    """The same pictures with the bones of the loose links. The first link of an end stays on him and has none."""
     for end in ENDS:
-        loose = type("End", (), {"links": {end: man.links[end][1:]}})
         for bones, places in zip(frames, chains[end], strict=True):
-            bones.update({name: how for name, how, _ in chain_bones(loose, places[1:], end)})
+            bones.update({name: how for name, how, _ in _bones(man.links[end][1:], places[1:], end)})
     return frames
 
 
 def chain_joints(man):
     """Where each chain bone is at rest."""
-    out = {}
-    for end in ENDS:
-        rest = man.links[end][1:]
-        out.update({name: middle for name, _, middle in chain_bones(type("End", (), {"links": {end: rest}}), rest, end)})
-    return out
+    return {name: middle for end in ENDS for name, _, middle in _bones(man.links[end][1:], man.links[end][1:], end)}
