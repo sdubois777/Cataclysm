@@ -17,6 +17,7 @@
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Misc/ScopeExit.h"
@@ -146,12 +147,13 @@ namespace CataclysmAbominationLairsTest
 	};
 
 	/**
-	 * Enters a two-floor dungeon of this kind and sender, Horde, carrying no modifiers, counting `Fallen` cities, with
-	 * only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor boss, or null: a Gatekeeper, and
+	 * Enters a dungeon of `Floors` floors of this kind and sender, Horde, carrying no modifiers, counting `Fallen` cities,
+	 * with only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor boss, or null: a Gatekeeper, and
 	 * the Abyssal Warden where Demonic sent it (2026-12-23).
 	 */
 	ACataclysmEnemyCharacter* TheLastWavesGatekeeper(FAutomationTestBase& Test, UWorld* World, ECataclysmType Sender,
-													  int32 Fallen, ACataclysmDungeonGameMode*& OutMode)
+													  int32 Fallen, ACataclysmDungeonGameMode*& OutMode, int32 Killed = 0,
+													  int32 Floors = 2)
 	{
 		OutMode = World->SpawnActor<ACataclysmDungeonGameMode>();
 		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
@@ -174,15 +176,16 @@ namespace CataclysmAbominationLairsTest
 			return nullptr;
 		}
 		FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
-		Dungeon.Floors = 2;
+		Dungeon.Floors = Floors;
 		Dungeon.Type = ECataclysmDungeonType::Quest;
 		Dungeon.Cataclysm = Sender;
 		Dungeon.SubType = ECataclysmDungeonSubType::Horde;
 		Dungeon.CitiesFallenBefore = Fallen;
+		Run->QuestObjectivesByCataclysm.FindOrAdd(ECataclysmType::Death) = Killed;
 		Dungeon.Modifiers.Reset();
 		Dungeon.ModifierScore = 0.0f;
 		if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), OutMode->EnterEmpireDungeon(Dungeon.DungeonId))
-			|| !Test.TestTrue(TEXT("set-up: the last floor was reached"), OutMode->GoToFloor(2)))
+			|| !Test.TestTrue(TEXT("set-up: the last floor was reached"), Floors == 1 || OutMode->GoToFloor(Floors)))
 		{
 			return nullptr;
 		}
@@ -212,11 +215,14 @@ bool FCataclysmAbominationLairsWhatTest::RunTest(const FString& Parameters)
 	Dungeon.Cataclysm = ECataclysmType::Death;
 	Dungeon.CitiesFallenBefore = 3;
 	TestTrue(TEXT("a Quest dungeon Death sent is a lair"), Dungeon.IsALair());
-	TestEqual(TEXT("its boss grows by the step to the power of three"), Dungeon.AbominationMultiplier(),
+	TestEqual(TEXT("its boss grows by the step to the power of three"), Dungeon.AbominationMultiplier(0),
 			  FMath::Pow(UCataclysmSurgeScheduler::AbominationStep, 3.0f), 1e-5f);
+	TestEqual(TEXT("and on top of that by the other step for each of two killed"), Dungeon.AbominationMultiplier(2),
+			  FMath::Pow(UCataclysmSurgeScheduler::AbominationStep, 3.0f)
+				  * FMath::Pow(UCataclysmSurgeScheduler::AbominationStepPerKill, 2.0f), 1e-5f);
 	Dungeon.Cataclysm = ECataclysmType::War;
 	TestFalse(TEXT("CONTROL: War's is not"), Dungeon.IsALair());
-	TestEqual(TEXT("CONTROL: and its multiplier is one"), Dungeon.AbominationMultiplier(), 1.0f);
+	TestEqual(TEXT("CONTROL: and its multiplier is one, whatever was killed"), Dungeon.AbominationMultiplier(2), 1.0f);
 	Dungeon.Cataclysm = ECataclysmType::Death;
 	Dungeon.Type = ECataclysmDungeonType::Basic;
 	TestFalse(TEXT("CONTROL: nor an ordinary dungeon Death sent"), Dungeon.IsALair());
@@ -313,23 +319,26 @@ bool FCataclysmAbominationLairsFallTest::RunTest(const FString& Parameters)
 	}
 	const FCataclysmDayReport Report = FellTomorrow(*Run, Front, ECataclysmType::Demonic, 9001);
 	const FCataclysmDayReport ControlReport = FellTomorrow(*Control, Front, ECataclysmType::Demonic, 9001);
-	const TArray<const FCataclysmDungeon*> Made = Lairs(*Run);
+	// THE FALL'S OWN LAIR, BY ITS NUMBER. It is not the only one on the map: the fall also brings a wave, and since
+	// 2026-12-30 every wave holds a Quest dungeon that counts, which is a lair when Death sent it.
+	const FCataclysmDungeon* Made = Report.LairOnAFall.Num() == 1 ? Run->FindDungeon(Report.LairOnAFall[0]) : nullptr;
 	AddInfo(FString::Printf(TEXT("FALL LAIR: fell %s, %d lairs made on the fall, %d on the map; CONTROL %d"),
 							Report.Fallen.Contains(Front) ? TEXT("yes") : TEXT("NO"), Report.LairOnAFall.Num(),
-							Made.Num(), ControlReport.LairOnAFall.Num()));
+							Lairs(*Run).Num(), ControlReport.LairOnAFall.Num()));
 	if (!TestTrue(TEXT("set-up: both fell"), Report.Fallen.Contains(Front) && ControlReport.Fallen.Contains(Front)))
 	{
 		return false;
 	}
 	TestEqual(TEXT("one lair made on the fall"), Report.LairOnAFall.Num(), 1);
-	if (TestEqual(TEXT("and it is the one lair on the map"), Made.Num(), 1))
+	if (TestNotNull(TEXT("and it stands on the map"), Made))
 	{
+		TestTrue(TEXT("a lair"), Made->IsALair());
 		TestTrue(TEXT("on a neighbour of the fallen city"),
-				 UCataclysmSurgeScheduler::AdjacentCities(*Run->Map->Find(Front)).Contains(Made[0]->CityId));
-		TestEqual(TEXT("counting the fall that made it"), Made[0]->CitiesFallenBefore, Run->Map->FallenCityCount());
-		TestTrue(TEXT("at least one"), Made[0]->CitiesFallenBefore >= 1);
-		TestEqual(TEXT("a Horde"), static_cast<int32>(Made[0]->SubType), static_cast<int32>(ECataclysmDungeonSubType::Horde));
-		TestTrue(TEXT("listed among the day's new dungeons"), Report.Spawned.Contains(Made[0]->DungeonId));
+				 UCataclysmSurgeScheduler::AdjacentCities(*Run->Map->Find(Front)).Contains(Made->CityId));
+		TestEqual(TEXT("counting the fall that made it"), Made->CitiesFallenBefore, Run->Map->FallenCityCount());
+		TestTrue(TEXT("at least one"), Made->CitiesFallenBefore >= 1);
+		TestEqual(TEXT("a Horde"), static_cast<int32>(Made->SubType), static_cast<int32>(ECataclysmDungeonSubType::Horde));
+		TestTrue(TEXT("listed among the day's new dungeons"), Report.Spawned.Contains(Made->DungeonId));
 	}
 	TestEqual(TEXT("CONTROL: with Death not active, none"), ControlReport.LairOnAFall.Num(), 0);
 	TestEqual(TEXT("CONTROL: and no lair on its map"), Lairs(*Control).Num(), 0);
@@ -493,6 +502,126 @@ bool FCataclysmAbominationLairsStrengthTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and still is after another floor in the world applied its rules"),
 			  Grown->GetAbominationDamageMultiplier(), Step4, 1e-4f);
 	TestEqual(TEXT("CONTROL: the base boss's damage multiplier is one"), Base->GetAbominationDamageMultiplier(), 1.0f);
+	return true;
+}
+
+/**
+ * THE OWNER, 2026-12-24: "for each one you kill the next gets stronger." With two killed in this run the Abomination of a lair
+ * that counts one city has 1.1 to the third times the health of one with neither, and its damage and gear as much. CONTROL:
+ * a Demonic Horde's boss, with the same two killed, is not multiplied. Prints "ABOMINATION AFTER KILLS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsKillsStrengthTest,
+	"Cataclysm.AbominationLairs.TheCursedAbominationGrowsWithEachOneKilled",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAbominationLairsKillsStrengthTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAbominationLairsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FLairPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	ACataclysmDungeonGameMode* BaseMode = nullptr;
+	ACataclysmDungeonGameMode* ControlMode = nullptr;
+	ACataclysmEnemyCharacter* const Grown = TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 1, Mode, /*Killed=*/2);
+	ACataclysmEnemyCharacter* const Base = TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 0, BaseMode);
+	ACataclysmEnemyCharacter* const Control = TheLastWavesGatekeeper(*this, World, ECataclysmType::Demonic, 1, ControlMode, /*Killed=*/2);
+	if (!TestNotNull(TEXT("the grown lair's boss"), Grown) || !TestNotNull(TEXT("the base lair's"), Base)
+		|| !TestNotNull(TEXT("and the control's"), Control))
+	{
+		return false;
+	}
+	const float Expected = UCataclysmSurgeScheduler::AbominationStep
+		* FMath::Pow(UCataclysmSurgeScheduler::AbominationStepPerKill, 2.0f);
+	AddInfo(FString::Printf(TEXT("ABOMINATION AFTER KILLS: x%.3f; health %.1f against %.1f; damage x%.3f; gear x%.3f"), Expected,
+							Grown->GetStartingMaxHealth(), Base->GetStartingMaxHealth(), Grown->GetAbominationDamageMultiplier(),
+							Grown->AbominationGearMore));
+	TestTrue(TEXT("two kills and a city make it stronger than a city alone"), Expected > UCataclysmSurgeScheduler::AbominationStep);
+	TestEqual(TEXT("its health"), Grown->GetStartingMaxHealth(), Base->GetStartingMaxHealth() * Expected,
+			  Base->GetStartingMaxHealth() * 1e-4f);
+	TestEqual(TEXT("its damage"), Grown->GetAbominationDamageMultiplier(), Expected, 1e-4f);
+	TestEqual(TEXT("its gear"), Grown->AbominationGearMore, Expected, 1e-4f);
+	TestEqual(TEXT("CONTROL: another Cataclysm's boss does not grow"), Control->GetAbominationDamageMultiplier(), 1.0f);
+	TestEqual(TEXT("CONTROL: nor its gear"), Control->AbominationGearMore, 1.0f);
+	return true;
+}
+
+/**
+ * A LAIR CUT TO ONE FLOOR IS ONE WAVE, AND THE CURSED ABOMINATION WALKS IN WITH IT. The owner, 2026-12-27: "If you reduce the
+ * number of floors in a dungeon to 1, they stop spawning bosses. Even the abomination quests."
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsOneFloorTest,
+	"Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsOneWave",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAbominationLairsOneFloorTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAbominationLairsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FLairPlayer Player(World);
+	ACataclysmDungeonGameMode* TwoMode = nullptr;
+	const ACataclysmEnemyCharacter* const OfTwo = TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 0, TwoMode);
+	ACataclysmDungeonGameMode* Mode = nullptr;
+	const ACataclysmEnemyCharacter* const OfOne =
+		TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 0, Mode, /*Killed=*/0, /*Floors=*/1);
+	if (!TestNotNull(TEXT("CONTROL: a lair of two floors has its boss in its last wave"), OfTwo)
+		|| !TestNotNull(TEXT("**a lair of one floor has its boss**"), OfOne))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: it is one floor deep"), Mode->ChooseTotalFloors(), 1);
+	TestTrue(TEXT("set-up: and that floor is a wave"), Mode->FloorBrief.bWaveWalksIn);
+	TestTrue(TEXT("and it is the same boss, the Cursed Abomination"), OfOne->GetClass() == OfTwo->GetClass());
+	return true;
+}
+
+/**
+ * A lair cleared makes the lair that stands already stronger at once, and the map and the city screen say why. CONTROLS: a
+ * cleared Quest dungeon of War's and an ordinary dungeon of Death's change nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsKillCountsTest,
+	"Cataclysm.AbominationLairs.AClearedLairMakesTheOneStandingStrongerAndBothScreensSayWhy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAbominationLairsKillCountsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmAbominationLairsTest;
+
+	UCataclysmEmpireRun* Run = MakeEmptyRun(ECataclysmType::Death);
+	const FCataclysmCity& City = *Run->Map->Find(Run->Map->ExposedCities()[0]);
+	Place(*Run, 821, ECataclysmDungeonType::Quest, ECataclysmType::Death, City);
+	Run->Dungeons.Last().CitiesFallenBefore = 3;
+	Place(*Run, 822, ECataclysmDungeonType::Quest, ECataclysmType::Death, City);
+	Place(*Run, 823, ECataclysmDungeonType::Quest, ECataclysmType::War, City);
+	Place(*Run, 824, ECataclysmDungeonType::Basic, ECataclysmType::Death, City);
+	const float Before = Run->AbominationMultiplierFor(821);
+	const auto OnTheMap = [Run] { return UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, 821); };
+	const FString MapBefore = OnTheMap();
+	TestTrue(TEXT("before any kill the map names the cities alone"), MapBefore.EndsWith(TEXT("1.33 times as strong (3 cities lost)")));
+	TestTrue(TEXT("set-up: two others were cleared"), Run->ClearDungeon(823) && Run->ClearDungeon(824));
+	TestEqual(TEXT("CONTROL: neither counts as an Abomination killed"), Run->AbominationsKilled(), 0);
+	TestEqual(TEXT("CONTROL: nor makes one stronger"), Run->AbominationMultiplierFor(821), Before);
+
+	TestTrue(TEXT("set-up: the other lair was cleared"), Run->ClearDungeon(822));
+	TestEqual(TEXT("one Abomination has been killed"), Run->AbominationsKilled(), 1);
+	TestEqual(TEXT("the lair standing already is stronger by the step"), Run->AbominationMultiplierFor(821),
+			  Before * UCataclysmSurgeScheduler::AbominationStepPerKill, 1e-5f);
+	const TCHAR* const Says = TEXT("its Abomination 1.46 times as strong (3 cities lost, 1 Abomination killed)");
+	const TArray<FString> OnTheCity = UCataclysmCityScreenLayout::DungeonLinesFor(Run, City.CityId);
+	AddInfo(FString::Printf(TEXT("AFTER A KILL: '%s' | '%s'"), *OnTheMap(), OnTheCity.IsEmpty() ? TEXT("") : *OnTheCity[0]));
+	TestTrue(TEXT("the map says so and why"), OnTheMap().EndsWith(Says));
+	TestTrue(TEXT("and so does the city screen"), OnTheCity.Num() == 1 && OnTheCity[0].Contains(Says));
 	return true;
 }
 

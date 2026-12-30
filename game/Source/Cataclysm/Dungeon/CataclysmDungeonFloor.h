@@ -100,6 +100,42 @@ public:
 	/** The engine's unit cube, which both components draw. 100 cm on a side. */
 	static const TCHAR* BlockMeshPath;
 
+	/**
+	 * Our own stone, which every floor wears until its Cataclysm's own world is built (`docs/DECISIONS.md`, 2026-12-23). Made by
+	 * `tools/generate_dungeon_stone.py`. The Nexus room has a stone of its own.
+	 */
+	static const TCHAR* GroundStonePath;
+	static const TCHAR* WallStonePath;
+
+	/** The broken tops of the walls: six models of 4 by 2 m, then two of 2 by 2 m, as `tools/models/dungeon_wall_tops.py` makes them. */
+	static constexpr int32 LongWallTops = 6;
+	static constexpr int32 WallTopKinds = 8;
+	static constexpr float LongWallTopCm = 400.0f;
+	static constexpr float ShortWallTopCm = 200.0f;
+	static FString WallTopPath(int32 Kind);
+
+	/** One piece on a block of wall: which of the `WallTopKinds` models, and where it lies. */
+	struct FWallTop
+	{
+		int32 Kind = 0;
+		FTransform Lies;
+	};
+
+	/**
+	 * The pieces that lie on a block of wall of this size with its middle here, in the space the middle is given in.
+	 * One piece on an ordinary block; on a longer one a row of them, and two rows on one that is 4 m wide. Which model
+	 * and which way round comes from the place alone. The floor's own walls are laid with it, and so is a pillar a
+	 * rule raises on the floor (`ACataclysmFloorObstacle`), which is a piece of wall as well.
+	 */
+	static TArray<FWallTop> WallTopsOver(const FVector& Middle, const FVector& SizeCm);
+
+	/**
+	 * The stone the walls of the built floor in `World` wear, or null where there is no floor. It is laid by the place
+	 * in the world, so a block of any size wears it as the walls beside it do. A wall a skill raises wears it
+	 * (`ACataclysmTerrain`), 2026-12-30.
+	 */
+	static UMaterialInterface* WallStoneIn(const UWorld* World);
+
 	// ----------------------------------------------------------------------
 	// The round Cataclysm boss room. Issue #3037
 	// ----------------------------------------------------------------------
@@ -268,21 +304,27 @@ public:
 	 * (`FCataclysmFloorPlan::Exit`), where the boss and the stairs stand. It is the 4.7 m circle of the Warlord's
 	 * Reforged and Kingsfall, drawn on the floor for the whole fight. A MARK, AND NOTHING ELSE: its section is made
 	 * with no collision, so walking, shots and the navigation mesh are what the floor and the wall make them.
-	 * `ColosseumCentreStoneHeightCm` is a judgement of this branch, 2026-12-11: enough to stand clear of the floor's
-	 * top so the two are not drawn at one height, and too little to read as a step.
+	 * `ColosseumCentreStoneHeightCm` is enough to stand clear of the floor's top and of the paths, so no two are drawn
+	 * at one height, and too little to read as a step. 1 CM SINCE 2026-12-30; it was 2 cm, a judgement of 2026-12-11,
+	 * which is the height every drawing on the floor is put at (`CataclysmEffectPlacement::LiftCm`), and the stone
+	 * has no collision, so a telegraph's flat pieces, burning ground and the rest lay in the stone's own top over all
+	 * 9.4 m of it and flickered there. The owner, 2026-12-27: "the telegraph textures were tearing and weird looking".
+	 * It stays under `CataclysmEffectPlacement::FloorMarksStayUnderCm`, and a `static_assert` in the source holds it.
 	 */
 	static constexpr float ColosseumCentreStoneRadiusCm = 470.0f;
-	static constexpr float ColosseumCentreStoneHeightCm = 2.0f;
+	static constexpr float ColosseumCentreStoneHeightCm = 1.0f;
 
 	/**
 	 * THE TWO PATHS (slice W3): "Paved, 2 m wide, running gate to gate and crossing at the centre". One along X, the long
 	 * axis, from the west great gate to the east, and one along Y from the north lesser gate to the south, each to the
 	 * wall's inner face. MARKS, AND NOTHING ELSE: they "change nothing in play", so their section is made with no
-	 * collision. `ColosseumPathHeightCm` is a judgement of slice W3, 2026-12-11: clear of the floor's top, and under the
-	 * centre stone's 2 cm so the stone is drawn over the crossing.
+	 * collision. `ColosseumPathHeightCm` is clear of the floor's top, and under the centre stone's 1 cm so the stone is
+	 * drawn over the crossing. HALF A CENTIMETRE SINCE 2026-12-30, when the stone came down from 2 cm to 1; it was 1 cm.
+	 * Half a centimetre is what a raised pit's plate stood over the floor without flickering against it, while a pit was
+	 * a plate (seen in play, issue #2989).
 	 */
 	static constexpr float ColosseumPathHalfWidthCm = 100.0f;
-	static constexpr float ColosseumPathHeightCm = 1.0f;
+	static constexpr float ColosseumPathHeightCm = 0.5f;
 
 	/**
 	 * The colosseum's sections in `RoundRoom`: its floor, its wall, its centre stone and its paths. The floor and the
@@ -572,6 +614,16 @@ public:
 	TObjectPtr<UInstancedStaticMeshComponent> ChamberWalls;
 
 	/**
+	 * What lies on top of every block of `Walls` and `ChamberWalls`, one component for each model. ONLY TO BE LOOKED AT: nothing collides with
+	 * them, the navigation system does not see them, and the blocks under them go on being the wall. Round walls have none.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> WallTops;
+
+	/** How many pieces lie on the walls. */
+	int32 WallTopCount() const;
+
+	/**
 	 * A Cataclysm boss room's round floor and round wall, built in code, and empty on every other floor. Issue #3037.
 	 * The colosseum's sections and the Nexus room's are built in it too.
 	 *
@@ -812,6 +864,10 @@ private:
 
 	/** Destroys every seal `NexusSeals` holds and empties it. */
 	void DestroyNexusSeals();
+
+	/** Takes every piece off the walls, and lays them again on the blocks that stand now. */
+	void ClearTheWallTops();
+	void LayTheWallTops();
 
 	/** The project's lit stone, which the Nexus room's floor and wall are drawn with, each in its own colour. */
 	UPROPERTY()

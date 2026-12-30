@@ -1,9 +1,19 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmChoiceButton.h"
+#include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Interface/CataclysmCraftingLook.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/Texture2D.h"
 
 void UCataclysmChoiceButton::SetChoice(FName InValue, const FText& InLabel,
 									   bool bInChosen, bool bInAvailable)
@@ -72,14 +82,107 @@ void UCataclysmChoiceButton::SetMarkColour(const FLinearColor& Colour)
 	RefreshDisplay();
 }
 
+void UCataclysmChoiceButton::SetPlainFace()
+{
+	bPlainFace = true;
+	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::GivePlainFace(UButton* Button)
+{
+	namespace Look = CataclysmCraftingLook;
+	if (!Button)
+	{
+		return;
+	}
+	const auto Framed = [](const FLinearColor& Face)
+	{ return FSlateRoundedBoxBrush(FSlateColor(Face), 0.0f, FSlateColor(Look::Edge()), 1.0f); };
+	FButtonStyle Style = Button->GetStyle();
+	Style.SetNormal(Framed(Look::Lift()));
+	Style.SetHovered(Framed(Look::PlainHover()));
+	Style.SetPressed(Framed(Look::Panel()));
+	Style.SetDisabled(Framed(Look::Lift()));
+	Button->SetStyle(Style);
+	Button->SetBackgroundColor(FLinearColor::White);
+}
+
+void UCataclysmChoiceButton::GiveEveryButtonThePlainFace(const UUserWidget& Screen)
+{
+	if (!Screen.WidgetTree)
+	{
+		return;
+	}
+	Screen.WidgetTree->ForEachWidget([](UWidget* Widget)
+	{
+		if (UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(Widget))
+		{
+			Choice->SetPlainFace();
+			return;
+		}
+		GivePlainFace(Cast<UButton>(Widget));
+	});
+}
+
 void UCataclysmChoiceButton::SetDimmed(bool bInDimmed)
 {
 	bDimmed = bInDimmed;
 	RefreshDisplay();
 }
 
+void UCataclysmChoiceButton::SetPicture(const FString& Path)
+{
+	PicturePath = Path;
+	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::RefreshPicture()
+{
+	if (!ChoiceButton || !ChoiceLabel || !WidgetTree || PicturePath == PictureShown)
+	{
+		return;
+	}
+	PictureShown = PicturePath;
+	if (!Picture)
+	{
+		// THE BUTTON HOLDS ONE CHILD, its label, so the two go into a row and the row into the button.
+		UHorizontalBox* const Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Picture = WidgetTree->ConstructWidget<UImage>();
+		Picture->SetDesiredSizeOverride(FVector2D(PictureSize, PictureSize));
+		ChoiceLabel->RemoveFromParent();
+		UHorizontalBoxSlot* const Left = Row->AddChildToHorizontalBox(Picture);
+		Left->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+		Left->SetVerticalAlignment(VAlign_Center);
+		Row->AddChildToHorizontalBox(ChoiceLabel)->SetVerticalAlignment(VAlign_Center);
+		// TO THE LEFT, so that the pictures of a column stand under one another whatever the length of their labels.
+		if (UButtonSlot* const Inside = Cast<UButtonSlot>(ChoiceButton->SetContent(Row)))
+		{
+			Inside->SetHorizontalAlignment(HAlign_Left);
+		}
+	}
+	if (PicturePath.IsEmpty())
+	{
+		Picture->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	// HIDDEN UNTIL IT IS HERE, keeping its room: an image without a picture is a white square.
+	Picture->SetVisibility(ESlateVisibility::Hidden);
+	const FSoftObjectPath Wanted(PicturePath);
+	UAssetManager::GetStreamableManager().RequestAsyncLoad(Wanted, FStreamableDelegate::CreateWeakLambda(this,
+		[this, Wanted, For = PicturePath]()
+		{
+			UTexture2D* const Here = Cast<UTexture2D>(Wanted.ResolveObject());
+			if (Here && Picture && PictureShown == For)
+			{
+				Picture->SetBrushFromTexture(Here);
+				Picture->SetVisibility(ESlateVisibility::HitTestInvisible);
+			}
+		}));
+}
+
 void UCataclysmChoiceButton::RefreshDisplay()
 {
+	RefreshPicture();
+
 	if (ChoiceLabel)
 	{
 		ChoiceLabel->SetText(Label);
@@ -122,8 +225,13 @@ void UCataclysmChoiceButton::RefreshDisplay()
 	{
 		ChoiceButton->SetIsEnabled(bAvailable);
 
+		if (bPlainFace)
+		{
+			GivePlainFace(ChoiceButton);
+		}
+
 		// A FLAT SQUARE OF THE MARK'S COLOUR, lighter under the cursor and darker pressed, so a hover still shows. Only
-		// for a button told a colour: every other button keeps the Widget Blueprint's style.
+		// for a button told a colour: a button told neither this nor the plain face keeps the Widget Blueprint's style.
 		if (bHasMarkColour)
 		{
 			FButtonStyle Style = ChoiceButton->GetStyle();

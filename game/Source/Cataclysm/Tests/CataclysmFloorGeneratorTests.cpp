@@ -493,13 +493,15 @@ bool FCataclysmFloorDeepDungeonTest::RunTest(const FString& Parameters)
 	// build the C++, which is issue #20 -- so it has to survive a slower one
 	// without becoming a false alarm.
 	//
-	// EIGHT SECONDS FOR A TOWN, which is made again until one keeps every rule: a stand-alone build of the same code took
-	// 10 to 11 ms a town on average and 131 ms at most over 200 (2026-12-23).
+	// EIGHT SECONDS FOR A TOWN AND FOR LAVA ISLANDS, each of which is made again until one keeps every rule: a stand-alone build of the same code took
+	// 10 to 11 ms a town on average and 131 ms at most over 200 (2026-12-23), and of the islands 13 on average and about 120 at most over
+	// 4,000 (2026-12-25).
 	constexpr int32 Floors = 150;
 
 	for (const ECataclysmFloorLayout Layout : EveryLayout())
 	{
-		const double MostSecondsForAll = Layout == ECataclysmFloorLayout::VoidTown ? 8.0 : 2.0;
+		const bool bIsMadeAgain = Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::LavaIslands;
+		const double MostSecondsForAll = bIsMadeAgain ? 8.0 : 2.0;
 		const double Started = FPlatformTime::Seconds();
 		int32 Built = 0;
 		for (int32 Floor = 1; Floor <= Floors; ++Floor)

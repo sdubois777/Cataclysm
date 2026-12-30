@@ -163,8 +163,15 @@ def test_a_part_may_ask_for_another_weapon_in_the_right_hand(tmp_path, monkeypat
     assert len(asked) == 2
 
 
-def test_every_file_with_scenes_gives_them_under_its_own_damage_type():
-    given = [name for one in COMMAND.parent.glob("*.cpp")
-             for name in re.findall(r'const (?:CataclysmSkillFilm::)?FTakesOf \w+\(TEXT\("(\w+)"\)', one.read_text(encoding="utf-8"))]
-    assert "Demonic" in given
-    assert len(given) == len(set(given))
+def test_no_weapon_of_a_damage_type_has_its_scenes_in_two_files():
+    """A type may have several files: the game adds up what each gives for the weapon that is filmed. Two files with one weapon would play it twice."""
+    given = []
+    for one in sorted(COMMAND.parent.glob("*.cpp")):
+        text = one.read_text(encoding="utf-8")
+        for name in re.findall(r'const (?:CataclysmSkillFilm::)?FTakesOf \w+\(TEXT\("(\w+)"\)', text):
+            weapons = set(re.findall(r'\bWeapon == TEXT\("(\w+)"\)', text))
+            assert weapons, f"{one.name} names no weapon"
+            given += [(name, weapon) for weapon in sorted(weapons)]
+    assert ("Demonic", "Warhammer") in given
+    assert ("War", "Whip") in given
+    assert sorted(given) == sorted(set(given))

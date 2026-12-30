@@ -16,6 +16,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmClingingVoidlings.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -34,6 +35,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmVoidFloorLooks.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmRoster.h"
 #include "Engine/DataTable.h"
@@ -238,6 +240,25 @@ namespace CataclysmVoidlingTest
 								  Before + HowMany);
 		}
 
+		/** The player struck by every blow and hurt by it: plenty of health, and nothing that turns a blow aside. */
+		void MakeThePlayerEasyToHurt() const
+		{
+			using Vital = UCataclysmVitalAttributeSet;
+			using Combat = UCataclysmCombatAttributeSet;
+			PlayerStats->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
+			PlayerStats->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
+			PlayerStats->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
+			PlayerStats->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 100000.0f);
+			PlayerStats->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100000.0f);
+		}
+
+		/** The blow it has begun lands. False when none was waiting. */
+		bool LandItsBlow(Voidling_t* Voidling) const
+		{
+			World->TimeSeconds = FMath::Max<double>(World->TimeSeconds, Voidling->PendingBasicAttackLandsAtSeconds + 0.01);
+			return Voidling->LandPendingBasicAttack();
+		}
+
 		/** What the floor's rules take from a stat of the player's, in percent; nothing when no rule is on it. */
 		float TakenFrom(const TCHAR* Stat) const
 		{
@@ -305,8 +326,20 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingProfileTest, "Cataclysm.Voidling.ItCar
 	TestEqual(TEXT("it notices a player at 10 m"), Voidling->SightRadiusCm(), 1000.0f, 0.01f);
 	TestEqual(TEXT("and roams 6 m"), Voidling->RoamRadiusCm(), 600.0f, 0.01f);
 	TestEqual(TEXT("it has no ability beside its swipe"), Voidling->EnemyAbilities().Num(), 0);
-	TestEqual(TEXT("its walk plays as fast as a body at 0.7 of its size needs: 650 cm a second over 382.6 at that size"),
-			  Voidling->JogPlayRateNow(), 2.427f, 0.001f);
+	TestEqual(TEXT("its own body's run is made for its speed and plays as made"), Voidling->JogPlayRateNow(), 1.0f, 0.001f);
+	{
+		IConsoleVariable* const OwnBodies = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.OwnBodies"));
+		if (!TestNotNull(TEXT("set-up: the switch of the own bodies"), OwnBodies))
+		{
+			return false;
+		}
+		const int32 WasSet = OwnBodies->GetInt();
+		ON_SCOPE_EXIT { OwnBodies->SetWithCurrentPriority(WasSet); };
+		OwnBodies->SetWithCurrentPriority(0);
+		const Voidling_t* InThePacksBody = SpawnVoidlingAt(World, FVector(0.0f, 1000.0f, 0.0f));
+		TestTrue(TEXT("the pack's walk plays as fast as a body at 0.7 of its size needs: 650 cm a second over 382.6 at that size"),
+				 InThePacksBody && FMath::IsNearlyEqual(InThePacksBody->JogPlayRateNow(), 2.427f, 0.001f));
+	}
 
 	TestEqual(TEXT("a floor's Voidling is this class"),
 			  ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Voidling).Get(), Voidling_t::StaticClass());
@@ -332,9 +365,8 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingProfileTest, "Cataclysm.Voidling.ItCar
 }
 
 /**
- * ITS ORDINARY ATTACK, which is for the player's minions, since a player within its reach has it clinging: five swipes in
- * turn, each dealing its blow when that clip strikes, with or without the art, and to its target alone. Two of the five
- * were not measured and strike at the mean of the other three, as the Imp's do.
+ * ITS ORDINARY ATTACK: five swipes in turn, each dealing its blow when that clip strikes, with or without the art, and to
+ * its target alone. Two of the five were not measured and strike at the mean of the other three, as the Imp's do.
  */
 CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingGnawTest, "Cataclysm.Voidling.ItsSwipeStrikesItsTargetWhenEachSwingConnects")
 {
@@ -549,6 +581,156 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingStoppedTest,
 	return true;
 }
 
+/**
+ * WHILE FIVE CLING A SIXTH STAYS AND STRIKES. The project owner, 2026-12-25: "if you have 5 stacks they should stop jumping
+ * on you and just go to attacking". From 1.2 m, inside the 1.5 m it clings from, its own brain orders its swipe, and the
+ * swipe hurts the player. CONTROL: the fifth clung from there.
+ */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingSixthTest, "Cataclysm.Voidling.WhileFiveClingASixthStaysAndStrikesThePlayer")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}) || !Scene.LetThemCling(*this, 4))
+	{
+		return false;
+	}
+	const Voidling_t* Fifth = Scene.OneOfTheFloors(120.0f);
+	Scene.Beat();
+	TestTrue(TEXT("CONTROL: the fifth clings from 1.2 m"), !IsValid(Fifth) && Scene.Mode->VoidParasiteStacksHeld() == 5);
+
+	Voidling_t* Sixth = Scene.OneOfTheFloors(120.0f);
+	if (!TestNotNull(TEXT("a sixth"), Sixth))
+	{
+		return false;
+	}
+	Scene.Beat();
+	if (!TestTrue(TEXT("**from there a sixth does not: it still stands**"), IsValid(Sixth)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and five cling"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+
+	if (!Sixth->GetController())
+	{
+		Sixth->SpawnDefaultController();
+	}
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Sixth->GetController());
+	if (!TestNotNull(TEXT("its brain"), Brain))
+	{
+		return false;
+	}
+	Sixth->SetAttackDamage(50.0f);
+	Scene.MakeThePlayerEasyToHurt();
+	const float Before = VoidlingTestHealthOf(Scene.Player);
+	TestTrue(TEXT("**its brain has it attack**"), Brain->Think() == ECataclysmBrainAction::Attacking);
+	TestTrue(TEXT("a swipe is begun and lands"), Scene.LandItsBlow(Sixth));
+	const float After = VoidlingTestHealthOf(Scene.Player);
+	TestTrue(FString::Printf(TEXT("**and hurts the player** (%.2f to %.2f)"), Before, After), After < Before);
+	Scene.Beat();
+	TestTrue(TEXT("and it stands there still"), IsValid(Sixth));
+	return true;
+}
+
+/**
+ * MORE ARE READY THAN PLACES ARE FREE: the nearest spring and the others stay. Three cling and four stand 1.4, 0.6, 1.1 and
+ * 0.9 m away, made in that order.
+ */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingNearestTest, "Cataclysm.Voidling.TheNearestSpringWhenFewerPlacesAreFreeThanAreReady")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}) || !Scene.LetThemCling(*this, 3))
+	{
+		return false;
+	}
+	const Voidling_t* Farthest = Scene.OneOfTheFloors(140.0f);
+	const Voidling_t* Nearest = Scene.OneOfTheFloors(60.0f);
+	const Voidling_t* Third = Scene.OneOfTheFloors(110.0f);
+	const Voidling_t* Second = Scene.OneOfTheFloors(90.0f);
+	if (!TestTrue(TEXT("four are ready"), Farthest && Nearest && Third && Second))
+	{
+		return false;
+	}
+	Scene.Beat();
+	TestEqual(TEXT("five cling"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+	TestFalse(TEXT("**the nearest sprang**"), IsValid(Nearest));
+	TestFalse(TEXT("**and the second**"), IsValid(Second));
+	TestTrue(TEXT("**the third stays**"), IsValid(Third));
+	TestTrue(TEXT("**and so does the farthest**"), IsValid(Farthest));
+	return true;
+}
+
+/** A BLOW IT HAS BEGUN LANDS BEFORE IT SPRINGS, though the player could carry it. */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingMidBlowTest, "Cataclysm.Voidling.OneInTheMiddleOfItsBlowFinishesItAndThenClings")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
+	{
+		return false;
+	}
+	Voidling_t* Voidling = Scene.OneOfTheFloors(100.0f);
+	if (!TestNotNull(TEXT("a voidling"), Voidling))
+	{
+		return false;
+	}
+	Voidling->SetAttackDamage(50.0f);
+	Scene.MakeThePlayerEasyToHurt();
+	const float Before = VoidlingTestHealthOf(Scene.Player);
+	Voidling->AttackTarget(Scene.Player);
+	TestTrue(TEXT("set-up: its blow is on its way"), Voidling->HasPendingBasicAttack());
+	Scene.Beat();
+	if (!TestTrue(TEXT("**it does not cling meanwhile**"), IsValid(Voidling)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and none does"), Scene.Mode->VoidParasiteStacksHeld(), 0);
+	TestTrue(TEXT("the blow lands"), Scene.LandItsBlow(Voidling));
+	TestTrue(TEXT("and hurts the player"), VoidlingTestHealthOf(Scene.Player) < Before);
+	Scene.Beat();
+	TestFalse(TEXT("**and then it clings**"), IsValid(Voidling));
+	TestEqual(TEXT("so one does"), Scene.Mode->VoidParasiteStacksHeld(), 1);
+	return true;
+}
+
+/** NONE SPRINGS AT A PLAYER WHO STANDS IN A LIGHT, where it would be gone for nothing; out of the light the same one does. */
+CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingNotInALightTest, "Cataclysm.Voidling.NoneSpringsAtAPlayerInALightAndOutOfItOneDoes")
+{
+	using namespace CataclysmVoidlingTest;
+	const FVoidlingScene Scene;
+	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
+		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
+	{
+		return false;
+	}
+	const TArray<FVector> Lights = Scene.Mode->LightsOfThisFloor();
+	if (!TestTrue(TEXT("set-up: the floor has lights"), !Lights.IsEmpty()))
+	{
+		return false;
+	}
+	Scene.PutThePlayerAt(Lights[0]);
+	Voidling_t* Voidling = Scene.OneOfTheFloors(100.0f);
+	if (!TestNotNull(TEXT("a voidling beside the player"), Voidling))
+	{
+		return false;
+	}
+	Scene.Beat();
+	if (!TestTrue(TEXT("**in a light it stays on the floor**"), IsValid(Voidling)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and none clings"), Scene.Mode->VoidParasiteStacksHeld(), 0);
+	Scene.PutThePlayerAt(Scene.Mode->CurrentFloor->EntranceWorld());
+	Voidling->SetActorLocation(Scene.Player->GetActorLocation() + FVector(100.0, 0.0, 0.0));
+	Scene.Beat();
+	TestFalse(TEXT("**out of it the same one clings**"), IsValid(Voidling));
+	TestEqual(TEXT("so one does"), Scene.Mode->VoidParasiteStacksHeld(), 1);
+	return true;
+}
+
 // ===================================================================================================================
 // The lights
 // ===================================================================================================================
@@ -556,8 +738,8 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingStoppedTest,
 /**
  * WHERE THE LIGHTS ARE. A Void floor has three, each at least 20 m from the entrance and from the others and 3 m in radius;
  * one with Void Parasite's row, whose own words are that lights are rare, whoever sent the dungeon and even where a boss
- * stands; one more at the stairs of a Void floor where a boss stands; none of these on a floor with Shadowy Enemies, which
- * has its own; none in a Cataclysm's arena; and none on a floor nobody sent.
+ * stands; one more at the stairs of a Void floor where a boss stands; none in a Cataclysm's arena; and none on a floor
+ * nobody sent.
  */
 CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 	"Cataclysm.Voidling.AVoidFloorHasThreeLightsAndOneMoreWhereItsBossStands")
@@ -590,6 +772,37 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 				  Three[Index]->Covers(Middle + FVector(350.0, 0.0, 0.0)));
 	}
 
+	// WHAT IS SEEN OF EACH: A BEAM OF LIGHT FROM ABOVE. The owner, 2026-12-26: "like impact spots on the ground with yellow
+	// in the cracks. I think we should make them actual beams of searing light, so they're more obvious." Until 2026-12-30
+	// each was only the ground's own drawing, rings of an impact. THE GROUND STAYS, because it is what takes voidlings off.
+	int32 Beams = 0;
+	int32 SeenTwiceOrNotAtAll = 0;
+	for (const ACataclysmGroundZone* Light : Three)
+	{
+		const bool bBeam = FCataclysmCleansingLight::StandsOn(*Light);
+		Beams += bBeam ? 1 : 0;
+		SeenTwiceOrNotAtAll += bBeam != Light->bIsDrawn ? 0 : 1;
+	}
+	TestEqual(TEXT("**lights with both a beam and the old rings, or with neither**"), SeenTwiceOrNotAtAll, 0);
+	if (Beams == Three.Num())
+	{
+		Scene.Beat();
+		Scene.Beat();
+		int32 Parts = 0;
+		for (const ACataclysmGroundZone* Light : Three)
+		{
+			Parts += Light->GetComponentsByTag(UActorComponent::StaticClass(), FCataclysmCleansingLight::Tag).Num();
+		}
+		TestEqual(TEXT("**each light has one beam and one pool of light under it, and later beats raise no second**"), Parts,
+				  2 * Three.Num());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(
+			*this, TEXT("the beam's two materials are not made yet (tools/generate_void_dungeons.py): that a beam stands on "
+						"each light is not checked; that each is still drawn as ground is"));
+	}
+
 	const auto LightsAfterABeat = [this, &Scene](ECataclysmType Sender, const TArray<FName>& Rows, int32 FloorNumber)
 	{
 		if (!Scene.Enter(*this, Sender, Rows, FloorNumber))
@@ -604,9 +817,8 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 	TestEqual(TEXT("without the row a floor nobody sent has none"), LightsAfterABeat(ECataclysmType::None, {}, 2), 0);
 	TestEqual(TEXT("of any kind"), Scene.Mode->LightsOfThisFloor().Num(), 0);
 
-	TestEqual(TEXT("with Shadowy Enemies a Void floor has none of these"),
-			  LightsAfterABeat(ECataclysmType::Void, {FName(VoidlingRules::ShadowyEnemiesKey)}, 2), 0);
-	TestEqual(TEXT("and has that rule's three"), Scene.Mode->LightsOfThisFloor().Num(), 3);
+	TestEqual(TEXT("with Shadowy Enemies a Void floor has its three, since that rule has no lights of its own"),
+			  LightsAfterABeat(ECataclysmType::Void, {FName(VoidlingRules::ShadowyEnemiesKey)}, 2), 3);
 
 	// AN ELITE DUNGEON OF TWO FLOORS: a boss stands at the first one's stairs.
 	Scene.Mode->TotalFloors = 2;
@@ -629,15 +841,13 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 }
 
 /**
- * EITHER KIND OF LIGHT DOES BOTH JOBS. Each light of a Void floor takes every voidling off at once and gives back what they
- * took; so does a light of Shadowy Enemies; and Void Parasite's light lights a creature Shadowy Enemies shrouds.
+ * EACH LIGHT OF A VOID FLOOR takes every voidling off at once and gives back what they took.
  */
 CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingAnyLightTest,
-	"Cataclysm.Voidling.AnyLightTakesThemOffAndLightsAShroudedCreature")
+	"Cataclysm.Voidling.AnyLightTakesThemOffAndGivesBackWhatTheyTook")
 {
 	using namespace CataclysmVoidlingTest;
 	const FVoidlingScene Scene;
-	const FName Shadowy(VoidlingRules::ShadowyEnemiesKey);
 	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
 		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
 	{
@@ -660,50 +870,6 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingAnyLightTest,
 		TestEqual(FString::Printf(TEXT("and gives back what they took, light %d"), Index),
 				  Scene.TakenFrom(TEXT("attack_damage")), 0.0f, 0.001f);
 	}
-
-	if (!Scene.Enter(*this, ECataclysmType::Void, {Shadowy}) || !Scene.LetThemCling(*this, 2))
-	{
-		return false;
-	}
-	const TArray<FVector> ItsOwn = Scene.Mode->ShadowyEnemiesLightsNow();
-	if (!TestTrue(TEXT("set-up: Shadowy Enemies has lights"), !ItsOwn.IsEmpty()))
-	{
-		return false;
-	}
-	Scene.PutThePlayerAt(ItsOwn[0] + FVector(350.0, 0.0, 0.0));
-	Scene.Beat();
-	TestEqual(TEXT("**a light of Shadowy Enemies takes them off too**, 3.5 m from its middle, for its lights reach 4 m"),
-			  Scene.Mode->VoidParasiteStacksHeld(), 0);
-
-	// BOTH ROWS, on a floor where none of Shadowy Enemies' own lights reaches the other's.
-	const auto NoneOfItsOwnIsThere = [&Scene]
-	{
-		const TArray<FVector> All = Scene.Mode->LightsOfThisFloor();
-		const TArray<FVector> Its = Scene.Mode->ShadowyEnemiesLightsNow();
-		return All.Num() == Its.Num() + 1 && !Its.IsEmpty() && !Its.ContainsByPredicate([&All](const FVector& One)
-		{
-			return FVector::Dist2D(One, All[0]) <= VoidlingRules::ShadowyEnemiesLightRadiusCm;
-		});
-	};
-	if (!Scene.EnterTheFirstWhere(*this, {FName(VoidlingRules::VoidParasiteKey), Shadowy}, NoneOfItsOwnIsThere))
-	{
-		return false;
-	}
-	Scene.Mode->ClearFloorEnemies();
-	ACataclysmEnemyCharacter* Imp = Scene.World->SpawnActor<ACataclysmImpCharacter>(
-		ACataclysmImpCharacter::StaticClass(), FVector(20000.0, 20000.0, 0.0), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("an Imp"), Imp))
-	{
-		return false;
-	}
-	Scene.Mode->FloorEnemies.Add(Imp);
-	Imp->SetActorLocation(Scene.Player->GetActorLocation() + FVector(600.0, 0.0, 0.0));
-	Scene.Beat();
-	TestTrue(TEXT("CONTROL: 6 m from the entrance, where no light is, an Imp is shrouded"), Imp->bShrouded);
-	const FVector ParasitesLight = Scene.Mode->LightsOfThisFloor()[0];
-	Imp->SetActorLocation(FVector(ParasitesLight.X, ParasitesLight.Y, Imp->GetActorLocation().Z));
-	Scene.Beat();
-	TestFalse(TEXT("**in Void Parasite's light it is not**"), Imp->bShrouded);
 	return true;
 }
 
@@ -1083,7 +1249,7 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingBodyTest, "Cataclysm.Voidling.ItWearsT
 
 /**
  * THOSE THAT CLING ARE SEEN ON THE PLAYER, as many as the dungeon counts and never more than five: one springs and then
- * holds; a sixth takes a place and the count stays five; a light makes all let go, and they are gone after they have fallen
+ * holds; a sixth stays on the floor; a light makes all let go, and they are gone after they have fallen
  * apart; and when the count goes to nought without a light, as when a floor ends, they are gone at once. A count that
  * nobody sprang for, a loaded save's, is shown at once.
  */
@@ -1142,9 +1308,10 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingSeenClingingTest, "Cataclysm.Voidling.
 	}
 	Follow(0.5f);
 	TestEqual(TEXT("**and five when five cling**"), Seen->Holding(), 5);
-	Scene.OneOfTheFloors(100.0f);
+	const Voidling_t* Sixth = Scene.OneOfTheFloors(100.0f);
 	Scene.Beat();
-	TestEqual(TEXT("a sixth leaves the count at five"), Scene.Mode->VoidParasiteStacksHeld(), 5);
+	TestTrue(TEXT("a sixth stays on the floor, and the count at five"),
+			 IsValid(Sixth) && Scene.Mode->VoidParasiteStacksHeld() == 5);
 	Follow(0.5f);
 	TestEqual(TEXT("**and five are seen**"), Seen->Holding(), 5);
 

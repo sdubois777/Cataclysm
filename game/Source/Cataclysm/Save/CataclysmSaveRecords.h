@@ -281,6 +281,13 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsPlaguebearer = false;
 
+	/**
+	 * Infernal Seals: which quarter of the seal it carries, 1 to 4, or 0 for none. Without it a load opened the stairs: see
+	 * `FCataclysmSavedFloorRuleState::InfernalSealBearers`. No version change. 2026-12-24.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 InfernalSealQuarter = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineReleased = false;
 
@@ -1183,6 +1190,22 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	int32 PlagueConvergenceStacks = 0;
 
 	/**
+	 * What three rules have counted on this floor: the deaths the Blood Altar was fed, the kills that count for the Blood Gates,
+	 * and how many bearers the Infernal Seal had, of whom those that stand say which quarter they carry
+	 * (`FCataclysmSavedCreature::InfernalSealQuarter`) and every other quarter is given. Until 2026-12-24 a load forgot the
+	 * first two and took every bearer for dead, which opened the stairs. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION
+	 * BUMP: a file without them loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 BloodAltarDeaths = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 BloodGatesSlain = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 InfernalSealBearers = 0;
+
+	/**
 	 * A standing Infection Bloom's spread, the points its patches lie on, and the health it has left, or -1 when no
 	 * bloom stood. The rebuilt bloom stands at full health with one point. Issue #753, Group 3d-4a (Q3 a).
 	 */
@@ -1818,8 +1841,8 @@ public:
 
 	/**
 	 * THE ENCHANTMENTS THE MODE'S CHARACTERS HAVE LEARNED BY DISMANTLING: each a benefit row of
-	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. A set's rows and the
-	 * drawbacks are never learned. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. The drawbacks
+	 * are never learned; a set's rows are since 2026-12-30. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
 	 * `docs/Cataclysm_GDD_v2.md`. Kept beside `LearnedAffixTiers`, per lethality partition; a Solo Self-Found character's
 	 * is in its character record. `UCataclysmGameInstance::LearnedEnchantmentsBy` reads it.
 	 *
@@ -2169,6 +2192,17 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	bool bMarkedByConsumption = false;
+
+	/**
+	 * Whether this record was written since the Consumption Thresholds of 2026-12-30, which are about twice the ones before.
+	 *
+	 * A mark in a record without it may come from a limit that no longer stands, so the load takes that mark off when the
+	 * worn residue is under the tier's limit of today (`FCataclysmSaveApply::CharacterInto`). EVERY SAVE WRITES TRUE, so it
+	 * is done once: afterwards taking gear off and loading again clears nothing, and only killing the double does (the
+	 * owner's rule O1). NO NEW VERSION: false, the default, is what a record written before the field means.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bMarkIsOfTheLimitsOf20261230 = false;
 
 	/**
 	 * The build the character had when it crossed the Consumption Threshold, which its corrupted double wears: the

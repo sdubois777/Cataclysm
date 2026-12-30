@@ -17,10 +17,12 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmBonePyreCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -1202,12 +1204,12 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreTest,
 }
 
 CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
-	"Cataclysm.DeathModifiers.FuneralPyreDrawsItsBlastInItsTypesColourUntilItExplodesOrIsBroken")
+	"Cataclysm.DeathModifiers.AFuneralPyresBlastIsDrawnRedWhenItIsAnEnemysAndInItsTypesColourWhenItIsNot")
 {
 	// THE OWNER DIED TO A FUNERAL PYRE EXPLOSION, 2026-12-12, and asked whether it had gone off early. It had not; the
 	// log shows the three second fuse. But nothing had been drawn to say where it would land. The coordinating session
-	// ruled: the blast's three metres drawn on the floor as the warning circle, in the pyre's damage type's colour,
-	// its fill sweeping over the fuse, and taken away when it explodes or is destroyed first.
+	// ruled: the blast's three metres drawn on the floor as the warning circle, its fill sweeping over the fuse, and taken
+	// away when it explodes or is destroyed first. In red when the pyre is an enemy's, since 2026-12-24.
 	using namespace CataclysmDeathModifiersTest;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -1257,7 +1259,8 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
 			  FVector::Dist2D(Warning->GetActorLocation(), Pyre->GetActorLocation()), 0.0, 1.0);
 	TestEqual(TEXT("drawn for the 3 second fuse"), Warning->GetLifeSpan(), 3.0f, 0.05f);
 
-	// IN DEATH'S COLOUR, the middle ring and the fill; the dark outline keeps the telegraph's near-black.
+	// IN THE TELEGRAPH'S RED, FF3020, the middle ring and the fill; the dark outline keeps the telegraph's near-black.
+	const FLinearColor Red(1.0f, 0.029557f, 0.014444f);
 	auto ColourOf = [](UStaticMeshComponent* Band, FLinearColor& Out) -> bool
 	{
 		const UMaterialInstanceDynamic* Paint = Band ? Cast<UMaterialInstanceDynamic>(Band->GetMaterial(0)) : nullptr;
@@ -1268,14 +1271,14 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
 	FLinearColor OutlineColour;
 	if (TestTrue(TEXT("the middle ring has a colour"), ColourOf(Warning->GetRing(), RingColour)))
 	{
-		TestTrue(*FString::Printf(TEXT("the middle ring is Death's colour: %s against %s"), *RingColour.ToString(),
-								  *DeathColour.ToString()),
-				 RingColour.Equals(DeathColour, 0.001f));
+		TestTrue(*FString::Printf(TEXT("**the middle ring of an enemy's is red**: %s against %s"), *RingColour.ToString(),
+								  *Red.ToString()),
+				 RingColour.Equals(Red, 0.001f));
 	}
 	if (TestTrue(TEXT("the fill has a colour"), ColourOf(Warning->GetPatch(), FillColour)))
 	{
-		TestTrue(*FString::Printf(TEXT("the fill is Death's colour: %s"), *FillColour.ToString()),
-				 FillColour.Equals(DeathColour, 0.001f));
+		TestTrue(*FString::Printf(TEXT("**and so is the fill**: %s"), *FillColour.ToString()),
+				 FillColour.Equals(Red, 0.001f));
 	}
 	if (TestTrue(TEXT("the outline has a colour"), ColourOf(Warning->GetEdge(), OutlineColour)))
 	{
@@ -1314,6 +1317,28 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
 	DeathBlowTook(Player.Character, Broken, 100000.0f);
 	TestTrue(TEXT("set-up: the player broke it"), UCataclysmSkillEffects::IsDead(Broken));
 	TestTrue(TEXT("and its circle was taken away"), !BrokenDrawn.IsValid() || BrokenDrawn->IsActorBeingDestroyed());
+
+	// ON THE PLAYER'S SIDE IT WARNS NOBODY OF AN ENEMY'S BLOW, and is Death's pale blue.
+	ACataclysmEnemyCharacter* const Friend = DeathCreatureAt(World, FVector(9'000.0f, 0.0f, 0.0f), UCataclysmEnemyModifiers::FuneralPyreRow);
+	ACataclysmEnemyCharacter* const Foe = DeathCreatureAt(World, FVector(9'500.0f, 0.0f, 0.0f), nullptr);
+	if (!TestTrue(TEXT("set-up: one on the player's side, and an enemy of it"), Friend && Foe))
+	{
+		return false;
+	}
+	Friend->DamageType = FName(TEXT("Death"));
+	Friend->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	DeathBlowTook(Foe, Friend, 100.0f);
+	Pyres = DeathPyres(World);
+	if (!TestEqual(TEXT("struck, it raises a pyre"), Pyres.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* const FriendsWarning = Pyres[0]->PyreWarning.Get();
+	FLinearColor FriendsColour;
+	if (TestTrue(TEXT("whose blast is drawn too"), FriendsWarning && ColourOf(FriendsWarning->GetPatch(), FriendsColour)))
+	{
+		TestTrue(*FString::Printf(TEXT("**in Death's own colour**: %s"), *FriendsColour.ToString()), FriendsColour.Equals(DeathColour, 0.001f));
+	}
 	return true;
 }
 
@@ -1352,6 +1377,96 @@ namespace CataclysmDeathModifiersTest
 		}
 		return Lich;
 	}
+}
+
+/**
+ * WHAT IT RAISES KNOWS AT ONCE WHOM THE LICH HAS NOTICED (the coordinating session, 2026-12-24, issue #3188): one that stands
+ * with its back to the player six metres off goes for them. CONTROL: one raised while the Lich had noticed nobody does not,
+ * until it is turned.
+ */
+CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmLichRaisedKnowsTest,
+	"Cataclysm.EnemySight.WhatALichRaisesKnowsAtOnceWhomTheLichHasNoticed")
+{
+	using namespace CataclysmDeathModifiersTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FDeathModifiersPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = DeathModifiersFloor(*this, World, Player);
+	ACataclysmLichCharacter* Lich = Mode ? LichOnTheFloor(World, Mode, FVector(0.0f, 300.0f, 0.0f)) : nullptr;
+	ACataclysmEnemyController* Brain = Lich ? Cast<ACataclysmEnemyController>(Lich->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a Lich with a brain on the floor"), Brain))
+	{
+		return false;
+	}
+	TArray<ACataclysmEnemyCharacter*> Before;
+	// ONE RAISED WHERE AN IMP DIED, and the player put six metres away toward the middle, at its back.
+	const auto RaiseOne = [&](float X, bool bTheLichKnows) -> ACataclysmEnemyCharacter*
+	{
+		ACataclysmEnemyCharacter* Imp = DeathImpAtRung(World, Mode, FVector(X, 0.0f, 0.0f), 0, nullptr);
+		if (!TestNotNull(TEXT("set-up: an Imp"), Imp) || !DeathPlayerKills(*this, Player, Imp))
+		{
+			return nullptr;
+		}
+		// A BLOW THAT KILLS CALLS THOSE NEAR, the Lich five metres off among them, so for the control it has the time to forget.
+		if (!bTheLichKnows)
+		{
+			World->TimeSeconds += ACataclysmEnemyController::ForgetsAfterSeconds + 0.1;
+		}
+		if (!TestEqual(TEXT("set-up: whether the Lich has noticed somebody as it raises"), Brain->HasNoticedSomebody(), bTheLichKnows))
+		{
+			return nullptr;
+		}
+		Lich->UseEnemyAbility(ACataclysmLichCharacter::RaiseTheFallenAbility, Player.Character,
+							  Player.Character->GetActorLocation());
+		for (ACataclysmEnemyCharacter* Risen : LichRaised(Mode))
+		{
+			if (!Before.Contains(Risen))
+			{
+				Before.Add(Risen);
+				const FVector Away(FMath::Sign(X), 0.0, 0.0);
+				Risen->SetActorRotation(Away.Rotation());
+				Player.Character->SetActorLocation(Risen->GetActorLocation() - Away * 600.0);
+				return Risen;
+			}
+		}
+		AddError(TEXT("set-up: nothing was raised"));
+		return nullptr;
+	};
+	const auto ChoiceOf = [](const ACataclysmEnemyCharacter* Whom)
+	{
+		const ACataclysmEnemyController* Its = Cast<ACataclysmEnemyController>(Whom->GetController());
+		return Its ? Its->ChooseTarget() : nullptr;
+	};
+
+	ACataclysmEnemyCharacter* First = RaiseOne(-400.0f, /*bTheLichKnows=*/false);
+	if (!First)
+	{
+		return false;
+	}
+	TestNull(TEXT("CONTROL: raised by one that had noticed nobody, it does not see the player at its back"), ChoiceOf(First));
+	First->SetActorRotation((Player.Character->GetActorLocation() - First->GetActorLocation()).GetSafeNormal2D().Rotation());
+	TestTrue(TEXT("CONTROL: turned round, it sees them"), ChoiceOf(First) == Player.Character);
+
+	Lich->SetActorRotation((Player.Character->GetActorLocation() - Lich->GetActorLocation()).GetSafeNormal2D().Rotation());
+	Brain->Think();
+	if (!TestTrue(TEXT("set-up: now the Lich has noticed them"), Brain->HasNoticedSomebody()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Second = RaiseOne(400.0f, /*bTheLichKnows=*/true);
+	if (!Second)
+	{
+		return false;
+	}
+	TestTrue(TEXT("**raised by one that has noticed the player, it goes for them at its back**"),
+			 ChoiceOf(Second) == Player.Character);
+	return true;
 }
 
 CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmLichRaiseTest,

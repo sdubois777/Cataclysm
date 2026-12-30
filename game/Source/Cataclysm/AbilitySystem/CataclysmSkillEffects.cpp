@@ -70,6 +70,7 @@
 #include "Character/CataclysmCharacterBase.h"
 // For the boss check in ApplyStun: boss-ness lives on the enemy as its rarity
 // step, so rule three has to ask the enemy class. Issue #395.
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 // For a Corrupted Stalker's damage over time, which takes the multiplier its hits carry. Issue #2749.
@@ -1920,6 +1921,7 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 				FCataclysmHitDelivery Again = Delivery;
 				Again.bIsARowsAnswerToAnEvent = true;
 				Again.bIsAnExtraStrike = true;
+				Again.AilmentsItsSkillLays = 0; // Nothing is laid after an extra strike, so it rolls its own.
 				ApplyHit(Instigator, Target, PercentAsAsked, SkillTags, Again);
 			});
 		}
@@ -2285,7 +2287,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
-			FCataclysmSkillVisuals::PlayForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target);
+			FCataclysmSkillVisuals::PlayForAnyStrike(Killer, ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(*Target), At, 0.0f, Target);
 			++Struck;
 			// AND WHAT IT LANDED, for a caller that asked (Relentless's burst, the Shadow tree's slice S6).
 			if (OutLanded)
@@ -2397,7 +2399,7 @@ int32 UCataclysmSkillEffects::ExplodeAtAnAilmentsEnd(AActor* Applier, AActor* Ca
 		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bOwnLook, Target);
 		if (ApplyDirectDamage(Applier, Target, Damage, Delivery))
 		{
-			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, Target->GetActorLocation(), At, 0.0f, Target,
+			FCataclysmSkillVisuals::PlayForAnyStrike(Applier, ECataclysmVisualMoment::StruckAgain, FCataclysmBodySlide::SeenAt(*Target), At, 0.0f, Target,
 													 DamageType);
 			++Struck;
 		}
@@ -3062,6 +3064,11 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 			{
 				Spec.SetSetByCallerMagnitude(Chance.Key, Chance.Value);
 			}
+		}
+		// AND WHICH OF THEM ITS SKILL LAYS ITSELF, so the defender's side rolls none of those (`RollOnLandedBlow`).
+		if (Delivery.AilmentsItsSkillLays != 0)
+		{
+			Spec.SetSetByCallerMagnitude(FName(AilmentsItsSkillLaysDataName), static_cast<float>(Delivery.AilmentsItsSkillLays));
 		}
 	}
 
@@ -3915,6 +3922,8 @@ bool UCataclysmSkillEffects::ApplyDamageOverTime(
 	return true;
 }
 
+const TCHAR* UCataclysmSkillEffects::AilmentsItsSkillLaysDataName = TEXT("Cataclysm.AilmentsItsSkillLays");
+
 const TCHAR* UCataclysmSkillEffects::ShareOfCurrentHealthDataName =
 	TEXT("Cataclysm.ShareOfCurrentHealth");
 const TCHAR* UCataclysmSkillEffects::EnemiesStruckTogetherDataName =
@@ -4651,10 +4660,30 @@ bool UCataclysmSkillEffects::ApplyBurn(AActor* Instigator, AActor* Target,
 	// three stats multiply on top. Burn is now 25 a second for four seconds,
 	// which is 100 before those stats. DamagePerTickAgainst still reads the
 	// percent-of-hit column, so a row stating one would work unchanged.
+	// AND A BURN THE SKILL'S OWN SENTENCE LAYS HAS 100% CHANCE AND TAKES THE CHARACTER'S OWN BURN CHANCE INTO ITS
+	// STRENGTH, as every other stated ailment does (`UCataclysmAilments::StatedApplication`): 100% and 45% from gear burn
+	// 1.45 times as hard. The owner's rule of 2026-12-03, from play 2026-12-28. NOT A MINION'S OR A THRALL'S BURN
+	// (`DealtBy`, not scaled by its applier), whose own chances are its own roll.
+	float Strength = 1.0f;
+	if (bBurnIsDesigned && bScalesWithInstigator && !DealtBy)
+	{
+		const UCataclysmGameplayAbility* const Asking = Cast<const UCataclysmGameplayAbility>(Skill);
+		const UCataclysmSkillTemplate* const Paid = Cast<const UCataclysmSkillTemplate>(Skill);
+		const FGameplayTagContainer NoTags;
+		const FGameplayTagContainer& Tags = Asking ? Asking->SkillTagsForStats() : SkillTagsWithNoSkill ? *SkillTagsWithNoSkill : NoTags;
+		if (const FCataclysmAilmentKind* const Kind = UCataclysmAilments::KindNamed(TEXT("Burn")))
+		{
+			float Certain = 0.0f;
+			UCataclysmAilments::StatedApplication(/*RowChancePercent=*/100.0f,
+				UCataclysmAilments::OwnChance(UCataclysmTargeting::AbilitySystemOf(Instigator), *Kind, Tags,
+											  Paid ? Paid->LastHealthCostPercentOfMaximum : -1.0f, Target),
+				/*RowMagnitude=*/1.0f, Certain, Strength);
+		}
+	}
 	// THE LEVEL FACTOR READ ELSEWHERE, ONCE, ON THE FIGURE: a minion's or a thrall's burn, which is not scaled by its
 	// applier and so takes no factor in `ApplyDamageOverTime`. 1 for every other burn. Issue #2784 (Q4).
 	return ApplyDamageOverTime(Instigator, Target,
-							   Burn.DamagePerTickAgainst(HitDamage) * FMath::Max(0.0f, LevelFactor),
+							   Burn.DamagePerTickAgainst(HitDamage) * Strength * FMath::Max(0.0f, LevelFactor),
 							   Burn.DurationSeconds, BurnTag(),
 							   bScalesWithInstigator, DealtBy, Skill, /*DamageType=*/NAME_None,
 							   /*bIsConvertedDamage=*/false, SkillTagsWithNoSkill, SkillRowWithNoSkill);
@@ -5004,6 +5033,8 @@ namespace
 			Moved->StopFacingTheAim();
 		}
 		UCataclysmMovement::MoveWithoutSticking(Target, Asked, &RanAgainst);
+		// AN ENEMY IS SEEN TO GO THERE, whoever pushes, pulls, drags or throws it.
+		FCataclysmBodySlide::From(Target, Before);
 
 		// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, for the War Fist's Haymaker (issue #2972): "If the target hits a
 		// wall or obstacle they take an additional 100% weapon damage from the impact." THE NARROWEST HONEST POINT, and
@@ -5405,11 +5436,9 @@ bool UCataclysmSkillEffects::MoveSteadily(const AActor* Puller, AActor* Target, 
 		const float Step = bAway ? Resisted : FMath::Min(Away, Resisted);
 		const FVector Before = Target->GetActorLocation();
 		FHitResult RanAgainst;
-		// A PLAYER MOVED BY SOMEBODY ELSE FACES ITS AIM NO LONGER (2026-12-22).
-		if (ACataclysmPlayerCharacter* Moved = Cast<ACataclysmPlayerCharacter>(Target))
-		{
-			Moved->StopFacingTheAim();
-		}
+		// A STEADY PULL MOVES THE BODY AND DOES NOT TURN IT: a player who attacks inside one goes on facing their aim. Until
+		// 2026-12-30 this step ended the facing on every frame, as a single push, pull or throw does, so the body
+		// turned back to the way it walked, away from the enemy, in a chasm's pull and in the Death boss's alike.
 		UCataclysmMovement::MoveWithoutSticking(Target, Toward / Away * (bAway ? -Step : Step), &RanAgainst);
 		// A STEP IS A FEW CENTIMETRES, so the centimetre a single push is judged by would miss a wall: less than half of it
 		// covered is a step that something stopped.

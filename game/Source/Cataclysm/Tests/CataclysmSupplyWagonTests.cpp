@@ -37,6 +37,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -240,6 +241,14 @@ namespace CataclysmSupplyWagonTest
 	}
 
 	FString WagonPanelLine(const FWagonScene& Scene) { return Scene.Mode->LiveCountsForTheFloor().FindRef(WagonRow); }
+
+	/** What the panel says of the way it takes. */
+	FString WagonWayWords(const FWagonScene& Scene)
+	{
+		const TCHAR* Names[3] = {TEXT("shortest"), TEXT("middle"), TEXT("longest")};
+		return FString::Printf(TEXT("it takes the %s way, %d m"), Names[static_cast<int32>(Scene.Mode->SupplyWagonWayNow())],
+							   FMath::RoundToInt(Scene.Now()->WayLengthCm() / 100.0f));
+	}
 	bool WagonHoldsTheStairs(const FWagonScene& Scene) { return Scene.Mode->StairsSealedBy().Contains(WagonRow); }
 
 	int32 WagonRewardLying(UWorld* World)
@@ -284,8 +293,8 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonRollsTest,
 	RollTheWagon(Scene, 2.0f, /*bWithIt=*/false);
 	TestEqual(TEXT("**with the player 13 m off it stands**"), Scene.Now()->WalkedCm(), 0.0f, 0.1f);
 	TestEqual(TEXT("and the panel says why"), WagonPanelLine(Scene),
-			  FString(TEXT("supply lines: the wagon waits for you to come within 12 m, 100% of its health left; the stairs open "
-						   "when it is there")));
+			  TEXT("supply lines: the wagon waits for you to come within 12 m, 100% of its health left; ") + WagonWayWords(Scene)
+				  + TEXT("; the stairs open when it is there"));
 	Scene.Player->SetActorLocation(Begins + FVector(1100.0, 0.0, 100.0));
 	RollTheWagon(Scene, 0.4f, /*bWithIt=*/false);
 	TestEqual(TEXT("**with the player 11 m off it rolls**"), Scene.Now()->WalkedCm(), 100.0f, 1.0f);
@@ -309,6 +318,64 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonRollsTest,
 	TestTrue(TEXT("it came within 12 m of the way out"), Scene.Now()->IsAtTheWayOut());
 	TestFalse(TEXT("**and the stairs are open**"), WagonHoldsTheStairs(Scene));
 	TestTrue(TEXT("it goes on to the end"), RollTheWagonUntil(Scene, ECataclysmWagonState::AtTheWayOut));
+	TestFalse(TEXT("where the panel names no way any more"), WagonPanelLine(Scene).Contains(TEXT("it takes")));
+	return true;
+}
+
+/**
+ * IT TAKES ONE OF THE FLOOR'S WAYS AND NOT ALWAYS THE SHORTEST, the panel names it and the map draws what is left of it. The
+ * owner, 2026-12-24. Which ways a floor has, and that each has the same chance: `Cataclysm.FloorWays`.
+ */
+CATACLYSM_WAGON_TEST(FCataclysmWagonWaysTest,
+	"Cataclysm.SupplyWagon.TheWagonTakesTheShortestTheMiddleOrTheLongestWayAndTheMapDrawsIt")
+{
+	using namespace CataclysmSupplyWagonTest;
+	FWagonScene Scene;
+	if (!BuildWagonFloor(*this, Scene))
+	{
+		return false;
+	}
+	TSet<int32> Seen;
+	for (int32 Floor = 3; Floor <= 40 && Seen.Num() < 3; ++Floor)
+	{
+		if (!TestTrue(TEXT("set-up: the next floor"), Scene.Mode->GoToFloor(Floor))
+			|| !TestNotNull(TEXT("set-up: with the wagon"), Scene.Now()))
+		{
+			return false;
+		}
+		const int32 Which = static_cast<int32>(Scene.Mode->SupplyWagonWayNow());
+		if (Seen.Contains(Which))
+		{
+			continue;
+		}
+		Seen.Add(Which);
+		Scene.Mode->ClearFloorEnemies();
+		RollTheWagon(Scene, 0.4f);
+		TestTrue(TEXT("the panel names the way"), WagonPanelLine(Scene).Contains(WagonWayWords(Scene)));
+
+		// THE LINE ON THE MAP BEGINS AT THE WAGON, ENDS AT THE WAY OUT AND IS AS LONG AS THE WAY THAT IS LEFT.
+		const TArray<FVector2D> Line = UCataclysmFloorMap::SupplyWagonWayToMark(*Scene.Mode);
+		FVector2D Marked;
+		if (!TestTrue(TEXT("the map draws its way"), Line.Num() >= 2 && UCataclysmFloorMap::SupplyWagonToMark(*Scene.Mode, Marked)))
+		{
+			continue;
+		}
+		TestTrue(TEXT("from where it is"), Line[0].Equals(Marked, 0.05));
+		TestTrue(TEXT("to the way out"), Line.Last().Equals(FVector2D(Scene.Mode->CurrentFloor->GetPlan().Exit), 0.05));
+		TestEqual(TEXT("all that is left"), FCataclysmFloorWay::LengthOf(Line) * FCataclysmFloorGenerator::CellSizeCm,
+				  static_cast<double>(Scene.Now()->WayLengthCm() - Scene.Now()->WalkedCm()), 10.0);
+	}
+	TestEqual(TEXT("**within 38 floors it took the shortest, the middle and the longest**"), Seen.Num(), 3);
+
+	// A LINE IS CUT AT THE MAP'S SQUARE.
+	const FCataclysmFloorMapLayout Layout = UCataclysmFloorMap::LayoutFor(FVector2D(1920.0, 1080.0));
+	FVector2D From = Layout.Centre;
+	FVector2D To = Layout.Centre + FVector2D(Layout.HalfSide * 4.0, Layout.HalfSide * 2.0);
+	TestTrue(TEXT("from inside to outside"), UCataclysmFloorMap::ClipLineToArea(From, To, Layout));
+	TestTrue(TEXT("it ends on the edge"), To.Equals(Layout.Centre + FVector2D(Layout.HalfSide, Layout.HalfSide * 0.5), 0.01));
+	From = Layout.Centre + FVector2D(Layout.HalfSide * 2.0, -10.0);
+	To = Layout.Centre + FVector2D(Layout.HalfSide * 2.0, 10.0);
+	TestFalse(TEXT("beside it there is nothing"), UCataclysmFloorMap::ClipLineToArea(From, To, Layout));
 	return true;
 }
 
@@ -506,7 +573,7 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonBlowTest,
 
 /**
  * AN ENEMY GOES FOR THE NEAREST, THE WAGON INCLUDED; ONE THE PLAYER STRUCK IN THE LAST FIVE SECONDS GOES FOR THE PLAYER; A
- * BOSS NEVER GOES FOR THE WAGON; AND NOBODY DOES WHERE IT CANNOT BE HURT.
+ * BOSS NEVER GOES FOR THE WAGON, NOR DOES THE ENEMY BLOOD BOND BINDS; AND NOBODY DOES WHERE IT CANNOT BE HURT.
  */
 CATACLYSM_WAGON_TEST(FCataclysmWagonChosenTest,
 	"Cataclysm.SupplyWagon.AnEnemyGoesForTheWagonUntilThePlayerStrikesItAndABossNever")
@@ -543,6 +610,10 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonChosenTest,
 	}
 	Enemy->SetRarityStep(0);
 	TestTrue(TEXT("CONTROL: no boss any more, it goes for the wagon"), Brain->ChooseTarget() == Body);
+	Enemy->bBloodBonded = true;
+	TestTrue(TEXT("**bound by Blood Bond, it leaves the wagon it was going for**"), Brain->ChooseTarget() != Body);
+	Enemy->bBloodBonded = false;
+	TestTrue(TEXT("CONTROL: bound no more, it goes for the wagon"), Brain->ChooseTarget() == Body);
 	Scene.Now()->Deliver();
 	TestTrue(TEXT("**nobody goes for it where nobody can hurt it**"), Brain->ChooseTarget() != Body);
 	return true;
@@ -597,9 +668,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonBossTest,
 	return true;
 }
 
-/** IT COMES ALONG BY THE STAIRS WITH A QUARTER OF ITS HEALTH BACK, AND A SAVE KEEPS ITS HEALTH AND ITS PLACE. */
+/** IT COMES ALONG BY THE STAIRS AS HURT AS IT WAS, AND A SAVE KEEPS ITS HEALTH AND ITS PLACE. */
 CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
-	"Cataclysm.SupplyWagon.TheWagonMendsAQuarterBetweenFloorsAndASaveKeepsItsHealthAndPlace")
+	"Cataclysm.SupplyWagon.TheWagonKeepsItsDamageBetweenFloorsAndASaveKeepsItsHealthAndPlace")
 {
 	using namespace CataclysmSupplyWagonTest;
 	FWagonScene Scene;
@@ -612,19 +683,20 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("**0.4 became 0.65**"), Scene.Now()->HealthShare(), 0.65f, 0.01f);
+	TestEqual(TEXT("**0.4 stayed 0.4**"), Scene.Now()->HealthShare(), 0.4f, 0.01f);
 	TestEqual(TEXT("at the beginning of its way"), Scene.Now()->WalkedCm(), 0.0f, 0.1f);
 	SetTheWagonsShare(Scene, 0.9f);
 	if (!TestTrue(TEXT("floor 4 was reached"), Scene.Mode->GoToFloor(4)) || !TestNotNull(TEXT("with the wagon still"), Scene.Now()))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**0.9 became whole and no more**"), Scene.Now()->HealthShare(), 1.0f, 0.01f);
+	TestEqual(TEXT("**0.9 stayed 0.9**"), Scene.Now()->HealthShare(), 0.9f, 0.01f);
 
 	Scene.Mode->ClearFloorEnemies();
 	RollTheWagon(Scene, 4.0f);
 	SetTheWagonsShare(Scene, 0.3f);
 	const float Rolled = Scene.Now()->WalkedCm();
+	const TArray<FVector> Way = Scene.Now()->WayYetToRoll();
 	const FCataclysmSavedWalk Walk = Scene.Mode->WalkStateNow();
 	TestTrue(TEXT("set-up: it has rolled"), Rolled > 500.0f);
 	SetTheWagonsShare(Scene, 1.0f);
@@ -636,6 +708,13 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
 	}
 	TestEqual(TEXT("**with the health it was saved with**"), Scene.Now()->HealthShare(), 0.3f, 0.01f);
 	TestEqual(TEXT("**where it was saved**"), Scene.Now()->WalkedCm(), Rolled, 0.5f);
+	const TArray<FVector> WayAgain = Scene.Now()->WayYetToRoll();
+	bool bTheSame = Way.Num() == WayAgain.Num() && Way.Num() >= 2;
+	for (int32 Index = 0; bTheSame && Index < Way.Num(); ++Index)
+	{
+		bTheSame = Way[Index].Equals(WayAgain[Index], 1.0);
+	}
+	TestTrue(TEXT("**on the way it was on**"), bTheSame);
 	int32 Standing = 0;
 	for (TActorIterator<ACataclysmSupplyWagonCharacter> It(Scene.World); It; ++It)
 	{
@@ -645,9 +724,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonFloorsTest,
 	return true;
 }
 
-/** IN A HORDE ARENA IT STANDS ASIDE, HOLDS NO STAIRS AND CANNOT BE HURT. */
+/** A HORDE ARENA HAS NO WAGON AND NOTHING THERE WAITS FOR ONE. CONTROL: the same dungeon with ordinary floors has one. */
 CATACLYSM_WAGON_TEST(FCataclysmWagonHordeTest,
-	"Cataclysm.SupplyWagon.InAHordeArenaTheWagonStandsAsideUnhurt")
+	"Cataclysm.SupplyWagon.AHordeArenaHasNoWagon")
 {
 	using namespace CataclysmSupplyWagonTest;
 	FWagonScene Scene;
@@ -656,20 +735,21 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonHordeTest,
 		return false;
 	}
 	Scene.Mode->DungeonModifiers = {WagonRow};
-	Scene.Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
 	Scene.Mode->EnemyScale = 0.2f;
-	if (!TestTrue(TEXT("a Horde floor was reached"), Scene.Mode->GoToFloor(3))
-		|| !TestTrue(TEXT("set-up: it is one"), Scene.Mode->FloorBrief.bWaveWalksIn)
-		|| !TestNotNull(TEXT("it has the wagon"), Scene.Now()))
+	if (!TestTrue(TEXT("set-up: an ordinary floor was reached"), Scene.Mode->GoToFloor(2)))
 	{
 		return false;
 	}
-	RollTheWagon(Scene, 5.0f);
-	TestTrue(TEXT("**it stands aside**"), Scene.Now()->StateNow() == ECataclysmWagonState::StandsAside);
-	TestTrue(TEXT("**nobody can hurt it**"), Scene.Now()->BodyNow()->bCannotBeHurt);
-	TestFalse(TEXT("**and it holds no stairs**"), WagonHoldsTheStairs(Scene));
-	TestTrue(TEXT("on open ground"), Scene.Mode->CurrentFloor->GetPlan().IsFloor(
-										 Scene.Mode->CurrentFloor->CellOfWorld(Scene.Now()->GroundPlace())));
+	TestNotNull(TEXT("CONTROL: it has the wagon"), Scene.Now());
+
+	Scene.Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	if (!TestTrue(TEXT("a Horde floor was reached"), Scene.Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: it is one"), Scene.Mode->FloorBrief.bWaveWalksIn))
+	{
+		return false;
+	}
+	TestNull(TEXT("**it has no wagon**"), Scene.Now());
+	TestFalse(TEXT("**and no stairs wait for one**"), WagonHoldsTheStairs(Scene));
 	return true;
 }
 
@@ -882,12 +962,14 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonPartsTest,
 				Names.Add(Part.Name);
 			}
 		}
+		// THEIR ORDER IN THE TABLE means nothing.
+		Names.Sort();
 		return FString::Join(Names, TEXT(" "));
 	};
 	TestEqual(TEXT("whole"), SeenIn(ECondition::Whole),
-			  FString(TEXT("body cloth ropes wheel_back_left wheel_back_right wheel_front_left wheel_front_right")));
+			  FString(TEXT("body cloth rope_left rope_right wheel_back_left wheel_back_right wheel_front_left wheel_front_right")));
 	TestEqual(TEXT("damaged"), SeenIn(ECondition::Damaged),
-			  FString(TEXT("body_damaged cloth_damaged ropes wheel_back_left wheel_back_right_broken wheel_front_left wheel_front_right")));
+			  FString(TEXT("body_damaged cloth_damaged rope_left rope_right wheel_back_left wheel_back_right_broken wheel_front_left wheel_front_right")));
 	TestEqual(TEXT("broken"), SeenIn(ECondition::Broken), FString(TEXT("broken cloth_broken")));
 
 	int32 Wheels = 0;
@@ -951,7 +1033,9 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 		for (int32 Which = 0; Which < UCataclysmSupplyWagonLook::AllParts().Num(); ++Which)
 		{
 			const FCataclysmWagonPart& Part = UCataclysmSupplyWagonLook::AllParts()[Which];
-			const bool bExpected = (Part.SeenIn & (1u << static_cast<uint8>(Condition))) != 0;
+			// A ROPE ONLY WITH THE ONE WHO PULLS IT.
+			const bool bExpected = (Part.SeenIn & (1u << static_cast<uint8>(Condition))) != 0
+				&& (Part.PulledBy == INDEX_NONE || Look->Soldier(Part.PulledBy));
 			TestTrue(*FString::Printf(TEXT("%s is seen or not, as its condition says"), Part.Name),
 					 Look->PartMesh(Which) && Look->PartMesh(Which)->IsVisible() == bExpected);
 		}
@@ -959,6 +1043,18 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 	if (Look->HasItsModel())
 	{
 		OnlyItsOwnParts(ECataclysmWagonCondition::Whole);
+	}
+	for (int32 Which = 0; Which < UCataclysmSupplyWagonLook::AllParts().Num(); ++Which)
+	{
+		// EACH ROPE ENDS AT ITS SOLDIER'S SHOULDER, wherever his step has it.
+		const FCataclysmWagonPart& Part = UCataclysmSupplyWagonLook::AllParts()[Which];
+		if (Part.PulledBy != INDEX_NONE && Look->Soldier(Part.PulledBy))
+		{
+			const FVector End = Look->PartMesh(Which)->GetComponentTransform().TransformPosition(
+				FVector(UCataclysmSupplyWagonLook::RopeLongCm, 0.0, 0.0));
+			TestEqual(*FString::Printf(TEXT("%s ends at the shoulder of the one who pulls it"), Part.Name), End,
+					  Look->ShoulderOf(Part.PulledBy), 6.0f);
+		}
 	}
 	if (!DestroyTheWagon(*this, Scene))
 	{
@@ -974,7 +1070,7 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 	OnlyItsOwnParts(ECataclysmWagonCondition::Broken);
 	if (!Look->Soldier(0))
 	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonFengMao pack is absent, so the two soldiers are not "
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so the two soldiers are not "
 														  "checked"));
 		return true;
 	}
@@ -984,6 +1080,51 @@ CATACLYSM_WAGON_TEST(FCataclysmWagonLookTest,
 		TestTrue(TEXT("**and can be struck by nothing**"),
 				 Look->Soldier(Which)
 					 && Look->Soldier(Which)->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+		if (USkeletalMeshComponent* Man = const_cast<USkeletalMeshComponent*>(Look->Soldier(Which)))
+		{
+			// NOTHING OF SWORD OR SHIELD IS DRAWN: each corner that moves with one of their bones wears a hidden material or
+			// moves with a hidden bone. In the pictures of 2026-12-24 Feng Mao's weapon was still there.
+			TSet<FName> Hidden;
+			int32 Corners = 0;
+			int32 Drawn = 0;
+			const FSkeletalMeshRenderData* Render = Man->GetSkeletalMeshRenderData();
+			for (int32 Level = 0; Render && Level < Render->LODRenderData.Num(); ++Level)
+			{
+				const FSkeletalMeshLODRenderData& Lod = Render->LODRenderData[Level];
+				const TArray<int32>& Map = Man->GetSkeletalMeshAsset()->GetLODInfo(Level)->LODMaterialMap;
+				const FSkinWeightVertexBuffer* Weights = Man->GetSkinWeightBuffer(Level);
+				for (int32 Section = 0; Weights && Section < Lod.RenderSections.Num(); ++Section)
+				{
+					const FSkelMeshRenderSection& Piece = Lod.RenderSections[Section];
+					const int32 Slot = Map.IsValidIndex(Section) && Map[Section] != INDEX_NONE ? Map[Section] : Piece.MaterialIndex;
+					const bool bWorn = Man->IsMaterialSectionShown(Slot, Level);
+					for (uint32 Corner = Piece.BaseVertexIndex; Corner < Piece.BaseVertexIndex + Piece.NumVertices; ++Corner)
+					{
+						for (uint32 Pull = 0; Pull < Weights->GetMaxBoneInfluences(); ++Pull)
+						{
+							const int32 Bone = Piece.BoneMap[Weights->GetBoneIndex(Corner, Pull)];
+							if (Weights->GetBoneWeight(Corner, Pull) > 0
+								&& UCataclysmSupplyWagonLook::IsHeld(Man->GetBoneName(Bone).ToString()))
+							{
+								++Corners;
+								Drawn += bWorn && !Man->IsBoneHidden(Bone) ? 1 : 0;
+								if (bWorn)
+								{
+									Hidden.Add(Man->GetBoneName(Bone));
+								}
+							}
+						}
+					}
+				}
+			}
+			TestTrue(TEXT("set-up: his body has a sword and a shield to hide"), Corners > 0);
+			TestEqual(TEXT("**nothing in his hands, near or far**"), Drawn, 0);
+			// WHAT ONLY THE BONES HIDE is said, because the bone alone did not do it before.
+			for (const FName& Bone : Hidden)
+			{
+				AddInfo(FString::Printf(TEXT("%s is hidden by its bone and not by its material"), *Bone.ToString()));
+			}
+		}
 	}
 	return true;
 }

@@ -132,8 +132,11 @@ public:
 	static constexpr float RaiseReleaseSeconds = 2.0f;
 	static constexpr float RaiseWindUpSeconds = RaiseReleaseSeconds;
 
-	/** WalkingF's authored speed was not measured; at 1.0 the clip plays as authored. */
-	static constexpr float AuthoredJogSpeedCmPerSecond = 0.0f;
+	/**
+	 * How fast WalkingF carries his feet, within about 30 cm/s: measured on 2026-12-24 from pictures of him and of a Grave Risen, who wears his body.
+	 * IT IS A SLOW WALK FOR HIS SPEED, so a Common one steps half as fast again as the clip was made, and a Common Risen twice as fast.
+	 */
+	static constexpr float AuthoredJogSpeedCmPerSecond = 200.0f;
 	static constexpr float MinimumPlayRate = 0.2f;
 	static constexpr float MaximumPlayRate = 2.5f;
 

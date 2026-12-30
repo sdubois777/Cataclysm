@@ -3687,10 +3687,8 @@ bool FCataclysmEmpireRunDescribesProgressTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("a run that has not begun says so"), Fresh->Describe(),
 			  FString(TEXT("The run has not begun.")));
 
-	// A CAMPAIGN WALKED UNTIL A QUEST DUNGEON IS STANDING. Which day that is
-	// depends on the roll, so it is searched for rather than assumed; a surge
-	// rolls one about an eighth of the time, and the first wave brings 12
-	// since 2026-10-20.
+	// A CAMPAIGN WALKED UNTIL A QUEST DUNGEON IS STANDING, searched for rather
+	// than assumed. The first wave always brings one since 2026-12-30.
 	UCataclysmEmpireRun* Run = MakeRun(1);
 
 	int32 QuestId = INDEX_NONE;
@@ -9906,7 +9904,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunDaysAwayTest,
 
 /**
  * `NoteDaysAway` totals the reports it is given: each city once, in the order first hit, its losses summed; a hit that
- * took nothing and felled nothing left out; every city that fell once; the days a surge fired counted, and the
+ * took nothing, added no Void stack and felled nothing left out; every city that fell once; the days a surge fired counted, and the
  * dungeons they landed summed. CONTROL: a run begun has no walk ended. Prints "DAYS AWAY".
  */
 bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
@@ -9923,6 +9921,14 @@ bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
 		Hit.bFelledTheCity = bFelled;
 		return Hit;
 	};
+	// A VOID DUNGEON'S HIT TAKES NO POINTS AND ADDS STACKS; it was left out until 2026-12-30.
+	auto AVoidHit = [](int32 CityId, int32 Stacks)
+	{
+		FCataclysmCityHit Hit;
+		Hit.CityId = CityId;
+		Hit.VoidStacksAdded = Stacks;
+		return Hit;
+	};
 
 	TArray<FCataclysmDayReport> Reports;
 	FCataclysmDayReport& First = Reports.AddDefaulted_GetRef();
@@ -9934,6 +9940,7 @@ bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
 	Second.Surges = 1; // A day a surge fired on, as `FireSurge` writes it: the days away count this since issue #2865.
 	Second.SurgeDungeons = 6;
 	FCataclysmDayReport& Third = Reports.AddDefaulted_GetRef();
+	Third.Hits = {AVoidHit(15, 3), AVoidHit(15, 2), AVoidHit(4, 1)};
 	Third.Fallen = {12};
 
 	Run->NoteDaysAway(3, 9, Reports, /*bEndedInAClear*/ true);
@@ -9955,12 +9962,15 @@ bool FCataclysmEmpireRunDaysAwayTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("left on day 3"), Away.FromDay, 3);
 	TestEqual(TEXT("back on day 9"), Away.ToDay, 9);
 	TestTrue(TEXT("by a clear"), Away.bEndedInAClear);
-	if (TestEqual(TEXT("two cities lost something; the hit that took nothing is left out"), Away.Cities.Num(), 2))
+	if (TestEqual(TEXT("three cities were hit; the hit that did nothing is left out"), Away.Cities.Num(), 3))
 	{
 		TestEqual(TEXT("the first hit first"), Away.Cities[0].CityId, 4);
 		TestEqual(TEXT("its defence summed over its two hits"), Away.Cities[0].DefenceLost, 125.0f);
 		TestEqual(TEXT("and its people"), Away.Cities[0].PopulationLost, 230.0f);
+		TestEqual(TEXT("and the Void stack another added"), Away.Cities[0].VoidStacksAdded, 1);
 		TestEqual(TEXT("then the city that fell"), Away.Cities[1].CityId, 12);
+		TestEqual(TEXT("**then the city the Void hit twice**"), Away.Cities[2].CityId, 15);
+		TestEqual(TEXT("**with its five stacks**"), Away.Cities[2].VoidStacksAdded, 5);
 	}
 	TestTrue(TEXT("the city that fell is listed once"), Away.Fallen == TArray<int32>({12}));
 	TestEqual(TEXT("one surge"), Away.Surges, 1);
@@ -10086,6 +10096,169 @@ bool FCataclysmEmpireRunTimersForecastTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and its city that day"), HitOn(LaterCity, Today + 4));
 	TestEqual(TEXT("CONTROL: the bonus dungeon's timer did run out, on the first day, and was not forecast"),
 			  RanOutOn(Bonus), Today + 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Every wave brings a Quest dungeon that still counts -- the owner, 2026-12-27
+// ---------------------------------------------------------------------------
+
+namespace CataclysmEveryWaveQuestTest
+{
+	constexpr int32 HolderId = 9890;
+	constexpr int32 FellerId = 9891;
+
+	/** The Quest dungeons `Sender` sent among those `Report` landed, Death's lair on a fall left out: no wave sent it. */
+	int32 QuestsOf(const UCataclysmEmpireRun& Run, const FCataclysmDayReport& Report, ECataclysmType Sender)
+	{
+		int32 Quests = 0;
+		for (const int32 DungeonId : Report.Spawned)
+		{
+			const FCataclysmDungeon* Landed = Run.FindDungeon(DungeonId);
+			Quests += Landed != nullptr && Landed->Type == ECataclysmDungeonType::Quest && Landed->Cataclysm == Sender
+				&& !Report.LairOnAFall.Contains(DungeonId) ? 1 : 0;
+		}
+		return Quests;
+	}
+
+	/** Nothing on the map, and the clock's next surge 500 days off. */
+	void Clear(UCataclysmEmpireRun& Run)
+	{
+		Run.Dungeons.Empty();
+		Run.Clock->Timers.Empty();
+		Run.Surges->NextSurgeDay = static_cast<float>(Run.Day() + 500);
+	}
+
+	/** The next day's report, on a map holding one ordinary dungeon that never runs out, with the clock's surge due. */
+	FCataclysmDayReport ScheduledWave(UCataclysmEmpireRun& Run)
+	{
+		Clear(Run);
+		CataclysmEmpireRunTest::HoldTheBoard(Run, HolderId);
+		Run.Surges->NextSurgeDay = static_cast<float>(Run.Day() + 1);
+		return Run.AdvanceDay();
+	}
+}
+
+/**
+ * The first wave of a run, the clock's, an empty map's and a fall's each bring at least one Quest dungeon that counts,
+ * on 40 seeds. The rolls alone gave none in about a fifth of first waves and more than half of a fall's.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryWaveQuestTest,
+	"Cataclysm.EmpireRun.EveryWaveBringsAQuestDungeonThatStillCounts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEveryWaveQuestTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEveryWaveQuestTest;
+	enum EWave : int32 { Opening, Scheduled, EmptyBoard, CityFall, WaveCount };
+	const TCHAR* const Names[WaveCount] = {TEXT("the first wave"), TEXT("the clock's wave"), TEXT("an empty map's wave"),
+										   TEXT("a fall's wave")};
+	int32 Seen[WaveCount] = {};
+	int32 WithoutOne[WaveCount] = {};
+
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+		CataclysmTestRun::BeginFacing(*Run, {ECataclysmType::Death, ECataclysmType::Void}, Seed);
+		const auto Note = [&](EWave Wave, const FCataclysmDayReport& Report)
+		{
+			Seen[Wave] += Report.Surges;
+			WithoutOne[Wave] += QuestsOf(*Run, Report, ECataclysmType::Death) + QuestsOf(*Run, Report, ECataclysmType::Void)
+				> 0 ? 0 : 1;
+		};
+
+		Note(Opening, Run->AdvanceDay());
+		Note(Scheduled, ScheduledWave(*Run));
+
+		Clear(*Run);
+		Note(EmptyBoard, Run->AdvanceDay());
+
+		Clear(*Run);
+		CataclysmEmpireRunTest::HoldTheBoard(*Run, HolderId);
+		const int32 CityId = Run->Map->ExposedCities()[0];
+		CataclysmEmpireRunTest::PlaceDungeon(*Run, FellerId, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None,
+											 *Run->Map->Find(CityId), 1.0f);
+		CataclysmEmpireRunTest::GiveDamageAndDaysLeft(*Run, FellerId, 1000000.0f, 0.0f, 1.0f);
+		const FCataclysmDayReport Fell = Run->AdvanceDay();
+		TestTrue(FString::Printf(TEXT("set-up: the city fell on seed %d"), Seed), Fell.Fallen.Contains(CityId));
+		Note(CityFall, Fell);
+	}
+
+	for (int32 Wave = 0; Wave < WaveCount; ++Wave)
+	{
+		AddInfo(FString::Printf(TEXT("%s: %d seen, %d without a Quest dungeon that counts"), Names[Wave], Seen[Wave],
+								WithoutOne[Wave]));
+		TestEqual(FString::Printf(TEXT("set-up: %s came once a seed"), Names[Wave]), Seen[Wave], 40);
+		TestEqual(FString::Printf(TEXT("%s always brings one"), Names[Wave]), WithoutOne[Wave], 0);
+	}
+	return true;
+}
+
+/**
+ * It counts for a Cataclysm that still needs it: not one whose boss has died, nor one whose objectives are complete.
+ * The first case is the owner's run of 2026-12-26: Death's boss dead, the Void at 1. CONTROL: when nobody needs one the
+ * rolls are left alone, so some waves bring none.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEveryWaveQuestWhoTest,
+	"Cataclysm.EmpireRun.TheQuestDungeonAWaveOwesIsOfACataclysmThatStillNeedsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEveryWaveQuestWhoTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEveryWaveQuestTest;
+
+	int32 WithoutTheVoids = 0;
+	int32 WithoutTheVoidsWhileDeathLives = 0;
+	int32 NobodyNeedsOneAndNoneCame = 0;
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		const auto Make = [Seed](bool bDeathStopped, bool bVoidComplete)
+		{
+			UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+			CataclysmTestRun::BeginFacing(*Run, {ECataclysmType::Death, ECataclysmType::Void}, Seed);
+			Run->AdvanceDay();
+			Run->QuestObjectivesByCataclysm.Add(ECataclysmType::Death, Run->QuestObjectivesToFinish(ECataclysmType::Death));
+			Run->QuestObjectivesByCataclysm.Add(
+				ECataclysmType::Void, bVoidComplete ? Run->QuestObjectivesToFinish(ECataclysmType::Void) : 1);
+			if (bDeathStopped)
+			{
+				Run->StoppedCataclysms = {ECataclysmType::Death};
+			}
+			return Run;
+		};
+
+		UCataclysmEmpireRun* Owners = Make(true, false);
+		WithoutTheVoids += QuestsOf(*Owners, ScheduledWave(*Owners), ECataclysmType::Void) > 0 ? 0 : 1;
+
+		UCataclysmEmpireRun* DeathLives = Make(false, false);
+		WithoutTheVoidsWhileDeathLives += QuestsOf(*DeathLives, ScheduledWave(*DeathLives), ECataclysmType::Void) > 0 ? 0 : 1;
+
+		UCataclysmEmpireRun* Nobody = Make(false, true);
+		const FCataclysmDayReport Report = ScheduledWave(*Nobody);
+		NobodyNeedsOneAndNoneCame += QuestsOf(*Nobody, Report, ECataclysmType::Death)
+			+ QuestsOf(*Nobody, Report, ECataclysmType::Void) > 0 ? 0 : 1;
+	}
+	AddInfo(FString::Printf(TEXT("40 waves each: without one of the Void's with Death's boss dead %d, with Death complete and "
+								 "alive %d; without any when nobody needs one %d"),
+							WithoutTheVoids, WithoutTheVoidsWhileDeathLives, NobodyNeedsOneAndNoneCame));
+	TestEqual(TEXT("Death's boss dead: every wave brings one of the Void's"), WithoutTheVoids, 0);
+	TestEqual(TEXT("Death complete, its boss alive: every wave still brings one of the Void's"),
+			  WithoutTheVoidsWhileDeathLives, 0);
+	TestTrue(TEXT("CONTROL: nobody needs one, so some waves bring none"), NobodyNeedsOneAndNoneCame > 0);
+
+	// WHO IS ASKED FIRST: the smallest share done, a tie in the run's order, and nobody who needs none.
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	CataclysmTestRun::BeginFacing(*Run, {ECataclysmType::Death, ECataclysmType::Void}, 1);
+	TestTrue(TEXT("on a tie, the run's order"), Run->CataclysmsStillNeedingQuests()
+		== TArray<ECataclysmType>({ECataclysmType::Death, ECataclysmType::Void}));
+	Run->QuestObjectivesByCataclysm.Add(ECataclysmType::Death, 1);
+	TestTrue(TEXT("the one furthest behind first"), Run->CataclysmsStillNeedingQuests()
+		== TArray<ECataclysmType>({ECataclysmType::Void, ECataclysmType::Death}));
+	Run->QuestObjectivesByCataclysm.Add(ECataclysmType::Void, Run->QuestObjectivesToFinish(ECataclysmType::Void));
+	TestTrue(TEXT("not a complete one"),
+			 Run->CataclysmsStillNeedingQuests() == TArray<ECataclysmType>({ECataclysmType::Death}));
+	Run->StoppedCataclysms = {ECataclysmType::Death};
+	TestTrue(TEXT("nor a stopped one"), Run->CataclysmsStillNeedingQuests().IsEmpty());
 	return true;
 }
 

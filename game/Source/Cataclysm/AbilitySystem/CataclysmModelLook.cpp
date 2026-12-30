@@ -109,7 +109,7 @@ ACataclysmModelLook* ACataclysmModelLook::Show(const AActor& User, TConstArrayVi
 	FWatch Watch;
 #endif
 	// ONE THAT DOES NOT TURN HAS ITS OWN MIDDLE IN THE BODY'S, or its middle would run round that.
-	const FTransform At(Holds.On && Holds.bKeepsItsDirection ? Holds.On->GetComponentLocation() : ToDraw[0].Stands.GetLocation());
+	const FTransform At(Holds.On && Holds.bKeepsItsDirection ? Holds.On->GetSocketLocation(Holds.Bone) : ToDraw[0].Stands.GetLocation());
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	// NOT OWNED BY THE USER: a trap that is used up as it casts must not take it along.
@@ -261,6 +261,8 @@ bool ACataclysmModelLook::TakeParts()
 	{
 		UInstancedStaticMeshComponent* Part = Store ? Store->Take(Kind) : UCataclysmModelLookStore::Make(*this, Kind);
 		Part->SetHiddenInGame(IsHidden());
+		// SAID EACH TIME, because the last look that was drawn with it may have said another.
+		Part->SetTranslucentSortPriority(SortsAt);
 		if (Part->IsRegistered())
 		{
 			Part->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::SnapToTargetIncludingScale);
@@ -314,6 +316,22 @@ void ACataclysmModelLook::MoveTo(const FVector& At)
 {
 	// OVER A PLACE WITHOUT FLOOR one that stands on the floor keeps the height it had.
 	SetActorLocation(CataclysmModelLookFile::Over(GetWorld(), At, OverTheFloorCm, OverTheFloorCm ? GetActorLocation().Z : At.Z));
+}
+
+void ACataclysmModelLook::SetLength(float Cm)
+{
+	using namespace CataclysmModelLookFile;
+	for (FToDraw& One : ToDraw)
+	{
+		One.Told[LengthAt] = Cm;
+	}
+	for (UInstancedStaticMeshComponent* Part : Parts)
+	{
+		for (int32 Index = 0; Index < Part->GetInstanceCount(); ++Index)
+		{
+			Part->SetCustomDataValue(Index, LengthAt, Cm, /*bMarkRenderStateDirty=*/false);
+		}
+	}
 }
 
 void ACataclysmModelLook::GrowTo(float TimesAsLarge, float OverSeconds)
@@ -445,6 +463,15 @@ void ACataclysmModelLook::Paint(FName Parameter, const FLinearColor& Colour)
 	for (UMaterialInstanceDynamic* Its : Paints)
 	{
 		Its->SetVectorParameterValue(Parameter, Colour);
+	}
+}
+
+void ACataclysmModelLook::SortAt(int32 Priority)
+{
+	SortsAt = Priority;
+	for (UInstancedStaticMeshComponent* Part : Parts)
+	{
+		Part->SetTranslucentSortPriority(Priority);
 	}
 }
 

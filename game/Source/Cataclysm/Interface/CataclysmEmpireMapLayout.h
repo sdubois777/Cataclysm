@@ -241,6 +241,38 @@ public:
 	static FString RiftMark(const UCataclysmEmpireRun* Run, int32 CityId);
 
 	/**
+	 * The second line of a standing city's box while it holds Void stacks: "\nVoid 4/10". Empty for every other city. On a
+	 * line of its own because "Outpost 100%" already fills the box; see `CityLabelScale`. The owner, 2026-12-26: "I think
+	 * cities are being "erased by the void" even if they have less than 10 void marks on them." None was, and no line of
+	 * the map said how many a city held.
+	 */
+	static FString VoidMark(const UCataclysmEmpireMap* Map, int32 CityId);
+
+	/** The size a city's label is drawn at in a map drawn at `Scale`: smaller while it has two lines, and for an erased
+	 *  city, whose "Sanctuary erased" is wider than the box at the full size. */
+	static float CityLabelScale(const UCataclysmEmpireMap* Map, int32 CityId, float Scale);
+
+	/** What two lines are drawn at, of one line's size: 12 points of 16, two lines of which fit the box's height. */
+	static constexpr float TwoLineLabelShare = 0.75f;
+
+	/** How many Void stacks a city is said to have: at most the ten that erase it. The last hit can take the count to 12. */
+	static int32 VoidStacksShown(const FCataclysmCity& City);
+
+	/** "Void stacks 4 / 10", as the city screen and the line under the map both say it. Empty with none. */
+	static FString VoidStacksPart(const FCataclysmCity& City);
+
+	/** The Void stacks this dungeon's next hit adds to the city it stands on: 0 for one the Void did not send. */
+	static int32 VoidStacksItsHitAdds(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
+	/**
+	 * What one city lost: "Outpost (3,0) lost 40 defence and 86 people", "Outpost (3,0) took 3 Void stacks (7 / 10)", or
+	 * both. An erased city's defence went with it, so only its stacks are named: "took 3 Void stacks and was erased (10 /
+	 * 10)". `Name` is the city as the line calls it.
+	 */
+	static FString CityLossWords(const UCataclysmEmpireRun* Run, int32 CityId, const FString& Name, float DefenceLost,
+								 float PopulationLost, int32 VoidStacksAdded);
+
+	/**
 	 * What the PLAYER has done to the map: dungeons beaten, and Quest dungeons among them.
 	 *
 	 * "4 dungeons cleared, 1 Quest dungeon cleared". Everything else the empire screen
@@ -340,8 +372,12 @@ public:
 	 */
 	static FString WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
-	/** How a Timed dungeon's clock works, for the screens that list a dungeon before it is walked. Empty for any other. */
-	static FString ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
+	/**
+	 * How strong a lair's Cursed Abomination is and why: "its Abomination 1.61 times as strong (3 cities lost, 2
+	 * Abominations killed)", or "its Abomination of its base strength". Empty for a dungeon that is no lair. The empire
+	 * map and the city screen both say it. The owner's rule of 2026-12-24.
+	 */
+	static FString AbominationPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
 	/** A score as the screens show it: "2,009". Issue #2824. */
 	static FString ScoreText(int32 Score);
@@ -526,7 +562,8 @@ public:
 	 *
 	 * THE FIGURES ARE THE DAYS' OWN, totalled per city from each day's `FCataclysmDayReport::Hits`, and written as the
 	 * map writes a city's defence and people elsewhere, "%.0f". AT MOST `DaysAwayCitiesNamed` CITIES ARE NAMED in each
-	 * part, the rest counted, so the line fits the map. "nothing was hit" when no hit took anything. No fallen part
+	 * part, the rest counted, so the line fits the map; a city the Void erased comes first, then those that took Void stacks,
+	 * and an erased city is not said to have fallen. "nothing was hit" when no hit took anything. No fallen part
 	 * and no surge part when there was none. "While you were away no day passed." for a walk that cost no whole day.
 	 *
 	 * @param Run the run to describe. Null, one that has not begun, and one in which no walk has ended answer an empty

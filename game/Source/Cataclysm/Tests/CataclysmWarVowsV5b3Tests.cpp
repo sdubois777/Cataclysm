@@ -27,6 +27,16 @@
  */
 namespace CataclysmWarVowsV5b3Test
 {
+	/** One step of a device and the quarter of a second of frames after it, in which it moves. */
+	void WarVowsV5b3StepAndFrames(ACataclysmMinion* Device)
+	{
+		ACataclysmMinion::GadgetStep(Device);
+		for (int32 Frame = 0; Frame < 15 && IsValid(Device); ++Frame)
+		{
+			Device->Tick(ACataclysmMinion::DeviceStepSeconds / 15.0f);
+		}
+	}
+
 	constexpr float WarVowsV5b3Metre = 100.0f;
 
 	/** A possessed player at the origin with a pool of 100 holding 100, walking at 600 cm a second. */
@@ -123,7 +133,7 @@ CATACLYSM_WAR_VOWS_V5B3_TEST(FCataclysmWarVowsV5b3WalksTest,
 		return false;
 	}
 
-	ACataclysmMinion::GadgetStep(Far);
+	WarVowsV5b3StepAndFrames(Far);
 	TestEqual(TEXT("control: without the option a step moves nothing"), WarVowsV5b3FromOrigin(Far),
 			  20.0f * WarVowsV5b3Metre, 0.01f);
 
@@ -135,13 +145,13 @@ CATACLYSM_WAR_VOWS_V5B3_TEST(FCataclysmWarVowsV5b3WalksTest,
 	{
 		return false;
 	}
-	ACataclysmMinion::GadgetStep(Far);
+	WarVowsV5b3StepAndFrames(Far);
 	TestEqual(TEXT("with it, one step moves the far turret 1.25 times the player's walk for a quarter second nearer"),
 			  WarVowsV5b3FromOrigin(Far), 20.0f * WarVowsV5b3Metre - OneStep, 0.5f);
-	ACataclysmMinion::GadgetStep(Near);
+	WarVowsV5b3StepAndFrames(Near);
 	TestEqual(TEXT("control: a turret within 8 m does not move"), WarVowsV5b3FromOrigin(Near), 5.0f * WarVowsV5b3Metre,
 			  0.01f);
-	ACataclysmMinion::GadgetStep(Spike);
+	WarVowsV5b3StepAndFrames(Spike);
 	TestEqual(TEXT("control: a trap does not follow"), WarVowsV5b3FromOrigin(Spike), 20.0f * WarVowsV5b3Metre, 0.01f);
 	TestTrue(TEXT("control: the walking turret still stays where it is put to its brain, so it keeps firing"),
 			 Far->StaysWhereItIsPut());
@@ -152,11 +162,67 @@ CATACLYSM_WAR_VOWS_V5B3_TEST(FCataclysmWarVowsV5b3WalksTest,
 	// test's name still says "StopsAtEight", kept so its run history stays one test.
 	for (int32 Step = 0; Step < 200; ++Step)
 	{
-		ACataclysmMinion::GadgetStep(Far);
+		WarVowsV5b3StepAndFrames(Far);
 	}
 	TestEqual(TEXT("enough steps bring it to its ring place, 4 m east"),
 			  static_cast<float>(FVector::Dist2D(Far->GetActorLocation(), East * 4.0f)), 0.0f,
 			  ACataclysmMinion::GadgetRingArriveWithinCm);
+	return true;
+}
+
+CATACLYSM_WAR_VOWS_V5B3_TEST(FCataclysmWarVowsV5b3EveryFrameTest,
+	"Cataclysm.WarVowsV5b3.AFollowingGadgetMovesInEveryFrameAndItsStepOnlyStartsIt")
+{
+	using namespace CataclysmWarVowsV5b3Test;
+	// UNTIL 2026-12-24 ITS STEP MOVED IT, almost two metres at once, four times a second. Now the step says that it sets
+	// off and moves nothing, and each frame carries it its speed times the frame. THE CONTROLS: before the step it does not
+	// tick; one within the reach never does; and one that has arrived stops ticking at its next step.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FWarVowsV5b3Player Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmMinion* Far =
+		WarVowsV5b3MachineAt(Player.Character, FVector(20.0f * WarVowsV5b3Metre, 0.0f, 0.0f), TEXT("BoltTurret"));
+	ACataclysmMinion* Near =
+		WarVowsV5b3MachineAt(Player.Character, FVector(0.0f, 5.0f * WarVowsV5b3Metre, 0.0f), TEXT("BoltTurret"));
+	if (!TestTrue(TEXT("set-up: two turrets"), Far && Near))
+	{
+		return false;
+	}
+	Player.FollowsWithin(8.0f);
+	const float Speed =
+		Player.Character->GetCharacterMovement()->MaxWalkSpeed * UCataclysmCommand::CommandedWalkSpeedShareOfCommander;
+	TestFalse(TEXT("control: before its step it does not tick"), Far->IsActorTickEnabled());
+	const FVector Start = Far->GetActorLocation();
+	ACataclysmMinion::GadgetStep(Far);
+	ACataclysmMinion::GadgetStep(Near);
+	TestEqual(TEXT("the step itself moves nothing"),
+			  static_cast<float>(FVector::Dist2D(Far->GetActorLocation(), Start)), 0.0f, 0.01f);
+	TestTrue(TEXT("and from now on it ticks"), Far->IsActorTickEnabled());
+	TestFalse(TEXT("control: one within the reach does not"), Near->IsActorTickEnabled());
+
+	constexpr float Frame = 1.0f / 60.0f;
+	for (int32 Index = 0; Index < 5; ++Index)
+	{
+		const FVector Before = Far->GetActorLocation();
+		Far->Tick(Frame);
+		TestEqual(*FString::Printf(TEXT("frame %d carries it its speed times the frame"), Index + 1),
+				  static_cast<float>(FVector::Dist2D(Far->GetActorLocation(), Before)), Speed * Frame, 0.1f);
+	}
+	for (int32 Index = 0; Index < 600 && Far->bWalkingToRingPlace; ++Index)
+	{
+		Far->Tick(Frame);
+	}
+	TestFalse(TEXT("it arrives"), Far->bWalkingToRingPlace);
+	ACataclysmMinion::GadgetStep(Far);
+	TestFalse(TEXT("and stops ticking at its next step"), Far->IsActorTickEnabled());
 	return true;
 }
 

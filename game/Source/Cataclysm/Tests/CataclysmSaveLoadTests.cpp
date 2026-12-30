@@ -47,6 +47,8 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
+#include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmRuleModel.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmDungeonModifier.h"
@@ -92,6 +94,7 @@
 #include "Misc/Paths.h"
 #include "Save/CataclysmSaveTriggers.h"
 #include "Save/CataclysmSaveWriter.h"
+#include "Tests/CataclysmPlacedShapes.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/Package.h"
@@ -3423,8 +3426,7 @@ namespace CataclysmSaveLoadTest
 
 	/**
 	 * THE FIRST FLOOR'S RULES: the objects a choice is made at, and the rules that close cells -- the statues, the
-	 * chasms, the Soul Chains gates and the section barriers. Shadowy Enemies cannot stand with Lightforged Walls, so it
-	 * is on the second floor. Issue #753, Group 3a.
+	 * chasms, the Soul Chains gates and the section barriers. Issue #753, Group 3a.
 	 */
 	TArray<FName> ChoiceAndCellRules()
 	{
@@ -3445,7 +3447,7 @@ namespace CataclysmSaveLoadTest
 				FName(Effects::PestilentEmpowermentKey), FName(Effects::PortalUnleashingKey),
 				FName(Effects::QuarantineBreachKey), FName(Effects::InfectionBloomKey), FName(Effects::AbyssalRiftsKey),
 				FName(Effects::InfestedVeinsKey), FName(Effects::ObsidianSarcophagiKey),
-				FName(Effects::WarzoneControlPointsKey), FName(Effects::ShadowyEnemiesKey)};
+				FName(Effects::WarzoneControlPointsKey)};
 	}
 
 	/**
@@ -3497,7 +3499,6 @@ namespace CataclysmSaveLoadTest
 			Rules.Emplace(TEXT("sarcophagi"), CellsOfActors(Mode, Mode.SarcophagiNow()));
 			Rules.Emplace(TEXT("warzone points"), Mode.WarzonePointCellsNow());
 			Rules.Emplace(TEXT("warzone gates"), GateCellsOf(Mode, Effects::WarzoneControlPointsKey));
-			Rules.Emplace(TEXT("shadow lights"), CellsOfPoints(Mode, Mode.ShadowyEnemiesLightsNow()));
 		}
 		return Rules;
 	}
@@ -3641,7 +3642,7 @@ namespace CataclysmSaveLoadTest
 /**
  * A rebuilt floor places every rule's objects, and the pillars and pits, on the cells and in the order it placed them
  * before the save, which is what a save keyed by rule and placement index rests on. Issue #753, Group 3a, ruled
- * 2026-10-30. Two floors, because Shadowy Enemies cannot stand with Lightforged Walls. Each prints "LOAD REBUILD".
+ * 2026-10-30. Two floors, the rules shared between them. Each prints "LOAD REBUILD".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadRebuildOrderTest,
 	"Cataclysm.SaveLoad.AFloorsRuleObjectsAreRebuiltInTheSameOrderByALoad",
@@ -6621,6 +6622,55 @@ bool FCataclysmSaveLoadEchoesStruckTest::RunTest(const FString&)
 }
 
 /**
+ * A HORDE DUNGEON SAVED WITH BLOOD BOND AND SUPPLY LINES CAN BE FINISHED ONCE LOADED: neither is carried any more, by the
+ * dungeon or by the wave stood in, no wagon stands there, and no enemy is bound. A Horde that stood before 2026-12-30 may
+ * have drawn them; the owner, 2026-12-27: "Blood Bond can't spawn in horde dungeons, or at least shouldn't be counted in
+ * order to finish the dungeon". CONTROL: the row beside them, which works in an arena, is still carried.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadHordeRowsTest,
+	"Cataclysm.SaveLoad.AHordeDungeonSavedWithBloodBondAndSupplyLinesLoadsWithoutThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadHordeRowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		const FName Bond(Effects::BloodBondKey);
+		const FName Wagon(Effects::SupplyLinesKey);
+		const FName Works(Effects::StarvationCurseKey);
+		return ARoundTripOfRows(*this, {Bond, Wagon, Works},
+			[this, Bond, Wagon](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&, FPinnedDungeonSeed&)
+			{
+				return TestTrue(TEXT("set-up: the dungeon is saved carrying both"),
+								Mode.DungeonModifiers.Contains(Bond) && Mode.DungeonModifiers.Contains(Wagon))
+					&& TestTrue(TEXT("set-up: in a wave"), Mode.FloorBrief.bWaveWalksIn);
+			},
+			[this, Bond, Wagon, Works](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&,
+									   const FCataclysmLoadReport&)
+			{
+				TestTrue(TEXT("set-up: it is a wave again"), Mode.FloorBrief.bWaveWalksIn);
+				TestFalse(TEXT("**the dungeon no longer carries Blood Bond**"), Mode.DungeonModifiers.Contains(Bond));
+				TestFalse(TEXT("**nor Supply Lines**"), Mode.DungeonModifiers.Contains(Wagon));
+				TestFalse(TEXT("**and the wave does neither**"),
+						  Mode.FloorBrief.Modifiers.Contains(Bond) || Mode.FloorBrief.Modifiers.Contains(Wagon));
+				TestTrue(TEXT("no wagon stands there"), Mode.SupplyWagonNow() == nullptr);
+				TestTrue(TEXT("CONTROL: the row that works in an arena is still carried"),
+						 Mode.DungeonModifiers.Contains(Works) && Mode.FloorBrief.Modifiers.Contains(Works));
+				int32 Bound = 0;
+				for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+				{
+					Bound += IsValid(Enemy) && Enemy->bBloodBonded ? 1 : 0;
+				}
+				TestEqual(TEXT("no enemy is bound"), Bound, 0);
+			},
+			ECataclysmDungeonSubType::Horde);
+	});
+}
+
+/**
  * Echoes standing and not yet struck at the save rise again after the load, and each still strikes once it comes within
  * its reach: the strike still owed is kept, its clock restarted (D1). Issue #753, Group 3d-1, ruled 2026-10-30 (Q1);
  * per echo since issue #2740. Prints "LOAD ECHOES PENDING".
@@ -8205,8 +8255,8 @@ bool FCataclysmSaveLoadCarrionTest::RunTest(const FString&)
 /**
  * A test's kill does nothing to the player who makes it: a creature given Thorns of Glass, by the path the modifier takes
  * at spawn, is killed by `KillOnTheFloor` and the player's health is as it was. The guard for the helper's no-retaliation
- * mark: without it the creature strikes back -- with half the hit until issue #2749, with its own attack damage since
- * (B2) -- and half the hit killed the test player in window w114. Issue #753, Group 3d-2, ruled 2026-10-31. Prints
+ * mark: without it the creature strikes back -- with half the hit until issue #2749, with its own attack damage from
+ * (B2) and a fifth of it since 2026-12-30 -- and half the hit killed the test player in window w114. Issue #753, Group 3d-2, ruled 2026-10-31. Prints
  * "TEST KILL REFLECTS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadTestKillReflectsNothingTest,
@@ -8252,11 +8302,12 @@ bool FCataclysmSaveLoadTestKillReflectsNothingTest::RunTest(const FString&)
 	}
 	Thorned->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::ThornsOfGlassRow));
 	Thorned->ApplyModifierAttributes();
-	// IT STRIKES BACK FOR ITS OWN ATTACK DAMAGE since issue #2749 (B2), and gives no retaliation: what it would deal
-	// back is that attack damage, whatever the hit.
-	const float WouldReflect = Thorned->GetAbilitySystemComponent()->GetNumericAttribute(
+	// IT STRIKES BACK FOR A SHARE OF ITS OWN ATTACK DAMAGE since issue #2749 (B2), and gives no retaliation: what it
+	// would deal back is that share, whatever the hit.
+	const float WouldReflect = UCataclysmRetaliation::StrikeBackDamagePercent / 100.0f
+		* Thorned->GetAbilitySystemComponent()->GetNumericAttribute(
 		UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
-	if (!TestTrue(FString::Printf(TEXT("set-up: it would strike back for its own attack damage (%.1f)"), WouldReflect),
+	if (!TestTrue(FString::Printf(TEXT("set-up: it would strike back for a fifth of its own attack damage (%.1f)"), WouldReflect),
 				  Thorned->StrikesBackWhenHit() && WouldReflect > 0.0f))
 	{
 		return false;
@@ -13992,13 +14043,68 @@ bool FCataclysmTravelCommittedFileTest::RunTest(const FString&)
 		TestEqual(TEXT("city 17 first"), Away.Cities[0].CityId, 17);
 		TestEqual(TEXT("which lost 1000 defence"), Away.Cities[0].DefenceLost, 1000.0f);
 		TestEqual(TEXT("and 5000 people"), Away.Cities[0].PopulationLost, 5000.0f);
+		TestEqual(TEXT("and took 2 Void stacks"), Away.Cities[0].VoidStacksAdded, 2);
 		TestEqual(TEXT("then city 23"), Away.Cities[1].CityId, 23);
 		TestEqual(TEXT("which lost 750.5 defence"), Away.Cities[1].DefenceLost, 750.5f);
 		TestEqual(TEXT("and 2400.25 people"), Away.Cities[1].PopulationLost, 2400.25f);
+		TestEqual(TEXT("and took 1 Void stack"), Away.Cities[1].VoidStacksAdded, 1);
 	}
 	TestTrue(TEXT("cities 17 and 23 fell"), Away.Fallen == TArray<int32>({17, 23}));
 	TestEqual(TEXT("one surge"), Away.Surges, 1);
 	TestEqual(TEXT("bringing six dungeons"), Away.SurgeDungeons, 6);
+	return true;
+}
+
+/**
+ * A RUN FILE FROM BEFORE 2026-12-30 STILL LOADS: its days away hold no `VoidStacksAdded`, the field added without raising
+ * the version, and it reads nought. The committed file with its two lines taken out stands for one.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTravelFileWithoutVoidStacksTest,
+	"Cataclysm.Travel.ARunFileWhoseDaysAwayCountNoVoidStacksStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTravelFileWithoutVoidStacksTest::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	int32 Taken = 0;
+	for (const TCHAR* Field : {TEXT("\"VoidStacksAdded\": 2"), TEXT("\"VoidStacksAdded\": 1")})
+	{
+		// WITH THE COMMA OF THE LINE BEFORE IT, whatever ends that line.
+		const int32 At = Text.Find(Field, ESearchCase::CaseSensitive);
+		const int32 Comma = At == INDEX_NONE ? INDEX_NONE
+			: Text.Find(TEXT(","), ESearchCase::CaseSensitive, ESearchDir::FromEnd, At);
+		if (Comma != INDEX_NONE)
+		{
+			Text.RemoveAt(Comma, At + FCString::Strlen(Field) - Comma);
+			++Taken;
+		}
+	}
+	if (!TestEqual(TEXT("set-up: both lines are taken out"), Taken, 2)
+		|| !TestFalse(TEXT("set-up: none is left"), Text.Contains(TEXT("VoidStacksAdded"))))
+	{
+		return false;
+	}
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+		Text, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
+	if (!TestNotNull(TEXT("**the file loads**"), Read))
+	{
+		AddError(FString::Printf(TEXT("%s -- %s"), FCataclysmSaveStorage::Describe(Result), *Message));
+		return false;
+	}
+	if (TestEqual(TEXT("with its two cities"), Read->LastDaysAway.Cities.Num(), 2))
+	{
+		TestEqual(TEXT("which took no stacks"), Read->LastDaysAway.Cities[0].VoidStacksAdded, 0);
+		TestEqual(TEXT("neither of them"), Read->LastDaysAway.Cities[1].VoidStacksAdded, 0);
+		TestEqual(TEXT("CONTROL: what the file still states is read"), Read->LastDaysAway.Cities[0].DefenceLost, 1000.0f);
+	}
 	return true;
 }
 
@@ -15918,6 +16024,298 @@ bool FCataclysmSaveLoadHandOverCopiesTest::RunTest(const FString&)
 	TestEqual(TEXT("the run's previous copy holds the run record the hand-over replaced"), RunPrevious, RunBefore);
 	TestEqual(TEXT("and the character's holds the character record it replaced"), CharacterPrevious, CharacterBefore);
 	TestFalse(TEXT("and no copy being written is left"), bWritingLeft);
+	return true;
+}
+
+/**
+ * THE THREE RULES THAT COUNT DEATHS, AND WHAT IS SEEN OF THEM, AFTER A LOAD. The coordinating session, 2026-12-24. Until then a
+ * load began the Blood Altar at nought, forgot the player's kills at the Blood Gates, and took every bearer of the Infernal Seal
+ * for dead, which opened its stairs. EACH IS READ RIGHT AFTER THE LOAD, before any beat: the count, how far the model is, and
+ * whether the stairs are shut. The models are the engine's cubes through the game's own rows.
+ */
+namespace CataclysmSaveLoadTest
+{
+	/** Kills creatures that count for the Blood Gates until so many are slain. */
+	bool SlayForTheGates(FAutomationTestBase& Test, ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player,
+						 int32 Slain)
+	{
+		for (int32 Kill = 0; Kill < 200 && Mode.BloodGatesSlainCount() < Slain; ++Kill)
+		{
+			ACataclysmEnemyCharacter* Next = nullptr;
+			for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode.FloorEnemies)
+			{
+				if (Mode.CountsTowardsTheBloodGates(Enemy.Get()) && !Enemy->bCannotBeHurt)
+				{
+					Next = Enemy.Get();
+					break;
+				}
+			}
+			if (!KillOnTheFloor(Test, Player, Next, TEXT("a creature that counts")))
+			{
+				return false;
+			}
+		}
+		return Test.TestTrue(TEXT("set-up: enough are slain"), Mode.BloodGatesSlainCount() >= Slain);
+	}
+
+	/** So many creatures beside the floor's own, slain by the player: the altar takes every death. */
+	bool SlayForTheAltar(FAutomationTestBase& Test, ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player,
+						 UWorld& World, int32 Deaths)
+	{
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		while (Mode.BloodAltarDeathsNow() < Deaths)
+		{
+			const int32 Before = Mode.BloodAltarDeathsNow();
+			if (!KillOnTheFloor(Test, Player,
+								World.SpawnActor<ACataclysmImpCharacter>(Player.GetActorLocation() + FVector(200.0f, 0.0f, 0.0f),
+																		 FRotator::ZeroRotator, Always),
+								TEXT("a creature for the altar"))
+				|| !Test.TestTrue(TEXT("set-up: the altar took it"), Mode.BloodAltarDeathsNow() > Before))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Beats, and time for what is seen, until nothing of it moves. */
+	void BeatUntilAllLiesStill(ACataclysmDungeonGameMode& Mode, FName Rule)
+	{
+		for (int32 Beat = 0; Beat < 4; ++Beat)
+		{
+			BeatOnce(Mode);
+			if (const ACataclysmRuleModel* Model = Mode.RuleModelNow(Rule))
+			{
+				Model->Look->Advance(5.0f);
+			}
+			Mode.Stairs->AdvanceSteps(5.0f);
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadBloodAltarTest,
+	"Cataclysm.SaveLoad.TheBloodAltarsDeathsAndItsBasinComeBackAfterALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadBloodAltarTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FName Rule(Effects::BloodAltarKey);
+	const FCataclysmPlacedThings::FScopedRows Rows(CataclysmPlacedShapes::OfRules({Rule}));
+	bool bRan = true;
+	for (const int32 Deaths : {30, Effects::BloodAltarDeathsToCeiling})
+	{
+		bRan &= WithTheSeedPutBack(*this, [this, Rule, Deaths]()
+		{
+			return ARoundTripOfRows(*this, {Rule},
+				[this, Deaths](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld& World,
+							   FPinnedDungeonSeed&)
+				{
+					StandAtTheEntrance(Mode, Player);
+					return SlayForTheAltar(*this, Mode, Player, World, Deaths);
+				},
+				[this, Rule, Deaths](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&,
+									 const FCataclysmLoadReport&)
+				{
+					const ACataclysmRuleModel* Altar = Mode.RuleModelNow(Rule);
+					TestEqual(TEXT("the deaths come back"), Mode.BloodAltarDeathsNow(), Deaths);
+					if (TestNotNull(TEXT("the altar stands"), Altar))
+					{
+						TestEqual(TEXT("as full as it was"), Altar->Look->Progress(),
+								  static_cast<float>(Deaths) / Effects::BloodAltarDeathsToCeiling, 0.001f);
+						TestTrue(TEXT("at once"), Altar->Look->HasSettled());
+						// A PART IS MADE WHEN IT IS FIRST SEEN, so the pool to the brim is not there at half, with or without the models.
+						const auto* const Brim = Altar->Look->PartMesh(2);
+						TestEqual(TEXT("and brimful only when it was"), Brim && Brim->IsVisible(),
+								  Deaths == Effects::BloodAltarDeathsToCeiling);
+					}
+				});
+		});
+	}
+	return bRan;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadBloodGatesTest,
+	"Cataclysm.SaveLoad.TheBloodGatesKillsAndTheShutStairsComeBackAfterALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadBloodGatesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FName Rule(Effects::BloodGatesKey);
+	const FCataclysmPlacedThings::FScopedRows Rows(CataclysmPlacedShapes::OfRules({Rule}));
+	bool bRan = true;
+	for (const bool bOpen : {false, true})
+	{
+		int32 Slain = 0;
+		int32 OpensAt = 0;
+		bRan &= WithTheSeedPutBack(*this, [&]()
+		{
+			return ARoundTripOfRows(*this, {Rule},
+				[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, FPinnedDungeonSeed&)
+				{
+					StandAtTheEntrance(Mode, Player);
+					OpensAt = Effects::BloodGatesOpenAt(Mode.BloodGatesPlacedCount());
+					if (!TestTrue(TEXT("set-up: a floor with creatures enough"), OpensAt >= 4)
+						|| !SlayForTheGates(*this, Mode, Player, bOpen ? OpensAt : OpensAt / 2))
+					{
+						return false;
+					}
+					BeatUntilAllLiesStill(Mode, Rule);
+					Slain = Mode.BloodGatesSlainCount();
+					OpensAt = Effects::BloodGatesOpenAt(Mode.BloodGatesPlacedCount());
+					return TestEqual(TEXT("set-up: the stairs are shut, or open"), Mode.BloodGatesSealTheStairs(), !bOpen);
+				},
+				[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&, const FCataclysmLoadReport&)
+				{
+					const ACataclysmRuleModel* Gates = Mode.RuleModelNow(Rule);
+					TestEqual(TEXT("the kills come back"), Mode.BloodGatesSlainCount(), Slain);
+					TestEqual(TEXT("and the number that opens the stairs"),
+							  Effects::BloodGatesOpenAt(Mode.BloodGatesPlacedCount()), OpensAt);
+					TestEqual(TEXT("shut or open as they were"), Mode.BloodGatesSealTheStairs(), !bOpen);
+					TestEqual(TEXT("and so are the stairs' blocks"), Mode.Stairs->AreDown(), !bOpen);
+					if (TestNotNull(TEXT("the wings lie there"), Gates))
+					{
+						TestEqual(TEXT("as full as they were"), Gates->Look->Progress(),
+								  bOpen ? 1.0f : static_cast<float>(Slain) / OpensAt, 0.001f);
+						TestTrue(TEXT("shut or open"), Gates->Look->State()
+													  == (bOpen ? ECataclysmPlacedState::Gone : ECataclysmPlacedState::Unused));
+						TestTrue(TEXT("at once"), Gates->Look->HasSettled());
+					}
+				});
+		});
+	}
+	return bRan;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadInfernalSealTest,
+	"Cataclysm.SaveLoad.TheInfernalSealsBearersAndQuartersComeBackAfterALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadInfernalSealTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FName Rule(Effects::InfernalSealsKey);
+	const FCataclysmPlacedThings::FScopedRows Rows(CataclysmPlacedShapes::OfRules({Rule}));
+	bool bRan = true;
+	for (const int32 Given : {2, 4})
+	{
+		uint32 Signs = 0;
+		bRan &= WithTheSeedPutBack(*this, [&]()
+		{
+			return ARoundTripOfRows(*this, {Rule},
+				[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, FPinnedDungeonSeed&)
+				{
+					StandAtTheEntrance(Mode, Player);
+					const TArray<ACataclysmEnemyCharacter*> Bearers = Mode.InfernalSealBearersNow();
+					if (!TestEqual(TEXT("set-up: four bearers"), Bearers.Num(), 4))
+					{
+						return false;
+					}
+					// THE SECOND AND THE FOURTH FIRST, so that a load that only counts would show the wrong two.
+					const int32 Order[] = {1, 3, 0, 2};
+					for (int32 Kill = 0; Kill < Given; ++Kill)
+					{
+						if (!KillOnTheFloor(*this, Player, Bearers[Order[Kill]], TEXT("a bearer")))
+						{
+							return false;
+						}
+						Signs |= 1u << Order[Kill];
+					}
+					BeatUntilAllLiesStill(Mode, Rule);
+					return TestEqual(TEXT("set-up: their quarters are given"), Mode.InfernalSealPiecesHeld(), Given);
+				},
+				[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld& World, const FCataclysmLoadReport&)
+				{
+					const bool bShut = Given < 4;
+					const auto Look = [&](const TCHAR* When)
+					{
+						const ACataclysmRuleModel* Seal = Mode.RuleModelNow(Rule);
+						const TArray<ACataclysmEnemyCharacter*> Bearers = Mode.InfernalSealBearersNow();
+						TestEqual(FString::Printf(TEXT("%s: the quarters given"), When), Mode.InfernalSealPiecesHeld(), Given);
+						TestEqual(FString::Printf(TEXT("%s: of four"), When), Mode.InfernalSealPiecesNeeded(), 4);
+						TestEqual(FString::Printf(TEXT("%s: the bearers that stand"), When), Bearers.Num(), 4 - Given);
+						TestEqual(FString::Printf(TEXT("%s: the stairs are shut, or open"), When),
+								  Mode.InfernalSealsSealTheStairs(), bShut);
+						TestEqual(FString::Printf(TEXT("%s: and their blocks down"), When), Mode.Stairs->AreDown(), bShut);
+						if (TestNotNull(FString::Printf(TEXT("%s: the seal lies there"), When), Seal))
+						{
+							TestEqual(FString::Printf(TEXT("%s: with the same quarters"), When),
+									  static_cast<int32>(Seal->Look->Signs()), static_cast<int32>(Signs));
+							TestTrue(FString::Printf(TEXT("%s: whole or split"), When),
+									 Seal->Look->State() == (bShut ? ECataclysmPlacedState::Unused : ECataclysmPlacedState::Gone));
+							TestTrue(FString::Printf(TEXT("%s: and still"), When), Seal->Look->HasSettled());
+						}
+						int32 Marked = 0;
+						for (TActorIterator<ACataclysmEnemyCharacter> It(&World); It; ++It)
+						{
+							Marked += IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It) && It->bIsASealBearer ? 1 : 0;
+						}
+						TestEqual(FString::Printf(TEXT("%s: and no other creature is marked"), When), Marked, 4 - Given);
+						for (const ACataclysmEnemyCharacter* Bearer : Bearers)
+						{
+							TestNotNull(FString::Printf(TEXT("%s: a quarter on its back"), When),
+										ACataclysmRuleModel::OnTheBackOf(*Bearer));
+						}
+					};
+					Look(TEXT("right after the load"));
+					StandAtTheEntrance(Mode, Player);
+					BeatOnce(Mode);
+					Look(TEXT("a beat later"));
+				});
+		});
+	}
+	return bRan;
+}
+
+/**
+ * A FILE WRITTEN BEFORE THE THREE COUNTS WERE KEPT loads as it did: it holds nought, which leaves the rebuilt floor's own
+ * bearers and quarters as they are. And one written then has no mark on any creature.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadCountsNotInFileTest,
+	"Cataclysm.SaveLoad.AFileWithoutTheThreeCountsLeavesTheFloorsOwn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadCountsNotInFileTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	TestEqual(TEXT("a creature's record names no quarter unless it was written"), FCataclysmSavedCreature().InfernalSealQuarter, 0);
+	const FCataclysmSavedFloorRuleState Older;
+	TestTrue(TEXT("nor does a floor's hold a count"),
+			 Older.BloodAltarDeaths == 0 && Older.BloodGatesSlain == 0 && Older.InfernalSealBearers == 0);
+
+	FDungeonScene Scene = MakeDungeonScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+	const int32 DungeonId =
+		PlaceADungeonCarrying(*this, Scene, {FName(UCataclysmDungeonModifierEffects::InfernalSealsKey)});
+	if (!TestTrue(TEXT("set-up: the dungeon was entered"),
+				  DungeonId != INDEX_NONE && Scene.Mode->EnterEmpireDungeon(DungeonId)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmEnemyCharacter*> Before = Scene.Mode->InfernalSealBearersNow();
+	TestEqual(TEXT("set-up: four bearers"), Before.Num(), 4);
+	Scene.Mode->RestoreFloorRuleState(Older);
+	TestTrue(TEXT("they are the same four"), Scene.Mode->InfernalSealBearersNow() == Before);
+	TestEqual(TEXT("and none has given its quarter"), Scene.Mode->InfernalSealPiecesHeld(), 0);
 	return true;
 }
 

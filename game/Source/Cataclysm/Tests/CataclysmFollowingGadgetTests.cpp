@@ -37,6 +37,16 @@
  */
 namespace CataclysmFollowingGadgetTest
 {
+	/** One step of a device and the quarter of a second of frames after it, in which it moves. */
+	void FollowingGadgetStepAndFrames(ACataclysmMinion* Device)
+	{
+		ACataclysmMinion::GadgetStep(Device);
+		for (int32 Frame = 0; Frame < 15 && IsValid(Device); ++Frame)
+		{
+			Device->Tick(ACataclysmMinion::DeviceStepSeconds / 15.0f);
+		}
+	}
+
 	constexpr float FollowingGadgetMetre = 100.0f;
 
 	/** A possessed player at `Where` with a pool of 100 holding 100. */
@@ -204,7 +214,7 @@ namespace CataclysmFollowingGadgetTest
 			}
 			for (ACataclysmMinion* Each : Turrets)
 			{
-				ACataclysmMinion::GadgetStep(Each);
+				FollowingGadgetStepAndFrames(Each);
 			}
 		}
 		return Turrets;
@@ -312,8 +322,8 @@ CATACLYSM_FOLLOWING_GADGET_TEST(FCataclysmFollowingGadgetApartTest,
 	}
 	for (int32 Step = 0; Step < 8; ++Step)
 	{
-		ACataclysmMinion::GadgetStep(Standing[0]);
-		ACataclysmMinion::GadgetStep(Standing[1]);
+		FollowingGadgetStepAndFrames(Standing[0]);
+		FollowingGadgetStepAndFrames(Standing[1]);
 	}
 	TestEqual(TEXT("control: a turret within the reach stays where it was put while the player stands"),
 			  static_cast<float>(FVector::Dist2D(Standing[0]->GetActorLocation(), Corners[0])), 0.0f, 0.01f);
@@ -412,7 +422,7 @@ CATACLYSM_FOLLOWING_GADGET_TEST(FCataclysmFollowingGadgetWallTest,
 	float FarthestEast = static_cast<float>(Turret->GetActorLocation().X);
 	for (int32 Step = 0; Step < 40; ++Step)
 	{
-		ACataclysmMinion::GadgetStep(Turret);
+		FollowingGadgetStepAndFrames(Turret);
 		FarthestEast = FMath::Max(FarthestEast, static_cast<float>(Turret->GetActorLocation().X));
 	}
 	const FVector Place(150.0f - Turret->GetCapsuleComponent()->GetScaledCapsuleRadius(), 0.0f, 0.0f);
@@ -457,7 +467,7 @@ CATACLYSM_FOLLOWING_GADGET_TEST(FCataclysmFollowingGadgetClimbTest,
 	Player.StandAt(20.0f * FollowingGadgetMetre, 0.0f, 50.0f);
 	for (int32 Step = 0; Step < 60; ++Step)
 	{
-		ACataclysmMinion::GadgetStep(Turret);
+		FollowingGadgetStepAndFrames(Turret);
 	}
 	TestTrue(*FString::Printf(TEXT("set-up: it walked onto the step: %.0f cm east"), Turret->GetActorLocation().X),
 			 Turret->GetActorLocation().X > 1100.0f);
@@ -499,7 +509,7 @@ CATACLYSM_FOLLOWING_GADGET_TEST(FCataclysmFollowingGadgetDescendTest,
 	Player.Holds(/*bFollows=*/true, /*bCradle=*/false);
 	for (int32 Step = 0; Step < 60; ++Step)
 	{
-		ACataclysmMinion::GadgetStep(Turret);
+		FollowingGadgetStepAndFrames(Turret);
 	}
 	TestTrue(*FString::Printf(TEXT("set-up: it walked off the step: %.0f cm east"), Turret->GetActorLocation().X),
 			 Turret->GetActorLocation().X < 1000.0f);

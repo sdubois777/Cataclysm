@@ -108,6 +108,18 @@ namespace CataclysmSkillPoolTest
 		return Made;
 	}
 
+	/**
+	 * Everything off, and forgotten what it held. SINCE 2026-12-24 a key whose skill left with a weapon gets it back when a
+	 * weapon brings that skill (`DefaultsForTheFill`), so a weapon worn after another is no longer a first fill, which is
+	 * what the tests here ask about.
+	 */
+	void TakeOffAndForget(const FSkillPoolCarrier& Carrier)
+	{
+		Carrier.Equipment->UnequipEverything();
+		int32 Refused = 0;
+		Carrier.State->RestoreSkillChoices(TArray<FCataclysmSkillChoice>(), TArray<FCataclysmSkillChoice>(), nullptr, Refused);
+	}
+
 	/** The same player wearing nothing, checked: the starting Greataxe fills both hands. A second set-up check. */
 	FSkillPoolCarrier SpawnBareCarrier(FAutomationTestBase& Test, UWorld* World)
 	{
@@ -116,7 +128,7 @@ namespace CataclysmSkillPoolTest
 		{
 			return Made;
 		}
-		Made.Equipment->UnequipEverything();
+		TakeOffAndForget(Made);
 		if (!Test.TestEqual(TEXT("set-up: nothing is worn"), Made.Equipment->NumEquipped(), 0))
 		{
 			return FSkillPoolCarrier();
@@ -649,7 +661,7 @@ bool FCataclysmSkillPoolFillOrderTest::RunTest(const FString&)
 
 	// CREATED DEMONIC, the same weapon put on again: it lists War first and the creation type still goes first.
 	Carrier.State->SetCreationChoice(FName(TEXT("Greataxe")), Demonic);
-	Carrier.Equipment->UnequipEverything();
+	TakeOffAndForget(Carrier);
 	if (!TestEqual(TEXT("set-up: nothing is worn"), Carrier.Equipment->NumEquipped(), 0)
 		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Greataxe"), {War, Demonic}), ECataclysmGearSlot::Weapon1))
 	{
@@ -663,7 +675,7 @@ bool FCataclysmSkillPoolFillOrderTest::RunTest(const FString&)
 	const FString WarSword = SkillNamesInAnyOrder(UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Sword"), TEXT("War")));
 	const FString WarAxeOneHanded =
 		SkillNamesInAnyOrder(UCataclysmWeaponSkills::SkillsFor(Table, TEXT("Axe"), TEXT("War")));
-	Carrier.Equipment->UnequipEverything();
+	TakeOffAndForget(Carrier);
 	if (!TestEqual(TEXT("set-up: nothing is worn"), Carrier.Equipment->NumEquipped(), 0)
 		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Sword"), {War}), ECataclysmGearSlot::Weapon1)
 		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Axe"), {War}), ECataclysmGearSlot::Weapon2))
@@ -672,7 +684,7 @@ bool FCataclysmSkillPoolFillOrderTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("a War Sword in Weapon1 and a War Axe in Weapon2 fill the Sword's six"), HeldSix(), WarSword);
 
-	Carrier.Equipment->UnequipEverything();
+	TakeOffAndForget(Carrier);
 	if (!TestEqual(TEXT("set-up: nothing is worn"), Carrier.Equipment->NumEquipped(), 0)
 		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Axe"), {War}), ECataclysmGearSlot::Weapon1)
 		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Sword"), {War}), ECataclysmGearSlot::Weapon2))
@@ -682,7 +694,7 @@ bool FCataclysmSkillPoolFillOrderTest::RunTest(const FString&)
 	TestEqual(TEXT("swapped, the Axe's six"), HeldSix(), WarAxeOneHanded);
 
 	// A LONE WEAPON IN WEAPON2 IS THE FIRST WORN WEAPON.
-	Carrier.Equipment->UnequipEverything();
+	TakeOffAndForget(Carrier);
 	if (!TestEqual(TEXT("set-up: nothing is worn"), Carrier.Equipment->NumEquipped(), 0)
 		|| !Wear(*this, Carrier, Weapon(TEXT("Weapon_Axe"), {War}), ECataclysmGearSlot::Weapon2))
 	{

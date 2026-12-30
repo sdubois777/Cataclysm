@@ -163,13 +163,14 @@ def test_it_never_draws_a_row_that_keeps_the_player_from_a_seal() -> None:
     dungeon draws the chasms' row, and above tier 1 the Guide is drawn."""
     from cataclysm_sim.modifiers import MODIFIERS
 
-    pool = [row for name in ("Demonic", "Void", "Celestial", "War") for row in MODIFIERS[name]]
+    pool = [row for name in ("Demonic", "Void", "Celestial", "War", "Death") for row in MODIFIERS[name]]
     for tier, guide in ((1, False), (2, True)):
         sim = simulation(tier=tier, modifiers_per_tier=len(pool))
         sim.modifier_pool = pool
         names = set(hollow(sim, outposts(sim)[0]).modifier_names)
-        assert len(names) >= len(pool) - 4
+        assert len(names) >= len(pool) - 5
         assert not names & set(HOLLOW_NEVER_DRAWS)
         assert (DEMONIC_GUIDE in names) is guide
+        sim._roll_subtype = lambda *_: "Elite"  # a Horde draws none of these either
         ordinary = made_for(sim, "Void", DungeonType.BASIC, outposts(sim)[1])
         assert set(HOLLOW_NEVER_DRAWS) <= set(ordinary.modifier_names)

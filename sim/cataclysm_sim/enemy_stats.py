@@ -374,7 +374,7 @@ class Archetype:
 
     #: How fast it moves once it has noticed the player, in metres per second.
     #: Zero means it uses `move_speed` in both states, which is what every
-    #: enemy but the Brute does.
+    #: enemy but the Brute and the Hellhound does.
     #:
     #: A SECOND SPEED IS ORDINARY, not an invention for one creature. Diablo II
     #: gives every monster both a `Velocity` and a `Runvelocity` column in
@@ -492,7 +492,10 @@ ARCHETYPES: dict[str, Archetype] = {
             role="Aggressive charger that leaves fire trails",
             health_share=0.75, damage_share=0.95, armor_share=0.30,
             attack_interval=1.1, crit_chance=15.0, crit_multiplier=175.0,
-            move_speed=7.5, evasion=20.0,
+            # IT PROWLS AT 2.0 UNTIL IT HAS NOTICED SOMEBODY and runs at 7.5
+            # from then on. Ruled by the coordinating session on 2026-12-24;
+            # it ran at 7.5 in both states until then.
+            move_speed=2.0, chase_speed=7.5, evasion=20.0,
             # A beast. Tougher than an Imp, and it relies on speed rather than
             # on soaking hits.
             resistance=10.0,
@@ -1208,6 +1211,19 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      re-fitted from the owner's play when the owner reaches it.
 #      `docs/DECISIONS.md`, 2026-12-21.
 #
+#   9. TIERS 3 TO 8 ARE RE-FITTED FROM THE OWNER'S PLAY SINCE 2026-12-30. The
+#      owner, 2026-12-27: "Definitely need to fix the difficulty in tiers 3+. It
+#      feels like i'm just breezing through 3 and 4. Same with the bosses". Point
+#      8's carried growth was far too small: the owner's logs show the first blow
+#      killing 85% of tier 3's Commons against 57% in the good part of tier 2, and
+#      enemies dealing 26% and 14% of the owner's pool a minute against 48%. So
+#      tier 3's health and damage are each x2.0 of point 8's, and tiers 4 to 8
+#      take x2.5 health and x2.8 damage, on every ring. TIERS 5 TO 8 CARRY TIER
+#      4'S STEP, a judgement: nobody has played them. A floor's own Boss gets the
+#      health and keeps its blows (`BOSS_DAMAGE_CUT_BY_TIER` below), because its
+#      big blows already land. Tiers 1 and 2 did not move.
+#      `docs/DECISIONS.md`, 2026-12-30.
+#
 # `stats_on_floor` ABOVE IS LEFT THE DESIGN'S FIGURE, deliberately. `affixes.py`
 # anchors every offensive number on a Common enemy's health from it, and the
 # relief exists to make tiers easier: re-deriving the player's damage from the
@@ -1232,25 +1248,27 @@ LAST_TIER = 8
 #: equal. A flat 0.0208 on every ring until the owner's "same with normal mobs". 11.7 TIMES THOSE SINCE 2026-12-20, the
 #: owner's "Flat 11.7x now" (point 7 above); 0.0157, 0.0314, 0.0377 and 0.0220 until then.
 DAMAGE_SCALE_AT_SECOND_TIER_BY_RING = {"Outpost": 0.1842, "Bulwark": 0.368, "Sanctuary": 0.442, "Pillar": 0.258}
-#: Tiers 3 to 8's damage scale by ring, tier 3 first, since 2026-12-21 (point 8 above). Each Outpost figure is the scale at
-#: which the median Common's hit, over twelve floor positions in dungeons of 12, 25, 38 and 50 floors, is tier 2's
-#: Outpost hit times (1.47 x 1.05) for each tier past 2; the other rings are tier 1's ratios to it (x2.0, x2.4, x1.4),
-#: each rounded to four decimal places. NOT MONOTONIC, deliberately: the design's score grows unevenly between tiers,
-#: and the hit this builds rises every tier. The game's copy is `UCataclysmEnemyScore::DamageScaleFromThirdTier`;
-#: `tools/tests/test_tiers_scaled_from_tier_2.py` holds them equal. The line from x0.20 to x1.00 until 2026-12-21.
+#: Tiers 3 to 8's damage scale by ring, tier 3 first (points 8 and 9 above). Each Outpost figure is the scale at which the
+#: median Common's hit, over twelve floor positions in dungeons of 12, 25, 38 and 50 floors, is tier 2's Outpost hit times
+#: (1.47 x 1.05) for each tier past 2, and that times the re-fit of 2026-12-30: 2.0 at tier 3, 2.8 at tiers 4 to 8. The
+#: other rings are tier 1's ratios to it (x2.0, x2.4, x1.4), each rounded to four decimal places. NOT MONOTONIC,
+#: deliberately: the design's score grows unevenly between tiers, and the hit this builds rises every tier. The game's
+#: copy is `UCataclysmEnemyScore::DamageScaleFromThirdTier`; `tools/tests/test_tiers_scaled_from_tier_2.py` holds them
+#: equal. An Outpost's were 0.1121, 0.0949, 0.0847, 0.0753, 0.0837 and 0.0937 until 2026-12-30.
 DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING = {
-    "Outpost": (0.1121, 0.0949, 0.0847, 0.0753, 0.0837, 0.0937),
-    "Bulwark": (0.2242, 0.1898, 0.1694, 0.1506, 0.1674, 0.1874),
-    "Sanctuary": (0.2690, 0.2278, 0.2033, 0.1807, 0.2009, 0.2249),
-    "Pillar": (0.1569, 0.1329, 0.1186, 0.1054, 0.1172, 0.1312),
+    "Outpost": (0.2242, 0.2657, 0.2372, 0.2108, 0.2344, 0.2624),
+    "Bulwark": (0.4484, 0.5314, 0.4743, 0.4217, 0.4687, 0.5247),
+    "Sanctuary": (0.5381, 0.6377, 0.5692, 0.5060, 0.5625, 0.6297),
+    "Pillar": (0.3139, 0.3720, 0.3320, 0.2952, 0.3281, 0.3673),
 }
-#: WHAT A BUILT CREATURE'S HEALTH IS MULTIPLIED BY, tier 1 first, since 2026-12-21 (point 8 above): the median Common's
-#: health is tier 2's times (1.35 x 1.10) for each tier past 2, to four decimal places. It multiplies the eased creature
+#: WHAT A BUILT CREATURE'S HEALTH IS MULTIPLIED BY, tier 1 first (points 8 and 9 above): the median Common's health is tier
+#: 2's times (1.35 x 1.10) for each tier past 2, times the re-fit of 2026-12-30, 2.0 at tier 3 and 2.5 at tiers 4 to 8
+#: (0.7266, 0.6878, 0.7194, 0.7391, 0.8519 and 1.0121 at tiers 3 to 8 until then). It multiplies the eased creature
 #: the game builds (`strength_on_floor`) and NOT `HEALTH_FACTOR_BY_TIER`, because `stats_on_floor` is the design's
 #: creature that `affixes.py` anchors every offensive number on: moving the factor would move the player's damage with
 #: the creature's health and take the change straight back out. Energy shield follows health. The game's copy is
 #: `UCataclysmEnemyScore::HealthScaleByTier`; `tools/tests/test_tiers_scaled_from_tier_2.py` holds them equal.
-HEALTH_SCALE_BY_TIER = (1.0, 1.0, 0.7266, 0.6878, 0.7194, 0.7391, 0.8519, 1.0121)
+HEALTH_SCALE_BY_TIER = (1.0, 1.0, 1.453, 1.720, 1.799, 1.848, 2.130, 2.530)
 
 
 def health_scale(tier: int) -> float:
@@ -1279,6 +1297,25 @@ def cataclysm_boss_damage_cut(rarity: str, tier: int) -> float:
     if rarity != "Cataclysm Boss":
         return 1.0
     return CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
+
+
+#: THE BOSS RUNG'S DAMAGE CUT, tier 1 first, since 2026-12-30: nothing at tiers 1 and 2, 0.50 at tier 3 and 0.36 at tiers 4
+#: to 8. It takes back what the re-fit of that day (point 9 above) put on the damage scale, 1 / 2.0 and 1 / 2.8, so a
+#: floor's own Boss gets the health of the re-fit and strikes as it did: in the owner's logs one of its critical blows
+#: already took 35% of the owner's pool in tier 3, and the simulation's figure for x2.8 on it was a death from full.
+#: NOT READ IN A CATACLYSM BOSS DUNGEON, where the bosses of every arena but the last stand at the Boss rung: their
+#: blows are sized by the arena's own multiples (`CataclysmArenaBossDamageMultiplierByTier`). `docs/DECISIONS.md`,
+#: 2026-12-30. The game's copy is `UCataclysmEnemyScore::BossDamageCutByTier`; `tools/tests/test_the_boss_damage_cut.py`
+#: holds them equal.
+BOSS_DAMAGE_CUT_BY_TIER = (1.00, 1.00, 0.50, 0.36, 0.36, 0.36, 0.36, 0.36)
+
+
+def boss_damage_cut(rarity: str, tier: int, dungeon_type: str = "Basic") -> float:
+    """What a creature of this rarity's damage is multiplied by at this tier for the Boss rung's cut: the table's figure
+    for a Boss outside a Cataclysm boss dungeon, held to tiers 1 to 8, and 1.0 for every other creature."""
+    if rarity != "Boss" or dungeon_type == "Cataclysm":
+        return 1.0
+    return BOSS_DAMAGE_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
 
 
 #: THE HERALD AND LEGENDARY CUT, tier 1 first: half at every tier since 2026-12-21, when tiers 3 to 8 were scaled from
@@ -1324,7 +1361,7 @@ def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
     """What a creature's damage is multiplied by at this difficulty tier on a dungeon rolled on this ring: at tier 1,
     0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; at tier 2, 0.1842, 0.368, 0.442
     and 0.258 (0.0157, 0.0314, 0.0377 and 0.0220 until 2026-12-20); at tiers 3 to 8, `DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING`
-    since 2026-12-21 (the line from 0.429 at tier 3 to 1.00 at tier 8, on every ring, until then). `ring` is a `CityTier`
+    (re-fitted from the owner's play on 2026-12-30). `ring` is a `CityTier`
     or its value; an unknown one raises rather than reading as an Outpost."""
     ring = getattr(ring, "value", ring)
     if ring not in DAMAGE_SCALE_AT_FIRST_TIER_BY_RING:
@@ -1364,7 +1401,7 @@ def strength_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
     """The stat block the game builds for a creature on this floor: `stats_for`
     at `strength_score`, with its damage multiplied by `damage_scale(tier, ring)`.
     The ring moves the damage only: health, armour and the score do not read it. A Cataclysm Boss's damage is then
-    multiplied by `cataclysm_boss_damage_cut`, a Legendary's or Herald's health, energy shield and damage by
+    multiplied by `cataclysm_boss_damage_cut`, a Boss's by `boss_damage_cut`, a Legendary's or Herald's health, energy shield and damage by
     `herald_and_legendary_cut`, and every creature's health and energy shield by `health_scale`."""
     built = stats_for(rarity, strength_score(rarity, tier, dungeon_type, subtype,
                                              total_floors, floor, modifier_score),
@@ -1373,7 +1410,8 @@ def strength_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
     lives = cut * health_scale(tier)
     return replace(built, health=built.health * lives, energy_shield=built.energy_shield * lives,
                    damage_per_hit=built.damage_per_hit * damage_scale(tier, ring)
-                   * cataclysm_boss_damage_cut(rarity, tier) * cut)
+                   * cataclysm_boss_damage_cut(rarity, tier) * boss_damage_cut(rarity, tier, dungeon_type)
+                   * cut)
 
 
 # --------------------------------------------------------------------------

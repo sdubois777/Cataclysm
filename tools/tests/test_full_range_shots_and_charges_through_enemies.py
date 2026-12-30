@@ -83,11 +83,12 @@ def test_the_charges_left_stopping_at_their_enemy_do_not_state_it():
     assert not [name for name, params in rows.items() if "PassesThroughEnemies" in params]
 
 
-def test_a_movement_skill_whose_words_name_the_first_enemy_strikes_one():
-    """Lunge and Emberhaul struck everybody on their line until 2026-12-23."""
+def test_a_movement_skill_whose_words_name_one_enemy_strikes_one():
+    """Lunge and Emberhaul struck everybody on their line until 2026-12-23. "The enemy nearest your cursor" since
+    2026-12-30; Flashpoint goes to one too and is left out, because it bursts round it."""
     named = {row["SkillName"]: row["ShapeParams"].split("; ") for row in generated_rows()
-             if row["Slot"] == "Movement" and "first enemy" in row["SkillDescription"]}
-    assert {"Lunge", "Emberhaul", "Nail Down"} <= set(named)
+             if row["Slot"] == "Movement" and re.search("first enemy|the enemy nearest your cursor", row["SkillDescription"])}
+    assert {"Lunge", "Emberhaul", "Nail Down", "Pale Stride"} <= set(named)
     assert not [name for name, params in named.items() if "MaxTargets=1" not in params]
 
 

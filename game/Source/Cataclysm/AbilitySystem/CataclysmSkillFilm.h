@@ -53,11 +53,26 @@ namespace CataclysmSkillFilm
 			IsCursed,
 			/** This enemy shoots at the player. */
 			Shoots,
+			/** The player turns once round where it stands, in this many seconds. */
+			TurnsOnce,
+			/** The floor of the scene burns under this enemy, for this many seconds: 12 m to the right and left of it and 3 m deep, and the fire is an enemy's. */
+			TheFloorBurns,
+			/** The same as a circle of 2 m, and the fire is the player's own. */
+			ThePlayersFloorBurns,
+			/** A blow of 2.5 m round this enemy is announced for this many seconds. */
+			IsAnnounced,
+			/** Every skill of the player's can be used at once, and its Fervour is full. */
+			EverythingIsReady,
+			/** One of the floors that hurt without fire lies at `Where` for this many seconds: `Which` is an `ECataclysmFloorKind`, and the first enemy or the
+			 *  player owns it, as each kind does in the game. Erase's is the whole 18 m, towards +Y. */
+			AFloorHurts,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;
 		int32 Enemy = INDEX_NONE;
 		float Much = 0.0f;
+		FVector2D Where = FVector2D::ZeroVector;
+		int32 Which = 0;
 	};
 
 	/** Where an enemy stands, and which way it looks. */
@@ -71,6 +86,9 @@ namespace CataclysmSkillFilm
 		UClass* (*Kind)() = nullptr;
 		/** It strikes the player every so many seconds, and each of its blows is blocked; or nought for one that does nothing. */
 		float StrikesEvery = 0.0f;
+		/** It walks this many cm the way it looks, from this moment of the scene on, or nought for one that stands: so that a trap has somebody to go off under. */
+		float Walks = 0.0f;
+		float WalksFrom = 0.0f;
 	};
 
 	struct FTake
@@ -96,6 +114,13 @@ namespace CataclysmSkillFilm
 		FVector2D RingAt = FVector2D::ZeroVector;
 		/** The user's servants and devices, and the remains, of the scene before are taken away as it begins. */
 		bool bStartsEmpty = false;
+		/** A husk of the user's stands here as it begins, for a skill that a servant deals. */
+		TOptional<FVector2D> HuskAt;
+		/** How far away the camera stands, up to what the wheel allows, and how far beside the player it looks; nought is the game's own. For a line longer than the picture. */
+		float CameraCm = 0.0f;
+		FVector2D CameraBeside = FVector2D::ZeroVector;
+		/** Which way the player faces as it begins. */
+		float StartsYaw = 90.0f;
 	};
 
 	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */

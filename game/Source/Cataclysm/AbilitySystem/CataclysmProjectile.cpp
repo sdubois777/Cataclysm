@@ -4,6 +4,8 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -22,8 +24,10 @@
 #include "Character/CataclysmEnemyModifiers.h"
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
@@ -302,6 +306,15 @@ void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransfo
 	PlaceholderBody->SetRelativeTransform(Relative);
 }
 
+void ACataclysmProjectile::FliesHandleFirst()
+{
+	bFliesHandleFirst = true;
+	if (PlaceholderBody)
+	{
+		PlaceholderBody->SetRelativeTransform(PlaceholderBody->GetRelativeTransform() * FTransform(FQuat(FVector::UpVector, UE_PI)));
+	}
+}
+
 void ACataclysmProjectile::SpinsAsThrown(float TurnsPerSecond)
 {
 	SpinTurnsPerSecond = FMath::Max(0.0f, TurnsPerSecond);
@@ -315,7 +328,27 @@ void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
 	{
 		return;
 	}
-	SpinTurnedDegrees = FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	// THE LAID BODY'S HEAD GOES AHEAD, so half a turn from there the handle does.
+	SpinTurnedDegrees = bReturning && bBackHandleFirst ? 180.0f : FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	if (OnItsEdge > 0.0f)
+	{
+		if (bReturning)
+		{
+			OnItsEdge = FMath::Max(0.0f, OnItsEdge - DeltaSeconds / TipsOverInSeconds);
+		}
+		// THE FLAT TURN, STOOD UP ABOUT THE WAY IT FLIES: about its own middle it then turns as a wheel that rolls forward. AND SO LOW THAT ITS
+		// LONGEST PART CUTS A LITTLE INTO THE FLOOR.
+		constexpr float CutsInCm = 6.0f;
+		float FloorZ = static_cast<float>(GetActorLocation().Z);
+		CataclysmEffectPlacement::FloorSurfaceUnder(GetWorld(), GetActorLocation(), FloorZ);
+		const UStaticMesh* const Mesh = PlaceholderBody->GetStaticMesh();
+		const float LongestCm = Mesh ? static_cast<float>((Mesh->GetBounds().BoxExtent * SpinLaid.GetScale3D().GetAbs()).GetMax()) : 0.0f;
+		const float DropCm = bTurnsOverInTheAir ? 0.0f : FMath::Max(0.0f, static_cast<float>(GetActorLocation().Z) - FloorZ - LongestCm + CutsInCm);
+		const FTransform Rolled(FQuat(FVector::UpVector, FMath::DegreesToRadians(-SpinTurnedDegrees)));
+		const FTransform Stood(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(90.0f * OnItsEdge)), FVector(0.0, 0.0, -DropCm * OnItsEdge));
+		PlaceholderBody->SetRelativeTransform(SpinLaid * Rolled * Stood);
+		return;
+	}
 	// THE LAID BODY FIRST, THEN THE TURN about the actor's vertical, which passes through the shot's centre.
 	const FTransform Turned(FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinTurnedDegrees)));
 	PlaceholderBody->SetRelativeTransform(SpinLaid * Turned);
@@ -551,7 +584,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	// NOT FOR A SHOT `FallOnto` WAS ASKED TO DRAW WITHOUT ONE: a massed volley's arrow, the model alone.
 	if (!bNextShotDrawsNoGlow)
 	{
-		UCataclysmProjectileEffect::AttachTo(Projectile);
+		// AN ATTACK OF A CREATURE THAT HAS A LOOK OF ITS OWN IS DRAWN WITH THAT INSTEAD.
+		if (!FCataclysmEnemyVisuals::BeginShot(*Projectile))
+		{
+			UCataclysmProjectileEffect::AttachTo(Projectile);
+		}
 		Projectile->bAskedForAGlow = true;
 	}
 
@@ -591,10 +628,11 @@ void ACataclysmProjectile::DrawBesideItsLine()
 	const FVector Beside = DrawnBesideBy();
 	// AS THE SHOT SEES IT, which turns towards its target as it flies.
 	const FVector Now = Anchor->GetComponentTransform().InverseTransformVector(Beside);
-	// WHATEVER HANGS ON IT, what was hung there later included.
+	// WHATEVER HANGS ON IT, what was hung there later included. NOT A CREATURE'S OWN LOOK, which begins in the hand or at the barrel
+	// itself and joins the shot's line itself: it would stand twice as far away.
 	for (USceneComponent* const Each : Anchor->GetAttachChildren())
 	{
-		if (Each)
+		if (Each && !Each->IsA<UCataclysmEnemyShotLook>())
 		{
 			FVector& Moved = MovedBeside.FindOrAdd(Each, FVector::ZeroVector);
 			Each->SetRelativeLocation(Each->GetRelativeLocation() + Now - Moved);
@@ -1413,7 +1451,17 @@ void ACataclysmProjectile::StrikeAsAMachinesBolt(AActor* Target)
 	Figures.OwnBlow = MachineOwnBlow;
 	Figures.CritChancePercent = MachineCritChancePercent;
 	Figures.CritMultiplierPercent = MachineCritMultiplierPercent;
-	Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
+	const TWeakObjectPtr<const ACataclysmMinion> Thrower(Machine);
+	const TWeakObjectPtr<const AActor> Struck(Target);
+	{
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(FCataclysmDeathLooks::BreaksABolt(*Machine), Target);
+		Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
+	}
+	// EITHER MAY HAVE GONE WITH THE BLOW.
+	if (Thrower.IsValid() && Struck.IsValid())
+	{
+		FCataclysmDeathLooks::ShowABoltBreak(*Thrower, *Struck, Direction);
+	}
 }
 
 void ACataclysmProjectile::HitOne(AActor* Target)
@@ -1423,6 +1471,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		return;
 	}
+	const FCataclysmEnemyVisuals::FScopedAttack ItsAttack(*this);
 
 	// WHETHER THIS CAN BE EVADED COMES FROM SkillTags, which is carried from the
 	// skill that fired it. Emberhurl is `Type.Projectile` and nothing else, so it
@@ -1556,6 +1605,9 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		? UCataclysmSkillTemplate::HealthShareOf(Target)
 		: -1.0f;
 
+	// WHAT IS LAID BELOW BY THE FIRING ROW'S OWN SENTENCE, or by a running buff of the firer's, the contact does not roll.
+	Delivery.AilmentsItsSkillLays = UCataclysmSkillTemplate::AilmentsABlowLays(Firer, bBurns, StatedAilment);
+
 	FCataclysmDamageResult Resolved;
 	const float Dealt = UCataclysmSkillEffects::ApplyHit(
 		Firer, Target, Percent, SkillTags, Delivery, &Resolved);
@@ -1645,18 +1697,24 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		// AND THE AILMENT THE FIRING ROW STATES, BY THE BURN'S OWN RULE: landed, and carrying damage. Issue #2580,
 		// [N1]. With the firing skill when it is still there, as `UCataclysmSkillTemplate::ApplyStatedAilmentTo` lays it
 		// for every blow that passes through `HitTargets`: AT THE ROW'S CHANCE AND MAGNITUDE since issue #3098 (ruled by
-		// the coordinating session 2026-12-05), which until then this left out, laying it certainly and at one.
+		// the coordinating session 2026-12-05), which until then this left out, laying it certainly and at one. AND WITH THE
+		// FIRER'S OWN CHANCE ADDED (`UCataclysmAilments::LayStated`), asked with the tags it was fired with.
 		if (!StatedAilment.IsEmpty() && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f && bMayInflictAilments)
 		{
 			const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(StatedAilment);
 			// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
 			if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
-						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth))
-				&& UCataclysmSkillTemplate::StatedAilmentChanceLands(StatedAilmentChancePercent, Firer))
+						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth)))
 			{
-				UCataclysmAilments::Apply(Firer, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, StatedAilmentMagnitude),
-					FiringSkill.Get(), /*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/nullptr,
-					/*SkillRowWithNoSkill=*/FiringSkillRow);
+				FCataclysmStatedAilment Stated;
+				Stated.ChancePercent = StatedAilmentChancePercent + UCataclysmSkillTemplate::EveryBlowChanceOf(Firer, *Kind);
+				Stated.Magnitude = StatedAilmentMagnitude;
+				Stated.SkillTags = &SkillTags;
+				Stated.SkillHealthCostPercent = SkillHealthCostPercent;
+				Stated.bCritical = Resolved.bWasCritical;
+				Stated.Skill = FiringSkill.Get();
+				Stated.SkillRowWithNoSkill = FiringSkillRow;
+				UCataclysmAilments::LayStated(Firer, Target, *Kind, Stated);
 			}
 		}
 
@@ -1690,7 +1748,8 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// ONCE PER CONTACT, as the Fervour above: a piercing shot through five
 			// enemies spends Martyr's Ember's store five times.
 			UCataclysmSkillTemplate::NoteBlowLanded(
-				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber);
+				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber,
+				StatedAilment);
 
 			// AND WHAT THE FIRING ROW'S BLOW CARRIES BEYOND ITS DAMAGE: the shove, the stun, the forced movement, a
 			// knockdown the firer's rows carry, and the named effects. Ruled by the coordinating session 2026-11-17,
@@ -1731,8 +1790,14 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 					// the Death draft's N19, slice DS5: the Spear's Soul Lance. By the test above: landed, and carrying
 					// damage. Counted against the record the use's projectiles share, or this shot's own when it was
 					// handed none. Nothing for a row stating no `HitFervour`, which is every other.
-					Firing->PayHitFervourFor(Firer, HitFervourStatedInItsUse.IsValid() ? *HitFervourStatedInItsUse
-																					  : HitFervourStatedByThisShot);
+					float& Stated = HitFervourStatedInItsUse.IsValid() ? *HitFervourStatedInItsUse : HitFervourStatedByThisShot;
+					const float StatedBefore = Stated;
+					Firing->PayHitFervourFor(Firer, Stated);
+					if (Firer && Stated > StatedBefore)
+					{
+						// SEEN FROM EACH THAT PAID, whether the user has room for more or not.
+						Firing->DrawItsOwnEffects(ECataclysmVisualMoment::PaysFervour, Target->GetActorLocation(), Firer->GetActorLocation(), Target);
+					}
 
 					// AND THE FIRING SLOT'S MANA ON HIT, TO THE FIRER, AT THE FIRST LANDING OF THE USE. Issue #2722,
 					// approved by the coordinating session on 2026-11-19: "The basic attack returns 6 mana each time it
@@ -1863,8 +1928,9 @@ bool ACataclysmProjectile::LandAndSkipOn()
 		}
 		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 		// NO CIRCLE IS DRAWN WHERE IT STRUCK. One was, for 0.4 seconds; the owner, 2026-12-14: "probably doesn't need to
-		// be there".
+		// be there". A SKILL MAY HAVE A LOOK FOR IT (2026-12-24).
 	}
+	OnSkipLanded.Broadcast(this, SkipStrikeRadiusCm * (bHalfAsWide ? UCataclysmAreaStrikes::HalfWidth : 1.0f));
 
 	if (SkipLandingsLeft <= 0)
 	{
@@ -2406,6 +2472,7 @@ void ACataclysmProjectile::BeginReturn()
 	// of the glance: Carom came back several metres to the side of the thrower. `TurnTowardWhereItReturns` sets the
 	// heading and the range, and `Step` asks it again every sub-step, so the shot follows a thrower who moves.
 	TurnTowardWhereItReturns(GetActorLocation());
+	OnTurnedBack.Broadcast(this);
 }
 
 FVector ACataclysmProjectile::WhereItReturnsTo() const
@@ -2465,6 +2532,11 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
 	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
+	// AND WHOEVER WAITS FOR IT IS TOLD IT WILL NOT COME DOWN. Not as the world itself goes. See `OnRemoved`.
+	if (!bFinishedAndSettled && EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		OnRemoved.Broadcast(this);
+	}
 	Super::EndPlay(EndPlayReason);
 }
 

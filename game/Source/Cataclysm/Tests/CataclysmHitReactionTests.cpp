@@ -319,8 +319,8 @@ CATACLYSM_TEST(FCataclysmHitReactionEachCreatureTest,
 		  { TEXT("Sentinel_Struck_Front"), TEXT("Sentinel_Struck_Back"), TEXT("Sentinel_Struck_Left"),
 			TEXT("Sentinel_Struck_Right") } },
 		{ ACataclysmHellhoundCharacter::StaticClass(), TEXT("the Hellhound"),
-		  { TEXT("IggyScorch_HitReact_Front"), TEXT("IggyScorch_HitReact_Back"), TEXT("IggyScorch_HitReact_Left"),
-			TEXT("IggyScorch_HitReact_Right") } },
+		  { TEXT("Hound_Starved_Struck_Front"), TEXT("Hound_Starved_Struck_Back"), TEXT("Hound_Starved_Struck_Left"),
+			TEXT("Hound_Starved_Struck_Right") } },
 		{ ACataclysmGatekeeperCharacter::StaticClass(), TEXT("the Gatekeeper"),
 		  { TEXT("Hitreact_Front"), TEXT("Hitreact_Back"), TEXT("Hitreact_Left"), TEXT("Hitreact_Right") } },
 		{ ACataclysmSuccubusCharacter::StaticClass(), TEXT("the Succubus"),
@@ -362,6 +362,11 @@ CATACLYSM_TEST(FCataclysmHitReactionEachCreatureTest,
 			{
 				Imp->ChooseItsBody(1);
 				Imp->ResolveBody();
+			}
+			if (ACataclysmHellhoundCharacter* const Hound = Cast<ACataclysmHellhoundCharacter>(Creature))
+			{
+				Hound->ChooseItsBody(0);
+				Hound->ResolveBody();
 			}
 
 			LandABlow(Striker, Creature);

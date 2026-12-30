@@ -144,11 +144,6 @@ ALREADY_WRONG = frozenset({
     '## 2026-09-06 — Only ordinary dungeons deepen the Cataclysm boss, and the Last Stand takes none of it',
     '## 2026-09-06 — Every dungeon a surge creates has a sub-type; the no-sub-type outcome is removed',
     "## 2026-09-05 — The Architect preset's city damage multiplier is the eleven damage-reduction nodes, and nothing else",
-    '## 2026-09-05 — The Cataclysm boss dungeon grows on dungeons DEFEATED, not on dungeons failed',
-    '## 2026-09-05 — The dungeon modifier Weight column is a danger score, not a spawn frequency',
-    '## 2026-09-05 — The Corrupted Stalker is granted separately and does not take a modifier slot',
-    '## 2026-09-05 — The empire tree comparison runs at two surge sizes, because that is the axis its ordering turns on',
-    '## 2026-09-05 — A near-unwinnable Last Stand is the intended design, and its four constants are not to be tuned',
     '## 2026-09-05 — OVERTURNED: a Generic dungeon modifier is drawn from every pool, and it takes a slot',
     "## 2026-09-05 — A Siege takes 1% of a city's MAXIMUM per day, not of what is left",
     '## 2026-09-05 — The Architect empire tree branch gets nothing added, and a defensive branch is worth what the surges make it worth',
@@ -327,8 +322,9 @@ def test_the_allowance_list_holds_nothing_that_is_now_correct(
 #: the list, lower this number by one in the same change; never raise it. It is a
 #: separate number from the list's own length on purpose: growing the list now
 #: takes a second edit, in plain view in the diff, to a line that says it must
-#: not be raised. Sixty-one when this was written, 2026-09-23.
-ALLOWANCE_CEILING = 61
+#: not be raised. Sixty-one when this was written, 2026-09-23; 56 since
+#: 2026-12-24, when joining eleven branches' entries repaired five boundaries.
+ALLOWANCE_CEILING = 56
 
 
 def test_the_allowance_list_is_never_longer_than_its_ceiling():
@@ -487,21 +483,13 @@ def test_no_entry_is_dated_later_than_today(decisions_entries):
 #: insert` writes a rule after the entry it inserts, and the entry file it was
 #: given already ended with one. That tool now drops a trailing rule from the
 #: entry, and this check stops a doubled rule arriving any other way.
-DOUBLED_ALREADY = frozenset({
-    "## 2026-09-23 — The separator check's list of old faults can only shrink, "
-    "and a ceiling holds it where git history is missing",
-    "## 2026-09-23 — Deeper Hurt lengthens a Cripple or a Weaken where it is "
-    "applied, and a spread copy keeps the row's duration",
-    "## 2026-09-13 — A modifier may ask how much health the character being hit "
-    "has left, it is measured before the blow lands, and an unknown reading must "
-    "never make a row stronger than its own sentence",
-})
+DOUBLED_ALREADY = frozenset()
 
 #: THE MOST DOUBLED RULES `DOUBLED_ALREADY` MAY EXCUSE, AS A LITERAL, AND IT IS
 #: ONLY EVER LOWERED, the same arrangement as `ALLOWANCE_CEILING` above. When one
-#: of the three is repaired, delete its heading and lower this number in the same
-#: change.
-DOUBLED_CEILING = 3
+#: of them is repaired, delete its heading and lower this number in the same
+#: change. Three until 2026-12-24, when joining eleven branches' entries repaired them.
+DOUBLED_CEILING = 0
 
 
 def doubled_rules(lines: list[str]) -> list[tuple[int, str]]:

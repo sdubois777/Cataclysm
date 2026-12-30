@@ -42,6 +42,16 @@
  */
 namespace CataclysmWarVowsV5gTest
 {
+	/** One step of a device and the quarter of a second of frames after it, in which it moves. */
+	void WarVowsV5gStepAndFrames(ACataclysmMinion* Device)
+	{
+		ACataclysmMinion::GadgetStep(Device);
+		for (int32 Frame = 0; Frame < 15 && IsValid(Device); ++Frame)
+		{
+			Device->Tick(ACataclysmMinion::DeviceStepSeconds / 15.0f);
+		}
+	}
+
 	constexpr float WarVowsV5gMetre = 100.0f;
 
 	/** One flat stat row, with the tag it requires or none. */
@@ -467,7 +477,7 @@ CATACLYSM_WAR_VOWS_V5G_TEST(FCataclysmWarVowsV5gFollowingTest,
 	TestTrue(TEXT("with no room it moves to the aim, 30 m from the player"),
 			 FVector::Dist2D(Gadget->GetActorLocation(), Aim) < 1.0f);
 	const float Walk = Player.Character->GetCharacterMovement()->MaxWalkSpeed;
-	ACataclysmMinion::GadgetStep(Gadget);
+	WarVowsV5gStepAndFrames(Gadget);
 	TestEqual(TEXT("and its next step follows from there"), static_cast<float>(FVector::Dist2D(Gadget->GetActorLocation(), FVector::ZeroVector)),
 			  30.0f * WarVowsV5gMetre
 				  - Walk * UCataclysmCommand::CommandedWalkSpeedShareOfCommander * ACataclysmMinion::DeviceStepSeconds,

@@ -129,7 +129,9 @@ def test_psychic_bolt_is_sent_on_past_where_its_target_stood() -> None:
     assert arguments[:3] == ["this", "From", "OnPastTheAim(From, AimedAt)"], (
         "Psychic Bolt must be sent on past where its target stood, as a pillar shot is (ruled 2026-12-06); it fires "
         f"with {arguments[:3]}")
-    assert "FloorUnder(this,GetActorLocation())" in squeezed(body), (
+    assert "constFVectorFrom=ShotLeavesFrom(AimedAt);" in squeezed(body), "it starts where the boss says its shot leaves it"
+    leaves = body_of(read_code(PSYKER), "FVector ACataclysmPsykerCharacter::ShotLeavesFrom")
+    assert "FloorUnder(this,GetActorLocation())+FVector(0.0,0.0,PsychicBoltHeightCm)" in squeezed(leaves), (
         "Psychic Bolt must start from the floor under the boss and not from its middle, which is above the player's head")
 
 

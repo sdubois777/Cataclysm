@@ -58,6 +58,8 @@ public:
 	static constexpr float DesignedEvasionPercent = 0.0f;
 	static constexpr float DesignedEnergyShieldFraction = 0.0f;
 	static constexpr float DesignedWalkSpeedCmPerSecond = 300.0f;
+	/** How fast `Jog_Fwd` carries its feet, within about 20 cm/s: measured on 2026-12-24 from pictures of a walk (game/docs/enemy-source-assets.md). */
+	static constexpr float MeasuredJogCmPerSecond = 375.0f;
 	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
 
 	/** The model's body radius, 0.48 m. The height is the Succubus's, a judgement: Murdock's mesh was not measured. */

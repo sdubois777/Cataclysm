@@ -13,15 +13,19 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -72,6 +76,14 @@ namespace CataclysmModelLookShots
 		// THE HARD CASE FOR WHAT IS BLACK (the coordinator, 2026-12-23): it must be read by its wet edge and by its movement.
 		{TEXT("black"), TEXT("0E0C0B"), 0.85f},
 	};
+
+	/** FOR A LIST IN THE DUNGEON'S LIGHT, and alone there. Its colour is only for a room without the film's stone: with this light it is as bright. */
+	constexpr FFloor DungeonFloor[] = {{TEXT("dungeon"), TEXT("4A4742"), 0.9f}};
+
+	TConstArrayView<FFloor> FloorsOf(const FList& List)
+	{
+		return List.bInTheDungeonsLight ? MakeConstArrayView(DungeonFloor) : MakeConstArrayView(Floors);
+	}
 
 	TArray<FList>& Lists()
 	{
@@ -183,8 +195,73 @@ namespace CataclysmModelLookShots
 		}
 	}
 
+	/** THE LIGHT CHOSEN FOR THE DUNGEONS on 2026-12-23, as `CataclysmDungeonLightShots.cpp` of feat/dungeon-light-and-stone lays it on. */
+	void WearTheDungeonsLight(UWorld* World)
+	{
+		int32 Lights = 0;
+		for (TActorIterator<ADirectionalLight> Sun(World); Sun; ++Sun)
+		{
+			Sun->SetActorRotation(FRotator(-45.0f, 150.0f, 0.0f));
+			Sun->GetLightComponent()->SetIntensity(3.5355f);
+			Sun->GetLightComponent()->SetLightColor(FLinearColor(1.0f, 0.93f, 0.84f));
+			++Lights;
+		}
+		for (TActorIterator<ASkyLight> Sky(World); Sky; ++Sky)
+		{
+			Sky->GetLightComponent()->SetIntensity(8.32f);
+			Sky->GetLightComponent()->SetLightColor(FLinearColor(1.0f, 0.78f, 0.58f));
+			++Lights;
+		}
+		if (Lights != 2)
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: %d lights were set and not 2, so this is not the dungeon's light"), Lights);
+		}
+	}
+
+	void PaintGrey(USkeletalMeshComponent& Body, const TCHAR* ColourHex)
+	{
+		UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/Materials/M_FX_TestFloor.M_FX_TestFloor"));
+		if (!Look || !Look->CheckMaterialUsage_Concurrent(MATUSAGE_SkeletalMesh))
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: M_FX_TestFloor is not there or not made for bodies, so a body is not grey"));
+			return;
+		}
+		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Look, &Body);
+		Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColourHex)));
+		Paint->SetScalarParameterValue(TEXT("Rough"), 0.6f);
+		for (int32 Slot = 0; Slot < Body.GetNumMaterials(); ++Slot)
+		{
+			Body.SetMaterial(Slot, Paint);
+		}
+	}
+
 	void LayFloor(FRun& Run, const FFloor& Floor)
 	{
+		if (Run.List.bInTheDungeonsLight && Run.Room.IsValid())
+		{
+			WearTheDungeonsLight(Run.World.Get());
+			// THE STONE ITSELF, when somebody has copied `Content/Models/Dungeon` here: it is not in this branch (2026-12-24). `Content/Film` holds an
+			// older one with larger, paler slabs, on which the sunlit floor is at 102 of 255 instead of 60 to 75.
+			UMaterialInterface* const Stone[] = {LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Models/Dungeon/M_Dungeon_Floor.M_Dungeon_Floor")),
+												 LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Models/Dungeon/M_Dungeon_Wall.M_Dungeon_Wall"))};
+			UInstancedStaticMeshComponent* const Parts[2][2] = {{Run.Room->Ground.Get(), Run.Room->ChamberGround.Get()},
+																{Run.Room->Walls.Get(), Run.Room->ChamberWalls.Get()}};
+			if (Stone[0] && Stone[1])
+			{
+				for (int32 Kind = 0; Kind < 2; ++Kind)
+				{
+					for (UInstancedStaticMeshComponent* Part : Parts[Kind])
+					{
+						if (Part)
+						{
+							Part->SetMaterial(0, Stone[Kind]);
+						}
+					}
+				}
+				return;
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS: the dungeon's own stone is not there, so the floor is plain"));
+		}
 		UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/Materials/M_FX_TestFloor.M_FX_TestFloor"));
 		if (!Floor.ColourHex || !Look || !Run.Room.IsValid())
 		{
@@ -288,6 +365,18 @@ namespace CataclysmModelLookShots
 		{
 			UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: no follower could be made; the pictures show none"));
 		}
+		if (Run.List.bInTheDungeonsLight)
+		{
+			for (const TWeakObjectPtr<AActor>& One : Run.Staged)
+			{
+				const ACharacter* Body = Cast<ACharacter>(One.Get());
+				if (Body && Body->GetMesh())
+				{
+					PaintGrey(*Body->GetMesh(), TEXT("4C4C4F"));
+				}
+			}
+			PaintGrey(*Player.GetMesh(), TEXT("4C4C4F"));
+		}
 		return true;
 	}
 
@@ -317,7 +406,7 @@ namespace CataclysmModelLookShots
 
 	void Do(FRun& Run, int32 Frame)
 	{
-		if (Frame == 0)
+		if (Frame == 0 && !Run.List.bInTheDungeonsLight)
 		{
 			ACataclysmTelegraphMarker::ShowCircle(Run.Staged[0].Get() ? Run.Staged[0].Get() : Run.Player.Get(), Run.Spot(WarningAt),
 												  WarningRadiusCm, Run.List.Seconds);
@@ -487,7 +576,8 @@ namespace CataclysmModelLookShots
 				return true;
 			}
 		}
-		const FFloor& Floor = Floors[Run.FloorNumber];
+		const TConstArrayView<FFloor> Its = FloorsOf(Run.List);
+		const FFloor& Floor = Its[Run.FloorNumber];
 		// THE DUNGEON'S OWN FLOOR IS FILMED FIRST, because what is laid on it stays.
 		Run.Floor = Floor.Name;
 		if (Run.Frame == 0)
@@ -518,7 +608,7 @@ namespace CataclysmModelLookShots
 			Run.bFilming = true;
 			return true;
 		}
-		if (++Run.FloorNumber == UE_ARRAY_COUNT(Floors))
+		if (++Run.FloorNumber == Its.Num())
 		{
 			Run.Cost = 0;
 		}

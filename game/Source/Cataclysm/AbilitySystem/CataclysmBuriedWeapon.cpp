@@ -6,6 +6,8 @@
 // For the colour of what the throwing skill shows on it, and those looks. 2026-12-23.
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
@@ -20,6 +22,7 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmBodySlide.h"
 // For drawing the weapon in the creature it is buried in. Issue #2872.
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -105,14 +108,14 @@ namespace CataclysmBuriedWeaponLeap
 		const FName Type = TypeDrawnAs(Thrower, SkillTags);
 		FCataclysmVisualPlace Place;
 		Place.At = From;
-		Place.Toward = Next.GetActorLocation();
+		Place.Toward = FCataclysmBodySlide::SeenAt(Next);
 		Place.Body = &Next;
 		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::TornFree, Type, Place);
 		if (!bLanded)
 		{
 			return;
 		}
-		Place.At = Next.GetActorLocation();
+		Place.At = FCataclysmBodySlide::SeenAt(Next);
 		Place.Toward = Place.At + (Place.At - From).GetSafeNormal2D() * 100.0;
 		FCataclysmSkillVisuals::Play(Thrower, SkillRow, ECataclysmVisualMoment::Hit, Type, Place);
 	}
@@ -186,7 +189,15 @@ FName UCataclysmBuriedWeapon::WeaponBaseFor(const FGameplayTagContainer& InSkill
 
 bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 {
-	const bool bDrawn = DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
+	// A SKILL WHOSE OWN FIGURE IS WHAT LODGES has no weapon in the body beside it (Hungering Soul's starved face).
+	const bool bOwnFigure = FCataclysmSkillBodies::BuriesItsOwnFigure(SkillRow);
+	if (bOwnFigure && DrawnWeapon)
+	{
+		// ONE THAT ANOTHER SKILL LODGED HERE BEFORE IT.
+		DrawnWeapon->DestroyComponent();
+		DrawnWeapon = nullptr;
+	}
+	const bool bDrawn = !bOwnFigure && DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
 
 	// WHAT THE THROWING SKILL SHOWS ON IT, begun again where it now is. The looks are the thrower's, so nothing without one.
 	FCataclysmSkillVisuals::EndLasting(Looks);
@@ -224,7 +235,7 @@ USceneComponent* UCataclysmBuriedWeapon::PartNearest(const AActor& Host, const F
 		}
 		return Drawn;
 	}
-	return Host.GetRootComponent();
+	return FCataclysmBodySlide::HangsOn(Host);
 }
 
 bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
@@ -594,6 +605,9 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			Delivery.SkillTagsWithNoSkill = &Carried.SkillTags;
 			// AND THE THROWING SKILL'S ROW, so the leap scales by that skill's level and credits it. Issue #2764, 2a.
 			Delivery.SkillRowWithNoSkill = Carried.SkillRow;
+			// AND WHAT IS LAID BELOW BY THE THROWING ROW'S OWN SENTENCE, which this blow does not roll as well.
+			Delivery.AilmentsItsSkillLays =
+				UCataclysmSkillTemplate::AilmentsABlowLays(Credited, Carried.bBurns, Carried.StatedAilment);
 
 			// AND ITS BLOW IS SEEN AS THE SKILL'S (`ShowTheLeap`), so not as the general burst too: it names no skill that would say so.
 			const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(
@@ -638,9 +652,13 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 				if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
 							 || UCataclysmAilments::BlowCanCarryABleed(NextHost, Resolved.DealtToHealth)))
 				{
-					UCataclysmAilments::Apply(Credited, NextHost, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
-						/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
-						/*SkillRowWithNoSkill=*/Carried.SkillRow);
+					FCataclysmStatedAilment Stated;
+					Stated.ChancePercent += UCataclysmSkillTemplate::EveryBlowChanceOf(Credited, *Kind);
+					Stated.SkillTags = &Carried.SkillTags;
+					Stated.bCritical = Resolved.bWasCritical;
+					Stated.SkillTagsWithNoSkill = &Carried.SkillTags;
+					Stated.SkillRowWithNoSkill = Carried.SkillRow;
+					UCataclysmAilments::LayStated(Credited, NextHost, *Kind, Stated);
 				}
 			}
 
@@ -663,7 +681,8 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 					UCataclysmTargeting::AbilitySystemOf(Credited), Carried.SkillTags,
 					/*EnemiesHit=*/1);
 				UCataclysmSkillTemplate::NoteBlowLanded(
-					Credited, NextHost, NextWhere, bFromBehind, Resolved.bWasCritical);
+					Credited, NextHost, NextWhere, bFromBehind, Resolved.bWasCritical, /*BySkill=*/nullptr, /*ByUse=*/0,
+					Carried.StatedAilment);
 			}
 
 			// THE WEAPON IS NOW THE NEXT HOST'S, credited to whoever this blow was, which is what makes it go on. Copied
@@ -768,6 +787,7 @@ UCataclysmWaitingWeapon* UCataclysmWaitingWeapon::ReturnTo(AActor* Thrower, cons
 		TEXT("%s%s weapon returns to %s from %.1f m away, back in %.2f s and waiting %.0f s for the next blow it lands."),
 		UCataclysmBuriedWeapon::LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Carried.SkillName), *GetNameSafe(Thrower),
 		DistanceCm / 100.0f, Waiting->ArrivesAtSeconds - Now, WaitsSeconds);
+	FCataclysmDeathLooks::SoulComesBackTo(*Thrower, Carried.SkillRow);
 	return Waiting;
 }
 
@@ -834,9 +854,12 @@ bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target, bool
 	{
 		if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment))
 		{
-			UCataclysmAilments::Apply(Attacker, Target, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
-				/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
-				/*SkillRowWithNoSkill=*/Carried.SkillRow);
+			FCataclysmStatedAilment Stated;
+			Stated.SkillTags = &Carried.SkillTags;
+			Stated.bCritical = bCritical;
+			Stated.SkillTagsWithNoSkill = &Carried.SkillTags;
+			Stated.SkillRowWithNoSkill = Carried.SkillRow;
+			UCataclysmAilments::LayStated(Attacker, Target, *Kind, Stated);
 		}
 	}
 	UE_LOG(LogCataclysm, Display, TEXT("%s%s weapon, waiting on %s, lodges in %s, struck by its blow."),

@@ -1,0 +1,14 @@
+{"type": "Death", "file": "death_staff_and_sword", "at_most": 30, "parts": [
+    {"weapon": "Staff", "take": "basic", "says": "Staff: basic attack", "mode": "after", "from": 0.1, "to": 2.0},
+    {"weapon": "Staff", "take": "grasping_dead", "says": "Grasping Dead", "mode": "after", "from": 0.2, "to": 3.0},
+    {"weapon": "Staff", "take": "marrow_lance", "says": "Marrow Lance", "mode": "after", "from": 0.2, "to": 2.0},
+    {"weapon": "Staff", "take": "bone_choir", "says": "Bone Choir", "mode": "after", "from": 0.2, "to": 3.4},
+    {"weapon": "Staff", "take": "wraithwalk", "says": "Wraithwalk", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Staff", "take": "grave_mouth", "says": "Grave Mouth", "mode": "after", "from": 2.0, "to": 5.4},
+    {"weapon": "Sword", "take": "basic", "says": "Sword: basic attack", "mode": "after", "from": 0.1, "to": 1.7},
+    {"weapon": "Sword", "take": "cold_blood", "says": "Cold Blood", "mode": "after", "from": 0.2, "to": 2.6},
+    {"weapon": "Sword", "take": "mercy_stroke", "says": "Mercy Stroke", "mode": "after", "from": 0.2, "to": 2.2},
+    {"weapon": "Sword", "take": "danse_macabre", "says": "Danse Macabre", "mode": "after", "from": 0.2, "to": 2.8},
+    {"weapon": "Sword", "take": "pale_stride", "says": "Pale Stride", "mode": "after", "from": 0.2, "to": 1.8},
+    {"weapon": "Sword", "take": "death_warrant", "says": "Death Warrant", "mode": "after", "from": 0.2, "to": 4.4}
+]}

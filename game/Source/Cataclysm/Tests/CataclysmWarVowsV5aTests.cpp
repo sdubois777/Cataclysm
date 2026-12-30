@@ -37,6 +37,16 @@
  */
 namespace CataclysmWarVowsV5aTest
 {
+	/** One step of a device and the quarter of a second of frames after it, in which it moves. */
+	void WarVowsV5aStepAndFrames(ACataclysmMinion* Device)
+	{
+		ACataclysmMinion::GadgetStep(Device);
+		for (int32 Frame = 0; Frame < 15 && IsValid(Device); ++Frame)
+		{
+			Device->Tick(ACataclysmMinion::DeviceStepSeconds / 15.0f);
+		}
+	}
+
 	constexpr float WarVowsV5aMetre = 100.0f;
 
 	/** One flat stat line for `SetStatInputs`. */
@@ -177,20 +187,20 @@ CATACLYSM_WAR_VOWS_V5A_TEST(FCataclysmWarVowsV5aCreepTest,
 		return false;
 	}
 	const FVector Start = Spike->GetActorLocation();
-	ACataclysmMinion::GadgetStep(Spike);
+	WarVowsV5aStepAndFrames(Spike);
 	TestEqual(TEXT("control: without the stats a step moves nothing"),
 			  static_cast<float>(FVector::Dist2D(Spike->GetActorLocation(), Start)), 0.0f, 0.01f);
 
 	Player.Holds({{ACataclysmMinion::TrapCreepMetresPerSecondStat, 3.0f},
 				  {ACataclysmMinion::TrapCreepReachMetresStat, 10.0f}});
-	ACataclysmMinion::GadgetStep(Spike);
+	WarVowsV5aStepAndFrames(Spike);
 	TestEqual(TEXT("with them, one step moves it 75 cm"), static_cast<float>(FVector::Dist2D(Spike->GetActorLocation(), Start)), 75.0f, 0.5f);
 	TestTrue(TEXT("toward the creature"), Spike->GetActorLocation().X > Start.X);
 
 	Near->Destroy();
 	WarVowsV5aCreatureAt(World, Spike->GetActorLocation() + East * 12.0f);
 	const FVector Held = Spike->GetActorLocation();
-	ACataclysmMinion::GadgetStep(Spike);
+	WarVowsV5aStepAndFrames(Spike);
 	TestEqual(TEXT("control: a creature 12 m away draws nothing"), static_cast<float>(FVector::Dist2D(Spike->GetActorLocation(), Held)), 0.0f,
 			  0.01f);
 
@@ -202,12 +212,63 @@ CATACLYSM_WAR_VOWS_V5A_TEST(FCataclysmWarVowsV5aCreepTest,
 		return false;
 	}
 	const FVector SlowStart = Slow->GetActorLocation();
-	ACataclysmMinion::GadgetStep(Slow);
+	WarVowsV5aStepAndFrames(Slow);
 	TestEqual(TEXT("control: an unarmed skill trap does not creep"),
 			  static_cast<float>(FVector::Dist2D(Slow->GetActorLocation(), SlowStart)), 0.0f, 0.01f);
 	Slow->BeginSkillTrapArming(0.0f);
-	ACataclysmMinion::GadgetStep(Slow);
+	WarVowsV5aStepAndFrames(Slow);
 	TestEqual(TEXT("and armed, it creeps 75 cm"), static_cast<float>(FVector::Dist2D(Slow->GetActorLocation(), SlowStart)), 75.0f, 0.5f);
+	return true;
+}
+
+CATACLYSM_WAR_VOWS_V5A_TEST(FCataclysmWarVowsV5aCreepsEveryFrameTest,
+	"Cataclysm.WarVowsV5a.ACreepingTrapMovesInEveryFrameAndItsStepOnlyChoosesTheEnemy")
+{
+	using namespace CataclysmWarVowsV5aTest;
+	// UNTIL 2026-12-24 ITS STEP MOVED IT 75 cm AT ONCE, four times a second. Now the step chooses the enemy and moves
+	// nothing, and each frame of a sixtieth of a second carries it 5 cm. THE CONTROLS: without the stats it does not tick,
+	// and once its enemy is gone it stops, in the same frame and with its next step.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FWarVowsV5aPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FVector East(WarVowsV5aMetre, 0.0f, 0.0f);
+	ACataclysmMinion* Spike = WarVowsV5aMachineAt(Player.Character, East * 20.0f, TEXT("SpikeTrap"));
+	ACataclysmEnemyCharacter* Near = WarVowsV5aCreatureAt(World, East * 28.0f);
+	if (!TestTrue(TEXT("set-up: a Spike Trap and a creature"), Spike && Near))
+	{
+		return false;
+	}
+	ACataclysmMinion::GadgetStep(Spike);
+	TestFalse(TEXT("control: without the stats it does not tick"), Spike->IsActorTickEnabled());
+	Player.Holds({{ACataclysmMinion::TrapCreepMetresPerSecondStat, 3.0f},
+				  {ACataclysmMinion::TrapCreepReachMetresStat, 10.0f}});
+	const FVector Start = Spike->GetActorLocation();
+	ACataclysmMinion::GadgetStep(Spike);
+	TestEqual(TEXT("the step itself moves nothing"),
+			  static_cast<float>(FVector::Dist2D(Spike->GetActorLocation(), Start)), 0.0f, 0.01f);
+	TestTrue(TEXT("and from now on it ticks"), Spike->IsActorTickEnabled());
+	for (int32 Index = 0; Index < 5; ++Index)
+	{
+		const FVector Before = Spike->GetActorLocation();
+		Spike->Tick(1.0f / 60.0f);
+		TestEqual(*FString::Printf(TEXT("frame %d carries it 5 cm"), Index + 1),
+				  static_cast<float>(FVector::Dist2D(Spike->GetActorLocation(), Before)), 5.0f, 0.05f);
+	}
+	Near->Destroy();
+	const FVector Held = Spike->GetActorLocation();
+	Spike->Tick(1.0f / 60.0f);
+	TestEqual(TEXT("control: with its enemy gone it stands"),
+			  static_cast<float>(FVector::Dist2D(Spike->GetActorLocation(), Held)), 0.0f, 0.01f);
+	ACataclysmMinion::GadgetStep(Spike);
+	TestFalse(TEXT("and stops ticking at its next step"), Spike->IsActorTickEnabled());
 	return true;
 }
 

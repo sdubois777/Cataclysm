@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmBodyParts.h"
 
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Chaos/GeometryQueries.h"
 #include "Chaos/ImplicitObject.h"
@@ -106,7 +107,7 @@ bool FCataclysmBodyShapes::ReachIsOf(const USkeletalMeshComponent& Body) const
 
 bool FCataclysmBodyShapes::IsWithinTheReach(const USkeletalMeshComponent& Body, const FVector& Centre, float RadiusCm) const
 {
-	return FVector::DistSquared(Body.GetComponentLocation(), Centre) <= FMath::Square(ReachCm + RadiusCm + BodyPartRoundingCm);
+	return FVector::DistSquared(FCataclysmBodySlide::StandsByTheRules(Body).GetLocation(), Centre) <= FMath::Square(ReachCm + RadiusCm + BodyPartRoundingCm);
 }
 
 void FCataclysmBodyShapes::BringUpToDate(const USkeletalMeshComponent& Body)
@@ -199,7 +200,8 @@ bool FCataclysmBodyShapes::TouchedBySphere(const USkeletalMeshComponent& Body, c
 		return false;
 	}
 	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
-	const FTransform& InWorld = Body.GetComponentTransform();
+	// WHERE THE RULES HAVE IT, and not where a push is still seen to carry it.
+	const FTransform InWorld = FCataclysmBodySlide::StandsByTheRules(Body);
 	const Chaos::FSphere Sphere(Chaos::FVec3(0.0), RadiusCm);
 	const Chaos::FRigidTransform3 SphereAt(Centre, FQuat::Identity);
 	bool bTouched = false;
@@ -246,12 +248,12 @@ bool FCataclysmBodyShapes::MetByRay(const USkeletalMeshComponent& Body, const FV
 		return false;
 	}
 	BringUpToDate(Body);
-	if (!IsWithinTheReach(Body, FMath::ClosestPointOnSegment(Body.GetComponentLocation(), From, To), 0.0f))
+	if (!IsWithinTheReach(Body, FMath::ClosestPointOnSegment(FCataclysmBodySlide::StandsByTheRules(Body).GetLocation(), From, To), 0.0f))
 	{
 		return false;
 	}
 	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
-	const FTransform& InWorld = Body.GetComponentTransform();
+	const FTransform InWorld = FCataclysmBodySlide::StandsByTheRules(Body);
 	bool bMet = false;
 	for (const FPart& Part : Parts)
 	{
@@ -379,7 +381,7 @@ ACataclysmCharacterBase* UCataclysmBodyParts::FirstMetByRay(const FVector& From,
 	for (const FCataclysmSignedInBody& Each : SignedIn)
 	{
 		if (!Each.Body
-			|| !Each.Shapes->MayReach(*Each.Body, FMath::ClosestPointOnSegment(Each.Body->GetComponentLocation(), From, To), 0.0f)
+			|| !Each.Shapes->MayReach(*Each.Body, FMath::ClosestPointOnSegment(FCataclysmBodySlide::StandsByTheRules(*Each.Body).GetLocation(), From, To), 0.0f)
 			|| !Each.Character || !Each.Character->GetActorEnableCollision())
 		{
 			continue;

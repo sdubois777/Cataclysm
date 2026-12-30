@@ -36,6 +36,11 @@ bool FCataclysmEveryBodyMovesTest::RunTest(const FString&)
 		// BY NAME FIRST: a texture need not be loaded to know that it is no body. A body is SK_ and a clip lies in a folder Clips.
 		const FString Name = FPaths::GetBaseFilename(File);
 		const bool bClip = File.Contains(TEXT("/Clips/"));
+		// A WHIP HAS BONES AND IS NO BODY: its rope is reckoned and plays no clip (2026-12-25).
+		if (File.Contains(TEXT("/Models/Weapons/")))
+		{
+			continue;
+		}
 		FString Package;
 		if ((!bClip && !Name.StartsWith(TEXT("SK_"))) || !FPackageName::TryConvertFilenameToLongPackageName(File, Package))
 		{

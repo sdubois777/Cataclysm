@@ -303,14 +303,14 @@ bool FCataclysmCityScreenFallenVoidStacksTest::RunTest(const FString& Parameters
 			 Status.Contains(TEXT("retaking it clears them")));
 	TestFalse(TEXT("and still gives no defence figure"), Status.Contains(TEXT("defence")));
 
-	// THE CONTROLS: A CITY FALLEN WITH NO STACKS, AND AN ERASED ONE, READ AS
-	// THEY ALWAYS DID.
+	// THE CONTROL: A CITY FALLEN WITH NO STACKS READS AS IT ALWAYS DID. AN ERASED ONE SAYS HOW MANY IT HAD, since
+	// 2026-12-30, so a player who last saw it with fewer than ten can tell why.
 	TestEqual(TEXT("CONTROL: a city fallen with no stacks reads as before"),
 			  UCataclysmCityScreenLayout::StatusTextFor(Run, 1),
 			  FString(TEXT("Fallen. Nothing can be built here until it is retaken.")));
-	TestEqual(TEXT("CONTROL: an erased city reads as before, its ten stacks unmentioned"),
+	TestEqual(TEXT("an erased city names its ten stacks"),
 			  UCataclysmCityScreenLayout::StatusTextFor(Run, 3),
-			  FString(TEXT("Erased by the Void. It can never be retaken.")));
+			  FString(TEXT("Erased by the Void with 10 Void stacks. It can never be retaken.")));
 
 	return true;
 }
@@ -1063,7 +1063,7 @@ bool FCataclysmCityScreenQuestKindTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the Quest dungeon on the first city is named a Quest dungeon"), OnTheFirst[0],
 			  FString(TEXT("Elite Quest, 22 floors, walk 22 days, 7 days until it bites")));
 	TestEqual(TEXT("and so is the one on the second"), OnTheSecond[0],
-			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites. Clearing it takes the strength of one "
+			  FString(TEXT("Elite Quest, 23 floors, walk 23 days, 15 days until it bites, its Abomination of its base strength. Clearing it takes the strength of one "
 						   "ordinary dungeon off the last boss of Death.")));
 	TestEqual(TEXT("CONTROL: the Basic dungeon beside it names its sub-type only"), OnTheSecond[1],
 			  FString(TEXT("Elite, 9 floors, walk 9 days, 30 days until it bites")));

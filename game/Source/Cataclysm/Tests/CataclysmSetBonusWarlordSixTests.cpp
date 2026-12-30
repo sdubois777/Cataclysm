@@ -351,6 +351,7 @@ bool FCataclysmWarlordSixTauntTargetTest::RunTest(const FString&)
 
 	FWarlordCreature Player(World, FVector::ZeroVector, ECataclysmTeam::Players);
 	FWarlordCreature Enemy(World, FVector(4 * M, 0, 0), ECataclysmTeam::Monsters);
+	Enemy.Actor->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f)); // It looks at the player (issue #3188).
 	ACataclysmMinion* Taunter = ImpOf(Player.Actor, FVector(0, 8 * M, 0));
 	if (!TestNotNull(TEXT("set-up: an imp of the player's to taunt with"), Taunter))
 	{
@@ -500,6 +501,7 @@ bool FCataclysmWarlordSixTaunterGoesTest::RunTest(const FString&)
 
 	FWarlordCreature Player(World, FVector::ZeroVector, ECataclysmTeam::Players);
 	FWarlordCreature First(World, FVector(4 * M, 0, 0), ECataclysmTeam::Monsters);
+	First.Actor->SetActorRotation(FRotator(0.0f, 180.0f, 0.0f)); // It looks at the player (issue #3188).
 	FWarlordCreature Second(World, FVector(-4 * M, 0, 0), ECataclysmTeam::Monsters);
 	ACataclysmMinion* Dies = ImpOf(Player.Actor, FVector(0, 8 * M, 0));
 	ACataclysmMinion* Goes = ImpOf(Player.Actor, FVector(0, -8 * M, 0));
@@ -811,6 +813,7 @@ bool FCataclysmWarlordSixBlowTest::RunTest(const FString&)
 	Wearer.AbilitySystem->SetStatInputs(WarhoundFlats(WarlordSixBonus()));
 	FWarlordCreature ImpsMark(World, FVector(0, -4 * M, 0), ECataclysmTeam::Monsters);
 	FWarlordCreature WarhoundsMark(World, FVector(0, 4 * M, 0), ECataclysmTeam::Monsters);
+	WarhoundsMark.Actor->SetActorRotation(FRotator(0.0f, -90.0f, 0.0f)); // It looks at the wearer (issue #3188).
 
 	ACataclysmMinion* Warhound = ACataclysmMinion::SummonWarhound(Wearer.Actor);
 	ACataclysmMinion* Imp = ImpOf(Wearer.Actor, FVector(-3 * M, 0, 0));

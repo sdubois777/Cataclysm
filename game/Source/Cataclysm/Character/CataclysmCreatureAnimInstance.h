@@ -76,18 +76,12 @@ public:
 							 float StartSeconds = 0.0f, bool bThenItsBeginning = true);
 
 	/**
-	 * From now on a clip on `Mesh` moves its bones apart where it says so. A skeleton may be set to take only the turning of its
-	 * bones out of a clip, so that one clip fits bodies of other measures; what falls to pieces needs the places too. Nothing on a
-	 * mesh without this instance.
-	 */
-	static void LetBonesLeaveTheirPlaces(USkeletalMeshComponent* Mesh);
-
-	/**
 	 * From now on a weapon that hangs on `WeaponBone` stays in the hand, whatever plays. That bone hangs from the root and not from the
 	 * hand: between two clips the hand goes round in an arc and the bone straight, and the palm left a scythe's shaft by up to 32 cm
 	 * (worked out 2026-12-23; 1.1 cm this way). So a clip keeps there not where the weapon IS but HOW IT LIES IN THE HAND, as a movement
 	 * away from the bone's place at rest, and it is put into the hand after all blending. IN A CLIP THAT DOES NOT MOVE THE BONE the
-	 * weapon lies in the hand as at rest. NOT FOR A CLIP OF THE PLAYER'S (`PM_Own_*`), which holds the place itself. Nothing on a mesh
+	 * weapon lies in the hand as at rest. THE SKELETON HAS TO TAKE THE PLACES of that bone and of those it hangs from out of a clip
+	 * (`EBoneTranslationRetargetingMode::Animation`); the player's does. NOT FOR A CLIP OF THE PLAYER'S (`PM_Own_*`), which holds the place itself. Nothing on a mesh
 	 * without this instance or without that bone.
 	 */
 	static void LetTheHandKeepItsWeapon(USkeletalMeshComponent* Mesh);
@@ -101,6 +95,17 @@ public:
 	 * body made in this moment would be drawn once in the pose it was built in, arms spread, before its clip is seen.
 	 */
 	static void ShowTheFirstMoment(USkeletalMeshComponent* Mesh);
+
+	/**
+	 * Holds the one-shot in the slot `AtSeconds` into its clip, until another is played or `StopOneShots`: its pose stays
+	 * and its time stands. Below nought, at the moment it has reached. For the Warlord's stone, which holds one pose of
+	 * its clip and must never show what follows it, however long a frame took. On a mesh without this instance the
+	 * single-node clip is stopped there. False when nothing plays.
+	 */
+	static bool HoldOneShots(USkeletalMeshComponent* Mesh, float AtSeconds = -1.0f);
+
+	/** How far into its clip the newest one-shot in the slot is, in seconds; below nought when none plays. Read by tests. */
+	static float OneShotPosition(const USkeletalMeshComponent* Mesh);
 
 	/** Stops every one-shot in the slot, blending out over `BlendOutSeconds`; nothing on a mesh without this instance. */
 	static void StopOneShots(USkeletalMeshComponent* Mesh, float BlendOutSeconds = DefaultBlendSeconds);
@@ -132,6 +137,20 @@ public:
 	/** Takes what `HoldOver` laid over it off again, within `BlendSeconds`. */
 	static void LetGo(USkeletalMeshComponent* Mesh, float BlendSeconds);
 
+	/**
+	 * Lays over what plays, once, how `Clip` moves away from its own first moment: only on `FromBone` and what hangs from it, and
+	 * only the turning of the bones. The loop runs on under it, so one that walks walks on. For a flinch. How long it lasts, or 0
+	 * on a mesh without this instance.
+	 */
+	static float JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone);
+
+	/** Lets what `JoltOver` laid over it go, within `JoltStopsInSeconds`. */
+	static void StopJolt(USkeletalMeshComponent* Mesh);
+	static constexpr float JoltStopsInSeconds = 0.05f;
+
+	/** Whether a one-shot plays, its blending out included. */
+	static bool PlaysAOneShot(const USkeletalMeshComponent* Mesh);
+
 	/** The clip laid over everything, or null when none is held; one that is only fading out is not held. */
 	UAnimSequence* GetHeldClip() const { return bHeld ? HeldClip : nullptr; }
 
@@ -156,6 +175,9 @@ public:
 	 */
 	bool bTentaclesTrail = false;
 
+	/** Whether what it plays now is a gait in which it bends and leans into the curves it runs. Drawing only. See `FCataclysmCurveBend`. */
+	bool bBendsIntoCurves = false;
+
 	/** The clip under the slot, its rate, whether it loops, and its time as of the last animation update. */
 	UAnimSequence* GetLoopClip() const { return LoopClip; }
 	float GetLoopRate() const { return LoopRate; }
@@ -179,7 +201,6 @@ private:
 	float LoopRate = 1.0f;
 	bool bLoopLooping = true;
 	float LoopStartSeconds = 0.0f;
-	bool bBonesLeaveTheirPlaces = false;
 	bool bHandKeepsItsWeapon = false;
 
 	/** Counts `PlayLoop` calls, so the proxy restarts the loop's time on each, the same clip included. */
@@ -191,6 +212,14 @@ private:
 
 	bool bHeld = false;
 	float HeldBlendSeconds = DefaultBlendSeconds;
+
+	/** See `JoltOver`. The requests are counted as those of the loop are. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> JoltClip;
+
+	FName JoltFromBone;
+	int32 JoltRequests = 0;
+	bool bJoltStops = false;
 
 	/** Copied back from the proxy after each update, for tests and the log. */
 	float HeldShareNow = 0.0f;

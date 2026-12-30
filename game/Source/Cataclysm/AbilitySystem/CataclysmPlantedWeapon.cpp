@@ -8,6 +8,8 @@
 #include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
@@ -16,7 +18,9 @@
 // For emptying and refilling the character's hands while the sword is standing
 // in the ground. Issue #1141.
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Animation/AnimInstance.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
@@ -198,6 +202,34 @@ void ACataclysmPlantedWeapon::ReturnAfter(float Seconds)
 	bComesBackByItself = true;
 }
 
+void ACataclysmPlantedWeapon::ComesBackAs(FName SkillRow, FName DamageType)
+{
+	SeenComingBackAs = SkillRow;
+	SeenComingBackIn = DamageType;
+}
+
+void ACataclysmPlantedWeapon::ShowItComeBack(AActor& Whose, FName SkillRow, FName DamageType, const FVector& From)
+{
+	if (UCataclysmSkillEffects::IsDead(&Whose) || !FCataclysmSkillVisuals::HasFor(SkillRow, ECataclysmVisualMoment::Recalled))
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = From;
+	Place.Toward = Whose.GetActorLocation();
+	Place.Body = &Whose;
+	FCataclysmSkillVisuals::Play(&Whose, SkillRow, ECataclysmVisualMoment::Recalled, DamageType, Place);
+
+	// AND ITS USER PULLS, unless the body is busy with another skill: the sword comes back in any case.
+	ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(&Whose);
+	const UAnimInstance* const Anim = Player && Player->GetMesh() ? Player->GetMesh()->GetAnimInstance() : nullptr;
+	const FCataclysmSkillMovement* const Last = Player ? Player->LastMovementBegun() : nullptr;
+	if (Anim && (!Anim->IsAnyMontagePlaying() || (Last && SkillRow == FName(Last->SkillRow))))
+	{
+		Player->PlaySkillMovement(SkillRow, ECataclysmMovementPart::End);
+	}
+}
+
 void ACataclysmPlantedWeapon::WaitToBeFetched()
 {
 	bWaitsToBeFetched = true;
@@ -330,7 +362,15 @@ void ACataclysmPlantedWeapon::ComeBack()
 
 	// DESTROYED, WHICH IS THE WHOLE OF IT, as the Strike's own end takes Buried Fire's sword out: `EndPlay` fills the
 	// hands again and gives the weapon's stats back, and `HeldBy` stops finding it, which is what the refused skills ask.
+	AActor* const Whose = Caster.Get();
+	const FVector Stood = GetActorLocation();
+	const FName As = SeenComingBackAs, In = SeenComingBackIn;
 	Destroy();
+	// AFTER THAT, because what flies back is a copy of what the hand holds.
+	if (Whose && !As.IsNone())
+	{
+		ShowItComeBack(*Whose, As, In, Stood);
+	}
 }
 
 void ACataclysmPlantedWeapon::EndPlay(const EEndPlayReason::Type Reason)

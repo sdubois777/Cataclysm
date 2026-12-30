@@ -334,7 +334,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNailDownLeapRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, ... pinning it and up to 3 more enemies
+ * "Nail Down becomes a vault: you leap onto the nearest enemy to your cursor within 12 meters, ... pinning it and up to 3 more enemies
  * within 1.5 meters of it for 3 seconds" (DEM-SPR-M-3), worn: a use of Nail Down reads Mode Leap and MaxTargets 4 where
  * its row states Charge and 1, and keeps its pin. Another Demonic movement skill reads its own mode and cap.
  */

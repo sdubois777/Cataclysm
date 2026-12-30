@@ -5,7 +5,7 @@ Runs inside the Unreal editor's Python interpreter, not the system Python:
     python tools/run_editor_python.py tools/generate_death_clips.py
 
 They go into `/Game/Models/DeathServants/Clips`, on the player's skeleton, whose bones the servants stand on. They are ours, so they are in
-git. A clip with a blow carries the marker the game waits for. A SECOND RUN WRITES INTO THE SAME CLIPS.
+git. A clip with a blow carries the marker the game waits for. A SECOND RUN WRITES INTO THE SAME CLIPS. `CATACLYSM_CLIPS="AS_Husk_Strikes AS_Husk_Flinches"` writes only those.
 
 THE SKELETON MAY BE SET TO TAKE ONLY THE TURNING of most bones out of a clip. That does not matter for a body that holds together. For one that
 falls apart it does, so the run says how many bones are set so, and each clip is read back without that setting.
@@ -17,12 +17,13 @@ import unreal
 
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "tools"))
 sys.dont_write_bytecode = True
+import generate_own_movements  # noqa: E402
 import own_bodies_death as dead  # noqa: E402
 import own_movements  # noqa: E402
 
 FOLDER = "/Game/Models/DeathServants/Clips"
 MESH = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"
-PER_SECOND = 60
+PER_SECOND = generate_own_movements.PER_SECOND
 MARKER_TRACK = "Cataclysm"
 
 
@@ -67,19 +68,7 @@ def write(name, base, parents, skeleton, mesh):
     frames = round(wanted["seconds"] * PER_SECOND)
     whole = [dead.as_a_clip_keeps_it(dead.pose(base, parents, name, frame / PER_SECOND), base, parents) for frame in range(frames + 1)]
     against = [own_movements.local(one, parents) for one in whole]
-    control = clip.get_editor_property("controller")
-    control.open_bracket("a servant's movement", False)
-    control.remove_all_bone_tracks(False)
-    control.set_frame_rate(unreal.FrameRate(PER_SECOND, 1), False)
-    control.set_number_of_frames(unreal.FrameNumber(frames), False)
-    for bone in base:
-        if not control.add_bone_curve(bone, False):
-            raise RuntimeError(f"{name}: no track for {bone}")
-        places = [unreal.Vector(*one[bone][0]) for one in against]
-        turns = [unreal.Quat(*one[bone][1]) for one in against]
-        if not control.set_bone_track_keys(bone, places, turns, [unreal.Vector(1.0, 1.0, 1.0)] * (frames + 1), False):
-            raise RuntimeError(f"{name}: {bone} took no keys")
-    control.close_bracket(False)
+    generate_own_movements.put_keys(clip, name, against)
     if wanted["strike"] is not None:
         unreal.AnimationLibrary.add_animation_notify_track(clip, MARKER_TRACK, unreal.LinearColor(1.0, 0.4, 0.1, 1.0))
         unreal.AnimationLibrary.remove_animation_notify_events_by_track(clip, MARKER_TRACK)
@@ -104,7 +93,10 @@ def write(name, base, parents, skeleton, mesh):
 def main():
     mesh = unreal.load_asset(MESH)
     skeleton = mesh.get_editor_property("skeleton")
-    names = sorted(dead.CLIPS)
+    only = os.environ.get("CATACLYSM_CLIPS", "").split()
+    if unknown := set(only) - set(dead.CLIPS):
+        raise RuntimeError(f"there are no such clips: {sorted(unknown)}")
+    names = sorted(only or dead.CLIPS)
     base, parents = at_rest(skeleton, clip_named(names[0], skeleton, mesh))
     for name in names:
         write(name, base, parents, skeleton, mesh)

@@ -1060,6 +1060,10 @@ CATACLYSM_TEST(FCataclysmSkillTrapBarAndTintTest,
 	const FCataclysmSkillBarSlot Converted = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Special);
 	TestTrue(TEXT("converted, the Special box is a trap's"), Converted.bIsASkillTrap);
 	TestEqual(TEXT("it reads Trap"), Converted.Name, UCataclysmSkillBar::SkillTrapName());
+	TestFalse(TEXT("control: the skill has a picture"), Plain.PicturePath.IsEmpty());
+	TestEqual(TEXT("which the trap keeps"), Converted.PicturePath, Plain.PicturePath);
+	TestTrue(TEXT("with its name under the box, as the picture does not say it is a trap"),
+		UCataclysmSkillBar::NameIsWritten(Converted) && !UCataclysmSkillBar::NameIsWritten(Plain));
 	TestEqual(TEXT("and the traps standing over the most, none yet"), UCataclysmSkillBar::SkillTrapTextFor(Converted),
 		FString(TEXT("Traps 0")));
 	TestEqual(TEXT("with no sweep before a press"), Converted.CooldownRemaining, 0.0f, 0.001f);

@@ -4,6 +4,8 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
@@ -386,6 +388,79 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherSpitsTest, "Cataclysm.Watcher.ItSpitsAnE
 	return true;
 }
 
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherWalksOutTest, "Cataclysm.Watcher.ItWalksOutOfASpitOnceTheEyeHasLeftAndItsEyesGrowBrighterForAStare")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/true);
+	ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: it has its brain"), Brain))
+	{
+		return false;
+	}
+	// STRAIGHT AHEAD AND 8 M OFF, out of the reach of its limbs: a Stare.
+	Fight.PutThePlayer(0.0, 800.0);
+	for (int32 Steps = 0; Steps < 100 && Brain->WindingUpAbility != FWatcher::StareAbility; ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	if (!TestEqual(TEXT("set-up: it begins a stare"), Brain->WindingUpAbility, static_cast<int32>(FWatcher::StareAbility)))
+	{
+		return false;
+	}
+	PassWithTheEyes(Fight, Boss, 1.0f);
+	TestTrue(FString::Printf(TEXT("**its eyes grow brighter meanwhile: %.2f times**"), Boss->GetLight().Times),
+			 Boss->GetLight().Times > 1.6f);
+
+	for (int32 Steps = 0; Steps < 400 && !Boss->IsChannellingItsOwnAttack(); ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	if (!TestTrue(TEXT("set-up: it begins to spit an eye"), Boss->IsChannellingItsOwnAttack()))
+	{
+		return false;
+	}
+	const auto WalksOut = [&]
+	{
+		Boss->OneShotEndsAtSeconds = static_cast<float>(Fight.Room.World->GetTimeSeconds()) + 5.0f;
+		const FVector Before = Boss->GetCharacterMovement()->Velocity;
+		Boss->GetCharacterMovement()->Velocity = FVector(100.0, 0.0, 0.0);
+		Boss->UpdateLoopingAnimation();
+		Boss->GetCharacterMovement()->Velocity = Before;
+		return Boss->OneShotEndsAtSeconds <= 0.0f;
+	};
+	TestFalse(TEXT("CONTROL: with the eye still in its mouth it does not"), WalksOut());
+	for (int32 Steps = 0; Steps < 40 && Boss->IsChannellingItsOwnAttack(); ++Steps)
+	{
+		PassWithTheEyes(Fight, Boss, 0.05f);
+	}
+	TestEqual(TEXT("set-up: the eye has left"), Boss->EyesLying().Num(), 1);
+	TestEqual(TEXT("set-up: and no attack has begun"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("**once the eye has left it walks out of the rest of the clip**"), WalksOut());
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherRisesTest, "Cataclysm.Watcher.ItGetsUpOnceAndNotAgainAsTheClipEnds")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss || !TestTrue(TEXT("its body is in the project"), Boss->ResolveBody()))
+	{
+		return false;
+	}
+	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Watcher();
+	const auto Loop = [Boss] { return Boss->CurrentLoopingAnimation ? Boss->CurrentLoopingAnimation->GetName() : FString(); };
+	Boss->bAsleepForTheFloorRule = true;
+	Boss->Tick(0.05f);
+	TestEqual(TEXT("set-up: it sleeps"), Loop(), FString(Body.Asleep));
+	Boss->BeginsToWake();
+	Fight.Pass(Boss, 0.3f);
+	TestTrue(TEXT("set-up: it is getting up"), Boss->IsPlayingAOneShot());
+	TestEqual(TEXT("**what lies under the clip by then is standing, not sleeping**"), Loop(), FString(Body.Idle));
+	return true;
+}
+
 CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndTheAnglersHaveEveryBoneAndClipTheTableNames")
 {
 	// THE LIGHT OF THEIR EYES needs no body.
@@ -571,6 +646,62 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeIsAThingTest, "Cataclysm.Watcher.AnEy
 	const FEye* Harmless = Boss->DropAnEye();
 	TestTrue(TEXT("**an illusion's eye is an illusion**"), Harmless && Harmless->IsAnIllusion());
 	TestFalse(TEXT("CONTROL: the other is none"), Eye->IsAnIllusion());
+	return true;
+}
+
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherEyeLookTest, "Cataclysm.Watcher.ADroppedEyeIsDrawnAsTheVoidsEyeAndNothingOfItIsLeft")
+{
+	using namespace CataclysmWatcherTest;
+	FNexusFight Fight(*this);
+	FWatcher* Boss = StandTheWatcher(*this, Fight, /*bWithItsBrain=*/false);
+	FEye* Eye = Boss ? Boss->DropAnEye() : nullptr;
+	if (!TestNotNull(TEXT("set-up: an eye"), Eye))
+	{
+		return false;
+	}
+	const auto BodiesDrawn = [Eye]
+	{
+		int32 Drawn = 0;
+		Eye->ForEachComponent<UMeshComponent>(/*bIncludeFromChildActors=*/false, [&Drawn, Eye](const UMeshComponent* Part)
+		{
+			// ITS BODY AND THE PLACEHOLDER'S CYLINDER. Its health bar is a mesh component too and stays.
+			const bool bIsABody = Part == Eye->GetMesh() || Part->GetFName() == FName(TEXT("PlaceholderBody"));
+			Drawn += bIsABody && Part->GetVisibleFlag() ? 1 : 0;
+		});
+		return Drawn;
+	};
+	const TWeakObjectPtr<const ACataclysmModelLook> Look = Eye->GetLook();
+	const TCHAR* Model = FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Eye);
+	if (!TestTrue(TEXT("**it is drawn as the Void's eye from its first moment**"), Look.IsValid() && Look->CountOf(Model) == 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**and as no body**"), BodiesDrawn(), 0);
+	const FVector Left = Look->GetActorLocation();
+	PassWithTheEyes(Fight, Boss, 1.0f);
+	TestTrue(TEXT("**it flies with it**"), Look.IsValid() && FVector::Dist2D(Left, Look->GetActorLocation()) > 100.0);
+	TestTrue(TEXT("and lies where it lies"), Look.IsValid() && FVector::Dist2D(Eye->GetActorLocation(), Look->GetActorLocation()) < 1.0);
+
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bCannotBeMitigated = true;
+	UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, Eye, 1.0e9f, Delivery);
+	TestTrue(TEXT("set-up: the eye died"), UCataclysmSkillEffects::IsDead(Eye));
+	TestTrue(TEXT("**its eye closes with its death**"), !Look.IsValid() || Look->IsEnding());
+	TestEqual(TEXT("and no body comes out from under it"), BodiesDrawn(), 0);
+	Fight.Pass(Boss, 1.0f);
+	TestFalse(TEXT("**and nothing of it is left**"), Look.IsValid());
+
+	// ONE THAT IS TAKEN AWAY and does not die, as after its 15 seconds.
+	FEye* Second = Boss->DropAnEye();
+	const TWeakObjectPtr<const ACataclysmModelLook> SecondLook = Second ? Second->GetLook() : nullptr;
+	if (!TestTrue(TEXT("set-up: a second eye"), SecondLook.IsValid()))
+	{
+		return false;
+	}
+	Second->Destroy();
+	TestTrue(TEXT("**taken away it closes too**"), !SecondLook.IsValid() || SecondLook->IsEnding());
 	return true;
 }
 

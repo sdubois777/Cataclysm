@@ -2,17 +2,23 @@
 
 #include "Character/CataclysmDroppedEyeCharacter.h"
 
+#include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
 
 const TCHAR* ACataclysmDroppedEyeCharacter::EyeName = TEXT("Dropped Eye");
@@ -43,6 +49,73 @@ void ACataclysmDroppedEyeCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	SetLifeSpan(LiesSeconds);
+	FCataclysmReadyAssets::LoadAhead(Files(), /*bWait=*/false);
+}
+
+TArray<FString> ACataclysmDroppedEyeCharacter::Files()
+{
+	return FCataclysmVoidForms::FilesOf({ECataclysmVoidForm::Eye});
+}
+
+void ACataclysmDroppedEyeCharacter::HandleDeath()
+{
+	Super::HandleDeath();
+	CloseTheEye();
+}
+
+void ACataclysmDroppedEyeCharacter::EndPlay(const EEndPlayReason::Type Reason)
+{
+	CloseTheEye();
+	Super::EndPlay(Reason);
+}
+
+void ACataclysmDroppedEyeCharacter::CloseTheEye()
+{
+	if (ACataclysmModelLook* Shown = Look.Get())
+	{
+		Shown->Close();
+	}
+}
+
+void ACataclysmDroppedEyeCharacter::ShowTheEye(const FVector& Middle)
+{
+	const UWorld* World = GetWorld();
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const APlayerController* Player = World->GetFirstPlayerController();
+	const AActor* Watches = Brain && Brain->CurrentTarget ? Brain->CurrentTarget.Get() : Player ? Player->GetPawn() : nullptr;
+	const FVector At = OwnMarkersAbility == LaneAbility ? LaneTo
+					 : Watches							? Watches->GetActorLocation()
+														: Middle + GetActorForwardVector() * 100.0;
+	const FQuat Looks = FCataclysmVoidForms::EyeLooks(*World, Middle, At);
+	if (!Look.IsValid())
+	{
+		FCataclysmVoidFormAsk Ask;
+		Ask.Form = ECataclysmVoidForm::Eye;
+		Ask.At = Middle;
+		Ask.Toward = At;
+		Ask.SizeCm = EyeWidthCm;
+		// IT LETS GO AS IT ENDS, so that it closes where it lies and is not gone at once with the body.
+		FCataclysmModelHold Holds;
+		Holds.On = GetRootComponent();
+		Holds.bStaysWhereItEnds = true;
+		Look = FCataclysmVoidForms::Show(*this, {Ask}, Holds);
+		ShownAs = Looks;
+		if (!Look.IsValid())
+		{
+			// ITS FILES ARE NOT HERE, or not yet: the stand-in stays seen, and the next step asks again.
+			return;
+		}
+		GetMesh()->SetVisibility(false);
+		if (PlaceholderBody)
+		{
+			PlaceholderBody->SetVisibility(false);
+		}
+		return;
+	}
+	// NOT AT ONCE: back from the end of a lane to the player it turns within about a third of a second.
+	constexpr float TurnsFast = 8.0f;
+	const FQuat Now = FMath::QInterpTo(Look->GetActorQuat() * ShownAs, Looks, World->GetDeltaSeconds(), TurnsFast);
+	Look->SetActorLocationAndRotation(Middle, Now * ShownAs.Inverse());
 }
 
 void ACataclysmDroppedEyeCharacter::ShowItFlyFrom(const FVector& From)
@@ -59,14 +132,23 @@ void ACataclysmDroppedEyeCharacter::ShowItFlyFrom(const FVector& From)
 void ACataclysmDroppedEyeCharacter::StepItsOwnRules()
 {
 	const UWorld* World = GetWorld();
-	if (FlewAtSeconds < 0.0 || !World || !GetMesh())
+	// DYING IT IS LEFT ALONE: its eye is closing.
+	if (!World || !GetMesh() || UCataclysmSkillEffects::IsDead(this))
 	{
+		return;
+	}
+	const FVector OnTheFloor = GetActorLocation() + FVector(0.0, 0.0, EyeWidthCm * 0.5 - CapsuleHalfHeightCm);
+	if (FlewAtSeconds < 0.0)
+	{
+		ShowTheEye(OnTheFloor);
 		return;
 	}
 	const double Flown = FMath::Clamp((World->GetTimeSeconds() - FlewAtSeconds) / FliesSeconds, 0.0, 1.0);
 	const FVector Lies(0.0, 0.0, -CapsuleHalfHeightCm);
 	const FVector Left = GetActorTransform().InverseTransformPosition(FlewFrom);
-	GetMesh()->SetRelativeLocation(FMath::Lerp(Left, Lies, Flown) + FVector(0.0, 0.0, FliesHighCm * 4.0 * Flown * (1.0 - Flown)));
+	const FVector Higher(0.0, 0.0, FliesHighCm * 4.0 * Flown * (1.0 - Flown));
+	GetMesh()->SetRelativeLocation(FMath::Lerp(Left, Lies, Flown) + Higher);
+	ShowTheEye(FMath::Lerp(FlewFrom, OnTheFloor, Flown) + Higher);
 	if (Flown >= 1.0)
 	{
 		FlewAtSeconds = -1.0;

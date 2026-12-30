@@ -154,6 +154,7 @@ protected:
 	virtual void StartPendingWindUpClip() override;
 	virtual void PlayPhaseChangeClip(float Seconds) override;
 	virtual bool ChooseItsLoop(bool bWalking, class UAnimSequence*& Loop, float& Rate) const override;
+	virtual bool ChangesItsLoopUnderAClip() const override { return true; }
 
 private:
 	bool FightsSomebody() const;

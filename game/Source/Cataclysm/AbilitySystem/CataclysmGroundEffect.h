@@ -23,9 +23,9 @@ class UNiagaraComponent;
  * in any of them and see nothing at all.
  *
  * IT IS ALSO WHAT A STOMP IS. The project owner said on 2026-08-22 that "the
- * big stomps and ring aoes are still nothing". A round zone drawn with an
- * expanding ring at its edge is the stomp; the ring is `NS_Impact_Ground`'s
- * primary shape and it stops exactly where the damage stops. Issue #811.
+ * big stomps and ring aoes are still nothing". `NS_Impact_Ground`
+ * throws up dust along the zone's edge, stones and short cracks, and is gone in half a second; the dust
+ * stands exactly where the damage stops. Issue #811.
  *
  * A ZONE IS A CAPSULE AND NOT ALWAYS A CIRCLE, which is why this takes two
  * ends. `ACataclysmGroundZone::IsLong` is true when they differ, and a long one
@@ -72,10 +72,9 @@ public:
 	/**
 	 * What `User.Scale` is set to for a zone of this radius.
 	 *
-	 * THE RING MESH REACHES ONE METRE AT SCALE ONE, measured from its own
-	 * bounds: `SM_VFX_Cyl_In_Out_Floor_01` is a flat disc 200 centimetres
-	 * across. So dividing the radius by 100 makes the drawn ring stop exactly
-	 * where the damage stops, which is the whole job of this effect -- a player
+	 * THE EFFECT IS MADE FOR A RADIUS OF ONE METRE (`tools/generate_general_effects.py`),
+	 * and every place in it is multiplied by this. So dividing the radius by 100
+	 * makes the drawn edge stop exactly where the damage stops, which is the whole job of this effect -- a player
 	 * decides where to stand by looking at it.
 	 *
 	 * CLAMPED AT BOTH ENDS, AND THE BOUNDS ARE GUARDS RATHER THAN DESIGN, as
@@ -104,7 +103,7 @@ public:
 	 * that still deal damage.
 	 *
 	 * CAPPED, AND THE CAP IS A COST DECISION RATHER THAN A DESIGN ONE. Each copy
-	 * is a Niagara component with a mesh renderer, and nothing has measured what
+	 * is a Niagara component, and nothing has measured what
 	 * they cost -- issue #547. `MostCopies` is what stops a very long, very
 	 * narrow zone from asking for dozens. A zone that hits the cap is drawn with
 	 * gaps, which is why the cap is high enough that no designed zone reaches

@@ -41,6 +41,7 @@ namespace CataclysmMinionBodyComponentFile
 }
 
 const FName UCataclysmMinionBodyComponent::WornOnBone(TEXT("pelvis"));
+const FName UCataclysmMinionBodyComponent::FlinchesFromBone(TEXT("spine_01"));
 
 UCataclysmMinionBodyComponent::UCataclysmMinionBodyComponent()
 {
@@ -72,13 +73,14 @@ void UCataclysmMinionBodyComponent::Give(ACataclysmMinion& Minion, float FacingY
 }
 
 void UCataclysmMinionBodyComponent::GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
-										   UPrimitiveComponent* InsteadOf)
+										   UPrimitiveComponent* InsteadOf, float GroundCm)
 {
 	if (UCataclysmMinionBodyComponent* const Made = MakeOn(Owner, Yaw, InsteadOf))
 	{
 		Made->GivenSkillRow = SkillRow;
 		Made->GivenTypeName = FName(TypeName);
 		Made->GivenFootAt = FootAt;
+		Made->GivenGroundCm = GroundCm;
 	}
 }
 
@@ -120,6 +122,24 @@ void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, cons
 	{
 		Shown->StrikeWithParts(Target);
 	}
+}
+
+bool UCataclysmMinionBodyComponent::Flinches(const ACataclysmMinion& Minion)
+{
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	if (!Shown || !Shown->Body || !Shown->Skeletal || Shown->bEnded || Shown->Now() - Shown->FlinchedAt < FlinchesEverySeconds
+		|| UCataclysmSkillEffects::IsDead(&Minion) || UCataclysmSkillEffects::CannotAct(&Minion)
+		// IT RISES OR IT STRIKES: both are the only one-shots a minion plays.
+		|| UCataclysmCreatureAnimInstance::PlaysAOneShot(Shown->Skeletal))
+	{
+		return false;
+	}
+	if (UCataclysmCreatureAnimInstance::JoltOver(Shown->Skeletal, Shown->Clip(Shown->Body->Clips.Flinches), FlinchesFromBone) <= 0.0f)
+	{
+		return false;
+	}
+	Shown->FlinchedAt = Shown->Now();
+	return true;
 }
 
 void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
@@ -505,6 +525,14 @@ void UCataclysmMinionBodyComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 // Parts
 // ==========================================================================
 
+FTransform UCataclysmMinionBodyComponent::PartPlaceNow(int32 Index) const
+{
+	const FTransform Place = Pose.PlaceOf(*Body, Index, Now());
+	const float MadeForCm = Body->Parts[Index].MadeForGroundCm;
+	// WHAT IS MARKED IS WHAT IS STRUCK: outward from where it stands, and larger by as much.
+	return MadeForCm > 0.0f && GivenGroundCm > 0.0f ? Place * FTransform(FQuat::Identity, FVector::ZeroVector, FVector(GivenGroundCm / MadeForCm)) : Place;
+}
+
 void UCataclysmMinionBodyComponent::ShowNow()
 {
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
@@ -665,6 +693,7 @@ void UCataclysmMinionBodyComponent::StrikeWithAClip(const AActor* Target)
 	HowItSwings(*Swing, Target, Rate, Strike);
 	if (FMath::Abs(Time - ClipStrikesAt) > CataclysmMinionBodyComponentFile::MeetsTheBlowWithinSeconds)
 	{
+		UCataclysmCreatureAnimInstance::StopJolt(Skeletal);
 		// NOBODY KNEW OF THIS BLOW BEFORE IT LANDED: the first one, or one its commander's skill called for.
 		UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Swing, Rate, FirstStrikeBlendSeconds,
 													UCataclysmCreatureAnimInstance::DefaultBlendSeconds, Strike,
@@ -696,6 +725,7 @@ void UCataclysmMinionBodyComponent::BeginTheNextStrike(TWeakObjectPtr<const AAct
 	float Rate = 1.0f;
 	float Strike = 0.0f;
 	HowItSwings(*Swing, Enemy, Rate, Strike);
+	UCataclysmCreatureAnimInstance::StopJolt(Skeletal);
 	if (UCataclysmCreatureAnimInstance::PlayOneShot(Skeletal, Swing, Rate) > 0.0f)
 	{
 		ClipStrikesAt = Now() + Strike / Rate;

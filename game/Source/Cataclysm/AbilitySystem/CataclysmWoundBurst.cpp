@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -98,7 +99,8 @@ namespace CataclysmWoundBurstLaying
 {
 	/**
 	 * Lay `Skill`'s wound on `Near` as its caster would lay it now (`BurstOpensTheWoundStat`): the ailment its current
-	 * rows name, at their magnitude and chance, in the caster's name and the skill's. Answers whether it was laid.
+	 * rows name, at their magnitude and chance with the caster's own chance added, in the caster's name and the skill's.
+	 * Answers whether it was laid.
 	 */
 	bool LayTheWoundOn(AActor* Caster, AActor* Near, const UCataclysmSkillTemplate* Skill,
 					   const FCataclysmSkillShapeParams& Rows)
@@ -118,11 +120,13 @@ namespace CataclysmWoundBurstLaying
 		{
 			return false;
 		}
-		if (!UCataclysmSkillTemplate::StatedAilmentChanceLands(Rows.AilmentChancePercent, Caster))
-		{
-			return false;
-		}
-		return UCataclysmAilments::Apply(Caster, Near, *Kind, FMath::Max(0.0f, Rows.AilmentMagnitude), Skill);
+		FCataclysmStatedAilment Stated;
+		Stated.ChancePercent = Rows.AilmentChancePercent;
+		Stated.Magnitude = Rows.AilmentMagnitude;
+		Stated.SkillTags = &Skill->SkillTags;
+		Stated.bOfABlow = false;
+		Stated.Skill = Skill;
+		return UCataclysmAilments::LayStated(Caster, Near, *Kind, Stated);
 	}
 }
 
@@ -201,6 +205,17 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 		}
 	}
 
+	// AND IT IS SEEN TO BURST, as far as that strikes, and the wounds it opened.
+	FCataclysmVisualPlace Bursts;
+	Bursts.At = Dying->GetActorLocation();
+	Bursts.Toward = Bursts.At + (Bursts.At - Caster->GetActorLocation()).GetSafeNormal2D() * 100.0;
+	Bursts.RadiusCm = WithinCm;
+	FCataclysmSkillVisuals::Play(Caster, Skill->LooksAs(), ECataclysmVisualMoment::Rupture, Skill->TypeItsEffectsAreDrawnAs(), Bursts);
+	if (const FCataclysmAilmentKind* const Kind = Opened > 0 ? UCataclysmAilments::KindNamedInASkillRow(Rows.Ailment) : nullptr)
+	{
+		Skill->DrawWhatARowLaid(Caught, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
+	}
+
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s died while %s's wound still ran on it and burst for %.0f, %.1f%% of its %.0f maximum health, striking "
 			 "%d within %.1f m and opening the wound on %d."),
@@ -260,8 +275,14 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 
 	// AT THE ROW'S MAGNITUDE, the ailment's normal damage where it states none, IN THE CASTER'S NAME AND THE SKILL'S, so
 	// every tick names Skull Splitter. No damage of the explosion's own: the sentence gives it only the bleed.
+	// AND THE CASTER'S OWN CHANCE ADDED, as every stated ailment takes it.
 	const float Magnitude =
 		Rows.OnDeathAilmentMagnitude > 0.0f ? Rows.OnDeathAilmentMagnitude : 1.0f;
+	FCataclysmStatedAilment Stated;
+	Stated.Magnitude = Magnitude;
+	Stated.SkillTags = &Skill->SkillTags;
+	Stated.bOfABlow = false;
+	Stated.Skill = Skill;
 	int32 Laid = 0;
 	for (AActor* Near : Caught)
 	{
@@ -269,11 +290,19 @@ int32 UCataclysmWoundBurst::GoreFromDying(AActor* Dying)
 		{
 			continue;
 		}
-		if (UCataclysmAilments::Apply(Caster, Near, *Kind, Magnitude, Skill))
+		if (UCataclysmAilments::LayStated(Caster, Near, *Kind, Stated))
 		{
 			++Laid;
 		}
 	}
+
+	// AND IT IS SEEN TO BURST, as far as that reaches, away from whoever struck it, and the wounds it cut.
+	FCataclysmVisualPlace Bursts;
+	Bursts.At = Dying->GetActorLocation();
+	Bursts.Toward = Bursts.At + (Bursts.At - Caster->GetActorLocation()).GetSafeNormal2D() * 100.0;
+	Bursts.RadiusCm = WithinCm;
+	FCataclysmSkillVisuals::Play(Caster, Skill->LooksAs(), ECataclysmVisualMoment::Gore, Skill->TypeItsEffectsAreDrawnAs(), Bursts);
+	Skill->DrawWhatARowLaid(Caught, FGameplayTag::RequestGameplayTag(FName(Kind->TagName), /*ErrorIfNotFound=*/false));
 
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s's blow killed %s, which exploded in gore: %s at %.1f times laid on %d within %.1f m."),

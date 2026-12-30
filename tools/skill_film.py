@@ -14,10 +14,11 @@ near as the wheel brings it and at a third of the speed; at the end the player s
         {"weapon": "Dagger", "take": "wraith_knife", "says": "Wraith Knife", "mode": "after", "from": 0.2, "to": 2.0}]}
 A part of the mode `close` shows at a third of the speed. A list that is longer than its `at_most` seconds is refused before the game
 starts. The game is started once for each weapon. With `"right_hand": "Sword"` in every part of a weapon, that one is worn in the right hand
-and the part's own in the left.
+and the part's own in the left. With `"own_bodies": true` beside `parts` hounds stand where the scenes ask for a bought body: for a folder without those.
 
-THE GAME'S OWN FLOOR HAS NO LOOK YET, 2026-12-22: it is bright grey blocks. `STONE` is laid on floor and walls for the film: our own
-pictures, made into materials by `tools/generate_film_stone.py`. Without its files the film shows the bright grey blocks.
+THE FILM STANDS ON THE GAME'S OWN FLOOR, whose dark stone is `Content/Models/Dungeon`. `STONE` is the older, paler one of our own pictures
+(`tools/generate_film_stone.py`), from the days when the game's floor was bright grey blocks. It is laid only when `CATACLYSM_FILMS_ON_PALE_STONE` is set,
+to compare with a film from before 2026-12-25: on it a floor's darkening looks far stronger than a player sees it.
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is started
 once with `-CataclysmSkillFilm=<folder>` (`CataclysmSkillFilm.cpp` says what is in each scene) and quits by itself. Only a game
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -58,8 +60,9 @@ WALKING = "walking"
 NEAR_PICTURES_A_SECOND = 90
 NEAR = {"emberpierce": ((0.25, 1.35),), "ashwalk": ((0.25, 1.25),), "echo": ((0.25, 0.85), (1.7, 2.5)),
         "everywhere_at_once": ((0.25, 2.2),), "slipstream": ((0.25, 0.85), (1.85, 2.75)), "walking": ((0.1, 1.5),)}
-#: Floor and walls of our own (`tools/generate_film_stone.py`).
+#: The older films' floor and walls, and what must be set for them to be laid.
 STONE = ("Film/M_Film_Floor", "Film/M_Film_Wall")
+ON_PALE_STONE = "CATACLYSM_FILMS_ON_PALE_STONE"
 #: Each film's name in the game's command, and what the owner reads on it.
 TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "everywhere_at_once": "Everywhere at Once",
          "slipstream": "Slipstream"}
@@ -74,8 +77,8 @@ GIF_SIZES = ((1200, 25), (1200, 20), (960, 20), (960, 15), (800, 15), (640, 12))
 
 
 def stone(root: pathlib.Path) -> str:
-    """The words that lay the stone, or none when its files are not here."""
-    if not all((root / "game" / "Content" / f"{one}.uasset").is_file() for one in STONE):
+    """The words that lay the older stone. None, so that the film stands on the game's own floor, unless it is asked for and its files are here."""
+    if not os.environ.get(ON_PALE_STONE) or not all((root / "game" / "Content" / f"{one}.uasset").is_file() for one in STONE):
         return ""
     floor, walls = (f"/Game/{one}.{one.rsplit('/', 1)[1]}" for one in STONE)
     return f"-CataclysmSkillFilmFloor={floor} -CataclysmSkillFilmWalls={walls} "
@@ -85,7 +88,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, modes: tuple[str, ...], takes
     """Start the game once, with `more` options, and wait until it has quit. Answers its log."""
     log = folder / "film.log"
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
         # A FILM WAITS for what it shows; the game does not (`FCataclysmReadyAssets`), and would leave out the first use's.
         f'-unattended -nosplash -nosound -dpcvars=Cataclysm.LoadLooksAhead=0 -CataclysmSkillFilmModes={",".join(modes)} {f"-CataclysmSkillFilmTakes={takes} " if takes else ""}{more and more + " "}{stone(root)}-FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'"-CataclysmSkillFilm={folder.as_posix()}"')
@@ -253,7 +256,8 @@ def run_parts(root: pathlib.Path, folder: pathlib.Path, film: dict) -> int:
                 (folder / weapon / mode / take).mkdir(parents=True)
         log = play(root, folder / weapon, modes, ",".join(takes),
                    f"-CataclysmSkillFilmType={film['type']} -CataclysmSkillFilmWeapon={weapon}"
-                   + (f" -CataclysmSkillFilmRightHand={right}" if right else ""))
+                   + (f" -CataclysmSkillFilmRightHand={right}" if right else "")
+                   + (" -CataclysmSkillFilmOwnBodies" if film.get("own_bodies") else ""))
         print("\n".join(line[-300:] for line in log.splitlines() if "SKILL FILM" in line and "ACT" not in line and "BODY" not in line))
         done = done and "SKILL FILM: done" in log
     return 0 if join_parts(folder, film) and done else 1

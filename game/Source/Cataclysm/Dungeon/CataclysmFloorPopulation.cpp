@@ -461,9 +461,21 @@ int32 FCataclysmFloorPopulator::FindsASecondSpot(const FCataclysmFloorPlan& Plan
 
 FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	const FCataclysmFloorPlan& Plan, float Scale,
-	const FCataclysmFloorBrief& Brief, const TSet<FIntPoint>& NoCreatureOn)
+	const FCataclysmFloorBrief& Brief, const TSet<FIntPoint>& AlsoNoCreatureOn)
 {
 	FCataclysmFloorPopulation Out;
+
+	// AND NONE ON A ROAD BETWEEN TWO ISLANDS: a road is for walking and an island for fighting, the coordinating session's
+	// rule of 2026-12-25. It allows three on one; none is the simpler and keeps every group together. No other layout has
+	// such a road.
+	TSet<FIntPoint> NoCreatureOn = AlsoNoCreatureOn;
+	for (int32 Index = 0; Index < Plan.Islands.Cells.Num(); ++Index)
+	{
+		if (Plan.Islands.Cells[Index] == ECataclysmIslandCell::Road)
+		{
+			NoCreatureOn.Add(Plan.CellAt(Index));
+		}
+	}
 
 	if (!Plan.IsBuilt())
 	{
@@ -489,9 +501,11 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	const float Crowding = (Plan.Layout == ECataclysmFloorLayout::Arena && Brief.bOneWave)
 		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
 		: 1.0f;
+	// LAVA ISLANDS HAVE FEWER WALKED CELLS THAN HALLS and hold as many creatures, so they stand a little closer. 2026-12-26.
+	const float OnIslands = Plan.Layout == ECataclysmFloorLayout::LavaIslands ? LavaIslandsCrowding : 1.0f;
 	// THE ENTRANCE KEEP-OUT FOR THIS LAYOUT: six cells on an arena, eight elsewhere. Issue #3020; see the header.
 	const int32 KeepOut = LeastCellsFromEntranceOn(Plan.Layout);
-	const float Density = EnemiesPerWalkableCell * FMath::Max(0.0f, Scale) * Crowding;
+	const float Density = EnemiesPerWalkableCell * OnIslands * FMath::Max(0.0f, Scale) * Crowding;
 	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
@@ -779,7 +793,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
-	// ON A FLOOR WITH AN OPEN EDGE, a town or a War field, A GROUP STANDS WHERE THERE IS ROOM FOR A FIGHT: a free circle
+	// ON A FLOOR WITH AN OPEN EDGE, a town, a War field or lava islands, A GROUP STANDS WHERE THERE IS ROOM FOR A FIGHT: a free circle
 	// of 12 metres, which is the cell and the eight round it. Those cells are asked first, in the order the shuffle gave
 	// them, and a narrow place holds only a small group (below). 2026-12-23. IT DRAWS NO NUMBERS, and on every other layout nothing changes.
 	const bool bOpenEdge = Plan.HasOpenEdge();
@@ -828,6 +842,16 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	// A WAR CHAMPION'S GUARD IS COUNTED FIRST (S2 ruling Q2); both are 0 on every other floor.
 	int32 Placed = GuardPlaced;
 	int32 Budget = GuardBudget;
+
+	/** A group with room round it, on lava islands: what may still join it when the floor has no place for a further group. */
+	struct FRoomyGroup
+	{
+		int32 Site = 0;
+		int32 Pack = 0;
+		ECataclysmDungeonCreature Creature = ECataclysmDungeonCreature::Imp;
+		int32 MayJoin = 0;
+	};
+	TArray<FRoomyGroup> Roomy;
 	for (int32 Which = 0; Which < Candidates.Num() && Budget < Out.Wanted; ++Which)
 	{
 		const int32 SiteIndex = Candidates[Which];
@@ -942,6 +966,10 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 
 		const int32 Pack = Out.PackCount++;
 		Out.PackSites.Add(Plan.CellAt(SiteIndex));
+		if (Plan.Layout == ECataclysmFloorLayout::LavaIslands && Kind.Count > 1 && HasAFreeCircle(SiteIndex))
+		{
+			Roomy.Add({SiteIndex, Pack, Kind.Creature, Kind.Count / 2});
+		}
 
 		for (int32 Member = 0; Member < HowManyHere; ++Member)
 		{
@@ -1032,6 +1060,37 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			Occupied.Add(Nearby[Spare].Value);
 			++Placed;
 			++Budget;
+		}
+	}
+
+	// ON LAVA ISLANDS WHO FOUND NO PLACE JOINS A GROUP THAT HAS ROOM. Ordered 2026-12-25. One more for each group in turn, of the group's own kind and as near its middle as the
+	// others, until the floor has its number or each group has half as many again. One that stands alone stays alone, and so do the few in a narrow place. IT DRAWS NO NUMBERS.
+	for (bool bJoined = true; bJoined && Budget < Out.Wanted;)
+	{
+		bJoined = false;
+		for (FRoomyGroup& Group : Roomy)
+		{
+			if (Group.MayJoin <= 0 || Budget >= Out.Wanted)
+			{
+				continue;
+			}
+			const TArray<TPair<int32, int32>> Nearby = CataclysmCellsNear(
+				CataclysmFloorDistancesFrom(Plan, Plan.CellAt(Group.Site)), FromEntrance, Occupied, MostCellsFromPackSite, KeepOut);
+			if (Nearby.IsEmpty())
+			{
+				Group.MayJoin = 0;
+				continue;
+			}
+			FCataclysmEnemyPlacement One;
+			One.Cell = Plan.CellAt(Nearby[0].Value);
+			One.Creature = Group.Creature;
+			One.Pack = Group.Pack;
+			Out.Enemies.Add(One);
+			Occupied.Add(Nearby[0].Value);
+			--Group.MayJoin;
+			++Placed;
+			++Budget;
+			bJoined = true;
 		}
 	}
 

@@ -36,7 +36,10 @@ const TCHAR* const ACataclysmDeviceWire::ColourHex = TEXT("C8D2DC");
 
 ACataclysmDeviceWire::ACataclysmDeviceWire()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// ONLY BETWEEN TWO DEVICES (`HangBetween`), and after they have moved.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Root->SetMobility(EComponentMobility::Movable);
@@ -92,6 +95,29 @@ ACataclysmDeviceWire* ACataclysmDeviceWire::Stretch(UWorld* World, AActor* Owner
 	}
 	Wire->Span(From, To);
 	return Wire;
+}
+
+void ACataclysmDeviceWire::HangBetween(const AActor* From, const AActor* To)
+{
+	Ends[0] = From;
+	Ends[1] = To;
+	SetActorTickEnabled(From && To);
+	if (From && To)
+	{
+		Span(From->GetActorLocation(), To->GetActorLocation());
+	}
+}
+
+void ACataclysmDeviceWire::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const AActor* const From = Ends[0].Get();
+	const AActor* const To = Ends[1].Get();
+	if (From && To && (!(To->GetActorLocation() - From->GetActorLocation()).Equals(GetActorRotation().Vector() * LengthCm, 0.1)
+					   || !GetActorLocation().Equals((From->GetActorLocation() + To->GetActorLocation()) * 0.5, 0.1)))
+	{
+		Span(From->GetActorLocation(), To->GetActorLocation());
+	}
 }
 
 void ACataclysmDeviceWire::Span(const FVector& From, const FVector& To)

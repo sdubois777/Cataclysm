@@ -561,7 +561,7 @@ def test_one_editor_is_started_with_these_words() -> None:
     assert unreal_build.test_editor_command("Cataclysm.Brute.") == [
         str(unreal_build.EDITOR_CMD), str(unreal_build.PROJECT_FILE),
         "-ExecCmds=t.MaxFPS 1000,Automation RunTests Cataclysm.Brute.", "-unattended", "-nopause", "-nosplash", "-nullrhi",
-        "-testexit=Automation Test Queue Empty", "-log", unreal_build.MCP_SERVER_OFF]
+        "-testexit=Automation Test Queue Empty", "-log", unreal_build.MCP_SERVER_OFF, "-poisonmallocproxy"]
 
 
 def test_a_guard_proof_runs_its_tests_in_one_editor() -> None:

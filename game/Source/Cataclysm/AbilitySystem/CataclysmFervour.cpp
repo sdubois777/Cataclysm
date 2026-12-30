@@ -1467,7 +1467,7 @@ float UCataclysmFervour::GainOnOwnKill(UAbilitySystemComponent* AbilitySystem, c
 	// character whose class pays nothing for a kill still lengthens the buff.
 	if (UCataclysmSelfBuffSkill* Taking = UCataclysmSelfBuffSkill::TakingKillsForTime(AbilitySystem))
 	{
-		Taking->LengthenForAKill();
+		Taking->LengthenForAKill(Slain);
 		return 0.0f;
 	}
 

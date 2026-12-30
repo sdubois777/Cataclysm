@@ -621,17 +621,25 @@ CATACLYSM_PACE_TEST(FCataclysmPaceOneUseGrantTest,
 /**
  * WITH THE CONTROLLER THE GAME GIVES A PLAYER, THE HELD ATTACK SWINGS AGAIN AND AGAIN. In a test world a player whose
  * controller owns the player state swung once and never again, its basic attack counting as in use for ever: measured in
- * the joint window of 2026-12-21, cause not known (`FReachRig` in CataclysmBasicReachTests.cpp works round it). A test
+ * the joint window of 2026-12-21 (`FReachRig` in CataclysmBasicReachTests.cpp works round it). THE CAUSE, read in the engine
+ * on 2026-12-24: where the controller is not the local one, `InternalTryActivateAbility` tells "the client" of the use, and in
+ * a world of one process `ClientActivateAbilitySucceed` runs at once and starts the same instance a second time. Two uses are
+ * counted and one ends. "PACE LOCAL" prints the count of the first swing. A test
  * world's controller is not the local one (`Cataclysm.HudScale.ATestsPlayerControllerAppliesNoSavedSize` prints it) and the
  * game's is, so here it is made so, and the attack is held for three seconds. THE SAME PLAYER WITH THE FLAG LEFT ALONE IS
- * MEASURED AND NOT JUDGED: what it does is the test world's and no player's. Prints "PACE LOCAL".
+ * MEASURED AND NOT JUDGED: what it does is the test world's and no player's. Since 2026-12-24 a press ends a use that is only
+ * counted (`EndAUseNothingWillEnd`), so that player swings on too, and each such press is written as an error; with the
+ * controller of the game there is none. Prints "PACE LOCAL".
  */
 CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 	"Cataclysm.BasicAttackPace.WithTheControllerTheGameGivesAPlayerTheHeldAttackSwingsAgain")
 {
 	using namespace CataclysmBasicAttackPaceTest;
 
-	const auto Held = [this](bool bIsTheLocalOne) -> FPaceMeasured
+	AddExpectedError(TEXT("PRESS UNANSWERED: Basic Attack in Slot.Basic is counted as running"),
+					 EAutomationExpectedErrorFlags::Contains, 0);
+	int32 PressesUnanswered = 0;
+	const auto Held = [this, &PressesUnanswered](bool bIsTheLocalOne) -> FPaceMeasured
 	{
 		FPaceWorld Scope;
 		if (!TestNotNull(TEXT("set-up: a world"), Scope.World))
@@ -643,6 +651,11 @@ CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 		{
 			return FPaceMeasured();
 		}
+		// THE FIRST SWING ALONE, for the count it leaves while it runs.
+		PaceHoldFor(Scope.World, Rig, PaceFrame, PaceFrame);
+		const FGameplayAbilitySpec* First = Rig.System->FindAbilitySpecFromHandle(Rig.BasicHandle);
+		AddInfo(FString::Printf(TEXT("PACE LOCAL: controller local %s: in its first swing its spec counts %d uses running"),
+								Rig.Controller->IsLocalController() ? TEXT("yes") : TEXT("no"), First ? First->ActiveCount : -1));
 		const FPaceMeasured Got = PaceHoldFor(Scope.World, Rig, 3.0f, PaceFrame);
 		// EVERY SWING BEGUN IS LET FINISH, so what is read is what a finished swing leaves.
 		PaceWaitUntil(Scope.World, Rig, [&Rig]() { return !Rig.Basic->IsWaitingForTheSwingToConnect(); });
@@ -651,6 +664,7 @@ CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 									 "says it is active: %s, its spec counts %d uses running"),
 								Rig.Controller->IsLocalController() ? TEXT("yes") : TEXT("no"), Got.Swings, Got.Shots,
 								Rig.Basic->IsActive() ? TEXT("yes") : TEXT("no"), Spec ? Spec->ActiveCount : -1));
+		PressesUnanswered = Rig.System->PressesUnansweredCount();
 		// REMOVED BEFORE THE WORLD GOES: a spec that still counts a use fails an ensure of the engine's as the world is
 		// destroyed. `ObserveEachSwingThenRemoveTheStrikes` in CataclysmWhipAimTests.cpp says why a removal and no cancel.
 		Rig.System->ClearAbility(Rig.BasicHandle);
@@ -662,6 +676,7 @@ CATACLYSM_PACE_TEST(FCataclysmPaceLocalControllerTest,
 	TestTrue(*FString::Printf(TEXT("the local controller's player swings again and again: %d swings in three seconds, and %d "
 								   "without the flag"), AsInTheGame.Swings, AsInATestWorld.Swings),
 			 AsInTheGame.Swings >= 7);
+	TestEqual(TEXT("and no press of theirs met a use that was only counted"), PressesUnanswered, 0);
 	return true;
 }
 

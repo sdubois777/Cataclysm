@@ -35,6 +35,9 @@ struct CATACLYSM_API FCataclysmProjectileLook
 
 	/** Whether the effect type's scalability may refuse or kill it: distance, view, instance count, budget. */
 	bool bMayBeCulled = true;
+
+	/** Whether it is coloured as an enemy's; see `UCataclysmElementVisuals::IsOfAnEnemy`. */
+	bool bOfAnEnemy = false;
 };
 
 /**
@@ -46,12 +49,11 @@ struct CATACLYSM_API FCataclysmProjectileLook
  * Corrupted Sentinel's shot, the Succubus's bolt and the Gatekeeper's gout --
  * crossed the room as a bare grey sphere with nothing around it.
  *
- * TWO PARTS, AND THEY LIVE IN DIFFERENT SPACES ON PURPOSE. NS_Proj_Body has a
- * `Core` emitter in LOCAL space, so its one sprite rides the projectile as the
- * glowing head, and a `Trail` emitter in WORLD space, so each spark it spawns is
- * left behind where it was born instead of being dragged along. Swapping those
- * two settings gives a head that falls behind and a trail that never trails,
- * which is the single thing most likely to be got wrong here.
+ * ITS PARTS LIVE IN DIFFERENT SPACES ON PURPOSE. The dark `Core`, its small hot
+ * `Heart` and the `Frayed` rags behind them are in LOCAL space and ride the
+ * projectile; its `Smoke` is in WORLD space and stays where it was born. Swapping
+ * those gives a head that falls behind and a trail that never trails, which is the
+ * single thing most likely to be got wrong here.
  * Cataclysm.Effects.ProjectileHeadRidesAndTrailStaysBehind is what notices.
  *
  * ONE SYSTEM SERVES ALL EIGHT DAMAGE TYPES, exactly as the impact burst does.

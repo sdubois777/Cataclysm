@@ -56,6 +56,10 @@ public:
 	/** How long the first blow's clip takes to blend in at its strike. */
 	static constexpr float FirstStrikeBlendSeconds = 0.1f;
 
+	/** At most one blow in so many seconds shakes it, and from which bone on. */
+	static constexpr double FlinchesEverySeconds = 1.5;
+	static const FName FlinchesFromBone;
+
 	/** How often it asks again for files still on their way, and how many times before the cone stays. */
 	static constexpr float AskAgainSeconds = 0.25f;
 	static constexpr int32 AsksAtMost = 40;
@@ -76,9 +80,10 @@ public:
 	/**
 	 * Gives another thing a skill puts on the floor its body: the row of the table that names `SkillRow` and `TypeName`. It
 	 * stands with its foot at `FootAt`, turned by `Yaw`. `InsteadOf` is what is drawn while there is none, or null.
+	 * `GroundCm` is how far the ground round it strikes, for a part that shows that (`FCataclysmBodyPart::MadeForGroundCm`).
 	 */
 	static void GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
-					   UPrimitiveComponent* InsteadOf);
+					   UPrimitiveComponent* InsteadOf, float GroundCm = 0.0f);
 
 	static UCataclysmMinionBodyComponent* Of(const AActor* Owner);
 
@@ -86,6 +91,11 @@ public:
 	static void Armed(const ACataclysmMinion& Minion, bool bArmed);
 	/** It attacks `Target` now, which may be null. */
 	static void Strikes(const ACataclysmMinion& Minion, const AActor* Target);
+	/**
+	 * A blow has struck it, and not a tick of damage over time: its trunk and arms are jolted while its legs go on. False, and nothing
+	 * is shown, for one whose body has no such movement, one that rises or strikes, one that is stunned or dead, and too soon after the last.
+	 */
+	static bool Flinches(const ACataclysmMinion& Minion);
 	/** A bolt it has just fired is drawn from where its body throws it. The bolt itself is left as it is. */
 	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
 	/** A trap goes off, set off by `Enemy`, which may be null. */
@@ -106,7 +116,7 @@ public:
 	void ShowNow();
 
 	/** Where a part belongs now, seen from where the machine stands. */
-	FTransform PartPlaceNow(int32 Index) const { return Pose.PlaceOf(*Body, Index, Now()); }
+	FTransform PartPlaceNow(int32 Index) const;
 	bool PartIsSeenNow(int32 Index) const { return Pose.IsSeen(*Body, Index, Now()); }
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -123,6 +133,8 @@ public:
 	bool HasEnded() const { return bEnded; }
 	/** When the clip that plays strikes, in the world's seconds, or below nought. */
 	double StrikesAt() const { return ClipStrikesAt; }
+	/** When a blow last shook it, in the world's seconds, or below nought. */
+	double LastFlinchedAt() const { return FlinchedAt; }
 
 private:
 	static UCataclysmMinionBodyComponent* MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf);
@@ -188,6 +200,7 @@ private:
 	FName GivenSkillRow;
 	FName GivenTypeName;
 	FVector GivenFootAt = FVector::ZeroVector;
+	float GivenGroundCm = 0.0f;
 
 	/** The plain shape that is drawn while there is no body. */
 	UPROPERTY(Transient)
@@ -209,6 +222,7 @@ private:
 	int32 Asks = 0;
 
 	double ClipStrikesAt = FCataclysmBodyPose::Never;
+	double FlinchedAt = FCataclysmBodyPose::Never;
 
 	FTimerHandle AskAgain;
 	FTimerHandle Stepping;

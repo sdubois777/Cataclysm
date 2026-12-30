@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Dungeon/CataclysmFieldPlan.h"
+#include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmTownPlan.h"
 #include "CataclysmFloorPlan.generated.h"
 
@@ -127,6 +128,18 @@ enum class ECataclysmFloorLayout : uint8
 	 * ORDINARY WAR DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.WarField` open one.
 	 */
 	WarField UMETA(DisplayName = "War Field"),
+
+	/**
+	 * Demonic's lava islands (`FCataclysmIslandMaker`): seven to nine islands of rock in a sea of lava, joined by roads. The owner,
+	 * 2026-12-25, on the pictures of it: "Yes, build it".
+	 *
+	 * CARVED FROM THE SEED, and as in a town what is past its ground is not rock: `FCataclysmFloorPlan::Islands` says what
+	 * each `Solid` cell is. Bodies stop at the lava's edge; shots and leaps pass over it.
+	 *
+	 * TWO IN THREE OF DEMONIC'S ORDINARY DUNGEONS ARE CARVED AS ONE (`FCataclysmDungeon::PlaceItIsMadeAs`). `Cataclysm.DungeonLayout`
+	 * and `Cataclysm.LavaIslands` open one too.
+	 */
+	LavaIslands UMETA(DisplayName = "Lava Islands"),
 
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
@@ -289,13 +302,17 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	/** What stands on each cell of a War field (`ECataclysmFloorLayout::WarField`). Empty on every other layout. */
 	FCataclysmFieldPlan Field;
 
+	/** What stands on each cell of the lava islands (`ECataclysmFloorLayout::LavaIslands`). Empty on every other layout. */
+	FCataclysmIslandPlan Islands;
+
 	/**
-	 * Whether the ground ends at an edge with nothing beyond it rather than at rock: a town over the Void's depth, or a War
-	 * field with its trenches. Bodies stop at such an edge, and shots and leaps pass over it.
+	 * Whether the ground ends at an edge with nothing beyond it rather than at rock: a town over the Void's depth, a War
+	 * field with its trenches, or islands in lava. Bodies stop at such an edge, and shots and leaps pass over it.
 	 */
 	bool HasOpenEdge() const
 	{
-		return Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::WarField;
+		return Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::WarField
+			|| Layout == ECataclysmFloorLayout::LavaIslands;
 	}
 
 	/** Whether something solid stands on a cell of a floor with an open edge: neither ground nor a drop. */
@@ -307,10 +324,21 @@ struct CATACLYSM_API FCataclysmFloorPlan
 		return BossRoom.Area() > 0;
 	}
 
+	/**
+	 * Whether a cell of the lava islands is ground of an island that is not the boss's. `BossRoom` is the box round the last
+	 * island, which is bent, so a corner of a neighbour across the lava can lie in it: a boss noticed a player who stood there.
+	 */
+	bool IsOnAnotherIslandThanTheBoss(FIntPoint Cell) const
+	{
+		const int32 Index = Layout == ECataclysmFloorLayout::LavaIslands ? IndexOf(Cell) : INDEX_NONE;
+		const int32 Island = Islands.IslandOf.IsValidIndex(Index) ? Islands.IslandOf[Index] : INDEX_NONE;
+		return Island != INDEX_NONE && Island != Islands.Islands.Num() - 1;
+	}
+
 	/** Whether a cell is inside the boss room. False on a floor with none. */
 	bool IsInBossRoom(FIntPoint Cell) const
 	{
-		return HasBossRoom() && Cell.X >= BossRoom.Min.X && Cell.Y >= BossRoom.Min.Y && Cell.X < BossRoom.Max.X
+		return HasBossRoom() && !IsOnAnotherIslandThanTheBoss(Cell) && Cell.X >= BossRoom.Min.X && Cell.Y >= BossRoom.Min.Y && Cell.X < BossRoom.Max.X
 			&& Cell.Y < BossRoom.Max.Y;
 	}
 
@@ -321,7 +349,7 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	 */
 	bool IsInBossRoomOrItsWall(FIntPoint Cell) const
 	{
-		return HasBossRoom() && Cell.X >= BossRoom.Min.X - 1 && Cell.Y >= BossRoom.Min.Y - 1
+		return HasBossRoom() && !IsOnAnotherIslandThanTheBoss(Cell) && Cell.X >= BossRoom.Min.X - 1 && Cell.Y >= BossRoom.Min.Y - 1
 			&& Cell.X <= BossRoom.Max.X && Cell.Y <= BossRoom.Max.Y;
 	}
 

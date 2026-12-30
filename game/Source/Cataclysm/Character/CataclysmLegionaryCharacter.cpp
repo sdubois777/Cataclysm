@@ -24,6 +24,7 @@ ACataclysmLegionaryCharacter::ACataclysmLegionaryCharacter()
 	// 10.000 s; `Jog_Fwd` is 0.867 s. Read from each clip's SequenceLength, 2026-12-10.
 	IdleClipName = TEXT("Idle");
 	JogClipName = TEXT("Jog_Fwd");
+	AuthoredJogSpeedCmPerSecond = MeasuredJogCmPerSecond;
 	// 0.600, 0.600 and 0.767 s, each inside the 1.0 s interval, so each plays at its authored speed.
 	SwingClipNames = {TEXT("Melee_A_Fast"), TEXT("Melee_B_Fast"), TEXT("Melee_C_Fast")};
 	SwingStrikeSeconds = {SwordCutAStrikeSeconds, SwordCutBStrikeSeconds, SwordCutCStrikeSeconds};

@@ -5,6 +5,8 @@
 `CATACLYSM_LIGHTER=0.85` makes the painted colour of that body darker by 15 percent; without it the picture stays as it was painted. The first word names the body (`<first>.fbx`), the second its pictures (`<second>_colour.png`, `_normal.png`,
 `_rough_shade_cover_metal.png`); `<first>_places.json` lies beside them.
 
+`CATACLYSM_ONLY_THE_MESH=1` brings the mesh in again and leaves its pictures and its material as they are.
+
 EACH BODY HAS PICTURES OF ITS OWN, so one material, `M_Death_Body`, holds the shader and each body an instance of it with its pictures and the
 place of its eyes. The shader is death-looks' `M_Death_Servant` with metal added and the eyes' place as a parameter.
 
@@ -108,7 +110,8 @@ def main():
     skeleton, physics = unreal.load_asset(bodies.PLAYER + "Meshes/SK_Mannequin"), unreal.load_asset(bodies.PLAYER + "Rigs/PA_Mannequin")
     if not skeleton or not physics:
         fx.stop("the player's skeleton or its physics parts are missing")
-    pictures = shared.pictures(picture, f"Death_{name}", "rough_shade_cover_metal")
+    only_the_mesh = os.environ.get("CATACLYSM_ONLY_THE_MESH") == "1"
+    pictures = None if only_the_mesh else shared.pictures(picture, f"Death_{name}", "rough_shade_cover_metal")
     bodies.body(name, skeleton, physics)
     body = signs.found(f"{FOLDER}/SK_{name}")
     # ONE MODEL FOR EVERY DISTANCE: at 8 m a thinned one would be drawn, and thinning takes the two small balls of the eyes away first.
@@ -120,7 +123,7 @@ def main():
     slots = list(body.get_editor_property("materials"))
     if len(slots) != 1:
         fx.stop(f"{name} has {len(slots)} materials, not one")
-    slots[0].set_editor_property("material_interface", dressed(name, pictures, (abs(left[0]), left[1], left[2])))
+    slots[0].set_editor_property("material_interface", signs.found(f"{FOLDER}/MI_Death_{name}") if only_the_mesh else dressed(name, pictures, (abs(left[0]), left[1], left[2])))
     body.set_editor_property("materials", slots)
     editor = shared.editor_tool(unreal.SkeletalMeshEditorSubsystem)
     stands = unreal.AnimPoseExtensions.get_reference_pose(skeleton)

@@ -41,13 +41,6 @@ class UNiagaraComponent;
  * projectile body do. The colours come from `DT_ElementVisuals` at the moment of
  * the swing, so a Demonic cleave and a Void cleave are the same asset with
  * different rows and changing a colour is a data edit.
- *
- * THE ARC MESH AND ITS MATERIAL COME OUT OF A GITIGNORED PACK, which is the
- * arrangement `game/docs/effect-source-assets.md` already records for the
- * projectile's streak and the enemy Blueprints' Paragon meshes. On a fresh clone
- * without the pack the emitter draws with the engine's default material.
- * `Cataclysm.Effects.StrikeArcDrawsTheSlashMesh` names what it expects, so the
- * substitution is reported rather than silent.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmStrikeEffect : public UBlueprintFunctionLibrary
@@ -77,8 +70,8 @@ public:
 	/**
 	 * What `User.Scale` is set to for a swing of this radius.
 	 *
-	 * THE ARC MESH REACHES ONE METRE AT SCALE ONE, measured from its own bounds:
-	 * `SM_slash` occupies roughly 200 by 200 centimetres centred on its origin.
+	 * THE ARC IS MADE FOR A REACH OF ONE METRE (`tools/generate_general_effects.py`), its
+	 * edge drawn at the outermost place, and every place in it is multiplied by this.
 	 * So dividing the swing's radius by 100 makes the drawn arc reach exactly as
 	 * far as the cone that decides who was hit, rather than being a size that
 	 * happens to suit one skill.
@@ -109,8 +102,8 @@ public:
 	/**
 	 * Which way the arc points, given where the caster aimed.
 	 *
-	 * THE MESH IS LAID OUT ALONG ITS OWN +X, so the effect is spawned with a
-	 * rotation whose forward axis is the aim direction and the mesh needs no
+	 * THE ARC IS LAID OUT ROUND ITS OWN +X, so the effect is spawned with a
+	 * rotation whose forward axis is the aim direction and needs no
 	 * orientation work inside Niagara at all. Pitch is dropped: a swing sweeps
 	 * across the ground, and letting the arc tilt to follow a cursor that is
 	 * above or below the caster would stand it on edge.

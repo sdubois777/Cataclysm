@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -611,6 +612,73 @@ namespace CataclysmDemonicDeliveryB5Test
 		{
 			return Use(User, Swing) && RunUntil(World, [First]() { return LostBy(First) > 0.0f; }, 1.0f);
 		}
+	};
+
+	/** A second and a third skill to be told: Martyr's Ember in `Slot`, used and running, its store empty; or null. */
+	UCataclysmSelfBuffSkill* EmberRunningIn(const AActor* User, ECataclysmAbilitySlot Slot)
+	{
+		UCataclysmSelfBuffSkill* Ember =
+			Grant<UCataclysmSelfBuffSkill>(User, Slot, EmberCell, EmberTags, TEXT("Martyr's Ember"));
+		return Ember && Use(User, Ember) && Ember->IsActive() ? Ember : nullptr;
+	}
+
+	/**
+	 * While it lives, the first blow landed on `Struck` gives `User` one further ability, as a gadget's cast does, WITH THE
+	 * LIST MADE FULL FIRST so that it has to move. THE MEMORY IT LEFT IS TAKEN AND FILLED WITH NOUGHTS until this goes: the
+	 * editor leaves given back memory as it was, so a walk still reading there would otherwise read the old list and pass.
+	 */
+	struct FGivesASkillAtTheFirstBlow
+	{
+		bool bGiven = false;
+		bool bMoved = false;
+
+		FGivesASkillAtTheFirstBlow(UWorld* World, const AActor* User, const AActor* Struck)
+			: Events(UCataclysmCombatEvents::In(World))
+		{
+			UCataclysmAbilitySystemComponent* System = SystemOf(User);
+			if (!Events.IsValid() || !System)
+			{
+				return;
+			}
+			System->GetActivatableAbilities().Shrink();
+			Heard = Events->OnHit.AddLambda([this, System, Struck](const FCataclysmHitNotice& Notice)
+			{
+				if (bGiven || Notice.Target != Struck)
+				{
+					return;
+				}
+				bGiven = true;
+				TArray<FGameplayAbilitySpec>& List = System->GetActivatableAbilities();
+				const void* const Was = List.GetData();
+				const SIZE_T Bytes = List.GetAllocatedSize();
+				System->GiveAbility(FGameplayAbilitySpec(UCataclysmStrikeSkill::StaticClass(), /*Level=*/1));
+				bMoved = List.GetData() != Was;
+				for (int32 Block = 0; Block < 16; ++Block)
+				{
+					Taken.Add(FMemory::MallocZeroed(Bytes, alignof(FGameplayAbilitySpec)));
+				}
+			});
+		}
+
+		~FGivesASkillAtTheFirstBlow()
+		{
+			if (Events.IsValid())
+			{
+				Events->OnHit.Remove(Heard);
+			}
+			for (void* Block : Taken)
+			{
+				FMemory::Free(Block);
+			}
+		}
+
+		FGivesASkillAtTheFirstBlow(const FGivesASkillAtTheFirstBlow&) = delete;
+		FGivesASkillAtTheFirstBlow& operator=(const FGivesASkillAtTheFirstBlow&) = delete;
+
+	private:
+		TWeakObjectPtr<UCataclysmCombatEvents> Events;
+		FDelegateHandle Heard;
+		TArray<void*> Taken;
 	};
 }
 
@@ -2048,6 +2116,93 @@ bool FCataclysmB5EchoControlTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: it spent on the struck one"), Holder.Ember->StoreSpent > 0.0f);
 	TestEqual(TEXT("NO ECHO"), Holder.Ember->SpendsEchoed, 0);
 	TestEqual(TEXT("and the enemy 3 m from it loses nothing"), LostBy(Within), 0.0f, 0.01f);
+	return true;
+}
+
+// ==========================================================================
+// Both: a blow whose answer gives a further ability, 2026-12-24
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB5EverySkillIsToldOnceTest,
+	"Cataclysm.DemonicDeliveryB5.EveryRunningSkillIsToldOnceWhenABlowsAnswerGivesAFurtherSkill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A blow taken: Backswing is held and cuts the striker, and the cut gives its user a further ability, for which the full
+ * list moves. The two buffs after it in the list each store 40% of the one blow of 50. A blow landed: the first of two full
+ * buffs spends its store in a blow of its own, that blow gives the ability, and the second spends once as well.
+ */
+bool FCataclysmB5EverySkillIsToldOnceTest::RunTest(const FString&)
+{
+	using namespace CataclysmDemonicDeliveryB5Test;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// A BLOW TAKEN. Backswing is granted first, so it is told first.
+	{
+		ACataclysmEnemyCharacter* User = nullptr;
+		UCataclysmStrikeSkill* Backswing = BackswingOn(World, {CutRow()}, User);
+		ACataclysmEnemyCharacter* Striker = StrikerBehind(World);
+		if (!TestTrue(TEXT("set-up: a user, its Backswing and an enemy behind it"), Backswing && Striker))
+		{
+			return false;
+		}
+		const UCataclysmSelfBuffSkill* Second = EmberRunningIn(User, ECataclysmAbilitySlot::Support);
+		const UCataclysmSelfBuffSkill* Third = EmberRunningIn(User, ECataclysmAbilitySlot::Special);
+		if (!TestTrue(TEXT("set-up: two buffs run"), Second && Third)
+			|| !TestTrue(TEXT("set-up: Backswing is held"), Use(User, Backswing) && Backswing->IsHoldingASwing()))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		const FGivesASkillAtTheFirstBlow Gives(World, User, Striker);
+		const int32 Told = UCataclysmSkillTemplate::NoteBlowTaken(User, Striker, /*bWasMelee=*/true,
+																  /*bWasDamageOverTime=*/false, /*DealtToHealth=*/50.0f);
+		TestTrue(TEXT("set-up: the cut gave an ability in the middle, and the list moved"), Gives.bGiven && Gives.bMoved);
+		TestEqual(TEXT("A BLOW TAKEN: three are told"), Told, 3);
+		TestEqual(TEXT("the held swing once"), Backswing->BlowsTakenWhileHolding, 1);
+		TestEqual(TEXT("THE SECOND ONCE: 40% of the 50"), Second->Stored, 20.0f, 0.01f);
+		TestEqual(TEXT("AND THE THIRD ONCE"), Third->Stored, 20.0f, 0.01f);
+	}
+
+	// A BLOW LANDED, 60 m away, so neither half reaches the other.
+	{
+		const FVector There(60.0f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, There);
+		ACataclysmEnemyCharacter* Struck = EnemyAt(World, There + FVector(2.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and an enemy"), User && Struck))
+		{
+			return false;
+		}
+		const UCataclysmSelfBuffSkill* First = EmberRunningIn(User, ECataclysmAbilitySlot::Support);
+		const UCataclysmSelfBuffSkill* Second = EmberRunningIn(User, ECataclysmAbilitySlot::Special);
+		if (!TestTrue(TEXT("set-up: two buffs run"), First && Second))
+		{
+			return false;
+		}
+		UCataclysmSkillTemplate::NoteBlowTaken(User, Struck, /*bWasMelee=*/true, /*bWasDamageOverTime=*/false,
+											   /*DealtToHealth=*/500.0f);
+		const float Spend = First->StoreSpendPerBlow();
+		if (!TestTrue(TEXT("set-up: both hold more than one spend"),
+					  Spend > 0.0f && First->Stored > Spend && Second->Stored > Spend))
+		{
+			return false;
+		}
+		const FGivesASkillAtTheFirstBlow Gives(World, User, Struck);
+		const int32 Told = UCataclysmSkillTemplate::NoteBlowLanded(User, Struck, Struck->GetActorLocation(),
+																   /*bFromBehind=*/false, /*bCritical=*/false,
+																   /*BySkill=*/nullptr, /*ByUse=*/0);
+		TestTrue(TEXT("set-up: the spend gave an ability in the middle, and the list moved"), Gives.bGiven && Gives.bMoved);
+		TestEqual(TEXT("A BLOW LANDED: two are told"), Told, 2);
+		TestEqual(TEXT("the first spends once"), First->StoreSpent, Spend, 0.01f);
+		TestEqual(TEXT("AND THE SECOND ONCE"), Second->StoreSpent, Spend, 0.01f);
+	}
 	return true;
 }
 

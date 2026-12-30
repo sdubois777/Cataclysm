@@ -484,8 +484,8 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	/**
 	 * The cities fallen when this dungeon appeared (`UCataclysmEmpireMap::FallenCityCount`), set for an Abomination
 	 * lair (`IsALair`) and 0 for every other dungeon. A lair a city's fall made counts that city: "Each fallen city adds
-	 * a more powerful Abomination" (the coordinating session, L1, 2026-11-25). What `AbominationMultiplier` raises the
-	 * step to. A retaken city no longer counts, since it is no longer fallen; the model counts the same way. The model's
+	 * a more powerful Abomination" (the coordinating session, L1, 2026-11-25). What `AbominationMultiplier` raises its
+	 * first step to. A retaken city no longer counts, since it is no longer fallen; the model counts the same way. The model's
 	 * `Dungeon.cities_fallen_before`. Saved: run record version 22. Issue #51 slice B5.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -653,11 +653,14 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	bool IsALair() const;
 
 	/**
-	 * What a lair's Cursed Abomination's health, damage and gear drops are multiplied by:
-	 * `UCataclysmSurgeScheduler::AbominationStep` to the power of `CitiesFallenBefore`. 1 for a dungeon that is not a
-	 * lair. The model's `Simulation.abomination_multiplier`. Issue #51 slice B5.
+	 * What a lair's Cursed Abomination's health, damage and gear drops are multiplied by when the player has killed
+	 * `KilledBefore` of them in this run: `UCataclysmSurgeScheduler::AbominationStep` to the power of
+	 * `CitiesFallenBefore`, times `AbominationStepPerKill` to the power of `KilledBefore`. 1 for a dungeon that is not a
+	 * lair. The model's `Simulation.abomination_multiplier`. Issue #51 slice B5, and the owner on 2026-12-24.
+	 *
+	 * ASK THE RUN (`UCataclysmEmpireRun::AbominationMultiplierFor`), which knows how many were killed.
 	 */
-	float AbominationMultiplier() const;
+	float AbominationMultiplier(int32 KilledBefore) const;
 
 	/**
 	 * The seed a walk of this dungeon carves its floors from:
@@ -692,6 +695,20 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * The game mode worked out the same number itself until then.
 	 */
 	int32 WalkSeed(int32 RunMask) const;
+
+	/**
+	 * WHICH PLACE THIS DUNGEON IS MADE AS: Demonic's lava islands for two in three ordinary dungeons Demonic sent, as the
+	 * dungeon's own seed says, and carved for every other (`docs/DECISIONS.md`, 2026-12-25). THE THIRD stays a walled
+	 * building, so that Demonic's dungeons are not all one kind. NEVER A QUEST DUNGEON, which a Rift is, a Dungeon City, the
+	 * Cataclysm's own dungeon or a Horde: those have rooms of their own.
+	 *
+	 * ASKED ONCE, WHEN THE DUNGEON IS MADE (`UCataclysmEmpireRun::GiveModifiersFrom`), and kept in `Place`: a dungeon of a run saved
+	 * before this rule stays what it was.
+	 */
+	ECataclysmDungeonPlace PlaceItIsMadeAs(int32 RunMask) const;
+
+	/** One in this many of Demonic's ordinary dungeons is not islands. */
+	static constexpr uint32 DemonicStaysCarvedOneIn = 3;
 
 	/**
 	 * How many Void stacks this Hollow's hit adds to a city carrying `CityStacks`, when it is the `Hit`th time its timer
@@ -742,8 +759,9 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	bool bBonus = false;
 
 	/**
-	 * WHICH PLACE ITS FLOORS ARE: carved halls and caverns, or a layout of its own (`docs/DECISIONS.md`, 2026-12-23). Only
-	 * the console lines `Cataclysm.VoidTown` and `Cataclysm.WarField` set another: no surge makes such a dungeon yet. On the
+	 * WHICH PLACE ITS FLOORS ARE: carved halls and caverns, or a layout of its own (`docs/DECISIONS.md`, 2026-12-23).
+	 * `PlaceItIsMadeAs` gives Demonic's islands; only the console lines `Cataclysm.VoidTown` and `Cataclysm.WarField` make a town
+	 * or a battlefield so far. On the
 	 * dungeon and not on the game mode, so a walk saved in a town loads the same town. NO SAVE VERSION RAISED: a run saved
 	 * before 2026-12-23 has no such dungeon, and a field missing from a file keeps its default.
 	 */
@@ -1278,6 +1296,8 @@ public:
 	 * to 2 a wave. So they player isn't just stuck there forever waiting for the next surge to progress." So at most
 	 * this many are MADE ON ONE DAY, by waves and by falls together (the coordinating session, 2026-11-25, W2, since a
 	 * fall to War makes one too and a fall is not a wave); a further Quest roll for War that day makes a Basic dungeon.
+	 * THE ONE QUEST DUNGEON EVERY WAVE OWES (`RollWave`'s `StillNeedingQuests`, 2026-12-27) IS MADE PAST THIS NUMBER: a
+	 * wave of War's on a day that already has two brings one, and no more.
 	 * The model's `TuningConfig.quest_sieges_per_day_max`. Issue #51 slice B4.
 	 */
 	static constexpr int32 QuestSiegesPerDay = 2;
@@ -1296,6 +1316,13 @@ public:
 	 * barely sees a lair boss's strength (issue #2917). Issue #51 slice B5.
 	 */
 	static constexpr float AbominationStep = 1.10f;
+
+	/**
+	 * And its step for each Cursed Abomination the player has killed in this run, on top of the step above and with no
+	 * cap. The owner, 2026-12-24: "Kinda feeds into the idea that for each one you kill the next gets stronger." 1.10 is
+	 * the coordinating session's number. The model's `TuningConfig.abomination_step_per_kill`.
+	 */
+	static constexpr float AbominationStepPerKill = 1.10f;
 
 	/**
 	 * The one sub-type a Cataclysm dungeon may not roll.
@@ -1599,6 +1626,9 @@ public:
 	 * for every balance figure this project holds, and keeping the two in step
 	 * is what this whole class is for. It is a PORT and not a choice; nothing
 	 * here picked it, and `test_surge_port.py` fails if the two drift.
+	 *
+	 * ONE DUNGEON'S CHANCE, AND NOT A WAVE'S. Every wave holds at least one Quest dungeon that still counts, whatever
+	 * this rolled, since 2026-12-30: see `RollWave`'s `StillNeedingQuests`.
 	 */
 	static constexpr float QuestChance = 0.12f;
 
@@ -2395,8 +2425,15 @@ public:
 	 *                       roll is made Basic. 0 by default. Issue #51 slice B4.
 	 * @param bFromCityFall  true for a surge a city's fall fired: the wave is
 	 *                       `DungeonsInNextSurge(bFromEmptyBoard, true)`, which
-	 *                       starts from `DungeonsOnCityFall`. Last, so every
-	 *                       other caller keeps its call. Issue #3018.
+	 *                       starts from `DungeonsOnCityFall`. Issue #3018.
+	 * @param StillNeedingQuests the Cataclysms whose Quest dungeons still count,
+	 *                       the furthest behind first. When it is not empty the
+	 *                       wave holds at least one Quest dungeon one of them
+	 *                       sent: the last dungeon becomes it when the rolls gave
+	 *                       none, past `QuestSiegesPerDay` too. Empty, the
+	 *                       default, leaves the rolls alone. The owner,
+	 *                       2026-12-27. Last, so every other caller keeps its
+	 *                       call.
 	 */
 	TArray<FCataclysmDungeon> RollWave(
 		const UCataclysmEmpireMap& Map, int32 Day, int32 FirstDungeonId,
@@ -2406,5 +2443,6 @@ public:
 		const TFunction<ECataclysmType()>& DrawCataclysm =
 			TFunction<ECataclysmType()>(),
 		bool bFromEmptyBoard = false, int32 RiftSeed = 0,
-		int32 QuestSiegesAlreadyToday = 0, bool bFromCityFall = false) const;
+		int32 QuestSiegesAlreadyToday = 0, bool bFromCityFall = false,
+		const TArray<ECataclysmType>& StillNeedingQuests = TArray<ECataclysmType>()) const;
 };

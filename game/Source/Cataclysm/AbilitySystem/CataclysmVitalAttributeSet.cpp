@@ -27,6 +27,7 @@
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmEating.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 // For the share of a blow on an ally that each wearer beside it takes. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
@@ -74,6 +75,7 @@
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 // For the shelter a raised Shield Wall gives what stands behind it. The War weapon skills' slice WS4d, issue #2972.
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Soul a minion's death leaves, Reaper's Embrace's six-piece.
@@ -351,10 +353,6 @@ void UCataclysmVitalAttributeSet::PreAttributeChange(
 		// the lowered value before `PostGameplayEffectExecute` could put it back. Seen in the
 		// whole-suite run of 2026-09-24, where a write straight to health left the Reaper dead
 		// at full health.
-		//
-		// AND A SHROUDED ONE IS HELD WHERE IT IS: Shadowy Enemies. Issues #1820 and #41. Not at its
-		// maximum, since a creature hurt while it stood in the light keeps that hurt when it leaves
-		// it; its health may rise and may not fall.
 		const ACataclysmEnemyCharacter* Unhurt =
 			Cast<ACataclysmEnemyCharacter>(GetOwningActor());
 		if (Unhurt && Unhurt->bCannotBeHurt)
@@ -363,8 +361,9 @@ void UCataclysmVitalAttributeSet::PreAttributeChange(
 		}
 		else if (Unhurt && Unhurt->TakesNoDamage())
 		{
-			// AND ONE DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, HELD THE SAME WAY, 2026-11-24: "becoming immune to
-			// damage" while it is out, keeping whatever hurt it carried in.
+			// ONE DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE IS HELD WHERE IT IS, 2026-11-24: "becoming immune to
+			// damage" while it is out, keeping whatever hurt it carried in. Its health may rise and may not fall. So is one
+			// a floor's rule has asleep.
 			NewValue = FMath::Clamp(FMath::Max(NewValue, GetHealth()), 0.0f, GetMaxHealth());
 		}
 		else
@@ -2308,9 +2307,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// AND A CREATURE NO DAMAGE REACHES: The Reaper. Issues #1820 and #41. The blow
 			// has resolved -- evaded, blocked or not -- and deals nothing, the way the
 			// immunity above deals nothing. After the save, so nothing is ever saved from a
-			// blow this then empties. AND A SHROUDED ONE, Shadowy Enemies, the same way: the blow
-			// still reaches the announcement below, which is how a fire hit on a shrouded
-			// creature exposes it.
+			// blow this then empties.
 			if (AsEnemy && AsEnemy->TakesNoDamage())
 			{
 				Resolved.DealtToHealth = 0.0f;
@@ -3914,6 +3911,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				{
 					Flinching->FlinchFrom(UCataclysmHitReaction::WhereTheBlowCameFrom(Data.EffectSpec, Flinching));
 				}
+				// THE SAME BLOWS SHAKE A MINION whose body has a movement for it: a picture only, it stops nothing the minion does.
+				else if (const ACataclysmMinion* const Struck = Cast<ACataclysmMinion>(CataclysmDefendingBody(*this)))
+				{
+					UCataclysmMinionBodyComponent::Flinches(*Struck);
+				}
 			}
 
 			PlayImpactEffect(Data, Hit, Outcome);
@@ -3927,7 +3929,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 		// held the CURRENT value at the maximum, which is what keeps it alive; the base the
 		// effect lowered is left behind, and this writes it back so the two agree.
 		//
-		// A SHROUDED CREATURE NEEDS NOTHING HERE, Shadowy Enemies: `PreAttributeChange` held its
+		// A PHASED OR SLEEPING CREATURE NEEDS NOTHING HERE: `PreAttributeChange` held its
 		// current value where it was, and the clamp below writes that current value to the base.
 		const ACataclysmEnemyCharacter* Unhurt =
 			Cast<ACataclysmEnemyCharacter>(GetOwningActor());
@@ -4026,6 +4028,11 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	{
 		return;
 	}
+	// AND SO DOES A CREATURE'S ATTACK THAT HAS A STRIKE OF ITS OWN (2026-12-23).
+	if (FCataclysmEnemyVisuals::DrawsTheBlowLanding(Data.EffectSpec.GetContext().GetInstigator()))
+	{
+		return;
+	}
 	if (Skill && Skill->ShowsWhomItStrikes())
 	{
 		Skill->DrawAMarkOn(*Struck);
@@ -4037,14 +4044,18 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 	// way any of this is covered -- see issue #559.
 	const FHitResult* Landed = Data.EffectSpec.GetContext().GetHitResult();
 	FVector Normal = FVector::UpVector;
+	const FVector CameFrom = UCataclysmHitReaction::WhereTheBlowCameFrom(Data.EffectSpec, Struck);
 	const FVector Location =
-		UCataclysmImpactEffect::ImpactLocationFor(Landed, Struck, Normal);
+		UCataclysmImpactEffect::ImpactLocationFor(Landed, Struck, Normal, &CameFrom);
 
 	// DRAWN AS THE SKILL'S TYPE, NOT AS THE RESISTED TYPE. For an enemy's hit
 	// the two are the same. For a player's they differ on purpose: the hit
 	// resists as nothing and draws as the skill's own element. Issue #803.
-	UCataclysmImpactEffect::SpawnAt(Struck, Location, Normal,
-									Hit.EffectDamageType);
+	//
+	// AND AS AN ENEMY'S WHEN AN ENEMY STRUCK. One that is gone by now is known by its typed hit: only an enemy's has a type.
+	const AActor* const Striker = Data.EffectSpec.GetContext().GetInstigator();
+	UCataclysmImpactEffect::SpawnAt(Struck, Location, Normal, Hit.EffectDamageType,
+									Striker ? UCataclysmElementVisuals::IsOfAnEnemy(Striker) : !Hit.DamageType.IsNone());
 }
 
 void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
@@ -4343,11 +4354,8 @@ void UCataclysmVitalAttributeSet::NotifyHealthChanged() const
 		return;
 	}
 
-	// NOT SKIPPED FOR A DEAD CHARACTER, unlike the death notice, and it costs
-	// nothing: a creature at zero health is already in its last phase and
-	// RefreshPhase only moves forward, so a burn ticking on a corpse changes
-	// nothing. Adding a check here would be a second place that has to agree
-	// with what counts as dead.
+	// NOT SKIPPED HERE FOR A DEAD CHARACTER, unlike the death notice:
+	// `ACataclysmEnemyCharacter::RefreshPhase` refuses the dead itself.
 	Character->HealthChanged();
 }
 

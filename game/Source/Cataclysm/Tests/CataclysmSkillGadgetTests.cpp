@@ -759,6 +759,52 @@ CATACLYSM_TEST(FCataclysmSkillGadgetCastsTest,
 	return true;
 }
 
+CATACLYSM_TEST(FCataclysmSkillGadgetBurnChanceTest,
+	"Cataclysm.SkillGadgets.AGadgetsBurnTakesThePlayersBurnChance")
+{
+	using namespace CataclysmSkillGadgetTest;
+
+	// A HEAVY GADGET CASTING SEARING LASH ("Burn=1") at an enemy 3 m from it, with the player's burn chance at nought and
+	// at 45: the second burn is 1.45 times the first. The owner's rule of 2026-12-03, for a gadget as for the player.
+	const FGadgetTestCritRoll NeverCritical(100.0f);
+	const auto BurnLaid = [this](float OwnChance) -> float
+	{
+		FGadgetTestWorld Scope;
+		if (!TestNotNull(TEXT("a world"), Scope.World))
+		{
+			return -1.0f;
+		}
+		const CataclysmTestWorld::FScopedAilmentRoll OwnLands(0.0f);
+		FGadgetTestRig Rig(Scope.World, FVector::ZeroVector);
+		if (!Rig.IsUsable(*this))
+		{
+			return -1.0f;
+		}
+		FGadgetTestRow Chance;
+		Chance.Stat = FName(TEXT("burn_chance"));
+		Chance.Value = OwnChance;
+		Rig.Holds({ConvertsSlot(TEXT("Slot.Heavy")), Chance});
+		const FVector At(0.0f, 20.0f * M, 0.0f);
+		ACataclysmMinion* Gadget = GadgetTestPlace(*this, Rig, ECataclysmAbilitySlot::Heavy, At);
+		ACataclysmEnemyCharacter* Near = GadgetTestEnemy(Scope.World, At + FVector(3.0f * M, 0.0f, 0.0f));
+		if (!Gadget || !Near)
+		{
+			return -1.0f;
+		}
+		GadgetTestStep(Gadget);
+		UCataclysmSkillEffects::FRunningAilment Running;
+		return UCataclysmSkillEffects::RunningAilmentOn(Near, UCataclysmSkillEffects::BurnTag(), Running)
+			? Running.DamagePerSecond : 0.0f;
+	};
+	const float Plain = BurnLaid(0.0f);
+	if (!TestTrue(*FString::Printf(TEXT("control: the gadget's lash burns: %.3f a second"), Plain), Plain > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with the player's 45%, 1.45 times"), BurnLaid(45.0f), 1.45f * Plain, 0.001f * Plain);
+	return true;
+}
+
 // ==========================================================================
 // 4b. A strike that a row makes drag its one enemy from farther off (Swallow, VOI-FST-U-1, 2026-12-23)
 // ==========================================================================
@@ -1620,6 +1666,10 @@ CATACLYSM_TEST(FCataclysmSkillGadgetBarTest,
 	const FCataclysmSkillBarSlot Converted = GadgetTestBox(Rig.Player, ECataclysmAbilitySlot::Heavy);
 	TestTrue(TEXT("converted, the Heavy box is a gadget's"), Converted.bIsASkillGadget);
 	TestEqual(TEXT("and reads Gadget"), Converted.Name, FString(TEXT("Gadget")));
+	TestFalse(TEXT("control: the skill has a picture"), Before.PicturePath.IsEmpty());
+	TestEqual(TEXT("which the gadget keeps"), Converted.PicturePath, Before.PicturePath);
+	TestTrue(TEXT("with its name under the box, as the picture does not say it is a gadget"),
+		UCataclysmSkillBar::NameIsWritten(Converted) && !UCataclysmSkillBar::NameIsWritten(Before));
 	TestEqual(TEXT("with no sweep before a gadget has cast"), Converted.CooldownDuration, 0.0f, 0.0001f);
 	TestTrue(TEXT("and affordable, since placing costs nothing"), Converted.bAffordable);
 	TestFalse(TEXT("and it does not say its gadget casts nothing, since Searing Lash can be cast"),

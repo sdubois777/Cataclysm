@@ -71,13 +71,20 @@ bool UCataclysmGearSlots::IsWeaponSlot(ECataclysmGearSlot Slot)
 
 FString UCataclysmGearSlots::DisplayName(ECataclysmGearSlot Slot)
 {
-	// READ OFF THE ENUM'S OWN DisplayName META rather than a second table, so
-	// the name on screen and the name in the editor's dropdown cannot disagree.
-	if (const UEnum* Enum = StaticEnum<ECataclysmGearSlot>())
+	// MADE FROM THE ENUM'S NAME, "Ring1" as "Ring 1", and not from its DisplayName: only an editor holds that, and the packaged game
+	// said "Ring1" (2026-12-24).
+	const UEnum* const Enum = StaticEnum<ECataclysmGearSlot>();
+	FString Name = Enum ? Enum->GetNameStringByValue(static_cast<int64>(Slot)) : FString();
+	int32 Number = Name.Len();
+	while (Number > 0 && FChar::IsDigit(Name[Number - 1]))
 	{
-		return Enum->GetDisplayNameTextByValue(static_cast<int64>(Slot)).ToString();
+		--Number;
 	}
-	return FString();
+	if (Number > 0 && Number < Name.Len())
+	{
+		Name.InsertAt(Number, TEXT(' '));
+	}
+	return Name;
 }
 
 FString UCataclysmGearSlots::BaseSlotFor(ECataclysmGearSlot Slot)
@@ -277,19 +284,20 @@ int32 UCataclysmEquipmentComponent::ClearResidueOnEveryWornItem()
 namespace CataclysmConsumptionThreshold
 {
 	/**
-	 * `docs/Cataclysm_GDD_v2.md`, "The Consumption Threshold, one per difficulty tier", tier 1 first. Derived there, not
-	 * chosen; `tools/tests/test_the_consumption_threshold_is_the_designs.py` reads these lines and that table and fails
-	 * when they differ. One per line, so a change to one tier is a change to one line. Issue #1251.
+	 * `docs/Cataclysm_GDD_v2.md`, "The Consumption Threshold, one per difficulty tier", tier 1 first: 1.1 times a full set
+	 * of the best rarity the tier drops since 2026-12-30, tiers 6 to 8 stated. `tools/tests/
+	 * test_the_consumption_threshold_is_the_designs.py` reads these lines and that table and fails when they differ. One
+	 * per line, so a change to one tier is a change to one line. Issue #1251.
 	 */
 	constexpr float ByTier[] = {
-		1950.0f, // tier 1
-		2400.0f, // tier 2
-		2900.0f, // tier 3
-		3400.0f, // tier 4
-		3950.0f, // tier 5
-		4500.0f, // tier 6
-		5050.0f, // tier 7
-		5600.0f, // tier 8
+		4000.0f, // tier 1
+		5000.0f, // tier 2
+		6000.0f, // tier 3
+		7000.0f, // tier 4
+		8000.0f, // tier 5
+		8350.0f, // tier 6
+		8700.0f, // tier 7
+		9000.0f, // tier 8
 	};
 	static_assert(UE_ARRAY_COUNT(ByTier) == 8, "one Consumption Threshold for each of the eight difficulty tiers");
 }

@@ -605,7 +605,8 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			ACataclysmImpCharacter* Imp =
 				World->SpawnActor<ACataclysmImpCharacter>(
 					ACataclysmImpCharacter::StaticClass(), Where,
-					FRotator::ZeroRotator, SpawnParams);
+					// THE WAY THE GATEKEEPER FACES, which is towards whom it fights: an imp sees in a cone. Issue #3188.
+					GetActorRotation(), SpawnParams);
 			if (!Imp)
 			{
 				continue;
@@ -682,6 +683,7 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			}
 
 			CalledImps.Add(Imp);
+			ACataclysmEnemyController::TellOfItsMakersNotice(this, Imp);
 
 			// IT CLAWS ITS WAY OUT OF THE GROUND, as the design says, and does nothing until it stands. Ruled 2026-12-23. LAST,
 			// because its size is settled. THE FLOOR IS UNDER THE GATEKEEPER'S OWN FEET, and it was put at the height of its middle.
@@ -814,12 +816,18 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 		if (!bWalking || !bWindUpsClipPlays || (Brain && Brain->WindingUpAbility != INDEX_NONE) || IsChannellingItsOwnAttack())
 		{
-			return;
+			if (!ChangesItsLoopUnderAClip() || World->GetTimeSeconds() < OneShotCoversAtSeconds)
+			{
+				return;
+			}
 		}
-		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
-		OneShotEndsAtSeconds = 0.0f;
-		bWindUpsClipPlays = false;
+		else
+		{
+			UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+			// NOUGHT AND NOT NOW, as there: a rounded time can be a little later than now.
+			OneShotEndsAtSeconds = 0.0f;
+			bWindUpsClipPlays = false;
+		}
 	}
 
 	UAnimSequence* Wanted = bWalking ? JogAnimation.Get() : IdleAnimation.Get();
@@ -829,11 +837,11 @@ void ACataclysmGatekeeperCharacter::UpdateLoopingAnimation()
 	//
 	// SCALED BY A CHARGE'S SPEED WHILE ONE RUNS, and only then, capped at the
 	// ceiling: a Gatekeeper carrying Inferno Charge. Issue #2809. Walking, it
-	// keeps the placeholder as before.
+	// keeps the placeholder as before. Both at its size: its feet take a longer step on a larger body.
 	float Rate = !bWalking ? 1.0f
 		: IsCharging() ? JogPlayRateAtItsWalkingSpeed(JogPlayRate, DesignedWalkSpeedCmPerSecond, MinimumPlayRate,
 													   MaximumPlayRate)
-		: JogPlayRate;
+		: StepRateAtItsSize(JogPlayRate, MinimumPlayRate, MaximumPlayRate);
 	const bool bRateFollows = ChooseItsLoop(bWalking, Wanted, Rate);
 
 	if (!Wanted)
@@ -881,8 +889,7 @@ float ACataclysmGatekeeperCharacter::PlayOneShot(UAnimSequence* Animation,
 	return PlayOneShotAtRate(Animation, Rate);
 }
 
-float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
-													   float Rate)
+float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds, float BlendInSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH, so the flinch is over. Issue #745, ruled 2026-11-02 (a). Here rather
 	// than in `PlayOneShot`, which passes through here, so the sweep played at its own rate ends one too.
@@ -921,16 +928,22 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 
 	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
 	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
-	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
-	if (Seconds <= 0.0f)
+	const bool bFromItsMiddle = StartSeconds > 0.0f && StartSeconds < Length;
+	const float Whole = UCataclysmCreatureAnimInstance::PlayOneShot(
+		MeshComponent, Animation, Rate, BlendInSeconds >= 0.0f ? BlendInSeconds : UCataclysmCreatureAnimInstance::DefaultBlendSeconds,
+		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, bFromItsMiddle ? StartSeconds : 0.0f, /*bThenItsBeginning=*/false);
+	if (Whole <= 0.0f)
 	{
 		return 0.0f;
 	}
+	// BEGUN IN ITS MIDDLE IT PLAYS ONLY WHAT IS LEFT OF IT.
+	const float Seconds = bFromItsMiddle ? (Length - StartSeconds) / Rate : Whole;
 
 	// AND ITS END RECORDED, which `UpdateLoopingAnimation` and `IsPlayingAOneShot` read.
 	if (const UWorld* World = GetWorld())
 	{
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+		OneShotCoversAtSeconds = World->GetTimeSeconds() + UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
 	}
 
 	// CLEARED SO THE LOOP IS CHOSEN AGAIN AFTERWARDS. UpdateLoopingAnimation only acts
@@ -949,7 +962,16 @@ void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
 	{
 		return;
 	}
-	PlayOneShot(SoulfallAnimation.Get(), Seconds);
+	UAnimSequence* const Clip = SoulfallAnimation.Get();
+	const float Length = Clip ? Clip->GetPlayLength() : 0.0f;
+	const float From = PhaseChangeClipBeginsAtSeconds();
+	if (From > 0.0f && From < Length && Seconds > 0.0f)
+	{
+		// WHAT IS LEFT OF IT, by `PlayOneShot`'s rule: never slower than it was made, and faster only when it must be.
+		PlayOneShotAtRate(Clip, FMath::Clamp(FMath::Max(1.0f, (Length - From) / Seconds), MinimumPlayRate, MaximumPlayRate), From);
+		return;
+	}
+	PlayOneShot(Clip, Seconds);
 }
 
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const

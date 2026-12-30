@@ -316,6 +316,9 @@ void UCataclysmEmpireMapWidget::BuildCities()
 
 		MerchantButton = Button;
 	}
+
+	// ONE FACE FOR EVERY BOX: a city's state is in its words' colour and never in its box's (`PlaceCities`).
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 void UCataclysmEmpireMapWidget::PlaceCities()
@@ -350,7 +353,7 @@ void UCataclysmEmpireMapWidget::PlaceCities()
 		// panel and the label stays the size the Widget Blueprint gave it, so
 		// every city read "Outpost 10" where it should read "Outpost 100%".
 		// Issue #1089.
-		Button->SetLabelScale(Scale);
+		Button->SetLabelScale(UCataclysmEmpireMapLayout::CityLabelScale(Run->Map, Index, Scale));
 
 		const ECataclysmCityMark Mark =
 			UCataclysmEmpireMapLayout::MarkFor(Run->Map, Index);
@@ -368,7 +371,8 @@ void UCataclysmEmpireMapWidget::PlaceCities()
 			ButtonNameFor(Index),
 			FText::FromString(
 				UCataclysmEmpireMapLayout::CityLabel(Run->Map, Index)
-				+ UCataclysmEmpireMapLayout::RiftMark(Run, Index)), // ", Rift" (issue #51 slice B2).
+				+ UCataclysmEmpireMapLayout::RiftMark(Run, Index) // ", Rift" (issue #51 slice B2).
+				+ UCataclysmEmpireMapLayout::VoidMark(Run->Map, Index)), // "Void 4/10" on a second line.
 			/*bChosen*/ Mark == ECataclysmCityMark::Exposed,
 			/*bAvailable*/ UCataclysmEmpireMapLayout::CityOpensItsScreen(Run->Map, Index));
 		Button->SetDimmed(UCataclysmEmpireMapLayout::IsCityDimmed(Run->Map, Index));
@@ -717,6 +721,11 @@ void UCataclysmEmpireMapWidget::HandleCityHovered(FName Value)
 								  Run->Map->PopulationOf(*City), Run->Map->EffectiveMaxPopulation(*City)));
 		Parts.Add(Run->Map->IsExposed(CityId) ? TEXT("exposed")
 											  : TEXT("sealed behind the frontier"));
+		// AND ITS VOID STACKS, in the city screen's words, when it holds any.
+		if (City->VoidStacks > 0)
+		{
+			Parts.Add(UCataclysmEmpireMapLayout::VoidStacksPart(*City));
+		}
 	}
 
 	// THE UPGRADE IT IS BUILDING, in the city screen's words, since issue #2825.
@@ -740,10 +749,6 @@ void UCataclysmEmpireMapWidget::HandleCityHovered(FName Value)
 		if (!Line.IsEmpty())
 		{
 			Parts.Add(Line);
-			if (const FString Clock = UCataclysmEmpireMapLayout::ClockPartFor(Run, DungeonId); !Clock.IsEmpty())
-			{
-				Parts.Add(Clock);
-			}
 			Parts.Add(UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, DungeonId, PlayerScore));
 		}
 	}

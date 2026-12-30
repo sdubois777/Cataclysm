@@ -69,7 +69,8 @@ public:
 	 * correct and hid the fault.
 	 *
 	 * So the damaged actor's own location is used unless the hit result actually
-	 * blocked something.
+	 * blocked something. The effect then faces the place the blow `CameFrom`, flat along the floor, because its pieces fly away
+	 * from there (2026-12-24); up only when that is not known or is the same spot.
 	 *
 	 * SEPARATE AND STATIC SO A TEST CAN REACH IT. Nothing here needs a world, a
 	 * component or a rendering device, so the automation harness can exercise it
@@ -77,7 +78,8 @@ public:
 	 */
 	static FVector ImpactLocationFor(const FHitResult* Landed,
 									 const AActor* Struck,
-									 FVector& OutNormal);
+									 FVector& OutNormal,
+									 const FVector* CameFrom = nullptr);
 
 	/**
 	 * Whether a landed hit should draw an impact burst at all.
@@ -154,7 +156,7 @@ public:
 	static UNiagaraComponent* SpawnAt(const UObject* WorldContextObject,
 									  const FVector& Location,
 									  const FVector& ImpactNormal,
-									  FName DamageType);
+									  FName DamageType, bool bOfAnEnemy = false);
 
 	/**
 	 * How many times a landed blow has asked for a burst since the editor
@@ -181,6 +183,9 @@ public:
 	 * names, and the two cases are told apart only by this name.
 	 */
 	static FName LastDamageTypeAsked;
+
+	/** Whether the last burst was asked for as an enemy's; see `UCataclysmElementVisuals::IsOfAnEnemy`. */
+	static bool bLastAskedOfAnEnemy;
 
 	/**
 	 * While one of these lives, a blow ON THIS ONE asks for no burst: whoever deals it draws what it looks like itself (2026-12-23). A blow on

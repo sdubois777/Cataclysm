@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
 
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmModelLook.h"
@@ -21,6 +22,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmUntilOver.h"
+#include "AbilitySystem/CataclysmWarGreatswordLooks.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmNailerCharacter.h"
@@ -30,6 +32,7 @@
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
+#include "Dungeon/CataclysmRuleModel.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -192,11 +195,17 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// needing a second argument: the player has walked down a flight of stairs
 	// and the last floor's fight is over.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmProjectile>(World);
+	// AND WHAT THE CREATURES' ATTACKS WERE SHOWING, the tail of a shot that has just gone included. No actors, so not counted.
+	FCataclysmEnemyVisuals::EndAllIn(&World);
 	// AND WHAT A TRAP OR A GADGET CAST THAT IS STILL STRIKING, at a place of the floor that is gone (2026-12-23). No actor,
 	// so it is not among those counted.
 	UCataclysmTriggeredSkill::EndDevicesStrikes(World);
 	// AND WHAT A USE LEFT AT WORK AT A PLACE: a standing cut, a tear, a spear that flies on, an eye (2026-12-23).
 	FCataclysmUntilOver::EndAll(World);
+	// AND THE GREATSWORD'S BANNER, SLABS AND SWORD ON ITS CHAIN: the banner stood on the next floor for the rest of its ten seconds. BEFORE THE
+	// BROKEN GROUND: a sword stopped in the air tears the last piece of its rut as it goes. Its hand holds it again.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGreatswordPiece>(World);
+	Destroyed += FloorContentsDestroyEvery<ACataclysmSwordOnAChain>(World);
 	// AND WHAT THE BROKEN GROUND IS DRAWN AS, in every branch and before the zones and the terrain below: theirs would otherwise close by
 	// itself, with dust and for three seconds more, on a new floor built at the same coordinates. 2026-12-23.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmGroundLook>(World);
@@ -260,6 +269,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	if (!bKeepTheRulesCreatures || bCarryFollowers)
 	{
 		Destroyed += FloorContentsDestroyEvery<ACataclysmFloorHazardSource>(World);
+		// AND WHAT IS SEEN OF THE RULES THAT COUNT, the Blood Altar and what lies on the stairs: on a save's restore they are
+		// the rebuilt floor's.
+		Destroyed += FloorContentsDestroyEvery<ACataclysmRuleModel>(World);
 		// AND A RULE'S PILLARS AND PITS, which close cells of the floor they stood on. Issues #1820 and #41. At a floor
 		// change the game mode removes them first, giving their cells back.
 		Destroyed += FloorContentsDestroyEvery<ACataclysmFloorObstacle>(World);

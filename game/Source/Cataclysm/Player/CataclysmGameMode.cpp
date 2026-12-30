@@ -677,7 +677,7 @@ int32 ACataclysmGameMode::SpawnHellhounds()
 		HellhoundHealth, HellhoundArmour, DifficultyTierFor(this),
 		HellhoundAttackDamage,
 		ACataclysmHellhoundCharacter::DesignedAttackIntervalSeconds,
-		ACataclysmHellhoundCharacter::DesignedWalkSpeedCmPerSecond,
+		ACataclysmHellhoundCharacter::DesignedChaseSpeedCmPerSecond,
 		ACataclysmHellhoundCharacter::HellrushRangeCm,
 		ACataclysmHellhoundCharacter::HellrushCooldownSeconds,
 		ACataclysmHellhoundCharacter::HellrushGroundSeconds);

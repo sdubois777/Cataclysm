@@ -65,8 +65,11 @@ public:
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+	/** Its Black Shot, over the floor below its middle. */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const override;
 	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
 	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
+	virtual float PhaseChangeClipBeginsAtSeconds() const override { return RoarClipBeginsAtSeconds; }
 
 	/** How long its fight has run, in seconds, before a load and since; below nought until the player's first action. */
 	float FightSeconds() const;
@@ -181,6 +184,16 @@ public:
 
 	/** The clip of its phase change, a roar. */
 	static const TCHAR* RoarClipName;
+
+	/**
+	 * ITS ROAR BEGINS A THIRD OF A SECOND INTO THAT CLIP, where the body has landed. The clip is the golem's `Spawn`,
+	 * and it begins in the air: its pelvis is 368 cm up where it stands at 133 (the body's own cm), 395 at 0.07 s, and
+	 * down at 97, the lowest of its landing, at 0.33 s. The middle of its bones is 401 cm from where the body was made
+	 * at 0.03 s and 78 at 0.33 s; from there to the clip's end it is 85 at most. PLAYED FROM ITS BEGINNING, as it was
+	 * until 2026-12-30, a boss that stood on the floor was drawn 3.5 m over it on the roar's first frame and fell.
+	 * Read from the clip's file that day; the clip check found it (`Cataclysm.ClipBody.`).
+	 */
+	static constexpr float RoarClipBeginsAtSeconds = 1.0f / 3.0f;
 
 	/**
 	 * THE MESH IS MADE 480 cm TALL AND 648 cm WIDE, so it is drawn at 0.6 of that before its rarity grows it. On the

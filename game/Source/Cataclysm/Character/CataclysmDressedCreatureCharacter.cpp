@@ -271,10 +271,9 @@ float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
 	const float Stride = AuthoredJogSpeedCmPerSecond * BodyScale;
 	if (Stride <= 0.0f || DesignedSpeed <= 0.0f)
 	{
-		return 1.0f;
+		return StepRateAtItsSize(1.0f, MinimumPlayRate, MaximumPlayRate);
 	}
-	return JogPlayRateAtItsWalkingSpeed(FMath::Clamp(DesignedSpeed / Stride, MinimumPlayRate, MaximumPlayRate),
-										DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
+	return JogPlayRateAtItsWalkingSpeed(DesignedSpeed / Stride, DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
 }
 
 void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
@@ -290,12 +289,19 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 	{
 		if (!bMoving || !WalksOutOfTheClip())
 		{
-			return;
+			if (LoopBlendSeconds <= 0.0f || World->GetTimeSeconds() < OneShotCoversAtSeconds)
+			{
+				return;
+			}
 		}
-		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip would
-		// count as playing for one more step.
-		OneShotEndsAtSeconds = 0.0f;
+		else
+		{
+			UCataclysmCreatureAnimInstance::StopOneShots(
+				MeshComponent, FMath::Max(LoopBlendSeconds, UCataclysmCreatureAnimInstance::DefaultBlendSeconds));
+			// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip
+			// would count as playing for one more step.
+			OneShotEndsAtSeconds = 0.0f;
+		}
 	}
 	UAnimSequence* Wanted = LoopInsteadOf(bMoving ? JogAnimation.Get() : IdleAnimation.Get());
 	if (!Wanted)
@@ -311,7 +317,7 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 		}
 		return;
 	}
-	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED unless its stride was measured.
+	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED, for its size, unless its stride was measured.
 	CurrentLoopingAnimation = Wanted;
 	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, bMoving ? JogPlayRateNow() : 1.0f);
 }
@@ -328,6 +334,13 @@ float ACataclysmDressedCreatureCharacter::PlayOneShot(UAnimSequence* Animation, 
 	return PlayOneShotAtRate(Animation, FMath::Clamp(FMath::Max(1.0f, Length / Hold), MinimumPlayRate, MaximumPlayRate));
 }
 
+float ACataclysmDressedCreatureCharacter::BlendInSecondsOf(float PlayedSeconds, bool bStands) const
+{
+	const bool bShort = PlayedSeconds < 2.0f * LoopBlendSeconds;
+	return LoopBlendSeconds > 0.0f && !(bShort && bStands) ? LoopBlendSeconds
+														   : UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
+}
+
 float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
@@ -340,8 +353,10 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 		return 0.0f;
 	}
 	// THROUGH THE ONE HELPER, issue #2976: over the loop, so an additive hit reaction has a pose to add to.
+	const float BlendIn = BlendInSecondsOf(Animation->GetPlayLength() / Rate,
+										   GetVelocity().Size2D() <= MovingThresholdCmPerSecond);
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(
-		MeshComponent, Animation, Rate, UCataclysmCreatureAnimInstance::DefaultBlendSeconds,
+		MeshComponent, Animation, Rate, BlendIn,
 		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
 	if (Seconds <= 0.0f)
 	{
@@ -351,6 +366,7 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 	if (const UWorld* World = GetWorld())
 	{
 		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+		OneShotCoversAtSeconds = World->GetTimeSeconds() + BlendIn;
 	}
 	CurrentLoopingAnimation = nullptr;
 	return Seconds;

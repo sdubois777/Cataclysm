@@ -4,9 +4,9 @@
 
 WHAT FOR. Issue #1131: the owner saw the crossbow held by its neck and the shield held wrongly. Where a weapon sits is six
 numbers of the sheet Weapon Meshes (Grip X to Grip Roll) and its Scale, and they are found by looking. This shows many
-placements in one start of the editor and changes nothing: the character stands and runs as in the game, the weapon hangs on the
+placements in one start of the editor and changes nothing: the character stands, runs and strikes three blows as in the game, the weapon hangs on the
 hand's socket exactly as `UCataclysmWeaponMeshes::GripFrom` hangs it, and each placement is seen from the game's side, the
-front, the side and close to the hand. One sheet for each weapon, `<folder>/<weapon>.png`, and `<folder>/figures.txt` with the
+front, the side and close to the hand, or both hands. One sheet for each placement, `<folder>/sheet_<number>_<weapon>.png`, and `<folder>/figures.txt` with the
 six numbers of every placement.
 
 THE WEAPONS ARE A BOUGHT PACK'S, which only a checkout with `game/Content/Medieval_Weapons` has, and its mark for AI is not
@@ -38,11 +38,17 @@ MESHES = {"Weapon_Axe": "SM_Axe", "Weapon_Greataxe": "SM_Axe", "Weapon_Spear": "
           "Weapon_Whip": "/Game/Models/Weapons/SM_Weapon_Whip"}
 MANNEQUIN = "/Game/Characters/Mannequins/"
 #: The clip and how far into it, in seconds.
-POSES = {"stands": ("Anims/Unarmed/MM_Idle", 0.5), "runs": ("Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd", 0.2)}
+#: A TEXT IN PLACE OF THE SECONDS: how far from the clip's start to its strike marker, 0 the start, 1 the marker, above it past it.
+SWING = "Anims/Unarmed/Attack/MM_Attack_0"
+POSES = {"stands": ("Anims/Unarmed/MM_Idle", 0.5), "runs": ("Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd", 0.2),
+         **{f"attack{clip}{what}": (f"{SWING}{clip}", part) for clip in (1, 2, 3)
+            for what, part in (("raised", "0.5"), ("strikes", "1.0"), ("after", "1.5"))}}
 #: Where things lie from the character, whose body faces +Y in its own space.
 DIRECTIONS = {"forward": (0, 1, 0), "back": (0, -1, 0), "left": (1, 0, 0), "right": (-1, 0, 0), "up": (0, 0, 1),
               "down": (0, 0, -1)}
 SIDE = 400
+#: Held in both hands: a close look at the left one too.
+BOTH_HANDS = ("Weapon_Two_Handed_Crossbow", "Weapon_Spear")
 
 
 def path_of(base: str) -> str:
@@ -174,6 +180,13 @@ class Studio:
 
     def pose(self, name: str):
         clip, seconds = POSES[name]
+        if isinstance(seconds, str):
+            marks = [event for event in unreal.AnimationLibrary.get_animation_notify_events(unreal.load_asset(MANNEQUIN + clip))
+                     if isinstance(event.notify, unreal.CataclysmSwingConnectsNotify)]
+            if len(marks) != 1:
+                raise RuntimeError(f"{clip} has {len(marks)} markers, not one")
+            seconds = float(seconds) * unreal.AnimationLibrary.get_anim_notify_event_trigger_time(marks[0])
+            unreal.log(f"WEAPON POSE: {name} at {seconds:.3f} s")
         options = unreal.AnimPoseEvaluationOptions()
         options.set_editor_property("optional_skeletal_mesh", self.skin)
         library = unreal.AnimPoseExtensions
@@ -224,7 +237,9 @@ def in_the_editor() -> None:
                 unreal.AutomationLibrary.finish_loading_before_screenshot()
             chest, wrist = unreal.Vector(0, 0, 95), hands[hand].translation
             side = 1 if hand == "L" else -1
-            for view, at, away in (("game", chest, (side * 140, 230, 330)), ("front", chest, (0, 430, 30)),
+            left = hands["L"].translation
+            studio_views = (("left hand", left, (90, 110, 50)),) if trial["base"] in BOTH_HANDS else ()
+            for view, at, away in (*studio_views, ("game", chest, (side * 140, 230, 330)), ("front", chest, (0, 430, 30)),
                                    ("side", chest, (side * 430, 0, 30)), ("hand", wrist, (side * 90, 110, 50))):
                 studio.shoot(at, away, folder, f"{number:03d}_{pose}_{view}.png")
             if pose == "stands":
@@ -238,23 +253,24 @@ def in_the_editor() -> None:
 
 
 def sheets(folder: pathlib.Path, trials: list[dict]) -> list[pathlib.Path]:
+    """One sheet for each placement: a row for each moment, a column for each view."""
     from PIL import Image, ImageDraw
 
-    views, made = ("game", "front", "side", "hand"), []
-    for base in dict.fromkeys(trial["base"] for trial in trials):
-        rows = [(number, trial) for number, trial in enumerate(trials)
-                if trial["base"] == base and (folder / f"{number:03d}_stands_hand.png").is_file()]
-        if not rows:
+    made = []
+    for number, trial in enumerate(trials):
+        views = ["game", "front", "side", "hand"] + (["left hand"] if trial["base"] in BOTH_HANDS else [])
+        poses = [pose for pose in POSES if (folder / f"{number:03d}_{pose}_hand.png").is_file()]
+        if not poses:
             continue
-        sheet = Image.new("RGB", (SIDE * len(views) * len(POSES), (SIDE + 22) * len(rows)), "black")
+        sheet = Image.new("RGB", (SIDE * len(views), (SIDE + 22) * len(poses)), "black")
         pen = ImageDraw.Draw(sheet)
-        for row, (number, trial) in enumerate(rows):
+        for row, pose in enumerate(poses):
             top = row * (SIDE + 22)
-            pen.text((6, top + 5), f"{number:03d}  {base}  {trial['name']}  scale {trial['scale']}", fill="white")
-            for column, (pose, view) in enumerate((pose, view) for pose in POSES for view in views):
+            pen.text((6, top + 5), f"{number:03d}  {trial['base']}  {trial['name']}  scale {trial['scale']}  {pose}", fill="white")
+            for column, view in enumerate(views):
                 with Image.open(folder / f"{number:03d}_{pose}_{view}.png") as picture:
                     sheet.paste(picture.convert("RGB"), (column * SIDE, top + 22))
-        made.append(folder / f"{base}.png")
+        made.append(folder / f"sheet_{number:03d}_{trial['base']}.png")
         sheet.save(made[-1])
     return made
 

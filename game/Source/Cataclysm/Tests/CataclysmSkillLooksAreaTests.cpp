@@ -251,12 +251,15 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const FOwnArea Own = OwnArea(Parts[1], Parts[0]);
 			const float Area = Own.OfTheClass * (1.0f + Own.OfTheWeapon + 0.5f * Gems);
 			TestEqual(*(What + TEXT(": set-up: what the helm gives")), Skill->AreaOfEffectMultiplier(), Area, 0.001f);
-			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE"))));
+			// WITH THE TAG, OR WHERE THE RADIUS IS AN AREA WITHOUT IT (the rule of 2026-12-23), as Warcry's is.
+			const bool bGrows = Skill->SkillTags.HasTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE")))) || Skill->RadiusIsAnAreaWithoutItsTag();
 			// WORKED OUT FROM THE ROW, not asked of the skill.
 			const float Reach = Skill->Params.RadiusCm * (bGrows ? Area : 1.0f);
 			const bool bStrike = Skill->IsA<UCataclysmStrikeSkill>();
 			const bool bMoves = Skill->IsA<UCataclysmMovementSkill>();
 			const bool bThrows = Skill->IsA<UCataclysmProjectileSkill>();
+			// PARTING SHOT STRIKES WITH A BOLT that flies from where it lands: its radius says how far off an enemy may stand, and is no circle.
+			const bool bLoosesABolt = bMoves && CastChecked<UCataclysmMovementSkill>(Skill)->LoosesBolts();
 			const bool bCircle = Reach > 0.0f && (bStrike || bMoves) && Parts[2] != TEXT("Ultimate") || Parts[2] == TEXT("Ultimate") && bStrike;
 
 			// WHERE IT STRIKES: a strike from its user, ahead of it; a movement round where it comes down, to the side of its way.
@@ -264,9 +267,14 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			// earlier: so these ends lie farther apart than the ground reaches.
 			const bool bTradesWithACreature = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Swap && !Skill->Params.bSwapsWithEnemy;
 			const FVector Aim((bTradesWithACreature ? 13.0f : 6.0f) * M, 0.0f, 0.0f);
-			const bool bReturns = Row == FName(TEXT("Demonic_Dagger_Special"));
+			// ECHO AND GRAVE RETURN leave a mark first and strike round it at the second use.
+			const bool bReturns = bMoves && Skill->Params.MovementMode == ECataclysmMovementMode::Recall;
 			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
-			const FVector Middle = bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
+			// A TRAP THAT STRIKES DOES SO ROUND THE ENEMY THAT SET IT OFF (ruled 2026-11-28), here one a meter beside it; one that pulls strikes from itself.
+			const bool bTrap = Skill->Params.bPlacesTrap;
+			const bool bRoundWhoTripsIt = bTrap && Skill->Params.ForcedMovement.IsEmpty();
+			const FVector Middle = bRoundWhoTripsIt ? FVector(1.0f * M, 0.0f, 0.0f)
+				: bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
 			const FVector Out = bStrike ? FVector::ForwardVector : FVector::RightVector;
 			ACataclysmEnemyCharacter* Inside = nullptr;
 			ACataclysmEnemyCharacter* Outside = nullptr;
@@ -277,10 +285,16 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				User.Character->SetActorLocation(Aim);
 				Answer.Asked.Reset();
 			}
+			// ONE THAT STRIKES A SINGLE ENEMY (Gut Wire) strikes the one that set it off, so that is the one inside its reach.
+			const bool bOnlyWhoTripsIt = bRoundWhoTripsIt && Skill->Params.MaxTargets == 1;
+			if (bRoundWhoTripsIt && !bOnlyWhoTripsIt)
+			{
+				TestNotNull(*(What + TEXT(": set-up: one to set it off")), EnemyAt(World, Middle));
+			}
 			if (bCircle)
 			{
 				const float Body = 45.0f;
-				Inside = EnemyAt(World, Middle + Out * (Reach - 15.0f));
+				Inside = EnemyAt(World, bOnlyWhoTripsIt ? Middle : Middle + Out * (Reach - 15.0f));
 				// TOUCH OFF BURSTS ROUND WHOM IT STRIKES, so who stands outside its reach stands on the other side.
 				Outside = EnemyAt(World, Middle + (Skill->Params.ConsumeRadiusCm > 0.0f ? -Out : Out) * (Reach + 2.0f * Body + 15.0f));
 			}
@@ -308,7 +322,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			constexpr float BeforeTheGroundStrikes = 0.9f;
 			FWalkedClock Clock(World, User.Character, Skill->Params, FVector::ForwardVector);
 			// A BLOW THAT IS HELD FALLS WHEN IT HAS BEEN HELD ITS WHOLE TIME (Backswing, The Whole Weight).
-			Clock.Run(Skill->Params.ChargeTime + BeforeTheGroundStrikes);
+			// AND A TRAP HAS TO ARM FIRST.
+			Clock.Run(Skill->Params.ChargeTime + (bTrap ? ACataclysmMinion::SkillTrapArmSeconds : 0.0f) + BeforeTheGroundStrikes);
 			// AND BURIED FIRE STRIKES WHEN THE SWORD IS PULLED OUT.
 			if (UCataclysmStrikeSkill* const Buried = bStrike && Skill->Params.bDisarmsUntilRecalled ? Cast<UCataclysmStrikeSkill>(Skill) : nullptr)
 			{
@@ -319,10 +334,30 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const bool bStruckOutside = Outside && WasStruck(Outside);
 			const bool bStruckInsideByNow = Inside && WasStruck(Inside);
 			Clock.Run((bMoves ? 1.6f : 1.0f) - BeforeTheGroundStrikes);
+			// THE CLOCK FLIES NO SHOT, so the bolt is flown here, for as long as it needs to the edge of its reach.
+			if (bLoosesABolt)
+			{
+				constexpr float Step = 0.02f;
+				int32 Bolts = 0;
+				for (float Flown = 0.0f; Flown < 1.0f; Flown += Step)
+				{
+					for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+					{
+						Bolts += Flown <= 0.0f ? 1 : 0;
+						It->Step(Step);
+					}
+				}
+				TestEqual(*(What + TEXT(": one bolt is in the air")), Bolts, 1);
+			}
+			// WHOM IT DRAGS: the one inside its reach, or the one that a blow landed on while a buff lasts (Death Grip).
+			const AActor* Pulled = Inside;
+			FVector PulledStood = InsideStood;
 			if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Skill))
 			{
 				if (ACataclysmEnemyCharacter* Struck = EnemyAt(World, FVector(1.5f * M, 0.0f, 0.0f)))
 				{
+					Pulled = Struck;
+					PulledStood = Struck->GetActorLocation();
 					Buff->NoteBlowLanded(Struck, Struck->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
 				}
 			}
@@ -330,7 +365,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				++Probed;
 				TestTrue(*(What + TEXT(": an enemy just inside its reach is struck")), bToBurning ? bStruckInsideByNow : WasStruck(Inside));
-				TestFalse(*(What + TEXT(": and one just outside is not")), bStruckOutside);
+				TestFalse(*(What + TEXT(": and one just outside is not")), bLoosesABolt ? WasStruck(Outside) : bStruckOutside);
 			}
 
 			// WHAT LOOKS MADE OF MODELS SHOW OF THE WAY AN ENEMY WAS DRAGGED, drag by drag: such a look says its two ends and no length.
@@ -361,6 +396,14 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				}
 				// A LOOK THAT RUNS BETWEEN TWO BODIES is as long as the way between them: the cord that drags an enemy in, and the spark that
 				// runs to a fire.
+				if (One.Moment == ECataclysmVisualMoment::AtTheDevice && !bRadius)
+				{
+					++Ways;
+					// FROM THE TOP OF THE TRAP TO THE CHEST, so a little longer than the way along the floor.
+					TestEqual(*FString::Printf(TEXT("%s: %s RUNS FROM THE TRAP TO WHOM IT LASHES"), *What, One.Path), One.DrawnCm,
+							  static_cast<float>(FVector::Dist2D(InsideStood, Middle)), 15.0f);
+					continue;
+				}
 				if (One.Moment == ECataclysmVisualMoment::Dragged || One.Moment == ECataclysmVisualMoment::FireLeaps)
 				{
 					++Ways;
@@ -373,12 +416,18 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				// An aura and a summons reach as far as their radius too. What makes terrain is as large as that.
 				const bool bByItsRadius = Reach > 0.0f && (bStrike || bMoves || bThrows || Skill->Params.TerrainSizeCm <= 0.0f);
 				// A SHOT THAT STOPS AT THE FIRST IT MEETS is as wide as any shot; the row's radius is then its burst where it stops.
-				const bool bStopsAtTheFirst = bThrows && One.Moment == ECataclysmVisualMoment::Flight && Skill->Params.Pierce <= 0;
+				// SO IS A LEAP'S BOLT, which strikes one enemy and no other.
+				const bool bStopsAtTheFirst = One.Moment == ECataclysmVisualMoment::Flight && (bLoosesABolt || bThrows && Skill->Params.Pierce <= 0);
 				// AND WHAT BURSTS ROUND EACH FIRE is as large as that burst, not as the circle in which fires are looked for.
 				const bool bBurstOfAFire = One.Moment == ECataclysmVisualMoment::Rupture && Skill->Params.ConsumeRadiusCm > 0.0f;
+				// A SHOUT THAT HELPS ALLIES goes out as far as it helps them (War Shout), and its row has no other radius.
+				const bool bShoutThatHelps = One.Moment == ECataclysmVisualMoment::Shout && Skill->Params.RadiusCm <= 0.0f && Skill->Params.AllyRadiusCm > 0.0f;
 				const float Should = bStopsAtTheFirst ? ACataclysmProjectile::DefaultBodyRadiusCm
+					: bShoutThatHelps ? Skill->Params.AllyRadiusCm * Area
 					: bBurstOfAFire ? Skill->Params.ConsumeRadiusCm * Area
-					: bByItsRadius ? Reach : Skill->Params.TerrainSizeCm * Area;
+					: bByItsRadius ? Reach
+					// WITH NO RADIUS BUT ITS GROUND'S, that (Smoke Bomb).
+					: Skill->Params.TerrainSizeCm > 0.0f ? Skill->Params.TerrainSizeCm * Area : Skill->Params.GroundRadiusCm * Area;
 				TestEqual(*FString::Printf(TEXT("%s: %s IS DRAWN AS LARGE AS IT STRIKES"), *What, One.Path ? One.Path : TEXT("a look made of models")), One.DrawnCm, Should,
 						  Should * 0.02f);
 			}
@@ -386,7 +435,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				++Ways;
 				TestEqual(*FString::Printf(TEXT("%s: the looks made of models of its %d drags SHOW THE WHOLE WAY"), *What, DragsOfModels),
-						  static_cast<float>(ShownOfTheDrags), Inside ? static_cast<float>(FVector::Dist2D(InsideStood, Inside->GetActorLocation())) : 0.0f, 2.0f);
+						  static_cast<float>(ShownOfTheDrags), Pulled ? static_cast<float>(FVector::Dist2D(PulledStood, Pulled->GetActorLocation())) : 0.0f, 2.0f);
 			}
 			RidgesDue += Skill->Params.Terrain == TEXT("Wall") ? 1 : 0;
 			for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)

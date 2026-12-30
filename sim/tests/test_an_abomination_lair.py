@@ -125,6 +125,26 @@ def test_the_boss_grows_by_the_step_once_a_fallen_city() -> None:
     assert sim.abomination_multiplier(basic) == 1.0, "CONTROL: a dungeon that is no lair"
 
 
+def test_each_abomination_killed_makes_the_next_one_stronger() -> None:
+    """A Quest dungeon of Death's walked to its end makes the lair that stands already stronger by the step, on top of
+    its fallen cities. CONTROLS: one of War's does not, a step of 1.0 does not, and a dungeon that is no lair stays at one."""
+    for step, cleared, grown in ((1.2, "Death", 1.2), (1.2, "War", 1.0), (1.0, "Death", 1.0)):
+        sim = simulation(facing=("Death", "War"), abomination_step=1.1, abomination_step_per_kill=step)
+        city = front_cities(sim)[0]
+        standing = make_quest(sim, "Death", city)
+        standing.cities_fallen_before = 2
+        before = sim.abomination_multiplier(standing)
+        assert abs(before - 1.1 ** 2) < 1e-12
+        walked = make_quest(sim, cleared, city)
+        sim.dungeons[walked.did] = walked
+        sim.death_chance = lambda *_, **__: 0.0
+        sim.current = walked
+        sim._finish_current()
+        assert sim.objectives_by_type[cleared] == 1, "set-up: it was cleared"
+        assert abs(sim.abomination_multiplier(standing) - before * grown) < 1e-12, (step, cleared)
+        assert sim.abomination_multiplier(sim._make_dungeon(DungeonType.BASIC, city)) == 1.0
+
+
 def test_a_multiplier_of_one_is_the_old_death_chance() -> None:
     """`combat.death_chance` with `boss_score_multiplier` 1.0 is exactly the figure without it, on both paths."""
     common = dict(player_power=50.0, tier=1, dtype="Quest", subtype="Horde", modifier_score=0.0,

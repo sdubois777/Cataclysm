@@ -3,6 +3,7 @@
 #include "Character/CataclysmVoidNexusCharacter.h"
 
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -647,11 +648,16 @@ void ACataclysmVoidNexusCharacter::LandTheSmash(const FVector& AimedAt)
 				Fight::SmashDamagePercent, CleaveTags, bRound ? TEXT("Smash all round") : TEXT("Smash"));
 }
 
+FVector ACataclysmVoidNexusCharacter::ShotLeavesFrom(const FVector& /*AimedAt*/) const
+{
+	return FloorBelowIt() + FVector(0.0, 0.0, FCataclysmVoidNexusFight::ShotHeightCm);
+}
+
 void ACataclysmVoidNexusCharacter::FireTheBlackShot(const FVector& AimedAt)
 {
 	using Fight = FCataclysmVoidNexusFight;
 	const FVector Middle = FloorBelowIt();
-	const FVector From = Middle + FVector(0.0, 0.0, Fight::ShotHeightCm);
+	const FVector From = ShotLeavesFrom(AimedAt);
 	LastBlackShot = ACataclysmProjectile::Fire(
 		this, From, From + Fight::WayTo(Middle, AimedAt, GetActorForwardVector()) * Fight::RoomReachCm, Fight::ShotRadiusCm,
 		Fight::ShotSpeedCmPerSecond, Fight::ShotPierce, /*bInReturns=*/false, Fight::ShotDamagePercent,
@@ -703,6 +709,7 @@ void ACataclysmVoidNexusCharacter::LayTheWedges(const FVector& AimedAt)
 				this, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees, Fight::EraseBurnSeconds, PerSecond))
 		{
 			Wedge->OneCastsSweeps = WedgesBurn;
+			Wedge->LieAs(ECataclysmFloorKind::Flesh);
 			Wedges.Add(Wedge);
 		}
 	}

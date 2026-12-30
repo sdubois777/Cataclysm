@@ -43,6 +43,74 @@ enum class ECataclysmDeathSign : uint8
 	Banner,
 	/** A starved pale face with torn linen behind it: it flies by itself and seeks an enemy. Long as it is asked for, linen and all. */
 	Soul,
+	// THE GREATSWORD'S AND THE WAND'S, placed by `FCataclysmDeathStones`.
+	/** A cracked iron bell, tall as a man, that swings through a blow behind the blade. */
+	Toll,
+	/** Leaning gravestones, three kinds. */
+	Stone,
+	/** A grave slab that closes over its user. */
+	Slab,
+	/** The same slab in ten pieces: it cracks under a weight, or bursts open from below. */
+	SlabBroken,
+	/** One ridge of black earth full of old bones that rolls outward on every side. */
+	Ridge,
+	/** The starved face with its jaw hanging open: two black holes and a mouth. It screams, or it bites. */
+	Shade,
+	// THE STAFF'S AND THE SWORD'S, placed by `FCataclysmDeathBelow`.
+	/** A dry grey arm of the dead that shoots up out of the floor and gropes. */
+	DeadArm,
+	/** The same arm with its hand closed round a leg. */
+	DeadHand,
+	/** Torn black burial cloth in the shape of a wearer, and nobody in it. */
+	Wraith,
+	/** A row of black icicles, frozen blood, along a blade. */
+	Icicles,
+	/** Half a skull that comes up out of a device as a gravestone does. */
+	Skull,
+	// THE FIST'S AND THE WHIP'S, placed by `FCataclysmDeathGrips`.
+	/** Dead stalks of hemlock round a fist; and the same as they break out of a body. */
+	Stalks,
+	/** The print of an open hand sunk into a chest. */
+	Print,
+	/** A small vial; and its broken neck. */
+	Vial,
+	/** A dry spine that is a whip's lash; and the same with its ribs open as hooks. */
+	Lash,
+	/** A large bone hand that shuts round a body, a rope behind it. */
+	Grasp,
+	/** A rusted iron collar in two halves. */
+	Collar,
+	/** A chain, or a rope, as long as the game says while it is seen. */
+	Tow,
+	/** A noose that lies on the floor and draws shut. */
+	Noose,
+	/** A bone hook as tall as a man. */
+	GreatHook,
+	/** Solid bone splinters that fly out of a burst and lie there. Four kinds. */
+	Splinter,
+	/** A curved blade of grey dust off a runner's hip, swept back like a wing. */
+	Wing,
+	/** Grey rot that is torn off one body and slaps onto another. */
+	Rag,
+	/** Juice of nightshade in ragged tongues on the floor. It dries black. */
+	Spill,
+	// THE SPEAR'S AND THE CROSSBOW'S, placed by `FCataclysmDeathFar`.
+	/** A spearhead on old vertebrae, which push it forward one after another. */
+	Reach,
+	/** A curved blade of old bone, longer than a man. */
+	Reaper,
+	/** A long iron nail that stays in a body; two broken coffin boards it pins; and the black iron bolt of the crossbow. */
+	Nail,
+	/** A burnt down pale grave candle. Three, of different heights. */
+	Candle,
+	/** Dirty frost on the floor in crooked streaks: from a point outward, or one jagged seam. */
+	Frost,
+	/** A horse of old bones that gallops. */
+	Steed,
+	/** A black, ragged carrion crow. NOT SHOWN BY `Show`: it flies, and `FCataclysmDeathFlock` carries it. */
+	Crow,
+	/** Bone that snaps up out of the floor and stands: three splinters and a rib. */
+	Shard,
 	Count
 };
 
@@ -162,6 +230,8 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static const TCHAR* const SoulMaterial;
 	static const TCHAR* const EdgeMaterial;
 	static const TCHAR* const DullMaterial;
+	/** Pale bone on a spear that flies, on the weapon's own model. */
+	static const TCHAR* const FlownMaterial;
 	/** A banner's pole and bar, on the game's own spear. */
 	static const TCHAR* const PoleMaterial;
 	/** The floor without colour, a decal. */

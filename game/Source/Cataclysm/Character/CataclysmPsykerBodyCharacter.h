@@ -47,6 +47,9 @@ public:
 	 */
 	virtual float SightRadiusCm() const override { return PsykerAirReachCm; }
 
+	/** As the Psyker does, whose fight it is: it lands facing away from the player as often as not, and never walks to look. */
+	virtual bool NoticesAllRound() const override { return true; }
+
 	/** 2 seconds between its attacks (`MirrorSplitBodyAttackIntervalSeconds`). */
 	virtual float DesignedSecondsBetweenAttacks() const override { return MirrorSplitBodyAttackIntervalSeconds; }
 

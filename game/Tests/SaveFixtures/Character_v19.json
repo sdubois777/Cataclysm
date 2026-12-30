@@ -9,6 +9,7 @@
 	},
 	"DifficultyTier": 2,
 	"bMarkedByConsumption": true,
+	"bMarkIsOfTheLimitsOf20261230": true,
 	"ConsumptionBuild": {
 		"Worn": [
 			{

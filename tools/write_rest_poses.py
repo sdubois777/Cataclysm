@@ -22,7 +22,7 @@ import pathlib
 HEROES = "/Game/Paragon{0}/Characters/Heroes/{0}/"
 MINIONS = "/Game/ParagonMinions/Characters/Minions/"
 #: Each creature's body, and the folder in which its movements lie. `test_write_rest_poses.py` holds the bodies against the C++ code.
-#: The Imp and the Corrupted Sentinel are not here: they wear bodies of our own, which bring their own stun movements.
+#: The Imp, the Corrupted Sentinel and the Hellhound are not here: they wear bodies of our own, which bring their own stun movements.
 BODIES = {
     "Player": ("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple", None),
     "Voidling": (MINIONS + "Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk", None),
@@ -37,7 +37,6 @@ BODIES = {
     ("Diver", "Serath", "Skins/Tier1/Serath_Future/Meshes/Serath_Future"),
     ("Gatekeeper", "Sevarog", "Meshes/Sevarog"),
     ("Gunner", "Murdock", "Skins/CS_MatteBlack/Mesh/Murdock_SF"),
-    ("Hellhound", "IggyScorch", "Meshes/IggyScorch"),
     ("Legionary", "FengMao", "Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard"),
     ("Shieldbearer", "Terra", "Meshes/Terra"),
     ("Succubus", "Countess", "Meshes/SM_Countess"),

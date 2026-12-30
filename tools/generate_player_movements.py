@@ -22,8 +22,13 @@ A SECOND RUN REPLACES the first one's clips. A pack that is not on this computer
 """
 import json
 import os
+import sys
 
 import unreal
+
+sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..", "tools"))
+sys.dont_write_bytecode = True
+from turn_roots_of_bought_movements import turn_the_root  # noqa: E402
 
 FOLDER = "/Game/PlayerMovementsFromPacks"
 PLAYER_MESH = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"
@@ -244,6 +249,7 @@ def carry(name, pack, player_mesh, player_bones):
         strike = take["strike"] if take["strike"] is not None else ours["right_hand_in_front_at"]
         if not 0.0 <= strike <= ours["seconds"]:
             raise RuntimeError(f"{made_name} is {ours['seconds']:.3f} s long and cannot strike at {strike:.3f} s")
+        turn_the_root(made)
         mark(made, strike)
         # FORCED: a marker does not make the editor think that a clip has changed (`tools/place_swing_markers.py`).
         if not unreal.EditorAssetLibrary.save_asset(f"{FOLDER}/{made_name}", only_if_is_dirty=False):

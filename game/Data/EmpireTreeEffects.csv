@@ -148,3 +148,5 @@ keystone_00000042#1,keystone_00000042,0,DungeonBribe,1.0,0,,0.0
 basic_expl_t2e#1,basic_expl_t2e,0,BonusDungeonChance,0.1,0,,0.0
 basic_00000055#1,basic_00000055,0,DismantleMaterialsIncreased,0.025,0,,0.0
 keystone_00000056#1,keystone_00000056,0,DismantleMaterialsIncreasedMasterfulAndAbove,0.2,0,,0.0
+keystone_0000002u#1,keystone_0000002u,1,HiddenDropsSold,0.25,0,,0.0
+keystone_0000002u#2,keystone_0000002u,2,HiddenDropsDismantled,1.0,0,,0.0

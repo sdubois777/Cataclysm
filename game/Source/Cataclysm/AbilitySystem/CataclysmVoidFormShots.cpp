@@ -9,7 +9,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 
 /** What the picture run shows of the Void: its seven forms (`CataclysmVoidForm.h`), each as a skill will use it, and then what lasts: the hands of
- *  Appetite, the hold of Grasping Dark, the ring of Feeding Dark with one it swallows, and Pounce's slime over the whole body. */
+ *  Appetite, the hold of Grasping Dark, what swims round the user in Feeding Dark with one it eats, and Pounce's slime over the whole body. */
 namespace CataclysmVoidFormShots
 {
 	using namespace CataclysmModelLookShots;
@@ -84,7 +84,7 @@ namespace CataclysmVoidFormShots
 			Ask.Form = ECataclysmVoidForm::Threads;
 			Ask.At = Stage.Spot(EnemiesAt[Index], 70.0f);
 			Ask.Toward = Stage.Spot(FVector2D(30.0, 0.0), 25.0f);
-			Ask.SizeCm = 4.5f;
+			Ask.SizeCm = 8.0f;
 			Ask.Seconds = 1.1f;
 		}
 		FCataclysmVoidFormAsk& Shards = Asks.AddDefaulted_GetRef();
@@ -155,23 +155,24 @@ namespace CataclysmVoidFormShots
 		const FVector Feet = Stage.Spot(EnemiesAt[0]);
 		if (const TWeakObjectPtr<AActor> Held = Stage.Staged[0]; Held.IsValid())
 		{
-			Lasting.Append(FCataclysmSkillVisuals::BeginWound(*Stage.Player, *Held, GraspingDark, Type, Held->GetActorLocation(), {},
-															  ECataclysmVisualMoment::Cursed));
+			// NOT AS A WOUND, which ends by itself on an enemy that carries no condition, and nobody has cursed this one.
+			Lasting.Append(FCataclysmSkillVisuals::BeginLasting(Held.Get(), GraspingDark, Type, ECataclysmVisualMoment::Cursed));
 		}
 		UE_LOG(LogTemp, Display, TEXT("MODEL LOOKS: %d of what lasts are shown"), Lasting.Num());
 		Stage.SayWhere(TEXT("hands"), Stage.Spot(FVector2D(-20.0, -50.0), 70.0f), Stage.Spot(FVector2D(30.0, 50.0), 130.0f));
 		Stage.SayWhere(TEXT("hold"), Feet - FVector(60.0, 60.0, 0.0), Feet + FVector(60.0, 60.0, 60.0));
-		Stage.SayWhere(TEXT("ring"), Stage.Spot(FVector2D(-120.0, 910.0)), Stage.Spot(FVector2D(120.0, 1030.0)));
+		// WHERE WHAT SWIMS UNDER THE FLOOR MAY BE.
+		Stage.SayWhere(TEXT("swims"), Stage.Spot(FVector2D(-400.0, -400.0)), Stage.Spot(FVector2D(400.0, 400.0)));
 	}
 
-	void OneIsSwallowed(FStage& Stage)
+	void OneIsEaten(FStage& Stage)
 	{
 		FCataclysmVisualPlace Place;
 		Place.At = Stage.Spot(EnemiesAt[2]);
 		Place.Toward = Stage.Spot(FVector2D::ZeroVector);
 		Place.Body = Stage.Staged[2].Get();
 		FCataclysmSkillVisuals::Play(Stage.Player.Get(), FeedingDark, ECataclysmVisualMoment::Eaten, Type, Place);
-		Stage.SayWhere(TEXT("swallowed"), Place.At - FVector(70.0, 70.0, 0.0), Place.At + FVector(70.0, 70.0, 80.0));
+		Stage.SayWhere(TEXT("eaten"), Place.At - FVector(70.0, 70.0, 0.0), Place.At + FVector(70.0, 70.0, 80.0));
 	}
 
 	void WhatLastsEnds(FStage&)
@@ -237,7 +238,7 @@ namespace CataclysmVoidFormShots
 	}
 
 	const FMoment Moments[] = {{0.2f, &Arms}, {1.9f, &Tears}, {3.2f, &ThreadsAndShards}, {5.0f, &Holes}, {6.7f, &MouthAndEye},
-							   {8.0f, &WhatLasts}, {9.6f, &OneIsSwallowed}, {10.4f, &WhatLastsEnds}, {10.8f, &TheWholeBody}};
+							   {8.0f, &WhatLasts}, {9.6f, &OneIsEaten}, {10.4f, &WhatLastsEnds}, {10.8f, &TheWholeBody}};
 
 	const FAdds TheVoids(FList{TEXT("Void"), &Files, Moments, 11.6f, &Costliest, TEXT("twelve arms and three tears"),
 									&RoundTheFeet, TEXT("three low arms")});

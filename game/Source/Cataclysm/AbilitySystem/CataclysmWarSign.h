@@ -21,7 +21,8 @@ enum class ECataclysmWarSign : uint8
 	LeatherEnds,
 	/** Blue-grey cloth on the right arm, only on the player's side: stronger, faster or better protected for a while. */
 	BannerCloth,
-	/** An open cut in the chest: it bleeds. One to three steps, by how strong the bleed is. The drops that fall are not a model. */
+	/** An open cut in the chest: it bleeds. One to three steps, by how strong the bleed is. The drops that fall are not a model.
+	 *  AND TWO MORE FOR THE GREATAXE: `LevelCut`, straight across at one height, and `CrossedCuts`. */
 	OpenCut,
 	// AND TWO THINGS THAT ARE NO SIGN but hang on a body in the same way.
 	/** Combat Stance's small round shield on the free left fist, or strapped to the outside of that forearm when the hand holds a second weapon. WITH A
@@ -29,6 +30,8 @@ enum class ECataclysmWarSign : uint8
 	RoundShield,
 	/** Skirmish's short sword, stuck slanting through the thigh that is nearer to where it came from. */
 	StuckSword,
+	/** AND CLEAVING BLOW'S ONE PLATE, torn half off: the first of `Plates`, twice as large, where that one hangs. */
+	OnePlate,
 	Count
 };
 
@@ -66,6 +69,10 @@ struct FCataclysmWarSignAsk
  */
 struct CATACLYSM_API FCataclysmWarSigns
 {
+	/** The steps of `OpenCut` that say how it runs. */
+	static constexpr int32 LevelCut = 4;
+	static constexpr int32 CrossedCuts = 5;
+
 	struct FPlaced
 	{
 		FCataclysmModelPiece Piece;
@@ -91,4 +98,19 @@ struct CATACLYSM_API FCataclysmWarSigns
 
 	/** Every file a sign may need, for `FCataclysmReadyAssets`. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmWarSign> Signs);
+
+	/**
+	 * Where a model made for a body sits on this one, for what War's skills wear or throw round an enemy: round the chest (its zero 46 cm under shoulders
+	 * 38 cm apart, facing +x), along a forearm from the elbow on (+x to the hand, 22 cm long), or on the floor between two feet that stand along y.
+	 */
+	enum class EPart : uint8 { Chest, LeftForearm, RightForearm, Feet };
+	struct FPlace
+	{
+		FTransform Stands;
+		USceneComponent* On = nullptr;
+		FName Bone;
+		/** Over the floor under it, as a material counts it: before the model was made larger or smaller. */
+		float HighCm = 0.0f;
+	};
+	static FPlace PlaceOf(const AActor& On, EPart Part);
 };

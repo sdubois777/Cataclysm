@@ -228,6 +228,11 @@ def shards(points, size, seed=0):
     return face, (second - near) * size * 0.5
 
 
+def sides_for(radius, off=0.2):
+    """How many sides a round thing needs so that no edge is further than `off` centimetres from the true circle: 2 mm are half a dot on the screen at 5 m."""
+    return max(5, int(np.ceil(np.pi / np.arccos(1 - off / max(radius, off)) - 1e-9)))
+
+
 def spline(points, count):
     """`count` points on a smooth line through the given ones (Catmull-Rom)."""
     p = np.array(points, float)

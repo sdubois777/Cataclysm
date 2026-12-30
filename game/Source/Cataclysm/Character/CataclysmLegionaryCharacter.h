@@ -47,6 +47,8 @@ public:
 	static constexpr float DesignedEvasionPercent = 15.0f;
 	static constexpr float DesignedEnergyShieldFraction = 0.0f;
 	static constexpr float DesignedWalkSpeedCmPerSecond = 500.0f;
+	/** How fast `Jog_Fwd` carries its feet, within about 40 cm/s: measured on 2026-12-24 from pictures of a walk (game/docs/enemy-source-assets.md). */
+	static constexpr float MeasuredJogCmPerSecond = 410.0f;
 	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
 
 	/** A sword's reach: the model's `ATTACK_REACH["Legionary"]` and the Sword Cut's radius, 1.2 m. */

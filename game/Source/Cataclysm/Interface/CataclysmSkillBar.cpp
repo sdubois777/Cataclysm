@@ -6,6 +6,8 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
@@ -22,6 +24,8 @@
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
+#include "Interface/CataclysmSkillPictures.h"
+#include "Interface/CataclysmTagWords.h"
 #include "Player/CataclysmPlayerController.h"
 // For each box's skill level. Issue #2764.
 #include "Character/CataclysmSkillLevels.h"
@@ -36,6 +40,8 @@ const TCHAR* UCataclysmSkillBar::UnaffordableHex = TEXT("3A1F22FF");
 // from every other state here or the bar would have two states drawn the same.
 // `ALockedBoxLooksDifferentFromEveryOtherState` is what holds that.
 const TCHAR* UCataclysmSkillBar::LockedHex = TEXT("1B2430FF");
+const TCHAR* UCataclysmSkillBar::UnaffordablePictureHex = TEXT("6B7A9EFF");
+const TCHAR* UCataclysmSkillBar::LockIronHex = TEXT("C9CED6FF");
 
 // THE WORDS ARE NOT WHITE, so they are not read as another skill name. A pale
 // blue against the dark boxes below them.
@@ -183,22 +189,31 @@ TArray<FString> UCataclysmSkillBar::PopupLinesFor(const FCataclysmSkillBarSlot& 
 	{
 		Lines.Add(Cost);
 	}
-
-	TArray<FString> Words;
-	Slot.Description.ParseIntoArrayWS(Words);
-	FString Line;
-	for (const FString& Word : Words)
+	// AND WHAT AILMENTS IT LAYS, AND HOW STRONGLY, the owner's question from play on 2026-12-28.
+	if (!Slot.AilmentText.IsEmpty())
 	{
-		if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > PopupWrapChars)
+		Lines.Add(Slot.AilmentText);
+	}
+
+	// THE DESCRIPTION, AND THE TAGS LAST, each starting a line of its own.
+	for (const FString& Text : {Slot.Description, Slot.TagsLine})
+	{
+		TArray<FString> Words;
+		Text.ParseIntoArrayWS(Words);
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > PopupWrapChars)
+			{
+				Lines.Add(Line);
+				Line.Reset();
+			}
+			Line = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		}
+		if (!Line.IsEmpty())
 		{
 			Lines.Add(Line);
-			Line.Reset();
 		}
-		Line = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
-	}
-	if (!Line.IsEmpty())
-	{
-		Lines.Add(Line);
 	}
 	return Lines;
 }
@@ -447,6 +462,30 @@ FCataclysmPlacedText UCataclysmSkillBar::PlaceIn(const FString& Text, const FStr
 	return Placed;
 }
 
+bool UCataclysmSkillBar::NameIsWritten(const FCataclysmSkillBarSlot& Box)
+{
+	return Box.PicturePath.IsEmpty() || Box.bIsASkillGadget || Box.bIsASkillTrap;
+}
+
+bool UCataclysmSkillBar::LockIsDrawn(const FCataclysmSkillBarSlot& Box)
+{
+	return Box.bFilled && Box.bLocked && !Box.PicturePath.IsEmpty();
+}
+
+FCataclysmSkillBoxLock UCataclysmSkillBar::LockFor(const FVector2D& Origin, float Scale)
+{
+	// IN PIXELS OF A BOX OF 56, from its left edge and its foot: 12 wide and 12 tall, clear of the level bar.
+	const auto Part = [&Origin, Scale](double Left, double Top, double Wide, double Tall)
+	{
+		const FVector2D At = Origin + FVector2D(Left, BoxSizePx - Top) * Scale;
+		return FBox2D(At, At + FVector2D(Wide, Tall) * Scale);
+	};
+	FCataclysmSkillBoxLock Lock;
+	Lock.Iron = {Part(6, 18, 8, 2), Part(6, 16, 2, 3), Part(12, 16, 2, 3), Part(4, 13, 12, 7)};
+	Lock.Hole = Part(9, 11, 2, 3);
+	return Lock;
+}
+
 FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
 													  FCataclysmMeasureText Measure, float Scale)
 {
@@ -465,7 +504,7 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 	Text.Wait = PlaceIn(CooldownTextFor(Box.CooldownRemaining), WaitReference, WaitScaleMost * Scale,
 						FBox2D(FVector2D(Left, Top + Line), FVector2D(Right, Bottom - Line)), ECataclysmTextAlign::Centre,
 						Measure);
-	if (Box.SkillLevel > 0)
+	if (Box.SkillLevel > 0 && !LockIsDrawn(Box))
 	{
 		Text.Level = PlaceIn(FString::FromInt(Box.SkillLevel), LevelReference, EdgeScaleMost * Scale,
 							 FBox2D(FVector2D(Left, Bottom - Line), FVector2D(Middle, Bottom)), ECataclysmTextAlign::Left,
@@ -480,6 +519,10 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 						FBox2D(FVector2D(Middle, Bottom - Line), FVector2D(Right, Bottom)), ECataclysmTextAlign::Right,
 						Measure);
 
+	if (!NameIsWritten(Box))
+	{
+		return Text;
+	}
 	const float NameScale = NameScaleFor(Measure, Scale);
 	double LineTop = Origin.Y + Size + NameGapPx * Scale;
 	for (const FString& Words : NameLinesFor(Box.Name, NameWidthPx(Scale), NameScale, Measure))
@@ -789,6 +832,50 @@ float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Abi
 		* Ability.GetUseTime();
 }
 
+FString UCataclysmSkillBar::AilmentLineFor(const UCataclysmSkillTemplate& Skill, const UAbilitySystemComponent* Abilities)
+{
+	if (!Abilities)
+	{
+		return FString();
+	}
+	// AS THE CHARACTER'S ROWS LEAVE IT NOW, asked of the character handed in: a skill made for a tooltip has no holder.
+	const FCataclysmSkillShapeParams Now = Skill.CurrentParams(Abilities->AbilityActorInfo.Get());
+
+	// A FIGURE WITHOUT ITS EMPTY DECIMALS: 145, 1.45, 2.5.
+	auto Figure = [](float Value, float Steps) { return FString::SanitizeFloat(FMath::RoundToFloat(Value * Steps) / Steps, 0); };
+	TArray<const FCataclysmAilmentKind*> Named;
+	TArray<FString> Parts;
+	auto Add = [&](const FCataclysmAilmentKind* Kind, float RowChance, float RowMagnitude)
+	{
+		// ONE PART FOR EACH AILMENT, the first way the skill lays it.
+		if (!Kind || Named.Contains(Kind))
+		{
+			return;
+		}
+		Named.Add(Kind);
+		const float Own = UCataclysmAilments::OwnChance(Abilities, *Kind, Skill.SkillTags);
+		float Chance = 0.0f;
+		float Strength = 1.0f;
+		UCataclysmAilments::StatedApplication(RowChance, Own, RowMagnitude, Chance, Strength);
+		FString Part = FString::Printf(TEXT("%s: %s%% chance"), Kind->Ailment, *Figure(RowChance + Own, 10.0f));
+		if (!FMath::IsNearlyEqual(Strength, 1.0f, 0.005f))
+		{
+			Part += FString::Printf(TEXT(", %sx strength"), *Figure(Strength, 100.0f));
+		}
+		Parts.Add(Part);
+	};
+	auto InARow = [](const FString& Written) -> const FCataclysmAilmentKind*
+	{
+		return Written.IsEmpty() ? nullptr : UCataclysmAilments::KindNamedInASkillRow(Written);
+	};
+	Add(Now.bBurns || Now.bBurnsAttackers ? UCataclysmAilments::KindNamed(TEXT("Burn")) : nullptr, 100.0f, 1.0f);
+	Add(InARow(Now.Ailment), Now.AilmentChancePercent, Now.AilmentMagnitude);
+	Add(InARow(Now.TrapAilment), 100.0f, Now.TrapAilmentMagnitude > 0.0f ? Now.TrapAilmentMagnitude : 1.0f);
+	Add(InARow(Now.GroundAilment), 100.0f, 1.0f);
+	Add(InARow(Now.OnDeathAilment), 100.0f, Now.OnDeathAilmentMagnitude > 0.0f ? Now.OnDeathAilmentMagnitude : 1.0f);
+	return FString::Join(Parts, TEXT("; "));
+}
+
 FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 {
 	if (!Slot.bFilled)
@@ -1057,9 +1144,58 @@ FLinearColor UCataclysmSkillBar::TintFor(const FCataclysmSkillBarSlot& Slot)
 	return UCataclysmCombatOverlay::ColourFromHex(ReadyHex);
 }
 
+FLinearColor UCataclysmSkillBar::PictureTintFor(const FCataclysmSkillBarSlot& Slot)
+{
+	if (Slot.bLocked)
+	{
+		return FLinearColor(LockedPictureShare, LockedPictureShare, LockedPictureShare, 1.0f);
+	}
+	return Slot.bAffordable ? FLinearColor::White : UCataclysmCombatOverlay::ColourFromHex(UnaffordablePictureHex);
+}
+
 bool UCataclysmSkillBar::Enabled()
 {
 	return CVarCataclysmShowSkillBar.GetValueOnAnyThread() != 0;
+}
+
+float UCataclysmSkillBar::AuraBreathAt(const double Seconds)
+{
+	const float Up = 0.5f + 0.5f * static_cast<float>(FMath::Cos(UE_DOUBLE_TWO_PI * FMath::Fmod(Seconds, AuraBreathSeconds) / AuraBreathSeconds));
+	return FMath::Lerp(AuraBreathLeast, 1.0f, Up);
+}
+
+FLinearColor UCataclysmSkillBar::AuraBorderColour(const FLinearColor& Primary)
+{
+	const float Light = 0.2126f * Primary.R + 0.7152f * Primary.G + 0.0722f * Primary.B;
+	const float White = Light >= AuraColourLeastLight ? 0.0f : (AuraColourLeastLight - Light) / (1.0f - Light);
+	FLinearColor Out = FMath::Lerp(Primary, FLinearColor::White, White);
+	Out.A = 1.0f;
+	return Out;
+}
+
+TArray<FCataclysmBoxGlowPart> UCataclysmSkillBar::AuraBorderFor(const FVector2D& Origin, const float Scale, const double Seconds)
+{
+	TArray<FCataclysmBoxGlowPart> Parts;
+	// A CLOSED RING `Deep` THICK WHOSE OUTER EDGE LIES `Out` OUTSIDE THE BOX. The upper and lower strips have the corners, so
+	// that a strip seen through is nowhere drawn twice.
+	const auto Ring = [&](const float Out, const float Deep, const float Strength)
+	{
+		const FVector2D Min = Origin - FVector2D(Out * Scale, Out * Scale);
+		const FVector2D Max = Origin + FVector2D((BoxSizePx + Out) * Scale, (BoxSizePx + Out) * Scale);
+		const double D = Deep * Scale;
+		Parts.Add({FBox2D(Min, FVector2D(Max.X, Min.Y + D)), Strength});
+		Parts.Add({FBox2D(FVector2D(Min.X, Max.Y - D), Max), Strength});
+		Parts.Add({FBox2D(FVector2D(Min.X, Min.Y + D), FVector2D(Min.X + D, Max.Y - D)), Strength});
+		Parts.Add({FBox2D(FVector2D(Max.X - D, Min.Y + D), FVector2D(Max.X, Max.Y - D)), Strength});
+	};
+	const float Breath = AuraBreathAt(Seconds);
+	Ring(AuraBorderPx, AuraBorderPx, Breath);
+	const int32 Rings = FMath::RoundToInt(AuraGlowPx);
+	for (int32 Inward = 0; Inward < Rings; ++Inward)
+	{
+		Ring(static_cast<float>(-Inward), 1.0f, Breath * 0.6f * (1.0f - static_cast<float>(Inward) / Rings));
+	}
+	return Parts;
 }
 
 TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bool bWithThePopupsFacts)
@@ -1110,10 +1246,19 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		if (bWithThePopupsFacts)
 		{
 			Box.Description = Ability->DisplayedDescription(); // The skill's written description. Issue #1193.
+			Box.TagsLine = FCataclysmTagWords::LineFor(Ability->SkillTagsForStats());
+			const UCataclysmSkillTemplate* const Laying = Cast<UCataclysmSkillTemplate>(Ability);
+			Box.AilmentText = Laying ? AilmentLineFor(*Laying, Abilities) : FString();
 		}
 		if (Box.Name.IsEmpty())
 		{
 			Box.Name = NameForEmptySlot(Slot);
+		}
+
+		// ITS PICTURE, by its row. Read before a conversion below, which changes the name and not the skill. 2026-12-24.
+		if (const UCataclysmSkillTemplate* Drawn = Cast<UCataclysmSkillTemplate>(Ability))
+		{
+			Box.PicturePath = FCataclysmSkillPictures::PathForRow(Drawn->SkillRow);
 		}
 
 		// WHAT THIS CHARACTER PAYS, NOT WHAT THE SLOT STATES. Issue #1815. The
@@ -1186,6 +1331,21 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 			{
 				Box.bAffordable = Box.bAffordable && (Buff->IsHeldAsAura() || Buff->HasRoomToHoldAsAnAura(Abilities));
 			}
+		}
+
+		// AND WHETHER IT IS AN AURA THAT IS ON until a press ends it: the box gets its border. Not one that ends by itself, nor
+		// a buff that does. 2026-12-24.
+		const UCataclysmAuraSkill* const AuraSkill = Cast<UCataclysmAuraSkill>(Ability);
+		const UCataclysmSelfBuffSkill* const BuffSkill = Cast<UCataclysmSelfBuffSkill>(Ability);
+		if (Ability->IsInstantiated() && Ability->IsActive()
+			&& ((AuraSkill && AuraSkill->IsHeld() && AuraSkill->Params.Duration <= 0.0f) || (BuffSkill && BuffSkill->IsHeldAsAura())))
+		{
+			FLinearColor Primary = FLinearColor::White;
+			FLinearColor Secondary;
+			UCataclysmElementVisuals::ColoursFor(CastChecked<UCataclysmSkillTemplate>(Ability)->TypeItsEffectsAreDrawnAs(),
+												 Primary, Secondary);
+			Box.bAuraOn = true;
+			Box.AuraColour = AuraBorderColour(Primary);
 		}
 
 		// THE LOCK IS ASKED PER BOX, WITH THIS SKILL'S OWN TAGS. Issue #1810.

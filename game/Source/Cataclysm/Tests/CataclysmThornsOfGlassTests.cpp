@@ -36,9 +36,10 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * Thorns of Glass: "Strikes back at whatever hits it, at most once per its own attack interval, for its own attack
- * damage." Issue #2749 (B2), the owner's ruling of 2026-11-18, which replaced "Reflects 50% of all damage taken back to
- * the attacker": a share of the hit grew with the player's own damage, so the stronger the player, the harder the
+ * Thorns of Glass: "Strikes back at whatever hits it, at most once per its own attack interval, for a fifth of its own
+ * attack damage." A FIFTH since 2026-12-30 and all of it until then; the project owner, 2026-12-26: "Thorns of glass or
+ * whatever it's call is still way too strong." Issue #2749 (B2), the owner's ruling of 2026-11-18, which replaced
+ * "Reflects 50% of all damage taken back to the attacker": a share of the hit grew with the player's own damage, so the stronger the player, the harder the
  * creature punished them. AT MOST ONCE PER ITS OWN ATTACK INTERVAL since the owner's ruling of 2026-11-19, which
  * replaced "once per hit": a deep floor's armoured Elite carrier struck a new character back for one to four times its
  * health per kill. The mechanism is `UCataclysmRetaliation::StrikeBack`, called by `UCataclysmVitalAttributeSet` under
@@ -61,7 +62,17 @@ namespace CataclysmThornsOfGlassTest
 	using Combat = UCataclysmCombatAttributeSet;
 
 	constexpr float ThornsMetre = 100.0f;
-	constexpr float ThornsCreatureAttackDamage = 40.0f;
+	constexpr float ThornsCreatureAttackDamage = 200.0f;
+
+	/** A fifth of it, since 2026-12-30, typed: the strike back each test expects. All of it until then. */
+	constexpr float ThornsStrikeBackDamage = 40.0f;
+
+	/** The attack damage of a creature whose strike back deals `Damage`. */
+	constexpr float ThornsAttackDamageForAStrikeBackOf(float Damage)
+	{
+		return Damage * ThornsCreatureAttackDamage / ThornsStrikeBackDamage;
+	}
+
 	constexpr float ThornsPlayerHealth = 10000.0f;
 
 	float ThornsHealthOf(const AActor* Actor)
@@ -352,10 +363,10 @@ namespace CataclysmThornsOfGlassTest
 
 /**
  * THE CONTROL FIRST: a creature without the row sends nothing back. Then the player hits a creature carrying it, and
- * loses the creature's own attack damage, whole, being undefended.
+ * loses a fifth of the creature's own attack damage, being undefended.
  */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassStrikesBackTest,
-	"Cataclysm.ThornsOfGlass.AHitIsStruckBackForTheCreaturesOwnAttackDamage")
+	"Cataclysm.ThornsOfGlass.AHitIsStruckBackForAFifthOfTheCreaturesOwnAttackDamage")
 {
 	using namespace CataclysmThornsOfGlassTest;
 
@@ -385,15 +396,15 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassStrikesBackTest,
 
 	Before = ThornsHealthOf(Player);
 	ThornsPlayerHits(Player, Thorned);
-	TestEqual(FString::Printf(TEXT("a creature carrying the row strikes back for its own attack damage, %.0f"),
-							  ThornsCreatureAttackDamage),
-			  Before - ThornsHealthOf(Player), ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(FString::Printf(TEXT("a creature carrying the row strikes back for a fifth of its own attack damage, %.0f"),
+							  ThornsStrikeBackDamage),
+			  Before - ThornsHealthOf(Player), ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
 /**
- * "FOR ITS OWN ATTACK DAMAGE", NOT A SHARE OF THE HIT: a hit of ten and a hit of a thousand are struck back for the same
- * figure. Until issue #2749 the second sent back fifty times what the first did.
+ * "FOR A FIFTH OF ITS OWN ATTACK DAMAGE", NOT A SHARE OF THE HIT: a hit of ten and a hit of a thousand are struck
+ * back for the same figure. Until issue #2749 the second sent back fifty times what the first did.
  */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAnyHitTest,
 	"Cataclysm.ThornsOfGlass.AHitOfTenAndAHitOfAThousandAreStruckBackForTheSame")
@@ -434,8 +445,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAnyHitTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("the small hit is struck back for the creature's attack damage"), BackForSmall,
-			  ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(TEXT("the small hit is struck back for a fifth of the creature's attack damage"), BackForSmall,
+			  ThornsStrikeBackDamage, 0.01f);
 	TestEqual(TEXT("and the large one for the same"), BackForLarge, BackForSmall, 0.01f);
 	return true;
 }
@@ -480,7 +491,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassNoTickTest,
 	Before = ThornsHealthOf(Player);
 	ThornsPlayerHits(Player, Thorned);
 	TestEqual(TEXT("control: while an ordinary blow on the same creature is"), Before - ThornsHealthOf(Player),
-			  ThornsCreatureAttackDamage, 0.01f);
+			  ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -549,7 +560,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAreaBlowTest,
 		}
 	}
 	TestEqual(TEXT("three thorned creatures struck by one blow strike back three times"), Before - ThornsHealthOf(Player),
-			  3.0f * ThornsCreatureAttackDamage, 0.01f);
+			  3.0f * ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -642,8 +653,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassReturnedBlowTest,
 	const float StruckBackWithTwenty = PlayerBefore - ThornsHealthOf(Player);
 
 	// 4. THE STRIKE BACK ON ITS OWN, at the player still holding 20 retaliation, with no hit of the player's around it:
-	// the player loses the creature's attack damage, and the creature's health does not move, because nothing answers
-	// the strike back. Reading 3 compares two hits; this one isolates the strike back, so the two cannot be confused.
+	// the player loses a fifth of the creature's attack damage, and the creature's health does not move, because nothing
+	// answers the strike back. Reading 3 compares two hits; this one isolates the strike back, so the two cannot be confused.
 	ThornsHeal(Player);
 	PlayerBefore = ThornsHealthOf(Player);
 	CreatureBefore = ThornsHealthOf(Thorned);
@@ -705,8 +716,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassKillingHitTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("and it struck back as it fell, for its attack damage"), Before - ThornsHealthOf(Player),
-			  ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(TEXT("and it struck back as it fell, for a fifth of its attack damage"), Before - ThornsHealthOf(Player),
+			  ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -747,8 +758,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassOncePerIntervalTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("three hits at one moment are struck back once, for its attack damage"),
-			  PlayerBefore - ThornsHealthOf(Player), ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(TEXT("three hits at one moment are struck back once, for a fifth of its attack damage"),
+			  PlayerBefore - ThornsHealthOf(Player), ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -780,7 +791,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAgainAfterIntervalTest,
 
 	float Before = ThornsHealthOf(Player);
 	ThornsPlayerHits(Player, Thorned);
-	TestEqual(TEXT("the first hit is struck back"), Before - ThornsHealthOf(Player), ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(TEXT("the first hit is struck back"), Before - ThornsHealthOf(Player), ThornsStrikeBackDamage, 0.01f);
 
 	World->TimeSeconds += Interval - 0.1f;
 	Before = ThornsHealthOf(Player);
@@ -792,7 +803,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAgainAfterIntervalTest,
 	Before = ThornsHealthOf(Player);
 	ThornsPlayerHits(Player, Thorned);
 	TestEqual(TEXT("a hit just after it is struck back again"), Before - ThornsHealthOf(Player),
-			  ThornsCreatureAttackDamage, 0.01f);
+			  ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -845,10 +856,10 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassEachItsOwnClockTest,
 	};
 
 	TestEqual(TEXT("one area blow on two carriers is struck back once by each"), NovaCost(),
-			  2.0f * ThornsCreatureAttackDamage, 0.01f);
+			  2.0f * ThornsStrikeBackDamage, 0.01f);
 	TestEqual(TEXT("the same blow again at once draws nothing from either"), NovaCost(), 0.0f, 0.01f);
 	World->TimeSeconds += First->SecondsBetweenAttacks() + 0.01f;
-	TestEqual(TEXT("past their interval it draws one from each again"), NovaCost(), 2.0f * ThornsCreatureAttackDamage,
+	TestEqual(TEXT("past their interval it draws one from each again"), NovaCost(), 2.0f * ThornsStrikeBackDamage,
 			  0.01f);
 	return true;
 }
@@ -903,8 +914,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAuraCadenceTest,
 	TestEqual(TEXT("pulses 0, 2, 4 and 6 are struck back, 1.2 seconds or more after the last strike back"),
 			  ThornsPulsesSaid(Reading), FString(TEXT("0, 2, 4, 6")));
 	TestEqual(TEXT("no quick hit and no tick draws a strike back"), Reading.OthersStruckBack, 0);
-	TestEqual(TEXT("so the player lost four of the creature's attack damage in six seconds"), Reading.PlayerLost,
-			  4.0f * ThornsCreatureAttackDamage, 0.05f);
+	TestEqual(TEXT("so the player lost four of the creature's strike backs in six seconds"), Reading.PlayerLost,
+			  4.0f * ThornsStrikeBackDamage, 0.05f);
 	return true;
 }
 
@@ -972,8 +983,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassHastedCadenceTest,
 	TestEqual(TEXT("every pulse is struck back, each 1.001 seconds after the last strike back"),
 			  ThornsPulsesSaid(Reading), FString(TEXT("0, 1, 2, 3, 4, 5, 6")));
 	TestEqual(TEXT("no quick hit and no tick draws a strike back"), Reading.OthersStruckBack, 0);
-	TestEqual(TEXT("so the player lost seven of the creature's attack damage in six seconds"), Reading.PlayerLost,
-			  7.0f * ThornsCreatureAttackDamage, 0.05f);
+	TestEqual(TEXT("so the player lost seven of the creature's strike backs in six seconds"), Reading.PlayerLost,
+			  7.0f * ThornsStrikeBackDamage, 0.05f);
 	return true;
 }
 
@@ -1022,8 +1033,8 @@ CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyThornsAuraTest,
 
 	Before = ThornsHealthOf(Player);
 	ThornsPlayerHits(Player, Thorned);
-	TestEqual(TEXT("control: an ordinary hit straight after is struck back for the creature's attack damage"),
-			  Before - ThornsHealthOf(Player), ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(TEXT("control: an ordinary hit straight after is struck back for a fifth of the creature's attack damage"),
+			  Before - ThornsHealthOf(Player), ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -1170,8 +1181,8 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassSpinBlowTest,
 	const float CreatureBefore = ThornsHealthOf(Thorned);
 	ThornsPlayerHits(Player, Thorned, SpinBlow);
 	TestTrue(TEXT("set-up: the spin blow landed"), ThornsHealthOf(Thorned) < CreatureBefore);
-	TestEqual(TEXT("a spin blow is struck back for the creature's attack damage"), Before - ThornsHealthOf(Player),
-			  ThornsCreatureAttackDamage, 0.01f);
+	TestEqual(TEXT("a spin blow is struck back for a fifth of the creature's attack damage"), Before - ThornsHealthOf(Player),
+			  ThornsStrikeBackDamage, 0.01f);
 	return true;
 }
 
@@ -1397,7 +1408,7 @@ CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyFeastTest,
 /**
  * IT CANNOT KILL YOU. The owner's ruling of 2026-12-21: "thorns of glass is still ridiculous. I think we just need to
  * make it so it can't kill you." A strike-back of five times the player's health leaves the player at exactly 1 health,
- * alive. THE CONTROL is the creature's attack damage read back, so the blow was lethal had nothing saved it.
+ * alive. THE CONTROL is the creature's attack damage read back, so a fifth of it was lethal had nothing saved it.
  */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassCannotKillTest,
 	"Cataclysm.ThornsOfGlass.AStrikeBackLargerThanThePlayersHealthLeavesExactlyOne")
@@ -1417,10 +1428,10 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassCannotKillTest,
 	{
 		return false;
 	}
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 5.0f * ThornsPlayerHealth);
-	if (!TestTrue(TEXT("control: the creature's attack damage is five times the player's health"),
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(5.0f * ThornsPlayerHealth));
+	if (!TestTrue(TEXT("control: a fifth of the creature's attack damage is five times the player's health"),
 				  UCataclysmTargeting::AbilitySystemOf(Thorned)->GetNumericAttribute(Combat::GetAttackDamageAttribute())
-					  >= 5.0f * ThornsHealthOf(Player)))
+					  >= 25.0f * ThornsHealthOf(Player)))
 	{
 		return false;
 	}
@@ -1436,7 +1447,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassCannotKillTest,
 	return true;
 }
 
-/** A strike-back smaller than the player's health takes what it always took: the creature's whole attack damage. */
+/** A strike-back smaller than the player's health takes a fifth of the creature's attack damage, whole. */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassSmallStrikeBackTest,
 	"Cataclysm.ThornsOfGlass.AStrikeBackSmallerThanThePlayersHealthIsUnchanged")
 {
@@ -1456,7 +1467,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassSmallStrikeBackTest,
 		return false;
 	}
 	const float Strength = ThornsPlayerHealth - 100.0f;
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), Strength);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(Strength));
 
 	const float Before = ThornsHealthOf(Player);
 	const float Took = UCataclysmRetaliation::StrikeBack(Thorned, Player);
@@ -1492,7 +1503,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassKillsAMinionTest,
 	{
 		return false;
 	}
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 5.0f * ThornsPlayerHealth);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(5.0f * ThornsPlayerHealth));
 	if (!TestTrue(FString::Printf(TEXT("set-up: the minion has health (%.0f) below the strike-back"), ThornsHealthOf(Imp)),
 				  ThornsHealthOf(Imp) > 0.0f && ThornsHealthOf(Imp) < ThornsPlayerHealth))
 	{
@@ -1514,7 +1525,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassKillsAMinionTest,
 }
 
 /**
- * ONLY THE STRIKE-BACK: the same creature's ordinary blow of the same size still kills the player. THE CONTROL is its
+ * ONLY THE STRIKE-BACK: the same creature's ordinary blow still kills the player. THE CONTROL is its
  * strike-back first, which leaves 1, on a second player at full health.
  */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassOrdinaryHitKillsTest,
@@ -1535,7 +1546,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassOrdinaryHitKillsTest,
 	{
 		return false;
 	}
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 5.0f * ThornsPlayerHealth);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(5.0f * ThornsPlayerHealth));
 
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	TestEqual(TEXT("control: the creature's strike-back leaves the player 1"), ThornsHealthOf(Player), 1.0f, 0.001f);
@@ -1638,20 +1649,21 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassNotDelayedTest,
 		return false;
 	}
 
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(Small));
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	TestEqual(TEXT("**the whole strike-back lands at once**"), ThornsPlayerHealth - ThornsHealthOf(Player), Small, 0.05f);
 	TestEqual(TEXT("**and nothing is owed**"), PlayerSystem->DelayedDamageOwed(), 0.0f, 0.0f);
 
 	// ONE AND A HALF TIMES THE PLAYER'S HEALTH, which the row would bring under the health held: 0.75 now and 0.75 later.
 	ThornsHeal(Player);
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 1.5f * ThornsPlayerHealth);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(1.5f * ThornsPlayerHealth));
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	TestEqual(TEXT("**a strike-back of 1.5 times the player's health leaves exactly 1**"), ThornsHealthOf(Player), 1.0f, 0.001f);
 	TestEqual(TEXT("and nothing is owed"), PlayerSystem->DelayedDamageOwed(), 0.0f, 0.0f);
 
 	// AND TWO THAT ONLY TOGETHER EXCEED IT.
 	ThornsHeal(Player);
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 0.6f * ThornsPlayerHealth);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(0.6f * ThornsPlayerHealth));
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	TestEqual(TEXT("**two strike-backs of 0.6 times the player's health leave exactly 1**"), ThornsHealthOf(Player), 1.0f,
@@ -1715,12 +1727,13 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassNotConvertedTest,
 		return false;
 	}
 
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(Small));
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	TestEqual(TEXT("**the whole strike-back lands at once**"), ThornsPlayerHealth - ThornsHealthOf(Player), Small, 0.05f);
 	TestFalse(TEXT("**and leaves no bleed**"), UCataclysmDebuffs::IsBleeding(PlayerSystem));
 
 	ThornsHeal(Player);
-	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 5.0f * ThornsPlayerHealth);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), ThornsAttackDamageForAStrikeBackOf(5.0f * ThornsPlayerHealth));
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	UCataclysmRetaliation::StrikeBack(Thorned, Player);
 	TestEqual(TEXT("**two of five times the player's health leave exactly 1**"), ThornsHealthOf(Player), 1.0f, 0.001f);

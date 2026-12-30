@@ -81,7 +81,8 @@ enum class ECataclysmVisualMoment : uint8
 	// An aura's ring is `While`, as wide as it reaches, round whoever carries it; a summon that strikes as it rises draws `Arrive`.
 	/**
 	 * On the user as its body does it, toward the place it is done to: a summon, a curse, a trap put down, an aura switched on.
-	 * FOR A STRIKE, where the strike will be, from the beginning of its swing until its blow falls or is given up (`Place.Seconds`).
+	 * FOR A STRIKE, where the strike will be, from the beginning of its swing until its blow falls or is given up (`Place.Seconds`). Not for one that is thrown.
+	 * FOR SHOTS LOOSED AT ONCE IN A RING, as long, once for each of them.
 	 */
 	Cast,
 	/** Where a minion, a trap or a gadget arrives, on its body. */
@@ -171,6 +172,72 @@ enum class ECataclysmVisualMoment : uint8
 	ThrownOut,
 	/** Where a buff catches a shot, toward whom it throws it back, or toward nobody. */
 	Caught,
+	// AND WHAT THE SKILL ENCHANTMENTS OF THE VOID'S FIST AND WHIP NEED, 2026-12-23.
+	/** Where the skill killed, once for that blow, toward the nearest of those who run from it because a row says so. Not when nobody runs. */
+	Frightens,
+	/**
+	 * At a place for as long as the skill holds or waits there, as wide as it reaches there: the point a strike comes out of, arms that wait
+	 * for the next enemy or grow where one died. Begun and ended by whoever begins it (`BeginStanding`). GROUND THAT LIES BY ITSELF is `LeftBehind`.
+	 */
+	HoldsAPlace,
+	/** Where the user will come up again, for as long as it is held under the floor. It is moved with the aim. */
+	Under,
+	// AND WHAT WAR'S WARHAMMER AND GREATAXE NEEDED, 2026-12-23.
+	/** Round the user as far as a shout reaches that makes enemies come, or that helps allies. One that goes out as a cone is `LineAhead`, as long as that. */
+	Shout,
+	/** While a shot is made ready, from the press until it leaves (`Place.Seconds`): at the user, toward where it goes. FOR ONE THAT DOES NOT FLY and
+	 *  strikes after a delay, where it will strike. */
+	Readies,
+	/** On the body of a leap that ploughs through the floor, until it lands. */
+	Ploughs,
+	/** Along the whole way of such a leap, once, as it sets off: `Seconds` is how long it takes. */
+	Ploughed,
+	/** On an enemy in heavy armor that a blow struck, away from the user. `Strength` is how much of the blow it took for others. */
+	OnHeavyArmour,
+	/** From where a thrown weapon was in the air to the user, as a skill calls it back into the hand. */
+	Recalled,
+	/** Where a shot turns to come back. */
+	TurnsBack,
+	/** On that shot until it is back, in place of `Flight`. */
+	FlightBack,
+	/** Under an enemy that a blow reached through the floor, beyond its own reach. The way there is `LineAhead`. */
+	FromBelow,
+	// AND WHAT WAR'S AXE AND FIST NEEDED, 2026-12-24.
+	/** Where an enemy bursts that the skill's own blow killed, as far as that reaches others (`UCataclysmWoundBurst::GoreFromDying`). */
+	Gore,
+	/** Where something the skill sent into a wall struck it, back the way it came: an enemy it knocked away, or the user who charged. */
+	AtTheWall,
+	/** On the user, as its buff turns a stagger aside. */
+	TurnedAside,
+	/** Where a shot that skips along the ground comes down, as far as it strikes there. */
+	Skips,
+	/** At the feet of an enemy the skill knocked away, from where it stood toward where it stands now, for as long as it is seen to slide there. */
+	Pushed,
+	/** Under the foot that a running charge has just set down. */
+	Stride,
+	// AND WHAT WAR'S DAGGER AND WHIP NEEDED, 2026-12-24.
+	/** Where a trap or a gadget strikes for a skill that shows that itself, in place of the sign all devices share: a wire that whips in, a pot of knives. One
+	 *  drawn as long as its way goes from the device to EACH enemy struck; any other stands at the device, turned as that is. */
+	AtTheDevice,
+	/** From where the user stood to what the weapon hooked, for a blink in which the body is seen to swing round that (`UCataclysmMovementSkill::SwingRound`). */
+	Swung,
+	/** From where a blade broke off a spinning weapon to an enemy the skill struck beyond its own reach. */
+	ReachesOut,
+	/** At the hole a trap's pot leaves as it hops over to the enemy it strikes round, facing that one. How full: 1 when there is one, 0 when it goes straight up. */
+	HopsOut,
+	/** On the user, as what its aura ate where an enemy died has run under the floor to it (Feeding Dark). */
+	Fed,
+	// AND WHAT DEATH'S SPEAR AND CROSSBOW NEEDED, 2026-12-25.
+	/** Behind the user, as far as the back of a swing reaches that a row adds (`StrikeRearMetresStat`). */
+	Behind,
+	/** On the user's body for the seconds after a buff in which a row has it hold its weapon short (`UCataclysmSelfBuffSkill::SlideTheGripBack`). */
+	ShortGrip,
+	/** From an enemy that a shot struck to the user, as the row pays Fervour for that one: not for those beyond its cap. */
+	PaysFervour,
+	/** As a volley looses one of its shots, from where it is cast: `HowMany` it began with, and `Strength` is the share of those still to come. */
+	Loosed,
+	/** On an enemy as a coffin nail is driven into it, toward where that came from. HOW MANY IT CARRIES is asked of `UCataclysmCoffinNails`. */
+	Nailed,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -202,6 +269,15 @@ struct FCataclysmSkillVisual
 	 * more, whatever else the skill has left on it. Null for one that stays as long as anything the skill leaves.
 	 */
 	const TCHAR* KeptByTag = nullptr;
+	/** FOR ONE SIZED BY A BODY that lies or stands on the floor round it: a ring of flame at its feet. */
+	bool bOnTheFloor = false;
+
+	/**
+	 * WHAT LIES OR STANDS ON THE FLOOR ROUND A BODY KEEPS ITS DIRECTION WHEN THE BODY TURNS. Only what is fastened to the body itself turns with it:
+	 * a glow, coils round the arms, a wedge before a charge. The owner on Conflagration's ring, 2026-12-24: "it spins with you when you turn which
+	 * is super annoying". What is sized by a radius always lies on the floor.
+	 */
+	bool KeepsItsDirection() const { return bOnTheFloor || Size == ECataclysmVisualSize::Radius; }
 };
 
 /** Where one moment of a use happens, and the figures its effects are sized by. All in centimetres. */
@@ -228,7 +304,9 @@ struct FCataclysmVisualPlace
 	bool bLaterBlow = false;
 	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
 	bool bByItself = false;
-	/** For the `Cast` of a strike: how long until its blow falls. For a `Wave`: how long it travels. For what belongs to one skill's curse
+	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). For `Eaten`: whether it was nearly dead before the blow. */
+	bool bTearsSomethingOut = false;
+	/** For the `Cast` of a strike, and for `Readies`: how long until its blow falls or its shot leaves. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */
 	float Seconds = 0.0f;
 	/** For a `Wound`: how long this use's own named effects last, nought for none. IT ENDS NOTHING BY ITSELF, unlike the seconds above. */
@@ -238,6 +316,8 @@ struct FCataclysmVisualPlace
 	 * that asks for it reads `User.Strength`; every other is drawn the same. 1 where nobody counts anything.
 	 */
 	float Strength = 1.0f;
+	/** For a `Loosed`: how many shots its volley began with. */
+	int32 HowMany = 0;
 };
 
 /**
@@ -368,6 +448,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static void Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
 					 const FCataclysmVisualPlace& Place);
 
+	/** Whether what `Play` draws at this moment moves on with `FCataclysmVisualPlace::Body`. All else stays where it happened. */
+	static bool GoesAlongWithTheBody(ECataclysmVisualMoment Moment);
+
 	/**
 	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its
 	 * `Socket` or at `Offset` in its own space, and then upright and in its own size however that part is turned and scaled.
@@ -375,15 +458,17 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	static TArray<TWeakObjectPtr<UObject>> BeginLasting(
 		AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment = ECataclysmVisualMoment::While,
 		USceneComponent* On = nullptr, FName Socket = NAME_None, const FVector& Offset = FVector::ZeroVector, float RadiusCm = 0.0f,
-		bool bFromADevice = false, float Strength = 1.0f);
+		bool bFromADevice = false, float Strength = 1.0f, float Seconds = 0.0f);
 
 	/**
 	 * The same on the user's body, for one whose strength follows what its skill holds, counts or has walked: `Strength` is what its first
 	 * picture shows, and `SetStrength` every later one. Without it such a look begins at its strongest and falls (Inexorable's wall, 2026-12-23).
+	 * `Seconds` is how long the skill lasts, for a look that shows the time run out (Battle Rage's strip).
 	 */
-	static TArray<TWeakObjectPtr<UObject>> BeginLasting(AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, float Strength)
+	static TArray<TWeakObjectPtr<UObject>> BeginLasting(AActor* User, FName SkillRow, FName DamageType, ECataclysmVisualMoment Moment, float Strength,
+														  float Seconds = 0.0f)
 	{
-		return BeginLasting(User, SkillRow, DamageType, Moment, static_cast<USceneComponent*>(nullptr), NAME_None, FVector::ZeroVector, 0.0f, false, Strength);
+		return BeginLasting(User, SkillRow, DamageType, Moment, static_cast<USceneComponent*>(nullptr), NAME_None, FVector::ZeroVector, 0.0f, false, Strength, Seconds);
 	}
 
 	/** The fire on the user's weapon and shoulders, for a skill whose rows name one. */
@@ -401,13 +486,13 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 * `AtMostSeconds` IS FOR WHAT BELONGS TO ONE SKILL (a hex's letter, a brand): it ends then, though something else's curse of the same kind
 	 * stands on. A new use begins it anew. NONE FOR A SIGN OF A CONDITION, which stays while the enemy carries that, whoever laid it.
 	 * `LaidSeconds` only tells a look made of models how long the use's own effects last (`FCataclysmVisualPlace::LaidSeconds`).
-	 * The last two are the place's own.
+	 * The last three are the place's own.
 	 */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy = {},
 													  ECataclysmVisualMoment Moment = ECataclysmVisualMoment::Wound,
 													  float AtMostSeconds = 0.0f, float LaidSeconds = 0.0f, bool bFromADevice = false,
-													  bool bLaterBlow = false);
+													  bool bLaterBlow = false, float Strength = 1.0f);
 	/** REFUSED BY THE COMPILER: a yes or no where the seconds belong, which it would otherwise take as one second or none and say nothing. */
 	static TArray<TWeakObjectPtr<UObject>> BeginWound(const AActor& User, AActor& Struck, FName SkillRow, FName DamageType,
 													  const FVector& StruckFrom, TConstArrayView<FGameplayTag> KeptBy,
@@ -488,6 +573,9 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Draws looks that last this many times as large as they are now. */
 	static void Resize(const TArray<TWeakObjectPtr<UObject>>& Lasting, float Times);
 
+	/** Puts looks that stand at a place (`BeginStanding`) at another one. Nothing opens again, so it may be asked every frame. */
+	static void MoveStanding(const TArray<TWeakObjectPtr<UObject>>& Lasting, const FVector& At);
+
 	/** Whether one more of a skill's looks of a moment may begin without ending an older one. */
 	static bool HasRoomFor(FName SkillRow, ECataclysmVisualMoment Moment);
 
@@ -516,6 +604,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		float Strength = 1.0f;
 		bool bFromACopy = false;
 		float LaidSeconds = 0.0f;
+		bool bTearsSomethingOut = false;
 	};
 
 	/**
@@ -537,6 +626,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		TArray<TPair<FVector, FVector>> Followed;
 		/** As if as many of everything were seen as may be at once. */
 		bool bNoRoom = false;
+		/** Whether `BeginLasting` and `BeginWound` hang an empty component where they would hang an effect: no test has a renderer, and without one there are no effects. */
+		bool bHangsStandIns = false;
+		/** Those, each with the row it stands for. */
+		TArray<TPair<const FCataclysmSkillVisual*, TWeakObjectPtr<USceneComponent>>> StandIns;
 	};
 
 	/** Turns, moves and stretches looks that last so that they run from one point to another. For `FCataclysmLineBetween`. */

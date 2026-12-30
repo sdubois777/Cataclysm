@@ -840,13 +840,69 @@ CATACLYSM_LEAP_TEST(FCataclysmChargeAtOneTest, "Cataclysm.Leap.AChargeAtAnEnemyS
 		if (Case == ECase::IsCarriedAway)
 		{
 			TestFalse(*(What + TEXT("ONE CARRIED AWAY IS NOT STRUCK")), bStruck);
-			TestTrue(*(What + TEXT("and the line strikes who stands on it")), LostBy(WalksIn) > 0.0f);
+			TestEqual(*(What + TEXT("AND NOBODY IT RAN PAST IN ITS PLACE")), LostBy(WalksIn), 0.0f);
 			continue;
 		}
 		TestTrue(*(What + TEXT("IT IS STRUCK THOUGH IT WALKED ON")), bStruck || UCataclysmSkillEffects::IsDead(Chosen));
 		TestEqual(*(What + TEXT("AND NOBODY IN ITS PLACE")), LostBy(WalksIn), 0.0f);
 		TestTrue(*(What + TEXT("A KILL GIVES THE USE BACK, and nothing else does")),
 				 Leaper.HasUsed(ECataclysmAbilitySlot::Movement) == (Case == ECase::WalksOn));
+	}
+	return true;
+}
+
+/**
+ * THE ENEMY A CHARGE WAS SENT AT DIES, IS CARRIED AWAY OR IS GONE WHILE IT RUNS: the blow strikes the enemy nearest to where the player
+ * lands, within the skill's 1.5 m there, and with none there nobody. Never the one 4 m along, which it ran past. Both cells: one that stops
+ * at its enemy (Emberhaul, Pale Stride) and one that runs on with it (Nail Down), which ends 8 m along too.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmChargeItsEnemyIsGoneTest, "Cataclysm.Leap.AChargeWhoseEnemyIsGoneStrikesTheOneNearestWhereItLands")
+{
+	enum class ECase : uint8 { Dies, IsCarriedAway, IsGone };
+	for (const TCHAR* Cell : {TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; Requires=Target"),
+							  TEXT("Mode=Charge; Range=8; Radius=1.5; MaxTargets=1; PassesThroughEnemies=1; Requires=Target; ForcedMovement=Drag")})
+	{
+		for (const ECase Case : {ECase::Dies, ECase::IsCarriedAway, ECase::IsGone})
+		{
+			for (const bool bOneBeside : {true, false})
+			{
+				CATACLYSM_LEAP_WORLD();
+				const FString What = FString::Printf(TEXT("%s, case %d, %s: "), Cell, static_cast<int32>(Case),
+													 bOneBeside ? TEXT("another beside it") : TEXT("nobody beside it"));
+				ACataclysmEnemyCharacter* Chosen = EnemyAt(World, Landing);
+				ACataclysmEnemyCharacter* RunPast = EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f));
+				ACataclysmEnemyCharacter* Beside = EnemyAt(World, FVector(0.0f, 14.0f * M, 0.0f));
+				UCataclysmMovementSkill* Skill = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement, Cell);
+				if (!TestTrue(*(What + TEXT("set-up: three enemies and a charge")), Chosen && RunPast && Beside && Skill)
+					|| !TestTrue(*(What + TEXT("set-up: it is used and under way")), Leaper.Leap(Skill) && Skill->bInTheAir))
+				{
+					return false;
+				}
+				const FVector Lands = Leaper.Player->GetActorLocation();
+				TestTrue(*(What + TEXT("set-up: it ran past the one 4 m along")), Lands.X > 6.0f * M);
+				if (bOneBeside)
+				{
+					Beside->SetActorLocation(Lands + FVector(0.0f, 1.3f * M, 0.0f));
+				}
+				if (Case == ECase::Dies)
+				{
+					Chosen->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+					TestTrue(*(What + TEXT("set-up: it died")), UCataclysmSkillEffects::IsDead(Chosen));
+				}
+				else if (Case == ECase::IsCarriedAway)
+				{
+					Chosen->SetActorLocation(Landing + FVector(0.0f, -10.0f * M, 0.0f));
+				}
+				else
+				{
+					Chosen->Destroy();
+				}
+				CataclysmTestWorld::RunClock(World, 0.6f);
+				TestFalse(*(What + TEXT("it has arrived")), Skill->IsActive());
+				TestEqual(*(What + TEXT("THE ONE IT RAN PAST IS NOT STRUCK")), LostBy(RunPast), 0.0f);
+				TestTrue(*(What + TEXT("THE ONE BESIDE THE LANDING IS, when there is one")), (LostBy(Beside) > 0.0f) == bOneBeside);
+			}
+		}
 	}
 	return true;
 }
@@ -1065,6 +1121,53 @@ CATACLYSM_LEAP_TEST(FCataclysmChargeChainRunsTest, "Cataclysm.Leap.EachRushOfAHe
 	TestEqual(TEXT("three are made"), Skill->RushesMade, 3);
 	TestEqual(TEXT("18 m in all"), Along(), 18.0f * M, 1.0f);
 	TestFalse(TEXT("and the use is over"), Skill->IsActive());
+	return true;
+}
+
+/**
+ * EMBERHAUL GOES TO THE ENEMY NEAREST THE CURSOR. The owner, 2026-12-27: "I need emberhaul to go to the enemy nearest to my
+ * cursor... not just wherever it feels like". Its own cell without its ground, and three enemies in its reach: one 3 m along
+ * the way, one 8 m, one 6 m off to the side. The cursor's place decides, however far it is from everyone, and the haul runs past
+ * who stands between and strikes only the one it went to.
+ */
+CATACLYSM_LEAP_TEST(FCataclysmHaulToTheCursorTest, "Cataclysm.Leap.EmberhaulGoesToTheEnemyNearestTheCursorPastTheOthers")
+{
+	const FVector Between(3.0f, 0.0f, 0.0f), Ahead(8.0f, 0.0f, 0.0f), Aside(0.0f, -6.0f, 0.0f);
+	const struct
+	{
+		const TCHAR* What;
+		FVector Cursor;
+		int32 GoesTo;
+	} Cases[] = {{TEXT("on the far one, with another between: "), Ahead, 1},
+				 {TEXT("on open ground 20 m beyond them: "), FVector(20.0f, 0.0f, 0.0f), 1},
+				 {TEXT("beside the near one: "), FVector(3.5f, 1.0f, 0.0f), 0},
+				 {TEXT("off to the side: "), FVector(1.0f, -9.0f, 0.0f), 2}};
+	for (const auto& Case : Cases)
+	{
+		CATACLYSM_LEAP_WORLD();
+		ACataclysmEnemyCharacter* const Enemies[] = {EnemyAt(World, Between * M), EnemyAt(World, Ahead * M), EnemyAt(World, Aside * M)};
+		UCataclysmMovementSkill* Haul = Leaper.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement,
+			TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Burn=1; Requires=Target; RefundsCooldown=Self"));
+		if (!TestTrue(TEXT("set-up: three enemies and the haul"), Enemies[0] && Enemies[1] && Enemies[2] && Haul))
+		{
+			return false;
+		}
+		const FVector Stood = Enemies[Case.GoesTo]->GetActorLocation();
+		Leaper.Aim(Haul, Case.Cursor * M);
+		if (!TestTrue(*(FString(Case.What) + TEXT("set-up: it is used")),
+					  Leaper.System->TryActivateAbility(Haul->GetCurrentAbilitySpecHandle())))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			TestTrue(*FString::Printf(TEXT("%senemy %d is %s"), Case.What, Index, Index == Case.GoesTo ? TEXT("struck") : TEXT("not struck")),
+					 (LostBy(Enemies[Index]) > 0.0f) == (Index == Case.GoesTo));
+		}
+		TestTrue(*(FString(Case.What) + TEXT("and it has arrived there")),
+				 FVector::Dist2D(Leaper.Player->GetActorLocation(), Stood) < 2.0f * M);
+	}
 	return true;
 }
 

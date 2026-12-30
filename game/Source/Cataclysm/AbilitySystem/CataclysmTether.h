@@ -170,6 +170,8 @@ protected:
 private:
 	/** What it is drawn with, and as which skill: read as it is made, since the line outlives the skill. */
 	FCataclysmLineBetween Drawn;
+	/** Whom the last check of a line `Join` made found on it: what it does to them is drawn as they step onto it. */
+	TArray<TWeakObjectPtr<const AActor>> OnTheLine;
 	FName LooksAs;
 	FName LooksDamageType;
 	void KeepItsLooks(const UGameplayAbility* MadeBy);

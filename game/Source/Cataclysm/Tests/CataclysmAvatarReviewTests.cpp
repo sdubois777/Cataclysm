@@ -103,6 +103,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarWhatIsAHitTest,
 	{
 		ACataclysmEnemyCharacter* Sane = StrikerAt(Scene.World, 4.0f, 0.0f);
 		ACataclysmEnemyCharacter* Mad = StrikerAt(Scene.World, -5.0f, 0.0f);
+		LooksAt(Player, Sane);
 		Player.Take({{Choice200, 1, 3}});
 		Madden(Player, Mad);
 		Player.Hit(Sane, SingularityMelee);

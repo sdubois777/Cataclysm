@@ -53,7 +53,8 @@ struct FCataclysmModelHold
 	 *  destruction, or `ClosingSeconds` before its own time is over. */
 	bool bStaysWhereItEnds = false;
 
-	/** It goes along with the middle of what it hangs on and DOES NOT TURN WITH IT, for a ring round one that turns all the time. Not for a bone. */
+	/** It goes along with the middle of what it hangs on, or with the bone, and DOES NOT TURN WITH IT: a ring round one that turns all the
+	 *  time, and what hangs straight down from a hand. */
 	bool bKeepsItsDirection = false;
 };
 
@@ -124,6 +125,9 @@ public:
 	/** The first piece goes here and all others with it, over the floor under the new place if it stands on one. Nothing opens again. */
 	void MoveTo(const FVector& At);
 
+	/** Every piece is so long from now on, and as wide as it was: for threads whose two ends come nearer. Nothing opens again. */
+	void SetLength(float Cm);
+
 	/** Every piece becomes so many times as long and as wide as it was asked for, within so many seconds. Nothing opens again. */
 	void GrowTo(float TimesAsLarge, float OverSeconds = 0.25f);
 
@@ -141,6 +145,9 @@ public:
 
 	/** A colour of the materials: every one that has a parameter of this name takes it. */
 	void Paint(FName Parameter, const FLinearColor& Colour);
+
+	/** FOR ONE WITH A SEE-THROUGH MATERIAL: the lower the number, the sooner it is drawn, and all of a higher one lie over it. 0 when nobody says. */
+	void SortAt(int32 Priority);
 
 	/**
 	 * The floor is left: every look goes at once, because the next one is built at the same place. ONE ON A BODY THAT GOES ALONG STAYS, for
@@ -204,6 +211,7 @@ private:
 	TArray<FToDraw> ToDraw;
 	float Born = 0.0f;
 	TArray<TPair<FName, FLinearColor>> Colours;
+	int32 SortsAt = 0;
 	TFunction<void()> AlsoEnds;
 
 	/** A number that goes from one value to another. */

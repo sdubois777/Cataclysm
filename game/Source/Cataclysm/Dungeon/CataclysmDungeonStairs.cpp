@@ -2,16 +2,24 @@
 
 #include "Dungeon/CataclysmDungeonStairs.h"
 
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 const TCHAR* ACataclysmDungeonStairs::StepMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+const TCHAR* ACataclysmDungeonStairs::LookMeshPath = TEXT("/Game/Models/Dungeon/SM_Dungeon_stairs.SM_Dungeon_stairs");
+const TCHAR* ACataclysmDungeonStairs::GrateMeshPath = TEXT("/Game/Models/Dungeon/SM_Dungeon_stairs_grate.SM_Dungeon_stairs_grate");
+const TCHAR* ACataclysmDungeonStairs::GrateDustPath = TEXT("/Game/Effects/Systems/Skills/NS_Grate_Dust.NS_Grate_Dust");
 
 namespace
 {
@@ -29,8 +37,10 @@ namespace
 ACataclysmDungeonStairs::ACataclysmDungeonStairs()
 {
 	// NOTHING TO TICK. It looks for the player on a timer instead, a quarter of a
-	// second apart, which is four looks a second rather than sixty or more.
-	PrimaryActorTick.bCanEverTick = false;
+	// second apart, which is four looks a second rather than sixty or more. It ticks only while its blocks come up from
+	// under what lay on them, and while its grate falls.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
@@ -71,6 +81,26 @@ ACataclysmDungeonStairs::ACataclysmDungeonStairs()
 	{
 		Steps->SetStaticMesh(StepMesh.Object);
 	}
+
+	// WHAT IS SEEN collides with nothing and is in no navigation mesh: the blocks above are what is walked on.
+	const auto Seen = [this](const TCHAR* Name, USceneComponent* On, const TCHAR* ModelPath)
+	{
+		UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Part->SetupAttachment(On);
+		Part->SetMobility(EComponentMobility::Movable);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetVisibility(false);
+		const ConstructorHelpers::FObjectFinder<UStaticMesh> Model(ModelPath);
+		if (Model.Succeeded())
+		{
+			Part->SetStaticMesh(Model.Object);
+		}
+		return Part;
+	};
+	Look = Seen(TEXT("Look"), Root, LookMeshPath);
+	Look->SetRelativeRotation(FRotator(0.0f, LookYaw, 0.0f));
+	Grate = Seen(TEXT("Grate"), Look, GrateMeshPath);
 }
 
 void ACataclysmDungeonStairs::BuildSteps()
@@ -87,28 +117,188 @@ void ACataclysmDungeonStairs::BuildSteps()
 
 	for (int32 Tier = 0; Tier < TierCount; ++Tier)
 	{
-		// THE OUTERMOST STEP IS THE WIDEST AND THE LOWEST. Each one inside it is
-		// a step narrower and a step taller, so from above the marker reads as
-		// squares inside squares and from the side as steps.
-		const float Width = WidestTierCm - Tier * TierNarrowingCm;
-		const float Height = (Tier + 1) * TierRiseCm;
-
-		// THE BLOCK'S MIDDLE SITS AT HALF ITS HEIGHT, so its underside rests on
-		// the walking surface and its top is `Height` above it. The engine's cube
-		// has its origin at its own middle.
-		FTransform Where;
-		Where.SetScale3D(FVector(Width / DungeonStairsUnitCubeSizeCm,
-								 Width / DungeonStairsUnitCubeSizeCm,
-								 Height / DungeonStairsUnitCubeSizeCm));
-		Where.SetLocation(FVector(0.0f, 0.0f, Height * 0.5f));
-
-		Steps->AddInstance(Where);
+		Steps->AddInstance(StepAt(Tier));
 	}
+
+	PlaceTheSteps();
+}
+
+FTransform ACataclysmDungeonStairs::StepAt(int32 Tier) const
+{
+	// THE OUTERMOST STEP IS THE WIDEST AND THE LOWEST. Each one inside it is
+	// a step narrower and a step taller, so from above the marker reads as
+	// squares inside squares and from the side as steps.
+	const float Width = WidestTierCm - Tier * TierNarrowingCm;
+	const float Height = HeightOfStep(Tier);
+
+	// THE BLOCK'S MIDDLE SITS AT HALF ITS HEIGHT, so its underside rests on
+	// the walking surface and its top is `Height` above it. The engine's cube
+	// has its origin at its own middle.
+	FTransform Where;
+	Where.SetScale3D(FVector(Width / DungeonStairsUnitCubeSizeCm,
+							 Width / DungeonStairsUnitCubeSizeCm,
+							 Height / DungeonStairsUnitCubeSizeCm));
+	Where.SetLocation(FVector(0.0f, 0.0f, Height * 0.5f));
+	return Where;
+}
+
+float ACataclysmDungeonStairs::HeightOfStep(int32 Tier) const
+{
+	const float Own = (Tier + 1) * TierRiseCm;
+	return AreDown() ? FMath::Lerp(FMath::Min(Own, LidCm), Own, FMath::SmoothStep(0.0f, 1.0f, Up)) : Own;
+}
+
+void ACataclysmDungeonStairs::PlaceTheSteps()
+{
+	if (!Steps)
+	{
+		return;
+	}
+	for (int32 Tier = 0; Tier < StepBlockCount(); ++Tier)
+	{
+		Steps->UpdateInstanceTransform(Tier, StepAt(Tier), /*bWorldSpace=*/false, /*bMarkRenderStateDirty=*/true,
+									   /*bTeleport=*/true);
+	}
+
+	// THE MODEL COMES UP AS THE BLOCKS DO, and is pressed flat rather than sunk: sunk, the dungeon's floor would be seen in its opening.
+	const bool bSeen = !AreDown() || Up > 0.0f;
+	const bool bModel = Look->GetStaticMesh() != nullptr;
+	Steps->SetVisibility(bSeen && !bModel);
+	Look->SetVisibility(bSeen && bModel);
+	Look->SetRelativeScale3D(FVector(1.0f, 1.0f, HeightOfStep(TierCount - 1) / (TierCount * TierRiseCm)));
+	Grate->SetVisibility(bSeen && AreBarred());
+	// FASTER AND FASTER. Its far end is at its own -Y.
+	const float Fell = FMath::Square(GrateFallen);
+	Grate->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -GrateFallsCm * Fell), FRotator(0.0f, 0.0f, -GrateTipsDegrees * Fell));
+}
+
+bool ACataclysmDungeonStairs::AreSeen() const
+{
+	return (Look && Look->GetVisibleFlag() && Look->GetStaticMesh()) || (Steps && Steps->GetVisibleFlag());
+}
+
+bool ACataclysmDungeonStairs::GrateIsSeen() const
+{
+	return Grate && Grate->GetVisibleFlag() && Grate->GetStaticMesh();
+}
+
+void ACataclysmDungeonStairs::Bar()
+{
+	if (GrateFallen > 0.0f || bGrateFalls)
+	{
+		GrateFallen = 0.0f;
+		bGrateFalls = false;
+		FCataclysmReadyAssets::LoadAhead({FString(GrateDustPath)}, /*bWait=*/false);
+		SetActorTickEnabled(bRises);
+		PlaceTheSteps();
+	}
+}
+
+void ACataclysmDungeonStairs::Unbar(bool bAtOnce)
+{
+	if (!AreBarred() || (bGrateFalls && !bAtOnce))
+	{
+		return;
+	}
+	bGrateFalls = !bAtOnce;
+	if (bAtOnce)
+	{
+		GrateFallen = 1.0f;
+	}
+	SetActorTickEnabled(bRises || bGrateFalls);
+	PlaceTheSteps();
+}
+
+void ACataclysmDungeonStairs::LieUnder(float TopCm)
+{
+	if (LidCm == TopCm && !bRises)
+	{
+		return;
+	}
+	LidCm = TopCm;
+	Up = 0.0f;
+	bRises = false;
+	SetActorTickEnabled(bGrateFalls);
+	PlaceTheSteps();
+}
+
+void ACataclysmDungeonStairs::Rise(float AfterSeconds, bool bAtOnce)
+{
+	if (!AreDown() || (bRises && !bAtOnce))
+	{
+		return;
+	}
+	RisesAfterSeconds = AfterSeconds;
+	bRises = true;
+	SetActorTickEnabled(true);
+	if (bAtOnce)
+	{
+		AdvanceSteps(AfterSeconds + RisesInSeconds);
+	}
+}
+
+void ACataclysmDungeonStairs::AdvanceSteps(float Seconds)
+{
+	if (!bRises && !bGrateFalls)
+	{
+		return;
+	}
+	if (bRises)
+	{
+		const float Over = Seconds - RisesAfterSeconds;
+		RisesAfterSeconds = FMath::Max(0.0f, RisesAfterSeconds - Seconds);
+		Up = FMath::Min(1.0f, Up + FMath::Max(0.0f, Over) / RisesInSeconds);
+		if (Up >= 1.0f)
+		{
+			LidCm = 0.0f;
+			bRises = false;
+			bWaitsForItsLid = false;
+		}
+	}
+	if (bGrateFalls)
+	{
+		const bool bWasSeen = GrateIsSeen();
+		GrateFallen = FMath::Min(1.0f, GrateFallen + Seconds / GrateFallsInSeconds);
+		if (GrateFallen >= 1.0f)
+		{
+			bGrateFalls = false;
+			if (bWasSeen && !IsHidden())
+			{
+				RaiseTheGratesDust();
+			}
+		}
+	}
+	SetActorTickEnabled(bRises || bGrateFalls);
+	PlaceTheSteps();
+}
+
+void ACataclysmDungeonStairs::RaiseTheGratesDust() const
+{
+	UNiagaraSystem* System = FCataclysmReadyAssets::Get<UNiagaraSystem>(GrateDustPath);
+	UNiagaraComponent* Dust = System ? UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		GetWorld(), System, GetActorLocation() + FVector(0.0f, 0.0f, TierCount * TierRiseCm), FRotator::ZeroRotator,
+		FVector::OneVector, /*bAutoDestroy=*/true, /*bAutoActivate=*/false) : nullptr;
+	if (Dust)
+	{
+		Dust->SetVariableFloat(TEXT("Floor"), 0.0f);
+		Dust->Activate(/*bReset=*/true);
+	}
+}
+
+void ACataclysmDungeonStairs::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	AdvanceSteps(DeltaSeconds);
 }
 
 void ACataclysmDungeonStairs::PlaceAt(const FVector& Where)
 {
 	SetActorLocation(Where);
+
+	// NOTHING LIES ON THEM AT A NEW PLACE until a rule of that floor lays it there.
+	Rise(0.0f, /*bAtOnce=*/true);
+	Unbar(/*bAtOnce=*/true);
+	bWaitsForItsLid = false;
 
 	if (StepBlockCount() != TierCount)
 	{
@@ -158,6 +348,12 @@ bool ACataclysmDungeonStairs::LookForThePlayer()
 		return false;
 	}
 
+	// NOR DOWN A WAY THAT IS STILL SEEN SHUT: the wings swing open and the blocks come up first, two seconds at most.
+	if (bWaitsForItsLid)
+	{
+		return false;
+	}
+
 	// ONE ARRIVAL PER STEP WHEN ASKED FOR: until a look finds the player out of reach,
 	// they are still on the step that was already answered.
 	if (bPlayerMustLeaveFirst)
@@ -166,6 +362,12 @@ bool ACataclysmDungeonStairs::LookForThePlayer()
 		{
 			bPlayerMustLeaveFirst = false;
 		}
+		return false;
+	}
+
+	// NOR THROUGH THE GRATE. Asked last, so that a player who steps off while it lies there has stepped off.
+	if (AreBarred())
+	{
 		return false;
 	}
 

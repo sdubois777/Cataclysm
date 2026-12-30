@@ -49,7 +49,7 @@ struct CATACLYSM_API FCataclysmStartingFigures
  *
  *     health = strength x Common's HealthPerScore x the archetype's HealthShare x HealthFactor(tier) x HealthScale(tier)
  *     damage = strength x Common's DamagePerScore x the archetype's DamageShare x DamageFactor(tier)
- *              x DamageScale(tier, ring) x CataclysmBossDamageCut(tier, rung)
+ *              x DamageScale(tier, ring) x CataclysmBossDamageCut(tier, rung) x BossDamageCut(tier, rung, dungeon type)
  *     armour = strength x Common's ArmorPerScore  x the archetype's ArmorShare
  *
  * with Common's figures from `DT_EnemyRarities` and the shares from

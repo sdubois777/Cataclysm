@@ -35,10 +35,10 @@ capital with the days away shown, a second walk ended by a death, and a Continue
 | Its floors | The city screen: "12 floors" in the dungeon's line. Hovering a city on the map: "Horde dungeon of 12 floors, 9 days left", with "Quest" after the sub-type for a Quest dungeon (issue #2800) | The `standing:` lines |
 | Its timer | The city screen: "9 days until it bites". The map's hover line: "9 days left" | The `standing:` lines |
 | Its sub-type (Horde, Timed, Cow Level, and the rest) | The city screen: the first word of the dungeon's line, when it has one | The `standing:` lines, in its name: "the Horde dungeon" |
-| How a Timed dungeon's clock works | The city screen: a paragraph above its Walk button. The map: in the hovered city's text. In the dungeon: the time left, at the top of the screen, red from 0:30 down | `Timed dungeon: the clock ran out on floor 3.`, only when it did |
+| A Timed dungeon's clock | In the dungeon only: the time left, at the top of the screen, red from 0:30 down | `Timed dungeon: the clock ran out on floor 3.`, only when it did |
 | **Its kind** (ordinary, Quest, Fallen City, Cataclysm) | **Not shown on any screen** | The `standing:` lines, in its name: "the Quest dungeon"; an ordinary one has no kind word |
 | **Its modifiers** | **Not shown on any screen before the walk.** In the dungeon, each floor's modifiers are listed on the floor | The `standing:` lines: "modifiers Brand of the Aggressor, Hard Mode", or "no modifiers" |
-| Its city's damage | The city screen's status line: the city's tier, its defence "X of Y" and its people "X of Y". The map's city box: the share of defence left | The capital's line after a walk: "cities hit: ... lost ... defence and ... people" |
+| Its city's damage | The city screen's status line: the city's tier, its defence "X of Y" and its people "X of Y". The map's city box: the share of defence left, and "Void 4/10" on a second line while the city holds Void stacks | The capital's line after a walk: "cities hit: ... lost ... defence and ... people", and "took 3 Void stacks (7 / 10)" for a dungeon of the Void |
 
 ## The steps
 
@@ -835,7 +835,7 @@ Two more crafting nodes of the empire tree's Artisan branch (issue #2741, crafti
 
 - **Ancient Techniques** at 10 points: a craft on a piece that already has four affixes takes 10 days fewer, and still
   at least one; the question's words name the days, as Master Craftsman's do. A piece with three affixes takes no fewer.
-- **Residue Protocols** at 10 points: the character sheet's line reads "Worn Residue 750 of 1950 (tier 1), 50% ignored
+- **Residue Protocols** at 10 points: the character sheet's line reads "Worn Residue 750 of 4000 (tier 1), 50% ignored
   by Residue Protocols" for 1,500 worn. Putting on a piece is asked about the Consumption Threshold only when the counted
   total crosses it, and so is a forge craft on a worn piece. Each piece still shows its own residue, and a craft's gold
   and days are unchanged.
@@ -875,6 +875,19 @@ Two crafting nodes of the empire tree's Artisan branch (empire tree slices 6 and
 - **Buy Residue Mastery to 10 points** and wear pieces totalling 1,000 residue. The question's chance rises by 10%
   (5% for each whole 500 worn), to at most 20% from this node however much is worn.
 - **Save, quit and load.** The piece is still Exalted, and a Rough Draft affix is still there.
+
+### 36. Take Auto-Loot, and see what the loot filter hides sold or dismantled
+
+- Buy **Auto-Loot** in the Explorer branch of the empire tree. **You should see** the list on the left ask what it does: choose **Auto-Seller** or
+  **Auto-Shatter**. Click its mark again, between dungeons, to change the choice.
+- Press **L** and use a loot filter that hides gear, "Hide worse than worn" or "Strict". Then kill creatures in a dungeon.
+- **You should see** a line above the skill bar, such as "Auto-Loot sold 3 hidden items for 120 gold", and more gold. With Auto-Shatter it says what
+  the pieces gave; most give nothing by themselves. Hold **Left Alt**: no hidden gear lies there any more.
+- **In the log:**
+
+  `PLAY LOOP: Auto-Loot sold 3 hidden items for 120 gold`
+  `PLAY LOOP: Auto-Loot dismantled 2 hidden items: 1 Schematic Fragment, 1 enchantment learned`
+  `PLAY LOOP: learned from Quality Torc of Warding, which Auto-Loot dismantled: Flat armor to tier 1`
 
 ## If a step does not show what it should
 

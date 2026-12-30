@@ -7,17 +7,22 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -25,17 +30,22 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "DrawDebugHelpers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "UnrealClient.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -81,8 +91,9 @@
  * THE CLOCK GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so the films run at the game's speed.
  * `close` GOES A NINETIETH and saves every frame, so that its film runs at a third of it.
  *
- * THE GAME'S FLOOR IS STILL BLOCKS WITHOUT A LOOK, bright grey, 2026-12-22. `-CataclysmSkillFilmFloor=` and
- * `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone.
+ * IT STANDS ON THE GAME'S OWN FLOOR. `-CataclysmSkillFilmFloor=` and `-CataclysmSkillFilmWalls=` name materials laid on it for the film alone,
+ * as the older films were taken. `-CataclysmSkillFilmSun=yaw,pitch,intensity,red,green,blue`
+ * and `-CataclysmSkillFilmSky=intensity,red,green,blue` give the level's two lights other numbers (`tools/dungeon_light.py`), also for the film alone.
  * The enemies stand still and do not die unless a scene says so, and the interface is taken away. The rest is the game: its floor, its light, its
  * camera and its own use of each skill. It has no automated test: it is a camera, and its films are its check.
  */
@@ -223,8 +234,9 @@ namespace CataclysmSkillFilm
 			Happens({{1.0f, EHappens::StrikesThePlayer, 1, 0.02f}, {1.7f, EHappens::StrikesThePlayer, 2, 0.02f}});
 			Add({TEXT("worn_whole_circle"), 5.6f, FAt(0.0, 0.0), FAt(0.0, 300.0)}, AllRound, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}},
 				TEXT("Positive_The_Whole_Weight_strikes_a_full_circle"));
-			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -1400.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -500.0), -90.0f}, FStand{FAt(80.0, 700.0), -90.0f}},
-				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 1400.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
+			// FROM THE EDGE OF THE OPEN FLOOR and no farther: from 1400 cm the player stood outside the room and fell (the film of 2026-12-24).
+			Add({TEXT("worn_far"), 3.6f, FAt(0.0, -800.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, -100.0), -90.0f}, FStand{FAt(80.0, 600.0), -90.0f}},
+				{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 2000.0)}}, TEXT("Positive_Inexorable_charges_28_meters_instead_of_14_in_th"));
 			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
 				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
 				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
@@ -366,6 +378,20 @@ namespace CataclysmSkillFilm
 			Add({TEXT("conflagration"), 7.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InTheRing,
 				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{2.4f, ESlot::None, FAt(0.0, 4000.0), 0.4f}, FAct{6.2f, ESlot::Aura, FAt(0.0, 200.0)}});
 			Happens({{4.0f, EHappens::Weakened, 0}});
+			// WHAT LIES ON THE FLOOR ROUND A BODY DOES NOT TURN WITH IT (the owner, 2026-12-24): the user stands askew, turns once round, and runs in a curve.
+			Add({TEXT("conflagration_turns"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 900.0), -90.0f}}, {FAct{PressSeconds, ESlot::Aura, FAt(160.0, 120.0)}});
+			// ALONG NO AXIS OF THE WORLD, toward its cursor: the ring once lay turned with the body until that first moved.
+			All.Last().StartsYaw = 36.87f;
+			Happens({{2.2f, EHappens::TurnsOnce, INDEX_NONE, 2.0f}});
+			for (int32 Step = 0; Step < 13; ++Step)
+			{
+				const float Heads = FMath::DegreesToRadians(20.0f * Step);
+				All.Last().Acts.Add(FAct{4.6f + 0.2f * Step, ESlot::None, FAt(FMath::Cos(Heads), FMath::Sin(Heads)) * 100000.0, 0.2f});
+			}
+			All.Last().Acts.Add(FAct{7.6f, ESlot::Aura, FAt(0.0, 200.0)});
+			// SWITCHED OFF AGAIN before it ends: an aura outlasts its scene, and the next one's first press would end it.
+			Add({TEXT("conflagration_twelve"), 5.0f, FAt(0.0, 0.0), FAt(0.0, 0.0)}, Twelve,
+				{FAct{PressSeconds, ESlot::Aura, FAt(0.0, 200.0)}, FAct{4.4f, ESlot::Aura, FAt(0.0, 200.0)}});
 			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
 			Add({TEXT("worn_splash"), 5.0f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, Four, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 300.0)}},
 				TEXT("Positive_Each_burn_tick_on_a_hexed_enemy_splashes_20_of"));
@@ -404,6 +430,12 @@ namespace CataclysmSkillFilm
 				{FAct{PressSeconds, ESlot::Special, FAt(160.0, 400.0)}, FAct{2.6f, ESlot::Heavy, FAt(160.0, 400.0)}});
 			Add({TEXT("basic"), 3.4f, FAt(0.0, -120.0), FAt(0.0, 100.0)}, {FStand{FAt(0.0, 140.0), -90.0f}},
 				{FAct{0.2f, ESlot::BasicAttack}, FAct{1.0f, ESlot::BasicAttack}, FAct{1.8f, ESlot::BasicAttack}});
+			// THE LASH IN THE HAND DRAGS: standing, a run in a curve, standing, a turn on the spot, a run straight back over it, three blows.
+			Add({TEXT("the_rope_drags"), 11.0f, FAt(-60.0, -300.0), FAt(0.0, 60.0)}, {FStand{FAt(520.0, 330.0), 180.0f}},
+				{FAct{1.0f, ESlot::None, FAt(-60.0, 4000.0), 0.45f}, FAct{1.45f, ESlot::None, FAt(2400.0, 2800.0), 0.45f}, FAct{1.9f, ESlot::None, FAt(4000.0, 200.0), 0.5f},
+				 FAct{5.4f, ESlot::None, FAt(-4000.0, 0.0), 0.7f}, FAct{7.2f, ESlot::None, FAt(4000.0, 1600.0), 0.9f},
+				 FAct{8.3f, ESlot::BasicAttack}, FAct{9.1f, ESlot::BasicAttack}, FAct{9.9f, ESlot::BasicAttack}});
+			Happens({{3.4f, EHappens::TurnsOnce, 0, 1.4f}});
 			// WITH A SKILL ENCHANTMENT WORN, each named after what it changes.
 			Add({TEXT("worn_catches"), 6.0f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 640.0), -90.0f}, FStand{FAt(400.0, 500.0), 180.0f}},
 				{FAct{PressSeconds, ESlot::Support, FAt(0.0, 200.0)}}, TEXT("Positive_While_Coil_of_Embers_lasts_an_enemy_projectile"));
@@ -602,6 +634,66 @@ namespace CataclysmSkillFilm
 				{FStand{FAt(10.0, 40.0), -90.0f}, FStand{FAt(-190.0, 60.0), -90.0f}, FStand{FAt(200.0, 70.0), -90.0f},
 				 FStand{FAt(-60.0, 130.0), -90.0f}},
 				{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+			using EHappens = FHappens::EKind;
+			UClass* (*const Hound)() = []() -> UClass* { return ACataclysmHellhoundCharacter::StaticClass(); };
+			// RUNNING IN CURVES, ACROSS FLOOR THAT BURNS (the owner, 2026-12-25, watching a run): the body must turn as one, and every skill lies over the fire.
+			Add({TEXT("running_fire"), 15.0f, FAt(0.0, -290.0), FAt(0.0, 200.0)},
+				{FStand{FAt(190.0, 30.0), -90.0f}, FStand{FAt(-330.0, 330.0), 180.0f}, FStand{FAt(230.0, 420.0), 180.0f, 0.0f, Hound}, FStand{FAt(230.0, -430.0), 0.0f, 0.0f, Hound},
+				 FStand{FAt(-60.0, 480.0), -90.0f}, FStand{FAt(-40.0, 40.0), -90.0f}},
+				{FAct{1.7f, ESlot::Special, FAt(0.0, 600.0)}, FAct{4.4f, ESlot::Special, FAt(-600.0, 0.0)}, FAct{6.3f, ESlot::Heavy, FAt(200.0, 0.0)},
+				 FAct{8.2f, ESlot::Special, FAt(600.0, 100.0)}, FAct{10.4f, ESlot::Ultimate, FAt(0.0, 300.0)}});
+			Happens({{0.3f, EHappens::TheFloorBurns, 0, 14.0f}, {0.6f, EHappens::ThePlayersFloorBurns, 1, 13.0f}, {4.2f, EHappens::EverythingIsReady},
+					 {8.0f, EHappens::EverythingIsReady}, {8.6f, EHappens::IsAnnounced, 0, 3.0f}, {10.2f, EHappens::EverythingIsReady}});
+			for (int32 Step = 0; Step < 134; ++Step)
+			{
+				// A POINT 50 DEGREES AHEAD ON THE CIRCLE, so that a skill that slows the run does not carry it out of the picture.
+				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
+				All.Last().Acts.Add(FAct{1.0f + 0.1f * Step, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+			}
+			// EVERY OTHER FLOOR THAT HURTS, while the player runs over it: an enemy's four, then the player's own three, then Erase's 18 m.
+			using EFloor = ECataclysmFloorKind;
+			const auto Lies = [](float At, EFloor Kind, FVector2D Where, float Seconds)
+			{
+				FHappens Made{At, EHappens::AFloorHurts, 0, Seconds};
+				Made.Where = Where;
+				Made.Which = static_cast<int32>(Kind);
+				return Made;
+			};
+			Add({TEXT("every_floor"), 19.0f, FAt(0.0, -290.0), FAt(0.0, 200.0)},
+				{FStand{FAt(-60.0, 480.0), -90.0f}, FStand{FAt(-40.0, 40.0), -90.0f}},
+				// ONE THROW, at the end: what it burns hides the ground beside it.
+				{FAct{15.6f, ESlot::Special, FAt(0.0, 600.0)}});
+			Happens({Lies(0.4f, EFloor::Rift, FAt(-250.0, 330.0), 5.4f), Lies(0.4f, EFloor::Slime, FAt(260.0, 330.0), 5.4f), Lies(0.4f, EFloor::Grave, FAt(-300.0, -290.0), 5.4f),
+					 Lies(0.4f, EFloor::Well, FAt(310.0, -290.0), 5.4f), {4.2f, EHappens::IsAnnounced, 1, 1.4f}, {6.0f, EHappens::EverythingIsReady},
+					 Lies(7.0f, EFloor::Threads, FAt(-280.0, 200.0), 5.0f), Lies(7.0f, EFloor::Frost, FAt(260.0, 240.0), 5.0f), Lies(7.0f, EFloor::Iron, FAt(60.0, -280.0), 5.0f),
+					 {10.4f, EHappens::IsAnnounced, 1, 1.4f}, {12.0f, EHappens::EverythingIsReady}, Lies(13.0f, EFloor::Flesh, FAt(0.0, -700.0), 5.0f),
+					 {16.0f, EHappens::IsAnnounced, 1, 1.4f}});
+			for (int32 Step = 0; Step < 176; ++Step)
+			{
+				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
+				All.Last().Acts.Add(FAct{1.0f + 0.1f * Step, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+			}
+			// ONE OF EACH ALONE while the player stands, for its picture and its cost.
+			for (const TPair<const TCHAR*, EFloor>& One : {TPair<const TCHAR*, EFloor>{TEXT("floor_none"), EFloor::OfItsType}, TPair<const TCHAR*, EFloor>{TEXT("floor_rift"), EFloor::Rift},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_slime"), EFloor::Slime}, TPair<const TCHAR*, EFloor>{TEXT("floor_well"), EFloor::Well},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_grave"), EFloor::Grave}, TPair<const TCHAR*, EFloor>{TEXT("floor_threads"), EFloor::Threads},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_frost"), EFloor::Frost}, TPair<const TCHAR*, EFloor>{TEXT("floor_iron"), EFloor::Iron},
+						TPair<const TCHAR*, EFloor>{TEXT("floor_erase"), EFloor::Flesh}})
+			{
+				Add({One.Key, 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(560.0, 0.0), -90.0f}}, {FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
+				if (One.Value != EFloor::OfItsType)
+				{
+					Happens({Lies(0.3f, One.Value, One.Value == EFloor::Flesh ? FAt(-100.0, -700.0) : FAt(60.0, 0.0), 3.0f)});
+				}
+			}
+			// THE FIRE ALONE, for its picture and its cost: one patch of 12 by 3 m, and five.
+			Add({TEXT("burning_strip"), 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)}, {FStand{FAt(60.0, 0.0), -90.0f}}, {FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
+			Happens({{0.3f, EHappens::TheFloorBurns, 0, 3.0f}});
+			Add({TEXT("burning_strips"), 4.0f, FAt(-420.0, 0.0), FAt(0.0, 0.0)},
+				{FStand{FAt(-240.0, 0.0), -90.0f}, FStand{FAt(80.0, 0.0), -90.0f}, FStand{FAt(400.0, 0.0), -90.0f}, FStand{FAt(720.0, 0.0), -90.0f}, FStand{FAt(-560.0, 0.0), -90.0f}},
+				{FAct{0.1f, ESlot::None, FAt(0.0, 0.0)}});
+			Happens({{0.3f, EHappens::TheFloorBurns, 0, 3.0f}, {0.3f, EHappens::TheFloorBurns, 1, 3.0f}, {0.3f, EHappens::TheFloorBurns, 2, 3.0f},
+					 {0.3f, EHappens::TheFloorBurns, 3, 3.0f}, {0.3f, EHappens::TheFloorBurns, 4, 3.0f}});
 			Add({TEXT("infernal_plunge"), 8.4f, FAt(0.0, -420.0), FAt(120.0, 250.0)},
 				{FStand{FAt(150.0, 90.0), 180.0f}, FStand{FAt(-160.0, 200.0), 180.0f}, FStand{FAt(230.0, -160.0), 180.0f},
 				 FStand{FAt(-230.0, -230.0), 180.0f}},
@@ -766,6 +858,8 @@ namespace CataclysmSkillFilm
 		FVector Middle = FVector::ZeroVector;
 		double StartedAt = 0.0;
 		bool bFilming = false;
+		/** Those whose death is in the log. */
+		TSet<TWeakObjectPtr<const AActor>> SaidDead;
 		int32 Take = 0;
 		int32 Mode = 0;
 		int32 Frame = 0;
@@ -775,6 +869,8 @@ namespace CataclysmSkillFilm
 		/** Which modes are filmed. */
 		bool bWanted[static_cast<int32>(EMode::Count)] = {true, true, true, true};
 		float ArmCm = 0.0f;
+		/** Where the camera's arm begins without a scene of its own. */
+		TOptional<FVector> ArmBeside;
 		TArray<float> GpuMs;
 		/** `-CataclysmSkillFilmCost`: no pictures are taken; each take's frames are timed instead, those of the half second it settles in too. */
 		bool bTiming = false;
@@ -810,6 +906,51 @@ namespace CataclysmSkillFilm
 			if (Part)
 			{
 				Part->SetMaterial(0, Look);
+			}
+		}
+	}
+
+	/** The numbers after an option, or none. Another count than `Many` is said and not used. */
+	TArray<float> Numbers(const TCHAR* Option, int32 Many)
+	{
+		FString Said;
+		TArray<float> All;
+		if (FParse::Value(FCommandLine::Get(), Option, Said, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Parts;
+			Said.ParseIntoArray(Parts, TEXT(","));
+			for (const FString& Part : Parts)
+			{
+				All.Add(FCString::Atof(*Part));
+			}
+			if (All.Num() != Many)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: %s takes %d numbers and not %d"), Option, Many, All.Num());
+				All.Reset();
+			}
+		}
+		return All;
+	}
+
+	void LightAsAsked(UWorld& World)
+	{
+		if (const TArray<float> Sun = Numbers(TEXT("-CataclysmSkillFilmSun="), 6); !Sun.IsEmpty())
+		{
+			for (TActorIterator<ADirectionalLight> One(&World); One; ++One)
+			{
+				One->SetActorRotation(FRotator(Sun[1], Sun[0], 0.0f));
+				One->GetLightComponent()->SetIntensity(Sun[2]);
+				One->GetLightComponent()->SetLightColor(FLinearColor(Sun[3], Sun[4], Sun[5]));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the sun is as asked"));
+			}
+		}
+		if (const TArray<float> Sky = Numbers(TEXT("-CataclysmSkillFilmSky="), 4); !Sky.IsEmpty())
+		{
+			for (TActorIterator<ASkyLight> One(&World); One; ++One)
+			{
+				One->GetLightComponent()->SetIntensity(Sky[0]);
+				One->GetLightComponent()->SetLightColor(FLinearColor(Sky[1], Sky[2], Sky[3]));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the sky is as asked"));
 			}
 		}
 	}
@@ -856,6 +997,21 @@ namespace CataclysmSkillFilm
 	FVector Spot(const FRun& Run, const FVector2D& Where, float HalfHeight)
 	{
 		return Run.Middle + FVector(Where, HalfHeight);
+	}
+
+	/** No skill cools down any more, and the Fervour is full: the Ultimate needs it, and without it nothing at all is drawn. */
+	void MakeEverythingReady(UCataclysmAbilitySystemComponent& Abilities)
+	{
+		for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+												 ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
+		{
+			const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(Slot));
+			Abilities.RefillSkillCharges(Cools);
+			Abilities.RemoveActiveEffectsWithGrantedTags(Cools);
+		}
+		const FCataclysmFervourSource FervourLogSource(&Abilities, TEXT("the film of the skills"));
+		Abilities.SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+										  Abilities.GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
 	}
 
 	/** The middle of the ground with the most open floor for the scene, or the entrance. */
@@ -943,16 +1099,34 @@ namespace CataclysmSkillFilm
 			{
 				Left->Destroy();
 			}
+			// AND WITHOUT THE AURA OF THE SCENE BEFORE, or this scene's first press of its key would switch it off.
+			if (UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player))
+			{
+				TArray<FGameplayAbilitySpecHandle> StillOn;
+				for (const FGameplayAbilitySpec& Spec : Abilities->GetActivatableAbilities())
+				{
+					if (Spec.IsActive() && Cast<UCataclysmAuraSkill>(Spec.Ability))
+					{
+						StillOn.Add(Spec.Handle);
+					}
+				}
+				for (const FGameplayAbilitySpecHandle& One : StillOn)
+				{
+					Abilities->CancelAbilityHandle(One);
+				}
+			}
 		}
 		const FVector Was = Player.GetActorLocation();
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
-						  FRotator(0.0f, 90.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
+						  FRotator(0.0f, Take.StartsYaw, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
 		UCataclysmMovement::NoteRelocatedInstantly(&Player, Was);
 		for (const FStand& One : Take.Enemies)
 		{
 			FActorSpawnParameters Parameters;
 			Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-			UClass* const Kind = One.Kind ? One.Kind() : ACataclysmImpCharacter::StaticClass();
+			// `-CataclysmSkillFilmOwnBodies`: A FOLDER WITHOUT THE BOUGHT BODIES WOULD SHOW GREY CYLINDERS, so a hound stands where one of those would.
+			static const bool bOwnBodies = FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmOwnBodies"));
+			UClass* const Kind = !One.Kind ? ACataclysmImpCharacter::StaticClass() : bOwnBodies ? ACataclysmHellhoundCharacter::StaticClass() : One.Kind();
 			const float HalfHeight =
 				GetDefault<ACataclysmEnemyCharacter>(Kind)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmEnemyCharacter>(
@@ -966,6 +1140,11 @@ namespace CataclysmSkillFilm
 			Enemy->DetachFromControllerPendingDestroy();
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>())
+			{
+				// A BOSS BY ITS RUNG, as the game mode places it: nothing cuts its head off.
+				Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			}
 			Enemy->SetHealth(One.Health > 0.0f ? One.Health : 100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
 			{
@@ -1036,18 +1215,12 @@ namespace CataclysmSkillFilm
 				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 100.0f);
 			}
 			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
-			for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
-													 ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
+			MakeEverythingReady(*Abilities);
+			if (Take.HuskAt && !UCataclysmDetonation::RaiseHuskAt(&Player, Spot(Run, *Take.HuskAt, 90.0f), Take.Seconds + 1.0f))
 			{
-				const FGameplayTagContainer Cools(UCataclysmSkillSlots::CooldownTag(Slot));
-				Abilities->RefillSkillCharges(Cools);
-				Abilities->RemoveActiveEffectsWithGrantedTags(Cools);
+				// THE OTHER SCENES GO ON without it.
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: no husk rose for %s"), Take.Name);
 			}
-			// THE ULTIMATE NEEDS FERVOUR, and without it nothing at all is drawn.
-			const FCataclysmFervourSource FervourLogSource(Abilities, TEXT("the film of the skills"));
-			Abilities->SetNumericAttributeBase(
-				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
-				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
 		}
 		const TCHAR* const Own = static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1");
 		Set(TEXT("Cataclysm.SkillEffects"), Own);
@@ -1060,8 +1233,10 @@ namespace CataclysmSkillFilm
 			Player.AddCameraZoom(static_cast<EMode>(Run.Mode) == EMode::Close ? 100.0f : -100.0f);
 			if (static_cast<EMode>(Run.Mode) != EMode::Close)
 			{
-				Player.AddCameraZoom((Player.GetTargetCameraDistance() - Run.ArmCm) / 100.0f);
+				Player.AddCameraZoom((Player.GetTargetCameraDistance() - (Take.CameraCm > 0.0f ? Take.CameraCm : Run.ArmCm)) / 100.0f);
 			}
+			Run.ArmBeside = Run.ArmBeside.IsSet() ? Run.ArmBeside : Arm->TargetOffset;
+			Arm->TargetOffset = *Run.ArmBeside + FVector(Take.CameraBeside, 0.0);
 			Arm->TargetArmLength = Player.GetTargetCameraDistance();
 		}
 		return true;
@@ -1350,6 +1525,10 @@ namespace CataclysmSkillFilm
 		}
 		for (const FHappens& One : Take.Happens)
 		{
+			if (One.Kind == FHappens::EKind::TurnsOnce && Seconds >= One.At && Seconds < One.At + One.Much)
+			{
+				Player.AddActorWorldRotation(FRotator(0.0, 360.0 / (One.Much * FramesASecond(Run)), 0.0));
+			}
 			if (!Now(One.At))
 			{
 				continue;
@@ -1379,6 +1558,45 @@ namespace CataclysmSkillFilm
 				ACataclysmProjectile::Fire(Enemy, Enemy->GetActorLocation(), Player.GetActorLocation(), /*InRadiusCm=*/30.0f, /*InSpeed=*/1200.0f,
 										   /*InPierce=*/0, /*bInReturns=*/false, /*InDamagePercent=*/1.0f, FGameplayTagContainer(), /*bInBurns=*/false);
 			}
+			else if (One.Kind == FHappens::EKind::TheFloorBurns && Enemy)
+			{
+				const FVector There = Enemy->GetActorLocation();
+				ACataclysmGroundZone::SpawnAlong(Enemy, There - FVector(0.0, 450.0, 0.0), There + FVector(0.0, 450.0, 0.0), 150.0f, One.Much, 0.01f, false, TEXT("Demonic"));
+			}
+			else if (One.Kind == FHappens::EKind::ThePlayersFloorBurns && Enemy)
+			{
+				ACataclysmGroundZone::Spawn(&Player, Enemy->GetActorLocation(), 200.0f, One.Much, 0.01f, TEXT("Demonic"));
+			}
+			else if (One.Kind == FHappens::EKind::AFloorHurts && Run.Staged.IsValidIndex(0) && Run.Staged[0].IsValid())
+			{
+				ACataclysmEnemyCharacter* const First = Run.Staged[0].Get();
+				const ECataclysmFloorKind Kind = static_cast<ECataclysmFloorKind>(One.Which);
+				const FVector There = Run.Middle + FVector(One.Where, 0.0);
+				const bool bPlayers = Kind == ECataclysmFloorKind::Threads || Kind == ECataclysmFloorKind::Frost || Kind == ECataclysmFloorKind::Iron;
+				const TCHAR* const Type = Kind == ECataclysmFloorKind::Iron ? TEXT("War")
+					: Kind == ECataclysmFloorKind::Frost || Kind == ECataclysmFloorKind::Grave ? TEXT("Death") : TEXT("Void");
+				const FName Was = First->DamageType;
+				// A WEDGE HAS NO TYPE OF ITS OWN and takes its owner's.
+				First->DamageType = FName(Type);
+				ACataclysmGroundZone* const Laid = Kind == ECataclysmFloorKind::Flesh
+					? ACataclysmGroundZone::SpawnWedge(First, There, FVector(0.0, 1.0, 0.0), 1800.0f, 36.0f, One.Much, 0.01f)
+					: ACataclysmGroundZone::Spawn(bPlayers ? static_cast<AActor*>(&Player) : First, There,
+												  bPlayers || Kind == ECataclysmFloorKind::Rift ? 200.0f : 300.0f, One.Much, 0.01f, Type);
+				if (Laid && !bPlayers)
+				{
+					Laid->SetActorRotation(FRotator(0.0, 90.0, 0.0));
+					Laid->LieAs(Kind);
+				}
+				First->DamageType = Was;
+			}
+			else if (One.Kind == FHappens::EKind::IsAnnounced && Enemy)
+			{
+				ACataclysmTelegraphMarker::ShowCircle(Enemy, Enemy->GetActorLocation(), 250.0f, One.Much);
+			}
+			else if (One.Kind == FHappens::EKind::EverythingIsReady)
+			{
+				MakeEverythingReady(*Abilities);
+			}
 			else if (One.Kind == FHappens::EKind::StrikesThePlayer && Its)
 			{
 				UCataclysmSkillEffects::ApplyHit(Enemy, &Player, 100.0f * One.Much * Whole / FMath::Max(1.0f, UCataclysmSkillEffects::WeaponDamageOf(Its)));
@@ -1392,6 +1610,13 @@ namespace CataclysmSkillFilm
 		{
 			const float Every = Take.Enemies[Index].StrikesEvery;
 			ACataclysmEnemyCharacter* const Striker = Run.Staged[Index].Get();
+			// WHERE IT STOOD IS WHAT ITS WALK IS MEASURED FROM, so one that a trap drags off does not set out again.
+			const FStand& Stood = Take.Enemies[Index];
+			if (Striker && Stood.Walks > 0.0f && Seconds >= Stood.WalksFrom
+				&& FVector::Dist2D(Striker->GetActorLocation(), Spot(Run, Stood.At, 0.0f)) < Stood.Walks)
+			{
+				Striker->AddMovementInput(FRotator(0.0f, Stood.Yaw, 0.0f).Vector(), 1.0f, /*bForce=*/true);
+			}
 			if (Every <= 0.0f || !Striker)
 			{
 				continue;
@@ -1546,6 +1771,7 @@ namespace CataclysmSkillFilm
 		ACataclysmDungeonFloor& Floor = *GameMode.CurrentFloor;
 		Dress(TEXT("-CataclysmSkillFilmFloor="), {Floor.Ground, Floor.ChamberGround});
 		Dress(TEXT("-CataclysmSkillFilmWalls="), {Floor.Walls, Floor.ChamberWalls});
+		LightAsAsked(*Floor.GetWorld());
 		FString Wanted;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmTakes="), Wanted, /*bShouldStopOnSeparator=*/false))
 		{
@@ -1764,6 +1990,16 @@ namespace CataclysmSkillFilm
 				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM BODY: %s, %s, %.2f s: faces %.0f, walks %.0f at %.0f cm/s"), Take.Name,
 					   ModeNames[Run.Mode], static_cast<float>(Frame) / ASecond, Filmed.GetActorRotation().Yaw,
 					   Filmed.GetVelocity().Rotation().Yaw, Filmed.GetVelocity().Size2D());
+			}
+			// WHO DIED, AND WHEN, so that a picture can be held against it.
+			for (int32 Index = 0; Run.bFilming && Index < Run.Staged.Num(); ++Index)
+			{
+				if (const ACataclysmEnemyCharacter* const One = Run.Staged[Index].Get(); One && UCataclysmSkillEffects::IsDead(One) && !Run.SaidDead.Contains(One))
+				{
+					Run.SaidDead.Add(One);
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM DEAD: %s, %s, enemy %d at %.3f s"), Take.Name, ModeNames[Run.Mode], Index,
+						   static_cast<float>(Frame) / ASecond);
+				}
 			}
 			const int32 APicture = IsNear(Run) ? 1 : FramesPerPicture;
 			const TArray<FVector2f>* const Parts = Run.PartsShown.Find(FString(Take.Name));

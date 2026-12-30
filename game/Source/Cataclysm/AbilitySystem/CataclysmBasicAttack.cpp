@@ -110,6 +110,12 @@ float UCataclysmBasicAttack::SecondsBetweenSwingsForTags(const UCataclysmAbility
 		AbilitySystem, SkillTags, AbilitySystem->GetNumericAttribute(Speed), AbilitySystem->GetAvatarActor()));
 }
 
+FGameplayAbilitySpecHandle UCataclysmBasicAttack::HandleOf(const UCataclysmAbilitySystemComponent* AbilitySystem)
+{
+	const FGameplayAbilitySpec* const Spec = FindBasicAttackSpec(AbilitySystem);
+	return Spec ? Spec->Handle : FGameplayAbilitySpecHandle();
+}
+
 FGameplayTagContainer UCataclysmBasicAttack::BasicAttackTagsOf(const UCataclysmAbilitySystemComponent* AbilitySystem)
 {
 	const FGameplayAbilitySpec* Spec = FindBasicAttackSpec(AbilitySystem);

@@ -140,13 +140,17 @@ int32 FCataclysmOpenDungeon::DungeonToWalk(const UCataclysmEmpireRun& Run, bool 
 FString FCataclysmOpenDungeon::PlaceUsageText(ECataclysmDungeonPlace Place)
 {
 	return FString::Printf(TEXT("Write Cataclysm.%s [tier %d to %d] [seed] yes."),
-						   Place == ECataclysmDungeonPlace::WarField ? TEXT("WarField") : TEXT("VoidTown"),
+						   Place == ECataclysmDungeonPlace::WarField	   ? TEXT("WarField")
+							   : Place == ECataclysmDungeonPlace::LavaIslands ? TEXT("LavaIslands")
+																			  : TEXT("VoidTown"),
 						   ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier);
 }
 
 FString FCataclysmOpenDungeon::OpenAPlace(UWorld* World, ECataclysmDungeonPlace Place, const TArray<FString>& Words)
 {
-	const ECataclysmType Whose = Place == ECataclysmDungeonPlace::WarField ? ECataclysmType::War : ECataclysmType::Void;
+	const ECataclysmType Whose = Place == ECataclysmDungeonPlace::WarField ? ECataclysmType::War
+		: Place == ECataclysmDungeonPlace::LavaIslands ? ECataclysmType::Demonic
+													   : ECataclysmType::Void;
 	TArray<FString> AsAnyOther = {UCataclysmRoster::NameFor(Whose).ToString()};
 	AsAnyOther.Append(Words);
 	return OpenAs(World, AsAnyOther, Place);
@@ -225,6 +229,7 @@ FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Word
 						   City != nullptr ? *City->Name : TEXT("no city"), Dungeon->Floors,
 						   Dungeon->Place == ECataclysmDungeonPlace::VoidTown	 ? TEXT(", every floor a town")
 							   : Dungeon->Place == ECataclysmDungeonPlace::WarField ? TEXT(", every floor a battlefield")
+							   : Dungeon->Place == ECataclysmDungeonPlace::LavaIslands ? TEXT(", every floor islands in lava")
 																				 : TEXT(""));
 }
 
@@ -262,4 +267,16 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmWarField(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
 			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::WarField, Args));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLavaIslands(
+	TEXT("Cataclysm.LavaIslands"),
+	TEXT("Walk a dungeon of Demonic whose floors are islands in lava, as two in three of its ordinary dungeons are: "
+		 "Cataclysm.LavaIslands [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
+		 "Cataclysm.OpenDungeon does it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while "
+		 "there is one."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::LavaIslands, Args));
 		}));

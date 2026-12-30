@@ -1,11 +1,13 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
+#include "Components/DecalComponent.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -15,6 +17,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -29,6 +32,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
@@ -540,6 +544,8 @@ bool FCataclysmNexusEraseTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestTrue(TEXT("**THE FLOOR HAS PEELED OFF and teeth stand in it**"),
+			 Burning[0]->GetHurtingFloor() && Burning[0]->GetHurtingFloor()->GetKind() == ECataclysmFloorKind::Flesh);
 	TestTrue(TEXT("**the ground it marked**"),
 			 Burning[0]->IsWedge() && Burning[0]->WedgeDegrees == FFigures::EraseAngleDegrees
 				 && Burning[0]->RadiusCm == FFigures::RoomReachCm
@@ -673,6 +679,18 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 	Boss->UseEnemyAbility(FNexus::EraseAbility, Fight.Player, There);
 	TestEqual(TEXT("**the Erase it had marked stays one wedge**"), Boss->BurningWedges().Num(), 1);
 	TestTrue(TEXT("**and its clip is played now that has landed**"), Boss->LastPlayedAnimation == Boss->SoulfallAnimation);
+	// FROM WHERE THE BODY HAS LANDED: the clip's first third of a second has the golem in the air, 3.5 m up at its size.
+	if (UCataclysmCreatureAnimInstance::On(Boss->GetMesh()))
+	{
+		const float BeginsAt = UCataclysmCreatureAnimInstance::OneShotPosition(Boss->GetMesh());
+		TestTrue(FString::Printf(TEXT("**its roar begins %.2f s into its clip, where the body has landed, and not in the air "
+									  "at its beginning** (it is %.2f s in)"), FNexus::RoarClipBeginsAtSeconds, BeginsAt),
+				 BeginsAt >= FNexus::RoarClipBeginsAtSeconds - 0.01f && BeginsAt < FNexus::RoarClipBeginsAtSeconds + 0.2f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("where its roar's clip begins: the golem's body is not here"));
+	}
 
 	int32 Started = 0;
 	float Roared = 0.0f;
@@ -1100,7 +1118,7 @@ bool FCataclysmGroundWedgeTest::RunTest(const FString&)
 		TestTrue(TEXT("**turned the way it points**"), Drawn->GetActorForwardVector().Y > 0.9999);
 		// ITS OUTER TENTH BURNS AS THE REST DOES, and a circle's pattern fades there.
 		const UMaterialInstanceDynamic* const Paint =
-			Drawn->GetConePatch() ? Cast<UMaterialInstanceDynamic>(Drawn->GetConePatch()->GetMaterial(0)) : nullptr;
+			Drawn->GetHazardPicture() ? Cast<UMaterialInstanceDynamic>(Drawn->GetHazardPicture()->GetDecalMaterial()) : nullptr;
 		FLinearColor EdgeScale(-1.0f, -1.0f, -1.0f, -1.0f);
 		TestTrue(TEXT("**and at full strength to its far edge**"),
 				 Drawn->bHazardDrawnWithItsOwnMaterial && Paint

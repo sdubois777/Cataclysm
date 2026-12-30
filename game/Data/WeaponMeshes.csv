@@ -9,7 +9,7 @@ Weapon_Staff,Staff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0
 Weapon_Greatsword,Greatsword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0
 Weapon_Greataxe,Greataxe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Warhammer,Warhammer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0
-Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.75,18.0,0.0,0.0,-90.0,-90.0,0.0
+Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0
 Weapon_Fist,Fist,,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Wand,Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Whip,Whip,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0

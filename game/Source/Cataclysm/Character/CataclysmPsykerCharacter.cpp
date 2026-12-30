@@ -17,6 +17,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
@@ -551,6 +552,8 @@ bool ACataclysmPsykerCharacter::Ascend()
 		return false;
 	}
 	bAirborne = true;
+	// ITS BODY'S OWN HEIGHT IS KEPT NOW, so it may not stand off its place by a slide.
+	FCataclysmBodySlide::End(this);
 
 	// ITS MESH RISES AND ITS CAPSULE STAYS ON THE FLOOR, so every skill still reaches it.
 	if (USkeletalMeshComponent* MeshComponent = GetMesh())
@@ -615,6 +618,7 @@ bool ACataclysmPsykerCharacter::BeginTheFall()
 	}
 	bAirborne = false;
 	bHasFallen = true;
+	FCataclysmBodySlide::End(this);
 
 	if (IsCharging())
 	{
@@ -1583,6 +1587,11 @@ void ACataclysmPsykerCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Tar
 	}
 }
 
+FVector ACataclysmPsykerCharacter::ShotLeavesFrom(const FVector& /*AimedAt*/) const
+{
+	return ACataclysmEnemyController::FloorUnder(this, GetActorLocation()) + FVector(0.0, 0.0, PsychicBoltHeightCm);
+}
+
 void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& AimedAt)
 {
 	UWorld* World = GetWorld();
@@ -1689,8 +1698,7 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 		// FLAT, AT WHERE ITS TARGET STOOD WHEN THE CAST BEGAN, as the Siege Bolt is fired, AND ON PAST IT to the room's
 		// width (`OnPastTheAim`), as a pillar shot is since the owner's seventh play. LOW ENOUGH TO STRIKE A PLAYER, whatever
 		// size it stands at (`PsychicBoltHeightCm`).
-		const FVector From = ACataclysmEnemyController::FloorUnder(this, GetActorLocation())
-			+ FVector(0.0, 0.0, PsychicBoltHeightCm);
+		const FVector From = ShotLeavesFrom(AimedAt);
 		LastBoltFired = ACataclysmProjectile::Fire(
 			this, From, OnPastTheAim(From, AimedAt), PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
 			/*bInReturns=*/false, PsychicBoltDamagePercent, UCataclysmSkillShapes::TagsFromCell(PsychicBoltTags),

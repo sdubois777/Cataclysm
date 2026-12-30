@@ -79,8 +79,12 @@ struct CATACLYSM_API FCataclysmBodyPart
 	FRotator SetOffTurned = FRotator::ZeroRotator;
 	float SetOffSeconds = 0.1f;
 	float SetOffHolds = -1.0f;
+	/** For one that `MovesAndIsHidden`: it goes over to the enemy that set its trap off as well. With none, `SetOffMoved` alone. */
+	bool bSetOffToTheEnemy = false;
 	/** Whether it is drawn out to the length of its trap's wire (`FCataclysmMinionBody::WireHalfCm`). */
 	bool bLongAsTheWire = false;
+	/** For what shows how far its ground strikes: the radius its model is made for, so that it grows with that ground. Nought for all else. */
+	float MadeForGroundCm = 0.0f;
 	/** Whether its material's light takes the colour of the skill inside (`FCataclysmMinionBodies::LightParameter`). */
 	bool bLightOfTheSkill = false;
 
@@ -102,6 +106,8 @@ struct FCataclysmBodyClips
 	const TCHAR* Walks = nullptr;
 	const TCHAR* Strikes = nullptr;
 	const TCHAR* FallsApart = nullptr;
+	/** How a blow it takes shakes it, or null for a body that no blow shakes. Laid over what it does, on its trunk and what hangs from that. */
+	const TCHAR* Flinches = nullptr;
 	/** The pace `Walks` was made for, so the feet keep to the floor at any other. */
 	float WalkMadeCmPerSecond = 0.0f;
 	/** How long `Rises` lasts for one that a rule raised (`ACataclysmMinion::RisenAtSeconds`), or nought for as long as the clip. */
@@ -252,6 +258,10 @@ struct CATACLYSM_API FCataclysmMinionBodies
 	static constexpr const TCHAR* ShieldWall = TEXT("ShieldWall");
 	static constexpr const TCHAR* ShieldWallRound = TEXT("ShieldWallRound");
 	static constexpr const TCHAR* StandingSword = TEXT("StandingSword");
+	/** What is left of that when a row gives the sword back at once: the iron splinters alone. */
+	static constexpr const TCHAR* StandingSplinters = TEXT("StandingSplinters");
+	static constexpr const TCHAR* PlantedBanner = TEXT("PlantedBanner");
+	static constexpr const TCHAR* WhipPost = TEXT("WhipPost");
 
 	/** The colour a part's light has, as its material names it. */
 	static const FName LightParameter;

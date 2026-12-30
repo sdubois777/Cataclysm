@@ -60,7 +60,7 @@ namespace CataclysmSaveCostTest
 		return Player;
 	}
 
-	/** The brain of a new monster of `Kind` at `Where`, which deals no damage, or null. */
+	/** The brain of a new monster of `Kind` at `Where`, which deals no damage and looks at the player's place, or null. */
 	static ACataclysmEnemyController* SpawnABrainAt(
 		UWorld* World, const FVector& Where,
 		TSubclassOf<ACataclysmEnemyCharacter> Kind = ACataclysmEnemyCharacter::StaticClass())
@@ -68,7 +68,7 @@ namespace CataclysmSaveCostTest
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		ACataclysmEnemyCharacter* Monster = World->SpawnActor<ACataclysmEnemyCharacter>(
-			Kind, Where, FRotator::ZeroRotator, Params);
+			Kind, Where, (-Where).Rotation(), Params);
 		if (!Monster)
 		{
 			return nullptr;

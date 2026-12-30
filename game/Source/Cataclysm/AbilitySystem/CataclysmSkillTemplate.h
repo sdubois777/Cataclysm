@@ -20,6 +20,7 @@ class UCataclysmAbilitySystemComponent;
 struct FCataclysmWeaponSkill;
 // The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
 struct FCataclysmHitDelivery;
+struct FCataclysmAilmentKind;
 
 class ACataclysmGroundZone;
 struct FCataclysmOneCastsSweeps;
@@ -40,6 +41,28 @@ struct FCataclysmUseStart
 
 	/** Where the body stands now, or, once it is gone, where it stood when it was chosen. */
 	FVector Place() const;
+};
+
+/**
+ * WHAT A RUNNING USE OF A SKILL HAS UNDER WAY, by name: what will end it, and what only runs beside that. Filled by
+ * `UCataclysmSkillTemplate::TellWhatRuns`.
+ */
+struct FCataclysmWhatRuns
+{
+	explicit FCataclysmWhatRuns(const UWorld& InWorld) : World(InWorld) {}
+
+	/** A timer after which the use ends, or goes on to what ends it. Nothing when it does not run. */
+	void EndsIt(const TCHAR* Name, const FTimerHandle& Timer);
+	/** Anything else the use will end by. Nothing when `bSo` is false. */
+	void EndsIt(const TCHAR* Name, bool bSo);
+	/** A timer that repeats until something else ends the use. */
+	void AlsoRuns(const TCHAR* Name, const FTimerHandle& Timer);
+
+	const UWorld& World;
+	TArray<FString> EndingIt;
+	TArray<FString> Beside;
+	/** Shots of the use that have not stopped. */
+	int32 ShotsInTheAir = 0;
 };
 
 /**
@@ -213,6 +236,12 @@ public:
 	 * it was held or stood in the ground, with the blows taken, with the way run. 1 for every other.
 	 */
 	virtual float HowFullItsBlowIs() const { return 1.0f; }
+
+	/**
+	 * How strong the look on an enemy in heavy armor is (`ECataclysmVisualMoment::OnHeavyArmour`), from 0 to 1: a third for a blow like every other,
+	 * and up to 1 where that enemy takes for several what the blow would have done to them.
+	 */
+	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
 
 	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
 	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
@@ -505,6 +534,9 @@ public:
 
 	/** Which movement a use begins with: `Start`, or for a widened strike `Wide` or `Round` when the skill has one. */
 	virtual ECataclysmMovementPart BeginsWithMovement() const;
+
+	/** And which one is the blow of a use that was held, when it is let go. */
+	virtual ECataclysmMovementPart EndsWithMovement() const;
 
 	/**
 	 * Whether this skill's radius is an area though the skill has no area tag, so that it grows with area of effect AND NOT
@@ -1328,6 +1360,9 @@ public:
 	 */
 	int32 CashInOwnAilmentsAround(const FVector& Centre);
 
+	/** Each enemy the last cash-in took something from, and where it stood: the cash-in may have killed it. For its picture. */
+	TArray<TPair<TWeakObjectPtr<AActor>, FVector>> CashedInAt;
+
 	/**
 	 * Set, the use now running was counted as a channelled skill on its
 	 * character's ability system, and `EndAbility` owes that system one
@@ -1368,6 +1403,14 @@ public:
 	 * for such a gadget.
 	 */
 	bool NeverWaitsForAnotherSkill() const;
+
+	/**
+	 * Whether only a key that has JUST GONE DOWN is a press of this skill, so that a held key neither starts nor ends it. An
+	 * aura, and a buff a row holds as an aura: a press switches one on or off, and the binding presses again on every frame
+	 * the key is held. The owner, 2026-12-24: "you can't toggle the auras on/off". Every other skill may be cast again and
+	 * again by a held key. Asked by `UCataclysmAbilitySystemComponent::ProcessAbilityInput` of `AbilitySystem`'s own skill.
+	 */
+	virtual bool AnswersOnlyAFreshPress(const UAbilitySystemComponent* AbilitySystem) const { return false; }
 
 	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
 	virtual bool PlacesAGadget() const { return false; }
@@ -1577,10 +1620,10 @@ public:
 
 	/**
 	 * Draws this skill's own effects of one moment, from `At` toward `Toward`, on `Body` when one is given. Nothing for
-	 * a skill with none. See `FCataclysmSkillVisuals`.
+	 * a skill with none. See `FCataclysmSkillVisuals`. `Seconds` is how long what it tells of lasts, for a moment that has a time.
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-						   const AActor* Body = nullptr, bool bByItself = false) const;
+						   const AActor* Body = nullptr, bool bByItself = false, float Seconds = 0.0f) const;
 
 	/**
 	 * Makes a movement of this skill's own, fitted to `FitSeconds` or as fast as it was made for nought. Nothing for a skill
@@ -1612,6 +1655,10 @@ public:
 	mutable double EatenAtSeconds = -1.0;
 	mutable TArray<TWeakObjectPtr<AActor>> EatenThen;
 
+	/** Keeps which of these stand below the share of health the skill kills at (`KillsBelowPercent`), ASKED BEFORE THE BLOW FALLS. For how a death by it looks. */
+	void NoteTheNearlyDead(TConstArrayView<AActor*> Struck);
+	TArray<TWeakObjectPtr<AActor>> NearlyDeadBefore;
+
 	/**
 	 * Shows a strike that an enchantment adds to this skill, as far as it reaches: all round `At`, or along the line to `Toward`. The skill's
 	 * own look for it, or the one any strike of its damage type has. Nothing for a skill without effects of its own.
@@ -1623,6 +1670,28 @@ public:
 	 * general burst off them, but only when `ShowsWhomItStrikes` says that one of the two is there.
 	 */
 	void DrawWhomAnAddedStrikeHit(TConstArrayView<AActor*> Struck, const FVector& At) const;
+
+	/** What an enemy still had to suffer has just been paid at once: the skill's own look for it (Flaying Lash). False without one. */
+	bool DrawWhatBurstOut(const AActor& Struck, const FVector& Stood) const;
+
+	/**
+	 * A row of this skill's has just pushed this enemy, which stood at `Stood`: its body follows once the user's is there (`SecondsUntilTheBodyIsThere`), dust
+	 * behind it, and is off its feet for a skill that kicks (`FCataclysmSkillBodies::KicksOffTheirFeet`).
+	 */
+	void ShowWhomARowPushed(AActor& Pushed, const FVector& Stood) const;
+
+	/** How long the user's drawn body still needs to where the character stands already, for a blink that is seen to swing there. */
+	virtual float SecondsUntilTheBodyIsThere() const { return 0.0f; }
+
+	/**
+	 * SHOWS SOMETHING SO MANY SECONDS FROM NOW, ALSO WHEN THE USE IS OVER BY THEN. The end of a use clears every timer that is bound to the skill
+	 * (`UGameplayAbility::EndAbility`), and a strike and a blink end in the call that struck: this one is bound to the user's body. Nothing is shown for a
+	 * skill, or a body, that is gone.
+	 */
+	FTimerHandle ShowLater(float InSeconds, TFunction<void()>&& Shows) const;
+
+	/** Where the blade breaks off that reaches whom an added strike strikes, told where the user stands (Whirlwind of Steel). */
+	virtual FVector WhereItReachesOutFrom(const FVector& User) const { return User; }
 
 	/**
 	 * Whether whom a blow of this skill lands on shows that without the general burst: by the skill's own `Hit`, or by the mark of its damage
@@ -1660,6 +1729,9 @@ public:
 	/** `UCataclysmSkillEffects::ApplyPullFrom`, with the way it moved the enemy drawn (`ECataclysmVisualMoment::Dragged`). */
 	bool PullAndShowIt(AActor* Puller, AActor* Pulled, const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules) const;
 
+	/** The same for what a use leaves behind, which is over by then: `LooksAs` and `Type` are that use's. Nothing for less than `SeenAsDraggedCm`. */
+	static void DrawTheWayItWasDragged(const AActor& User, FName LooksAs, FName Type, const FVector& Stood, const AActor& Moved);
+
 	/**
 	 * Shows this skill's curse on an enemy that has just been given it, by the skill or by whoever passed it on, until it is gone: `Seconds`
 	 * later at the latest, or after as long as the skill lays it for when none is given. ANOTHER SKILL'S CURSE OF THE SAME KIND KEEPS IT NO LONGER.
@@ -1677,6 +1749,10 @@ public:
 
 	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
 	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
+
+	/** The same for an ailment that a ROW laid by this use on enemies it does not strike (Blood Frenzy's skill enchantment): on those that carry it now, the
+	 *  nearest twelve. */
+	void DrawWhatARowLaid(TConstArrayView<AActor*> On, const FGameplayTag& Ailment) const;
 
 	/** Shows this skill taking the fire of these enemies, the nearest first and no more than `Most` (`ECataclysmVisualMoment::FireTaken`). */
 	void DrawTheFireTaken(TConstArrayView<AActor*> From, int32 Most) const;
@@ -1997,6 +2073,27 @@ public:
 	FString PressRefusalLine(const UAbilitySystemComponent* AbilitySystem) const;
 
 	/**
+	 * Says what this use has under way. EVERY SHAPE NAMES EVERY WAY ITS USE STAYS OPEN: a way nobody names here is taken for
+	 * a use that will never end, and the next press after a second ends it (`NothingWillEndThisUse`).
+	 */
+	virtual void TellWhatRuns(FCataclysmWhatRuns& Runs) const;
+
+	/**
+	 * Whether this use has run for more than a second with nothing left that will end it, so that every press of its key
+	 * would do nothing until the weapon is taken off. The owner, 2026-12-24: "sometimes my heavy attack will stop working
+	 * until I unequip/requip my weapon". Asked by `UCataclysmAbilitySystemComponent::EndAUseNothingWillEnd`.
+	 *
+	 * BY WHAT RUNS AND NOT BY THE ROW'S SECONDS, because deaths and worn rows lengthen a use past them.
+	 */
+	bool NothingWillEndThisUse() const;
+
+	/** The seconds since this use began. Nought when it does not run. */
+	float SecondsOfThisUse() const;
+
+	/** "Compel in Slot.Heavy has run 12.3 s and nothing is left that will end it (beside it: none; shots in the air: 0)". */
+	FString PressUnansweredLine() const;
+
+	/**
 	 * "Fervour 40.0 of 50 (ceiling 40 of 100; reserved 60: 2 thralls 60, 0 Imp 0)": the class resource held against
 	 * `Cost`, the most it can be filled to now (`UCataclysmClassResourceAttributeSet::MaximumClassResourceAsked`), the
 	 * pool's maximum, and `ReservedFervourByKindText`. Issue #2801. Static and given the commander, so a test reads it
@@ -2272,12 +2369,15 @@ public:
 	 *               it struck. Decided by the caller rather than here, because
 	 *               `RearHits=1` lets a row declare it outright and only the
 	 *               skill knows whether its own row says so
+	 * @param BlowStates  the ailment the blow's row states, for a blow whose skill may be gone (a buried weapon's leap, a
+	 *               slow shot): a buff laying the same one with every blow is in that one's sum and lays none apart
 	 * @return how many running self buffs were told, whether or not each one
 	 *         does anything with it
 	 */
 	static int32 NoteBlowLanded(AActor* Attacker, AActor* Target,
 								const FVector& Where, bool bFromBehind = false, bool bCritical = false,
-								const UGameplayAbility* BySkill = nullptr, int32 ByUse = 0);
+								const UGameplayAbility* BySkill = nullptr, int32 ByUse = 0,
+								const FString& BlowStates = FString());
 
 	/**
 	 * The targets of the blow `HitTargets` is dealing now, for the length of that call, else null: what one blow of a
@@ -2652,7 +2752,10 @@ protected:
 	 *
 	 * @return the damage the impact sent, before the target's mitigation; nought when none was struck
 	 */
-	float StrikeTheWallImpact(AActor* Self, AActor* Target) const;
+	float StrikeTheWallImpact(AActor* Self, AActor* Target, const FVector* StoodAt = nullptr) const;
+
+	/** An enemy this skill has just knocked away from `Stood`, for as long as it is seen to slide. Nothing for a skill without `Pushed`. */
+	void DrawItsPush(const AActor& Pushed, const FVector& Stood) const;
 
 	/**
 	 * Hold one target still for this skill's `StunSeconds`, if it states one.
@@ -2756,18 +2859,30 @@ private:
 public:
 
 	/**
-	 * Apply the ailment this skill's `Ailment=` names to one target, at magnitude one, through
-	 * `UCataclysmAilments::Apply`. Issue #2580, [N1]. Nothing for a skill naming none. A rider on HitTargets beside
-	 * the burn, the knockback and the stun, asked only for a blow that landed.
+	 * Apply the ailment this skill's `Ailment=` names to one target, at the row's chance and strength with the character's
+	 * own chance added, through `UCataclysmAilments::LayStated`. Issue #2580, [N1]. Nothing for a skill naming none. A
+	 * rider on HitTargets beside the burn, the knockback and the stun, asked only for a blow that landed.
 	 *
 	 * A NON-CRITICAL BLOW OF A HOLDER OF "Non-critical hits cannot inflict ailments" APPLIES NOTHING, and its chance is
 	 * drawn twice for a holder of "Chance rolls on your hits are made twice and the worse result kept": every caller is
 	 * a blow of `Self`'s. The new-code drawbacks' slice 5, 2026-12-18 (D2-4, D2-5).
 	 *
 	 * @param bCritical  whether the blow was a critical strike
+	 * @param InTheBlowOf  for a buff that lays its ailment with every blow, the skill that struck, whose tags the
+	 *                   character's own chance is asked with; null for a skill's own blow
 	 * @return whether the ailment was applied
 	 */
-	bool ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth = -1.0f, bool bCritical = false) const;
+	bool ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth = -1.0f, bool bCritical = false,
+							  const UCataclysmSkillTemplate* InTheBlowOf = nullptr) const;
+
+	/**
+	 * Which ailments are laid with a blow of `By`'s outside its own roll, for `FCataclysmHitDelivery::AilmentsItsSkillLays`:
+	 * burn where the skill burns, the ailment its row states, and those of `By`'s running buffs that lay one with every blow.
+	 */
+	static int32 AilmentsABlowLays(const AActor* By, bool bBurns, const FString& Stated);
+
+	/** The chance `By`'s running buffs that lay this ailment with every blow state for it, summed; nought with none. */
+	static float EveryBlowChanceOf(const AActor* By, const FCataclysmAilmentKind& Kind);
 
 	/**
 	 * The War weapon skills' marks on a landed blow (slice WS1, issue #2972): the armour removed (W3), the damage taken
@@ -2905,6 +3020,9 @@ protected:
 	 */
 	bool bCarriesPastOtherBodies = false;
 
+	/** Where such a run puts down one it carries. Its user's own place for every skill that carries nobody (`UCataclysmMovementSkill`). */
+	virtual FVector WhereTheRunLaysDown(const AActor& Carried) const { return CastOrigin(); }
+
 	/**
 	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
 	 * sweep, and unset otherwise. `HitEveryTarget` puts it on every blow (`FCataclysmHitDelivery::StruckArea`), so a row can ask
@@ -2980,12 +3098,14 @@ protected:
 	 *                          it strikes", the Singularity's tree)
 	 * @param bOutsideTheHalving  earlier drags do not shorten this one, and it does not shorten later ones: for a sentence that
 	 *                          says where the enemy ends, which the halving would make false (Weight, ruled 2026-12-23)
+	 * @param Moved  told of each it asked to move, and where that stood, so that whoever asks can show it
 	 * @return whom it asked to move, nearest first
 	 */
 	static TArray<AActor*> DragTowardFor(AActor* Self, const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
-										 TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false);
+										 TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving,
+										 TFunctionRef<void(const FVector& Stood, AActor& One)> Moved);
 
-	/** `DragTowardFor` this skill's user. */
+	/** `DragTowardFor` this skill's user, with the way each was moved drawn (`ECataclysmVisualMoment::Dragged`). */
 	TArray<AActor*> DragToward(const FVector& Toward, float WithinCm, float MostCm, bool bBeforeTheStrike,
 							   TFunctionRef<bool(const AActor*)> LeavesOut, bool bOutsideTheHalving = false) const;
 
@@ -4123,6 +4243,9 @@ protected:
 	FTimerHandle SwingTimer;
 
 private:
+	/** The world's time when this use began. */
+	double UseBeganAtSeconds = 0.0;
+
 	/**
 	 * The parameters as stamped, and what `PreActivate` last wrote into `Params`. Issue #3098.
 	 *

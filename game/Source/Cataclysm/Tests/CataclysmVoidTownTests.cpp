@@ -710,6 +710,9 @@ bool FCataclysmVoidTownSavedTest::RunTest(const FString&)
 	TestTrue(TEXT("**and a battlefield as one**"),
 			 PlaceIn(With(TEXT("WarField")), TEXT("a run with a battlefield")).Get(ECataclysmDungeonPlace::Carved)
 				 == ECataclysmDungeonPlace::WarField);
+	TestTrue(TEXT("**and islands as islands**"),
+			 PlaceIn(With(TEXT("LavaIslands")), TEXT("a run with lava islands")).Get(ECataclysmDungeonPlace::Carved)
+				 == ECataclysmDungeonPlace::LavaIslands);
 	TestTrue(TEXT("**a file without the line has neither**"),
 			 PlaceIn(Text.Replace(*Line, TEXT("")), TEXT("an older run")).Get(ECataclysmDungeonPlace::VoidTown)
 				 == ECataclysmDungeonPlace::Carved);

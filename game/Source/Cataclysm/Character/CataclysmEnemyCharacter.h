@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "AbilitySystem/CataclysmAbilitySet.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmMadness.h"
 // For the flinch's direction and refusal, which are reflected fields below. Issue #745.
 #include "Character/CataclysmHitReaction.h"
@@ -428,7 +429,8 @@ public:
 	// worse than a creature carrying one modifier too many.
 
 	/**
-	 * Whether this creature strikes back at whatever hits it, for its own attack damage: it carries Thorns of Glass.
+	 * Whether this creature strikes back at whatever hits it, for a fifth of its own attack damage: it carries Thorns of
+	 * Glass.
 	 * Issue #2749 (B2). `UCataclysmVitalAttributeSet` asks it of the body a hit lands on, where it decides retaliation,
 	 * and `UCataclysmRetaliation::StrikeBack` deals the blow, when `TakeAStrikeBackIfDue` agrees.
 	 */
@@ -858,8 +860,8 @@ public:
 	void SetPactOfTemptationDamageMultiplier(float NewMultiplier);
 
 	/**
-	 * Multiplies a lair's Cursed Abomination's attack damage: the lair's `AbominationMultiplier`, the step to the power
-	 * of the cities fallen when it appeared. Issue #51 slice B5, moved off the placed multiplier in bundle 4.
+	 * Multiplies a lair's Cursed Abomination's attack damage: `UCataclysmEmpireRun::AbominationMultiplierFor`, by the
+	 * cities fallen when the lair appeared and the Abominations killed in this run. Issue #51 slice B5, moved off the placed multiplier in bundle 4.
 	 *
 	 * A KEY OF `DamageMultipliersBySource` OF ITS OWN, AND NOT THE PLACED ONE, BECAUSE THE FLOOR'S RULES RESET THE PLACED
 	 * ONE. `GoToFloor` populates the lair's last floor, which makes the Abomination, and then applies the floor's rules,
@@ -895,6 +897,13 @@ public:
 
 	/** What the source named `Source` multiplies this creature's attack damage by; 1.0 when none. */
 	float DamageMultiplierFrom(const TCHAR* Source) const;
+
+	/**
+	 * Give this creature at least `Percent` evasion for a floor's rule, or 0 to take it off: Shadowy Enemies. The higher of
+	 * this and its own figure is written to its evasion at once, and by every recompute of its attributes. Asked again
+	 * with the same figure it does nothing.
+	 */
+	void SetLeastEvasionPercent(float Percent);
 
 	/** Every source's multiplier multiplied together: what `WriteAttackDamage` applies. */
 	float DamageMultiplierProduct() const;
@@ -1647,6 +1656,9 @@ public:
 	/** Whether it is still climbing out of the ground. */
 	bool IsClimbing() const { return bClimbing; }
 
+	/** Whether more than half of its climb is still before it: nothing is written over it until then, since there is hardly a body under the words. */
+	bool IsMostlyInTheGround() const;
+
 	/** Seconds since its climb began. */
 	float ClimbedSeconds() const { return ClimbSeconds; }
 
@@ -1900,6 +1912,13 @@ public:
 	 * boss; the coordinating session's ruling J8 of 2026-12-12).
 	 */
 	virtual bool TakesHordeAsMoreOfItsOwn() const { return false; }
+
+	/**
+	 * What share of its arena's health multiple this boss is given at a difficulty tier: all of it, unless its own fight
+	 * already lasts longer than the others'. Read by `ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions`. The
+	 * Warlord's is less from tier 2 (2026-12-30).
+	 */
+	virtual float ShareOfTheArenasHealth(int32 DifficultyTier) const { return 1.0f; }
 
 	/**
 	 * Whether, with its target out of its reach and nothing else chosen, it swings its basic attack at the nearest other
@@ -2200,6 +2219,12 @@ public:
 	virtual bool HuntsOnlyThePlayer() const { return false; }
 
 	/**
+	 * Whether it notices whoever is within its notice distance, behind it and behind a wall too, and not only what it sees
+	 * (issue #3188): a boss, and what is a part of a boss's fight and cannot turn or walk to look. 2026-12-24.
+	 */
+	virtual bool NoticesAllRound() const { return IsBoss(); }
+
+	/**
 	 * Whether this creature is an arena boss of a Cataclysm boss dungeon, or one of the bodies such a boss splits into.
 	 * Set by `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`, which marks every arena's boss when the population
 	 * places it and again when a load puts it back, and copied to the Psyker's Mirror Split bodies. While it is set,
@@ -2247,8 +2272,8 @@ public:
 	bool bIsTheCursedAbomination = false;
 
 	/**
-	 * What the Cursed Abomination's random gear drops are multiplied by: its lair's `AbominationMultiplier`, the step
-	 * its health and damage took (L6). 1 for every other creature. Gold is not multiplied. Set with the flag, again on
+	 * What the Cursed Abomination's random gear drops are multiplied by, as its health and damage are
+	 * (`UCataclysmEmpireRun::AbominationMultiplierFor`, L6). 1 for every other creature. Gold is not multiplied. Set with the flag, again on
 	 * a load from the bound dungeon, so it is not saved. Issue #51 slice B5.
 	 */
 	float AbominationGearMore = 1.0f;
@@ -2432,8 +2457,9 @@ public:
 	/** How many random gear items its death drops: -1, the default, rolls the drop row's; 0 drops none. */
 	virtual int32 RandomGearDropsGiven() const { return -1; }
 
-	/** What its death drops besides the drop row's roll, when its death pays. Nothing, unless a subclass wears gear. */
-	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream) {}
+	/** What its death drops besides the drop row's roll, when its death pays. Nothing, unless a subclass wears gear.
+	 *  `MagicFind` is the kill's, before this creature's own is added, as `SpawnDropsFor` is given it. */
+	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream, float MagicFind) {}
 
 	/**
 	 * Whether no damage reaches this creature's health, shield or mana: The Reaper, which
@@ -2448,32 +2474,21 @@ public:
 	bool bCannotBeHurt = false;
 
 	/**
-	 * Whether this creature is shrouded now: on a floor carrying Shadowy Enemies, outside every light,
-	 * so no damage reaches it. `Void_Shadowy_Enemies`. Issues #1820 and #41.
-	 *
-	 * A FIELD OF ITS OWN AND NOT `bCannotBeHurt`, as ruled on 2026-09-26. Other rules read that one
-	 * as "a creature a rule made unhurtable" -- subjugation refuses it, Divine Wrath's beam passes
-	 * it, and a Blood Bond's release clears it -- and a shrouded creature is none of those. Written
-	 * by the dungeon game mode on the beat and on a fire hit, and by nothing else.
-	 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	bool bShrouded = false;
-
-	/**
-	 * Whether no damage reaches this creature now: it cannot be hurt, or it is shrouded, or Death's Spectral
-	 * Shift has it out of existence (2026-11-24). What `UCataclysmVitalAttributeSet` reads where it empties a
-	 * resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum and a
-	 * shrouded or phased creature where it is.
+	 * Whether no damage reaches this creature now: it cannot be hurt, or Death's Spectral Shift has it out of
+	 * existence (2026-11-24), or a floor's rule has it asleep. What `UCataclysmVitalAttributeSet` reads where it
+	 * empties a resolved blow. Its health clamp asks the fields apart, because the Reaper is held at its maximum
+	 * and a phased or sleeping creature where it is.
 	 */
 	bool TakesNoDamage() const
 	{
-		return bCannotBeHurt || bShrouded || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
+		return bCannotBeHurt || SpectralShiftSecondsLeft > 0.0f || bAsleepForTheFloorRule;
 	}
 
 	/**
 	 * Whether it sleeps for a floor's rule: the boss of a Hollow's last floor, until the floor's seals are shut. It does
 	 * nothing (`UCataclysmSkillEffects::CannotAct`), is nobody's target and takes no damage. The coordinating session,
-	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, for the reason `bShrouded` is. Written by the dungeon game mode
+	 * 2026-12-23. A FIELD OF ITS OWN and not `bCannotBeHurt`, which other rules read as "a creature a rule made
+	 * unhurtable": subjugation refuses it, Divine Wrath's beam passes it. Written by the dungeon game mode
 	 * (`SettleTheHollowsBoss`) on every beat, and by nothing else. Not saved: the seals are, and they decide it.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -2543,6 +2558,9 @@ public:
 	 * "Seal Bearer". Cleared when its piece is given.
 	 */
 	bool bIsASealBearer = false;
+
+	/** Which quarter of the Infernal Seal it carries, 0 to 3; read only while it is a bearer. */
+	int32 SealQuarter = 0;
 
 	/**
 	 * Whether this creature's death pays the player loot and experience. False for a
@@ -2719,6 +2737,43 @@ public:
 	float WalkSpeedBaseCmPerSecond(float UncommandedCmPerSecond);
 
 	/**
+	 * The speed it was designed for in what it does now, in centimetres a second, before anything hastens or slows it. One speed for
+	 * most; a Hellhound prowls until it has noticed somebody.
+	 */
+	virtual float DesignedSpeedNowCmPerSecond() const { return DesignedWalkSpeedCmPerSecond; }
+
+	/**
+	 * The play rate of a clip that goes over the floor, for the size this creature has: `RateAtCommonSize` divided by the
+	 * actor's scale, and only then held between the two limits. A rarer creature is larger (`BodyScale` in
+	 * game/Data/EnemyRarities.csv, up to 2.488) and its stride grows with it, while its speed does not.
+	 *
+	 * EVERY LOOP THAT MOVES THE FEET ASKS THIS: through `JogPlayRateAtItsWalkingSpeed`, or itself when it works its rate out.
+	 */
+	float StepRateAtItsSize(float RateAtCommonSize, float MinimumPlayRate, float MaximumPlayRate) const;
+
+	/**
+	 * Whether an animation Blueprint moves its legs, so that no clip of ours has a rate to set: the Brute's and the Corrupted
+	 * Stalker's. The whole mesh then plays at `StepRateAtItsSize` while it walks (`LetItsGraphStepAtItsSize`).
+	 */
+	virtual bool AGraphMovesItsLegs() const { return false; }
+
+	/**
+	 * Slows its mesh to its size while it walks and no blow, wind-up or flinch plays, and gives it back its own pace after. EVERYTHING
+	 * THE MESH PLAYS GOES AT THAT RATE, and a blow has to land when it is said to, so a blow is never slowed. Nothing for a creature
+	 * whose legs no graph moves. Called each frame from `Tick`. PUBLIC SO A TEST CAN CALL IT.
+	 */
+	void LetItsGraphStepAtItsSize();
+
+	/** Whether the mesh's pace is ours now: a stunned enemy's is stopped by another rule, which must not be undone. */
+	bool bItsGraphStepsAtItsSize = false;
+
+	/**
+	 * Where a shot of its leaves it when it is aimed there: the middle of its body, unless its class says otherwise. The class
+	 * fires from it, and what a quick cast begins with is drawn there (`UCataclysmCastEffect::PlaceFor`). 2026-12-24.
+	 */
+	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const { return GetActorLocation(); }
+
+	/**
 	 * A jog clip's play rate for the speed this creature walks at now. Untaken, `DesignedPlayRate` unchanged. While
 	 * something commands it, `DesignedPlayRate` scaled by its walking speed over `DesignedSpeedCmPerSecond` and clamped
 	 * to `MinimumPlayRate` and `MaximumPlayRate`. Issue #2793: a Hellhound thrall walking at 5.75 metres a second must
@@ -2729,6 +2784,8 @@ public:
 	 * to the speed.
 	 *
 	 * AND WHILE A CHARGE RUNS, scaled by the charge's speed instead, clamped the same way. Issue #2809.
+	 *
+	 * IN EACH CASE AT ITS SIZE (`StepRateAtItsSize`): "unchanged" is what a Common creature plays.
 	 */
 	float JogPlayRateAtItsWalkingSpeed(float DesignedPlayRate, float DesignedSpeedCmPerSecond,
 									   float MinimumPlayRate, float MaximumPlayRate) const;
@@ -2811,6 +2868,175 @@ public:
 	FString BossHealthLine(const TCHAR* Why) const;
 
 	/**
+	 * WHERE A BOSS'S BODY IS AND WHETHER IT IS SEEN, measured (2026-12-30). The owner, 2026-12-27, of the fight against
+	 * War's last boss in tier 4: "he glitched out and went invisible". The fight's log could not say whether he was
+	 * hidden, in the floor, drawn away from where the rules had him, or simply not drawn: nothing wrote any of it.
+	 */
+	struct FBodySeen
+	{
+		bool bActorHidden = false;
+		bool bMeshHidden = false;
+		/** The smallest of the drawn body's three scales in the world. */
+		float SmallestScale = 1.0f;
+		/** Whether a floor was found under or over its feet, within `BossBodyFloorLookCm` either way, and how far they stand
+		 *  over it, in cm: below nought is in the floor. */
+		bool bFloorFound = true;
+		float FeetOverTheFloorCm = 0.0f;
+		/** How far the drawn body lies from where it rests on the capsule, in cm, beyond what a slide, a fall on its back
+		 *  and a stunned body's sag account for. */
+		float AstrayCm = 0.0f;
+		/** How far it is turned from how it rests there, in degrees, beyond the same three. A body left tilted turns
+		 *  round its feet, which is where it is measured, so it lies 0 cm away. */
+		float TurnedDegrees = 0.0f;
+		/** How far a slide has it drawn from the capsule now, in cm, which is meant (`FCataclysmBodySlide`). */
+		float SlidCm = 0.0f;
+		/** How large its bones are drawn against the pose it was made in, in percent: the middle one of them all, so a
+		 *  weapon or a finger scaled away by a clip does not count and a body scaled at its root does. */
+		float SizePercent = 100.0f;
+		/** How far the middle of its bones, as they are drawn, lies from the middle of the pose the body was made in, in cm
+		 *  of the world. THE COMPONENT CAN REST ON THE CAPSULE WHILE A CLIP HAS THE BONES ELSEWHERE: Greystone's
+		 *  `Ability_Ultimate` lifts the root bone 39 m, which at the Warlord's size is 98 m, and `AstrayCm` read 0. */
+		float BonesAwayCm = 0.0f;
+		/** How high the body stands as it was made, in cm of the world: its highest bone over its lowest, times its
+		 *  scale. What `BonesAwayCm` is held to grows with it (`BonesMayBeAwayCm`). Nought: not measured. */
+		float StandsHighCm = 0.0f;
+		/** Seconds since the body was last drawn on the screen. */
+		float UnseenForSeconds = 0.0f;
+		/** For how many seconds its capsule's middle has stood within the first player's screen without a break; nought
+		 *  when it does not, or with no player's view. */
+		float OnScreenForSeconds = 0.0f;
+		/** How far its target stands, in cm; below nought with none. */
+		float TargetCm = -1.0f;
+	};
+
+	/** The kinds of thing that can be wrong with it, one bit each. Plain numbers and no enum, which the header tool reads badly inside a class. */
+	static constexpr uint32 BodyActorHidden = 1;
+	static constexpr uint32 BodyMeshHidden = 2;
+	static constexpr uint32 BodyMeshScaledAway = 4;
+	static constexpr uint32 BodyOverNoFloor = 8;
+	static constexpr uint32 BodyInTheFloor = 16;
+	static constexpr uint32 BodyHighOverTheFloor = 32;
+	static constexpr uint32 BodyAstray = 64;
+	static constexpr uint32 BodyTurned = 128;
+	static constexpr uint32 BodyWrongSize = 256;
+	static constexpr uint32 BodyNotDrawn = 512;
+	static constexpr uint32 BodyBonesAway = 1024;
+
+	/** The measurement, now. */
+	FBodySeen BodySeenNow() const;
+
+	/**
+	 * WHICH KINDS of it should not be, as the bits above; nought when all is as it should be. THIS IS WHAT A LINE
+	 * IS WRITTEN FOR, and not the words, which hold running numbers: until the second reader's finding of 2026-12-30 the
+	 * words were compared, so a boss off the screen for over a second wrote nearly a line a frame. A BODY HIDDEN ON
+	 * PURPOSE (the Psyker's Mirror Split hides the actor) is named once: what is hidden is not also "not drawn".
+	 */
+	static uint32 KindsWrongWith(const FBodySeen& Seen);
+
+	/** The same in words, with the numbers, or nothing when all is as it should be. */
+	static FString WhatIsWrongWith(const FBodySeen& Seen);
+
+	/**
+	 * How large a body's bones are drawn against the pose it was made in, in percent: the middle one of all of them.
+	 * `Drawn` are the bones in the body's space as they are drawn now, `MadeIn` each bone against its parent as the body
+	 * was made, `Parents` each one's parent or -1. A clip that holds scale tracks can draw a body small, large or not at
+	 * all while the component's own scale stays 1 and nothing is hidden. (Greystone's `Ability_Ultimate`, which the
+	 * Warlord plays as stone, was thought to on 2026-12-30 and does not: measured, no bone of it changes its size. It
+	 * lifts its root 39 m, which `BonesMiddleAwayCm` sees.) 100 for a body without bones, or whose three lists differ in
+	 * length.
+	 */
+	static float BonesSizePercent(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
+								  TConstArrayView<int32> Parents);
+
+	/**
+	 * How far the middle of a body's bones lies from the middle of the pose it was made in, in cm of the body's own
+	 * space, before its scale. The same three lists as `BonesSizePercent`. THE MIDDLE OF ALL OF THEM, so no bone's name
+	 * is needed, and a root or a pelvis moved away moves it whole. ARMS THAT HOLD MOST OF A BODY'S BONES MOVE IT TOO:
+	 * 34 of the Prime Helix's 60 bones are its arms and fingers, and both arms thrown over its head take the middle
+	 * 271 cm away while its pelvis moves 54 (measured 2026-12-30). So how far is too far is counted in the body's
+	 * standing height (`BonesMayBeAwayCm`). 0 for a body without bones, or whose three lists differ in length. A clip
+	 * is read with it as well (`Cataclysm.ClipBody.`), so a drawn body and a clip are held to one measure.
+	 */
+	static float BonesMiddleAwayCm(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
+								   TConstArrayView<int32> Parents);
+
+	/** How high a body stands in the pose it was made in, in its own cm: its highest bone over its lowest. `MadeIn` and
+	 *  `Parents` as for `BonesSizePercent`. 0 for a body without bones, or whose lists differ in length. */
+	static float StandsHighCm(TConstArrayView<FTransform> MadeIn, TConstArrayView<int32> Parents);
+
+	/**
+	 * How far the middle of a body's bones may lie from where it was made before it is away, in the cm `StandsHighCm`
+	 * is given in. THREE QUARTERS OF ITS STANDING HEIGHT, AND NEVER LESS THAN 2 m times `Scale` (`BossBodyBonesAwayCm`),
+	 * which is what a body of a man's size is held to. `bFallsOrRises`: the body falls dead, rises out of the ground or
+	 * is put together, which leaves the place it stands at on purpose: TWICE ITS HEIGHT, thrown one height and lying one
+	 * from where it stood.
+	 */
+	static float BonesMayBeAwayCm(float StandsHighCm, bool bFallsOrRises = false, float Scale = 1.0f);
+
+	/** Whether its capsule's middle lies within the first player's screen now. False with no player's view. */
+	bool IsWithinThePlayersScreen() const;
+
+	/**
+	 * One line with the whole measurement and what is wrong with it. Written with each health line, and at once
+	 * whenever the KINDS that are wrong change (`NoteCombatFrame`): "BOSS BODY (out of place)", and "(right again)" after
+	 * it. Never more than `BossBodyLinesASecond` of those in a second.
+	 */
+	FString BossBodyLine(const TCHAR* Why) const;
+
+	/** A drawn body further than this from where it rests on its capsule is out of place, in cm. Half a metre: a stunned
+	 *  body that sags sinks 15 cm (`FCataclysmKneel::SinksCm`), and nothing else moves a living body that a slide does
+	 *  not account for. A judgement. */
+	static constexpr float BossBodyAstrayCm = 50.0f;
+
+	/** Feet deeper in the floor than this are sunk, in cm. A walking capsule floats about 2 cm over it. A judgement. */
+	static constexpr float BossBodySunkCm = 30.0f;
+
+	/** Feet higher over the floor than this are out of place, in cm: 3 m. Reforged's leap and Kingsfall's go along a
+	 *  straight line to the floor and a heave lifts 110 cm (`FCataclysmBodySlide::HeaveHighCm`). A judgement. */
+	static constexpr float BossBodyHighCm = 300.0f;
+
+	/** How far up and down the floor is looked for, in cm: 50 m. A drawing looks 1 m up and 3 m down
+	 *  (`CataclysmEffectPlacement::FloorSurfaceUnder`), so feet deeper or higher than that read "no floor" until
+	 *  2026-12-30. */
+	static constexpr float BossBodyFloorLookCm = 5000.0f;
+
+	/** A drawn body turned further than this from how it rests is out of place, in degrees. A stunned body's sag leans
+	 *  12 and is accounted for, and nothing else turns a living boss's mesh. A judgement. */
+	static constexpr float BossBodyTurnedDegrees = 20.0f;
+
+	/** A body whose bones are drawn under half or over twice their size is out of place, in percent. Judgements. */
+	static constexpr float BossBodySmallPercent = 50.0f;
+	static constexpr float BossBodyLargePercent = 200.0f;
+
+	/** No more lines than this in one second for a change of what is wrong, however fast it changes. A judgement. */
+	static constexpr int32 BossBodyLinesASecond = 10;
+
+	/** A mesh scaled under this is not seen. A judgement. */
+	static constexpr float BossBodySmallestScale = 0.05f;
+
+	/** The middle of its drawn bones further than this from where the body was made with it is out of place: 2 m for a
+	 *  body of scale 1, and as many times more as a larger one is scaled (the Warlord's 2.49 makes it 4.98 m). The
+	 *  furthest any played part of a Greystone clip measured on 2026-12-30 has it is 62 cm, as he lands. A judgement.
+	 *  THE LEAST A BODY IS HELD TO: a taller one is held to a share of its height (`BonesMayBeAwayCm`). */
+	static constexpr float BossBodyBonesAwayCm = 200.0f;
+
+	/** The middle of a standing body's bones may lie this many of its standing heights from where it was made. BETWEEN
+	 *  TWO MEASURED BODIES, both the Prime Helix's, which stands 412 cm: both arms thrown over its head are 0.66 of its
+	 *  height, and the first frame of its `Spawn` clip, where the whole body is in the air, is 0.97. A judgement. */
+	static constexpr float BodyBonesAwayHeights = 0.75f;
+
+	/** And this many for a body that falls dead, rises or is put together. THE FURTHEST OF THE DEATHS MEASURED ON
+	 *  2026-12-30 IS 1.53: Kwang's `Death_Bwd`, 273 cm for a body 179 high, whose pelvis ends 240 cm behind where it
+	 *  stood. The dead's rising clips begin 1.38 under the floor, the Mannequin's deaths end 1.29 away. A judgement. */
+	static constexpr float FallenBodyBonesAwayHeights = 2.0f;
+
+	/** Not drawn for this long, though its capsule's middle has stood within the player's screen for as long, is
+	 *  unseen: one second, after which the engine stops bringing a body's bones up to date. UNTIL THE PLAYED FIGHT OF
+	 *  2026-12-30 "WITHIN THE SCREEN" WAS GUESSED from a target within 12 m, and five of that fight's first six lines
+	 *  named a boss that stood beyond the screen's edge. */
+	static constexpr float BossBodyUnseenSeconds = 1.0f;
+
+	/**
 	 * One frame of its fight, `bInCombat` being whether its brain has a target. The first such frame sets
 	 * `bEnteredCombat`, after which `ApplyStartingAttributes` warns. On a boss it writes `BossHealthLine` on that first
 	 * frame and every `BossHealthLineIntervalSeconds` after while in combat; and with it, on a boss carrying
@@ -2837,6 +3063,21 @@ public:
 
 	/** When the next health line is due, in world seconds; below nought until its first frame in combat. */
 	float NextBossHealthLineAtSeconds = -1.0f;
+
+	/** Where and how the drawn body rests on the capsule, taken on its first frame in combat, and whether it has been. */
+	FTransform BodyRests;
+	bool bBodyRestKnown = false;
+
+	/** Which kinds were wrong with a boss's body when it was last written, so that a change is written once. */
+	uint32 BodyFaultsLastWritten = 0;
+
+	/** The second in which such lines are counted, and how many it has had. */
+	float BodyLinesCountedFromSeconds = -1.0f;
+	int32 BodyLinesCounted = 0;
+
+	/** Since when its capsule's middle has stood within the player's screen, in world seconds; below nought while it
+	 *  does not. Kept each frame of a boss's fight (`NoteCombatFrame`). */
+	float OnScreenSinceSeconds = -1.0f;
 
 	/** When the Relentless line's window began, in world seconds; below nought before its first health line. */
 	float RegenerationWindowBeganAtSeconds = -1.0f;
@@ -3092,6 +3333,12 @@ public:
 	/** Whether an ordinary attack's blow is waiting to land. */
 	bool HasPendingBasicAttack() const { return PendingBasicAttackLandsAtSeconds >= 0.0f; }
 
+	/** What the attack it is winding up shows on its body. `Tick` ends it once that attack is broken off. */
+	FCataclysmWindUpLook WindUpLook;
+
+	/** The attack whose charge it runs, for what its blows show. */
+	FName ChargeAttack;
+
 	/** Forgets the waiting blow without dealing it. PUBLIC FOR `UCataclysmCommand::Subjugate`: a creature taken in the
 	 *  middle of its swing does not strike the player it now fights for. */
 	void ForgetPendingBasicAttack();
@@ -3214,6 +3461,12 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Enemy", meta = (ClampMin = "0.0"))
 	float EvasionPercent = 0.0f;
+
+	/**
+	 * The least evasion this creature has for a floor's rule: Shadowy Enemies' 25, or 0 without it. ITS OWN FIGURE STANDS
+	 * WHERE IT IS HIGHER; the two are not added. Not saved: the floor's row gives it again on the first beat.
+	 */
+	float LeastEvasionPercent = 0.0f;
 
 	/**
 	 * How large an energy shield this creature carries, as a fraction of its

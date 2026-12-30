@@ -1155,7 +1155,7 @@ float UCataclysmEnemyModifiers::ShareOfDamageKept(AActor* Character, TArray<AAct
 	// ONLY A CREATURE THAT CAN LOSE HEALTH SHARES. Issue #1559, ruled 2026-09-30.
 	// A floor-rule object is not an ally in the row's sense, and a bonded
 	// creature must not push damage onto an objective the player is breaking. A
-	// creature that cannot be hurt, or is shrouded, would take its share and
+	// creature that cannot be hurt would take its share and
 	// lose nothing, which would halve the hit for free. A player's thrall or
 	// minion is never here: it is on the player's team, and the search asks for
 	// this creature's.
@@ -1175,7 +1175,6 @@ float UCataclysmEnemyModifiers::ShareOfDamageKept(AActor* Character, TArray<AAct
 		return Creature == nullptr
 			|| Creature->IsA<ACataclysmFloorSourceCharacter>()
 			|| Creature->bCannotBeHurt
-			|| Creature->bShrouded
 			|| (SectionsOf != nullptr && SectionsOf->AClosedBarrierStandsBetween(Enemy, Creature));
 	});
 
@@ -1368,7 +1367,7 @@ namespace
 		// -- Spectral Shift, 2026-11-24 ---------------------------------------
 		// OUT OF EXISTENCE FOR FIVE SECONDS IN EVERY FIFTEEN. Run down first, so a phase begun this step is not shortened
 		// by it. While seconds are left, `UCataclysmEnemyModifiers::IsPhasedOut` answers true and every blow is emptied
-		// where the Reaper's and a shrouded creature's are (a creature's through `ACataclysmEnemyCharacter::
+		// where the Reaper's are (a creature's through `ACataclysmEnemyCharacter::
 		// TakesNoDamage`). THE CLOCK STARTS AGAIN FROM NOUGHT WHEN THE ROW IS NOT CARRIED (issue #2899), so a player lent
 		// it for 20 seconds shifts out at 15 for the last 5 of them, every time it is lent; a creature always carries its
 		// own, so nothing changes for one.
@@ -1656,7 +1655,9 @@ namespace
 			Shell.bCannotCriticallyStrike = true;
 			// AND NAMED, so the hit log does not call it "attack". Ruled by the coordinating session on 2026-12-05.
 			Shell.BlowName = FName(TEXT("Artillery Barrage shell"));
-			for (const FVector& Where : Caller->ArtilleryShellsAt)
+			// A COPY: a caller killed by what a blow gives back calls its barrage off, which empties the list.
+			const TArray<FVector> LandAt = Caller->ArtilleryShellsAt;
+			for (const FVector& Where : LandAt)
 			{
 				for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 						 LandWorld, Caller, Where, UCataclysmEnemyModifiers::ArtilleryBarrageShellRadiusCm))
@@ -2892,16 +2893,19 @@ ACataclysmBonePyreCharacter* UCataclysmEnemyModifiers::PyreWhenStruck(AActor* St
 	Enemy->FuneralPyreLastAt = Now;
 
 	// ITS BLAST IS DRAWN ON THE FLOOR FROM THE MOMENT IT IS PLACED: a circle of the blast's radius, centred where the
-	// blast is measured from, whose fill sweeps out over the fuse and reaches the edge as it explodes. In its damage
-	// type's colour where the type has one; a type with none keeps the telegraph's red. Every wearer, a player's pyre
-	// as well. The coordinating session's ruling of 2026-12-12, under the owner's rule that every boss attack is
-	// visible with time to get out, after the owner died to an explosion that had drawn nothing.
+	// blast is measured from, whose fill sweeps out over the fuse and reaches the edge as it explodes. Every wearer, a
+	// player's pyre as well. The coordinating session's ruling of 2026-12-12, under the owner's rule that every boss
+	// attack is visible with time to get out, after the owner died to an explosion that had drawn nothing.
+	//
+	// AN ENEMY'S IS THE TELEGRAPH'S RED, as every circle on the floor that says an enemy's blow lands there: the same
+	// session's ruling of 2026-12-24, which replaced the damage type's colour. Any other is in its type's colour.
 	Pyre->PyreWarning = ACataclysmTelegraphMarker::ShowCircle(Pyre, Pyre->GetActorLocation(), FuneralPyreRadiusCm,
 															  FuneralPyreFuseSeconds);
 	FLinearColor TypeColour;
 	FLinearColor TypeColourDark;
 	ACataclysmTelegraphMarker* Warning = Pyre->PyreWarning.Get();
-	if (Warning != nullptr && UCataclysmElementVisuals::ColoursFor(Pyre->DamageType, TypeColour, TypeColourDark))
+	if (Warning != nullptr && !UCataclysmElementVisuals::IsOfAnEnemy(Pyre)
+		&& UCataclysmElementVisuals::ColoursFor(Pyre->DamageType, TypeColour, TypeColourDark))
 	{
 		Warning->PaintWarningIn(TypeColour);
 	}
@@ -3182,7 +3186,7 @@ int32 UCataclysmEnemyModifiers::CountPhalanxAllies(const AActor* Character)
 	// "EVERY OTHER ENEMY": the creatures of its side beside it, which `FindAlliesInSphere` finds without the creature
 	// itself and without the dead. A CREATURE THAT CAN LOSE HEALTH, the reading of "ally" ruled for Sacrificial Bond on
 	// 2026-09-30 (#1559): a floor-rule object -- a spire, a pyre, a beacon -- is not one, nor is a creature that cannot
-	// be hurt. A shrouded creature still stands in the line and counts.
+	// be hurt.
 	int32 Others = 0;
 	for (const AActor* Ally : UCataclysmTargeting::FindAlliesInSphere(
 			 BracedWorld, Braced, Braced->GetActorLocation(), PhalanxReachCm))

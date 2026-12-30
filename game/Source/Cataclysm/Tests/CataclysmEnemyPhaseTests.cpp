@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -173,6 +174,40 @@ bool FCataclysmPhaseBeginsAtTheDesignedHealthFractions::RunTest(const FString&)
 	TestEqual(TEXT("and there is no phase beyond the last, however low it goes"),
 		Boss->CurrentPhase(), Boss->PhaseHealthFractions.Num() + 1);
 
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPhaseTheDeadChangeNone,
+	"Cataclysm.Enemy.ACreatureKilledFromAboveItsThresholdsChangesNoPhase",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPhaseTheDeadChangeNone::RunTest(const FString&)
+{
+	using namespace CataclysmPhaseTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	for (const bool bKilled : {false, true})
+	{
+		ACataclysmEnemyCharacter* Boss = Spawn<ACataclysmEnemyCharacter>(World, FVector::ZeroVector);
+		if (!TestNotNull(TEXT("set-up: a creature"), Boss))
+		{
+			return false;
+		}
+		Boss->PhaseHealthFractions = GatekeeperThresholds();
+		Boss->SetHealth(1000.0f);
+		SetHealthTo(Boss, bKilled ? 0.0f : 1.0f);
+		TestEqual(TEXT("set-up: dead or not"), UCataclysmSkillEffects::IsDead(Boss), bKilled);
+		TestEqual(bKilled ? TEXT("**one blow from full to nought begins no phase change**")
+						  : TEXT("CONTROL: one to its last point of health does"),
+				  Boss->PhaseChangesBegun, bKilled ? 0 : 1);
+	}
 	return true;
 }
 

@@ -96,9 +96,29 @@ UPoseableMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharac
 	return CataclysmSkillBodiesFile::Copy(On, Of, DamageType, /*FallsIn=*/0.0f);
 }
 
+bool FCataclysmSkillBodies::LeavesItsOwnFigure(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Wand_Movement");
+}
+
+bool FCataclysmSkillBodies::BuriesItsOwnFigure(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Wand_Heavy");
+}
+
+bool FCataclysmSkillBodies::LeavesTheBody(FName SkillRow)
+{
+	return SkillRow == TEXT("Death_Staff_Movement");
+}
+
 bool FCataclysmSkillBodies::FallsToAsh(FName SkillRow)
 {
 	return SkillRow == TEXT("Demonic_Dagger_Movement") || SkillRow == TEXT("Demonic_Dagger_Ultimate") || SkillRow == TEXT("Demonic_Wand_Movement");
+}
+
+bool FCataclysmSkillBodies::KicksOffTheirFeet(FName SkillRow)
+{
+	return SkillRow == TEXT("War_Whip_Movement");
 }
 
 AActor* FCataclysmSkillBodies::FallToAsh(const ACharacter& Of, const FVector& At, FName DamageType)
@@ -158,11 +178,11 @@ AActor* FCataclysmSkillBodies::SinkAway(const ACharacter& Of, const FVector& At)
 	Dress(*Look, *Theirs);
 	Look->SetWorldTransform(Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), At));
 	Look->CopyPoseFromSkeletalComponent(const_cast<USkeletalMeshComponent*>(Theirs));
-	// AND WHAT IS IN ITS HANDS.
+	// AND WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
 	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
 	for (const UStaticMeshComponent* One : Held)
 	{
-		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible())
+		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible() && One->bRenderInMainPass)
 		{
 			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
 			Copied->SetStaticMesh(One->GetStaticMesh());
@@ -277,11 +297,11 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 	Look->SetRelativeTransform(Theirs->GetRelativeTransform());
 	Look->SetSkeletalMeshAsset(Theirs->GetSkeletalMeshAsset());
 	Dress(*Look);
-	// AND WHAT IS IN ITS HANDS.
+	// AND WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
 	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
 	for (const UStaticMeshComponent* One : Held)
 	{
-		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible())
+		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible() && One->bRenderInMainPass)
 		{
 			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
 			Copied->SetStaticMesh(One->GetStaticMesh());

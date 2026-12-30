@@ -50,22 +50,17 @@
  *    on a designed figure also asserts it differs from the base enemy's,
  *    because a test that would pass on the base class proves nothing.
  *
- * 3. THE CHARGE STAYING FASTER THAN THE WALK. This creature is the fastest
+ * 3. THE CHARGE STAYING FASTER THAN THE RUN. This creature is the fastest
  *    thing in the game at 7.5 metres per second, and its charge speed is the
  *    one number on it that was chosen rather than derived. A charge slower than
- *    the creature's own walk is strictly worse than not charging, and nothing
+ *    the creature's own run is strictly worse than not charging, and nothing
  *    about the code would look wrong.
  *
- * 4. WEARING ITS ART WITHOUT BREAKING WITHOUT IT. The Paragon packs are
- *    gitignored, so these run both ways and must pass either way. A run on a
- *    machine without the art says so through `CataclysmTestSkip`.
+ * 4. WEARING ITS ART WITHOUT BREAKING WITHOUT IT. These run with its files and
+ *    without them and must pass either way. A run without them says so through
+ *    `CataclysmTestSkip`.
  *
- * WHAT THESE DELIBERATELY DO NOT CHECK. Whether the creature looks right. Its
- * walk plays at 2.478 against a ceiling of 2.5, which is by far the tightest
- * animation fit in the project, and whether that reads as a running animal or
- * as a sped-up film is a judgement the automation command cannot make: it runs
- * with `-nullrhi`. The arithmetic is checked here; the appearance is issue
- * #756's neighbour and belongs to the project owner.
+ * Its four bodies, its prowl and the way it bends are in `Cataclysm.HellhoundBodies.`.
  */
 
 namespace CataclysmHellhoundTest
@@ -242,7 +237,7 @@ bool FCataclysmHellhoundCarriesItsDesignedProfile::RunTest(const FString&)
 
 	const UCharacterMovementComponent* Movement =
 		Hellhound->GetCharacterMovement();
-	TestEqual(TEXT("it walks at its designed speed"),
+	TestEqual(TEXT("having noticed nobody it prowls"),
 		Movement->MaxWalkSpeed, Hellhound_t::DesignedWalkSpeedCmPerSecond);
 	// CAST BECAUSE FRotator's COMPONENTS ARE DOUBLES IN UNREAL 5. Comparing one
 	// against a float constant is an ambiguous overload, error C2666, and the
@@ -251,22 +246,12 @@ bool FCataclysmHellhoundCarriesItsDesignedProfile::RunTest(const FString&)
 		Movement->RotationRate.Yaw,
 		static_cast<double>(Hellhound_t::DesignedTurnRateDegreesPerSecond));
 
-	// THE ONE THAT WOULD OTHERWISE BE SILENT, AND IT POINTS THE OPPOSITE WAY
-	// FROM THE ABYSSAL WARDEN'S. `ACataclysmEnemyCharacter` never sets
-	// MaxWalkSpeed, so a creature that forgot to would move at Unreal's default
-	// 600. For the Warden that would be a silent speeding past the player; for
-	// this creature, designed at 750, it is a silent SLOWING that quietly undoes
-	// the one thing that makes it what it is.
-	TestTrue(TEXT("and it is faster than Unreal's default walk speed, which is "
-				  "what a forgotten MaxWalkSpeed would leave it at"),
-		Movement->MaxWalkSpeed > 600.0f);
-
 	// THE FASTEST THING IN THE GAME, which is its design rather than an
 	// oversight. Player classes run at 350, 400 and 460 cm/s.
 	constexpr float FastestPlayerClassCmPerSecond = 460.0f;
 	TestTrue(TEXT("it outruns the fastest player class, which is what an "
 				  "aggressive charger has to do"),
-		Hellhound_t::DesignedWalkSpeedCmPerSecond
+		Hellhound_t::DesignedChaseSpeedCmPerSecond
 			> FastestPlayerClassCmPerSecond);
 
 	return true;
@@ -348,9 +333,9 @@ bool FCataclysmHellhoundOffersOnlyItsCharge::RunTest(const FString&)
 	TestEqual(TEXT("it refuses anything nearer than it could walk to during its "
 				   "own telegraph"),
 		Hellrush.MinRangeCm, Hellhound_t::HellrushMinimumRangeCm);
-	TestEqual(TEXT("and that distance is its walk speed times its wind-up"),
+	TestEqual(TEXT("and that distance is its running speed times its wind-up"),
 		Hellrush.MinRangeCm,
-		Hellhound_t::DesignedWalkSpeedCmPerSecond
+		Hellhound_t::DesignedChaseSpeedCmPerSecond
 			* Hellhound_t::HellrushWindUpSeconds);
 
 	// AND THE BAND IS NOT EMPTY, which is what would happen if the creature got
@@ -384,7 +369,7 @@ bool FCataclysmHellhoundChargeIsFasterThanItsOwnWalk::RunTest(const FString&)
 	// THE ONE NUMBER ON THIS CREATURE THAT WAS CHOSEN RATHER THAN DERIVED, and
 	// therefore the one most likely to be changed by somebody tuning a play
 	// session. The Abyssal Warden's charge speed falls out of its clip's length;
-	// this creature has no charge clip at all, so 1428.57 came from making the
+	// this creature's own was made afterwards, so 1428.57 came from making the
 	// charge last the same 0.700 seconds the Warden's does over a longer range.
 	//
 	// WHAT MUST STAY TRUE OF IT WHATEVER IT BECOMES: a creature that already
@@ -392,12 +377,12 @@ bool FCataclysmHellhoundChargeIsFasterThanItsOwnWalk::RunTest(const FString&)
 	// that. It would stand still for an 0.83 second telegraph and then cross the
 	// ground more slowly than it was already crossing it.
 	TestTrue(FString::Printf(
-			TEXT("the charge travels at %.2f cm/s and the creature walks at "
+			TEXT("the charge travels at %.2f cm/s and the creature runs at "
 				 "%.2f cm/s, so the run itself is a dash"),
 			Hellhound_t::HellrushSpeedCmPerSecondInUse(),
-			Hellhound_t::DesignedWalkSpeedCmPerSecond),
+			Hellhound_t::DesignedChaseSpeedCmPerSecond),
 		Hellhound_t::HellrushSpeedCmPerSecondInUse()
-			> Hellhound_t::DesignedWalkSpeedCmPerSecond);
+			> Hellhound_t::DesignedChaseSpeedCmPerSecond);
 
 	// WHAT IS NOT TRUE OF IT, SAID OUT LOUD SO NOBODY WRITES THIS CHECK AGAIN.
 	// The whole move does NOT beat walking the same ground: 0.83 seconds of
@@ -419,11 +404,11 @@ bool FCataclysmHellhoundChargeIsFasterThanItsOwnWalk::RunTest(const FString&)
 			TEXT("it charges %.0f cm, further than the %.1f cm it could walk "
 				 "during its own %.2f s telegraph"),
 			Hellhound_t::HellrushRangeCm,
-			Hellhound_t::DesignedWalkSpeedCmPerSecond
+			Hellhound_t::DesignedChaseSpeedCmPerSecond
 				* Hellhound_t::HellrushWindUpSeconds,
 			Hellhound_t::HellrushWindUpSeconds),
 		Hellhound_t::HellrushRangeCm
-			> Hellhound_t::DesignedWalkSpeedCmPerSecond
+			> Hellhound_t::DesignedChaseSpeedCmPerSecond
 				* Hellhound_t::HellrushWindUpSeconds);
 
 	// THE OVERRIDE IS THE DESIGNED FIGURE UNLESS SOMEBODY SET ONE. Checked so
@@ -901,7 +886,7 @@ bool FCataclysmHellhoundWearsItsMeshAndHidesThePlaceholder::RunTest(const FStrin
 	const bool bDressed = Hellhound->ResolveBody(/*bIncludeAnimation=*/true);
 
 	// THE RELATIONSHIP RATHER THAN AN ABSOLUTE, so this runs the same on a
-	// machine with the Paragon Iggy and Scorch pack and on one without. With the
+	// machine with its files and on one without. With the
 	// art the mesh resolves and the cylinder must go; without it ResolveBody
 	// returns false and the cylinder is all there is, so it must stay.
 	TestEqual(
@@ -911,7 +896,7 @@ bool FCataclysmHellhoundWearsItsMeshAndHidesThePlaceholder::RunTest(const FStrin
 	if (!bDressed)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Iggy and Scorch pack is not present, so what was "
+			TEXT("the Hellhound's bodies are not present, so what was "
 				 "checked is that the placeholder is KEPT rather than that it is "
 				 "hidden, and neither the mesh nor any of its clips was loaded. "
 				 "Both directions matter; only one ran here."));
@@ -935,45 +920,22 @@ bool FCataclysmHellhoundWearsItsMeshAndHidesThePlaceholder::RunTest(const FStrin
 		MeshComponent->GetRelativeLocation().Z,
 		static_cast<double>(-Hellhound_t::HellhoundCapsuleHalfHeight));
 
-	// THE ENGINE'S YAW FOR A CHARACTER MESH, which face -Y while the actor faces
-	// +X. The stride measurement found this rig's forward axis to be -Y, which is
-	// what says the convention holds for a rig that is two creatures.
+	// THE ENGINE'S YAW FOR A CHARACTER MESH, which our own bodies are made for.
 	TestEqual(TEXT("and yawed the engine's -90 degrees for a character mesh"),
 		MeshComponent->GetRelativeRotation().Yaw, -90.0);
 
 	// EVERY CLIP IT NEEDS. A missing one is logged as a warning and the creature
 	// then fights with nothing to show for it.
-	TestNotNull(TEXT("its bite clip loaded"), Hellhound->MaulAnimation.Get());
+	TestTrue(TEXT("its two bites loaded"), Hellhound->MaulAnimations.Num() == 2
+		&& Hellhound->MaulAnimations[0] && Hellhound->MaulAnimations[1]);
 	TestNotNull(TEXT("its standing clip loaded"),
 		Hellhound->IdleAnimation.Get());
 	TestNotNull(TEXT("its walking clip loaded"), Hellhound->JogAnimation.Get());
 	TestNotNull(TEXT("its charge clip loaded"),
 		Hellhound->HellrushAnimation.Get());
 
-	// TWO DEATHS, AND THE COUNT IS WHAT MATTERS rather than only that they
-	// loaded: ACataclysmEnemyCharacter::PlayDeathAnimation draws one of however
-	// many entries there are, so dropping a null entry would change which one is
-	// drawn rather than merely losing a clip.
-	TestEqual(TEXT("it has two death clips to draw between"),
-		Hellhound->DeathAnimations.Num(), 2);
-
-	// AND THE BITE REALLY IS THE LENGTH THE HEADER SAYS IT IS. That figure was
-	// measured out of the asset by tools/probe_hellhound_animation.py and is
-	// what the static_assert against the attack interval rests on; this is the
-	// only place the asset itself is asked.
-	if (const UAnimSequence* Maul = Hellhound->MaulAnimation.Get())
-	{
-		TestTrue(FString::Printf(
-				TEXT("its bite clip is %.4f s and the header records %.4f"),
-				Maul->GetPlayLength(), Hellhound_t::MaulAnimationSeconds),
-			FMath::Abs(Maul->GetPlayLength()
-					   - Hellhound_t::MaulAnimationSeconds) < 0.01f);
-
-		TestTrue(TEXT("and it fits inside the interval between bites, so one "
-					  "bite is not still playing when the next begins"),
-			Maul->GetPlayLength()
-				< Hellhound_t::DesignedAttackIntervalSeconds);
-	}
+	// THREE DEATHS, of which `HandleDeath` leaves what fits.
+	TestEqual(TEXT("it has three death clips"), Hellhound->DeathAnimations.Num(), 3);
 
 	return true;
 }
@@ -1006,10 +968,10 @@ bool FCataclysmHellhoundReturnsToARestingPoseAfterABite::RunTest(const FString&)
 	}
 
 	const bool bDressed = Hellhound->ResolveBody(/*bIncludeAnimation=*/true);
-	if (!bDressed || !Hellhound->IdleAnimation || !Hellhound->MaulAnimation)
+	if (!bDressed || !Hellhound->IdleAnimation || Hellhound->MaulAnimations.Num() != 2)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Iggy and Scorch pack is not present, so there are "
+			TEXT("the Hellhound's bodies are not present, so there are "
 				 "no clips to move between. Whether a bite gives the mesh back "
 				 "was NOT checked on this machine."));
 		return true;
@@ -1026,35 +988,22 @@ bool FCataclysmHellhoundReturnsToARestingPoseAfterABite::RunTest(const FString&)
 	// what a one-shot in single-node mode does on its own.
 	Hellhound->AttackTarget(nullptr);
 
-	TestEqual(TEXT("the bite is the clip that played"),
-		Hellhound->LastPlayedAnimation.Get(), Hellhound->MaulAnimation.Get());
+	TestTrue(TEXT("a bite is the clip that played"),
+		Hellhound->LastPlayedAnimation && Hellhound->MaulAnimations.Contains(Hellhound->LastPlayedAnimation));
 	TestTrue(TEXT("a bite records when it will finish"),
 		Hellhound->OneShotEndsAtSeconds > World->GetTimeSeconds());
-	TestNull(TEXT("and nothing is looping while it plays"),
-		Hellhound->CurrentLoopingAnimation.Get());
+	TestTrue(TEXT("and what it stands with is under it, to be seen as it ends"),
+		Hellhound->CurrentLoopingAnimation == Hellhound->IdleAnimation);
 
-	// WHILE IT IS STILL PLAYING, NOTHING TAKES THE MESH BACK.
+	// WHILE IT IS STILL PLAYING, NOTHING CUTS IT SHORT.
+	const float Ends = Hellhound->OneShotEndsAtSeconds;
 	Hellhound->UpdateLoopingAnimation();
-	TestNull(TEXT("the bite is left alone until it ends"),
-		Hellhound->CurrentLoopingAnimation.Get());
+	TestEqual(TEXT("the bite is left alone until it ends"), Hellhound->OneShotEndsAtSeconds, Ends);
 
-	// AND ONCE IT HAS ENDED, THE RESTING POSE COMES BACK. The end time is moved
-	// into the past rather than the world being ticked forward, which keeps this
-	// instant and exercises the same branch.
-	//
-	// ONE STEP IS ENOUGH FOR THIS CREATURE, unlike the Abyssal Warden, whose
-	// basic attack is three clips in a row. The bound is kept anyway so that a
-	// bite which grew into a sequence fails here rather than hanging.
-	constexpr int32 MostClipsABiteMayHave = 8;
-	for (int32 Step = 0; Step < MostClipsABiteMayHave; ++Step)
-	{
-		if (Hellhound->CurrentLoopingAnimation)
-		{
-			break;
-		}
-		Hellhound->OneShotEndsAtSeconds = 0.0f;
-		Hellhound->UpdateLoopingAnimation();
-	}
+	// AND ONCE IT HAS ENDED. The end time is moved into the past rather than the
+	// world being ticked forward.
+	Hellhound->OneShotEndsAtSeconds = 0.0f;
+	Hellhound->UpdateLoopingAnimation();
 
 	TestEqual(TEXT("it returns to its idle once the bite has finished"),
 		Hellhound->CurrentLoopingAnimation.Get(),
@@ -1094,7 +1043,7 @@ bool FCataclysmHellhoundPlaysItsChargeClipDuringTheTelegraph::RunTest(const FStr
 	if (!bDressed || !Hellhound->HellrushAnimation)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Iggy and Scorch pack is not present, so there is "
+			TEXT("the Hellhound's bodies are not present, so there is "
 				 "no charge clip to play. Whether the wind-up plays one was NOT "
 				 "checked on this machine."));
 		return true;
@@ -1110,9 +1059,7 @@ bool FCataclysmHellhoundPlaysItsChargeClipDuringTheTelegraph::RunTest(const FStr
 		Hellhound->LastPlayedAnimation.Get(),
 		Hellhound->HellrushAnimation.Get());
 
-	// AND IT IS OVER BY THE TIME THE CREATURE SETS OFF. The clip is longer than
-	// the telegraph, so PlayOneShot compresses it into the window rather than
-	// letting it run past the moment the charge begins.
+	// AND IT IS OVER BY THE TIME THE CREATURE SETS OFF.
 	const float EndsIn =
 		Hellhound->OneShotEndsAtSeconds - World->GetTimeSeconds();
 
@@ -1150,41 +1097,17 @@ bool FCataclysmHellhoundWalksRatherThanSlides::RunTest(const FString&)
 {
 	using namespace CataclysmHellhoundTest;
 
-	// THE ARITHMETIC THAT STOPS THE FOOT SLIDING, checked without a world.
-	//
-	// A planted foot travels backwards at the clip's authored speed while the
-	// body travels forwards at the designed speed. Playing the clip at the ratio
-	// of the two makes them cancel. `tools/measure_animation_stride.py` measured
-	// Jog_Fwd at 302.6 cm/s on 2026-08-20 and the creature is designed at 750,
-	// so the rate is 2.478.
-	const float Expected = Hellhound_t::DesignedWalkSpeedCmPerSecond
-						 / Hellhound_t::AuthoredJogSpeedCmPerSecond;
-
-	TestEqual(TEXT("the walk plays at the ratio of designed to authored speed"),
-		Hellhound_t::JogPlayRate(), Expected);
-
-	// AND THE PRODUCT IS THE SPEED IT ACTUALLY MOVES AT, which is the thing that
-	// matters and is not the same statement. If either figure were read from the
-	// wrong place this would still pass the check above and fail here.
+	// THE ARITHMETIC THAT STOPS THE FOOT SLIDING, checked without a world: a
+	// planted foot travels backwards at the clip's authored speed while the body
+	// travels forwards. Its gallop was made for its speed, so the rate is 1.
+	TestEqual(TEXT("the gallop plays as it was made"), Hellhound_t::JogPlayRate(), 1.0f, 0.001f);
 	TestEqual(TEXT("so the foot travels backwards at the body's own speed"),
 		Hellhound_t::JogPlayRate() * Hellhound_t::AuthoredJogSpeedCmPerSecond,
+		Hellhound_t::DesignedChaseSpeedCmPerSecond);
+	TestEqual(TEXT("and so does the prowl's"), FCataclysmHellhoundBodies::ProwlCmPerSecond,
 		Hellhound_t::DesignedWalkSpeedCmPerSecond);
-
-	// THE RATE IS INSIDE THE CLAMP, so it is not being silently corrected.
-	//
-	// **THIS IS THE TIGHTEST ANIMATION FIT IN THE PROJECT.** 2.478 against a
-	// ceiling of 2.5 leaves 0.022, where the Abyssal Warden needs 0.994 and the
-	// Brute 1.11 to walk. Nothing in the Paragon Iggy and Scorch pack is faster
-	// -- Travelmode_Fwd measures 268.1 cm/s against Jog_Fwd's 302.6 -- so a
-	// designed speed that rises even slightly has nowhere to go but an animation
-	// Blueprint or a slower creature. This check is what says so out loud rather
-	// than letting the clamp swallow it and the feet start sliding.
-	TestTrue(FString::Printf(
-			TEXT("the rate is %.4f, inside the %.1f ceiling by %.4f"),
-			Hellhound_t::JogPlayRate(), Hellhound_t::MaximumPlayRate,
-			Hellhound_t::MaximumPlayRate - Hellhound_t::JogPlayRate()),
-		Hellhound_t::JogPlayRate() > Hellhound_t::MinimumPlayRate
-		&& Hellhound_t::JogPlayRate() < Hellhound_t::MaximumPlayRate);
+	TestEqual(TEXT("and the charge's"), FCataclysmHellhoundBodies::RushCmPerSecond,
+		Hellhound_t::HellrushSpeedCmPerSecond, 0.1f);
 
 	return true;
 }

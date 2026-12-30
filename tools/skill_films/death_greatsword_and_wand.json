@@ -1,0 +1,14 @@
+{"type": "Death", "file": "death_greatsword_and_wand", "at_most": 30, "parts": [
+    {"weapon": "Greatsword", "take": "basic", "says": "Greatsword: basic attack", "mode": "after", "from": 0.1, "to": 2.0},
+    {"weapon": "Greatsword", "take": "gravebell", "says": "Gravebell", "mode": "after", "from": 0.2, "to": 2.2},
+    {"weapon": "Greatsword", "take": "barrow_guard", "says": "Barrow Guard", "mode": "after", "from": 0.2, "to": 3.2},
+    {"weapon": "Greatsword", "take": "grave_muster", "says": "Grave Muster", "mode": "after", "from": 2.7, "to": 5.6},
+    {"weapon": "Greatsword", "take": "barrow_leap", "says": "Barrow Leap", "mode": "after", "from": 0.2, "to": 2.2},
+    {"weapon": "Greatsword", "take": "wailing_host", "says": "Wailing Host", "mode": "after", "from": 0.2, "to": 2.7},
+    {"weapon": "Wand", "take": "basic", "says": "Wand: basic attack", "mode": "after", "from": 0.1, "to": 1.7},
+    {"weapon": "Wand", "take": "soul_snare", "says": "Soul Snare", "mode": "after", "from": 0.2, "to": 3.8},
+    {"weapon": "Wand", "take": "hungering_soul", "says": "Hungering Soul", "mode": "after", "from": 0.2, "to": 3.8},
+    {"weapon": "Wand", "take": "requiem", "says": "Requiem", "mode": "after", "from": 0.2, "to": 2.4},
+    {"weapon": "Wand", "take": "grave_return", "says": "Grave Return", "mode": "after", "from": 2.0, "to": 4.4},
+    {"weapon": "Wand", "take": "restless_spirits", "says": "Restless Spirits", "mode": "after", "from": 0.2, "to": 2.4}
+]}

@@ -179,8 +179,8 @@ int32 UCataclysmPauseScreenWidget::PressQuit()
 	if (Running > 0)
 	{
 		UE_LOG(LogCataclysm, Warning,
-			   TEXT("Quit to Desktop: %d save writes were still running after %.1f s; the game closes anyway, and each "
-					"slot keeps what its last finished write held."),
+			   TEXT("Quit to Desktop: %d save writes were still running after %.1f s; the game waits for them "
+					"as it closes."),
 			   Running, QuitWaitsForSavesSeconds);
 	}
 	else

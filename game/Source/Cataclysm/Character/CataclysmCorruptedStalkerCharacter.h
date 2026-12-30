@@ -170,6 +170,7 @@ public:
 	 * BEFORE IT WEARS A BUILD IT WALKS AS IT DID, at the figure read off its movement component.
 	 */
 	virtual void RefreshWalkSpeed() override;
+	virtual bool AGraphMovesItsLegs() const override { return true; }
 
 	// ----------------------------------------------------------------------
 	// Its brain and its potions -- layer 2, 2026-10-25
@@ -223,7 +224,7 @@ public:
 	virtual int32 RandomGearDropsGiven() const override;
 
 	/** Each piece it wore, with `CorruptedStalkerPieceDropChance`, marked as dropped by a creature a rule raised. */
-	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream) override;
+	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream, float MagicFind) override;
 
 	/** Which of `PieceCount` pieces drop, by index: each with `CorruptedStalkerPieceDropChance`, one draw a piece. */
 	static TArray<int32> WornPiecesThatDrop(int32 PieceCount, FRandomStream& Stream);

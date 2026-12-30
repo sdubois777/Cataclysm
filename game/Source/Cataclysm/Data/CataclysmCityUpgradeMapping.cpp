@@ -211,7 +211,11 @@ FString UCataclysmCityUpgradeMapping::EffectTextFor(FName RowName)
 {
 	const FCataclysmCityUpgradeRow* Row = FindCityUpgradeRow(RowName);
 
-	return Row ? Row->Effect : FString();
+	// A COW LEVEL'S FLOORS CANNOT BE LOWERED (the owner, 2026-12-27), said where the player buys fewer floors.
+	return Row == nullptr ? FString()
+		: EffectFor(RowName) == ECataclysmCityUpgradeEffect::DungeonFloorsFewer
+		? Row->Effect + TEXT(" A Cow Level keeps its floors.")
+		: Row->Effect;
 }
 
 FString UCataclysmCityUpgradeMapping::BranchFor(FName RowName)

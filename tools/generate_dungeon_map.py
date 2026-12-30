@@ -28,7 +28,13 @@ covers nothing, and produces an empty navigation mesh with no error anywhere --
 and here that failure would look exactly like the empty mesh this level expects.
 """
 
+import pathlib
+import sys
+
 import unreal
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dungeon_light as light  # noqa: E402
 
 MAPS_DIR = "/Game/Maps"
 DUNGEON_LEVEL = "L_Dungeon"
@@ -124,7 +130,7 @@ def make_dungeon_level():
 
     sun = actor_subsystem.spawn_actor_from_class(
         unreal.DirectionalLight, unreal.Vector(0.0, 0.0, 2000.0),
-        unreal.Rotator(0.0, -50.0, 0.0))
+        unreal.Rotator(0.0, -light.SUN_PITCH, light.SUN_YAW))
     sun.set_actor_label("Sun")
 
     # Movable, so no lighting build is ever required. A stationary light is what
@@ -135,6 +141,8 @@ def make_dungeon_level():
     if sun_component is None:
         fail("The directional light has no DirectionalLightComponent")
     sun_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    sun_component.set_intensity(light.SUN_INTENSITY)
+    sun_component.set_light_color(unreal.LinearColor(*light.SUN_COLOUR, 1.0))
 
     sky = actor_subsystem.spawn_actor_from_class(
         unreal.SkyAtmosphere, unreal.Vector(0.0, 0.0, 0.0))
@@ -151,6 +159,15 @@ def make_dungeon_level():
         fail("The sky light has no SkyLightComponent")
     sky_light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky_light_component.set_editor_property("real_time_capture", True)
+    sky_light_component.set_intensity(light.SKY_INTENSITY)
+    sky_light_component.set_light_color(unreal.LinearColor(*light.SKY_COLOUR, 1.0))
+
+    # SAID, NOT ONLY SET, because nothing outside the editor can read the level.
+    log("Sun at {} with intensity {} and colour {}; sky light {} and {}.".format(
+        sun.get_actor_rotation(), sun_component.get_editor_property("intensity"),
+        sun_component.get_editor_property("light_color"),
+        sky_light_component.get_editor_property("intensity"),
+        sky_light_component.get_editor_property("light_color")))
 
     # WHERE THE PLAYER IS CREATED, NOT WHERE THEY END UP. A pawn has to be made
     # somewhere, and the game mode then moves it to whichever cell the generator

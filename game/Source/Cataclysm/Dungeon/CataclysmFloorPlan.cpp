@@ -31,6 +31,7 @@ void FCataclysmFloorPlan::Reset(int32 InWidth, int32 InHeight)
 	PillarSpots.Reset();
 	Town = FCataclysmTownPlan();
 	Field = FCataclysmFieldPlan();
+	Islands = FCataclysmIslandPlan();
 }
 
 bool FCataclysmFloorPlan::HasASolidOn(FIntPoint Cell) const
@@ -42,12 +43,13 @@ bool FCataclysmFloorPlan::HasASolidOn(FIntPoint Cell) const
 	}
 	if (Index == INDEX_NONE)
 	{
-		// OUTSIDE THE GRID lies the depth round a town. Round a War field it lies past the far end only: elsewhere the palisade closes the
+		// OUTSIDE THE GRID lies the depth round a town and the lava round the islands. Round a War field it lies past the far end only: elsewhere the palisade closes the
 		// land behind it.
 		return Layout == ECataclysmFloorLayout::WarField && Cell.X < Width;
 	}
 	return (Town.Cells.IsValidIndex(Index) && Town.Cells[Index] != ECataclysmTownCell::Depth)
-		|| (Field.Cells.IsValidIndex(Index) && !FCataclysmFieldPlan::IsDrop(Field.Cells[Index]));
+		|| (Field.Cells.IsValidIndex(Index) && !FCataclysmFieldPlan::IsDrop(Field.Cells[Index]))
+		|| (Islands.Cells.IsValidIndex(Index) && !FCataclysmIslandPlan::IsDrop(Islands.Cells[Index]));
 }
 
 int32 FCataclysmFloorPlan::FloorCount() const
@@ -394,6 +396,7 @@ const TCHAR* CataclysmFloorLayoutName(ECataclysmFloorLayout Layout)
 	case ECataclysmFloorLayout::CataclysmNexusRoom: return TEXT("CataclysmNexusRoom");
 	case ECataclysmFloorLayout::VoidTown: return TEXT("VoidTown");
 	case ECataclysmFloorLayout::WarField: return TEXT("WarField");
+	case ECataclysmFloorLayout::LavaIslands: return TEXT("LavaIslands");
 	default:                            return TEXT("Unknown");
 	}
 }

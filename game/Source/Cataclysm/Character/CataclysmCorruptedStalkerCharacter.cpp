@@ -32,6 +32,7 @@
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Items/CataclysmAutoLoot.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Player/CataclysmPowerScore.h"
@@ -703,7 +704,8 @@ TArray<int32> ACataclysmCorruptedStalkerCharacter::WornPiecesThatDrop(int32 Piec
 	return Dropped;
 }
 
-void ACataclysmCorruptedStalkerCharacter::DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream)
+void ACataclysmCorruptedStalkerCharacter::DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream,
+														 float MagicFind)
 {
 	if (!World || !bHoldsAPlayerBuild)
 	{
@@ -711,8 +713,19 @@ void ACataclysmCorruptedStalkerCharacter::DropWhatItWore(UWorld* World, const FV
 	}
 	// THE ITEMS AS IT WORE THEM: their values were rolled at the tier being played when it was raised.
 	const TArray<int32> Dropped = WornPiecesThatDrop(Pieces.Num(), Stream);
+
+	// AUTO-LOOT IS OFFERED THEM, as it is all gear that drops (ruled 2026-12-30), at the magic find the rest of this kill is
+	// rolled with. A RAISED ONE'S TOO: `bDroppedByARaisedCreature` only stops Trick or Treat from answering the pick-up. This
+	// is reached only when the death pays, and the gear a raised creature rolls is offered in `SpawnDropsFor` as well.
+	const UDataTable* DropRows = UCataclysmDropRoll::LoadEnemyDropTable();
+	FCataclysmAutoLoot AutoLoot(World, MagicFind + UCataclysmDropRoll::MagicFindFrom(
+		DropRows, UCataclysmDropSpawner::EnemyRarityForStep(DropRows, RarityStepItPaysAs())));
 	for (int32 Each = 0; Each < Dropped.Num(); ++Each)
 	{
+		if (AutoLoot.Takes(Pieces[Dropped[Each]]))
+		{
+			continue;
+		}
 		ACataclysmDroppedItem* Drop = UCataclysmDropSpawner::PutOnTheFloor(
 			World, At + UCataclysmDropSpawner::ScatterOffset(Each, Dropped.Num()), Pieces[Dropped[Each]], NAME_None, 0);
 		if (Drop)

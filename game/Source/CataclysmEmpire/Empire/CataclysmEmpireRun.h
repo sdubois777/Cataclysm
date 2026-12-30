@@ -55,6 +55,10 @@ struct CATACLYSMEMPIRE_API FCataclysmCityHit
 	/** Whether this hit felled the city: it stood before and had fallen after. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	bool bFelledTheCity = false;
+
+	/** The Void stacks this hit added: a Void dungeon's, which takes no defence and no people. Since 2026-12-30. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 VoidStacksAdded = 0;
 };
 
 /** What one city lost over the days a walk was away: every hit's losses there, summed. Issue #2733 slice 3. */
@@ -71,6 +75,10 @@ struct CATACLYSMEMPIRE_API FCataclysmCityLosses
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float PopulationLost = 0.0f;
+
+	/** The Void stacks its hits added. 0 in a record from before 2026-12-30, whose line then says nothing of them. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 VoidStacksAdded = 0;
 };
 
 /**
@@ -1048,6 +1056,14 @@ public:
 	TArray<ECataclysmType> LivingCataclysms() const;
 
 	/**
+	 * The living Cataclysms whose objectives are not complete, so whose Quest dungeons still count: the one with the
+	 * smallest share of its objectives done first, a tie in the run's order. `FireSurge` hands them to `RollWave`, which
+	 * gives every wave at least one Quest dungeon of theirs. The owner, 2026-12-27: "make it so at least one comes with
+	 * every surge".
+	 */
+	TArray<ECataclysmType> CataclysmsStillNeedingQuests() const;
+
+	/**
 	 * Whether `Cataclysm` has had its boss dungeon this run: one stands with it among its `Arenas`, or its boss has
 	 * died. Derived rather than saved, so nothing can disagree with the board.
 	 */
@@ -1236,6 +1252,13 @@ public:
 	/** `GiveModifiers` drawing from the stream it is handed: `ModifierStream` for a surge's dungeon, and a Scout Parties
 	 *  bonus dungeon's own roll for one of those (V15). Not named `Stream`, which is the run's wave stream. */
 	void GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomStream& Draws);
+
+	/**
+	 * Takes from every standing dungeon the modifiers that cannot work in it (`UCataclysmDungeonModifierRules::PoolThatWorksIn`)
+	 * and what they added to its score. Called by a load, whose dungeons were drawn before a row was left out of their kind,
+	 * so such a dungeon can be finished. Answers how many it took.
+	 */
+	int32 DropModifiersThatCannotWork();
 
 	// ----------------------------------------------------------------------
 	// What the run has come to -- issue #1324 slice 5
@@ -1690,6 +1713,19 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	int32 QuestObjectivesFor(ECataclysmType Cataclysm) const;
+
+	/**
+	 * How many Cursed Abominations the player has killed in this run: Death's cleared Quest dungeons, since each is a lair
+	 * and none is cleared while its Abomination lives. NO COUNT OF ITS OWN: it is `QuestObjectivesFor` Death, which is
+	 * saved. `OpenTheBossForPractice` raises that count too, so after a practice boss the lairs answer as if five were dead.
+	 */
+	int32 AbominationsKilled() const { return QuestObjectivesFor(ECataclysmType::Death); }
+
+	/**
+	 * What the health, damage and gear drops of the Cursed Abomination of the lair `DungeonId` are multiplied by NOW: a
+	 * lair that stands already grows with every kill. 1 for a dungeon that is no lair or is not there.
+	 */
+	float AbominationMultiplierFor(int32 DungeonId) const;
 
 	/**
 	 * How many quest objectives finish this Cataclysm in this run: its design count shrunk by the number of

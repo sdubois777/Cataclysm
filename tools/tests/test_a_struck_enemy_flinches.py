@@ -61,9 +61,8 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
         ("Sentinel_Struck_Front", "Sentinel_Struck_Back",
          "Sentinel_Struck_Left", "Sentinel_Struck_Right")),
     "Hellhound": (
-        "ParagonIggyScorch/Characters/Heroes/IggyScorch/Animations",
-        ("IggyScorch_HitReact_Front", "IggyScorch_HitReact_Back",
-         "IggyScorch_HitReact_Left", "IggyScorch_HitReact_Right")),
+        "Models/Hellhound/Clips",
+        ("Struck_Front", "Struck_Back", "Struck_Left", "Struck_Right")),
     "Gatekeeper": (
         "ParagonSevarog/Characters/Heroes/Sevarog/Animations",
         ("Hitreact_Front", "Hitreact_Back", "Hitreact_Left", "Hitreact_Right")),
@@ -211,13 +210,32 @@ def the_imps_clips() -> tuple[str, list[str]]:
     return joined(folder.group(1)), [f"Imp_{joined(one)}" for one in LITERAL.findall(named)]
 
 
+def the_hellhounds_clips() -> tuple[str, list[str]]:
+    """The Hellhound names its clips by the body it wears: `Hound_<kind>_<movement>`."""
+    bodies = without_comments(read(CHARACTERS / "CataclysmHellhoundBodies.h"))
+    folder = re.search(r"ClipFolder\s*=\s*(TEXT\([^)]*\))", bodies)
+    assert folder and '"Hound_%s_%s"' in bodies, "CataclysmHellhoundBodies.h no longer says where its clips are"
+    named = function_body(read(cpp_of("Hellhound")), "void ACataclysmHellhoundCharacter::NameItsHitReactions")
+    assert "SetHitReactionClipsIn(FCataclysmHellhoundBodies::ClipFolder" in named
+    return joined(folder.group(1)), [joined(one) for one in LITERAL.findall(named)]
+
+
+#: The creatures that wear one of several bodies and load that body's clips in a function of their own.
+OF_SEVERAL_BODIES = {
+    "Imp": [f"{{}}_Heavy{arm}" for arm in "RL"],
+    "Hellhound": [f"Hound_{kind}_{{}}" for kind in ("Starved", "Heavy", "Ram", "Long")],
+}
+
+
 def named_clips(creature: str) -> tuple[str, list[str]]:
     """The folder and the four names a creature passes to `SetHitReactionClipsIn`."""
     if creature == "Imp":
         return the_imps_clips()
+    if creature == "Hellhound":
+        return the_hellhounds_clips()
     text = read(cpp_of(creature))
     code = without_comments(text)
-    # THE CONSTRUCTOR'S, the body worn in play: a Voidling put into a body of its own names that body's clips besides.
+    # THE CONSTRUCTOR'S: for the Voidling those of the pack's body. A body of its own, worn in play, names that body's clips besides.
     made = code.find(f"ACataclysm{creature}Character::ACataclysm{creature}Character(")
     found = re.compile(r"SetHitReactionClipsIn\(\s*(.*?)\)\s*;", re.DOTALL).search(code, max(made, 0))
     assert found, (
@@ -263,9 +281,9 @@ def test_each_creature_loads_its_clips_where_it_loads_its_death_clips(creature: 
     owner = body_class_of(creature)
     body = function_body(read(cpp_of(owner)),
                          f"bool ACataclysm{owner}Character::ResolveBody")
-    if creature == "Imp":
+    if creature in OF_SEVERAL_BODIES:
         assert "LoadItsClips()" in body
-        body = function_body(read(cpp_of(owner)), "void ACataclysmImpCharacter::LoadItsClips")
+        body = function_body(read(cpp_of(owner)), f"void ACataclysm{creature}Character::LoadItsClips")
     assert "LoadHitReactionClips()" in body, (
         f"Cataclysm{creature}Character::ResolveBody never loads its hit-reaction "
         f"clips, so every flinch is chosen and none plays. Issue #745.")
@@ -374,7 +392,7 @@ def test_every_hit_reaction_clip_exists() -> None:
         on_disk = CONTENT / folder[len("/Game/"):]
         if not on_disk.is_dir():
             continue
-        for name in [f"{one}_Heavy{arm}" for one in names for arm in "RL"] if creature == "Imp" else names:
+        for name in [each.format(one) for one in names for each in OF_SEVERAL_BODIES.get(creature, ["{}"])]:
             asset = on_disk / f"{name}.uasset"
             assert asset.is_file(), (
                 f"Cataclysm{creature}Character names a hit reaction that does not "

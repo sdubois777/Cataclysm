@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
@@ -88,7 +89,8 @@ const AActor* UCataclysmImpactEffect::ActorToDrawOn(
 
 FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 												  const AActor* Struck,
-												  FVector& OutNormal)
+												  FVector& OutNormal,
+												  const FVector* CameFrom)
 {
 	OutNormal = FVector::UpVector;
 
@@ -101,6 +103,10 @@ FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 	// wrong answer -- the world origin, in the middle of the level.
 	if (!Landed || !Landed->bBlockingHit)
 	{
+		if (Struck && CameFrom)
+		{
+			OutNormal = (*CameFrom - OnTheActor).GetSafeNormal2D(1.0f, FVector::UpVector);
+		}
 		return OnTheActor;
 	}
 
@@ -113,18 +119,20 @@ FVector UCataclysmImpactEffect::ImpactLocationFor(const FHitResult* Landed,
 
 int32 UCataclysmImpactEffect::TimesAsked = 0;
 FName UCataclysmImpactEffect::LastDamageTypeAsked = NAME_None;
+bool UCataclysmImpactEffect::bLastAskedOfAnEnemy = false;
 
 UNiagaraComponent* UCataclysmImpactEffect::SpawnAt(
 	const UObject* WorldContextObject,
 	const FVector& Location,
 	const FVector& ImpactNormal,
-	FName DamageType)
+	FName DamageType, bool bOfAnEnemy)
 {
 	// RECORDED FIRST, BEFORE ANYTHING CAN REFUSE. See the declarations: these
 	// two are the only things an automation test can observe about this
 	// function.
 	++TimesAsked;
 	LastDamageTypeAsked = DamageType;
+	bLastAskedOfAnEnemy = bOfAnEnemy;
 
 	if (!WorldContextObject)
 	{
@@ -160,10 +168,11 @@ UNiagaraComponent* UCataclysmImpactEffect::SpawnAt(
 	{
 		return nullptr;
 	}
+	Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	if (UCataclysmElementVisuals::ColoursFor(DamageType, Primary, Secondary))
+	if (UCataclysmElementVisuals::ColoursFor(DamageType, bOfAnEnemy, Primary, Secondary))
 	{
 		Component->SetVariableLinearColor(ElementColourParameter, Primary);
 		Component->SetVariableLinearColor(ElementColourDarkParameter, Secondary);

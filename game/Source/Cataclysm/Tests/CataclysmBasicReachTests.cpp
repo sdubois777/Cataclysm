@@ -106,7 +106,9 @@ namespace CataclysmBasicReachTest
 		 * `bAimsAtItsCursor` HAS THE CONTROLLER OWN THE PLAYER STATE, as the game spawns it: a skill finds the controller,
 		 * and with it the cursor, only through that owner. NOT FOR EVERY TEST: in these test worlds the basic attack of such
 		 * a player still counts as in use after its bolt has landed, so it swings once and `RemoveTheBasicAttack` has to
-		 * take it away before the world goes. Measured in the joint window of 2026-12-21; the cause is not known.
+		 * take it away before the world goes. Measured in the joint window of 2026-12-21; the cause is the
+		 * engine's second start of a use where the controller is not the local one, which
+		 * `Cataclysm.BasicAttackPace.WithTheControllerTheGameGivesAPlayerTheHeldAttackSwingsAgain` describes.
 		 * `ObserveEachSwingThenRemoveTheStrikes` in CataclysmWhipAimTests.cpp met the same with the whip's strike.
 		 */
 		FReachRig(UWorld* World, const FVector& Where, const TCHAR* WeaponType, bool bAimsAtItsCursor = false)

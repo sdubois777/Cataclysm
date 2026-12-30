@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+import types
 
 import pytest
 
@@ -138,3 +139,84 @@ def test_a_servant_of_death_leaves_the_weapons_bone_where_it_rests():
         assert servant.at(second)["ik_hand_gun"] == base["ik_hand_gun"]
         with_it = other.at(second)
         assert with_it["ik_hand_gun"] == with_it["hand_r"] != base["hand_r"]
+
+
+def test_the_worst_bones_are_named_by_their_worst_moment(monkeypatch):
+    monkeypatch.setitem(sys.modules, "unreal", types.SimpleNamespace(Paths=types.SimpleNamespace(project_dir=lambda: "", convert_relative_path_to_full=lambda path: path)))
+    monkeypatch.delitem(sys.modules, "generate_kneeling", raising=False)
+    import generate_kneeling as made
+    monkeypatch.delitem(sys.modules, "generate_kneeling")
+    monkeypatch.delitem(sys.modules, "generate_own_movements")
+    wanted = [{"a": ((0.0, 0.0, 0.0), LEVEL), "b": ((1.0, 0.0, 0.0), LEVEL), "c": ((2.0, 0.0, 0.0), LEVEL)}] * 2
+    poses = [{"a": (0.0, 0.0, 4.0), "b": (1.0, 0.0, 0.0), "c": (2.0, 0.0, 1.0)}, {"a": (0.0, 0.0, 0.0), "b": (1.0, 9.0, 0.0), "c": (2.0, 0.0, 0.0)}]
+    assert made.farthest(poses, wanted, 2) == [(9.0, "b"), (4.0, "a")]
+
+
+class Clip:
+    """What the generator does with a clip, noted in order."""
+    def __init__(self, off):
+        self.off = off
+
+    def get_play_length(self):
+        return kneeling.SECONDS
+
+
+def generated(monkeypatch, tmp_path, off, kind="Archer"):
+    """`generate_kneeling` run for one kind with a stand-in for the editor: the body is drawn `off` cm from the clip."""
+    base, parents = body()
+    log, said = [], []
+    old = tmp_path / "EnemyMovementsFromPacks" / f"Kneel_{write_rest_poses.BODIES[kind][0].rsplit('/', 1)[-1]}.uasset"
+    old.parent.mkdir()
+    old.write_text("of an earlier run")
+    unreal = types.ModuleType("unreal")
+    unreal.SkeletalMesh = type("SkeletalMesh", (), {"get_editor_property": lambda self, name: "skeleton"})
+    unreal.load_asset = lambda path: unreal.SkeletalMesh()
+    unreal.log = said.append
+    unreal.Paths = types.SimpleNamespace(project_dir=lambda: str(tmp_path), project_content_dir=lambda: str(tmp_path), convert_relative_path_to_full=lambda path: path)
+    unreal.EditorAssetLibrary = types.SimpleNamespace(
+        save_asset=lambda path, only_if_is_dirty: log.append("saved") or True, does_asset_exist=lambda path: True, delete_asset=lambda path: log.append("deleted") or True)
+    monkeypatch.setitem(sys.modules, "unreal", unreal)
+    for name in ("generate_own_movements", "generate_kneeling"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    import generate_kneeling as made
+    monkeypatch.setattr(made, "standing_clip", lambda folder, skeleton: None)
+    monkeypatch.setattr(write_rest_poses, "rest_pose", lambda unreal, mesh: [
+        {"name": bone, "parent": parents[bone], "own": {"at": own.local(base, parents)[bone][0], "size": (1.0, 1.0, 1.0)}, "body": {"at": place, "turn": turn}}
+        for bone, (place, turn) in base.items()])
+    clip = Clip(off)
+    monkeypatch.setattr(made.generate_own_movements, "the_clip", lambda *_: clip)
+    monkeypatch.setattr(made.generate_own_movements, "put_keys", lambda clip, name, against, sizes: None)
+    way = kneeling.Kneels(base, parents)
+
+    def places(clip, frame, mesh, bones):
+        pose = way.at(frame / made.PER_SECOND)
+        return {bone: own.add(pose[bone][0], (0.0, 0.0, clip.off if bone == "head" else 0.0)) for bone in bones}
+    monkeypatch.setattr(made, "places", places)
+    monkeypatch.setenv("KNEELING_ONLY", kind)
+    try:
+        made.main()
+        fault = ""
+    except RuntimeError as one:
+        fault = str(one)
+    monkeypatch.delitem(sys.modules, "generate_kneeling")
+    monkeypatch.delitem(sys.modules, "generate_own_movements")
+    return log, said, fault, old, clip
+
+
+def test_a_clip_that_fits_is_saved(monkeypatch, tmp_path):
+    log, said, fault, old, clip = generated(monkeypatch, tmp_path, off=0.0)
+    assert (log, fault) == (["saved"], "")
+    assert old.exists() and "1 clips made" in said[-1]
+
+
+def test_a_clip_that_does_not_fit_is_not_saved_and_the_old_one_goes(monkeypatch, tmp_path):
+    """A torn body is worse than one that stands. Four clips were saved and only then found wrong (2026-12-24)."""
+    log, said, fault, old, _ = generated(monkeypatch, tmp_path, off=3.0)
+    assert "saved" not in log and "deleted" in log and not old.exists()
+    assert "head 3.00" in fault and "0 clips made" in said[-1]
+
+
+def test_every_pose_is_read_with_the_body_on():
+    """Without one the engine answers for the skeleton's own rest pose, which need not be the body's."""
+    source = (pathlib.Path(kneeling.__file__).parent / "generate_kneeling.py").read_text(encoding="utf-8")
+    assert source.count("get_anim_pose_at_time") == 1 and 'set_editor_property("optional_skeletal_mesh", mesh)' in source

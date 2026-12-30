@@ -22,9 +22,10 @@ def stones(monkeypatch):
         del sys.modules[name]
 
 
-def test_the_film_lays_what_the_script_makes(stones, tmp_path):
+def test_the_film_lays_what_the_script_makes(stones, monkeypatch, tmp_path):
     import skill_film
 
+    monkeypatch.setenv(skill_film.ON_PALE_STONE, "1")
     assert skill_film.stone(tmp_path) == ""
     for name in stones.STONES:
         made = tmp_path / "game" / "Content" / stones.HERE.removeprefix("/Game/") / f"M_Film_{name}.uasset"

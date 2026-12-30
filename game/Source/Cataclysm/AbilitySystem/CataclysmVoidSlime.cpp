@@ -61,11 +61,13 @@ namespace CataclysmVoidSlimeFile
 		UWorld* World = Mesh.GetWorld();
 		const float After = At + FCataclysmVoidSlime::GoesSeconds - static_cast<float>(World->GetTimeSeconds());
 		FTimerHandle Gone;
-		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(&Paint, [&Mesh, &Paint, Why, At]
+		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(&Paint, [Body = TWeakObjectPtr<USkeletalMeshComponent>(&Mesh), &Paint, Why, At]
 		{
-			if (IsValid(&Mesh) && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) <= At)
+			// THE BODY WEAKLY: this waits for the paint and not for the body, which may be gone before it.
+			USkeletalMeshComponent* const Its = Body.Get();
+			if (Its && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) <= At)
 			{
-				UCataclysmBodyLayers::TakeOff(Mesh, Why);
+				UCataclysmBodyLayers::TakeOff(*Its, Why);
 			}
 		}), FMath::Max(After, 0.001f), /*bLoop=*/false);
 	}

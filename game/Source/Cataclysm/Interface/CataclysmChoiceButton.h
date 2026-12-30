@@ -7,6 +7,7 @@
 #include "CataclysmChoiceButton.generated.h"
 
 class UButton;
+class UImage;
 class UTextBlock;
 
 /** Which option was clicked, by the name the screen knows it as. */
@@ -153,9 +154,36 @@ public:
 	 */
 	void SetMarkColour(const FLinearColor& Colour);
 
+	/**
+	 * Give the button the forge's plain look: a dark face with a light edge, lighter under the cursor. The Widget Blueprint's
+	 * own light gray face leaves white words hard to read (seen in the packaged game, 2026-12-30). SAFE TO CALL BEFORE THE
+	 * WIDGET IS CONSTRUCTED, like `SetChoice`.
+	 */
+	void SetPlainFace();
+
+	/** The same look for a screen's own button, "Respec" or "Close". Does nothing without one. */
+	static void GivePlainFace(UButton* Button);
+
+	/** The same look for every button a screen holds now, its lists' choice buttons and its own. Call it when the lists are
+	 *  filled. A chosen option keeps its gold words, one that cannot be taken its gray ones. */
+	static void GiveEveryButtonThePlainFace(const UUserWidget& Screen);
+
 	/** The colour `SetMarkColour` last gave, and whether it was ever given. For tests. */
 	const FLinearColor& GetMarkColour() const { return MarkColour; }
 	bool HasMarkColour() const { return bHasMarkColour; }
+
+	/**
+	 * Show this picture to the left of the label: the skills page's, for a skill that has one (`FCataclysmSkillPictures`).
+	 * An empty path shows none, which is what every other screen's button does. SAFE TO CALL BEFORE THE WIDGET IS
+	 * CONSTRUCTED, like `SetChoice`. The picture loads in the background, so the page opens without it and never waits.
+	 */
+	void SetPicture(const FString& Path);
+
+	/** What `SetPicture` last gave. For tests. */
+	const FString& GetPicture() const { return PicturePath; }
+
+	/** How large that picture is, in the units the Widget Blueprint is laid out in. */
+	static constexpr float PictureSize = 44.0f;
 
 	/** Whether the label is drawn dimmed by `SetDimmed`. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Creation")
@@ -241,6 +269,20 @@ private:
 	/** What `SetMarkColour` was last told, and whether it was told at all. */
 	FLinearColor MarkColour = FLinearColor::White;
 	bool bHasMarkColour = false;
+
+	/** Whether `SetPlainFace` was called. */
+	bool bPlainFace = false;
+
+	/** Makes, fills or hides the picture beside the label. */
+	void RefreshPicture();
+
+	/** What `SetPicture` was last told, and what the image shows now. */
+	FString PicturePath;
+	FString PictureShown;
+
+	/** Made the first time there is a picture, so that no other screen's button has one. */
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Picture;
 
 	/** What `SetLabelScale` was last told. */
 	float LabelScale = 1.0f;

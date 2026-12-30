@@ -406,7 +406,7 @@ Greataxe that day, and said of it: "Looks right now".
 | Skill | How it looks | What the character does |
 |---|---|---|
 | **Basic attack** | A long, clean, thin arc, the largest of all ten; hardly any sparks. | In turn: a slanting cut down with both hands, then a rising cut from the other side. |
-| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; while you walk it breaks off piece by piece, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
+| **Unbroken** | Dark stone with glowing cracks grows up your legs while you stand; at your first step the topmost pieces burst off, then it breaks off piece by piece while you walk, and the rest shatters at the end. | Sets the feet wide and fights without moving them. |
 | **Backswing** | The blade heats from red to white while you hold; then one wide, clean arc of fire. | Holds the sword far back, body turned, then swings. |
 | **The Whole Weight** | Fire climbs from the raised sword, higher with each hit you take, and falls as a half circle. | Holds the sword overhead, then brings it down with full weight. |
 | **Inexorable** | A curved wall of fire runs ahead of you and grows brighter the farther you go. | Runs heavily behind the lowered sword. |
@@ -471,7 +471,7 @@ Greataxe that day, and said of it: "Looks right now".
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Conflagration** | A low ring of hellfire burns around you; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
+| **Conflagration** | The ground around you is burnt black in a ring, embers glow in its cracks and small dark flames lick up here and there; a burning enemy that dies in it passes its flame on. | A short gesture of the free hand; you keep walking. |
 
 ## War
 
@@ -865,6 +865,7 @@ that holds a Death skill takes `Death_Device`). The table says what every type's
 | What happens | What is seen |
 |---|---|
 | The device casts | The skill's own effects, from the device; and a flash with sparks toward the enemy when the skill draws nothing on the way. |
+| It goes off in a way of its own | A wire that whips in, a pot of knives, a mine that jumps, a winch: that alone, and neither the flash nor the skill's stroke. |
 | It gives the player a buff | Fire stamped out of the floor at the device, a line of it to the player, and small flames that climb the body once. |
 | An overcharged shot | A column of fire at the gadget and on what it strikes, and the blow drawn 1.7 times as large. |
 | A trap pulls before it goes off | Streaks run in along the floor from as far as it pulls, and a ring closes. |
@@ -930,8 +931,8 @@ phantom blade, and bone splinters and dust as far as it strikes for whatever exp
 **The Void's own:** a hit that strikes again shows a small splash of black slime; a phantom blade opens a small slanting tear in the enemy, which shuts
 again in half a second; an explosion is a burst of slime as wide as it strikes.
 
-**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which are
-the ring of Feeding Dark.
+**And round a gadget that holds a Void skill:** a wet black line in the floor where it ends, with a thin violet edge and small bubbles. No mouths, which
+belong to what eats. A gadget that holds Feeding Dark has the body under the floor instead, 3 meters long.
 
 ## What grows, and what stays in an enemy
 
@@ -974,6 +975,106 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Open Grave's landing always Silences every enemy it strikes for 1 second | looks: dry earth fills the mouth of every enemy it strikes and trickles out until they may speak again. |
 | Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind | looks: a small heap of black earth marks where you sprang off, and falls flat as you land on it. |
 | Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | looks: a narrow grave breaks open under the feet of each enemy, and the husk in it holds its ankles. |
+
+### Death Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4 seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes | looks: one ring of low mist rolls out and is gone, without gravestones; your minions' eyes stay bright for as long as the call helps them. |
+| Your Gravebell leaves a patch of grave-cold 3 meters across at your feet for 3-5 seconds | looks: a round patch of black, frozen earth lies there with a pale light deep in its cracks, and without rime, because it slows nobody. |
+| Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | looks: the greatsword hangs point down in the air and swings out through the line and back as a bell does, shedding rust. |
+| Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | looks: the guards come out of their graves already running, shields first, and earth falls off them all the way. |
+| Hold Barrow Leap to sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch you, and when you let go you burst out with the landing's Cripple and detonations | looks: a grave slab closes over you and trembles more and more; then it breaks open from below and its pieces fly. |
+| Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | looks: each face flies into the chest and out at the back with a cold line behind it, and turns to the next enemy. |
+
+### Death Wand
+
+| Enchantment | What it changes |
+|---|---|
+| Your Soul Snare drags every snared enemy 3 meters toward where you aimed | looks: a thin grey rope runs from each enemy to one knot in the middle; the knot sinks into the floor and pulls them all. |
+| Your Soul Snare holds up to 6 of the wisps it frees instead of letting them loose; using Soul Snare again releases every held wisp at once where you aim | looks: each wisp it holds is a small cold light that hangs still at your wand; at the next snare all of them fly where you point. |
+| When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies, up to 4 souls at once | looks: the face tears down the middle, and each half grows whole again on its way to its own host. |
+| With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | looks: the face comes back and waits behind your shoulder, until your next hit sends it into that enemy or its wait is over. |
+| Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each enemy once as it passes | looks: the ridge of black earth is narrow and runs on as far as the ring strikes, and reaches each enemy as the ring does. |
+| Returning leaves a new shade where you were, so you may return again within 8 seconds | looks: where you leave to return, a second grave opens with your pale shade in it, as the first one did. |
+| When you return to your Grave Return's shade, every enemy within 4 meters of where you left is dragged with you and dropped around the shade, inside its arrival burst | looks: a bone hook on a chain runs from you to each enemy you bring, and they are dropped round the bursting grave. |
+| Your Restless Spirits are loosed all at once in a ring around you | looks: the faces rise in one circle around you, look outward and leave together; none clings to your shoulders first. |
+
+### Death Staff
+
+| Enchantment | What it changes |
+|---|---|
+| Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | looks: a low strip of mist and rime lies on the floor from one mage to the other and moves as they move, and rime climbs whoever steps into it. |
+| Your Grasping Dead drags every enemy it seizes to the centre before holding it | looks: a row of dead arms passes each enemy inward, one arm to the next, and it is gripped at the middle. |
+| Your Marrow Lance splinters where it ends into 5 shards in a fan, each dealing 40% of its damage | looks: the last bone breaks, and five short, thin rows of splinters come out of the floor in a fan. |
+| Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those lances detonate no more minions | looks: out of each bursting minion a second lance grows along the floor, two thirds as thick, as far as it strikes. |
+| Your Wraithwalk drifts back to where it began once it stops, passing through everything again | looks: your body does not drop through the floor but lies on it, empty; the cloth turns, flies back, and you stand up where it lay. |
+| Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each of your hits lets a wisp out at the enemy struck, up to 8 | looks: no grave in the floor; the head of your staff is torn open on both sides with a cold light in it, and the lights slip out at the feet of whom you hit. |
+
+### Death Sword
+
+| Enchantment | What it changes |
+|---|---|
+| While Cold Blood lasts your kills give no Fervour; instead each adds 1 second to Cold Blood, up to 12 seconds | looks: the dead enemy's black blood runs over the floor to you, and as it arrives one more icicle freezes on the blade. |
+| Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost | looks: the dull line lies across the minion's own enemy, on the side of the minion; you only point the sword. |
+| Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss | same look, because it is a killing stroke like every other: the blade falls on the line, and the dead enemy's pale breath flows to you. |
+| Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | looks: a small black burial cloth opens where the minion now stands, and it steps out of it. |
+| Your Pale Stride swaps places with its target, cutting and Crippling it where you stood | looks: a black cloth opens at both places in the same moment, over you where the enemy stood and over the enemy where you stood. |
+| Your Death Warrant is signed on every enemy within 4 meters of its target, up to 4 | looks: one scratch in the floor, and each of the four has a narrow grave at its heels. |
+
+### Death Whip
+
+| Enchantment | What it changes |
+|---|---|
+| While Death Grip lasts, your blows throw what they hit 1 meter away instead, each throw within 5 seconds of the last on the same enemy going half as far, and an enemy thrown into a wall or obstacle takes 100% weapon damage | looks: no hand grips the enemy; a dull gust of grey dust pushes it away from you, and where it meets a wall broken plaster falls. |
+| Your Soul Lash drags you to the farthest enemy it struck instead of dragging them to you | looks: a bone hook on a rope sits in the farthest enemy, and you slide along the rope to it. |
+| Your Soul Lash tears your Necrosis out of the first enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters | looks: the grey rot is ripped off the first enemy like a rag, flies over and slaps onto the next, whose rot is thicker. |
+| Your Last Toll leaves a patch of grave-cold 3 meters across at your feet, where it piled everything, for 3-5 seconds | looks: the floor under the heap is frozen black earth with a pale light deep in its cracks, as wide as it is cold, for as long as it is cold. |
+| Your Last Toll drags the enemies it catches one at a time, nearest first, over 2 seconds, striking each for 350% as it reaches your feet | looks: a small noose lies round the feet of each enemy; one rope after another snaps tight, nearest first, and a small ring of dust jumps as each arrives. |
+| Your Soul Herd drags every enemy within 6 meters of where you leave along with you to where you land | looks: those near the start hang on the same large bone hooks and are hauled after you to where you land. |
+| Your Gallows Chain hooks the farthest enemy within 14 meters instead of the first, passing over the others | looks: the chain flies in a high arc over all heads and drops its collar onto the last one. |
+| Your Gallows Chain is swung once around you instead of thrown: it hooks every enemy within 6 meters with 100% Cripple chance and hauls each to your feet, but its cooldown is 4 seconds | looks: the chain circles once with eight collars on it, as far out as it reaches, and winds up with everybody; each enemy has a collar on its neck and rime on its legs. |
+
+### Death Fist
+
+| Enchantment | What it changes |
+|---|---|
+| Hemlock can be flicked onto an enemy within 8 meters instead: for 6 seconds every blow that lands on it, from you, your minions or your allies, rolls 100% Poison chance on it | looks: the stalks leave your fists and wind round that one enemy, and drip at every blow that lands on it. |
+| Gravetouch also has 100% Necrosis chance | same look, because Necrosis shows itself: the grey rot round the wound is there beside the sunken handprint. |
+| Gravetouch's burst opens the same wound on every enemy it hits, so one burst can set off the next | looks: every enemy the bone splinters hit has the same sunken handprint in its chest, from which the same black drops fall as it walks. |
+| Quietus has 100% Poison, Bleed and Necrosis chance | same look, because each condition shows itself on the enemy before the blow closes its wounds. |
+| Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in dealt; that added damage cannot be a critical strike | looks: the dust out of the closed wounds runs along the floor from each enemy into the one you struck. |
+| Hold Severing Rush to rush 3 times in a row, each 6 meters toward where you aim; letting go ends it early | looks: three short rushes one after another, each with its own flat grey edge to both sides. |
+| Every enemy Severing Rush passes through gives you 1 Fervour | same look, because Fervour is read from the bar on the screen and the rush does nothing else. |
+| Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time | looks: the broken neck of the vial hops on, turning over, and where it lands the same dark juice splashes out and dries. |
+| Every enemy Nightshade strikes gives you 1 Fervour | same look, because Fervour is read from the bar on the screen and the vial does nothing else. |
+
+### Death Spear
+
+| Enchantment | What it changes |
+|---|---|
+| When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach 2 meters less and are 40% faster | looks: the vertebrae slide back into the shaft one after another, a short stump of bone stays round the spearhead, and both hands hold close behind it until it is over. |
+| Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50% of the damage the sweep's first hit dealt | looks: with the sweep a straight furrow tears open from your feet, as long and as wide as it strikes, with splinters of bone standing in it and dust running along both sides. |
+| Your Reaping Arc sweeps a full circle when you use it within 1 second after your movement skill ends | looks: the bone blade goes all the way round, and you turn once with it. |
+| Your Reaping Arc also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50% of the sweep's damage | looks: a short thrust backward, and a puff of grey dust at the butt of the spear, 2 meters long. |
+| Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3 meters beyond and striking it from behind for 50% more damage | looks: the spear is planted before the enemy and you pass over its head; where you strike it from behind, grey runs out from a wound in its back. |
+| Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for 100% weapon damage | looks: a crack runs on from the point of the spear, as long as it strikes, ribs of bone snap up along it, and dirty frost lies in it. |
+| Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back to you, striking everything between | looks: the spear stands slanting in the floor with dust running off it; called back, it comes through everyone butt first, with the same line of dust. |
+| Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters | same look, because the horse stays under you for as long as the ride lasts, and each kill already sends you its pale breath. |
+
+### Death Crossbow
+
+| Enchantment | What it changes |
+|---|---|
+| When Carrion Crows ends, the flock strikes every enemy within 5 meters of you for 60%-100% weapon damage | looks: the six crows draw together into one low wheel of wings round you, as wide as it strikes; torn feathers fly off it, and off everyone it strikes. |
+| Your Coffin Nail passes through every enemy in its line and nails each, but deals 20%-30% less damage | looks: every enemy on the line has a nail and a broken board of its own. |
+| Your Coffin Nail's critical strikes give you 2-3 Fervour | same look, because Fervour is read from the bar on the screen and the nail does nothing else. |
+| None Spared's bolts pass through every enemy between you and the enemy each is loosed at, but deal 20% less damage | looks: each bolt draws a long pale line through everyone it passes, and the line falls to dust. |
+| Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more | looks: a further candle stands in the uneven groups for each bolt that is added, and goes out with it. |
+| Every bolt of None Spared has 100% Necrosis chance | looks: grey rot runs out from the wound of every bolt and stays while the enemy carries it. |
+| Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | looks: several low bolts leave together, and a crooked seam of rime runs along under each. |
+| Parting Shot leaps backward, away from where you aim, and looses its bolt at the nearest enemy to where you left | looks: you leap backward with your face to the enemy and shoot between your feet; the seam of rime starts where you stood. |
+| Your Effigy looses a bolt at the nearest enemy within 14 meters every second for 40%-60% weapon damage | looks: the dried corpse holds a crossbow, turns stiffly to the nearest enemy and shoots once a second. |
 
 ### Death, every weapon's aura
 
@@ -1044,7 +1145,7 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 |---|---|
 | Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it | looks: red smoke comes out of the enemy's eyes for as long as it is mad, as from every enemy a Demonic skill drives mad. |
 | Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | looks: the spear in the enemy is gone, and fire and splinters burst out to all sides, as far as it strikes. |
-| Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | looks: you go over everyone with the spear pointing down, and the floor cracks and burns under each enemy it nails. |
+| Nail Down becomes a vault: you leap onto the nearest enemy to your cursor within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | looks: you go over everyone with the spear pointing down, and the floor cracks and burns under each enemy it nails. |
 | Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through | looks: with each enemy it runs through, the spear's tail of fire is longer and brighter. |
 | Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest | looks: the spear stands slanting in the middle of that patch and glows for as long as the patch burns. |
 | Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | looks: a ring of fire runs out from you to 5 meters as you set the spear down. |
@@ -1116,6 +1217,77 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches | looks: the glowing crack runs 5 meters away from you, the way you struck. |
 | Break the World opens three 6 meter bowls one after another in a line ahead of you | looks: the floor falls in three times, one bowl after another ahead of you, each with its own dust and fire. |
 
+### War Axe
+
+| Enchantment | What it changes |
+|---|---|
+| Battle Rage can be used again while it runs: doing so ends it with one axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left | looks: you rip the strip off your arm and chop once; the more cloth was still wound, the longer the sparks fly. |
+| Your Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first enemy with the same armour reduction and bleed chance, and drops beside it; until you walk over it you fight unarmed | looks: the axe turns over once in the air, chops, and drops beside the enemy. It lies there, and your hand stays empty. |
+| Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills bursts in gore, as its kills already do | looks: the axe comes down slanting across everyone in front of you, and each one it kills bursts. |
+| Each kill with Skull Splitter has a 25%-50% chance to reset its cooldown | same look, because the enemy it killed bursts in either case and the key in the skill bar is ready again. |
+| Enemies your Headlong Charge knocks aside are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | looks: where a thrown enemy meets the next one, armor rings on armor with hard sparks, and both slide on. |
+| Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters | looks: the dead enemy slams onto the floor and dust jumps 4 meters around it. |
+| Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage | looks: the axe tears itself out of the last body and flies back to your hand; it does not stick in it. |
+| Your Thrown Axe skips along the ground down your aim instead of ricocheting: it lands 3 times, 4 metres apart, and each landing strikes every enemy within 2 metres with its 40% bleed chance | looks: the axe bounces three times along your aim; each landing splashes gravel and stone chips 2 meters around. |
+
+### War Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud | looks: the clay pot breaks up to 10 meters away and the smoke rolls out at once; you rise out of it, still crouched. |
+| Using Smoke Bomb resets your movement ability's cooldown | same look, because only another skill is ready again, and the key in the skill bar shows that. |
+| Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one | looks: the wire whips round the belly of everyone who stands beside the first enemy, and each of them is cut open. |
+| Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds | looks: the two pegs hold; after each cut the wire springs back tight between them. |
+| Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest your cursor within 8 metres instead of around you | looks: the five iron pots roll away from you over the floor, dust behind them, and stop in a ring round that enemy. |
+| Your Vanishing Trap leaves a blade trap beside every enemy you passed, up to 4, not only at your start | looks: three more sickles lie beside each enemy you passed, and each wheel whips round when it goes off. |
+| Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet | looks: you lob the pot low; it rolls over the floor with dust behind it and digs itself in where it stops. |
+
+### War Fist
+
+| Enchantment | What it changes |
+|---|---|
+| While Iron Skin runs, each time it turns a stagger into its bonus damage, it also releases a 4 metre shockwave that staggers enemies for 1 second | looks: the iron bands shake, and dust jumps 4 meters around you. |
+| Your Haymaker knocks the target toward your cursor instead of straight away from you, up to 90 degrees off | looks: the two ruts run toward your cursor instead of straight away from you. |
+| During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage | looks: the loose chain end flies on past the first enemy and cracks across the next one. |
+| When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected direction | looks: the wall cracks and stones fall; you roll off it over your shoulder and run back, stamping. |
+| Your Bolas are lobbed to the aimed spot and wrap every enemy within 2.5 metres of where they land | looks: the bolas fly high and come apart; one spiked ball on its rope drops round each enemy's legs. |
+
+### War Greataxe
+
+| Enchantment | What it changes |
+|---|---|
+| Casting Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres | looks: as you point the axe a wet cut opens on every enemy near, twelve at most, and all their strips drop open on the shaft together. |
+| Using Sundering Arc while your Spinning Axe is in flight pulls the axe back into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres | looks: a streak of dust runs from where the axe was to your hands, and the wet cut opens as far out as it was. |
+| When a heavily armoured enemy stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it | looks: only that one body carries the cut, and the sheaf of white sparks from its armor is thicker the more enemies stand beside it. |
+| Your Annihilator's final hit lands on every enemy the spin struck, wherever it is within 10 metres, not only those still beside you | looks: a line of torn earth runs from you to each of the nearest twelve, and the floor jumps under its feet. |
+| After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | looks: you kick off again and bury the axe beside the next enemy; fewer splinters fly each time. |
+| Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range | looks: at your cursor the axe bites into the floor, throws up gravel and flies back flat. |
+
+### War Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Using War Shout resets the cooldowns of your other skills, and War Shout's cooldown is 50%-80% longer | same look, because it changes when skills are ready again, which the skill bar shows, and nothing on the floor or on a body. |
+| When War Shout ends, it echoes, dealing 150%-250% weapon damage to every enemy within 5 meters of you | looks: the banner tears off and slaps flat onto the floor ahead of you, and dust jumps once more, 5 meters around. |
+| Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else | looks: the banner stands on a pole in a trodden ring, 6 meters around, and only those inside wear its strips. |
+| Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 40%-60% of the damage the swing's first hit dealt | looks: a flat bar of dust, 2 meters wide, shoots on at neck height. |
+| Your Executioner's Arc kills outright any enemy it leaves below 12% health, except a Boss or a Cataclysm Boss | same look, because one that was nearly dead before the blow loses its head with or without it, and any other falls as from any blow. |
+| Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and its 8 meter strike goes off around that point when the 1 second wind-up ends | looks: your sword stands far off in the floor, and as you yank its chain it rips the ring there. |
+| Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50%-80% of the damage the slam's first hit dealt | looks: the split in the floor runs on, 8 meters, and both edges snap up and fall back. |
+| Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts 3 seconds | looks: the chain jerks the sword straight back into your hands, and only the iron splinters stay standing, 3 seconds. |
+
+### War Warhammer
+
+| Enchantment | What it changes |
+|---|---|
+| Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round | looks: no ring of dust; a fan of it runs 20 meters ahead of you and nowhere else. |
+| Your Earthquake strikes twice, the second strike dealing 50% of its damage | looks: a second wave of slabs rolls out behind the first, half as high. |
+| Your Earthquake opens 3 fissures that run 8 meters outward in a star | looks: three crooked trenches run 8 meters outward, with broken slabs grinding in each, in place of the round patch. |
+| Your Worldbreaker no longer holds you, but its blast deals 60% less damage | looks: your legs walk on while your arms heave the hammer up, and the floor slams up ahead of you as before. |
+| Your Shockwave Leap ploughs along the ground instead of leaping: you charge 9 meters, striking every enemy in your path, and the shockwave goes off where you stop | looks: you run bent low with the hammer's head in the floor behind you, a trench opens the whole way with stones thrown to both sides, and at its end you ram the head in. |
+| Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds | looks: slabs grind on each other round the hole and grit jumps between them, 3 meters across. |
+| Your Catapult Stone leaves rubble 3 meters across where it lands for 3-4 seconds | looks: the boulder's pieces roll and crunch in one heap, 3 meters across, and then sink. |
+
 ### War Sword
 
 | Enchantment | What it changes |
@@ -1142,6 +1314,21 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all, and runs 14 meters | same look, because the heap of earth goes before the shield wherever you turn. |
 | When your Shield Wall ends, it deals 150%-200% weapon damage to every enemy within 5 meters of you | looks: dust and grit jump in a circle round you, as wide as it strikes. |
 | Your Shield Wall is 8 meters long and bends around you in a half circle | looks: iron and oak stand in a half circle round you, open behind you. |
+
+### War Whip
+
+| Enchantment | What it changes |
+|---|---|
+| Your Entangle ties its target to the nearest other enemy within 6 meters; both share its Cripple and damage taken | looks: the lash winds round the nearest enemy as well, and leather hangs between the two until it snaps taut. |
+| Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan | looks: you crack from the side; the lash runs through all of them, and a strip of hide flies from each. |
+| Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal | looks: all the enemy's wounds gape at once in one short, dark splash. |
+| Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage | looks: a second crack without another swing: one more spark, and one more strip of hide flies. |
+| Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt | looks: a blade breaks off the lash, and from there one small splinter flies to each enemy, to twelve at most. |
+| Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile, but its lashes deal 78% less damage | looks: you ram the handle into the floor and walk away; the bladed lash turns round it without you. |
+| Your Whip Swing throws every enemy it strikes 4-6 meters away from you | looks: your boots kick them off their feet; they slide away on their backs, dust behind them, and get up again. |
+| Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | looks: the winch throws one lash at each enemy round it and reels them all in together. |
+| Enemies your Snare Line catches bleed at triple strength | same look, because the cut and its drops are the same and only the number over the enemy is larger. |
+| Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds | looks: the winch hangs small at your belt; its lash shoots out past you and reels one enemy in. |
 
 ### War Aura
 
@@ -1294,7 +1481,7 @@ For every weapon.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Feeding Dark** | A ring of small, closed mouths in the floor, quiet and dark. When an enemy dies, the nearest mouth opens and swallows it; a violet light runs under the floor to you. | One hand down toward the floor; you keep walking. |
+| **Feeding Dark** | Something huge swims under the floor and follows you: one long dark body under the stone, 5.5 meters, seen as through dirty ice, with long arms that trail behind it and dull eyes, one large and three small, that look at you and shut one after another. It goes its own way round you and sometimes passes right beneath your feet. When an enemy dies, the floor breaks open under it, two black jaws full of teeth come up, shut over it and take it down; a lump runs under the floor to you, and a dull violet light climbs your legs. At most three pairs of jaws at once; whoever else dies with them goes down where slabs of the floor crack and tip in. At a living Boss the jaws snap once beside its foot. | One hand down toward the floor; you keep walking. |
 
 ### What the Void's skill enchantments change
 
@@ -1406,5 +1593,5 @@ and without blood, which shows which enemy is maddened; small eyes show that Fal
 
 | Enchantment | What you see that is different |
 |---|---|
-| ● Feeding Dark: pays at half health | At half health the nearest mouth takes a first bite, and the violet light already runs to you. |
-| Feeding Dark: a longer Support skill | At each death the light does not end at your feet. It climbs into your weapon. |
+| ● Feeding Dark: pays at half health | At half health the jaws snap once at the enemy's legs, and a smaller lump already runs to you. |
+| Feeding Dark: a longer Support skill | At each death the lump does not end at your feet. It goes on into your weapon. |

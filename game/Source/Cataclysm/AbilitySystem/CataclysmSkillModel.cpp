@@ -76,6 +76,10 @@ namespace CataclysmSkillModelFile
 	constexpr float PlateGrowsInSeconds = 0.14f;
 	constexpr float PlateFallsForSeconds = 1.1f;
 	constexpr float PlateShrinksInSeconds = 0.25f;
+	/** How the cracks of the stone glow while it is worn, how much brighter at the first step, and how fast that is over. */
+	constexpr float CracksGlow = 0.8f;
+	constexpr float CracksBlaze = 2.6f;
+	constexpr float BlazesForSeconds = 0.35f;
 
 	/** Where a plate sits: from a bone toward the next one, how far along, and to which side of the leg it faces (degrees from the front). */
 	struct FPlatePlace
@@ -87,13 +91,19 @@ namespace CataclysmSkillModelFile
 		float LongCm;
 		float OutCm;
 	};
-	/** FROM THE FEET UP, right and left in turn. `Side` counts outward from the front, on either leg. */
+	/**
+	 * FROM THE FEET UP, right and left in turn. `Side` counts outward from the front, on either leg. FOUR AT A TIME, one step for each second that
+	 * the user stands: feet, shins, knees, hips. As large as they are since 2026-12-24: the ten smaller ones could not be seen from the game's distance.
+	 */
 	constexpr FPlatePlace OnTheLegs[] = {
-		{TEXT("foot_r"), TEXT("ball_r"), 0.45f, 0.0f, 17.0f, 6.0f},	  {TEXT("foot_l"), TEXT("ball_l"), 0.45f, 0.0f, 17.0f, 6.0f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.78f, 15.0f, 21.0f, 7.0f},  {TEXT("calf_l"), TEXT("foot_l"), 0.74f, 25.0f, 20.0f, 7.0f},
-		{TEXT("calf_l"), TEXT("foot_l"), 0.36f, -5.0f, 24.0f, 8.5f},  {TEXT("calf_r"), TEXT("foot_r"), 0.40f, 70.0f, 23.0f, 8.5f},
-		{TEXT("calf_r"), TEXT("foot_r"), 0.10f, 5.0f, 20.0f, 9.5f},	  {TEXT("calf_l"), TEXT("foot_l"), 0.08f, 60.0f, 21.0f, 9.5f},
-		{TEXT("thigh_r"), TEXT("calf_r"), 0.66f, 35.0f, 25.0f, 11.0f}, {TEXT("thigh_l"), TEXT("calf_l"), 0.62f, 30.0f, 26.0f, 11.0f}};
+		{TEXT("foot_r"), TEXT("ball_r"), 0.45f, 0.0f, 27.0f, 7.0f},		{TEXT("foot_l"), TEXT("ball_l"), 0.45f, 0.0f, 27.0f, 7.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.86f, 75.0f, 26.0f, 9.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.86f, 75.0f, 26.0f, 9.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.52f, 5.0f, 35.0f, 10.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.50f, -5.0f, 34.0f, 10.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.42f, 110.0f, 33.0f, 11.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.46f, 115.0f, 34.0f, 11.0f},
+		{TEXT("calf_r"), TEXT("foot_r"), 0.02f, 10.0f, 30.0f, 13.0f},	{TEXT("calf_l"), TEXT("foot_l"), 0.02f, 15.0f, 31.0f, 13.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.80f, 80.0f, 33.0f, 13.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.78f, 85.0f, 32.0f, 13.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.46f, 25.0f, 38.0f, 14.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.44f, 20.0f, 39.0f, 14.0f},
+		{TEXT("thigh_r"), TEXT("calf_r"), 0.18f, 85.0f, 42.0f, 16.0f},	{TEXT("thigh_l"), TEXT("calf_l"), 0.20f, 80.0f, 41.0f, 16.0f}};
 	static_assert(UE_ARRAY_COUNT(OnTheLegs) == ACataclysmSkillModel::MostPlates);
 
 	UMaterialInstanceDynamic* PaintedWith(const TCHAR* Path, UObject& Owner, FName DamageType, double Now)
@@ -300,6 +310,8 @@ bool ACataclysmSkillModel::RaiseAWood(FName SkillRow, FName DamageType, const FC
 	{
 		return false;
 	}
+	// THICKER THAN THE ONE IN A HAND: at its own size a shaft is one or two dots wide from the game's distance.
+	Scale *= 1.6f;
 
 	const FVector Along(Place.Toward.X - Place.At.X, Place.Toward.Y - Place.At.Y, 0.0);
 	// A LINE IS SEVERAL TIMES AS LONG AS IT IS WIDE. A circle's `Toward` may lie anywhere in it.
@@ -351,10 +363,10 @@ bool ACataclysmSkillModel::RaiseAWood(FName SkillRow, FName DamageType, const FC
 			continue;
 		}
 		Foot.Z = ItsZ;
-		// ITS POINT BETWEEN A WAIST AND A HEAD HIGH, leaning away from the middle as if it had been driven through from there.
+		// ITS POINT BETWEEN A CHEST AND A HAND ABOVE A HEAD HIGH, leaning away from the middle as if it had been driven through from there.
 		const FVector Out = bALine ? FQuat(FVector::UpVector, FMath::FRandRange(-2.4f, 2.4f)).RotateVector(Along.GetSafeNormal())
 								   : FVector(One.X, One.Y, 0.0).GetSafeNormal();
-		const float HighCm = FMath::FRandRange(105.0f, 168.0f);
+		const float HighCm = FMath::FRandRange(135.0f, 215.0f);
 		const FQuat Leans = FQuat(FVector::CrossProduct(FVector::UpVector, Out), FMath::DegreesToRadians(FMath::FRandRange(4.0f, 21.0f)));
 		const FQuat Turned = Leans * PointUp * FQuat(Striking.GetSafeNormal(), FMath::FRandRange(0.0f, UE_TWO_PI));
 		const FVector Point = Foot + Leans.RotateVector(FVector::UpVector) * HighCm;
@@ -381,6 +393,11 @@ int32 ACataclysmSkillModel::PlatesAt(float Strength)
 	return Strength <= 0.0f ? 0 : FMath::Clamp(FMath::CeilToInt(Strength * MostPlates - 0.001f), 1, MostPlates);
 }
 
+int32 ACataclysmSkillModel::LeftWithoutTheTopmostRing(int32 Worn)
+{
+	return Worn <= 0 ? 0 : FMath::Max((Worn - 1) / PlatesInARing * PlatesInARing, 1);
+}
+
 bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 {
 	using namespace CataclysmSkillModelFile;
@@ -392,7 +409,7 @@ bool ACataclysmSkillModel::GrowOnTheLegs(FName DamageType, const AActor& User)
 		return false;
 	}
 	// ITS CRACKS GLOW for as long as it is worn.
-	Paint->SetScalarParameterValue(TEXT("Glows"), 0.42f);
+	Paint->SetScalarParameterValue(TEXT("Glows"), CracksGlow);
 	FindTheFloor(User);
 	const FVector Ahead = User.GetActorForwardVector();
 	for (int32 Index = 0; Index < MostPlates; ++Index)
@@ -438,7 +455,7 @@ void ACataclysmSkillModel::FindTheFloor(const AActor& User)
 	FloorZ = static_cast<float>(User.GetActorLocation().Z) - User.GetSimpleCollisionHalfHeight();
 }
 
-void ACataclysmSkillModel::WearPlates(int32 Count)
+void ACataclysmSkillModel::WearPlates(int32 Count, bool bShatters)
 {
 	for (; PlatesWorn < Count; ++PlatesWorn)
 	{
@@ -459,7 +476,7 @@ void ACataclysmSkillModel::WearPlates(int32 Count)
 	}
 	while (PlatesWorn > Count)
 	{
-		BreakOff(--PlatesWorn, /*bShatters=*/false);
+		BreakOff(--PlatesWorn, bShatters);
 	}
 	SetActorTickEnabled(true);
 }
@@ -477,8 +494,8 @@ void ACataclysmSkillModel::BreakOff(int32 Index, bool bShatters)
 	const FVector Out = Plate->GetUpVector();
 	Plate->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	State.FlownSeconds = 0.0f;
-	State.Speed = Out * (bShatters ? FMath::FRandRange(230.0f, 420.0f) : FMath::FRandRange(45.0f, 90.0f))
-		+ FVector(0.0, 0.0, bShatters ? FMath::FRandRange(120.0f, 280.0f) : FMath::FRandRange(20.0f, 60.0f));
+	State.Speed = Out * (bShatters ? FMath::FRandRange(230.0f, 420.0f) : FMath::FRandRange(130.0f, 250.0f))
+		+ FVector(0.0, 0.0, bShatters ? FMath::FRandRange(120.0f, 280.0f) : FMath::FRandRange(70.0f, 160.0f));
 }
 
 void ACataclysmSkillModel::Tick(float DeltaSeconds)
@@ -486,6 +503,12 @@ void ACataclysmSkillModel::Tick(float DeltaSeconds)
 	using namespace CataclysmSkillModelFile;
 	Super::Tick(DeltaSeconds);
 	bool bMoves = false;
+	if (Blaze > 0.0f && Paint)
+	{
+		Blaze = FMath::Max(Blaze - DeltaSeconds / BlazesForSeconds, 0.0f);
+		Paint->SetScalarParameterValue(TEXT("Glows"), CracksGlow + CracksBlaze * Blaze * Blaze);
+		bMoves = true;
+	}
 	for (int32 Index = 0; Index < Plates.Num(); ++Index)
 	{
 		UStaticMeshComponent* const Plate = Plates[Index];
@@ -533,9 +556,27 @@ void ACataclysmSkillModel::Tick(float DeltaSeconds)
 void ACataclysmSkillModel::Strengthen(AActor& Shown, float Strength)
 {
 	ACataclysmSkillModel* const Its = Cast<ACataclysmSkillModel>(&Shown);
-	if (Its && Its->Kind == ECataclysmSkillModel::StoneOnTheLegs && !Its->bEnding && Its->PlatesWorn != PlatesAt(Strength))
+	if (!Its || Its->Kind != ECataclysmSkillModel::StoneOnTheLegs || Its->bEnding)
 	{
-		Its->WearPlates(PlatesAt(Strength));
+		return;
+	}
+	// AT THE FIRST STEP THE TOPMOST RING BURSTS OFF AT ONCE and every crack blazes. The rest breaks off one by one, as the bonus falls, and what
+	// burst off grows again only once the user stands.
+	const bool bFalls = Strength < Its->ToldStrength;
+	const bool bFirstStep = bFalls && Its->AtMostWhileWalking == MostPlates && Its->PlatesWorn > 0;
+	if (bFirstStep)
+	{
+		Its->AtMostWhileWalking = LeftWithoutTheTopmostRing(Its->PlatesWorn);
+		Its->Blaze = 1.0f;
+	}
+	else if (Strength > Its->ToldStrength)
+	{
+		Its->AtMostWhileWalking = MostPlates;
+	}
+	Its->ToldStrength = Strength;
+	if (const int32 Count = FMath::Min(PlatesAt(Strength), Its->AtMostWhileWalking); Its->PlatesWorn != Count)
+	{
+		Its->WearPlates(Count, /*bShatters=*/bFirstStep);
 	}
 }
 

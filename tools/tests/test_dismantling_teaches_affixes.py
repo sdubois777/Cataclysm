@@ -50,8 +50,8 @@ def test_a_dismantle_teaches_one_more_tier_or_the_affixs_own_at_most_seven() -> 
 
 def test_the_dismantle_plans_what_it_teaches_and_learns_it_once_done() -> None:
     craft = code(CRAFT_CPP)
-    plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(")
-    assert "Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));" in plan
+    plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanOf(")
+    assert "Plan.Teaches = UCataclysmForge::TaughtByDismantling(Item, LearnedAffixTiersFor(WorldContext));" in plan
     dismantle = body(craft, "ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(")
     learned = dismantle.find("LearnWhatTheForgeTaught(WorldContext, Done.Teaches, Done.TeachesEnchantments);")
     assert learned != -1, "a dismantle no longer learns what it teaches"

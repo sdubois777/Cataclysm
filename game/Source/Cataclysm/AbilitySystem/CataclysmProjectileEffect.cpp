@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -111,6 +112,7 @@ FCataclysmProjectileLook UCataclysmProjectileEffect::LookFor(const ACataclysmPro
 		return Look;
 	}
 	Look.bMayBeCulled = MayBeCulled(Projectile->GetOwner());
+	Look.bOfAnEnemy = UCataclysmElementVisuals::IsOfAnEnemy(Projectile->GetOwner());
 	if (!Projectile->bQuickCast)
 	{
 		Look.Scale = ScaleFor(Projectile->BodyRadiusCm);
@@ -186,6 +188,7 @@ UNiagaraComponent* UCataclysmProjectileEffect::AttachTo(
 	{
 		return nullptr;
 	}
+	Component->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 	if (!Look.bMayBeCulled)
 	{
 		Component->SetAllowScalability(false);
@@ -193,8 +196,7 @@ UNiagaraComponent* UCataclysmProjectileEffect::AttachTo(
 
 	FLinearColor Primary;
 	FLinearColor Secondary;
-	if (UCataclysmElementVisuals::ColoursFor(DamageTypeFor(Projectile), Primary,
-											 Secondary))
+	if (UCataclysmElementVisuals::ColoursFor(DamageTypeFor(Projectile), Look.bOfAnEnemy, Primary, Secondary))
 	{
 		// A QUICK CAST'S HUE IS ITS DAMAGE TYPE'S, brighter. The hue is what tells the player which resistance
 		// applies, so it is never replaced; only multiplied. Issue #2808.

@@ -676,7 +676,7 @@ namespace
 			}
 
 			// THE BOSS STANDS ON THE STAIRS, as every floor's boss stood before the room: the player crosses the room to
-			// it. Every rule that reads the boss against the exit -- the exit's light under Shadowy Enemies, the guide --
+			// it. Every rule that reads the boss against the exit -- the light at a Void floor's stairs, the guide --
 			// holds as it did.
 			Trial.Exit = Furthest;
 			Trial.BossSpot = Furthest;
@@ -2283,6 +2283,14 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 		FCataclysmFloorPlan Field;
 		FCataclysmFieldMaker::Make(Field, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
 		return Field;
+	}
+	// AND DEMONIC'S LAVA ISLANDS, whose outline comes from the dungeon's seed and the floor's number as a town's does.
+	if (Request.Layout == ECataclysmFloorLayout::LavaIslands)
+	{
+		FCataclysmFloorPlan Islands;
+		FCataclysmIslandMaker::Make(Islands, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		Islands.Islands.bLastFloor = Request.bLastFloor;
+		return Islands;
 	}
 
 	FCataclysmFloorPlan Plan;

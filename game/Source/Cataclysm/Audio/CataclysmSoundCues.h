@@ -83,7 +83,8 @@ struct CATACLYSM_API FCataclysmSoundCues
 	/**
 	 * The voice of the creature whose body mesh has this path, or null. A VOICE BELONGS TO THE ART PACK THE BODY COMES
 	 * FROM, so a creature that wears another body speaks with that body's voice, and one whose pack has no voice, or
-	 * whose pack is missing and which therefore has no mesh, is silent.
+	 * whose pack is missing and which therefore has no mesh, is silent. A body of our own comes from no pack: it speaks
+	 * with the voice that a small table in the .cpp gives its folder, and without a row there it is silent.
 	 */
 	static const FCataclysmSoundCue* VoiceFor(const FString& BodyMeshPath, bool bDeath);
 

@@ -40,8 +40,19 @@ struct CATACLYSM_API FCataclysmKneel
 	/** Kneels or gets up, as the enemy's state says now. */
 	static void Refresh(ACharacter* Enemy);
 
+	/** It goes down no sooner than so many seconds from now, for a blow whose striker is still seen on the way (Whip Swing), or for one
+	 * that lies on its back (`FCataclysmBodySlide::Tip`). One on its knee gets up for so long, once `Refresh` is asked. */
+	static void NotBefore(ACharacter* Enemy, float Seconds);
+
 	/** Whether it should be on its knee now: stunned, alive and not knocked down. */
 	static bool Kneels(const ACharacter* Enemy);
+
+	/** Whether this rule sets how fast the body's mesh plays now: a body without a clip of its own, until it stands again. */
+	static bool HoldsItsPace(ACharacter* Enemy);
+
+	/** How a body without a clip is leant and sunk by its sag now, in the space its mesh hangs in; nothing for one that does not sag. For whoever asks
+	 *  where a drawn body should be (`ACataclysmEnemyCharacter::BodySeenNow`). */
+	static FTransform SagNow(const ACharacter* Enemy);
 
 	/** The paths under which a body's clip may lie: the one that git does not hold, and our own. */
 	static TArray<FString> PathsFor(const FString& BodyName);

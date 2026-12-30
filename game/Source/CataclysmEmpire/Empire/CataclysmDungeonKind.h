@@ -98,4 +98,6 @@ enum class ECataclysmDungeonPlace : uint8
 	VoidTown,
 	/** War's battlefield before the city. */
 	WarField,
+	/** Demonic's islands in a sea of lava. */
+	LavaIslands,
 };

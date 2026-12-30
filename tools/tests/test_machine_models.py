@@ -76,14 +76,23 @@ def test_pictures_are_given_up_at_once_when_somebody_plays():
     assert waited(plays_from=30.0) == (False, 30.0)
 
 
-def test_only_a_run_of_nothing_but_costs_plays_the_packed_clips():
-    assert body_shots.measures_like_a_package("cost_imps+cost_mages")
-    assert not body_shots.measures_like_a_package("cost_imps+imps_wait")
-    assert not body_shots.measures_like_a_package("")
-    word = "CataclysmMeasureLikeAPackage"
-    source = (ROOT / "game/Source/Cataclysm/Character/CataclysmCreatureAnimInstance.cpp").read_text(encoding="utf-8")
-    assert f'TEXT("{word}")' in source, "the game no longer asks for the start word the tool gives it"
-    assert f'" -{word}"' in pathlib.Path(body_shots.__file__).read_text(encoding="utf-8")
+def test_the_game_never_asks_for_an_unpacked_clip():
+    """Only an editor holds one. The owner's build of 2026-12-24 stopped as soon as a servant put on its body; no test of the editor could see it."""
+    switches = re.compile(r"\bSet(?:DisableRetargeting|UseRAWData|UseSourceData)\s*\(")
+    unpacked = re.compile(r"\bGetBoneTransform\s*\([^;]*?\btrue\s*\)\s*;")
+    assert switches.search("GetRequiredBones().SetDisableRetargeting(true);")
+    assert unpacked.search("Clip.GetBoneTransform(First, Bone,\n FAnimExtractContext(0.0), /*bUseRawData=*/true);")
+    read, found = 0, []
+    for file in sorted((ROOT / "game/Source").rglob("*")):
+        if file.suffix not in (".cpp", ".h"):
+            continue
+        read += 1
+        text = file.read_text(encoding="utf-8")
+        # A TEST MAY READ THE UNPACKED CLIP to compare with it: tests are never packaged.
+        if switches.search(text) or ("Tests" not in file.parts and unpacked.search(text)):
+            found.append(file.name)
+    assert read > 500
+    assert not found, f"these stop the packaged game: {found}"
 
 
 def an_fbx(corners: list[tuple[float, float, float]]) -> bytes:

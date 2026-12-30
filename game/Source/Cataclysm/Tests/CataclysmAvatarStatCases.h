@@ -499,6 +499,7 @@ namespace CataclysmAvatarStatTest
 			 [](const FSingularityPlayer& Player, UWorld* World)
 			 {
 				 ACataclysmEnemyCharacter* Sane = StrikerAt(World, 5.0f, 0.0f);
+				 LooksAt(Player, Sane);
 				 Madden(Player, SingularityCreatureAt(World, -9.0f, 0.0f));
 				 return ChoiceOf(Sane) == Player.Character ? 1.0f : 0.0f;
 			 },

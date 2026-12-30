@@ -290,6 +290,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarOneOfThemTest,
 	ACataclysmEnemyCharacter* Sane = StrikerAt(Scene.World, 4.0f, 0.0f);
 	ACataclysmEnemyCharacter* Boss = StrikerAt(Scene.World, 0.0f, 4.0f, BossStep);
 	ACataclysmEnemyCharacter* Crazed = StrikerAt(Scene.World, -9.0f, 0.0f);
+	LooksAt(Player, Sane);
 	Player.Take({{Choice200, 1, 3}});
 	TestTrue(TEXT("control: with nobody mad near it attacks you"), ChoiceOf(Sane) == Player.Character);
 	Madden(Player, Crazed);

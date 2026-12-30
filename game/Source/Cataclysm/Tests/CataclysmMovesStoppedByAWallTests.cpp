@@ -663,14 +663,15 @@ bool FCataclysmNailDownRunsOnTest::RunTest(const FString&)
 		case ECase::Open:
 			TestEqual(TEXT("THE USER RUNS THE FULL 12 M. If not, DT_WeaponSkills may be older than the CSV"), UserAlong,
 					  12.0f * M, 10.0f);
-			TestTrue(TEXT("AND THE ENEMY LIES AT THEIR FEET, PAST THE OTHER"),
-					 FirstAlong > 9.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			// AHEAD, at the spear's point: ruled 2026-12-24. At a wall there is no room there, and it lies at the user's feet as before.
+			TestTrue(TEXT("AND THE ENEMY LIES AHEAD OF THEM, INSIDE THE BLOW'S 1.5 M"),
+					 FirstAlong - UserAlong > Touching - 5.0f && FirstAlong - UserAlong < 1.5f * M);
 			TestTrue(TEXT("and is pinned"), UCataclysmSkillEffects::IsPinned(First));
 			break;
 		case ECase::Wall:
 			TestTrue(TEXT("THE WALL STOPS THE USER"), StoppedAtTheWall(UserAlong));
 			TestTrue(TEXT("and the enemy lies at their feet"),
-					 FirstAlong > 4.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+					 FirstAlong > 4.0f * M && FMath::Abs(UserAlong - FirstAlong) < Touching + 20.0f);
 			TestTrue(TEXT("and is pinned there"), UCataclysmSkillEffects::IsPinned(First));
 			break;
 		case ECase::Boss:
@@ -764,8 +765,8 @@ bool FCataclysmCavalryChargeRunsOnTest::RunTest(const FString&)
 			TestTrue(TEXT("the first is struck"), LostBy(First) > 0.0f);
 			TestEqual(TEXT("THE USER RUNS THE FULL 8 M. If not, DT_WeaponSkills may be older than the CSV"), UserAlong,
 					  8.0f * M, 10.0f);
-			TestTrue(TEXT("AND THE FIRST LIES AT THEIR FEET, PAST THE OTHER"),
-					 FirstAlong > 4.0f * M && UserAlong - FirstAlong < Touching + 20.0f);
+			TestTrue(TEXT("AND THE FIRST LIES AHEAD OF THEM, INSIDE THE BLOW'S 1.5 M"),
+					 FirstAlong - UserAlong > Touching - 5.0f && FirstAlong - UserAlong < 1.5f * M);
 			break;
 		case ECase::Wall:
 			TestTrue(TEXT("THE WALL STOPS THE USER"), StoppedAtTheWall(UserAlong));
@@ -795,9 +796,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstEnemyInThePathTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Driving your sword into the first enemy in your path", "Bury your axe in the first enemy within 12 meters". EACH ROW'S
+ * "Driving your sword into the first enemy in your path", "Bury your axe in the enemy nearest your cursor". EACH ROW'S
  * OWN CELL, out of the imported table: one enemy 4 m along and one 5.2 m along, both on the line (Emberhaul's ends at the
- * first and reaches 1.5 m further), and the first alone is struck by the blow. CONTROL: the cell without `MaxTargets=1` strikes both, as the two rows did until 2026-12-23. No clock
+ * first, where its user points, and reaches 1.5 m further), and the first alone is struck by the blow. CONTROL: the cell without `MaxTargets=1` strikes both, as the two rows did until 2026-12-23. No clock
  * runs, so the ground Emberhaul leaves has burnt nobody yet.
  */
 bool FCataclysmFirstEnemyInThePathTest::RunTest(const FString&)
@@ -834,7 +835,8 @@ bool FCataclysmFirstEnemyInThePathTest::RunTest(const FString&)
 			const FString Cell =
 				bOwnCell ? Row->ShapeParams : Row->ShapeParams.Replace(TEXT("MaxTargets=1; "), TEXT(""));
 			UCataclysmMovementSkill* Skill = Grant(User, *Cell, *Row->SkillName);
-			if (!TestTrue(TEXT("set-up: it is used"), UseAimedAt(User, Skill, Origin + FVector(8.0f * M, 0.0f, 0.0f))))
+			if (!TestTrue(TEXT("set-up: it is used"), UseAimedAt(User, Skill, Row->SkillName == TEXT("Emberhaul") ? First->GetActorLocation()
+																														: Origin + FVector(8.0f * M, 0.0f, 0.0f))))
 			{
 				return false;
 			}
@@ -935,7 +937,7 @@ bool FCataclysmGameChoosesInSightTest::RunTest(const FString&)
 				}
 				else
 				{
-					TestTrue(*(What + TEXT("control: it goes to the nearest")), AlongCm > 5.0f * M);
+					TestTrue(*(What + TEXT("control: it goes to the one aimed at, the nearest")), AlongCm > 5.0f * M);
 					TestTrue(*(What + TEXT("control: and strikes it")), LostBy(Near) > 0.0f);
 				}
 			}

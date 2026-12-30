@@ -147,18 +147,19 @@ def test_every_mesh_path_is_content_and_every_scale_is_positive():
             "a weapon nobody can see, which is what an empty Mesh is for.")
 
 
-#: The owner's ruling recorded on issue #1130 on 2026-09-14: one scale for the
-#: four two-handed bases that draw a one-handed mesh scaled up.
-TWO_HANDED_SCALE = 1.75
-SCALED_TWO_HANDED = ("Greatsword", "Greataxe", "Warhammer", "Two-Handed Crossbow")
+#: The two-handed bases that draw a one-handed mesh scaled up. 1.75 was set on
+#: issue #1130 on 2026-09-14 under the owner's delegation, for all four. The
+#: Two-Handed Crossbow's 1.40 was chosen from pictures on 2026-12-24.
+SCALED_TWO_HANDED = {"Greatsword": 1.75, "Greataxe": 1.75, "Warhammer": 1.75, "Two-Handed Crossbow": 1.4}
 #: Already two-handed meshes in the pack, drawn as they are.
 NATIVE_TWO_HANDED = ("Spear", "Staff")
 
 
-def test_the_four_scaled_two_handed_bases_share_the_ruled_scale():
+def test_the_four_scaled_two_handed_bases_have_their_ruled_scales():
     """Issue #1130: the owner reported the two-handed weapons too small at 1.45
-    and 1.25, and the ruling of 2026-09-14 drew all four at 1.75. The Spear and
-    the Staff are two-handed meshes already and stay at 1.
+    and 1.25, and the ruling of 2026-09-14 drew all four at 1.75; the crossbow, 156 cm
+    wide then, is at 1.40 since 2026-12-24. The Spear and the Staff are two-handed
+    meshes already and stay at 1.
 
     Read from game/Data/WeaponMeshes.csv, which the Weapon Meshes sheet of
     docs/All_Things_Cataclysm.xlsx generates, so a workbook edit that moves one
@@ -166,11 +167,11 @@ def test_the_four_scaled_two_handed_bases_share_the_ruled_scale():
     """
     scales = {row["BaseName"]: float(row["Scale"]) for row in rows(WEAPON_MESHES)}
 
-    for name in SCALED_TWO_HANDED:
+    for name, ruled in SCALED_TWO_HANDED.items():
         assert name in scales, f"{name} has no row in WeaponMeshes.csv"
-        assert scales[name] == pytest.approx(TWO_HANDED_SCALE), (
-            f"{name} is drawn at {scales[name]}, not the {TWO_HANDED_SCALE} ruled "
-            "on issue #1130 on 2026-09-14 for the four scaled two-handed bases.")
+        assert scales[name] == pytest.approx(ruled), (
+            f"{name} is drawn at {scales[name]}, not at its ruled {ruled}: docs/DECISIONS.md, "
+            "2026-11-21 (issue #1130) and 2026-12-24 (the Two-Handed Crossbow).")
     for name in NATIVE_TWO_HANDED:
         assert name in scales, f"{name} has no row in WeaponMeshes.csv"
         assert scales[name] == pytest.approx(1.0), (

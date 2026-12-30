@@ -269,19 +269,19 @@ float A = Noise.Sample(NoiseSampler, float2(Along, P.y) / 31 + 0.2).r, B = Noise
 float Crumbs = Noise.Sample(NoiseSampler, float2(Along + P.y, Across) / 5.5).r;
 float Goes = saturate((Now - Ends) / 0.5), Comes = saturate((Now - From) / 0.05);
 // ITS EDGE IS ROUGH, and at the end eats its way inward.
-float In = WideCm * 0.5 * (1 - 1.15 * Goes) - abs(Across) + (A - 0.5) * 5 + (Crumbs - 0.5) * 3 * (1 + 2 * Goes);
-float On = smoothstep(0.0, 1.2, In) * step((Along + Half) / max(2.4 * Half, 1), Comes * 1.05);
+float In = WideCm * 0.5 * (1 - 1.15 * Goes) - abs(Across) + ((A - 0.5) * 0.36 + (Crumbs - 0.5) * 0.24 * (1 + 2 * Goes)) * WideCm;
+float On = smoothstep(0.0, 0.1 * WideCm, In) * step((Along + Half) / max(2.4 * Half, 1), Comes * 1.05);
 On *= smoothstep(Half, Half * 0.86, abs(P.x)) * (Now < From ? 0 : 1);
 // THE FINGERS LEFT STREAKS, and where the body is worn it shows through.
 Cover = On * lerp(0.35, 0.94, smoothstep(0.30, 0.55, B * 0.75 + Crumbs * 0.35)) * (Goes > 0 ? step(Goes, 0.2 + Crumbs * 1.1) : 1);
 Skin = normalize(N);
 Rough = 0.97;
 Metal = 0;
-float3 Skins = lerp(float3(0.42, 0.40, 0.36), float3(0.66, 0.64, 0.60), Crumbs);
+float3 Skins = lerp(float3(0.215, 0.205, 0.185), float3(0.390, 0.378, 0.350), Crumbs);
 Glow = Skins * Lift;
 return Skins;
 """
-STRIPE_NUMBERS = {"Middle": 128.0, "Half": 19.0, "WideCm": 12.0, "From": 0.0, "Ends": 1.0e9, "Lift": 0.05}
+STRIPE_NUMBERS = {"Middle": 128.0, "Half": 19.0, "WideCm": 7.0, "From": 0.0, "Ends": 1.0e9, "Lift": 0.02}
 #: BRACED GUARD: a layer over the player's own shield. Its dents lie where these are, across and up as a share of the shield's half, with their size as a
 #: share of its narrower half. Worked out in the shield's own measures, because that model belongs to a pack and nothing of it is made here.
 DENTS = """

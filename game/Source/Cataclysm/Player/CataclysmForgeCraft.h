@@ -357,7 +357,7 @@ public:
 	static TArray<FName> LearnedEnchantmentsFor(const UObject* WorldContext);
 
 	/**
-	 * Every enchantment that can be learned (every benefit row but a set's) in `game/Data/EnchantmentsPositive.csv`, in
+	 * Every enchantment that can be learned (`UCataclysmForge::IsLearnableEnchantment`) in `game/Data/EnchantmentsPositive.csv`, in
 	 * the table's order, each with its sentence, its slot tags, whether it is a skill's or an aura's, and whether the
 	 * character playing has learned it: what the Learned tab lists. How to group or filter it is the screen's.
 	 */
@@ -560,6 +560,14 @@ public:
 	 * ("Take the piece off before dismantling it.").
 	 */
 	static FCataclysmForgeDismantle DismantlePlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
+
+	/** The same for a piece that is in no cell: one that is about to drop, which Auto-Loot dismantles (2026-12-30). */
+	static FCataclysmForgeDismantle DismantlePlanOf(const UObject* WorldContext, const FCataclysmItem& Item);
+
+	/** Learns what a dismantle taught, and saves nothing. True when the account's record changed, which the caller saves; a
+	 *  Solo Self-Found character's learning is in its character record. */
+	static bool LearnWhatWasTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught,
+								   const TArray<FName>& Enchantments);
 
 	/**
 	 * Dismantle the carried piece at a target, through `DoItemCraft`, instantly (D2): no gold, no days, no residue, no

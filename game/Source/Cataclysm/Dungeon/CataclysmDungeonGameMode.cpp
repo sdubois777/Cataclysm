@@ -8,8 +8,10 @@
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmGraspingArms.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Dungeon/CataclysmRuleModel.h"
 
 #include "AbilitySystem/CataclysmRegeneration.h"
 
@@ -22,6 +24,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmSilence.h"
@@ -55,7 +58,9 @@
 #include "Player/CataclysmPowerScore.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmVoidFloorLooks.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 // For the footprints Demonic Guide's guide leaves. Issue #2862.
 #include "Dungeon/CataclysmFunerealProcession.h"
@@ -101,6 +106,7 @@
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Dungeon/CataclysmSoulEmber.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
+#include "Character/CataclysmCryptSkeletonCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
@@ -130,7 +136,7 @@
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
+#include "Dungeon/CataclysmLowFog.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorBrief.h"
@@ -169,10 +175,27 @@
 namespace
 {
 	/** What stays of a floor object this choice used up. */
-	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, bool bAtOnce)
+	void DungeonGameModeLeaveTheUsed(const FCataclysmPlacedMemory& Was, FName ChoiceKey, const ACataclysmDungeonFloor* Floor,
+									 bool bAtOnce)
 	{
 		const bool bOther = Was.IsSet() && !ChoiceKey.IsNone() && Was.Row->OtherChoice == ChoiceKey;
-		ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+		const ACataclysmPlacedWreck* Left =
+			ACataclysmPlacedWreck::Leave(Was, bOther ? ECataclysmPlacedState::Other : ECataclysmPlacedState::Gone, bAtOnce);
+		if (!Left || !Floor || !Floor->IsBuilt())
+		{
+			return;
+		}
+		// WHAT IT SETS ROUND ITSELF, a planted banner's small flags, stands only where there is floor.
+		uint32 OnTheFloor = 0;
+		for (const FCataclysmPlacedPart& Part : Was.Row->Parts)
+		{
+			if (Part.Sign != INDEX_NONE
+				&& Floor->GetPlan().IsFloor(Floor->CellOfWorld(Left->Look->GetComponentTransform().TransformPositionNoScale(Part.Place))))
+			{
+				OnTheFloor |= 1u << Part.Sign;
+			}
+		}
+		Left->Look->SetSigns(OnTheFloor, bAtOnce);
 	}
 
 	/** The banner held long enough: a second cloth. */
@@ -324,7 +347,7 @@ namespace
 		GCataclysmDungeonLayoutOverride,
 		TEXT("Which layout family carves the floor. -1 uses the game mode's own "
 			 "setting, 0 Halls, 1 Caverns, 2 Arena. For the Void's town use Cataclysm.VoidTown, "
-			 "for War's field Cataclysm.WarField."),
+			 "for War's field Cataclysm.WarField, for Demonic's islands Cataclysm.LavaIslands."),
 		ECVF_Default);
 
 	/**
@@ -987,16 +1010,6 @@ static TAutoConsoleVariable<float> CVarTrickOrTreatRoll(
 	TEXT("raises two creatures, from 50 hastes the player. -1 rolls normally."),
 	ECVF_Cheat);
 
-/**
- * Pins the angle `BringCreaturesNear` looks along, in degrees, for tests. -1 draws it. Issue #2219: the angle was drawn
- * and could not be repeated, so a collapse that brought no creatures could not be reproduced.
- */
-static TAutoConsoleVariable<float> CVarBringCreaturesAngle(
-	TEXT("Cataclysm.BringCreaturesAngle"),
-	-1.0f,
-	TEXT("Pin the angle, in degrees, at which creatures a rule brings arrive beside their point. -1 draws it."),
-	ECVF_Cheat);
-
 /** Pins the angle Echo Chamber fires its copy at, in degrees. -1 draws it. Issue #41. */
 static TAutoConsoleVariable<float> CVarEchoChamberAngle(
 	TEXT("Cataclysm.EchoChamberAngle"),
@@ -1204,13 +1217,6 @@ namespace
 	{
 		const float Pinned = CVarTrickOrTreatRoll.GetValueOnAnyThread();
 		return Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
-	}
-
-	/** The angle `BringCreaturesNear` looks along, in radians: the pinned one, or a draw. */
-	float DungeonGameModeBringCreaturesAngle()
-	{
-		const float Pinned = CVarBringCreaturesAngle.GetValueOnAnyThread();
-		return Pinned >= 0.0f ? FMath::DegreesToRadians(Pinned) : FMath::FRandRange(0.0f, 2.0f * PI);
 	}
 
 	/** The angle Echo Chamber fires its copy at, in radians: the pinned one, or a draw. */
@@ -1450,6 +1456,9 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// A TIMED DUNGEON'S CLOCK, every frame so that the time on the screen is the time left.
 	StepTheTimedClock(DeltaSeconds);
 
+	// A CHASM'S PULL, every frame as the Death boss's is: a quarter second's worth at once would be a jerk.
+	PullTowardsTheChasms(DeltaSeconds);
+
 	// THE DEATH BOSS'S MARKED GRAVES OPEN AS ITS CHANNEL ENDS, on the frame and not on the next beat, so a grave is open
 	// before its headstone's first glow at 3 s. One test of a bool on every other frame.
 	OpenTheMarkedGravesIfTheChannelEnded();
@@ -1497,6 +1506,10 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// with only Contagious Touch, or none -- it never ran. The window's whole
 	// suite found it.
 	StepPlayersFollowers();
+
+	// AND WHAT IS SEEN OF THE RULES THAT COUNT DEATHS, here for the reason above: the Blood Gates are not among the rules that
+	// function lists.
+	ShowWhatTheRulesCount();
 
 	// AND THE DEATH ARENA'S HEADSTONES, here for the reason above: the arena carries none of the rules that function
 	// lists but Necrotic Ground. Nothing on any other floor, which holds no headstone.
@@ -1920,6 +1933,7 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	Dungeon.bLayoutChosenByHand = (GCataclysmDungeonLayoutOverride >= 0
 		&& GCataclysmDungeonLayoutOverride < static_cast<int32>(ECataclysmFloorLayout::Count))
 		|| BoundDungeon() == nullptr;
+	Dungeon.bOfTheEmpire = BoundDungeon() != nullptr;
 	Dungeon.bNeedsHalls = ModifiersNeedHalls(Dungeon.Modifiers);
 	Dungeon.Place = BoundDungeon() != nullptr ? BoundDungeon()->Place : ECataclysmDungeonPlace::Carved;
 	Dungeon.ModifierPool = DungeonModifierPool;
@@ -1973,6 +1987,7 @@ FCataclysmFloorRequest ACataclysmDungeonGameMode::FloorRequestFor(int32 DungeonS
 	// A boss room on every floor whose brief puts a boss at the exit; the generator gives an arena none.
 	Request.bExitAlongTheWalk = !FloorWantsSections();
 	Request.bBossRoom = FloorBrief.bBossAtTheExit;
+	Request.bLastFloor = IsOnTheLastFloor();
 	return Request;
 }
 
@@ -2868,6 +2883,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 											   UCataclysmDungeonModifierEffects::IllusoryEnemiesSalt),
 		FloorNumber));
 	TGuardValue<bool> IllusionsWhileBuilding(bIllusionsFromTheFloorsSeed, true);
+	TGuardValue<bool> TheFloorsOwn(bFillingTheFloor, true);
 
 	// FIRST, because this is called again every time the floor is replaced.
 	//
@@ -2980,7 +2996,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
 		if (IsValid(*It) && (It->IsA<APawn>() || It->IsA<ACataclysmFloorObject>() || It->IsA<ACataclysmGroundZone>()
-							 || It->IsA<ACataclysmDungeonStairs>()))
+							 || It->IsA<ACataclysmDungeonStairs>() || It->IsA<ACataclysmRuleModel>()))
 		{
 			StoodBeforePlacement.Add(*It);
 		}
@@ -2990,6 +3006,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		StoodBeforePlacement.Reset();
 		bPlacingTheFloorsObjects = false;
 	};
+
+	// THE BLOOD ALTAR'S MODEL FIRST, where the game has it, so that nothing below is placed on its cell.
+	ShowTheBloodAltar(/*bAtOnce=*/true);
 
 	// AND FORCED TITHES, ONCE A FLOOR OR WAVE, before the branch below: a Horde arena asks a tithe of each wave but the
 	// last, as the row asks one at "the end of each floor". Leaving the last altar unpaid owes the angels, brought at
@@ -3128,11 +3147,6 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// #41.
 		PlaceTheWarBanner();
 
-		// AND SHADOWY ENEMIES, FOR THE SAME REASON: a new arena's light zones are chosen again, and a Horde arena's
-		// waves keep them. Issues #1820 and #41.
-		ForgetTheShadowLights();
-		PlaceTheShadowLights();
-
 		// AND OBSIDIAN SARCOPHAGI, FOR THE SAME REASON; a Horde arena's waves keep its coffin and its count.
 		// Issues #1820 and #41.
 		ForgetTheSarcophagi();
@@ -3155,6 +3169,13 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// candidate. Before the creatures below, which may stand on a chasm: creatures do not fall. Forgotten above,
 		// before the first object was placed. Issues #1820 and #41.
 		PlaceTheChasms();
+
+		// AND WHAT A CHASM, THE DARK FLOOR'S FOG, A SEAL AND A LIGHT ARE SEEN AS, ASKED FOR NOW, so none of them comes a
+		// moment late the first time it is seen. Only on a floor that shows one.
+		if (!ThoseInTheDarkChasmCells.IsEmpty() || ThePlayerIsOnTheDarkFloor() || IsAHollow() || !VoidlingLightCells.IsEmpty())
+		{
+			FCataclysmReadyAssets::LoadAhead(FCataclysmVoidFloorLooks::Files(), /*bWait=*/false);
+		}
 
 		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, those that are left, AFTER EVERYTHING THAT CLOSES A CELL: its way is
 		// chosen round the statues, the chasms and the things that are as wide as they look. Issue #3025. Those are kept as
@@ -3297,6 +3318,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 			// AND ITS MODIFIERS FROM THE SAME SEED AND PLACE, under a salt of their own. Issue #2669.
 			TGuardValue<int32> ModifiersFromTheFloor(
 				ModifierSeedNow, ModifierSeedForPlacement(PlacementIndex, ModifiersFromTheFloorSalt));
+			// AND, ON THE DARK FLOOR, THE MODIFIERS ITS RAISE TO HERALD ADDS, under theirs (`RaiseForTheDarkFloor`).
+			TGuardValue<int32> DarkFloorModifiersFromTheFloor(
+				DarkFloorModifierSeedNow, ModifierSeedForPlacement(PlacementIndex, DarkFloorModifiersSalt));
 			// AND THE CATACLYSM BOSS PUT ON ITS RUNG RATHER THAN DRAWN, on the last floor of the Cataclysm boss dungeon.
 			// Issue #1324 slice 6d. Every other placement draws, as before.
 			const int32 PlacedRung = PopulationRungFor(Placement);
@@ -3329,13 +3353,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 					NoteTheRiftBoss(Enemy);
 				}
 
-				// ON THE DARK FLOOR EACH CREATURE THE FLOOR PLACES IS ONE RUNG HIGHER THAN IT WAS DRAWN, held to Herald.
-				// Here, as it is placed and before any rule below chooses among the floor's creatures by rung.
-				// Issues #1820 and #41, ruled 2026-10-09.
-				if (bOnTheDarkFloor)
-				{
-					RaiseForTheDarkFloor(Enemy, Placement.Cell, PlacementIndex);
-				}
+				// ON THE DARK FLOOR IT STANDS AT HERALD ALREADY: `SpawnPlacedCreature` raised it as it was placed, before any
+				// rule below chooses among the floor's creatures by rung. Issues #1820 and #41.
 				NoteThePack(Enemy, Placement);
 
 				// AND THE SECTION OF THE CELL IT WAS PLACED ON, none on a floor with no sections. The one place a
@@ -3645,9 +3664,31 @@ void ACataclysmDungeonGameMode::NoteAPull(float Seconds)
 	}
 }
 
+FRotator ACataclysmDungeonGameMode::FacingAPlayerWithin(const FVector& From, float WithinCm, const FRotator& Otherwise) const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return Otherwise;
+	}
+	double NearestCm = WithinCm;
+	FRotator Facing = Otherwise;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APawn* Player = It->IsValid() ? (*It)->GetPawn() : nullptr;
+		const FVector Toward = Player ? (Player->GetActorLocation() - From) * FVector(1.0, 1.0, 0.0) : FVector::ZeroVector;
+		if (!Toward.IsNearlyZero() && Toward.Size() <= NearestCm)
+		{
+			NearestCm = Toward.Size();
+			Facing = Toward.Rotation();
+		}
+	}
+	return Facing;
+}
+
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
-	int32 FixedRung)
+	int32 FixedRung, bool bOnThePlayersSide, TSubclassOf<ACataclysmEnemyCharacter> InItsPlace)
 {
 	UWorld* World = GetWorld();
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
@@ -3663,6 +3704,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
 		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
+		: InItsPlace ? InItsPlace
 		: ClassAtRungHere(ClassFor(Placement.Creature), FixedRung);
 	if (!Class)
 	{
@@ -3685,10 +3727,18 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	// FACING THE WAY THE PLAYER WILL COME FROM, flattened so nothing leans
 	// back to look up a slope. It costs nothing and it means a group reads as
 	// waiting rather than as six creatures pointing in six directions.
+	//
+	// ONE THAT ARRIVES WHILE THE FLOOR IS PLAYED FACES A PLAYER WITHIN ITS NOTICE, so that a rule which sends enemies at
+	// the player sends some that see them: an enemy sees in a cone since 2026-12-24 (issue #3188).
 	FVector Toward = CurrentFloor->EntranceWorld() - Where;
 	Toward.Z = 0.0f;
-	const FRotator Facing = Toward.IsNearlyZero()
+	FRotator Facing = Toward.IsNearlyZero()
 		? FRotator::ZeroRotator : Toward.Rotation();
+	if (!bFillingTheFloor)
+	{
+		Facing = FacingAPlayerWithin(
+			Where, Class.GetDefaultObject()->SightRadiusCm() * FMath::Max(0.0f, SightRadiusMultiplier), Facing);
+	}
 
 	ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
 		Class, Where, Facing, SpawnParams);
@@ -3772,11 +3822,25 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	// `ArrivingSightRadiusMultiplier`.
 	Enemy->SightRadiusMultiplier = SightRadiusMultiplier;
 
+	// AND ON THE DARK FLOOR EVERY ENEMY IS A HERALD, the owner's of 2026-12-26: "every enemy in there should be a Herald".
+	// HERE, WHERE EVERY PLACED CREATURE IS MADE, so that no rule which adds one there can forget it: until 2026-12-30 only
+	// the floor's own population was raised, and what Necrotic Bloom, a sarcophagus and the others added stood at Common.
+	// NOT ONE THAT STANDS ON THE PLAYER'S SIDE, and never lowered: one built above Herald, a boss, keeps its rung.
+	if (bOnTheDarkFloor && !bOnThePlayersSide)
+	{
+		RaiseForTheDarkFloor(Enemy, Placement.Cell, DarkFloorModifierSeedNow);
+	}
+
 	return Enemy;
 }
 
+int32 ACataclysmDungeonGameMode::RankAskedOnThisFloor(int32 Asked) const
+{
+	return bOnTheDarkFloor ? UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor(Asked) : Asked;
+}
+
 void ACataclysmDungeonGameMode::RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell,
-												   int32 PlacementIndex)
+												   int32 ModifierSeed)
 {
 	if (!IsValid(Enemy) || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
@@ -3793,10 +3857,11 @@ void ACataclysmDungeonGameMode::RaiseForTheDarkFloor(ACataclysmEnemyCharacter* E
 	// the new rung's score, as the owner ruled on 2026-12-17 (`RaiseAtItsNewRungsStrength`) -- which fills both pools,
 	// and then the modifiers the new rung carries, which draws only the shortfall.
 	// THE ADDED MODIFIERS FROM THE FLOOR TOO, under their own salt, as the rest of the creature's placement is (#2669,
-	// ruled 2026-11-01): the raise is fixed by the rung the floor's seed drew, so this draw can be as well.
+	// ruled 2026-11-01): the raise is fixed by the rung the floor's seed drew, so this draw can be as well. NOUGHT FOR ONE
+	// A RULE ADDS WHILE THE FLOOR IS PLAYED, which draws from its identity and the clock, as all it carries does.
 	RaiseAtItsNewRungsStrength(Enemy, Rung);
 	const int32 ModifiersBefore = Enemy->ModifierRows.Num();
-	Enemy->DrawModifiersForRarity(ModifierSeedForPlacement(PlacementIndex, DarkFloorModifiersSalt)); // A dark floor's: its raise's modifiers from the floor.
+	Enemy->DrawModifiersForRarity(ModifierSeed); // A dark floor's: its raise's modifiers from the floor.
 	DarkFloorRaisesThatDrew += Enemy->ModifierRows.Num() > ModifiersBefore ? 1 : 0;
 
 	// AND STOOD AGAIN ON ITS CELL NOW ITS SIZE IS KNOWN, as `SpawnPlacedCreature` does after the rung it drew: a
@@ -4296,6 +4361,11 @@ void ACataclysmDungeonGameMode::StandTheStairsClearOfTheBoss()
 	const bool bItsRoom = CurrentFloor && CurrentFloor->IsACataclysmsRoom();
 	Stairs->SetActorHiddenInGame(bItsRoom && CataclysmBossNow() != nullptr);
 	Stairs->SetActorEnableCollision(!bItsRoom);
+	if (bItsRoom && !Stairs->IsHidden())
+	{
+		// SEEN FOR THE FIRST TIME AS THE BOSS DIES, so nobody has seen a grate on them that could fall.
+		ShowTheStairsGrate(/*bAtOnce=*/true);
+	}
 }
 
 FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
@@ -4440,8 +4510,8 @@ void ACataclysmDungeonGameMode::HandleStairsTaken()
 	// and #41. `ACataclysmDungeonStairs::ArriveAt` stops its watch before announcing, so
 	// a refusal that did not start it again would leave stairs that never answer, even
 	// once the gate had opened. A player standing on them goes down on the first look
-	// after it opens. THE STAIRS THEMSELVES SHOW NOTHING: no system in the interface
-	// shows the player a message, so the floor panel's line is this rule's interface.
+	// after it opens. NO SYSTEM IN THE INTERFACE SHOWS THE PLAYER A MESSAGE: the floor panel's
+	// line says it, and what lies on the stairs, the wings, the seal or the grate, shows it.
 	// AND EVERY OTHER ROW THAT SEALS THEM: the stairs open only when every one releases. Issues #1820 and #41.
 	if (!StairsSealedBy().IsEmpty())
 	{
@@ -4499,7 +4569,8 @@ bool ACataclysmDungeonGameMode::IsTheFinalFloorForItsBoss() const
 	const int32 Floors = ChooseTotalFloors();
 
 	// NEVER THE DARK FLOOR, which may carry the final floor's number and has no boss. Issues #1820 and #41.
-	return !bOnTheDarkFloor && Floors > 1 && FloorBrief.FloorNumber >= Floors;
+	// AND ONE FLOOR IS ENOUGH IN A DUNGEON OF THE EMPIRE, as `BossAtTheExit` answers. The owner, 2026-12-27.
+	return !bOnTheDarkFloor && (Floors > 1 || BoundDungeon() != nullptr) && FloorBrief.FloorNumber >= Floors;
 }
 
 void ACataclysmDungeonGameMode::NoteDeathForNothingIsForgotten(
@@ -5204,6 +5275,17 @@ void ACataclysmDungeonGameMode::StepVision(ACataclysmPlayerCharacter* Player)
 	}
 	Player->SetSightDarkness(PlayerSightRadius);
 
+	// AND THE DARK FLOOR LIES IN FOG beyond what is seen there (`ACataclysmDarkFog`). It is taken away as the dark floor is
+	// left, and goes of itself where this is not reached again.
+	if (bOnTheDarkFloor)
+	{
+		ACataclysmDarkFog::Keep(DarkFog, Player, PlayerSightRadius);
+	}
+	else if (ACataclysmDarkFog* const Left = DarkFog.Get())
+	{
+		Left->Destroy();
+	}
+
 	// EVERY CREATURE BEYOND IT HIDDEN, measured flat, and every one within it, or on a floor with unlimited sight,
 	// shown again if it was this that hid it. ONLY THE CREATURE: what it sends -- a telegraph on the ground, a
 	// projectile -- is its own actor and stays drawn, so a hidden creature's attack can still be read and dodged, as
@@ -5305,7 +5387,7 @@ void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)
 		}
 		const float Cm = FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation());
 		if (!Effects::BloodBondMayBond(Enemy->RarityStep, DiedAsAFloorsBoss(Enemy), Cm,
-										 Enemy->NoticesFromCm()))
+										 Enemy->NoticesFromCm(), RankAskedOnThisFloor(Effects::BloodBondRung)))
 		{
 			continue;
 		}
@@ -5710,6 +5792,7 @@ int32 ACataclysmDungeonGameMode::RaiseTheFallenNear(ACataclysmEnemyCharacter* Ra
 					* ACataclysmLichCharacter::RaisedHealthShare);
 		}
 		FloorEnemies.Add(Risen);
+		ACataclysmEnemyController::TellOfItsMakersNotice(Raiser, Risen);
 		++Raised;
 		UE_LOG(LogCataclysm, Log, TEXT("Raise the Fallen: %s raised a %s at %.0f%% health"),
 			   Raiser ? *Raiser->GetName() : TEXT("nobody"), CataclysmDungeonCreatureName(Dead.Kind),
@@ -5935,6 +6018,7 @@ void ACataclysmDungeonGameMode::StepEchoesOfThePast(ACataclysmPlayerCharacter* P
 		if (One.Attack >= 0 && Echo->EnemyAbilities().IsValidIndex(One.Attack)
 			&& !(UCataclysmSilence::IsSilenced(Echo) && !Echo->EnemyAbilities()[One.Attack].bIsBasicAttack))
 		{
+			const FCataclysmEnemyVisuals::FScopedAttack Its(Echo, One.Attack, Player->GetActorLocation());
 			Echo->UseEnemyAbility(One.Attack, Player, Player->GetActorLocation());
 		}
 		else
@@ -7021,7 +7105,7 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	ACataclysmGraveRisenCharacter* Risen = World->SpawnActor<ACataclysmGraveRisenCharacter>(
-		Class, Where, FRotator::ZeroRotator, Spawn);
+		Class, Where, FacingAPlayerWithin(Where, Class.GetDefaultObject()->SightRadiusCm(), FRotator::ZeroRotator), Spawn);
 	if (!Risen)
 	{
 		return nullptr;
@@ -7040,6 +7124,7 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	GiveTheRisenTheBosssFigures(*Risen, Boss, /*bFullHealth=*/true);
 	CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Risen));
 	GraveRisen.Add(Risen);
+	ACataclysmEnemyController::TellOfItsMakersNotice(&Boss, Risen);
 	// AND IT CLIMBS OUT, from below the height it was raised at, doing nothing hostile until it stands (slice 3c, G6).
 	// RAISED BY WHAT ITS RUNG ADDED TO ITS HALF HEIGHT: `Where` stands a creature of the class's own size, and the
 	// Herald rung makes it 1.728 times that, which would otherwise leave its lower part in the ground when it stands.
@@ -7310,6 +7395,12 @@ void ACataclysmDungeonGameMode::OpenAndCloseTheGraves(const ACataclysmEnemyChara
 			* FCataclysmOpenGrave::HitShareOfTheBossPerSecond;
 		OpenGraves[Index] = ACataclysmGroundZone::SpawnForTheFloor(
 			const_cast<ACataclysmEnemyCharacter*>(Boss), Centre, Centre, FCataclysmOpenGrave::RadiusCm, PerSecond);
+		if (ACataclysmGroundZone* const Lies = OpenGraves[Index].Get())
+		{
+			// ITS LONG SIDE AWAY FROM THE HEADSTONE, which stands at its head.
+			Lies->SetActorRotation(FVector(Place.X, Place.Y, 0.0).Rotation());
+			Lies->LieAs(ECataclysmFloorKind::Grave);
+		}
 		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d's grave opens, %.1f a second"), Index, PerSecond);
 	}
 }
@@ -7487,7 +7578,9 @@ void ACataclysmDungeonGameMode::StepNecroticBloom()
 			}
 			else
 			{
+				// IT SWELLS UNTIL ITS NEXT WAVE COMES.
 				Seen->ShowAwake(One.Waves > 0);
+				Seen->ShowProgress(One.SecondsSinceLastWave / Effects::NecroticBloomSecondsBetween);
 			}
 		}
 		if (!Effects::NecroticBloomWaveIsDue(One.SecondsSinceLastWave, One.Waves))
@@ -7640,7 +7733,7 @@ bool ACataclysmDungeonGameMode::CreatureCannotMove(const AActor* Creature)
 {
 	// A FLOOR SOURCE, OR A CREATURE DESIGNED NOT TO WALK, asked of the design and not of the kind. Until 2026-11-27 this
 	// named the Corrupted Sentinel; since the owner's "Walk everywhere" it walks to the player and can be led out of
-	// Shadowy Enemies' dark or Necrotic Ground's fog, so the coordinating session took it off the list (2026-11-27).
+	// Necrotic Ground's fog, so the coordinating session took it off the list (2026-11-27).
 	// The Void Nexus is the one creature designed not to walk. A creature that has not begun play has no designed speed
 	// yet (`ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond`) and is not counted.
 	if (Creature == nullptr)
@@ -7655,7 +7748,7 @@ bool ACataclysmDungeonGameMode::CreatureCannotMove(const AActor* Creature)
 	return Enemy && Enemy->HasActorBegunPlay() && Enemy->DesignedWalkSpeedCmPerSecond <= 0.0f;
 }
 
-UExponentialHeightFogComponent* ACataclysmDungeonGameMode::NecroticGroundFogNow() const
+ACataclysmLowFog* ACataclysmDungeonGameMode::NecroticGroundFogNow() const
 {
 	return IsValid(NecroticGroundFog) ? NecroticGroundFog.Get() : nullptr;
 }
@@ -7952,12 +8045,12 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	Boss->ContributedModifiers = Strength.ExtraModifiers;
 	if (!bRestored)
 	{
-		// THE ARENA'S MULTIPLE OF ITS HEALTH, ALWAYS: 1.75 at tier 1 (2026-12-18) and five from tier 2 (2026-12-05), and
-		// the contributions' share on top. AND OF ITS DAMAGE, 0.053 at tier 1 (2026-12-18) and nothing from tier 2, with
-		// the contributions' damage on top. Every other figure is written only when it moves, so a boss given nothing at
-		// tier 2 is otherwise built as it was before slice S4.
+		// THE ARENA'S MULTIPLE OF ITS HEALTH AND OF ITS DAMAGE AT THIS TIER, ALWAYS, and the contributions' share on top. A
+		// boss whose own fight already lasts longer takes a share of the health multiple (the Warlord, from tier 2). Every
+		// other figure is written only when it moves.
 		const int32 Tier = DifficultyTierIn(this);
-		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier(Tier) * Strength.HealthMultiplier);
+		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier(Tier)
+						* Boss->ShareOfTheArenasHealth(Tier) * Strength.HealthMultiplier);
 		const float DamageMultiplier = CataclysmArenaBossDamageMultiplier(Tier) * Strength.DamageMultiplier;
 		if (DamageMultiplier != 1.0f)
 		{
@@ -7992,7 +8085,8 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 								   "the character is level %d"),
 		   *Boss->GetName(),
 		   Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f,
-		   CataclysmArenaBossHealthMultiplier(TierNow), TierNow, UCataclysmSkillEffects::WeaponDamageOf(Its),
+		   CataclysmArenaBossHealthMultiplier(TierNow) * Boss->ShareOfTheArenasHealth(TierNow), TierNow,
+		   UCataclysmSkillEffects::WeaponDamageOf(Its),
 		   CataclysmArenaBossDamageMultiplier(TierNow), Facing ? Facing->GetCharacterLevel() : 0);
 }
 
@@ -8126,7 +8220,7 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	// the boss that wins the run takes the hoard alone. The coordinating session's ruling of 2026-12-09 on #3047, from
 	// the owner's "Nobody likes doing a hard fight and getting nothing for it". THE FLOORS ARE THE FLOORS WALKED
 	// (`ChooseTotalFloors`, one arena), so 2 items: one at the tier's best rarity and one a rung below. PAID ONCE, on
-	// the same flag as the hoard. `IsTheFinalFloorForItsBoss` is not asked: it needs more than one floor.
+	// the same flag as the hoard.
 	bCataclysmHoardDropped = true;
 	if (!bWinsTheRun)
 	{
@@ -8257,7 +8351,9 @@ void ACataclysmDungeonGameMode::MakeTheCursedAbomination(ACataclysmEnemyCharacte
 	{
 		return;
 	}
-	const float Stronger = Dungeon->AbominationMultiplier();
+	// WITH THOSE KILLED IN THIS RUN COUNTED NOW. The count rises only as a lair is cleared, so it is the same on entering,
+	// on the last wave and after a load, which reads the health from the save and the damage and gear from here.
+	const float Stronger = EmpireRun()->AbominationMultiplierFor(EmpireDungeonId);
 	Boss->bIsTheCursedAbomination = true;
 	Boss->AbominationGearMore = Stronger;
 	// ITS HEALTH, the starting health, which a save keeps (`FCataclysmSavedCreature`), so only when it is first made.
@@ -8270,8 +8366,8 @@ void ACataclysmDungeonGameMode::MakeTheCursedAbomination(ACataclysmEnemyCharacte
 	}
 	Boss->SetAbominationDamageMultiplier(Stronger);
 	UE_LOG(LogCataclysm, Log, TEXT("Abomination lair: the Cursed Abomination %s stands on floor %d, %d cities fallen "
-								   "when the lair appeared, %.3f times as strong"),
-		   *Boss->GetName(), FloorNumber, Dungeon->CitiesFallenBefore, Stronger);
+								   "when the lair appeared, %d killed before it, %.3f times as strong"),
+		   *Boss->GetName(), FloorNumber, Dungeon->CitiesFallenBefore, EmpireRun()->AbominationsKilled(), Stronger);
 }
 
 int32 ACataclysmDungeonGameMode::RiftAltarsOnThisFloor() const
@@ -9876,10 +9972,14 @@ void ACataclysmDungeonGameMode::StepPortalUnleashing()
 
 		// THE CLOCK RUNS WHILE THE CAP IS FULL, so a creature killed after ten seconds is replaced on the next beat.
 		One.SecondsSinceLastSent += BeatSeconds;
-		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, and until it has come.
+		// AN EYE LOOKS OUT TWO SECONDS BEFORE A CREATURE COMES, then two arms push the tear apart, until it has come.
 		if (ACataclysmFloorSourceCharacter* Seen = DungeonGameModeSource(One.Portal))
 		{
-			Seen->ShowAwake(Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + 2.0f, One.Sent.Num()));
+			constexpr float ShownBefore = 2.0f;
+			const float Shown = One.SecondsSinceLastSent - (Effects::PortalUnleashingSecondsBetween - ShownBefore);
+			const bool bComes = Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent + ShownBefore, One.Sent.Num());
+			Seen->ShowAwake(bComes);
+			Seen->ShowProgress(bComes ? FMath::Max(0.02f, Shown / ShownBefore) : 0.0f);
 		}
 		if (!Effects::PortalUnleashingSendsNow(One.SecondsSinceLastSent, One.Sent.Num()))
 		{
@@ -10029,7 +10129,8 @@ void ACataclysmDungeonGameMode::PlaceTheGuide()
 	FCataclysmEnemyPlacement Placement;
 	Placement.Cell = CurrentFloor->CellOfWorld(CurrentFloor->EntranceWorld());
 	Placement.Creature = ECataclysmDungeonCreature::Imp;
-	ACataclysmEnemyCharacter* Guide = SpawnPlacedCreature(Placement, /*SightRadiusMultiplier=*/1.0f, /*FixedRung=*/0);
+	ACataclysmEnemyCharacter* Guide = SpawnPlacedCreature(Placement, /*SightRadiusMultiplier=*/1.0f, /*FixedRung=*/0,
+															/*bOnThePlayersSide=*/true);
 	if (!Guide)
 	{
 		return;
@@ -10100,6 +10201,8 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 	}
 
 	// ONE RANDOM ELITE OF THIS FLOOR'S OWN CREATURES, never a floor's boss; A COMMON RAISED TO ELITE when there is none.
+	// ON THE DARK FLOOR BOTH RANKS ARE READ AS THAT FLOOR RAISED THEM (`RankAskedOnThisFloor`): one of its Heralds, which
+	// keeps its rank. Until 2026-12-30 the dark floor, where every enemy is a Herald, had no Plaguebearer.
 	TArray<ACataclysmEnemyCharacter*> Elites;
 	TArray<ACataclysmEnemyCharacter*> Commons;
 	for (ACataclysmEnemyCharacter* Enemy : CurrentWave)
@@ -10109,11 +10212,11 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 		{
 			continue;
 		}
-		if (Enemy->RarityStep == Effects::PlaguebearerRung)
+		if (Enemy->RarityStep == RankAskedOnThisFloor(Effects::PlaguebearerRung))
 		{
 			Elites.Add(Enemy);
 		}
-		else if (Enemy->RarityStep == 0)
+		else if (Enemy->RarityStep == RankAskedOnThisFloor(0))
 		{
 			Commons.Add(Enemy);
 		}
@@ -11269,25 +11372,19 @@ bool ACataclysmDungeonGameMode::FloorGetsSections(const FCataclysmFloorPlan& Pla
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	// ONE CONDITION, IN ONE PLACE, ruled 2026-10-08: the floor carries Lightforged Walls, is Halls, is not a Horde
-	// arena, and does not carry Shadowy Enemies. Under that row a creature takes no damage unless lit and still counts
-	// as standing, and its light zones are placed without regard to sections, so a character with no fire damage
-	// could be unable to clear a section. A second row that needs sections adds its key to the first line.
+	// ONE CONDITION, IN ONE PLACE, ruled 2026-10-08: the floor carries Lightforged Walls, is Halls and is not a Horde
+	// arena. A second row that needs sections adds its key to the first line. A FLOOR CARRYING SHADOWY ENEMIES WAS
+	// REFUSED until 2026-12-30, while that row made creatures nothing could hurt outside its lights.
 	//
 	// FRAGMENTED REALITY IS THE SECOND ROW, ruled 2026-10-08: sections are planned when either row is on the floor.
-	// The refusal under Shadowy Enemies is kept for both, because it is made here, before sections are planned;
-	// with Fragmented Reality alone on such a floor the row does nothing. Barriers stand only with Lightforged
-	// Walls: see `SectionBarriersStandOnThisFloor`.
+	// Barriers stand only with Lightforged Walls: see `SectionBarriersStandOnThisFloor`.
 	//
-	// SIEGE LINES IS THE THIRD, 2026-12-03: its barricades stand on the boundaries' lines. The refusal under Shadowy
-	// Enemies is kept for it too, though its barricades wait on no creature, so a floor carrying both does without
-	// Siege Lines. A judgement by the writing session, which keeps this one condition in one place.
+	// SIEGE LINES IS THE THIRD, 2026-12-03: its barricades stand on the boundaries' lines.
 	return (FloorBrief.Modifiers.Contains(FName(Effects::LightforgedWallsKey))
 			|| FloorBrief.Modifiers.Contains(FName(Effects::FragmentedRealityKey))
 			|| FloorBrief.Modifiers.Contains(FName(Effects::SiegeLinesKey)))
 		&& Plan.Layout == ECataclysmFloorLayout::Halls
-		&& !FloorBrief.bWaveWalksIn
-		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+		&& !FloorBrief.bWaveWalksIn;
 }
 
 void ACataclysmDungeonGameMode::RaiseTheSiegeLines()
@@ -11666,18 +11763,27 @@ bool ACataclysmDungeonGameMode::AnObstacleMayClose(const TArray<FIntPoint>& Cell
 													ClosedSectionBarrierCells());
 	}
 
-	// ON A FLOOR WITH CHASMS EVERY CHASM IS COUNTED AS CLOSED IN THIS QUESTION, so no obstacle raised later leaves a
-	// way that can only be walked over a chasm. A judgement by the writing session, resting on the ruling that the
-	// floor can always be crossed without falling. Only on this copy: a chasm stays walkable in the floor's plan.
-	// The chasm `From` stands on is left open, because the question refuses a `From` that is not walkable and would
-	// then refuse every obstacle while the player stands there. A chasm cell among `Cells` is refused, being Solid
-	// on the copy.
-	FCataclysmFloorPlan ChasmsClosed = CurrentFloor->GetPlan();
+	// ON A FLOOR WITH CHASMS THE THREE BY THREE CELLS OF EVERY CHASM ARE COUNTED AS CLOSED IN THIS QUESTION, as they are
+	// where the chasms are chosen (`UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn`): so no obstacle raised
+	// later leaves a way that can only be walked within 6 metres of a chasm's middle, where its pull is not walked out of.
+	// Until 2026-12-30 it was the chasm's own cell, from when a chasm did not pull. Only on this copy: every such cell
+	// stays walkable in the floor's plan. A cell of them among `Cells` is refused, being Solid on the copy.
+	//
+	// OF THE THREE BY THREE THAT `From` STANDS IN ONLY THE CHASM'S OWN CELL IS CLOSED, and not that when it is `From`: the
+	// question refuses a `From` that is not walkable or that reaches nothing, and would then refuse every obstacle while
+	// the player stands there.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	FCataclysmFloorPlan ChasmsClosed = Plan;
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
 	{
-		if (Chasm != From)
+		const TArray<FIntPoint> Block = UCataclysmDungeonModifierEffects::ThoseInTheDarkBlockOf(Plan, Chasm);
+		const bool bFromIsInIt = Block.Contains(From);
+		for (const FIntPoint& Cell : Block)
 		{
-			ChasmsClosed.Fill(Chasm);
+			if (Cell != From && (!bFromIsInIt || Cell == Chasm))
+			{
+				ChasmsClosed.Fill(Cell);
+			}
 		}
 	}
 	return CataclysmFloorCanBlockBesideBarriers(ChasmsClosed, Cells, From, Held, ClosedSectionBarrierCells());
@@ -11910,14 +12016,95 @@ void ACataclysmDungeonGameMode::StepAngelicWardens(ACataclysmPlayerCharacter* Pl
 // and #41. Ruled 2026-10-08 and 2026-10-09.
 // ---------------------------------------------------------------------------
 
-int32 ACataclysmDungeonGameMode::ThoseInTheDarkChasmZonesDrawn() const
+int32 ACataclysmDungeonGameMode::ThoseInTheDarkChasmsOpen() const
 {
-	int32 Drawn = 0;
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& Mark : ThoseInTheDarkChasmZones)
+	return ThoseInTheDarkChasmsNow().Num();
+}
+
+TArray<ACataclysmChasm*> ACataclysmDungeonGameMode::ThoseInTheDarkChasmsNow() const
+{
+	TArray<ACataclysmChasm*> Open;
+	for (const TWeakObjectPtr<ACataclysmChasm>& One : ThoseInTheDarkChasms)
 	{
-		Drawn += Mark.IsValid() ? 1 : 0;
+		if (ACataclysmChasm* Chasm = One.Get())
+		{
+			Open.Add(Chasm);
+		}
 	}
-	return Drawn;
+	return Open;
+}
+
+bool ACataclysmDungeonGameMode::AChasmPullsAt(const FVector& Point, FVector* OutMiddle) const
+{
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || ThoseInTheDarkFallsNoted != 0)
+	{
+		return false;
+	}
+	// THE NEAREST ONLY: the pull is one pull, as a well's is. Two are 20 metres or more apart, so no place is within two.
+	double NearestCm = UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm;
+	FIntPoint Nearest(INDEX_NONE, INDEX_NONE);
+	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
+	{
+		const double Cm = FVector::Dist2D(CurrentFloor->WorldOfCell(Chasm), Point);
+		if (Cm <= NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Chasm;
+		}
+	}
+	// NOT THROUGH A WALL: a chasm in the next room pulls nobody. One line across the plan, from where they stand to its middle.
+	if (Nearest.X == INDEX_NONE
+		|| UCataclysmDungeonModifierEffects::ThoseInTheDarkAWallIsBetween(
+			CurrentFloor->GetPlan(), CurrentFloor->CellPositionOfWorld(Point), FVector2D(Nearest)))
+	{
+		return false;
+	}
+	if (OutMiddle)
+	{
+		*OutMiddle = CurrentFloor->WorldOfCell(Nearest);
+	}
+	return true;
+}
+
+bool ACataclysmDungeonGameMode::AMovementSkillCarries(const ACataclysmPlayerCharacter& Player)
+{
+	const UCharacterMovementComponent* const Moves = Player.GetCharacterMovement();
+	return UCataclysmMovementSkill::IsCarriedByASkill(&Player) || UCataclysmMovementSkill::IsInTheAir(&Player)
+		|| (Moves && Moves->HasRootMotionSources());
+}
+
+void ACataclysmDungeonGameMode::PullTowardsTheChasms(float DeltaSeconds)
+{
+	if (ThoseInTheDarkChasmCells.IsEmpty() || ThoseInTheDarkFallsNoted != 0 || !(DeltaSeconds > 0.0f))
+	{
+		return;
+	}
+	// THE PLAYER ONLY, as only the player falls. BY THE ONE STEP EVERY STEADY PULL MAKES: a wall holds, an immunity to
+	// crowd control stops it, resistance shortens it. A LONG FRAME PULLS NO FURTHER THAN A LONG BEAT WOULD.
+	const float Seconds = FMath::Min(DeltaSeconds, LongestBeatSeconds);
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		// A MOVEMENT SKILL GETS THEM OUT: nothing pulls while one carries them, and it pulls again the moment it ends.
+		FVector Middle;
+		if (!IsValid(*It) || UCataclysmSkillEffects::IsDead(*It) || AMovementSkillCarries(**It)
+			|| !AChasmPullsAt(It->GetActorLocation(), &Middle))
+		{
+			continue;
+		}
+		// FASTER THE NEARER: as fast as Death's boss where it begins, 6 metres a second at the hole's edge.
+		const float CmPerSecond = ACataclysmChasm::PullCmPerSecondAt(
+			static_cast<float>(FVector::Dist2D(It->GetActorLocation(), Middle)));
+		if (CmPerSecond > 0.0f)
+		{
+			UCataclysmSkillEffects::DrawSteadily(ACataclysmFloorHazardSource::ForFloor(GetWorld()), *It, Middle, CmPerSecond * Seconds);
+		}
+	}
+}
+
+float ACataclysmDungeonGameMode::DarkFloorLootMoreIn(UWorld* World)
+{
+	const ACataclysmDungeonGameMode* Mode = InWorld(World);
+	return Mode && Mode->bOnTheDarkFloor ? UCataclysmDungeonModifierEffects::ThoseInTheDarkLootMore : 1.0f;
 }
 
 TArray<FIntPoint> ACataclysmDungeonGameMode::ChooseTheChasmCells(int32 RulesApplied, int32& OutWalkable,
@@ -11925,135 +12112,47 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::ChooseTheChasmCells(int32 RulesAppl
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	TArray<FIntPoint> Chosen;
 	OutWalkable = 0;
 	if (OutRefusedByRule)
 	{
-		OutRefusedByRule->Init(0, ChasmRuleCrossable);
+		OutRefusedByRule->Init(0, Effects::ThoseInTheDarkRuleCrossable);
 	}
 	if (!CurrentFloor || !CurrentFloor->IsBuilt())
 	{
-		return Chosen;
+		return {};
 	}
 	const ACataclysmDungeonFloor& Floor = *CurrentFloor;
-	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 
-	// EVERY WALKABLE CELL OF THE PLAN AS IT STANDS, ROW BY ROW, THEN SHUFFLED ON THE RULE'S OWN STREAM. The stream is
-	// made from the plan's seed as `PlanTheGatedShortcuts` makes its own, with this rule's salt, so the same dungeon
-	// seed and floor give the same order. `FloorSourceCells` drew on the global random until issue #2342 and now
-	// draws on a stream made the same way, with its calling rule's salt. A closed section
-	// barrier's cell and a standing statue's cell are Solid in the plan and are not among them.
-	TArray<FIntPoint> Candidates;
-	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
-	{
-		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
-		{
-			Candidates.Add(Plan.CellAt(Index));
-		}
-	}
-	OutWalkable = Candidates.Num();
-	const int32 ChasmsAsked = OutWalkable / Effects::ThoseInTheDarkWalkableCellsPerChasm;
-	FRandomStream ChasmStream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, ThoseInTheDarkSalt));
-	for (int32 Index = Candidates.Num() - 1; Index > 0; --Index)
-	{
-		Candidates.Swap(Index, ChasmStream.RandRange(0, Index));
-	}
-
-	// WHAT THE RULES READ. The held cells are what every obstacle placement reads. The barriers' cells are every
-	// boundary's, closed or open. `Crossing` is the plan with every chasm chosen so far closed; the floor's own plan
-	// is never changed.
-	const FVector EntranceAt = Floor.WorldOfCell(Plan.Entrance);
-	TSet<FIntPoint> Held = CellsHeldOrWarned();
+	// WHAT THE RULES READ OF THIS FLOOR BESIDES ITS PLAN; the rules themselves are `Effects::ThoseInTheDarkChasmCellsOn`,
+	// which reads a plan alone. The held cells are what every obstacle placement reads. The barriers' cells are every
+	// boundary's, closed or open.
+	Effects::FThoseInTheDarkGround Ground;
+	Ground.Held = CellsHeldOrWarned();
 
 	// THE FLOOR'S OWN CHASM CELLS ARE NOT HELD AGAINST THIS DRAW. When the floor's chasms are chosen there are none
 	// yet and this does nothing. When a test asks for the draw again on a floor that has its chasms, they are held
 	// cells, by the list and by their marks, and would each be refused.
 	for (const FIntPoint& Own : ThoseInTheDarkChasmCells)
 	{
-		Held.Remove(Own);
+		Ground.Held.Remove(Own);
 	}
-	TSet<FIntPoint> OnABarrier;
 	for (const TArray<FIntPoint>& Boundary : FloorSections.Boundaries)
 	{
-		OnABarrier.Append(Boundary);
+		Ground.OnABarrier.Append(Boundary);
 	}
-	const TArray<FIntPoint> ClosedBarriers = ClosedSectionBarrierCells();
-	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(Floor);
-	FCataclysmFloorPlan Crossing = Plan;
+	Ground.ClosedBarriers = ClosedSectionBarrierCells();
+
 	// WITH THE THINGS THAT ARE AS WIDE AS THEY LOOK: a chasm beside one in a passage would leave the chasm as the only way.
-	const auto LeavesTheWaysRoundThings = [&Floor, &Solid, &ClosedBarriers, &Crossing](const FIntPoint& Cell)
+	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(Floor);
+	if (!Solid.IsEmpty())
 	{
-		if (Solid.IsEmpty())
+		Ground.EveryWayRoundThingsStaysOpen = [&Floor, &Solid, &Ground](const FCataclysmFloorPlan& Shut)
 		{
-			return true;
-		}
-		FCataclysmFloorPlan Shut = Crossing;
-		Shut.Fill(Cell);
-		return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
-			Shut, ClosedBarriers, Solid, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
-	};
-	const auto IsBesideOneOf = [](const TArray<FIntPoint>& Cells, FIntPoint Cell)
-	{
-		return Cells.Contains(Cell + FIntPoint(1, 0)) || Cells.Contains(Cell + FIntPoint(-1, 0))
-			|| Cells.Contains(Cell + FIntPoint(0, 1)) || Cells.Contains(Cell + FIntPoint(0, -1));
-	};
-	const auto NoteRefusedBy = [OutRefusedByRule](int32 Rule)
-	{
-		if (OutRefusedByRule)
-		{
-			++(*OutRefusedByRule)[Rule - 1];
-		}
-	};
-
-	for (const FIntPoint& Cell : Candidates)
-	{
-		if (Chosen.Num() >= ChasmsAsked)
-		{
-			break;
-		}
-
-		// RULE 1: NOT WITHIN 20 METRES OF THE ENTRANCE, measured flat between the middles of the two cells, AND NEVER
-		// THE STAIRS' CELL.
-		const bool bNearTheEntranceOrOnTheStairs = Cell == Plan.Exit
-			|| FVector::Dist2D(Floor.WorldOfCell(Cell), EntranceAt) < Effects::ThoseInTheDarkClearOfTheEntranceCm;
-		if (RulesApplied >= ChasmRuleEntranceAndStairs && bNearTheEntranceOrOnTheStairs)
-		{
-			NoteRefusedBy(ChasmRuleEntranceAndStairs);
-			continue;
-		}
-
-		// RULE 2: NOT A CELL ANOTHER RULE HOLDS, AND NOT A SECTION BARRIER'S CELL, CLOSED OR OPEN.
-		const bool bHeldOrOnABarrier = Held.Contains(Cell) || OnABarrier.Contains(Cell);
-		if (RulesApplied >= ChasmRuleHeldAndBarriers && bHeldOrOnABarrier)
-		{
-			NoteRefusedBy(ChasmRuleHeldAndBarriers);
-			continue;
-		}
-
-		// RULE 3: NO TWO SIDE BY SIDE, the four neighbours, so each chasm is one cell and can be walked round.
-		const bool bBesideAChosenChasm = IsBesideOneOf(Chosen, Cell);
-		if (RulesApplied >= ChasmRuleNoTwoSideBySide && bBesideAChosenChasm)
-		{
-			NoteRefusedBy(ChasmRuleNoTwoSideBySide);
-			continue;
-		}
-
-		// RULE 4: THE FLOOR CAN STILL BE CROSSED WITHOUT FALLING. The question every obstacle is asked, of this one
-		// cell, from the entrance, on the plan with the chasms already chosen closed: with every section barrier
-		// treated as open no walkable cell is stranded, and with the barriers shut no area is split.
-		const TArray<FIntPoint> Alone = {Cell};
-		if (RulesApplied >= ChasmRuleCrossable
-			&& (!CataclysmFloorCanBlockBesideBarriers(Crossing, Alone, Plan.Entrance, Held, ClosedBarriers)
-				|| !LeavesTheWaysRoundThings(Cell)))
-		{
-			NoteRefusedBy(ChasmRuleCrossable);
-			continue;
-		}
-
-		Chosen.Add(Cell);
-		Crossing.Fill(Cell);
+			return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
+				Shut, Ground.ClosedBarriers, Solid, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
+		};
 	}
-	return Chosen;
+	return Effects::ThoseInTheDarkChasmCellsOn(Floor.GetPlan(), Ground, RulesApplied, OutWalkable, OutRefusedByRule);
 }
 
 ACataclysmDungeonGameMode::FThoseInTheDarkRuleCounts ACataclysmDungeonGameMode::ThoseInTheDarkCountsRuleByRule() const
@@ -12062,17 +12161,18 @@ ACataclysmDungeonGameMode::FThoseInTheDarkRuleCounts ACataclysmDungeonGameMode::
 	FThoseInTheDarkRuleCounts Counts;
 	int32 Walkable = 0;
 	TArray<int32> Refused;
-	Counts.AfterTheEntranceAndStairs = ChooseTheChasmCells(ChasmRuleEntranceAndStairs, Walkable).Num();
-	Counts.AfterHeldAndBarriers = ChooseTheChasmCells(ChasmRuleHeldAndBarriers, Walkable).Num();
-	Counts.AfterNoTwoSideBySide = ChooseTheChasmCells(ChasmRuleNoTwoSideBySide, Walkable).Num();
-	Counts.AfterTheCrossingQuestion = ChooseTheChasmCells(ChasmRuleCrossable, Walkable, &Refused).Num();
+	using Effects = UCataclysmDungeonModifierEffects;
+	Counts.AfterTheEntranceAndStairs = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleEntranceAndStairs, Walkable).Num();
+	Counts.AfterHeldAndBarriers = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleHeldAndBarriers, Walkable).Num();
+	Counts.AfterNoTwoNear = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleApart, Walkable).Num();
+	Counts.AfterTheCrossingQuestion = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleCrossable, Walkable, &Refused).Num();
 	Counts.WalkableNow = Walkable;
-	if (Refused.Num() == ChasmRuleCrossable)
+	if (Refused.Num() == Effects::ThoseInTheDarkRuleCrossable)
 	{
-		Counts.RefusedNearTheEntranceOrOnTheStairs = Refused[ChasmRuleEntranceAndStairs - 1];
-		Counts.RefusedHeldOrOnABarrier = Refused[ChasmRuleHeldAndBarriers - 1];
-		Counts.RefusedBesideAChasm = Refused[ChasmRuleNoTwoSideBySide - 1];
-		Counts.RefusedByTheCrossingQuestion = Refused[ChasmRuleCrossable - 1];
+		Counts.RefusedNearTheEntranceOrTheStairs = Refused[Effects::ThoseInTheDarkRuleEntranceAndStairs - 1];
+		Counts.RefusedHeldOrOnABarrier = Refused[Effects::ThoseInTheDarkRuleHeldAndBarriers - 1];
+		Counts.RefusedNearAChasm = Refused[Effects::ThoseInTheDarkRuleApart - 1];
+		Counts.RefusedByTheCrossingQuestion = Refused[Effects::ThoseInTheDarkRuleCrossable - 1];
 	}
 	return Counts;
 }
@@ -12119,7 +12219,7 @@ void ACataclysmDungeonGameMode::PlaceTheChasms()
 	// THE DRAW IS MADE ONCE, WITH EVERY RULE, ruled 2026-10-09. What each rule cost is not counted in play; a test
 	// asks `ThoseInTheDarkCountsRuleByRule` for that.
 	int32 Walkable = 0;
-	ThoseInTheDarkChasmCells = ChooseTheChasmCells(ChasmRuleCrossable, Walkable);
+	ThoseInTheDarkChasmCells = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleCrossable, Walkable);
 	ThoseInTheDarkCount.Walkable = Walkable;
 	ThoseInTheDarkCount.Asked = Walkable / Effects::ThoseInTheDarkWalkableCellsPerChasm;
 	ThoseInTheDarkCount.Placed = ThoseInTheDarkChasmCells.Num();
@@ -12129,14 +12229,11 @@ void ACataclysmDungeonGameMode::PlaceTheChasms()
 
 void ACataclysmDungeonGameMode::ForgetTheChasms()
 {
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : ThoseInTheDarkChasmZones)
+	for (ACataclysmChasm* Chasm : ThoseInTheDarkChasmsNow())
 	{
-		if (ACataclysmGroundZone* Mark = One.Get())
-		{
-			Mark->Destroy();
-		}
+		Chasm->Destroy();
 	}
-	ThoseInTheDarkChasmZones.Reset();
+	ThoseInTheDarkChasms.Reset();
 	ThoseInTheDarkChasmCells.Reset();
 	ThoseInTheDarkCount = FThoseInTheDarkCount();
 	ThoseInTheDarkFallsNoted = 0;
@@ -12152,22 +12249,21 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 		return;
 	}
 
-	// THE MARK OVER EACH CHASM, MADE AGAIN WHENEVER ONE IS MISSING, as Shadowy Enemies' light zones are. A
-	// floor-lasting ground zone on the middle of the cell, drawn in the Void type's colours. It deals no damage and
-	// carries no effect, so its sweep asks nothing of anyone.
-	if (ThoseInTheDarkChasmZones.Num() != ThoseInTheDarkChasmCells.Num())
+	// THE HOLE OVER EACH CHASM (`ACataclysmChasm`), MADE AGAIN WHENEVER ONE IS MISSING, as Shadowy Enemies' light zones
+	// are, on the middle of the cell. It only draws. ONE WHOSE PICTURES WERE STILL LOADING IS ASKED AGAIN.
+	if (ThoseInTheDarkChasms.Num() != ThoseInTheDarkChasmCells.Num())
 	{
-		ThoseInTheDarkChasmZones.SetNum(ThoseInTheDarkChasmCells.Num());
+		ThoseInTheDarkChasms.SetNum(ThoseInTheDarkChasmCells.Num());
 	}
-	ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
 	for (int32 Index = 0; Index < ThoseInTheDarkChasmCells.Num(); ++Index)
 	{
-		if (!ThoseInTheDarkChasmZones[Index].IsValid() && Source)
+		if (ACataclysmChasm* Chasm = ThoseInTheDarkChasms[Index].Get())
 		{
-			const FVector Where = CurrentFloor->WorldOfCell(ThoseInTheDarkChasmCells[Index]);
-			ThoseInTheDarkChasmZones[Index] = ACataclysmGroundZone::SpawnForTheFloor(
-				Source, Where, Where, Effects::ThoseInTheDarkMarkRadiusCm, 0.0f,
-				/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Void")));
+			Chasm->Dress();
+		}
+		else
+		{
+			ThoseInTheDarkChasms[Index] = ACataclysmChasm::Open(World, CurrentFloor->WorldOfCell(ThoseInTheDarkChasmCells[Index]));
 		}
 	}
 
@@ -12191,8 +12287,7 @@ bool ACataclysmDungeonGameMode::APlayerWouldFallAt(const FVector& Point, FIntPoi
 	}
 	// Ruled 2026-10-09: the place that falls is the place that is marked. The flat distance from the point to the middle
 	// of the nearest chasm's cell is at or within the mark's radius. So the corners of a chasm's cell, which lie outside
-	// the ring, are safe ground. No two chasms are side by side, so their middles are 5.6 metres or more apart and no
-	// place is within two rings.
+	// the ring, are safe ground. No two chasms' middles are nearer than 20 metres, so no place is within two rings.
 	FIntPoint NearestChasm(-1, -1);
 	float NearestCm = TNumericLimits<float>::Max();
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
@@ -12745,6 +12840,13 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 				HoldWhere(It->GetActorLocation());
 			}
 		}
+		for (TActorIterator<ACataclysmRuleModel> It(World); It; ++It)
+		{
+			if (IsValid(*It) && !StoodBeforePlacement.Contains(*It))
+			{
+				HoldWhere(It->GetActorLocation());
+			}
+		}
 		for (TActorIterator<ACataclysmDungeonStairs> It(World); It; ++It)
 		{
 			if (IsValid(*It) && !StoodBeforePlacement.Contains(*It))
@@ -12799,7 +12901,6 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 	Held.Append(WarzonePointCells);
 	Held.Append(WarzonePlannedPoints);
 	Held.Append(LocustShelterCells);
-	Held.Append(ShadowLightCells);
 	Held.Append(ThoseInTheDarkChasmCells);
 	// AND SIEGE LINES' GAPS, the one way through each barricade, which no obstacle raised later may close; and its
 	// barricaded cells, which are Solid already and are named so the list is whole. 2026-12-03.
@@ -12859,7 +12960,7 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsHeldOrWarned(const ACataclysmFlo
 }
 
 bool ACataclysmDungeonGameMode::ChooseObstacleCells(const ACataclysmPlayerCharacter* Player, int32 Side,
-													TArray<FIntPoint>& Out) const
+													TArray<FIntPoint>& Out, float FurthestCm) const
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 	Out.Reset();
@@ -12876,9 +12977,11 @@ bool ACataclysmDungeonGameMode::ChooseObstacleCells(const ACataclysmPlayerCharac
 	for (int32 Try = 0; Try < Effects::FloorObstacleTriesABeat; ++Try)
 	{
 		const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-		const float Away = FMath::FRandRange(Effects::FloorObstacleNearestCm, Effects::FloorObstacleFurthestCm);
+		const float Away = FMath::FRandRange(Effects::FloorObstacleNearestCm, FurthestCm > 0.0f ? FurthestCm : Effects::FloorObstacleFurthestCm);
+		// ITS MIDDLE LIES THERE and not its first cell, so a section of two by two is as near on one side as on the other.
+		const double ToItsFirstCell = (Side - 1) * FCataclysmFloorGenerator::CellSizeCm * 0.5;
 		const FIntPoint Corner = CurrentFloor->CellOfWorld(
-			Centre + FVector(Away * FMath::Cos(Angle), Away * FMath::Sin(Angle), 0.0f));
+			Centre + FVector(Away * FMath::Cos(Angle) - ToItsFirstCell, Away * FMath::Sin(Angle) - ToItsFirstCell, 0.0f));
 		TArray<FIntPoint> Cells;
 		for (int32 Y = 0; Y < Side; ++Y)
 		{
@@ -12953,12 +13056,21 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 		return;
 	}
 
-	// A PIT, AND THE SWARM FROM IT, beside it: `BringCreaturesNear` chooses walkable cells near a point, and the pit's
-	// own are Solid by now. Raised by a rule there, so the swarm never holds the floor uncleared.
+	// A PIT, AND THE SWARM OUT OF IT: over its rim on every side, none in it. Raised by a rule, so the swarm never holds
+	// the floor uncleared.
 	++CryptquakeSections;
-	const TArray<ACataclysmEnemyCharacter*> Swarm = BringCreaturesNear(
-		Obstacle->GetActorLocation(), Obstacle->HalfWidthCm() + FCataclysmFloorGenerator::CellSizeCm * 0.5f,
-		Effects::CryptquakeCreaturesPerSection, Effects::CryptquakeCreatureRung, FloorBrief.SightRadiusMultiplier);
+	Obstacle->StillToCome = Effects::CryptquakeCreaturesPerSection;
+	const int32 Came = BringTheSwarm(*Obstacle);
+	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d skeleton(s) climb out of it, %d wait for room%s"),
+		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Came, Obstacle->StillToCome,
+		   Obstacle->Pit() ? TEXT("") : TEXT("; ITS PICTURE IS NOT THERE"));
+}
+
+int32 ACataclysmDungeonGameMode::BringTheSwarm(ACataclysmFloorObstacle& Pit)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	const TArray<ACataclysmEnemyCharacter*> Swarm = RaiseTheSwarmRound(Pit);
+	Pit.StillToCome -= Swarm.Num();
 
 	// THE SWARM SEEN RISING, issue #2989 (the owner, 2026-11-29, "Hole + swarm (Rec.)": the collapse raises it, both made
 	// visible): a Death mark under each for Grave Tide's second and a half, and a log line for the collapse.
@@ -12978,10 +13090,111 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 	}
 	for (ACataclysmEnemyCharacter* const Risen : Swarm)
 	{
-		LetAnImpClawOut(Risen);
+		// FROM UNDER THE FLOOR UP TO WHERE IT STANDS NOW. It does nothing hostile until then, and can be struck.
+		Risen->BeginTheClimb(Risen->GetActorLocation().Z);
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d creature(s) rose beside it"),
-		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num());
+	return Swarm.Num();
+}
+
+TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(const ACataclysmFloorObstacle& Pit)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	TArray<ACataclysmEnemyCharacter*> Swarm;
+	const FVector Middle = Pit.GetActorLocation();
+
+	// NEVER TWO BODIES IN ONE PLACE: whoever lives and stands here now, and every place already chosen.
+	TArray<FVector> Taken;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It))
+		{
+			Taken.Add(It->GetActorLocation());
+		}
+	}
+	TArray<FVector> Places;
+	const auto TakeIfFree = [&](const FVector& Here)
+	{
+		if (Places.Num() < Pit.StillToCome
+			&& !Taken.ContainsByPredicate([&](const FVector& Other) { return FVector::Dist2D(Here, Other) < 2.0f * Effects::CryptquakeSwarmRoomCm; }))
+		{
+			Places.Add(Here);
+			Taken.Add(Here);
+		}
+	};
+
+	// PLACES ALL ROUND THE RIM, IN AN ORDER BY CHANCE, a second row of them behind the first for a pit with a wall beside it. Each has
+	// ground under it with room for a body.
+	for (const float BeyondCm : {Effects::CryptquakeSwarmBeyondTheRimCm, Effects::CryptquakeSwarmBeyondTheRimCm * 2.5f})
+	{
+		TArray<FVector> Row;
+		constexpr int32 Ways = 16;
+		for (int32 Way = 0; Way < Ways; ++Way)
+		{
+			const double Angle = UE_TWO_PI * (Way + FMath::FRandRange(-0.3f, 0.3f)) / Ways;
+			const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+			const FVector Here = Middle + Out * (Pit.HalfWidthCm() / FMath::Max(FMath::Abs(Out.X), FMath::Abs(Out.Y)) + BeyondCm);
+			bool bFits = true;
+			for (const FVector2D& Aside : {FVector2D(0.0, 0.0), FVector2D(1.0, 1.0), FVector2D(1.0, -1.0), FVector2D(-1.0, 1.0), FVector2D(-1.0, -1.0)})
+			{
+				const FIntPoint Cell = CurrentFloor->CellOfWorld(Here + FVector(Aside * Effects::CryptquakeSwarmRoomCm, 0.0));
+				bFits = bFits && (CurrentFloor->GetPlan().IsFloor(Cell) || (!Aside.IsZero() && Pit.CoveredCells().Contains(Cell)));
+			}
+			if (bFits)
+			{
+				Row.Add(Here);
+			}
+		}
+		for (int32 Left = Row.Num(); Left > 0; --Left)
+		{
+			Row.Swap(FMath::RandHelper(Left), Left - 1);
+		}
+		for (const FVector& Here : Row)
+		{
+			TakeIfFree(Here);
+		}
+	}
+	if (Places.Num() < Pit.StillToCome)
+	{
+		// TOO MUCH ROCK ROUND IT: THE FLOOR CELLS NEAREST IT AS WELL, every one within a cell's width of being the nearest (issue #2219).
+		// WHOEVER HAS NO PLACE EVEN SO COMES ON A LATER BEAT, when those before it have gone after the player.
+		const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+		TArray<FVector> Cells;
+		double Nearest = TNumericLimits<double>::Max();
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
+			{
+				Cells.Add(CurrentFloor->WorldOfCell(Plan.CellAt(Index)));
+				Nearest = FMath::Min(Nearest, FVector::Dist2D(Cells.Last(), Middle));
+			}
+		}
+		Cells.RemoveAll([&](const FVector& Cell) { return FVector::Dist2D(Cell, Middle) > Nearest + FCataclysmFloorGenerator::CellSizeCm; });
+		for (const FVector& Cell : Cells)
+		{
+			TakeIfFree(Cell);
+		}
+	}
+
+	FCataclysmEnemyPlacement Placement;
+	Placement.Creature = ECataclysmDungeonCreature::Imp;
+	for (const FVector& Place : Places)
+	{
+		Placement.Cell = CurrentFloor->CellOfWorld(Place);
+		// THEY SEE THE PLAYER FROM ANYWHERE A SECTION CAN FALL, whatever the floor lets the others see: they come for them.
+		ACataclysmEnemyCharacter* const Risen = SpawnPlacedCreature(
+			Placement, FMath::Max(FloorBrief.SightRadiusMultiplier, Effects::GraveTideSightMultiplier), Effects::CryptquakeCreatureRung,
+			/*bOnThePlayersSide=*/false, ACataclysmCryptSkeletonCharacter::StaticClass());
+		if (!Risen)
+		{
+			continue;
+		}
+		Risen->SetActorLocation(FVector(Place.X, Place.Y, Risen->GetActorLocation().Z));
+		Risen->bRaisedByARule = true;
+		CreaturesRaisedByARule.Add(Risen);
+		FloorEnemies.Add(Risen);
+		Swarm.Add(Risen);
+	}
+	return Swarm;
 }
 
 void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Player, bool bHeavensQuake,
@@ -12989,6 +13202,24 @@ void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Pl
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 	FloorObstacles.RemoveAll([](const TWeakObjectPtr<ACataclysmFloorObstacle>& One) { return !One.IsValid(); });
+	if (bCryptquake && CryptquakeSecondsSince <= 0.0f)
+	{
+		// TEN SECONDS BEFORE THE FIRST FALLS: a pit whose picture came late would be an unseen wall.
+		TArray<FString> Files = ACataclysmFloorObstacle::PitFiles();
+		Files.Append(ACataclysmCryptSkeletonCharacter::WhatItAppearsWith());
+		FCataclysmReadyAssets::LoadAhead(Files, /*bWait=*/false);
+	}
+	for (const TWeakObjectPtr<ACataclysmFloorObstacle>& One : FloorObstacles)
+	{
+		if (!One->Pit())
+		{
+			One->DrawThePit();
+		}
+		if (One->StillToCome > 0)
+		{
+			BringTheSwarm(*One);
+		}
+	}
 
 	// THE WARNINGS FIRST, so one whose second is over rises before anything new is chosen beside it.
 	for (int32 Index = FloorObstacleWarnings.Num() - 1; Index >= 0; --Index)
@@ -13032,7 +13263,9 @@ void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Pl
 		CryptquakeSecondsSince += BeatSeconds;
 		if (CryptquakeSecondsSince >= Effects::CryptquakeSecondsBetween - KINDA_SMALL_NUMBER
 			&& CryptquakeSections + Pending(ECataclysmObstacleKind::Pit) < Effects::CryptquakeMostSections
-			&& ChooseObstacleCells(Player, Effects::CryptquakeSectionSide, Cells)
+			// WHERE THE PLAYER SEES IT FALL, and only if there is no room there anywhere in the band.
+			&& (ChooseObstacleCells(Player, Effects::CryptquakeSectionSide, Cells, Effects::CryptquakeSeenWithinCm)
+				|| ChooseObstacleCells(Player, Effects::CryptquakeSectionSide, Cells))
 			&& WarnOfAnObstacle(Cells, ECataclysmObstacleKind::Pit, FName(Effects::CryptquakeKey)))
 		{
 			CryptquakeSecondsSince = 0.0f;
@@ -13088,7 +13321,7 @@ int32 ACataclysmDungeonGameMode::BringWarzoneAllies(const FVector& Point, ACatac
 		FCataclysmEnemyPlacement Placement = Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
 		Placement.Cell = Cells[FMath::RandRange(0, Cells.Num() - 1)];
 		ACataclysmEnemyCharacter* Ally =
-			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::WarzoneAllyRung);
+			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::WarzoneAllyRung, /*bOnThePlayersSide=*/true);
 		if (!Ally)
 		{
 			continue;
@@ -14327,9 +14560,8 @@ int32 ACataclysmDungeonGameMode::BloodDebtBlessingsNow() const
 
 bool ACataclysmDungeonGameMode::BloodDebtCursedNow() const
 {
-	// THE BOSS FIGHT IS THE DUNGEON'S LAST FLOOR WHEN THAT FLOOR HAS A BOSS AT ITS EXIT, as ruled: a one-floor Elite
-	// dungeon's floor 1 and any longer dungeon's last floor, and never a one-floor ordinary dungeon, which has no boss
-	// fight. Only on a floor carrying the row.
+	// THE BOSS FIGHT IS THE DUNGEON'S LAST FLOOR WHEN THAT FLOOR HAS A BOSS AT ITS EXIT, as ruled, a dungeon of one floor
+	// included. Only on a floor carrying the row.
 	const bool bTheBossFight = FloorBrief.FloorNumber >= ChooseTotalFloors() && FloorBrief.bBossAtTheExit;
 	return FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::BloodDebtKey))
 		&& UCataclysmDungeonModifierEffects::BloodDebtCurseLessPercentFor(
@@ -14664,7 +14896,10 @@ void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
 {
 	ForgetTheWagon();
 	UWorld* World = GetWorld();
+	// NONE IN AN ARENA, which has no way to escort it along. The owner, 2026-12-27: "Supply wagon probably shouldn't spawn in
+	// horde dungeons".
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt() || bOnTheDarkFloor || SupplyWagonHealth <= 0.0f
+		|| FloorBrief.bWaveWalksIn || IsTheCataclysmBossFloor()
 		|| !FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SupplyLinesKey)))
 	{
 		return;
@@ -14673,39 +14908,16 @@ void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
 	// ITS WAY, from where the player arrives to the way out, on the plan the procession's is chosen on.
 	TSet<FIntPoint> MayBeShut;
 	const FCataclysmFloorPlan Plan = PlanForTheProcession(MayBeShut);
-	const bool bAside = FloorBrief.bWaveWalksIn || IsTheCataclysmBossFloor();
 	TArray<FVector> Points;
-	if (bAside)
+	// ONE OF UP TO THREE. The owner, 2026-12-24: "Make it so that wagon doesn't always pick the shortest path to the stairs".
+	// NONE IS REFUSED FOR A BARRIER OF LIGHTFORGED WALLS: the sections lie in a row, and each barrier opens once the section
+	// on the player's side of it is cleared, so the player can open every barrier that any way meets.
+	const TArray<FCataclysmWayFound> Ways = FCataclysmFloorWay::WaysToTheExit(Plan, Plan.Entrance);
+	if (!Ways.IsEmpty())
 	{
-		// AN ARENA: beside where the player arrives, at the cell of the three nearest rings with most rock round it.
-		const TArray<int32> Away = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
-		FIntPoint Beside = Plan.Entrance;
-		int32 MostRock = -1;
-		for (int32 Index = 0; Index < Away.Num(); ++Index)
-		{
-			if (Away[Index] < 1 || Away[Index] > 3)
-			{
-				continue;
-			}
-			int32 Rock = 0;
-			for (int32 Y = -1; Y <= 1; ++Y)
-			{
-				for (int32 X = -1; X <= 1; ++X)
-				{
-					Rock += Plan.IsFloor(Plan.CellAt(Index) + FIntPoint(X, Y)) ? 0 : 1;
-				}
-			}
-			if (Rock > MostRock)
-			{
-				MostRock = Rock;
-				Beside = Plan.CellAt(Index);
-			}
-		}
-		Points.Add(CurrentFloor->WorldOfCellPosition(FVector2D(Beside)));
-	}
-	else
-	{
-		for (const FVector2D& Point : FCataclysmFloorWay::ToTheExit(Plan, Plan.Entrance))
+		const FCataclysmWayFound& Taken = Ways[SupplyWagonWayIndex(CurrentFloor->GetPlan().Seed, Ways.Num())];
+		SupplyWagonWay = Taken.Which;
+		for (const FVector2D& Point : Taken.Points)
 		{
 			Points.Add(CurrentFloor->WorldOfCellPosition(Point));
 		}
@@ -14751,16 +14963,20 @@ void ACataclysmDungeonGameMode::PlaceTheWagon(const FCataclysmSavedWalk* Saved)
 										 SupplyWagonHealth * Its->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
 		}
 	}
-	Wagon->Begin(Way, Body, Saved ? Saved->SupplyWagonRolledCm : 0.0f, BossRoomBeginsCm, bAside);
+	Wagon->Begin(Way, Body, Saved ? Saved->SupplyWagonRolledCm : 0.0f, BossRoomBeginsCm);
 	SupplyWagon = Wagon;
 	if (bSupplyWagonDelivered)
 	{
 		Wagon->Deliver();
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("Supply Lines: the wagon is on floor %d with %.0f%% of its health, %.0f m from the way out%s"),
-		   FloorNumber, Wagon->HealthShare() * 100.0f, (Way.LengthCm() - Wagon->WalkedCm()) / 100.0f,
-		   bAside ? TEXT(", and stands aside") : TEXT(""));
+	UE_LOG(LogCataclysm, Log, TEXT("Supply Lines: the wagon is on floor %d with %.0f%% of its health, %.0f m from the way out"),
+		   FloorNumber, Wagon->HealthShare() * 100.0f, (Way.LengthCm() - Wagon->WalkedCm()) / 100.0f);
 	RefreshFloorModifierPanel();
+}
+
+int32 ACataclysmDungeonGameMode::SupplyWagonWayIndex(int32 FloorSeed, int32 Ways)
+{
+	return FRandomStream(FCataclysmFloorGenerator::SeedForFloor(FloorSeed, SupplyWagonWaySalt)).RandHelper(Ways);
 }
 
 bool ACataclysmDungeonGameMode::SupplyWagonSealsTheStairs() const
@@ -14780,15 +14996,8 @@ bool ACataclysmDungeonGameMode::SupplyWagonSealsTheStairs() const
 	{
 		return false;
 	}
-	switch (Wagon->StateNow())
-	{
-	case ECataclysmWagonState::Delivered:
-	case ECataclysmWagonState::StandsAside:
-		return false;
-	default:
-		// ON THE LAST FLOOR THEY OPEN WHEN IT IS DELIVERED, so nobody leaves its reward behind.
-		return IsOnTheLastFloor() || !Wagon->IsAtTheWayOut();
-	}
+	// ON THE LAST FLOOR THEY OPEN WHEN IT IS DELIVERED, so nobody leaves its reward behind.
+	return Wagon->StateNow() != ECataclysmWagonState::Delivered && (IsOnTheLastFloor() || !Wagon->IsAtTheWayOut());
 }
 
 void ACataclysmDungeonGameMode::StepSupplyLines(ACataclysmPlayerCharacter* Player)
@@ -14802,7 +15011,7 @@ void ACataclysmDungeonGameMode::StepSupplyLines(ACataclysmPlayerCharacter* Playe
 		// Two pieces one rung below the tier's best. The coordinating session, 2026-12-23.
 		const ECataclysmWagonState State = Wagon->StateNow();
 		if (!bSupplyWagonDelivered && IsOnTheLastFloor() && CurrentFloor && State != ECataclysmWagonState::Destroyed
-			&& State != ECataclysmWagonState::StandsAside && !FloorBossSealsTheStairs() && !RiftBossSealsTheStairs()
+			&& !FloorBossSealsTheStairs() && !RiftBossSealsTheStairs()
 			&& (Wagon->IsAtTheWayOut() || Wagon->IsInTheBossesRoom()))
 		{
 			bSupplyWagonDelivered = true;
@@ -14852,6 +15061,7 @@ FString ACataclysmDungeonGameMode::SupplyWagonLine() const
 		return SupplyWagonHealth <= 0.0f ? TEXT("the wagon was destroyed") : TEXT("the wagon is not on this floor");
 	}
 	const TCHAR* Doing = TEXT("");
+	bool bHasAWayToGo = true;
 	switch (Wagon->StateNow())
 	{
 	case ECataclysmWagonState::Rolling:
@@ -14870,16 +15080,20 @@ FString ACataclysmDungeonGameMode::SupplyWagonLine() const
 		return TEXT("the wagon waits for this floor's boss to fall; nothing can hurt it here");
 	case ECataclysmWagonState::AtTheWayOut:
 		Doing = TEXT("the wagon is at the way out");
+		bHasAWayToGo = false;
 		break;
 	case ECataclysmWagonState::Delivered:
 		return TEXT("the wagon has reached the end of the dungeon");
-	case ECataclysmWagonState::StandsAside:
-		return TEXT("the wagon stands aside; nothing can hurt it here");
 	default:
 		return TEXT("the wagon was destroyed");
 	}
 	// IN STEPS OF FIVE, ROUNDED UP, so that nought is never said of one that stands. The stairs are the seal's to say.
-	return FString::Printf(TEXT("%s, %d%% of its health left%s"), Doing, FMath::CeilToInt(Wagon->HealthShare() * 20.0f) * 5,
+	// WHICH WAY IT TAKES, so that a detour is seen to be meant.
+	const TCHAR* Which = SupplyWagonWay == ECataclysmWayLength::Longest ? TEXT("longest")
+		: SupplyWagonWay == ECataclysmWayLength::Middle ? TEXT("middle") : TEXT("shortest");
+	return FString::Printf(TEXT("%s, %d%% of its health left%s%s"), Doing, FMath::CeilToInt(Wagon->HealthShare() * 20.0f) * 5,
+						   bHasAWayToGo ? *FString::Printf(TEXT("; it takes the %s way, %d m"), Which,
+														   FMath::RoundToInt(Wagon->WayLengthCm() / 100.0f)) : TEXT(""),
 						   SupplyWagonSealsTheStairs() ? TEXT("; the stairs open when it is there") : TEXT(""));
 }
 
@@ -15358,9 +15572,8 @@ bool ACataclysmDungeonGameMode::FloorGetsARealityChamber(const FCataclysmFloorPl
 
 	// ONE CONDITION, IN ONE PLACE: the floor carries the row, is not a Horde arena, and its seed says so. A Horde arena
 	// is kept from wave to wave and a wave's end does not move the player, so "the floor ending takes the player out
-	// of the chamber" could not hold there. Every other floor may have one: the final floor, a floor in sections, a
-	// floor under Shadowy Enemies and the dark floor a fall leads to, because the chamber is off the plan and nothing
-	// those rules read can see it.
+	// of the chamber" could not hold there. Every other floor may have one: the final floor, a floor in sections and
+	// the dark floor a fall leads to, because the chamber is off the plan and nothing those rules read can see it.
 	return FloorBrief.Modifiers.Contains(FName(Effects::RealityRiftsKey))
 		&& !FloorBrief.bWaveWalksIn
 		&& Effects::RealityChamberOnFloor(Plan.Seed);
@@ -16198,8 +16411,8 @@ void ACataclysmDungeonGameMode::StepPlayersFollowers()
 	// this undoes what a creature carried from before it was taken, wherever it
 	// is now -- after the stairs a thrall is in no floor's list, which is why
 	// this is one unconditional step and not a part of each rule. Values already
-	// at their defaults are not written. The fog, The Blackest Shadow and
-	// Shadowy Enemies keep their own sets and are put back by `StepVision` and
+	// at their defaults are not written. The fog and The Blackest Shadow keep
+	// their own sets and are put back by `StepVision`, and Shadowy Enemies' evasion by
 	// `StepShadowyEnemies`. What a thrall gained by eating drops before it was
 	// taken is kept: a judgement, recorded in docs/DECISIONS.md.
 	UWorld* World = GetWorld();
@@ -16558,15 +16771,10 @@ bool ACataclysmDungeonGameMode::StandsInALight(const FVector& At) const
 	{
 		return false;
 	}
-	const auto OneReaches = [this, &At](const TArray<FIntPoint>& Cells, float RadiusCm)
+	return VoidlingLightCells.ContainsByPredicate([this, &At](const FIntPoint& Cell)
 	{
-		return Cells.ContainsByPredicate([this, &At, RadiusCm](const FIntPoint& Cell)
-		{
-			return FVector::Dist2D(At, CurrentFloor->WorldOfCell(Cell)) <= RadiusCm;
-		});
-	};
-	return OneReaches(VoidlingLightCells, Effects::VoidParasiteLightRadiusCm)
-		|| OneReaches(ShadowLightCells, Effects::ShadowyEnemiesLightRadiusCm);
+		return FVector::Dist2D(At, CurrentFloor->WorldOfCell(Cell)) <= Effects::VoidParasiteLightRadiusCm;
+	});
 }
 
 TArray<FVector> ACataclysmDungeonGameMode::LightsOfThisFloor() const
@@ -16578,234 +16786,38 @@ TArray<FVector> ACataclysmDungeonGameMode::LightsOfThisFloor() const
 		{
 			Centres.Add(CurrentFloor->WorldOfCell(Cell));
 		}
-		for (const FIntPoint& Cell : ShadowLightCells)
-		{
-			Centres.Add(CurrentFloor->WorldOfCell(Cell));
-		}
 	}
 	return Centres;
 }
 
-TArray<FVector> ACataclysmDungeonGameMode::ShadowyEnemiesLightsNow() const
-{
-	TArray<FVector> Centres;
-	if (!CurrentFloor)
-	{
-		return Centres;
-	}
-	for (const FIntPoint& Cell : ShadowLightCells)
-	{
-		Centres.Add(CurrentFloor->WorldOfCell(Cell));
-	}
-	return Centres;
-}
-
-int32 ACataclysmDungeonGameMode::ShadowyEnemiesLightZonesDrawn() const
-{
-	int32 Drawn = 0;
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& Light : ShadowLights)
-	{
-		Drawn += Light.IsValid() ? 1 : 0;
-	}
-	return Drawn;
-}
-
-void ACataclysmDungeonGameMode::ForgetTheShadowLights()
-{
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : ShadowLights)
-	{
-		if (ACataclysmGroundZone* Light = One.Get())
-		{
-			Light->Destroy();
-		}
-	}
-	ShadowLights.Reset();
-	ShadowLightCells.Reset();
-
-	// THE FIRE SECONDS AND NOT THE SHROUDS: the next beat takes every shroud off on a floor without the row, and
-	// writes each one again on a floor with it.
-	ShadowFireSecondsLeft.Reset();
-}
-
-void ACataclysmDungeonGameMode::PlaceTheShadowLights()
-{
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	if (!CurrentFloor || !CurrentFloor->IsBuilt()
-		|| !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey)))
-	{
-		return;
-	}
-
-	// THE ROW'S ZONES, AT LEAST `EternalChorusApartCm` FROM THE ENTRANCE AND FROM EACH OTHER by Eternal Chorus's
-	// picker, AND ONE MORE ON THE EXIT WHEN A BOSS STANDS THERE, as ruled on 2026-09-26: a character with no fire
-	// could not otherwise be sure of hurting the boss it has to kill.
-	ShadowLightCells = EternalChorusCells(*CurrentFloor, Effects::ShadowyEnemiesLightZonesPerFloor,
-										  Effects::ShadowyEnemiesCellsSalt);
-	if (FloorBrief.bBossAtTheExit)
-	{
-		ShadowLightCells.Add(CurrentFloor->GetPlan().Exit);
-	}
-	UE_LOG(LogCataclysm, Log, TEXT("Shadowy Enemies: %d light zone(s) on floor %d"), ShadowLightCells.Num(),
-		   FloorNumber);
-}
-
-void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Player)
+void ACataclysmDungeonGameMode::StepShadowyEnemies()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	UWorld* World = GetWorld();
-	if (!World || !IsValid(Player))
+	if (!World)
 	{
 		return;
 	}
 
-	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey))
-		&& CurrentFloor && CurrentFloor->IsBuilt();
-
-	// A LIGHT ON EVERY CREATURE OF THE FLOOR THAT CANNOT MOVE AND NO LIGHT REACHES. Issue #2334, ruled by the
-	// coordinating session under the owner's delegation: a shrouded creature takes no damage, a character with no
-	// fire cannot light one, and a player cannot lead one that never moves into a light, so a floor whose stairs need
-	// it dead could not be finished. HERE, ON THE BEAT, AND NOT IN `PlaceTheShadowLights`, which runs before the
-	// floor's creatures are placed; on the beat it also reaches a creature a later wave brings. Kept with the floor's
-	// other light cells, so `ForgetTheShadowLights` takes it with them.
-	if (bRow)
+	// EVERY ENEMY IN THE LEVEL AND NOT THE FLOOR'S LIST ALONE: what a boss calls, what a rule raises and a Hollow's waves
+	// are enemies too, and the player reads "Every enemy". ONE THAT IS NOT AN ENEMY HOLDS NOTHING OF IT: a creature on
+	// the player's side, so a thrall loses it on the beat after it is taken, wherever it is now, and a floor source, which
+	// is an object. On a floor without the row this gives it back to all, once.
+	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+	const FGenericTeamId Monsters = UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
+	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
-		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
-		{
-			ACataclysmEnemyCharacter* Creature = Enemy.Get();
-			if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature) || !CreatureCannotMove(Creature))
-			{
-				continue;
-			}
-			const FVector At = Creature->GetActorLocation();
-			if (!StandsInALight(At))
-			{
-				ShadowLightCells.Add(CurrentFloor->CellOfWorld(At));
-			}
-		}
-	}
-
-	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no
-	// damage, and are drawn in Celestial's colours, as the voidlings' lights are.
-	if (bRow)
-	{
-		if (ShadowLights.Num() != ShadowLightCells.Num())
-		{
-			ShadowLights.SetNum(ShadowLightCells.Num());
-		}
-		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-		for (int32 Index = 0; Index < ShadowLightCells.Num(); ++Index)
-		{
-			const FVector Where = CurrentFloor->WorldOfCell(ShadowLightCells[Index]);
-			if (!ShadowLights[Index].IsValid() && Source)
-			{
-				ShadowLights[Index] = ACataclysmGroundZone::SpawnForTheFloor(
-					Source, Where, Where, Effects::ShadowyEnemiesLightRadiusCm, 0.0f,
-					/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Celestial")));
-			}
-		}
-	}
-
-	// THE FIRE SECONDS RUN DOWN BY THE BEAT, and a creature whose seconds are spent or which is gone is forgotten.
-	for (auto It = ShadowFireSecondsLeft.CreateIterator(); It; ++It)
-	{
-		It->Value -= BeatSeconds;
-		if (!It->Key.IsValid() || It->Value <= 0.0f)
-		{
-			It.RemoveCurrent();
-		}
-	}
-
-	// EVERY FLOOR CREATURE SHROUDED UNLESS A LIGHT REACHES IT, measured flat, a light a voidling is taken off in as much
-	// as this rule's own (`StandsInALight`, the coordinating session, 2026-12-21). Not a creature a rule raised, and not
-	// one that cannot be hurt anyway: neither is a creature the floor put there, and the word under its bar would say
-	// something untrue of it. NOR ONE OF A HOLLOW'S WAVES, which a rule sends too: sixty that nothing can hurt would stand
-	// round a player who has to stay on a seal that gives no light yet.
-	const FVector Feet = Player->GetActorLocation();
-	const bool bOrb = FloorBrief.Modifiers.Contains(FName(Effects::BlackestShadowKey));
-	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
-	{
-		ACataclysmEnemyCharacter* Creature = Enemy.Get();
-		// NOR IS A PLAYER'S THRALL SHROUDED. Issue #1202, ruled 2026-09-30; the
-		// loop over the shrouded below takes off one it already carried.
-		if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature)
-			|| DungeonGameModeIsAPlayersFollower(Creature))
+		ACataclysmEnemyCharacter* const Creature = *It;
+		if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature))
 		{
 			continue;
 		}
-		const FVector At = Creature->GetActorLocation();
-		const bool bLit = !bRow || Creature->bRaisedByARule || Creature->bFromAHollowsWave || Creature->bCannotBeHurt
-			|| CreaturesRaisedByARule.Contains(Creature) || ShadowFireSecondsLeft.Contains(Creature)
-			|| (bOrb && FVector::Dist2D(At, Feet) <= Effects::BlackestShadowLightCm) || StandsInALight(At);
-		if (Creature->bShrouded == bLit)
-		{
-			Creature->bShrouded = !bLit;
-			if (bLit)
-			{
-				ShroudedCreatures.Remove(Creature);
-			}
-			else
-			{
-				ShroudedCreatures.Add(Creature);
-			}
-		}
+		const bool bAnEnemy = !Creature->IsA<ACataclysmFloorSourceCharacter>()
+			&& UCataclysmTeams::TeamOf(Creature) == Monsters && !DungeonGameModeIsAPlayersFollower(Creature);
+		Creature->SetLeastEvasionPercent(bRow && bAnEnemy ? Effects::ShadowyEnemiesEvasionPercent : 0.0f);
 	}
-
-	// AND ON A FLOOR WITHOUT THE ROW, EVERY SHROUD THIS RULE GAVE IS TAKEN OFF, a creature no longer on the floor's
-	// list included.
-	for (auto It = ShroudedCreatures.CreateIterator(); It; ++It)
-	{
-		ACataclysmEnemyCharacter* Creature = It->Get();
-		if (!Creature)
-		{
-			It.RemoveCurrent();
-		}
-		// AND A THRALL THAT WAS SHROUDED WHEN IT WAS TAKEN, wherever it is now.
-		// After a floor change it is in no floor's list, so the loop above
-		// would never reach it. Issue #1202, ruled 2026-09-30.
-		else if (!bRow || DungeonGameModeIsAPlayersFollower(Creature))
-		{
-			Creature->bShrouded = false;
-			It.RemoveCurrent();
-		}
-	}
-}
-
-void ACataclysmDungeonGameMode::NoteHitForShadowyEnemies(const FCataclysmHitNotice& Notice)
-{
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	if (!FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey)))
-	{
-		return;
-	}
-	ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Notice.Target);
-	// NOR A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15: it is the
-	// wearer's skill striking its own side, not a blow on an enemy.
-	if (!Creature || Notice.bEvaded || Notice.bAreaSkillShareOnAnAlly)
-	{
-		return;
-	}
-
-	// FIRE IS THE DEMONIC ELEMENT, read as Carrion Feast reads it: a player's hit carries its skill's element on the
-	// damage effect. AN EVADED ONE EXPOSES NOTHING, as the decision of 2026-09-05 says an evaded attack applies
-	// nothing it was carrying; a blocked one does. A creature's own fire exposes nothing: the row asks it of the
-	// player.
-	static const FGameplayTag Fire = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Demonic")));
-	if (!Notice.HasTag(Fire)
-		|| UCataclysmTeams::TeamOf(Notice.Attacker) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
-	{
-		return;
-	}
-
-	// EXPOSED AT ONCE, so the next blow lands without waiting for the beat; this blow itself dealt nothing.
-	ShadowFireSecondsLeft.Add(Creature, Effects::ShadowyEnemiesFireExposureSeconds);
-	if (Creature->bShrouded)
-	{
-		Creature->bShrouded = false;
-		ShroudedCreatures.Remove(Creature);
-	}
+	bShadowyEnemiesHeld = bRow;
 }
 
 void ACataclysmDungeonGameMode::ForgetTheVoidParasite()
@@ -16843,12 +16855,9 @@ void ACataclysmDungeonGameMode::PlaceTheVoidlingLights()
 	// WHICH FLOORS HAVE ANY. A floor with Void Parasite has its ONE, whoever sent the dungeon: the row's own words are
 	// that they are rare. A FLOOR OF A VOID DUNGEON without that row has `VoidFloorLightZonesPerFloor`, and one more at
 	// the stairs where a boss stands, because its own groups bring voidlings: the coordinating session, 2026-12-21.
-	// NOT A CATACLYSM'S ARENA, which holds its boss and nothing else, and NOT A FLOOR WITH SHADOWY ENEMIES, whose own
-	// lights are as many, are placed by the same rule, the one at a boss's stairs with them, and take voidlings off too
-	// (`StandsInALight`): the writing session's judgement.
+	// NOT A CATACLYSM'S ARENA, which holds its boss and nothing else.
 	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::VoidParasiteKey));
-	const bool bVoidFloor = FloorBrief.Cataclysm == ECataclysmType::Void && !FloorBrief.bArena
-		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+	const bool bVoidFloor = FloorBrief.Cataclysm == ECataclysmType::Void && !FloorBrief.bArena;
 	if (!bRow && !bVoidFloor)
 	{
 		return;
@@ -16936,6 +16945,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::PlaceACommonBeside(const AC
 	if (Placed)
 	{
 		FloorEnemies.Add(Placed);
+		ACataclysmEnemyController::TellOfItsMakersNotice(&Living, Placed);
 	}
 	return Placed;
 }
@@ -17084,12 +17094,7 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::BringCreaturesNear(
 	// CELLS BESIDE A POINT THAT FAR AWAY AT A RANDOM ANGLE. A POINT OFF THE FLOOR, WITH NO FLOOR WITHIN REACH OF IT,
 	// FALLS BACK TO THE CELLS AROUND `At`: the rules that call this act once, with no later beat to try again on, so
 	// the creatures must come either way.
-	//
-	// AND WHEN `At` HAS NONE EITHER, TO THE FLOOR CELLS NEAREST IT. Issue #2219. This comment used to say `At` "stands
-	// on the floor", which is true of a floor object and false of a collapsed pit: Cryptquake passes the pit's centre,
-	// its four cells are rock by then, and the cells beside a 2 by 2 pit are 632 cm from that centre, outside the
-	// 600 cm `NecroticBloomWaveCells` looks within. So whenever the angle pointed at rock a collapse brought nothing.
-	const float Angle = DungeonGameModeBringCreaturesAngle();
+	const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
 	const FVector Where(At.X + AwayCm * FMath::Cos(Angle), At.Y + AwayCm * FMath::Sin(Angle), At.Z);
 	const FCataclysmFloorPopulation Population =
 		FloorPopulationNow();
@@ -17097,30 +17102,6 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::BringCreaturesNear(
 	if (Cells.IsEmpty())
 	{
 		Cells = NecroticBloomWaveCells(*CurrentFloor, At);
-	}
-	if (Cells.IsEmpty())
-	{
-		// THE NEAREST FLOOR CELL TO `At`, AND EVERY ONE WITHIN A CELL'S WIDTH OF BEING AS NEAR, so a swarm has more
-		// than one cell to stand on where the floor gives it.
-		const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
-		float Nearest = TNumericLimits<float>::Max();
-		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
-		{
-			if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
-			{
-				Nearest = FMath::Min(Nearest, static_cast<float>(
-					FVector::Dist2D(CurrentFloor->WorldOfCell(Plan.CellAt(Index)), At)));
-			}
-		}
-		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
-		{
-			if (Plan.Cells[Index] == ECataclysmFloorCell::Floor
-				&& FVector::Dist2D(CurrentFloor->WorldOfCell(Plan.CellAt(Index)), At)
-					<= Nearest + FCataclysmFloorGenerator::CellSizeCm)
-			{
-				Cells.Add(Plan.CellAt(Index));
-			}
-		}
 	}
 	for (int32 Which = 0; Which < Count && !Population.Enemies.IsEmpty() && !Cells.IsEmpty(); ++Which)
 	{
@@ -17912,7 +17893,6 @@ FVector ACataclysmDungeonGameMode::ExitAltarWorld(FName RuleKey) const
 		}
 	}
 	const int32 Place = Carried.Num();
-	// THE BLOOD ALTAR HAS NO OBJECT YET AND STANDS ON THE STAIRS; its cell here waits for its model.
 
 	// ALL OF THEM BESIDE THE STAIRS AND NEVER IN THEM, which are as wide as a cell; and THE FURTHEST FROM THE ENTRANCE
 	// FIRST, so none stands on the way the player comes. The coordinating session's ruling of 2026-12-23. In a fixed
@@ -18538,7 +18518,7 @@ bool ACataclysmDungeonGameMode::ChooseAtFloorObject(ACataclysmFloorObject* Objec
 	// AND WHAT IT LEAVES STAYS ON THE FLOOR, once its rule has taken the object away.
 	if (bActed && !IsValid(Object))
 	{
-		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, /*bAtOnce=*/false);
+		DungeonGameModeLeaveTheUsed(Was, ChoiceKey, CurrentFloor, /*bAtOnce=*/false);
 	}
 	return bActed;
 }
@@ -18789,7 +18769,7 @@ bool ACataclysmDungeonGameMode::MarkFloorObjectUsed(FName Rule, int32 Index, FNa
 	{
 		return false;
 	}
-	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, /*bAtOnce=*/true);
+	DungeonGameModeLeaveTheUsed(ACataclysmPlacedWreck::Remember(Object), Choice, CurrentFloor, /*bAtOnce=*/true);
 	Object->Destroy();
 	return true;
 }
@@ -19087,8 +19067,9 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 	}
 
 	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no damage,
-	// and are drawn in Celestial's colours because the row calls them light and the Void's own colours would draw them as
-	// more of the void.
+	// and are in Celestial's colours because the row calls them light and the Void's own colours would draw them as
+	// more of the void. EACH IS A BEAM OF SEARING LIGHT FROM ABOVE (`FCataclysmCleansingLight`, the owner's of 2026-12-26),
+	// and the ground under it is then not drawn itself; while the beam's files are not there the ground is, as it was.
 	if (CurrentFloor && CurrentFloor->IsBuilt() && !VoidlingLightCells.IsEmpty())
 	{
 		VoidlingLights.SetNum(VoidlingLightCells.Num());
@@ -19102,23 +19083,44 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 					Source, Where, Where, Effects::VoidParasiteLightRadiusCm, 0.0f,
 					/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Celestial")));
 			}
+			if (ACataclysmGroundZone* Light = VoidlingLights[Index].Get();
+				Light && FCataclysmCleansingLight::Raise(*Light, Effects::VoidParasiteLightRadiusCm))
+			{
+				Light->LeaveUndrawn();
+			}
 		}
 	}
 
-	// EVERY VOIDLING THAT MAY CLING NOW DOES, WHEREVER IT CAME FROM: a floor's own groups, Void Parasite's kills, a boss's
-	// room, or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
-	// It is gone, paying nothing because it did not die, and the player carries one more, never past the most.
-	TArray<ACataclysmVoidlingCharacter*> Clinging;
+	// THE VOIDLINGS THAT MAY CLING NOW, WHEREVER THEY CAME FROM: a floor's own groups, Void Parasite's kills, a boss's room,
+	// or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
+	TArray<ACataclysmVoidlingCharacter*> Ready;
 	for (TActorIterator<ACataclysmVoidlingCharacter> It(World); It; ++It)
 	{
 		if (It->MayClingTo(Player))
 		{
-			Clinging.Add(*It);
+			Ready.Add(*It);
 		}
 	}
-	for (ACataclysmVoidlingCharacter* Voidling : Clinging)
+	const FVector Here = Player->GetActorLocation();
+	// NONE SPRINGS AT A PLAYER WHO STANDS IN A LIGHT, where it could not hold on: it stays and strikes. The coordinating
+	// session, 2026-12-25, not the owner: these four lines are the whole of it.
+	if (StandsInALight(Here) || ACataclysmNexusSeal::IsSafe(World, Here))
 	{
-		VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
+		Ready.Reset();
+	}
+	// THE NEAREST FIRST, AND ONLY AS MANY AS CAN HOLD ON. The others stay on the floor and strike like any other enemy: the
+	// project owner, 2026-12-25. One that springs is gone, paying nothing because it did not die.
+	Ready.Sort([&Here](const ACataclysmVoidlingCharacter& One, const ACataclysmVoidlingCharacter& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), Here) < FVector::DistSquared2D(Other.GetActorLocation(), Here);
+	});
+	for (ACataclysmVoidlingCharacter* Voidling : Ready)
+	{
+		if (VoidParasiteStacks >= Effects::VoidParasiteMostStacks)
+		{
+			break;
+		}
+		++VoidParasiteStacks;
 		// SEEN TO SPRING FROM WHERE IT STOOD, by a body that is only drawn.
 		if (Player->ClingingVoidlings && Voidling->IsInItsOwnBody())
 		{
@@ -20377,6 +20379,7 @@ void ACataclysmDungeonGameMode::ChooseTheSealBearers()
 			DrawABearersNewModifiers(Bearer);
 		}
 		Bearer->bIsASealBearer = true;
+		Bearer->SealQuarter = Index;
 		InfernalSealBearers.Add(Bearer);
 		InfernalSealBearerGave.Add(false);
 	}
@@ -20429,6 +20432,268 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::InfernalSealBearers
 		}
 	}
 	return Bearers;
+}
+
+ACataclysmRuleModel* ACataclysmDungeonGameMode::RuleModelNow(FName Rule) const
+{
+	ACataclysmRuleModel* Model = RuleModels.FindRef(Rule).Get();
+	return IsValid(Model) ? Model : nullptr;
+}
+
+void ACataclysmDungeonGameMode::ShowWhatTheRulesCount(bool bAtOnce)
+{
+	ShowTheBloodAltar(bAtOnce);
+	ShowWhatLiesOnTheStairs(bAtOnce);
+	ShowTheStairsGrate(bAtOnce);
+	ShowTheSealsQuartersOnTheirBearers();
+}
+
+void ACataclysmDungeonGameMode::ShowTheBloodAltar(bool bAtOnce)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	const FName Rule(Effects::BloodAltarKey);
+	UWorld* World = GetWorld();
+	ACataclysmRuleModel* Altar = RuleModelNow(Rule);
+	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt() || !FloorBrief.Modifiers.Contains(Rule))
+	{
+		if (Altar)
+		{
+			Altar->Destroy();
+		}
+		return;
+	}
+	if (!Altar)
+	{
+		const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfRule(Rule);
+		if (!Row.IsValid() || !Row->HasItsModels())
+		{
+			return;
+		}
+		// BESIDE THE STAIRS, on the cell the other altars there leave it.
+		Altar = ACataclysmRuleModel::Place(*World, Rule, ExitAltarWorld(Rule), /*bSolid=*/true);
+		if (!Altar)
+		{
+			return;
+		}
+		RuleModels.Add(Rule, Altar);
+		bAtOnce = true;
+	}
+	Altar->Look->SetProgress(static_cast<float>(BloodAltarDeaths) / Effects::BloodAltarDeathsToCeiling, bAtOnce);
+}
+
+float ACataclysmDungeonGameMode::YawOfWhatLiesOnTheStairs() const
+{
+	// THE WINGS ARE HINGED ON TWO SIDES AND FALL OPEN THERE. Not on the side the way comes from, and of two that are alike on the
+	// one with more ground for them.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	const TArray<int32> Walked = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	const auto BadAlong = [&Plan, &Walked](const FIntPoint& Way)
+	{
+		int32 Bad = 0;
+		for (const FIntPoint& Cell : {Plan.Exit + Way, Plan.Exit - Way})
+		{
+			Bad += !Plan.IsFloor(Cell) ? 1 : Walked[Plan.IndexOf(Cell)] < Walked[Plan.IndexOf(Plan.Exit)] ? 10 : 0;
+		}
+		return Bad;
+	};
+	// A MODEL TURNED BY NOUGHT HAS ITS HINGES ALONG Y; its front looks to the camera, against X.
+	return BadAlong(FIntPoint(0, 1)) > BadAlong(FIntPoint(1, 0)) ? 90.0f : 180.0f;
+}
+
+uint32 ACataclysmDungeonGameMode::WingsWithGround(const ACataclysmRuleModel& Gates) const
+{
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(*CurrentFloor, &Gates);
+	const FVector2D Stands(Plan.Exit);
+	uint32 Out = 0;
+	for (const FCataclysmPlacedPart& Part : Gates.Look->Row()->Parts)
+	{
+		const FCataclysmPlacedMove* Falls =
+			Part.Moves.FindByPredicate([](const FCataclysmPlacedMove& Move) { return Move.OnSign != INDEX_NONE; });
+		if (!Falls)
+		{
+			continue;
+		}
+		// THE CELL BEYOND ITS HINGES. It lies over the nearer half of it, as wide as the stairs.
+		const FVector To = Gates.Look->GetComponentTransform().TransformVectorNoScale(Part.Place).GetSafeNormal2D();
+		const FIntPoint Way(FMath::RoundToInt32(To.X), FMath::RoundToInt32(To.Y));
+		const bool bTaken = Solid.ContainsByPredicate([&Stands, &Way](const FVector& Thing)
+		{
+			const FVector2D From = FVector2D(Thing.X, Thing.Y) - Stands;
+			const double Along = From | FVector2D(Way);
+			return Along + Thing.Z > 0.5 && Along - Thing.Z < 1.0 && FMath::Abs(From ^ FVector2D(Way)) < 0.5 + Thing.Z;
+		});
+		if (Plan.IsFloor(Plan.Exit + Way) && !bTaken)
+		{
+			Out |= 1u << Falls->OnSign;
+		}
+	}
+	return Out;
+}
+
+void ACataclysmDungeonGameMode::ShowWhatLiesOnTheStairs(bool bAtOnce)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	using EState = ECataclysmPlacedState;
+
+	const FName GatesRule(Effects::BloodGatesKey);
+	const FName SealRule(Effects::InfernalSealsKey);
+	UWorld* World = GetWorld();
+	// THE FLOORS WHOSE STAIRS THE TWO RULES SEAL: not the last one, and not a Horde arena, which has none. No seal where no
+	// creature bears a piece, because nothing is sealed there.
+	const bool bStairs = World && CurrentFloor && CurrentFloor->IsBuilt() && IsValid(Stairs) && !FloorBrief.bWaveWalksIn
+		&& !IsOnTheLastFloor();
+	const int32 Needed = InfernalSealPiecesNeeded();
+	const auto Keep = [this, World, &bAtOnce](const FName& Rule, bool bLiesThere) -> ACataclysmRuleModel*
+	{
+		ACataclysmRuleModel* Model = RuleModelNow(Rule);
+		if (!bLiesThere)
+		{
+			if (Model)
+			{
+				Model->Destroy();
+			}
+			return nullptr;
+		}
+		const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfRule(Rule);
+		if (!Model && Row.IsValid() && Row->HasItsModels())
+		{
+			// THE SEAL'S HALVES SLIDE OFF TO THE SIDES THE WINGS ARE NOT ON, where both lie there.
+			const bool bAcross = Rule == FName(Effects::InfernalSealsKey) && RuleModelNow(FName(Effects::BloodGatesKey));
+			Model = ACataclysmRuleModel::Place(*World, Rule, Stairs->GetActorLocation(), /*bSolid=*/false,
+											   YawOfWhatLiesOnTheStairs() + (bAcross ? 90.0f : 0.0f));
+			if (Model)
+			{
+				RuleModels.Add(Rule, Model);
+				bAtOnce = true;
+			}
+		}
+		return Model;
+	};
+	ACataclysmRuleModel* Gates = Keep(GatesRule, bStairs && FloorBrief.Modifiers.Contains(GatesRule));
+	ACataclysmRuleModel* Seal = Keep(SealRule, bStairs && FloorBrief.Modifiers.Contains(SealRule) && Needed > 0);
+	if (!Gates && !Seal)
+	{
+		if (IsValid(Stairs) && Stairs->AreDown())
+		{
+			Stairs->Rise(0.0f, /*bAtOnce=*/true);
+		}
+		return;
+	}
+
+	// WHAT EACH HAS COUNTED.
+	const bool bGatesOpen = !Gates || !BloodGatesSealTheStairs();
+	const bool bSealOpen = !Seal || !InfernalSealsSealTheStairs();
+	if (Gates)
+	{
+		const int32 OpensAt = FMath::Max(1, Effects::BloodGatesOpenAt(BloodGatesPlacedCount()));
+		Gates->Look->SetProgress(bGatesOpen ? 1.0f : static_cast<float>(BloodGatesSlain) / OpensAt, bAtOnce);
+	}
+	if (Seal)
+	{
+		// A QUARTER IS THERE WHEN ITS BEARER GAVE IT. One that no creature was left to bear was never missing.
+		uint32 There = 0;
+		for (int32 Index = 0; Index < Effects::InfernalSealsPieces; ++Index)
+		{
+			There |= !InfernalSealBearerGave.IsValidIndex(Index) || InfernalSealBearerGave[Index] ? 1u << Index : 0u;
+		}
+		Seal->Look->SetProgress(Gates ? 1.0f : 0.0f, bAtOnce);
+		Seal->Look->SetSigns(There, bAtOnce);
+	}
+
+	// AND THEN IT OPENS: only when the last quarter lies there and the groove is seen full, so one sees why. What is open stays
+	// open. The seal breaks where it lies while the wings under it are still shut.
+	const auto IsDone = [bAtOnce](const ACataclysmRuleModel* Model, EState Before)
+	{
+		return !Model || bAtOnce || Model->Look->State() == EState::Gone
+			|| (Model->Look->State() == Before && Model->Look->HasSettled());
+	};
+	const EState GatesShut = Seal ? EState::Damaged : EState::Unused;
+	const bool bAllOpen = bGatesOpen && bSealOpen;
+	const bool bOpens = bAllOpen && IsDone(Gates, GatesShut) && IsDone(Seal, EState::Other);
+	if (Seal)
+	{
+		const bool bBreaks = bSealOpen && (Seal->Look->State() == EState::Other || IsDone(Seal, EState::Unused));
+		Seal->Look->SetState(bOpens ? EState::Gone : bBreaks ? EState::Other : EState::Unused, bAtOnce);
+	}
+	if (Gates)
+	{
+		if (bOpens && Gates->Look->State() != EState::Gone)
+		{
+			Gates->Look->SetSigns(WingsWithGround(*Gates), bAtOnce);
+		}
+		Gates->Look->SetState(bOpens ? EState::Gone : GatesShut, bAtOnce);
+	}
+
+	// THE STAIRS' BLOCKS, once what lies on them is drawn.
+	if (bOpens)
+	{
+		// THE WINGS ARE PAST HALF WAY UP THEN; the seal's halves are carried off by the rising blocks.
+		Stairs->bWaitsForItsLid = Stairs->AreDown();
+		Stairs->Rise(Gates ? 0.75f : 0.15f, bAtOnce);
+	}
+	else if ((!Gates || Gates->Look->IsShown()) && (!Seal || Seal->Look->IsShown()))
+	{
+		Stairs->LieUnder(Gates && Seal ? BothLidCm : Gates ? GatesLidCm : SealLidCm);
+		Stairs->bWaitsForItsLid = bAllOpen;
+	}
+}
+
+void ACataclysmDungeonGameMode::ShowTheStairsGrate(bool bAtOnce)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	if (!IsValid(Stairs))
+	{
+		return;
+	}
+	// EVERY RULE THAT HOLDS THEM SHUT BUT THE TWO WHOSE OWN THING LIES ON THEM. Where that thing has no model, the grate lies there
+	// for it too. What lies on the stairs hides the grate with them, so the two are never seen together.
+	TArray<FName> Sealing = StairsSealedBy();
+	Sealing.RemoveAll([this](const FName& Rule)
+	{
+		return (Rule == FName(Effects::BloodGatesKey) || Rule == FName(Effects::InfernalSealsKey)) && RuleModelNow(Rule);
+	});
+	if (Sealing.IsEmpty())
+	{
+		Stairs->Unbar(bAtOnce);
+	}
+	else
+	{
+		Stairs->Bar();
+	}
+}
+
+void ACataclysmDungeonGameMode::ShowTheSealsQuartersOnTheirBearers()
+{
+	if (InfernalSealBearers.IsEmpty())
+	{
+		return;
+	}
+	const FCataclysmPlacedRow Row = FCataclysmPlacedThings::OfRule(FName(UCataclysmDungeonModifierEffects::InfernalSealsKey));
+	if (!Row.IsValid() || !Row->HasItsModels())
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < InfernalSealBearers.Num(); ++Index)
+	{
+		ACataclysmEnemyCharacter* Bearer = InfernalSealBearers[Index].Get();
+		if (!IsValid(Bearer))
+		{
+			continue;
+		}
+		const FCataclysmPlacedPart* Quarter =
+			Row->Parts.FindByPredicate([Index](const FCataclysmPlacedPart& Part) { return Part.Sign == Index; });
+		if (Quarter && InfernalSealBearerGave.IsValidIndex(Index) && !InfernalSealBearerGave[Index])
+		{
+			ACataclysmRuleModel::PutOnTheBack(*Bearer, Quarter->Path, ACataclysmRuleModel::SealQuartersMiddle);
+		}
+		else
+		{
+			ACataclysmRuleModel::TakeOffTheBack(*Bearer);
+		}
+	}
 }
 
 int32 ACataclysmDungeonGameMode::InfernalSealPiecesNeeded() const
@@ -21241,13 +21506,9 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 	DungeonModifiers = Run.ModifiersCarriedBy(DungeonId);
 	// THE CATACLYSMS STILL ACTIVE, since a boss's death stops its Cataclysm (per-Cataclysm bosses slice S4), as the
 	// run's own `GiveModifiersFrom` draws from them.
-	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolFor(
-		Run.ModifierPool, Run.LivingCataclysms());
-	// NOR A ROW THAT KEEPS THE PLAYER FROM A HOLLOW'S LIGHTS, WHICHEVER RULE DRAWS IT. 2026-12-23.
-	if (Dungeon.IsHollow())
-	{
-		DungeonModifierPool = UCataclysmDungeonModifierRules::HollowPoolFor(DungeonModifierPool, Run.DifficultyTier);
-	}
+	// NOR A ROW THAT CANNOT WORK IN THIS DUNGEON, whichever rule draws it for a floor. 2026-12-23.
+	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolThatWorksIn(
+		Dungeon, UCataclysmDungeonModifierRules::PoolFor(Run.ModifierPool, Run.LivingCataclysms()), Run.DifficultyTier);
 
 	// AND EVERY ROW THAT DOES SOMETHING IN PLAY, OF ANY CATACLYSM, for Reality Twister, which draws "from any
 	// Cataclysm". Built and partly built: a partly built row still acts, and a row with no rule does nothing. Issues
@@ -21260,16 +21521,8 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 			DungeonEveryBuiltModifier.Add(Row);
 		}
 	}
-	if (Dungeon.IsHollow())
-	{
-		DungeonEveryBuiltModifier =
-			UCataclysmDungeonModifierRules::HollowPoolFor(DungeonEveryBuiltModifier, Run.DifficultyTier);
-	}
-
-	// NOR A ROW THAT DOES NOTHING ON THIS DUNGEON'S FLOORS, whichever rule draws it for a floor. 2026-12-23.
-	const TArray<FName>& LeftOut = UCataclysmDungeonModifierRules::LeftOutOf(Dungeon);
-	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolWithout(DungeonModifierPool, LeftOut);
-	DungeonEveryBuiltModifier = UCataclysmDungeonModifierRules::PoolWithout(DungeonEveryBuiltModifier, LeftOut);
+	DungeonEveryBuiltModifier =
+		UCataclysmDungeonModifierRules::PoolThatWorksIn(Dungeon, DungeonEveryBuiltModifier, Run.DifficultyTier);
 }
 
 bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor, bool bOnTheDarkFloorSaved,
@@ -21662,6 +21915,12 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 	{
 		Creature.bIsPlaguebearer = true;
 		Plaguebearer = &Creature; // A load's: the saved bearer.
+	}
+	// - A BEARER OF THE INFERNAL SEAL, with the quarter it carried. `RestoreFloorRuleState` makes it the rule's again.
+	if (Saved.InfernalSealQuarter > 0)
+	{
+		Creature.bIsASealBearer = true;
+		Creature.SealQuarter = Saved.InfernalSealQuarter - 1;
 	}
 	// - ONE OF QUARANTINE BREACH'S RELEASED CREATURES, so its death spreads a patch.
 	if (Saved.bQuarantineReleased)
@@ -22061,6 +22320,11 @@ void ACataclysmDungeonGameMode::CreatureRolesInto(const ACataclysmEnemyCharacter
 	// ONE OF THE WAVE STILL ARRIVING OR LAST ARRIVED, and not a survivor of an earlier one. Issue #3213.
 	Record.bInCurrentWave = CurrentWave.Contains(Mutable);
 	Record.bIsPlaguebearer = Creature.bIsPlaguebearer && Plaguebearer.Get() == Mutable;
+	// INFERNAL SEALS: which quarter it still carries, counted from 1. One that gave its own and stands, because it was taken or
+	// cannot be hurt any more, carries none.
+	const int32 Quarter = InfernalSealBearers.IndexOfByKey(Mutable);
+	Record.InfernalSealQuarter =
+		InfernalSealBearerGave.IsValidIndex(Quarter) && !InfernalSealBearerGave[Quarter] ? Quarter + 1 : 0;
 	Record.bQuarantineReleased = QuarantineReleased.ContainsByPredicate(
 		[Mutable](const TWeakObjectPtr<ACataclysmEnemyCharacter>& One) { return One.Get() == Mutable; });
 	Record.FamishedDropsEaten = FamishedBeastsFloor == FloorNumber ? Creature.DropsEaten : 0;
@@ -22371,6 +22635,12 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	// PLAGUE CONVERGENCE: begun, and the disease stacks. Not the seconds to the next wave (D1). 3d-4a.
 	Out.bPlagueConvergenceBegun = Effects::PlagueConvergenceHasBegun(PlagueConvergenceSecondsOnFloor);
 	Out.PlagueConvergenceStacks = PlagueConvergenceStacks;
+
+	// THE THREE COUNTS OF DEATHS: the Blood Altar's, the Blood Gates', and how many bearers the Infernal Seal had. Which of
+	// those still stand is in the creatures' records.
+	Out.BloodAltarDeaths = BloodAltarDeaths;
+	Out.BloodGatesSlain = BloodGatesSlain;
+	Out.InfernalSealBearers = InfernalSealBearers.Num();
 
 	// THE CORRUPTED STALKER: whether it stands, and where. Its build is the floor seed's, its health and potions the
 	// walk's. 3d-4b.
@@ -22894,6 +23164,32 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	}
 	PlagueConvergenceStacks = State.PlagueConvergenceStacks;
 
+	// THE BLOOD ALTAR'S DEATHS AND THE BLOOD GATES' KILLS. The coordinating session, 2026-12-24: until then a load forgot both.
+	BloodAltarDeaths = FMath::Clamp(State.BloodAltarDeaths, 0, Effects::BloodAltarDeathsToCeiling); // A load's.
+	BloodGatesSlain = FMath::Max(0, State.BloodGatesSlain); // A load's.
+
+	// THE INFERNAL SEAL'S BEARERS: the saved ones that still stand, each with its own quarter, and every other piece given. The
+	// rebuild's four were destroyed with its creatures, and the next beat took all four for dead and opened the stairs. A FILE
+	// WITHOUT THE NUMBER holds nought and loads as it did.
+	if (State.InfernalSealBearers > 0 && !InfernalSealBearers.IsEmpty())
+	{
+		const int32 Were = FMath::Min(State.InfernalSealBearers, Effects::InfernalSealsPieces);
+		InfernalSealBearers.Reset();
+		InfernalSealBearers.SetNum(Were);
+		InfernalSealBearerGave.Init(true, Were);
+		InfernalSealPieces = Were;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
+		{
+			if (IsValid(Enemy) && Enemy->bIsASealBearer && !UCataclysmSkillEffects::IsDead(Enemy)
+				&& InfernalSealBearers.IsValidIndex(Enemy->SealQuarter) && InfernalSealBearerGave[Enemy->SealQuarter])
+			{
+				InfernalSealBearers[Enemy->SealQuarter] = Enemy.Get();
+				InfernalSealBearerGave[Enemy->SealQuarter] = false; // A load's: it still carries it.
+				--InfernalSealPieces;
+			}
+		}
+	}
+
 	// A STANDING INFECTION BLOOM: its spread, whose patches the beat draws, and the health it had left (Q3 a). The
 	// rebuilt bloom stood at full health with one point. Issue #753, Group 3d-4a.
 	if (ACataclysmEnemyCharacter* Bloom = InfectionBloomNow())
@@ -22922,9 +23218,12 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	// THE CORRUPTED DOUBLE'S FLAG AS THE SAVED FLOOR WAS ENTERED, which wins over the one `GoToFloor` just set from the
 	// mark: a crossing made on the saved floor brings the double on the next floor, never on this one (R2). AND ONE
 	// STANDING AT THE SAVE, RAISED AGAIN AT ONCE WHERE IT STOOD and come on this floor, so the beat raises no second:
-	// with the health and potions the walk put back, and the build the character record put back. Issue #2688.
-	bDoubleHuntsThisFloor = State.bConsumptionDoubleHuntsThisFloor; // A load's: the saved floor's flag.
-	if (State.bConsumptionDoubleStanding && !DoubleHunt.Creature.Get())
+	// with the health and potions the walk put back, and the build the character record put back. Issue #2688. NEITHER FOR
+	// A CHARACTER THE LOAD LEFT UNMARKED: a mark from the limits before 2026-12-30 goes as its record is put back, before
+	// this (`FCataclysmSaveApply::CharacterInto`), and with it the double that hunted for it.
+	const bool bMarked = ThePlayerIsMarkedByConsumption();
+	bDoubleHuntsThisFloor = bMarked && State.bConsumptionDoubleHuntsThisFloor; // A load's: the saved floor's flag.
+	if (bMarked && State.bConsumptionDoubleStanding && !DoubleHunt.Creature.Get())
 	{
 		DoubleHunt.bRaisedThisFloor = true;
 		RaiseTheConsumptionDouble(&State.ConsumptionDoubleLocation); // A load's: the double raised where it stood.
@@ -22941,6 +23240,9 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	// AND THE FLOOR'S OWN CLOCK, after the rebuild set it to nought, so the floor map shows the stairs when it would have
 	// and Rule of Chaos opens them when it would have. The owner's request of 2026-12-16; issue #3242's reason.
 	FloorSecondsSincePlaced = FMath::Max(0.0f, State.FloorSecondsOnThisFloor); // A load's: the floor's clock.
+
+	// AND WHAT IS SEEN OF THE COUNTS PUT BACK ABOVE, as far as they are at once: half full, two quarters back, open.
+	ShowWhatTheRulesCount(/*bAtOnce=*/true);
 	RefreshFloorModifierPanel();
 }
 
@@ -23151,7 +23453,6 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	ForgetTheVeins();
 	ForgetTheVoidParasite();
 	ForgetTheCarrion();
-	ForgetTheShadowLights();
 	ForgetTheSarcophagi();
 	// AND ANGELIC WARDENS' STATUES: the floor still stands here, so each standing statue gives its cell back.
 	// Issues #1820 and #41.
@@ -23461,6 +23762,7 @@ ACataclysmGroundZone* ACataclysmDungeonGameMode::PlaceASingularityWellAt(const F
 	}
 	// WELLS THAT OVERLAP BURN ONCE A SECOND BETWEEN THEM. Issue #2074.
 	Well->BurnsOnceASecondAs = FName(Effects::SingularityWellsKey);
+	Well->LieAs(ECataclysmFloorKind::Well);
 	// AND IT TURNS EVERY PROJECTILE INSIDE IT TOWARD ITS CENTRE, the row's "pull ... projectiles". Ruled 2026-10-01.
 	Well->SetProjectilePull(Effects::SingularityWellsProjectileTurnDegreesPerSecond);
 	SingularityWells.Add(Well);
@@ -23950,11 +24252,11 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		|| FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SwarmOfLocustsKey))
 		|| PlayerSightRadius > 0.0f || HiddenBySight.Num() > 0 || InvisibleStalkers.Num() > 0
 		|| bOnTheDarkFloor;
-	// AND SHADOWY ENEMIES, ON EVERY FLOOR CARRYING IT, AND ON THE FIRST FLOOR AFTER ONE WHILE A SHROUD IS HELD, so it is
-	// taken off. Issues #1820 and #41.
+	// AND SHADOWY ENEMIES, ON EVERY FLOOR CARRYING IT, AND ONCE ON THE FIRST FLOOR AFTER ONE, so that a thrall taken in the
+	// last moment does not keep the evasion.
 	const bool bShadowyEnemies = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::ShadowyEnemiesKey))
-		|| ShroudedCreatures.Num() > 0;
+		|| bShadowyEnemiesHeld;
 	// AND THE VOIDLINGS, ON EVERY FLOOR CARRYING VOID PARASITE OR HOLDING LIGHTS OF THEIR OWN, WHILE ONE STANDS OR CLINGS,
 	// AND ON ANY FLOOR WHERE THOSE THAT CLING ARE NOT WHAT IS ON THE CHARACTER, as Chaos Touched is stepped. Issues #1820
 	// and #41, and step 5b of the Void plan.
@@ -24505,10 +24807,10 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		StepVision(Player);
 	}
 
-	// AND SHADOWY ENEMIES, WHICH DRAWS ZONES AND SAYS WHICH CREATURES DAMAGE CAN REACH. Issues #1820 and #41.
+	// AND SHADOWY ENEMIES, WHICH WRITES EVERY ENEMY'S EVASION.
 	if (bShadowyEnemies)
 	{
-		StepShadowyEnemies(Player);
+		StepShadowyEnemies();
 	}
 
 	// AND VOID PARASITE, WHICH DRAWS A ZONE, REMOVES CREATURES AND MOVES THE PLAYER'S STATS. Issues #1820
@@ -25435,6 +25737,10 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 			GraspedUntilSeconds = Now + Effects::GraspingTentaclesGrabSeconds;
 			Tentacle.MayGrabAgainAtSeconds =
 				GraspedUntilSeconds + Effects::GraspingTentaclesGrabCooldownSeconds;
+			if (UCataclysmGraspingArms* Arms = Tentacle.Arms.Get())
+			{
+				Arms->Hold(*Player, GraspedUntilSeconds, Tentacle.MayGrabAgainAtSeconds);
+			}
 			bGrabbed = true;
 			break;
 		}
@@ -25454,6 +25760,11 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// tentacle appear and grab on the same beat, which is not "careful of getting
 	// too close": the player had no chance to be careful of something that was
 	// not there.
+	if (GraspingTentaclesSecondsSinceLast <= 0.0f && GraspingTentacles.IsEmpty())
+	{
+		// ITS FILES BEFORE THE FIRST ONE COMES, seconds later: how it breaks out of the floor has to be seen.
+		FCataclysmReadyAssets::LoadAhead(UCataclysmGraspingArms::Files(), /*bWait=*/false);
+	}
 	GraspingTentaclesSecondsSinceLast += BeatSeconds;
 	if (!Effects::GraspingTentacleIsDue(GraspingTentaclesSecondsSinceLast,
 										GraspingTentacles.Num()))
@@ -25496,9 +25807,7 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 	// IT LASTS THE FLOOR, which "appear all over the dungeon" reads as: a feature
 	// of the place rather than something passing through it. The cap is what
 	// keeps that from becoming a floor the player cannot cross.
-	// DRAWN IN ITS ROW'S COLOURS, which it took from the shared source's type
-	// until issue #1924 removed that field. It deals nothing, so the row's type
-	// is its appearance and not a damage type.
+	// ITS ROW'S TYPE is its appearance and not a damage type, because it deals nothing.
 	ACataclysmGroundZone* Tentacle = ACataclysmGroundZone::SpawnForTheFloor(
 		Source, Where, Where, Effects::GraspingTentaclesReachCm, 0.0f,
 		/*bAffectsEveryone=*/false, FName(*Row->CataclysmType));
@@ -25511,8 +25820,24 @@ void ACataclysmDungeonGameMode::StepGraspingTentacles(
 
 	GraspingTentaclesSecondsSinceLast = 0.0f;
 
+	// WHAT IS SEEN OF IT IS A CRACK WITH FOUR ARMS and nothing of the ground every rule's zone is drawn as. The project owner,
+	// 2026-12-24: "isn't actually spawning tentacles, just some ground shatter effect".
+	if (UCataclysmGraspingArms::CanBeShown())
+	{
+		Tentacle->LeaveUndrawn();
+	}
+	else if (GraspingTentacles.IsEmpty())
+	{
+		// WHAT TAKES HOLD IS NEVER UNSEEN: without the arms' files it keeps that ground.
+		UE_LOG(LogCataclysm, Warning, TEXT("Grasping Tentacles: the arms' model or material is missing (%s, %s); only their ground is drawn."),
+			   UCataclysmGraspingArms::ModelPath, UCataclysmGraspingArms::MaterialPath);
+	}
+
 	FCataclysmGraspingTentacle Placed;
 	Placed.Zone = Tentacle;
+	Placed.Arms = UCataclysmGraspingArms::PutOn(*Tentacle, *Player, Effects::GraspingTentaclesReachCm);
+	// IT TAKES HOLD OF NOBODY BEFORE ITS ARMS ARE OUT.
+	Placed.MayGrabAgainAtSeconds = Now + Effects::GraspingTentaclesComeOutSeconds;
 	GraspingTentacles.Add(Placed);
 }
 
@@ -26691,6 +27016,7 @@ void ACataclysmDungeonGameMode::NoteDeathForUndyingWill(const FCataclysmDeathNot
 	}
 	UCataclysmEnemyModifiers::MakeUndyingWillRisen(Risen);
 	FloorEnemies.Add(Risen);
+	ACataclysmEnemyController::TellOfItsMakersNotice(Fallen, Risen);
 
 	UE_LOG(LogCataclysm, Log, TEXT("Undying Will: %s (%s) rose again at rung %d with %.0f%% health and %.0f%% increased damage"),
 		   *Fallen->GetName(), CataclysmDungeonCreatureName(Kind), Fallen->RarityStep,
@@ -26730,6 +27056,7 @@ void ACataclysmDungeonGameMode::NoteDeathForHaunting(const FCataclysmDeathNotice
 	}
 	UCataclysmEnemyModifiers::MakeSpectralCopy(Copy);
 	FloorEnemies.Add(Copy);
+	ACataclysmEnemyController::TellOfItsMakersNotice(Fallen, Copy);
 
 	UE_LOG(LogCataclysm, Log, TEXT("Haunting: %s (%s) left a spectral copy at %.0f%% health"),
 		   *Fallen->GetName(), CataclysmDungeonCreatureName(Kind),
@@ -26791,6 +27118,7 @@ void ACataclysmDungeonGameMode::NoteDeathForDeadRising(
 	}
 	Risen->bRisenFromTheDead = true;
 	FloorEnemies.Add(Risen);
+	ACataclysmEnemyController::TellOfItsMakersNotice(Fallen, Risen);
 	++DeadRisingRisen;
 
 	UE_LOG(LogCataclysm, Log,
@@ -27497,7 +27825,6 @@ void ACataclysmDungeonGameMode::OnSomethingWasHit(
 	NoteHitForTheReaper(Notice);
 	NoteHitForPlagueConvergence(Notice);
 	NoteHitForMindShatteringIllusions(Notice);
-	NoteHitForShadowyEnemies(Notice);
 }
 
 void ACataclysmDungeonGameMode::NoteHitForWastingSickness(
@@ -30286,11 +30613,14 @@ void ACataclysmDungeonGameMode::StepBloodAltar(
 		return;
 	}
 
-	// THE ALTAR, PLACED ONCE A FLOOR ON THE EXIT CELL AND MARKED BY A RING. Drawn as its
+	// WHERE THE GAME HAS THE ALTAR'S MODEL it stands beside the stairs and shows the count itself, and no ring is drawn:
+	// `ShowTheBloodAltar`. The pulse has no place, so nothing else changes.
+	//
+	// WITHOUT IT, THE ALTAR, PLACED ONCE A FLOOR ON THE EXIT CELL AND MARKED BY A RING. Drawn as its
 	// row's type, so its colour is its own rather than whatever the shared source was
 	// last typed as. THE RING IS A MARK, NOT A REACH, since issue #2855: see below.
 	ACataclysmGroundZone* Ring = BloodAltarRing.Get();
-	if (!Ring)
+	if (!Ring && !RuleModelNow(FName(Effects::BloodAltarKey)))
 	{
 		const FVector Altar = CurrentFloor->ExitWorld();
 		Ring = ACataclysmGroundZone::SpawnForTheFloor(
@@ -30386,41 +30716,15 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// that rolled the row burns as before.
 	const bool bBurnsThePlayer = !bRoomsOwnRow;
 
-	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
-	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
-	// the row has none. The figures that make it low and thick are the rule library's.
-	//
-	// HELD BY AN ACTOR SPAWNED FOR IT, NOT BY THE GAME MODE: the game mode is an `AInfo`, hidden in game, and a
-	// component whose owner is hidden is never drawn. Until 2026-12-09 the game mode held it, and the owner reported
-	// "it has definitely never been viewable in game".
-	if (!IsValid(NecroticGroundFog))
+	// THE FOG IS LAID ON THE FLOOR'S FIRST BEAT, ONCE, over all of it. The floor's reset takes it away
+	// (`ApplyFloorRulesToPlayer`), so a floor without the row has none. WHAT THE ROW DOES DOES NOT WAIT FOR ITS PICTURE.
+	if (IsValid(NecroticGroundFog))
 	{
-		FActorSpawnParameters HolderSpawn;
-		HolderSpawn.Owner = this;
-		HolderSpawn.ObjectFlags |= RF_Transient;
-		HolderSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, HolderSpawn);
-		NecroticGroundFogHolder = Holder;
-		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(Holder);
-		if (Holder)
-		{
-			Holder->SetRootComponent(Fog);
-		}
-		const FVector Standing = Player->GetActorLocation();
-		Fog->SetWorldLocation(
-			FVector(Standing.X, Standing.Y, Standing.Z - Player->GetSimpleCollisionHalfHeight()));
-		Fog->SetFogDensity(Effects::NecroticGroundFogDensity);
-		Fog->SetFogHeightFalloff(Effects::NecroticGroundFogHeightFalloff);
-		Fog->SetFogMaxOpacity(Effects::NecroticGroundFogMostOpacity);
-		Fog->SetStartDistance(0.0f);
-		FLinearColor Primary;
-		FLinearColor Secondary;
-		if (UCataclysmElementVisuals::ColoursFor(Type, Primary, Secondary))
-		{
-			Fog->SetFogInscatteringColor(Primary);
-		}
-		Fog->RegisterComponent();
-		NecroticGroundFog = Fog;
+		NecroticGroundFog->PutOnItsLook();
+	}
+	else if (CurrentFloor && CurrentFloor->IsBuilt())
+	{
+		NecroticGroundFog = ACataclysmLowFog::Lay(*this, *CurrentFloor);
 		const FString BossesRegain = bRoomsOwnRow
 			? FString(TEXT("the arena's boss not at all"))
 			: FString::Printf(TEXT("a boss %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
@@ -30432,6 +30736,10 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 					"that can move regains %g%% of its maximum a second, and %s."),
 			   FloorNumber, Effects::NecroticGroundHealingLessPercent, *Burn,
 			   Effects::NecroticGroundCreatureRegenPercentPerSecond, *BossesRegain);
+	}
+	if (IsValid(NecroticGroundFog))
+	{
+		NecroticGroundFog->ThinOverWhatHurts(Player->GetActorLocation());
 	}
 
 	// THE HEALING CUT, ALWAYS, BECAUSE THE PLAYER IS ALWAYS IN THE FOG, and written only when it changes, Withered
@@ -30752,6 +31060,7 @@ void ACataclysmDungeonGameMode::StepRoyalGuard(ACataclysmPlayerCharacter* Player
 			}
 
 			FloorEnemies.Add(Called);
+			ACataclysmEnemyController::TellOfItsMakersNotice(Creature, Called);
 			++Arrived;
 		}
 
@@ -31053,14 +31362,9 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 	// does hold the row draws a fresh one on its first beat.
 	if (IsValid(NecroticGroundFog))
 	{
-		NecroticGroundFog->DestroyComponent();
+		NecroticGroundFog->Destroy();
 	}
 	NecroticGroundFog = nullptr;
-	if (IsValid(NecroticGroundFogHolder))
-	{
-		NecroticGroundFogHolder->Destroy();
-	}
-	NecroticGroundFogHolder = nullptr;
 
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 
@@ -32294,12 +32598,11 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	// delete the reward for the wave they have just fought.
 	if (bReplacingAFloor && !bKeptTheArena)
 	{
-		// SUPPLY LINES' WAGON COMES ALONG BY THE STAIRS, with a quarter of its health back. Not into a Horde arena's next
-		// wave, whose floor is the one it stands on.
+		// SUPPLY LINES' WAGON COMES ALONG BY THE STAIRS AS HURT AS IT WAS. The owner, 2026-12-27: "Supply wagon shouldn't heal
+		// inbetween floors".
 		if (const ACataclysmSupplyWagon* Wagon = SupplyWagon.Get())
 		{
-			const float Left = Wagon->HealthShare();
-			SupplyWagonHealth = Left > 0.0f ? FMath::Min(1.0f, Left + ACataclysmSupplyWagon::MendsBetweenFloors) : 0.0f;
+			SupplyWagonHealth = Wagon->HealthShare();
 			ForgetTheWagon();
 		}
 		if (UWorld* World = GetWorld())
@@ -32490,6 +32793,9 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 		TGuardValue<bool> SameArena(bNextWaveIntoTheSameArena, bKeptTheArena && bReplacingAFloor);
 		ApplyFloorRulesKeepingHealth();
 	}
+
+	// AND WHAT IS SEEN OF THE RULES THAT COUNT DEATHS, once the stairs stand and every count is this floor's.
+	ShowWhatTheRulesCount(/*bAtOnce=*/true);
 	DungeonGameModeRaiseFloorStart(GetWorld());
 
 	return true;

@@ -9,7 +9,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
 `game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-THIRTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+FIFTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -43,7 +43,8 @@ MATERIALS = "/Game/Effects/Materials"
 #: Each picture, and whether it repeats at its edges.
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
             "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
-            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False}
+            "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": True,
+            "T_FX_FlameLow": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -58,16 +59,17 @@ SCALARS = {
     "MainAt": 0.35,       # the temperature, 0 to 1, at which the colour itself is reached; nearly white begins 0.18 above it
     "Slide": 0.0,         # 1: the alpha moves the shape along the sprite
     "Falloff": 1.0,       # of a soft light: the higher, the more it gathers in the middle
+    "Chars": 0.0,         # 1: its cool parts are dark brown and it goes out through orange and brown to black, as fire does
     "FadeNear": 25.0,     # fades within this many cm of a floor or a wall behind it
 }
 
 #: Each instance: its shape, its noise, and what differs from the defaults.
 INSTANCES = {
     "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
-                                                   "Heat": 3.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.42}),
+                                                   "Heat": 3.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.42, "Chars": 1.0}),
     # ITS OWN COLOUR TO THE CORE, where the flame above turns white: for a dark fire, and where many flames lie over one another.
     "MI_FX_FlameDeep": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
-                                                     "Heat": 2.0, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.8}),
+                                                     "Heat": 2.0, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.8, "Chars": 1.0}),
     "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.3, "NoiseAmount": 0.7, "Wobble": 0.35, "Softness": 0.6, "Heat": 0.3,
                                                 "Cover": 1.0}),
     # DUST AND NOT SMOKE: soft, lighter, and still there when it is half transparent, where the smoke's edge is eaten away.
@@ -80,14 +82,15 @@ INSTANCES = {
     "MI_FX_Ring": ("T_FX_Ring", "T_FX_Noise", {"NoiseScale": 1.5, "NoiseAmount": 0.7, "Wobble": 0.08, "Softness": 0.2,
                                                "Heat": 4.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.5, "FadeNear": 0.5}),
     "MI_FX_Slash": ("T_FX_Comet", "T_FX_Streaks", {"NoiseSpeed": 2.5, "NoiseAmount": 0.95, "Wobble": 0.2, "Softness": 0.2,
-                                                   "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0}),
+                                                   "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0,
+                                                   "Chars": 1.0}),
     "MI_FX_Chunk": ("T_FX_Chunk", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.1, "Heat": 3.0,
                                                  "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
     "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.4, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
-                                                   "Heat": 5.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "FadeNear": 0.5}),
+                                                   "Heat": 5.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0, "FadeNear": 0.5}),
     # THE STAFF'S, 2026-12-23: three torn strokes that hang over an enemy, and links that hold one. Both stay dark at their edges.
     "MI_FX_Claws": ("T_FX_Claws", "T_FX_Noise", {"NoiseScale": 1.2, "NoiseSpeed": 0.9, "NoiseAmount": 0.55, "Wobble": 0.06, "Softness": 0.22,
-                                                 "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55}),
+                                                 "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0}),
     "MI_FX_Chain": ("T_FX_Chain", "T_FX_Noise", {"NoiseSpeed": 0.7, "NoiseAmount": 0.4, "Wobble": 0.0, "Softness": 0.15,
                                                  "Heat": 2.2, "Cover": 1.0, "Ramp": 1.0, "MainAt": 0.65, "FadeNear": 2.0}),
     # THE WAND'S, 2026-12-23: the letters of a curse. THE NOISE MAY NOT EAT A STROKE AWAY, or no letter is read.
@@ -96,6 +99,9 @@ INSTANCES = {
     "MI_FX_SignRing": ("T_FX_SignRing", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 0.8, "NoiseAmount": 0.35, "Wobble": 0.005,
                                                        "Softness": 0.2, "Heat": 2.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.55,
                                                        "FadeNear": 0.5}),
+    # CONFLAGRATION'S, 2026-12-25. A LOW, DARK FLAME: orange in its core, dark red-brown from half its height, and its point is soot. The picture says so.
+    "MI_FX_FlameLow": ("T_FX_FlameLow", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
+                                                       "Heat": 2.0, "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.15, "Chars": 1.0}),
 }
 
 LIBRARY = unreal.MaterialEditingLibrary
@@ -152,6 +158,8 @@ def import_pictures() -> dict[str, unreal.Texture2D]:
         # NUMBERS AND NOT COLOURS, so the middle grey of the picture is one half in the material.
         set_and_check(texture, "srgb", False)
         set_and_check(texture, "compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        # WHOLE FROM THE START: a mesh made in code tells the engine nothing of how sharp its picture has to be, and the strip's cracks were a blur.
+        set_and_check(texture, "never_stream", name == "T_FX_BurntRing")
         save(texture)
         found[name] = texture
     return found
@@ -201,6 +209,12 @@ class Graph:
 
     def pair(self, a, b):
         return self.two(unreal.MaterialExpressionAppendVector, a, b)
+
+    def triple(self, a: float, b: float, c: float):
+        return self.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(a, b, c, 1.0))
+
+    def dot(self, a, b):
+        return self.two(unreal.MaterialExpressionDotProduct, a, b)
 
     def held(self, value):
         """Kept between 0 and 1."""
@@ -290,7 +304,17 @@ def sprite_material(pictures):
     # The colour itself gets brighter toward the white, or a large flame has flat patches in it.
     body_heat = g.held(g.over(warm, g.add(main_at, 0.3)))
     white = g.times(g.between(own_colour, g.number(1.0), 0.6), heat)
+    # A FLAME THAT DIES GETS DARKER ALL THE WAY (2026-12-24). `deep` is the colour times itself, and of an orange that leaves a flat bright red,
+    # which is the colour of warnings. So its cool parts are the colour made dark, with a little soot; what is white shrinks away first, and the
+    # rest has lost its heat well before the last of it is eaten. What slides is as hot at its end as it was.
+    chars, dies = g.scalar("Chars"), g.between(gone, 0.0, slides)
+    soot = g.times(g.dot(own_colour, g.triple(0.35, 0.55, 0.1)), g.triple(0.1, 0.055, 0.03))
+    deep = g.between(deep, g.add(g.times(own_colour, 0.3), soot), chars)
+    high = g.times(high, g.between(1.0, g.held(g.minus(1.0, g.times(dies, 2.6))), chars))
+    white = g.times(white, g.between(g.number(1.0), g.add(g.times(own_colour, 0.55), 0.45), chars))
+    keeps = g.two(unreal.MaterialExpressionPower, g.held(g.minus(1.0, g.times(dies, 1.3))), g.number(1.5), ("Base", "Exp"))
     fire = g.between(g.between(g.times(deep, low), g.times(own_colour, g.between(0.5, 1.7, body_heat)), middle), white, high)
+    fire = g.times(fire, g.between(1.0, keeps, chars))
     g.out(g.times(g.between(plain, fire, ramp), seen), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out(g.times(seen, g.scalar("Cover")), unreal.MaterialProperty.MP_OPACITY)
     LIBRARY.recompile_material(material)

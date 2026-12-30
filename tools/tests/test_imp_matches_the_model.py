@@ -278,7 +278,8 @@ def test_it_is_the_second_fastest_creature_in_the_slice():
     since 2026-12-21 and is not one of the slice's seven."""
     from cataclysm_sim.enemy_stats import ARCHETYPES
 
-    faster = {name for name, a in ARCHETYPES.items() if a.move_speed > imp().move_speed}
+    # THE HELLHOUND PROWLS AT TWO METRES A SECOND until it has noticed somebody, so what counts is the speed it runs at them.
+    faster = {name for name, a in ARCHETYPES.items() if max(a.move_speed, a.chase_speed) > imp().move_speed}
     as_fast = {name for name, a in ARCHETYPES.items() if a.move_speed == imp().move_speed} - {"Imp"}
 
     assert faster == {"Hellhound"} and as_fast == {"Voidling"}, (

@@ -203,6 +203,11 @@ public:
 	 */
 	void ReturnAfter(float Seconds);
 
+	/** With what is seen as it does: this skill's `ECataclysmVisualMoment::Recalled`, and its user's movement. Unset it is simply back in the hand. */
+	void ComesBackAs(FName SkillRow, FName DamageType);
+	/** Shows that now, for a weapon that was at this place. */
+	static void ShowItComeBack(AActor& Whose, FName SkillRow, FName DamageType, const FVector& From);
+
 	/** Whether this weapon is keeping its own time to come back (`ReturnAfter`). Read by tests. */
 	bool ComesBackByItself() const { return bComesBackByItself; }
 
@@ -314,6 +319,9 @@ private:
 	/** `ReturnAfter`'s time, and whether it was set. */
 	FTimerHandle ReturnTimer;
 	bool bComesBackByItself = false;
+	/** `ComesBackAs`. */
+	FName SeenComingBackAs;
+	FName SeenComingBackIn;
 	/** `WaitToBeFetched` was called. */
 	bool bWaitsToBeFetched = false;
 

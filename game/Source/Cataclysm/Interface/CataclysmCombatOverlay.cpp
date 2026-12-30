@@ -2,8 +2,10 @@
 
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmNamedTag.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmCryptSkeletonCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Interface/CataclysmHUD.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -529,6 +531,13 @@ bool UCataclysmCombatOverlay::IsOverheadBarCandidate(
 		return false;
 	}
 
+	// NOR OVER A CREATURE STILL CLIMBING OUT OF THE GROUND, until half of it is out: its name and bar stood over bare floor.
+	const ACataclysmEnemyCharacter* const Climber = Cast<ACataclysmEnemyCharacter>(Actor);
+	if (Climber && Climber->IsMostlyInTheGround())
+	{
+		return false;
+	}
+
 	return !UCataclysmSkillEffects::IsDead(Actor);
 }
 
@@ -952,7 +961,9 @@ FString UCataclysmCombatOverlay::HarbingerTextFor(const AActor* Actor)
 FString UCataclysmCombatOverlay::RisenTextFor(const AActor* Actor)
 {
 	// AND A RISEN OF THE DEATH ARENA, which a headstone raised. Slice 2b of the Death boss.
-	return UCataclysmRisenImps::ShowsRisen(Actor) || (Actor && Actor->IsA<ACataclysmGraveRisenCharacter>())
+	// NOT A SKELETON OF CRYPTQUAKE, which has the Risen's body and is one of the floor's creatures.
+	return UCataclysmRisenImps::ShowsRisen(Actor)
+			|| (Actor && Actor->IsA<ACataclysmGraveRisenCharacter>() && !Actor->IsA<ACataclysmCryptSkeletonCharacter>())
 		? FString(TEXT("Risen")) : FString();
 }
 
@@ -1198,14 +1209,6 @@ FString UCataclysmCombatOverlay::CarcassTextFor(const AActor* Actor)
 	return Enemy && Enemy->bIsACarrionFeeder ? FString(TEXT("Feeder")) : FString();
 }
 
-FString UCataclysmCombatOverlay::ShroudedTextFor(const AActor* Actor)
-{
-	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
-	return Enemy && Enemy->bShrouded && !UCataclysmSkillEffects::IsDead(Actor)
-		? FString(TEXT("Shrouded"))
-		: FString();
-}
-
 FString UCataclysmCombatOverlay::DeathModifierTextFor(const AActor* Actor)
 {
 	if (!Actor || UCataclysmSkillEffects::IsDead(Actor))
@@ -1369,8 +1372,8 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 		  InfectionBloomTextFor(Actor), PlaguebearerTextFor(Actor), MoraleBreakTextFor(Actor),
 		  ContagiousTouchTextFor(Actor), FamishedBeastsTextFor(Actor), RelicSpiritTextFor(Actor),
 		  ChaosSpawnTextFor(Actor), BannerAssailantTextFor(Actor), TitheAngelTextFor(Actor),
-		  QuarantineTextFor(Actor), ShroudedTextFor(Actor),
-		  // AND WHAT DEATH'S MODIFIERS HAVE DONE, beside the shroud, which is the other "a blow did nothing". 2026-11-24.
+		  QuarantineTextFor(Actor),
+		  // AND WHAT DEATH'S MODIFIERS HAVE DONE. 2026-11-24.
 		  DeathModifierTextFor(Actor),
 		  // AND WHAT WAR'S DO, beside them. 2026-11-25.
 		  WarModifierTextFor(Actor),
@@ -1835,7 +1838,7 @@ void UCataclysmCombatOverlay::Record(const AActor* Struck,
 	Number.Colour = ColourFor(Outcome);
 	Number.Scale = ScaleFor(Hit, Outcome);
 	Number.StartedAt = World->GetTimeSeconds();
-	Number.WorldAnchor = Struck->GetActorLocation()
+	Number.WorldAnchor = FCataclysmBodySlide::SeenAt(*Struck)
 		+ FVector(0.0f, 0.0f, AnchorHeightFor(Struck));
 
 	HeadsUpDisplay->AddDamageNumber(Number);

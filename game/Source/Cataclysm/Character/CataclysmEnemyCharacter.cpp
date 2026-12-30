@@ -37,6 +37,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyDeath.h"
 // For the line that says a creature died, and who struck it last. Issue #2874.
@@ -67,6 +69,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -300,6 +303,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// `IsDead` as well, for a caller that is not Tick.
 	ForgetPendingBasicAttack();
 
+	// AND WHAT AN ATTACK WAS SHOWING ON ITS BODY FADES. Tick, which ends it otherwise, stops below.
+	WindUpLook.End();
+
 	// AND SO DOES EVERY PER-FRAME JOB THE CREATURE HAD, which matters more
 	// than it looks now that the body stays on screen for a clip's length.
 	// The Abyssal Warden's UpdateLoopingAnimation runs from Tick and would
@@ -397,6 +403,10 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		MagicFind += CityRewards.MagicFindIncreased;
 		LootQuantity *= CityRewards.LootMore;
 
+		// AND TWICE AS MUCH ON THE DARK FLOOR A CHASM LEADS TO (`ThoseInTheDarkLootMore`, the owner's "increase the loot
+		// drops by a significant amount", 2026-12-26), 1 anywhere else. Asking draws nothing.
+		LootQuantity *= ACataclysmDungeonGameMode::DarkFloorLootMoreIn(World);
+
 		// AND THE GAP BETWEEN THE DUNGEON'S SCORE AND THE PLAYER'S (issue #2824, slice c; rule D and the owner's 25% loot
 		// floor, 2026-11-22; the per-tier start of the cut, issue #2853, 2026-11-24): full from the tier's start, 1.4 of
 		// a tier width over the dungeon at tier 1 down to 0.8 at tiers 7 and 8, to 0.25 under it, up to 25% more above,
@@ -437,7 +447,7 @@ void ACataclysmEnemyCharacter::HandleDeath()
 				// TWICE THE ROLLED GEAR ON A COW LEVEL, once elsewhere: the owner's choice of 2026-12-04. Asking draws
 				// nothing, so a kill anywhere else is as it was.
 				/*RolledGearTimes=*/ACataclysmGameMode::GearRollsIn(World));
-			DropWhatItWore(World, GetActorLocation(), Stream);
+			DropWhatItWore(World, GetActorLocation(), Stream, MagicFind);
 
 			// AND ITS GOLD, LAST, so the piles draw on the stream after every item and leave each item as it was. The
 			// rung it pays as sets how many piles; the tier and the floor set how much each holds. None where the
@@ -714,6 +724,7 @@ float ACataclysmEnemyCharacter::PlayDeathAnimation()
 	}
 
 	DiedWith = Clip;
+	FCataclysmEnemyVisuals::PlayDeath(*this, Clip->GetName());
 
 	// AT ITS AUTHORED SPEED. Nothing constrains a death to a window, unlike
 	// every other clip in this project, which has to fit inside a telegraph or
@@ -850,7 +861,10 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		Brain->LandWindUpIfDue();
 	}
+	// AFTER BOTH, which end the look of an attack that lands: what is left here was broken off.
+	WindUpLook.EndIfBrokenOff(*this);
 	StepTheClimb(DeltaSeconds);
+	LetItsGraphStepAtItsSize();
 }
 
 float ACataclysmEnemyCharacter::ClimbDepthNow() const
@@ -858,6 +872,11 @@ float ACataclysmEnemyCharacter::ClimbDepthNow() const
 	return bClimbing && ClimbLastsSeconds > 0.0f
 		? FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds / ClimbLastsSeconds * FCataclysmOpenGrave::ClimbSeconds)
 		: 0.0f;
+}
+
+bool ACataclysmEnemyCharacter::IsMostlyInTheGround() const
+{
+	return ClimbDepthNow() > 0.5f * FCataclysmOpenGrave::ClimbDepthCm;
 }
 
 void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ, float LastsSeconds)
@@ -1189,9 +1208,9 @@ float ACataclysmEnemyCharacter::BasicAttackStrikeDelaySeconds(float StrikeSecond
 															  float PlayRate)
 {
 	// NOT MEASURED LANDS AT ONCE, exactly as every ordinary attack did before
-	// issue #783. The Hellhound is the creature this is for: its clip's three
-	// rules disagree by 0.338 s and it beats its control only 3.7 times, so no
-	// figure is recorded for it and none is invented here.
+	// issue #783. The Wraith is the creature this is for: no figure is recorded
+	// for its clips and none is invented here. The Hellhound was the first until
+	// it got movements of its own, whose moment is known, on 2026-12-24.
 	if (StrikeSeconds <= 0.0f)
 	{
 		return 0.0f;
@@ -1221,7 +1240,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	if (DelaySeconds <= 0.0f || !World)
 	{
 		// AT ONCE, AND THEREFORE EXACTLY AS BEFORE: no reach test, no state
-		// test, the same call in the same frame. The Hellhound takes this path.
+		// test, the same call in the same frame. A swing not measured takes this path.
 		ACataclysmEnemyCharacter::AttackTarget(Target);
 		return;
 	}
@@ -1246,6 +1265,7 @@ void ACataclysmEnemyCharacter::StrikeWhenTheSwingConnects(AActor* Target,
 	// `StrikeAsARuleOrders`.
 	bPendingBasicAttackMustStayInReach = !bStrikeOrderedByARule
 		&& ACataclysmEnemyController::IsInReach(this, Target);
+	WindUpLook.Begin(*this, FName(FCataclysmEnemyVisuals::Swing), INDEX_NONE);
 }
 
 void ACataclysmEnemyCharacter::StrikeAsARuleOrders(AActor* Target)
@@ -1297,6 +1317,9 @@ void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
 	// THE ORDER GOES WITH IT, so that its blow is seen as the ordering skill's when it lands. A shot takes it along (`ACataclysmProjectile`).
 	const TGuardValue<TWeakObjectPtr<const UCataclysmSkillTemplate>> Obeys(StrikesByOrderOf, OrderedAttackByOrderOf);
 	OrderedAttackByOrderOf = nullptr;
+
+	// AND WITH THE LOOK OF ITS OWN ATTACK, as one its brain chose: an order changes whom it strikes and not what is seen.
+	const FCataclysmEnemyVisuals::FScopedAttack Its(this, Index, Target->GetActorLocation());
 
 	// A SHOT FLIES TO WHERE IT IS AIMED, however far that is, and a wall stops it.
 	UseEnemyAbility(Index, Target, Target->GetActorLocation());
@@ -1398,7 +1421,9 @@ bool ACataclysmEnemyCharacter::RefreshPhase()
 		return false;
 	}
 
-	if (!AbilitySystemComponent)
+	// THE DEAD CHANGE NO PHASE. A blow that takes a creature from above a threshold to nought marks it dead first and tells of
+	// its health afterwards, so its phase change's clip played over its death.
+	if (!AbilitySystemComponent || UCataclysmSkillEffects::IsDead(this))
 	{
 		return false;
 	}
@@ -1484,6 +1509,323 @@ FString ACataclysmEnemyCharacter::BossHealthLine(const TCHAR* Why) const
 	return Line;
 }
 
+namespace CataclysmBossBodyFile
+{
+	/** The bones of `Body` as they are drawn, as it was made, and each one's parent, for `BonesSizePercent`. */
+	float BonesSizePercentOf(const USkeletalMeshComponent& Body)
+	{
+		const USkeletalMesh* const Asset = Body.GetSkeletalMeshAsset();
+		if (!Asset)
+		{
+			return 100.0f;
+		}
+		const FReferenceSkeleton& Made = Asset->GetRefSkeleton();
+		TArray<int32, TInlineAllocator<256>> Parents;
+		Parents.Reserve(Made.GetNum());
+		for (int32 Bone = 0; Bone < Made.GetNum(); ++Bone)
+		{
+			Parents.Add(Made.GetParentIndex(Bone));
+		}
+		return ACataclysmEnemyCharacter::BonesSizePercent(Body.GetComponentSpaceTransforms(), Made.GetRefBonePose(), Parents);
+	}
+
+	/** How far the middle of `Body`'s drawn bones lies from where the body was made with it, in cm of the world. */
+	float BonesAwayCmOf(const USkeletalMeshComponent& Body)
+	{
+		const USkeletalMesh* const Asset = Body.GetSkeletalMeshAsset();
+		if (!Asset)
+		{
+			return 0.0f;
+		}
+		const FReferenceSkeleton& Made = Asset->GetRefSkeleton();
+		TArray<int32, TInlineAllocator<256>> Parents;
+		Parents.Reserve(Made.GetNum());
+		for (int32 Bone = 0; Bone < Made.GetNum(); ++Bone)
+		{
+			Parents.Add(Made.GetParentIndex(Bone));
+		}
+		return ACataclysmEnemyCharacter::BonesMiddleAwayCm(Body.GetComponentSpaceTransforms(), Made.GetRefBonePose(), Parents)
+			* static_cast<float>(Body.GetComponentScale().GetAbsMax());
+	}
+
+	/** How high `Body` stands as it was made, in cm of the world. */
+	float StandsHighCmOf(const USkeletalMeshComponent& Body)
+	{
+		const USkeletalMesh* const Asset = Body.GetSkeletalMeshAsset();
+		if (!Asset)
+		{
+			return 0.0f;
+		}
+		const FReferenceSkeleton& Made = Asset->GetRefSkeleton();
+		TArray<int32, TInlineAllocator<256>> Parents;
+		Parents.Reserve(Made.GetNum());
+		for (int32 Bone = 0; Bone < Made.GetNum(); ++Bone)
+		{
+			Parents.Add(Made.GetParentIndex(Bone));
+		}
+		return ACataclysmEnemyCharacter::StandsHighCm(Made.GetRefBonePose(), Parents)
+			* static_cast<float>(Body.GetComponentScale().GetAbsMax());
+	}
+
+	/** The floor straight under or over `Feet`, looked for `LookCm` either way: the nearest surface below them, or with
+	 *  none the lowest above them, which is the one they are in. World-static shapes only, as a drawing asks. */
+	bool FloorNear(const UWorld* World, const FVector& Feet, float LookCm, float& OutFloorZ)
+	{
+		if (!World)
+		{
+			return false;
+		}
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmBossBody), /*bInTraceComplex=*/false);
+		const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+		FHitResult Hit;
+		// BELOW THEM FIRST, from a little over them so that a floor they stand on exactly is found.
+		const FVector Over(Feet.X, Feet.Y, Feet.Z + 5.0);
+		if (World->LineTraceSingleByObjectType(Hit, Over, Feet - FVector(0.0, 0.0, LookCm), Static, Params) && !Hit.bStartPenetrating)
+		{
+			OutFloorZ = static_cast<float>(Hit.ImpactPoint.Z);
+			return true;
+		}
+		// AND THEN FROM HIGH OVER THEM DOWN TO THEM: what is met there lies over the feet, so they are in it.
+		if (World->LineTraceSingleByObjectType(Hit, Feet + FVector(0.0, 0.0, LookCm), Over, Static, Params) && !Hit.bStartPenetrating)
+		{
+			OutFloorZ = static_cast<float>(Hit.ImpactPoint.Z);
+			return true;
+		}
+		return false;
+	}
+}
+
+ACataclysmEnemyCharacter::FBodySeen ACataclysmEnemyCharacter::BodySeenNow() const
+{
+	FBodySeen Seen;
+	const UWorld* const World = GetWorld();
+	const USkeletalMeshComponent* const Body = GetMesh();
+	Seen.bActorHidden = IsHidden();
+	if (Body)
+	{
+		Seen.bMeshHidden = !Body->IsVisible();
+		Seen.SmallestScale = static_cast<float>(Body->GetComponentScale().GetAbsMin());
+		// WHAT A SLIDE, A FALL ON ITS BACK AND A STUNNED BODY'S SAG HAVE DONE TO IT IS MEANT; what lies beyond is not.
+		// They are put on in this order (`FCataclysmKneel`'s `StepSag`, `FCataclysmBodySlide`'s `StepTipped`).
+		const FTransform Meant = FCataclysmKneel::SagNow(this) * FCataclysmBodySlide::TransformNow(this);
+		const FTransform Drawn = Body->GetRelativeTransform();
+		const FTransform Rests = bBodyRestKnown ? BodyRests : Drawn * Meant.Inverse();
+		const FTransform Should = Rests * Meant;
+		Seen.SlidCm = static_cast<float>(GetActorTransform().TransformVector(FCataclysmBodySlide::OffsetNow(this)).Size());
+		Seen.AstrayCm = static_cast<float>(GetActorTransform().TransformVector(Drawn.GetLocation() - Should.GetLocation()).Size());
+		Seen.TurnedDegrees = static_cast<float>(FMath::RadiansToDegrees(Drawn.GetRotation().AngularDistance(Should.GetRotation())));
+		Seen.SizePercent = CataclysmBossBodyFile::BonesSizePercentOf(*Body);
+		Seen.BonesAwayCm = CataclysmBossBodyFile::BonesAwayCmOf(*Body);
+		Seen.StandsHighCm = CataclysmBossBodyFile::StandsHighCmOf(*Body);
+		Seen.UnseenForSeconds = World ? static_cast<float>(World->GetTimeSeconds()) - Body->GetLastRenderTimeOnScreen() : 0.0f;
+		Seen.OnScreenForSeconds =
+			World && OnScreenSinceSeconds >= 0.0f ? static_cast<float>(World->GetTimeSeconds()) - OnScreenSinceSeconds : 0.0f;
+	}
+	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, HalfHeight);
+	// AS A DRAWING LOOKS FOR IT FIRST, 1 m up and 3 m down, and then much further both ways: feet deeper or higher than
+	// that read "no floor" until 2026-12-30, which named neither.
+	float FloorZ = 0.0f;
+	Seen.bFloorFound = CataclysmEffectPlacement::FloorSurfaceUnder(World, Feet, FloorZ)
+		|| CataclysmBossBodyFile::FloorNear(World, Feet, BossBodyFloorLookCm, FloorZ);
+	Seen.FeetOverTheFloorCm = Seen.bFloorFound ? static_cast<float>(Feet.Z) - FloorZ : 0.0f;
+	const ACataclysmEnemyController* const Its = Cast<ACataclysmEnemyController>(GetController());
+	const AActor* const Target = Its ? Its->CurrentTarget : nullptr;
+	if (IsValid(Target))
+	{
+		Seen.TargetCm = static_cast<float>(FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()));
+	}
+	return Seen;
+}
+
+float ACataclysmEnemyCharacter::BonesSizePercent(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
+												 TConstArrayView<int32> Parents)
+{
+	if (Drawn.IsEmpty() || MadeIn.Num() != Drawn.Num() || Parents.Num() != Drawn.Num())
+	{
+		return 100.0f;
+	}
+	// A BONE'S SIZE IN THE BODY is its own times its parent's, and a parent always comes before its children.
+	TArray<double, TInlineAllocator<256>> MadeSize;
+	TArray<float, TInlineAllocator<256>> Shares;
+	MadeSize.SetNumUninitialized(MadeIn.Num());
+	for (int32 Bone = 0; Bone < MadeIn.Num(); ++Bone)
+	{
+		const int32 Parent = Parents[Bone];
+		MadeSize[Bone] = MadeIn[Bone].GetScale3D().GetAbsMin() * (Parent >= 0 && Parent < Bone ? MadeSize[Parent] : 1.0);
+		if (MadeSize[Bone] > UE_KINDA_SMALL_NUMBER)
+		{
+			Shares.Add(static_cast<float>(Drawn[Bone].GetScale3D().GetAbsMin() / MadeSize[Bone]));
+		}
+	}
+	if (Shares.IsEmpty())
+	{
+		return 100.0f;
+	}
+	Shares.Sort();
+	return 100.0f * Shares[Shares.Num() / 2];
+}
+
+float ACataclysmEnemyCharacter::BonesMiddleAwayCm(TConstArrayView<FTransform> Drawn, TConstArrayView<FTransform> MadeIn,
+												  TConstArrayView<int32> Parents)
+{
+	if (Drawn.IsEmpty() || MadeIn.Num() != Drawn.Num() || Parents.Num() != Drawn.Num())
+	{
+		return 0.0f;
+	}
+	// EACH BONE AS THE BODY WAS MADE, IN THE BODY'S SPACE: its own against its parent's, and a parent always comes first.
+	TArray<FTransform, TInlineAllocator<256>> Made;
+	Made.SetNumUninitialized(MadeIn.Num());
+	FVector MadeSum = FVector::ZeroVector;
+	FVector DrawnSum = FVector::ZeroVector;
+	for (int32 Bone = 0; Bone < MadeIn.Num(); ++Bone)
+	{
+		const int32 Parent = Parents[Bone];
+		Made[Bone] = Parent >= 0 && Parent < Bone ? MadeIn[Bone] * Made[Parent] : MadeIn[Bone];
+		MadeSum += Made[Bone].GetLocation();
+		DrawnSum += Drawn[Bone].GetLocation();
+	}
+	return static_cast<float>(FVector::Dist(DrawnSum, MadeSum) / Drawn.Num());
+}
+
+float ACataclysmEnemyCharacter::StandsHighCm(TConstArrayView<FTransform> MadeIn, TConstArrayView<int32> Parents)
+{
+	if (MadeIn.IsEmpty() || Parents.Num() != MadeIn.Num())
+	{
+		return 0.0f;
+	}
+	// EACH BONE IN THE BODY'S SPACE, as `BonesMiddleAwayCm` has it: a parent always comes first.
+	TArray<FTransform, TInlineAllocator<256>> Made;
+	Made.SetNumUninitialized(MadeIn.Num());
+	double Lowest = 0.0;
+	double Highest = 0.0;
+	for (int32 Bone = 0; Bone < MadeIn.Num(); ++Bone)
+	{
+		const int32 Parent = Parents[Bone];
+		Made[Bone] = Parent >= 0 && Parent < Bone ? MadeIn[Bone] * Made[Parent] : MadeIn[Bone];
+		const double Up = Made[Bone].GetLocation().Z;
+		Lowest = Bone == 0 ? Up : FMath::Min(Lowest, Up);
+		Highest = Bone == 0 ? Up : FMath::Max(Highest, Up);
+	}
+	return static_cast<float>(Highest - Lowest);
+}
+
+float ACataclysmEnemyCharacter::BonesMayBeAwayCm(float StandsHighCm, bool bFallsOrRises, float Scale)
+{
+	return FMath::Max(BossBodyBonesAwayCm * FMath::Max(1.0f, Scale),
+					  (bFallsOrRises ? FallenBodyBonesAwayHeights : BodyBonesAwayHeights) * StandsHighCm);
+}
+
+bool ACataclysmEnemyCharacter::IsWithinThePlayersScreen() const
+{
+	const UWorld* const World = GetWorld();
+	const APlayerController* const View = World ? World->GetFirstPlayerController() : nullptr;
+	FVector2D At;
+	int32 Wide = 0;
+	int32 High = 0;
+	if (!View || !View->ProjectWorldLocationToScreen(GetActorLocation(), At))
+	{
+		return false;
+	}
+	View->GetViewportSize(Wide, High);
+	return Wide > 0 && High > 0 && At.X >= 0.0 && At.X <= Wide && At.Y >= 0.0 && At.Y <= High;
+}
+
+uint32 ACataclysmEnemyCharacter::KindsWrongWith(const FBodySeen& Seen)
+{
+	uint32 Kinds = 0;
+	Kinds |= Seen.bActorHidden ? BodyActorHidden : 0;
+	Kinds |= Seen.bMeshHidden ? BodyMeshHidden : 0;
+	Kinds |= Seen.SmallestScale < BossBodySmallestScale ? BodyMeshScaledAway : 0;
+	Kinds |= !Seen.bFloorFound ? BodyOverNoFloor : 0;
+	Kinds |= Seen.bFloorFound && Seen.FeetOverTheFloorCm < -BossBodySunkCm ? BodyInTheFloor : 0;
+	Kinds |= Seen.bFloorFound && Seen.FeetOverTheFloorCm > BossBodyHighCm ? BodyHighOverTheFloor : 0;
+	Kinds |= Seen.AstrayCm > BossBodyAstrayCm ? BodyAstray : 0;
+	Kinds |= Seen.TurnedDegrees > BossBodyTurnedDegrees ? BodyTurned : 0;
+	Kinds |= Seen.SizePercent < BossBodySmallPercent || Seen.SizePercent > BossBodyLargePercent ? BodyWrongSize : 0;
+	// AS MANY TIMES FURTHER AS A LARGER BODY IS SCALED, never nearer than for one of scale 1, and for a tall body three
+	// quarters of its height: the Void Nexus's Smash throws both arms over its head, 4.0 m at a boss's size.
+	Kinds |= Seen.BonesAwayCm > BonesMayBeAwayCm(Seen.StandsHighCm, /*bFallsOrRises=*/false, Seen.SmallestScale) ? BodyBonesAway : 0;
+	// WHAT IS HIDDEN IS NOT ALSO "NOT DRAWN": it would be named twice, the second time a second later. AND IT MUST HAVE
+	// STOOD WITHIN THE SCREEN FOR AS LONG: one that walks in from beyond its edge was not drawn out there either.
+	Kinds |= !Seen.bActorHidden && !Seen.bMeshHidden && Seen.UnseenForSeconds > BossBodyUnseenSeconds
+			&& Seen.OnScreenForSeconds > BossBodyUnseenSeconds
+		? BodyNotDrawn : 0;
+	return Kinds;
+}
+
+FString ACataclysmEnemyCharacter::WhatIsWrongWith(const FBodySeen& Seen)
+{
+	const uint32 Kinds = KindsWrongWith(Seen);
+	TArray<FString> Wrong;
+	if (Kinds & BodyActorHidden)
+	{
+		Wrong.Add(TEXT("the actor is hidden"));
+	}
+	if (Kinds & BodyMeshHidden)
+	{
+		Wrong.Add(TEXT("its mesh is hidden"));
+	}
+	if (Kinds & BodyMeshScaledAway)
+	{
+		Wrong.Add(FString::Printf(TEXT("its mesh is scaled to %.3f"), Seen.SmallestScale));
+	}
+	if (Kinds & BodyOverNoFloor)
+	{
+		Wrong.Add(FString::Printf(TEXT("no floor is within %.0f m under or over its feet"), BossBodyFloorLookCm / 100.0f));
+	}
+	if (Kinds & BodyInTheFloor)
+	{
+		Wrong.Add(FString::Printf(TEXT("its feet are %.0f cm in the floor"), -Seen.FeetOverTheFloorCm));
+	}
+	if (Kinds & BodyHighOverTheFloor)
+	{
+		Wrong.Add(FString::Printf(TEXT("its feet are %.0f cm over the floor"), Seen.FeetOverTheFloorCm));
+	}
+	if (Kinds & BodyAstray)
+	{
+		Wrong.Add(FString::Printf(TEXT("its drawn body lies %.0f cm from where it rests on its capsule"), Seen.AstrayCm));
+	}
+	if (Kinds & BodyTurned)
+	{
+		Wrong.Add(FString::Printf(TEXT("its drawn body is turned %.0f degrees from how it rests on its capsule"), Seen.TurnedDegrees));
+	}
+	if (Kinds & BodyWrongSize)
+	{
+		Wrong.Add(FString::Printf(TEXT("its drawn body is %.0f %% of its size"), Seen.SizePercent));
+	}
+	if (Kinds & BodyBonesAway)
+	{
+		Wrong.Add(FString::Printf(TEXT("the middle of its drawn bones is %.0f cm from where its body was made with it"), Seen.BonesAwayCm));
+	}
+	if (Kinds & BodyNotDrawn)
+	{
+		Wrong.Add(FString::Printf(TEXT("it was not drawn for %.1f s though it has stood within the screen for %.1f s"),
+								  Seen.UnseenForSeconds, Seen.OnScreenForSeconds));
+	}
+	return FString::Join(Wrong, TEXT("; "));
+}
+
+FString ACataclysmEnemyCharacter::BossBodyLine(const TCHAR* Why) const
+{
+	const FBodySeen Seen = BodySeenNow();
+	const FString Wrong = WhatIsWrongWith(Seen);
+	const FVector At = GetActorLocation();
+	const USkeletalMeshComponent* const Body = GetMesh();
+	const FString Feet = Seen.bFloorFound ? FString::Printf(TEXT("%.1f cm over the floor"), Seen.FeetOverTheFloorCm)
+										  : FString(TEXT("over no floor"));
+	return FString::Printf(
+		TEXT("BOSS BODY (%s): %s capsule at (%.0f, %.0f, %.0f), feet %s, drawn body %.0f cm from its rest, turned %.0f degrees from it "
+			 "and %.0f cm more by a slide, bones at %.0f %% of their size and their middle %.0f cm from where it was made, "
+			 "mesh scale %.2f, actor hidden %s, mesh hidden %s, last drawn on the screen %.1f s ago, within the screen for %.1f s, "
+			 "target %.0f cm away, wears %s: %s"),
+		Why, *GetNameSafe(this), At.X, At.Y, At.Z, *Feet, Seen.AstrayCm, Seen.TurnedDegrees, Seen.SlidCm, Seen.SizePercent,
+		Seen.BonesAwayCm, Seen.SmallestScale,
+		Seen.bActorHidden ? TEXT("yes") : TEXT("no"), Seen.bMeshHidden ? TEXT("yes") : TEXT("no"), Seen.UnseenForSeconds,
+		Seen.OnScreenForSeconds, Seen.TargetCm, *GetNameSafe(Body ? Body->GetMaterial(0) : nullptr),
+		Wrong.IsEmpty() ? TEXT("nothing wrong") : *Wrong);
+}
+
 bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 {
 	if (!bInCombat || UCataclysmSkillEffects::IsDead(this))
@@ -1495,12 +1837,47 @@ bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 	{
 		return false;
 	}
+
+	// WHERE ITS BODY RESTS ON ITS CAPSULE, once, and AT ONCE WHEN SOMETHING IS WRONG WITH WHERE IT IS OR WHETHER IT IS
+	// SEEN, and again when that changes or is over. See `FBodySeen`.
+	if (!bBodyRestKnown && GetMesh())
+	{
+		BodyRests = GetMesh()->GetRelativeTransform()
+			* (FCataclysmKneel::SagNow(this) * FCataclysmBodySlide::TransformNow(this)).Inverse();
+		bBodyRestKnown = true;
+	}
+	// SINCE WHEN IT HAS STOOD WITHIN THE SCREEN, by the world's clock, as `BodySeenNow` reads when it was last drawn.
+	if (!IsWithinThePlayersScreen())
+	{
+		OnScreenSinceSeconds = -1.0f;
+	}
+	else if (OnScreenSinceSeconds < 0.0f)
+	{
+		OnScreenSinceSeconds = static_cast<float>(GetWorld()->GetTimeSeconds());
+	}
+	// THE KINDS ARE COMPARED AND NOT THE WORDS, which hold running numbers, and never more than a few lines a second.
+	const uint32 WrongNow = KindsWrongWith(BodySeenNow());
+	if (WrongNow != BodyFaultsLastWritten)
+	{
+		if (BodyLinesCountedFromSeconds < 0.0f || NowSeconds - BodyLinesCountedFromSeconds >= 1.0f)
+		{
+			BodyLinesCountedFromSeconds = NowSeconds;
+			BodyLinesCounted = 0;
+		}
+		if (BodyLinesCounted < BossBodyLinesASecond)
+		{
+			++BodyLinesCounted;
+			BodyFaultsLastWritten = WrongNow;
+			UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossBodyLine(WrongNow == 0 ? TEXT("right again") : TEXT("out of place")));
+		}
+	}
 	if (NextBossHealthLineAtSeconds >= 0.0f && NowSeconds + UE_KINDA_SMALL_NUMBER < NextBossHealthLineAtSeconds)
 	{
 		return false;
 	}
 	NextBossHealthLineAtSeconds = NowSeconds + BossHealthLineIntervalSeconds;
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossHealthLine(TEXT("every 5 s in combat")));
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossBodyLine(TEXT("every 5 s in combat")));
 
 	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its share a second runs.
 	// The first line only starts the window. THE SHARE TO ONE DECIMAL PLACE, since 2026-12-16: at 0.5% a whole
@@ -1890,7 +2267,7 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	// refusal is what kept a Corrupted Sentinel the player had taken rooted where it stood: designed at nought, it was
 	// refused here and never given a speed, so the brain's order to follow moved it nowhere.
 	const bool bWasCommanded = bWalkSpeedFollowsACommander;
-	const float Base = WalkSpeedBaseCmPerSecond(DesignedWalkSpeedCmPerSecond);
+	const float Base = WalkSpeedBaseCmPerSecond(DesignedSpeedNowCmPerSecond());
 
 	// NOTHING TO SCALE UNTIL BeginPlay HAS READ THE DESIGNED FIGURE. Writing
 	// zero here would freeze every creature in place for a frame.
@@ -1993,6 +2370,39 @@ float ACataclysmEnemyCharacter::WalkSpeedBaseCmPerSecond(float UncommandedCmPerS
 	return bWalkSpeedFollowsACommander ? Commanded : UncommandedCmPerSecond;
 }
 
+float ACataclysmEnemyCharacter::StepRateAtItsSize(float RateAtCommonSize, float MinimumPlayRate, float MaximumPlayRate) const
+{
+	// THE SIZE THE ACTOR REALLY HAS, which `SetRarityStep` gives it, and not the rung: whatever else grows a body grows its stride.
+	const float Size = FMath::Max(static_cast<float>(GetActorScale3D().X), UE_KINDA_SMALL_NUMBER);
+	return FMath::Clamp(RateAtCommonSize / Size, MinimumPlayRate, MaximumPlayRate);
+}
+
+void ACataclysmEnemyCharacter::LetItsGraphStepAtItsSize()
+{
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (!Body || !AGraphMovesItsLegs())
+	{
+		return;
+	}
+	// A STUNNED ONE STANDS STILL, dragged or not: the rule that stops it sets the same number, and gives it back at 1.
+	if (FCataclysmKneel::HoldsItsPace(this))
+	{
+		bItsGraphStepsAtItsSize = false;
+		return;
+	}
+	const UAnimInstance* const Graph = Body->GetAnimInstance();
+	const bool bSteps = GetVelocity().Size2D() > 10.0f && !(Graph && Graph->IsAnyMontagePlaying());
+	if (bSteps)
+	{
+		Body->GlobalAnimRateScale = StepRateAtItsSize(1.0f, 0.2f, 2.5f);
+	}
+	else if (bItsGraphStepsAtItsSize)
+	{
+		Body->GlobalAnimRateScale = 1.0f;
+	}
+	bItsGraphStepsAtItsSize = bSteps;
+}
+
 float ACataclysmEnemyCharacter::JogPlayRateAtItsWalkingSpeed(float DesignedPlayRate, float DesignedSpeedCmPerSecond,
 															 float MinimumPlayRate, float MaximumPlayRate) const
 {
@@ -2001,17 +2411,17 @@ float ACataclysmEnemyCharacter::JogPlayRateAtItsWalkingSpeed(float DesignedPlayR
 	// jog at the ceiling, and the owner judges in play whether that still reads as sliding.
 	if (bCharging && DesignedSpeedCmPerSecond > 0.0f)
 	{
-		return FMath::Clamp(DesignedPlayRate * ChargeSpeedCmPerSecond / DesignedSpeedCmPerSecond,
-							MinimumPlayRate, MaximumPlayRate);
+		return StepRateAtItsSize(DesignedPlayRate * ChargeSpeedCmPerSecond / DesignedSpeedCmPerSecond, MinimumPlayRate,
+								 MaximumPlayRate);
 	}
 
 	const UCharacterMovementComponent* Movement = GetCharacterMovement();
 	if (!bWalkSpeedFollowsACommander || !Movement || DesignedSpeedCmPerSecond <= 0.0f)
 	{
-		return DesignedPlayRate;
+		return StepRateAtItsSize(DesignedPlayRate, MinimumPlayRate, MaximumPlayRate);
 	}
-	return FMath::Clamp(DesignedPlayRate * Movement->MaxWalkSpeed / DesignedSpeedCmPerSecond,
-						MinimumPlayRate, MaximumPlayRate);
+	return StepRateAtItsSize(DesignedPlayRate * Movement->MaxWalkSpeed / DesignedSpeedCmPerSecond, MinimumPlayRate,
+							 MaximumPlayRate);
 }
 
 void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
@@ -2072,6 +2482,9 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 	FVector Along = ChargeEndPoint - GetActorLocation();
 	Along.Z = 0.0f;
 	ChargeDirection = Along.GetSafeNormal();
+
+	ChargeAttack = FCataclysmEnemyVisuals::LandingOf(this);
+	FCataclysmEnemyVisuals::PlayAlongItsLane(*this, ChargeAttack, GetActorLocation(), ChargeEndPoint, HalfWidthCm);
 }
 
 FVector ACataclysmEnemyCharacter::GetVelocity() const
@@ -2271,7 +2684,11 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 
 		ChargeAlreadyHit.Add(Caught);
 		++ChargeHitCount;
-		UCataclysmSkillEffects::ApplyHit(this, Caught, ChargeDamagePercent, AbilityTags);
+		{
+			const FCataclysmEnemyVisuals::FScopedAttack ItsCharge(this, ChargeAttack);
+			FCataclysmEnemyVisuals::PlayOnTheOneRunThrough(*this, ChargeAttack, *Caught);
+			UCataclysmSkillEffects::ApplyHit(this, Caught, ChargeDamagePercent, AbilityTags);
+		}
 
 		// AND IT SHOVES WHAT IT RUNS THROUGH ASIDE, when the ability asked for
 		// it. The design settled on issue #310 that enemies displace the player
@@ -2735,6 +3152,25 @@ void ACataclysmEnemyCharacter::SetRarityStep(int32 NewStep)
 	SetActorScale3D(FVector(UCataclysmEnemyRarity::BodyScaleForStep(
 		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep)));
 
+	// A BOSS'S BONES ARE BROUGHT UP TO DATE IN EVERY FRAME, DRAWN OR NOT. The engine's characters do so only while
+	// they were drawn within the last second (`AlwaysTickPose`, Character.cpp; SkinnedMeshComponent.cpp
+	// `ShouldUpdateTransform`), and where a body is drawn follows its bones. So a clip that takes the bones out of
+	// sight for over a second leaves them there for good: the body is not drawn, so its bones stay, so it is not drawn.
+	// That is how War's last boss was lost in the owner's fight of 2026-12-27 and in the played one of 2026-12-30, 1.5 s
+	// into his stone. WHAT IT COSTS: one body's bones in the frames it is not drawn; a floor has one boss.
+	TInlineComponentArray<USkeletalMeshComponent*> Bodies(this);
+	for (USkeletalMeshComponent* const Body : Bodies)
+	{
+		if (IsBoss())
+		{
+			Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		}
+		else if (Body->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones)
+		{
+			Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
+		}
+	}
+
 	// RE-APPLIED, BECAUSE THE RARITY IS PART OF THE STAT BLOCK SINCE ISSUE #848.
 	// Every other setter here re-applies for the reason SetHealth states: a
 	// spawner sets these on the lines after SpawnActor, in whatever order suits
@@ -3040,7 +3476,8 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 	// in `ApplyModifierAttributes`.
 	ApplyIfHeld(UCataclysmCombatAttributeSet::GetArmorAttribute(),
 				StartingArmour * ArmourScale * UCataclysmEnemyModifiers::ArmourMultiplier(ModifierRows));
-	ApplyIfHeld(UCataclysmCombatAttributeSet::GetEvasionAttribute(), EvasionPercent);
+	ApplyIfHeld(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+				FMath::Max(EvasionPercent, LeastEvasionPercent));
 	ApplyIfHeld(UCataclysmCombatAttributeSet::GetCritChanceAttribute(),
 				FMath::Min(100.0f, CritChancePercent * UCataclysmEnemyModifiers::CritChanceMultiplier(ModifierRows)));
 	ApplyIfHeld(UCataclysmCombatAttributeSet::GetCritMultiplierAttribute(),
@@ -3156,6 +3593,23 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 	// modifier written before the archetype's own figure would be overwritten by
 	// it on the next call, which happens every time a spawner sets anything.
 	ApplyModifierAttributes();
+}
+
+void ACataclysmEnemyCharacter::SetLeastEvasionPercent(float Percent)
+{
+	const float Least = FMath::Max(0.0f, Percent);
+	if (LeastEvasionPercent == Least)
+	{
+		return;
+	}
+	LeastEvasionPercent = Least;
+
+	// THE BASE, as `ApplyStartingAttributes` writes it, so what lowers or raises evasion for a while still adds to it.
+	const FGameplayAttribute Evasion = UCataclysmCombatAttributeSet::GetEvasionAttribute();
+	if (AbilitySystemComponent && AbilitySystemComponent->HasAttributeSetForAttribute(Evasion))
+	{
+		AbilitySystemComponent->SetNumericAttributeBase(Evasion, FMath::Max(EvasionPercent, LeastEvasionPercent));
+	}
 }
 
 void ACataclysmEnemyCharacter::WriteAttackDamage(float DamageScale)
@@ -3304,7 +3758,7 @@ void ACataclysmEnemyCharacter::ApplyModifierAttributes()
 	}
 
 	// THORNS OF GLASS WRITES NO STAT. Since issue #2749 (B2) it strikes back at
-	// whatever hits it for its own attack damage, which the attribute set asks
+	// whatever hits it for a fifth of its own attack damage, which the attribute set asks
 	// of the creature through `StrikesBackWhenHit`; until then it wrote 50
 	// retaliation here, and half of every hit taken went back.
 
@@ -3385,6 +3839,14 @@ void ACataclysmEnemyCharacter::SetEnergyShieldFraction(float NewFraction)
 
 void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 {
+	const FName Swing(FCataclysmEnemyVisuals::Swing);
+	const FCataclysmEnemyVisuals::FScopedAttack ItsSwing(this, Swing);
+	FCataclysmEnemyVisuals::PlayOnTheBody(*this, Swing, ECataclysmEnemyMoment::LetGo);
+	if (Target)
+	{
+		FCataclysmEnemyVisuals::PlayStrike(*this, Swing, Target->GetActorLocation(), 0.0f, Target);
+	}
+
 	// ON A FLOOR CARRYING CONTAGIOUS TOUCH, A SWING AT THE PLAYER IS A TOUCH: it deals nothing and, unless the player
 	// evades it, adds one Contagion stack. Issues #1820 and #41. Only the basic attack is contact, as ruled; a charge, a
 	// stomp, a leap, a projectile or an aura still deals its damage, and a swing at anything but the player (a minion,
@@ -3484,6 +3946,8 @@ void ACataclysmEnemyCharacter::BeginPlay()
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
 
+	FCataclysmEnemyVisuals::LoadAhead(ArchetypeRow);
+
 	// NOBODY APPEARS OVER A TOWN'S DEPTH, whatever calls it there: an Imp a Gatekeeper calls to a random point, a pyre
 	// raised beside a player, and whatever is added later. It begins on the nearest ground (2026-12-23).
 	if (!UCataclysmMovement::IsOnGround(GetWorld(), GetActorLocation()))
@@ -3505,6 +3969,7 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
+	WindUpLook.End();
 	Super::EndPlay(EndPlayReason);
 }
 

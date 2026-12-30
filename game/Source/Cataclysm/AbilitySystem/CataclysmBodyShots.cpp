@@ -24,13 +24,33 @@
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmDiverCharacter.h"
+#include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
+#include "Character/CataclysmGunnerCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmRiftDuelistCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
+#include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
+#include "Character/CataclysmWatcherCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -92,6 +112,10 @@
  * THE SCENES OF VOIDLINGS, IMPS AND THE CORRUPTED SENTINEL stand on the dungeons' new stone in the light chosen for them on 2026-12-23
  * (`TheNewLight`), because the game has neither yet. `voidling_3m` shows one with each movement once, by the game's own rules; in the
  * others they fight the player by their own brains and die from a blow of the player's.
+ *
+ * THE WATCHER AND THE ANGLER the same way, since 2026-12-24: `_wait` standing, `_walks` walking past the camera, and `watcher` and `angler` a
+ * fight by their own brains, in which every attack comes in its turn. The Watcher spits an eye there and loses half its health. In its fight
+ * the camera goes back to 12 m by the game's own rule.
  */
 namespace CataclysmBodyShots
 {
@@ -137,6 +161,8 @@ namespace CataclysmBodyShots
 		const TCHAR* Skill = nullptr;
 		const TCHAR* Name = nullptr;
 		FVector2D At = FVector2D::ZeroVector;
+		/** Which way one of the player's dead looks in a still picture: 0 is up the picture, 180 is into the camera. */
+		float Yaw = 0.0f;
 	};
 
 	enum class EStone : uint8
@@ -154,6 +180,13 @@ namespace CataclysmBodyShots
 		Voidling,
 		Imp,
 		Sentinel,
+		Hellhound,
+		Lich,
+		Watcher,
+		Angler,
+		DroppedEye,
+		/** Whichever class the scene names. */
+		OfAClass,
 	};
 
 	/** An enemy of a scene. */
@@ -166,6 +199,9 @@ namespace CataclysmBodyShots
 		float Yaw = 180.0f;
 		/** When it claws its way out of the ground in a film; it stands there from the beginning when this is below nought. */
 		float ComesAt = -1.0f;
+		/** For `OfAClass`, and the rung of the ladder of rarities it stands on: 0 for Common, 2 for Legendary, 4 for Boss. */
+		UClass* Class = nullptr;
+		int32 Rung = 0;
 	};
 
 	enum class EDeed : uint8
@@ -176,6 +212,7 @@ namespace CataclysmBodyShots
 		IsStunned,
 		IsKnockedDown,
 		IsAfraid,
+		LosesHalfItsHealth,
 		Dies,
 	};
 
@@ -218,16 +255,23 @@ namespace CataclysmBodyShots
 		FVector2D EnemyAt = FVector2D(0, 300);
 		/** Of each kind that has been raised only the first stays, so that it is seen alone. */
 		bool bOneAlone = false;
-		/** When those the player raised are struck, in a fight; never when this is below nought. */
+		/** From when on one the player raised is struck, once, as soon as it neither rises nor strikes; never when this is below nought. */
 		float StruckAt = -1.0f;
+		/** Above nought: only when it has walked for so long without a stop. A walk begins when its own brain sees the enemy, and no figure here says when. */
+		float StruckWalkingFor = 0.0f;
 		/** How long a fight is filmed, and when those in it end. */
 		float Seconds = FightSeconds;
 		float EndsAt = FightEndsAtSeconds;
 		/** Above nought: seen from so near, at the game's angle, with the first of the raised in the middle. The game's own camera stops at 5 m. */
 		float NearCm = 0.0f;
+		/** Seen from there in `NearCm`, but THE CAMERA STANDS STILL and looks at this place from the scene's middle, so wide in degrees. */
+		TOptional<FVector2D> StillAt;
+		float StillDegrees = 90.0f;
 		/** The enemies of the scene, who fight the player by their own brains if `bTheirOwnBrains`, and what else happens to them. */
 		TArray<FCreature> Creatures;
 		bool bTheirOwnBrains = false;
+		/** Above nought: from when on their own brains notice anybody. Until then they go about as if nobody were there. */
+		float NoticesAt = 0.0f;
 		TArray<FDeed> Deeds;
 		/** The scene stands before a wall that is behind it in the picture, and its enemies one metre from that wall. */
 		bool bAtAWall = false;
@@ -254,6 +298,33 @@ namespace CataclysmBodyShots
 			}
 		}
 		return All;
+	}
+
+	/** Up to three enemies cross the picture side by side from the left, 2.6 m from each other. `bTwoSizes`: the second is a Legendary one. */
+	FScene Crossing(const TCHAR* Name, const TArray<UClass*>& Who, bool bTwoSizes = false)
+	{
+		FScene Its;
+		Its.Name = Name;
+		Its.bFilm = true;
+		Its.Stone = EStone::NewLight;
+		Its.Seconds = 2.5f;
+		Its.NearCm = 1200.0f;
+		Its.StillAt = FVector2D(40, 0);
+		Its.StillDegrees = 50.0f;
+		// OUT OF THE PICTURE, behind the camera.
+		Its.PlayerAt = FVector2D(-900, 0);
+		for (int32 Which = 0; Which < Who.Num(); ++Which)
+		{
+			FCreature One;
+			One.Kind = ECreature::OfAClass;
+			One.Class = Who[Which];
+			One.Rung = bTwoSizes && Which == 1 ? 2 : 0;
+			One.At = FVector2D(300.0 - 260.0 * Which, -520.0);
+			One.Yaw = 90.0f;
+			Its.Creatures.Add(One);
+			Its.Deeds.Add({EDeed::Runs, 0.2f, 2.3f, Which, FVector2D(0, 1)});
+		}
+		return Its;
 	}
 
 	TArray<FScene> AllScenes()
@@ -306,10 +377,21 @@ namespace CataclysmBodyShots
 		FCast HuskRises = Raises[1];
 		HuskRises.Seconds = 0.3f;
 		HuskRises.At = FVector2D(200, -90);
+		FCast ReaperRises = RaisesAtAPoint;
+		ReaperRises.Seconds = 0.3f;
+		ReaperRises.At = FVector2D(200, -90);
 		FCast GuardRisesLeft = GuardRises;
 		GuardRisesLeft.At = FVector2D(220, -200);
 		FCast HuskRisesRight = Raises[1];
 		HuskRisesRight.At = FVector2D(220, 200);
+		const auto WalksAndIsStruck = [](const TCHAR* Name, const FStand& Who, FCast Rises, float EnemyComesAt, float Seconds)
+		{
+			Rises.At = FVector2D(200, -420);
+			// NOBODY DIES, so that no film ends with an empty floor.
+			return FScene{.Name = Name, .Stands = {Who}, .CameraCm = 600.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+						  .Casts = {Rises}, .bOneAlone = true, .StruckAt = 0.0f, .StruckWalkingFor = 0.3f, .Seconds = Seconds, .EndsAt = Seconds + 100.0f,
+						  .Creatures = {{ECreature::Imp, 0, FVector2D(200, 480), -90.0f, EnemyComesAt}}};
+		};
 		// FIVE COME OUT OF THE GROUND AND RUN AT THE PLAYER; one blow kills them all.
 		FScene Voidlings{.Name = TEXT("voidlings"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .bTheirOwnBrains = true,
 						 .Deeds = {{EDeed::Dies, 5.0f, 0.0f, INDEX_NONE}}};
@@ -350,6 +432,35 @@ namespace CataclysmBodyShots
 		SentinelNear.Name = TEXT("sentinel_5m");
 		SentinelNear.CameraCm = 500.0f;
 		SentinelNear.Creatures[0].At = FVector2D(90, -410);
+		// THE FOUR HOUNDS, who notice nobody at first, so that the start into the gallop is in the picture. One is as far off as its charge reaches
+		// from, and one dies in full run.
+		FScene Hounds{.Name = TEXT("hounds"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 9.5f,
+					  .Creatures = {{ECreature::Hellhound, 0, FVector2D(240, -480), 90.0f}, {ECreature::Hellhound, 1, FVector2D(420, 60), 180.0f},
+									{ECreature::Hellhound, 2, FVector2D(-120, 760), -90.0f}, {ECreature::Hellhound, 3, FVector2D(300, 500), 180.0f}},
+					  .bTheirOwnBrains = true, .NoticesAt = 2.0f,
+					  .Deeds = {{EDeed::Dies, 2.75f, 0.0f, 3}, {EDeed::Dies, 7.0f, 0.0f, 0}, {EDeed::Dies, 7.4f, 0.0f, 1}, {EDeed::Dies, 7.8f, 0.0f, 2}}};
+		FScene HoundsNear = Hounds;
+		HoundsNear.Name = TEXT("hounds_5m");
+		HoundsNear.CameraCm = 500.0f;
+		FScene AllHounds{.Name = TEXT("hounds_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight};
+		FScene HoundsProwl{.Name = TEXT("hounds_prowl"), .CameraCm = 500.0f, .bFilm = true, .Stone = EStone::NewLight, .Seconds = 4.0f,
+						   .Deeds = {{EDeed::Runs, 0.3f, 3.3f, INDEX_NONE, FVector2D(0, 1)}}};
+		for (int32 Each = 0; Each < FCataclysmHellhoundBodies::Count; ++Each)
+		{
+			AllHounds.Creatures.Add({ECreature::Hellhound, Each, FVector2D(150.0, (Each - 1.5) * 190.0), 200.0f});
+			HoundsProwl.Creatures.Add({ECreature::Hellhound, Each, FVector2D(270.0 - 170.0 * Each, -330.0 - 60.0 * (Each % 2)), 90.0f});
+		}
+		// THE WATCHER begins out of its Snap's reach, so that it walks up first. Half of its health is gone at 14 s.
+		const FScene Watcher{.Name = TEXT("watcher"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 32.0f,
+							 .Creatures = {{ECreature::Watcher, 0, FVector2D(150, -750), 90.0f}}, .bTheirOwnBrains = true,
+							 .Deeds = {{EDeed::LosesHalfItsHealth, 14.0f}, {EDeed::Dies, 28.0f}}};
+		// THE ANGLER begins out of its bolt's reach.
+		const FScene Angler{.Name = TEXT("angler"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 15.0f,
+							.Creatures = {{ECreature::Angler, 0, FVector2D(150, -950), 90.0f}}, .bTheirOwnBrains = true, .Deeds = {{EDeed::Dies, 13.0f}}};
+		FScene AnglerNear = Angler;
+		AnglerNear.Name = TEXT("angler_5m");
+		AnglerNear.CameraCm = 500.0f;
+		AnglerNear.Creatures[0].At = FVector2D(90, -410);
 		return {{TEXT("five"), Five},
 				{TEXT("five_5m"), Five, 500.0f},
 				{TEXT("others"), Others},
@@ -361,6 +472,10 @@ namespace CataclysmBodyShots
 				{.Name = TEXT("room"), .Stands = Five, .Stone = EStone::OurStone},
 				{.Name = TEXT("room_dark"), .Stands = Five, .Stone = EStone::DarkStone},
 				{.Name = TEXT("servants_wait"), .Stands = Servants, .CameraCm = 500.0f, .Stone = EStone::NewLight},
+				// TWO OF OUR OWN DEAD BESIDE THE GAME'S LICH, who is their measure. His files are in no checkout but the main one: `beside_the_lich.sh` lends them.
+				{.Name = TEXT("beside_the_lich"), .Stands = {{EMade::Minion, nullptr, TEXT("BoneReaper"), FVector2D(20, -330), 125.0f},
+															 {EMade::Minion, nullptr, TEXT("Husk"), FVector2D(-40, -130), 165.0f}},
+				 .CameraCm = 500.0f, .Stone = EStone::NewLight, .Creatures = {{ECreature::Lich, 0, FVector2D(40, 260), 200.0f}}},
 				{.Name = TEXT("servants"), .Stands = Servants, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				{.Name = TEXT("servants_5m"), .Stands = Servants, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::DarkStone, .Casts = Raises},
 				// THE MAGE ALONE, against an Imp that only stands. He throws from 9 m, so one farther away makes him walk first, and he comes toward
@@ -375,15 +490,22 @@ namespace CataclysmBodyShots
 				// THE BARROW GUARD AND THE HUSK, each seen half from the side: up from the ground, two blows, a blow taken, and dead. The Imp before them
 				// stands from the beginning and does not die.
 				{.Name = TEXT("guard_5m"), .Stands = {Servants[0]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {GuardRises}, .bOneAlone = true, .StruckAt = 5.0f, .Seconds = 6.6f, .EndsAt = 5.6f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -270), 45.0f}}},
+				 .Casts = {GuardRises}, .bOneAlone = true, .StruckAt = 2.0f, .Seconds = 8.0f, .EndsAt = 5.6f, .Creatures = {{ECreature::Imp, 0, FVector2D(30, -270), 45.0f}}},
 				{.Name = TEXT("husk_5m"), .Stands = {Servants[2]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {HuskRises}, .bOneAlone = true, .StruckAt = 5.2f, .Seconds = 6.8f, .EndsAt = 5.8f, .Creatures = {{ECreature::Imp, 1, FVector2D(30, -270), 45.0f}}},
+				 .Casts = {HuskRises}, .bOneAlone = true, .StruckAt = 3.4f, .Seconds = 8.2f, .EndsAt = 5.8f, .Creatures = {{ECreature::Imp, 1, FVector2D(30, -270), 45.0f}}},
+				{.Name = TEXT("reaper_5m"), .Stands = {Servants[1]}, .CameraCm = 500.0f, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
+				 .Casts = {ReaperRises}, .bOneAlone = true, .StruckAt = 3.6f, .Seconds = 10.4f, .EndsAt = 7.7f, .Creatures = {{ECreature::Imp, 0, FVector2D(10, -330), 45.0f}}},
 				{.Name = TEXT("guard_and_husk"), .Stands = {Servants[0], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 6.2f, .Seconds = 7.6f, .EndsAt = 6.7f,
+				 .Casts = {GuardRisesLeft, HuskRisesRight}, .bOneAlone = true, .StruckAt = 3.4f, .Seconds = 9.1f, .EndsAt = 6.7f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(50, -380), 45.0f}, {ECreature::Imp, 1, FVector2D(50, 380), -45.0f}}},
+				// A BLOW TAKEN AT A WALK: each goes eight metres across the picture and is struck on the way.
+				WalksAndIsStruck(TEXT("guard_walks_struck"), Servants[0], GuardRises, -1.0f, 4.0f),
+				WalksAndIsStruck(TEXT("husk_walks_struck"), Servants[2], HuskRises, -1.0f, 4.0f),
+				// HE RISES BESIDE AN ENEMY THAT IS THERE, and would not walk: his comes when he stands.
+				WalksAndIsStruck(TEXT("reaper_walks_struck"), Servants[1], ReaperRises, 2.0f, 6.5f),
 				// THE OTHER THREE: each strikes at least once and takes a few steps.
 				{.Name = TEXT("three"), .Stands = {Servants[0], Servants[1], Servants[2]}, .bFilm = true, .bFight = true, .Stone = EStone::NewLight,
-				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 10.0f, .EndsAt = 9.0f,
+				 .Casts = {Raises[0], Raises[1], RaisesAtAPoint}, .Seconds = 11.7f, .EndsAt = 9.0f,
 				 .Creatures = {{ECreature::Imp, 0, FVector2D(60, 420), -90.0f}}},
 				// ONE VOIDLING, each movement once in one go, seen from 3 m, its mouth to the camera and the player outside the picture.
 				{.Name = TEXT("voidling_3m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 14.6f, .NearCm = 300.0f,
@@ -396,6 +518,22 @@ namespace CataclysmBodyShots
 						   {EDeed::IsKnockedDown, 9.1f, 1.4f},
 						   {EDeed::IsAfraid, 11.7f, 1.1f, 0, FVector2D(0.2, 1)},
 						   {EDeed::Dies, 13.2f}}},
+				// ONE HOUND, each movement once in one go: it prowls, bites to both sides, takes a blow from the front and from its side, is stunned, thrown
+				// down, afraid, and dies.
+				{.Name = TEXT("hound_4m"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 15.2f, .NearCm = 420.0f,
+				 .Creatures = {{ECreature::Hellhound, 0, FVector2D(620, -330), 200.0f}},
+				 .Deeds = {{EDeed::Runs, 0.8f, 1.8f, 0, FVector2D(-0.4, 1)},
+						   {EDeed::Strikes, 3.2f, 2.0f},
+						   {EDeed::IsStruck, 6.0f, 0.0f, 0, FVector2D(-0.4, 1)},
+						   {EDeed::IsStruck, 6.9f, 0.0f, 0, FVector2D(-1, -0.4)},
+						   {EDeed::IsStunned, 7.8f, 1.4f},
+						   {EDeed::IsKnockedDown, 9.7f, 1.4f},
+						   {EDeed::IsAfraid, 12.2f, 1.1f, 0, FVector2D(-0.4, 1)},
+						   {EDeed::Dies, 13.8f}}},
+				AllHounds,
+				HoundsProwl,
+				HoundsNear,
+				Hounds,
 				VoidlingsNear,
 				Voidlings,
 				AllImps,
@@ -415,6 +553,40 @@ namespace CataclysmBodyShots
 				 .Creatures = {{ECreature::Sentinel, 0, FVector2D::ZeroVector, 180.0f}}, .bTheirOwnBrains = true, .bAtAWall = true, .PlayerAt = FVector2D(-380, 0)},
 				SentinelNear,
 				Sentinel,
+				{.Name = TEXT("watcher_wait"), .Stone = EStone::NewLight, .Creatures = {{ECreature::Watcher, 0, FVector2D(170, -330), 160.0f}}},
+				{.Name = TEXT("angler_wait"), .CameraCm = 500.0f, .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::Angler, 0, FVector2D(110, -230), 160.0f}, {ECreature::Imp, 0, FVector2D(60, 170), 180.0f}}},
+				{.Name = TEXT("dropped_eye"), .Stone = EStone::NewLight,
+				 .Creatures = {{ECreature::DroppedEye, 0, FVector2D(150, -370), 112.0f}, {ECreature::Watcher, 0, FVector2D(370, -765), 115.0f}}},
+				{.Name = TEXT("watcher_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 4.0f, .NearCm = 900.0f, .StillAt = FVector2D(300, 0), .StillDegrees = 70.0f,
+				 .Creatures = {{ECreature::Watcher, 0, FVector2D(300, -450), 90.0f}}, .Deeds = {{EDeed::Runs, 0.4f, 3.0f, 0, FVector2D(0, 1)}}},
+				// IT PULLS AT ONCE, and strikes after 1.3 seconds.
+				{.Name = TEXT("angler_pulls"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 2.8f, .NearCm = 500.0f, .StillAt = FVector2D(30, -280),
+				 .Creatures = {{ECreature::Angler, 0, FVector2D(60, -560), 90.0f}}, .bTheirOwnBrains = true},
+				{.Name = TEXT("angler_walks"), .bFilm = true, .Stone = EStone::NewLight, .Seconds = 6.5f, .NearCm = 500.0f,
+				 .Creatures = {{ECreature::Angler, 0, FVector2D(300, -700), 90.0f}}, .Deeds = {{EDeed::Runs, 0.8f, 4.5f, 0, FVector2D(0, 1)}}},
+				// THE STEPS OF THOSE WHOSE CLIPS NOBODY HAD MEASURED: each crosses the picture at its own walking speed under a camera that
+				// stands still, so that the way of a standing foot over the floor can be read from the pictures.
+				Crossing(TEXT("steps_war_1"), {ACataclysmLegionaryCharacter::StaticClass(), ACataclysmShieldbearerCharacter::StaticClass(),
+											   ACataclysmArcherCharacter::StaticClass()}),
+				Crossing(TEXT("steps_war_2"), {ACataclysmGunnerCharacter::StaticClass(), ACataclysmDiverCharacter::StaticClass(),
+											   ACataclysmCenturionCharacter::StaticClass()}),
+				Crossing(TEXT("steps_tall"), {ACataclysmWarlordCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass(),
+											  ACataclysmGatekeeperCharacter::StaticClass()}),
+				Crossing(TEXT("steps_dead"), {ACataclysmLichCharacter::StaticClass(), ACataclysmGraveRisenCharacter::StaticClass(),
+											  ACataclysmCorruptedStalkerCharacter::StaticClass()}),
+				// TWO WHOSE STEP IS KNOWN, to see what this way of measuring is worth, and one more whose step is not.
+				Crossing(TEXT("steps_known"), {ACataclysmImpCharacter::StaticClass(), ACataclysmCorruptedSentinelCharacter::StaticClass(),
+											   ACataclysmRiftDuelistCharacter::StaticClass()}),
+				// THE PROOF: the same body twice, as a Common and as a Legendary one.
+				Crossing(TEXT("steps_size_1"), {ACataclysmLegionaryCharacter::StaticClass(), ACataclysmLegionaryCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_2"), {ACataclysmGunnerCharacter::StaticClass(), ACataclysmGunnerCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_3"), {ACataclysmLichCharacter::StaticClass(), ACataclysmLichCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_4"), {ACataclysmBruteCharacter::StaticClass(), ACataclysmBruteCharacter::StaticClass()}, true),
+				Crossing(TEXT("steps_size_5"), {ACataclysmGraveRisenCharacter::StaticClass(), ACataclysmGraveRisenCharacter::StaticClass()}, true),
+				Watcher,
+				Angler,
+				AnglerNear,
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -427,10 +599,14 @@ namespace CataclysmBodyShots
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<ACataclysmPlayerCharacter> Player;
 		TArray<TWeakObjectPtr<AActor>> Staged;
+		/** For how many frames one of the raised has walked without a stop, in this scene. */
+		int32 WalkedFrames = 0;
 		TWeakObjectPtr<ACataclysmEnemyCharacter> Enemy;
 		/** The enemies of the scene, each at its own place in the list; empty where it has not come yet. And which of them were killed. */
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Creatures;
 		TSet<int32> Killed;
+		/** Which of them stay below half their health. */
+		TSet<int32> Halved;
 		TWeakObjectPtr<ADirectionalLight> Sun;
 		TWeakObjectPtr<ASkyLight> Sky;
 		/** The light as the level has it. */
@@ -542,7 +718,8 @@ namespace CataclysmBodyShots
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
-			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy))
+			// AN EYE THE WATCHER HAS SPAT BELONGS TO IT, and goes with it.
+			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy) && !Enemy->IsA<ACataclysmDroppedEyeCharacter>())
 			{
 				Enemy->Destroy();
 			}
@@ -691,6 +868,7 @@ namespace CataclysmBodyShots
 			if (Minion)
 			{
 				Minion->SummoningSkillRow = FName(Stand.Skill);
+				Minion->SetActorRotation(FRotator(0.0, Stand.Yaw, 0.0));
 			}
 			return Minion;
 		}
@@ -707,6 +885,23 @@ namespace CataclysmBodyShots
 		return Thing;
 	}
 
+	/** The Cataclysm a creature belongs to. A dungeon gives its creatures its own (`GiveTheDungeonsCataclysm`); a film has none to give. */
+	FName TypeOf(ECreature Kind)
+	{
+		switch (Kind)
+		{
+		case ECreature::Voidling:
+		case ECreature::Watcher:
+		case ECreature::Angler:
+		case ECreature::DroppedEye:
+			return TEXT("Void");
+		case ECreature::Lich:
+			return TEXT("Death");
+		default:
+			return TEXT("Demonic");
+		}
+	}
+
 	/** An enemy of the scene. With its own brain it fights the player; without one it stands and does what the scene says. */
 	ACataclysmEnemyCharacter* MakeTheCreature(const FRun& Run, const FCreature& One, bool bItsOwnBrain)
 	{
@@ -719,6 +914,7 @@ namespace CataclysmBodyShots
 			if (Made)
 			{
 				Dress(*Made);
+				Made->DamageType = TypeOf(One.Kind);
 				Made->FinishSpawning(Place);
 			}
 			return static_cast<ACataclysmEnemyCharacter*>(Made);
@@ -738,8 +934,55 @@ namespace CataclysmBodyShots
 			Made = Spawn(static_cast<ACataclysmCorruptedSentinelCharacter*>(nullptr), ACataclysmCorruptedSentinelCharacter::SentinelCapsuleHalfHeight,
 						 [](ACataclysmCorruptedSentinelCharacter&) {});
 			break;
+		case ECreature::Hellhound:
+			Made = Spawn(static_cast<ACataclysmHellhoundCharacter*>(nullptr), ACataclysmHellhoundCharacter::HellhoundCapsuleHalfHeight,
+						 [&One](ACataclysmHellhoundCharacter& It) { It.ChooseItsBody(One.Body); });
+			break;
+		case ECreature::Lich:
+			Made = Spawn(static_cast<ACataclysmLichCharacter*>(nullptr), ACataclysmLichCharacter::LichCapsuleHalfHeight, [](ACataclysmLichCharacter&) {});
+			break;
+		case ECreature::Watcher:
+			Made = Spawn(static_cast<ACataclysmWatcherCharacter*>(nullptr), FCataclysmVoidBodies::Watcher().CapsuleHalfHeightCm,
+						 [](ACataclysmWatcherCharacter&) {});
+			if (Made)
+			{
+				// AS LARGE AS THE GAME MAKES IT: half as large, its steps were too short for how fast it walks, and it slid (2026-12-24).
+				Made->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+				Made->SetActorLocation(Run.Middle + FVector(One.At, Made->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+			}
+			break;
+		case ECreature::Angler:
+			Made = Spawn(static_cast<ACataclysmAnglerCharacter*>(nullptr), FCataclysmVoidBodies::Angler().CapsuleHalfHeightCm,
+						 [](ACataclysmAnglerCharacter&) {});
+			break;
+		case ECreature::DroppedEye:
+			Made = Spawn(static_cast<ACataclysmDroppedEyeCharacter*>(nullptr), FCataclysmVoidBodies::DroppedEye().CapsuleHalfHeightCm,
+						 [](ACataclysmDroppedEyeCharacter&) {});
+			if (Made)
+			{
+				// FOR AS LONG AS THE SCENE STANDS, and not for its 15 seconds.
+				Made->SetLifeSpan(0.0f);
+			}
+			break;
+		case ECreature::OfAClass:
+		{
+			const ACataclysmEnemyCharacter* const AsMade = One.Class ? Cast<ACataclysmEnemyCharacter>(One.Class->GetDefaultObject()) : nullptr;
+			const float HalfHeight = AsMade ? AsMade->GetSimpleCollisionHalfHeight() * UCataclysmEnemyRarity::BodyScaleForStep(
+												  UCataclysmEnemyRarity::LoadEnemyRarityTable(), One.Rung) : 0.0f;
+			const FTransform Place(FRotator(0.0, One.Yaw, 0.0), Run.Middle + FVector(One.At, HalfHeight));
+			Made = AsMade ? Run.World->SpawnActorDeferred<ACataclysmEnemyCharacter>(One.Class, Place, nullptr, nullptr,
+																					 ESpawnActorCollisionHandlingMethod::AlwaysSpawn)
+						  : nullptr;
+			if (Made)
+			{
+				Made->FinishSpawning(Place);
+				Made->SetRarityStep(One.Rung);
+			}
+			break;
 		}
-		UE_CLOG(!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset(), LogCataclysm, Error,
+		}
+		// AN EYE IS DRAWN AS THE VOID'S EYE and needs no body.
+		UE_CLOG(One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
 				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
 		if (!Made)
 		{
@@ -769,14 +1012,15 @@ namespace CataclysmBodyShots
 		}
 		Run.Creatures.Reset();
 		Run.Killed.Reset();
+		Run.Halved.Reset();
 	}
 
-	void FillTheHealthOf(AActor* Who)
+	void FillTheHealthOf(AActor* Who, float Share = 1.0f)
 	{
 		if (UAbilitySystemComponent* const Its = Who ? UCataclysmTargeting::AbilitySystemOf(Who) : nullptr)
 		{
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
-										 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+										 Share * Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 		}
 	}
 
@@ -822,6 +1066,9 @@ namespace CataclysmBodyShots
 			bTaken = Since > 0 || UCataclysmFear::ApplyFear(Player, &It, Deed.Lasts, Here - FVector(Deed.Way, 0.0) * 200.0);
 			It.AddMovementInput(FVector(Deed.Way, 0.0));
 			break;
+		case EDeed::LosesHalfItsHealth:
+			Run.Halved.Add(Who);
+			break;
 		case EDeed::Dies:
 			Run.Killed.Add(Who);
 			if (UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(&It))
@@ -859,6 +1106,8 @@ namespace CataclysmBodyShots
 				{
 					// IT IS THERE TO BE STRUCK MORE THAN ONCE.
 					Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e6f);
+					// A CREATURE HAS NO ATTACK DAMAGE until a floor gives it some, and a blow without any lands on nobody: until 2026-12-24 no `StruckAt` shook anyone.
+					Run.Creatures[Which]->SetAttackDamage(100.0f);
 				}
 				if (ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Run.Creatures[Which].Get()); Imp && One.ComesAt >= 0.0f)
 				{
@@ -874,7 +1123,11 @@ namespace CataclysmBodyShots
 			{
 				continue;
 			}
-			FillTheHealthOf(It);
+			FillTheHealthOf(It, Run.Halved.Contains(Which) ? 0.45f : 1.0f);
+			if (Scene.NoticesAt > 0.0f)
+			{
+				It->SightRadiusMultiplier = Since < FMath::RoundToInt(Scene.NoticesAt * FramesPerSecond) ? 0.0f : 1.0f;
+			}
 			for (const FDeed& Deed : Scene.Deeds)
 			{
 				if (Deed.Who == Which || Deed.Who == INDEX_NONE)
@@ -1145,6 +1398,14 @@ namespace CataclysmBodyShots
 			Run.NearEye->GetCameraComponent()->SetConstraintAspectRatio(false);
 			Controller->SetViewTarget(Run.NearEye.Get());
 		}
+		if (Scene.StillAt)
+		{
+			const FRotator Down(-60.0, 0.0, 0.0);
+			Run.bNearEyeHasFound = true;
+			Run.NearEye->GetCameraComponent()->SetFieldOfView(Scene.StillDegrees);
+			Run.NearEye->SetActorLocationAndRotation(Run.Middle + FVector(*Scene.StillAt, 45.0) - Down.Vector() * Scene.NearCm, Down);
+			return;
+		}
 		const AActor* const Seen = Run.Staged.IsEmpty() ? nullptr : Run.Staged[0].Get();
 		Run.bNearEyeHasFound = Seen != nullptr;
 		if (!Scene.Creatures.IsEmpty() && Scene.Casts.IsEmpty())
@@ -1171,6 +1432,7 @@ namespace CataclysmBodyShots
 		{
 			// STAGED ANEW with every file at hand, so that their opening is filmed too.
 			Stage(Run, Scene);
+			Run.WalkedFrames = 0;
 			if (!Scene.Casts.IsEmpty())
 			{
 				ClearTheStage(Run);
@@ -1228,9 +1490,21 @@ namespace CataclysmBodyShots
 			if (Scene.bFight)
 			{
 				// THEIR OWN BRAINS DO THE REST.
-				if (Scene.StruckAt >= 0.0f && IsNow(Scene.StruckAt) && !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
+				const UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Minion);
+				Run.WalkedFrames = Minion->GetVelocity().Size2D() > 300.0 ? Run.WalkedFrames + 1 : 0;
+				if (Scene.StruckAt >= 0.0f && Run.WalkedFrames >= FMath::RoundToInt(Scene.StruckWalkingFor * FramesPerSecond) && Since >= FMath::RoundToInt(Scene.StruckAt * FramesPerSecond) && Shown && Shown->LastFlinchedAt() < 0.0
+					&& Shown->GetSkeletal() && !UCataclysmCreatureAnimInstance::PlaysAOneShot(Shown->GetSkeletal())
+					&& !Run.Creatures.IsEmpty() && Run.Creatures[0].IsValid())
 				{
+					if (UAbilitySystemComponent* const Its = Minion->GetAbilitySystemComponent())
+					{
+						// NO BLOW HERE MAY KILL IT: when it ends is the scene's word.
+						Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e6f);
+						FillTheHealthOf(Minion);
+					}
 					UCataclysmSkillEffects::ApplyHit(Run.Creatures[0].Get(), Minion, 20.0f);
+					UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: struck %.2f s after the beginning, at %.0f cm/s: %s"), Since / static_cast<float>(FramesPerSecond),
+						   Minion->GetVelocity().Size2D(), Shown->LastFlinchedAt() >= 0.0 ? TEXT("it flinches") : TEXT("no flinch"));
 				}
 				if (IsNow(Scene.EndsAt))
 				{
@@ -1435,14 +1709,14 @@ namespace CataclysmBodyShots
 	}
 
 	/**
-	 * `-NoGeneralEffects`: the five effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
+	 * `-NoGeneralEffects`: the effects every hit, shot, swing, cast and zone without a look of its own is drawn with are taken away as soon as
 	 * they are made, after the actors have moved and before the picture is drawn. FOR A CHECKOUT WITHOUT THE FILES THEY ARE MADE OF, where
 	 * each would be a grey square.
 	 */
 	void TakeTheGeneralEffectsAway(UWorld* World, ELevelTick, float)
 	{
 		static const TSet<FName> General = {TEXT("NS_Impact_Point"), TEXT("NS_Impact_Ground"), TEXT("NS_Proj_Body"), TEXT("NS_Cast_Windup"),
-											TEXT("NS_Strike_Arc")};
+											TEXT("NS_Strike_Arc"), TEXT("NS_Cast_Death")};
 		TArray<UNiagaraComponent*> Gone;
 		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
 		{

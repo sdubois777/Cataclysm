@@ -66,6 +66,7 @@ public:
 
 	//~ Flinching when hit. Issue #745; see ACataclysmEnemyCharacter::FlinchFrom.
 	virtual bool IsPlayingAOneShot() const override;
+	virtual bool AGraphMovesItsLegs() const override { return true; }
 	virtual float PlayFlinchClip(class UAnimSequence* Clip) override;
 
 	/**

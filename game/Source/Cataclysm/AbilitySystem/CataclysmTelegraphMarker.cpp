@@ -3,8 +3,11 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -17,6 +20,7 @@ const TCHAR* const ACataclysmTelegraphMarker::DesignedOutlineHex = TEXT("0A0F12"
 const TCHAR* const ACataclysmTelegraphMarker::DesignedRingHex = TEXT("FF3020");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedInnerHex = TEXT("FFD9CF");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedFillHex = TEXT("FF3020");
+const TCHAR* const ACataclysmTelegraphMarker::HazardFloorMaterialPath = TEXT("/Game/Effects/M_HazardFloor.M_HazardFloor");
 const TCHAR* const ACataclysmTelegraphMarker::HazardMaterialPath = TEXT("/Game/Effects/M_HazardGround.M_HazardGround");
 
 /** The ground hazard's look: its material, loaded by path. A named namespace rather than an anonymous one, because a
@@ -390,6 +394,14 @@ void ACataclysmTelegraphMarker::BuildCircleBand(UStaticMeshComponent* Component,
 		FVector(0.0f, 0.0f, -MarkerThicknessCm * 0.2f * StepsDown));
 }
 
+// NO PIECE OF A MARKER LIES AT OR UNDER A MARK OF THE FLOOR (2026-12-30): see `FloorMarksStayUnderCm`.
+static_assert(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm
+				  == CataclysmEffectPlacement::LiftCm + ACataclysmTelegraphMarker::MarkerThicknessCm * 0.5f
+						 - ACataclysmTelegraphMarker::MarkerThicknessCm * 0.2f * ACataclysmTelegraphMarker::LowestBandStepsDown,
+			  "A marker stands LiftCm over the floor: LowestPieceOverTheFloorCm is written with that lift.");
+static_assert(ACataclysmTelegraphMarker::LowestPieceOverTheFloorCm > CataclysmEffectPlacement::FloorMarksStayUnderCm,
+			  "A telegraph marker's lowest piece must lie over every mark the floor draws.");
+
 TArray<UMeshComponent*> ACataclysmTelegraphMarker::GetOutlineBands() const
 {
 	return OutlineIsStrips() ? TArray<UMeshComponent*>{ConeEdge.Get(), ConeRing.Get(), ConeInner.Get()}
@@ -554,6 +566,7 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		// first ruled, so ground that hurts is never left unmarked for want of an asset.
 		PaintOutline(HazardColour);
 		DrawWhole(Paint(FillMesh(), HazardColour, FillOpacity));
+		DrawAtPriority(FCataclysmEnemyVisuals::BurningGround);
 		return;
 	}
 
@@ -696,7 +709,7 @@ void ACataclysmTelegraphMarker::ShapeAsCircle(float InRadiusCm)
 	// shows of each is a ring of its own width. Stacking solid discs draws the
 	// bands without the material needing to know the shape's texture
 	// coordinates, which the cylinder and the cube map differently.
-	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, 3);
+	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, LowestBandStepsDown);
 	BuildCircleBand(Ring, InRadiusCm + RimBrightCm + RimLightCm, 2);
 	BuildCircleBand(Inner, InRadiusCm + RimLightCm, 1);
 }
@@ -810,7 +823,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowAuraRing(AActor* Caste
 		// missing: a disc 12 m across held all fight would cover the floor the player is meant to read.
 		Marker->Patch->SetVisibility(false, /*bPropagateToChildren=*/false);
 	}
-	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, 3);
+	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, LowestBandStepsDown);
 	Marker->BuildCircleBand(Marker->Ring, RadiusCm + RimBrightCm + RimLightCm, 2);
 	Marker->BuildCircleBand(Marker->Inner, RadiusCm + RimLightCm, 1);
 	Marker->ApplyColours();
@@ -1062,23 +1075,36 @@ bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
 
 bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Seconds)
 {
-	if ((!IsReachArea() && !IsCone()) || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
+	if ((!IsReachArea() && !IsCone()) || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch || !ConeRing)
 	{
 		return false;
 	}
-	UMaterialInstanceDynamic* Fill = ConePatch->CreateDynamicMaterialInstance(0, MarkerMaterial);
-	if (!Fill)
+	UMaterialInstanceDynamic* Line = ConeRing->CreateDynamicMaterialInstance(0, MarkerMaterial);
+	if (!Line)
 	{
 		return false;
 	}
-	// THE FILL ONLY, AND WHOLE AT ONCE: the three outline bands keep the warning's colours, so the area's edge reads
-	// as the same area, and the ground inside it changes colour all at once rather than sweeping.
-	Fill->SetVectorParameterValue(TelegraphColourParameter, ResolveColour(FString(), ColourHex));
-	Fill->SetScalarParameterValue(TelegraphOpacityParameter, LandedFillOpacity);
-	DrawWhole(Fill);
+	// THE FILL GOES AT ONCE AND NOTHING IS LAID OVER THE GROUND. Only the bright line of the edge, the middle one of its
+	// three, takes the colour for the moment: the dark and the light line beside it keep the warning's, so it reads as
+	// the same area.
+	ConePatch->SetVisibility(false);
+	Line->SetVectorParameterValue(TelegraphColourParameter, ResolveColour(FString(), ColourHex));
+	Line->SetScalarParameterValue(TelegraphOpacityParameter, 1.0f);
+	DrawWhole(Line);
 	LandedColourHex = ColourHex;
 	SetLifeSpan(Seconds);
 	return true;
+}
+
+bool ACataclysmTelegraphMarker::IsFillShown() const
+{
+	// A REACH AREA'S AND A CONE'S FILL IS A FAN OF ITS OWN; every other shape's is the flat patch.
+	const USceneComponent* Fill = Patch;
+	if (IsReachArea() || IsCone())
+	{
+		Fill = ConePatch;
+	}
+	return Fill && Fill->IsVisible();
 }
 
 bool ACataclysmTelegraphMarker::PaintWarningIn(const FLinearColor& Colour)
@@ -1220,10 +1246,33 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	UMaterialInterface* Look = CataclysmHazardLook::Load<UMaterialInterface>(
 		CataclysmHazardLook::CVarMaterial, HazardMaterialPath, TEXT("as the flat marker instead"));
 	UMeshComponent* const Ground = FillMesh();
-	UMaterialInstanceDynamic* Fill = (Look && Ground) ? Ground->CreateDynamicMaterialInstance(0, Look) : nullptr;
+	if (!Look || !Ground)
+	{
+		return false;
+	}
+	// A PICTURE ON THE FLOOR, on every floor: under Necrotic Ground too, whose fog has let the floor be seen since 2026-12-30.
+	UMaterialInterface* const Flat = FCataclysmReadyAssets::Get<UMaterialInterface>(HazardFloorMaterialPath);
+	UMaterialInstanceDynamic* const Fill = Flat ? UMaterialInstanceDynamic::Create(Flat, this) : Ground->CreateDynamicMaterialInstance(0, Look);
 	if (!Fill)
 	{
 		return false;
+	}
+	if (Flat && !HazardPicture)
+	{
+		HazardPicture = NewObject<UDecalComponent>(this);
+		HazardPicture->SetupAttachment(GetRootComponent());
+		// ITS PICTURE'S ACROSS IS THE DECAL'S Z, which lies along the marker's own forward, and its down is the decal's Y.
+		HazardPicture->SetRelativeRotation(FRotator(-90.0, 0.0, 0.0));
+		HazardPicture->SortOrder = FCataclysmEnemyVisuals::BurningGround;
+	}
+	if (Flat)
+	{
+		HazardPicture->DecalSize = FVector(HazardHalfThicknessCm, RadiusCm, LengthCm * 0.5f + RadiusCm);
+		HazardPicture->SetDecalMaterial(Fill);
+		if (!HazardPicture->IsRegistered())
+		{
+			HazardPicture->RegisterComponent();
+		}
 	}
 
 	// THE NAMES tools/generate_hazard_ground_material.py GIVES. A test holds the two files together.
@@ -1236,16 +1285,39 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	Fill->SetScalarParameterValue(TEXT("Gain"), HazardGain);
 	Fill->SetScalarParameterValue(TEXT("PanSpeed"), HazardPanSpeed);
 	Fill->SetScalarParameterValue(TEXT("TileCm"), HazardTileCm);
-	Fill->SetScalarParameterValue(TEXT("FadeStart"), HazardFadeStart);
+	Fill->SetScalarParameterValue(TEXT("UnevenCm"), HazardUnevenCm);
 
 	// MEASURED IN THE MESH'S OWN SPACE, as the telegraph's sweep is: 50 units from the middle to the edge, before the
-	// mesh is scaled. A circle fades toward its rim; a lane across its width only, so its two long sides are the edge.
-	// A WEDGE DOES NOT FADE, which nought on both axes says. The last tenth of the Void Nexus's, 1.8 m before the wall,
+	// mesh is scaled. A circle is broken off at its rim; a lane across its width only, so its two long sides are the edge.
+	// A WEDGE IS NOT, which nought on both axes says. The last tenth of the Void Nexus's, 1.8 m before the wall,
 	// burns as the rest does, and faded it looked like the dark floor beside it (pictures of 2026-12-21).
 	const float Across = IsCone() ? 0.0f : 1.0f / (ACataclysmCharacterBase::BasicShapeSize * 0.5f);
 	Fill->SetVectorParameterValue(TEXT("EdgeScale"), FLinearColor(FVector(IsLane() ? 0.0f : Across, Across, 0.0f)));
-	Ground->SetVisibility(true, /*bPropagateToChildren=*/false);
+	if (Flat && IsLane())
+	{
+		// ON THE FLOOR A LANE HAS ROUND ENDS, as what hurts there does (`UCataclysmTargeting::IsInLine`): past its straight part it is measured from that part's end.
+		const float HalfLong = LengthCm * 0.5f + RadiusCm;
+		Fill->SetVectorParameterValue(TEXT("EdgeScale"), FLinearColor(FVector(Across * HalfLong / RadiusCm, Across, 0.0f)));
+		Fill->SetScalarParameterValue(TEXT("Straight"), ACataclysmCharacterBase::BasicShapeSize * 0.25f * LengthCm / HalfLong);
+	}
+	// AND HOW FAR A WEDGE OPENS to either side, in radians. Nought for every other shape: the picture is a square, and only a wedge is cut out of it by an angle.
+	Fill->SetScalarParameterValue(TEXT("HalfWedge"), IsCone() ? FMath::DegreesToRadians(AngleDegrees * 0.5f) : 0.0f);
+	Ground->SetVisibility(!Flat, /*bPropagateToChildren=*/false);
+	DrawAtPriority(FCataclysmEnemyVisuals::BurningGround);
 	return true;
+}
+
+void ACataclysmTelegraphMarker::LeaveItToTheFire()
+{
+	TInlineComponentArray<UPrimitiveComponent*> Drawn(this);
+	for (UPrimitiveComponent* One : Drawn)
+	{
+		One->SetVisibility(false, /*bPropagateToChildren=*/false);
+	}
+	if (HazardPicture)
+	{
+		HazardPicture->SetVisibility(false);
+	}
 }
 
 void ACataclysmTelegraphMarker::DrawAtPriority(int32 SortPriority)

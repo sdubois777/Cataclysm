@@ -12,8 +12,7 @@ instance and sent the Lich's, the Wraith's and the player's full-pose clips thro
 `NOT_YET_MOVED` is empty and stays so. Tests are left out: `CataclysmCreatureAnimTests.cpp` calls it on purpose, as the
 control that shows the fault.
 
-Every creature with additive clips puts the instance on its mesh (`ON_THE_INSTANCE`), and the Hellhound idles on the
-full-pose `IggyScorch_Idle_HS`, because its `IggyScorch_Idle` is additive and a loop needs a pose of its own.
+Every creature with additive clips puts the instance on its mesh (`ON_THE_INSTANCE`).
 
 A comment naming the call does not count, and the scanner proves it on a sample first (the control below).
 """
@@ -44,7 +43,6 @@ ON_THE_INSTANCE = {
     # THE WARDEN'S IS ITS BLUEPRINT FALLBACK: ABP_AbyssalWarden has never been authored.
     "CataclysmAbyssalWardenCharacter.cpp": "bool ACataclysmAbyssalWardenCharacter::ResolveAnimationBlueprint(",
 }
-HELLHOUND = SOURCE / "Cataclysm" / "Character" / "CataclysmHellhoundCharacter.cpp"
 
 CALL = re.compile(r"\bPlayAnimation\s*\(")
 
@@ -133,11 +131,3 @@ def test_every_creature_with_additive_clips_puts_the_instance_on_its_mesh() -> N
     assert not missing, (
         f"{missing} no longer put UCataclysmCreatureAnimInstance on the mesh where they dress it, so their additive "
         "hit reactions would be refused in single-node mode rather than played over a pose")
-
-
-def test_the_hellhound_idles_on_a_full_pose() -> None:
-    text = code(HELLHOUND.read_text(encoding="utf-8"))
-    assert "Animations/IggyScorch_Idle_HS.IggyScorch_Idle_HS" in text, (
-        "the Hellhound's idle is no longer IggyScorch_Idle_HS, the full-pose clip")
-    assert "Animations/IggyScorch_Idle.IggyScorch_Idle" not in text, (
-        "the Hellhound idles on IggyScorch_Idle, an additive clip, which a loop refuses")

@@ -550,6 +550,7 @@ int32 UCataclysmShadowImages::StrikeAgain(AActor* Instigator, AActor* Target, fl
 	// EXTRA STRIKE, so a listener can tell it from the hit it repeats. It fires on-hit effects as any hit does: the
 	// project owner's ruling of 2026-11-26 ("yes").
 	Again.bIsAnExtraStrike = true;
+	Again.AilmentsItsSkillLays = 0; // Nothing is laid after an extra strike, so it rolls its own.
 	for (int32 Strike = 0; Strike < Times; ++Strike)
 	{
 		if (UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(Instigator))

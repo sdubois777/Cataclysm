@@ -1,4 +1,4 @@
-"""The height picture of Open Grave's pit, in the form `tools/ground_pictures.py` explains: the only hole of Death's that has real depth on this scale.
+"""The height pictures of Open Grave's pit and of the grave that Grave Return leaves, in the form `tools/ground_pictures.py` explains.
 
     python tools/death_ground_pictures.py <folder outside the repository>
 
@@ -15,6 +15,10 @@ from PIL import Image
 
 #: How wide the pit is and how deep it looks, in cm. The row in `CataclysmDeathGround.cpp` states the same depth.
 RADIUS_CM, DEPTH_CM = 500.0, 130.0
+#: One grave for one body: half its length, and its depth. SHALLOW, because the pale shade that lies in it is a body on the floor.
+HALF_CM, SHALLOW_CM = 135.0, 55.0
+#: How wide it is as a share of its length.
+NARROW = 0.44
 
 
 def open_grave(seed=57, size=1024):
@@ -36,9 +40,26 @@ def open_grave(seed=57, size=1024):
     return finished(np.clip(depth, 0, 1) * inside, np.zeros_like(depth), cover * inside, size)
 
 
+def one_grave(seed=58, size=512):
+    """Dug by hand: long straight sides with torn corners, along the picture's x, and what was dug out lies in crumbs along its edges."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    broad, middle, fine = noise(rng, 5, size), noise(rng, 17, size), noise(rng, 60, size)
+    torn = 0.05 * (np.abs(2 * middle - 1) - 0.35) + 0.03 * (fine - 0.5) + 0.05 * (broad - 0.5)
+    # HOW FAR INSIDE ITS EDGE, its corners rounded off.
+    sides, ends = NARROW - 0.10 - np.abs(y), 0.88 - np.abs(x)
+    into = np.minimum(np.minimum(sides, ends), 0.7071 * (sides + ends) - 0.03) + torn
+    floor = 0.10 * (middle - 0.5) + 0.10 * (fine - 0.5)
+    depth = 0.90 * smooth(0.0, 0.07, into) - floor * smooth(0.0, 0.1, into)
+    crumbs = smooth(0.62, 0.74, fine) * smooth(-0.15, -0.01, into)
+    cover = np.maximum(smooth(-0.02, 0.008, into), 0.85 * crumbs)
+    inside = smooth(1.15, 1.02, np.maximum(np.abs(x), np.abs(y) / NARROW * 0.72))
+    return finished(np.clip(depth, 0, 1) * inside, np.zeros_like(depth), cover * inside, size)
+
+
 def everything():
     """The name of each look, its two pictures, how wide and how deep it is in play."""
-    return {"OpenGrave": (*open_grave(), RADIUS_CM, DEPTH_CM)}
+    return {"OpenGrave": (*open_grave(), RADIUS_CM, DEPTH_CM), "OneGrave": (*one_grave(), HALF_CM, SHALLOW_CM)}
 
 
 if __name__ == "__main__":
