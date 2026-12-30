@@ -14,8 +14,12 @@ import pathlib
 import re
 import sys
 
+import numpy as np
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import shader_words  # noqa: E402
 import void_dungeon_shapes as shapes  # noqa: E402
 
 
@@ -92,16 +96,35 @@ def test_the_hole_that_is_seen_never_reaches_past_the_ring_that_falls():
     assert max(shares) <= 1.0 + 1.0e-9 and min(shares) >= 0.8, (min(shares), max(shares))
     # CONTROL: an edge two hundredths wider would lie past it somewhere.
     assert max(shares) + 0.02 > 1.0
-    # THE SAME EDGE at the top, for the shaft's walls and for where the light below fades, and the chips only ever take away.
-    assert SCRIPT.count("shapes.edge_words(") == 3 and "- abs(B - 0.62) * 36.0" in words("CHASM")
+    # THE SAME EDGE at the top and for the shaft's walls, and the chips only ever take away.
+    assert SCRIPT.count("shapes.edge_words(") == 2 and "- abs(B - 0.62) * 36.0" in words("CHASM")
     # DEPTH: steps down the line of sight, and light only far below.
     assert shapes.SHAFT_STEPS * shapes.SHAFT_STEP_CM >= 400.0
-    assert "Glow = Violet * Hole * ((1.0 - Wall) * " in words("CHASM")
-    # NO BRIGHT FLAT PATCH AT THE BOTTOM, as the owner's build of 2026-12-30 had: at most half as bright as it was (0.10 + 0.55), deeper, and
-    # faded out toward the wall. The owner of the seals: "super bright purple spot".
-    assert shapes.MIST_LEAST + shapes.MIST_ADDS <= 0.5 * (0.10 + 0.55) and shapes.MIST_BELOW_M > 9.0 and shapes.MIST_FADES_CM >= 40.0
-    assert "(1.0 - Wall) * Soft * ({shapes.MIST_LEAST} + {shapes.MIST_ADDS} * " in words("CHASM")
-    assert "float Soft = smoothstep(0.0, {shapes.MIST_FADES_CM}, Free);" in words("CHASM")
+    assert "Glow = Violet * Hole * Far * {shapes.GLIMMER} * " in words("CHASM") and words("CHASM").count("Glow") == 1
+
+
+def test_what_glimmers_in_the_hole_is_dim_and_has_no_edge_from_any_place():
+    """The build of 2026-12-30 had a bright patch with a hard dark edge in the hole's lower right. The light is worked out here from the words themselves."""
+    said = words("CHASM")
+    said = said[said.index("float Even = "):said.index("// THE FLOOR ROUND IT")]
+    said = eval(f'f"""{said}"""', {"shapes": shapes, "DEEPEST": shapes.SHAFT_STEPS * shapes.SHAFT_STEP_CM, "noise": lambda at: "0.9"})  # noqa: S307 -- our own text
+    step = 2.0
+    x, y = np.meshgrid(np.arange(-210.0, 211.0, step), np.arange(-210.0, 211.0, step))
+    out, place, brightest = np.hypot(x, y), shader_words.V(x, y), {}
+    # FROM STRAIGHT ABOVE TO THE FLATTEST LOOK the words know (`max(V.z, 0.35)`), and from every side.
+    for lean in (0.0, 0.3, 0.58, 1.0, 2.7):
+        for turn in (0.0, 0.9, 2.3, 4.0, 5.5):
+            leans = shader_words.V(lean * math.cos(turn), lean * math.sin(turn))
+            glow = shader_words.work_out(said, P=place, Leans=leans, Out=out, Open=1.0, Half=shader_words.V(200.0, 200.0), Hole=1.0, Violet=1.0)["Glow"] / shapes.GLIMMER
+            steepest = max(np.abs(np.diff(glow, axis=axis)).max() for axis in (0, 1)) / step
+            assert steepest < 0.03, f"an edge: {steepest:.3f} of its light within a centimetre, looking {lean} aside to {turn}"
+            # NOTHING AT THE TORN EDGE, so that the hole's own rim cuts nothing off.
+            assert glow[out > 200.0 * min(shapes.edge_share(at / 100.0) for at in range(629))].max() < 0.05
+            brightest[lean] = max(brightest.get(lean, 0.0), glow.max())
+    # CONTROL: there is a light to be seen, straight down and from the game's camera.
+    assert brightest[0.0] > 0.95 and brightest[0.58] > 0.3
+    # THE DARKEST PURPLE THAT IS STILL SEEN: under half of what the lowest folds gave in that build (0.05, drawn at (43, 17, 68) of 255).
+    assert 0.01 <= shapes.GLIMMER <= 0.025
 
 
 def test_a_chasm_pulls_within_eight_metres_as_fast_as_deaths_boss_and_every_frame():
@@ -285,6 +308,43 @@ def test_a_light_is_a_beam_that_only_adds_light_and_begins_over_a_creatures_head
     assert "Column->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);" in LOOKS
     # ITS LIGHT ON THE FLOOR ENDS WHERE THE LIGHT STOPS WORKING: the true edge, 7 cm inside it.
     assert "smoothstep(4.5, 1.5, abs(In - 7.0))" in words("POOL")
+
+
+def repeats(seen: np.ndarray, cm: float) -> float:
+    """How alike a picture is to itself moved along its second side, at the worst distance from 12 cm to 3 metres: 1 is a perfect repeat."""
+    seen = seen - seen.mean()
+    alike = np.fft.irfft(np.abs(np.fft.rfft(seen, n=2 * seen.shape[1], axis=1)) ** 2, axis=1).sum(axis=0)
+    return float(alike[int(12.0 / cm):int(300.0 / cm)].max() / alike[0])
+
+
+def test_no_distance_repeats_among_the_motes_in_the_light(monkeypatch):
+    """The build of 2026-12-30: white flecks in clear rows, all alike. The motes are worked out here from the words that go into the material."""
+    assert "[branch] if (Up < {shapes.MOTES_UP_TO} && Core < 0.5)\n{{{shapes.mote_words()}" in words("BEAM")
+    assert (shapes.BEAM_FOOT_CM, shapes.BEAM_TOP_CM, shapes.BEAM_HIGH_CM) == (
+        number(EFFECTS_H, "VoidParasiteLightRadiusCm") * number(LOOKS_H, "ShaftFootShare"), number(LOOKS_H, "ShaftTopRadiusCm"), number(LOOKS_H, "ShaftHeightCm"))
+    cm = 1.0
+    round_it = 2.0 * math.pi * shapes.BEAM_FOOT_CM
+    turn, up = np.meshgrid(np.arange(0.5 * cm, round_it, cm) / round_it, np.arange(0.5 * cm, 600.0, cm) / shapes.BEAM_HIGH_CM)
+
+    def motes(facing: float, now: float) -> np.ndarray:
+        return shader_words.work_out(shapes.mote_words(), UV=shader_words.V(turn, up), Up=up, Facing=facing, Now=now)["Motes"]
+
+    for facing in (1.0, -1.0):
+        # ALSO WHILE THEY RISE, and after an hour.
+        for now in (0.0, 7.3, 3600.0):
+            seen = motes(facing, now)
+            assert 0.001 < (seen > 0.1).mean() < 0.02, "few and small, and there are some"
+            assert max(repeats(seen, cm), repeats(seen.T, cm)) < 0.25, (facing, now)
+    # 2 TO 6 CM, and none is cut off at its cell's side.
+    for around, tall, least in shapes.MOTE_LAYERS:
+        assert 1.0 <= least < least + shapes.MOTES_VARY <= 3.0
+        narrowest = 2.0 * math.pi * (shapes.BEAM_FOOT_CM - (shapes.BEAM_FOOT_CM - shapes.BEAM_TOP_CM) * shapes.MOTES_UP_TO) / around
+        assert 0.5 * (1.0 - shapes.MOTE_STRAYS) * min(tall, narrowest) >= least + shapes.MOTES_VARY
+    assert shapes.MOTES_FILL < 0.5 and math.gcd(*(layer[0] for layer in shapes.MOTE_LAYERS)) == 1
+    # CONTROL: a mote in every cell's middle makes columns of equal steps, and is found.
+    monkeypatch.setattr(shapes, "MOTE_STRAYS", 0.0)
+    monkeypatch.setattr(shapes, "MOTES_FILL", 50.0)
+    assert repeats(motes(1.0, 0.0).T, cm) > 0.4
 
 
 def test_each_lies_where_its_kind_lies_on_the_floor():

@@ -11,7 +11,7 @@ some super bright purple spot ... create an actual texture for it", "like impact
 searing light". Six materials, and no model: the game makes the few flat shapes they are drawn on.
 
 `M_FX_VoidChasm`      a hole in the floor: a torn edge inside the ring that falls, the floor's own stone broken through, a shaft whose walls are lost
-                      in the dark, and dark violet mist far below that is seen further aside the lower one looks
+                      in the dark, and far below a glimmer of the darkest violet that fades out to every side
 `M_FX_VoidChasmPull`  as far as the chasm pulls: shadow and dust that run inward in long streaks, and thin threads of the hole's light among them
 `M_FX_VoidSeal`       a slab of black worn stone let into the floor, with carved rings, channels and an eye; `Held` fills the lines with light from the
                       rim inward, a ring as each wave comes, and shuts the eye at the end
@@ -64,17 +64,15 @@ float Deep = {DEEPEST + 60.0}, Side = 0.0;
     if (length(S) > Half.x * {shapes.edge_words("T")} * Open * (1.0 - 0.0004 * D)) {{ Deep = D; Side = T; }}
 }}
 float Wall = step(Deep, {DEEPEST});
-// HOW FAR THE LINE OF SIGHT IS FROM THE WALL AT THE DEEPEST STEP: the light below fades toward the wall and has no edge of its own.
-float2 Bed = P - Leans * {DEEPEST};
-float Free = Half.x * {shapes.edge_words("atan2(Bed.y, Bed.x)")} * Open * {round(1.0 - 0.0004 * DEEPEST, 4)} - length(Bed);
-float Soft = smoothstep(0.0, {shapes.MIST_FADES_CM}, Free);
 // THE FLOOR'S OWN STONE, BROKEN THROUGH: a paler band a hand deep under the edge. Under it wet black folds, each lower one darker.
 float Folds = {still("float2(cos(Side), sin(Side)) * 0.9 + float2(Deep, -Deep) * 0.0035", 0.0)}, Cut = step(Deep, {1.5 * shapes.SHAFT_STEP_CM});
 float3 Shaft = lerp(float3(0.020, 0.017, 0.030) * (0.35 + 1.3 * Folds) * exp(-Deep / 150.0), float3(0.060, 0.056, 0.058) * (0.5 + 0.9 * B), Cut * 0.8);
-// FAR BELOW: mist that drifts. It is the only light in the hole, and it is dark violet: deep, dim and without an edge.
-float2 Low = At - Lean * {shapes.MIST_BELOW_M};
-float Mist = 0.6 * {noise("Low / 3.1 + float2(0.013, 0.021) * Now")} + 0.4 * {noise("Low / 1.2 - float2(0.031, 0.017) * Now")};
-Glow = Violet * Hole * ((1.0 - Wall) * Soft * ({shapes.MIST_LEAST} + {shapes.MIST_ADDS} * smoothstep(0.45, 0.95, Mist)) + Wall * 0.05 * smoothstep({0.5 * DEEPEST}, {DEEPEST}, Deep));
+// FAR BELOW A GLIMMER, the darkest violet that is still seen, and the only light in the hole. IT IS WORKED OUT FROM TWO EVEN CIRCLES, the shaft's at its
+// deepest and the hole's at the top, and asks no step of the wall: so it fades out to every side and has no edge, wherever the camera stands.
+float Even = Half.x * {shapes.EDGE_MIDDLE} * Open;
+float Far = smoothstep({shapes.GLIMMER_FROM_THE_WALL[0]}, {shapes.GLIMMER_FROM_THE_WALL[1]}, Even * {round(1.0 - 0.0004 * DEEPEST, 4)} - length(P - Leans * {DEEPEST})) * smoothstep({shapes.GLIMMER_FROM_THE_EDGE[0]}, {shapes.GLIMMER_FROM_THE_EDGE[1]}, Even - Out);
+float Mist = {noise("(At - Lean * " + str(shapes.MIST_BELOW_M) + ") / 3.1 + float2(0.013, 0.021) * Now")};
+Glow = Violet * Hole * Far * {shapes.GLIMMER} * (1.0 - {shapes.GLIMMER_DRIFTS} * smoothstep(0.85, 0.35, Mist));
 // THE FLOOR ROUND IT HAS SAGGED: dark toward the edge, a pale line where the stone broke, and cracks that run out a step or two.
 float Past = Out - Rim, Near = smoothstep({shapes.LIP_CM}, 0.0, Past) * (1.0 - Hole);
 float Crack = (1.0 - smoothstep(0.006, 0.026, abs({noise("At / 1.1 + 0.3")} - 0.62))) * Near * smoothstep(0.45, 0.62, A);
@@ -168,14 +166,20 @@ return lerp(float3(0.10, 0.095, 0.085), float3(0.52, 0.47, 0.36), Seared) * (0.7
 #: ON THE SIDE OF A COLUMN: `UV.x` runs once round it and `UV.y` from the floor up. It only adds light, so it hides nobody.
 BEAM = f"""
 // FADED TO ITS OUTLINE, so that it is a body of light and not a pipe: thickest where the camera looks through its middle.
-float Through = abs(dot(normalize(N.xy + 0.0001), normalize(V.xy + 0.0001)));
+float Facing = dot(normalize(N.xy + 0.0001), normalize(V.xy + 0.0001)), Through = abs(Facing);
 float Up = UV.y, Fades = smoothstep(1.0, 0.30, Up);
-// LIGHT RUNS DOWN IT in long streaks, and motes rise in its lowest third.
-float Streaks = Noise.Sample(NoiseSampler, float2(UV.x * 6.0, Up * 0.55 + Now * 0.045)).r * Noise.Sample(NoiseSampler, float2(UV.x * 10.0 + 0.3, Up * 0.9 + Now * 0.08 + 0.5)).r;
-float Motes = smoothstep(0.80, 0.90, Noise.Sample(NoiseSampler, float2(UV.x * 26.0, Up * 30.0 - Now * 0.22)).r) * smoothstep(0.35, 0.0, Up);
+// LIGHT RUNS DOWN IT in long streaks at unequal distances: here drawn together and there apart, and each time the picture comes round it is read at
+// another height, so that no two streaks are alike.
+float Streaks = Noise.Sample(NoiseSampler, float2(UV.x * 7.0 + 0.24 * sin(UV.x * 12.5664 + 1.1), Up * 0.6 + UV.x + Now * 0.05)).r;
+Streaks *= Streaks;
+// DUST RISES IN ITS LOWEST THIRD, in the light only and not in the core: cells of which most are empty, each mote by its own numbers.
+float Motes = 0.0;
+[branch] if (Up < {shapes.MOTES_UP_TO} && Core < 0.5)
+{{{shapes.mote_words()}    Motes *= smoothstep({shapes.MOTES_UP_TO}, 0.15, Up);
+}}
 // THE SHAFT IS WARM WHITE WITH A LITTLE GOLD, as bright as the light's own colour: thin over grey stone, that colour alone read as khaki.
 float3 Warm = lerp(Fire, float3(1.0, 0.95, 0.84) * max(Fire.r, max(Fire.g, Fire.b)), 0.75);
-float3 Shaft = Warm * (({round(shapes.BEAM_SHAFT_AT_MOST - 0.22, 3)} + 0.22 * Streaks) * pow(Through, 1.5) * Fades * smoothstep(0.0, 0.02, Up) + Motes * 0.35 * Through);
+float3 Shaft = Warm * (({round(shapes.BEAM_SHAFT_AT_MOST - 0.22, 3)} + 0.22 * Streaks) * pow(Through, 1.5) * Fades * smoothstep(0.0, 0.02, Up) + Motes * Through);
 // THE CORE BEGINS OVER A CREATURE'S HEAD: whoever stands in the light is not hidden by it. IT FADES OUT OVER ITS OUTER THIRD: as bright in the
 // middle as before and nothing at its outline. Falling evenly with `Through` it stayed over white to a twentieth from the outline and was a hard bar.
 float Within = Through * Through * Through;
