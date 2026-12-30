@@ -3,7 +3,7 @@
     python tools/generate_effect_textures.py            # write them
     python tools/generate_effect_textures.py --check    # compare the files with what this makes
 
-NINETEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
+FIFTEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
 slide over each other and are multiplied never seem to repeat, and a soft shape decides where they show.
 
     T_FX_Noise      clouds, repeats at its edges. Mostly middle greys: black in a noise makes holes that visibly slide.

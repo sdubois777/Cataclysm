@@ -409,11 +409,11 @@ GROUND = {
 # THE WARHAMMER'S, 2026-12-23. ITS WEIGHT IS IN THE GROUND, so what flies is dust and stone, and fire only glows through it.
 # DARK PUFFS AND LIGHT ONES MIXED: dust of the floor's own colour could not be seen on a light floor (looked at, 2026-12-23).
 DUST_COLOUR = "lerp(float3(0.045, 0.042, 0.04), float3(0.24, 0.215, 0.19), rand(1.0))"
-#: NOT BLACK: on a pale floor the first chips looked like drawn dots (2026-12-23).
 #: DUST BESIDE A FIRE IS WARM GREY-BROWN: the grey above was pale blue beside a column of fire (the film of 2026-12-30).
 WARM_DUST = "lerp(float3(0.05, 0.038, 0.028), float3(0.17, 0.125, 0.085), rand(1.0))"
 #: THE STONE OF UNBROKEN, dark as the plates on the legs: `DARK_STONE` drawn as a sprite came out pale grey.
 CRUST_STONE = "lerp(float3(0.028, 0.025, 0.023), float3(0.075, 0.068, 0.062), rand(1.0))"
+#: NOT BLACK: on a pale floor the first chips looked like drawn dots (2026-12-23).
 DARK_STONE = "lerp(float3(0.045, 0.041, 0.038), float3(0.19, 0.178, 0.165), rand(1.0))"
 
 

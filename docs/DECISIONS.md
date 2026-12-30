@@ -29,7 +29,7 @@ approved line down.
 
 - **A weapon driven into the floor stands on its striking end**, its grip above it and leaning 12 degrees back toward the one who drove it in
   (`UCataclysmWeaponMeshes::StandingInTheFloorFor`). A weapon lodged in a body keeps its 15 degrees below level.
-- **Buried Fire's cracks brighten with the seconds the sword has stood**, from a tenth of their glow to all of it over the skill's ten seconds
+- **Buried Fire's cracks brighten with the seconds the sword has stood**, from a fifth of their glow to all of it over the skill's ten seconds
   (`ACataclysmGroundLook::GlowAs`), and the whole blade heats with them.
 - **The whole blade heats, not only its lines**, for Backswing and The Whole Weight and for the sword that stands: iron, dull red, orange, and
   white at the edge when the hold is full. A weapon that is heated by another skill looks as it did.
@@ -51,6 +51,8 @@ approved line down.
   the charge, a foot was moved from one key pose to the next with both on the floor. Each is a step now, and the swing of Backswing turns over
   feet that stay. `tools/tests/test_own_movements.py` measures it on a body of straight limbs: no more than 14 cm of a clip is spent within 1.5 cm
   of the floor while travelling.
+- **Death's greatsword changes with it**: its basic attack plays the same two movements (`PM_Own_Greatsword_Slant`, `PM_Own_Greatsword_Rise`) and
+  therefore winds up further, goes deeper and steps with a lifted foot since this change, with the same strike time (0.3 s) and length (0.8 s).
 - **Each skill has a film scene out of a run in a curve** beside the standing one (`basic_running` and the five like it).
 
 **Not changed, and seen while reading:** the Fire Skewer's spear in the ground is placed in the same way as the sword was and probably lies as
@@ -59,9 +61,9 @@ flat. It is the Spear's.
 ### The same day, after the first film: eight corrections
 
 The coordinating session laid the first film beside the old one, picture by picture, and sent eight corrections. It accepted Inexorable, Buried
-Fire's column, the blade that heats, and The Whole Weight's climbing fire and cracks. **Nothing below has been built or filmed when this is
-written.** The owner has not seen either film. Its rule for every look from now on: "before you call it finished, lay old and new side by side at
-the strongest moment. The new one must be at least as strong there."
+Fire's column, the blade that heats, and The Whole Weight's climbing fire and cracks. **What is below was built and filmed in the second of four
+engine runs on 2026-12-30**; what that film showed is in the next part. The owner has not seen either film. The session's rule for every look from
+now on: "before you call it finished, lay old and new side by side at the strongest moment. The new one must be at least as strong there."
 
 | What was seen | The cause | What is made now |
 |---|---|---|
@@ -88,8 +90,9 @@ the strongest moment. The new one must be at least as strong there."
 ### The same day, after the second film: Backswing, the basic attack and Unbroken once more, and one line of The Whole Weight
 
 The coordinating session accepted Inexorable, Buried Fire (cracks, white flash, column) and The Whole Weight but for one line, and sent four
-points. **Nothing below has been built or filmed when this is written**, and the owner has seen none of the three films. What was drawn outside
-the engine is said at the end.
+points. **What is below was built and filmed in the third of four engine runs on 2026-12-30.** From that run the coordinating session accepted the
+basic attack, Unbroken and The Whole Weight, and not Backswing. The owner has seen none of the three films. What was drawn outside the engine is
+said at the end.
 
 | What was seen, in the coordinating session's words | The cause | What is made now |
 |---|---|---|
@@ -121,7 +124,8 @@ the sprite's place against the sword in the animation, or anything of the plates
 ### The same day, after the third film: Backswing once more
 
 The coordinating session accepted the basic attack ("thin, pointed, fine lines along the arc: exactly the line of the page"), Unbroken and The
-Whole Weight, and sent one point. **Nothing below has been built or filmed when this is written**, and the owner has seen none of the films.
+Whole Weight, and sent one point. **What is below was built in the fourth and last engine run of 2026-12-30, with 93 near tests passed
+and two films of Backswing**, and the coordinating session accepted Backswing from it. The owner has seen none of the films.
 
 | What was seen, in the coordinating session's words | The cause | What is made now |
 |---|---|---|
