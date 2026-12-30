@@ -60364,6 +60364,29 @@ bool FCataclysmThoseInTheDarkMarksTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/**
+	 * Stands the player this far along X and Y from the middle of a chasm's cell, and asserts as set-up how far,
+	 * flat, that is from the middle, and that the place is on the chasm's own cell.
+	 */
+	bool StandThePlayerFromTheChasmsMiddle(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode,
+										   const FPossessedPlayer& Player, FIntPoint Chasm, float AlongX, float AlongY,
+										   float WantedCm)
+	{
+		const FVector Middle = Mode->CurrentFloor->WorldOfCell(Chasm);
+		StandThePlayerAt(Player, Middle + FVector(AlongX, AlongY, 0.0f));
+		const FVector At = Player.Character->GetActorLocation();
+		const bool bTheDistance = Test.TestEqual(
+			FString::Printf(TEXT("set-up: the player stands %.0f cm from the middle of the chasm's cell"), WantedCm),
+			static_cast<float>(FVector::Dist2D(At, Middle)), WantedCm, 1.0f);
+		const bool bTheCell = Test.TestTrue(
+			FString::Printf(TEXT("set-up: and %.0f cm from the middle is on the chasm's own cell"), WantedCm),
+			Mode->CurrentFloor->CellOfWorld(At) == Chasm);
+		return bTheDistance && bTheCell;
+	}
+}
+
 // T9b. A CHASM PULLS THE PLAYER WITHIN 8 METRES, AT THE DEATH BOSS'S 3.5 METRES A SECOND, EVERY FRAME, UNTIL THEY FALL.
 //
 // THE OWNER, 2026-12-26: "give the chasms a significant gravitational pull if the player is within 8 meters. Significant
@@ -60718,29 +60741,6 @@ bool FCataclysmThoseInTheDarkMeasurementTest::RunTest(const FString& Parameters)
 //
 // WHERE EACH STANDS: the floor's own creatures are cleared away, and no creature is placed. The player stands at
 // the three places in turn.
-namespace CataclysmDungeonModifierEffectsTest
-{
-	/**
-	 * Stands the player this far along X and Y from the middle of a chasm's cell, and asserts as set-up how far,
-	 * flat, that is from the middle, and that the place is on the chasm's own cell.
-	 */
-	bool StandThePlayerFromTheChasmsMiddle(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode,
-										   const FPossessedPlayer& Player, FIntPoint Chasm, float AlongX, float AlongY,
-										   float WantedCm)
-	{
-		const FVector Middle = Mode->CurrentFloor->WorldOfCell(Chasm);
-		StandThePlayerAt(Player, Middle + FVector(AlongX, AlongY, 0.0f));
-		const FVector At = Player.Character->GetActorLocation();
-		const bool bTheDistance = Test.TestEqual(
-			FString::Printf(TEXT("set-up: the player stands %.0f cm from the middle of the chasm's cell"), WantedCm),
-			static_cast<float>(FVector::Dist2D(At, Middle)), WantedCm, 1.0f);
-		const bool bTheCell = Test.TestTrue(
-			FString::Printf(TEXT("set-up: and %.0f cm from the middle is on the chasm's own cell"), WantedCm),
-			Mode->CurrentFloor->CellOfWorld(At) == Chasm);
-		return bTheDistance && bTheCell;
-	}
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThoseInTheDarkRingTest,
 	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkThePlaceThatFallsIsTheRingAndTheRestOfAChasmsCellIsSafeGround",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
