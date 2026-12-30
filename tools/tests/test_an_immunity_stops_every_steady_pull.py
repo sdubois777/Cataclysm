@@ -34,6 +34,8 @@ PULLS = {
     "UCataclysmProjectileSkill::RollTheMoonOn",
     # THE ANGLER'S PULL, the drag to the middle of its marked circle (2026-12-23).
     "ACataclysmAnglerCharacter::StepItsOwnRules",
+    # A CHASM OF THOSE IN THE DARK, which pulls a player within 8 metres of it (the owner's of 2026-12-26).
+    "ACataclysmDungeonGameMode::PullTowardsTheChasms",
 }
 
 
@@ -46,6 +48,14 @@ def test_the_step_asks_the_immunity_and_then_the_resistance(bodies):
     step = bodies[STEP]
     assert step.index("RefusesToBeMoved(") < step.index("ShoveAfterCrowdControlResistance(") < step.index(
         "MoveWithoutSticking(")
+
+
+def test_the_step_moves_the_body_and_does_not_turn_it(bodies):
+    """A player who attacks inside a steady pull goes on facing their aim. Until 2026-12-30 the step ended the facing every frame."""
+    assert "StopFacingTheAim(" not in bodies[STEP]
+    assert "StopFacingTheAim(" not in bodies[TOWARDS]
+    for name in PULLS:
+        assert "StopFacingTheAim(" not in bodies[name], name
 
 
 def test_every_steady_pull_makes_its_step_there(bodies):

@@ -15,6 +15,7 @@
 #include "Character/CataclysmSkillLevels.h"
 #include "Character/CataclysmPassivePoints.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Items/CataclysmAutoLoot.h"
 #include "Items/CataclysmMawGear.h"
 // For a passive node's own MaxPoints, which decides whether choosing a capstone
 // option still has a point to put in. Issue #1075.
@@ -413,6 +414,24 @@ FString ACataclysmPlayerState::GearEatenLineAt(float WorldSeconds) const
 		}
 	}
 	return FString::Join(Shown, TEXT(". "));
+}
+
+void ACataclysmPlayerState::NoteAutoLoot(const FCataclysmAutoLootTally& Taken)
+{
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	if (!AutoLootTaken.IsValid() || AutoLootLineAt(Now).IsEmpty())
+	{
+		AutoLootTaken = MakeShared<FCataclysmAutoLootTally>();
+	}
+	AutoLootTaken->Add(Taken);
+	AutoLootAtSeconds = Now;
+}
+
+FString ACataclysmPlayerState::AutoLootLineAt(float WorldSeconds) const
+{
+	const bool bStands = AutoLootTaken.IsValid() && WorldSeconds >= AutoLootAtSeconds
+		&& WorldSeconds - AutoLootAtSeconds <= FCataclysmAutoLoot::LineSeconds;
+	return bStands ? AutoLootTaken->Text() : FString();
 }
 
 int32 ACataclysmPlayerState::AttributePointsUnspent() const

@@ -7,10 +7,11 @@ a second run writes nothing; a cell holding some third sentence is refused with 
 branch is still found. The generated table the game reads is checked by `test_thorns_of_glass_strikes_back.py` and
 `test_answers_hits_only.py`.
 
-THE ROUND TRIP NEEDS ONE LATER SCRIPT TAKEN OUT FIRST. This script appends no row, so it is not in
+THE ROUND TRIP NEEDS TWO LATER EDITS TAKEN OUT FIRST. This script appends no row, so it is not in
 `tools/tests/enchantment_scripts_in_order.py`. `tools/apply_thorns_cannot_kill_2026_12_21.py` rewrote the Thorns of
 Glass cell this one wrote, adding that it cannot kill you and is never delayed or turned into Bleeding (the rulings of
-2026-12-21), so every copy here, and the repository's sheet it is compared with, has that edit taken out first.
+2026-12-21), and on 2026-12-30 the strike-back became a fifth of its attack damage, so every copy here, and the
+repository's sheet it is compared with, has both taken out first.
 """
 
 from __future__ import annotations
@@ -29,8 +30,21 @@ import apply_answers_hits_only_2026_12_16 as script  # noqa: E402
 import apply_thorns_cannot_kill_2026_12_21 as later  # noqa: E402
 
 
+def _without_the_fifth(path: pathlib.Path) -> pathlib.Path:
+    """The copy at `path` with the strike-back's fifth taken out again: the coordinating session's ruling of 2026-12-30
+    put "for a fifth of its own attack damage" where this script's sentence says "for its own attack damage"."""
+    book = openpyxl.load_workbook(path)
+    for row in book[script.ENEMY_MODIFIERS].iter_rows():
+        for cell in row:
+            if str(cell.value or "").startswith("Thorns of Glass:"):
+                cell.value = cell.value.replace("for a fifth of its own attack damage", "for its own attack damage")
+    book.save(path)
+    return path
+
+
 def _without_later(path: pathlib.Path) -> pathlib.Path:
-    """Take the 2026-12-21 Thorns of Glass sentence out of the copy at `path`, when it holds it. Returns `path`."""
+    """Take the later edits of the Thorns of Glass sentence, of 2026-12-30 and 2026-12-21, out of the copy at `path`."""
+    _without_the_fifth(path)
     if later.apply(path, check_only=True)[-1] == "everything is already written; nothing written":
         later.take_out(path)
     return path

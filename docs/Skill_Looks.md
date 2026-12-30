@@ -1049,6 +1049,33 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time | looks: the broken neck of the vial hops on, turning over, and where it lands the same dark juice splashes out and dries. |
 | Every enemy Nightshade strikes gives you 1 Fervour | same look, because Fervour is read from the bar on the screen and the vial does nothing else. |
 
+### Death Spear
+
+| Enchantment | What it changes |
+|---|---|
+| When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach 2 meters less and are 40% faster | looks: the vertebrae slide back into the shaft one after another, a short stump of bone stays round the spearhead, and both hands hold close behind it until it is over. |
+| Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50% of the damage the sweep's first hit dealt | looks: with the sweep a straight furrow tears open from your feet, as long and as wide as it strikes, with splinters of bone standing in it and dust running along both sides. |
+| Your Reaping Arc sweeps a full circle when you use it within 1 second after your movement skill ends | looks: the bone blade goes all the way round, and you turn once with it. |
+| Your Reaping Arc also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50% of the sweep's damage | looks: a short thrust backward, and a puff of grey dust at the butt of the spear, 2 meters long. |
+| Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3 meters beyond and striking it from behind for 50% more damage | looks: the spear is planted before the enemy and you pass over its head; where you strike it from behind, grey runs out from a wound in its back. |
+| Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for 100% weapon damage | looks: a crack runs on from the point of the spear, as long as it strikes, ribs of bone snap up along it, and dirty frost lies in it. |
+| Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back to you, striking everything between | looks: the spear stands slanting in the floor with dust running off it; called back, it comes through everyone butt first, with the same line of dust. |
+| Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters | same look, because the horse stays under you for as long as the ride lasts, and each kill already sends you its pale breath. |
+
+### Death Crossbow
+
+| Enchantment | What it changes |
+|---|---|
+| When Carrion Crows ends, the flock strikes every enemy within 5 meters of you for 60%-100% weapon damage | looks: the six crows draw together into one low wheel of wings round you, as wide as it strikes; torn feathers fly off it, and off everyone it strikes. |
+| Your Coffin Nail passes through every enemy in its line and nails each, but deals 20%-30% less damage | looks: every enemy on the line has a nail and a broken board of its own. |
+| Your Coffin Nail's critical strikes give you 2-3 Fervour | same look, because Fervour is read from the bar on the screen and the nail does nothing else. |
+| None Spared's bolts pass through every enemy between you and the enemy each is loosed at, but deal 20% less damage | looks: each bolt draws a long pale line through everyone it passes, and the line falls to dust. |
+| Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more | looks: a further candle stands in the uneven groups for each bolt that is added, and goes out with it. |
+| Every bolt of None Spared has 100% Necrosis chance | looks: grey rot runs out from the wound of every bolt and stays while the enemy carries it. |
+| Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | looks: several low bolts leave together, and a crooked seam of rime runs along under each. |
+| Parting Shot leaps backward, away from where you aim, and looses its bolt at the nearest enemy to where you left | looks: you leap backward with your face to the enemy and shoot between your feet; the seam of rime starts where you stood. |
+| Your Effigy looses a bolt at the nearest enemy within 14 meters every second for 40%-60% weapon damage | looks: the dried corpse holds a crossbow, turns stiffly to the nearest enemy and shoots once a second. |
+
 ### Death, every weapon's aura
 
 | Enchantment | What it changes |
@@ -1118,7 +1145,7 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 |---|---|
 | Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it | looks: red smoke comes out of the enemy's eyes for as long as it is mad, as from every enemy a Demonic skill drives mad. |
 | Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | looks: the spear in the enemy is gone, and fire and splinters burst out to all sides, as far as it strikes. |
-| Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | looks: you go over everyone with the spear pointing down, and the floor cracks and burns under each enemy it nails. |
+| Nail Down becomes a vault: you leap onto the nearest enemy to your cursor within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | looks: you go over everyone with the spear pointing down, and the floor cracks and burns under each enemy it nails. |
 | Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through | looks: with each enemy it runs through, the spear's tail of fire is longer and brighter. |
 | Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest | looks: the spear stands slanting in the middle of that patch and glows for as long as the patch burns. |
 | Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | looks: a ring of fire runs out from you to 5 meters as you set the spear down. |
@@ -1235,6 +1262,19 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Annihilator's final hit lands on every enemy the spin struck, wherever it is within 10 metres, not only those still beside you | looks: a line of torn earth runs from you to each of the nearest twelve, and the floor jumps under its feet. |
 | After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | looks: you kick off again and bury the axe beside the next enemy; fewer splinters fly each time. |
 | Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range | looks: at your cursor the axe bites into the floor, throws up gravel and flies back flat. |
+
+### War Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Using War Shout resets the cooldowns of your other skills, and War Shout's cooldown is 50%-80% longer | same look, because it changes when skills are ready again, which the skill bar shows, and nothing on the floor or on a body. |
+| When War Shout ends, it echoes, dealing 150%-250% weapon damage to every enemy within 5 meters of you | looks: the banner tears off and slaps flat onto the floor ahead of you, and dust jumps once more, 5 meters around. |
+| Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else | looks: the banner stands on a pole in a trodden ring, 6 meters around, and only those inside wear its strips. |
+| Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 40%-60% of the damage the swing's first hit dealt | looks: a flat bar of dust, 2 meters wide, shoots on at neck height. |
+| Your Executioner's Arc kills outright any enemy it leaves below 12% health, except a Boss or a Cataclysm Boss | same look, because one that was nearly dead before the blow loses its head with or without it, and any other falls as from any blow. |
+| Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and its 8 meter strike goes off around that point when the 1 second wind-up ends | looks: your sword stands far off in the floor, and as you yank its chain it rips the ring there. |
+| Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50%-80% of the damage the slam's first hit dealt | looks: the split in the floor runs on, 8 meters, and both edges snap up and fall back. |
+| Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts 3 seconds | looks: the chain jerks the sword straight back into your hands, and only the iron splinters stay standing, 3 seconds. |
 
 ### War Warhammer
 

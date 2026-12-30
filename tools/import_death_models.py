@@ -18,13 +18,18 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fbx_size  # noqa: E402
 import generate_effect_materials as fx  # noqa: E402
-from generate_death_signs import ARMS, GRASPS, MODELS, REACHES, ROOM_CM, THIRD, found  # noqa: E402
+from generate_death_signs import ARMS, FARS, GRASPS, MODELS, REACHES, ROOM_CM, THIRD, found  # noqa: E402
 from generate_ground_looks import replace  # noqa: E402
 
-SETS = {ARMS: "death_arms", REACHES: "death_reach", GRASPS: "death_grips"}
+SETS = {ARMS: "death_arms", REACHES: "death_reach", GRASPS: "death_grips", FARS: "death_far"}
+TURNED = {"horse": (0, 85, 170, 255), "crow": (0, 128, 255)}
 WHOSE = {"death_arms": ("bell", "gravestone_1", "gravestone_2", "gravestone_3", "slab", "slab_broken", "ridge", "ridge_skull"),
          "death_reach": ("dead_arm", "dead_arm_shut", "wraith", "icicles"),
-         "death_grips": ("hemlock_fist", "hemlock_out", "handprint", "vial", "lash", "lash_hooks", "grip_hand", "collar")}
+         "death_grips": ("hemlock_fist", "hemlock_out", "handprint", "vial", "lash", "lash_hooks", "grip_hand", "collar"),
+         "death_far": ("reach", "reaper", "nail", "nail_board", "nail_board_2", "nail_bolt", "candle_1", "candle_2", "candle_3"),
+         "death_turned": tuple(TURNED)}
+#: THE HORSE AND THE CROW wear the pictures that others brought. Their three rows after the first hold turning points in cm, some below nought, and their colours which part turns.
+#: `tools/models/death_horse.py` and `death_crow.py` made them.
 NAMES = tuple(name for names in WHOSE.values() for name in names)
 MAY_DIFFER_CM = 1.0
 
@@ -72,8 +77,11 @@ def model(source: pathlib.Path, name: str) -> None:
     is_low, is_high = (box.min.x, box.min.y, box.min.z), (box.max.x, box.max.y, box.max.z)
     if max(abs(one - other) for one, other in zip(low + high, is_low + is_high, strict=True)) > MAY_DIFFER_CM:
         fx.stop(f"{name} reaches from {is_low} to {is_high}, and in its .fbx file from {low} to {high}")
-    if (rows := meshes.get_num_uv_channels(made, 0)) != 2:
-        fx.stop(f"{name} has {rows} rows of picture places and not 2")
+    turns = TURNED.get(name.removeprefix("SM_Death_"))
+    if (rows := meshes.get_num_uv_channels(made, 0)) != (want := 4 if turns else 2):
+        fx.stop(f"{name} has {rows} rows of picture places and not {want}")
+    if turns and not meshes.has_vertex_colors(made):
+        fx.stop(f"{name} has lost the colours that say which part of it turns")
     for side in ("positive_bounds_extension", "negative_bounds_extension"):
         made.set_editor_property(side, unreal.Vector(ROOM_CM, ROOM_CM, ROOM_CM))
     fx.save(made)
@@ -90,7 +98,7 @@ def build() -> None:
     if missing := [str(one) for one in (*models.values(), *pictures.values()) if not one.is_file()]:
         fx.stop(f"nothing was made, {len(missing)} files are missing: {missing}")
     # `UPRIGHT` in `generate_death_signs.py` counts on it.
-    if turned := [name for name, source in models.items() if fbx_size.lowest_piece(source) < 0]:
+    if turned := [name for name, source in models.items() if name.removeprefix("SM_Death_") not in TURNED and fbx_size.lowest_piece(source) < 0]:
         fx.stop(f"the second row of {turned} is turned over in the file, and the materials turn it once more")
     for (name, kind), source in pictures.items():
         picture(source, name, kind)

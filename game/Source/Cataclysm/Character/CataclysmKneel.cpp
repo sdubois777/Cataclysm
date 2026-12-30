@@ -171,6 +171,13 @@ bool FCataclysmKneel::HoldsItsPace(ACharacter* Enemy)
 	return CataclysmKneelFile::Sagging().Contains(Enemy);
 }
 
+FTransform FCataclysmKneel::SagNow(const ACharacter* Enemy)
+{
+	const CataclysmKneelFile::FSags* const Its =
+		CataclysmKneelFile::Sagging().IsEmpty() ? nullptr : CataclysmKneelFile::Sagging().Find(const_cast<ACharacter*>(Enemy));
+	return Its ? Its->Moved : FTransform::Identity;
+}
+
 void FCataclysmKneel::Watch(ACharacter* Enemy)
 {
 	UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Enemy);

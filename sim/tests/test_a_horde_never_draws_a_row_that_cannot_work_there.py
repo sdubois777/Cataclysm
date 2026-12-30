@@ -1,8 +1,9 @@
-"""A Horde dungeon and a Cataclysm dungeon carry no floor modifier that needs halls.
+"""A Horde dungeon draws no floor modifier that cannot work there, and a Cataclysm dungeon none.
 
-Their floors are arenas, where the five rows do nothing: a player
-would be shown a rule that does not exist and be paid for it. The coordinating
-session, 2026-12-24.
+A Horde's floors are waves in one arena without halls and stairs, and its last
+wave must be killed to the last enemy. The owner, 2026-12-27: "Supply wagon
+probably shouldn't spawn in horde dungeons", "Blood Bond can't spawn in horde
+dungeons", "Demonic Guide shouldn't spawn in horde dungeons".
 """
 from __future__ import annotations
 
@@ -10,13 +11,14 @@ from dataclasses import replace
 
 from cataclysm_sim.config import TREE_NONE, CityTier, DungeonType, TuningConfig
 from cataclysm_sim.engine import Simulation
-from cataclysm_sim.modifiers import ARENA_NEVER_DRAWS, MODIFIERS
+from cataclysm_sim.modifiers import HORDE_NEVER_DRAWS, MODIFIERS
 
 
-def test_neither_draws_one_of_the_five() -> None:
+def test_a_horde_draws_none_of_them_and_a_cataclysm_dungeon_nothing() -> None:
     """Every row of the pool drawn at once. CONTROL: War's Quest dungeon, which
-    is no Horde, draws all five from the same pool."""
-    pool = [row for name in ("Celestial", "Chaos", "Death", "War") for row in MODIFIERS[name]]
+    is no Horde, draws all of them from the same pool."""
+    pool = [row for name in ("Celestial", "Chaos", "Death", "Demonic", "Pestilence", "Void", "War")
+            for row in MODIFIERS[name]]
     cfg = replace(TuningConfig(), tier=1, surge_on_city_fall=False,
                   modifiers_per_tier=len(pool)).with_tree(TREE_NONE)
     sim = Simulation(cfg, seed=0)
@@ -34,8 +36,9 @@ def test_neither_draws_one_of_the_five() -> None:
     sim.making_for = ""
     assert drawn["Death"].subtype == "Horde"
     assert drawn["War"].subtype != "Horde"
-    for arenas in ("Death", "Cataclysm"):
-        names = set(drawn[arenas].modifier_names)
-        assert not names & set(ARENA_NEVER_DRAWS), arenas
-        assert len(names) >= len(pool) - 5, arenas
-    assert set(ARENA_NEVER_DRAWS) <= set(drawn["War"].modifier_names)
+    names = set(drawn["Death"].modifier_names)
+    assert not names & set(HORDE_NEVER_DRAWS)
+    assert len(names) >= len(pool) - len(HORDE_NEVER_DRAWS)
+    assert "The Reaper" in names, "the owner, 2026-12-09: a Reaper in a Horde is allowed"
+    assert not drawn["Cataclysm"].modifier_names, "the last boss's arenas hold no modifier"
+    assert set(HORDE_NEVER_DRAWS) <= set(drawn["War"].modifier_names)

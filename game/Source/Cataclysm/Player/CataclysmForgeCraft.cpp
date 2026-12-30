@@ -116,20 +116,7 @@ namespace
 	void LearnWhatTheForgeTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught,
 								 const TArray<FName>& Enchantments = TArray<FName>())
 	{
-		bool bIntoTheAccount = false;
-		for (const FCataclysmAffixTaught& Each : Taught)
-		{
-			bool bIntoTheAccountThisTime = false;
-			UCataclysmGameInstance::LearnAffixTierFor(WorldContext, Each.Affix, Each.ToTier, bIntoTheAccountThisTime);
-			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
-		}
-		for (const FName Positive : Enchantments)
-		{
-			bool bIntoTheAccountThisTime = false;
-			UCataclysmGameInstance::LearnEnchantmentFor(WorldContext, Positive, bIntoTheAccountThisTime);
-			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
-		}
-		if (bIntoTheAccount)
+		if (UCataclysmForgeCraft::LearnWhatWasTaught(WorldContext, Taught, Enchantments))
 		{
 			UCataclysmSaveWriter::NoteTriggerIn(ForgeWorldOf(WorldContext), ECataclysmSaveTrigger::AccountChanged);
 		}
@@ -1157,11 +1144,14 @@ FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChosenEnchantmentPlanFor(co
 													UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext),
 													0);
 	}
-	return UCataclysmForge::ChosenEnchantmentOf(
+	FCataclysmForgeEnchantmentWork Plan = UCataclysmForge::ChosenEnchantmentOf(
 		*Item, Positive, Learned, ChosenEnchantmentsFor(WorldContext, *Item),
 		Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::AetherialShardRow)),
 		UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext), GoldHeldIn(WorldContext),
 		PricingFor(WorldContext, Target));
+	Plan.bSetsDrawback =
+		UCataclysmDropRoll::IsTheRowASetIsHeldBy(Positive, UCataclysmDropRoll::LoadPositiveEnchantmentTable());
+	return Plan;
 }
 
 FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChangeNegativePlanFor(const UObject* WorldContext,
@@ -1298,7 +1288,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 			if (Plan.bImprint && Plan.bChosen)
 			{
 				// THE CHOSEN ENCHANTMENT (crafting slice 4, issue #2919): the benefit the player chose, the drawback drawn
-				// as a drop draws it, then the imprint as the random one makes it.
+				// as a drop draws it or the set's own, then the imprint as the random one makes it.
 				FRandomStream AfterTheDraw;
 				bDrawn = UCataclysmForge::DrawChosenEnchantment(Before, Plan.Chosen, BaseTable, Positives, Negatives,
 																Run.WalkSeedMask, Run.Day(), Done.Drawn, AfterTheDraw);
@@ -1852,20 +1842,44 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 		Worn.Refusal = TEXT("Take the piece off before dismantling it.");
 		return Worn;
 	}
+	return DismantlePlanOf(WorldContext, Item != nullptr ? *Item : FCataclysmItem());
+}
+
+FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanOf(const UObject* WorldContext, const FCataclysmItem& Item)
+{
 	// THE TWO NODES, read where the yield is read, as the dungeon reads the tree at every floor (#2741 slice 5a).
 	const FCataclysmEmpireTreePlayerBonuses Tree = UCataclysmGameInstance::EmpireTreePlayerBonusesFor(WorldContext);
 	FCataclysmForgeDismantle Plan = UCataclysmForge::DismantleOf(
-		Item != nullptr ? *Item : FCataclysmItem(), Tree.DismantleMaterialsIncreased,
+		Item, Tree.DismantleMaterialsIncreased,
 		Tree.DismantleMaterialsIncreasedMasterfulAndAbove, UCataclysmDropRoll::LoadGearRarityTable());
 	// AND WHAT IT TEACHES, against what the character playing has learned (crafting slice 3, issue #2919).
-	if (Plan.bPossible && Item != nullptr)
+	if (Plan.bPossible)
 	{
-		Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));
-		// AND ITS ENCHANTMENTS, by their benefit rows, a set's never (crafting slice 4, issue #2919).
+		Plan.Teaches = UCataclysmForge::TaughtByDismantling(Item, LearnedAffixTiersFor(WorldContext));
+		// AND ITS ENCHANTMENTS, by their benefit rows, a set's too (crafting slice 4, issue #2919).
 		Plan.TeachesEnchantments = UCataclysmForge::EnchantmentsTaughtByDismantling(
-			*Item, LearnedEnchantmentsFor(WorldContext), UCataclysmDropRoll::LoadPositiveEnchantmentTable());
+			Item, LearnedEnchantmentsFor(WorldContext), UCataclysmDropRoll::LoadPositiveEnchantmentTable());
 	}
 	return Plan;
+}
+
+bool UCataclysmForgeCraft::LearnWhatWasTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught,
+											  const TArray<FName>& Enchantments)
+{
+	bool bIntoTheAccount = false;
+	for (const FCataclysmAffixTaught& Each : Taught)
+	{
+		bool bIntoTheAccountThisTime = false;
+		UCataclysmGameInstance::LearnAffixTierFor(WorldContext, Each.Affix, Each.ToTier, bIntoTheAccountThisTime);
+		bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
+	}
+	for (const FName Positive : Enchantments)
+	{
+		bool bIntoTheAccountThisTime = false;
+		UCataclysmGameInstance::LearnEnchantmentFor(WorldContext, Positive, bIntoTheAccountThisTime);
+		bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
+	}
+	return bIntoTheAccount;
 }
 
 FCataclysmForgeDismantleBatch UCataclysmForgeCraft::DismantleBatchFor(const UObject* WorldContext, uint8 TickedRarities)
@@ -1991,7 +2005,7 @@ TArray<FCataclysmLearnedEnchantment> UCataclysmForgeCraft::LearnedEnchantmentLis
 	{
 		const FCataclysmEnchantmentRow* Enchantment =
 			Positives->FindRow<FCataclysmEnchantmentRow>(Row, TEXT("UCataclysmForgeCraft::LearnedEnchantmentListFor"), false);
-		// EVERY ROW THAT CAN BE LEARNED: a set's never is (#2919), and one that waits for its look is not yet.
+		// EVERY ROW THAT CAN BE LEARNED: of a set its first row alone, and none that waits for its look.
 		if (Enchantment == nullptr || !UCataclysmForge::IsLearnableEnchantment(Row, Positives))
 		{
 			continue;
@@ -2051,7 +2065,8 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 		OutMessage = TEXT("No character is playing, so there is nothing to dismantle.");
 		return ECataclysmForgeResult::Refused;
 	}
-	// D3: THE PLAYER'S OWN MAGIC FIND AT THE DISMANTLE, a judgement; Auto-Shatter will pass the kill's.
+	// D3: THE PLAYER'S OWN MAGIC FIND AT THE DISMANTLE, a judgement; Auto-Shatter passes the kill's
+	// (`FCataclysmAutoLoot`).
 	float MagicFind = 0.0f;
 	float LootQuantity = 0.0f;
 	UCataclysmDropSpawner::LootStatsOf(Character, MagicFind, LootQuantity);

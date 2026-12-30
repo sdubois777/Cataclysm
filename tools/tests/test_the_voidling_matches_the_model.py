@@ -191,13 +191,6 @@ def test_only_as_many_spring_as_can_hold_on_and_the_nearest_first():
     assert "No voidling clings to a player who stands in one" in text
 
 
-def test_every_light_does_both_jobs():
-    lights = body_of(DUNGEON_GAME_MODE, "bool ACataclysmDungeonGameMode::StandsInALight")
-    assert "VoidlingLightCells" in lights and "ShadowLightCells" in lights
-    assert "StandsInALight(At)" in body_of(DUNGEON_GAME_MODE, "void ACataclysmDungeonGameMode::StepShadowyEnemies"), (
-        "a voidling's light no longer takes a creature's shroud off")
-
-
 @pytest.mark.parametrize("signature", PICKS_A_CREATURE_FOR_A_PART)
 def test_no_floor_rule_gives_a_voidling_a_part(signature):
     assert "DungeonGameModeMayHoldAPart(Enemy" in body_of(DUNGEON_GAME_MODE, signature), (
@@ -244,10 +237,9 @@ def test_the_counts_of_the_rule_are_what_the_document_says():
     """Five cling at most, a Void floor has three lights, and Void Parasite one. The counts are words in the document."""
     prose = " ".join(section().split())
     assert constant("VoidParasiteMostStacks", EFFECTS_H) == 5 and "Five at most cling: while five do" in prose
-    assert "VoidFloorLightZonesPerFloor = ShadowyEnemiesLightZonesPerFloor;" in source(EFFECTS_H)
-    assert constant("ShadowyEnemiesLightZonesPerFloor", EFFECTS_H) == 3 and "A Void dungeon's floor has three" in prose
+    assert constant("VoidFloorLightZonesPerFloor", EFFECTS_H) == 3 and "A Void dungeon's floor has three" in prose
     assert constant("VoidParasiteLightZonesPerFloor", EFFECTS_H) == 1
-    assert "a floor with either has those instead: Void Parasite a single one" in prose
+    assert "Void Parasite brings a light of its own, and a floor with it has that single one instead" in prose
 
 
 def test_the_arrow_is_drawn_outside_the_headstones_switch():

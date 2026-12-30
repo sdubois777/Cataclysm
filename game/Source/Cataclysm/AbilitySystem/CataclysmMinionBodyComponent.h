@@ -80,9 +80,10 @@ public:
 	/**
 	 * Gives another thing a skill puts on the floor its body: the row of the table that names `SkillRow` and `TypeName`. It
 	 * stands with its foot at `FootAt`, turned by `Yaw`. `InsteadOf` is what is drawn while there is none, or null.
+	 * `GroundCm` is how far the ground round it strikes, for a part that shows that (`FCataclysmBodyPart::MadeForGroundCm`).
 	 */
 	static void GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
-					   UPrimitiveComponent* InsteadOf);
+					   UPrimitiveComponent* InsteadOf, float GroundCm = 0.0f);
 
 	static UCataclysmMinionBodyComponent* Of(const AActor* Owner);
 
@@ -115,7 +116,7 @@ public:
 	void ShowNow();
 
 	/** Where a part belongs now, seen from where the machine stands. */
-	FTransform PartPlaceNow(int32 Index) const { return Pose.PlaceOf(*Body, Index, Now()); }
+	FTransform PartPlaceNow(int32 Index) const;
 	bool PartIsSeenNow(int32 Index) const { return Pose.IsSeen(*Body, Index, Now()); }
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -199,6 +200,7 @@ private:
 	FName GivenSkillRow;
 	FName GivenTypeName;
 	FVector GivenFootAt = FVector::ZeroVector;
+	float GivenGroundCm = 0.0f;
 
 	/** The plain shape that is drawn while there is no body. */
 	UPROPERTY(Transient)

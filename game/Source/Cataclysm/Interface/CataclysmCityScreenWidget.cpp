@@ -82,6 +82,7 @@ void UCataclysmCityScreenWidget::Refresh()
 	WriteStatus();
 	BuildOfferButtons();
 	WriteDetailRows();
+	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
 }
 
 // ---------------------------------------------------------------------------
@@ -361,11 +362,6 @@ void UCataclysmCityScreenWidget::WriteDetailRows()
 
 		if (DungeonIds.IsValidIndex(Index))
 		{
-			// HOW A TIMED DUNGEON'S CLOCK WORKS, in a row of its own above the button that starts it.
-			if (const FString Clock = UCataclysmEmpireMapLayout::ClockPartFor(Run, DungeonIds[Index]); !Clock.IsEmpty())
-			{
-				AddRow(Clock, /* bIsHeading */ false, /* bDim */ false, /* bWraps */ true);
-			}
 			AddRow(UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, DungeonIds[Index], PlayerScore),
 				   /* bIsHeading */ false, /* bDim */ true);
 			AddWalkButton(DungeonIds[Index]);
@@ -420,7 +416,7 @@ void UCataclysmCityScreenWidget::WriteDetailRows()
 }
 
 void UCataclysmCityScreenWidget::AddRow(const FString& Text, bool bIsHeading,
-										bool bDim, bool bWraps)
+										bool bDim)
 {
 	if (DetailBox == nullptr)
 	{
@@ -434,7 +430,7 @@ void UCataclysmCityScreenWidget::AddRow(const FString& Text, bool bIsHeading,
 	}
 
 	Row->SetText(FText::FromString(Text));
-	Row->SetAutoWrapText(bWraps);
+	Row->SetAutoWrapText(false);
 
 	// THE LOOK COMES FROM PROPERTIES THE BLUEPRINT SETS, for the reason the
 	// character sheet's rows do: a text block made here rather than placed in

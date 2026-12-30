@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -31,6 +32,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
@@ -677,6 +679,18 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 	Boss->UseEnemyAbility(FNexus::EraseAbility, Fight.Player, There);
 	TestEqual(TEXT("**the Erase it had marked stays one wedge**"), Boss->BurningWedges().Num(), 1);
 	TestTrue(TEXT("**and its clip is played now that has landed**"), Boss->LastPlayedAnimation == Boss->SoulfallAnimation);
+	// FROM WHERE THE BODY HAS LANDED: the clip's first third of a second has the golem in the air, 3.5 m up at its size.
+	if (UCataclysmCreatureAnimInstance::On(Boss->GetMesh()))
+	{
+		const float BeginsAt = UCataclysmCreatureAnimInstance::OneShotPosition(Boss->GetMesh());
+		TestTrue(FString::Printf(TEXT("**its roar begins %.2f s into its clip, where the body has landed, and not in the air "
+									  "at its beginning** (it is %.2f s in)"), FNexus::RoarClipBeginsAtSeconds, BeginsAt),
+				 BeginsAt >= FNexus::RoarClipBeginsAtSeconds - 0.01f && BeginsAt < FNexus::RoarClipBeginsAtSeconds + 0.2f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("where its roar's clip begins: the golem's body is not here"));
+	}
 
 	int32 Started = 0;
 	float Roared = 0.0f;

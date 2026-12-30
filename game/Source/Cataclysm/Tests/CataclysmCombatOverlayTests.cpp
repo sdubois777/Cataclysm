@@ -808,6 +808,42 @@ bool FCataclysmOverlaySkipsThePlayerAndTheDead::RunTest(const FString&)
 	return true;
 }
 
+// A CREATURE THAT CLIMBS OUT OF THE GROUND HAS ITS NAME AND BAR ONCE HALF OF IT IS OUT. The first film of Cryptquake, 2026-12-30: eight bars
+// and names stood over bare floor before a skeleton was to be seen.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOverlayWaitsForAClimber,
+	"Cataclysm.Overlay.NothingIsWrittenOverAClimbingCreatureUntilHalfOfItIsOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOverlayWaitsForAClimber::RunTest(const FString&)
+{
+	UWorld* World = CataclysmOverlayTest::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to spawn in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmEnemyCharacter* const Enemy = CataclysmOverlayTest::SpawnEnemy(World, 549.0f);
+	if (!TestNotNull(TEXT("an enemy"), Enemy))
+	{
+		return false;
+	}
+	const auto Written = [Enemy] { return UCataclysmCombatOverlay::IsOverheadBarCandidate(Enemy, nullptr); };
+	const double Stands = Enemy->GetActorLocation().Z;
+	for (const float Lasts : {1.5f, 0.6f})
+	{
+		Enemy->BeginTheClimb(Stands, Lasts);
+		TestFalse(TEXT("**nothing over it as it begins**"), Written());
+		Enemy->StepTheClimb(Lasts * 0.45f);
+		TestFalse(TEXT("**nor just before half of it is out**"), Written());
+		Enemy->StepTheClimb(Lasts * 0.1f);
+		TestTrue(TEXT("**just after, while it still climbs**"), Enemy->IsClimbing() && Written());
+		Enemy->EndTheClimb();
+		TestTrue(TEXT("and when it stands"), Written());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOverlayAnchorsAboveTheBody,
 	"Cataclysm.Overlay.ABarSitsAboveACreatureRatherThanInsideIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

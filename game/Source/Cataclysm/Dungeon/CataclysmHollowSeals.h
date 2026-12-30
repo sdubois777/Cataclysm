@@ -6,7 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmHollowSeals.generated.h"
 
-class UMaterialInterface;
+class UDecalComponent;
+class UMaterialInstanceDynamic;
 class UProceduralMeshComponent;
 class USceneComponent;
 struct FCataclysmFloorPlan;
@@ -21,8 +22,12 @@ struct FCataclysmFloorPlan;
  * that gets progressively stronger. If they step off and come back on below a previous wave threshold it doesn't trigger it
  * again." And "I agree, 2 seals".
  *
- * RULED BY THE COORDINATING SESSION THE SAME DAY, where the owner stated no number: off a seal its progress falls as fast as
- * it fills, to nought and never below; the four waves' sizes and ranks, from what the owner kills in play; at most
+ * AND AFTER PLAYING IT, 2026-12-27: "make the seals in void quest dungeons only require 90 seconds. Still 3 waves, but the
+ * third wave will happen at the end". SO A WAVE AFTER EACH 30 SECONDS OF PROGRESS, THREE, AND NONE AS IT IS STEPPED ON. Until
+ * 2026-12-30 a seal was held for 120 seconds and had four waves, at 0, 30, 60 and 90 seconds.
+ *
+ * RULED BY THE COORDINATING SESSION ON 2026-12-23, where the owner stated no number: off a seal its progress falls as fast as
+ * it fills, to nought and never below; the waves' sizes and ranks, from what the owner kills in play; at most
  * `MostAlive` of them alive, the rest waiting below and none lost; voidlings while no creature of a wave is left. A shut
  * seal stays shut.
  *
@@ -37,11 +42,11 @@ struct CATACLYSM_API FCataclysmHollowSeal
 	/** The owner's 4 m across. Area of effect does not change it. */
 	static constexpr float RadiusCm = 200.0f;
 
-	/** How long it is held, the owner's two minutes. `HoldSeconds` is what the game reads. */
-	static constexpr float FullHoldSeconds = 120.0f;
+	/** How long it is held, the owner's 90 seconds of 2026-12-27. `HoldSeconds` is what the game reads. */
+	static constexpr float FullHoldSeconds = 90.0f;
 
-	/** The owner's wave every 30 seconds: at equal shares of the hold, the first as the seal is first stepped on. */
-	static constexpr int32 WavesASeal = 4;
+	/** The owner's wave every 30 seconds: one after each equal share of the hold, so the last as the seal shuts. */
+	static constexpr int32 WavesASeal = 3;
 
 	/** One wave: how many come, out of how many cracks, and how many of them at least are Heralds and Bosses. */
 	struct FWave
@@ -51,7 +56,12 @@ struct CATACLYSM_API FCataclysmHollowSeal
 		int32 LeastHeralds;
 		int32 Bosses;
 	};
-	static constexpr FWave TheWaves[WavesASeal] = {{20, 4, 0, 0}, {30, 6, 2, 0}, {40, 8, 4, 0}, {50, 10, 4, 1}};
+	/**
+	 * THE THREE STRONGEST OF THE FOUR THERE WERE, a judgement of 2026-12-30: the wave of 20 that came as a seal was stepped on
+	 * is the one that went. 70 come while the seal is held, in its last 60 seconds, which is what the owner kills in that
+	 * time, and the 50 with their Boss as it shuts.
+	 */
+	static constexpr FWave TheWaves[WavesASeal] = {{30, 6, 2, 0}, {40, 8, 4, 0}, {50, 10, 4, 1}};
 
 	/** How many creatures of the seals' waves are alive or under their marks at once. */
 	static constexpr int32 MostAlive = 60;
@@ -85,7 +95,10 @@ struct CATACLYSM_API FCataclysmHollowSeal
 	/** What one step asks of the game mode. */
 	struct FAsked
 	{
-		/** How many waves were called by this step. More than one when the progress passed two marks in it. */
+		/**
+		 * How many waves were called by this step. More than one when the progress passed two marks in it. THE LAST IS
+		 * CALLED BY THE STEP THAT SHUTS THE SEAL, and comes though its seal is shut.
+		 */
 		int32 WavesCalled = 0;
 		bool bVoidling = false;
 		bool bShutNow = false;
@@ -172,12 +185,17 @@ private:
 };
 
 /**
- * What is seen of a seal: a great stone eye let into the floor, flat, with no collision and no part in navigation. It only
- * draws; the game mode asks where the player stands.
+ * What is seen of a seal: A SLAB OF BLACK, WORN STONE LET INTO THE FLOOR, with lines carved into it, flat, with no collision
+ * and no part in navigation. It only draws; the game mode asks where the player stands. The owner, 2026-12-26: "The seals
+ * in the void quest dungeons look pretty bad, they're just some super bright purple spot. I think we can do better and
+ * create an actual texture for it."
  *
- * STAND-IN SHAPES. The ordered look of 2026-12-23 has two stone lids with teeth that slide together as it is held, over a wet
- * black eye with a violet iris. Until that model is made it is a black disc with a violet rim, and in it a violet eye that
- * narrows to a line as the seal is held and opens again while it is not. Shut, the rim is pale.
+ * THE LINES FILL WITH VIOLET LIGHT AS THE SEAL IS HELD, from its rim inward, and empty again while it is not: three rings
+ * joined by channels at uneven bearings, and in the middle a shut eye. THE LIGHT REACHES A RING AS A WAVE COMES, the eye as
+ * the seal shuts, and then every line stays lit, paler. Until 2026-12-30 it was a black disc with a violet rim and a violet
+ * eye in the red warnings' material; that disc and rim are still what is drawn while the slab's file is missing.
+ *
+ * `tools/generate_void_dungeons.py` makes the slab (`FCataclysmVoidFloorLooks::SealDecal`).
  */
 UCLASS()
 class CATACLYSM_API ACataclysmHollowSeal : public AActor
@@ -190,12 +208,17 @@ public:
 	/** One at `Where` on the floor, open, or null with no world. */
 	static ACataclysmHollowSeal* Raise(UWorld* World, const FVector& Where);
 
-	/** How far it is shut, 0 to 1. */
+	/** How far it is shut, 0 to 1. Asked on every beat, so a slab whose file was still loading is laid by it. */
 	void ShowProgress(float Share);
 	float ShownProgress() const { return Shown; }
 
-	static constexpr float RimWidthCm = 35.0f;
-	static constexpr float DrawnHeightCm = 1.0f;
+	const UDecalComponent* GetSlab() const { return Slab; }
+	/** Whether it is marked flat for want of the slab's file. */
+	bool IsMarkedFlat() const { return Flat != nullptr; }
+
+	/** The slab's chipped rim is drawn this far past the 2 m that hold. */
+	static constexpr float PastTheEdgeCm = 12.0f;
+	/** The bar over the game, and the rim of a seal that is marked flat: violet while open, pale once shut. */
 	static const TCHAR* const OpenHex;
 	static const TCHAR* const ShutHex;
 
@@ -205,16 +228,14 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TObjectPtr<USceneComponent> Middle;
 
-	/** Section 0 the black stone, 1 the rim. */
-	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
-	TObjectPtr<UProceduralMeshComponent> Slab;
-
-	/** The eye, narrowed by its scale. */
-	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
-	TObjectPtr<UProceduralMeshComponent> Eye;
+	UPROPERTY()
+	TObjectPtr<UDecalComponent> Slab;
 
 	UPROPERTY()
-	TObjectPtr<UMaterialInterface> Paint;
+	TObjectPtr<UMaterialInstanceDynamic> Paint;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> Flat;
 
 	float Shown = 0.0f;
 };

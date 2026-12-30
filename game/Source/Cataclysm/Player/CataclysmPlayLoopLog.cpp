@@ -148,11 +148,10 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 	// EACH CITY'S LOSSES ADDED UP, IN THE ORDER IT WAS FIRST HIT; and each city fallen once.
 	TArray<int32> HitCities;
 	TMap<int32, TPair<float, float>> Lost;
+	TMap<int32, int32> StacksAdded;
 	TArray<int32> Fallen;
 	int32 Surges = 0;
 	int32 SurgeDungeons = 0;
-	// AND A QUEST DUNGEON OPENED AFTER A LONG WAIT, said only when there is one.
-	FString OpenedText;
 	// AND THE CITY UPGRADES FINISHED, one entry per upgrade, in the order the days finished them. Issue #2825.
 	TArray<int32> Finished;
 	for (const FCataclysmDayReport& Day : Days)
@@ -168,6 +167,7 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 			TPair<float, float>& Sum = Lost.FindOrAdd(Hit.CityId);
 			Sum.Key += Hit.DefenceLost;
 			Sum.Value += Hit.PopulationLost;
+			StacksAdded.FindOrAdd(Hit.CityId) += Hit.VoidStacksAdded;
 		}
 		for (const int32 CityId : Day.Fallen)
 		{
@@ -176,10 +176,6 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 		// EACH SURGE AND NOT EACH DAY THAT HAD ONE: a day can hold several since issue #2865.
 		Surges += Day.Surges;
 		SurgeDungeons += Day.SurgeDungeons;
-		for (const int32 Id : Day.QuestAfterALongWait)
-		{
-			OpenedText += FString::Printf(TEXT("; Quest dungeon %d opened after a long wait"), Id);
-		}
 	}
 
 	TArray<FString> ResolvedParts;
@@ -192,8 +188,8 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 	for (const int32 CityId : HitCities)
 	{
 		const TPair<float, float>& Sum = Lost.FindChecked(CityId);
-		HitParts.Add(FString::Printf(TEXT("%s lost %.0f defence and %.0f people"), *CityName(Run, CityId), Sum.Key,
-									 Sum.Value));
+		HitParts.Add(UCataclysmEmpireMapLayout::CityLossWords(Run, CityId, CityName(Run, CityId), Sum.Key, Sum.Value,
+															  StacksAdded.FindChecked(CityId)));
 	}
 	TArray<FString> FallenParts;
 	for (const int32 CityId : Fallen)
@@ -215,12 +211,12 @@ FString FCataclysmPlayLoopLog::AwayAccount(int32 FromDay, int32 ToDay, const TAr
 		? FString()
 		: FString::Printf(TEXT("; city upgrades finished: %s"), *FString::Join(FinishedParts, TEXT(", ")));
 
-	return FString::Printf(TEXT("%s, days %d to %d: dungeons resolved: %s; cities hit: %s; cities fallen: %s; %s%s%s"),
+	return FString::Printf(TEXT("%s, days %d to %d: dungeons resolved: %s; cities hit: %s; cities fallen: %s; %s%s"),
 						   Lead, FromDay, ToDay,
 						   ResolvedParts.IsEmpty() ? TEXT("none") : *FString::Join(ResolvedParts, TEXT(", ")),
 						   HitParts.IsEmpty() ? TEXT("none") : *FString::Join(HitParts, TEXT(", ")),
 						   FallenParts.IsEmpty() ? TEXT("none") : *FString::Join(FallenParts, TEXT(", ")), *SurgeText,
-						   *OpenedText, *FinishedText);
+						   *FinishedText);
 }
 
 bool FCataclysmPlayLoopLog::DaysDidSomething(const TArray<FCataclysmDayReport>& Days)
@@ -230,7 +226,7 @@ bool FCataclysmPlayLoopLog::DaysDidSomething(const TArray<FCataclysmDayReport>& 
 	for (const FCataclysmDayReport& Day : Days)
 	{
 		if (!Day.Resolved.IsEmpty() || !Day.Hits.IsEmpty() || !Day.Fallen.IsEmpty() || Day.Surges > 0
-			|| !Day.UpgradesFinishedOn.IsEmpty() || !Day.QuestAfterALongWait.IsEmpty())
+			|| !Day.UpgradesFinishedOn.IsEmpty())
 		{
 			return true;
 		}
@@ -631,6 +627,16 @@ FString FCataclysmPlayLoopLog::ForgeDismantleLine(const FString& ItemName, const
 FString FCataclysmPlayLoopLog::ForgeLearnedLine(const FString& ItemName, const FString& Taught)
 {
 	return FString::Printf(TEXT("learned at the forge from %s: %s"), *ItemName, *Taught);
+}
+
+FString FCataclysmPlayLoopLog::AutoLootLine(const FString& What)
+{
+	return FString::Printf(TEXT("Auto-Loot %s"), *What);
+}
+
+FString FCataclysmPlayLoopLog::AutoLootLearnedLine(const FString& ItemName, const FString& Taught)
+{
+	return FString::Printf(TEXT("learned from %s, which Auto-Loot dismantled: %s"), *ItemName, *Taught);
 }
 
 FString FCataclysmPlayLoopLog::ForgeSoulForgeLine(const FString& ItemName, int32 FromLevel, int32 ToLevel)

@@ -2005,6 +2005,47 @@ void UCataclysmDropRoll::EveryEnchantmentSet(
 		[](const FCataclysmEnchantmentRow&) { return true; }, OutSets);
 }
 
+bool UCataclysmDropRoll::IsTheRowASetIsHeldBy(FName Positive, const UDataTable* PositiveTable)
+{
+	const FCataclysmEnchantmentRow* Asked = PositiveTable != nullptr && !Positive.IsNone()
+		? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Positive, TEXT("UCataclysmDropRoll::IsTheRowASetIsHeldBy"),
+														   /*bWarnIfMissing=*/false)
+		: nullptr;
+	const int32 SetId = Asked != nullptr ? EnchantmentSetId(*Asked) : 0;
+	if (SetId <= 0)
+	{
+		return false;
+	}
+	// `GatherEnchantmentSets`' ORDER: by the pieces a row needs, then by name. This row is the set's when none comes before.
+	const int32 Threshold = SetPieceThreshold(Asked->Effect);
+	bool bFirst = true;
+	PositiveTable->ForeachRow<FCataclysmEnchantmentRow>(TEXT("UCataclysmDropRoll::IsTheRowASetIsHeldBy"),
+		[&](const FName& Key, const FCataclysmEnchantmentRow& Row)
+		{
+			if (!bFirst || Key == Positive || EnchantmentSetId(Row) != SetId)
+			{
+				return;
+			}
+			const int32 Other = SetPieceThreshold(Row.Effect);
+			bFirst = Other != Threshold ? Other > Threshold : !FNameLexicalLess()(Key, Positive);
+		});
+	return bFirst;
+}
+
+FName UCataclysmDropRoll::SetDrawbackFor(FName Positive, const UDataTable* PositiveTable,
+										 const UDataTable* NegativeTable)
+{
+	if (!IsTheRowASetIsHeldBy(Positive, PositiveTable))
+	{
+		return NAME_None;
+	}
+	TArray<FCataclysmEnchantmentSet> Sets;
+	EveryEnchantmentSet(PositiveTable, NegativeTable, Sets);
+	const FCataclysmEnchantmentSet* Set = Sets.FindByPredicate(
+		[Positive](const FCataclysmEnchantmentSet& Each) { return Each.Representative == Positive; });
+	return Set != nullptr ? Set->Negative : FName(NAME_None);
+}
+
 void UCataclysmDropRoll::EnchantmentCandidatesByWeight(
 	const UDataTable* Table, const FString& Slot,
 	TArray<TArray<FName>>& OutByWeight,
@@ -2486,7 +2527,10 @@ bool UCataclysmDropRoll::DrawChosenPair(const UDataTable* PositiveTable, const U
 										const TArray<FCataclysmRolledEnchantment>& OnThePiece, FRandomStream& Stream,
 										FCataclysmRolledEnchantment& OutPair)
 {
-	const FName Negative = DrawNegativeFor(PositiveTable, NegativeTable, Positive, Slot, OnThePiece, Stream);
+	// A SET'S OWN DRAWBACK, never a drawn one, so an imprinted piece of a set is the piece that would have dropped.
+	const FName SetsOwn = SetDrawbackFor(Positive, PositiveTable, NegativeTable);
+	const FName Negative =
+		!SetsOwn.IsNone() ? SetsOwn : DrawNegativeFor(PositiveTable, NegativeTable, Positive, Slot, OnThePiece, Stream);
 	if (Negative.IsNone())
 	{
 		return false;

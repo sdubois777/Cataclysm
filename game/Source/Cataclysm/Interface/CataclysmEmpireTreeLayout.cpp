@@ -270,6 +270,24 @@ FString UCataclysmEmpireTreeLayout::NodeLabel(const FCataclysmEmpireTreeNodeRow&
 	return FString::Printf(TEXT("%s  %d/%d"), *Row.NodeName, Points, Row.MaxPoints);
 }
 
+FString UCataclysmEmpireTreeLayout::CowLevelNote(const UDataTable* EffectTable, FName Node)
+{
+	if (EffectTable != nullptr && !Node.IsNone())
+	{
+		for (const TPair<FName, uint8*>& Pair : EffectTable->GetRowMap())
+		{
+			const FCataclysmEmpireTreeEffectRow* Row = reinterpret_cast<const FCataclysmEmpireTreeEffectRow*>(Pair.Value);
+			if (Row != nullptr && FName(*Row->Node) == Node
+				&& (Row->Effect == ECataclysmEmpireTreeEffect::FloorsHalvedFrom
+					|| (Row->Effect == ECataclysmEmpireTreeEffect::FloorsAdded && Row->PerPoint < 0.0f)))
+			{
+				return TEXT(" A Cow Level keeps its floors.");
+			}
+		}
+	}
+	return FString();
+}
+
 FString UCataclysmEmpireTreeLayout::NodeDetail(const FCataclysmEmpireTreeNodeRow& Row, int32 Points,
 											   int32 ChosenOption, const FString& Refusal, int32 ExtraOption,
 											   const FString& ExtraGranter)

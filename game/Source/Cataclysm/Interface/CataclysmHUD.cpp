@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmWadeIn.h"
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
+#include "Items/CataclysmAutoLoot.h"
 #include "Items/CataclysmMawGear.h"
 #include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmBodySlide.h"
@@ -58,6 +59,7 @@
 #include "Items/CataclysmLootFilter.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 
 // WHAT A CSV PROFILE CAPTURE RECORDS OF THIS DISPLAY: how long each part of it took in a frame, one column a part, such
@@ -65,6 +67,12 @@
 // The frame benchmark reads them. Nothing is recorded unless a capture is running, and a build without the profiler
 // compiles them out.
 CSV_DEFINE_CATEGORY(CataclysmHud, true);
+
+/** DEVELOPMENT ONLY: the box whose pop-up is drawn with no cursor over it, counted from 1, so it can be photographed. */
+static TAutoConsoleVariable<int32> GCataclysmSkillPopupPictured(
+	TEXT("Cataclysm.SkillPopup"), 0,
+	TEXT("DEVELOPMENT ONLY. Draw the pop-up of this skill box, counted from 1 at the left; 0 follows the cursor as in play."),
+	ECVF_Cheat);
 
 namespace
 {
@@ -768,11 +776,8 @@ void ACataclysmHUD::DrawTimedClock()
 																					   : FLinearColor::White,
 										 Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
 	const int32 Items = FCataclysmTimedClock::LastBossItems(Mode->ChooseTotalFloors()) + Mode->ItemsMoreForTheTimeLeft();
-	if (Items > 0) // None in a dungeon of one floor, which has no boss.
-	{
-		DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
-						TimedLootLineScale);
-	}
+	DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
+					TimedLootLineScale);
 }
 
 void ACataclysmHUD::DrawTheHollowsSeals()
@@ -795,11 +800,11 @@ void ACataclysmHUD::DrawTheHollowsSeals()
 		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), Middle - Width * 0.5f, Top + Height, Width, Height);
 		DrawRect(FLinearColor(FColor::FromHex(ACataclysmHollowSeal::ShutHex)), Middle - Width * 0.5f, Top + Height,
 				 Width * Seal->Progress(), Height);
-		// A MARK WHERE EACH WAVE BUT THE FIRST COMES, dark once it has come.
+		// A MARK WHERE EACH WAVE BUT THE LAST COMES, dark once it has come. The last comes as the bar is full.
 		for (int32 Wave = 1; Wave < FCataclysmHollowSeal::WavesASeal; ++Wave)
 		{
 			const float At = Middle - Width * 0.5f + Width * Wave / FCataclysmHollowSeal::WavesASeal;
-			DrawRect(Wave < Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
+			DrawRect(Wave <= Seal->WavesCome() ? FLinearColor(0.02f, 0.01f, 0.04f, 0.9f) : FLinearColor::White, At - 1.0f,
 					 Top + Height * 0.5f, 2.0f, Height * 2.0f);
 		}
 		Top += Height * 3.5f;
@@ -1438,6 +1443,8 @@ void ACataclysmHUD::DrawSkillBar()
 			  UCataclysmMawPrey::DisplayLine(Cataclysm),
 			  // AND WHAT IT HAS JUST EATEN OF THE GEAR THAT DROPPED (2026-12-22).
 			  UCataclysmMawGear::DisplayLine(Cataclysm),
+			  // AND WHAT AUTO-LOOT HAS JUST SOLD OR DISMANTLED (2026-12-30).
+			  FCataclysmAutoLoot::DisplayLine(Cataclysm),
 			  // AND THE ENEMY MODIFIERS WORN, each with its seconds left. Wearer of the Dead, the Death trees' slice C4d3
 			  // (2026-11-25), as ruled (W6).
 			  UCataclysmFervour::WornModifiersLine(Cataclysm)})
@@ -1481,10 +1488,12 @@ void ACataclysmHUD::DrawSkillBar()
 	const APlayerController* Viewer = GetOwningPlayerController();
 	float MouseX = 0.0f;
 	float MouseY = 0.0f;
-	if (Viewer && Viewer->GetMousePosition(MouseX, MouseY))
+	const int32 Pictured = GCataclysmSkillPopupPictured.GetValueOnGameThread() - 1;
+	if (Pictured >= 0 || (Viewer && Viewer->GetMousePosition(MouseX, MouseY)))
 	{
-		const int32 Hovered = UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(), Canvas->SizeX,
-														   Canvas->SizeY, Scale);
+		const int32 Hovered = Pictured >= 0 ? Pictured
+											: UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(),
+																		   Canvas->SizeX, Canvas->SizeY, Scale);
 		// WHAT ONLY A POP-UP SAYS IS READ ONLY WHILE ONE IS SHOWN. Issue #3032.
 		const TArray<FCataclysmSkillBarSlot> Told =
 			Slots.IsValidIndex(Hovered) ? UCataclysmSkillBar::Read(Pawn) : TArray<FCataclysmSkillBarSlot>();

@@ -92,6 +92,10 @@ public:
 	 *  not over a wind-up it has already begun, whose clip it leaves playing. Issue #3037, slice S4. */
 	virtual void PlayPhaseChangeClip(float Seconds) override;
 
+	/** How far into itself the clip of its phase change begins, in seconds: what lies before is never played. Nought,
+	 *  at its beginning. For a clip whose first frames have the body where it does not stand (the Void Nexus's roar). */
+	virtual float PhaseChangeClipBeginsAtSeconds() const { return 0.0f; }
+
 	/**
 	 * Which entry of EnemyAbilities is which.
 	 *
@@ -807,8 +811,9 @@ protected:
 	 *  the rate `CleavePlayRate` computed. */
 	float PlayOneShot(class UAnimSequence* Animation, float HoldSeconds = 0.0f);
 
-	/** Plays one clip once at a stated rate. Returns how long it will take. */
-	float PlayOneShotAtRate(class UAnimSequence* Animation, float Rate);
+	/** Plays one clip once at a stated rate. Returns how long it will take. BEGUN `StartSeconds` INTO IT, it plays from
+	 *  there to its end and nothing before; blended in over `BlendInSeconds`, or the usual time when that is below nought. */
+	float PlayOneShotAtRate(class UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f, float BlendInSeconds = -1.0f);
 
 	/** Everything Dread Cleave and Soul Harvest have in common: sweep, hit. */
 	void StrikeAround(float RadiusCm, float AngleDegrees, float DamagePercent);

@@ -906,12 +906,14 @@
 			{
 				"CityId": 17,
 				"DefenceLost": 1000,
-				"PopulationLost": 5000
+				"PopulationLost": 5000,
+				"VoidStacksAdded": 2
 			},
 			{
 				"CityId": 23,
 				"DefenceLost": 750.5,
-				"PopulationLost": 2400.25
+				"PopulationLost": 2400.25,
+				"VoidStacksAdded": 1
 			}
 		],
 		"Fallen": [
@@ -919,10 +921,7 @@
 			23
 		],
 		"Surges": 1,
-		"SurgeDungeons": 6,
-		"QuestAfterALongWait": [
-			"Void"
-		]
+		"SurgeDungeons": 6
 	},
 	"DifficultyTier": 4,
 	"ActiveCataclysms": [
@@ -933,7 +932,6 @@
 	],
 	"StoppedCataclysms": [],
 	"LastSurgeDay": 96,
-	"LastDayWithAQuestDungeon": 101,
 	"CataclysmStreamSeed": 1357924680,
 	"ModifierStreamSeed": -246813579,
 	"CorruptedStalkerSeed": 864209753,

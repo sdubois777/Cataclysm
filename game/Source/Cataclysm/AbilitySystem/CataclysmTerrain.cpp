@@ -15,6 +15,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -34,6 +35,9 @@ namespace
 	 * a wall a skill raises looks like a wall the dungeon generated.
 	 */
 	const TCHAR* const BlockMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+
+	/** The engine's material for its basic shapes, which has the vector parameter "Color". The cube's own has none. */
+	const TCHAR* const PaintedBlockMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	// A ROUND FISSURE'S DRAWING. The engine's cylinder is 100 cm across and 100 cm tall about its centre, as the cube is.
 	const TCHAR* const DiscMeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 
@@ -145,6 +149,13 @@ ACataclysmTerrain::ACataclysmTerrain()
 	if (BlockMesh.Succeeded())
 	{
 		Blocks->SetStaticMesh(BlockMesh.Object);
+	}
+	// A MATERIAL THAT TAKES A COLOUR, in place of the cube's own, which is the engine's grey checker. See
+	// `WearTheFloorsStone`.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Painted(PaintedBlockMaterialPath);
+	if (Painted.Succeeded())
+	{
+		Blocks->SetMaterial(0, Painted.Object);
 	}
 
 	// THE CRACK'S DRAWING, HIDDEN UNTIL `DrawCrack` SHOWS IT. The same cube, with none of the wall's collision.
@@ -397,6 +408,7 @@ void ACataclysmTerrain::BeginPlay()
 		if (RingRadiusCm > 0.0f)
 		{
 			BuildWallRing();
+			WearTheFloorsStone();
 			// A PART OF A RING LETS NOBODY THROUGH (WAR-SHD-S-3).
 			if (IsWholeRing())
 			{
@@ -405,6 +417,7 @@ void ACataclysmTerrain::BeginPlay()
 			return;
 		}
 		BuildWall();
+		WearTheFloorsStone();
 		return;
 	}
 
@@ -588,6 +601,33 @@ bool ACataclysmTerrain::SheltersInsideTheBend(const FVector& DefenderAt, const F
 int32 ACataclysmTerrain::WallPieces() const
 {
 	return Blocks ? Blocks->GetInstanceCount() : 0;
+}
+
+UMaterialInterface* ACataclysmTerrain::WallMaterial() const
+{
+	return Blocks ? Blocks->GetMaterial(0) : nullptr;
+}
+
+FLinearColor ACataclysmTerrain::WallColourWithoutAFloor()
+{
+	return FLinearColor::FromSRGBColor(FColor(0x4A, 0x46, 0x42));
+}
+
+void ACataclysmTerrain::WearTheFloorsStone()
+{
+	if (!Blocks)
+	{
+		return;
+	}
+	if (UMaterialInterface* const Stone = ACataclysmDungeonFloor::WallStoneIn(GetWorld()))
+	{
+		Blocks->SetMaterial(0, Stone);
+		return;
+	}
+	if (UMaterialInstanceDynamic* const Paint = Blocks->CreateDynamicMaterialInstance(0))
+	{
+		Paint->SetVectorParameterValue(TEXT("Color"), WallColourWithoutAFloor());
+	}
 }
 
 bool ACataclysmTerrain::LetsThrough(const AActor* Who) const

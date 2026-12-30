@@ -14419,8 +14419,8 @@ bool UCataclysmAbilitySystemComponent::CanBeExecuted(const AActor* Target)
 		return false;
 	}
 	// NEVER A BOSS OR A CATACLYSM BOSS, AND NOTHING IS DONE TO A CREATURE THAT TAKES NO DAMAGE. `IsBoss` is the two
-	// rungs from Boss up; a Herald is below it and may be executed. `TakesNoDamage` is The Reaper and a shrouded
-	// creature. A character that is not an enemy character is neither.
+	// rungs from Boss up; a Herald is below it and may be executed. `TakesNoDamage` is The Reaper, and a creature
+	// phased out or asleep. A character that is not an enemy character is neither.
 	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Target);
 	return !Enemy || (!Enemy->IsBoss() && !Enemy->TakesNoDamage());
 }

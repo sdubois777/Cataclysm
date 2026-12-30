@@ -102,9 +102,10 @@ public:
 	 * READ FROM THE TABLE RATHER THAN WRITTEN HERE, so a screen shows the
 	 * sentence a designer wrote and this file never becomes a second place where
 	 * upgrades are described. Empty when the table is missing or holds no such
-	 * row.
+	 * row. ONE SENTENCE IS ADDED, to the upgrade that lowers floors: a Cow
+	 * Level keeps its own.
 	 *
-	 * IT IS ALSO TIER 1'S RAW CELL. The sheet's `Tier 1` column is this
+	 * IT IS OTHERWISE TIER 1'S RAW CELL. The sheet's `Tier 1` column is this
 	 * sentence; see `FCataclysmCityUpgradeRow::Effect`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")

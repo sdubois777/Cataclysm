@@ -11,6 +11,7 @@ namespace
 		int32 CityId = INDEX_NONE;
 		float Defence = 0.0f;
 		float Population = 0.0f;
+		int32 VoidStacks = 0;
 		bool bStanding = false;
 	};
 
@@ -24,6 +25,7 @@ namespace
 			// down to that maximum. Issue #2741 slice 3a.
 			Before.Defence = Map->DefenceOf(*City);
 			Before.Population = Map->PopulationOf(*City);
+			Before.VoidStacks = City->VoidStacks;
 			Before.bStanding = !City->bFallen;
 		}
 		return Before;
@@ -47,6 +49,7 @@ namespace
 		Hit.PopulationLost = Before.Population - Map->PopulationOf(*After);
 		Hit.Kind = Kind;
 		Hit.bFelledTheCity = Before.bStanding && After->bFallen;
+		Hit.VoidStacksAdded = FMath::Max(0, After->VoidStacks - Before.VoidStacks);
 	}
 
 	/**
@@ -177,7 +180,6 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	LastClearWeakenedTheBossOf = ECataclysmType::None;
 	LastDaysAway = FCataclysmDaysAway();
 	SurgesFromEmptyBoard = 0;
-	LastDayWithAQuestDungeon = 0; // The day a run starts on.
 	OwedDays = 0;
 
 	// AND THE EMPIRE UPGRADE TREE'S EVENT COUNTS START AGAIN: no clear since a surge, no city reclaimed, and the Last
@@ -348,15 +350,8 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	TArray<FCataclysmDungeonModifier> Pool =
 		UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms());
 
-	// A HOLLOW'S HOLDS NO ROW THAT KEEPS THE PLAYER FROM ITS SEALS (`HollowPoolFor`), 2026-12-23.
-	if (Dungeon.IsHollow())
-	{
-		Pool = UCataclysmDungeonModifierRules::HollowPoolFor(Pool, DifficultyTier);
-	}
-	// NOR DOES A TOWN'S, A BATTLEFIELD'S OR ONE MADE OF ARENAS HOLD A ROW THAT DOES NOTHING THERE, so a dungeon's kind, its
-	// sub-type and its `Place` are decided before this.
-	Pool = UCataclysmDungeonModifierRules::PoolWithout(
-		Pool, UCataclysmDungeonModifierRules::LeftOutOf(Dungeon));
+	// NO ROW THAT CANNOT WORK THERE, so a dungeon's kind, its sub-type and its `Place` are decided before this.
+	Pool = UCataclysmDungeonModifierRules::PoolThatWorksIn(Dungeon, Pool, DifficultyTier);
 
 	// A RIFT CARRIES WHAT ANY SACRIFICIAL DUNGEON OF THE TIER DOES, two a tier: the owner, 2026-12-02, issue #3028,
 	// "I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers." Until
@@ -394,13 +389,32 @@ void UCataclysmEmpireRun::GiveModifiersFrom(FCataclysmDungeon& Dungeon, FRandomS
 	const FName StalkerKey = UCataclysmDungeonModifierRules::CorruptedStalkerKey();
 	const FCataclysmDungeonModifier* Stalker = ModifierPool.FindByPredicate(
 		[&StalkerKey](const FCataclysmDungeonModifier& Row) { return Row.RowKey == StalkerKey; });
-	if (Stalker
+	if (Stalker && Dungeon.Type != ECataclysmDungeonType::Cataclysm
 		&& UCataclysmDungeonModifierRules::CarriesTheCorruptedStalker(CorruptedStalkerSeed,
 																	   Dungeon.WalkSeed(WalkSeedMask)))
 	{
 		Dungeon.Modifiers.Add(Stalker->RowKey);
 		Dungeon.ModifierScore += Stalker->Danger;
 	}
+}
+
+int32 UCataclysmEmpireRun::DropModifiersThatCannotWork()
+{
+	int32 Dropped = 0;
+	for (FCataclysmDungeon& Dungeon : Dungeons)
+	{
+		const TArray<FName> Works = UCataclysmDungeonModifierRules::KeysOf(
+			UCataclysmDungeonModifierRules::PoolThatWorksIn(Dungeon, ModifierPool, DifficultyTier));
+		for (const FCataclysmDungeonModifier& Row : ModifierPool)
+		{
+			if (!Works.Contains(Row.RowKey) && Dungeon.Modifiers.Remove(Row.RowKey) > 0)
+			{
+				Dungeon.ModifierScore = FMath::Max(0.0f, Dungeon.ModifierScore - Row.Danger);
+				++Dropped;
+			}
+		}
+	}
+	return Dropped;
 }
 
 int32 UCataclysmEmpireRun::Day() const
@@ -443,6 +457,19 @@ TArray<ECataclysmType> UCataclysmEmpireRun::LivingCataclysms() const
 		}
 	}
 	return Living;
+}
+
+TArray<ECataclysmType> UCataclysmEmpireRun::CataclysmsStillNeedingQuests() const
+{
+	TArray<ECataclysmType> Needing = LivingCataclysms();
+	Needing.RemoveAll([this](ECataclysmType Each) { return IsCataclysmComplete(Each); });
+
+	// THE SMALLEST SHARE OF ITS OBJECTIVES DONE FIRST, compared by cross-multiplying; a tie keeps the run's order.
+	Needing.StableSort([this](const ECataclysmType& A, const ECataclysmType& B)
+	{
+		return QuestObjectivesFor(A) * QuestObjectivesToFinish(B) < QuestObjectivesFor(B) * QuestObjectivesToFinish(A);
+	});
+	return Needing;
 }
 
 bool UCataclysmEmpireRun::HasHadItsBoss(ECataclysmType Cataclysm) const
@@ -842,9 +869,6 @@ FCataclysmDayReport UCataclysmEmpireRun::AdvanceDay()
 		++SurgesFromEmptyBoard;
 	}
 
-	// AND A QUEST DUNGEON WHEN THE MAP HAS BEEN WITHOUT ONE FOR TOO LONG, after every surge the day can bring.
-	OpenAQuestDungeonAfterALongWait(Today, Report);
-
 	return Report;
 }
 
@@ -1037,7 +1061,8 @@ void UCataclysmEmpireRun::FireSurge(int32 Today, bool bFromCityFall,
 						 [this]() { return RollCataclysm(); }, bFromEmptyBoard,
 						 /* RiftSeed: a Rift's own draws, issue #51 slice B2 */ CorruptedStalkerSeed,
 						 /* the day's War Quest Sieges so far, slice B4 */ QuestSiegesMadeOn(Today),
-						 /* a fall's wave starts from `DungeonsOnCityFall`, issue #3018 */ bFromCityFall);
+						 /* a fall's wave starts from `DungeonsOnCityFall`, issue #3018 */ bFromCityFall,
+						 /* at least one Quest dungeon that counts, the owner, 2026-12-27 */ CataclysmsStillNeedingQuests());
 
 	for (FCataclysmDungeon& Dungeon : Wave)
 	{
@@ -2747,104 +2772,6 @@ void UCataclysmEmpireRun::MakeLairOnAFall(int32 FallenCityId, FCataclysmDayRepor
 	NextDungeonId = FMath::Max(NextDungeonId, Made.DungeonId + 1);
 }
 
-void UCataclysmEmpireRun::OpenAQuestDungeonAfterALongWait(int32 Today, FCataclysmDayReport& OutReport)
-{
-	// WHO STILL NEEDS ONE, AND WHICH OF THEM IS FURTHEST BEHIND: the smallest share of its objectives done, compared by
-	// cross-multiplying, a tie to the first in the run's order.
-	TArray<ECataclysmType> Wanting;
-	ECataclysmType Sender = ECataclysmType::None;
-	for (const ECataclysmType Each : LivingCataclysms())
-	{
-		if (IsCataclysmComplete(Each))
-		{
-			continue;
-		}
-		Wanting.Add(Each);
-		if (Sender == ECataclysmType::None
-			|| QuestObjectivesFor(Each) * QuestObjectivesToFinish(Sender)
-				   < QuestObjectivesFor(Sender) * QuestObjectivesToFinish(Each))
-		{
-			Sender = Each;
-		}
-	}
-
-	const bool bOneStands = Dungeons.ContainsByPredicate([&Wanting](const FCataclysmDungeon& Each)
-		{ return Each.Type == ECataclysmDungeonType::Quest && Wanting.Contains(Each.Cataclysm); });
-	if (Wanting.IsEmpty() || bOneStands)
-	{
-		LastDayWithAQuestDungeon = Today;
-		return;
-	}
-	if (Today - LastDayWithAQuestDungeon < UCataclysmSurgeScheduler::LongestWaitForAQuestDungeon)
-	{
-		return;
-	}
-
-	// WHAT STANDS ON EACH CITY NOW, counted as `FireSurge` counts it, a bonus dungeon left out.
-	TArray<int32> DungeonsPerCity;
-	DungeonsPerCity.AddZeroed(Map->Cities.Num());
-	TArray<int32> SiegesStanding;
-	SiegesStanding.AddZeroed(Map->Cities.Num());
-	for (const FCataclysmDungeon& Standing : Dungeons)
-	{
-		if (Standing.bBonus || !DungeonsPerCity.IsValidIndex(Standing.CityId))
-		{
-			continue;
-		}
-		++DungeonsPerCity[Standing.CityId];
-		if (Standing.SubType == ECataclysmDungeonSubType::Siege)
-		{
-			++SiegesStanding[Standing.CityId];
-		}
-	}
-
-	// ITS OWN STREAM, from the run's seed and the identifier it will take, so no shared stream moves.
-	FRandomStream Draws(UCataclysmSurgeScheduler::QuestAfterAWaitSeedFor(CorruptedStalkerSeed, NextDungeonId));
-
-	// THE CITY, AS A SURGE AIMS FOR THAT SENDER, and then the two re-draws `RollWave` makes: a Rift opens anywhere but
-	// the Pillar, and a War Siege goes to a city that holds none.
-	TArray<ECataclysmType> Senders;
-	const TArray<int32> Targets =
-		Surges->PickTargets(*Map, 1, Draws, DungeonsPerCity, [Sender]() { return Sender; }, &Senders);
-	const FCataclysmCity* To = Targets.IsEmpty() ? nullptr : Map->Find(Targets[0]);
-	const FCataclysmCity* Instead = nullptr;
-	if (Sender == ECataclysmType::Demonic)
-	{
-		Instead = Map->Find(UCataclysmSurgeScheduler::PickRiftCity(*Map, Draws, DungeonsPerCity));
-	}
-	else if (To != nullptr && UCataclysmSurgeScheduler::QuestSubTypeFor(Sender) == ECataclysmDungeonSubType::Siege
-			 && SiegesStanding[To->CityId] >= UCataclysmSurgeScheduler::SiegesPerCity)
-	{
-		Instead = Map->Find(
-			UCataclysmSurgeScheduler::PickCityWithoutASiege(*Map, Draws, DungeonsPerCity, SiegesStanding));
-	}
-	To = Instead != nullptr ? Instead : To;
-	if (To == nullptr)
-	{
-		return; // Asked again tomorrow.
-	}
-
-	FCataclysmDungeon Made = Surges->MakeDungeon(NextDungeonId, *To, Today, Draws, /* bSiegeAllowed */ true,
-												 ECataclysmDungeonType::Quest, Sender);
-	Made.Cataclysm = Sender;
-	if (Made.IsALair())
-	{
-		Made.CitiesFallenBefore = Map->FallenCityCount();
-	}
-	GiveModifiersFrom(Made, Draws);
-
-	if (!Clock->AddDungeon(Made.DungeonId, Made.Floors))
-	{
-		return;
-	}
-	Clock->SetResolveDays(Made.DungeonId, Made.ResolveDays);
-	Dungeons.Add(Made);
-	OutReport.Spawned.Add(Made.DungeonId);
-	OutReport.QuestAfterALongWait.Add(Made.DungeonId);
-	NextDungeonId = FMath::Max(NextDungeonId, Made.DungeonId + 1);
-	LastDayWithAQuestDungeon = Today;
-}
-
 int32 UCataclysmEmpireRun::QuestSiegesMadeOn(int32 Day) const
 {
 	int32 Made = 0;
@@ -3493,12 +3420,13 @@ void UCataclysmEmpireRun::NoteDaysAway(int32 FromDay, int32 ToDay, const TArray<
 	Away.bEndedInAClear = bEndedInAClear;
 	for (const FCataclysmDayReport& Day : Reports)
 	{
-		// EVERY HIT THAT TOOK SOMETHING OR FELLED A CITY, summed by city. A hit that took nothing -- a Hollow's, which
-		// adds Void stacks and takes no points, or one on a city already fallen -- is not a city the player lost
-		// anything in, and the line says nothing of it.
+		// EVERY HIT THAT TOOK SOMETHING, ADDED VOID STACKS OR FELLED A CITY, summed by city. A hit that did none of
+		// them -- one on a city already fallen -- is not a city the player lost anything in, and the line says nothing of
+		// it. UNTIL 2026-12-30 A VOID DUNGEON'S HIT WAS LEFT OUT TOO, so a city went from three stacks to ten over a few
+		// walks with no word of it, and read as erased with fewer than ten (the owner, 2026-12-26).
 		for (const FCataclysmCityHit& Hit : Day.Hits)
 		{
-			if (Hit.DefenceLost <= 0.0f && Hit.PopulationLost <= 0.0f && !Hit.bFelledTheCity)
+			if (Hit.DefenceLost <= 0.0f && Hit.PopulationLost <= 0.0f && Hit.VoidStacksAdded <= 0 && !Hit.bFelledTheCity)
 			{
 				continue;
 			}
@@ -3511,6 +3439,7 @@ void UCataclysmEmpireRun::NoteDaysAway(int32 FromDay, int32 ToDay, const TArray<
 			}
 			City->DefenceLost += Hit.DefenceLost;
 			City->PopulationLost += Hit.PopulationLost;
+			City->VoidStacksAdded += Hit.VoidStacksAdded;
 		}
 		for (const int32 CityId : Day.Fallen)
 		{
@@ -3518,13 +3447,6 @@ void UCataclysmEmpireRun::NoteDaysAway(int32 FromDay, int32 ToDay, const TArray<
 		}
 		Away.Surges += Day.Surges;
 		Away.SurgeDungeons += Day.SurgeDungeons;
-		for (const int32 DungeonId : Day.QuestAfterALongWait)
-		{
-			if (const FCataclysmDungeon* Opened = FindDungeon(DungeonId))
-			{
-				Away.QuestAfterALongWait.Add(Opened->Cataclysm);
-			}
-		}
 	}
 	LastDaysAway = Away;
 }

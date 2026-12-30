@@ -358,6 +358,62 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideLetGoTest, "Cataclysm.BodySlide.One
 	return true;
 }
 
+/**
+ * THREE THINGS MOVE ONE DRAWN BODY AT ONCE, each by taking back what it did last and putting on what it does now: a stunned body's sag (`FCataclysmKneel`), a
+ * fall on its back (`Tip`) and the slide. The second reader of 2026-12-30 took it that the sag and the fall each undo their turn as if it were the last one put
+ * on, and that a tilt stays. Laid out it holds: the body is its rest, then the sag, then the fall, then the slide, and each of the three takes back exactly its
+ * own place in that row. THIS RUNS ALL THREE THROUGH THE SAME FRAMES, kicked a second time on the way, and the body must stand as before.
+ */
+CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSagAndFallTest, "Cataclysm.BodySlide.ABodyThatSagsFallsOnItsBackAndSlidesAtOnceStandsAsBeforeWhenAllThreeAreOver")
+{
+	using namespace CataclysmBodySlideTest;
+	const FLane Lane;
+	const USkeletalMesh* const Like = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	USkeletalMesh* const Wears = Like ? DuplicateObject<USkeletalMesh>(Like, GetTransientPackage(), TEXT("ABodyThatSagsAndFalls")) : nullptr;
+	if (!TestTrue(TEXT("set-up"), Lane.IsReady() && Wears))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* const Mesh = Lane.Enemy->GetMesh();
+	Mesh->SetSkeletalMesh(Wears);
+	const FTransform Stood = Mesh->GetRelativeTransform();
+
+	// STUNNED FIRST, so that it sags already as it is kicked.
+	TestTrue(TEXT("set-up: it is stunned"), UCataclysmSkillEffects::ApplyStun(Lane.By, Lane.Enemy, 1.0f, 1.0f, /*bStunIsDesigned=*/true));
+	CataclysmTestWorld::RunClock(Lane.World, 0.1f, 0.025f);
+	TestFalse(TEXT("set-up: it sags"), FCataclysmKneel::SagNow(Lane.Enemy).Equals(FTransform::Identity, 0.01));
+
+	bool bAllThree = false;
+	double MostTurned = 0.0;
+	for (const float KickedAfter : {0.0f, 0.5f})
+	{
+		const FVector Was = Lane.Enemy->GetActorLocation();
+		TestTrue(TEXT("set-up: it is pushed"), UCataclysmSkillEffects::ApplyKnockback(Lane.By, Lane.Enemy, 8.0f * M));
+		TestTrue(TEXT("set-up: and falls on its back"), FCataclysmBodySlide::Tip(Lane.Enemy, Was) > 0.0f);
+		// UNTIL THE SECOND KICK, half a second on: it lies, the stun runs, and the slide ends.
+		for (int32 Step = 0; Step < 20; ++Step)
+		{
+			CataclysmTestWorld::RunClock(Lane.World, 0.025f, 0.025f);
+			const bool bSags = !FCataclysmKneel::SagNow(Lane.Enemy).Equals(FTransform::Identity, 0.01);
+			const bool bLies = !FCataclysmBodySlide::TransformNow(Lane.Enemy).GetRotation().Equals(FQuat::Identity, 0.01);
+			bAllThree |= bSags && bLies && !FCataclysmBodySlide::OffsetNow(Lane.Enemy).IsNearlyZero(10.0);
+			MostTurned = FMath::Max(MostTurned, FMath::RadiansToDegrees(Mesh->GetRelativeRotation().Quaternion().AngularDistance(Stood.GetRotation())));
+		}
+		AddInfo(FString::Printf(TEXT("kicked %.1f s in: turned at most %.0f degrees so far"), KickedAfter, MostTurned));
+	}
+	TestTrue(TEXT("set-up: it sagged, lay on its back and slid in one and the same frame"), bAllThree);
+	TestTrue(TEXT("set-up: and was turned far over"), MostTurned > 60.0);
+
+	// THE STUN ENDS WHILE IT IS STILL GETTING UP FROM ITS BACK, so both come back through the same frames.
+	CataclysmTestWorld::RunClock(Lane.World, 3.0f, 0.025f);
+	TestFalse(TEXT("set-up: the stun is over"), UCataclysmSkillEffects::IsStunned(Lane.Enemy));
+	TestTrue(TEXT("set-up: it sags no more"), FCataclysmKneel::SagNow(Lane.Enemy).Equals(FTransform::Identity, 0.0001));
+	TestTrue(TEXT("set-up: it lies no more"), FCataclysmBodySlide::TransformNow(Lane.Enemy).Equals(FTransform::Identity, 0.0001));
+	TestTrue(TEXT("**IT STANDS AS BEFORE: turned back to 0**"), Mesh->GetRelativeTransform().GetRotation().Equals(Stood.GetRotation(), 0.001));
+	TestTrue(TEXT("**AND WHERE IT STOOD ON ITS CAPSULE**"), FVector::Dist(Mesh->GetRelativeLocation(), Stood.GetLocation()) < 0.1);
+	return true;
+}
+
 #undef CATACLYSM_BODY_SLIDE_TEST
 
 #endif // WITH_AUTOMATION_TESTS

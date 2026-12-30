@@ -1,4 +1,4 @@
-"""Build the material the Warlord wears while he is stone: opaque, grey, and drawn on a skeletal mesh.
+"""Build a plain stone: opaque, one colour its wearer sets, and drawn on a skeletal mesh. The Brute's rock and the Void Nexus's room wear it.
 
     rm game/Content/Effects/M_WarlordStone.uasset
     python tools/run_editor_python.py --allow-rendering tools/generate_stone_material.py
@@ -29,8 +29,13 @@ Roughness is a constant ROUGHNESS and Metallic is 0: dull, unpolished stone. A j
 **USED WITH SKELETAL MESHES.** His body is a skeletal mesh. Static meshes (his helm, his placeholder body) need no
 flag.
 
-THE BRUTE'S ROCK WEARS IT TOO, in the hand, in the air and in the hole it came out of, painted `RockColourHex` in
+THE BRUTE'S ROCK WEARS IT, in the hand, in the air and in the hole it came out of, painted `RockColourHex` in
 `CataclysmBruteCharacter.cpp`, since the pack's own rock material does not compile for a packaged game (issue #2975).
+So do the stone of the Void Nexus's room (`CataclysmDungeonFloor.cpp`) and three film scenes.
+
+THE WARLORD DOES NOT WEAR IT ANY MORE (2026-12-30). On him it was one flat, nearly white grey, "unpainted plaster" in
+the film of that day; his stone is dark granite of his own, `tools/generate_warlord_granite.py`. The name stays, since
+the asset is the same file and four places load it by that name.
 """
 
 from __future__ import annotations
@@ -45,7 +50,7 @@ ASSET_PATH = f"{PACKAGE_PATH}/{ASSET_NAME}"
 
 COLOUR_PARAMETER_NAME = "Color"
 
-#: The default colour, sRGB: the game's `StoneColourHex`, 8C8C8C. The game sets the same.
+#: The default colour, sRGB: the grey the Warlord's stone was until 2026-12-30. Every wearer sets its own.
 DEFAULT_COLOUR_SRGB = (0x8C, 0x8C, 0x8C)
 
 #: How rough the stone is: near the top of the 0-1 range, so it shows no sharp highlight.

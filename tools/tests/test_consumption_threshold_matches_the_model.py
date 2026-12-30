@@ -2,24 +2,13 @@
 
 WHY THIS EXISTS. `docs/Cataclysm_GDD_v2.md` states one Consumption Threshold per
 difficulty tier, in the Worn Residue and Consumption subsection of section VII.
-Those eight numbers are not authored: `sim/cataclysm_sim/residue.py` derives them
-from the residue a drop carries, what each Forge operation adds, and the gear a
-player is expected to have at the end of each tier.
+`sim/cataclysm_sim/residue.py` works them out from the residue a drop carries and
+the best rarity each tier drops: 1.1 times a full set, since 2026-12-30. So the
+document holds a copy of a computed result, and a retuned drop band would move
+every threshold while the document went on stating the old ones.
 
-So the document holds a copy of a computed result. Any of those three inputs can
-change -- a drop residue band is retuned, a craft cost is edited in the workbook,
-the expected progression in `player_power.reference_character` is revised -- and
-every threshold moves while the document goes on stating the old ones. Nothing
-else would notice: the tests in `sim/tests/test_residue.py` check the threshold's
-share of the path it came from, and that share stays 85% whatever the path is.
-
-This project has had a designed number go stale in prose before, which is what
-`tools/tests/test_unreal_pinned_row_counts.py` and
-`tools/tests/test_skill_example_numbers.py` were both written for.
-
-WHICH IS AUTHORITATIVE. The model, uniquely for this table, because the numbers
-are derived. When this fails, regenerate the table rather than editing the
-model to match the document:
+WHICH IS AUTHORITATIVE. The model, uniquely for this table. When this fails,
+reprint the table rather than editing the model to match the document:
 
     cd sim && python -m cataclysm_sim.residue
 """
@@ -38,8 +27,8 @@ DESIGN_DOCUMENT = REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md"
 #: The header of the table this file checks, used to find it.
 TABLE_HEADER = "| Difficulty tier | Consumption Threshold |"
 
-#: A row: `| 3 | 2,900 | 3,415 |`
-ROW = re.compile(r"^\|\s*(\d)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*$")
+#: A row: `| 3 | 6,000 | Mythical | 5,400 |`
+ROW = re.compile(r"^\|\s*(\d)\s*\|\s*([\d,]+)\s*\|\s*(\w+)\s*\|\s*([\d,]+)\s*\|\s*$")
 
 
 @pytest.fixture(scope="module")
@@ -58,8 +47,8 @@ def model():
 
 
 @pytest.fixture(scope="module")
-def stated(document) -> dict[int, tuple[int, int]]:
-    """Tier against (threshold, cheapest path), read out of the document."""
+def stated(document) -> dict[int, tuple[int, str, int]]:
+    """Tier against (threshold, best rarity, a full set of it), read out of the document."""
     assert TABLE_HEADER in document, (
         f"{DESIGN_DOCUMENT.name} no longer has a table headed "
         f"{TABLE_HEADER!r}. Either the Consumption Threshold table was removed "
@@ -67,7 +56,7 @@ def stated(document) -> dict[int, tuple[int, int]]:
         "having compared nothing.")
 
     after = document[document.index(TABLE_HEADER):]
-    rows: dict[int, tuple[int, int]] = {}
+    rows: dict[int, tuple[int, str, int]] = {}
     for line in after.splitlines()[1:]:
         match = ROW.match(line)
         if not match:
@@ -75,7 +64,8 @@ def stated(document) -> dict[int, tuple[int, int]]:
                 continue          # the alignment row
             break                 # the table has ended
         rows[int(match.group(1))] = (int(match.group(2).replace(",", "")),
-                                     int(match.group(3).replace(",", "")))
+                                     match.group(3),
+                                     int(match.group(4).replace(",", "")))
     return rows
 
 
@@ -96,43 +86,17 @@ def test_every_stated_threshold_matches_the_model(stated, model) -> None:
     ]
     assert not wrong, (
         f"{DESIGN_DOCUMENT.name} states Consumption Thresholds that "
-        "sim/cataclysm_sim/residue.py no longer derives: " + "; ".join(wrong)
-        + ". These are computed from the drop residue bands, the Forge "
-          "operation costs and the expected gear progression, so one of those "
-          "moved. Reprint the table with `cd sim && python -m "
+        "sim/cataclysm_sim/residue.py no longer gives: " + "; ".join(wrong)
+        + ". These are computed from the drop residue bands and the best "
+          "rarity a tier drops, so one of those moved. Reprint the table with `cd sim && python -m "
           "cataclysm_sim.residue`.")
 
 
-def test_every_stated_path_total_matches_the_model(stated, model) -> None:
-    """The second column, which is what the threshold is a share of. Stating it
-    is what lets a reader check the 85% without running anything."""
-    wrong = []
-    for tier in sorted(stated):
-        _start, cheapest = model.cheapest_path(tier)
-        if stated[tier][1] != round(cheapest):
-            wrong.append(f"tier {tier}: document {stated[tier][1]:,}, "
-                         f"model {round(cheapest):,}")
-    assert not wrong, (
-        f"{DESIGN_DOCUMENT.name} states cheapest-path totals the model does "
-        "not produce: " + "; ".join(wrong))
-
-
-def test_the_stated_share_really_is_the_one_the_document_claims(stated) -> None:
-    """The document says 85%. Checked against its own two columns, so a reader
-    doing the division by hand gets the answer the prose promised."""
-    assert "85%" in stated_paragraph_text(), (
-        "the Worn Residue section no longer says what share of the path the "
-        "threshold is set at.")
-    for tier, (threshold, path) in sorted(stated.items()):
-        share = threshold / path
-        assert 0.80 <= share <= 0.90, (
-            f"tier {tier} states {threshold:,} against a path of {path:,}, "
-            f"which is {share:.1%} and outside the 80% to 90% the section "
-            "describes.")
-
-
-def stated_paragraph_text() -> str:
-    return DESIGN_DOCUMENT.read_text(encoding="utf-8")
+def test_every_stated_set_matches_the_model(stated, model) -> None:
+    """The other two columns: the best rarity and what a full set of it carries, which is what the threshold is 1.1 times."""
+    wrong = [f"tier {tier}: document {stated[tier][1:]}, model {(rarity, worn)}"
+             for tier, rarity, worn, _threshold in model.table() if stated[tier][1:] != (rarity, worn)]
+    assert not wrong, f"{DESIGN_DOCUMENT.name}'s Consumption Threshold table is not the model's: " + "; ".join(wrong)
 
 
 def test_the_document_no_longer_says_the_number_does_not_exist(document) -> None:
@@ -145,3 +109,10 @@ def test_the_document_no_longer_says_the_number_does_not_exist(document) -> None
         assert stale not in document, (
             f"{DESIGN_DOCUMENT.name} still says {stale!r}, and the Consumption "
             "Threshold is now derived per difficulty tier.")
+
+
+def test_the_document_no_longer_states_the_rule_of_2026_08_18(document) -> None:
+    """85% of the least a character could reach the expected gear with, by crafting the worst drops all the way up: at
+    tier 1 that was 1,950, which the owner's first full set was already at (2026-12-28)."""
+    for stale in ("set at 85% of", "The cheapest route uses the worst drops", "already over the threshold before any crafting"):
+        assert stale not in document, f"{DESIGN_DOCUMENT.name} still says {stale!r}"

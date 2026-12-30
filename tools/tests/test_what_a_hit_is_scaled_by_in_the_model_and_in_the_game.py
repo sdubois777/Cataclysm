@@ -194,7 +194,12 @@ def test_the_game_keeps_the_rolled_depth_apart_from_what_an_upgrade_moved(
     # Tactical Entry has a base depth and its hit is sized by its natural depth,
     # not by the tree's floors, as every other dungeon's is (docs/DECISIONS.md,
     # 2026-12-17). Until then it was sized by all of its floors.
-    assert code.count("Dungeon.UpgradeFloors =") == 2, (
+    # AND THREE SINCE 2026-12-30: a Cow Level's floors are never lowered, so what
+    # was added to it is taken from its own roll, before Tactical Entry's halving.
+    assert code.count("Dungeon.UpgradeFloors = Dungeon.Floors - BeforeTheHalving;") == 1, (
+        "A Cow Level's added floors are no longer kept apart from its roll. "
+        + WHEN_THE_GAME_CHANGES)
+    assert code.count("Dungeon.UpgradeFloors =") == 3, (
         "Something else in CataclysmSurge.cpp sets UpgradeFloors. "
         + WHEN_THE_GAME_CHANGES)
     assert code.count("Dungeon.UpgradeFloors = Dungeon.Floors - Natural;") == 1, (
@@ -247,18 +252,20 @@ def test_in_the_game_the_walk_and_the_timer_still_read_the_total_floors(
 
 
 def test_nothing_else_in_the_game_moves_a_dungeons_floors() -> None:
-    """The roll, Tactical Entry's halving of the roll, the city upgrades, and a
-    Fallen City's depth. A fifth assignment would be a new source of floors,
-    and whether it is natural would need saying. THE HALVING IS NATURAL: it
+    """The roll, Tactical Entry's halving of the roll, the city upgrades, a Cow
+    Level's own depth put back after both (2026-12-30), and a Fallen City's
+    depth. A sixth assignment would be a new source of floors, and whether it is
+    natural would need saying. THE HALVING IS NATURAL: it
     comes before `Rolled` is kept, so a halved dungeon's hit is halved with it,
     the coordinating session's ruling of 2026-12-17."""
     code = surge_code_without_the_boss()
 
-    assert code.count("Dungeon.Floors =") == 4, (
+    assert code.count("Dungeon.Floors =") == 5, (
         f"CataclysmSurge.cpp assigns Dungeon.Floors "
         f"{code.count('Dungeon.Floors =')} times: three were read on "
         "2026-10-13 (the roll, the city's upgrades, and a Fallen City's "
-        "depth) and Tactical Entry's halving was added on 2026-12-17. "
+        "depth), Tactical Entry's halving was added on 2026-12-17 and a Cow "
+        "Level's kept depth on 2026-12-30. "
         + WHEN_THE_GAME_CHANGES)
     assert code.count("Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);") == 1
     assert "Dungeon.Floors +=" not in code and "Dungeon.Floors -=" not in code

@@ -60,7 +60,7 @@ public:
 	void UseWeaponSkillTableForTests(const UDataTable* Table) { WeaponSkillTableForTests = Table; }
 
 	/** Nothing: none of its gear drops (O2). Its materials and experience come from the Boss rung it pays as. */
-	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream) override;
+	virtual void DropWhatItWore(UWorld* World, const FVector& At, FRandomStream& Stream, float MagicFind) override;
 
 private:
 	UPROPERTY()
