@@ -217,10 +217,11 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 	static const FCataclysmBodyPart StandingSword[] = {
 		{.Mesh = CATACLYSM_WAR("StandingSword_sword"), .OpenAt = FVector(6.0f, 0.0f, -14.0f), .SetOff = ESetOff::Hidden},
 		{.Mesh = CATACLYSM_WAR("StandingSword_rut"), .ClosedMoved = FVector(0.0f, 0.0f, -8.0f), .Lasts = 0.1f},
-		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Starts = 0.05f, .Lasts = 0.15f},
+		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Starts = 0.05f, .Lasts = 0.15f,
+		 .MadeForGroundCm = 200.0f},
 	};
 	static const FCataclysmBodyPart StandingSplinters[] = {
-		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Lasts = 0.15f},
+		{.Mesh = CATACLYSM_WAR("StandingSword_splinters"), .ClosedMoved = FVector(0.0f, 0.0f, -30.0f), .Lasts = 0.15f, .MadeForGroundCm = 200.0f},
 	};
 	// RAMMED DOWN FROM ABOVE, and its cloth drops open. As `tools/models/war_machine_places.py` has it.
 	static const FCataclysmBodyPart PlantedBanner[] = {

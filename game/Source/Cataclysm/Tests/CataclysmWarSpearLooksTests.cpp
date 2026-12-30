@@ -15,6 +15,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Tests/CataclysmWarLooksStage.h"
@@ -394,6 +395,26 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearDraggedTest, "Cataclysm.WarSpearLooks
 		TestEqual(TEXT("**NO ROPE IS LEFT**"), Pieces(Scene.World, EPiece::Rope).Num(), 0);
 		Machine->Destroy();
 	}
+	return true;
+}
+
+CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearNextFloorTest, "Cataclysm.WarSpearLooks.NoShieldAndNoTipFoldsAwayOnTheNextFloor")
+{
+	using namespace CataclysmWarSpearLooksTest;
+	const FStage Scene(TEXT("Spear"));
+	ACataclysmMinion* const Machine = ACataclysmMinion::Spawn(Scene.Player, FVector(5.0f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Ballista"));
+	if (!TestNotNull(TEXT("set-up: a machine"), Machine))
+	{
+		return false;
+	}
+	ACataclysmSpearPiece::Show(*Machine, FName(IronFortress), EPiece::Shields);
+	ACataclysmSpearPiece::Show(*Machine, FName(IronFortress), EPiece::Tips);
+	ACataclysmSpearPiece::Show(*Scene.Player, FName(IronFortress), EPiece::Holds);
+	TestTrue(TEXT("set-up: shields and tips"), Pieces(Scene.World, EPiece::Shields).Num() == 1 && Pieces(Scene.World, EPiece::Tips).Num() == 1);
+	UCataclysmFloorContents::ClearTheFloor(*Scene.World, /*bCarryFollowers=*/false);
+	TestEqual(TEXT("**NO SHIELD IS LEFT**"), Pieces(Scene.World, EPiece::Shields).Num(), 0);
+	TestEqual(TEXT("**AND NO TIP**"), Pieces(Scene.World, EPiece::Tips).Num(), 0);
+	TestEqual(TEXT("CONTROL: what is on the player goes along"), Pieces(Scene.World, EPiece::Holds).Num(), 1);
 	return true;
 }
 

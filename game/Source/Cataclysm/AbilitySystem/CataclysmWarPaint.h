@@ -20,7 +20,7 @@ struct CATACLYSM_API FCataclysmWarPaint
 	{
 		float Middle = 128.0f;
 		float Half = 19.0f;
-		float WideCm = 12.0f;
+		float WideCm = 7.0f;
 	};
 
 	/** Measured on the bones: a hand's width under the shoulders, and as wide as they are. On one that goes on four legs along its back and sides, at the height

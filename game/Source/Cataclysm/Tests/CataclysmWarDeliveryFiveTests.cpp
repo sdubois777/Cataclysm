@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -545,7 +546,7 @@ bool FCataclysmWarDeliveryFiveWarShoutTest::RunTest(const FString&)
 		TestEqual(TEXT("reaching 6 m"), Shout->BannerReachCm, 600.0f, 0.01f);
 		TestTrue(TEXT("where the user stood"), FVector::Dist2D(Shout->BannerAt, Origin) < 1.0f);
 		// AS THE COMMON RING, OR AS THE SKILL'S OWN BANNER once its files are read in (`Cataclysm.WarGreatswordLooks.` tests that one), and never both.
-		TestTrue(TEXT("ITS REACH IS DRAWN, ONCE"), Shout->BannerRing.IsValid() == Shout->BannerLooks.IsEmpty());
+		TestTrue(TEXT("ITS REACH IS DRAWN, ONCE"), Shout->BannerRing.IsValid() != FCataclysmSkillVisuals::IsAnySeen(Shout->BannerLooks));
 		TestEqual(TEXT("THE NEAR ALLY CARRIES THE WHOLE 15% MORE ARMOUR, NOT HALF"), ArmourLaidOn(Near), 15.0f, 0.01f);
 		TestEqual(TEXT("and the ally outside the banner's 6 m nothing"), ArmourLaidOn(Far), 0.0f, 0.01f);
 

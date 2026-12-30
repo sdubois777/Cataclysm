@@ -134,6 +134,8 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Device_Holds", "NS_Device_Given"),
             # Broken ground shuts under low dust, the last of what the slam began.
             ("NS_Slam_Demonic", "NS_Settle_Demonic"),
+            # So does the banner's cloth sink, which came down in the ring of dust.
+            ("NS_War_Cloth_Dust", "NS_War_Cloth_Goes"),
             # A flight as ash begins with the low fire, and a wound that festers ends in its burst.
             ("NS_Low_Demonic", "NS_AshCloud_Demonic"), ("NS_Return_Demonic", "NS_Low_Demonic", "NS_Way_Demonic"), ("NS_Fester_Demonic", "NS_Rupture_Demonic"),
             ("NS_Flight_Demonic", "NS_Nick_Demonic", "NS_Trail_Demonic"),

@@ -76,6 +76,9 @@ public:
 	/** `On` is the player for the cloth, and the machine or the trap for the others. */
 	static ACataclysmSpearPiece* Show(const AActor& On, FName SkillRow, EDoes What);
 
+	/** Destroys, without its end, each whose machine or trap is gone with the floor. What is on the player or a machine that comes along stays. Returns how many. */
+	static int32 EndWithTheFloor(UWorld& World);
+
 	void Keep(TConstArrayView<ACataclysmModelLook*> Signs);
 	/** It folds down, or goes at once, and is destroyed. MAY BE ASKED TWICE. */
 	void Close();

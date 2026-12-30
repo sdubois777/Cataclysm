@@ -132,7 +132,9 @@ public:
 	static constexpr float ClothOpensSeconds = 0.12f;
 	/** The sword is on its way down when its pommel is so far below where it was. */
 	static constexpr double LetsGoBelowCm = 25.0;
-	static constexpr float ClothLiesSeconds = 1.4f;
+	static constexpr float ClothLiesSeconds = 1.2f;
+	/** Then it sinks between the stones. It never fades. */
+	static constexpr float ClothSinksSeconds = 0.5f;
 	static constexpr float TipsInSeconds = 0.16f;
 	static constexpr float CrumblesAfterSeconds = 0.5f;
 	/** They sink that long until they are no higher than a knee, and there they break. */
@@ -161,6 +163,7 @@ private:
 	FName DamageType;
 	EDoes Doing = EDoes::Holds;
 	float Since = 0.0f;
+	/** The slabs are in pieces, or the cloth has begun to sink. */
 	bool bCrumbled = false;
 	/** The held cloth: how high its top has been, and where and when it was let go. */
 	double HighestCm = -UE_BIG_NUMBER;

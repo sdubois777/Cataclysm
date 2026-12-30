@@ -296,6 +296,23 @@ ACataclysmSpearPiece* ACataclysmSpearPiece::Show(const AActor& On, FName SkillRo
 	return Made;
 }
 
+int32 ACataclysmSpearPiece::EndWithTheFloor(UWorld& World)
+{
+	TArray<ACataclysmSpearPiece*> Left;
+	for (TActorIterator<ACataclysmSpearPiece> It(&World); It; ++It)
+	{
+		if (IsValid(*It) && !It->On.IsValid())
+		{
+			Left.Add(*It);
+		}
+	}
+	for (ACataclysmSpearPiece* const One : Left)
+	{
+		One->Destroy();
+	}
+	return Left.Num();
+}
+
 void ACataclysmSpearPiece::Keep(TConstArrayView<ACataclysmModelLook*> Signs)
 {
 	for (ACataclysmModelLook* const One : Signs)

@@ -5,11 +5,16 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinionBodies.h"
+#include "AbilitySystem/CataclysmMinionBodyComponent.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWarGreatswordLooks.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -17,11 +22,14 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmItem.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmWarLooksStage.h"
@@ -357,6 +365,54 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordFloorTest, "Cataclysm.WarGr
 	return true;
 }
 
+/** FLAT, PALE AND SHINING IT WAS TAKEN FOR GLASS in the films of 2026-12-30. Whether it looks like cloth is judged in pictures. */
+CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordSolidClothTest, "Cataclysm.WarGreatswordLooks.TheClothOnTheFloorIsSolidThrowsAShadowAndSinksRatherThanFades")
+{
+	using namespace CataclysmWarGreatswordLooksTest;
+	const FStage Scene(TEXT("Greatsword"));
+	if (!TestTrue(TEXT("set-up: a floor"), Scene.LaysAFloor()))
+	{
+		return false;
+	}
+	FCataclysmWarGreatswordLooks::Look().Play(*Scene.Player, FName(WarShout), EMoment::AllRound, War, AtTheUser(Scene, 500.0f));
+	const TWeakObjectPtr<ACataclysmGreatswordPiece> Piece = OnlyOne<ACataclysmGreatswordPiece>(Scene.World);
+	if (!TestTrue(TEXT("set-up: one cloth"), Piece.IsValid() && Piece->GetModels().Num() == 1))
+	{
+		return false;
+	}
+	const UStaticMeshComponent* const Cloth = Piece->GetModels()[0];
+	const UMaterialInstanceDynamic* const Its = Cast<UMaterialInstanceDynamic>(Cloth->GetMaterial(0));
+	if (!TestNotNull(TEXT("it wears a material that can be told when to sink"), Its))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**NOTHING IS SEEN THROUGH IT**"), static_cast<int32>(Its->GetBlendMode()), static_cast<int32>(BLEND_Opaque));
+	TestTrue(TEXT("**IT THROWS A SHADOW**"), Cloth->CastShadow);
+	TestTrue(TEXT("its folds are its material's"), Cloth->bEvaluateWorldPositionOffset);
+	const auto Gone = [Its]
+	{
+		float Now = -1.0f;
+		Its->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Gone")), Now);
+		return Now;
+	};
+	const auto Wait = [&Piece](float Seconds)
+	{
+		for (float Left = Seconds; Left > 0.0f && Piece.IsValid(); Left -= 0.05f)
+		{
+			Piece->Tick(0.05f);
+		}
+	};
+	Wait(1.0f);
+	TestEqual(TEXT("while it lies nothing of it is gone"), Gone(), 0.0f, 0.001f);
+	const FVector Lay = Cloth->GetComponentLocation();
+	Wait(ACataclysmGreatswordPiece::ClothLiesSeconds - 1.0f + 0.5f * ACataclysmGreatswordPiece::ClothSinksSeconds);
+	TestTrue(*FString::Printf(TEXT("**THEN IT SINKS, half of it in half the time** (%.2f)"), Gone()), Gone() > 0.3f && Gone() < 0.7f);
+	TestTrue(TEXT("and stays where it lay"), Cloth->GetComponentLocation().Equals(Lay, 0.1));
+	Wait(ACataclysmGreatswordPiece::ClothSinksSeconds);
+	TestFalse(TEXT("and it is away when it has sunk"), IsValid(Piece.Get()));
+	return true;
+}
+
 /** ANOTHER WEAPON OF OURS SHOWED NO SWORD WHILE IT FLEW AND TWO WHILE IT STOOD. The hand, the copy on its chain, and whatever the rules' own actors draw. */
 CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordOneSwordTest, "Cataclysm.WarGreatswordLooks.OneSwordIsSeenAndNeverNoneOrTwo")
 {
@@ -586,6 +642,155 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordHeadTest, "Cataclysm.WarGre
 	if (!Body)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the player's body is not here, so no head is looked for"));
+	}
+	return true;
+}
+
+CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordNearlyDeadTest, "Cataclysm.WarGreatswordLooks.OnlyWhoWasNearlyDeadBeforeTheSwingLosesItsHead")
+{
+	using namespace CataclysmWarGreatswordLooksTest;
+	Told.Reset();
+	ON_SCOPE_EXIT { Told.Reset(); };
+	FStage Scene(TEXT("Greatsword"));
+	Scene.Answer.InPlaceOfTheOtherLooks.Add(&Hears);
+	UCataclysmStrikeSkill* const Sweep = Scene.Learn<UCataclysmStrikeSkill>(ExecutionersArc);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(99.9f);
+	const auto With = [&Scene](const FVector& Where, float Share)
+	{
+		ACataclysmEnemyCharacter* const Made = Scene.EnemyAt(Where);
+		UAbilitySystemComponent* const Its = Made ? UCataclysmTargeting::AbilitySystemOf(Made) : nullptr;
+		if (!Its)
+		{
+			return static_cast<ACataclysmEnemyCharacter*>(nullptr);
+		}
+		Made->SetHealth(20.0f);
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+									 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) * Share);
+		return Made;
+	};
+	const ACataclysmEnemyCharacter* const Nearly = With(FVector(2.0f * M, 1.0f * M, 0.0f), 0.04f);
+	const ACataclysmEnemyCharacter* const Half = With(FVector(2.0f * M, -1.0f * M, 0.0f), 0.5f);
+	if (!TestTrue(TEXT("set-up: Executioner's Arc is used on two enemies"), Nearly && Half && Scene.Uses(Sweep, FVector(2.0f * M, 0.0f, 0.0f))))
+	{
+		return false;
+	}
+	Scene.Wait(2.5f);
+	const TArray<FTold> Killed = ToldAt(EMoment::Eaten);
+	const auto Lost = [&Killed](const AActor* Whose)
+	{
+		TArray<bool> Heads;
+		for (const FTold& One : Killed)
+		{
+			if (One.Place.Body == Whose)
+			{
+				Heads.Add(One.Place.bTearsSomethingOut);
+			}
+		}
+		return Heads;
+	};
+	TestEqual(TEXT("set-up: one swing kills both, and each is shown once"), Killed.Num(), 2);
+	TestTrue(TEXT("**THE ONE AT 4% LOSES ITS HEAD**"), Lost(Nearly) == TArray<bool>{true});
+	TestTrue(TEXT("**THE ONE AT 50% DIES OF IT AND KEEPS ITS OWN**"), Lost(Half) == TArray<bool>{false});
+	return true;
+}
+
+CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordSplintersTest, "Cataclysm.WarGreatswordLooks.TheSplintersReachAsFarAsTheGroundBleeds")
+{
+	using namespace CataclysmWarGreatswordLooksTest;
+	const FCataclysmMinionBody* const Standing = FCataclysmMinionBodies::Find(FName(SunderingThrow), FCataclysmMinionBodies::StandingSword, NAME_None);
+	if (!TestNotNull(TEXT("set-up: the body of the standing sword"), Standing))
+	{
+		return false;
+	}
+	// READ IN FIRST: a body is made when every file of it is here.
+	TArray<UObject*> Files;
+	for (const FString& File : FCataclysmMinionBodies::FilesOf(*Standing))
+	{
+		Files.Add(LoadObject<UObject>(nullptr, *File));
+		TestNotNull(*(TEXT("set-up: ") + File), Files.Last());
+	}
+	for (const bool bAtOnce : {false, true})
+	{
+		float Bleeds[2] = {};
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			Told.Reset();
+			ON_SCOPE_EXIT { Told.Reset(); };
+			FStage Scene(TEXT("Greatsword"));
+			Scene.Answer.InPlaceOfTheOtherLooks.Add(&Hears);
+			UCataclysmProjectileSkill* const Throw = Scene.Learn<UCataclysmProjectileSkill>(SunderingThrow);
+			if (Scene.System)
+			{
+				Scene.Wears({{UCataclysmProjectileSkill::ThrowDoesNotDisarmStat, bAtOnce ? 1.0f : 0.0f},
+							 {UCataclysmItemModifiers::AreaOfEffectStat, Index == 1 ? 60.0f : 0.0f}});
+			}
+			if (!TestTrue(TEXT("set-up: Sundering Throw is used"), Scene.Uses(Throw, FVector(8.0f * M, 0.0f, 0.0f))))
+			{
+				return false;
+			}
+			for (float Waited = 0.0f; Waited < 2.5f; Waited += 0.05f)
+			{
+				Scene.Wait(0.05f);
+				Scene.Fly(0.05f);
+			}
+			const ACataclysmGroundZone* const Ground = OnlyOne<ACataclysmGroundZone>(Scene.World);
+			const AActor* const Holder = bAtOnce ? static_cast<const AActor*>(Ground) : ACataclysmPlantedWeapon::HeldBy(Scene.Player);
+			UCataclysmMinionBodyComponent* const Shown = UCataclysmMinionBodyComponent::Of(Holder);
+			if (!TestTrue(TEXT("set-up: its ground lies there and its splinters stand"), Ground && Shown && !Shown->GetParts().IsEmpty()))
+			{
+				return false;
+			}
+			Shown->ShowNow();
+			Bleeds[Index] = Ground->RadiusCm;
+			const UStaticMeshComponent* const Splinters = Shown->GetParts().Last();
+			const UStaticMesh* const Model = Splinters ? Splinters->GetStaticMesh() : nullptr;
+			if (!TestTrue(TEXT("set-up: the splinters' own model"), Model && Model->GetName().EndsWith(TEXT("splinters"))))
+			{
+				return false;
+			}
+			const double ReachCm = Model->GetBoundingBox().GetExtent().X * Splinters->GetComponentScale().X;
+			TestTrue(*FString::Printf(TEXT("**AS FAR AS IT BLEEDS**: %.0f cm of %.0f"), ReachCm, Ground->RadiusCm), FMath::Abs(ReachCm - Ground->RadiusCm) < 0.15 * Ground->RadiusCm);
+			if (!bAtOnce)
+			{
+				TestEqual(TEXT("and the sword is no larger"), Shown->GetParts()[0]->GetComponentScale().X, 1.0, 0.01);
+			}
+		}
+		TestTrue(*FString::Printf(TEXT("set-up: two different grounds (%.0f and %.0f cm)"), Bleeds[0], Bleeds[1]), Bleeds[1] > Bleeds[0] * 1.2f);
+	}
+	return true;
+}
+
+CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordNextFloorTest, "Cataclysm.WarGreatswordLooks.NothingOfItGoesAlongToTheNextFloor")
+{
+	using namespace CataclysmWarGreatswordLooksTest;
+	const auto Many = []<typename T>(UWorld* World, T*)
+	{
+		int32 Count = 0;
+		for (TActorIterator<T> It(World); It; ++It)
+		{
+			Count += IsValid(*It) ? 1 : 0;
+		}
+		return Count;
+	};
+	for (const bool bKeepTheRulesCreatures : {false, true})
+	{
+		const FStage Scene(TEXT("Greatsword"));
+		UStaticMeshComponent* const Hand = PutsSomethingInTheHand(Scene);
+		if (!TestTrue(TEXT("set-up: a floor and a sword in the hand"), Scene.LaysAFloor() && Hand))
+		{
+			return false;
+		}
+		const AActor* const Pole = FCataclysmWarGreatswordLooks::Look().Begin(*Scene.Player, FName(WarShout), EMoment::Open, War, AtTheUser(Scene, 600.0f), nullptr);
+		ACataclysmSwordOnAChain* const Sword = ACataclysmSwordOnAChain::SendTo(*Scene.Player, FName(WarlordsDecree), War, FVector(8.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a planted banner, and a sword in the air"), Pole && Sword && Sword->Does() == ESword::InTheAir && !Hand->GetVisibleFlag()))
+		{
+			return false;
+		}
+		UCataclysmFloorContents::ClearTheFloor(*Scene.World, /*bCarryFollowers=*/true, bKeepTheRulesCreatures);
+		TestEqual(TEXT("**THE BANNER STAYS BEHIND**"), Many(Scene.World, static_cast<ACataclysmGreatswordPiece*>(nullptr)), 0);
+		TestEqual(TEXT("**AND THE SWORD ON ITS CHAIN**"), Many(Scene.World, static_cast<ACataclysmSwordOnAChain*>(nullptr)), 0);
+		TestTrue(TEXT("**WHICH IS IN THE HAND AGAIN**"), Hand->GetVisibleFlag());
+		TestEqual(TEXT("and neither the banner's ring nor the sword's rut lies on the new floor"), Many(Scene.World, static_cast<ACataclysmGroundLook*>(nullptr)), 0);
 	}
 	return true;
 }

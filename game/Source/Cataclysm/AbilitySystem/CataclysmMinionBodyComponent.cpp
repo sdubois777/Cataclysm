@@ -103,13 +103,14 @@ void UCataclysmMinionBodyComponent::IsThereByNow()
 }
 
 void UCataclysmMinionBodyComponent::GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
-										   UPrimitiveComponent* InsteadOf)
+										   UPrimitiveComponent* InsteadOf, float GroundCm)
 {
 	if (UCataclysmMinionBodyComponent* const Made = MakeOn(Owner, Yaw, InsteadOf))
 	{
 		Made->GivenSkillRow = SkillRow;
 		Made->GivenTypeName = FName(TypeName);
 		Made->GivenFootAt = FootAt;
+		Made->GivenGroundCm = GroundCm;
 	}
 }
 
@@ -678,6 +679,14 @@ void UCataclysmMinionBodyComponent::IsDraggedNoMore()
 	{
 		Stand->SetRelativeLocation(StandBelongs);
 	}
+}
+
+FTransform UCataclysmMinionBodyComponent::PartPlaceNow(int32 Index) const
+{
+	const FTransform Place = Pose.PlaceOf(*Body, Index, Now());
+	const float MadeForCm = Body->Parts[Index].MadeForGroundCm;
+	// WHAT IS MARKED IS WHAT IS STRUCK: outward from where it stands, and larger by as much.
+	return MadeForCm > 0.0f && GivenGroundCm > 0.0f ? Place * FTransform(FQuat::Identity, FVector::ZeroVector, FVector(GivenGroundCm / MadeForCm)) : Place;
 }
 
 void UCataclysmMinionBodyComponent::ShowNow()
