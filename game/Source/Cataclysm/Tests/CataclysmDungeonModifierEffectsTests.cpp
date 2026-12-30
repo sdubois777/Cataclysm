@@ -52930,6 +52930,7 @@ bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("cracking since now"), FMath::IsNearlyEqual(Paint->K2_GetScalarParameterValue(TEXT("WarnsAt")), Now, 2.0f));
 	TestTrue(TEXT("and not fallen in"), Paint->K2_GetScalarParameterValue(TEXT("BornAt")) > Now + 1000.0f);
 	TestFalse(TEXT("**no grey cube is drawn, neither for the warning**"), Pit->Shape()->IsVisible());
+	TestEqual(TEXT("no dust before the fall"), Pit->DustPlaces().Num(), 0);
 
 	Beat(Mode, WarningBeats());
 	if (!TestFalse(TEXT("set-up: it collapsed"), Pit->IsWarning()))
@@ -52939,6 +52940,20 @@ bool FCataclysmCryptquakePitFlushTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the same picture has fallen in"), Pit->Pit() == Picture
 				 && Paint->K2_GetScalarParameterValue(TEXT("BornAt")) <= static_cast<float>(World->GetTimeSeconds()));
 	TestFalse(TEXT("**nor for the pit**"), Pit->Shape()->IsVisible());
+	// AND DUST RISES, out of its middle and at the rim. The coordinating session, 2026-12-30, of the first film: "A floor of 8 by 8 meters
+	// falls in and nothing rises".
+	TestTrue(TEXT("**dust rises out of its middle and in four places toward its rim**"), Pit->DustPlaces().Num() == 5
+				 && FVector::Dist2D(Pit->DustPlaces()[0], Pit->GetActorLocation()) < 1.0);
+	for (const FVector& Where : Pit->DustPlaces())
+	{
+		TestTrue(TEXT("from the floor, inside the pit"),
+				 Pit->IsInThePit(Where) && FMath::IsNearlyEqual(static_cast<float>(Where.Z), Pit->FloorHeight(), 0.1f));
+	}
+	TestTrue(TEXT("and far enough to roll over the rim"),
+			 ACataclysmFloorObstacle::PitDustAsideCm + ACataclysmFloorObstacle::PitDustRadiusCm > Pit->HalfWidthCm());
+	TestTrue(TEXT("its effect is there, and is loaded before the first pit opens"),
+			 LoadObject<UObject>(nullptr, ACataclysmFloorObstacle::PitDustPath) != nullptr
+				 && ACataclysmFloorObstacle::PitFiles().Contains(ACataclysmFloorObstacle::PitDustPath));
 	TestTrue(TEXT("the pit is drawn"), Picture->IsVisible() && Picture->IsRegistered());
 	TestEqual(TEXT("on the floor"), static_cast<float>(Picture->GetComponentLocation().Z), Pit->FloorHeight(), 0.1f);
 	TestTrue(TEXT("and into nothing that stands on it"), Picture->DecalSize.X <= 10.0);

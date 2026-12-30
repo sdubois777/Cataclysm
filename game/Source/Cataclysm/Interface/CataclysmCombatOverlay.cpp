@@ -531,6 +531,13 @@ bool UCataclysmCombatOverlay::IsOverheadBarCandidate(
 		return false;
 	}
 
+	// NOR OVER A CREATURE STILL CLIMBING OUT OF THE GROUND, until half of it is out: its name and bar stood over bare floor.
+	const ACataclysmEnemyCharacter* const Climber = Cast<ACataclysmEnemyCharacter>(Actor);
+	if (Climber && Climber->IsMostlyInTheGround())
+	{
+		return false;
+	}
+
 	return !UCataclysmSkillEffects::IsDead(Actor);
 }
 

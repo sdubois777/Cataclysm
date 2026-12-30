@@ -23,26 +23,32 @@ import generate_effect_materials as fx  # noqa: E402
 from generate_ground_looks import NEVER, ONE, ROCK, THREE, code, replace  # noqa: E402
 
 PICTURES = ("T_Ground_Death_BonePit_A", "T_Ground_Death_BonePit_B")
-#: What `ACataclysmFloorObstacle` sets, and `Steps`, how finely the sight is followed: 1.5 m deep, one step is 3 cm.
-PIT_NUMBERS = {"DepthCm": 150.0, "RadiusCm": 400.0, "Turn": 0.0, "WarnsAt": NEVER, "BornAt": NEVER, "Steps": 56.0}
+#: What `ACataclysmFloorObstacle` sets, and `Steps`, how finely the sight is followed: 1.5 m deep, one step is 3 cm. `Gapes` and `Stays` are `bone_pit_pictures.py`'s:
+#: how wide the cracks are as the floor gives way, and round the open pit.
+PIT_NUMBERS = {"DepthCm": 150.0, "RadiusCm": 400.0, "Turn": 0.0, "WarnsAt": NEVER, "BornAt": NEVER, "Steps": 56.0, "Gapes": 0.5, "Stays": 0.25}
 PIT = """
 float Age = Now - BornAt, Warned = saturate(Now - WarnsAt);
 Cover = 0; N = float3(0, 0, 1); Glow = 0;
 // THE DECAL'S AXES, turned round by `Turn`, lie along the floor.
 float2 Across = float2(cos(Turn), sin(Turn)), Down = float2(-Across.y, Across.x);
+float2 Along = -V.xy / max(V.z, 0.25) * DepthCm / (2.5 * RadiusCm);
+float2 Shift = float2(dot(Along, Across), dot(Along, Down));
 float4 a = A.SampleLevel(ASampler, UV, 0), b = B.SampleLevel(BSampler, UV, 0);
+// WHAT OF A CRACK IS OPEN when it gapes by this share: the picture says how far a place lies from its middle.
+#define GAPE(Crack, Share) (smoothstep(0.999 - (Share), 1 - 0.75 * (Share), Crack) * smoothstep(0.0, 0.08, Share))
 if (Age < 0)
 {
-    // THE SECOND BEFORE: the floor cracks from the middle outward, sags, and the cracks begin to shine from below.
-    float Out = length(UV - 0.5) * 2.5, Come = smoothstep(0.0, 0.25, 1.5 * Warned - Out), Line = b.a * Come;
-    Cover = 1 - (1 - 0.30 * a.a * Come) * (1 - 0.95 * Line);
-    Glow = Pale * 0.32 * smoothstep(0.35, 0.95, b.a) * Come * smoothstep(0.1, 0.6, Warned);
-    return float3(0.006, 0.006, 0.006);
+    // THE SECOND BEFORE: from the middle outward the floor cracks, each crack a hairline that opens as wide as a hand is long, and it sags between them.
+    float Out = length(UV - 0.5) * 2.5, Come = smoothstep(0.0, 0.4, 1.5 * Warned + 0.1 - Out) * step(0.0, Now - WarnsAt), Line = GAPE(b.a, Gapes * Come);
+    // THE SHINE LIES 30 CM DOWN: the near edge of the crack hides it, and its far side is seen as torn stone.
+    float Deep = smoothstep(1 - 0.8 * Gapes * Come, 1.02, B.SampleLevel(BSampler, UV + Shift * 30 / DepthCm, 0).a) * smoothstep(0.0, 0.08, Come) * Line;
+    float Rough = Crust.SampleLevel(CrustSampler, UV * RadiusCm / 60, 1).b;
+    Cover = 1 - (1 - 0.30 * a.a * Come) * (1 - 0.97 * Line);
+    Glow = Pale * 0.09 * Deep * smoothstep(0.1, 0.6, Warned);
+    return lerp(float3(0.006, 0.006, 0.006), float3(0.030, 0.025, 0.020) * (0.3 + Rough), Line * (1 - Deep));
 }
 // EVERY PLATE OF THE FLOOR HAS ITS TURN, from the middle outward: all of it has fallen after 0.35 seconds.
 #define GONE(Order) saturate((Age + 0.02 - (Order) * 0.24) * 9)
-float2 Along = -V.xy / max(V.z, 0.25) * DepthCm / (2.5 * RadiusCm);
-float2 Shift = float2(dot(Along, Across), dot(Along, Down));
 float Before = 0, After = 1;
 [loop] for (int i = 1; i <= int(Steps); ++i)
 {
@@ -76,11 +82,11 @@ Base *= Lit;
 float Hangs = smoothstep(0.55, 0.8, N.z) * (1 - smoothstep(0.36, 0.44, a.r)) * (1 - step(0.08, Bone));
 Base = lerp(Base, float3(0.006, 0.006, 0.006), Hangs);
 Cover = a.a * lerp(1, 1 - 0.8 * Lit, Hangs) * saturate(Still * 4);
-// THE CRACKS that run on into the whole floor stay, and those between plates until these have fallen.
-float Gone = saturate(a.a * 4) * saturate(Still * 4);
-Cover = max(Cover, 0.9 * b.a * (1 - a.a * saturate(Still * 4)));
+// THE CRACKS that run on into the whole floor stay, narrower, and those between plates until these have fallen; so does the floor's sag.
+float Gone = saturate(a.a * 4) * saturate(Still * 4), Line = GAPE(b.a, lerp(Gapes, Stays, saturate(Age * 3)));
+Cover = max(Cover, max(0.9 * Line * (1 - a.a * saturate(Still * 4)), 0.30 * a.a * (1 - saturate(Still * 4))));
 Base = lerp(float3(0.006, 0.006, 0.006), Base, Gone);
-Glow = Pale * 0.32 * smoothstep(0.35, 0.95, b.a) * (1 - a.a) * saturate(1 - Age * 2);
+Glow = Pale * 0.09 * Line * smoothstep(0.5, 1.0, b.a) * (1 - a.a) * saturate(1 - Age * 2);
 return Base;
 """
 #: What `ACataclysmLowFog` sets. `Most` is what ONE of its sheets hides at its thickest.
@@ -124,7 +130,9 @@ def pictures() -> dict:
     for name in PICTURES:
         found[name] = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{name}") or fx.stop(f"{name} was not brought in")
         for key, value in {"srgb": False, "compression_settings": unreal.TextureCompressionSettings.TC_BC7, "address_x": unreal.TextureAddress.TA_CLAMP,
-                           "address_y": unreal.TextureAddress.TA_CLAMP}.items():
+                           "address_y": unreal.TextureAddress.TA_CLAMP,
+                           # WHOLE FROM THE FIRST FRAME: the warning is one second long, and a picture that is still coming in has no cracks yet.
+                           "never_stream": True}.items():
             fx.set_and_check(found[name], key, value)
         fx.save(found[name])
     return found
