@@ -1473,8 +1473,7 @@ public:
 	 * health a second, EXCEPT ONE THAT CANNOT MOVE (issue #2334): a fog over the whole floor is one no player can lead
 	 * it out of, so it would heal for good a creature a floor may need dead.
 	 *
-	 * DRAWN AS LOW GROUND FOG OVER THE WHOLE FLOOR: one height-fog component the floor owns, in Death's colour from
-	 * `DT_ElementVisuals`, destroyed when the floor's rules are cleared.
+	 * DRAWN AS BANKS OF FOG LOW OVER THE WHOLE FLOOR (`ACataclysmLowFog`), taken away when the floor's rules are cleared.
 	 */
 	static const TCHAR* NecroticGroundKey;
 
@@ -2353,14 +2352,16 @@ public:
 	 *   `CryptquakeSecondsBetween`, in the same band and after the same warning, up to `CryptquakeMostSections`.
 	 * - A PIT STOPS MOVEMENT AND NOT A SHOT: a shot flies over a hole. Its blocker is the full wall height, so the
 	 *   Warden's charge, which looks for walls with a sphere at body height, stops at its edge.
-	 * - THE SWARM IS `CryptquakeCreaturesPerSection` OF THE FLOOR'S OWN KINDS, at Common, raised by a rule, arriving
-	 *   beside the pit. No skeleton creature exists; one waits for its own work. Raised by a rule, the swarm never holds
-	 *   the floor uncleared nor Lightforged Walls shut (`IsOneOfTheFloorsOwnStanding`).
+	 * - THE SWARM IS `CryptquakeCreaturesPerSection` SKELETONS (`ACataclysmCryptSkeletonCharacter`), at Common, that climb
+	 *   out of the pit over its rim on every side. Raised by a rule, the swarm never holds the floor uncleared nor
+	 *   Lightforged Walls shut (`IsOneOfTheFloorsOwnStanding`). Until 2026-12-30 it was three of the floor's own kinds.
 	 * - THE OWNER, 2026-11-29 (issue #2989), after a play-test that saw "square areas that are slightly raised" and
-	 *   no skeletons: "Hole + swarm (Rec.)" -- THE PIT STAYS A HOLE YOU WALK AROUND, the collapse raises the swarm beside
-	 *   it, and nothing happens on stepping near it -- and "Flush and dark (Rec.)": the pit is drawn as a near-black
-	 *   plate level with the floor (`ACataclysmFloorObstacle::PitTopAboveFloorCm`), not a plate standing on it. THE
-	 *   SWARM IS SEEN RISING, a Death mark under each for `GraveTideRiseMarkSeconds`, and each collapse is logged.
+	 *   no skeletons: "Hole + swarm (Rec.)" -- THE PIT STAYS A HOLE YOU WALK AROUND, the collapse raises the swarm, and
+	 *   nothing happens on stepping near it. THE SWARM IS SEEN RISING, a Death mark under each for
+	 *   `GraveTideRiseMarkSeconds`, and each collapse is logged.
+	 * - THE OWNER, 2026-12-27, from play: "still doesn't do anything and is just grey squares that block your movement
+	 *   instead of pits of bone". So the floor cracks, falls in and is a pit of bones (`ACataclysmFloorObstacle`), its edge
+	 *   is what stops a step, and it falls where the player sees it (`CryptquakeSeenWithinCm`).
 	 */
 	static const TCHAR* CryptquakeKey;
 
@@ -5178,24 +5179,9 @@ public:
 	/** How often the burn lands, which is what "a second" in the figure above means. */
 	static constexpr float NecroticGroundSecondsBetweenBurns = 1.0f;
 
-	/**
-	 * How the fog is drawn: a height fog this dense at the floor, thinning by this falloff as it rises, hiding at most
-	 * this share of what lies under it.
-	 *
-	 * A JUDGEMENT FOR THE TOP-DOWN CAMERA, issue #3026: thick at a creature's feet and thin by its head, so the floor
-	 * reads as fogged while the fight on it stays readable. The engine's own default density is 0.02, a haze.
-	 */
-	static constexpr float NecroticGroundFogDensity = 2.0f;
-	static constexpr float NecroticGroundFogHeightFalloff = 2.0f;
-	static constexpr float NecroticGroundFogMostOpacity = 0.7f;
-
 	static_assert(
 		NecroticGroundHealingLessPercent > 0.0f && NecroticGroundHealingLessPercent <= 100.0f,
 		"The healing cut is a share of a hundred, and at zero the fog cuts nothing.");
-
-	static_assert(
-		NecroticGroundFogDensity > 0.0f && NecroticGroundFogMostOpacity > 0.0f && NecroticGroundFogMostOpacity <= 1.0f,
-		"A fog of no density or no opacity is not drawn, and an opacity is a share of one.");
 
 	/**
 	 * How long a creature must stay alive for each stack of Ravenous Hoard.
@@ -6896,8 +6882,17 @@ public:
 	static constexpr float CryptquakeSecondsBetween = 10.0f;
 	static constexpr int32 CryptquakeMostSections = 3;
 	static constexpr int32 CryptquakeSectionSide = 2;
-	static constexpr int32 CryptquakeCreaturesPerSection = 3;
+	/**
+	 * EIGHT, BY THE OWNER'S OWN KILLING: about sixty a minute, so a section's swarm is eight seconds' work and the three of a
+	 * floor hold 24. Three were killed before they were seen to be a swarm.
+	 */
+	static constexpr int32 CryptquakeCreaturesPerSection = 8;
 	static constexpr int32 CryptquakeCreatureRung = 0;
+	/** A section is tried this near first: the picture ends about 800 cm to each side and before the player. */
+	static constexpr float CryptquakeSeenWithinCm = 900.0f;
+	/** How far outside the pit's square a skeleton stands, and the room it needs to each side: its capsule is 48 cm. */
+	static constexpr float CryptquakeSwarmBeyondTheRimCm = 75.0f;
+	static constexpr float CryptquakeSwarmRoomCm = 50.0f;
 
 	/** The gated shortcuts' figures: Warzone's, Soul Chains' and The Labrynth's. Each ruled 2026-10-04; see the keys. */
 	static constexpr int32 WarzoneShortcutNearCells = 8;

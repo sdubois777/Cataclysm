@@ -181,7 +181,7 @@ The warning on the floor stays on top of everything below. MODEL = a thing that 
 | **Obsidian Sarcophagus** | A black glass coffin with eight iron bands. Enemies near it turn glassy black. Each death breaks a band. *Open:* a pale lord rises. | BOTH |
 | **Soul Chains** | Rusted chains with pale faces close a passage. Each of two guards drags a loose end. *Open:* the chains lie on the floor. | BOTH |
 | **Vengeful Wraiths** | Black cloth is pulled out of the fresh corpse and stands up as a Wraith. It keeps the dead one's skull under its hood. | EFFECT |
-| **Necrotic Ground** | The low grey fog (stays), also in the boss's graveyard. Round a wounded enemy it turns slowly inward: it heals. | EFFECT |
+| **Necrotic Ground** | The low grey fog (stays), also in the boss's graveyard. Round a wounded enemy it turns slowly inward: it heals. *Since 2026-12-30 the fog is low banks that drift below the knee. The turning round a wounded enemy is not made yet.* | EFFECT |
 
 Death's Embrace only changes numbers and gets no line.
 

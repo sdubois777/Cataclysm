@@ -9,8 +9,6 @@
 #include "Character/CataclysmCharacterBase.h"
 #include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Dungeon/CataclysmDungeonGameMode.h"
-#include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -1231,10 +1229,8 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	{
 		return false;
 	}
-	// OVER THE FLOOR ONLY WHERE NECROTIC GROUND'S FOG LIES ON IT (issue #3251): a picture on the floor would be hidden with the floor. THE FLOOR'S RULES
-	// ARE ASKED AND NOT ITS FOG, which comes with the first beat, after what a save put back.
-	const ACataclysmDungeonGameMode* const Dungeon = GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
-	UMaterialInterface* const Flat = Dungeon && Dungeon->FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::NecroticGroundKey)) ? nullptr : FCataclysmReadyAssets::Get<UMaterialInterface>(HazardFloorMaterialPath);
+	// A PICTURE ON THE FLOOR, on every floor: under Necrotic Ground too, whose fog has let the floor be seen since 2026-12-30.
+	UMaterialInterface* const Flat = FCataclysmReadyAssets::Get<UMaterialInterface>(HazardFloorMaterialPath);
 	UMaterialInstanceDynamic* const Fill = Flat ? UMaterialInstanceDynamic::Create(Flat, this) : Ground->CreateDynamicMaterialInstance(0, Look);
 	if (!Fill)
 	{

@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — Cryptquake opens pits of bones, and Necrotic Ground's fog is low and thin
+
+**The project owner, 2026-12-27, on Cryptquake:** "still doesn't do anything and is just grey squares that block your movement instead of pits of bone".
+**And 2026-12-26, on Necrotic Ground:** "making it impossible to see much of anything, needs to be pulled back a lot, and turned into an actual fog effect I
+think."
+
+**Cryptquake.** The rule did run: the logs show one or two sections a floor. It could not be seen for what it was. A section was the engine's grey cube pressed
+flat, and three of the floor's own creatures came beside it.
+
+- **A section is a pit of old bones in the floor.** For one second the slabs crack, then they fall in from the middle outward. The pit looks 1.5 m deep; plates
+  of the floor hang at its rim and skeleton hands reach over it.
+- **It stays a hole you walk around**, as the owner chose on 2026-11-29. What stops a step is what is seen to be open: eight sides, no longer a square. Shots
+  still fly over it.
+- **Eight skeletons climb out of it, over its rim on every side**, and come for the player. They wear the body of the Risen of the Death arena, have an Imp's
+  health and hit, are Common, and take 1.5 seconds to climb. Before, it was three of whatever the floor had.
+- **It falls where the player sees it:** 6 to 9 m away first, and up to 12 m only when there is no room nearer. Before, it was always 6 to 12 m, and the picture
+  ends about 8 m to each side.
+- **Every 10 seconds and three sections a floor stay.**
+
+**Necrotic Ground.** The fog was the engine's height fog. It was half as thick only every 5 m upward, so it filled the whole 8 m to the camera and hid up to 70% of
+everything under one flat colour.
+
+- **It is banks of fog that drift low over the floor**, with bare floor between them, in three layers at 14, 30 and 48 cm: below the knee, so enemies stand out
+  of it.
+- **It hides at most 39% of the floor where it is thickest.** In a drawing of it from the game's camera that was 11% on the average.
+- **Every effect and every red warning is drawn over it**, so a warning looks the same on a floor with the fog as on any other.
+- **What it does stays:** the whole floor counts as fog, with the healing cut, the burn and the regeneration of the row.
+
+**Whose decision.** The words above are the owner's. Every number is the working session's judgement: eight skeletons because the owner kills about sixty
+enemies a minute, so a section is eight seconds' work. How both look was judged in drawings outside the engine and has still to be seen in the game.
+
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".

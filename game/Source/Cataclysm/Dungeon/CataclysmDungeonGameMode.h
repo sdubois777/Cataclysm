@@ -2114,8 +2114,8 @@ private:
 	void StepGraveTide(class ACataclysmPlayerCharacter* Player);
 
 	/**
-	 * An Imp that a rule raises from the ground claws its way out of it (ruled 2026-12-23): Grave Tide's, "rise from the ground",
-	 * and Cryptquake's, "from below". The other kinds have no movement for it and stand there at once.
+	 * An Imp that a rule raises from the ground claws its way out of it (ruled 2026-12-23): Grave Tide's, "rise from the ground".
+	 * The other kinds have no movement for it and stand there at once.
 	 */
 	void LetAnImpClawOut(class ACataclysmEnemyCharacter* Risen) const;
 
@@ -3200,7 +3200,7 @@ public:
 	 * The fog Necrotic Ground draws over this floor, or null when the floor has none: before the row's first beat, and
 	 * on a floor without the row. Issue #3026.
 	 */
-	class UExponentialHeightFogComponent* NecroticGroundFogNow() const;
+	class ACataclysmLowFog* NecroticGroundFogNow() const;
 
 	/** Whether a Heavenly Core stands on this floor. */
 	bool HeavenlyCoreStands() const { return HeavenlyCoreNow() != nullptr; }
@@ -4796,7 +4796,7 @@ public:
 
 	/**
 	 * Put the warning for an obstacle on these cells now, as the rule does on its cadence. Null when the placement
-	 * rule refuses them. Public for a test that must choose the cells.
+	 * rule refuses them. Public for a test or a film that must choose the cells.
 	 */
 	ACataclysmFloorObstacle* WarnOfAnObstacle(const TArray<FIntPoint>& Cells, ECataclysmObstacleKind Kind,
 											  FName RowKey);
@@ -5759,8 +5759,7 @@ private:
 
 	/**
 	 * Up to `Count` creatures of the floor's own kinds, on cells beside a point `AwayCm` from `At` at a random angle --
-	 * or around `At` when that point has no floor within reach, or on the floor cells nearest `At` when it has none
-	 * either, which is a collapsed pit (issue #2219) -- at `FixedRung`, or a rung drawn as usual when it is
+	 * or around `At` when that point has no floor within reach -- at `FixedRung`, or a rung drawn as usual when it is
 	 * -1, noticing the player from `SightMultiplier` times the ordinary distance. Each is raised by a rule and is one of
 	 * the floor's creatures, paying as its rung does. Issues #1820 and #41. Taken out of Grim Totems' embrace so every
 	 * rule that brings creatures after the player brings them the one way.
@@ -6952,9 +6951,14 @@ private:
 
 	/**
 	 * A square of cells `Side` across, in the band around the player, that the placement rule allows, or false.
-	 * `CellsTheFloorHolds` plus the cells of every warning still pending, so two warnings never share a cell.
+	 * `CellsTheFloorHolds` plus the cells of every warning still pending, so two warnings never share a cell. The band
+	 * ends `FurthestCm` from the player, or at `FloorObstacleFurthestCm` when that is nought.
 	 */
-	bool ChooseObstacleCells(const class ACataclysmPlayerCharacter* Player, int32 Side, TArray<FIntPoint>& Out) const;
+	bool ChooseObstacleCells(const class ACataclysmPlayerCharacter* Player, int32 Side, TArray<FIntPoint>& Out,
+							 float FurthestCm = 0.0f) const;
+
+	/** Cryptquake's skeletons, standing round the rim of a pit that has just opened. None has begun its climb yet. */
+	TArray<ACataclysmEnemyCharacter*> RaiseTheSwarmRound(const ACataclysmFloorObstacle& Pit);
 
 	/** `CellsTheFloorHolds` and the cells of every warning still pending but `Except`. */
 	TSet<FIntPoint> CellsHeldOrWarned(const ACataclysmFloorObstacle* Except = nullptr) const;
@@ -7235,15 +7239,7 @@ private:
 	 * none, and the burn clock starts at nought, so the next floor's first beat burns.
 	 */
 	UPROPERTY(Transient)
-	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
-	/**
-	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
-	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
-	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
-	 * worked and was never seen.
-	 */
-	UPROPERTY(Transient)
-	TObjectPtr<AActor> NecroticGroundFogHolder;
+	TObjectPtr<class ACataclysmLowFog> NecroticGroundFog;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 
@@ -8605,10 +8601,13 @@ private:
 	 * creature's modifiers are drawn: setting it afterwards would leave the modifiers
 	 * of whatever rung was drawn first, because drawing only ever adds. Issues #1820
 	 * and #41. Left at `RollTheRarity`, every other caller's behaviour is unchanged.
+	 *
+	 * `InItsPlace` IS THE CLASS THAT COMES INSTEAD of the placement's own, with that one's designed figures: Cryptquake's
+	 * skeletons, which no floor's population holds.
 	 */
 	ACataclysmEnemyCharacter* SpawnPlacedCreature(
 		const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
-		int32 FixedRung = -1);
+		int32 FixedRung = -1, TSubclassOf<ACataclysmEnemyCharacter> InItsPlace = nullptr);
 
 	// ----------------------------------------------------------------------
 	// Reaching the empire from a dungeon, issue #1092
