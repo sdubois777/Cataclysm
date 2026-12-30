@@ -96,11 +96,13 @@ def test_every_number_inside_rand_has_a_point(spec):
 def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
     said = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillModel.cpp").read_text(encoding="utf-8")
     ground = (ROOT / "tools/generate_ground_looks.py").read_text(encoding="utf-8")
+    # WHAT GLOWS UNDER UNBROKEN'S PLATES is a body's material and is built with those.
+    bodies = (ROOT / "tools/generate_body_materials.py").read_text(encoding="utf-8")
     shown = set(re.findall(r'TEXT\("/Game/Effects/\w+/(\w+)\.', said))
-    assert {"M_FX_HotIron", "M_FX_Rock"} < shown
+    assert {"M_FX_HotIron", "M_FX_Rock", "M_FX_CrustGlow"} < shown
     for name in shown:
         built = name.removeprefix("SM_FX_Stone_") if name.startswith("SM_FX_Stone_") else name
-        assert f'"{built}"' in ground, name
+        assert f'"{built}"' in (bodies if name == "M_FX_CrustGlow" else ground), name
 
 
 def test_what_ends_by_itself_and_what_lasts():
@@ -233,6 +235,10 @@ def drawn_by_radius_in(played: str):
     system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', played))
     with open(ROOT / "game" / "Data" / "WeaponSkills.csv", encoding="utf-8-sig", newline="") as file:
         shapes = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
+    # A BASIC ATTACK'S SHAPE is its weapon's (the Greatsword's arc is sized by its reach since 2026-12-30).
+    with open(ROOT / "game" / "Data" / "ItemBases.csv", encoding="utf-8-sig", newline="") as file:
+        basics = {row["WeaponType"]: row["BasicShapeParams"] for row in csv.DictReader(file) if row["BasicShapeParams"]}
+    shapes |= {row: basics[row.split("_")[1]] for row in re.findall(r'\{TEXT\("(\w+_Basic)"\), EMoment::\w+, \w+, ESize::Radius, ', played)}
     for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', played):
         # WHAT ANY WIDENED STRIKE SHOWS is drawn as far as that reaches, 2.5 m for a sword and up to 5 m for one that hits all round.
         no_skill = row.endswith(("_Device", "_AnyStrike"))
@@ -431,3 +437,122 @@ def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
     assert f"{MATERIALS.MATERIALS}/{REAPER.MATERIAL}.{REAPER.MATERIAL}" in wraith
     assert REAPER.EFFECT_TYPE.endswith("FXT_MustBeSeen")
     assert REAPER.GLOW["Pool"]["wide"][0] / 2 >= 450 and set(REAPER.POOL_NUMBERS) <= set(MATERIALS.SCALARS)
+
+
+# ==========================================================================
+# The Demonic Greatsword's second turn, 2026-12-30: what the first film showed wrong
+# ==========================================================================
+
+GREATSWORD_ARCS = {"NS_Slant_Demonic": ("ItemBases.csv", "Weapon_Greatsword", "BasicShapeParams", "SlantReachCm", "ESize::Radius"),
+                   "NS_Reap_Demonic": ("WeaponSkills.csv", "Demonic_Greatsword_Heavy", "ShapeParams", "ReapLengthCm", "ESize::Length")}
+
+
+def shape_of(file: str, row: str, column: str) -> dict[str, float]:
+    with (ROOT / "game" / "Data" / file).open(encoding="utf-8", newline="") as rows:
+        cell = next(one[column] for one in csv.DictReader(rows) if one["Name"] == row)
+    return {name.strip(): float(value) for name, value in (part.split("=") for part in cell.split(";")) if name.strip() in ("Radius", "Angle")}
+
+
+@pytest.mark.parametrize("system", sorted(GREATSWORD_ARCS))
+def test_an_arc_of_the_greatsword_is_one_surface_at_the_attacks_reach_over_its_angle(system):
+    """Rows of strokes were rows of white drops, and the basic attack's arc was smaller than the attack (the film of 2026-12-30)."""
+    file, row, column, constant, sized_by = GREATSWORD_ARCS[system]
+    shape = shape_of(file, row, column)
+    reach_cm = shape["Radius"] * 100.0
+    arcs = {name: spec for name, spec in EFFECTS.SYSTEMS[system].items() if "turns" in spec}
+    assert set(arcs) == {"Fire", "Edge"}, "a body of fire and its hot edge"
+    assert not any(spec.get("material") == "MI_FX_Slash" for spec in EFFECTS.SYSTEMS[system].values()), "a stroke is a comet with a head of its own"
+    for name, spec in arcs.items():
+        assert spec["burst"] == 1 and spec["follows"] and "plane" in spec, f"{name}: one sprite in the plane of the cut"
+        assert spec["wide"] == spec["tall"] == (2.0 * reach_cm / 0.96,) * 2, f"{name}: its outer edge lies at the reach, which is 0.96 of the half picture"
+        assert spec["turned"] == pytest.approx(shape["Angle"] / 2.0, abs=0.01), f"{name}: it begins half the angle to the right"
+        assert spec["turns"].startswith(f"{shape['Angle'] / 2.0:.2f} - {shape['Angle']:.2f} * "), f"{name}: and runs the whole angle"
+        # THE TAIL REACHES BACK TO WHERE THE CUT BEGAN AND NO FARTHER.
+        assert float(spec["alpha"].split(" * ", 1)[0]) == pytest.approx(shape["Angle"] / EFFECTS.ARC_SHOWS, abs=0.0001)
+        assert spec["colour"].startswith((EFFECTS.ARC_HOT, EFFECTS.ARC_FIRE)) and not re.search(r"\) \+ [0-9]", spec["colour"]), f"{name}: no white is added"
+    assert arcs["Edge"]["colour"].startswith(EFFECTS.ARC_HOT) and arcs["Fire"]["colour"].startswith(EFFECTS.ARC_FIRE) and arcs["Fire"]["behind"]
+    table = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDemonic.cpp").read_text(encoding="utf-8")
+    assert f"constexpr float {constant} = {reach_cm:.1f}f;" in table
+    assert re.search(rf'EMoment::Way, Demonic{system[3:-8]}, {sized_by}, {constant}, ', table), "sized by what the outer edge is made for"
+
+
+def test_an_arcs_tail_is_shown_as_far_as_the_picture_and_the_materials_say():
+    """`arc` counts on the picture's tail and on the instances' soft edge; one of the three changed alone would move the tail's end."""
+    textures = tables("generate_effect_textures")
+    softness = {MATERIALS.INSTANCES[name][2]["Softness"] for name in ("MI_FX_Arc", "MI_FX_ArcEdge", "MI_FX_ArcThin", "MI_FX_ArcLine")}
+    assert softness == {0.2}
+    assert EFFECTS.ARC_SHOWS == pytest.approx(textures.ARC_TAIL * 1.2)
+    for name in ("MI_FX_Arc", "MI_FX_ArcEdge", "MI_FX_ArcThin", "MI_FX_ArcLine"):
+        assert MATERIALS.INSTANCES[name][2]["Wobble"] <= 0.005, f"{name}: its outer edge is a clean part of a circle"
+        assert MATERIALS.INSTANCES[name][2].get("Slide", 0.0) == 0.0, f"{name}: nothing runs along it"
+    with pytest.raises(ValueError, match="longer than the picture"):
+        EFFECTS.arc(300.0, 1.4, 0.1, 0.2, "MI_FX_Arc", EFFECTS.ARC_FIRE)
+
+
+def test_the_arcs_colours_pale_to_yellow_and_not_to_pink():
+    """Demonic's red made pale is pink: its green and blue are then as large as each other. The edge's colour has twice the green."""
+    def of(colour: str) -> tuple[float, ...]:
+        fire, add = (1.0, 0.194618, 0.027321), re.search(r"float3\(([^)]*)\)", colour).group(1)
+        return tuple(share * float(re.search(r"\* ([0-9.]+) \+", colour).group(1)) + float(more) for share, more in zip(fire, add.split(","), strict=True))
+    hot, fire = of(EFFECTS.ARC_HOT), of(EFFECTS.ARC_FIRE)
+    assert hot[1] > 4.0 * hot[2] and hot[1] > 0.45 * hot[0], "yellow"
+    assert fire[1] < 0.35 * fire[0] and fire[2] < 0.05, "orange, and nothing of blue"
+
+
+def test_what_is_on_the_held_blade_goes_with_it():
+    """A small flame and a white star stayed in the air where the blade had been held (the film of 2026-12-30)."""
+    for system in ("NS_Heft_Demonic", "NS_Burden_Demonic"):
+        left = [name for name, spec in EFFECTS.SYSTEMS[system].items() if not spec.get("follows")]
+        assert not left, f"{system}: {left} would stay where the blade was"
+
+
+@pytest.mark.parametrize("system", ["NS_Topple_Demonic", "NS_ToppleRound_Demonic"])
+def test_the_whole_weights_wall_runs_out_to_nine_metres_and_nothing_of_it_is_made_later(system):
+    """The fan of 2026-12-30 died at 5 m, and the wall before it had one picture without any fire, between the front and its breaking edge."""
+    emitters = EFFECTS.SYSTEMS[system]
+    assert not {"Tongues", "Streaks", "Breaks"} & set(emitters)
+    for name in ("Front", "Heat", "Left"):
+        spec = emitters[name]
+        assert "after" not in spec and spec["follows"] and spec["drag"] == EFFECTS.WALL_SLOWS, f"{name}: thrown at once and slowed"
+        assert spec["speed"].endswith(f"* {EFFECTS.WALL_SLOWS}"), f"{name}: thrown as hard as it is slowed, so it ends where it says"
+        assert spec["life"][0] < spec["life"][1] and spec["wide"][0] < spec["wide"][1] and spec["tall"][0] < spec["tall"][1], f"{name}: no two alike"
+    for name in ("Front", "Heat"):
+        assert "900.0" in emitters[name]["speed"], f"{name}: to the blow's 9 m"
+        assert emitters[name]["life"][0] >= 0.4, f"{name}: it stands at the edge and does not die on the way"
+    assert emitters["Front"]["tall"][1] >= 360 and emitters["Front"]["wide"][0] >= 170, "as high and as wide as the wall of 2026-12-24"
+    assert emitters["Fall"]["material"] == "MI_FX_Glow", "the falling line is soft lights that add up, and no row of heads"
+
+
+def test_the_columns_foot_is_uneven_tongues_and_its_dust_is_warm():
+    """Twenty-two equal flames that began on one circle were a closed bright ring; neutral grey dust was pale blue beside the fire."""
+    wave = EFFECTS.SYSTEMS["NS_Pillar_Demonic"]["Wave"]
+    assert wave["burst"] <= 14 and "frac(" in wave["at"] and "frac(" in wave["speed"] and "Particles.Age <" in wave["alpha"]
+    for system, name in (("NS_Pillar_Demonic", "Dust"), ("NS_Topple_Demonic", "Dust"), ("NS_Shatter_Demonic", "Puff")):
+        assert EFFECTS.SYSTEMS[system][name]["colour"].startswith(EFFECTS.WARM_DUST), f"{system} {name}"
+    low, high = (tuple(float(part) for part in found.split(",")) for found in re.findall(r"float3\(([^)]*)\)", EFFECTS.WARM_DUST))
+    assert low[0] > low[1] > low[2] and high[0] > 1.3 * high[1] > 1.3 * high[2], "more red than green than blue"
+
+
+def test_nothing_lies_over_buried_fires_cracks_while_they_are_dark():
+    simmer, smoulder = EFFECTS.SYSTEMS["NS_Simmer_Demonic"], EFFECTS.SYSTEMS["NS_Smoulder_Demonic"]
+    assert not any(spec.get("material") == "MI_FX_Smoke" for spec in simmer.values()), "a haze in the dark colour was a red-brown smear"
+    for name in ("Licks", "Glints"):
+        assert smoulder[name]["alpha"].startswith(f"saturate({EFFECTS.FULL} * 1.4 - 0.25)"), f"{name}: none until the cracks are a quarter hot"
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmGroundLook.h").read_text(encoding="utf-8")
+    assert "static constexpr float DimmestGlow = 0.2f;" in header
+
+
+def test_unbrokens_pieces_are_dark_stone_with_a_glowing_side_and_its_light_is_weak():
+    shatter, rooted = EFFECTS.SYSTEMS["NS_Shatter_Demonic"], EFFECTS.SYSTEMS["NS_Rooted_Demonic"]
+    for name in ("Pieces", "Chips"):
+        assert shatter[name]["colour"] == EFFECTS.CRUST_STONE, f"{name}: as dark as the plates"
+    brightest = max(float(part) for part in re.findall(r"float3\(([^)]*)\)", EFFECTS.CRUST_STONE)[1].split(","))
+    assert brightest < 0.08, "the stone drawn as a sprite came out pale grey at 0.19"
+    # THE GLOWING SIDE FLIES WITH ITS PIECE: the same place, the same throw, the same fall and turn, and nothing random in any of them.
+    for key in ("at", "speed", "falls", "spin", "life", "burst", "size"):
+        assert shatter["Broken"][key] == shatter["Pieces"][key], key
+        assert "rand(" not in str(shatter["Pieces"][key]), key
+    assert shatter["Pieces"]["behind"] and not shatter["Broken"].get("behind") and shatter["Broken"]["wide"][0] < shatter["Pieces"]["wide"][0]
+    assert "pow(1.0 - {age}" in shatter["Broken"]["alpha"], "it cools in flight"
+    assert rooted["Light"]["colour"] == f"{EFFECTS.FIRE} * (0.5 + 1.5 * {EFFECTS.FULL})", "half of what lay on the floor as a red patch"
+

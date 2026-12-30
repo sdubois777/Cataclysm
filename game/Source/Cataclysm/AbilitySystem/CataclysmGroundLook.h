@@ -201,8 +201,8 @@ public:
 	void GlowAs(float Share);
 	/** The share it was last told to glow at; 1 for ground nobody told. */
 	float GlowsAs() const { return GlowShare; }
-	/** What the dimmest of that still shows of the material's `Stays`. */
-	static constexpr float DimmestGlow = 0.1f;
+	/** What the dimmest of that still shows of the material's `Stays`: dark red lines. At 0.1, until 2026-12-30, they were brown and hardly lines. */
+	static constexpr float DimmestGlow = 0.2f;
 
 	/** How many blows hold it open. */
 	int32 HeldOpenBy() const { return Holds; }

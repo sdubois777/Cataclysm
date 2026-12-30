@@ -6,7 +6,7 @@
 (`run_editor_python.ALLOW_RENDERING`).
 
 This runs inside the editor's interpreter, not the system Python. See `tools/run_editor_python.py`. It builds the one that has no
-file: remove `M_FX_BodyEmbers.uasset`, `M_FX_BodyHeat.uasset` or `M_FX_WeaponHeat.uasset` from `game/Content/Effects/Materials/` and run it again.
+file: remove `M_FX_BodyEmbers.uasset`, `M_FX_BodyHeat.uasset`, `M_FX_WeaponHeat.uasset` or `M_FX_CrustGlow.uasset` from `game/Content/Effects/Materials/` and run it again.
 
 `FCataclysmSkillBodies` (`CataclysmSkillBodies.cpp`) sets their numbers. Both take the time from the world's clock.
 
@@ -18,6 +18,8 @@ M_FX_WeaponHeat: laid over a weapon's own material. Its striking end, `HotCm` lo
 glow at `StartedAt`, is hottest at `HottestAt` and cools from `CoolsAt` on. It stays dark iron with the heat in thin lines;
 `White` 1 makes the middle of a line pale, 0 leaves it the damage type's colour. `Whole` 1 is a blade: all of its hot part glows, red, then the colour,
 then pale.
+M_FX_CrustGlow: what glows under a crust of stone and between its plates (`ACataclysmSkillModel`, Unbroken). The damage type's colour, never dark and
+brighter in veins that move slowly; `Glows` is how bright, and the game lowers it on a piece that has broken off, so its broken side cools in flight.
 """
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ import generate_ground_looks as ground  # noqa: E402
 
 #: The defaults. `FallsAt` lies so far ahead that a body nobody lets fall stands.
 SCALARS = {"FallsAt": 1.0e8, "FallsIn": 1.0, "FloorZ": 0.0, "StartedAt": -100.0, "Strong": 3.0, "Thin": 1.7, "EndZ": 50.0, "HotCm": 25.0, "White": 0.0,
-           "HottestAt": -99.0, "CoolsAt": 1.0e8, "AshCm": 0.0, "FlaredAt": -100.0, "Whole": 0.0}
+           "HottestAt": -99.0, "CoolsAt": 1.0e8, "AshCm": 0.0, "FlaredAt": -100.0, "Whole": 0.0, "Glows": 1.0}
 BODY_CM = 190.0
 
 
@@ -172,11 +174,26 @@ def weapon(noise) -> None:
     fx.save(made)
 
 
+def crust(noise) -> None:
+    made = material("M_FX_CrustGlow", unreal.BlendMode.BLEND_OPAQUE, skeletal=False)
+    g = Graph(made)
+    now = g.node(unreal.MaterialExpressionTime)
+    # BY THE PIECE'S OWN PICTURE PLACES, so the veins go with it when the leg moves.
+    where = g.times(g.node(unreal.MaterialExpressionTextureCoordinate), 2.0)
+    one = g.picture("Noise", noise, g.add(where, g.pair(g.number(0.0), g.times(now, 0.05))))
+    other = g.picture("Noise", noise, g.add(g.times(where, 2.3), g.pair(g.times(now, 0.08), g.number(0.0))))
+    vein = g.held(g.times(g.minus(g.add(g.times(one, 0.6), g.times(other, 0.4)), 0.35), 3.0))
+    glow = g.times(g.add(0.35, g.times(g.times(vein, vein), 2.4)), g.scalar("Glows"))
+    g.out(g.times(g.colour("Fire"), glow), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+
+
 def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise")
     if noise is None:
         fx.stop("T_FX_Noise is not there: run tools/generate_effect_materials.py first")
-    for name, make in (("M_FX_BodyEmbers", embers), ("M_FX_BodyHeat", heat), ("M_FX_WeaponHeat", weapon)):
+    for name, make in (("M_FX_BodyEmbers", embers), ("M_FX_BodyHeat", heat), ("M_FX_WeaponHeat", weapon), ("M_FX_CrustGlow", crust)):
         if unreal.EditorAssetLibrary.does_asset_exist(f"{fx.MATERIALS}/{name}"):
             unreal.log(f"{name} is there already.")
             continue

@@ -37,13 +37,14 @@ approved line down.
   of a crack were most of its width from the game's camera. The Warhammer's is seen at 45, and the Greatsword stays under it. No stone is thrown
   and no slab leans: the ruling of 2026-12-23 stands.
 - **The Whole Weight's fire climbs from 90 cm above the blade to 420** with the hits taken, and falls WITH the sword: a sheet from overhead to the
-  floor, then tongues of uneven reach over the half circle, or the whole one. No closed front.
+  floor, then tongues of uneven reach over the half circle, or the whole one. No closed front. (The tongues were replaced the same day by a wall
+  that is no even band, below.)
 - **Inexorable's wall is a wall from the first step.** How far the run has gone is seen at its edges, which grow brighter up to the skill's own
   14 metres and turn white beyond them. That keeps the judgement of 2026-12-23, that the enchantment's 28 metres are seen to go on growing, and
   ends its cost, a wall nobody saw.
 - **Buried Fire's column is 320 cm high and 740 after ten seconds**, a shaft that stands for a moment in place of flames thrown up.
 - **Unbroken's stone is half as large again** (plates of 36 to 62 cm) and its cracks glow at 1.4. While it stands, embers and grit come off it.
-  It shatters into pieces and lines.
+  It shatters into pieces and lines. (Replaced the same day by a crust of small plates, below.)
 - **The leap's trail and the sword called back have effects of their own**: a burning bow through the air, and a streak at chest height. Both were
   the streak that every Demonic skill shares.
 - **A foot that travels is off the floor.** In the two basic cuts, in Backswing let go, in The Whole Weight's fall, in Buried Fire and at the end of
@@ -54,6 +55,35 @@ approved line down.
 
 **Not changed, and seen while reading:** the Fire Skewer's spear in the ground is placed in the same way as the sword was and probably lies as
 flat. It is the Spear's.
+
+### The same day, after the first film: eight corrections
+
+The coordinating session laid the first film beside the old one, picture by picture, and sent eight corrections. It accepted Inexorable, Buried
+Fire's column, the blade that heats, and The Whole Weight's climbing fire and cracks. **Nothing below has been built or filmed when this is
+written.** The owner has not seen either film. Its rule for every look from now on: "before you call it finished, lay old and new side by side at
+the strongest moment. The new one must be at least as strong there."
+
+| What was seen | The cause | What is made now |
+|---|---|---|
+| The arcs of Backswing and the basic attack were rows of separate white drops | An arc was rows of strokes (`sweep`). Each stroke of `MI_FX_Slash` is one comet with a head of its own, and the edges were 10 cm wide where they stood up to 19 cm apart. `fire_sweep` already said "strokes of one kind side by side looked like beads (seen 2026-12-23)" | One cut is one sprite in the plane of the cut (`arc`, `T_FX_Arc`): a clean outer edge, an inner side the noise tears, and a tail that reaches back to where the cut began |
+| They were white to pale pink | White was added to the colour, and Demonic's red (1, 0.19, 0.03) made pale is pink | The edge's own colour is that red made yellow, which pales to the white of a flame at the outer fifth; the body is orange and dark red behind it. No white is added |
+| The basic attack's arc was smaller than the old one | It was sized by the way to the one enemy it strikes, and drawn at 198 of 230 cm over 120 degrees | Sized by the attack's reach: its outer edge lies at the reach of 270 cm and it spans the attack's 140 degrees (`ItemBases.csv`). Backswing's lies at its 450 cm, over its 140 degrees |
+| The Whole Weight's blow was weaker than the old wall: a fan from the sword's tip that broke into dark shreds at 5 m | Tongues of uneven reach in place of the wall | A wall of fire as high and as bright as the old one, begun where the blade lands, thrown out round the user to the blow's 9 m and slowed there. No two flames alike, gaps as they go out, lower fire left on the floor it crossed, and nothing made later than the rest: the old wall had one picture without fire |
+| A small flame and a white star stayed in the air when the blade swung off | The flames and drops of the held blade were left in the world | Everything on the held and on the raised blade goes with it |
+| Unbroken was one or two flat black plates before one leg, the glow behind them and a red patch on the floor | Sixteen plates of 36 to 62 cm; only their own seams glowed | Twelve plates a leg, 11 to 14 cm wide and 15 to 21 long, round shin and thigh, leaning like bark, in four rings of six. Under each lies the same stone a little larger that glows (`M_FX_CrustGlow`), so its rim is seen between the plates from every side and is the broken side of a piece that flies, cooling in 0.7 s. The pieces of the effect are as dark, each with a glowing side. The light at the knees is half as strong |
+| Buried Fire: pale blue smoke at the column's foot, a closed bright ring in its first picture, a red-brown smear over the cracks | The dust was neutral grey, which is blue beside fire. Twenty-two equal flames began on one circle. A haze in the damage type's dark colour and faint flames lay on cracks that were still dark | Warm grey-brown dust (The Whole Weight's too). Thirteen uneven tongues, some late. No haze, no flames until the cracks are a quarter hot, and the dimmest crack shows a fifth of its glow in place of a tenth |
+
+**JUDGED by the session that builds it:**
+
+- **A plate is 11 to 14 cm wide, as ordered (8 to 15), and 15 to 21 cm long, which is longer than ordered.** Twelve plates of at most 15 by 15 cm
+  cover 2,700 square cm at best, and a shin and a thigh have about 4,300. Longer along the leg, they lie over one another.
+- **An arc is drawn where the blade has been.** Its head runs the cut's angle within 0.09 seconds (the basic attack) or 0.11 (Backswing) and the
+  tail is shown only as far back as the cut's beginning; it then goes out from the tail's end and the inner side within 0.16 to 0.34 seconds.
+- **The basic attack's arc lies 11 degrees off level**, high where the cut begins, so that its low end stays over the floor when the attack
+  reaches half as far again. The rising cut is the same arc turned over.
+- **The falling arc of The Whole Weight stays a row**, of soft lights that add up to one line and of torn flames, because one sprite in the plane
+  of the fall is seen from its edge whenever the user faces toward or away from the camera.
+- **Whoever strikes the held blade is cut by strokes still** (the worn enchantment), wider than they stand apart and gone within 0.08 seconds.
 
 ---
 

@@ -9,7 +9,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 and leaves the rest as it is (2026-12-23, when two pictures were added): to build one again, remove its file from
 `game/Content/Effects/Materials/` (`M_FX_*`, `MI_FX_*`) or `game/Content/Effects/Textures/` (`T_FX_*`) first.
 
-FIFTEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+NINETEEN PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -44,7 +44,7 @@ MATERIALS = "/Game/Effects/Materials"
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
             "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
             "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": True,
-            "T_FX_FlameLow": False}
+            "T_FX_FlameLow": False, "T_FX_Arc": False, "T_FX_ArcEdge": False, "T_FX_ArcThin": False, "T_FX_ArcLine": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -84,6 +84,17 @@ INSTANCES = {
     "MI_FX_Slash": ("T_FX_Comet", "T_FX_Streaks", {"NoiseSpeed": 2.5, "NoiseAmount": 0.95, "Wobble": 0.2, "Softness": 0.2,
                                                    "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0,
                                                    "Chars": 1.0}),
+    # A CUT'S ARC, 2026-12-30: ONE SPRITE in the plane of the cut (`arc` in `tools/generate_skill_effects.py`). The body's own colour stays to its
+    # core and the noise tears its inner side; the edge is hardly torn and is pale where it is hottest. `Softness` 0.2 IS COUNTED ON: with the
+    # picture's tail it says how much tail an alpha shows. Hardly any wobble, or the outer edge is not a clean part of a circle.
+    "MI_FX_Arc": ("T_FX_Arc", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.75, "Wobble": 0.004, "Softness": 0.2,
+                                             "Heat": 2.6, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0, "FadeNear": 8.0}),
+    "MI_FX_ArcEdge": ("T_FX_ArcEdge", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.25, "Wobble": 0.004, "Softness": 0.2,
+                                                     "Heat": 4.0, "Cover": 0.6, "Ramp": 1.0, "MainAt": 0.3, "Chars": 1.0, "FadeNear": 8.0}),
+    "MI_FX_ArcThin": ("T_FX_ArcThin", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.5, "Wobble": 0.004, "Softness": 0.2,
+                                                     "Heat": 2.6, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0, "FadeNear": 8.0}),
+    "MI_FX_ArcLine": ("T_FX_ArcLine", "T_FX_Noise", {"NoiseScale": 3.0, "NoiseSpeed": 1.2, "NoiseAmount": 0.25, "Wobble": 0.004, "Softness": 0.2,
+                                                     "Heat": 4.0, "Cover": 0.6, "Ramp": 1.0, "MainAt": 0.3, "Chars": 1.0, "FadeNear": 8.0}),
     "MI_FX_Chunk": ("T_FX_Chunk", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.1, "Heat": 3.0,
                                                  "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
     "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.4, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,

@@ -2644,8 +2644,24 @@ bool FCataclysmLooksModelPlacesTest::RunTest(const FString&)
 	TestEqual(TEXT("a little, one plate"), ACataclysmSkillModel::PlatesAt(0.02f), 1);
 	TestEqual(TEXT("half, half of them"), ACataclysmSkillModel::PlatesAt(0.5f), ACataclysmSkillModel::MostPlates / 2);
 	TestEqual(TEXT("all of it, all of them"), ACataclysmSkillModel::PlatesAt(1.0f), ACataclysmSkillModel::MostPlates);
-	TestEqual(TEXT("**AT THE FIRST STEP THE HIPS' RING IS GONE**"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(16), 12);
-	TestEqual(TEXT("a ring not yet whole goes too"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(10), 8);
+	TestTrue(TEXT("**TEN TO FOURTEEN PLATES A LEG**"), ACataclysmSkillModel::MostPlates / 2 >= 10 && ACataclysmSkillModel::MostPlates / 2 <= 14);
+	TestEqual(TEXT("in four steps, one for each second stood"), ACataclysmSkillModel::PlatesInARing * 4, ACataclysmSkillModel::MostPlates);
+	// A CRUST AND NOT A FEW SLABS: until 2026-12-30 sixteen plates of 36 to 62 cm, which were one or two black plates before one leg.
+	const TArray<FVector> Plates = ACataclysmSkillModel::PlateMeasures();
+	TestEqual(TEXT("every plate has its measures"), Plates.Num(), ACataclysmSkillModel::MostPlates);
+	TSet<int32> SidesOfTheRightLeg;
+	for (int32 Index = 0; Index < Plates.Num(); ++Index)
+	{
+		TestTrue(*FString::Printf(TEXT("**A PLATE IS 8 TO 15 CM WIDE AND AT MOST 21 LONG** (%d: %.0f by %.0f)"), Index, Plates[Index].X, Plates[Index].Y),
+				 Plates[Index].Y >= 8.0 && Plates[Index].Y <= 15.0 && Plates[Index].X >= Plates[Index].Y && Plates[Index].X <= 21.0);
+		if (Index % 2 == 0)
+		{
+			SidesOfTheRightLeg.Add(FMath::FloorToInt32(FRotator::ClampAxis(static_cast<float>(Plates[Index].Z)) / 90.0f));
+		}
+	}
+	TestEqual(TEXT("**THEY FACE ALL FOUR SIDES OF THE LEG**"), SidesOfTheRightLeg.Num(), 4);
+	TestEqual(TEXT("**AT THE FIRST STEP THE THIGHS' RING IS GONE**"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(24), 18);
+	TestEqual(TEXT("a ring not yet whole goes too"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(10), 6);
 	TestEqual(TEXT("of the first ring one plate stays while there is a bonus"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(3), 1);
 	TestEqual(TEXT("of none, none"), ACataclysmSkillModel::LeftWithoutTheTopmostRing(0), 0);
 	TestTrue(TEXT("Impale's spear is a model"), ACataclysmSkillModel::KindFor(TEXT("Demonic_Spear_Heavy"), ECataclysmVisualMoment::Pinned).IsSet());

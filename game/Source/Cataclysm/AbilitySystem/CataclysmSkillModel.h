@@ -47,19 +47,26 @@ public:
 
 	/** The most weapons in a wood, and the plates on a pair of legs. */
 	static constexpr int32 MostInAWood = 40;
-	static constexpr int32 MostPlates = 16;
+	static constexpr int32 MostPlates = 24;
 
 	/** Where the weapons of a wood stand, flat and from its middle: over a circle this wide, none nearer than a body needs. */
 	static TArray<FVector2D> PlacesInACircle(float RadiusCm);
 
 	/** How many plates of stone are on the legs at a strength from 0 to 1. The whole of it at 1, and one as soon as there is any. */
 	static int32 PlatesAt(float Strength);
-	/** Four plates make one ring: feet, shins, knees, hips. How many are left once the topmost ring has burst off, and never fewer than one. */
-	static constexpr int32 PlatesInARing = 4;
+	/**
+	 * Six plates make one ring, three on each leg: ankles, shins, knees, thighs. How many are left once the topmost ring has burst off, and never
+	 * fewer than one.
+	 */
+	static constexpr int32 PlatesInARing = 6;
 	static int32 LeftWithoutTheTopmostRing(int32 Worn);
+	/** Of each plate, in the order they grow, right leg and left in turn: how long it is along the leg and how wide, in cm, and the side it faces in degrees from the front. */
+	static TArray<FVector> PlateMeasures();
 
 	int32 WeaponsStanding() const;
 	int32 PlatesOn() const { return PlatesWorn; }
+	/** How many plates have something that glows under them, which is what is seen between two of them. */
+	int32 GlowingUnder() const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -102,11 +109,16 @@ private:
 	struct FPlate
 	{
 		float Full = 0.0f;
-		float Scale = 1.0f;
+		FVector Scale = FVector::OneVector;
 		FVector Speed = FVector::ZeroVector;
 		float FlownSeconds = -1.0f;
 	};
 	TArray<FPlate> PlateStates;
+	/** Under each plate, larger than it and deeper: what glows round its edge, and on its broken side once it flies. Each has its own paint. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Unders;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> UnderPaints;
 	/** Where each sits on its bone, to put it back after it has fallen. */
 	TArray<FTransform> PlateSits;
 	TWeakObjectPtr<USkeletalMeshComponent> Legs;
