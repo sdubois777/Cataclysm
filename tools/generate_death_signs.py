@@ -1154,7 +1154,7 @@ return Skins;
 #: THE SPEAR'S OLD VERTEBRAE AND BLADE: dry bone that is seen against the floor, and of a spine that slides out only what is out.
 PUSHED_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Cover *= Told.z > 0.001 ? 0 : 1;\nCover *= Grain")
 #: BONE THAT BROKE THROUGH THE FLOOR: pale above, with black earth on its foot. `Told.z` is how high a place is over that.
-SHARD_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Skins = lerp(Skins, float3(0.018, 0.014, 0.011), saturate(1.15 - Told.z / 26) * smoothstep(0.30, 0.55, Grain + 0.1));\nCover *= Grain")
+SHARD_SKIN = PALE_BONE_SKIN.replace("Cover *= Grain", "Skins = lerp(Skins, float3(0.018, 0.014, 0.011), saturate(1.15 - Told.z / 16) * smoothstep(0.30, 0.55, Grain + 0.1));\nCover *= Grain")
 #: A CROW IS BLACK and clearly darker than any floor. Only its beak (`beak` in `tools/models/death_crow.py`) and its small eyes are pale.
 CROW_SKIN = DRY + """
 float Beak = smoothstep(23.6, 24.6, Told.z), Eye = 1 - smoothstep(0.9, 1.3, length(Told.zw - float2(20.3, 3.4)));
@@ -1182,41 +1182,59 @@ Cover *= Own && Told.z < 0.02 ? 0 : Grain > Told.w * 1.05 ? 1 : 0;
 Glow = Own ? float3(0.62, 0.86, 1.00) * lerp(1.4, 4.5, Of.g) * Told.z : Skins * Lift;
 return Skins;
 """
-#: DIRTY FROST: crooked streaks of it from the middle outward (0), or one jagged seam along X (1); and a straight furrow without any (3). THE FLOOR'S STONES STAY VISIBLE between them and through
-#: them, as in `FROST` of `generate_hurting_floor.py`, whose frost it is. It shoots out at once and crumbles as it is closed. `Told` is as `EARTH` tells it.
+#: DIRTY FROST: stems of hoarfrost from the middle outward (0), or one jagged seam along X (1); and a straight furrow without any (3). THE FLOOR'S STONES STAY VISIBLE between them and
+#: through them. It shoots out at once and crumbles as it is closed. `Told` is as `EARTH` tells it.
 FROST_SKIN = """
 float Dots = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
 float Kind = floor(Told.z + 0.005), Narrow = max(frac(Told.z + 0.005) / 0.98, 0.02), Own = floor(Told.w + 0.005), Gone = frac(Told.w + 0.005) / 0.98;
 float2 Middle = (UV * 4 - 1) * 1.25, Right = DDX(Middle), Below = DDY(Middle);
 float Opens = 1 - pow(1 - saturate(Told.y / 0.16), 2), Soft = 1.5 * max(length(Right), length(Below));
-// SEVEN TO ELEVEN CROOKED STREAKS from where the point struck, no two of one length or width, each with two side branches: how deep in one of them a
-// place lies, 1 along its middle, 0 at its edge. A place counts only as far as the frost has run by now.
-float Deep = -1;
+if (Kind < 0.5 && Dots > 0.62)
+{
+    // NEVER THICKER THAN THIS, so that the stones and their joints are seen through it everywhere; and what is cut out costs nothing.
+    Cover = 0;
+    Rough = 1;
+    Glow = 0;
+    Skin = N;
+    return float3(0, 0, 0);
+}
+// HOARFROST AS IT GROWS ON A TWIG (Pale Vault): seven to eleven crooked stems from 40 cm beside the point outward, no two alike, each thinning out to a point, with
+// two side stems at every bend, and fine needles along both sides of all of them. No place is closed for more than 25 cm. Three metres are 1.
+float Grows = 0;
 if (Kind < 0.5)
 {
-    float Many = 7 + floor(4.99 * frac(Own * 0.618 + 0.3)), Runs = Opens * 1.1;
-    Deep = 1 - length(Middle) / 0.17;
+    const float Gap = 0.0155;
+    float Many = 7 + floor(4.99 * frac(Own * 0.618 + 0.3)), Runs = Opens * 1.1, Fuzz = 0.67 * Soft;
+    float2 Crooked = Middle + 0.13 * float2(Noise.Sample(NoiseSampler, Middle * 0.9 + float2(Own * 0.37, 0.2)).r - 0.63, Noise.Sample(NoiseSampler, Middle * 0.9 + float2(0.6, Own * 0.61)).r - 0.63);
     [loop] for (int Arm = 0; Arm < (int)Many; ++Arm)
     {
         float4 L = frac(sin(float4(Arm * 12.9 + Own * 7.1, Arm * 39.3 + Own * 3.7, Arm * 73.1 + Own * 5.3, Arm * 21.7 + Own * 9.1) + 1.7) * 43758.5453);
-        float Turn = 6.2832 * (Arm + 0.8 * (L.x - 0.5)) / Many + Own, Third = lerp(0.42, 0.98, Arm == 0 ? 1 : L.y * L.y * (3 - 2 * L.y)) / 3, Wide = lerp(0.050, 0.115, L.z), Bends = L.w > 0.5 ? 1 : -1;
-        float2 From = 0;
+        float Turn = 6.2832 * (Arm + 0.8 * (L.x - 0.5)) / Many + Own, First = 0.14 + 0.09 * L.z, Third = (lerp(0.48, 0.97, Arm == 0 ? 1 : L.y * L.y * (3 - 2 * L.y)) - First) / 3, Bends = L.w > 0.5 ? 1 : -1;
+        float2 From = First * float2(cos(Turn), sin(Turn));
         [loop] for (int Knee = 0; Knee < 3; ++Knee)
         {
-            float2 Lot = frac(sin(float2(Arm * 17.3 + Knee * 41.9 + Own * 2.3, Arm * 57.1 + Knee * 23.7 + Own * 6.1)) * 43758.5453), Way;
+            float2 Lot = frac(sin(float2(Arm * 17.3 + Knee * 41.9 + Own * 2.3, Arm * 57.1 + Knee * 23.7 + Own * 6.1)) * 43758.5453);
             Bends = -Bends;
-            sincos(Turn + Bends * (0.18 + 0.42 * Lot.x) * (Knee == 0 ? 0.5 : 1), Way.y, Way.x);
-            float h = clamp(dot(Middle - From, Way), 0, Third), Out = (Knee + h / Third) / 3;
-            Deep = max(Deep, (Out * 3 * Third < Runs ? 1 : -9) - length(Middle - From - Way * h) / (Wide * (1 - 0.80 * Out)));
-            From += Way * Third;
-            if (Knee < 2)
+            float Goes = Turn + Bends * (0.16 + 0.36 * Lot.x) * (Knee == 0 ? 0.5 : 1);
+            float2 Way = float2(cos(Goes), sin(Goes));
+            [loop] for (int Part = 0; Part < 3; ++Part)
             {
-                // A SIDE BRANCH where it bends, to the outer side of the bend.
-                float2 Off;
-                sincos(Turn + Bends * (0.65 + 0.55 * Lot.y), Off.y, Off.x);
-                float b = clamp(dot(Middle - From, Off), 0, Third * (0.45 + 0.6 * Lot.x));
-                Deep = max(Deep, ((Knee + 1) * Third + b < Runs ? 1 : -9) - length(Middle - From - Off * b) / (0.62 * Wide * (1 - 0.8 * b / Third)));
+                // THE STEM ITSELF (0) and its two side stems, one to each side.
+                float To = Part == 0 ? Goes : Goes + (Part == 1 ? Bends : -Bends) * (0.62 + 0.4 * frac(Lot.y * 7 + Part * 0.37)), Along = Part == 0 ? 0 : Third * (0.35 + 0.45 * (Part - 1) * Lot.y);
+                float Long = Part == 0 ? Third : Third * (0.45 + 0.6 * frac(Lot.x * 5 + Part * 0.61)) * (1 - 0.18 * Knee), Half = (0.010 + 0.009 * L.z) * (Part == 0 ? 1 : 0.6 * (1 - 0.25 * Knee));
+                float2 Dir = float2(cos(To), sin(To)), Off = Crooked - From - Way * Along;
+                float h = dot(Off, Dir), d = Off.y * Dir.x - Off.x * Dir.y, a = abs(d);
+                [branch] if (a < 0.05 && h > 0 && h < Long + 0.04 && First + Knee * Third + Along + h < Runs)
+                {
+                    float Thins = 1 - (Part == 0 ? (Knee + saturate(h / Long)) / 3 : saturate(h / Long)), Begins = Part == 0 && Knee == 0 ? smoothstep(-0.1, 0.45, h / Long) : 1;
+                    float Stem = h < Long ? smoothstep(-Fuzz, Fuzz, Half * Thins * Begins + 0.0015 - a) : 0;
+                    float s = (h - a * 0.75) / Gap + (d > 0 ? 0.5 : 0), Lucky = frac(sin(floor(s) * 12.9898 + (d > 0 ? 78.0 : 0) + (Arm * 31 + Knee * 3 + Part) * 7.77) * 43758.5453);
+                    float Needle = (0.030 + 0.011 * L.z) * (Part == 0 ? 1 : 0.75) * pow(max(Thins, 0.0001), 0.55) * Begins * (0.25 + 0.75 * Lucky);
+                    float Beside = h - a * 0.75 > 0 && h - a * 0.75 < Long && a < Needle ? smoothstep(-Fuzz, Fuzz, 0.0050 * (1 - a / Needle) - abs(frac(s) - 0.5) * Gap * 0.8) : 0;
+                    Grows = max(Grows, max(Stem, 0.95 * Beside));
+                }
             }
+            From += Way * Third;
         }
     }
 }
@@ -1252,12 +1270,8 @@ Cover = 0;
     }
     else
     {
-        // THE FROST OF DEATH'S GROUND THAT HURTS (`FROST` in `generate_hurting_floor.py`), as far as the streaks go: broken at their edges and ends, the stones
-        // seen between and through it. A little of its black earth where a streak is thickest.
-        float Edge = Deep + (A - 0.62) * 1.5 + (B - 0.62) * 0.9, Lies = smoothstep(-0.10, 0.30, Edge) * (Deep > -0.6 ? 1 : 0);
-        Rime = Lies * smoothstep(0.50, 0.78, Feathers + 0.06 * saturate(Edge));
+        Rime = min(0.68 * Grows * (0.72 + 0.45 * Fine), 0.70);
         Crack = 0;
-        Earth = 0.85 * smoothstep(0.75, 1.15, Edge) * smoothstep(0.66, 0.82, 0.55 * A + 0.45 * B);
     }
     float Stays = B * 1.0 > 1.25 * Gone - 0.10 ? 1 : 0;
     Rime *= Stays;
@@ -1266,7 +1280,9 @@ Cover = 0;
     Clods *= Stays;
     Highs[Step] = 2.2 * saturate(Rime) * (0.4 + Fine) - 2.5 * Crack - (Kind > 2.5 ? 7 : 1.5) * Earth + Earth * 3 * Fine + 5 * Clods * Fine;
     // DIRTY: of one colour with Death's ground that hurts, a third darker than it was (the coordinating session, 2026-12-26).
-    Skins = lerp(float3(0.30, 0.32, 0.31) * (0.6 + 0.5 * Grain), float3(0.17, 0.155, 0.135) * (0.5 + 0.8 * Grain), Clods);
+    Skins = Kind < 0.5 ? float3(0.150, 0.158, 0.152) * (0.55 + 0.7 * Grain) * (0.6 + 0.45 * smoothstep(0.45, 0.72, B)) : float3(0.30, 0.32, 0.31) * (0.6 + 0.5 * Grain);
+    // THE BROKEN PIECES ARE OF THE FLOOR, and as dark as it is.
+    Skins = lerp(Skins, float3(0.045, 0.041, 0.036) * (0.5 + 0.8 * Grain), Clods);
     Skins = lerp(lerp(Skins, float3(0.013, 0.0115, 0.010) * (0.5 + Fine), saturate(Earth * 1.2)), float3(0.006, 0.006, 0.006), saturate(Crack * 1.3));
     Rough = lerp(0.93, 0.6, saturate(Rime) * (1 - Earth));
     Cover = saturate(max(max(0.88 * Rime, Crack), max(0.95 * Earth, Clods)));

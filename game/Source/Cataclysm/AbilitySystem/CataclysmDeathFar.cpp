@@ -211,11 +211,13 @@ ACataclysmModelLook* FCataclysmDeathFar::FurrowOf(const AActor& User, const FVec
 ACataclysmModelLook* FCataclysmDeathFar::SplintersIn(const AActor& User, const FVector& From, const FVector& To, float WideCm, float Seconds)
 {
 	using namespace CataclysmDeathFarFile;
-	constexpr double ApartCm = 58.0;
+	constexpr double ApartCm = 72.0;
 	/** As fast as the furrow tears on: `FROST_SKIN` has it at the end after 0.33 seconds. */
 	constexpr double RunsSeconds = 0.33;
 	constexpr int32 Most = 36;
-	constexpr int32 Kinds = 3;
+	/** How long each of the three is as it is made. */
+	constexpr double MadeCm[] = {26.0, 20.0, 15.0};
+	constexpr int32 Kinds = UE_ARRAY_COUNT(MadeCm);
 	const FVector Way = (To - From).GetSafeNormal2D(UE_SMALL_NUMBER, User.GetActorForwardVector());
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, Way);
 	const double Long = FVector::Dist2D(From, To);
@@ -224,19 +226,21 @@ ACataclysmModelLook* FCataclysmDeathFar::SplintersIn(const AActor& User, const F
 	Pieces.Reserve(Many);
 	for (int32 Index = 0; Index < Many; ++Index)
 	{
-		// UNEVEN: some stand close together, some far apart, tall ones between short ones, and each leans its own way.
+		// UNEVEN: some stand close together, some far apart, tall ones between short ones, and each leans its own way, by 25 to 50 degrees.
 		const double Share = (Index + 0.10 + 0.90 * Uneven(Index, 0.618034)) / Many;
 		const FVector At = From + Way * (Long * Share) + Side * (WideCm * 0.5 * (Uneven(Index, 0.754878) - 0.5));
-		const FVector Up = (FVector::UpVector + Way * (0.75 * Uneven(Index, 0.569840) - 0.15) + Side * (0.9 * (Uneven(Index, 0.324718) - 0.5))).GetSafeNormal();
+		const FVector Leans = FRotator(0.0, 360.0 * Uneven(Index, 0.438579), 0.0).Vector() * (0.45 + 0.75 * Uneven(Index, 0.569840));
+		const FVector Up = (FVector::UpVector + Leans).GetSafeNormal();
 		FCataclysmModelPiece& Bone = Pieces.Add_GetRef(PartOf(ESign::Shard, Seconds, Index % Kinds));
-		// THE MODELS LIE ALONG THEIR X, with their middle at nought.
-		Bone.Stands = FTransform(FRotationMatrix::MakeFromXZ(Up, FRotator(0.0, 360.0 * Uneven(Index, 0.438579), 0.0).Vector()).ToQuat(), At);
-		Bone.OverTheFloorCm = 14.0f;
+		// THE MODELS LIE ALONG THEIR X, with their middle at nought, and are flat. THE BROAD SIDE LOOKS UP: that is the lit one, and turned at random two of three were black
+		// against the black earth (the film of 2026-12-30).
+		Bone.Stands = FTransform(FRotationMatrix::MakeFromXZ(Up, FVector::UpVector).ToQuat(), At);
 		Bone.LateSeconds = static_cast<float>(RunsSeconds * Share);
-		Bone.LengthCm = 110.0f;
-		// 12 TO 26 cm LONG AS THEY ARE MADE, which the game's camera hardly shows.
-		const double Tall = Uneven(Index, 0.819173);
-		Bone.SizeCm = 100.0f * static_cast<float>(2.6 + 2.6 * Tall * Tall);
+		Bone.LengthCm = 150.0f;
+		// 85 TO 145 cm LONG, and three quarters of that over the floor.
+		const double Tall = Uneven(Index, 0.819173), SizedCm = 85.0 + 60.0 * Tall * Tall;
+		Bone.OverTheFloorCm = static_cast<float>(0.25 * SizedCm * Up.Z);
+		Bone.SizeCm = static_cast<float>(100.0 * SizedCm / MadeCm[Index % Kinds]);
 		Bone.Own = static_cast<float>(Uneven(Index, 0.618034));
 	}
 	return ACataclysmModelLook::Show(User, Pieces);
@@ -264,6 +268,8 @@ ACataclysmModelLook* FCataclysmDeathFar::RibsAlong(const AActor& User, const FVe
 		Rib.Stands = FTransform((Side * (Aside > 0.0 ? 1.0 : -1.0) + Way * (0.8 * Uneven(Index, 0.569840) - 0.3)).ToOrientationQuat(), From + Way * Along + Side * Aside);
 		Rib.OverTheFloorCm = 0.0f;
 		Rib.LateSeconds = static_cast<float>(Along / RunsCmPerSecond);
+		// ALL SINK AT ONE MOMENT, however late each came.
+		Rib.Seconds = Seconds - Rib.LateSeconds;
 		Rib.LengthCm = 130.0f;
 		// 18 cm TALL AS IT IS MADE: nobody saw it at that size (the films of 2026-12-26). Now 70 to 115.
 		Rib.SizeCm = 100.0f * static_cast<float>(3.9 + 2.5 * Uneven(Index, 0.438579));

@@ -29,6 +29,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 	/** By its own name here: the engine has a class called FScene. */
 	using FScene = FCataclysmDeathScene;
 
+	constexpr const TCHAR* DeathBreathGoesIn = TEXT("/Game/Effects/Systems/Skills/NS_Death_Breath_Goes_In.NS_Death_Breath_Goes_In");
 	constexpr const TCHAR* DeathStab = TEXT("/Game/Effects/Systems/Skills/NS_Death_Stab.NS_Death_Stab");
 	constexpr const TCHAR* DeathButt = TEXT("/Game/Effects/Systems/Skills/NS_Death_Butt.NS_Death_Butt");
 	constexpr const TCHAR* DeathReap = TEXT("/Game/Effects/Systems/Skills/NS_Death_Reap.NS_Death_Reap");
@@ -230,9 +231,10 @@ namespace CataclysmSkillVisualsDeathSpearFile
 	/** 35: the crack runs on, and ribs snap up along both its sides. */
 	void RibsSnapUp(const FScene& Scene)
 	{
-		constexpr float StandSeconds = 1.6f;
+		/** THE RIBS STAY UNTIL THE CRACK GOES, and sink back into it as it closes. */
+		constexpr float StandSeconds = 2.6f;
 		constexpr float ToEachSideCm = 90.0f;
-		Scene.Shown.Add(FCataclysmDeathFar::SeamOf(Scene.User, Scene.Place.At, Scene.Place.Toward, ToEachSideCm * 1.5f, StandSeconds + 1.0f));
+		Scene.Shown.Add(FCataclysmDeathFar::SeamOf(Scene.User, Scene.Place.At, Scene.Place.Toward, ToEachSideCm * 1.5f, StandSeconds));
 		Scene.Shown.Add(FCataclysmDeathFar::RibsAlong(Scene.User, Scene.Place.At, Scene.Place.Toward, ToEachSideCm, StandSeconds));
 		DustRunsAlong(Scene, Scene.Place.At, Scene.Place.Toward, ToEachSideCm);
 	}
@@ -414,7 +416,7 @@ namespace CataclysmSkillVisualsDeathSpearFile
 		{TEXT("Death_Spear_Special"), FallsBehindIt, DeathLanceFalls, ESize::Length, LanceFallsCm, 24},
 		{TEXT("Death_Spear_Special"), EMoment::HoldsAPlace, DeathRunsOff, ESize::Body, BodyCm, 3},
 		{TEXT("Death_Spear_Special"), EMoment::Hit, DeathNick, ESize::Body, BodyCm, StruckAtOnce},
-		{TEXT("Death_Spear_Special"), EMoment::PaysFervour, DeathBreath, ESize::Length, BreathCm, 6},
+		{TEXT("Death_Spear_Special"), EMoment::PaysFervour, DeathBreathGoesIn, ESize::Length, BreathCm, 6},
 	};
 
 	const FCataclysmDeathLook Signs[] = {
