@@ -765,6 +765,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")
 	bool Covers(const FVector& Point) const;
 
+	/** The ground it covers, seen from above. */
+	struct FCataclysmBurningShape ShapeOnTheFloor() const;
+
 	/**
 	 * Turn every projectile inside this zone toward its centre, up to this many degrees a second; zero turns none.
 	 * Singularity Wells' "pull ... projectiles toward them". Issues #1605 and #41.
@@ -1155,7 +1158,6 @@ private:
 	/** What the floor is made to look like, or `OfItsType` where it burns or another drawing shows it. */
 	ECataclysmFloorKind FloorItLies() const;
 	void LayTheFloor(ECataclysmFloorKind Kind);
-	struct FCataclysmBurningShape ShapeOnTheFloor() const;
 	TWeakObjectPtr<class ACataclysmHurtingFloor> HurtingFloor;
 	ECataclysmFloorKind FloorKind = ECataclysmFloorKind(0);
 	bool bBurnsSoon = false;

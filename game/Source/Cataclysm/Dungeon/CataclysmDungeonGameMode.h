@@ -6957,7 +6957,10 @@ private:
 	bool ChooseObstacleCells(const class ACataclysmPlayerCharacter* Player, int32 Side, TArray<FIntPoint>& Out,
 							 float FurthestCm = 0.0f) const;
 
-	/** Cryptquake's skeletons, standing round the rim of a pit that has just opened. None has begun its climb yet. */
+	/** As many of a pit's skeletons as there is room for begin to climb out, each with its mark. How many; the rest come on a later beat. */
+	int32 BringTheSwarm(ACataclysmFloorObstacle& Pit);
+
+	/** Those skeletons, standing round the pit's rim, no two in one place. None has begun its climb yet. */
 	TArray<ACataclysmEnemyCharacter*> RaiseTheSwarmRound(const ACataclysmFloorObstacle& Pit);
 
 	/** `CellsTheFloorHolds` and the cells of every warning still pending but `Except`. */

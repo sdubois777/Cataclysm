@@ -84,7 +84,9 @@ Glow = Pale * 0.32 * smoothstep(0.35, 0.95, b.a) * (1 - a.a) * saturate(1 - Age 
 return Base;
 """
 #: What `ACataclysmLowFog` sets. `Most` is what ONE of its sheets hides at its thickest.
-FOG_NUMBERS = {"Most": 0.15, "Bright": 0.22, "Wind": 37.0, "Wide": 1000.0, "SoftCm": 30.0}
+FOG_NUMBERS = {"Most": 0.15, "Bright": 0.22, "Wind": 37.0, "Wide": 1000.0, "SoftCm": 30.0, "Left": 0.3}
+#: `ACataclysmLowFog::MostThinned` patches of ground that hurts: X and Y of the middle, and how far each reaches. None reaches anywhere until the game says so.
+THIN = tuple(f"Thin{each}" for each in range(8))
 #: BANKS WITH BARE FLOOR BETWEEN THEM, torn into threads. The sheets share the banks and each has threads of its own, which drift at another speed: seen from above
 #: that is what gives it height. IT ENDS SOFTLY at whatever stands in it, so no sheet cuts a leg off with a line.
 FOG = """
@@ -94,9 +96,13 @@ float Warp = Noise.Sample(NoiseSampler, q * 0.40 + Sheet.x * 0.37 + Now * 0.003)
 float Bank = Noise.Sample(NoiseSampler, (Where.xy - Way * 0.8) / Wide * 0.42 + Warp * 0.16 + Sheet.x * 0.012).r;
 float Threads = Noise.Sample(NoiseSampler, q * float2(1.1, 0.75) + Warp * 0.30 + Sheet.x * 0.61 - Now * 0.006).r;
 float Thick = smoothstep(0.60, 0.84, Bank) * saturate(0.60 + 2.8 * (Threads - 0.62));
-Cover = Most * Thick * saturate(Sheet.y) * saturate((Behind - Before) / SoftCm);
+// OVER GROUND THAT HURTS LITTLE OF IT IS LEFT, and all of it again a metre beyond.
+float Here = 1;
+#define THIN(Patch) if (Patch.z > 0) Here = min(Here, lerp(Left, 1, smoothstep(Patch.z, Patch.z + 100, length(Where.xy - Patch.xy))));
+PATCHES
+Cover = Most * Thick * Here * saturate(Sheet.y) * saturate((Behind - Before) / SoftCm);
 return float3(0.86, 1.0, 0.90) * Bright;
-"""
+""".replace("PATCHES", "\n".join(f"THIN({name})" for name in THIN))
 
 
 def pictures() -> dict:
@@ -136,6 +142,14 @@ def numbers(g, asked: dict) -> dict:
     return {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value) for name, value in asked.items()}
 
 
+def place(g, name: str):
+    """A vector the game sets, without its fourth number."""
+    given = g.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0))
+    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(given, only, "")
+    return only
+
+
 def whole(g, name: str, kind):
     """One of the game's pictures, handed to our own words."""
     there = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{name}") or fx.stop(f"{name} is not there")
@@ -172,7 +186,7 @@ def fog() -> None:
     asked = {"Where": g.node(unreal.MaterialExpressionWorldPosition), "Now": g.node(unreal.MaterialExpressionTime),
              "Sheet": g.node(unreal.MaterialExpressionTextureCoordinate), "Behind": g.node(unreal.MaterialExpressionSceneDepth),
              "Before": g.node(unreal.MaterialExpressionPixelDepth), "Noise": whole(g, "T_FX_Noise", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS),
-             **numbers(g, FOG_NUMBERS)}
+             **numbers(g, FOG_NUMBERS), **{name: place(g, name) for name in THIN}}
     its = code(g, FOG, asked, THREE, (("Cover", ONE),))
     g.out((its, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out((its, "Cover"), unreal.MaterialProperty.MP_OPACITY)

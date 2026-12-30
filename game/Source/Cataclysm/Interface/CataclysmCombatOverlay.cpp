@@ -5,6 +5,7 @@
 #include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmCryptSkeletonCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Interface/CataclysmHUD.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -953,7 +954,9 @@ FString UCataclysmCombatOverlay::HarbingerTextFor(const AActor* Actor)
 FString UCataclysmCombatOverlay::RisenTextFor(const AActor* Actor)
 {
 	// AND A RISEN OF THE DEATH ARENA, which a headstone raised. Slice 2b of the Death boss.
-	return UCataclysmRisenImps::ShowsRisen(Actor) || (Actor && Actor->IsA<ACataclysmGraveRisenCharacter>())
+	// NOT A SKELETON OF CRYPTQUAKE, which has the Risen's body and is one of the floor's creatures.
+	return UCataclysmRisenImps::ShowsRisen(Actor)
+			|| (Actor && Actor->IsA<ACataclysmGraveRisenCharacter>() && !Actor->IsA<ACataclysmCryptSkeletonCharacter>())
 		? FString(TEXT("Risen")) : FString();
 }
 

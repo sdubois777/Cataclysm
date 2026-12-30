@@ -12985,7 +12985,18 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 	// A PIT, AND THE SWARM OUT OF IT: over its rim on every side, none in it. Raised by a rule, so the swarm never holds
 	// the floor uncleared.
 	++CryptquakeSections;
-	const TArray<ACataclysmEnemyCharacter*> Swarm = RaiseTheSwarmRound(*Obstacle);
+	Obstacle->StillToCome = Effects::CryptquakeCreaturesPerSection;
+	const int32 Came = BringTheSwarm(*Obstacle);
+	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d skeleton(s) climb out of it, %d wait for room%s"),
+		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Came, Obstacle->StillToCome,
+		   Obstacle->Pit() ? TEXT("") : TEXT("; ITS PICTURE IS NOT THERE"));
+}
+
+int32 ACataclysmDungeonGameMode::BringTheSwarm(ACataclysmFloorObstacle& Pit)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	const TArray<ACataclysmEnemyCharacter*> Swarm = RaiseTheSwarmRound(Pit);
+	Pit.StillToCome -= Swarm.Num();
 
 	// THE SWARM SEEN RISING, issue #2989 (the owner, 2026-11-29, "Hole + swarm (Rec.)": the collapse raises it, both made
 	// visible): a Death mark under each for Grave Tide's second and a half, and a log line for the collapse.
@@ -13008,9 +13019,7 @@ void ACataclysmDungeonGameMode::RaiseOrCancel(ACataclysmFloorObstacle* Obstacle)
 		// FROM UNDER THE FLOOR UP TO WHERE IT STANDS NOW. It does nothing hostile until then, and can be struck.
 		Risen->BeginTheClimb(Risen->GetActorLocation().Z);
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("Cryptquake: section %d of %d collapsed on floor %d and %d skeleton(s) climb out of it%s"),
-		   CryptquakeSections, Effects::CryptquakeMostSections, FloorNumber, Swarm.Num(),
-		   Obstacle->Pit() ? TEXT("") : TEXT("; ITS PICTURE IS NOT THERE"));
+	return Swarm.Num();
 }
 
 TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(const ACataclysmFloorObstacle& Pit)
@@ -13018,12 +13027,29 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(
 	using Effects = UCataclysmDungeonModifierEffects;
 	TArray<ACataclysmEnemyCharacter*> Swarm;
 	const FVector Middle = Pit.GetActorLocation();
-	const APlayerController* const Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	const APawn* const Player = Controller ? Controller->GetPawn() : nullptr;
+
+	// NEVER TWO BODIES IN ONE PLACE: whoever lives and stands here now, and every place already chosen.
+	TArray<FVector> Taken;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It))
+		{
+			Taken.Add(It->GetActorLocation());
+		}
+	}
+	TArray<FVector> Places;
+	const auto TakeIfFree = [&](const FVector& Here)
+	{
+		if (Places.Num() < Pit.StillToCome
+			&& !Taken.ContainsByPredicate([&](const FVector& Other) { return FVector::Dist2D(Here, Other) < 2.0f * Effects::CryptquakeSwarmRoomCm; }))
+		{
+			Places.Add(Here);
+			Taken.Add(Here);
+		}
+	};
 
 	// PLACES ALL ROUND THE RIM, IN AN ORDER BY CHANCE, a second row of them behind the first for a pit with a wall beside it. Each has
-	// ground under it with room for a body, and none is under the player.
-	TArray<FVector> Places;
+	// ground under it with room for a body.
 	for (const float BeyondCm : {Effects::CryptquakeSwarmBeyondTheRimCm, Effects::CryptquakeSwarmBeyondTheRimCm * 2.5f})
 	{
 		TArray<FVector> Row;
@@ -13033,7 +13059,7 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(
 			const double Angle = UE_TWO_PI * (Way + FMath::FRandRange(-0.3f, 0.3f)) / Ways;
 			const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
 			const FVector Here = Middle + Out * (Pit.HalfWidthCm() / FMath::Max(FMath::Abs(Out.X), FMath::Abs(Out.Y)) + BeyondCm);
-			bool bFits = !IsValid(Player) || FVector::Dist2D(Here, Player->GetActorLocation()) > 2.0f * Effects::CryptquakeSwarmRoomCm;
+			bool bFits = true;
 			for (const FVector2D& Aside : {FVector2D(0.0, 0.0), FVector2D(1.0, 1.0), FVector2D(1.0, -1.0), FVector2D(-1.0, 1.0), FVector2D(-1.0, -1.0)})
 			{
 				const FIntPoint Cell = CurrentFloor->CellOfWorld(Here + FVector(Aside * Effects::CryptquakeSwarmRoomCm, 0.0));
@@ -13048,12 +13074,15 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(
 		{
 			Row.Swap(FMath::RandHelper(Left), Left - 1);
 		}
-		Places.Append(Row);
+		for (const FVector& Here : Row)
+		{
+			TakeIfFree(Here);
+		}
 	}
-	if (Places.Num() < Effects::CryptquakeCreaturesPerSection)
+	if (Places.Num() < Pit.StillToCome)
 	{
-		// TOO MUCH ROCK ROUND IT: THE FLOOR CELLS NEAREST IT AS WELL, every one within a cell's width of being the nearest. Issue #2219: a
-		// collapse must bring its swarm wherever it is, for it comes once and there is no later beat to try again on.
+		// TOO MUCH ROCK ROUND IT: THE FLOOR CELLS NEAREST IT AS WELL, every one within a cell's width of being the nearest (issue #2219).
+		// WHOEVER HAS NO PLACE EVEN SO COMES ON A LATER BEAT, when those before it have gone after the player.
 		const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
 		TArray<FVector> Cells;
 		double Nearest = TNumericLimits<double>::Max();
@@ -13066,17 +13095,17 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(
 			}
 		}
 		Cells.RemoveAll([&](const FVector& Cell) { return FVector::Dist2D(Cell, Middle) > Nearest + FCataclysmFloorGenerator::CellSizeCm; });
-		for (int32 Which = 0; !Cells.IsEmpty() && Places.Num() < Effects::CryptquakeCreaturesPerSection; ++Which)
+		for (const FVector& Cell : Cells)
 		{
-			Places.Add(Cells[Which % Cells.Num()]);
+			TakeIfFree(Cell);
 		}
 	}
 
 	FCataclysmEnemyPlacement Placement;
 	Placement.Creature = ECataclysmDungeonCreature::Imp;
-	for (int32 Which = 0; Which < FMath::Min(Places.Num(), Effects::CryptquakeCreaturesPerSection); ++Which)
+	for (const FVector& Place : Places)
 	{
-		Placement.Cell = CurrentFloor->CellOfWorld(Places[Which]);
+		Placement.Cell = CurrentFloor->CellOfWorld(Place);
 		// THEY SEE THE PLAYER FROM ANYWHERE A SECTION CAN FALL, whatever the floor lets the others see: they come for them.
 		ACataclysmEnemyCharacter* const Risen = SpawnPlacedCreature(
 			Placement, FMath::Max(FloorBrief.SightRadiusMultiplier, Effects::GraveTideSightMultiplier), Effects::CryptquakeCreatureRung,
@@ -13085,7 +13114,7 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::RaiseTheSwarmRound(
 		{
 			continue;
 		}
-		Risen->SetActorLocation(FVector(Places[Which].X, Places[Which].Y, Risen->GetActorLocation().Z));
+		Risen->SetActorLocation(FVector(Place.X, Place.Y, Risen->GetActorLocation().Z));
 		Risen->bRaisedByARule = true;
 		CreaturesRaisedByARule.Add(Risen);
 		FloorEnemies.Add(Risen);
@@ -13111,6 +13140,10 @@ void ACataclysmDungeonGameMode::StepFloorObstacles(ACataclysmPlayerCharacter* Pl
 		if (!One->Pit())
 		{
 			One->DrawThePit();
+		}
+		if (One->StillToCome > 0)
+		{
+			BringTheSwarm(*One);
 		}
 	}
 
@@ -30870,6 +30903,10 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 					"that can move regains %g%% of its maximum a second, and %s."),
 			   FloorNumber, Effects::NecroticGroundHealingLessPercent, *Burn,
 			   Effects::NecroticGroundCreatureRegenPercentPerSecond, *BossesRegain);
+	}
+	if (IsValid(NecroticGroundFog))
+	{
+		NecroticGroundFog->ThinOverWhatHurts(Player->GetActorLocation());
 	}
 
 	// THE HEALING CUT, ALWAYS, BECAUSE THE PLAYER IS ALWAYS IN THE FOG, and written only when it changes, Withered

@@ -20,8 +20,8 @@ art pack) or "built" (already in the game).** The War Cataclysm's boss is propos
 - **The three sources read for the headstones give no time in seconds.** None says how often a spawner makes a
   creature or how long one takes to break. One gives a ratio of health. So a headstone's health, its timer and the
   schedule are judgements. See "What the research settles, and what it does not".
-- **A ground marker is drawn over Necrotic Ground's fog**, since 2026-12-30. Until then the fog hid up to 70% of what lay
-  under it. The rule that every attack can be seen comes first.
+- **A red warning is drawn over Necrotic Ground's fog**, since 2026-12-30. Ground that hurts lies under the fog, which thins
+  out over it. Until then the fog hid up to 70% of what lay under it. The rule that every attack can be seen comes first.
 - **How far the game's pull goes is not known.** The game has one: the Wraith's Soul Grab is `ForcedMovement=Pull`
   in the design document, and that name is in `CataclysmSkillShape.cpp`. Whether it can pull for 3 seconds without
   stopping, and pull many creatures at once, was not read.
