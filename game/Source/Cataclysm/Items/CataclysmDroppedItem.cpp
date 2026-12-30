@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmAutoLoot.h"
 #include "Items/CataclysmMawGear.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
@@ -815,6 +816,8 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 	// kill drops at the same moment.
 	const TArray<FCataclysmWeaponCarrying> HeldWeapons = PlayerHeldWeapons(World);
 
+	FCataclysmAutoLoot AutoLoot(World, Together);
+
 	int32 Spawned = 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -839,6 +842,13 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 		// THE MAW MAY EAT IT BEFORE IT REACHES THE FLOOR (2026-12-22), and so before any loot filter. IT COUNTS AS GIVEN: the
 		// points came instead of it, so no caller replaces it.
 		if (UCataclysmMawGear::EatsTheDrop(World, Item, Bases, Affixes))
+		{
+			++Spawned;
+			continue;
+		}
+
+		// AND AUTO-LOOT SELLS OR DISMANTLES IT when the loot filter would hide it (#2846, 2026-12-30). GIVEN TOO.
+		if (AutoLoot.Takes(Item))
 		{
 			++Spawned;
 			continue;
@@ -1123,10 +1133,12 @@ FCataclysmHoardDropped UCataclysmDropSpawner::SpawnTheHoardFor(UWorld* World, in
 
 	const int32 Total = Rolled.Num() + ByKind.Num();
 	int32 Place = 0;
+	FCataclysmAutoLoot AutoLoot(World, /*InMagicFind=*/0.0f); // The magic find the hoard's gear is rolled at.
 	for (const FRolled& Each : Rolled)
 	{
 		// THE MAW MAY EAT ONE OF THESE TOO, as any piece that drops.
-		if (UCataclysmMawGear::EatsTheDrop(World, Each.Item, Bases, Affixes))
+		// AND AUTO-LOOT TAKES WHAT THE FILTER HIDES.
+		if (UCataclysmMawGear::EatsTheDrop(World, Each.Item, Bases, Affixes) || AutoLoot.Takes(Each.Item))
 		{
 			++Place;
 			continue;

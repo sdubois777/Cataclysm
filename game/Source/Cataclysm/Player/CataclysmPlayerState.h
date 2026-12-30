@@ -15,6 +15,7 @@
 #include "CataclysmPlayerState.generated.h"
 
 class UDataTable;
+struct FCataclysmAutoLootTally;
 class UCataclysmAbilitySystemComponent;
 class UCataclysmVitalAttributeSet;
 class UCataclysmPrimaryAttributeSet;
@@ -87,6 +88,12 @@ public:
 
 	/** What the screen says of the pieces eaten in the last `UCataclysmMawGear::LineSeconds`. */
 	FString GearEatenLineAt(float WorldSeconds) const;
+
+	/** Auto-Loot took these pieces: added to its line while that stands, and a new line otherwise (2026-12-30). */
+	void NoteAutoLoot(const FCataclysmAutoLootTally& Taken);
+
+	/** What the screen says of them until `FCataclysmAutoLoot::LineSeconds` after the last. */
+	FString AutoLootLineAt(float WorldSeconds) const;
 
 	/** How many a character may spend altogether. Its level. */
 	int32 AttributePointsAvailable() const;
@@ -1291,6 +1298,10 @@ protected:
 
 	/** What the screen says of each piece eaten lately, and when it was. */
 	TArray<TPair<FString, float>> GearEatenLines;
+
+	/** See `NoteAutoLoot`: what its line counts, and when the last piece was taken. Never saved. */
+	TSharedPtr<FCataclysmAutoLootTally> AutoLootTaken;
+	float AutoLootAtSeconds = 0.0f;
 
 	/**
 	 * REPLICATED, because the client's own screens read it: which six skills

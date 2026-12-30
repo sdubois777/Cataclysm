@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmWadeIn.h"
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
+#include "Items/CataclysmAutoLoot.h"
 #include "Items/CataclysmMawGear.h"
 #include "Character/CataclysmBodyParts.h"
 #include "Character/CataclysmBodySlide.h"
@@ -1438,6 +1439,8 @@ void ACataclysmHUD::DrawSkillBar()
 			  UCataclysmMawPrey::DisplayLine(Cataclysm),
 			  // AND WHAT IT HAS JUST EATEN OF THE GEAR THAT DROPPED (2026-12-22).
 			  UCataclysmMawGear::DisplayLine(Cataclysm),
+			  // AND WHAT AUTO-LOOT HAS JUST SOLD OR DISMANTLED (2026-12-30).
+			  FCataclysmAutoLoot::DisplayLine(Cataclysm),
 			  // AND THE ENEMY MODIFIERS WORN, each with its seconds left. Wearer of the Dead, the Death trees' slice C4d3
 			  // (2026-11-25), as ruled (W6).
 			  UCataclysmFervour::WornModifiersLine(Cataclysm)})

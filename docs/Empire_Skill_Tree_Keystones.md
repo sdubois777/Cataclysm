@@ -187,7 +187,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 - **Collapsed Passages (Max 25 pts):** -1 floors to dungeons per point.
 - **Manifest Wealth (Max 25 pts):** +1% Magic Find per floor cleared in the current dungeon.
 - **NOTABLE: Field Depot (Rank 3):** A Stash appears every 5 floors.
-- **DECISION NOTABLE: Auto-Seller:** Items hidden by your loot filter are automatically sold for 25% gold value **OR** **Auto-Shatter:** Items hidden by your loot filter are automatically converted into crafting materials upon drop.
+- **DECISION NOTABLE: Auto-Seller:** Items hidden by your loot filter are automatically sold for 25% gold value **OR** **Auto-Shatter:** Items hidden by your loot filter are automatically converted into crafting materials upon drop. The choice is made when Auto-Loot is bought and can be changed between dungeons (built 2026-12-30).
 - **NOTABLE: One-Day Specialist:** If run time reduced to half of the dungeons floors, all Explorer Loot modifiers doubled for that dungeon.
 - **NOTABLE: Sovereign's Haste:** Gain 2% additional experience per point per active Cataclysm.
 

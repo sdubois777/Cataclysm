@@ -77,7 +77,7 @@ basic_expl_t4c,Explorer,basic,Infinite Depths,"+2 floors per active Cataclysm ty
 basic_expl_t4d,Explorer,basic,Speed Runner,+5% bonus Loot Quantity per 2 full days under default run time per point (cap 100%).,10,0,474.3789753216546,354.55339324044655,,,,,,,,,,
 basic_expl_t4e,Explorer,basic,Dungeon Legend,+1% Magic Find per 5 unique dungeons cleared this run per point.,10,0,339.9754395192499,515.7212039824788,,,,,,,,,,
 basic_expl_t4g,Explorer,basic,Plunderer's Eye,+2% chance per point for any enemy to drop a crafting material.,10,0,258.4730954165837,504.11885987981253,,,,,,,,,,
-keystone_0000002u,Explorer,keystone,Auto-Loot,Pick between selling or scrapping loot hidden by your loot filter.,1,0,379.19982501090493,403.270144454842,"a loot filter, which the game does not have",,,,,,,,,
+keystone_0000002u,Explorer,keystone,Auto-Loot,Pick between selling or scrapping loot hidden by your loot filter.,1,0,379.19982501090493,403.270144454842,,Auto-Seller,Items hidden by loot filter automatically sold for 25% gold value.,,Auto-Shatter,Items hidden by loot filter automatically converted into crafting materials upon drop.,,,,
 keystone_0000002w,Explorer,keystone,One-Day Specialist,"If run time reduced to half of the dungeons floors, all Explorer Loot modifiers doubled for that dungeon.",1,0,549.1265303113066,347.8702427571634,,,,,,,,,,
 keystone_0000002x,Explorer,basic,Sovereign's Haste,Gain 2% additional experience per point per active Cataclysm.,10,0,132.67940251578608,305.8834094929275,,,,,,,,,,
 capstone_0000002y,Explorer,capstone,The Cartographer's Blessing,"For every city with an Explorer city upgrade, loot quantity and rarity are increased by 5%.",1,200,586.8377505897934,543.0300879521333,,,,,,,,,,

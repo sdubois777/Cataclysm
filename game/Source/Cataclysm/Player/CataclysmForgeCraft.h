@@ -561,6 +561,14 @@ public:
 	 */
 	static FCataclysmForgeDismantle DismantlePlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
 
+	/** The same for a piece that is in no cell: one that is about to drop, which Auto-Loot dismantles (2026-12-30). */
+	static FCataclysmForgeDismantle DismantlePlanOf(const UObject* WorldContext, const FCataclysmItem& Item);
+
+	/** Learns what a dismantle taught, and saves nothing. True when the account's record changed, which the caller saves; a
+	 *  Solo Self-Found character's learning is in its character record. */
+	static bool LearnWhatWasTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught,
+								   const TArray<FName>& Enchantments);
+
 	/**
 	 * Dismantle the carried piece at a target, through `DoItemCraft`, instantly (D2): no gold, no days, no residue, no
 	 * material. Its yield is drawn from the item as it stood and the run's day, on `AffixCraftSeed` with

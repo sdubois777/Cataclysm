@@ -621,6 +621,13 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.ExaltedChancePerResidueStep += Total;
 			Bonuses.ExaltedResidueCap = FMath::Max(Bonuses.ExaltedResidueCap, Row->Cap);
 			break;
+		// AUTO-LOOT'S TWO OPTIONS, issue #2846: one is chosen, so at most one of these is met.
+		case ECataclysmEmpireTreeEffect::HiddenDropsSold:
+			Bonuses.HiddenDropsSoldShare += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::HiddenDropsDismantled:
+			Bonuses.bHiddenDropsDismantled |= Total > 0.0f;
+			break;
 		// #47 SLICE F6b: the forge's materials, three chances drawn once a craft (`UCataclysmForge::KeepingOn`).
 		case ECataclysmEmpireTreeEffect::LowTierMaterialKeptChance:
 			Bonuses.LowTierMaterialKeptChance += Total;
@@ -1539,7 +1546,8 @@ FString UCataclysmEmpireTree::RefusalForChoosingOption(const UDataTable* NodeTab
 		return FString::Printf(TEXT("%s is not a node of the empire upgrade tree."), *Node.ToString());
 	}
 
-	if (!CataclysmEmpireTreeTables::IsCentreCapstone(*Row))
+	const bool bCapstone = CataclysmEmpireTreeTables::IsCentreCapstone(*Row);
+	if (!bCapstone && Row->Option1Name.IsEmpty())
 	{
 		return FString::Printf(TEXT("%s offers no choice."), *Row->NodeName);
 	}
@@ -1547,13 +1555,20 @@ FString UCataclysmEmpireTree::RefusalForChoosingOption(const UDataTable* NodeTab
 	const FString& Name = CataclysmEmpireTreeTables::OptionField(*Row, Option, /*bWaitsOn=*/false);
 	if (Name.IsEmpty())
 	{
-		return FString::Printf(TEXT("Choose 1, 2 or 3, not %d."), Option);
+		return bCapstone ? FString::Printf(TEXT("Choose 1, 2 or 3, not %d."), Option)
+						 : FString::Printf(TEXT("Choose 1 or 2, not %d."), Option);
 	}
 
 	const FString& Needs = CataclysmEmpireTreeTables::OptionField(*Row, Option, /*bWaitsOn=*/true);
 	if (!Needs.IsEmpty())
 	{
 		return FString::Printf(TEXT("%s cannot be chosen yet: it needs %s."), *Name, *Needs);
+	}
+
+	// A KEYSTONE'S CHOICE IS OPEN WHILE ITS POINT IS HELD, one already made or not (`OffersAKeystoneChoice`).
+	if (!bCapstone)
+	{
+		return Allocation.PointsIn(Node) > 0 ? FString() : FString::Printf(TEXT("Buy %s first."), *Row->NodeName);
 	}
 
 	// A CHOICE STANDS UNTIL A RESPEC, which clears all four (the coordinating session's Q3). Choosing again would be a
@@ -1728,6 +1743,14 @@ bool UCataclysmEmpireTree::IsCentreCapstone(const UDataTable* NodeTable, FName N
 {
 	const FCataclysmEmpireTreeNodeRow* Row = FindNode(NodeTable, Node);
 	return Row && CataclysmEmpireTreeTables::IsCentreCapstone(*Row);
+}
+
+bool UCataclysmEmpireTree::OffersAKeystoneChoice(const UDataTable* NodeTable,
+												 const FCataclysmPassiveAllocation& Allocation, FName Node)
+{
+	const FCataclysmEmpireTreeNodeRow* Row = FindNode(NodeTable, Node);
+	return Row && !CataclysmEmpireTreeTables::IsCentreCapstone(*Row) && !Row->Option1Name.IsEmpty()
+		&& Allocation.PointsIn(Node) > 0;
 }
 
 bool UCataclysmEmpireTree::AwaitsAnOptionChoice(const UDataTable* NodeTable,

@@ -2268,10 +2268,10 @@ struct FCataclysmEmpireTreeNodeRow : public FTableRowBase
 	FString WaitsOn;
 
 	/**
-	 * A centre capstone's three choices: each one's name, what it does, and what it waits on, as `WaitsOn` above.
+	 * A node's choices: each one's name, what it does, and what it waits on, as `WaitsOn` above.
 	 *
-	 * EMPTY FOR EVERY OTHER NODE. Auto-Loot, a keystone, offers two options in the source file; they are not carried,
-	 * as a class tree's keystone's would not be, and the node is refused as a whole until a loot filter exists.
+	 * THREE FOR A CENTRE CAPSTONE, one of which is chosen before its point is bought. TWO FOR AUTO-LOOT, a keystone
+	 * (2026-12-30), bought first and chosen after. Empty for every other node.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Empire Tree|Capstone")
 	FString Option1Name;
@@ -2828,6 +2828,11 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	 *  row's cap of 20% (Residue Mastery, the owner's text of 2026-12-17), by
 	 *  `UCataclysmEmpireTree::ExaltedChanceFromResidueFor`. Empire tree slices 6 and 7. */
 	ExaltedChancePerResidueStep,
+
+	/** Auto-Loot's two options, issue #2846: Auto-Seller sells each drop the loot filter hides, as it drops, for this share
+	 *  of what the merchant pays (0.25), and Auto-Shatter dismantles it. `FCataclysmAutoLoot`. */
+	HiddenDropsSold,
+	HiddenDropsDismantled,
 };
 
 /**

@@ -5903,7 +5903,6 @@ EMPIRE_TREE_SYSTEMS = {
     "loot chest": "a loot chest on a dungeon floor, which the game does not have",
     "stash": "a stash inside dungeons, which the game does not have",
     "modifier reroll": "dungeon modifier rerolls, which the game does not have",
-    "loot filter": "a loot filter, which the game does not have",
     "destroy upgrade": ("a city screen action that destroys a city upgrade, "
                         "which the game does not have"),
     # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
@@ -6059,6 +6058,9 @@ EMPIRE_TREE_BUILT = {
     # The two dismantle nodes, issue #2848 slice S2, ruled by the coordinating session on 2026-11-22. Built outside
     # #2741's slices, so the number is the issue's.
     "Salvage Protocol": 2848, "Disassembly Expert": 2848,
+    # #2846 slice LF3, built 2026-12-30: the keystone and its two options, which
+    # had waited on the loot filter since before the game had one.
+    "Auto-Loot": 2846, "Auto-Seller": 2846, "Auto-Shatter": 2846,
 }
 
 #: EVERY NODE AND OPTION THAT CANNOT BE BOUGHT YET, by name, with the key of the
@@ -6076,7 +6078,6 @@ EMPIRE_TREE_REFUSED = {
     "Supply Caches": "loot chest", "Field Depot I": "stash",
     "Field Depot II": "stash", "Field Depot III": "stash",
     "Gamble": "modifier reroll",
-    "Auto-Loot": "loot filter",
     # Treasury. Slice 6 built every node its gold rules reach (6a eleven, 6b
     # five, 6c five, 6d two, 6e two, 2026-11-20) and slice 7 the four that read a
     # Treasurer city upgrade (2026-11-21); the rest wait on what their text needs
@@ -6176,7 +6177,8 @@ def empire_tree_nodes(_book=None) -> list[dict]:
 
         branch = _empire_branch(node)
         name = clean(body.get("name", ""))
-        options = body.get("options", []) if kind == "capstone" else []
+        # THE FOUR CENTRE CAPSTONES AND AUTO-LOOT, a keystone that is a decision too.
+        options = body.get("options", [])
         if branch == EMPIRE_CENTRE:
             threshold = int(body.get("threshold") or 0)
             if threshold <= 0:
@@ -6189,10 +6191,11 @@ def empire_tree_nodes(_book=None) -> list[dict]:
 
         # A CENTRE CAPSTONE IS BOUGHT BY TAKING ONE OF ITS OPTIONS, so the
         # options are what is classified and the capstone itself is not. A
-        # branch capstone has no options and is classified like any node.
+        # branch capstone has no options and is classified like any node. AUTO-LOOT
+        # IS BOUGHT FIRST AND CHOSEN AFTER, so it is classified and its options too.
+        named.update(clean(option.get("name", "")) for option in options)
         if branch == EMPIRE_CENTRE:
             waits_on = ""
-            named.update(clean(option.get("name", "")) for option in options)
         else:
             waits_on = _empire_waits_on(name)
             named.add(name)
@@ -6218,7 +6221,7 @@ def empire_tree_nodes(_book=None) -> list[dict]:
                 option.get("description", ""))
             row[f"Option{index + 1}WaitsOn"] = (
                 _empire_waits_on(option_name)
-                if branch == EMPIRE_CENTRE and option_name else "")
+                if option_name else "")
         out.append(row)
 
     if not out:
@@ -6449,6 +6452,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "ExperiencePerFloorAdded", "ExperiencePerActiveType",
     # Empire tree slices 6 and 7: Flawless Production and Residue Mastery, the chance a craft makes the piece Exalted.
     "ExaltedChance", "ExaltedChancePerResidueStep",
+    # #2846 slice LF3: Auto-Loot's Auto-Seller and Auto-Shatter.
+    "HiddenDropsSold", "HiddenDropsDismantled",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6792,6 +6797,13 @@ EMPIRE_TREE_EFFECTS = {
     # yields, fragments, Dust and base stones, and neither raises the refund of stones spent on upgrades.
     "Salvage Protocol": [("DismantleMaterialsIncreased", 0.025)],
     "Disassembly Expert": [("DismantleMaterialsIncreasedMasterfulAndAbove", 0.20)],
+    # #2846 slice LF3, the owner's words of 2026-12-27: "Auto loot doesn't let you
+    # pick between dismantle or gold? Does it work?" The keystone itself does
+    # nothing until one of its two options is chosen. AUTO-SELLER pays 25% of what
+    # the merchant would for each item the loot filter hides, as it drops;
+    # AUTO-SHATTER dismantles it, whole. C++: `FCataclysmAutoLoot`.
+    "Auto-Seller": [("HiddenDropsSold", 0.25)],
+    "Auto-Shatter": [("HiddenDropsDismantled", 1.0)],
 }
 
 
@@ -6800,7 +6812,7 @@ def empire_tree_effects(_book=None) -> list[dict]:
 
     THE ROW NAME IS THE NODE IDENTIFIER WITH `#1`, `#2` AFTER IT, and nothing
     reads it: which node is the `Node` column, as on the class trees' grant
-    table. An option's row carries its capstone's identifier and the option's
+    table. An option's row carries its node's identifier and the option's
     number, 1 to 3.
     """
     data = _load_empire_tree()
@@ -6808,10 +6820,9 @@ def empire_tree_effects(_book=None) -> list[dict]:
     for node in data.get("nodes", []):
         body = node.get("data", {})
         name = clean(body.get("name", ""))
-        if _empire_branch(node) == EMPIRE_CENTRE:
-            for index, option in enumerate(body.get("options", [])):
-                where[clean(option.get("name", ""))] = (node["id"], index + 1)
-        else:
+        for index, option in enumerate(body.get("options", [])):
+            where[clean(option.get("name", ""))] = (node["id"], index + 1)
+        if _empire_branch(node) != EMPIRE_CENTRE:
             where[name] = (node["id"], 0)
 
     out = []

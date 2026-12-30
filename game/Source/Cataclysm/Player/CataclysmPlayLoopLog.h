@@ -374,6 +374,10 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 */
 	static FString ForgeLearnedLine(const FString& ItemName, const FString& Taught);
 
+	/** The same for a piece that Auto-Loot dismantled as it dropped. Said by `FCataclysmAutoLoot`, before its own line
+	 *  (`FCataclysmAutoLootTally::Text`), and only when anything was learned. */
+	static FString AutoLootLearnedLine(const FString& ItemName, const FString& Taught);
+
 	/**
 	 * The Soul Forge's second level, said after the upgrade's own line: "The Soul Forge raised Quality Helm two levels,
 	 * +3 to +5". Issue #47, slice F6. Said by `UCataclysmForgeCraft::Upgrade`, only when it rose two.

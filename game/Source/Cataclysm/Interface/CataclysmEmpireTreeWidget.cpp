@@ -169,7 +169,11 @@ bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)
 	// capstone asks again below.
 	ConfirmingPurchaseOf = NAME_None;
 
-	if (UCataclysmEmpireTree::AwaitsAnOptionChoice(NodeTable(), Allocation(), Node))
+	// AND A KEYSTONE THAT OFFERS A CHOICE, ONCE IT IS BOUGHT: Auto-Loot, whose click shows its two options whether one is
+	// chosen or not, so the choice can be changed (2026-12-30). The owner, who had bought it: "Auto loot doesn't let you
+	// pick between dismantle or gold?"
+	const bool bKeystoneChoice = UCataclysmEmpireTree::OffersAKeystoneChoice(NodeTable(), Allocation(), Node);
+	if (bKeystoneChoice || UCataclysmEmpireTree::AwaitsAnOptionChoice(NodeTable(), Allocation(), Node))
 	{
 		// DURING A WALK THE OPTIONS ARE NOT OFFERED: choosing one would be refused, so the click says why now, as a click
 		// on any other node does through `BuyPoint`. The coordinating session's S2 of 2026-11-18.
@@ -189,9 +193,12 @@ bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)
 		ChoosingOptionFor = Node;
 		bChoosingExtraOption = false;
 		const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable(), Node);
-		LastRefusal = FString::Printf(TEXT("%s has opened. Take one of its three options, in the list. The choice stands "
-										   "until a respec."),
-									  Row != nullptr ? *Row->NodeName : *Node.ToString());
+		const FString Name = Row != nullptr ? Row->NodeName : Node.ToString();
+		LastRefusal = bKeystoneChoice
+			? FString::Printf(TEXT("Choose what %s does, in the list. You can change it between dungeons."), *Name)
+			: FString::Printf(TEXT("%s has opened. Take one of its three options, in the list. The choice stands "
+								   "until a respec."),
+							  *Name);
 		RefreshDisplay();
 		return true;
 	}
@@ -245,7 +252,13 @@ bool UCataclysmEmpireTreeWidget::TouchNode(FName Node)
 	// ANY OTHER NODE PUTS THE VIEWS BACK. Safe to rebuild the list from here: this click came from a button on the graph,
 	// not from one of the list's own children. The way out of the options without deciding is the list's Back entry
 	// since 2026-12-02; until then it was this, and it bought a point.
-	return BuyPoint(Node);
+	const bool bBought = BuyPoint(Node);
+	// A KEYSTONE THAT OFFERS A CHOICE ASKS FOR IT AS SOON AS IT IS BOUGHT: it does nothing until one is chosen.
+	if (bBought && UCataclysmEmpireTree::OffersAKeystoneChoice(NodeTable(), Allocation(), Node))
+	{
+		TouchNode(Node);
+	}
+	return bBought;
 }
 
 bool UCataclysmEmpireTreeWidget::AsksBeforeBuying(FName Node) const
@@ -314,6 +327,16 @@ bool UCataclysmEmpireTreeWidget::PressListEntry(FName Value)
 		if (Allocation().ChosenOptionIn(Capstone) != Option)
 		{
 			return false;
+		}
+		// A KEYSTONE'S POINT IS ALREADY BOUGHT, so its choice acts at once and nothing is asked. The options stay on screen,
+		// the one chosen marked, with Back beside them.
+		if (UCataclysmEmpireTree::OffersAKeystoneChoice(NodeTable(), Allocation(), Capstone))
+		{
+			const FCataclysmEmpireTreeNodeRow* Keystone = UCataclysmEmpireTree::FindNode(NodeTable(), Capstone);
+			LastRefusal = FString::Printf(TEXT("%s is chosen. You can change it between dungeons."),
+										  *UCataclysmEmpireTree::OptionNamesOf(*Keystone)[Option - 1]);
+			RefreshDisplay();
+			return true;
 		}
 
 		// CHOSEN, OR CHOSEN AGAIN: THE PURCHASE IS ASKED AT ONCE. The owner, 2026-12-03: "I'm still not able to actually
@@ -685,9 +708,15 @@ TArray<FName> UCataclysmEmpireTreeWidget::ListValues() const
 		}
 		return Values;
 	}
+	// THREE FOR A CAPSTONE, TWO FOR AUTO-LOOT.
+	const FCataclysmEmpireTreeNodeRow* Offering = UCataclysmEmpireTree::FindNode(NodeTable(), ChoosingOptionFor);
+	const TArray<FString> Offered = Offering != nullptr ? UCataclysmEmpireTree::OptionNamesOf(*Offering) : TArray<FString>();
 	for (int32 Option = 1; Option <= UCataclysmEmpireTree::CapstoneOptions; ++Option)
 	{
-		Values.Add(OptionValue(Option));
+		if (!Offered.IsValidIndex(Option - 1) || !Offered[Option - 1].IsEmpty())
+		{
+			Values.Add(OptionValue(Option));
+		}
 	}
 	// AND BACK, the way out of the options that chooses and spends nothing. The owner, 2026-12-02, of the class tree
 	// screen, where the only way out was a click on another node: "it doesn't let you exit the capstone options". This
@@ -772,7 +801,8 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 								  : Tree.Why;
 	// AND AN EARLIER MILESTONE WHERE IMPERIAL PROWESS'S EXTRA OPTION IS OPEN, which a click offers the same way (issue
 	// #2741 slice 8).
-	const bool bAwaitsChoice = UCataclysmEmpireTree::AwaitsAnOptionChoice(NodeTable(), Spent, Node)
+	const bool bKeystoneChoice = UCataclysmEmpireTree::OffersAKeystoneChoice(NodeTable(), Spent, Node);
+	const bool bAwaitsChoice = bKeystoneChoice || UCataclysmEmpireTree::AwaitsAnOptionChoice(NodeTable(), Spent, Node)
 		|| UCataclysmEmpireTree::OffersAnExtraOption(NodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Spent, Node);
 
 	// THE SPENT COUNT ON THE MARK, AND NOTHING ELSE, as on the class tree screen: the name and count are drawn beside the
@@ -795,6 +825,13 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 	{
 		const FString Said = UCataclysmPassiveTreeLayout::ChosenOptionTip(Names[Chosen - 1], Points >= Row->MaxPoints);
 		Tip = Tip.IsEmpty() ? Said : Said + TEXT(" ") + Tip;
+	}
+	// AND AUTO-LOOT'S, with what a click does, since a bought node's click does nothing else on this screen.
+	else if (bKeystoneChoice)
+	{
+		Tip = Names.IsValidIndex(Chosen - 1)
+			? FString::Printf(TEXT("%s is chosen. Click to change it."), *Names[Chosen - 1])
+			: FString(TEXT("Nothing is chosen yet, so it does nothing. Click to choose."));
 	}
 	Button.SetToolTipText(FText::FromString(Tip));
 }
@@ -1107,7 +1144,9 @@ FString UCataclysmEmpireTreeWidget::NodeNameCaptionText() const
 
 FString UCataclysmEmpireTreeWidget::ChosenOptionCaptionFor(FName Node) const
 {
-	if (!UCataclysmEmpireTree::IsCentreCapstone(NodeTable(), Node))
+	// A CENTRE CAPSTONE'S, OR A BOUGHT KEYSTONE'S (Auto-Loot).
+	if (!UCataclysmEmpireTree::IsCentreCapstone(NodeTable(), Node)
+		&& !UCataclysmEmpireTree::OffersAKeystoneChoice(NodeTable(), Allocation(), Node))
 	{
 		return FString();
 	}
