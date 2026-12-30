@@ -227,10 +227,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillChoiceScreenToolTipTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q7: four lines and no numbers. Pyroclasm's tool tip names it, the slot it was made for, its weapon type and damage
- * type, and its description; on another key it says which. The control: Molten Cleave's tool tip does not carry
- * Pyroclasm's description. A pool button the test made carries the same four lines with WHAT A PRESS COSTS above the
- * description, since issue #2804: the screen has a player, so its buttons state the cost to that player.
+ * Q7: no numbers. Pyroclasm's tool tip names it, the slot it was made for, its weapon type and damage type, its
+ * description and, since 2026-12-27, its tags; on another key it says which. The control: Molten Cleave's tool tip does
+ * not carry Pyroclasm's description. A pool button the test made carries the same five lines with WHAT A PRESS COSTS
+ * above the description, since issue #2804, and under the cost the ailment it lays, since 2026-12-30: the screen has a
+ * player, so its buttons state both for that player.
  */
 bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 {
@@ -278,13 +279,17 @@ bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 	TArray<FString> ButtonLines;
 	Tip.ParseIntoArray(TipLines, TEXT("\n"), /*InCullEmpty=*/false);
 	Button->GetToolTipText().ToString().ParseIntoArray(ButtonLines, TEXT("\n"), /*InCullEmpty=*/false);
-	if (TestEqual(TEXT("a pool button carries that tool tip and its cost: five lines"), ButtonLines.Num(), 5)
-		&& TestEqual(TEXT("set-up: the tool tip's own four"), TipLines.Num(), 4))
+	if (TestEqual(TEXT("a pool button carries that tool tip, its cost and the burn it lays: seven lines"),
+				  ButtonLines.Num(), 7)
+		&& TestEqual(TEXT("set-up: the tool tip's own five"), TipLines.Num(), 5))
 	{
 		TestTrue(TEXT("its first three are the tool tip's"),
 				 ButtonLines[0] == TipLines[0] && ButtonLines[1] == TipLines[1] && ButtonLines[2] == TipLines[2]);
 		TestTrue(TEXT("its fourth what a press costs"), ButtonLines[3].StartsWith(TEXT("Costs ")));
-		TestEqual(TEXT("and its fifth the description"), ButtonLines[4], TipLines[3]);
+		TestTrue(*FString::Printf(TEXT("its fifth the burn it lays: %s"), *ButtonLines[4]),
+				 ButtonLines[4].StartsWith(TEXT("Burn: 100% chance")));
+		TestEqual(TEXT("its sixth the description"), ButtonLines[5], TipLines[3]);
+		TestEqual(TEXT("and its seventh the tags"), ButtonLines[6], TipLines[4]);
 	}
 	TestTrue(TEXT("and it shows the skill's picture"),
 			 Button->GetPicture().EndsWith(TEXT(".T_Skill_Demonic_Greataxe_Pyroclasm")));

@@ -782,7 +782,7 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordNextFloorTest, "Cataclysm.W
 		}
 		const AActor* const Pole = FCataclysmWarGreatswordLooks::Look().Begin(*Scene.Player, FName(WarShout), EMoment::Open, War, AtTheUser(Scene, 600.0f), nullptr);
 		ACataclysmSwordOnAChain* const Sword = ACataclysmSwordOnAChain::SendTo(*Scene.Player, FName(WarlordsDecree), War, FVector(8.0f * M, 0.0f, 0.0f));
-		if (!TestTrue(TEXT("set-up: a planted banner, and a sword in the air"), Pole && Sword && Sword->Does() == ESword::InTheAir && !Hand->GetVisibleFlag()))
+		if (!TestTrue(TEXT("set-up: a planted banner, and a sword on its way out"), Pole && Sword && Sword->Does() == ESword::FliesOut && !Hand->GetVisibleFlag()))
 		{
 			return false;
 		}

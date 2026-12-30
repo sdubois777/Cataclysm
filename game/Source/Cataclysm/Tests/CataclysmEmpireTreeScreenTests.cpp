@@ -251,7 +251,8 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 						   "floors. 3 The Hoarder: "
 						   "Magic Find increased by 25% and loot quantity by 100%.")));
 
-	// EVERY CAPSTONE IN THE TABLE: each option's description is in its line. Four centre capstones, three options each.
+	// EVERY NODE WITH OPTIONS IN THE TABLE: each option's description is in its line. Four centre capstones, three options each,
+	// and Auto-Loot with the two the owner asked for on 2026-12-27: sell or dismantle.
 	int32 OptionsDescribed = 0;
 	Nodes->ForeachRow<FCataclysmEmpireTreeNodeRow>(TEXT("CapstoneDescriptions"),
 		[this, &OptionsDescribed](const FName& Key, const FCataclysmEmpireTreeNodeRow& Row)
@@ -272,7 +273,7 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 				++OptionsDescribed;
 			}
 		});
-	TestEqual(TEXT("CONTROL: twelve options were checked, three for each of the four capstones"), OptionsDescribed, 12);
+	TestEqual(TEXT("CONTROL: fourteen options were checked, three for each of the four capstones and Auto-Loot's two"), OptionsDescribed, 14);
 	TestTrue(TEXT("a node's line ends with why it cannot take a point"),
 			 UCataclysmEmpireTreeLayout::NodeDetail(*Integrity, 0, 0, TEXT("No points to spend."))
 				 .EndsWith(TEXT(". No points to spend.")));
