@@ -6,6 +6,9 @@
 
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Data/CataclysmDataRows.h"
 #include "DayClock/CataclysmDayClock.h"
@@ -2149,6 +2152,83 @@ bool FCataclysmEmpireTreeScreenMapButtonPressTest::RunTest(const FString&)
 	TestEqual(TEXT("and no city was clicked"), CityAfterTheButton, static_cast<int32>(INDEX_NONE));
 	TestEqual(TEXT("CONTROL: a city's press asks for no tree"), AfterACity, 1);
 	TestEqual(TEXT("and is that city's"), Screen->LastClickedCityId(), 0);
+	return true;
+}
+
+/**
+ * WHITE WORDS STAND ON DARK BUTTONS on the empire tree, the class trees and the skills page, the three real screens: the
+ * engine's light gray button left "1 Auto-Seller" hard to read in the packaged game, 2026-12-30. With no character the class
+ * trees' list is empty, so only its Respec is asked here; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`
+ * reads that its list is dressed too. CONTROL: a choice button never told so is light.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmScreenButtonsAreDarkTest,
+	"Cataclysm.EmpireTreeScreen.TheButtonsOfTheTreesAndTheSkillsPageAreDark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto Brightness = [](const FSlateBrush& Brush) { return Brush.TintColor.GetSpecifiedColor().GetLuminance(); };
+	const auto Check = [&](const FString& Which, UButton* Button)
+	{
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s"), *Which), Button))
+		{
+			return;
+		}
+		const FButtonStyle& Style = Button->GetStyle();
+		TestTrue(*FString::Printf(TEXT("**%s is dark**"), *Which),
+				 Brightness(Style.Normal) < 0.05f && Brightness(Style.Disabled) < 0.05f);
+		TestTrue(*FString::Printf(TEXT("**%s is lighter under the cursor, and still dark**"), *Which),
+				 Brightness(Style.Hovered) > Brightness(Style.Normal) && Brightness(Style.Hovered) < 0.1f);
+	};
+	struct FScreen
+	{
+		const TCHAR* Path;
+		TArray<const TCHAR*> Buttons;
+		TArray<const TCHAR*> Lists;
+	};
+	const TArray<FScreen> Screens = {
+		{TEXT("/Game/Interface/WBP_EmpireTree.WBP_EmpireTree_C"), {TEXT("RespecButton"), TEXT("CloseButton")}, {TEXT("BranchBox")}},
+		{TEXT("/Game/Interface/WBP_PassiveTree.WBP_PassiveTree_C"), {TEXT("RespecButton")}, {}},
+		{TEXT("/Game/Interface/WBP_SkillAssignment.WBP_SkillAssignment_C"), {TEXT("ClearButton")}, {TEXT("SlotBox")}}};
+	for (const FScreen& Each : Screens)
+	{
+		UClass* const ScreenClass = LoadClass<UUserWidget>(nullptr, Each.Path);
+		UUserWidget* const Screen = ScreenClass ? CreateWidget<UUserWidget>(World, ScreenClass) : nullptr;
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s is made"), Each.Path), Screen))
+		{
+			continue;
+		}
+		const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
+		for (const TCHAR* const Name : Each.Buttons)
+		{
+			Check(FString::Printf(TEXT("%s's %s"), Each.Path, Name), Cast<UButton>(Screen->WidgetTree->FindWidget(Name)));
+		}
+		for (const TCHAR* const Name : Each.Lists)
+		{
+			const UPanelWidget* const List = Cast<UPanelWidget>(Screen->WidgetTree->FindWidget(Name));
+			int32 Found = 0;
+			for (int32 Index = 0; List && Index < List->GetChildrenCount(); ++Index)
+			{
+				if (const UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(List->GetChildAt(Index)))
+				{
+					++Found;
+					Check(FString::Printf(TEXT("%s's '%s'"), Name, *Choice->GetLabel().ToString()),
+						  Cast<UButton>(Choice->WidgetTree->FindWidget(TEXT("ChoiceButton"))));
+				}
+			}
+			TestTrue(*FString::Printf(TEXT("set-up: %s holds buttons (%d)"), Name, Found), Found > 0);
+		}
+	}
+	UClass* const PlainClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Interface/WBP_ChoiceButton.WBP_ChoiceButton_C"));
+	UUserWidget* const Plain = PlainClass ? CreateWidget<UUserWidget>(World, PlainClass) : nullptr;
+	const UButton* const Untold = Plain ? Cast<UButton>(Plain->WidgetTree->FindWidget(TEXT("ChoiceButton"))) : nullptr;
+	TestTrue(TEXT("CONTROL: a choice button never told so is light"), Untold && Brightness(Untold->GetStyle().Normal) > 0.2f);
 	return true;
 }
 

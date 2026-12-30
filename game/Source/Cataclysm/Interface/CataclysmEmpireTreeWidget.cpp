@@ -503,6 +503,9 @@ void UCataclysmEmpireTreeWidget::NativeConstruct()
 		Backdrop->SetBrushColor(UCataclysmEmpireTreeLayout::BackdropColour());
 	}
 
+	// WHITE WORDS NEED A DARK BUTTON: the Widget Blueprint's two are the engine's light gray.
+	UCataclysmChoiceButton::GivePlainFace(RespecButton);
+	UCataclysmChoiceButton::GivePlainFace(CloseButton);
 	if (RespecButton)
 	{
 		RespecButton->OnClicked.AddUniqueDynamic(this, &UCataclysmEmpireTreeWidget::HandleRespecClicked);
@@ -623,6 +626,7 @@ void UCataclysmEmpireTreeWidget::FillList()
 		{
 			if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
 			{
+				Button->SetPlainFace();
 				Button->SetChoice(Value, FText::FromName(Value), false, true);
 				Button->OnChoiceClicked.AddDynamic(this, &UCataclysmEmpireTreeWidget::HandleBranchClicked);
 				BranchBox->AddChild(Button);

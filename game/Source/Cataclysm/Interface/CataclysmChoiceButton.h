@@ -154,6 +154,16 @@ public:
 	 */
 	void SetMarkColour(const FLinearColor& Colour);
 
+	/**
+	 * Give the button the forge's plain look: a dark face with a light edge, lighter under the cursor. The Widget Blueprint's
+	 * own light gray face leaves white words hard to read (seen in the packaged game, 2026-12-30). SAFE TO CALL BEFORE THE
+	 * WIDGET IS CONSTRUCTED, like `SetChoice`.
+	 */
+	void SetPlainFace();
+
+	/** The same look for a screen's own button, "Respec" or "Close". Does nothing without one. */
+	static void GivePlainFace(UButton* Button);
+
 	/** The colour `SetMarkColour` last gave, and whether it was ever given. For tests. */
 	const FLinearColor& GetMarkColour() const { return MarkColour; }
 	bool HasMarkColour() const { return bHasMarkColour; }
@@ -255,6 +265,9 @@ private:
 	/** What `SetMarkColour` was last told, and whether it was told at all. */
 	FLinearColor MarkColour = FLinearColor::White;
 	bool bHasMarkColour = false;
+
+	/** Whether `SetPlainFace` was called. */
+	bool bPlainFace = false;
 
 	/** Makes, fills or hides the picture beside the label. */
 	void RefreshPicture();

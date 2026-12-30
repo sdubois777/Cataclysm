@@ -2,6 +2,8 @@
 
 #include "Interface/CataclysmCraftActionRow.h"
 
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
 #include "Interface/CataclysmCraftingLook.h"
@@ -16,6 +18,7 @@ void UCataclysmCraftActionRow::SetRow(const FCataclysmCraftRow& Row)
 	// A ROW OF THE ADD-AN-AFFIX LIST (2026-12-18): its note in the material column's place and no cost, greyed when it
 	// cannot be chosen.
 	bGreyed = Row.bGreyed;
+	bAcrossTheColumns = Row.bAcrossTheColumns;
 	if (!Row.Note.IsEmpty() || Row.bGreyed)
 	{
 		Material = Row.Note;
@@ -68,6 +71,26 @@ bool UCataclysmCraftActionRow::IsGroundShown() const
 		&& RowGround->GetVisibility() != ESlateVisibility::Collapsed;
 }
 
+void UCataclysmCraftActionRow::GiveTheColumnsRoomToTheWords()
+{
+	// EACH COLUMN IS A SIZE BOX OF A FIXED WIDTH round its words (`cost_column` in the generator).
+	for (UTextBlock* const Empty : {GoldLabel.Get(), DaysLabel.Get()})
+	{
+		if (USizeBox* const Column = Empty ? Cast<USizeBox>(Empty->GetParent()) : nullptr)
+		{
+			Column->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	if (USizeBox* const Column = MaterialLabel ? Cast<USizeBox>(MaterialLabel->GetParent()) : nullptr)
+	{
+		Column->ClearWidthOverride();
+		if (UHorizontalBoxSlot* const Place = Cast<UHorizontalBoxSlot>(Column->Slot))
+		{
+			Place->SetPadding(FMargin(Material.IsEmpty() ? 0.0f : CataclysmCraftingLook::NoteGapPx, 0.0f, 0.0f, 0.0f));
+		}
+	}
+}
+
 void UCataclysmCraftActionRow::RefreshDisplay()
 {
 	namespace Look = CataclysmCraftingLook;
@@ -75,6 +98,10 @@ void UCataclysmCraftActionRow::RefreshDisplay()
 	// THE WORDS AND COLUMNS KEPT CLEAR OF THE SCROLL BAR, INSIDE THE GROUND, which keeps the list's whole width
 	// (2026-12-18). The column header over the rows takes the same (`UCataclysmForgeWidget::RefreshDisplay`).
 	UCataclysmForgeLayout::InsetFromScrollBar(RowLines, Look::ActionPaddingXPx);
+	if (bAcrossTheColumns)
+	{
+		GiveTheColumnsRoomToTheWords();
+	}
 
 	// THE WORDS IN THE INK, chosen or not, as the mocks draw them: the waiting row is marked by its ground. GREYED, with
 	// its columns, when the action cannot be done now (`.act.off`); the columns are otherwise the material colour.

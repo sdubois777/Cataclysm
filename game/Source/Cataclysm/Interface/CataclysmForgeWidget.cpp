@@ -1361,6 +1361,7 @@ void UCataclysmForgeWidget::ComposeEnchantmentListRows()
 		Row.Label = Choice.Text;
 		Row.Family = ECataclysmCraftFamily::Enchantments;
 		Row.Note = Choice.Note;
+		Row.bAcrossTheColumns = true;
 		Row.bChosen = Choice.Positive == EnchantmentPicked;
 		ShownRows.Add(Row);
 	}

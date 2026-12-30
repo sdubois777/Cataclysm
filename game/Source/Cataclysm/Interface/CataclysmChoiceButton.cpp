@@ -9,6 +9,8 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Interface/CataclysmCraftingLook.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
@@ -78,6 +80,30 @@ void UCataclysmChoiceButton::SetMarkColour(const FLinearColor& Colour)
 	MarkColour = Colour;
 	bHasMarkColour = true;
 	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::SetPlainFace()
+{
+	bPlainFace = true;
+	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::GivePlainFace(UButton* Button)
+{
+	namespace Look = CataclysmCraftingLook;
+	if (!Button)
+	{
+		return;
+	}
+	const auto Framed = [](const FLinearColor& Face)
+	{ return FSlateRoundedBoxBrush(FSlateColor(Face), 0.0f, FSlateColor(Look::Edge()), 1.0f); };
+	FButtonStyle Style = Button->GetStyle();
+	Style.SetNormal(Framed(Look::Lift()));
+	Style.SetHovered(Framed(Look::PlainHover()));
+	Style.SetPressed(Framed(Look::Panel()));
+	Style.SetDisabled(Framed(Look::Lift()));
+	Button->SetStyle(Style);
+	Button->SetBackgroundColor(FLinearColor::White);
 }
 
 void UCataclysmChoiceButton::SetDimmed(bool bInDimmed)
@@ -182,8 +208,13 @@ void UCataclysmChoiceButton::RefreshDisplay()
 	{
 		ChoiceButton->SetIsEnabled(bAvailable);
 
+		if (bPlainFace)
+		{
+			GivePlainFace(ChoiceButton);
+		}
+
 		// A FLAT SQUARE OF THE MARK'S COLOUR, lighter under the cursor and darker pressed, so a hover still shows. Only
-		// for a button told a colour: every other button keeps the Widget Blueprint's style.
+		// for a button told a colour: a button told neither this nor the plain face keeps the Widget Blueprint's style.
 		if (bHasMarkColour)
 		{
 			FButtonStyle Style = ChoiceButton->GetStyle();

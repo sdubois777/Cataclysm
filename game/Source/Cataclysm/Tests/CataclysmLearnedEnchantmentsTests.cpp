@@ -16,6 +16,10 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Layout/ArrangedChildren.h"
+#include "Widgets/SWidget.h"
+#include "Interface/CataclysmCraftActionRow.h"
+#include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmForgeLayout.h"
 #include "Interface/CataclysmForgeWidget.h"
 #include "Items/CataclysmDropRoll.h"
@@ -1257,10 +1261,37 @@ bool FCataclysmLearnedEnchantmentsListOnScreenTest::RunTest(const FString&)
 // --------------------------------------------------------------------------------------------------------------------
 // LE10d. The search box and the filters on the generated screen.
 // --------------------------------------------------------------------------------------------------------------------
+namespace CataclysmEnchanterListRowTest
+{
+	/** The actions column's width on the generated screen, measured in the packaged game's picture of 2026-12-30. */
+	constexpr float RowWidePx = 696.0f;
+
+	/** Where `Wanted` begins and ends, left to right, when `Within` is given `Room`; nought when it is not laid out. */
+	static FVector2D FromAndTo(const TSharedRef<SWidget>& Within, const FGeometry& Room, const TSharedPtr<SWidget>& Wanted)
+	{
+		if (Wanted == Within)
+		{
+			const double From = Room.GetAbsolutePosition().X;
+			return FVector2D(From, From + Room.GetLocalSize().X);
+		}
+		FArrangedChildren Held(EVisibility::Visible);
+		Within->ArrangeChildren(Room, Held);
+		for (int32 Index = 0; Index < Held.Num(); ++Index)
+		{
+			const FVector2D Found = FromAndTo(Held[Index].Widget, Held[Index].Geometry, Wanted);
+			if (!Found.IsNearlyZero())
+			{
+				return Found;
+			}
+		}
+		return FVector2D::ZeroVector;
+	}
+}
+
 /**
  * On the generated `WBP_CraftingScreen` the search box and the filters are made once, right under the actions column's
  * head, and are shown only while the list is open. The box's own signal narrows the list, and an opening empties it.
- * Prints "FINDER".
+ * Prints "FINDER" and "LIST ROW".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsFinderTest,
 	"Cataclysm.LearnedEnchantments.TheSearchBoxSitsUnderTheHeadAndShowsOnlyWithTheList",
@@ -1268,6 +1299,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsFinderTest,
 
 bool FCataclysmLearnedEnchantmentsFinderTest::RunTest(const FString&)
 {
+	using namespace CataclysmEnchanterListRowTest;
 	using namespace CataclysmLearnedEnchantmentsTest;
 	using FLayout = UCataclysmForgeLayout;
 	UClass* ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
@@ -1300,11 +1332,48 @@ bool FCataclysmLearnedEnchantmentsFinderTest::RunTest(const FString&)
 	Screen->ClickActionForTests(FLayout::ChosenEnchantmentButtonName());
 	TestTrue(TEXT("**shown while it is open**"), Screen->IsEnchantmentFinderShownForTests());
 
+	// THE LIST'S WORDS RUN ACROSS THE COLUMN, up to the note at its right edge (2026-12-30). A row laid out as wide as the
+	// actions column is on this screen, 696.
+	const auto LaidOut = [Screen](FName Button, const TCHAR* Part)
+	{
+		UCataclysmCraftActionRow* const Row = const_cast<UCataclysmCraftActionRow*>(Screen->ActionRowForTests(Button));
+		UWidget* const Wanted = Row != nullptr ? Row->GetWidgetFromName(Part) : nullptr;
+		if (Wanted == nullptr)
+		{
+			return FVector2D::ZeroVector;
+		}
+		const TSharedRef<SWidget> Drawn = Row->TakeWidget();
+		Drawn->SlatePrepass(1.0f);
+		return FromAndTo(Drawn, FGeometry::MakeRoot(FVector2f(RowWidePx, 60.0f), FSlateLayoutTransform()),
+						 Wanted->GetCachedWidget());
+	};
+	const float Edge = RowWidePx - CataclysmCraftingLook::ActionPaddingXPx - CataclysmCraftingLook::ScrollTextInsetPx;
+	for (const FName Listed : {FitsAny, LeechMore, SwordSkill, ArchonsAegis})
+	{
+		const FName Button = FLayout::EnchantmentChoiceButtonNameFor(Listed);
+		const FVector2D Words = LaidOut(Button, TEXT("ChoiceLabel"));
+		const FVector2D Note = LaidOut(Button, TEXT("MaterialLabel"));
+		AddInfo(FString::Printf(TEXT("LIST ROW: %s, words from %.0f to %.0f, note from %.0f to %.0f, of %.0f"),
+								*Listed.ToString(), Words.X, Words.Y, Note.X, Note.Y, RowWidePx));
+		if (Listed != SwordSkill)
+		{
+			TestTrue(TEXT("**the words have at least 80% of the row**"), Words.Y - Words.X >= RowWidePx * 0.8f);
+		}
+		if (Listed == ArchonsAegis || Listed == SwordSkill)
+		{
+			TestEqual(TEXT("**its note ends at the right edge**"), static_cast<float>(Note.Y), Edge, 1.0f);
+			TestTrue(TEXT("**and the words end before it**"), Words.Y > Words.X && Words.Y < Note.X && Note.X < Note.Y);
+		}
+	}
+
 	Box->SetText(FText::FromString(TEXT("leech")));
 	Box->OnTextChanged.Broadcast(Box->GetText());
 	TestEqual(TEXT("**the box's own signal narrows the list**"), Screen->EnchantmentChoicesShown().Num(), 1);
 	Screen->ClickActionForTests(FLayout::ViewBackButtonName());
 	TestFalse(TEXT("hidden again after Back"), Screen->IsEnchantmentFinderShownForTests());
+	const FVector2D Action = LaidOut(FLayout::ChosenEnchantmentButtonName(), TEXT("ChoiceLabel"));
+	TestTrue(TEXT("CONTROL: an action's row keeps its cost columns, so its words have less than half"),
+			 Action.Y > Action.X && Action.Y - Action.X < RowWidePx * 0.5f);
 	Screen->ClickActionForTests(FLayout::ChosenEnchantmentButtonName());
 	TestTrue(TEXT("**and the next opening starts with an empty box and the whole list**"),
 			 Box->GetText().IsEmpty() && Screen->EnchantmentChoicesShown().Num() == 4);
