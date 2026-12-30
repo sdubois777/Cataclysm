@@ -737,8 +737,8 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingNotInALightTest, "Cataclysm.Voidling.N
 /**
  * WHERE THE LIGHTS ARE. A Void floor has three, each at least 20 m from the entrance and from the others and 3 m in radius;
  * one with Void Parasite's row, whose own words are that lights are rare, whoever sent the dungeon and even where a boss
- * stands; one more at the stairs of a Void floor where a boss stands; none of these on a floor with Shadowy Enemies, which
- * has its own; none in a Cataclysm's arena; and none on a floor nobody sent.
+ * stands; one more at the stairs of a Void floor where a boss stands; none in a Cataclysm's arena; and none on a floor
+ * nobody sent.
  */
 CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 	"Cataclysm.Voidling.AVoidFloorHasThreeLightsAndOneMoreWhereItsBossStands")
@@ -785,9 +785,8 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 	TestEqual(TEXT("without the row a floor nobody sent has none"), LightsAfterABeat(ECataclysmType::None, {}, 2), 0);
 	TestEqual(TEXT("of any kind"), Scene.Mode->LightsOfThisFloor().Num(), 0);
 
-	TestEqual(TEXT("with Shadowy Enemies a Void floor has none of these"),
-			  LightsAfterABeat(ECataclysmType::Void, {FName(VoidlingRules::ShadowyEnemiesKey)}, 2), 0);
-	TestEqual(TEXT("and has that rule's three"), Scene.Mode->LightsOfThisFloor().Num(), 3);
+	TestEqual(TEXT("with Shadowy Enemies a Void floor has its three, since that rule has no lights of its own"),
+			  LightsAfterABeat(ECataclysmType::Void, {FName(VoidlingRules::ShadowyEnemiesKey)}, 2), 3);
 
 	// AN ELITE DUNGEON OF TWO FLOORS: a boss stands at the first one's stairs.
 	Scene.Mode->TotalFloors = 2;
@@ -810,15 +809,13 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingLightsTest,
 }
 
 /**
- * EITHER KIND OF LIGHT DOES BOTH JOBS. Each light of a Void floor takes every voidling off at once and gives back what they
- * took; so does a light of Shadowy Enemies; and Void Parasite's light lights a creature Shadowy Enemies shrouds.
+ * EACH LIGHT OF A VOID FLOOR takes every voidling off at once and gives back what they took.
  */
 CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingAnyLightTest,
-	"Cataclysm.Voidling.AnyLightTakesThemOffAndLightsAShroudedCreature")
+	"Cataclysm.Voidling.AnyLightTakesThemOffAndGivesBackWhatTheyTook")
 {
 	using namespace CataclysmVoidlingTest;
 	const FVoidlingScene Scene;
-	const FName Shadowy(VoidlingRules::ShadowyEnemiesKey);
 	if (!TestTrue(TEXT("a world, a player and a dungeon"), Scene.IsWhole())
 		|| !Scene.Enter(*this, ECataclysmType::Void, {}))
 	{
@@ -841,50 +838,6 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingAnyLightTest,
 		TestEqual(FString::Printf(TEXT("and gives back what they took, light %d"), Index),
 				  Scene.TakenFrom(TEXT("attack_damage")), 0.0f, 0.001f);
 	}
-
-	if (!Scene.Enter(*this, ECataclysmType::Void, {Shadowy}) || !Scene.LetThemCling(*this, 2))
-	{
-		return false;
-	}
-	const TArray<FVector> ItsOwn = Scene.Mode->ShadowyEnemiesLightsNow();
-	if (!TestTrue(TEXT("set-up: Shadowy Enemies has lights"), !ItsOwn.IsEmpty()))
-	{
-		return false;
-	}
-	Scene.PutThePlayerAt(ItsOwn[0] + FVector(350.0, 0.0, 0.0));
-	Scene.Beat();
-	TestEqual(TEXT("**a light of Shadowy Enemies takes them off too**, 3.5 m from its middle, for its lights reach 4 m"),
-			  Scene.Mode->VoidParasiteStacksHeld(), 0);
-
-	// BOTH ROWS, on a floor where none of Shadowy Enemies' own lights reaches the other's.
-	const auto NoneOfItsOwnIsThere = [&Scene]
-	{
-		const TArray<FVector> All = Scene.Mode->LightsOfThisFloor();
-		const TArray<FVector> Its = Scene.Mode->ShadowyEnemiesLightsNow();
-		return All.Num() == Its.Num() + 1 && !Its.IsEmpty() && !Its.ContainsByPredicate([&All](const FVector& One)
-		{
-			return FVector::Dist2D(One, All[0]) <= VoidlingRules::ShadowyEnemiesLightRadiusCm;
-		});
-	};
-	if (!Scene.EnterTheFirstWhere(*this, {FName(VoidlingRules::VoidParasiteKey), Shadowy}, NoneOfItsOwnIsThere))
-	{
-		return false;
-	}
-	Scene.Mode->ClearFloorEnemies();
-	ACataclysmEnemyCharacter* Imp = Scene.World->SpawnActor<ACataclysmImpCharacter>(
-		ACataclysmImpCharacter::StaticClass(), FVector(20000.0, 20000.0, 0.0), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("an Imp"), Imp))
-	{
-		return false;
-	}
-	Scene.Mode->FloorEnemies.Add(Imp);
-	Imp->SetActorLocation(Scene.Player->GetActorLocation() + FVector(600.0, 0.0, 0.0));
-	Scene.Beat();
-	TestTrue(TEXT("CONTROL: 6 m from the entrance, where no light is, an Imp is shrouded"), Imp->bShrouded);
-	const FVector ParasitesLight = Scene.Mode->LightsOfThisFloor()[0];
-	Imp->SetActorLocation(FVector(ParasitesLight.X, ParasitesLight.Y, Imp->GetActorLocation().Z));
-	Scene.Beat();
-	TestFalse(TEXT("**in Void Parasite's light it is not**"), Imp->bShrouded);
 	return true;
 }
 

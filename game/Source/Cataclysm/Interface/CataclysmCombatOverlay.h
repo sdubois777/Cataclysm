@@ -936,12 +936,6 @@ public:
 	static FString RiftAltarTextFor(const AActor* Actor);
 
 	/**
-	 * "Shrouded" under the health bar of a creature no damage reaches until light does, on a floor carrying Shadowy
-	 * Enemies, or empty. Issues #1820 and #41. It says why a blow on it did nothing.
-	 */
-	static FString ShroudedTextFor(const AActor* Actor);
-
-	/**
 	 * What Death's enemy modifiers have done to this character, in words, or empty. Written 2026-11-24 ahead of their
 	 * window, so each effect a player cannot otherwise see is named where they look. A creature: "Bone Pyre",
 	 * "Spectral" (a Haunting copy), "Undying" (one Undying Will brought back), "Phased" (Spectral Shift has it out of

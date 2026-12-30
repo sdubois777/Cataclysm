@@ -254,7 +254,7 @@ ROWS: tuple[DeathRow, ...] = (
         damage=140, mana=75, cooldown=12, needs=('N6', 'N10')),
     DeathRow(
         'Sword', 'Movement', 'Pale Stride',
-        ('Lunge at the first enemy within 12 meters and cut it as you arrive, Crippling it so it moves and'
+        ('Lunge at the enemy nearest your cursor within 12 meters and cut it as you arrive, Crippling it so it moves and'
          ' attacks 30% slower for 3 seconds. If the cut kills, the stride is yours again at once.'),
         ('Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Type.Debuff, '
          'Trigger.OnKill, Keyword.CC'),

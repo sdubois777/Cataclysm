@@ -1147,32 +1147,42 @@ void ACataclysmGroundZone::Sweep()
 		// carries: only when the sweep dealt something, its shield's part counted, and a bleed only when it reached
 		// health (`RollChancesOn`). Issue #3098, Part 4(a). NOT ON ITS OWNER, whom a row's sweep may also reach: these
 		// are the owner's ailments, laid on their enemies.
-		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source
-			&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+		//
+		// NOT THE ONE THE ZONE ITSELF LAYS BELOW, whose chance goes into that one's strength, as a blow's does.
+		const FCataclysmAilmentKind* const Own =
+			bEffects && !OwnAilment.IsNone() ? UCataclysmAilments::KindNamed(OwnAilment.ToString()) : nullptr;
+		float OwnersChance = 0.0f;
+		if (bEffects && !ChancesItCarries.IsEmpty() && Target != Source)
 		{
 			TMap<FName, float> Chances = ChancesItCarries;
 			UCataclysmAilments::AddWhatTheTargetGives(UCataclysmTargeting::AbilitySystemOf(Source), SkillTagsItWasLeftWith,
 													  Target, Chances);
-			UCataclysmAilments::RollChancesOn(Chances, Source, Target, Resolved.DealtToHealth,
-											  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
+			if (Own)
+			{
+				Chances.RemoveAndCopyValue(FName(Own->DataName), OwnersChance);
+			}
+			if (UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+			{
+				UCataclysmAilments::RollChancesOn(Chances, Source, Target, Resolved.DealtToHealth,
+												  /*bIsBlunt=*/false, Resolved.bWasCritical, SkillThatLeftIt.Get());
+			}
 		}
 
-		// AND THE AILMENT OF THE ZONE'S OWN DAMAGE TYPE, at that ailment's ordinary figures. Ruled 2026-10-06.
-		// A magnitude of one is one application at the row's own size, as a chance of up to a hundred gives.
+		// AND THE AILMENT OF THE ZONE'S OWN DAMAGE TYPE, certain, AT THE STRENGTH THE OWNER'S OWN CHANCE GIVES IT
+		// (`UCataclysmAilments::LayStated`), and at its ordinary figures on its owner. Ruled 2026-10-06.
 		//
 		// AND THE TAGS OF THE SKILL THAT LEFT THE ZONE, AND NO SKILL, so a kill by the ailment's ticks carries them.
 		// Issue #2683, ruled by the coordinating session 2026-11-01 (J2): a zone's own ailment carries tags only, no
 		// skill name. Identity only (J1): the ailment is priced as it was, with no skill. Null for a zone no skill
 		// left, whose tags are empty.
-		if (bEffects && !OwnAilment.IsNone())
+		if (Own)
 		{
-			if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamed(OwnAilment.ToString()))
-			{
-				UCataclysmAilments::Apply(Source, Target, *Kind, /*Magnitude=*/1.0f,
-					/*Skill=*/nullptr, /*DamageType=*/NAME_None, /*Seconds=*/0.0f,
-					/*SkillTagsWithNoSkill=*/SkillTagsItWasLeftWith.IsEmpty() ? nullptr : &SkillTagsItWasLeftWith,
-					/*SkillRowWithNoSkill=*/SkillRowItWasLeftWith);
-			}
+			FCataclysmStatedAilment Stated;
+			Stated.OwnChancePercent = OwnersChance;
+			Stated.bOfABlow = false;
+			Stated.SkillTagsWithNoSkill = SkillTagsItWasLeftWith.IsEmpty() ? nullptr : &SkillTagsItWasLeftWith;
+			Stated.SkillRowWithNoSkill = SkillRowItWasLeftWith;
+			UCataclysmAilments::LayStated(Source, Target, *Own, Stated);
 		}
 	};
 

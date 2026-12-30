@@ -580,7 +580,7 @@ INVENTORY = {
         "skill; no attribute, so nought, the old radius, is the fallback. The "
         "Death trees' slice C4c1",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
-     'FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Metres, bStaggered, Target'):
+     'FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Against.Metres, Against.bStaggered, Against.Target'):
         "an ailment's chance, asked with the skill's tags so a row scoped to "
         'a kind of skill reaches it, and with the enemy struck where there is '
         "one, for the Avatar of Madness' Bad Company and Wear It Down "

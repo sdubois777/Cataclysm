@@ -3426,8 +3426,7 @@ namespace CataclysmSaveLoadTest
 
 	/**
 	 * THE FIRST FLOOR'S RULES: the objects a choice is made at, and the rules that close cells -- the statues, the
-	 * chasms, the Soul Chains gates and the section barriers. Shadowy Enemies cannot stand with Lightforged Walls, so it
-	 * is on the second floor. Issue #753, Group 3a.
+	 * chasms, the Soul Chains gates and the section barriers. Issue #753, Group 3a.
 	 */
 	TArray<FName> ChoiceAndCellRules()
 	{
@@ -3448,7 +3447,7 @@ namespace CataclysmSaveLoadTest
 				FName(Effects::PestilentEmpowermentKey), FName(Effects::PortalUnleashingKey),
 				FName(Effects::QuarantineBreachKey), FName(Effects::InfectionBloomKey), FName(Effects::AbyssalRiftsKey),
 				FName(Effects::InfestedVeinsKey), FName(Effects::ObsidianSarcophagiKey),
-				FName(Effects::WarzoneControlPointsKey), FName(Effects::ShadowyEnemiesKey)};
+				FName(Effects::WarzoneControlPointsKey)};
 	}
 
 	/**
@@ -3500,7 +3499,6 @@ namespace CataclysmSaveLoadTest
 			Rules.Emplace(TEXT("sarcophagi"), CellsOfActors(Mode, Mode.SarcophagiNow()));
 			Rules.Emplace(TEXT("warzone points"), Mode.WarzonePointCellsNow());
 			Rules.Emplace(TEXT("warzone gates"), GateCellsOf(Mode, Effects::WarzoneControlPointsKey));
-			Rules.Emplace(TEXT("shadow lights"), CellsOfPoints(Mode, Mode.ShadowyEnemiesLightsNow()));
 		}
 		return Rules;
 	}
@@ -3644,7 +3642,7 @@ namespace CataclysmSaveLoadTest
 /**
  * A rebuilt floor places every rule's objects, and the pillars and pits, on the cells and in the order it placed them
  * before the save, which is what a save keyed by rule and placement index rests on. Issue #753, Group 3a, ruled
- * 2026-10-30. Two floors, because Shadowy Enemies cannot stand with Lightforged Walls. Each prints "LOAD REBUILD".
+ * 2026-10-30. Two floors, the rules shared between them. Each prints "LOAD REBUILD".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadRebuildOrderTest,
 	"Cataclysm.SaveLoad.AFloorsRuleObjectsAreRebuiltInTheSameOrderByALoad",

@@ -1202,14 +1202,6 @@ FString UCataclysmCombatOverlay::CarcassTextFor(const AActor* Actor)
 	return Enemy && Enemy->bIsACarrionFeeder ? FString(TEXT("Feeder")) : FString();
 }
 
-FString UCataclysmCombatOverlay::ShroudedTextFor(const AActor* Actor)
-{
-	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
-	return Enemy && Enemy->bShrouded && !UCataclysmSkillEffects::IsDead(Actor)
-		? FString(TEXT("Shrouded"))
-		: FString();
-}
-
 FString UCataclysmCombatOverlay::DeathModifierTextFor(const AActor* Actor)
 {
 	if (!Actor || UCataclysmSkillEffects::IsDead(Actor))
@@ -1373,8 +1365,8 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 		  InfectionBloomTextFor(Actor), PlaguebearerTextFor(Actor), MoraleBreakTextFor(Actor),
 		  ContagiousTouchTextFor(Actor), FamishedBeastsTextFor(Actor), RelicSpiritTextFor(Actor),
 		  ChaosSpawnTextFor(Actor), BannerAssailantTextFor(Actor), TitheAngelTextFor(Actor),
-		  QuarantineTextFor(Actor), ShroudedTextFor(Actor),
-		  // AND WHAT DEATH'S MODIFIERS HAVE DONE, beside the shroud, which is the other "a blow did nothing". 2026-11-24.
+		  QuarantineTextFor(Actor),
+		  // AND WHAT DEATH'S MODIFIERS HAVE DONE. 2026-11-24.
 		  DeathModifierTextFor(Actor),
 		  // AND WHAT WAR'S DO, beside them. 2026-11-25.
 		  WarModifierTextFor(Actor),

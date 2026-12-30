@@ -598,28 +598,56 @@ FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill&
 	{
 		Lines.Insert(Cost, Lines.Num() - 1);
 	}
+	// AND THE AILMENTS IT LAYS UNDER THE COST, as the skill bar's pop-up puts them.
+	const FString Ailments = AilmentLineFor(Skill, Holder);
+	if (!Ailments.IsEmpty() && Lines.Num() >= 1)
+	{
+		Lines.Insert(Ailments, Lines.Num() - 1);
+	}
 	return FString::Join(Lines, TEXT("\n"));
+}
+
+namespace
+{
+	/** `Skill` made for its tooltip as `Holder` would cast it, or null when `Holder` has no ability system. */
+	UCataclysmSkillTemplate* AsHolderWouldCastIt(const FCataclysmWeaponSkill& Skill, const ACataclysmPlayerState* Holder)
+	{
+		const UAbilitySystemComponent* Abilities = Holder ? Holder->GetAbilitySystemComponent() : nullptr;
+		const TSubclassOf<UCataclysmGameplayAbility> Shape = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
+		UCataclysmSkillTemplate* Priced = Abilities && Shape
+			? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Shape.Get())
+			: nullptr;
+		if (!Priced)
+		{
+			return nullptr;
+		}
+		UCataclysmWeaponSkills::StampOnto(*Priced, Skill);
+		// PRICED WITH THE TAGS THE HOLDER'S WORN TAG ROWS GIVE IT, as the skill it casts is. Ruled by the owner 2026-12-09.
+		if (const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Abilities))
+		{
+			Priced->ApplySkillTagChanges(Cataclysm->GetSkillTagChanges());
+		}
+		Priced->PreviewSkillLevel = FMath::Max(1, Holder->SkillLevelOf(Skill.RowName));
+		return Priced;
+	}
+}
+
+FString UCataclysmSkillAssignmentWidget::AilmentLineFor(const FCataclysmWeaponSkill& Skill,
+														const ACataclysmPlayerState* Holder)
+{
+	const UCataclysmSkillTemplate* const Laying = AsHolderWouldCastIt(Skill, Holder);
+	return Laying ? UCataclysmSkillBar::AilmentLineFor(*Laying, Holder->GetAbilitySystemComponent()) : FString();
 }
 
 FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill& Skill,
 													 const ACataclysmPlayerState* Holder)
 {
 	const UAbilitySystemComponent* Abilities = Holder ? Holder->GetAbilitySystemComponent() : nullptr;
-	const TSubclassOf<UCataclysmGameplayAbility> Shape = UCataclysmWeaponSkills::TemplateFor(Skill.Shape);
-	UCataclysmSkillTemplate* Priced = Abilities && Shape
-		? NewObject<UCataclysmSkillTemplate>(GetTransientPackage(), Shape.Get())
-		: nullptr;
+	UCataclysmSkillTemplate* const Priced = AsHolderWouldCastIt(Skill, Holder);
 	if (!Priced)
 	{
 		return FString();
 	}
-	UCataclysmWeaponSkills::StampOnto(*Priced, Skill);
-	// PRICED WITH THE TAGS THE HOLDER'S WORN TAG ROWS GIVE IT, as the skill it casts is. Ruled by the owner 2026-12-09.
-	if (const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Abilities))
-	{
-		Priced->ApplySkillTagChanges(Cataclysm->GetSkillTagChanges());
-	}
-	Priced->PreviewSkillLevel = FMath::Max(1, Holder->SkillLevelOf(Skill.RowName));
 
 	FCataclysmSkillBarSlot Box;
 	Box.bFilled = true;

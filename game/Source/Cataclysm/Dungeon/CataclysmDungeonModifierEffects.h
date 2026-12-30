@@ -2016,11 +2016,9 @@ public:
 	 * floor that gets no sections.
 	 *
 	 * SECTIONS, RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-10-08, each a labelled judgement:
-	 * - WHICH FLOORS: one that carries this row, has the Halls layout, is not a Horde arena and does not carry
-	 *   `ShadowyEnemiesKey` (`ACataclysmDungeonGameMode::FloorGetsSections`). Under Shadowy Enemies a creature takes
-	 *   no damage unless lit and still counts as standing, and the light zones are placed without regard to
-	 *   sections, so a character with no fire damage could be unable to clear a section. A Halls floor on which the
-	 *   search finds no sections has none either.
+	 * - WHICH FLOORS: one that carries this row, has the Halls layout and is not a Horde arena
+	 *   (`ACataclysmDungeonGameMode::FloorGetsSections`). A Halls floor on which the search finds no sections has none
+	 *   either.
 	 * - A BARRIER is the cells of one boundary closed with pillars in this row's colour, standing from the moment the
 	 *   floor begins with no warning. Barrier i opens when no creature the floor placed in section i still stands,
 	 *   asked on the quarter-second beat, and stays open for the floor, also after the player dies and returns. A
@@ -2076,9 +2074,8 @@ public:
 	 *
 	 * ON WAR'S FIELD IT CLOSES WAYS OVER THE TRENCHES INSTEAD (`SiegeLinesOnAField`), since 2026-12-23.
 	 *
-	 * IT DOES NOTHING on any other floor with no sections: a Horde arena, a floor carrying Shadowy Enemies (which refuses
-	 * sections, for Lightforged Walls' reason), a Halls floor on which the search finds none, and a floor whose
-	 * barricades would strand a walkable cell. The floor panel says so.
+	 * IT DOES NOTHING on any other floor with no sections: a Horde arena, a Halls floor on which the search finds none, and
+	 * a floor whose barricades would strand a walkable cell. The floor panel says so.
 	 */
 	static const TCHAR* SiegeLinesKey;
 
@@ -2230,9 +2227,8 @@ public:
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-10-08, each a labelled judgement. Every
 	 * figure is a judged number for the owner's play-check:
-	 * - THE ROW DOES NOTHING ON A FLOOR WITH NO SECTIONS: Caverns, Arena, a Horde arena, a Halls floor the search
-	 *   could not divide, and a floor carrying Shadowy Enemies, which `ACataclysmDungeonGameMode::FloorGetsSections`
-	 *   refuses before sections are planned.
+	 * - THE ROW DOES NOTHING ON A FLOOR WITH NO SECTIONS: Caverns, Arena, a Horde arena, and a Halls floor the search
+	 *   could not divide.
 	 * - ONE SECTION OF THE FLOOR IS FRAGMENTED, NEVER THE ENTRANCE'S. With two sections it is the stairs' section.
 	 *   With three it is one of the two that do not hold the entrance, drawn from the floor's seed mixed with
 	 *   `FragmentedRealitySectionSalt`, so the same dungeon seed and floor give the same section
@@ -3855,24 +3851,15 @@ public:
 	static const TCHAR* BlackestShadowKey;
 
 	/**
-	 * The row whose creatures take no damage until light reaches them. Issues #1820 and #41.
+	 * The row whose enemies evade more: "Every enemy has at least 25% evasion."
 	 *
-	 * "Void dungeons could be infested with shadowy enemies that can only be harmed when exposed to light. Players
-	 * must use their abilities or environmental factors to illuminate and weaken these foes."
-	 *
-	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-26. The row states no figure:
-	 * - EVERY CREATURE THE FLOOR PUTS THERE IS SHROUDED (`ACataclysmEnemyCharacter::bShrouded`), the floor's boss and
-	 *   the exit's Gatekeeper included; not a creature a rule raised, and not one that cannot be hurt anyway. A
-	 *   shrouded creature takes no damage; its blows, and the blows on it, still resolve.
-	 * - IT IS EXPOSED, and takes damage as any creature does, while it stands within `ShadowyEnemiesLightRadiusCm`
-	 *   of a light zone's centre; while it stands in The Blackest Shadow's light on a floor carrying both rows; and
-	 *   for `ShadowyEnemiesFireExposureSeconds` after a fire hit reaches it: a blow carrying `Element.Demonic` from
-	 *   anyone but a creature, not evaded. The fire hit itself deals nothing.
-	 * - `ShadowyEnemiesLightZonesPerFloor` LIGHT ZONES A FLOOR, placed as Eternal Chorus's sources are, AND ONE MORE
-	 *   ON THE EXIT when a boss stands there, so the fight at the exit can always be won by a character with no fire.
-	 *   Visible and doing no damage; a Horde arena keeps its zones for its waves.
-	 * - BURNING GROUND EXPOSES NOTHING: a zone carries no element tag of its own. A flare the player carries, which
-	 *   would give every class a light of its own, is a later change.
+	 * RULED BY THE OWNER, 2026-12-28, from play: "Shadowy Enemies should probably just give all mobs like a high evasion
+	 * chance. Right now it seems really annoying to deal with." Until then a creature took no damage until a light or a
+	 * fire hit reached it. `ShadowyEnemiesEvasionPercent` IS THE FLOOR OF A CREATURE'S OWN EVASION AND NOT AN ADDITION TO
+	 * IT: an Imp, which evades 25% by nature, stays at 25. The higher of the two, because a sum would make the quick
+	 * creatures evade half of all hits, twice as annoying as what the owner took off. EVASION'S OWN RULES HOLD: area
+	 * damage and damage over time are not evaded, and Overwhelm lowers it. Every enemy: bosses, waves and raised creatures too, and
+	 * not a player's thrall or a floor source.
 	 */
 	static const TCHAR* ShadowyEnemiesKey;
 
@@ -3912,8 +3899,8 @@ public:
 	 *   six per cent OF the resistance and not six points of it; AND OFF MOVEMENT SPEED.
 	 * - ONE LIGHT ZONE A FLOOR, `VoidParasiteLightRadiusCm` across the radius, at least
 	 *   `EternalChorusApartCm` from the entrance, visible and doing no damage. Standing in it clears every
-	 *   stack. It stays. A Horde arena has one, kept for its waves. ANY LIGHT ZONE CLEARS THEM, Shadowy
-	 *   Enemies' among them; a Void floor without this row has `VoidFloorLightZonesPerFloor` of its own.
+	 *   stack. It stays. A Horde arena has one, kept for its waves. ANY LIGHT ZONE CLEARS THEM; a Void
+	 *   floor without this row has `VoidFloorLightZonesPerFloor` of its own.
 	 * - STACKS CLEAR WHEN THE FLOOR ENDS; a Horde arena keeps them for its waves.
 	 */
 	static const TCHAR* VoidParasiteKey;
@@ -6654,7 +6641,6 @@ public:
 	static constexpr int32 LuxuryHoardersCellsSalt = 0x5CEE;
 	static constexpr int32 RealityRiftsCellsSalt = 0x5CEF;
 	static constexpr int32 InfestedVeinsCellsSalt = 0x5CF0;
-	static constexpr int32 ShadowyEnemiesCellsSalt = 0x5CF1;
 	static constexpr int32 VoidParasiteCellsSalt = 0x5CF2;
 	static constexpr int32 CarrionFeastCellsSalt = 0x5CF3;
 	static constexpr int32 BattlefieldRelicsCellsSalt = 0x5CF4;
@@ -7344,18 +7330,15 @@ public:
 	static constexpr float InvisibleStalkerDamageMorePercent = 100.0f;
 	static constexpr float InvisibleStalkerAttackSpeedMorePercent = 50.0f;
 
-	/** Shadowy Enemies' figures, play-test values the row does not state. See the key. */
-	static constexpr int32 ShadowyEnemiesLightZonesPerFloor = 3;
-	static constexpr float ShadowyEnemiesLightRadiusCm = 400.0f;
-	static constexpr float ShadowyEnemiesFireExposureSeconds = 4.0f;
+	/** Shadowy Enemies' figure, as the row states it: the least evasion an enemy has. See the key. */
+	static constexpr float ShadowyEnemiesEvasionPercent = 25.0f;
 
 	/**
-	 * How many light zones a Void dungeon's floor has of its own, for the voidlings its groups bring: as many as Shadowy
-	 * Enemies puts on a floor, and one more at the stairs where a boss stands, as that row does. A FLOOR WITH VOID
-	 * PARASITE KEEPS ITS ONE, because its words are that they are rare. The coordinating session's ruling of 2026-12-21
-	 * (step 5b of the Void plan); a play-test value.
+	 * How many light zones a Void dungeon's floor has of its own, for the voidlings its groups bring, and one more at the
+	 * stairs where a boss stands. A FLOOR WITH VOID PARASITE KEEPS ITS ONE, because its words are that they are rare. The
+	 * coordinating session's ruling of 2026-12-21 (step 5b of the Void plan); a play-test value.
 	 */
-	static constexpr int32 VoidFloorLightZonesPerFloor = ShadowyEnemiesLightZonesPerFloor;
+	static constexpr int32 VoidFloorLightZonesPerFloor = 3;
 
 	static_assert(VoidFloorLightZonesPerFloor > VoidParasiteLightZonesPerFloor,
 		"Void Parasite calls its light rare, and a Void floor without it has no more.");
@@ -7424,7 +7407,7 @@ public:
 	/**
 	 * Angelic Wardens' figures. See the key. Each is a judged number for the owner's play-check, ruled by the
 	 * coordinating session under the owner's delegation, 2026-10-08, with its reason:
-	 * - THREE STATUES A FLOOR: the count of Shadowy Enemies' light zones, which the same picker places; the row's
+	 * - THREE STATUES A FLOOR: the count of a Void floor's light zones, which the same picker places; the row's
 	 *   danger is 10, the lowest band.
 	 * - WOKEN FROM 5 METRES: a cell is 4 metres, so a statue against the wall of a hall two or more cells wide can be
 	 *   passed along the far wall.

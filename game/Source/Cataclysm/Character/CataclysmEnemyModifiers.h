@@ -572,7 +572,7 @@ public:
 	 *
 	 * OUT OF EXISTENCE FOR FIVE SECONDS IN EVERY FIFTEEN. The five are Diablo III's Shielding elite affix's ("5 sec
 	 * duration", Maxroll); the fifteen are a judgement, so the creature can be hurt two thirds of the time. While out
-	 * it takes no damage of any kind, as a shrouded creature does, and it goes on acting, as Diablo III's shielded
+	 * it takes no damage of any kind and it goes on acting, as Diablo III's shielded
 	 * elite and Diablo IV's Shielded do.
 	 */
 	static constexpr float SpectralShiftOutSeconds = 5.0f;
@@ -952,7 +952,7 @@ public:
 	 * AN ALLY IS A CREATURE THAT CAN LOSE HEALTH. Issue #1559, ruled 2026-09-30:
 	 * a floor-rule object (a spire, a beacon, a carcass and the rest, every
 	 * `ACataclysmFloorSourceCharacter`) is not an ally in the row's sense, and a
-	 * creature that cannot be hurt or is shrouded would take a share and lose
+	 * creature that cannot be hurt would take a share and lose
 	 * nothing. A creature standing in an Unholy Sigil still counts.
 	 *
 	 * @param OutSharing  filled with the allies the rest is divided among, when

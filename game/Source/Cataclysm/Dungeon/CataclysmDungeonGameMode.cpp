@@ -3102,11 +3102,6 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// #41.
 		PlaceTheWarBanner();
 
-		// AND SHADOWY ENEMIES, FOR THE SAME REASON: a new arena's light zones are chosen again, and a Horde arena's
-		// waves keep them. Issues #1820 and #41.
-		ForgetTheShadowLights();
-		PlaceTheShadowLights();
-
 		// AND OBSIDIAN SARCOPHAGI, FOR THE SAME REASON; a Horde arena's waves keep its coffin and its count.
 		// Issues #1820 and #41.
 		ForgetTheSarcophagi();
@@ -7654,7 +7649,7 @@ bool ACataclysmDungeonGameMode::CreatureCannotMove(const AActor* Creature)
 {
 	// A FLOOR SOURCE, OR A CREATURE DESIGNED NOT TO WALK, asked of the design and not of the kind. Until 2026-11-27 this
 	// named the Corrupted Sentinel; since the owner's "Walk everywhere" it walks to the player and can be led out of
-	// Shadowy Enemies' dark or Necrotic Ground's fog, so the coordinating session took it off the list (2026-11-27).
+	// Necrotic Ground's fog, so the coordinating session took it off the list (2026-11-27).
 	// The Void Nexus is the one creature designed not to walk. A creature that has not begun play has no designed speed
 	// yet (`ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond`) and is not counted.
 	if (Creature == nullptr)
@@ -11289,25 +11284,19 @@ bool ACataclysmDungeonGameMode::FloorGetsSections(const FCataclysmFloorPlan& Pla
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	// ONE CONDITION, IN ONE PLACE, ruled 2026-10-08: the floor carries Lightforged Walls, is Halls, is not a Horde
-	// arena, and does not carry Shadowy Enemies. Under that row a creature takes no damage unless lit and still counts
-	// as standing, and its light zones are placed without regard to sections, so a character with no fire damage
-	// could be unable to clear a section. A second row that needs sections adds its key to the first line.
+	// ONE CONDITION, IN ONE PLACE, ruled 2026-10-08: the floor carries Lightforged Walls, is Halls and is not a Horde
+	// arena. A second row that needs sections adds its key to the first line. A FLOOR CARRYING SHADOWY ENEMIES WAS
+	// REFUSED until 2026-12-30, while that row made creatures nothing could hurt outside its lights.
 	//
 	// FRAGMENTED REALITY IS THE SECOND ROW, ruled 2026-10-08: sections are planned when either row is on the floor.
-	// The refusal under Shadowy Enemies is kept for both, because it is made here, before sections are planned;
-	// with Fragmented Reality alone on such a floor the row does nothing. Barriers stand only with Lightforged
-	// Walls: see `SectionBarriersStandOnThisFloor`.
+	// Barriers stand only with Lightforged Walls: see `SectionBarriersStandOnThisFloor`.
 	//
-	// SIEGE LINES IS THE THIRD, 2026-12-03: its barricades stand on the boundaries' lines. The refusal under Shadowy
-	// Enemies is kept for it too, though its barricades wait on no creature, so a floor carrying both does without
-	// Siege Lines. A judgement by the writing session, which keeps this one condition in one place.
+	// SIEGE LINES IS THE THIRD, 2026-12-03: its barricades stand on the boundaries' lines.
 	return (FloorBrief.Modifiers.Contains(FName(Effects::LightforgedWallsKey))
 			|| FloorBrief.Modifiers.Contains(FName(Effects::FragmentedRealityKey))
 			|| FloorBrief.Modifiers.Contains(FName(Effects::SiegeLinesKey)))
 		&& Plan.Layout == ECataclysmFloorLayout::Halls
-		&& !FloorBrief.bWaveWalksIn
-		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+		&& !FloorBrief.bWaveWalksIn;
 }
 
 void ACataclysmDungeonGameMode::RaiseTheSiegeLines()
@@ -12826,7 +12815,6 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 	Held.Append(WarzonePointCells);
 	Held.Append(WarzonePlannedPoints);
 	Held.Append(LocustShelterCells);
-	Held.Append(ShadowLightCells);
 	Held.Append(ThoseInTheDarkChasmCells);
 	// AND SIEGE LINES' GAPS, the one way through each barricade, which no obstacle raised later may close; and its
 	// barricaded cells, which are Solid already and are named so the list is whole. 2026-12-03.
@@ -15538,9 +15526,8 @@ bool ACataclysmDungeonGameMode::FloorGetsARealityChamber(const FCataclysmFloorPl
 
 	// ONE CONDITION, IN ONE PLACE: the floor carries the row, is not a Horde arena, and its seed says so. A Horde arena
 	// is kept from wave to wave and a wave's end does not move the player, so "the floor ending takes the player out
-	// of the chamber" could not hold there. Every other floor may have one: the final floor, a floor in sections, a
-	// floor under Shadowy Enemies and the dark floor a fall leads to, because the chamber is off the plan and nothing
-	// those rules read can see it.
+	// of the chamber" could not hold there. Every other floor may have one: the final floor, a floor in sections and
+	// the dark floor a fall leads to, because the chamber is off the plan and nothing those rules read can see it.
 	return FloorBrief.Modifiers.Contains(FName(Effects::RealityRiftsKey))
 		&& !FloorBrief.bWaveWalksIn
 		&& Effects::RealityChamberOnFloor(Plan.Seed);
@@ -16378,8 +16365,8 @@ void ACataclysmDungeonGameMode::StepPlayersFollowers()
 	// this undoes what a creature carried from before it was taken, wherever it
 	// is now -- after the stairs a thrall is in no floor's list, which is why
 	// this is one unconditional step and not a part of each rule. Values already
-	// at their defaults are not written. The fog, The Blackest Shadow and
-	// Shadowy Enemies keep their own sets and are put back by `StepVision` and
+	// at their defaults are not written. The fog and The Blackest Shadow keep
+	// their own sets and are put back by `StepVision`, and Shadowy Enemies' evasion by
 	// `StepShadowyEnemies`. What a thrall gained by eating drops before it was
 	// taken is kept: a judgement, recorded in docs/DECISIONS.md.
 	UWorld* World = GetWorld();
@@ -16738,15 +16725,10 @@ bool ACataclysmDungeonGameMode::StandsInALight(const FVector& At) const
 	{
 		return false;
 	}
-	const auto OneReaches = [this, &At](const TArray<FIntPoint>& Cells, float RadiusCm)
+	return VoidlingLightCells.ContainsByPredicate([this, &At](const FIntPoint& Cell)
 	{
-		return Cells.ContainsByPredicate([this, &At, RadiusCm](const FIntPoint& Cell)
-		{
-			return FVector::Dist2D(At, CurrentFloor->WorldOfCell(Cell)) <= RadiusCm;
-		});
-	};
-	return OneReaches(VoidlingLightCells, Effects::VoidParasiteLightRadiusCm)
-		|| OneReaches(ShadowLightCells, Effects::ShadowyEnemiesLightRadiusCm);
+		return FVector::Dist2D(At, CurrentFloor->WorldOfCell(Cell)) <= Effects::VoidParasiteLightRadiusCm;
+	});
 }
 
 TArray<FVector> ACataclysmDungeonGameMode::LightsOfThisFloor() const
@@ -16758,234 +16740,38 @@ TArray<FVector> ACataclysmDungeonGameMode::LightsOfThisFloor() const
 		{
 			Centres.Add(CurrentFloor->WorldOfCell(Cell));
 		}
-		for (const FIntPoint& Cell : ShadowLightCells)
-		{
-			Centres.Add(CurrentFloor->WorldOfCell(Cell));
-		}
 	}
 	return Centres;
 }
 
-TArray<FVector> ACataclysmDungeonGameMode::ShadowyEnemiesLightsNow() const
-{
-	TArray<FVector> Centres;
-	if (!CurrentFloor)
-	{
-		return Centres;
-	}
-	for (const FIntPoint& Cell : ShadowLightCells)
-	{
-		Centres.Add(CurrentFloor->WorldOfCell(Cell));
-	}
-	return Centres;
-}
-
-int32 ACataclysmDungeonGameMode::ShadowyEnemiesLightZonesDrawn() const
-{
-	int32 Drawn = 0;
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& Light : ShadowLights)
-	{
-		Drawn += Light.IsValid() ? 1 : 0;
-	}
-	return Drawn;
-}
-
-void ACataclysmDungeonGameMode::ForgetTheShadowLights()
-{
-	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : ShadowLights)
-	{
-		if (ACataclysmGroundZone* Light = One.Get())
-		{
-			Light->Destroy();
-		}
-	}
-	ShadowLights.Reset();
-	ShadowLightCells.Reset();
-
-	// THE FIRE SECONDS AND NOT THE SHROUDS: the next beat takes every shroud off on a floor without the row, and
-	// writes each one again on a floor with it.
-	ShadowFireSecondsLeft.Reset();
-}
-
-void ACataclysmDungeonGameMode::PlaceTheShadowLights()
-{
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	if (!CurrentFloor || !CurrentFloor->IsBuilt()
-		|| !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey)))
-	{
-		return;
-	}
-
-	// THE ROW'S ZONES, AT LEAST `EternalChorusApartCm` FROM THE ENTRANCE AND FROM EACH OTHER by Eternal Chorus's
-	// picker, AND ONE MORE ON THE EXIT WHEN A BOSS STANDS THERE, as ruled on 2026-09-26: a character with no fire
-	// could not otherwise be sure of hurting the boss it has to kill.
-	ShadowLightCells = EternalChorusCells(*CurrentFloor, Effects::ShadowyEnemiesLightZonesPerFloor,
-										  Effects::ShadowyEnemiesCellsSalt);
-	if (FloorBrief.bBossAtTheExit)
-	{
-		ShadowLightCells.Add(CurrentFloor->GetPlan().Exit);
-	}
-	UE_LOG(LogCataclysm, Log, TEXT("Shadowy Enemies: %d light zone(s) on floor %d"), ShadowLightCells.Num(),
-		   FloorNumber);
-}
-
-void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Player)
+void ACataclysmDungeonGameMode::StepShadowyEnemies()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	UWorld* World = GetWorld();
-	if (!World || !IsValid(Player))
+	if (!World)
 	{
 		return;
 	}
 
-	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey))
-		&& CurrentFloor && CurrentFloor->IsBuilt();
-
-	// A LIGHT ON EVERY CREATURE OF THE FLOOR THAT CANNOT MOVE AND NO LIGHT REACHES. Issue #2334, ruled by the
-	// coordinating session under the owner's delegation: a shrouded creature takes no damage, a character with no
-	// fire cannot light one, and a player cannot lead one that never moves into a light, so a floor whose stairs need
-	// it dead could not be finished. HERE, ON THE BEAT, AND NOT IN `PlaceTheShadowLights`, which runs before the
-	// floor's creatures are placed; on the beat it also reaches a creature a later wave brings. Kept with the floor's
-	// other light cells, so `ForgetTheShadowLights` takes it with them.
-	if (bRow)
+	// EVERY ENEMY IN THE LEVEL AND NOT THE FLOOR'S LIST ALONE: what a boss calls, what a rule raises and a Hollow's waves
+	// are enemies too, and the player reads "Every enemy". ONE THAT IS NOT AN ENEMY HOLDS NOTHING OF IT: a creature on
+	// the player's side, so a thrall loses it on the beat after it is taken, wherever it is now, and a floor source, which
+	// is an object. On a floor without the row this gives it back to all, once.
+	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+	const FGenericTeamId Monsters = UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
+	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
-		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
-		{
-			ACataclysmEnemyCharacter* Creature = Enemy.Get();
-			if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature) || !CreatureCannotMove(Creature))
-			{
-				continue;
-			}
-			const FVector At = Creature->GetActorLocation();
-			if (!StandsInALight(At))
-			{
-				ShadowLightCells.Add(CurrentFloor->CellOfWorld(At));
-			}
-		}
-	}
-
-	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no
-	// damage, and are drawn in Celestial's colours, as the voidlings' lights are.
-	if (bRow)
-	{
-		if (ShadowLights.Num() != ShadowLightCells.Num())
-		{
-			ShadowLights.SetNum(ShadowLightCells.Num());
-		}
-		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
-		for (int32 Index = 0; Index < ShadowLightCells.Num(); ++Index)
-		{
-			const FVector Where = CurrentFloor->WorldOfCell(ShadowLightCells[Index]);
-			if (!ShadowLights[Index].IsValid() && Source)
-			{
-				ShadowLights[Index] = ACataclysmGroundZone::SpawnForTheFloor(
-					Source, Where, Where, Effects::ShadowyEnemiesLightRadiusCm, 0.0f,
-					/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Celestial")));
-			}
-		}
-	}
-
-	// THE FIRE SECONDS RUN DOWN BY THE BEAT, and a creature whose seconds are spent or which is gone is forgotten.
-	for (auto It = ShadowFireSecondsLeft.CreateIterator(); It; ++It)
-	{
-		It->Value -= BeatSeconds;
-		if (!It->Key.IsValid() || It->Value <= 0.0f)
-		{
-			It.RemoveCurrent();
-		}
-	}
-
-	// EVERY FLOOR CREATURE SHROUDED UNLESS A LIGHT REACHES IT, measured flat, a light a voidling is taken off in as much
-	// as this rule's own (`StandsInALight`, the coordinating session, 2026-12-21). Not a creature a rule raised, and not
-	// one that cannot be hurt anyway: neither is a creature the floor put there, and the word under its bar would say
-	// something untrue of it. NOR ONE OF A HOLLOW'S WAVES, which a rule sends too: sixty that nothing can hurt would stand
-	// round a player who has to stay on a seal that gives no light yet.
-	const FVector Feet = Player->GetActorLocation();
-	const bool bOrb = FloorBrief.Modifiers.Contains(FName(Effects::BlackestShadowKey));
-	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
-	{
-		ACataclysmEnemyCharacter* Creature = Enemy.Get();
-		// NOR IS A PLAYER'S THRALL SHROUDED. Issue #1202, ruled 2026-09-30; the
-		// loop over the shrouded below takes off one it already carried.
-		if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature)
-			|| DungeonGameModeIsAPlayersFollower(Creature))
+		ACataclysmEnemyCharacter* const Creature = *It;
+		if (!IsValid(Creature) || UCataclysmSkillEffects::IsDead(Creature))
 		{
 			continue;
 		}
-		const FVector At = Creature->GetActorLocation();
-		const bool bLit = !bRow || Creature->bRaisedByARule || Creature->bFromAHollowsWave || Creature->bCannotBeHurt
-			|| CreaturesRaisedByARule.Contains(Creature) || ShadowFireSecondsLeft.Contains(Creature)
-			|| (bOrb && FVector::Dist2D(At, Feet) <= Effects::BlackestShadowLightCm) || StandsInALight(At);
-		if (Creature->bShrouded == bLit)
-		{
-			Creature->bShrouded = !bLit;
-			if (bLit)
-			{
-				ShroudedCreatures.Remove(Creature);
-			}
-			else
-			{
-				ShroudedCreatures.Add(Creature);
-			}
-		}
+		const bool bAnEnemy = !Creature->IsA<ACataclysmFloorSourceCharacter>()
+			&& UCataclysmTeams::TeamOf(Creature) == Monsters && !DungeonGameModeIsAPlayersFollower(Creature);
+		Creature->SetLeastEvasionPercent(bRow && bAnEnemy ? Effects::ShadowyEnemiesEvasionPercent : 0.0f);
 	}
-
-	// AND ON A FLOOR WITHOUT THE ROW, EVERY SHROUD THIS RULE GAVE IS TAKEN OFF, a creature no longer on the floor's
-	// list included.
-	for (auto It = ShroudedCreatures.CreateIterator(); It; ++It)
-	{
-		ACataclysmEnemyCharacter* Creature = It->Get();
-		if (!Creature)
-		{
-			It.RemoveCurrent();
-		}
-		// AND A THRALL THAT WAS SHROUDED WHEN IT WAS TAKEN, wherever it is now.
-		// After a floor change it is in no floor's list, so the loop above
-		// would never reach it. Issue #1202, ruled 2026-09-30.
-		else if (!bRow || DungeonGameModeIsAPlayersFollower(Creature))
-		{
-			Creature->bShrouded = false;
-			It.RemoveCurrent();
-		}
-	}
-}
-
-void ACataclysmDungeonGameMode::NoteHitForShadowyEnemies(const FCataclysmHitNotice& Notice)
-{
-	using Effects = UCataclysmDungeonModifierEffects;
-
-	if (!FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey)))
-	{
-		return;
-	}
-	ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Notice.Target);
-	// NOR A SHARE OF A POINT-BLANK SKILL'S BLOW ON AN ALLY. Ruled 2026-10-15: it is the
-	// wearer's skill striking its own side, not a blow on an enemy.
-	if (!Creature || Notice.bEvaded || Notice.bAreaSkillShareOnAnAlly)
-	{
-		return;
-	}
-
-	// FIRE IS THE DEMONIC ELEMENT, read as Carrion Feast reads it: a player's hit carries its skill's element on the
-	// damage effect. AN EVADED ONE EXPOSES NOTHING, as the decision of 2026-09-05 says an evaded attack applies
-	// nothing it was carrying; a blocked one does. A creature's own fire exposes nothing: the row asks it of the
-	// player.
-	static const FGameplayTag Fire = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Demonic")));
-	if (!Notice.HasTag(Fire)
-		|| UCataclysmTeams::TeamOf(Notice.Attacker) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
-	{
-		return;
-	}
-
-	// EXPOSED AT ONCE, so the next blow lands without waiting for the beat; this blow itself dealt nothing.
-	ShadowFireSecondsLeft.Add(Creature, Effects::ShadowyEnemiesFireExposureSeconds);
-	if (Creature->bShrouded)
-	{
-		Creature->bShrouded = false;
-		ShroudedCreatures.Remove(Creature);
-	}
+	bShadowyEnemiesHeld = bRow;
 }
 
 void ACataclysmDungeonGameMode::ForgetTheVoidParasite()
@@ -17023,12 +16809,9 @@ void ACataclysmDungeonGameMode::PlaceTheVoidlingLights()
 	// WHICH FLOORS HAVE ANY. A floor with Void Parasite has its ONE, whoever sent the dungeon: the row's own words are
 	// that they are rare. A FLOOR OF A VOID DUNGEON without that row has `VoidFloorLightZonesPerFloor`, and one more at
 	// the stairs where a boss stands, because its own groups bring voidlings: the coordinating session, 2026-12-21.
-	// NOT A CATACLYSM'S ARENA, which holds its boss and nothing else, and NOT A FLOOR WITH SHADOWY ENEMIES, whose own
-	// lights are as many, are placed by the same rule, the one at a boss's stairs with them, and take voidlings off too
-	// (`StandsInALight`): the writing session's judgement.
+	// NOT A CATACLYSM'S ARENA, which holds its boss and nothing else.
 	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::VoidParasiteKey));
-	const bool bVoidFloor = FloorBrief.Cataclysm == ECataclysmType::Void && !FloorBrief.bArena
-		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+	const bool bVoidFloor = FloorBrief.Cataclysm == ECataclysmType::Void && !FloorBrief.bArena;
 	if (!bRow && !bVoidFloor)
 	{
 		return;
@@ -23618,7 +23401,6 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	ForgetTheVeins();
 	ForgetTheVoidParasite();
 	ForgetTheCarrion();
-	ForgetTheShadowLights();
 	ForgetTheSarcophagi();
 	// AND ANGELIC WARDENS' STATUES: the floor still stands here, so each standing statue gives its cell back.
 	// Issues #1820 and #41.
@@ -24418,11 +24200,11 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		|| FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::SwarmOfLocustsKey))
 		|| PlayerSightRadius > 0.0f || HiddenBySight.Num() > 0 || InvisibleStalkers.Num() > 0
 		|| bOnTheDarkFloor;
-	// AND SHADOWY ENEMIES, ON EVERY FLOOR CARRYING IT, AND ON THE FIRST FLOOR AFTER ONE WHILE A SHROUD IS HELD, so it is
-	// taken off. Issues #1820 and #41.
+	// AND SHADOWY ENEMIES, ON EVERY FLOOR CARRYING IT, AND ONCE ON THE FIRST FLOOR AFTER ONE, so that a thrall taken in the
+	// last moment does not keep the evasion.
 	const bool bShadowyEnemies = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::ShadowyEnemiesKey))
-		|| ShroudedCreatures.Num() > 0;
+		|| bShadowyEnemiesHeld;
 	// AND THE VOIDLINGS, ON EVERY FLOOR CARRYING VOID PARASITE OR HOLDING LIGHTS OF THEIR OWN, WHILE ONE STANDS OR CLINGS,
 	// AND ON ANY FLOOR WHERE THOSE THAT CLING ARE NOT WHAT IS ON THE CHARACTER, as Chaos Touched is stepped. Issues #1820
 	// and #41, and step 5b of the Void plan.
@@ -24973,10 +24755,10 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 		StepVision(Player);
 	}
 
-	// AND SHADOWY ENEMIES, WHICH DRAWS ZONES AND SAYS WHICH CREATURES DAMAGE CAN REACH. Issues #1820 and #41.
+	// AND SHADOWY ENEMIES, WHICH WRITES EVERY ENEMY'S EVASION.
 	if (bShadowyEnemies)
 	{
-		StepShadowyEnemies(Player);
+		StepShadowyEnemies();
 	}
 
 	// AND VOID PARASITE, WHICH DRAWS A ZONE, REMOVES CREATURES AND MOVES THE PLAYER'S STATS. Issues #1820
@@ -27991,7 +27773,6 @@ void ACataclysmDungeonGameMode::OnSomethingWasHit(
 	NoteHitForTheReaper(Notice);
 	NoteHitForPlagueConvergence(Notice);
 	NoteHitForMindShatteringIllusions(Notice);
-	NoteHitForShadowyEnemies(Notice);
 }
 
 void ACataclysmDungeonGameMode::NoteHitForWastingSickness(

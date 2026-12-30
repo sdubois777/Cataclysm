@@ -3072,7 +3072,8 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 	// in `ApplyModifierAttributes`.
 	ApplyIfHeld(UCataclysmCombatAttributeSet::GetArmorAttribute(),
 				StartingArmour * ArmourScale * UCataclysmEnemyModifiers::ArmourMultiplier(ModifierRows));
-	ApplyIfHeld(UCataclysmCombatAttributeSet::GetEvasionAttribute(), EvasionPercent);
+	ApplyIfHeld(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+				FMath::Max(EvasionPercent, LeastEvasionPercent));
 	ApplyIfHeld(UCataclysmCombatAttributeSet::GetCritChanceAttribute(),
 				FMath::Min(100.0f, CritChancePercent * UCataclysmEnemyModifiers::CritChanceMultiplier(ModifierRows)));
 	ApplyIfHeld(UCataclysmCombatAttributeSet::GetCritMultiplierAttribute(),
@@ -3188,6 +3189,23 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 	// modifier written before the archetype's own figure would be overwritten by
 	// it on the next call, which happens every time a spawner sets anything.
 	ApplyModifierAttributes();
+}
+
+void ACataclysmEnemyCharacter::SetLeastEvasionPercent(float Percent)
+{
+	const float Least = FMath::Max(0.0f, Percent);
+	if (LeastEvasionPercent == Least)
+	{
+		return;
+	}
+	LeastEvasionPercent = Least;
+
+	// THE BASE, as `ApplyStartingAttributes` writes it, so what lowers or raises evasion for a while still adds to it.
+	const FGameplayAttribute Evasion = UCataclysmCombatAttributeSet::GetEvasionAttribute();
+	if (AbilitySystemComponent && AbilitySystemComponent->HasAttributeSetForAttribute(Evasion))
+	{
+		AbilitySystemComponent->SetNumericAttributeBase(Evasion, FMath::Max(EvasionPercent, LeastEvasionPercent));
+	}
 }
 
 void ACataclysmEnemyCharacter::WriteAttackDamage(float DamageScale)

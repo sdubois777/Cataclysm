@@ -793,8 +793,9 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	FString EffectPick;
 
 	/**
-	 * The ailment a landed blow of this skill applies outright, at magnitude one, or empty. Issue #2580, [N1], ruled
-	 * by the owner 2026-11-17: `Poison`, `Disease`, `Necrosis` or `VoidSplinter`, through `UCataclysmAilments::Apply`,
+	 * The ailment a landed blow of this skill has 100% chance to apply, or empty; the character's own chance is added, and
+	 * what is above 100 is strength (`UCataclysmAilments::LayStated`, 2026-12-30). Issue #2580, [N1], ruled
+	 * by the owner 2026-11-17: `Poison`, `Disease`, `Necrosis` or `VoidSplinter`,
 	 * the way `Burn=1` applies burn through `ApplyBurn`. A STATED AILMENT, so the damage threshold an incidental one
 	 * must clear is not asked (#917); an evaded blow applies nothing (#1156). AND `Bleed` SINCE 2026-11-24, issue #2885,
 	 * the Death draft's N16, for the Fist's Gravetouch and Severing Rush: the owner accepted the Death and War plan's Q22
@@ -813,9 +814,11 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * THE WAR WEAPON SKILLS' ON-HIT KEYS, slice WS1 (issue #2972, 2026-11-28), each laid on a landed blow beside the
 	 * stated `Ailment` by `UCataclysmSkillTemplate::ApplyStatedHitMarksTo`:
 	 * - `AilmentChance` (W1), the per cent chance the stated ailment lands, 100 for always: Cleaving Blow's "a 30%
-	 *   chance to cause a deep bleed". Rolled per blow, pinned by `Cataclysm.SkillAilmentRoll`.
+	 *   chance to cause a deep bleed". The character's own chance is added to it. Rolled per blow, pinned by
+	 *   `Cataclysm.SkillAilmentRoll`.
 	 * - `AilmentMagnitude` (W2), the stated ailment at that many times its normal damage, 1 for normal: Gut Wire's
-	 *   "applies bleed at double its normal damage" (ruled 2026-11-28: a multiplier on the damage, not extra stacks).
+	 *   "applies bleed at double its normal damage" (ruled 2026-11-28: the damage, not extra stacks). What the
+	 *   character's own chance gives above 100 is added to it: 2 and 45% are 2.45.
 	 * - `ArmourRemoved` and `ArmourRemovedDuration` (W3), a placed stack of that per cent of armour removed for that
 	 *   many seconds; `ArmourRemovedCap` stacks of it from one skill, 1 by default, 0 for none (Annihilator's "each
 	 *   revolution ... reduces enemy armor by 5%").
