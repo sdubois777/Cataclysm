@@ -56,6 +56,35 @@ A floor is a grid of 4 m cells, as every floor of the game. The camera looks alo
 Textures (`village_pictures.py`, numpy, 1024 dots, nothing photographed): grey boards 2 m, frozen turf 4 m, frost 4 m, road 4 x 8 m with cart
 ruts, ice and bare footprints toward the city, dug earth 2 m. Chapel, walls and gravestones wear the dungeons' own stone (`stone_pictures.py`).
 
+## The look sample's own models, made light (2026-12-30, after the first sheets)
+
+The first sheets were judged not ready: the pieces above and their ground were coarser than what the owner had seen. So the models of the
+four pictures are taken over as they are, from `tools/models/death_village.py` and `death_village_things.py` of the branch
+`feat/world-sample` (1b9f7bb55), and only made lighter. `village_scene.py` and `village_scene_things.py` are those two files,
+`village_parts.py` and `village_looks.py` what they need of the Void town's and the War field's files. Without `light=1` the scene is the
+sample's, point for point; with it:
+
+| What | In the sample | Light | Why it may |
+|---|---|---|---|
+| A board, a shake, a timber | 192 to 432 triangles | 12, a plain box | at the game's camera 1 cm is one point of the picture; an edge rounded by under 2 cm is not seen |
+| A stone of a wall, a chimney, a foot | 192 | 48 | its rounding is 3 to 6 cm and is seen |
+| A small stone, a clod | 192 | 12 under 7 cm, else 48 | |
+| A round thing (bowl, bell, tyre, rope) | 8 to 40 sides | half of them | |
+| A tuft of dead grass | 14 blades, 112 triangles | 5 blades, 10 triangles | |
+| A thigh bone, a skull | 578 and 23,268, read from a file | 96 and 198, made by formula | the file's origin is not known to this branch, and the game needs none of it now |
+| Cloth | as many points for a rag of 40 cm as for a sheet of 3 m | a point every 4.5 cm | |
+| The road | ground of 1.1 cm: clods, ruts, water, prints as shapes | ground of 16 cm, and a picture of 5.12 x 20.48 m that comes again (height, how dark, water) | |
+| Dug ground: open graves, heaps | ground of 1.1 cm | ground of 5.3 cm, clods by the surface | |
+| A footprint, a handprint | pressed into the ground | a mark of 2 triangles with a picture | 898 of them in the sample village |
+
+In the view of picture 2 (the game's camera, 9.6 m) that is **108,356 triangles in place of 2,665,502**, mist and the player not counted; a
+run prints the number (`IN VIEW`) and each piece's (`PIECE`). A house has 15,281 on average, the shed with its coffins 11,630, a stack of
+thigh bones 19,923, a cart with its coffins 2,706, the well 3,916, a coffin 312, a table with its bowls 1,256.
+
+Not yet light, because they are not in that view: the chapel's masonry (1.5 million), trees (13,644 each), the thorn hedge, and the land's
+ground far from the camera (16 cm everywhere). Not yet pictures: every surface is still a formula of Blender; the game needs them as pictures
+that come again. Which of the pieces of the table above stay beside these is decided when the floor is laid out anew.
+
 ## Shared
 
 - **With the lava islands:** the size rules (850 to 1050 walked cells, 75 cells, the walk to the stairs), land that is level where one walks and

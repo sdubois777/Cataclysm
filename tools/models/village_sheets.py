@@ -4,6 +4,10 @@
 
 One sheet for each floor, `village_<name>.jpg`: the six places the game's camera stands at. And `village_whole.jpg`: every floor from high above, the lit
 window, and the plans that are named after the floors.
+
+    python tools/models/village_sheets.py pair <left picture> <its name> <right picture> <its name> <sheet>
+
+Two pictures of the same view beside each other, and below them four parts of both enlarged to the size they were drawn at.
 """
 
 from __future__ import annotations
@@ -30,7 +34,31 @@ def named(picture, text):
     return picture
 
 
+#: The parts a pair sheet enlarges, as shares of the picture: left, top, right, bottom
+PARTS = {"road": (0.34, 0.12, 0.83, 0.62), "graves and fence": (0.0, 0.44, 0.49, 0.94), "house, table, bones": (0.0, 0.0, 0.49, 0.5), "shed and coffins": (0.51, 0.3, 1.0, 0.8)}
+
+
+def pair(left, left_name, right, right_name, out):
+    both = [Image.open(path).convert("RGB") for path in (left, right)]
+    both = [picture.resize((WIDE, round(picture.height * WIDE / picture.width)), Image.LANCZOS) for picture in both]
+    half, high = WIDE // 2, both[0].height
+    rows = [[named(picture.resize((half, high // 2), Image.LANCZOS), name) for picture, name in zip(both, (left_name, right_name), strict=True)]]
+    for part, (x0, y0, x1, y1) in PARTS.items():
+        box = (round(x0 * WIDE), round(y0 * high), round(x1 * WIDE), round(y1 * high))
+        rows.append([named(picture.crop(box).resize((half, round((box[3] - box[1]) * half / (box[2] - box[0]))), Image.LANCZOS), f"{part}: {name}") for picture, name in zip(both, (left_name, right_name), strict=True)])
+    sheet = Image.new("RGB", (WIDE, sum(row[0].height + 4 for row in rows)), (16, 18, 20))
+    y = 0
+    for row in rows:
+        for k, picture in enumerate(row):
+            sheet.paste(picture, (k * half + 2 * k, y))
+        y += row[0].height + 4
+    sheet.save(out, quality=90)
+    print("sheet", out, sheet.size)
+
+
 def main():
+    if sys.argv[1] == "pair":
+        return pair(*sys.argv[2:7])
     folder, out, *names = sys.argv[1:]
     folder, out = pathlib.Path(folder), pathlib.Path(out)
     plans = [pathlib.Path(n) for n in names if n.endswith(".png")]
