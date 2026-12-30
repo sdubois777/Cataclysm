@@ -199,6 +199,33 @@ def bones(k):
     return taken(f"bones_{k + 1}", bench)
 
 
+def loose_bones(k):
+    """Thigh bones and a skull that lie where they were dropped: flat, nothing stops at them."""
+    bench = Bench(290 + k)
+    rng, n = bench.rng, (5, 3, 7)[k]
+    places = np.c_[rng.normal(0, 38, n), rng.normal(0, 30, n), np.full(n, 3.5)]
+    bench.bones.put(bench.heap("bone"), "femur", rng, places, parts.turns(rng.uniform(0, 6, n), rng.normal(0, 0.05, n), rng.uniform(0, 6.3, n)))
+    if k != 1:
+        things.skulls(bench, np.array([(rng.normal(0, 30), rng.normal(0, 30), 0.0)]), rng.uniform(0, 6))
+    return taken(f"loose_bones_{k + 1}", bench)
+
+
+def prints(k):
+    """A trail of bare feet, 4 m of it, walking along the piece's own X: marks of two triangles each, 1.5 cm over the ground.
+
+    Its look is "prints", and its places on the picture are those of `village_scene_things.print_picture` itself, 0 to 1.
+    """
+    rng = np.random.default_rng(430 + k)
+    line = np.c_[np.linspace(-2.0, 2.0, 9), 0.12 * np.cumsum(rng.normal(0, 1, 9))]
+    rows = [things.walk(line, rng, lame=(0.0, 0.8, 0.0)[k])]
+    if k == 2:
+        # TWO went here side by side.
+        rows.append(things.walk(line + (0.3, 0.55), rng, aside=0.1))
+    corners, places = things.mark_quads(np.vstack(rows))
+    corners = np.c_[corners.reshape(-1, 2), np.full(4 * len(corners), 1.5)].astype(np.float32)
+    return Piece(f"prints_{k + 1}", {"prints": (corners, np.arange(len(corners)).reshape(-1, 4).astype(np.int32), np.zeros(len(corners), np.float32), places.astype(np.float32))})
+
+
 def small(name, make, seed):
     bench = Bench(seed)
     make(bench)
@@ -275,6 +302,11 @@ for _name, _make, _seed in (
     ("washing", lambda b: things.washing_line(b, (-3.0, 0.0), (3.0, 0.0)), 410), ("skulls", lambda b: things.skulls(b, np.array([(0.0, 0, 0), (21.0, 9, 0), (-6.0, 24, 0)]), 4.4), 411),
 ):
     CATALOGUE[_name] = (functools.partial(small, _name, _make, _seed), "small")
+for _k in range(3):
+    CATALOGUE[f"loose_bones_{_k + 1}"] = (functools.partial(loose_bones, _k), "small")
+    CATALOGUE[f"prints_{_k + 1}"] = (functools.partial(prints, _k), "small")
+for _k, (_wide, _long) in enumerate(((150.0, 190.0), (110.0, 230.0))):
+    CATALOGUE[f"cloth_{_k + 1}"] = (functools.partial(small, f"cloth_{_k + 1}", functools.partial(lambda b, w, l: things.dropped_cloth(b, 0.0, 0.0, w, l, 0.4), w=_wide, l=_long), 420 + _k), "small")
 
 
 @functools.cache

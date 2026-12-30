@@ -303,19 +303,10 @@ class Village:
 
     def marks(self, prints):
         """LIGHT: every print is a mark of two triangles laid on the ground, with the picture of a foot, a dragged foot or a hand."""
-        kind = np.rint(prints[:, 3]).astype(int)
-        box = np.array([things.MARKS["hand"] if k in (things.HAND_LEFT, things.HAND_RIGHT) else things.MARKS["drag"] if k in (things.DRAG_LEFT, things.DRAG_RIGHT) else things.MARKS["foot"] for k in kind], float)
-        row = np.where(kind >= things.DRAG_RIGHT, 1, np.where(kind >= things.HAND_RIGHT, 2, 0))
-        mirror = np.where(kind % 2 == 1, 1.0, -1.0)
-        ahead = np.stack((np.cos(prints[:, 2]), np.sin(prints[:, 2])), -1)
-        beside = np.stack((-ahead[:, 1], ahead[:, 0]), -1)
-        corners, places = [], []
-        for a, b in ((0, 2), (1, 2), (1, 3), (0, 3)):
-            q = prints[:, :2] + (box[:, a, None] * ahead + box[:, b, None] * beside) / 100
-            corners.append(np.c_[q * 100, self.z(q) + 1.5])
-            places.append(np.c_[(box[:, a] - things.MARK_BOX[0]) / (things.MARK_BOX[1] - things.MARK_BOX[0]), (row + (mirror * box[:, b] - things.MARK_BOX[2]) / (things.MARK_BOX[3] - things.MARK_BOX[2])) / 3])
-        thing = looks.fast_mesh("prints", np.stack(corners, 1).reshape(-1, 3), np.arange(4 * len(prints)).reshape(-1, 4), self.materials["prints"], 0)
-        laid(thing, "UVMap", np.stack(places, 1).reshape(-1, 2))
+        corners, places = things.mark_quads(prints)
+        corners = np.c_[corners.reshape(-1, 2), self.z(corners.reshape(-1, 2) / 100) + 1.5]
+        thing = looks.fast_mesh("prints", corners, np.arange(4 * len(prints)).reshape(-1, 4), self.materials["prints"], 0)
+        laid(thing, "UVMap", places.reshape(-1, 2))
         thing.visible_shadow = False
 
     def z(self, p):

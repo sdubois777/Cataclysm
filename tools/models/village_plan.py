@@ -1,19 +1,25 @@
 """Death's silent village as a dungeon floor made by chance: what each cell is and where every piece stands. Numbers only, no Blender.
 
-    python tools/models/village_plan.py <seed> [floor] [picture.png]      # the rules it keeps, and a drawing from above
+    python tools/models/village_plan.py <seed> [floor] [picture.png] [outline]     one floor: the rules it keeps, and a drawing from above
+    python tools/models/village_plan.py many <how many seeds>                      the rules' result over so many seeds
 
-THE MODEL OF WHAT THE GAME WILL DO (`FCataclysmVillagePlan`, stage 2 of `docs/Death_Village_Plan.md`): `village_floor.py` draws its floors, and the
-tests hold it to the rules. A cell is 4 x 4 m, as on every floor. X IS UP THE SCREEN, toward the chapel; the camera looks along +X, 60 degrees down, and
-never turns; the city the player comes from lies at -X. Y is across. Cells are `cells[x, y]`; places are metres from the grid's corner.
+THE MODEL OF WHAT THE GAME WILL DO (`FCataclysmVillagePlan`, stage 2 of `docs/Death_Village_Plan.md`): `village_draw.py` draws its floors, and
+the tests hold it to the rules. A cell is 4 x 4 m, as on every floor. X IS UP THE SCREEN; the camera looks along +X, 60 degrees down, and never
+turns; the city the player comes from lies at -X. Y is across, to the right. Cells are `cells[x, y]`; places are metres from the grid's corner.
+A piece's `turn` is in degrees ON THE SCREEN, against the clock: at 0 a house's long side lies across the screen and its door looks at the camera.
 
-WHAT A FLOOR IS. A dirt road with cart tracks comes in at the near side and winds up to the chapel, which has the stairs. Back lanes run along both
-sides and cross lanes join them to the road, so every block of houses can be walked round. Blocks are farms (a house in its dead garden) or yards of
-20 to 28 m with houses on two sides; one yard has the open shed with the coffins, one has the well. Before the chapel lie the graves in beds, two ranks
-deep: the bed nearest to the city is open. Round all of it the land falls away into mist, and bare trees stand on its brink.
+NOT A TOWN PLAN. The village is cut into blocks the way dried mud cracks: places are thrown into its outline by chance and every block is the
+land nearest to one of them, measured over ground that noise has pulled out of true. The ways are where two blocks meet, so they bend, meet in
+threes and never run in rows; one runs all round the village. A way that runs away from the camera is 12 m wide, the others 8 m. Where three
+meet there may be a yard of 20 to 24 m with a well or a cart in its middle. Five OUTLINES differ in the village's shape and in where the
+chapel with its graves lies: at the far end, on a mound in the middle with the way round it, at one side, between two hamlets, at a wood.
 
-ONLY `GROUND` IS WALKED ON. A garden, a bed of graves and the border stop bodies at their edge and let shots pass; open graves and hollows are drops:
-leaps go over them as well. Houses, the shed and the chapel are solid. NOTHING HIGH STANDS BEFORE WALKED GROUND: every roof has ground behind it that
-nobody walks on, as far as the camera's line reaches (`hidden`).
+HOUSES STAND AT THE WAY, at the edge of their block that is nearest the camera or at its sides, door to the way, garden behind them: a roof
+hides the ground behind it from the camera, and that ground must be the garden. The far side of a block, which is the near side of the way
+beyond it, has low things only: fences, walls, rows of graves, carts.
+
+ONLY `GROUND` IS WALKED ON. Everything else stops bodies at the side of its cell and lets shots pass; open graves and the pond are drops that
+leaps go over as well. What stands at a way stands along its SMOOTHED edge and not along the sides of cells.
 """
 
 from __future__ import annotations
@@ -26,14 +32,18 @@ import numpy as np
 CELL = 4.0
 BORDER, GROUND, HOUSE, GARDEN, GRAVES, OPEN, HOLLOW, SHED, THING, CHAPEL = range(10)
 NAMES = ("border", "ground", "house", "garden", "graves", "open graves", "hollow", "shed", "thing", "chapel")
-OUTLINES = ("street", "bend", "green", "fork")
+OUTLINES = ("end", "mound", "side", "hamlets", "wood")
+#: The grid: 68 x 68 cells, the village in its middle. A place for every metre in it holds how far the ways are (`Plan.far`).
+CELLS, FINE = 68, 4
+MIDDLE = CELLS * CELL / 2
 
 #: As the lava islands: a carved floor has 969 cells to walk on, and a creature must be able to see across a floor (300 m).
 LEAST_GROUND, MOST_GROUND, MOST_DIAGONAL = 850, 1050, 75
 #: `FCataclysmFloorPopulation::EnemiesPerWalkableCell`: the same in every tier, so a village holds what a hall of its size holds.
 ENEMIES_PER_CELL = 0.24
-#: The walk from the gate to the stairs in cells, and its least share of the longest walk on the floor, in tenths.
-LEAST_STEPS, LEAST_TENTHS_OF_LONGEST = 44, 7
+#: The walk from the gate to the stairs in cells, and its least share of the longest walk on the floor, in tenths: the chapel is not
+#: always at the far end (on its mound in the middle it is as near to the gate as to anything), so 100 m and three tenths are asked.
+LEAST_STEPS, LEAST_TENTHS_OF_LONGEST = 24, 3
 #: Yards: 20 to 28 m. Paths: no walked cell lies outside a square of 2 x 2 walked cells, which is 8 m.
 YARD_SIDES = (5, 7)
 LEAST_YARDS, LEAST_LOOPS, LEAST_HOUSES = 2, 6, 6
@@ -41,29 +51,65 @@ LEAST_YARDS, LEAST_LOOPS, LEAST_HOUSES = 2, 6, 6
 BEHIND = 0.5774
 #: Every gravestone looks at the city: toward -X, turned by this many degrees. One number for a whole dungeon.
 CITY_DEGREES = 8.0
-MOST_ATTEMPTS = 400
+MOST_ATTEMPTS = 60
 #: A tree of this size or more is grown. No cell is walked this many cells before it, behind it (as the camera looks) and to each side; a sapling's.
 GROWN, TREE_ROOM, SAPLING_ROOM = 0.6, (1, 5, 3), (0, 2, 0)
-#: Trees stand to so many cells outside the plan.
-TREES_REACH = 8
+
+#: THE CAMERA'S PICTURE on level ground with its arm at 8 m, 2560 x 1080: from 3.1 m before the player to 5.1 m beyond, 7.0 m to each side at
+#: its near edge and 11.5 m at its far one. In it, from every walked cell: a large thing within 9 m, and six small ones.
+PICTURE = (3.1, 5.1, 7.0, 11.5)
+LARGE_WITHIN, LEAST_SMALL, STONES_IN_A_ROW = 9.0, 6, 3
 
 #: A house's width, length, wall height and roof height in metres. Its long side is its own X, its door is in its own -Y side.
-FORMS = {"chimney": (6.8, 9.5, 2.9, 4.6), "prop": (7.4, 11.0, 3.1, 4.6), "fallen": (7.6, 11.6, 3.3, 4.7), "barn": (8.0, 15.6, 3.5, 4.4), "small": (6.0, 7.4, 2.7, 4.0)}
-#: The open shed: 6.4 x 13.6 m, its roof's upper side 3.5 m high. The chapel: 12 x 24 m of cells, its tower over the door.
-SHED_SIZE, SHED_HIGH = (6.4, 13.6), 3.5
-CHAPEL_CELLS = (6, 3)
+FORMS = {
+    "chimney": (6.8, 9.5, 2.9, 4.6), "prop": (7.4, 11.0, 3.1, 4.6), "fallen": (7.6, 11.6, 3.3, 4.7),
+    "barn": (8.0, 15.6, 3.5, 4.4), "half": (7.0, 10.0, 3.0, 4.6), "small": (6.0, 7.4, 2.7, 4.0),
+}
+#: The two makes of every form, and the one with the lit window
+MAKES, LIT_MAKE = (0, 2), 1
+#: A shed's length, how far it reaches behind its own middle and before it (the coffins stand before it), and its height, in metres
+SHEDS = {"shed_1": (15.4, 3.4, 7.4, 3.8), "shed_2": (10.8, 3.4, 7.4, 3.8), "shed_3": (7.9, 3.4, 7.4, 3.8)}
+#: The chapel in its own measure: its door is at its -X end, under the spire. From, to along it and half its width; ridge and spire height;
+#: how much of its length the spire stands over.
+CHAPEL_BOX, CHAPEL_HIGH, SPIRE_HIGH, SPIRE_LONG = (-16.8, 8.8, 5.7), 11.8, 24.6, 8.0
+#: An open grave's own ground: 4 m up the screen, 2 m across; its stone stands here in it.
+STRIP, STONE = (4.0, 2.0), np.array((1.4, 0.36))
+#: Pieces of `village_pieces.CATALOGUE` the plan sets down
+CARTS, FENCES, WALLS, HEDGES, TREES = ("cart_1", "cart_2"), ("fence_1", "fence_2", "fence_3"), ("wall_1", "wall_2"), ("hedge_1", "hedge_2"), 4
+COFFINS = tuple(f"coffin_{kind}_{k}" for kind in ("shut", "ajar", "open", "bones") for k in (1, 2))
+LIDS, BONES = tuple(f"lid_{k}" for k in range(1, 5)), tuple(f"bones_{k}" for k in range(1, 5))
+ODD = ("spade", "bucket", "crate", "skulls", "skulls", "spade")
+#: What may lie on walked ground, because nothing stops at it and nothing is hidden by it
+PRINTS = ("prints_1", "prints_2", "prints_3")
+FLAT = LIDS + ("skulls", "loose_bones_1", "loose_bones_2", "loose_bones_3", "cloth_1", "cloth_2") + PRINTS
+#: A cart in its own measure: from, to along it, and half its width
+CART_BOX = (-4.0, 1.8, 1.2)
+#: No second heap of bones within this many metres: none comes twice in a view. No second house of the same make within this.
+BONES_APART, SAME_HOUSE_APART = 30.0, 44.0
 
 
 @dataclasses.dataclass
 class House:
     x: float
     y: float
-    #: Degrees its long side is turned from +X, against the clock seen from above.
     turn: float
     form: str
+    make: int = 0
     lit: bool = False
-    #: Below the edge, half in the mist: seen, never reached.
-    far: bool = False
+
+    @property
+    def name(self):
+        return f"house_{self.form}_{self.make}"
+
+
+@dataclasses.dataclass
+class Thing:
+    name: str
+    x: float
+    y: float
+    turn: float
+    #: "large" (a cart, a well, a shed), "small", or "flat" (lies on walked ground)
+    kind: str = "small"
 
 
 @dataclasses.dataclass
@@ -72,34 +118,31 @@ class Plan:
     floor: int
     outline: str
     cells: np.ndarray
+    #: which block each cell belongs to: 0 outside the village
+    block: np.ndarray
     start: tuple
     stairs: tuple
-    #: The road's middle in metres, a point for every metre; and the fainter tracks of the lanes.
+    #: The road from the gate to the chapel in metres, a point about every metre: it has the cart tracks.
     road: np.ndarray
-    tracks: list
     houses: list
-    #: Middle x, y in metres and turn of the shed, the chapel and the well.
-    shed: tuple
+    things: list
+    #: x, y, turn on the screen; and how high the mound under it is in metres
     chapel: tuple
-    well: tuple
-    #: Beds of graves in cells (x0, x1, y0, y1, open), yards and plots in cells (x0, x1, y0, y1).
-    beds: list
-    yards: list
-    plots: list
-    #: x, y in metres, 0 closed, 1 open or 2 just being opened, kind of stone 0 to 4, size, lean.
+    mound: float
+    #: x, y in metres of the piece's origin, open or not, kind of stone 0 to 4, which make, turn on the screen
     graves: list
-    #: x, y, radius in metres and depth in centimetres of the dips: in the border, and the walked round one of a green.
-    hollows: list
-    #: x, y in metres and turn in degrees.
-    carts: list
-    #: x, y in metres, turn in degrees, how far its lid is turned aside in degrees (None: it has none) and how high it stands in centimetres.
-    coffins: list
-    #: Along the side of a cell: x0, y0, x1, y1 in metres and "fence" or "wall".
-    fences: list
-    #: x, y in metres and size.
+    #: x, y, size, which of the four trees
     trees: list
-    #: What else stands about, by the name of its piece: name, x, y in metres and turn in degrees.
-    props: list = dataclasses.field(default_factory=list)
+    #: yards in cells (x0, x1, y0, y1)
+    yards: list
+    #: the pond: x, y, radius in metres; or None
+    pond: tuple | None
+    #: a place for every metre: metres to the smoothed edge of the ways, 0 on them. The land's shape follows it.
+    far: np.ndarray
+    #: 1 or -1: whether across is turned over. With it `in_wood` says where the wood stands.
+    mirror: int = 1
+    twist: int = 0
+    attempt: int = 0
 
     @property
     def walked(self):
@@ -114,46 +157,86 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def spline(points, each=1.0):
-    """A line through all points (Catmull-Rom), a place about every `each` metres."""
-    p = np.asarray(points, float)
-    p = np.vstack((2 * p[0] - p[1], p, 2 * p[-1] - p[-2]))
-    long = np.linalg.norm(np.diff(p[1:-1], axis=0), axis=1).sum()
-    t = np.linspace(0, len(p) - 3 - 1e-9, max(2, int(long / each)))
-    k, f = t.astype(int), (t % 1)[:, None]
-    a, b, c, d = (p[k + i] for i in range(4))
-    return 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f**2 + (3 * b - a - 3 * c + d) * f**3)
+def noise(p, size, seed):
+    """Smooth noise between -1 and 1 at places in metres; lumps `size` metres wide."""
+    p = np.asarray(p, float) / size
+    table = np.random.default_rng(seed).uniform(-1, 1, (64, 64))
+    i, j = np.floor(p[..., 0]).astype(int), np.floor(p[..., 1]).astype(int)
+    s, t = p[..., 0] - i, p[..., 1] - j
+    s, t = s * s * (3 - 2 * s), t * t * (3 - 2 * t)
+    at = lambda a, b: table[a % 64, b % 64]  # noqa: E731
+    return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
 
 
-def to_line(p, line):
-    """Metres from each place to a line of points."""
-    p, line = np.asarray(p, float), np.asarray(line, float)
-    best = np.full(p.shape[:-1], np.inf)
-    for a, b in zip(line, line[1:], strict=False):
-        way = b - a
-        t = np.clip(((p - a) @ way) / max(way @ way, 1e-9), 0, 1)
-        best = np.minimum(best, np.linalg.norm(p - a - t[..., None] * way, axis=-1))
-    return best
+def blurred(a, sigma):
+    """A grid smoothed over `sigma` of its steps."""
+    reach = int(3 * sigma) + 1
+    weights = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    weights /= weights.sum()
+    for axis in (0, 1):
+        padded = np.pad(a, [(reach, reach) if k == axis else (0, 0) for k in (0, 1)], mode="edge")
+        a = sum(w * np.take(padded, np.arange(k, k + a.shape[axis]), axis) for k, w in enumerate(weights))
+    return a
 
 
-def corners(x, y, turn, long, wide):
-    """The four corners of a turned oblong, in metres."""
-    a = np.radians(turn)
+def away_from(mask, most):
+    """How many grid steps each place lies from the nearest true one, up to `most`."""
+    far = np.where(mask, 0.0, float(most))
+    for _ in range(int(most * 1.5)):
+        before = far
+        padded = np.pad(far, 1, constant_values=most)
+        straight = np.minimum.reduce((padded[:-2, 1:-1], padded[2:, 1:-1], padded[1:-1, :-2], padded[1:-1, 2:])) + 1.0
+        aslant = np.minimum.reduce((padded[:-2, :-2], padded[2:, :-2], padded[:-2, 2:], padded[2:, 2:])) + 1.4142
+        far = np.minimum(far, np.minimum(straight, aslant))
+        if np.array_equal(far, before):
+            break
+    return far
+
+
+def set_down(x, y, turn, own):
+    """Places of a piece's own measure (its X, its Y, in metres) on the plan, the piece standing at x, y turned by `turn` on the screen."""
+    a, own = np.radians(turn), np.asarray(own, float)
     c, s = np.cos(a), np.sin(a)
-    local = np.array(((-long, -wide), (long, -wide), (long, wide), (-long, wide))) / 2
-    return np.c_[x + c * local[:, 0] - s * local[:, 1], y + s * local[:, 0] + c * local[:, 1]]
+    return np.stack((x + s * own[..., 0] + c * own[..., 1], y + c * own[..., 0] - s * own[..., 1]), -1)
+
+
+def outline(x0, x1, y0, y1, each=1.5):
+    """Places round an oblong of a piece's own measure, one about every `each` metres."""
+    nx, ny = max(2, int((x1 - x0) / each) + 1), max(2, int((y1 - y0) / each) + 1)
+    xs, ys = np.linspace(x0, x1, nx), np.linspace(y0, y1, ny)
+    return np.vstack((np.c_[xs, np.full(nx, y0)], np.c_[xs, np.full(nx, y1)], np.c_[np.full(ny, x0), ys], np.c_[np.full(ny, x1), ys]))
+
+
+def inside_of(x0, x1, y0, y1, each=1.0):
+    xs, ys = np.meshgrid(np.arange(x0, x1 + 1e-6, each), np.arange(y0, y1 + 1e-6, each), indexing="ij")
+    return np.c_[xs.ravel(), ys.ravel()]
+
+
+def house_box(house, grown=0.0):
+    wide, long = FORMS[house.form][:2]
+    return (-long / 2 - grown, long / 2 + grown, -wide / 2 - grown, wide / 2 + grown)
 
 
 def roof_points(house):
     """Places on a house's eaves and ridge: x, y and height in metres."""
     wide, long, walls, roof = FORMS[house.form]
-    a = np.radians(house.turn)
-    c, s = np.cos(a), np.sin(a)
-    out = []
-    for u in np.linspace(-long / 2 - 0.55, long / 2 + 0.55, 9):
-        for v, high in ((-wide / 2 - 0.48, walls - 0.3), (0.0, walls + roof), (wide / 2 + 0.48, walls - 0.3)):
-            out.append((house.x + c * u - s * v, house.y + s * u + c * v, high))
-    return np.array(out)
+    own = np.array([(u, v, high) for u in np.linspace(-long / 2 - 0.55, long / 2 + 0.55, 9) for v, high in ((-wide / 2 - 0.48, walls - 0.3), (0.0, walls + roof), (wide / 2 + 0.48, walls - 0.3))])
+    return np.c_[set_down(house.x, house.y, house.turn, own[:, :2]), own[:, 2]]
+
+
+def chapel_points(chapel, mound=0.0):
+    """Places on the chapel's eaves, ridge and spire: x, y and height in metres."""
+    x0, x1, half = CHAPEL_BOX
+    own = [(u, v, CHAPEL_HIGH if v == 0 else CHAPEL_HIGH - 6.4) for u in np.linspace(x0 + SPIRE_LONG, x1, 9) for v in (-half, 0.0, half)]
+    own += [(u, v, SPIRE_HIGH) for u in (x0, x0 + SPIRE_LONG) for v in (-half * 0.6, half * 0.6)]
+    own = np.array(own)
+    return np.c_[set_down(chapel[0], chapel[1], chapel[2], own[:, :2]), own[:, 2] + mound]
+
+
+def shed_points(thing):
+    long, behind, _, high = SHEDS[thing.name]
+    round_ = outline(-long / 2, long / 2, -behind, behind)
+    return np.c_[set_down(thing.x, thing.y, thing.turn, round_), np.full(len(round_), high)]
 
 
 def hidden(points):
@@ -175,517 +258,726 @@ def lit_floor(seed, floors):
     return 1 + int(np.random.default_rng([seed, 77]).integers(floors))
 
 
+def in_picture(players, places):
+    """Which places lie in the camera's picture of each player's place: (players, places)."""
+    before, beyond, near, far = PICTURE
+    up = places[None, :, 0] - players[:, None, 0]
+    across = np.abs(places[None, :, 1] - players[:, None, 1])
+    return (up >= -before) & (up <= beyond) & (across <= near + (up + before) / (before + beyond) * (far - near))
+
+
+# the village's shape ------------------------------------------------------------------------------------------------------------------
+
+
+def oblong(x, y, cx, cy, rx, ry, power=3.2):
+    """Above 0 inside an oblong with round corners, 1 in its middle."""
+    return 1 - (np.abs((x - cx) / rx) ** power + np.abs((y - cy) / ry) ** power) ** (1 / power)
+
+
+def in_wood(mirror, p):
+    """Above 0 where the wood stands that takes a bite out of the village of the outline "wood"."""
+    return oblong(p[..., 0] - MIDDLE, (p[..., 1] - MIDDLE) * mirror, 6, -100, 78, 48, 2.0)
+
+
+def shape(name, mirror, p, seed):
+    """Above 0 inside the village: an oblong with round corners, pulled about by noise, with what each outline takes out of it."""
+    x, y = p[..., 0] - MIDDLE, (p[..., 1] - MIDDLE) * mirror
+    wobble = 0.07 * noise(p, 46, seed + 1) + 0.03 * noise(p, 17, seed + 2)
+    if name == "end":
+        return oblong(x, y, 0, 0, 110, 80) + wobble
+    if name == "mound":
+        return oblong(x, y, 0, 0, 96, 96, 2.4) + wobble
+    if name == "side":
+        return oblong(x, y, 0, 0, 82, 110) + wobble
+    if name == "hamlets":
+        # A WAIST: the village is two, and between them it is narrow.
+        return oblong(x, y, 0, 0, 110, 80 - 20 * np.exp(-((x / 26) ** 2))) + wobble
+    return np.minimum(oblong(x, y, 0, 0, 100, 94), -1.6 * in_wood(mirror, p)) + wobble
+
+
+#: For each outline: where the chapel's block has its middle (up, across from the grid's middle, in metres), where its door looks
+#: (up, across), and across from the middle where the gate is looked for. Across is mirrored by chance.
+#: A run of fence or wall in its own measure: the places it must have room at
+RUN = np.c_[np.linspace(-2.1, 2.1, 7), np.zeros(7)]
+CHAPELS = {"end": ((70, 0), (-1, 0), -12), "mound": ((2, 0), (-1, 0), 80), "side": ((6, 68), (0, -1), -58), "hamlets": ((0, 0), (-1, 0), 0), "wood": ((52, -22), (-1, 0), 34)}
+#: The chapel's block keeps other blocks' middles this far off, and is this much heavier than they are (square metres on its side of a way)
+CHAPEL_ROOM, CHAPEL_WEIGHT = 46.0, 900.0
+
+
 class Maker:
-    def __init__(self, rng, seed, floor, lit):
+    def __init__(self, rng, seed, floor, lit, name=None):
         self.rng, self.seed, self.floor, self.lit = rng, seed, floor, lit
-        self.outline = outline_of(seed, floor)
-        self.houses, self.plots, self.yards, self.beds, self.tracks, self.used = [], [], [], [], [], []
-        self.shed = self.well = None
+        self.name = name or outline_of(seed, floor)
+        self.mirror = 1 if rng.random() < 0.5 else -1
+        self.twist = int(rng.integers(1 << 30))
+        grid = (np.stack(np.meshgrid(np.arange(CELLS), np.arange(CELLS), indexing="ij"), -1) + 0.5) * CELL
+        self.pulled = grid + 8.0 * np.stack((noise(grid, 44, self.twist + 3), noise(grid, 44, self.twist + 4)), -1)
+        self.within = shape(self.name, self.mirror, self.pulled, self.twist)
+        self.places = (np.stack(np.meshgrid(np.arange(CELLS * FINE), np.arange(CELLS * FINE), indexing="ij"), -1) + 0.5) * (CELL / FINE)
+        self.things, self.houses, self.graves, self.trees = [], [], [], []
+        #: blocks that stay fields: no house stands in them
+        self.fields = set()
 
-    # the frame ------------------------------------------------------------------------------------------------------
+    def at(self, x, y):
+        return np.array((MIDDLE + x, MIDDLE + y * self.mirror))
 
-    def frame(self):
+    # blocks and ways -------------------------------------------------------------------------------------------------------------------
+
+    def seeds(self):
+        """The middles of the blocks: the chapel's first, then what the outline asks for, then more, each as far from the others as chance finds."""
+        (cx, cy), _, _ = CHAPELS[self.name]
         rng = self.rng
-        self.high = high = int(rng.integers(42, 47))
-        self.depths = depths = [int(d) for d in rng.integers(8, 11, 3)]
-        self.wide = wide = 7 + sum(d + 2 for d in depths) + 8 + CHAPEL_CELLS[0] + 3
-        if wide * wide + high * high > MOST_DIAGONAL**2:
-            return False
-        self.cells = np.full((wide, high), BORDER, np.uint8)
-        # WHERE EACH BAND OF BLOCKS BEGINS: after the gate (3 of border, 2 of road alone) and the first cross lane, each followed by its own lane.
-        self.bands, x = [], 7
-        for d in depths:
-            self.bands.append((x, x + d))
-            x += d + 2
-        self.yard0 = x
-        self.left = [int(2 + rng.integers(0, 3)) for _ in range(4)]
-        self.right = [int(high - 2 - rng.integers(0, 3)) for _ in range(4)]
-        self.middle = middle = high // 2 + int(rng.integers(-2, 3))
-        self.stairs = (self.yard0 + 7, middle)
-        # WHERE THE ROAD RUNS: its middle cell in the gate, in each band and at the chapel.
-        side = int(rng.choice((-1, 1)))
-        self.special = int(rng.integers(0, 2)) if self.outline in ("green", "fork") else -1
-        if self.outline == "bend":
-            runs = [middle + side * int(rng.integers(3, 6)), middle - side * int(rng.integers(2, 5)), middle + side * int(rng.integers(1, 4))]
-        else:
-            runs = [middle + int(rng.integers(-2, 3)) for _ in range(3)]
-        if self.special >= 0:
-            self.island = int(rng.integers(4, 6))
-            runs[self.special] = middle + side * (self.island + 2 if self.outline == "fork" else int(rng.integers(8, 10)))
-        self.runs, self.side = runs, side
-        gate = runs[0] + int(rng.integers(-1, 2))
-        points = [(3.0, gate + 0.5), (6.0, gate + 0.5)] + [((a + b) / 2, r + 0.5) for (a, b), r in zip(self.bands, runs, strict=True)]
-        points += [(self.yard0 + 1.0, middle + 0.5), (self.yard0 + 7.5, middle + 0.5)]
-        self.road = spline(np.array(points) * CELL)
-        self.start = (3, gate)
-        return True
+        first = [self.at(cx + rng.uniform(-5, 5), cy + rng.uniform(-8, 8))]
+        room, weight = [CHAPEL_ROOM], [CHAPEL_WEIGHT]
+        if self.name == "hamlets":
+            # FIELDS at the waist, one to each side of the graves: the two hamlets are joined by the ways round them only.
+            for side in (-1, 1):
+                first.append(self.at(rng.uniform(-6, 6), side * rng.uniform(52, 58)))
+                room.append(34.0)
+                weight.append(500.0)
+                self.fields.add(len(first))
+        for _ in range(44):
+            tries = np.c_[rng.uniform(0, CELLS * CELL, 30), rng.uniform(0, CELLS * CELL, 30)]
+            ok = shape(self.name, self.mirror, tries, self.twist) > 0.10
+            for q, r in zip(first[: len(room)], room, strict=True):
+                ok &= np.linalg.norm(tries - q, axis=1) > r
+            if ok.any():
+                tries = tries[ok]
+                first.append(tries[np.min(np.linalg.norm(tries[:, None] - np.array(first)[None], axis=2), axis=1).argmax()])
+        return np.array(first), np.array(weight + [0.0] * (len(first) - len(weight)))
 
-    def inside(self, x0, x1, band):
-        return slice(x0, x1), slice(self.left[band], self.right[band])
+    def cut(self, seeds, weights):
+        """Which block each cell lies in (0: outside), and which cells are ways."""
+        apart = ((self.pulled[:, :, None, :] - seeds[None, None]) ** 2).sum(-1) - weights
+        block = np.where(self.within > 0, apart.argmin(-1) + 1, 0)
+        a = block[:-1, :-1]
+        mixed = (a != block[1:, :-1]) | (a != block[:-1, 1:]) | (a != block[1:, 1:])
+        walked = np.zeros(block.shape, bool)
+        for dx in (0, 1):
+            for dy in (0, 1):
+                walked[dx : dx + CELLS - 1, dy : dy + CELLS - 1] |= mixed
+        # A WAY THAT RUNS AWAY FROM THE CAMERA is three cells wide: where two blocks lie side by side for three cells up the screen.
+        left, right = block[1:-1, :-1], block[1:-1, 1:]
+        beside = (left != right) & (left > 0) & (right > 0) & (block[:-2, :-1] == left) & (block[2:, :-1] == left) & (block[:-2, 1:] == right) & (block[2:, 1:] == right)
+        for x, y in np.argwhere(beside):
+            to = y + 2 if (int(left[x, y]) + int(right[x, y])) % 2 else y - 1
+            if 0 <= to < CELLS:
+                walked[x + 1, to] = True
+        return block, walked
 
-    def lanes(self):
-        cells = self.cells
-        # THE ROAD: every cell whose middle is within 6.2 m of its line, so it is three cells wide and more where it bends.
-        gx, gy = np.meshgrid(np.arange(self.wide), np.arange(self.high), indexing="ij")
-        far = to_line(np.stack((gx + 0.5, gy + 0.5), -1) * CELL, self.road[::2])
-        self.on_road = (far <= 6.2) & (gx >= 3) & (gx <= self.stairs[0])
-        for k, (x0, x1) in enumerate(self.bands):
-            before, after = max(k - 1, 0), k
-            cells[x0 - 2 : x0, min(self.left[before], self.left[after]) : max(self.right[before], self.right[after])] = GROUND
-            # ALL OF A BAND IS GROUND until a block stands on it: what lies between a block and the bending road is the road's verge.
-            cells[x0:x1, self.left[k] : self.right[k]] = GROUND
-        g = self.yard0
-        cells[g - 2 : g, min(self.left[2], self.left[3]) : max(self.right[2], self.right[3])] = GROUND
-        cells[g : g + 8, self.left[3] : self.right[3]] = GROUND
-        cells[self.on_road] = GROUND
-        # THE LANES' TRACKS, fainter than the road: along both sides and across.
-        for side in (self.left, self.right):
-            off = 1.0 if side is self.left else -1.0
-            line = [((x0 - 1) * CELL, (side[k] + off) * CELL) for k, (x0, _) in enumerate(self.bands)] + [((g - 1) * CELL, (side[3] + off) * CELL), ((g + 7) * CELL, (side[3] + off) * CELL)]
-            self.tracks.append(spline(np.array(line), 2.0))
-        for k, (x0, _) in enumerate([*self.bands, (g, 0), (g + 8, 0)]):
-            band = min(k, 3)
-            before = max(band - 1, 0) if k < 4 else 3
-            self.tracks.append(np.array([((x0 - 1) * CELL, (max(self.left[before], self.left[band]) + 1) * CELL), ((x0 - 1) * CELL, (min(self.right[before], self.right[band]) - 1) * CELL)]))
+    def lay_out(self):
+        """Blocks and ways with 850 to 1,050 cells walked: more blocks make more ways."""
+        seeds, weights = self.seeds()
+        fixed = 1 + len(self.fields)
+        many, tried, best = min(len(seeds), 16), set(), None
+        while many not in tried and fixed + 3 <= many <= len(seeds):
+            tried.add(many)
+            keep = np.arange(many)
+            for _ in range(4):
+                block, walked = self.cut(seeds[keep], weights[keep])
+                # A block too small for a house and its garden is given to its neighbours.
+                sizes = np.bincount(block[~walked].ravel(), minlength=len(keep) + 1)[1:]
+                small = (sizes < 14) & (np.arange(len(keep)) >= fixed)
+                if not small.any():
+                    break
+                keep = keep[~small]
+            count = int(walked.sum()) + 52
+            if best is None or abs(count - 980) < abs(best[0] - 980):
+                best = (count, block, walked, seeds[keep])
+            if 930 <= count <= 1030:
+                break
+            many += 1 if count < 930 else -1
+        _, self.block, self.walked, self.seeds_used = best
+        self.chapel_block = 1
 
-    # blocks ---------------------------------------------------------------------------------------------------------
-
-    def house(self, x0, x1, y0, y1, facing, front=None):
-        """A house on a plot of cells. `facing` "across": its ridge lies across the screen and its door looks at the camera; "along": its gable does,
-        and its door looks toward `front` (+1 or -1 along Y). False when none fits."""
-        rng = self.rng
-        deep, broad = (x1 - x0) * CELL, (y1 - y0) * CELL
-        fits = []
-        for form, (wide, long, walls, roof) in FORMS.items():
-            if facing == "across" and long + 1.2 <= broad and wide + 1.6 + BEHIND * walls <= deep:
-                fits.append(form)
-            if facing == "along" and wide + 1.2 <= broad and long + 1.2 + BEHIND * (walls + roof) <= deep:
-                fits.append(form)
-        if not fits:
-            return False
-        # NO TWO ALIKE while another form fits, and the largest that fits is likelier.
-        fresh = [f for f in fits if f not in self.used] or fits
-        weight = np.array([FORMS[f][1] for f in fresh]) ** 2
-        form = str(rng.choice(fresh, p=weight / weight.sum()))
-        wide, long, walls, roof = FORMS[form]
-        base = -90.0 if facing == "across" else (0.0 if (front or 1) < 0 else 180.0)
-        for attempt in range(24):
-            turn = base + float(np.clip(rng.normal(0, 9.0), -16, 16)) * (1 - attempt / 24)
-            box = corners(0, 0, turn, long + 1.1, wide + 1.0)
-            reach = np.ptp(box, axis=0)
-            if reach[0] > deep - 0.6 or reach[1] > broad - 0.6:
+    def yards(self):
+        """Where three ways meet, a yard of 20 or 24 m with a thing in its middle. Two to four of them, far from each other and from the chapel."""
+        block, rng = self.block, self.rng
+        meet = [(x + 1, y + 1) for x in range(2, CELLS - 4) for y in range(2, CELLS - 4) if len({int(v) for v in block[x : x + 2, y : y + 2].ravel()}) >= 3]
+        rng.shuffle(meet)
+        self.yard_list, self.thing_cells = [], []
+        chapel = self.seeds_used[0] / CELL
+        for x, y in meet:
+            side = int(rng.integers(5, 7))
+            x0, y0 = x - side // 2, y - side // 2
+            if np.hypot(x - chapel[0], y - chapel[1]) < 12 or any(np.hypot(x - (a + b) / 2, y - (c + d) / 2) < 12 for a, b, c, d in self.yard_list):
                 continue
-            # AS NEAR TO THE CAMERA AS ITS PLOT ALLOWS, so that the ground its roof hides lies within its own garden.
-            x = x0 * CELL + 0.3 + reach[0] / 2 + rng.uniform(0, 0.15) * (deep - 0.6 - reach[0])
-            y = y0 * CELL + 0.3 + reach[1] / 2 + rng.uniform(0, 1) * (broad - 0.6 - reach[1])
-            house = House(float(x), float(y), float(turn), form)
-            if (roof_points(house)[:, 0] + BEHIND * roof_points(house)[:, 2]).max() <= x1 * CELL - 0.2:
-                self.houses.append(house)
-                self.used.append(form)
-                self.under(corners(x, y, turn, long + 0.6, wide + 0.6), HOUSE)
-                return True
-        return False
-
-    def under(self, box, kind):
-        """Every cell whose middle lies within a turned oblong becomes `kind`."""
-        low, high = np.floor(box.min(0) / CELL).astype(int), np.ceil(box.max(0) / CELL).astype(int)
-        for x in range(low[0], high[0]):
-            for y in range(low[1], high[1]):
-                p = np.array((x + 0.5, y + 0.5)) * CELL
-                edge = np.roll(box, -1, 0) - box
-                if np.all(edge[:, 0] * (p - box)[:, 1] - edge[:, 1] * (p - box)[:, 0] >= 0):
-                    self.cells[x, y] = kind
-
-    def plot(self, x0, x1, y0, y1, facing, front=None):
-        """A farm's plot: its dead garden, and a house when one fits."""
-        self.cells[x0:x1, y0:y1] = GARDEN
-        self.plots.append((x0, x1, y0, y1))
-        return self.house(x0, x1, y0, y1, facing, front) or self.house(x0, x1, y0, y1, "across" if facing == "along" else "along", front)
-
-    def farm(self, x0, x1, y0, y1, front, facing=None):
-        """Plots side by side and behind each other, a house on each that has room for one."""
-        deep, broad = x1 - x0, y1 - y0
-        if broad >= 8:
-            cut = y0 + broad // 2
-            self.farm(x0, x1, y0, cut, front, facing)
-            self.farm(x0, x1, cut, y1, front, facing)
-        elif deep >= 8:
-            cut = x0 + deep // 2 + int(self.rng.integers(0, 2)) * (deep % 2)
-            self.farm(x0, cut, y0, y1, front, facing)
-            self.farm(cut, x1, y0, y1, front, facing)
-        else:
-            self.plot(x0, x1, y0, y1, facing or ("across" if broad >= 4 and (deep < 5 or self.rng.random() < 0.5) else "along"), front)
-
-    def yard(self, x0, x1, y0, y1, front):
-        """A yard within a block, 20 to 28 m, closed on three sides: plots at its outer side, across its far end the shed or houses whose doors look down
-        the yard at the camera, and between it and the road a plot more. IT IS OPEN TO THE CROSS LANE BEFORE IT, where the camera looks in, and a
-        gap of 8 m at its far end leads to the road: two ways into every yard."""
-        deep, broad = x1 - x0, y1 - y0
-        outer = 4 if broad >= 9 else broad - 5
-        rest = broad - outer
-        wide = int(np.clip(rest - 3, *YARD_SIDES)) if rest >= 8 else min(rest, YARD_SIDES[1])
-        by_road = rest - wide
-        long = int(np.clip(deep - 4, *YARD_SIDES))
-        # ALONG Y, from the outer side to the road's: the outer plots, the yard, the plot by the road.
-        cuts = [0, outer, outer + wide, broad]
-        (o0, o1), (a, b), (r0, r1) = [(y0 + cuts[k], y0 + cuts[k + 1]) if front > 0 else (y1 - cuts[k + 1], y1 - cuts[k]) for k in range(3)]
-        self.cells[x0:x1, y0:y1] = GARDEN
-        self.cells[x0 : x0 + long, a:b] = GROUND
-        self.yards.append((x0, x0 + long, a, b))
-        if by_road:
-            self.cells[x0 + long - 2 : x0 + long, r0:r1] = GROUND
-            self.plot(x0, x0 + long - 2, r0, r1, "across")
-        far = (min(a, r0), max(b, r1))
-        if self.shed is None and far[1] - far[0] >= 4:
-            self.plots.append((x0 + long, x1, *far))
-            room = (far[1] - far[0]) * CELL - SHED_SIZE[1] - 1.6
-            x, y = (x0 + long) * CELL + 0.7 + SHED_SIZE[0] / 2, sum(far) / 2 * CELL + float(self.rng.uniform(-1, 1)) * room / 2
-            self.shed = (x, y, -90.0 + float(self.rng.uniform(-4, 4)))
-            self.under(corners(*self.shed, SHED_SIZE[1], SHED_SIZE[0]), SHED)
-        else:
-            self.farm(x0 + long, x1, *far, front, "across")
-            if self.well is None:
-                self.well = ((x0 + long // 2 + 0.5) * CELL, (a + wide // 2 + 0.5) * CELL, float(self.rng.uniform(0, 360)))
-                self.cells[x0 + long // 2, a + wide // 2] = THING
-        if outer >= 2:
-            self.farm(x0, x1, o0, o1, front)
-
-    def block(self, x0, x1, y0, y1, front):
-        """What stands between the lanes: `front` is the side of the road, +1 when it lies at the block's higher Y."""
-        deep, broad = x1 - x0, y1 - y0
-        if broad <= 2:
-            return
-        if broad >= 7 and deep >= 8 and broad <= 15 and (len(self.yards) < 2 or self.rng.random() < 0.65):
-            self.yard(x0, x1, y0, y1, front)
-        elif broad >= 11:
-            # TOO BROAD FOR A ROW OF FARMS: a lane runs through it.
-            cut = y0 + broad // 2 + int(self.rng.integers(-1, 2))
-            self.tracks.append(np.array([((x0 - 1) * CELL, cut * CELL), ((x1 + 1) * CELL, cut * CELL)]))
-            self.block(x0, x1, y0, cut - 1, front)
-            self.block(x0, x1, cut + 1, y1, front)
-        else:
-            self.farm(x0, x1, y0, y1, front)
-
-    def blocks(self):
-        for k, (x0, x1) in enumerate(self.bands):
-            rows = np.flatnonzero(self.on_road[x0:x1].any(0))
-            low, high = rows.min(), rows.max() + 1
-            if k == self.special and self.outline == "green":
-                self.green(x0, x1, k, low, high)
+            if x0 < 2 or y0 < 2 or x0 + side > CELLS - 2 or y0 + side > CELLS - 2 or (self.within[x0 : x0 + side, y0 : y0 + side] < 0.02).any():
                 continue
-            if k == self.special:
-                # THE ROAD FORKS round an island of houses and meets again behind it.
-                a, b = self.middle - self.island, self.middle + self.island
-                if self.side > 0:
-                    high, low = b + 3, a - 3
-                else:
-                    low, high = a - 3, b + 3
-                self.cells[x0:x1, a - 3 : b + 3] = GROUND
-                self.farm(x0, x1, a, b, self.side)
-                other = (a - 1.5 if self.side > 0 else b + 1.5) * CELL
-                self.tracks.append(spline(np.array([((x0 - 3) * CELL, self.middle * CELL), (x0 * CELL, other), (x1 * CELL, other), ((x1 + 3) * CELL, self.middle * CELL)]), 2.0))
-            self.block(x0, x1, self.left[k] + 2, low, 1)
-            self.block(x0, x1, high, self.right[k] - 2, -1)
-
-    def green(self, x0, x1, k, low, high):
-        """A green with a hollow in its middle: the land dips there, mist and black water lie in it, and one walks round it. The road passes at one
-        side, and farms stand at the other."""
-        if self.side > 0:
-            self.block(x0, x1, high, self.right[k] - 2, -1)
-            edge = self.left[k] + 2
-            self.farm(x0, x1, edge, edge + 4, 1)
-            a, b = edge + 4, low
-        else:
-            self.block(x0, x1, self.left[k] + 2, low, 1)
-            edge = self.right[k] - 6
-            self.farm(x0, x1, edge, edge + 4, -1)
-            a, b = high, edge
-        middle = np.array(((x0 + x1) / 2, (a + b) / 2))
-        reach = np.array(((x1 - x0) / 2 - 2.2, (b - a) / 2 - 2.2))
-        gx, gy = np.meshgrid(np.arange(self.wide), np.arange(self.high), indexing="ij")
-        away = np.hypot((gx + 0.5 - middle[0]) / reach[0], (gy + 0.5 - middle[1]) / reach[1])
-        self.cells[(away < 1) & (self.cells == GROUND) & ~self.on_road] = HOLLOW
-        self.green_hollow = (*(middle * CELL), *(reach * CELL))
-
-    def graveyard(self):
-        """Beds two ranks deep on both sides of the road: the nearest is open. Then the chapel, with old graves at its sides."""
-        g, cells, rng = self.yard0, self.cells, self.rng
-        rows = np.flatnonzero(self.on_road[g : g + 6].any(0))
-        for first, open_ in ((g, True), (g + 4, False)):
-            for edge, step, limit in ((rows.min(), -1, self.left[3] + 2), (rows.max() + 1, 1, self.right[3] - 2)):
-                at = edge
-                while (at - limit) * -step >= 3:
-                    long = min(int(rng.integers(3, 6)), (at - limit) * -step)
-                    y0, y1 = (at - long, at) if step < 0 else (at, at + long)
-                    cells[first : first + 2, y0:y1] = OPEN if open_ else GRAVES
-                    self.beds.append((first, first + 2, y0, y1, open_))
-                    at += step * (long + 2)
-        c0, m = g + 8, self.middle
-        cells[c0 : c0 + CHAPEL_CELLS[0], self.left[3] + 1 : self.right[3] - 1] = GARDEN
-        cells[c0 : c0 + CHAPEL_CELLS[0], m - 1 : m + 2] = CHAPEL
-        for y0, y1 in ((max(self.left[3] + 1, m - 7), m - 2), (m + 3, min(self.right[3] - 1, m + 8))):
-            cells[c0 : c0 + 2, y0:y1] = GRAVES
-            self.beds.append((c0, c0 + 2, y0, y1, False))
-        self.chapel = ((c0 + CHAPEL_CELLS[0] / 2) * CELL, (m + 0.5) * CELL, float(rng.uniform(-3, 3)))
-
-    # what stands about ----------------------------------------------------------------------------------------------
-
-    def keeps_its_paths(self):
-        """Whether every walked cell lies in a square of 2 x 2 walked cells and can be reached."""
-        return not narrow(self.cells).any() and not pinches(self.cells) and reached(self.cells, self.start).count() == (self.cells == GROUND).sum()
-
-    def things(self):
-        """Carts beside the road and in the yards, their shafts toward the city; coffins set down before the chapel's steps."""
-        rng, cells, self.carts, self.coffins = self.rng, self.cells, [], []
-        solid = ~np.isin(cells, (GROUND, BORDER))
-        beside = np.zeros_like(solid)
-        beside[:, 1:] |= solid[:, :-1]
-        beside[:, :-1] |= solid[:, 1:]
-        spots = [(x, y) for x, y in np.argwhere(beside & (cells == GROUND)) if 8 <= x < self.yard0 - 3 and cells[x + 1, y] == GROUND and beside[x + 1, y]]
-        rng.shuffle(spots)
-        for x, y in spots:
-            if len(self.carts) == 4 or any(abs(x - cx / CELL) < 6 and abs(y - cy / CELL) < 4 for cx, cy, _ in self.carts):
-                continue
-            if to_line(np.array(((x + 1.0) * CELL, (y + 0.5) * CELL)), self.road) < 5.0:
-                continue
-            cells[x : x + 2, y] = THING
-            if self.keeps_its_paths():
-                self.carts.append(((x + 1.0) * CELL, (y + 0.5) * CELL, float(rng.normal(0, 5))))
-            else:
-                cells[x : x + 2, y] = GROUND
-        # ON THE GARDEN BESIDE THE STEPS, where nobody walks.
-        sx, sy = self.stairs
-        for y, turn, lid in ((sy - 2, 74.0, 0.0), (sy + 2, 101.0, 27.0), (sy - 2, 96.0, None)):
-            self.coffins.append(((sx + 1.3 + 0.35 * len(self.coffins)) * CELL, (y + 0.5) * CELL, turn, lid, 0.0))
-        # UNDER THE SHED: two rows across it, some set on others, a third of the places empty.
-        x, y, turn = self.shed
-        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
-        for u in np.arange(-5.6, 5.7, 0.86):
-            for v in (-1.3, 1.3):
-                if rng.random() < 0.36:
-                    continue
-                at = (x + c * u - s * v + rng.normal(0, 0.04), y + s * u + c * v + rng.normal(0, 0.05))
-                two = rng.random() < 0.3
-                for high in (0.0, 41.0)[: 1 + two]:
-                    lid = 0.0 if two and not high else (0.0, 27.0, None)[int(rng.choice(3, p=(0.70, 0.20, 0.10)))]
-                    self.coffins.append((*at, turn + 90.0 + float(rng.normal(0, 4)), lid, high))
-        # SUPPER, LEFT STANDING before three doors, where the garden has room for it.
-        self.props = []
-        for house in self.houses:
-            a = np.radians(house.turn)
-            at = np.array((house.x, house.y)) + np.array((np.sin(a), -np.cos(a))) * (FORMS[house.form][0] / 2 + 1.7)
-            if len(self.props) < 3 and cells[int(at[0] // CELL), int(at[1] // CELL)] == GARDEN and rng.random() < 0.5:
-                self.props.append(("table", float(at[0]), float(at[1]), house.turn + float(rng.normal(0, 12))))
-
-    def verge(self):
-        """NO WAY IS WIDER THAN 12 M. Ground beside the road's three cells that is no yard and no lane becomes rough verge: nobody walks there, things
-        lie there. A cell is given up only when every walked cell round it keeps a way 8 m wide and they stay joined to one another."""
-        rng, cells = self.rng, self.cells
-        for _ in range(6):
-            spots = [(int(x), int(y)) for x, y in np.argwhere((cells == GROUND) & ~self.on_road) if 7 <= x < self.yard0 - 2]
-            rng.shuffle(spots)
-            changed = False
-            for x, y in spots:
-                if any(x0 <= x < x1 and y0 <= y < y1 for x0, x1, y0, y1 in self.yards):
-                    continue
-                if all(cells[x + dx, y + dy] == GROUND for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    continue
-                beside = [cells[x + dx, y + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-                cells[x, y] = BORDER if BORDER in beside else GARDEN
-                part = cells[x - 2 : x + 3, y - 2 : y + 3]
-                walked = part == GROUND
-                ring = walked.copy()
-                ring[[0, -1], :] = ring[:, [0, -1]] = False
-                reach = np.zeros_like(walked)
-                if ring.any():
-                    reach[tuple(np.argwhere(ring)[0])] = True
-                    for _ in range(12):
-                        grown = reach.copy()
-                        grown[1:] |= reach[:-1]
-                        grown[:-1] |= reach[1:]
-                        grown[:, 1:] |= reach[:, :-1]
-                        grown[:, :-1] |= reach[:, 1:]
-                        reach = grown & walked
-                # NO PINCH: two cells nobody walks never meet at a corner with walked ground on both sides of it.
-                pinch = any(not walked[2 + dx, 2 + dy] and walked[2 + dx, 2] and walked[2, 2 + dy] for dx in (-1, 1) for dy in (-1, 1))
-                if part.shape != (5, 5) or pinch or (narrow(part) & ring).any() or (ring & ~reach).any():
-                    cells[x, y] = GROUND
-                else:
-                    changed = True
-            if not changed:
+            self.walked[x0 : x0 + side, y0 : y0 + side] = True
+            self.thing_cells += [(a, b) for a in range(x0 + 2, x0 + side - 2) for b in range(y0 + 2, y0 + side - 2)]
+            self.yard_list.append((x0, x0 + side, y0, y0 + side))
+            if len(self.yard_list) == 4:
                 break
 
-    def scatter(self):
-        """NO WIDE EMPTY GROUND. Where more than 16 m lie open, off the road and outside a yard, something lies in the middle with 8 m round it:
-        two graves, open or closed, as they were dug beside the road when the graveyard was full; or coffins set down in a pile."""
-        rng, cells = self.rng, self.cells
-        spots = [(int(x), int(y)) for x, y in np.argwhere(cells == GROUND)]
-        rng.shuffle(spots)
-        for x, y in spots:
-            if open_round(cells, self.road, self.yards, x, y):
-                if rng.random() < 0.6:
-                    open_ = bool(rng.random() < 0.6)
-                    cells[x, y] = OPEN if open_ else GRAVES
-                    self.beds.append((x, x + 1, y, y + 1, open_))
-                else:
-                    cells[x, y] = THING
-                    at, turn = np.array((x + 0.5, y + 0.5)) * CELL, float(rng.uniform(0, 180))
-                    c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
-                    for k, (u, v, high) in enumerate(((0.0, -0.42, 0.0), (0.05, 0.42, 0.0), (0.0, 0.0, 41.0), (0.3, 1.25, 0.0))[: int(rng.integers(2, 5))]):
-                        lid = 0.0 if k < 2 else (0.0, 27.0, None)[int(rng.integers(3))]
-                        self.coffins.append((at[0] + c * u - s * v, at[1] + s * u + c * v, turn + float(rng.normal(0, 5)), lid, high))
+    def mend(self):
+        """No corner pinches a way shut, and no speck of land smaller than a garden is left among the ways."""
+        walked, things = self.walked, set(self.thing_cells)
+        for _ in range(12):
+            a, b, c, d = walked[:-1, :-1], walked[1:, 1:], walked[1:, :-1], walked[:-1, 1:]
+            pinch = np.argwhere((a & b & ~c & ~d) | (~a & ~b & c & d))
+            if not len(pinch):
+                break
+            for x, y in pinch:
+                walked[x : x + 2, y : y + 2] = True
+        for x, y in things:
+            walked[x, y] = False
+        for _ in range(4):
+            thin = narrow(np.where(walked, GROUND, GARDEN))
+            walked[thin] = False
+        round_ = islands(np.where(walked, GROUND, np.where(self.block == 0, BORDER, GARDEN)))
+        for k in range(1, round_.max() + 1):
+            piece = round_ == k
+            if piece.sum() < 6 and not any((x, y) in things for x, y in np.argwhere(piece)):
+                walked[piece] = True
 
-    def dress(self):
-        """What was set down beside the ways and never fetched: in every third cell of garden that lies at walked ground, a coffin, a few of
-        them, a lid or a spade. Nothing of it stands where one walks."""
-        rng, cells = self.rng, self.cells
-        for x, y in np.argwhere(cells == GARDEN):
-            if not (cells[x - 1 : x + 2, y - 1 : y + 2] == GROUND).any() or rng.random() > 0.5:
-                continue
-            at = np.array((x + rng.uniform(0.3, 0.7), y + rng.uniform(0.3, 0.7))) * CELL
-            if any(np.hypot(at[0] - h.x, at[1] - h.y) < FORMS[h.form][1] / 2 + 1.3 for h in self.houses):
-                continue
-            what, turn = rng.choice(("coffin", "coffins", "lid", "spade"), p=(0.40, 0.25, 0.25, 0.10)), float(rng.uniform(0, 180))
-            c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
-            if what == "coffin":
-                self.coffins.append((*at, turn, (0.0, 27.0, None)[int(rng.integers(3))], 0.0))
-            elif what == "coffins":
-                for u, v, high in ((0.0, -0.42, 0.0), (0.05, 0.42, 0.0), (0.0, 0.0, 41.0))[: int(rng.integers(2, 4))]:
-                    self.coffins.append((at[0] + c * u - s * v, at[1] + s * u + c * v, turn + float(rng.normal(0, 5)), 0.0, high))
+    def thin(self):
+        """No walked cell is left whose picture could hold nothing that stands at the way's edge.
+
+        The picture reaches 1.1 m into the cell before the player's, over the cell beyond it, and 7 m to each side. Where all of that is
+        walked, the land beside the way is brought one cell nearer; in the middle of a wide crossing a cell is given to a cart.
+        """
+        walked, rng = self.walked, self.rng
+        self.crossings = []
+
+        def fits(x, y):
+            # Without this cell every walked cell round it still lies in a square of 2 x 2, no corner pinches, and the way is not cut.
+            walked[x, y] = False
+            part = np.where(walked[x - 3 : x + 4, y - 3 : y + 4], GROUND, GARDEN)
+            ring = [walked[x + dx, y + dy] for dx, dy in ((-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1))]
+            ok = not narrow(part)[1:-1, 1:-1].any() and not pinches(part) and sum(a and not b for a, b in zip(ring, ring[1:] + ring[:1], strict=True)) <= 1
+            walked[x, y] = True
+            return ok
+
+        hopeless = set()
+        for _ in range(600):
+            lone = [c for c in map(tuple, np.argwhere(unserved(walked))) if c not in hopeless]
+            if not lone:
+                break
+            x, y = lone[int(rng.integers(len(lone)))]
+            tries = [(x + 1, y + dy) for dy in (0, 1, -1, 2, -2)] + [(x - 1, y + dy) for dy in (0, 1, -1)] + [(x, y + 2), (x, y - 2)]
+            edge = [c for c in tries if not all(walked[c[0] + dx, c[1] + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+            done = next((c for c in edge if fits(*c)), None)
+            if done is not None:
+                walked[done] = False
+                beside = next(self.block[done[0] + dx, done[1] + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if not walked[done[0] + dx, done[1] + dy])
+                self.block[done] = beside
             else:
-                self.props.append(("coffin_lid" if what == "lid" else "spade", float(at[0]), float(at[1]), turn))
+                # IN THE MIDDLE OF A WIDE CROSSING a cell is given to a cart: all round it stays walked, and nothing is made narrow.
+                for a, b in [(x + 1, y), (x, y), (x - 1, y)] + tries:
+                    if walked[a - 1 : a + 2, b - 1 : b + 2].all():
+                        walked[a, b] = False
+                        if not narrow(np.where(walked[a - 3 : a + 4, b - 3 : b + 4], GROUND, GARDEN))[1:-1, 1:-1].any():
+                            self.thing_cells.append((int(a), int(b)))
+                            self.crossings.append((int(a), int(b)))
+                            break
+                        walked[a, b] = True
+                else:
+                    hopeless.add((x, y))
 
-    def graves(self):
-        """Two files on every cell of a bed, one rank on each row; every stone at the far end of its grave."""
-        rng, out = self.rng, []
-        for x0, x1, y0, y1, open_ in self.beds:
-            old = x0 >= self.yard0 + 8
-            for x in range(x0, x1):
-                for y in range(y0, y1):
-                    for off in (1.0, 3.0):
-                        if rng.random() < (0.16 if old else 0.05):
-                            continue
-                        state = 1 if open_ or (x == self.yard0 + 4 and rng.random() < 0.45) else 0
-                        lean = rng.normal(0, 0.06) if rng.random() < (0.5 if old else 0.8) else rng.choice((-1, 1)) * rng.uniform(0.16, 0.34)
-                        kind = rng.choice(5, p=(0.2, 0.1, 0.2, 0.25, 0.25) if old else (0.40, 0.17, 0.17, 0.13, 0.13))
-                        out.append([x * CELL + 3.2 + rng.normal(0, 0.10), y * CELL + off + rng.normal(0, 0.10), state, int(kind), rng.uniform(0.82, 1.2), float(lean)])
-        closed = [g for g in out if not g[2] and g[0] > (self.yard0 + 5) * CELL and g[0] < (self.yard0 + 6) * CELL]
-        if closed:
-            # ONE IS JUST BEING BROKEN OPEN, in the last rank before the chapel, nearest to the road.
-            min(closed, key=lambda g: abs(g[1] - (self.middle + 0.5) * CELL))[2] = 2
-        # A FEW OLD ONES IN THE GARDENS: they look the same way.
-        for x0, _, y0, _ in self.plots:
-            if rng.random() < 0.4 and self.cells[x0, y0] == GARDEN and self.cells[x0, y0 + 1] == GARDEN:
-                for off in (1.0, 2.9, 4.8)[: int(rng.integers(2, 4))]:
-                    out.append([x0 * CELL + 2.9 + rng.normal(0, 0.1), y0 * CELL + off, 0, int(rng.choice(5)), rng.uniform(0.8, 1.0), float(rng.normal(0, 0.12))])
+    def measure(self):
+        """For every metre: how far the ways' smoothed edge is, and the way to it."""
+        fine = np.repeat(np.repeat(self.walked, FINE, 0), FINE, 1)
+        self.soft = blurred(fine.astype(float), 2.0)
+        self.far = blurred(away_from(self.soft > 0.5, 40), 1.0)
+        gx, gy = np.gradient(self.far)
+        long = np.maximum(np.hypot(gx, gy), 1e-6)
+        #: the way from a place to the nearest way, one long
+        self.to_way = np.stack((-gx / long, -gy / long), -1)
+        #: metres to the walked cells themselves: what stands at a way stands by this, within what the camera's picture holds
+        self.near = away_from(fine, 40)
+        self.fine_block = np.repeat(np.repeat(self.block, FINE, 0), FINE, 1)
+        self.taken = fine.copy()
+        #: where something solid stands, which nothing else may stand in; `taken` also holds the room each thing keeps round it
+        self.hard = fine.copy()
+        self.cells = np.where(self.walked, GROUND, np.where(self.block == 0, BORDER, GARDEN))
+        for x, y in self.thing_cells:
+            self.cells[x, y] = THING
+
+    # helpers ---------------------------------------------------------------------------------------------------------------------------
+
+    def fine(self, p):
+        return tuple(np.clip((np.asarray(p) / (CELL / FINE)).astype(int), 0, CELLS * FINE - 1).T)
+
+    def cell(self, p):
+        return tuple(np.clip((np.asarray(p) // CELL).astype(int), 0, CELLS - 1).T)
+
+    def band(self, block, low, high):
+        """The places of a block that lie `low` to `high` metres from the walked cells, in order round the block."""
+        p = self.places[(self.fine_block == block) & (self.near >= low) & (self.near < high)]
+        if not len(p):
+            return p
+        middle = p.mean(0) if block else np.full(2, MIDDLE)
+        return p[np.argsort(np.arctan2(p[:, 1] - middle[1], p[:, 0] - middle[0]), kind="stable")]
+
+    def spaced(self, places, apart):
+        """Those of the places, in their order, that keep `apart` metres from each other."""
+        out = []
+        for p in places:
+            if not out or np.min(np.linalg.norm(np.array(out[-60:]) - p, axis=1)) >= apart:
+                out.append(p)
         return out
 
-    def fences(self):
-        """Where a garden or the border meets walked ground: a fence or a dry wall along the cell's side, each plot's side in one kind, with gaps."""
-        rng, cells, out = self.rng, self.cells, []
-        kind = {}
-        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            for x, y in np.argwhere(cells == GROUND):
-                other = cells[x + dx, y + dy]
-                # A HOUSE'S WALL AND THE SHED'S OPEN SIDE need none.
-                if other not in (GARDEN, BORDER):
-                    continue
-                # THE NEAR SIDE OF THE LAND STAYS LOW AND OPEN: walls there, never fences with rags.
-                key = (int(other), dx, dy, (x if dx else y) + (dx + dy > 0), (y if dx else x) // 6)
-                if key not in kind:
-                    kind[key] = rng.choice(("wall", "fence", ""), p=(0.62, 0.23, 0.15) if other == BORDER else (0.2, 0.62, 0.18))
-                if not kind[key] or rng.random() < 0.10:
-                    continue
-                # NOTHING HIGHER THAN A WALL between the camera and walked ground: a fence there becomes a wall.
-                sort = "wall" if dx == -1 else str(kind[key])
-                a = np.array((x + 0.5 + dx / 2, y + 0.5 + dy / 2)) * CELL
-                half = np.array((dy, dx)) * CELL / 2
-                out.append((*(a - half), *(a + half), sort))
-        return out
+    def free(self, places, block=None):
+        """Whether nothing stands at these places yet, they lie on no way, and (given a block) they are all in it."""
+        index = self.fine(places)
+        return not self.taken[index].any() and (block is None or (self.fine_block[index] == block).all())
 
-    def trees(self):
-        """Bare trees round the land, to 32 m outside it, and a few in the gardens. NONE BEFORE WALKED GROUND: a grown tree stands where it hides none,
-        a sapling where it hides a line of it at most."""
-        rng, out, pad = self.rng, [], TREES_REACH
-        cells = np.pad(self.cells, pad, constant_values=BORDER)
-        inside = cells != BORDER
-        near, far = np.zeros_like(inside), np.zeros_like(inside)
-        for dx in range(-6, 7):
-            for dy in range(-6, 7):
-                shifted = np.roll(inside, (dx, dy), (0, 1))
-                far |= shifted
-                if max(abs(dx), abs(dy)) <= 2:
-                    near |= shifted
+    def clear(self, places):
+        """Whether nothing stands at these places and none of them is nearer to the walked cells than 0.3 m."""
+        index = self.fine(places)
+        return not self.taken[index].any() and self.near[index].min() > 0.3
 
-        def free(x, y, before, behind, aside):
-            return not (cells[max(x - before, 0) : x + behind + 1, max(y - aside, 0) : y + aside + 1] == GROUND).any()
+    def take(self, places, hard=False):
+        self.taken[self.fine(places)] = True
+        if hard:
+            self.hard[self.fine(places)] = True
 
-        def place(x, y, low, high):
-            return (x - pad + rng.uniform(low, high)) * CELL, (y - pad + rng.uniform(low, high)) * CELL
+    def facing(self, p):
+        """The turn at which a piece's own -Y looks at the way from here."""
+        to = self.to_way[self.fine(p)]
+        return float(np.degrees(np.arctan2(to[1], -to[0])))
 
-        for x, y in np.argwhere(~inside):
-            if rng.random() > (0.62 if near[x, y] else 0.34 if far[x, y] else 0.10):
+    def along(self, p, to_city=False):
+        """The turn at which a piece's own X runs along the way here; `to_city`: of the two, the one that points down the screen."""
+        to = self.to_way[self.fine(p)]
+        t = np.array((-to[1], to[0]))
+        if to_city and t[0] > 0:
+            t = -t
+        return float(np.degrees(np.arctan2(t[0], t[1])))
+
+    def put(self, name, p, turn, kind="small", room=0.6):
+        self.things.append(Thing(name, float(p[0]), float(p[1]), float(turn), kind))
+        self.take(p + inside_of(-room, room, -room, room, 0.5), kind == "large" or name in BONES)
+        if name in HEDGES:
+            self.take(p + inside_of(-1.2, 1.2, -1.2, 1.2, 0.6), True)
+
+    # the chapel and its graves ---------------------------------------------------------------------------------------------------------
+
+    def set_chapel(self):
+        """The chapel in its block, its door 2 to 4.5 m from a way (on a mound: 9 to 13 m, up the slope); graves to both sides of the way to its door."""
+        _, door, _ = CHAPELS[self.name]
+        door = np.array((door[0], door[1] * self.mirror), float)
+        turn = float(np.degrees(np.arctan2(-door[0], -door[1])))
+        self.mound = float(self.rng.uniform(1.9, 2.5)) if self.name == "mound" else 0.0
+        low, high = (9.0, 13.0) if self.mound else (2.0, 4.5)
+        x0, x1, half = CHAPEL_BOX
+        best = None
+        for p in self.places[(self.fine_block == self.chapel_block) & (self.near > 6)][::3]:
+            at_door = set_down(p[0], p[1], turn, np.array((x0, 0.0)))
+            gap, straight = float(self.near[self.fine(at_door)]), float(self.to_way[self.fine(at_door)] @ door)
+            # The way must lie before the door, and not to its side.
+            if not low <= gap <= high or straight < 0.8:
                 continue
-            # A GROWN TREE hides 9 m behind it and its branches reach 9 m to each side: it stands where none of that is walked. A sapling hides a line.
-            if free(x, y, *TREE_ROOM):
-                out.append((*place(x, y, 0.2, 0.8), float(rng.uniform(0.75, 1.35))))
-            elif free(x, y, *SAPLING_ROOM) and rng.random() < 0.7:
-                out.append((*place(x, y, 0.2, 0.8), float(rng.uniform(0.28, 0.42))))
-        for x, y in np.argwhere(cells == GARDEN):
-            if free(x, y, *TREE_ROOM) and rng.random() < 0.3:
-                at = place(x, y, 0.3, 0.7)
-                if all(np.hypot(at[0] - h.x, at[1] - h.y) > FORMS[h.form][1] / 2 + 2.5 for h in self.houses) and np.hypot(at[0] - self.shed[0], at[1] - self.shed[1]) > 9 and np.hypot(at[0] - self.chapel[0], at[1] - self.chapel[1]) > 15:
-                    out.append((*at, float(rng.uniform(0.8, 1.2))))
-        return out
+            body = set_down(p[0], p[1], turn, inside_of(x0 - 1.5, x1 + 1.5, -half - 1.5, half + 1.5, 1.5))
+            if not self.free(body, self.chapel_block) or self.near[self.fine(body)].min() < 2.5:
+                continue
+            if any(self.walked[c] for c in hidden(chapel_points((p[0], p[1], turn), self.mound)) if 0 <= c[0] < CELLS and 0 <= c[1] < CELLS):
+                continue
+            score = straight - 0.02 * abs(gap - (low + high) / 2) - 0.004 * np.linalg.norm(p - self.seeds_used[0])
+            if best is None or score > best[0]:
+                best = (score, p, at_door)
+        if best is None:
+            return False
+        _, p, at_door = best
+        self.chapel = (float(p[0]), float(p[1]), turn)
+        self.take(set_down(p[0], p[1], turn, inside_of(x0 - 2, x1 + 2, -half - 2, half + 2, 0.5)), True)
+        self.cells[self.cell(set_down(p[0], p[1], turn, inside_of(x0, x1, -half, half, 1.0)))] = CHAPEL
+        # THE STAIRS are the walked cell before the door, and nothing stands between the door and it.
+        walked = np.argwhere(self.walked)
+        self.stairs = tuple(int(v) for v in walked[np.linalg.norm((walked + 0.5) * CELL - at_door, axis=1).argmin()])
+        line = at_door + np.linspace(0, 1, 30)[:, None] * ((np.array(self.stairs) + 0.5) * CELL - at_door)
+        self.take((line[:, None] + inside_of(-1.5, 1.5, -1.5, 1.5, 0.75)[None]).reshape(-1, 2), True)
+        self.put("bell", set_down(p[0], p[1], turn, np.array((x0 - 1.2, half + 1.6))), turn + 90, room=0.8)
+        foot, beside = line[-1] + 2.6 * (at_door - line[-1]) / np.linalg.norm(at_door - line[-1]), np.array((door[1], -door[0]))
+        for step in (-6.4, -4.8, -3.2, 3.2, 4.8, 6.4):
+            q = foot + step * beside
+            if 0.4 < self.near[self.fine(q)] < 2.4 and not self.taken[self.fine(q)]:
+                self.grave(q - STONE, False)
+        return True
 
-    def hollows(self):
-        """Dips in the land outside the lanes, where mist and black water lie."""
-        rng, out = self.rng, []
-        for k, (x0, x1) in enumerate(self.bands):
-            for edge, way in ((self.left[k], -1), (self.right[k], 1)):
-                if rng.random() < 0.6:
-                    out.append((float(rng.uniform(x0 + 2, x1 - 2)) * CELL, (edge + way * rng.uniform(2.2, 3.2)) * CELL, float(rng.uniform(7, 11)), float(rng.uniform(120, 180))))
-        if hasattr(self, "green_hollow"):
-            x, y, rx, ry = self.green_hollow
-            out.append((x, y, (rx, ry), 150.0))
-        return out
-
-    def far_houses(self):
-        """A second row below the edge, half in the mist."""
+    def graveyard(self, block, share):
+        """Graves in ranks in the land of a block: files 2.75 m apart, ranks 4.5 m, each rank pushed aside a little; `share` of them are open."""
         rng = self.rng
-        for x in np.arange(12, self.wide - 4, 11.0):
-            for y, turn in ((-1.5, 80.0), (self.high + 1.5, 100.0)):
-                if rng.random() < 0.75:
-                    self.houses.append(House((x + rng.uniform(-2, 2)) * CELL, (y + rng.uniform(-1, 1)) * CELL, turn + float(rng.uniform(-25, 25)), str(rng.choice(("prop", "barn", "fallen", "chimney"))), far=True))
+        which = np.argwhere(self.block == block)
+        (x0, y0), (x1, y1) = which.min(0) * CELL, (which.max(0) + 1) * CELL
+        lean = rng.uniform(-0.06, 0.06)
+        for rank, x in enumerate(np.arange(x0 + 2.5, x1 - 2.0, 4.5)):
+            for y in np.arange(y0 + 1.5 + 0.45 * (rank % 4), y1 - 1.5, 2.75):
+                # THE PIECE'S ORIGIN is on a lattice of half a metre: an open grave's strip replaces the land there.
+                p = np.round(np.array((x + lean * (y - y0), y + rng.uniform(-0.25, 0.25))) * 2) / 2
+                strip = p + inside_of(-STRIP[0] / 2 - 0.25, STRIP[0] / 2 + 0.25, -STRIP[1] / 2 - 0.25, STRIP[1] / 2 + 0.25, 0.5)
+                if not self.free(strip, block) or self.near[self.fine(strip)].min() < 1.4 or rng.random() < 0.12:
+                    continue
+                self.grave(p, bool(noise(p, 14, self.twist + 9) + rng.uniform(-0.5, 0.5) > 1 - 2 * share))
+
+    def grave(self, p, opened):
+        """A grave whose bed has its middle at `p`: open, with its own strip of dug ground, or shut, with its stone alone."""
+        rng = self.rng
+        if opened:
+            near = {(g[3], g[4]) for g in self.graves if g[2] and np.hypot(g[0] - p[0], g[1] - p[1]) < 12}
+            makes = [(kind, k) for kind in range(3) for k in (1, 2) if (kind, k) not in near] or [(int(rng.integers(3)), int(rng.integers(1, 3)))]
+            kind, k = makes[int(rng.integers(len(makes)))]
+            self.graves.append((float(p[0]), float(p[1]), True, kind, k, 90.0))
+            self.take(p + inside_of(-STRIP[0] / 2, STRIP[0] / 2, -STRIP[1] / 2, STRIP[1] / 2, 0.5), True)
+            self.cells[self.cell(p)] = OPEN
+        else:
+            # A stone stands where an open grave's would: at the far end of its bed, turned a few degrees, each its own.
+            q = p + STONE
+            self.graves.append((float(q[0]), float(q[1]), False, int(rng.choice(5, p=(0.3, 0.2, 0.2, 0.2, 0.1))), int(rng.integers(1, 3)), 90.0 + CITY_DEGREES + float(rng.normal(0, 4.5))))
+            self.take(q)
+            if self.cells[self.cell(q)] == GARDEN:
+                self.cells[self.cell(q)] = GRAVES
+
+    # houses, sheds, what stands at the ways --------------------------------------------------------------------------------------------
+
+    def set_houses(self):
+        """Houses along the near side and the sides of every block, door to the way; never two of a make near each other."""
+        rng = self.rng
+        sheds = list(SHEDS)
+        rng.shuffle(sheds)
+        for b in range(2, self.block.max() + 1):
+            if b in self.fields or not (self.block == b).any():
+                continue
+            thick, skip, last = rng.uniform(0.45, 1.0), rng.uniform(0, 10), None
+            for p in self.band(b, 1.2, 2.6):
+                to = self.to_way[self.fine(p)]
+                # NOT at the near side of a way: the roof would stand between the camera and the way.
+                if to[0] > 0.25 or (last is not None and np.linalg.norm(p - last) < skip):
+                    continue
+                if sheds and to[0] < -0.75 and rng.random() < 0.05 and self.shed(sheds[-1], p, b):
+                    sheds.pop()
+                    last, skip = p, rng.uniform(12, 22)
+                elif rng.random() > thick:
+                    last, skip = p, rng.uniform(6, 16)
+                else:
+                    house = self.house(p, b)
+                    if house is not None:
+                        last, skip = p, FORMS[house.form][1] / 2 + rng.uniform(5, 14) / thick
+
+    def house(self, p, block):
+        rng = self.rng
+        forms = list(FORMS)
+        rng.shuffle(forms)
+        turn = self.facing(p) + rng.uniform(-9, 9)
+        for form in forms:
+            middle = set_down(p[0], p[1], turn, np.array((0.0, FORMS[form][0] / 2)))
+            used = {(h.form, h.make) for h in self.houses if np.hypot(h.x - middle[0], h.y - middle[1]) < SAME_HOUSE_APART}
+            makes = [k for k in MAKES if (form, k) not in used]
+            if not makes:
+                continue
+            house = House(float(middle[0]), float(middle[1]), turn, form, makes[int(rng.integers(len(makes)))])
+            body = set_down(house.x, house.y, turn, inside_of(*house_box(house, 0.6), 0.8))
+            if not self.free(body, block) or self.near[self.fine(body)].min() < 0.4:
+                continue
+            if any(self.walked[c] for c in hidden(roof_points(house)) if 0 <= c[0] < CELLS and 0 <= c[1] < CELLS):
+                continue
+            self.houses.append(house)
+            self.take(set_down(house.x, house.y, turn, inside_of(*house_box(house, 1.0), 0.5)))
+            self.take(set_down(house.x, house.y, turn, inside_of(*house_box(house, 0.3), 0.5)), True)
+            self.cells[self.cell(set_down(house.x, house.y, turn, inside_of(*house_box(house), 1.0)))] = HOUSE
+            return house
+        return None
+
+    def shed(self, name, p, block):
+        long, behind, before, _ = SHEDS[name]
+        turn = self.facing(p) + self.rng.uniform(-6, 6)
+        middle = set_down(p[0], p[1], turn, np.array((0.0, before + 0.4)))
+        thing = Thing(name, float(middle[0]), float(middle[1]), turn, "large")
+        body = set_down(thing.x, thing.y, turn, inside_of(-long / 2 - 0.5, long / 2 + 0.5, -before, behind + 0.5, 1.0))
+        if not self.free(body, block) or self.near[self.fine(body)].min() < 0.4 or any(self.walked[c] for c in hidden(shed_points(thing)) if 0 <= c[0] < CELLS and 0 <= c[1] < CELLS):
+            return False
+        self.things.append(thing)
+        self.take(set_down(thing.x, thing.y, turn, inside_of(-long / 2 - 1, long / 2 + 1, -before - 0.5, behind + 1, 0.5)), True)
+        self.cells[self.cell(set_down(thing.x, thing.y, turn, inside_of(-long / 2, long / 2, -behind, behind, 1.0)))] = SHED
+        return True
+
+    def light_one(self):
+        """The one lit window: a house with a chimney whose door looks at the camera, as near to the road as there is one."""
+        may = [h for h in self.houses if h.form == "chimney" and abs((h.turn + 180) % 360 - 180) < 30]
+        if self.lit and may:
+            house = min(may, key=lambda h: float(np.min(np.linalg.norm(self.road - (h.x, h.y), axis=1))))
+            house.make, house.lit = LIT_MAKE, True
+
+    def yard_things(self):
+        """In the middle of every yard: the well, or a cart beside the coffin makers' trestles; small things round it. At a crossing: a cart."""
+        rng = self.rng
+        for k, (x0, x1, y0, y1) in enumerate(self.yard_list):
+            middle = np.array(((x0 + x1) / 2, (y0 + y1) / 2)) * CELL
+            wide = (x1 - x0 - 4) * CELL / 2 - 0.9
+            if wide < 2:
+                self.put("well", middle, rng.uniform(0, 360), "large", 1.3)
+            else:
+                # IN A WIDE MIDDLE two things, so that the picture holds one from the way before it and one from the way beyond it:
+                # a cart across its near half, the well in its far half, the coffin makers' trestles between.
+                self.put(CARTS[k % 2], middle + (-2.3, 0.9), rng.uniform(-8, 8), "large", 1.3)
+                self.put("well", middle + (2.5, rng.uniform(-1.6, 1.6)), rng.uniform(0, 360), "large", 1.3)
+                self.put("makers", middle + (0.3, -1.8), rng.uniform(60, 120), "small", 1.2)
+            for _ in range(7 if wide > 2 else 4):
+                p = middle + rng.uniform(-wide, wide, 2)
+                if self.free(p + inside_of(-0.7, 0.7, -0.7, 0.7, 0.7)):
+                    self.put((COFFINS + ODD)[int(rng.integers(len(COFFINS) + len(ODD)))], p, rng.uniform(0, 360))
+
+        for k, (x, y) in enumerate(self.crossings):
+            # A CART LEFT AT A CROSSING, its shafts to the city: they reach a little over the sides of its cell.
+            self.put(CARTS[k % 2], (np.array((x, y)) + 0.5) * CELL + (-0.9, 0.0), 90 + rng.uniform(-8, 8), "large", 1.5)
+
+    def edges(self):
+        """Along the smoothed edge of every block and of the land outside: fences, dry walls, thorn, rows of graves, carts, and what lies about."""
+        rng = self.rng
+        for b in range(0, self.block.max() + 1):
+            if not (self.block == b).any():
+                continue
+
+            def what(p, b=b):
+                # WHAT RUNS along the edge changes every 20 to 30 m: 0 to 2 a row of graves, 3 to 5 a fence, 6 and 7 a dry wall, 7 and 8 thorn.
+                return int((0.5 + 0.5 * np.clip(1.15 * noise(p, 24, self.twist + 11 + b), -1, 1)) * 9.99)
+
+            last = None
+            for p in self.spaced(self.band(b, 0.4, 1.2), 4.4):
+                kind = what(p)
+                # A RUN of fence or wall stands where the walked cells' edge is straight enough for it; at a step in it, what is short stands.
+                turn = next((a for a in (self.along(p) + rng.normal(0, 3), round(self.along(p) / 90) * 90.0) if self.clear(set_down(p[0], p[1], a, RUN))), None)
+                if not 3 <= kind <= 7 or turn is None:
+                    continue
+                name = FENCES[int(rng.integers(3))] if kind <= 5 else WALLS[int(rng.integers(2))]
+                if name == last:
+                    name = FENCES[(FENCES.index(name) + 1) % 3] if kind <= 5 else WALLS[1 - WALLS.index(name)]
+                last = name
+                # THE CLOTH hangs over a rail of its own, so nothing stands behind it.
+                self.put("fence_cloth" if kind <= 5 and rng.random() < 0.09 else name, p, turn, room=0.3)
+                self.take(set_down(p[0], p[1], turn, RUN))
+            for p in self.spaced(self.band(b, 0.4, 1.2), 2.5):
+                if what(p) <= 2 and self.free(p + inside_of(-0.4, 0.4, -0.4, 0.4, 0.4)):
+                    self.grave(p - STONE, False)
+            for p in self.spaced(self.band(b, 2.6, 3.4), 6.2):
+                if what(p) in (7, 8) and self.free(p + inside_of(-2.2, 2.2, -2.2, 2.2, 0.8)):
+                    self.put(HEDGES[int(rng.integers(2))], p, self.along(p), room=2.2)
+            # CARTS on the verge, their shafts to the city.
+            for p in self.spaced(self.band(b, 1.4, 2.6), 60.0):
+                if rng.random() < 0.5:
+                    self.cart(p)
+            # WHAT LIES ABOUT: coffins, lids, heaps of bones, a spade, a bucket.
+            heaps = [np.array((t.x, t.y)) for t in self.things if t.name in BONES]
+            for p in self.spaced(self.band(b, 0.4, 4.6), 2.3):
+                if rng.random() < 0.2 or not self.free(p + inside_of(-0.6, 0.6, -0.6, 0.6, 0.6)):
+                    continue
+                roll = rng.random()
+                if roll < 0.05 and self.near[self.fine(p)] > 2.2 and (not heaps or np.min(np.linalg.norm(np.array(heaps) - p, axis=1)) > BONES_APART):
+                    # NEVER THE SAME HEAP TWICE in a view: no second one within 30 m, and its neighbours are other makes.
+                    used = {t.name for t in self.things if t.name in BONES and np.hypot(t.x - p[0], t.y - p[1]) < 3 * BONES_APART}
+                    names = [n for n in BONES if n not in used] or list(BONES)
+                    self.put(names[int(rng.integers(len(names)))], p, self.facing(p) + rng.uniform(-30, 30), room=1.6)
+                    heaps.append(p)
+                elif roll < 0.55 and self.near[self.fine(p)] > 1.2:
+                    self.put(COFFINS[int(rng.integers(len(COFFINS)))], p, rng.uniform(0, 360), room=1.0)
+                elif roll < 0.72:
+                    self.put(LIDS[int(rng.integers(len(LIDS)))], p, rng.uniform(0, 360), room=0.9)
+                else:
+                    self.put(ODD[int(rng.integers(len(ODD)))], p, rng.uniform(0, 360), room=0.5)
+
+    def cart(self, p):
+        turn = self.along(p, True) + 180
+        body = set_down(p[0], p[1], turn, inside_of(CART_BOX[0] - 0.2, CART_BOX[1] + 0.2, -CART_BOX[2] - 0.2, CART_BOX[2] + 0.2, 0.6))
+        if not self.clear(body):
+            return False
+        self.put(CARTS[sum(t.name in CARTS for t in self.things) % 2], p, turn, "large", 0.3)
+        self.take(body, True)
+        return True
+
+    def by_the_houses(self):
+        """A washing line in a garden, a table and a crate at a door."""
+        rng = self.rng
+        for house in self.houses:
+            wide, long = FORMS[house.form][:2]
+            if rng.random() < 0.3:
+                p = set_down(house.x, house.y, house.turn, np.array((rng.uniform(-1, 1), wide / 2 + rng.uniform(3.0, 5.0))))
+                line = set_down(p[0], p[1], house.turn, inside_of(-4.2, 4.2, -0.6, 0.6, 0.6))
+                if self.clear(line):
+                    self.put("washing", p, house.turn + rng.uniform(-12, 12), room=0.4)
+                    self.take(line)
+            for name, chance in (("table", 0.25), ("crate", 0.3), ("bucket", 0.3)):
+                p = set_down(house.x, house.y, house.turn, np.array((rng.uniform(-long / 2, long / 2), -wide / 2 - rng.uniform(1.0, 1.8))))
+                if rng.random() < chance and self.clear(p + inside_of(-0.9, 0.9, -0.9, 0.9, 0.6)):
+                    self.put(name, p, house.turn + rng.uniform(-40, 40), room=0.9)
+
+    # the rule of the picture -----------------------------------------------------------------------------------------------------------
+
+    def seen(self):
+        return views(self.cells, self.houses, self.things, self.chapel, self.graves)
+
+    def fill(self):
+        """Wherever a walked cell's picture lacks a large thing or six small ones, something more is set down in it."""
+        rng = self.rng
+        for _ in range(6):
+            players, large, _ = self.seen()
+            lacking = np.flatnonzero(~large)
+            if not len(lacking):
+                break
+            rng.shuffle(lacking)
+            for me in players[lacking]:
+                # A ROW OF GRAVES or a cart, at the edge of the way that this picture holds, as near as there is room.
+                i, j = (int(v) for v in me)
+                window = slice(max(i - 5, 0), i + 8), slice(max(j - 11, 0), j + 12)
+                spots = self.places[window][(self.near[window] > 0.4) & (self.near[window] < 1.2) & ~self.hard[window]]
+                spots = spots[in_picture(me[None], spots + (0.1, 0))[0] & in_picture(me[None], spots - (0.1, 0))[0] & (np.linalg.norm(spots - me, axis=1) < LARGE_WITHIN - 0.3)]
+                stones = np.array([(g[0], g[1]) for g in self.graves if abs(g[0] - me[0]) < 12 and abs(g[1] - me[1]) < 14]).reshape(-1, 2)
+                if len(spots) and len(stones):
+                    # A stone keeps a metre from the next.
+                    spots = spots[np.min(np.linalg.norm(spots[:, None] - stones[None], axis=2), axis=1) >= 1.0]
+                if not len(spots):
+                    continue
+                spots = spots[np.argsort(np.linalg.norm(spots - me, axis=1))]
+                to = self.to_way[self.fine(spots[0])]
+                if rng.random() < 0.12 and self.cart(spots[0] - 1.2 * to):
+                    continue
+                # AS MANY STONES as the row still lacks, each where the picture holds it, the nearest place first.
+                lacks = STONES_IN_A_ROW - (int((in_picture(me[None], stones)[0] & (np.linalg.norm(stones - me, axis=1) <= LARGE_WITHIN)).sum()) if len(stones) else 0)
+                for q in spots:
+                    if lacks <= 0:
+                        break
+                    if not len(stones) or np.min(np.linalg.norm(stones - q, axis=1)) >= 1.0:
+                        # WHAT STOOD THERE MAKES ROOM: a run of fence within its own length, anything else within reach of the stone.
+                        self.things = [t for t in self.things if t.kind != "small" or np.hypot(t.x - q[0], t.y - q[1]) > (2.3 if t.name in FENCES + WALLS + ("fence_cloth",) else 0.8)]
+                        self.grave(q - STONE, False)
+                        stones, lacks = np.vstack((stones, q[None])), lacks - 1
+        for _ in range(4):
+            players, _, small = self.seen()
+            lacking = np.flatnonzero(small < LEAST_SMALL)
+            if not len(lacking):
+                break
+            new = np.zeros((0, 2))
+            for k in lacking:
+                # What was just laid down for its neighbours lies in this cell's picture too.
+                for _ in range(int(LEAST_SMALL - small[k] - in_picture(players[k][None], new).sum())):
+                    # ON THE WAY ITSELF if need be. Nothing stops at these, and nothing is hidden by them.
+                    tries = players[k] + np.c_[rng.uniform(-2.6, 4.6, 10), rng.uniform(-6.5, 6.5, 10)]
+                    p = next((q for q in tries if not self.taken[self.fine(q)] or (self.walked[self.cell(q)] and not any(np.hypot(t.x - q[0], t.y - q[1]) < 1.6 for t in self.things[-60:]))), None)
+                    if p is None:
+                        continue
+                    # MOSTLY THE FEET of those who walked out of their graves and down to the city: a trail of them, 4 m long.
+                    trail = rng.random() < 0.75
+                    name = PRINTS[int(rng.integers(len(PRINTS)))] if trail else FLAT[int(rng.integers(len(FLAT) - len(PRINTS)))]
+                    self.things.append(Thing(name, float(p[0]), float(p[1]), float(-90 + rng.normal(0, 35) if trail else rng.uniform(0, 360)), "flat"))
+                    new = np.vstack((new, p[None]))
+
+    # trees, the pond, the road ---------------------------------------------------------------------------------------------------------
+
+    def set_trees(self):
+        """Bare trees in the land outside and in the widest gardens, thick in the wood; none where it would stand before walked ground."""
+        rng = self.rng
+        for x in np.arange(6.0, CELLS * CELL - 6, 7.0):
+            for y in np.arange(6.0, CELLS * CELL - 6, 7.0):
+                p = np.array((x, y)) + rng.uniform(-3.2, 3.2, 2)
+                far, outside = self.near[self.fine(p)], self.fine_block[self.fine(p)] == 0
+                wood = self.name == "wood" and outside and in_wood(self.mirror, p) > -0.35
+                if far < 6 or far > (70 if wood else 26) or rng.random() > (0.9 if wood else 0.42 if outside else 0.16) or not self.free(p + inside_of(-1.5, 1.5, -1.5, 1.5, 0.75)):
+                    continue
+                size = float(rng.uniform(0.5, 1.15))
+                if not stands_before_walked(self.cells, p[0], p[1], size):
+                    self.trees.append((float(p[0]), float(p[1]), size, int(rng.integers(TREES))))
+                    self.take(p + inside_of(-1.0, 1.0, -1.0, 1.0, 0.5), True)
+
+    def set_pond(self):
+        """A pond with ice in the widest garden that has room for it."""
+        self.pond = None
+        room = np.where((self.fine_block > 1) & (blurred(self.taken.astype(float), 2.0) < 0.02), self.near, 0)
+        if room.max() > 9.5:
+            p, radius = self.places[np.unravel_index(room.argmax(), room.shape)], float(min(room.max() - 4.0, 9.0))
+            self.pond = (float(p[0]), float(p[1]), radius)
+            apart = np.linalg.norm(self.places - p, axis=-1)
+            self.take(self.places[apart < radius + 1.5], True)
+            self.cells[self.cell(self.places[apart < radius - 1.0])] = HOLLOW
+
+    def set_road(self):
+        """The gate is the walked cell nearest the city, on the side the outline names; the road is the shortest walk from it to the stairs, smoothed."""
+        _, _, across = CHAPELS[self.name]
+        walked = np.argwhere(self.walked)
+        self.start = tuple(int(v) for v in walked[((walked[:, 0] + 0.5) * CELL + 0.8 * np.abs((walked[:, 1] + 0.5) * CELL - (MIDDLE + across * self.mirror))).argmin()])
+        steps = reached(self.cells, self.start)
+        if steps[self.stairs] is np.ma.masked:
+            return False
+        at, path = self.stairs, [self.stairs]
+        while at != self.start:
+            x, y = at
+            around = [c for c in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)) if 0 <= c[0] < CELLS and 0 <= c[1] < CELLS and steps[c] is not np.ma.masked]
+            # Of the cells one step nearer the gate, the one deepest in the way: the road runs in its middle.
+            at = min(around, key=lambda c: (steps[c], -self.soft[self.fine((np.array(c) + 0.5) * CELL)]))
+            path.append(at)
+        line = (np.array(path[::-1]) + 0.5) * CELL
+        for _ in range(6):
+            line[1:-1] = 0.25 * line[:-2] + 0.5 * line[1:-1] + 0.25 * line[2:]
+        long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+        each = np.arange(0, long[-1], 1.0)
+        self.road = np.c_[np.interp(each, long, line[:, 0]), np.interp(each, long, line[:, 1])]
+        return True
 
     def plan(self):
-        if not self.frame():
+        self.lay_out()
+        self.yards()
+        self.mend()
+        self.thin()
+        self.measure()
+        if not self.set_chapel() or not self.set_road():
             return None
-        self.lanes()
-        self.blocks()
-        self.graveyard()
-        if self.shed is None or self.well is None or not self.keeps_its_paths():
-            return None
-        self.verge()
-        if not self.keeps_its_paths():
-            return None
-        self.things()
-        self.scatter()
-        self.dress()
-        if self.lit:
-            # THE ONE LIT WINDOW: in a house whose door looks at the camera, the one nearest to the middle of the floor.
-            across = [h for h in self.houses if abs(h.turn + 90) < 20 and h.form != "small"]
-            if not across:
-                return None
-            house = min(across, key=lambda h: abs(h.x - self.wide * CELL / 2) + abs(h.y - self.high * CELL / 2))
-            # ONE MODEL has the lit window, and it is no larger than the house that stood here.
-            house.lit, house.form = True, "chimney"
-        graves, fences, trees, hollows = self.graves(), self.fences(), self.trees(), self.hollows()
-        # A SPADE stands in the earth of the grave that is just being opened.
-        self.props += [("spade", g[0] - 1.9, g[1] + 0.75, 0.0) for g in graves if g[2] == 2]
-        self.far_houses()
-        return Plan(self.seed, self.floor, self.outline, self.cells, self.start, self.stairs, self.road, self.tracks, self.houses, self.shed, self.chapel, self.well, self.beds, self.yards, self.plots,
-                    graves, hollows, self.carts, self.coffins, fences, trees, self.props)
+        self.yard_things()
+        self.graveyard(self.chapel_block, 0.4)
+        self.set_houses()
+        self.light_one()
+        self.by_the_houses()
+        self.set_pond()
+        self.edges()
+        self.fill()
+        self.set_trees()
+        return Plan(self.seed, self.floor, self.name, self.cells, self.block, self.start, self.stairs, self.road, self.houses, self.things, self.chapel, self.mound,
+                    self.graves, self.trees, self.yard_list, self.pond, self.far, self.mirror, self.twist)
+
+
+# the rules ----------------------------------------------------------------------------------------------------------------------------
+
+
+def unserved(walked):
+    """Walked cells from which the camera's picture reaches nothing but walked ground: the cell before, the three round it and
+    the row beyond are walked, two cells to each side."""
+    padded = np.pad(walked, 2, constant_values=False)
+    out = np.ones_like(walked)
+    for dx, sides in ((-1, (-1, 0, 1)), (0, (-2, -1, 0, 1, 2)), (1, (-2, -1, 0, 1, 2))):
+        for dy in sides:
+            out &= padded[2 + dx : 2 + dx + walked.shape[0], 2 + dy : 2 + dy + walked.shape[1]]
+    return out
+
+
+def stands_before_walked(cells, x, y, size):
+    before, behind, aside = TREE_ROOM if size >= GROWN else SAPLING_ROOM
+    i, j = int(x // CELL), int(y // CELL)
+    return bool((cells[max(i - before, 0) : max(i + behind + 1, 0), max(j - aside, 0) : max(j + aside + 1, 0)] == GROUND).any())
+
+
+def views(cells, houses, things, chapel, graves):
+    """For every walked cell, what the camera's picture holds with the player in its middle.
+
+    Returns the players' places, whether a large thing lies in the picture within 9 m (a house front, a shed, a cart, a well, the chapel, or
+    three gravestones as a row), and how many small things do. Stones that made the row are not counted again as small ones.
+    """
+    players = (np.argwhere(cells == GROUND) + 0.5) * CELL
+    large = [set_down(h.x, h.y, h.turn, outline(*house_box(h))) for h in houses]
+    large += [set_down(t.x, t.y, t.turn, outline(-SHEDS[t.name][0] / 2, SHEDS[t.name][0] / 2, -SHEDS[t.name][2], SHEDS[t.name][1])) for t in things if t.name in SHEDS]
+    large += [set_down(t.x, t.y, t.turn, outline(CART_BOX[0], CART_BOX[1], -CART_BOX[2], CART_BOX[2])) for t in things if t.name in CARTS]
+    large += [set_down(t.x, t.y, t.turn, outline(-1.3, 1.3, -1.1, 1.1, 0.6)) for t in things if t.name == "well"]
+    large.append(set_down(chapel[0], chapel[1], chapel[2], outline(CHAPEL_BOX[0], CHAPEL_BOX[1], -CHAPEL_BOX[2], CHAPEL_BOX[2])))
+    large = np.vstack(large)
+    small = np.array([(t.x, t.y) for t in things if t.kind != "large"]).reshape(-1, 2)
+    stones = np.array([(g[0], g[1]) for g in graves]).reshape(-1, 2)
+    has, count, rows = np.zeros(len(players), bool), np.zeros(len(players), int), np.zeros(len(players), int)
+    for a in range(0, len(players), 256):
+        me = players[a : a + 256]
+        has[a : a + 256] = (in_picture(me, large) & (np.linalg.norm(me[:, None] - large[None], axis=2) <= LARGE_WITHIN)).any(1)
+        seen = in_picture(me, stones)
+        count[a : a + 256] = in_picture(me, small).sum(1) + seen.sum(1)
+        rows[a : a + 256] = (seen & (np.linalg.norm(me[:, None] - stones[None], axis=2) <= LARGE_WITHIN)).sum(1)
+    by_row = ~has & (rows >= STONES_IN_A_ROW)
+    count[by_row] -= STONES_IN_A_ROW
+    return players, has | by_row, count
 
 
 def reached(cells, start):
@@ -713,13 +1005,6 @@ def narrow(cells):
         for dy in (0, 1):
             wide[dx : dx + square.shape[0], dy : dy + square.shape[1]] |= square
     return walked & ~wide
-
-
-def open_round(cells, road, yards, x, y):
-    """Whether a walked cell has only walked cells within 8 m on every side, off the road's tracks and outside every yard."""
-    if x < 2 or y < 2 or not (cells[x - 2 : x + 3, y - 2 : y + 3] == GROUND).all() or any(x0 <= x < x1 and y0 <= y < y1 for x0, x1, y0, y1 in yards):
-        return False
-    return to_line(np.array((x + 0.5, y + 0.5)) * CELL, road) > 5.0
 
 
 def pinches(cells):
@@ -756,13 +1041,23 @@ def islands(cells):
     return out
 
 
+def empty_views(plan):
+    """The walked cells whose picture lacks a large thing within 9 m, and those that lack six small ones: two lists of cells."""
+    players, large, small = views(plan.cells, plan.houses, plan.things, plan.chapel, plan.graves)
+    cells = (players // CELL).astype(int)
+    return [tuple(int(v) for v in c) for c in cells[~large]], [tuple(int(v) for v in c) for c in cells[small < LEAST_SMALL]]
+
+
 def faults(plan):
     """Every rule of `docs/Death_Village_Plan.md` this floor breaks, in words. Empty when it keeps them all."""
     out, cells = [], plan.cells
-    wide, high = cells.shape
+    many = cells.shape[0]
+    inside = lambda c: 0 <= c[0] < many and 0 <= c[1] < many  # noqa: E731
     ground = int(plan.walked.sum())
     if not LEAST_GROUND <= ground <= MOST_GROUND:
         out.append(f"{ground} cells are walked on, not {LEAST_GROUND} to {MOST_GROUND}")
+    walked = np.argwhere(plan.walked)
+    wide, high = walked.max(0) - walked.min(0) + 1
     if wide * wide + high * high > MOST_DIAGONAL**2:
         out.append(f"{wide} by {high} cells is more than {MOST_DIAGONAL} from corner to corner")
     steps = reached(cells, plan.start)
@@ -778,239 +1073,148 @@ def faults(plan):
     round_ = islands(cells)
     if round_.max() < LEAST_LOOPS:
         out.append(f"only {round_.max()} pieces can be walked round")
-    near = [h for h in plan.houses if not h.far]
-    if len(near) < LEAST_HOUSES:
-        out.append(f"only {len(near)} houses")
-    for house in near:
+    if len(plan.houses) < LEAST_HOUSES:
+        out.append(f"only {len(plan.houses)} houses")
+    for house in plan.houses:
         if not round_[int(house.x // CELL), int(house.y // CELL)]:
             out.append(f"the house at {house.x:.0f}, {house.y:.0f} cannot be walked round")
-        behind = [c for c in hidden(roof_points(house)) if 0 <= c[0] < wide and 0 <= c[1] < high and cells[c] == GROUND]
+        behind = [c for c in hidden(roof_points(house)) if inside(c) and cells[c] == GROUND]
         if behind:
             out.append(f"the roof of the house at {house.x:.0f}, {house.y:.0f} hides walked ground at {behind[0]}")
-    for x, y, size in plan.trees:
-        before, behind, aside = TREE_ROOM if size >= GROWN else SAPLING_ROOM
-        i, j = int(x // CELL), int(y // CELL)
-        if (cells[max(i - before, 0) : max(i + behind + 1, 0), max(j - aside, 0) : max(j + aside + 1, 0)] == GROUND).any():
+        same = [h for h in plan.houses if h is not house and (h.form, h.make) == (house.form, house.make) and np.hypot(h.x - house.x, h.y - house.y) < SAME_HOUSE_APART]
+        if same:
+            out.append(f"two houses of the make {house.name} stand {np.hypot(same[0].x - house.x, same[0].y - house.y):.0f} m apart")
+    if any(cells[c] == GROUND for c in hidden(chapel_points(plan.chapel, plan.mound)) if inside(c)):
+        out.append("the chapel hides walked ground")
+    for thing in plan.things:
+        if thing.name in SHEDS and any(cells[c] == GROUND for c in hidden(shed_points(thing)) if inside(c)):
+            out.append(f"the shed at {thing.x:.0f}, {thing.y:.0f} hides walked ground")
+        if thing.kind != "flat" and cells[int(thing.x // CELL), int(thing.y // CELL)] == GROUND:
+            out.append(f"{thing.name} stands on walked ground at {thing.x:.0f}, {thing.y:.0f}")
+    heaps = [t for t in plan.things if t.name in BONES]
+    for k, a in enumerate(heaps):
+        if any(np.hypot(a.x - b.x, a.y - b.y) < BONES_APART for b in heaps[k + 1 :]):
+            out.append(f"two heaps of bones within {BONES_APART:.0f} m at {a.x:.0f}, {a.y:.0f}")
+    for x, y, size, _ in plan.trees:
+        if stands_before_walked(cells, x, y, size):
             out.append(f"the tree at {x:.0f}, {y:.0f} stands before walked ground")
-    empty = sum(open_round(cells, plan.road, plan.yards, int(x), int(y)) for x, y in np.argwhere(cells == GROUND))
-    if empty:
-        out.append(f"{empty} walked cells lie in the middle of empty ground wider than 16 m")
+    no_large, few_small = empty_views(plan)
+    if no_large:
+        out.append(f"{len(no_large)} walked cells have no large thing in their picture within {LARGE_WITHIN:.0f} m: {no_large[:8]}")
+    if few_small:
+        out.append(f"{len(few_small)} walked cells have fewer than {LEAST_SMALL} small things in their picture: {few_small[:8]}")
     yards = [y for y in plan.yards if YARD_SIDES[0] <= y[1] - y[0] <= YARD_SIDES[1] and YARD_SIDES[0] <= y[3] - y[2] <= YARD_SIDES[1]]
     if len(yards) < LEAST_YARDS:
         out.append(f"only {len(yards)} yards of 20 to 28 m")
     if sum(h.lit for h in plan.houses) > 1:
         out.append("more than one lit window")
-    shed = corners(*plan.shed, SHED_SIZE[1], SHED_SIZE[0])
-    if any(cells[c] == GROUND for c in hidden(np.c_[shed, np.full(4, SHED_HIGH)]) if 0 <= c[0] < wide and 0 <= c[1] < high):
-        out.append("the shed's roof hides walked ground")
     return out
 
 
-def make(seed, floor=1, lit=False):
-    """A floor that keeps every rule, or an error after `MOST_ATTEMPTS`."""
+def make(seed, floor=1, lit=False, outline=None, tell=None):
+    """A floor that keeps every rule, or an error after `MOST_ATTEMPTS`. `outline` asks for one of the five; else the dungeon's own.
+
+    `tell`, a list, is given what each attempt that was thrown away broke.
+    """
     for attempt in range(MOST_ATTEMPTS):
-        plan = Maker(np.random.default_rng([seed, floor, attempt]), seed, floor, lit).plan()
-        if plan is not None and not faults(plan):
+        plan = Maker(np.random.default_rng([seed, floor, attempt]), seed, floor, lit, outline).plan()
+        broken = ["no place for the chapel, or no way to it"] if plan is None else faults(plan)
+        if not broken:
             plan.attempt = attempt
             return plan
+        if tell is not None:
+            tell.append(broken)
     raise RuntimeError(f"no village for seed {seed}, floor {floor}")
 
 
-# the land ---------------------------------------------------------------------------------------------------------------
+# a drawing ----------------------------------------------------------------------------------------------------------------------------
+
+COLOURS = {BORDER: (38, 44, 52), GROUND: (150, 146, 138), HOUSE: (96, 100, 88), GARDEN: (96, 100, 88), GRAVES: (104, 104, 110), OPEN: (84, 80, 100), HOLLOW: (60, 90, 120), SHED: (96, 100, 88), THING: (120, 116, 108), CHAPEL: (96, 100, 88)}
 
 
-def noise(p, size, seed):
-    """Smooth noise between -1 and 1 at places in metres; lumps `size` metres wide."""
-    p = np.asarray(p, float) / size
-    rng = np.random.default_rng(seed)
-    table = rng.uniform(-1, 1, (64, 64))
-    i, j = np.floor(p[..., 0]).astype(int), np.floor(p[..., 1]).astype(int)
-    s, t = p[..., 0] - i, p[..., 1] - j
-    s, t = s * s * (3 - 2 * s), t * t * (3 - 2 * t)
-    at = lambda a, b: table[a % 64, b % 64]  # noqa: E731
-    return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
-
-
-def away_from(mask, most):
-    """How many grid steps each place lies from the nearest true one, up to `most`."""
-    far = np.where(mask, 0.0, float(most))
-    for _ in range(int(most * 1.5)):
-        before = far
-        padded = np.pad(far, 1, constant_values=most)
-        straight = np.minimum.reduce((padded[:-2, 1:-1], padded[2:, 1:-1], padded[1:-1, :-2], padded[1:-1, 2:])) + 1.0
-        aslant = np.minimum.reduce((padded[:-2, :-2], padded[2:, :-2], padded[:-2, 2:], padded[2:, 2:])) + 1.4142
-        far = np.minimum(far, np.minimum(straight, aslant))
-        if np.array_equal(far, before):
-            break
-    return far
-
-
-@dataclasses.dataclass
-class Land:
-    """The floor as a grid of places `step` metres apart, `margin` metres past the plan on every side. Heights in centimetres over the walked ground."""
-
-    step: float
-    margin: float
-    height: np.ndarray
-    #: How trodden a place is (the road 1, a lane's track less), how much frost lies, how freshly dug it is, and how wet (the bottom of a hollow).
-    way: np.ndarray
-    frost: np.ndarray
-    fresh: np.ndarray
-    wet: np.ndarray
-    #: Metres from the land's edge: above 0 inside. And along and across the road, in metres, for its cart tracks.
-    rim: np.ndarray
-    along: np.ndarray
-    across: np.ndarray
-    kind: np.ndarray
-    #: How much of a place is the road itself, with its cart tracks, and not a lane or a yard.
-    road: np.ndarray
-
-    def places(self):
-        gx, gy = np.meshgrid(np.arange(self.height.shape[0]), np.arange(self.height.shape[1]), indexing="ij")
-        return np.stack((gx, gy), -1) * self.step - self.margin
-
-    def at(self, x, y):
-        i = np.clip(((np.asarray(x) + self.margin) / self.step).round().astype(int), 0, self.height.shape[0] - 1)
-        j = np.clip(((np.asarray(y) + self.margin) / self.step).round().astype(int), 0, self.height.shape[1] - 1)
-        return self.height[i, j]
-
-
-#: The water in a hollow lies this far below the walked ground, and the mist over it this high.
-WATER_CM = -95.0
-#: No land this near before walked ground, as the camera looks, is higher: it would hide a creature (`FCataclysmIslandTerrain::MostNearWalkedGroundCm`).
-MOST_NEAR_CM, NEAR_M = 78.0, 12.0
-
-
-def land(plan, step=0.5, margin=44.0):
-    """The land of a plan: level where one walks, with dips, a knoll under the chapel, and a brink past which it falls into the mist."""
-    cells = plan.cells
-    wide, high = cells.shape
-    shape = (int((wide * CELL + 2 * margin) / step) + 1, int((high * CELL + 2 * margin) / step) + 1)
-    gx, gy = np.meshgrid(np.arange(shape[0]), np.arange(shape[1]), indexing="ij")
-    p = np.stack((gx, gy), -1) * step - margin
-    ci, cj = np.clip((p[..., 0] // CELL).astype(int), 0, wide - 1), np.clip((p[..., 1] // CELL).astype(int), 0, high - 1)
-    off = (p[..., 0] < 0) | (p[..., 0] >= wide * CELL) | (p[..., 1] < 0) | (p[..., 1] >= high * CELL)
-    kind = np.where(off, BORDER, cells[ci, cj])
-    inside, walked = kind != BORDER, kind == GROUND
-    # LEVEL: where one walks, where something stands, and the beds of graves, which are pieces of their own that lie in the land's place.
-    level = ~np.isin(kind, (BORDER, GARDEN, HOLLOW))
-    most = int(60 / step)
-    # THE EDGE IS TORN, never a row of cells' sides: it wanders by up to 1.6 m, outward only, so no walked ground is lost.
-    rim = (away_from(~inside, most) - away_from(inside, most)) * step
-    rim = rim + 1.0 + 0.9 * noise(p, 9.0, plan.seed + 1) + 0.5 * noise(p, 3.5, plan.seed + 2)
-    from_walked = away_from(walked, int(NEAR_M / step) + 2) * step
-    from_level = np.minimum(from_walked, away_from(level, 8) * step)
-    rough, middle, broad = noise(p, 1.6, 3), noise(p, 6.5, 4), noise(p, 30.0, 5)
-    lift = (26.0 * broad + 11.0 * middle + 3.0 * rough) * smooth((from_level - 0.3) / 2.2)
-    # A BANK along the walked ground's edge in the border, where the walls and the trees stand; never where the camera looks over it.
-    bank = smooth((from_walked - 0.2) / 1.2) * smooth((6.0 - from_walked) / 3.0) * (kind == BORDER) * smooth((p[..., 0] - 6 * CELL) / 8.0)
-    lift += (26 + 14 * middle) * bank
-    # THE KNOLL under the chapel and its old graves.
-    cx, cy, _ = plan.chapel
-    lift += 55 * smooth((p[..., 0] - (cx - 14.5)) / 4.0) * smooth((26.0 - np.abs(p[..., 1] - cy)) / 10.0) * smooth((from_level - 0.25) / 2.0)
-    lift = np.minimum(lift, np.where(from_walked < NEAR_M, MOST_NEAR_CM - 3.0, np.inf))
-    # THE LAND FALLS AWAY into the mist: a brink of half a metre, then a slope.
-    lift -= 900 * smooth((0.6 - rim) / 30.0) + (48 + 30 * broad) * smooth((0.5 - rim) / 1.3)
-    wet = np.zeros(shape)
-    for x, y, r, deep in plan.hollows:
-        r = np.broadcast_to(np.asarray(r, float), (2,))
-        far = np.hypot((p[..., 0] - x) / r[0], (p[..., 1] - y) / r[1]) + 0.10 * middle + 0.05 * rough
-        dip = smooth((1.0 - far) / 0.55) * smooth((from_level - 0.2) / 1.2)
-        lift -= deep * dip
-        wet = np.maximum(wet, smooth((0.62 - far) / 0.12) * ~level)
-    lift[level] = 0.0
-    # WHAT IS TRODDEN: the road, 3.6 to 4.6 m wide with torn sides, and the lanes' tracks.
-    road = to_line(p, plan.road[::3])
-    way = smooth((1.95 + 0.45 * middle + 0.30 * rough + 0.25 * broad - road) / 0.55 + 0.5)
-    on_road = way * walked
-    for track in plan.tracks:
-        way = np.maximum(way, 0.55 * smooth((0.9 + 0.5 * middle + 0.3 * rough - to_line(p, track)) / 0.6 + 0.5))
-    for x0, x1, y0, y1 in plan.yards:
-        middle_ = np.array(((x0 + x1) / 2, (y0 + y1) / 2)) * CELL
-        way = np.maximum(way, 0.5 * smooth(1.2 - np.hypot(*((p - middle_) / (np.array((x1 - x0, y1 - y0)) * CELL / 2)).transpose(2, 0, 1)) + 0.5 * middle))
-    # WHERE ONE CAN WALK IS SEEN: all walked ground is trodden bare, a little less than the road, with a torn edge half a metre inside it.
-    way = np.maximum(way, 0.5 * smooth((away_from(~walked, 6) * step - 0.3 - 0.35 * middle - 0.2 * rough) / 0.9)) * walked
-    # GRAVES: a mound before each stone, toward the city; freshly dug round an open one.
-    fresh = np.zeros(shape)
-    a = np.radians(CITY_DEGREES)
-    toward = np.array((-np.cos(a), -np.sin(a)))
-    for x, y, state, _, size, _ in plan.graves:
-        if cells[int(x // CELL), int(y // CELL)] in (GRAVES, OPEN):
-            continue
-        i0, i1 = int((x - 3.4 + margin) / step), int((x + 1.2 + margin) / step)
-        j0, j1 = int((y - 1.6 + margin) / step), int((y + 1.6 + margin) / step)
-        part = (slice(i0, i1), slice(j0, j1))
-        q = p[part] - (x, y)
-        u, v = q @ toward, q @ np.array((-toward[1], toward[0]))
-        hill = np.exp(-(((u - 1.15) / 1.0) ** 4) - (v / 0.42) ** 4)
-        if state != 1:
-            lift[part] += 24 * size * hill * (1 + 0.5 * rough[part])
-        fresh[part] = np.maximum(fresh[part], np.clip(hill * 1.3, 0, 1) * (1.0 if state else 0.7))
-    # WHERE FROST MAY LIE: not where feet and wheels go, not on dug earth, not on water. Its patches are the surface's, by the place in the world.
-    frost = smooth(1.0 - 0.9 * way - 1.3 * fresh - 2 * wet)
-    # ALONG AND ACROSS THE ROAD, for the cart tracks that are laid on it.
-    line = plan.road
-    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
-    best, along, across = np.full(shape, np.inf), np.zeros(shape), np.zeros(shape)
-    for k in range(0, len(line) - 1, 2):
-        q0, q1 = line[k], line[min(k + 2, len(line) - 1)]
-        d = q1 - q0
-        long = max(np.linalg.norm(d), 1e-6)
-        d = d / long
-        t = np.clip((p - q0) @ d, 0, long)
-        off_ = p - q0 - t[..., None] * d
-        r = np.linalg.norm(off_, axis=-1)
-        new = r < best
-        best[new], along[new], across[new] = r[new], run[k] + t[new], (off_[..., 1] * d[0] - off_[..., 0] * d[1])[new]
-    return Land(step, margin, lift, way, frost, fresh, wet, rim, along, across, kind, on_road)
-
-
-# a drawing --------------------------------------------------------------------------------------------------------------
-
-COLOURS = {BORDER: (38, 44, 52), GROUND: (150, 146, 138), HOUSE: (70, 62, 56), GARDEN: (96, 100, 88), GRAVES: (120, 112, 150), OPEN: (40, 24, 60), HOLLOW: (30, 60, 90), SHED: (120, 90, 50), THING: (190, 140, 60), CHAPEL: (200, 200, 210)}
-
-
-def drawing(plan, path, dot=10):
-    """The plan from above, the chapel at the top as on the screen."""
+def drawing(plan, path, dot=12):
+    """The plan from above, the far side at the top as on the screen."""
     from PIL import Image, ImageDraw
 
-    wide, high = plan.cells.shape
-    image = Image.new("RGB", (high * dot, wide * dot))
+    many = plan.cells.shape[0]
+    image = Image.new("RGB", (many * dot, many * dot))
     draw = ImageDraw.Draw(image)
 
-    def at(x, y):
-        return (y / CELL * dot, (wide - x / CELL) * dot)
+    def at(p):
+        return (p[1] / CELL * dot, (many - p[0] / CELL) * dot)
 
-    for x in range(wide):
-        for y in range(high):
-            draw.rectangle((*at((x + 1) * CELL, y * CELL), *at(x * CELL, (y + 1) * CELL)), COLOURS[int(plan.cells[x, y])])
-    draw.line([at(*p) for p in plan.road], (98, 84, 66), max(2, dot * 4 // 10))
-    for track in plan.tracks:
-        draw.line([at(*p) for p in track], (128, 118, 104), 1)
+    def box(x, y, turn, x0, x1, y0, y1):
+        return [at(p) for p in set_down(x, y, turn, np.array(((x0, y0), (x1, y0), (x1, y1), (x0, y1))))]
+
+    for x in range(many):
+        for y in range(many):
+            draw.rectangle((*at(((x + 1) * CELL, y * CELL)), *at((x * CELL, (y + 1) * CELL))), COLOURS[int(plan.cells[x, y])])
+    draw.line([at(p) for p in plan.road], (98, 84, 66), 3)
     for house in plan.houses:
-        box = corners(house.x, house.y, house.turn, FORMS[house.form][1], FORMS[house.form][0])
-        draw.polygon([at(*p) for p in box], (250, 220, 120) if house.lit else (30, 26, 24), (0, 0, 0))
-    draw.polygon([at(*p) for p in corners(*plan.shed, SHED_SIZE[1], SHED_SIZE[0])], None, (255, 180, 80))
-    for x0, y0, x1, y1, kind in plan.fences:
-        draw.line((*at(x0, y0), *at(x1, y1)), (210, 210, 200) if kind == "wall" else (150, 110, 70), 1)
-    for x, y, state, *_ in plan.graves:
-        draw.point(at(x, y), (255, 255, 255) if not state else (255, 80, 80))
-    for x, y, _ in plan.trees:
-        draw.ellipse((*at(x + 1.2, y - 1.2), *at(x - 1.2, y + 1.2)), None, (20, 20, 20))
-    for x, y, _ in plan.carts:
-        draw.rectangle((*at(x + 3, y - 1), *at(x - 3, y + 1)), (230, 170, 80))
+        draw.polygon(box(house.x, house.y, house.turn, *house_box(house)), (250, 220, 120) if house.lit else (30, 26, 24), (0, 0, 0))
+        half = FORMS[house.form][0] / 2
+        draw.line([at(p) for p in set_down(house.x, house.y, house.turn, np.array(((-1.0, -half), (1.0, -half))))], (255, 120, 60), 3)
+    x0, x1, half = CHAPEL_BOX
+    draw.polygon(box(*plan.chapel, x0, x1, -half, half), (200, 200, 210), (0, 0, 0))
+    for thing in plan.things:
+        if thing.name in SHEDS:
+            long, behind, _, _ = SHEDS[thing.name]
+            draw.polygon(box(thing.x, thing.y, thing.turn, -long / 2, long / 2, -behind, behind), (120, 90, 50), (0, 0, 0))
+        elif thing.name in FENCES + WALLS + HEDGES + ("fence_cloth", "washing"):
+            colour = (200, 200, 190) if thing.name in WALLS else (40, 60, 30) if thing.name in HEDGES else (150, 110, 70)
+            draw.line([at(p) for p in set_down(thing.x, thing.y, thing.turn, np.array(((-2.1, 0.0), (2.1, 0.0))))], colour, 1)
+        else:
+            x, y = at((thing.x, thing.y))
+            r = 4 if thing.kind == "large" else 1
+            draw.rectangle((x - r, y - r, x + r, y + r), {"large": (230, 170, 80), "flat": (190, 150, 110)}.get(thing.kind, (120, 70, 40)))
+    for x, y, opened, *_ in plan.graves:
+        draw.point(at((x, y)), (255, 80, 80) if opened else (255, 255, 255))
+    for x, y, size, _ in plan.trees:
+        px, py = at((x, y))
+        draw.ellipse((px - 3 * size, py - 3 * size, px + 3 * size, py + 3 * size), None, (20, 20, 20))
+    if plan.pond:
+        (px, py), r = at(plan.pond[:2]), plan.pond[2] / CELL * dot
+        draw.ellipse((px - r, py - r, px + r, py + r), (150, 180, 200))
     for cell, colour in ((plan.start, (80, 255, 80)), (plan.stairs, (255, 60, 60))):
-        draw.rectangle((*at((cell[0] + 1) * CELL, cell[1] * CELL), *at(cell[0] * CELL, (cell[1] + 1) * CELL)), None, colour, 2)
+        draw.rectangle((*at(((cell[0] + 1) * CELL, cell[1] * CELL)), *at((cell[0] * CELL, (cell[1] + 1) * CELL))), None, colour, 2)
     image.save(path)
 
 
-def main():
-    seed, floor = int(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    plan = make(seed, floor, lit=True)
+def told(plan):
     steps = reached(plan.cells, plan.start)
-    print(f"seed {seed} floor {floor}: {plan.outline}, {plan.cells.shape[0]} by {plan.cells.shape[1]} cells, attempt {plan.attempt}; {int(plan.walked.sum())} walked, {plan.enemies()} enemies; "
-          f"{steps[plan.stairs]} steps to the stairs, the longest walk {steps.max()}; {islands(plan.cells).max()} pieces to walk round; {sum(not h.far for h in plan.houses)} houses, "
-          f"{len(plan.yards)} yards, {len(plan.graves)} graves ({sum(g[2] == 1 for g in plan.graves)} open), {len(plan.trees)} trees, {len(plan.carts)} carts, {len(plan.fences)} sides fenced")
+    walked = np.argwhere(plan.walked)
+    wide, high = walked.max(0) - walked.min(0) + 1
+    return (f"seed {plan.seed} floor {plan.floor}: {plan.outline}, {wide} by {high} cells, attempt {plan.attempt}; {int(plan.walked.sum())} walked, {plan.enemies()} enemies; "
+            f"{steps[plan.stairs]} steps to the stairs, the longest walk {steps.max()}; {islands(plan.cells).max()} pieces to walk round; {len(plan.houses)} houses, "
+            f"{len(plan.yards)} yards, {len(plan.graves)} graves ({sum(g[2] for g in plan.graves)} open), {len(plan.trees)} trees, {len(plan.things)} things "
+            f"({sum(t.kind == 'large' for t in plan.things)} large, {sum(t.kind == 'flat' for t in plan.things)} on the ways)")
+
+
+def main():
+    if sys.argv[1] == "many":
+        import collections
+        import time
+
+        attempts, kinds, walked, why, began = [], collections.Counter(), [], collections.Counter(), time.time()
+        for seed in range(1, int(sys.argv[2]) + 1):
+            tell = []
+            plan = make(seed, 1 + seed % 5, tell=tell)
+            attempts.append(plan.attempt)
+            kinds[plan.outline] += 1
+            walked.append(int(plan.walked.sum()))
+            for broken in tell:
+                why[" ".join(w for w in broken[0].split() if not any(c.isdigit() for c in w))[:70]] += 1
+        print(f"{len(attempts)} floors, every rule kept by each; attempts thrown away: most {max(attempts)}, on average {np.mean(attempts):.2f}; outlines {dict(kinds)}; "
+              f"walked cells {min(walked)} to {max(walked)}; {time.time() - began:.0f} s")
+        for words, count in why.most_common():
+            print(f"  thrown away {count} times, first for: {words}")
+        return
+    seed, floor = int(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    tell = []
+    plan = make(seed, floor, lit=True, outline=sys.argv[4] if len(sys.argv) > 4 else None, tell=tell)
+    for broken in tell:
+        print("  thrown away:", "; ".join(broken)[:300])
+    print(told(plan))
     if len(sys.argv) > 3:
         drawing(plan, sys.argv[3])
 

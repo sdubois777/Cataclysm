@@ -82,6 +82,21 @@ def walk(line, rng, lame=0.0, aside=0.0, stride=0.66):
     return np.c_[p, np.arctan2(ahead[:, 1], ahead[:, 0]) + np.where(left, 0.10, -0.10) + rng.normal(0, 0.05, len(s)), np.where(drag, DRAG_RIGHT, RIGHT) + left]
 
 
+def mark_quads(prints):
+    """Every print (x, y in metres, angle, kind) as a mark of two triangles: its four corners in cm on level ground, and their places on `print_picture`."""
+    kind = np.rint(prints[:, 3]).astype(int)
+    box = np.array([MARKS["hand"] if k in (HAND_LEFT, HAND_RIGHT) else MARKS["drag"] if k in (DRAG_LEFT, DRAG_RIGHT) else MARKS["foot"] for k in kind], float).reshape(-1, 4)
+    row = np.where(kind >= DRAG_RIGHT, 1, np.where(kind >= HAND_RIGHT, 2, 0))
+    mirror = np.where(kind % 2 == 1, 1.0, -1.0)
+    ahead = np.stack((np.cos(prints[:, 2]), np.sin(prints[:, 2])), -1)
+    beside = np.stack((-ahead[:, 1], ahead[:, 0]), -1)
+    corners, places = [], []
+    for a, b in ((0, 2), (1, 2), (1, 3), (0, 3)):
+        corners.append(prints[:, :2] * 100 + box[:, a, None] * ahead + box[:, b, None] * beside)
+        places.append(np.c_[(box[:, a] - MARK_BOX[0]) / (MARK_BOX[1] - MARK_BOX[0]), (row + (mirror * box[:, b] - MARK_BOX[2]) / (MARK_BOX[3] - MARK_BOX[2])) / 3])
+    return np.stack(corners, 1), np.stack(places, 1)
+
+
 def footprints(village, road):
     """Few tracks, each to be read by itself: from the rim of an open grave, where two hands have pulled, to the road, and five of them down it to the city."""
     rng = np.random.default_rng(village.seed + 31)
