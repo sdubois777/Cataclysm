@@ -95,7 +95,10 @@ public:
 	 * is shown, for one whose body has no such movement, one that rises or strikes, one that is stunned or dead, and too soon after the last.
 	 */
 	static bool Flinches(const ACataclysmMinion& Minion);
-	/** A bolt it has just fired is drawn from where its body throws it. The bolt itself is left as it is. */
+	/**
+	 * A bolt it has just fired is drawn from where its body throws it. FROM A MACHINE THAT HAS A BOLT LYING READY it is that bolt which flies,
+	 * without a glow, from where it lay; any other bolt is left as it is.
+	 */
 	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
 	/** A trap goes off, set off by `Enemy`, which may be null. */
 	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
@@ -137,6 +140,10 @@ public:
 
 private:
 	static UCataclysmMinionBodyComponent* MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf);
+	/** How long until the movement this one's player began in this very moment strikes; nought when none did. */
+	static float SecondsUntilItsPlayerStrikes(const ACataclysmMinion& Minion);
+	/** It strikes, goes off or ends before the movement that places it has struck: it is there from now on. */
+	void IsThereByNow();
 	/** Null for a body that is not a minion's. */
 	ACataclysmMinion* Minion() const;
 	const FCataclysmMinionBody* Choose() const;
@@ -220,6 +227,8 @@ private:
 	int32 Asks = 0;
 
 	double ClipStrikesAt = FCataclysmBodyPose::Never;
+	/** When the movement that placed it strikes. Read for a body that `bComesWithTheBlow`. */
+	double ComesAt = FCataclysmBodyPose::Never;
 	double FlinchedAt = FCataclysmBodyPose::Never;
 
 	FTimerHandle AskAgain;

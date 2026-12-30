@@ -13,7 +13,10 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -23,6 +26,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
+#include "NiagaraComponent.h"
 #include "TimerManager.h"
 
 namespace CataclysmMinionBodyComponentFile
@@ -69,7 +73,26 @@ UCataclysmMinionBodyComponent* UCataclysmMinionBodyComponent::MakeOn(AActor& Own
 
 void UCataclysmMinionBodyComponent::Give(ACataclysmMinion& Minion, float FacingYaw)
 {
-	MakeOn(Minion, FacingYaw, Minion.PlaceholderBody);
+	if (UCataclysmMinionBodyComponent* const Made = MakeOn(Minion, FacingYaw, Minion.PlaceholderBody))
+	{
+		Made->ComesAt = Made->Now() + SecondsUntilItsPlayerStrikes(Minion);
+	}
+}
+
+float UCataclysmMinionBodyComponent::SecondsUntilItsPlayerStrikes(const ACataclysmMinion& Minion)
+{
+	// THE CHARACTER KEEPS THE FIGURE OF ITS LAST SWING FOR GOOD, so it counts only while the clip that began last has not moved yet: a machine that a
+	// trap, a row or a save places comes at once.
+	constexpr float HasNotMovedSeconds = 0.01f;
+	const ACataclysmCharacterBase* const Player = Cast<ACataclysmCharacterBase>(Minion.Summoner);
+	const UAnimInstance* const Plays = Player && Player->GetMesh() ? Player->GetMesh()->GetAnimInstance() : nullptr;
+	const FAnimMontageInstance* const Began = Plays ? Plays->GetActiveMontageInstance() : nullptr;
+	return Began && Began->GetPosition() <= HasNotMovedSeconds ? FMath::Max(0.0f, Player->SecondsUntilTheSwingConnects()) : 0.0f;
+}
+
+void UCataclysmMinionBodyComponent::IsThereByNow()
+{
+	Pose.PlacedAt = FMath::Min(Pose.PlacedAt, Now());
 }
 
 void UCataclysmMinionBodyComponent::GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
@@ -151,6 +174,28 @@ void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACata
 		const FRotator Looks(0.0f, Minion.GetActorRotation().Yaw, 0.0f);
 		Bolt.IsDrawnFrom(Shown->Foot() + Looks.RotateVector(Shown->Body->ThrowsFrom), OnItsLineWithinCm);
 	}
+	if (!Shown || !Shown->Stand || Shown->bEnded)
+	{
+		return;
+	}
+	const int32 Ready = Shown->Body->Parts.IndexOfByPredicate([](const FCataclysmBodyPart& Each) { return Each.IsAShot(); });
+	UStaticMesh* const Model = Ready == INDEX_NONE ? nullptr : FCataclysmReadyAssets::Get<UStaticMesh>(Shown->Body->Parts[Ready].Mesh);
+	if (!Model)
+	{
+		return;
+	}
+	// AS LONG AS IT LAY THERE, its middle on the line it flies.
+	const FVector Middle = Model->GetBounds().Origin;
+	for (UNiagaraComponent* const Glow : TInlineComponentArray<UNiagaraComponent*>(&Bolt))
+	{
+		Glow->DestroyComponent();
+	}
+	Bolt.DrawAsAThrownWeapon(Model, FTransform(-Middle));
+	// WHERE IT LAY A MOMENT AGO, the head already turned to the enemy. By now the part itself counts as shot.
+	FCataclysmBodyPose Before = Shown->Pose;
+	Before.PlacedAt = Before.ShotIsBackAt = Before.StruckAt = FCataclysmBodyPose::Never;
+	const FTransform Lay = Before.PlaceOf(*Shown->Body, Ready, Shown->Now()) * Shown->Stand->GetComponentTransform();
+	Bolt.IsDrawnFrom(Lay.TransformPosition(Middle), OnItsLineWithinCm);
 }
 
 void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy)
@@ -161,6 +206,7 @@ void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, cons
 		return;
 	}
 	FCataclysmBodyPose& Pose = Shown->Pose;
+	Shown->IsThereByNow();
 	Pose.WentOffAt = Shown->Now();
 	// ONE THAT STRIKES EACH ENEMY IS NOT USED UP BY THIS ONE (`TriggerSkillTrap`), and nobody arms it again.
 	Pose.bStays = Enemy && Minion.SkillTrapStrikesEachEnemyOnce();
@@ -308,6 +354,11 @@ void UCataclysmMinionBodyComponent::Dress()
 		TakeOffTheParts();
 		// IT STANDS THERE ALREADY, and does not unfold a second time.
 		Pose.PlacedAt = FCataclysmBodyPose::Never;
+	}
+	else if (Row->bComesWithTheBlow && Pose.PlacedAt != FCataclysmBodyPose::Never && Pose.StruckAt == FCataclysmBodyPose::Never
+			 && Pose.WentOffAt == FCataclysmBodyPose::Never)
+	{
+		Pose.PlacedAt = FMath::Max(Pose.PlacedAt, ComesAt);
 	}
 	bChanges = false;
 	Body = Row;
@@ -464,6 +515,7 @@ void UCataclysmMinionBodyComponent::End(ECataclysmBodyEnd How)
 		return;
 	}
 	bEnded = true;
+	IsThereByNow();
 	// EVERY BLAST SETS `bGoingOff`, whatever brought it about.
 	if (Minion() && Minion()->bGoingOff)
 	{
@@ -555,6 +607,7 @@ void UCataclysmMinionBodyComponent::TickComponent(float DeltaTime, ELevelTick Ti
 
 void UCataclysmMinionBodyComponent::StrikeWithParts(const AActor* Target)
 {
+	IsThereByNow();
 	Pose.StruckAt = Now();
 	if (Target)
 	{

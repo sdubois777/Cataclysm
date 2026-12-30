@@ -255,6 +255,10 @@ FTransform FCataclysmBodyPose::PlaceOf(const FCataclysmMinionBody& Body, int32 I
 bool FCataclysmBodyPose::IsSeen(const FCataclysmMinionBody& Body, int32 Index, double Time) const
 {
 	const FCataclysmBodyPart& Part = Body.Parts[Index];
+	if (Time < PlacedAt)
+	{
+		return false;
+	}
 	if (Part.IsAShot() && Time < ShotIsBackAt)
 	{
 		return false;
@@ -280,7 +284,7 @@ bool FCataclysmBodyPose::IsSeen(const FCataclysmMinionBody& Body, int32 Index, d
 bool FCataclysmBodyPose::Moves(const FCataclysmMinionBody& Body, double Time) const
 {
 	const auto Runs = [Time](double Began, float Lasts) { return Began != Never && Time >= Began && Time < Began + Lasts; };
-	bool bAny = Runs(StruckAt, Body.Head() ? Body.RocksForSeconds : 0.0f)
+	bool bAny = Time < PlacedAt || Runs(StruckAt, Body.Head() ? Body.RocksForSeconds : 0.0f)
 		|| Runs(WentOffAt, Body.HeadSpinsDegrees != 0.0f ? Body.HeadSpinsInSeconds : 0.0f)
 		|| Runs(WentOffAt, Body.bHeadWhipsRound ? ShutsInSeconds : 0.0f);
 	for (const FCataclysmBodyPart& Part : Body.Parts)

@@ -166,6 +166,12 @@ struct FCataclysmMinionBody
 	/** How long its end is seen when it is destroyed. At most `ACataclysmBodyRemains::MostSeconds`. */
 	float EndSeconds = 0.6f;
 
+	/**
+	 * For one its player heaves up, sticks into the floor or kicks open. THE RULE PLACES IT AS THE BUTTON IS PRESSED; it is seen from when the
+	 * movement that places it strikes, or from when it strikes or goes off itself, if that comes first.
+	 */
+	bool bComesWithTheBlow = false;
+
 	const FCataclysmBodyPart* Head() const;
 };
 
@@ -191,6 +197,7 @@ struct CATACLYSM_API FCataclysmBodyPose
 	static constexpr float RocksBackInSeconds = 0.05f;
 	static constexpr float SwingsInSeconds = 0.15f;
 
+	/** Before it, none of it is seen. */
 	double PlacedAt = Never;
 	double ArmedChangedAt = Never;
 	double StruckAt = Never;

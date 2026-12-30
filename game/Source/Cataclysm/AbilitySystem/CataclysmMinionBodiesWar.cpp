@@ -230,10 +230,13 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 	static const TCHAR* const ATrap = TEXT("SkillTrap");
 	static const FCataclysmMinionBody Rows[] = {
 		{.TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f},
-		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f},
+		// THE SPEAR'S USER DRIVES THE STAKE IN, STABS THE PLATE DOWN OR LEVERS THE EARTH UP, and with that it is there.
+		{.SkillRow = TEXT("War_Spear_Special"), .TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f, .bComesWithTheBlow = true},
+		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f,
+		 .bComesWithTheBlow = true},
 		{.TypeName = TEXT("SpikeTrap"), .Parts = SpikePost},
 		{.TypeName = TEXT("BoltTurret"), .Parts = BoltTurret, .RocksBackCm = 5.0f, .RocksForSeconds = 0.3f},
-		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f},
+		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f, .bComesWithTheBlow = true},
 		{.SkillRow = TEXT("War_Dagger_Heavy"), .TypeName = ATrap, .Parts = GutWire, .WireHalfCm = 150.0f},
 		{.SkillRow = TEXT("War_Dagger_Special"), .TypeName = ATrap, .Parts = Mine},
 		{.SkillRow = TEXT("War_Dagger_Ultimate"), .TypeName = ATrap, .Parts = KnifePot, .EndSeconds = 0.8f},
