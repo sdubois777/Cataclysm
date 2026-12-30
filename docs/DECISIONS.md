@@ -390,6 +390,9 @@ in the game read it. Now buying it asks for the choice at once, and a click on i
 
 **What Auto-Shatter is worth is small by the forge's own rates** (2026-11-22): a piece below Legendary gives on average 0.06 Schematic Fragments and 0.025
 upgrade stones. Its larger worth is the learning. Nobody has played either option yet.
+
+---
+
 ## 2026-12-30 — The Void's dungeons after the owner played them: chasms that are seen and pull, a dark floor in fog, seals of stone held 90 seconds, a beam of light
 
 **The project owner, after playing, 2026-12-26 and 2026-12-27, verbatim:**
