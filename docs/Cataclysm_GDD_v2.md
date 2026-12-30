@@ -3962,7 +3962,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 - **On a weapon, everything but the built-in stats belongs to the weapon type**: the attack rate, the basic attack and its reach, the sub-type, the damage type limit, the skills and the cells it takes in the bag. `tools/generate_datatables.py` refuses a base that differs from its type in one of them.
 - **The new axes, greatswords and warhammers hit 11 to 13% less hard** than the Axe, the Greatsword and the Warhammer, and carry a second built-in stat for it. Those three are untouched and stay the hardest hitters of their types.
 - **The 55 bases of before all stay, with their names.** Three weak ones are stronger, the Mantle, the Epaulets and the Cord, and none is weaker. A saved item holds its base's name and reads its built-in stats from the table, so everything a player owns keeps its base and is at least as good as before.
-- **Turning a piece into another base of its type at the forge** is approved as a second step and is not built.
+- **The forge turns a piece into another base of its kind**, Change Base, for 2 forge days, 500 base gold and 10 residue, and keeps everything else on it. Section VII's "What a Player Can Do at the Forge" has the rule.
 
   
 
@@ -4701,7 +4701,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 ## **What a Player Can Do at the Forge**
 
-Nineteen operations, and Combine. Each names the material it consumes, the residue it adds to
+Twenty operations, and Combine. Each names the material it consumes, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
 applied. Every day in the table is a forge day: the run spends a fifth of a craft's forge days, rounded, and at least one (above).
 
@@ -4718,6 +4718,7 @@ applied. Every day in the table is a forge day: the run spends a fifth of a craf
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
 | Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Built by crafting slice 3; before it the forge charged the current tier's days and had no learned cap |
 | Chosen Enchantment | Aetherial Shard | 10 | 4 | Adds the enchantment the player chooses, from those learned by dismantling, with a drawback drawn as a drop draws it. The same pieces as Imprint Enchantment. 1,000 base gold, its 4 days at the sheet's 250 a day. A judgement to tune (issue #2919, crafting slice 4) |
+| Change Base | None | 10 | 2 | Turns a piece into another base of its slot, a weapon into another base of its weapon type. Everything else on the piece is kept. 500 base gold, its 2 days at the sheet's 250 a day (the owner, 2026-12-30; below) |
 | Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments. An affix below tier 3 never becomes a hybrid, which starts there (issue #2915) |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
@@ -4750,6 +4751,17 @@ Purified Essence halves what has already accumulated.
 - base upgrade stones by rarity, by the owner's wish that shattering drops should help farm stones: 0.025 to Masterful, then 0.05, 0.1, 0.2 and 0.4. Each is a material tier's stone, rolled as a material drop rolls one with the player's magic find, and held at the best stone the piece's own tier can drop.
 
 Each fractional yield gives its whole part and one more with the fraction's chance, drawn from the run's seed and the day. Salvage Protocol (2.5% a point) and Disassembly Expert (20% on Masterful and above, the owner's text of 2026-12-17) raise the drawn yields and never the refund. A worn piece and the weapon made at creation are not dismantled.
+
+  
+
+**Change Base turns a piece into another base of its kind, and keeps everything else.** The owner, 2026-12-30, "Yes, all three", to the page of 126 bases whose third question was whether the forge should do this for days and gold, with the random stats kept. `docs/DECISIONS.md` has the entry.
+
+- **Which bases.** Another base of the piece's slot, and for a weapon of its weapon type: a Helm becomes a Hood, a Circlet, a Visage or a Diadem, a Greatsword a Claymore, and never a Sword. The base the piece has cannot be chosen.
+- **What changes.** The base, so the piece's name and its built-in stats, read at the piece's own upgrade level. A +10 Greatsword's 155 attack damage becomes a +10 Claymore's 135 with 15% increased area of effect.
+- **What is kept.** The rarity, every affix with its tier and roll, the enchantments and so a set piece's set, the sockets and gems, the damage types, the upgrade level, the residue it had, and its place: a piece worn while it changes is worn on, and a carried one stays in its cell.
+- **What it costs.** No material. 10 residue, 2 forge days and 500 base gold, so one day of the run and 500 gold on a piece with no residue at tier 1. The residue's gold and days, the tier's gold, a Chaos Stabilizer, Tainted Shards and the empire tree's forge nodes act on it as on every other craft, and a day it takes can end a dungeon's time.
+- **What it refuses.** A base of another slot or weapon type, the base the piece has, and too little gold. A worn piece whose change would cross the Consumption Threshold asks first, as every craft does.
+- **On the screen.** The Forge tab's last group, CHANGE BASE, lists every base the chosen piece can become at once: the line "This piece is a Helm: +80 to armor", then each other base with its price and days, and under it its built-in stats at this piece's level beside today's, as "+2% to evasion, new; loses +80 to armor" or "+54 to attack damage, down 8". One press chooses a base and the confirm button makes it.
 
   
 

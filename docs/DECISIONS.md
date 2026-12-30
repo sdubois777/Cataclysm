@@ -2,6 +2,71 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
+`docs/Play_Loop_Checklist.md` (step 37), `docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Crafting), `game/Data/ForgeOperations.csv`,
+`game/Source/Cataclysm/Items/CataclysmForge.*`, `game/Source/Cataclysm/Items/CataclysmItem.*`,
+`game/Source/Cataclysm/Items/CataclysmInventoryComponent.*`, `game/Source/Cataclysm/Items/CataclysmEquipmentComponent.*`,
+`game/Source/Cataclysm/Player/CataclysmForgeCraft.*`, `game/Source/Cataclysm/Player/CataclysmPlayLoopLog.*`,
+`game/Source/Cataclysm/Interface/CataclysmForgeLayout.*`, `game/Source/Cataclysm/Interface/CataclysmForgeWidget.*`,
+`game/Source/Cataclysm/Tests/CataclysmForgeBaseChangeTests.cpp`, `tools/tests/test_the_forge_changes_a_base.py`.
+
+**The owner, 2026-12-30, "Yes, all three"**, to the page of 126 bases, whose third question was whether the forge should turn a piece into
+another base of its type for days and gold, with its random stats kept. The entry below this one recorded it as approved and not built. This
+is the second step.
+
+**The rule.**
+
+- **An operation of its own, Change Base.** The piece becomes another base of its slot, and a weapon another base of its weapon type. The
+  base it has cannot be chosen.
+- **Changed:** the base, so the piece's name and its built-in stats, read at the piece's own upgrade level. A saved item holds its base's
+  name and reads the stats from the table, so the craft writes one field and no save changes.
+- **Kept:** the rarity, every affix with tier and roll, the enchantments and so a set piece's set, the sockets and gems, the damage types,
+  the upgrade level, the residue it had, and its place. A piece worn while it changes is worn on and the wearer's stats are refreshed once;
+  a carried piece stays in its cell.
+- **Cost:** no material, 10 residue, 2 base days, 500 base gold, the sheet's 250 a base day. The coordinating session's figures, by the
+  table's own pattern; the page said days and gold. Two forge days are one day of the run.
+- **As every other craft:** the residue's gold and days, the tier's gold, the Consumption Threshold's question for a worn piece, a Chaos
+  Stabilizer and Tainted Shards, the empire tree's forge nodes, and the days it takes, which can end a dungeon's time.
+- **Refused:** a base of another slot or weapon type, the base the piece has, too little gold, and whatever the forge refuses for every
+  craft.
+
+**The screen.** The owner, 2026-12-27, about the enchanter: "Right now you have to click through the entire list to find the one you want
+and that's terrible." So every base the piece can become stands on the Forge tab at once, under CHANGE BASE: the line for today's base, then
+each other base with its gold and days and, under it, its built-in stats at this piece's level beside today's. One press chooses a base and
+asks; the confirm button makes it.
+
+**What other games do.** Path of Exile changes the built-in part of a piece apart from the random part, and never the base: a [Blessed
+Orb](https://poedb.tw/us/Blessed_Orb) draws the values of the implicit modifiers again, and an [Eldritch
+Ember](https://poedb.tw/us/Lesser_Eldritch_Ember) puts a new implicit modifier on a body armour, boots, gloves or a helmet in place of the
+ones it had. Last Epoch has both: by Maxroll's [crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide) a Rune of
+Shaping rerolls implicits that have a range, and a Glyph of Envy "Changes the base of an item", used to get an Exalted item onto the wanted
+base. That page does not say whether the player picks the new base or what is kept, and it was not looked up further.
+
+**What the research settles and what is ours.** It settles that shipped games sell a change of a piece's built-in part without touching its
+random part, and that one of them changes the base itself. Ours, and judgements: the player picks the base from the whole list instead of
+drawing one; the price is days, gold and residue with no material; and the built-in stats never roll, so there is nothing to reroll and a
+base change is the only craft on them.
+
+**Judgements made while building it, each to change freely.**
+
+1. **CHANGE BASE is the last group of the Forge tab**, under the item level, the affixes and the residue. It is used less often than those,
+   and the mock draws them first.
+2. **The words beside today's stats**: "new" for a stat the piece gains, "as now" for an equal figure, "up 8" and "down 8" as the comparison
+   of two pieces says them, and "loses" for a stat given up. Words only, as that comparison is; nothing is coloured.
+3. **The empire tree's affix nodes act on it**, as on every item craft but the dismantle: Rough Draft, Apprentice Smith and Quality
+   Materials can change an affix after a base change. Turning them off would be an exception a player finds by testing. It is the one craft
+   they act on that takes no material, so it is the cheapest way to roll them; the residue it adds each time is what limits that.
+4. **The weapon made at creation can change its base.** It is known by its mark and its weapon type, and both stay.
+5. **Bases of one kind are alike in hands and cells** in today's table, and the rule asks it, so a piece never changes the hand or the cells
+   it takes.
+
+**Not built, and not asked for:** a base change that draws its base at random, and a preview of the piece's look before the change. A
+weapon's look follows its base's row as everywhere, so a changed weapon looks like its new base.
+
+---
+
 ## 2026-12-30 — 126 item bases instead of 55: five or six for each type of item, a base is its built-in stats, and a drop picks the weapon type before the base
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (Item Bases and Implicits, Drop Rates, Item Rarities), `docs/Inventory_Screen_Design.md`,
