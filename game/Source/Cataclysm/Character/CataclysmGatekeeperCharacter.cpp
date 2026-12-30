@@ -962,7 +962,16 @@ void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
 	{
 		return;
 	}
-	PlayOneShot(SoulfallAnimation.Get(), Seconds);
+	UAnimSequence* const Clip = SoulfallAnimation.Get();
+	const float Length = Clip ? Clip->GetPlayLength() : 0.0f;
+	const float From = PhaseChangeClipBeginsAtSeconds();
+	if (From > 0.0f && From < Length && Seconds > 0.0f)
+	{
+		// WHAT IS LEFT OF IT, by `PlayOneShot`'s rule: never slower than it was made, and faster only when it must be.
+		PlayOneShotAtRate(Clip, FMath::Clamp(FMath::Max(1.0f, (Length - From) / Seconds), MinimumPlayRate, MaximumPlayRate), From);
+		return;
+	}
+	PlayOneShot(Clip, Seconds);
 }
 
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const
