@@ -122,7 +122,7 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, all_resistance_at_ti
     """`loot.roll_item`, step for step. `all_resistance_at_tier_one` lifts the gate on the all-resistances family, which
     is what a tier 1 drop was before #2853; with it False this rolls the very item `loot.roll_item` rolls."""
     rarity = loot.roll_rarity(tier, magic_find, rng)
-    base = rng.choice(af.bases_for(slot))
+    base = loot.roll_base(slot, rng)
     prefixes, suffixes = loot.split_for_a_drop(af.affix_slots_for(rarity), rng)
     drawn: list = []
     for position, count in (("prefix", prefixes), ("suffix", suffixes)):
