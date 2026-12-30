@@ -72,6 +72,8 @@ well over the 15 cm a sagging body sinks; 30 cm is well over the 2 cm a walking 
 player. Candidate 1 writes "its drawn body lies N cm", candidate 2 "its feet are N cm in the floor" or "no floor", candidate 3 only "it
 was not drawn on the screen".
 
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".
