@@ -876,6 +876,19 @@ Two crafting nodes of the empire tree's Artisan branch (empire tree slices 6 and
   (5% for each whole 500 worn), to at most 20% from this node however much is worn.
 - **Save, quit and load.** The piece is still Exalted, and a Rough Draft affix is still there.
 
+### 36. Take Auto-Loot, and see what the loot filter hides sold or dismantled
+
+- Buy **Auto-Loot** in the Explorer branch of the empire tree. **You should see** the list on the left ask what it does: choose **Auto-Seller** or
+  **Auto-Shatter**. Click its mark again, between dungeons, to change the choice.
+- Press **L** and use a loot filter that hides gear, "Hide worse than worn" or "Strict". Then kill creatures in a dungeon.
+- **You should see** a line above the skill bar, such as "Auto-Loot sold 3 hidden items for 120 gold", and more gold. With Auto-Shatter it says what
+  the pieces gave; most give nothing by themselves. Hold **Left Alt**: no hidden gear lies there any more.
+- **In the log:**
+
+  `PLAY LOOP: Auto-Loot sold 3 hidden items for 120 gold`
+  `PLAY LOOP: Auto-Loot dismantled 2 hidden items: 1 Schematic Fragment, 1 enchantment learned`
+  `PLAY LOOP: learned from Quality Torc of Warding, which Auto-Loot dismantled: Flat armor to tier 1`
+
 ## If a step does not show what it should
 
 Note the step, and copy its PLAY LOOP lines. A line that is missing means that step did not run. A line whose figures

@@ -4,6 +4,7 @@
 // A skill priced for the tooltip: its template, stamped from its row, and the pools it is paid from. Issue #2804.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
@@ -19,6 +20,7 @@
 #include "Interface/CataclysmChoiceButton.h"
 #include "Interface/CataclysmSkillPictures.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmTagWords.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -534,7 +536,7 @@ void UCataclysmSkillAssignmentWidget::DescribeBasicButton(UCataclysmChoiceButton
 	const FString Label = FString::Printf(TEXT("%s: %s%s"), *Basic.WeaponType, *SkillScreenName(Basic),
 										  bInUse ? TEXT(", in use") : TEXT(""));
 	Button.SetChoice(FName(*Basic.WeaponType), FText::FromString(Label), /*bInChosen=*/bInUse, /*bInAvailable=*/true);
-	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None)));
+	Button.SetToolTipText(FText::FromString(ToolTipFor(Basic, ECataclysmAbilitySlot::None, ShownState())));
 	Button.SetPicture(FCataclysmSkillPictures::PathFor(Basic));
 }
 
@@ -570,9 +572,15 @@ void UCataclysmSkillAssignmentWidget::DescribeButtonForTests(UCataclysmChoiceBut
 
 FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey)
 {
-	// FOUR LINES, AND THE COST IN THE THREE-ARGUMENT FORM BELOW. Ruled Q7 had no numbers here, because a skill's
-	// numbers would put the designed slot's fallback in a second place, which `CataclysmWeaponSkills.cpp` warns
-	// against; issue #2804 states the cost read through the press's own functions instead, which makes no second copy.
+	return ToolTipFor(Skill, OnKey, /*Holder=*/nullptr);
+}
+
+FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey,
+													const ACataclysmPlayerState* Holder)
+{
+	// Ruled Q7 had no numbers here, because a skill's numbers would put the designed slot's fallback in a second place,
+	// which `CataclysmWeaponSkills.cpp` warns against; issue #2804 states the cost read through the press's own functions
+	// instead, which makes no second copy.
 	TArray<FString> Lines;
 	Lines.Add(SkillScreenName(Skill));
 	const ECataclysmAbilitySlot Designed = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
@@ -583,26 +591,27 @@ FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill&
 	}
 	Lines.Add(MadeFor);
 	Lines.Add(FString::Printf(TEXT("%s%s%s"), *Skill.WeaponType, SkillScreenDot, *Skill.DamageType));
-	Lines.Add(Skill.Description);
-	return FString::Join(Lines, TEXT("\n"));
-}
-
-FString UCataclysmSkillAssignmentWidget::ToolTipFor(const FCataclysmWeaponSkill& Skill, ECataclysmAbilitySlot OnKey,
-													const ACataclysmPlayerState* Holder)
-{
-	// THE FOUR LINES, WITH THE COST ABOVE THE DESCRIPTION, as the skill bar's pop-up puts it. Issue #2804.
-	TArray<FString> Lines;
-	ToolTipFor(Skill, OnKey).ParseIntoArray(Lines, TEXT("\n"), /*InCullEmpty=*/false);
+	// THE COST ABOVE THE DESCRIPTION, as the skill bar's pop-up puts it. Issue #2804. None with no holder.
 	const FString Cost = CostLineFor(Skill, Holder);
-	if (!Cost.IsEmpty() && Lines.Num() >= 1)
+	if (!Cost.IsEmpty())
 	{
-		Lines.Insert(Cost, Lines.Num() - 1);
+		Lines.Add(Cost);
 	}
 	// AND THE AILMENTS IT LAYS UNDER THE COST, as the skill bar's pop-up puts them.
 	const FString Ailments = AilmentLineFor(Skill, Holder);
-	if (!Ailments.IsEmpty() && Lines.Num() >= 1)
+	if (!Ailments.IsEmpty())
 	{
-		Lines.Insert(Ailments, Lines.Num() - 1);
+		Lines.Add(Ailments);
+	}
+	Lines.Add(Skill.Description);
+	// AND THE TAGS LAST, as the holder's worn gear changes them, which is what the skill bar's pop-up shows once it is used.
+	const UCataclysmAbilitySystemComponent* Abilities =
+		Holder ? Cast<const UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+	const FString Tags = FCataclysmTagWords::LineFor(
+		Abilities ? UCataclysmStatPipeline::EffectiveSkillTags(Skill.Tags, Abilities->GetSkillTagChanges()) : Skill.Tags);
+	if (!Tags.IsEmpty())
+	{
+		Lines.Add(Tags);
 	}
 	return FString::Join(Lines, TEXT("\n"));
 }

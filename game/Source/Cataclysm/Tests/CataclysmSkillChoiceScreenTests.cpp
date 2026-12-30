@@ -252,8 +252,11 @@ bool FCataclysmSkillChoiceScreenToolTipTest::RunTest(const FString&)
 	TestTrue(TEXT("Pyroclasm's tool tip names it"), Tip.StartsWith(TEXT("Pyroclasm\n")));
 	TestTrue(TEXT("names the slot it was made for"), Tip.Contains(TEXT("\nMade for the Ultimate slot\n")));
 	TestTrue(TEXT("its weapon type and damage type"), Tip.Contains(TEXT("\nGreataxe \u00B7 Demonic\n")));
-	TestTrue(TEXT("and its description"), Tip.EndsWith(*Pyroclasm->Description));
-	TestEqual(TEXT("in four lines"), Tip.Len() - Tip.Replace(TEXT("\n"), TEXT("")).Len(), 3);
+	TestTrue(TEXT("its description"), Tip.Contains(TEXT("\n") + Pyroclasm->Description + TEXT("\n")));
+	// AND ITS TAGS LAST. The owner, 2026-12-27: "We need to add the tags to the bottom of skill tooltips".
+	TestTrue(*FString::Printf(TEXT("and its tags at the bottom: %s"), *Tip.RightChop(Tip.Find(TEXT("\nTags: ")) + 1)),
+			 Tip.Contains(TEXT("\nTags: Demonic, Ultimate, ")));
+	TestEqual(TEXT("in five lines"), Tip.Len() - Tip.Replace(TEXT("\n"), TEXT("")).Len(), 4);
 	TestFalse(TEXT("control: Molten Cleave's tool tip does not carry Pyroclasm's description"),
 			  UCataclysmSkillAssignmentWidget::ToolTipFor(*Cleave, ECataclysmAbilitySlot::Heavy)
 				  .Contains(Pyroclasm->Description));

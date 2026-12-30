@@ -1841,8 +1841,8 @@ public:
 
 	/**
 	 * THE ENCHANTMENTS THE MODE'S CHARACTERS HAVE LEARNED BY DISMANTLING: each a benefit row of
-	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. A set's rows and the
-	 * drawbacks are never learned. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. The drawbacks
+	 * are never learned; a set's rows are since 2026-12-30. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
 	 * `docs/Cataclysm_GDD_v2.md`. Kept beside `LearnedAffixTiers`, per lethality partition; a Solo Self-Found character's
 	 * is in its character record. `UCataclysmGameInstance::LearnedEnchantmentsBy` reads it.
 	 *

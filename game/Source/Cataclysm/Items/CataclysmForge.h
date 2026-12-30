@@ -428,10 +428,12 @@ struct FCataclysmForgeEnchantmentWork
 
 	/**
 	 * AN IMPRINT OF A CHOSEN ENCHANTMENT, `Chosen` its benefit row (crafting slice 4, issue #2919): true with `bImprint`.
-	 * The benefit is the one chosen, among those learned, and the drawback is drawn as a drop draws it.
+	 * The benefit is the one chosen, among those learned, and the drawback is drawn as a drop draws it: at random, or,
+	 * with `bSetsDrawback`, the one drawback the set has.
 	 */
 	bool bChosen = false;
 	FName Chosen;
+	bool bSetsDrawback = false;
 
 	/** A change's enchantment pair, from 0, as it stands before the change. */
 	int32 Pair = INDEX_NONE;
@@ -490,8 +492,8 @@ struct FCataclysmLearnedAffix
 };
 
 /**
- * ONE ENCHANTMENT LINE OF THE LEARNED TAB: a benefit row of `game/Data/EnchantmentsPositive.csv` that can be learned (any
- * row but a set's), its sentence with its range as the sheet states it, the gear slots its `Item.Slot.` tags bind it to
+ * ONE ENCHANTMENT LINE OF THE LEARNED TAB: a benefit row of `game/Data/EnchantmentsPositive.csv` that can be learned (of a
+ * set, the one row a piece of it holds), its sentence with its range as the sheet states it, the gear slots its `Item.Slot.` tags bind it to
  * (empty for any slot), the row's tags as written, whether it is one weapon skill's or one damage type's aura's
  * (`UCataclysmDropRoll::EnchantmentScopeOf`) with the weapon tag and damage type that names, and whether it is learned.
  * `Tags` is what `UCataclysmForgeLayout::LearnedEnchantmentsOn` asks the drop's slot rule of.
@@ -557,7 +559,7 @@ struct FCataclysmForgeDismantle
 
 	/**
 	 * AND EVERY ENCHANTMENT IT TEACHES, by its benefit row, certain, known before the press: each enchantment on the
-	 * piece not learned yet and not a set's, in the piece's order (crafting slice 4, issue #2919). Filled as `Teaches` is.
+	 * piece not learned yet, a set's too, in the piece's order (crafting slice 4, issue #2919). Filled as `Teaches` is.
 	 */
 	TArray<FName> TeachesEnchantments;
 };
@@ -1395,9 +1397,9 @@ public:
 	 * THE ENCHANTMENTS THE CHOSEN-ENCHANTMENT CRAFT MAY PUT ON `Item`: each learned benefit row a drop on this piece
 	 * could roll, `UCataclysmDropRoll::EnchantmentRowWeightOn` above 0 for the item's slot and what it favours (a weapon
 	 * its own skills, a ring the crafter's held weapons', as `DrawImprint` asks it), that the piece does not already
-	 * carry and that can be learned (not a set's), sorted by row name. So a weapon is offered
+	 * carry and that can be learned (`IsLearnableEnchantment`), sorted by row name. So a weapon is offered
 	 * only its own skills' rows, a ring any skill's, any other slot none, and an `Item.Slot.` tag still binds (the
-	 * coordinating session, 2026-12-17).
+	 * coordinating session, 2026-12-17). A set's fits every slot, since no set row names one.
 	 */
 	static TArray<FName> ChosenEnchantmentCandidatesFor(const FCataclysmItem& Item, const TArray<FName>& Learned,
 														const UDataTable* BaseTable, const UDataTable* PositiveTable,
@@ -1859,14 +1861,15 @@ public:
 	static TArray<FCataclysmAffixTaught> TaughtByDismantling(const FCataclysmItem& Item, const TMap<FName, int32>& Learned);
 
 	//~ Learning enchantments by dismantling. Crafting slice 4, issue #2919: "Dismantling teaches every enchantment on the
-	//  piece, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments
-	//  are learned like any other." The record is a list of benefit rows, kept per lethality mode beside the learned
+	//  piece, identified by its benefit row. Skill enchantments are learned like any other." SET ENCHANTMENTS TOO since
+	//  2026-12-30: the owner on 2026-12-27, "I think i'd like to take it back. Finding useful set pieces this way would be
+	//  nearly impossible and infuriating." The record is a list of benefit rows, kept per lethality mode beside the learned
 	//  affixes (`UCataclysmGameInstance::LearnedEnchantmentsBy`).
 
 	/**
-	 * WHETHER THE BENEFIT ROW `Positive` CAN BE LEARNED: it is in `PositiveTable` and is not a set's row
-	 * (`UCataclysmDropRoll::EnchantmentSetId`, the test the drop uses). A drawback is never a benefit row, so is never
-	 * learned.
+	 * WHETHER THE BENEFIT ROW `Positive` CAN BE LEARNED: it is in `PositiveTable`, its look is in the game, and it is one
+	 * an item can hold. OF A SET THAT IS ITS FIRST ROW ALONE (`UCataclysmDropRoll::IsTheRowASetIsHeldBy`): the bonuses for
+	 * more pieces come with it and are never learned by themselves. A drawback is never a benefit row, so is never learned.
 	 */
 	static bool IsLearnableEnchantment(FName Positive, const UDataTable* PositiveTable);
 

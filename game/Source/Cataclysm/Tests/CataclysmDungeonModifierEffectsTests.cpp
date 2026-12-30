@@ -70164,7 +70164,7 @@ bool FCataclysmCorruptedStalkerDropsWhatItWoreTest::RunTest(const FString& Param
 	{
 		return false;
 	}
-	Stalker->DropWhatItWore(World, FVector::ZeroVector, Stream);
+	Stalker->DropWhatItWore(World, FVector::ZeroVector, Stream, /*MagicFind=*/0.0f);
 
 	TArray<const ACataclysmDroppedItem*> Drops;
 	for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)

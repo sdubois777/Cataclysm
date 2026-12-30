@@ -195,6 +195,8 @@ SLICE_C6 = {"Ancient Techniques", "Residue Protocols"}
 #: Empire tree slices 6 and 7 (2026-12-17): the two nodes that give a craft the chance to make the piece Exalted,
 #: numbered for issue #2897, which held them, as the dismantle nodes are numbered for issue #2848.
 EXALTED_NODES = {"Flawless Production", "Residue Mastery"}
+#: Issue #2846, built 2026-12-30: the keystone Auto-Loot's two options, of which the player picks one.
+AUTO_LOOT_OPTIONS = {"Auto-Seller", "Auto-Shatter"}
 
 DAY_EFFECTS = {"ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchStep",
                "ResolveDaysBelowTenPercent", "SurgeGapDays", "WalkDaysFewerWhenAlone",
@@ -225,6 +227,8 @@ OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "FloorsHalvedFrom": "{:g} or more flo
                "GoldEveryTwentyDaysPerTreasurerCity": "+{:g} Gold every 20 days",
                # Slice 8: Imperial Prowess's 1 is its "an additional keystone".
                "ExtraEarlierMilestoneOption": "an additional keystone",
+               # Auto-Shatter's 1 is that a hidden drop is dismantled, whole.
+               "HiddenDropsDismantled": "converted into crafting materials upon drop",
                # Issue #2832: Scaffolding's 2 is "take 2x longer".
                "UpgradeBuildDaysMultiplied": "{:g}x longer",
                # Slice 9: Economic Bailout's and Bribery's 1 is that each is held; their fees are the
@@ -281,7 +285,7 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_144_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_c6_and_exalted_act() -> None:
+def test_exactly_the_146_nodes_of_slices_3a_to_9_build_dismantle_f6_to_c6_exalted_and_auto_loot_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
     assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
@@ -295,6 +299,7 @@ def test_exactly_the_144_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
     assert len(SLICE_C34) == 5
     assert len(SLICE_C6) == 2
     assert len(EXALTED_NODES) == 2
+    assert len(AUTO_LOOT_OPTIONS) == 2
     assert len(SLICE_5_EXPERIENCE) == 2
     assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
                 | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6
@@ -338,7 +343,8 @@ def test_exactly_the_144_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
                 | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE) & EXALTED_NODES
     built = (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
              | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6 | SLICE_F6A
-             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE | EXALTED_NODES)
+             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE | EXALTED_NODES
+             | AUTO_LOOT_OPTIONS)
     assert named == built, (
         f"EMPIRE_TREE_EFFECTS names {sorted(named - built)} beyond slice 3 and "
         f"leaves out {sorted(built - named)}")

@@ -308,6 +308,12 @@ public:
 	 */
 	bool AddGems(FName Gem, ECataclysmRarity Rarity, int32 Quantity);
 
+	/**
+	 * Adds materials, and one gem for each of `Gems`, as ONE change of the bag, so that one save is asked for. What Auto-Loot
+	 * dismantles comes in many kinds at once. @return whether anything was added.
+	 */
+	bool AddMaterialsAndGems(const TMap<FName, int32>& Materials, const TArray<TPair<FName, ECataclysmRarity>>& Gems);
+
 	/** How many gems of this kind and rarity are carried. */
 	int32 CountOfGems(FName Gem, ECataclysmRarity Rarity) const;
 

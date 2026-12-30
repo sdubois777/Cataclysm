@@ -343,6 +343,9 @@ public:
 	/** The facts of a drop: its kind, rarity, slot (from `BaseTable`), gear level, affixes and the rest. */
 	static FCataclysmLootFacts FactsOf(const ACataclysmDroppedItem& Drop, const UDataTable* BaseTable);
 
+	/** The facts of a piece of gear, for one that is about to drop too: Auto-Loot asks before it reaches the floor. */
+	static FCataclysmLootFacts FactsOfGear(const FCataclysmItem& Item, const UDataTable* BaseTable);
+
 	/**
 	 * Of the drops whose names would be drawn (`UCataclysmDropPickup::DropsToName`), the ones this filter leaves visible,
 	 * each with its verdict, in the same order. A hidden drop is left out unless `bRevealHidden`, the Alt key held; then

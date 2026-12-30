@@ -199,10 +199,37 @@ struct FCataclysmForgeEnchantmentAction
 
 	/**
 	 * An imprint of a chosen, learned enchantment, `Positive` its benefit row: true with `bImprint`. Crafting slice 4,
-	 * issue #2919. The chooser's steps are actions too, with neither flag set; only `ChosenEnchantmentButtonName` imprints.
+	 * issue #2919. `Positive` is None until one is chosen from the list, 2026-12-30.
 	 */
 	bool bChosen = false;
 	FName Positive;
+};
+
+/**
+ * The Enchanter's list narrowed to one kind of enchantment (2026-12-30): every one, those that are no one skill's, one
+ * weapon skill's, one damage type's aura's (`UCataclysmDropRoll::EnchantmentScopeOf`), or a set's.
+ */
+enum class ECataclysmEnchantmentFilter : uint8
+{
+	All,
+	General,
+	Skill,
+	Aura,
+	Set,
+};
+
+/**
+ * One enchantment in the Enchanter's list (2026-12-30, the owner's request): a learned one the piece can take, its
+ * sentence, the note at its right -- "Demonic Greataxe", "Demonic aura" or "Set", empty for a general one -- its kind for
+ * the filters, and the lower-case words the search looks in: the sentence, the note and what its tags say.
+ */
+struct FCataclysmEnchantmentChoice
+{
+	FName Positive;
+	FString Text;
+	FString Note;
+	ECataclysmEnchantmentFilter Kind = ECataclysmEnchantmentFilter::General;
+	FString SearchWords;
 };
 
 /**
@@ -328,7 +355,8 @@ struct FCataclysmCraftRow
 	/** False for a reason row: shown greyed, and no press reaches it. */
 	bool bAvailable = true;
 
-	/** A row of the add-an-affix list (the Forge tab's "Add a learned affix...", 2026-12-18): the words at its right in
+	/** A row of the add-an-affix list (the Forge tab's "Add a learned affix...", 2026-12-18) or the Enchanter's list: the
+	 *  words at its right in
 	 *  place of the cost columns, "learned up to tier 3", and whether it is greyed. A greyed one is drawn as an action
 	 *  row, but its press does nothing. Empty and false on every other row. */
 	FString Note;
@@ -729,9 +757,9 @@ public:
 	 *  "known tier 1 to 2", or "known tier 4" when it does not rise. */
 	static FString DismantleTeachesWords(int32 KnownTier, int32 TaughtTier);
 
-	/** What a dismantle teaches of one enchantment: "new", "known", "not in the game yet" for one that waits for its look
-	 *  (`FCataclysmEnchantmentRow::WaitsForItsLook`), or, for a set's, which is never learned, "a set's: never learned". */
-	static FString DismantleEnchantmentWords(bool bLearnable, bool bKnown, bool bWaitsForItsLook = false);
+	/** What a dismantle teaches of one enchantment, a set's too: "new", "known", or "not in the game yet" for one that waits
+	 *  for its look (`FCataclysmEnchantmentRow::WaitsForItsLook`). */
+	static FString DismantleEnchantmentWords(bool bKnown, bool bWaitsForItsLook = false);
 
 	/**
 	 * THE VIEW for a piece whose dismantle `Plan` is possible, `CardName` the card's name: the heading "DISMANTLE BAND OF
@@ -924,29 +952,63 @@ public:
 										   FCataclysmForgeEnchantmentAction& OutAction);
 
 	//~ Imprinting a chosen enchantment. Crafting slice 4, issue #2919.
+	//
+	//  FROM A LIST SINCE 2026-12-30. The owner, 2026-12-27: "Right now you have to click through the entire list to find the
+	//  one you want and that's terrible." One row opens the list in the actions column: what is learned and fits the
+	//  piece, a search box, a filter for each kind there is, and one press chooses. How Diablo IV, Last Epoch and Path of
+	//  Exile 2 do it is in `docs/DECISIONS.md`, 2026-12-30.
 
-	/** The chooser's buttons: step through the learned enchantments the piece can take, and imprint the one shown. */
-	static FName ChosenEnchantmentPreviousButtonName();
-	static FName ChosenEnchantmentNextButtonName();
+	/** The row that opens the list, and imprints once one is chosen and confirmed. */
 	static FName ChosenEnchantmentButtonName();
 
 	/**
-	 * The chooser, on a piece the random imprint is offered on and with `Offered` not empty: "Previous enchantment",
-	 * "Next enchantment", then "Imprint 10% increased attack speed", the benefit's sentence. The enchantment shown is
-	 * `Offered[Chosen]`; `Chosen` is the screen's, kept within the list by the screen. `Offered` is
-	 * `UCataclysmForgeCraft::ChosenEnchantmentsFor`: what the character has learned that the piece can take.
+	 * That row, on a piece the random imprint is offered on and with `Offered` not empty: "Imprint an enchantment you have
+	 * learned..." before a choice, "Imprint 10% increased attack speed" after it. `Offered` is
+	 * `UCataclysmForgeCraft::ChosenEnchantmentsFor`; a `Picked` not in it is no choice.
 	 */
 	static TArray<FCataclysmForgeEnchantmentAction> ChosenEnchantmentActionsFor(const FCataclysmItem& Item,
-																				const TArray<FName>& Offered,
-																				int32 Chosen,
+																				const TArray<FName>& Offered, FName Picked,
 																				const UDataTable* PositiveTable);
 
-	/**
-	 * The chooser's line for the screen's detail: "Enchantment to imprint: 10% increased attack speed, 3 of 12", or that
-	 * no learned enchantment fits the piece; empty on a piece the random imprint is not offered on.
-	 */
-	static FString ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered, int32 Chosen,
-											  const UDataTable* PositiveTable);
+	/** The note under the card: how many learned enchantments the piece can take, or that none fits; empty on a piece the
+	 *  random imprint is not offered on. */
+	static FString ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered);
+
+	/** The foot's words for the one chosen, "Imprint: <sentence>. Drawback: drawn at random", or a set's own drawback. */
+	static FString ChosenEnchantmentPreview(FName Picked, const UDataTable* PositiveTable, const UDataTable* NegativeTable);
+
+	/** The list for the rows `Offered`, by sentence. */
+	static TArray<FCataclysmEnchantmentChoice> EnchantmentChoicesFor(const TArray<FName>& Offered,
+																	 const UDataTable* PositiveTable);
+
+	/** The choices of one kind that hold EVERY word typed, in any order and any case. Nothing typed keeps all of the kind. */
+	static TArray<FCataclysmEnchantmentChoice> EnchantmentChoicesMatching(const TArray<FCataclysmEnchantmentChoice>& Choices,
+																		  ECataclysmEnchantmentFilter Filter,
+																		  const FString& Search);
+
+	/** The filters worth a button: All, then each kind the list holds; none when it holds only one kind. */
+	static TArray<ECataclysmEnchantmentFilter> EnchantmentFiltersFor(const TArray<FCataclysmEnchantmentChoice>& Choices);
+	static FString EnchantmentFilterName(ECataclysmEnchantmentFilter Filter);
+	static FName EnchantmentFilterButtonNameFor(ECataclysmEnchantmentFilter Filter);
+	static bool EnchantmentFilterForButton(FName ButtonName, ECataclysmEnchantmentFilter& OutFilter);
+
+	/** The head over the list, "Imprint on Masterful Helm", and the note under it, "12 of 40 learned enchantments". */
+	static FString EnchantmentListTitle(const FString& CardName);
+	static FString EnchantmentListNote(int32 Matching, int32 Of);
+
+	/** The grey words in the empty search box, and the line in place of the rows when nothing matches. */
+	static FString EnchantmentSearchHint();
+	static FString EnchantmentListNothingText();
+
+	/** An enchantment's row in the list, and back. */
+	static FName EnchantmentChoiceButtonNameFor(FName Positive);
+	static bool EnchantmentChoiceForButton(FName ButtonName, FName& OutPositive);
+
+	/** HOW MANY ROWS THE LIST SHOWS AT FIRST, and how many more each press of its last row shows: a ring can take some five
+	 *  hundred, and that many rows made again at every key typed would hold the screen up. */
+	static constexpr int32 EnchantmentRowsAtOnce = 60;
+	static FName EnchantmentShowMoreButtonName();
+	static FString EnchantmentShowMoreText(int32 Left);
 
 	//~ Combining gems. Issue #46, slice G6.
 

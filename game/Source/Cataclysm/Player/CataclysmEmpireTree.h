@@ -301,6 +301,11 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	 *  the share of Worn Residue the Consumption Threshold does not count (`UCataclysmWearing::CountedWornResidue`). */
 	float CraftDaysOffOnFullItems = 0.0f;
 	float WornResidueIgnored = 0.0f;
+
+	/** Auto-Loot, issue #2846 (2026-12-30): the share of its selling price a drop the loot filter hides is sold for, 0 for
+	 *  not sold (Auto-Seller), and whether it is dismantled instead (Auto-Shatter). `FCataclysmAutoLoot` reads both. */
+	float HiddenDropsSoldShare = 0.0f;
+	bool bHiddenDropsDismantled = false;
 };
 
 /**
@@ -904,22 +909,24 @@ public:
 	static bool Spend(const UDataTable* NodeTable, const UDataTable* EdgeTable,
 					  FCataclysmPassiveAllocation& Allocation, FName Node, double& Bank, FString& OutReason);
 
-	/** The three options a centre capstone offers, empty entries and all. */
+	/** The three options a node may offer, empty entries and all: a centre capstone's three, Auto-Loot's two. */
 	static TArray<FString> OptionNamesOf(const FCataclysmEmpireTreeNodeRow& Row);
 
 	/** What each of those three options does, from the node table's OptionNDescription columns. Issue #3013. */
 	static TArray<FString> OptionDescriptionsOf(const FCataclysmEmpireTreeNodeRow& Row);
 
 	/**
-	 * Why one of a centre capstone's options cannot be chosen, or empty when it can.
+	 * Why one of a node's options cannot be chosen, or empty when it can.
 	 *
-	 * In this order: no such node; not a centre capstone; no such option; the option waits on a system; another option
-	 * is already chosen (a choice stands until a respec); the capstone has not opened.
+	 * In this order: no such node; one with no options; no such option; the option waits on a system; and then, for a
+	 * centre capstone, another option is already chosen (a choice stands until a respec), or it has not opened; for a
+	 * keystone (`OffersAKeystoneChoice`), its point is not bought.
 	 */
 	static FString RefusalForChoosingOption(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
 											FName Node, int32 Option);
 
-	/** Choose one of a centre capstone's three options. Choosing costs nothing; the capstone's point is spent after. */
+	/** Choose one of a node's options. Choosing costs nothing. A centre capstone's point is spent after, a keystone's
+	 *  before. */
 	static bool ChooseOption(const UDataTable* NodeTable, FCataclysmPassiveAllocation& Allocation, FName Node,
 							 int32 Option, FString& OutReason);
 
@@ -962,6 +969,15 @@ public:
 	 */
 	static bool AwaitsAnOptionChoice(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
 									 FName Node);
+
+	/**
+	 * Whether this node is a KEYSTONE WITH OPTIONS WHOSE POINT IS BOUGHT, so one of them can be chosen: Auto-Loot, 2026-12-30.
+	 *
+	 * ITS CHOICE CAN BE CHANGED AT ANY TIME BETWEEN DUNGEONS, unlike a capstone's, which stands until a respec: what is done
+	 * with loot nobody wants is a setting, as the loot filter it reads is, and not a direction for the empire.
+	 */
+	static bool OffersAKeystoneChoice(const UDataTable* NodeTable, const FCataclysmPassiveAllocation& Allocation,
+									  FName Node);
 
 	/** Whether this node is one of the four centre capstones, which offer three options each. False for a node the table
 	 *  does not have. */

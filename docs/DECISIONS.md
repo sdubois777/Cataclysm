@@ -66,6 +66,72 @@ run again.
 **What a Siege leaves, measured again** over 10,000 campaigns (seeds 0 to 9999, 773,697 dungeons), on the tests' two Cataclysms, Demonic and Death.
 Against a median walk of 6 / 9 / 4 days to an Outpost, a Bulwark and a Sanctuary, the slack is nineteen, thirty and fifty-one days. The Bulwark's walk was
 15: almost half of its dungeons are now Rifts of four days. 47,689 Sieges reached the map, about 4.77 a campaign where it was 5.87.
+## 2026-12-30 — Skill tags on tooltips, a list to find an enchantment in, set enchantments are learned, and Auto-Loot works
+
+**The project owner, 2026-12-27, from play:**
+
+- "We need to add the tags to the bottom of skill tooltips"
+- "On the enchanter screen, we need a better way for adding learned enchantments to items. Right now you have to click through the entire list to
+  find the one you want and that's terrible."
+- "apparently set enchantments can't be learned? Idk when I ruled on that, but I think i'd like to take it back. Finding useful set pieces this way
+  would be nearly impossible and infuriating."
+- "Auto loot doesn't let you pick between dismantle or gold? Does it work?"
+
+### 1. A skill's tooltip ends with its tags
+
+The skill bar's popup and the skill screen end with one line, "Tags: Demonic, Heavy, Melee, Area, Burn". The words are the damage type, the slot, the
+type and the keywords, since affixes, enchantments and tree nodes name skills by those. The weapon is left out, because the tooltip already names it.
+
+### 2. The Enchanter's list
+
+One list holds every learned enchantment that fits the piece. A search field and a button for each kind that the list has (all, general, one skill,
+aura, set) narrow it, and one click chooses. "Previous enchantment" and "Next enchantment" are gone.
+
+**How the genre does it**, read on 2026-12-29. These are player guides, not the current patches; no game was opened to check them.
+
+| Game | What it does | Source |
+| :-- | :-- | :-- |
+| Diablo IV | The Occultist's Imprint tab: place the item, then choose from the whole Codex of Power, which has a search field and filters by category and class | https://diablo4.wiki.fextralife.com/Aspects, https://blizzardwatch.com/2023/04/24/diablo-4-codex-power-legendary-aspects/ |
+| Last Epoch | The forge lists the affixes that fit the item, with a search bar and filters; players complained when the search stopped updating after a craft | https://www.sportskeeda.com/mmo/last-epoch-crafting-guide, https://forum.lastepoch.com/t/forge-search-function/22963 |
+| Path of Exile 2 | The gem cutting window has category tabs and a search bar | https://allthings.how/path-of-exile-2-uncut-skill-gems/, https://de.pathofexile.com/forum/view-thread/3909762 |
+
+All three: one list of what fits, a text search, a few filters, one click. That shape was taken. **Judgements of the building session:** the search needs every
+word typed, in any order; it also reads the tags of the skill an enchantment names; the list shows 60 rows and "Show more" adds 60, because a ring can
+take about five hundred.
+
+### 3. Set enchantments are learned by dismantling
+
+"Set enchantments are never learned" was the coordinating session's rule of 2026-12-17 (R6), not the owner's, and it is taken back. Dismantling a piece with a
+set's enchantment teaches it, and the Enchanter offers it. **Judgement:** it is imprinted with its set's own drawback and not a drawn one, because a
+dropped set piece always has that one.
+
+**No limit of their own** (the coordinating session, 2026-12-30): one learned set enchantment can go on ten pieces and complete the set, for one
+Aetherial Shard, 1,000 base gold, 10 corruption and 4 base days a piece.
+
+### 4. Auto-Loot
+
+**It did not work.** Its point could be bought since issue #3015, but its two options were not carried from the tree's file, so none was offered, and nothing
+in the game read it. Now buying it asks for the choice at once, and a click on it later changes the choice:
+
+- **Auto-Seller:** gear the loot filter hides is sold as it drops for 25% of what the merchant pays (the tree's text), rounded for each piece and at least 1 gold.
+- **Auto-Shatter:** it is dismantled as it drops, and gives and teaches what a dismantle at the forge does.
+
+**Judgements of the building session:**
+
+- **The choice can be changed between dungeons**, unlike a centre capstone's, which stands until a respec: it is a setting for loot nobody wants.
+- **Auto-Shatter uses the magic find the piece dropped with**, as D3 of 2026-11-22 already said it would.
+- **Every piece that drops is offered, except an infested one.** The last boss's hoard is, and so is what a Corrupted Stalker wore, because the filter
+  is the player's own word on what is not wanted. An infested piece (The Infested Hoard) stays on the floor: those are never collected
+  automatically, and taking one is the player's own choice of risk. Both ruled by the coordinating session, 2026-12-30.
+- **What Auto-Seller sold is not on the merchant's buy-back list**, which it would fill in one floor.
+- **What a player puts down is never taken**, nor what a saved floor lays out again.
+- **A line above the skill bar counts what was taken**, until five seconds after the last piece.
+
+**What Auto-Shatter is worth is small by the forge's own rates** (2026-11-22): a piece below Legendary gives on average 0.06 Schematic Fragments and 0.025
+upgrade stones. Its larger worth is the learning. Nobody has played either option yet.
+
+---
+
 ## 2026-12-30 — A skill that states an ailment adds the character's own chance to it, moves at an enemy go to the one nearest the cursor, and Shadowy Enemies is evasion
 
 **SAID FIRST.** Nobody has played it.
@@ -16149,8 +16215,8 @@ The owner's rulings of 2026-12-16 and the coordinating session's on how an encha
 
 ### What the game does now
 
-- **Dismantling a carried piece teaches every enchantment on it, by its benefit row.** The drawback is never learned. A set's enchantment teaches nothing: set enchantments come only from drops. Each row is learned once and stays learned. The dismantle's plan lists what it will teach, and the play loop's learned line names each as `the enchantment "<its effect>"`, after the affixes, joined with "; ".
-- **The Enchanter offers a chosen enchantment beside the random Imprint.** It offers every learned row that the piece can take: one not already on the piece, and one whose weight on the piece's slot is above zero (`EnchantmentRowWeightOn`). So a generic row fits every slot; a weapon is offered its own skills' rows (its type and its damage types); a ring any skill's row; other slots no skill rows. Its chooser steps through them with "Previous enchantment" and "Next enchantment" and imprints the one shown, and the note under the card reads "Enchantment to imprint: <effect>, 2 of 5". With nothing learned that fits, it reads "No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it."
+- **Dismantling a carried piece teaches every enchantment on it, by its benefit row.** The drawback is never learned. A set's enchantment teaches nothing: set enchantments come only from drops. **(Taken back on 2026-12-30: a set's is learned too. See the entry of 2026-12-30.)** Each row is learned once and stays learned. The dismantle's plan lists what it will teach, and the play loop's learned line names each as `the enchantment "<its effect>"`, after the affixes, joined with "; ".
+- **The Enchanter offers a chosen enchantment beside the random Imprint.** It offers every learned row that the piece can take: one not already on the piece, and one whose weight on the piece's slot is above zero (`EnchantmentRowWeightOn`). So a generic row fits every slot; a weapon is offered its own skills' rows (its type and its damage types); a ring any skill's row; other slots no skill rows. Its chooser steps through them with "Previous enchantment" and "Next enchantment" **(A list with a search since 2026-12-30. See the entry of 2026-12-30.)** and imprints the one shown, and the note under the card reads "Enchantment to imprint: <effect>, 2 of 5". With nothing learned that fits, it reads "No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it."
 - **The chosen craft takes what the random Imprint takes and refuses what it refuses**: the same pieces (Masterful and up, four affixes, fewer than four enchantments, at the gear level the rarity it becomes needs), and like Imprint it gives up nothing. It costs one Aetherial Shard, 10 residue, 4 base days and 1,000 base gold. Its question names the enchantment: `Press again to imprint "<effect>": one Aetherial Shard, ...; the drawback is drawn at random.` An enchantment not learned is refused: "That enchantment is not learned. Dismantle a piece that has it."
 - **The drawback is drawn as a drop draws it**: by `DrawNegativeFor`, the one rule `DrawReplacementNegative` (the Change Enchantment Negative craft) now calls too, so it is never milder than the benefit it is paired with. Both rolls are drawn from a stream of their own.
 - **The random Imprint is unchanged** and is not gated by learning.
@@ -16166,7 +16232,7 @@ The owner's rulings of 2026-12-16 and the coordinating session's on how an encha
 | R3. Where its chooser goes | The Enchanter's rows on the crafting screen (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`) | The coordinating session |
 | R4. What is offered | Every learned row whose `EnchantmentRowWeightOn` for the piece's slot is above zero | The coordinating session |
 | R5. What the record holds | The benefit row's name | The coordinating session |
-| R6. Set enchantments | Teach nothing | The coordinating session |
+| R6. Set enchantments | Teach nothing **(Taken back by the owner, 2026-12-27. See the entry of 2026-12-30.)** | The coordinating session |
 | R7. The Learned tab's list | Every learnable row, in table order, with a learned flag | The coordinating session |
 | The workbook | The Crafting sheet's operations table gains a Chosen Enchantment row, written by `tools/apply_chosen_enchantment_operation_2026_12_17.py`, and `ForgeOperations.csv` and `DT_ForgeOperations` are regenerated | The coordinating session |
 
@@ -16844,7 +16910,7 @@ Every page below was fetched and read again on 2026-12-17 by a research helper; 
 | What dismantling teaches | Every affix on the piece, dropped or crafted: known tier = max(known + 1, the affix's tier), at most 7. Every enchantment on the piece | Owner (#2919); crafted affixes too, coordinating session, under the rule that players must not have to discover exceptions by testing |
 | Where learning is kept | Per lethality mode, beside gold ("Per mode, like gold"); a Solo Self-Found character keeps its own | Owner, 2026-12-16 |
 | Old saves | Start with nothing learned ("Start empty") | Owner, 2026-12-16 |
-| How an enchantment is learned | By its benefit row. Chosen, the drawback is drawn as a drop draws it. Set enchantments are random only. Skill enchantments can be learned | Coordinating session |
+| How an enchantment is learned | By its benefit row. Chosen, the drawback is drawn as a drop draws it. Set enchantments are random only **(Taken back by the owner, 2026-12-27: learned too. See the entry of 2026-12-30.)**. Skill enchantments can be learned | Coordinating session |
 | The chosen-enchantment craft's cost | One Aetherial Shard, 10 CR, 4 base days. *A judgement, to tune* | Coordinating session |
 | Craft days | Days equal the tier reached: adding at tier 1 takes 1 day, raising to tier N takes N days, 28 base days for one affix from nothing to T7, the same shape as the item level's 55 (owner, 2026-11-21) | Coordinating session, answering the owner |
 | Where the crafts are done | One crafting screen with five tabs: Forge, Enchanter, Jeweler, Dismantle, Learned. The owner approved mock images of the five on 2026-12-16 ("those crafting screens look incredible. I approve") | Coordinating session; the screens approved by the owner |
@@ -17062,7 +17128,7 @@ upgrade level). That entry's O2 (a sale costs no day) and O5 (the screen opens f
   point) and Merchant Guild (+8% a point) multiply it, and the Auto-Seller pays 25% of it. **None of the three is
   built**: both nodes wait on "a market, which the game does not have" in `game/Data/EmpireTreeNodes.csv`, and the
   Auto-Loot keystone's options are not carried. So this ruling changes no code today; it is the rule for when they are
-  built.
+  built. **(The Auto-Seller is built since 2026-12-30.)**
 - **Old saves need no change**: the price is computed when it is shown, not stored.
 
 **This session's judgements:**
@@ -63532,7 +63598,7 @@ enchantment and 200 an upgrade level, the same at every difficulty tier; that en
 **WRITTEN AND NOT COMPILED, AND IT HAS NO WINDOW YET.** Phase 1 on `feat/selling-48-s1`, cut from development
 `5ba9eb311`, by the coordinating session's instruction of 2026-11-22. It is windowed after lf-w1. Issue
 [#48](https://github.com/sdubois777/Cataclysm/issues/48); the Auto-Loot keystone's Auto-Seller applies it later
-(#2846, slice LF3).
+(#2846, slice LF3; built 2026-12-30).
 
 ### The rulings, 2026-11-22
 
@@ -63719,7 +63785,7 @@ From the plan of selling and dismantling, sections 6 to 8, and the rulings on th
 - **D2.** A dismantle is instant: no gold, no days, no residue. The capital-only refusal and the two-press question
   stay.
 - **D3.** The player's own magic find at the dismantle chooses the stone's material tier. **A judgement.** Auto-Shatter
-  passes the kill's later.
+  passes the kill's (built 2026-12-30).
 - **D4.** Check for room for every new kind first, and refuse before destroying anything: "Make room in the bag
   first". The check goes when #2849 lands.
 - **D5.** The whole part of a yield is always given, and the fraction as one more with that chance. The draw uses
@@ -64192,7 +64258,7 @@ The owner, 2026-11-22, chose the survey's recommendation on every question:
 | O1, O2 | "Full set (Recommended)": "Match: rarity, item kind or slot, gear level (also relative to your level), upgrade level, specific affixes with a minimum tier and count, having an enchantment, socket count, weapon damage type, material tier, gem rarity. Do: show, hide, or restyle the name's text colour, background colour and size. No sound or light beam yet (no assets), and the border stays the rarity marker you chose." | what a rule matches and does, as corrected above |
 | O3 | "Yes, hold Alt to show (Recommended)" | a hidden drop stays on the floor; holding Alt shows it, and it can be taken |
 | O4 | "Own preferences file (Recommended)" | filters are kept on this machine, outside the save records (slice LF2) |
-| O5 | as the design states | Auto-Loot sells hidden items for 25% of their gold value, or turns them into materials |
+| O5 | as the design states | Auto-Loot sells hidden items for 25% of their gold value, or turns them into materials (built 2026-12-30) |
 | O6 | "Build selling and dismantling first (Recommended)" | selling to an NPC (#48) and dismantling at the Forge ([#2848](https://github.com/sdubois777/Cataclysm/issues/2848)) come first, as player actions; Auto-Loot (slice LF3) then applies them |
 
 The numbers, ruled by the coordinating session as recommended, each a JUDGEMENT: N1, 75 rules (Last Epoch's limit);
@@ -82924,7 +82990,7 @@ judgements"; slice 2 prices city upgrades against it.
   said 626 points could be bought; it is 629 nodes' points and 8 options.
 - **AUTO-LOOT'S TWO OPTIONS ARE NOT CARRIED.** It is a keystone with "Auto-Seller" and "Auto-Shatter" in the file. Only
   a capstone carries options, as on the class trees, and the node is refused as a whole until a loot filter exists.
-  When it is built, its options need columns or a rule.
+  When it is built, its options need columns or a rule. **(Built 2026-12-30: they are carried in the same columns.)**
 
 ### The owner's rulings, verbatim (2026-11-18, on #2741)
 
@@ -83024,7 +83090,7 @@ stops generation, so a node added to the file cannot become buyable by default.
 | Waits on bonus dungeons, not designed | 8 | Scout Parties |
 | Waits on a stash in dungeons | 3 | Field Depot I, II, III |
 | Waits on dungeon modifier rerolls | 3 | Gamble |
-| Waits on a loot filter | 1 | Auto-Loot |
+| Waits on a loot filter (built 2026-12-30) | 1 | Auto-Loot |
 | Waits on a city screen action that destroys an upgrade (the owner) | 1 | Scorched Earth |
 | Waits on a ruling (the owner) | | one option: Imperial Prowess |
 

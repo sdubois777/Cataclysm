@@ -1,6 +1,7 @@
 """Crafting slice 4, issue #2919: dismantling teaches enchantments, and the Enchanter imprints a chosen, learned one.
 
-The coordinating session's rulings of 2026-12-17 are recorded in `docs/DECISIONS.md`. The Unreal group
+The coordinating session's rulings of 2026-12-17 are recorded in `docs/DECISIONS.md`, and the owner's change to them of
+2026-12-27: a set's enchantment is learned as any other. The Unreal group
 `Cataclysm.LearnedEnchantments.` measures them; these checks hold the statements those tests reach, so an edit that
 moves one is seen without a build.
 """
@@ -38,15 +39,21 @@ def body(text: str, signature: str) -> str:
             return text[start:index]
 
 
-def test_a_set_row_is_never_learnable() -> None:
+def test_a_set_is_learned_by_the_one_row_its_pieces_carry() -> None:
     rule = body(code(FORGE_CPP), "bool UCataclysmForge::IsLearnableEnchantment(")
-    assert "UCataclysmDropRoll::EnchantmentSetId(*Row) == 0" in rule, (
-        "a set's row is learnable, or learnability no longer reads the set id the drop reads")
+    assert "UCataclysmDropRoll::IsTheRowASetIsHeldBy(Positive, PositiveTable)" in rule, (
+        "a set's enchantment is not learnable, or its 6- and 10-piece rows, which no piece carries, are")
+    chosen = body(code(DROP_CPP), "bool UCataclysmDropRoll::DrawChosenPair(")
+    assert chosen.find("SetDrawbackFor(") != -1, "a chosen set's enchantment no longer takes the set's own drawback"
+    assert chosen.find("SetDrawbackFor(") < chosen.find("DrawNegativeFor("), "a set's drawback is drawn before it is looked up"
 
 
 def test_the_dismantle_plans_the_enchantments_it_teaches_and_learns_them_once_done() -> None:
     craft = code(CRAFT_CPP)
-    plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(")
+    # THE PLAN OF A PIECE IS ONE FUNCTION, for the forge's bag and for a drop that Auto-Loot dismantles (2026-12-30).
+    assert "return DismantlePlanOf(WorldContext, " in body(
+        craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(")
+    plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanOf(")
     assert "Plan.TeachesEnchantments = UCataclysmForge::EnchantmentsTaughtByDismantling(" in plan
     dismantle = body(craft, "ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(")
     learned = dismantle.find("LearnWhatTheForgeTaught(WorldContext, Done.Teaches, Done.TeachesEnchantments);")
@@ -107,15 +114,14 @@ def test_the_enchanter_offers_what_is_learned_and_does_the_chosen_craft() -> Non
 
 
 
-def test_the_chooser_line_is_in_the_note_the_crafting_screen_draws() -> None:
+def test_the_line_of_what_fits_is_in_the_note_the_crafting_screen_draws() -> None:
     """The crafting screen draws `CardNote` in its `DetailLabel`, not `Detail` (crafting screen slice 2a). The line
-    naming the enchantment the chooser shows must reach it, or the player presses "Imprint" without the screen saying
-    which enchantment and how many are offered. Since 2026-12-18 the note no longer starts with the forge's sentence about
-    raising the piece (the mock comparison took it off the card), so the chooser's line is the whole note, not an addition."""
+    saying how many learned enchantments fit the piece, or that none does, must reach it. Since 2026-12-18 the note no longer starts with the forge's sentence about
+    raising the piece (the mock comparison took it off the card), so that line is the whole note, not an addition."""
     widget = code(WIDGET_CPP)
     assert "DetailLabel->SetText(FText::FromString(CardNote));" in widget, "the screen no longer draws CardNote"
     refresh = body(widget, "void UCataclysmForgeWidget::RefreshDisplay()")
-    assert "CardNote = Choosing;" in refresh, "the chooser's line never reaches the drawn note"
+    assert "CardNote = Fitting;" in refresh, "the line of what fits never reaches the drawn note"
 
 def test_both_records_save_the_enchantments_and_the_character_carries_its_own() -> None:
     records = code(RECORDS_H)

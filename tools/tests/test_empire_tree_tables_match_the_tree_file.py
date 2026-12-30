@@ -131,13 +131,24 @@ def test_a_centre_capstone_carries_its_three_options(tree, node_rows) -> None:
             assert row[f"Option{index}Description"] == option["description"]
 
 
-def test_no_other_node_carries_an_option(tree, node_rows) -> None:
-    """Auto-Loot, a keystone, has two options in the file; they are not carried,
-    as a class tree keystone's would not be, and it is refused as a whole."""
+def test_auto_loot_carries_its_two_options_and_no_other_node_has_any(tree, node_rows) -> None:
+    """Auto-Loot, a keystone, has two options in the file. THEY WERE NOT CARRIED
+    until 2026-12-30, so its point could be bought and nothing chosen. The owner,
+    2026-12-27: "Auto loot doesn't let you pick between dismantle or gold? Does
+    it work?" """
     for node in tree["nodes"]:
         if _centre(node):
             continue
         row = node_rows[node["id"]]
+        if row["NodeName"] == "Auto-Loot":
+            options = node["data"]["options"]
+            assert [option["name"] for option in options] == ["Auto-Seller", "Auto-Shatter"]
+            for index, option in enumerate(options, start=1):
+                assert row[f"Option{index}Name"] == option["name"]
+                assert row[f"Option{index}Description"] == option["description"]
+                assert row[f"Option{index}WaitsOn"] == ""
+            assert row["Option3Name"] == ""
+            continue
         assert all(not row[f"Option{index}{part}"]
                    for index in (1, 2, 3)
                    for part in ("Name", "Description", "WaitsOn")), row["NodeName"]
@@ -261,12 +272,16 @@ def _classified(node_rows) -> dict[str, tuple[str, str]]:
                                                   row[f"Option{index}WaitsOn"])
         else:
             out[row["NodeName"]] = (row["Branch"], row["WaitsOn"])
+            # AND AUTO-LOOT'S TWO OPTIONS, beside itself (2026-12-30).
+            for index in (1, 2, 3):
+                if row[f"Option{index}Name"]:
+                    out[row[f"Option{index}Name"]] = (row["Branch"], row[f"Option{index}WaitsOn"])
     return out
 
 
 def test_every_node_and_option_is_classified_once(node_rows) -> None:
     names = set(_classified(node_rows))
-    assert len(names) == 155 + 12
+    assert len(names) == 155 + 12 + 2  # The centre's options, and Auto-Loot's two.
     built = set(gen.EMPIRE_TREE_BUILT)
     refused = set(gen.EMPIRE_TREE_REFUSED)
     assert not built & refused
@@ -300,8 +315,9 @@ def test_a_built_node_names_one_of_the_thirteen_slices_or_the_dismantling_issue_
     # IS #2741's CRAFTING SLICES C1 AND C2: a forge craft's residue and days (2026-11-25). 14 IS ITS SLICES C3 AND C4: a
     # forge craft's affixes (2026-11-25). 15 IS ITS SLICE C6: Ancient Techniques and Residue Protocols (2026-11-25). AND
     # ISSUE #2848, whose slice S2 built the two dismantle nodes outside #2741's slices (2026-11-22), AND ISSUE #2897,
-    # whose Exalted item empire tree slices 6 and 7 built for Flawless Production and Residue Mastery (2026-12-17).
-    assert set(gen.EMPIRE_TREE_BUILT.values()) == {3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2848, 2897}
+    # whose Exalted item empire tree slices 6 and 7 built for Flawless Production and Residue Mastery (2026-12-17). AND ISSUE
+    # #2846, the loot filter, whose keystone Auto-Loot was built on 2026-12-30.
+    assert set(gen.EMPIRE_TREE_BUILT.values()) == {3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2846, 2848, 2897}
 
 
 def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> None:
@@ -360,7 +376,8 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     learned affix tiers its text needs. Empire tree slices 6 and 7 (the
     same day) built Rough Draft's 8 back into slice 14 with the slot of its
     own its affix needs, and Flawless Production's 25 and Residue Mastery's
-    10, which waited on the Exalted item, numbered for issue #2897."""
+    10, which waited on the Exalted item, numbered for issue #2897. 2026-12-30 built
+    Auto-Loot's 1, which waited on a loot filter, numbered for issue #2846."""
     points = collections.Counter()
     options = collections.Counter()
     for row in node_rows.values():
@@ -377,11 +394,11 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     assert dict(points) == {
         "slice 3": 315, "slice 4": 142, "slice 5": 172, "slice 6": 214,
         "slice 7": 17, "slice 9": 21, "slice 2848": 11, "slice 11": 25, "slice 12": 31, "slice 13": 50,
-        "slice 14": 58, "slice 15": 20, "slice 2897": 35,
+        "slice 14": 58, "slice 15": 20, "slice 2897": 35, "slice 2846": 1,
         "market": 44, "gold cap": 25,
         "crafting station": 11, "double craft": 10, "item tier": 25,
         "crafted-affix mark": 1, "held-over residue": 1, "loot chest": 8,
-        "stash": 3, "modifier reroll": 3, "loot filter": 1,
+        "stash": 3, "modifier reroll": 3,
         "destroy upgrade": 1,
     }
     assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9)) == 881

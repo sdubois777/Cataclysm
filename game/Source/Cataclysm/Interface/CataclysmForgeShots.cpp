@@ -6,6 +6,7 @@
 
 #include "Cataclysm.h"
 // Real-time steps, which run while the forge's screen pauses the game.
+#include "Components/EditableTextBox.h"
 #include "Containers/Ticker.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
@@ -53,13 +54,18 @@
  *      tab, the Legendary box ticked -- the helm, with its one enchantment, is Legendary -- or, where no carried piece
  *      the dismantle takes is Legendary, the highest rarity one is, and "Dismantle checked rarities" pressed once, so
  *      the foot shows its confirm. The first press destroys nothing, and the shot's line says so by the bag's count.
+ *   13. THE ENCHANTER'S LIST (2026-12-30): a third piece, a Masterful War sword, chosen and its "Imprint an enchantment you
+ *      have learned..." list open, after one in ten of all enchantments and every set's has been taught;
+ *   14. the same with "damage" typed in the search and the filter "One skill" on;
+ *   15. the list's first enchantment pressed once: it is named on the row, and the foot shows the craft and its confirm.
  * Captures 1 to 10 each write a "FORGE SHOT n" line saying the tab, its rows, how many are greyed and the confirm's and
  * the message's words; 4 adds a "FORGE SHOT 4 DISMANTLE" line with the view's lines, 5 a "FORGE SHOT 5 LEARNED" line
  * with the slot chosen, 6 a "FORGE SHOT 6 ADD LIST" line counting its rows, 7 to 9 a "FORGE SHOT n VIEW" line with the
  * actions column's head and the part selected, and 10 a "FORGE SHOT 10 TYPE LIST" line; 11 writes a "MERCHANT SHOT 11"
  * line in `Cataclysm.MerchantShots`' words; 12 a "FORGE SHOT 12 CONFIRM" line with the ticked rarities, the button's
  * words, the confirm's words with each ticked rarity's count, the confirm button's words and the carried pieces before
- * and after, which must be equal. THE STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
+ * and after, which must be equal; 13 to 15 a "FORGE SHOT n ENCHANTMENTS" line with the rows listed and the one chosen. THE
+ * STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
  * timers: the forge's screen pauses the game (`ACataclysmPlayerController::IsAFullScreenOpen`), and a world timer does
  * not run while it is paused, which is why the first window's captures never came. It has no automated test: it is a
  * camera, and its captures are its check. A NAMED NAMESPACE: the module is a unity build.
@@ -74,10 +80,15 @@ namespace CataclysmForgeShots
 	constexpr int32 TypeListShot = 10;
 	constexpr int32 MerchantShot = 11;
 	constexpr int32 DismantleCheckedShot = 12;
+	constexpr int32 EnchantmentListShot = 13;
+	constexpr int32 EnchantmentSearchShot = 14;
+	constexpr int32 EnchantmentChosenShot = 15;
 
 	/** The helm's and the sword's cells in the bag, set when they are put there. */
 	int32 HelmCell = INDEX_NONE;
 	int32 SwordCell = INDEX_NONE;
+	/** And the Masterful sword's, for the Enchanter's list of learned enchantments. */
+	int32 MasterfulCell = INDEX_NONE;
 	/** The carried pieces when shot 12's button is pressed, for its line's before and after. */
 	int32 CarriedBeforeDismantleChecked = INDEX_NONE;
 
@@ -89,6 +100,7 @@ namespace CataclysmForgeShots
 	void CaptureMerchant(TWeakObjectPtr<UWorld> WeakWorld);
 	void ShowDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld);
 	void CaptureDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld);
+	void ShowEnchantments(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
 
 	ACataclysmPlayerController* ControllerIn(UWorld* World)
 	{
@@ -165,6 +177,29 @@ namespace CataclysmForgeShots
 		Sword.Residue = 40.0f;
 		Sword.DamageTypes = {FName(TEXT("War")), FName(TEXT("Death"))};
 		SwordCell = Bag->AddItem(Sword);
+		// A SECOND SWORD WITH FOUR AFFIXES AND A SHARD, which the Enchanter imprints: shots 13 to 15.
+		FCataclysmItem Masterful = Sword;
+		Masterful.GearLevel = 4;
+		Masterful.DamageTypes = {FName(TEXT("War"))};
+		for (const TCHAR* Row : {TEXT("Stat_Flat_damage"), TEXT("Stat_Increased_damage"),
+								 TEXT("Stat_Flat_critical_strike_chance"), TEXT("Stat_Increased_attack_speed")})
+		{
+			FCataclysmRolledAffix& Affix = Masterful.Affixes.AddDefaulted_GetRef();
+			Affix.Affix = FName(Row);
+			Affix.Tier = 3;
+			Affix.Roll = 0.5f;
+		}
+		MasterfulCell = Bag->AddItem(Masterful);
+		Bag->AddMaterial(UCataclysmForge::AetherialShardRow, 1);
+		const TArray<FCataclysmLearnedEnchantment> Learnable = UCataclysmForgeCraft::LearnedEnchantmentListFor(World);
+		for (int32 Index = 0; Index < Learnable.Num(); ++Index)
+		{
+			bool bIntoTheAccount = false;
+			if (Index % 10 == 0 || Learnable[Index].Text.Contains(TEXT("-Piece Bonus)")))
+			{
+				UCataclysmGameInstance::LearnEnchantmentFor(World, Learnable[Index].Positive, bIntoTheAccount);
+			}
+		}
 		// THE MOCKS' GOLD, so the gold at the top right reads like theirs and the upgrade can be paid for.
 		bool bIntoTheCharacter = false;
 		UCataclysmGameInstance::AddGoldFor(World, 48250, bIntoTheCharacter);
@@ -220,6 +255,13 @@ namespace CataclysmForgeShots
 		// THEN DISMANTLING BY RARITY, shot 12, back on the forge's screen.
 		After(3.0f + MerchantAt, [WeakWorld]() { ShowDismantleChecked(WeakWorld); });
 		After(4.0f + MerchantAt, [WeakWorld]() { CaptureDismantleChecked(WeakWorld); });
+		// THEN THE ENCHANTER'S LIST, shots 13 to 15.
+		for (int32 Number = EnchantmentListShot; Number <= EnchantmentChosenShot; ++Number)
+		{
+			const float At = MerchantAt + 4.0f + 2.0f * (Number - EnchantmentListShot);
+			After(1.0f + At, [WeakWorld, Number]() { ShowEnchantments(WeakWorld, Number); });
+			After(2.0f + At, [WeakWorld, Number]() { Capture(WeakWorld, Number); });
+		}
 	}
 
 	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex)
@@ -375,6 +417,46 @@ namespace CataclysmForgeShots
 			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOT %d TYPE LIST: open %s, %d types: %s"), Number,
 				   Screen->IsDamageTypeListOpen() ? TEXT("yes") : TEXT("no"), Types.Num(), *FString::Join(Types, TEXT(", ")));
 		}
+		else if (Number >= EnchantmentListShot)
+		{
+			UE_LOG(LogCataclysm, Log,
+				   TEXT("FORGE SHOT %d ENCHANTMENTS: open %s, finder shown %s, %d of %d listed, chosen %s; title '%s', note '%s'"),
+				   Number, Screen->IsEnchantmentListOpen() ? TEXT("yes") : TEXT("no"),
+				   Screen->IsEnchantmentFinderShownForTests() ? TEXT("yes") : TEXT("no"),
+				   Screen->EnchantmentChoicesShown().Num(), Screen->EnchantmentChoicesListed().Num(),
+				   *Screen->EnchantmentPickedForTests().ToString(), *Screen->ViewTitleText(), *Screen->ViewNoteText());
+		}
+	}
+
+	void ShowEnchantments(TWeakObjectPtr<UWorld> WeakWorld, int32 Number)
+	{
+		UCataclysmForgeWidget* Screen = ScreenIn(WeakWorld.Get());
+		if (!Screen)
+		{
+			return;
+		}
+		if (Number == EnchantmentListShot)
+		{
+			Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(MasterfulCell)));
+			Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+			Screen->ClickActionForTests(UCataclysmForgeLayout::ChosenEnchantmentButtonName());
+		}
+		else if (Number == EnchantmentSearchShot)
+		{
+			// TYPED INTO THE BOX ITSELF, so the capture shows the words in it.
+			if (UEditableTextBox* Box = Screen->EnchantmentSearchBoxForTests())
+			{
+				Box->SetText(FText::FromString(TEXT("damage")));
+			}
+			Screen->TypeEnchantmentSearchForTests(TEXT("damage"));
+			Screen->ClickActionForTests(
+				UCataclysmForgeLayout::EnchantmentFilterButtonNameFor(ECataclysmEnchantmentFilter::Skill));
+		}
+		else if (!Screen->EnchantmentChoicesShown().IsEmpty())
+		{
+			Screen->ClickActionForTests(UCataclysmForgeLayout::EnchantmentChoiceButtonNameFor(
+				Screen->EnchantmentChoicesShown()[0].Positive));
+		}
 	}
 
 	void OpenMerchant(TWeakObjectPtr<UWorld> WeakWorld)
@@ -525,7 +607,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsComma
 	TEXT("DEVELOPMENT ONLY. That many seconds later, put a helm, a sword, a gem and upgrade stones in the bag, teach four "
 		 "affixes, open the forge's screen, then show and capture each of its tabs two seconds apart, the add-an-affix "
 		 "list, the Forge's opening and affix views, the Jeweler's socket view, the Enchanter's damage-type list, and "
-		 "the merchant's screen, then the Dismantle tab's confirm for the ticked rarities: Cataclysm.ForgeShots 8. Each "
+		 "the merchant's screen, then the Dismantle tab's confirm for the ticked rarities, then the Enchanter's list of learned "
+		 "enchantments: whole, searched, and one chosen: Cataclysm.ForgeShots 8. Each "
 		 "capture logs a FORGE SHOT or MERCHANT SHOT line."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)

@@ -10,11 +10,15 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
+#include "Components/EditableTextBox.h"
+#include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/PanelWidget.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 // An affix's row, for the tier it starts at, issue #2915.
 #include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmChoiceButton.h"
@@ -42,6 +46,36 @@
 #include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "Framework/Application/SlateApplication.h"
+
+void UCataclysmForgeWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	MakeEnchantmentFinder();
+}
+
+FReply UCataclysmForgeWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+	// ESCAPE GIVES THE KEYS BACK TO THE GAME AT ONCE, before the box answers it: the engine's own answer moves the focus to
+	// the box's frame, which still counts as the box being typed into. Pressed again, it closes the screen as ever.
+	if (Event.GetKey() == EKeys::Escape && EnchantmentSearchBox && EnchantmentSearchBox->HasKeyboardFocus())
+	{
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
+FReply UCataclysmForgeWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+	// A KEY PRESSED WHILE THE SEARCH BOX IS TYPED INTO STOPS HERE. The box answers every key that types a character; what it
+	// leaves, Tab, the function keys and a letter held with Alt among them, would go on to the game behind the screen.
+	if (EnchantmentSearchBox && EnchantmentSearchBox->HasKeyboardFocus())
+	{
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(Geometry, Event);
+}
 
 void UCataclysmForgeWidget::NativeConstruct()
 {
@@ -180,22 +214,31 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		// AND ONE IMPRINT, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
 		ShownEnchantmentActions = UCataclysmForgeLayout::EnchantmentActionsFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
-		// AND THE CHOOSER FOR A CHOSEN ENCHANTMENT, the choice kept within what the piece can take and the character has
-		// learned. Crafting slice 4, issue #2919.
+		// AND THE ROW FOR A CHOSEN ENCHANTMENT, the choice kept while the piece can still take it. Crafting slice 4, issue
+		// #2919; from a list since 2026-12-30, which stays open on the Enchanter tab while the row is offered.
 		{
 			const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
 			OfferedEnchantments = UCataclysmForgeCraft::ChosenEnchantmentsFor(Context(), *Item);
-			ChosenEnchantmentIndex = OfferedEnchantments.IsEmpty()
-				? 0
-				: FMath::Clamp(ChosenEnchantmentIndex, 0, OfferedEnchantments.Num() - 1);
-			ShownEnchantmentActions.Append(UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
-				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives));
-			const FString Choosing = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(
-				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives);
-			if (!Choosing.IsEmpty())
+			if (!OfferedEnchantments.Contains(EnchantmentPicked))
 			{
-				Detail += TEXT("\n") + Choosing;
-				CardNote = Choosing;
+				EnchantmentPicked = NAME_None;
+			}
+			const TArray<FCataclysmForgeEnchantmentAction> Choosing = UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
+				*Item, OfferedEnchantments, EnchantmentPicked, Positives);
+			ShownEnchantmentActions.Append(Choosing);
+			bEnchantmentListOpen =
+				bEnchantmentListOpen && ShownTab == ECataclysmCraftTab::Enchanter && !Choosing.IsEmpty();
+			EnchantmentChoices.Reset();
+			if (bEnchantmentListOpen)
+			{
+				EnchantmentChoices = UCataclysmForgeLayout::EnchantmentChoicesFor(OfferedEnchantments, Positives);
+			}
+			NarrowEnchantments();
+			const FString Fitting = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(*Item, OfferedEnchantments);
+			if (!Fitting.IsEmpty())
+			{
+				Detail += TEXT("\n") + Fitting;
+				CardNote = Fitting;
 			}
 		}
 		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and
@@ -312,6 +355,12 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			ViewTitle = UCataclysmForgeLayout::SocketViewTitle(*Item, SelectedSocket);
 			bViewBack = true;
 		}
+		else if (bEnchantmentListOpen)
+		{
+			ViewTitle = UCataclysmForgeLayout::EnchantmentListTitle(ShownCard.Name);
+			ViewNote = UCataclysmForgeLayout::EnchantmentListNote(ShownEnchantmentChoices.Num(), EnchantmentChoices.Num());
+			bViewBack = true;
+		}
 		else if (ShownTab == ECataclysmCraftTab::Forge && !bAddAffixListOpen)
 		{
 			ViewTitle = UCataclysmForgeLayout::WholePieceTitle();
@@ -347,6 +396,10 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownAffixActions.Reset();
 		ShownEnchantmentActions.Reset();
 		OfferedEnchantments.Reset();
+		bEnchantmentListOpen = false;
+		EnchantmentPicked = NAME_None;
+		EnchantmentChoices.Reset();
+		ShownEnchantmentChoices.Reset();
 		ShownAffixChangeActions.Reset();
 		AddableAffixes.Reset();
 		ShownDamageTypeActions.Reset();
@@ -763,6 +816,11 @@ void UCataclysmForgeWidget::ComposeRows()
 		}
 	}
 
+	if (bEnchantmentListOpen)
+	{
+		ComposeEnchantmentListRows();
+	}
+
 	// A SELECTED AFFIX OR SOCKET IN PLACE OF THE TAB'S FAMILIES (the owner, 2026-12-18): only that part's actions.
 	const bool bAffixView = ShownTab == ECataclysmCraftTab::Forge && SelectedAffix != INDEX_NONE;
 	const bool bSocketView = ShownTab == ECataclysmCraftTab::Jeweler && SelectedSocket != INDEX_NONE;
@@ -774,7 +832,8 @@ void UCataclysmForgeWidget::ComposeRows()
 	{
 		ComposeSocketViewRows();
 	}
-	const bool bFamilies = !bAddAffixListOpen && !bDamageTypeListOpen && !bAffixView && !bSocketView;
+	const bool bFamilies =
+		!bAddAffixListOpen && !bDamageTypeListOpen && !bEnchantmentListOpen && !bAffixView && !bSocketView;
 
 	// EACH FAMILY ON THE TAB: its heading, then its actions in the order the screen offered them before tabs, or the
 	// reason it offers none, greyed (the coordinating session, 2026-12-17: never an empty column).
@@ -978,6 +1037,15 @@ void UCataclysmForgeWidget::ComposeRows()
 		ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(TEXT("Infuse ") + DamageTypePicked.ToString(), PendingGold,
 																PendingDays);
 	}
+	// AND THE CHOSEN ENCHANTMENT'S: the sentence and its drawback in the foot, one word on the button, since a sentence is
+	// longer than a button (2026-12-30).
+	else if (PendingSocketAction == UCataclysmForgeLayout::ChosenEnchantmentButtonName() && !EnchantmentPicked.IsNone())
+	{
+		Action = UCataclysmForgeLayout::ChosenEnchantmentPreview(
+			EnchantmentPicked, UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
+			UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+		ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(TEXT("Imprint"), PendingGold, PendingDays);
+	}
 	else if (PendingSocketAction == UCataclysmForgeLayout::DismantleButtonName())
 	{
 		ConfirmWords = UCataclysmForgeLayout::DismantleConfirmText(/*bWaiting*/ true);
@@ -1055,6 +1123,7 @@ void UCataclysmForgeWidget::BuildActionButtons()
 
 	// THE COLUMNS' WIDTHS FOR THE TAB (the owner, 2026-12-18), with the tabs, before the rows.
 	SetColumnWidths();
+	BuildEnchantmentFinder();
 
 	if (ActionBox == nullptr)
 	{
@@ -1077,6 +1146,7 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		const bool bAnyAction = ShownRows.ContainsByPredicate([](const FCataclysmCraftRow& Row)
 															  { return !Row.bHeading && Row.bAvailable && !Row.bListed; });
 		ActionHeader->SetVisibility(bAnyAction && !bDismantleView && !bAddAffixListOpen && !bDamageTypeListOpen
+										&& !bEnchantmentListOpen
 										? ESlateVisibility::HitTestInvisible
 										: ESlateVisibility::Collapsed);
 	}
@@ -1167,6 +1237,149 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			RowSlot->SetPadding(
 				FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx, bLine ? 0.0f : Look::RowGapPx));
 		}
+	}
+}
+
+void UCataclysmForgeWidget::MakeEnchantmentFinder()
+{
+	namespace Look = CataclysmCraftingLook;
+	UPanelWidget* Column = ViewHead ? ViewHead->GetParent() : nullptr;
+	if (EnchantmentFinder || !WidgetTree || !Column)
+	{
+		return;
+	}
+	EnchantmentFinder = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	EnchantmentSearchBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
+	EnchantmentFilterRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+
+	// THE SCREEN'S OWN PANEL, EDGE, INK AND FONT, square-cornered as its frames are; the edge is lighter while typing.
+	const auto Framed = [](const FLinearColor& Edge)
+	{ return FSlateRoundedBoxBrush(FSlateColor(Look::Panel()), 0.0f, FSlateColor(Edge), 1.0f); };
+	FEditableTextBoxStyle Style = EnchantmentSearchBox->GetWidgetStyle();
+	Style.SetBackgroundImageNormal(Framed(Look::Edge()));
+	Style.SetBackgroundImageHovered(Framed(Look::Grey()));
+	Style.SetBackgroundImageFocused(Framed(Look::Gold()));
+	Style.SetBackgroundImageReadOnly(Framed(Look::Edge()));
+	Style.SetBackgroundColor(FSlateColor(FLinearColor::White));
+	Style.SetForegroundColor(FSlateColor(Look::Ink()));
+	Style.SetFocusedForegroundColor(FSlateColor(Look::Ink()));
+	Style.SetPadding(FMargin(Look::ActionPaddingXPx, Look::LinePaddingPx));
+	if (DismantleCheckedLabel)
+	{
+		FSlateFontInfo RowFont = DismantleCheckedLabel->GetFont();
+		RowFont.Size = Look::Points(Look::RowFontPx);
+		Style.SetFont(RowFont);
+	}
+	EnchantmentSearchBox->SetWidgetStyle(Style);
+	// ENTER LEAVES THE BOX TYPED INTO. By the engine's default it takes the keyboard from everything until a click.
+	EnchantmentSearchBox->SetClearKeyboardFocusOnCommit(false);
+	EnchantmentSearchBox->SetHintText(FText::FromString(UCataclysmForgeLayout::EnchantmentSearchHint()));
+	EnchantmentSearchBox->OnTextChanged.AddDynamic(this, &UCataclysmForgeWidget::HandleEnchantmentSearchChanged);
+
+	EnchantmentFinder->AddChild(EnchantmentSearchBox);
+	if (UVerticalBoxSlot* FilterSlot = Cast<UVerticalBoxSlot>(EnchantmentFinder->AddChild(EnchantmentFilterRow)))
+	{
+		FilterSlot->SetPadding(FMargin(0.0f, Look::RowGapPx, 0.0f, 0.0f));
+	}
+	if (UVerticalBoxSlot* FinderSlot =
+			Cast<UVerticalBoxSlot>(Column->InsertChildAt(Column->GetChildIndex(ViewHead) + 1, EnchantmentFinder)))
+	{
+		FinderSlot->SetHorizontalAlignment(HAlign_Fill);
+		FinderSlot->SetPadding(FMargin(Look::ActionPaddingXPx, 0.0f, Look::ActionPaddingXPx + Look::ScrollTextInsetPx,
+									   Look::HeadingGapPx));
+	}
+	EnchantmentFinder->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UCataclysmForgeWidget::BuildEnchantmentFinder()
+{
+	if (!EnchantmentFinder || !EnchantmentFilterRow)
+	{
+		return;
+	}
+	EnchantmentFinder->SetVisibility(bEnchantmentListOpen ? ESlateVisibility::SelfHitTestInvisible
+														   : ESlateVisibility::Collapsed);
+	EnchantmentFilterRow->ClearChildren();
+	TSubclassOf<UCataclysmCraftTab> TabWidgetClass = TabClass.LoadSynchronous();
+	if (!bEnchantmentListOpen || !TabWidgetClass)
+	{
+		return;
+	}
+	for (const ECataclysmEnchantmentFilter Each : UCataclysmForgeLayout::EnchantmentFiltersFor(EnchantmentChoices))
+	{
+		if (UCataclysmCraftTab* FilterTab = CreateWidget<UCataclysmCraftTab>(this, TabWidgetClass))
+		{
+			FilterTab->SetChoice(UCataclysmForgeLayout::EnchantmentFilterButtonNameFor(Each),
+								 FText::FromString(UCataclysmForgeLayout::EnchantmentFilterName(Each)),
+								 /*bChosen*/ Each == EnchantmentFilter, /*bAvailable*/ true);
+			FilterTab->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
+			EnchantmentFilterRow->AddChild(FilterTab);
+		}
+	}
+}
+
+bool UCataclysmForgeWidget::IsEnchantmentFinderShownForTests() const
+{
+	return EnchantmentFinder && EnchantmentFinder->GetVisibility() != ESlateVisibility::Collapsed;
+}
+
+void UCataclysmForgeWidget::NarrowEnchantments()
+{
+	// A FILTER THAT NO LONGER HAS A BUTTON IS NOT LEFT ON: it would hide rows with nothing on the screen saying so.
+	if (!UCataclysmForgeLayout::EnchantmentFiltersFor(EnchantmentChoices).Contains(EnchantmentFilter))
+	{
+		EnchantmentFilter = ECataclysmEnchantmentFilter::All;
+	}
+	ShownEnchantmentChoices =
+		UCataclysmForgeLayout::EnchantmentChoicesMatching(EnchantmentChoices, EnchantmentFilter, EnchantmentSearch);
+}
+
+void UCataclysmForgeWidget::HandleEnchantmentSearchChanged(const FText& Typed)
+{
+	const FString Words = Typed.ToString();
+	if (!bEnchantmentListOpen || Words == EnchantmentSearch)
+	{
+		return;
+	}
+	EnchantmentSearch = Words;
+	EnchantmentRowsShown = UCataclysmForgeLayout::EnchantmentRowsAtOnce;
+	NarrowEnchantments();
+	ViewNote = UCataclysmForgeLayout::EnchantmentListNote(ShownEnchantmentChoices.Num(), EnchantmentChoices.Num());
+	ComposeRows();
+	BuildActionButtons();
+	WriteLines();
+}
+
+void UCataclysmForgeWidget::ComposeEnchantmentListRows()
+{
+	const int32 Shown = FMath::Min(EnchantmentRowsShown, ShownEnchantmentChoices.Num());
+	for (int32 Index = 0; Index < Shown; ++Index)
+	{
+		const FCataclysmEnchantmentChoice& Choice = ShownEnchantmentChoices[Index];
+		FCataclysmCraftRow Row;
+		Row.ButtonName = UCataclysmForgeLayout::EnchantmentChoiceButtonNameFor(Choice.Positive);
+		Row.Label = Choice.Text;
+		Row.Family = ECataclysmCraftFamily::Enchantments;
+		Row.Note = Choice.Note;
+		Row.bChosen = Choice.Positive == EnchantmentPicked;
+		ShownRows.Add(Row);
+	}
+	if (ShownEnchantmentChoices.IsEmpty())
+	{
+		FCataclysmCraftRow Nothing;
+		Nothing.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(0);
+		Nothing.Label = UCataclysmForgeLayout::EnchantmentListNothingText();
+		Nothing.Family = ECataclysmCraftFamily::Enchantments;
+		Nothing.bAvailable = false;
+		ShownRows.Add(Nothing);
+	}
+	else if (Shown < ShownEnchantmentChoices.Num())
+	{
+		FCataclysmCraftRow More;
+		More.ButtonName = UCataclysmForgeLayout::EnchantmentShowMoreButtonName();
+		More.Label = UCataclysmForgeLayout::EnchantmentShowMoreText(ShownEnchantmentChoices.Num() - Shown);
+		More.Family = ECataclysmCraftFamily::Enchantments;
+		ShownRows.Add(More);
 	}
 }
 
@@ -1274,6 +1487,7 @@ void UCataclysmForgeWidget::HandleTabClicked(FName ButtonName)
 	bAddAffixListOpen = false;
 	// AND A SELECTED PART AND THE DAMAGE-TYPE LIST: a tab opens on its opening view (the owner, 2026-12-18).
 	bDamageTypeListOpen = false;
+	bEnchantmentListOpen = false;
 	ClearSelection();
 	ShownTab = Next;
 	RefreshDisplay();
@@ -1282,9 +1496,10 @@ void UCataclysmForgeWidget::HandleTabClicked(FName ButtonName)
 void UCataclysmForgeWidget::HandleConfirmClicked()
 {
 	// THE ADD ROW'S PRESS FROM HERE DOES THE CRAFT, rather than open the list as a press of the row does (2026-12-18);
-	// AND THE DAMAGE-TYPE CHOOSER'S, the same way.
+	// AND THE DAMAGE-TYPE CHOOSER'S AND THE CHOSEN ENCHANTMENT'S, the same way.
 	TGuardValue<bool> GoesThrough(bAddAffixPressGoesThrough, true);
 	TGuardValue<bool> TypeGoesThrough(bDamageTypePressGoesThrough, true);
+	TGuardValue<bool> EnchantmentGoesThrough(bEnchantmentPressGoesThrough, true);
 	// THE DISMANTLE TAB'S CONFIRM IS ALSO ITS FIRST PRESS, the view having no row to press (`4_dismantle.png`).
 	if (!IsConfirmWaiting() && IsConfirmPressable())
 	{
@@ -1609,8 +1824,9 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 			// AND THE ADD-AN-AFFIX LIST, closed, with nothing chosen from it (2026-12-18).
 			AddAffixPicked = NAME_None;
 			bAddAffixListOpen = false;
-			// AND THE ENCHANTER'S CHOOSER, at its first enchantment (crafting slice 4, issue #2919).
-			ChosenEnchantmentIndex = 0;
+			// AND THE ENCHANTER'S LIST, closed with nothing chosen from it (2026-12-30).
+			bEnchantmentListOpen = false;
+			EnchantmentPicked = NAME_None;
 			// AND THE DAMAGE-TYPE LIST, closed with nothing chosen, and the part selected: a piece opens on its opening
 			// view (the owner, 2026-12-18).
 			bDamageTypeListOpen = false;
@@ -1634,8 +1850,66 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		CancelThePendingUpgrade();
 		Message.Reset();
 		ClearSelection();
+		bEnchantmentListOpen = false;
 		RefreshDisplay();
 		return;
+	}
+	// THE ENCHANTER'S LIST OF LEARNED ENCHANTMENTS (2026-12-30), as the damage-type list below: its row opens it, one press
+	// of an enchantment closes it, names it on the row and makes the row's first press, so the foot quotes the craft. A
+	// filter and "Show more" change only what is listed.
+	ECataclysmEnchantmentFilter PressedFilter = ECataclysmEnchantmentFilter::All;
+	const bool bFilterPressed = UCataclysmForgeLayout::EnchantmentFilterForButton(ButtonName, PressedFilter);
+	if (bFilterPressed || ButtonName == UCataclysmForgeLayout::EnchantmentShowMoreButtonName())
+	{
+		if (bEnchantmentListOpen)
+		{
+			EnchantmentFilter = bFilterPressed ? PressedFilter : EnchantmentFilter;
+			EnchantmentRowsShown = (bFilterPressed ? 0 : EnchantmentRowsShown) + UCataclysmForgeLayout::EnchantmentRowsAtOnce;
+			RefreshDisplay();
+		}
+		return;
+	}
+	FName PressedEnchantment;
+	if (UCataclysmForgeLayout::EnchantmentChoiceForButton(ButtonName, PressedEnchantment))
+	{
+		if (!bEnchantmentListOpen || !OfferedEnchantments.Contains(PressedEnchantment))
+		{
+			return;
+		}
+		CancelThePendingUpgrade();
+		Message.Reset();
+		EnchantmentPicked = PressedEnchantment;
+		bEnchantmentListOpen = false;
+		RefreshDisplay();
+		TGuardValue<bool> EnchantmentGoesThrough(bEnchantmentPressGoesThrough, true);
+		HandleActionClicked(UCataclysmForgeLayout::ChosenEnchantmentButtonName());
+		return;
+	}
+	if (ButtonName == UCataclysmForgeLayout::ChosenEnchantmentButtonName() && bHasChosen)
+	{
+		if (!bEnchantmentPressGoesThrough)
+		{
+			CancelThePendingUpgrade();
+			Message.Reset();
+			bDamageTypeListOpen = false;
+			bEnchantmentListOpen = true;
+			// EVERY OPENING STARTS WITH THE WHOLE LIST.
+			EnchantmentFilter = ECataclysmEnchantmentFilter::All;
+			EnchantmentSearch.Reset();
+			EnchantmentRowsShown = UCataclysmForgeLayout::EnchantmentRowsAtOnce;
+			RefreshDisplay();
+			if (EnchantmentSearchBox && bEnchantmentListOpen)
+			{
+				EnchantmentSearchBox->SetText(FText::GetEmpty());
+				// AND IS READY TO BE TYPED INTO, with no click on the box first.
+				EnchantmentSearchBox->SetKeyboardFocus();
+			}
+			return;
+		}
+		if (EnchantmentPicked.IsNone())
+		{
+			return;
+		}
 	}
 	// THE ENCHANTER'S DAMAGE-TYPE LIST'S ROWS (the owner, 2026-12-18), as the add-an-affix list's: Back closes it; a type
 	// closes it, names itself on the chooser row and makes the row's first press, so the foot quotes the craft.
@@ -1670,6 +1944,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		{
 			CancelThePendingUpgrade();
 			Message.Reset();
+			bEnchantmentListOpen = false;
 			bDamageTypeListOpen = ShownDamageTypeActions.ContainsByPredicate(
 				[ButtonName](const FCataclysmForgeDamageTypeAction& Each) { return Each.ButtonName == ButtonName; });
 			RefreshDisplay();
@@ -2307,26 +2582,6 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	if (bHasChosen
 		&& UCataclysmForgeLayout::EnchantmentActionForButton(ButtonName, ShownEnchantmentActions, EnchantmentWork))
 	{
-		// THE CHOOSER'S STEPS ARE ONE PRESS EACH and change nothing but what the chooser shows, as the affix chooser's
-		// are. Crafting slice 4, issue #2919.
-		if (ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
-			|| ButtonName == UCataclysmForgeLayout::ChosenEnchantmentNextButtonName())
-		{
-			CancelThePendingUpgrade();
-			Message.Reset();
-			const int32 Count = OfferedEnchantments.Num();
-			if (Count > 0 && ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName())
-			{
-				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + Count - 1) % Count;
-			}
-			else if (Count > 0)
-			{
-				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + 1) % Count;
-			}
-			RefreshDisplay();
-			return;
-		}
-
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
@@ -2887,6 +3142,11 @@ FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 	FCataclysmForgeEnchantmentAction EnchantmentWork;
 	if (UCataclysmForgeLayout::EnchantmentActionForButton(ButtonName, ShownEnchantmentActions, EnchantmentWork))
 	{
+		// THE LIST'S ROW BEFORE A CHOICE IS QUOTED FOR THE FIRST IT LISTS: every chosen enchantment costs the same.
+		if (EnchantmentWork.bChosen && EnchantmentWork.Positive.IsNone() && !OfferedEnchantments.IsEmpty())
+		{
+			EnchantmentWork.Positive = OfferedEnchantments[0];
+		}
 		const auto Quote = QuoteEnchantmentWork(EnchantmentWork);
 		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
 			   Quote.Effect.Days);

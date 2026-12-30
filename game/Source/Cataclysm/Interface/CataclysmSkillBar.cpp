@@ -25,6 +25,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmSkillPictures.h"
+#include "Interface/CataclysmTagWords.h"
 #include "Player/CataclysmPlayerController.h"
 // For each box's skill level. Issue #2764.
 #include "Character/CataclysmSkillLevels.h"
@@ -194,21 +195,25 @@ TArray<FString> UCataclysmSkillBar::PopupLinesFor(const FCataclysmSkillBarSlot& 
 		Lines.Add(Slot.AilmentText);
 	}
 
-	TArray<FString> Words;
-	Slot.Description.ParseIntoArrayWS(Words);
-	FString Line;
-	for (const FString& Word : Words)
+	// THE DESCRIPTION, AND THE TAGS LAST, each starting a line of its own.
+	for (const FString& Text : {Slot.Description, Slot.TagsLine})
 	{
-		if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > PopupWrapChars)
+		TArray<FString> Words;
+		Text.ParseIntoArrayWS(Words);
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > PopupWrapChars)
+			{
+				Lines.Add(Line);
+				Line.Reset();
+			}
+			Line = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		}
+		if (!Line.IsEmpty())
 		{
 			Lines.Add(Line);
-			Line.Reset();
 		}
-		Line = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
-	}
-	if (!Line.IsEmpty())
-	{
-		Lines.Add(Line);
 	}
 	return Lines;
 }
@@ -1241,6 +1246,7 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player, bo
 		if (bWithThePopupsFacts)
 		{
 			Box.Description = Ability->DisplayedDescription(); // The skill's written description. Issue #1193.
+			Box.TagsLine = FCataclysmTagWords::LineFor(Ability->SkillTagsForStats());
 			const UCataclysmSkillTemplate* const Laying = Cast<UCataclysmSkillTemplate>(Ability);
 			Box.AilmentText = Laying ? AilmentLineFor(*Laying, Abilities) : FString();
 		}

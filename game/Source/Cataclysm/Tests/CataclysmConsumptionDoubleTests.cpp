@@ -382,12 +382,12 @@ bool FCataclysmConsumptionDoubleDropsTest::RunTest(const FString& Parameters)
 	}
 	const int32 BeforeStalker = DropsOnTheFloor(World);
 	FRandomStream StalkerDrops(Seed);
-	Stalker->DropWhatItWore(World, Stalker->GetActorLocation(), StalkerDrops);
+	Stalker->DropWhatItWore(World, Stalker->GetActorLocation(), StalkerDrops, /*MagicFind=*/0.0f);
 	TestTrue(TEXT("CONTROL: the Stalker drops at least one piece it wore"), DropsOnTheFloor(World) - BeforeStalker >= 1);
 
 	const int32 BeforeDouble = DropsOnTheFloor(World);
 	FRandomStream DoubleDrops(Seed);
-	Double->DropWhatItWore(World, Double->GetActorLocation(), DoubleDrops);
+	Double->DropWhatItWore(World, Double->GetActorLocation(), DoubleDrops, /*MagicFind=*/0.0f);
 	TestEqual(TEXT("the double drops none of the gear it wore"), DropsOnTheFloor(World) - BeforeDouble, 0);
 
 	// AND ITS DEATH PAYS THE BOSS RUNG'S EXPERIENCE AND MATERIALS, WITH NO RANDOM GEAR, as the Stalker's does.
