@@ -244,7 +244,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeRaiseRefusalsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A raise is refused when the city does not hold the upgrade, when it is at tier 3 ("Already at tier 3."), for the
+ * A raise is refused when the city does not hold the upgrade, when it is at tier 3 ("Already at level 3."), for the
  * cleanse, for a tier other than the next, while another build is under way on the city, on a besieged or fallen city,
  * and for gold; and a raise does not take a slot: a full city may raise. Prints "RAISE REFUSALS".
  */
@@ -308,7 +308,7 @@ bool FCataclysmCityUpgradeRaiseRefusalsTest::RunTest(const FString&)
 	TestEqual(TEXT("a full city may raise, paid"), Full, ECataclysmCityUpgradeResult::Bought);
 	TestEqual(TEXT("one build at a time"), Building, ECataclysmCityUpgradeResult::BuildUnderWay);
 	TestEqual(TEXT("at tier 3"), AtTop, ECataclysmCityUpgradeResult::AtTheTopTier);
-	TestEqual(TEXT("saying so"), Say(ECataclysmCityUpgradeResult::AtTheTopTier), FString(TEXT("Already at tier 3.")));
+	TestEqual(TEXT("saying so"), Say(ECataclysmCityUpgradeResult::AtTheTopTier), FString(TEXT("Already at level 3.")));
 	TestEqual(TEXT("set-up: the ordinary city holds the upgrade"), HeldThere, ECataclysmCityUpgradeResult::Bought);
 	TestEqual(TEXT("a besieged city"), Besieged, ECataclysmCityUpgradeResult::CityIsBesieged);
 	TestEqual(TEXT("a fallen city"), Fallen, ECataclysmCityUpgradeResult::CityHasFallen);

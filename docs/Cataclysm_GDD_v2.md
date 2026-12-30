@@ -5489,7 +5489,7 @@ Each city has upgrade slots (3 normally, 2 on Heretic difficulty). Upgrades affe
 
 **A bought upgrade can be raised to tier 2 and then tier 3, in its own slot.** A raise costs the next tier's gold from the City Upgrades sheet, at every difficulty tier (issue #3014), and takes that tier's build days, 12 or 24; the empire tree's build and price nodes, its credit and Rapid Funding's rush act on it as on any build, and it is the city's one build at a time. The upgrade keeps working at its old tier until the raise is finished and works at the new tier from that day. A one-time upgrade fires again at the new tier's full figure when its raise is finished. An upgrade that repairs every N days keeps a repair that was already due, or moves it sooner. A raised maximum replaces the old raise rather than adding to it, and a full city stays full. The cleanse has no tier 2 or 3 and cannot be raised. Ruled by the coordinating session on 2026-11-22 (issue #1265), after looking at how Darkest Dungeon, XCOM 2, Frostpunk and Total War raise a building's level in place.
 
-**Tier 2 of an upgrade can be bought from difficulty tier 2, and tier 3 from difficulty tier 3.** The owner's yes of 2026-12-30, with the rule that what a player owns from earlier runs opens with each tier (Empire-Wide Upgrades). One-time upgrades alike. A level that is already built, or being built, keeps working in any tier. The prices stay. Where the price stood, the city screen says "Level 2 opens in tier 2." A run that was being played before that day has every level open until it enters its next tier.
+**Level 2 of an upgrade can be bought from difficulty tier 2, and level 3 from difficulty tier 3.** The city screen says "level" for what this section calls an upgrade's tier ("Raise to level 2", "Already at level 3."), so the word tier is left to the difficulty. The owner's yes of 2026-12-30, with the rule that what a player owns from earlier runs opens with each tier (Empire-Wide Upgrades). One-time upgrades alike. A level that is already built, or being built, keeps working in any tier. The prices stay. Where the price stood, the city screen says "Level 2 opens in tier 2." A run that was being played before that day has every level open until it enters its next tier.
 
   
 
@@ -5900,13 +5900,16 @@ limit leaves, and never more than the balance.
 **Gold that cannot be used does not count either.** Every price is checked
 against the gold that can be used, and so is every effect that counts gold held:
 Venture Capital, Imperial Reserve, The Gilded Path, Wealth Interest and Treasury
-Guard. A screen that shows gold shows the gold that can be used, and under it,
-while some is closed, "1,179,083 more from earlier runs opens in higher tiers."
-Nothing is taken away: the closed gold stays in the balance and opens as the run
-enters higher tiers. A Solo Self-Found character's own balance follows the same
-rule, and a fresh character, which holds no earlier gold, loses nothing by it. A
-run that was being played before that day can use all its gold until it enters
-its next tier.
+Guard. A screen that shows gold shows the gold that can be used. While some is
+closed, the city screen, the empire map, the forge and the merchant say under it
+"1,179,083 more from earlier runs opens in higher tiers."; the inventory's
+header has one line and shows the usable gold only. Nothing is taken away: the
+closed gold stays in the balance and opens as the run enters higher tiers. A
+Solo Self-Found character's own balance follows the same rule, and since it is
+shared with nothing all of it is the character's own: none of it is ever
+closed, the gold such a character saved before that day included. A run that
+was being played before that day can use all its gold until it enters its next
+tier.
 
 **Why the account rather than the character.** The Empire-Wide Upgrades section
 already says that making another character in a mode already being played "costs

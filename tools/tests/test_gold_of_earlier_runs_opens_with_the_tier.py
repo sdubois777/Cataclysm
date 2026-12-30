@@ -145,6 +145,27 @@ def test_a_win_and_a_loss_hand_both_counts_to_the_next_run() -> None:
         assert text.index(read) < text.index("BeginACharactersEmpireRunFacing(") < text.index(handed), signature
 
 
+def test_a_load_counts_a_solo_self_found_characters_gold_as_its_own() -> None:
+    """Its balance is shared with nothing, so none of it is gold of earlier runs.
+
+    A run record written before 2026-12-30 holds no count and reads 0, and a run begun because the record could not be
+    read starts at 0: without this, what the character saved before that day is closed once it wins its present tier.
+    An ordinary character is left as read. `Cataclysm.SaveLoad.ASoloSelfFoundCharactersSavedGoldIsItsOwn...` run it.
+    """
+    load = squeezed(body(code(SOURCE / "Cataclysm" / "Save" / "CataclysmSaveLoad.cpp"),
+                         "FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun("))
+    counted = ("UCataclysmEmpireRun* Run = Instance->EmpireRun.Get(); "
+               "if (Run != nullptr && State->GetPartition().bSoloSelfFound) "
+               "{ Run->GoldOfThisRun = FMath::Max(Run->GoldOfThisRun, State->GetOwnGold()); }")
+    assert counted in load
+    # AFTER THE CHARACTER WENT BACK, which sets its own gold, AND AFTER BOTH WAYS THE GAME COMES BY ITS RUN: the one
+    # read from the record, and the new one begun when there is none to read.
+    restored = load.index("FCataclysmSaveApply::CharacterInto(")
+    read = load.index("Instance->EmpireRun = RestoredEmpire;")
+    begun = load.index("Instance->BeginACharactersEmpireRun(")
+    assert max(restored, read, begun) < load.index(counted)
+
+
 # The one place ------------------------------------------------------------------------------------------------------------
 
 def test_the_gold_held_is_the_gold_that_can_be_used() -> None:
@@ -201,6 +222,7 @@ def test_nothing_else_in_the_game_reads_or_writes_a_balance() -> None:
         "CataclysmPlayerState.h",      # where a Solo Self-Found character's own gold is kept
         "CataclysmSaveGather.cpp",     # a save writes the whole balance
         "CataclysmSaveApply.cpp",      # and a load puts it back
+        "CataclysmSaveLoad.cpp",       # and counts a Solo Self-Found character's as its own (the test below)
     }
     offenders = []
     for path in sorted(SOURCE.rglob("*")):
@@ -235,13 +257,18 @@ def test_every_effect_that_counts_held_gold_asks_for_the_gold_that_can_be_used()
 
 def test_every_screen_that_shows_the_balance_adds_the_line_about_closed_gold() -> None:
     interface = SOURCE / "Cataclysm" / "Interface"
-    for name in ("CataclysmCityScreenLayout.cpp", "CataclysmEmpireMapWidget.cpp", "CataclysmInventoryWidget.cpp",
-                 "CataclysmForgeWidget.cpp", "CataclysmMerchantWidget.cpp"):
+    for name in ("CataclysmCityScreenLayout.cpp", "CataclysmEmpireMapWidget.cpp", "CataclysmForgeWidget.cpp",
+                 "CataclysmMerchantWidget.cpp"):
         assert "UCataclysmGameInstance::WithTheGoldClosedLine(" in code(interface / name), name
+    # THE INVENTORY SHOWS THE GOLD THAT CAN BE USED AND NOT THE LINE: its header is a band one line high (25 px), so a
+    # second line lay on the first row of items, and the sentence does not fit beside the header's own text.
+    inventory = code(interface / "CataclysmInventoryWidget.cpp")
+    assert "UCataclysmGameInstance::GoldBalanceText(this)" in inventory
+    assert "WithTheGoldClosedLine" not in inventory and "GoldClosedText" not in inventory
     line = squeezed(body(code(INSTANCE), "FString UCataclysmGameInstance::WithTheGoldClosedLine("))
     assert 'return Closed.IsEmpty() ? Shown : Shown + TEXT("\\n") + Closed;' in line
     # AND NO OTHER SCREEN SHOWS A BALANCE WITHOUT IT: each reader of the balance's text or of the gold held, in the
-    # interface, is one of those five.
+    # interface, is one of those four or the inventory. The map's line is built in its layout and shown by its widget.
     shows = re.compile(r"GoldBalanceText\(|GoldHeldBy\(")
     readers = sorted(path.name for path in interface.glob("*.cpp")
                      if shows.search(code(path)) and not path.name.endswith("Shots.cpp"))

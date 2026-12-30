@@ -579,7 +579,8 @@ public:
 	static FString GoldClosedText(const UObject* WorldContext);
 
 	/** `Shown`, a screen's gold line, with `GoldClosedText` on one more line under it when some gold is closed. An
-	 *  empty `Shown` stays empty. Every screen that shows the balance passes its line through here. */
+	 *  empty `Shown` stays empty. The city screen, the empire map, the forge and the merchant pass their line through
+	 *  here; the inventory's header is one line high and shows the usable gold only. */
 	static FString WithTheGoldClosedLine(const UObject* WorldContext, const FString& Shown);
 
 	/**

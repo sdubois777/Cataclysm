@@ -621,7 +621,7 @@ FString UCataclysmCityScreenLayout::RaiseButtonTextFor(const FCataclysmCityUpgra
 	{
 		return FString::Printf(TEXT("Raise  --  %s"), *Offer.RaiseRefusal);
 	}
-	const FString What = FString::Printf(TEXT("Raise to tier %d: %s"), Offer.RaiseTier, *Offer.RaiseWhat);
+	const FString What = FString::Printf(TEXT("Raise to level %d: %s"), Offer.RaiseTier, *Offer.RaiseWhat);
 	// SHORT OF GOLD, OR A LEVEL NOT OPEN YET: what the raise would do, and the reason where the price stood.
 	if (Offer.bRaiseShortOfGold || Offer.bRaiseLevelNotOpenYet)
 	{

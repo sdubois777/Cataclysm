@@ -471,6 +471,20 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 											SavedCharacter->DifficultyTier); // A load's new run: at the character's tier.
 	}
 
+	// A SOLO SELF-FOUND CHARACTER'S GOLD IS ALL ITS OWN: its balance is shared with nothing, so none of it can be gold of
+	// earlier runs. A run record written before 2026-12-30 holds no `GoldOfThisRun` and reads 0, and a run begun above
+	// because the record could not be read starts at 0; without this, what the character saved before that day would
+	// be closed above 150,000 or 400,000 once it wins its present tier. AN ORDINARY CHARACTER IS LEFT AS READ: nothing
+	// can tell what it earned from what its account held before. `docs/DECISIONS.md`, 2026-12-30.
+	if (const ACataclysmPlayerState* State = Character.GetPlayerState<ACataclysmPlayerState>())
+	{
+		UCataclysmEmpireRun* Run = Instance->EmpireRun.Get();
+		if (Run != nullptr && State->GetPartition().bSoloSelfFound)
+		{
+			Run->GoldOfThisRun = FMath::Max(Run->GoldOfThisRun, State->GetOwnGold());
+		}
+	}
+
 	// THE WRITER GOES ON INTO THE LOADED SLOTS, FROM THE LOADED RECORDS, on the saved floor when there is one.
 	const bool bSavedFloor = SavedRun && SavedRun->Floor.IsOccupied() && !bDropsTheSandboxFloor; // The level's own, then.
 	// THE FIRST ARENA, WHEN THE WALK BEGAN AGAIN THERE (slice S3).

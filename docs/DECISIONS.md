@@ -269,7 +269,8 @@ the dungeons 137,104. This entry is the part about dungeons, city upgrades and g
 
 **The one rule all of it shares.** The open tier is the difficulty tier of the run, at most 4, and at 4 everything is open
 (`UCataclysmEmpireRun::OpenTier`). A run that was being played before this day answers 4 until it enters its next tier, so the character the
-owner is playing keeps what it has until then. A fresh character, and a Solo Self-Found one, hold nothing from earlier runs and lose nothing.
+owner is playing keeps what it has until then. A character made on an account that holds nothing loses nothing by it, and a Solo Self-Found
+character never has gold closed, because all its gold is its own (below).
 
 **A dungeon never has fewer than half its starting floors, rounded up.** The starting floors are the ones the walk's minimum of 2026-12-17 is
 counted from: the roll, halved first by Tactical Entry. The city's Explorer upgrade and the tree's Collapsed Passages are held to it together
@@ -294,7 +295,8 @@ reads: "2.5% of a dungeon's ordinary enemies per point become Elites, Legendarie
 - **Judgements, unplayed:** 2.5% a point; that the three ranks share the raise in their own proportion; that it is not modelled in the
   simulation, whose Explorer preset now adds 5 floors at tier 1 where it removed 15.
 
-**Level 2 of a city upgrade opens in tier 2, and level 3 in tier 3.** One-time upgrades alike. `UCataclysmEmpireRun::WouldRaiseCityUpgrade`
+**Level 2 of a city upgrade opens in tier 2, and level 3 in tier 3.** The city screen says "level" for a city upgrade everywhere since this
+day, "Raise to level 2" and "Already at level 3." (it said "tier", the word for the difficulty). One-time upgrades alike. `UCataclysmEmpireRun::WouldRaiseCityUpgrade`
 refuses the raise with `LevelNotOpenYet`; a purchase is level 1 and open in every run. A level that is built or being built keeps working in
 any tier, because nothing that finishes or reads a level asks which tier is open. Prices stay. Where the price stood the city screen says
 "Level 2 opens in tier 2."
@@ -309,12 +311,17 @@ over the run. The run record keeps two numbers: the gold earned in this run and 
   Imperial Reserve, The Gilded Path, Wealth Interest, Treasury Guard. A purchase on credit takes the usable gold and owes the rest, and a
   debt's daily part is paid from usable gold.
 - **What the player reads.** The usable gold where gold is shown, and while some is closed one more line: "1,179,083 more from earlier runs
-  opens in higher tiers." The city screen, the empire map, the inventory, the forge and the merchant show it.
+  opens in higher tiers." The city screen, the empire map, the forge and the merchant show it. The inventory shows the usable gold only:
+  its header is one line high and the sentence does not fit beside the count, a held item's name and the tabs.
 - **"This run" is the character's whole climb.** A win and a loss hand both numbers to the next run, so what a character earned in tier 1 is
   still its own in tier 2, the limit is one total (150,000 in tier 2 includes what tier 1 used), and a loss gives no new limit. The gold of
   earlier runs is what the balance held before the character began, and what other characters of the account add.
 - **A Solo Self-Found character's own balance follows the same functions.** One made after this day earns all its gold itself, so none of it
-  is ever closed.
+  is ever closed. ONE THAT EXISTS TODAY was saved without the count of its own gold, which would read 0 and close what it had saved once it
+  wins its present tier. Its balance has no other source, so a load counts all of it as its own
+  (`FCataclysmSaveLoad::CharacterAndRun`), with its run record and when that record is missing and a new run is begun.
+- **An ordinary character whose run record is missing** gets a new run that counts from 0, and all the gold of its account is then gold of
+  earlier runs: nothing can tell what the character earned from what the account held before it. Left as it is.
 - **A character played before this day** has everything open until it finishes its tier. What it earns from now on is counted as its own;
   what it pays from its earlier gold until then is not counted against the limit of the tier it enters next.
 - **Saved** as two new values of the run record with the default 0; the record's version stays 23.
