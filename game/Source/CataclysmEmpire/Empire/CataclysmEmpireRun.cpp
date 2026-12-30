@@ -3687,6 +3687,14 @@ ECataclysmCityUpgradeResult UCataclysmEmpireRun::WouldRaiseCityUpgrade(
 	{
 		return ECataclysmCityUpgradeResult::NotAnUpgrade;
 	}
+	// THE LEVEL OPENS WITH THE RUN'S TIER: level 2 from open tier 2, level 3 from 3. The owner's yes of 2026-12-30.
+	// ONLY THE RAISE ASKS: a purchase is level 1, open in every run, and a level held or being built keeps working,
+	// because nothing that reads `FCataclysmCityUpgrade::Tier` asks which tier is open. BEFORE THE BUILD UNDER WAY AND
+	// THE GOLD, which waiting or earning would change; this one changes only with the tier.
+	if (OpenTier() < UCataclysmCityUpgradeRules::OpenTierForLevel(Raised.Tier))
+	{
+		return ECataclysmCityUpgradeResult::LevelNotOpenYet;
+	}
 	// THE CITY'S ONE BUILD AT A TIME (Q8, derived from issue #2825's rule).
 	if (!City->Building.IsEmpty())
 	{

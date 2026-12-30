@@ -20,6 +20,17 @@ int32 UCataclysmCityUpgradeRules::BuildDaysFor(int32 UpgradeTier)
 	return UpgradeTier == 2 ? BuildDaysTier2 : BuildDaysTier1;
 }
 
+int32 UCataclysmCityUpgradeRules::OpenTierForLevel(int32 Level)
+{
+	return FMath::Clamp(Level, 1, HighestTier);
+}
+
+FString UCataclysmCityUpgradeRules::LevelOpensText(int32 Level)
+{
+	const int32 Shown = FMath::Clamp(Level, 1, HighestTier);
+	return FString::Printf(TEXT("Level %d opens in tier %d."), Shown, OpenTierForLevel(Shown));
+}
+
 bool UCataclysmCityUpgradeRules::IsBuilt(ECataclysmCityUpgradeEffect Effect)
 {
 	switch (Effect)
@@ -243,6 +254,9 @@ FString UCataclysmCityUpgradeRules::ResultText(
 		return TEXT("This city does not hold that upgrade, so there is nothing to raise.");
 	case ECataclysmCityUpgradeResult::NoTierToRaiseTo:
 		return TEXT("That upgrade has no tier to raise it to.");
+	case ECataclysmCityUpgradeResult::LevelNotOpenYet:
+		// WITHOUT THE LEVEL, which this function is not told. The city screen says which, with `LevelOpensText`.
+		return TEXT("That level opens in a higher tier.");
 	default:
 		return TEXT("Refused.");
 	}

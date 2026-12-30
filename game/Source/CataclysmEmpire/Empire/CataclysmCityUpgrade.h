@@ -292,6 +292,14 @@ enum class ECataclysmCityUpgradeResult : uint8
 	 * any row without a next tier. Issue #1265.
 	 */
 	NoTierToRaiseTo			= 16,
+
+	/**
+	 * A raise was asked to a level the run's tier has not opened: level 2 opens in tier 2 and level 3 in tier 3
+	 * (`UCataclysmCityUpgradeRules::OpenTierForLevel` against `UCataclysmEmpireRun::OpenTier`). The owner's yes of
+	 * 2026-12-30: what the player owns opens with each tier. A level a city already holds, or is building, keeps
+	 * working; only buying the next one waits. Said by the run.
+	 */
+	LevelNotOpenYet			= 17,
 };
 
 /**
@@ -528,6 +536,19 @@ public:
 
 	/** The top of every upgrade's tier ladder: the sheet's Tier 1, Tier 2 and Tier 3 columns. Issue #1265. */
 	static constexpr int32 HighestTier = 3;
+
+	/**
+	 * THE OPEN TIER A LEVEL OF AN UPGRADE CAN BE BOUGHT FROM: its own number, so level 1 in every run, level 2 from
+	 * open tier 2 and level 3 from open tier 3. The owner's yes of 2026-12-30. One-time upgrades alike; the prices stay.
+	 * A level below 1 is read as 1 and one above 3 as 3, as `BuildDaysFor` reads one. `UCataclysmEmpireRun::OpenTier`
+	 * is what it is held against, so a run saved before that day, which has everything open, can buy every level.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	static int32 OpenTierForLevel(int32 Level);
+
+	/** "Level 2 opens in tier 2.": what the city screen says where the price of a level not yet open stood. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	static FString LevelOpensText(int32 Level);
 
 	// ----------------------------------------------------------------------
 	// The cleanse. Issue #2838, ruled by the coordinating session on 2026-11-22.

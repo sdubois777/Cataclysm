@@ -587,7 +587,11 @@ void UCataclysmCityScreenLayout::AddTheRaise(const UObject* WorldContext, const 
 	Offer.bCanRaise = Result == ECataclysmCityUpgradeResult::Bought;
 	Offer.bRaiseShortOfGold = Result == ECataclysmCityUpgradeResult::NotEnoughGold;
 	Offer.RaiseOwedIfBought = Offer.bCanRaise && Offer.RaisePrice > GoldHeld ? Offer.RaisePrice - GoldHeld : 0;
-	Offer.RaiseRefusal = UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Result, Offer.RaisePrice, GoldHeld);
+	// A LEVEL THE RUN'S TIER HAS NOT OPENED SAYS WHICH LEVEL AND WHICH TIER, where the price stood. 2026-12-30.
+	Offer.bRaiseLevelNotOpenYet = Result == ECataclysmCityUpgradeResult::LevelNotOpenYet;
+	Offer.RaiseRefusal = Offer.bRaiseLevelNotOpenYet
+		? UCataclysmCityUpgradeRules::LevelOpensText(Offer.RaiseTier)
+		: UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Result, Offer.RaisePrice, GoldHeld);
 
 	if (Offer.bRushOffered)
 	{
@@ -604,19 +608,21 @@ void UCataclysmCityScreenLayout::AddTheRaise(const UObject* WorldContext, const 
 		Offer.bRaiseRushShortOfGold = Rush == ECataclysmCityUpgradeResult::NotEnoughGold;
 		Offer.RaiseRushOwedIfBought =
 			Offer.bCanRaiseRush && Offer.RaiseRushPrice > GoldHeld ? Offer.RaiseRushPrice - GoldHeld : 0;
-		Offer.RaiseRushRefusal =
-			UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Rush, Offer.RaiseRushPrice, GoldHeld);
+		Offer.RaiseRushRefusal = Rush == ECataclysmCityUpgradeResult::LevelNotOpenYet
+			? UCataclysmCityUpgradeRules::LevelOpensText(Offer.RaiseTier)
+			: UCataclysmCityUpgradePurchase::RefusalTextIn(WorldContext, Rush, Offer.RaiseRushPrice, GoldHeld);
 	}
 }
 
 FString UCataclysmCityScreenLayout::RaiseButtonTextFor(const FCataclysmCityUpgradeOffer& Offer)
 {
-	if (Offer.RaiseWhat.IsEmpty() || (!Offer.bCanRaise && !Offer.bRaiseShortOfGold))
+	if (Offer.RaiseWhat.IsEmpty() || (!Offer.bCanRaise && !Offer.bRaiseShortOfGold && !Offer.bRaiseLevelNotOpenYet))
 	{
 		return FString::Printf(TEXT("Raise  --  %s"), *Offer.RaiseRefusal);
 	}
 	const FString What = FString::Printf(TEXT("Raise to tier %d: %s"), Offer.RaiseTier, *Offer.RaiseWhat);
-	if (Offer.bRaiseShortOfGold)
+	// SHORT OF GOLD, OR A LEVEL NOT OPEN YET: what the raise would do, and the reason where the price stood.
+	if (Offer.bRaiseShortOfGold || Offer.bRaiseLevelNotOpenYet)
 	{
 		return FString::Printf(TEXT("%s  --  %s"), *What, *Offer.RaiseRefusal);
 	}

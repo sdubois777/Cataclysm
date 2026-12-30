@@ -143,6 +143,11 @@ struct CATACLYSM_API FCataclysmCityUpgradeOffer
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	bool bRaiseShortOfGold = false;
 
+	/** Whether the run's tier is all that stops it: `RaiseRefusal` is then "Level 2 opens in tier 2.", which the button
+	 *  says where the price stood (`ECataclysmCityUpgradeResult::LevelNotOpenYet`, 2026-12-30). */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bRaiseLevelNotOpenYet = false;
+
 	/** What it costs (`PriceIn` at the raised tier) and the days it takes (`BuildDaysIn` at that tier). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int64 RaisePrice = 0;

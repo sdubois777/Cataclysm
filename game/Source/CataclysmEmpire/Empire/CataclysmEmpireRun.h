@@ -2647,8 +2647,8 @@ public:
 	/**
 	 * What `RaiseCityUpgrade` would answer, without raising anything, for the screen as `WouldBuyCityUpgrade` is.
 	 * In order: no run, not an upgrade, not built, the cleanse (which has no ladder), no such city, a fallen city, a
-	 * besieged one, not held (or being built, not yet held), already at tier 3, a tier other than the next, another
-	 * build under way, and last the gold.
+	 * besieged one, not held (or being built, not yet held), already at tier 3, a tier other than the next, a level
+	 * the run's tier has not opened (`OpenTier`, 2026-12-30), another build under way, and last the gold.
 	 */
 	ECataclysmCityUpgradeResult WouldRaiseCityUpgrade(int32 CityId, const FCataclysmCityUpgrade& Raised,
 													  int64 GoldCost = 0, int64 GoldHeld = 0) const;
