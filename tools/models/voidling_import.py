@@ -68,9 +68,12 @@ def pictures(thing="voidling", title="Voidling", third="rough_shade_glow"):
     return out
 
 
-def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=False, glows=6.0, instances=False):
+def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=False, glows=6.0, instances=False,
+             pale=None):
     """With `dries` it is the skin of one that let go of the player: from the moment `DriedAt` it turns grey and falls apart.
-    With `moves` 0 nothing sways: corners without a colour are white for Unreal, and the whole body would wave."""
+    With `moves` 0 nothing sways: corners without a colour are white for Unreal, and the whole body would wave.
+    `pale` is a grey picture and a strength: where it is white the skin gives back that share of its own colour as light, so that this part
+    is still seen in a wall's shadow. It ends with the creature's life."""
     path = f"{HERE}/M_{title}"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
@@ -162,7 +165,12 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=F
     glow = node("ScalarParameter", parameter_name="Glow", default_value=glows)
     # THE LIGHT GOES OUT when it dies, and when it dries.
     glow = two("Multiply", glow, less(since("DriedAt" if dries else "DiedAt", 0.3 if dries else 0.7)))
-    out(two("Multiply", two("Multiply", violet, glow), rest, "", "B"), "", into.MP_EMISSIVE_COLOR)
+    light = two("Multiply", two("Multiply", violet, glow), rest, "", "B")
+    if pale:
+        where = node("TextureSample", texture=pale[0], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        shine = two("Multiply", node("ScalarParameter", parameter_name="Pale", default_value=pale[1]), less(since("DiedAt", 0.7)))
+        light = two("Add", light, two("Multiply", two("Multiply", skin, where, "", "R"), shine))
+    out(light, "", into.MP_EMISSIVE_COLOR)
 
     # THE TENTACLES SWAY WITHOUT BONES: the red of a corner's colour says how far it may go, the green when it begins.
     if moves:
@@ -200,9 +208,11 @@ def body(seed, wears, skeleton, parts, source="voidling_{}", title="SK_Voidling_
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     made = bring(f"{FOLDER}/{source.format(seed)}.fbx", title.format(seed), ui, unreal.FbxFactory())
-    slots = made.get_editor_property("materials")
+    # A LIST OF OUR OWN: what a loop over the engine's own array hands out are copies, and writing into them sets nothing. The Pallbearer
+    # stood in the game without any material for it (found in the first engine run, 2026-12-30).
+    slots = list(made.get_editor_property("materials"))
     if not isinstance(wears, dict):
-        slots = [slots[0]]
+        slots = slots[:1]
     elif {str(slot.get_editor_property("material_slot_name")) for slot in slots} != set(wears):
         raise RuntimeError(f"its places are {[str(slot.get_editor_property('material_slot_name')) for slot in slots]} and not {list(wears)}")
     for slot in slots:
@@ -214,6 +224,12 @@ def body(seed, wears, skeleton, parts, source="voidling_{}", title="SK_Voidling_
     meshes = editor_tool(unreal.SkeletalMeshEditorSubsystem)
     meshes.regenerate_lod(made, 3, False, False)
     assets.save_loaded_asset(made)
+    # READ BACK, because nothing of the above says so when it sets nothing.
+    for slot in made.get_editor_property("materials"):
+        place, has = str(slot.get_editor_property("material_slot_name")), slot.get_editor_property("material_interface")
+        wanted = wears[place] if isinstance(wears, dict) else wears
+        if not has or has.get_path_name() != wanted.get_path_name():
+            raise RuntimeError(f"its place {place} wears {has.get_path_name() if has else 'nothing'} and not {wanted.get_path_name()}")
     if skeleton and made.skeleton != skeleton:
         raise RuntimeError("the body is on another skeleton")
     return made, [meshes.get_num_verts(made, level) for level in range(meshes.get_lod_count(made))]

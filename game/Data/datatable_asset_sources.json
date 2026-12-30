@@ -100,8 +100,8 @@
     {
       "asset": "DT_EnemyArchetypes",
       "csv": "EnemyArchetypes.csv",
-      "rows": 19,
-      "csv_sha256": "14494664c00e31d3b21949064ce72ab482e334c27c76c678beda25ee861f4752"
+      "rows": 25,
+      "csv_sha256": "195ac80d083ca4c5319724a9d169b18d36ad39b44c306faf21c10577b4f4bf91"
     },
     {
       "asset": "DT_EnemyDrops",

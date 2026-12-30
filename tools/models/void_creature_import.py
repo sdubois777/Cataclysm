@@ -25,6 +25,11 @@ PICTURES = {"SplintererTear": "splinterer_tear"}
 SECOND = {"Pallbearer": ("PallbearerCoffin", "coffin")}
 
 
+#: How much of its own colour the Nailer's cloth face gives back as light. In a wall's shadow it was 75 bright beside 102 of the floor in the
+#: sun; the coordinator asked for at least 60 beside 72 on 2026-12-30, so that he is found by his face. `nailer_cloth.png` marks the cloth.
+CLOTH_SHINES = 0.12
+
+
 def movements():
     """Each movement's row by its bare name. One of the two who make them puts the creature's name before it, in the file's name too."""
     own = pathlib.Path(shared.FOLDER, f"{NAME}_clips.json")
@@ -57,8 +62,18 @@ def bring_the_nail(wears):
     shared.say("the nail and the chain's material")
 
 
+def the_cloth():
+    """The grey picture that marks the cloth over the Nailer's face, and how much it shines."""
+    made = shared.bring(str(pathlib.Path(__file__).resolve().with_name("nailer_cloth.png")), "T_Nailer_cloth")
+    made.set_editor_property("srgb", False)
+    made.set_editor_property("compression_settings", shared.unreal.TextureCompressionSettings.TC_MASKS)
+    shared.assets.save_loaded_asset(made)
+    return made, CLOTH_SHINES
+
+
 def main():
-    skin = wears = shared.material(shared.pictures(PICTURES.get(NAME, NAME.lower()), NAME), NAME, moves=0.0, tones=False, bones=True)
+    made = shared.pictures(PICTURES.get(NAME, NAME.lower()), NAME)
+    skin = wears = shared.material(made, NAME, moves=0.0, tones=False, bones=True, pale=the_cloth() if NAME == "Nailer" else None)
     if NAME in SECOND:
         place, called = SECOND[NAME]
         wears = {NAME: skin, place: shared.material(shared.pictures(called, place), place, moves=0.0, tones=False, bones=True)}
