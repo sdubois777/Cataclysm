@@ -11,7 +11,7 @@ It replaces the rule of 2026-12-26 below, which is gone from the game.
 - **When a Surge's own rolls give none, its last dungeon becomes one.** The Surge gets no larger, and every other dungeon in it is what it was.
 - **Whose it is:** the Cataclysm that sent that last dungeon, when it still needs one. Otherwise the one with the smallest share of its objectives done,
   a tie to the first in the run's order.
-- **Every Surge:** the first of a run, the scheduled one, the one of an empty board and the one of a city's fall.
+- **Every Surge:** the first of a run, the scheduled one, the one of an empty board, the one of a city's fall and the one that a death in a Rift brings.
 - **When no active Cataclysm needs one**, the rolls stand. A Surge that finds no city with room lands nothing, and so brings none.
 
 **How often, worked out from the chance of 0.12 a dungeon.** Without the rule a Surge of 12 brings none 22% of the time, one of 8 36%, and one of 4, a city's
