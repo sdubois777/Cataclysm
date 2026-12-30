@@ -42,7 +42,8 @@ UNEVEN = f"(0.62 + 0.38 * sin({ROUND} * 3.0 + 1.3) * sin({ROUND} * 2.0))"
 #: EARTH THAT ONE SEES AGAINST THE DARK FLOOR: the shared one was black there (the films of 2026-12-26).
 BROWN = "lerp(float3(0.105, 0.078, 0.052), float3(0.290, 0.225, 0.155), rand(1.0))"
 #: A CLOD'S PICTURE never reaches its own colour (`MI_FX_Chunk`), so it is told a lighter one: at `BROWN` they were black specks.
-CLOD = f"({BROWN} * 3.2)"
+#: NOT BY ONE FIGURE FOR ALL THREE COLOURS: times 3.2 they were (120, 87, 52) in the films of 2026-12-30, orange leaves on a floor of (71, 66, 56).
+CLOD = f"({BROWN} * float3(1.8, 2.7, 4.8))"
 #: ONE HARD GLINT is a line and no ball of light.
 HARD = {"tall": (13.0, 13.0)}
 

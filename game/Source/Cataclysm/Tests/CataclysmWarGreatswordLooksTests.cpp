@@ -148,6 +148,8 @@ CATACLYSM_WAR_GREATSWORD_TEST(FCataclysmWarGreatswordFilesTest, "Cataclysm.WarGr
 	for (const TCHAR* const Row : {Basic, ExecutionersArc, WarShout, WarlordsDecree, LeapingCleave, SunderingThrow})
 	{
 		TestTrue(*FString::Printf(TEXT("%s has a look of its own"), Row), FCataclysmSkillVisuals::HasOwn(FName(Row)));
+		TestTrue(*FString::Printf(TEXT("%s shows its own hit on whom it strikes, War Shout as it echoes too, and not any strike's ball of light"), Row),
+				 FCataclysmSkillVisuals::HasFor(FName(Row), EMoment::Hit));
 		const TArray<FString> Ahead = FCataclysmSkillVisuals::FilesOf({FName(Row)});
 		TArray<FString> Its = FCataclysmWarGreatswordLooks::Look().FilesOf(FName(Row));
 		Its.Append(ACataclysmGroundLook::FilesOf(FName(Row)));
