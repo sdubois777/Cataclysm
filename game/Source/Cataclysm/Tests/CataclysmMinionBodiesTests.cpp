@@ -2057,7 +2057,9 @@ bool FCataclysmBodiesUpInTime::RunTest(const FString&)
 					  Unfolds, Rule, 0.001f);
 		}
 	}
-	TestEqual(TEXT("four of Death's servants, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 17);
+	// THE EFFIGY OF DEATH'S CROSSBOW climbs out of its grave; above its body is held to this figure.
+	TestEqual(TEXT("**THE EFFIGY IS UP AFTER 0.8 SECONDS**"), ACataclysmMinion::SecondsToRise(TEXT("Effigy")), 0.8f, 0.001f);
+	TestEqual(TEXT("four of Death's servants, the Effigy, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 18);
 	return true;
 }
 

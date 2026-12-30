@@ -1049,6 +1049,33 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time | looks: the broken neck of the vial hops on, turning over, and where it lands the same dark juice splashes out and dries. |
 | Every enemy Nightshade strikes gives you 1 Fervour | same look, because Fervour is read from the bar on the screen and the vial does nothing else. |
 
+### Death Spear
+
+| Enchantment | What it changes |
+|---|---|
+| When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach 2 meters less and are 40% faster | looks: the vertebrae slide back into the shaft one after another, a short stump of bone stays round the spearhead, and both hands hold close behind it until it is over. |
+| Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50% of the damage the sweep's first hit dealt | looks: with the sweep a straight furrow tears open from your feet, as long and as wide as it strikes, with splinters of bone standing in it and dust running along both sides. |
+| Your Reaping Arc sweeps a full circle when you use it within 1 second after your movement skill ends | looks: the bone blade goes all the way round, and you turn once with it. |
+| Your Reaping Arc also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50% of the sweep's damage | looks: a short thrust backward, and a puff of grey dust at the butt of the spear, 2 meters long. |
+| Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3 meters beyond and striking it from behind for 50% more damage | looks: the spear is planted before the enemy and you pass over its head; where you strike it from behind, grey runs out from a wound in its back. |
+| Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for 100% weapon damage | looks: a crack runs on from the point of the spear, as long as it strikes, ribs of bone snap up along it, and dirty frost lies in it. |
+| Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back to you, striking everything between | looks: the spear stands slanting in the floor with dust running off it; called back, it comes through everyone butt first, with the same line of dust. |
+| Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters | same look, because the horse stays under you for as long as the ride lasts, and each kill already sends you its pale breath. |
+
+### Death Crossbow
+
+| Enchantment | What it changes |
+|---|---|
+| When Carrion Crows ends, the flock strikes every enemy within 5 meters of you for 60%-100% weapon damage | looks: the six crows draw together into one low wheel of wings round you, as wide as it strikes; torn feathers fly off it, and off everyone it strikes. |
+| Your Coffin Nail passes through every enemy in its line and nails each, but deals 20%-30% less damage | looks: every enemy on the line has a nail and a broken board of its own. |
+| Your Coffin Nail's critical strikes give you 2-3 Fervour | same look, because Fervour is read from the bar on the screen and the nail does nothing else. |
+| None Spared's bolts pass through every enemy between you and the enemy each is loosed at, but deal 20% less damage | looks: each bolt draws a long pale line through everyone it passes, and the line falls to dust. |
+| Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more | looks: a further candle stands in the uneven groups for each bolt that is added, and goes out with it. |
+| Every bolt of None Spared has 100% Necrosis chance | looks: grey rot runs out from the wound of every bolt and stays while the enemy carries it. |
+| Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | looks: several low bolts leave together, and a crooked seam of rime runs along under each. |
+| Parting Shot leaps backward, away from where you aim, and looses its bolt at the nearest enemy to where you left | looks: you leap backward with your face to the enemy and shoot between your feet; the seam of rime starts where you stood. |
+| Your Effigy looses a bolt at the nearest enemy within 14 meters every second for 40%-60% weapon damage | looks: the dried corpse holds a crossbow, turns stiffly to the nearest enemy and shoots once a second. |
+
 ### Death, every weapon's aura
 
 | Enchantment | What it changes |

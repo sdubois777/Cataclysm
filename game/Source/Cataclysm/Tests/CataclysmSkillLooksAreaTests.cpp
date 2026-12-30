@@ -258,6 +258,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const bool bStrike = Skill->IsA<UCataclysmStrikeSkill>();
 			const bool bMoves = Skill->IsA<UCataclysmMovementSkill>();
 			const bool bThrows = Skill->IsA<UCataclysmProjectileSkill>();
+			// PARTING SHOT STRIKES WITH A BOLT that flies from where it lands: its radius says how far off an enemy may stand, and is no circle.
+			const bool bLoosesABolt = bMoves && CastChecked<UCataclysmMovementSkill>(Skill)->LoosesBolts();
 			const bool bCircle = Reach > 0.0f && (bStrike || bMoves) && Parts[2] != TEXT("Ultimate") || Parts[2] == TEXT("Ultimate") && bStrike;
 
 			// WHERE IT STRIKES: a strike from its user, ahead of it; a movement round where it comes down, to the side of its way.
@@ -332,6 +334,21 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			const bool bStruckOutside = Outside && WasStruck(Outside);
 			const bool bStruckInsideByNow = Inside && WasStruck(Inside);
 			Clock.Run((bMoves ? 1.6f : 1.0f) - BeforeTheGroundStrikes);
+			// THE CLOCK FLIES NO SHOT, so the bolt is flown here, for as long as it needs to the edge of its reach.
+			if (bLoosesABolt)
+			{
+				constexpr float Step = 0.02f;
+				int32 Bolts = 0;
+				for (float Flown = 0.0f; Flown < 1.0f; Flown += Step)
+				{
+					for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+					{
+						Bolts += Flown <= 0.0f ? 1 : 0;
+						It->Step(Step);
+					}
+				}
+				TestEqual(*(What + TEXT(": one bolt is in the air")), Bolts, 1);
+			}
 			// WHOM IT DRAGS: the one inside its reach, or the one that a blow landed on while a buff lasts (Death Grip).
 			const AActor* Pulled = Inside;
 			FVector PulledStood = InsideStood;
@@ -348,7 +365,7 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			{
 				++Probed;
 				TestTrue(*(What + TEXT(": an enemy just inside its reach is struck")), bToBurning ? bStruckInsideByNow : WasStruck(Inside));
-				TestFalse(*(What + TEXT(": and one just outside is not")), bStruckOutside);
+				TestFalse(*(What + TEXT(": and one just outside is not")), bLoosesABolt ? WasStruck(Outside) : bStruckOutside);
 			}
 
 			// WHAT LOOKS MADE OF MODELS SHOW OF THE WAY AN ENEMY WAS DRAGGED, drag by drag: such a look says its two ends and no length.
@@ -399,7 +416,8 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				// An aura and a summons reach as far as their radius too. What makes terrain is as large as that.
 				const bool bByItsRadius = Reach > 0.0f && (bStrike || bMoves || bThrows || Skill->Params.TerrainSizeCm <= 0.0f);
 				// A SHOT THAT STOPS AT THE FIRST IT MEETS is as wide as any shot; the row's radius is then its burst where it stops.
-				const bool bStopsAtTheFirst = bThrows && One.Moment == ECataclysmVisualMoment::Flight && Skill->Params.Pierce <= 0;
+				// SO IS A LEAP'S BOLT, which strikes one enemy and no other.
+				const bool bStopsAtTheFirst = One.Moment == ECataclysmVisualMoment::Flight && (bLoosesABolt || bThrows && Skill->Params.Pierce <= 0);
 				// AND WHAT BURSTS ROUND EACH FIRE is as large as that burst, not as the circle in which fires are looked for.
 				const bool bBurstOfAFire = One.Moment == ECataclysmVisualMoment::Rupture && Skill->Params.ConsumeRadiusCm > 0.0f;
 				const float Should = bStopsAtTheFirst ? ACataclysmProjectile::DefaultBodyRadiusCm

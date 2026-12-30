@@ -43,7 +43,8 @@ def pictures(name, rate=60):
                                               ("SkeletalMage", {"Rises", "Waits", "Walks", "Throws", "FallsApart", "Flinches"}),
                                               ("BoneReaper", {"Rises", "Waits", "Strides", "Strikes", "FallsApart", "Flinches"})])
 def test_a_servant_has_its_six(servant, clips):
-    assert {name.rsplit("_", 1)[1] for name in dead.CLIPS if f"_{servant}_" in name} == clips
+    # THE LAST TWO ARE THE EFFIGY'S, which has the Husk's body.
+    assert {name.rsplit("_", 1)[1] for name in dead.CLIPS if f"_{servant}_" in name} - {"Offers", "Shoots"} == clips
 
 
 @pytest.mark.parametrize("name", dead.CLIPS)
@@ -560,3 +561,19 @@ def test_the_mages_bolt_leaves_his_open_mouth():
     mouth = own.add(place, own.turned(faces, dead.MOUTH))
     size = dead.HEIGHTS["SkeletalMage"] / 180.0
     assert dead.far((-across, forward, up), tuple(size * one for one in mouth)) < 2.0
+
+
+def test_the_effigy_is_the_husks_body_with_its_arms_open():
+    """It rises and falls apart as a Husk does, never walks, and holds the crossbow in a shut right hand."""
+    row = row_of("Effigy")
+    assert dict(re.findall(r"\.(\w+) = CATACLYSM_SERVANT_CLIP\(\"(\w+)\"\)", row)) == {
+        "Rises": "Husk_Rises", "Waits": "Husk_Offers", "Strikes": "Husk_Shoots", "FallsApart": "Husk_FallsApart", "Flinches": "Husk_Flinches"}
+    assert number(row, "SkeletalSize") == dead.HEIGHTS["Husk"]
+    for second in (0.0, 0.7, 1.5, 2.4):
+        at = dead.pose(BASE, PARENTS, "AS_Husk_Offers", second)
+        assert at["hand_l"][0][0] - at["hand_r"][0][0] > 100.0
+    ends = [dead.pose(BASE, PARENTS, name, second) for name, second in (("AS_Husk_Offers", 0.0), ("AS_Husk_Offers", 2.4), ("AS_Husk_Shoots", 0.0), ("AS_Husk_Shoots", 0.9))]
+    for one in ends[1:]:
+        same(ends[0], one, 0.1)
+    shoots = dead.pose(BASE, PARENTS, "AS_Husk_Shoots", 0.4)
+    assert shoots["hand_r"][0][1] > shoots["spine_05"][0][1] + 35.0
