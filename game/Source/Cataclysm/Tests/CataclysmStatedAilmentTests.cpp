@@ -89,6 +89,12 @@ namespace CataclysmStatedAilmentTest
 			System->SetStatInputs(MoveTemp(Inputs));
 		}
 
+		/** The 50 Fervour one Ultimate costs, and none left over. A body begins with none, and a use it cannot pay for is refused. */
+		void HoldsWhatAnUltimateCosts() const
+		{
+			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		}
+
 		template <typename T>
 		T* Learns(ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* TagCell) const
 		{
@@ -316,6 +322,7 @@ CATACLYSM_STATED_AILMENT_TEST(FCataclysmStatedEveryBlowTest,
 		const FStatedBody User(World, FVector::ZeroVector);
 		const FStatedBody Enemy(World, FVector(1.5f * StatedMetre, 0.0f, 0.0f));
 		User.HasChance(TEXT("Bleed"), 10.0f);
+		User.HoldsWhatAnUltimateCosts();
 		const UCataclysmSelfBuffSkill* Fury = User.Learns<UCataclysmSelfBuffSkill>(ECataclysmAbilitySlot::Ultimate,
 			TEXT("Duration=6; EveryBlow=1; Ailment=Bleed; AilmentChance=50"),
 			TEXT("Item.Weapon.Fist, Element.War, Type.Buff, Slot.Ultimate"));
@@ -354,6 +361,7 @@ CATACLYSM_STATED_AILMENT_TEST(FCataclysmStatedBuriedWeaponTest,
 		User.HasChance(TEXT("Bleed"), Own);
 		if (bBuff)
 		{
+			User.HoldsWhatAnUltimateCosts();
 			const UCataclysmSelfBuffSkill* Fury = User.Learns<UCataclysmSelfBuffSkill>(ECataclysmAbilitySlot::Ultimate,
 				TEXT("Duration=6; EveryBlow=1; Ailment=Bleed; AilmentChance=50"),
 				TEXT("Item.Weapon.Fist, Element.War, Type.Buff, Slot.Ultimate"));
