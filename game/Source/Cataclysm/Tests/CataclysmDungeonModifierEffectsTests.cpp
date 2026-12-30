@@ -28,6 +28,7 @@
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "Interface/CataclysmBossBar.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -72,7 +73,6 @@
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
-#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
 #include "UObject/UObjectIterator.h"
@@ -13149,6 +13149,27 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and the same one"), Mode->NecroticGroundFogNow() == Fog);
 	TestTrue(TEXT("lying where it was laid"), Fog->GetActorLocation().Equals(LaidAt));
 	TestEqual(TEXT("and the rule put down no ground zone: the fog is not patches"), ZonesOnTheFloor(World), 0);
+
+	// GROUND THAT HURTS IS THE FLOOR ITSELF AND LIES UNDER THE FOG, so the fog thins out over it for as long as it is there.
+	TestEqual(TEXT("nothing hurts here yet, and the fog is as thick everywhere"), Fog->ThinnedOver().Num(), 0);
+	const FVector Hurts = Player.Character->GetActorLocation() + FVector(500.0, 0.0, 0.0);
+	ACataclysmGroundZone* const Zone = ACataclysmGroundZone::SpawnForTheFloor(ACataclysmFloorHazardSource::ForFloor(World), Hurts, Hurts,
+																			 300.0f, 5.0f, /*bAffectsEveryone=*/false, FName(TEXT("Death")));
+	if (!TestNotNull(TEXT("set-up: ground that hurts"), Zone))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestTrue(TEXT("**the fog thins out over ground that hurts, as far as that reaches**"),
+			 Fog->ThinnedOver().Num() == 1 && Fog->ThinnedOver()[0].Equals(FVector(Hurts.X, Hurts.Y, 300.0), 1.0));
+	if (UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(Sheets->GetMaterial(0)))
+	{
+		TestTrue(TEXT("**and its look is told so**"),
+				 FVector(Paint->K2_GetVectorParameterValue(TEXT("Thin0"))).Equals(FVector(Hurts.X, Hurts.Y, 300.0), 1.0));
+	}
+	Zone->Destroy();
+	Beat(Mode, 1);
+	TestEqual(TEXT("and it closes again when that is gone"), Fog->ThinnedOver().Num(), 0);
 
 	// THE PANEL SAYS WHAT THE FOG DOES TO EACH SIDE AND COUNTS NOTHING; it said "N of 12" while the fog was patches.
 	const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
@@ -52477,6 +52498,23 @@ namespace CataclysmDungeonModifierEffectsTest
 		return Allowed;
 	}
 
+	/** How near the two nearest of the floor's creatures stand to each other. */
+	double ClosestTwoOfTheSwarm(const ACataclysmDungeonGameMode* Mode)
+	{
+		double Closest = UE_BIG_NUMBER;
+		for (int32 One = 0; One < Mode->FloorEnemies.Num(); ++One)
+		{
+			for (int32 Other = 0; Other < One; ++Other)
+			{
+				if (IsValid(Mode->FloorEnemies[One]) && IsValid(Mode->FloorEnemies[Other]))
+				{
+					Closest = FMath::Min(Closest, FVector::Dist2D(Mode->FloorEnemies[One]->GetActorLocation(), Mode->FloorEnemies[Other]->GetActorLocation()));
+				}
+			}
+		}
+		return Closest;
+	}
+
 	/** A dungeon game mode on floor 2 carrying these rows, with its creatures cleared so nothing stands in the way. */
 	ACataclysmDungeonGameMode* AnObstacleFloor(FAutomationTestBase& Test, UWorld* World, const FPossessedPlayer& Player,
 											   const TArray<FName>& Rows)
@@ -52836,10 +52874,14 @@ bool FCataclysmCryptquakeCollapsesTest::RunTest(const FString& Parameters)
 		const FIntPoint Cell = Mode->CurrentFloor->CellOfWorld(Creature->GetActorLocation());
 		TestTrue(TEXT("on floor"), Mode->CurrentFloor->GetPlan().IsFloor(Cell));
 		TestFalse(TEXT("not in the pit"), Warning->IsInThePit(Creature->GetActorLocation()));
+		// IT HAS THE BODY OF A RISEN OF THE DEATH ARENA AND IS NONE: nothing on the screen may call it one.
+		TestEqual(TEXT("**no \"Risen\" under its bar**"), UCataclysmCombatOverlay::RisenTextFor(Creature), FString());
+		TestFalse(TEXT("**and it is none of a boss fight's creatures**"), UCataclysmBossBar::RaisedByTheFight(Creature));
 		Stood.Add(Cell);
 	}
 	TestEqual(TEXT("the whole swarm"), Swarm, Effects::CryptquakeCreaturesPerSection);
 	TestTrue(FString::Printf(TEXT("in %d different cells round it"), Stood.Num()), Stood.Num() >= 3);
+	TestTrue(TEXT("no two in one place"), ClosestTwoOfTheSwarm(Mode) >= 2.0 * Effects::CryptquakeSwarmRoomCm - 1.0);
 	TestEqual(TEXT("which do not hold the floor uncleared"), Mode->LivingFloorEnemies(), 0);
 	TestEqual(TEXT("nor Lightforged Walls shut"), Mode->LightforgedWallsStanding(), 0);
 	TestEqual(TEXT("the panel"), Mode->LiveCountsForTheFloor().FindRef(CryptquakeRow),
@@ -52944,9 +52986,15 @@ bool FCataclysmCryptquakePitOutlineTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// WITH FLOOR ALL ROUND IT, so that whoever is put out of it has somewhere to stand.
+	int32 Open = -1;
+	const FIntPoint Middle = MostOpenCell(Mode->CurrentFloor->GetPlan(), Open);
+	if (!TestTrue(FString::Printf(TEXT("set-up: an open area %d cells each way"), Open), Open >= 3))
+	{
+		return false;
+	}
 	ACataclysmFloorObstacle* const Pit = ACataclysmFloorObstacle::Place(
-		World, *Mode->CurrentFloor, ObstacleBlock(Mode->CurrentFloor->GetPlan().Entrance, 2, 2), ECataclysmObstacleKind::Pit, CryptquakeRow,
-		FName(TEXT("Death")));
+		World, *Mode->CurrentFloor, ObstacleBlock(Middle, 2, 2), ECataclysmObstacleKind::Pit, CryptquakeRow, FName(TEXT("Death")));
 	if (!TestNotNull(TEXT("a pit was placed"), Pit))
 	{
 		return false;
@@ -52957,15 +53005,8 @@ bool FCataclysmCryptquakePitOutlineTest::RunTest(const FString& Parameters)
 	const auto Stops = [&](double X, double Y)
 	{
 		const FVector Where = FVector(Pit->GetActorLocation().X + X * Half, Pit->GetActorLocation().Y + Y * Half, Pit->FloorHeight() + 100.0);
-		for (const TObjectPtr<UBoxComponent>& Blocker : Pit->PitBlockers())
-		{
-			if (Blocker->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
-				&& Blocker->OverlapComponent(Where, FQuat::Identity, FCollisionShape::MakeSphere(1.0f)))
-			{
-				return true;
-			}
-		}
-		return false;
+		return Pit->PitBlocker() && Pit->PitBlocker()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
+			&& Pit->PitBlocker()->OverlapComponent(Where, FQuat::Identity, FCollisionShape::MakeSphere(1.0f));
 	};
 	for (const double Side : {-1.0, 1.0})
 	{
@@ -52981,6 +53022,71 @@ bool FCataclysmCryptquakePitOutlineTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("its middle stops a step"), Stops(0.0, 0.0));
 	const UCataclysmPitNavigationBlock* const Hole = Cast<UCataclysmPitNavigationBlock>(Pit->NavigationBlock());
 	TestTrue(TEXT("and the hole in the navigation mesh has the same eight sides"), Hole && Hole->Corners.Num() == 8);
+
+	// WHOEVER A SKILL PUTS INTO IT IS PUT OUT AT ITS EDGE, which `UWorld::FindTeleportSpot` tries once: a user who goes to its
+	// shot over the pit, a pulled enemy. With several bodies that crossed, their ways out were added up and it found nothing.
+	const double PlayersZ = CellAtThePlayersHeight(Mode, Player, Middle).Z;
+	const auto At = [&](double X, double Y) { return FVector(Pit->GetActorLocation().X + X, Pit->GetActorLocation().Y + Y, PlayersZ); };
+	FVector Beside = At(600.0, 0.0);
+	TestTrue(TEXT("CONTROL: beside the pit there is room where it was asked for"),
+			 World->FindTeleportSpot(Player.Character, Beside, FRotator::ZeroRotator) && FVector::Dist2D(Beside, At(600.0, 0.0)) < 1.0);
+	for (const FVector2D& Into : {FVector2D(200.0, 200.0), FVector2D(150.0, 0.0), FVector2D(-150.0, 0.0), FVector2D(60.0, -300.0)})
+	{
+		FVector Spot = At(Into.X, Into.Y);
+		const bool bFound = World->FindTeleportSpot(Player.Character, Spot, FRotator::ZeroRotator);
+		TestTrue(FString::Printf(TEXT("**(%.0f, %.0f) from its middle: room is found, at (%.0f, %.0f)**"), Into.X, Into.Y,
+								 Spot.X - Pit->GetActorLocation().X, Spot.Y - Pit->GetActorLocation().Y), bFound);
+		TestFalse(TEXT("outside the pit"), Pit->IsInThePit(Spot));
+		TestTrue(TEXT("at its nearest edge and on the floor"), FVector::Dist2D(Spot, At(Into.X, Into.Y)) < 320.0 && FMath::Abs(Spot.Z - PlayersZ) < 5.0);
+	}
+	return true;
+}
+
+// NEVER TWO OF THE SWARM IN ONE PLACE. Where there is no room the rest wait below and come when it is free.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCryptquakeCrowdedRimTest,
+	"Cataclysm.DungeonModifierEffects.CryptquakesSwarmWaitsForRoomRatherThanStandingInEachOther",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCryptquakeCrowdedRimTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AnObstacleFloor(*this, World, Player, {CryptquakeRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	ACataclysmFloorObstacle* const Pit = BeatUntilAWarning(Mode, BeatsFor(Effects::CryptquakeSecondsBetween) + 40);
+	if (!TestNotNull(TEXT("a warning was placed"), Pit))
+	{
+		return false;
+	}
+	Beat(Mode, WarningBeats());
+	if (!TestFalse(TEXT("set-up: it collapsed"), Pit->IsWarning()))
+	{
+		return false;
+	}
+	// FAR MORE THAN CAN STAND THERE. Nothing walks in this world, so whoever has come stays where it is.
+	constexpr int32 Many = 200;
+	Pit->StillToCome = Many;
+	Beat(Mode, 4);
+	const int32 Waiting = Pit->StillToCome;
+	TestTrue(FString::Printf(TEXT("some came and %d still wait"), Waiting), Waiting > 0 && Waiting < Many);
+	TestTrue(FString::Printf(TEXT("**no two in one place: the nearest stand %.0f cm apart**"), ClosestTwoOfTheSwarm(Mode)),
+			 ClosestTwoOfTheSwarm(Mode) >= 2.0 * Effects::CryptquakeSwarmRoomCm - 1.0);
+
+	Mode->ClearFloorEnemies();
+	Beat(Mode, 1);
+	TestTrue(TEXT("**as soon as there is room the next come**"), Pit->StillToCome < Waiting);
 	return true;
 }
 
@@ -54521,6 +54627,17 @@ bool FCataclysmCryptquakeAgainstRockTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("and not in the pit"), Pit.Contains(Cell));
 		TestTrue(TEXT("and within two cells of the pit's edge"),
 				 Cell.X >= Pit[0].X - 2 && Cell.X <= Pit[0].X + 3 && Cell.Y >= Pit[0].Y - 2 && Cell.Y <= Pit[0].Y + 3);
+	}
+	TestTrue(TEXT("no two of them in one place"), ClosestTwoOfTheSwarm(Mode) >= 2.0 * Effects::CryptquakeSwarmRoomCm - 1.0);
+	// WHOEVER HAD NO ROOM COMES WHEN THOSE BEFORE IT HAVE GONE, which here they do only because they are taken away.
+	for (int32 Left = 8; Left > 0 && Warning->StillToCome > 0; --Left)
+	{
+		Mode->ClearFloorEnemies();
+		Beat(Mode, 1);
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->FloorEnemies)
+		{
+			Swarm += IsValid(Creature) ? 1 : 0;
+		}
 	}
 	TestEqual(TEXT("the whole swarm came, though one side of the pit is rock"), Swarm,
 			  Effects::CryptquakeCreaturesPerSection);

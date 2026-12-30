@@ -8,7 +8,6 @@
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
-#include "Components/BoxComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -17,6 +16,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NavAreas/NavArea_Null.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 const FName ACataclysmFloorObstacle::PillarProfile(TEXT("BlockAll"));
@@ -140,43 +140,12 @@ void ACataclysmFloorObstacle::Raise()
 	}
 	else
 	{
-		// THE FLOOR FALLS IN, and what no one sees stops a step at its rim: full height, so the Warden's charge meets it,
-		// and "InvisibleWall", so a shot's Visibility trace passes over.
-		FellAt = static_cast<float>(GetWorld()->GetTimeSeconds());
-		DrawThePit();
-		// EIGHT SIDES OUT OF FOUR BOXES: two that cross, and the same two turned by half a right angle for the corners.
-		const float Corner = HalfWidth * PitCornerShare;
-		const FVector2D Straight(HalfWidth, Corner);
-		const FVector2D Slanted((HalfWidth + Corner) * UE_INV_SQRT_2, (HalfWidth - Corner) * UE_INV_SQRT_2);
-		for (int32 Side = 0; Side < 4; ++Side)
-		{
-			UBoxComponent* const Blocker = NewObject<UBoxComponent>(this, *FString::Printf(TEXT("PitBlocker%d"), Side));
-			Blocker->SetCanEverAffectNavigation(false);
-			Blocker->SetMobility(EComponentMobility::Movable);
-			// THE OBSTACLE NEVER MOVES, so a box placed once in the world is where it stays.
-			Blocker->SetWorldLocationAndRotation(FVector(GetActorLocation().X, GetActorLocation().Y, FloorZ + Tall * 0.5f),
-												 FRotator(0.0f, 45.0f * Side, 0.0f));
-			Blocker->SetBoxExtent(FVector(Side % 2 == 0 ? Straight : Slanted, Tall * 0.5f), /*bUpdateOverlaps=*/false);
-			Blocker->SetCollisionProfileName(PitProfile);
-			AddInstanceComponent(Blocker);
-			Blocker->RegisterComponent();
-			Blockers.Add(Blocker);
-		}
+		OpenThePit();
 	}
 
 	// AND OFF THE NAVIGATION MESH. Half its width each way and half the wall height up and down from the floor, which
 	// holds the walking surface at the floor's height.
-	if (Kind == ECataclysmObstacleKind::Pit)
-	{
-		UCataclysmPitNavigationBlock* const Hole = NewObject<UCataclysmPitNavigationBlock>(this, TEXT("ObstacleNavigationBlock"));
-		for (const FVector2D& One : {FVector2D(1.0, PitCornerShare), FVector2D(PitCornerShare, 1.0), FVector2D(-PitCornerShare, 1.0), FVector2D(-1.0, PitCornerShare),
-									 FVector2D(-1.0, -PitCornerShare), FVector2D(-PitCornerShare, -1.0), FVector2D(PitCornerShare, -1.0), FVector2D(1.0, -PitCornerShare)})
-		{
-			Hole->Corners.Add(FVector2D(GetActorLocation()) + One * HalfWidth);
-		}
-		NavBlock = Hole;
-	}
-	else
+	if (!NavBlock)
 	{
 		NavBlock = NewObject<UNavModifierComponent>(this, TEXT("ObstacleNavigationBlock"));
 	}
@@ -184,6 +153,48 @@ void ACataclysmFloorObstacle::Raise()
 	NavBlock->SetAreaClass(UNavArea_Null::StaticClass());
 	AddInstanceComponent(NavBlock);
 	NavBlock->RegisterComponent();
+}
+
+void ACataclysmFloorObstacle::OpenThePit()
+{
+	FellAt = static_cast<float>(GetWorld()->GetTimeSeconds());
+	DrawThePit();
+
+	TArray<FVector2D> Corners;
+	for (const FVector2D& One : {FVector2D(1.0, PitCornerShare), FVector2D(PitCornerShare, 1.0), FVector2D(-PitCornerShare, 1.0), FVector2D(-1.0, PitCornerShare),
+								 FVector2D(-1.0, -PitCornerShare), FVector2D(-PitCornerShare, -1.0), FVector2D(PitCornerShare, -1.0), FVector2D(1.0, -PitCornerShare)})
+	{
+		Corners.Add(One * HalfWidth);
+	}
+
+	// WHAT NO ONE SEES STOPS A STEP AT ITS RIM: as high as a wall, so the Warden's charge meets it, and "InvisibleWall", so a
+	// shot's Visibility trace passes over. ONE CONVEX BODY AND NOT SEVERAL THAT CROSS: `UWorld::FindTeleportSpot`, which takes
+	// a user to its shot and a pulled enemy to its place, adds up the ways out of every body it lies in, and tries that once.
+	// AS DEEP AS IT IS HIGH, so that the shortest way out of it leads aside and never down through the floor.
+	TArray<FVector> Points;
+	for (const FVector2D& Corner : Corners)
+	{
+		Points.Add(FVector(Corner, -ACataclysmDungeonFloor::WallHeightCm));
+		Points.Add(FVector(Corner, ACataclysmDungeonFloor::WallHeightCm));
+	}
+	Blocker = NewObject<UProceduralMeshComponent>(this, TEXT("PitBlocker"));
+	Blocker->bUseComplexAsSimpleCollision = false;
+	Blocker->SetCanEverAffectNavigation(false);
+	Blocker->SetMobility(EComponentMobility::Movable);
+	Blocker->SetHiddenInGame(true);
+	// THE OBSTACLE NEVER MOVES, so a body placed once in the world is where it stays.
+	Blocker->SetWorldLocation(FVector(GetActorLocation().X, GetActorLocation().Y, FloorZ));
+	Blocker->SetCollisionProfileName(PitProfile);
+	Blocker->AddCollisionConvexMesh(Points);
+	AddInstanceComponent(Blocker);
+	Blocker->RegisterComponent();
+
+	UCataclysmPitNavigationBlock* const Hole = NewObject<UCataclysmPitNavigationBlock>(this, TEXT("ObstacleNavigationBlock"));
+	for (const FVector2D& Corner : Corners)
+	{
+		Hole->Corners.Add(FVector2D(GetActorLocation()) + Corner);
+	}
+	NavBlock = Hole;
 }
 
 bool ACataclysmFloorObstacle::IsInThePit(const FVector& Where, float BeyondCm) const

@@ -8,8 +8,8 @@
 #include "CataclysmFloorObstacle.generated.h"
 
 class ACataclysmDungeonFloor;
-class UBoxComponent;
 class UDecalComponent;
+class UProceduralMeshComponent;
 class UStaticMeshComponent;
 
 /** What an obstacle placed during play is. */
@@ -43,7 +43,7 @@ public:
  * it, not by rebuilding the floor's geometry. Three things close it, and each answers a different reader:
  *
  * - ITS COLLISION stops the player's keyboard movement and every creature's capsule. A pillar's mesh blocks with the
- *   "BlockAll" profile, so a shot stops on it too. A pit's blocker is four boxes of the full wall height with the engine's
+ *   "BlockAll" profile, so a shot stops on it too. A pit's blocker is one body of the full wall height with the engine's
  *   "InvisibleWall" profile -- WorldStatic, Visibility ignored, everything else blocked -- so a shot, which finds walls
  *   on the Visibility channel (`ACataclysmProjectile::TraceStep`), flies over it. Full height, because the Abyssal
  *   Warden's charge looks for WorldStatic objects with a sphere at body height and passes under anything shorter.
@@ -59,7 +59,7 @@ public:
  * collision, no navigation change -- and `Raise` turns it into the obstacle when the warning is over.
  *
  * A PIT IS A PICTURE WITH DEPTH ON THE FLOOR, `M_Death_BonePit`: eight sided, torn, 1.5 m deep and full of old bones. WHAT
- * STOPS A STEP IS WHAT IS SEEN TO BE OPEN: its boxes and its part of the navigation mesh have the same eight sides. Until
+ * STOPS A STEP IS WHAT IS SEEN TO BE OPEN: its body and its part of the navigation mesh have the same eight sides. Until
  * 2026-12-30 it was the engine's grey cube pressed flat, with a square blocker; the owner: "still doesn't do anything and
  * is just grey squares that block your movement instead of pits of bone". A game without the picture shows nothing there.
  */
@@ -103,8 +103,11 @@ public:
 	/** Its navigation modifier, or null while it is a warning. */
 	UNavModifierComponent* NavigationBlock() const { return NavBlock; }
 
-	/** A raised pit's collision, four boxes that together have its eight sides. Empty for a pillar, whose mesh collides. */
-	const TArray<TObjectPtr<UBoxComponent>>& PitBlockers() const { return Blockers; }
+	/** A raised pit's collision, one convex body with its eight sides. Null for a pillar, whose mesh collides. */
+	UProceduralMeshComponent* PitBlocker() const { return Blocker; }
+
+	/** How many of the creatures that come out of it have not come yet, because no place round it had room. The game mode's. */
+	int32 StillToCome = 0;
 
 	/** What a pillar draws. Hidden for a pit. */
 	UStaticMeshComponent* Shape() const { return Drawn; }
@@ -149,7 +152,7 @@ private:
 	TObjectPtr<UStaticMeshComponent> Drawn;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
-	TArray<TObjectPtr<UBoxComponent>> Blockers;
+	TObjectPtr<UProceduralMeshComponent> Blocker;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UDecalComponent> PitPicture;
@@ -170,6 +173,9 @@ private:
 	float FellAt = 0.0f;
 	/** A quarter turn or several, so that no two pits look the same. Its eight sides fit all of them. */
 	int32 QuarterTurns = 0;
+
+	/** The floor falls in: the pit's picture, what stops a step at its rim, and its part of the navigation mesh. */
+	void OpenThePit();
 
 	/** Sets what a pillar draws: the thin plate of its warning, or its full height. */
 	void DrawAs(bool bFullHeight);

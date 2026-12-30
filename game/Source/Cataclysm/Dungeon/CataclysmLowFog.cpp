@@ -2,11 +2,14 @@
 
 #include "Dungeon/CataclysmLowFog.h"
 
+#include "AbilitySystem/CataclysmBurningFloor.h"
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 
@@ -135,6 +138,30 @@ void ACataclysmLowFog::PutOnItsLook()
 	UMaterialInstanceDynamic* const Paint = UMaterialInstanceDynamic::Create(Look, this);
 	Paint->SetScalarParameterValue(TEXT("Most"), MostEachHides);
 	Paint->SetScalarParameterValue(TEXT("Bright"), Bright);
+	Paint->SetScalarParameterValue(TEXT("Left"), LeftOverWhatHurts);
 	Drawn->SetMaterial(0, Paint);
 	Drawn->SetVisibility(true);
+}
+
+void ACataclysmLowFog::ThinOverWhatHurts(const FVector& Near)
+{
+	Thinned.Reset();
+	for (TActorIterator<ACataclysmGroundZone> It(GetWorld()); It; ++It)
+	{
+		if (IsValid(*It) && It->CanHurtThePlayer())
+		{
+			// A CIRCLE ROUND ALL OF IT, for a lane and a wedge too: a little fog less beside them hides nothing.
+			const FCataclysmBurningShape Shape = It->ShapeOnTheFloor();
+			Thinned.Add(FVector(Shape.Middle().X, Shape.Middle().Y, Shape.HalfSize().X));
+		}
+	}
+	Thinned.Sort([&Near](const FVector& A, const FVector& B) { return FVector::Dist2D(A, Near) - A.Z < FVector::Dist2D(B, Near) - B.Z; });
+	Thinned.SetNum(FMath::Min(Thinned.Num(), MostThinned));
+	if (UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(Drawn->GetMaterial(0)))
+	{
+		for (int32 Each = 0; Each < MostThinned; ++Each)
+		{
+			Paint->SetVectorParameterValue(*FString::Printf(TEXT("Thin%d"), Each), Thinned.IsValidIndex(Each) ? FLinearColor(Thinned[Each]) : FLinearColor(0.0f, 0.0f, 0.0f));
+		}
+	}
 }

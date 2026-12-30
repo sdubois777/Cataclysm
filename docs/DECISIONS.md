@@ -27,7 +27,8 @@ everything under one flat colour.
 - **It is banks of fog that drift low over the floor**, with bare floor between them, in three layers at 14, 30 and 48 cm: below the knee, so enemies stand out
   of it.
 - **It hides at most 39% of the floor where it is thickest.** In a drawing of it from the game's camera that was 11% on the average.
-- **Every effect and every red warning is drawn over it**, so a warning looks the same on a floor with the fog as on any other.
+- **Red warnings and the effects of skills are drawn over it.** Ground that hurts is the floor itself and lies under it, so over such ground the fog thins out
+  to less than a third of its strength.
 - **What it does stays:** the whole floor counts as fog, with the healing cut, the burn and the regeneration of the row.
 
 **Whose decision.** The words above are the owner's. Every number is the working session's judgement: eight skeletons because the owner kills about sixty

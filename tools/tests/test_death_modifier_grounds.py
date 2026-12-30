@@ -85,6 +85,13 @@ def test_the_fog_is_low_and_thin():
     assert "DrawnBeforeWarnings - 3" in FOG_CPP, "the fog lies over the red warnings"
 
 
+def test_the_fog_thins_out_over_ground_that_hurts():
+    """That ground is the floor itself and so lies under the fog. The coordinating session: at most a third of the fog's strength is left there."""
+    assert numbers("FOG_NUMBERS")["Left"] == constant(FOG_H, "LeftOverWhatHurts") <= 1 / 3
+    assert int(re.search(r"THIN = tuple\(.*range\((\d+)\)", SCRIPT)[1]) == constant(FOG_H, "MostThinned")
+    assert 'TEXT("Thin%d")' in FOG_CPP and '"Thin{each}"' in SCRIPT
+
+
 def test_a_warning_on_the_ground_is_the_same_on_a_floor_with_the_fog():
     """Under the height fog a warning's picture on the floor was hidden with the floor, so another was put over it. Nothing is hidden now."""
     marker = (GAME / "AbilitySystem/CataclysmTelegraphMarker.cpp").read_text(encoding="utf-8")
