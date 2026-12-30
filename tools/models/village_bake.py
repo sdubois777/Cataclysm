@@ -108,7 +108,8 @@ def main():
     kit.fresh_scene()
     kit.use_graphics_card(4)
     record = folder / "pictures.json"
-    heights = json.loads(record.read_text()) if record.exists() else {}
+    # A run that draws only some pictures keeps what the list says of the others.
+    heights = json.loads(record.read_text())["height_cm"] if record.exists() else {}
     trodden = None
     for name, (make, layers) in MAKERS.items():
         if name not in only and not (name == "trodden" and "road" in only):

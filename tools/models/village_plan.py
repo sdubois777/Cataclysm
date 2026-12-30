@@ -82,10 +82,12 @@ ODD = ("spade", "bucket", "crate", "skulls", "skulls", "spade")
 #: What may lie on walked ground, because nothing stops at it and nothing is hidden by it
 PRINTS = ("prints_1", "prints_2", "prints_3")
 FLAT = LIDS + ("skulls", "loose_bones_1", "loose_bones_2", "loose_bones_3", "cloth_1", "cloth_2") + PRINTS
+#: What is laid on a way where its picture lacks small things, besides the trails: a cloth is the rarest
+LIE = LIDS + ("skulls", "loose_bones_1", "loose_bones_2", "loose_bones_3") * 2 + ("cloth_1", "cloth_2")
 #: A cart in its own measure: from, to along it, and half its width
 CART_BOX = (-4.0, 1.8, 1.2)
 #: No second heap of bones within this many metres: none comes twice in a view. No second house of the same make within this.
-BONES_APART, SAME_HOUSE_APART = 30.0, 44.0
+BONES_APART, SAME_HOUSE_APART, CLOTHS_APART = 30.0, 30.0, 30.0
 
 
 @dataclasses.dataclass
@@ -639,7 +641,7 @@ class Maker:
         for b in range(2, self.block.max() + 1):
             if b in self.fields or not (self.block == b).any():
                 continue
-            thick, skip, last = rng.uniform(0.45, 1.0), rng.uniform(0, 10), None
+            thick, skip, last = rng.uniform(0.75, 1.0), rng.uniform(0, 6), None
             for p in self.band(b, 1.2, 2.6):
                 to = self.to_way[self.fine(p)]
                 # NOT at the near side of a way: the roof would stand between the camera and the way.
@@ -649,11 +651,11 @@ class Maker:
                     sheds.pop()
                     last, skip = p, rng.uniform(12, 22)
                 elif rng.random() > thick:
-                    last, skip = p, rng.uniform(6, 16)
+                    last, skip = p, rng.uniform(5, 11)
                 else:
                     house = self.house(p, b)
                     if house is not None:
-                        last, skip = p, FORMS[house.form][1] / 2 + rng.uniform(5, 14) / thick
+                        last, skip = p, FORMS[house.form][1] / 2 + rng.uniform(5, 9) / thick
 
     def house(self, p, block):
         rng = self.rng
@@ -847,6 +849,8 @@ class Maker:
             if not len(lacking):
                 break
             new = np.zeros((0, 2))
+            trails = [(t.x, t.y) for t in self.things if t.name in PRINTS]
+            cloths = [(t.x, t.y) for t in self.things if t.name.startswith("cloth")]
             for k in lacking:
                 # What was just laid down for its neighbours lies in this cell's picture too.
                 for _ in range(int(LEAST_SMALL - small[k] - in_picture(players[k][None], new).sum())):
@@ -856,8 +860,17 @@ class Maker:
                     if p is None:
                         continue
                     # MOSTLY THE FEET of those who walked out of their graves and down to the city: a trail of them, 4 m long.
-                    trail = rng.random() < 0.75
-                    name = PRINTS[int(rng.integers(len(PRINTS)))] if trail else FLAT[int(rng.integers(len(FLAT) - len(PRINTS)))]
+                    # and never two trails side by side.
+                    trail = rng.random() < 0.5 and not any(np.hypot(q[0] - p[0], q[1] - p[1]) < 7.0 for q in trails)
+                    if trail:
+                        trails.append(p)
+                    name = PRINTS[int(rng.integers(len(PRINTS)))] if trail else LIE[int(rng.integers(len(LIE)))]
+                    if name.startswith("cloth"):
+                        # A CLOTH is the palest thing on a way: never two within `CLOTHS_APART`, so never two in one view.
+                        if any(np.hypot(q[0] - p[0], q[1] - p[1]) < CLOTHS_APART for q in cloths):
+                            name = LIE[int(rng.integers(len(LIE) - 2))]
+                        else:
+                            cloths.append(p)
                     self.things.append(Thing(name, float(p[0]), float(p[1]), float(-90 + rng.normal(0, 35) if trail else rng.uniform(0, 360)), "flat"))
                     new = np.vstack((new, p[None]))
 
@@ -881,9 +894,10 @@ class Maker:
     def set_pond(self):
         """A pond with ice in the widest garden that has room for it."""
         self.pond = None
-        room = np.where((self.fine_block > 1) & (blurred(self.taken.astype(float), 2.0) < 0.02), self.near, 0)
-        if room.max() > 9.5:
-            p, radius = self.places[np.unravel_index(room.argmax(), room.shape)], float(min(room.max() - 4.0, 9.0))
+        room = np.where(self.fine_block > 1, away_from(self.taken, 14), 0)
+        if room.max() > 7.0:
+            # It keeps 2.5 m from the ways and from everything that stands.
+            p, radius = self.places[np.unravel_index(room.argmax(), room.shape)], float(min(room.max() - 2.5, 9.0))
             self.pond = (float(p[0]), float(p[1]), radius)
             apart = np.linalg.norm(self.places - p, axis=-1)
             self.take(self.places[apart < radius + 1.5], True)
