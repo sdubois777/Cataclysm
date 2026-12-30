@@ -3992,7 +3992,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | Amice | +20 → 50 energy shield, +4 → 10 shield refill a second | energy shield builds |
 | Gloves | **Gauntlets** | +52 → 130 armor | tanks who give up damage here |
 |  | **Grips** | +4 → 10% attack speed | basic attacks and spinning skills |
-|  | **Handwraps** | +2 → 5% critical chance | critical hit builds |
+|  | **Handwraps** | +2 → 5% critical chance | critical strike builds |
 |  | **Vambraces** | +5 → 13 damage | everyone early, and big slow hits |
 |  | Bindings | +10 → 25% minion damage | minion builds |
 |  | Cerements | +4 → 10% damage over time | burn, bleed and poison builds |
@@ -4013,18 +4013,18 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | Baldric | +3 → 8% block chance | shield bearers, block builds |
 |  | Purse | +6 → 15% magic find | treasure hunters |
 | Ring | **Band** | +4 → 10 damage | anyone who hits; strongest early |
-|  | **Signet** | +6 → 15% critical damage | critical hit builds, late |
+|  | **Signet** | +6 → 15% critical damage | critical strike builds, late |
 |  | **Loop** | +24 → 60 health | anyone who dies too often |
 |  | **Circle** | +12 → 30 mana, +1 → 3 mana a second | casters who run dry |
 |  | Coil | +8 → 20% minion damage | minion builds |
 |  | Halo | +16 → 40 energy shield, +3 → 8 shield refill a second | energy shield builds |
 | Necklace | **Amulet** | +24 → 60 mana | mana for auras and costly skills |
-|  | **Pendant** | +2 → 5% critical chance | critical hit builds |
+|  | **Pendant** | +2 → 5% critical chance | critical strike builds |
 |  | **Torc** | +38 → 95 health | health builds |
 |  | **Locket** | +22 → 55 energy shield, +4 → 10 shield refill a second | energy shield builds |
 |  | Talisman | +4 → 10% minion attack speed | minion builds |
 |  | Charm | +4 → 10% longer damage over time | burn, bleed and poison builds |
-| Relic | **Idol** | +11 → 28% critical damage | critical hit builds |
+| Relic | **Idol** | +11 → 28% critical damage | critical strike builds |
 |  | **Fetish** | +4 → 10% area | you fight whole packs at once |
 |  | **Reliquary** | +4 → 10% cooldown reduction | your best skill is always on cooldown |
 |  | **Effigy** | +4 → 10% faster damage over time | burn, bleed and poison builds |
@@ -4074,10 +4074,10 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 | :-- | :-- | :-- | :-- |
 | Sword | **Sword** | +16 → 40 damage, +2 → 5% attack speed | steady, quick basic attacks |
 |  | Broadsword | +16 → 40 damage, +3 → 8% area | packs |
-|  | Falchion | +16 → 40 damage, +4 → 10% critical damage | critical hits |
+|  | Falchion | +16 → 40 damage, +4 → 10% critical damage | critical strikes |
 |  | Flayer | +16 → 40 damage, +3 → 8% damage over time | bleed and burn |
 |  | Rune Sword | +16 → 40 damage, +2 → 5% cooldown reduction | skills over basic attacks |
-| Dagger | **Dagger** | +10 → 25 damage, +3 → 8% critical chance | critical hits |
+| Dagger | **Dagger** | +10 → 25 damage, +3 → 8% critical chance | critical strikes |
 |  | Stiletto | +10 → 25 damage, +2 → 5% penetration | enemies with high resistances |
 |  | Kris | +10 → 25 damage, +6 → 15% damage over time | poison and burn |
 |  | Dirk | +10 → 25 damage, +4 → 10% attack speed | pure speed |
@@ -4088,13 +4088,13 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 |  | Bearded Axe | +16 → 40 damage, +1 → 3% penetration | enemies with high resistances |
 |  | Reaver | +16 → 40 damage, 1 → 3% of damage back as health | healing while you fight |
 | Fist | **Fist** | +12 → 30 damage, +4 → 10% attack speed | pure speed |
-|  | Knuckles | +12 → 30 damage, +8 → 20% critical damage | critical hits |
+|  | Knuckles | +12 → 30 damage, +8 → 20% critical damage | critical strikes |
 |  | Claws | +12 → 30 damage, +5 → 13% damage over time | bleed and burn |
 |  | Cestus | +12 → 30 damage, +4 → 10% area | packs |
 |  | Blood Wraps | +12 → 30 damage, 1 → 3% of damage back as health | healing while you fight |
 | Wand | **Wand** | +15 → 38 damage, +7 → 18% spell damage | pure spell damage |
 |  | Bone Wand | +15 → 38 damage, +8 → 20% minion damage | minions |
-|  | Focus Wand | +15 → 38 damage, +8 → 20% critical damage | critical hits |
+|  | Focus Wand | +15 → 38 damage, +8 → 20% critical damage | critical strikes |
 |  | Ember Wand | +15 → 38 damage, +5 → 13% damage over time | burning ground and burns |
 |  | Siphon Wand | +15 → 38 damage, 1 → 3% of damage back as mana | never out of mana |
 | Whip | **Whip** | +13 → 33 damage, +5 → 13% area | packs |
@@ -4107,7 +4107,7 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 |  | Buckler | +4 → 10% block chance, +3 → 8% evasion | dodge first, block second |
 |  | Spiked Shield | +4 → 10% block chance, 6 → 15% of each hit thrown back | pay back every hit |
 |  | Kite Shield | +4 → 10% block chance, +40 → 100 health | health builds |
-| Crossbow | **Crossbow** | +15 → 38 damage, +8 → 20% critical damage | critical hits |
+| Crossbow | **Crossbow** | +15 → 38 damage, +8 → 20% critical damage | critical strikes |
 |  | Repeater | +15 → 38 damage, +3 → 8% attack speed | faster shots |
 |  | Arbalest | +15 → 38 damage, +2 → 5% penetration | enemies with high resistances |
 |  | Barbed Crossbow | +15 → 38 damage, +5 → 13% damage over time | bleed and poison |
@@ -4115,9 +4115,9 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 | Greatsword | **Greatsword** | +62 → 155 damage | the plain hard hit |
 |  | Claymore | +54 → 135 damage, +6 → 15% area | packs |
 |  | Flamberge | +54 → 135 damage, +6 → 15% damage over time | bleed and burn |
-|  | Executioner's Sword | +54 → 135 damage, +8 → 20% critical damage | critical hits |
+|  | Executioner's Sword | +54 → 135 damage, +8 → 20% critical damage | critical strikes |
 |  | Zweihander | +54 → 135 damage, +4 → 10% attack speed | a faster swing |
-| Greataxe | **Greataxe** | +58 → 145 damage, +18 → 45% critical damage | critical hits |
+| Greataxe | **Greataxe** | +58 → 145 damage, +18 → 45% critical damage | critical strikes |
 |  | Headsman's Axe | +58 → 145 damage, +4 → 10% penetration | enemies with high resistances |
 |  | Moon Axe | +58 → 145 damage, +10 → 25% area | packs |
 |  | Bonecleaver | +58 → 145 damage, +16 → 40% minion damage | fights beside minions |
@@ -4125,18 +4125,18 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 | Spear | **Spear** | +52 → 130 damage, +4 → 10% penetration | enemies with high resistances |
 |  | Partisan | +52 → 130 damage, +10 → 25% area | packs |
 |  | Harpoon | +52 → 130 damage, +10 → 25% damage over time | bleed and burn |
-|  | Pike | +52 → 130 damage, +16 → 40% critical damage | critical hits |
+|  | Pike | +52 → 130 damage, +16 → 40% critical damage | critical strikes |
 |  | Glaive | +52 → 130 damage, +6 → 15% attack speed | faster thrusts |
 | Staff | **Staff** | +52 → 130 damage, +26 → 65% spell damage | pure spell damage |
 |  | Crook | +52 → 130 damage, +20 → 50% minion damage | minions |
 |  | Censer Staff | +52 → 130 damage, +12 → 30% damage over time | burn and poison |
 |  | Crosier | +52 → 130 damage, +10 → 25% area | packs |
 |  | Runestaff | +52 → 130 damage, +8 → 20% cooldown reduction | your best skill is always on cooldown |
-| Two-Handed Crossbow | **Two-Handed Crossbow** | +52 → 130 damage, +6 → 15% critical chance | critical hits, low chance so far |
+| Two-Handed Crossbow | **Two-Handed Crossbow** | +52 → 130 damage, +6 → 15% critical chance | critical strikes, low chance so far |
 |  | Windlass Crossbow | +52 → 130 damage, +6 → 15% attack speed | faster shots |
 |  | Siege Crossbow | +52 → 130 damage, +10 → 25% area | packs |
 |  | Rampart Crossbow | +52 → 130 damage, +4 → 10% penetration | enemies with high resistances |
-|  | Wallbow | +52 → 130 damage, +16 → 40% critical damage | critical hits, already high chance |
+|  | Wallbow | +52 → 130 damage, +16 → 40% critical damage | critical strikes, already high chance |
 | Warhammer | **Warhammer** | +68 → 170 damage | the hardest-hitting weapon of all |
 |  | Maul | +60 → 150 damage, +6 → 15% area | packs |
 |  | Ram's Head | +60 → 150 damage, +2 → 5% penetration | enemies with high resistances |

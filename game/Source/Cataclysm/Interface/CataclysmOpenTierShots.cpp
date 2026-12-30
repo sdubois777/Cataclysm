@@ -8,6 +8,7 @@
 // Real-time steps, which run while a full screen pauses the game.
 #include "Containers/Ticker.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
@@ -61,7 +62,7 @@ namespace CataclysmOpenTierShots
 	{
 		FCataclysmHeldEmpireTree Held;
 		bool bIntoTheCharacter = false;
-		const UDataTable* Nodes = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_EmpireTreeNodes.DT_EmpireTreeNodes"));
+		const UDataTable* Nodes = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_EmpireTreeNodes.DT_EmpireTreeNodes"));
 		if (!ControllerIn(World) || !Nodes || !UCataclysmGameInstance::EmpireTreeHeldBy(World.Get(), Held) ||
 			!UCataclysmGameInstance::AddGoldFor(World.Get(), 900000, bIntoTheCharacter))
 		{
