@@ -14044,13 +14044,68 @@ bool FCataclysmTravelCommittedFileTest::RunTest(const FString&)
 		TestEqual(TEXT("city 17 first"), Away.Cities[0].CityId, 17);
 		TestEqual(TEXT("which lost 1000 defence"), Away.Cities[0].DefenceLost, 1000.0f);
 		TestEqual(TEXT("and 5000 people"), Away.Cities[0].PopulationLost, 5000.0f);
+		TestEqual(TEXT("and took 2 Void stacks"), Away.Cities[0].VoidStacksAdded, 2);
 		TestEqual(TEXT("then city 23"), Away.Cities[1].CityId, 23);
 		TestEqual(TEXT("which lost 750.5 defence"), Away.Cities[1].DefenceLost, 750.5f);
 		TestEqual(TEXT("and 2400.25 people"), Away.Cities[1].PopulationLost, 2400.25f);
+		TestEqual(TEXT("and took 1 Void stack"), Away.Cities[1].VoidStacksAdded, 1);
 	}
 	TestTrue(TEXT("cities 17 and 23 fell"), Away.Fallen == TArray<int32>({17, 23}));
 	TestEqual(TEXT("one surge"), Away.Surges, 1);
 	TestEqual(TEXT("bringing six dungeons"), Away.SurgeDungeons, 6);
+	return true;
+}
+
+/**
+ * A RUN FILE FROM BEFORE 2026-12-30 STILL LOADS: its days away hold no `VoidStacksAdded`, the field added without raising
+ * the version, and it reads nought. The committed file with its two lines taken out stands for one.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTravelFileWithoutVoidStacksTest,
+	"Cataclysm.Travel.ARunFileWhoseDaysAwayCountNoVoidStacksStillLoads",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTravelFileWithoutVoidStacksTest::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	int32 Taken = 0;
+	for (const TCHAR* Field : {TEXT("\"VoidStacksAdded\": 2"), TEXT("\"VoidStacksAdded\": 1")})
+	{
+		// WITH THE COMMA OF THE LINE BEFORE IT, whatever ends that line.
+		const int32 At = Text.Find(Field, ESearchCase::CaseSensitive);
+		const int32 Comma = At == INDEX_NONE ? INDEX_NONE
+			: Text.Find(TEXT(","), ESearchCase::CaseSensitive, ESearchDir::FromEnd, At);
+		if (Comma != INDEX_NONE)
+		{
+			Text.RemoveAt(Comma, At + FCString::Strlen(Field) - Comma);
+			++Taken;
+		}
+	}
+	if (!TestEqual(TEXT("set-up: both lines are taken out"), Taken, 2)
+		|| !TestFalse(TEXT("set-up: none is left"), Text.Contains(TEXT("VoidStacksAdded"))))
+	{
+		return false;
+	}
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(FCataclysmSaveStorage::FromJson(
+		Text, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result, Message));
+	if (!TestNotNull(TEXT("**the file loads**"), Read))
+	{
+		AddError(FString::Printf(TEXT("%s -- %s"), FCataclysmSaveStorage::Describe(Result), *Message));
+		return false;
+	}
+	if (TestEqual(TEXT("with its two cities"), Read->LastDaysAway.Cities.Num(), 2))
+	{
+		TestEqual(TEXT("which took no stacks"), Read->LastDaysAway.Cities[0].VoidStacksAdded, 0);
+		TestEqual(TEXT("neither of them"), Read->LastDaysAway.Cities[1].VoidStacksAdded, 0);
+		TestEqual(TEXT("CONTROL: what the file still states is read"), Read->LastDaysAway.Cities[0].DefenceLost, 1000.0f);
+	}
 	return true;
 }
 

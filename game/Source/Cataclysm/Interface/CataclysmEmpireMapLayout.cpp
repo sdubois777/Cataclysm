@@ -726,11 +726,24 @@ FString UCataclysmEmpireMapLayout::DaysAwayLine(const UCataclysmEmpireRun* Run)
 
 	TArray<FString> Parts;
 
-	// THE CITIES HIT, at most `DaysAwayCitiesNamed` by name, in the order each was first hit, and the rest counted.
-	TArray<FString> Hit;
-	for (int32 Index = 0; Index < Away.Cities.Num() && Index < DaysAwayCitiesNamed; ++Index)
+	const auto WasErased = [Run](int32 CityId)
 	{
-		const FCataclysmCityLosses& City = Away.Cities[Index];
+		const FCataclysmCity* City = Run->Map->Find(CityId);
+		return City != nullptr && City->bErased;
+	};
+
+	// THE CITIES HIT, at most `DaysAwayCitiesNamed` by name, in the order each was first hit, and the rest counted. THE ERASED
+	// FIRST AND THEN THOSE THAT TOOK VOID STACKS: of a long walk's many cities, those two are never "2 more cities".
+	TArray<FCataclysmCityLosses> InOrder = Away.Cities;
+	const auto Rank = [&WasErased](const FCataclysmCityLosses& City)
+	{
+		return City.VoidStacksAdded <= 0 ? 2 : WasErased(City.CityId) ? 0 : 1;
+	};
+	InOrder.StableSort([&Rank](const FCataclysmCityLosses& A, const FCataclysmCityLosses& B) { return Rank(A) < Rank(B); });
+	TArray<FString> Hit;
+	for (int32 Index = 0; Index < InOrder.Num() && Index < DaysAwayCitiesNamed; ++Index)
+	{
+		const FCataclysmCityLosses& City = InOrder[Index];
 		Hit.Add(CityLossWords(Run, City.CityId, CityNameIn(*Run, City.CityId), City.DefenceLost, City.PopulationLost,
 							  City.VoidStacksAdded));
 	}
@@ -750,15 +763,16 @@ FString UCataclysmEmpireMapLayout::DaysAwayLine(const UCataclysmEmpireRun* Run)
 		Parts.Add(Cities);
 	}
 
-	// THE CITIES THAT FELL, named the same way.
+	// THE CITIES THAT FELL, named the same way. NOT AN ERASED ONE, which cannot be retaken: the part above says it was erased.
+	const TArray<int32> Fallen = Away.Fallen.FilterByPredicate([&WasErased](int32 CityId) { return !WasErased(CityId); });
 	TArray<FString> Fell;
-	for (int32 Index = 0; Index < Away.Fallen.Num() && Index < DaysAwayCitiesNamed; ++Index)
+	for (int32 Index = 0; Index < Fallen.Num() && Index < DaysAwayCitiesNamed; ++Index)
 	{
-		Fell.Add(CityNameIn(*Run, Away.Fallen[Index]));
+		Fell.Add(CityNameIn(*Run, Fallen[Index]));
 	}
 	if (!Fell.IsEmpty())
 	{
-		Parts.Add(FString::Printf(TEXT("%s fell"), *NamesJoined(Fell, Away.Fallen.Num() - Fell.Num())));
+		Parts.Add(FString::Printf(TEXT("%s fell"), *NamesJoined(Fell, Fallen.Num() - Fell.Num())));
 	}
 
 	// AND THE SURGES, with the dungeons they landed.

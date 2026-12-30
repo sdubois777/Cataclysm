@@ -906,12 +906,14 @@
 			{
 				"CityId": 17,
 				"DefenceLost": 1000,
-				"PopulationLost": 5000
+				"PopulationLost": 5000,
+				"VoidStacksAdded": 2
 			},
 			{
 				"CityId": 23,
 				"DefenceLost": 750.5,
-				"PopulationLost": 2400.25
+				"PopulationLost": 2400.25,
+				"VoidStacksAdded": 1
 			}
 		],
 		"Fallen": [
