@@ -3242,6 +3242,17 @@ public:
 	int32 DifficultyTier = 1;
 
 	/**
+	 * `UCataclysmEmpireRun::bOpensWithTheTier`: whether the tree's circles, the gold of earlier runs and the city upgrade
+	 * levels open with this run's tier. The owner's yes of 2026-12-30.
+	 *
+	 * FALSE IS WHAT A FILE WRITTEN BEFORE THIS FIELD EXISTED READS BACK AS, and what it meant: that run has everything
+	 * open (`UCataclysmEmpireRun::OpenTier` answers 4) until its character finishes the tier. Every run the game begins
+	 * since then writes true. NOT A SCHEMA VERSION BUMP, for `PartialDay`'s reason above.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bOpensWithTheTier = false;
+
+	/**
 	 * The Cataclysms the run faces, in the order the run holds them.
 	 *
 	 * THE LIST ITSELF AND NOT THE SEED IT WAS DRAWN FROM, ruled 2026-10-29 as a

@@ -663,6 +663,7 @@ bool FCataclysmSaveGather::IdentityFrom(const UCataclysmEmpireRun& Run,
 	}
 
 	Record.DifficultyTier = Run.DifficultyTier;
+	Record.bOpensWithTheTier = Run.bOpensWithTheTier; // Which tier is open follows from the two (`OpenTier`).
 	Record.ActiveCataclysms = Run.ActiveCataclysms;
 	Record.StoppedCataclysms = Run.StoppedCataclysms;
 
