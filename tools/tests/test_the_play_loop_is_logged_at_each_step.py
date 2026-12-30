@@ -14,11 +14,12 @@ twenty-third and twenty-fourth, a piece of gear picked up and one worn, are the 
 at the forge and on a respec did, are issue #2857's. The fortieth, what the empire tree's material nodes kept at the
 forge, is #47 slice F6b's; the forty-first, what its affix nodes did to a forge craft's item, #2741's crafting slices C3
 and C4's. The forty-second and forty-third, a respec of the class passives or the attribute points for days of the run
-and what those days did, are from 2026-12-21.
+and what those days did, are from 2026-12-21. The forty-fourth, a piece's base changed at the forge, is the owner's
+"Yes, all three" of 2026-12-30.
 
 WHAT IS CHECKED, by reading the C++ with comments removed:
 
-  1. each of the forty-three places says its builder's line;
+  1. each of the forty-four places says its builder's line;
   2. each says it after the step it reports -- the floor's line after the floor's day is spent, the clear's account
      after the walk's days have run, the death's after the death's own days;
   3. the dungeons are named before the days run, because a dungeon those days resolve is gone from the run after;
@@ -42,7 +43,7 @@ LOG_CPP = SOURCE / "Player" / "CataclysmPlayLoopLog.cpp"
 CHECKLIST = REPO_ROOT / "docs" / "Play_Loop_Checklist.md"
 GAME_README = REPO_ROOT / "game" / "README.md"
 
-#: The forty-three places, by file and signature, and the builder each one says.
+#: The forty-four places, by file and signature, and the builder each one says.
 STEPS = [
     ("Player/CataclysmFrontEndGameMode.cpp", "void ACataclysmFrontEndPlayerController::BeginPlay()", "FrontEndLine"),
     ("Interface/CataclysmNewCharacterWidget.cpp", "bool UCataclysmNewCharacterWidget::ConfirmInto(", "NewCharacterLine"),
@@ -90,6 +91,8 @@ STEPS = [
     ("Player/CataclysmForgeCraft.cpp", "ECataclysmForgeResult UCataclysmForgeCraft::DoAffixChange(", "ForgeAffixChangeLine"),
     # AND A WEAPON'S DAMAGE TYPE INFUSED OR CHANGED, issue #47 slice F4.
     ("Player/CataclysmForgeCraft.cpp", "ECataclysmForgeResult UCataclysmForgeCraft::CraftDamageType(", "ForgeDamageTypeLine"),
+    # AND A PIECE TURNED INTO ANOTHER BASE OF ITS KIND, the owner's "Yes, all three" of 2026-12-30.
+    ("Player/CataclysmForgeCraft.cpp", "ECataclysmForgeResult UCataclysmForgeCraft::ChangeBase(", "ForgeBaseChangeLine"),
     # AND AN ITEM'S RESIDUE HALVED, issue #47 slice F5; and the residue tools used with any item craft, said once by the
     # one sequence every item craft goes through, after the craft's own line.
     ("Player/CataclysmForgeCraft.cpp", "ECataclysmForgeResult UCataclysmForgeCraft::Cleanse(", "ForgeCleanseLine"),
@@ -155,6 +158,7 @@ AFTER = {
     "CraftAffix": "DoItemCraft(",
     "DoAffixChange": "DoItemCraft(",
     "CraftDamageType": "DoItemCraft(",
+    "ChangeBase": "DoItemCraft(",
     "Cleanse": "DoItemCraft(",
     "Dismantle": "DoItemCraft(",
     "DoItemCraft": "Run->AdvanceDays(Step.Days);",
