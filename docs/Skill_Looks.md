@@ -1263,6 +1263,19 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | looks: you kick off again and bury the axe beside the next enemy; fewer splinters fly each time. |
 | Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range | looks: at your cursor the axe bites into the floor, throws up gravel and flies back flat. |
 
+### War Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Using War Shout resets the cooldowns of your other skills, and War Shout's cooldown is 50%-80% longer | same look, because it changes when skills are ready again, which the skill bar shows, and nothing on the floor or on a body. |
+| When War Shout ends, it echoes, dealing 150%-250% weapon damage to every enemy within 5 meters of you | looks: the banner tears off and slaps flat onto the floor ahead of you, and dust jumps once more, 5 meters around. |
+| Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else | looks: the banner stands on a pole in a trodden ring, 6 meters around, and only those inside wear its strips. |
+| Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 40%-60% of the damage the swing's first hit dealt | looks: a flat bar of dust, 2 meters wide, shoots on at neck height. |
+| Your Executioner's Arc kills outright any enemy it leaves below 12% health, except a Boss or a Cataclysm Boss | same look, because one that was nearly dead before the blow loses its head with or without it, and any other falls as from any blow. |
+| Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and its 8 meter strike goes off around that point when the 1 second wind-up ends | looks: your sword stands far off in the floor, and as you yank its chain it rips the ring there. |
+| Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50%-80% of the damage the slam's first hit dealt | looks: the split in the floor runs on, 8 meters, and both edges snap up and fall back. |
+| Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts 3 seconds | looks: the chain jerks the sword straight back into your hands, and only the iron splinters stay standing, 3 seconds. |
+
 ### War Warhammer
 
 | Enchantment | What it changes |

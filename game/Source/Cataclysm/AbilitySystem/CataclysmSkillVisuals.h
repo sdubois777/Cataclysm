@@ -183,7 +183,7 @@ enum class ECataclysmVisualMoment : uint8
 	/** Where the user will come up again, for as long as it is held under the floor. It is moved with the aim. */
 	Under,
 	// AND WHAT WAR'S WARHAMMER AND GREATAXE NEEDED, 2026-12-23.
-	/** Round the user as far as a shout reaches that makes enemies come. One that goes out as a cone is `LineAhead`, as long as that. */
+	/** Round the user as far as a shout reaches that makes enemies come, or that helps allies. One that goes out as a cone is `LineAhead`, as long as that. */
 	Shout,
 	/** While a shot is made ready, from the press until it leaves (`Place.Seconds`): at the user, toward where it goes. FOR ONE THAT DOES NOT FLY and
 	 *  strikes after a delay, where it will strike. */
@@ -304,7 +304,7 @@ struct FCataclysmVisualPlace
 	bool bLaterBlow = false;
 	/** For what `Rises`: whether nobody pressed for it, such as a minion that comes back after its death. The user's hands do nothing then. */
 	bool bByItself = false;
-	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). */
+	/** For a `Hit`: whether a row makes the blow tear something out of the enemy (Rip Away: an eye). For `Eaten`: whether it was nearly dead before the blow. */
 	bool bTearsSomethingOut = false;
 	/** For the `Cast` of a strike, and for `Readies`: how long until its blow falls or its shot leaves. For a `Wave`: how long it travels. For what belongs to one skill's curse
 	 *  (`BeginWound`): how long that curse lasts. */

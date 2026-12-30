@@ -53,7 +53,7 @@ def test_a_clip_ends_on_a_thirtieth_of_a_second(name):
 #: `drags`: that way goes along the ground, on the feet. `lifts`: how high a foot goes at most, in cm. `upright`: the weapon is not held as a shaft that points at what is struck.
 SAYS = {"seconds", "strike", "keys", "comes_from_another", "goes_on", "lands_with", "both_feet", "drags", "lifts", "upright"}
 LEAPS = {name: clip["lands_with"] for name, clip in CLIPS.items() if "lands_with" in clip}
-TWO_HANDED = sorted(name for name in CLIPS if any(f"_{weapon}_" in name for weapon in ("Hammer", "Axe", "Greatsword", "Spear", "Staff")))
+TWO_HANDED = sorted(name for name in CLIPS if any(f"_{weapon}_" in name for weapon in ("Hammer", "Axe", "Greatsword", "Gsword", "Spear", "Staff")))
 
 
 def highest(name) -> tuple[float, float]:
