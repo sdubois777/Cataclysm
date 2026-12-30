@@ -8,6 +8,8 @@
 #include "Algo/IsSorted.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Components/EditableTextBox.h"
+#include "Components/PanelWidget.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmSurge.h"
@@ -15,6 +17,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmForgeLayout.h"
+#include "Interface/CataclysmForgeWidget.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmForge.h"
@@ -41,8 +44,9 @@
  * LEARNING ENCHANTMENTS BY DISMANTLING. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
  * `docs/Cataclysm_GDD_v2.md`, and the rulings recorded in `docs/DECISIONS.md` on 2026-12-17.
  *
- * - Dismantling a piece teaches every enchantment on it but a set's, keyed by its benefit row alone; the drawback is not
- *   taught (the coordinating session, 2026-12-17).
+ * - Dismantling a piece teaches every enchantment on it, a set's as well since the owner's words of 2026-12-27 ("Finding
+ *   useful set pieces this way would be nearly impossible and infuriating"), keyed by its benefit row alone; the drawback
+ *   is not taught (the coordinating session, 2026-12-17).
  * - The chosen-enchantment craft, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR and 4
  *   base days, so 1,000 base gold at the sheet's 250 a day. The benefit is chosen and the drawback is drawn as a drop draws it. It takes
  *   exactly the pieces Imprint takes. A piece is offered any learned row a drop on it could roll. The random Imprint stays.
@@ -64,6 +68,8 @@ namespace CataclysmLearnedEnchantmentsTest
 	const FName FitsAny(TEXT("Positive_Sockets_on_this_equipment_fit_any_gem_type"));				// weight 3, every slot
 	const FName LeechMore(TEXT("Positive_Leech_50_100_more"));										// weight 3, Weapon only
 	const FName ArchonsAegis(TEXT("Positive_Archon_s_Aegis_2_Piece_Bonus_Your_block_chanc"));		// a set's row
+	const FName ArchonsSix(TEXT("Positive_Archon_s_Aegis_6_Piece_Bonus_When_you_block_a"));		// the same set's, held by none
+	const FName ArchonsDrawback(TEXT("Negative_Your_movement_speed_is_reduced_by_20"));				// the set's own drawback
 	const FName SwordSkill(TEXT("Positive_When_Combat_Stance_ends_you_sweep_your_sword_ar"));		// Sword, War, weight 3
 	const FName AxeSkill(TEXT("Positive_Your_Thrown_Axe_returns_to_your_hand_after_its_l"));		// Axe, War, weight 3
 	const FName NoArmour(TEXT("Negative_You_have_no_armor"));										// weight 1
@@ -205,16 +211,17 @@ namespace CataclysmLearnedEnchantmentsTest
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// LE1. The dismantling rule: every benefit on the piece but a set's, once, and never a drawback.
+// LE1. The dismantling rule: every benefit on the piece, a set's as well, once, and never a drawback.
 // --------------------------------------------------------------------------------------------------------------------
 /**
  * A helm holding "Gain 10%-30% increased health", Archon's Aegis (a set's) and "Double your energy shield" against
- * "Double your energy shield" learned teaches the health row only. The same row on two pairs is taught once. A set's row
- * and a drawback row are not learnable. The play loop's words name the enchantment. CONTROL: a piece whose every
+ * "Double your energy shield" learned teaches the health row and the set's. The same row on two pairs is taught once. A
+ * set's row is learnable where a piece can carry it, its 2-piece one; its 6-piece row, which counts what is worn and is
+ * on no piece, is not, and nor is a drawback. The play loop's words name the enchantments. CONTROL: a piece whose every
  * enchantment is learned teaches nothing. Prints "ENCHANTMENT RULE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsRuleTest,
-	"Cataclysm.LearnedEnchantments.ADismantleTeachesEveryBenefitButASetsOnceAndNeverTheDrawback",
+	"Cataclysm.LearnedEnchantments.ADismantleTeachesEveryBenefitASetsTooOnceAndNeverTheDrawback",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmLearnedEnchantmentsRuleTest::RunTest(const FString&)
@@ -231,20 +238,25 @@ bool FCataclysmLearnedEnchantmentsRuleTest::RunTest(const FString&)
 	const TArray<FName> Twice = UCataclysmForge::EnchantmentsTaughtByDismantling(
 		EnchantedHelm({Pair(MoreHealth, NoArmour), Pair(MoreHealth, HealthReserved)}), {}, Positives);
 	const TArray<FName> Nothing =
-		UCataclysmForge::EnchantmentsTaughtByDismantling(Helm, {MoreHealth, DoubleShield}, Positives);
+		UCataclysmForge::EnchantmentsTaughtByDismantling(Helm, {MoreHealth, ArchonsAegis, DoubleShield}, Positives);
 	const FString Words = UCataclysmForge::TaughtText({}, UCataclysmDropRoll::LoadAffixTable(), Taught, Positives);
 	AddInfo(FString::Printf(TEXT("ENCHANTMENT RULE: taught %s, \"%s\"; twice %s; all learned %s"), *Describe(Taught),
 							*Words, *Describe(Twice), *Describe(Nothing)));
 
-	TestTrue(TEXT("**the health row is taught, and only it**"), Taught.Num() == 1 && Taught[0] == MoreHealth);
-	TestFalse(TEXT("**a set's row is not learnable**"), UCataclysmForge::IsLearnableEnchantment(ArchonsAegis, Positives));
+	TestTrue(TEXT("**the health row and the set's are taught, and only they**"),
+			 Taught.Num() == 2 && Taught.Contains(MoreHealth) && Taught.Contains(ArchonsAegis));
+	TestTrue(TEXT("**a set's row is learnable**"), UCataclysmForge::IsLearnableEnchantment(ArchonsAegis, Positives));
+	TestTrue(TEXT("set-up: the set's 6-piece row is in the table"), WeightOf(Positives, ArchonsSix) > 0.0f);
+	TestFalse(TEXT("**its 6-piece row, on no piece, is not**"),
+			  UCataclysmForge::IsLearnableEnchantment(ArchonsSix, Positives));
 	TestFalse(TEXT("**a drawback row is not learnable**"), UCataclysmForge::IsLearnableEnchantment(NoArmour, Positives));
 	TestTrue(TEXT("CONTROL: a generic row is"), UCataclysmForge::IsLearnableEnchantment(MoreHealth, Positives));
 	TestTrue(TEXT("and a skill row is"), UCataclysmForge::IsLearnableEnchantment(SwordSkill, Positives));
 	TestTrue(TEXT("**the same row on two pairs is taught once**"), Twice.Num() == 1 && Twice[0] == MoreHealth);
 	TestEqual(TEXT("CONTROL: everything learned teaches nothing"), Nothing.Num(), 0);
-	TestEqual(TEXT("**in the play loop's words**"), Words,
-			  FString(TEXT("the enchantment \"Gain 10%-30% increased health\"")));
+	TestTrue(TEXT("**in the play loop's words, the health row**"),
+			 Words.Contains(TEXT("\"Gain 10%-30% increased health\"")));
+	TestTrue(TEXT("**and the set's**"), Words.Contains(UCataclysmForge::EnchantmentTextOf(ArchonsAegis, Positives)));
 	return true;
 }
 
@@ -253,8 +265,8 @@ bool FCataclysmLearnedEnchantmentsRuleTest::RunTest(const FString&)
 // --------------------------------------------------------------------------------------------------------------------
 /**
  * A Solo Self-Found player who knows "Double your energy shield" dismantles a helm holding the health row, Archon's Aegis
- * and the energy shield row: the plan says it teaches the health row, and once done the character knows both rows and not
- * the set's. CONTROL: the same helm worn is refused and teaches nothing. Prints "DISMANTLE TAUGHT".
+ * and the energy shield row: the plan says it teaches the health row and the set's, and once done the character knows all
+ * three. CONTROL: the same helm worn is refused and teaches nothing. Prints "DISMANTLE TAUGHT".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsDismantleTest,
 	"Cataclysm.LearnedEnchantments.ADismantleInTheWorldTeachesTheEnchantmentsOnThePieceAndSaysSo",
@@ -294,8 +306,9 @@ bool FCataclysmLearnedEnchantmentsDismantleTest::RunTest(const FString&)
 	const int32 Cell = Scene.Bag()->AddItem(Piece);
 	const FCataclysmForgeDismantle Plan =
 		UCataclysmForgeCraft::DismantlePlanFor(Scene.World, FCataclysmForgeTarget::Carried(Cell));
-	TestTrue(TEXT("**the plan says what it teaches: the health row**"),
-			 Plan.TeachesEnchantments.Num() == 1 && Plan.TeachesEnchantments[0] == MoreHealth);
+	TestTrue(TEXT("**the plan says what it teaches: the health row and the set's**"),
+			 Plan.TeachesEnchantments.Num() == 2 && Plan.TeachesEnchantments.Contains(MoreHealth)
+				 && Plan.TeachesEnchantments.Contains(ArchonsAegis));
 	const ECataclysmForgeResult Result =
 		UCataclysmForgeCraft::Dismantle(Scene.World, FCataclysmForgeTarget::Carried(Cell), Done, Message);
 	const TArray<FName> After = UCataclysmForgeCraft::LearnedEnchantmentsFor(Scene.World);
@@ -308,10 +321,9 @@ bool FCataclysmLearnedEnchantmentsDismantleTest::RunTest(const FString&)
 	TestEqual(TEXT("the dismantle is done"), static_cast<int32>(Result), static_cast<int32>(ECataclysmForgeResult::Done));
 	TestTrue(TEXT("**the health row is learned**"), After.Contains(MoreHealth));
 	TestTrue(TEXT("and the shield row still"), After.Contains(DoubleShield));
-	TestFalse(TEXT("**the set's row is not**"), After.Contains(ArchonsAegis));
+	TestTrue(TEXT("**the set's row is learned**"), After.Contains(ArchonsAegis));
 	TestFalse(TEXT("**nor a drawback**"), After.Contains(NoArmour) || After.Contains(HealthReserved));
-	TestTrue(TEXT("the play loop line names the enchantment"),
-			 Line.Contains(TEXT("the enchantment \"Gain 10%-30% increased health\"")));
+	TestTrue(TEXT("the play loop line names the enchantment"), Line.Contains(TEXT("\"Gain 10%-30% increased health\"")));
 	return true;
 }
 
@@ -507,7 +519,8 @@ bool FCataclysmLearnedEnchantmentsSaveTest::RunTest(const FString&)
  * With the health row, the any-slot socket row, the weapons-only leech row, the War Sword's Combat Stance row and the War
  * Axe's Thrown Axe row learned: a War sword is offered the socket row, the leech row and its own skill's row, not the
  * axe's and not the health row, which rolls on no weapon; a ring with no weapon held is offered the health row, the
- * socket row and both skill rows, not the weapons-only row; a chest is offered the health and socket rows only. A row
+ * socket row and both skill rows, not the weapons-only row; a chest is offered the health and socket rows only. Archon's
+ * Aegis, learned too, is offered on all three, as a set's piece can be any (2026-12-30). A row
  * the sword already carries is not offered, and nothing learned offers nothing. Prints "OFFERED". The slots are those of
  * slot-specific enchantments (2026-12-17); until then the health row named no slot and the socket row named Weapon.
  */
@@ -538,18 +551,18 @@ bool FCataclysmLearnedEnchantmentsOfferedTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("OFFERED: sword %s; ring %s; chest %s; sword carrying the socket row %s"),
 							*Describe(Sword), *Describe(Ring), *Describe(Chest), *Describe(Already)));
 
-	TestTrue(TEXT("**the sword: the socket row, the leech row and its own skill's row**"),
-			 Sword.Num() == 3 && Sword.Contains(FitsAny) && Sword.Contains(LeechMore) && Sword.Contains(SwordSkill));
+	TestTrue(TEXT("**the sword: the socket row, the leech row, its own skill's row and the set's**"),
+			 Sword.Num() == 4 && Sword.Contains(FitsAny) && Sword.Contains(LeechMore) && Sword.Contains(SwordSkill));
 	TestFalse(TEXT("**not the axe's**"), Sword.Contains(AxeSkill));
 	TestFalse(TEXT("**not the health row, which rolls on no weapon**"), Sword.Contains(MoreHealth));
-	TestTrue(TEXT("**the ring: the health row, the socket row and both skills' rows**"),
-			 Ring.Num() == 4 && Ring.Contains(MoreHealth) && Ring.Contains(FitsAny) && Ring.Contains(SwordSkill)
+	TestTrue(TEXT("**the ring: the health row, the socket row, both skills' rows and the set's**"),
+			 Ring.Num() == 5 && Ring.Contains(MoreHealth) && Ring.Contains(FitsAny) && Ring.Contains(SwordSkill)
 				 && Ring.Contains(AxeSkill));
 	TestFalse(TEXT("**not the weapons-only row**"), Ring.Contains(LeechMore));
-	TestTrue(TEXT("**the chest: the health and socket rows only**"),
-			 Chest.Num() == 2 && Chest.Contains(MoreHealth) && Chest.Contains(FitsAny));
-	TestFalse(TEXT("**a set's row is never offered, learned or not**"),
-			  Sword.Contains(ArchonsAegis) || Ring.Contains(ArchonsAegis) || Chest.Contains(ArchonsAegis));
+	TestTrue(TEXT("**the chest: the health row, the socket row and the set's only**"),
+			 Chest.Num() == 3 && Chest.Contains(MoreHealth) && Chest.Contains(FitsAny));
+	TestTrue(TEXT("**a set's row, learned, is offered on every slot**"),
+			 Sword.Contains(ArchonsAegis) && Ring.Contains(ArchonsAegis) && Chest.Contains(ArchonsAegis));
 	TestFalse(TEXT("**a row the piece carries is not offered again**"), Already.Contains(FitsAny));
 	TestEqual(TEXT("CONTROL: nothing learned offers nothing"), NothingLearned.Num(), 0);
 	TestTrue(TEXT("sorted by row name"), Algo::IsSorted(Sword, FNameLexicalLess()));
@@ -730,6 +743,78 @@ bool FCataclysmLearnedEnchantmentsImprintTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
+// LE7b. A set's enchantment, learned and chosen, comes with the set's own drawback.
+// --------------------------------------------------------------------------------------------------------------------
+/**
+ * "Set equipment's drawbacks should be tied to the set" (`docs/Cataclysm_GDD_v2.md`), so a chosen Archon's Aegis is
+ * paired with the set's drawback on every one of 30 days and never with a drawn one. The craft in the world puts that
+ * pair on the sword, the plan says the drawback is the set's before it is paid for, and the question says so in words.
+ * CONTROL: the plan for a general row says its drawback is drawn. Prints "SET IMPRINT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsSetImprintTest,
+	"Cataclysm.LearnedEnchantments.ALearnedSetsEnchantmentIsImprintedWithTheSetsOwnDrawback",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLearnedEnchantmentsSetImprintTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentsTest;
+	const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	const UDataTable* Negatives = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	FLearnedScene Scene = MakeScene(ECataclysmLethality::Standard, /*bSoloSelfFound*/ true);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	if (!TestTrue(TEXT("set-up: the scene and the tables"), Scene.IsUsable() && Positives && Negatives && Bases))
+	{
+		return false;
+	}
+	int32 Own = 0;
+	FRandomStream Ignored;
+	for (int32 Day = 1; Day <= 30; ++Day)
+	{
+		FCataclysmRolledEnchantment Each;
+		Own += UCataclysmForge::DrawChosenEnchantment(MasterfulSword(), ArchonsAegis, Bases, Positives, Negatives,
+													  Scene.Run->WalkSeedMask, Day, Each, Ignored)
+				&& Each.Positive == ArchonsAegis && Each.Negative == ArchonsDrawback
+			? 1 : 0;
+	}
+	TestEqual(TEXT("**the set's own drawback on each of 30 days**"), Own, 30);
+
+	Scene.State->SetOwnLearnedEnchantments({ArchonsAegis, SwordSkill});
+	const int32 Cell = Scene.Bag()->AddItem(MasterfulSword());
+	Scene.Bag()->AddMaterial(Shard, 1);
+	const FCataclysmForgeTarget Target = FCataclysmForgeTarget::Carried(Cell);
+	const FCataclysmForgeEnchantmentWork General =
+		UCataclysmForgeCraft::ChosenEnchantmentPlanFor(Scene.World, Target, SwordSkill);
+	const FCataclysmForgeEnchantmentWork Plan =
+		UCataclysmForgeCraft::ChosenEnchantmentPlanFor(Scene.World, Target, ArchonsAegis);
+	TestTrue(TEXT("**the set's is possible, and its plan says the drawback is the set's**"),
+			 Plan.bPossible && Plan.bSetsDrawback);
+	TestFalse(TEXT("CONTROL: a general row's is drawn"), General.bSetsDrawback);
+
+	FCataclysmForgeEnchantmentWork Done;
+	FString Message;
+	const ECataclysmForgeResult Result =
+		UCataclysmForgeCraft::ImprintChosen(Scene.World, Target, ArchonsAegis, false, Done, Message);
+	const FCataclysmItem* After = Scene.Bag()->ItemAt(Cell);
+	const bool bOnePair = After != nullptr && After->Enchantments.Num() == 1;
+	AddInfo(FString::Printf(TEXT("SET IMPRINT: %s; %s / %s; preview \"%s\""),
+							Result == ECataclysmForgeResult::Done ? TEXT("done") : *Message,
+							bOnePair ? *After->Enchantments[0].Positive.ToString() : TEXT("no pair"),
+							bOnePair ? *After->Enchantments[0].Negative.ToString() : TEXT("no pair"),
+							*UCataclysmForgeLayout::ChosenEnchantmentPreview(ArchonsAegis, Positives, Negatives)));
+	TestTrue(TEXT("**the sword holds the set's pair**"),
+			 bOnePair && After->Enchantments[0].Positive == ArchonsAegis
+				 && After->Enchantments[0].Negative == ArchonsDrawback);
+	TestTrue(TEXT("**the screen names the set's drawback before it is paid for**"),
+			 UCataclysmForgeLayout::ChosenEnchantmentPreview(ArchonsAegis, Positives, Negatives)
+				 .EndsWith(TEXT(". Drawback: ") + UCataclysmForge::EnchantmentTextOf(ArchonsDrawback, Negatives)));
+	TestTrue(TEXT("CONTROL: and says a general row's is drawn"),
+			 UCataclysmForgeLayout::ChosenEnchantmentPreview(SwordSkill, Positives, Negatives)
+				 .EndsWith(TEXT(". Drawback: drawn at random")));
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
 // LE8. The random Imprint stays, and learning does not gate it.
 // --------------------------------------------------------------------------------------------------------------------
 /**
@@ -784,14 +869,13 @@ bool FCataclysmLearnedEnchantmentsRandomTest::RunTest(const FString&)
 // LE9. The Learned tab's list: every enchantment that can be learned, with what is learned marked.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * With the health row and the War Sword's Combat Stance row learned: the list holds every row of the positive table but
- * the sets' (540 rows, 42 of them sets', measured 2026-12-17 in `game/Data/EnchantmentsPositive.csv`), in the table's
- * order; the health row is marked learned, Generic and tagged for its seven slots; Combat Stance is learned, a skill's,
- * of the Sword and War, and names no slot; the socket row is not learned and carries all eleven slot tags; no set's row
- * is listed. Prints "LEARNED LIST". The slot tags are those of slot-specific enchantments (2026-12-17).
+ * With the health row and the War Sword's Combat Stance row learned: the list holds every row of the positive table a piece
+ * can carry, so of a set's rows the one its pieces have and not the two that count them, in the table's order; the health row is marked learned, Generic and tagged for its seven slots; Combat Stance is learned, a skill's,
+ * of the Sword and War, and names no slot; the socket row is not learned and carries all eleven slot tags; Archon's Aegis
+ * is listed and its 6-piece row is not. Prints "LEARNED LIST". The slot tags are those of slot-specific enchantments (2026-12-17).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsListTest,
-	"Cataclysm.LearnedEnchantments.TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked",
+	"Cataclysm.LearnedEnchantments.TheLearnedListHoldsEveryRowAPieceCanCarryWithTheLearnedMarked",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
@@ -807,11 +891,16 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	Scene.State->SetOwnLearnedEnchantments({MoreHealth, SwordSkill});
 	const TArray<FCataclysmLearnedEnchantment> List = UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World);
 	int32 Sets = 0;
+	TSet<int32> SetIds;
 	int32 Waiting = 0;
 	for (const FName Row : Positives->GetRowNames())
 	{
 		const FCataclysmEnchantmentRow* Found = Positives->FindRow<FCataclysmEnchantmentRow>(Row, TEXT("LE9"), false);
-		Sets += Found != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Found) > 0 ? 1 : 0;
+		if (Found != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Found) > 0)
+		{
+			++Sets;
+			SetIds.Add(UCataclysmDropRoll::EnchantmentSetId(*Found));
+		}
 		Waiting += Found != nullptr && Found->WaitsForItsLook ? 1 : 0;
 	}
 	auto Find = [&List](FName Row) { return List.FindByPredicate([Row](const FCataclysmLearnedEnchantment& Line)
@@ -824,10 +913,10 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	{
 		LearnedCount += Line.bLearned ? 1 : 0;
 	}
-	AddInfo(FString::Printf(TEXT("LEARNED LIST: %d rows of %d, %d sets' and %d that wait for their look left out; %d learned"),
-							List.Num(), Positives->GetRowNames().Num(), Sets, Waiting, LearnedCount));
-	TestEqual(TEXT("**every row but the sets' and those that wait for their look**"), List.Num(),
-			  Positives->GetRowNames().Num() - Sets - Waiting);
+	AddInfo(FString::Printf(TEXT("LEARNED LIST: %d rows of %d, %d rows of %d sets, %d that wait for their look; %d learned"),
+							List.Num(), Positives->GetRowNames().Num(), Sets, SetIds.Num(), Waiting, LearnedCount));
+	TestEqual(TEXT("**every row but those that wait for their look, and one for each set**"), List.Num(),
+			  Positives->GetRowNames().Num() - Sets + SetIds.Num() - Waiting);
 	// 502 SINCE DEMONIC'S SECOND DELIVERY BATCH (2026-12-18): four benefit rows, none of them a set's. It was 498.
 	// 503 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC (2026-12-18): that batch's fifth row, DEM-GAX-H-1, not a set's.
 	// 504 SINCE PALE VAULT'S FISSURE (2026-12-19): one row, DTH-SPR-M-5, not a set's. PREDICTED, not yet measured.
@@ -847,7 +936,8 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	// `apply_code_built_rows_batch14_2026_12_22`): ten rows, none of them a set's. PREDICTED, not yet measured.
 	// STILL 585 WITH THE ENCHANTMENTS FOR SINGLE VOID SKILLS (2026-12-23, `apply_void_skill_enchantments_2026_12_23`): each
 	// waits for its look and joins this list when that is in the game (`FCataclysmEnchantmentRow::WaitsForItsLook`).
-	TestEqual(TEXT("as measured: 585"), List.Num(), 585);
+	// 599 SINCE A SET'S IS LEARNED (2026-12-30): one row for each of the fourteen sets. PREDICTED, not yet measured.
+	TestEqual(TEXT("as predicted: 599"), List.Num(), 599);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
 	// socket row named Weapon alone.
@@ -863,7 +953,9 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 			 Sockets != nullptr && !Sockets->bLearned && Sockets->SlotTags.Num() == 11);
 	TestTrue(TEXT("**Combat Stance names no slot: the scope rule holds it to weapons and rings**"),
 			 Stance != nullptr && Stance->SlotTags.IsEmpty());
-	TestNull(TEXT("**no set's row is listed**"), Find(ArchonsAegis));
+	TestTrue(TEXT("**a set's row is listed, not yet learned**"),
+			 Find(ArchonsAegis) != nullptr && !Find(ArchonsAegis)->bLearned);
+	TestNull(TEXT("**and its 6-piece row is not**"), Find(ArchonsSix));
 	TestTrue(TEXT("in the table's order"), List.Num() > 1 && List[0].Positive == Positives->GetRowNames()[0]);
 	return true;
 }
@@ -940,16 +1032,17 @@ bool FCataclysmLearnedEnchantmentsTabSlotsTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// LE10. The Enchanter's chooser.
+// LE10. The Enchanter's row for a chosen enchantment.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * On a Masterful War sword offered the health row and Combat Stance, the second shown: "Previous enchantment", "Next
- * enchantment", then "Imprint <Combat Stance's sentence>", which is a chosen imprint of that row; its line reads
- * "Enchantment to imprint: <sentence>, 2 of 2". Offered nothing: no buttons, and the line says nothing learned fits. A
+ * On a Masterful War sword offered the health row and Combat Stance there is ONE row, not two steps and an imprint (the
+ * owner, 2026-12-27: "Right now you have to click through the entire list to find the one you want and that's terrible"):
+ * "Imprint an enchantment you have learned..." until one is chosen, then "Imprint <its sentence>", a chosen imprint of
+ * that row. The line says how many fit. A row not offered is no choice. Offered nothing: no row, and the line says so. A
  * sword with three affixes, which the random Imprint is not offered on, shows neither. Prints "CHOOSER".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsChooserTest,
-	"Cataclysm.LearnedEnchantments.TheEnchantersChooserStepsThroughWhatIsOfferedAndImprintsTheOneShown",
+	"Cataclysm.LearnedEnchantments.TheEnchanterHasOneRowForALearnedEnchantmentAndItNamesTheOneChosen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmLearnedEnchantmentsChooserTest::RunTest(const FString&)
@@ -962,34 +1055,258 @@ bool FCataclysmLearnedEnchantmentsChooserTest::RunTest(const FString&)
 	}
 	const FString Stance = UCataclysmForge::EnchantmentTextOf(SwordSkill, Positives);
 	const TArray<FName> Offered = {MoreHealth, SwordSkill};
+	const TArray<FCataclysmForgeEnchantmentAction> Before =
+		UCataclysmForgeLayout::ChosenEnchantmentActionsFor(MasterfulSword(), Offered, NAME_None, Positives);
 	const TArray<FCataclysmForgeEnchantmentAction> Shown =
-		UCataclysmForgeLayout::ChosenEnchantmentActionsFor(MasterfulSword(), Offered, 1, Positives);
-	const FString Line = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(MasterfulSword(), Offered, 1, Positives);
-	const FString Empty = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(MasterfulSword(), {}, 0, Positives);
+		UCataclysmForgeLayout::ChosenEnchantmentActionsFor(MasterfulSword(), Offered, SwordSkill, Positives);
+	const FString Line = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(MasterfulSword(), Offered);
+	const FString Empty = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(MasterfulSword(), {});
 	FCataclysmItem Three = MasterfulSword();
 	Three.Affixes.SetNum(3);
-	AddInfo(FString::Printf(TEXT("CHOOSER: %s; \"%s\"; offered nothing \"%s\""),
-							*FString::JoinBy(Shown, TEXT(" | "), [](const FCataclysmForgeEnchantmentAction& Each)
-											 { return Each.Label; }),
-							*Line, *Empty));
-	if (!TestEqual(TEXT("**three buttons**"), Shown.Num(), 3))
+	if (!TestTrue(TEXT("**one row, before a choice and after it**"), Before.Num() == 1 && Shown.Num() == 1))
 	{
 		return false;
 	}
-	TestEqual(TEXT("Previous"), Shown[0].Label, FString(TEXT("Previous enchantment")));
-	TestEqual(TEXT("Next"), Shown[1].Label, FString(TEXT("Next enchantment")));
-	TestEqual(TEXT("**the imprint names the one shown**"), Shown[2].Label, TEXT("Imprint ") + Stance);
-	TestTrue(TEXT("**a chosen imprint of that row**"), Shown[2].bImprint && Shown[2].bChosen && Shown[2].Positive == SwordSkill);
-	TestFalse(TEXT("the steps imprint nothing"), Shown[0].bImprint || Shown[1].bImprint);
-	TestEqual(TEXT("**the line**"), Line, FString::Printf(TEXT("Enchantment to imprint: %s, 2 of 2"), *Stance));
-	TestEqual(TEXT("**offered nothing: no buttons**"),
-			  UCataclysmForgeLayout::ChosenEnchantmentActionsFor(MasterfulSword(), {}, 0, Positives).Num(), 0);
+	AddInfo(FString::Printf(TEXT("CHOOSER: \"%s\"; \"%s\"; \"%s\"; offered nothing \"%s\""), *Before[0].Label,
+							*Shown[0].Label, *Line, *Empty));
+	TestEqual(TEXT("before a choice"), Before[0].Label, FString(TEXT("Imprint an enchantment you have learned...")));
+	TestTrue(TEXT("which names none"), Before[0].Positive.IsNone());
+	TestEqual(TEXT("**after it, the one chosen**"), Shown[0].Label, TEXT("Imprint ") + Stance);
+	TestTrue(TEXT("**a chosen imprint of that row**"),
+			 Shown[0].bImprint && Shown[0].bChosen && Shown[0].Positive == SwordSkill);
+	TestEqual(TEXT("**the line**"), Line, FString(TEXT("You have learned 2 enchantments that fit that piece.")));
+	TestTrue(TEXT("CONTROL: a row that is not offered is no choice"),
+			 UCataclysmForgeLayout::ChosenEnchantmentActionsFor(MasterfulSword(), Offered, AxeSkill, Positives)[0]
+				 .Positive.IsNone());
+	TestEqual(TEXT("**offered nothing: no row**"),
+			  UCataclysmForgeLayout::ChosenEnchantmentActionsFor(MasterfulSword(), {}, NAME_None, Positives).Num(), 0);
 	TestEqual(TEXT("and the line says so"), Empty,
 			  FString(TEXT("No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments "
 						   "on it.")));
-	TestEqual(TEXT("CONTROL: three affixes, no chooser"),
-			  UCataclysmForgeLayout::ChosenEnchantmentActionsFor(Three, Offered, 0, Positives).Num(), 0);
-	TestTrue(TEXT("CONTROL: and no line"), UCataclysmForgeLayout::ChosenEnchantmentDetailFor(Three, Offered, 0, Positives).IsEmpty());
+	TestEqual(TEXT("CONTROL: three affixes, no row"),
+			  UCataclysmForgeLayout::ChosenEnchantmentActionsFor(Three, Offered, NAME_None, Positives).Num(), 0);
+	TestTrue(TEXT("CONTROL: and no line"), UCataclysmForgeLayout::ChosenEnchantmentDetailFor(Three, Offered).IsEmpty());
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// LE10b. The list: what is in it, the filters and the search.
+// --------------------------------------------------------------------------------------------------------------------
+/**
+ * The list for the health row, the leech row, the War Sword's and War Axe's rows and Archon's Aegis: by sentence, each with
+ * its kind and note. The filters are All, General, One skill and Sets, no Auras since there is none; a list of one kind has
+ * no filter. The search finds by a word of the sentence, by a word of the note, by all of several words in any order and
+ * case, and by a tag that the sentence does not say; a word that is nowhere finds nothing. Prints "LIST".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsChoicesTest,
+	"Cataclysm.LearnedEnchantments.TheEnchantersListIsSearchedByEveryWordTypedAndFilteredByKind",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLearnedEnchantmentsChoicesTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentsTest;
+	using EFilter = ECataclysmEnchantmentFilter;
+	const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	if (!TestNotNull(TEXT("set-up: the positive table"), Positives))
+	{
+		return false;
+	}
+	const TArray<FCataclysmEnchantmentChoice> All = UCataclysmForgeLayout::EnchantmentChoicesFor(
+		{SwordSkill, MoreHealth, ArchonsAegis, LeechMore, AxeSkill}, Positives);
+	const auto Found = [&All](EFilter Filter, const TCHAR* Search)
+	{
+		TArray<FName> Rows;
+		for (const FCataclysmEnchantmentChoice& Each :
+			 UCataclysmForgeLayout::EnchantmentChoicesMatching(All, Filter, Search))
+		{
+			Rows.Add(Each.Positive);
+		}
+		return Rows;
+	};
+	const auto Of = [&All](FName Row)
+	{ return All.FindByPredicate([Row](const FCataclysmEnchantmentChoice& Each) { return Each.Positive == Row; }); };
+	for (const FCataclysmEnchantmentChoice& Each : All)
+	{
+		AddInfo(FString::Printf(TEXT("LIST: \"%s\" [%s] searched in \"%s\""), *Each.Text, *Each.Note, *Each.SearchWords));
+	}
+	if (!TestTrue(TEXT("set-up: all five are listed"),
+				  All.Num() == 5 && Of(SwordSkill) && Of(AxeSkill) && Of(MoreHealth) && Of(LeechMore) && Of(ArchonsAegis)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**by sentence**"), Algo::IsSortedBy(All, [](const FCataclysmEnchantmentChoice& Each)
+													   { return Each.Text.ToLower(); }));
+	TestEqual(TEXT("**a skill's note names its weapon and damage type**"), Of(SwordSkill)->Note, FString(TEXT("War Sword")));
+	TestEqual(TEXT("a set's says so"), Of(ArchonsAegis)->Note, FString(TEXT("Set")));
+	TestTrue(TEXT("a general one has none"), Of(MoreHealth)->Note.IsEmpty());
+
+	TestTrue(TEXT("**the filters: All, General, One skill, Sets**"),
+			 UCataclysmForgeLayout::EnchantmentFiltersFor(All)
+				 == TArray<EFilter>({EFilter::All, EFilter::General, EFilter::Skill, EFilter::Set}));
+	TestEqual(TEXT("**one kind alone has no filter**"),
+			  UCataclysmForgeLayout::EnchantmentFiltersFor(
+				  UCataclysmForgeLayout::EnchantmentChoicesFor({MoreHealth, LeechMore}, Positives)).Num(), 0);
+	TestEqual(TEXT("**One skill leaves the two skills' rows**"), Found(EFilter::Skill, TEXT("")).Num(), 2);
+	TestTrue(TEXT("**Sets leaves the set's**"), Found(EFilter::Set, TEXT("")) == TArray<FName>({ArchonsAegis}));
+	EFilter Back = EFilter::All;
+	TestTrue(TEXT("a filter's button says which it is"),
+			 UCataclysmForgeLayout::EnchantmentFilterForButton(
+				 UCataclysmForgeLayout::EnchantmentFilterButtonNameFor(EFilter::Skill), Back) && Back == EFilter::Skill);
+	FName Row;
+	TestTrue(TEXT("and an enchantment's row which it is"),
+			 UCataclysmForgeLayout::EnchantmentChoiceForButton(
+				 UCataclysmForgeLayout::EnchantmentChoiceButtonNameFor(LeechMore), Row) && Row == LeechMore);
+
+	TestEqual(TEXT("nothing typed keeps all"), Found(EFilter::All, TEXT("  ")).Num(), 5);
+	TestTrue(TEXT("**a word of the sentence**"), Found(EFilter::All, TEXT("LEECH")) == TArray<FName>({LeechMore}));
+	TestTrue(TEXT("**a word of the note, with a word of the sentence, in any order**"),
+			 Found(EFilter::All, TEXT("stance war")) == TArray<FName>({SwordSkill}));
+	TestTrue(TEXT("**two words of which only one is there find nothing**"),
+			 Found(EFilter::All, TEXT("leech stance")).IsEmpty());
+	TestTrue(TEXT("**the search and the filter together**"), Found(EFilter::General, TEXT("stance")).IsEmpty());
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// LE10c. The list on the crafting screen.
+// --------------------------------------------------------------------------------------------------------------------
+/**
+ * The screen itself, on a Masterful War sword with the socket row, the leech row, Combat Stance and Archon's Aegis
+ * learned. The Enchanter's row opens the list, one row each; typing "leech" leaves one, the filter Sets the set's; one press
+ * of an enchantment closes the list, names it on the row and asks for the confirm, with nothing crafted yet; the confirm
+ * imprints THAT one. Back closes the list and keeps the piece; leaving the tab closes it. CONTROL: before a choice the
+ * confirm has nothing to do. Prints "LIST ON SCREEN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsListOnScreenTest,
+	"Cataclysm.LearnedEnchantments.OnePressInTheEnchantersListChoosesAndTheConfirmImprintsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLearnedEnchantmentsListOnScreenTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentsTest;
+	using FLayout = UCataclysmForgeLayout;
+	FLearnedScene Scene = MakeScene(ECataclysmLethality::Standard, /*bSoloSelfFound*/ true);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+	Scene.State->SetOwnLearnedEnchantments({FitsAny, LeechMore, SwordSkill, ArchonsAegis});
+	const int32 Cell = Scene.Bag()->AddItem(MasterfulSword());
+	Scene.Bag()->AddMaterial(Shard, 1);
+	UCataclysmForgeWidget* Screen = NewObject<UCataclysmForgeWidget>();
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	Screen->ClickPieceForTests(FLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+	const FName Opens = FLayout::ChosenEnchantmentButtonName();
+	const auto RowNamed = [Screen](FName Name)
+	{
+		return Screen->RowsShown().FindByPredicate([Name](const FCataclysmCraftRow& Row) { return Row.ButtonName == Name; });
+	};
+	TestTrue(TEXT("set-up: the Enchanter offers the row, with the list closed"),
+			 RowNamed(Opens) != nullptr && !Screen->IsEnchantmentListOpen());
+
+	Screen->ClickActionForTests(Opens);
+	AddInfo(FString::Printf(TEXT("LIST ON SCREEN: '%s', '%s', %d rows"), *Screen->ViewTitleText(), *Screen->ViewNoteText(),
+							Screen->RowsShown().Num()));
+	TestTrue(TEXT("**its press opens the list**"), Screen->IsEnchantmentListOpen());
+	TestEqual(TEXT("**one row for each of the four, and nothing else**"), Screen->RowsShown().Num(), 4);
+	TestTrue(TEXT("with a way back"), Screen->IsViewBackOffered());
+	TestTrue(TEXT("CONTROL: and nothing waits for the confirm"), Screen->EnchantmentPickedForTests().IsNone());
+
+	Screen->TypeEnchantmentSearchForTests(TEXT("leech"));
+	TestTrue(TEXT("**typing leaves what matches**"),
+			 Screen->RowsShown().Num() == 1 && RowNamed(FLayout::EnchantmentChoiceButtonNameFor(LeechMore)) != nullptr);
+	TestEqual(TEXT("and the note counts it"), Screen->ViewNoteText(), FString(TEXT("1 of 4 learned enchantments")));
+	Screen->TypeEnchantmentSearchForTests(TEXT("nowhere at all"));
+	TestTrue(TEXT("**nothing found is said in one row**"),
+			 Screen->RowsShown().Num() == 1 && !Screen->RowsShown()[0].bAvailable
+				 && Screen->RowsShown()[0].Label == FLayout::EnchantmentListNothingText());
+	Screen->TypeEnchantmentSearchForTests(FString());
+	Screen->ClickActionForTests(FLayout::EnchantmentFilterButtonNameFor(ECataclysmEnchantmentFilter::Set));
+	TestTrue(TEXT("**the filter leaves the set's**"),
+			 Screen->RowsShown().Num() == 1 && RowNamed(FLayout::EnchantmentChoiceButtonNameFor(ArchonsAegis)) != nullptr);
+
+	Screen->ClickActionForTests(FLayout::ViewBackButtonName());
+	TestTrue(TEXT("**Back closes the list and keeps the piece**"),
+			 !Screen->IsEnchantmentListOpen() && Screen->HasChosen() && RowNamed(Opens) != nullptr);
+	Screen->ClickActionForTests(Opens);
+	TestEqual(TEXT("**opened again, it is whole**"), Screen->RowsShown().Num(), 4);
+
+	Screen->ClickActionForTests(FLayout::EnchantmentChoiceButtonNameFor(LeechMore));
+	const FCataclysmCraftRow* Chosen = RowNamed(Opens);
+	AddInfo(FString::Printf(TEXT("LIST ON SCREEN: chosen, row '%s', confirm '%s', message '%s'"),
+							Chosen != nullptr ? *Chosen->Label : TEXT("none"), *Screen->ConfirmText(), *Screen->MessageText()));
+	TestTrue(TEXT("**one press chooses and closes the list**"),
+			 !Screen->IsEnchantmentListOpen() && Screen->EnchantmentPickedForTests() == LeechMore);
+	TestTrue(TEXT("**the row names it**"),
+			 Chosen != nullptr
+				 && Chosen->Label.Contains(UCataclysmForge::EnchantmentTextOf(
+					 LeechMore, UCataclysmDropRoll::LoadPositiveEnchantmentTable())));
+	TestTrue(TEXT("**the confirm waits, on one word**"), Screen->ConfirmText().StartsWith(TEXT("Imprint")));
+	TestEqual(TEXT("**and nothing is crafted yet**"), Scene.Bag()->ItemAt(Cell)->Enchantments.Num(), 0);
+
+	Screen->ConfirmForTests();
+	const FCataclysmItem* After = Scene.Bag()->ItemAt(Cell);
+	TestTrue(TEXT("**the confirm imprints the one chosen**"),
+			 After != nullptr && After->Enchantments.Num() == 1 && After->Enchantments[0].Positive == LeechMore);
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// LE10d. The search box and the filters on the generated screen.
+// --------------------------------------------------------------------------------------------------------------------
+/**
+ * On the generated `WBP_CraftingScreen` the search box and the filters are made once, right under the actions column's
+ * head, and are shown only while the list is open. The box's own signal narrows the list, and an opening empties it.
+ * Prints "FINDER".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsFinderTest,
+	"Cataclysm.LearnedEnchantments.TheSearchBoxSitsUnderTheHeadAndShowsOnlyWithTheList",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLearnedEnchantmentsFinderTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentsTest;
+	using FLayout = UCataclysmForgeLayout;
+	UClass* ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C"))).LoadSynchronous();
+	FLearnedScene Scene = MakeScene(ECataclysmLethality::Standard, /*bSoloSelfFound*/ true);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	if (!TestTrue(TEXT("set-up: the scene and the generated screen"), Scene.IsUsable() && ScreenClass != nullptr))
+	{
+		return false;
+	}
+	Scene.State->SetOwnLearnedEnchantments({FitsAny, LeechMore, SwordSkill, ArchonsAegis});
+	const int32 Cell = Scene.Bag()->AddItem(MasterfulSword());
+	UCataclysmForgeWidget* Screen = CreateWidget<UCataclysmForgeWidget>(Scene.World, ScreenClass);
+	UEditableTextBox* Box = Screen != nullptr ? Screen->EnchantmentSearchBoxForTests() : nullptr;
+	UWidget* Head = Screen != nullptr ? Screen->GetWidgetFromName(TEXT("ViewHead")) : nullptr;
+	if (!TestTrue(TEXT("**the screen has its search box**"), Box != nullptr && Head != nullptr && Head->GetParent() != nullptr))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("FINDER: the head is child %d of its column, the finder child %d"),
+							Head->GetParent()->GetChildIndex(Head), Head->GetParent()->GetChildIndex(Box->GetParent())));
+	TestEqual(TEXT("**right under the head**"), Head->GetParent()->GetChildIndex(Box->GetParent()),
+			  Head->GetParent()->GetChildIndex(Head) + 1);
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	Screen->ClickPieceForTests(FLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+	TestFalse(TEXT("**hidden while the list is closed**"), Screen->IsEnchantmentFinderShownForTests());
+	Screen->ClickActionForTests(FLayout::ChosenEnchantmentButtonName());
+	TestTrue(TEXT("**shown while it is open**"), Screen->IsEnchantmentFinderShownForTests());
+
+	Box->SetText(FText::FromString(TEXT("leech")));
+	Box->OnTextChanged.Broadcast(Box->GetText());
+	TestEqual(TEXT("**the box's own signal narrows the list**"), Screen->EnchantmentChoicesShown().Num(), 1);
+	Screen->ClickActionForTests(FLayout::ViewBackButtonName());
+	TestFalse(TEXT("hidden again after Back"), Screen->IsEnchantmentFinderShownForTests());
+	Screen->ClickActionForTests(FLayout::ChosenEnchantmentButtonName());
+	TestTrue(TEXT("**and the next opening starts with an empty box and the whole list**"),
+			 Box->GetText().IsEmpty() && Screen->EnchantmentChoicesShown().Num() == 4);
 	return true;
 }
 

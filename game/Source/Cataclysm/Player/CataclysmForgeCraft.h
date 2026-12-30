@@ -357,7 +357,7 @@ public:
 	static TArray<FName> LearnedEnchantmentsFor(const UObject* WorldContext);
 
 	/**
-	 * Every enchantment that can be learned (every benefit row but a set's) in `game/Data/EnchantmentsPositive.csv`, in
+	 * Every enchantment that can be learned (`UCataclysmForge::IsLearnableEnchantment`) in `game/Data/EnchantmentsPositive.csv`, in
 	 * the table's order, each with its sentence, its slot tags, whether it is a skill's or an aura's, and whether the
 	 * character playing has learned it: what the Learned tab lists. How to group or filter it is the screen's.
 	 */

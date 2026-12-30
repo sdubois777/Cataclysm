@@ -44,6 +44,13 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	FString Description;
 
 	/**
+	 * The skill's tags in words, "Tags: Demonic, Heavy, Melee" (`FCataclysmTagWords`), the pop-up's last line: the tags it
+	 * has now, with what worn gear changes. Empty for a box with no skill. The owner, 2026-12-27.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	FString TagsLine;
+
+	/**
 	 * The key that fires it, short enough to fit in the box.
 	 *
 	 * READ FROM THE KEYS ACTUALLY BOUND rather than written down here, and that
@@ -487,7 +494,8 @@ public:
 	static constexpr int32 PopupWrapChars = 48;
 
 	/**
-	 * The pop-up's lines: the box's name, then its description wrapped at `PopupWrapChars`. Issue #1193.
+	 * The pop-up's lines: the box's name, then its description, then its tags, both wrapped at `PopupWrapChars`. Issue
+	 * #1193; the tags are the owner's request of 2026-12-27.
 	 *
 	 * THE WRAPPING RULE: words are kept whole and separated by single spaces; a line takes the next word while the line
 	 * with it is no longer than `PopupWrapChars`; a word longer than that is put on a line of its own, unbroken. A box

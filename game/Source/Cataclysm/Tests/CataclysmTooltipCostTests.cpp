@@ -141,17 +141,18 @@ bool FCataclysmTooltipCostAgreesWithTheBarTest::RunTest(const FString&)
 		return false;
 	}
 
-	// AT LEVEL 1: five lines, the cost fourth, the bar's own words.
+	// AT LEVEL 1: six lines, the cost fourth, the bar's own words, and the tags last (the owner, 2026-12-27).
 	const TArray<FString> AtOne =
 		LinesOf(UCataclysmSkillAssignmentWidget::ToolTipFor(*Take, ECataclysmAbilitySlot::Ultimate, Player.State));
 	const FString BarAtOne = BarLine(Player.Character, ECataclysmAbilitySlot::Ultimate);
-	if (!TestEqual(TEXT("the tooltip has five lines: name, slot, weapon, cost, description"), AtOne.Num(), 5))
+	if (!TestEqual(TEXT("the tooltip has six lines: name, slot, weapon, cost, description, tags"), AtOne.Num(), 6))
 	{
 		return false;
 	}
 	TestTrue(TEXT("its fourth line is a cost"), AtOne[3].StartsWith(TEXT("Costs ")));
 	TestEqual(TEXT("in the skill bar's words for the same skill"), AtOne[3], BarAtOne);
 	TestEqual(TEXT("and the description after it"), AtOne[4], Take->Description);
+	TestTrue(*FString::Printf(TEXT("and its tags last: %s"), *AtOne[5]), AtOne[5].StartsWith(TEXT("Tags: Demonic, Ultimate")));
 	TestEqual(TEXT("a skill never used is priced at level 1, as the bar prices it"),
 			  LinesOf(UCataclysmSkillAssignmentWidget::ToolTipFor(*Lance, ECataclysmAbilitySlot::Heavy, Player.State))[3],
 			  BarLine(Player.Character, ECataclysmAbilitySlot::Heavy));
@@ -167,15 +168,15 @@ bool FCataclysmTooltipCostAgreesWithTheBarTest::RunTest(const FString&)
 	const TArray<FString> AtTen =
 		LinesOf(UCataclysmSkillAssignmentWidget::ToolTipFor(*Take, ECataclysmAbilitySlot::Ultimate, Player.State));
 	const FString BarAtTen = BarLine(Player.Character, ECataclysmAbilitySlot::Ultimate);
-	if (TestEqual(TEXT("still five lines"), AtTen.Num(), 5))
+	if (TestEqual(TEXT("still six lines"), AtTen.Num(), 6))
 	{
 		TestEqual(TEXT("at level 10 the tooltip states the bar's level 10 cost"), AtTen[3], BarAtTen);
 		TestFalse(TEXT("which is not level 1's"), AtTen[3] == AtOne[3]);
 	}
 
-	// CONTROL: WITH NO HOLDER, THE FOUR LINES AND NO COST.
+	// CONTROL: WITH NO HOLDER, THE OTHER FIVE LINES AND NO COST.
 	const FString Bare = UCataclysmSkillAssignmentWidget::ToolTipFor(*Take, ECataclysmAbilitySlot::Ultimate);
-	TestEqual(TEXT("CONTROL: with no holder the tooltip is its four lines"), LinesOf(Bare).Num(), 4);
+	TestEqual(TEXT("CONTROL: with no holder the tooltip is its other five lines"), LinesOf(Bare).Num(), 5);
 	TestFalse(TEXT("CONTROL: and names no cost"), Bare.Contains(TEXT("Costs ")));
 	AddInfo(FString::Printf(TEXT("TOOLTIP COST: level 1 \"%s\"; level 10 \"%s\""), *AtOne[3], *AtTen[3]));
 	return true;

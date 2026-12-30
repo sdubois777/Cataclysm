@@ -24,6 +24,8 @@ struct TCataclysmForgeQuote
 class UBorder;
 class UButton;
 class UCheckBox;
+class UEditableTextBox;
+class UHorizontalBox;
 class UCataclysmChoiceButton;
 class UCataclysmCraftActionRow;
 class UCataclysmCraftCardRow;
@@ -81,7 +83,9 @@ class CATACLYSM_API UCataclysmForgeWidget : public UUserWidget
 
 public:
 	//~ UUserWidget
+	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 	//~ End UUserWidget
 
 	/** Rebuild every list and line from the character's gear and stones. Keeps the piece chosen while it is there. */
@@ -138,8 +142,17 @@ public:
 	void ClickAddAffixRowForTests() { HandleActionClicked(UCataclysmForgeLayout::AddAffixButtonName()); }
 	void ClickActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
-	/** The enchantment the Enchanter's chooser shows, by its place among those offered. Crafting slice 4, issue #2919. */
-	int32 ChosenEnchantmentIndexForTests() const { return ChosenEnchantmentIndex; }
+	/** THE ENCHANTER'S LIST (2026-12-30, the owner's request): whether it is open, every enchantment in it, those the filter
+	 *  and the search leave, its filters, the one chosen from it (None for none), the text typed as the box would send it,
+	 *  and the box itself, null on a screen made with `NewObject`. */
+	bool IsEnchantmentListOpen() const { return bEnchantmentListOpen; }
+	const TArray<FCataclysmEnchantmentChoice>& EnchantmentChoicesListed() const { return EnchantmentChoices; }
+	const TArray<FCataclysmEnchantmentChoice>& EnchantmentChoicesShown() const { return ShownEnchantmentChoices; }
+	ECataclysmEnchantmentFilter EnchantmentFilterForTests() const { return EnchantmentFilter; }
+	FName EnchantmentPickedForTests() const { return EnchantmentPicked; }
+	void TypeEnchantmentSearchForTests(const FString& Typed) { HandleEnchantmentSearchChanged(FText::FromString(Typed)); }
+	UEditableTextBox* EnchantmentSearchBoxForTests() const { return EnchantmentSearchBox; }
+	bool IsEnchantmentFinderShownForTests() const;
 
 	/** The damage-type crafts shown for the weapon chosen, and a press of one. Issue #47, slice F4. */
 	const TArray<FCataclysmForgeDamageTypeAction>& DamageTypeActionsShown() const { return ShownDamageTypeActions; }
@@ -499,6 +512,26 @@ private:
 	 *  tab only. */
 	void BuildRarityBoxes();
 
+	/** What is typed in the Enchanter's search box, at every key. Only the list is made again, so the box keeps the keys. */
+	UFUNCTION()
+	void HandleEnchantmentSearchChanged(const FText& Typed);
+
+	/**
+	 * The search box and the filters' row, made once under the actions column's head and above what scrolls. MADE HERE AND
+	 * NOT IN `WBP_CraftingScreen`, and before the screen is first drawn, so from `NativeOnInitialized`: a panel already
+	 * drawn puts a new child last whatever its place.
+	 */
+	void MakeEnchantmentFinder();
+
+	/** The finder shown while the list is open, its filters as tabs with the one in use underlined. */
+	void BuildEnchantmentFinder();
+
+	/** What the filter and the search leave of the list, for a list open now. */
+	void NarrowEnchantments();
+
+	/** The rows of the Enchanter's list, in place of the tab's families. */
+	void ComposeEnchantmentListRows();
+
 	/** The rows of the Forge tab's selected affix and the Jeweler tab's selected socket, in place of the tab's families. */
 	void ComposeAffixViewRows();
 	void ComposeSocketViewRows();
@@ -650,11 +683,27 @@ private:
 	FString PreviewWarning;
 
 	/**
-	 * The enchantments the chosen piece can take that the character has learned, and the one the chooser shows among
-	 * them. Crafting slice 4, issue #2919.
+	 * The enchantments the chosen piece can take that the character has learned (crafting slice 4, issue #2919), and THE
+	 * ENCHANTER'S LIST of them (2026-12-30), as the damage-type list: open or not, the one chosen from it (None until one
+	 * is), a press of its row made by the confirm or by a choice; then the list whole, what the filter and the search leave
+	 * of it, and how many of those rows are shown.
 	 */
 	TArray<FName> OfferedEnchantments;
-	int32 ChosenEnchantmentIndex = 0;
+	bool bEnchantmentListOpen = false;
+	FName EnchantmentPicked;
+	bool bEnchantmentPressGoesThrough = false;
+	TArray<FCataclysmEnchantmentChoice> EnchantmentChoices;
+	TArray<FCataclysmEnchantmentChoice> ShownEnchantmentChoices;
+	ECataclysmEnchantmentFilter EnchantmentFilter = ECataclysmEnchantmentFilter::All;
+	FString EnchantmentSearch;
+	int32 EnchantmentRowsShown = 0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UVerticalBox> EnchantmentFinder;
+	UPROPERTY(Transient)
+	TObjectPtr<UEditableTextBox> EnchantmentSearchBox;
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> EnchantmentFilterRow;
 
 	/** The socket action whose first press was made; its second press does it. None for none. Issue #46, slice G4. */
 	FName PendingSocketAction;

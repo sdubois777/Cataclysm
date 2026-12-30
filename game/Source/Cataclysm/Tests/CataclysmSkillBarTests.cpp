@@ -1401,11 +1401,12 @@ bool FCataclysmSkillBarGrantedDescriptionTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("the box carries the granted skill's description"), Box->Description,
 			  FString(TEXT("Swing in a wide arc that splits the ground.")));
 	// THE COST LINE BETWEEN THEM since issue #2801, which is what a press of the skill costs.
-	if (TestEqual(TEXT("and the pop-up shows the name, the cost, then the description"), Lines.Num(), 3))
+	if (TestEqual(TEXT("and the pop-up shows the name, the cost, the description, then the tags"), Lines.Num(), 4))
 	{
 		TestTrue(TEXT("its second line is the cost"), Lines[1].StartsWith(TEXT("Costs ")));
-		TestEqual(TEXT("and its third the description"), Lines[2],
+		TestEqual(TEXT("its third the description"), Lines[2],
 				  FString(TEXT("Swing in a wide arc that splits the ground.")));
+		TestEqual(TEXT("and its last the tags in words"), Lines[3], FString(TEXT("Tags: Heavy")));
 	}
 	return true;
 }
@@ -1467,6 +1468,18 @@ bool FCataclysmSkillBarPopupLinesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("no line is wider than the width"), bFits);
 	TestEqual(TEXT("and the lines rejoined are the description, every word kept whole"),
 			  FString::Join(Rejoined, TEXT(" ")), Box.Description);
+
+	// THE TAGS START A LINE OF THEIR OWN, AND WRAP AS THE DESCRIPTION DOES. The owner, 2026-12-27.
+	Box.TagsLine = TEXT("Tags: Demonic, Heavy, Melee, Strike, Area, Crowd control, Damage over time, Burn");
+	const TArray<FString> Tagged = UCataclysmSkillBar::PopupLinesFor(Box);
+	TestEqual(TEXT("the tags take two more lines"), Tagged.Num(), Lines.Num() + 2);
+	if (Tagged.Num() == Lines.Num() + 2)
+	{
+		TestTrue(TEXT("the first begins with \"Tags: \""), Tagged[Lines.Num()].StartsWith(TEXT("Tags: Demonic, ")));
+		TestTrue(TEXT("and neither is wider than the width"),
+				 Tagged[Lines.Num()].Len() <= UCataclysmSkillBar::PopupWrapChars
+					 && Tagged.Last().Len() <= UCataclysmSkillBar::PopupWrapChars);
+	}
 
 	FCataclysmSkillBarSlot Long;
 	Long.Name = TEXT("Long");

@@ -1157,11 +1157,14 @@ FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChosenEnchantmentPlanFor(co
 													UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext),
 													0);
 	}
-	return UCataclysmForge::ChosenEnchantmentOf(
+	FCataclysmForgeEnchantmentWork Plan = UCataclysmForge::ChosenEnchantmentOf(
 		*Item, Positive, Learned, ChosenEnchantmentsFor(WorldContext, *Item),
 		Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::AetherialShardRow)),
 		UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext), GoldHeldIn(WorldContext),
 		PricingFor(WorldContext, Target));
+	Plan.bSetsDrawback =
+		UCataclysmDropRoll::IsTheRowASetIsHeldBy(Positive, UCataclysmDropRoll::LoadPositiveEnchantmentTable());
+	return Plan;
 }
 
 FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChangeNegativePlanFor(const UObject* WorldContext,
@@ -1298,7 +1301,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 			if (Plan.bImprint && Plan.bChosen)
 			{
 				// THE CHOSEN ENCHANTMENT (crafting slice 4, issue #2919): the benefit the player chose, the drawback drawn
-				// as a drop draws it, then the imprint as the random one makes it.
+				// as a drop draws it or the set's own, then the imprint as the random one makes it.
 				FRandomStream AfterTheDraw;
 				bDrawn = UCataclysmForge::DrawChosenEnchantment(Before, Plan.Chosen, BaseTable, Positives, Negatives,
 																Run.WalkSeedMask, Run.Day(), Done.Drawn, AfterTheDraw);
@@ -1861,7 +1864,7 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 	if (Plan.bPossible && Item != nullptr)
 	{
 		Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));
-		// AND ITS ENCHANTMENTS, by their benefit rows, a set's never (crafting slice 4, issue #2919).
+		// AND ITS ENCHANTMENTS, by their benefit rows, a set's too (crafting slice 4, issue #2919).
 		Plan.TeachesEnchantments = UCataclysmForge::EnchantmentsTaughtByDismantling(
 			*Item, LearnedEnchantmentsFor(WorldContext), UCataclysmDropRoll::LoadPositiveEnchantmentTable());
 	}
@@ -1991,7 +1994,7 @@ TArray<FCataclysmLearnedEnchantment> UCataclysmForgeCraft::LearnedEnchantmentLis
 	{
 		const FCataclysmEnchantmentRow* Enchantment =
 			Positives->FindRow<FCataclysmEnchantmentRow>(Row, TEXT("UCataclysmForgeCraft::LearnedEnchantmentListFor"), false);
-		// EVERY ROW THAT CAN BE LEARNED: a set's never is (#2919), and one that waits for its look is not yet.
+		// EVERY ROW THAT CAN BE LEARNED: of a set its first row alone, and none that waits for its look.
 		if (Enchantment == nullptr || !UCataclysmForge::IsLearnableEnchantment(Row, Positives))
 		{
 			continue;

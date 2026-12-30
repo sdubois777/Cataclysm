@@ -1203,6 +1203,22 @@ public:
 									TArray<FCataclysmEnchantmentSet>& OutSets);
 
 	/**
+	 * Whether the benefit row `Positive` is the one an item records for its set: of the rows of that set, the one that
+	 * needs the fewest pieces, by the order `EveryEnchantmentSet` sorts them in (`Representative`). False for a row of no
+	 * set and for a set's other rows, which are earned by wearing pieces and never stand on one.
+	 *
+	 * ASKED OF THE POSITIVE TABLE ALONE, so what can be learned is a question about one row. Set enchantments are learned
+	 * since 2026-12-30 (the owner's words of 2026-12-27).
+	 */
+	static bool IsTheRowASetIsHeldBy(FName Positive, const UDataTable* PositiveTable);
+
+	/**
+	 * The drawback of the set the benefit row `Positive` stands for, NAME_None when it stands for none. A set's drawback is
+	 * always the set's own, whether the piece dropped or was imprinted.
+	 */
+	static FName SetDrawbackFor(FName Positive, const UDataTable* PositiveTable, const UDataTable* NegativeTable);
+
+	/**
 	 * How many rows `Table` writes at each weight that a draw can price, over the WHOLE table and not one slot: one
 	 * entry per band, weight 1 first. Set rows are not counted; `SetOptions` is added to weight 1, because a set is drawn
 	 * as one weight 1 option. Every slot's draw divides by these (`EnchantmentRowDrawWeight`).
@@ -1375,9 +1391,10 @@ public:
 	/**
 	 * The pair the chosen-enchantment craft makes: the benefit row `Positive`, its negative by `DrawNegativeFor`, and
 	 * both halves' places in their ranges rolled from a stream of their own seeded from where `Stream` has got to, as
-	 * `RollEnchantments` rolls a drop's. Crafting slice 4, issue #2919.
+	 * `RollEnchantments` rolls a drop's. Crafting slice 4, issue #2919. A SET'S ROW TAKES THE SET'S OWN DRAWBACK
+	 * (`SetDrawbackFor`), as a drop's does, and draws none.
 	 *
-	 * @return false when `DrawNegativeFor` draws nothing
+	 * @return false when there is no drawback for it
 	 */
 	static bool DrawChosenPair(const UDataTable* PositiveTable, const UDataTable* NegativeTable, FName Positive,
 							   const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,
