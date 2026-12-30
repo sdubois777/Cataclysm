@@ -870,6 +870,11 @@ float ACataclysmEnemyCharacter::ClimbDepthNow() const
 		: 0.0f;
 }
 
+bool ACataclysmEnemyCharacter::IsMostlyInTheGround() const
+{
+	return ClimbDepthNow() > 0.5f * FCataclysmOpenGrave::ClimbDepthCm;
+}
+
 void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ, float LastsSeconds)
 {
 	bClimbing = true;

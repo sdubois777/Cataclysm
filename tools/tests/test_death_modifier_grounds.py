@@ -61,6 +61,46 @@ def test_the_picture_is_open_where_a_step_is_stopped_and_whole_floor_beyond(pit)
     assert np.concatenate([b[0, :, 3], b[-1, :, 3], b[:, 0, 3], b[:, -1, 3]]).max() < 0.01, "a crack is cut off by the picture's edge"
 
 
+def test_the_cracks_gape_three_times_as_wide_before_the_fall_as_they_first_did(pit):
+    """In the first film only a few slivers of them were seen. They were open for about 4 cm to each side of their middle."""
+    given = numbers("PIT_NUMBERS")
+    assert (given["Gapes"], given["Stays"]) == (BONES.GAPES, BONES.STAYS)
+    assert 3 * 4 <= BONES.KNOWN * BONES.GAPES * BONES.RADIUS <= 4 * 4 and BONES.STAYS <= BONES.GAPES / 2
+    _, b = pit
+    x, y = BONES.grid(SIZE)
+    within = BONES.inside(x, y) > 0.1
+    open_then = [BONES.gape(b[within, 3], share * BONES.GAPES).mean() for share in (0.0, 0.3, 0.6, 1.0)]
+    assert open_then == sorted(open_then) and open_then[0] == 0, "they do not open more and more"
+    assert 0.12 < open_then[-1] < 0.40, f"{open_then[-1]:.0%} of the floor is crack as it gives way: a web is seen, and plates between"
+
+
+def test_the_shader_opens_the_cracks_as_the_drawing_does():
+    """`seen` and the material are the same arithmetic in two languages; what is judged in the drawing has to be what the game shows."""
+    drawing = (ROOT / "tools/bone_pit_pictures.py").read_text(encoding="utf-8")
+    assert "smoothstep(0.999 - (Share), 1 - 0.75 * (Share), Crack) * smoothstep(0.0, 0.08, Share)" in SCRIPT
+    assert "smooth(1 - share - 0.001, 1 - 0.75 * share, crack) * smooth(0.0, 0.08, share)" in drawing
+    assert "smoothstep(0.0, 0.4, 1.5 * Warned + 0.1 - Out)" in SCRIPT and "smooth(0.0, 0.4, 1.5 * warned + 0.1 - out)" in drawing
+
+
+def test_the_dust_of_the_fall_stays_below_the_hip():
+    """Open Grave's own dust, in the pit's size: thrown up, slowed and falling as its generator says."""
+    effects = (ROOT / "tools/generate_death_effects.py").read_text(encoding="utf-8")
+    words = re.search(r'"NS_Death_Collapse": \{\s*"Pressed": dust\((.*?after=[\d.]+)\)', effects, re.DOTALL)[1]
+    life = float(re.match(r"\d+, \(([\d.]+), ([\d.]+)\)", words)[2])
+    begins = float(re.search(r'on_the_floor\("([\d.]+)"\)', words)[1])
+    least, more = map(float, re.search(r"0\.0, 0\.0, ([\d.]+) \+ rand\(([\d.]+)\)\)", words).groups())
+    drag, falls = (float(re.search(rf"{name}=(-?[\d.]+)", words)[1]) for name in ("drag", "falls"))
+    at = np.linspace(0, life, 200)
+    scale = constant(PIT_H, "PitDustRadiusCm") / constant(PIT_H, "PitDustMadeForCm")
+
+    def highest(speed: float) -> float:
+        final = falls / drag
+        return scale * (begins + (final * at + (speed - final) / drag * (1 - np.exp(-drag * at))).max())
+    assert "NS_Death_Collapse.NS_Death_Collapse" in PIT_CPP and (ROOT / "game/Content/Effects/Systems/Skills/NS_Death_Collapse.uasset").is_file()
+    assert highest(least + more) < 60 and highest(least + more / 2) < 45, "its puffs, 25 to 45 cm to each side, reach above the hip"
+    assert life <= 1.2
+
+
 def test_the_pit_is_full_of_bones(pit):
     a, _ = pit
     x, y = BONES.grid(SIZE)
