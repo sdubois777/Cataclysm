@@ -3954,6 +3954,10 @@ protected:
 	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f,
 										 const FVector& CameAlong = FVector::ZeroVector);
 
+	/** This zone is seen as this skill's look for ground it leaves behind (`ECataclysmVisualMoment::LeftBehind`), as wide as it is by now. `CameAlong` is the
+	 *  way a weapon came that stands in it, or nought. */
+	void ShowTheZoneAsItsOwn(ACataclysmGroundZone& Zone, const FVector& CameAlong) const;
+
 	/**
 	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
 	 * burning patch for 2 seconds dealing 10% of their damage per second" (Volatile Mixture at 5 points; the Saboteur tree

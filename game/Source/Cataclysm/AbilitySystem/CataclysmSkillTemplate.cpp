@@ -54,6 +54,7 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 // For the type a skill's own ground is drawn in. Issue #818.
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
@@ -8808,15 +8809,25 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 	// SHOWN AS THE SKILL'S OWN LOOK FOR IT, AS WIDE AS IT IS: one merged into an earlier patch has grown by now.
 	if (Zone && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind))
 	{
-		FCataclysmVisualPlace Place;
-		Place.At = Zone->GetActorLocation();
-		// THE WAY IT CAME, for a weapon that stands in it.
-		Place.Toward = Place.At + CameAlong.GetSafeNormal2D() * 100.0;
-		Place.RadiusCm = Zone->RadiusCm;
-		Place.bFromADevice = CastingDevice() != nullptr;
-		Zone->ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind, Place));
+		ShowTheZoneAsItsOwn(*Zone, CameAlong);
 	}
 	return Zone;
+}
+
+void UCataclysmSkillTemplate::ShowTheZoneAsItsOwn(ACataclysmGroundZone& Zone, const FVector& CameAlong) const
+{
+	const AActor* const Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Zone.GetActorLocation();
+	// THE WAY IT CAME, for a weapon that stands in it.
+	Place.Toward = Place.At + CameAlong.GetSafeNormal2D() * 100.0;
+	Place.RadiusCm = Zone.RadiusCm;
+	Place.bFromADevice = CastingDevice() != nullptr;
+	Zone.ShowAs(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind, Place));
 }
 
 const TCHAR* UCataclysmSkillTemplate::TrapBurningPatchSecondsStat = TEXT("trap_burning_patch_seconds");
@@ -9050,6 +9061,14 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		if (bTheSkillsOwnGround)
 		{
 			Zone->WidenTo(WidensToCm);
+			// AND ITS OWN LOOK, as wide as it is by now: the well, in slime that runs to its middle, and small arms on whoever it slows (2026-12-30).
+			// ONLY GROUND THAT DRAWS ENEMIES IN: Smoke Bomb gives its own cloud its look itself (`ShowTheCloud`).
+			if (DrawsCmPerSecond > 0.0f && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind))
+			{
+				Zone->ShowItsCurse();
+				ShowTheZoneAsItsOwn(*Zone, FVector::ZeroVector);
+				Zone->LieAs(ECataclysmFloorKind::Well);
+			}
 			if (const float FollowsCm = FromWornRows(GroundFollowsAimStat) * 100.0f; FollowsCm > 0.0f)
 			{
 				Zone->FollowTheAimAt(FollowsCm, ScaledRangeCm());

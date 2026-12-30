@@ -25,6 +25,12 @@ namespace CataclysmVoidFormFile
 		{TEXT("/Game/Effects/Meshes/SM_Void_Mouth.SM_Void_Mouth"), TEXT("/Game/Effects/Materials/M_Void_Mouth.M_Void_Mouth")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Drips.SM_Void_Drips"), TEXT("/Game/Effects/Materials/M_Void_Drips.M_Void_Drips")},
+		// WHAT ONLY THE STAFF SHOWS: `tools/generate_void_staff.py`.
+		{TEXT("/Game/Effects/Meshes/SM_Void_Ball.SM_Void_Ball"), TEXT("/Game/Effects/Materials/M_Void_Ball.M_Void_Ball")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Lens.SM_Void_Lens"), TEXT("/Game/Effects/Materials/M_Void_Lens.M_Void_Lens")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Stones.SM_Void_Stones"), TEXT("/Game/Effects/Materials/M_Void_Stones.M_Void_Stones")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Sack.SM_Void_Sack"), TEXT("/Game/Effects/Materials/M_Void_Sack.M_Void_Sack")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Fold.SM_Void_Fold"), TEXT("/Game/Effects/Materials/M_Void_Fold.M_Void_Fold")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
 
@@ -89,9 +95,11 @@ namespace CataclysmVoidFormFile
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector).ToOrientationQuat(), At);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips)
+		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips
+			|| Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens || Ask.Form == ECataclysmVoidForm::Stones
+			|| Ask.Form == ECataclysmVoidForm::Sack)
 		{
-			// UNTURNED: a hole's material takes the world's directions for its own, and what hangs hangs down.
+			// UNTURNED: a hole's and a sack's material take the world's directions for their own, what hangs hangs down, and a ball has no front.
 			return FTransform(At);
 		}
 		if (Ask.bOutOfABody)
@@ -161,7 +169,8 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		Piece.Model = Files[static_cast<int32>(Ask.Form)].Model;
 		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
 		Piece.Stands = Stands(*World, Ask);
-		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole || Ask.bInTheFloor)
+		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Stones
+			|| Ask.Form == ECataclysmVoidForm::Sack || Ask.Form == ECataclysmVoidForm::Fold || Ask.bInTheFloor)
 		{
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
@@ -170,8 +179,9 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		Piece.bCastsShadow = Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody && !Holds.On;
 		Piece.LateSeconds = Ask.LateSeconds;
 		Piece.Seconds = Ask.Seconds;
-		// THREADS ARE AS LONG AS THEIR WAY, whatever was said.
-		Piece.LengthCm = Ask.Form == ECataclysmVoidForm::Threads ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
+		// THREADS AND A FOLD ARE AS LONG AS THEIR WAY, whatever was said.
+		const bool bAsLongAsItsWay = Ask.Form == ECataclysmVoidForm::Threads || Ask.Form == ECataclysmVoidForm::Fold;
+		Piece.LengthCm = bAsLongAsItsWay ? static_cast<float>(FVector::Dist(Ask.At, Ask.Toward)) : Ask.LengthCm;
 		Piece.SizeCm = Ask.SizeCm;
 		// WHAT A TEAR IS TOLD HERE IS HOW FAR ROUND IT RUNS, and a mouth how far it stays shut.
 		Piece.Bend = Ask.Form == ECataclysmVoidForm::Tear ? FMath::DegreesToRadians(Ask.RoundDegrees) : Ask.Bend;
@@ -182,6 +192,14 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		if (Ask.Form == ECataclysmVoidForm::Shards)
 		{
 			Piece.Bend = static_cast<float>(Ask.OnlyBundle);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens)
+		{
+			Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Sack)
+		{
+			Piece.Bend = static_cast<float>(Ask.SackHalf);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Arm && Ask.GripsCm > 0.0f)
 		{

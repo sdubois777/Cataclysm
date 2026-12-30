@@ -135,6 +135,18 @@ namespace CataclysmVoidFilm
 				TEXT("Positive_Each_death_within_Feeding_Dark_also_makes_your_r"));
 		}
 
+		/** The user runs a curve round two enemies and uses one skill on them, or strikes again every so many seconds. */
+		void AddRun(const TCHAR* Name, float Seconds, ESlot Slot, float AgainSeconds = 0.0f)
+		{
+			Add(Name, Seconds, FAt(-420.0, -420.0), FAt(0.0, 100.0), {FStand{FAt(-60.0, 60.0), -90.0f}, Dark(110.0, 170.0, -90.0f)},
+				{FAct{0.05f, ESlot::None, FAt(4000.0, -420.0), 1.0f}, FAct{1.05f, ESlot::None, FAt(4000.0, 3600.0), 0.8f}, FAct{1.85f, ESlot::None, FAt(380.0, 4000.0), 0.9f},
+				 FAct{0.6f, Slot, FAt(0.0, 110.0)}});
+			for (float At = 0.6f + AgainSeconds; AgainSeconds > 0.0f && At < Seconds - 0.8f; At += AgainSeconds)
+			{
+				All.Last().Acts.Add(FAct{At, Slot, FAt(0.0, 110.0)});
+			}
+		}
+
 		/** Sideways along a row of enemies, back the other way and then away from them, striking at the nearest all the time. */
 		void AddWalking()
 		{
@@ -238,6 +250,47 @@ namespace CataclysmVoidFilm
 		To.AddSizes(TEXT("snatch"), 2.6f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 230.0);
 	}
 
+	/** THE STAFF: each skill standing, and each again while the user runs a curve. */
+	void Staff(FScenes& To)
+	{
+		To.Add(TEXT("basic"), 3.4f, FAt(0.0, -400.0), FAt(0.0, 100.0), {Dark(0.0, 150.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{1.1f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}});
+		To.Add(TEXT("gravity_well"), 8.4f, FAt(0.0, -550.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-330.0, 120.0), 0.0f}, Dark(300.0, 260.0, 180.0f), FStand{FAt(40.0, 460.0), -90.0f}, Dark(150.0, -190.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}});
+		To.Add(TEXT("crush"), 3.8f, FAt(0.0, -550.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-120.0, 80.0), 0.0f}, Dark(110.0, 160.0, 180.0f), FStand{FAt(10.0, 260.0), -90.0f}, Dark(420.0, 140.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 120.0)}});
+		To.Add(TEXT("no_way_out"), 4.2f, FAt(0.0, -550.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-520.0, 180.0), 0.0f}, Dark(480.0, 60.0, 180.0f), FStand{FAt(160.0, 640.0), -90.0f}, Dark(-200.0, -160.0, 45.0f), FStand{FAt(620.0, 420.0), 180.0f},
+				Dark(-420.0, 560.0, -45.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 120.0)}});
+		To.Add(TEXT("fold_space"), 3.4f, FAt(0.0, -550.0), FAt(0.0, 100.0),
+			   {FStand{FAt(240.0, -480.0), 180.0f}, Dark(-330.0, -400.0, 0.0f), FStand{FAt(330.0, 420.0), 180.0f}, Dark(-260.0, 620.0, -45.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 450.0)}});
+		// SHARD RAIN: at one, then at a crowd, which it chooses from by itself, with the key pressed again as soon as it may be.
+		To.Add(TEXT("shard_rain"), 6.0f, FAt(0.0, -450.0), FAt(0.0, 100.0), {Dark(0.0, 250.0, -90.0f)}, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}});
+		To.Add(TEXT("shard_rain_crowd"), 7.6f, FAt(0.0, -200.0), FAt(0.0, 200.0),
+			   {FStand{FAt(-120.0, 220.0), -90.0f}, Dark(40.0, 260.0, -90.0f), FStand{FAt(190.0, 200.0), -90.0f}, Dark(-260.0, 330.0, -60.0f), FStand{FAt(320.0, 330.0), -120.0f},
+				Dark(-40.0, 420.0, -90.0f), FStand{FAt(130.0, 480.0), -90.0f}, Dark(-420.0, 160.0, -20.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}, FAct{2.9f, ESlot::Special, FAt(0.0, 250.0)}, FAct{5.1f, ESlot::Special, FAt(0.0, 250.0)}});
+
+		// RUNNING IN A CURVE round what it strikes.
+		To.AddRun(TEXT("runs_basic"), 3.6f, ESlot::BasicAttack, 0.9f);
+		To.AddRun(TEXT("runs_gravity_well"), 4.4f, ESlot::Support);
+		To.AddRun(TEXT("runs_crush"), 4.0f, ESlot::Heavy);
+		To.AddRun(TEXT("runs_no_way_out"), 4.2f, ESlot::Ultimate);
+		To.AddRun(TEXT("runs_fold_space"), 3.6f, ESlot::Movement);
+		To.AddRun(TEXT("runs_shard_rain"), 5.4f, ESlot::Special);
+		// THE GLASS IN THE BACK, and none of it goes round with the user on the floor: the turn on the spot.
+		To.Add(TEXT("turns_shard_rain"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 200.0), {FStand{FAt(-60.0, 260.0), -90.0f}, Dark(150.0, 220.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}});
+		To.All.Last().Happens.Add({0.75f, FHappens::EKind::TurnsOnce, INDEX_NONE, 2.0f});
+		To.AddSizes(TEXT("crush"), 2.6f, ESlot::Heavy, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 220.0);
+		To.AddSizes(TEXT("gravity_well"), 3.0f, ESlot::Support, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 420.0);
+		To.AddSizes(TEXT("no_way_out"), 2.6f, ESlot::Ultimate, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 850.0);
+	}
+
 	TArray<FTake> Takes(const FString& Weapon)
 	{
 		FScenes Scenes;
@@ -248,6 +301,10 @@ namespace CataclysmVoidFilm
 		else if (Weapon == TEXT("Whip"))
 		{
 			Whip(Scenes);
+		}
+		else if (Weapon == TEXT("Staff"))
+		{
+			Staff(Scenes);
 		}
 		else
 		{

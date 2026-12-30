@@ -8,6 +8,8 @@
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -16,6 +18,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -427,5 +430,46 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedRingTest, "Cataclysm.VoidLooks.An
 }
 
 #undef CATACLYSM_VOID_PLAYED_TEST
+
+CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedGravityWellTest, "Cataclysm.VoidLooks.GravityWellIsAHoleInSlimeThatRunsInwardAndArmsHoldWhoeverStandsInIt")
+{
+	using namespace CataclysmVoidLooksPlayedTest;
+	const TCHAR* const GravityWell = TEXT("Void_Staff_Support");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&FCataclysmVoidLooks::Look);
+	FVoidUser User(World, TEXT("Staff"));
+	const FVector Middle(6.0f * M, 0.0f, 0.0f);
+	const ACataclysmEnemyCharacter* Inside = EnemyAt(World, Middle + FVector(3.0f * M, 0.0f, 0.0f));
+	const ACataclysmEnemyCharacter* Outside = EnemyAt(World, Middle + FVector(0.0f, 9.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: two enemies"), Inside && Outside) || !TestNotNull(TEXT("set-up: it is used"), User.Uses(GravityWell, Middle)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	ACataclysmGroundZone* Well = nullptr;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Well = It->PullsEnemiesCmPerSecond() > 0.0f ? *It : Well;
+	}
+	if (!TestNotNull(TEXT("set-up: its ground lies there"), Well))
+	{
+		return false;
+	}
+	const ACataclysmModelLook* Hole = nullptr;
+	for (TActorIterator<ACataclysmModelLook> It(World); It; ++It)
+	{
+		Hole = It->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Hole)) == 1 && It->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Stones)) == 1 ? *It : Hole;
+	}
+	TestNotNull(TEXT("A HOLE IS THERE, with stones that creep into it"), Hole);
+	const ACataclysmHurtingFloor* Floor = Well->GetHurtingFloor();
+	TestTrue(TEXT("THE FLOOR RUNS TO ITS MIDDLE, though a look stands in it"), Floor && Floor->GetKind() == ECataclysmFloorKind::Well);
+	TestTrue(TEXT("arms hold whoever stands in it"), AskedOn(Answer, GravityWell, EMoment::Cursed, Inside, /*bForms=*/true).Num() > 0);
+	TestEqual(TEXT("CONTROL: and nobody outside"), AskedOn(Answer, GravityWell, EMoment::Cursed, Outside, /*bForms=*/true).Num(), 0);
+	Well->Destroy();
+	TestTrue(TEXT("the hole shuts as the ground ends"), !IsValid(Hole) || Hole->IsEnding());
+	return true;
+}
 
 #endif // WITH_AUTOMATION_TESTS

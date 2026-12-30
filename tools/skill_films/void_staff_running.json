@@ -1,0 +1,9 @@
+{"type": "Void", "file": "void_staff_running", "at_most": 34, "parts": [
+    {"weapon": "Staff", "take": "runs_basic", "says": "Running: basic attack", "mode": "after", "from": 0.1, "to": 3.2},
+    {"weapon": "Staff", "take": "runs_shard_rain", "says": "Running: Shard Rain", "mode": "after", "from": 0.1, "to": 5.0},
+    {"weapon": "Staff", "take": "turns_shard_rain", "says": "Turning: Shard Rain", "mode": "after", "from": 0.2, "to": 4.6},
+    {"weapon": "Staff", "take": "runs_gravity_well", "says": "Running: Gravity Well", "mode": "after", "from": 0.1, "to": 3.6},
+    {"weapon": "Staff", "take": "runs_crush", "says": "Running: Crush", "mode": "after", "from": 0.1, "to": 3.2},
+    {"weapon": "Staff", "take": "runs_no_way_out", "says": "Running: No Way Out", "mode": "after", "from": 0.1, "to": 3.4},
+    {"weapon": "Staff", "take": "runs_fold_space", "says": "Running: Fold Space", "mode": "after", "from": 0.1, "to": 2.8}
+]}

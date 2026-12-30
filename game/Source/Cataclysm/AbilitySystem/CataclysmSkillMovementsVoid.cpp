@@ -66,6 +66,20 @@ namespace CataclysmSkillMovementsVoidFile
 		{TEXT("Void_Whip_Heavy"), EPart::Wide, OURS("Whip_Side"), EGoes::FromTheRight},
 		{TEXT("Void_Whip_Heavy"), EPart::Round, OURS("Whip_Round"), EGoes::NotAcross},
 
+		// THE STAFF. The basic attack in turn: its head pushed forward, and swung up from below.
+		{TEXT("Void_Staff_Basic"), EPart::Start, OURS("Staff_Push"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Staff_Basic"), EPart::Start, OURS("Staff_Up"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Gravity Well: the staff points down and stirs once. Crush: staff and free hand are pressed together. No Way Out: both arms wide, then clapped together.
+		{TEXT("Void_Staff_Support"), EPart::Start, OURS("Staff_Stir"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Staff_Heavy"), EPart::Start, OURS("Staff_Press"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Staff_Ultimate"), EPart::Start, OURS("Staff_Clap"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Fold Space: one long step, seen where it ends.
+		{TEXT("Void_Staff_Movement"), EPart::End, OURS("Staff_Step"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Shard Rain: the staff held upright, and the free hand sends each piece of glass off.
+		{TEXT("Void_Staff_Special"), EPart::Start, OURS("Staff_Rain"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Staff_Special"), EPart::Again, OURS("Staff_Send_Over"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Staff_Special"), EPart::Again, OURS("Staff_Send_Out"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+
 		// THE AURA, with any weapon. Feeding Dark: the empty hand is held out and pressed toward the floor.
 		{TEXT("Void_All_Aura"), EPart::Start, OURS("Hand_Down"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 	};

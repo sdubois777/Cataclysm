@@ -476,8 +476,8 @@ FCataclysmBurningShape ACataclysmGroundZone::ShapeOnTheFloor() const
 ECataclysmFloorKind ACataclysmGroundZone::FloorItLies() const
 {
 	const bool bHurtsThePlayer = CanHurtThePlayer();
-	// THE PLAYER'S OWN, where no skill draws it in a way of its own.
-	if (!bHurtsThePlayer && (!bIsDrawn || DrawnWith || !(DamagePerTick > 0.0f)))
+	// THE PLAYER'S OWN, where no skill draws it in a way of its own. A SKILL WHOSE LOOK STANDS IN IT MAY SAY WHAT THE FLOOR IS UNDER THAT (`LieAs`).
+	if (!bHurtsThePlayer && ((!bIsDrawn && FloorKind == ECataclysmFloorKind::OfItsType) || DrawnWith || !(DamagePerTick > 0.0f)))
 	{
 		return ECataclysmFloorKind::OfItsType;
 	}

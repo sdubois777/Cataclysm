@@ -5,7 +5,8 @@
 #include "CoreMinimal.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 
-/** THE SEVEN FORMS OF THE VOID, each with one meaning (`docs/Skill_Looks.md`, "Void"; approved by the owner on 2026-12-23). */
+/** THE SEVEN FORMS OF THE VOID, each with one meaning (`docs/Skill_Looks.md`, "Void"; approved by the owner on 2026-12-23), what hangs from slime, and what only
+ *  the Staff shows, which bends the place itself. */
 enum class ECataclysmVoidForm : uint8
 {
 	/** Thin, wet black strings from an enemy to a place: this enemy is dragged there. */
@@ -24,6 +25,16 @@ enum class ECataclysmVoidForm : uint8
 	Shards,
 	/** Strands of slime that hang from a body while the slime lies on it. */
 	Drips,
+	/** A black ball: the Staff's shot, and what closes over the enemies in Crush. */
+	Ball,
+	/** The ring round a ball: an arc of pale light that goes round it, and what is seen through it is shifted. */
+	Lens,
+	/** Strands of slime, stones and dust that creep into a hole. */
+	Stones,
+	/** A black skin that rises at an edge, runs inward in low folds and shuts in the middle. */
+	Sack,
+	/** The floor between two places, folded up like paper. It shows the floor that is there. */
+	Fold,
 	Count
 };
 
@@ -32,7 +43,7 @@ struct FCataclysmVoidFormAsk
 {
 	ECataclysmVoidForm Form = ECataclysmVoidForm::Arm;
 
-	/** An arm's or a hole's place on the floor; the middle of a tear, an eye or of the body shards stick in; the end of a
+	/** An arm's or a hole's place on the floor; the middle of a tear, an eye, a ball, a sack or of the body shards stick in; where the floor begins to fold; the end of a
 	 *  mouth's throat, where it leaves the hand; the dragged enemy's middle. */
 	FVector At = FVector::ZeroVector;
 
@@ -40,11 +51,12 @@ struct FCataclysmVoidFormAsk
 	 *  is dragged to. Threads slide along their way by themselves in the time they last, so they need not follow the enemy. */
 	FVector Toward = FVector::ZeroVector;
 
-	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth or the body with shards is. */
+	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth, a ball, a sack, a strip of floor or the body with
+	 *  shards is; for stones the hole they fall into. */
 	float SizeCm = 30.0f;
 
 	/** How long an arm or a tear is, how high the body with shards is, how deep a hole is (0 is flat and
-	 *  dark), how deep a mouth is. Threads take the way between their two places. */
+	 *  dark), how deep a mouth is, how high a sack's walls, how far from the hole the stones begin. Threads and a fold take the way between their two places. */
 	float LengthCm = 200.0f;
 
 	/** From its first moment to its last. A mouth snaps shut 0.4 to 0.26 seconds before its end. NOUGHT STAYS UNTIL `Close`. */
@@ -81,6 +93,12 @@ struct FCataclysmVoidFormAsk
 
 	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
 	float RoundDegrees = 0.0f;
+
+	/** FOR A BALL AND ITS LENS: it shrinks from `SizeCm` to `LengthCm` in its time, or falls into itself where that is nought. Else it flies as large as it is. */
+	bool bShrinks = false;
+
+	/** WHICH HALF OF A SACK THIS IS: 0 it rises, 1 it closes, 2 both. The blow falls between the two. */
+	int32 SackHalf = 0;
 
 	/** WHICH OF THE THREE BUNDLES OF SHARDS THIS IS, from 1: its root is at `At` and it points at `Toward`. At 0 it is all three round `At`. */
 	int32 OnlyBundle = 0;

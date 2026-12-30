@@ -2,6 +2,40 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The Void's Staff has its own look and movements, Shard Rain first
+
+**SAID FIRST.** Written before the first film. Nobody has seen these looks in the game yet, and their cost has not been measured.
+
+**Why now.** The project owner has played a void staff since 2026-12-28, for "madness + void shards", and saw only the general stand-ins. Their standing rule of
+2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that fits how the skill is intended to look." The looks
+themselves were approved on 2026-12-23 and stand in `docs/Skill_Looks.md`, "Void", "Staff". The skills' rules do not change.
+
+**What is built.** Five forms beside the Void's seven (a black ball, a ring of light, what creeps into a well, a skin that shuts, a fold of floor), the glass of Shard Rain, and
+seven movements. The basic attack uses two that other staffs have. The eight looks of the Staff's enchantments are not built yet.
+
+**The numbers, all of them judgements of the session that built it:**
+
+| What | Number | Why |
+|---|---|---|
+| Glass in one enemy | 3, the oldest falls out first | The order's number. More is one black lump from the game's distance. |
+| A stuck piece stays at least | 0.3 seconds | Many hits a second would change it in every picture. What comes sooner breaks on it. |
+| Glass in all enemies of one user | 48 | 16 enemies with three each. |
+| The basic attack's ball | 34 to 60 cm wide | Its blow is smaller than what can be seen from 12 m. |
+| Gravity Well's hole | 0.44 of its radius wide, 1.5 to 3.2 m | The slime needs the rest of the circle to be seen running. |
+| Crush's ball at its end | 26 cm | "The size of a fist", large enough to be seen. |
+| How clear that ball is | 0.72 | The enemies in it must stay readable. |
+| No Way Out's walls | 0.92 m high, over 2 m only in the last 2 m, for about 0.35 seconds | The coordinating session's answer: they must hide nobody. |
+| A stuck piece stands out | 28 cm | The answer said a hand's length, about 20 cm. From 12 m that is hard to see. |
+| In an enemy that died | 0.5 seconds | The coordinating session's answer. |
+| Fold Space's strip of floor | 1.9 m wide, five folds, at most 0.48 m high, 0.6 seconds | The coordinating session's answer: 1.5 to 2 m wide, none higher than a knee. |
+
+**One rule of the ground changed.** Ground in which a skill's own look stands had no floor of its own. It has one now when the skill says which: Gravity Well says the
+slime that runs to the middle. All other ground is as it was.
+
+**No other game was read for this.** The looks were approved line by line.
+
+---
+
 ## 2026-12-26 — A Quest dungeon opens after 30 days without one
 
 The project owner wrote on 2026-12-26: "On t2 I defeated the death cataclysm boss, but now the void quest dungeons aren't spawning".

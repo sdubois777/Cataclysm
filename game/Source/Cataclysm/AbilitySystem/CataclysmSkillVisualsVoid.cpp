@@ -599,6 +599,99 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 
+	// ---------------------------------------------------------------- the Staff: it bends the place itself
+
+	/** Whether nobody was seen winding up for it, so that what the wind-up would have shown is shown as the blow falls. */
+	bool ComesAtOnce(const FScene& Scene)
+	{
+		return Scene.Place.bFromADevice || Scene.Place.bFromACopy;
+	}
+
+	/** A black ball in its ring of light, which bends what is behind it a little. In no time it stays until it is ended. */
+	void BallInItsRing(FCataclysmVoidPart& Part, const FVector& At, float WideCm, float EndsCm, float Seconds, bool bShrinks, float SeeThrough, bool bOnTheFloor)
+	{
+		constexpr float RingIsWider = 2.3f;
+		// A LARGE BALL HAS A NARROWER RING, or the whole picture would be bent.
+		const float Ring = FMath::Min(WideCm * RingIsWider, WideCm + 120.0f);
+		for (const bool bLens : {false, true})
+		{
+			FCataclysmVoidFormAsk& Ball = Part.Asks.Add_GetRef(Form(bLens ? EForm::Lens : EForm::Ball, At, At, bLens ? EndsCm * RingIsWider : EndsCm, bLens ? Ring : WideCm, Seconds));
+			Ball.bShrinks = bShrinks;
+			Ball.SeeThrough = SeeThrough;
+			Ball.bInTheFloor = bOnTheFloor;
+		}
+	}
+
+	/** The basic attack: how wide its ball is, as wide as it strikes but never so small that it is not seen. */
+	float ShotCm(const FScene& Scene)
+	{
+		return FMath::Clamp(Scene.Place.RadiusCm, 34.0f, 60.0f);
+	}
+	void BallThatFlies(const FScene& Scene, FParts& Parts)
+	{
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		BallInItsRing(Part, Scene.Place.At, ShotCm(Scene), 0.0f, /*Seconds=*/0.0f, /*bShrinks=*/false, 0.0f, /*bOnTheFloor=*/false);
+		Part.Holds.On = Scene.On;
+	}
+	void BallFallsIntoItself(const FScene& Scene, FParts& Parts)
+	{
+		BallInItsRing(Parts.AddDefaulted_GetRef(), Scene.Place.At, ShotCm(Scene) * 1.25f, 0.0f, 0.36f, /*bShrinks=*/true, 0.0f, /*bOnTheFloor=*/false);
+	}
+
+	/** Gravity Well: a deep hole, and strands of slime, stones and dust that begin at the well's edge and creep into it. The slime that runs inward is the floor itself (`ECataclysmFloorKind::Well`). */
+	void HoleThatDrawsIn(const FScene& Scene, FParts& Parts)
+	{
+		const FVector& At = Scene.Place.At;
+		const float HoleCm = FMath::Clamp(Scene.Place.RadiusCm * 0.44f, 150.0f, 320.0f);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add(Form(EForm::Hole, At, At, /*deep*/ 420.0f, HoleCm, /*Seconds=*/0.0f));
+		Part.Asks.Add(Form(EForm::Stones, At, At, Scene.Place.RadiusCm, HoleCm, /*Seconds=*/0.0f));
+	}
+
+	/** Crush: a half clear ball round all it will strike, that is as large as a fist when the blow falls. */
+	void BallShutsOnThem(const FScene& Scene, FParts& Parts, float Seconds)
+	{
+		constexpr float FistCm = 26.0f;
+		BallInItsRing(Parts.AddDefaulted_GetRef(), Scene.Place.At, Scene.Place.RadiusCm * 2.0f, FistCm, Seconds, /*bShrinks=*/true, 0.72f, /*bOnTheFloor=*/true);
+	}
+	void BallCloses(const FScene& Scene, FParts& Parts)
+	{
+		BallShutsOnThem(Scene, Parts, Scene.Place.Seconds);
+	}
+	void BallClosesAtOnce(const FScene& Scene, FParts& Parts)
+	{
+		if (ComesAtOnce(Scene))
+		{
+			BallShutsOnThem(Scene, Parts, 0.42f);
+		}
+	}
+
+	/** No Way Out: the skin rises at the edge, no higher than a hip, until the blow falls. Then it runs inward as everybody is dragged there, and shuts over them. */
+	void Walls(const FScene& Scene, FParts& Parts, int32 Half, float Seconds)
+	{
+		FCataclysmVoidFormAsk& Sack = Parts.AddDefaulted_GetRef().Asks.Add_GetRef(
+			Form(EForm::Sack, Scene.Place.At, Scene.Place.At, /*high*/ 92.0f, Scene.Place.RadiusCm * 2.0f, Seconds));
+		Sack.SackHalf = Half;
+	}
+	void WallsRise(const FScene& Scene, FParts& Parts)
+	{
+		Walls(Scene, Parts, 0, Scene.Place.Seconds);
+	}
+	void WallsClose(const FScene& Scene, FParts& Parts)
+	{
+		const bool bBoth = ComesAtOnce(Scene);
+		Walls(Scene, Parts, bBoth ? 2 : 1, bBoth ? 1.4f : 1.05f);
+	}
+
+	/** Fold Space: the floor between the two places. */
+	void TheFloorFolds(const FScene& Scene, FParts& Parts)
+	{
+		if (FVector::Dist2D(Scene.Place.At, Scene.Place.Toward) > FCataclysmSkillVisuals::ShortestLineCm * 3.0)
+		{
+			Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Fold, Scene.Place.At, Scene.Place.Toward, 0.0f, 190.0f, 0.6f));
+		}
+	}
+
 	/** A low tear in the air at the end of the reach, before the user from right to left or all round. */
 	void TearRound(const FScene& Scene, FParts& Parts, float Degrees)
 	{
@@ -661,6 +754,16 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Movement"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 3},
 		{TEXT("Void_Whip_Special"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 
+		// THE STAFF. Shard Rain's glass is a kind of look of its own (`CataclysmShardRainLook.h`).
+		{TEXT("Void_Staff_Basic"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Staff_Support"), EMoment::Arrive, Burst, ESize::Body, 150.0f, 3},
+		{TEXT("Void_Staff_Heavy"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 3},
+		{TEXT("Void_Staff_Ultimate"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Staff_Movement"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Staff_Movement"), EMoment::Leave, Burst, ESize::Radius, BurstRadiusCm, 3},
+		{TEXT("Void_Staff_Movement"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 3},
+
 		// THE AURA, with any weapon.
 		// ALL ELSE OF FEEDING DARK IS SEEN BY ITS OWN KIND OF LOOK (`CataclysmFeedingDarkLook.h`).
 		{TEXT("Void_All_Aura"), EMoment::Fed, Climb, ESize::Body, SplashBodyCm, 3},
@@ -712,6 +815,17 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Special"), EMoment::Pinned, &HoldTheFeet, EForm::Arm},
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 
+		{TEXT("Void_Staff_Basic"), EMoment::Flight, &BallThatFlies, EForm::Ball, EForm::Lens},
+		{TEXT("Void_Staff_Basic"), EMoment::Arrive, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
+		{TEXT("Void_Staff_Support"), EMoment::LeftBehind, &HoleThatDrawsIn, EForm::Hole, EForm::Stones},
+		{TEXT("Void_Staff_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
+		{TEXT("Void_Staff_Heavy"), EMoment::Readies, &BallCloses, EForm::Ball, EForm::Lens},
+		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, &BallClosesAtOnce, EForm::Ball, EForm::Lens},
+		{TEXT("Void_Staff_Ultimate"), EMoment::Readies, &WallsRise, EForm::Sack},
+		{TEXT("Void_Staff_Ultimate"), EMoment::Arrive, &WallsClose, EForm::Sack},
+		{TEXT("Void_Staff_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Staff_Movement"), EMoment::Way, &TheFloorFolds, EForm::Fold},
+		{TEXT("Void_Staff_Movement"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 	};
 }
 

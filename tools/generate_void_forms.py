@@ -617,6 +617,11 @@ def begun(name: str, both_sides: bool):
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_MASKED)
     fx.set_and_check(made, "two_sided", both_sides)
     g = fx.Graph(made)
+    return made, g, told_to_all(g)
+
+
+def told_to_all(g) -> dict:
+    """What every form is told, by the names its texts use."""
     told = [g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=at,
                    const_default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0)) for at in (0, 3)]
     has = {"When": told[0], "Shape": told[1], "Now": g.node(unreal.MaterialExpressionTime),
@@ -634,7 +639,7 @@ def begun(name: str, both_sides: bool):
     violet = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Violet", default_value=unreal.LinearColor(*VIOLET, 1.0))
     has["Violet"] = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
     g.wire(violet, has["Violet"], "")
-    return made, g, has
+    return has
 
 
 LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE), ("Spec", ONE))
@@ -775,7 +780,7 @@ def coat(noise) -> None:
     fx.save(made)
 
 
-def model(name: str, faces, look) -> None:
+def model(name: str, faces, look, reaches: float = 600.0) -> None:
     replace(f"{MESHES}/{name}")
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
     told = unreal.StaticMesh.create_static_mesh_description(made)
@@ -799,9 +804,9 @@ def model(name: str, faces, look) -> None:
         built += 1
     made.build_from_static_mesh_descriptions([told], False, False)
     made.set_material(0, look)
-    # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. Longer than this no form is made.
+    # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. `reaches` is how far.
     for side in ("positive_bounds_extension", "negative_bounds_extension"):
-        made.set_editor_property(side, unreal.Vector(600.0, 600.0, 600.0))
+        made.set_editor_property(side, unreal.Vector(reaches, reaches, reaches))
     if made.get_num_triangles(0) != built:
         fx.stop(f"{name}: {made.get_num_triangles(0)} faces instead of {built}")
     fx.save(made)
