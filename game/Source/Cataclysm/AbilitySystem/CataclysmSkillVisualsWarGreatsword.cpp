@@ -66,6 +66,8 @@ namespace CataclysmSkillVisualsWarGreatswordFile
 		// War Shout: dust jumps as far as it is heard, and with its enchantment once more as it ends.
 		{TEXT("War_Greatsword_Support"), EMoment::Shout, BannerDust, ESize::Radius, BannerDustRadiusCm, 2},
 		{TEXT("War_Greatsword_Support"), EMoment::AllRound, ClothDust, ESize::Radius, ClothDustRadiusCm, 2},
+		// AND WHOM THAT STRIKES is jolted, without the ball of light any strike of War's shows on a body.
+		{TEXT("War_Greatsword_Support"), EMoment::Hit, Slam, ESize::Body, BodyCm, StruckAtOnce},
 
 		// Warlord's Decree: earth where the point drags, then the dust the torn ring sends out. The chain is an enchantment's.
 		{TEXT("War_Greatsword_Ultimate"), EMoment::Weapon, PointDrags, ESize::Body, BodyCm, 2},
