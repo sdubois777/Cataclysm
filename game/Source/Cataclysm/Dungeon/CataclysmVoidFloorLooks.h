@@ -22,9 +22,11 @@ class USceneComponent;
  * the two to the same names. EACH LOOK IS ASKED FOR AGAIN ON THE BEAT UNTIL ITS FILES ARE THERE
  * (`FCataclysmReadyAssets`): a picture may still be loading when a floor is built.
  *
- * THE ORDER ON THE FLOOR (`FCataclysmEnemyVisuals`): the field of a chasm's pull with ground that hurts, a chasm, a seal
- * and a light's pool with what opens, the beam with every effect, the fog under all of them but over the floor, and red
- * warnings on top of everything.
+ * THE ORDER ON THE FLOOR (`FCataclysmEnemyVisuals`), from below: the field of a chasm's pull with ground that hurts; the
+ * pale stone under a light (`LitStoneOrder`); a chasm's hole and a seal's slab, which open in the floor (`OpenedOrder`);
+ * the beam with every effect; and red warnings on top of everything. The fog is under all effects but over the floor.
+ * A SEAL THAT IS SHUT IS ALSO A LIGHT, so the stone and the slab lie at one place: until 2026-12-30 they had one order
+ * there, and the stone could hide the closed eye.
  */
 struct CATACLYSM_API FCataclysmVoidFloorLooks
 {
@@ -35,8 +37,13 @@ struct CATACLYSM_API FCataclysmVoidFloorLooks
 	static const TCHAR* const BeamMaterial;
 	static const TCHAR* const PoolDecal;
 
-	/** Every file above, for whoever asks for them early. */
+	/** Every file above. A floor that shows one asks for them when it is built, so none comes late. */
 	static TArray<FString> Files();
+
+	/** Among decals: the pale stone under a light, over ground that hurts and under whatever opens in the floor. */
+	static const int32 LitStoneOrder;
+	/** Among decals: a hole or a slab that opens in the floor, over the stone and under every warning, which are at 0. */
+	static const int32 OpenedOrder;
 
 	/** How thick a decal's box is, half of it: the floor is flat where these lie. */
 	static constexpr float HalfThicknessCm = 10.0f;
@@ -97,10 +104,11 @@ public:
 	static constexpr float PastThePullCm = 20.0f;
 
 	/**
-	 * How fast a chasm pulls: `ThoseInTheDarkPullCmPerSecond`, or what the console variable
-	 * `Cataclysm.ChasmPullCmPerSecond` says while it is 0 or more.
+	 * How fast a chasm pulls somebody `CmFromTheMiddle` away, flat: `ThoseInTheDarkPullCmPerSecondAt`. THE CONSOLE VARIABLE
+	 * `Cataclysm.ChasmPullCmPerSecond`, WHILE IT IS 0 OR MORE, IS THE SPEED WHERE THE PULL BEGINS, and the whole curve is
+	 * scaled with it: 0 is no pull anywhere.
 	 */
-	static float PullCmPerSecond();
+	static float PullCmPerSecondAt(float CmFromTheMiddle);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")

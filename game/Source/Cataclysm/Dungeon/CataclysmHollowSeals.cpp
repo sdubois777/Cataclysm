@@ -389,10 +389,10 @@ void ACataclysmHollowSeal::Draw()
 	if (!Slab)
 	{
 		UMaterialInstanceDynamic* Made = nullptr;
-		// WITH WHAT OPENS: over ground that hurts, under every effect and warning. EACH LIES ITS OWN WAY.
-		Slab = FLooks::Lay(*this, FLooks::SealDecal, FCataclysmHollowSeal::RadiusCm, PastTheEdgeCm,
-						   FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1, 360.0 * FLooks::LotOf(GetActorLocation()),
-						   FLinearColor(FColor::FromHex(OpenHex)), Made);
+		// WHAT OPENS: over ground that hurts AND OVER THE PALE STONE OF THE LIGHT IT BECOMES WHEN IT IS SHUT, under every effect
+		// and warning. EACH LIES ITS OWN WAY.
+		Slab = FLooks::Lay(*this, FLooks::SealDecal, FCataclysmHollowSeal::RadiusCm, PastTheEdgeCm, FLooks::OpenedOrder,
+						   360.0 * FLooks::LotOf(GetActorLocation()), FLinearColor(FColor::FromHex(OpenHex)), Made);
 		Paint = Made;
 	}
 	// NEVER UNMARKED: flat until the slab's own picture is there, and not a moment longer.

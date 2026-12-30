@@ -3145,6 +3145,13 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// before the first object was placed. Issues #1820 and #41.
 		PlaceTheChasms();
 
+		// AND WHAT A CHASM, THE DARK FLOOR'S FOG, A SEAL AND A LIGHT ARE SEEN AS, ASKED FOR NOW, so none of them comes a
+		// moment late the first time it is seen. Only on a floor that shows one.
+		if (!ThoseInTheDarkChasmCells.IsEmpty() || ThePlayerIsOnTheDarkFloor() || IsAHollow() || !VoidlingLightCells.IsEmpty())
+		{
+			FCataclysmReadyAssets::LoadAhead(FCataclysmVoidFloorLooks::Files(), /*bWait=*/false);
+		}
+
 		// AND FUNEREAL PROCESSION'S BEARERS AND COFFIN, those that are left, AFTER EVERYTHING THAT CLOSES A CELL: its way is
 		// chosen round the statues, the chasms and the things that are as wide as they look. Issue #3025. Those are kept as
 		// they stand now, so a floor loaded after one of them was broken has the way it had.
@@ -3286,6 +3293,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 			// AND ITS MODIFIERS FROM THE SAME SEED AND PLACE, under a salt of their own. Issue #2669.
 			TGuardValue<int32> ModifiersFromTheFloor(
 				ModifierSeedNow, ModifierSeedForPlacement(PlacementIndex, ModifiersFromTheFloorSalt));
+			// AND, ON THE DARK FLOOR, THE MODIFIERS ITS RAISE TO HERALD ADDS, under theirs (`RaiseForTheDarkFloor`).
+			TGuardValue<int32> DarkFloorModifiersFromTheFloor(
+				DarkFloorModifierSeedNow, ModifierSeedForPlacement(PlacementIndex, DarkFloorModifiersSalt));
 			// AND THE CATACLYSM BOSS PUT ON ITS RUNG RATHER THAN DRAWN, on the last floor of the Cataclysm boss dungeon.
 			// Issue #1324 slice 6d. Every other placement draws, as before.
 			const int32 PlacedRung = PopulationRungFor(Placement);
@@ -3318,13 +3328,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 					NoteTheRiftBoss(Enemy);
 				}
 
-				// ON THE DARK FLOOR EACH CREATURE THE FLOOR PLACES IS ONE RUNG HIGHER THAN IT WAS DRAWN, held to Herald.
-				// Here, as it is placed and before any rule below chooses among the floor's creatures by rung.
-				// Issues #1820 and #41, ruled 2026-10-09.
-				if (bOnTheDarkFloor)
-				{
-					RaiseForTheDarkFloor(Enemy, Placement.Cell, PlacementIndex);
-				}
+				// ON THE DARK FLOOR IT STANDS AT HERALD ALREADY: `SpawnPlacedCreature` raised it as it was placed, before any
+				// rule below chooses among the floor's creatures by rung. Issues #1820 and #41.
 				NoteThePack(Enemy, Placement);
 
 				// AND THE SECTION OF THE CELL IT WAS PLACED ON, none on a floor with no sections. The one place a
@@ -3651,7 +3656,7 @@ FRotator ACataclysmDungeonGameMode::FacingAPlayerWithin(const FVector& From, flo
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
-	int32 FixedRung)
+	int32 FixedRung, bool bOnThePlayersSide)
 {
 	UWorld* World = GetWorld();
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
@@ -3784,11 +3789,20 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	// `ArrivingSightRadiusMultiplier`.
 	Enemy->SightRadiusMultiplier = SightRadiusMultiplier;
 
+	// AND ON THE DARK FLOOR EVERY ENEMY IS A HERALD, the owner's of 2026-12-26: "every enemy in there should be a Herald".
+	// HERE, WHERE EVERY PLACED CREATURE IS MADE, so that no rule which adds one there can forget it: until 2026-12-30 only
+	// the floor's own population was raised, and what Necrotic Bloom, a sarcophagus and the others added stood at Common.
+	// NOT ONE THAT STANDS ON THE PLAYER'S SIDE, and never lowered: one built above Herald, a boss, keeps its rung.
+	if (bOnTheDarkFloor && !bOnThePlayersSide)
+	{
+		RaiseForTheDarkFloor(Enemy, Placement.Cell, DarkFloorModifierSeedNow);
+	}
+
 	return Enemy;
 }
 
 void ACataclysmDungeonGameMode::RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell,
-												   int32 PlacementIndex)
+												   int32 ModifierSeed)
 {
 	if (!IsValid(Enemy) || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
@@ -3805,10 +3819,11 @@ void ACataclysmDungeonGameMode::RaiseForTheDarkFloor(ACataclysmEnemyCharacter* E
 	// the new rung's score, as the owner ruled on 2026-12-17 (`RaiseAtItsNewRungsStrength`) -- which fills both pools,
 	// and then the modifiers the new rung carries, which draws only the shortfall.
 	// THE ADDED MODIFIERS FROM THE FLOOR TOO, under their own salt, as the rest of the creature's placement is (#2669,
-	// ruled 2026-11-01): the raise is fixed by the rung the floor's seed drew, so this draw can be as well.
+	// ruled 2026-11-01): the raise is fixed by the rung the floor's seed drew, so this draw can be as well. NOUGHT FOR ONE
+	// A RULE ADDS WHILE THE FLOOR IS PLAYED, which draws from its identity and the clock, as all it carries does.
 	RaiseAtItsNewRungsStrength(Enemy, Rung);
 	const int32 ModifiersBefore = Enemy->ModifierRows.Num();
-	Enemy->DrawModifiersForRarity(ModifierSeedForPlacement(PlacementIndex, DarkFloorModifiersSalt)); // A dark floor's: its raise's modifiers from the floor.
+	Enemy->DrawModifiersForRarity(ModifierSeed); // A dark floor's: its raise's modifiers from the floor.
 	DarkFloorRaisesThatDrew += Enemy->ModifierRows.Num() > ModifiersBefore ? 1 : 0;
 
 	// AND STOOD AGAIN ON ITS CELL NOW ITS SIZE IS KNOWN, as `SpawnPlacedCreature` does after the rung it drew: a
@@ -10074,7 +10089,8 @@ void ACataclysmDungeonGameMode::PlaceTheGuide()
 	FCataclysmEnemyPlacement Placement;
 	Placement.Cell = CurrentFloor->CellOfWorld(CurrentFloor->EntranceWorld());
 	Placement.Creature = ECataclysmDungeonCreature::Imp;
-	ACataclysmEnemyCharacter* Guide = SpawnPlacedCreature(Placement, /*SightRadiusMultiplier=*/1.0f, /*FixedRung=*/0);
+	ACataclysmEnemyCharacter* Guide = SpawnPlacedCreature(Placement, /*SightRadiusMultiplier=*/1.0f, /*FixedRung=*/0,
+															/*bOnThePlayersSide=*/true);
 	if (!Guide)
 	{
 		return;
@@ -11705,18 +11721,27 @@ bool ACataclysmDungeonGameMode::AnObstacleMayClose(const TArray<FIntPoint>& Cell
 													ClosedSectionBarrierCells());
 	}
 
-	// ON A FLOOR WITH CHASMS EVERY CHASM IS COUNTED AS CLOSED IN THIS QUESTION, so no obstacle raised later leaves a
-	// way that can only be walked over a chasm. A judgement by the writing session, resting on the ruling that the
-	// floor can always be crossed without falling. Only on this copy: a chasm stays walkable in the floor's plan.
-	// The chasm `From` stands on is left open, because the question refuses a `From` that is not walkable and would
-	// then refuse every obstacle while the player stands there. A chasm cell among `Cells` is refused, being Solid
-	// on the copy.
-	FCataclysmFloorPlan ChasmsClosed = CurrentFloor->GetPlan();
+	// ON A FLOOR WITH CHASMS THE THREE BY THREE CELLS OF EVERY CHASM ARE COUNTED AS CLOSED IN THIS QUESTION, as they are
+	// where the chasms are chosen (`UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn`): so no obstacle raised
+	// later leaves a way that can only be walked within 6 metres of a chasm's middle, where its pull is not walked out of.
+	// Until 2026-12-30 it was the chasm's own cell, from when a chasm did not pull. Only on this copy: every such cell
+	// stays walkable in the floor's plan. A cell of them among `Cells` is refused, being Solid on the copy.
+	//
+	// OF THE THREE BY THREE THAT `From` STANDS IN ONLY THE CHASM'S OWN CELL IS CLOSED, and not that when it is `From`: the
+	// question refuses a `From` that is not walkable or that reaches nothing, and would then refuse every obstacle while
+	// the player stands there.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	FCataclysmFloorPlan ChasmsClosed = Plan;
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
 	{
-		if (Chasm != From)
+		const TArray<FIntPoint> Block = UCataclysmDungeonModifierEffects::ThoseInTheDarkBlockOf(Plan, Chasm);
+		const bool bFromIsInIt = Block.Contains(From);
+		for (const FIntPoint& Cell : Block)
 		{
-			ChasmsClosed.Fill(Chasm);
+			if (Cell != From && (!bFromIsInIt || Cell == Chasm))
+			{
+				ChasmsClosed.Fill(Cell);
+			}
 		}
 	}
 	return CataclysmFloorCanBlockBesideBarriers(ChasmsClosed, Cells, From, Held, ClosedSectionBarrierCells());
@@ -11973,42 +11998,63 @@ bool ACataclysmDungeonGameMode::AChasmPullsAt(const FVector& Point, FVector* Out
 	{
 		return false;
 	}
-	// THE NEAREST ONLY, where two reach the same place: the pull is one pull, as a well's is.
+	// THE NEAREST ONLY: the pull is one pull, as a well's is. Two are 20 metres or more apart, so no place is within two.
 	double NearestCm = UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm;
-	bool bPulled = false;
+	FIntPoint Nearest(INDEX_NONE, INDEX_NONE);
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
 	{
-		const FVector Middle = CurrentFloor->WorldOfCell(Chasm);
-		const double Cm = FVector::Dist2D(Middle, Point);
+		const double Cm = FVector::Dist2D(CurrentFloor->WorldOfCell(Chasm), Point);
 		if (Cm <= NearestCm)
 		{
 			NearestCm = Cm;
-			bPulled = true;
-			if (OutMiddle)
-			{
-				*OutMiddle = Middle;
-			}
+			Nearest = Chasm;
 		}
 	}
-	return bPulled;
+	// NOT THROUGH A WALL: a chasm in the next room pulls nobody. One line across the plan, from where they stand to its middle.
+	if (Nearest.X == INDEX_NONE
+		|| UCataclysmDungeonModifierEffects::ThoseInTheDarkAWallIsBetween(
+			CurrentFloor->GetPlan(), CurrentFloor->CellPositionOfWorld(Point), FVector2D(Nearest)))
+	{
+		return false;
+	}
+	if (OutMiddle)
+	{
+		*OutMiddle = CurrentFloor->WorldOfCell(Nearest);
+	}
+	return true;
+}
+
+bool ACataclysmDungeonGameMode::AMovementSkillCarries(const ACataclysmPlayerCharacter& Player)
+{
+	const UCharacterMovementComponent* const Moves = Player.GetCharacterMovement();
+	return UCataclysmMovementSkill::IsCarriedByASkill(&Player) || UCataclysmMovementSkill::IsInTheAir(&Player)
+		|| (Moves && Moves->HasRootMotionSources());
 }
 
 void ACataclysmDungeonGameMode::PullTowardsTheChasms(float DeltaSeconds)
 {
-	const float CmPerSecond = ACataclysmChasm::PullCmPerSecond();
-	if (ThoseInTheDarkChasmCells.IsEmpty() || ThoseInTheDarkFallsNoted != 0 || !(CmPerSecond > 0.0f) || !(DeltaSeconds > 0.0f))
+	if (ThoseInTheDarkChasmCells.IsEmpty() || ThoseInTheDarkFallsNoted != 0 || !(DeltaSeconds > 0.0f))
 	{
 		return;
 	}
 	// THE PLAYER ONLY, as only the player falls. BY THE ONE STEP EVERY STEADY PULL MAKES: a wall holds, an immunity to
 	// crowd control stops it, resistance shortens it. A LONG FRAME PULLS NO FURTHER THAN A LONG BEAT WOULD.
-	const float StepCm = CmPerSecond * FMath::Min(DeltaSeconds, LongestBeatSeconds);
+	const float Seconds = FMath::Min(DeltaSeconds, LongestBeatSeconds);
 	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
 	{
+		// A MOVEMENT SKILL GETS THEM OUT: nothing pulls while one carries them, and it pulls again the moment it ends.
 		FVector Middle;
-		if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It) && AChasmPullsAt(It->GetActorLocation(), &Middle))
+		if (!IsValid(*It) || UCataclysmSkillEffects::IsDead(*It) || AMovementSkillCarries(**It)
+			|| !AChasmPullsAt(It->GetActorLocation(), &Middle))
 		{
-			UCataclysmSkillEffects::DrawSteadily(ACataclysmFloorHazardSource::ForFloor(GetWorld()), *It, Middle, StepCm);
+			continue;
+		}
+		// FASTER THE NEARER: as fast as Death's boss where it begins, 6 metres a second at the hole's edge.
+		const float CmPerSecond = ACataclysmChasm::PullCmPerSecondAt(
+			static_cast<float>(FVector::Dist2D(It->GetActorLocation(), Middle)));
+		if (CmPerSecond > 0.0f)
+		{
+			UCataclysmSkillEffects::DrawSteadily(ACataclysmFloorHazardSource::ForFloor(GetWorld()), *It, Middle, CmPerSecond * Seconds);
 		}
 	}
 }
@@ -12024,135 +12070,47 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::ChooseTheChasmCells(int32 RulesAppl
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	TArray<FIntPoint> Chosen;
 	OutWalkable = 0;
 	if (OutRefusedByRule)
 	{
-		OutRefusedByRule->Init(0, ChasmRuleCrossable);
+		OutRefusedByRule->Init(0, Effects::ThoseInTheDarkRuleCrossable);
 	}
 	if (!CurrentFloor || !CurrentFloor->IsBuilt())
 	{
-		return Chosen;
+		return {};
 	}
 	const ACataclysmDungeonFloor& Floor = *CurrentFloor;
-	const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 
-	// EVERY WALKABLE CELL OF THE PLAN AS IT STANDS, ROW BY ROW, THEN SHUFFLED ON THE RULE'S OWN STREAM. The stream is
-	// made from the plan's seed as `PlanTheGatedShortcuts` makes its own, with this rule's salt, so the same dungeon
-	// seed and floor give the same order. `FloorSourceCells` drew on the global random until issue #2342 and now
-	// draws on a stream made the same way, with its calling rule's salt. A closed section
-	// barrier's cell and a standing statue's cell are Solid in the plan and are not among them.
-	TArray<FIntPoint> Candidates;
-	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
-	{
-		if (Plan.Cells[Index] == ECataclysmFloorCell::Floor)
-		{
-			Candidates.Add(Plan.CellAt(Index));
-		}
-	}
-	OutWalkable = Candidates.Num();
-	const int32 ChasmsAsked = OutWalkable / Effects::ThoseInTheDarkWalkableCellsPerChasm;
-	FRandomStream ChasmStream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, ThoseInTheDarkSalt));
-	for (int32 Index = Candidates.Num() - 1; Index > 0; --Index)
-	{
-		Candidates.Swap(Index, ChasmStream.RandRange(0, Index));
-	}
-
-	// WHAT THE RULES READ. The held cells are what every obstacle placement reads. The barriers' cells are every
-	// boundary's, closed or open. `Crossing` is the plan with every chasm chosen so far closed; the floor's own plan
-	// is never changed.
-	const FVector EntranceAt = Floor.WorldOfCell(Plan.Entrance);
-	TSet<FIntPoint> Held = CellsHeldOrWarned();
+	// WHAT THE RULES READ OF THIS FLOOR BESIDES ITS PLAN; the rules themselves are `Effects::ThoseInTheDarkChasmCellsOn`,
+	// which reads a plan alone. The held cells are what every obstacle placement reads. The barriers' cells are every
+	// boundary's, closed or open.
+	Effects::FThoseInTheDarkGround Ground;
+	Ground.Held = CellsHeldOrWarned();
 
 	// THE FLOOR'S OWN CHASM CELLS ARE NOT HELD AGAINST THIS DRAW. When the floor's chasms are chosen there are none
 	// yet and this does nothing. When a test asks for the draw again on a floor that has its chasms, they are held
 	// cells, by the list and by their marks, and would each be refused.
 	for (const FIntPoint& Own : ThoseInTheDarkChasmCells)
 	{
-		Held.Remove(Own);
+		Ground.Held.Remove(Own);
 	}
-	TSet<FIntPoint> OnABarrier;
 	for (const TArray<FIntPoint>& Boundary : FloorSections.Boundaries)
 	{
-		OnABarrier.Append(Boundary);
+		Ground.OnABarrier.Append(Boundary);
 	}
-	const TArray<FIntPoint> ClosedBarriers = ClosedSectionBarrierCells();
-	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(Floor);
-	FCataclysmFloorPlan Crossing = Plan;
+	Ground.ClosedBarriers = ClosedSectionBarrierCells();
+
 	// WITH THE THINGS THAT ARE AS WIDE AS THEY LOOK: a chasm beside one in a passage would leave the chasm as the only way.
-	const auto LeavesTheWaysRoundThings = [&Floor, &Solid, &ClosedBarriers, &Crossing](const FIntPoint& Cell)
+	const TArray<FVector> Solid = FCataclysmPlacedThingRoom::SolidOn(Floor);
+	if (!Solid.IsEmpty())
 	{
-		if (Solid.IsEmpty())
+		Ground.EveryWayRoundThingsStaysOpen = [&Floor, &Solid, &Ground](const FCataclysmFloorPlan& Shut)
 		{
-			return true;
-		}
-		FCataclysmFloorPlan Shut = Crossing;
-		Shut.Fill(Cell);
-		return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
-			Shut, ClosedBarriers, Solid, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
-	};
-	const auto IsBesideOneOf = [](const TArray<FIntPoint>& Cells, FIntPoint Cell)
-	{
-		return Cells.Contains(Cell + FIntPoint(1, 0)) || Cells.Contains(Cell + FIntPoint(-1, 0))
-			|| Cells.Contains(Cell + FIntPoint(0, 1)) || Cells.Contains(Cell + FIntPoint(0, -1));
-	};
-	const auto NoteRefusedBy = [OutRefusedByRule](int32 Rule)
-	{
-		if (OutRefusedByRule)
-		{
-			++(*OutRefusedByRule)[Rule - 1];
-		}
-	};
-
-	for (const FIntPoint& Cell : Candidates)
-	{
-		if (Chosen.Num() >= ChasmsAsked)
-		{
-			break;
-		}
-
-		// RULE 1: NOT WITHIN 20 METRES OF THE ENTRANCE, measured flat between the middles of the two cells, AND NEVER
-		// THE STAIRS' CELL.
-		const bool bNearTheEntranceOrOnTheStairs = Cell == Plan.Exit
-			|| FVector::Dist2D(Floor.WorldOfCell(Cell), EntranceAt) < Effects::ThoseInTheDarkClearOfTheEntranceCm;
-		if (RulesApplied >= ChasmRuleEntranceAndStairs && bNearTheEntranceOrOnTheStairs)
-		{
-			NoteRefusedBy(ChasmRuleEntranceAndStairs);
-			continue;
-		}
-
-		// RULE 2: NOT A CELL ANOTHER RULE HOLDS, AND NOT A SECTION BARRIER'S CELL, CLOSED OR OPEN.
-		const bool bHeldOrOnABarrier = Held.Contains(Cell) || OnABarrier.Contains(Cell);
-		if (RulesApplied >= ChasmRuleHeldAndBarriers && bHeldOrOnABarrier)
-		{
-			NoteRefusedBy(ChasmRuleHeldAndBarriers);
-			continue;
-		}
-
-		// RULE 3: NO TWO SIDE BY SIDE, the four neighbours, so each chasm is one cell and can be walked round.
-		const bool bBesideAChosenChasm = IsBesideOneOf(Chosen, Cell);
-		if (RulesApplied >= ChasmRuleNoTwoSideBySide && bBesideAChosenChasm)
-		{
-			NoteRefusedBy(ChasmRuleNoTwoSideBySide);
-			continue;
-		}
-
-		// RULE 4: THE FLOOR CAN STILL BE CROSSED WITHOUT FALLING. The question every obstacle is asked, of this one
-		// cell, from the entrance, on the plan with the chasms already chosen closed: with every section barrier
-		// treated as open no walkable cell is stranded, and with the barriers shut no area is split.
-		const TArray<FIntPoint> Alone = {Cell};
-		if (RulesApplied >= ChasmRuleCrossable
-			&& (!CataclysmFloorCanBlockBesideBarriers(Crossing, Alone, Plan.Entrance, Held, ClosedBarriers)
-				|| !LeavesTheWaysRoundThings(Cell)))
-		{
-			NoteRefusedBy(ChasmRuleCrossable);
-			continue;
-		}
-
-		Chosen.Add(Cell);
-		Crossing.Fill(Cell);
+			return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
+				Shut, Ground.ClosedBarriers, Solid, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
+		};
 	}
-	return Chosen;
+	return Effects::ThoseInTheDarkChasmCellsOn(Floor.GetPlan(), Ground, RulesApplied, OutWalkable, OutRefusedByRule);
 }
 
 ACataclysmDungeonGameMode::FThoseInTheDarkRuleCounts ACataclysmDungeonGameMode::ThoseInTheDarkCountsRuleByRule() const
@@ -12161,17 +12119,18 @@ ACataclysmDungeonGameMode::FThoseInTheDarkRuleCounts ACataclysmDungeonGameMode::
 	FThoseInTheDarkRuleCounts Counts;
 	int32 Walkable = 0;
 	TArray<int32> Refused;
-	Counts.AfterTheEntranceAndStairs = ChooseTheChasmCells(ChasmRuleEntranceAndStairs, Walkable).Num();
-	Counts.AfterHeldAndBarriers = ChooseTheChasmCells(ChasmRuleHeldAndBarriers, Walkable).Num();
-	Counts.AfterNoTwoSideBySide = ChooseTheChasmCells(ChasmRuleNoTwoSideBySide, Walkable).Num();
-	Counts.AfterTheCrossingQuestion = ChooseTheChasmCells(ChasmRuleCrossable, Walkable, &Refused).Num();
+	using Effects = UCataclysmDungeonModifierEffects;
+	Counts.AfterTheEntranceAndStairs = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleEntranceAndStairs, Walkable).Num();
+	Counts.AfterHeldAndBarriers = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleHeldAndBarriers, Walkable).Num();
+	Counts.AfterNoTwoNear = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleApart, Walkable).Num();
+	Counts.AfterTheCrossingQuestion = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleCrossable, Walkable, &Refused).Num();
 	Counts.WalkableNow = Walkable;
-	if (Refused.Num() == ChasmRuleCrossable)
+	if (Refused.Num() == Effects::ThoseInTheDarkRuleCrossable)
 	{
-		Counts.RefusedNearTheEntranceOrOnTheStairs = Refused[ChasmRuleEntranceAndStairs - 1];
-		Counts.RefusedHeldOrOnABarrier = Refused[ChasmRuleHeldAndBarriers - 1];
-		Counts.RefusedBesideAChasm = Refused[ChasmRuleNoTwoSideBySide - 1];
-		Counts.RefusedByTheCrossingQuestion = Refused[ChasmRuleCrossable - 1];
+		Counts.RefusedNearTheEntranceOrTheStairs = Refused[Effects::ThoseInTheDarkRuleEntranceAndStairs - 1];
+		Counts.RefusedHeldOrOnABarrier = Refused[Effects::ThoseInTheDarkRuleHeldAndBarriers - 1];
+		Counts.RefusedNearAChasm = Refused[Effects::ThoseInTheDarkRuleApart - 1];
+		Counts.RefusedByTheCrossingQuestion = Refused[Effects::ThoseInTheDarkRuleCrossable - 1];
 	}
 	return Counts;
 }
@@ -12218,7 +12177,7 @@ void ACataclysmDungeonGameMode::PlaceTheChasms()
 	// THE DRAW IS MADE ONCE, WITH EVERY RULE, ruled 2026-10-09. What each rule cost is not counted in play; a test
 	// asks `ThoseInTheDarkCountsRuleByRule` for that.
 	int32 Walkable = 0;
-	ThoseInTheDarkChasmCells = ChooseTheChasmCells(ChasmRuleCrossable, Walkable);
+	ThoseInTheDarkChasmCells = ChooseTheChasmCells(Effects::ThoseInTheDarkRuleCrossable, Walkable);
 	ThoseInTheDarkCount.Walkable = Walkable;
 	ThoseInTheDarkCount.Asked = Walkable / Effects::ThoseInTheDarkWalkableCellsPerChasm;
 	ThoseInTheDarkCount.Placed = ThoseInTheDarkChasmCells.Num();
@@ -12286,8 +12245,7 @@ bool ACataclysmDungeonGameMode::APlayerWouldFallAt(const FVector& Point, FIntPoi
 	}
 	// Ruled 2026-10-09: the place that falls is the place that is marked. The flat distance from the point to the middle
 	// of the nearest chasm's cell is at or within the mark's radius. So the corners of a chasm's cell, which lie outside
-	// the ring, are safe ground. No two chasms are side by side, so their middles are 5.6 metres or more apart and no
-	// place is within two rings.
+	// the ring, are safe ground. No two chasms' middles are nearer than 20 metres, so no place is within two rings.
 	FIntPoint NearestChasm(-1, -1);
 	float NearestCm = TNumericLimits<float>::Max();
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
@@ -13189,7 +13147,7 @@ int32 ACataclysmDungeonGameMode::BringWarzoneAllies(const FVector& Point, ACatac
 		FCataclysmEnemyPlacement Placement = Population.Enemies[FMath::RandRange(0, Population.Enemies.Num() - 1)];
 		Placement.Cell = Cells[FMath::RandRange(0, Cells.Num() - 1)];
 		ACataclysmEnemyCharacter* Ally =
-			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::WarzoneAllyRung);
+			SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::WarzoneAllyRung, /*bOnThePlayersSide=*/true);
 		if (!Ally)
 		{
 			continue;

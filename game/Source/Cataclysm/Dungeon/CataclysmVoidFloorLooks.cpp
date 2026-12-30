@@ -22,8 +22,8 @@
 static TAutoConsoleVariable<float> CVarChasmPullCmPerSecond(
 	TEXT("Cataclysm.ChasmPullCmPerSecond"),
 	-1.0f,
-	TEXT("How fast a chasm of Those in the Dark pulls a player within 8 metres of it, in cm a second. Below 0: the game's ")
-	TEXT("own 350. 0: no pull."),
+	TEXT("How fast a chasm of Those in the Dark pulls a player 8 metres from it, in cm a second; nearer it pulls faster in ")
+	TEXT("the game's own proportion. Below 0: the game's own 350, growing to 600 at the hole. 0: no pull."),
 	ECVF_Default);
 
 static TAutoConsoleVariable<int32> CVarDarkFogShown(
@@ -98,6 +98,9 @@ namespace CataclysmVoidFloorLooksFile
 // ---------------------------------------------------------------------------
 // What they share
 // ---------------------------------------------------------------------------
+
+const int32 FCataclysmVoidFloorLooks::LitStoneOrder = FCataclysmEnemyVisuals::BurningGround + 1;
+const int32 FCataclysmVoidFloorLooks::OpenedOrder = FCataclysmEnemyVisuals::DrawnBeforeWarnings;
 
 TArray<FString> FCataclysmVoidFloorLooks::Files()
 {
@@ -192,10 +195,12 @@ ACataclysmChasm::ACataclysmChasm()
 	Middle->SetMobility(EComponentMobility::Movable);
 }
 
-float ACataclysmChasm::PullCmPerSecond()
+float ACataclysmChasm::PullCmPerSecondAt(float CmFromTheMiddle)
 {
+	using Effects = UCataclysmDungeonModifierEffects;
 	const float Tried = CVarChasmPullCmPerSecond.GetValueOnGameThread();
-	return Tried >= 0.0f ? Tried : UCataclysmDungeonModifierEffects::ThoseInTheDarkPullCmPerSecond;
+	const float Share = Tried >= 0.0f ? Tried / Effects::ThoseInTheDarkPullCmPerSecond : 1.0f;
+	return Share * Effects::ThoseInTheDarkPullCmPerSecondAt(CmFromTheMiddle);
 }
 
 ACataclysmChasm* ACataclysmChasm::Open(UWorld* World, const FVector& Where)
@@ -226,9 +231,9 @@ bool ACataclysmChasm::Dress()
 	UMaterialInstanceDynamic* Paint = nullptr;
 	if (!Hole)
 	{
-		// WITH WHAT OPENS, over ground that hurts and under every effect and warning.
-		Hole = FLooks::Lay(*this, FLooks::ChasmDecal, Effects::ThoseInTheDarkMarkRadiusCm, LipCm,
-						   FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1, Turn, Light, Paint);
+		// WHAT OPENS: over ground that hurts and a light's stone, under every effect and warning.
+		Hole = FLooks::Lay(*this, FLooks::ChasmDecal, Effects::ThoseInTheDarkMarkRadiusCm, LipCm, FLooks::OpenedOrder, Turn, Light,
+						   Paint);
 	}
 	if (!Field)
 	{
@@ -374,7 +379,8 @@ bool FCataclysmCleansingLight::Raise(AActor& Ground, float RadiusCm)
 	UCataclysmElementVisuals::ColoursFor(FName(TEXT("Celestial")), Light, Dark);
 
 	UMaterialInstanceDynamic* PoolPaint = nullptr;
-	UDecalComponent* const Pool = FLooks::Lay(Ground, FLooks::PoolDecal, RadiusCm, PoolPastCm, FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1,
+	// UNDER WHATEVER OPENS IN THE FLOOR: a seal that is shut is also a light, and its closed eye is seen over this stone.
+	UDecalComponent* const Pool = FLooks::Lay(Ground, FLooks::PoolDecal, RadiusCm, PoolPastCm, FLooks::LitStoneOrder,
 											  360.0 * FLooks::LotOf(Ground.GetActorLocation()), Light, PoolPaint);
 	if (!Pool)
 	{

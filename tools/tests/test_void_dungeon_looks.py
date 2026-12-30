@@ -32,6 +32,7 @@ LOOKS_H = read(SOURCE + "Dungeon/CataclysmVoidFloorLooks.h")
 SEALS = read(SOURCE + "Dungeon/CataclysmHollowSeals.cpp")
 SEALS_H = read(SOURCE + "Dungeon/CataclysmHollowSeals.h")
 EFFECTS_H = read(SOURCE + "Dungeon/CataclysmDungeonModifierEffects.h")
+EFFECTS = read(SOURCE + "Dungeon/CataclysmDungeonModifierEffects.cpp")
 MODE = read(SOURCE + "Dungeon/CataclysmDungeonGameMode.cpp")
 
 
@@ -39,6 +40,12 @@ def number(text: str, name: str) -> float:
     found = re.search(rf"constexpr \w+ {name} = ([0-9.]+)f?;", text)
     assert found, f"no constant {name}; renamed?"
     return float(found.group(1))
+
+
+def body(text: str, signature: str) -> str:
+    """One function of a C++ file, from its signature to the brace that closes it."""
+    found = text[text.index(signature):]
+    return found[:found.index("\n}\n")]
 
 
 def words(name: str) -> str:
@@ -97,17 +104,89 @@ def test_a_chasm_pulls_within_eight_metres_as_fast_as_deaths_boss_and_every_fram
     assert number(EFFECTS_H, "ThoseInTheDarkPullWithinCm") == shapes.PULL_CM == 800.0
     assert number(EFFECTS_H, "ThoseInTheDarkPullCmPerSecond") == number(headstones, "ReapingPullCmPerSecond") == 350.0
     assert number(LOOKS_H, "PastThePullCm") > 0.0
-    tick = MODE[MODE.index("void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)"):]
-    tick = tick[:tick.index("\n}\n")]
+    tick = body(MODE, "void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)")
     # BEFORE THE BEAT IS WAITED FOR: a quarter second's worth at once would be a jerk.
     assert 0 < tick.index("PullTowardsTheChasms(DeltaSeconds);") < tick.index("if (SinceWaveCheckSeconds < SecondsBetweenWaveChecks)")
-    pull = MODE[MODE.index("void ACataclysmDungeonGameMode::PullTowardsTheChasms(float DeltaSeconds)"):]
-    pull = pull[:pull.index("\n}\n")]
+    pull = body(MODE, "void ACataclysmDungeonGameMode::PullTowardsTheChasms(float DeltaSeconds)")
     assert "UCataclysmSkillEffects::DrawSteadily(" in pull and "TActorIterator<ACataclysmPlayerCharacter>" in pull
     assert "ThoseInTheDarkFallsNoted != 0" in pull
     # THE FIELD IS SEEN AS FAR AS IT PULLS and no further: nothing at its edge, nothing in the hole.
     assert "saturate((Half.x - Out) / max(Half.x - HoleCm, 1.0))" in words("PULL")
     assert "Effects::ThoseInTheDarkPullWithinCm, PastThePullCm" in LOOKS
+
+
+def test_the_pull_grows_to_the_hole_and_a_wall_or_a_movement_skill_ends_it():
+    """Ruled 2026-12-30: at 350 against a walk of 400 everybody walked out. So 350 at 8 metres grows evenly to 600 at the hole's edge."""
+    far, near = number(EFFECTS_H, "ThoseInTheDarkPullCmPerSecond"), number(EFFECTS_H, "ThoseInTheDarkPullAtTheHoleCmPerSecond")
+    reach, hole = number(EFFECTS_H, "ThoseInTheDarkPullWithinCm"), number(EFFECTS_H, "ThoseInTheDarkMarkRadiusCm")
+    assert (far, near, reach, hole) == (350.0, 600.0, 800.0, 200.0)
+    curve = body(EFFECTS, "float UCataclysmDungeonModifierEffects::ThoseInTheDarkPullCmPerSecondAt(float CmFromTheMiddle)")
+    assert "(ThoseInTheDarkPullWithinCm - CmFromTheMiddle) / (ThoseInTheDarkPullWithinCm - ThoseInTheDarkMarkRadiusCm), 0.0f, 1.0f)" in curve
+    assert "FMath::Lerp(ThoseInTheDarkPullCmPerSecond, ThoseInTheDarkPullAtTheHoleCmPerSecond, Nearer)" in curve
+
+    def at(cm: float) -> float:
+        return far + (near - far) * min(max((reach - cm) / (reach - hole), 0.0), 1.0)
+
+    # WHOEVER WALKS AT THE ORDINARY 400 NEEDS A MOVEMENT SKILL NEARER THAN ABOUT 6.8 METRES, and with 30% more speed nearer than about 3.9.
+    assert at(680.0) == 400.0 and at(681.0) < 400.0 < at(679.0)
+    assert at(392.0) == 520.0 and at(393.0) < 520.0 < at(391.0)
+    # THE CONSOLE'S VALUE IS THE SPEED AT 8 METRES AND SCALES THE WHOLE CURVE; nought is no pull.
+    chasm = body(LOOKS, "float ACataclysmChasm::PullCmPerSecondAt(float CmFromTheMiddle)")
+    assert "Tried >= 0.0f ? Tried / Effects::ThoseInTheDarkPullCmPerSecond : 1.0f" in chasm
+    assert "Share * Effects::ThoseInTheDarkPullCmPerSecondAt(CmFromTheMiddle)" in chasm
+    pull = body(MODE, "void ACataclysmDungeonGameMode::PullTowardsTheChasms(float DeltaSeconds)")
+    assert "ACataclysmChasm::PullCmPerSecondAt(" in pull
+    # NOT WHILE A MOVEMENT SKILL CARRIES THEM, and not through a wall.
+    assert "AMovementSkillCarries(**It)" in pull
+    carries = body(MODE, "bool ACataclysmDungeonGameMode::AMovementSkillCarries(const ACataclysmPlayerCharacter& Player)")
+    for asked in ("UCataclysmMovementSkill::IsCarriedByASkill(&Player)", "UCataclysmMovementSkill::IsInTheAir(&Player)", "HasRootMotionSources()"):
+        assert asked in carries, asked
+    assert "ThoseInTheDarkAWallIsBetween(" in body(MODE, "bool ACataclysmDungeonGameMode::AChasmPullsAt(")
+    assert "AChasmPullsAt(It->GetActorLocation(), &Middle)" in pull
+
+
+def test_chasms_are_few_and_far_from_each_other_the_stairs_and_the_only_way():
+    """Ruled 2026-12-30: with one in 25 cells a third of the ground lay inside a pull."""
+    assert number(EFFECTS_H, "ThoseInTheDarkWalkableCellsPerChasm") == 60
+    assert number(EFFECTS_H, "ThoseInTheDarkApartCm") == 2000.0
+    assert number(EFFECTS_H, "ThoseInTheDarkClearOfTheStairsCm") == 1200.0
+    assert number(EFFECTS_H, "ThoseInTheDarkClearOfTheEntranceCm") == 2000.0
+    # 13 MIDDLES OF CELLS LIE WITHIN 8 METRES OF A CHASM'S, so at most 13 of every 60 cells lie in a pull.
+    cell = number(read(SOURCE + "Dungeon/CataclysmFloorGenerator.h"), "CellSizeCm")
+    assert sum(1 for x in range(-3, 4) for y in range(-3, 4) if math.hypot(x, y) * cell <= shapes.PULL_CM) == 13
+    placed = body(EFFECTS, "TArray<FIntPoint> UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn(")
+    assert "CmBetween(Cell, Plan.Exit) < ThoseInTheDarkClearOfTheStairsCm" in placed
+    assert "CmBetween(Cell, Other) < ThoseInTheDarkApartCm" in placed
+    # THE CROSSING IS ASKED OF THE THREE BY THREE CELLS ROUND IT, and those of every chasm chosen stay closed for the next.
+    assert "CataclysmFloorCanBlockBesideBarriers(Crossing, Block, Plan.Entrance, TSet<FIntPoint>(), Ground.ClosedBarriers)" in placed
+    assert placed.count("ThoseInTheDarkBlockOf(Crossing, Cell)") == 2
+    # ONE PLACE HOLDS THE RULES: the floor that is played and a bare plan are asked the same.
+    assert "return Effects::ThoseInTheDarkChasmCellsOn(Floor.GetPlan(), Ground, RulesApplied, OutWalkable, OutRefusedByRule);" in MODE
+    # AND WHAT COMES LATER IS ASKED THE SAME: for an obstacle and for a solid thing those cells are no way either.
+    later = body(MODE, "bool ACataclysmDungeonGameMode::AnObstacleMayClose(")
+    assert "UCataclysmDungeonModifierEffects::ThoseInTheDarkBlockOf(Plan, Chasm)" in later
+    # THE ONES THE PLAYER STANDS IN STAY OPEN, all but the chasm's own cell, or no obstacle could rise while they stand there.
+    assert "if (Cell != From && (!bFromIsInIt || Cell == Chasm))" in later
+    room = read(SOURCE + "Dungeon/CataclysmPlacedThingRoom.cpp")
+    ways = room[room.index("bool WaysStayOpen("):]
+    assert "UCataclysmDungeonModifierEffects::ThoseInTheDarkBlockOf(Floor.GetPlan(), Chasm)" in ways[:ways.index("\n\t}\n")]
+
+
+def test_every_enemy_placed_on_the_dark_floor_is_raised_where_it_is_made():
+    """The owner, 2026-12-26: "every enemy in there should be a Herald". Until 2026-12-30 what a floor rule added there stayed Common."""
+    made = body(MODE, "ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(")
+    assert "if (bOnTheDarkFloor && !bOnThePlayersSide)\n\t{\n\t\tRaiseForTheDarkFloor(Enemy, Placement.Cell, DarkFloorModifierSeedNow);" in made
+    # NOWHERE ELSE, and only the guide and War's allies stand on the player's side.
+    assert MODE.count("RaiseForTheDarkFloor(") == 2
+    assert MODE.count("/*bOnThePlayersSide=*/true") == 2
+    assert "/*bOnThePlayersSide=*/true" in body(MODE, "void ACataclysmDungeonGameMode::PlaceTheGuide()")
+    assert "/*bOnThePlayersSide=*/true" in body(MODE, "int32 ACataclysmDungeonGameMode::BringWarzoneAllies(")
+
+
+def test_the_looks_are_asked_for_as_the_floor_is_built():
+    """Until 2026-12-30 nothing asked for them ahead, so each came a moment late the first time it was seen."""
+    assert "FCataclysmReadyAssets::LoadAhead(FCataclysmVoidFloorLooks::Files(), /*bWait=*/false);" in body(
+        MODE, "int32 ACataclysmDungeonGameMode::PopulateFloor()")
 
 
 def test_a_seal_is_held_ninety_seconds_and_its_light_reaches_a_ring_as_each_wave_comes():
@@ -169,12 +248,22 @@ def test_a_light_is_a_beam_that_only_adds_light_and_begins_over_a_creatures_head
 
 
 def test_each_lies_where_its_kind_lies_on_the_floor():
-    """From below: floor, ground that hurts, what opens, what stands, red warnings on top."""
-    opens = "FCataclysmEnemyVisuals::DrawnBeforeWarnings - 1"
-    assert re.search(rf"Hole = FLooks::Lay\(\*this, FLooks::ChasmDecal, .*?\n\s*{re.escape(opens)},", LOOKS)
+    """From below: floor, ground that hurts, a light's pale stone, what opens, what stands, red warnings on top.
+
+    A SEAL THAT IS SHUT IS ALSO A LIGHT, so the stone and the slab lie at one place. Until 2026-12-30 they had one order there, and the
+    stone could hide the closed eye.
+    """
+    visuals = read(SOURCE + "AbilitySystem/CataclysmEnemyVisuals.h")
+    before_warnings = int(re.search(r"constexpr int32 DrawnBeforeWarnings = (-\d+);", visuals).group(1))
+    assert "constexpr int32 BurningGround = DrawnBeforeWarnings - 2;" in visuals
+    assert "const int32 FCataclysmVoidFloorLooks::LitStoneOrder = FCataclysmEnemyVisuals::BurningGround + 1;" in LOOKS
+    assert "const int32 FCataclysmVoidFloorLooks::OpenedOrder = FCataclysmEnemyVisuals::DrawnBeforeWarnings;" in LOOKS
+    burning, stone, opened, warning = before_warnings - 2, before_warnings - 2 + 1, before_warnings, 0
+    assert burning < stone < opened < warning
+    assert re.search(r"Hole = FLooks::Lay\(\*this, FLooks::ChasmDecal, [^;]*?, FLooks::OpenedOrder,", LOOKS)
     assert re.search(r"Field = FLooks::Lay\(\*this, FLooks::ChasmPullDecal, .*?\n\s*FCataclysmEnemyVisuals::BurningGround,", LOOKS)
-    assert re.search(rf"FLooks::Lay\(Ground, FLooks::PoolDecal, RadiusCm, PoolPastCm, {re.escape(opens)},", LOOKS)
-    assert re.search(rf"Slab = FLooks::Lay\(\*this, FLooks::SealDecal, .*?\n\s*{re.escape(opens)},", SEALS)
+    assert "FLooks::Lay(Ground, FLooks::PoolDecal, RadiusCm, PoolPastCm, FLooks::LitStoneOrder," in LOOKS
+    assert re.search(r"Slab = FLooks::Lay\(\*this, FLooks::SealDecal, [^;]*?, FLooks::OpenedOrder,", SEALS)
 
 
 def test_the_documents_say_it():
@@ -183,11 +272,20 @@ def test_the_documents_say_it():
     entry = entry[:entry.index("\n---\n")]
     for said in ("you can't see the chasms?", "deeeep purple fog", "every enemy in there should be a Herald", "within 8 meters",
                  "super bright purple spot", "actual beams of searing light", "the third wave will happen at the end",
-                 "FCataclysmDeathBossAttacks::ReapingPullCmPerSecond", "twice as much", "https://poedb.tw/us/Maps"):
+                 "FCataclysmDeathBossAttacks::ReapingPullCmPerSecond", "twice as much", "https://poedb.tw/us/Maps",
+                 "growing evenly to 6 metres a second at the hole's edge", "One chasm for every 60 walkable cells, no two nearer than 20 metres",
+                 "A steady pull moves the body and does not turn it", "those a floor rule adds while it is played",
+                 "so it sends 10 to 30 creatures more, once", "the stone lies under the slab",
+                 "An obstacle raised later and a solid thing are asked the same"):
         assert said in " ".join(entry.split()), said
     looks = read("docs/Enemy_Looks.md")
     for row in ("| **Those in the Dark, chasm** |", "| **Those in the Dark, the floor you fall to** |", "| **The Hollow's seals** (the Void's Quest dungeon) |"):
         assert row in looks, row
     assert "A beam of searing light from above, seen from afar" in looks
     design = read("docs/Cataclysm_GDD_v2.md")
-    assert "toward it at 3.5 metres a second" in design and "what dies there drops twice as much" in design
+    for said in ("at 3.5 metres a second where it begins", "growing evenly to 6 metres a second at the hole's edge", "only from further than 6.8 metres",
+                 "Nothing pulls while a movement skill carries the player, and nothing pulls through a wall",
+                 "One chasm stands for every 60 walkable cells, no two nearer than 20 metres, none within 12 metres of the stairs",
+                 "Every enemy placed on the dark floor is a Herald, the floor's own and those a floor rule adds while it is played",
+                 "What dies there drops twice as much"):
+        assert said in design, said

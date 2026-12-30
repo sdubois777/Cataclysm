@@ -3879,11 +3879,11 @@ public:
 		int32 WalkableNow = 0;
 		int32 AfterTheEntranceAndStairs = 0;
 		int32 AfterHeldAndBarriers = 0;
-		int32 AfterNoTwoSideBySide = 0;
+		int32 AfterNoTwoNear = 0;
 		int32 AfterTheCrossingQuestion = 0;
-		int32 RefusedNearTheEntranceOrOnTheStairs = 0;
+		int32 RefusedNearTheEntranceOrTheStairs = 0;
 		int32 RefusedHeldOrOnABarrier = 0;
-		int32 RefusedBesideAChasm = 0;
+		int32 RefusedNearAChasm = 0;
 		int32 RefusedByTheCrossingQuestion = 0;
 	};
 	FThoseInTheDarkRuleCounts ThoseInTheDarkCountsRuleByRule() const;
@@ -3928,10 +3928,16 @@ public:
 
 	/**
 	 * Those in the Dark: whether a chasm pulls a player standing at `Point`, and then `OutMiddle` is the middle of the
-	 * nearest: within `ThoseInTheDarkPullWithinCm` of it, flat, on a floor that has recorded no fall. The owner's of
-	 * 2026-12-26; see `UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm`.
+	 * nearest: within `ThoseInTheDarkPullWithinCm` of it, flat, WITH NO WALL BETWEEN THE TWO, on a floor that has recorded
+	 * no fall. The owner's of 2026-12-26; see `UCataclysmDungeonModifierEffects::ThoseInTheDarkPullWithinCm`.
 	 */
 	bool AChasmPullsAt(const FVector& Point, FVector* OutMiddle = nullptr) const;
+
+	/**
+	 * Whether a movement skill carries this player now: a dash, a charge, a leap, or anything else that moves the body by
+	 * root motion. A chasm does not pull them meanwhile, and does again the moment it ends.
+	 */
+	static bool AMovementSkillCarries(const ACataclysmPlayerCharacter& Player);
 
 	/** The fog of the dark floor, or null: before the dark floor's first beat and off it. For tests. */
 	const class ACataclysmDarkFog* DarkFogNow() const { return DarkFog.Get(); }
@@ -7062,23 +7068,13 @@ private:
 	/** The count of the standing the panel last showed on the dark floor, so it is drawn again when it moves. */
 	int32 DarkFloorPanelStanding = -1;
 
-	/** Mixed with the floor's seed for the stream the chasms are drawn on, as `GatedShortcutSalt` is. */
-	static constexpr int32 ThoseInTheDarkSalt = 0x7D4B;
-
-	/** The placement's rules in the order they are applied. `ChooseTheChasmCells` applies the first so many. */
-	static constexpr int32 ChasmRuleEntranceAndStairs = 1;
-	static constexpr int32 ChasmRuleHeldAndBarriers = 2;
-	static constexpr int32 ChasmRuleNoTwoSideBySide = 3;
-	static constexpr int32 ChasmRuleCrossable = 4;
-
 	/**
-	 * The chasm cells the seeded draw gives this floor with the first `RulesApplied` rules applied. Every walkable
-	 * cell of the plan as it stands, row by row, shuffled on a stream made from the plan's seed and
-	 * `ThoseInTheDarkSalt`; then taken in that order until one for every
-	 * `ThoseInTheDarkWalkableCellsPerChasm` walkable cells is chosen or the cells run out. `OutWalkable` is how many
-	 * walkable cells there were. Changes nothing. The floor's own chasm cells are left out of the held cells, so a
-	 * draw made again after the chasms are placed may choose them again. `OutRefusedByRule`, when given, is set to
-	 * four counts, one a rule in the order above: the cells the draw came to and skipped for that rule.
+	 * The chasm cells the seeded draw gives this floor with the first `RulesApplied` rules applied: what
+	 * `UCataclysmDungeonModifierEffects::ThoseInTheDarkChasmCellsOn` gives for this floor's plan, with what the floor
+	 * holds, its section barriers and the things that are as wide as they look. `OutWalkable`
+	 * is how many walkable cells there were. Changes nothing. The floor's own chasm cells are left out of the held cells,
+	 * so a draw made again after the chasms are placed may choose them again. `OutRefusedByRule`, when given, is set to
+	 * four counts, one a rule in their order: the cells the draw came to and skipped for that rule.
 	 */
 	TArray<FIntPoint> ChooseTheChasmCells(int32 RulesApplied, int32& OutWalkable,
 										  TArray<int32>* OutRefusedByRule = nullptr) const;
@@ -7112,11 +7108,20 @@ private:
 	bool LeaveTheDarkFloor(APawn* PawnToMove);
 
 	/**
-	 * One creature the dark floor's population placed, raised to the rung
+	 * One enemy placed on the dark floor, by its population or by a rule, raised to the rung
 	 * `UCataclysmDungeonModifierEffects::ThoseInTheDarkRungOnTheDarkFloor` gives, with the modifiers the new rung
-	 * carries, and stood again on its cell now its size is known. Nothing for a creature already at the ceiling.
+	 * carries drawn from `ModifierSeed` (nought: from its identity and the clock), and stood again on its cell now its
+	 * size is known. Nothing for a creature already at that rung or above it. Called by `SpawnPlacedCreature` and by
+	 * nothing else.
 	 */
-	void RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell, int32 PlacementIndex);
+	void RaiseForTheDarkFloor(ACataclysmEnemyCharacter* Enemy, FIntPoint Cell, int32 ModifierSeed);
+
+	/**
+	 * The seed of the modifiers a raise to Herald adds, while one of the dark floor's own population is being placed:
+	 * from the floor's seed and the creature's place in the list, under `DarkFloorModifiersSalt`. Nought at every other
+	 * time. Set beside `ModifierSeedNow`.
+	 */
+	int32 DarkFloorModifierSeedNow = 0;
 
 	/** Infernal Rain: a patch at this point, typed and burning once a second with the others; null if none came. */
 	class ACataclysmGroundZone* PlaceAnInfernalRainPatch(UWorld* World, const FVector& Where, float DamagePerSecond,
@@ -8600,10 +8605,13 @@ private:
 	 * creature's modifiers are drawn: setting it afterwards would leave the modifiers
 	 * of whatever rung was drawn first, because drawing only ever adds. Issues #1820
 	 * and #41. Left at `RollTheRarity`, every other caller's behaviour is unchanged.
+	 *
+	 * ON THE DARK FLOOR OF THOSE IN THE DARK IT IS THEN RAISED TO HERALD (`RaiseForTheDarkFloor`), whoever placed it and
+	 * at whatever rung, unless `bOnThePlayersSide`: Demonic Guide's guide and a Warzone's allies pass that.
 	 */
 	ACataclysmEnemyCharacter* SpawnPlacedCreature(
 		const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
-		int32 FixedRung = -1);
+		int32 FixedRung = -1, bool bOnThePlayersSide = false);
 
 	// ----------------------------------------------------------------------
 	// Reaching the empire from a dungeon, issue #1092
