@@ -189,7 +189,8 @@ FString UCataclysmCityScreenLayout::SlotsAndGoldTextFor(const UObject* WorldCont
 	{
 		return Slots;
 	}
-	return FString::Printf(TEXT("%s   %s"), *Slots, *Gold);
+	// THE GOLD THAT CAN BE USED, and on one more line what the run's tier has not opened. 2026-12-30.
+	return UCataclysmGameInstance::WithTheGoldClosedLine(WorldContext, FString::Printf(TEXT("%s   %s"), *Slots, *Gold));
 }
 
 TArray<int32> UCataclysmCityScreenLayout::DungeonIdsFor(

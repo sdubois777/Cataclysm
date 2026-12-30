@@ -216,7 +216,10 @@ void UCataclysmMerchantWidget::Refresh()
 
 	int64 Held = 0;
 	const bool bGoldKnown = UCataclysmGameInstance::GoldHeldBy(World, Held);
-	GoldWords = bGoldKnown ? UCataclysmMerchantLayout::GoldText(Held) : FString();
+	// WHAT CAN BE USED, and on one more line what the run's tier has not opened (2026-12-30).
+	GoldWords = bGoldKnown
+		? UCataclysmGameInstance::WithTheGoldClosedLine(World, UCataclysmMerchantLayout::GoldText(Held))
+		: FString();
 
 	ShownEntries.Reset();
 	ShownPrices.Reset();

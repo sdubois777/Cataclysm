@@ -664,6 +664,8 @@ bool FCataclysmSaveGather::IdentityFrom(const UCataclysmEmpireRun& Run,
 
 	Record.DifficultyTier = Run.DifficultyTier;
 	Record.bOpensWithTheTier = Run.bOpensWithTheTier; // Which tier is open follows from the two (`OpenTier`).
+	Record.GoldOfThisRun = Run.GoldOfThisRun;		// What of the balance this run earned and still holds, and
+	Record.EarlierGoldUsed = Run.EarlierGoldUsed;	// what it used of the rest (`UsableGoldOf`). 2026-12-30.
 	Record.ActiveCataclysms = Run.ActiveCataclysms;
 	Record.StoppedCataclysms = Run.StoppedCataclysms;
 

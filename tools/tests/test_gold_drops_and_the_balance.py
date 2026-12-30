@@ -227,8 +227,13 @@ def test_gold_drops_only_where_the_character_playing_has_a_balance() -> None:
 # --------------------------------------------------------------------------
 
 def test_one_function_says_which_balance_a_character_has() -> None:
-    held = body("Player/CataclysmGameInstance.cpp",
+    # SINCE 2026-12-30 `GoldHeldBy` ANSWERS THE GOLD THAT CAN BE USED, and the balance it counts from is read by
+    # `WholeBalance`, the same lines under another name (the gold of earlier runs opens with the tier).
+    asks = body("Player/CataclysmGameInstance.cpp",
                 "bool UCataclysmGameInstance::GoldHeldBy(const UObject* WorldContext, int64& OutGold)")
+    assert "CataclysmGameInstanceGold::WholeBalance(WorldContext, Whole)" in asks, (
+        "GoldHeldBy no longer counts from the one balance a character has")
+    held = body("Player/CataclysmGameInstance.cpp", "bool WholeBalance(const UObject* WorldContext, int64& OutGold)")
     own = "OutGold = State->GetOwnGold();"
     mode = "Instance->AccountFor(Partition)"
     assert "if (Partition.bSoloSelfFound)" in held and own in held and mode in held, (

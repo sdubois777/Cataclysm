@@ -569,8 +569,11 @@ void UCataclysmInventoryWidget::Refresh(
 	}
 	// AND THE GOLD BALANCE OF THE CHARACTER PLAYING, its lethality mode's or a Solo Self-Found character's own.
 	// Issue #2742, the owner's request of 2026-11-18. Read every frame the screen is open, as the rest of the header is.
-	Header->SetText(FText::FromString(FScreen::HeaderTextFor(
-		Used, UCataclysmInventoryComponent::SlotCount, HeldName, UCataclysmGameInstance::GoldBalanceText(this))));
+	// THE GOLD THAT CAN BE USED, and on one more line what the run's tier has not opened. 2026-12-30.
+	const FString Gold = UCataclysmGameInstance::GoldBalanceText(this);
+	const FString HeaderText = FScreen::HeaderTextFor(Used, UCataclysmInventoryComponent::SlotCount, HeldName, Gold);
+	Header->SetText(FText::FromString(
+		Gold.IsEmpty() ? HeaderText : UCataclysmGameInstance::WithTheGoldClosedLine(this, HeaderText)));
 
 	// THE AFFIX TABLE IS ONLY THE TOOL TIP'S BUSINESS. A cell's label is the
 	// base's own name and its colour is its rarity, neither of which needs to
