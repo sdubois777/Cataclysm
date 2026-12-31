@@ -3,17 +3,16 @@
     python tools/generate_effect_textures.py            # write them
     python tools/generate_effect_textures.py --check    # compare the files with what this makes
 
-FIFTEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
+FOURTEEN PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
 slide over each other and are multiplied never seem to repeat, and a soft shape decides where they show.
 
     T_FX_Noise      clouds, repeats at its edges. Mostly middle greys: black in a noise makes holes that visibly slide.
     T_FX_Streaks    the same stretched upward, repeats at its edges: what tears along a stroke.
     T_FX_Flame      a tongue of flame, wide below and pointed above.
     T_FX_Soft       a round spot, bright in the middle, that reaches nought before the edge.
-    T_FX_Ember      a thin bright splinter with a faint glow.
+    T_FX_Ember      a bright splinter with a faint glow, a third of the picture wide: thinner, its core was under one point of the screen.
     T_FX_Ring       a thin broken ring, sharp outside and trailing inward: what runs along the ground.
     T_FX_Comet      a sharp head above and a tail that thins out below: a stroke with a direction.
-    T_FX_Chunk      an angular splinter of ash, dark, with a glowing side.
     T_FX_Scorch     cracks that run out from the middle: what is left on the ground.
     T_FX_Claws      three torn strokes side by side, as claws leave them: Quarry's mark.
     T_FX_Chain      a link seen from the front between two seen from the side: laid end to end they are a chain.
@@ -116,7 +115,8 @@ def flame_low(x: float, y: float) -> float:
 
 
 def ember(x: float, y: float) -> float:
-    return fall(math.hypot(x / 0.16, y / 0.85), 0.8) + 0.25 * fall(math.hypot(x / 0.6, y), 2.5)
+    # ITS CORE WAS 0.16 WIDE UNTIL 2026-12-30: a spark of 3 to 6 cm then had its brightness on less than one point of the screen, and none glowed.
+    return fall(math.hypot(x / 0.35, y / 0.85), 0.8) + 0.25 * fall(math.hypot(x / 0.6, y), 2.5)
 
 
 def angular(x: float, y: float, seed: int, corners: int) -> float:
@@ -131,15 +131,6 @@ def angular(x: float, y: float, seed: int, corners: int) -> float:
         nx, ny = by - ay, ax - bx
         far = max(far, (x * nx + y * ny) / (ax * nx + ay * ny))
     return far
-
-
-def chunk(x: float, y: float) -> float:
-    far = angular(x, y, 5, 6)
-    if far >= 1.0:
-        return 0.0
-    # A dark body and one side that still glows.
-    side = max(0.0, x * 0.8 + y * 0.6)
-    return min(1.0, (1.0 - far) / 0.08) * (0.16 + 0.84 * min(1.0, side * 1.8) * far ** 3)
 
 
 def comet(x: float, y: float) -> float:
@@ -371,7 +362,6 @@ PICTURES = {
     "T_FX_Ember": lambda: drawn(ember),
     "T_FX_Ring": ring,
     "T_FX_Comet": lambda: drawn(comet),
-    "T_FX_Chunk": lambda: drawn(chunk),
     "T_FX_Scorch": scorch,
     "T_FX_Claws": claws,
     "T_FX_Chain": lambda: drawn(chain),

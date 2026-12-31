@@ -6,7 +6,59 @@
 #include "Character/CataclysmDressedCreatureCharacter.h"
 #include "CataclysmUnburiedCharacter.generated.h"
 
-class UStaticMeshComponent;
+class UAnimSequence;
+class USkeletalMeshComponent;
+
+/**
+ * THE EARTH OVER ONE, WHERE IT IS NOT ITSELF: a heap that goes flat and runs to its circle as a small crack, and the floor that opens there and
+ * shuts again; and the floor opening under one that is fetched up or goes down. It shows only; every rule is the Unburied's.
+ */
+UCLASS(NotPlaceable, Transient)
+class CATACLYSM_API ACataclysmUnburiedsEarth : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmUnburiedsEarth();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Flat where it is, and then under the floor to `Ends`, where it opens as it arrives and lies turned as `LooksDegrees` says. */
+	static ACataclysmUnburiedsEarth* Travel(UWorld* World, const FVector& Begins, const FVector& Ends, double LooksDegrees, double Size);
+
+	/** The floor opens here after so many seconds, and shuts. */
+	static ACataclysmUnburiedsEarth* OpenHere(UWorld* World, const FVector& At, double LooksDegrees, double Size, float AfterSeconds);
+
+	bool IsOpen() const { return Shows == EShows::Opens; }
+
+	/** Its own movements' lengths; and when it has arrived, a quarter of a second before the warning ends. */
+	static constexpr float DivesSeconds = 0.2f;
+	static constexpr float ArrivesAtSeconds = 0.74f;
+	static constexpr float OpenSeconds = 1.5f;
+
+	static const TCHAR* const ModelPath;
+	static const TCHAR* const RunPath;
+	static const TCHAR* const DivePath;
+	static const TCHAR* const DeepPath;
+	static const TCHAR* const RisePath;
+	static const TCHAR* const OpenPath;
+
+	/** Puts the heap's model on `Mesh`, looking the way its actor looks. False while its file is on its way. */
+	static bool Dress(USkeletalMeshComponent& Mesh);
+
+private:
+	enum class EShows : uint8 { Nothing, Dives, Travels, Opens };
+	void Show(EShows What);
+
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> Model;
+
+	EShows Shows = EShows::Nothing;
+	FVector From = FVector::ZeroVector;
+	FVector To = FVector::ZeroVector;
+	double FacingDegrees = 0.0;
+	float OpensAtSeconds = 0.0f;
+	float ForSeconds = 0.0f;
+};
 
 /**
  * The Unburied, Death's swarm, ten together. The owner agreed to it on 2026-12-24. IT COMES AT THE PLAYER UNDER THE GROUND,
@@ -18,8 +70,7 @@ class UStaticMeshComponent;
  * round one body at once, each on a side of its own. A heap that is stunned, pinned, pulled or thrown comes up where it is,
  * without its blow.
  *
- * ITS BODY stands in `FCataclysmVoidBodies::Unburied`; no floor holds it before its own is there
- * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`). The figures are the simulation's
+ * ITS BODY stands in `FCataclysmVoidBodies::Unburied`, and the heap in `ACataclysmUnburiedsEarth`. The figures are the simulation's
  * (`tools/tests/test_the_six_new_creatures_match_the_model.py`).
  */
 UCLASS()
@@ -31,6 +82,7 @@ public:
 	ACataclysmUnburiedCharacter();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void AttackTarget(AActor* Target) override;
 	virtual float DesignedSecondsBetweenAttacks() const override { return DesignedAttackIntervalSeconds; }
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
@@ -96,8 +148,11 @@ public:
 	/** Where it comes up beside `Whom`; false when no side has floor. */
 	bool FindsAPlaceBeside(const AActor* Whom, FVector& OutPlace) const;
 
-	/** OUT OF THE GROUND ON ITS ARMS, and never a heap: out of a Walking Grave's coffin. It does nothing until it stands. */
-	void ClimbOut(double StandingZ, float Seconds);
+	/**
+	 * OUT OF THE GROUND ON ITS ARMS, and never a heap: out of a Walking Grave's coffin, whose middle is `OutOf`. It does nothing until it
+	 * stands. ITS BODY IS DRAWN IN THE COFFIN first and comes over its side to where it stands.
+	 */
+	void ClimbOut(double StandingZ, float Seconds, const FVector& OutOf);
 
 	/** The others that are deep round `Whom` now. */
 	TArray<const ACataclysmUnburiedCharacter*> OthersDeepRound(const AActor* Whom) const;
@@ -111,11 +166,21 @@ public:
 	/** How many its last burst struck; -1 before the first. */
 	int32 LastBurstCaught = -1;
 
-	/** The heap. A flat ball until its own is made. */
+	/** The heap it runs under. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	TObjectPtr<UStaticMeshComponent> HeapMesh;
+	TObjectPtr<USkeletalMeshComponent> HeapMesh;
+
+	/** The earth that shows where it is under the floor, or where it came out of it. */
+	TWeakObjectPtr<ACataclysmUnburiedsEarth> Earth;
+
+	/** How it is fetched out of the ground without a blow, and how it goes under. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> FetchedAnimation;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> GoesUnderAnimation;
 
 protected:
+	virtual void LoadItsOtherClips() override;
 	virtual void StepItsOwnRules() override;
 
 private:
@@ -123,8 +188,51 @@ private:
 	void ShowWhatItIs();
 	/** Up where it stands, without a blow. */
 	void ComeUpHere();
-	void StandAt(const FVector& Feet);
+	/** And looking at that place, if one is given. */
+	void StandAt(const FVector& Feet, const FVector* LooksAt);
 	bool IsStoppedByAnother() const;
+
+	// ---- What is seen of it ------------------------------------------------------------------------------------------
+
+	/** The floor opens round it, after so many seconds. */
+	void OpenTheFloorHere(float AfterSeconds);
+	/** Dressed, moving as fast as it runs, with crumbs of earth behind it. */
+	void ShowTheHeap();
+	void ShowItClimb();
+	/** Earth thrown up where it breaks through; and with its blow stones and a crack that stays. */
+	void BreakTheFloor(const FVector& At, bool bWithItsBlow);
+	/** One of its clips, whole from this second of it to its end, on a body that was not seen until now. */
+	void AppearIn(UAnimSequence* Clip, float Rate, float FromSeconds);
+	/** What falls off the claw that strikes. */
+	void DropEarthOffTheClaw();
+
+	static const TCHAR* StruckGround;
+	static const TCHAR* EarthPath;
+	static const TCHAR* CrumbsPath;
+	static constexpr float FloorStaysCrackedSeconds = 3.0f;
+	/** THE BODY IS SEEN over the floor's edge from here on in its coming up; without a warning that is where it begins. */
+	static constexpr float SeenFromSeconds = 0.75f;
+	/** Between two handfuls of earth behind a heap that runs. */
+	static constexpr float CrumbsEverySeconds = 0.5f;
+	/** The floor opens under one that goes down as its head is at it. */
+	static constexpr float OpensUnderItAfterSeconds = 0.12f;
+	/** How high over the coffin's side it comes. */
+	static constexpr double OverTheSideCm = 45.0;
+
+	/** Until the heap's rising ends and its running begins; and when it last left crumbs. */
+	double HeapRisesUntilSeconds = -1.0;
+	double CrumbsAtSeconds = 0.0;
+	double ClawLandsAtSeconds = -1.0;
+	int32 ClawsWith = 0;
+	bool bHeapDressed = false;
+	bool bHeapRuns = false;
+	bool bClimbShown = false;
+	double ClimbBeganAtSeconds = 0.0;
+	double ClimbTakesSeconds = 1.0;
+	FVector ClimbsOutOf = FVector::ZeroVector;
+	/** How it falls when it is knocked over as a body; as a heap it is fetched up instead (`ComeUpHere`). */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> FallsAnimation;
 
 	EIs Is = EIs::Heap;
 	TWeakObjectPtr<const AActor> DeepRound;

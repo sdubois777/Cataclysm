@@ -2132,8 +2132,7 @@ FString ACataclysmDungeonGameMode::NavigationSummaryLine() const
 int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World, const ACataclysmDungeonFloor& Built,
 																	int32 BuiltFloorNumber)
 {
-	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
-	if (!Navigation || !Built.IsBuilt())
+	if (!Built.IsBuilt())
 	{
 		return 0;
 	}
@@ -2143,6 +2142,16 @@ int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World
 	const FVector Extent = Built.Extent() + FVector(Margin, Margin, Margin);
 	const FBox Floor = FBox::BuildAABB(
 		Built.GetActorLocation() + FVector(0.0f, 0.0f, ACataclysmDungeonFloor::WallHeightCm * 0.5f), Extent);
+	return CoverABoxWithNavigationBounds(World, Floor, FString::Printf(TEXT("floor %d"), BuiltFloorNumber));
+}
+
+int32 ACataclysmDungeonGameMode::CoverABoxWithNavigationBounds(UWorld* World, const FBox& Floor, const FString& Whose)
+{
+	UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	if (!Navigation || !Floor.IsValid)
+	{
+		return 0;
+	}
 
 	ANavMeshBoundsVolume* First = nullptr;
 	for (TActorIterator<ANavMeshBoundsVolume> It(World); It; ++It)
@@ -2191,9 +2200,9 @@ int32 ACataclysmDungeonGameMode::CoverTheFloorWithNavigationBounds(UWorld* World
 	Brush->BrushBodySetup->AggGeom.BoxElems.Add(Box);
 	Brush->UpdateBounds();
 	Navigation->OnNavigationBoundsUpdated(First);
-	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the bounds volume covered %s, short of floor %d's %s; it covers the floor "
+	UE_LOG(LogCataclysm, Log, TEXT("Navigation: the bounds volume covered %s, short of %s's %s; it covers the floor "
 								   "now and the mesh is rebuilt over it"),
-		   Had.IsValid ? *Had.GetSize().ToCompactString() : TEXT("nothing"), BuiltFloorNumber,
+		   Had.IsValid ? *Had.GetSize().ToCompactString() : TEXT("nothing"), *Whose,
 		   *Floor.GetSize().ToCompactString());
 	return 1;
 }
@@ -6624,7 +6633,8 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::FloorSourceCells(const ACataclysmDu
 		for (int32 X = 0; X < Plan.Width; ++X)
 		{
 			const FIntPoint Cell(X, Y);
-			if (Plan.IsFloor(Cell) && (!bBesideAWallOnly || InfestedVeinsCellIsBesideAWall(Plan, Cell))
+			// NOT WHERE A THING OF DEATH'S VILLAGE STANDS: no altar in a grave or a cart.
+			if (Plan.IsFloor(Cell) && !Plan.Village.IsBarredAt(Plan.IndexOf(Cell)) && (!bBesideAWallOnly || InfestedVeinsCellIsBesideAWall(Plan, Cell))
 				&& FVector::Dist2D(Floor.WorldOfCell(Cell), Entrance) >= Effects::EternalChorusApartCm)
 			{
 				Candidates.Add(Cell);
@@ -11120,7 +11130,7 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::SeededSourceCells(const FCataclysmF
 	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 	{
 		const FIntPoint Cell = Plan.CellAt(Index);
-		if (Plan.IsFloor(Cell) && CellsBetween(Cell, Plan.Entrance) >= Apart)
+		if (Plan.IsFloor(Cell) && !Plan.Village.IsBarredAt(Index) && CellsBetween(Cell, Plan.Entrance) >= Apart)
 		{
 			Candidates.Add(Cell);
 		}

@@ -3149,8 +3149,8 @@ void ACataclysmEnemyCharacter::SetRarityStep(int32 NewStep)
 	// ACataclysmDungeonGameMode::SpawnFloorCreatures is the one place that has
 	// to; the sandbox spawners do not, because their own comments record that
 	// the movement component pushes a buried creature back out.
-	SetActorScale3D(FVector(UCataclysmEnemyRarity::BodyScaleForStep(
-		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep)));
+	SetActorScale3D(FVector(FMath::Min(MostBodyScale(), UCataclysmEnemyRarity::BodyScaleForStep(
+		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep))));
 
 	// A BOSS'S BONES ARE BROUGHT UP TO DATE IN EVERY FRAME, DRAWN OR NOT. The engine's characters do so only while
 	// they were drawn within the last second (`AlwaysTickPose`, Character.cpp; SkinnedMeshComponent.cpp

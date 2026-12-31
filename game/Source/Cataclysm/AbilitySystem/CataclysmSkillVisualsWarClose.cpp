@@ -22,6 +22,8 @@ namespace CataclysmSkillVisualsWarCloseFile
 	constexpr const TCHAR* Furrow = TEXT("/Game/Effects/Systems/Skills/NS_War_Furrow.NS_War_Furrow");
 	constexpr const TCHAR* Rings = TEXT("/Game/Effects/Systems/Skills/NS_War_Rings.NS_War_Rings");
 	constexpr const TCHAR* Punch = TEXT("/Game/Effects/Systems/Skills/NS_War_Punch.NS_War_Punch");
+	/** Haymaker's own blow since 2026-12-30: until then it was the basic punch again, larger. */
+	constexpr const TCHAR* Haymaker = TEXT("/Game/Effects/Systems/Skills/NS_War_Haymaker.NS_War_Haymaker");
 	constexpr const TCHAR* Slides = TEXT("/Game/Effects/Systems/Skills/NS_War_Slides.NS_War_Slides");
 	constexpr const TCHAR* Crash = TEXT("/Game/Effects/Systems/Skills/NS_War_Crash.NS_War_Crash");
 	constexpr const TCHAR* Lash = TEXT("/Game/Effects/Systems/Skills/NS_War_Lash.NS_War_Lash");
@@ -98,7 +100,7 @@ namespace CataclysmSkillVisualsWarCloseFile
 		{TEXT("War_Fist_Support"), EMoment::AllRound, Jump, ESize::Radius, JumpRadiusCm, 2},
 
 		// Haymaker: the enemy ploughs away on its heels, and a wall it meets cracks.
-		{TEXT("War_Fist_Heavy"), EMoment::Hit, Punch, ESize::Body, HaymakerCm, StruckAtOnce},
+		{TEXT("War_Fist_Heavy"), EMoment::Hit, Haymaker, ESize::Body, HaymakerCm, StruckAtOnce},
 		{TEXT("War_Fist_Heavy"), EMoment::OnHeavyArmour, Nick, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Fist_Heavy"), EMoment::Pushed, Slides, ESize::Body, BodyCm, StruckAtOnce},
 		{TEXT("War_Fist_Heavy"), EMoment::AtTheWall, Crash, ESize::Body, BodyCm, 4},

@@ -56,7 +56,7 @@ namespace CataclysmThrownWeaponTest
 	struct FWeapon
 	{
 		const TCHAR* Base;
-		/** Which way along the mesh's Z the end that leads lies: the swords' and the dagger's tip toward -Z, the axe's head toward +Z. */
+		/** Which way along the mesh's Z the end that leads lies: toward +Z for all of them since the swords and the dagger are models of our own, 2026-12-31. */
 		float LeadsTowardZ;
 		/** The two ends along Z, in centimetres, before the hand's scale. */
 		float LowZ;
@@ -69,9 +69,9 @@ namespace CataclysmThrownWeaponTest
 	};
 
 	const FWeapon Weapons[] = {
-		{TEXT("Weapon_Sword"), -1.0f, -0.8f, 87.0f, 9.0f, 2.0f, 1.0f},
-		{TEXT("Weapon_Greatsword"), -1.0f, 0.9f, 93.5f, 11.5f, 1.5f, 1.75f},
-		{TEXT("Weapon_Dagger"), -1.0f, -1.4f, 33.0f, 3.0f, 1.0f, 1.0f},
+		{TEXT("Weapon_Sword"), 1.0f, -11.7f, 70.0f, 9.7f, 1.3f, 1.0f},
+		{TEXT("Weapon_Greatsword"), 1.0f, -31.4f, 145.0f, 16.5f, 2.6f, 1.0f},
+		{TEXT("Weapon_Dagger"), 1.0f, -7.3f, 27.0f, 5.6f, 1.6f, 1.0f},
 		{TEXT("Weapon_Axe"), 1.0f, -19.0f, 72.0f, 18.5f, 3.5f, 1.0f},
 		{TEXT("Weapon_Greataxe"), 1.0f, -19.0f, 72.0f, 18.5f, 3.5f, 1.75f},
 	};

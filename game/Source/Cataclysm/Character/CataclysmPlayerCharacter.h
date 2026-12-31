@@ -20,6 +20,7 @@ class UCameraComponent;
 class UCataclysmEquipmentComponent;
 class UCataclysmInventoryComponent;
 class UCataclysmSkillTemplate;
+class UCataclysmSwingBandComponent;
 class UCataclysmWeaponSlotsComponent;
 class USpringArmComponent;
 struct FOnAttributeChangeData;
@@ -379,6 +380,31 @@ public:
 	bool ApplyCreationChoice();
 
 	/**
+	 * Wears the look its player state holds (`FCataclysmCharacterLook`; the owner, 2026-12-30), through the one function that makes
+	 * a figure of a look, `CataclysmPlayerFigure::Dress`. Does nothing for a character whose state holds none: one an automation
+	 * test stands up is the figure as it was made.
+	 *
+	 * CALLED BY `ACataclysmPlayerState::SetLook` for a standing character (the creator, Change look, a load) and by possession.
+	 * HEIGHT IS FOR THE EYE ONLY: the capsule, the speed, the camera and where a blow begins do not change, the weapon in the hand
+	 * keeps its size, and the body's parts are struck where the body was made (`FigureScale`).
+	 */
+	void WearLook();
+
+	/** What `Dress` made of this body's size, 1 for one that wears no look. See the base. */
+	virtual float FigureScale() const override;
+
+	/** Whether that is another size than the body was made at: every look's is, by a little, the middle man's 180 cm too. */
+	bool HasAFigureOfItsOwnSize() const;
+
+	/**
+	 * THE LEGS OF A TALLER FIGURE ARE LONGER, so at the same speed over the ground they step more slowly, and a shorter one's
+	 * faster, or the feet slide: the whole body plays at 1 / `FigureScale` while it walks and NO CLIP PLAYS OVER THE LEGS, and at 1
+	 * otherwise. The enemies' own way (`ACataclysmEnemyCharacter::LetItsGraphStepAtItsSize`). NOT DURING A SWING: that number slows
+	 * the swing's clip too, and a swing takes its time whatever the height. Asked every tick; public for a test without a clock.
+	 */
+	void StepAtTheFiguresSize();
+
+	/**
 	 * Fills the six ability slots again from what is worn and what the player chose. Issue #837 layer 3.
 	 *
 	 * WHAT `ACataclysmPlayerState::AssignSkill` AND `ClearSkillChoice` CALL, so a choice reaches the keys at once. The
@@ -530,6 +556,40 @@ public:
 	 * of coming back is one function rather than a lambda inside the timer.
 	 */
 	void Revive();
+
+	/**
+	 * THE DEAD BODY IS LET FALL, a little before its death clip ends, and lies until the character comes back. The six death clips
+	 * are the starts of a death: each ends with the body still on its feet, bent over (measured 2026-12-31), and a body held in
+	 * that frame for the rest of `RespawnDelaySeconds` stands dead. From here on the engine's physics moves the body: the bodies
+	 * and joints of its mesh's physics asset, which every figure the player wears has.
+	 *
+	 * IT IS THE ONE BODY OF A CHARACTER THAT IS EVER IN THE PHYSICS SCENE (issue #3032 says why no other is), only between
+	 * `GiveTheBodyItsParts` and `TakeTheBodyUpAgain`, and only on a dead player, which nothing strikes and nothing searches for. It meets what
+	 * stands still in the world, the floors and walls, and nothing else: no creature is pushed by it and no search finds it.
+	 * Head, hair and clothes follow the body's bones as before, and what hangs in a hand hangs on that hand's bone.
+	 *
+	 * Does nothing on a living character, on a body without a physics asset, and a second time.
+	 */
+	void LetTheBodyFall();
+
+	/**
+	 * THE PARTS OF THE DYING BODY ARE IN THE PHYSICS SCENE FROM THE START OF ITS DEATH CLIP. They follow the clip until the body is
+	 * let fall, so that it falls with the speed it has then. Made only as it was let fall they had none, and a dead player stood bent
+	 * over on its feet for a second before it dropped (film and test of 2026-12-31).
+	 */
+	void GiveTheBodyItsParts();
+
+	/**
+	 * Ends `GiveTheBodyItsParts` and `LetTheBodyFall`: the body is taken out of the physics scene, collides with nothing again, as it
+	 * was, and hangs on its capsule where it hung. Its pose is the animation's again from the next frame. `Revive` calls it first.
+	 */
+	void TakeTheBodyUpAgain();
+
+	/** Whether the body lies as `LetTheBodyFall` left it. */
+	bool HasItsBodyFallen() const { return bBodyHasFallen; }
+
+	/** How long before its death clip ends the body is let fall: while it still moves, so that it does not stand still first. */
+	static constexpr float FallsBeforeTheClipEndsSeconds = 0.1f;
 
 	/** Whether the player is currently dead and waiting to come back. */
 	bool IsAwaitingRespawn() const;
@@ -1043,9 +1103,19 @@ public:
 	 *
 	 * A JUDGEMENT. Nothing measured these; they are a starting point and are
 	 * expected to change once somebody watches a fight.
+	 *
+	 * THE WAY OUT TAKES THE SAME PART OF THE CLIP AT EVERY ATTACK SPEED (`AttackBlendOutAt`). A quarter of a second of real
+	 * time is half a second of a clip played twice as fast, and a cut is 0.7 s long: from about three attacks a second the
+	 * body was on its way back to standing before the blade had struck. A clip played faster is therefore left as much faster.
 	 */
 	static constexpr float AttackBlendInSeconds = 0.10f;
 	static constexpr float AttackBlendOutSeconds = 0.25f;
+
+	/** How long the way out of a clip lasts that is played at `Rate` times its speed. */
+	static constexpr float AttackBlendOutAt(float Rate)
+	{
+		return Rate > 1.0f ? AttackBlendOutSeconds / Rate : AttackBlendOutSeconds;
+	}
 
 	/**
 	 * The most an attack clip may be sped up to fit the swing interval.
@@ -1268,6 +1338,14 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Weapon")
 	TObjectPtr<UStaticMeshComponent> LeftHandWeapon;
+
+	/** THE BANDS OF ITS SWINGS, two so that the one still thinning is not cut off by the next blow. `CataclysmSwingBand.h`. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Weapon")
+	TObjectPtr<UCataclysmSwingBandComponent> SwingBands[2];
+	int32 SwingBandsBegun = 0;
+
+	/** Shows the band of the movement just begun, when this skill's swing has one with this clip. */
+	void ShowTheSwingBand(FName SkillRow, const FCataclysmSkillMovement& Movement, bool bLeft);
 
 	/**
 	 * Fills the six ability slots from the equipped weapon.
@@ -1508,11 +1586,25 @@ private:
 	/** The world's second at which walking turns the body again. Nought when it does already. */
 	double FacesTheAimUntil = 0.0;
 
+	/** Whether `WearLook` has dressed this body, and whether `StepAtTheFiguresSize` has the body play at the figure's pace now. */
+	bool bWearsALook = false;
+	bool bStepsAtTheFiguresSize = false;
+
 	/** The sight the camera was last darkened for, or 0. */
 	float SightDarknessRadius = 0.0f;
 
 	/** Counts down `RespawnDelaySeconds` from the moment of death. */
 	FTimerHandle RespawnTimer;
+
+	/** Runs out `FallsBeforeTheClipEndsSeconds` before the death clip ends: `LetTheBodyFall`. */
+	FTimerHandle FallTimer;
+
+	/** Since `GiveTheBodyItsParts` what the body collided with, since `LetTheBodyFall` where it hung on its capsule: for `TakeTheBodyUpAgain`. */
+	bool bBodyHasParts = false;
+	bool bBodyHasFallen = false;
+	FTransform BodyHungAt = FTransform::Identity;
+	TEnumAsByte<ECollisionChannel> BodyWasOfType = ECC_Pawn;
+	FCollisionResponseContainer BodyAnswered;
 
 	/**
 	 * The blows this character took, as the log says them. Issue #2749 (B1), ruled by the coordinating session on

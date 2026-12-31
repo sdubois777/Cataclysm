@@ -353,8 +353,8 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 				 OwnRows > 0);
 	}
 
-	// 3. DEATH'S ROSTER HAS THE WRAITH WHERE THE HELLHOUND IS, THE PALLBEARER WHERE THE BRUTE IS AND THE NAILER WHERE THE
-	// CORRUPTED SENTINEL IS, the last two since 2026-12-30; WAR'S IS EMPTY; THE VOID'S IS ITS OWN TEST'S; EVERY OTHER IS
+	// 3. DEATH'S ROSTER HAS THE WRAITH WHERE THE HELLHOUND IS, THE PALLBEARER WHERE THE BRUTE IS, THE NAILER WHERE THE CORRUPTED
+	// SENTINEL IS AND THE UNBURIED WHERE THE IMP IS, the last three since 2026-12-30 and 31, and on its first floor no Walking Grave; WAR'S IS EMPTY; THE VOID'S IS ITS OWN TEST'S; EVERY OTHER IS
 	// THE DEMONIC SEVEN, THE SAME ARRAY.
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Demonic = FCataclysmFloorPopulator::PackKinds();
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Death =
@@ -375,6 +375,8 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 			return ECataclysmDungeonCreature::Pallbearer;
 		case ECataclysmDungeonCreature::CorruptedSentinel:
 			return ECataclysmDungeonCreature::Nailer;
+		case ECataclysmDungeonCreature::Imp:
+			return ECataclysmDungeonCreature::Unburied;
 		default:
 			return Creature;
 		}
@@ -389,7 +391,7 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("and weight, group %d"), Index), Death[Index].Weight, Demonic[Index].Weight);
 		Swapped += Expected != Demonic[Index].Creature ? 1 : 0;
 	}
-	TestEqual(TEXT("CONTROL: exactly three groups were a demon's to swap"), Swapped, 3);
+	TestEqual(TEXT("CONTROL: exactly four groups were a demon's to swap"), Swapped, 4);
 
 	TArray<ECataclysmType> Senders = UCataclysmRoster::All();
 	Senders.Add(ECataclysmType::None);
@@ -607,9 +609,11 @@ bool FCataclysmCreatureCataclysmDemonicDungeonTest::RunTest(const FString& Param
 		return true;
 	};
 
-	// DEATH'S TWO OWN CREATURES OFF: they stand in the Brute's and the Corrupted Sentinel's places, and this compares the draws.
+	// DEATH'S FOUR OWN CREATURES OFF: they stand in four demons' places, and this compares the draws.
 	const TGuardValue<bool> NoPallbearer(FCataclysmFloorPopulator::bThePallbearerIsPlaced, false);
 	const TGuardValue<bool> NoNailer(FCataclysmFloorPopulator::bTheNailerIsPlaced, false);
+	const TGuardValue<bool> NoUnburied(FCataclysmFloorPopulator::bTheUnburiedIsPlaced, false);
+	const TGuardValue<bool> NoGrave(FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced, false);
 	FCreatureCataclysmFloor ByNobody;
 	FCreatureCataclysmFloor ByDemonic;
 	FCreatureCataclysmFloor ByDeath;

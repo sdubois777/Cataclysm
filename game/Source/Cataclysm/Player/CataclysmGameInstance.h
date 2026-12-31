@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/CataclysmCharacterLook.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/GameInstance.h"
@@ -59,7 +60,8 @@ struct FCataclysmHeldEmpireTree
 
 /**
  * A character made on the front end's new-character screen, waiting for the level its Confirm opened to begin: the name
- * and partition, locked at creation, and the weapon type and damage type. Issue #753, select-screen step 4a.
+ * and partition, locked at creation, the weapon type and damage type, and its look, which can be changed later. Issue #753,
+ * select-screen step 4a; the look since 2026-12-30.
  */
 struct FCataclysmPendingCreation
 {
@@ -68,6 +70,7 @@ struct FCataclysmPendingCreation
 	FCataclysmCharacterPartition Partition;
 	FName WeaponType;
 	FName DamageType;
+	FCataclysmCharacterLook Look;
 };
 
 /**

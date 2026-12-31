@@ -141,6 +141,8 @@ def build() -> None:
     set_and_check(material, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     # DRAWN ON A CREATURE'S BODY AND ON WHAT IT CARRIES. See the module docstring.
     set_and_check(material, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    set_and_check(material, "used_with_morph_targets", True)
     set_and_check(material, "used_with_static_lighting", False)
 
     tint = add(material, unreal.MaterialExpressionVectorParameter, -600, 0)

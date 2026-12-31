@@ -147,7 +147,8 @@ def test_the_rime_and_the_rot_read_every_number_they_are_given():
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_states_what_the_shared_script_needs(spec):
     assert ("burst" in spec) != ("rate" in spec)
-    assert spec.get("material") in {*MATERIALS.INSTANCES, *DEATH.INSTANCES} if "light" not in spec else "material" not in spec
+    # Death's dust and chip are instances of `M_FX_Lit`, which `tools/generate_lit_effect_materials.py` builds (`test_effect_sheets.py`).
+    assert spec.get("material") in {*MATERIALS.INSTANCES, *DEATH.INSTANCES, DEATH.DUSTY, DEATH.CHIP, DEATH.FLYING_BONE, "MI_FX_Dust", "MI_FX_Smoke", "MI_FX_Chunk", "MI_Death_Drag"} if "light" not in spec else "material" not in spec
     assert "{age}" in spec["alpha"] and ("{age}" in spec["grow"] or "light" in spec)
     assert not [text for text in spec.values() if isinstance(text, str) and re.search(r"rand\(\d+\)", text)], "`rand(25)` is not `rand(25.0)`"
     assert not ("floor" in spec and "User.Floor" in spec["at"]), "placed on the floor twice"

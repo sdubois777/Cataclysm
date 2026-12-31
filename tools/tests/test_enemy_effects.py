@@ -29,8 +29,10 @@ def tables(name, **beside):
 
 MATERIALS = tables("generate_effect_materials")
 MATTER = tables("generate_matter_materials")
+#: Dust, smoke and chips of stone: the simulated pictures, on a material of their own since 2026-12-30.
+LIT = tables("generate_lit_effect_materials")
 #: Every material an emitter can wear.
-WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS}
+WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS, **LIT.INSTANCES}
 SKILLS = tables("generate_skill_effects")
 ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS)
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()]
@@ -128,16 +130,25 @@ def test_what_leaves_the_mouth_is_black_and_the_shot_lights_little_of_the_floor(
 
 
 def test_no_smoke_hides_a_person():
-    """Soft, half see-through and gone after about half a second; where a shot strikes, below the knee, which is 50 cm high (2026-12-24)."""
+    """Soft, half see-through and gone after about half a second; NOTHING A STRIKE LEAVES STANDS ABOVE THE KNEE, which is 50 cm high (the owner,
+    2026-12-24). SINCE 2026-12-31 THE ENEMIES' SMOKE AND DUST ARE UNDER THE PLAYER'S RULES: the simulated clouds, and no small cloud. Where a shot
+    strikes, its place is 1 m across, and a place under 1.2 m has no cloud at all: sparks, pieces and fire only. So the knee holds by itself."""
     smoke = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()
              if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff")}
     # THE MORTAR'S BALL IS THE EXCEPTION, by its approved line "thick smoke" (`test_the_mortar_leaves_nothing_burning`).
     assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "M_FX_Puff"
     assert smoke.pop(("NS_Mortar_Strike", "Flash"))["life"][1] <= 0.1, "a flash wears the same cloud and is no smoke"
-    assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Billow"} and MATTER.INSTANCES["MI_FX_Billow"][2]["Cover"] <= 0.6
+    # THE SHADOW UNDER THE MORTAR'S SHOT is a mark on the floor and no smoke; it stays as it was drawn.
+    assert smoke.pop(("NS_Mortar_Flight", "Shadow"))["floor"]
+    assert {spec["material"] for spec in smoke.values()} == {"MI_FX_Smoke"}
     assert {at: spec["life"][1] for at, spec in smoke.items() if spec["life"][1] > 0.8} == {}
-    for at in (("NS_Soulfire_Strike", "Smoke"), ("NS_SiegeBolt_Strike", "Dust")):
-        assert ENEMIES.LOW in smoke[at]["at"] and 16.0 + smoke[at]["tall"][1] / 2.0 <= 50.0, at
+    assert not [at for at in smoke if at[0] in ("NS_Soulfire_Strike", "NS_SiegeBolt_Strike")], "no cloud where a shot strikes"
+    ones = {at: spec for at, spec in smoke.items() if at != ("NS_Sentinel_Backfires", "Smoke")}
+    # BEHIND THE TWO SHOTS THAT FLY IT IS ONE STREAK, a picture for every piece of their way (`SKILLS.by_the_metre`); the others are one cloud.
+    streaks = {at for at, spec in ones.items() if SKILLS.KINDS.get(spec["wide"]) == "trail"}
+    assert streaks == {("NS_Mortar_Flight", "Smoke"), ("NS_Soulfire_Flight", "Smoke")} and all(ones[at]["life"][1] <= 0.45 for at in streaks)
+    ones = {at: spec for at, spec in ones.items() if at not in streaks}
+    assert len(ones) == 3 and all(SKILLS.ONE_CLOUD_SHOWS in spec["alpha"] and spec["life"] == (0.45, 0.45) for spec in ones.values())
 
 
 def test_soulfires_light_on_the_floor_is_a_third_of_the_first_films():

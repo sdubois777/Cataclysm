@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmTownGround.h"
+#include "Dungeon/CataclysmVillageGround.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
@@ -89,7 +90,8 @@ ACataclysmOpenGround::ACataclysmOpenGround()
 		Made->SetVisibility(false);
 		Made->SetCastShadow(false);
 		Made->SetCollisionProfileName(Profile);
-		// NOT TOLD TO THE NAVIGATION. The mesh ends where the ground does, and nothing here stands on walked ground.
+		// NOT TOLD TO THE NAVIGATION. The mesh ends where the ground does. What stands on walked ground in Death's village is told
+		// by the village itself (`ACataclysmVillageGround`, its `Stops`).
 		Made->SetCanEverAffectNavigation(false);
 		if (Cube.Succeeded())
 		{
@@ -344,6 +346,7 @@ ACataclysmOpenGround* ACataclysmOpenGround::Raise(UWorld* World, const ACataclys
 	UClass* Wanted = Layout == ECataclysmFloorLayout::VoidTown	 ? ACataclysmTownGround::StaticClass()
 		: Layout == ECataclysmFloorLayout::WarField ? ACataclysmFieldGround::StaticClass()
 		: Layout == ECataclysmFloorLayout::LavaIslands ? ACataclysmIslandGround::StaticClass()
+		: Layout == ECataclysmFloorLayout::DeathVillage ? ACataclysmVillagePlace::StaticClass()
 													   : nullptr;
 	ACataclysmOpenGround* Raised = IsValid(Standing) ? Standing : nullptr;
 	// ANOTHER KIND OF PLACE HAS OTHER MODELS. AND THE PIECES ARE FIXED, so a floor standing somewhere else is given new

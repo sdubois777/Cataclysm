@@ -32,6 +32,7 @@ void FCataclysmFloorPlan::Reset(int32 InWidth, int32 InHeight)
 	Town = FCataclysmTownPlan();
 	Field = FCataclysmFieldPlan();
 	Islands = FCataclysmIslandPlan();
+	Village = FCataclysmVillagePlan();
 }
 
 bool FCataclysmFloorPlan::HasASolidOn(FIntPoint Cell) const
@@ -49,7 +50,8 @@ bool FCataclysmFloorPlan::HasASolidOn(FIntPoint Cell) const
 	}
 	return (Town.Cells.IsValidIndex(Index) && Town.Cells[Index] != ECataclysmTownCell::Depth)
 		|| (Field.Cells.IsValidIndex(Index) && !FCataclysmFieldPlan::IsDrop(Field.Cells[Index]))
-		|| (Islands.Cells.IsValidIndex(Index) && !FCataclysmIslandPlan::IsDrop(Islands.Cells[Index]));
+		|| (Islands.Cells.IsValidIndex(Index) && !FCataclysmIslandPlan::IsDrop(Islands.Cells[Index]))
+		|| (Village.Cells.IsValidIndex(Index) && !FCataclysmVillagePlan::IsDrop(Village.Cells[Index]));
 }
 
 int32 FCataclysmFloorPlan::FloorCount() const
@@ -397,6 +399,7 @@ const TCHAR* CataclysmFloorLayoutName(ECataclysmFloorLayout Layout)
 	case ECataclysmFloorLayout::VoidTown: return TEXT("VoidTown");
 	case ECataclysmFloorLayout::WarField: return TEXT("WarField");
 	case ECataclysmFloorLayout::LavaIslands: return TEXT("LavaIslands");
+	case ECataclysmFloorLayout::DeathVillage: return TEXT("DeathVillage");
 	default:                            return TEXT("Unknown");
 	}
 }

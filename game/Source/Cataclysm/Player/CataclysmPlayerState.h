@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerState.h"
 #include "AbilitySystemInterface.h"
 #include "Character/CataclysmCharacterCreation.h"
+#include "Character/CataclysmCharacterLook.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmClassStats.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -379,6 +380,24 @@ public:
 	 * record holds, and the creator checks what it offers before it calls this.
 	 */
 	void SetIdentity(const FString& InCharacterName, const FCataclysmCharacterPartition& InPartition);
+
+	/**
+	 * What the character looks like (`FCataclysmCharacterLook`; the owner, 2026-12-30). The character record holds it.
+	 *
+	 * HERE FOR THE REASON THE CREATION CHOICE IS HERE, and UNSET UNTIL SOMETHING SETS IT, as that choice is: the creator, the select
+	 * screen's Change look, or a load. A character an automation test stands up has none and is the figure as it was made; the save
+	 * writes none for it.
+	 */
+	const FCataclysmCharacterLook& GetLook() const { return Look; }
+
+	/** Whether the creator, Change look or a load set the look. */
+	bool HasLook() const { return bHasLook; }
+
+	/**
+	 * Set the look, BROUGHT INTO ITS LIMITS (a number outside to the nearest, a name nobody knows to the default), and a standing
+	 * character wears it at once (`ACataclysmPlayerCharacter::WearLook`). Before possession there is no pawn: possession does it.
+	 */
+	void SetLook(const FCataclysmCharacterLook& InLook);
 
 	/**
 	 * The character's difficulty tier, 1 to 8: how many Cataclysms its runs face. Issue #1472.
@@ -1329,6 +1348,12 @@ protected:
 	FCataclysmCharacterPartition Partition;
 
 	bool bHasIdentity = false;
+
+	/** See `GetLook`. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
+	FCataclysmCharacterLook Look;
+
+	bool bHasLook = false;
 
 	/** See `GetDifficultyTier`. Issue #1472. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")

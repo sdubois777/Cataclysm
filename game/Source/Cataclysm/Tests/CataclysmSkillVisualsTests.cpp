@@ -500,7 +500,7 @@ bool FCataclysmSkillVisualsFilesTest::RunTest(const FString&)
 	TestTrue(TEXT("the ground"), Files.Contains(UCataclysmGroundEffect::OwnSystemPathFor(TEXT("Demonic"))));
 	const TArray<FString> Any = FCataclysmSkillVisuals::FilesForAnyWeapon();
 	TestTrue(TEXT("whatever the weapon, the dagger's own model"),
-			 Any.Contains(TEXT("/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger.SM_Dagger")));
+			 Any.Contains(TEXT("/Game/Models/Weapons/Dagger/SM_Weapon_Dagger.SM_Weapon_Dagger")));
 	// IN A GAME THAT DRAWS, a file nobody asked for ahead is not there for the first ground that asks for it, and that ground asks once.
 	for (const TCHAR* const Ground : {ACataclysmBurningFloor::Model, ACataclysmBurningFloor::FlameMaterial, ACataclysmBurningFloor::SootMaterial,
 									  ACataclysmTelegraphMarker::HazardMaterialPath, ACataclysmTelegraphMarker::HazardFloorMaterialPath})
@@ -560,7 +560,7 @@ bool FCataclysmSkillVisualsBodiesTest::RunTest(const FString&)
 		return true;
 	}
 	const FName Demonic(TEXT("Demonic"));
-	const UPoseableMeshComponent* Image = FCataclysmSkillBodies::StandIn(*Mark, *Player, Demonic);
+	const USkinnedMeshComponent* Image = FCataclysmSkillBodies::StandIn(*Mark, *Player, Demonic);
 	if (TestNotNull(TEXT("ECHO LEAVES A COPY OF THE BODY"), Image))
 	{
 		TestTrue(TEXT("of the same mesh"), Image->GetSkinnedAsset() == Player->GetMesh()->GetSkeletalMeshAsset());

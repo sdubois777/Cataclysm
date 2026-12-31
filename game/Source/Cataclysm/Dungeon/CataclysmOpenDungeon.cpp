@@ -142,6 +142,7 @@ FString FCataclysmOpenDungeon::PlaceUsageText(ECataclysmDungeonPlace Place)
 	return FString::Printf(TEXT("Write Cataclysm.%s [tier %d to %d] [seed] yes."),
 						   Place == ECataclysmDungeonPlace::WarField	   ? TEXT("WarField")
 							   : Place == ECataclysmDungeonPlace::LavaIslands ? TEXT("LavaIslands")
+							   : Place == ECataclysmDungeonPlace::DeathVillage ? TEXT("SilentVillage")
 																			  : TEXT("VoidTown"),
 						   ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier);
 }
@@ -150,6 +151,7 @@ FString FCataclysmOpenDungeon::OpenAPlace(UWorld* World, ECataclysmDungeonPlace 
 {
 	const ECataclysmType Whose = Place == ECataclysmDungeonPlace::WarField ? ECataclysmType::War
 		: Place == ECataclysmDungeonPlace::LavaIslands ? ECataclysmType::Demonic
+		: Place == ECataclysmDungeonPlace::DeathVillage ? ECataclysmType::Death
 													   : ECataclysmType::Void;
 	TArray<FString> AsAnyOther = {UCataclysmRoster::NameFor(Whose).ToString()};
 	AsAnyOther.Append(Words);
@@ -230,6 +232,7 @@ FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Word
 						   Dungeon->Place == ECataclysmDungeonPlace::VoidTown	 ? TEXT(", every floor a town")
 							   : Dungeon->Place == ECataclysmDungeonPlace::WarField ? TEXT(", every floor a battlefield")
 							   : Dungeon->Place == ECataclysmDungeonPlace::LavaIslands ? TEXT(", every floor islands in lava")
+							   : Dungeon->Place == ECataclysmDungeonPlace::DeathVillage ? TEXT(", every floor a silent village")
 																				 : TEXT(""));
 }
 
@@ -279,4 +282,16 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLavaIslands(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
 			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::LavaIslands, Args));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSilentVillage(
+	TEXT("Cataclysm.SilentVillage"),
+	TEXT("Walk a dungeon of Death whose floors are its silent village at night, as two in three of its ordinary dungeons are: "
+		 "Cataclysm.SilentVillage [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
+		 "Cataclysm.OpenDungeon does it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while "
+		 "there is one. (Cataclysm.DeathVillage only raises one floor in the sandbox, without a dungeon.)"),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::DeathVillage, Args));
 		}));

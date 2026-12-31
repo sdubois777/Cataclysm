@@ -10,12 +10,22 @@
 #include "Animation/MirrorDataTable.h"
 #include "Animation/Skeleton.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "AnimGraphNode_ComponentToLocalSpace.h"
+#include "AnimGraphNode_CopyBone.h"
 #include "AnimGraphNode_LayeredBoneBlend.h"
+#include "AnimGraphNode_LinkedInputPose.h"
+#include "AnimGraphNode_LocalToComponentSpace.h"
 #include "AnimGraphNode_Mirror.h"
+#include "AnimGraphNode_ModifyBone.h"
+#include "AnimGraphNode_Root.h"
 #include "AnimGraphNode_SaveCachedPose.h"
+#include "AnimGraphNode_SequenceEvaluator.h"
 #include "AnimGraphNode_Slot.h"
+#include "AnimGraphNode_TwoBoneIK.h"
 #include "AnimGraphNode_TwoWayBlend.h"
 #include "AnimGraphNode_UseCachedPose.h"
+#include "Character/CataclysmPlayerHandsAnimInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphPin.h"
 #include "EdGraphSchema_K2.h"
@@ -262,6 +272,200 @@ FString UCataclysmAnimationAuthoring::LetTheLegsWalkUnderTheSlot(UAnimBlueprint*
 								   Each.Key ? *Each.Key->GetName() : TEXT("no pin"),
 								   Each.Value ? *Each.Value->GetName() : TEXT("no pin"));
 		}
+	}
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+	FKismetEditorUtilities::CompileBlueprint(Blueprint);
+	return Blueprint->Status == BS_Error ? TEXT("it did not compile; the log says why") : FString();
+}
+
+FString UCataclysmAnimationAuthoring::MakeTheHandsGraph(UAnimBlueprint* Blueprint, USkeletalMesh* Body, UAnimSequence* Grip)
+{
+	using namespace CataclysmAnimationAuthoring;
+
+	if (!Blueprint || !Body || !Grip || !Body->GetSkeleton())
+	{
+		return TEXT("a Blueprint, a body with a skeleton and a grip are needed");
+	}
+	UEdGraph* Graph = nullptr;
+	for (UEdGraph* Each : Blueprint->FunctionGraphs)
+	{
+		if (Each && Each->GetFName() == UEdGraphSchema_K2::GN_AnimGraph)
+		{
+			Graph = Each;
+		}
+	}
+	if (!Graph)
+	{
+		return TEXT("it has no AnimGraph");
+	}
+	TArray<UAnimGraphNode_Root*> Outs;
+	Graph->GetNodesOfClass(Outs);
+	UEdGraphPin* const Out = Outs.Num() == 1 ? PosePin(Outs[0], EGPD_Input) : nullptr;
+	if (!Out || !Out->LinkedTo.IsEmpty())
+	{
+		return TEXT("one output pose with nothing joined to it is expected: a Blueprint just made");
+	}
+	const int32 Y = Outs[0]->NodePosY;
+	int32 X = Outs[0]->NodePosX - 6000;
+	const auto Next = [&X] { return X += 300; };
+	int32 Joined = 0;
+	FString Refused;
+	const auto Joins = [Graph, &Joined, &Refused](UEdGraphPin* From, UEdGraphPin* To)
+	{
+		++Joined;
+		if (Refused.IsEmpty() && !Join(Graph, From, To))
+		{
+			Refused = FString::Printf(TEXT("connection %d was refused (%s to %s)"), Joined, From ? *From->GetName() : TEXT("no pin"), To ? *To->GetName() : TEXT("no pin"));
+		}
+	};
+	const auto Number = [Graph, &Joins, Y](const FName Variable, const int32 AtX, UEdGraphPin* To)
+	{
+		UK2Node_VariableGet* const Get = Add<UK2Node_VariableGet>(Graph, AtX, Y + 300, [Variable](UK2Node_VariableGet* Node) { Node->VariableReference.SetSelfMember(Variable); });
+		Joins(Get->FindPin(Variable), To);
+	};
+
+	// WHAT THE BODY'S OWN BLUEPRINT MADE comes in here: a mesh's post-process Blueprint is given it as its input pose.
+	UAnimGraphNode_LinkedInputPose* const In = Add<UAnimGraphNode_LinkedInputPose>(
+		Graph, Next(), Y, [](UAnimGraphNode_LinkedInputPose* Node) { Node->Node.Name = FAnimNode_LinkedInputPose::DefaultInputPoseName; });
+	UEdGraphPin* Pose = PosePin(In, EGPD_Output);
+
+	// THE FINGERS OF EACH HAND, from each finger's first bone outwards.
+	const TPair<TCHAR, FName> Hands[] = {TPair<TCHAR, FName>(TEXT('r'), UCataclysmPlayerHandsAnimInstance::GripRightVariable),
+										 TPair<TCHAR, FName>(TEXT('l'), UCataclysmPlayerHandsAnimInstance::GripLeftVariable)};
+	for (const TPair<TCHAR, FName>& Hand : Hands)
+	{
+		const TCHAR Side = Hand.Key;
+		UAnimGraphNode_SequenceEvaluator* const Closed =
+			Add<UAnimGraphNode_SequenceEvaluator>(Graph, X, Y + 600, [Grip](UAnimGraphNode_SequenceEvaluator* Node) { Node->SetAnimationAsset(Grip); });
+		UAnimGraphNode_LayeredBoneBlend* const Fingers = Add<UAnimGraphNode_LayeredBoneBlend>(
+			Graph, Next(), Y,
+			[Side](UAnimGraphNode_LayeredBoneBlend* Node)
+			{
+				for (const TCHAR* const Finger : {TEXT("thumb"), TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky")})
+				{
+					FBranchFilter One;
+					One.BoneName = FName(*FString::Printf(TEXT("%s_01_%c"), Finger, Side));
+					One.BlendDepth = 0;
+					Node->Node.LayerSetup[0].BranchFilters.Add(One);
+				}
+			});
+		Joins(Pose, Fingers->FindPin(TEXT("BasePose")));
+		Joins(PosePin(Closed, EGPD_Output), Fingers->FindPin(TEXT("BlendPoses_0")));
+		Number(Hand.Value, X - 200, Fingers->FindPin(TEXT("BlendWeights_0")));
+		Pose = PosePin(Fingers, EGPD_Output);
+	}
+
+	// THE ARMS' BONES THAT LIE ELSEWHERE IN THIS BODY THAN IN THE MANNEQUIN, against the bone each hangs on.
+	const FReferenceSkeleton& Own = Body->GetRefSkeleton();
+	const FReferenceSkeleton& Like = Body->GetSkeleton()->GetReferenceSkeleton();
+	TArray<TTuple<FName, FVector, FVector>> Arms;
+	for (const TCHAR* const Bone : {TEXT("clavicle_l"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("clavicle_r"), TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r")})
+	{
+		const int32 InOwn = Own.FindBoneIndex(Bone);
+		const int32 InLike = Like.FindBoneIndex(Bone);
+		if (InOwn == INDEX_NONE || InLike == INDEX_NONE)
+		{
+			return FString::Printf(TEXT("the body or its skeleton has no bone %s"), Bone);
+		}
+		const FVector Mine = Own.GetRefBonePose()[InOwn].GetLocation();
+		const FVector Its = Like.GetRefBonePose()[InLike].GetLocation();
+		if (!Mine.Equals(Its, 0.001))
+		{
+			Arms.Emplace(FName(Bone), Mine, Its);
+		}
+	}
+	const auto Then = [&Pose, &Joins](UEdGraphNode* Node)
+	{
+		Joins(Pose, PosePin(Node, EGPD_Input));
+		Pose = PosePin(Node, EGPD_Output);
+	};
+	const auto LaidAt = [Graph, &Next, Y](const FName Bone, const FVector& Where)
+	{
+		return Add<UAnimGraphNode_ModifyBone>(Graph, Next(), Y,
+											  [Bone, Where](UAnimGraphNode_ModifyBone* Node)
+											  {
+												  Node->Node.BoneToModify = FBoneReference(Bone);
+												  Node->Node.Translation = Where;
+												  Node->Node.TranslationMode = BMM_Replace;
+												  Node->Node.TranslationSpace = BCS_ParentBoneSpace;
+												  Node->Node.RotationMode = BMM_Ignore;
+												  Node->Node.ScaleMode = BMM_Ignore;
+											  });
+	};
+	const auto Kept = [Graph, &Next, Y](const TCHAR* const Hand, const TCHAR* const On)
+	{
+		return Add<UAnimGraphNode_CopyBone>(Graph, Next(), Y,
+											[Hand, On](UAnimGraphNode_CopyBone* Node)
+											{
+												Node->Node.SourceBone = FBoneReference(Hand);
+												Node->Node.TargetBone = FBoneReference(On);
+												Node->Node.bCopyTranslation = true;
+												Node->Node.bCopyRotation = true;
+												Node->Node.bCopyScale = false;
+												Node->Node.ControlSpace = BCS_ComponentSpace;
+											});
+	};
+	// THE LEFT HAND'S PLACE IS KEPT AS THE WEAPON SEES IT: on `ik_hand_l`, which hangs on `ik_hand_gun`, which is laid on the right
+	// hand. Whatever turns the arms afterwards, the place goes with the right hand and what it holds. (Kept in the body's space and
+	// moved by what the right hand lay off, it was 2 to 15 cm off as soon as the stance turned an arm: the film of 2026-12-31, 03:58.)
+	const int32 KeptOn = Like.FindBoneIndex(TEXT("ik_hand_l"));
+	if (KeptOn == INDEX_NONE || Like.GetBoneName(Like.GetParentIndex(KeptOn)) != FName(TEXT("ik_hand_gun")))
+	{
+		return TEXT("the skeleton's ik_hand_l does not hang on ik_hand_gun");
+	}
+	Then(Add<UAnimGraphNode_LocalToComponentSpace>(Graph, Next(), Y, [](UAnimGraphNode_LocalToComponentSpace*) {}));
+	for (const TTuple<FName, FVector, FVector>& Arm : Arms)
+	{
+		Then(LaidAt(Arm.Get<0>(), Arm.Get<2>()));
+	}
+	Then(Kept(TEXT("hand_r"), TEXT("ik_hand_gun")));
+	Then(Kept(TEXT("hand_l"), TEXT("ik_hand_l")));
+	for (const TTuple<FName, FVector, FVector>& Arm : Arms)
+	{
+		Then(LaidAt(Arm.Get<0>(), Arm.Get<1>()));
+	}
+
+	// HOW THE BODY STANDS: each turn added to its bone's own, about the bone's joint and in the body's directions.
+	for (const TPair<FName, FName>& Turned : UCataclysmPlayerHandsAnimInstance::StanceBones())
+	{
+		UAnimGraphNode_ModifyBone* const Turns = Add<UAnimGraphNode_ModifyBone>(Graph, Next(), Y,
+																			   [Bone = Turned.Key](UAnimGraphNode_ModifyBone* Node)
+																			   {
+																				   Node->Node.BoneToModify = FBoneReference(Bone);
+																				   Node->Node.TranslationMode = BMM_Ignore;
+																				   Node->Node.RotationMode = BMM_Additive;
+																				   Node->Node.RotationSpace = BCS_ComponentSpace;
+																				   Node->Node.ScaleMode = BMM_Ignore;
+																			   });
+		Then(Turns);
+		Number(Turned.Value, X - 200, Turns->FindPin(TEXT("Rotation")));
+	}
+
+	// THE RIGHT HAND AS IT NOW IS takes the kept place along, and the left arm reaches it.
+	Then(Kept(TEXT("hand_r"), TEXT("ik_hand_gun")));
+	UAnimGraphNode_TwoBoneIK* const Reaches = Add<UAnimGraphNode_TwoBoneIK>(Graph, Next(), Y,
+																		   [](UAnimGraphNode_TwoBoneIK* Node)
+																		   {
+																			   FAnimNode_TwoBoneIK& Does = Node->Node;
+																			   Does.IKBone = FBoneReference(TEXT("hand_l"));
+																			   Does.EffectorLocationSpace = BCS_BoneSpace;
+																			   Does.EffectorTarget = FBoneSocketTarget(TEXT("ik_hand_l"));
+																			   Does.EffectorLocation = FVector::ZeroVector;
+																			   // THE ELBOW KEEPS ITS SIDE: it bends towards where it is.
+																			   Does.JointTargetLocationSpace = BCS_BoneSpace;
+																			   Does.JointTarget = FBoneSocketTarget(TEXT("lowerarm_l"));
+																			   Does.JointTargetLocation = FVector::ZeroVector;
+																			   Does.bAllowStretching = false;
+																			   Does.bTakeRotationFromEffectorSpace = false;
+																			   Does.bMaintainEffectorRelRot = false;
+																		   });
+	Then(Reaches);
+	Number(UCataclysmPlayerHandsAnimInstance::BothHandsVariable, X - 200, Reaches->FindPin(TEXT("Alpha")));
+	Then(Add<UAnimGraphNode_ComponentToLocalSpace>(Graph, Next(), Y, [](UAnimGraphNode_ComponentToLocalSpace*) {}));
+	Joins(Pose, Out);
+	if (!Refused.IsEmpty())
+	{
+		return Refused;
 	}
 	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
 	FKismetEditorUtilities::CompileBlueprint(Blueprint);

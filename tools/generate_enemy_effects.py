@@ -26,7 +26,6 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import generate_skill_effects as skills  # noqa: E402 -- it lies beside this file, and the editor does not look there
-from generate_matter_materials import DUST  # noqa: E402
 from generate_skill_effects import ASH, EASE, FIRE, NUMBER, OUT, ROUND  # noqa: E402
 
 FOLDER = "/Game/Effects/Systems/Enemies"
@@ -58,9 +57,8 @@ DROP = f"pow(frac({NUMBER} * 0.7548777 + 0.2), 1.6)"
 DROPS = {"material": "M_FX_Drop", "wide": (1, 1), "tall": (1, 1), "size": f"(5.0 + 20.0 * {DROP}) * {skills.S}"}
 #: SMOKE THAT IS BLACK and not grey, on any floor.
 SOOT = f"({ASH} * 0.12 + 0.0025)"
-#: SMOKE NEVER HIDES A PERSON, by the coordinating session's rule of 2026-12-24: it is soft and half see-through (`MI_FX_Billow`), gone after half
-#: a second, and where something strikes it stays on the floor, below the knee.
-LOW = skills.on_the_floor("16.0")
+#: SMOKE NEVER HIDES A PERSON, by the coordinating session's rule of 2026-12-24: it is thin and gone after half a second, and where a shot strikes
+#: there is no cloud at all since 2026-12-31 (`SYSTEMS` below), so nothing a strike leaves stands above the knee.
 UP_AND_DOWN = "sin({age} * 3.14159)"
 
 #: ONE OF SIX PIECES, always in the same place on the lump: what lasts for a whole flight is made anew many times a second, and a piece that
@@ -82,7 +80,7 @@ SOULFIRE_GATHER = {
                "at": f"{AROUND} * rand(12.0) + float3(0, 0, 14.0)", "speed": f"{OUT} * rand(30.0) + float3(0, 0, 90.0 + rand(120.0))",
                "follows": True, "along": True, "colour": f"{DEEP} * (0.5 + rand(0.35))", "alpha": "1.0 - 0.8 * {age}",
                "grow": f"0.55 + 0.6 * {EASE}"},
-    "Smoke": {"material": "MI_FX_Billow", "rate": 34, "life": (0.3, 0.5), "wide": (30, 54), "tall": (30, 54),
+    "Smoke": {"material": "MI_FX_Smoke", "rate": 34, "life": (0.3, 0.5), "wide": (30, 54), "tall": (30, 54),
               "at": f"{OUT} * rand(8.0) + float3(0, 0, 34.0)", "speed": f"{OUT} * rand(16.0) + float3(0, 0, 60.0 + rand(50.0))", "drag": 0.8,
               "tilt": 180, "colour": SOOT, "alpha": "min(1.0, {age} * 6.0) * (1.0 - {age} * {age})", "grow": f"0.5 + 0.9 * {EASE}", "behind": True},
     "Heart": {"material": "MI_FX_Glow", "burst": 2, "life": (0.52, 0.54), "wide": (34, 34), "tall": (34, 34), "at": "float3(0, 0, 14.0)",
@@ -90,7 +88,7 @@ SOULFIRE_GATHER = {
 }
 #: A FLAMING FIREBALL: a small heart that is nearly white, torn dark red flames that stream back from it, and a long tail of black smoke.
 SOULFIRE_FLIGHT = {
-    "Smoke": {"material": "MI_FX_Billow", "rate": 90, "life": (0.35, 0.55), "wide": (56, 100), "tall": (56, 100),
+    "Smoke": {"material": "MI_FX_Smoke", "rate": 90, "life": (0.35, 0.55), "wide": (56, 100), "tall": (56, 100),
               "at": f"{AROUND} * rand(16.0) + float3(0, 0, 6.0)", "speed": f"{AROUND} * rand(30.0) + float3(0, 0, 24.0 + rand(34.0))", "drag": 0.8,
               "tilt": 180, "colour": SOOT, "alpha": "min(1.0, {age} * 10.0) * (1.0 - {age} * {age})", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
     # RAGS OF FIRE THAT ARE TORN OFF, go dark and are gone in the smoke.
@@ -122,9 +120,8 @@ SOULFIRE_STRIKE = {
     "Fire": {"material": "MI_FX_FlameDeep", "burst": 22, "life": (0.16, 0.32), "wide": (26, 54), "tall": (50, 112), "at": f"{AROUND} * rand(16.0)",
              "speed": f"{AROUND} * (180.0 + rand(300.0)) + float3(0, 0, 40.0 + rand(60.0))", "drag": 7.0, "along": True,
              "colour": f"{DEEP} * (0.25 + rand(0.5))", "alpha": "0.92 - 0.92 * {age}", "grow": f"0.35 + 0.75 * {EASE}", "behind": True},
-    "Smoke": {"material": "MI_FX_Billow", "burst": 14, "after": 0.05, "life": (0.4, 0.55), "wide": (50, 80), "tall": (32, 46), "at": f"{OUT} * rand(30.0) + {LOW}",
-              "speed": f"{OUT} * (60.0 + rand(110.0)) + float3(0, 0, 10.0 + rand(16.0))", "drag": 2.0, "tilt": 25, "colour": SOOT,
-              "alpha": "1.0 - {age}", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    # NO CLOUD WHERE A SHOT STRIKES (2026-12-31): its place is 1 m across, and a place under 1.2 m has sparks, chips and drops only. Nothing a strike
+    # leaves stands above the knee (the owner, 2026-12-24).
     "Sparks": {"material": "MI_FX_Ember", "burst": 9, "life": (0.3, 0.6), "wide": (3, 6), "tall": (14, 28), "at": f"{AROUND} * 8.0",
                "speed": f"{AROUND} * (90.0 + rand(130.0)) + float3(0, 0, 60.0 + rand(100.0))", "drag": 1.6, "falls": -800, "along": True,
                "colour": f"{DEEP} * (3.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
@@ -153,7 +150,7 @@ SIEGE_FIRE = {
     "Tongue": {"material": "MI_FX_Flame", "burst": 6, "life": (0.09, 0.18), "wide": (24, 40), "tall": (80, 140), "at": "float3(20.0, 0, 0)",
                "speed": f"float3(420.0 + rand(260.0), 0, 0) + {ACROSS} * rand(60.0)", "follows": True, "drag": 4.0, "along": True,
                "colour": f"{FIRE} * (0.9 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.5 + 0.5 * {EASE}"},
-    "Smoke": {"material": "MI_FX_Billow", "burst": 10, "life": (0.4, 0.6), "wide": (40, 70), "tall": (40, 70), "at": "float3(10.0, 0, 0)",
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 10, "life": (0.4, 0.6), "wide": (40, 70), "tall": (40, 70), "at": "float3(10.0, 0, 0)",
               "speed": f"float3(60.0 + rand(120.0), 0, 0) + {ACROSS} * (50.0 + rand(60.0)) + float3(0, 0, 20.0)", "follows": True, "drag": 2.5,
               "tilt": 180, "colour": BLACK, "alpha": "1.0 - {age}", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
     "Sparks": {"material": "MI_FX_Ember", "burst": 16, "life": (0.25, 0.6), "wide": (3, 6), "tall": (18, 36), "at": "float3(14.0, 0, 0)",
@@ -205,9 +202,6 @@ SIEGE_STRIKE = {
     "Fire": {"material": "MI_FX_Flame", "burst": 9, "life": (0.12, 0.26), "wide": (34, 56), "tall": (50, 86), "at": f"{AROUND} * 8.0",
              "speed": f"{AROUND} * (110.0 + rand(110.0))", "drag": 4.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}",
              "grow": f"0.5 + 0.6 * {EASE}"},
-    "Dust": {"material": "MI_FX_Billow", "burst": 5, "life": (0.35, 0.5), "wide": (44, 70), "tall": (28, 42), "at": f"{OUT} * rand(24.0) + {LOW}",
-             "speed": f"{OUT} * (70.0 + rand(90.0)) + float3(0, 0, 12.0)", "drag": 2.0, "tilt": 25, "colour": DUST,
-             "alpha": "1.0 - {age}", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
 }
 #: PITCH: black, with a dull shine where the light falls on it.
 PITCH = "float3(0.21, 0.19, 0.175)"
@@ -217,7 +211,7 @@ MORTAR_FIRE = {
               "colour": f"{RIM} * 3.5", "alpha": "1.0 - 0.5 * {age}", "grow": "1.0 - 0.6 * {age}"},
     "Light": {"light": 260.0, "burst": 1, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": "float3(10, 0, 20)", "colour": f"{RIM} * 2.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0"},
-    "Smoke": {"material": "MI_FX_Billow", "burst": 16, "follows": True, "life": (0.4, 0.6), "wide": (46, 84), "tall": (46, 84), "at": f"{AROUND} * rand(12.0)",
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 16, "follows": True, "life": (0.4, 0.6), "wide": (46, 84), "tall": (46, 84), "at": f"{AROUND} * rand(12.0)",
               "speed": f"{AROUND} * (50.0 + rand(60.0)) + float3(50.0 + rand(60.0), 0, 90.0 + rand(140.0))", "drag": 2.2, "tilt": 180, "colour": BLACK,
               "alpha": "1.0 - {age}", "grow": f"0.4 + 0.9 * {EASE}"},
     "Sparks": {"material": "MI_FX_Ember", "burst": 10, "follows": True, "life": (0.2, 0.5), "wide": (3, 6), "tall": (14, 26), "at": f"{AROUND} * 8.0",
@@ -229,13 +223,14 @@ MORTAR_FIRE = {
 MORTAR_FLIGHT = {
     "Shadow": {"material": "MI_FX_Billow", "rate": 60, "life": (0.05, 0.05), "wide": (120, 120), "tall": (120, 120), "at": "float3(0, 0, 1.0)", "floor": True,
                "size": "1.0 - 0.55 * saturate(User.Floor / 500.0)", "colour": "float3(0.0, 0.0, 0.0)", "alpha": "0.75 + 0.0 * {age}", "grow": "1.0", "behind": True},
-    "Smoke": {"material": "MI_FX_Billow", "rate": 90, "life": (0.4, 0.6), "wide": (56, 100), "tall": (56, 100), "at": f"{AROUND} * rand(14.0)",
+    "Smoke": {"material": "MI_FX_Smoke", "rate": 90, "life": (0.4, 0.6), "wide": (56, 100), "tall": (56, 100), "at": f"{AROUND} * rand(14.0)",
               "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 14.0 + rand(26.0))", "drag": 0.8, "tilt": 180, "colour": BLACK,
               "alpha": "min(1.0, {age} * 10.0) * (1.0 - {age} * {age})", "grow": f"0.45 + 0.75 * {EASE}", "behind": True},
     "Licks": {"material": "MI_FX_FlameDeep", "rate": 80, "life": (0.1, 0.24), "wide": (14, 30), "tall": (30, 66), "at": f"{ACROSS} * rand(20.0) - float3(6.0, 0, 0)",
               "speed": f"float3(-90.0 - rand(260.0), 0, 0) + {ACROSS} * rand(40.0)", "follows": True, "along": True,
               "colour": f"{DEEP} * (0.35 + rand(0.45))", "alpha": "1.0 - {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
-    "Pitch": {"material": "MI_FX_Chunk", "rate": 48, "life": (0.16, 0.16), "wide": (34, 34), "tall": (36, 36), "at": f"{LUMP} * 13.0",
+    # ONE LUMP, made anew 48 times a second: `MI_FX_Lump` is always the same stone, where a chip takes another of sixteen at each birth and would flicker.
+    "Pitch": {"material": "MI_FX_Lump", "rate": 48, "life": (0.16, 0.16), "wide": (34, 34), "tall": (36, 36), "at": f"{LUMP} * 13.0",
               "speed": f"{LUMP}", "follows": True, "along": True, "colour": PITCH, "alpha": "1.0 - 0.0 * {age}", "grow": f"0.85 + 0.25 * frac({PIECE} * 0.37) + 0.0 * {{age}}"},
     "Seams": {"material": "MI_FX_FlameDeep", "rate": 34, "life": (0.1, 0.18), "wide": (12, 22), "tall": (16, 32), "at": f"{ACROSS} * rand(17.0) - float3(rand(14.0), 0, 0)",
               "follows": True, "tilt": 180, "colour": f"{DEEP} * 1.1", "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0"},
@@ -252,8 +247,9 @@ ON_FLOOR = skills.on_the_floor("7.0")
 LUMP_SIZE = f"float2(5.5 + 15.0 * {FATE}, 7.0 + 18.0 * {FATE}) * {skills.S}"
 THROWN = {"burst": 10, "wide": (1, 1), "tall": (1, 1), "size": LUMP_SIZE, "at": f"{OUT} * 14.0 + {ON_FLOOR}", "speed": f"{OUT} * {OUTWARD} + float3(0, 0, {UP})",
           "falls": FALLS, "spin": 420}
-#: The stone of a crust in the light of the room.
-LIT = "(float3(0.40, 0.36, 0.33) * (0.8 + rand(0.4)))"
+#: The stone of a crust in the light of the room, in the colour it is told since 2026-12-30 (`MI_FX_Lump` is a broken stone lit from four sides; before,
+#: its picture never reached its own colour and it was told up to 0.48, which is nearly white now). No part above about 0.22.
+LIT = "(float3(0.185, 0.167, 0.153) * (0.8 + rand(0.4)))"
 #: SIX LARGE PUFFS, the farther ones first, so that the nearer are drawn over them. Where each stands when the ball has its size, from its middle.
 PUFF = f"float3(45.0 - 18.0 * {NUMBER}, 44.0 * cos(2.5 * {NUMBER} + 0.5), 10.0 * sin(1.9 * {NUMBER}))"
 #: The fourth stands in the middle and goes last: the ball thins from outside inward.
@@ -272,9 +268,9 @@ MORTAR_STRIKE = {
               "speed": f"{PUFF} * 1.75 + float3(0, 0, 186.0)", "drag": 3.0, "colour": "float3(0.062, 0.0605, 0.059) * (0.85 + rand(0.3))",
               "alpha": f"saturate(({ENDS} - Particles.Age) / 0.4) + 0.0 * {{age}}",
               "grow": "0.86 + 0.14 * (1.0 - pow(1.0 - {age}, 12.0))", "behind": True},
-    "Lumps": THROWN | {"material": "MI_FX_Chunk", "life": (0.8, 0.8), "colour": LIT, "alpha": "1.0 - 0.0 * {age}", "grow": f"step(Particles.Age, {LANDS})"},
+    "Lumps": THROWN | {"material": "MI_FX_Lump", "life": (0.8, 0.8), "colour": LIT, "alpha": "1.0 - 0.0 * {age}", "grow": f"step(Particles.Age, {LANDS})"},
     # ONE BOUNCE. IT IS THERE FROM THE START AND NOT SEEN before the lump has landed: a particle can only begin at one time for all of them.
-    "Hops": THROWN | {"material": "MI_FX_Chunk", "life": (1.1, 1.1), "colour": LIT, "at": f"{OUT} * (14.0 + {OUTWARD} * 0.6 * {LANDS}) + {ON_FLOOR} - float3(0, 0, 1.3 * {UP} * {LANDS})",
+    "Hops": THROWN | {"material": "MI_FX_Lump", "life": (1.1, 1.1), "colour": LIT, "at": f"{OUT} * (14.0 + {OUTWARD} * 0.6 * {LANDS}) + {ON_FLOOR} - float3(0, 0, 1.3 * {UP} * {LANDS})",
                       "speed": f"{OUT} * {OUTWARD} * 0.4 + float3(0, 0, 2.3 * {UP})", "alpha": f"step({LANDS}, Particles.Age) * (1.0 - 0.0 * {{age}})",
                       "grow": f"saturate(({LANDS} * 1.45 - Particles.Age) / 0.12) + 0.0 * {{age}}"},
     "Cracks": THROWN | {"material": "MI_FX_Slag", "life": (0.3, 0.3), "colour": CRUST, "alpha": "1.0 - 0.0 * {age}", "grow": "1.0"},
@@ -298,10 +294,11 @@ SENTINEL_BACKFIRES = {
     "Fire": {"material": "MI_FX_Flame", "burst": 8, "after": BACKFIRES_AT, "life": (0.12, 0.28), "wide": (48, 78), "tall": (81, 138), "at": f"{AROUND} * 12.0",
              "speed": f"{AROUND} * (180.0 + rand(165.0))", "drag": 4.0, "along": True, "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}",
              "grow": f"0.5 + 0.6 * {EASE}"},
-    "Smoke": {"material": "MI_FX_Billow", "burst": 14, "after": BACKFIRES_AT + 0.03, "life": (0.5, 0.8), "wide": (90, 156), "tall": (90, 156), "at": f"{AROUND} * rand(30.0)",
-              "speed": f"{AROUND} * (90.0 + rand(90.0)) + float3(0, 0, 60.0 + rand(60.0))", "drag": 1.4, "tilt": 180, "colour": BLACK,
-              "alpha": "1.0 - {age}", "grow": f"0.45 + 0.85 * {EASE}", "behind": True},
-    "Reek": {"material": "MI_FX_Billow", "burst": 9, "after": BACKFIRES_AT + 0.3, "life": (0.4, 0.6), "wide": (40, 72), "tall": (40, 72), "at": f"{AROUND} * rand(12.0)",
+    # SOFT GREY, one body: fourteen that flew apart at one speed, nearly black, were a black star (the coordinating session, 2026-12-31).
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 8, "after": BACKFIRES_AT + 0.03, "life": (0.6, 0.8), "wide": (130, 200), "tall": (120, 180), "at": f"{AROUND} * rand(34.0)",
+              "speed": f"{AROUND} * (12.0 + rand(120.0)) + float3(0, 0, 50.0 + rand(70.0))", "drag": 1.4, "tilt": 180, "colour": "float3(0.030, 0.028, 0.027) * (0.9 + rand(0.2))",
+              "alpha": "0.5 * (1.0 - {age} * {age})", "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+    "Reek": {"material": "MI_FX_Smoke", "burst": 9, "after": BACKFIRES_AT + 0.3, "life": (0.4, 0.6), "wide": (40, 72), "tall": (40, 72), "at": f"{AROUND} * rand(12.0)",
              "speed": f"{AROUND} * rand(26.0) + float3(0, 0, 70.0 + rand(60.0))", "drag": 0.8, "tilt": 180, "colour": BLACK,
              "alpha": "0.85 * min(1.0, {age} * 6.0) * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
 }
@@ -310,6 +307,11 @@ SYSTEMS = {"NS_Soulfire_Gather": SOULFIRE_GATHER, "NS_Soulfire_Flight": SOULFIRE
            "NS_SiegeBolt_Glow": SIEGE_GLOW, "NS_SiegeBolt_Fire": SIEGE_FIRE, "NS_SiegeBolt_Flight": SIEGE_FLIGHT,
            "NS_SiegeBolt_Strike": SIEGE_STRIKE, "NS_Mortar_Fire": MORTAR_FIRE, "NS_Mortar_Flight": MORTAR_FLIGHT, "NS_Mortar_Strike": MORTAR_STRIKE,
            "NS_Sentinel_Backfires": SENTINEL_BACKFIRES}
+#: THE SAME MATTER AND THE SAME RULES AS THE PLAYER'S (the coordinating session, 2026-12-31: "the player sees the enemies' blows as often as their
+#: own"): smoke and dust are the simulated clouds (`MI_FX_Smoke`, `MI_FX_Dust`) and no longer the drawn billow, and there is no small cloud
+#: (`generate_skill_effects.without_leaves`). A mark on the floor that warns stays as it is; only the matter changed. THE MORTAR'S BALL STAYS TOO: it is
+#: no small cloud (2.7 m), and its line "thick smoke" was approved as it is drawn (`M_FX_Puff`).
+SYSTEMS = skills.without_leaves(SYSTEMS)
 
 
 class EnemySystem(skills.System):

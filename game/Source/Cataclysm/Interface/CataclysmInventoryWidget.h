@@ -14,6 +14,7 @@ class UBorder;
 class UCataclysmEquipmentComponent;
 class UCataclysmInventoryComponent;
 class UDataTable;
+class UImage;
 class USizeBox;
 class UTextBlock;
 class UUniformGridPanel;
@@ -45,7 +46,11 @@ struct FCataclysmInventoryCellWidgets
 	UPROPERTY()
 	TObjectPtr<UBorder> Interior = nullptr;
 
-	/** What the slot holds, wrapped and cut to fit. */
+	/** The item's picture, filling the cell (`FCataclysmItemPictures`). Collapsed for whatever has none. 2026-12-31. */
+	UPROPERTY()
+	TObjectPtr<UImage> Picture = nullptr;
+
+	/** What the slot holds, wrapped and cut to fit. Empty while the cell shows the item's picture. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> Label = nullptr;
 
@@ -198,6 +203,14 @@ public:
 	 * `UCataclysmInventoryScreen::PressLineFor`, which decides the words.
 	 */
 	void ShowPressLine(const FString& Line, double Now);
+
+	/**
+	 * Shows what a cell holds: its item's picture alone when the base has one, and otherwise the words. The name of an item
+	 * with a picture is in its tool tip. Called every frame for every cell and for the item on the cursor. 2026-12-31.
+	 *
+	 * @param Base  the item's base, or none for an empty cell, a material, a gem and a cell whose item is on the cursor
+	 */
+	static void ShowContents(const FCataclysmInventoryCellWidgets& Widgets, FName Base, const FString& Words);
 
 	/** The line last given to `ShowPressLine`, shown or not. */
 	const FString& LastPressLine() const { return PressLineText; }

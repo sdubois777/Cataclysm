@@ -771,6 +771,8 @@ def coat(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Void_Slime")
     made = fx.create("M_Void_Slime", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(made, "used_with_morph_targets", True)
     fx.set_and_check(made, "tangent_space_normal", False)
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     fx.set_and_check(made, "translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
@@ -843,6 +845,8 @@ def test_floor() -> None:
     fx.set_and_check(made, "used_with_instanced_static_meshes", True)
     # THE BODIES OF THE PICTURES are painted with it too.
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(made, "used_with_morph_targets", True)
     g = fx.Graph(made)
     g.out(g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Color", default_value=unreal.LinearColor(0.2, 0.2, 0.2, 1.0)),
           unreal.MaterialProperty.MP_BASE_COLOR)

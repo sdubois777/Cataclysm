@@ -6,6 +6,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmWeaponMeshes.generated.h"
 
+class AActor;
 class UDataTable;
 class UStaticMesh;
 
@@ -50,6 +51,22 @@ public:
 
 	/** Loads DT_WeaponMeshes, saying loudly in the log when it cannot. */
 	static const UDataTable* LoadTable();
+
+	/**
+	 * THE WEAPON SOMEBODY HOLDS OF A TYPE, for a skill that throws, plants or lodges it: `Weapon_Sword_Falchion` when `OfType` is
+	 * `Weapon_Sword` and a Falchion is worn. `OfType` itself, a type's first base, when nobody is named, nothing is worn or it is
+	 * another type, as when a trap throws after its owner changed weapons. Since each base has a model of its own a thrown
+	 * Falchion would otherwise fly as a plain sword. OF TWO OF THE TYPE the one in the hand that `SkillRow` strikes from
+	 * (`ACataclysmPlayerCharacter::StrikesFromTheLeft`), and the right hand's when no skill is named. That hand changes with the
+	 * next blow, so what flies and stays keeps the answer (`ACataclysmProjectile::ThrownBase`). 2026-12-31.
+	 */
+	static FName WornAs(const AActor* Whose, FName OfType, FName SkillRow = NAME_None);
+
+	/**
+	 * Whether a base has a model that no other base shares: those lie in their type's folder under `/Game/Models/Weapons/`. A base without
+	 * one is held with its type's first model. 2026-12-31.
+	 */
+	static bool HasAModelOfItsOwn(const UDataTable* Table, FName Base);
 
 	/** Every mesh the table names, once each, so that a change of weapon in a fight has nothing to load. */
 	static TArray<FString> AllAssetPaths(const UDataTable* Table);
@@ -109,8 +126,8 @@ public:
 	 * tip leads, and that nothing spins.
 	 *
 	 * BUILT ON THE HAND'S OWN TURN, so the row's grip figures are read once for both. After the grip turn the end
-	 * that points away from the hand lies along the mesh's +Z for every weapon this game throws: the swords' and the
-	 * dagger's blade (turned 180 degrees about X, `GripRoll`) and the axes' head (no turn). Their width lies along X.
+	 * that points away from the hand lies along the mesh's +Z for every weapon this game throws: a blade of our own and the
+	 * axes' head without a turn, a blade of the bought pack turned 180 degrees about X (`GripRoll`). Their width lies along X.
 	 * This turn then sends +Z along the travel and X across it on the ground, so the flat faces up. Measurements in
 	 * `game/docs/weapon-source-assets.md`.
 	 */
@@ -123,8 +140,8 @@ public:
 	 * Where a thrown weapon's mesh sits on the projectile: turned by `ThrownTurnFor`, drawn at the hand's `Scale`,
 	 * and moved back along the travel so its leading end is at the shot's centre, which is where the shot strikes.
 	 *
-	 * THE LEADING END IS READ OFF THE MESH'S OWN BOUNDS, because the origin is not always at an end: the swords' and
-	 * the dagger's is at the tip, within 1.4 cm, while the axe's is on its shaft, 72 cm behind the head.
+	 * THE LEADING END IS READ OFF THE MESH'S OWN BOUNDS, because the origin is seldom at an end: a weapon of our own has it in
+	 * the middle of the hand, 70 cm behind a sword's tip and 72 behind an axe's head.
 	 *
 	 * A WEAPON THAT SPINS IS CENTRED INSTEAD: the middle of its bounds at the shot's centre, so it turns about its own
 	 * middle. A spinning weapon has no end that stays in front. A judgement of the writing session, 2026-12-09.

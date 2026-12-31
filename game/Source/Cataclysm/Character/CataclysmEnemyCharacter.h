@@ -327,6 +327,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Enemy")
 	void SetRarityStep(int32 NewStep);
 
+	/** HOW LARGE A RUNG MAY MAKE ITS BODY, above any rung's for every creature but one that would no longer fit a dungeon's ways. */
+	virtual float MostBodyScale() const { return 100.0f; }
+
 	/**
 	 * EditInstanceOnly, SO A RARITY CAN BE SET ON A CREATURE PLACED IN A LEVEL.
 	 *

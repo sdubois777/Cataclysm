@@ -2292,6 +2292,19 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 		Islands.Islands.bLastFloor = Request.bLastFloor;
 		return Islands;
 	}
+	// AND DEATH'S VILLAGE IS NOT CARVED AT ALL: one of the baked floors, by the dungeon's seed and the floor's number. WITHOUT ONE
+	// THAT CAN BE PLAYED THE FLOOR IS HALLS, so a dungeon is never left without a floor for a file that is missing.
+	if (Request.Layout == ECataclysmFloorLayout::DeathVillage)
+	{
+		FCataclysmFloorPlan Village;
+		if (FCataclysmVillageMaker::Make(Village, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom))
+		{
+			return Village;
+		}
+		FCataclysmFloorRequest Halls = Request;
+		Halls.Layout = ECataclysmFloorLayout::Halls;
+		return Generate(Halls);
+	}
 
 	FCataclysmFloorPlan Plan;
 

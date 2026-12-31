@@ -180,6 +180,9 @@ public:
 	/** What its last blow threw up, whether or not the files are here. Emptied as the next blow lands. */
 	TArray<FThrownUp> ThrownUpByItsBlow;
 
+	/** Draws an effect once at a place, and nothing while its file is still on its way. For what a creature lets fall as well. */
+	static void DrawAnEffect(UWorld* World, const TCHAR* Effect, const FVector& At, double YawDegrees = 0.0, float Scale = 1.0f);
+
 protected:
 	// ---- What a subclass names, in its constructor -------------------------------------------------------------------
 
@@ -236,6 +239,8 @@ protected:
 	TArray<const TCHAR*> BlowGrounds;
 	/** Models, clips and materials of what else its attacks show, a tear or a nail: loaded with those, and taken without waiting. */
 	TArray<const TCHAR*> BlowThings;
+	/** The body and the movements of another creature that it brings into the fight: loaded with those. */
+	TArray<FString> WhoComesOutOfIt;
 
 	/** Draws one of `BlowEffects` at a place, turned so and so large; and nothing while its file is still on its way. */
 	void ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees = 0.0, float Scale = 1.0f);
@@ -322,14 +327,18 @@ protected:
 	float PlayOneShot(UAnimSequence* Animation, float HoldSeconds = 0.0f);
 
 	/** Plays a clip once at exactly `Rate`, begun `StartSeconds` into it; its length at that rate. With `bStaysToItsEnd` it does not
-	 *  begin to go over into the loop before its last picture: for one that another is to follow. */
-	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f, bool bStaysToItsEnd = false);
+	 *  begin to go over into the loop before its last picture: for one that another is to follow. Without `bThenItsBeginning` it is over at its end. */
+	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f, bool bStaysToItsEnd = false,
+							bool bThenItsBeginning = true);
 
 	/** The clip of one of its abilities, or null: without the art there is none. */
 	UAnimSequence* ClipOfAbility(int32 Ability) const
 	{
 		return AbilityAnimations.IsValidIndex(Ability) ? AbilityAnimations[Ability].Get() : nullptr;
 	}
+
+	/** While this is so a clip is there whole from its first picture: for a body that was not seen before it, and would be seen lying in its loop. */
+	bool bClipsCutIn = false;
 
 	/** Ends `Clip`, if it is the one that still plays: what it shows will not come. */
 	void BreakOff(const UAnimSequence* Clip);

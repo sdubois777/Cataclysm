@@ -264,6 +264,18 @@
 	},
 	"StartingWeaponType": "Greatsword",
 	"StartingDamageType": "War",
+	"Look": {
+		"Sex": "Woman",
+		"HeightCm": 168,
+		"Weight": 0.5,
+		"Muscle": -0.25,
+		"Face": "WomanB",
+		"Hair": "M_BobStraight",
+		"HairColour": "Auburn",
+		"Beard": "None",
+		"SkinTone": "Tone5",
+		"EyeColour": "Green"
+	},
 	"PassiveAllocation": {
 		"Nodes": [
 			{

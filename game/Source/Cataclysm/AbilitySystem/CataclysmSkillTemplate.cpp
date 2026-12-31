@@ -52,6 +52,7 @@
 #include "AbilitySystem/CataclysmRowAreas.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "AbilitySystem/CataclysmSwingBand.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmAilments.h"
@@ -515,11 +516,19 @@ void UCataclysmSkillTemplate::DrawOnTheStruck(TConstArrayView<AActor*> Struck, c
 	// THE REST ARE NOT ASKED FOR AT ALL, so a blow on forty costs what one on twelve does.
 	const UWorld* const World = GetWorld();
 	const int32 Kept = World && World->GetTimeSeconds() == PlacesKeptAtSeconds ? PlacesKeptForAnotherCentre : 0;
+	// ASKED ONCE FOR THE BLOW and not once for each one struck: a basic attack strikes up to twelve, twice a second.
+	const FCataclysmGroundLookRow* const Ground = ACataclysmGroundLook::RowFor(LooksAs());
+	const bool bDentsTheFloor = Ground && Ground->UnderTheStruckCm > 0.0f;
 	for (const AActor* One : CataclysmSkillVisualRows::NearestOf(Struck, StrikesAt, CataclysmSkillVisualRows::StruckAtOnce - Kept))
 	{
 		// WHERE IT IS SEEN: a blow that pushes has moved the enemy already, and its body has yet to follow.
 		const FVector Seen = FCataclysmBodySlide::SeenAt(*One);
 		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Seen, Seen + Past, One);
+		// AND THE FLOOR DENTS UNDER IT, for a blow whose row says so (Haymaker): where it stood, and under nobody when the blow met nobody.
+		if (bDentsTheFloor)
+		{
+			ACataclysmGroundLook::OpenUnderTheStruck(*Avatar(), LooksAs(), Seen, Seen - StrikesAt, TypeItsEffectsAreDrawnAs());
+		}
 		// AND THE SPARKS OF HEAVY ARMOR, away from whoever struck it.
 		if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::OnHeavyArmour) && UCataclysmEnemyStrength::IsHeavilyArmoured(One))
 		{
@@ -841,6 +850,12 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 	}
 	Place.bFromTheLeft = Moment == ECataclysmVisualMoment::Way && Player && Player->BladeCameFromTheLeft(LooksAs());
 	Place.bMirrored = Moment == ECataclysmVisualMoment::Way && Player && Player->StruckWithTheLeft(LooksAs());
+	// THE BLOW OF A SWING THAT SHOWS A BAND LIES ALONG THE BLADE'S WAY, and what flies on goes that way. Its effects are made for a cut from
+	// the right; for one that crosses from the left the sides change places. The left hand's blow is the same clip mirrored.
+	if (Moment == ECataclysmVisualMoment::Hit && Player && FCataclysmSwingLook::HasFor(LooksAs()))
+	{
+		Place.bMirrored = Player->BladeCameFromTheLeft(LooksAs()) != Player->StruckWithTheLeft(LooksAs());
+	}
 	Place.Strength = HowFullItsBlowIs();
 	// AS FULL AS THE HEALTH THE BLOW GAINS FROM IS EMPTY (Searing Hook: "bigger when you are wounded").
 	if (Moment == ECataclysmVisualMoment::Way && UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("HealthMissing")))

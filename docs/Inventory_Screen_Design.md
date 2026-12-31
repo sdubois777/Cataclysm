@@ -129,6 +129,24 @@ needs its own footprint only if it should differ from its slot, and none does
 today. Issue #855 adds the columns to the Item Bases sheet of
 `All_Things_Cataclysm.xlsx` that carry this.
 
+## What a cell shows
+
+**A piece whose base has a picture shows the picture alone. A piece whose base has none shows its name**, as every piece did
+until 2026-12-31. The name is on the tooltip in both cases. The frame keeps the rarity's colour and thickness, and nothing is
+written over a picture. **One worn piece keeps its words although it has a picture: a piece that is disabled**, because its words say so.
+
+- **One picture for each base**, `/Game/Interface/ItemPictures/T_Item_<the base's row name>`, 256 by 256 dots with an empty
+  ground. It is drawn from the same model the hand holds, lying from the lower left to the upper right, under one warm light
+  with a cool edge.
+- **A ring, a necklace or a relic is seen only as its picture**, so `tools/models/small_pieces.py` builds it for the picture alone. It is
+  known by its outline: a ring seen from a steep angle with its head up, a necklace with the first links of its chain, a relic upright.
+- **The picture is found by the name alone** (`FCataclysmItemPictures`): a picture that is added is shown, and no table lists it.
+- **It is square and keeps its shape** in a cell of any size, and a piece that is held on the cursor shows it as well.
+- **The merchant's and the forge's lines show it small, 30 pixels, at their left**, and keep their words.
+
+The weapons are made first, in four batches; `game/docs/weapon-source-assets.md` says which have one. The rings, necklaces and relics have theirs; armor comes
+after.
+
 ## Where the gear slots sit
 
 **A character figure with the eleven body slots around it, and the eight rings in

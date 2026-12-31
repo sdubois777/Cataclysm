@@ -42,7 +42,7 @@ MATERIALS = "/Game/Effects/Materials"
 
 #: Each picture, and whether it repeats at its edges.
 PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
-            "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False,
+            "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Scorch": False,
             "T_FX_Claws": False, "T_FX_Chain": False, "T_FX_Sign": False, "T_FX_SignRing": False, "T_FX_BurntRing": True,
             "T_FX_FlameLow": False}
 
@@ -70,11 +70,7 @@ INSTANCES = {
     # ITS OWN COLOUR TO THE CORE, where the flame above turns white: for a dark fire, and where many flames lie over one another.
     "MI_FX_FlameDeep": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
                                                      "Heat": 2.0, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.8, "Chars": 1.0}),
-    "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.3, "NoiseAmount": 0.7, "Wobble": 0.35, "Softness": 0.6, "Heat": 0.3,
-                                                "Cover": 1.0}),
-    # DUST AND NOT SMOKE: soft, lighter, and still there when it is half transparent, where the smoke's edge is eaten away.
-    "MI_FX_Dust": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.25, "NoiseAmount": 0.45, "Wobble": 0.3, "Softness": 0.5, "Heat": 1.0,
-                                               "Cover": 1.0, "Falloff": 0.8}),
+    # DUST, SMOKE AND THE CHIP OF STONE are no longer here: `tools/generate_lit_effect_materials.py` gives them simulated pictures (2026-12-30).
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15, "Falloff": 2.2}),
     # THE SAME SOFT LIGHT, WHICH GOES OUT AS A WHOLE. The edge that eats the shape stands this far below it, so at half its alpha every part of it
@@ -89,8 +85,6 @@ INSTANCES = {
     "MI_FX_Slash": ("T_FX_Comet", "T_FX_Streaks", {"NoiseSpeed": 2.5, "NoiseAmount": 0.95, "Wobble": 0.2, "Softness": 0.2,
                                                    "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0,
                                                    "Chars": 1.0}),
-    "MI_FX_Chunk": ("T_FX_Chunk", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.1, "Heat": 3.0,
-                                                 "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
     "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.4, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
                                                    "Heat": 5.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "Chars": 1.0, "FadeNear": 0.5}),
     # THE STAFF'S, 2026-12-23: three torn strokes that hang over an enemy, and links that hold one. Both stay dark at their edges.

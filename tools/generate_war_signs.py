@@ -136,7 +136,8 @@ def layer(name: str, words: str, numbers: dict, asks) -> None:
     replace(f"{fx.MATERIALS}/M_War_{name}")
     made = fx.create(f"M_War_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     # LIT BY THE ROOM, or white chalk would shine in the dark. What it costs has to be measured.
-    for key, value in {"used_with_skeletal_mesh": True, "tangent_space_normal": False, "blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT,
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    for key, value in {"used_with_skeletal_mesh": True, "used_with_morph_targets": True, "tangent_space_normal": False, "blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT,
                        "translucency_lighting_mode": unreal.TranslucencyLightingMode.TLM_SURFACE}.items():
         fx.set_and_check(made, key, value)
     g = fx.Graph(made)

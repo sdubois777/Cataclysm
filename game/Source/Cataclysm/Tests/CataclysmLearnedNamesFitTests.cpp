@@ -221,7 +221,7 @@ namespace CataclysmLearnedNamesFitTest
 		return Inset;
 	}
 
-	/** Every text with words and every image under `Widget` that is laid out: what a row draws. Frames, rules and grounds
+	/** Every text with words and every image under `Widget` that is laid out, but one at a row's left: what a row draws. Frames, rules and grounds
 	 *  are borders with nothing in them and are not counted. */
 	void LearnedFitCollectDrawn(UWidget* Widget, TArray<UWidget*>& Out)
 	{
@@ -256,7 +256,13 @@ namespace CataclysmLearnedNamesFitTest
 		}
 		if (Cast<UImage>(Widget) != nullptr)
 		{
-			Out.Add(Widget);
+			// NOT ONE THAT LIES AT THE ROW'S LEFT, as an item's picture does since 2026-12-31: the padding at its right says
+			// nothing about where it ends.
+			const UOverlaySlot* const Over = Cast<UOverlaySlot>(Widget->Slot);
+			if (!Over || Over->GetHorizontalAlignment() != HAlign_Left)
+			{
+				Out.Add(Widget);
+			}
 		}
 	}
 

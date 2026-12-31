@@ -33,10 +33,9 @@ class UTextBlock;
  * touched. That is not defensive habit: it is what makes the choosing, the
  * refusing and the confirming coverable at all.
  *
- * WHAT IT DOES NOT OFFER. The four appearance choices the design also
- * describes -- preset body types, skin tones, hairstyles and height. The project
- * owner asked on 2026-08-24 to leave them out, because this project has no
- * player character art for them to change. Issue #931.
+ * WHAT IT DOES NOT OFFER. How the character looks. The new-character screen in
+ * front of the game offers that, with the character beside the sliders
+ * (`UCataclysmNewCharacterWidget`, `UCataclysmCharacterLookPanel`).
  *
  * WHAT THE DAMAGE TYPE DECIDES BESIDE THE SKILLS. The class stat line the
  * character stands on until it spends a point:
@@ -160,7 +159,7 @@ public:
 	/** Rewrite every bound widget from the current state. Does nothing useful
 	 *  with no Blueprint, which is the case in every automation test. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Creation")
-	void RefreshDisplay();
+	virtual void RefreshDisplay();
 
 	//~ UUserWidget
 	virtual void NativeConstruct() override;

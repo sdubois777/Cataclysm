@@ -284,7 +284,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Legionary | 1.0 s | `Melee_A_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Hellhound | 1.1 s | `Bite_Left` | 0.90 s | 1.00 | Passes as made; `Bite_Right` is as long |
 | Diver | 1.1 s | `Primary_Attack_A_Fast` | 1.40 s | **1.27** | Passes, sped up, under the 2.50 ceiling |
-| Unburied | 1.1 s | `AS_Husk_Strikes` | 1.10 s | 1.00 | Passes as made, with nothing to spare; the clip of the player's own Husk, until its own body is made; no floor holds it before |
+| Unburied | 1.1 s | `Claw_Left` | 0.90 s | 1.00 | Passes as made; `Claw_Right` is as long; our own clips |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
 | Rift Duelist | 1.2 s | `Anim_Attack3_Alien5Remake` | 0.40 s | 1.00 | Passes as authored |
 | Wraith | 1.25 s | `Anim_Wraith_Scythe_Attack2` | 1.67 s | **1.34** | Passes, sped up, under the 2.50 ceiling |
@@ -295,7 +295,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Pallbearer | 1.8 s | `Fist` | 1.20 s | 1.00 | Passes as made; our own clip |
 | Gorge | 2.0 s | `Slap_Left` | 1.30 s | 1.00 | Passes as made; `Slap_Right` is as long; our own clips |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
-| Walking Grave | 2.4 s | `AS_BarrowGuard_Strikes` | 1.00 s | 1.00 | Passes as made; for both of its attacks; the clip of the player's own Barrow Guard, until its own body is made; no floor holds it before |
+| Walking Grave | 2.4 s | `Tears_Open` | 2.20 s | 1.00 | Passes as made; our own clip; it has no blow of its interval, each of its two attacks has a cooldown of its own |
 | Splinterer | 2.5 s | `Shard` | 1.60 s | 1.00 | Passes as made; our own clip |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 | Nailer | 6.5 s | `Nails` | 4.60 s | 1.00 | Passes as made; one movement for the three nails and the pull at the chains; our own clip |

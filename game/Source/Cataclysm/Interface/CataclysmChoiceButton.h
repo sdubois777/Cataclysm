@@ -161,6 +161,23 @@ public:
 	 */
 	void SetPlainFace();
 
+	/**
+	 * Give the button the front end's look instead (`CataclysmFrontEndLook`): framed in gold while it is chosen, its words small, and
+	 * at least `LeastSize` large, so that the choices of a list stand in even columns. The list of characters and the new-character
+	 * screen ask for it; it goes before the plain look, which every screen gives all its buttons. SAFE TO CALL BEFORE THE WIDGET IS
+	 * CONSTRUCTED, like `SetChoice`.
+	 */
+	void SetFrontEndFace(const FVector2D& LeastSize, float LabelShare);
+
+	/**
+	 * Quieter words behind the label, and both to the left: a character's level, weapon and run behind its name. They are cut with
+	 * three dots where the button ends. NOT TOGETHER WITH `SetPicture`, which arranges the button in its own way.
+	 */
+	void SetNote(const FString& InNote);
+
+	/** What `SetNote` last gave. For tests. */
+	const FString& GetNote() const { return NoteBehind; }
+
 	/** The same look for a screen's own button, "Respec" or "Close". Does nothing without one. */
 	static void GivePlainFace(UButton* Button);
 
@@ -270,8 +287,19 @@ private:
 	FLinearColor MarkColour = FLinearColor::White;
 	bool bHasMarkColour = false;
 
-	/** Whether `SetPlainFace` was called. */
+	/** Whether `SetPlainFace` was called, and `SetFrontEndFace`. */
 	bool bPlainFace = false;
+	bool bFrontEndFace = false;
+
+	/** Makes and fills the words behind the label. */
+	void RefreshNote();
+
+	/** What `SetNote` was last told. */
+	FString NoteBehind;
+
+	/** Made the first time there is a note, so that no other screen's button has one. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> BehindLabel;
 
 	/** Makes, fills or hides the picture beside the label. */
 	void RefreshPicture();

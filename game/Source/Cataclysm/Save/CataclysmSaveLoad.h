@@ -7,6 +7,7 @@
 
 class ACataclysmPlayerCharacter;
 class UWorld;
+struct FCataclysmCharacterLook;
 
 /** What a load did. */
 enum class ECataclysmLoadOutcome : uint8
@@ -179,6 +180,16 @@ struct CATACLYSM_API FCataclysmSaveLoad
 	 * refusal as its reason, and its file is left as it is (issue #2928 slice 12, 2026-11-27).
 	 */
 	static TArray<FCataclysmCharacterSummary> SavedCharacters(int32 UserIndex);
+
+	/** The look in a character's record. False, with why, for a record that cannot be read. */
+	static bool LookOf(const FGuid& CharacterId, int32 UserIndex, FCataclysmCharacterLook& OutLook, FString& OutWhy);
+
+	/**
+	 * Changes the look in a character's record, brought into its limits, and nothing else of it: not its place in the list either,
+	 * which is the time it was last played. The owner's sliders of 2026-12-30, for a character that exists. False, with why, and the
+	 * record as it was, when it cannot be read or written; also when only its previous copy can be read, which is older. NOT FOR A CHARACTER BEING PLAYED: the writer would write its own over it.
+	 */
+	static bool ChangeLook(const FGuid& CharacterId, const FCataclysmCharacterLook& Look, int32 UserIndex, FString& OutWhy);
 
 	/**
 	 * Exactly the slots deleting `Row`'s character removes, among `AllSlotNames`, its character slot first. Select-screen

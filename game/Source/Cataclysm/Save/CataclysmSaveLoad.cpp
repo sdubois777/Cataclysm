@@ -616,7 +616,7 @@ namespace
 {
 	/** A record read out of a slot's text, writing nothing; null with `OutWhy` when it cannot be read. */
 	template <typename TRecord>
-	TRecord* ReadForAList(const FString& SlotName, int32 UserIndex, FString& OutWhy)
+	TRecord* ReadForAList(const FString& SlotName, int32 UserIndex, FString& OutWhy, FString* OutSlotRead = nullptr)
 	{
 		// THROUGH THE SAME READ AS A LOAD'S, so a slot that went bad is listed from its previous copy, as the load
 		// will read it.
@@ -625,6 +625,10 @@ namespace
 		FString Message;
 		ECataclysmSaveLoadResult Result = FCataclysmSaveStorage::ReadRecordText(SlotName, UserIndex, Json, SlotRead,
 																				Message);
+		if (OutSlotRead)
+		{
+			*OutSlotRead = SlotRead;
+		}
 		if (Result != ECataclysmSaveLoadResult::Loaded)
 		{
 			OutWhy = FString::Printf(TEXT("%s%s%s"), FCataclysmSaveStorage::Describe(Result),
@@ -750,6 +754,55 @@ TArray<FCataclysmCharacterSummary> FCataclysmSaveLoad::SavedCharacters(int32 Use
 		return A.SlotName < B.SlotName;
 	});
 	return Out;
+}
+
+namespace
+{
+	/**
+	 * A character's record as the last write left it: a write still under way for its slot finishes first.
+	 *
+	 * NEVER FROM THE PREVIOUS COPY. A slot that cannot be opened at this moment, because a backup program holds it for one, is read
+	 * from `<slot>_Previous`, which is right for a list and for a load. A change of look writes what it read back into the slot, so
+	 * from there it would put an older character over a newer one.
+	 */
+	UCataclysmCharacterSave* CharacterRecordForItsLook(const FGuid& CharacterId, int32 UserIndex, FString& OutWhy)
+	{
+		const FString SlotName = UCataclysmSavePartition::CharacterSlotName(CharacterId);
+		if (FCataclysmSaveStorage::HasAWriteInFlight(SlotName))
+		{
+			FCataclysmSaveStorage::FinishTheWrites();
+		}
+		FString SlotRead;
+		UCataclysmCharacterSave* Record = ReadForAList<UCataclysmCharacterSave>(SlotName, UserIndex, OutWhy, &SlotRead);
+		if (!SlotRead.IsEmpty() && SlotRead != SlotName)
+		{
+			OutWhy = TEXT("This character's save can't be read right now. Try again.");
+			return nullptr;
+		}
+		return Record;
+	}
+}
+
+bool FCataclysmSaveLoad::LookOf(const FGuid& CharacterId, int32 UserIndex, FCataclysmCharacterLook& OutLook, FString& OutWhy)
+{
+	const UCataclysmCharacterSave* Record = CharacterRecordForItsLook(CharacterId, UserIndex, OutWhy);
+	if (!Record)
+	{
+		return false;
+	}
+	OutLook = Record->Look.Allowed();
+	return true;
+}
+
+bool FCataclysmSaveLoad::ChangeLook(const FGuid& CharacterId, const FCataclysmCharacterLook& Look, int32 UserIndex, FString& OutWhy)
+{
+	UCataclysmCharacterSave* Record = CharacterRecordForItsLook(CharacterId, UserIndex, OutWhy);
+	if (!Record)
+	{
+		return false;
+	}
+	Record->Look = Look.Allowed(); // A change of look: the one field that is written anew.
+	return FCataclysmSaveStorage::WriteToSlot(Record, UCataclysmSavePartition::CharacterSlotName(CharacterId), UserIndex, OutWhy);
 }
 
 TArray<FString> FCataclysmSaveLoad::SlotsToDelete(const FCataclysmCharacterSummary& Row,

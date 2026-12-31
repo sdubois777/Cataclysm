@@ -1,0 +1,5 @@
+{"type": "Demonic", "file": "player_in_play_man", "at_most": 45, "own_bodies": true,
+ "look": "ManB,180,0.0,0.8,S_CurlyFade,Black,,Tone8,DarkBrown", "plugins": ["MetaHumanCharacter", "MetaHumanCrowd"], "parts": [
+    {"weapon": "Greatsword", "take": "in_play", "says": "A man with the Greatsword: the game's camera", "mode": "after", "from": 0.1, "to": 25.4},
+    {"weapon": "Greatsword", "take": "in_play_near", "says": "The same, as near as the wheel goes", "mode": "after", "from": 0.1, "to": 17.6}
+]}

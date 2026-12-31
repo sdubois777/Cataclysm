@@ -148,6 +148,10 @@ DELETE_WIDGETS = ("DeleteButton", "ConfirmPanel", "ConfirmText", "ConfirmNameBox
                   "ConfirmDeleteButton", "CancelButton")
 REMAKE = "remake_character_select_without_delete"
 
+#: The one other remake, of the new-character screen made before the figure stood behind it (2026-12-30).
+#: `test_the_new_character_screen_is_generated_with_its_bindings.py` holds it to its own screen and widget.
+NEW_CHARACTER_REMAKE = "remake_new_character_without_figure"
+
 
 def test_the_select_screen_binds_and_its_generator_adds_the_delete_confirmation() -> None:
     """Step 5's six widgets are bound by the screen's C++ and added by its generator."""
@@ -162,19 +166,25 @@ def test_the_select_screen_binds_and_its_generator_adds_the_delete_confirmation(
 
 
 def test_the_generator_remakes_only_the_select_screen_and_only_one_made_before_delete() -> None:
-    """The one asset the generator deletes is WBP_CharacterSelect, and only when it lacks step 5's widget.
+    """The generator deletes WBP_CharacterSelect only when it lacks step 5's widget, and one other screen by name.
 
-    Ruled 2026-11-01: the remake is explicit for this one asset, never a general
+    Ruled 2026-11-01: the remake is explicit for one asset, never a general
     "remake everything". So every `delete_asset` in the generator is inside
     remake_character_select_without_delete, that function is called by
     make_character_select alone, and the widget it looks for is one the screen binds.
+
+    SINCE 2026-12-30 A SECOND FUNCTION DELETES, by the same rule and for the one
+    other screen: remake_new_character_without_figure. It is named here, so a
+    third still fails; the new-character screen's own test file holds it to its
+    screen and its widget.
     """
     tree = generator_tree()
     deleting = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                 and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
                         and call.func.attr == "delete_asset" for call in ast.walk(node))]
-    assert [node.name for node in deleting] == [REMAKE], (
-        f"delete_asset is called in {[node.name for node in deleting]}; only {REMAKE} may delete an asset.")
+    assert [node.name for node in deleting] == [REMAKE, NEW_CHARACTER_REMAKE], (
+        f"delete_asset is called in {[node.name for node in deleting]}; only {REMAKE} and "
+        f"{NEW_CHARACTER_REMAKE} may delete an asset, each its own screen.")
     callers = [node.name for node in tree.body if isinstance(node, ast.FunctionDef) and REMAKE in calls_in(node)]
     assert callers == [SCREEN], f"{REMAKE} is called by {callers}; only {SCREEN} may call it."
     remake_source = ast.get_source_segment(GENERATOR.read_text(encoding="utf-8"), generator_function(REMAKE))

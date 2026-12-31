@@ -792,7 +792,7 @@ ARCHETYPES: dict[str, Archetype] = {
             role="Swarm. Runs under the ground as a heap of earth and bursts out beside the player",
             health_share=0.35, damage_share=0.40, armor_share=0.0,
             attack_interval=1.1, move_speed=5.0, evasion=0.0,
-            resistance=0.0, body_radius=0.30,
+            resistance=0.0, body_radius=0.35,
         ),
         # DEATH'S HEAVY FIGHTER. He takes half of every blow while his coffin is on his back, which no share here says. His turn is
         # the Brute's, whose place he takes: the agreed page says only that he turns slowly.
@@ -814,14 +814,15 @@ ARCHETYPES: dict[str, Archetype] = {
             attack_interval=6.5, move_speed=3.0, evasion=0.0,
             resistance=20.0,
         ),
-        # DEATH'S LARGE ONE. Its interval lies between its two attacks and is the Abyssal Warden's, whose place it takes.
+        # DEATH'S LARGE ONE. Its interval lies between its two attacks and is the Abyssal Warden's, whose place it takes. As wide as the
+        # hill it is made of since 2026-12-31; it grows no more than 1.2 times at any rarity, which the game's class says.
         Archetype(
             name="Walking Grave",
             cataclysm="Death",
             role="Large, one alone. Throws its weight on the ground, and loses coffins with Unburied in them as it is struck",
             health_share=3.5, damage_share=1.8, armor_share=3.0,
             attack_interval=2.4, move_speed=2.0, evasion=0.0,
-            resistance=35.0, body_radius=1.0,
+            resistance=35.0, body_radius=1.45,
         ),
     )
 }

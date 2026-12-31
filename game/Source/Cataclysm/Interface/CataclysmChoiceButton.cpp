@@ -11,6 +11,7 @@
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Interface/CataclysmCraftingLook.h"
+#include "Interface/CataclysmFrontEndLook.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
@@ -86,6 +87,46 @@ void UCataclysmChoiceButton::SetPlainFace()
 {
 	bPlainFace = true;
 	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::SetFrontEndFace(const FVector2D& LeastSize, float LabelShare)
+{
+	bFrontEndFace = true;
+	SetMinimumDesiredSize(LeastSize);
+	SetLabelScale(LabelShare);
+}
+
+void UCataclysmChoiceButton::SetNote(const FString& InNote)
+{
+	NoteBehind = InNote;
+	RefreshDisplay();
+}
+
+void UCataclysmChoiceButton::RefreshNote()
+{
+	namespace Look = CataclysmFrontEndLook;
+	if (!ChoiceButton || !ChoiceLabel || !WidgetTree || (NoteBehind.IsEmpty() && !BehindLabel))
+	{
+		return;
+	}
+	if (!BehindLabel)
+	{
+		// THE BUTTON HOLDS ONE CHILD, its label, so the two go into a row and the row into the button.
+		UHorizontalBox* const Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		BehindLabel = Look::AddWords(*WidgetTree, FString(), Look::WordPoints, Look::Grey());
+		BehindLabel->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+		Row->AddChildToHorizontalBox(ChoiceLabel)->SetVerticalAlignment(VAlign_Center);
+		UHorizontalBoxSlot* const Behind = Row->AddChildToHorizontalBox(BehindLabel);
+		Behind->SetPadding(FMargin(16.0f, 0.0f, 0.0f, 0.0f));
+		Behind->SetVerticalAlignment(VAlign_Center);
+		Behind->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		if (UButtonSlot* const Inside = Cast<UButtonSlot>(ChoiceButton->SetContent(Row)))
+		{
+			Inside->SetHorizontalAlignment(HAlign_Fill);
+			Inside->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+	BehindLabel->SetText(FText::FromString(NoteBehind));
 }
 
 void UCataclysmChoiceButton::GivePlainFace(UButton* Button)
@@ -182,6 +223,7 @@ void UCataclysmChoiceButton::RefreshPicture()
 void UCataclysmChoiceButton::RefreshDisplay()
 {
 	RefreshPicture();
+	RefreshNote();
 
 	if (ChoiceLabel)
 	{
@@ -225,7 +267,13 @@ void UCataclysmChoiceButton::RefreshDisplay()
 	{
 		ChoiceButton->SetIsEnabled(bAvailable);
 
-		if (bPlainFace)
+		if (bFrontEndFace)
+		{
+			namespace Look = CataclysmFrontEndLook;
+			ChoiceButton->SetStyle(Look::Cell(Look::Lift(), Look::PlainHover(), bChosen, FMargin(NoteBehind.IsEmpty() ? 6.0f : 16.0f, 4.0f)));
+			ChoiceButton->SetBackgroundColor(FLinearColor::White);
+		}
+		else if (bPlainFace)
 		{
 			GivePlainFace(ChoiceButton);
 		}

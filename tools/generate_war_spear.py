@@ -1,5 +1,5 @@
-"""Build what War's Spear leaves in the air and on the floor: fourteen effects of dust, grit, a little dark blood, one streak of pale steel and a hemp rope, the dust they
-are made of, and the two floors its furrows and cracks are. In the editor:
+"""Build what War's Spear leaves in the air and on the floor: fourteen effects of dust, grit, a little dark blood, one streak of pale steel and a hemp rope, and
+the two floors its furrows and cracks are. In the editor:
 
     python tools/run_editor_python.py --allow-rendering tools/generate_war_spear.py     # again until its last line says nothing is left
 
@@ -7,8 +7,9 @@ It runs after `generate_war_effects.py`, whose materials and words it uses. It b
 again.
 
 THE THIRD ROUND, 2026-12-30. The second was filmed that afternoon and the coordinating session sent back four things, which are why this file reads as it
-does. THE DUST WAS WHITE WITH HARD CURLS: it is `M_War_Dust` now, rolled shapes with a side in the sun and a side in shade, of the floor's own brown-grey
-(`SUNLIT`). THE CHIPS WERE PAPER CUT-OUTS: nothing here throws a stone or a clod any more, only grit below 7 cm; the stones are models that the game throws to
+does. THE DUST WAS WHITE WITH HARD CURLS, and the material of its own that it was given for that (`M_War_Dust`) was seen in the game on 2026-12-31 as
+cream-white lumps: IT IS THE SIMULATED DUST OF EVERY OTHER BLOW NOW (`MI_FX_Dust`, lit from the side the dungeon's sun stands on), in the colour of War's
+other dust, and the rule against leaves and the cover rule hold for it (`effects.without_leaves`). THE CHIPS WERE PAPER CUT-OUTS: nothing here throws a stone or a clod any more, only grit below 7 cm; the stones are models that the game throws to
 one side (`ACataclysmGroundLook::ThrowAFew`) and the collar of broken floor round a stake is a model too. THE THRUST STRUCK BEHIND ITS ENEMY: its streak is
 part of what is played ON the enemy and ends there (`NS_War_Thrust_In`, `_Glances`), and the jet of dust is played only when nobody was struck
 (`NS_War_Jab_Air`). THE LINES IN THE FLOOR WERE BLACK WIRE: `M_War_TornGround` and its two pictures (`tools/war_ground_pictures.py`). The measure is one picture
@@ -42,28 +43,16 @@ ALONG, BESIDE, EASE, NUMBER, OUT, S, THICK = effects.ALONG, effects.BESIDE, effe
 on_the_floor = effects.on_the_floor
 FADES, IRON, STEEL = war.FADES, war.IRON, war.STEEL
 
-#: DUST IN THE SUN IS PALER THAN ITS FLOOR, and of its hue: (155, 144, 122) of 255 on its lit side over a floor of (71, 66, 56). A sprite's own light comes out
-#: about as it is said (the second round's dust at 0.33 times 1.5 was 190 in the film). `M_War_Dust` draws the side in shade at 0.31 of it, which is 90.
-#: NEVER WHITE AND NEVER BLUE. A JUDGEMENT until a film shows it.
-SUNLIT = "float3(0.31, 0.265, 0.185)"
-DUSTY = "M_War_Dust"
-#: THE DUST ITSELF: one of the four clouds of round billows in `T_FX_Puff`, whose red is how much is there and whose green how much light falls on it.
-DUST_WORDS = """
-float Which = floor(Own * 3.999);
-float2 Cell = float2(fmod(Which, 2), floor(Which / 2));
-// ITS EDGE ROLLS as it grows old, slowly: dust, and no flame.
-float2 Bent = UV + (Noise.SampleLevel(NoiseSampler, UV * 0.9 + Own * 7.31 + float2(0, Now * 0.06), 0).r - 0.5) * (0.04 + 0.08 * (1 - Left)) * float2(1, -0.7);
-float4 A = Shape.Sample(ShapeSampler, (Cell + clamp(Bent, 0.004, 0.996)) * 0.5);
-// IT THINS FROM OUTSIDE INWARD, and its edge is soft: never a cut-out, and never so thick that it is a white blot.
-Seen = 0.86 * saturate((A.r - 1.02 * (1 - Left)) / 0.62) * saturate(Left * 3);
-// THE SIDE TOWARD THE SUN at the colour it is told, the other at a third of it.
-return Colour * lerp(0.31, 1.0, smoothstep(0.1, 0.9, A.g)) * Seen;"""
-#: How near the floor it begins to fade: a puff stands on the floor, so less than the 25 cm of smoke.
-DUST_ENDS_SOFTLY_WITHIN = 12.0
-
-#: GRIT THAT IS SEEN AS BROWN EARTH. A grain's picture never reaches its own colour (`MI_FX_Chunk`), so it is told a lighter one, and by which figures decides
-#: what is seen: three times all three alike were "orange leaves" in the films of 2026-12-26, and (1.8, 2.7, 4.8) were blue-grey crumbs in this weapon's first films.
-GRIT = "(lerp(float3(0.105, 0.078, 0.052), float3(0.290, 0.225, 0.155), rand(1.0)) * float3(2.2, 2.8, 3.8))"
+#: THE DUST OF THIS FLOOR, in the colour War's heavy blows give theirs and a little darker: its lit side is seen at about 120 of 255 over a floor of 72. NEVER
+#: CREAM-WHITE (it was told (0.31, 0.265, 0.185) on a material of its own, and was seen as pale lumps) AND NEVER BLUE.
+DUSTY = "MI_FX_Dust"
+DUST = f"({heavy.PALE} * 0.85)"
+#: THE BRIGHT MOMENT WHERE THE POINT MEETS A BODY, hot white-gold as Haymaker's (`effects.bright_moment`): the basic attack's blow was hardly seen.
+HOT = "float3(1.0, 0.86, 0.55)"
+#: GRIT THAT IS SEEN AS BROWN EARTH, in the colour it is told since 2026-12-30 (`MI_FX_Chunk` is a broken stone lit from four sides; before, a grain's
+#: picture never reached its own colour and it was told up to (0.64, 0.63, 0.59): with the new material that is nearly white). No part above 0.13, as
+#: a stone of this floor (`generate_war_effects.STONE`): 0.290 x 0.44 = 0.128.
+GRIT = "(lerp(float3(0.105, 0.078, 0.052), float3(0.290, 0.225, 0.155), rand(1.0)) * 0.44)"
 #: DARK OLD BLOOD, about (70, 14, 10) of 255: the second round's was the shared one times 2.4, and in the film it was red strokes.
 OLD_BLOOD = "(float3(0.055, 0.0055, 0.0035) * (0.75 + rand(0.5)))"
 #: A SPARK OF IRON ON IRON, pale and short.
@@ -71,15 +60,15 @@ PALE_SPARK = "(float3(1.0, 0.9, 0.72) * (2.0 + rand(2.5)))"
 
 
 def rolls(burst: int, at: str, speed: str, wide: tuple = (60, 95), strong: float = 0.9, **more) -> dict:
-    """Dust that is seen as dust in one picture: rolled shapes of 20 to 40 cm with soft edges, a side in the sun and one in shade. Gone after 0.8 to 1.2 s."""
+    """Dust that is seen as dust in one picture: simulated clouds with soft edges, a side in the sun and one in shade. Gone after 0.8 to 1.2 s."""
     return {"material": DUSTY, "burst": burst, "life": (0.8, 1.2), "wide": wide, "tall": wide, "at": at, "speed": speed, "drag": 3.0, "size": "1.0",
-            "colour": f"{SUNLIT} * (0.8 + rand(0.2))", "alpha": f"{strong} * (1.0 - {{age}} * {{age}})", "grow": f"0.55 + 0.6 * {EASE}", "behind": True} | more
+            "colour": DUST, "alpha": f"{strong} * (1.0 - {{age}} * {{age}})", "grow": f"0.55 + 0.6 * {EASE}", "behind": True} | more
 
 
 def jolt(wide: float, at: str, **more) -> dict:
     """The first three frames: the floor's dust jumps where something came through it. As small as what came."""
     return {"material": DUSTY, "burst": 1, "life": (0.1, 0.1), "wide": (wide, wide), "tall": (wide * 0.6, wide * 0.6), "at": at, "size": "1.0",
-            "colour": SUNLIT, "alpha": "0.7 * (1.0 - {age})", "grow": "0.6 + 0.6 * {age}"} | more
+            "colour": DUST, "alpha": "0.7 * (1.0 - {age})", "grow": "0.6 + 0.6 * {age}"} | more
 
 
 def grit(burst: int, at: str, speed: str, **more) -> dict:
@@ -94,11 +83,12 @@ def blood(burst: int, at: str, speed: str, **more) -> dict:
             "along": True, "size": "1.0", "colour": OLD_BLOOD, "alpha": FADES, "grow": "1.0 - 0.3 * {age}"} | more
 
 
-#: THE STREAK OF PALE STEEL along the last 1.4 m of the shaft, for a tenth of a second, whose far end is at `ends` on the effect's own X.
+#: THE STREAK OF PALE STEEL along the last 1.4 m of the shaft, for a seventh of a second, whose far end is at `ends` on the effect's own X. HALF AS WIDE AGAIN
+#: AND NEARLY TWICE AS BRIGHT as it was until 2026-12-31: the basic attack was hardly seen.
 def streak(ends: str, follows: bool) -> dict:
     return {
-        "Streak": {"material": STEEL, "burst": 1, "life": (0.1, 0.1), "wide": (9, 9), "tall": (140, 140), "at": f"float3({ends} - 70.0 / {S}, 0.0, 14.0 / {S})", "speed": "float3(5, 0, 0)",
-                   "follows": follows, "along": True, "size": f"float2({THICK}, 1.0)", "colour": f"{IRON} * 1.5", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
+        "Streak": {"material": STEEL, "burst": 1, "life": (0.14, 0.14), "wide": (14, 14), "tall": (140, 140), "at": f"float3({ends} - 70.0 / {S}, 0.0, 14.0 / {S})", "speed": "float3(5, 0, 0)",
+                   "follows": follows, "along": True, "size": f"float2({THICK}, 1.0)", "colour": f"{IRON} * 2.6", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
         "Sheen": {"material": STEEL, "burst": 2, "life": (0.1, 0.12), "wide": (20, 28), "tall": (120, 140),
                   "at": f"float3({ends} - 72.0 / {S}, (rand(2.0) - 1.0) * 3.0 / {S}, (12.0 + rand(4.0)) / {S})", "speed": "float3(5, 0, 0)", "follows": follows, "along": True,
                   "size": f"float2({THICK}, 1.0)", "colour": f"{IRON} * 0.6", "alpha": "0.7 * (1.0 - {age})", "grow": "1.0 - 0.2 * {age}", "behind": True},
@@ -128,6 +118,8 @@ TIP_OUT = f"sqrt(lerp({TIPS_FROM ** 2}, {TIPS_TO ** 2}, ({TIP} + 0.15 + 0.7 * {l
 TIP_ROUND = f"radians(137.5 * {TIP} + 34.0 * ({lot_of(TIP, 7.7)} - 0.5))"
 AT_A_TIP = f"float3(cos({TIP_ROUND}), sin({TIP_ROUND}), 0.0) * ({TIP_OUT} / {S})"
 TIP_HAS_COME = f"step({TIP_OUT}, 200.0 * {S} + 1.0)"
+#: Where each of the eight pictures of the ring's dust stands round the plate, in turn, none exactly opposite another.
+RING_ROUND = f"radians(45.0 * {NUMBER} + 20.0 * frac({NUMBER} * 0.618034))"
 #: AS HIGH AS IT WAS MADE under a small machine too, or nearly: what rises is faster by this where the game draws the effect smaller.
 RISES = BESIDE
 #: WHEN A BOLT PASSES A PLACE ON ITS WAY: it flies 4,000 cm a second (`game/Data/MinionTypes.csv`, Ballista), and the way is 1,000 cm long at scale one.
@@ -147,10 +139,11 @@ ASIDE = "float3(1.0, (rand(2.0) - 1.0) * 0.35, 0.0)"
 SYSTEMS = {
     # THE BASIC ATTACK, EVERY THRUST, 300 cm along X: only the half step that goes with it. What the point does is played where it ends: on the enemy, or in the air.
     "NS_War_Jab": {
-        "Foot": rolls(2, f"float3(46.0, 10.0, 0.0) + {OUT} * 8.0 + " + on_the_floor("12.0"), f"{OUT} * (50.0 + rand(60.0)) + float3(40.0, 0.0, 12.0)", (34, 50), 0.6,
-                      life=(0.4, 0.6), follows=True),
+        # NO CLOUD: the place of a jab is under 0.6 m, and there only grit is thrown (the coordinating session, 2026-12-31). Its two puffs were "small
+        # clumps". The jolt of its first three pictures stays.
         "Scuff": jolt(40, "float3(46.0, 10.0, 0.0) + " + on_the_floor("8.0"), follows=True),
-        "Grains": grit(4, "float3(46.0, 10.0, 0.0) + " + on_the_floor("4.0"), f"{OUT} * (40.0 + rand(60.0)) + float3(50.0, 0.0, 60.0 + rand(60.0))", follows=True),
+        # THIRTY OF 5 TO 9 cm: of eighteen half as large nothing was seen in the game (2026-12-31).
+        "Grains": grit(30, "float3(46.0, 10.0, 0.0) + " + on_the_floor("4.0"), f"{OUT} * (40.0 + rand(60.0)) + float3(50.0, 0.0, 60.0 + rand(60.0))", follows=True, wide=(5, 9), tall=(6, 11)),
     },
     # A THRUST THAT STRUCK NOBODY, 300 cm along X, which is as far as the spear reaches: the streak of steel along its last 1.4 m, THEN a jet of dust from the POINT,
     # about a metre long, that stops as hard as the arm does.
@@ -161,9 +154,10 @@ SYSTEMS = {
     },
     # THE POINT GOES INTO FLESH, on a body 180 cm high, +X away from whoever thrusts: THE STREAK ENDS AT THE BODY, 26 cm before its middle, and on its far side ten to fourteen dark drops and
     # two short strings that tear leave in a narrow fan; a few small dark spots lie on the floor behind it for a second. NO DUST: nothing struck the floor.
+    # WHERE THE POINT GOES IN, Haymaker's bright moment: seven torn rays and a small hot middle, full for 0.05 s and gone at 0.12 s.
     # EVERY PLACE IN IT IS IN THE EFFECT'S OWN SPACE (`follows`): without that the streak lay along the world's X whichever way the thrust went, behind the enemy
     # again for a thrust to the left, and the spots of blood on the wrong side of it (the readers of 2026-12-30).
-    "NS_War_Thrust_In": streak("-26.0", True) | {
+    "NS_War_Thrust_In": streak("-26.0", True) | effects.bright_moment("float3(-26.0, 0.0, 14.0)", HOT, level=False) | {
         "Drops": blood(12, "float3(26.0, (rand(2.0) - 1.0) * 4.0, 12.0 + rand(6.0))", "float3(150.0 + rand(260.0), (rand(2.0) - 1.0) * 70.0, 40.0 + rand(140.0))", follows=True),
         "Strings": blood(2, "float3(28.0, (rand(2.0) - 1.0) * 3.0, 14.0)", "float3(240.0 + rand(90.0), (rand(2.0) - 1.0) * 40.0, 60.0 + rand(60.0))", wide=(1.6, 2.4),
                          tall=(22, 34), life=(0.22, 0.3), drag=3.0, alpha="1.0 - {age}", grow="1.0 - 0.6 * {age}", follows=True),
@@ -171,7 +165,7 @@ SYSTEMS = {
                   "at": "float3(70.0 + rand(120.0), (rand(2.0) - 1.0) * 40.0, 0.6)", "colour": f"{OLD_BLOOD} * 0.8", "alpha": FADES, "grow": "1.0 + 0.0 * {age}"},
     },
     # THE POINT MEETS HEAVY ARMOR, the same body: the streak ends there, and in place of blood a short pale spark leaves on the far side.
-    "NS_War_Thrust_Glances": streak("-26.0", True) | {
+    "NS_War_Thrust_Glances": streak("-26.0", True) | effects.bright_moment("float3(-26.0, 0.0, 14.0)", HOT, level=False) | {
         "Sparks": war.sparks(7, "float3(-22.0, 0.0, 14.0)", "float3(160.0 + rand(300.0), (rand(2.0) - 1.0) * 170.0, 20.0 + rand(170.0))", life=(0.1, 0.22), wide=(2, 4),
                              tall=(12, 26), size="1.0", colour=PALE_SPARK, follows=True),
     },
@@ -185,22 +179,26 @@ SYSTEMS = {
     # IMPALER GOES OFF, 200 cm, ROUND THE ENEMY THAT STEPPED ON IT: where each of the five stakes breaks out, a puff of dust 60 to 80 cm high and grit. Its middle is
     # that enemy. The stones that fly are models (`FCataclysmWarSpearLooks`).
     "NS_War_Stakes": {
-        "Jolts": jolt(44, f"{AT_A_STAKE} + " + on_the_floor("10.0"), follows=True) | {"burst": 5},
+        "Jolts": jolt(92, f"{AT_A_STAKE} + " + on_the_floor("10.0"), follows=True) | {"burst": 5},
         "Puffs": rolls(10, f"{AT_A_STAKE} + {OUT} * rand(9.0) / {S} + " + on_the_floor("24.0"),
-                       f"({STAKE_WAY} * (20.0 + rand(40.0)) + float3(0.0, 0.0, (80.0 + rand(50.0)) * {STRONG})) / {S}", (40, 60), 0.9, drag=3.4, follows=True),
+                       f"({STAKE_WAY} * (20.0 + rand(40.0)) + float3(0.0, 0.0, (80.0 + rand(50.0)) * {STRONG})) / {S}", (92, 120), 0.9, drag=3.4, follows=True),
         "Grit": grit(25, f"{AT_A_STAKE} + {OUT} * rand(8.0) / {S} + " + on_the_floor("6.0"), f"({STAKE_WAY} * (30.0 + rand(90.0)) + float3(0.0, 0.0, 190.0 + rand(150.0))) / {S}",
                      follows=True),
         # WHAT FALLS BACK as they sink again, 0.8 seconds after they came (`StakesSinkBackAfterSeconds`).
-        "Settles": rolls(5, f"{AT_A_STAKE} + " + on_the_floor("14.0"), f"{OUT} * (20.0 + rand(30.0)) + float3(0.0, 0.0, 16.0 + rand(30.0))", (40, 60), 0.55, after=0.8,
+        "Settles": rolls(5, f"{AT_A_STAKE} + " + on_the_floor("14.0"), f"{OUT} * (20.0 + rand(30.0)) + float3(0.0, 0.0, 16.0 + rand(30.0))", (92, 120), 0.55, after=0.8,
                          life=(0.4, 0.7), follows=True),
     },
     # THE TWENTY-FOUR OF AN IMPALER THAT GREW, 200 cm, round its plate: EACH STAKE HAS ITS OWN SMALL ONE AT ITS FOOT as it comes out whole, a puff 60 to 80 cm high and
     # grit to one side, of the size it would have at any other trap. Nothing in the middle.
     "NS_War_Stakes_Grown": {
-        "Jolts": jolt(44, f"{AT_A_TIP} + " + on_the_floor("10.0"), follows=True) | {"burst": 24, "alpha": f"0.7 * {TIP_HAS_COME} * (1.0 - {{age}})"},
-        "Puffs": rolls(48, f"{AT_A_TIP} + {OUT} * rand(9.0) / {S} + " + on_the_floor("24.0"),
-                       f"({ASIDE} * (30.0 + rand(50.0)) + float3(0.0, 0.0, 80.0 + rand(50.0))) / {S}", (40, 60), 0.9, drag=3.4, follows=True)
-        | {"alpha": f"0.9 * {TIP_HAS_COME} * (1.0 - {{age}} * {{age}})"},
+        "Jolts": jolt(92, f"{AT_A_TIP} + " + on_the_floor("10.0"), follows=True) | {"burst": 24, "alpha": f"0.7 * {TIP_HAS_COME} * (1.0 - {{age}})"},
+        # ONE CLOUD ALONG THE RING and none at each stake: eight of the wall's pictures, half over each other, in the middle of the ring that came out
+        # (from 220 cm to the 200 cm the effect is played for). Forty-eight small puffs were "popcorn", and four pictures over a ring of 4 m stood
+        # each alone, "a lump cut out with scissors" (the coordinating session, 2026-12-31).
+        "Puffs": {"material": DUSTY, "burst": 8, "life": (0.7, 0.7), "wide": (120, 180), "tall": (96, 144), "size": "1.0", "follows": True,
+                  "at": f"float3(cos({RING_ROUND}), sin({RING_ROUND}), 0.0) * ((220.0 + 200.0 * {S}) * 0.5 / {S}) + " + on_the_floor("40.0"),
+                  "speed": f"float3(0.0, 0.0, 30.0 + rand(30.0)) / {S}", "drag": 3.4, "tilt": 35, "colour": DUST, "behind": True,
+                  "alpha": f"{effects.ONE_CLOUD_SHOWS} * (1.0 - {{age}} * {{age}})", "grow": f"0.7 + 0.4 * {EASE}"},
         "Grit": grit(96, f"{AT_A_TIP} + {OUT} * rand(8.0) / {S} + " + on_the_floor("6.0"), f"({ASIDE} * (40.0 + rand(110.0)) + float3(0.0, 0.0, 190.0 + rand(150.0))) / {S}",
                      follows=True)
         | {"alpha": f"{TIP_HAS_COME} * ({FADES})"},
@@ -220,26 +218,29 @@ SYSTEMS = {
     # A PLANK SHIELD CLAPS UP, 40 cm: dust is pressed out ahead of it (+X) and rolls up to the knee.
     "NS_War_Clap": {
         "Jolt": jolt(60, "float3(8.0, 0.0, 0.0) + " + on_the_floor("12.0"), follows=True),
-        "Dust": rolls(3, f"float3(10.0, (rand(2.0) - 1.0) * 22.0, 0.0) / {S} + " + on_the_floor("20.0"), "float3(90.0 + rand(120.0), (rand(2.0) - 1.0) * 90.0, 50.0 + rand(60.0))",
-                      (40, 60), 0.8, life=(0.5, 0.8), follows=True),
-        "Grit": grit(6, f"float3(4.0, (rand(2.0) - 1.0) * 26.0, 0.0) / {S} + " + on_the_floor("4.0"), "float3(30.0 + rand(110.0), (rand(2.0) - 1.0) * 70.0, 80.0 + rand(140.0))",
-                     follows=True),
+        # ITS PLACE IS UNDER 1.2 m, SO THERE IS NO CLOUD: the dust jumps for the first pictures only, and grit and flecks of oak are what is seen
+        # (nothing but six grains was left of it; the coordinating session, 2026-12-31).
+        "Ahead": jolt(105, f"float3(38.0, 0.0, 0.0) / {S} + " + on_the_floor("16.0"), follows=True, life=(0.12, 0.12)),
+        "Oak": grit(9, f"float3(4.0, (rand(2.0) - 1.0) * 24.0, 0.0) / {S} + " + on_the_floor("34.0 + rand(40.0)"), "float3(60.0 + rand(150.0), (rand(2.0) - 1.0) * 120.0, 30.0 + rand(130.0))",
+                    follows=True, colour="lerp(float3(0.110, 0.070, 0.038), float3(0.260, 0.176, 0.102), rand(1.0))", wide=(3, 6), tall=(8, 17)),
+        "Grit": grit(36, f"float3(4.0, (rand(2.0) - 1.0) * 26.0, 0.0) / {S} + " + on_the_floor("4.0"), "float3(30.0 + rand(190.0), (rand(2.0) - 1.0) * 110.0, 80.0 + rand(170.0))",
+                     follows=True, wide=(5, 10), tall=(6, 12)),
     },
-    # CAVALRY CHARGE, as long as it runs: dust from under the feet, 0.6 to 1 m high, that stays behind the runner, and grit.
+    # CAVALRY CHARGE, as long as it runs: dust from under the feet, about a metre high, that stays behind the runner, and grit. SIZED BY HAND: the rule
+    # against leaves would make three a second of it, 2 m wide, and a runner leaves those behind as single clouds 3 m apart.
     "NS_War_Gallop": {
-        "Dust": {"material": DUSTY, "rate": 14, "life": (0.7, 1.0), "wide": (60, 90), "tall": (60, 90), "at": f"{OUT} * rand(24.0) + " + on_the_floor("30.0"),
-                 "speed": f"{OUT} * (30.0 + rand(60.0)) + float3(0.0, 0.0, 70.0 + rand(60.0))", "drag": 1.6, "size": "1.0", "colour": f"{SUNLIT} * (0.8 + rand(0.2))",
+        "Dust": {"material": DUSTY, "rate": 14, "life": (0.7, 1.0), "wide": (92, 125), "tall": (92, 125), "at": f"{OUT} * rand(24.0) + " + on_the_floor("30.0"),
+                 "speed": f"{OUT} * (30.0 + rand(60.0)) + float3(0.0, 0.0, 70.0 + rand(60.0))", "drag": 1.6, "size": "1.0", "colour": DUST,
                  "alpha": "0.85 * (1.0 - {age} * {age})", "grow": f"0.55 + 0.6 * {EASE}", "behind": True},
         "Grit": {"material": "MI_FX_Chunk", "rate": 30, "life": (0.3, 0.55), "wide": (3, 6), "tall": (4, 7), "at": f"{OUT} * rand(18.0) + " + on_the_floor("5.0"),
                  "speed": f"{OUT} * (40.0 + rand(110.0)) + float3(0.0, 0.0, 110.0 + rand(170.0))", "falls": -900, "tilt": 180, "spin": 460, "size": "1.0", "colour": GRIT,
                  "alpha": FADES, "grow": "1.0 - 0.2 * {age}"},
     },
     # ITS LOAD IS SLAMMED ONTO ITS BACK, once the body is down: dust shoots out from under it to the sides, flat, grit jumps, and a little dark blood. The stones that
-    # jump are models, and the stone under it is the floor itself.
+    # jump are models, and the stone under it is the floor itself. THE DUST IS THE RECIPE'S (`effects.thrown_dust`), 2.4 m far: it was ten single clouds in a ring, then one wave.
     "NS_War_Thrown_Down": {
         "Jolt": jolt(170, on_the_floor("20.0")),
-        "Pressed": rolls(10, f"{OUT} * (30.0 + rand(34.0)) + " + on_the_floor("20.0"), f"{OUT} * (600.0 + rand(480.0)) + float3(0.0, 0.0, 10.0 + rand(50.0))", (60, 100), 0.9,
-                         life=(0.6, 0.9), drag=4.6),
+        "Pressed": effects.thrown_dust(240.0, heavy.WAVE_DUST),
         "Grit": grit(22, f"{OUT} * (24.0 + rand(40.0)) + " + on_the_floor("6.0"), f"{OUT} * (80.0 + rand(240.0)) + float3(0.0, 0.0, 200.0 + rand(300.0))"),
         "Drops": blood(10, f"{OUT} * 8.0 + " + on_the_floor("34.0"), f"{OUT} * (50.0 + rand(140.0)) + float3(0.0, 0.0, 90.0 + rand(130.0))"),
     },
@@ -247,10 +248,11 @@ SYSTEMS = {
     # passes, and hangs there for less than a second. NO SINGLE PUFFS: each piece of it is four times as long as it is high and lies over the next. The bolt itself is
     # a model (`FCataclysmMinionBody::ShotFliesAs`).
     "NS_War_Bolt_Wake": {
-        "Veil": {"material": DUSTY, "burst": 18, "life": (0.8, 1.1), "wide": (130, 170), "tall": (30, 42),
-                 "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 10.0 * {BESIDE}, 0.0) + " + on_the_floor("18.0"),
-                 "speed": "float3(30.0 + rand(50.0), (rand(2.0) - 1.0) * 20.0, 6.0 + rand(10.0))", "drag": 1.2, "follows": True, "size": "1.0",
-                 "colour": f"{SUNLIT} * (0.7 + rand(0.2))", "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 0.6 * (1.0 - {{age}}))", "grow": f"0.7 + 0.4 * {EASE}", "behind": True},
+        # ONE THIN STREAK ALONG THE WAY (`effects.one_trail`), each piece of it there when the bolt has passed it. Eighteen flat pictures were "eight stacked
+        # stripes", five soft ones "round blurred spots", and seven of 1.2 to 1.6 m "a row of dots" (the coordinating session, 2026-12-31).
+        "Veil": {"material": DUSTY, "burst": 26, "life": (0.5, 0.8), "wide": (50, 90), "tall": (40, 70), "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 14.0 * {BESIDE}, 0.0) + " + on_the_floor("30.0"),
+                 "follows": True, "speed": f"float3(30.0, (frac({NUMBER} * 0.7548777) - 0.5) * 90.0, 16.0)", "drag": 2.0, "size": THICK, "colour": DUST,
+                 "alpha": f"(Particles.Age < {ALONG} * {S} * 0.25 ? 0.0 : 0.7) * (1.0 - {{age}})", "grow": f"0.7 + 0.4 * {EASE}", "behind": True},
         "Start": jolt(60, "float3(20.0, 0.0, 0.0) + " + on_the_floor("14.0"), follows=True),
         "Grit": {"material": "MI_FX_Chunk", "burst": 22, "life": (0.6, 0.9), "wide": (3, 6), "tall": (4, 7),
                  # IT NEITHER JUMPS NOR FALLS: every grain is made as the bolt leaves and shown as it passes, up to a quarter of a second later, and one that
@@ -258,6 +260,11 @@ SYSTEMS = {
                  "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 10.0 * {BESIDE}, 0.0) + " + on_the_floor("4.0"), "speed": "float3(20.0 + rand(40.0), (rand(2.0) - 1.0) * 20.0, 2.0 + rand(5.0))",
                  "drag": 2.0, "tilt": 180, "follows": True, "size": "1.0", "colour": GRIT, "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 1.0 - {{age}} * {{age}})",
                  "grow": "1.0 - 0.2 * {age}"},
+        # CHIPS OF THE FLOOR ALONG THE WAY, thrown up and aside as the bolt passes each: the grit alone was too fine to be seen from the game's camera.
+        "Chips": {"material": "MI_FX_Chunk", "burst": 14, "life": (0.7, 0.95), "wide": (8, 15), "tall": (9, 17),
+                  "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 14.0 * {BESIDE}, 0.0) + " + on_the_floor("6.0"),
+                  "speed": "float3(30.0 + rand(60.0), (rand(2.0) - 1.0) * 70.0, 6.0 + rand(10.0))", "drag": 2.0, "tilt": 180, "spin": 300, "follows": True, "size": "1.0",
+                  "colour": GRIT, "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.2 * {age}"},
     },
     # THE ROPE A MACHINE IS DRAGGED BY, 400 cm along X, from the machine to its player's hands: PALE HEMP, 5 cm THICK however long it is, there at once and
     # straight while it pulls. `User.Strength`: how taut it is.
@@ -268,7 +275,7 @@ SYSTEMS = {
                  "size": f"float2(1.0, {S})", "colour": f"{HEMP} * (0.75 + rand(0.4))", "alpha": "min(1.0, {age} * 5.0) * (1.0 - pow({age}, 4.0))", "grow": "1.01 - 0.02 * {age}"},
         # AS IT GOES TAUT, a little dust springs off it along its whole length, and falls.
         "Springs": {"material": DUSTY, "burst": 8, "life": (0.3, 0.5), "wide": (14, 24), "tall": (14, 24), "at": ROPE_AT, "speed": "float3(0.0, (rand(2.0) - 1.0) * 30.0, 20.0 - rand(50.0))",
-                    "follows": True, "drag": 0.8, "falls": -120, "size": "1.0", "colour": f"{SUNLIT} * (0.8 + rand(0.2))", "alpha": f"0.7 * pow({TAUT}, 6.0) * (1.0 - {{age}})",
+                    "follows": True, "drag": 0.8, "falls": -120, "size": "1.0", "colour": DUST, "alpha": f"0.7 * pow({TAUT}, 6.0) * (1.0 - {{age}})",
                     "grow": f"0.6 + 0.5 * {EASE}"},
         "Jolt": jolt(30, "float3(396.0, 0.0, 0.0)", follows=True),
     },
@@ -278,7 +285,7 @@ SYSTEMS = {
         "Behind": {"material": DUSTY, "burst": 16, "life": (1.1, 1.5), "wide": (50, 80), "tall": (50, 80),
                    "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 26.0 * {BESIDE}, 0.0) + " + on_the_floor("22.0"),
                    "speed": "float3(60.0 + rand(120.0), (rand(2.0) - 1.0) * 50.0, 30.0 + rand(50.0))", "drag": 2.4, "follows": True, "size": "1.0",
-                   "colour": f"{SUNLIT} * (0.8 + rand(0.2))", "alpha": f"(Particles.Age < {DRAG_PASSES} ? 0.0 : 0.85 * (1.0 - {{age}} * {{age}}))", "grow": f"0.55 + 0.6 * {EASE}",
+                   "colour": DUST, "alpha": f"(Particles.Age < {DRAG_PASSES} ? 0.0 : 0.85 * (1.0 - {{age}} * {{age}}))", "grow": f"0.55 + 0.6 * {EASE}",
                    "behind": True},
         "Start": jolt(70, "float3(10.0, 0.0, 0.0) + " + on_the_floor("14.0"), follows=True) | {"after": 0.15},
         "Grit": {"material": "MI_FX_Chunk", "burst": 26, "life": (0.8, 1.1), "wide": (3, 6), "tall": (4, 7),
@@ -338,16 +345,7 @@ def torn_words() -> str:
 
 
 def needed() -> list[str]:
-    return [f"{fx.MATERIALS}/{name}" for name in (DUSTY, TORN, *(f"MI_War_Ground_{look}" for look in TORN_LOOKS))]
-
-
-def dust_material() -> None:
-    import generate_matter_materials as matter
-
-    matter.WORDS[DUSTY], matter.ENDS_SOFTLY_WITHIN[DUSTY] = ({"Shape": "T_FX_Puff"}, DUST_WORDS), DUST_ENDS_SOFTLY_WITHIN
-    pictures = {name: unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/{name}") or fx.stop(f"{name} is not there") for name in ("T_FX_Puff", "T_FX_Noise")}
-    looks.replace(f"{fx.MATERIALS}/{DUSTY}")
-    matter.in_words(fx, DUSTY, pictures)
+    return [f"{fx.MATERIALS}/{name}" for name in (TORN, *(f"MI_War_Ground_{look}" for look in TORN_LOOKS))]
 
 
 def torn_ground() -> None:
@@ -398,16 +396,20 @@ def torn_ground() -> None:
         fx.save(one)
 
 
+#: ONE AT EACH STAKE: a puff where each of the Impaler's five stakes breaks out, and where each of the twenty-four of one that grew does. They are
+#: 92 cm and more, sized by hand, so that no simulated cloud is drawn as a scrap.
+#: NO LEAVES: a simulated cloud drawn small becomes fewer, larger pictures (`generate_skill_effects.massed`).
+SYSTEMS = effects.without_leaves(SYSTEMS)
+
+
 def build() -> None:
     if os.environ.get("CATACLYSM_WAR_SPEAR_ANEW") or not all(unreal.EditorAssetLibrary.does_asset_exist(path) for path in needed()):
-        # ONE OF SEVERAL EDITORS makes them, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`). BEFORE THE EFFECTS, which are made of the dust.
+        # ONE OF SEVERAL EDITORS makes them, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`).
         if not effects.claim("WarSpearMaterials"):
-            # ANOTHER EDITOR IS MAKING THE DUST, and an effect made before it is there would have no material.
-            unreal.log(effects.GOES_ON + "all of War's Spear, whose dust another editor is making")
+            unreal.log(effects.GOES_ON + "all of War's Spear, whose torn floors another editor is making")
             return
-        dust_material()
         torn_ground()
-        unreal.log(f"Built {DUSTY}, {TORN} and {len(TORN_LOOKS)} floors of a way that is torn.")
+        unreal.log(f"Built {TORN} and {len(TORN_LOOKS)} floors of a way that is torn.")
     effects.SYSTEMS = SYSTEMS
     effects.build()
 

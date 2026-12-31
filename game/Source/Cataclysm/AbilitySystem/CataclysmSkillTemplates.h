@@ -2938,7 +2938,7 @@ public:
 	 * @return how many enemies were left carrying it
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
-	int32 BuryInStruck(const TArray<AActor*>& Struck);
+	int32 BuryInStruck(const TArray<AActor*>& Struck, const ACataclysmProjectile* Shot = nullptr);
 
 	/**
 	 * A thrown weapon embeds where it lands: the War Greatsword's Sundering Throw (issue #2972), "Hurl your greatsword
@@ -7549,7 +7549,7 @@ private:
 	FTimerHandle FormsTimer;
 	TArray<TWeakObjectPtr<class UPrimitiveComponent>> HiddenForTheFlight;
 	TArray<TWeakObjectPtr<UObject>> FlightEffects;
-	TWeakObjectPtr<class UPoseableMeshComponent> FormingBody;
+	TWeakObjectPtr<class USkinnedMeshComponent> FormingBody;
 
 	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
 	bool ChainAnotherRush();

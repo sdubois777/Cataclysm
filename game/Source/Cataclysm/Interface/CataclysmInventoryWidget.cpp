@@ -8,6 +8,7 @@
 #include "Interface/CataclysmGearPanel.h"
 #include "Interface/CataclysmInventoryScreen.h"
 #include "Interface/CataclysmItemComparison.h"
+#include "Interface/CataclysmItemPictures.h"
 #include "Interface/CataclysmItemTooltip.h"
 #include "Interface/CataclysmItemTooltipPanel.h"
 #include "Items/CataclysmDropRoll.h"
@@ -21,6 +22,7 @@
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
@@ -462,6 +464,7 @@ FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
 		UBorder::StaticClass());
 	Widgets.Interior = WidgetTree->ConstructWidget<UBorder>(
 		UBorder::StaticClass());
+	Widgets.Picture = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	Widgets.Label = WidgetTree->ConstructWidget<UTextBlock>(
 		UTextBlock::StaticClass());
 	Widgets.Quantity = WidgetTree->ConstructWidget<UTextBlock>(
@@ -489,6 +492,12 @@ FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
 
 	UOverlay* Inside = WidgetTree->ConstructWidget<UOverlay>(
 		UOverlay::StaticClass());
+
+	// THE PICTURE UNDER THE WORDS AND THE COUNT, as large as the cell: every cell is square, and so is every picture.
+	UOverlaySlot* PictureSlot = Inside->AddChildToOverlay(Widgets.Picture);
+	PictureSlot->SetHorizontalAlignment(HAlign_Fill);
+	PictureSlot->SetVerticalAlignment(VAlign_Fill);
+	FCataclysmItemPictures::Show(Widgets.Picture, nullptr);
 
 	UOverlaySlot* LabelSlot = Inside->AddChildToOverlay(Widgets.Label);
 	LabelSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -519,7 +528,8 @@ FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
 	// a hit-testable piece of it would be the widget under the cursor for as long
 	// as anything is held: the cell beneath would never be hovered and its tool
 	// tip would never show. SelfHitTestInvisible exempts only the widget it is
-	// set on, which is why it is set on all six rather than on the outermost;
+	// set on, which is why it is set on each of them rather than on the outermost
+	// (the picture is never hit-testable, in any cell: `FCataclysmItemPictures::Show`);
 	// the one value that covers a whole subtree is the one this file must not
 	// use, for the reason the root's visibility in BuildTree gives. Issue #878.
 	if (!bTakesPartInHitTesting)
@@ -534,6 +544,13 @@ FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
 	}
 
 	return Widgets;
+}
+
+void UCataclysmInventoryWidget::ShowContents(const FCataclysmInventoryCellWidgets& Widgets, FName Base, const FString& Words)
+{
+	// THE NAME STAYS UNTIL THE PICTURE IS LOADED, which takes a moment the first time, so a cell never looks empty.
+	const bool bShown = FCataclysmItemPictures::Show(Widgets.Picture, FCataclysmItemPictures::PictureFor(Base));
+	Widgets.Label->SetText(FText::FromString(bShown ? FString() : Words));
 }
 
 void UCataclysmInventoryWidget::Refresh(
@@ -679,8 +696,8 @@ void UCataclysmInventoryWidget::Refresh(
 		Widgets.Frame->SetPadding(FMargin(static_cast<float>(
 			FScreen::BorderThicknessFor(Carried, Materials))));
 
-		Widgets.Label->SetText(FText::FromString(FScreen::TextShownFor(
-			FScreen::LabelFor(Carried, Bases, Materials), Look)));
+		ShowContents(Widgets, Look == ECataclysmCellLook::Lifted ? FName() : Carried.Item.Base,
+			FScreen::TextShownFor(FScreen::LabelFor(Carried, Bases, Materials), Look));
 
 		Widgets.Quantity->SetText(FText::FromString(
 			FScreen::TextShownFor(FScreen::QuantityTextFor(Carried), Look)));
@@ -977,8 +994,7 @@ void UCataclysmInventoryWidget::RefreshHeldItem(
 		FScreen::ColourFor(OnTheCursor, Rarities, Materials, Tiers)));
 	HeldCell.Frame->SetPadding(FMargin(static_cast<float>(
 		FScreen::BorderThicknessFor(OnTheCursor, Materials))));
-	HeldCell.Label->SetText(
-		FText::FromString(FScreen::LabelFor(OnTheCursor, Bases, Materials)));
+	ShowContents(HeldCell, OnTheCursor.Item.Base, FScreen::LabelFor(OnTheCursor, Bases, Materials));
 	HeldCell.Quantity->SetText(
 		FText::FromString(FScreen::QuantityTextFor(OnTheCursor)));
 
@@ -1068,9 +1084,10 @@ void UCataclysmInventoryWidget::RefreshGear(
 		Widgets.Frame->SetPadding(FMargin(static_cast<float>(
 			FScreen::BorderThicknessFor(AsCarried, Materials))));
 
-		Widgets.Label->SetText(FText::FromString(
-			UCataclysmGearPanel::LabelFor(GearSlot, Worn, Bases)
-			+ UCataclysmGearPanel::DisabledNoteFor(GearSlot, Equipment)));
+		// A PIECE THAT DOES NOTHING KEEPS ITS WORDS, picture or not: the note beside its name says why.
+		const FString Disabled = UCataclysmGearPanel::DisabledNoteFor(GearSlot, Equipment);
+		ShowContents(Widgets, Worn && Disabled.IsEmpty() ? Worn->Base : FName(),
+			UCataclysmGearPanel::LabelFor(GearSlot, Worn, Bases) + Disabled);
 
 		// ONLY WHEN WHAT IS WORN HAS CHANGED, AND THAT IS THE FIX FOR #1192.
 		//

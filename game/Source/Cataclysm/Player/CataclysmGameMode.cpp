@@ -244,6 +244,9 @@ ACataclysmGameMode::EPendingLoad ACataclysmGameMode::MakeThePendingCharacter(UCa
 	State->SetCreationChoice(Creation.WeaponType, Creation.DamageType);
 	Character.ApplyCreationChoice();
 
+	// AND ITS LOOK, which the standing character wears at once and the record written below holds. The owner, 2026-12-30.
+	State->SetLook(Creation.Look); // A new character's: its look.
+
 	// ITS CATACLYSM ORDER SEED, DRAWN ONCE, HERE, AND NEVER AGAIN: `docs/Cataclysm_GDD_v2.md`, Ending a Run, "The order a
 	// character adds Cataclysms in is drawn once when the character is created". The record keeps it, and every run of
 	// this character faces the first N of its order. The clock and the processor's cycle counter together, so it is not

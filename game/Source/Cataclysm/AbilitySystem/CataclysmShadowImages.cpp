@@ -16,6 +16,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
@@ -86,6 +87,16 @@ void ACataclysmShadowImage::TakeTheMakersPose()
 	{
 		return;
 	}
+	if (CataclysmPlayerFigure::IsOurOwn(*Character, *Theirs))
+	{
+		if (!OwnLook)
+		{
+			CataclysmPlayerFigure::FCopyAs As;
+			As.Follows = Kind == ECataclysmShadowImageKind::Clone ? Theirs : nullptr;
+			OwnLook = CataclysmPlayerFigure::CopyOf(*this, *Theirs, As).Body;
+		}
+		return;
+	}
 	if (Look->GetSkinnedAsset() != Theirs->GetSkeletalMeshAsset())
 	{
 		Look->SetSkinnedAssetAndUpdate(Theirs->GetSkeletalMeshAsset());
@@ -115,6 +126,13 @@ void ACataclysmShadowImage::Tick(float DeltaSeconds)
 	{
 		// ONE BODY OF A CLONE IS SEEN AT A TIME: the one that swings, as long as it does.
 		Look->SetHiddenInGame(Swinging.IsValid());
+	}
+	if (OwnLook && static_cast<bool>(OwnLook->bHiddenInGame) != Swinging.IsValid())
+	{
+		for (USkeletalMeshComponent* const Mesh : CataclysmPlayerFigure::MeshesAlsoHidden(*this, *OwnLook))
+		{
+			Mesh->SetHiddenInGame(Swinging.IsValid());
+		}
 	}
 	const double Now = CataclysmShadowImagesState::NowIn(GetWorld());
 	if (Kind == ECataclysmShadowImageKind::Clone)

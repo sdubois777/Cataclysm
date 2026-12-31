@@ -160,10 +160,10 @@ int32 FCataclysmFloorPopulation::KindsPresent() const
 
 bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = true;
 bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = true;
-bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = true;
 bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = true;
 bool FCataclysmFloorPopulator::bTheNailerIsPlaced = true;
-bool FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced = false;
+bool FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced = true;
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
@@ -477,6 +477,15 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			NoCreatureOn.Add(Plan.CellAt(Index));
 		}
 	}
+	// NOR ON A CELL OF DEATH'S VILLAGE ON WHOSE MIDDLE SOMETHING STANDS and through which the only way leads: it stays ground,
+	// and whoever was put there would stand in a grave or a cart. 2026-12-31.
+	for (int32 Index = 0; Index < Plan.Village.Cells.Num(); ++Index)
+	{
+		if (Plan.Village.Cells[Index] == ECataclysmVillageCell::Barred)
+		{
+			NoCreatureOn.Add(Plan.CellAt(Index));
+		}
+	}
 
 	if (!Plan.IsBuilt())
 	{
@@ -503,7 +512,9 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
 		: 1.0f;
 	// LAVA ISLANDS HAVE FEWER WALKED CELLS THAN HALLS and hold as many creatures, so they stand a little closer. 2026-12-26.
-	const float OnIslands = Plan.Layout == ECataclysmFloorLayout::LavaIslands ? LavaIslandsCrowding : 1.0f;
+	// AND SO DOES DEATH'S VILLAGE, which has fewer still. 2026-12-31.
+	const float OnIslands = Plan.Layout == ECataclysmFloorLayout::LavaIslands ? LavaIslandsCrowding
+		: Plan.Layout == ECataclysmFloorLayout::DeathVillage ? DeathVillageCrowding : 1.0f;
 	// THE ENTRANCE KEEP-OUT FOR THIS LAYOUT: six cells on an arena, eight elsewhere. Issue #3020; see the header.
 	const int32 KeepOut = LeastCellsFromEntranceOn(Plan.Layout);
 	const float Density = EnemiesPerWalkableCell * OnIslands * FMath::Max(0.0f, Scale) * Crowding;
@@ -813,6 +824,23 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 		return true;
 	};
+	// IN DEATH'S VILLAGE A CELL CAN BE FLOOR WITH A GRAVE OR A CART ON ITS MIDDLE (`ECataclysmVillageCell::Barred`), because the only way leads
+	// through it: a Walking Grave, up to 3.5 metres wide, does not fit beside it. No other layout has such a cell. 2026-12-31.
+	const auto SomethingStandsRound = [&Plan](int32 Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		for (int32 Y = -1; Y <= 1; ++Y)
+		{
+			for (int32 X = -1; X <= 1; ++X)
+			{
+				if (Plan.Village.IsBarredAt(Plan.IndexOf(Cell + FIntPoint(X, Y))))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	};
 	if (bOpenEdge && !bOrdered)
 	{
 		TArray<int32> InTheOpen;
@@ -893,19 +921,26 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		const TArray<int32> FromSite =
 			CataclysmFloorDistancesFrom(Plan, Plan.CellAt(SiteIndex));
 
-		if (bSpreadOut)
+		/** What this group alone claims: a group that moves takes it along. */
+		TSet<int32> ItsOwnClaim;
+		const auto ClaimRound = [&](const TArray<int32>& FromMiddle)
 		{
-			for (int32 Index = 0; Index < FromSite.Num(); ++Index)
+			for (int32 Index = 0; Index < FromMiddle.Num(); ++Index)
 			{
-				if (FromSite[Index] != INDEX_NONE
-					&& FromSite[Index] < LeastCellsBetweenPacks)
+				if (FromMiddle[Index] != INDEX_NONE
+					&& FromMiddle[Index] < LeastCellsBetweenPacks && !Claimed.Contains(Index))
 				{
 					Claimed.Add(Index);
+					ItsOwnClaim.Add(Index);
 				}
 			}
+		};
+		if (bSpreadOut)
+		{
+			ClaimRound(FromSite);
 		}
 
-		const TArray<TPair<int32, int32>> Nearby = CataclysmCellsNear(
+		TArray<TPair<int32, int32>> Nearby = CataclysmCellsNear(
 			FromSite, FromEntrance, Occupied,
 			MostCellsFromPackSite, KeepOut);
 
@@ -944,6 +979,35 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// War: `PackKindsFor`. Slice B3, 2026-11-25.
 		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm, Brief.FloorNumber), Stream);
 
+		// A WALKING GRAVE STANDS WHERE IT HAS ROOM, on the nearest cell of its group whose eight round it are floor: 6 metres to
+		// each side, so at least 4 beside its body. WHERE THE GROUP HAS NO SUCH CELL A PALLBEARER STANDS ALONE IN ITS PLACE. It draws no numbers.
+		// NOT A CELL TOO NEAR ANOTHER GROUP. The cell it takes is the group's middle from then on: Morale Break brings who fled back there.
+		ECataclysmDungeonCreature Leads = Kind.Creature;
+		int32 MiddleIndex = SiteIndex;
+		if (Leads == ECataclysmDungeonCreature::WalkingGrave)
+		{
+			const int32 HasRoom = Nearby.IndexOfByPredicate([&](const TPair<int32, int32>& Near)
+			{
+				return HasAFreeCircle(Near.Value) && !SomethingStandsRound(Near.Value) && (!bSpreadOut || ItsOwnClaim.Contains(Near.Value));
+			});
+			if (HasRoom == INDEX_NONE)
+			{
+				Leads = ECataclysmDungeonCreature::Pallbearer;
+			}
+			else
+			{
+				// WHO JOINS IT STANDS NEAR IT, and not near where it did not fit.
+				MiddleIndex = Nearby[HasRoom].Value;
+				const TArray<int32> FromMiddle = CataclysmFloorDistancesFrom(Plan, Plan.CellAt(MiddleIndex));
+				Nearby = CataclysmCellsNear(FromMiddle, FromEntrance, Occupied, MostCellsFromPackSite, KeepOut);
+				if (bSpreadOut)
+				{
+					Claimed = Claimed.Difference(ItsOwnClaim);
+					ItsOwnClaim.Reset();
+					ClaimRound(FromMiddle);
+				}
+			}
+		}
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
 		// abandoned: two Brutes in a corridor that fits one is one Brute.
@@ -966,8 +1030,10 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		Budget += FullHere;
 
 		const int32 Pack = Out.PackCount++;
-		Out.PackSites.Add(Plan.CellAt(SiteIndex));
-		if (Plan.Layout == ECataclysmFloorLayout::LavaIslands && Kind.Count > 1 && HasAFreeCircle(SiteIndex))
+		Out.PackSites.Add(Plan.CellAt(MiddleIndex));
+		// IN DEATH'S VILLAGE TOO, whose courts and open places are what its islands are. 2026-12-31.
+		if ((Plan.Layout == ECataclysmFloorLayout::LavaIslands || Plan.Layout == ECataclysmFloorLayout::DeathVillage) && Kind.Count > 1
+			&& HasAFreeCircle(SiteIndex))
 		{
 			Roomy.Add({SiteIndex, Pack, Kind.Creature, Kind.Count / 2});
 		}
@@ -979,7 +1045,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			// THE OTHER KIND ONLY IN A WHOLE GROUP: one that is trimmed is of the first alone.
 			Placement.Creature = Kind.LastOne != ECataclysmDungeonCreature::Count && Member == Kind.Count - 1
 				? Kind.LastOne
-				: Kind.Creature;
+				: Leads;
 			Placement.Pack = Pack;
 
 			Out.Enemies.Add(Placement);

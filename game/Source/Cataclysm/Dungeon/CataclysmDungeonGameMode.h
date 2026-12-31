@@ -3055,6 +3055,12 @@ public:
 	static int32 CoverTheFloorWithNavigationBounds(UWorld* World, const class ACataclysmDungeonFloor& Floor,
 												   int32 BuiltFloorNumber);
 
+	/**
+	 * The same for any box: what `CoverTheFloorWithNavigationBounds` does once it knows the floor's box. Death's village
+	 * covers itself with it where it is raised in the sandbox, without a dungeon's floor. `Whose` names the box in the log. 1 when the bounds were widened.
+	 */
+	static int32 CoverABoxWithNavigationBounds(UWorld* World, const FBox& Box, const FString& Whose);
+
 	/** How far each way the guide's goal is searched for on the mesh: a whole cell, 4 m. Issue #3005, a judgement. */
 	static constexpr float DemonicGuideGoalSearchCm = 400.0f;
 

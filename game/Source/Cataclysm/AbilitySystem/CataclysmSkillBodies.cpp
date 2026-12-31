@@ -7,10 +7,12 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmSkillModel.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSwingBand.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/MeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -37,7 +39,8 @@ namespace CataclysmSkillBodiesFile
 
 	const FName BuffsGlow(TEXT("BuffsGlow"));
 
-	void Colour(UMaterialInstanceDynamic& Paint, FName DamageType)
+	template <typename PaintType>
+	void Colour(PaintType& Paint, FName DamageType)
 	{
 		FLinearColor Primary;
 		FLinearColor Secondary;
@@ -52,13 +55,44 @@ namespace CataclysmSkillBodiesFile
 	 * The copy, on `On`, placed as if the character stood with its middle at `On`'s location. `FallsIn` above nought: it falls to ash
 	 * within that many seconds. Below nought: it is ash now and forms within that many.
 	 */
-	UPoseableMeshComponent* Copy(AActor& On, const ACharacter& Of, FName DamageType, float FallsIn)
+	USkinnedMeshComponent* Copy(AActor& On, const ACharacter& Of, FName DamageType, float FallsIn)
 	{
 		USkeletalMeshComponent* Theirs = Of.GetMesh();
 		UMaterialInterface* Material = Embers();
 		if (!Theirs || !Theirs->GetSkeletalMeshAsset() || !Material || !On.GetRootComponent())
 		{
 			return nullptr;
+		}
+		const float Half = Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+		const auto Burns = [&On, DamageType, FallsIn, Half](UMaterialInstanceDynamic& Paint)
+		{
+			Colour(Paint, DamageType);
+			Paint.SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(On.GetActorLocation().Z) - Half);
+			if (FallsIn != 0.0f)
+			{
+				// BACKWARD WHEN IT FORMS: the material reads how much has fallen as (now - FallsAt) / FallsIn, which goes from one to
+				// nought when the first lies ahead and the second is negative.
+				Paint.SetScalarParameterValue(TEXT("FallsAt"), static_cast<float>(On.GetWorld()->GetTimeSeconds()) + FMath::Max(0.0f, -FallsIn));
+				Paint.SetScalarParameterValue(TEXT("FallsIn"), FallsIn);
+			}
+		};
+		// WHERE THE MESH SITS ON ITS CAPSULE, and turned as the character is.
+		const FTransform Stands = Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), On.GetActorLocation());
+		if (CataclysmPlayerFigure::IsOurOwn(Of, *Theirs))
+		{
+			// A FIGURE OF THE PLAYER'S OWN IS A BODY WITHOUT A HEAD, A HEAD, HAIR AND WHAT IT WEARS: the copy is all of them, each
+			// in the embers, the hair in the embers cut by its own cards. Ash leaves the brows and the lashes out.
+			CataclysmPlayerFigure::FCopyAs As;
+			As.Paint = Material;
+			As.PaintOnCards = CataclysmPlayerFigure::ForCards(*Material);
+			As.bBrowsAndLashes = false;
+			const CataclysmPlayerFigure::FFigureCopy Made = CataclysmPlayerFigure::CopyOf(On, *Theirs, As);
+			if (Made.Body)
+			{
+				Made.Body->SetWorldTransform(Stands);
+				Made.ForEachPaint(Burns);
+			}
+			return Made.Body;
 		}
 		UPoseableMeshComponent* Look = NewObject<UPoseableMeshComponent>(&On);
 		Look->SetupAttachment(On.GetRootComponent());
@@ -67,22 +101,11 @@ namespace CataclysmSkillBodiesFile
 		Look->SetCastShadow(false);
 		Look->SetSkinnedAssetAndUpdate(Theirs->GetSkeletalMeshAsset());
 		Look->RegisterComponent();
-		// WHERE THE MESH SITS ON ITS CAPSULE, and turned as the character is.
-		Look->SetWorldTransform(Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), On.GetActorLocation()));
+		Look->SetWorldTransform(Stands);
 		Look->CopyPoseFromSkeletalComponent(Theirs);
 
 		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Look);
-		Colour(*Paint, DamageType);
-		const float Half = Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
-		Paint->SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(On.GetActorLocation().Z) - Half);
-		if (FallsIn != 0.0f)
-		{
-			// BACKWARD WHEN IT FORMS: the material reads how much has fallen as (now - FallsAt) / FallsIn, which goes from one to
-			// nought when the first lies ahead and the second is negative.
-			Paint->SetScalarParameterValue(TEXT("FallsAt"),
-										   static_cast<float>(On.GetWorld()->GetTimeSeconds()) + FMath::Max(0.0f, -FallsIn));
-			Paint->SetScalarParameterValue(TEXT("FallsIn"), FallsIn);
-		}
+		Burns(*Paint);
 		for (int32 Slot = 0; Slot < Look->GetNumMaterials(); ++Slot)
 		{
 			Look->SetMaterial(Slot, Paint);
@@ -91,9 +114,28 @@ namespace CataclysmSkillBodiesFile
 	}
 }
 
-UPoseableMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharacter& Of, FName DamageType)
+USkinnedMeshComponent* FCataclysmSkillBodies::StandIn(AActor& On, const ACharacter& Of, FName DamageType)
 {
 	return CataclysmSkillBodiesFile::Copy(On, Of, DamageType, /*FallsIn=*/0.0f);
+}
+
+void FCataclysmSkillBodies::TakeAway(USkinnedMeshComponent* Copy)
+{
+	if (!Copy)
+	{
+		return;
+	}
+	// THE COPY OF A FIGURE OF THE PLAYER'S OWN IS SEVERAL MESHES, which hang on its body.
+	TArray<USceneComponent*> Parts;
+	Copy->GetChildrenComponents(/*bIncludeAllDescendants=*/true, Parts);
+	for (USceneComponent* const Part : Parts)
+	{
+		if (Part && Part->GetOwner() == Copy->GetOwner())
+		{
+			Part->DestroyComponent();
+		}
+	}
+	Copy->DestroyComponent();
 }
 
 bool FCataclysmSkillBodies::LeavesItsOwnFigure(FName SkillRow)
@@ -162,33 +204,49 @@ AActor* FCataclysmSkillBodies::SinkAway(const ACharacter& Of, const FVector& At)
 	Figure->SetActorLocation(At);
 	Figure->SetLifeSpan(SinkSeconds + 0.05f);
 
-	const auto Dress = [](UMeshComponent& Part, const UMeshComponent& Like)
+	const FTransform Stands = Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), At);
+	if (CataclysmPlayerFigure::IsOurOwn(Of, *Theirs))
 	{
-		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part.SetCanEverAffectNavigation(false);
-		Part.RegisterComponent();
-		for (int32 Slot = 0; Slot < Part.GetNumMaterials(); ++Slot)
+		// THE WHOLE PERSON AS IT LOOKS, with what it holds: body, head, hair, brows and what it wears, each in its own materials.
+		CataclysmPlayerFigure::FCopyAs As;
+		As.bWhatItHolds = true;
+		if (USkeletalMeshComponent* const Body = CataclysmPlayerFigure::CopyOf(*Figure, const_cast<USkeletalMeshComponent&>(*Theirs), As).Body)
 		{
-			Part.SetMaterial(Slot, Like.GetMaterial(Slot));
+			Body->SetWorldTransform(Stands);
 		}
-	};
-	UPoseableMeshComponent* Look = NewObject<UPoseableMeshComponent>(Figure);
-	Look->SetupAttachment(Root);
-	Look->SetSkinnedAssetAndUpdate(Theirs->GetSkeletalMeshAsset());
-	Dress(*Look, *Theirs);
-	Look->SetWorldTransform(Theirs->GetRelativeTransform() * FTransform(Of.GetActorQuat(), At));
-	Look->CopyPoseFromSkeletalComponent(const_cast<USkeletalMeshComponent*>(Theirs));
-	// AND WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
-	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
-	for (const UStaticMeshComponent* One : Held)
+	}
+	else
 	{
-		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible() && One->bRenderInMainPass)
+		const auto Dress = [](UMeshComponent& Part, const UMeshComponent& Like)
 		{
-			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
-			Copied->SetStaticMesh(One->GetStaticMesh());
-			Copied->SetupAttachment(Look, One->GetAttachSocketName());
-			Copied->SetRelativeTransform(One->GetRelativeTransform());
-			Dress(*Copied, *One);
+			Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part.SetCanEverAffectNavigation(false);
+			Part.RegisterComponent();
+			for (int32 Slot = 0; Slot < Part.GetNumMaterials(); ++Slot)
+			{
+				Part.SetMaterial(Slot, Like.GetMaterial(Slot));
+			}
+		};
+		UPoseableMeshComponent* Look = NewObject<UPoseableMeshComponent>(Figure);
+		Look->SetupAttachment(Root);
+		Look->SetSkinnedAssetAndUpdate(Theirs->GetSkeletalMeshAsset());
+		Dress(*Look, *Theirs);
+		Look->SetWorldTransform(Stands);
+		Look->CopyPoseFromSkeletalComponent(const_cast<USkeletalMeshComponent*>(Theirs));
+		// AND WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
+		TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
+		for (const UStaticMeshComponent* One : Held)
+		{
+			// NOT A SWING'S BAND, which is a static mesh on the body too: a copy would stand in a strip of 3.7 m.
+			if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible() && One->bRenderInMainPass
+				&& !One->IsA<UCataclysmSwingBandComponent>())
+			{
+				UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
+				Copied->SetStaticMesh(One->GetStaticMesh());
+				Copied->SetupAttachment(Look, One->GetAttachSocketName());
+				Copied->SetRelativeTransform(One->GetRelativeTransform());
+				Dress(*Copied, *One);
+			}
 		}
 	}
 
@@ -275,40 +333,69 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 	Figure->SetActorLocationAndRotation(Stands, Way.IsNearlyZero() ? Of.GetActorRotation() : Way.Rotation());
 	Figure->SetLifeSpan(Stays);
 
-	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Figure);
-	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
 	const float Half = Of.GetCapsuleComponent() ? Of.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
-	Paint->SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(Stands.Z) - Half);
-	Paint->SetScalarParameterValue(TEXT("FallsAt"), static_cast<float>(World->GetTimeSeconds()) + Stays * 0.55f);
-	Paint->SetScalarParameterValue(TEXT("FallsIn"), Stays * 0.45f);
-	const auto Dress = [Paint, bOfEmbers](UMeshComponent& Part)
+	const auto Burns = [DamageType, Half, Stays, &Stands, World](UMaterialInstanceDynamic& Paint)
 	{
-		Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part.SetCanEverAffectNavigation(false);
-		Part.SetCastShadow(false);
-		Part.RegisterComponent();
-		for (int32 Slot = 0; bOfEmbers && Slot < Part.GetNumMaterials(); ++Slot)
-		{
-			Part.SetMaterial(Slot, Paint);
-		}
+		CataclysmSkillBodiesFile::Colour(Paint, DamageType);
+		Paint.SetScalarParameterValue(TEXT("FloorZ"), static_cast<float>(Stands.Z) - Half);
+		Paint.SetScalarParameterValue(TEXT("FallsAt"), static_cast<float>(World->GetTimeSeconds()) + Stays * 0.55f);
+		Paint.SetScalarParameterValue(TEXT("FallsIn"), Stays * 0.45f);
 	};
-	USkeletalMeshComponent* Look = NewObject<USkeletalMeshComponent>(Figure);
-	Look->SetupAttachment(Root);
-	Look->SetRelativeTransform(Theirs->GetRelativeTransform());
-	Look->SetSkeletalMeshAsset(Theirs->GetSkeletalMeshAsset());
-	Dress(*Look);
-	// AND WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
-	TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
-	for (const UStaticMeshComponent* One : Held)
+	USkeletalMeshComponent* Look = nullptr;
+	if (CataclysmPlayerFigure::IsOurOwn(Of, *Theirs))
 	{
-		if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible() && One->bRenderInMainPass)
+		// THE WHOLE PERSON, with what it holds: of embers, the hair cut by its own cards and without brows and lashes, or as it
+		// looks. Its body plays the movement, and its hands' instance stands and holds as the maker's does (it reads the body).
+		CataclysmPlayerFigure::FCopyAs As;
+		As.Paint = bOfEmbers ? Material : nullptr;
+		As.PaintOnCards = bOfEmbers ? CataclysmPlayerFigure::ForCards(*Material) : nullptr;
+		As.bBrowsAndLashes = !bOfEmbers;
+		As.bStill = false;
+		As.bWhatItHolds = true;
+		const CataclysmPlayerFigure::FFigureCopy Made = CataclysmPlayerFigure::CopyOf(*Figure, const_cast<USkeletalMeshComponent&>(*Theirs), As);
+		Made.ForEachPaint(Burns);
+		Look = Made.Body;
+	}
+	else
+	{
+		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Material, Figure);
+		Burns(*Paint);
+		const auto Dress = [Paint, bOfEmbers](UMeshComponent& Part)
 		{
-			UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
-			Copied->SetStaticMesh(One->GetStaticMesh());
-			Copied->SetupAttachment(Look, One->GetAttachSocketName());
-			Copied->SetRelativeTransform(One->GetRelativeTransform());
-			Dress(*Copied);
+			Part.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part.SetCanEverAffectNavigation(false);
+			Part.SetCastShadow(false);
+			Part.RegisterComponent();
+			for (int32 Slot = 0; bOfEmbers && Slot < Part.GetNumMaterials(); ++Slot)
+			{
+				Part.SetMaterial(Slot, Paint);
+			}
+		};
+		Look = NewObject<USkeletalMeshComponent>(Figure);
+		Look->SetupAttachment(Root);
+		Look->SetRelativeTransform(Theirs->GetRelativeTransform());
+		Look->SetSkeletalMeshAsset(Theirs->GetSkeletalMeshAsset());
+		Dress(*Look);
+		// AND WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
+		TInlineComponentArray<UStaticMeshComponent*> Held(&Of);
+		for (const UStaticMeshComponent* One : Held)
+		{
+			// NOT A SWING'S BAND, which is a static mesh on the body too: a copy would stand in a strip of 3.7 m.
+			if (One && One->GetStaticMesh() && One->GetAttachParent() == Theirs && One->IsVisible() && One->bRenderInMainPass
+				&& !One->IsA<UCataclysmSwingBandComponent>())
+			{
+				UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
+				Copied->SetStaticMesh(One->GetStaticMesh());
+				Copied->SetupAttachment(Look, One->GetAttachSocketName());
+				Copied->SetRelativeTransform(One->GetRelativeTransform());
+				Dress(*Copied);
+			}
 		}
+	}
+	if (!Look)
+	{
+		Figure->Destroy();
+		return nullptr;
 	}
 	// THROUGH THE ONE HELPER, which refuses a clip that is only laid over another: played alone it would show the bare rest pose.
 	UCataclysmCreatureAnimInstance::PlayOneShot(Look, Plays.Clip, Plays.Rate, /*BlendInSeconds=*/0.0f, /*BlendOutSeconds=*/0.0f, Plays.From);
@@ -357,7 +444,7 @@ void FCataclysmSkillBodies::Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hi
 	Hidden.Reset();
 }
 
-UPoseableMeshComponent* FCataclysmSkillBodies::FormAgain(ACharacter& Body, FName DamageType, float Seconds)
+USkinnedMeshComponent* FCataclysmSkillBodies::FormAgain(ACharacter& Body, FName DamageType, float Seconds)
 {
 	return Seconds > 0.0f ? CataclysmSkillBodiesFile::Copy(Body, Body, DamageType, -Seconds) : nullptr;
 }
@@ -374,13 +461,13 @@ void FCataclysmSkillBodies::Heat(const ACharacter& Body, FName DamageType)
 	{
 		return;
 	}
-	UMaterialInstanceDynamic* const Paint = UCataclysmBodyLayers::PutOn(*Body.GetMesh(), *Material, CataclysmSkillBodiesFile::BuffsGlow);
+	const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Body.GetMesh(), *Material, CataclysmSkillBodiesFile::BuffsGlow);
 	if (!Paint)
 	{
 		return;
 	}
-	CataclysmSkillBodiesFile::Colour(*Paint, DamageType);
-	Paint->SetScalarParameterValue(TEXT("StartedAt"), Body.GetWorld()->GetTimeSeconds());
+	CataclysmSkillBodiesFile::Colour(Paint, DamageType);
+	Paint.SetScalarParameterValue(TEXT("StartedAt"), Body.GetWorld()->GetTimeSeconds());
 }
 
 void FCataclysmSkillBodies::EndHeat(const ACharacter& Body)

@@ -1,0 +1,8 @@
+{"type": "War", "file": "war_sword_swing", "at_most": 40, "parts": [
+    {"weapon": "Sword", "take": "basic", "says": "Sword: three cuts, standing, on the cylinder", "mode": "after", "from": 0.1, "to": 2.6},
+    {"weapon": "Sword", "take": "basic", "says": "Sword: the same, near, at a third of the speed", "mode": "close", "from": 0.2, "to": 2.2},
+    {"weapon": "Sword", "take": "basic_on_a_hound", "says": "Sword: on a hound, the cut and the cut back", "mode": "after", "from": 0.1, "to": 2.6},
+    {"weapon": "Sword", "take": "basic_on_a_hound", "says": "Sword: on a hound, near, at a third of the speed", "mode": "close", "from": 0.2, "to": 2.2},
+    {"weapon": "Sword", "take": "basic_running", "says": "Sword: cuts out of a run in a curve", "mode": "after", "from": 0.1, "to": 2.7},
+    {"weapon": "Sword", "take": "basic_fast", "says": "Sword: seven cuts at 3 attacks a second", "mode": "after", "from": 0.1, "to": 2.9},
+    {"weapon": "Sword", "take": "walking", "says": "Sword: cuts while walking", "mode": "after", "from": 0.1, "to": 3.4}]}

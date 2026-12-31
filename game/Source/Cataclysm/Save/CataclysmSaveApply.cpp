@@ -1165,6 +1165,9 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 		State->SetCreationChoice(Record.StartingWeaponType, Record.StartingDamageType);
 	}
 
+	// THE LOOK, brought into its limits; a record written before it existed holds the middle man. The standing character wears it.
+	State->SetLook(Record.Look); // A load's: the character's look.
+
 	// THE NAME AND PARTITION, as the record holds them, so the next save writes them back. Select-screen step 1 (#753).
 	State->SetIdentity(Record.CharacterName, Record.Partition); // A load's: the name and partition.
 	State->SetDifficultyTier(Record.DifficultyTier); // A load's: the character's tier. Issue #1472.

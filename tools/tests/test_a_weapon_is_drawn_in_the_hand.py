@@ -35,8 +35,12 @@ import csv
 import math
 import pathlib
 import re
+import sys
 
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import item_pictures  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = REPO_ROOT / "game" / "Data"
@@ -60,6 +64,12 @@ OUR_OWN = {
     "Weapon_Wand": "/Game/Models/Weapons/SM_Weapon_Wand",
     "Weapon_Whip": "/Game/Models/Weapons/SM_Weapon_Whip",
 }
+
+
+def own_models() -> set[str]:
+    """The bases with a model made after their own row's name, 2026-12-31. `tools/tests/test_item_pictures.py` holds what each must be."""
+    bases = item_pictures.rows()
+    return {row["Name"] for row in rows(WEAPON_MESHES) if row["Mesh"] == "/".join(item_pictures.model_for(row["Name"], bases))}
 
 
 def read(path: pathlib.Path) -> str:
@@ -161,10 +171,10 @@ def test_every_mesh_path_is_content_and_every_scale_is_positive():
             "a weapon nobody can see, which is what an empty Mesh is for.")
 
 
-#: The two-handed bases that draw a one-handed mesh scaled up. 1.75 was set on
+#: The two-handed bases that still draw a one-handed mesh of the pack scaled up; the Greatsword has models of its own since 2026-12-31. 1.75 was set on
 #: issue #1130 on 2026-09-14 under the owner's delegation, for all four. The
 #: Two-Handed Crossbow's 1.40 was chosen from pictures on 2026-12-24.
-SCALED_TWO_HANDED = {"Greatsword": 1.75, "Greataxe": 1.75, "Warhammer": 1.75, "Two-Handed Crossbow": 1.4}
+SCALED_TWO_HANDED = {"Greataxe": 1.75, "Warhammer": 1.75, "Two-Handed Crossbow": 1.4}
 #: Already two-handed meshes in the pack, drawn as they are.
 NATIVE_TWO_HANDED = ("Spear", "Staff")
 
@@ -230,7 +240,7 @@ def test_the_meshes_named_exist_when_the_weapons_pack_is_installed():
     Paragon packs, so a fresh checkout and continuous integration have none of
     it. A skip here means this check did not run, not that it passed.
     """
-    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"] and r["Mesh"] not in OUR_OWN.values()]
+    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"] and not r["Mesh"].startswith("/Game/Models/")]
     assert named, "no row names a mesh at all, so this check has nothing to do."
 
     present = [r for r in named
@@ -322,9 +332,6 @@ def test_the_asset_record_exists_and_names_the_pack():
 #: The rows held somewhere other than their origin, and how: (Grip Z, Grip Roll).
 #: Measured from each mesh's own vertices on 2026-11-27; game/docs/weapon-source-assets.md.
 GRIPS = {
-    "Weapon_Sword": (69.5, 180.0),
-    "Weapon_Dagger": (26.5, 180.0),
-    "Weapon_Greatsword": (83.0, 180.0),
     "Weapon_Warhammer": (-19.0, 0.0),
 }
 
@@ -364,7 +371,6 @@ def test_each_corrected_row_holds_its_measured_grip_and_every_other_its_origin()
         else:
             assert all(value == 0.0 for value in values.values()), (row["Name"], values)
     assert set(GRIPS) | set(LAID) <= set(seen)
-    assert seen["Weapon_Greatsword"]["GripRoll"] == 180.0
     assert len(seen) == 14
 
 
@@ -373,24 +379,26 @@ def test_a_later_base_of_a_type_is_held_exactly_as_its_types_present_base():
     "No base may end up without a model in the hand".
 
     `tools/generate_datatables.py` writes a row for every weapon base the Weapon Meshes sheet does not name, copied
-    from its type's present base: the mesh, the scale and all six grip fields. So a Falchion is the Sword's model held
-    by the Sword's grip, and a Claymore the Greatsword's at 1.75. THE CONTROL is that a Falchion and a Claymore are not
+    from its type's present base: the mesh, the scale and all six grip fields. So a Cleaver is the Axe's model, and a Maul the
+    Warhammer's at 1.75. A BASE WITH A MODEL OF ITS OWN is held as that was made, and is left out here. THE CONTROL is that a Cleaver and a Maul are not
     drawn alike, so the copy is of the base's own type and not of one row."""
     present = present_base_of()
     by_name = {row["Name"]: row for row in rows(WEAPON_MESHES)}
     own = ("Name", "BaseName")
-    later = 0
+    later, ours = 0, own_models()
     for name, first in present.items():
         if name == first:
             continue
         later += 1
+        if name in ours:
+            continue
         assert {k: v for k, v in by_name[name].items() if k not in own} == {
             k: v for k, v in by_name[first].items() if k not in own}, (name, first)
         assert by_name[name]["BaseName"] != by_name[first]["BaseName"]
     assert later == len(present) - 14 == 56
-    assert by_name["Weapon_Sword_Falchion"]["Mesh"] != by_name["Weapon_Greatsword_Claymore"]["Mesh"]
-    assert by_name["Weapon_Greatsword_Claymore"]["Scale"] == "1.75"
-    assert by_name["Weapon_Sword_Falchion"]["GripZ"] == "69.5"
+    assert by_name["Weapon_Axe_Cleaver"]["Mesh"] != by_name["Weapon_Warhammer_Maul"]["Mesh"]
+    assert by_name["Weapon_Warhammer_Maul"]["Scale"] == "1.75"
+    assert by_name["Weapon_Warhammer_Maul"]["GripZ"] == "-19.0"
 
 
 def test_a_crossbow_points_where_a_blade_points_with_its_bow_level():
@@ -433,15 +441,15 @@ def test_the_workbook_holds_the_grips_the_script_writes():
     import apply_weapon_grips_2026_11_27 as script
     import openpyxl
 
-    # ITS OWN FOUR ROWS. The rows of `LAID` were nought when it ran, and it refuses a sheet in which they are not.
+    # OF ITS OWN FOUR ROWS those whose mesh is still the pack's. The rows of `LAID` were nought when it ran, and it refuses a sheet in which they are not.
     book = openpyxl.load_workbook(REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx", read_only=True, data_only=True)
     sheet = list(book["Weapon Meshes"].iter_rows(values_only=True))
     book.close()
     first = sheet[0].index("Grip X")
     held = {row[0]: tuple(row[first:first + 6]) for row in sheet[1:]}
-    assert {name: held[name] for name in script.GRIPS} == {name: tuple(grip) for name, grip in script.GRIPS.items()}
-    assert {name: (grip[2], grip[5]) for name, grip in script.GRIPS.items()} == {
-        name.removeprefix("Weapon_"): grip for name, grip in GRIPS.items()}
+    still = {name.removeprefix("Weapon_") for name in GRIPS}
+    assert still <= set(script.GRIPS)
+    assert {name: held[name] for name in still} == {name: tuple(script.GRIPS[name]) for name in still}
 
 
 def test_the_hand_is_placed_by_the_grip():
@@ -451,7 +459,10 @@ def test_the_hand_is_placed_by_the_grip():
     weapon, and hold the Greatsword by its tip; a comment naming `GripFor` would
     satisfy a plain search, which is why `function_body` strips comments."""
     body = function_body(read(PLAYER_CPP), "void ACataclysmPlayerCharacter::DrawWeaponsInHands")
-    assert "SetRelativeTransform(UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale))" in body
+    # SINCE 2026-12-30 THROUGH `HeldAtItsOwnSize`: a figure made taller by its look would make the weapon larger and hold it
+    # farther from the hand. On a body nobody dressed it gives the grip back unchanged, and a hand without a body takes the grip.
+    assert "const FTransform Grip = UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale);" in body
+    assert ("SetRelativeTransform(Holder ? CataclysmPlayerFigure::HeldAtItsOwnSize(*Holder, Grip) : Grip)" in body)
     assert "SetRelativeScale3D" not in body, (
         "DrawWeaponsInHands sets the scale apart from the grip; GripFor's transform carries the scale")
 

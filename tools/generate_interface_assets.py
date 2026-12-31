@@ -21,11 +21,15 @@ WHAT IT MAKES, under `/Game/Interface`:
                             keys, issue #837 layer 4
     WBP_CharacterSelect     the character select screen: the saved characters,
                             Continue, New and Delete, issue #753; the one
-                            asset this script remakes, once, see
+                            first asset this script remakes, once, see
                             remake_character_select_without_delete
     WBP_NewCharacter        the new-character screen New opens: a name, the
                             lethality, Solo Self-Found, the population, the
-                            weapon type and damage type, issue #753
+                            weapon type and damage type, issue #753; and,
+                            since 2026-12-30, the free middle the figure is
+                            seen in and the holder of the look's choices; the
+                            second asset remade once, see
+                            remake_new_character_without_figure
     WBP_EmpireTree          the empire upgrade tree: the whole tree drawn as
                             built, a view per branch, the points banked,
                             Respec and Close, issue #2741
@@ -735,12 +739,13 @@ def remake_character_select_without_delete(parent):
     existed, so make_character_select makes it again. Issue #753, select-screen
     step 5, ruled 2026-11-01.
 
-    THE ONE EXCEPTION TO "LEFT ALONE WHEN IT EXISTS", AND ONLY FOR THIS ASSET.
+    THE FIRST EXCEPTION TO "LEFT ALONE WHEN IT EXISTS", AND ONLY FOR THIS ASSET.
     Step 5 binds six new widgets, so the screen made in step 3b cannot compile
     against the new C++, and nobody has laid it out by hand since. An asset that
     already holds CHARACTER_SELECT_DELETE_WIDGET is left alone, so a second run,
     or a screen a designer has since changed, is never remade. Nothing else in
-    this file deletes an asset.
+    this file deletes an asset but remake_new_character_without_figure, which
+    does the same for the one other screen, for the same reason (2026-12-30).
     """
     if not authoring.widget_blueprint_exists(INTERFACE_DIR, CHARACTER_SELECT_ASSET):
         return
@@ -765,6 +770,11 @@ def make_character_select():
     time by UCataclysmCharacterSelectWidget; why the last load was refused; a
     button for a new character; and, from step 5, Delete and the confirmation
     a delete needs, the character's name typed.
+
+    WHERE THEY STAND AND HOW THEY LOOK is the C++'s since 2026-12-31:
+    UCataclysmCharacterSelectWidget::LayOut takes these widgets by name into a
+    column of its own, in the colors and sizes of CataclysmFrontEndLook.h. This
+    gives them their names, their words and a plain order.
     """
     parent = parent_class(CHARACTER_SELECT_PARENT)
     remake_character_select_without_delete(parent)
@@ -833,17 +843,97 @@ def make_character_select():
 NEW_CHARACTER_PARENT = "CataclysmNewCharacterWidget"
 NEW_CHARACTER_ASSET = "WBP_NewCharacter"
 
+# The widget the screen has had since the figure stands behind it (2026-12-30):
+# the free middle. A WBP_NewCharacter without it was made before.
+NEW_CHARACTER_FIGURE_WIDGET = "FigureArea"
+
+# The screen's three parts, in the units a screen 1080 high is laid out in: the
+# choices that were always here at the left, the look at the right, and the
+# figure seen between them. 1920 wide leaves the figure 720, 2560 wide 1360.
+NEW_CHARACTER_CHOICES_WIDTH = 560.0
+NEW_CHARACTER_LOOK_WIDTH = 640.0
+
+
+def pin_to_a_side(widget, width, right):
+    """Anchor a canvas child to the whole left or right edge, at a fixed width.
+
+    THE THIRD PIECE OF GEOMETRY THIS SCRIPT SETS: the new-character screen
+    leaves its middle free for the figure that stands behind it, so its two
+    panels are columns at the screen's sides. Through `layout_data`, for the
+    reason `fill_the_screen` gives. With the anchors on one vertical line,
+    `offsets` holds the place across, the inset from the top, the WIDTH, and
+    the inset from the bottom.
+    """
+    side = 1.0 if right else 0.0
+    slot = widget.get_editor_property("slot")
+    layout = slot.get_editor_property("layout_data")
+    layout.set_editor_property(
+        "anchors", unreal.Anchors(unreal.Vector2D(side, 0.0),
+                                  unreal.Vector2D(side, 1.0)))
+    layout.set_editor_property("offsets", unreal.Margin(0.0, 0.0, width, 0.0))
+    layout.set_editor_property("alignment", unreal.Vector2D(side, 0.0))
+    slot.set_editor_property("layout_data", layout)
+
+
+def fill_between_the_sides(widget, left, right):
+    """Anchor a canvas child to all four edges, inset from the left and right."""
+    slot = widget.get_editor_property("slot")
+    layout = slot.get_editor_property("layout_data")
+    layout.set_editor_property(
+        "anchors", unreal.Anchors(unreal.Vector2D(0.0, 0.0),
+                                  unreal.Vector2D(1.0, 1.0)))
+    layout.set_editor_property("offsets", unreal.Margin(left, 0.0, right, 0.0))
+    slot.set_editor_property("layout_data", layout)
+
+
+def remake_new_character_without_figure(parent):
+    """Deletes WBP_NewCharacter when it was made before the figure stood behind
+    the screen, so make_new_character makes it again. The owner, 2026-12-30:
+    "Let's just do the sliders".
+
+    THE SECOND EXCEPTION TO "LEFT ALONE WHEN IT EXISTS", for the reason
+    remake_character_select_without_delete gives for the first: the screen made
+    in step 4b covers the whole picture with one panel, so the figure would
+    stand behind it unseen, and nobody has laid it out by hand since. An asset
+    that already holds NEW_CHARACTER_FIGURE_WIDGET is left alone, so a second
+    run, or a screen a designer has since changed, is never remade.
+    """
+    if not authoring.widget_blueprint_exists(INTERFACE_DIR, NEW_CHARACTER_ASSET):
+        return
+    blueprint = authoring.create_or_load_widget_blueprint(
+        INTERFACE_DIR, NEW_CHARACTER_ASSET, parent)
+    if blueprint is not None and NEW_CHARACTER_FIGURE_WIDGET in authoring.widget_names(blueprint):
+        return
+    path = "{}/{}".format(INTERFACE_DIR, NEW_CHARACTER_ASSET)
+    log("{} has no {}: made before the figure stood behind the screen; deleted, "
+        "to be made again.".format(path, NEW_CHARACTER_FIGURE_WIDGET))
+    blueprint = None
+    if not editor_assets.delete_asset(path):
+        raise SystemExit("Could not delete {} to make it again.".format(path))
+    unreal.SystemLibrary.collect_garbage()
+
 
 def make_new_character():
-    """The new-character screen, issue #753 select-screen step 4b.
+    """The new-character screen, issue #753 select-screen step 4b, and the
+    figure behind it, 2026-12-30.
 
-    THE CREATOR'S TREE AND FOUR MORE CHOICES, in one plain column, ruled
-    2026-11-01: a name, the lethality, Solo Self-Found and the population above
-    the creator's weapon and damage types, then Begin and Back. The lethality and
-    population lists are filled at run time with WBP_ChoiceButton copies by
-    UCataclysmNewCharacterWidget, as the weapon types are.
+    THE CREATOR'S TREE AND FOUR MORE CHOICES, in one plain column at the
+    screen's left, ruled 2026-11-01: a name, the lethality, Solo Self-Found and
+    the population above the creator's weapon and damage types, then Begin and
+    Back. The lethality and population lists are filled at run time with
+    WBP_ChoiceButton copies by UCataclysmNewCharacterWidget, as the weapon types
+    are.
+
+    THE MIDDLE IS LEFT FREE, for the figure that stands on a stage behind the
+    screen (ACataclysmFigureStage): FigureArea is see-through and takes the
+    mouse, so that a drag turns the figure. LookHolder, at the right, is filled
+    at run time with the look's choices.
+
+    WHERE THE LEFT SIDE'S WIDGETS STAND AND HOW THEY LOOK is the C++'s since
+    2026-12-31 (UCataclysmNewCharacterWidget::LayOut), as the select screen's is.
     """
     parent = parent_class(NEW_CHARACTER_PARENT)
+    remake_new_character_without_figure(parent)
     if authoring.widget_blueprint_exists(INTERFACE_DIR, NEW_CHARACTER_ASSET):
         log("{}/{} already exists; left alone.".format(
             INTERFACE_DIR, NEW_CHARACTER_ASSET))
@@ -856,10 +946,24 @@ def make_new_character():
 
     add(blueprint, unreal.CanvasPanel, "RootCanvas")
 
+    # THE FREE MIDDLE FIRST, so that both panels are drawn over it. A border
+    # with nothing to draw: its visibility is the default, Visible, which is
+    # what lets a press on it reach the screen.
+    figure_area = add(blueprint, unreal.Border, "FigureArea", "RootCanvas")
+    figure_area.set_editor_property(
+        "brush_color", unreal.LinearColor(0.0, 0.0, 0.0, 0.0))
+    fill_between_the_sides(figure_area, NEW_CHARACTER_CHOICES_WIDTH,
+                           NEW_CHARACTER_LOOK_WIDTH)
+
     backdrop = add(blueprint, unreal.Border, "Backdrop", "RootCanvas")
     backdrop.set_editor_property("brush_color", PANEL)
-    fill_the_screen(backdrop)
-    backdrop.set_editor_property("padding", unreal.Margin(48.0, 36.0, 48.0, 36.0))
+    pin_to_a_side(backdrop, NEW_CHARACTER_CHOICES_WIDTH, right=False)
+    backdrop.set_editor_property("padding", unreal.Margin(32.0, 28.0, 32.0, 28.0))
+
+    look_holder = add(blueprint, unreal.Border, "LookHolder", "RootCanvas")
+    look_holder.set_editor_property("brush_color", PANEL)
+    pin_to_a_side(look_holder, NEW_CHARACTER_LOOK_WIDTH, right=True)
+    look_holder.set_editor_property("padding", unreal.Margin(28.0, 28.0, 28.0, 28.0))
 
     add(blueprint, unreal.VerticalBox, "Body", "Backdrop")
 
@@ -893,11 +997,15 @@ def make_new_character():
     set_text(damage_heading, "Damage type", size=18)
     add(blueprint, unreal.WrapBox, "DamageTypeBox", "Body")
 
+    # IN A COLUMN EVERY LINE WRAPS: these two were one line each across a
+    # whole screen.
     summary = add(blueprint, unreal.TextBlock, "SummaryLabel", "Body")
     set_text(summary, "", size=18)
+    summary.set_editor_property("auto_wrap_text", True)
 
     unlocked = add(blueprint, unreal.TextBlock, "UnlockedLabel", "Body")
     set_text(unlocked, "", size=16)
+    unlocked.set_editor_property("auto_wrap_text", True)
 
     refusal = add(blueprint, unreal.TextBlock, "RefusalLabel", "Body")
     set_text(refusal, "", size=16)

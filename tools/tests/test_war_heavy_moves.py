@@ -95,8 +95,11 @@ def test_a_plate_rises_drops_back_flat_and_slides_under_without_a_jump():
 
 
 def test_the_brightness_the_new_dungeon_light_asks_for():
-    """Tops lighter than the floor, broken sides clearly darker, at the stones' middle shade."""
+    """Tops lighter than the floor, broken sides darker than the tops but no dark cubes, at the stones' middle shade."""
     broken = [float(n) for n in re.search(r"Broken = float3\(([\d., ]+)\)", moves.STONE).group(1).split(",")]
     top = [float(n) for n in re.search(r"Top = float3\(([\d., ]+)\)", moves.STONE).group(1).split(",")]
     assert min(top) * (0.5 + 0.45) > 3.0 * max(broken) * (0.25 + 0.85) * 0.8
+    # A SMALL STONE'S SIDES ARE SEEN AT MORE THAN TWICE THAT COLOUR since 2026-12-30, and still under its top. The Greatsword's plates ask for five times.
+    assert f"Broken * max(Sides, {moves.SIDES_AT_LEAST})" in moves.STONE and "SIDES_AT_LEAST" not in moves.STONE
+    assert 2.0 <= moves.SIDES_AT_LEAST < 5.0 and min(top) * (0.5 + 0.45) > 1.3 * moves.SIDES_AT_LEAST * max(broken) * (0.25 + 0.85) * 0.8
     assert "Fire" not in moves.STONE and "Glow" not in moves.STONE

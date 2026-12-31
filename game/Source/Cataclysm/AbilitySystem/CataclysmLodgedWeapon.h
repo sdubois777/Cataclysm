@@ -39,11 +39,11 @@ class CATACLYSM_API UCataclysmLodgedWeapon : public UActorComponent
 
 public:
 	/**
-	 * Leave the weapon `InSkillTags` name in `Host`, drawn in the side `CameFrom` faces, for `Seconds`. Null when the
-	 * host is not valid or `Seconds` is not above nought.
+	 * Leave a weapon in `Host`, drawn as `Base` in the side `CameFrom` faces, for `Seconds`. Null when the host is not valid or
+	 * `Seconds` is not above nought. `Base`: the one that was thrown (`UCataclysmBuriedWeapon::BaseOf`).
 	 */
 	static UCataclysmLodgedWeapon* LodgeIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
-										   const FVector& CameFrom, float Seconds);
+										   const FVector& CameFrom, float Seconds, FName Base);
 
 	/** The weapon lodged in `Host`, or null. Read by tests. */
 	static UCataclysmLodgedWeapon* In(const AActor* Host);
@@ -52,7 +52,7 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> DrawnWeapon;
 
-	/** The tags of the skill that threw it, which name the weapon drawn. */
+	/** The tags of the skill that threw it. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Lodged Weapon")
 	FGameplayTagContainer SkillTags;
 

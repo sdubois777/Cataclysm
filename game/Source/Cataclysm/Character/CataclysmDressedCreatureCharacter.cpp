@@ -72,6 +72,7 @@ void ACataclysmDressedCreatureCharacter::BeginPlay()
 	TArray<FString> Files;
 	Files.Append(BlowEffects);
 	Files.Append(BlowThings);
+	Files.Append(WhoComesOutOfIt);
 	for (const TCHAR* Ground : BlowGrounds)
 	{
 		Files.Append(ACataclysmGroundLook::FilesOf(Ground));
@@ -87,7 +88,11 @@ void ACataclysmDressedCreatureCharacter::BeginPlay()
 void ACataclysmDressedCreatureCharacter::ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees, float Scale)
 {
 	ThrownUpByItsBlow.Add({Effect, At, YawDegrees, Scale});
-	UWorld* const World = GetWorld();
+	DrawAnEffect(GetWorld(), Effect, At, YawDegrees, Scale);
+}
+
+void ACataclysmDressedCreatureCharacter::DrawAnEffect(UWorld* World, const TCHAR* Effect, const FVector& At, double YawDegrees, float Scale)
+{
 	UNiagaraSystem* const System = World ? FCataclysmReadyAssets::Get<UNiagaraSystem>(Effect) : nullptr;
 	UNiagaraComponent* const Made = System
 		? UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, At, FRotator(0.0, YawDegrees, 0.0), FVector(Scale),
@@ -447,7 +452,7 @@ float ACataclysmDressedCreatureCharacter::BlendInSecondsOf(float PlayedSeconds, 
 }
 
 float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds,
-															bool bStaysToItsEnd)
+															bool bStaysToItsEnd, bool bThenItsBeginning)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
 	ForgetFlinch();
@@ -459,11 +464,12 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 		return 0.0f;
 	}
 	// THROUGH THE ONE HELPER, issue #2976: over the loop, so an additive hit reaction has a pose to add to.
-	const float BlendIn = BlendInSecondsOf(Animation->GetPlayLength() / Rate,
-										   GetVelocity().Size2D() <= MovingThresholdCmPerSecond);
+	const float BlendIn = bClipsCutIn ? 0.0f : BlendInSecondsOf(Animation->GetPlayLength() / Rate,
+																GetVelocity().Size2D() <= MovingThresholdCmPerSecond);
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(
 		MeshComponent, Animation, Rate, BlendIn,
-		bStaysToItsEnd ? 0.0f : UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
+		bStaysToItsEnd ? 0.0f : UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds, bThenItsBeginning)
+		- (bThenItsBeginning ? 0.0f : StartSeconds / Rate);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;

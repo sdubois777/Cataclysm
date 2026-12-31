@@ -267,8 +267,8 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown,
-											   ECataclysmDungeonPlace::WarField, ECataclysmDungeonPlace::LavaIslands})
+	for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField,
+											   ECataclysmDungeonPlace::LavaIslands, ECataclysmDungeonPlace::DeathVillage})
 	{
 		TMap<FName, int32> Seen;
 		int32 Fewest = MAX_int32;
@@ -277,6 +277,9 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 			FCataclysmDungeon Dungeon = Run->Dungeons[0];
 			Dungeon.SubType = ECataclysmDungeonSubType::None;
 			Dungeon.Type = ECataclysmDungeonType::Basic;
+			// A CARVED DUNGEON THAT DEATH SENT IS GIVEN THE VILLAGE AS ITS PLACE in two cases of three when its rows are drawn
+			// (`FCataclysmDungeon::PlaceItIsMadeAs`), and Death is in this run: the dungeon is one Celestial sent, which has no place of its own.
+			Dungeon.Cataclysm = ECataclysmType::Celestial;
 			Dungeon.Place = Place;
 			Run->GiveModifiers(Dungeon);
 			Fewest = FMath::Min(Fewest, Dungeon.Modifiers.Num());
@@ -311,8 +314,8 @@ bool FCataclysmOpenGroundDrawsTest::RunTest(const FString&)
 	}
 	for (const bool bHorde : {true, false})
 	{
-		for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown,
-												   ECataclysmDungeonPlace::WarField, ECataclysmDungeonPlace::LavaIslands})
+		for (const ECataclysmDungeonPlace Place : {ECataclysmDungeonPlace::Carved, ECataclysmDungeonPlace::VoidTown, ECataclysmDungeonPlace::WarField,
+												   ECataclysmDungeonPlace::LavaIslands, ECataclysmDungeonPlace::DeathVillage})
 		{
 			int32 Carried = 0;
 			int32 Fewest = MAX_int32;

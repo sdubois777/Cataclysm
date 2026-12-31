@@ -148,6 +148,13 @@ struct FCataclysmGroundLookRow
 	/** How deep such a way looks; `DepthCm` is what the skill breaks elsewhere. */
 	float WayDepthCm = 0.0f;
 
+	/**
+	 * Above nought: the floor dents under whoever its blow LANDED ON, this wide and for so long, where that one stood when it was struck (the War
+	 * Fist's Haymaker). A blow that lands on nobody opens nothing: `OpenUnderTheStruck`.
+	 */
+	float UnderTheStruckCm = 0.0f;
+	float UnderTheStruckSeconds = 0.0f;
+
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
 };
@@ -204,6 +211,9 @@ public:
 	/** Break it open where a strike's blow came down, for a skill whose row says so; it closes by itself. */
 	static ACataclysmGroundLook* OpenWhereItStruck(AActor& User, FName SkillRow, const FVector& From, const FVector& Toward,
 												   FName DamageType);
+
+	/** Under one that its blow landed on, where it stood, for a skill whose row says so; its picture's long side lies the way the blow went. It closes by itself. */
+	static ACataclysmGroundLook* OpenUnderTheStruck(AActor& User, FName SkillRow, const FVector& WhereItStood, const FVector& TheBlowWent, FName DamageType);
 
 	/** The same at a place, as wide as `RadiusCm`, for a strike that leaves no terrain there. It closes after so many seconds. */
 	static constexpr float ForAWhileSeconds = 1.2f;

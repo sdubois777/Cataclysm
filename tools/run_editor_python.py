@@ -338,9 +338,9 @@ ALLOW_RENDERING = "-AllowCommandletRendering"
 OLDER_FBX_IMPORTER = "-dpcvars=Interchange.FeatureFlags.Import.FBX=0"
 
 
-def editor_command(script: pathlib.Path, log: pathlib.Path, allow_rendering: bool) -> list[str]:
+def editor_command(script: pathlib.Path, log: pathlib.Path, allow_rendering: bool, plugins: tuple = ()) -> list[str]:
     """What starts an editor that runs `script` and writes its log to `log`. `run_editor_shares.py` starts its editors
-    with this too."""
+    with this too. `plugins` are engine plug-ins the project leaves off and this one run needs (`-EnablePlugins=`)."""
     # `-script=` MUST be absolute. A relative path resolves from the engine's own
     # binaries directory, not from here, and fails with `Could not load Python
     # file 'C:/Program Files/.../Engine/Binaries/tools/...'`.
@@ -349,7 +349,8 @@ def editor_command(script: pathlib.Path, log: pathlib.Path, allow_rendering: boo
             "-unattended", "-nopause", "-nosplash",
             # NO MCP SERVER IN THIS EDITOR EITHER: it started one on port 8000 like the test editor (the forge's asset
             # run, 2026-11-19). `unreal_build.MCP_SERVER_OFF` says why. Issue #2745.
-            MCP_SERVER_OFF, OLDER_FBX_IMPORTER, *([ALLOW_RENDERING] if allow_rendering else [])]
+            MCP_SERVER_OFF, OLDER_FBX_IMPORTER, *([ALLOW_RENDERING] if allow_rendering else []),
+            *([f"-EnablePlugins={','.join(plugins)}"] if plugins else [])]
 
 
 def read_log_of_success(script: pathlib.Path, log: pathlib.Path) -> str:
@@ -382,7 +383,7 @@ def read_log_of_success(script: pathlib.Path, log: pathlib.Path) -> str:
 
 
 def run(script: pathlib.Path, timeout: float = 1800.0,
-        changes: list[tuple[str, str]] | None = None, allow_rendering: bool = False) -> str:
+        changes: list[tuple[str, str]] | None = None, allow_rendering: bool = False, plugins: tuple = ()) -> str:
     """Run one script inside the editor and return what the log said.
 
     The log is deleted first, so a run that writes nothing cannot be mistaken for
@@ -413,7 +414,7 @@ def run(script: pathlib.Path, timeout: float = 1800.0,
             "run this again.") from locked
 
     subprocess.run(
-        editor_command(script, RUN_LOG, allow_rendering),
+        editor_command(script, RUN_LOG, allow_rendering, plugins),
         capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False,
         creationflags=BELOW_NORMAL)
 
@@ -438,6 +439,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-rendering", action="store_true",
                         help="give the editor a renderer (-AllowCommandletRendering); "
                              "the material generators need it")
+    parser.add_argument("--enable-plugins", default="",
+                        help="engine plug-ins this run needs and the project leaves off, with commas between them "
+                             "(-EnablePlugins=); generate_player_bodies.py reads Epic's materials out of two")
     args = parser.parse_args(argv)
 
     script = pathlib.Path(args.script)
@@ -446,7 +450,8 @@ def main(argv: list[str] | None = None) -> int:
 
     changes: list[tuple[str, str]] = []
     try:
-        run(script, timeout=args.timeout, changes=changes, allow_rendering=args.allow_rendering)
+        plugins = tuple(one for one in args.enable_plugins.split(",") if one)
+        run(script, timeout=args.timeout, changes=changes, allow_rendering=args.allow_rendering, **({"plugins": plugins} if plugins else {}))
     except CannotRunEditorScript as failure:
         # Not prefixed with "did not run": one of the three failures is a script
         # that ran and reported errors, and saying it did not run would be false.

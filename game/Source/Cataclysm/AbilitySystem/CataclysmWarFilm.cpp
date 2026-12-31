@@ -125,6 +125,13 @@ namespace CataclysmWarFilm
 	{
 		To.Add(TEXT("basic"), 2.8f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f)},
 			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.9f, ESlot::BasicAttack}, FAct{1.6f, ESlot::BasicAttack}});
+		// THE SAME AT THREE ATTACKS A SECOND: seven cuts, each begun as the one before ends. The clip then plays at 2.1 times its speed
+		// (the fastest, 2.5, needs about 3.6 attacks a second), and its own blend-out begins before the blade is fast: the band has to run
+		// to its end all the same, its front at the blade (`UCataclysmSwingBandComponent::TickComponent`).
+		To.Add(TEXT("basic_fast"), 3.0f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{0.54f, ESlot::BasicAttack}, FAct{0.88f, ESlot::BasicAttack}, FAct{1.22f, ESlot::BasicAttack},
+				FAct{1.56f, ESlot::BasicAttack}, FAct{1.9f, ESlot::BasicAttack}, FAct{2.24f, ESlot::BasicAttack}})
+			.HeldAtAttackSpeed = 3.0f;
 		// SPARKS JUMP FROM THE SMALL SHIELD at every attack made in it.
 		To.Add(TEXT("combat_stance"), 4.0f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Dark(0.0, 40.0, -90.0f), FStand{FAt(170.0, 90.0), 180.0f}},
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.5f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}});

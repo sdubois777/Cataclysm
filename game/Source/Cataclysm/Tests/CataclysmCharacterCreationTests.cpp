@@ -9,6 +9,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmCharacterCreationWidget.h"
+#include "Interface/CataclysmCharacterLookPanel.h"
 #include "Interface/CataclysmCharacterSelectWidget.h"
 #include "Interface/CataclysmNewCharacterWidget.h"
 #include "Player/CataclysmGameInstance.h"
@@ -1407,6 +1408,10 @@ bool FCataclysmNewCharacterHandOverTest::RunTest(const FString&)
 	Screen->SetSoloSelfFound(true);
 	const bool bOnline = Screen->ChoosePopulation(ECataclysmPopulation::Online);
 	const FString OnlineWhy = Screen->CreationRefusalText();
+	// THE LOOK, chosen as the panel at the right chooses it, 2026-12-30.
+	TestTrue(TEXT("set-up: a woman"), Screen->LookChoices()->Choose(ECataclysmLookGroup::Sex, FName(TEXT("Woman"))));
+	TestTrue(TEXT("set-up: with long hair"), Screen->LookChoices()->Choose(ECataclysmLookGroup::Hair, FName(TEXT("L_Straight"))));
+	Screen->LookChoices()->SetHeightCm(166);
 	const bool bConfirmed = Screen->ConfirmInto(Instance);
 	const FCataclysmPendingCreation& Handed = Instance->PendingCreation;
 
@@ -1431,6 +1436,9 @@ bool FCataclysmNewCharacterHandOverTest::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmLethality::Hardcore));
 	TestTrue(TEXT("its Solo Self-Found flag"), Handed.Partition.bSoloSelfFound);
 	TestEqual(TEXT("offline"), static_cast<int32>(Handed.Partition.Population), static_cast<int32>(ECataclysmPopulation::Offline));
+	TestTrue(TEXT("its look, the one chosen"), Handed.Look == Screen->LookChoices()->GetLook());
+	TestTrue(TEXT("a woman of 166 cm with long hair"), Handed.Look.IsWoman() && Handed.Look.HeightCm == 166
+				 && Handed.Look.Hair == FName(TEXT("L_Straight")));
 	TestEqual(TEXT("its weapon type"), Handed.WeaponType, FName(TEXT("Sword")));
 	TestEqual(TEXT("its damage type"), Handed.DamageType, FName(TEXT("War")));
 	// THE CAPITAL SINCE ISSUE #2733 SLICE 2, the sandbox until then: "Character select's Start and Continue go there"

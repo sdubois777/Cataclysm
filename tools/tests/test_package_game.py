@@ -412,7 +412,7 @@ def test_the_sweep_finds_the_paths_it_exists_to_find():
     for expected in (
         "/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Idle",
         "/Game/Wraith/Mesh/SK_Wraith",
-        "/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1",
+        "/Game/Models/Weapons/Sword/SM_Weapon_Sword",
         "/Game/Interface/WBP_CharacterSelect",
         "/Game/Maps/L_Dungeon",
         "/Game/Input/IMC_KeyboardMovement",
@@ -445,11 +445,22 @@ def test_the_lobbed_shots_models_are_swept_and_their_folders_are_cooked():
     for model in (
         "/Game/ParagonRampage/FX/Meshes/Debris/SM_Boulders_1",
         "/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh/SM_DemoPotionBottle",
-        "/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1",
+        "/Game/Models/Weapons/Sword/SM_Weapon_Sword",
         "/Game/ParagonSevarog/FX/Meshes/Shapes/SM_Sevarog_Comet_v1",
     ):
         assert model in found, f"the sweep does not find {model}"
         assert package_game.is_cooked(model, settings), f"{model}'s folder is not cooked"
+
+
+def test_the_players_own_bodies_are_swept_and_their_folder_is_cooked():
+    """The player's bodies, heads, hair and the pictures on the new character's buttons lie in `/Game/PlayerBodies` and are
+    found by path at run time (`CataclysmPlayerFigure.cpp`): without the folder's line a packaged game has no player to show."""
+    settings = package_game.read_settings(GAME_DIR)
+    found = {package_game.package_of(path) for path in package_game.swept_paths(GAME_DIR)}
+    for body in ("/Game/PlayerBodies/Man/SKM_Man", "/Game/PlayerBodies/Woman/SKM_Woman"):
+        assert body in found, f"the sweep does not find {body}"
+        assert package_game.is_cooked(body, settings), f"{body}'s folder is not cooked"
+    assert package_game.is_cooked("/Game/PlayerBodies/ManB/SKM_ManB", settings), "a head's folder is not cooked"
 
 
 def test_every_path_the_game_loads_by_text_is_cooked():

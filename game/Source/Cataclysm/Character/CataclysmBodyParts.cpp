@@ -18,6 +18,32 @@
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
+namespace CataclysmBodyPartsAsMade
+{
+	/** By how much the body is drawn larger than the rules know it: `ACataclysmCharacterBase::FigureScale`. */
+	static double DrawnLargerBy(const USkeletalMeshComponent& Body)
+	{
+		const ACataclysmCharacterBase* const Its = Cast<ACataclysmCharacterBase>(Body.GetOwner());
+		return Its ? static_cast<double>(Its->FigureScale()) : 1.0;
+	}
+
+	/**
+	 * Where the body stands AS THE RULES KNOW IT: a player's height is for the eye only, so its arms and legs are struck where and as
+	 * large as the body was made, the same for everybody. The body's own origin is its feet, which do not move.
+	 */
+	static FTransform AsTheRulesKnowIt(const USkeletalMeshComponent& Body, const FTransform& InWorld)
+	{
+		const double LargerBy = DrawnLargerBy(Body);
+		if (LargerBy == 1.0)
+		{
+			return InWorld;
+		}
+		FTransform Known = InWorld;
+		Known.SetScale3D(InWorld.GetScale3D() / LargerBy);
+		return Known;
+	}
+}
+
 /** One part: the shapes one bone carries, made at the size the bone had. */
 struct FCataclysmBodyShapes::FPart
 {
@@ -145,15 +171,16 @@ void FCataclysmBodyShapes::BringUpToDate(const USkeletalMeshComponent& Body)
 		return;
 	}
 	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
-	const FVector Scale = Body.GetComponentScale();
 	bReachKnown = true;
 	KnownForPose = Body.GetBoneTransformRevisionNumber();
 	KnownForBones = Bones.GetData();
 	KnownForModel = Body.GetSkinnedAsset();
-	KnownForScale = Scale;
+	// THE SIZE IT IS DRAWN AT is what makes a reach old; THE SIZE THE RULES KNOW is what the parts are made at.
+	KnownForScale = Body.GetComponentScale();
 
 	ReachCm = 0.0;
-	const FTransform& InWorld = Body.GetComponentTransform();
+	const FTransform InWorld = CataclysmBodyPartsAsMade::AsTheRulesKnowIt(Body, Body.GetComponentTransform());
+	const FVector Scale = InWorld.GetScale3D();
 	for (FPart& Part : Parts)
 	{
 		if (!Bones.IsValidIndex(Part.Bone))
@@ -201,7 +228,7 @@ bool FCataclysmBodyShapes::TouchedBySphere(const USkeletalMeshComponent& Body, c
 	}
 	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
 	// WHERE THE RULES HAVE IT, and not where a push is still seen to carry it.
-	const FTransform InWorld = FCataclysmBodySlide::StandsByTheRules(Body);
+	const FTransform InWorld = CataclysmBodyPartsAsMade::AsTheRulesKnowIt(Body, FCataclysmBodySlide::StandsByTheRules(Body));
 	const Chaos::FSphere Sphere(Chaos::FVec3(0.0), RadiusCm);
 	const Chaos::FRigidTransform3 SphereAt(Centre, FQuat::Identity);
 	bool bTouched = false;
@@ -253,7 +280,7 @@ bool FCataclysmBodyShapes::MetByRay(const USkeletalMeshComponent& Body, const FV
 		return false;
 	}
 	const TArray<FTransform>& Bones = Body.GetComponentSpaceTransforms();
-	const FTransform InWorld = FCataclysmBodySlide::StandsByTheRules(Body);
+	const FTransform InWorld = CataclysmBodyPartsAsMade::AsTheRulesKnowIt(Body, FCataclysmBodySlide::StandsByTheRules(Body));
 	bool bMet = false;
 	for (const FPart& Part : Parts)
 	{

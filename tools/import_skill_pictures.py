@@ -40,15 +40,16 @@ def stop(why: str) -> None:
     raise SystemExit(1)
 
 
-def bring(name: str) -> None:
+def bring(name: str, file: pathlib.Path, folder: str = FOLDER) -> None:
+    """One picture into one asset, with `SETTINGS`. The items' pictures come in by it too (`import_item_pictures.py`)."""
     task = unreal.AssetImportTask()
-    for key, value in {"filename": str(skill_pictures.SOURCE / f"{name}.jpg"), "destination_path": FOLDER, "destination_name": name,
+    for key, value in {"filename": str(file), "destination_path": folder, "destination_name": name,
                        "automated": True, "replace_existing": True, "save": False}.items():
         task.set_editor_property(key, value)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    texture = unreal.EditorAssetLibrary.load_asset(f"{FOLDER}/{name}")
+    texture = unreal.EditorAssetLibrary.load_asset(f"{folder}/{name}")
     if not isinstance(texture, unreal.Texture2D):
-        stop(f"{name}.jpg was not imported")
+        stop(f"{file} was not imported")
     if (texture.blueprint_get_size_x(), texture.blueprint_get_size_y()) != (skill_pictures.SIZE, skill_pictures.SIZE):
         stop(f"{name} has {texture.blueprint_get_size_x()} by {texture.blueprint_get_size_y()} dots")
     for key, value in SETTINGS.items():
@@ -66,7 +67,7 @@ def main() -> None:
     unreal.log(f"SkillPictures: {len(there)} pictures, {len(waiting)} to import")
     try:
         for name in waiting:
-            bring(name)
+            bring(name, skill_pictures.SOURCE / f"{name}.jpg")
             record[name] = skill_pictures.digest(skill_pictures.SOURCE / f"{name}.jpg")
             unreal.log(f"SkillPictures: made {name}")
     finally:

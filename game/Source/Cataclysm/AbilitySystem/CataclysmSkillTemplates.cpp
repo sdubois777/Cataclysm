@@ -3213,7 +3213,7 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	// THE SHIELD THE HAND DRAWS, through the table and lookup the buried weapon uses. Null without the art, and then
 	// the projectile's own effect is all that is drawn, which `SetBodyMesh` treats as normal.
 	float MeshScale = 1.0f;
-	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(SkillTags);
+	const FName Base = UCataclysmWeaponMeshes::WornAs(Self, UCataclysmBuriedWeapon::WeaponBaseFor(SkillTags), LooksAs());
 	UStaticMesh* Mesh = Base.IsNone()
 		? nullptr
 		: UCataclysmWeaponMeshes::MeshFor(UCataclysmWeaponMeshes::LoadTable(), Base, MeshScale);
@@ -3398,7 +3398,7 @@ void UCataclysmStrikeSkill::DropWhereItStopped(ACataclysmProjectile* Shot)
 		return;
 	}
 	Axe->WaitToBeFetched();
-	Axe->DrawLying(SkillTags, CameFrom);
+	Axe->DrawLying(UCataclysmBuriedWeapon::BaseOf(*Shot, SkillTags, LooksAs()), CameFrom);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was thrown and dropped at %s; %s fights unarmed until they walk over it."),
 		   *SkillName, *Where.ToCompactString(), *GetNameSafe(Self));
 }
@@ -3413,7 +3413,7 @@ void UCataclysmStrikeSkill::LodgeWhereItStopped(ACataclysmProjectile* Shot)
 	}
 	// IN THE SIDE IT CAME FROM: the thrower's side, as a buried axe is drawn in the side its throw came from.
 	const AActor* Thrower = Shot->GetOwner();
-	UCataclysmLodgedWeapon::LodgeIn(Struck, SkillTags, Thrower ? Thrower->GetActorLocation() : Shot->StartedAt, Left);
+	UCataclysmLodgedWeapon::LodgeIn(Struck, SkillTags, Thrower ? Thrower->GetActorLocation() : Shot->StartedAt, Left, UCataclysmBuriedWeapon::BaseOf(*Shot, SkillTags, LooksAs()));
 }
 
 namespace CataclysmStrikeSkillReach
@@ -6692,7 +6692,8 @@ void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot
 	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, as the buried axe does: `MeshFor` warns each
 	// time, which is every throw in a worktree without the art pack.
 	static TSet<FName> BasesWithNoMesh;
-	const FName Base = ThrownWeaponBaseFor(Tags);
+	const FName Base = UCataclysmWeaponMeshes::WornAs(Shot->GetOwner(), ThrownWeaponBaseFor(Tags), Row);
+	Shot->ThrownBase = Base;
 	if (Base.IsNone())
 	{
 		return;
@@ -8353,7 +8354,7 @@ void UCataclysmProjectileSkill::LeaveTheLanceAt(ACataclysmProjectile* Shot)
 	if (Marker && StandingLanceLooks.IsEmpty())
 	{
 		// ONLY WHERE THE SKILL SHOWS NONE OF ITS OWN, or it stands there twice.
-		UCataclysmLodgedWeapon::LodgeIn(Marker, SkillTags, Shot->StartedAt, Seconds);
+		UCataclysmLodgedWeapon::LodgeIn(Marker, SkillTags, Shot->StartedAt, Seconds, UCataclysmBuriedWeapon::BaseOf(*Shot, SkillTags, LooksAs()));
 	}
 
 	World->GetTimerManager().SetTimer(LanceStays, this, &UCataclysmProjectileSkill::LanceStayIsOver, Seconds,
@@ -8566,16 +8567,17 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 			{
 				LastOnly.Add(Last);
 			}
-			BuryInStruck(LastOnly);
+			BuryInStruck(LastOnly, Projectile);
 		}
 		else
 		{
-			BuryInStruck(Struck);
+			BuryInStruck(Struck, Projectile);
 		}
 		if (AActor* const Last = SticksInTheLast(SkillRow) && !ParamsNow().bReturns && SkipLandingsWithRows() <= 0 ? Projectile->LastEnemyTouched() : nullptr;
 			IsValid(Last))
 		{
-			UCataclysmLodgedWeapon::LodgeIn(Last, SkillTags, Path.Num() > 1 ? Path[Path.Num() - 2] : Projectile->StartedAt, SticksInTheLastSeconds);
+			UCataclysmLodgedWeapon::LodgeIn(Last, SkillTags, Path.Num() > 1 ? Path[Path.Num() - 2] : Projectile->StartedAt, SticksInTheLastSeconds,
+											UCataclysmBuriedWeapon::BaseOf(*Projectile, SkillTags, LooksAs()));
 		}
 
 		// AND A WEAPON THAT STRUCK NOBODY COMES BACK TO THE THROWER, WHEN A ROW SAYS SO: "With no enemy in reach, your
@@ -8593,6 +8595,7 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 				Back.SkillTags = SkillTags;
 				Back.CastBy = FreeRepeatCastBy;
 				Back.SkillRow = UCataclysmSkillLevels::RowThatLevels(this);
+				Back.Base = UCataclysmBuriedWeapon::BaseOf(*Projectile, SkillTags, LooksAs());
 				Back.SkillName = SkillName;
 				Back.KillFervour = Params.KillFervour;
 				Back.StatedAilment = Params.Ailment;
@@ -9505,7 +9508,7 @@ bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 	return Super::CanBeInterruptedByAHit();
 }
 
-int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
+int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck, const ACataclysmProjectile* Shot)
 {
 	if (Struck.IsEmpty() || Params.OnDeathRangeCm <= 0.0f
 		|| !UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Leap")))
@@ -9544,6 +9547,10 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 		// AND THE SKILL'S NAME, FOR THE LINES EACH LEAP WRITES, AND THE WEAPON DRAWN IN WHAT IT STRUCK, its blade
 		// toward the creature from where the use was cast. Issue #2872: "nothing shows the axe leaping".
 		Left->SkillName = SkillName;
+		if (Shot)
+		{
+			Left->Base = UCataclysmBuriedWeapon::BaseOf(*Shot, SkillTags, LooksAs());
+		}
 		// AND WHAT EACH HOST IT LEAVES DEAD PAYS, AND THE AILMENT EACH NEW HOST IS GIVEN, from this row. Issue #2885, the
 		// Death draft's N6, slice DS3: Hungering Soul's `KillFervour=2` and `Ailment=Necrosis`. Nought and empty for
 		// every row that states neither, Harrower's among them, as `BuryIn` left them.
@@ -15061,10 +15068,7 @@ void UCataclysmMovementSkill::BeABodyAgain()
 	}
 	FCataclysmSkillBodies::Show(HiddenForTheFlight);
 	FCataclysmSkillVisuals::EndLasting(FlightEffects);
-	if (UPoseableMeshComponent* const Forming = FormingBody.Get())
-	{
-		Forming->DestroyComponent();
-	}
+	FCataclysmSkillBodies::TakeAway(FormingBody.Get());
 	FormingBody.Reset();
 }
 
@@ -20189,7 +20193,7 @@ void UCataclysmMovementSkill::ShowTheDecoy(ACataclysmMinion& Decoy) const
 	// IT STANDS ON THE SAME FLOOR AS THE USER DID, whatever the height of a minion's own body.
 	const float PlayersHalfCm = Player->GetSimpleCollisionHalfHeight();
 	const FVector Higher(0.0, 0.0, PlayersHalfCm - Decoy.GetSimpleCollisionHalfHeight());
-	if (UPoseableMeshComponent* const Figure = FCataclysmSkillBodies::StandIn(Decoy, *Player, Type))
+	if (USkinnedMeshComponent* const Figure = FCataclysmSkillBodies::StandIn(Decoy, *Player, Type))
 	{
 		Figure->AddWorldOffset(Higher);
 		for (UMeshComponent* const Part : ItsOwn)

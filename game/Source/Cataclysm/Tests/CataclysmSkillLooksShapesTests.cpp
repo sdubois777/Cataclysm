@@ -312,14 +312,20 @@ bool FCataclysmLooksLayersTest::RunTest(const FString&)
 	Mesh.MaterialSlotsOverlayMaterial = {OfAPart};
 	const auto Seen = [&Mesh]() { return Mesh.GetOverlayMaterial(); };
 
-	UMaterialInterface* Stripe = FLayers::PutOn(Mesh, *Plain, TEXT("Stripe"));
+	// THE BODY'S OWN INSTANCE OF A LAYER: on one mesh, as here, the layer has no other.
+	const auto Bodys = [](const FCataclysmLayerPaint& Layer) -> UMaterialInterface*
+	{
+		const TArray<UMaterialInstanceDynamic*> All = Layer.Instances();
+		return All.Num() > 0 ? All[0] : nullptr;
+	};
+	UMaterialInterface* Stripe = Bodys(FLayers::PutOn(Mesh, *Plain, TEXT("Stripe")));
 	TestTrue(TEXT("the first is seen"), Stripe && Seen() == Stripe);
 	TestTrue(TEXT("and no part's own hides it"), Mesh.MaterialSlotsOverlayMaterial.IsEmpty());
-	UMaterialInterface* Rime = FLayers::PutOn(Mesh, *Plain, TEXT("Rime"));
+	UMaterialInterface* Rime = Bodys(FLayers::PutOn(Mesh, *Plain, TEXT("Rime")));
 	TestTrue(TEXT("**THEN THE ONE PUT ON LAST**"), Rime != Stripe && Seen() == Rime);
-	UMaterialInterface* Flash = FLayers::PutOn(Mesh, *Plain, TEXT("Flash"), 0.2f);
+	UMaterialInterface* Flash = Bodys(FLayers::PutOn(Mesh, *Plain, TEXT("Flash"), 0.2f));
 	TestTrue(TEXT("**A FLASH WINS**"), Seen() == Flash);
-	TestTrue(TEXT("put on again, the first keeps its layer"), FLayers::PutOn(Mesh, *Plain, TEXT("Stripe")) == Stripe);
+	TestTrue(TEXT("put on again, the first keeps its layer"), Bodys(FLayers::PutOn(Mesh, *Plain, TEXT("Stripe"))) == Stripe);
 	TestTrue(TEXT("and does not hide the flash"), Seen() == Flash);
 	CataclysmTestWorld::RunClock(World, 0.1f);
 	FLayers::PutOn(Mesh, *Plain, TEXT("Flash"), 0.2f);
@@ -1974,7 +1980,8 @@ bool FCataclysmLooksLodgedTest::RunTest(const FString&)
 {
 	const FBoxSphereBounds Bounds(FVector(0.0, 0.0, 40.0), FVector(15.0, 3.0, 40.0), 45.0);
 	const FVector Where(100.0, 50.0, 120.0);
-	for (const TCHAR* const Base : {TEXT("Weapon_Axe"), TEXT("Weapon_Dagger")})
+	// A CLEAVER IS AN AXE THOUGH ITS NAME DOES NOT END SO, a Maul a hammer, and a Kris a dagger.
+	for (const TCHAR* const Base : {TEXT("Weapon_Axe"), TEXT("Weapon_Axe_Cleaver"), TEXT("Weapon_Warhammer_Maul"), TEXT("Weapon_Dagger"), TEXT("Weapon_Dagger_Kris")})
 	{
 		// WITHOUT A TABLE no row turns the grip, and the base's name alone says whether it has a point.
 		const FTransform Sits = UCataclysmWeaponMeshes::LodgedFor(nullptr, FName(Base), Bounds, 1.5f, Where, FVector::ForwardVector);

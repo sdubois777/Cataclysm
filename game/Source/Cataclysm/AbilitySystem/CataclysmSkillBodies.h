@@ -6,7 +6,7 @@
 
 class AActor;
 class ACharacter;
-class UPoseableMeshComponent;
+class USkinnedMeshComponent;
 class UPrimitiveComponent;
 class UStaticMeshComponent;
 
@@ -19,8 +19,14 @@ class UStaticMeshComponent;
  */
 struct CATACLYSM_API FCataclysmSkillBodies
 {
-	/** Echo: `On` shows a copy of `Of` made of embers, in the pose it has now. Null when the body has no mesh. */
-	static UPoseableMeshComponent* StandIn(AActor& On, const ACharacter& Of, FName DamageType);
+	/**
+	 * Echo: `On` shows a copy of `Of` made of embers, in the pose it has now. Null when the body has no mesh.
+	 * OF A FIGURE OF THE PLAYER'S OWN IT IS THE WHOLE PERSON (`CataclysmPlayerFigure::CopyOf`): what is given back is the copy's
+	 * body, and its head, hair and clothes hang on it and move with it. `TakeAway` takes all of it away.
+	 */
+	static USkinnedMeshComponent* StandIn(AActor& On, const ACharacter& Of, FName DamageType);
+	/** Takes a copy that `StandIn` or `FormAgain` gave away again, with every mesh that hangs on it. Nothing for null. */
+	static void TakeAway(USkinnedMeshComponent* Copy);
 
 	/** Whether this skill's own look of the mark it leaves (`Mark`) shows the user itself, so that no copy of embers stands there. */
 	static bool LeavesItsOwnFigure(FName SkillRow);
@@ -70,7 +76,7 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	static void Show(TArray<TWeakObjectPtr<UPrimitiveComponent>>& Hidden);
 
 	/** A copy of `Body` on itself that forms out of ash within `Seconds`, from the feet up. Null as `StandIn`. */
-	static UPoseableMeshComponent* FormAgain(ACharacter& Body, FName DamageType, float Seconds);
+	static USkinnedMeshComponent* FormAgain(ACharacter& Body, FName DamageType, float Seconds);
 
 	/** Whether this skill lays a glow on its user for as long as it lasts. */
 	static bool Heats(FName SkillRow);
@@ -140,6 +146,8 @@ struct CATACLYSM_API FCataclysmSkillBodies
 
 	/** The materials. */
 	static constexpr const TCHAR* EmbersPath = TEXT("/Game/Effects/Materials/M_FX_BodyEmbers.M_FX_BodyEmbers");
+	/** The embers' form for hair made of cards. `CataclysmPlayerFigure::ForCards` finds it by this name, so it is loaded with the embers. */
+	static constexpr const TCHAR* EmbersOnCardsPath = TEXT("/Game/Effects/Materials/MI_FX_BodyEmbers_Cards.MI_FX_BodyEmbers_Cards");
 	static constexpr const TCHAR* WeaponHeatPath = TEXT("/Game/Effects/Materials/M_FX_WeaponHeat.M_FX_WeaponHeat");
 	static constexpr const TCHAR* HeatPath = TEXT("/Game/Effects/Materials/M_FX_BodyHeat.M_FX_BodyHeat");
 };

@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "CataclysmBuriedWeapon.generated.h"
 
+class ACataclysmProjectile;
 class UStaticMeshComponent;
 class USceneComponent;
 
@@ -169,7 +170,7 @@ public:
 	bool DrawIn(const FVector& CameFrom);
 
 	/**
-	 * What `DrawIn` does, for any host and any skill's tags: draw the weapon `InSkillTags` name (`WeaponBaseFor`) in
+	 * What `DrawIn` does, for any host and any weapon: draw `InBase`, the weapon that is worn (`UCataclysmWeaponMeshes::WornAs`), in
 	 * `Host`, its blade toward the host's middle from `CameFrom`, into `InOutDrawn`, which is made and attached to the host
 	 * on the first call and moved on later ones. ON THE NEAREST PART OF ITS BODY (`PartNearest`), so that it goes with a body
 	 * that is dragged, thrown, staggers or falls (ordered by the coordinating session 2026-12-23). Shared with `UCataclysmLodgedWeapon` (Gravepoint's thrown dagger,
@@ -177,8 +178,10 @@ public:
 	 *
 	 * @return whether a weapon is drawn: false without the mesh, as `DrawIn`
 	 */
-	static bool DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags, const FVector& CameFrom,
-							 TObjectPtr<UStaticMeshComponent>& InOutDrawn);
+	static bool DrawWeaponIn(AActor* Host, FName InBase, const FVector& CameFrom, TObjectPtr<UStaticMeshComponent>& InOutDrawn);
+
+	/** The base of the weapon a shot is, or of the one its thrower wears for a skill with these tags when it is drawn as none. */
+	static FName BaseOf(const ACataclysmProjectile& Shot, const FGameplayTagContainer& InSkillTags, FName InSkillRow);
 
 	/** The bone of a creature's drawn body nearest a place, and that body; its root and no bone for one without a body. */
 	static USceneComponent* PartNearest(const AActor& Host, const FVector& Where, FName& OutBone);
@@ -238,6 +241,10 @@ public:
 	 */
 	UPROPERTY()
 	FName SkillRow;
+
+	/** The base it is drawn as: `BuryIn` asks what the thrower wears, the throwing skill names the one that flew, and a leap carries it on. */
+	UPROPERTY()
+	FName Base;
 
 	/**
 	 * The Fervour each host it leaves dead pays its thrower, or nought. Issue #2885, the Death draft's N6, slice DS3:
@@ -334,6 +341,7 @@ struct FCataclysmReturningWeapon
 	FGameplayTagContainer SkillTags;
 	TWeakObjectPtr<AActor> CastBy;
 	FName SkillRow;
+	FName Base;
 	FString SkillName;
 	float KillFervour = 0.0f;
 	FString StatedAilment;

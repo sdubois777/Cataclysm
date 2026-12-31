@@ -16,6 +16,13 @@ A part of the mode `close` shows at a third of the speed. A list that is longer 
 starts. The game is started once for each weapon. With `"right_hand": "Sword"` in every part of a weapon, that one is worn in the right hand
 and the part's own in the left. With `"own_bodies": true` beside `parts` hounds stand where the scenes ask for a bought body: for a folder without those.
 
+THE PLAYER'S OWN FIGURE IN PLAY: `"look": "<Face>,<height cm>,<weight>,<muscle>,<hair>,<hair colour>,<beard>,<skin tone>,<eye colour>"`
+beside `parts` gives the player that look (`CataclysmPlayerFigure::Dress`) and adds the scenes `in_play` and `in_play_near` to the
+weapon's own: it stands, turns, runs, strikes, is struck, changes its weapon, strikes with its fists, dies, comes back and takes the
+stairs. `"plugins": ["MetaHumanCharacter", "MetaHumanCrowd"]` starts the game with engine plug-ins the project leaves off, which the
+looks' materials lie in until they are copies of our own. A run whose log says that a material is drawn grey (`GREY_MATERIAL`) fails:
+only a game run shows it, the editor sets the missing flag by itself.
+
 THE FILM STANDS ON THE GAME'S OWN FLOOR, whose dark stone is `Content/Models/Dungeon`. `STONE` is the older, paler one of our own pictures
 (`tools/generate_film_stone.py`), from the days when the game's floor was bright grey blocks. It is laid only when `CATACLYSM_FILMS_ON_PALE_STONE` is set,
 to compare with a film from before 2026-12-25: on it a floor's darkening looks far stronger than a player sees it.
@@ -71,6 +78,9 @@ TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "ev
 WARNED_AT = {"emberpierce": 0.8, "ashwalk": 0.5, "echo": 1.93, "everywhere_at_once": 1.4, "slipstream": 1.4}
 #: What today's drawing is made of, one file of each.
 OLDER_PACKS = ("Vefects/Easy_Shockwaves_VFX/Shared/Meshes/SM_VFX_In_Out_Cyl_01.uasset", "Knife_light/Mesh/SM_slash.uasset")
+#: What the game's log says when it draws the engine's grey in place of a material: one that lacks the flag for skeletal meshes or
+#: for morph targets, or one that did not compile.
+GREY_MATERIAL = ("missing usage flag", "Failed to compile Material")
 #: From the best to the smallest: tried in this order until the file is small enough.
 MP4_QUALITY = (17, 20, 23, 27, 31)
 GIF_SIZES = ((1200, 25), (1200, 20), (960, 20), (960, 15), (800, 15), (640, 12))
@@ -257,10 +267,20 @@ def run_parts(root: pathlib.Path, folder: pathlib.Path, film: dict) -> int:
         log = play(root, folder / weapon, modes, ",".join(takes),
                    f"-CataclysmSkillFilmType={film['type']} -CataclysmSkillFilmWeapon={weapon}"
                    + (f" -CataclysmSkillFilmRightHand={right}" if right else "")
-                   + (" -CataclysmSkillFilmOwnBodies" if film.get("own_bodies") else ""))
+                   + (" -CataclysmSkillFilmOwnBodies" if film.get("own_bodies") else "")
+                   + (f" -CataclysmSkillFilmLook={film['look']}" if film.get("look") else "")
+                   + (f" -EnablePlugins={','.join(film['plugins'])}" if film.get("plugins") else ""))
         print("\n".join(line[-300:] for line in log.splitlines() if "SKILL FILM" in line and "ACT" not in line and "BODY" not in line))
-        done = done and "SKILL FILM: done" in log
+        grey = grey_materials(log)
+        if grey:
+            print(f"{weapon}: {len(grey)} lines of the log say that a material is drawn grey. The first:\n" + "\n".join(grey[:5]))
+        done = done and "SKILL FILM: done" in log and not grey
     return 0 if join_parts(folder, film) and done else 1
+
+
+def grey_materials(log: str) -> list[str]:
+    """The lines of a game's log that say a material is drawn as the engine's grey."""
+    return [line[-300:] for line in log.splitlines() if any(sign in line for sign in GREY_MATERIAL)]
 
 
 def a_folder_of_its_own(folder: pathlib.Path) -> bool:

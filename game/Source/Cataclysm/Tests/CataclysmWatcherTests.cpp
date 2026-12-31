@@ -461,7 +461,7 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherRisesTest, "Cataclysm.Watcher.ItGetsUpOn
 	return true;
 }
 
-CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndThoseOfFiveCreaturesHaveEveryBoneAndClipTheTableNames")
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndThoseOfSevenCreaturesHaveEveryBoneAndClipTheTableNames")
 {
 	// THE LIGHT OF THEIR EYES needs no body.
 	FCataclysmVoidLight Light;
@@ -480,7 +480,7 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAn
 			 GetDefault<ACataclysmWatcherCharacter>()->HitReactionClipPaths.IsEmpty());
 	for (const FCataclysmVoidBody* Body : {&FCataclysmVoidBodies::Watcher(), &FCataclysmVoidBodies::Angler(), &FCataclysmVoidBodies::Gorge(),
 										   &FCataclysmVoidBodies::Splinterer(), &FCataclysmVoidBodies::Pallbearer(),
-										   &FCataclysmVoidBodies::Nailer()})
+										   &FCataclysmVoidBodies::Nailer(), &FCataclysmVoidBodies::Unburied(), &FCataclysmVoidBodies::WalkingGrave()})
 	{
 		TestFalse(TEXT("it wears its own"), Body->bStandsIn);
 		const USkeletalMesh* Mesh = Cast<USkeletalMesh>(FSoftObjectPath(Body->MeshPath).TryLoad());

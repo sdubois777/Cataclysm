@@ -11,6 +11,7 @@
 
 #include "Cataclysm.h"
 #include "Character/CataclysmPlayerBuild.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmMadnessSpread.h"
@@ -48,6 +49,7 @@
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSwingBand.h"
 // For the Cataclysm.ShowStacks console command. Issue #1002.
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -339,6 +341,11 @@ ACataclysmPlayerCharacter::ACataclysmPlayerCharacter()
 	// THROUGH `MakeHand`, which the creatures that copy a player use too. Issue #2806.
 	RightHandWeapon = MakeHand(this, TEXT("RightHandWeapon"), UCataclysmWeaponMeshes::RightHandSocket);
 	LeftHandWeapon = MakeHand(this, TEXT("LeftHandWeapon"), UCataclysmWeaponMeshes::LeftHandSocket);
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(SwingBands); ++Index)
+	{
+		SwingBands[Index] = CreateDefaultSubobject<UCataclysmSwingBandComponent>(FName(*FString::Printf(TEXT("SwingBand%d"), Index)));
+		SwingBands[Index]->SetupAttachment(GetMesh());
+	}
 }
 
 UStaticMeshComponent* ACataclysmPlayerCharacter::MakeHand(ACharacter* Owner, FName Name, FName Socket)
@@ -477,7 +484,11 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 		// HELD BY ITS GRIP, AT ITS SCALE. The owner, 2026-11-27: "he's holding the greatsword by the tip.. instead of
 		// the handle". The row says which point of the mesh is its grip; `GripFor` puts that point on the socket. Set
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
-		Hand.Value->SetRelativeTransform(UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale));
+		// AS LARGE AS IT WAS MADE ON A FIGURE OF ANY HEIGHT: a body `CataclysmPlayerFigure::Dress` made taller would make the
+		// weapon larger and hold it farther from the hand. Nothing changes on a body nobody dressed.
+		const FTransform Grip = UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale);
+		const USkeletalMeshComponent* const Holder = Cast<USkeletalMeshComponent>(Hand.Value->GetAttachParent());
+		Hand.Value->SetRelativeTransform(Holder ? CataclysmPlayerFigure::HeldAtItsOwnSize(*Holder, Grip) : Grip);
 		// A WHIP'S LASH FALLS TO THE FLOOR AND DRAGS. The coil stays the hand's model and is not drawn. The owner, 2026-12-25.
 		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && UCataclysmWhipRopeComponent::IsAWhip(Worn->Base));
 	}
@@ -621,7 +632,7 @@ bool ACataclysmPlayerCharacter::PlayTheMovementOn(USkeletalMeshComponent* Mesh, 
 	// would begin after 0.05 and the weapon would be back at the side when the blow falls. AND WHAT LEADS INTO A RUN ends in that run.
 	const bool bToItsEnd = bInTheAir || Movement->Part == ECataclysmMovementPart::SetsOff;
 	AnimInstance->PlaySlotAnimationAsDynamicMontage(Clip, bLeft ? LeftHandSlotName : AttackSlotName,
-													AttackBlendInSeconds, AttackBlendOutSeconds, Rate, /*LoopCount=*/1,
+													AttackBlendInSeconds, AttackBlendOutAt(Rate), Rate, /*LoopCount=*/1,
 													Until < Whole ? Whole - Until : bToItsEnd ? 0.0f : -1.0f, Movement->From);
 	return true;
 }
@@ -662,6 +673,21 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 	LastSkillMovement = Movement;
 	bLastMovementWasTheLefts = bLeft;
 	FillTheHand();
+	// BOTH HANDS ON ONE WEAPON, on a body of the player's own: its left hand closes and is brought to the weapon while the movement
+	// plays, and lets go as the movement blends out. The grey figure has no such hands, and nothing is told.
+	if (bWearsALook && Movement->Hand == ECataclysmMovementHand::Both && Equipment && Equipment->TwoHandedOccupiesBothWeaponSlots())
+	{
+		const UAnimSequence* const Clip = FCataclysmSkillMovements::ClipAt(Movement->Path);
+		const TArray<FAnimMontageInstance*>& Begun = GetMesh()->GetAnimInstance()->MontageInstances;
+		if (Clip && !Begun.IsEmpty() && Begun.Last())
+		{
+			const float Whole = Clip->GetPlayLength();
+			const float Until = Movement->Until > 0.0f ? FMath::Min(Movement->Until, Whole) : Whole;
+			const float Rate = FMath::Max(Begun.Last()->GetPlayRate(), UE_KINDA_SMALL_NUMBER);
+			CataclysmPlayerFigure::MovesWithBothHands(*GetMesh(), FMath::Max((Until - Movement->From) / Rate - AttackBlendOutSeconds, 0.0f));
+		}
+	}
+	ShowTheSwingBand(SkillRow, *Movement, bLeft);
 	if (Movement->bLetsGo)
 	{
 		const float Strike = UCataclysmSwingTiming::MarkedStrikeSeconds(FCataclysmSkillMovements::ClipAt(Movement->Path));
@@ -678,6 +704,29 @@ bool ACataclysmPlayerCharacter::PlaySkillMovement(FName SkillRow, ECataclysmMove
 		LastStrikeBeganAt = Now;
 	}
 	return true;
+}
+
+void ACataclysmPlayerCharacter::ShowTheSwingBand(FName SkillRow, const FCataclysmSkillMovement& Movement, bool bLeft)
+{
+	// ONLY WHERE THE SKILL DRAWS ITS OWN EFFECTS: with them switched off, or not loaded yet, a swing shows what it showed before them.
+	if (!FCataclysmSwingLook::Find(SkillRow, Movement.Path) || !FCataclysmSkillVisuals::HasOwn(SkillRow))
+	{
+		return;
+	}
+	// THE MONTAGE JUST BEGUN, which the engine adds as the last: its position is the clip's seconds, at any speed of the attack.
+	const TArray<FAnimMontageInstance*>& Playing = GetMesh()->GetAnimInstance()->MontageInstances;
+	const UAnimMontage* const Its = Playing.IsEmpty() || !Playing.Last() ? nullptr : Playing.Last()->Montage.Get();
+	UCataclysmSwingBandComponent* const Band = SwingBands[SwingBandsBegun % UE_ARRAY_COUNT(SwingBands)];
+	// WHAT THE STRIKING HAND HOLDS: the band's front is where its tip is seen in each picture, and not where the clip's time says a blade
+	// is. An empty hand has no tip to read, and the band then goes by the clip.
+	const UStaticMeshComponent* const Holds = bLeft ? LeftHandWeapon : RightHandWeapon;
+	const UStaticMesh* const Model = Holds && Holds->IsVisible() ? Holds->GetStaticMesh() : nullptr;
+	const FVector Tip = Model ? UCataclysmSwingBandComponent::TipOf(Model->GetBoundingBox(), Holds->GetRelativeTransform()) : FVector::ZeroVector;
+	// THE FIGURE'S SIZE IS NOT SAID: the strip hangs on the mesh and is scaled with it, so a body of another height has a band of its size.
+	if (Its && Band && Band->Begin(SkillRow, Movement.Path, GetMesh(), Its, bLeft, Model ? Holds : nullptr, Tip))
+	{
+		++SwingBandsBegun;
+	}
 }
 
 const FCataclysmSkillMovement* ACataclysmPlayerCharacter::BasicOfWhatLasts(FName SkillRow) const
@@ -1026,7 +1075,7 @@ float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* 
 	// animation Blueprint is bound; see ResolveAnimationBlueprint, which also
 	// records what was tried first and why it did nothing.
 	AnimInstance->PlaySlotAnimationAsDynamicMontage(
-		Clip, AttackSlotName, AttackBlendInSeconds, AttackBlendOutSeconds,
+		Clip, AttackSlotName, AttackBlendInSeconds, AttackBlendOutAt(Rate),
 		Rate, /*LoopCount=*/1);
 	return ConnectsInSeconds;
 }
@@ -1321,10 +1370,62 @@ void ACataclysmPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason
 	Super::EndPlay(EndPlayReason);
 }
 
+void ACataclysmPlayerCharacter::WearLook()
+{
+	const ACataclysmPlayerState* const State = GetPlayerState<ACataclysmPlayerState>();
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (!State || !State->HasLook() || !Body)
+	{
+		return;
+	}
+	CataclysmPlayerFigure::Dress(*this, *Body, State->GetLook());
+	bWearsALook = true;
+	// A DEATH AND COMING BACK EACH MAKE THE BODY'S POST-PROCESS INSTANCE ANEW. The new one reads off the body whose it is and how
+	// much is on it (`CataclysmPlayerFigure::ReadOff`), so nothing is bound to that here.
+	// A FIGURE OF ITS OWN SIZE STEPS AT ITS OWN PACE, which is asked every tick; this character's tick is off while nothing needs it.
+	if (HasAFigureOfItsOwnSize())
+	{
+		SetActorTickEnabled(true);
+	}
+}
+
+float ACataclysmPlayerCharacter::FigureScale() const
+{
+	const USkeletalMeshComponent* const Body = GetMesh();
+	return bWearsALook && Body ? CataclysmPlayerFigure::ScaleOf(*Body) : 1.0f;
+}
+
+bool ACataclysmPlayerCharacter::HasAFigureOfItsOwnSize() const
+{
+	return !FMath::IsNearlyEqual(FigureScale(), 1.0f, 1.0e-4f);
+}
+
+void ACataclysmPlayerCharacter::StepAtTheFiguresSize()
+{
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (!Body)
+	{
+		return;
+	}
+	const UAnimInstance* const Graph = Body->GetAnimInstance();
+	const bool bSteps = HasAFigureOfItsOwnSize() && GetVelocity().Size2D() > 10.0f && !(Graph && Graph->IsAnyMontagePlaying());
+	if (bSteps)
+	{
+		Body->GlobalAnimRateScale = 1.0f / FigureScale();
+	}
+	else if (bStepsAtTheFiguresSize)
+	{
+		// GIVEN BACK ONCE, and not set to 1 in every tick: nobody else's number is written over.
+		Body->GlobalAnimRateScale = 1.0f;
+	}
+	bStepsAtTheFiguresSize = bSteps;
+}
+
 void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	StepAtTheFiguresSize();
 	DrawTheBodyInTheAir();
 	const bool bFacesAnAim = KeepFacingTheAim() || IsTheBodyFlying();
 	const float Current = CameraBoom->TargetArmLength;
@@ -1347,7 +1448,8 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 	if (FMath::IsNearlyEqual(Current, TargetCameraDistance, 0.5f))
 	{
 		CameraBoom->TargetArmLength = TargetCameraDistance;
-		SetActorTickEnabled(bFacesAnAim);
+		// A FIGURE OF ITS OWN SIZE GOES ON TICKING: its legs are asked for their pace in every one.
+		SetActorTickEnabled(bFacesAnAim || HasAFigureOfItsOwnSize());
 		return;
 	}
 
@@ -1362,6 +1464,11 @@ float ACataclysmPlayerCharacter::HeightInTheAir(float Share)
 
 void ACataclysmPlayerCharacter::FlyTheBodyHereFrom(const FVector& From, float Seconds, float HighestCm, const FVector& Bow)
 {
+	// A BODY THAT HAS FALLEN lies where its bones lie until the character comes back: no leap lifts it.
+	if (bBodyHasFallen)
+	{
+		return;
+	}
 	LandTheBody();
 	const UWorld* const World = GetWorld();
 	if (!World || !GetMesh() || !CameraBoom || Seconds <= 0.0f)
@@ -3123,7 +3230,14 @@ void ACataclysmPlayerCharacter::HandleDeath()
 	// started while the character was still sliding would be fighting the
 	// locomotion graph for the first frames. DisableMovement clears the
 	// velocity, so by here there is nothing to fight.
-	PlayDeathAnimation();
+	const float ClipSeconds = PlayDeathAnimation();
+	// AND WHEN THE CLIP IS NEARLY OVER THE BODY IS LET FALL: the clip ends with it on its feet. See `LetTheBodyFall`.
+	if (UWorld* const FallsIn = GetWorld(); FallsIn && ClipSeconds > 0.0f)
+	{
+		GiveTheBodyItsParts();
+		FallsIn->GetTimerManager().SetTimer(FallTimer, this, &ACataclysmPlayerCharacter::LetTheBodyFall,
+											FMath::Max(ClipSeconds - FallsBeforeTheClipEndsSeconds, 0.05f), /*bLoop=*/false);
+	}
 
 	// AND THE PLAYER STOPS DRIVING IT. Without this a dead character still
 	// answers the keyboard: it cannot walk, because movement is off, but it can
@@ -3204,12 +3318,93 @@ void ACataclysmPlayerCharacter::HandleDeath()
 	}
 }
 
+void ACataclysmPlayerCharacter::GiveTheBodyItsParts()
+{
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (bBodyHasParts || !Body || !Body->GetPhysicsAsset() || !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	BodyWasOfType = Body->GetCollisionObjectType();
+	BodyAnswered = Body->GetCollisionResponseToChannels();
+	// IT MEETS WHAT STANDS STILL AND NOTHING ELSE. Every floor, wall, stair and island of the game is of the kind WorldStatic and
+	// blocks every kind (the profile `BlockAll`: `ACataclysmDungeonFloor`, `ACataclysmDungeonStairs`, `ACataclysmOpenGround`'s
+	// solids). Creatures are Pawns and what flies is dynamic: none of them is pushed by a dead body or stopped by one.
+	// PHYSICS ONLY: no trace and no sweep finds it, so no blow, no cursor and no search for bodies does.
+	Body->SetCollisionObjectType(ECC_PhysicsBody);
+	Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Body->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	// THIS MAKES THE BODIES: a mesh that collides with nothing has none in the scene (`UPrimitiveComponent::SetCollisionEnabled`
+	// ends in `EnsurePhysicsStateCreated`, `PrimitiveComponentPhysics.cpp` line 1377).
+	Body->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
+	bBodyHasParts = true;
+}
+
+void ACataclysmPlayerCharacter::LetTheBodyFall()
+{
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (bBodyHasFallen || !Body || !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	GiveTheBodyItsParts();
+	if (!bBodyHasParts)
+	{
+		return;
+	}
+	// A LEAP THAT DEATH CUT SHORT has the figure in the air beside its capsule (`DrawTheBodyInTheAir`). It is set down first, so the
+	// place kept here is the one it stands at, and its parts are made anew there: they would fall with the speed of that one step.
+	const FTransform WasAt = Body->GetRelativeTransform();
+	LandTheBody();
+	BodyHungAt = Body->GetRelativeTransform();
+	if (!BodyHungAt.Equals(WasAt, 0.1))
+	{
+		Body->RecreatePhysicsState();
+	}
+	// AND THIS LETS THEM GO, and has the pose read from them (`USkeletalMeshComponent::SetSimulatePhysics` sets `bBlendPhysics`,
+	// `SkeletalMeshComponentPhysics.cpp` line 363). The mesh stays hung on the capsule.
+	Body->SetSimulatePhysics(true);
+	Body->WakeAllRigidBodies();
+	bBodyHasFallen = true;
+}
+
+void ACataclysmPlayerCharacter::TakeTheBodyUpAgain()
+{
+	if (UWorld* const World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FallTimer);
+	}
+	LandTheBody();
+	USkeletalMeshComponent* const Body = GetMesh();
+	if (!bBodyHasParts || !Body)
+	{
+		return;
+	}
+	const bool bLay = bBodyHasFallen;
+	bBodyHasParts = false;
+	bBodyHasFallen = false;
+	Body->SetSimulatePhysics(false);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->SetCollisionObjectType(BodyWasOfType);
+	Body->SetCollisionResponseToChannels(BodyAnswered);
+	// OUT OF THE SCENE AGAIN, not only switched off in it: the engine keeps the bodies of a mesh whose collision was taken away
+	// until its physics state is made anew, and a mesh that collides with nothing gets none (`ShouldCreatePhysicsState`).
+	Body->RecreatePhysicsState();
+	// WHERE IT HUNG. A body that lay was moved with its bones; its place on the capsule is the one every clip was made for.
+	if (bLay)
+	{
+		Body->SetRelativeTransform(BodyHungAt);
+	}
+}
+
 void ACataclysmPlayerCharacter::Revive()
 {
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(RespawnTimer);
 	}
+	// THE BODY THAT LAY IS THE CHARACTER'S AGAIN before anything below moves or dresses it.
+	TakeTheBodyUpAgain();
 
 	// A DEATH INSIDE A DUNGEON OF THE EMPIRE ENDS THE WALK OF IT, AND THIS IS
 	// WHERE. Issue #41. An ordinary dungeon resolves at once, the dungeon is
@@ -3652,6 +3847,9 @@ void ACataclysmPlayerCharacter::PossessedBy(AController* NewController)
 	// the line was applied twice, and the second application is the one with the
 	// right weapon in hand.
 	ApplyCreationChoice();
+
+	// AND ITS LOOK, when its state already holds one. A load or the creator sets it after possession, and dresses then.
+	WearLook();
 }
 
 void ACataclysmPlayerCharacter::ApplyChosenClassStats()

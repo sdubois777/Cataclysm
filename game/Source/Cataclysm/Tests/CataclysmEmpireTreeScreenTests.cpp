@@ -8,6 +8,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Data/CataclysmDataRows.h"
@@ -2306,9 +2307,22 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 			const UPanelWidget* const List = Cast<UPanelWidget>(Screen->WidgetTree->FindWidget(Name));
 			int32 Found = 0;
 			bool bChosenTold = true;
+			// A CHARACTER'S ROW IS A LINE OF ITS OWN: the character's button and "Change look" beside it, both asked.
+			TArray<UWidget*> Held;
 			for (int32 Index = 0; List && Index < List->GetChildrenCount(); ++Index)
 			{
-				if (UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(List->GetChildAt(Index)))
+				if (const UHorizontalBox* const Line = Cast<UHorizontalBox>(List->GetChildAt(Index)))
+				{
+					Held.Append(Line->GetAllChildren());
+				}
+				else
+				{
+					Held.Add(List->GetChildAt(Index));
+				}
+			}
+			for (UWidget* const OfTheList : Held)
+			{
+				if (UCataclysmChoiceButton* const Choice = Cast<UCataclysmChoiceButton>(OfTheList))
 				{
 					++Found;
 					Check(FString::Printf(TEXT("%s's '%s'"), Name, *Choice->GetLabel().ToString()),
@@ -2324,6 +2338,10 @@ bool FCataclysmScreenButtonsAreDarkTest::RunTest(const FString&)
 				}
 			}
 			TestTrue(*FString::Printf(TEXT("set-up: %s holds buttons (%d)"), Name, Found), Found > 0);
+			if (FCString::Strcmp(Name, TEXT("CharacterList")) == 0)
+			{
+				TestEqual(TEXT("the list's two characters: each its button, and \"Change look\" beside the one that can be read"), Found, 3);
+			}
 			TestTrue(*FString::Printf(TEXT("**%s's chosen option has words of another colour**"), Name), bChosenTold);
 		}
 	}

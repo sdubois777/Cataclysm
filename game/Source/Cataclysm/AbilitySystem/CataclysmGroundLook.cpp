@@ -339,6 +339,20 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenWhereItStruck(AActor& User, FNam
 	return Row ? OpenUntilShut(User, SkillRow, At, Row->WhereItStruckRadiusCm, Row->WhereItStruckSeconds, DamageType) : nullptr;
 }
 
+ACataclysmGroundLook* ACataclysmGroundLook::OpenUnderTheStruck(AActor& User, FName SkillRow, const FVector& WhereItStood, const FVector& TheBlowWent,
+															   FName DamageType)
+{
+	const FCataclysmGroundLookRow* const Row = RowFor(SkillRow);
+	if (!Row || Row->UnderTheStruckCm <= 0.0f)
+	{
+		return nullptr;
+	}
+	// TURNED WITH THE BLOW, so that two of them side by side do not lie the same way; a blow straight down has no way and lies as chance has it.
+	const FVector Way = TheBlowWent.GetSafeNormal2D();
+	return OpenUntilShut(User, SkillRow, WhereItStood, Row->UnderTheStruckCm, Row->UnderTheStruckSeconds, DamageType,
+						 Way.IsNearlyZero() ? TOptional<float>() : TOptional<float>(static_cast<float>(Way.Rotation().Yaw)));
+}
+
 ACataclysmGroundLook* ACataclysmGroundLook::OpenForAWhile(AActor& User, FName SkillRow, FVector At, float RadiusCm, FName DamageType, float Seconds,
 														  TOptional<float> FacingDegrees)
 {

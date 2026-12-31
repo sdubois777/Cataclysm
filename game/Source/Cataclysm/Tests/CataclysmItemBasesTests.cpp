@@ -910,8 +910,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmItemBasesInTheHandTest,
  * when its type is thrown ... No base may end up without a model in the hand."
  *
  * EVERY WEAPON BASE HAS A ROW IN THE WEAPON MESH TABLE, and a later base's row is its type's: the same model at the same
- * scale, held by the same grip. THE THROWN WEAPONS are named by their type's present base, and each name the list holds
- * is such a base, so a Falchion's skill throws the Sword's model as a Sword's does. THE WHIP'S ROPE is drawn for every
+ * scale, held by the same grip. SINCE 2026-12-31 a base that has a model of its own is held as that was made, and nothing of
+ * its type's row is asked of it but that it is a model of our own and loads. THE THROWN WEAPONS are named by their type's present base, and each name the list holds
+ * is such a base; which weapon of the type flies is `UCataclysmWeaponMeshes::WornAs`'s to say. THE WHIP'S ROPE is drawn for every
  * base of the Whip's type and for no other.
  */
 bool FCataclysmItemBasesInTheHandTest::RunTest(const FString&)
@@ -949,18 +950,19 @@ bool FCataclysmItemBasesInTheHandTest::RunTest(const FString&)
 			float FirstScale = 1.0f;
 			const UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(Meshes, Key, Scale);
 			const UStaticMesh* FirstMesh = UCataclysmWeaponMeshes::MeshFor(Meshes, First, FirstScale);
-			const bool bHeld = UCataclysmWeaponMeshes::HasRowFor(Meshes, Key) && Mesh == FirstMesh
+			const bool bItsOwn = Key != First && UCataclysmWeaponMeshes::HasAModelOfItsOwn(Meshes, Key);
+			const bool bHeld = bItsOwn ? Mesh && Mesh != FirstMesh : UCataclysmWeaponMeshes::HasRowFor(Meshes, Key) && Mesh == FirstMesh
 				&& FMath::IsNearlyEqual(Scale, FirstScale)
 				&& UCataclysmWeaponMeshes::GripFor(Meshes, Key, Scale).Equals(
 					UCataclysmWeaponMeshes::GripFor(Meshes, First, FirstScale));
 			if (!bHeld)
 			{
-				AddError(FString::Printf(TEXT("%s is not held as %s is"), *Key.ToString(), *First.ToString()));
+				AddError(FString::Printf(TEXT("%s is held neither with a model of its own nor as %s is"), *Key.ToString(), *First.ToString()));
 			}
 			Held += bHeld ? 1 : 0;
 		});
 	TestEqual(TEXT("set-up: 70 weapon bases"), WeaponBases, 70);
-	TestEqual(TEXT("**every weapon base is held with its type's model, at its scale, by its grip**"), Held, 70);
+	TestEqual(TEXT("**every weapon base is held with a model of its own, or with its type's at its scale, by its grip**"), Held, 70);
 	TestEqual(TEXT("**five bases are whips**"), Whips, 5);
 	TestFalse(TEXT("no base is no whip"), UCataclysmWhipRopeComponent::IsAWhip(NAME_None));
 

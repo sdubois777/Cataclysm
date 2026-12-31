@@ -2,12 +2,91 @@
 
 #include "AbilitySystem/CataclysmBodyLayers.h"
 
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/MeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/Texture.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
+
+namespace CataclysmBodyLayersFile
+{
+	/** The other meshes of the figure that `Over` is the body of: its head, hair, beard, brows and what it wears. None for any other mesh. */
+	TArray<UMeshComponent*> PartsOf(UMeshComponent& Over)
+	{
+		TArray<UMeshComponent*> Parts;
+		USkeletalMeshComponent* const Body = Cast<USkeletalMeshComponent>(&Over);
+		if (const AActor* const Owner = Body ? Body->GetOwner() : nullptr)
+		{
+			for (USkeletalMeshComponent* const Mesh : CataclysmPlayerFigure::MeshesAlsoHidden(*Owner, *Body))
+			{
+				if (Mesh != Body)
+				{
+					Parts.Add(Mesh);
+				}
+			}
+		}
+		return Parts;
+	}
+
+	/** A part of a figure wears no second material of its own, so taking a layer off it leaves none. */
+	void Bare(UMeshComponent& Part)
+	{
+		Part.EmptyMaterialSlotsOverlayMaterial();
+		Part.SetOverlayMaterial(nullptr);
+	}
+}
+
+FCataclysmLayerPaint::operator bool() const
+{
+	UCataclysmBodyLayers* const Its = On.Get();
+	const FCataclysmBodyLayer* const Layer = Its ? Its->LayerFor(Why) : nullptr;
+	return Layer && Layer->Paint;
+}
+
+TArray<UMaterialInstanceDynamic*> FCataclysmLayerPaint::Instances() const
+{
+	TArray<UMaterialInstanceDynamic*> All;
+	UCataclysmBodyLayers* const Its = On.Get();
+	if (const FCataclysmBodyLayer* const Layer = Its ? Its->LayerFor(Why) : nullptr; Layer && Layer->Paint)
+	{
+		All.Add(Layer->Paint);
+		for (const FCataclysmCardPaint& Cards : Layer->OnCards)
+		{
+			if (Cards.Paint)
+			{
+				All.Add(Cards.Paint);
+			}
+		}
+	}
+	return All;
+}
+
+void FCataclysmLayerPaint::SetScalarParameterValue(const FName Name, const float Value) const
+{
+	for (UMaterialInstanceDynamic* const One : Instances())
+	{
+		One->SetScalarParameterValue(Name, Value);
+	}
+}
+
+void FCataclysmLayerPaint::SetVectorParameterValue(const FName Name, const FLinearColor& Value) const
+{
+	for (UMaterialInstanceDynamic* const One : Instances())
+	{
+		One->SetVectorParameterValue(Name, Value);
+	}
+}
+
+float FCataclysmLayerPaint::K2_GetScalarParameterValue(const FName Name) const
+{
+	UCataclysmBodyLayers* const Its = On.Get();
+	const FCataclysmBodyLayer* const Layer = Its ? Its->LayerFor(Why) : nullptr;
+	return Layer && Layer->Paint ? Layer->Paint->K2_GetScalarParameterValue(Name) : 0.0f;
+}
 
 UCataclysmBodyLayers* UCataclysmBodyLayers::Of(const UMeshComponent& Mesh)
 {
@@ -16,12 +95,18 @@ UCataclysmBodyLayers* UCataclysmBodyLayers::Of(const UMeshComponent& Mesh)
 	return Found ? *Found : nullptr;
 }
 
-UMaterialInstanceDynamic* UCataclysmBodyLayers::PutOn(UMeshComponent& Mesh, UMaterialInterface& Material, FName Why, float FlashSeconds)
+FCataclysmBodyLayer* UCataclysmBodyLayers::LayerFor(const FName Why)
 {
+	return Layers.FindByPredicate([Why](const FCataclysmBodyLayer& One) { return One.Why == Why; });
+}
+
+FCataclysmLayerPaint UCataclysmBodyLayers::PutOn(UMeshComponent& Mesh, UMaterialInterface& Material, FName Why, float FlashSeconds)
+{
+	FCataclysmLayerPaint Given;
 	AActor* const Owner = Mesh.GetOwner();
 	if (!Owner)
 	{
-		return nullptr;
+		return Given;
 	}
 	UCataclysmBodyLayers* Mine = Of(Mesh);
 	if (!Mine)
@@ -48,6 +133,8 @@ UMaterialInstanceDynamic* UCataclysmBodyLayers::PutOn(UMeshComponent& Mesh, UMat
 	if (!Layer.Paint || Layer.Paint->Parent != &Material)
 	{
 		Layer.Paint = UMaterialInstanceDynamic::Create(&Material, Mine);
+		// THE CARDS' INSTANCES WERE OF THE MATERIAL BEFORE: they are made anew when the layer is shown.
+		Layer.OnCards.Reset();
 	}
 	UWorld* const World = Mesh.GetWorld();
 	const double Ends = (World ? World->GetTimeSeconds() : 0.0) + FlashSeconds;
@@ -69,7 +156,9 @@ UMaterialInstanceDynamic* UCataclysmBodyLayers::PutOn(UMeshComponent& Mesh, UMat
 			}
 		}), FlashSeconds, /*bLoop=*/false);
 	}
-	return Layer.Paint;
+	Given.On = Mine;
+	Given.Why = Why;
+	return Given;
 }
 
 void UCataclysmBodyLayers::TakeOff(UMeshComponent& Mesh, FName Why)
@@ -87,11 +176,35 @@ bool UCataclysmBodyLayers::Has(const UMeshComponent& Mesh, FName Why)
 	return Mine && Mine->Layers.ContainsByPredicate([Why](const FCataclysmBodyLayer& One) { return One.Why == Why; });
 }
 
+void UCataclysmBodyLayers::FigureChanged(UMeshComponent& Body)
+{
+	// ALSO WHEN NOTHING LIES ON THE BODY NOW: a piece that was taken off the figure while a layer lay on it is left bare.
+	if (UCataclysmBodyLayers* const Mine = Of(Body))
+	{
+		Mine->Show();
+	}
+}
+
 void UCataclysmBodyLayers::Show()
 {
+	using namespace CataclysmBodyLayersFile;
 	if (!Over)
 	{
 		return;
+	}
+	const TArray<UMeshComponent*> Parts = PartsOf(*Over);
+	// ONE THAT IS NO LONGER OF THE FIGURE (a piece that was taken off, hair that was cut) wears nothing of it any more.
+	for (UMeshComponent* const Was : LaidOn)
+	{
+		if (IsValid(Was) && !Parts.Contains(Was))
+		{
+			Bare(*Was);
+		}
+	}
+	LaidOn.Reset();
+	for (FCataclysmBodyLayer& Layer : Layers)
+	{
+		Layer.OnCards.RemoveAll([&Parts](const FCataclysmCardPaint& One) { return !Parts.Contains(One.Mesh.Get()); });
 	}
 	if (Layers.IsEmpty())
 	{
@@ -100,9 +213,60 @@ void UCataclysmBodyLayers::Show()
 		{
 			Over->ApplyMaterialSlotsOverlayMaterial(OwnOfTheParts);
 		}
+		for (UMeshComponent* const Part : Parts)
+		{
+			Bare(*Part);
+		}
 		return;
 	}
 	const int32 Flash = Layers.FindLastByPredicate([](const FCataclysmBodyLayer& One) { return One.bFlash; });
+	FCataclysmBodyLayer& Seen = Flash != INDEX_NONE ? Layers[Flash] : Layers.Last();
 	Over->EmptyMaterialSlotsOverlayMaterial();
-	Over->SetOverlayMaterial((Flash != INDEX_NONE ? Layers[Flash] : Layers.Last()).Paint);
+	Over->SetOverlayMaterial(Seen.Paint);
+	for (UMeshComponent* const Part : Parts)
+	{
+		ShowOn(*Part, Seen);
+		LaidOn.Add(Part);
+	}
+}
+
+void UCataclysmBodyLayers::ShowOn(UMeshComponent& Part, FCataclysmBodyLayer& Seen)
+{
+	const USkeletalMeshComponent* const Skinned = Cast<USkeletalMeshComponent>(&Part);
+	if (Skinned && CataclysmPlayerFigure::MadeOfCards(*Skinned))
+	{
+		FCataclysmCardPaint* Its = Seen.OnCards.FindByPredicate([&Part](const FCataclysmCardPaint& One) { return One.Mesh == &Part; });
+		if (!Its)
+		{
+			UMaterialInterface* const ForCards = Seen.Paint ? CataclysmPlayerFigure::ForCards(*Seen.Paint) : nullptr;
+			UTexture* const Cover = CataclysmPlayerFigure::CardCoverOf(*Skinned);
+			if (ForCards && Cover)
+			{
+				Its = &Seen.OnCards.AddDefaulted_GetRef();
+				Its->Mesh = &Part;
+				Its->Paint = UMaterialInstanceDynamic::Create(ForCards, this);
+				// WHAT WAS SET ON THE LAYER BEFORE THIS MESH WAS THERE: a beard chosen while the rime lies on the face has the same rime.
+				Its->Paint->CopyParameterOverrides(Seen.Paint);
+				Its->Paint->SetTextureParameterValue(CataclysmPlayerFigure::CardCoverParameter, Cover);
+			}
+		}
+		// WITHOUT AN INSTANCE FOR CARDS NOTHING: laid on as it is, the material would show every strip whole.
+		Part.EmptyMaterialSlotsOverlayMaterial();
+		Part.SetOverlayMaterial(Its ? Its->Paint.Get() : nullptr);
+		return;
+	}
+	const int32 Lashes = Skinned ? CataclysmPlayerFigure::LashesOf(*Skinned) : INDEX_NONE;
+	if (Lashes == INDEX_NONE || Lashes >= Part.GetNumMaterials())
+	{
+		Part.EmptyMaterialSlotsOverlayMaterial();
+		Part.SetOverlayMaterial(Seen.Paint);
+		return;
+	}
+	// THE HEAD, PLACE BY PLACE, AND NOT ITS LASHES. A place without one of its own takes what lies over the whole mesh
+	// (`FSkeletalMeshSceneProxy`: `PerSectionOverlayMaterial` or else `OverlayMaterial`), so nothing lies over the whole.
+	TArray<TObjectPtr<UMaterialInterface>> Places;
+	Places.Init(Seen.Paint, Part.GetNumMaterials());
+	Places[Lashes] = nullptr;
+	Part.SetOverlayMaterial(nullptr);
+	Part.ApplyMaterialSlotsOverlayMaterial(Places);
 }

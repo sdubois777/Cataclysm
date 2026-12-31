@@ -3,9 +3,9 @@
 #include "AbilitySystem/CataclysmGroundLookRows.h"
 
 /**
- * THE GROUND WAR'S WARHAMMER, GREATSWORD AND SPEAR BREAK. Built by `tools/generate_war_heavy.py`, and the Spear's two ways by `tools/generate_war_spear.py`; the stones are those of `tools/generate_ground_looks.py` in a material of
+ * THE GROUND WAR'S WARHAMMER, GREATSWORD, SPEAR AND FIST BREAK. Built by `tools/generate_war_heavy.py`, and the Spear's two ways by `tools/generate_war_spear.py`; the stones are those of `tools/generate_ground_looks.py` in a material of
  * War's own, which does not glow (`tools/war_heavy_moves.py`). `CataclysmWarHeavyLooks.cpp`, `CataclysmWarGreatswordLooks.cpp` and
- * `CataclysmWarSpearLooks.cpp` say when. The Greataxe breaks no ground.
+ * `CataclysmWarSpearLooks.cpp` say when; the Fist's dent opens under whom Haymaker landed on (`OpenUnderTheStruck`). The Greataxe breaks no ground.
  */
 namespace CataclysmWarGroundFile
 {
@@ -51,6 +51,9 @@ namespace CataclysmWarGroundFile
 	/** Under a body slammed down: the stone breaks away from where it lies. */
 	constexpr FCataclysmSlabPlace Slammed[] = {{0.62f, 0.08f, 5.0f}, {0.20f, 0.60f, 74.0f}, {-0.58f, 0.26f, 158.0f}, {-0.30f, -0.56f, -118.0f}, {0.42f, -0.48f, -52.0f}};
 
+	/** Under one that a fist drove into the floor: a few slabs round where it stood, tilted a few degrees and no more. */
+	constexpr FCataclysmSlabPlace Dented[] = {{0.50f, 0.14f, 18.0f}, {0.06f, 0.56f, 97.0f}, {-0.50f, 0.18f, 168.0f}, {-0.16f, -0.54f, -106.0f}, {0.42f, -0.40f, -44.0f}};
+
 	/** AS DEEP AS `tools/war_ground_pictures.py` was looked at with. Its stones: none are thrown by the ground itself. */
 	const FCataclysmGroundLookRow WarRows[] = {
 		// EARTHQUAKE'S MIDDLE, and the three fissures of its enchantment.
@@ -81,6 +84,12 @@ namespace CataclysmWarGroundFile
 		// CAVALRY CHARGE: the two furrows that the dragged heels tear, ONE PICTURE OF BOTH, drawn 4 m long and 7 cm deep, and the stone that breaks under the
 		// body slammed down.
 		{TEXT("War_Spear_Movement"), Plates, 30.0f, 5, 0.0f, 0.0f, nullptr, false, {}, Slammed, Furrow, true, 0.4f, 1.0f, 0.0f, true, 400.0f, 7.0f},
+		// THE FIST'S HAYMAKER (the coordinating session's order of 2026-12-30, after a drawn black crack with a white squiggle was sent back as a cartoon): "A
+		// punch of this kind leaves a shallow dent of broken slabs: plates tilted a few degrees with lit and shaded edges, gaps from 2 to 14 cm wide." THE
+		// WARHAMMER'S PLATES, which the owner accepted, drawn 1.7 m across and 9 cm deep: their widest break is 34 cm in a field of 4 m, so 14 cm here. Five
+		// slabs of 30 to 62 cm (a slab is never asked for shorter than 50 cm, then drawn 0.6 to 1.25 of that) lean by a fifth of what one by a pit does, 3 to
+		// 10 degrees. Under whom the blow landed on, for nine seconds, and nowhere else. NOTHING OF IT IS THROWN, so the flying stones are not read in for it.
+		{TEXT("War_Fist_Heavy"), Plates, 9.0f, 0, 0.0f, 0.0f, nullptr, false, {}, Dented, nullptr, false, 0.42f, 0.2f, 0.0f, true, 0.0f, 0.0f, 85.0f, 9.0f},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, {}};

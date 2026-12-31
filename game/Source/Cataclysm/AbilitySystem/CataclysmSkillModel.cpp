@@ -246,7 +246,7 @@ AActor* ACataclysmSkillModel::Begin(const AActor& User, FName SkillRow, ECatacly
 	switch (Made->Kind)
 	{
 	case ECataclysmSkillModel::WeaponInTheEnemy:
-		bShown = Made->PutInTheEnemy(SkillRow, DamageType, Place, On ? On->GetOwner() : nullptr);
+		bShown = Made->PutInTheEnemy(SkillRow, DamageType, Place, On ? On->GetOwner() : nullptr, User);
 		break;
 	case ECataclysmSkillModel::WeaponInTheGround:
 		bShown = Made->StandInTheGround(SkillRow, DamageType, Place, User);
@@ -266,7 +266,7 @@ AActor* ACataclysmSkillModel::Begin(const AActor& User, FName SkillRow, ECatacly
 	return Made;
 }
 
-bool ACataclysmSkillModel::PutInTheEnemy(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, AActor* Enemy)
+bool ACataclysmSkillModel::PutInTheEnemy(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, AActor* Enemy, const AActor& User)
 {
 	const CataclysmSkillModelFile::FRow* const Row = CataclysmSkillModelFile::Find(SkillRow, ECataclysmVisualMoment::Pinned);
 	const FGameplayTag Its = Row ? FGameplayTag::RequestGameplayTag(FName(Row->Weapon), /*ErrorIfNotFound=*/false) : FGameplayTag();
@@ -275,14 +275,14 @@ bool ACataclysmSkillModel::PutInTheEnemy(FName SkillRow, FName DamageType, const
 		return false;
 	}
 	// `Place` FACES THE ONE WHO STRUCK, and the weapon came from there.
-	const FGameplayTagContainer Named(Its);
-	if (!UCataclysmBuriedWeapon::DrawWeaponIn(Enemy, Named, Place.At + (Place.Toward - Place.At) * 200.0, Weapon))
+	const FName Base = UCataclysmWeaponMeshes::WornAs(&User, UCataclysmBuriedWeapon::WeaponBaseFor(FGameplayTagContainer(Its)), SkillRow);
+	if (!UCataclysmBuriedWeapon::DrawWeaponIn(Enemy, Base, Place.At + (Place.Toward - Place.At) * 200.0, Weapon))
 	{
 		return false;
 	}
 	FCataclysmSkillBodies::HeatAModel(
 		*Weapon,
-		UCataclysmWeaponMeshes::StrikingPart(UCataclysmWeaponMeshes::LoadTable(), UCataclysmBuriedWeapon::WeaponBaseFor(Named),
+		UCataclysmWeaponMeshes::StrikingPart(UCataclysmWeaponMeshes::LoadTable(), Base,
 											 Weapon->GetStaticMesh()->GetBounds()),
 		/*Part=*/1.4f, /*White=*/0.0f, DamageType, /*HottestInSeconds=*/3.0f);
 	return true;
@@ -293,7 +293,7 @@ bool ACataclysmSkillModel::StandInTheGround(FName SkillRow, FName DamageType, co
 	using namespace CataclysmSkillModelFile;
 	const FRow* const Row = Find(SkillRow, ECataclysmVisualMoment::LeftBehind);
 	const FGameplayTag Its = Row ? FGameplayTag::RequestGameplayTag(FName(Row->Weapon), /*ErrorIfNotFound=*/false) : FGameplayTag();
-	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(FGameplayTagContainer(Its));
+	const FName Base = UCataclysmWeaponMeshes::WornAs(&User, UCataclysmBuriedWeapon::WeaponBaseFor(FGameplayTagContainer(Its)), SkillRow);
 	const UDataTable* const Table = UCataclysmWeaponMeshes::LoadTable();
 	float Scale = 1.0f;
 	UStaticMesh* const Shape = Base.IsNone() ? nullptr : UCataclysmWeaponMeshes::MeshFor(Table, Base, Scale);

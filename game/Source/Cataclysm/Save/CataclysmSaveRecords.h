@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmCharacterLook.h"
 #include "Character/CataclysmClassStats.h"
 #include "Character/CataclysmLethality.h"
 #include "Character/CataclysmPassiveTree.h"
@@ -2412,6 +2413,18 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	FName StartingWeaponType;
+
+	/**
+	 * What the character looks like: sex, height, weight, muscle, face, hair, beard and colours. The owner, 2026-12-30: "Let's just
+	 * do the sliders, give them a bunch of different hairstyles to pick from, skin tones, eye color, hair color."
+	 *
+	 * NOT A VERSION BUMP (`docs/Save_System_Design.md`, "What a version bump means in practice"): a record written before it reads
+	 * the record's own default, the middle man of 180 cm, which is what `docs/DECISIONS.md` of that day says such a character is
+	 * until its look is changed on the select screen. A VALUE NOBODY KNOWS IS NOT REFUSED: `ACataclysmPlayerState::SetLook` brings
+	 * it into its limits (`FCataclysmCharacterLook::Allowed`).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FCataclysmCharacterLook Look;
 
 	/**
 	 * The damage type the player chose when the character was created.

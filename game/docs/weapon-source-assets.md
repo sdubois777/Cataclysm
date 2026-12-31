@@ -1,5 +1,35 @@
 # Source art for the equipped weapon
 
+## Our own models, since 2026-12-31
+
+**Every weapon base gets a model of its own, made from nothing by our own scripts**, on the owner's word: "2d/3d models for
+the rest of the gear". Until then all five bases of a type were drawn with the type's one mesh.
+
+| Type | Its bases | Drawn with |
+|---|---|---|
+| Sword | Sword, Broadsword, Falchion, Flayer, Rune Sword | our own |
+| Greatsword | Greatsword, Claymore, Flamberge, Executioner's Sword, Zweihander | our own |
+| Dagger | Dagger, Stiletto, Kris, Dirk, Athame | our own |
+| Axe, Greataxe, Warhammer, Spear, Staff, Shield, both crossbows | five each | the bought pack's one mesh for the type, until their batch |
+| Wand, Whip | five each | our own one model for the type, until their batch |
+| Fist | five | nothing, until its batch |
+
+- **Where they lie:** `/Game/Models/Weapons/<Type>/SM_Weapon_<Base>`, with `MI_Weapon_<Base>` and three textures. All share
+  the material `/Game/Models/Weapons/M_Weapon_Made`.
+- **How each is held:** the middle of the right hand's grip is the origin, +Z runs to the tip, the edge lies along X, and the
+  size is true. So the table's Scale is 1 and its six grip figures are 0 for every one of them.
+- **How they are made:** `tools/models/weapon_recipes.py` says what each weapon is, `weapon_kit.py` makes the parts and bakes
+  the fine shape into the light one, `weapon_models.py` is the command. `tools/import_weapons.py` brings them in.
+- **Their pictures** for the inventory come out of the same command; `tools/item_pictures.py collect` takes them into
+  `game/SourceArt/ItemPictures/` and `tools/import_item_pictures.py` makes the assets.
+- **A skill that throws, plants or lodges the weapon draws the one that is worn** (`UCataclysmWeaponMeshes::WornAs`). Its
+  tags name the type alone, so a Kris left in an enemy would otherwise be a plain dagger. Of two different weapons of one type it is
+  the one in the hand that throws. **Four things are no weapon of the player's and keep what they drew:** War's Skirmish flies
+  `SM_War_ThrownSword` (`CataclysmWarLooks.cpp`), and a wood of raised weapons (`ACataclysmSkillModel::RaiseAWood`), the spear of
+  Death's devices (`CataclysmSkillVisualsDeathSpear.cpp`) and the banner on a grave (`CataclysmDeathGraves.cpp`) draw the type's first.
+
+What follows is about the bought pack, and is still true of the types that draw it.
+
 Which mesh is drawn in the character's hand for each of the fourteen weapon
 bases, and the measurements behind each choice.
 
@@ -67,8 +97,8 @@ collision capsule is 96 cm half-height, so 192 cm.
 height, which is hip to shoulder, which is a one-handed weapon. Only the spear at
 244 cm and the staff at 106 are two-handed as authored.
 
-Six of the fourteen bases are two-handed. Four of those six therefore draw a
-one-handed mesh scaled up.
+Six of the fourteen types are two-handed. Three of those six draw a
+one-handed mesh scaled up; the Greatsword did so too until 2026-12-31.
 
 ## What each base draws
 
@@ -77,14 +107,14 @@ becomes `game/Data/WeaponMeshes.csv` and then `DT_WeaponMeshes`.
 
 | Base | Hands | Mesh | Scale | Drawn length | Why |
 |---|--:|---|--:|--:|---|
-| Sword | 1 | `SM_Sword_1` | 1.00 | 88 cm | exact |
-| Dagger | 1 | `SM_Dagger` | 1.00 | 34 cm | exact |
+| Sword | 1 | `SM_Weapon_Sword` | 1.00 | 82 cm | our own, since 2026-12-31 |
+| Dagger | 1 | `SM_Weapon_Dagger` | 1.00 | 34 cm | our own, since 2026-12-31 |
 | Axe | 1 | `SM_Axe` | 1.00 | 91 cm | exact |
 | Shield | 1 | `SM_Shield_1` | 1.00 | 76 cm | exact, three to choose from |
 | Crossbow | 1 | `SM_Crossbow` | 0.60 | 53 cm wide | the owner asked for a smaller one (issue #1131) |
 | Spear | 2 | `SM_Spear` | 1.00 | 244 cm | already two-handed |
 | Staff | 2 | `SM_Staff` | 1.00 | 106 cm | already two-handed |
-| Greatsword | 2 | `SM_Sword_3` | 1.75 | 163 cm | the longest sword, scaled |
+| Greatsword | 2 | `SM_Weapon_Greatsword` | 1.00 | 180 cm | our own, since 2026-12-31 |
 | Greataxe | 2 | `SM_Axe` | 1.75 | 159 cm | the one-handed axe, scaled |
 | Warhammer | 2 | `SM_Mace` | 1.75 | 145 cm | the mace, scaled |
 | Two-Handed Crossbow | 2 | `SM_Crossbow` | 1.40 | 125 cm wide | the same crossbow, larger |
@@ -168,6 +198,8 @@ read-only:
 The scripts were scratch work and are not committed. The bounds agree with the
 sizes in the table above (SM_Sword_3: 22.5 x 3.1 x 92.7 cm against 23 x 3 x 93).
 
+**The two swords and the dagger are measured here as they were drawn until 2026-12-31.** Nothing draws them now.
+
 | Mesh | Origin is | Along Z | Verdict | Sure? |
 |---|---|---|---|---|
 | `SM_Sword_3` | the blade's tip | tip 0.9, crossguard 72-76, grip 78-88, pommel 89-93.5 | **held by the tip** | yes: the vertices and the pack's socket (Z 88.6) agree |
@@ -190,13 +222,11 @@ transform, which puts that point on the socket at the row's scale, and
 
 | Base | Mesh | Grip Z | Grip Roll | Why |
 |---|---|:-:|:-:|---|
-| Sword | `SM_Sword_1` | 69.5 | 180 | the grip's middle; turned so the blade points away from the hand |
-| Dagger | `SM_Dagger` | 26.5 | 180 | the same |
-| Greatsword | `SM_Sword_3` | 83 | 180 | the same |
+| Sword, Dagger, Greatsword | our own | 0 | 0 | made with the grip's middle as the origin, since 2026-12-31; the pack's swords and dagger were held at 69.5, 26.5 and 83 and turned by 180 |
 | Warhammer | `SM_Mace` | -19 | 0 | the wrapped grip's middle, a judgement |
 | every other base | | 0 | 0 | held at its origin, as before, but for the four below |
 
-**180 degrees of roll** is a turn about the mesh's X axis, the blade's width, so
+**180 degrees of roll**, which no row has any more, is a turn about the mesh's X axis, the blade's width, so
 the flat of the blade stays in the same plane and +Z, the direction a mesh held at
 its origin points away from the hand, becomes the blade's direction.
 

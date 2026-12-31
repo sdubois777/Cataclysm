@@ -258,7 +258,7 @@ public:
 	 *
 	 * @return whether a weapon is drawn
 	 */
-	bool DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom);
+	bool DrawLying(FName Base, const FVector& CameFrom);
 
 	/** How far before the user a weapon driven into the ground stands, and how deep its striking part is in the floor. */
 	static constexpr float InTheGroundAheadCm = 48.0f;
@@ -305,7 +305,7 @@ private:
 	void RefreshTheStatsOf(AActor* Who) const;
 
 	/** Makes `DrawnWeapon` for the weapon these tags name, once, and answers its base; none when there is no mesh for it here. */
-	FName MakeItsModel(const FGameplayTagContainer& InSkillTags, float& OutScale);
+	FName MakeItsModel(FName Base, float& OutScale);
 
 	/** What `ShowAs` began, ended with the weapon, and when it is at its fullest. */
 	TArray<TWeakObjectPtr<UObject>> Looks;

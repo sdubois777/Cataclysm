@@ -2,10 +2,14 @@
 
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/Actor.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "UObject/SoftObjectPath.h"
 
 const TCHAR* UCataclysmWeaponMeshes::TableAssetPath =
@@ -80,6 +84,37 @@ namespace
 	{
 		return DrawnFrom(Scale, Row ? Row->Thickness : 1.0f);
 	}
+}
+
+FName UCataclysmWeaponMeshes::WornAs(const AActor* Whose, FName OfType, FName SkillRow)
+{
+	const UCataclysmEquipmentComponent* const Equipment = Whose ? Whose->FindComponentByClass<UCataclysmEquipmentComponent>() : nullptr;
+	if (!Equipment || OfType.IsNone())
+	{
+		return OfType;
+	}
+	// A LATER BASE'S ROW NAME IS ITS TYPE'S FIRST BASE'S WITH ITS OWN AFTER IT (`base_row_key` in tools/generate_datatables.py).
+	const FString Later = OfType.ToString() + TEXT("_");
+	// THE HAND THAT MAKES THE BLOW FIRST, as `FCataclysmSkillBodies::WeaponInTheHand` chooses the weapon that leaves it: two of a type take turns.
+	const ACataclysmPlayerCharacter* const Player = Cast<ACataclysmPlayerCharacter>(Whose);
+	const bool bLeft = Player && Player->StrikesFromTheLeft(SkillRow);
+	for (const ECataclysmGearSlot Slot : {bLeft ? ECataclysmGearSlot::Weapon2 : ECataclysmGearSlot::Weapon1, bLeft ? ECataclysmGearSlot::Weapon1 : ECataclysmGearSlot::Weapon2})
+	{
+		const FCataclysmItem* const Worn = Equipment->EquippedAt(Slot);
+		if (Worn && (Worn->Base == OfType || Worn->Base.ToString().StartsWith(Later)))
+		{
+			return Worn->Base;
+		}
+	}
+	return OfType;
+}
+
+bool UCataclysmWeaponMeshes::HasAModelOfItsOwn(const UDataTable* Table, FName Base)
+{
+	// THE WAND'S AND THE WHIP'S OLDER MODELS, which five bases share, lie beside the folders and not in one.
+	const FCataclysmWeaponMeshRow* const Row = FindRow(Table, Base);
+	FString Rest;
+	return Row && Row->Mesh.Split(TEXT("/Models/Weapons/"), nullptr, &Rest) && Rest.Contains(TEXT("/"));
 }
 
 TArray<FString> UCataclysmWeaponMeshes::AllAssetPaths(const UDataTable* Table)
@@ -207,8 +242,9 @@ FTransform UCataclysmWeaponMeshes::LodgedFor(const UDataTable* Table, FName Base
 	const FVector Drawn = DrawnFor(Row, Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
 	// THE WIDTH OF THE MESH LIES ALONG X, so a weapon with an edge stands across its own way into the body, and one with a point along it.
+	// ASKED OF THE TYPE, which begins the row name of each of its bases: a Reaver and a Maul are no less an axe and a hammer.
 	const FString Name = Base.ToString();
-	const bool bHasAPoint = !Name.EndsWith(TEXT("axe"), ESearchCase::IgnoreCase) && !Name.EndsWith(TEXT("hammer"), ESearchCase::IgnoreCase);
+	const bool bHasAPoint = !Name.StartsWith(TEXT("Weapon_Axe")) && !Name.StartsWith(TEXT("Weapon_Greataxe")) && !Name.StartsWith(TEXT("Weapon_Warhammer"));
 	const FQuat Turn = FRotator(bHasAPoint ? LodgedPointPitch : LodgedEdgePitch, Toward.Rotation().Yaw, 0.0f).Quaternion() * Grip.Quaternion();
 	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), Drawn);
 }

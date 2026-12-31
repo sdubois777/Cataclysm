@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "CataclysmFrontEndGameMode.generated.h"
 
+class ACataclysmFigureStage;
 class UCataclysmCharacterSelectWidget;
 class UCataclysmNewCharacterWidget;
 
@@ -41,9 +42,35 @@ public:
 
 	/**
 	 * The new-character screen, in place of the select screen. Select-screen step 4a; its asset is made in 4b. False,
-	 * logged, and the screen shown left as it is when the asset does not load.
+	 * logged, and the screen shown left as it is when the asset does not load. THE FIGURE'S STAGE STANDS BEFORE THE SCREEN IS
+	 * MADE, so that the screen finds it when it is built.
 	 */
 	bool ShowTheNewCharacterScreen();
+
+	/**
+	 * The screen that changes the look of a character that exists, in place of the list of characters. False, with why, and the list
+	 * left as it is, when the character's record cannot be read.
+	 */
+	bool ShowTheChangeLookScreen(const FGuid& CharacterId, const FString& Name, FString& OutWhy);
+
+	/** The change-look screen when it is the one shown, or null; and the new-character screen. */
+	class UCataclysmChangeLookWidget* ChangeLookScreen() const;
+	UCataclysmNewCharacterWidget* NewCharacterScreen() const;
+
+	/** Where the stage stands in the front end's level: nothing else is there. */
+	static const FVector StageStandsAt;
+
+	/**
+	 * The stage a character stands on while its look is chosen (`ACataclysmFigureStage`), made when there is none, and this
+	 * player's view from then on. Null without a world.
+	 */
+	ACataclysmFigureStage* ShowTheFigureStage();
+
+	/** Takes the stage away again, and the view back. Does nothing without one. */
+	void HideTheFigureStage();
+
+	/** The stage, while it stands. */
+	ACataclysmFigureStage* FigureStage() const { return Stage; }
 
 	/**
 	 * The menu's input mode, through the game's one function for it (`ACataclysmPlayerController::
@@ -78,9 +105,15 @@ private:
 	/** Shows one screen, made from `ScreenClass`, in place of the one shown. False, and nothing replaced, without one. */
 	bool ShowOnly(UClass* ScreenClass, const FString& Path);
 
-	/** The screen shown: the select screen or the new-character screen. */
+	/** Shows `Screen`, already made, in place of the one shown. */
+	void ShowInPlaceOfTheOther(UUserWidget* Screen);
+
+	/** The screen shown: the select screen, the new-character screen or the change-look screen. */
 	UPROPERTY()
 	TObjectPtr<UUserWidget> Shown;
+
+	UPROPERTY()
+	TObjectPtr<ACataclysmFigureStage> Stage;
 
 	FString AskedFor;
 };

@@ -40,6 +40,15 @@ import generate_ground_looks as ground  # noqa: E402
 SCALARS = {"FallsAt": 1.0e8, "FallsIn": 1.0, "FloorZ": 0.0, "StartedAt": -100.0, "Strong": 3.0, "Thin": 1.7, "EndZ": 50.0, "HotCm": 25.0, "White": 0.0,
            "HottestAt": -99.0, "CoolsAt": 1.0e8, "AshCm": 0.0, "FlaredAt": -100.0, "Whole": 0.0, "Glows": 1.0, "SeamZ": 0.0, "SeamThin": 1.0}
 BODY_CM = 190.0
+#: ON CARDS (hair, beard, brows) a material of a body must be cut by the cards' own picture of where hair is, or each card is seen
+#: as a whole strip. A material made with `Graph.on_cards` has the switch `OnCards` and the picture `CardCover` (red: how much of the
+#: card is hair there, by the cards' first coordinates, as Epic's card material reads its `Coverage-Depth-Seed`). The switch is off in
+#: the material itself, which a body wears, and on in its instance `MI_..._Cards`, which `CataclysmPlayerFigure` puts on a mesh of
+#: cards with that mesh's own picture. A card is drawn by a material that is cut out where its coverage is above CARD_CUT.
+ON_CARDS, CARD_COVER, CARD_CUT = "OnCards", "CardCover", 0.2
+#: The engine's own cut of a material that is cut out (`OpacityMaskClipValue`), which these materials leave as it is.
+CLIP = 0.3333
+CARDS = {"M_FX_BodyEmbers": "MI_FX_BodyEmbers_Cards"}
 
 
 class Graph(fx.Graph):
@@ -58,13 +67,39 @@ class Graph(fx.Graph):
     def outline(self, power: float):
         return self.node(unreal.MaterialExpressionFresnel, exponent=power, base_reflect_fraction=0.0)
 
+    def least(self, a, b):
+        return self.two(unreal.MaterialExpressionMin, a, b)
+
+    def on_cards(self, value, noise, cut):
+        """`value` on a body, and on cards what `cut(value, the cards' coverage)` makes of it: one switch, `OnCards`, off here."""
+        where = self.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)
+        # THE DEFAULT PICTURE IS NEVER SEEN: the game gives every mesh of cards its own.
+        cover = self.picture(CARD_COVER, noise, where)
+        switch = self.node(unreal.MaterialExpressionStaticSwitchParameter, parameter_name=ON_CARDS, default_value=False)
+        self.wire(cut(value, cover), switch, "True")
+        self.wire(value, switch, "False")
+        return switch
+
 
 def material(name: str, blend, skeletal: bool = True):
     made = fx.create(name, fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     fx.set_and_check(made, "blend_mode", blend)
     fx.set_and_check(made, "used_with_skeletal_mesh", skeletal)
+    # THE PLAYER'S OWN BODY, HEAD, HAIR AND CLOTHES ARE MOVED BY MORPH TARGETS (weight, muscle, whose face a hair lies on). A material
+    # without this is replaced by the engine's grey one on such a mesh in a packaged game (`SkeletalMeshSceneProxy.cpp`, 1836 to 1862).
+    fx.set_and_check(made, "used_with_morph_targets", skeletal)
     return made
+
+
+def cards_instance(made, name: str) -> None:
+    """The instance of a body's material that a mesh of cards wears: the switch `OnCards` on, everything else its parent's."""
+    one = fx.create(name, fx.MATERIALS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    fx.LIBRARY.set_material_instance_parent(one, made)
+    if not fx.LIBRARY.set_material_instance_static_switch_parameter_value(one, ON_CARDS, True):
+        fx.stop(f"{name}: its parent has no switch {ON_CARDS}")
+    fx.LIBRARY.update_material_instance(one)
+    fx.save(one)
 
 
 def embers(noise) -> None:
@@ -92,11 +127,14 @@ def embers(noise) -> None:
     glow = g.add(g.add(g.times(hot, 2.6), g.times(g.outline(3.0), 0.7)), g.times(burning, 3.5))
     white = g.times(g.times(hot, hot), 0.35)
     g.out(g.add(g.add(g.times(colour, glow), g.times(dark, 0.06)), white), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    g.out(g.add(left, 0.3333), unreal.MaterialProperty.MP_OPACITY_MASK)
+    # ON CARDS only where hair is: the lesser of what is left of the body here and the cards' coverage, both against the engine's cut.
+    g.out(g.on_cards(g.add(left, CLIP), noise, lambda mask, cover: g.least(mask, g.add(cover, CLIP - CARD_CUT))),
+          unreal.MaterialProperty.MP_OPACITY_MASK)
     down = g.times(g.times(g.times(gone, gone), height), -0.65 * BODY_CM)
     g.out(g.pair(g.pair(g.number(0.0), g.number(0.0)), down), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
+    cards_instance(made, CARDS["M_FX_BodyEmbers"])
 
 
 def heat(noise) -> None:

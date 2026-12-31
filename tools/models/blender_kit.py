@@ -266,7 +266,7 @@ def picture(path, size, part=None, look="AgX - Medium High Contrast"):
         render.border_min_x, render.border_min_y, render.border_max_x, render.border_max_y = part
     render.image_settings.file_format = "PNG"
     render.filepath = str(path)
-    scene.view_settings.look = look
+    scene.view_settings.look = look if scene.view_settings.view_transform == "AgX" or not look.startswith("AgX") else "None"      # an AgX look belongs to the AgX view alone
     bpy.ops.render.render(write_still=True)
 
 

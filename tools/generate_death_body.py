@@ -57,6 +57,8 @@ def parent(pictures):
         return signs.found(path)
     made = fx.create(PARENT, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(made, "used_with_morph_targets", True)
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_MASKED)
     fx.set_and_check(made, "two_sided", True)
     g = fx.Graph(made)

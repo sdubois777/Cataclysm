@@ -93,6 +93,8 @@ def material() -> None:
     fx.set_and_check(made, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(made, "used_with_morph_targets", True)
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise")
     g = Graph(made)
     now = g.node(unreal.MaterialExpressionTime)

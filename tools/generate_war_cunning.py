@@ -231,6 +231,10 @@ def gear() -> None:
     unreal.log(f"Built {len(moves.ALL)} materials for {sum(len(models) for models, *_ in moves.ALL.values())} models of what War's Dagger and Whip hold, throw and tie.")
 
 
+#: NO LEAVES: a simulated cloud drawn small becomes fewer, larger pictures (`generate_skill_effects.massed`).
+SYSTEMS = effects.without_leaves(SYSTEMS)
+
+
 def build() -> None:
     needed = [f"{signs.MODELS}/SM_War_{each}" for models, *_ in moves.ALL.values() for each in models] + [f"{signs.fx.MATERIALS}/M_War_{name}" for name in moves.ALL]
     # ONE OF SEVERAL EDITORS makes them, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`).

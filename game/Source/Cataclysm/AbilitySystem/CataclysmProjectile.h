@@ -186,6 +186,12 @@ public:
 	void DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative);
 
 	/**
+	 * The base of the thrower's own weapon this shot is, or None when it is no thrown weapon. Set once, as it is thrown, because the next blow may be the
+	 * other hand's: what it leaves behind, in a body or on the floor, is drawn as the same one. 2026-12-31.
+	 */
+	FName ThrownBase;
+
+	/**
 	 * DRAW THE BODY AS `Mesh`, turned by `Turn`, its LONGEST SIDE `DrawnRadiusCm` from its middle each way, and its
 	 * bounds centred on the shot; and pitch it along its flight each step when `bPointsAlong` (falling projectiles,
 	 * part 3 of 3: a lob drawn as a stone, a bottle, an arrow or a sword).
