@@ -242,8 +242,10 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerOneAtATimeTest, "Cataclysm.Nailer.OneTrian
 	Second->SetActorRotation(FRotator(0.0f, -90.0f, 0.0f)); // It looks at the player (issue #3188).
 	const auto Throws = [](const FNailer* One) { return One->NailsStanding > 0 || !One->OwnMarkers.IsEmpty(); };
 	bool bBoth = false;
-	double FirstEnded = -1.0;
-	double SecondBegan = -1.0;
+	// WHICH OF THE TWO THROWS FIRST IS NOT RULED: their brains think at moments of their own.
+	double LeaderEnded = -1.0;
+	double OtherBegan = -1.0;
+	const FNailer* Leader = nullptr;
 	TSet<const FNailer*> Threw;
 	Fight.Pass(First, 14.0f, [&]
 	{
@@ -251,26 +253,27 @@ CATACLYSM_NAILER_TEST(FCataclysmNailerOneAtATimeTest, "Cataclysm.Nailer.OneTrian
 		Fight.PutThePlayer(0.0, 0.0);
 		bBoth |= Throws(First) && Throws(Second);
 		const double Now = Fight.Room.World->GetTimeSeconds();
-		if (Threw.Contains(First) && !Throws(First) && FirstEnded < 0.0)
-		{
-			FirstEnded = Now;
-		}
-		if (Throws(Second) && SecondBegan < 0.0)
-		{
-			SecondBegan = Now;
-		}
 		for (const FNailer* One : {First, Second})
 		{
 			if (Throws(One))
 			{
 				Threw.Add(One);
+				Leader = Leader ? Leader : One;
+				if (One != Leader && OtherBegan < 0.0)
+				{
+					OtherBegan = Now;
+				}
+			}
+			else if (One == Leader && LeaderEnded < 0.0)
+			{
+				LeaderEnded = Now;
 			}
 		}
 	});
 	TestFalse(TEXT("**never two at once**"), bBoth);
 	TestEqual(TEXT("**and each has his turn**"), Threw.Num(), 2);
-	TestTrue(FString::Printf(TEXT("**the one who waited throws as soon as the other's chains have dragged: %.2f and %.2f**"), FirstEnded, SecondBegan),
-			 FirstEnded >= 0.0 && SecondBegan >= FirstEnded && SecondBegan <= FirstEnded + FNailer::DragSeconds + 0.6);
+	TestTrue(FString::Printf(TEXT("**the one who waited throws as soon as the other's chains have dragged: %.2f and %.2f**"), LeaderEnded, OtherBegan),
+			 LeaderEnded >= 0.0 && OtherBegan >= LeaderEnded && OtherBegan <= LeaderEnded + FNailer::DragSeconds + 0.6);
 	return true;
 }
 
