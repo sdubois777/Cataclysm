@@ -308,7 +308,21 @@ CATACLYSM_BODY_SLIDE_TEST(FCataclysmBodySlideSpearTest, "Cataclysm.BodySlide.One
 	TestTrue(TEXT("**HEAVED HIGH ON THE WAY**"), Lane.Seen().Z - Ends.Z > 0.7 * FCataclysmBodySlide::HeaveHighCm);
 	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::HeaveSeconds * 0.5f + 0.1f, 0.02f);
 	TestTrue(*FString::Printf(TEXT("**SLAMMED DOWN, IT LIES ON ITS BACK** (%.0f degrees)"), LeansNow()), LeansNow() > 75.0);
-	TestTrue(TEXT("on the floor by then, and no longer in the air"), FMath::Abs(Lane.Seen().Z - Ends.Z) < 40.0);
+	// ON THE FLOOR: the lowest point of the lying body is its back, half of what a body is thick (15 cm, `LiesAt`) from the line through its feet and its
+	// head. NOT WHERE ITS MIDDLE IS: one that lies, turned round its feet, has its middle lower than it stood by nearly half its height. Within 40 cm of
+	// where it stood was asked for here until 2026-12-30, and failed at 57: the body lay rightly, and the question was wrong.
+	const auto LowestOverTheFloor = [&]()
+	{
+		constexpr double HalfAsThickCm = 15.0;
+		const double Half = Lane.Enemy->GetSimpleCollisionHalfHeight();
+		const FTransform Drawn = FCataclysmBodySlide::TransformNow(Lane.Enemy) * Lane.Enemy->GetActorTransform();
+		const FVector Feet = Drawn.TransformPosition(FVector(0.0, 0.0, -Half)), Head = Drawn.TransformPosition(FVector(0.0, 0.0, Half));
+		const double Up = (Head - Feet).GetSafeNormal().Z;
+		return FMath::Min(Feet.Z, Head.Z) - HalfAsThickCm * FMath::Sqrt(FMath::Max(1.0 - Up * Up, 0.0)) - (Lane.Enemy->GetActorLocation().Z - Half);
+	};
+	TestTrue(*FString::Printf(TEXT("**ON THE FLOOR: at most 5 cm in it and at most 8 cm over it** (%.1f cm over)"), LowestOverTheFloor()),
+			 LowestOverTheFloor() >= -5.0 && LowestOverTheFloor() <= 8.0);
+	TestTrue(TEXT("and no longer in the air"), FCataclysmBodySlide::OffsetNow(Lane.Enemy).IsNearlyZero(1.0));
 	CataclysmTestWorld::RunClock(Lane.World, FCataclysmBodySlide::LiesSlammedSeconds + FCataclysmBodySlide::GetsUpSeconds, 0.025f);
 	TestTrue(TEXT("**AND THEN WHERE THE RULES HAVE IT**"), Lane.Behind() < 0.1 && !FCataclysmBodySlide::HangsOnASpear(Lane.Enemy));
 	TestTrue(TEXT("upright again"), LeansNow() < 0.1);
