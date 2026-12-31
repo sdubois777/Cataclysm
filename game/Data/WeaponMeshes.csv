@@ -1,71 +1,71 @@
-Name,BaseName,Mesh,Scale,GripX,GripY,GripZ,GripPitch,GripYaw,GripRoll
-Weapon_Sword,Sword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0
-Weapon_Dagger,Dagger,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0
-Weapon_Axe,Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Shield,Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Crossbow,Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Spear,Spear,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0
-Weapon_Staff,Staff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Greatsword,Greatsword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0
-Weapon_Greataxe,Greataxe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Warhammer,Warhammer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0
-Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Fist,Fist,,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Wand,Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Whip,Whip,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Sword_Broadsword,Broadsword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0
-Weapon_Sword_Falchion,Falchion,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0
-Weapon_Sword_Flayer,Flayer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0
-Weapon_Sword_Rune_Sword,Rune Sword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0
-Weapon_Dagger_Stiletto,Stiletto,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0
-Weapon_Dagger_Kris,Kris,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0
-Weapon_Dagger_Dirk,Dirk,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0
-Weapon_Dagger_Athame,Athame,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0
-Weapon_Axe_Hatchet,Hatchet,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Axe_Cleaver,Cleaver,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Axe_Bearded_Axe,Bearded Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Axe_Reaver,Reaver,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Fist_Knuckles,Knuckles,,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Fist_Claws,Claws,,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Fist_Cestus,Cestus,,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Fist_Blood_Wraps,Blood Wraps,,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Wand_Bone_Wand,Bone Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Wand_Focus_Wand,Focus Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Wand_Ember_Wand,Ember Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Wand_Siphon_Wand,Siphon Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Whip_Scourge,Scourge,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Whip_Barbed_Lash,Barbed Lash,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Whip_Chain_Whip,Chain Whip,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Whip_Quicklash,Quicklash,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Shield_Tower_Shield,Tower Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Shield_Buckler,Buckler,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Shield_Spiked_Shield,Spiked Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Shield_Kite_Shield,Kite Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Crossbow_Repeater,Repeater,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Crossbow_Arbalest,Arbalest,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Crossbow_Barbed_Crossbow,Barbed Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Crossbow_Trappers_Crossbow,Trapper's Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Greatsword_Claymore,Claymore,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0
-Weapon_Greatsword_Flamberge,Flamberge,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0
-Weapon_Greatsword_Executioners_Sword,Executioner's Sword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0
-Weapon_Greatsword_Zweihander,Zweihander,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0
-Weapon_Greataxe_Headsmans_Axe,Headsman's Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Greataxe_Moon_Axe,Moon Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Greataxe_Bonecleaver,Bonecleaver,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Greataxe_Gorefeast,Gorefeast,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Spear_Partisan,Partisan,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0
-Weapon_Spear_Harpoon,Harpoon,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0
-Weapon_Spear_Pike,Pike,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0
-Weapon_Spear_Glaive,Glaive,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0
-Weapon_Staff_Crook,Crook,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Staff_Censer_Staff,Censer Staff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Staff_Crosier,Crosier,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Staff_Runestaff,Runestaff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Two_Handed_Crossbow_Windlass_Crossbow,Windlass Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Two_Handed_Crossbow_Siege_Crossbow,Siege Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Two_Handed_Crossbow_Rampart_Crossbow,Rampart Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Two_Handed_Crossbow_Wallbow,Wallbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0
-Weapon_Warhammer_Maul,Maul,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0
-Weapon_Warhammer_Rams_Head,Ram's Head,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0
-Weapon_Warhammer_Morning_Star,Morning Star,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0
-Weapon_Warhammer_Bell_Hammer,Bell Hammer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0
+Name,BaseName,Mesh,Scale,GripX,GripY,GripZ,GripPitch,GripYaw,GripRoll,Thickness
+Weapon_Sword,Sword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0,1.0
+Weapon_Dagger,Dagger,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0,1.0
+Weapon_Axe,Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Shield,Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3,1.0
+Weapon_Crossbow,Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Spear,Spear,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0,1.8
+Weapon_Staff,Staff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Greatsword,Greatsword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0,1.0
+Weapon_Greataxe,Greataxe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Warhammer,Warhammer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0,1.0
+Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Fist,Fist,,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Wand,Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Whip,Whip,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Sword_Broadsword,Broadsword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0,1.0
+Weapon_Sword_Falchion,Falchion,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0,1.0
+Weapon_Sword_Flayer,Flayer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0,1.0
+Weapon_Sword_Rune_Sword,Rune Sword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1,1.0,0.0,0.0,69.5,0.0,0.0,180.0,1.0
+Weapon_Dagger_Stiletto,Stiletto,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0,1.0
+Weapon_Dagger_Kris,Kris,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0,1.0
+Weapon_Dagger_Dirk,Dirk,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0,1.0
+Weapon_Dagger_Athame,Athame,/Game/Medieval_Weapons/Meshes/VOL2/SM_Dagger,1.0,0.0,0.0,26.5,0.0,0.0,180.0,1.0
+Weapon_Axe_Hatchet,Hatchet,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Axe_Cleaver,Cleaver,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Axe_Bearded_Axe,Bearded Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Axe_Reaver,Reaver,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Fist_Knuckles,Knuckles,,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Fist_Claws,Claws,,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Fist_Cestus,Cestus,,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Fist_Blood_Wraps,Blood Wraps,,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Wand_Bone_Wand,Bone Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Wand_Focus_Wand,Focus Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Wand_Ember_Wand,Ember Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Wand_Siphon_Wand,Siphon Wand,/Game/Models/Weapons/SM_Weapon_Wand,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Whip_Scourge,Scourge,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Whip_Barbed_Lash,Barbed Lash,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Whip_Chain_Whip,Chain Whip,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Whip_Quicklash,Quicklash,/Game/Models/Weapons/SM_Weapon_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Shield_Tower_Shield,Tower Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3,1.0
+Weapon_Shield_Buckler,Buckler,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3,1.0
+Weapon_Shield_Spiked_Shield,Spiked Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3,1.0
+Weapon_Shield_Kite_Shield,Kite Shield,/Game/Medieval_Weapons/Meshes/VOL2/SM_Shield_1,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3,1.0
+Weapon_Crossbow_Repeater,Repeater,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Crossbow_Arbalest,Arbalest,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Crossbow_Barbed_Crossbow,Barbed Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Crossbow_Trappers_Crossbow,Trapper's Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,0.6,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Greatsword_Claymore,Claymore,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0,1.0
+Weapon_Greatsword_Flamberge,Flamberge,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0,1.0
+Weapon_Greatsword_Executioners_Sword,Executioner's Sword,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0,1.0
+Weapon_Greatsword_Zweihander,Zweihander,/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_3,1.75,0.0,0.0,83.0,0.0,0.0,180.0,1.0
+Weapon_Greataxe_Headsmans_Axe,Headsman's Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Greataxe_Moon_Axe,Moon Axe,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Greataxe_Bonecleaver,Bonecleaver,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Greataxe_Gorefeast,Gorefeast,/Game/Medieval_Weapons/Meshes/VOL2/SM_Axe,1.75,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Spear_Partisan,Partisan,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0,1.8
+Weapon_Spear_Harpoon,Harpoon,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0,1.8
+Weapon_Spear_Pike,Pike,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0,1.8
+Weapon_Spear_Glaive,Glaive,/Game/Medieval_Weapons/Meshes/VOL2/SM_Spear,1.0,0.0,0.0,90.0,0.0,0.0,0.0,1.8
+Weapon_Staff_Crook,Crook,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Staff_Censer_Staff,Censer Staff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Staff_Crosier,Crosier,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Staff_Runestaff,Runestaff,/Game/Medieval_Weapons/Meshes/VOL2/SM_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+Weapon_Two_Handed_Crossbow_Windlass_Crossbow,Windlass Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Two_Handed_Crossbow_Siege_Crossbow,Siege Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Two_Handed_Crossbow_Rampart_Crossbow,Rampart Crossbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Two_Handed_Crossbow_Wallbow,Wallbow,/Game/Medieval_Weapons/Meshes/VOL2/SM_Crossbow,1.4,18.0,0.0,0.0,-90.0,-90.0,0.0,1.0
+Weapon_Warhammer_Maul,Maul,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0,1.0
+Weapon_Warhammer_Rams_Head,Ram's Head,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0,1.0
+Weapon_Warhammer_Morning_Star,Morning Star,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0,1.0
+Weapon_Warhammer_Bell_Hammer,Bell Hammer,/Game/Medieval_Weapons/Meshes/VOL2/SM_Mace,1.75,0.0,0.0,-19.0,0.0,0.0,0.0,1.0

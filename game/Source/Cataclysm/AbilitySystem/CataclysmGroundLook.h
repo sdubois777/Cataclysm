@@ -73,6 +73,17 @@ struct FCataclysmTornRing
 	float Seconds = 0.0f;
 };
 
+/** How a line is torn open, where it is not as `ACataclysmGroundLook::OpenALine` tears one by itself. */
+struct FCataclysmTornLine
+{
+	/** How long the slabs along it are, of the usual 50 to 105 cm. Nought: none lean along it. */
+	float SlabTimes = 1.0f;
+	/** How long nothing of it is seen yet. */
+	float LateSeconds = 0.0f;
+	/** How fast it runs from its near end to its far one. Nought: as fast as every break, 41 m in a second. */
+	float RunsCmASecond = 0.0f;
+};
+
 /** How a skill breaks the ground, as it is drawn. One row a skill, in `CataclysmGroundLooks<type>.cpp`. */
 struct FCataclysmGroundLookRow
 {
@@ -122,8 +133,44 @@ struct FCataclysmGroundLookRow
 	/** Above nought: it opens under a servant that climbs out of it, this wide and across the way that one faces. */
 	float UnderWhatRisesCm = 0.0f;
 
+	/**
+	 * Its skill's own looks open it where they say: under a machine, along a line. A blow of the skill that strikes an area opens none by itself
+	 * (`UCataclysmSkillTemplate::DrawTheStrikeAt`), or a trap two metres wide would break a field four metres wide each time it went off.
+	 */
+	bool bOnlyWhereItsLooksSay = false;
+
+	/**
+	 * Above nought: `AlongALine` is a picture of a WHOLE WAY and no piece that joins the next (`M_War_TornGround`, `tools/war_ground_pictures.py`). It is
+	 * laid in pieces about so long, each one of its picture's three bands, its sides changed over or not, and each breaks from its near end to its far
+	 * one as fast as what tears it goes. A piece is stretched or pressed along the way only. Such a row is laid by `OpenALine` alone.
+	 */
+	float WholeWayCm = 0.0f;
+	/** How deep such a way looks; `DepthCm` is what the skill breaks elsewhere. */
+	float WayDepthCm = 0.0f;
+
 	/** Its damage type's, filled in as the types are joined. */
 	const FCataclysmGroundLookParts* Parts = nullptr;
+};
+
+/**
+ * WHICH OF THE THREE WAYS IN A PICTURE OF A WHOLE WAY IS LAID: -1, 0 or 1; its sides changed over or not; how long what tears it takes along it; and the
+ * radius its picture was drawn for, which it keeps ACROSS the way however much shorter or longer the piece is: a furrow is as wide after two metres as after six.
+ */
+struct FCataclysmBandOfAWay
+{
+	int32 Band = 0;
+	bool bMirrored = false;
+	float RunsSeconds = 0.1f;
+	float DrawnForCm = 0.0f;
+};
+
+/** Where something came through the floor, to which side it threw the stones it broke loose, how many, and how much later than now. */
+struct FCataclysmThrownFrom
+{
+	FVector At = FVector::ZeroVector;
+	FVector Toward = FVector::ForwardVector;
+	int32 Count = 0;
+	float LateSeconds = 0.0f;
 };
 
 /**
@@ -195,6 +242,14 @@ public:
 	static ACataclysmGroundLook* ThrowUpChips(AActor& User, FName SkillRow, const FVector& At, float RadiusCm, int32 Count, float Seconds,
 											  FName DamageType);
 
+	/**
+	 * A FEW STONES BROKEN LOOSE AT EACH OF THESE PLACES AND THROWN TO ONE SIDE of it, each between so many cm long and most of them small: they have
+	 * landed within half a second, lie where they fell for so long, and sink. The skill's own stones, as models: one look for all the places. Null
+	 * where there is no floor under the first, or its files are not here.
+	 */
+	static ACataclysmGroundLook* ThrowAFew(AActor& User, FName SkillRow, TConstArrayView<FCataclysmThrownFrom> Places, float FromCm, float ToCm,
+										   float LieSeconds, FName DamageType);
+
 	/** ONE STONE broken loose, about as long as `LongCm`, which jumps so high after so many seconds and falls back into the floor. */
 	static ACataclysmGroundLook* PryOut(AActor& User, FName SkillRow, const FVector& At, float LongCm, float HighCm, float LateSeconds, FName DamageType);
 
@@ -203,7 +258,7 @@ public:
 
 	/** The floor torn open along a line, wall to wall about a third of `HalfWidthCm` either side. Until it is closed, or for so many seconds. */
 	static ACataclysmGroundLook* OpenALine(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float HalfWidthCm, FName DamageType,
-										   float Seconds = 0.0f);
+										   float Seconds = 0.0f, const FCataclysmTornLine& How = FCataclysmTornLine());
 
 	/** A ring torn open round a place, in the pieces it names, by the picture of the row's lines. */
 	static ACataclysmGroundLook* TearARing(AActor& User, FName SkillRow, const FVector& At, const FCataclysmTornRing& Ring, FName DamageType);
@@ -259,6 +314,10 @@ public:
 	static constexpr float PictureReach = 1.25f;
 	/** The box is this thin either way, so that it lies on the floor and hardly touches the feet that stand on it. */
 	static constexpr float HalfThicknessCm = 4.0f;
+	/** One band of a picture of a whole way, as a share of the picture: `BAND_STEP` in `tools/generate_war_spear.py`. Its decal is as narrow. */
+	static constexpr float BandShare = 328.0f / 1024.0f;
+	/** How many stones it holds, thrown and leaning. Read by tests. */
+	int32 StonesShown() const;
 
 private:
 	static ACataclysmGroundLook* OpenUntilShut(AActor& User, FName SkillRow, FVector At, float RadiusCm, float Seconds, FName DamageType,
@@ -272,7 +331,7 @@ private:
 	UMaterialInstanceDynamic* Its(const TCHAR* Path, FName DamageType);
 	/** A picture of broken ground laid into the floor here, one of the row's at random. Null when its material is not here. */
 	UDecalComponent* LayAPicture(const FVector& At, float RadiusCm, float DepthCm, float TurnDegrees, FName DamageType, float LateSeconds,
-								 const TCHAR* Only = nullptr);
+								 const TCHAR* Only = nullptr, const FCataclysmBandOfAWay* Band = nullptr);
 	/** One that is stones alone, at the floor under a place. Null when its files are not here, or there is no floor. */
 	static ACataclysmGroundLook* MakeOfPieces(AActor& User, FName SkillRow, FVector At);
 	/** Its stones are told now when they sink, and it goes by itself. */

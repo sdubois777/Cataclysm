@@ -389,7 +389,7 @@ TConstArrayView<FCataclysmSkillVisual> FCataclysmSkillVisuals::Table()
 		TArray<FCataclysmSkillVisual> Joined;
 		for (const TConstArrayView<FCataclysmSkillVisual>& Type : {CataclysmSkillVisualRows::Demonic(), CataclysmSkillVisualRows::Death(), CataclysmSkillVisualRows::Void(),
 															   CataclysmSkillVisualRows::War(), CataclysmSkillVisualRows::WarHeavy(),
-															   CataclysmSkillVisualRows::WarGreatsword(),
+															   CataclysmSkillVisualRows::WarGreatsword(), CataclysmSkillVisualRows::WarSpear(),
 															   CataclysmSkillVisualRows::WarClose(), CataclysmSkillVisualRows::WarCunning()})
 		{
 			Joined.Append(Type.GetData(), Type.Num());
@@ -764,7 +764,8 @@ bool FCataclysmSkillVisuals::IsDrawnOnTheBody(ECataclysmVisualMoment Moment)
 	// NOT THE ONES WHOSE `Body` IS WHERE A LINE ENDS (`FireLeaps`, `HandedOn`, `Ordered`): their `At` is somebody else's place. NOR `Pushed`, which is at
 	// the feet, nor what is on the user (`Blocked`, `Fed`, `AsItLands`), whose own body is as high as its capsule.
 	return Moment == EMoment::Hit || Moment == EMoment::StruckAgain || Moment == EMoment::Phantom || Moment == EMoment::Crossed || Moment == EMoment::Fester
-		|| Moment == EMoment::Rupture || Moment == EMoment::Spent || Moment == EMoment::OnHeavyArmour || Moment == EMoment::Nailed;
+		|| Moment == EMoment::Rupture || Moment == EMoment::Spent || Moment == EMoment::OnHeavyArmour || Moment == EMoment::Nailed || Moment == EMoment::Speared
+		|| Moment == EMoment::IntoFlesh;
 }
 
 FCataclysmVisualPlace FCataclysmSkillVisuals::OnTheSeenBody(ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& Place)

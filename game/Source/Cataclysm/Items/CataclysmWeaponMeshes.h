@@ -95,9 +95,10 @@ public:
 	/**
 	 * The arithmetic `GripFor` does, apart from the table: rotate by
 	 * `GripRotation`, scale by `Scale`, then move so the mesh point `GripPoint`
-	 * lands on the socket's origin.
+	 * lands on the socket's origin. `Thickness` times as thick across the mesh's
+	 * Z, which is its length (`FCataclysmWeaponMeshRow::Thickness`).
 	 */
-	static FTransform GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale);
+	static FTransform GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale, float Thickness = 1.0f);
 
 	/**
 	 * The turn that lays a thrown weapon in flight: tip first, flat side up. A projectile actor faces its travel (+X),

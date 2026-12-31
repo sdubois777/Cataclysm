@@ -79,19 +79,39 @@ def iron_plates(seed=131):
     return p
 
 
+def worn_pale(pile, first, last=None):
+    """The faces from number `first` on, up to `last`, are rubbed bright and as light as the picture gives them: the tip of the Spear's pale bolt is so."""
+    for colour in pile.colours[first:last]:
+        colour[:, 1] = 1.0
+        colour[:, 2] = pile.rng.uniform(0.9, 1.0)
+
+
 def spike_post(seed=151):
-    """A hip-high iron post with long slots. One spike stabs out of it at an enemy and slides back."""
+    """A hip-high iron post with long slots. One spike stabs out of it at an enemy and slides back.
+
+    ALL OF ONE DARK IRON it was read as a black bollard from the game's camera (the coordinating session, 2026-12-30). Three of its bands, the ring on its head and
+    its tip are worn steel now, rubbed bright, and so is the blade; the corner irons, the rusted band and the post between them stay dark."""
     post, spike = Pile(seed), Pile(seed + 1)
     post.beam([(0, 0, -4), (0, 0, 88)], 9, 9, AHEAD, cut=0.8, every=30)
     for sx in (-1, 1):
         for sy in (-1, 1):
             post.iron([(sx * 8.4, sy * 8.4, -5), (sx * 7.6, sy * 7.6, 90)], 4.6, 4.6, AHEAD, 0.7, 19, 0.25)
+    worn = []
     for z in (6, 34, 64, 88):
-        post.band((0, 0, z), UP, 20.5 - z * 0.02, 20.5 - z * 0.02, 5.5, 0.9, AHEAD, surface="rust" if z == 34 else "iron")
-    post.turned((0, 0, 90), UP, [(0, 11.6), (2.4, 12), (4, 9.5), (13, 1.2)], around=8)
+        first = len(post.faces)
+        post.band((0, 0, z), UP, 20.5 - z * 0.02, 20.5 - z * 0.02, 5.5, 0.9, AHEAD, surface="rust" if z == 34 else "steel")
+        worn += [(first, len(post.faces))] * (z != 34)
+    first = len(post.faces)
+    post.turned((0, 0, 90), UP, [(0, 11.6), (2.4, 12), (4, 9.5), (13, 1.2)], surface="steel", around=8)
+    worn.append((first, len(post.faces)))
     post.heap(ZERO, 25, 7, 14, 10, 9)
     spike.iron([(-9, 0, 50), (56, 0, 50)], 3.4, 3.4, every=22, surface="iron")
+    first = len(spike.faces)
     spike.blade([(55, 0, 50), (61, 0, 50), (84, 0, 50)], (4.0, 6.2, 0.3), 3.2, LEFT, 5, both=True)
+    # LAST, so that no shape draws another number than it did.
+    for some in worn:
+        worn_pale(post, *some)
+    worn_pale(spike, first)
     return {"post": (post, ZERO), "spike": (spike, (0, 0, 50))}
 
 

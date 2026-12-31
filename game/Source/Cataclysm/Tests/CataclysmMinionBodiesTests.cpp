@@ -1161,7 +1161,7 @@ bool FCataclysmBodiesOfWar::RunTest(const FString&)
 		{TEXT("War_Spear_Ultimate"), TEXT("Ballista"), TEXT("None"), TEXT("War_PlatedBallista_base")},
 		{TEXT("War_Spear_Ultimate"), TEXT("SpikeTrap"), TEXT("None"), TEXT("War_SpikePost_post")},
 		{TEXT("War_Crossbow_Special"), TEXT("BoltTurret"), TEXT("None"), TEXT("War_BoltTurret_post")},
-		{TEXT("War_Spear_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_StakePlate_plate")},
+		{TEXT("War_Spear_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_DentedPlate_plate")},
 		{TEXT("War_Dagger_Heavy"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_GutWire_peg1")},
 		{TEXT("War_Dagger_Special"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_Mine_earth")},
 		{TEXT("War_Dagger_Ultimate"), TEXT("SkillTrap"), TEXT("War"), TEXT("War_KnifePot_pot")},
@@ -1263,6 +1263,107 @@ bool FCataclysmBodiesThrows::RunTest(const FString&)
 			 Bolt->PlaceholderBody->GetComponentLocation().Equals(Bolt->GetActorLocation(), 0.1));
 	TestTrue(TEXT("and it has flown straight at the enemy"),
 			 FMath::IsNearlyEqual(Bolt->GetActorLocation().Y, Middle.Y, 0.5) && FMath::IsNearlyEqual(Bolt->GetActorLocation().Z, Middle.Z, 0.5));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesComesWithTheBlow,
+	"Cataclysm.MinionBodies.AMachineItsPlayerStrikesUpIsSeenWithTheBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The rule places it as the button is pressed; it is seen when the movement strikes, or when it fires or goes itself. */
+bool FCataclysmBodiesComesWithTheBlow::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	const FCataclysmMinionBody Rows[] = {
+		{.TypeName = TEXT("Ballista"), .Parts = TurretParts, .RocksBackCm = 14.0f, .bComesWithTheBlow = true}};
+	const FCataclysmMinionBodies::FScopedRows Waiting(Rows);
+	const auto IsSeen = [](const UCataclysmMinionBodyComponent& Shown) { return Shown.PartIsSeenNow(0) || Shown.PartIsSeenNow(1) || Shown.PartIsSeenNow(2); };
+
+	ACataclysmMinion* const AtOnce = Here.MakeDressed(TEXT("Ballista"));
+	const UCataclysmMinionBodyComponent* const ShownAtOnce = ShownBy(*this, AtOnce);
+	if (!ShownAtOnce)
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: placed while nobody swings it is there at once"), IsSeen(*ShownAtOnce));
+
+	Here.Player->PlayAttackAnimation();
+	const float BlowIn = Here.Player->SecondsUntilTheSwingConnects();
+	if (!TestTrue(TEXT("set-up: the player swings"), BlowIn > 0.12f))
+	{
+		return false;
+	}
+	ACataclysmMinion* const Machine = Here.MakeDressed(TEXT("Ballista"), FVector(5.0f * M, 3.0f * M, 0.0f));
+	ACataclysmMinion* const Fires = Here.Make(TEXT("Ballista"), FVector(5.0f * M, 6.0f * M, 0.0f));
+	const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Machine);
+	if (!Shown || !TestNotNull(TEXT("set-up: a second"), Fires))
+	{
+		return false;
+	}
+	TestFalse(TEXT("**PLACED IN THE MOMENT THE SWING BEGINS IT IS NOT SEEN YET**"), IsSeen(*Shown));
+	TestFalse(TEXT("nor drawn"), Shown->GetParts()[0]->IsVisible());
+	TestTrue(TEXT("and it asks again each frame"), Shown->IsComponentTickEnabled());
+	Here.Run(BlowIn - 0.05f + 0.02f);
+	TestTrue(TEXT("**WITH THE BLOW IT IS**"), IsSeen(*Shown));
+	TestTrue(TEXT("and begins to unfold then"), Shown->PartPlaceNow(1).GetLocation().Z < 40.0);
+	Here.Run(0.5f);
+	TestEqual(TEXT("and stands open in its own time"), Shown->PartPlaceNow(1).GetLocation().Z, 60.0, 0.01);
+
+	Here.Player->PlayAttackAnimation();
+	ACataclysmMinion* const Early = Here.MakeDressed(TEXT("Ballista"), FVector(5.0f * M, 9.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* const Enemy = Here.Enemy(FVector(9.0f * M, 9.0f * M, 0.0f));
+	const UCataclysmMinionBodyComponent* const ShownEarly = ShownBy(*this, Early);
+	if (!ShownEarly || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	StopBrain(*Early);
+	StopBrain(*Enemy);
+	TestFalse(TEXT("CONTROL: not seen yet"), IsSeen(*ShownEarly));
+	Early->FireShotOfBolts(Enemy, {});
+	TestTrue(TEXT("**NO BOLT COMES FROM A MACHINE NOBODY SEES**"), IsSeen(*ShownEarly));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBodiesItsOwnBoltFlies,
+	"Cataclysm.MinionBodies.TheBoltThatLayReadyIsTheOneThatFlies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBodiesItsOwnBoltFlies::RunTest(const FString&)
+{
+	using namespace CataclysmMinionBodiesTest;
+	const FBodiesWorld Here;
+	ACataclysmMinion* const Machine = Here.MakeDressed(TEXT("Ballista"));
+	ACataclysmEnemyCharacter* const Enemy = Here.Enemy(FVector(5.0f * M, 12.0f * M, 0.0f));
+	const UCataclysmMinionBodyComponent* const Shown = ShownBy(*this, Machine);
+	if (!Shown || !TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	StopBrain(*Machine);
+	StopBrain(*Enemy);
+	Here.Run(1.0f);
+	Machine->FireShotOfBolts(Enemy, {});
+	ACataclysmProjectile* const Bolt =
+		Machine->BoltsOfTheLastShot.IsEmpty() ? nullptr : Cast<ACataclysmProjectile>(Machine->BoltsOfTheLastShot[0].Get());
+	if (!TestNotNull(TEXT("set-up: it fires a bolt"), Bolt))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the one on the machine is gone"), Shown->PartIsSeenNow(2));
+	TestEqual(TEXT("**AND THE ONE IN THE AIR IS ITS MODEL**"), Bolt->PlaceholderBody->GetStaticMesh()->GetPathName(), FString(Cube));
+	TestTrue(TEXT("as large"), Bolt->PlaceholderBody->GetComponentScale().Equals(FVector::OneVector, 0.001));
+	// 40 CM AHEAD OF THE MIDDLE AND 60 UP, turned to the enemy, who stands to the machine's left.
+	const FVector Lay = Shown->GetStand()->GetComponentLocation() + FVector(0.0, 40.0, 60.0);
+	TestTrue(TEXT("**BEGINNING WHERE IT LAY**"), Bolt->PlaceholderBody->GetComponentLocation().Equals(Lay, 2.0));
+	for (int32 Step = 0; Step < 120 && FVector::Dist(Machine->GetActorLocation(), Bolt->GetActorLocation()) < 3.0f * M; ++Step)
+	{
+		Bolt->Step(1.0f / 60.0f);
+	}
+	Bolt->Step(1.0f / 60.0f);
+	TestTrue(TEXT("and three metres on it is on the line that strikes"),
+			 Bolt->PlaceholderBody->GetComponentLocation().Equals(Bolt->GetActorLocation(), 0.1));
 	return true;
 }
 
@@ -2062,7 +2163,7 @@ bool FCataclysmBodiesUpInTime::RunTest(const FString&)
 	}
 	// THE EFFIGY OF DEATH'S CROSSBOW climbs out of its grave; above its body is held to this figure.
 	TestEqual(TEXT("**THE EFFIGY IS UP AFTER 0.8 SECONDS**"), ACataclysmMinion::SecondsToRise(TEXT("Effigy")), 0.8f, 0.001f);
-	TestEqual(TEXT("four of Death's servants, the Effigy, the Ballista twice, the Bolt Turret and the Imp's ten bodies"), Rising, 18);
+	TestEqual(TEXT("four of Death's servants, the Effigy, the Ballista three times, the Bolt Turret and the Imp's ten bodies"), Rising, 19);
 	return true;
 }
 

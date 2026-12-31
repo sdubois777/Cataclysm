@@ -413,6 +413,20 @@ def test_the_one_handed_crossbow_is_smaller_than_its_mesh():
     assert scales["Weapon_Crossbow"] == 0.6
 
 
+def test_the_spear_alone_is_drawn_thicker_and_its_grip_lies_on_its_length():
+    """The pack's spear was a hair from the game's camera (2026-12-30). Thickness widens a mesh across its Z, so a grip on that axis is not moved."""
+    table = {row["Name"]: row for row in rows(WEAPON_MESHES)}
+    # EVERY BASE THAT IS DRAWN AS THE SPEAR, the Partisan, the Harpoon, the Pike and the Glaive too, and nothing else.
+    spears = {name for name, row in table.items() if row["Mesh"] == table["Weapon_Spear"]["Mesh"]}
+    assert len(spears) == 5 and {name for name, row in table.items() if float(row["Thickness"]) != 1.0} == spears
+    for name in spears:
+        assert float(table[name]["Thickness"]) == 1.8 and float(table[name]["GripX"]) == 0.0 and float(table[name]["GripY"]) == 0.0, name
+    source = (REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp").read_text(encoding="utf-8")
+    assert "return FVector(Across, Across, Long);" in source and "Scale, Row->Thickness);" in source
+    # WHEREVER IT IS SEEN: thrown (spinning or not), stuck in a body and standing in the floor take the same three sizes, and none a single one.
+    assert source.count("DrawnFor(Row, Scale)") == 3 and "FVector(Drawn)" not in source
+
+
 def test_the_workbook_holds_the_grips_the_script_writes():
     import sys
     sys.path.insert(0, str(REPO_ROOT / "tools"))

@@ -270,7 +270,7 @@ public:
 	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
 
 	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
-	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom, bool bFromADevice) const;
 
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
@@ -1785,6 +1785,13 @@ public:
 
 	/** Where a blow of this use comes from, for what is drawn on the side it strikes: the trap or the gadget that casts it, a copy's place, or the user's. */
 	FVector WhereItsBlowComesFrom() const;
+
+	/**
+	 * What this use's blow leaves on `Struck`, to be shown on it now or later: its wound (`DrawItsWoundOn`) and what pins it (`ShowWhatPins`). EVERYTHING IT
+	 * NEEDS IS TAKEN AS IT IS MADE, so it can be shown when this skill is gone: what a trap casts is taken from its player as its cast ends. Empty without a user.
+	 */
+	TFunction<void(AActor&)> WhatItsBlowLeavesOn(const AActor& Struck, const FVector& StruckFrom, bool bFromADevice, bool bItsWound = true,
+												 bool bWhatPins = true) const;
 
 	/**
 	 * The hand that threw is empty while `Flies` is in the air, for a skill whose shot is the weapon in that hand (`FCataclysmEmptyHand`, the owner,

@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmUntilOver.h"
 #include "AbilitySystem/CataclysmWarGreatswordLooks.h"
+#include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmNailerCharacter.h"
@@ -281,6 +282,8 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// stairs. THE VERY LAST, because a look may hang on a creature, a zone or anything else above, and goes when that is gone; asked before,
 	// it would close by itself for half a second on the new floor. 2026-12-23.
 	Destroyed += ACataclysmModelLook::EndWithTheFloor(World);
+	// AND WAR'S PLANK SHIELDS AND IRON TIPS round a machine or a trap that is gone, for the same reason: they folded down and rose on the new floor.
+	Destroyed += ACataclysmSpearPiece::EndWithTheFloor(World);
 
 	return Destroyed;
 }

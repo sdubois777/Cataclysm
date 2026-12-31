@@ -246,6 +246,23 @@ enum class ECataclysmVisualMoment : uint8
 	 * Shout, Carrion Crows).
 	 */
 	AsItLands,
+	// AND WHAT THE SECOND ROUND OF WAR'S SPEAR NEEDED, 2026-12-30.
+	/** On an enemy in the moment a charge's spear catches it and runs on with it, away from the runner (Cavalry Charge). */
+	Speared,
+	/**
+	 * Along the way of a bolt that one of the skill's machines shoots, from where it lay to where it is aimed, as it leaves. `Seconds` is how long the
+	 * bolt needs for that way. Asked by `UCataclysmMinionBodyComponent::Throws`.
+	 */
+	BoltFlies,
+	// AND WHAT ITS THIRD ROUND NEEDED, 2026-12-30. All four are asked by the skill's own looks (`CataclysmWarSpearLooks.cpp`) and by nothing else.
+	/** Along the way of a blow that struck nobody, the frame after its `Way`: what is seen only when no enemy is in it (a thrust's jet of dust). */
+	StruckNobody,
+	/** On an enemy without heavy armor as a blow goes into it, away from whoever struck: what armor would have stopped (a thrust's blood). */
+	IntoFlesh,
+	/** Round a trap whose waiting stakes all come out whole as it goes off: as far as they stand, turned as they stand (an Impaler that grew). */
+	StakesBreakOut,
+	/** Along the way a machine is dragged over the floor to its player, from where it stood, as its rope goes taut (Iron Fortress). `Dragged` is an enemy's. */
+	MachineDragged,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */

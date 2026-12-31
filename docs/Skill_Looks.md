@@ -684,6 +684,9 @@ This ground is held.
 | 48 | Cavalry Charge, up to three | Up to three bodies hang one behind another on your spear; you slam them down together. |
 | 49 | Ballista, more bolts | Three to five bolts lie side by side on a wider bow and leave together in a fan. |
 
+Built 2026-12-30, third round (`docs/DECISIONS.md`). The basic attack's jet of dust comes when the thrust strikes nobody; on a body its pale streak
+ends there, with dark blood on flesh and the spark on armor. The ropes of 47 are pale hemp, taut before the machine slides.
+
 ### Dagger
 
 The trap is already set.
@@ -1329,6 +1332,12 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | looks: the winch throws one lash at each enemy round it and reels them all in together. |
 | Enemies your Snare Line catches bleed at triple strength | same look, because the cut and its drops are the same and only the number over the enemy is larger. |
 | Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds | looks: the winch hangs small at your belt; its lash shoots out past you and reels one enemy in. |
+| Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its range at once | looks: the plank shields flap down for a moment, every machine shoots, and the shields clap up again with dust at their feet. |
+| Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more | looks: the split stakes have iron barbs; after they sink back, dark drops follow every step of whoever they struck. |
+| Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | looks: every second new iron points poke out of broken earth farther from the plate; when it goes off, each comes up as a whole stake. |
+| Pressing Iron Fortress again while it stands picks up its ballistas and sets them down where you stand, at full health; its traps stay where they are | looks: the ballistas fold, ropes jerk them to you, the floor breaks anew where each arrives, and they unfold; the iron posts stay. |
+| Your Cavalry Charge impales up to 3 enemies and carries them all | looks: up to three bodies hang one behind another on your spear, each tearing two furrows with its feet; you slam them down together. |
+| Your Ballista fires 2-4 additional bolts in a fan, each dealing 40% less damage | looks: three to five pale bolts lie side by side on a wider bow and leave together in a fan, each from its own groove, with a line of dust under each. |
 
 ### War Aura
 

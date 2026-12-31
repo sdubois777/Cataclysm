@@ -258,9 +258,17 @@ void FCataclysmBodySlide::From(AActor* Moved, const FVector& Before)
 	Its.Start = Way;
 	Its.Seconds = bHeaved ? HeaveSeconds : SecondsFor(Way.Size());
 	Its.BeganAt = World->GetTimeSeconds();
-	if (Leans)
+	if (Leans && bHeaved)
 	{
-		Leans->GetsUpAt = Its.BeganAt + (bHeaved ? HeaveSeconds : 0.0f);
+		// SLAMMED DOWN, IT LIES ON ITS BACK: it goes all the way over while it is in the air, lies as it landed, and only then gets up.
+		Leans->From = Leans->Share;
+		Leans->Most = 1.0f;
+		Leans->FallsAt = Its.BeganAt;
+		Leans->GetsUpAt = Its.BeganAt + HeaveSeconds + LiesSlammedSeconds;
+	}
+	else if (Leans)
+	{
+		Leans->GetsUpAt = Its.BeganAt;
 	}
 	// THIS FRAME TOO, or the body is seen for one picture where it ends.
 	MoveTheBody(*Enemy, Its, Way);

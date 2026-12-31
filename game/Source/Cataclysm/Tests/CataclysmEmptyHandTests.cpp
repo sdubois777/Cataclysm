@@ -185,7 +185,8 @@ bool FCataclysmEmptyHandThrowTest::RunTest(const FString&)
 	UStaticMeshComponent* const Hand = Holds(Scene, TEXT("RightHandWeapon"));
 	UStaticMeshComponent* const Other = Holds(Scene, TEXT("LeftHandWeapon"));
 	UCataclysmSkillTemplate* const Throw = Scene.Learn(SpinningAxe);
-	UCataclysmSkillTemplate* const Blow = Scene.Learn(TEXT("War_Greataxe_Basic"));
+	// THE WEAPON'S OWN BASIC ATTACK. It has no row: `Learn` found none under "War_Greataxe_Basic", and this set-up failed in the first run of 2026-12-30.
+	UCataclysmSkillTemplate* const Blow = Scene.LearnTheBasicAttack();
 	if (!TestTrue(TEXT("set-up: a Greataxe in the hand, Spinning Axe and the basic attack"), Scene.System && Hand && Other && Throw && Blow))
 	{
 		return false;
