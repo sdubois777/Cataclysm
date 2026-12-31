@@ -918,6 +918,12 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 		Axe.TransformPosition(FVector::ZeroVector).IsNearlyZero(GripTolerance));
 	TestTrue(TEXT("CONTROL: and is not turned"), Axe.GetRotation().Equals(FQuat::Identity, 1.e-4f));
 
+	// THE SPEAR'S SHAFT IS DRAWN THICKER AND NO LONGER, and the hand holds the same point of it: the pack's was a hair from the game's camera (2026-12-30).
+	const FTransform Spear = UCataclysmWeaponMeshes::GripFor(Table, TEXT("Weapon_Spear"), 1.0f);
+	TestEqual(TEXT("**THE SPEAR IS 1.8 TIMES AS THICK**"), Spear.GetScale3D(), FVector(1.8, 1.8, 1.0), 1.e-3f);
+	TestTrue(TEXT("**AND ITS GRIP STAYS ON THE SOCKET**"), Spear.TransformPosition(FVector(0.0, 0.0, 90.0)).IsNearlyZero(GripTolerance));
+	TestEqual(TEXT("CONTROL: the axe is as thick as it was made"), Axe.GetScale3D(), FVector::OneVector, 1.e-4f);
+
 	// AND A BASE WITH NO ROW IS HELD AT ITS ORIGIN.
 	TestTrue(TEXT("a helm, with no row, is held at its origin"),
 		UCataclysmWeaponMeshes::GripFor(Table, TEXT("Head_Helm"), 1.0f)

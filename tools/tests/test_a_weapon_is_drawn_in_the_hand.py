@@ -362,6 +362,16 @@ def test_the_one_handed_crossbow_is_smaller_than_its_mesh():
     assert scales["Weapon_Crossbow"] == 0.6
 
 
+def test_the_spear_alone_is_drawn_thicker_and_its_grip_lies_on_its_length():
+    """The pack's spear was a hair from the game's camera (2026-12-30). Thickness widens a mesh across its Z, so a grip on that axis is not moved."""
+    table = {row["Name"]: row for row in rows(WEAPON_MESHES)}
+    assert {name for name, row in table.items() if float(row["Thickness"]) != 1.0} == {"Weapon_Spear"}
+    spear = table["Weapon_Spear"]
+    assert float(spear["Thickness"]) == 1.8 and float(spear["GripX"]) == 0.0 and float(spear["GripY"]) == 0.0
+    source = (REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp").read_text(encoding="utf-8")
+    assert "const FVector Drawn(Across, Across, Long);" in source and "Scale, Row->Thickness);" in source
+
+
 def test_the_workbook_holds_the_grips_the_script_writes():
     import sys
     sys.path.insert(0, str(REPO_ROOT / "tools"))

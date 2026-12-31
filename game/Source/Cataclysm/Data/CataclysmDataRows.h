@@ -890,6 +890,15 @@ struct FCataclysmWeaponMeshRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Mesh")
 	float GripRoll = 0.0f;
+
+	/**
+	 * How many times as thick the mesh is drawn in the hand ACROSS ITS LENGTH, which lies along the mesh's Z; its length stays. 1 draws it as authored.
+	 *
+	 * THE PACK'S SPEAR IS 244 cm LONG AND AS THIN AS A FINGER, and from the game's camera its shaft was a hair (the films of War's Spear, 2026-12-30).
+	 * A grip that lies on the mesh's own Z is not moved by it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Mesh")
+	float Thickness = 1.0f;
 };
 
 /**
