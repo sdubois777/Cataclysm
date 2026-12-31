@@ -180,8 +180,10 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # A blow blocked by Fortress stops dead and is thrown back.
             ("NS_War_Stop", "NS_War_Flung"),
             # War's Spear: a thrust draws blood or sparks where it lands, what the charge leaves behind it ends as its load is thrown down, and the dust under a bolt
-            # ends where that bolt strikes.
+            # ends where that bolt strikes. What a dragged machine leaves behind it ends as the floor breaks where it arrives: its own grit neither jumps nor
+            # falls, because each grain is shown as the machine passes, up to half a second after it was made (the readers of 2026-12-30).
             ("NS_War_Thrust_Glances", "NS_War_Thrust_In"), ("NS_War_Gallop", "NS_War_Thrown_Down"), ("NS_War_Bolt_Wake", "NS_War_Blade_Nick"),
+            ("NS_War_Dragged", "NS_War_Upheaved"),
             # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
             ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
             ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),
@@ -399,6 +401,45 @@ def test_the_burnt_strips_material_finds_the_place_and_the_glow_the_flames_stand
             number = youngest - math.fmod(youngest - place * back + 1600.0, BURNT_PLACES.PLACES)
             assert youngest - BURNT_PLACES.PLACES < number <= youngest
             assert worked_out(f"float3({BURNT_PLACES.place_in_hlsl(EFFECTS.NUMBER)}, 0.0, 0.0)", int(number)) == place
+
+
+def float3s(text: str) -> list[list[str]]:
+    """The three parts of every `float3(...)` in a line of the effects' own language."""
+    found = []
+    for at in [k + len("float3(") for k in range(len(text)) if text.startswith("float3(", k)]:
+        parts, deep, begun = [], 0, at
+        for k in range(at, len(text)):
+            if text[k] == ")" and deep == 0:
+                parts.append(text[begun:k].strip())
+                break
+            deep += {"(": 1, ")": -1}.get(text[k], 0)
+            if text[k] == "," and deep == 0:
+                parts.append(text[begun:k].strip())
+                begun = k + 1
+        found.append(parts)
+    return found
+
+
+def points_somewhere(spec: dict) -> bool:
+    """Whether an emitter states a place or a way that is not the same all round its middle: anything but a ring round it and a height."""
+    ring = float3s(EFFECTS.OUT)[0]
+    return any(one != ring and (one[0] not in ("0", "0.0") or one[1] not in ("0", "0.0"))
+               for key in ("at", "speed") for one in float3s(spec.get(key) or ""))
+
+
+def test_every_emitter_of_the_spear_that_states_a_place_or_a_way_turns_with_its_effect():
+    """The readers of 2026-12-30: a thrust's streak lay along the world's X however its user stood, and so did five puffs and a shield's line of dust.
+
+    Without `follows` an emitter's places and speeds are the world's. That is the same for a ring round the middle and for a height, and for nothing else.
+    """
+    stands = [f"{name}.{emitter}" for name, emitters in WAR_SPEAR.SYSTEMS.items() for emitter, spec in emitters.items()
+              if points_somewhere(spec) and not spec.get("follows")]
+    assert not stands, f"these state a place or a way and do not turn with their effect: {stands}"
+    # CONTROL: the check sees one that points somewhere, and lets a ring and a height be.
+    assert points_somewhere({"at": "float3(46.0, 10.0, 0.0) + float3(0.0, 0.0, 8.0)"}) and points_somewhere({"speed": "float3(rand(90.0), 0.0, 4.0)"})
+    assert not points_somewhere({"at": f"{EFFECTS.OUT} * (10.0 + rand(50.0)) + float3(0.0, 0.0, 30.0 - User.Floor)", "speed": f"{EFFECTS.OUT} * 30.0"})
+    # AND NOT EVERY ONE FOLLOWS: what is round its middle is left in the world, where a body that turns does not turn it.
+    assert any(not spec.get("follows") for emitters in WAR_SPEAR.SYSTEMS.values() for spec in emitters.values())
 
 
 def test_the_game_plays_only_systems_the_script_builds():

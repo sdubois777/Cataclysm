@@ -6,7 +6,7 @@ are made of, and the two floors its furrows and cracks are. In the editor:
 It runs after `generate_war_effects.py`, whose materials and words it uses. It builds what has no file: to build one anew, remove its `.uasset` and run it
 again.
 
-THE THIRD ROUND, 2026-12-30. The second was filmed that afternoon and the project owner's coordinator sent back four things, which are why this file reads as it
+THE THIRD ROUND, 2026-12-30. The second was filmed that afternoon and the coordinating session sent back four things, which are why this file reads as it
 does. THE DUST WAS WHITE WITH HARD CURLS: it is `M_War_Dust` now, rolled shapes with a side in the sun and a side in shade, of the floor's own brown-grey
 (`SUNLIT`). THE CHIPS WERE PAPER CUT-OUTS: nothing here throws a stone or a clod any more, only grit below 7 cm; the stones are models that the game throws to
 one side (`ACataclysmGroundLook::ThrowAFew`) and the collar of broken floor round a stake is a model too. THE THRUST STRUCK BEHIND ITS ENEMY: its streak is
@@ -161,62 +161,69 @@ SYSTEMS = {
     },
     # THE POINT GOES INTO FLESH, on a body 180 cm high, +X away from whoever thrusts: THE STREAK ENDS AT THE BODY, 26 cm before its middle, and on its far side ten to fourteen dark drops and
     # two short strings that tear leave in a narrow fan; a few small dark spots lie on the floor behind it for a second. NO DUST: nothing struck the floor.
-    "NS_War_Thrust_In": streak("-26.0", False) | {
-        "Drops": blood(12, "float3(26.0, (rand(2.0) - 1.0) * 4.0, 12.0 + rand(6.0))", "float3(150.0 + rand(260.0), (rand(2.0) - 1.0) * 70.0, 40.0 + rand(140.0))"),
+    # EVERY PLACE IN IT IS IN THE EFFECT'S OWN SPACE (`follows`): without that the streak lay along the world's X whichever way the thrust went, behind the enemy
+    # again for a thrust to the left, and the spots of blood on the wrong side of it (the readers of 2026-12-30).
+    "NS_War_Thrust_In": streak("-26.0", True) | {
+        "Drops": blood(12, "float3(26.0, (rand(2.0) - 1.0) * 4.0, 12.0 + rand(6.0))", "float3(150.0 + rand(260.0), (rand(2.0) - 1.0) * 70.0, 40.0 + rand(140.0))", follows=True),
         "Strings": blood(2, "float3(28.0, (rand(2.0) - 1.0) * 3.0, 14.0)", "float3(240.0 + rand(90.0), (rand(2.0) - 1.0) * 40.0, 60.0 + rand(60.0))", wide=(1.6, 2.4),
-                         tall=(22, 34), life=(0.22, 0.3), drag=3.0, alpha="1.0 - {age}", grow="1.0 - 0.6 * {age}"),
-        "Spots": {"material": war.DROP, "burst": 5, "after": 0.22, "life": (1.0, 1.2), "wide": (3, 7), "tall": (3, 6), "floor": True, "tilt": 180, "size": "1.0",
+                         tall=(22, 34), life=(0.22, 0.3), drag=3.0, alpha="1.0 - {age}", grow="1.0 - 0.6 * {age}", follows=True),
+        "Spots": {"material": war.DROP, "burst": 5, "after": 0.22, "life": (1.0, 1.2), "wide": (3, 7), "tall": (3, 6), "floor": True, "follows": True, "tilt": 180, "size": "1.0",
                   "at": "float3(70.0 + rand(120.0), (rand(2.0) - 1.0) * 40.0, 0.6)", "colour": f"{OLD_BLOOD} * 0.8", "alpha": FADES, "grow": "1.0 + 0.0 * {age}"},
     },
     # THE POINT MEETS HEAVY ARMOR, the same body: the streak ends there, and in place of blood a short pale spark leaves on the far side.
-    "NS_War_Thrust_Glances": streak("-26.0", False) | {
+    "NS_War_Thrust_Glances": streak("-26.0", True) | {
         "Sparks": war.sparks(7, "float3(-22.0, 0.0, 14.0)", "float3(160.0 + rand(300.0), (rand(2.0) - 1.0) * 170.0, 20.0 + rand(170.0))", life=(0.1, 0.22), wide=(2, 4),
-                             tall=(12, 26), size="1.0", colour=PALE_SPARK),
+                             tall=(12, 26), size="1.0", colour=PALE_SPARK, follows=True),
     },
     # WHERE A STAKE OR A CHARGE'S POINT GOES INTO FLESH, on a body 180 cm high, +X away from where it came: a little dark blood, most of it back the way it came. For
     # the stakes of the Impaler and for the moment in which a Cavalry Charge catches its load. IT STAYS WHERE IT WAS SHED when the body is carried on.
     "NS_War_Spear_Bleeds": {
-        "Spurt": blood(11, f"float3(-18.0, (rand(2.0) - 1.0) * 5.0, 12.0) / {S}", "float3(-(120.0 + rand(230.0)), (rand(2.0) - 1.0) * 110.0, 50.0 + rand(150.0))"),
-        "Through": blood(4, f"float3(16.0, 0.0, 14.0) / {S}", "float3(90.0 + rand(160.0), (rand(2.0) - 1.0) * 70.0, 30.0 + rand(90.0))", drag=2.0),
-        "Start": blood(3, f"float3(-14.0, 0.0, 12.0) / {S}", "float3(-(200.0 + rand(100.0)), (rand(2.0) - 1.0) * 60.0, 30.0 + rand(40.0))", life=(0.08, 0.12)),
+        "Spurt": blood(11, f"float3(-18.0, (rand(2.0) - 1.0) * 5.0, 12.0) / {S}", "float3(-(120.0 + rand(230.0)), (rand(2.0) - 1.0) * 110.0, 50.0 + rand(150.0))", follows=True),
+        "Through": blood(4, f"float3(16.0, 0.0, 14.0) / {S}", "float3(90.0 + rand(160.0), (rand(2.0) - 1.0) * 70.0, 30.0 + rand(90.0))", drag=2.0, follows=True),
+        "Start": blood(3, f"float3(-14.0, 0.0, 12.0) / {S}", "float3(-(200.0 + rand(100.0)), (rand(2.0) - 1.0) * 60.0, 30.0 + rand(40.0))", life=(0.08, 0.12), follows=True),
     },
     # IMPALER GOES OFF, 200 cm, ROUND THE ENEMY THAT STEPPED ON IT: where each of the five stakes breaks out, a puff of dust 60 to 80 cm high and grit. Its middle is
     # that enemy. The stones that fly are models (`FCataclysmWarSpearLooks`).
     "NS_War_Stakes": {
-        "Jolts": jolt(44, f"{AT_A_STAKE} + " + on_the_floor("10.0")) | {"burst": 5},
+        "Jolts": jolt(44, f"{AT_A_STAKE} + " + on_the_floor("10.0"), follows=True) | {"burst": 5},
         "Puffs": rolls(10, f"{AT_A_STAKE} + {OUT} * rand(9.0) / {S} + " + on_the_floor("24.0"),
-                       f"({STAKE_WAY} * (20.0 + rand(40.0)) + float3(0.0, 0.0, (80.0 + rand(50.0)) * {STRONG})) / {S}", (40, 60), 0.9, drag=3.4),
-        "Grit": grit(25, f"{AT_A_STAKE} + {OUT} * rand(8.0) / {S} + " + on_the_floor("6.0"), f"({STAKE_WAY} * (30.0 + rand(90.0)) + float3(0.0, 0.0, 190.0 + rand(150.0))) / {S}"),
+                       f"({STAKE_WAY} * (20.0 + rand(40.0)) + float3(0.0, 0.0, (80.0 + rand(50.0)) * {STRONG})) / {S}", (40, 60), 0.9, drag=3.4, follows=True),
+        "Grit": grit(25, f"{AT_A_STAKE} + {OUT} * rand(8.0) / {S} + " + on_the_floor("6.0"), f"({STAKE_WAY} * (30.0 + rand(90.0)) + float3(0.0, 0.0, 190.0 + rand(150.0))) / {S}",
+                     follows=True),
         # WHAT FALLS BACK as they sink again, 0.8 seconds after they came (`StakesSinkBackAfterSeconds`).
         "Settles": rolls(5, f"{AT_A_STAKE} + " + on_the_floor("14.0"), f"{OUT} * (20.0 + rand(30.0)) + float3(0.0, 0.0, 16.0 + rand(30.0))", (40, 60), 0.55, after=0.8,
-                         life=(0.4, 0.7)),
+                         life=(0.4, 0.7), follows=True),
     },
     # THE TWENTY-FOUR OF AN IMPALER THAT GREW, 200 cm, round its plate: EACH STAKE HAS ITS OWN SMALL ONE AT ITS FOOT as it comes out whole, a puff 60 to 80 cm high and
     # grit to one side, of the size it would have at any other trap. Nothing in the middle.
     "NS_War_Stakes_Grown": {
-        "Jolts": jolt(44, f"{AT_A_TIP} + " + on_the_floor("10.0")) | {"burst": 24, "alpha": f"0.7 * {TIP_HAS_COME} * (1.0 - {{age}})"},
+        "Jolts": jolt(44, f"{AT_A_TIP} + " + on_the_floor("10.0"), follows=True) | {"burst": 24, "alpha": f"0.7 * {TIP_HAS_COME} * (1.0 - {{age}})"},
         "Puffs": rolls(48, f"{AT_A_TIP} + {OUT} * rand(9.0) / {S} + " + on_the_floor("24.0"),
-                       f"({ASIDE} * (30.0 + rand(50.0)) + float3(0.0, 0.0, 80.0 + rand(50.0))) / {S}", (40, 60), 0.9, drag=3.4)
+                       f"({ASIDE} * (30.0 + rand(50.0)) + float3(0.0, 0.0, 80.0 + rand(50.0))) / {S}", (40, 60), 0.9, drag=3.4, follows=True)
         | {"alpha": f"0.9 * {TIP_HAS_COME} * (1.0 - {{age}} * {{age}})"},
-        "Grit": grit(96, f"{AT_A_TIP} + {OUT} * rand(8.0) / {S} + " + on_the_floor("6.0"), f"({ASIDE} * (40.0 + rand(110.0)) + float3(0.0, 0.0, 190.0 + rand(150.0))) / {S}")
+        "Grit": grit(96, f"{AT_A_TIP} + {OUT} * rand(8.0) / {S} + " + on_the_floor("6.0"), f"({ASIDE} * (40.0 + rand(110.0)) + float3(0.0, 0.0, 190.0 + rand(150.0))) / {S}",
+                     follows=True)
         | {"alpha": f"{TIP_HAS_COME} * ({FADES})"},
     },
     # THE FLOOR HEAVES WHERE A MACHINE COMES UP, 100 cm: dust stands 2 m high over it for 0.8 seconds, rolled shapes one over another, and more of it low and to
-    # one side (+X): the game turns each another way, so that no two of the five of Iron Fortress are the same. The stones are models.
+    # one side (+X): the game turns each another way, so that no two of the five of Iron Fortress are the same. The stones are models. THAT SIDE TURNS WITH
+    # THE EFFECT (`follows`) since the fourth round: without it all five were thrown toward the world's +X, however each was turned.
     "NS_War_Upheaved": {
         "Jolt": jolt(120, on_the_floor("24.0")),
         "Stands": rolls(8, f"{OUT} * (10.0 + rand(50.0)) + " + on_the_floor("30.0"), f"{OUT} * (30.0 + rand(60.0)) + float3(rand(90.0), 0.0, (430.0 + rand(260.0)) * {RISES})",
-                        (70, 110), 0.9, drag=3.0),
+                        (70, 110), 0.9, drag=3.0, follows=True),
         "Low": rolls(4, f"{OUT} * (30.0 + rand(50.0)) + " + on_the_floor("22.0"), f"{OUT} * (120.0 + rand(120.0)) + float3(60.0 + rand(120.0), 0.0, 20.0 + rand(40.0))", (60, 90),
-                     0.75, life=(0.6, 0.9)),
-        "Grit": grit(16, f"{OUT} * (14.0 + rand(58.0)) + " + on_the_floor("5.0"), f"{OUT} * (50.0 + rand(130.0)) + float3(rand(150.0), 0.0, (220.0 + rand(280.0)) * {RISES})"),
+                     0.75, life=(0.6, 0.9), follows=True),
+        "Grit": grit(16, f"{OUT} * (14.0 + rand(58.0)) + " + on_the_floor("5.0"), f"{OUT} * (50.0 + rand(130.0)) + float3(rand(150.0), 0.0, (220.0 + rand(280.0)) * {RISES})",
+                     follows=True),
     },
     # A PLANK SHIELD CLAPS UP, 40 cm: dust is pressed out ahead of it (+X) and rolls up to the knee.
     "NS_War_Clap": {
-        "Jolt": jolt(60, "float3(8.0, 0.0, 0.0) + " + on_the_floor("12.0")),
+        "Jolt": jolt(60, "float3(8.0, 0.0, 0.0) + " + on_the_floor("12.0"), follows=True),
         "Dust": rolls(3, f"float3(10.0, (rand(2.0) - 1.0) * 22.0, 0.0) / {S} + " + on_the_floor("20.0"), "float3(90.0 + rand(120.0), (rand(2.0) - 1.0) * 90.0, 50.0 + rand(60.0))",
-                      (40, 60), 0.8, life=(0.5, 0.8)),
-        "Grit": grit(6, f"float3(4.0, (rand(2.0) - 1.0) * 26.0, 0.0) / {S} + " + on_the_floor("4.0"), "float3(30.0 + rand(110.0), (rand(2.0) - 1.0) * 70.0, 80.0 + rand(140.0))"),
+                      (40, 60), 0.8, life=(0.5, 0.8), follows=True),
+        "Grit": grit(6, f"float3(4.0, (rand(2.0) - 1.0) * 26.0, 0.0) / {S} + " + on_the_floor("4.0"), "float3(30.0 + rand(110.0), (rand(2.0) - 1.0) * 70.0, 80.0 + rand(140.0))",
+                     follows=True),
     },
     # CAVALRY CHARGE, as long as it runs: dust from under the feet, 0.6 to 1 m high, that stays behind the runner, and grit.
     "NS_War_Gallop": {
@@ -246,8 +253,10 @@ SYSTEMS = {
                  "colour": f"{SUNLIT} * (0.7 + rand(0.2))", "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 0.6 * (1.0 - {{age}}))", "grow": f"0.7 + 0.4 * {EASE}", "behind": True},
         "Start": jolt(60, "float3(20.0, 0.0, 0.0) + " + on_the_floor("14.0"), follows=True),
         "Grit": {"material": "MI_FX_Chunk", "burst": 22, "life": (0.6, 0.9), "wide": (3, 6), "tall": (4, 7),
-                 "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 10.0 * {BESIDE}, 0.0) + " + on_the_floor("4.0"), "speed": "float3(20.0 + rand(40.0), (rand(2.0) - 1.0) * 20.0, 30.0 + rand(40.0))",
-                 "drag": 2.0, "falls": -600, "tilt": 180, "follows": True, "size": "1.0", "colour": GRIT, "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 1.0 - {{age}} * {{age}})",
+                 # IT NEITHER JUMPS NOR FALLS: every grain is made as the bolt leaves and shown as it passes, up to a quarter of a second later, and one that
+                 # fell was under the floor by then, so the far half of the way had none.
+                 "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 10.0 * {BESIDE}, 0.0) + " + on_the_floor("4.0"), "speed": "float3(20.0 + rand(40.0), (rand(2.0) - 1.0) * 20.0, 2.0 + rand(5.0))",
+                 "drag": 2.0, "tilt": 180, "follows": True, "size": "1.0", "colour": GRIT, "alpha": f"(Particles.Age < {BOLT_PASSES} ? 0.0 : 1.0 - {{age}} * {{age}})",
                  "grow": "1.0 - 0.2 * {age}"},
     },
     # THE ROPE A MACHINE IS DRAGGED BY, 400 cm along X, from the machine to its player's hands: PALE HEMP, 5 cm THICK however long it is, there at once and
@@ -264,7 +273,7 @@ SYSTEMS = {
         "Jolt": jolt(30, "float3(396.0, 0.0, 0.0)", follows=True),
     },
     # A MACHINE IS DRAGGED OVER THE FLOOR, 1000 cm along X from where it stood to where it is hauled: dust rises BEHIND it as it passes, knee high, and
-    # grit jumps out of the furrow its feet tear. Nothing before it.
+    # grit is thrown aside out of the furrow its feet tear, low over the floor. Nothing before it.
     "NS_War_Dragged": {
         "Behind": {"material": DUSTY, "burst": 16, "life": (1.1, 1.5), "wide": (50, 80), "tall": (50, 80),
                    "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 26.0 * {BESIDE}, 0.0) + " + on_the_floor("22.0"),
@@ -274,7 +283,8 @@ SYSTEMS = {
         "Start": jolt(70, "float3(10.0, 0.0, 0.0) + " + on_the_floor("14.0"), follows=True) | {"after": 0.15},
         "Grit": {"material": "MI_FX_Chunk", "burst": 26, "life": (0.8, 1.1), "wide": (3, 6), "tall": (4, 7),
                  "at": f"float3({ALONG} * 1000.0, (rand(2.0) - 1.0) * 24.0 * {BESIDE}, 0.0) + " + on_the_floor("4.0"),
-                 "speed": "float3(40.0 + rand(90.0), (rand(2.0) - 1.0) * 70.0, 60.0 + rand(90.0))", "drag": 1.6, "falls": -700, "tilt": 180, "follows": True, "size": "1.0",
+                 # NOR HERE, for the same reason: shown up to half a second after it was made.
+                 "speed": "float3(40.0 + rand(90.0), (rand(2.0) - 1.0) * 70.0, 3.0 + rand(6.0))", "drag": 1.6, "tilt": 180, "follows": True, "size": "1.0",
                  "colour": GRIT, "alpha": f"(Particles.Age < {DRAG_PASSES} ? 0.0 : 1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.2 * {age}"},
     },
 }

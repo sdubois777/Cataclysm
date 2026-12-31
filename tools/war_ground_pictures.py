@@ -177,9 +177,10 @@ def trodden(seed=113, size=1024):
 #: A PICTURE OF A WHOLE WAY holds three of them, each in a band of its own: the middle of the first lies so far above the picture's middle and the middle
 #: of the last as far below, in rows, and a band is as high. `M_War_TornGround` draws one band (`BandStep` in `tools/generate_war_spear.py`).
 BAND_ROWS = 328
-#: A furrow picture is laid 4 m long, from -0.97 to +0.97 of its radius, which is then 206 cm; a crack 3 to 4 m, at a radius of about 180.
+#: A furrow picture is laid 4 m long, from -0.97 to +0.97 of its radius, which is then 206 cm. A CRACK'S IS LAID 2.2 m LONG, at a radius of 113: the cracks of
+#: Iron Fortress are 1.6 to 2.7 m long, and one drawn for 3.5 m was pressed to less than half along its way, its steps a saw's teeth (the readers, 2026-12-30).
 FURROW_CM = 1 / 206.0
-CRACK_CM = 1 / 180.0
+CRACK_CM = 1 / 113.0
 
 
 def wavers(rng, x, knots, by):
@@ -243,7 +244,8 @@ def furrows(seed=131, size=1024):
 
 def crack(seed=149, size=1024):
     """A split that ran through a stone floor from -x, where the spear's butt came down, to +x, where a machine comes up: open, in straight steps
-    of 20 to 50 cm, each of a width of its own between 2 and 14 cm and narrower toward its end, with three side cracks that end in nothing. Its
+    of 20 to 50 cm, each of a width of its own between 2 and 14 cm and narrower toward its end, with three side cracks of 16 to 30 cm that end in
+    nothing. NOTHING OF IT LIES FARTHER THAN 34 cm BESIDE ITS WAY, which is where its band of the picture ends. Its
     walls slope, so that the one toward the sun is seen and only its middle is dark; where it turns a corner of the floor has broken off and lies
     in it. Its depth, what of it is broken stone, and where a piece of the old floor's top lies."""
     rng = np.random.default_rng(seed)
@@ -257,7 +259,7 @@ def crack(seed=149, size=1024):
     while at < 1.0:
         at += rng.uniform(20, 50) * cm
         side = -side if rng.random() < 0.75 else side
-        corners.append((min(at, 1.04), side * rng.uniform(3, 13) * cm))
+        corners.append((min(at, 1.04), side * rng.uniform(3, 10) * cm))
     corners[-1] = (corners[-1][0], 0.0)
     corners = np.array(corners)
     out, half = np.full(x.shape, 9.0), np.full(x.shape, cm)
@@ -278,14 +280,14 @@ def crack(seed=149, size=1024):
     for p, q in zip(corners[:-1], corners[1:], strict=True):
         # EACH STEP HAS ITS OWN WIDTH at each of its ends, as stone parts: a hand wide here, two fingers there.
         piece(p, q, wide(p[0], rng.uniform(0.3, 1.25)), wide(q[0], rng.uniform(0.3, 1.25)))
-    # THREE SIDE CRACKS, from corners in its wider half, thin, and gone after 20 to 40 cm: they end in nothing.
+    # THREE SIDE CRACKS, from corners in its wider half, thin, and gone after 16 to 30 cm: they end in nothing.
     turns = rng.choice(np.arange(1, max(4, len(corners) - 3)), 3, replace=False)
     for index in turns:
         p = corners[index]
-        way = np.radians(rng.uniform(38, 68)) * (1 if p[1] > corners[index - 1][1] else -1)
+        way = np.radians(rng.uniform(30, 55)) * (1 if p[1] > corners[index - 1][1] else -1)
         thick = 0.5 * wide(p[0], 1.0)
         for part in range(2):
-            q = p + rng.uniform(10, 20) * cm * np.array([np.cos(way), np.sin(way)])
+            q = p + rng.uniform(8, 15) * cm * np.array([np.cos(way), np.sin(way)])
             piece(p, q, thick * (1.0 - 0.55 * part), thick * (0.45 - 0.45 * part))
             p, way = q, way + rng.uniform(-0.7, 0.7)
     # WHERE IT TURNS, A CORNER OF THE FLOOR HAS BROKEN OFF AND LIES IN IT: a notch in its edge, and the piece a little below the floor, at a slant.
@@ -349,7 +351,7 @@ def whole_way(one, seeds, size=1024):
 def everything():
     """The name of each look, its two pictures, how wide and how deep it is in play."""
     return {"Plates": (*plates(), 200.0, 34.0), "Trench": (*trench(), 200.0, 45.0), "Ruts": (*ruts(), 500.0, 22.0), "Trodden": (*trodden(), 136.0, 6.0),
-            "Furrow": (*whole_way(furrows, (131, 137, 139)), 206.0, 7.0), "Crack": (*whole_way(crack, (149, 151, 157)), 180.0, 16.0)}
+            "Furrow": (*whole_way(furrows, (131, 137, 139)), 206.0, 7.0), "Crack": (*whole_way(crack, (149, 151, 157)), 113.0, 16.0)}
 
 
 if __name__ == "__main__":
