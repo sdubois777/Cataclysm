@@ -37,7 +37,7 @@ DEVICES = "/Game/Models/Devices"
 #: As `FCataclysmMinionBodies::LightParameter` names it.
 LIGHT_PARAMETER = "LightColor"
 #: War's parts of cloth; everything else wears the one hard material.
-CLOTH = ("Banner_cloth", "TallShield_cloth")
+CLOTH = ("Banner_cloth", "TallShield_cloth", "EdgeCloth_cloth")
 #: The machines and their parts, as `tools/models/war_machine_places.py` names them.
 MACHINES = {
     "Ballista": "base head bolt", "PlatedBallista": "base head bolt plates", "BoltTurret": "post leg1 leg2 leg3 head bolt",
@@ -49,6 +49,8 @@ MACHINES = {
     # THE SECOND ROUND OF WAR'S SPEAR (`tools/models/war_spear_round_2.py`): large and pale, in place of the plank shield, the stake plate and its stakes.
     "TallShield": "foot shield prop cloth", "DentedPlate": "plate", "SplitStake1": "stake", "SplitStake2": "stake", "SplitStake3": "stake",
     "SplitBarbed1": "stake", "SplitBarbed2": "stake", "SplitBarbed3": "stake", "PaleBolt": "bolt",
+    # THE THIRD ROUND (`tools/models/war_spear_round_3.py`): the cloth over a shield's upper edge. The post it makes anew is the "SpikePost" above.
+    "EdgeCloth": "cloth",
 }
 HAND_DEVICES = {"IronJaw": "frame plate jaw_left jaw_right", "LanternStaff": "staff cage"}
 #: How far the free end of the cloth swings, in cm.

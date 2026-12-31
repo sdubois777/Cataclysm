@@ -38,7 +38,7 @@ def test_every_model_of_war_the_code_shows_is_imported_and_none_is_left_over():
     # THE PICTURE COMMAND SHOWS THE THREE THINGS no skill's code puts on the floor yet.
     shown = named_in(["CataclysmMinionBodiesWar.cpp", "CataclysmWarSpearLooks.cpp", "CataclysmBodyShots.cpp"], "CATACLYSM_WAR")
     assert shown == named_by_the_import("MACHINES")
-    assert len(shown) == 80
+    assert len(shown) == 81
 
 
 def test_every_common_device_the_code_shows_is_imported_and_none_is_left_over():
@@ -158,7 +158,7 @@ def imports(tmp_path, monkeypatch):
 
 def test_the_import_makes_every_file(imports):
     imports.main()
-    assert len(imports.made) == 95
+    assert len(imports.made) == 96
 
 
 @pytest.mark.parametrize("file", ["War/Winch_drum.fbx", "Devices/device_normal.png"])
@@ -171,7 +171,7 @@ def test_the_import_ends_with_an_error_before_it_makes_anything_when_a_file_is_m
 
 def test_the_import_makes_nothing_again(imports):
     imports.made.add("/Game/Models/War/T_War_orm")
-    with pytest.raises(RuntimeError, match="1 of 95 are there already"):
+    with pytest.raises(RuntimeError, match="1 of 96 are there already"):
         imports.main()
     assert len(imports.made) == 1
 
@@ -187,11 +187,11 @@ def test_a_new_machine_comes_in_alone_when_all_else_is_there(imports):
     assert bent <= imports.made
     # CONTROL: with one part of it there it is no new machine.
     imports.made -= set(sorted(bent)[1:])
-    with pytest.raises(RuntimeError, match="89 of 95 are there already"):
+    with pytest.raises(RuntimeError, match="90 of 96 are there already"):
         imports.main()
 
 
 def test_the_import_ends_with_an_error_when_a_model_is_not_as_large_as_in_its_file(imports):
     imports.box.max.z = 41.1
-    with pytest.raises(RuntimeError, match="86 models are not as large"):
+    with pytest.raises(RuntimeError, match="87 models are not as large"):
         imports.main()
