@@ -57,7 +57,7 @@ namespace CataclysmWarSpearLooksFile
 	};
 
 	// HIP HIGH, 57 CM WIDE AND OF PALE OAK (`tools/models/war_spear_round_2.py`). The first ones were knee high, darkened and stood under the ballista's bow:
-	// the project owner, 2026-12-30, "NO SHIELD EVER APPEARS".
+	// the coordinating session, 2026-12-30, "NO SHIELD EVER APPEARS".
 	constexpr const TCHAR* ShieldFoot = CATACLYSM_WAR("TallShield_foot");
 	constexpr const TCHAR* ShieldPlanks = CATACLYSM_WAR("TallShield_shield");
 	constexpr const TCHAR* ShieldProp = CATACLYSM_WAR("TallShield_prop");
@@ -169,18 +169,24 @@ namespace CataclysmWarSpearLooksFile
 										  : Machine.GetActorLocation() - FVector(0.0, 0.0, Machine.GetSimpleCollisionHalfHeight());
 	}
 
-	/** The machine or the trap that stands right under this point, which is the one that has just broken the floor there (`UCataclysmMinionBodyComponent::BreakTheFloor`). */
+	/**
+	 * The machine or the trap that stands right under this point, which is the one that has just broken the floor there (`UCataclysmMinionBodyComponent::BreakTheFloor`).
+	 * OF SEVERAL ON ONE SPOT THE NEWEST: it is the one that has just come, and with the first that was found the newer one's broken floor hung on the older
+	 * and closed with it.
+	 */
 	const ACataclysmMinion* StandsUnder(const UWorld* World, const FVector& Point)
 	{
 		constexpr double SamePlaceCm = 5.0;
+		const ACataclysmMinion* Newest = nullptr;
 		for (TActorIterator<ACataclysmMinion> It(World); It; ++It)
 		{
-			if (UCataclysmMinionBodyComponent::Of(*It) && FVector::Dist2D(FootOf(**It), Point) < SamePlaceCm)
+			if (UCataclysmMinionBodyComponent::Of(*It) && FVector::Dist2D(FootOf(**It), Point) < SamePlaceCm
+				&& (!Newest || It->GetGameTimeSinceCreation() < Newest->GetGameTimeSinceCreation()))
 			{
-				return *It;
+				Newest = *It;
 			}
 		}
-		return nullptr;
+		return Newest;
 	}
 
 	/** The floor under a point, or the point itself where there is none, as in a test's empty world. */
@@ -214,10 +220,11 @@ namespace CataclysmWarSpearLooksFile
 			{
 				ACataclysmGroundLook::OpenForAWhile(By, SkillRow, Floor, Place.RadiusCm, DamageType, FCataclysmWarSpearLooks::CrackStaysSeconds, Faces);
 			}
-			if (SkillRow == FName(Fortress))
+			const UCataclysmMinionBodyComponent* const ItsBody = Came ? UCataclysmMinionBodyComponent::Of(Came) : nullptr;
+			if (SkillRow == FName(Fortress) && !(ItsBody && ItsBody->ArrivesByADrag()))
 			{
 				// A CRACK RUNS TO IT FROM THE BUTT OF THE SPEAR, which came down before its user's feet. FIVE OF THEM, each to one machine, are a star and
-				// no ring. It ends where the machine's own slabs begin.
+				// no ring. It ends where the machine's own slabs begin. NONE TO A MACHINE THAT A ROPE HAS DRAGGED THERE: no spear came down for it.
 				const FVector Feet = OnTheFloor(World, User.GetActorLocation());
 				const FVector Butt = Feet + User.GetActorForwardVector().GetSafeNormal2D() * ButtComesDownCm;
 				const FVector Way = (Floor - Butt) * FVector(1.0, 1.0, 0.0);
@@ -255,7 +262,7 @@ namespace CataclysmWarSpearLooksFile
 		else if (SkillRow == FName(Thrust) && Moment == EMoment::Hit && Place.Body && World)
 		{
 			// THE STREAK OF STEEL ENDS AT THE BODY IT STRUCK, and what leaves it leaves on its far side: away from whoever thrust. ON FLESH DARK BLOOD;
-			// on heavy armor the spark that the skill's row draws there, and no blood (the project owner, 2026-12-30).
+			// on heavy armor the spark that the skill's row draws there, and no blood (the coordinating session, 2026-12-30).
 			for (auto It = ThrustLandedAt.CreateIterator(); It; ++It)
 			{
 				if (!It.Key().IsValid())
@@ -428,9 +435,19 @@ void FCataclysmWarSpearLooks::IsHauled(const ACataclysmMinion& Machine, FName Sk
 									   float SlidesSeconds)
 {
 	using namespace CataclysmWarSpearLooksFile;
-	if (ACataclysmSpearPiece* const Rope = ACataclysmSpearPiece::Show(Machine, SkillRow, ACataclysmSpearPiece::EDoes::Rope))
+	// ONE ROPE TO EACH MACHINE: when the key is pressed again within a drag, the rope that is there pulls on.
+	ACataclysmSpearPiece* Rope = nullptr;
+	for (TActorIterator<ACataclysmSpearPiece> It(Machine.GetWorld()); It && !Rope; ++It)
 	{
-		Rope->HaulsForSeconds = TautSeconds + SlidesSeconds;
+		Rope = It->Doing == ACataclysmSpearPiece::EDoes::Rope && It->On.Get() == &Machine && !It->bCloses ? *It : nullptr;
+	}
+	if (!Rope)
+	{
+		Rope = ACataclysmSpearPiece::Show(Machine, SkillRow, ACataclysmSpearPiece::EDoes::Rope);
+	}
+	if (Rope)
+	{
+		Rope->HaulsForSeconds = Rope->Since + TautSeconds + SlidesSeconds;
 		Rope->PlaceTheRope();
 	}
 	AActor* const Puller = Machine.Summoner;
@@ -513,8 +530,8 @@ ACataclysmSpearPiece* ACataclysmSpearPiece::Show(const AActor& On, FName SkillRo
 		Made->BrokeAt = Made->GetActorLocation();
 		break;
 	case EDoes::ThroughTheFoot:
-		// IT IS IN THE FLOOR and does not follow the leg: placed once (`NailTheFoot`), and gone when what pinned its enemy ends.
-		Made->SetActorTickEnabled(false);
+		// IT IS IN THE FLOOR and does not follow the leg: placed once (`NailTheFoot`), and gone when what pinned its enemy ends, or when that enemy is
+		// moved off it (`StaysInTheFoot`).
 		break;
 	}
 	return Made;
@@ -528,6 +545,7 @@ void ACataclysmSpearPiece::NailTheFoot(const FVector& CameFrom)
 	{
 		return;
 	}
+	NailedWhileItStoodAt = Enemy->GetActorLocation();
 	const bool bBolt = !CameFrom.IsNearlyZero();
 	// THE FOOT THAT IS NEARER to where it came from; for a stake from below, the one that stepped ahead.
 	const FVector Ahead = Enemy->GetActorForwardVector().GetSafeNormal2D();
@@ -546,6 +564,28 @@ void ACataclysmSpearPiece::NailTheFoot(const FVector& CameFrom)
 	// ONE OF THE FIVE, THE SHORT ONE, half as large: it came up through the foot and slants out past the shin.
 	UStaticMeshComponent* const Stake = Add(StakeKinds[1]);
 	Stake->SetWorldTransform(FTransform(FRotator(-StakeInAFootSlantsDegrees, static_cast<float>((Beside * Side).Rotation().Yaw), 0.0f), Foot, FVector(StakeInAFootTimes)));
+}
+
+bool ACataclysmSpearPiece::StaysInTheFoot(float DeltaSeconds)
+{
+	const AActor* const Enemy = On.Get();
+	if (ComesOutSince < 0.0f)
+	{
+		// THE RULES MAY MOVE A PINNED ENEMY (a push, a pull), and the nail is in the floor: without this it stood alone where the foot had been, for as
+		// long as the pin lasted. WHERE THE RULES HAVE THE ENEMY, which is where its body is seen to slide to.
+		if (!Enemy || FVector::DistSquared2D(Enemy->GetActorLocation(), NailedWhileItStoodAt) <= FMath::Square(ComesOutWhenTheFootIsCm))
+		{
+			return true;
+		}
+		ComesOutSince = 0.0f;
+		ComesOutFrom = GetActorLocation();
+		ComesOutByCm = FMath::Max(static_cast<float>(GetComponentsBoundingBox(/*bNonColliding=*/true).GetSize().Z), 30.0f);
+	}
+	// BACK INTO THE FLOOR it stands in, and gone.
+	ComesOutSince += DeltaSeconds;
+	const float Gone = FMath::Clamp(ComesOutSince / ComesOutSeconds, 0.0f, 1.0f);
+	SetActorLocation(ComesOutFrom - FVector(0.0, 0.0, Gone * ComesOutByCm));
+	return Gone < 1.0f;
 }
 
 int32 ACataclysmSpearPiece::EndWithTheFloor(UWorld& World)
@@ -972,8 +1012,10 @@ void ACataclysmSpearPiece::Tick(float DeltaSeconds)
 	case EDoes::BrokenFloor:
 		bGoesOn = HoldTheFloorOpen();
 		break;
-	case EDoes::Holds:
 	case EDoes::ThroughTheFoot:
+		bGoesOn = StaysInTheFoot(DeltaSeconds);
+		break;
+	case EDoes::Holds:
 		break;
 	}
 	if (!bGoesOn)

@@ -923,6 +923,27 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 	TestEqual(TEXT("**THE SPEAR IS 1.8 TIMES AS THICK**"), Spear.GetScale3D(), FVector(1.8, 1.8, 1.0), 1.e-3f);
 	TestTrue(TEXT("**AND ITS GRIP STAYS ON THE SOCKET**"), Spear.TransformPosition(FVector(0.0, 0.0, 90.0)).IsNearlyZero(GripTolerance));
 	TestEqual(TEXT("CONTROL: the axe is as thick as it was made"), Axe.GetScale3D(), FVector::OneVector, 1.e-4f);
+	// WHEREVER IT IS SEEN, not in the hand alone: thrown, stuck in a body, standing in the floor. A box that is a shaft, two metres along Z.
+	const FBoxSphereBounds Shaft(FVector(0.0, 0.0, 100.0), FVector(3.0, 3.0, 100.0), 100.0);
+	const FVector Where(300.0, 200.0, 0.0), Toward(1.0, 0.0, 0.0);
+	const FVector Strikes = UCataclysmWeaponMeshes::StrikingPart(Table, TEXT("Weapon_Spear"), Shaft);
+	for (const TCHAR* const Base : {TEXT("Weapon_Spear"), TEXT("Weapon_Axe")})
+	{
+		const FVector Drawn = FName(Base) == FName(TEXT("Weapon_Spear")) ? FVector(1.8, 1.8, 1.0) : FVector::OneVector;
+		const FTransform Thrown = UCataclysmWeaponMeshes::ThrownFor(Table, Base, Shaft, 1.0f, /*bSpins=*/false);
+		const FTransform Spun = UCataclysmWeaponMeshes::ThrownFor(Table, Base, Shaft, 1.0f, /*bSpins=*/true);
+		const FTransform Lodged = UCataclysmWeaponMeshes::LodgedFor(Table, Base, Shaft, 1.0f, Where, Toward);
+		const FTransform Stands = UCataclysmWeaponMeshes::StandingInTheFloorFor(Table, Base, Shaft, 1.0f, Where, Toward);
+		for (const FTransform* const One : {&Thrown, &Spun, &Lodged, &Stands})
+		{
+			TestEqual(*FString::Printf(TEXT("**%s: AS THICK OUT OF THE HAND AS IN IT**"), Base), One->GetScale3D(), Drawn, 1.e-3f);
+		}
+		// AND IT IS PLACED BY THE SAME POINT OF IT: both hold their length along Z and unturned, so the same points of the box serve both.
+		TestTrue(*FString::Printf(TEXT("%s: its leading end is at the shot's middle"), Base), Thrown.TransformPosition(FVector(0.0, 0.0, 200.0)).IsNearlyZero(GripTolerance));
+		TestTrue(*FString::Printf(TEXT("%s: one that spins turns about its own middle"), Base), Spun.TransformPosition(Shaft.Origin).IsNearlyZero(GripTolerance));
+		TestTrue(*FString::Printf(TEXT("%s: its striking part is in the body"), Base), Lodged.TransformPosition(Strikes).Equals(Where, GripTolerance));
+		TestTrue(*FString::Printf(TEXT("%s: and in the floor"), Base), Stands.TransformPosition(Strikes).Equals(Where, GripTolerance));
+	}
 
 	// AND A BASE WITH NO ROW IS HELD AT ITS ORIGIN.
 	TestTrue(TEXT("a helm, with no row, is held at its origin"),

@@ -51,12 +51,12 @@ namespace CataclysmMinionBodiesWarFile
 
 	/**
 	 * WHERE THE SPEAR'S POINT GOES INTO THE FLOOR in the Impaler's movement, ahead of its user's feet and to the right of them: the plate waits there, "beside
-	 * the foot and clear of the body" (the project owner, 2026-12-30). Until then it lay under the player. Measured on the clip `PM_Own_Spear_Twist`, whose
+	 * the foot and clear of the body" (the coordinating session, 2026-12-30). Until then it lay under the player. Measured on the clip `PM_Own_Spear_Twist`, whose
 	 * point stands 51 cm ahead and 38 cm to the right from 0.28 s on; the plate is 64 cm long, so its middle lies farther out than the point.
 	 */
 	/**
 	 * THE BOLT OF THE SPEAR'S BALLISTAS AS IT FLIES (`tools/models/war_spear_round_2.py`): as long as the one that lies on the bow, twice as thick and pale. The
-	 * one that lies there is 5 cm thick and dark oak, and in the air that was not seen from the game's camera (the project owner, 2026-12-30: "The bolt in
+	 * one that lies there is 5 cm thick and dark oak, and in the air that was not seen from the game's camera (the coordinating session, 2026-12-30: "The bolt in
 	 * flight is seen: man-long, pale wood").
 	 */
 	constexpr const TCHAR* BoltInTheAir = CATACLYSM_WAR("PaleBolt_bolt");

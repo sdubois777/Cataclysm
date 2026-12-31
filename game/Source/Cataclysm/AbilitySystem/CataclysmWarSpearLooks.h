@@ -141,6 +141,9 @@ public:
 	/** A foot stands so far before the middle of its body and so far beside it. */
 	static constexpr float FootAheadCm = 13.0f;
 	static constexpr float FootBesideCm = 10.0f;
+	/** AN ENEMY THAT IS MOVED OFF ITS NAIL: once it stands so far from where it was nailed, the nail goes back into the floor within so long. */
+	static constexpr float ComesOutWhenTheFootIsCm = 40.0f;
+	static constexpr float ComesOutSeconds = 0.2f;
 	int32 BrokenFloors() const { return Broken.Num(); }
 
 	EDoes Does() const { return Doing; }
@@ -219,6 +222,14 @@ private:
 	float WentOffAt = -1.0f;
 	/** How long its trap has been gone: one that a falling body set off is seen to go off a little later than it is destroyed. */
 	float TrapGoneSeconds = 0.0f;
+
+	/** Where the enemy stood when it was nailed, and how long, from where and how far the nail has been going back into the floor: below nought while it holds. */
+	FVector NailedWhileItStoodAt = FVector::ZeroVector;
+	float ComesOutSince = -1.0f;
+	FVector ComesOutFrom = FVector::ZeroVector;
+	float ComesOutByCm = 0.0f;
+	/** False once the nail is gone. */
+	bool StaysInTheFoot(float DeltaSeconds);
 
 	FCataclysmLineBetween Line;
 	float HaulsForSeconds = 0.0f;

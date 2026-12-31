@@ -91,6 +91,8 @@ namespace CataclysmGroundLookFile
 	constexpr float JoinsShare = 0.97f;
 	/** The trench's own radius for a line that is one wide: its loose stones then reach the line's edge (`tools/war_ground_pictures.py`). */
 	constexpr float TrenchForAWidth = 1.7f;
+	/** A WHOLE WAY THAT CLOSES raises its dust once for so much of its length. */
+	constexpr float DustOfAWayEveryCm = 200.0f;
 }
 
 ACataclysmGroundLook::ACataclysmGroundLook()
@@ -488,10 +490,12 @@ ACataclysmGroundLook* ACataclysmGroundLook::OpenALine(AActor& User, FName SkillR
 		Made->LayAPicture(Begins + Along * AtCm, EachCm, Row->DepthCm, Turn, DamageType, BreaksAfter(AtCm), Row->AlongALine);
 		Made->Settles.Add({Begins + Along * AtCm, EachCm});
 	}
-	// THE DUST AS IT CLOSES is as wide as the line is, and not as the picture of a whole way.
-	for (int32 Index = 0; bWholeWay && Index < Joined; ++Index)
+	// THE DUST AS IT CLOSES is as wide as the line is, and not as the picture of a whole way. ONE FOR EACH TWO METRES OF IT: they all begin within one
+	// frame, and one for each width of the line was eight effects for a furrow of six metres.
+	const int32 Dusts = FMath::Max(1, FMath::RoundToInt(LongCm / DustOfAWayEveryCm));
+	for (int32 Index = 0; bWholeWay && Index < Dusts; ++Index)
 	{
-		Made->Settles.Add({Begins + Along * (LongCm * (Index + 0.5f) / Joined), LongCm / (2.0f * JoinsShare * Joined)});
+		Made->Settles.Add({Begins + Along * (LongCm * (Index + 0.5f) / Dusts), LongCm / (2.0f * JoinsShare * Joined)});
 	}
 	// SLABS OF THE FLOOR LEAN AWAY FROM IT on both sides, one side after the other.
 	int32 Place = 0;

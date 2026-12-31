@@ -14699,7 +14699,7 @@ void UCataclysmMovementSkill::HangOnTheSpear(AActor* First, const FVector& From,
 		// ONLY CAUGHT, and not struck: its blow falls where the run ends, and may still be evaded. A load that is slammed is heaved first; one that
 		// is nailed down stays where it hangs.
 		FCataclysmBodySlide::HangOnASpear(One, Hangs - Stands, After, Seconds - After, HeavesItsLoad() ? FCataclysmBodySlide::HeaveHighCm : 0.0f);
-		// ITS FEET TEAR TWO FURROWS INTO THE FLOOR, no faster than it is dragged (the project owner, 2026-12-30: "Two irregular, connected furrows").
+		// ITS FEET TEAR TWO FURROWS INTO THE FLOOR, no faster than it is dragged (the coordinating session, 2026-12-30: "Two irregular, connected furrows").
 		// Until then small marks were laid along the whole way at the end of the run, "like a line of writing".
 		if (DrawsItsOwnEffects())
 		{

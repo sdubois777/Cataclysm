@@ -422,7 +422,9 @@ def test_the_spear_alone_is_drawn_thicker_and_its_grip_lies_on_its_length():
     for name in spears:
         assert float(table[name]["Thickness"]) == 1.8 and float(table[name]["GripX"]) == 0.0 and float(table[name]["GripY"]) == 0.0, name
     source = (REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp").read_text(encoding="utf-8")
-    assert "const FVector Drawn(Across, Across, Long);" in source and "Scale, Row->Thickness);" in source
+    assert "return FVector(Across, Across, Long);" in source and "Scale, Row->Thickness);" in source
+    # WHEREVER IT IS SEEN: thrown (spinning or not), stuck in a body and standing in the floor take the same three sizes, and none a single one.
+    assert source.count("DrawnFor(Row, Scale)") == 3 and "FVector(Drawn)" not in source
 
 
 def test_the_workbook_holds_the_grips_the_script_writes():

@@ -145,6 +145,8 @@ public:
 	const TArray<TObjectPtr<UStaticMeshComponent>>& GetParts() const { return Parts; }
 	USkeletalMeshComponent* GetSkeletal() const { return Skeletal; }
 	const USceneComponent* GetStand() const { return Stand; }
+	/** True while it breaks the floor where a drag has just brought it: what is drawn for a machine that comes up by a skill's use is not all drawn then. */
+	bool ArrivesByADrag() const { return bArrivesByADrag; }
 	bool Walks() const { return bWalks; }
 	bool HasEnded() const { return bEnded; }
 	/** When the clip that plays strikes, in the world's seconds, or below nought. */
@@ -255,6 +257,7 @@ private:
 	void PutWhereItIsDragged();
 	void IsDraggedNoMore();
 	bool bWillBreakTheFloor = false;
+	bool bArrivesByADrag = false;
 	double FlinchedAt = FCataclysmBodyPose::Never;
 
 	FTimerHandle AskAgain;

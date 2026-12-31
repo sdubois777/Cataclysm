@@ -463,7 +463,8 @@ class TestTheGeneratorNamesAndHoldsALaterBase:
                "Implicit 1 Kind", "Implicit 1 Value", "Attack Speed", "Basic Shape", "Basic Shape Params",
                "Cells Wide", "Cells High", "Implicit 2 Stat", "Implicit 2 Kind", "Implicit 2 Value",
                "Implicit 1 At +0", "Implicit 2 At +0"]
-    MESH_HEADERS = ["Base Name", "Mesh", "Scale", "Grip X", "Grip Y", "Grip Z", "Grip Pitch", "Grip Yaw", "Grip Roll"]
+    #: `Thickness` since War's Spear (2026-12-30): how many times as thick as the pack made it a mesh is drawn. The generator refuses a sheet without it.
+    MESH_HEADERS = ["Base Name", "Mesh", "Scale", "Grip X", "Grip Y", "Grip Z", "Grip Pitch", "Grip Yaw", "Grip Roll", "Thickness"]
 
     def armed(self, **changes) -> list:
         """One row of the Item Bases sheet: the Sword, with the columns named changed."""
@@ -524,24 +525,25 @@ class TestTheGeneratorNamesAndHoldsALaterBase:
 
     def test_a_base_the_mesh_sheet_does_not_name_is_drawn_as_the_first_of_its_type(self, tmp_path):
         made = gen.weapon_meshes(self.with_meshes(tmp_path, [
-            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180],
-            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0]]))
+            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180, 1.8],
+            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0, 1]]))
         assert [row["Name"] for row in made] == ["Weapon_Sword", "Weapon_Dagger", "Weapon_Sword_Falchion"]
         sword, _, falchion = made
         assert falchion == {**sword, "Name": "Weapon_Sword_Falchion", "BaseName": "Falchion"}
+        assert falchion["Thickness"] == 1.8, "and as thick as the first is drawn: a later spear is no hair beside the first"
 
     def test_a_base_with_a_row_of_its_own_keeps_it(self, tmp_path):
         made = gen.weapon_meshes(self.with_meshes(tmp_path, [
-            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180],
-            ["Falchion", "/Game/Meshes/SM_Falchion", 1.1, 0, 0, 50, 0, 0, 180],
-            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0]]))
+            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180, 1],
+            ["Falchion", "/Game/Meshes/SM_Falchion", 1.1, 0, 0, 50, 0, 0, 180, 1],
+            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0, 1]]))
         by_name = {row["Name"]: row for row in made}
         assert len(made) == 3 and by_name["Weapon_Sword_Falchion"]["Mesh"] == "/Game/Meshes/SM_Falchion"
 
     def test_a_type_whose_first_base_has_no_mesh_row_is_refused(self, tmp_path):
         with pytest.raises(gen.DataError, match="Dagger"):
             gen.weapon_meshes(self.with_meshes(tmp_path, [
-                ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180]]))
+                ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180, 1]]))
 
 
 # --------------------------------------------------------------------------

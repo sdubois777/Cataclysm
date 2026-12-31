@@ -67,11 +67,13 @@ namespace CataclysmWarGroundFile
 		{TEXT("War_Greatsword_Movement"), Trench, 48.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		{TEXT("War_Greatsword_Special"), Trench, 22.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		{TEXT("War_Greatsword_Support"), Trodden, 6.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trodden},
-		// THE SPEAR (the project owner's order of 2026-12-30). IRON FORTRESS: "THE FLOOR HEAVES: from the butt of the spear a crack runs to each of the five
+		// THE SPEAR (the coordinating session's order of 2026-12-30). IRON FORTRESS: "THE FLOOR HEAVES: from the butt of the spear a crack runs to each of the five
 		// places (no ring); at each place four to six slabs of the floor, 30-60 cm, tilt up and stay slanted until the machine goes". A slab is half the
 		// radius long and never under 30 cm, so both sizes of machine get slabs of that length. The Ballista comes up through the floor the same way, alone.
-		// ITS CRACK IS ONE PICTURE OF A WHOLE SPLIT, drawn 3.5 m long and 16 cm deep: the trench shrunk to its width was "black barbed wire" (2026-12-30).
-		{TEXT("War_Spear_Ultimate"), Plates, 30.0f, 0, 0.0f, 0.0f, nullptr, false, {}, Heaved, Crack, true, 0.5f, 1.15f, 0.0f, true, 350.0f, 16.0f},
+		// ITS CRACK IS ONE PICTURE OF A WHOLE SPLIT, drawn 2.2 m long and 16 cm deep: the trench shrunk to its width was "black barbed wire" (2026-12-30).
+		// UNTIL THE READERS OF THAT DAY IT WAS DRAWN 3.5 m LONG, and the cracks of five machines 2.5 m off are 1.6 to 2.7 m long: most were pressed to less
+		// than two thirds along their way, and their steps became a saw's teeth. At 2.2 m they are pressed or stretched by 0.71 to 1.2.
+		{TEXT("War_Spear_Ultimate"), Plates, 30.0f, 0, 0.0f, 0.0f, nullptr, false, {}, Heaved, Crack, true, 0.5f, 1.15f, 0.0f, true, 220.0f, 16.0f},
 		{TEXT("War_Spear_Special"), Plates, 26.0f, 0, 0.0f, 0.0f, nullptr, false, {}, Heaved, nullptr, true, 0.5f, 1.0f, 0.0f, true},
 		// IMPALER: the broken earth its plate waits in, and the earth the stakes break through round whoever stepped on it, with clods that lie there.
 		// What each stake breaks loose beside those is thrown to one side (`FCataclysmWarSpearLooks`, `ThrowAFew`).

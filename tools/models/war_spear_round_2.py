@@ -4,7 +4,7 @@
     blender --background --factory-startup --python-exit-code 1 --python war_spear_round_2.py -- <folder> [names]    one FBX for each part
 
 THE FIRST ROUND'S SHIELD AND STAKES (`war_spear_things.py`) were knee high and darkened to 0.55 of the oak, and from eight metres above nobody saw
-them: the project owner, 2026-12-30, of the Phalanx Stance "NO SHIELD EVER APPEARS" and of the Impaler's stakes "dark lines". THESE ARE LARGE AND PALE:
+them: the coordinating session, 2026-12-30, of the Phalanx Stance "NO SHIELD EVER APPEARS" and of the Impaler's stakes "dark lines". THESE ARE LARGE AND PALE:
 the one hard material of War's machines (`M_War`, `tools/import_machines.py`) takes how light a piece is from its corners' blue and how rubbed from
 their green, and wood that is rubbed all over is the palest it gives. Lengths are centimeters, z is up, a thing looks along +x. Every part is made where
 it is when the thing stands open, and turns about the middle that is given beside it.

@@ -52,7 +52,7 @@ namespace CataclysmSkillVisualsWarSpearFile
 
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// THE STREAK OF STEEL ENDS AT THE BODY IT STRUCK, so it is part of what is played on that body: ON FLESH A LITTLE DARK BLOOD out of the far side, ON
-		// ARMOR A SHORT PALE SPARK and no blood (the project owner, 2026-12-30). Played along the whole reach it lay behind the enemy's back in the second
+		// ARMOR A SHORT PALE SPARK and no blood (the coordinating session, 2026-12-30). Played along the whole reach it lay behind the enemy's back in the second
 		// round's films. `Way` is the half step alone; `FCataclysmWarSpearLooks` asks for the other two: the blood where the body wears no heavy armor, and
 		// the jet of dust from the point when nobody was struck.
 		{TEXT("War_Spear_Basic"), EMoment::Way, Jab, ESize::Length, JabLengthCm, 2},

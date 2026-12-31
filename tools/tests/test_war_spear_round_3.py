@@ -63,7 +63,7 @@ def test_only_what_hangs_down_the_front_of_the_cloth_swings_and_all_of_it_is_lig
 
 
 def test_the_posts_bands_its_ring_its_tip_and_its_blade_are_pale_worn_steel_and_the_rest_stays_dark():
-    """The project owner, 2026-12-30: "THE IRON POSTS are read as black bollards"."""
+    """The coordinating session, 2026-12-30: "THE IRON POSTS are read as black bollards"."""
     made = things.spike_post()
     post, spike = made["post"][0], made["spike"][0]
     pale = [k for k, colour in enumerate(post.colours) if colour[:, 1].min() == 1.0 and colour[:, 2].min() >= 0.9]

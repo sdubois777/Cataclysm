@@ -33,6 +33,12 @@ namespace CataclysmWarSpearFilm
 
 		AddBoth(All, {TEXT("basic"), TEXT("basic_running"), 3.4f, FAt(0.0, -170.0), {Dark(0.0, 40.0, -90.0f), Pale(130.0, 70.0, -90.0f)},
 					  {FAct{0.3f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}}, {}});
+		// THE SAME THRUST TO THE LEFT AND TOWARD THE CAMERA, which stands on the side of -X: the streak ends on the body and what leaves it leaves on its
+		// far side, and that has to hold whichever way the user is turned (the fourth round, 2026-12-30). The one above goes to the right.
+		AddBoth(All, {TEXT("basic_to_the_left"), TEXT("basic_to_the_left_running"), 3.4f, FAt(0.0, 170.0), {Dark(0.0, -40.0, 90.0f), Pale(130.0, -70.0, 90.0f)},
+					  {FAct{0.3f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}}, {}});
+		AddBoth(All, {TEXT("basic_to_the_camera"), TEXT("basic_to_the_camera_running"), 3.4f, FAt(170.0, 0.0), {Dark(-40.0, 0.0, 0.0f), Pale(-70.0, 130.0, 0.0f)},
+					  {FAct{0.3f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}}, {}});
 		// NOBODY IN ITS WAY: only then does the point throw its jet of dust (the third round, 2026-12-30).
 		AddBoth(All, {TEXT("basic_in_the_air"), TEXT("basic_in_the_air_running"), 2.4f, FAt(0.0, -170.0), {}, {FAct{0.3f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}}, {}});
 		// A MACHINE AND A TRAP FIRST, so that it is seen who gets shields and who does not. THE USER STEPS BACK FROM THE MACHINE, TOWARDS THE CAMERA, so that the

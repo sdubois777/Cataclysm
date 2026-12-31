@@ -89,7 +89,7 @@ def worn_pale(pile, first, last=None):
 def spike_post(seed=151):
     """A hip-high iron post with long slots. One spike stabs out of it at an enemy and slides back.
 
-    ALL OF ONE DARK IRON it was read as a black bollard from the game's camera (the project owner, 2026-12-30). Three of its bands, the ring on its head and
+    ALL OF ONE DARK IRON it was read as a black bollard from the game's camera (the coordinating session, 2026-12-30). Three of its bands, the ring on its head and
     its tip are worn steel now, rubbed bright, and so is the blade; the corner irons, the rusted band and the post between them stay dark."""
     post, spike = Pile(seed), Pile(seed + 1)
     post.beam([(0, 0, -4), (0, 0, 88)], 9, 9, AHEAD, cut=0.8, every=30)

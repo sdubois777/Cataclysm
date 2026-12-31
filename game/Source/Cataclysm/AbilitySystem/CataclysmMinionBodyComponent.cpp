@@ -684,14 +684,19 @@ void UCataclysmMinionBodyComponent::IsPulledHere(const ACataclysmMinion& Minion,
 	{
 		return;
 	}
+	// FROM WHERE IT IS SEEN, which is on its way when the key is pressed again within a drag: THE FIRST DRAG ENDS WHERE THE MACHINE STANDS and the second
+	// begins there. Its stand hangs on it and has gone along with it, so it is taken back by the way the machine went. Until the readers of 2026-12-30
+	// the first drag was ended at its goal, and the machine jumped there before it was dragged on.
+	const FVector SeenAt = Shown->Stand->GetComponentLocation() - Way;
 	Shown->IsThereByNow();
 	Shown->StandBelongs = Shown->Stand->GetRelativeLocation();
-	Shown->DraggedFrom = Shown->Stand->GetComponentLocation() - Way;
+	const FVector Goal = Shown->Stand->GetComponentLocation();
+	Shown->DraggedFrom = SeenAt;
 	Shown->DraggedAt = Shown->Pose.FoldsAt = Shown->Now();
-	Shown->DraggedForSeconds = FMath::Min(FCataclysmBodyPose::FoldsInSeconds + ForACm * static_cast<float>(Way.Size2D()), AtMostSeconds);
+	Shown->DraggedForSeconds = FMath::Min(FCataclysmBodyPose::FoldsInSeconds + ForACm * static_cast<float>(FVector::Dist2D(SeenAt, Goal)), AtMostSeconds);
 	Shown->Pose.OpensAgainAt = Shown->DraggedAt + RopeIsTautSeconds + Shown->DraggedForSeconds;
 	Shown->ShowTheChange();
-	FCataclysmWarSpearLooks::IsHauled(Minion, FName(Shown->Body->SkillRow), Shown->DraggedFrom, Shown->DraggedFrom + Way, RopeIsTautSeconds, Shown->DraggedForSeconds);
+	FCataclysmWarSpearLooks::IsHauled(Minion, FName(Shown->Body->SkillRow), SeenAt, Goal, RopeIsTautSeconds, Shown->DraggedForSeconds);
 }
 
 void UCataclysmMinionBodyComponent::PutWhereItIsDragged()
@@ -703,7 +708,10 @@ void UCataclysmMinionBodyComponent::PutWhereItIsDragged()
 		IsDraggedNoMore();
 		if (Body->BreaksTheFloorCm > 0.0f)
 		{
+			// THE FLOOR BREAKS WHERE IT ARRIVES, and that is all: no spear came down for it (`ArrivesByADrag`).
+			bArrivesByADrag = true;
 			BreakTheFloor();
+			bArrivesByADrag = false;
 		}
 		return;
 	}
@@ -768,7 +776,12 @@ void UCataclysmMinionBodyComponent::TickComponent(float DeltaTime, ELevelTick Ti
 
 void UCataclysmMinionBodyComponent::StrikeWithParts(const AActor* Target)
 {
-	IsThereByNow();
+	// ONE THAT IS DRAGGED SLIDES ON, folded: the rules have it at its new place from the press and it may shoot from there, but a shot that ended the
+	// drag put it there within one picture, with its rope and its dust still on the way (up to one in four with an enemy in reach).
+	if (!IsDragged())
+	{
+		IsThereByNow();
+	}
 	Pose.StruckAt = Now();
 	if (Target)
 	{

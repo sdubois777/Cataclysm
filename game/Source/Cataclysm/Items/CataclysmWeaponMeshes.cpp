@@ -64,6 +64,22 @@ namespace
 			? FString::Printf(TEXT("%s.%s"), *Row.Mesh, *Row.Mesh.Mid(LastSlash + 1))
 			: Row.Mesh;
 	}
+
+	/**
+	 * How large a mesh is drawn along its own three axes: `Thickness` times as thick across its Z, which is its length. ONE RULE WHEREVER THE WEAPON IS
+	 * SEEN: in the hand, thrown, stuck in a body and standing in the floor. Until the readers of 2026-12-30 only the hand had it, and the spear that left
+	 * the hand was the pack's hair again.
+	 */
+	FVector DrawnFrom(float Scale, float Thickness)
+	{
+		const float Long = Scale > 0.0f ? Scale : 1.0f, Across = Long * (Thickness > 0.0f ? Thickness : 1.0f);
+		return FVector(Across, Across, Long);
+	}
+
+	FVector DrawnFor(const FCataclysmWeaponMeshRow* Row, float Scale)
+	{
+		return DrawnFrom(Scale, Row ? Row->Thickness : 1.0f);
+	}
 }
 
 TArray<FString> UCataclysmWeaponMeshes::AllAssetPaths(const UDataTable* Table)
@@ -124,8 +140,7 @@ bool UCataclysmWeaponMeshes::HasRowFor(const UDataTable* Table, FName Base)
 
 FTransform UCataclysmWeaponMeshes::GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale, float Thickness)
 {
-	const float Long = Scale > 0.0f ? Scale : 1.0f, Across = Long * (Thickness > 0.0f ? Thickness : 1.0f);
-	const FVector Drawn(Across, Across, Long);
+	const FVector Drawn = DrawnFrom(Scale, Thickness);
 	const FQuat Turn = GripRotation.Quaternion();
 	// THE COMPONENT DRAWS A MESH POINT P AT Turn(Drawn * P) + Location, so the grip point lands on the socket's origin
 	// when Location is minus where the turn and the scale put it.
@@ -153,15 +168,15 @@ FQuat UCataclysmWeaponMeshes::ThrownTurnFor(const UDataTable* Table, FName Base)
 FTransform UCataclysmWeaponMeshes::ThrownFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds,
 	float Scale, bool bSpins)
 {
-	const float Drawn = Scale > 0.0f ? Scale : 1.0f;
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FVector Drawn = DrawnFor(Row, Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
+	const FQuat Turn = ThrownTurnFrom(Grip);
 
 	if (bSpins)
 	{
 		// THE MIDDLE OF ITS BOUNDS AT THE SHOT'S CENTRE, so the spin turns it about its own middle.
-		const FQuat Turn = ThrownTurnFrom(Grip);
-		return FTransform(Turn, -Turn.RotateVector(MeshBounds.Origin * Drawn), FVector(Drawn));
+		return FTransform(Turn, -Turn.RotateVector(MeshBounds.Origin * Drawn), Drawn);
 	}
 
 	// THE END THAT LEADS, in the mesh's own space: what the grip turn sends to +Z.
@@ -173,7 +188,7 @@ FTransform UCataclysmWeaponMeshes::ThrownFor(const UDataTable* Table, FName Base
 		+ FMath::Abs(Leading.Y) * Half.Y + FMath::Abs(Leading.Z) * Half.Z;
 
 	// The turn sends the leading direction along +X, so that end lands at `Lead` times the scale; moved back by that.
-	return FTransform(ThrownTurnFrom(Grip), FVector(-Lead * Drawn, 0.0f, 0.0f), FVector(Drawn));
+	return FTransform(Turn, -Turn.RotateVector(Leading * Lead * Drawn), Drawn);
 }
 
 FVector UCataclysmWeaponMeshes::StrikingPart(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds)
@@ -188,24 +203,24 @@ FVector UCataclysmWeaponMeshes::StrikingPart(const UDataTable* Table, FName Base
 FTransform UCataclysmWeaponMeshes::LodgedFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale,
 	const FVector& Where, const FVector& Toward)
 {
-	const float Drawn = Scale > 0.0f ? Scale : 1.0f;
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FVector Drawn = DrawnFor(Row, Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
 	// THE WIDTH OF THE MESH LIES ALONG X, so a weapon with an edge stands across its own way into the body, and one with a point along it.
 	const FString Name = Base.ToString();
 	const bool bHasAPoint = !Name.EndsWith(TEXT("axe"), ESearchCase::IgnoreCase) && !Name.EndsWith(TEXT("hammer"), ESearchCase::IgnoreCase);
 	const FQuat Turn = FRotator(bHasAPoint ? LodgedPointPitch : LodgedEdgePitch, Toward.Rotation().Yaw, 0.0f).Quaternion() * Grip.Quaternion();
-	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), FVector(Drawn));
+	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), Drawn);
 }
 
 FTransform UCataclysmWeaponMeshes::StandingInTheFloorFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale,
 	const FVector& Where, const FVector& Toward)
 {
-	const float Drawn = Scale > 0.0f ? Scale : 1.0f;
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FVector Drawn = DrawnFor(Row, Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
 	const FQuat Turn = FRotator(InTheFloorPitch, Toward.Rotation().Yaw, 0.0f).Quaternion() * Grip.Quaternion();
-	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), FVector(Drawn));
+	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), Drawn);
 }
 
 FTransform UCataclysmWeaponMeshes::GripFor(const UDataTable* Table, FName Base, float Scale)
