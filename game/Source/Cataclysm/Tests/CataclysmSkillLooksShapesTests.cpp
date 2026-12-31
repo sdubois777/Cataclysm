@@ -1189,7 +1189,9 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
 	const TCHAR* const Stance = TEXT("War_Sword_Support");
 	const TCHAR* const Guard = TEXT("War_Shield_Support");
-	Give(Answer, Stance, {EMoment::Hit}, ESize::Body);
+	// WHAT A BUFF SHOWS ON ITS USER AS AN ATTACK LANDS IS `AsItLands` since 2026-12-30, and never `Hit`: a buff's `Hit` is what its traps, its echo or
+	// its crows show on the enemies they strike (`Cataclysm.SeenBody.WhatIsMeantForEnemiesIsNeverDrawnAtThePlayer`). This test still asked for `Hit`.
+	Give(Answer, Stance, {EMoment::AsItLands, EMoment::Hit}, ESize::Body);
 	Give(Answer, Guard, {EMoment::Blocked, EMoment::Spent}, ESize::Body);
 	FUser User(World, TEXT("Sword"));
 	UCataclysmSkillTemplate* Strike = User.System ? User.Learn(TEXT("War_Sword_Heavy")) : nullptr;
@@ -1209,17 +1211,19 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 1.0f);
-	TestEqual(TEXT("CONTROL: nothing without an attack"), AskedOf(Answer, Stance, EMoment::Hit).Num(), 0);
+	TestEqual(TEXT("CONTROL: nothing without an attack"), AskedOf(Answer, Stance, EMoment::AsItLands).Num(), 0);
 	if (!TestTrue(TEXT("set-up: Rending Strike"), User.UseAimedAt(*Strike, Ahead)))
 	{
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 2.0f);
-	const auto Shown = EffectsOf(AskedOf(Answer, Stance, EMoment::Hit));
+	const auto Shown = EffectsOf(AskedOf(Answer, Stance, EMoment::AsItLands));
 	if (TestEqual(TEXT("**ONCE FOR AN ATTACK THAT STRUCK TWO**"), Shown.Num(), 1))
 	{
 		TestTrue(TEXT("on the user"), Shown[0].Body.Get() == User.Character);
 	}
+	TestFalse(TEXT("**AND NEVER AS A HIT ON ITS USER**, though it has a look for one"),
+			  AskedOf(Answer, Stance, EMoment::Hit).ContainsByPredicate([&User](const FCataclysmSkillVisuals::FAsked& One) { return One.Body.Get() == User.Character; }));
 
 	if (!TestTrue(TEXT("set-up: Braced Guard"), User.UseAimedAt(*Guards, Ahead)))
 	{
