@@ -37,6 +37,7 @@ def tables(name: str):
 
 MATERIALS = tables("generate_effect_materials")
 EFFECTS = tables("generate_skill_effects")
+CUT_FIRE = EFFECTS.cut_fire
 BURNT_PLACES = EFFECTS.burnt_places
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
@@ -73,7 +74,8 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
+    built = {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, *CUT_FIRE.CUTS, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL}
+    assert spec.get("material") in built if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -97,11 +99,13 @@ def test_every_number_inside_rand_has_a_point(spec):
 def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
     said = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillModel.cpp").read_text(encoding="utf-8")
     ground = (ROOT / "tools/generate_ground_looks.py").read_text(encoding="utf-8")
+    # THE STONE OF UNBROKEN'S PLATES is built with the bodies' materials.
+    bodies = (ROOT / "tools/generate_body_materials.py").read_text(encoding="utf-8")
     shown = set(re.findall(r'TEXT\("/Game/Effects/\w+/(\w+)\.', said))
-    assert {"M_FX_HotIron", "M_FX_Rock"} < shown
+    assert {"M_FX_HotIron", "M_FX_CrustStone"} < shown
     for name in shown:
         built = name.removeprefix("SM_FX_Stone_") if name.startswith("SM_FX_Stone_") else name
-        assert f'"{built}"' in ground, name
+        assert f'"{built}"' in (bodies if name == "M_FX_CrustStone" else ground), name
 
 
 def test_what_ends_by_itself_and_what_lasts():
@@ -110,7 +114,7 @@ def test_what_ends_by_itself_and_what_lasts():
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
-                                                         "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Lance", "Skewer", "Skewered", "Bar",
+                                                         "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Rooted", "Lance", "Skewer", "Skewered", "Bar",
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
@@ -148,6 +152,8 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # The Greatsword and the Spear: what is held on a weapon ends in its blow, and what flies, runs or stays has its flash where it strikes.
             ("NS_Slant_Demonic", "NS_Nick_Demonic"), ("NS_Thrust_Demonic", "NS_Nick_Demonic"), ("NS_Heft_Demonic", "NS_Reap_Demonic", "NS_Bite_Demonic"),
             ("NS_Burden_Demonic", "NS_Topple_Demonic"), ("NS_Smoulder_Demonic", "NS_Simmer_Demonic", "NS_Pillar_Demonic"),
+            # Its stone on the legs ends in its burst, its leap in the blow on the floor, and the sword that flies back strikes whoever stands between.
+            ("NS_Rooted_Demonic", "NS_Shatter_Demonic"), ("NS_LeapTrail_Demonic", "NS_Thump_Demonic"), ("NS_CalledBack_Demonic", "NS_Nick_Demonic"),
             *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Answer", "Bulwark", "Pierce", "Lance", "Skewer", "Skewered", "Bar", "Madness")),
             # The Sword and the Staff: a fire that is taken or leaps has its flash on the enemy it leaves, and what is held or flies has it where it ends.
             ("NS_Fence_Demonic", "NS_Nick_Demonic"), *((f"NS_{name}_Demonic", "NS_Taken_Demonic") for name in ("Ashes", "Quench", "Leap")),
@@ -250,6 +256,10 @@ def drawn_by_radius_in(played: str):
     system = dict(re.findall(r'constexpr const TCHAR\* (\w+) =\s*TEXT\("/Game/Effects/Systems/Skills/(\w+)\.', played))
     with open(ROOT / "game" / "Data" / "WeaponSkills.csv", encoding="utf-8-sig", newline="") as file:
         shapes = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
+    # A BASIC ATTACK'S SHAPE is its weapon's (the Greatsword's arc is sized by its reach since 2026-12-30).
+    with open(ROOT / "game" / "Data" / "ItemBases.csv", encoding="utf-8-sig", newline="") as file:
+        basics = {row["WeaponType"]: row["BasicShapeParams"] for row in csv.DictReader(file) if row["BasicShapeParams"]}
+    shapes |= {row: basics[row.split("_")[1]] for row in re.findall(r'\{TEXT\("(\w+_Basic)"\), EMoment::\w+, \w+, ESize::Radius, ', played)}
     for row, moment, effect, size in re.findall(r'\{TEXT\("(\w+)"\), EMoment::(\w+), (\w+), ESize::Radius, (\w+), ', played):
         # WHAT ANY WIDENED STRIKE SHOWS is drawn as far as that reaches, 2.5 m for a sword and up to 5 m for one that hits all round.
         no_skill = row.endswith(("_Device", "_AnyStrike"))
@@ -451,3 +461,189 @@ def test_the_reapers_glow_is_the_one_the_game_puts_on_and_is_never_left_out():
     assert f"{MATERIALS.MATERIALS}/{REAPER.MATERIAL}.{REAPER.MATERIAL}" in wraith
     assert REAPER.EFFECT_TYPE.endswith("FXT_MustBeSeen")
     assert REAPER.GLOW["Pool"]["wide"][0] / 2 >= 450 and set(REAPER.POOL_NUMBERS) <= set(MATERIALS.SCALARS)
+
+
+# ==========================================================================
+# The Demonic Greatsword's second turn, 2026-12-30: what the first film showed wrong
+# ==========================================================================
+
+GREATSWORD_ARCS = {"NS_Slant_Demonic": ("ItemBases.csv", "Weapon_Greatsword", "BasicShapeParams", "SlantReachCm", "ESize::Radius"),
+                   "NS_Reap_Demonic": ("WeaponSkills.csv", "Demonic_Greatsword_Heavy", "ShapeParams", "ReapLengthCm", "ESize::Length")}
+
+
+def shape_of(file: str, row: str, column: str) -> dict[str, float]:
+    with (ROOT / "game" / "Data" / file).open(encoding="utf-8", newline="") as rows:
+        cell = next(one[column] for one in csv.DictReader(rows) if one["Name"] == row)
+    return {name.strip(): float(value) for name, value in (part.split("=") for part in cell.split(";")) if name.strip() in ("Radius", "Angle")}
+
+
+@pytest.mark.parametrize("system", sorted(GREATSWORD_ARCS))
+def test_an_arc_of_the_greatsword_is_one_surface_at_the_attacks_reach_over_its_angle(system):
+    """Rows of strokes were rows of white drops, and the basic attack's arc was smaller than the attack (the film of 2026-12-30)."""
+    file, row, column, constant, sized_by = GREATSWORD_ARCS[system]
+    shape = shape_of(file, row, column)
+    reach_cm = shape["Radius"] * 100.0
+    arcs = {name: spec for name, spec in EFFECTS.SYSTEMS[system].items() if "plane" in spec}
+    assert set(arcs) == {"Fire"}, "one sprite is the whole cut: a second one laid over it was a filled band"
+    assert not any(spec.get("material") == "MI_FX_Slash" for spec in EFFECTS.SYSTEMS[system].values()), "a stroke is a comet with a head of its own"
+    spec = arcs["Fire"]
+    numbers = CUT_FIRE.CUTS[spec["material"]]
+    assert spec["burst"] == 1 and spec["follows"] and "tilt" not in spec and "spin" not in spec, "one sprite in the plane of the cut, which does not turn"
+    assert spec["wide"] == spec["tall"] == (2.0 * reach_cm / CUT_FIRE.EDGE_AT,) * 2, "its outer edge lies at the reach"
+    assert CUT_FIRE.degrees(spec["material"]) == pytest.approx(shape["Angle"], abs=0.01), "over the attack's angle"
+    # THE MATERIAL GOES BY THE PARTICLE'S AGE, and the blade passes in about a tenth of a second.
+    assert spec["alpha"] == "1.0 - {age}" and spec["life"][0] == spec["life"][1]
+    assert 0.08 <= spec["life"][0] * numbers["SWEEP"] <= 0.12
+    assert spec["colour"].startswith(f"{EFFECTS.FIRE} * ") and not re.search(r"\) \+ [0-9]", spec["colour"]), "no white is added"
+    table = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDemonic.cpp").read_text(encoding="utf-8")
+    assert f"constexpr float {constant} = {reach_cm:.1f}f;" in table
+    assert re.search(rf'EMoment::Way, Demonic{system[3:-8]}, {sized_by}, {constant}, ', table), "sized by what the outer edge is made for"
+
+
+@pytest.mark.parametrize("name", sorted(CUT_FIRE.CUTS))
+def test_a_cut_is_pointed_at_both_ends_swept_with_the_blade_and_dies_from_its_beginning(name):
+    """The second version was "a smooth pale yellow banana with a cut-off end" (the film of 2026-12-30)."""
+    numbers = CUT_FIRE.CUTS[name]
+    swept = numbers["SWEEP"]
+    # BOTH ENDS RUN OUT TO A POINT OVER AT LEAST A FIFTH OF THE LENGTH, and it is as wide as it says between them.
+    assert numbers["POINT"] >= 0.2
+    widths = [CUT_FIRE.band(name, step / 100.0, swept) for step in range(101)]
+    assert widths[0] == widths[100] == 0.0 and max(widths) == pytest.approx(numbers["WIDTH"])
+    assert all(a < b for a, b in zip(widths[:20], widths[1:21], strict=True)) and all(a > b for a, b in zip(widths[80:100], widths[81:], strict=True))
+    # WITH THE BLADE: halfway through the sweep nothing lies ahead of it.
+    assert CUT_FIRE.band(name, 0.2, swept / 2.0) > 0.0 and CUT_FIRE.band(name, 0.7, swept / 2.0) == 0.0
+    # IT DIES FROM ITS BEGINNING, and nothing is left at its end.
+    halfway = swept + (1.0 - swept) / 2.0
+    assert CUT_FIRE.band(name, 0.1, halfway) == 0.0 and CUT_FIRE.band(name, 0.8, halfway) > 0.0
+    assert all(CUT_FIRE.band(name, step / 20.0, 1.0) == 0.0 for step in range(21))
+    # WHITE-HOT ONLY AS A THIN LINE, a tenth of the width at most.
+    assert numbers["LINE"] <= 0.1
+    # `band` IS THE WORDS' OWN ARITHMETIC.
+    for line in ("float Ends = smoothstep(0.0, POINT, Far) * smoothstep(0.0, POINT, 1.0 - Far);", "float Front = smoothstep(0.0, 0.14, Swept * 1.14 - Far);",
+                 "float Back = smoothstep(0.0, 0.3, Far + 0.3 - Dies * 1.3);", "float Band = WIDTH * Ends * Front * Back;"):
+        assert line in CUT_FIRE.SHAPE and line in CUT_FIRE.words(name), line
+    assert all(f"const float {key} = {float(value)};" in CUT_FIRE.words(name) for key, value in numbers.items())
+    assert "for name in cut_fire.CUTS" in (ROOT / "tools/generate_body_materials.py").read_text(encoding="utf-8"), "and the script builds each kind"
+
+
+def test_every_streak_and_every_tear_of_a_cut_runs_along_its_path():
+    """Backswing's third version read "as a torn orange flag: ... holes with hard edges, and flaps that point INWARD" (the film of 2026-12-30)."""
+    wide, thin = CUT_FIRE.CUTS["M_FX_CutWide"], CUT_FIRE.CUTS["M_FX_CutThin"]
+    assert wide["WIDTH"] >= 0.45, "Backswing's fire lay 3 m away from the sword: at 450 cm it ends at 2.25 m"
+    assert thin["WIDTH"] <= 0.15 and thin["GAP"] >= 0.6, "thin, fine streaks, and never a filled band"
+    for name, numbers in CUT_FIRE.CUTS.items():
+        # THE NOISE IS MANY TIMES LONGER ALONG THE CUT THAN ACROSS IT, and nothing leans inward.
+        assert numbers["ACROSS"] >= 5.0 * numbers["ALONG"], name
+        assert not {"LEAN", "STREAKS"} & set(numbers) and "* LEAN" not in CUT_FIRE.words(name), name
+    words = CUT_FIRE.words("M_FX_CutWide")
+    # ITS INNER SIDE DISSOLVES INTO THIN STREAKS: fewer of them are left the farther in, each with soft sides, and none of it is cut out by a
+    # threshold on the heat, which is what made the holes.
+    for line in ("float2 At = float2(Far * ALONG + Own * 7.31 - Now * SPEED, Deep * ACROSS + Own * 3.17);",
+                 "float Gone = THIN * In * In * (1.0 + 1.5 * Old) - 0.3;",
+                 "float Left = smoothstep(Gone, Gone + 0.34, Streak) * (1.0 - smoothstep(0.82, 1.0, Deep));"):
+        assert line in words, line
+    assert wide["THIN"] >= 1.0 and "Warm" not in CUT_FIRE.BODIES["M_FX_CutWide"]
+
+
+def test_a_wide_cut_goes_from_a_white_line_through_yellow_and_red_into_black_smoke_and_its_beginning_is_older():
+    """ "one flat bright orange": the white edge has to carry it, so the body is clearly darker than the third version's four fifths of the colour."""
+    wide, body = CUT_FIRE.CUTS["M_FX_CutWide"], CUT_FIRE.BODIES["M_FX_CutWide"]
+    # ACROSS THE WIDTH, from the leading edge inward: white to 6%, yellow-orange to a quarter, deep orange-red to half, then dark red into smoke.
+    assert wide["LINE"] <= 0.06 and 0.2 <= wide["YELLOW"] <= 0.3 and 0.45 <= wide["RED"] <= 0.55 and wide["SMOKE"] >= wide["RED"] + 0.2
+    for line in ("float3 Fire = lerp(Colour.r * float3(1.0, 0.32, 0.03) * 0.6, Colour * float3(1.0, 0.6, 0.4) * 0.3, smoothstep(YELLOW - 0.08, YELLOW + 0.05, Cool));",
+                 "Fire = lerp(Fire, Colour * float3(0.5, 0.16, 0.1) * 0.2, smoothstep(RED - 0.1, RED + 0.08, Cool));",
+                 "Fire = lerp(Fire, SOOTY, smoothstep(SMOKE - 0.12, SMOKE + 0.2, Cool));", "Fire *= 0.45 + 0.95 * Streak;"):
+        assert line in body, line
+    brightest = 0.45 + 0.95
+    yellow = re.search(r"Colour\.r \* float3\(([^)]*)\) \* ([0-9.]+)", body)
+    red, green, blue = (float(part) for part in yellow.group(1).split(","))
+    assert 0.25 * red <= green <= 0.45 * red and blue <= 0.1 * red, "yellow-orange, not yellow and not white"
+    assert float(yellow.group(2)) * brightest <= 0.9
+    deeper = [max(float(part) for part in parts.split(",")) * float(times) * brightest
+              for parts, times in re.findall(r"Colour \* float3\(([^)]*)\) \* ([0-9.]+)", body)]
+    assert len(deeper) == 2 and deeper[0] <= 0.45 and deeper[1] <= 0.15, "orange-red at about half of what the third version showed, then dark red"
+    sooty = [float(part) for part in re.search(r"const float3 SOOTY = float3\(([^)]*)\);", body).group(1).split(",")]
+    assert max(sooty) <= 0.02 and wide["SOOT"] >= 0.6, "black smoke that darkens the floor behind the fire"
+    # ALONG THE ARC THE START IS OLDER: darker, more dissolved and with less of the white line than where the blade is now.
+    assert wide["OLDER"] >= 0.5
+    for line in ("float Old = saturate((min(Swept, 1.0) - Far) * OLDER + Dies * 0.75);",
+                 "float Cool = In + SHIFT * (0.5 - Streak) * (0.4 + In) + 0.35 * Old;",
+                 "float Hottest = (1.0 - smoothstep(LINE * 0.55, LINE, Deep)) * (1.0 - 0.7 * Old) * (1.0 - Dies) * (1.0 - Dies);"):
+        assert line in body, line
+
+
+def test_a_cuts_fire_is_pale_only_in_its_line_and_never_pink():
+    """Demonic's red made pale is pink: its green and blue are then as large as each other. The hot colour has twice the green."""
+    fire, add = (1.0, 0.194618, 0.027321), re.search(r"float3\(([^)]*)\)", EFFECTS.ARC_HOT).group(1)
+    hot = tuple(share * float(re.search(r"\* ([0-9.]+) \+", EFFECTS.ARC_HOT).group(1)) + float(more) for share, more in zip(fire, add.split(","), strict=True))
+    assert hot[1] > 4.0 * hot[2] and hot[1] > 0.45 * hot[0], "yellow"
+    # IN A CUT the particle's colour is only made darker or deeper; the one pale colour is the line's, and it is laid in by `Hottest` alone.
+    for name, words in CUT_FIRE.BODIES.items():
+        body = [tuple(float(part) for part in found.split(",")) for found in re.findall(r"Colour \* float3\(([^)]*)\)", words)]
+        assert len(body) == 2 and all(max(parts) <= 1.0 and parts[0] > parts[1] >= parts[2] for parts in body), f"{name}: darker and deeper, never paler"
+        assert words.count("float3(1.0, 0.82, 0.55) * HOT, Hottest)") == 1 and words.count(" * HOT") == 1, name
+    assert "(0.25 + 0.55 * Warm)" in CUT_FIRE.BODIES["M_FX_CutThin"], "the thin cut at its warmest: four fifths of the colour"
+
+
+def test_what_is_on_the_held_blade_goes_with_it():
+    """A small flame and a white star stayed in the air where the blade had been held (the film of 2026-12-30)."""
+    for system in ("NS_Heft_Demonic", "NS_Burden_Demonic"):
+        left = [name for name, spec in EFFECTS.SYSTEMS[system].items() if not spec.get("follows")]
+        assert not left, f"{system}: {left} would stay where the blade was"
+
+
+@pytest.mark.parametrize("system", ["NS_Topple_Demonic", "NS_ToppleRound_Demonic"])
+def test_the_whole_weights_wall_runs_out_to_nine_metres_and_nothing_of_it_is_made_later(system):
+    """The fan of 2026-12-30 died at 5 m, and the wall before it had one picture without any fire, between the front and its breaking edge."""
+    emitters = EFFECTS.SYSTEMS[system]
+    assert not {"Tongues", "Streaks", "Breaks"} & set(emitters)
+    for name in ("Front", "Heat", "Left"):
+        spec = emitters[name]
+        assert "after" not in spec and spec["follows"] and spec["drag"] == EFFECTS.WALL_SLOWS, f"{name}: thrown at once and slowed"
+        assert spec["speed"].endswith(f"* {EFFECTS.WALL_SLOWS}"), f"{name}: thrown as hard as it is slowed, so it ends where it says"
+        assert spec["life"][0] < spec["life"][1] and spec["wide"][0] < spec["wide"][1] and spec["tall"][0] < spec["tall"][1], f"{name}: no two alike"
+    for name in ("Front", "Heat"):
+        assert "900.0" in emitters[name]["speed"], f"{name}: to the blow's 9 m"
+        assert emitters[name]["life"][0] >= 0.4, f"{name}: it stands at the edge and does not die on the way"
+    assert emitters["Front"]["tall"][1] >= 360 and emitters["Front"]["wide"][0] >= 170, "as high and as wide as the wall of 2026-12-24"
+    # THE FALLING LINE is soft lights that add up, and no row of heads. IT GOES OUT AS A LINE AND UNEVENLY: lights that shrank to their middles,
+    # all alike and all at once, were equal dashes "like a painted road line" (the film of 2026-12-30).
+    fall = emitters["Fall"]
+    assert fall["material"] == "MI_FX_GlowEven" and MATERIALS.INSTANCES["MI_FX_GlowEven"][2]["Softness"] >= 5.0, "each fades as a whole"
+    assert MATERIALS.INSTANCES["MI_FX_GlowEven"][:2] == MATERIALS.INSTANCES["MI_FX_Glow"][:2]
+    assert fall["life"][1] >= 2.0 * fall["life"][0] and fall["tall"][1] >= 1.5 * fall["tall"][0], "no two as long, none lasts as long as the next"
+    assert fall["alpha"].endswith("* (1.0 - {age})") and "/ 0.25" not in fall["alpha"], "each by its own life, not all within one time"
+
+
+def test_the_columns_foot_is_uneven_tongues_and_its_dust_is_warm():
+    """Twenty-two equal flames that began on one circle were a closed bright ring; neutral grey dust was pale blue beside the fire."""
+    wave = EFFECTS.SYSTEMS["NS_Pillar_Demonic"]["Wave"]
+    assert wave["burst"] <= 14 and "frac(" in wave["at"] and "frac(" in wave["speed"] and "Particles.Age <" in wave["alpha"]
+    for system, name in (("NS_Pillar_Demonic", "Dust"), ("NS_Topple_Demonic", "Dust"), ("NS_Shatter_Demonic", "Puff")):
+        assert EFFECTS.SYSTEMS[system][name]["colour"].startswith(EFFECTS.WARM_DUST), f"{system} {name}"
+    low, high = (tuple(float(part) for part in found.split(",")) for found in re.findall(r"float3\(([^)]*)\)", EFFECTS.WARM_DUST))
+    assert low[0] > low[1] > low[2] and high[0] > 1.3 * high[1] > 1.3 * high[2], "more red than green than blue"
+
+
+def test_nothing_lies_over_buried_fires_cracks_while_they_are_dark():
+    simmer, smoulder = EFFECTS.SYSTEMS["NS_Simmer_Demonic"], EFFECTS.SYSTEMS["NS_Smoulder_Demonic"]
+    assert not any(spec.get("material") == "MI_FX_Smoke" for spec in simmer.values()), "a haze in the dark colour was a red-brown smear"
+    for name in ("Licks", "Glints"):
+        assert smoulder[name]["alpha"].startswith(f"saturate({EFFECTS.FULL} * 1.4 - 0.25)"), f"{name}: none until the cracks are a quarter hot"
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmGroundLook.h").read_text(encoding="utf-8")
+    assert "static constexpr float DimmestGlow = 0.2f;" in header
+
+
+def test_unbrokens_pieces_are_dark_stone_none_of_them_glows_and_its_light_is_weak():
+    shatter, rooted = EFFECTS.SYSTEMS["NS_Shatter_Demonic"], EFFECTS.SYSTEMS["NS_Rooted_Demonic"]
+    for name in ("Pieces", "Chips"):
+        assert shatter[name]["colour"] == EFFECTS.CRUST_STONE, f"{name}: as dark as the plates"
+    brightest = max(float(part) for part in re.findall(r"float3\(([^)]*)\)", EFFECTS.CRUST_STONE)[1].split(","))
+    assert brightest < 0.08, "the stone drawn as a sprite came out pale grey at 0.19"
+    # WHAT FLIES AND GLOWS AT ITS EDGE ARE THE PLATES THEMSELVES (`ACataclysmSkillModel`). A glowing sprite on a piece was "whole yellow on one
+    # side" and read "as scraps of paper" (the film of 2026-12-30), so every piece of stone here is dark and smaller than a plate.
+    assert "Broken" not in shatter
+    stones = [spec for spec in shatter.values() if spec.get("material") == "MI_FX_Chunk"]
+    assert len(stones) == 2 and all(spec["colour"] == EFFECTS.CRUST_STONE and spec["tall"][1] <= 18 for spec in stones)
+    assert rooted["Light"]["colour"] == f"{EFFECTS.FIRE} * (0.5 + 1.5 * {EFFECTS.FULL})", "half of what lay on the floor as a red patch"
+

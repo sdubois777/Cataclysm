@@ -1669,6 +1669,10 @@ public:
 	/** True on a floor carrying `Chaos_Chaotic_Loot`. Issues #1820 and #41. */
 	virtual bool DropsAreChaotic() const override;
 
+	/** The floor's `FCataclysmFloorBrief::CommonEnemiesRaised`: Hunting Grounds' share, 0 outside a dungeon of the
+	 *  empire. Every rank `RarityStepFor` rolls on this floor is drawn at it. */
+	virtual float CommonEnemiesRaised() const override { return FloorBrief.CommonEnemiesRaised; }
+
 	virtual ECataclysmDungeonType RunDungeonType() const override
 	{
 		return DungeonType;

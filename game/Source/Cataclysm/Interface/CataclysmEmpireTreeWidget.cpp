@@ -97,8 +97,19 @@ const FCataclysmPassiveAllocation& UCataclysmEmpireTreeWidget::Allocation() cons
 	return Held(Tree) ? *Tree.Allocation : Nothing;
 }
 
+bool UCataclysmEmpireTreeWidget::HasAFreeRespec() const
+{
+	FCataclysmHeldEmpireTree Tree;
+	return Held(Tree) && Tree.HasAFreeRespec();
+}
+
 int32 UCataclysmEmpireTreeWidget::RespecDaysNow() const
 {
+	// THE FREE ONE COSTS NO DAYS and is used first (2026-12-30).
+	if (HasAFreeRespec())
+	{
+		return 0;
+	}
 	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Context(), /*bStartIfNone*/ false);
 	return Run != nullptr ? UCataclysmEmpireTree::RespecDays(Run->Surges != nullptr ? Run->Surges->LethalityRung : 0)
 						  : 0;
@@ -397,8 +408,11 @@ bool UCataclysmEmpireTreeWidget::PressRespec()
 			Refusal = UCataclysmGameInstance::EmpireTreeChangeRefusal(Context());
 			if (Refusal.IsEmpty())
 			{
+				// A FREE RESPEC NEEDS NO RUN: it takes no days from one.
 				Refusal = UCataclysmEmpireTree::RefusalForRespec(
-					*Tree.Allocation, UCataclysmGameInstance::EmpireRunFor(Context(), /*bStartIfNone*/ false) != nullptr);
+					*Tree.Allocation,
+					Tree.HasAFreeRespec()
+						|| UCataclysmGameInstance::EmpireRunFor(Context(), /*bStartIfNone*/ false) != nullptr);
 			}
 		}
 
@@ -419,8 +433,9 @@ bool UCataclysmEmpireTreeWidget::PressRespec()
 	int32 Returned = 0;
 	int32 Days = 0;
 	const bool bRespecced = UCataclysmGameInstance::RespecEmpireTree(Context(), Returned, Days, LastRefusal);
-	// AND WHAT ITS DAYS DID, in the same line, when they did anything it names. Issue #2857.
-	if (bRespecced)
+	// AND WHAT ITS DAYS DID, in the same line, when they did anything it names. Issue #2857. A free respec passed no
+	// day, so it says nothing: what the last days in the capital did is not its account.
+	if (bRespecced && Days > 0)
 	{
 		LastRefusal = UCataclysmGameInstance::CapitalDaysAccountIn(Context());
 	}
@@ -444,8 +459,11 @@ FText UCataclysmEmpireTreeWidget::BranchText() const
 	{
 		return FText::GetEmpty();
 	}
+	const int32 Open = UCataclysmGameInstance::OpenTierFor(Context());
 	return FText::FromString(UCataclysmEmpireTreeLayout::BranchLine(
-		ShownBranch, SpentInView(ShownBranch), SpentInView(UCataclysmEmpireTreeLayout::WholeTreeView)));
+		ShownBranch, SpentInView(ShownBranch), UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), Open, ShownBranch),
+		SpentInView(UCataclysmEmpireTreeLayout::WholeTreeView),
+		UCataclysmEmpireTree::SpentAwake(NodeTable(), Allocation(), Open)));
 }
 
 FText UCataclysmEmpireTreeWidget::RefusalText() const
@@ -457,7 +475,10 @@ FText UCataclysmEmpireTreeWidget::RefusalText() const
 
 FText UCataclysmEmpireTreeWidget::RespecText() const
 {
-	return FText::FromString(UCataclysmEmpireTreeLayout::RespecLabel(RespecDaysNow(), bAwaitingTheSecondRespecPress));
+	// "Respec: free" WHILE THE FREE ONE IS UNUSED (2026-12-30), and the days of the run after it.
+	return FText::FromString(HasAFreeRespec()
+		? UCataclysmEmpireTreeLayout::FreeRespecLabel(bAwaitingTheSecondRespecPress)
+		: UCataclysmEmpireTreeLayout::RespecLabel(RespecDaysNow(), bAwaitingTheSecondRespecPress));
 }
 
 FText UCataclysmEmpireTreeWidget::DescriptionText() const
@@ -475,9 +496,14 @@ FText UCataclysmEmpireTreeWidget::DescriptionText() const
 	const FString Refusal = bHeld ? UCataclysmEmpireTree::RefusalForSpending(NodeTable(), EdgeTable(), Spent, Node,
 																			 *Tree.Bank)
 								  : FString();
+	// A NODE WHOSE CIRCLE THE RUN'S TIER HAS NOT OPENED SAYS SO, whether or not it holds points, so it is read before a
+	// point goes in: "Works from tier 3. This run is in tier 1." Without a run, as tier 1. The owner's yes of 2026-12-30.
+	const FString Sleeping =
+		UCataclysmEmpireTree::SleepingLine(NodeTable(), Node, UCataclysmGameInstance::OpenTierFor(Context()));
 	return FText::FromString(UCataclysmEmpireTreeLayout::NodeDetail(
 		*Row, Spent.PointsIn(Node), Spent.ChosenOptionIn(Node), Refusal, Spent.ExtraOptionIn(Node),
 		UCataclysmEmpireTree::ExtraOptionGranterName(NodeTable(), UCataclysmEmpireTree::LoadEffectTable()))
+		+ (Sleeping.IsEmpty() ? FString() : TEXT(" ") + Sleeping)
 		+ UCataclysmEmpireTreeLayout::CowLevelNote(UCataclysmEmpireTree::LoadEffectTable(), Node));
 }
 
@@ -816,7 +842,10 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 					 true);
 	Button.SetDimmed(!Refusal.IsEmpty() && !bAwaitsChoice);
 	// THE MARK IN ITS KIND'S COLOUR, as the approved preview draws it; the label keeps the state's colour.
-	Button.SetMarkColour(UCataclysmEmpireTreeLayout::MarkColourFor(*Row));
+	// AND DIM WHILE IT SLEEPS: its circle is of a tier the run has not opened (2026-12-30).
+	const FString Sleeping =
+		UCataclysmEmpireTree::SleepingLine(NodeTable(), Node, UCataclysmGameInstance::OpenTierFor(Context()));
+	Button.SetMarkColour(UCataclysmEmpireTreeLayout::MarkColourFor(*Row, !Sleeping.IsEmpty()));
 	// A NODE NOT BUILT YET SAYS SO when nothing refuses it, as the class tree's do (issue #3015): it can be bought, and
 	// does nothing.
 	FString Tip = bAwaitsChoice ? FString()
@@ -838,12 +867,22 @@ void UCataclysmEmpireTreeWidget::DescribeNodeButton(UCataclysmChoiceButton& Butt
 			? FString::Printf(TEXT("%s is chosen. Click to change it."), *Names[Chosen - 1])
 			: FString(TEXT("Nothing is chosen yet, so it does nothing. Click to choose."));
 	}
+	// A SLEEPING NODE SAYS SO, in the words its detail says it; after the rest, since a chosen option is named first.
+	if (!Sleeping.IsEmpty())
+	{
+		Tip = Tip.IsEmpty() ? Sleeping : Tip + TEXT(" ") + Sleeping;
+	}
 	Button.SetToolTipText(FText::FromString(Tip));
 }
 
 void UCataclysmEmpireTreeWidget::DescribeNodeButtonForTests(UCataclysmChoiceButton& Button, FName Node)
 {
 	DescribeNodeButton(Button, Node);
+}
+
+void UCataclysmEmpireTreeWidget::HoverNodeForTests(FName Node)
+{
+	HandleNodeHovered(Node);
 }
 
 FVector2D UCataclysmEmpireTreeWidget::CanvasSize() const

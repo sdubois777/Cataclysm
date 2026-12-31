@@ -5575,6 +5575,36 @@ void UCataclysmSkillTemplate::TakeTheFiguresOf(const FCataclysmUseFigures& First
 	MarkTheUseAsSpendingFervour();
 }
 
+bool UCataclysmSkillTemplate::IsAPlayersOwnUse() const
+{
+	const UAbilitySystemComponent* const User = GetAbilitySystemComponentFromActorInfo();
+	return !bFreeRepeat && User && Cast<ACataclysmPlayerState>(User->GetOwnerActor());
+}
+
+FCataclysmAsAnEarlierUse::FCataclysmAsAnEarlierUse(const UGameplayAbility* InSkill, const FCataclysmUseFigures& Earlier)
+{
+	// THE SKILL IS HELD AS ONE NOBODY CHANGES by what it sent out; what is done here is done in its name, as a shot's burst
+	// is (`FCataclysmShotsBurst`).
+	UCataclysmSkillTemplate* const Its = const_cast<UCataclysmSkillTemplate*>(Cast<const UCataclysmSkillTemplate>(InSkill));
+	if (!Its || Its->UseNumber == Earlier.UseNumber)
+	{
+		return;
+	}
+	Skill = Its;
+	UseThatRuns = Its->FiguresOfThisUse();
+	NumberPutIn = Earlier.UseNumber;
+	Its->TakeTheFiguresOf(Earlier);
+}
+
+FCataclysmAsAnEarlierUse::~FCataclysmAsAnEarlierUse()
+{
+	// ONLY WHILE IT HOLDS THE NUMBER PUT IN: a use that began meanwhile has written figures of its own, and keeps them.
+	if (UCataclysmSkillTemplate* const Its = Skill.Get(); Its && Its->UseNumber == NumberPutIn)
+	{
+		Its->TakeTheFiguresOf(UseThatRuns);
+	}
+}
+
 void UCataclysmSkillTemplate::BeginANewUse()
 {
 	UCataclysmAbilitySystemComponent* Using =

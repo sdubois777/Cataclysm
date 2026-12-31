@@ -3,7 +3,7 @@
 WHY THIS EXISTS. Issue #25. The empire passive tree is described twice and the
 two descriptions are different sizes:
 
-    docs/Empire_Development_Tree_Final.json   159 nodes, 159 edges, the node
+    docs/Empire_Development_Tree_Final.json   159 nodes, 160 edges, the node
                                               graph the passive tree editor
                                               reads and writes
     docs/Empire_Skill_Tree_Keystones.md       105 bullets of prose covering the
@@ -69,9 +69,11 @@ DOCS_README = DOCS / "README.md"
 #: point of pinning is that a node appearing or disappearing is noticed by a
 #: person. Both files change by hand or through the passive tree editor.
 #: EDGE_COUNT rose from 158 to 159 on 2026-12-09, for the owner's second route
-#: to Exclusionary Mapping, from Bounty (`edge_expl_000000f8`).
+#: to Exclusionary Mapping, from Bounty (`edge_expl_000000f8`). And from 159 to
+#: 160 on 2026-12-30, when the owner's moves hung Tax Collection on Golden Age
+#: (`edge_tres_golden_age_tax`): it was a starting node and had no edge into it.
 NODE_COUNT = 159
-EDGE_COUNT = 159
+EDGE_COUNT = 160
 
 #: Prose bullets with no node of that name in the graph. **Empty since
 #: 2026-08-05, and it should stay empty.** Issue #260 asked whether the three

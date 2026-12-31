@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "Components/StaticMeshComponent.h"
@@ -144,6 +145,7 @@ void ACataclysmPlantedWeapon::GrowHotter()
 	if (LooksFullAtSeconds > 0.0f)
 	{
 		FCataclysmSkillVisuals::SetStrength(Looks, SecondsStood / LooksFullAtSeconds);
+		GlowTheCracks(SecondsStood / LooksFullAtSeconds);
 	}
 
 	ACataclysmGroundZone* Patch = Fire.Get();
@@ -288,17 +290,37 @@ void ACataclysmPlantedWeapon::ShowAs(const FGameplayTagContainer& InSkillTags, F
 																						 : Where.Z - Whose->GetSimpleCollisionHalfHeight();
 		Where.Z -= InTheGroundDeepCm;
 		const FBoxSphereBounds Its = DrawnWeapon->GetStaticMesh()->GetBounds();
-		DrawnWeapon->SetWorldTransform(UCataclysmWeaponMeshes::LodgedFor(UCataclysmWeaponMeshes::LoadTable(), Base, Its, Scale, Where, Ahead));
+		// IT STANDS. Until 2026-12-30 it was laid as a weapon is in a body that stands, 15 degrees below level: a sword flat on the floor behind
+		// its user (the film of 2026-12-26).
+		DrawnWeapon->SetWorldTransform(
+			UCataclysmWeaponMeshes::StandingInTheFloorFor(UCataclysmWeaponMeshes::LoadTable(), Base, Its, Scale, Where, Ahead));
 		FCataclysmSkillBodies::HeatAModel(*DrawnWeapon, UCataclysmWeaponMeshes::StrikingPart(UCataclysmWeaponMeshes::LoadTable(), Base, Its),
-										  /*Part=*/1.0f, /*White=*/1.0f, DamageType, FullAtSeconds);
+										  /*Part=*/1.0f, /*White=*/1.0f, DamageType, FullAtSeconds, /*bWholeBlade=*/true);
 	}
 	LooksFullAtSeconds = FullAtSeconds;
+	GlowTheCracks(0.0f);
 	FCataclysmVisualPlace Place;
 	Place.At = Place.Toward = GetActorLocation();
 	Place.RadiusCm = RadiusCm;
 	Place.Strength = 0.0f;
 	Looks = FCataclysmSkillVisuals::BeginStanding(*Whose, SkillRow, DamageType, ECataclysmVisualMoment::Open, Place);
 	FCataclysmSkillVisuals::SetStrength(Looks, 0.0f);
+}
+
+void ACataclysmPlantedWeapon::GlowTheCracks(float Share) const
+{
+	const ACataclysmGroundZone* const Patch = Fire.Get();
+	if (!IsValid(Patch))
+	{
+		return;
+	}
+	for (const TWeakObjectPtr<ACataclysmGroundLook>& Cracks : Patch->LooksUnderIt)
+	{
+		if (Cracks.IsValid())
+		{
+			Cracks->GlowAs(Share);
+		}
+	}
 }
 
 FName ACataclysmPlantedWeapon::MakeItsModel(const FGameplayTagContainer& InSkillTags, float& OutScale)

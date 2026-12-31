@@ -1030,6 +1030,18 @@ void ACataclysmGroundLook::StrikeAgain(const FVector& OnTheFloor, float RadiusCm
 	}
 }
 
+void ACataclysmGroundLook::GlowAs(float Share)
+{
+	GlowShare = FMath::Clamp(Share, 0.0f, 1.0f);
+	for (UMaterialInstanceDynamic* Paint : Paints)
+	{
+		if (Paint)
+		{
+			Paint->SetScalarParameterValue(TEXT("Stays"), FMath::Lerp(DimmestGlow, 1.0f, GlowShare));
+		}
+	}
+}
+
 void ACataclysmGroundLook::Close()
 {
 	if (bClosing || --Holds > 0)

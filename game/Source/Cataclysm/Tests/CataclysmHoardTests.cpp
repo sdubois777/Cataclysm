@@ -799,14 +799,16 @@ bool FCataclysmHoardMaterialsTest::RunTest(const FString&)
 // H9. Ruling R3's weapon-type filter.
 // ---------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHoardWeaponTypeTest,
-	"Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsAsBefore",
+	"Cataclysm.Hoard.AWeaponTypeFilterRollsTheWornTypeAndNoFilterRollsTheTypeFirst",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * H9. Ruling R3: `RollBase` given a weapon type rolls only that type's bases, and the hoard's weapon-slot upgrade planned
- * for a Greatsword drops as one. AND THE DEFAULT CHANGES NOTHING for an existing caller: with no type, over 200 seeds,
- * `RollBase` gives exactly what the code before the filter gave -- every base in the slot, sorted by name, one drawn with
- * `RandRange` -- and the stream is left where that left it.
+ * for a Greatsword drops as one. AND WITH NO TYPE THE WEAPON TYPE IS DRAWN FIRST, since the 126 bases of 2026-12-30 (the
+ * owner's page, decision 4): over 200 seeds `RollBase` gives exactly the weapon types sorted by name, one drawn with
+ * `RandRange`, then that type's bases sorted by name, one drawn with `RandRange` -- and the stream is left where those
+ * two draws leave it. Until that day it drew once among every weapon base, which was the same thing while each type had
+ * one base. `Cataclysm.ItemBases.ADropPicksTheSlotThenTheWeaponTypeThenTheBase` counts how even the picks are.
  */
 bool FCataclysmHoardWeaponTypeTest::RunTest(const FString&)
 {
@@ -816,17 +818,23 @@ bool FCataclysmHoardWeaponTypeTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TArray<FName> WeaponBases;
+	TArray<FString> WeaponTypes;
+	TMap<FString, TArray<FName>> BasesOfType;
 	Tables.Bases->ForeachRow<FCataclysmItemBaseRow>(TEXT("CataclysmHoardTest"),
-		[&WeaponBases](const FName& Key, const FCataclysmItemBaseRow& Row)
+		[&WeaponTypes, &BasesOfType](const FName& Key, const FCataclysmItemBaseRow& Row)
 		{
 			if (Row.Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase))
 			{
-				WeaponBases.Add(Key);
+				WeaponTypes.AddUnique(Row.WeaponType);
+				BasesOfType.FindOrAdd(Row.WeaponType).Add(Key);
 			}
 		});
-	WeaponBases.Sort(FNameLexicalLess());
-	if (!TestTrue(TEXT("set-up: more than one weapon base"), WeaponBases.Num() > 1))
+	WeaponTypes.Sort();
+	for (TPair<FString, TArray<FName>>& OfType : BasesOfType)
+	{
+		OfType.Value.Sort(FNameLexicalLess());
+	}
+	if (!TestTrue(TEXT("set-up: more than one weapon type"), WeaponTypes.Num() > 1))
 	{
 		return false;
 	}
@@ -837,7 +845,8 @@ bool FCataclysmHoardWeaponTypeTest::RunTest(const FString&)
 	for (int32 Seed = 1; Seed <= 200; ++Seed)
 	{
 		FRandomStream Before(Seed);
-		const FName Expected = WeaponBases[Before.RandRange(0, WeaponBases.Num() - 1)];
+		const TArray<FName>& OfTheType = BasesOfType[WeaponTypes[Before.RandRange(0, WeaponTypes.Num() - 1)]];
+		const FName Expected = OfTheType[Before.RandRange(0, OfTheType.Num() - 1)];
 		FRandomStream Now(Seed);
 		const FName Rolled = UCataclysmDropRoll::RollBase(Tables.Bases, TEXT("Weapon"), Now);
 		Unchanged += Rolled == Expected ? 1 : 0;
@@ -850,10 +859,10 @@ bool FCataclysmHoardWeaponTypeTest::RunTest(const FString&)
 			Tables.Bases->FindRow<FCataclysmItemBaseRow>(Typed, TEXT("CataclysmHoardTest"), false);
 		Greatswords += Row && Row->WeaponType == TEXT("Greatsword") ? 1 : 0;
 	}
-	AddInfo(FString::Printf(TEXT("WEAPON FILTER: %d of 200 unfiltered rolls as before, %d bases seen; %d of 200 filtered "
-								 "rolls Greatswords"), Unchanged, Seen.Num(), Greatswords));
-	TestEqual(TEXT("**no filter: every roll is what the code before the filter rolled**"), Unchanged, 200);
-	TestEqual(TEXT("and leaves the stream where it left it"), StreamsWhereTheyWere, 200);
+	AddInfo(FString::Printf(TEXT("WEAPON FILTER: %d of 200 unfiltered rolls the type then the base, %d bases seen; %d of "
+								 "200 filtered rolls Greatswords"), Unchanged, Seen.Num(), Greatswords));
+	TestEqual(TEXT("**no filter: every roll is the weapon type drawn first, then one of its bases**"), Unchanged, 200);
+	TestEqual(TEXT("and leaves the stream where those two draws leave it"), StreamsWhereTheyWere, 200);
 	TestTrue(TEXT("CONTROL: with no filter, more than one weapon base is rolled"), Seen.Num() > 1);
 	TestEqual(TEXT("**a Greatsword filter rolls a Greatsword every time**"), Greatswords, 200);
 

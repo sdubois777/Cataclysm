@@ -35,7 +35,8 @@ def test_the_game_places_only_what_the_script_builds():
 
 def test_every_number_the_game_sets_is_one_the_materials_read():
     told = set(re.findall(r'(?:ParameterValue\(TEXT\(|const FName \w+\(TEXT\()"(\w+)"', PLACED))
-    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire"}
+    # `Stays` since 2026-12-30: the cracks round Buried Fire's sword "brighten every second" (`ACataclysmGroundLook::GlowAs`).
+    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire", "Stays"}
     scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE | re.DOTALL)[1]))
     assert told - {"Fire"} <= scalars and 'parameter_name="Fire"' in SCRIPT
 

@@ -232,12 +232,15 @@ def test_one_function_charges_and_takes_the_gold_before_the_run_records_the_upgr
     # Economic Bailout's fee is paid in `CataclysmGameInstance.cpp`, which this leaves out. AND THE MERCHANT SINCE
     # ISSUE #48 SLICE S1, which charges nothing: `UCataclysmMerchant::Sell` pays the player and takes that same gold
     # back only when the piece then cannot be taken, so a sale is all or nothing
-    # (`tools/tests/test_the_merchant_is_wired_in.py` holds the order). Anything else that spends gold is new and needs
+    # (`tools/tests/test_the_merchant_is_wired_in.py` holds the order). AND THE FORGE'S CAMERA SINCE 2026-12-30, which
+    # buys nothing: `Cataclysm.ForgeShots`, absent from a shipping build, takes the gold for its picture of too little
+    # gold and gives it back at the next picture. Anything else that spends gold is new and needs
     # the same.
-    assert charging == ["Cataclysm/Items/CataclysmMerchant.cpp", "Cataclysm/Player/CataclysmCityUpgradePurchase.cpp",
+    assert charging == ["Cataclysm/Interface/CataclysmForgeShots.cpp", "Cataclysm/Items/CataclysmMerchant.cpp",
+                        "Cataclysm/Player/CataclysmCityUpgradePurchase.cpp",
                         "Cataclysm/Player/CataclysmDungeonBribe.cpp", "Cataclysm/Player/CataclysmForgeCraft.cpp"], (
-        f"gold is spent in {charging}; a city upgrade's purchase, a bribe, the forge's crafts and the merchant's "
-        "take-back are the places that spend it")
+        f"gold is spent in {charging}; a city upgrade's purchase, a bribe, the forge's crafts, the merchant's "
+        "take-back and the forge's development-only camera are the places that spend it")
     # `Buy` AND, SINCE ISSUE #1265, `Raise` CHARGE THROUGH ONE BODY, `PayAndBuild`, so both are held here.
     buy = body("Cataclysm/Player/CataclysmCityUpgradePurchase.cpp", "ECataclysmCityUpgradeResult PayAndBuild(")
     # THE CREDIT COUNTS AS GOLD HELD for both of the run's questions since issue #2741 slice 6e (D2).

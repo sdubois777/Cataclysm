@@ -104,7 +104,9 @@ GLOBAL_VIGILANCE_AT_ITS_CAP = 0.85
 #: in the same places, so the count stayed nineteen. SEVENTEEN SINCE THE OWNER'S
 #: EDIT OF 2026-12-17: Sovereign's Haste and Exclusionary Mapping became
 #: character experience nodes, which the game does not have, and are refused.
-SLICE_4 = {"Pacing", "Charted Shortcuts", "Collapsed Passages", "Fleet Footed", "Tactical Entry",
+#: HUNTING GROUNDS STANDS WHERE CHARTED SHORTCUTS STOOD since 2026-12-30: it
+#: raises the rank of a dungeon's Common enemies and takes no floor.
+SLICE_4 = {"Pacing", "Hunting Grounds", "Collapsed Passages", "Fleet Footed", "Tactical Entry",
            "The Delver", "Opportunist", "Imperial Roads",
            "Rapid Descent", "The Last Stand", "Deep Boring", "Architect of Greed",
            "The Collector's Decree", "Infinite Depths",

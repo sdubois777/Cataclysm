@@ -126,7 +126,7 @@ def test_every_priced_question_names_what_the_tree_will_keep() -> None:
     widget = code(WIDGET_CPP)
     questions = re.findall(r"Message = UCataclysmForge::(\w+Question)\((.*?);", widget, flags=re.S)
     priced = [(name, statement) for name, statement in questions if name != "DismantleQuestion"]
-    assert len(priced) == 8, [name for name, _ in priced]
+    assert len(priced) == 9, [name for name, _ in priced]
     for name, statement in priced:
         text = flat(statement)
         if name == "UpgradeQuestion":
@@ -134,6 +134,9 @@ def test_every_priced_question_names_what_the_tree_will_keep() -> None:
                       "Effect.Materials)")
         elif name == "CleanseQuestion":
             wanted = "UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, {})"
+        elif name == "ChangeBaseQuestion":
+            # NO MATERIAL OF ITS OWN (2026-12-30): only the options' materials can be kept.
+            wanted = "UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, NAME_None, 0, Effect.Materials)"
         elif name == "AffixChangeQuestion":
             # A HYBRID'S POTENCY CRYSTALS, then the options' materials, as the craft takes them (issue #2915).
             wanted = "UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, AfterItsOwn)"

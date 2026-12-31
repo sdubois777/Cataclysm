@@ -538,7 +538,13 @@ class Simulation:
         # floors (`floor_delta`) on both. `docs/DECISIONS.md`, 2026-10-30.
         per_type = (0 if dtype is DungeonType.CATACLYSM
                     else cfg.active_cataclysm_count())
-        floors = max(1, int(round(floors + cfg.tree.floors_added(per_type))))
+        # NEVER BELOW HALF ITS STARTING DEPTH, ROUNDED UP, since 2026-12-30
+        # (`TuningConfig.fewest_floors_share` quotes the owner); one floor
+        # until then. The Cataclysm boss dungeon stays as it was.
+        # `UCataclysmSurgeScheduler::MakeDungeon` and `MakeFallenCityDungeon`
+        # say the same.
+        fewest = 1 if dtype is DungeonType.CATACLYSM else cfg.fewest_floors(natural)
+        floors = max(fewest, int(round(floors + cfg.tree.floors_added(per_type))))
 
         # Subtype and modifiers. One modifier per tier; Sacrificial starts with
         # double, which is exactly what makes it a gamble worth taking.

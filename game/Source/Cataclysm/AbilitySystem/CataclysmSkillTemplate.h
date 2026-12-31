@@ -16,6 +16,7 @@ class FCataclysmAreaStrike;
 struct FCataclysmStrikeReach;
 
 class UCataclysmAbilitySystemComponent;
+class UCataclysmSkillTemplate;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
 // The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
@@ -107,6 +108,31 @@ struct FCataclysmUseFigures
 
 	/** `StartsFrom`: the later blow lands where the first did and does not detonate the body it started from either. */
 	FCataclysmUseStart Start;
+};
+
+/**
+ * FOR AS LONG AS IT LIVES, A SKILL HOLDS THE FIGURES OF AN EARLIER USE OF IT, and afterwards those of the use that runs
+ * again. The owner's rule of 2026-12-30: a player's skill can be used again as soon as its own swing is over, so what
+ * an earlier use sent out (a shot in the air, a wave, an eruption) is often still at work while the next use winds up
+ * or has been made. "Each use is its own": what such a thing asks of its skill as it lands, it is answered with the
+ * figures of the use that sent it (`FCataclysmUseFigures`), and it changes none of the use that runs by then.
+ *
+ * NOTHING WHEN THE SKILL STILL HOLDS THAT USE, by its number: then what is written meanwhile is that use's own and stays.
+ * AND NOTHING IS GIVEN BACK WHEN THE SKILL BEGAN A NEW USE MEANWHILE, by its number too: that use keeps its own figures.
+ * And nothing for a skill that is gone, or that is no template.
+ */
+struct CATACLYSM_API FCataclysmAsAnEarlierUse
+{
+	FCataclysmAsAnEarlierUse(const UGameplayAbility* Skill, const FCataclysmUseFigures& Earlier);
+	~FCataclysmAsAnEarlierUse();
+	FCataclysmAsAnEarlierUse(const FCataclysmAsAnEarlierUse&) = delete;
+	FCataclysmAsAnEarlierUse& operator=(const FCataclysmAsAnEarlierUse&) = delete;
+
+private:
+	TWeakObjectPtr<UCataclysmSkillTemplate> Skill;
+	FCataclysmUseFigures UseThatRuns;
+	/** The number of the earlier use, which the skill holds until this ends or a new use begins. */
+	int32 NumberPutIn = 0;
 };
 
 /** What a worn row changes about a blow that lands later (Fault's two enchantments, 2026-12-23). Read at the first blow. */
@@ -398,6 +424,13 @@ public:
 
 	/** Put a use's figures in place of this start's own. Called by `CommitAndBegin` while `bLaterBlowOfAUse` is set. */
 	void TakeTheFiguresOf(const FCataclysmUseFigures& First);
+
+	/**
+	 * Whether this use is a player's own: made by a player's press, not started in anybody's name (`bFreeRepeat`: a
+	 * trap's, a gadget's, a copy's, an afterimage's) and not a creature's or a minion's. The test `CommitAndBegin` makes
+	 * before it keeps the other skills waiting for a swing.
+	 */
+	bool IsAPlayersOwnUse() const;
 
 	/**
 	 * The enemy a click swung this use at: the basic attack's alone. Ruled 2026-10-16 by the coordinating session

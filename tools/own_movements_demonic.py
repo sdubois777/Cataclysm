@@ -261,23 +261,29 @@ CLIPS = {
     # Basic attack, one: a long cut slanting down from the right shoulder to the left foot.
     "PM_Own_Greatsword_Slant": {"seconds": 0.8, "strike": 0.3, "keys": [
         {"at": 0.0, **NOTHING, **LONG},
-        {"at": 0.15, "pelvis": (-3.0, -8.0, -4.0), "hips_turn": -20.0, "chest_turn": -48.0, "lean": -4.0, **BOTH, "hand_r": (-36.0, 0.0, 152.0),
-         "blade": (-0.4, -0.7, 0.6), "foot_l": (0.0, 8.0, 0.0)},
-        {"at": 0.3, "through": True, "pelvis": (0.0, 11.0, -14.0), "hips_turn": 8.0, "chest_turn": 16.0, "lean": 18.0, **BOTH, "hand_r": (-4.0, 64.0, 112.0),
-         "blade": (0.05, 1.0, 0.0), "foot_l": (4.0, 26.0, 0.0)},
-        {"at": 0.43, "pelvis": (3.0, 11.0, -20.0), "hips_turn": 24.0, "chest_turn": 56.0, "lean": 26.0, **BOTH, "hand_r": (30.0, 42.0, 78.0),
-         "blade": (0.8, 0.3, -0.45), "foot_l": (4.0, 26.0, 0.0)},
+        # WOUND UP over the right shoulder, the weight on the right foot, and THE LEFT FOOT IN THE AIR on its way forward: until 2026-12-30 it was
+        # pushed 26 cm along the floor and back (53 cm of sliding in all, measured on the body of `tools/tests/test_own_movements.py`).
+        {"at": 0.15, "pelvis": (-4.0, -8.0, -4.0), "hips_turn": -24.0, "chest_turn": -60.0, "lean": -6.0, **BOTH, "hand_r": (-38.0, -2.0, 164.0),
+         "blade": (-0.4, -0.8, 0.7), "foot_l": (2.0, 14.0, 8.0)},
+        {"at": 0.27, "foot_l": (4.0, 30.0, 0.0)},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 12.0, -16.0), "hips_turn": 8.0, "chest_turn": 16.0, "lean": 20.0, **BOTH, "hand_r": (-4.0, 66.0, 110.0),
+         "blade": (0.05, 1.0, -0.05)},
+        {"at": 0.43, "pelvis": (4.0, 12.0, -26.0), "hips_turn": 26.0, "chest_turn": 62.0, "lean": 30.0, **BOTH, "hand_r": (32.0, 40.0, 62.0),
+         "blade": (0.8, 0.3, -0.55), "foot_l": (4.0, 30.0, 0.0)},
+        {"at": 0.62, "foot_l": (2.0, 14.0, 8.0)},
         {"at": 0.8, **NOTHING, **LONG},
     ]},
     # Basic attack, two: back up from the left foot to above the right shoulder.
     "PM_Own_Greatsword_Rise": {"seconds": 0.8, "strike": 0.3, "keys": [
         {"at": 0.0, **NOTHING, **LONG},
-        {"at": 0.15, "pelvis": (4.0, -4.0, -18.0), "hips_turn": 24.0, "chest_turn": 58.0, "lean": 20.0, **BOTH, "hand_r": (30.0, 26.0, 82.0),
-         "blade": (0.8, -0.1, -0.5), "foot_r": (0.0, 8.0, 0.0)},
-        {"at": 0.3, "through": True, "pelvis": (0.0, 10.0, -12.0), "hips_turn": -4.0, "chest_turn": -8.0, "lean": 8.0, **BOTH, "hand_r": (-6.0, 62.0, 112.0),
-         "blade": (0.0, 1.0, 0.05), "foot_r": (-2.0, 26.0, 0.0)},
-        {"at": 0.43, "pelvis": (-3.0, 8.0, -4.0), "hips_turn": -24.0, "chest_turn": -54.0, "lean": -6.0, **BOTH, "hand_r": (-44.0, 18.0, 154.0),
-         "blade": (-0.7, 0.1, 0.8), "foot_r": (-2.0, 26.0, 0.0)},
+        {"at": 0.15, "pelvis": (4.0, -4.0, -24.0), "hips_turn": 26.0, "chest_turn": 64.0, "lean": 26.0, **BOTH, "hand_r": (32.0, 24.0, 64.0),
+         "blade": (0.8, -0.1, -0.6), "foot_r": (-1.0, 14.0, 8.0)},
+        {"at": 0.27, "foot_r": (-2.0, 30.0, 0.0)},
+        {"at": 0.3, "through": True, "pelvis": (0.0, 11.0, -12.0), "hips_turn": -4.0, "chest_turn": -8.0, "lean": 8.0, **BOTH, "hand_r": (-6.0, 64.0, 112.0),
+         "blade": (0.0, 1.0, 0.1)},
+        {"at": 0.43, "pelvis": (-4.0, 8.0, -2.0), "hips_turn": -26.0, "chest_turn": -60.0, "lean": -8.0, **BOTH, "hand_r": (-44.0, 14.0, 166.0),
+         "blade": (-0.7, 0.0, 0.9), "foot_r": (-2.0, 30.0, 0.0)},
+        {"at": 0.62, "foot_r": (-1.0, 14.0, 8.0)},
         {"at": 0.8, **NOTHING, **LONG},
     ]},
     # THE SAME TWO OUT OF UNBROKEN'S STANCE (`FromAStance`): from the hips up, the feet where they are.
@@ -328,7 +334,10 @@ CLIPS = {
     # Backswing: turned away and the greatsword drawn far behind the hip.
     "PM_Own_Greatsword_Draw": {"seconds": 0.5, "strike": None, "goes_on": True, "upright": True, "keys": [
         {"at": 0.0, **NOTHING, **LONG},
-        {"at": 0.14, "foot_l": (3.0, 14.0, 7.0), "foot_r": (-3.0, -6.0, 1.0)},
+        # ONE FOOT AFTER THE OTHER, each off the floor on its way: the left forward, then the right back.
+        {"at": 0.08, "foot_l": (3.0, 13.0, 8.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.16, "foot_l": (6.0, 26.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.23, "foot_r": (-3.0, -6.0, 8.0)},
         {"at": 0.3, **DRAWN},
         {"at": 0.5, **DRAWN},
     ]},
@@ -343,13 +352,16 @@ CLIPS = {
     # AND LET GO: once across the whole front, the blow a tenth of a second after the hand opens.
     "PM_Own_Greatsword_Loose": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "keys": [
         {"at": 0.0, **NOTHING, **DRAWN},
-        {"at": 0.1, "through": True, "pelvis": (0.0, 18.0, -26.0), "hips_turn": 4.0, "chest_turn": 10.0, "lean": 22.0, **BOTH, "hand_r": (-4.0, 74.0, 94.0),
-         "blade": (-0.05, 1.0, 0.0), "foot_l": (6.0, 34.0, 1.0), "foot_r": (-6.0, -12.0, 0.0)},
-        {"at": 0.24, "pelvis": (6.0, 20.0, -24.0), "hips_turn": 36.0, "chest_turn": 84.0, "lean": 16.0, **BOTH, "hand_r": (44.0, 30.0, 104.0),
-         "blade": (0.85, -0.4, 0.15), "foot_l": (6.0, 42.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
-        {"at": 0.42, "pelvis": (6.0, 20.0, -24.0), "hips_turn": 36.0, "chest_turn": 86.0, "lean": 16.0, **BOTH, "hand_r": (44.0, 28.0, 104.0),
-         "blade": (0.85, -0.4, 0.15), "foot_l": (6.0, 42.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
-        {"at": 0.64, "foot_l": (3.0, 20.0, 6.0), "foot_r": (-3.0, -6.0, 1.0)},
+        # BOTH FEET STAY WHERE THE HOLD SET THEM: the swing turns over them. Until 2026-12-30 the left one was pushed 16 cm forward under the blow.
+        {"at": 0.1, "through": True, "pelvis": (0.0, 14.0, -26.0), "hips_turn": 4.0, "chest_turn": 10.0, "lean": 22.0, **BOTH, "hand_r": (-4.0, 74.0, 94.0),
+         "blade": (-0.05, 1.0, 0.0)},
+        {"at": 0.24, "pelvis": (6.0, 16.0, -24.0), "hips_turn": 36.0, "chest_turn": 84.0, "lean": 16.0, **BOTH, "hand_r": (44.0, 30.0, 104.0),
+         "blade": (0.85, -0.4, 0.15), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.42, "pelvis": (6.0, 16.0, -24.0), "hips_turn": 36.0, "chest_turn": 86.0, "lean": 16.0, **BOTH, "hand_r": (44.0, 28.0, 104.0),
+         "blade": (0.85, -0.4, 0.15), "foot_l": (6.0, 26.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.55, "foot_l": (3.0, 13.0, 8.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.68, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-6.0, -12.0, 0.0)},
+        {"at": 0.79, "foot_r": (-3.0, -6.0, 8.0)},
         {"at": 0.9, **NOTHING, **LONG},
     ]},
     # A ROW THAT ANSWERS A STRIKER WHILE THE GREATSWORD IS HELD BACK: a short cut at that one, and back behind the hip.
@@ -383,11 +395,17 @@ CLIPS = {
         {"at": 0.0, **NOTHING, **RAISED},
         {"at": 0.08, "pelvis": (0.0, 0.0, 0.0), "lean": -18.0, **BOTH, "hand_r": (-8.0, 8.0, 192.0), "blade": (0.0, -0.5, 0.9),
          "foot_l": (6.0, 22.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)},
+        # A STEP INTO THE BLOW with the left foot, set down before the sword lands; the right one stays and its knee goes down. Until 2026-12-30 both
+        # feet were pushed apart along the floor as the body fell.
+        {"at": 0.14, "foot_l": (7.0, 30.0, 8.0)},
+        {"at": 0.2, "foot_l": (8.0, 38.0, 0.0)},
         {"at": 0.22, "pelvis": (0.0, 14.0, -46.0), "hips_turn": 6.0, "chest_turn": 8.0, "lean": 50.0, **BOTH, "hand_r": (-4.0, 74.0, 46.0),
-         "blade": (0.0, 1.0, -0.3), "foot_l": (8.0, 38.0, 0.0), "foot_r": (-8.0, -22.0, 0.0)},
+         "blade": (0.0, 1.0, -0.3), "foot_r": (-8.0, -14.0, 0.0)},
         {"at": 0.62, "pelvis": (0.0, 14.0, -49.0), "hips_turn": 6.0, "chest_turn": 8.0, "lean": 53.0, **BOTH, "hand_r": (-4.0, 74.0, 42.0),
-         "blade": (0.0, 1.0, -0.28), "foot_l": (8.0, 38.0, 0.0), "foot_r": (-8.0, -22.0, 0.0)},
-        {"at": 0.92, "foot_l": (4.0, 18.0, 6.0), "foot_r": (-4.0, -10.0, 1.0)},
+         "blade": (0.0, 1.0, -0.28), "foot_l": (8.0, 38.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)},
+        {"at": 0.8, "foot_l": (4.0, 19.0, 8.0), "foot_r": (-8.0, -14.0, 0.0)},
+        {"at": 0.94, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-8.0, -14.0, 0.0)},
+        {"at": 1.07, "foot_r": (-4.0, -7.0, 8.0)},
         {"at": 1.2, **NOTHING, **LONG},
     ]},
     # Inexorable: THE WHOLE RUN, two heavy strides, over and over (`Held`).
@@ -405,30 +423,41 @@ CLIPS = {
          "foot_l": (6.0, 34.0, 0.0), "foot_r": (-6.0, -14.0, 0.0)},
         {"at": 0.26, "pelvis": (0.0, -8.0, -18.0), "chest_turn": -10.0, "lean": -8.0, **BOTH, "hand_r": (-14.0, 34.0, 146.0), "blade": (-0.2, 0.3, 1.0),
          "foot_l": (6.0, 34.0, 0.0), "foot_r": (-6.0, -14.0, 0.0)},
-        {"at": 0.54, "foot_l": (3.0, 16.0, 6.0), "foot_r": (-3.0, -6.0, 1.0)},
+        {"at": 0.46, "foot_l": (3.0, 17.0, 8.0), "foot_r": (-6.0, -14.0, 0.0)},
+        {"at": 0.58, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-6.0, -14.0, 0.0)},
+        {"at": 0.69, "foot_r": (-3.0, -7.0, 8.0)},
         {"at": 0.8, **NOTHING, **LONG},
     ]},
     # Buried Fire: lifted point down before the chest and driven into the floor with both hands. They let go of it there.
     "PM_Own_Greatsword_Bury": {"seconds": 1.0, "strike": 0.4, "upright": True, "keys": [
         {"at": 0.0, **NOTHING, **LONG},
+        # THE FEET ARE SET APART ONE AFTER THE OTHER while the sword goes up, each off the floor on its way.
+        {"at": 0.08, "foot_l": (4.0, 4.0, 7.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.16, "foot_l": (8.0, 8.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.2, "foot_r": (-4.0, -2.0, 7.0)},
         {"at": 0.24, "pelvis": (0.0, -4.0, 0.0), "lean": -12.0, **BOTH, "hand_r": (-6.0, 34.0, 168.0), "blade": (0.0, 0.3, -1.0),
          "foot_l": (8.0, 8.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
         {"at": 0.4, "pelvis": (0.0, 2.0, -40.0), "lean": 36.0, **BOTH, "hand_r": (-6.0, 50.0, 88.0), "blade": (0.0, 0.2, -1.0),
          "foot_l": (8.0, 8.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
         {"at": 0.58, "pelvis": (0.0, 2.0, -43.0), "lean": 38.0, **BOTH, "hand_r": (-6.0, 50.0, 84.0), "blade": (0.0, 0.2, -1.0),
          "foot_l": (8.0, 8.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
+        {"at": 0.7, "foot_l": (4.0, 4.0, 7.0), "foot_r": (-8.0, -4.0, 0.0)},
+        {"at": 0.8, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-8.0, -4.0, 0.0)},
+        {"at": 0.9, "foot_r": (-4.0, -2.0, 7.0)},
         {"at": 1.0, **NOTHING, **BARE},
     ]},
     # AND PULLED FREE: from a bent back up over the head in one pull. It goes to the hand from wherever it stands, so the pull is the same.
     "PM_Own_Greatsword_Free": {"seconds": 0.9, "strike": 0.1, "comes_from_another": True, "upright": True, "keys": [
         {"at": 0.0, **NOTHING, "pelvis": (0.0, 4.0, -36.0), "lean": 36.0, **BOTH, "hand_r": (-6.0, 48.0, 78.0), "hand_l": (6.0, 48.0, 66.0),
          "blade": (0.0, 0.3, -1.0), "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
-        {"at": 0.1, "through": True, "pelvis": (0.0, 0.0, -20.0), "lean": 8.0, **BOTH, "hand_r": (-8.0, 48.0, 124.0), "blade": (0.0, 0.8, -0.4),
-         "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.1, "through": True, "pelvis": (0.0, 0.0, -20.0), "lean": 8.0, **BOTH, "hand_r": (-8.0, 48.0, 124.0), "blade": (0.0, 0.8, -0.4)},
         {"at": 0.26, "pelvis": (0.0, -6.0, -2.0), "chest_turn": -14.0, "lean": -16.0, **BOTH, "hand_r": (-18.0, 18.0, 186.0), "blade": (-0.3, 0.1, 1.0),
          "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
         {"at": 0.44, "pelvis": (0.0, -6.0, -3.0), "chest_turn": -14.0, "lean": -15.0, **BOTH, "hand_r": (-18.0, 18.0, 184.0), "blade": (-0.3, 0.1, 1.0),
          "foot_l": (8.0, 10.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.56, "foot_l": (4.0, 5.0, 7.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.68, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.79, "foot_r": (-4.0, -3.0, 7.0)},
         {"at": 0.9, **NOTHING, **LONG},
     ]},
     # A STRIKE THAT IS WIDENED TO A WHOLE CIRCLE: once round, low, and the greatsword comes to rest. It strikes when half the turn is made.
