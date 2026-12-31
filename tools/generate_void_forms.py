@@ -168,13 +168,16 @@ Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
 return To - P;
 """
 #: THE HOLE FALLS OPEN FROM ITS MIDDLE and closes to it. `Shape` is its depth and how wide it is. It lies one centimetre over the floor and
-#: its edge stays under three, because an enemy's warning is drawn over that height and must never be covered.
+#: its edge stays under three, because an enemy's warning is drawn over that height and must never be covered. ITS THIRD NUMBER ABOVE 4 SAYS THAT SLIME POURS
+#: INTO IT (`FCataclysmVoidFormAsk::bSlimePoursIn`, Gravity Well): then its edge is jagged by no lot of its own, so that the streams on the floor
+#: (`STREAMS` in `generate_hurting_floor.py`) can end exactly at it, and its wall shows what runs over.
 THROAT = AGE + """
 float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
 float r = saturate(t / 0.22) - 1;
 float Open = saturate(1 + 2.4 * r * r * r + 1.4 * r * r) * smoothstep(0.0, 0.4, Left);
 float R = 0.5 * Shape.y * Open * (1 + 0.012 * sin(Now * 2.3 + Seed * 9));
-float Jag = 1 + 0.05 * sin(Turn * 3 + Seed * 40) + 0.03 * sin(Turn * 7 + Seed * 23);
+bool Pours = Shape.z > 4;
+float Its = Pours ? 0 : Seed, Jag = 1 + 0.05 * sin(Turn * 3 + Its * 40) + 0.03 * sin(Turn * 7 + Its * 23);
 float3 To;
 if (UV.y < 1.5)
 {
@@ -191,7 +194,7 @@ else
     Bent = float3(0, 0, 1);
     On = To.xy;
 }
-Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + clamp(Shape.x, 0, 1000) / 1000, R);
+Told = float4(See, t, UV.y < 1.5 ? 0 : (Pours ? 3 : 1) + clamp(Shape.x, 0, 1000) / 1000, R);
 return To - P;
 """
 #: STRANDS OF STRETCHED TAR HOLD AN ENEMY WHERE THIS STANDS and run along X to the place it is dragged to. They shoot out and hang through; then they
@@ -425,11 +428,13 @@ if (Told.z > 0.5)
 return Skins;
 """
 #: THE DEPTH IS DRAWN, the floor stays whole: from each pixel the look goes on into a round shaft until it meets the wall or the ground. The
-#: model stands unturned, so the world's directions are its own.
+#: model stands unturned, so the world's directions are its own. WHERE SLIME POURS IN (its third number is 3 and more, not 1) it comes over the rim all round and
+#: runs down the wall in tongues of unequal length, 18 to 120 cm, black with a few wet lights that fall with it, and is lost in the dark: the camera sees the far wall.
 HOLE_SKIN = WET + """
 if (Told.z > 0.5)
 {
-    float Depth = (Told.z - 1) * 1000, R = max(Told.w * 1.1, 1);
+    bool Pours = Told.z > 2.5;
+    float Depth = (Told.z - (Pours ? 3 : 1)) * 1000, R = max(Told.w * 1.1, 1);
     float3 D = -V;
     D.z = min(D.z, -0.05);
     float a = max(dot(D.xy, D.xy), 0.0001), b = dot(On, D.xy), Far = (sqrt(max(b * b + a * (R * R - dot(On, On)), 0)) - b) / a;
@@ -447,6 +452,13 @@ if (Told.z > 0.5)
     Glow = Violet * Violet * (Ground ? 0.03 + 0.5 * pow(f, 5) : 0.10 * pow(Low, 3) * (0.1 + 1.2 * Fold)) * saturate(Depth / 60)
         + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.12 * saturate(Depth / 60);
     Skins = float3(0.006, 0.0045, 0.008) * Fold * Near;
+    if (Pours && !Ground)
+    {
+        float Round = atan2(At.y, At.x), Long = max(58 + 30 * sin(Round * 5 + 1.3) + 22 * sin(Round * 11 + 4.0) + 12 * sin(Round * 23 + 2.0), 18);
+        float Tongue = smoothstep(Long, 0.35 * Long, Down), Falls = Noise.SampleGrad(NoiseSampler, float2(Round / 6.2831853 * 12, Down / 260 - Now * 0.58), Gx, Gy).r;
+        Skins = lerp(Skins, float3(0.006, 0.005, 0.009), Tongue);
+        Glow = lerp(Glow, float3(0.72, 0.74, 0.86) * 0.30 * smoothstep(0.62, 0.85, Falls) * exp(-Down / 60), 0.92 * Tongue);
+    }
     Skin = float3(0, 0, 1);
     Rough = 1;
     Spec = 0;

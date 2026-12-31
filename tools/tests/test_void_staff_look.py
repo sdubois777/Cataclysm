@@ -425,3 +425,37 @@ def test_every_model_has_a_place_for_its_material():
     model = FORMS[FORMS.index("def model("):FORMS.index("def test_floor(")]
     assert "slot = made.add_material(look)" in model and "set_polygon_group_material_slot_name(group, slot)" in model and "made.set_material(" not in model
     assert "made.static_materials] != [look]" in model
+
+
+def test_the_streams_end_at_the_holes_own_rim_and_pour_down_its_wall():
+    """No line crosses the opening (the coordinating session, 2026-12-30): the floor's streams stop at the edge the hole really has, and the hole draws what runs over."""
+    floor = (ROOT / "tools/generate_hurting_floor.py").read_text(encoding="utf-8")
+    streams = floor[floor.index('STREAMS = HEAD + """'):floor.index("def vector(")]
+    throat = FORMS[FORMS.index('THROAT = AGE + """'):FORMS.index('PULL = AGE + """')]
+    skin = FORMS[FORMS.index('HOLE_SKIN = WET + """'):FORMS.index('THREAD_SKIN = WET + """')]
+    # THE HOLE'S EDGE, as its material moves it: a place at the angle `Turn` lies at (cos, -sin), so the world's angle is the other way round.
+    jag = re.search(r"Jag = 1 \+ ([\d.]+) \* sin\(Turn \* (\d+) \+ Its \* \d+\) \+ ([\d.]+) \* sin\(Turn \* (\d+) \+ Its \* \d+\);", throat)
+    assert jag and "float Its = Pours ? 0 : Seed" in throat and "To = float3(c, -s, 0) * R * Jag * (3 - UV.y)" in throat
+    rim = re.search(r"Rim = clamp\(([\d.]+) \* Wide, ([\d.]+), ([\d.]+)\) \* \(1\.0 - ([\d.]+) \* sin\(([\d.]+) \* Round_\) - ([\d.]+) \* sin\(([\d.]+) \* Round_\)\);", streams)
+    assert rim and "Round_ = atan2(Here.y, Here.x)" in streams
+    for step in range(48):
+        world = step / 48 * math.tau
+        hole = 1 + float(jag[1]) * math.sin(-world * int(jag[2])) + float(jag[3]) * math.sin(-world * int(jag[4]))
+        floors = 1.0 - float(rim[4]) * math.sin(float(rim[5]) * world) - float(rim[6]) * math.sin(float(rim[7]) * world)
+        assert hole == pytest.approx(floors, abs=1e-9)
+    # AS WIDE AS THE GAME MAKES THE HOLE: its width is so much of the well's, between two limits, and the floor knows half of each.
+    wide = re.search(r"HoleCm = FMath::Clamp\(Scene\.Place\.RadiusCm \* ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\);", ROWS)
+    assert [float(rim[i]) for i in (1, 2, 3)] == pytest.approx([float(wide[i]) / 2 for i in (1, 2, 3)])
+    # THE STREAMS ARE GONE JUST OUTSIDE IT, on its lip: the hole breathes by 12 of 1,000.
+    ends = re.search(r"smoothstep\(([\d.]+) \* Rim, ([\d.]+) \* Rim, length\(Here\)\);", streams)
+    assert 1.012 < float(ends[1]) < float(ends[2]) <= 1.08
+    # THE GAME SAYS SO FOR GRAVITY WELL'S HOLE ALONE, by a third number no bend reaches.
+    well = ROWS[ROWS.index("void HoleThatDrawsIn("):ROWS.index("void BallShutsOnThem(")]
+    assert "Form(EForm::Hole, At, At, /*deep*/ 420.0f, HoleCm, /*Seconds=*/0.0f)).bSlimePoursIn = true;" in well and ROWS.count("bSlimePoursIn") == 1
+    header = (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8")
+    told = float(re.search(r"static constexpr float SlimePoursIn = ([\d.]+)f;", header)[1])
+    assert told > float(re.search(r"bool Pours = Shape\.z > ([\d.]+);", throat)[1]) > 3.2  # an arm bends by 3 at most
+    assert "if (Ask.Form == ECataclysmVoidForm::Hole && Ask.bSlimePoursIn)" in PLACED and "Piece.Bend = FCataclysmVoidFormAsk::SlimePoursIn;" in PLACED
+    assert "(Pours ? 3 : 1) + clamp(Shape.x, 0, 1000) / 1000" in throat and "bool Pours = Told.z > 2.5;" in skin and "(Told.z - (Pours ? 3 : 1)) * 1000" in skin
+    # DOWN THE WALL ONLY, in tongues that end, and fainter the deeper: never on the ground of the shaft, never a light at the rim all round.
+    assert "if (Pours && !Ground)" in skin and "smoothstep(Long, 0.35 * Long, Down)" in skin and "exp(-Down / 60)" in skin

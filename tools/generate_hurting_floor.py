@@ -223,6 +223,9 @@ return lerp(Bone, Steel, Iron);
 #: floor between them stays seen, and where a stream begins it thins out over a metre and a half, so the well has no edge. IT FLOWS: what lies on a stream, its
 #: swells and its wet lights, comes inward at 150 cm a second at the hole's edge (22 of 100 of the way out, `HoleThatDrawsIn`) and in that share slower outside.
 #: ITS LIGHTS NEED NO LAMP and it throws none back (`decal`): one flank of each stream shows the dungeon's sun, broken up by what flows.
+#: THEY END AT THE HOLE'S RIM AND NO LINE CROSSES THE OPENING (the coordinating session, 2026-12-30: drawn over it, they met in one point and the deep hole was a flat
+#: disc with a star on it). The rim is the hole's own jagged one: `THROAT` in `generate_void_forms.py` holds the same three numbers for a hole that slime pours
+#: into, and `HoleThatDrawsIn` the hole's width, 44 of 100 of the well's and 150 to 320 cm. What goes over the rim and down the wall is the hole's (`HOLE_SKIN`).
 STREAMS = HEAD + """
 float Wide = max(Half.x, 1.0), X = Out / Wide, Turn = atan2(P.y, P.x);
 // HOW LONG A DROP HERE STILL HAS TO THE MIDDLE, and the time that has passed: what is drawn by this comes inward as fast as the slime does.
@@ -250,7 +253,8 @@ float Ripple = Noise.SampleLevel(NoiseSampler, Outward * 6.0 + Runs * float2(0.1
 // A STREAM STANDS A LITTLE OVER THE FLOOR: each flank leans its own way, and what flows on it leans along its way.
 N = normalize(float3(float2(-Outward.y, Outward.x) * Flank * 0.9 + Outward * (Ripple - 0.5) * 0.5, 1.0));
 float ToSun = saturate(dot(reflect(-V, N), normalize(float3(0.612, -0.354, 0.707))));
-Cover = Lies * Comes_ * smoothstep(0.0, 30.0, In) * saturate(Stays * 3.0) * 0.97;
+float Round_ = atan2(Here.y, Here.x), Rim = clamp(0.22 * Wide, 75.0, 160.0) * (1.0 - 0.05 * sin(3.0 * Round_) - 0.03 * sin(7.0 * Round_));
+Cover = Lies * Comes_ * smoothstep(0.0, 30.0, In) * saturate(Stays * 3.0) * 0.97 * smoothstep(1.02 * Rim, 1.06 * Rim, length(Here));
 Rough = 0.12;
 Glow = float3(0.72, 0.74, 0.86) * (0.30 * pow(ToSun, 60.0) * (0.3 + Ripple) + 0.045 * smoothstep(0.62, 0.80, Ripple) * (1.0 - abs(Flank))) + Violet * Violet * 0.004;
 return float3(0.006, 0.005, 0.009) * (0.6 + 0.8 * Ripple);

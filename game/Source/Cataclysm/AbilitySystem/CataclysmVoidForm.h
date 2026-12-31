@@ -102,6 +102,11 @@ struct FCataclysmVoidFormAsk
 	bool bDark = false;
 	static constexpr float HangsSeconds = 0.2f;
 
+	/** FOR A HOLE: slime on the floor runs to it, ends at its rim and pours down its wall (Gravity Well). Its edge is then the one the floor's streams know
+	 *  (`STREAMS` in `tools/generate_hurting_floor.py`), and so wide: 44 of 100 of the ground, 150 to 320 cm. */
+	bool bSlimePoursIn = false;
+	static constexpr float SlimePoursIn = 5.0f;
+
 	/** WHICH HALF OF A SACK THIS IS: 0 it rises, 1 it closes, 2 both. The blow falls between the two. */
 	int32 SackHalf = 0;
 

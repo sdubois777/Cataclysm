@@ -211,6 +211,11 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		{
 			Piece.Bend = static_cast<float>(Ask.SackHalf);
 		}
+		if (Ask.Form == ECataclysmVoidForm::Hole && Ask.bSlimePoursIn)
+		{
+			// ABOVE WHAT ANY BEND IS: the hole's material reads nothing else out of it (`THROAT`).
+			Piece.Bend = FCataclysmVoidFormAsk::SlimePoursIn;
+		}
 		if (Ask.Form == ECataclysmVoidForm::Arm && Ask.GripsCm > 0.0f)
 		{
 			Piece.Bend = -Ask.GripsCm - (Ask.bGoesAlong ? GoesAlong : 0.0f);

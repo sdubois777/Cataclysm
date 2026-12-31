@@ -647,13 +647,14 @@ namespace CataclysmSkillVisualsVoidFile
 		BallInItsRing(Parts.AddDefaulted_GetRef(), Scene.Place.At + FCataclysmVoidForms::TowardTheCamera(Scene.World) * BeforeTheBodyCm, Flew, ShotCm(Scene) * 1.25f, 0.36f);
 	}
 
-	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The streams of slime that run to it are the floor itself (`ECataclysmFloorKind::Streams`). */
+	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The streams of slime that run to it are the floor itself
+	 *  (`ECataclysmFloorKind::Streams`): they end at its rim, and what pours over it runs down the hole's own wall. */
 	void HoleThatDrawsIn(const FScene& Scene, FParts& Parts)
 	{
 		const FVector& At = Scene.Place.At;
 		const float HoleCm = FMath::Clamp(Scene.Place.RadiusCm * 0.44f, 150.0f, 320.0f);
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		Part.Asks.Add(Form(EForm::Hole, At, At, /*deep*/ 420.0f, HoleCm, /*Seconds=*/0.0f));
+		Part.Asks.Add_GetRef(Form(EForm::Hole, At, At, /*deep*/ 420.0f, HoleCm, /*Seconds=*/0.0f)).bSlimePoursIn = true;
 		Part.Asks.Add(Form(EForm::Stones, At, At, Scene.Place.RadiusCm, HoleCm, /*Seconds=*/0.0f));
 	}
 
