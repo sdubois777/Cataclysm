@@ -203,7 +203,7 @@
       "asset": "DT_WeaponMeshes",
       "csv": "WeaponMeshes.csv",
       "rows": 70,
-      "csv_sha256": "7a153731f3af6f0429105243c0b79c88c353d93e12cc97556cdfb0a677b7b948"
+      "csv_sha256": "a6726470677042a1450e0739a2ac1546ddbcde44662a48337a7360c1c2bac166"
     },
     {
       "asset": "DT_WeaponSkills",
