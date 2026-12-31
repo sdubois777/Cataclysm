@@ -684,6 +684,9 @@ This ground is held.
 | 48 | Cavalry Charge, up to three | Up to three bodies hang one behind another on your spear; you slam them down together. |
 | 49 | Ballista, more bolts | Three to five bolts lie side by side on a wider bow and leave together in a fan. |
 
+Built 2026-12-30, third round (`docs/DECISIONS.md`). The basic attack's jet of dust comes when the thrust strikes nobody; on a body its pale streak
+ends there, with dark blood on flesh and the spark on armor. The ropes of 47 are pale hemp, taut before the machine slides.
+
 ### Dagger
 
 The trap is already set.

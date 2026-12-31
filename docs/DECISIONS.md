@@ -2,6 +2,62 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — War's Spear, third round: the floor's own lines, dust that is seen as dust, stones that are stones, a thrust that ends at the body, a rope that pulls
+
+**SAID FIRST.** Written and read by the compiler without a build; no engine has run it and no picture of it exists when this is recorded. Every colour
+and every size below is the author's judgement until the third films. The approved lines of `docs/Skill_Looks.md` stand word for word.
+
+**WHY.** The second films (2026-12-30) were judged by the coordinating session. Accepted and not touched here: the ballista, the fan of five bolts, the
+plank shields clapping up, the Impaler's plate, the stakes, the bodies carried and slammed, Iron Fortress's size and timing, every movement. Not
+accepted, in its words: the furrows and the cracks were "black barbed wire"; dust was single puffs; "THE CHIPS ARE PAPER CUT-OUTS"; "THE BASIC ATTACK
+STRIKES BEHIND THE ENEMY"; the dragged machines were "at their new place within one picture and no rope is seen"; "THE SHIELDS stand in their own shade
+and are nearly black"; "THE IRON POSTS are read as black bollards". Its judgement of the one drawn sheet of this round: "THE DIRECTION IS ACCEPTED".
+
+**WHAT A PLAYER SEES NOW, by skill.**
+
+- **Basic attack.** The streak of pale steel ENDS AT THE BODY it struck, for a tenth of a second. On flesh dark old blood is thrown out of the far side:
+  ten to fourteen drops, two short strings that tear, a few dark spots on the floor for a second. On heavy armor a short pale spark in place of it.
+  No dust behind a struck body; the jet of dust from the point comes only when the thrust struck nobody. The spear's shaft is drawn 1.8 times as thick
+  and no longer (`Thickness`, a new column of the Weapon Meshes sheet; the table has one row for every spear).
+- **Phalanx Stance.** The shields lean back by 22 degrees and no longer by 10, so that the light lies on their planks; the prop swings out by as much
+  as that needs. A blue-grey cloth, 30 cm wide and 45 long, lies over the upper edge of the middle shield of each machine and hangs down its front.
+- **Impaler.** Dust at each stake's foot and a few stones thrown outward from it, in place of grey plates. GROWN (46): every waiting tip has a low
+  collar of three to five lifted pieces of the floor for as long as it stands, and as the trap goes off EACH STAKE has its own puff at its foot and
+  four to six stones, thrown the way it slants. "A stone, a crumb and a puff keep their size however wide the trap has grown."
+- **Iron Fortress.** The five cracks are a picture of their own: 2 to 14 cm wide, broken corners lying in them, the wall that faces the light seen,
+  side cracks that end in nothing. The grey slabs beside them stay. The posts' bands, the ring on their head, their tip and the blade they stab with
+  are worn pale steel; the corner irons and the post between stay dark. DRAGGED (47): a pale hemp rope, 5 cm thick, from the player to each ballista
+  is taut for 0.15 seconds before anything moves; then the machine slides, 0.1 seconds and 0.025 for each metre, 0.35 at most, tearing a furrow with
+  dust behind it; then it unfolds.
+- **Cavalry Charge.** Both heels' furrows are one picture of the floor torn, pale scratched stone at their edges, and no two lines of a trench.
+- **Ballista.** A low veil of dust under the bolt's way. As it comes out of the floor it throws six stones to the side its slabs are turned.
+
+**DECIDED IN BUILDING.**
+
+- **Four moments of a skill's look are new**: `StruckNobody`, `IntoFlesh`, `StakesBreakOut` and `MachineDragged` (`Dragged` was already an enemy's). The game draws what a blow
+  shows on a struck body and what it shows on heavy armor BOTH; blood beside a spark was the second round's judgement and is taken back by the order.
+  So the Spear's thrust has no row for a blow that lands: its own looks draw `IntoFlesh` on a body that is not heavily armoured, and one frame after
+  the thrust they draw `StruckNobody` when no blow landed.
+- **A line torn into the floor can be one picture drawn along the whole way** (`WholeWayCm` and `WayDepthCm` of a ground row): three bands of one
+  picture, each piece of the way one band of them, mirrored or not, by where the line points. It has a decal material of its own, `M_War_TornGround`.
+- **Stones thrown by something that breaks through the floor are models** (`ACataclysmGroundLook::ThrowAFew`): the six small flying stones of the
+  floor's own kind, 8 to 20 cm, thrown to one side, lying for a second, then sinking.
+- **Dust has a lit side and a side in shade** (`M_War_Dust`), in the floor's hue: about 155 of 255 where the light falls and 90 away from it.
+
+**NOT DONE, AND WHY.** The five stakes of the small trap have no collar: its broken earth, 1.5 m wide with seven stones, already shows where they
+come through. The collar's pieces are the game's two small floor slabs, drawn many times; how many triangles each has was not counted.
+
+**THE FAILED TEST OF THE SECOND FILMS' RUN**, `Cataclysm.BodySlide.OneOnASpearIsSeenToRideAlongAndIsHeavedToWhereTheRulesPutIt`: THE BODY LAY
+RIGHTLY AND THE TEST ASKED THE WRONG THING. It asked that the middle of the slammed body be within 40 cm of where it stood. A body turned 84 degrees
+round its feet and lifted by half of what it is thick (15 cm) has its middle 56.6 cm lower than standing; its lowest point, its back at the feet, is
+0.1 cm over the floor. The test asks for that now: at most 5 cm in the floor and at most 8 over it. Counted with the code's own 30 cm for a body's
+thickness, which is measured on no model.
+
+**THE MODELS** of this round are made by `tools/models/war_spear_round_3.py` (the cloth; the post is `war_machines_more.spike_post`), the effects
+by `tools/generate_war_spear.py`, fourteen of them, and the two floor pictures by `tools/war_ground_pictures.py`.
+
+---
+
 ## 2026-12-30 — War's Spear, second round: what its skills show is large and pale enough to be seen, a single machine stands before its user, and the Impaler's earth breaks round whoever stepped on it
 
 **SAID FIRST.** Written and read, compiled by nobody and seen in no picture when this was recorded: the second engine run of this branch films it.
