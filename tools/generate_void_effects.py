@@ -16,7 +16,7 @@ NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 1
 NS_Void_Holds is a circle of 800 cm that lies for as long as a gadget holds a skill round itself.
 NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
 NS_Void_Thud presses dust along the floor, a metre far. NS_Void_Creases runs 400 cm along its own X on the floor, most of it near the far end.
-NS_Void_FallsIn throws a violet light 150 cm far from its middle, and dust and crumbs a metre along the floor.
+NS_Void_FallsIn throws a violet light 150 cm far from its middle, and dust and crumbs a metre along the floor. NS_Void_GoesOut is the same with a light of 330 cm.
 """
 from __future__ import annotations
 
@@ -178,7 +178,7 @@ SYSTEMS |= {
                  "colour": DUST, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
     },
     "NS_Void_FallsIn": {
-        # WHERE THE STAFF'S BALL HAS FALLEN INTO ITSELF, AND CRUSH'S (`BallEnds` in `CataclysmSkillVisualsVoid.cpp`): as its point shines, 0.18 seconds after it began
+        # WHERE CRUSH'S BALL HAS FALLEN INTO ITSELF (`BallEnds` in `CataclysmSkillVisualsVoid.cpp`): as its point shines, 0.18 seconds after it began
         # to end, a violet light without a shadow falls on the enemy and the floor for a tenth of a second (the coordinating session, 2026-12-30: the hit was weaker
         # than the old one). Then, with the ripple, low dust of the floor's own colour and crumbs of 2 to 4 cm jump a metre outward and are gone after 0.4 seconds.
         # No sprite of light: the point itself is the lens's (`LENS_LIGHT` in `tools/void_staff_texts.py`).
@@ -191,6 +191,14 @@ SYSTEMS |= {
                    "speed": f"{OUT} * (170.0 + rand(200.0)) + float3(0.0, 0.0, 60.0 + rand(90.0))", "drag": 0.6, "falls": -980, "tilt": 180, "spin": 420, "colour": STONE,
                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
     },
+}
+# WHERE THE STAFF'S SHOT HAS (`BallFallsIntoItself`): between the struck body and the camera, about 180 cm over the floor and 110 from a man's middle, where Crush's
+# light would not reach the floor. One light is as short as a flash and the other is seen in four pictures of thirty a second at the least, 0.13 seconds; both begin
+# with the point and stand where it does. Dust and crumbs are Crush's, on the floor under it.
+SYSTEMS["NS_Void_GoesOut"] = {
+    "Flash": SYSTEMS["NS_Void_FallsIn"]["Light"] | {"light": 330.0, "colour": f"{VIOLET} * 5.0"},
+    "Light": SYSTEMS["NS_Void_FallsIn"]["Light"] | {"light": 330.0, "life": (0.17, 0.17), "colour": f"{VIOLET} * 9.0"},
+    **{name: spec for name, spec in SYSTEMS["NS_Void_FallsIn"].items() if name != "Light"},
 }
 SYSTEMS["NS_Void_Spit"] = {
     name: {word: said.replace(BACK, AHEAD).replace("float3(-1", "float3(1") if isinstance(said, str) else said for word, said in spec.items()}

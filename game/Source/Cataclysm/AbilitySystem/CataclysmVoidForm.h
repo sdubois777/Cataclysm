@@ -106,6 +106,11 @@ struct FCataclysmVoidFormAsk
 	bool bEnds = false;
 	static constexpr float EndsLongerSeconds = 0.14f;
 
+	/** FOR A BALL AND ITS LENS THAT END BEFORE A BODY (the Staff's basic attack): its point shines two and a half times as long, and all the lens draws is as much
+	 *  larger or smaller as its ripple is than `RippleMadeCm`, so that it is as large on the screen however much nearer to the camera it stands. */
+	bool bBeforeABody = false;
+	static constexpr float RippleMadeCm = 135.0f;
+
 	/** FOR A LENS: it is Crush's own pressed space, as wide as the blow, that shrinks to a black core of `LengthCm` and hangs there for the last `HangsSeconds` of its time. */
 	bool bDark = false;
 	static constexpr float HangsSeconds = 0.2f;

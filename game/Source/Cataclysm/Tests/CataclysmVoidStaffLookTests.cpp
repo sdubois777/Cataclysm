@@ -6,11 +6,16 @@
 
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -66,6 +71,12 @@ namespace CataclysmVoidStaffLookTest
 		Place.RadiusCm = RadiusCm;
 		Place.Seconds = Seconds;
 		return Place;
+	}
+
+	/** Which of them this is: its form, and whether it is the end of one that flew or fell. */
+	bool Is(const FCataclysmVoidFormAsk& One, EForm Form, bool bEnds)
+	{
+		return One.Form == Form && One.bEnds == bEnds;
 	}
 }
 
@@ -150,6 +161,7 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFrontTest, "Cataclysm.VoidStaffLook
 				 Ends[0].Form == EForm::Ball && Ends[1].Form == EForm::Lens && Ends[0].bEnds && Ends[1].bEnds && Ends[0].At.Equals(Ends[1].At));
 		TestTrue(TEXT("THE BALL SWELLS to what its lens draws round"), Ends[0].LengthCm < Ends[0].SizeCm && Ends[1].LengthCm == Ends[0].SizeCm);
 		TestEqual(TEXT("AND THE LENS OUTLASTS IT, for the point and the ripple"), Ends[1].Seconds, Ends[0].Seconds + FCataclysmVoidFormAsk::EndsLongerSeconds, 0.001f);
+		TestTrue(TEXT("both know that they end before a body, so the point shines longer"), Ends[0].bBeforeABody && Ends[1].bBeforeABody);
 	}
 	// AS CRUSH'S BLOW FALLS the same two end over its middle, as high as its fist hung, and their ripple runs as far as it struck.
 	const TArray<FCataclysmVoidFormAsk> Falls = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Circle(250.0f, 0.7f));
@@ -158,6 +170,7 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFrontTest, "Cataclysm.VoidStaffLook
 		TestTrue(TEXT("BOTH END OVER THE FLOOR"), Falls[0].Form == EForm::Ball && Falls[1].Form == EForm::Lens && Falls[0].bEnds && Falls[1].bEnds
 												 && Falls[0].OverTheFloorCm.IsSet() && Falls[1].OverTheFloorCm == Falls[0].OverTheFloorCm);
 		TestTrue(TEXT("at once, and its ripple runs 2.5 m"), Falls[1].LateSeconds == 0.0f && Falls[1].SizeCm >= 2.0f * 250.0f);
+		TestTrue(TEXT("CONTROL: Crush's end is no end before a body"), !Falls[0].bBeforeABody && !Falls[1].bBeforeABody);
 	}
 	// CONTROL: Crush's pressed space is told no way and stands as the world does.
 	const TArray<FCataclysmVoidFormAsk> Crush = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Readies, Circle(250.0f, 0.7f));
@@ -176,12 +189,25 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffDeviceTest, "Cataclysm.VoidStaffLoo
 	using namespace CataclysmVoidStaffLookTest;
 	const FStaffScene Scene;
 	FCataclysmVisualPlace Place = Circle(250.0f, 0.0f);
-	TestEqual(TEXT("CONTROL: after a wind-up Crush's ball is gone as the blow falls"), Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Place).Num(), 0);
+	// CRUSH'S PRESSED SPACE SHUTS WHILE ITS USER WINDS UP, so only its end is left for the blow: the ball in its disc, and the lens that draws it.
+	const auto OnlyEnds = [this, &Scene](const TCHAR* What, const FCataclysmVisualPlace& Of)
+	{
+		const TArray<FCataclysmVoidFormAsk> Shown = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Of);
+		TestTrue(What, Shown.Num() == 2 && Is(Shown[0], EForm::Ball, true) && Is(Shown[1], EForm::Lens, true) && Shown[0].LateSeconds == 0.0f && Shown[1].LateSeconds == 0.0f);
+	};
+	OnlyEnds(TEXT("CONTROL: after a wind-up Crush shows only its end as the blow falls, and at once"), Place);
 	const TArray<FCataclysmVoidFormAsk> Closes = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Arrive, Place);
 	TestTrue(TEXT("CONTROL: and the sack only closes"), Closes.Num() == 1 && Closes[0].SackHalf == 1);
 	Place.bFromADevice = true;
 	const TArray<FCataclysmVoidFormAsk> Ball = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Place);
-	TestTrue(TEXT("FROM A TRAP the ball is there"), Ball.Num() == 2 && Ball[1].SizeCm == 500.0f && Ball[1].Seconds > 0.0f);
+	if (TestEqual(TEXT("FROM A TRAP it shuts first and then ends"), Ball.Num(), 4))
+	{
+		TestTrue(TEXT("the crumbs run in"), Is(Ball[0], EForm::Stones, false) && Ball[0].bShrinks);
+		TestTrue(TEXT("the pressed space shuts, as wide as the blow"), Is(Ball[1], EForm::Lens, false) && Ball[1].bDark && Ball[1].SizeCm == 500.0f && Ball[1].Seconds > 0.0f);
+		TestTrue(TEXT("AND THEN THE BALL AND ITS LENS END, as the space is shut"),
+				 Is(Ball[2], EForm::Ball, true) && Is(Ball[3], EForm::Lens, true) && Ball[2].LateSeconds == Ball[3].LateSeconds
+					 && FMath::IsNearlyEqual(Ball[3].LateSeconds, Ball[1].Seconds - FCataclysmVoidFormAsk::HangsSeconds, 0.001f));
+	}
 	const TArray<FCataclysmVoidFormAsk> Whole = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Arrive, Place);
 	TestTrue(TEXT("and the sack rises and closes"), Whole.Num() == 1 && Whole[0].SackHalf == 2);
 	// AN ECHO, OR A TRAP WITH A DELAY, WAS SEEN WINDING UP: how long, its landing says. Both showed ball and walls twice (2026-12-30).
@@ -190,9 +216,95 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffDeviceTest, "Cataclysm.VoidStaffLoo
 	{
 		Place.bFromADevice = !bCopy;
 		Place.bFromACopy = bCopy;
-		TestEqual(TEXT("ONE THAT WAS SEEN WINDING UP shows its ball once"), Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Place).Num(), 0);
+		OnlyEnds(TEXT("ONE THAT WAS SEEN WINDING UP shuts once and shows only its end"), Place);
 		const TArray<FCataclysmVoidFormAsk> Shuts = Scene.Asks(TEXT("Void_Staff_Ultimate"), EMoment::Arrive, Place);
 		TestTrue(TEXT("and its walls once"), Shuts.Num() == 1 && Shuts[0].SackHalf == 1);
+	}
+	return true;
+}
+
+CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffBeforeTest, "Cataclysm.VoidStaffLook.TheBallEndsBetweenWhomItStruckAndTheCameraWhereverTheyStand")
+{
+	using namespace CataclysmVoidStaffLookTest;
+	const TCHAR* const Basic = TEXT("Void_Staff_Basic");
+	const FStaffScene Scene;
+	APlayerController* const Controller = Scene.World ? Scene.World->SpawnActor<APlayerController>() : nullptr;
+	if (!TestTrue(TEXT("set-up: a camera"), Scene.User && Controller && Controller->PlayerCameraManager && Scene.World->GetFirstPlayerController() == Controller))
+	{
+		return false;
+	}
+	// THE CAMERA IS 12 M AWAY WHERE SOMEBODY SO LARGE IS FOUGHT, and 8 m else. From 8 m and less a third of the way is still inside one of 4.3 m in the picture's
+	// middle and at its lower edge: then the third wins (the last case).
+	struct FCase
+	{
+		const TCHAR* What;
+		float RadiusCm;
+		float HalfHeightCm;
+		double CameraCm;
+		bool bTooNear;
+	};
+	const FCase Cases[] = {
+		{TEXT("a small one"), 34.0f, 90.0f, 800.0, false},
+		{TEXT("a large one"), 85.0f, 215.0f, 1200.0, false},
+		{TEXT("a very large one"), 175.0f, 215.0f, 1200.0, false},
+		{TEXT("a very large one, the camera drawn near"), 175.0f, 215.0f, 500.0, true},
+	};
+	const TPair<const TCHAR*, FVector2D> Stands[] = {
+		{TEXT("the picture's middle"), FVector2D(0.0, 0.0)}, {TEXT("its right edge"), FVector2D(0.0, 0.8)}, {TEXT("its left edge"), FVector2D(0.0, -0.8)},
+		{TEXT("its upper edge"), FVector2D(0.6, 0.0)}, {TEXT("its lower edge"), FVector2D(-0.25, 0.0)}};
+	for (const FCase& Case : Cases)
+	{
+		const FVector Camera = FVector(0.0, 0.0, 90.0) - FRotator(-60.0f, 0.0f, 0.0f).Vector() * Case.CameraCm;
+		FMinimalViewInfo Sees;
+		Sees.Location = Camera;
+		Sees.Rotation = FRotator(-60.0f, 0.0f, 0.0f);
+		Controller->PlayerCameraManager->SetCameraCachePOV(Sees);
+		for (const TPair<const TCHAR*, FVector2D>& Stand : Stands)
+		{
+			const FString What = FString::Printf(TEXT("%s at %s"), Case.What, Stand.Key);
+			const FVector Middle(Stand.Value.X * Case.CameraCm, Stand.Value.Y * Case.CameraCm, Case.HalfHeightCm);
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ACataclysmEnemyCharacter* const Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(Middle, FRotator::ZeroRotator, Spawn);
+			if (!TestNotNull(*(What + TEXT(": set-up: an enemy")), Enemy))
+			{
+				return false;
+			}
+			ON_SCOPE_EXIT { Enemy->Destroy(); };
+			Enemy->GetCapsuleComponent()->SetCapsuleSize(Case.RadiusCm, Case.HalfHeightCm);
+			Enemy->SetActorLocation(Middle);
+			FCataclysmVisualPlace Place;
+			Place.At = Middle;
+			Place.Toward = Middle + FVector(100.0, 0.0, 0.0);
+			Place.RadiusCm = 40.0f;
+			Place.Body = Enemy;
+			const TArray<FCataclysmVoidFormAsk> Ends = Scene.Asks(Basic, EMoment::Hit, Place);
+			if (!TestTrue(*(What + TEXT(": THE BALL AND ITS LENS END ON WHOM IT STRUCK")), Ends.Num() == 2 && Is(Ends[0], EForm::Ball, true) && Is(Ends[1], EForm::Lens, true)))
+			{
+				continue;
+			}
+			const FVector& At = Ends[1].At;
+			const double Way = FVector::Dist(Camera, Middle), Before = FVector::Dist(At, Middle);
+			const bool bOutside = FVector::Dist2D(At, Middle) > Case.RadiusCm || At.Z - Middle.Z > Case.HalfHeightCm;
+			TestTrue(*(What + TEXT(": IT STANDS OUTSIDE THE BODY, or a third of the way where the camera is too near for that")),
+					 Case.bTooNear ? FMath::IsNearlyEqual(Before, Way / 3.0, 0.1) : bOutside);
+			TestEqual(*(What + TEXT(": ON THE STRAIGHT LINE TO THE CAMERA, so it covers the struck place")), static_cast<float>(FMath::PointDistToLine(At, Camera - Middle, Middle)), 0.0f, 0.1f);
+			TestTrue(*(What + TEXT(": on the camera's side, at least 90 cm before it and at most a third of the way")),
+					 FVector::DotProduct(At - Middle, Camera - Middle) > 0.0 && Before > 89.9 && Before < Way / 3.0 + 0.1);
+			const float Share = static_cast<float>((Way - Before) / Way);
+			TestEqual(*(What + TEXT(": AS LARGE ON THE SCREEN as at the struck place: the ball")), Ends[0].SizeCm, 70.0f * Share, 0.1f);
+			TestEqual(*(What + TEXT(": and its ripple")), Ends[1].SizeCm, 2.0f * FCataclysmVoidFormAsk::RippleMadeCm * Share, 0.1f);
+			TestTrue(*(What + TEXT(": the ball stands where its lens does")), Ends[0].At.Equals(At, 0.01));
+			// AND THE LIGHT, which is an effect.
+			FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+			FCataclysmSkillVisuals::Play(Scene.User, FName(Basic), EMoment::Hit, FName(TEXT("Void")), Place);
+			const TArray<FCataclysmSkillVisuals::FAsked> Light = Answer.Asked.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One)
+			{ return One.Path && FString(One.Path).Contains(TEXT("NS_Void_GoesOut")); });
+			if (TestEqual(*(What + TEXT(": one light")), Light.Num(), 1))
+			{
+				TestTrue(*(What + TEXT(": THE LIGHT STANDS THERE TOO, as much smaller")), Light[0].At.Equals(At, 0.1) && FMath::IsNearlyEqual(Light[0].Scale, Share, 0.001f));
+			}
+		}
 	}
 	return true;
 }
@@ -263,6 +375,11 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFormsTest, "Cataclysm.VoidStaffLook
 			TestEqual(TEXT("AND IT LIES UNDER EVERY WARNING"), Drawn->TranslucencySortPriority, FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 		}
 	}
+	FCataclysmVoidFormAsk BeforeABody = Asks[1];
+	BeforeABody.bBeforeABody = true;
+	const ACataclysmModelLook* const Before = FCataclysmVoidForms::Show(*Scene.User, MakeArrayView(&BeforeABody, 1));
+	const UInstancedStaticMeshComponent* const Longer = Before ? Before->DrawnWith(FCataclysmVoidForms::ModelOf(EForm::Lens)) : nullptr;
+	TestTrue(TEXT("AN END BEFORE A BODY SAYS SO"), Longer && Longer->PerInstanceSMCustomData[5] == 4.0f);
 	FCataclysmVoidFormAsk Two[2] = {Asks[1], Asks[2]};
 	Two[0].bDark = true;
 	const ACataclysmModelLook* const Crush = FCataclysmVoidForms::Show(*Scene.User, Two);

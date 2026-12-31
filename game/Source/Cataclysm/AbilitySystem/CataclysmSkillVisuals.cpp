@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmBodySlide.h"
@@ -36,6 +37,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -350,15 +352,16 @@ namespace CataclysmSkillVisualsFile
 	}
 
 	void Start(UNiagaraComponent* Component, const FCataclysmSkillVisual& Visual, FName DamageType, const AActor& User,
-			   const FCataclysmVisualPlace& Place)
+			   const FCataclysmVisualPlace& Place, const FVector* OverTheFloorOf = nullptr)
 	{
 		if (!Component)
 		{
 			return;
 		}
 		Colour(*Component, DamageType);
-		// WITH NO FLOOR FOUND the effect keeps its own figure, which is a standing body's.
-		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), Place.At, FloorZ))
+		// WITH NO FLOOR FOUND the effect keeps its own figure, which is a standing body's. WHAT STANDS BEFORE A LARGE BODY is too high for the search, so it
+		// is told whose floor it is over.
+		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), OverTheFloorOf ? *OverTheFloorOf : Place.At, FloorZ))
 		{
 			Component->SetVariableFloat(FloorParameter, static_cast<float>(Place.At.Z) - FloorZ);
 		}
@@ -662,6 +665,38 @@ float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, cons
 	return SizeCm > 0.0f && Visual.MadeSizeCm > 0.0f ? SizeCm / Visual.MadeSizeCm : 1.0f;
 }
 
+FCataclysmSkillVisuals::FBeforeABody FCataclysmSkillVisuals::BeforeABody(const FVector& Camera, const FVector& Struck, const FVector& Middle, double RadiusCm,
+																		 double HalfHeightCm)
+{
+	const double Way = FVector::Dist(Camera, Struck);
+	if (Way < 1.0)
+	{
+		return {Struck, 1.0f};
+	}
+	const FVector Toward = (Camera - Struck) / Way;
+	const FVector From = Struck - Middle;
+	// THROUGH THE SIDE: where the line crosses the circle for the second time. A line straight up never does, and one that passes the body by has none.
+	const double Level = Toward.SizeSquared2D();
+	const double Along = From.X * Toward.X + From.Y * Toward.Y;
+	const double Inside = Along * Along - Level * (From.SizeSquared2D() - RadiusCm * RadiusCm);
+	const double Side = Level < UE_DOUBLE_SMALL_NUMBER ? Way : Inside > 0.0 ? (FMath::Sqrt(Inside) - Along) / Level : 0.0;
+	const double Top = Toward.Z > UE_DOUBLE_SMALL_NUMBER ? (HalfHeightCm - From.Z) / Toward.Z : Way;
+	const double Leaves = FMath::Max(0.0, FMath::Min(Side, Top));
+	const double Before = FMath::Min(FMath::Max(Leaves + BeforeItsSurfaceCm, BeforeTheStruckPlaceCm), Way * MostOfTheWay);
+	return {Struck + Toward * Before, static_cast<float>((Way - Before) / Way)};
+}
+
+FCataclysmSkillVisuals::FBeforeABody FCataclysmSkillVisuals::BeforeTheBody(const UWorld& World, const FVector& Struck, const AActor* Body)
+{
+	/** As the player's camera stands (`ACataclysmPlayerCharacter`). */
+	constexpr double UsualWayCm = 800.0;
+	const APlayerController* const Controller = World.GetFirstPlayerController();
+	const FVector Camera = Controller && Controller->PlayerCameraManager ? Controller->PlayerCameraManager->GetCameraLocation()
+																		 : Struck - FRotator(-60.0f, 0.0f, 0.0f).Vector() * UsualWayCm;
+	return Body ? BeforeABody(Camera, Struck, FCataclysmBodySlide::SeenAt(*Body), Body->GetSimpleCollisionRadius(), Body->GetSimpleCollisionHalfHeight())
+				: BeforeABody(Camera, Struck, Struck, 34.0, 90.0);
+}
+
 FRotator FCataclysmSkillVisuals::FacingFor(const FCataclysmVisualPlace& Place, float UserYaw)
 {
 	// FLAT, so an effect made to lie along the ground is not tipped toward a point above or below.
@@ -707,8 +742,16 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		{
 			continue;
 		}
-		const float Scale = ScaleFor(Visual, Place);
-		Note(Visual, Place, Scale, DamageType, User->GetActorRotation().Yaw);
+		FCataclysmVisualPlace Shown = Place;
+		float Scale = ScaleFor(Visual, Place);
+		if (Visual.bBeforeTheBody)
+		{
+			const FBeforeABody Before = BeforeTheBody(*World, Place.At, Place.Body);
+			Shown.At = Before.At;
+			Shown.Toward += Before.At - Place.At;
+			Scale = Before.Share;
+		}
+		Note(Visual, Shown, Scale, DamageType, User->GetActorRotation().Yaw);
 		UNiagaraSystem* System = TestAnswer ? nullptr : SystemAt(Visual.Path);
 		if (!System)
 		{
@@ -720,7 +763,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 		}
 		const FRotator Facing = FacingFor(Place, User->GetActorRotation().Yaw);
 		const FVector Size(Scale, Place.bMirrored ? -Scale : Scale, Scale);
-		const bool bGoesAlong = GoesAlongWithTheBody(Moment) && Place.Body && Place.Body->GetRootComponent();
+		const bool bGoesAlong = !Visual.bBeforeTheBody && GoesAlongWithTheBody(Moment) && Place.Body && Place.Body->GetRootComponent();
 		// WITH THE BODY AS IT IS SEEN, which slides after the enemy is there already (`FCataclysmBodySlide`). BUT THE BLOW THAT PUSHES IT STAYS WHERE IT
 		// LANDED: the body slides out of its burst.
 		USceneComponent* const GoesWith = !bGoesAlong ? nullptr
@@ -731,9 +774,9 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 				  System, GoesWith, NAME_None, Place.At, Facing, Size,
 				  EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, ENCPoolMethod::None,
 				  /*bAutoActivate=*/false)
-			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Place.At, Facing, Size,
+			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Shown.At, Facing, Size,
 															 /*bAutoDestroy=*/true, /*bAutoActivate=*/false);
-		Start(Component, Visual, DamageType, *User, Place);
+		Start(Component, Visual, DamageType, *User, Shown, Visual.bBeforeTheBody ? &Place.At : nullptr);
 		if (Moment == EMoment::Pushed && Component && Place.Seconds > 0.0f)
 		{
 			// MADE TO RUN UNTIL IT IS STOPPED.

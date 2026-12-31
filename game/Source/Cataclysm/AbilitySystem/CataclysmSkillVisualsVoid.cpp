@@ -38,10 +38,13 @@ namespace CataclysmSkillVisualsVoidFile
 	constexpr const TCHAR* Creases = TEXT("/Game/Effects/Systems/Skills/NS_Void_Creases.NS_Void_Creases");
 	/** A thud is as large whatever the area is: it is under the fist and not under what the blow strikes. */
 	constexpr float ThudBodyCm = 180.0f;
-	/** WHERE THE STAFF'S BALL FALLS INTO ITSELF, and Crush's: a violet light without a shadow for a tenth of a second as its point shines, and then low dust of
-	 *  the floor and crumbs that jump a metre outward with its ripple. As large whatever it struck. */
+	/** WHERE CRUSH'S BALL FALLS INTO ITSELF: a violet light without a shadow for a tenth of a second as its point shines, and then low dust of the floor and
+	 *  crumbs that jump a metre outward with its ripple. As large whatever it struck. */
 	constexpr const TCHAR* FallsIn = TEXT("/Game/Effects/Systems/Skills/NS_Void_FallsIn.NS_Void_FallsIn");
 	constexpr float FallsInBodyCm = 180.0f;
+	/** THE SAME FOR THE BASIC ATTACK'S, which stands higher and nearer to the camera, before the body: its light reaches further and is seen in four pictures of
+	 *  thirty a second at the least. */
+	constexpr const TCHAR* GoesOut = TEXT("/Game/Effects/Systems/Skills/NS_Void_GoesOut.NS_Void_GoesOut");
 	constexpr float CreasesLengthCm = 400.0f;
 	constexpr float SplashBodyCm = 180.0f;
 	/** For a blow that comes several times a second: the same, smaller. */
@@ -627,7 +630,7 @@ namespace CataclysmSkillVisualsVoidFile
 	}
 	/** THE SAME BALL ENDS: it swells to `WideCm` and its disc opens, all of it is pulled in and glows as it falls, and where it was there is a point of light
 	 *  and then one ripple of bent floor as far as `RippleCm` from it. `WIDE` and `LENS` in `tools/void_staff_texts.py` have the times; the light it throws
-	 *  and the dust that jumps out are `FallsIn`, at the same moment. */
+	 *  and the dust that jumps out are an effect, at the same moment. */
 	void BallEnds(FCataclysmVoidPart& Part, const FVector& At, float WideCm, float RippleCm, TOptional<float> OverTheFloorCm = {}, float LateSeconds = 0.0f)
 	{
 		/** The ball: 0.08 to swell and 0.10 to be pulled in. As wide at first as `LENS` says of its lens. */
@@ -656,11 +659,17 @@ namespace CataclysmSkillVisualsVoidFile
 		BallInItsDisc(Part, Scene.Place.At, Flies, ShotCm(Scene));
 		Part.Holds.On = Scene.On;
 	}
-	/** BEFORE THE BODY IT STRUCK and not inside it, where nobody saw it (2026-12-30). It swells to 70 cm, its disc to 1.6 m, and its ripple runs 1.35 m. */
+	/** BETWEEN THE BODY IT STRUCK AND THE CAMERA, on the line from the one to the other, and not inside the body, where nobody would see it. It swells to 70 cm,
+	 *  its disc to 1.6 m, and its ripple runs 1.35 m, all as seen at the struck place: nearer to the camera it is made smaller by as much as it came nearer. */
 	void BallFallsIntoItself(const FScene& Scene, FParts& Parts)
 	{
-		constexpr double BeforeTheBodyCm = 45.0;
-		BallEnds(Parts.AddDefaulted_GetRef(), Scene.Place.At + FCataclysmVoidForms::TowardTheCamera(Scene.World) * BeforeTheBodyCm, /*WideCm=*/70.0f, /*RippleCm=*/135.0f);
+		const FCataclysmSkillVisuals::FBeforeABody Before = FCataclysmSkillVisuals::BeforeTheBody(Scene.World, Scene.Place.At, Scene.Place.Body);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		BallEnds(Part, Before.At, /*WideCm=*/70.0f * Before.Share, FCataclysmVoidFormAsk::RippleMadeCm * Before.Share);
+		for (FCataclysmVoidFormAsk& One : Part.Asks)
+		{
+			One.bBeforeABody = true;
+		}
 	}
 
 	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The streams of slime that run to it are the floor itself
@@ -802,7 +811,9 @@ namespace CataclysmSkillVisualsVoidFile
 
 		// THE STAFF. Shard Rain's glass is a kind of look of its own (`CataclysmShardRainLook.h`).
 		{TEXT("Void_Staff_Basic"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
-		{TEXT("Void_Staff_Basic"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, StruckAtOnce},
+		// ON WHOM IT STRUCK, and where it went out when it struck nobody: a use shows one of the two (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
+		{TEXT("Void_Staff_Basic"), EMoment::Hit, GoesOut, ESize::Body, FallsInBodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/false, /*bBeforeTheBody=*/true},
+		{TEXT("Void_Staff_Basic"), EMoment::Arrive, GoesOut, ESize::Body, FallsInBodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/false, /*bBeforeTheBody=*/true},
 		{TEXT("Void_Staff_Support"), EMoment::Arrive, Thud, ESize::Body, ThudBodyCm, 3},
 		{TEXT("Void_Staff_Heavy"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, 6},
@@ -862,6 +873,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 
 		{TEXT("Void_Staff_Basic"), EMoment::Flight, &BallThatFlies, EForm::Ball, EForm::Lens},
+		{TEXT("Void_Staff_Basic"), EMoment::Hit, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Basic"), EMoment::Arrive, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Support"), EMoment::LeftBehind, &HoleThatDrawsIn, EForm::Hole, EForm::Stones},
 		{TEXT("Void_Staff_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},

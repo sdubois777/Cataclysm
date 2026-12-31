@@ -206,7 +206,7 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens)
 		{
 			// WHAT `WIDE` IN `tools/void_staff_texts.py` KNOWS THEM BY.
-			Piece.Bend = Ask.bEnds ? 3.0f : 0.0f;
+			Piece.Bend = !Ask.bEnds ? 0.0f : Ask.bBeforeABody ? 4.0f : 3.0f;
 		}
 		if (Ask.Form == ECataclysmVoidForm::Stones)
 		{

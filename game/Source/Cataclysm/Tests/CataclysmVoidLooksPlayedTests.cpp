@@ -5,12 +5,14 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -425,6 +427,44 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedRingTest, "Cataclysm.VoidLooks.An
 			[&](const FCataclysmSkillVisuals::FAsked& One) { return One.SkillRow == FName(Case.Aura) && One.Moment == EMoment::While; });
 		TestTrue(*FString::Printf(TEXT("%s: AND TWO BEATS AFTER THE LAST CHANGE IT IS AS LARGE AS THE AURA REACHES"), Case.Aura),
 				 Gone == 0.0f && Last != INDEX_NONE && FMath::IsNearlyEqual(Answer.Asked[Last].DrawnCm, Skill->ScaledRadiusCm(), 6.0f));
+	}
+	return true;
+}
+
+/** UNTIL 2026-12-30 IT WAS ASKED FOR ONLY WHERE A SHOT STRUCK NOBODY, so the end of every blow that landed was the flying ball that vanished. */
+CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedStaffBallTest, "Cataclysm.VoidLooks.TheStaffsBallFallsIntoItselfOnceWhetherItStruckSomebodyOrNobody")
+{
+	using namespace CataclysmVoidLooksPlayedTest;
+	const TCHAR* const Basic = TEXT("Void_Staff_Basic");
+	for (const bool bStrikes : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		FVoidUser User(World, TEXT("Staff"));
+		ACataclysmEnemyCharacter* const Enemy = bStrikes ? EnemyAt(World, FVector(4.0f * M, 0.0f, 0.0f)) : nullptr;
+		if (!TestTrue(TEXT("set-up: the staff's basic attack is used"), User.System && UCataclysmBasicAttack::Swing(User.System, Enemy)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		for (int32 Step = 0; Step < 250; ++Step)
+		{
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				It->Step(0.02f);
+			}
+		}
+		const FString What = bStrikes ? TEXT("ONE THAT STRIKES") : TEXT("one that strikes nobody");
+		const auto Lights = [&Answer, Basic](EMoment Moment)
+		{
+			return Answer.Asked.FilterByPredicate([&](const FCataclysmSkillVisuals::FAsked& One)
+			{ return One.SkillRow == FName(Basic) && One.Moment == Moment && One.Path && FString(One.Path).Contains(TEXT("NS_Void_GoesOut")); }).Num();
+		};
+		TestEqual(*(What + TEXT(": the ball ends on it")), AskedOn(Answer, Basic, EMoment::Hit, Enemy, /*bForms=*/true).Num(), bStrikes ? 1 : 0);
+		TestEqual(*(What + TEXT(": with its light")), Lights(EMoment::Hit), bStrikes ? 1 : 0);
+		TestEqual(*(What + TEXT(": or where its way ended")), AskedOn(Answer, Basic, EMoment::Arrive, nullptr, /*bForms=*/true).Num(), bStrikes ? 0 : 1);
+		TestEqual(*(What + TEXT(": with its light")), Lights(EMoment::Arrive), bStrikes ? 0 : 1);
 	}
 	return true;
 }

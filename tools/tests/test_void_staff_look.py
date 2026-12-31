@@ -64,11 +64,12 @@ def test_the_skins_name_nothing_twice():
 
 
 def test_the_game_and_the_material_mean_the_same_by_the_third_number():
-    # A BALL AND ITS LENS FLY (0) OR END (3); Crush's own lens is 2.
-    assert "Piece.Bend = Ask.bEnds ? 3.0f : 0.0f;" in PLACED and "bool Ends = Shape.z > 2.5, Dark = Shape.z > 1.5 && !Ends;" in texts.WIDE
-    assert "Piece.Bend = 2.0f;" in PLACED and "Told = float4(Ends ? 3 + When.y : Shape.z," in texts.LENS
+    # A BALL AND ITS LENS FLY (0), END (3) OR END BEFORE A BODY (4); Crush's own lens is 2.
+    assert "Piece.Bend = !Ask.bEnds ? 0.0f : Ask.bBeforeABody ? 4.0f : 3.0f;" in PLACED and "bool Ends = Shape.z > 2.5, Dark = Shape.z > 1.5 && !Ends;" in texts.WIDE
+    assert "Piece.Bend = 2.0f;" in PLACED and "Told = float4(Ends ? Shape.z + When.y : Shape.z," in texts.LENS
     # THE PIXELS ARE TOLD THE SAME, and with an end how long it lasts: so an end is not taken for Crush's.
     assert "bool Crush = Told.x > 1.5 && Told.x < 2.5;" in texts.PRESSED
+    assert "bool Before = Told.x > 3.99;" in texts.PRESSED
     assert "bool Ends = Told.x > 2.5;" in texts.LENS_LIGHT and "bool Ends = Told.x > 2.5;" in texts.LENS_BENDS
     # THE LIGHT THAT RAN INTO CRUSH'S FIST went out with the ring round it (2026-12-30).
     assert "bRunsIn" not in PLACED + ROWS
@@ -250,7 +251,7 @@ def test_the_ball_ends_as_a_point_and_one_ripple_and_the_game_knows_the_times():
     assert "float Swell = smoothstep(0.0, 0.08, t), Pull = saturate((t - (When.y - 0.10)) / 0.10);" in texts.WIDE
     assert "Wide = lerp(Shape.x, Shape.y, Swell) * (1 - pow(Pull, 1.5))" in texts.WIDE
     for text in (texts.LENS_LIGHT, texts.LENS_BENDS):
-        assert f"Gone = Total - {longer:g}" in text and "Total = Told.x - 3" in text
+        assert f"Gone = Total - {longer:g}" in text and "Total = Told.x - (Before ? 4 : 3)" in text
     # THE LENS DRAWS ITS BALL AS WIDE AS THE BALL IS: the lens's last 0.24 seconds begin where the ball's last 0.10 do, and it swells from the same share.
     assert f"float Drawn_ = saturate((t - (When.y - {longer + 0.10:g})) / 0.10);" in texts.LENS
     assert f"0.5 * Shape.x * lerp({first:g}, 1, Swell) * (1 - pow(Drawn_, 1.5))" in texts.LENS
@@ -260,14 +261,37 @@ def test_the_ball_ends_as_a_point_and_one_ripple_and_the_game_knows_the_times():
     rays = [float(one) for one in re.findall(r"float2\([\d.]+, (\d+)\)", re.search(r"const float2 Ray\[5\] = \{(.*?)\};", texts.LENS_LIGHT)[1])]
     assert len(set(rays)) == 5 and max(rays) <= 40 and "smoothstep(6.0, 3.0, " in texts.LENS_LIGHT
     # ONE RIPPLE, 20 cm wide, that bends by up to 45 cm, runs to the lens's rim and is no ring: uneven round it.
-    assert "45 * (0.6 + 0.25 * sin(Round * 3 + 1.0) + 0.15 * sin(Round * 7 + 2.3)) * sin(clamp((Far - R * pow(Went, 0.7)) / 10, -1, 1) * 3.14159)" in texts.LENS_BENDS
-    # THE LIGHT IT THROWS COMES AS THE POINT SHINES, and the dust and the crumbs as the ripple begins: `NS_Void_FallsIn`, for the shot and for Crush.
+    assert "45 * (0.6 + 0.25 * sin(Round * 3 + 1.0) + 0.15 * sin(Round * 7 + 2.3)) * sin(clamp((Far - R / Near * pow(Went, 0.7)) / 10, -1, 1) * 3.14159)" in texts.LENS_BENDS
+    # THE LIGHT IT THROWS COMES AS THE POINT SHINES, and the dust and the crumbs as the ripple begins: `NS_Void_FallsIn`.
     made = (ROOT / "tools/generate_void_effects.py").read_text(encoding="utf-8")
     falls = made[made.index('"NS_Void_FallsIn": {'):]
     assert float(re.search(r'"Light": \{"light": 150\.0, "burst": 1, "after": ([\d.]+), "life": \(0\.10, 0\.10\)', falls)[1]) == ball
     assert [float(one) for one in re.findall(r'"(?:Dust|Crumbs)": \{"material": "MI_FX_\w+", "burst": \d+, "after": ([\d.]+),', falls)] == [round(ball + 0.02, 3)] * 2
-    for skill in ("Basic", "Heavy"):
-        assert f'{{TEXT("Void_Staff_{skill}"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, ' in ROWS
+    assert '{TEXT("Void_Staff_Heavy"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, ' in ROWS
+
+
+def test_the_basic_attacks_end_is_seen_for_as_long_as_the_flash_it_replaced():
+    """The coordinating session, 2026-12-30: "weaker than today's flash". The light is to be seen for at least four pictures of thirty a second and the point for
+    three of them. Until then no blow that landed showed an end at all: it was asked for only where a shot struck nobody."""
+    for moment in ("Hit", "Arrive"):
+        assert f'{{TEXT("Void_Staff_Basic"), EMoment::{moment}, &BallFallsIntoItself, EForm::Ball, EForm::Lens}},' in ROWS
+        assert re.search(rf'\{{TEXT\("Void_Staff_Basic"\), EMoment::{moment}, GoesOut, ESize::Body, .*/\*bBeforeTheBody=\*/true\}},', ROWS)
+    fades, full = (float(one) for one in re.search(
+        r"\(Before \? smoothstep\(Gone \+ ([\d.]+), Gone \+ ([\d.]+), Since\) : smoothstep\(Gone \+ 0\.05, Gone \+ 0\.02, Since\)\)", texts.LENS_LIGHT).groups())
+
+    def shines(since: float) -> float:
+        share = min(1.0, max(0.0, (fades - since) / (fades - full)))
+        return share * share * (3 - 2 * share)
+    # THE WORST BEGINNING: just after a picture was taken, so the third of the point's is 0.1 seconds after it, and the light's fourth 0.133.
+    assert shines(3 / 30) >= 0.6 and fades <= 0.14
+    made = (ROOT / "tools/generate_void_effects.py").read_text(encoding="utf-8")
+    out = made[made.index('SYSTEMS["NS_Void_GoesOut"] = {'):made.index('SYSTEMS["NS_Void_Spit"] = {')]
+    life = float(re.search(r'"Light": SYSTEMS\["NS_Void_FallsIn"\]\["Light"\] \| \{"light": 330\.0, "life": \(([\d.]+), \1\)', out)[1])
+    assert 1 - (4 / 30 / life) ** 2 >= 0.35
+    # ALL IT DRAWS IS MEASURED BY ITS RIPPLE, and the game says the same length.
+    form = (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8")
+    assert f"float Near = Before ? R / {float(re.search(r'RippleMadeCm = ([\d.]+)f;', form)[1]):g} : 1;" in texts.PRESSED
+    assert "float2 Cm = Side * R / Near," in texts.LENS_LIGHT and "Far = Out * R / Near," in texts.LENS_BENDS and "Half = Told.z / Near" in texts.LENS_LIGHT
 
 
 def test_crush_ends_as_the_same_ball_over_its_middle_and_leaves_the_floor_whole():

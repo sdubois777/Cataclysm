@@ -271,6 +271,9 @@ struct FCataclysmSkillVisual
 	const TCHAR* KeptByTag = nullptr;
 	/** FOR ONE SIZED BY A BODY that lies or stands on the floor round it: a ring of flame at its feet. */
 	bool bOnTheFloor = false;
+	/** IT STANDS BETWEEN THE BODY AND THE CAMERA (`FCataclysmSkillVisuals::BeforeTheBody`) and stays there, as large on the screen whatever it struck. What it
+	 *  lays on the floor lies under that place. FOR `Play` ALONE. */
+	bool bBeforeTheBody = false;
 
 	/**
 	 * WHAT LIES OR STANDS ON THE FLOOR ROUND A BODY KEEPS ITS DIRECTION WHEN THE BODY TURNS. Only what is fastened to the body itself turns with it:
@@ -437,6 +440,28 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
+
+	/** A place before a body, on the straight line from where it was struck to the camera, so that it covers the same spot of the screen. */
+	struct FBeforeABody
+	{
+		FVector At = FVector::ZeroVector;
+		/** How much of the way to the camera is left. What is drawn so many times as large as it would be at the struck place is as large on the screen. */
+		float Share = 1.0f;
+	};
+	/** So far outside the body, never nearer to the struck place than this, and never more than this share of the way, or it would come at the player. */
+	static constexpr double BeforeItsSurfaceCm = 40.0;
+	static constexpr double BeforeTheStruckPlaceCm = 90.0;
+	static constexpr double MostOfTheWay = 1.0 / 3.0;
+
+	/**
+	 * WHERE A FLASH STANDS THAT THE STRUCK BODY MAY NOT HIDE. The camera looks down at sixty degrees, so a step beside a body is still inside it or behind
+	 * its shoulder. The body is an upright cylinder about `Middle`, and the line leaves it through its side or its top, whichever comes first. A CAMERA SO NEAR
+	 * A VERY LARGE BODY that a third of the way is still inside it wins over the body.
+	 */
+	static FBeforeABody BeforeABody(const FVector& Camera, const FVector& Struck, const FVector& Middle, double RadiusCm, double HalfHeightCm);
+
+	/** The same for the game's camera, or its usual place when there is none. Without a body, as before one of a man's size. */
+	static FBeforeABody BeforeTheBody(const UWorld& World, const FVector& Struck, const AActor* Body);
 
 	/** Which way an effect is turned: toward what the place faces, or as the user stands when it faces nothing. */
 	static FRotator FacingFor(const FCataclysmVisualPlace& Place, float UserYaw);

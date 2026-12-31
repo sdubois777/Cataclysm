@@ -10,7 +10,8 @@ from __future__ import annotations
 #: ended and is then gone at once, because what it ends with is shown where it ended; at 2 (`bDark`) it stands for a fourth of its time and then shrinks,
 #: slowly and then faster, until it is as wide as its end, and then HANGS THERE for its last `Hangs` seconds
 #: (`FCataclysmVoidFormAsk::HangsSeconds`), and `Hung` runs from 0 to 1 while it does. AT 3 IT ENDS (`bEnds`): from as wide as its first number it swells in 0.08
-#: seconds to its second, stands, and in the last tenth of a second of its time shrinks to nothing, slowly and then fast.
+#: seconds to its second, stands, and in the last tenth of a second of its time shrinks to nothing, slowly and then fast. AT 4 (`bBeforeABody`)
+#: it ends in the same way, and the lens draws its point longer and all of it to its own measure.
 WIDE = """
 const float Hangs = 0.2;
 bool Ends = Shape.z > 2.5, Dark = Shape.z > 1.5 && !Ends;
@@ -43,7 +44,7 @@ return float3(0, 0, 0);
 #: THE LENS ROUND A BALL, whose third number says what it is, as the ball's does. ROUND THE STAFF'S SHOT (0) it is 2.5 m wide and the ball in it as wide as
 #: its first number; AT AN END (3) the ball swells to its first number from 0.57 of that, and the lens outlasts it by 0.14 seconds: 0.02 for a point
 #: of light and 0.12 for one ripple. CRUSH'S OWN (2) is as wide as the blow, shrinks to a fist whose middle rises over the floor as it does, and hangs.
-#: `Told` is which of them (and for an end, added to the 3, how long it lasts), how long it is there, how far Crush's has shrunk AND ON TOP OF THAT how far it
+#: `Told` is which of them (and for an end, added to the 3 or the 4, how long it lasts, which is less than a second), how long it is there, how far Crush's has shrunk AND ON TOP OF THAT how far it
 #: has hung or else half the ball's width in cm at this moment, and how large the lens is.
 LENS = WIDE + """
 Bent = N;
@@ -51,7 +52,7 @@ On = UV;
 float Drawn_ = saturate((t - (When.y - 0.24)) / 0.10);
 float Half = Ends ? 0.5 * Shape.x * lerp(0.57, 1, Swell) * (1 - pow(Drawn_, 1.5)) : 0.5 * Shape.x * Wide / max(Shape.y, 1);
 float Big = Ends ? Shape.y * (t > 0 && Left > 0 ? 1 : 0) : Wide;
-Told = float4(Ends ? 3 + When.y : Shape.z, t, Dark ? Fall + Hung : Half, Big);
+Told = float4(Ends ? Shape.z + When.y : Shape.z, t, Dark ? Fall + Hung : Half, Big);
 return P / 100 * Big + float3(0, 0, Dark ? 95 * Fall * Fall : 0) - P;
 """
 #: HOW MUCH SPACE IS PRESSED THERE, from 0 to 1: most where the line of sight goes through the middle, nothing at the rim, AND NOTHING WHERE IT MEETS THE FLOOR, by
@@ -62,6 +63,9 @@ bool Crush = Told.x > 1.5 && Told.x < 2.5;
 float Face = saturate(dot(Nn, V)), Out = sqrt(1 - Face * Face), R = max(0.5 * Told.w, 1), Fall = saturate(Told.z), Hung = saturate(Told.z - 1);
 float Floor = Crush ? saturate(max(Nn.z * R + 95 * Fall * Fall, 0) / max(V.z, 0.2) / R) : 1;
 float Space = Face * Face * Face * Floor * Floor;
+// AN END BEFORE A BODY is nearer to the camera and so made smaller: what follows counts in centimetres as seen where the body was struck, `Near` times those of its own place.
+bool Before = Told.x > 3.99;
+float Near = Before ? R / 135 : 1;
 // HOW ITS SKIN LEANS AWAY FROM WHOEVER LOOKS, across the picture: nought in its middle wherever it stands. By the camera's own axes a ball at the picture's
 // edge leaned as a whole, so its arc was gone on one side and all behind it was pushed aside.
 float3 Leans = Nn - V * dot(Nn, V);
@@ -82,8 +86,9 @@ float2 Side = float2(dot(Leans, View.ViewRight), dot(Leans, View.ViewUp));
 #: FAR HALF IS BEHIND THE BALL, AND THE BENT LIGHT LIFTS IT: a narrow arch, torn and of uneven height, that hugs the ball's upper edge from side to side. That arch is the ring of
 #: bent light. A loose tail of dust hangs 1.2 m behind a shot that flies. AT AN END the grain is drawn out toward the ball as that shrinks, and what falls in
 #: glows: from violet-grey to pale violet (235 at most) over a tenth of a second; then ONE POINT of violet-white, 12 cm, with five rays of unequal length, 40 cm
-#: at most, for 0.02 seconds and fading for 0.03 more so that a film of thirty pictures a second holds it. The light it throws, and the dust and crumbs that
-#: jump out with the ripple, are an effect (`NS_Void_FallsIn`). It comes out of `return`, how much of it covers what is behind out of `Clear`.
+#: at most, for 0.02 seconds and fading for 0.03 more so that a film of thirty pictures a second holds it; before a body (the basic attack) for 0.08 and 0.05, so
+#: that three pictures do, while its ripple runs (the coordinating session, 2026-12-30: the end was weaker than the flash it replaced). The light it throws, and the dust and crumbs that
+#: jump out with the ripple, are an effect (`NS_Void_FallsIn`, `NS_Void_GoesOut`). It comes out of `return`, how much of it covers what is behind out of `Clear`.
 LENS_LIGHT = PRESSED + """
 float Round = atan2(Side.y, Side.x);
 bool Ends = Told.x > 2.5;
@@ -110,9 +115,9 @@ float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, 
 [branch] if (!Crush)
 {
     const float Tilt = 0.36, Leans_ = -0.2, Reach = 2.3;
-    float Half = Told.z, Total = Told.x - 3, Since = Told.y, Gone = Total - 0.14;
+    float Half = Told.z / Near, Total = Told.x - (Before ? 4 : 3), Since = Told.y, Gone = Total - 0.14;
     float Pull = Ends ? saturate((Since - (Gone - 0.10)) / 0.10) : 0, Lit = Ends ? saturate((Since - (Gone - 0.08)) / 0.10) : 0;
-    float2 Cm = Side * R, Way = Side / max(Out, 0.0001);
+    float2 Cm = Side * R / Near, Way = Side / max(Out, 0.0001);
     float Far = length(Cm), B = Far / max(Half, 0.01);
     bool Is = Half > 0.3, InBall = Is && B < 1;
     // A SOFT SHADE ROUND IT, three ball's radii wide, with no edge.
@@ -151,7 +156,7 @@ float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, 
     VOIDOVER(Pale, 0.9 * Arch)
     VOIDOVER(Matter, Is && (D.y < 0 || !InBall) ? 0.95 * Lies : 0)
     // THE POINT AND ITS RAYS, off the middle of nothing round.
-    float Shines = Ends ? step(Gone, Since) * smoothstep(Gone + 0.05, Gone + 0.02, Since) : 0;
+    float Shines = Ends ? step(Gone, Since) * (Before ? smoothstep(Gone + 0.13, Gone + 0.08, Since) : smoothstep(Gone + 0.05, Gone + 0.02, Since)) : 0;
     float Rays = 0;
     const float2 Ray[5] = {float2(0.5, 38), float2(1.9, 21), float2(2.7, 30), float2(4.0, 14), float2(5.2, 26)};
     [unroll] for (int i = 0; i < 5; ++i)
@@ -181,7 +186,7 @@ bool Ends = Told.x > 2.5;
 float Cm = Crush ? min(lerp(0.5, 0.9, Fall) * R, 210) * (1 - Hung) : 0;
 float Band = min(35.0 / R, 0.5);
 float Edge = Crush ? smoothstep(1 - Band, 1 - 0.45 * Band, Out) * smoothstep(1.0, 1 - 0.30 * Band, Out) * sqrt(Floor) * 42.0 / max(Out, 0.2) * (1 - Hung) : 0;
-float Half = Crush ? 0 : Told.z, Total = Told.x - 3, Since = Told.y, Gone = Total - 0.14, Far = Out * R, B = Far / max(Half, 0.01);
+float Half = Crush ? 0 : Told.z / Near, Total = Told.x - (Before ? 4 : 3), Since = Told.y, Gone = Total - 0.14, Far = Out * R / Near, B = Far / max(Half, 0.01);
 float Swell = Ends ? smoothstep(0.0, 0.08, Since) : 0, Pull = Ends ? saturate((Since - (Gone - 0.10)) / 0.10) : 0;
 float Reach = 70 + 50 * Swell, Share = Far / Reach;
 float Most = Ends ? (15 + 14 * Swell + 12 * sin(Pull * 3.14159)) * step(Since, Gone + 0.05) : 15 * saturate(Half / 15);
@@ -189,8 +194,8 @@ float Pinch = Most * 2.6 * Share * pow(saturate(1 - Share * Share), 1.5);
 float Crescent = B > 0.62 && !Ends ? (1 + (1 - B) * 9) * Half - Far : 0;
 float Went = Ends ? saturate((Since - (Total - 0.12)) / 0.12) : 0;
 float Round = atan2(Side.y, Side.x);
-float Ripple = Went > 0 ? 45 * (0.6 + 0.25 * sin(Round * 3 + 1.0) + 0.15 * sin(Round * 7 + 2.3)) * sin(clamp((Far - R * pow(Went, 0.7)) / 10, -1, 1) * 3.14159) * sqrt(saturate(1 - pow(Went, 0.7))) : 0;
-float2 Shift = Crush ? Side * (Space * Cm + Edge) : Side / max(Out, 0.0001) * ((Half > 0.3 && B < 1 ? Crescent : Pinch) + Ripple);
+float Ripple = Went > 0 ? 45 * (0.6 + 0.25 * sin(Round * 3 + 1.0) + 0.15 * sin(Round * 7 + 2.3)) * sin(clamp((Far - R / Near * pow(Went, 0.7)) / 10, -1, 1) * 3.14159) * sqrt(saturate(1 - pow(Went, 0.7))) : 0;
+float2 Shift = Crush ? Side * (Space * Cm + Edge) : Side / max(Out, 0.0001) * ((Half > 0.3 && B < 1 ? Crescent : Pinch) + Ripple) * Near;
 return Shift * Drawn * View.ViewSizeAndInvSize.zw / (0.00023 * View.ViewSizeAndInvSize.x * View.ViewToClip[0][0]) * (Told.y > 0 ? 1 : 0);
 """
 #: STONES AND DUST DRAWN INTO A HOLE. `Shape` is how far out they begin, how wide the hole is, and whether it is A HOLE IN THE FLOOR (0) or CRUSH'S FIST (1).
