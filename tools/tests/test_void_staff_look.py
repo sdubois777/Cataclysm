@@ -167,8 +167,8 @@ def test_pressed_space_has_no_edge_no_ring_and_no_disc():
     darker = float(re.search(r"float Dark = Crush \? Space \* lerp\(0\.72, 0\.97, Fall\) : ([\d.]+) \* smoothstep\(Reach, Reach - 0\.45, Out\);", texts.LENS_LIGHT)[1])
     assert 0.15 <= darker <= 0.25 and "float Reach = 0.9 - 0.1 * cos(Turn);" in texts.LENS_LIGHT
     assert "* pow(Space, 0.25) * smoothstep(0.12, 0.35, Out)" in texts.LENS_LIGHT
-    assert "Clear = saturate(max(max(max(Dark, Core), max(0.7 * Streak, Smear)), Arc))" in texts.LENS_LIGHT
-    assert "return Side * Space * Cm" in texts.LENS_BENDS
+    assert "Clear = saturate(max(max(max(Dark, Core), max(0.7 * Streak, Smear)), max(Arc, 0.6 * Over)))" in texts.LENS_LIGHT
+    assert "return Side * (Space * Cm + Edge) * Drawn" in texts.LENS_BENDS
     assert "Edge" not in texts.LENS_LIGHT and "Ring" not in texts.LENS_LIGHT + texts.LENS_BENDS
     # THE BLACK CORE IS 40 TO 60 CM with its tongues of 4 to 12, and there for the last 0.12 seconds of the 0.2 it hangs.
     fist = float(re.search(r"constexpr float FistCm = ([\d.]+)f;", ROWS)[1])
@@ -184,6 +184,29 @@ def test_pressed_space_has_no_edge_no_ring_and_no_disc():
     small = float(re.search(r"Rim = Crush \? .*? : ([\d.]+) \+", texts.LENS_LIGHT)[1])
     assert abs(small - 1 / wider) < 0.005 and "abs(Out - Rim - 1.0 / R)" in texts.LENS_LIGHT
     assert 50 <= 45 * wider / 2 <= 60
+
+
+def test_one_sees_that_a_ball_closes():
+    """A soft shadow on the floor was all of Crush (the coordinating session, 2026-12-30): its surface bends the picture sharply, and dust runs down over it."""
+    # A BAND AT ITS SURFACE, 30 to 40 cm, that goes inward with it: nothing at the very rim, nothing inside the band, nothing on the floor, nothing while it hangs.
+    band = re.search(r"float Band = min\(([\d.]+) / R, 0\.5\);\nfloat Edge = Crush \? smoothstep\(1 - Band, 1 - ([\d.]+) \* Band, Out\) \* smoothstep\(1\.0, 1 - ([\d.]+) \* Band, Out\)"
+                     r" \* sqrt\(Floor\) \* ([\d.]+) / max\(Out, 0\.2\) \* \(1 - Hung\) : 0;", texts.LENS_BENDS)
+    assert band and 30 <= float(band[1]) <= 40 and float(band[3]) < float(band[2]) < 1 and 30 <= float(band[4]) <= 60
+    # IT IS A BEND ALONE: the pixels' own text has no word for it.
+    assert "Band" not in texts.LENS_LIGHT
+    # ABOVE THE ENEMIES TOO: 8 to 14 arcs of dust lie on the ball, by where its surface faces in the world, and run down to the floor.
+    lanes = re.search(r"Lane = atan2\(Nn\.y, Nn\.x\) / 6\.2831853 \* (\d+) \+", texts.LENS_LIGHT)
+    there = float(re.search(r"step\(([\d.]+), frac\(Mine \* 7\.3 \+ 0\.2\)\)\n", texts.LENS_LIGHT)[1])
+    lots = [math.sin(lane * 12.9 + 7.7) * 437.5453 % 1 for lane in range(int(lanes[1]))]
+    seen = sum((lot * 7.3 + 0.2) % 1 >= there for lot in lots)
+    assert 8 <= seen <= 14 and len({round(lot, 3) for lot in lots}) == len(lots)
+    assert "float Lower = 1 - saturate(Nn.z)" in texts.LENS_LIGHT and "Sinks = frac(Lower * 1.2 - Told.y * (0.5 + 0.6 * Mine) + Mine * 7.3)" in texts.LENS_LIGHT
+    # WITH GAPS, never where it meets the floor, never while it hangs, and only on Crush's.
+    assert "float Over = Crush ? " in texts.LENS_LIGHT and "* saturate(Floor * 6) * (1 - Hung)" in texts.LENS_LIGHT
+    assert "smoothstep(0.35, 0.7, Sinks) * smoothstep(1.0, 0.9, Sinks)" in texts.LENS_LIGHT
+    # DUST GREY TO DARK VIOLET, and never brighter than 150 of 255.
+    grey, violet = re.search(r"float3 Carried = lerp\(float3\(([\d., ]+)\), float3\(([\d., ]+)\), frac\(Mine \* 9\.1\)\);", texts.LENS_LIGHT).groups()
+    assert all(srgb(float(one)) <= 150 for one in (grey + ", " + violet).split(", "))
 
 
 def srgb(value: float) -> float:

@@ -98,7 +98,9 @@ float2 Side = float2(dot(Leans, View.ViewRight), dot(Leans, View.ViewUp));
 #: WHAT IS SEEN OF IT. Round the small core the floor is a fourth darker at most, further behind it than before it, and dissolves outward; Crush's is darker toward
 #: its middle: no line, no ring, no disc. AS CRUSH'S CLOSES, short thin dark streaks and wider smears
 #: of the floor's dust run INTO it, each at its own place, time and speed, a third of the places empty, and none reaches its middle: they are not rays. WHILE IT HANGS it draws together into A BLACK CORE
-#: that is never round and torn into tongues away from its arc, as dull as the small core is. LIGHT BENT ROUND THE EDGE, and not a light on it: one arc before the
+#: that is never round and torn into tongues away from its arc, as dull as the small core is. THAT IT IS A BALL IS SEEN ABOVE THE ENEMIES TOO (the coordinating
+#: session, 2026-12-30): twelve places round it, in ten of which dust runs down over its surface from the top to the floor, each a narrow arc of its own width,
+#: brightness and speed, grey to dark violet, with gaps, never a line all the way and never brighter than 150 of 255. LIGHT BENT ROUND THE EDGE, and not a light on it: one arc before the
 #: core, on the side it flies to (`Flies`; Crush's stands as the world does), a third of the way round and a centimetre outside it, 1.5 cm thick in its middle
 #: at most and nothing at its ends, broken in two places that wander a little, pale and not white (about 150 of 255). Thinner than a line of the picture it is
 #: drawn as one such line, fainter. Crush's has it for its last 0.12 seconds, the small core from the first moment. It comes out of `return`, how much of it
@@ -125,22 +127,33 @@ float Beside = abs(frac(Cell) - 0.5 - 0.5 * (Lot - 0.5)) / 17 * 6.2831853 * Out 
 float Runs = frac(Out * 2.5 + Told.y * (2.5 + 3.5 * Lot) + Lot * 7.3), Closing = Crush ? smoothstep(0.03, 0.3, Fall) * (1 - Hung) * pow(Space, 0.25) * smoothstep(0.12, 0.35, Out) : 0;
 float Streak = smoothstep(1.5 + 0.012 * R, 0.4, Beside) * smoothstep(0.6, 1.0, Runs) * Is * Closing;
 float Smear = smoothstep(7 + 0.04 * R, 2, Beside) * smoothstep(0.3, 0.7, Runs) * smoothstep(1.0, 0.8, Runs) * (1.4 - Is) * Closing * 0.22;
+// WHAT RUNS DOWN OVER IT: by where the surface faces in the world, so it lies on the ball and not on the picture.
+float Lower = 1 - saturate(Nn.z), Lane = atan2(Nn.y, Nn.x) / 6.2831853 * 12 + 0.25 * sin(Lower * 5 + 1.7), Mine = frac(sin(fmod(floor(Lane) + 12, 12) * 12.9 + 7.7) * 437.5453);
+float Aside = abs(frac(Lane) - 0.5 - 0.4 * (Mine - 0.5)) / 12 * 6.2831853 * sqrt(saturate(1 - Nn.z * Nn.z)) * R, Sinks = frac(Lower * 1.2 - Told.y * (0.5 + 0.6 * Mine) + Mine * 7.3);
+float Over = Crush ? smoothstep(2.0 + 3.0 * frac(Mine * 3.7), 0.6, Aside) * smoothstep(0.35, 0.7, Sinks) * smoothstep(1.0, 0.9, Sinks) * step(0.17, frac(Mine * 7.3 + 0.2))
+    * smoothstep(0.03, 0.2, Lower) * saturate(Floor * 6) * (1 - Hung) * (0.45 + 0.55 * frac(Mine * 5.3)) * smoothstep(0.02, 0.2, Fall) : 0;
+float3 Carried = lerp(float3(0.19, 0.156, 0.14), float3(0.115, 0.045, 0.305), frac(Mine * 9.1));
 float Third = Turn / 1.05, Thins = saturate(1 - Third * Third);
 float Breaks = smoothstep(0.03, 0.09, abs(Turn - 0.30 - 0.05 * sin(Now * 6))) * smoothstep(0.02, 0.07, abs(Turn + 0.52 + 0.04 * sin(Now * 4.3)));
 float Pixel = length(float2(DDX(Out), DDY(Out))), Thin = 0.75 / R * Thins, Shown = max(max(Thin, 0.5 * Pixel), 0.00001);
 float Arc = smoothstep(Shown, 0.5 * Shown, abs(Out - Rim - 1.0 / R)) * Thin / Shown * Breaks * (Crush ? smoothstep(0.35, 0.5, Hung) : 1);
-Clear = saturate(max(max(max(Dark, Core), max(0.7 * Streak, Smear)), Arc)) * (Told.y > 0 ? 1 : 0);
-return lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Core) * (1 - Streak)), Pale * 0.4, saturate(Arc));
+Clear = saturate(max(max(max(Dark, Core), max(0.7 * Streak, Smear)), max(Arc, 0.6 * Over))) * (Told.y > 0 ? 1 : 0);
+float Dusty = saturate(Over * 3) * (1 - Core) * (1 - Streak);
+return lerp(lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Core) * (1 - Streak)), Carried, Dusty), Pale * 0.4, saturate(Arc));
 """
 #: HOW FAR IT SHIFTS THE PICTURE: what is drawn at a place is taken from FURTHER OUT, so all that is behind it is seen nearer its middle, pressed together; by
 #: more the nearer the middle as a share of the way there, and by nothing at its rim or where it meets the floor. Through Crush's by at most 60 centimetres, more
-#: as it closes; round the small core by a third of its width. THE ENGINE TAKES THIS with x to the right and y upward, multiplies it by 0.00023, by the picture's
+#: as it closes; round the small core by a third of its width. AT CRUSH'S SURFACE, A BAND OF 35 CM, THE PICTURE IS BENT SHARPLY, AS AT THE EDGE OF A GLASS
+#: BALL (the coordinating session, 2026-12-30): by 42 cm and more in its middle, by nothing at its very rim and inside it, less the nearer the floor and nothing
+#: on it; the band goes inward with the ball. It is a bend alone: no line, no light. THE ENGINE TAKES THIS with x to the right and y upward, multiplies it by 0.00023, by the picture's
 #: width and by how narrow the view is, and adds it to the place it reads, as a share of the screen (`DistortionCommon.ush`, `DistortApplyScreenPS.usf`, read
 #: 2026-12-30 in 5.9): so it is divided by that here. Until then it bent inward to the sides and outward above and below, by a third of what was written.
 LENS_BENDS = PRESSED + """
 // ROUND THE SMALL CORE ONLY WHAT LIES OUTSIDE IT IS SHIFTED: shifted itself, a core of 40 cm was seen as one of 25.
 float Cm = Crush ? min(lerp(0.5, 0.9, Fall) * R, 210) * (1 - Hung) : 0.8 * R * smoothstep(0.377, 0.55, Out);
-return Side * Space * Cm * Drawn * View.ViewSizeAndInvSize.zw / (0.00023 * View.ViewSizeAndInvSize.x * View.ViewToClip[0][0]) * (Told.y > 0 ? 1 : 0);
+float Band = min(35.0 / R, 0.5);
+float Edge = Crush ? smoothstep(1 - Band, 1 - 0.45 * Band, Out) * smoothstep(1.0, 1 - 0.30 * Band, Out) * sqrt(Floor) * 42.0 / max(Out, 0.2) * (1 - Hung) : 0;
+return Side * (Space * Cm + Edge) * Drawn * View.ViewSizeAndInvSize.zw / (0.00023 * View.ViewSizeAndInvSize.x * View.ViewToClip[0][0]) * (Told.y > 0 ? 1 : 0);
 """
 #: STONES AND DUST DRAWN INTO A HOLE. `Shape` is how far out they begin, how wide the hole is, and whether it is A HOLE IN THE FLOOR (0) or CRUSH'S FIST (1).
 #: INTO A HOLE: they start where the well ends; how large it is the floor itself shows (`ECataclysmFloorKind::Well`). A stone creeps inward, turns a little about
