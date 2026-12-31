@@ -90,6 +90,23 @@ enum class ECataclysmDungeonCreature : uint8
 	 */
 	Angler,
 
+	/**
+	 * The Void's heavy fighter and its far shooter, 2026-12-24; each has a switch
+	 * (`FCataclysmFloorPopulator::bTheGorgeIsPlaced`, `bTheSplintererIsPlaced`). After the Angler, for the same reason.
+	 */
+	Gorge,
+	Splinterer,
+
+	/**
+	 * Death's swarm, its heavy fighter, its far shooter and its large one, 2026-12-24; each has a switch
+	 * (`FCataclysmFloorPopulator::bTheUnburiedIsPlaced`, `bThePallbearerIsPlaced`, `bTheNailerIsPlaced`,
+	 * `bTheWalkingGraveIsPlaced`).
+	 */
+	Unburied,
+	Pallbearer,
+	Nailer,
+	WalkingGrave,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
@@ -479,7 +496,52 @@ public:
 		ECataclysmDungeonCreature Creature = ECataclysmDungeonCreature::Imp;
 		int32 Count = 1;
 		float Weight = 1.0f;
+
+		/** The LAST of its `Count` is one of these; `Count`, the enumerator, is none and all are alike. 2026-12-24. */
+		ECataclysmDungeonCreature LastOne = ECataclysmDungeonCreature::Count;
+
+		/** 2 for a kind that stands as TWO groups of `Count`, at two spots of one room (`FindsASecondSpot`). 2026-12-24. */
+		int32 Groups = 1;
 	};
+
+	/**
+	 * THE SECOND SPOT OF A KIND THAT STANDS AS TWO GROUPS, or `INDEX_NONE`: in the same room, which is open floor all the way
+	 * in a straight line, from `LeastCellsBetweenPacks` to `MostCellsToTheSecondSpot` cells from the first. Of those the
+	 * one whose way from the entrance differs most from the first's, so that the two groups notice the player one after the
+	 * other. `FromSite` and `FromEntrance` are walking distances. IT DRAWS NO NUMBERS.
+	 */
+	static int32 FindsASecondSpot(const FCataclysmFloorPlan& Plan, int32 Site, const TArray<int32>& FromSite,
+								  const TArray<int32>& FromEntrance, TFunctionRef<bool(int32)> MayHoldAGroup);
+
+	/** Whether every cell a straight line between two cells crosses is floor. */
+	static bool IsOpenFloorBetween(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To);
+
+	static constexpr int32 MostCellsToTheSecondSpot = 6;
+
+	/**
+	 * WHICH OF THE SIX CREATURES OF 2026-12-24 A FLOOR MAY HOLD: those whose own body is made. The Unburied and the Walking Grave still wait for
+	 * theirs. With every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
+	 *
+	 * On a Void floor the Gorge alone takes the two Brutes' group, one of it; the Splinterer alone the Corrupted Sentinel's.
+	 * With both, one of each takes the Abyssal Warden's, and two groups of three Voidlings the ten Imps', so that no
+	 * Demonic creature is left. The owner agreed to these groups on 2026-12-24.
+	 */
+	static bool bTheGorgeIsPlaced;
+	static bool bTheSplintererIsPlaced;
+
+	/** On a Death floor ten Unburied take the ten Imps' group, two Pallbearers the two Brutes', a Nailer the Corrupted Sentinel's. */
+	static bool bTheUnburiedIsPlaced;
+	static bool bThePallbearerIsPlaced;
+	static bool bTheNailerIsPlaced;
+
+	/**
+	 * A Walking Grave takes the Abyssal Warden's, FROM THE SECOND FLOOR DOWN, so that a player meets the Unburied before what
+	 * carries them. NOT BEFORE THE UNBURIED HAS ITS BODY: they climb out of it. AND NOT BEFORE ITS WIDTH IS SETTLED: a metre to
+	 * each side is 249 cm at the highest rung, and what a floor sets down leaves a creature 175. The test of that room leaves
+	 * it out only while this is off.
+	 */
+	static bool bTheWalkingGraveIsPlaced;
+	static constexpr int32 WalkingGraveFromFloor = 2;
 
 	/**
 	 * Every kind of group a floor draws from.
@@ -538,7 +600,7 @@ public:
 	 * THE BOSS AND THE ESCORT ARE NOT IN IT, as they are not in `PackKinds()`: `Populate` places them by their own
 	 * rules.
 	 */
-	static const TArray<FPackKind>& PackKindsFor(ECataclysmType Cataclysm);
+	static const TArray<FPackKind>& PackKindsFor(ECataclysmType Cataclysm, int32 FloorNumber = 1);
 
 	// ----------------------------------------------------------------------
 

@@ -748,9 +748,19 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 	// NOTHING HERE IS SPECIFIC TO A MINION. A subjugated enemy is driven by this
 	// same controller and takes the same orders, which is what makes a thrall
 	// part of the army rather than a creature that happens to be friendly.
+	// BUT NOT ONE THAT IS NOWHERE FOR A MOMENT (`BeNowhere`), whom it could not strike: the lines below find somebody else, and
+	// the order holds again when that one is back. Nor below, where it struck the player before it went. 2026-12-24.
+	const auto IsNowhere = [](const AActor* Whom)
+	{
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Whom);
+		return Creature && Creature->IsNowhere();
+	};
 	if (AActor* Ordered = UCataclysmCommand::OrderedTargetFor(Driven))
 	{
-		return Ordered;
+		if (!IsNowhere(Ordered))
+		{
+			return Ordered;
+		}
 	}
 	// AN ENEMY THAT HITS THE PLAYER IS THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING:
 	// the owner, 2026-12-18, "if an enemy hits you they instantly come back to kill it", ruled by the coordinating
@@ -765,7 +775,7 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 		const AActor* Defended = UCataclysmMinionThreat::PlayerSideOf(Driven, RetaliatingSide);
 		UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
 		AActor* Attacker = Threat ? Threat->RetaliationTargetFor(Defended) : nullptr;
-		if (Attacker && Attacker != Driven && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
+		if (Attacker && Attacker != Driven && !IsNowhere(Attacker) && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
 		{
 			return Attacker;
 		}
@@ -1965,6 +1975,14 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 
 	LastAction = ECataclysmBrainAction::Attacking;
 
+	// ONE WITH NOTHING BUT ABILITIES WAITS FOR THEM, and its interval is not begun anew by a blow it does not strike. BUT ON
+	// ITSELF (Turned Inward of the Avatar of Madness) it lands one blow of its ability, in `StrikeItself`.
+	const ACataclysmEnemyCharacter* const AsCreature = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (AsCreature && Target != Driven && !AsCreature->HasAnOrdinaryAttack())
+	{
+		return LastAction;
+	}
+
 	const UWorld* World = GetWorld();
 	const float Now = World ? World->GetTimeSeconds() : 0.0f;
 	// AND THE MARK MAKES THE ARMY SWING FASTER AT IT. Quarry grants "30%
@@ -2024,8 +2042,9 @@ bool ACataclysmEnemyController::AbilityNeedsFacing(
 	// fixed when the wind-up starts and the creature travels down it, so a
 	// charge begun while turned away does not merely miss -- it carries the
 	// creature further from its target than it started. Issue #491.
+	// AND AN ABILITY THAT SAYS SO ITSELF (`bTurnsFirst`).
 	return Ability.Shape == ECataclysmSkillShape::Projectile
-		|| Ability.Shape == ECataclysmSkillShape::Movement;
+		|| Ability.Shape == ECataclysmSkillShape::Movement || Ability.bTurnsFirst;
 }
 
 float ACataclysmEnemyController::DegreesOffTarget(const AActor* Driven,
@@ -2914,12 +2933,13 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// ordinary swing has always been gated by this same interval.
 	// THE SAME SCALE THE ORDINARY SWING TAKES, so a hurried creature is not
 	// hurried for its swing and held back for its abilities. Measured above, before the choice is said.
-	if (bWaitingOnTheInterval)
+	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
+	// WHAT IS NO ATTACK DOES NOT WAIT FOR IT, and does not begin it anew either (`bIsNoAttack`).
+	if (bWaitingOnTheInterval && !(Abilities.IsValidIndex(Chosen) && Abilities[Chosen].bIsNoAttack))
 	{
 		return ECataclysmBrainAction::Idle;
 	}
 
-	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
 	if (AbilityLastUsedAt.Num() < Abilities.Num())
 	{
 		AbilityLastUsedAt.SetNum(Abilities.Num());
@@ -3008,8 +3028,9 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	++AbilitiesUsed;
 	// Announced as a skill used. See `ContinueWindUp`. Issue #41, slice 4.
 	UCataclysmCombatEvents::NoteCreatureAbility(Driven, Chosen);
-	// RECORDED FOR ECHOES OF THE PAST, as after a wind-up above.
-	if (ACataclysmEnemyCharacter* Recorded = Cast<ACataclysmEnemyCharacter>(Driven))
+	// RECORDED FOR ECHOES OF THE PAST, as after a wind-up above. NOT WHAT IS NO ATTACK: the echo of a Splinterer that had just
+	// stepped away would step away and strike nobody.
+	if (ACataclysmEnemyCharacter* Recorded = Abilities[Chosen].bIsNoAttack ? nullptr : Cast<ACataclysmEnemyCharacter>(Driven))
 	{
 		Recorded->LastAttackUsed = Chosen;
 	}

@@ -244,6 +244,68 @@ next attack by then has the axe in its hand already and plays no catch.
 
 ---
 
+## 2026-12-30 — The Pallbearer, the Nailer, the Gorge and the Splinterer wear their own bodies and stand on the floors
+
+**SAID FIRST.** Nobody has played them. The four were built, tested and filmed in Unreal once, on commit `a1bf1f8a1`. What was corrected after that run is
+listed at the end of this entry and is not seen in the engine as this is written. The Unburied and the Walking Grave stay switched off, because their bodies are not finished.
+
+**RULED by the coordinating session** on 2026-12-30: the four whose bodies are finished go into the game; their attacks use the effects
+the game has, and no new ones are made for them now; the Pallbearer's coffin needs 4.5 metres of free height, or he uses his fist; the game draws three chains from
+the Nailer's fists to his three nails from 2.3 seconds on until they strike at 3.3, because without them nobody understood his movement.
+
+**WHAT THE FLOORS HOLD NOW.** On Death's, two Pallbearers where two Brutes were and a Nailer where the Corrupted Sentinel was; Imps and the Abyssal Warden
+stay until the other two are done. The Void's floors hold no demon any more: a Gorge, a Splinterer, one of each together, and two groups of three Voidlings
+where ten Imps were. **So the largest group of the Void is three**, and its town's rule of a free circle for a group of more than four has nothing to do there.
+
+**THE NUMBERS AFTER THE STRONGER TIERS** of the same day, from `sim/analyse_six_new_creatures.py` at tier 8. The figures of 2026-12-24 hold beside the demons',
+because every creature of a tier grew alike and the model's player is made as strong as the owner's measured pace asks. At 72 kills a minute one of each group
+of Death, all four of its new creatures counted, takes 2.6% of a life a second and falls at 75 a minute, of the Void 2.6% and 53; Demonic's 1.9% and 72. (On
+2026-12-24: 2.5% and 72, 2.4% and 51, 2.1% and 72.) So both take about a third more than the demons, where it was a fifth and an eighth. **As the floors are now,
+with Imps and the Abyssal Warden still on Death's, it is 2.2% for Death**, worked out from the same table and not run by itself. Nothing is changed for it;
+the model has no walls, no stuns and no healing. **The Void still has fewer enemies**, 13 for the demons' 17, and a ruling of 2026-12-24 keeps its groups as
+many as before until fights are measured.
+
+**JUDGEMENT, this session's:**
+- **The free height is asked over his middle and a metre before it**, from his chest up, and bodies do not count. A blow that has begun goes on.
+- **A chain to a fist hangs at first and is taut from 2.6 seconds on.** The first nail's goes to his right fist, the other two to his left, as in his movement.
+  They are of Death's rusted chain, which stands still there. As the chains strike they are let go, and the nails fly to the triangle's middle.
+- **A nail flies for 0.14 seconds from his hand**, whatever the distance, because his movement opens the hand so long before it stands.
+- **A creature whose movement is stopped stops at once**: a Gorge that is stunned on its way does not open its mouth, a frightened Nailer lets his chains go.
+- **A body with a movement for a stun, for lying on its back or for fear shows it.** Every creature without one leans over as before.
+- **Which of its two deaths it dies is drawn by lot.**
+- **The Gorge is 70 cm wide to each side**, as in the model. It was 75 for some hours: at the highest rung that is 187 cm, and what a floor sets down leaves
+  a creature 175.
+
+**AFTER THE FIRST RUN IN THE ENGINE** (the coordinating session's ten points, the same day):
+- **What they cost:** twenty of a kind in a fight take 0.08 to 0.24 ms more of the game thread than twenty plain cones. No kind was above the 0.3 ms allowed.
+- **A blow throws up what it strikes**, all of it from effects the game had: under the coffin the floor is cracked for 3 seconds, stone chips and dust fly at three
+  places along each long side, and splinters and earth come out of the coffin; each nail throws up a few chips and a little earth; the chains raise dust
+  along the triangle's sides and sparks at the nails; the Gorge lands in dust from its four hands, with black drops out of its mouth; each tear
+  spits black drops as it opens. The player's view does not shake, because the game has nothing that shakes it.
+- **The Gorge is 90 cm high to each side of its middle**, not 75: a body as high as it is wide scrapes the floor in its charge.
+- **The Pallbearer came in without colour**, because the script that brings a model in filled copies of its two places. A test asks every place of each body now.
+- **Feet against the floor**, measured in the film from 12 m: the Nailer's toes slid 1.8 to 3.3 pixels in a step, the Pallbearer's about 2 at most, the Gorge's
+  front hands 1.1 at most; the Splinterer has no feet. The Nailer's and the Pallbearer's walks are no whole number of frames long and were stored a little longer
+  or shorter; the game now plays them by the speed their feet really have, 297 and 282.5 cm a second.
+- **The cloth over the Nailer's face glows a little**, so that it is the brightest thing on him in shadow too.
+- **The Void's towns are emptier**, because a Gorge or a Splinterer stands alone or in pairs where six stood. Accepted: at least 0.70 of its number in the emptiest of
+  sixty towns and 0.80 in the average one. If the average falls below that, groups of Voidlings take the empty places.
+
+**AFTER THREE READERS HAD GONE THROUGH THE BRANCH** (ruled by the coordinating session, the same day, and like the list above not run in the engine as this is written):
+- **What is marked is what is struck, at every size.** The coffin's lane, its width, his reach and the free height he needs grow with the Pallbearer's body. The
+  warning stays 1.2 seconds.
+- **A Pallbearer frightened while his coffin lies runs with it on his back**, and takes all of every blow until he would have lifted it.
+- **An echo of a Splinterer shoots.** The step through its tear is no attack and is not remembered as its last one.
+- **Turned Inward, of the Avatar of Madness, reaches those without an ordinary attack too**: a mad Nailer takes one nail's blow at each interval.
+- **An Unburied that a rule orders onto somebody bursts out beside them**, however far off, as a heap and from the deep.
+- **The chains of a Nailer are a steady pull**, so an immunity to crowd control stops them and a resistance slows them.
+- **The second tear, the nails and their chains are loaded as the creature comes onto the floor**, so that no fight stops for them.
+- **The Walking Grave's width is settled before it is switched on**: it is a metre to each side, 249 cm at the highest rung, for which no floor keeps room.
+- **Seven of twenty creatures are heavily armoured now**, with these four counted. By the method Sundering Arc would deal 304% instead of 306%. That is less than 5%, so
+  its row stays (`KEPT_DAMAGE` in `tools/skill_damage.py`).
+
+---
+
 ## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
@@ -2452,6 +2514,150 @@ the new stuff we have in it before we run out of our limit".
   a fault. So its end is seen for 2.0 seconds, and the Bone Reaper's for 2.3. No more than twelve ends are seen at once, as before: the oldest goes first.
 - **The Husk's blow is made anew.** Both claws come down ahead of it, its trunk bends by 45 degrees at most, and its cloth falls behind the shoulder instead of before its bones.
 - **The Bone Reaper has the body made for him** and keeps the plain cone no longer. His scythe goes round his ribs, not through them. While he waits it leans on his hip.
+
+---
+
+## 2026-12-24 — Eighteen corrections to the six new creatures before any of them stands on a floor
+
+**SAID FIRST.** Two readers found these in the code of the six; nothing here has been built or run in Unreal when this is written, and all six still
+wait behind their switches.
+
+**RULED by the coordinating session**, on the readers' findings:
+- **What is marked is what is struck, and a body counts when its middle is inside.** A lane used to strike half a circle past either end. The one search for
+  it is `UCataclysmTargeting::FindEnemiesInMarkedLane`, used by the four new lanes and by three older ones: the Abyssal Warden boss's Split the Floor, the
+  Champion's run between his swords and the Dropped Eye's lane. The sweep of a charge and the player's skills keep their round ends.
+- **A lane goes from the creature's feet to where the player stands as the warning begins**, and the body turns there in the first moments. A brain lets an
+  attack begin up to 10 degrees off, which is 1.4 metres aside at 8 metres.
+- **An attack that must be aimed says so by a flag of its own** (`bTurnsFirst`), and not by calling itself a movement: Long Horizon, which keeps a creature
+  from moving itself, took the Pallbearer's coffin and both attacks of the Walking Grave away.
+- **The Splinterer's step away is no attack** (`bIsNoAttack`) and does not wait for the 2.5 seconds after a shard.
+- **A Horde wave does not halve a kind that has lost its second group already**, nor a pair of two kinds. With both creatures of the Void on, a wave holds 69 of
+  every 100 creatures that are counted for it; 46 before this ruling, and 50 today with neither, escorts left out.
+- **A Gorge whose flight ends anywhere but near the end of its lane bites nobody and opens no mouth**, and a flight that is not over a quarter of a second late
+  has been stopped.
+- **A Gorge's slap reaches 2 metres from its middle**, which is 1.3 from the edge of its body. The campaign's simulation reads no reach, so no win moves; in
+  the fights of `sim/analyse_six_new_creatures.py` only the player with half the pace of kills notices: the Void's groups take 2.9% of a life a second and not 2.4%.
+
+**JUDGEMENT, this session's:**
+- **Fear is one more thing that fetches an Unburied up**, as a heap and while it is deep, and it ends a Nailer's movement as a stun does.
+- **The Gorge's lane is laid towards the player as well**, though the finding named only the other two: it had the same fault.
+- **The Nailer's throw does not say that it lets a shot fly** (`bLetsAShotFly`), as the Splinterer's does. His first nail strikes in the moment of the order, so
+  an ordered one was never dealt twice.
+- **An echo of the past whose last attack was a claw bursts out**, and one of a Walking Grave that never attacked falls.
+
+---
+
+## 2026-12-24 — The Walking Grave, Death's large one, is written and stands on no floor yet
+
+**SAID FIRST.** It has no body of its own, nobody has played it, and nothing here has been built or run in Unreal when this is written. It waits behind
+`FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced`; with it off a Death floor holds what it held. It must not be switched on before the Unburied has its body.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": it falls forward, it opens the earth in a lane, and at three quarters, half and one quarter of its
+health a coffin falls off and two Unburied climb out, worth nothing; from the second floor down (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: as recommended there, resistance 35%, falls forward 300%,
+open grave 200%.
+
+**JUDGEMENT, this session's:**
+- **The circle's middle lies 1 metre ahead of its own.** The agreed page gives the circle's 4 metres and "before it"; the simulation counted a reach of 5.
+- **A blow that passes two marks throws off two coffins, and one that kills it none.** A coffin that is already falling still opens.
+- **Each mark counts once**, however often it is healed, and after a saved game is loaded too. The Unburied that had climbed out are not saved.
+- **The coffins are not a boss's phases** (`PhaseHealthFractions`), which would make it take 90% less damage for 2 seconds at each mark.
+- **One that fights for somebody else keeps its coffins**, and so does an echo of the past: who climbs out would fight against that one.
+- **Its fall is its ordinary attack**, so a silenced one falls and opens no grave.
+- **A knockdown holds it as it holds every creature.** "No knocking over" on the list of its movements is read as: it has no movement for lying on its back.
+- **It turns as fast as every other creature but the Brute and the Pallbearer.** The agreed page says that it walks slowly and says nothing of its turn.
+
+---
+
+## 2026-12-24 — The Nailer, Death's far shooter, is written and stands on no floor yet
+
+**SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind
+`FCataclysmFloorPopulator::bTheNailerIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": nails that stay in the floor, and chains between three of them that drag (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`, where a Nailer with a nail every 2 seconds died before
+his third: three nails in one movement at 0.8, 1.4 and 2.0 seconds, the chains 1.3 seconds after the last, then 4 seconds without nails; health 1.1, armour 1.0,
+20% resistance, nails 150%, chains 300%; one triangle at a time on a floor; without room for one, three nails and no chains.
+
+**JUDGEMENT, this session's:**
+- **The side the player walks to is asked 0.6 seconds in**, as the second nail is marked, and not when the movement begins.
+- **A body that touches the triangle is struck**, as in every other marked shape, and not only one whose middle is inside.
+- **A stun or his death ends the movement and takes the nails away**, so a stun after the third nail saves whoever is inside. A pin does not stop him.
+- **He shares the Angler's rule of one pull at a time.** Only one of the two creatures stands in any one Cataclysm's dungeon today.
+- **An echo of him throws one nail**, without chains.
+- **A creature may say that it has no ordinary attack** (`ACataclysmEnemyCharacter::HasAnOrdinaryAttack`). The brain ordered one of him whenever his nails
+  were held back; it struck nothing and began his 6.5 seconds anew, so a Nailer who had waited for another would have waited twice.
+
+---
+
+## 2026-12-24 — The Pallbearer, Death's heavy fighter, is written and stands on no floor yet
+
+**SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind
+`FCataclysmFloorPopulator::bThePallbearerIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": two that take half of every blow while the coffin is on their back (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: as recommended there, with 15% resistance.
+
+**JUDGEMENT, this session's:**
+- **He takes half until the coffin strikes**, so a blow in its warning is halved too, and all of it from that moment until he has lifted it, 2.9 seconds.
+- **A stun does not take the coffin off his back**, and does not keep it on the floor longer.
+- **He turns at 180 degrees a second, as the Brute whose place he takes.** The agreed page says he turns slowly and names no number.
+- **He is slower than every class, as the Brute he stands in for is.** His answer to a player who walks away is a lane that reaches 4 metres.
+
+---
+
+## 2026-12-24 — The Unburied, Death's swarm, are written and stand on no floor yet
+
+**SAID FIRST.** They have no body of their own, nobody has played them, and nothing here has been built or run in Unreal when this is written. They wait
+behind `FCataclysmFloorPopulator::bTheUnburiedIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": ten that come as heaps of earth and burst out beside the player (section X).
+
+**RULED by the coordinating session** the same day: they are deep, and cannot be struck, for the one second of their circle; what is already on one goes
+on in that second; at most three at once; a heap that is stunned, pinned, pulled or thrown comes up where it is without its blow; the player's minions
+do not chase one that is deep.
+
+**JUDGEMENT, this session's:**
+- **A circle lies beside the player and not under them**, its middle 1.25 metres away and its edge just past them, and each of the three has a side of
+  its own. Three circles on one spot would be one circle with three blows in it. With 1 metre instead, the way out between two of three was 1
+  centimetre longer than a second allows. The simulation laid every circle round the player's middle, which is 1.25 metres more to walk
+  for one Unburied alone, so one alone strikes a little less often than it did there.
+- **It is seen for the last quarter of its second**, as it climbs out, and can still not be struck.
+- **"Nobody within 4 metres" means whom it wants**, not every minion near it.
+- **A heap whose turn has not come runs up to the player and does nothing.**
+- **An order onto a creature that is nowhere for a moment waits until it is back**, and this holds for the Psyker while it is split and for the
+  Splinterer between its tears as well: until now the player's minions stood where the Psyker had been.
+
+---
+
+## 2026-12-24 — The Gorge and the Splinterer, the Void's heavy fighter and its far shooter, are written and stand on no floor yet
+
+**SAID FIRST.** Neither has a body, neither has been played, and nothing here has been built or run in Unreal when this is written. Each waits
+behind a switch of its own (`FCataclysmFloorPopulator::bTheGorgeIsPlaced` and `bTheSplintererIsPlaced`); with both off a Void floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": the six creatures and what each does (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: the Gorge and the Splinterer as
+recommended there, the Splinterer stepping away at 4 metres. No more groups than today until the fights are measured in the game. Later that
+day: its shard strikes at 90 cm above the floor and is drawn as leaving the tear's middle, 158 cm up, coming down over its first 2 metres. And the ten Imps give way to TWO groups of three Voidlings and not to one, at two spots of the same room, so that they notice one after the other; five
+that cling stays the most. And the Splinterer's body and its second tear change their size by time in the game, because their movements hold none.
+
+**JUDGEMENT, this session's:**
+- **The Gorge's lane is struck once, as it arrives**, and the flight itself touches nobody, so what is marked and what hurts are the same.
+- **A bite that is stopped on its way opens no mouth.** The open mouth is the price of a bite, and none was made.
+- **The softness is from every side.** A side that is softer than another could not be read off a creature that turns.
+- **The Splinterer must see the player**, as the Corrupted Sentinel must, though its shard starts elsewhere.
+- **A tear never opens on the way to the Splinterer**, within 60 degrees of it: the side it does not look from is what makes it itself.
+- **The Imps leave the Void with the last of the Demonic groups**, when both switches are on, and not with one of them.
+- **"The same room" is open floor in a straight line** between the two groups' middles, 16 to 24 metres on foot; a Voidling notices at 10. With no
+  such spot one group stands, and the floor draws another group for what is missing. A Horde wave, one crowd, has single groups of three.
+- **The Splinterer can be struck, and stopped, for the half second in which it folds into its tear**, and again for the half second in which it unfolds. It
+  is nowhere only for the half second between. A stun or a pin while it folds keeps it where it is.
+- **It chooses where it comes out when it is gone**, not when it begins to fold, so a player who runs round it meanwhile is not met there.
+- **The Gorge's slap has no mark on the floor**, as agreed, though the simulation's rule would ask for one: an arm that rises for 0.6 seconds.
 
 ---
 

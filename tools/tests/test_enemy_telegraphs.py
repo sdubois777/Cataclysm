@@ -541,7 +541,10 @@ def test_the_document_states_how_many_basic_attacks_are_telegraphed():
 
     The document states it as a word rather than a numeral, which is its own
     style throughout, so the word is what this looks for."""
-    telegraphed = telegraphed_basic_attacks()
+    from cataclysm_sim.enemy_stats import archetype
+
+    # OF THE DEMONIC SEVEN, whom the sentence counts. The Void's Splinterer marks its shard too (2026-12-24).
+    telegraphed = [one for one in telegraphed_basic_attacks() if archetype(one[0]).cataclysm == "Demonic"]
     words = {1: "one", 2: "two", 3: "three", 4: "four",
              5: "five", 6: "six", 7: "seven"}
 

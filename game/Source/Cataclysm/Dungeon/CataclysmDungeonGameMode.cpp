@@ -118,7 +118,13 @@
 #include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmVoidlingCharacter.h"
+#include "Character/CataclysmWalkingGraveCharacter.h"
 #include "Character/CataclysmAnglerCharacter.h"
+#include "Character/CataclysmGorgeCharacter.h"
+#include "Character/CataclysmSplintererCharacter.h"
+#include "Character/CataclysmNailerCharacter.h"
+#include "Character/CataclysmPallbearerCharacter.h"
+#include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
@@ -2529,6 +2535,18 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmVoidlingCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Angler:
 		return ACataclysmAnglerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Gorge:
+		return ACataclysmGorgeCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Splinterer:
+		return ACataclysmSplintererCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Unburied:
+		return ACataclysmUnburiedCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Pallbearer:
+		return ACataclysmPallbearerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Nailer:
+		return ACataclysmNailerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::WalkingGrave:
+		return ACataclysmWalkingGraveCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2686,6 +2704,28 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	// AND ITS ESCORT, 2026-12-23.
 	case ECataclysmDungeonCreature::Angler:
 		Build(AnglerRarityStep, AnglerHealth, AnglerAttackDamage, &AnglerArmour);
+		break;
+
+	// AND ITS HEAVY FIGHTER AND ITS FAR SHOOTER, 2026-12-24, who wears no armour.
+	case ECataclysmDungeonCreature::Gorge:
+		Build(GorgeRarityStep, GorgeHealth, GorgeAttackDamage, &GorgeArmour);
+		break;
+	case ECataclysmDungeonCreature::Splinterer:
+		Build(SplintererRarityStep, SplintererHealth, SplintererAttackDamage, nullptr);
+		break;
+
+	// AND DEATH'S SWARM, the same day, who wears none either, its heavy fighter, its far shooter and its large one.
+	case ECataclysmDungeonCreature::Unburied:
+		Build(UnburiedRarityStep, UnburiedHealth, UnburiedAttackDamage, nullptr);
+		break;
+	case ECataclysmDungeonCreature::Pallbearer:
+		Build(PallbearerRarityStep, PallbearerHealth, PallbearerAttackDamage, &PallbearerArmour);
+		break;
+	case ECataclysmDungeonCreature::Nailer:
+		Build(NailerRarityStep, NailerHealth, NailerAttackDamage, &NailerArmour);
+		break;
+	case ECataclysmDungeonCreature::WalkingGrave:
+		Build(WalkingGraveRarityStep, WalkingGraveHealth, WalkingGraveAttackDamage, &WalkingGraveArmour);
 		break;
 
 	default:
@@ -3393,7 +3433,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		TEXT("Put %d creatures on the dungeon floor now and %d more arrive over "
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
-			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings and %d Anglers. The floor has %d "
+			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists, %d Voidlings, %d Anglers, "
+			 "%d Gorges, %d Splinterers, %d Unburied, %d Pallbearers, %d Nailers and %d Walking Graves. The floor has %d "
 			 "walkable cells and the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
@@ -3413,6 +3454,12 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::RiftDuelist),
 		Population.HowMany(ECataclysmDungeonCreature::Voidling),
 		Population.HowMany(ECataclysmDungeonCreature::Angler),
+		Population.HowMany(ECataclysmDungeonCreature::Gorge),
+		Population.HowMany(ECataclysmDungeonCreature::Splinterer),
+		Population.HowMany(ECataclysmDungeonCreature::Unburied),
+		Population.HowMany(ECataclysmDungeonCreature::Pallbearer),
+		Population.HowMany(ECataclysmDungeonCreature::Nailer),
+		Population.HowMany(ECataclysmDungeonCreature::WalkingGrave),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn
@@ -16840,6 +16887,16 @@ void ACataclysmDungeonGameMode::PlaceTheVoidlingLights()
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseAVoidling(const FVector& Where)
 {
+	ACataclysmEnemyCharacter* Raised = RaiseACommon(ECataclysmDungeonCreature::Voidling, Where);
+	if (Raised)
+	{
+		Voidlings.Add(Raised);
+	}
+	return Raised;
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseACommon(ECataclysmDungeonCreature Creature, const FVector& Where)
+{
 	if (!CurrentFloor || !CurrentFloor->IsBuilt())
 	{
 		return nullptr;
@@ -16848,7 +16905,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseAVoidling(const FVecto
 	// A COMMON, seeing as far as a wraith does so that it comes for the player from anywhere on the floor.
 	FCataclysmEnemyPlacement Placement;
 	Placement.Cell = CurrentFloor->CellOfWorld(Where);
-	Placement.Creature = ECataclysmDungeonCreature::Voidling;
+	Placement.Creature = Creature;
 	ACataclysmEnemyCharacter* Raised = SpawnPlacedCreature(
 		Placement, UCataclysmDungeonModifierEffects::VengefulWraithsSightMultiplier, /*FixedRung=*/0);
 	if (!Raised)
@@ -16860,7 +16917,6 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseAVoidling(const FVecto
 	Raised->bDiesUnpaid = true;
 	Raised->bRaisedByARule = true;
 	CreaturesRaisedByARule.Add(Raised);
-	Voidlings.Add(Raised);
 	return Raised;
 }
 

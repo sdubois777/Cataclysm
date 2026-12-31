@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmHeldMovements.h"
 #include "CataclysmDressedCreatureCharacter.generated.h"
 
 class ACataclysmTelegraphMarker;
@@ -51,12 +52,18 @@ public:
 	virtual float PlayFlinchClip(UAnimSequence* Clip) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 
+	/** A body made with a movement for a stun goes down by itself. */
+	virtual bool ShowsItsOwnStun() const override { return Held.Stunned != nullptr; }
+
 	/**
 	 * Its death, and the circles it drew itself go with it. HERE AND NOT IN `Tick`, because the death switches its Tick
 	 * off (`ACataclysmEnemyCharacter::HandleDeath`), so `DropAbandonedOwnMarkers` never sees it dead. The fault the
 	 * project owner reported of the Psyker on 2026-12-06: the area "should go away if the boss is dead" (issue #3199).
 	 */
 	virtual void HandleDeath() override;
+
+	/** It keeps the placeholder. For measuring what a body costs, and only before it has begun to play. */
+	void WearNothing() { BodyMeshPath = nullptr; }
 
 	/** Loads the skin and the clips; false, keeping the placeholder cylinder, when the pack is not installed. */
 	bool ResolveBody(bool bIncludeAnimation = true);
@@ -75,6 +82,14 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<UAnimSequence> JogAnimation;
+
+	/** What it walks in while it flees from what frightens it; null when its body has nothing for that. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> AfraidAnimation;
+
+	/** What it shows while it is stunned or knocked down. Empty for a body without movements for that. */
+	UPROPERTY(Transient)
+	FCataclysmHeldMovements Held;
 
 	/** Its ordinary swings, played in turn. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -138,6 +153,9 @@ public:
 	 */
 	float JogPlayRateNow() const;
 
+	/** How fast it is designed to go while its jog plays: its class's own walk, unless its body goes another way. */
+	virtual float DesignedJogSpeedCmPerSecond() const;
+
 	/** The circles it drew itself for the wind-up under way and has not yet taken away. For the tests. */
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> OwnMarkers;
 
@@ -146,6 +164,18 @@ public:
 
 	/** Where an actor's feet are: its location, lowered by its capsule's half height when it has one. */
 	static FVector FeetOf(const AActor* Actor);
+
+	/** One thing its last blow threw up: an effect's file, or the row whose stones or crack it was. For the tests. */
+	struct FThrownUp
+	{
+		FName What;
+		FVector At = FVector::ZeroVector;
+		double YawDegrees = 0.0;
+		float SizeOrRadius = 1.0f;
+	};
+
+	/** What its last blow threw up, whether or not the files are here. Emptied as the next blow lands. */
+	TArray<FThrownUp> ThrownUpByItsBlow;
 
 protected:
 	// ---- What a subclass names, in its constructor -------------------------------------------------------------------
@@ -196,6 +226,24 @@ protected:
 	float CapsuleHalfHeightCm = 90.4f;
 
 	/**
+	 * WHAT ITS BLOWS THROW UP, of effects the game has already: dust, chips, drops (2026-12-30). Named in the constructor so
+	 * that they are loaded before its first blow. `BlowGrounds` are rows of `ACataclysmGroundLook`: stones and cracks.
+	 */
+	TArray<const TCHAR*> BlowEffects;
+	TArray<const TCHAR*> BlowGrounds;
+	/** Models, clips and materials of what else its attacks show, a tear or a nail: loaded with those, and taken without waiting. */
+	TArray<const TCHAR*> BlowThings;
+
+	/** Draws one of `BlowEffects` at a place, turned so and so large; and nothing while its file is still on its way. */
+	void ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees = 0.0, float Scale = 1.0f);
+
+	/** Stone chips and low dust round a place on the floor. They sink after so many seconds. */
+	void ThrowUpStones(const TCHAR* Ground, const FVector& At, float RadiusCm, int32 Count, float Seconds);
+
+	/** The floor stays cracked round a place, and closes after so many seconds. */
+	void CrackTheFloor(const TCHAR* Ground, const FVector& At, float RadiusCm, float Seconds);
+
+	/**
 	 * How large the body is worn, 1 for the size it was authored at. The Voidling's alone is not 1 (2026-12-21). THE
 	 * CAPSULE IS NOT SCALED BY IT: a subclass that wears its body smaller states the smaller capsule too, and
 	 * `CapsuleHalfHeightCm` with it.
@@ -235,6 +283,12 @@ protected:
 	 */
 	virtual bool StillStrikesInItsOwnMarkers() const { return false; }
 
+	/**
+	 * Takes everything of `Body` that this class names, in a constructor; `Attacks` are the names of its abilities in the order
+	 * of `EnemyAbilities`. For a creature with a body of our own.
+	 */
+	void Wear(const struct FCataclysmVoidBody& Body, TConstArrayView<const TCHAR*> Attacks);
+
 	// ---- What a subclass calls ---------------------------------------------------------------------------------------
 
 	/** The clip `Name` of `AnimationFolder`, or null when there is no name or no such clip. */
@@ -251,16 +305,37 @@ protected:
 	/** Keeps `Marker`, a circle this creature drew for `Ability`'s wind-up, until the blow lands or the wind-up ends. */
 	void MarkUntilTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
 
+	/**
+	 * Lays a lane from its feet towards where `Target` stands now, `LengthCm` long and ending at a wall. THE WAY TO THE TARGET
+	 * AND NOT ITS FACING, because a brain lets it begin up to 10 degrees off and turns it on in the first moments of the
+	 * warning. With no target, an echo's, the way it faces.
+	 */
+	void LayALane(const AActor* Target, float LengthCm, FVector& OutFrom, FVector& OutTo) const;
+
 	/** Takes away every circle it drew itself. Called by a subclass as its blow lands. */
 	void DismissOwnMarkers();
 
 	/** Plays a clip once over the loop, never slower than authored, faster only to fit `HoldSeconds`; its length. */
 	float PlayOneShot(UAnimSequence* Animation, float HoldSeconds = 0.0f);
 
-	/** Plays a clip once at exactly `Rate`, begun `StartSeconds` into it; its length at that rate. */
-	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f);
+	/** Plays a clip once at exactly `Rate`, begun `StartSeconds` into it; its length at that rate. With `bStaysToItsEnd` it does not
+	 *  begin to go over into the loop before its last picture: for one that another is to follow. */
+	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds = 0.0f, bool bStaysToItsEnd = false);
+
+	/** The clip of one of its abilities, or null: without the art there is none. */
+	UAnimSequence* ClipOfAbility(int32 Ability) const
+	{
+		return AbilityAnimations.IsValidIndex(Ability) ? AbilityAnimations[Ability].Get() : nullptr;
+	}
+
+	/** Ends `Clip`, if it is the one that still plays: what it shows will not come. */
+	void BreakOff(const UAnimSequence* Clip);
 
 private:
+	/** Whether it is held and shows that. Then nothing else says what loops. */
+	bool ShowItHeld();
+	/** What it wears, when `Wear` was told: the clips of it that the lists above do not name. */
+	const struct FCataclysmVoidBody* Worn = nullptr;
 	void UpdateLoopingAnimation();
 	bool WalksOutOfTheClip() const;
 	void StartPendingWindUpClip();

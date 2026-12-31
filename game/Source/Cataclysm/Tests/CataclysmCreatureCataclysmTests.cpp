@@ -353,7 +353,8 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 				 OwnRows > 0);
 	}
 
-	// 3. DEATH'S ROSTER HAS THE WRAITH WHERE THE HELLHOUND IS; WAR'S IS EMPTY; THE VOID'S IS ITS OWN TEST'S; EVERY OTHER IS
+	// 3. DEATH'S ROSTER HAS THE WRAITH WHERE THE HELLHOUND IS, THE PALLBEARER WHERE THE BRUTE IS AND THE NAILER WHERE THE
+	// CORRUPTED SENTINEL IS, the last two since 2026-12-30; WAR'S IS EMPTY; THE VOID'S IS ITS OWN TEST'S; EVERY OTHER IS
 	// THE DEMONIC SEVEN, THE SAME ARRAY.
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Demonic = FCataclysmFloorPopulator::PackKinds();
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Death =
@@ -362,18 +363,33 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	const auto DeathsKindFor = [](ECataclysmDungeonCreature Creature)
+	{
+		switch (Creature)
+		{
+		case ECataclysmDungeonCreature::Hellhound:
+			return ECataclysmDungeonCreature::Wraith;
+		case ECataclysmDungeonCreature::Succubus:
+			return ECataclysmDungeonCreature::Lich;
+		case ECataclysmDungeonCreature::Brute:
+			return ECataclysmDungeonCreature::Pallbearer;
+		case ECataclysmDungeonCreature::CorruptedSentinel:
+			return ECataclysmDungeonCreature::Nailer;
+		default:
+			return Creature;
+		}
+	};
 	int32 Swapped = 0;
 	for (int32 Index = 0; Index < Demonic.Num(); ++Index)
 	{
-		const bool bHellhound = Demonic[Index].Creature == ECataclysmDungeonCreature::Hellhound;
-		const ECataclysmDungeonCreature Expected = bHellhound ? ECataclysmDungeonCreature::Wraith : Demonic[Index].Creature;
+		const ECataclysmDungeonCreature Expected = DeathsKindFor(Demonic[Index].Creature);
 		TestEqual(FString::Printf(TEXT("Death's group %d is %s"), Index, CataclysmDungeonCreatureName(Expected)),
 				  static_cast<int32>(Death[Index].Creature), static_cast<int32>(Expected));
 		TestEqual(FString::Printf(TEXT("of the same size, group %d"), Index), Death[Index].Count, Demonic[Index].Count);
 		TestEqual(FString::Printf(TEXT("and weight, group %d"), Index), Death[Index].Weight, Demonic[Index].Weight);
-		Swapped += bHellhound ? 1 : 0;
+		Swapped += Expected != Demonic[Index].Creature ? 1 : 0;
 	}
-	TestEqual(TEXT("CONTROL: exactly one group was the Hellhound's to swap"), Swapped, 1);
+	TestEqual(TEXT("CONTROL: exactly three groups were a demon's to swap"), Swapped, 3);
 
 	TArray<ECataclysmType> Senders = UCataclysmRoster::All();
 	Senders.Add(ECataclysmType::None);
@@ -402,14 +418,8 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 				 &FCataclysmFloorPopulator::PackKindsFor(One) == &Demonic);
 	}
 
-	// 4. THE SAME SEED BUILDS THE SAME FLOOR WHOEVER SENT THE DUNGEON, A WRAITH FOR EVERY HELLHOUND AND A LICH FOR EVERY
-	// SUCCUBUS. The first seed from 11 whose floor holds a Hellhound and a Succubus, so both swaps are exercised.
-	const auto DeathsKindFor = [](ECataclysmDungeonCreature Creature)
-	{
-		return Creature == ECataclysmDungeonCreature::Hellhound ? ECataclysmDungeonCreature::Wraith
-			: Creature == ECataclysmDungeonCreature::Succubus	? ECataclysmDungeonCreature::Lich
-																: Creature;
-	};
+	// 4. THE SAME SEED BUILDS THE SAME FLOOR WHOEVER SENT THE DUNGEON, A WRAITH FOR EVERY HELLHOUND, A LICH FOR EVERY
+	// SUCCUBUS, and so on. The first seed from 11 whose floor holds a Hellhound and a Succubus, so both swaps are exercised.
 	FCataclysmFloorBrief ByNobody;
 	FCataclysmFloorBrief ByDeath;
 	ByDeath.Cataclysm = ECataclysmType::Death;
@@ -456,8 +466,8 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 		const ECataclysmDungeonCreature Expected = DeathsKindFor(A.Creature);
 		Differ += (A.Cell != B.Cell || B.Creature != Expected || A.Pack != B.Pack) ? 1 : 0;
 	}
-	TestEqual(TEXT("and the same creature on the same cell in the same group, a Wraith for each Hellhound and a Lich for "
-				   "each Succubus, every one"),
+	TestEqual(TEXT("and the same creature on the same cell in the same group, a Wraith for each Hellhound, a Lich for "
+				   "each Succubus, a Pallbearer for each Brute and a Nailer for each Corrupted Sentinel, every one"),
 			  Differ, 0);
 	TestEqual(TEXT("as many Wraiths in Death's as Hellhounds in the other"),
 			  Deaths.HowMany(ECataclysmDungeonCreature::Wraith), Nobodys.HowMany(ECataclysmDungeonCreature::Hellhound));
@@ -597,6 +607,9 @@ bool FCataclysmCreatureCataclysmDemonicDungeonTest::RunTest(const FString& Param
 		return true;
 	};
 
+	// DEATH'S TWO OWN CREATURES OFF: they stand in the Brute's and the Corrupted Sentinel's places, and this compares the draws.
+	const TGuardValue<bool> NoPallbearer(FCataclysmFloorPopulator::bThePallbearerIsPlaced, false);
+	const TGuardValue<bool> NoNailer(FCataclysmFloorPopulator::bTheNailerIsPlaced, false);
 	FCreatureCataclysmFloor ByNobody;
 	FCreatureCataclysmFloor ByDemonic;
 	FCreatureCataclysmFloor ByDeath;

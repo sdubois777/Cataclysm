@@ -207,7 +207,9 @@ def test_the_dungeon_can_spawn_build_raise_and_restore_it():
     assert "case ECataclysmDungeonCreature::Voidling:\n\t\treturn ACataclysmVoidlingCharacter::StaticClass();" in text
     assert "Build(VoidlingRarityStep, VoidlingHealth, VoidlingAttackDamage, nullptr);" in text
     raised = body_of(DUNGEON_GAME_MODE, "ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseAVoidling")
-    assert "ECataclysmDungeonCreature::Voidling" in raised and "bDiesUnpaid = true" in raised
+    assert "RaiseACommon(ECataclysmDungeonCreature::Voidling, Where)" in raised and "Voidlings.Add(Raised)" in raised
+    common = body_of(DUNGEON_GAME_MODE, "ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseACommon")
+    assert "Placement.Creature = Creature;" in common and "bDiesUnpaid = true" in common
     # A SAVE FROM BEFORE 2026-12-21 NAMES THE IMP'S ROW for one, and its tag is what says it is a voidling.
     restored = body_of(DUNGEON_GAME_MODE,
                        "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore")

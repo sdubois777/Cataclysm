@@ -44,6 +44,8 @@ SHIELDED_ARCHETYPES = {
     "Lich": CHARACTER_DIR / "CataclysmLichCharacter.h",
     # The Void's caster, 2026-12-23.
     "Angler": CHARACTER_DIR / "CataclysmAnglerCharacter.h",
+    # The Void's far shooter, 2026-12-24.
+    "Splinterer": CHARACTER_DIR / "CataclysmSplintererCharacter.h",
 }
 
 
@@ -139,6 +141,7 @@ def test_the_designed_fractions_are_the_two_the_issue_names() -> None:
     assert shielded["Corrupted Sentinel"] == pytest.approx(0.35)
     assert shielded["Lich"] == pytest.approx(0.30)
     assert shielded["Angler"] == pytest.approx(0.30)
+    assert shielded["Splinterer"] == pytest.approx(0.35)
 
 
 def test_the_wardens_designed_fraction_matches_the_model() -> None:

@@ -2,18 +2,28 @@
 
 #include "Character/CataclysmDressedCreatureCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmEnemyVisuals.h"
+#include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmGroundLook.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "UObject/SoftObjectPath.h"
 
 ACataclysmDressedCreatureCharacter::ACataclysmDressedCreatureCharacter()
@@ -21,11 +31,91 @@ ACataclysmDressedCreatureCharacter::ACataclysmDressedCreatureCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 }
 
+void ACataclysmDressedCreatureCharacter::Wear(const FCataclysmVoidBody& Body, TConstArrayView<const TCHAR*> Attacks)
+{
+	// THE TABLE'S OWN, which lasts as long as the game.
+	Worn = &Body;
+	BodyMeshPath = Body.MeshPath;
+	AnimationFolder = Body.AnimationFolder;
+	IdleClipName = Body.Idle;
+	JogClipName = Body.Walk;
+	DeathClipNames = {Body.Death};
+	if (Body.OtherDeath)
+	{
+		DeathClipNames.Add(Body.OtherDeath);
+	}
+	for (const TCHAR* Attack : Attacks)
+	{
+		const FCataclysmVoidClip* Clip = Body.ClipOf(Attack);
+		AbilityClipNames.Add(Clip ? Clip->Clip : nullptr);
+		AbilityReleaseSeconds.Add(Clip ? Clip->StrikeSeconds : 0.0f);
+	}
+	for (const FCataclysmVoidClip& Swing : Body.Swings)
+	{
+		SwingClipNames.Add(Swing.Clip);
+		SwingStrikeSeconds.Add(Swing.StrikeSeconds);
+	}
+	BodyScale = Body.MeshScale;
+	AuthoredJogSpeedCmPerSecond = Body.WalkSpeedCmPerSecond;
+	LoopBlendSeconds = Body.LoopBlendSeconds;
+	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
+	GetCapsuleComponent()->InitCapsuleSize(Body.CapsuleRadiusCm, Body.CapsuleHalfHeightCm);
+	if (Body.Struck[0])
+	{
+		SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
+	}
+}
+
 void ACataclysmDressedCreatureCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	TArray<FString> Files;
+	Files.Append(BlowEffects);
+	Files.Append(BlowThings);
+	for (const TCHAR* Ground : BlowGrounds)
+	{
+		Files.Append(ACataclysmGroundLook::FilesOf(Ground));
+	}
+	if (!Files.IsEmpty())
+	{
+		FCataclysmReadyAssets::LoadAhead(Files, /*bWait=*/false);
+	}
 	ResolveBody(/*bIncludeAnimation=*/true);
 	UpdateLoopingAnimation();
+}
+
+void ACataclysmDressedCreatureCharacter::ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees, float Scale)
+{
+	ThrownUpByItsBlow.Add({Effect, At, YawDegrees, Scale});
+	UWorld* const World = GetWorld();
+	UNiagaraSystem* const System = World ? FCataclysmReadyAssets::Get<UNiagaraSystem>(Effect) : nullptr;
+	UNiagaraComponent* const Made = System
+		? UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, At, FRotator(0.0, YawDegrees, 0.0), FVector(Scale),
+														 /*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::AutoRelease)
+		: nullptr;
+	if (!Made)
+	{
+		return;
+	}
+	if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(World, At, FloorZ))
+	{
+		Made->SetVariableFloat(TEXT("Floor"), static_cast<float>(At.Z) - FloorZ);
+	}
+	Made->SetTranslucentSortPriority(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+	Made->Activate(/*bReset=*/true);
+}
+
+void ACataclysmDressedCreatureCharacter::ThrowUpStones(const TCHAR* Ground, const FVector& At, float RadiusCm, int32 Count, float Seconds)
+{
+	ThrownUpByItsBlow.Add({Ground, At, 0.0, RadiusCm});
+	// THE STONES ARE WAR'S, plain rock that does not glow, whoever's blow it is.
+	ACataclysmGroundLook::ThrowUpChips(*this, Ground, At, RadiusCm, Count, Seconds, TEXT("War"));
+}
+
+void ACataclysmDressedCreatureCharacter::CrackTheFloor(const TCHAR* Ground, const FVector& At, float RadiusCm, float Seconds)
+{
+	ThrownUpByItsBlow.Add({Ground, At, 0.0, RadiusCm});
+	ACataclysmGroundLook::OpenForAWhile(*this, Ground, At, RadiusCm, TEXT("War"), Seconds);
 }
 
 void ACataclysmDressedCreatureCharacter::Tick(float DeltaSeconds)
@@ -116,8 +206,10 @@ void ACataclysmDressedCreatureCharacter::StartPendingWindUpClip()
 void ACataclysmDressedCreatureCharacter::PlayWindUpClip(int32 Index, UAnimSequence* Clip, float ReleaseSeconds,
 														float WindUpSeconds)
 {
+	// A CLIP THAT ENDS WITH ITS BLOW would stand half in the loop again as the blow falls.
+	const bool bEndsWithItsBlow = Clip && ReleaseSeconds > 0.0f && Clip->GetPlayLength() - ReleaseSeconds < 0.01f;
 	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(ReleaseSeconds, WindUpSeconds, MinimumPlayRate, MaximumPlayRate),
-					  AbilityStartSeconds.IsValidIndex(Index) ? AbilityStartSeconds[Index] : 0.0f);
+					  AbilityStartSeconds.IsValidIndex(Index) ? AbilityStartSeconds[Index] : 0.0f, bEndsWithItsBlow);
 }
 
 float ACataclysmDressedCreatureCharacter::StrikeSecondsOfSwing(int32 SwingIndex) const
@@ -213,17 +305,33 @@ bool ACataclysmDressedCreatureCharacter::WalksOutOfTheClip() const
 			return AbilityAnimations.IsValidIndex(Ability) && AbilityAnimations[Ability] == LastPlayedAnimation;
 		});
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-	return bStandsForIt && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
+	// NOR WHILE ITS ATTACK GOES ON after the first blow: it does not walk then, but it may be pushed.
+	return bStandsForIt && !IsChannellingItsOwnAttack() && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
+}
+
+float ACataclysmDressedCreatureCharacter::DesignedJogSpeedCmPerSecond() const
+{
+	// ITS CLASS'S OWN, before any rule changed this one's.
+	const ACataclysmDressedCreatureCharacter* AsDesigned = GetClass()->GetDefaultObject<ACataclysmDressedCreatureCharacter>();
+	const UCharacterMovementComponent* Movement = AsDesigned ? AsDesigned->GetCharacterMovement() : nullptr;
+	return Movement ? Movement->MaxWalkSpeed : 0.0f;
+}
+
+void ACataclysmDressedCreatureCharacter::LayALane(const AActor* Target, float LengthCm, FVector& OutFrom, FVector& OutTo) const
+{
+	OutFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	const FVector Ahead = GetActorForwardVector().GetSafeNormal2D();
+	const FVector Way = Target ? (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, Ahead) : Ahead;
+	// TO THE WALL AND NOT THROUGH IT.
+	OutTo = OutFrom + Way * ACataclysmDungeonFloor::FloorAlong(GetWorld(), OutFrom, Way, LengthCm);
 }
 
 float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
 {
-	// THE SPEED IT IS DESIGNED TO WALK AT is its class's own, before any rule changed this one's.
-	const ACataclysmDressedCreatureCharacter* AsDesigned = GetClass()->GetDefaultObject<ACataclysmDressedCreatureCharacter>();
-	const UCharacterMovementComponent* Movement = AsDesigned ? AsDesigned->GetCharacterMovement() : nullptr;
-	const float DesignedSpeed = Movement ? Movement->MaxWalkSpeed : 0.0f;
+	const float DesignedSpeed = DesignedJogSpeedCmPerSecond();
 	// A SMALLER BODY TAKES A SHORTER STRIDE, so its feet need a higher rate for the same ground.
-	const float Stride = AuthoredJogSpeedCmPerSecond * BodyScale;
+	const bool bFlees = AfraidAnimation && CurrentLoopingAnimation == AfraidAnimation;
+	const float Stride = (bFlees ? Worn->AfraidSpeedCmPerSecond : AuthoredJogSpeedCmPerSecond) * BodyScale;
 	if (Stride <= 0.0f || DesignedSpeed <= 0.0f)
 	{
 		return StepRateAtItsSize(1.0f, MinimumPlayRate, MaximumPlayRate);
@@ -231,11 +339,51 @@ float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
 	return JogPlayRateAtItsWalkingSpeed(DesignedSpeed / Stride, DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
 }
 
+bool ACataclysmDressedCreatureCharacter::ShowItHeld()
+{
+	if (!Held.Stunned)
+	{
+		return false;
+	}
+	const bool bWas = Held.IsShown();
+	const bool bIs = Held.Show(*this, IdleAnimation, IsPlayingAOneShot(),
+		[this](UAnimSequence* Once, UAnimSequence* Loop, float WithinSeconds)
+		{
+			UCataclysmCreatureAnimInstance::PlayLoop(GetMesh(), Loop, /*bLooping=*/true);
+			if (Once)
+			{
+				PlayOneShot(Once, WithinSeconds);
+			}
+			else
+			{
+				// NOTHING OF ITS OWN FOR GOING DOWN: what it was doing ends, and the loop comes up.
+				BreakOff(LastPlayedAnimation);
+			}
+			CurrentLoopingAnimation = Loop;
+		});
+	if (bWas && !bIs)
+	{
+		CurrentLoopingAnimation = nullptr;
+	}
+	return bIs;
+}
+
+void ACataclysmDressedCreatureCharacter::BreakOff(const UAnimSequence* Clip)
+{
+	if (!Clip || LastPlayedAnimation != Clip || !IsPlayingAOneShot())
+	{
+		return;
+	}
+	UCataclysmCreatureAnimInstance::StopOneShots(
+		GetMesh(), FMath::Max(LoopBlendSeconds, UCataclysmCreatureAnimInstance::DefaultBlendSeconds));
+	OneShotEndsAtSeconds = 0.0f;
+}
+
 void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 {
 	const UWorld* World = GetWorld();
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (!World || !MeshComponent)
+	if (!World || !MeshComponent || ShowItHeld())
 	{
 		return;
 	}
@@ -258,7 +406,9 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 			OneShotEndsAtSeconds = 0.0f;
 		}
 	}
-	UAnimSequence* Wanted = LoopInsteadOf(bMoving ? JogAnimation.Get() : IdleAnimation.Get());
+	FVector FledFrom;
+	const bool bFlees = bMoving && AfraidAnimation && UCataclysmFear::FleeSourceOf(this, FledFrom);
+	UAnimSequence* Wanted = LoopInsteadOf(bFlees ? AfraidAnimation.Get() : bMoving ? JogAnimation.Get() : IdleAnimation.Get());
 	if (!Wanted)
 	{
 		return;
@@ -296,7 +446,8 @@ float ACataclysmDressedCreatureCharacter::BlendInSecondsOf(float PlayedSeconds, 
 														   : UCataclysmCreatureAnimInstance::DefaultBlendSeconds;
 }
 
-float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds)
+float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate, float StartSeconds,
+															bool bStaysToItsEnd)
 {
 	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
 	ForgetFlinch();
@@ -312,7 +463,7 @@ float ACataclysmDressedCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Anima
 										   GetVelocity().Size2D() <= MovingThresholdCmPerSecond);
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(
 		MeshComponent, Animation, Rate, BlendIn,
-		UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
+		bStaysToItsEnd ? 0.0f : UCataclysmCreatureAnimInstance::DefaultBlendSeconds, StartSeconds);
 	if (Seconds <= 0.0f)
 	{
 		return 0.0f;
@@ -393,6 +544,15 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 			DeathAnimations.Add(LoadClip(Name));
 		}
 		LoadHitReactionClips();
+		if (Worn)
+		{
+			AfraidAnimation = LoadClip(Worn->Afraid);
+			Held.Stun = LoadClip(Worn->Stun);
+			Held.Stunned = LoadClip(Worn->Stunned);
+			Held.Fall = LoadClip(Worn->Falls);
+			Held.Down = LoadClip(Worn->Lies);
+			Held.GetUp = LoadClip(Worn->GetsUp);
+		}
 		LoadItsOtherClips();
 
 		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: every Paragon hero's hit reactions are additive. Issue #2976. A
@@ -403,9 +563,9 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 		}
 
 		int32 Missing = (IdleAnimation ? 0 : 1) + (JogAnimation ? 0 : 1);
-		for (const TObjectPtr<UAnimSequence>& Clip : SwingAnimations)
+		for (int32 Index = 0; Index < SwingAnimations.Num(); ++Index)
 		{
-			Missing += Clip ? 0 : 1;
+			Missing += (SwingClipNames[Index] && !SwingAnimations[Index]) ? 1 : 0;
 		}
 		for (int32 Index = 0; Index < AbilityAnimations.Num(); ++Index)
 		{

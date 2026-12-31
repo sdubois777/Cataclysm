@@ -30,8 +30,13 @@ const FCataclysmVoidClip* FCataclysmVoidBody::ClipToward(FName Attack, float Deg
 
 TArray<const TCHAR*> FCataclysmVoidBody::EveryClip() const
 {
-	TArray<const TCHAR*> Names = {Idle, Walk, Asleep, PhaseChange, Death, TurnLeft, TurnRight, Rise, Spit.Clip};
+	TArray<const TCHAR*> Names = {Idle, Walk, Asleep, PhaseChange, Death, OtherDeath, TurnLeft, TurnRight, Rise, Spit.Clip,
+								  Stun, Stunned, Falls, Lies, GetsUp, Afraid};
 	for (const FCataclysmVoidClip& One : Attacks)
+	{
+		Names.Add(One.Clip);
+	}
+	for (const FCataclysmVoidClip& One : Swings)
 	{
 		Names.Add(One.Clip);
 	}
@@ -185,6 +190,195 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Angler()
 		One.EyeBones = {TEXT("head")};
 		One.FeetBones = {TEXT("foot_l"), TEXT("foot_r")};
 		One.PullingHandBone = TEXT("hand_r");
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Gorge()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		FCataclysmVoidBody One;
+		One.MeshPath = TEXT("/Game/Creatures/Gorge/SK_Gorge.SK_Gorge");
+		One.AnimationFolder = TEXT("/Game/Creatures/Gorge/Clips");
+		One.Idle = TEXT("Idle");
+		One.Walk = TEXT("Walk");
+		One.WalkSpeedCmPerSecond = 280.0f;
+		One.LoopBlendSeconds = 0.2f;
+		One.Afraid = TEXT("Run");
+		One.AfraidSpeedCmPerSecond = 420.0f;
+		One.Death = TEXT("Death_Open");
+		One.OtherDeath = TEXT("Death_Over");
+		One.Struck[0] = TEXT("Hurt_Front");
+		One.Struck[1] = TEXT("Hurt_Back");
+		One.Struck[2] = TEXT("Hurt_Left");
+		One.Struck[3] = TEXT("Hurt_Right");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Down");
+		One.Lies = TEXT("Lying");
+		One.GetsUp = TEXT("Get_Up");
+		// NOT THE BLOW BUT THE MOMENT IT LEAVES THE FLOOR, which is when its warning ends. It flies for 0.35 seconds more, as the
+		// game carries it, and its jaws snap at 1.65.
+		One.Attacks = {{TEXT("Bite"), TEXT("Bite"), 1.3f}};
+		One.Swings = {{TEXT("Slap"), TEXT("Slap_Left"), 0.6f}, {TEXT("Slap"), TEXT("Slap_Right"), 0.6f}};
+		// ITS ARMS REACH A METRE AND A HALF FURTHER and may pass through others. NOT WIDER: at the highest rung 70 is 174 cm, and
+		// what a floor sets down leaves a creature 175 (`FCataclysmPlacedThingRoom::WidestCreatureRadiusCm`).
+		One.CapsuleRadiusCm = 70.0f;
+		// HIGHER THAN IT IS WIDE, or its charge, which sweeps a ball of its width, would scrape the floor and stop.
+		One.CapsuleHalfHeightCm = 90.0f;
+		One.FeetBones = {TEXT("hand_fl"), TEXT("hand_fr"), TEXT("hand_bl"), TEXT("hand_br")};
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Splinterer()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		FCataclysmVoidBody One;
+		One.MeshPath = TEXT("/Game/Creatures/Splinterer/SK_Splinterer.SK_Splinterer");
+		One.AnimationFolder = TEXT("/Game/Creatures/Splinterer/Clips");
+		One.Idle = TEXT("Idle");
+		One.Walk = TEXT("Glide");
+		One.WalkSpeedCmPerSecond = 350.0f;
+		One.LoopBlendSeconds = 0.2f;
+		One.Afraid = TEXT("Flee");
+		One.AfraidSpeedCmPerSecond = 450.0f;
+		One.Death = TEXT("Death_Shut");
+		One.OtherDeath = TEXT("Death_Torn");
+		One.Struck[0] = TEXT("Hurt_Front");
+		One.Struck[1] = TEXT("Hurt_Back");
+		One.Struck[2] = TEXT("Hurt_Left");
+		One.Struck[3] = TEXT("Hurt_Right");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Down");
+		One.Lies = TEXT("Lying");
+		One.GetsUp = TEXT("Get_Up");
+		// THE THIRD IS NO ATTACK: how it comes out of the second tear.
+		One.Attacks = {{TEXT("Shard"), TEXT("Shard"), 1.0f}, {TEXT("Step Through"), TEXT("Step_Through"), 0.0f},
+					   {TEXT("Arrive"), TEXT("Arrive"), 0.0f}};
+		One.CapsuleRadiusCm = 45.0f;
+		One.CapsuleHalfHeightCm = 105.0f;
+		One.EyeBones = {TEXT("eye"), TEXT("tear")};
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Unburied()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE HUSK OF THE PLAYER'S OWN DEAD UNTIL ITS OWN IS MADE. It walks on legs, which this one has not.
+		FCataclysmVoidBody One;
+		One.bStandsIn = true;
+		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_Husk.SK_Husk");
+		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
+		One.Idle = TEXT("AS_Husk_Waits");
+		One.Walk = TEXT("AS_Husk_Lurches");
+		One.Death = TEXT("AS_Husk_FallsApart");
+		One.Attacks = {{TEXT("Comes Up"), TEXT("AS_Husk_Rises"), 0.6f}};
+		One.Swings = {{TEXT("Claw"), TEXT("AS_Husk_Strikes"), 0.4f}, {TEXT("Claw"), TEXT("AS_Husk_Strikes"), 0.4f}};
+		One.MeshScale = 0.6f;
+		One.CapsuleRadiusCm = 30.0f;
+		One.CapsuleHalfHeightCm = 50.0f;
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Pallbearer()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		FCataclysmVoidBody One;
+		One.MeshPath = TEXT("/Game/Creatures/Pallbearer/SK_Pallbearer.SK_Pallbearer");
+		One.AnimationFolder = TEXT("/Game/Creatures/Pallbearer/Clips");
+		One.Idle = TEXT("Wait");
+		One.Walk = TEXT("Walk");
+		// MADE FOR 280, but its 0.74 seconds are no whole number of frames and were stored as 44 of a sixtieth: his feet go this fast.
+		One.WalkSpeedCmPerSecond = 282.5f;
+		One.LoopBlendSeconds = 0.15f;
+		One.Afraid = TEXT("Afraid");
+		One.AfraidSpeedCmPerSecond = 280.0f;
+		One.Death = TEXT("Death_Under");
+		One.OtherDeath = TEXT("Death_Side");
+		One.Struck[0] = TEXT("Struck_Front");
+		One.Struck[1] = TEXT("Struck_Back");
+		One.Struck[2] = TEXT("Struck_Left");
+		One.Struck[3] = TEXT("Struck_Right");
+		One.Stun = TEXT("Stun");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Fall");
+		One.Lies = TEXT("Down");
+		One.GetsUp = TEXT("GetUp");
+		// HIS BLOW IS THE LAST PICTURE of its movement. The other two are what comes after it.
+		One.Attacks = {{TEXT("Coffin Blow"), TEXT("Coffin_Blow"), 1.2f}, {TEXT("Coffin Lies"), TEXT("Coffin_Lies"), 0.0f},
+					   {TEXT("Coffin Lift"), TEXT("Coffin_Lift"), 0.0f}};
+		One.Swings = {{TEXT("Fist"), TEXT("Fist"), 0.55f}};
+		One.CapsuleRadiusCm = 50.0f;
+		One.CapsuleHalfHeightCm = 85.0f;
+		One.FistBones = {TEXT("hand_R")};
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::Nailer()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		FCataclysmVoidBody One;
+		One.MeshPath = TEXT("/Game/Creatures/Nailer/SK_Nailer.SK_Nailer");
+		One.AnimationFolder = TEXT("/Game/Creatures/Nailer/Clips");
+		One.Idle = TEXT("Wait");
+		One.Walk = TEXT("Walk");
+		// MADE FOR 300. No whole number of frames, as the Pallbearer's: 0.66 seconds were stored as 40 of a sixtieth, and the
+		// 0.54 of the other as 32. At 300 his toes slid 3 pixels over the floor (2026-12-30).
+		One.WalkSpeedCmPerSecond = 297.0f;
+		One.LoopBlendSeconds = 0.15f;
+		One.Afraid = TEXT("Afraid");
+		One.AfraidSpeedCmPerSecond = 303.75f;
+		One.Death = TEXT("Death_Nailed");
+		One.OtherDeath = TEXT("Death_Flung");
+		One.Struck[0] = TEXT("Struck_Front");
+		One.Struck[1] = TEXT("Struck_Back");
+		One.Struck[2] = TEXT("Struck_Left");
+		One.Struck[3] = TEXT("Struck_Right");
+		One.Stun = TEXT("Stun");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Fall");
+		One.Lies = TEXT("Down");
+		One.GetsUp = TEXT("GetUp");
+		// WHEN THE FIRST NAIL STANDS. All three and the pull at the chains are this one movement of 4.6 seconds.
+		One.Attacks = {{TEXT("Coffin Nails"), TEXT("Nails"), 0.8f}};
+		One.CapsuleRadiusCm = 40.0f;
+		One.CapsuleHalfHeightCm = 105.0f;
+		One.FistBones = {TEXT("hand_R"), TEXT("hand_L")};
+		return One;
+	}();
+	return Body;
+}
+
+const FCataclysmVoidBody& FCataclysmVoidBodies::WalkingGrave()
+{
+	static const FCataclysmVoidBody Body = []
+	{
+		// THE BARROW GUARD OF THE PLAYER'S OWN DEAD, TWICE AS TALL AS THE PLAYER, UNTIL ITS OWN IS MADE: only its size is right.
+		FCataclysmVoidBody One;
+		One.bStandsIn = true;
+		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_BarrowGuard.SK_BarrowGuard");
+		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
+		One.Idle = TEXT("AS_BarrowGuard_Waits");
+		One.Walk = TEXT("AS_BarrowGuard_Runs");
+		One.Death = TEXT("AS_BarrowGuard_FallsApart");
+		One.Attacks = {{TEXT("Falls Forward"), TEXT("AS_BarrowGuard_Strikes"), 0.4f},
+					   {TEXT("Open Grave"), TEXT("AS_BarrowGuard_Strikes"), 0.4f}};
+		One.MeshScale = 1.75f;
+		One.CapsuleRadiusCm = 100.0f;
+		One.CapsuleHalfHeightCm = 180.0f;
 		return One;
 	}();
 	return Body;

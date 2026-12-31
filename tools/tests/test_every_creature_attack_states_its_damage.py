@@ -16,6 +16,7 @@ CHARACTERS = pathlib.Path(__file__).resolve().parents[2] / "game" / "Source" / "
 NO_ATTACK: dict[tuple[str, str], str] = {
     ("CataclysmGatekeeperCharacter", "Call"): "Call the Damned summons",
     ("CataclysmLichCharacter", "Raise"): "Raise the Fallen summons",
+    ("CataclysmSplintererCharacter", "Step"): "Step Through takes it away and hurts nobody",
     ("CataclysmSuccubusCharacter", "Wither"): "Wither the Living lays a curse",
     ("CataclysmWarlordCharacter", "Deflect"): "Deflect guards",
 }

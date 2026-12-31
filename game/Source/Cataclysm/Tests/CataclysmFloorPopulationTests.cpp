@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Tests/CataclysmSixCreaturesFixture.h"
 
 /**
  * Tests for deciding which creature stands on which cell of a dungeon floor,
@@ -997,6 +998,34 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(
 		TEXT("the least varied of %d floors still held %d kinds of creature"),
 		Floors, WorstKinds), WorstKinds >= 2);
+
+	// THE SIX OF 2026-12-24, EACH BEHIND A SWITCH UNTIL ITS BODY IS THERE: none is placed while its own is off, and with all of
+	// them on every one is, on the second floor of a dungeon because the Walking Grave stands on no first one.
+	using FPopulator = FCataclysmFloorPopulator;
+	using ECreature = ECataclysmDungeonCreature;
+	const TPair<ECreature, bool*> Waiting[] = {
+		{ECreature::Gorge, &FPopulator::bTheGorgeIsPlaced}, {ECreature::Splinterer, &FPopulator::bTheSplintererIsPlaced},
+		{ECreature::Unburied, &FPopulator::bTheUnburiedIsPlaced}, {ECreature::Pallbearer, &FPopulator::bThePallbearerIsPlaced},
+		{ECreature::Nailer, &FPopulator::bTheNailerIsPlaced}, {ECreature::WalkingGrave, &FPopulator::bTheWalkingGraveIsPlaced}};
+	TArray<bool> Was;
+	for (const TPair<ECreature, bool*>& Each : Waiting)
+	{
+		TestTrue(FString::Printf(TEXT("no %s is placed while its switch is off"), CataclysmDungeonCreatureName(Each.Key)),
+				 *Each.Value || !EverSeen.Contains(Each.Key));
+		Was.Add(*Each.Value);
+		*Each.Value = true;
+	}
+	for (const ECataclysmType Whose : {ECataclysmType::Death, ECataclysmType::Void})
+	{
+		for (const TPair<ECreature, int32>& Held : CataclysmSixCreaturesTest::WhatFloorsHold(Whose, /*FloorNumber=*/2))
+		{
+			EverSeen.Add(Held.Key);
+		}
+	}
+	for (int32 Which = 0; Which < Was.Num(); ++Which)
+	{
+		*Waiting[Which].Value = Was[Which];
+	}
 
 	for (uint8 Which = 0; Which < static_cast<uint8>(ECataclysmDungeonCreature::Count); ++Which)
 	{
