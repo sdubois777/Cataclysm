@@ -255,6 +255,12 @@ public:
 	 */
 	virtual float SeenHeightCm() const { return 0.0f; }
 
+	/**
+	 * How far its drawn body hangs above where it stands now, in the world, in cm: a body that flies while its capsule stays on the floor. Nought for
+	 * every other. What is drawn on it is drawn that much higher (`FCataclysmSeenBody`).
+	 */
+	virtual float SeenRisenCm() const { return 0.0f; }
+
 	//~ IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	//~ End IAbilitySystemInterface

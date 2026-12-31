@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmTether.h"
+#include "Character/CataclysmSeenBody.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -217,7 +218,8 @@ void ACataclysmTether::DrawItself()
 	// AT THE CHEST, a little above the middle of the body.
 	const auto ChestOf = [](const AActor& End)
 	{
-		return FCataclysmBodySlide::SeenAt(End) + FVector(0.0, 0.0, End.GetSimpleCollisionHalfHeight() * 0.25);
+		// OF THE BODY THAT IS SEEN: a hound's is at 81 cm and not at 133, which is above its back.
+		return FCataclysmSeenBody::MiddleAt(End) + FVector(0.0, 0.0, FCataclysmSeenBody::HeightCm(End) * 0.125);
 	};
 	const FVector From = ChestOf(*First);
 	const FVector To = ChestOf(*Second);

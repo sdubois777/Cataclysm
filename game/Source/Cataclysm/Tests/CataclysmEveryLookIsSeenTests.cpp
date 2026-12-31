@@ -119,7 +119,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::Nailed;
+	constexpr EMoment LastMoment = EMoment::AsItLands;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, TheyLive, AgainstAWall, OutOfATrap, OutOfAGadget };
 

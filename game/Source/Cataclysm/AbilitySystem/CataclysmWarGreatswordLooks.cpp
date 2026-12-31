@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmWarGreatswordLooks.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
@@ -548,7 +549,8 @@ ACataclysmSwordOnAChain* ACataclysmSwordOnAChain::Make(const AActor& User, FName
 			Made->Sword->SetMaterial(Index, Held->GetMaterial(Index));
 		}
 		Made->Sword->SetWorldScale3D(Held->GetComponentScale());
-		Held->SetVisibility(false, /*bPropagateToChildren=*/true);
+		// OUT OF THE HAND, as every thrown weapon is (`FCataclysmEmptyHand`), until this is gone or the next attack begins.
+		FCataclysmEmptyHand::While(*Held, *Made);
 	}
 	return Made;
 }
@@ -703,11 +705,8 @@ void ACataclysmSwordOnAChain::Tick(float DeltaSeconds)
 void ACataclysmSwordOnAChain::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Chain.End();
-	if (Hand.IsValid())
-	{
-		Hand->SetVisibility(true, /*bPropagateToChildren=*/true);
-		Hand.Reset();
-	}
+	FCataclysmEmptyHand::NoLonger(*this);
+	Hand.Reset();
 	if (Reason == EEndPlayReason::Destroyed && Doing == EDoes::InTheAir && GetWorld() && !GetWorld()->bIsTearingDown)
 	{
 		// THE LAST PIECE OF THE RUT, to where it stopped.

@@ -1783,6 +1783,15 @@ public:
 	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
 	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
 
+	/** Where a blow of this use comes from, for what is drawn on the side it strikes: the trap or the gadget that casts it, a copy's place, or the user's. */
+	FVector WhereItsBlowComesFrom() const;
+
+	/**
+	 * The hand that threw is empty while `Flies` is in the air, for a skill whose shot is the weapon in that hand (`FCataclysmEmptyHand`, the owner,
+	 * 2026-12-30). Nothing for a throw by a trap, a gadget or a copy, and nothing for a skill that throws another weapon than the hand's.
+	 */
+	void EmptyTheHandThatThrew(const AActor* Flies) const;
+
 	/** The same for an ailment that a ROW laid by this use on enemies it does not strike (Blood Frenzy's skill enchantment): on those that carry it now, the
 	 *  nearest twelve. */
 	void DrawWhatARowLaid(TConstArrayView<AActor*> On, const FGameplayTag& Ailment) const;

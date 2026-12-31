@@ -135,6 +135,98 @@ models out without a word. `tools/generate_void_forms.py` gives every model a sl
 
 ---
 
+## 2026-12-30 — A hit is seen on the body that is drawn, nothing meant for enemies is drawn at the player, and the hand is empty while its weapon flies
+
+**Affects:** `docs/Skill_Looks.md` (Carom), `docs/Proposal_War_Cataclysm_Boss.md` (ability 7),
+`game/Source/Cataclysm/Character/CataclysmSeenBody.*`, `game/Source/Cataclysm/AbilitySystem/CataclysmEmptyHand.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisuals.*`, `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmImpactEffect.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmWarGreatswordLooks.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmWarLooks.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDemonic.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmBuriedWeapon.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmTether.cpp`,
+`game/Source/Cataclysm/Character/CataclysmBodySlide.cpp`, `game/Source/Cataclysm/Character/CataclysmCharacterBase.h`,
+`game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h`, `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`,
+`game/Source/Cataclysm/Character/CataclysmWarlordCharacter.cpp`, `game/Source/Cataclysm/Tests/CataclysmSeenBodyTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmEmptyHandTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmSkillVisualsTests.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillFilm.cpp` (the scene `basic_on_a_hound_that_dies`),
+`tools/tests/test_the_warlord_matches_the_proposal.py`.
+
+**Whose words.** No sentence of the owner's is quoted here, because none was handed on. The coordinating session's order of 2026-12-30 says
+of its film of that day: "the white flash belongs to the hound and hangs about 1 m above its back, so it looks as if it stood beside it. The
+owner was told that this is corrected next, for all weapons." The rule for the hand stands in that order under "RULED". The owner's rule
+that every skill has its own fitting look (2026-12-22) is what both serve. The least size of a flash, and that the sword on its chain is no
+exception, are the coordinating session's, given the same day after it had read this change; both are marked where they stand.
+
+**1. A hit lies on the body that is drawn.** A creature's capsule is a rule: what can be struck and walked round. A hound stands 130 cm
+high in a capsule of 212, an Imp 112 in 176. Every hit was put in the capsule's middle, so on a hound it hung 41 cm over the middle of
+the body, and on an Imp 32 cm.
+
+- **The place** of what is drawn ON a body (a hit, a later hit, a phantom's, a mark that festers or bursts, sparks on armour, a nail)
+  comes from the height the creature states (`SeenHeightCm`), at the size its rank gives it, and from how far it flies above where it stands
+  (the Psyker's rise). `FCataclysmSeenBody` is the one place that knows this.
+- **The size: a flash is never smaller than 176 cm. The coordinating session's rule, 2026-12-30.** The owner praised these hits on Imps
+  ("these look fantastic", of the dagger sample; "Looks right now", 2026-12-23), and there they were drawn 176 cm large, as high as an
+  Imp's capsule. Sized by the body alone they would shrink to 112 cm on an Imp and from 212 to 130 on a hound. The place was the fault, and
+  not the size. So what flashes at the moment of a blow (a hit, a later hit, a phantom's, a burst, sparks on armour, a nail) is as large as
+  the body one sees and never smaller than 176 cm, one figure that is not multiplied by the rank
+  (`FCataclysmSkillVisuals::FlashNeverSmallerThanCm`). On an Imp the flash is exactly as large as in the approved films and sits 32 cm
+  lower, at its chest; a hound of a floor boss's size has one as large as its body. **What stays on a body** (a wound, what burns, a mark
+  that festers, a weapon stuck in it) **has the body's own size**, without that least figure.
+- **The blow that kills.** Death runs inside the damage and switches the body's collision off, and a skill draws its hit after the damage.
+  The engine calls a body that collides with nothing nought high, so the seen body asks the capsule itself for its height. Otherwise every
+  killing blow on a hound would have been drawn 171 cm over the floor.
+- **A creature that states no height stays as it was**: its capsule's middle and its capsule's height. The Watcher is one of them.
+- **The side the blow comes from.** A hit whose blow has a place is drawn where a line from that place meets the body's own parts, at the
+  height of its middle: on a hound's flank and not in its chest. A body without parts, and a blow whose place nobody knows, keep the middle.
+  This was small: the parts exist for the searches, and one ray asks them. **A line that begins inside a part does not count**: whoever
+  stands within a large body (a hound of a floor boss's size reaches 3 m from its middle) would be the skin. Then the next height is asked,
+  and then the middle is kept.
+- **A hit that pulls goes with the sliding body.** The rules move a pulled enemy at once and its drawn body slides after it. A hit on a body
+  that slides and is not sliding away from the blow hangs on that body; one that pushes stays where it landed, as before, and so does one
+  whose blow has no place. What follows the blow, the wound's drops and what holds the enemy, opens when the body is where the rules have it.
+- **The general burst of every blow** (`UCataclysmImpactEffect`, one effect coloured by damage type; there is no choice of blood, bone or
+  stone by what is struck) takes the same place when no trace gave it one. Its size is fixed and stays so.
+- **Others that read the capsule, corrected:** a wound (`BeginWound`), a lasting effect on a body (`BeginLasting`), the chest a line ends at
+  (`FCataclysmBodySlide::ChestSeenAt`), a weapon stuck in a body (`CataclysmBuriedWeapon.cpp`), a chain's end (`CataclysmTether.cpp`), and
+  the lash from a trap to whom it strikes.
+- **Not corrected, and why:** the Death and the Void looks' own heights (`CataclysmDeathLookParts.cpp`, `CataclysmSkillVisualsVoid.cpp`)
+  and the two places that work the floor out from them, because each of those looks was approved in film at these figures; looks made of
+  models, which place themselves on bones or by figures of their own and are handed a hit's place as it was asked (a wound's place is the
+  drawn body's for them too); and what a creature's own attack draws on the player (`FCataclysmEnemyVisuals`), which is another body.
+
+**2. Nothing meant for enemies is drawn at the player.** A self buff's `Hit` is what its traps, its echo or its crows show on whom they
+strike. It was also played on the buff's user once for each attack that landed, which was made for Combat Stance's sparking rim and asked
+only whether a `Hit` existed: Death by a Thousand Cuts drew its torn cut at the player's head, and War Shout and Carrion Crows had the same
+fault. There is a moment of its own now, `AsItLands`, "seen on the user when an attack lands", and only two skills name it: Slipstream (its
+flare and the heat on the body, at a blow from behind) and Combat Stance (the rim's sparks). It goes along with its user, who has moved on
+by then. The dagger Ultimates of Death and Demonic are no self buffs and never went this way.
+
+**3. The hand is empty while its weapon flies** (`FCataclysmEmptyHand`, taken out of the War Greatsword's file).
+
+- **Who:** every skill whose shot is drawn as the weapon in the hand: Spinning Axe, Emberhurl, Carom, Thrown Axe, Harrower, Sundering Throw,
+  and the leap that throws the weapon ahead (Infernal Plunge). **Not:** Skirmish (a throwing sword drawn with the free hand), Butcher's Bill
+  (thirty axes off a rack), Wraith Knife (a knife of no steel), and every shot that is no copy of the weapon. Spears and Hammer of Dawn fly
+  as looks of their own; their movements let go as before.
+- **Full again:** as soon as the next attack or skill begins, when the last one in the air is caught or gone, at death, when the weapon is
+  changed, and on the next floor. Several may fly at once, since a skill is ready again when its swing is over (entry of this date below).
+  What flies goes on flying. At death, at a change and on the next floor the throwing movement that still runs is asked no more, so it
+  does not empty the hand again.
+- **Only the hand that threw.** With a second weapon in the other hand, that one stays.
+- **No exception for the sword on its chain. The coordinating session, 2026-12-30:** "The next attack shows the sword in the hand, for
+  every weapon." So a next attack shows the Greatsword in the hand while the chained one still stands in its enemy.
+- **Judgements of the author:** Harrower counts, because its line calls it "a burning axe" and it is drawn as the hand's. "Called back" is
+  full when the returning copy arrives, not when the call is made. Every change of equipment fills the hands, not only a change of the
+  weapon.
+
+**4. Two small ones.** The ring round the Warlord while he spins (Make Way, 4 m) is the red of every place an enemy's blow lands. It had
+the violet of the Psyker's Psychic Pressure (ruling M5 of the Warlord's slices), which this replaces. And Carom's line in
+`docs/Skill_Looks.md` said the character "catches the axe when it returns": it does so while the body is free, and one that has begun the
+next attack by then has the axe in its hand already and plays no catch.
+
+**What other games do.** Not looked up: this corrects where and when something is drawn and adds no formula, affix or mechanic.
+
+---
+
 ## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
