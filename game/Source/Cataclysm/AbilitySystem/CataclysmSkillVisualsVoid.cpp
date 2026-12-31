@@ -811,8 +811,7 @@ namespace CataclysmSkillVisualsVoidFile
 
 		// THE STAFF. Shard Rain's glass is a kind of look of its own (`CataclysmShardRainLook.h`).
 		{TEXT("Void_Staff_Basic"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
-		// ON WHOM IT STRUCK, and where it went out when it struck nobody: a use shows one of the two (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
-		{TEXT("Void_Staff_Basic"), EMoment::Hit, GoesOut, ESize::Body, FallsInBodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/false, /*bBeforeTheBody=*/true},
+		// THE BALL'S END, ONCE FOR EVERY BALL where its way ends, on whom it struck there or on nobody (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
 		{TEXT("Void_Staff_Basic"), EMoment::Arrive, GoesOut, ESize::Body, FallsInBodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/false, /*bBeforeTheBody=*/true},
 		{TEXT("Void_Staff_Support"), EMoment::Arrive, Thud, ESize::Body, ThudBodyCm, 3},
 		{TEXT("Void_Staff_Heavy"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
@@ -873,7 +872,6 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Whip_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
 
 		{TEXT("Void_Staff_Basic"), EMoment::Flight, &BallThatFlies, EForm::Ball, EForm::Lens},
-		{TEXT("Void_Staff_Basic"), EMoment::Hit, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Basic"), EMoment::Arrive, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Support"), EMoment::LeftBehind, &HoleThatDrawsIn, EForm::Hole, EForm::Stones},
 		{TEXT("Void_Staff_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},

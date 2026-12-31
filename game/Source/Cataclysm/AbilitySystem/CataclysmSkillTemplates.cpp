@@ -9783,6 +9783,13 @@ void UCataclysmProjectileSkill::DrawWhereAShotBurst(const ACataclysmProjectile& 
 	{
 		return;
 	}
+	if (FCataclysmSkillVisuals::EndsWithItsShot(LooksAs()))
+	{
+		const AActor* const On = Shot.EndedOn();
+		const FVector Ended = On ? FCataclysmBodySlide::SeenAt(*On) : Shot.BurstAt.Get(Shot.GetActorLocation());
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Ended, Ended, On);
+		return;
+	}
 	// A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, though it ended with no burst.
 	const bool bGoesOut = GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack && !bFreeRepeat && Shot.StruckEnemies().IsEmpty();
 	if (!Shot.BurstAt.IsSet() && !bGoesOut)

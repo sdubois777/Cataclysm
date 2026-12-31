@@ -15,20 +15,37 @@ same ball, 45 cm wide and 95 cm over the floor. `tools/void_staff_texts.py` has 
 
 **No blow that landed ever showed the ball's end.** Its rows stood only for the moment `Arrive`, and `UCataclysmProjectileSkill::DrawWhereAShotBurst` leaves that out for a
 shot that struck somebody when the look is of one spot: the blow itself is to show it. No row for `Hit` did, so the flying ball vanished and the slime of every Void
-blow was all that was left. The end has a row for each of the two moments now, as the shots of Death's and the Demonic Staff have.
+blow was all that was left.
+
+**One ball ends once. The coordinating session, the same day.** The end belongs to the ball and not to whom it strikes, so its rows stand for `Arrive` alone and that
+moment comes exactly once for every ball (`FCataclysmSkillVisuals::EndsWithItsShot`), whoever fired it: the player, a trap or a copy. A row for `Hit` would have shown
+several balls, points and lights for one shot, one on each enemy its burst of 0.9 m caught. Those keep the small splash.
+
+| The ball | Its end |
+|---|---|
+| struck somebody with its burst | on the struck enemy nearest to where it burst, before that body |
+| struck nobody, hit a wall, flew its full range, or was evaded | where it ended |
+| goes through enemies | where it ends, and only the splash on those it passes |
+| was ended by its last glance or its last pierce (a judgement of the author) | on the enemy that ended it |
+
+Death's and the Demonic Staff keep their rows as they are.
 
 **Where the end stands** (`FCataclysmSkillVisuals::BeforeTheBody`), the coordinating session's order but for the two judgements marked so:
 
 | What | Number | Why |
 |---|---|---|
 | The line | straight from the struck place to the camera | It covers the same spot of the picture wherever the enemy stands in it. |
-| How far | where that line leaves the body, and 40 cm more; at least 90 cm | The body is an upright cylinder of its collision's width and height, and the line leaves it through the side or the top. A judgement: "its radius and 40 cm" is measured level, and at sixty degrees a line has gone twice the radius when it leaves the side. |
+| How far | where that line leaves the body, and 40 cm more; at least 90 cm | The body is an upright cylinder as wide as its capsule and as high as it is seen (`FCataclysmSeenBody`), and the line leaves it through the side or the top. A judgement: "its radius and 40 cm" is measured level, and at sixty degrees a line has gone twice the radius when it leaves the side. |
 | At most | a third of the way to the camera | Nearer, it would come at the player. From 8 m this is still inside a body 350 cm wide and 430 cm high; from the 12 m of a boss fight it is outside. |
 | How large | as much smaller as it came nearer | It is as large on the screen as at the struck place: ball, disc, point, rays and ripple. |
 | The point | whole for 0.08 seconds, gone after 0.13 | In three pictures of thirty a second. Crush's keeps its 0.02 and 0.05. |
 | The light | 330 cm far, for 0.17 seconds, and brighter in the first 0.10 | In four pictures. A judgement: it stands about 1.8 m over the floor, where Crush's 150 cm would not reach the floor. An effect of its own, `NS_Void_GoesOut`, so that Crush's stays as it was accepted. |
 
-**What it does not do.** A shot that goes through an enemy shows its end on each one it strikes and flies on.
+**The 1.8 m hold for an enemy of a man's size only.** Before a tall one the end stands higher, and its light falls on the enemy and not on the floor. The coordinating
+session accepted that.
+
+**Ball, disc, point and light stand in one place**, worked out from the place the end was asked for and never from the skin of the struck side, where every other hit is
+drawn since the entry on hits below. The least size of a flash, 176 cm, is not this end's; it is the splash's.
 
 **No other game was read for this.** The order said what each must be.
 

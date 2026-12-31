@@ -272,10 +272,10 @@ def test_the_ball_ends_as_a_point_and_one_ripple_and_the_game_knows_the_times():
 
 def test_the_basic_attacks_end_is_seen_for_as_long_as_the_flash_it_replaced():
     """The coordinating session, 2026-12-30: "weaker than today's flash". The light is to be seen for at least four pictures of thirty a second and the point for
-    three of them. Until then no blow that landed showed an end at all: it was asked for only where a shot struck nobody."""
-    for moment in ("Hit", "Arrive"):
-        assert f'{{TEXT("Void_Staff_Basic"), EMoment::{moment}, &BallFallsIntoItself, EForm::Ball, EForm::Lens}},' in ROWS
-        assert re.search(rf'\{{TEXT\("Void_Staff_Basic"\), EMoment::{moment}, GoesOut, ESize::Body, .*/\*bBeforeTheBody=\*/true\}},', ROWS)
+    three of them. ONCE FOR EVERY BALL, where its way ends: its rows stand for `Arrive` alone, and an enemy that is struck shows the splash and nothing of the end."""
+    assert '{TEXT("Void_Staff_Basic"), EMoment::Arrive, &BallFallsIntoItself, EForm::Ball, EForm::Lens},' in ROWS
+    assert re.search(r'\{TEXT\("Void_Staff_Basic"\), EMoment::Arrive, GoesOut, ESize::Body, .*/\*bBeforeTheBody=\*/true\},', ROWS)
+    assert re.findall(r'\{TEXT\("Void_Staff_Basic"\), EMoment::Hit, ([&\w]+)', ROWS) == ["Splash"]
     fades, full = (float(one) for one in re.search(
         r"\(Before \? smoothstep\(Gone \+ ([\d.]+), Gone \+ ([\d.]+), Since\) : smoothstep\(Gone \+ 0\.05, Gone \+ 0\.02, Since\)\)", texts.LENS_LIGHT).groups())
 

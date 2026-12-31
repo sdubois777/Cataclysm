@@ -3519,6 +3519,10 @@ private:
 	 *
 	 * AS WIDE AS IT STRIKES (Blood Pyre's splash): wherever the shot bursts, whoever is there. A LOOK OF ONE SPOT (Malefice's puff): only where
 	 * the burst landed on nobody, because otherwise the blow it shows on whom it struck is at that spot.
+	 *
+	 * THE END OF THE SHOT ITSELF (`FCataclysmSkillVisuals::EndsWithItsShot`, the Void Staff's ball): exactly once for every shot, a trap's and a copy's too,
+	 * where its way ended. On the nearest enemy its burst landed on, or where it ended when that is nobody; one that pierces shows none on those it
+	 * passes. The coordinating session, 2026-12-30: "one ball ends once".
 	 */
 	void DrawWhereAShotBurst(const ACataclysmProjectile& Shot) const;
 

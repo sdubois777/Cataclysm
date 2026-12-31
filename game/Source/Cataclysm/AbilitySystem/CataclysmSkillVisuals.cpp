@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmBodySlide.h"
@@ -584,6 +585,14 @@ bool FCataclysmSkillVisuals::IsAsWideAsItStrikes(FName SkillRow, ECataclysmVisua
 	});
 }
 
+bool FCataclysmSkillVisuals::EndsWithItsShot(FName SkillRow)
+{
+	return HasOwn(SkillRow) && CataclysmSkillVisualsFile::RowsOf(SkillRow).ContainsByPredicate([](const FCataclysmSkillVisual* Row)
+	{
+		return Row->Moment == ECataclysmVisualMoment::Arrive && Row->bBeforeTheBody;
+	});
+}
+
 const TCHAR* const FCataclysmSkillVisuals::Device = TEXT("Device");
 const TCHAR* const FCataclysmSkillVisuals::AnyStrike = TEXT("AnyStrike");
 
@@ -691,11 +700,20 @@ FCataclysmSkillVisuals::FBeforeABody FCataclysmSkillVisuals::BeforeTheBody(const
 {
 	/** As the player's camera stands (`ACataclysmPlayerCharacter`). */
 	constexpr double UsualWayCm = 800.0;
+	// ON THE BODY THAT IS SEEN, which may be lower than its capsule or fly above it.
+	const FVector On = Body ? FCataclysmSeenBody::OnTheSeen(*Body, Struck) : Struck;
 	const APlayerController* const Controller = World.GetFirstPlayerController();
 	const FVector Camera = Controller && Controller->PlayerCameraManager ? Controller->PlayerCameraManager->GetCameraLocation()
-																		 : Struck - FRotator(-60.0f, 0.0f, 0.0f).Vector() * UsualWayCm;
-	return Body ? BeforeABody(Camera, Struck, FCataclysmBodySlide::SeenAt(*Body), Body->GetSimpleCollisionRadius(), Body->GetSimpleCollisionHalfHeight())
-				: BeforeABody(Camera, Struck, Struck, 34.0, 90.0);
+																		 : On - FRotator(-60.0f, 0.0f, 0.0f).Vector() * UsualWayCm;
+	if (!Body)
+	{
+		return BeforeABody(Camera, On, On, 34.0, 90.0);
+	}
+	// THE CAPSULE'S OWN WIDTH: `GetSimpleCollisionRadius` is nought for the dead, and a blow that kills is drawn after the death.
+	const ACharacter* const Character = Cast<ACharacter>(Body);
+	const UCapsuleComponent* const Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+	return BeforeABody(Camera, On, FCataclysmSeenBody::MiddleAt(*Body), Capsule ? Capsule->GetScaledCapsuleRadius() : Body->GetSimpleCollisionRadius(),
+					   FCataclysmSeenBody::HeightCm(*Body) * 0.5);
 }
 
 bool FCataclysmSkillVisuals::FlashesAtABlow(ECataclysmVisualMoment Moment)

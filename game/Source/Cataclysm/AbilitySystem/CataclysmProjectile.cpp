@@ -1086,6 +1086,16 @@ TArray<AActor*> ACataclysmProjectile::StruckEnemies() const
 	return Struck;
 }
 
+AActor* ACataclysmProjectile::EndedOn() const
+{
+	if (AActor* const Caught = NearestItsBurstLandedOn.Get())
+	{
+		return Caught;
+	}
+	const bool bATouchEndedIt = !bReturning && (bEndedByItsLastGlance || StopReason == CataclysmProjectileStopReasons::OutOfPierces);
+	return bATouchEndedIt ? LastTouchedEnemy.Get() : nullptr;
+}
+
 float ACataclysmProjectile::ArcHeightAfter(float HorizontalTravelledCm) const
 {
 	if (ApexHeightCm <= 0.0f || TotalRangeCm <= 0.0f)
@@ -2756,7 +2766,12 @@ void ACataclysmProjectile::Finish()
 				LandedContacts = LandedBefore;
 				HitOne(Target);
 				StruckWhereItStopped.Add(Target);
-				bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
+				if (LandedContacts > LandedBefore && !bAnyLanded)
+				{
+					// THE SEARCH NAMES THE NEAREST FIRST.
+					bAnyLanded = true;
+					NearestItsBurstLandedOn = Target;
+				}
 			}
 
 			// AND THE FIRER ITSELF, WHEN ITS DEPLOYABLE CAST THE USE AND IT STANDS INSIDE THE BLAST. Ruled 2026-10-19 (B2,

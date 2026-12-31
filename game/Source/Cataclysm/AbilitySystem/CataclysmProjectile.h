@@ -1168,6 +1168,13 @@ public:
 	/** Whether that blast landed on anybody: not on one that evaded it, nor on one the shot had glanced from before. */
 	bool bItsBurstLanded = false;
 
+	/** Of those it landed on, the one nearest to `BurstAt`. */
+	TWeakObjectPtr<AActor> NearestItsBurstLandedOn;
+
+	/** The enemy its way ended on: the nearest its burst landed on, or the one it touched last when that touch ended it (its last glance, its last
+	 *  pierce). Null for one that ended anywhere else, whomever it struck on its way. */
+	AActor* EndedOn() const;
+
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
 

@@ -1456,8 +1456,9 @@ What is only the Staff's (`tools/generate_void_staff.py`, `tools/generate_shard_
   disc of violet-grey dust with gaps in it. Its near half runs before the ball, and its far half is lifted over the ball's upper edge as a torn arch: the ring of bent
   light. A loose tail of dust hangs 1.2 m behind it, and the floor round it is bent as far as 70 cm from its middle. **It ends by falling into itself**: it swells to
   70 cm, all of it is pulled in and glows as it falls, and a point of violet-white light with five unequal rays is left for a tenth of a second, while one ripple
-  of bent floor runs 1.35 m outward, a violet light falls on the enemy and the floor, and low dust and crumbs jump out. All of that stands between the struck
-  body and the camera, so no body hides it. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right
+  of bent floor runs 1.35 m outward, a violet light falls on the enemy, and on the floor too where it is of a man's size, and low dust and crumbs jump
+  out. All of that stands between the struck body and the camera, so no body hides it. **Every ball ends once**, where its way ends: on the nearest enemy its
+  burst struck, or where it stopped. An enemy it goes through shows the small splash alone. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right
   on every floor. Only the last 5 to 6 meters before you are creased, because you look there; dust runs along them, and nothing else lies about.
 - **Crush is a place where space is pressed together**, as wide as the blow: what is behind it is bent toward its middle and darker there, and it dissolves outward
   and where it meets the floor, so it is neither a ball nor a disc. As it closes, crumbs of the floor, dust and short dark streaks run into it. In the moment the blow

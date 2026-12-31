@@ -452,6 +452,10 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Whether one of a skill's looks of a moment is drawn as wide as the skill strikes, so that it shows more than one spot. */
 	static bool IsAsWideAsItStrikes(FName SkillRow, ECataclysmVisualMoment Moment);
 
+	/** Whether a skill's look for `Arrive` is the end of the shot itself (`bBeforeTheBody`: the Void Staff's ball). It is shown once for every shot, whomever
+	 *  that struck, and nothing for `Hit` shows it. */
+	static bool EndsWithItsShot(FName SkillRow);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 
@@ -474,7 +478,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	 */
 	static FBeforeABody BeforeABody(const FVector& Camera, const FVector& Struck, const FVector& Middle, double RadiusCm, double HalfHeightCm);
 
-	/** The same for the game's camera, or its usual place when there is none. Without a body, as before one of a man's size. */
+	/** The same for the game's camera, or its usual place when there is none, before the body that is SEEN (`FCataclysmSeenBody`), alive or dead. `Struck` is
+	 *  against the capsule, as `FCataclysmVisualPlace::At` is asked. Without a body, as before one of a man's size. */
 	static FBeforeABody BeforeTheBody(const UWorld& World, const FVector& Struck, const AActor* Body);
 
 	/**
