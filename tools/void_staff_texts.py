@@ -132,7 +132,7 @@ float Lower = 1 - saturate(Nn.z), Lane = atan2(Nn.y, Nn.x) / 6.2831853 * 12 + 0.
 float Aside = abs(frac(Lane) - 0.5 - 0.4 * (Mine - 0.5)) / 12 * 6.2831853 * sqrt(saturate(1 - Nn.z * Nn.z)) * R, Sinks = frac(Lower * 1.2 - Told.y * (0.5 + 0.6 * Mine) + Mine * 7.3);
 float Over = Crush ? smoothstep(2.0 + 3.0 * frac(Mine * 3.7), 0.6, Aside) * smoothstep(0.35, 0.7, Sinks) * smoothstep(1.0, 0.9, Sinks) * step(0.17, frac(Mine * 7.3 + 0.2))
     * smoothstep(0.03, 0.2, Lower) * saturate(Floor * 6) * (1 - Hung) * (0.45 + 0.55 * frac(Mine * 5.3)) * smoothstep(0.02, 0.2, Fall) : 0;
-float3 Carried = lerp(float3(0.19, 0.156, 0.14), float3(0.115, 0.045, 0.305), frac(Mine * 9.1));
+float3 Carried = lerp(float3(0.19, 0.156, 0.14), float3(0.115, 0.045, 0.30), frac(Mine * 9.1));
 float Third = Turn / 1.05, Thins = saturate(1 - Third * Third);
 float Breaks = smoothstep(0.03, 0.09, abs(Turn - 0.30 - 0.05 * sin(Now * 6))) * smoothstep(0.02, 0.07, abs(Turn + 0.52 + 0.04 * sin(Now * 4.3)));
 float Pixel = length(float2(DDX(Out), DDY(Out))), Thin = 0.75 / R * Thins, Shown = max(max(Thin, 0.5 * Pixel), 0.00001);
