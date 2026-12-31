@@ -136,6 +136,8 @@ def test_the_wave_runs_three_metres_in_six_tenths_of_a_second_and_is_never_an_ev
     """PART 1b of the effects' brief, 2026-12-31: dust that runs outward along the floor from a blow, 0.5 m to 3 m in about 0.6 s; its front very
     uneven, a third of the way round almost open and elsewhere two or three thick tongues; never an even ring. Two full ones and one of 120 degrees,
     which points up its picture. `wave` in `tools/generate_skill_effects.py` sizes an effect's wave by where these tongues come."""
+    if sheets.paths("Wave")[0].read_bytes().startswith(b"version https://git-lfs"):
+        pytest.skip("the sheet is a Git LFS pointer in this checkout, not the picture")
     row = table.SHEETS["Wave"]
     first, second = sheets.read("Wave")
     cells = sheets.cells_of(second, row["across"]).astype(np.float64)[..., 1]
@@ -165,6 +167,8 @@ def test_what_a_blade_drags_lies_along_its_sweep_thin_where_it_began_and_thicker
     """The coordinating session, 2026-12-31, on `NS_Death_Reap`: "its matter lies along the scythe's path in front of the player, 150 degrees ...
     thin at its beginning, thicker at its end; ash that the blade drags". The sheet is two runs of the simulated swing laid one after the other
     (`DRAGGED` in `tools/effect_sheets.py`). THE BLADE COMES FROM THE PICTURE'S RIGHT, as the Reap's own edge does in its effect's space."""
+    if sheets.paths("Drag")[0].read_bytes().startswith(b"version https://git-lfs"):
+        pytest.skip("the sheet is a Git LFS pointer in this checkout, not the picture")
     row = table.SHEETS["Drag"]
     first, second = sheets.read("Drag")
     cells = sheets.cells_of(second, row["across"]).astype(np.float64)[..., 1]
@@ -294,6 +298,8 @@ def test_blood_is_a_sheet_of_dark_red_liquid_that_stands_at_once():
 def test_the_blood_is_thrown_from_the_wound_at_the_lengths_its_two_blows_were_given():
     """Haymaker's blood is 1.6 to 2.0 m long (its effect is played at 1.4) and the sword's 0.9 to 1.2 m; the sheet's hind edge with the wound lies at
     the wound; and neither goes along with the body, because the blood has left it within a twentieth of a second."""
+    if sheets.paths("Blood")[0].read_bytes().startswith(b"version https://git-lfs"):
+        pytest.skip("the sheet is a Git LFS pointer in this checkout, not the picture")
     row = table.SHEETS["Blood"]
     long = [row["width_m"] and sheets.thrown("Blood", variant, seconds)["long"] / row["width_m"] for variant in range(row["variants"]) for seconds in (0.25, 0.55)]
     for script, effect, scale, wound, least, most in (("generate_war_close", "NS_War_Haymaker", 1.4, 8.0, 1.6, 2.0), ("generate_war_effects", "NS_War_Sword_Bites", 1.0, 22.0, 0.9, 1.2)):

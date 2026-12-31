@@ -228,9 +228,9 @@ void UCataclysmNewCharacterWidget::LayOut()
 	NameBox->SetHintText(FText::FromString(TEXT("Type a name")));
 	Look::AddHeld(*WidgetTree, *Column, *NameBox, Look::ButtonHeightPx);
 
-	const auto AddPart = [this, Column](const TCHAR* Name, UPanelWidget* Choices)
+	const auto AddPart = [this, Column](const TCHAR* Heading, UPanelWidget* Choices)
 	{
-		UTextBlock* Value = Look::AddHeading(*WidgetTree, *Column, Name, Look::PartGapPx);
+		UTextBlock* Value = Look::AddHeading(*WidgetTree, *Column, Heading, Look::PartGapPx);
 		if (UWrapBox* Lines = Cast<UWrapBox>(Choices))
 		{
 			Lines->SetInnerSlotPadding(FVector2D(Look::CellGapPx, Look::CellGapPx));

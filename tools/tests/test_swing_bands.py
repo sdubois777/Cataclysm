@@ -37,6 +37,14 @@ def band_source() -> str:
     return (SOURCE / "AbilitySystem" / "CataclysmSwingBand.cpp").read_text(encoding="utf-8")
 
 
+def packed_sheet(name: str) -> Image.Image:
+    """The strip as the game has it. GITHUB FETCHES NO PICTURES: there the file is three lines of text that name one."""
+    file = swing_sheet.FOLDER / f"T_FX_Swing_{name}.png"
+    if file.read_bytes().startswith(b"version https://git-lfs"):
+        pytest.skip(f"{file.name} is a Git LFS pointer in this checkout, not the picture")
+    return Image.open(file)
+
+
 def test_the_games_numbers_are_the_written_ones():
     """`CataclysmSwingBandNumbers.inl` is written with the JSON by one command; a hand's edit of either is seen here."""
     assert swing_bands.NUMBERS.read_text(encoding="utf-8") == swing_bands.numbers_text(WRITTEN)
@@ -95,7 +103,7 @@ def test_the_strips_front_is_where_the_blade_points(name):
 
 @pytest.mark.parametrize("name", sorted(swing_sheet.SHEETS))
 def test_a_sheet_is_packed_from_its_drawing_and_empty_at_its_end(name):
-    packed = Image.open(swing_sheet.FOLDER / f"T_FX_Swing_{name}.png")
+    packed = packed_sheet(name)
     assert packed.size == (swing_sheet.CELL[0] * swing_sheet.COLUMNS, swing_sheet.CELL[1] * swing_sheet.ROWS)
     cover, _, light = swing_sheet.read(packed, swing_sheet.MOMENTS - 1)
     # GONE when the game takes it away: nothing may pop out of sight.
@@ -116,7 +124,7 @@ def test_a_sheet_is_packed_from_its_drawing_and_empty_at_its_end(name):
 def test_every_moment_is_drawn_round_its_front_and_the_front_is_no_edge(name):
     """THE BLADE'S LINE STANDS AT `FRONT_AT` IN EVERY MOMENT (the game lays the picture so that this place is where the weapon's tip is seen),
     and the slivers' heads end up to 20 degrees behind it, irregularly: no row of equal teeth."""
-    packed = Image.open(swing_sheet.FOLDER / f"T_FX_Swing_{name}.png")
+    packed = packed_sheet(name)
     _, band_name, which = swing_sheet.SHEETS[name]
     band = WRITTEN[band_name]
     turn = abs(band["turns_deg"])
@@ -168,7 +176,7 @@ def white_share(name: str, packed, index: int) -> float:
 def test_the_band_is_grey_matter_and_white_only_where_it_is_young(name):
     """WHITE AT THE OUTER EDGE AND THE FRONT, and for the first 0.05 s on the front half of three slivers of the outer third that do not lie
     beside each other; from a tenth of a second on, steel grey."""
-    packed = Image.open(swing_sheet.FOLDER / f"T_FX_Swing_{name}.png")
+    packed = packed_sheet(name)
     young = [white_share(name, packed, index) for index in (1, 2)]              # 0.0375 and 0.056 s
     old = [white_share(name, packed, index) for index in (5, 6, 7)]             # 0.11 to 0.15 s
     assert all(0.12 <= one <= 0.40 for one in young), young

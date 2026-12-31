@@ -101,7 +101,7 @@
       "asset": "DT_EnemyArchetypes",
       "csv": "EnemyArchetypes.csv",
       "rows": 25,
-      "csv_sha256": "195ac80d083ca4c5319724a9d169b18d36ad39b44c306faf21c10577b4f4bf91"
+      "csv_sha256": "3aec0e15922bcb6bb35aafdf70c3c4e0e3d3c7b7f12ead900c4ec0bd108e9970"
     },
     {
       "asset": "DT_EnemyDrops",
@@ -203,7 +203,7 @@
       "asset": "DT_WeaponMeshes",
       "csv": "WeaponMeshes.csv",
       "rows": 70,
-      "csv_sha256": "a6726470677042a1450e0739a2ac1546ddbcde44662a48337a7360c1c2bac166"
+      "csv_sha256": "7598fdaed55fedbc7575c3c098112b7584c17084a9798be111a5aeb30c4e52e3"
     },
     {
       "asset": "DT_WeaponSkills",

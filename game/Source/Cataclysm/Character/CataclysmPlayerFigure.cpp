@@ -171,9 +171,10 @@ namespace CataclysmPlayerFigure
 		 * THE DYE OF RED HAIR, Epic's own `DyeColor` of the cards; every other colour has none (white). Hair's own pigments cannot
 		 * give the copper of the button: the red one takes little more green away than red, so "Red" was golden yellow on the stage at
 		 * every strength of light (the beard 149, 96, 35 of 255). Worked out from the engine's function of the three numbers
-		 * (`GetHairColorFromMelanin`, HairShadingCommon.ush) and that beard: about 150, 72, 32 with this dye. 2026-12-31.
+		 * (`GetHairColorFromMelanin`, HairShadingCommon.ush) and from two pictures of that beard: with (1, 0.036, 0.05) it was 129, 35, 32
+		 * and a mohawk 121, 5, 13, a red no hair grows in; less of the green taken away should give about 149, 71, 32. 2026-12-31.
 		 */
-		const FLinearColor RedDye(1.0f, 0.036f, 0.05f);
+		const FLinearColor RedDye(1.0f, 0.14f, 0.05f);
 		const FName DyedHair(TEXT("Red"));
 
 		/**

@@ -208,7 +208,7 @@ namespace CataclysmPlayerBodiesFilm
 		{
 			return nullptr;
 		}
-		Body->GetCapsuleComponent()->SetCapsuleSize(Player->GetCapsuleComponent()->GetUnscaledCapsuleRadius(), Half);
+		Body->GetCapsuleComponent()->SetCapsuleSize(ACataclysmPlayerCharacter::CapsuleRadiusCm(), Half);
 		// THEY STAND AND WALK SIDE BY SIDE, and must not push each other or the player.
 		Body->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 		Body->bUseControllerRotationYaw = false;

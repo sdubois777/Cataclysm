@@ -2947,8 +2947,11 @@ def one_arc(name: str, spec: dict) -> dict:
 
     faster = min(max(gone(0.8 * life) / gone(WAVE_THERE), 1.0), 2.5)
     stands = f"((0.5 - {part}) * {angle:.4f})"
+    # NOUGHT HAS NO SIGN HERE: what cancels out to nearly nothing came out as "-0.0" on Windows and as "0.0" on GitHub's Linux, and an effect's
+    # mark (`tools/effect_settings.py`) then said it was older than its settings there.
+    along_it, out_of_it = round(along * faster, 1) + 0.0, round(outward * faster, 1) + 0.0
     # TOGETHER, or the quick ones would close the gaps.
-    speed = (f"(float3(sin({stands}), -cos({stands}), 0.0) * {along * faster:.1f} + float3(cos({stands}), sin({stands}), 0.0) * {outward * faster:.1f}) "
+    speed = (f"(float3(sin({stands}), -cos({stands}), 0.0) * {along_it:.1f} + float3(cos({stands}), sin({stands}), 0.0) * {out_of_it:.1f}) "
              f"* (0.9 + 0.2 * frac({NUMBER} * 0.6180340)) + float3(0.0, 0.0, {min(max(rises, -10.0), 25.0):.1f})")
     shows = f"(Particles.Age < frac({NUMBER} * 0.37) * 0.1 ? 0.0 : {ARC_SMOKE if spec['material'] == 'MI_FX_Smoke' else ARC_COVERS} * (0.6 + 0.4 * frac({NUMBER} * 0.5698403)))"
     waits = WAITS.match(spec["alpha"])
