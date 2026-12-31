@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-31 — A dead character falls: the engine's physics takes its body over near the end of the death movement, with that movement's speed
+
+**The owner, 2026-12-31, 08:41:** "let's just add a backlog item and move on" for small points of the look; a dead character that stood bent over on its
+feet for a second is not one of them, because every death shows it.
+
+1. **The six death movements end with the body on its feet, bent over** (they last 0.93 to 1.13 s). Shortly before such a movement ends the engine's physics
+   takes the body over and lets it fall (`ACataclysmPlayerCharacter::LetTheBodyFall`); it lies until the character comes back after 3 s.
+2. **Its parts are in the physics scene from the first moment of the movement** and follow it (`GiveTheBodyItsParts`). Made only at the moment they are let
+   go, they had no speed: the body stood bent for about a second before it dropped, in the first films of this day.
+3. **The body meets only what stands still:** floors, walls, stairs, islands. It pushes no creature and stops no shot, and no blow, cursor or search finds it.
+4. **At the return the body is taken out of the physics scene** and hangs on its capsule as before (`TakeTheBodyUpAgain`).
+
+**This answers the older entry on the body parts of all characters** ("IF THE GAME EVER HAS RAGDOLLS, this has to be looked at again"): the parts of a body are
+handed over once a frame here, and a body let go this way keeps the movement's speed, because its parts have followed the movement for most of a second by then.
+
+**Seen and tested:** filmed for a man and a woman, who stagger back, double over and lie on the floor in one movement;
+`Cataclysm.PlayerDeath.TheDeadBodyLiesOnTheFloorAndIsTheCharactersAgainWhenItComesBack` measures it.
+That test's world had stood still for part of this day: `UWorld::CreateWorld` switches the simulation off, and in an editor the physics step runs when either
+the simulation or the trace collision is switched on. It now switches the first on and says when its world does not step.
+
+**Not proved.** How a body falls on stairs, at the edge of a pit and beside a wall was not filmed. Creatures still fall by their own movements.
+
+---
+
 ## 2026-12-31 — Each of the 18 rings, necklaces and relics has a picture of its own, taken from a detailed model that is never a mesh of the game
 
 **Affects:** `docs/Inventory_Screen_Design.md`, "What a cell shows", where it said that jewellery comes after the weapons.
@@ -31,7 +55,7 @@ Last Epoch's relics (https://lastepoch.fandom.com/wiki/Relics) stand upright wit
 is, was a judgement of our own.
 
 **Not proved, and for the backlog.** At most three attempts each, by the owner's rule above:
-- The pictures were not seen in the game: they are not imported yet.
+- All 18 were seen in the game's inventory at 1920 by 1080 (2026-12-31, 13:19): each fills its square and is told apart there. In play nobody has seen them.
 - Relic_Totem: its faces are soft and a little like a cartoon, and the bone covers the lowest one's mouth.
 - Relic_Idol: at 48 dots its body is a dark lump under the horns.
 - Necklace_Amulet: its blue stone is more even and brighter than the other stones.

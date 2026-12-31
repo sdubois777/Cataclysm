@@ -307,6 +307,10 @@ CATACLYSM_DEATH_FALL_TEST(FCataclysmDeadBodyLiesTest, "Cataclysm.PlayerDeath.The
 	// even when it collides with nothing (`UPrimitiveComponent::ShouldCreatePhysicsState`); a map that is loaded and the finished
 	// game do not. Without this line a living figure has its 22 bodies here and none in play. 2026-12-31.
 	World->bEnableTraceCollision = false;
+	// AND ITS PHYSICS IS STEPPED, as a map's is. `CreateWorld` switches that off, and the step ran here through the flag above alone: either
+	// of the two has it run (`UWorld::SetupPhysicsTickFunctions`, `PhysLevel.cpp` line 149). Without it no part follows its clip and none
+	// falls: on 2026-12-31 the three bodies stood 155 to 163 cm high here, 2.7 s after a death that a film showed lying down.
+	World->bShouldSimulatePhysics = true;
 
 	// A FLOOR OF THE GAME'S KIND: the cube every floor is made of, of the profile every floor has, 60 m wide, its top at nought.
 	AStaticMeshActor* const Floor = World->SpawnActor<AStaticMeshActor>(FVector(0.0f, 0.0f, -50.0f), FRotator::ZeroRotator);
@@ -361,6 +365,7 @@ CATACLYSM_DEATH_FALL_TEST(FCataclysmDeadBodyLiesTest, "Cataclysm.PlayerDeath.The
 		};
 		// THEY COME TO STAND ON THE FLOOR FIRST.
 		Frames(20);
+		TestTrue(TEXT("set-up: this world steps its physics"), World->EndPhysicsTickFunction.IsTickFunctionRegistered());
 		TArray<FTransform> Hung;
 		for (const TPair<FString, ACataclysmPlayerCharacter*>& One : People)
 		{
