@@ -50,6 +50,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual bool IsPlayingAOneShot() const override;
 	virtual float PlayFlinchClip(UAnimSequence* Clip) override;
+
+	/** The files of what its attacks show beside its own body: a tear, a nail. Things, whether or not they have bones. */
+	const TArray<const TCHAR*>& ThingsItsBlowsShow() const { return BlowThings; }
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 
 	/** A body made with a movement for a stun goes down by itself. */
