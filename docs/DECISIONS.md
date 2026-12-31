@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — Four more armor bases, 130 in all: the Casque, the Shawl, the Wrappings and the Footwraps, so every armor slot has six
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Item Bases and Implicits, Drop Rates, Item Rarities), `docs/Inventory_Screen_Design.md`,
+`docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Item Bases), `game/Data/ItemBases.csv`, `sim/cataclysm_sim/affixes.py`,
+`game/Source/Cataclysm/Tests/CataclysmItemBasesTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmForgeBaseChangeTests.cpp`,
+`tools/tests/test_the_126_item_bases.py`.
+
+**The owner, 2026-12-30, about 18:46:** "Do you think we need more looks than that? For instance armors generally have base affixes like:
+health, health and armor, health and es, health and evasion, repeated for every combo in that kinda way." The coordinating session answered:
+no more looks, but four more bases. **The owner, about 18:58: "ok, your recommendations on the bases work for me".**
+
+**Why.** The gear's models are made in six looks, and a look has to be a whole outfit: head, shoulders, chest, gloves, belt, pants and boots.
+The look of armor and health mixed had no helmet, and the look of the minion builds had no shoulders, pants or boots. The four fill those
+places, and every armor slot now has six bases, inside the owner's own "4-6 different bases for each type of item" (2026-12-25).
+
+| Base | Slot | At +0 | At +10 | Taken from |
+|---|---|---|---|---|
+| Casque | Head | 40 armor, 14 health | 100 armor, 35 health | half the Helm, half the Visage's health, as the Carapace is made |
+| Shawl | Shoulders | 10% minion damage | 25% | the Bindings |
+| Wrappings | Pants | 26 health, 6% minion health | 65 health, 15% | half the Kilt; the Bonecoat's minion health |
+| Footwraps | Boots | 2% movement speed, 3% minion attack speed | 5%, 8% | the Sabatons' speed; under the Talisman's 4 and 10% |
+
+**No base joins evasion or energy shield to another defense**, which the owner's question named: helmets, chests and shoulders can roll health,
+armor and energy shield as random stats whatever their base.
+
+**The shoulders were to be the Shroud.** The skill Grave Shroud has that word and enchantments name it, so they are the Shawl. No item, set,
+skill, enemy, modifier or affix word uses any of the four names.
+
+**The measure: the best full minion set may deal at most 8% more minion damage a second than before.** Worked out as for the page of 126,
+with the project's combat numbers and a full set of minion affixes, not played:
+
+| Difficulty tier | More minion damage a second | Shawl alone | Footwraps alone |
+|---|---|---|---|
+| 1 | 6.3% | 3.6% | 2.6% |
+| 4 | 5.9% | 2.9% | 2.9% |
+| 8 | 5.3% | 2.2% | 3.0% |
+
+The same calculation gives the page's own 69%, 51% and 37% for the minion bases of that morning. **With no minion affix on any piece the four
+bases' share is larger, 9.8%, 12.2% and 14.5%**, because increases add up and there are fewer of them; the page did not count it that way.
+
+**What follows without new code.** A drop picks the slot first, so a certain helmet, pair of shoulders, pants or boots is 1 gear drop in 66
+(11 x 6) where it was 1 in 55; weapons are untouched. The forge's Change Base reads its list from the table, so it offers the four to every
+piece of their slots. A saved item holds its base's row name, and none was renamed or changed. The gear model count is 130. Until one of the
+four has a model or a picture of its own it is shown as every other base without one is.
+
+**What other games do** is in the entry on the 126 bases, further down on this page of the log; nothing was looked up again for four more
+rows of the same shape. The numbers are judgements, taken from bases the owner had approved.
+
+**NOT PROVED.** No Unreal build or test ran for this change. Nobody has played the four.
+
+---
+
 ## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
