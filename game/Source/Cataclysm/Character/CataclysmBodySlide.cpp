@@ -3,6 +3,7 @@
 #include "Character/CataclysmBodySlide.h"
 
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmSeenBody.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -257,9 +258,17 @@ void FCataclysmBodySlide::From(AActor* Moved, const FVector& Before)
 	Its.Start = Way;
 	Its.Seconds = bHeaved ? HeaveSeconds : SecondsFor(Way.Size());
 	Its.BeganAt = World->GetTimeSeconds();
-	if (Leans)
+	if (Leans && bHeaved)
 	{
-		Leans->GetsUpAt = Its.BeganAt + (bHeaved ? HeaveSeconds : 0.0f);
+		// SLAMMED DOWN, IT LIES ON ITS BACK: it goes all the way over while it is in the air, lies as it landed, and only then gets up.
+		Leans->From = Leans->Share;
+		Leans->Most = 1.0f;
+		Leans->FallsAt = Its.BeganAt;
+		Leans->GetsUpAt = Its.BeganAt + HeaveSeconds + LiesSlammedSeconds;
+	}
+	else if (Leans)
+	{
+		Leans->GetsUpAt = Its.BeganAt;
 	}
 	// THIS FRAME TOO, or the body is seen for one picture where it ends.
 	MoveTheBody(*Enemy, Its, Way);
@@ -454,9 +463,10 @@ void FCataclysmBodySlide::EndLean(const AActor* Dragged)
 
 FVector FCataclysmBodySlide::ChestSeenAt(const AActor& One)
 {
-	// A THIRD OF THE WAY FROM THE MIDDLE TO THE TOP OF ITS HEAD.
+	// A THIRD OF THE WAY FROM THE MIDDLE TO THE TOP OF ITS HEAD, OF THE BODY THAT IS SEEN (2026-12-30): a hound's chest was 143 cm over the floor, above
+	// its back. The same as ever for one that states no height.
 	const double Size = FMath::Max(One.GetActorScale3D().Z, 0.01);
-	const FVector Chest(0.0, 0.0, One.GetSimpleCollisionHalfHeight() / Size * 0.35);
+	const FVector Chest(0.0, 0.0, (FCataclysmSeenBody::MiddleOverTheCapsulesCm(One) + FCataclysmSeenBody::HeightCm(One) * 0.5 * 0.35) / Size);
 	return One.GetActorTransform().TransformPosition(TransformNow(&One).TransformPosition(Chest));
 }
 

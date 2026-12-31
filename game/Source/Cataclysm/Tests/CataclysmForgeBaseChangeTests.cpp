@@ -50,7 +50,7 @@
  * built-in stats do, at the piece's own upgrade level. The scene is `CataclysmForgeDamageTypesTests.cpp`'s, copied into
  * this file's namespace because the module is built in unity files.
  *
- * THESE TESTS NEED `DT_ItemBases` AND `DT_ForgeOperations` BUILT FROM THE 126 BASES AND THE NEW ROW: with the row
+ * THESE TESTS NEED `DT_ItemBases` AND `DT_ForgeOperations` BUILT FROM THE 130 BASES AND THE NEW ROW: with the row
  * missing the forge logs an error and falls back on the constant, and a logged error fails a test.
  */
 namespace CataclysmForgeBaseChangeTest
@@ -295,8 +295,20 @@ bool FCataclysmForgeBaseChangeRuleTest::RunTest(const FString&)
 							*Names(UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Helm)),
 							*Names(UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Falchion)),
 							*Names(UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Greatsword))));
-	TestEqual(TEXT("the head's five"), Names(UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Helm)),
-			  FString(TEXT("Head_Circlet, Head_Diadem, Head_Helm, Head_Hood, Head_Visage")));
+	TestEqual(TEXT("the head's six"), Names(UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Helm)),
+			  FString(TEXT("Head_Casque, Head_Circlet, Head_Diadem, Head_Helm, Head_Hood, Head_Visage")));
+	// THE FOUR BASES THE OWNER APPROVED ON THE EVENING OF 2026-12-30 are offered to a piece of before, and the way back.
+	const TPair<const TCHAR*, const TCHAR*> ThatEvening[] = {
+		{TEXT("Head_Helm"), TEXT("Head_Casque")}, {TEXT("Shoulders_Mantle"), TEXT("Shoulders_Shawl")},
+		{TEXT("Pants_Kilt"), TEXT("Pants_Wrappings")}, {TEXT("Boots_Sabatons"), TEXT("Boots_Footwraps")}};
+	for (const TPair<const TCHAR*, const TCHAR*>& Each : ThatEvening)
+	{
+		const FName Before(Each.Key);
+		const FName Added(Each.Value);
+		TestTrue(*FString::Printf(TEXT("**%s is among the bases of %s, and the forge makes it**"), Each.Value, Each.Key),
+				 UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Before).Contains(Added) && Rule(Piece(Before), Added).bPossible);
+		TestTrue(*FString::Printf(TEXT("and %s can become %s"), Each.Value, Each.Key), Rule(Piece(Added), Before).bPossible);
+	}
 	TestEqual(TEXT("the sword's five, asked of any of them"), Names(UCataclysmItemModifiers::BasesOfTheKindOf(Bases, Falchion)),
 			  FString(TEXT("Weapon_Sword, Weapon_Sword_Broadsword, Weapon_Sword_Falchion, Weapon_Sword_Flayer, "
 						   "Weapon_Sword_Rune_Sword")));
@@ -719,9 +731,9 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	const TArray<FCataclysmForgeBaseAction> Shown = Screen->BaseActionsShown();
 	const FString ShownNames =
 		FString::JoinBy(Shown, TEXT(" | "), [](const FCataclysmForgeBaseAction& Each) { return Each.Label; });
-	TestEqual(TEXT("**all five bases of the head, today's first**"), ShownNames,
-			  FString(TEXT("Helm | Circlet | Diadem | Hood | Visage")));
-	TestTrue(TEXT("the first is marked as the piece's own"), Shown.Num() == 5 && Shown[0].bToday && !Shown[1].bToday);
+	TestEqual(TEXT("**all six bases of the head, today's first**"), ShownNames,
+			  FString(TEXT("Helm | Casque | Circlet | Diadem | Hood | Visage")));
+	TestTrue(TEXT("the first is marked as the piece's own"), Shown.Num() == 6 && Shown[0].bToday && !Shown[1].bToday);
 
 	// ON THE SCREEN AT ONCE: the heading, the line for today's base, then for each other base its row and its stats.
 	const TArray<FCataclysmCraftRow> Rows = Screen->RowsShown();
@@ -735,15 +747,15 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("SCREEN: %s"), *FString::Join(Under, TEXT(" / "))));
 	TestTrue(TEXT("the family's heading"), Heading != INDEX_NONE && Rows[Heading].Label == TEXT("CHANGE BASE"));
-	if (!TestEqual(TEXT("**nine lines under it: today's, and a row and its stats for each of the four**"), Under.Num(), 9))
+	if (!TestEqual(TEXT("**eleven lines under it: today's, and a row and its stats for each of the five**"), Under.Num(), 11))
 	{
 		return false;
 	}
 	TestEqual(TEXT("today's base and what it grants"), Under[0], FString(TEXT("Base now: Helm: +80 to armor")));
-	TestEqual(TEXT("a row a press reaches"), Under[5], FString(TEXT("[Hood]")));
-	TestEqual(TEXT("and its stats beside today's under it"), Under[6], FString(TEXT("+2% to evasion, new; loses +80 to armor")));
+	TestEqual(TEXT("a row a press reaches"), Under[7], FString(TEXT("[Hood]")));
+	TestEqual(TEXT("and its stats beside today's under it"), Under[8], FString(TEXT("+2% to evasion, new; loses +80 to armor")));
 	const FCataclysmCraftRow& TodayLine = Rows[Heading + 1];
-	const FCataclysmCraftRow& HoodStats = Rows[Heading + 7];
+	const FCataclysmCraftRow& HoodStats = Rows[Heading + 9];
 	TestTrue(TEXT("today's line is a line of words in the ink colour"), TodayLine.bDetail && TodayLine.bInInk);
 	TestTrue(TEXT("a base's stats are a quiet one"), HoodStats.bDetail && !HoodStats.bInInk);
 	int64 GoldShown = 0;
@@ -803,12 +815,12 @@ bool FCataclysmForgeBaseChangeScreenTest::RunTest(const FString&)
 	const TArray<FCataclysmForgeBaseAction> Now = Screen->BaseActionsShown();
 	TestEqual(TEXT("the list follows the piece"),
 			  FString::JoinBy(Now, TEXT(" | "), [](const FCataclysmForgeBaseAction& Each) { return Each.Label; }),
-			  FString(TEXT("Visage | Circlet | Diadem | Helm | Hood")));
+			  FString(TEXT("Visage | Casque | Circlet | Diadem | Helm | Hood")));
 	return true;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// FB7. The words: no text of this craft puts "a" or "an" before a base's name, for each of the 126 bases.
+// FB7. The words: no text of this craft puts "a" or "an" before a base's name, for each of the 130 bases.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeBaseChangeNoArticleTest,
 	"Cataclysm.ForgeBaseChange.NoTextPutsAnArticleBeforeABasesName",
@@ -834,7 +846,7 @@ bool FCataclysmForgeBaseChangeNoArticleTest::RunTest(const FString&)
 	TestTrue(TEXT("CONTROL: and at its start"), HasArticleBefore(TEXT("An Amulet cannot"), TEXT("Amulet")));
 
 	const TArray<FName> All = Bases->GetRowNames();
-	TestEqual(TEXT("126 bases are read"), All.Num(), 126);
+	TestEqual(TEXT("130 bases are read"), All.Num(), 130);
 	int32 Read = 0;
 	for (const FName& From : All)
 	{
@@ -967,7 +979,7 @@ bool FCataclysmForgeBaseChangeTooLittleGoldTest::RunTest(const FString&)
 		TestFalse(*FString::Printf(TEXT("%s has no reason of its own"), *Each.Label), Row->IsReasonShown());
 		TestEqual(*FString::Printf(TEXT("%s is greyed"), *Each.Label), Row->ActionColourShown(), CataclysmCraftingLook::Greyed());
 	}
-	TestEqual(TEXT("four bases are offered"), Offered, 4);
+	TestEqual(TEXT("five bases are offered"), Offered, 5);
 	// A PRESS STILL SAYS WHY, and asks nothing.
 	Screen->ClickActionForTests(HoodButton);
 	TestEqual(TEXT("a press says why"), Screen->MessageText(), Why);

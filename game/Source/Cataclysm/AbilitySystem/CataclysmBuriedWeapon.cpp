@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 // For the ailment a throwing row states, laid on each new host. Issue #2885.
+#include "Character/CataclysmSeenBody.h"
 #include "AbilitySystem/CataclysmAilments.h"
 // For the colour of what the throwing skill shows on it, and those looks. 2026-12-23.
 #include "AbilitySystem/CataclysmCastEffect.h"
@@ -282,7 +283,8 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContai
 
 	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, WITH ITS STRIKING PART
 	// THERE (2026-12-23) and not its grip: an axe's edge in the body and its haft leaning back out of it, a blade's point in it.
-	const FVector Middle = Host->GetActorLocation();
+	// OF THE BODY THAT IS SEEN (2026-12-30): it hung 12 cm over a hound's back and 5 over an Imp's head.
+	const FVector Middle = FCataclysmSeenBody::OnTheSeen(*Host, Host->GetActorLocation());
 	FVector Toward = Middle - CameFrom;
 	Toward.Z = 0.0f;
 	if (!Toward.Normalize())
@@ -292,7 +294,7 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContai
 	float BodyRadius = 0.0f;
 	float BodyHalfHeight = 0.0f;
 	Host->GetSimpleCollisionCylinder(BodyRadius, BodyHalfHeight);
-	const FVector Where = Middle - Toward * BodyRadius * (2.0f / 3.0f) + FVector(0.0f, 0.0f, BodyHalfHeight / 3.0f);
+	const FVector Where = Middle - Toward * BodyRadius * (2.0f / 3.0f) + FVector(0.0f, 0.0f, FCataclysmSeenBody::HeightCm(*Host) / 6.0f);
 	// ON THE PART OF THE BODY IT IS IN, and not on the creature's middle, which stays upright while the body is thrown down.
 	FName Bone = NAME_None;
 	if (USceneComponent* const Part = PartNearest(*Host, Where, Bone))

@@ -67,8 +67,8 @@ smallest grid that holds a two-handed weapon, would hold about 14 items and woul
 cut the carrying capacity the design tuned by seventy per cent without anyone
 deciding to.
 
-**The grid holds the same 48 items with 126 bases, counted the way an item
-drops.** Since 2026-12-30 the game has 126 item bases, 70 of them weapons, and
+**The grid holds the same 48 items with 130 bases, counted the way an item
+drops.** Since 2026-12-30 the game has 130 item bases, 70 of them weapons, and
 counting each base once no longer says what a bag holds. A drop picks its slot
 first, a weapon then its weapon type, and only then the base, each an even pick;
 and every base of a slot, and every base of a weapon type, has the same

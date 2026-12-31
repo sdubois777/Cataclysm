@@ -183,7 +183,7 @@ void ACataclysmChampionCharacter::RunBetweenTheSwords(const AActor* Target)
 	const FVector AtBodyHeight(0.0, 0.0, 90.0);
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(ReturnTags);
 	LastRunCaught = 0;
-	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), this, LaneFrom + AtBodyHeight, LaneTo + AtBodyHeight,
+	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInMarkedLane(GetWorld(), this, LaneFrom + AtBodyHeight, LaneTo + AtBodyHeight,
 																  RunHalfWidthCm))
 	{
 		UCataclysmSkillEffects::ApplyHit(this, Caught, RunDamagePercent, HitTags);

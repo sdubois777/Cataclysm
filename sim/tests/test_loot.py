@@ -1334,8 +1334,8 @@ def test_a_ring_is_no_likelier_than_a_helmet_even_though_eight_are_worn():
 def test_a_weapon_is_not_a_quarter_of_every_drop():
     """Uniform over SLOTS, not over bases. There were 14 weapon bases against
     four for most slots, so drawing from all 55 bases would have given a weapon
-    about a quarter of the time. Since the 126 bases of 2026-12-30 there are 70
-    against five or six, and it would be more than half."""
+    about a quarter of the time. Since the bases of 2026-12-30 there are 70
+    against six, and it would be more than half."""
     rng = random.Random(6)
     seen = collections.Counter(loot.roll_slot(rng) for _ in range(11000))
     assert seen["Weapon"] / 11000 == pytest.approx(1 / 11, rel=0.15)

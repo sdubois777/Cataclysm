@@ -1499,8 +1499,8 @@ public:
 	TSubclassOf<ACataclysmEnemyCharacter> ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung) const;
 
 	/**
-	 * ONE ANGLER'S PULL AT A TIME: whether one may begin now, and that one has begun, which keeps every other from beginning
-	 * for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23.
+	 * ONE PULL AT A TIME, an Angler's or a Nailer's chains: whether one may begin now, and that one has begun, which keeps
+	 * every other from beginning for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23; `ACataclysmNailerCharacter`.
 	 */
 	bool APullMayBegin() const;
 	void NoteAPull(float Seconds);
@@ -4187,6 +4187,9 @@ public:
 	 * for one out of each dark seal. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
 	 */
 	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
+
+	/** The same of any creature, which is then not counted among the voidlings: a Walking Grave's Unburied, 2026-12-24. */
+	ACataclysmEnemyCharacter* RaiseACommon(ECataclysmDungeonCreature Creature, const FVector& Where);
 
 	/**
 	 * A Common of `Living`'s kind on the nearest cell beside it, on the floor's list: the second half of a creature that

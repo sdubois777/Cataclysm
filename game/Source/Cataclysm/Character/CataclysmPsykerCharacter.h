@@ -695,6 +695,9 @@ public:
 	/** How far its body rises in the world while it flies: `PsykerHoverHeightCm`, at any size. Read by tests. */
 	float HoverRiseInTheWorldCm() const;
 
+	/** What strikes it in the air is drawn on the body up there, and not at the capsule it left on the floor. */
+	virtual float SeenRisenCm() const override { return HoverRiseInTheWorldCm(); }
+
 	/** How far its mesh's feet stand above the floor under its capsule, measured from the two components as they are
 	 *  now: about `PsykerHoverHeightCm` while it flies, about nought on the ground. PUBLIC FOR TESTS. */
 	float FeetAboveTheFloorCm() const;
@@ -1248,9 +1251,6 @@ protected:
 private:
 	/** When the path was last sampled, in world seconds. */
 	float LastPathSampleSeconds = -1.0f;
-
-	/** Hides it, with no body and no movement, or shows it again where it is. */
-	void HideWhileSplit(bool bHide);
 
 	/** Takes Psychic Pressure's ring away: while it is dead, and while it is split into bodies, which strike with
 	 *  no pressure. */

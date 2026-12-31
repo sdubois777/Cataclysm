@@ -8,6 +8,7 @@
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -123,6 +124,7 @@
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmWarCunningLooks.h"
+#include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "Character/CataclysmKneel.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -6661,6 +6663,23 @@ void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) 
 	// axe passed 1.5 m from enemies it struck.
 	const bool bGrows = Shot && Shot->bPierces && Params.RadiusCm > 0.0f && DrawsItsOwnEffects();
 	DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow, bGrows ? Shot->BodyRadiusCm / Params.RadiusCm : 1.0f);
+	EmptyTheHandThatThrew(Shot);
+}
+
+void UCataclysmSkillTemplate::EmptyTheHandThatThrew(const AActor* Flies) const
+{
+	// THE BODY'S OWN THROW ONLY: a trap, a gadget and a copy throw one of their own, and the user's stays where it is. AND ONLY THE WEAPON IN THE
+	// HAND: a throwing sword, an axe off the rack and a knife of no steel leave it there (`FCataclysmEmptyHand::ThrowsItsOwn`).
+	const ACharacter* const Thrower = bFreeRepeatHasOrigin || CastingDevice() ? nullptr : Cast<ACharacter>(Avatar());
+	if (!Flies || !Thrower || !FCataclysmEmptyHand::ThrowsItsOwn(LooksAs()) || UCataclysmProjectileSkill::ThrownWeaponBaseFor(SkillTags).IsNone())
+	{
+		return;
+	}
+	// THE HAND THAT THREW, and not the other one's weapon (`ACataclysmPlayerCharacter::StrikesFromTheLeft`).
+	if (UStaticMeshComponent* const Held = FCataclysmSkillBodies::WeaponInTheHand(*Thrower, LooksAs()))
+	{
+		FCataclysmEmptyHand::While(*Held, *Flies);
+	}
 }
 
 void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags,
@@ -7322,10 +7341,12 @@ void UCataclysmProjectileSkill::ShowItIsMadeReady(float Seconds)
 	// NOTHING IS MADE READY IN NO TIME (a cast made twice, whose second blow has no wait): what is seen here stays until the blow, and there is
 	// none to take it away.
 	const AActor* const Self = Avatar();
+	ShownReadySeconds = 0.0f;
 	if (!Self || Seconds <= 0.0f || !DrawsItsOwnEffects() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Readies))
 	{
 		return;
 	}
+	ShownReadySeconds = Seconds;
 	FCataclysmVisualPlace Place;
 	Place.At = Params.SpeedCmPerSecond > 0.0f ? CastOrigin() : MarkedPoint;
 	Place.Toward = Params.SpeedCmPerSecond > 0.0f ? MarkedPoint : MarkedPoint + (MarkedPoint - CastOrigin()).GetSafeNormal2D() * 100.0;
@@ -9750,7 +9771,7 @@ void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVe
 	// ITS OWN LOOK IN PLACE OF THE BURST every skill draws.
 	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward, /*Body=*/nullptr, /*bByItself=*/false, ShownReadySeconds);
 		return;
 	}
 	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
@@ -9761,6 +9782,13 @@ void UCataclysmProjectileSkill::DrawWhereAShotBurst(const ACataclysmProjectile& 
 {
 	if (!Avatar() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
 	{
+		return;
+	}
+	if (FCataclysmSkillVisuals::EndsWithItsShot(LooksAs()))
+	{
+		const AActor* const On = Shot.EndedOn();
+		const FVector Ended = On ? FCataclysmBodySlide::SeenAt(*On) : Shot.BurstAt.Get(Shot.GetActorLocation());
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Ended, Ended, On);
 		return;
 	}
 	// A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, though it ended with no burst.
@@ -12216,18 +12244,19 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		CooldownsReturned += RefundCooldown() ? 1 : 0;
 		if (const AActor* Holder = Avatar())
 		{
-			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+			DrawItsOwnEffects(ECataclysmVisualMoment::AsItLands, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 		}
 	}
 
 	// AND ONCE FOR EACH ATTACK THAT LANDS, for a buff that asks for no kind of blow and has a look for it (War's Combat Stance, 2026-12-23):
-	// an attack on five enemies tells this five times.
+	// an attack on five enemies tells this five times. A MOMENT OF ITS OWN, AND NEVER `Hit` (2026-12-30): a buff's `Hit` is what its traps, its echo or
+	// its crows show on the ENEMIES they strike, and Death by a Thousand Cuts drew that at its user's head with every attack.
 	if (const AActor* const Holder = Avatar(); Holder && !RequiresCondition(TEXT("RearHit"))
 		&& (!SpendingSkillNow || AttackShownOf != SpendingSkillNow || AttackShownInUse != SpendingUseNow))
 	{
 		AttackShownOf = SpendingSkillNow;
 		AttackShownInUse = SpendingUseNow;
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+		DrawItsOwnEffects(ECataclysmVisualMoment::AsItLands, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 	}
 
 	// AND A ROW LAYING ITS RIDERS WITH EVERY BLOW LAYS THEM ON WHAT THIS ONE HIT. Issue #2885, the Death draft's N17,
@@ -14670,6 +14699,32 @@ void UCataclysmMovementSkill::HangOnTheSpear(AActor* First, const FVector& From,
 		// ONLY CAUGHT, and not struck: its blow falls where the run ends, and may still be evaded. A load that is slammed is heaved first; one that
 		// is nailed down stays where it hangs.
 		FCataclysmBodySlide::HangOnASpear(One, Hangs - Stands, After, Seconds - After, HeavesItsLoad() ? FCataclysmBodySlide::HeaveHighCm : 0.0f);
+		// ITS FEET TEAR TWO FURROWS INTO THE FLOOR, no faster than it is dragged (the coordinating session, 2026-12-30: "Two irregular, connected furrows").
+		// Until then small marks were laid along the whole way at the end of the run, "like a line of writing".
+		if (DrawsItsOwnEffects())
+		{
+			const double FeetCm = One->GetSimpleCollisionHalfHeight();
+			FCataclysmWarSpearLooks::IsDragged(const_cast<AActor&>(*Self), LooksAs(), Stands - FVector(0.0, 0.0, FeetCm), Hangs - FVector(0.0, 0.0, FeetCm), After,
+											   Seconds - After);
+			// AND THE MOMENT IN WHICH THE SPEAR CATCHES IT is seen on it, away from the runner.
+			TFunction<void()> Caught = [this, Its = TWeakObjectPtr<AActor>(One), Ahead]()
+			{
+				if (Its.IsValid())
+				{
+					const FVector Seen = FCataclysmBodySlide::SeenAt(*Its);
+					DrawItsOwnEffects(ECataclysmVisualMoment::Speared, Seen, Seen + Ahead * 100.0, Its.Get());
+				}
+			};
+			// NOT A TIMER OF NO LENGTH, which the engine takes for none.
+			if (After > UE_KINDA_SMALL_NUMBER)
+			{
+				ShowLater(After, MoveTemp(Caught));
+			}
+			else
+			{
+				Caught();
+			}
+		}
 		OnTheSpear.Add(One);
 		AheadCm += One->GetSimpleCollisionRadius() * 0.4;
 	}
@@ -17877,7 +17932,9 @@ int32 UCataclysmMovementSkill::SetOffTrapsOnArrival(AActor* Self, const TArray<A
 	// (its H4), each at most once in a chain (its H5 (b)). Recorded there; set off by the drain below.
 	TrapsSetOff = ACataclysmMinion::SetOffSkillTrapsNear(Self, &TrapSetOffCentre, Params.SetsOffTrapsWithinCm,
 														 /*bNearestOnly=*/false, /*Except=*/nullptr,
-														 /*bEvenForADeadPlayer=*/false);
+														 /*bEvenForADeadPlayer=*/false,
+														 // SEEN AS THE BODY COMES DOWN ON THEM, and not while it is thrown up.
+														 !OnTheSpear.IsEmpty() && HeavesItsLoad() ? FCataclysmBodySlide::HeaveSeconds : 0.0f);
 	if (TrapsSetOff > 0)
 	{
 		// NOW, OR WHEN THE ACTIVATION THAT LOCKED THE ABILITY LIST ENDS: the drain returns at once under that lock or
@@ -19866,6 +19923,7 @@ void UCataclysmMovementSkill::ThrowTheWeapon()
 	Shot->bStrikesOnlyWhereItLands = true;
 	// DRAWN AS THE WEAPON IN FLIGHT, and gone with the shot when it lands: nothing is left to pick up (ruled 2026-12-13).
 	UCataclysmProjectileSkill::DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow);
+	EmptyTheHandThatThrew(Shot);
 	FCataclysmSkillVisuals::BeginFlight(Self, *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), /*StrikesToEachSideCm=*/0.0f, CastingDevice() != nullptr);
 	Shot->OnFinished.AddUObject(this, &UCataclysmMovementSkill::ThrownWeaponLanded);
 
@@ -21132,6 +21190,8 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		{
 			Machine->StandsReady();
 		}
+		// AND NOT BEFORE THE BLOW THAT BRINGS IT, Iron Fortress's too: "immediately" is from when it stands there.
+		Machine->WaitsForTheBlow(UCataclysmMinionBodyComponent::SecondsUntilItComes(*Machine));
 		// AND THIS SKILL'S ROW TAGS, which the stats naming one machine skill are asked with (Ballista's fan, 2026-12-10).
 		// The row's, not the effective ones a worn tag row may have changed, because rows match row tags.
 		Machine->SummoningSkillTags = bSkillTagsStamped ? StampedSkillTags : SkillTags;
@@ -21312,6 +21372,12 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	DeployLocation = Params.RangeCm > 0.0f
 		? AimedPointWithin(ScaledRangeCm())
 		: Self->GetActorLocation();
+	// ONE MACHINE OF WAR STANDS BEFORE ITS USER AND NOT ON IT (the order of 2026-12-30, from the films: "The player stands INSIDE the machine"). Bolt Turret and
+	// Ballista; a set stands on its ring, and a row with a Range where it is aimed.
+	if (Params.RangeCm <= 0.0f && Params.RingRadiusCm <= 0.0f && Machines == 1 && PlacesAGadget() && DamageTypeName() == FName(TEXT("War")))
+	{
+		DeployLocation = BeforeItsUser(DeployLocation);
+	}
 	DrawItsOwnEffects(ECataclysmVisualMoment::Cast, Self->GetActorLocation(), DeployLocation, Self);
 
 	// EVERY KIND THE ROW NAMES, NOT JUST THE FIRST. Iron Fortress writes
@@ -21369,6 +21435,33 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	// list of what is out, and the cap only works if the same instance is used
 	// next time, which InstancedPerActor guarantees.
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+FVector UCataclysmDeployableSkill::BeforeItsUser(const FVector& Feet) const
+{
+	const AActor* const Self = Avatar();
+	const UWorld* const World = GetWorld();
+	const FVector Ahead = AimDirection().GetSafeNormal2D();
+	if (!Self || !World || Ahead.IsNearlyZero())
+	{
+		return Feet;
+	}
+	const FVector There = LaidFrom(Feet, Ahead, OneMachineStandsAheadCm);
+	// STOPPED SHORT BY A WALL it would stand on its user after all, and with no floor there it would stand over nothing: every test world that builds none.
+	constexpr double ShortByAtMostCm = 1.0;
+	float FloorZ = 0.0f;
+	if (FVector::Dist2D(Feet, There) < OneMachineStandsAheadCm - ShortByAtMostCm || !CataclysmEffectPlacement::FloorSurfaceUnder(World, There, FloorZ))
+	{
+		return Feet;
+	}
+	// AND NOT INTO A BODY that stands there, an enemy's or another machine's.
+	constexpr float BodyCm = 45.0f;
+	FCollisionQueryParams Asked(SCENE_QUERY_STAT(CataclysmOneMachineBeforeItsUser), /*bInTraceComplex=*/false, Self);
+	if (World->OverlapAnyTestByObjectType(There, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(BodyCm), Asked))
+	{
+		return Feet;
+	}
+	return There;
 }
 
 FVector UCataclysmDeployableSkill::PlaceOnTheRing(const FVector& Centre, int32 Index, int32 Count) const
@@ -21448,11 +21541,20 @@ void UCataclysmDeployableSkill::InputPressed(const FGameplayAbilitySpecHandle Ha
 	const TArray<ACataclysmMinion*> Gadgets = GadgetsStanding();
 	const FVector Centre = Self->GetActorLocation();
 	const int32 Count = Gadgets.Num();
+	// THE HANDS HEAVE AT THE ROPES, for a skill that has such a movement, and each machine is seen on its way (`IsPulledHere`).
+	if (ACataclysmCharacterBase* const Player = Count > 0 && FCataclysmSkillMovements::Find(LooksAs(), ECataclysmMovementPart::Otherwise, 0)
+			? Cast<ACataclysmCharacterBase>(Self)
+			: nullptr)
+	{
+		Player->PlaySkillMovement(LooksAs(), ECataclysmMovementPart::Otherwise);
+	}
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
+		const FVector StoodAt = Gadgets[Index]->GetActorLocation();
 		const float Radians = 2.0f * UE_PI * static_cast<float>(Index) / static_cast<float>(Count);
 		Gadgets[Index]->MoveGadgetTo(
 			Centre + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * ACataclysmMinion::GadgetMoveRingRadiusCm);
+		UCataclysmMinionBodyComponent::IsPulledHere(*Gadgets[Index], StoodAt);
 		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Gadgets[Index]))
 		{
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),

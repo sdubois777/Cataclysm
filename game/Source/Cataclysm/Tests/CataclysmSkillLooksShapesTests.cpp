@@ -1189,7 +1189,9 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
 	const TCHAR* const Stance = TEXT("War_Sword_Support");
 	const TCHAR* const Guard = TEXT("War_Shield_Support");
-	Give(Answer, Stance, {EMoment::Hit}, ESize::Body);
+	// WHAT A BUFF SHOWS ON ITS USER AS AN ATTACK LANDS IS `AsItLands` since 2026-12-30, and never `Hit`: a buff's `Hit` is what its traps, its echo or
+	// its crows show on the enemies they strike (`Cataclysm.SeenBody.WhatIsMeantForEnemiesIsNeverDrawnAtThePlayer`). This test still asked for `Hit`.
+	Give(Answer, Stance, {EMoment::AsItLands, EMoment::Hit}, ESize::Body);
 	Give(Answer, Guard, {EMoment::Blocked, EMoment::Spent}, ESize::Body);
 	FUser User(World, TEXT("Sword"));
 	UCataclysmSkillTemplate* Strike = User.System ? User.Learn(TEXT("War_Sword_Heavy")) : nullptr;
@@ -1209,17 +1211,19 @@ bool FCataclysmLooksWarBuffsTest::RunTest(const FString&)
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 1.0f);
-	TestEqual(TEXT("CONTROL: nothing without an attack"), AskedOf(Answer, Stance, EMoment::Hit).Num(), 0);
+	TestEqual(TEXT("CONTROL: nothing without an attack"), AskedOf(Answer, Stance, EMoment::AsItLands).Num(), 0);
 	if (!TestTrue(TEXT("set-up: Rending Strike"), User.UseAimedAt(*Strike, Ahead)))
 	{
 		return false;
 	}
 	CataclysmTestWorld::RunClock(World, 2.0f);
-	const auto Shown = EffectsOf(AskedOf(Answer, Stance, EMoment::Hit));
+	const auto Shown = EffectsOf(AskedOf(Answer, Stance, EMoment::AsItLands));
 	if (TestEqual(TEXT("**ONCE FOR AN ATTACK THAT STRUCK TWO**"), Shown.Num(), 1))
 	{
 		TestTrue(TEXT("on the user"), Shown[0].Body.Get() == User.Character);
 	}
+	TestFalse(TEXT("**AND NEVER AS A HIT ON ITS USER**, though it has a look for one"),
+			  AskedOf(Answer, Stance, EMoment::Hit).ContainsByPredicate([&User](const FCataclysmSkillVisuals::FAsked& One) { return One.Body.Get() == User.Character; }));
 
 	if (!TestTrue(TEXT("set-up: Braced Guard"), User.UseAimedAt(*Guards, Ahead)))
 	{
@@ -2378,9 +2382,17 @@ bool FCataclysmLooksNailDownCarriesTest::RunTest(const FString&)
 			const double AheadCm = Lies.X - Scene.User.Character->GetActorLocation().X;
 			TestTrue(*FString::Printf(TEXT("**AND LAID IT AHEAD OF THE RUNNER** (%.0f cm)"), AheadCm), AheadCm > 0.6 * M && AheadCm < 1.6 * M);
 			TestTrue(TEXT("**WHO HAS NOT TURNED ROUND**"), Scene.User.Character->GetActorForwardVector().X > 0.9);
-			// WHAT IS SEEN OF THE BLOW, for a skill whose own effects are made.
+			// WHAT IS SEEN OF THE BLOW, for a skill whose own effects are made: ONE EFFECT ON THE BODY. WHAT ELSE THAT BLOW SHOWS IS NO SECOND BLOW. Cavalry
+			// Charge breaks the stone under whom it slams down (`FCataclysmWarSpearLooks`), a look that is no effect and is asked for with the same blow.
+			// Until 2026-12-30 this counted every look of the moment, and found two where one blow had also broken the floor.
+			const auto Effects = Hits.FilterByPredicate([](const FCataclysmSkillVisuals::FAsked& One) { return One.Path != nullptr; });
 			TestTrue(TEXT("**STRUCK WHERE IT LIES, ONCE**"),
-					 FCataclysmSkillVisuals::HasFor(Scene.Row, EMoment::Hit) ? Hits.Num() == 1 && FVector::Dist2D(Hits[0].At, Lies) < 0.5f * M : Hits.IsEmpty());
+					 FCataclysmSkillVisuals::HasFor(Scene.Row, EMoment::Hit) ? Effects.Num() == 1 && FVector::Dist2D(Effects[0].At, Lies) < 0.5f * M : Hits.IsEmpty());
+			TestFalse(TEXT("and whatever else that blow shows is on the same body, where it lies"),
+					  Hits.ContainsByPredicate([Enemy, &Lies](const FCataclysmSkillVisuals::FAsked& One)
+					  {
+						  return One.Body.Get() != Enemy || FVector::Dist2D(One.At, Lies) >= 0.5f * M;
+					  }));
 		}
 		TestTrue(TEXT("**AND AT THE END IT IS SEEN WHERE IT IS**"), FCataclysmBodySlide::OffsetNow(Enemy).IsNearlyZero(0.1) && !FCataclysmBodySlide::HangsOnASpear(Enemy));
 	}

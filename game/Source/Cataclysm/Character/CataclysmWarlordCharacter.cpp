@@ -1994,9 +1994,10 @@ void ACataclysmWarlordCharacter::ShowTheMakeWayRing()
 	{
 		Shown->Dismiss();
 	}
-	// THE PSYKER'S PSYCHIC PRESSURE RING'S COLOUR: both are a ring that follows a boss and hurts inside it (ruling M5).
+	// IN THE TELEGRAPH'S RED (the owner, 2026-12-30): where an enemy's blow lands is red in this game, and his blade lands in all of it every half
+	// second. Until then it was the violet of the Psyker's Psychic Pressure (ruling M5), which read as something other than a blow.
 	SpinRing = ACataclysmTelegraphMarker::ShowAuraRing(this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()),
-													   MakeWayRadiusCm, ACataclysmPsykerCharacter::PsychicPressureRingColourHex);
+													   MakeWayRadiusCm, ACataclysmTelegraphMarker::DesignedRingHex);
 	bMakeWayShown = true;
 }
 

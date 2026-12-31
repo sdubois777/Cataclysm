@@ -168,13 +168,16 @@ Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
 return To - P;
 """
 #: THE HOLE FALLS OPEN FROM ITS MIDDLE and closes to it. `Shape` is its depth and how wide it is. It lies one centimetre over the floor and
-#: its edge stays under three, because an enemy's warning is drawn over that height and must never be covered.
+#: its edge stays under three, because an enemy's warning is drawn over that height and must never be covered. ITS THIRD NUMBER ABOVE 4 SAYS THAT SLIME POURS
+#: INTO IT (`FCataclysmVoidFormAsk::bSlimePoursIn`, Gravity Well): then its edge is jagged by no lot of its own, so that the streams on the floor
+#: (`STREAMS` in `generate_hurting_floor.py`) can end exactly at it, and its wall shows what runs over.
 THROAT = AGE + """
 float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
 float r = saturate(t / 0.22) - 1;
 float Open = saturate(1 + 2.4 * r * r * r + 1.4 * r * r) * smoothstep(0.0, 0.4, Left);
 float R = 0.5 * Shape.y * Open * (1 + 0.012 * sin(Now * 2.3 + Seed * 9));
-float Jag = 1 + 0.05 * sin(Turn * 3 + Seed * 40) + 0.03 * sin(Turn * 7 + Seed * 23);
+bool Pours = Shape.z > 4;
+float Its = Pours ? 0 : Seed, Jag = 1 + 0.05 * sin(Turn * 3 + Its * 40) + 0.03 * sin(Turn * 7 + Its * 23);
 float3 To;
 if (UV.y < 1.5)
 {
@@ -182,7 +185,8 @@ if (UV.y < 1.5)
     float Fat = Shape.y * 0.055 * (0.3 + 0.7 * Open) * (1 + 0.5 * sin(Turn * 9 + Seed * 20) * sin(Turn * 14 + Now * 0.8)) * saturate(Open * 8);
     Bent = normalize(float3(c * cos(b), -s * cos(b), 1.4 * sin(b)));
     To = float3(c, -s, 0) * (R * Jag + Fat * (cos(b) + 0.35)) + float3(0, 0, 0.6 + min(0.35 * Fat, 1.9) * sin(b));
-    On = float2(UV.y, UV.x * max(round(Shape.y / 14), 3));
+    // NO MORE THAN FIVE FOLDS ROUND IT, however large it is: as many as fit lay like the teeth of a zip round Gravity Well (2026-12-30).
+    On = float2(UV.y, UV.x * clamp(round(Shape.y / 14), 3, 5));
 }
 else
 {
@@ -190,7 +194,7 @@ else
     Bent = float3(0, 0, 1);
     On = To.xy;
 }
-Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + clamp(Shape.x, 0, 1000) / 1000, R);
+Told = float4(See, t, UV.y < 1.5 ? 0 : (Pours ? 3 : 1) + clamp(Shape.x, 0, 1000) / 1000, R);
 return To - P;
 """
 #: STRANDS OF STRETCHED TAR HOLD AN ENEMY WHERE THIS STANDS and run along X to the place it is dragged to. They shoot out and hang through; then they
@@ -424,11 +428,13 @@ if (Told.z > 0.5)
 return Skins;
 """
 #: THE DEPTH IS DRAWN, the floor stays whole: from each pixel the look goes on into a round shaft until it meets the wall or the ground. The
-#: model stands unturned, so the world's directions are its own.
+#: model stands unturned, so the world's directions are its own. WHERE SLIME POURS IN (its third number is 3 and more, not 1) it comes over the rim all round and
+#: runs down the wall in tongues of unequal length, 18 to 120 cm, black with a few wet lights that fall with it, and is lost in the dark: the camera sees the far wall.
 HOLE_SKIN = WET + """
 if (Told.z > 0.5)
 {
-    float Depth = (Told.z - 1) * 1000, R = max(Told.w * 1.1, 1);
+    bool Pours = Told.z > 2.5;
+    float Depth = (Told.z - (Pours ? 3 : 1)) * 1000, R = max(Told.w * 1.1, 1);
     float3 D = -V;
     D.z = min(D.z, -0.05);
     float a = max(dot(D.xy, D.xy), 0.0001), b = dot(On, D.xy), Far = (sqrt(max(b * b + a * (R * R - dot(On, On)), 0)) - b) / a;
@@ -446,9 +452,23 @@ if (Told.z > 0.5)
     Glow = Violet * Violet * (Ground ? 0.03 + 0.5 * pow(f, 5) : 0.10 * pow(Low, 3) * (0.1 + 1.2 * Fold)) * saturate(Depth / 60)
         + lerp(float3(1, 1, 1), Violet, 0.6) * pow(Fold, 7) * Near * 0.12 * saturate(Depth / 60);
     Skins = float3(0.006, 0.0045, 0.008) * Fold * Near;
+    if (Pours && !Ground)
+    {
+        float Round = atan2(At.y, At.x), Long = max(58 + 30 * sin(Round * 5 + 1.3) + 22 * sin(Round * 11 + 4.0) + 12 * sin(Round * 23 + 2.0), 18);
+        float Tongue = smoothstep(Long, 0.35 * Long, Down), Falls = Noise.SampleGrad(NoiseSampler, float2(Round / 6.2831853 * 12, Down / 260 - Now * 0.58), Gx, Gy).r;
+        Skins = lerp(Skins, float3(0.006, 0.005, 0.009), Tongue);
+        Glow = lerp(Glow, float3(0.72, 0.74, 0.86) * 0.30 * smoothstep(0.62, 0.85, Falls) * exp(-Down / 60), 0.92 * Tongue);
+    }
     Skin = float3(0, 0, 1);
     Rough = 1;
     Spec = 0;
+}
+else
+{
+    // A LARGE ONE'S EDGE is dull, with a wet light here and there and none at equal steps.
+    float Large = smoothstep(60, 120, Told.w), Lit = smoothstep(0.55, 0.80, HIGH(On * float2(0.2, 0.61)) / 1.5);
+    Glow *= lerp(1, 0.10 + 0.55 * Lit, Large);
+    Rough = lerp(Rough, 0.6, Large);
 }
 return Skins;
 """
@@ -617,6 +637,11 @@ def begun(name: str, both_sides: bool):
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_MASKED)
     fx.set_and_check(made, "two_sided", both_sides)
     g = fx.Graph(made)
+    return made, g, told_to_all(g)
+
+
+def told_to_all(g) -> dict:
+    """What every form is told, by the names its texts use."""
     told = [g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=at,
                    const_default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0)) for at in (0, 3)]
     has = {"When": told[0], "Shape": told[1], "Now": g.node(unreal.MaterialExpressionTime),
@@ -634,7 +659,7 @@ def begun(name: str, both_sides: bool):
     violet = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Violet", default_value=unreal.LinearColor(*VIOLET, 1.0))
     has["Violet"] = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
     g.wire(violet, has["Violet"], "")
-    return made, g, has
+    return has
 
 
 LOOKS = (("Glow", THREE), ("Skin", THREE), ("Rough", ONE), ("Cover", ONE), ("Spec", ONE))
@@ -775,11 +800,15 @@ def coat(noise) -> None:
     fx.save(made)
 
 
-def model(name: str, faces, look) -> None:
+def model(name: str, faces, look, reaches: float = 600.0) -> None:
     replace(f"{MESHES}/{name}")
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MESHES, unreal.StaticMesh, None) or fx.stop(f"no {name}")
+    # A SLOT WITH THE MATERIAL IN IT. Without one the engine asks no material how the model is drawn, and leaves it out where it draws what is see-through:
+    # Fold Space's floor and the lens were in no picture for that (2026-12-30). `set_material` makes none.
+    slot = made.add_material(look)
     told = unreal.StaticMesh.create_static_mesh_description(made)
     group = told.create_polygon_group()
+    told.set_polygon_group_material_slot_name(group, slot)
     vertices, built = {}, 0
     for number, face in enumerate(faces):
         places = [tuple(round(one, 3) for one in at) for at, _, _ in face]
@@ -798,10 +827,11 @@ def model(name: str, faces, look) -> None:
         told.create_triangle(group, corners)
         built += 1
     made.build_from_static_mesh_descriptions([told], False, False)
-    made.set_material(0, look)
-    # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. Longer than this no form is made.
+    if [one.get_editor_property("material_interface") for one in made.static_materials] != [look]:
+        fx.stop(f"{name} has not its one material")
+    # THE MATERIAL MOVES IT FAR OUT OF ITS OWN BOX, and outside its box it is not drawn. `reaches` is how far.
     for side in ("positive_bounds_extension", "negative_bounds_extension"):
-        made.set_editor_property(side, unreal.Vector(600.0, 600.0, 600.0))
+        made.set_editor_property(side, unreal.Vector(reaches, reaches, reaches))
     if made.get_num_triangles(0) != built:
         fx.stop(f"{name}: {made.get_num_triangles(0)} faces instead of {built}")
     fx.save(made)
@@ -823,8 +853,13 @@ def test_floor() -> None:
 
 def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
-    for name, (moves, skin, both_sides) in FORMS.items():
+    # ONLY THESE OF `FORMS`, by their names with a comma between them, when one text was changed: the others keep their files.
+    only = [name for name in os.environ.get("CATACLYSM_ONLY_THESE_FORMS", "").split(",") if name]
+    for name, (moves, skin, both_sides) in {name: FORMS[name] for name in only or FORMS}.items():
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
+    if only:
+        unreal.log(f"Built only {', '.join(only)} of the Void's forms.")
+        return
     more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
             fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]
     coat(noise)

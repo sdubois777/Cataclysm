@@ -32,11 +32,13 @@
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmDiverCharacter.h"
+#include "Character/CataclysmDressedCreatureCharacter.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmGorgeCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
@@ -44,9 +46,12 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
+#include "Character/CataclysmNailerCharacter.h"
+#include "Character/CataclysmPallbearerCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
+#include "Character/CataclysmSplintererCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
@@ -112,6 +117,11 @@
  * THE SCENES OF VOIDLINGS, IMPS AND THE CORRUPTED SENTINEL stand on the dungeons' new stone in the light chosen for them on 2026-12-23
  * (`TheNewLight`), because the game has neither yet. `voidling_3m` shows one with each movement once, by the game's own rules; in the
  * others they fight the player by their own brains and die from a blow of the player's.
+ *
+ * THE PALLBEARER, THE NAILER, THE GORGE AND THE SPLINTERER, since 2026-12-30: `<name>_moves` shows two of each without a brain, walking at
+ * the camera, turning, struck from four sides, stunned, knocked over, afraid and dying each its own way; `<name>_fights` one by its own
+ * brain from near; `group_<name>` those who stand together in a dungeon, on the game's own floor from the game's own camera; `cost_<name>`
+ * twenty with their bodies and with the plain cone in turn.
  *
  * THE WATCHER AND THE ANGLER the same way, since 2026-12-24: `_wait` standing, `_walks` walking past the camera, and `watcher` and `angler` a
  * fight by their own brains, in which every attack comes in its turn. The Watcher spits an eye there and loses half its health. In its fight
@@ -202,6 +212,8 @@ namespace CataclysmBodyShots
 		/** For `OfAClass`, and the rung of the ladder of rarities it stands on: 0 for Common, 2 for Legendary, 4 for Boss. */
 		UClass* Class = nullptr;
 		int32 Rung = 0;
+		/** For `OfAClass`: whose creature it is, or null for Demonic. */
+		const TCHAR* Type = nullptr;
 	};
 
 	enum class EDeed : uint8
@@ -327,8 +339,99 @@ namespace CataclysmBodyShots
 		return Its;
 	}
 
+	/** One of the four of 2026-12-30, and whose it is. */
+	FCreature OneOf(UClass* Class, const TCHAR* Type, const FVector2D& At, float Yaw)
+	{
+		FCreature One;
+		One.Kind = ECreature::OfAClass;
+		One.Class = Class;
+		One.Type = Type;
+		One.At = At;
+		One.Yaw = Yaw;
+		return One;
+	}
+
+	/** Every movement that is no attack, by two of a kind without a brain: they die each its own way. */
+	FScene Moves(const TCHAR* Name, UClass* Class, const TCHAR* Type)
+	{
+		FScene Its;
+		Its.Name = Name;
+		Its.bFilm = true;
+		Its.Stone = EStone::NewLight;
+		Its.Seconds = 22.5f;
+		Its.NearCm = 900.0f;
+		Its.StillAt = FVector2D(150, 0);
+		Its.StillDegrees = 62.0f;
+		// OUT OF THE PICTURE, behind the camera.
+		Its.PlayerAt = FVector2D(-900, 0);
+		Its.Creatures = {OneOf(Class, Type, FVector2D(430, -170), 180.0f), OneOf(Class, Type, FVector2D(430, 170), 180.0f)};
+		const FVector2D AtTheCamera(-1, 0);
+		const FVector2D Away(1, 0);
+		Its.Deeds = {{EDeed::Runs, 0.3f, 1.4f, INDEX_NONE, AtTheCamera}, {EDeed::Runs, 2.2f, 0.5f, INDEX_NONE, FVector2D(0, 1)},
+					 {EDeed::Runs, 2.8f, 0.9f, INDEX_NONE, Away}, {EDeed::Runs, 4.1f, 0.9f, INDEX_NONE, AtTheCamera},
+					 // WHERE THE BLOW COMES FROM: the front, behind, its left and its right as it looks into the camera.
+					 {EDeed::IsStruck, 5.6f, 0.4f, INDEX_NONE, AtTheCamera}, {EDeed::IsStruck, 6.4f, 0.4f, INDEX_NONE, Away},
+					 {EDeed::IsStruck, 7.2f, 0.4f, INDEX_NONE, FVector2D(0, -1)}, {EDeed::IsStruck, 8.0f, 0.4f, INDEX_NONE, FVector2D(0, 1)},
+					 {EDeed::IsStunned, 9.0f, 1.8f, INDEX_NONE}, {EDeed::IsKnockedDown, 12.0f, 2.2f, INDEX_NONE},
+					 {EDeed::IsAfraid, 16.4f, 1.0f, INDEX_NONE, Away}, {EDeed::Runs, 17.8f, 1.0f, INDEX_NONE, AtTheCamera},
+					 {EDeed::Dies, 19.4f, 0.0f, INDEX_NONE}};
+		return Its;
+	}
+
+	/** One by its own brain against the player, near, under a camera that stands still between the two. */
+	FScene Fights(const TCHAR* Name, UClass* Class, const TCHAR* Type, const FVector2D& At, float Seconds, double NearCm)
+	{
+		FScene Its;
+		Its.Name = Name;
+		Its.bFilm = true;
+		Its.Stone = EStone::NewLight;
+		Its.Seconds = Seconds;
+		Its.NearCm = static_cast<float>(NearCm);
+		Its.StillAt = At / 2.0;
+		Its.StillDegrees = 72.0f;
+		Its.bTheirOwnBrains = true;
+		Its.Creatures = {OneOf(Class, Type, At, 90.0f)};
+		return Its;
+	}
+
+	/**
+	 * Those who stand together in a dungeon, from the game's own camera, on the floor and in the light the game has. The
+	 * camera keeps its width in degrees, so taken at 3440 x 1440 (`CATACLYSM_SHOTS_SIZE`) all is 1.34 times as many pixels high
+	 * as on a screen of 2560 x 1080, and shows the same floor.
+	 */
+	FScene Group(const TCHAR* Name, const TArray<FCreature>& Who)
+	{
+		FScene Its;
+		Its.Name = Name;
+		Its.bFilm = true;
+		Its.Seconds = 14.0f;
+		Its.bTheirOwnBrains = true;
+		Its.Creatures = Who;
+		for (int32 Which = 0; Which < Who.Num(); ++Which)
+		{
+			Its.Deeds.Add({EDeed::Dies, 11.0f + 0.6f * Which, 0.0f, Which});
+		}
+		return Its;
+	}
+
+	FScene Costs(const TCHAR* Name, UClass* Class, const TCHAR* Type)
+	{
+		FScene Its;
+		Its.Name = Name;
+		Its.CameraCm = 1200.0f;
+		Its.bCost = true;
+		Its.Creatures = {OneOf(Class, Type, FVector2D(300, 0), 180.0f)};
+		return Its;
+	}
+
 	TArray<FScene> AllScenes()
 	{
+		const TCHAR* const OfDeath = TEXT("Death");
+		const TCHAR* const OfTheVoid = TEXT("Void");
+		UClass* const Bearer = ACataclysmPallbearerCharacter::StaticClass();
+		UClass* const Nailer = ACataclysmNailerCharacter::StaticClass();
+		UClass* const Gorge = ACataclysmGorgeCharacter::StaticClass();
+		UClass* const Splinterer = ACataclysmSplintererCharacter::StaticClass();
 		const FStand Ballista{EMade::Minion, TEXT("War_Spear_Special"), TEXT("Ballista"), FVector2D(170, -350)};
 		const FStand KnifePot{EMade::Trap, TEXT("War_Dagger_Ultimate"), War, FVector2D(150, -150)};
 		const FStand BladeTrap{EMade::Trap, TEXT("War_Dagger_Movement"), War, FVector2D(150, 20)};
@@ -587,6 +690,27 @@ namespace CataclysmBodyShots
 				Watcher,
 				Angler,
 				AnglerNear,
+				Moves(TEXT("pallbearer_moves"), Bearer, OfDeath),
+				Moves(TEXT("nailer_moves"), Nailer, OfDeath),
+				Moves(TEXT("gorge_moves"), Gorge, OfTheVoid),
+				Moves(TEXT("splinterer_moves"), Splinterer, OfTheVoid),
+				// HE COMES NEAR, strikes with the coffin and with his fist until it is ready again.
+				Fights(TEXT("pallbearer_fights"), Bearer, OfDeath, FVector2D(60, -420), 10.0f, 620.0),
+				// FROM FARTHER AWAY, so that the whole triangle, and the tear on the player's far side, are in the picture.
+				Fights(TEXT("nailer_fights"), Nailer, OfDeath, FVector2D(120, -640), 7.5f, 1100.0),
+				Fights(TEXT("gorge_fights"), Gorge, OfTheVoid, FVector2D(60, -520), 10.0f, 650.0),
+				Fights(TEXT("splinterer_fights"), Splinterer, OfTheVoid, FVector2D(100, -640), 6.0f, 1100.0),
+				// SOMEBODY IS NEAR: it goes through its tear.
+				Fights(TEXT("splinterer_steps"), Splinterer, OfTheVoid, FVector2D(120, -300), 4.5f, 900.0),
+				Group(TEXT("group_pallbearers"), {OneOf(Bearer, OfDeath, FVector2D(420, -260), 180.0f), OneOf(Bearer, OfDeath, FVector2D(420, 180), 180.0f)}),
+				Group(TEXT("group_nailer"), {OneOf(Nailer, OfDeath, FVector2D(260, -650), 90.0f)}),
+				Group(TEXT("group_gorge_splinterer"), {OneOf(Gorge, OfTheVoid, FVector2D(330, -420), 135.0f),
+														OneOf(Splinterer, OfTheVoid, FVector2D(330, 480), 225.0f)}),
+				Crossing(TEXT("steps_own"), {Bearer, Nailer, Gorge}),
+				Costs(TEXT("cost_pallbearer"), Bearer, OfDeath),
+				Costs(TEXT("cost_nailer"), Nailer, OfDeath),
+				Costs(TEXT("cost_gorge"), Gorge, OfTheVoid),
+				Costs(TEXT("cost_splinterer"), Splinterer, OfTheVoid),
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
 				{TEXT("worn_and_echo"),
 				 {{EMade::WornTrap, TEXT("War_Whip_Special"), War}, {EMade::GadgetOfTheSlot, TEXT("Dagger"), TEXT("Demonic"), FVector2D(40, 230)}},
@@ -903,7 +1027,7 @@ namespace CataclysmBodyShots
 	}
 
 	/** An enemy of the scene. With its own brain it fights the player; without one it stands and does what the scene says. */
-	ACataclysmEnemyCharacter* MakeTheCreature(const FRun& Run, const FCreature& One, bool bItsOwnBrain)
+	ACataclysmEnemyCharacter* MakeTheCreature(const FRun& Run, const FCreature& One, bool bItsOwnBrain, bool bWithItsBody = true)
 	{
 		const auto Spawn = [&Run, &One](auto* Class, float HalfHeight, auto&& Dress)
 		{
@@ -975,14 +1099,28 @@ namespace CataclysmBodyShots
 						  : nullptr;
 			if (Made)
 			{
+				if (One.Type)
+				{
+					Made->DamageType = FName(One.Type);
+				}
+				ACataclysmDressedCreatureCharacter* const Bare = bWithItsBody ? nullptr : Cast<ACataclysmDressedCreatureCharacter>(Made);
+				if (Bare)
+				{
+					Bare->WearNothing();
+				}
 				Made->FinishSpawning(Place);
 				Made->SetRarityStep(One.Rung);
+				if (One.Type)
+				{
+					// WITHOUT ANY A BLOW LANDS ON NOBODY, and a pull takes hold of nobody.
+					Made->SetAttackDamage(100.0f);
+				}
 			}
 			break;
 		}
 		}
 		// AN EYE IS DRAWN AS THE VOID'S EYE and needs no body.
-		UE_CLOG(One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
+		UE_CLOG(bWithItsBody && One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
 				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
 		if (!Made)
 		{
@@ -1547,7 +1685,8 @@ namespace CataclysmBodyShots
 	/** What the pose of the first of them is worked out for: what a body costs follows its bones and how often they are asked for. */
 	void SayHowManyBones(const FRun& Run, const FScene& Scene)
 	{
-		const ACharacter* const First = Run.Staged.IsEmpty() ? nullptr : Cast<ACharacter>(Run.Staged[0].Get());
+		const ACharacter* const First = !Run.Staged.IsEmpty() ? Cast<ACharacter>(Run.Staged[0].Get())
+			: !Run.Creatures.IsEmpty() ? Run.Creatures[0].Get() : nullptr;
 		const USkeletalMeshComponent* const Body = First ? First->GetMesh() : nullptr;
 		const USkeletalMesh* const Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
 		if (!Mesh || !Mesh->GetSkeleton())
@@ -1577,7 +1716,7 @@ namespace CataclysmBodyShots
 			for (int32 On = 0; On < 2; ++On)
 			{
 				const int32 Frames = FMath::Max(1, Run.Counted[On]);
-				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s, %d minions in a fight with %s: graphics %.1f us, game thread %.1f us, over %d frames"),
+				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s, %d of them in a fight with %s: graphics %.1f us, game thread %.1f us, over %d frames"),
 					   *Scene.Name, CostMinions, On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0 * Run.GpuMs[On] / Frames,
 					   1000.0 * Run.GameMs[On] / Frames, Run.Counted[On]);
 				FString Turns;
@@ -1597,6 +1736,7 @@ namespace CataclysmBodyShots
 			return false;
 		}
 		ShowUnit(true);
+		FillTheHealthOf(Run.Player.Get());
 		const int32 On = Turn % 2;
 		if (Turn == 1 && Since % CostFrames == CostFrames - 1)
 		{
@@ -1606,11 +1746,18 @@ namespace CataclysmBodyShots
 		{
 			ClearTheStage(Run);
 			Run.Shown.Emplace(On ? TConstArrayView<FCataclysmMinionBody>(Run.Table) : TConstArrayView<FCataclysmMinionBody>());
-			if (!Run.Enemy.IsValid())
+			for (int32 Index = 0; !Scene.Creatures.IsEmpty() && Index < CostMinions; ++Index)
+			{
+				// ENEMIES FIGHT THE PLAYER, who does not die.
+				FCreature Each = Scene.Creatures[Index % Scene.Creatures.Num()];
+				Each.At = FVector2D(330.0 + 190.0 * (Index / 5), 190.0 * (Index % 5 - 2));
+				Run.Creatures.Add(MakeTheCreature(Run, Each, /*bItsOwnBrain=*/true, /*bWithItsBody=*/On == 1));
+			}
+			if (Scene.Creatures.IsEmpty() && !Run.Enemy.IsValid())
 			{
 				PutTheEnemy(Run, FVector(350.0, 0.0, 100.0));
 			}
-			for (int32 Index = 0; Index < CostMinions; ++Index)
+			for (int32 Index = 0; !Scene.Stands.IsEmpty() && Index < CostMinions; ++Index)
 			{
 				const FStand& Each = Scene.Stands[Index % Scene.Stands.Num()];
 				Run.Staged.Add(Make(Run, {Each.Made, Each.Skill, Each.Name,

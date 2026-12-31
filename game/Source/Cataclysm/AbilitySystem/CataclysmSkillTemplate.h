@@ -270,7 +270,7 @@ public:
 	virtual float HowMuchTheArmourTakes() const { return 1.0f / 3.0f; }
 
 	/** Shows on an enemy that this skill pins what holds it there, for a skill that has a look for that, for as long as it is pinned. */
-	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom) const;
+	void ShowWhatPins(AActor& Struck, const FVector& StruckFrom, bool bFromADevice) const;
 
 	/** Whether this use will still strike with its user's own body: its swing has not connected, or its leap has not landed. */
 	virtual bool ItsBodysBlowIsToCome() const { return !bFreeRepeatHasOrigin && IsWaitingForTheSwingToConnect(); }
@@ -1782,6 +1782,22 @@ public:
 
 	/** Shows what this skill's blow leaves on an enemy: until its curse is over for a skill with a look for that, else for as long as it is carried. */
 	void DrawItsWoundOn(AActor& Struck, const FVector& StruckFrom, bool bFromADevice = false) const;
+
+	/** Where a blow of this use comes from, for what is drawn on the side it strikes: the trap or the gadget that casts it, a copy's place, or the user's. */
+	FVector WhereItsBlowComesFrom() const;
+
+	/**
+	 * What this use's blow leaves on `Struck`, to be shown on it now or later: its wound (`DrawItsWoundOn`) and what pins it (`ShowWhatPins`). EVERYTHING IT
+	 * NEEDS IS TAKEN AS IT IS MADE, so it can be shown when this skill is gone: what a trap casts is taken from its player as its cast ends. Empty without a user.
+	 */
+	TFunction<void(AActor&)> WhatItsBlowLeavesOn(const AActor& Struck, const FVector& StruckFrom, bool bFromADevice, bool bItsWound = true,
+												 bool bWhatPins = true) const;
+
+	/**
+	 * The hand that threw is empty while `Flies` is in the air, for a skill whose shot is the weapon in that hand (`FCataclysmEmptyHand`, the owner,
+	 * 2026-12-30). Nothing for a throw by a trap, a gadget or a copy, and nothing for a skill that throws another weapon than the hand's.
+	 */
+	void EmptyTheHandThatThrew(const AActor* Flies) const;
 
 	/** The same for an ailment that a ROW laid by this use on enemies it does not strike (Blood Frenzy's skill enchantment): on those that carry it now, the
 	 *  nearest twelve. */
@@ -4006,6 +4022,10 @@ protected:
 	 */
 	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f,
 										 const FVector& CameAlong = FVector::ZeroVector);
+
+	/** This zone is seen as this skill's look for ground it leaves behind (`ECataclysmVisualMoment::LeftBehind`), as wide as it is by now. `CameAlong` is the
+	 *  way a weapon came that stands in it, or nought. */
+	void ShowTheZoneAsItsOwn(ACataclysmGroundZone& Zone, const FVector& CameAlong) const;
 
 	/**
 	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a

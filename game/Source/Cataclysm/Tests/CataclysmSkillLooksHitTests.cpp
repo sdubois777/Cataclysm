@@ -46,7 +46,6 @@ namespace CataclysmSkillLooksHitTest
 	const TMap<FName, FString>& ShownElsewhere()
 	{
 		static const TMap<FName, FString> Rows = {
-			{TEXT("Demonic_Dagger_Support"), TEXT("Slipstream's flare is on the user, at a blow of another skill from behind")},
 			{TEXT("War_All_Aura"), TEXT("the blow is an enchantment's, on the best armored enemy inside; the aura itself strikes nobody")},
 			{TEXT("War_Greatsword_Support"), TEXT("the blow is an enchantment's, the echo as War Shout ends; the shout itself strikes nobody")},
 			// HELD BY `WhenCarrionCrowsEndsTheFlockStrikesEveryEnemyWithinFiveMetres` instead: on whom the flock strikes, and on nobody farther out.
@@ -208,7 +207,15 @@ namespace CataclysmSkillLooksHitTest
 		const float Reach = bBasic ? UCataclysmBasicAttack::ReachCmOf(User.System) : 0.0f;
 		// A WIRE IS TRIPPED BY WHO TOUCHES IT, so the enemy stands on the line where it is laid.
 		const float WireAt = Skill && Skill->Params.bTrapIsAWire ? Skill->Params.TrapLaidAheadCm : 0.0f;
-		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(WireAt > 0.0f ? WireAt : Reach > 0.0f ? FMath::Min(Reach, 2.0f * M) : 2.0f * M, 0.0f, 0.0f));
+		// AND A TRAP WHOSE ROW STATES A RADIUS OF ITS OWN GOES OFF FOR WHO IS WITHIN IT: nobody walks here, and without a floor the trap lies at its user's
+		// feet. The Impaler's 1.5 m did not reach an enemy at two metres, whose body begins at 152 cm, and its plate waited the whole twelve seconds (the
+		// run of 2026-12-30). At two thirds of that radius the enemy is well inside; a radius of three metres or more leaves it where it was.
+		const float TrapReachesCm = Skill && Skill->Params.bPlacesTrap && WireAt <= 0.0f ? Skill->Params.TrapTriggerRadiusCm : 0.0f;
+		const float StandsAtCm = WireAt > 0.0f ? WireAt
+			: Reach > 0.0f ? FMath::Min(Reach, 2.0f * M)
+			: TrapReachesCm > 0.0f ? FMath::Min(TrapReachesCm * 2.0f / 3.0f, 2.0f * M)
+			: 2.0f * M;
+		ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, FVector(StandsAtCm, 0.0f, 0.0f));
 		const UCataclysmAbilitySystemComponent* const Its =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
 		if ((!bBasic && !Skill) || !Its)

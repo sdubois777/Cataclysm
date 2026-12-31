@@ -172,9 +172,186 @@ def trodden(seed=113, size=1024):
     return a, b
 
 
+# what War's Spear tears along a way ----------------------------------------------------------------------------------------------------
+
+#: A PICTURE OF A WHOLE WAY holds three of them, each in a band of its own: the middle of the first lies so far above the picture's middle and the middle
+#: of the last as far below, in rows, and a band is as high. `M_War_TornGround` draws one band (`BandStep` in `tools/generate_war_spear.py`).
+BAND_ROWS = 328
+#: A furrow picture is laid 4 m long, from -0.97 to +0.97 of its radius, which is then 206 cm. A CRACK'S IS LAID 2.2 m LONG, at a radius of 113: the cracks of
+#: Iron Fortress are 1.6 to 2.7 m long, and one drawn for 3.5 m was pressed to less than half along its way, its steps a saw's teeth (the readers, 2026-12-30).
+FURROW_CM = 1 / 206.0
+CRACK_CM = 1 / 113.0
+
+
+def wavers(rng, x, knots, by):
+    """A line that wanders smoothly: so far to either side, with so many turns over the picture."""
+    at = np.linspace(-1.3, 1.3, knots)
+    high = rng.uniform(-by, by, knots)
+    fine = np.linspace(-1.3, 1.3, 400)
+    soft = np.interp(fine, at, high)
+    for _ in range(3):
+        soft = np.convolve(np.pad(soft, 12, mode="edge"), np.ones(25) / 25, "valid")
+    return np.interp(x, fine, soft)
+
+
+def furrows(seed=131, size=1024):
+    """What two dragged heels tear into a stone floor, from -x to +x: two gouges, 12 to 18 cm wide and about 34 cm apart, that waver, get
+    shallower and deeper, and jump where they cross a joint between two stones. Their edges are scratched pale, only the deepest third is
+    dark, and the crumbs lie along one side of each. They begin and end at different places. Its depth, what of it is scratched stone, and no
+    piece of the old floor's top."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    cm = FURROW_CM
+    xb = x + 1.0 * cm * (noise(rng, 60, size) - 0.5)
+    yb = y + 2.0 * cm * (noise(rng, 48, size) - 0.5) + 0.8 * cm * (noise(rng, 150, size) - 0.5)
+    grain, fine = noise(rng, 110, size), noise(rng, 230, size)
+    # SCRATCHES RUN ALONG IT: fine across and long along, so the pale stone is streaked and not a painted band.
+    streaks = np.asarray(Image.fromarray(rng.random((260, 14)).astype(np.float32), mode="F").resize((size, size), Image.BICUBIC))
+    streaks = np.clip(0.55 * streaks + 0.45 * grain, 0, 1)
+    depth, cover = np.zeros_like(x), np.zeros_like(x)
+    line = x[0]
+    for side, begins, ends in ((1.0, -0.99, 0.84), (-1.0, -0.78, 0.99)):
+        # THE STONES IT CROSSES are 40 to 75 cm long: at a joint the heel jumps 2 to 4 cm aside, and at some it skips a hand's width.
+        joints = np.cumsum(rng.uniform(40, 75, 14)) * cm - 1.4 + rng.uniform(0, 0.25)
+        jump = np.cumsum(rng.uniform(2.0, 4.0, 15) * rng.choice((-1, 1), 15)) * cm
+        stone = np.searchsorted(joints, line)
+        middle = side * 17 * cm + wavers(rng, line, 9, 6.5 * cm) + np.clip(jump[stone] - jump.mean(), -5 * cm, 5 * cm)
+        skipped = joints[rng.random(len(joints)) < 0.55]
+        skips = smooth(1.0 * cm, 7 * cm, np.abs(line[:, None] - skipped[None, :]).min(1))
+        half = (7.5 + 3.0 * wavers(rng, line, 14, 1.0)) * cm * (0.62 + 0.38 * skips)
+        deep = np.clip(0.64 + 1.1 * wavers(rng, line, 12, 1.0), 0.2, 1.0) * (0.3 + 0.7 * skips)
+        runs = smooth(begins, begins + 0.18, line) * smooth(ends, ends - 0.22, line)
+        half, deep = half * (0.4 + 0.6 * runs), deep * runs
+        off = (yb - np.interp(xb, line, middle)) / np.interp(xb, line, half)
+        there = np.interp(xb, line, runs) > 0.02
+        ragged = np.abs(off) + 0.36 * (grain - 0.5) + 0.2 * (fine - 0.5)
+        # DEEP ONLY IN ITS MIDDLE THIRD, and there only where the heel bit.
+        depth = np.maximum(depth, np.interp(xb, line, deep) * np.clip(1 - np.abs(off), 0, 1) ** 1.25 * (0.8 + 0.4 * grain) * there)
+        # THE SCRATCHED EDGES: pale stone to the gouge's rim, in streaks, eaten away at the outside.
+        cover = np.maximum(cover, smooth(1.12, 0.84, ragged) * (0.45 + 0.75 * streaks) * there)
+        # THIN SCRATCHES beside it, of what was dragged along: each for a stretch only.
+        for _ in range(3):
+            aside = rng.uniform(1.35, 2.3) * rng.choice((-1, 1))
+            stretch = smooth(0.52, 0.64, noise(rng, 7, size)) * np.interp(xb, line, runs)
+            scratch = smooth(0.13, 0.04, np.abs(off - aside - 0.5 * (noise(rng, 20, size) - 0.5))) * stretch
+            cover, depth = np.maximum(cover, 0.7 * scratch), np.maximum(depth, 0.12 * scratch)
+        # THE CRUMBS LIE ALONG ONE SIDE, the outer one: small, in loose heaps, none where the heel skipped.
+        heaps = smooth(0.60, 0.70, 0.6 * fine + 0.4 * noise(rng, 30, size)) * smooth(1.05, 1.3, side * off) * smooth(2.9, 1.6, side * off)
+        heaps = heaps * there * np.interp(xb, line, 0.3 + 0.7 * skips)
+        cover, depth = np.maximum(cover, 0.9 * heaps), np.maximum(depth, 0.08 * heaps)
+    return np.clip(depth, 0, 1), np.clip(cover, 0, 1), np.zeros_like(depth)
+
+
+def crack(seed=149, size=1024):
+    """A split that ran through a stone floor from -x, where the spear's butt came down, to +x, where a machine comes up: open, in straight steps
+    of 20 to 50 cm, each of a width of its own between 2 and 14 cm and narrower toward its end, with three side cracks of 16 to 30 cm that end in
+    nothing. NOTHING OF IT LIES FARTHER THAN 34 cm BESIDE ITS WAY, which is where its band of the picture ends. Its
+    walls slope, so that the one toward the sun is seen and only its middle is dark; where it turns a corner of the floor has broken off and lies
+    in it. Its depth, what of it is broken stone, and where a piece of the old floor's top lies."""
+    rng = np.random.default_rng(seed)
+    x, y = grid(size)
+    cm = CRACK_CM
+    xb = x + 1.2 * cm * (noise(rng, 70, size) - 0.5)
+    yb = y + 1.2 * cm * (noise(rng, 70, size) - 0.5)
+    grain, fine = noise(rng, 90, size), noise(rng, 220, size)
+    # ITS CORNERS: a step of 20 to 50 cm, then a turn, mostly to the other side.
+    corners, at, side = [(-1.02, 0.0)], -1.02, rng.choice((-1, 1))
+    while at < 1.0:
+        at += rng.uniform(20, 50) * cm
+        side = -side if rng.random() < 0.75 else side
+        corners.append((min(at, 1.04), side * rng.uniform(3, 10) * cm))
+    corners[-1] = (corners[-1][0], 0.0)
+    corners = np.array(corners)
+    out, half = np.full(x.shape, 9.0), np.full(x.shape, cm)
+
+    def piece(p, q, wide_p, wide_q):
+        """A straight piece from p to q, so wide at each end: how far outside it each point is, below nought inside, and half its width there."""
+        nonlocal out, half
+        d = q - p
+        t = np.clip(((xb - p[0]) * d[0] + (yb - p[1]) * d[1]) / (d @ d), 0, 1)
+        here = 0.5 * (wide_p + (wide_q - wide_p) * t)
+        far = np.hypot(xb - p[0] - t * d[0], yb - p[1] - t * d[1]) - here
+        half = np.where(far < out, np.maximum(here, 0.5 * cm), half)
+        out = np.minimum(out, far)
+
+    def wide(at_x, own):
+        return float(np.clip((14 - 10 * smooth(-0.35, 0.97, at_x)) * own, 2.0, 14.0)) * cm
+
+    for p, q in zip(corners[:-1], corners[1:], strict=True):
+        # EACH STEP HAS ITS OWN WIDTH at each of its ends, as stone parts: a hand wide here, two fingers there.
+        piece(p, q, wide(p[0], rng.uniform(0.3, 1.25)), wide(q[0], rng.uniform(0.3, 1.25)))
+    # THREE SIDE CRACKS, from corners in its wider half, thin, and gone after 16 to 30 cm: they end in nothing.
+    turns = rng.choice(np.arange(1, max(4, len(corners) - 3)), 3, replace=False)
+    for index in turns:
+        p = corners[index]
+        way = np.radians(rng.uniform(30, 55)) * (1 if p[1] > corners[index - 1][1] else -1)
+        thick = 0.5 * wide(p[0], 1.0)
+        for part in range(2):
+            q = p + rng.uniform(8, 15) * cm * np.array([np.cos(way), np.sin(way)])
+            piece(p, q, thick * (1.0 - 0.55 * part), thick * (0.45 - 0.45 * part))
+            p, way = q, way + rng.uniform(-0.7, 0.7)
+    # WHERE IT TURNS, A CORNER OF THE FLOOR HAS BROKEN OFF AND LIES IN IT: a notch in its edge, and the piece a little below the floor, at a slant.
+    lies, slant = np.zeros(x.shape, bool), np.zeros_like(x)
+    for index in range(1, len(corners) - 1):
+        if index in turns or rng.random() < 0.35:
+            continue
+        p = corners[index]
+        outward = np.sign(p[1] - 0.5 * (corners[index - 1][1] + corners[index + 1][1])) or 1.0
+        long, broad, turn = rng.uniform(5, 11) * cm, rng.uniform(3, 6) * cm, rng.uniform(-0.6, 0.6)
+        for lying in (False, True):
+            # THE NOTCH on the outside of the turn; the piece that came out of it across from it, inside the split.
+            cx, cy = p[0] + rng.uniform(-2, 2) * cm, p[1] + outward * (1.0 if not lying else -0.35) * 3.0 * cm
+            dx, dy = xb - cx, yb - cy
+            along, aside = dx * np.cos(turn) + dy * np.sin(turn), dy * np.cos(turn) - dx * np.sin(turn)
+            box = np.maximum(np.abs(along) - 0.5 * long, np.abs(aside) - 0.5 * broad) + 0.25 * cm * (grain - 0.5)
+            if lying:
+                piece_here = (box < 0) & (out < -0.4 * cm)
+                lies |= piece_here
+                slant = np.where(piece_here, rng.uniform(0.22, 0.42) + rng.uniform(-3.0, 3.0) * along + rng.uniform(-3.0, 3.0) * aside, slant)
+            else:
+                half = np.where(box < out, np.maximum(0.5 * broad, half), half)
+                out = np.minimum(out, box)
+            long, broad, turn = long * rng.uniform(0.6, 0.9), broad * rng.uniform(0.6, 0.9), turn + rng.uniform(0.5, 1.4)
+    ragged = out / cm + 1.0 * (grain - 0.5) + 0.6 * (fine - 0.5)
+    # SMALL PIECES HAVE BROKEN OUT OF ITS EDGES: each is whole or gone, so the edge has corners and is nowhere a ruled line.
+    at, which, _ = shards(rng, xb, yb, 2600, 1.12)
+    chipped = np.where(rng.random(len(at)) < 0.4, 0.0, rng.uniform(0.5, 3.0, len(at))) * (1 - 0.6 * smooth(-0.2, 1.0, at[:, 0]))
+    i = np.clip(((at[:, 0] / REACH) * 0.5 + 0.5) * size, 0, size - 1).astype(int)
+    j = np.clip(((at[:, 1] / REACH) * 0.5 + 0.5) * size, 0, size - 1).astype(int)
+    broken = (ragged[j, i] < chipped)[which] & (ragged > 0)
+    # ITS WALLS SLOPE to a bottom a quarter of its width: a wide place is deep, a narrow one is not.
+    into = np.clip(-ragged * cm / half, 0, 1)
+    walls = smooth(0.0, 0.75, into) * np.clip(half / (4.0 * cm), 0.3, 1.0)
+    ledge = broken * (0.08 + 0.10 * smooth(3.0, 0.0, ragged) + 0.06 * (grain - 0.5))
+    depth = np.maximum(ledge, walls)
+    depth = np.where(lies, np.minimum(depth, np.clip(slant, 0.12, 0.6)), depth)
+    cover = np.maximum(broken.astype(float), smooth(0.7, 0.0, ragged))
+    # A FEW CRUMBS beside its wide half.
+    crumbs = smooth(0.66, 0.76, 0.5 * fine + 0.5 * noise(rng, 40, size)) * smooth(9.0, 4.0, ragged) * smooth(0.5, 2.0, ragged) * smooth(0.6, -0.4, x)
+    cover, depth = np.maximum(cover, 0.9 * crumbs), np.maximum(depth, 0.08 * crumbs)
+    inside = smooth(1.12, 1.04, np.abs(x)) * smooth(0.36, 0.30, np.abs(y))
+    return np.clip(depth, 0, 1) * inside, np.clip(cover, 0, 1) * inside, lies.astype(float) * inside
+
+
+def whole_way(one, seeds, size=1024):
+    """Three of `one`, each in a band of its own, as the two pictures of one height. EACH BREAKS FROM ITS NEAR END TO ITS FAR ONE, -x to +x, as what
+    tears it goes; and where a piece of the old floor's top lies is in the second picture's last number."""
+    step = BAND_ROWS * size // 1024
+    x, y = grid(size)
+    depth, cover, top = (np.zeros_like(x) for _ in range(3))
+    for band, seed in zip((-1, 0, 1), seeds, strict=True):
+        made = [np.roll(np.where(np.abs(y) < 0.4, each, 0.0), band * step, axis=0) for each in one(seed, size)]
+        depth, cover, top = np.maximum(depth, made[0]), np.maximum(cover, made[1]), np.maximum(top, made[2])
+    a, b = finished(depth, np.zeros_like(depth), cover, size)
+    a[..., 2] = np.clip(0.5 + 0.5 * x / 0.97, 0, 1)
+    b[..., 3] = top
+    return a, b
+
+
 def everything():
     """The name of each look, its two pictures, how wide and how deep it is in play."""
-    return {"Plates": (*plates(), 200.0, 34.0), "Trench": (*trench(), 200.0, 45.0), "Ruts": (*ruts(), 500.0, 22.0), "Trodden": (*trodden(), 136.0, 6.0)}
+    return {"Plates": (*plates(), 200.0, 34.0), "Trench": (*trench(), 200.0, 45.0), "Ruts": (*ruts(), 500.0, 22.0), "Trodden": (*trodden(), 136.0, 6.0),
+            "Furrow": (*whole_way(furrows, (131, 137, 139)), 206.0, 7.0), "Crack": (*whole_way(crack, (149, 151, 157)), 113.0, 16.0)}
 
 
 if __name__ == "__main__":

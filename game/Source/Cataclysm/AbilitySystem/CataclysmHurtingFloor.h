@@ -33,6 +33,8 @@ enum class ECataclysmFloorKind : uint8
 	Grave,
 	/** War: iron splinters and oil, with thin smoke. */
 	Iron,
+	/** Gravity Well: narrow streams of wet slime that run to its hole, and the floor seen between them. */
+	Streams,
 };
 
 /**

@@ -528,6 +528,16 @@ class Ability:
     #: Pull alone has one, 2026-12-23.
     way_out_metres: float = 0.0
 
+    #: A lane narrower than two metres that its creature marks itself. The rule
+    #: of one metre is about a circle with nowhere to walk; out of a narrow lane
+    #: one steps aside. 2026-12-24.
+    narrow_lane: bool = False
+
+    #: Said to have no marker by the page the owner agreed to, though its reach
+    #: and its interval would ask for one: the arm is seen to rise for 0.6
+    #: seconds. The Gorge's Slap, 2026-12-24.
+    unmarked_by_ruling: bool = False
+
     #: The first phase this ability is available from. 1 for every ability of
     #: every single-phase enemy, which is six of the seven.
     #:
@@ -607,10 +617,12 @@ def is_telegraphed(ability: Ability, kind: Archetype | str) -> bool:
     kind = archetype(kind) if isinstance(kind, str) else kind
     # A QUICK CAST DRAWS NO MARKER, by design rather than by the numbers: the
     # bolt in flight is its warning. Issue #2808.
-    if ability.quick_cast:
+    if ability.quick_cast or ability.unmarked_by_ruling:
         return False
     if ability.shape not in TELEGRAPHED_SHAPES:
         return False
+    if ability.narrow_lane:
+        return True
     if float(ability.params.get("Radius", 0.0)) < SMALLEST_USEFUL_MARKER_METRES:
         return False
     return (largest_telegraphed_radius(ability.cycle_seconds(kind))
@@ -998,6 +1010,15 @@ ATTACK_REACH: dict[str, float] = {
 
     # The Succubus's and the Lich's 8 metres. It pulls from 10. 2026-12-23.
     "Angler": 8.0,
+
+    # An arm's reach, and how far the Splinterer sees the player it shoots at. 2026-12-24.
+    # THE GORGE'S IS FROM MIDDLE TO MIDDLE: 1.3 metres of arm from the edge of a body 0.7 metres to either side.
+    "Gorge": 2.0,
+    "Splinterer": 14.0,
+    "Unburied": 1.2,
+    "Pallbearer": 1.3,
+    "Nailer": 14.0,
+    "Walking Grave": 5.0,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -2125,6 +2146,144 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             note="A bolt, fired half a second after it decides to, with no marker on the ground.",
         ),
     ),
+    "Gorge": (
+        Ability(
+            name="Bite",
+            shape="Movement",
+            slot="Heavy",
+            # A lane 1.6 metres wide, marked for 1.3 seconds. It is thrown down it in 0.35 seconds more, and strikes all of it as it arrives.
+            params={"Mode": "Charge", "Range": 5, "Radius": 0.8},
+            cooldown=5.0,
+            narrow_lane=True,
+            animation_seconds=1.3,
+            note="Throws itself 5 metres forward and bites whatever stands in the lane. Its mouth then stays open for "
+                 "1.5 seconds and shuts in 0.4; until it is shut it stands still and takes half as much damage again.",
+        ),
+        Ability(
+            name="Slap",
+            shape="Strike",
+            slot="Basic",
+            params={"Radius": 2.0, "Angle": 90, "MaxTargets": 1},
+            unmarked_by_ruling=True,
+            note="One arm comes down, then the other. Not telegraphed.",
+        ),
+    ),
+    "Splinterer": (
+        # IN THE ORDER THE GAME READS THEM: it leaves before it shoots.
+        Ability(
+            name="Step Through",
+            shape="Movement",
+            slot="Movement",
+            # Used when somebody is within 4 metres, which no parameter says. It hurts nobody.
+            params={"Mode": "Blink", "Range": 8},
+            cooldown=10.0,
+            note="When somebody is within 4 metres it folds into its tear in half a second, is gone for half a second and "
+                 "unfolds in half a second out of a second tear 8 metres away, which opens as it goes. While it is gone "
+                 "nothing strikes it.",
+        ),
+        Ability(
+            name="Shard",
+            shape="Projectile",
+            slot="Basic",
+            # THE RANGE IS THE LANE'S. It must see the player within 14 metres, its reach, and the lane begins at a tear 3 metres from them.
+            params={"Range": 8, "Radius": 0.4, "Speed": 2400},
+            narrow_lane=True,
+            animation_seconds=1.0,
+            note="A tear opens 3 metres from the player, on a side where the floor is free, and a shard flies out of it "
+                 "through the place where they stood. The lane is marked for 1 second.",
+        ),
+    ),
+    "Unburied": (
+        Ability(
+            name="Comes Up",
+            shape="Strike",
+            slot="Heavy",
+            # Used by a heap from 5 metres away, which a strike has no parameter for. Its circle's middle lies 1.25 metres from the player, on a side of its own.
+            params={"Radius": 1.5, "Angle": 360},
+            cooldown=2.0,
+            animation_seconds=1.0,
+            note="The heap goes flat and it bursts out of the ground beside the player a second later. In that second "
+                 "nothing new strikes it. At most three come up at once round one body.",
+        ),
+        Ability(
+            name="Claw",
+            shape="Strike",
+            slot="Basic",
+            params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
+            note="A quick swipe, once it is up. Not telegraphed.",
+        ),
+    ),
+    "Pallbearer": (
+        Ability(
+            name="Coffin Blow",
+            shape="Strike",
+            slot="Heavy",
+            # A lane 4 metres long, which a strike has no parameter for, and 1.4 metres wide.
+            params={"Radius": 0.7},
+            cooldown=6.0,
+            narrow_lane=True,
+            animation_seconds=1.2,
+            note="Brings the coffin down on a lane 4 metres long before him. It then lies on the floor for 2 seconds and he "
+                 "lifts it in 0.9; until it is on his back again he stands still and takes all of a blow instead of half.",
+        ),
+        Ability(
+            name="Fist",
+            shape="Strike",
+            slot="Basic",
+            params={"Radius": 1.3, "Angle": 90, "MaxTargets": 1},
+            unmarked_by_ruling=True,
+            note="A heavy push with the forearm. Not telegraphed.",
+        ),
+    ),
+    "Nailer": (
+        Ability(
+            name="Coffin Nails",
+            shape="Strike",
+            slot="Basic",
+            # Thrown from up to 14 metres, which a strike has no parameter for. The circle of each of the three.
+            params={"Radius": 1.0, "Angle": 360},
+            animation_seconds=0.8,
+            note="Three nails in one movement, standing 0.8, 1.4 and 2.0 seconds after it begins: the first where the player "
+                 "stands, the other two 3.5 metres from it and from each other, on the side they walk to.",
+        ),
+        Ability(
+            name="Chains",
+            shape="Strike",
+            slot="Special",
+            # A triangle with sides of 3.5 metres. A nail stands 2 metres from its middle, and its sides 1 metre.
+            params={"Radius": 2.0, "Angle": 360},
+            # NO COOLDOWN OF THEIR OWN: they follow the third nail, once in each movement.
+            cooldown=6.5,
+            way_out_metres=1.0,
+            animation_seconds=1.3,
+            note="Chains jump from nail to nail 1.3 seconds after the third stands. Whoever is still between them is struck and "
+                 "dragged to the middle. One triangle at a time on a floor, and none where there is no room for it.",
+        ),
+    ),
+    "Walking Grave": (
+        Ability(
+            name="Falls Forward",
+            shape="Strike",
+            slot="Heavy",
+            # Its middle lies 1 metre ahead of its own, so it reaches 5 metres before it.
+            params={"Radius": 4.0, "Angle": 360},
+            cooldown=7.0,
+            animation_seconds=1.6,
+            note="Throws its whole weight on the ground before it, and needs 1.2 seconds to get up. Its ordinary attack: a "
+                 "silenced one still falls.",
+        ),
+        Ability(
+            name="Open Grave",
+            shape="Strike",
+            slot="Special",
+            # A lane 8 metres long, which a strike has no parameter for, and 1.4 metres wide.
+            params={"Radius": 0.7},
+            cooldown=10.0,
+            narrow_lane=True,
+            animation_seconds=1.3,
+            note="The earth tears open in a lane 8 metres long towards the player, and bone hands strike out of it.",
+        ),
+    ),
 }
 
 #: Where each multi-phase enemy's phases begin, as fractions of maximum health,
@@ -2194,11 +2353,20 @@ def _check_every_ability_declares_a_real_slot() -> None:
                 f"not one of the seven: {list(SLOTS)}")
 
 
+# WHO HAS NO BASIC ATTACK, because every attack it has is on a cooldown of its own. Its attack interval is then the least time
+# between two of its attacks, and between their cooldowns it only walks.
+EVERY_ATTACK_ON_A_COOLDOWN = ("Walking Grave",)
+
+
 def _check_every_designed_enemy_has_exactly_one_basic_attack() -> None:
     """Two basic attacks means nothing decides which one runs on the interval,
-    and none means the creature stands there."""
+    and none means the creature stands there, but for those named above."""
     for name, entries in ABILITIES.items():
         basics = [a for a in entries if a.is_basic_attack]
+        if name in EVERY_ATTACK_ON_A_COOLDOWN:
+            assert not basics and all(a.cooldown > 0.0 for a in entries), (
+                f"{name} is named as having every attack on a cooldown and has not.")
+            continue
         assert len(basics) == 1, (
             f"{name} has {len(basics)} abilities in the Basic slot. Exactly one "
             "is its basic attack, which runs on its attack interval.")

@@ -1,10 +1,14 @@
-"""The 126 item bases: the page the owner approved, the 55 bases of before, and how a base is found by its type.
+"""The item bases: the page of 126 the owner approved, the four they approved that evening, the 55 bases of before, and how a base is found by its type.
 
 THE OWNER, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with different affixes so
 bases will matter when gearing." And on 2026-12-30, to the page that lists all 126 with their numbers: "Yes, all
 three". `docs/DECISIONS.md` has the entry of that day.
 
 WHAT IS PINNED HERE, AND WHY IT IS TYPED OUT.
+
+FOUR MORE CAME THE SAME EVENING, the Casque, the Shawl, the Wrappings and the Footwraps, so that every slot of armor
+has six: "ok, your recommendations on the bases work for me". They stand in `PAGE` in the table's order and are named in
+`THAT_EVENING`. This file keeps the name the first entry in `docs/DECISIONS.md` gives it.
 
 `PAGE` is the page: each base's row name, the name a player reads, and its one or two built-in stats with the two
 numbers the page shows, at +0 and at +10, a two-handed weapon's with its doubling counted. `game/Data/ItemBases.csv`
@@ -48,6 +52,7 @@ PAGE = (
     ("Head_Circlet", "Circlet", ("max_energy_shield", "flat", 22, 55), ("energy_shield_regen", "flat", 4, 10)),
     ("Head_Visage", "Visage", ("max_health", "flat", 28, 70), ("crowd_control_resistance", "flat", 2, 5)),
     ("Head_Diadem", "Diadem", ("cooldown_reduction", "flat", 3, 8), ("max_mana", "flat", 10, 25)),
+    ("Head_Casque", "Casque", ("armor", "flat", 40, 100), ("max_health", "flat", 14, 35)),
     ("Chest_Cuirass", "Cuirass", ("armor", "flat", 176, 440)),
     ("Chest_Jerkin", "Jerkin", ("evasion", "flat", 3, 8)),
     ("Chest_Vestment", "Vestment", ("max_energy_shield", "flat", 48, 120), ("energy_shield_regen", "flat", 10, 25)),
@@ -59,6 +64,7 @@ PAGE = (
     ("Shoulders_Epaulets", "Epaulets", ("health_regen", "flat", 3, 8)),
     ("Shoulders_Spaulders", "Spaulders", ("retaliation", "flat", 4, 10)),
     ("Shoulders_Amice", "Amice", ("max_energy_shield", "flat", 20, 50), ("energy_shield_regen", "flat", 4, 10)),
+    ("Shoulders_Shawl", "Shawl", ("minion_damage", "increased", 10, 25)),
     ("Gloves_Gauntlets", "Gauntlets", ("armor", "flat", 52, 130)),
     ("Gloves_Grips", "Grips", ("attack_speed", "increased", 4, 10)),
     ("Gloves_Handwraps", "Handwraps", ("crit_chance", "flat", 2, 5)),
@@ -70,11 +76,13 @@ PAGE = (
     ("Pants_Kilt", "Kilt", ("max_health", "flat", 52, 130)),
     ("Pants_Trousers", "Trousers", ("max_energy_shield", "flat", 26, 65), ("energy_shield_regen", "flat", 5, 13)),
     ("Pants_Faulds", "Faulds", ("damage_reduction", "flat", 2, 5)),
+    ("Pants_Wrappings", "Wrappings", ("max_health", "flat", 26, 65), ("minion_health", "increased", 6, 15)),
     ("Boots_Sabatons", "Sabatons", ("armor", "flat", 58, 145), ("movement_speed", "increased", 2, 5)),
     ("Boots_Treads", "Treads", ("movement_speed", "increased", 5, 13)),
     ("Boots_Striders", "Striders", ("evasion", "flat", 1, 3), ("movement_speed", "increased", 3, 8)),
     ("Boots_Sollerets", "Sollerets", ("max_health", "flat", 32, 80), ("movement_speed", "increased", 2, 5)),
     ("Boots_Slippers", "Slippers", ("max_mana", "flat", 16, 40), ("movement_speed", "increased", 3, 8)),
+    ("Boots_Footwraps", "Footwraps", ("movement_speed", "increased", 2, 5), ("minion_attack_speed", "increased", 3, 8)),
     ("Belt_Girdle", "Girdle", ("max_health", "flat", 52, 130)),
     ("Belt_Sash", "Sash", ("max_mana", "flat", 24, 60)),
     ("Belt_Cord", "Cord", ("health_regen", "flat", 4, 10)),
@@ -231,6 +239,9 @@ Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,Weapon,2,Piercing,2H Crossbow,8,1
 Weapon_Warhammer,Warhammer,Weapon,2,Blunt,Warhammer,8,1.2,Strike,Radius=2.1; Angle=80; MaxTargets=1,2,6,attack_damage,flat,84.0,34,,,0.0,0
 """
 
+#: The four the owner approved on the evening of the page's day.
+THAT_EVENING = {"Head_Casque", "Shoulders_Shawl", "Pants_Wrappings", "Boots_Footwraps"}
+
 #: The three of the 55 the page makes stronger, "and none gets weaker".
 STRONGER = {"Shoulders_Mantle", "Shoulders_Epaulets", "Belt_Cord"}
 
@@ -273,9 +284,10 @@ def built_in(row: dict) -> list[tuple[str, str, int, int]]:
 # The table is the page
 # --------------------------------------------------------------------------
 
-def test_the_table_holds_the_126_bases_of_the_page_with_their_numbers():
+def test_the_table_holds_the_approved_bases_with_their_numbers():
     by_name = {row["Name"]: row for row in rows()}
-    assert len(PAGE) == 126 and len({entry[0] for entry in PAGE}) == 126
+    assert len(PAGE) == 130 and len({entry[0] for entry in PAGE}) == 130
+    assert len({entry[0] for entry in PAGE} - THAT_EVENING) == 126, "the page's own 126, whose names a save may hold"
     assert set(by_name) == {entry[0] for entry in PAGE}
     for key, name, *stats in PAGE:
         row = by_name[key]
@@ -285,16 +297,35 @@ def test_the_table_holds_the_126_bases_of_the_page_with_their_numbers():
 
 
 def test_the_count_by_slot_and_weapon_type_is_the_pages():
-    """The page: "5 or 6 for each of the 10 armor and jewelry types, and 5 for each of the 14 weapon types"."""
+    """Six for each of the ten armor and jewelry types, and five for each of the 14 weapon types. The page had five
+    helmets, shoulders, pants and boots; the four of that evening made each six."""
     by_slot: dict[str, int] = {}
     by_type: dict[str, int] = {}
     for row in rows():
         by_slot[row["Slot"]] = by_slot.get(row["Slot"], 0) + 1
         if row["WeaponType"]:
             by_type[row["WeaponType"]] = by_type.get(row["WeaponType"], 0) + 1
-    assert by_slot == {"Head": 5, "Chest": 6, "Shoulders": 5, "Gloves": 6, "Pants": 5, "Boots": 5, "Belt": 6,
+    assert by_slot == {"Head": 6, "Chest": 6, "Shoulders": 6, "Gloves": 6, "Pants": 6, "Boots": 6, "Belt": 6,
                        "Ring": 6, "Necklace": 6, "Relic": 6, "Weapon": 70}
     assert by_type == dict.fromkeys(TYPE_BASES, 5)
+
+
+def test_no_base_gives_everything_another_of_its_kind_gives():
+    """The page, decision 3: "None is a better version of another, so no base is ever outgrown." So the Casque is half a
+    Helm and half the Visage's health, and a build that wants only armor or only health keeps the one it had."""
+    kinds: dict[tuple[str, str], dict[str, dict]] = {}
+    for row in rows():
+        kinds.setdefault((row["Slot"], row["WeaponType"]), {})[row["BaseName"]] = {
+            (stat, kind): ten for stat, kind, _, ten in built_in(row)}
+    for kind, bases in kinds.items():
+        for name, gives in bases.items():
+            for other, theirs in bases.items():
+                assert name == other or any(gives.get(stat, 0) < value for stat, value in theirs.items()), (
+                    f"{kind}: the {name} gives everything the {other} gives")
+    head = kinds["Head", ""]
+    armor, health = ("armor", "flat"), ("max_health", "flat")
+    assert 2 * head["Casque"][armor] == head["Helm"][armor]
+    assert 2 * head["Casque"][health] == head["Visage"][health]
 
 
 def test_no_name_is_longer_than_the_longest_of_before():
@@ -306,7 +337,7 @@ def test_no_name_is_longer_than_the_longest_of_before():
     names = [row["BaseName"] for row in rows()]
     assert max(len(name) for name in names) == 19
     assert sorted(name for name in names if len(name) == 19) == ["Executioner's Sword", "Two-Handed Crossbow"]
-    assert len(set(names)) == 126, "two bases a player could not tell apart by name"
+    assert len(set(names)) == 130, "two bases a player could not tell apart by name"
 
 
 # --------------------------------------------------------------------------
@@ -432,7 +463,8 @@ class TestTheGeneratorNamesAndHoldsALaterBase:
                "Implicit 1 Kind", "Implicit 1 Value", "Attack Speed", "Basic Shape", "Basic Shape Params",
                "Cells Wide", "Cells High", "Implicit 2 Stat", "Implicit 2 Kind", "Implicit 2 Value",
                "Implicit 1 At +0", "Implicit 2 At +0"]
-    MESH_HEADERS = ["Base Name", "Mesh", "Scale", "Grip X", "Grip Y", "Grip Z", "Grip Pitch", "Grip Yaw", "Grip Roll"]
+    #: `Thickness` since War's Spear (2026-12-30): how many times as thick as the pack made it a mesh is drawn. The generator refuses a sheet without it.
+    MESH_HEADERS = ["Base Name", "Mesh", "Scale", "Grip X", "Grip Y", "Grip Z", "Grip Pitch", "Grip Yaw", "Grip Roll", "Thickness"]
 
     def armed(self, **changes) -> list:
         """One row of the Item Bases sheet: the Sword, with the columns named changed."""
@@ -493,24 +525,25 @@ class TestTheGeneratorNamesAndHoldsALaterBase:
 
     def test_a_base_the_mesh_sheet_does_not_name_is_drawn_as_the_first_of_its_type(self, tmp_path):
         made = gen.weapon_meshes(self.with_meshes(tmp_path, [
-            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180],
-            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0]]))
+            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180, 1.8],
+            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0, 1]]))
         assert [row["Name"] for row in made] == ["Weapon_Sword", "Weapon_Dagger", "Weapon_Sword_Falchion"]
         sword, _, falchion = made
         assert falchion == {**sword, "Name": "Weapon_Sword_Falchion", "BaseName": "Falchion"}
+        assert falchion["Thickness"] == 1.8, "and as thick as the first is drawn: a later spear is no hair beside the first"
 
     def test_a_base_with_a_row_of_its_own_keeps_it(self, tmp_path):
         made = gen.weapon_meshes(self.with_meshes(tmp_path, [
-            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180],
-            ["Falchion", "/Game/Meshes/SM_Falchion", 1.1, 0, 0, 50, 0, 0, 180],
-            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0]]))
+            ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180, 1],
+            ["Falchion", "/Game/Meshes/SM_Falchion", 1.1, 0, 0, 50, 0, 0, 180, 1],
+            ["Dagger", "/Game/Meshes/SM_Dagger", 1.0, 0, 0, 0, 0, 0, 0, 1]]))
         by_name = {row["Name"]: row for row in made}
         assert len(made) == 3 and by_name["Weapon_Sword_Falchion"]["Mesh"] == "/Game/Meshes/SM_Falchion"
 
     def test_a_type_whose_first_base_has_no_mesh_row_is_refused(self, tmp_path):
         with pytest.raises(gen.DataError, match="Dagger"):
             gen.weapon_meshes(self.with_meshes(tmp_path, [
-                ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180]]))
+                ["Sword", "/Game/Meshes/SM_Sword", 1.0, 0, 0, 69.5, 0, 0, 180, 1]]))
 
 
 # --------------------------------------------------------------------------

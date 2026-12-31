@@ -26,6 +26,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -38,7 +39,8 @@ namespace CataclysmWarLooksStage
 	/** A world and a player with a weapon, one of War's unless another damage type is named. What is asked for is noted; nothing is made, unless a look is given in place. */
 	struct FStage
 	{
-		explicit FStage(const TCHAR* Weapon, const TCHAR* DamageType = TEXT("War")) : Answer(true), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay())
+		explicit FStage(const TCHAR* Weapon, const TCHAR* DamageType = TEXT("War"))
+			: Answer(true), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay()), WeaponType(Weapon), ItsDamageType(DamageType)
 		{
 			ACataclysmPlayerState* const State = World->SpawnActor<ACataclysmPlayerState>();
 			APlayerController* const Controller = World->SpawnActor<APlayerController>();
@@ -127,15 +129,18 @@ namespace CataclysmWarLooksStage
 			{
 				return nullptr;
 			}
-			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(UCataclysmWeaponSkills::TemplateFor(Row.Shape),
-																			  UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/100, Player);
-			const FGameplayAbilitySpec* const Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-			T* const Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
-			if (Skill)
-			{
-				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
-			}
-			return Skill;
+			return Granted<T>(Row);
+		}
+
+		/**
+		 * The basic attack its weapon supplies, as the game makes it (`UCataclysmWeaponSlotsComponent::BasicAttackCarrying`). IT HAS NO ROW, so `Learn`
+		 * finds none under `War_Spear_Basic`: that is only the name its looks stand under. Until 2026-12-30 two tests asked `Learn` for one, and
+		 * their set-up failed.
+		 */
+		UCataclysmSkillTemplate* LearnTheBasicAttack() const
+		{
+			const FCataclysmWeaponSkill Basic = UCataclysmWeaponSlotsComponent::BasicAttackCarrying(UCataclysmItemModifiers::LoadBaseTable(), WeaponType, ItsDamageType);
+			return System && Basic.Slot != ECataclysmAbilitySlot::None ? Granted<UCataclysmSkillTemplate>(Basic) : nullptr;
 		}
 
 		bool Uses(UCataclysmSkillTemplate* Skill, const FVector& At) const
@@ -204,7 +209,23 @@ namespace CataclysmWarLooksStage
 		UCataclysmAbilitySystemComponent* System = nullptr;
 
 	private:
+		template <typename T>
+		T* Granted(const FCataclysmWeaponSkill& Row) const
+		{
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(UCataclysmWeaponSkills::TemplateFor(Row.Shape),
+																			  UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/100, Player);
+			const FGameplayAbilitySpec* const Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			T* const Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+			}
+			return Skill;
+		}
+
 		mutable TArray<int32> Laid;
+		FString WeaponType;
+		FString ItsDamageType;
 	};
 }
 

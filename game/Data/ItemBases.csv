@@ -4,6 +4,7 @@ Head_Hood,Hood,Head,0,,,0,0.0,,,2,2,evasion,flat,4.0,2,,,0.0,0
 Head_Circlet,Circlet,Head,0,,,0,0.0,,,2,2,max_energy_shield,flat,55.0,22,energy_shield_regen,flat,11.0,4
 Head_Visage,Visage,Head,0,,,0,0.0,,,2,2,max_health,flat,70.0,28,crowd_control_resistance,flat,4.0,2
 Head_Diadem,Diadem,Head,0,,,0,0.0,,,2,2,cooldown_reduction,flat,7.5,3,max_mana,flat,25.0,10
+Head_Casque,Casque,Head,0,,,0,0.0,,,2,2,armor,flat,100.0,40,max_health,flat,35.0,14
 Chest_Cuirass,Cuirass,Chest,0,,,0,0.0,,,2,3,armor,flat,440.0,176,,,0.0,0
 Chest_Jerkin,Jerkin,Chest,0,,,0,0.0,,,2,3,evasion,flat,8.0,3,,,0.0,0
 Chest_Vestment,Vestment,Chest,0,,,0,0.0,,,2,3,max_energy_shield,flat,120.0,48,energy_shield_regen,flat,24.0,10
@@ -15,6 +16,7 @@ Shoulders_Mantle,Mantle,Shoulders,0,,,0,0.0,,,2,2,evasion,flat,5.0,2,,,0.0,0
 Shoulders_Epaulets,Epaulets,Shoulders,0,,,0,0.0,,,2,2,health_regen,flat,7.5,3,,,0.0,0
 Shoulders_Spaulders,Spaulders,Shoulders,0,,,0,0.0,,,2,2,retaliation,flat,11.0,4,,,0.0,0
 Shoulders_Amice,Amice,Shoulders,0,,,0,0.0,,,2,2,max_energy_shield,flat,50.0,20,energy_shield_regen,flat,10.0,4
+Shoulders_Shawl,Shawl,Shoulders,0,,,0,0.0,,,2,2,minion_damage,increased,25.0,10,,,0.0,0
 Gloves_Gauntlets,Gauntlets,Gloves,0,,,0,0.0,,,2,2,armor,flat,130.0,52,,,0.0,0
 Gloves_Grips,Grips,Gloves,0,,,0,0.0,,,2,2,attack_speed,increased,9.0,4,,,0.0,0
 Gloves_Handwraps,Handwraps,Gloves,0,,,0,0.0,,,2,2,crit_chance,flat,5.0,2,,,0.0,0
@@ -26,11 +28,13 @@ Pants_Leggings,Leggings,Pants,0,,,0,0.0,,,2,2,evasion,flat,5.0,2,,,0.0,0
 Pants_Kilt,Kilt,Pants,0,,,0,0.0,,,2,2,max_health,flat,130.0,52,,,0.0,0
 Pants_Trousers,Trousers,Pants,0,,,0,0.0,,,2,2,max_energy_shield,flat,65.0,26,energy_shield_regen,flat,13.0,5
 Pants_Faulds,Faulds,Pants,0,,,0,0.0,,,2,2,damage_reduction,flat,5.0,2,,,0.0,0
+Pants_Wrappings,Wrappings,Pants,0,,,0,0.0,,,2,2,max_health,flat,65.0,26,minion_health,increased,15.0,6
 Boots_Sabatons,Sabatons,Boots,0,,,0,0.0,,,2,2,armor,flat,145.0,58,movement_speed,increased,5.0,2
 Boots_Treads,Treads,Boots,0,,,0,0.0,,,2,2,movement_speed,increased,12.0,5,,,0.0,0
 Boots_Striders,Striders,Boots,0,,,0,0.0,,,2,2,evasion,flat,3.0,1,movement_speed,increased,8.0,3
 Boots_Sollerets,Sollerets,Boots,0,,,0,0.0,,,2,2,max_health,flat,80.0,32,movement_speed,increased,6.0,2
 Boots_Slippers,Slippers,Boots,0,,,0,0.0,,,2,2,max_mana,flat,40.0,16,movement_speed,increased,7.5,3
+Boots_Footwraps,Footwraps,Boots,0,,,0,0.0,,,2,2,movement_speed,increased,5.0,2,minion_attack_speed,increased,7.5,3
 Belt_Girdle,Girdle,Belt,0,,,0,0.0,,,2,1,max_health,flat,130.0,52,,,0.0,0
 Belt_Sash,Sash,Belt,0,,,0,0.0,,,2,1,max_mana,flat,60.0,24,,,0.0,0
 Belt_Cord,Cord,Belt,0,,,0,0.0,,,2,1,health_regen,flat,10.0,4,,,0.0,0

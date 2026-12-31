@@ -17,4 +17,5 @@ namespace CataclysmSkillMovementRows
 	/** War's Dagger and Whip. */
 	TConstArrayView<FCataclysmSkillMovement> WarCunning();
 	TConstArrayView<FCataclysmSkillMovement> WarGreatsword();
+	TConstArrayView<FCataclysmSkillMovement> WarSpear();
 }

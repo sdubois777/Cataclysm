@@ -78,6 +78,12 @@ public:
 	static void Give(ACataclysmMinion& Minion, float FacingYaw);
 
 	/**
+	 * How long until this machine is seen to come out of the floor, because its player's blow that brings it falls only then: nought for one that is there at
+	 * once. ASKED BY THE SKILL THAT PLACES IT, once its row is on the machine, so that the machine waits as long (`ACataclysmMinion::WaitsForTheBlow`).
+	 */
+	static float SecondsUntilItComes(const ACataclysmMinion& Minion);
+
+	/**
 	 * Gives another thing a skill puts on the floor its body: the row of the table that names `SkillRow` and `TypeName`. It
 	 * stands with its foot at `FootAt`, turned by `Yaw`. `InsteadOf` is what is drawn while there is none, or null.
 	 * `GroundCm` is how far the ground round it strikes, for a part that shows that (`FCataclysmBodyPart::MadeForGroundCm`).
@@ -96,8 +102,18 @@ public:
 	 * is shown, for one whose body has no such movement, one that rises or strikes, one that is stunned or dead, and too soon after the last.
 	 */
 	static bool Flinches(const ACataclysmMinion& Minion);
-	/** A bolt it has just fired is drawn from where its body throws it. The bolt itself is left as it is. */
-	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt);
+	/**
+	 * A bolt it has just fired is drawn from where its body throws it. FROM A MACHINE THAT HAS A BOLT LYING READY it is that bolt which flies,
+	 * without a glow, from where it lay; any other bolt is left as it is. `WayCm` is how far it is to what the bolt is shot at: so long is what its flight
+	 * leaves along its way, for a skill with such a look (`ECataclysmVisualMoment::BoltFlies`).
+	 */
+	static void Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt, float WayCm = 0.0f);
+	/** A blow of its own has landed on `Target`, with all it lays (`FCataclysmMinionBody::bShowsItsHits`). */
+	static void BlowLanded(const ACataclysmMinion& Minion, AActor& Target);
+	/** Its player has just moved it here from `StoodAt`: a body that `bIsDraggedWhenMoved` is seen to come. ITS RULES ARE HERE ALREADY. */
+	static void IsPulledHere(const ACataclysmMinion& Minion, const FVector& StoodAt);
+	/** How long the rope to such a body is taut before the body moves: it is seen to be pulled, and not to jump. */
+	static constexpr float RopeIsTautSeconds = 0.15f;
 	/** A trap goes off, set off by `Enemy`, which may be null. */
 	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
 	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);
@@ -129,6 +145,8 @@ public:
 	const TArray<TObjectPtr<UStaticMeshComponent>>& GetParts() const { return Parts; }
 	USkeletalMeshComponent* GetSkeletal() const { return Skeletal; }
 	const USceneComponent* GetStand() const { return Stand; }
+	/** True while it breaks the floor where a drag has just brought it: what is drawn for a machine that comes up by a skill's use is not all drawn then. */
+	bool ArrivesByADrag() const { return bArrivesByADrag; }
 	bool Walks() const { return bWalks; }
 	bool HasEnded() const { return bEnded; }
 	/** When the clip that plays strikes, in the world's seconds, or below nought. */
@@ -138,6 +156,12 @@ public:
 
 private:
 	static UCataclysmMinionBodyComponent* MakeOn(AActor& Owner, float Yaw, UPrimitiveComponent* InsteadOf);
+	/** How long until the movement this one's player began in this very moment strikes; nought when none did. */
+	static float SecondsUntilItsPlayerStrikes(const ACataclysmMinion& Minion);
+	/** The floor breaks round it, once, as it comes (`FCataclysmMinionBody::BreaksTheFloorCm`). */
+	void BreakTheFloor();
+	/** It strikes, goes off or ends before the movement that places it has struck: it is there from now on. */
+	void IsThereByNow();
 	/** Null for a body that is not a minion's. */
 	ACataclysmMinion* Minion() const;
 	const FCataclysmMinionBody* Choose() const;
@@ -222,6 +246,18 @@ private:
 	int32 Asks = 0;
 
 	double ClipStrikesAt = FCataclysmBodyPose::Never;
+	/** When the movement that placed it strikes. Read for a body that `bComesWithTheBlow`. */
+	double ComesAt = FCataclysmBodyPose::Never;
+	/** Where it was dragged from, how long that takes, and where its stand belongs on its owner. */
+	FVector DraggedFrom = FVector::ZeroVector;
+	double DraggedAt = FCataclysmBodyPose::Never;
+	float DraggedForSeconds = 0.0f;
+	FVector StandBelongs = FVector::ZeroVector;
+	bool IsDragged() const { return DraggedAt != FCataclysmBodyPose::Never; }
+	void PutWhereItIsDragged();
+	void IsDraggedNoMore();
+	bool bWillBreakTheFloor = false;
+	bool bArrivesByADrag = false;
 	double FlinchedAt = FCataclysmBodyPose::Never;
 
 	FTimerHandle AskAgain;

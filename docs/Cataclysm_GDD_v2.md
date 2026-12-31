@@ -3176,7 +3176,7 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 
   
 
-**A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second and the Void Spear's Axis at 3, from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it. The same holds for every steady pull on the player: the wells of a Void dungeon, the Harvest and the Reaping of the Death boss, the pull and the drag of the Void Nexus, and a chasm of Those in the Dark. A steady pull moves the body and does not turn it: a player who attacks inside one goes on facing their aim (2026-12-30; a single push, pull or throw still ends that). The project owner, 2026-12-22, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
+**A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second and the Void Spear's Axis at 3, from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it. The same holds for every steady pull on the player: the wells of a Void dungeon, the Harvest and the Reaping of the Death boss, the pull and the drag of the Void Nexus, a chasm of Those in the Dark, and the chains of a Nailer. A steady pull moves the body and does not turn it: a player who attacks inside one goes on facing their aim (2026-12-30; a single push, pull or throw still ends that). The project owner, 2026-12-22, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
 
   
 
@@ -3312,11 +3312,12 @@ change shape on the bench, in the player's hands, without the item having become
 a different object.
 
 **It also sets the model count.** There are
-126 item bases, 70 of them weapons of the 14 weapon types and the rest armour
+130 item bases, 70 of them weapons of the 14 weapon types and the rest armour
 and jewellery. Rarity-per-model would multiply
 that by the eight tiers. The base alone determines it, so the number of gear
-models this project has to produce is 126. It was 55 until 2026-12-30, when
-every type of item went from one base to five or six (Item Bases and Implicits).
+models this project has to produce is 130. It was 55 until 2026-12-30, when
+every armour and jewellery type got six bases and every weapon type five (Item
+Bases and Implicits).
 
 **Until a base has a model of its own, a weapon is held with the model its weapon
 type had before**: a Falchion with the Sword's, at the Sword's grip, and a
@@ -3324,7 +3325,7 @@ Cestus, like the Fist, with none. The owner's order of 2026-12-30: "A new weapon
 base is held with the model of its type's present base and is thrown when its
 type is thrown"; own models come with the gear models later.
 
-**Named sets are not an exception, and 126 is the whole model count.** This
+**Named sets are not an exception, and 130 is the whole model count.** This
 paragraph used to say that a named set was the one thing that bought bespoke
 geometry, and that adding a set was a decision to fund ten or more models. That
 followed from sets being items. **The project owner ruled on 2026-09-08 that a set
@@ -3419,15 +3420,15 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**Every slot is equally likely, then every weapon type, then every base.** A drop rolls one of the eleven slots with the same chance each. A weapon then rolls one of the 14 weapon types with the same chance each. Last it rolls one of the bases of that slot, or of that weapon type, with the same chance each. A Head drop is a Helm, a Hood, a Circlet, a Visage or a Diadem with the same chance each; a weapon is a sword one time in fourteen, and a sword is a Sword, a Broadsword, a Falchion, a Flayer or a Rune Sword with the same chance each. The owner approved this order with the 126 bases on 2026-12-30: "the game picks the item slot first, for a weapon then the weapon type, and only then the base. Each step is an even pick, so all 14 weapon types stay equally common." Until then a weapon rolled one of the 14 weapon bases, which was the same thing while each type had one.
+**Every slot is equally likely, then every weapon type, then every base.** A drop rolls one of the eleven slots with the same chance each. A weapon then rolls one of the 14 weapon types with the same chance each. Last it rolls one of the bases of that slot, or of that weapon type, with the same chance each. A Head drop is a Helm, a Hood, a Circlet, a Visage, a Diadem or a Casque with the same chance each; a weapon is a sword one time in fourteen, and a sword is a Sword, a Broadsword, a Falchion, a Flayer or a Rune Sword with the same chance each. The owner approved this order with the 126 bases on 2026-12-30: "the game picks the item slot first, for a weapon then the weapon type, and only then the base. Each step is an even pick, so all 14 weapon types stay equally common." Until then a weapon rolled one of the 14 weapon bases, which was the same thing while each type had one.
 
   
 
-**Every base drops from difficulty tier 1 on, and the order is the same wherever an item is made without a wish for one**: a kill, a chest and a dungeon's reward, a merchant's stock and a boss's hoard all roll their items through it. A merchant shows four weapons of four different types and picks each one's base evenly within its type; a hoard's upgrade for a weapon slot is of the worn weapon's type, and picks its base the same way. One certain weapon base is 1 gear drop in 770 (11 slots, 14 types, 5 bases).
+**Every base drops from difficulty tier 1 on, and the order is the same wherever an item is made without a wish for one**: a kill, a chest and a dungeon's reward, a merchant's stock and a boss's hoard all roll their items through it. A merchant shows four weapons of four different types and picks each one's base evenly within its type; a hoard's upgrade for a weapon slot is of the worn weapon's type, and picks its base the same way. One certain weapon base is 1 gear drop in 770 (11 slots, 14 types, 5 bases), and one certain base of any other slot 1 in 66 (11 slots, 6 bases).
 
   
 
-**Uniform over slots is not the same as uniform over bases**, and the difference matters. There are 70 weapon bases against five or six for every other slot, so drawing from all 126 bases would make a weapon more than half of every drop, and drawing from all 70 weapon bases would only keep the weapon types equally common for as long as each has the same number of bases. It is also not the same as uniform over WORN POSITIONS: a character wears eight rings and one of everything else, so one drop in eleven being a Ring means each ring position fills about an eighth as often as the helmet does. That is a consequence of the rule rather than a defect in it. The bases in a slot are alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them is the good one to hold out for, and weighting them would say otherwise. What gates the QUALITY of a drop is its rarity and the difficulty tier, not which base it is.
+**Uniform over slots is not the same as uniform over bases**, and the difference matters. There are 70 weapon bases against six for every other slot, so drawing from all 130 bases would make a weapon more than half of every drop, and drawing from all 70 weapon bases would only keep the weapon types equally common for as long as each has the same number of bases. It is also not the same as uniform over WORN POSITIONS: a character wears eight rings and one of everything else, so one drop in eleven being a Ring means each ring position fills about an eighth as often as the helmet does. That is a consequence of the rule rather than a defect in it. The bases in a slot are alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them is the good one to hold out for, and weighting them would say otherwise. What gates the QUALITY of a drop is its rarity and the difficulty tier, not which base it is.
 
   
 
@@ -3951,7 +3952,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 
   
 
-**There are 126 bases across the 11 slots: five or six for each of the ten armour and jewellery slots, and five for each of the 14 weapon types.** There were 55 until 2026-12-30, four or five a slot and one for each weapon type. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter when gearing." The owner read the page of all 126 with their numbers on 2026-12-30 and answered its three questions "Yes, all three". `docs/DECISIONS.md` has the entry of that day.
+**There are 130 bases across the 11 slots: six for each of the ten armour and jewellery slots, and five for each of the 14 weapon types.** There were 55 until 2026-12-30, four or five a slot and one for each weapon type. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter when gearing." The owner read the page of all 126 with their numbers on 2026-12-30 and answered its three questions "Yes, all three". The same evening they said yes to four more, the Casque, the Shawl, the Wrappings and the Footwraps, so that every armour slot has six: "ok, your recommendations on the bases work for me". `docs/DECISIONS.md` has both entries of that day.
 
   
 
@@ -3979,6 +3980,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | **Circlet** | +22 → 55 energy shield, +4 → 10 shield refill a second | your energy shield is your life |
 |  | **Visage** | +28 → 70 health, +2 → 5% crowd control resistance | big health, and you hate being stunned |
 |  | Diadem | +3 → 8% cooldown reduction, +10 → 25 mana | your best skill is always on cooldown |
+|  | Casque | +40 → 100 armor, +14 → 35 health | half armor, half health, for a build with neither |
 | Chest | **Cuirass** | +176 → 440 armor | as much armor as one piece can hold |
 |  | **Jerkin** | +3 → 8% evasion | dodging builds |
 |  | **Vestment** | +48 → 120 energy shield, +10 → 25 shield refill a second | energy shield builds |
@@ -3990,6 +3992,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | **Epaulets** | +3 → 8 health a second | long fights without a break |
 |  | **Spaulders** | 4 → 10% of each hit thrown back | you want to be hit and pay it back |
 |  | Amice | +20 → 50 energy shield, +4 → 10 shield refill a second | energy shield builds |
+|  | Shawl | +10 → 25% minion damage | minion builds |
 | Gloves | **Gauntlets** | +52 → 130 armor | tanks who give up damage here |
 |  | **Grips** | +4 → 10% attack speed | basic attacks and spinning skills |
 |  | **Handwraps** | +2 → 5% critical chance | critical strike builds |
@@ -4001,11 +4004,13 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | **Kilt** | +52 → 130 health | health builds |
 |  | **Trousers** | +26 → 65 energy shield, +5 → 13 shield refill a second | energy shield builds |
 |  | Faulds | 2 → 5% less damage taken | you have plenty of armor and health already |
+|  | Wrappings | +26 → 65 health, +6 → 15% minion health | you lead minions and want them to live |
 | Boots | **Sabatons** | +58 → 145 armor, +2 → 5% movement speed | armor builds |
 |  | **Treads** | +5 → 13% movement speed | speed above all |
 |  | **Striders** | +1 → 3% evasion, +3 → 8% movement speed | dodging builds |
 |  | **Sollerets** | +32 → 80 health, +2 → 5% movement speed | health builds |
 |  | Slippers | +16 → 40 mana, +3 → 8% movement speed | casters who run dry |
+|  | Footwraps | +2 → 5% movement speed, +3 → 8% minion attack speed | minion builds |
 | Belt | **Girdle** | +52 → 130 health | health builds |
 |  | **Sash** | +24 → 60 mana | mana for auras and costly skills |
 |  | **Cord** | +4 → 10 health a second | long fights without a break |
@@ -4033,7 +4038,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 
   
 
-**Every slot offers at least five bases**, or picking one would not be a choice.
+**Every slot of armour and jewellery offers six bases**, so picking one is a choice, and each of the six looks the gear is made in can be a whole outfit.
 
   
 
@@ -6422,6 +6427,12 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Voidling | 0.9 s | 0.2 m | **No** |
 | Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
+| Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
+| Unburied | 1.1 s | 0.5 m | **No**, for its basic attack |
+| Pallbearer | 1.8 s | 1.8 m | **No**, for its basic attack |
+| Walking Grave | 2.4 s | 2.8 m | Yes: a circle of 4 m, on its own 7 s cooldown |
+| Nailer | 6.5 s | 10.0 m | Yes: three circles of 1 m |
+| Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
   
 
@@ -7040,7 +7051,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Nailer, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling, the Walking Grave and the Wraith are designed** — the seven Demonic enemies, Death's six creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied, the Pallbearer, the Nailer and the Walking Grave on 2026-12-24.
 
   
 
@@ -8058,6 +8069,72 @@ A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 se
 
   
 
+### **The Unburied**
+
+**The Unburied are Death's swarm, ten together.** The project owner agreed to them on 2026-12-24. Each is the upper half of a dried corpse in a torn burial cloth, with a sack tied over its head, that drags itself along on long arms. The Imps run at the player from the front; these come up on all sides. **No floor holds them until their own body is made** (`bTheUnburiedIsPlaced`); then they take the ten Imps' group in a Death dungeon. Their figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Comes Up | Heavy | Strike | `Radius=1.5; Angle=360` | a 2 s cooldown | Yes: a circle for 1.0 s |
+| Claw | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.1 s attack interval | No |
+
+#### **It comes under the ground**
+
+It runs at 5 metres a second as a low heap of black earth, and the heap can be struck. From 5 metres away the heap goes flat, and a circle 1.5 metres in radius is marked beside the player, its middle 1.25 metres from theirs. A second later it bursts out there and strikes everybody in the circle for 100% of its damage. In that second nothing new strikes it, and what is already on it goes on. At most three come up at once round one body, each on a side of its own, so that there is always a way out between them; the others wait as heaps.
+
+A heap that is stunned, pinned, pulled or thrown comes up where it is, without its blow. The player's minions do not go after one while it is deep, even one they were ordered onto.
+
+#### **Once it is up it is slow**
+
+On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 metres. When whom it wants is more than 4 metres away for half a second, it goes under again.
+
+### **The Pallbearer**
+
+**The Pallbearer is Death's heavy fighter, two together.** The project owner agreed to him on 2026-12-24. He is a broad dead man in rusted iron bands, his face wrapped in black cloth, and he carries a coffin on chains on his back. Two take the two Brutes' group in a Death dungeon, since 2026-12-30 (`bThePallbearerIsPlaced`). His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Coffin Blow | Heavy | Strike | `Radius=0.7` | a 6 s cooldown | Yes: a lane for 1.2 s |
+| Fist | Basic | Strike | `Radius=1.3; Angle=90; MaxTargets=1` | his 1.8 s attack interval | No |
+
+#### **While he carries the coffin he takes half**
+
+As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide towards the player, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then. He swings the coffin up to 4.5 metres, so under anything lower he does not begin the blow and uses his fist.
+
+Between those blows he pushes whoever stands before him with his forearm. He walks at 2.8 metres a second and turns at 180 degrees a second, as slowly as the Brute.
+
+### **The Nailer**
+
+**The Nailer is Death's far shooter, one alone.** The project owner agreed to him on 2026-12-24. He is a tall, thin corpse wrapped in rusted chain, with coffin nails through his arms and shoulders. He walks stiffly, stops to throw and never runs away. One takes the Corrupted Sentinel's place in a Death dungeon, since 2026-12-30 (`bTheNailerIsPlaced`). His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Coffin Nails | Basic | Strike | `Radius=1; Angle=360` | his 6.5 s attack interval, counted from the first nail | Yes: a circle for each, 0.8 s |
+| Chains | Special | Strike | `Radius=2; Angle=360` | the third nail | Yes: the triangle, 1.3 s |
+
+#### **Three nails, and the ground between them**
+
+He throws from up to 14 metres and must see whom he throws at. In one movement three nails come down, 0.8, 1.4 and 2.0 seconds after it begins, each in a marked circle 1 metre in radius and each for 150% of his damage. The first stands where the player stood. The other two stand 3.5 metres from it and from each other, on the side the player is walking to, or on any side when they stand still, and always where the floor is free.
+
+Then the triangle between them is marked. He holds a chain from each nail in his fists and pulls the three tight, and 1.3 seconds after the last nail chains jump from nail to nail. Whoever is still inside is struck for 300% of his damage and dragged to its middle, and the nails are gone. For 4 seconds after that he throws nothing. A stun or his death ends the movement and takes the nails away.
+
+**One triangle at a time on a floor.** Another Nailer waits with his nails until the first is done. Where a triangle finds no room he throws his three nails, no chains come, and the nails stay in the floor for 8 seconds.
+
+### **The Walking Grave**
+
+**The Walking Grave is Death's large one, one alone.** The project owner agreed to it on 2026-12-24. It is a hill of black earth twice as tall as the player, with leaning gravestones on its back and coffins in its sides, and many dead arms carry it. **No floor holds it until its own body is made** (`bTheWalkingGraveIsPlaced`), nor before the Unburied has its own; then one takes the Abyssal Warden's place in a Death dungeon, from the second floor down, so that the player meets the Unburied before the thing that carries them. Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Falls Forward | Heavy | Strike | `Radius=4; Angle=360` | a 7 s cooldown | Yes: a circle for 1.6 s |
+| Open Grave | Special | Strike | `Radius=0.7` | a 10 s cooldown | Yes: a lane for 1.3 s |
+
+#### **It carries what the player must fight**
+
+It walks at 2 metres a second, slower than every class. When somebody is within 5 metres it throws its whole weight on the ground before it: a circle 4 metres in radius, whose middle lies 1 metre ahead of its own, for 300% of its damage. It needs 1.2 seconds to get up. When somebody is within 8 metres the earth tears open toward them in a lane 8 metres long and 1.4 metres wide, and hands strike out of it for 200%.
+
+At three quarters, half and one quarter of its health a coffin falls off. It falls for 0.8 seconds, then two Unburied climb out of the ground beside it in 1 second, on their arms and not as heaps, and do nothing until they stand. They are worth nothing. A blow that passes two marks throws off two coffins, and what is killed throws off no more. The player kills it quickly, or fights what it carries.
+
 ### **The Shieldbearer**
 
   
@@ -8294,6 +8371,42 @@ It bites the player while five cling already or while the player stands in a lig
 It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. **Black threads as thick as a wrist run from its raised hand to the chest of everybody it drags**, both ends go along, and the player and their minions are drawn leaning after them, chest first; when the drag ends the threads snap and they stand up again. With no group on the floor it pulls to 1.5 metres in front of itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
 
 **One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, or with no group within 2.3 metres of the place in front of itself, because nobody could walk out of that circle in time.
+
+### **The Gorge**
+
+**The Gorge is the Void's heavy fighter, one alone.** The project owner agreed to it on 2026-12-24. It is wide and low, on four thick limbs, and its whole back is a mouth. Its skin stops most of a blow: it has as much armour as the Abyssal Warden and 35% resistance. The Void's floors hold it since 2026-12-30 (`bTheGorgeIsPlaced`). Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Bite | Heavy | Movement | `Mode=Charge; Range=5; Radius=0.8` | a 5 s cooldown | Yes: a lane for 1.3 s |
+| Slap | Basic | Strike | `Radius=2; Angle=90; MaxTargets=1` | its 2.0 s attack interval | No |
+
+#### **It is soft while its mouth is open**
+
+It marks a lane 5 metres long and 1.6 metres wide towards the player and draws back. Then it throws itself down the lane in 0.35 seconds and bites whoever stands in it as it arrives, for 300% of its damage. After that its mouth stays open for 1.5 seconds and shuts in 0.4. Until it is shut it stands still, begins nothing and takes half as much damage again, from every side. It bites every 5 seconds. Stopped on its way, by a stun, a pin, fear, a wall or whatever holds it, it bites nobody and its mouth does not open.
+
+Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised. The arm reaches 1.25 metres from the edge of its body, which is 2 metres from its middle.
+
+### **The Splinterer**
+
+**The Splinterer is the Void's far shooter, one alone, and the only one whose shot does not come from it.** The project owner agreed to it on 2026-12-24. It is thin, upright and made of splinters round a tear in the air. A third of its health again is energy shield, and it wears no armour. The Void's floors hold it since 2026-12-30 (`bTheSplintererIsPlaced`).
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Step Through | Movement | Movement | `Mode=Blink; Range=8` | a 10 s cooldown | No: the second tear shows where |
+| Shard | Basic | Projectile | `Range=8; Radius=0.4; Speed=2400` | its 2.5 s attack interval | Yes: a lane for 1.0 s |
+
+#### **Its shard comes from the side or from behind**
+
+It must see the player within 14 metres. A second tear opens 3 metres from the player, on a side where the floor is free and never on the way to the Splinterer, and a lane 8 metres long and 0.8 metres wide is marked from there through the place where the player stands. A second later a shard flies down the lane and strikes everybody in it for 200% of its damage. Where the player is walled in on every other side, the tear opens between the two.
+
+#### **Somebody near makes it leave**
+
+When somebody is within 4 metres it does not wait for its next shot: it folds into its tear in half a second, is gone for half a second and unfolds in half a second out of a second tear 8 metres away, straight away from them where the floor allows. The second tear stands open while it is gone. While it folds and unfolds it stands still and can be struck, and stunned or pinned as it folds it stays where it is. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
+
+#### **Where the two stand**
+
+No Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there. A Horde wave, whose groups are half as large, has the pair as a pair and one whole group of three Voidlings.
 
 # **XI. Cataclysm Quest Mechanics**
 

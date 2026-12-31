@@ -11,9 +11,14 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
+#include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -23,6 +28,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
+#include "NiagaraComponent.h"
 #include "TimerManager.h"
 
 namespace CataclysmMinionBodyComponentFile
@@ -69,7 +75,40 @@ UCataclysmMinionBodyComponent* UCataclysmMinionBodyComponent::MakeOn(AActor& Own
 
 void UCataclysmMinionBodyComponent::Give(ACataclysmMinion& Minion, float FacingYaw)
 {
-	MakeOn(Minion, FacingYaw, Minion.PlaceholderBody);
+	if (UCataclysmMinionBodyComponent* const Made = MakeOn(Minion, FacingYaw, Minion.PlaceholderBody))
+	{
+		Made->ComesAt = Made->Now() + SecondsUntilItsPlayerStrikes(Minion);
+	}
+}
+
+float UCataclysmMinionBodyComponent::SecondsUntilItsPlayerStrikes(const ACataclysmMinion& Minion)
+{
+	// THE CHARACTER KEEPS THE FIGURE OF ITS LAST SWING FOR GOOD, so it counts only while the clip that began last has not moved yet: a machine that a
+	// trap, a row or a save places comes at once.
+	constexpr float HasNotMovedSeconds = 0.01f;
+	const ACataclysmCharacterBase* const Player = Cast<ACataclysmCharacterBase>(Minion.Summoner);
+	const UAnimInstance* const Plays = Player && Player->GetMesh() ? Player->GetMesh()->GetAnimInstance() : nullptr;
+	const FAnimMontageInstance* const Began = Plays ? Plays->GetActiveMontageInstance() : nullptr;
+	return Began && Began->GetPosition() <= HasNotMovedSeconds ? FMath::Max(0.0f, Player->SecondsUntilTheSwingConnects()) : 0.0f;
+}
+
+float UCataclysmMinionBodyComponent::SecondsUntilItComes(const ACataclysmMinion& Minion)
+{
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	const FCataclysmMinionBody* const Row = Shown ? Shown->Choose() : nullptr;
+	const float Blow = Row && Row->bComesWithTheBlow ? static_cast<float>(Shown->ComesAt - Shown->Now()) : 0.0f;
+	// AS `Dress` PLACES IT: with the blow, and by its own share later.
+	return Blow > 0.0f ? Blow + Row->ComesWithinSeconds * Shown->OwnShare() : 0.0f;
+}
+
+void UCataclysmMinionBodyComponent::IsThereByNow()
+{
+	Pose.PlacedAt = FMath::Min(Pose.PlacedAt, Now());
+	if (IsDragged())
+	{
+		IsDraggedNoMore();
+	}
+	Pose.FoldsAt = Pose.OpensAgainAt = FCataclysmBodyPose::Never;
 }
 
 void UCataclysmMinionBodyComponent::GiveTo(AActor& Owner, FName SkillRow, const TCHAR* TypeName, const FVector& FootAt, float Yaw,
@@ -105,6 +144,10 @@ void UCataclysmMinionBodyComponent::Armed(const ACataclysmMinion& Minion, bool b
 		Shown->IsBack();
 	}
 	Shown->ShowTheChange();
+	if (bArmed)
+	{
+		FCataclysmWarSpearLooks::TrapIsArmed(Minion);
+	}
 }
 
 void UCataclysmMinionBodyComponent::Strikes(const ACataclysmMinion& Minion, const AActor* Target)
@@ -142,7 +185,7 @@ bool UCataclysmMinionBodyComponent::Flinches(const ACataclysmMinion& Minion)
 	return true;
 }
 
-void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt)
+void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACataclysmProjectile& Bolt, float WayCm)
 {
 	// ON ITS LINE AFTER THIS MUCH FLIGHT, so that it meets even an enemy close by where it strikes.
 	constexpr float OnItsLineWithinCm = 250.0f;
@@ -152,17 +195,94 @@ void UCataclysmMinionBodyComponent::Throws(const ACataclysmMinion& Minion, ACata
 		const FRotator Looks(0.0f, Minion.GetActorRotation().Yaw, 0.0f);
 		Bolt.IsDrawnFrom(Shown->Foot() + Looks.RotateVector(Shown->Body->ThrowsFrom), OnItsLineWithinCm);
 	}
+	if (!Shown || !Shown->Stand || Shown->bEnded)
+	{
+		return;
+	}
+	// EACH BOLT OF A FAN IS THE ONE THAT LAY IN ITS OWN GROOVE; one more than there are grooves leaves from the first.
+	TArray<int32, TInlineAllocator<5>> Shots;
+	for (int32 Index = 0; Index < Shown->Body->Parts.Num(); ++Index)
+	{
+		if (Shown->Body->Parts[Index].IsAShot())
+		{
+			Shots.Add(Index);
+		}
+	}
+	const int32 Number = Minion.BoltsOfTheLastShot.Num() - 1;
+	const int32 Ready = Shots.IsEmpty() ? INDEX_NONE : Shots[Shots.IsValidIndex(Number) ? Number : 0];
+	UStaticMesh* const Model = Ready == INDEX_NONE ? nullptr : FCataclysmReadyAssets::Get<UStaticMesh>(Shown->Body->Parts[Ready].Mesh);
+	if (!Model)
+	{
+		return;
+	}
+	// AS LONG AS IT LAY THERE, its middle on the line it flies. ONE THAT IS TOO THIN TO BE SEEN IN THE AIR flies as a thicker one of the same length.
+	const FVector Middle = Model->GetBounds().Origin;
+	UStaticMesh* const Thicker = Shown->Body->ShotFliesAs ? FCataclysmReadyAssets::Get<UStaticMesh>(Shown->Body->ShotFliesAs) : nullptr;
+	UStaticMesh* const Flies = Thicker ? Thicker : Model;
+	for (UNiagaraComponent* const Glow : TInlineComponentArray<UNiagaraComponent*>(&Bolt))
+	{
+		Glow->DestroyComponent();
+	}
+	Bolt.DrawAsAThrownWeapon(Flies, FTransform(-Flies->GetBounds().Origin));
+	// WHERE IT LAY A MOMENT AGO, the head already turned to the enemy. By now the part itself counts as shot.
+	FCataclysmBodyPose Before = Shown->Pose;
+	Before.PlacedAt = Before.ShotIsBackAt = Before.StruckAt = FCataclysmBodyPose::Never;
+	const FTransform Lay = Before.PlaceOf(*Shown->Body, Ready, Shown->Now()) * Shown->Stand->GetComponentTransform();
+	const FVector Leaves = Lay.TransformPosition(Middle);
+	Bolt.IsDrawnFrom(Leaves, OnItsLineWithinCm);
+	// AND WHAT ITS FLIGHT LEAVES ALONG ITS WAY, for a skill with such a look: the Ballista's bolt tears up a line of dust under it.
+	const AActor* const Player = Minion.Summoner.Get();
+	const FName SkillRow(Shown->Body->SkillRow);
+	if (Player && WayCm > 0.0f && FCataclysmSkillVisuals::HasFor(SkillRow, ECataclysmVisualMoment::BoltFlies))
+	{
+		FCataclysmVisualPlace Way;
+		Way.At = Leaves;
+		Way.Toward = Leaves + Bolt.TravelDirection().GetSafeNormal2D() * WayCm;
+		Way.bFromADevice = true;
+		Way.Seconds = Minion.BoltSpeedCmPerSecond > 0.0f ? WayCm / Minion.BoltSpeedCmPerSecond : 0.0f;
+		FCataclysmSkillVisuals::Play(Player, SkillRow, ECataclysmVisualMoment::BoltFlies, FName(TEXT("War")), Way);
+	}
+}
+
+void UCataclysmMinionBodyComponent::BlowLanded(const ACataclysmMinion& Minion, AActor& Target)
+{
+	const UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	const AActor* const Player = Minion.Summoner.Get();
+	if (!Shown || !Shown->Body || !Shown->Body->bShowsItsHits || !Player)
+	{
+		return;
+	}
+	const FName SkillRow(Shown->Body->SkillRow);
+	const FName War(TEXT("War"));
+	const FVector From = Minion.GetActorLocation();
+	FCataclysmVisualPlace Place;
+	Place.At = Target.GetActorLocation();
+	Place.Toward = Place.At + FVector(Place.At.X - From.X, Place.At.Y - From.Y, 0.0).GetSafeNormal() * 100.0;
+	Place.Body = &Target;
+	Place.bFromADevice = true;
+	// ON ITS SKIN, on the side the machine stands (`FCataclysmVisualPlace::StruckFrom`), and not in the middle of the body.
+	Place.StruckFrom = From;
+	FCataclysmSkillVisuals::Play(Player, SkillRow, ECataclysmVisualMoment::Hit, War, Place);
+	if (UCataclysmSkillEffects::IsPinned(&Target) && !UCataclysmSkillEffects::IsDead(&Target))
+	{
+		const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+		FCataclysmSkillVisuals::BeginWound(*Player, Target, SkillRow, War, From, MakeArrayView(&Pin, 1), ECataclysmVisualMoment::Pinned,
+										   /*AtMostSeconds=*/0.0f, /*LaidSeconds=*/0.0f, /*bFromADevice=*/true);
+	}
 }
 
 void UCataclysmMinionBodyComponent::GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy)
 {
+	// THE IRON TIPS THAT WAIT ROUND AN IMPALER come up whole in the same moment as its five stakes.
+	FCataclysmWarSpearLooks::TrapGoesOff(Minion, Minion.NextSetOffIsSeenLaterSeconds);
 	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
 	if (!Shown)
 	{
 		return;
 	}
 	FCataclysmBodyPose& Pose = Shown->Pose;
-	Pose.WentOffAt = Shown->Now();
+	Shown->IsThereByNow();
+	Pose.WentOffAt = Shown->Now() + Minion.NextSetOffIsSeenLaterSeconds;
 	// ONE THAT STRIKES EACH ENEMY IS NOT USED UP BY THIS ONE (`TriggerSkillTrap`), and nobody arms it again.
 	Pose.bStays = Enemy && Minion.SkillTrapStrikesEachEnemyOnce();
 	if (Pose.bStays)
@@ -309,6 +429,16 @@ void UCataclysmMinionBodyComponent::Dress()
 		TakeOffTheParts();
 		// IT STANDS THERE ALREADY, and does not unfold a second time.
 		Pose.PlacedAt = FCataclysmBodyPose::Never;
+	}
+	else if (Row->bComesWithTheBlow && Pose.PlacedAt != FCataclysmBodyPose::Never && Pose.StruckAt == FCataclysmBodyPose::Never
+			 && Pose.WentOffAt == FCataclysmBodyPose::Never)
+	{
+		Pose.PlacedAt = FMath::Max(Pose.PlacedAt, ComesAt);
+		if (const ACataclysmMinion* const Placed = Minion())
+		{
+			Pose.PlacedAt += Row->ComesWithinSeconds * OwnShare();
+			bWillBreakTheFloor = Row->BreaksTheFloorCm > 0.0f && !Placed->IsWorn();
+		}
 	}
 	bChanges = false;
 	Body = Row;
@@ -465,6 +595,7 @@ void UCataclysmMinionBodyComponent::End(ECataclysmBodyEnd How)
 		return;
 	}
 	bEnded = true;
+	IsThereByNow();
 	// EVERY BLAST SETS `bGoingOff`, whatever brought it about.
 	if (Minion() && Minion()->bGoingOff)
 	{
@@ -501,7 +632,7 @@ void UCataclysmMinionBodyComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 		// A TRAP THAT GOES OFF FOR THE LAST TIME IS DESTROYED IN THE SAME MOMENT. Any other destruction of a minion is a
 		// clearing away. What is no minion says nothing as its time runs out: it is told by the time it has left.
 		const ACataclysmMinion* const Each = Minion();
-		if (Each && (Each->bGoingOff || Pose.WentOffAt == Now()))
+		if (Each && (Each->bGoingOff || Pose.WentOffAt >= Now()))
 		{
 			End(ECataclysmBodyEnd::SetOff);
 		}
@@ -525,6 +656,79 @@ void UCataclysmMinionBodyComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 // Parts
 // ==========================================================================
 
+void UCataclysmMinionBodyComponent::BreakTheFloor()
+{
+	bWillBreakTheFloor = false;
+	const ACataclysmMinion* const Owner = Minion();
+	if (!Owner || !Stand)
+	{
+		return;
+	}
+	// AS HIGH OVER THE FLOOR as every effect of a skill begins, and turned another way for each, so that no two bursts are the same.
+	constexpr double OverTheFloorCm = 96.0;
+	FCataclysmVisualPlace Place;
+	Place.At = Stand->GetComponentLocation() + FVector(0.0, 0.0, OverTheFloorCm);
+	Place.Toward = Place.At + FRotator(0.0f, Pose.StandYaw + 360.0f * OwnShare(), 0.0f).Vector() * 100.0;
+	Place.RadiusCm = Body->BreaksTheFloorCm;
+	FCataclysmSkillVisuals::Play(Owner->Summoner.Get(), FName(Body->SkillRow), ECataclysmVisualMoment::Ground, FName(TEXT("War")), Place);
+}
+
+void UCataclysmMinionBodyComponent::IsPulledHere(const ACataclysmMinion& Minion, const FVector& StoodAt)
+{
+	// THE ROPE IS TAUT FIRST, and the machine folds; THEN IT SLIDES, a tenth of a second and a fortieth more for each metre. Until 2026-12-30 it slid at
+	// once and for 0.3 seconds at most, and in the films it was "at its new place within one picture".
+	constexpr float ForACm = 0.00025f, AtMostSeconds = 0.35f, TooNearCm = 60.0f;
+	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
+	const FVector Way = Minion.GetActorLocation() - StoodAt;
+	if (!Shown || !Shown->Stand || !Shown->Body || !Shown->Body->bIsDraggedWhenMoved || Shown->bEnded || Way.Size2D() < TooNearCm)
+	{
+		return;
+	}
+	// FROM WHERE IT IS SEEN, which is on its way when the key is pressed again within a drag: THE FIRST DRAG ENDS WHERE THE MACHINE STANDS and the second
+	// begins there. Its stand hangs on it and has gone along with it, so it is taken back by the way the machine went. Until the readers of 2026-12-30
+	// the first drag was ended at its goal, and the machine jumped there before it was dragged on.
+	const FVector SeenAt = Shown->Stand->GetComponentLocation() - Way;
+	Shown->IsThereByNow();
+	Shown->StandBelongs = Shown->Stand->GetRelativeLocation();
+	const FVector Goal = Shown->Stand->GetComponentLocation();
+	Shown->DraggedFrom = SeenAt;
+	Shown->DraggedAt = Shown->Pose.FoldsAt = Shown->Now();
+	Shown->DraggedForSeconds = FMath::Min(FCataclysmBodyPose::FoldsInSeconds + ForACm * static_cast<float>(FVector::Dist2D(SeenAt, Goal)), AtMostSeconds);
+	Shown->Pose.OpensAgainAt = Shown->DraggedAt + RopeIsTautSeconds + Shown->DraggedForSeconds;
+	Shown->ShowTheChange();
+	FCataclysmWarSpearLooks::IsHauled(Minion, FName(Shown->Body->SkillRow), SeenAt, Goal, RopeIsTautSeconds, Shown->DraggedForSeconds);
+}
+
+void UCataclysmMinionBodyComponent::PutWhereItIsDragged()
+{
+	// NOT YET, while the rope is only taut.
+	const float Along = FMath::Clamp((static_cast<float>(Now() - DraggedAt) - RopeIsTautSeconds) / FMath::Max(DraggedForSeconds, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
+	if (Along >= 1.0f)
+	{
+		IsDraggedNoMore();
+		if (Body->BreaksTheFloorCm > 0.0f)
+		{
+			// THE FLOOR BREAKS WHERE IT ARRIVES, and that is all: no spear came down for it (`ArrivesByADrag`).
+			bArrivesByADrag = true;
+			BreakTheFloor();
+			bArrivesByADrag = false;
+		}
+		return;
+	}
+	const FVector There = GetOwner()->GetActorTransform().TransformPosition(StandBelongs);
+	// WITH A JERK, and it slows as it comes.
+	Stand->SetWorldLocation(FMath::Lerp(DraggedFrom, There, FMath::InterpEaseOut(0.0f, 1.0f, Along, 1.7f)));
+}
+
+void UCataclysmMinionBodyComponent::IsDraggedNoMore()
+{
+	DraggedAt = FCataclysmBodyPose::Never;
+	if (Stand)
+	{
+		Stand->SetRelativeLocation(StandBelongs);
+	}
+}
+
 FTransform UCataclysmMinionBodyComponent::PartPlaceNow(int32 Index) const
 {
 	const FTransform Place = Pose.PlaceOf(*Body, Index, Now());
@@ -535,6 +739,14 @@ FTransform UCataclysmMinionBodyComponent::PartPlaceNow(int32 Index) const
 
 void UCataclysmMinionBodyComponent::ShowNow()
 {
+	if (IsDragged() && Stand && Body)
+	{
+		PutWhereItIsDragged();
+	}
+	if (bWillBreakTheFloor && Now() >= Pose.PlacedAt)
+	{
+		BreakTheFloor();
+	}
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
 	{
 		if (UStaticMeshComponent* const Part = Parts[Index])
@@ -550,7 +762,7 @@ void UCataclysmMinionBodyComponent::ShowTheChange()
 	if (Stand && !bEnded)
 	{
 		ShowNow();
-		SetComponentTickEnabled(Pose.Moves(*Body, Now()));
+		SetComponentTickEnabled(IsDragged() || Pose.Moves(*Body, Now()));
 	}
 }
 
@@ -564,6 +776,12 @@ void UCataclysmMinionBodyComponent::TickComponent(float DeltaTime, ELevelTick Ti
 
 void UCataclysmMinionBodyComponent::StrikeWithParts(const AActor* Target)
 {
+	// ONE THAT IS DRAGGED SLIDES ON, folded: the rules have it at its new place from the press and it may shoot from there, but a shot that ended the
+	// drag put it there within one picture, with its rope and its dust still on the way (up to one in four with an enemy in reach).
+	if (!IsDragged())
+	{
+		IsThereByNow();
+	}
 	Pose.StruckAt = Now();
 	if (Target)
 	{

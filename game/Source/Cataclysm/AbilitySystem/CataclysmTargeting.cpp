@@ -370,6 +370,20 @@ TArray<AActor*> UCataclysmTargeting::Gather(
 	return Found;
 }
 
+TArray<AActor*> UCataclysmTargeting::FindEnemiesInMarkedLane(
+	const UWorld* World, const AActor* Instigator, const FVector& Start, const FVector& End, float HalfWidthCm)
+{
+	TArray<AActor*> Found = FindEnemiesInLine(World, Instigator, Start, End, HalfWidthCm);
+	const FVector Way = (End - Start).GetSafeNormal2D();
+	const double Length = FVector::Dist2D(Start, End);
+	Found.RemoveAll([&](const AActor* One)
+	{
+		const double Along = FVector::DotProduct(One->GetActorLocation() - Start, Way);
+		return Along < 0.0 || Along > Length;
+	});
+	return Found;
+}
+
 TArray<AActor*> UCataclysmTargeting::FindEnemiesInSphere(
 	const UWorld* World, const AActor* Instigator, const FVector& Origin,
 	float RadiusCm, int32 MaxTargets)

@@ -20,6 +20,14 @@ ALL_FOURS = {"pelvis": (0.0, -8.0, -52.0), "hips_turn": 0.0, "chest_turn": 0.0, 
 #: Many Arms between two lashes: both hands up and apart, as a conductor holds them.
 LED = {"pelvis": (0.0, 2.0, -10.0), "hips_turn": 0.0, "chest_turn": 0.0, "lean": -6.0, **ARMS, "hand_r": (-42.0, 24.0, 172.0),
        "hand_l": (42.0, 24.0, 172.0), "blade": (-0.2, 0.2, 1.0), "foot_l": (6.0, 8.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)}
+#: A staff is carried as every long weapon is, the left hand on it above the right one.
+STAFF = {"hand_r": (-28.0, 18.0, 104.0), "hand_l": (25.0, 15.0, 100.0), "blade": (0.1, 0.6, 0.8), "shaft_at": 36.0}
+#: Both hands on the staff.
+ON_IT = {"by_key_r": 1.0, "on_shaft": 1.0}
+#: Shard Rain: the staff upright in one hand beside the body, its foot off the floor so that the user can walk.
+UPRIGHT = {**ARMS, "on_shaft": 0.0, "hand_r": (-36.0, 30.0, 122.0), "blade": (0.0, 0.05, 1.0)}
+#: And the free hand back at the shoulder, where the next piece of glass has come up.
+FETCHES = {**UPRIGHT, "pelvis": (0.0, -2.0, -4.0), "hips_turn": 0.0, "chest_turn": 22.0, "lean": -6.0, "hand_l": (34.0, 2.0, 150.0)}
 
 CLIPS = {
     # ------------------------------------------------------------------ THE FIST: IT EATS
@@ -277,5 +285,86 @@ CLIPS = {
         {"at": 0.56, "chest_turn": -24.0, "lean": 20.0, "by_key_l": 1.0, "hand_l": (36.0, 44.0, 76.0)},
         {"at": 0.68, "chest_turn": -24.0, "lean": 21.0, "by_key_l": 1.0, "hand_l": (36.0, 44.0, 74.0)},
         {"at": 0.9, **NOTHING, **BARE},
+    ]},
+    # ------------------------------------------------------------------ THE STAFF: IT BENDS THE PLACE ITSELF
+    # Gravity Well: the staff's head is set to the floor ahead and drawn round once, as in a thick soup; the hips go round against it.
+    "PM_Own_Staff_Stir": {"seconds": 1.1, "strike": 0.42, "keys": [
+        {"at": 0.0, **NOTHING, **STAFF},
+        {"at": 0.2, "pelvis": (-3.0, 4.0, -22.0), "hips_turn": -8.0, "chest_turn": -14.0, "lean": 26.0, **ON_IT, "hand_r": (-30.0, 28.0, 112.0),
+         "blade": (0.1, 0.75, -0.66), "shaft_at": 20.0, "foot_l": (6.0, 20.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.31, "through": True, "pelvis": (4.0, 6.0, -26.0), "hips_turn": 2.0, "chest_turn": 4.0, "lean": 32.0, **ON_IT, "hand_r": (-14.0, 38.0, 106.0),
+         "blade": (-0.22, 0.78, -0.6), "shaft_at": 20.0, "foot_l": (6.0, 20.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.42, "through": True, "pelvis": (5.0, 2.0, -26.0), "hips_turn": 10.0, "chest_turn": 20.0, "lean": 30.0, **ON_IT, "hand_r": (6.0, 34.0, 106.0),
+         "blade": (0.12, 0.72, -0.7), "shaft_at": 20.0, "foot_l": (6.0, 20.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.56, "through": True, "pelvis": (0.0, 0.0, -24.0), "hips_turn": 2.0, "chest_turn": 6.0, "lean": 27.0, **ON_IT, "hand_r": (-10.0, 24.0, 110.0),
+         "blade": (0.26, 0.6, -0.76), "shaft_at": 20.0, "foot_l": (6.0, 20.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.7, "pelvis": (-2.0, 3.0, -20.0), "hips_turn": -6.0, "chest_turn": -10.0, "lean": 24.0, **ON_IT, "hand_r": (-26.0, 28.0, 114.0),
+         "blade": (0.1, 0.75, -0.6), "shaft_at": 20.0, "foot_l": (6.0, 20.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.9, "foot_l": (4.0, 10.0, 6.0), "foot_r": (-3.0, -3.0, 0.0)},
+        {"at": 1.1, **NOTHING, **STAFF},
+    ]},
+    # Crush: the staff upright in one hand and the free hand held against it, far apart, are pressed together before the chest, slowly, against a weight. The
+    # whole body sinks under it, and the ball far away is as large as what is left between the hands.
+    "PM_Own_Staff_Press": {"seconds": 1.6, "strike": 0.8, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **STAFF},
+        {"at": 0.24, **UPRIGHT, "pelvis": (0.0, -3.0, -6.0), "chest_turn": 0.0, "lean": -8.0, "hand_r": (-48.0, 40.0, 128.0), "hand_l": (48.0, 42.0, 134.0),
+         "foot_l": (6.0, 12.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.56, **UPRIGHT, "pelvis": (0.0, 1.0, -14.0), "chest_turn": 0.0, "lean": 6.0, "hand_r": (-30.0, 50.0, 122.0), "hand_l": (28.0, 52.0, 126.0),
+         "foot_l": (6.0, 12.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 0.8, **UPRIGHT, "pelvis": (0.0, 5.0, -28.0), "chest_turn": 0.0, "lean": 24.0, "hand_r": (-8.0, 52.0, 104.0), "hand_l": (6.0, 54.0, 106.0),
+         "foot_l": (6.0, 12.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 1.12, **UPRIGHT, "pelvis": (0.0, 5.0, -30.0), "chest_turn": 0.0, "lean": 26.0, "hand_r": (-8.0, 51.0, 100.0), "hand_l": (6.0, 53.0, 102.0),
+         "foot_l": (6.0, 12.0, 0.0), "foot_r": (-6.0, -6.0, 0.0)},
+        {"at": 1.36, "foot_l": (4.0, 6.0, 6.0), "foot_r": (-3.0, -3.0, 0.0)},
+        {"at": 1.6, **NOTHING, **STAFF},
+    ]},
+    # No Way Out: both arms spread as wide as they go, the chest open, as the walls rise; then clapped together ahead with a step, and held.
+    "PM_Own_Staff_Clap": {"seconds": 1.4, "strike": 0.6, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **STAFF},
+        {"at": 0.22, **UPRIGHT, "pelvis": (0.0, -4.0, -8.0), "chest_turn": 0.0, "lean": -6.0, "hand_r": (-62.0, 26.0, 116.0), "hand_l": (62.0, 26.0, 116.0),
+         "foot_l": (4.0, 0.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.46, **UPRIGHT, "pelvis": (0.0, -6.0, -4.0), "chest_turn": 0.0, "lean": -20.0, "hand_r": (-70.0, 10.0, 158.0), "hand_l": (70.0, 10.0, 160.0),
+         "foot_l": (4.0, 2.0, 0.0), "foot_r": (-8.0, -6.0, 0.0)},
+        {"at": 0.54, "foot_l": (5.0, 16.0, 8.0)},
+        {"at": 0.6, **UPRIGHT, "pelvis": (0.0, 12.0, -20.0), "chest_turn": 0.0, "lean": 20.0, "hand_r": (-8.0, 68.0, 128.0), "hand_l": (6.0, 70.0, 130.0),
+         "foot_l": (6.0, 30.0, 0.0), "foot_r": (-8.0, -10.0, 0.0)},
+        {"at": 0.98, **UPRIGHT, "pelvis": (0.0, 12.0, -24.0), "chest_turn": 0.0, "lean": 25.0, "hand_r": (-8.0, 65.0, 116.0), "hand_l": (6.0, 67.0, 118.0),
+         "foot_l": (6.0, 30.0, 0.0), "foot_r": (-8.0, -10.0, 0.0)},
+        {"at": 1.18, "foot_l": (4.0, 14.0, 7.0), "foot_r": (-4.0, -5.0, 0.0)},
+        {"at": 1.4, **NOTHING, **STAFF},
+    ]},
+    # Fold Space: across already, the long step is still being made. The front foot comes down far ahead, the staff is held level across the body with both
+    # hands, and the back foot is drawn up after it.
+    "PM_Own_Staff_Step": {"seconds": 0.8, "strike": 0.1, "both_feet": True, "upright": True, "comes_from_another": True, "keys": [
+        {"at": 0.0, **NOTHING, "pelvis": (0.0, 2.0, -10.0), "chest_turn": 6.0, "lean": 4.0, **ON_IT, "hand_r": (-34.0, 34.0, 116.0), "blade": (1.0, 0.12, 0.02),
+         "shaft_at": 50.0, "foot_l": (4.0, 40.0, 9.0), "foot_r": (-4.0, -26.0, 0.0)},
+        {"at": 0.1, "pelvis": (0.0, 12.0, -24.0), "chest_turn": 4.0, "lean": 10.0, **ON_IT, "hand_r": (-34.0, 44.0, 112.0), "blade": (1.0, 0.1, 0.0),
+         "shaft_at": 50.0, "foot_l": (5.0, 46.0, 0.0), "foot_r": (-4.0, -32.0, 4.0)},
+        {"at": 0.32, "pelvis": (0.0, 14.0, -26.0), "chest_turn": 4.0, "lean": 11.0, **ON_IT, "hand_r": (-34.0, 44.0, 110.0), "blade": (1.0, 0.1, 0.0),
+         "shaft_at": 50.0, "foot_l": (5.0, 46.0, 0.0), "foot_r": (-4.0, -32.0, 4.0)},
+        {"at": 0.56, "foot_l": (4.0, 20.0, 0.0), "foot_r": (-3.0, -8.0, 8.0)},
+        {"at": 0.8, **NOTHING, **STAFF},
+    ]},
+    # Shard Rain: the staff is set upright, and the free hand sends the first piece off. IT STAYS UPRIGHT from throw to throw, so the two that follow begin and
+    # end in this pose. From the hips up only, because the user walks on.
+    "PM_Own_Staff_Rain": {"seconds": 0.8, "strike": 0.2, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **STAFF},
+        {"at": 0.11, **FETCHES},
+        {"at": 0.2, **UPRIGHT, "pelvis": (0.0, 3.0, -6.0), "chest_turn": -24.0, "lean": 7.0, "hand_l": (12.0, 70.0, 142.0)},
+        {"at": 0.36, **UPRIGHT, "pelvis": (0.0, 3.0, -6.0), "chest_turn": -26.0, "lean": 8.0, "hand_l": (8.0, 72.0, 134.0)},
+        {"at": 0.8, **NOTHING, **STAFF},
+    ]},
+    # And for each that follows: flung over the shoulder, straight ahead, and then swept out from the hip with the back of the hand.
+    "PM_Own_Staff_Send_Over": {"seconds": 0.5, "strike": 0.1, "upright": True, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, **FETCHES},
+        {"at": 0.1, "through": True, **UPRIGHT, "pelvis": (0.0, 2.0, -5.0), "chest_turn": -20.0, "lean": 6.0, "hand_l": (14.0, 68.0, 150.0)},
+        {"at": 0.2, **UPRIGHT, "pelvis": (0.0, 2.0, -6.0), "chest_turn": -28.0, "lean": 9.0, "hand_l": (4.0, 66.0, 118.0)},
+        {"at": 0.5, **NOTHING, **FETCHES},
+    ]},
+    "PM_Own_Staff_Send_Out": {"seconds": 0.5, "strike": 0.1, "upright": True, "comes_from_another": True, "goes_on": True, "keys": [
+        {"at": 0.0, **NOTHING, **UPRIGHT, "pelvis": (0.0, 0.0, -5.0), "chest_turn": -26.0, "lean": 6.0, "hand_l": (-4.0, 42.0, 116.0)},
+        {"at": 0.1, "through": True, **UPRIGHT, "pelvis": (0.0, 2.0, -5.0), "chest_turn": -4.0, "lean": 4.0, "hand_l": (26.0, 66.0, 136.0)},
+        {"at": 0.2, **UPRIGHT, "pelvis": (0.0, 1.0, -5.0), "chest_turn": 14.0, "lean": 0.0, "hand_l": (52.0, 46.0, 146.0)},
+        {"at": 0.5, **NOTHING, **UPRIGHT, "pelvis": (0.0, 0.0, -5.0), "chest_turn": -26.0, "lean": 6.0, "hand_l": (-4.0, 42.0, 116.0)},
     ]},
 }

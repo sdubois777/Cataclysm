@@ -1483,19 +1483,19 @@ def test_the_brute_turns_slower_than_a_player_can_circle_it(brute,
 
 
 def test_every_other_enemy_still_turns_at_the_engine_default(brute):
-    """The Brute is the exception. If the default moved, the subsection's
-    comparison is wrong."""
+    """The Brute is the exception, and since 2026-12-24 the Pallbearer, who takes his place in Death. If the default
+    moved, the subsection's comparison is wrong."""
     from cataclysm_sim.enemy_stats import ARCHETYPES
 
     default = cpp_constant_int(
         REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
         / "CataclysmEnemyCharacter.cpp")
     for name, kind in ARCHETYPES.items():
-        if name == "Brute":
+        if name in ("Brute", "Pallbearer"):
             continue
         assert kind.turn_rate_degrees == pytest.approx(default), (
             f"{name} turns at {kind.turn_rate_degrees} and the engine builds "
-            f"every enemy at {default}. Only the Brute is meant to differ.")
+            f"every enemy at {default}. Only the Brute and the Pallbearer are meant to differ.")
 
 
 def test_the_slam_gets_no_marker_while_the_stomp_does(
@@ -2052,13 +2052,15 @@ def test_the_warden_ability_table_matches_the_data(warden_section,
 MELEE_REACH_CEILING_METRES = 2.0
 
 
-def test_exactly_three_melee_enemies_cannot_catch_the_player():
+def test_only_five_melee_enemies_cannot_catch_the_player():
     """The reason the Warden has a charge, the Gatekeeper a mortar and the Brute a rock.
 
     RECOMPUTED ACROSS EVERY ENEMY, because the claim in the Warden's subsection
-    is that these three are the only ones, and the three answers exist because of
-    it. A fourth enemy joining this list without its own answer would be one the
-    player walks away from and never fights.
+    is that these three are the only ones of the Demonic seven, and the three answers exist because of
+    it. Another enemy joining this list without its own answer would be one the
+    player walks away from and never fights. THE GORGE IS THE FOURTH (2026-12-24),
+    and its answer is its bite, thrown 5 metres in 0.35 seconds. THE PALLBEARER,
+    the same day, IS THE FIFTH, and his is a coffin that reaches 4 metres.
 
     MELEE, WHICH IS THE WORD THIS TEST ADDED. A first version of this checked
     every designed enemy and failed, because the Succubus also moves at 3.5 m/s
@@ -2080,11 +2082,11 @@ def test_exactly_three_melee_enemies_cannot_catch_the_player():
         if max(kind.move_speed, kind.chase_speed) < fastest_class:
             cannot_catch.append(name)
 
-    assert sorted(cannot_catch) == ["Abyssal Warden", "Brute", "Gatekeeper"], (
+    assert sorted(cannot_catch) == ["Abyssal Warden", "Brute", "Gatekeeper", "Gorge", "Pallbearer"], (
         f"these designed melee enemies cannot catch the fastest Demonic class "
-        f"at {fastest_class} m/s: {cannot_catch}. The design says exactly three "
+        f"at {fastest_class} m/s: {cannot_catch}. The design says exactly five "
         "-- the Abyssal Warden, whose answer is its charge, the Brute, whose "
-        "answer is its thrown rock, and the Gatekeeper, whose answer is its mortar. A new name here needs its own "
+        "answer is its thrown rock, the Gatekeeper, whose answer is its mortar, the Gorge, whose answer is its bite, and the Pallbearer, whose answer is his coffin's 4 metres. A new name here needs its own "
         "answer or it can be walked away from and never fought.")
 
 
@@ -3011,6 +3013,28 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
     # Its caster, 2026-12-23.
     ("Angler", "Angler", "Pull", "Radius"): (
         "a circle {n} metres in radius for",),
+    # Its heavy fighter and its far shooter, 2026-12-24.
+    ("Gorge", "Gorge", "Bite", "Range"): (
+        "It marks a lane {n} metres long",),
+    ("Gorge", "Gorge", "Bite", "cooldown"): (
+        "It bites every {n} seconds",),
+    ("Gorge", "Gorge", "Slap", "Radius"): (
+        "which is {n} metres from its middle",),
+    ("Splinterer", "Splinterer", "Shard", "Range"): (
+        "a lane {n} metres long",),
+    ("Splinterer", "Splinterer", "Step Through", "Range"): (
+        "out of a second tear {n} metres away",),
+    # Death's swarm, the same day.
+    ("Unburied", "Unburied", "Comes Up", "Radius"): (
+        "a circle {n} metres in radius is marked beside the player",),
+    ("Pallbearer", "Pallbearer", "Coffin Blow", "cooldown"): (
+        "He does this every {n} seconds",),
+    ("Nailer", "Nailer", "Coffin Nails", "Radius"): (
+        "in a marked circle {n} metre in radius",),
+    ("Walking Grave", "Walking Grave", "Falls Forward", "Radius"): (
+        "a circle {n} metres in radius, whose middle lies",),
+    ("Unburied", "Unburied", "Claw", "Radius"): (
+        "claws at whoever is within {n} metres",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

@@ -272,7 +272,10 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 			// FOUL WAKE SLIPS AWAY FROM THE AIM and strikes round where it was, where its ground burns too.
 			// A TRAP THAT STRIKES DOES SO ROUND THE ENEMY THAT SET IT OFF (ruled 2026-11-28), here one a meter beside it; one that pulls strikes from itself.
 			const bool bTrap = Skill->Params.bPlacesTrap;
-			const bool bRoundWhoTripsIt = bTrap && Skill->Params.ForcedMovement.IsEmpty();
+			// SO DOES ONE THAT PINS WHOM IT STRIKES (Impaler): only a row that pulls or drags casts from the trap itself (`ACataclysmMinion`, the same ruling).
+			// Until 2026-12-30 anything a row forced on its enemy was taken for a pull here, and the Impaler's enemy stood where it never strikes.
+			const bool bHauls = Skill->Params.ForcedMovement.Contains(TEXT("Pull")) || Skill->Params.ForcedMovement.Contains(TEXT("Drag"));
+			const bool bRoundWhoTripsIt = bTrap && (Skill->Params.ForcedMovement.IsEmpty() || (bStrike && !bHauls));
 			const FVector Middle = bRoundWhoTripsIt ? FVector(1.0f * M, 0.0f, 0.0f)
 				: bStrike || bReturns || Skill->Params.bBackward ? FVector::ZeroVector : Aim;
 			const FVector Out = bStrike ? FVector::ForwardVector : FVector::RightVector;
@@ -382,6 +385,11 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				{
 					ShownOfTheDrags += FVector::Dist2D(One.At, One.Toward);
 					++DragsOfModels;
+					continue;
+				}
+				// THE FLOOR A TRAP BREAKS AS IT IS LAID is as wide as the trap and not as its blow (the Impaler's plate in broken earth).
+				if (bTrap && One.Moment == ECataclysmVisualMoment::Ground)
+				{
 					continue;
 				}
 				const bool bRadius = One.Size == ECataclysmVisualSize::Radius;

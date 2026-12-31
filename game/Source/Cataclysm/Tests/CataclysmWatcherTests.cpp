@@ -461,7 +461,7 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherRisesTest, "Cataclysm.Watcher.ItGetsUpOn
 	return true;
 }
 
-CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndTheAnglersHaveEveryBoneAndClipTheTableNames")
+CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAndThoseOfFiveCreaturesHaveEveryBoneAndClipTheTableNames")
 {
 	// THE LIGHT OF THEIR EYES needs no body.
 	FCataclysmVoidLight Light;
@@ -478,8 +478,11 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAn
 
 	TestTrue(TEXT("**the Watcher does not flinch**"),
 			 GetDefault<ACataclysmWatcherCharacter>()->HitReactionClipPaths.IsEmpty());
-	for (const FCataclysmVoidBody* Body : {&FCataclysmVoidBodies::Watcher(), &FCataclysmVoidBodies::Angler()})
+	for (const FCataclysmVoidBody* Body : {&FCataclysmVoidBodies::Watcher(), &FCataclysmVoidBodies::Angler(), &FCataclysmVoidBodies::Gorge(),
+										   &FCataclysmVoidBodies::Splinterer(), &FCataclysmVoidBodies::Pallbearer(),
+										   &FCataclysmVoidBodies::Nailer()})
 	{
+		TestFalse(TEXT("it wears its own"), Body->bStandsIn);
 		const USkeletalMesh* Mesh = Cast<USkeletalMesh>(FSoftObjectPath(Body->MeshPath).TryLoad());
 		if (!TestNotNull(*FString::Printf(TEXT("the body %s is in the project"), Body->MeshPath), Mesh))
 		{
@@ -488,6 +491,7 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAn
 		TArray<FName> Bones = Body->EyeBones;
 		Bones.Append(Body->FeetBones);
 		Bones.Append(Body->SpitBones);
+		Bones.Append(Body->FistBones);
 		if (!Body->PullingHandBone.IsNone())
 		{
 			Bones.Add(Body->PullingHandBone);
@@ -514,7 +518,8 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherBodiesTest, "Cataclysm.Watcher.ItsBodyAn
 		}
 		for (const FCataclysmVoidClip& One : Body->Attacks)
 		{
-			TestTrue(FString::Printf(TEXT("%s strikes before it ends"), One.Clip), Length(One.Clip) > One.StrikeSeconds);
+			// THE COFFIN'S BLOW IS THE LAST PICTURE of its movement.
+			TestTrue(FString::Printf(TEXT("%s strikes before it ends"), One.Clip), Length(One.Clip) > One.StrikeSeconds - 0.02f);
 		}
 	}
 	return true;

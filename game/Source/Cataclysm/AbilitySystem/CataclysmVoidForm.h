@@ -5,7 +5,8 @@
 #include "CoreMinimal.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 
-/** THE SEVEN FORMS OF THE VOID, each with one meaning (`docs/Skill_Looks.md`, "Void"; approved by the owner on 2026-12-23). */
+/** THE SEVEN FORMS OF THE VOID, each with one meaning (`docs/Skill_Looks.md`, "Void"; approved by the owner on 2026-12-23), what hangs from slime, and what only
+ *  the Staff shows, which bends the place itself. */
 enum class ECataclysmVoidForm : uint8
 {
 	/** Thin, wet black strings from an enemy to a place: this enemy is dragged there. */
@@ -24,6 +25,16 @@ enum class ECataclysmVoidForm : uint8
 	Shards,
 	/** Strands of slime that hang from a body while the slime lies on it. */
 	Drips,
+	/** A black ball: the Staff's shot, and what closes over the enemies in Crush. */
+	Ball,
+	/** The ring round a ball: an arc of pale light that goes round it, and what is seen through it is shifted. */
+	Lens,
+	/** Strands of slime, stones and dust that creep into a hole. */
+	Stones,
+	/** A black skin that rises at an edge, runs inward in low folds and shuts in the middle. */
+	Sack,
+	/** The floor between two places, folded up like paper. It shows the floor that is there. */
+	Fold,
 	Count
 };
 
@@ -32,7 +43,7 @@ struct FCataclysmVoidFormAsk
 {
 	ECataclysmVoidForm Form = ECataclysmVoidForm::Arm;
 
-	/** An arm's or a hole's place on the floor; the middle of a tear, an eye or of the body shards stick in; the end of a
+	/** An arm's or a hole's place on the floor; the middle of a tear, an eye, a ball, a sack or of the body shards stick in; where the floor begins to fold; the end of a
 	 *  mouth's throat, where it leaves the hand; the dragged enemy's middle. */
 	FVector At = FVector::ZeroVector;
 
@@ -40,11 +51,12 @@ struct FCataclysmVoidFormAsk
 	 *  is dragged to. Threads slide along their way by themselves in the time they last, so they need not follow the enemy. */
 	FVector Toward = FVector::ZeroVector;
 
-	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth or the body with shards is. */
+	/** How thick an arm is at its foot or one thread is, how wide a tear opens, how wide a hole, an eye, a mouth, a ball, a sack, a strip of floor or the body with
+	 *  shards is; for stones the hole they fall into. */
 	float SizeCm = 30.0f;
 
 	/** How long an arm or a tear is, how high the body with shards is, how deep a hole is (0 is flat and
-	 *  dark), how deep a mouth is. Threads take the way between their two places. */
+	 *  dark), how deep a mouth is, how high a sack's walls, how far from the hole the stones begin. Threads and a fold take the way between their two places. */
 	float LengthCm = 200.0f;
 
 	/** From its first moment to its last. A mouth snaps shut 0.4 to 0.26 seconds before its end. NOUGHT STAYS UNTIL `Close`. */
@@ -76,11 +88,40 @@ struct FCataclysmVoidFormAsk
 	/** It lies in the floor, whatever height `At` says. An arm that comes out of the floor and a hole always do. */
 	bool bInTheFloor = false;
 
+	/** It stands so far over the floor under `At`, whatever height `At` says. */
+	TOptional<float> OverTheFloorCm;
+
 	/** FOR A MOUTH, from 0 to 1: how far it stays shut. At 1 only its lips move. */
 	float Shut = 0.0f;
 
 	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
 	float RoundDegrees = 0.0f;
+
+	/** FOR STONES: they are crumbs of the floor that run once into Crush's fist, and are in it `HangsSeconds` before their time ends. Else a hole draws them in. */
+	bool bShrinks = false;
+
+	/** FOR A BALL AND ITS LENS: it ends. The ball swells from `LengthCm` to `SizeCm` and is pulled into nothing in `Seconds`; its lens, whose `LengthCm` is
+	 *  how wide the ball swells and whose `SizeCm` twice how far its ripple runs, lasts `EndsLongerSeconds` longer, for a point of light and that ripple.
+	 *  Else a ball flies as wide as `SizeCm`, and its lens knows by `LengthCm` how wide the ball in it is. */
+	bool bEnds = false;
+	static constexpr float EndsLongerSeconds = 0.14f;
+
+	/** FOR A BALL AND ITS LENS THAT END BEFORE A BODY (the Staff's basic attack): its point shines two and a half times as long, and all the lens draws is as much
+	 *  larger or smaller as its ripple is than `RippleMadeCm`, so that it is as large on the screen however much nearer to the camera it stands. */
+	bool bBeforeABody = false;
+	static constexpr float RippleMadeCm = 135.0f;
+
+	/** FOR A LENS: it is Crush's own pressed space, as wide as the blow, that shrinks to a black core of `LengthCm` and hangs there for the last `HangsSeconds` of its time. */
+	bool bDark = false;
+	static constexpr float HangsSeconds = 0.2f;
+
+	/** FOR A HOLE: slime on the floor runs to it, ends at its rim and pours down its wall (Gravity Well). Its edge is then the one the floor's streams know
+	 *  (`STREAMS` in `tools/generate_hurting_floor.py`), and so wide: 44 of 100 of the ground, 150 to 320 cm. */
+	bool bSlimePoursIn = false;
+	static constexpr float SlimePoursIn = 5.0f;
+
+	/** WHICH HALF OF A SACK THIS IS: 0 it rises, 1 it closes, 2 both. The blow falls between the two. */
+	int32 SackHalf = 0;
 
 	/** WHICH OF THE THREE BUNDLES OF SHARDS THIS IS, from 1: its root is at `At` and it points at `Toward`. At 0 it is all three round `At`. */
 	int32 OnlyBundle = 0;

@@ -3,14 +3,18 @@
 #include "AbilitySystem/CataclysmGroundLookRows.h"
 
 /**
- * THE GROUND WAR'S WARHAMMER AND GREATSWORD BREAK. Built by `tools/generate_war_heavy.py`; the stones are those of `tools/generate_ground_looks.py` in a material of
- * War's own, which does not glow (`tools/war_heavy_moves.py`). `CataclysmWarHeavyLooks.cpp` and `CataclysmWarGreatswordLooks.cpp` say when. The Greataxe breaks no ground.
+ * THE GROUND WAR'S WARHAMMER, GREATSWORD AND SPEAR BREAK. Built by `tools/generate_war_heavy.py`, and the Spear's two ways by `tools/generate_war_spear.py`; the stones are those of `tools/generate_ground_looks.py` in a material of
+ * War's own, which does not glow (`tools/war_heavy_moves.py`). `CataclysmWarHeavyLooks.cpp`, `CataclysmWarGreatswordLooks.cpp` and
+ * `CataclysmWarSpearLooks.cpp` say when. The Greataxe breaks no ground.
  */
 namespace CataclysmWarGroundFile
 {
 	constexpr const TCHAR* Plates = TEXT("/Game/Effects/Materials/MI_War_Ground_Plates.MI_War_Ground_Plates");
 	constexpr const TCHAR* Trench = TEXT("/Game/Effects/Materials/MI_War_Ground_Trench.MI_War_Ground_Trench");
 	constexpr const TCHAR* Ruts = TEXT("/Game/Effects/Materials/MI_War_Ground_Ruts.MI_War_Ground_Ruts");
+	/** THE SPEAR'S TWO WAYS, each a picture of the whole of it, three in one (`tools/generate_war_spear.py`): what two dragged heels tear, and a split that ran. */
+	constexpr const TCHAR* Furrow = TEXT("/Game/Effects/Materials/MI_War_Ground_Furrow.MI_War_Ground_Furrow");
+	constexpr const TCHAR* Crack = TEXT("/Game/Effects/Materials/MI_War_Ground_Crack.MI_War_Ground_Crack");
 	constexpr const TCHAR* Grinds = TEXT("/Game/Effects/Systems/Skills/NS_War_Grinds.NS_War_Grinds");
 	/** Earth that boots have stamped flat. */
 	constexpr const TCHAR* Trodden = TEXT("/Game/Effects/Materials/MI_War_Ground_Trodden.MI_War_Ground_Trodden");
@@ -41,6 +45,12 @@ namespace CataclysmWarGroundFile
 	constexpr FCataclysmSlabPlace AlongTheFissure[] = {
 		{-0.70f, 0.24f, 80.0f}, {-0.45f, -0.27f, -100.0f}, {-0.15f, 0.22f, 95.0f}, {0.10f, -0.28f, -85.0f}, {0.35f, 0.30f, 100.0f}, {0.62f, -0.24f, -78.0f}};
 
+	/** Where a machine comes up through the floor: a few slabs that lean away from it on every side, no two the same way apart. */
+	constexpr FCataclysmSlabPlace Heaved[] = {
+		{0.52f, 0.10f, 12.0f}, {0.14f, 0.56f, 81.0f}, {-0.46f, 0.34f, 146.0f}, {-0.50f, -0.22f, -160.0f}, {-0.06f, -0.58f, -97.0f}, {0.44f, -0.40f, -41.0f}};
+	/** Under a body slammed down: the stone breaks away from where it lies. */
+	constexpr FCataclysmSlabPlace Slammed[] = {{0.62f, 0.08f, 5.0f}, {0.20f, 0.60f, 74.0f}, {-0.58f, 0.26f, 158.0f}, {-0.30f, -0.56f, -118.0f}, {0.42f, -0.48f, -52.0f}};
+
 	/** AS DEEP AS `tools/war_ground_pictures.py` was looked at with. Its stones: none are thrown by the ground itself. */
 	const FCataclysmGroundLookRow WarRows[] = {
 		// EARTHQUAKE'S MIDDLE, and the three fissures of its enchantment.
@@ -57,6 +67,20 @@ namespace CataclysmWarGroundFile
 		{TEXT("War_Greatsword_Movement"), Trench, 48.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		{TEXT("War_Greatsword_Special"), Trench, 22.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trench, true},
 		{TEXT("War_Greatsword_Support"), Trodden, 6.0f, 0, 0.0f, 0.0f, nullptr, false, {}, {}, Trodden},
+		// THE SPEAR (the coordinating session's order of 2026-12-30). IRON FORTRESS: "THE FLOOR HEAVES: from the butt of the spear a crack runs to each of the five
+		// places (no ring); at each place four to six slabs of the floor, 30-60 cm, tilt up and stay slanted until the machine goes". A slab is half the
+		// radius long and never under 30 cm, so both sizes of machine get slabs of that length. The Ballista comes up through the floor the same way, alone.
+		// ITS CRACK IS ONE PICTURE OF A WHOLE SPLIT, drawn 2.2 m long and 16 cm deep: the trench shrunk to its width was "black barbed wire" (2026-12-30).
+		// UNTIL THE READERS OF THAT DAY IT WAS DRAWN 3.5 m LONG, and the cracks of five machines 2.5 m off are 1.6 to 2.7 m long: most were pressed to less
+		// than two thirds along their way, and their steps became a saw's teeth. At 2.2 m they are pressed or stretched by 0.71 to 1.2.
+		{TEXT("War_Spear_Ultimate"), Plates, 30.0f, 0, 0.0f, 0.0f, nullptr, false, {}, Heaved, Crack, true, 0.5f, 1.15f, 0.0f, true, 220.0f, 16.0f},
+		{TEXT("War_Spear_Special"), Plates, 26.0f, 0, 0.0f, 0.0f, nullptr, false, {}, Heaved, nullptr, true, 0.5f, 1.0f, 0.0f, true},
+		// IMPALER: the broken earth its plate waits in, and the earth the stakes break through round whoever stepped on it, with clods that lie there.
+		// What each stake breaks loose beside those is thrown to one side (`FCataclysmWarSpearLooks`, `ThrowAFew`).
+		{TEXT("War_Spear_Heavy"), Plates, 20.0f, 7, 0.0f, 0.0f, nullptr, false, {}, {}, nullptr, true, 0.22f, 1.0f, 0.0f, true},
+		// CAVALRY CHARGE: the two furrows that the dragged heels tear, ONE PICTURE OF BOTH, drawn 4 m long and 7 cm deep, and the stone that breaks under the
+		// body slammed down.
+		{TEXT("War_Spear_Movement"), Plates, 30.0f, 5, 0.0f, 0.0f, nullptr, false, {}, Slammed, Furrow, true, 0.4f, 1.0f, 0.0f, true, 400.0f, 7.0f},
 	};
 
 	const FCataclysmGroundLookParts Parts = {Settle, StonePaint, Flying, Slabs, {}};

@@ -374,7 +374,7 @@ Greataxe that day, and said of it: "Looks right now".
 |---|---|---|
 | **Basic attack** | A short, thick arc of fire, with sparks that fall to the floor. | In turn: a chop down from above the shoulder, then a cut across from the other side. |
 | **Butcher's Heat** | Dark red heat rises from your arms and the axe; every kill makes it higher and brighter. | Shakes the arms loose and grips the axe harder. |
-| **Carom** | The burning axe spins sharply from enemy to enemy, each hit brighter than the last, then flies back. | Throws overarm and catches the axe when it returns. |
+| **Carom** | The burning axe spins sharply from enemy to enemy, each hit brighter than the last, then flies back. | Throws overarm and, while the body is free, catches the axe when it returns: one that has begun the next attack by then has the axe in its hand already and plays no catch. |
 | **Butcher's Bill** | Thirty burning axes fly out to all sides, turning, each with a short tail of flame. | Throws without a pause, left and right in turn. |
 | **Emberhaul** | The axe bites into the enemy; a burning cord pulls you there, and the ground you crossed burns. | Throws, grips the cord, is dragged with sliding feet. |
 | **Harrower** | The axe stays in the enemy and burns; when the enemy dies it tears free and jumps into the next. | Throws low and hard with one arm. |
@@ -683,6 +683,9 @@ This ground is held.
 | 47 | Iron Fortress, moved to you | The ballistas fold, ropes jerk them to you, and they unfold again, whole. The iron posts stay. |
 | 48 | Cavalry Charge, up to three | Up to three bodies hang one behind another on your spear; you slam them down together. |
 | 49 | Ballista, more bolts | Three to five bolts lie side by side on a wider bow and leave together in a fan. |
+
+Built 2026-12-30, third round (`docs/DECISIONS.md`). The basic attack's jet of dust comes when the thrust strikes nobody; on a body its pale streak
+ends there, with dark blood on flesh and the spark on armor. The ropes of 47 are pale hemp, taut before the machine slides.
 
 ### Dagger
 
@@ -1329,6 +1332,12 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Your Snare Line seizes every enemy within 4 meters, all 360 degrees round it, and drags them all to the trap | looks: the winch throws one lash at each enemy round it and reels them all in together. |
 | Enemies your Snare Line catches bleed at triple strength | same look, because the cut and its drops are the same and only the number over the enemy is larger. |
 | Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds | looks: the winch hangs small at your belt; its lash shoots out past you and reels one enemy in. |
+| Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its range at once | looks: the plank shields flap down for a moment, every machine shoots, and the shields clap up again with dust at their feet. |
+| Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more | looks: the split stakes have iron barbs; after they sink back, dark drops follow every step of whoever they struck. |
+| Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | looks: every second new iron points poke out of broken earth farther from the plate; when it goes off, each comes up as a whole stake. |
+| Pressing Iron Fortress again while it stands picks up its ballistas and sets them down where you stand, at full health; its traps stay where they are | looks: the ballistas fold, ropes jerk them to you, the floor breaks anew where each arrives, and they unfold; the iron posts stay. |
+| Your Cavalry Charge impales up to 3 enemies and carries them all | looks: up to three bodies hang one behind another on your spear, each tearing two furrows with its feet; you slam them down together. |
+| Your Ballista fires 2-4 additional bolts in a fan, each dealing 40% less damage | looks: three to five pale bolts lie side by side on a wider bow and leave together in a fan, each from its own groove, with a line of dust under each. |
 
 ### War Aura
 
@@ -1448,6 +1457,31 @@ It bends the place itself.
 | **No Way Out** | Walls of black skin rise at the edge, fold over everyone like a closing sack, and drop together in the middle. | Spreads both arms, then claps them together. |
 | **Fold Space** | The floor between the two places folds up like paper, and you are across. The enemies slide down the fold on threads. | One long step, the staff held level. |
 | **Shard Rain** | Black shards like broken glass come up behind your shoulder, one after another, and stay stuck in the enemies. | Holds the staff upright; the free hand sends each one off. |
+
+What is only the Staff's (`tools/generate_void_staff.py`, `tools/generate_shard_rain.py`; numbers in `docs/DECISIONS.md`, 2026-12-30):
+
+- **Nothing of the Staff has a line round it** (third round, 2026-12-30): no closed ring, no flat disc, no even bright edge. **The basic attack is a black ball**, round, 35 to
+  40 cm, that throws no light back; a thin crescent of the floor round it is seen in its outer third, on the side the light comes from. Round it turns a ragged, tilted
+  disc of violet-grey dust with gaps in it. Its near half runs before the ball, and its far half is lifted over the ball's upper edge as a torn arch: the ring of bent
+  light. A loose tail of dust hangs 1.2 m behind it, and the floor round it is bent as far as 70 cm from its middle. **It ends by falling into itself**: it swells to
+  70 cm, all of it is pulled in and glows as it falls, and a point of violet-white light with five unequal rays is left for a tenth of a second, while one ripple
+  of bent floor runs 1.35 m outward, a violet light falls on the enemy, and on the floor too where it is of a man's size, and low dust and crumbs jump
+  out. All of that stands between the struck body and the camera, so no body hides it. **Every ball ends once**, where its way ends: on the nearest enemy its
+  burst struck, or where it stopped. An enemy it goes through shows the small splash alone. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right
+  on every floor. Only the last 5 to 6 meters before you are creased, because you look there; dust runs along them, and nothing else lies about.
+- **Crush is a place where space is pressed together**, as wide as the blow: what is behind it is bent toward its middle and darker there, and it dissolves outward
+  and where it meets the floor, so it is neither a ball nor a disc. As it closes, crumbs of the floor, dust and short dark streaks run into it. In the moment the blow
+  falls the basic attack's black ball hangs a metre over the middle, 45 cm wide, and ends as that one does, with a ripple of 2.5 m. The floor under it stays whole. **No Way Out's walls** rise at the blow's edge until it falls, no
+  higher than a hip. Then they run inward as low folds and stand up only in the last 2 meters, where they shut into one black sack for a fifth of a second, so they hide nobody before that. Their skin is black; violet lies only deep in its folds. From a trap or a gadget, which winds up for nothing, both are seen whole as the blow falls.
+- **Gravity Well's floor is wet slime that runs to the hole**: long narrow streams, nearly black, from the outside in, wider and closer together toward the hole,
+  where they are one. Between them the floor stays seen; where a stream begins it thins out over a metre and a half, so the well has no edge. It flows, 1.5 m a
+  second at the hole and slower outside, and its wet lights move with it. A well of the Void's dungeons, which has no hole, keeps its own slime. Stones and dust
+  begin at its edge, and no ring is drawn. The arms at the ankles stay as long as the slow.
+- **Shard Rain's glass is broken black glass**, 72 cm long, in three shapes: three to five facets to a side, each of another darkness, of which one or two throw
+  the light back sharply, and which ones changes as the piece or you turn. Only where it broke, on a third of its outline, the edge carries a thin, uneven, pale violet
+  light, brightest at its point and at its broken end; a faint violet light lies inside near that end. Three to six pieces wait behind the shoulder in an uneven fan.
+  Each flies with a short tail of dark splinters, and where it goes in there are a flash of a tenth of a second and six to eight splinters. **It stays stuck as long as the enemy has the Void Splinter**, at most three pieces in one enemy and 48 in all. The oldest falls out first. In an enemy
+  that dies they go down with the body and are gone after half a second.
 
 ### Whip
 

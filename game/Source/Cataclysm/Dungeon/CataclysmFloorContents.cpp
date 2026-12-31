@@ -23,8 +23,11 @@
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmUntilOver.h"
 #include "AbilitySystem/CataclysmWarGreatswordLooks.h"
+#include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEventHorizon.h"
+#include "Character/CataclysmNailerCharacter.h"
+#include "Character/CataclysmWalkingGraveCharacter.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
@@ -152,6 +155,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// AND THE HOLE THAT WAS DRAWING THEM IN, the enemy modifier Event Horizon's, in every branch: it is not saved, and it
 	// stands where nothing died on the new floor. 2026-12-22.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmEventHorizon>(World);
+	// AND A WALKING GRAVE'S COFFIN, which would open on the new floor, and a Nailer's nails: both outlive who made them.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGravesCoffin>(World);
+	Destroyed += FloorContentsDestroyEvery<ACataclysmNailersNail>(World);
 	// AND WHAT LIES THERE OF THINGS BROKEN OR USED UP, which stays until the floor is left. A load lays it down again from
 	// what was saved.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmPlacedWreck>(World);
@@ -276,6 +282,8 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// stairs. THE VERY LAST, because a look may hang on a creature, a zone or anything else above, and goes when that is gone; asked before,
 	// it would close by itself for half a second on the new floor. 2026-12-23.
 	Destroyed += ACataclysmModelLook::EndWithTheFloor(World);
+	// AND WAR'S PLANK SHIELDS AND IRON TIPS round a machine or a trap that is gone, for the same reason: they folded down and rose on the new floor.
+	Destroyed += ACataclysmSpearPiece::EndWithTheFloor(World);
 
 	return Destroyed;
 }

@@ -393,7 +393,8 @@ def test_make_way_is_the_proposals():
                          "MakeWay.Phase = MakeWayPhase;", "MakeWay.MaxRangeCm = MakeWayMaxRangeCm;",
                          "MakeWay.bDrawsNoMarker = true;",
                          'StrikeThese(Caught, MakeWayDamagePercent, CleaveTags, TEXT("a Make Way tick"));',
-                         "ACataclysmPsykerCharacter::PsychicPressureRingColourHex"):
+                         # RED, AS EVERY PLACE AN ENEMY'S BLOW LANDS (the owner, 2026-12-30), and no longer the Psyker's violet.
+                         "MakeWayRadiusCm, ACataclysmTelegraphMarker::DesignedRingHex);"):
         assert said_in_code in source, f"Make Way's code no longer says {said_in_code!r}"
     clip = re.search(r'MakeWayClipName = TEXT\("([A-Za-z0-9_]+)"\)', source)
     assert clip and clip.group(1) == "Ability_Q", "Make Way no longer plays Ability_Q"

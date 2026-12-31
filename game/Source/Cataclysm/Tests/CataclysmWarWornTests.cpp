@@ -330,15 +330,16 @@ CATACLYSM_WAR_WORN_TEST(FCataclysmWarWornSparksTest, "Cataclysm.WarWorn.SparksJu
 		FCataclysmSkillVisuals::Play(User.Character, TEXT("War_Sword_Support"), Moment, TEXT("War"), Place);
 		return FCataclysmWarLooks::SparksAsked - Before;
 	};
-	TestEqual(TEXT("**WITHOUT THE STANCE'S SHIELD NO SPARKS AT AN ATTACK**"), SparksOf(EMoment::Hit), 0);
+	TestEqual(TEXT("**WITHOUT THE STANCE'S SHIELD NO SPARKS AT AN ATTACK**"), SparksOf(EMoment::AsItLands), 0);
 	TestEqual(TEXT("nor at the sweep"), SparksOf(EMoment::AllRound), 0);
 	const int32 Before = FCataclysmWarLooks::SparksAsked;
 	TestTrue(TEXT("set-up: Combat Stance is used"), User.Uses(TEXT("War_Sword_Support"), nullptr));
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestTrue(TEXT("sparks as it begins"), FCataclysmWarLooks::SparksAsked > Before);
-	TestEqual(TEXT("CONTROL: and with it at an attack"), SparksOf(EMoment::Hit), 1);
-	TestEqual(TEXT("none at the blow of a trap or a gadget"), SparksOf(EMoment::Hit, /*bFromADevice=*/true), 0);
-	TestEqual(TEXT("nor at a copy's"), SparksOf(EMoment::Hit, /*bFromADevice=*/false, /*bFromACopy=*/true), 0);
+	TestEqual(TEXT("CONTROL: and with it at an attack"), SparksOf(EMoment::AsItLands), 1);
+	TestEqual(TEXT("**NOT AT A HIT**, which is for enemies and never for the user"), SparksOf(EMoment::Hit), 0);
+	TestEqual(TEXT("none at the blow of a trap or a gadget"), SparksOf(EMoment::AsItLands, /*bFromADevice=*/true), 0);
+	TestEqual(TEXT("nor at a copy's"), SparksOf(EMoment::AsItLands, /*bFromADevice=*/false, /*bFromACopy=*/true), 0);
 	return true;
 }
 

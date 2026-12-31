@@ -7,6 +7,7 @@
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Character/CataclysmBodyBones.h"
+#include "Character/CataclysmDressedCreatureCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -29,6 +30,23 @@ namespace CataclysmBodyBonesTest
 			Feet += FCataclysmBodyBones::Find(Body, Foot).IsNone() ? 0 : 1;
 		}
 		return Feet;
+	}
+
+	/** Every file that a creature names as a thing its attacks show, as the Splinterer its tear: it may have bones and is no body. */
+	TSet<FString> ThingsOfAttacks()
+	{
+		TSet<FString> Things;
+		for (TObjectIterator<UClass> It; It; ++It)
+		{
+			if (It->IsChildOf(ACataclysmDressedCreatureCharacter::StaticClass()) && It->IsNative())
+			{
+				for (const TCHAR* Thing : GetDefault<ACataclysmDressedCreatureCharacter>(*It)->ThingsItsBlowsShow())
+				{
+					Things.Add(Thing);
+				}
+			}
+		}
+		return Things;
 	}
 }
 
@@ -54,6 +72,7 @@ bool FCataclysmBodyBonesOwnBodiesTest::RunTest(const FString& Parameters)
 	TArray<FAssetData> Files;
 	Registry.GetAssets(Filter, Files);
 
+	const TSet<FString> Things = ThingsOfAttacks();
 	int32 Imps = 0;
 	int32 Sentinels = 0;
 	int32 Voidlings = 0;
@@ -62,6 +81,11 @@ bool FCataclysmBodyBonesOwnBodiesTest::RunTest(const FString& Parameters)
 		const FString Name = File.AssetName.ToString();
 		// A WHIP HAS BONES AND IS NO BODY (2026-12-25).
 		if (File.PackagePath.ToString().StartsWith(TEXT("/Game/Models/Weapons")))
+		{
+			continue;
+		}
+		// NOR IS WHAT AN ATTACK SHOWS (2026-12-30). That no creature wears one of these the next test asks.
+		if (Things.Contains(File.GetObjectPathString()))
 		{
 			continue;
 		}
@@ -129,6 +153,8 @@ bool FCataclysmBodyBonesEnemiesTest::RunTest(const FString& Parameters)
 	}
 	FActorSpawnParameters Always;
 	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const TSet<FString> Things = ThingsOfAttacks();
+	TestFalse(TEXT("CONTROL: creatures name things their attacks show"), Things.IsEmpty());
 	int32 Worn = 0;
 	TArray<FString> Bare;
 	for (UClass* const Kind : Kinds)
@@ -142,6 +168,8 @@ bool FCataclysmBodyBonesEnemiesTest::RunTest(const FString& Parameters)
 		if (Made->GetMesh()->GetSkeletalMeshAsset())
 		{
 			++Worn;
+			TestFalse(Kind->GetName() + TEXT(" wears a body and not a thing of an attack"),
+					  Things.Contains(Made->GetMesh()->GetSkeletalMeshAsset()->GetPathName()));
 			TestFalse(Kind->GetName() + TEXT(" has a chest"), FCataclysmBodyBones::Find(Made->GetMesh(), EPart::Chest).IsNone());
 			TestFalse(Kind->GetName() + TEXT(" has hips"), FCataclysmBodyBones::Find(Made->GetMesh(), EPart::Hips).IsNone());
 		}

@@ -89,6 +89,8 @@ namespace CataclysmSkillFilm
 		/** It walks this many cm the way it looks, from this moment of the scene on, or nought for one that stands: so that a trap has somebody to go off under. */
 		float Walks = 0.0f;
 		float WalksFrom = 0.0f;
+		/** It has a floor boss's rank and so its size, and stands as much farther from the player as it is wider. */
+		bool bFloorBoss = false;
 	};
 
 	struct FTake

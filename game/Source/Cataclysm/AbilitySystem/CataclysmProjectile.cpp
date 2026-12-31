@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
@@ -1083,6 +1084,16 @@ TArray<AActor*> ACataclysmProjectile::StruckEnemies() const
 		}
 	}
 	return Struck;
+}
+
+AActor* ACataclysmProjectile::EndedOn() const
+{
+	if (AActor* const Caught = NearestItsBurstLandedOn.Get())
+	{
+		return Caught;
+	}
+	const bool bATouchEndedIt = !bReturning && (bEndedByItsLastGlance || StopReason == CataclysmProjectileStopReasons::OutOfPierces);
+	return bATouchEndedIt ? LastTouchedEnemy.Get() : nullptr;
 }
 
 float ACataclysmProjectile::ArcHeightAfter(float HorizontalTravelledCm) const
@@ -2549,6 +2560,8 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// A SHOT REMOVED BEFORE IT LANDED -- a floor change, a void aura -- warns of nothing any longer.
 	DismissLandingWarning();
+	// NOR DOES IT KEEP A HAND EMPTY, however it went: a hand is never empty for longer than what it threw is there.
+	FCataclysmEmptyHand::NoLonger(*this);
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
 	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
@@ -2691,6 +2704,8 @@ void ACataclysmProjectile::Finish()
 	bFinishedAndSettled = true;
 	bFinished = true;
 	SetActorTickEnabled(false);
+	// THE HAND THAT THREW IT IS FULL AGAIN: it is caught, or it has landed and is gone (`FCataclysmEmptyHand`).
+	FCataclysmEmptyHand::NoLonger(*this);
 	// A CARRY ENDS WHERE THE SHOT DOES, however it ends (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
 	// A SHOT THAT IS ONLY SEEN STRIKES NOTHING WHERE IT STOPS, and splits into nothing: the attack it showed has struck
@@ -2751,7 +2766,12 @@ void ACataclysmProjectile::Finish()
 				LandedContacts = LandedBefore;
 				HitOne(Target);
 				StruckWhereItStopped.Add(Target);
-				bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
+				if (LandedContacts > LandedBefore && !bAnyLanded)
+				{
+					// THE SEARCH NAMES THE NEAREST FIRST.
+					bAnyLanded = true;
+					NearestItsBurstLandedOn = Target;
+				}
 			}
 
 			// AND THE FIRER ITSELF, WHEN ITS DEPLOYABLE CAST THE USE AND IT STANDS INSIDE THE BLAST. Ruled 2026-10-19 (B2,

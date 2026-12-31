@@ -4,7 +4,7 @@ WHY THIS EXISTS. The design document said nothing at all about how rarity is
 shown. That absence is what let issue #17, the 3D asset bake-off, open with "24
 classes of gear, 15 weapon types across eight rarity tiers" and treat the eight
 tiers as a multiplier on the model count. They are not: there is one gear model
-for each item base (55 then, 126 since 2026-12-30), because the base determines
+for each item base (55 then, 130 since 2026-12-30), because the base determines
 the geometry and rarity does not touch it.
 
 WHY THE ANSWER FOLLOWS FROM THE DOCUMENT RATHER THAN FROM TASTE. Two sentences

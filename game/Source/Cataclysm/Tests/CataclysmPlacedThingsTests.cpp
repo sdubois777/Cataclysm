@@ -26,6 +26,7 @@
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
 #include "Character/CataclysmRiftCharacter.h"
+#include "Character/CataclysmWalkingGraveCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -38,6 +39,7 @@
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorObject.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorWay.h"
 #include "Dungeon/CataclysmFunerealProcession.h"
@@ -911,6 +913,11 @@ bool FCataclysmPlacedThingsWidestTest::RunTest(const FString& Parameters)
 		// WHAT STANDS STILL NEEDS NO WAY.
 		if (!It->IsChildOf(ACataclysmEnemyCharacter::StaticClass()) || It->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass())
 			|| It->HasAnyClassFlags(CLASS_Abstract | CLASS_NewerVersionExists))
+		{
+			continue;
+		}
+		// NO FLOOR HOLDS A WALKING GRAVE YET, a metre to each side. Its width is settled before its switch goes on.
+		if (!FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced && It->IsChildOf(ACataclysmWalkingGraveCharacter::StaticClass()))
 		{
 			continue;
 		}

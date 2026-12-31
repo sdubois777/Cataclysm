@@ -168,6 +168,50 @@ struct FCataclysmMinionBody
 	/** How long its end is seen when it is destroyed. At most `ACataclysmBodyRemains::MostSeconds`. */
 	float EndSeconds = 0.6f;
 
+	/**
+	 * For one its player heaves up, sticks into the floor or kicks open. THE RULE PLACES IT AS THE BUTTON IS PRESSED; it is seen from when the
+	 * movement that places it strikes, or from when it strikes or goes off itself, if that comes first.
+	 */
+	bool bComesWithTheBlow = false;
+
+	/**
+	 * For such a one: how far round its foot the floor breaks open as it comes (`ECataclysmVisualMoment::Ground` of the skill that placed it). Nought
+	 * breaks nothing. And up to how much later than the blow it may come, each at a moment of its own, so that several do not rise as one.
+	 */
+	float BreaksTheFloorCm = 0.0f;
+	float ComesWithinSeconds = 0.0f;
+
+	/**
+	 * Each enemy its blows land on shows the `Hit` of the skill that placed it, and its `Pinned` for as long as it is pinned. FOR A MACHINE WHOSE BLOWS ARE
+	 * WHAT ITS SKILL DOES; a servant's are its own.
+	 */
+	bool bShowsItsHits = false;
+
+	/** Moved while it stands it folds up, is dragged along the floor and opens again: the picture alone, for up to a third of a second. */
+	bool bIsDraggedWhenMoved = false;
+
+	/**
+	 * For a trap its player drives into the floor with the weapon: where that weapon's point goes in, ahead of the player's feet and to the right of them.
+	 * THE RULE PLACES THE TRAP THERE (`UCataclysmSkillTemplate::PlaceItsTrapInstead`), so that what is seen and what goes off are one place, beside the
+	 * foot and clear of the body. Nought for one that lies at the feet.
+	 */
+	FVector2D PutDownAtCm = FVector2D::ZeroVector;
+
+	/**
+	 * For a machine whose bolt is too thin to be seen in the air from the game's camera: the model that flies in place of the one that lay on it, its
+	 * string end at nought and its point along +X. Null for a bolt that flies as it lay.
+	 */
+	const TCHAR* ShotFliesAs = nullptr;
+
+	/**
+	 * THE BODY IT WEARS INSTEAD once its player holds at least `WithAtLeast` of this stat for it, asked with its type's tags and those of the skill that placed
+	 * it or lies in it: an enchantment that is seen on the machine itself. Null for none. THAT BODY MAY HAVE ONE TOO, for more of the same stat (a third, a
+	 * fourth and a fifth bolt).
+	 */
+	const FCataclysmMinionBody* With = nullptr;
+	const TCHAR* WithStat = nullptr;
+	float WithAtLeast = 1.0f;
+
 	const FCataclysmBodyPart* Head() const;
 };
 
@@ -188,17 +232,23 @@ struct CATACLYSM_API FCataclysmBodyPose
 	static constexpr float ShutsInSeconds = 0.06f;
 	/** How long a part that moved as its trap went off takes to come back. */
 	static constexpr float ComesBackInSeconds = 0.12f;
+	static constexpr float FoldsInSeconds = 0.1f;
 	static constexpr float StabsInSeconds = 0.06f;
 	static constexpr float SlidesInSeconds = 0.4f;
 	static constexpr float RocksBackInSeconds = 0.05f;
 	static constexpr float SwingsInSeconds = 0.15f;
 
+	/** Before it, none of it is seen. */
 	double PlacedAt = Never;
 	double ArmedChangedAt = Never;
 	double StruckAt = Never;
 	/** Below it, its shot is away. */
 	double ShotIsBackAt = Never;
+	/** MAY LIE AHEAD, for a trap whose going off is seen later than its blows. */
 	double WentOffAt = Never;
+	/** For one that is moved while it stands: when it folds up, and from when it opens again. */
+	double FoldsAt = Never;
+	double OpensAgainAt = Never;
 	/** When what its trap's going off had taken away began to open again. */
 	double BackAt = Never;
 	bool bArmed = false;
@@ -251,7 +301,8 @@ private:
 struct CATACLYSM_API FCataclysmMinionBodies
 {
 	static constexpr int32 MostParts = 6;
-	/** AND FOR ONE BODY SEVEN, the coordinating session's ruling of 2026-12-23: `ShieldWallRound`, an iron shield and three panels a side. */
+	/** AND FOR ONE BODY SEVEN, the coordinating session's ruling of 2026-12-23: `ShieldWallRound`, an iron shield and three panels a side. AND FOR THE
+	 * WIDE BALLISTA with five bolts, its ruling of 2026-12-30, which no row holds by itself: it is another row's `With`. */
 	static constexpr int32 MostPartsOfTheRoundWall = 7;
 
 	/** The `TypeName` of what a skill puts on the floor that is no minion (`UCataclysmMinionBodyComponent::GiveTo`). */
@@ -276,6 +327,12 @@ struct CATACLYSM_API FCataclysmMinionBodies
 
 	/** The first of them, or null. */
 	static const FCataclysmMinionBody* Find(FName SkillRow, const FString& TypeName, FName DamageType);
+
+	/** Where the player who uses this skill puts its trap down (`FCataclysmMinionBody::PutDownAtCm`): nought for a skill none of whose bodies says. */
+	static FVector2D PutDownAt(FName SkillRow);
+
+	/** Whether what this trap shows as it goes off comes up round the enemy that set it off (`ECataclysmBodyPartSetOff::RisesRoundTheEnemy`), and not at itself. */
+	static bool ComesUpRoundItsEnemy(const ACataclysmMinion& Trap);
 
 	/** The same, for a minion as it stands, or as one that this skill placed. */
 	static const FCataclysmMinionBody* For(const ACataclysmMinion& Minion, FName AsPlacedBy = NAME_None);

@@ -149,6 +149,68 @@ namespace CataclysmSkillFilm
 		}
 	}
 
+	/**
+	 * A SCENE ASKED FOR ON ANOTHER BODY OR OUT OF A RUN, made from the scene it names when the scene book has none of that name:
+	 * `basic_on_a_hound`, `basic_on_an_imp`, `basic_on_a_floor_boss` and `basic_on_a_hound_that_dies` (of the first blow) are `basic` with one such
+	 * enemy where its first one stands, and
+	 * `spinning_axe_running` is `spinning_axe` out of a run in a curve. So a look that lies on a body can be filmed on a low, a small and a large one
+	 * with every weapon (2026-12-30: the flash of a hit hung a metre above a hound).
+	 */
+	void AddTheTwinAskedFor(TArray<FTake>& All, const FString& Asked)
+	{
+		static TArray<TUniquePtr<FString>> Names;
+		const auto Named = [&All](const FString& Name) { return All.FindByPredicate([&Name](const FTake& Take) { return Name == Take.Name; }); };
+		if (Named(Asked))
+		{
+			return;
+		}
+		UClass* (*const Hound)() = []() -> UClass* { return ACataclysmHellhoundCharacter::StaticClass(); };
+		const struct
+		{
+			const TCHAR* Ending;
+			UClass* (*Kind)();
+			bool bFloorBoss;
+			/** What it can lose before it dies, or nought for one that does not. */
+			float Health;
+		} Bodies[] = {{TEXT("_on_a_hound"), Hound, false, 0.0f},
+					  {TEXT("_on_an_imp"), nullptr, false, 0.0f},
+					  {TEXT("_on_a_floor_boss"), Hound, true, 0.0f},
+					  {TEXT("_on_a_hound_that_dies"), Hound, false, 1.0f}};
+		for (const auto& Body : Bodies)
+		{
+			const FTake* const Of = Asked.EndsWith(Body.Ending) ? Named(Asked.LeftChop(FCString::Strlen(Body.Ending))) : nullptr;
+			if (!Of || Of->Enemies.IsEmpty())
+			{
+				continue;
+			}
+			FTake Twin = *Of;
+			Names.Add(MakeUnique<FString>(Asked));
+			Twin.Name = **Names.Last();
+			Twin.Enemies.SetNum(1);
+			Twin.Enemies[0].Kind = Body.Kind;
+			Twin.Enemies[0].bFloorBoss = Body.bFloorBoss;
+			Twin.Enemies[0].Health = Body.Health;
+			All.Add(MoveTemp(Twin));
+			return;
+		}
+		const TCHAR* const Running = TEXT("_running");
+		if (const FTake* const Of = Asked.EndsWith(Running) ? Named(Asked.LeftChop(FCString::Strlen(Running))) : nullptr)
+		{
+			// ROUND THE MIDDLE OF THE SCENE, a point 50 degrees ahead on the circle each time, as the War Greatsword's scenes run.
+			constexpr float RunsFrom = 0.1f, StepSeconds = 0.1f, StepDegrees = 9.0f, RoundCm = 330.0f;
+			FTake Twin = *Of;
+			Names.Add(MakeUnique<FString>(Asked));
+			Twin.Name = **Names.Last();
+			Twin.PlayerAt = FVector2D(0.0, -RoundCm);
+			for (int32 Step = 0; RunsFrom + StepSeconds * Step < Twin.Seconds - 0.3f; ++Step)
+			{
+				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + StepDegrees * Step);
+				Twin.Acts.Add(FAct{RunsFrom + StepSeconds * Step, ECataclysmAbilitySlot::None, FVector2D(FMath::Cos(Ahead), FMath::Sin(Ahead)) * RoundCm, StepSeconds});
+			}
+			All.Add(MoveTemp(Twin));
+		}
+	}
+
 	/** RIGHT IN THE PICTURE IS +Y. The scenes of one Demonic weapon, or none for a weapon without scenes. */
 	TArray<FTake> DemonicTakes(const FString& Weapon)
 	{
@@ -1202,10 +1264,17 @@ namespace CataclysmSkillFilm
 			Enemy->DetachFromControllerPendingDestroy();
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
-			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>())
+			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>() || One.bFloorBoss)
 			{
 				// A BOSS BY ITS RUNG, as the game mode places it: nothing cuts its head off.
 				Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			}
+			if (One.bFloorBoss)
+			{
+				// AS MUCH FARTHER FROM THE PLAYER AS ITS RANK HAS MADE IT WIDER, and on the floor at its new height.
+				const float Larger = static_cast<float>(Enemy->GetActorScale3D().Z);
+				const FVector2D Away = (One.At - Take.PlayerAt).GetSafeNormal();
+				Enemy->SetActorLocation(Spot(Run, One.At + Away * Enemy->BodyGrowthCm(), HalfHeight * Larger));
 			}
 			Enemy->SetHealth(One.Health > 0.0f ? One.Health : 100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
@@ -1927,6 +1996,7 @@ namespace CataclysmSkillFilm
 			}
 			for (const TPair<FString, float>& Asked : Until)
 			{
+				AddTheTwinAskedFor(Run.Takes, Asked.Key);
 				if (!Run.Takes.ContainsByPredicate([&Asked](const FTake& Take) { return Asked.Key == Take.Name; }))
 				{
 					Quit(false, FString::Printf(TEXT("the %s %s has no scene called %s"), *Type, *Weapon, *Asked.Key));

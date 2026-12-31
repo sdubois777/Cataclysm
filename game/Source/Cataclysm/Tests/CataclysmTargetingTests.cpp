@@ -470,6 +470,36 @@ bool FCataclysmLineSearchOrdersFromTheStartTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMarkedLaneTest,
+	"Cataclysm.Targeting.AMarkedLaneStrikesWhoseMiddleIsInItAndNobodyPastEitherEnd",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMarkedLaneTest::RunTest(const FString&)
+{
+	using namespace CataclysmTargetingTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedTarget Caster(World, FVector(0, 20 * M, 0));
+	FScopedTarget Inside(World, FVector(7.9 * M, 0, 0));
+	FScopedTarget Near(World, FVector(1 * M, 0.6 * M, 0));
+	FScopedTarget Beside(World, FVector(4 * M, 0.9 * M, 0));
+	FScopedTarget Past(World, FVector(8.5 * M, 0, 0));
+	FScopedTarget Behind(World, FVector(-0.5 * M, 0, 0));
+
+	const FVector End(8 * M, 0, 0);
+	const TArray<AActor*> Found = UCataclysmTargeting::FindEnemiesInMarkedLane(World, Caster.Actor, FVector::ZeroVector, End, 0.7f * M);
+	TestEqual(TEXT("**two stand in it**"), Found.Num(), 2);
+	TestTrue(TEXT("nearest to its start first"), Found.Num() == 2 && Found[0] == Near.Actor && Found[1] == Inside.Actor);
+	TestFalse(TEXT("**not who is past its end**"), Found.Contains(Past.Actor));
+	TestFalse(TEXT("**nor behind its start**"), Found.Contains(Behind.Actor));
+	TestFalse(TEXT("nor whose middle is beside it"), Found.Contains(Beside.Actor));
+	TestEqual(TEXT("CONTROL: a search along a line takes both ends' half circles"),
+			  UCataclysmTargeting::FindEnemiesInLine(World, Caster.Actor, FVector::ZeroVector, End, 0.7f * M).Num(), 4);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConeToTheBodyEdgeTest,
 	"Cataclysm.Targeting.MeasuredToTheBodysEdgeABodyIsInsideWhenAnyOfItIsWithinTheReachAndTheAngle",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

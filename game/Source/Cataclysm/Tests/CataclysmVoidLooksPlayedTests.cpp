@@ -5,10 +5,15 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHurtingFloor.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -16,6 +21,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -29,6 +35,7 @@
 #include "Items/CataclysmItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestLooks.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /** WHAT THE VOID'S SKILLS SHOW WHEN THEY ARE USED IN PLAY, from the press to the forms in the world, 2026-12-23. */
@@ -97,14 +104,17 @@ namespace CataclysmVoidLooksPlayedTest
 		}
 
 		/** The area of effect it wears from now on, in percent. */
-		void WearsArea(float Percent) const
+		void WearsArea(float Percent) const { Wears(UCataclysmItemModifiers::AreaOfEffectStat, Percent); }
+
+		/** One flat row for this stat, in place of all it wore. */
+		void Wears(const TCHAR* Stat, float Value) const
 		{
 			FCataclysmStatModifier Worn;
 			Worn.Bucket = ECataclysmStatBucket::Flat;
 			Worn.Source = ECataclysmModifierSource::Enchantment;
-			Worn.Value = Percent;
+			Worn.Value = Value;
 			TMap<FName, FCataclysmStatInputs> Lines;
-			Lines.FindOrAdd(FName(UCataclysmItemModifiers::AreaOfEffectStat)).Modifiers.Add(Worn);
+			Lines.FindOrAdd(FName(Stat)).Modifiers.Add(Worn);
 			System->SetStatInputs(MoveTemp(Lines));
 		}
 
@@ -423,6 +433,152 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedRingTest, "Cataclysm.VoidLooks.An
 		TestTrue(*FString::Printf(TEXT("%s: AND TWO BEATS AFTER THE LAST CHANGE IT IS AS LARGE AS THE AURA REACHES"), Case.Aura),
 				 Gone == 0.0f && Last != INDEX_NONE && FMath::IsNearlyEqual(Answer.Asked[Last].DrawnCm, Skill->ScaledRadiusCm(), 6.0f));
 	}
+	return true;
+}
+
+/** ONE BALL ENDS ONCE, where its way ends (the coordinating session, 2026-12-30): not on each enemy its burst catches, nor on one it goes through. */
+CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedStaffBallTest, "Cataclysm.VoidLooks.TheStaffsBallEndsOnceWhereItsWayEndsHoweverManyItStrikes")
+{
+	using namespace CataclysmVoidLooksPlayedTest;
+	const TCHAR* const Basic = TEXT("Void_Staff_Basic");
+	struct FCase
+	{
+		const TCHAR* What;
+		/** From where the ball starts, in metres. The first is the one it is aimed at. */
+		TArray<FVector> Enemies;
+		int32 Splashes;
+		/** The enemy it ends on, or none: then it ends where its range of 12 m does. */
+		int32 EndsOn;
+		bool bPierces = false;
+		bool bFromATrap = false;
+		bool bTheyEvade = false;
+	};
+	const FCase Cases[] = {
+		{TEXT("one that strikes"), {FVector(4.0, 0.0, 0.0)}, 1, 0},
+		{TEXT("one that strikes nobody"), {}, 0, INDEX_NONE},
+		{TEXT("ONE WHOSE BURST CATCHES THREE"), {FVector(4.0, 0.0, 0.0), FVector(4.0, 0.7, 0.0), FVector(4.0, -0.7, 0.0)}, 3, 0},
+		{TEXT("ONE THAT GOES THROUGH TWO"), {FVector(4.0, 0.0, 0.0), FVector(7.0, 0.0, 0.0)}, 2, INDEX_NONE, /*bPierces=*/true},
+		{TEXT("one from a trap that strikes"), {FVector(4.0, 0.0, 0.0)}, 1, 0, /*bPierces=*/false, /*bFromATrap=*/true},
+		{TEXT("ONE FROM A TRAP THAT STRIKES NOBODY and has no burst"), {FVector(4.0, 0.0, 0.0)}, 0, INDEX_NONE, /*bPierces=*/true, /*bFromATrap=*/true, /*bTheyEvade=*/true},
+	};
+	for (const FCase& Case : Cases)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedEvasionRoll Rolls(Case.bTheyEvade ? 0.0f : 100.0f);
+		FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+		FVoidUser User(World, TEXT("Staff"));
+		if (!TestNotNull(*FString::Printf(TEXT("%s: set-up: a player"), Case.What), User.System))
+		{
+			return false;
+		}
+		if (Case.bPierces)
+		{
+			User.Wears(UCataclysmProjectileSkill::ProjectilePierceAllStat, 1.0f);
+		}
+		const FVector From = Case.bFromATrap ? FVector(0.0f, 20.0f * M, 0.0f) : FVector::ZeroVector;
+		TArray<ACataclysmEnemyCharacter*> Enemies;
+		for (const FVector& Where : Case.Enemies)
+		{
+			ACataclysmEnemyCharacter* const Enemy = EnemyAt(World, From + Where * M);
+			if (!TestNotNull(*FString::Printf(TEXT("%s: set-up: an enemy"), Case.What), Enemy)
+				|| (Case.bTheyEvade && !TestTrue(*FString::Printf(TEXT("%s: set-up: it evades"), Case.What), CataclysmTestLooks::MakeItEvade(Enemy))))
+			{
+				return false;
+			}
+			Enemies.Add(Enemy);
+		}
+		ACataclysmEnemyCharacter* const First = Enemies.IsEmpty() ? nullptr : Enemies[0];
+		ACataclysmMinion* const Trap = Case.bFromATrap ? ACataclysmMinion::PlaceSkillTrap(User.Character, ECataclysmAbilitySlot::BasicAttack, From) : nullptr;
+		if (!TestTrue(*FString::Printf(TEXT("%s: set-up: the staff's basic attack is used"), Case.What),
+					  Case.bFromATrap ? Trap && Trap->TriggerSkillTrap(First) : UCataclysmBasicAttack::Swing(User.System, First)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		int32 Balls = 0;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			++Balls;
+		}
+		TestEqual(*FString::Printf(TEXT("%s: set-up: one ball flies"), Case.What), Balls, 1);
+		for (int32 Step = 0; Step < 250; ++Step)
+		{
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				It->Step(0.02f);
+			}
+		}
+		/** All that was asked for at this moment: of the forms, or of the effects whose path holds this. */
+		const auto AskedAt = [&Answer, Basic](EMoment Moment, const TCHAR* InItsPath)
+		{
+			return Answer.Asked.FilterByPredicate([&](const FCataclysmSkillVisuals::FAsked& One)
+			{
+				return One.SkillRow == FName(Basic) && One.Moment == Moment
+					&& (InItsPath ? One.Path && FString(One.Path).Contains(InItsPath) : One.Path == nullptr);
+			});
+		};
+		TestEqual(*FString::Printf(TEXT("%s: A SPLASH ON EACH IT STRIKES"), Case.What), AskedAt(EMoment::Hit, TEXT("NS_Void_Splash")).Num(), Case.Splashes);
+		TestEqual(*FString::Printf(TEXT("%s: and nothing of its end there"), Case.What),
+				  AskedAt(EMoment::Hit, nullptr).Num() + AskedAt(EMoment::Hit, TEXT("NS_Void_GoesOut")).Num(), 0);
+		const auto Ends = AskedAt(EMoment::Arrive, nullptr);
+		TestEqual(*FString::Printf(TEXT("%s: with one light"), Case.What), AskedAt(EMoment::Arrive, TEXT("NS_Void_GoesOut")).Num(), 1);
+		if (!TestEqual(*FString::Printf(TEXT("%s: IT ENDS ONCE"), Case.What), Ends.Num(), 1))
+		{
+			continue;
+		}
+		if (Enemies.IsValidIndex(Case.EndsOn))
+		{
+			TestTrue(*FString::Printf(TEXT("%s: ON THE NEAREST IT STRUCK THERE"), Case.What),
+					 Ends[0].Body.Get() == Enemies[Case.EndsOn] && FVector::Dist2D(Ends[0].At, Enemies[Case.EndsOn]->GetActorLocation()) < 1.0);
+		}
+		else
+		{
+			TestTrue(*FString::Printf(TEXT("%s: WHERE ITS WAY ENDED, %.1f m off, and on nobody"), Case.What, FVector::Dist2D(Ends[0].At, From) / M),
+					 !Ends[0].Body.IsValid() && FVector::Dist2D(Ends[0].At, From) > 10.0 * M);
+		}
+	}
+	return true;
+}
+
+CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedGravityWellTest, "Cataclysm.VoidLooks.GravityWellIsAHoleInSlimeThatRunsInwardAndArmsHoldWhoeverStandsInIt")
+{
+	using namespace CataclysmVoidLooksPlayedTest;
+	const TCHAR* const GravityWell = TEXT("Void_Staff_Support");
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmSkillVisuals::FScopedTestAnswer Answer(true);
+	Answer.InPlaceOfTheOtherLooks.Add(&FCataclysmVoidLooks::Look);
+	FVoidUser User(World, TEXT("Staff"));
+	const FVector Middle(6.0f * M, 0.0f, 0.0f);
+	const ACataclysmEnemyCharacter* Inside = EnemyAt(World, Middle + FVector(3.0f * M, 0.0f, 0.0f));
+	const ACataclysmEnemyCharacter* Outside = EnemyAt(World, Middle + FVector(0.0f, 9.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: two enemies"), Inside && Outside) || !TestNotNull(TEXT("set-up: it is used"), User.Uses(GravityWell, Middle)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	ACataclysmGroundZone* Well = nullptr;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		Well = It->PullsEnemiesCmPerSecond() > 0.0f ? *It : Well;
+	}
+	if (!TestNotNull(TEXT("set-up: its ground lies there"), Well))
+	{
+		return false;
+	}
+	const ACataclysmModelLook* Hole = nullptr;
+	for (TActorIterator<ACataclysmModelLook> It(World); It; ++It)
+	{
+		Hole = It->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Hole)) == 1 && It->CountOf(FCataclysmVoidForms::ModelOf(ECataclysmVoidForm::Stones)) == 1 ? *It : Hole;
+	}
+	TestNotNull(TEXT("A HOLE IS THERE, with stones that creep into it"), Hole);
+	const ACataclysmHurtingFloor* Floor = Well->GetHurtingFloor();
+	TestTrue(TEXT("THE FLOOR RUNS TO ITS HOLE, though a look stands in it"), Floor && Floor->GetKind() == ECataclysmFloorKind::Streams);
+	TestTrue(TEXT("arms hold whoever stands in it"), AskedOn(Answer, GravityWell, EMoment::Cursed, Inside, /*bForms=*/true).Num() > 0);
+	TestEqual(TEXT("CONTROL: and nobody outside"), AskedOn(Answer, GravityWell, EMoment::Cursed, Outside, /*bForms=*/true).Num(), 0);
+	Well->Destroy();
+	TestTrue(TEXT("the hole shuts as the ground ends"), !IsValid(Hole) || Hole->IsEnding());
 	return true;
 }
 

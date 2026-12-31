@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Character/CataclysmPassiveTree.h"
+#include "Data/CataclysmDataRows.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"

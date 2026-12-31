@@ -121,7 +121,7 @@ namespace CataclysmWarLooksFile
 	bool SparksFromTheRim(FName SkillRow, TOptional<EMoment> Moment)
 	{
 		return SkillRow == FName(TEXT("War_Sword_Support"))
-			&& (!Moment || *Moment == EMoment::While || *Moment == EMoment::Hit || *Moment == EMoment::AllRound);
+			&& (!Moment || *Moment == EMoment::While || *Moment == EMoment::AsItLands || *Moment == EMoment::AllRound);
 	}
 
 	/** At another place of the rim each time. Made about its own middle, with +X leading out of the shield. */

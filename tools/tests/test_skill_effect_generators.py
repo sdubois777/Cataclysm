@@ -50,8 +50,10 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
             WAR_CLOSE = tables("generate_war_close")
             WAR_CUNNING = tables("generate_war_cunning")
             WAR_GREATSWORD = tables("generate_war_greatsword")
+            with mock.patch.dict(sys.modules, {"generate_war_greatsword": WAR_GREATSWORD}):
+                WAR_SPEAR = tables("generate_war_spear")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
-SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS}
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS, **WAR_SPEAR.SYSTEMS}
 #: Every system that skills play.
 PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
@@ -74,7 +76,8 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    built = {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, *CUT_FIRE.CUTS, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL}
+    # THE SPEAR'S DUST is a material of its own that its own script builds, as the haze and the billow are.
+    built = {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, *CUT_FIRE.CUTS, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL, WAR_SPEAR.DUSTY}
     assert spec.get("material") in built if "light" not in spec else "material" not in spec
 
 
@@ -109,7 +112,7 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, DEATH)), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
                      "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
@@ -119,7 +122,7 @@ def test_what_ends_by_itself_and_what_lasts():
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
                      "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut",
-                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain"}
+                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain", "NS_War_Gallop", "NS_War_Hemp"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -176,6 +179,11 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_War_Device_Holds", "NS_War_Device_Given"),
             # A blow blocked by Fortress stops dead and is thrown back.
             ("NS_War_Stop", "NS_War_Flung"),
+            # War's Spear: a thrust draws blood or sparks where it lands, what the charge leaves behind it ends as its load is thrown down, and the dust under a bolt
+            # ends where that bolt strikes. What a dragged machine leaves behind it ends as the floor breaks where it arrives: its own grit neither jumps nor
+            # falls, because each grain is shown as the machine passes, up to half a second after it was made (the readers of 2026-12-30).
+            ("NS_War_Thrust_Glances", "NS_War_Thrust_In"), ("NS_War_Gallop", "NS_War_Thrown_Down"), ("NS_War_Bolt_Wake", "NS_War_Blade_Nick"),
+            ("NS_War_Dragged", "NS_War_Upheaved"),
             # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
             ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
             ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),
@@ -184,7 +192,10 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Tether_Demonic", "NS_LashTip_Demonic", "NS_Welt_Demonic"), ("NS_HellRing_Demonic", "NS_Inside_Demonic", "NS_Taken_Demonic"))
 #: No skill and no blow: the dust where the grate over the dungeon's stairs has fallen. Iron on stone does not flash.
 NO_BLOW = {"NS_Grate_Dust"}
-ALONE = [(name,) for name in SYSTEMS if name not in NO_BLOW and not any(name in names for names in TOGETHER)]
+#: ONLY THE DUST under a form of `CataclysmVoidForm.cpp`, and the thud's stones, which is what is seen of the blow itself: the space that Crush presses together,
+#: and the folded floor of Fold Space. A flash of their own was the closed violet ring that went out on 2026-12-30.
+UNDER_A_FORM = {"NS_Void_Thud", "NS_Void_Creases"}
+ALONE = [(name,) for name in SYSTEMS if name not in NO_BLOW | UNDER_A_FORM and not any(name in names for names in TOGETHER)]
 
 
 @pytest.mark.parametrize("names", [*TOGETHER, *ALONE], ids="+".join)
@@ -194,6 +205,16 @@ def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_c
     assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
     assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
     assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke", VOID.FILM) for spec in emitters)
+
+
+@pytest.mark.parametrize("name", sorted(UNDER_A_FORM))
+def test_what_lies_under_a_form_runs_and_has_no_light(name):
+    emitters = SYSTEMS[name].values()
+    assert any("drag" in spec for spec in emitters) and not any("light" in spec for spec in emitters)
+    # ONLY THE THUD THROWS STONES. In the folds of Fold Space they lay about as round black dots, like errors (the coordinating session, 2026-12-30).
+    stones = name == "NS_Void_Thud"
+    assert any("falls" in spec for spec in emitters) == stones
+    assert {spec["material"] for spec in emitters} == ({"MI_FX_Dust", "MI_FX_Chunk"} if stones else {"MI_FX_Dust"})
 
 
 @pytest.mark.parametrize("name", ["NS_Cut_Demonic", "NS_War_Cut"])
@@ -218,6 +239,9 @@ class Place(tuple):
     def __mul__(self, by):
         return Place(a * by for a in self)
 
+    def __truediv__(self, by):
+        return Place(a / by for a in self)
+
 
 def lowest(spec: dict, scale: float, floor: float) -> float:
     """How far above the floor a particle begins at the least."""
@@ -227,7 +251,8 @@ def lowest(spec: dict, scale: float, floor: float) -> float:
     heights = []
     for most in (False, True):
         names = {"float3": lambda *of: Place(map(float, of)), "rand": lambda of, most=most: of if most else 0.0, "cos": math.cos, "sin": math.sin,
-                 "frac": lambda of: of % 1.0, "fmod": math.fmod, "floor": math.floor, "pow": pow, "sqrt": math.sqrt}
+                 "frac": lambda of: of % 1.0, "fmod": math.fmod, "floor": math.floor, "pow": pow, "sqrt": math.sqrt, "abs": abs, "radians": math.radians,
+                 "lerp": lambda low, high, share: low + (high - low) * share}
         heights.append(eval(said, {"__builtins__": {}}, names)[2] + floor)
     return min(heights)
 
@@ -254,7 +279,9 @@ def drawn_by_radius_in(played: str):
         said = dict(part.strip().split("=", 1) for part in shapes.get(row, "").split(";") if part.strip()) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
         # A BASIC ATTACK'S SHOT is as thick as its weapon says and stands in no row here.
-        metres = base[size] / 100.0 if no_skill or row.endswith("_Basic") or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
+        # NOR IS WHAT BREAKS OUT ROUND ONE MACHINE as it comes (`BreaksTheFloorCm`, at most what the effect is made at), or under a shield that claps up.
+        a_machines = moment == "Rises" or (moment == "Ground" and "TerrainSize" not in said)
+        metres = base[size] / 100.0 if no_skill or a_machines or row.endswith("_Basic") or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
                                                                                # A SHOUT THAT HELPS goes out as far as it helps.
                                                                                "AllyRadius" if moment == "Shout" and "Radius" not in said else "Radius"])
         yield system[effect], 100.0 * metres / base[size]
@@ -374,6 +401,45 @@ def test_the_burnt_strips_material_finds_the_place_and_the_glow_the_flames_stand
             number = youngest - math.fmod(youngest - place * back + 1600.0, BURNT_PLACES.PLACES)
             assert youngest - BURNT_PLACES.PLACES < number <= youngest
             assert worked_out(f"float3({BURNT_PLACES.place_in_hlsl(EFFECTS.NUMBER)}, 0.0, 0.0)", int(number)) == place
+
+
+def float3s(text: str) -> list[list[str]]:
+    """The three parts of every `float3(...)` in a line of the effects' own language."""
+    found = []
+    for at in [k + len("float3(") for k in range(len(text)) if text.startswith("float3(", k)]:
+        parts, deep, begun = [], 0, at
+        for k in range(at, len(text)):
+            if text[k] == ")" and deep == 0:
+                parts.append(text[begun:k].strip())
+                break
+            deep += {"(": 1, ")": -1}.get(text[k], 0)
+            if text[k] == "," and deep == 0:
+                parts.append(text[begun:k].strip())
+                begun = k + 1
+        found.append(parts)
+    return found
+
+
+def points_somewhere(spec: dict) -> bool:
+    """Whether an emitter states a place or a way that is not the same all round its middle: anything but a ring round it and a height."""
+    ring = float3s(EFFECTS.OUT)[0]
+    return any(one != ring and (one[0] not in ("0", "0.0") or one[1] not in ("0", "0.0"))
+               for key in ("at", "speed") for one in float3s(spec.get(key) or ""))
+
+
+def test_every_emitter_of_the_spear_that_states_a_place_or_a_way_turns_with_its_effect():
+    """The readers of 2026-12-30: a thrust's streak lay along the world's X however its user stood, and so did five puffs and a shield's line of dust.
+
+    Without `follows` an emitter's places and speeds are the world's. That is the same for a ring round the middle and for a height, and for nothing else.
+    """
+    stands = [f"{name}.{emitter}" for name, emitters in WAR_SPEAR.SYSTEMS.items() for emitter, spec in emitters.items()
+              if points_somewhere(spec) and not spec.get("follows")]
+    assert not stands, f"these state a place or a way and do not turn with their effect: {stands}"
+    # CONTROL: the check sees one that points somewhere, and lets a ring and a height be.
+    assert points_somewhere({"at": "float3(46.0, 10.0, 0.0) + float3(0.0, 0.0, 8.0)"}) and points_somewhere({"speed": "float3(rand(90.0), 0.0, 4.0)"})
+    assert not points_somewhere({"at": f"{EFFECTS.OUT} * (10.0 + rand(50.0)) + float3(0.0, 0.0, 30.0 - User.Floor)", "speed": f"{EFFECTS.OUT} * 30.0"})
+    # AND NOT EVERY ONE FOLLOWS: what is round its middle is left in the world, where a body that turns does not turn it.
+    assert any(not spec.get("follows") for emitters in WAR_SPEAR.SYSTEMS.values() for spec in emitters.values())
 
 
 def test_the_game_plays_only_systems_the_script_builds():

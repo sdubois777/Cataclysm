@@ -24,7 +24,7 @@ def scenes_of(what: str) -> dict[str, float]:
     """The scenes added by one function, and how long each lasts."""
     body = SCENES[SCENES.index(f"void {what}("):]
     body = body[:min(at for at in (body.find("\n\t}\n"), body.find("\n\t\t}\n")) if at > 0)]
-    return {name: float(seconds) for name, seconds in re.findall(r'Add\(TEXT\("(\w+)"\), ([\d.]+)f', body)}
+    return {name: float(seconds) for name, seconds in re.findall(r'Add(?:Run)?\(TEXT\("(\w+)"\), ([\d.]+)f', body)}
 
 
 @pytest.mark.parametrize("file", LISTS, ids=lambda file: file.stem)
@@ -54,3 +54,12 @@ def test_the_film_shows_every_skill_of_both_weapons_and_the_aura():
         named = {row["SkillName"] for row in csv.DictReader(rows)
                  if next(iter(row.values())).startswith(("Void_Fist_", "Void_Whip_", "Void_All_Aura"))}
     assert {part["says"] for part in film["parts"]} == named | {"Fist: basic attack", "Whip: basic attack"}
+
+
+def test_the_film_shows_every_skill_of_the_staff_standing_and_running():
+    films = {name: json.loads((ROOT / "tools" / "skill_films" / f"{name}.json").read_text(encoding="utf-8")) for name in ("void_staff", "void_staff_running")}
+    with (ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8-sig") as rows:
+        named = {row["SkillName"] for row in csv.DictReader(rows) if next(iter(row.values())).startswith("Void_Staff_")}
+    assert len(named) == 5
+    assert {part["says"] for part in films["void_staff"]["parts"]} >= named | {"Staff: basic attack"}
+    assert {part["says"] for part in films["void_staff_running"]["parts"]} >= {f"Running: {name}" for name in named | {"basic attack"}}

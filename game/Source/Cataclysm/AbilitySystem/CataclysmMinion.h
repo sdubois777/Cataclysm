@@ -173,6 +173,13 @@ public:
 	/** It stands ready at once and its life is not longer for it, as one put back by a save. */
 	void StandsReady();
 
+	/**
+	 * THE BLOW THAT PLACES IT FALLS ONLY IN SO MANY SECONDS, and it does nothing before: no machine shoots out of the bare floor while its player still
+	 * swings the spear down on it. Ruled by the coordinating session, 2026-12-30. ON TOP OF its rising or unfolding, which begins with that blow; its life
+	 * is longer by as much.
+	 */
+	void WaitsForTheBlow(float Seconds);
+
 	/** Whether this skill row's own text says that what it places is ready at once: Iron Fortress's "fully armed immediately". */
 	static bool RowPlacesItReady(FName SkillRow) { return SkillRow == FName(TEXT("War_Spear_Ultimate")); }
 
@@ -2774,7 +2781,13 @@ public:
 	 * `bEvenForADeadPlayer` for the player's death alone. How many recorded.
 	 */
 	static int32 SetOffSkillTrapsNear(AActor* Player, const FVector* Place, float RadiusCm, bool bNearestOnly,
-									  const AActor* Except, bool bEvenForADeadPlayer);
+									  const AActor* Except, bool bEvenForADeadPlayer, float SeenLaterSeconds = 0.0f);
+
+	/**
+	 * HOW MUCH LATER THAN ITS BLOWS ITS NEXT GOING OFF IS SEEN: for a trap set off by a body that is still seen in the air above it (Cavalry Charge
+	 * throws its load down on it). A picture's figure; no rule reads it, and it is nought again once the trap has gone off.
+	 */
+	float NextSetOffIsSeenLaterSeconds = 0.0f;
 
 	/**
 	 * THE TRIGGERING ENEMY OF A TRAP SET OFF BY A ROW (H6 (a)): the nearest living enemy within this trap's own trigger

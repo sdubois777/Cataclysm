@@ -1060,7 +1060,7 @@ public:
 	static bool AreBasesOfOneKind(const UDataTable* BaseTable, FName One, FName Other);
 
 	/**
-	 * Every base of the kind of `Base`, itself included, by row name from the smallest: a slot's five or six, a weapon
+	 * Every base of the kind of `Base`, itself included, by row name from the smallest: a slot's six, a weapon
 	 * type's five with the one the type had before first (`FirstBaseOfWeaponType`). Sorted, because a DataTable's order
 	 * is not the sheet's. Empty for a base the table lacks.
 	 */

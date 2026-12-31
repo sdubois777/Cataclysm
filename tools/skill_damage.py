@@ -106,7 +106,11 @@ REFERENCE_CRITICAL_MULTIPLIER = 1.5   # judgement: a critical strike deals 150%
 
 #: Reference uptimes and shares: judgements, except where a comment names a source.
 FROM_BEHIND = 0.25
-HEAVILY_ARMOURED = 5.0 / 16.0         # derived by `heavily_armoured_share()`; leaving two creatures out is a judgement
+HEAVILY_ARMOURED = 7.0 / 20.0         # derived by `heavily_armoured_share()`; leaving two creatures out is a judgement
+#: ROWS THAT KEEP THEIR DAMAGE ALTHOUGH THE SHARE ABOVE MOVED, and at which share. Ruled 2026-12-30: with the Gorge, the
+#: Splinterer, the Pallbearer and the Nailer counted the method gives Sundering Arc 304% instead of 306%, and a skill is not
+#: rewritten for less than 5%. At any other share the method's own figure stands again, and the row is asked anew.
+KEPT_DAMAGE = {"Sundering Arc": (7.0 / 20.0, 306)}
 HEALTH_MISSING = 0.30
 ON_A_BURNING_TARGET = 0.50
 WALL_IMPACT = 0.20
@@ -554,6 +558,9 @@ def figures(rows: list[Row], slot: str, slots: dict[str, dict[str, str]] | None 
     result: dict[str, Figure] = {}
     for row in mine:
         wanted = int(math.floor(raw[row.name] + 0.5))
+        at_share, kept = KEPT_DAMAGE.get(row.name, (None, wanted))
+        if at_share == HEAVILY_ARMOURED:
+            wanted = kept
         held = wanted < lowest or wanted > highest
         damage = int(max(lowest, min(highest, wanted)))
         if damage in taken and taken[damage] != row.params_text:
@@ -590,15 +597,20 @@ def scale_of(rows: list[Row], slot: str) -> float:
         * use_time_factor(row, slot_percent))
 
 
+#: Creatures no build the owner plays has yet; each is counted once its body is in the game.
+WAIT_FOR_THEIR_BODIES = ("Angler", "Unburied", "Walking_Grave")
+
+
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:
     """The share of the floor's creatures that are heavily armoured: `ArmorShare` above 1.0, as
     `UCataclysmEnemyStrength::IsHeavilyArmoured` reads it, leaving out Baseline (a reading reference) and the
     Gatekeeper (the boss guard), a judgement. The Void's Rift Duelist and Voidling joined on 2026-12-22, which moved the share
-    from 5/14 to 5/16. THE ANGLER IS LEFT OUT until its own body is made, because no build the owner plays has it before
-    (2026-12-23). Counted, it makes the share 5/17 and Sundering Arc 310% instead of 309%."""
+    from 5/14 to 5/16. THOSE THAT WAIT FOR THEIR BODIES ARE LEFT OUT, because no build the owner plays has them before.
+    The Gorge, the Splinterer, the Pallbearer and the Nailer have theirs since 2026-12-30, which moved it to 7/20: two of the
+    four are heavily armoured. `KEPT_DAMAGE` says what became of Sundering Arc."""
     with path.open(encoding="utf-8", newline="") as handle:
         rows = [row for row in csv.DictReader(handle)
-                if row["Name"] not in ("Baseline", "Gatekeeper", "Angler")]
+                if row["Name"] not in ("Baseline", "Gatekeeper", *WAIT_FOR_THEIR_BODIES)]
     return sum(1 for row in rows if float(row["ArmorShare"]) > 1.0) / len(rows)
 
 

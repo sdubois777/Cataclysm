@@ -249,6 +249,9 @@ def test_it_leads_the_roster_where_the_header_says_it_does(field, what):
     from cataclysm_sim.enemy_stats import ARCHETYPES
 
     values = {name: getattr(kind, field) for name, kind in ARCHETYPES.items()}
+    if field == "attack_interval":
+        # THE NAILER'S INTERVAL IS NO WAIT BETWEEN TWO SWINGS: its three nails and its chains fall within it. The header says so.
+        assert values.pop("Nailer") > values["Gatekeeper"], "the header names it as the one that waits longer"
 
     assert values["Gatekeeper"] == max(values.values()), (
         f"the Gatekeeper's {field} is {values['Gatekeeper']} ({what}) and "

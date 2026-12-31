@@ -2,6 +2,9 @@
 
 #include "AbilitySystem/CataclysmMinionBodyRows.h"
 
+// ITS OWN, and not what a neighbour in the build's group brings along: the rows below name the class's stats and its trap type (2026-12-30).
+#include "AbilitySystem/CataclysmMinion.h"
+
 /**
  * War's machines, as "The bodies of War's machines" in `docs/Skill_Looks.md` describes them. `tools/import_machines.py` makes
  * the files. The places are those of the models (`tools/models/war_machine_places.py`), turned from Blender's axes to
@@ -11,26 +14,55 @@
 
 namespace CataclysmMinionBodiesWarFile
 {
-	/** How far from the enemy the stakes of Impaler rise, and how far back and down each comes from. */
-	constexpr float StakesStandOffCm = 100.0f;
-	constexpr float StakesComeFromBehindCm = 34.0f;
-	constexpr float StakesComeFromBelowCm = 112.0f;
+	/**
+	 * WHERE EACH OF THE IMPALER'S FIVE STAKES COMES UP ROUND THE ENEMY THAT SET IT OFF: which way from it, how far from it, and how far it slants away from
+	 * it. NO TWO ALIKE, and no ring of equal things: they stand between a hand and half a step from its feet and slant outward by a fifth to a third of a
+	 * right angle. The project owner's order of 2026-12-30: "five stakes, 1.3 m high, 14 cm thick at the foot, pale fresh split wood ... slanting outward,
+	 * up within 0.12 s round the one who stepped on it". Until then five dark ones, knee thick, stood a metre off and leaned in, and nobody saw them.
+	 */
+	struct FStakeStands
+	{
+		float RoundDegrees;
+		float OutCm;
+		float SlantsDegrees;
+	};
+	constexpr FStakeStands StakesStand[] = {{8.0f, 38.0f, 24.0f}, {83.0f, 46.0f, 31.0f}, {149.0f, 34.0f, 19.0f}, {221.0f, 44.0f, 27.0f}, {297.0f, 40.0f, 22.0f}};
+	/** How far along itself a stake comes from: the longest is 150 cm over the floor (`LONG` in `tools/models/war_spear_round_2.py`). */
+	constexpr float StakesComeFromBelowCm = 156.0f;
 	constexpr float StakesRiseInSeconds = 0.1f;
 	/** When they sink back, counted from the strike. */
 	constexpr float StakesSinkBackAfterSeconds = 0.8f;
 
-	/** One stake of five, leaning in toward the enemy. */
+	/** One stake of five. Its model stands straight up; it slants here. */
 	FCataclysmBodyPart Stake(const TCHAR* Mesh, int32 Index)
 	{
-		const FRotator Leans(0.0f, 72.0f * Index, 0.0f);
+		const FStakeStands& Its = StakesStand[Index];
+		// THE MODEL'S UP TILTS TOWARD ITS FRONT, which looks away from the enemy.
+		const FRotator Slants(-Its.SlantsDegrees, Its.RoundDegrees, 0.0f);
 		return {.Mesh = Mesh,
-				.OpenAt = Leans.RotateVector(FVector(-StakesStandOffCm, 0.0f, 0.0f)),
-				.OpenTurned = Leans,
-				.ClosedMoved = Leans.RotateVector(FVector(-StakesComeFromBehindCm, 0.0f, -StakesComeFromBelowCm)),
+				.OpenAt = FRotator(0.0f, Its.RoundDegrees, 0.0f).RotateVector(FVector(Its.OutCm, 0.0f, 0.0f)),
+				.OpenTurned = Slants,
+				// ALONG ITSELF, as a thing rammed up through a floor comes.
+				.ClosedMoved = Slants.RotateVector(FVector(0.0f, 0.0f, -StakesComeFromBelowCm)),
 				.SetOff = ECataclysmBodyPartSetOff::RisesRoundTheEnemy,
 				.SetOffSeconds = StakesRiseInSeconds,
 				.SetOffHolds = StakesSinkBackAfterSeconds - StakesRiseInSeconds};
 	}
+
+	/**
+	 * WHERE THE SPEAR'S POINT GOES INTO THE FLOOR in the Impaler's movement, ahead of its user's feet and to the right of them: the plate waits there, "beside
+	 * the foot and clear of the body" (the coordinating session, 2026-12-30). Until then it lay under the player. Measured on the clip `PM_Own_Spear_Twist`, whose
+	 * point stands 51 cm ahead and 38 cm to the right from 0.28 s on; the plate is 64 cm long, so its middle lies farther out than the point.
+	 */
+	/**
+	 * THE BOLT OF THE SPEAR'S BALLISTAS AS IT FLIES (`tools/models/war_spear_round_2.py`): as long as the one that lies on the bow, twice as thick and pale. The
+	 * one that lies there is 5 cm thick and dark oak, and in the air that was not seen from the game's camera (the coordinating session, 2026-12-30: "The bolt in
+	 * flight is seen: man-long, pale wood").
+	 */
+	constexpr const TCHAR* BoltInTheAir = CATACLYSM_WAR("PaleBolt_bolt");
+
+	constexpr double ImpalersPlateLiesAheadCm = 62.0;
+	constexpr double ImpalersPlateLiesRightCm = 46.0;
 }
 
 TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
@@ -57,6 +89,26 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 	};
 	static const FCataclysmBodyPart Ballista[] = {BallistaBase(CATACLYSM_WAR("Ballista_base")), BallistaHead(CATACLYSM_WAR("Ballista_head")),
 												  BallistaBolt(CATACLYSM_WAR("Ballista_bolt"))};
+	// WITH THREE, FOUR OR FIVE BOLTS side by side on a wider bow (WAR-SPR-S-1), each in a groove of its own and turned outward by 5 degrees. IN THE ORDER IN
+	// WHICH THEY ARE FIRED (`ACataclysmMinion::ExtraBoltDegrees`): the middle one, then one to the left and one to the right, then the two outside. Four leave
+	// the outer right groove empty. SEVEN PARTS, one more than any other machine: allowed by the coordinating session, 2026-12-30, below 8,000 triangles.
+	const auto BoltInAGroove = [](int32 Order) -> FCataclysmBodyPart
+	{
+		const float Groove = Order == 0 ? 0.0f : (Order % 2 ? -1.0f : 1.0f) * static_cast<float>((Order + 1) / 2);
+		return {.Mesh = CATACLYSM_WAR("LightBolt_bolt"), .OpenAt = FVector(-34.0f, 15.5f * Groove, 77.6f), .OpenTurned = FRotator(0.0f, 5.0f * Groove, 0.0f),
+				.ClosedMoved = FVector(-40.0f, 0.0f, 0.0f), .Starts = 0.32f - 0.02f * Order, .Lasts = 0.12f, .Job = EJob::ShotWithHead};
+	};
+	static const FCataclysmBodyPart WideBallista[] = {BallistaBase(CATACLYSM_WAR("Ballista_base")), BallistaHead(CATACLYSM_WAR("WideBallista_head")),
+													  BoltInAGroove(0), BoltInAGroove(1), BoltInAGroove(2), BoltInAGroove(3), BoltInAGroove(4)};
+	const auto Wide = [](int32 Bolts, const FCataclysmMinionBody* More) -> FCataclysmMinionBody
+	{
+		return {.SkillRow = TEXT("War_Spear_Special"), .TypeName = TEXT("Ballista"), .Parts = MakeArrayView(WideBallista, 2 + Bolts), .RocksBackCm = 14.0f,
+				.bComesWithTheBlow = true, .BreaksTheFloorCm = 70.0f, .bShowsItsHits = true, .ShotFliesAs = BoltInTheAir, .With = More,
+				.WithStat = ACataclysmMinion::MachineExtraBoltsStat,
+				// ROUNDED AS `ExtraBoltsOfAShot` ROUNDS IT: the next body is for one bolt more than this one shows.
+				.WithAtLeast = static_cast<float>(Bolts) - 0.5f};
+	};
+	static const FCataclysmMinionBody FiveBolts = Wide(5, nullptr), FourBolts = Wide(4, &FiveBolts), ThreeBolts = Wide(3, &FourBolts);
 	static const FCataclysmBodyPart PlatedBallista[] = {
 		BallistaBase(CATACLYSM_WAR("PlatedBallista_base")), BallistaHead(CATACLYSM_WAR("PlatedBallista_head")),
 		BallistaBolt(CATACLYSM_WAR("PlatedBallista_bolt")),
@@ -84,12 +136,18 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 	};
 
 	// ---- Traps a skill of War places or leaves ----
-	static const TCHAR* const Stakes[] = {CATACLYSM_WAR("StakePlate_stake1"), CATACLYSM_WAR("StakePlate_stake2"),
-										  CATACLYSM_WAR("StakePlate_stake3")};
+	// THE IMPALER'S: a dented plate in broken earth, and five split stakes as long as a man (`tools/models/war_spear_round_2.py`). The plate drops the last
+	// hand's width into the earth, tilted, as the spear is torn free.
+	static const TCHAR* const Stakes[] = {CATACLYSM_WAR("SplitStake1_stake"), CATACLYSM_WAR("SplitStake2_stake"), CATACLYSM_WAR("SplitStake3_stake")};
 	static const FCataclysmBodyPart StakePlate[] = {
-		{.Mesh = CATACLYSM_WAR("StakePlate_plate"), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f), .ClosedTurned = FRotator(-9.0f, 0.0f, 0.0f),
+		{.Mesh = CATACLYSM_WAR("DentedPlate_plate"), .ClosedMoved = FVector(0.0f, 0.0f, 14.0f), .ClosedTurned = FRotator(-9.0f, 0.0f, 0.0f),
 		 .Lasts = 0.1f},
 		Stake(Stakes[0], 0), Stake(Stakes[1], 1), Stake(Stakes[2], 2), Stake(Stakes[0], 3), Stake(Stakes[1], 4)};
+	// WITH BARBS once its bleed lands at twice its strength (WAR-SPR-H-7).
+	static const TCHAR* const Barbed[] = {CATACLYSM_WAR("SplitBarbed1_stake"), CATACLYSM_WAR("SplitBarbed2_stake"), CATACLYSM_WAR("SplitBarbed3_stake")};
+	static const FCataclysmBodyPart BarbedPlate[] = {StakePlate[0], Stake(Barbed[0], 0), Stake(Barbed[1], 1), Stake(Barbed[2], 2), Stake(Barbed[0], 3), Stake(Barbed[1], 4)};
+	static const FCataclysmMinionBody Barbs = {.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ACataclysmMinion::SkillTrapTypeName, .Parts = BarbedPlate, .EndSeconds = 1.0f,
+											   .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f};
 	// THE FIRST TO CROSS RIPS BOTH PEGS OUT, AND WHERE THE WIRE STAYS THE PEGS HOLD. How far apart they stand is the skill's.
 	static const FCataclysmBodyPart GutWire[] = {
 		{.Mesh = CATACLYSM_WAR("GutWire_peg1"), .OpenAt = FVector(0.0f, 150.0f, 0.0f), .ClosedMoved = FVector(0.0f, 0.0f, 60.0f), .Lasts = 0.1f,
@@ -231,10 +289,19 @@ TConstArrayView<FCataclysmMinionBody> CataclysmMinionBodyRows::War()
 	static const TCHAR* const ATrap = TEXT("SkillTrap");
 	static const FCataclysmMinionBody Rows[] = {
 		{.TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f},
-		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f},
+		// THE SPEAR'S USER DRIVES THE STAKE IN, STABS THE PLATE DOWN OR LEVERS THE EARTH UP, and with that it is there.
+		{.SkillRow = TEXT("War_Spear_Special"), .TypeName = TEXT("Ballista"), .Parts = Ballista, .RocksBackCm = 14.0f, .bComesWithTheBlow = true,
+		 .BreaksTheFloorCm = 70.0f, .bShowsItsHits = true, .ShotFliesAs = BoltInTheAir, .With = &ThreeBolts, .WithStat = ACataclysmMinion::MachineExtraBoltsStat,
+		 .WithAtLeast = 1.5f},
+		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("Ballista"), .Parts = PlatedBallista, .RocksBackCm = 14.0f,
+		 .bComesWithTheBlow = true, .BreaksTheFloorCm = 95.0f, .ComesWithinSeconds = 0.2f, .bShowsItsHits = true, .bIsDraggedWhenMoved = true,
+		 .ShotFliesAs = BoltInTheAir},
+		{.SkillRow = TEXT("War_Spear_Ultimate"), .TypeName = TEXT("SpikeTrap"), .Parts = SpikePost, .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f,
+		 .ComesWithinSeconds = 0.2f, .bShowsItsHits = true},
 		{.TypeName = TEXT("SpikeTrap"), .Parts = SpikePost},
 		{.TypeName = TEXT("BoltTurret"), .Parts = BoltTurret, .RocksBackCm = 5.0f, .RocksForSeconds = 0.3f},
-		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f},
+		{.SkillRow = TEXT("War_Spear_Heavy"), .TypeName = ATrap, .Parts = StakePlate, .EndSeconds = 1.0f, .bComesWithTheBlow = true, .BreaksTheFloorCm = 60.0f,
+		 .PutDownAtCm = FVector2D(ImpalersPlateLiesAheadCm, ImpalersPlateLiesRightCm), .With = &Barbs, .WithStat = TEXT("bleed_chance"), .WithAtLeast = 200.0f},
 		{.SkillRow = TEXT("War_Dagger_Heavy"), .TypeName = ATrap, .Parts = GutWire, .WireHalfCm = 150.0f},
 		{.SkillRow = TEXT("War_Dagger_Special"), .TypeName = ATrap, .Parts = Mine},
 		{.SkillRow = TEXT("War_Dagger_Ultimate"), .TypeName = ATrap, .Parts = KnifePot, .EndSeconds = 0.8f},

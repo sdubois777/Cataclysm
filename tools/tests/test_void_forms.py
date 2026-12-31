@@ -14,6 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import model_look_shots as shots  # noqa: E402
 import void_form_shapes as shapes  # noqa: E402
+import void_staff_shapes  # noqa: E402
 from PIL import Image  # noqa: E402
 
 ABILITY = ROOT / "game/Source/Cataclysm/AbilitySystem"
@@ -34,7 +35,9 @@ def test_the_game_places_only_what_the_script_builds():
     # THESE TWO HAVE MODELS that a script of their own brings in; here they are copied and given their material.
     more = set(re.findall(r'fleshed\("(\w+)"', SCRIPT))
     assert more == {"Mouth", "Eye"} and 'f"{MESHES}/SM_Void_{name}"' in SCRIPT
-    assert built() and placed == {f"{kind}_Void_{form}" for form in built() | more for kind in ("SM", "M")}
+    # AND THOSE THAT ONLY THE STAFF SHOWS have a script of their own (`test_void_staff_look.py`).
+    staff = {name.removeprefix("SM_Void_") for name in void_staff_shapes.SHAPES}
+    assert built() and placed == {f"{kind}_Void_{form}" for form in built() | more | staff for kind in ("SM", "M")}
     assert set(shapes.SHAPES) == {f"SM_Void_{form}" for form in built()}
 
 

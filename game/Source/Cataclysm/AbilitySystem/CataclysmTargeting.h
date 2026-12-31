@@ -187,6 +187,17 @@ public:
 											 int32 MaxTargets = 0);
 
 	/**
+	 * Every enemy whose middle stands in the lane that `ACataclysmTelegraphMarker::ShowLine` and `ShowNarrowLine` draw from
+	 * Start to End, nearest to Start first. `FindEnemiesInLine` measures past an end from that end, which adds half a circle
+	 * at either; a creature that marks a lane strikes only what it marked. Ruled 2026-12-24.
+	 */
+	static TArray<AActor*> FindEnemiesInMarkedLane(const UWorld* World,
+												   const AActor* Instigator,
+												   const FVector& Start,
+												   const FVector& End,
+												   float HalfWidthCm);
+
+	/**
 	 * Every ally within RadiusCm of Origin, nearest first. Excludes the
 	 * instigator itself.
 	 *

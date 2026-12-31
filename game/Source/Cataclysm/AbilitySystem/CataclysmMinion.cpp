@@ -2547,6 +2547,21 @@ void ACataclysmMinion::StandsReady()
 	ActsFrom = 0.0f;
 }
 
+void ACataclysmMinion::WaitsForTheBlow(float Seconds)
+{
+	const UWorld* const World = GetWorld();
+	if (!World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	ActsFrom = FMath::Max(ActsFrom, static_cast<float>(World->GetTimeSeconds())) + Seconds;
+	// ONE THAT STANDS FOR GOOD HAS NO SPAN TO LENGTHEN.
+	if (GetLifeSpan() > 0.0f)
+	{
+		SetLifeSpan(GetLifeSpan() + Seconds);
+	}
+}
+
 void ACataclysmMinion::HasRisen()
 {
 	const UWorld* const World = GetWorld();
@@ -3286,6 +3301,12 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		UCataclysmSkillEffects::ApplyPin(this, Target, PinSecondsItsBlowsLay);
 	}
 
+	// AND IT IS SEEN ON THE ONE STRUCK, for a machine whose skill shows that (Ballista, Iron Fortress). A picture only.
+	if (!Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+	{
+		UCataclysmMinionBodyComponent::BlowLanded(*this, *Target);
+	}
+
 	// AND THE DAMAGE OVER TIME IT WAS TAUGHT, on a blow that landed and on a target still alive. The Bolt Turret's Bleed,
 	// the Saboteur rework's slice (a), 2026-12-02. AS THE IMP'S BURN ABOVE, a judgement of that slice: the table's figure,
 	// not scaled by this minion (`bScalesWithInstigator` false), sized on a creature by the skill's level at the making,
@@ -3624,7 +3645,9 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 			BoltsOfTheLastShot.Add(Bolt);
 			// DRESSED FIRST, so that what it wears begins at the body's hand or mouth with the rest of the shot.
 			FCataclysmDeathLooks::DressABolt(*this, *Bolt);
-			UCataclysmMinionBodyComponent::Throws(*this, *Bolt);
+			// AS FAR AS THE ENEMY IT IS SHOT AT, and for one that flies straight as far as it flies.
+			UCataclysmMinionBodyComponent::Throws(*this, *Bolt,
+												  AimedAt ? static_cast<float>(FVector::Dist2D(From, AimedAt->GetActorLocation())) : RangeCm);
 		}
 		return Bolt;
 	};
@@ -6401,6 +6424,7 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	}
 
 	UCataclysmMinionBodyComponent::GoesOff(*this, Enemy);
+	NextSetOffIsSeenLaterSeconds = 0.0f;
 
 	// AND THE ENEMY THAT SET IT OFF REMEMBERS IT, the first triggering of this player's traps it set off and no later
 	// one: this trap and this triggering's count. The Saboteur's device conditions, 2026-11-25, for Ambush's
@@ -6742,7 +6766,7 @@ int32 ACataclysmMinion::ArmSkillTrapsNear(const AActor* Player, const FVector& P
 }
 
 int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Place, float RadiusCm, bool bNearestOnly,
-											 const AActor* Except, bool bEvenForADeadPlayer)
+											 const AActor* Except, bool bEvenForADeadPlayer, float SeenLaterSeconds)
 {
 	UCataclysmAbilitySystemComponent* Theirs =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
@@ -6780,6 +6804,7 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 	// motion can choose it again.
 	for (ACataclysmMinion* Each : Standing)
 	{
+		Each->NextSetOffIsSeenLaterSeconds = SeenLaterSeconds;
 		Theirs->SkillTrapsSetOffThisChain.Add(TWeakObjectPtr<AActor>(Each));
 		Theirs->QueueSkillTrapSetOff(Each, bEvenForADeadPlayer);
 	}

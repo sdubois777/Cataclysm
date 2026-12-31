@@ -484,6 +484,11 @@ def picture(name: str):
         drawing.SIZE = usual
 
 
+#: A CLOUD ENDS SOFTLY AT A BODY, A WALL OR THE FLOOR, within so many cm; what lies on the floor would be gone, so the others end there within half a cm.
+#: Another script that makes a cloud of its own with `in_words` names it here (`tools/generate_war_spear.py`).
+ENDS_SOFTLY_WITHIN = {"M_FX_Puff": 25.0}
+
+
 def in_words(fx, name: str, pictures) -> None:
     """A material of its own: unlit, seen from both sides, on sprites, and laid over what is behind it as `M_FX_Sprite` is."""
     from generate_ground_looks import ONE, THREE, code
@@ -508,8 +513,7 @@ def in_words(fx, name: str, pictures) -> None:
         asked["Noise"] = whole("Noise")
     look = code(g, words, asked, THREE, (("Seen", ONE),))
     near = g.node(unreal.MaterialExpressionDepthFade)
-    # A cloud ends softly at a body or a wall; what lies on the floor would be gone.
-    g.wire(g.number(25.0 if name == "M_FX_Puff" else 0.5), near, "FadeDistance")
+    g.wire(g.number(ENDS_SOFTLY_WITHIN.get(name, 0.5)), near, "FadeDistance")
     g.out(g.times((look, "return"), near), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out(g.times((look, "Seen"), near), unreal.MaterialProperty.MP_OPACITY)
     fx.LIBRARY.recompile_material(material)

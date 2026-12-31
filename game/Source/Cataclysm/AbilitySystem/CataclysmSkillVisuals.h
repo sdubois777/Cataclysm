@@ -20,7 +20,7 @@ enum class ECataclysmVisualMoment : uint8
 	Way,
 	/** Where the user came out. */
 	Arrive,
-	/** On what a blow or a shot of it struck; for a buff, on the user at each blow the buff asks for, or once for each attack when it asks for none. */
+	/** On what a blow or a shot of it struck: on the body that is SEEN, on the side the blow came from. NEVER ON THE USER, which is `AsItLands`. */
 	Hit,
 	/** On the user's body for as long as the skill lasts. */
 	While,
@@ -238,6 +238,31 @@ enum class ECataclysmVisualMoment : uint8
 	Loosed,
 	/** On an enemy as a coffin nail is driven into it, toward where that came from. HOW MANY IT CARRIES is asked of `UCataclysmCoffinNails`. */
 	Nailed,
+	// AND WHAT A BUFF SHOWS ON ITS USER, 2026-12-30.
+	/**
+	 * On the user of a buff, as an attack of its lands while the buff lasts: at each blow the buff asks for (Slipstream: from behind), or once for each
+	 * attack when it asks for none (Combat Stance). ONLY FOR A SKILL WHOSE APPROVED LINE SAYS SO. Until 2026-12-30 this was `Hit`, so a buff whose `Hit`
+	 * is meant for the enemies its traps, its echo or its crows strike drew that at its user's head with every attack (Death by a Thousand Cuts, War
+	 * Shout, Carrion Crows).
+	 */
+	AsItLands,
+	// AND WHAT THE SECOND ROUND OF WAR'S SPEAR NEEDED, 2026-12-30.
+	/** On an enemy in the moment a charge's spear catches it and runs on with it, away from the runner (Cavalry Charge). */
+	Speared,
+	/**
+	 * Along the way of a bolt that one of the skill's machines shoots, from where it lay to where it is aimed, as it leaves. `Seconds` is how long the
+	 * bolt needs for that way. Asked by `UCataclysmMinionBodyComponent::Throws`.
+	 */
+	BoltFlies,
+	// AND WHAT ITS THIRD ROUND NEEDED, 2026-12-30. All four are asked by the skill's own looks (`CataclysmWarSpearLooks.cpp`) and by nothing else.
+	/** Along the way of a blow that struck nobody, the frame after its `Way`: what is seen only when no enemy is in it (a thrust's jet of dust). */
+	StruckNobody,
+	/** On an enemy without heavy armor as a blow goes into it, away from whoever struck: what armor would have stopped (a thrust's blood). */
+	IntoFlesh,
+	/** Round a trap whose waiting stakes all come out whole as it goes off: as far as they stand, turned as they stand (an Impaler that grew). */
+	StakesBreakOut,
+	/** Along the way a machine is dragged over the floor to its player, from where it stood, as its rope goes taut (Iron Fortress). `Dragged` is an enemy's. */
+	MachineDragged,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -271,6 +296,9 @@ struct FCataclysmSkillVisual
 	const TCHAR* KeptByTag = nullptr;
 	/** FOR ONE SIZED BY A BODY that lies or stands on the floor round it: a ring of flame at its feet. */
 	bool bOnTheFloor = false;
+	/** IT STANDS BETWEEN THE BODY AND THE CAMERA (`FCataclysmSkillVisuals::BeforeTheBody`) and stays there, as large on the screen whatever it struck. What it
+	 *  lays on the floor lies under that place. FOR `Play` ALONE. */
+	bool bBeforeTheBody = false;
 
 	/**
 	 * WHAT LIES OR STANDS ON THE FLOOR ROUND A BODY KEEPS ITS DIRECTION WHEN THE BODY TURNS. Only what is fastened to the body itself turns with it:
@@ -318,6 +346,12 @@ struct FCataclysmVisualPlace
 	float Strength = 1.0f;
 	/** For a `Loosed`: how many shots its volley began with. */
 	int32 HowMany = 0;
+	/**
+	 * FOR WHAT IS DRAWN ON A STRUCK BODY: where the blow came from, when whoever draws it knows: the user, the trap or the gadget, the copy, or where the
+	 * shot flew from. A `Hit` is then put on the skin of that side (`FCataclysmSeenBody::SkinToward`), and one on a body that slides TOWARD there goes
+	 * with it (`FCataclysmSkillVisuals::WhatItGoesAlongWith`). Without it the hit is in the body's middle, as every hit was until 2026-12-30.
+	 */
+	TOptional<FVector> StruckFrom;
 };
 
 /**
@@ -435,8 +469,52 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** Whether one of a skill's looks of a moment is drawn as wide as the skill strikes, so that it shows more than one spot. */
 	static bool IsAsWideAsItStrikes(FName SkillRow, ECataclysmVisualMoment Moment);
 
+	/** Whether a skill's look for `Arrive` is the end of the shot itself (`bBeforeTheBody`: the Void Staff's ball). It is shown once for every shot, whomever
+	 *  that struck, and nothing for `Hit` shows it. */
+	static bool EndsWithItsShot(FName SkillRow);
+
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
+
+	/** A place before a body, on the straight line from where it was struck to the camera, so that it covers the same spot of the screen. */
+	struct FBeforeABody
+	{
+		FVector At = FVector::ZeroVector;
+		/** How much of the way to the camera is left. What is drawn so many times as large as it would be at the struck place is as large on the screen. */
+		float Share = 1.0f;
+	};
+	/** So far outside the body, never nearer to the struck place than this, and never more than this share of the way, or it would come at the player. */
+	static constexpr double BeforeItsSurfaceCm = 40.0;
+	static constexpr double BeforeTheStruckPlaceCm = 90.0;
+	static constexpr double MostOfTheWay = 1.0 / 3.0;
+
+	/**
+	 * WHERE A FLASH STANDS THAT THE STRUCK BODY MAY NOT HIDE. The camera looks down at sixty degrees, so a step beside a body is still inside it or behind
+	 * its shoulder. The body is an upright cylinder about `Middle`, and the line leaves it through its side or its top, whichever comes first. A CAMERA SO NEAR
+	 * A VERY LARGE BODY that a third of the way is still inside it wins over the body.
+	 */
+	static FBeforeABody BeforeABody(const FVector& Camera, const FVector& Struck, const FVector& Middle, double RadiusCm, double HalfHeightCm);
+
+	/** The same for the game's camera, or its usual place when there is none, before the body that is SEEN (`FCataclysmSeenBody`), alive or dead. `Struck` is
+	 *  against the capsule, as `FCataclysmVisualPlace::At` is asked. Without a body, as before one of a man's size. */
+	static FBeforeABody BeforeTheBody(const UWorld& World, const FVector& Struck, const AActor* Body);
+
+	/**
+	 * THE FLASH OF A BLOW IS NEVER DRAWN SMALLER THAN THIS, in cm, on a body that states its height: the height of an Imp's capsule, at which the owner
+	 * saw and approved these flashes ("these look fantastic", 2026-12-21; "Looks right now", 2026-12-23). NOT MULTIPLIED BY THE RANK. The coordinating
+	 * session's rule of 2026-12-30: the place of a hit was the fault, and not its size.
+	 */
+	static constexpr float FlashNeverSmallerThanCm = 176.0f;
+
+	/** Whether what is drawn on a body at this moment flashes as a blow lands, and is gone: all of `IsDrawnOnTheBody` but the mark that festers. */
+	static bool FlashesAtABlow(ECataclysmVisualMoment Moment);
+
+	/**
+	 * How large an effect sized by a body is drawn on this one, in cm, before `TimesAsLarge`. As high as the body that is SEEN at its rank's size, and
+	 * its capsule's height for one that states none. A FLASH OF A BLOW on a body that states its height is never smaller than
+	 * `FlashNeverSmallerThanCm`; WHAT STAYS ON A BODY (a wound, what burns, a mark) has the body's own size.
+	 */
+	static float SizeOnABodyCm(ECataclysmVisualMoment Moment, const AActor& Body);
 
 	/** Which way an effect is turned: toward what the place faces, or as the user stands when it faces nothing. */
 	static FRotator FacingFor(const FCataclysmVisualPlace& Place, float UserYaw);
@@ -450,6 +528,43 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 
 	/** Whether what `Play` draws at this moment moves on with `FCataclysmVisualPlace::Body`. All else stays where it happened. */
 	static bool GoesAlongWithTheBody(ECataclysmVisualMoment Moment);
+
+	/**
+	 * Whether what `Play` draws at this moment is drawn ON `FCataclysmVisualPlace::Body`, at `At`: a blow, a mark, a nail. WHOEVER ASKS GIVES `At` AGAINST
+	 * THE CAPSULE'S MIDDLE, as `FCataclysmBodySlide::SeenAt` and `AActor::GetActorLocation` are, and `Play` puts it on the body that is seen.
+	 */
+	static bool IsDrawnOnTheBody(ECataclysmVisualMoment Moment);
+
+	/**
+	 * The place of such a moment on the body that is SEEN: as much lower as a low body stands in its capsule, as much higher as one flies
+	 * (`FCataclysmSeenBody`). What it faces keeps its direction when that is one from the same point. UNCHANGED for every other moment, without a body,
+	 * and on a body that states no height and does not fly. `Play` asks this itself; nobody else needs to.
+	 */
+	static FCataclysmVisualPlace OnTheSeenBody(ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& Place);
+
+	/** A `Hit` of such a place on the skin of the side its blow came from, for a place that says where that is. FOR THE EFFECTS: a look of models gets the place as it was asked. */
+	static FCataclysmVisualPlace OnItsSkin(ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& OnTheSeen);
+
+	/** What a place faces is a direction from that place, and moves with it, when it is no farther from it than this. Whoever gives one gives 100 cm. */
+	static constexpr double FacesFromWithinCm = 150.0;
+
+	/**
+	 * WHAT AN EFFECT OF THIS MOMENT HANGS ON, or null for one that stays where it happened. The part that goes with the body as it is SEEN
+	 * (`FCataclysmBodySlide::HangsOn`), with two exceptions on a body that slides: the dust of a push hangs there always, and A BLOW THAT PUSHED THE BODY
+	 * AWAY STAYS WHERE IT LANDED, on the body's root, so the body slides out of its burst. A BLOW THAT PULLS IT (`IsPulledNotPushed`) goes with the
+	 * sliding body: Snare Line's flash stood where the enemy had been, and its drops fell on empty floor, 0.55 s later. Without
+	 * `FCataclysmVisualPlace::StruckFrom` nobody can tell the two apart, and it stays where it landed, as before 2026-12-30.
+	 */
+	static USceneComponent* WhatItGoesAlongWith(ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& Place);
+
+	/**
+	 * Whether this body slides now, and not AWAY from `From`: something has pulled it, toward where the blow came from or to another place, and its
+	 * drawn body is still on the way. A blow knocks back away from where it came from, and nothing else slides a body that way.
+	 */
+	static bool IsPulledNotPushed(const AActor& Body, const FVector& From);
+
+	/** How long until such a body is seen where the rules have it, or nought for one that is not pulled: what follows the blow (drops, a tear) opens then. */
+	static float SecondsUntilAPulledBodyIsThere(const AActor& Body, const FVector& From);
 
 	/**
 	 * Puts a skill's `While` effects on the user's body. The caller ends them with `EndLasting`. On `On` instead when it is given, at its

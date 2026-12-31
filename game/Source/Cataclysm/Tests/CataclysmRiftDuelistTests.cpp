@@ -326,12 +326,17 @@ CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistProfileTest,
  *
  * NOT COMPARED CELL BY CELL, as a Death floor is (`Cataclysm.CreatureCataclysm.`): a sixth kind moves every draw after it.
  *
+ * WITH THE GORGE AND THE SPLINTERER SWITCHED OFF. What the floors hold with those two, as they do since 2026-12-30, is
+ * `Cataclysm.VoidDungeon.ItsFloorsHoldTheGorgeAndTheSplintererInPlaceOfTheDemonsWhileTheirSwitchesAreOn`.
+ *
  * THE CONTROLS: one group is the Hellhound's, and the same floors of a dungeon nobody sent hold Hellhounds and Succubi and
  * neither of the Void's two. Prints "VOID FLOORS".
  */
 CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistVoidFloorTest,
 	"Cataclysm.VoidDungeon.AVoidFloorDrawsTheOthersGroupsWithTheRiftDuelistsAndASixthOfThreeVoidlings")
 {
+	const TGuardValue<bool> NoGorge(FCataclysmFloorPopulator::bTheGorgeIsPlaced, false);
+	const TGuardValue<bool> NoSplinterer(FCataclysmFloorPopulator::bTheSplintererIsPlaced, false);
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Demonic = FCataclysmFloorPopulator::PackKinds();
 	const TArray<FCataclysmFloorPopulator::FPackKind>& TheVoids =
 		FCataclysmFloorPopulator::PackKindsFor(ECataclysmType::Void);

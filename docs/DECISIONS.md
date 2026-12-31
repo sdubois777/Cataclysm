@@ -2,6 +2,508 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — War's Spear, third round: the floor's own lines, dust that is seen as dust, stones that are stones, a thrust that ends at the body, a rope that pulls
+
+**SAID FIRST.** Written and read by the compiler without a build; no engine has run it and no picture of it exists when this is recorded. Every colour
+and every size below is the author's judgement until the third films. The approved lines of `docs/Skill_Looks.md` stand word for word.
+
+**WHY.** The second films (2026-12-30) were judged by the coordinating session. Accepted and not touched here: the ballista, the fan of five bolts, the
+plank shields clapping up, the Impaler's plate, the stakes, the bodies carried and slammed, Iron Fortress's size and timing, every movement. Not
+accepted, in its words: the furrows and the cracks were "black barbed wire"; dust was single puffs; "THE CHIPS ARE PAPER CUT-OUTS"; "THE BASIC ATTACK
+STRIKES BEHIND THE ENEMY"; the dragged machines were "at their new place within one picture and no rope is seen"; "THE SHIELDS stand in their own shade
+and are nearly black"; "THE IRON POSTS are read as black bollards". Its judgement of the one drawn sheet of this round: "THE DIRECTION IS ACCEPTED".
+
+**WHAT A PLAYER SEES NOW, by skill.**
+
+- **Basic attack.** The streak of pale steel ENDS AT THE BODY it struck, for a tenth of a second. On flesh dark old blood is thrown out of the far side:
+  ten to fourteen drops, two short strings that tear, a few dark spots on the floor for a second. On heavy armor a short pale spark in place of it.
+  No dust behind a struck body; the jet of dust from the point comes only when the thrust struck nobody. The spear's shaft is drawn 1.8 times as thick
+  and no longer (`Thickness`, a new column of the Weapon Meshes sheet; the table has five rows of spears, all drawn with the one model, and each says 1.8).
+- **Phalanx Stance.** The shields lean back by 22 degrees and no longer by 10, so that the light lies on their planks; the prop swings out by as much
+  as that needs. A blue-grey cloth, 30 cm wide and 45 long, lies over the upper edge of the middle shield of each machine and hangs down its front.
+- **Impaler.** Dust at each stake's foot and a few stones thrown outward from it, in place of grey plates. GROWN (46): every waiting tip has a low
+  collar of three to five lifted pieces of the floor for as long as it stands, and as the trap goes off EACH STAKE has its own puff at its foot and
+  four to six stones, thrown the way it slants. "A stone, a crumb and a puff keep their size however wide the trap has grown."
+- **Iron Fortress.** The five cracks are a picture of their own: 2 to 14 cm wide, broken corners lying in them, the wall that faces the light seen,
+  side cracks that end in nothing. The grey slabs beside them stay. The posts' bands, the ring on their head, their tip and the blade they stab with
+  are worn pale steel; the corner irons and the post between stay dark. DRAGGED (47): a pale hemp rope, 5 cm thick, from the player to each ballista
+  is taut for 0.15 seconds before anything moves; then the machine slides, 0.1 seconds and 0.025 for each metre, 0.35 at most, tearing a furrow with
+  dust behind it; then it unfolds.
+- **Cavalry Charge.** Both heels' furrows are one picture of the floor torn, pale scratched stone at their edges, and no two lines of a trench.
+- **Ballista.** A low veil of dust under the bolt's way. As it comes out of the floor it throws six stones to the side its slabs are turned.
+
+**DECIDED IN BUILDING.**
+
+- **Four moments of a skill's look are new**: `StruckNobody`, `IntoFlesh`, `StakesBreakOut` and `MachineDragged` (`Dragged` was already an enemy's). The game draws what a blow
+  shows on a struck body and what it shows on heavy armor BOTH; blood beside a spark was the second round's judgement and is taken back by the order.
+  So the Spear's thrust has no row for a blow that lands: its own looks draw `IntoFlesh` on a body that is not heavily armoured, and one frame after
+  the thrust they draw `StruckNobody` when no blow landed.
+- **A line torn into the floor can be one picture drawn along the whole way** (`WholeWayCm` and `WayDepthCm` of a ground row): three bands of one
+  picture, each piece of the way one band of them, mirrored or not, by where the line points. It has a decal material of its own, `M_War_TornGround`.
+- **Stones thrown by something that breaks through the floor are models** (`ACataclysmGroundLook::ThrowAFew`): the six small flying stones of the
+  floor's own kind, 8 to 20 cm, thrown to one side, lying for a second, then sinking.
+- **Dust has a lit side and a side in shade** (`M_War_Dust`), in the floor's hue: about 155 of 255 where the light falls and 90 away from it.
+
+**NOT DONE, AND WHY.** The five stakes of the small trap have no collar: its broken earth, 1.5 m wide with seven stones, already shows where they
+come through. The collar's pieces are the game's two small floor slabs, drawn many times; how many triangles each has was not counted.
+
+**THE FAILED TEST OF THE SECOND FILMS' RUN**, `Cataclysm.BodySlide.OneOnASpearIsSeenToRideAlongAndIsHeavedToWhereTheRulesPutIt`: THE BODY LAY
+RIGHTLY AND THE TEST ASKED THE WRONG THING. It asked that the middle of the slammed body be within 40 cm of where it stood. A body turned 84 degrees
+round its feet and lifted by half of what it is thick (15 cm) has its middle 56.6 cm lower than standing; its lowest point, its back at the feet, is
+0.1 cm over the floor. The test asks for that now: at most 5 cm in the floor and at most 8 over it. Counted with the code's own 30 cm for a body's
+thickness, which is measured on no model.
+
+**THE MODELS** of this round are made by `tools/models/war_spear_round_3.py` (the cloth; the post is `war_machines_more.spike_post`), the effects
+by `tools/generate_war_spear.py`, fourteen of them, and the two floor pictures by `tools/war_ground_pictures.py`.
+
+**AFTER TWO READERS HAD GONE THROUGH IT (the fourth round, the same day).** Read by the compiler; not built, not run, not filmed as this is written.
+The joined state of that evening (the Void's Staff, hits on the seen body, the four new enemies, the armor bases) was taken in first.
+
+- **What an effect states as a place or a way turns with the effect.** The streak that "ENDS AT THE BODY", the blood out of the far side, each
+  stake's own puff and a shield's line of dust lay along the world's X however their user stood: an emitter's places are the world's unless it
+  follows its effect. Every emitter of the spear that states more than a ring round its middle and a height follows now, and a test asks it. So the
+  sentences above about the streak and about each stake are true only from this round on.
+- **The spear is as thick wherever it is seen**: in the hand, thrown, stuck in a body, standing in the floor. Only the hand had `Thickness`.
+- **A nail stays in the foot only while its enemy stands on it.** Moved more than 40 cm from where it was nailed (a knockback, a pull, a charge), the
+  nail sinks into the floor within 0.2 seconds. Both figures are the author's judgement. A trap that goes off late shows its nail too.
+- **A dragged machine.** Shooting does not end its drag. The key pressed again while it is dragged goes on from where it is seen, with the rope it
+  has. No crack runs from the player to a machine that arrives by a drag; the floor still breaks where it arrives. Where two machines stood on one
+  spot one after another, the broken floor is the newer one's.
+- **Iron Fortress's crack is drawn for 2.2 m** and is pressed or stretched by 0.71 to 1.2, the five cracks being 1.6 to 2.7 m long; it was drawn for 3.5 m and
+  most were pressed to less than two thirds. A torn way has one closing dust for each 2 m of its length, and no longer one whatever its length.
+- **The grit under a bolt and behind a dragged machine neither jumps nor falls.** Each grain is made as the thing leaves and shown as it passes, up
+  to half a second later; one that fell was under the floor by then.
+- **Whose words.** About twenty comments of this branch gave the coordinating session's words to the owner. They name the coordinating session now.
+- **Three tests of the joined run asked the wrong question, and one fault was the code's.** The code: the wound and the pin of a body that a trap
+  pulls waited in a timer that needs the trap's skill, which is gone as its cast ends; they wait in one the user's body holds, the means the Spear's
+  late looks already had. The tests: a basic attack has no row in the weapon skills, so a test's stage grants the one the game builds for its weapon
+  (`LearnTheBasicAttack`); what a buff shows on its user as an attack lands is `AsItLands` and never a `Hit`; and the least size of a flash, written
+  as 176 cm, is compared with an Imp's capsule to half a centimetre and not to a hundredth.
+- **SEEN AND NOT CHANGED.** A trap that pushes with a delay would not show its push dust, for the same reason as the wound (`ShowWhomARowPushed`
+  still waits on the skill). The furrow of a first drag runs on to its old goal when the key is pressed again. A body thrown down is lifted 15 cm
+  whatever its creature's size.
+
+---
+
+## 2026-12-30 — War's Spear, second round: what its skills show is large and pale enough to be seen, a single machine stands before its user, and the Impaler's earth breaks round whoever stepped on it
+
+**SAID FIRST.** Written and read, compiled by nobody and seen in no picture when this was recorded: the second engine run of this branch films it.
+
+**WHY.** The project owner's standing rule, 2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx,
+vfx that fits how the skill is intended to look", and of the character: "Also, include the character animations when using abilities into that."
+The first films of the Spear (2026-12-30) were not accepted by the coordinating session, whose order of that day says what was wrong: the movements
+are good, and what each approved line of `docs/Skill_Looks.md` names was "thin, small and as dark as the joints of the floor". Its measure: one picture of
+1280 by 720 from the game's camera, halved, in which a stranger names the thing; the floor's brightness is 72, and what must be seen is at least one and
+a half times as bright or clearly larger than a floor stone. The approved lines stand word for word.
+
+**WHAT A PLAYER SEES NOW, by skill.**
+
+- **Basic attack.** A pale steel streak along the last 1.4 m of the spear for a tenth of a second, then a jet of dust beside the shaft from the point,
+  about 1 m long. On flesh a little dark blood, on heavy armor a spark as well.
+- **Phalanx Stance.** Three plank shields round each machine, 94 cm high and 57 cm wide, of pale split oak with two iron bands, clapping up one after
+  another with dust at the foot; the middle one carries a torn blue-grey cloth. They lean back 10 degrees on their prop, because the camera looks
+  down and saw only the upper edge of an upright one. WHY NONE WAS SEEN IN THE FIRST FILMS IS NOT PROVED: the piece is made by a path that has no
+  condition, its four models were loaded, and one dark upright sliver stands beside the machine in the near film; so they most likely came and
+  could not be read; the first film's log names the four models as they were put on at the press. The log now says how many stand and how many of
+  their models are there.
+- **Impaler.** A dented iron plate in broken earth, put down where the spear's point goes in: 62 cm ahead and 46 cm to the right of its user, clear
+  of the body, where there is floor and no wall (at the feet otherwise). Stepped on, five split stakes of pale wood with iron points, 130 to 150 cm
+  long and 14 cm thick at the foot, come up slanting round WHOEVER STEPPED ON IT, and the earth bursts there and not at the plate, which lies up to
+  1.5 m beside it (up to 3 m after a Cavalry Charge). Each struck enemy keeps a stake through its foot for the 2 seconds it is pinned.
+- **Iron Fortress.** A crack runs from the butt of the spear to each of the five places, a star and no ring; at each place slabs of the floor tilt up
+  and stay tilted until that machine goes or is called away, and dust stands 2 m high. Two sizes, five ways round, within 0.2 seconds.
+- **Cavalry Charge.** Two connected furrows are torn into the floor by the feet of each enemy on the spear, no faster than it is dragged; dark blood
+  in the moment the spear catches it; at the end it lies on its back for half a second and the stone under it breaks 2 m wide.
+- **Ballista.** It stands 1.3 m before its user and no longer on it. Its bolt flies as a pale one, a hand thick, with a line of dust under its way,
+  and stands in the foot of whoever it nails down for as long as that one is pinned.
+
+**RULED IN THE ORDER, each by the coordinating session on 2026-12-30.**
+
+- **Iron Fortress's machines act from the blow that places them.** The entry of this log on bodies that rise says "A row whose own text says otherwise
+  keeps its text. Two do: Iron Fortress, \"fully armed immediately\"". This is the exception to that sentence: the five come up as the spear strikes the
+  floor, up to 0.2 seconds apart, and act from then; they need no arming and no unfolding time after it, which is what "immediately" keeps meaning.
+  A trap's life is longer by the same seconds, so nothing is lost.
+- **A single machine of War that its user puts down without aiming far stands 1.3 m before its user, the way it is aimed**, when that floor is free:
+  Ballista and Bolt Turret. With no floor there, short of a wall, or where somebody stands, it stands at the feet as before. A set stands on its ring
+  and a row with a range where it is aimed. The Ballista's text says "at your location" and not "at your feet", which the order's rule reads as this.
+- **The white flash beside struck enemies** is all four Cataclysms' and is not changed here.
+
+**FOUND WHILE BUILDING, and corrected.**
+
+- **A trap that a thrown body sets off showed neither its dust nor its blood**, in the game as in its test: what is seen later was held by the skill
+  the trap cast, and that skill is taken from its player as its cast ends. It is held by the player's body now.
+- **The Spear's tests ran their world two and a half times as fast as the pieces they measure**, which is what four of them failed by in the first run.
+- **The test of what every skill strikes took any forced movement of a trap for a pull**; only a row that pulls or drags casts from the trap itself
+  (the ruling of 2026-11-28), so the Impaler, which pins, strikes round whoever set it off there too.
+
+**JUDGEMENTS OF THE AUTHOR, unseen so far:** the plate's 62 and 46 cm; the 10 degrees; how brown the clods are; that on heavy armor both the blood and
+the spark are drawn, as War's Fist does it; that the bolts of Iron Fortress's ballistas leave no bolt in a foot (its row pins nobody).
+
+**THE MODELS** are made by `tools/models/war_spear_round_2.py` and the effects by `tools/generate_war_spear.py`. The first round's knee-high shields,
+dark stakes and marks of heels are gone, and so are their drawings. The old stake plate's four models are deleted and no longer imported; its
+drawing stays in `tools/models/war_machines_more.py`, on the sheet of War's machines the owner approved.
+
+**TESTS.** `Cataclysm.WarSpearLooks.` holds where the plate lies, where the earth bursts, the stake through the foot, the single machine's place, the
+floor that stays broken, the furrows, the pale bolt and its dust, and the height of a shield. How any of it looks is judged in films.
+
+---
+
+## 2026-12-30 — The Void Staff's ball is a black hole, and its end stands between the struck body and the camera
+
+**SAID FIRST.** The end of the basic attack on an enemy it struck is not filmed yet, and neither is its light measured. Everything else named here was filmed on
+2026-12-30 and accepted by the coordinating session. This entry replaces what the next one says of the basic attack's core and of Crush's core.
+
+**The ball.** The torn core of the next entry was "a flat black star". The approved line is "a slow black ball in a ring of bent light", so it is a round black ball in a
+tilted, ragged disc of dust, whose far half is lifted over the ball as a torn arch. It ends as a point with five rays and one ripple of bent floor. Crush ends as the
+same ball, 45 cm wide and 95 cm over the floor. `tools/void_staff_texts.py` has every number beside what it does.
+
+**Crush does not break the floor.** Its cracks were filmed and read as dark scribbles, and a stone hung in the air. They went out and nothing takes their place.
+
+**No blow that landed ever showed the ball's end.** Its rows stood only for the moment `Arrive`, and `UCataclysmProjectileSkill::DrawWhereAShotBurst` leaves that out for a
+shot that struck somebody when the look is of one spot: the blow itself is to show it. No row for `Hit` did, so the flying ball vanished and the slime of every Void
+blow was all that was left.
+
+**One ball ends once. The coordinating session, the same day.** The end belongs to the ball and not to whom it strikes, so its rows stand for `Arrive` alone and that
+moment comes exactly once for every ball (`FCataclysmSkillVisuals::EndsWithItsShot`), whoever fired it: the player, a trap or a copy. A row for `Hit` would have shown
+several balls, points and lights for one shot, one on each enemy its burst of 0.9 m caught. Those keep the small splash.
+
+| The ball | Its end |
+|---|---|
+| struck somebody with its burst | on the struck enemy nearest to where it burst, before that body |
+| struck nobody, hit a wall, flew its full range, or was evaded | where it ended |
+| goes through enemies | where it ends, and only the splash on those it passes |
+| was ended by its last glance or its last pierce (a judgement of the author) | on the enemy that ended it |
+
+Death's and the Demonic Staff keep their rows as they are.
+
+**Where the end stands** (`FCataclysmSkillVisuals::BeforeTheBody`), the coordinating session's order but for the two judgements marked so:
+
+| What | Number | Why |
+|---|---|---|
+| The line | straight from the struck place to the camera | It covers the same spot of the picture wherever the enemy stands in it. |
+| How far | where that line leaves the body, and 40 cm more; at least 90 cm | The body is an upright cylinder as wide as its capsule and as high as it is seen (`FCataclysmSeenBody`), and the line leaves it through the side or the top. A judgement: "its radius and 40 cm" is measured level, and at sixty degrees a line has gone twice the radius when it leaves the side. |
+| At most | a third of the way to the camera | Nearer, it would come at the player. From 8 m this is still inside a body 350 cm wide and 430 cm high; from the 12 m of a boss fight it is outside. |
+| How large | as much smaller as it came nearer | It is as large on the screen as at the struck place: ball, disc, point, rays and ripple. |
+| The point | whole for 0.08 seconds, gone after 0.13 | In three pictures of thirty a second. Crush's keeps its 0.02 and 0.05. |
+| The light | 330 cm far, for 0.17 seconds, and brighter in the first 0.10 | In four pictures. A judgement: it stands about 1.8 m over the floor, where Crush's 150 cm would not reach the floor. An effect of its own, `NS_Void_GoesOut`, so that Crush's stays as it was accepted. |
+
+**The 1.8 m hold for an enemy of a man's size only.** Before a tall one the end stands higher, and its light falls on the enemy and not on the floor. The coordinating
+session accepted that.
+
+**Ball, disc, point and light stand in one place**, worked out from the place the end was asked for and never from the skin of the struck side, where every other hit is
+drawn since the entry on hits below. The least size of a flash, 176 cm, is not this end's; it is the splash's.
+
+**No other game was read for this.** The order said what each must be.
+
+---
+
+## 2026-12-30 — The Void Staff's third round: broken black glass, pressed space, streams to the well's hole, and nothing with a line round it
+
+**SAID FIRST.** Written before its film; the basic attack and Crush's core changed again the same day (the entry above). The looks were drawn first, in Blender under the dungeon's light and camera (`tools/dungeon_light.py`), the glass by the
+material's own text and the other three worked out over that floor by theirs; how they look in the game is not judged yet and their cost is not measured.
+
+**Why.** The coordinating session, of the second round's film: three of the six attacks "look like stickers: a flat dark shape with an even bright line round
+it." The project owner's first word on looks was "a little too cartoony I think?", and the measure is Path of Exile 2 and Diablo IV: dark, worn, real. Gravity
+Well's hole and arms, No Way Out and Fold Space's folding floor are as they were. No rule of a skill changes, and no movement.
+
+**What changed, and the numbers, all of them judgements of the session that built it except where the order gave them:**
+
+| What | Number | Why |
+|---|---|---|
+| Facets of a piece of glass | 3 to 5 to a side, each leaning 12 to 29 degrees its own way | The order. A flat pane takes the light as one face. |
+| How dark a facet is | 10 to 45 of 255 | The order. A light that needs no lamp is shown one for one: measured on the second film. |
+| Lit edge of a piece | 30 to 40 of 100 of its outline, at its point, its broken end and one chip; 0.7 cm wide | The order: a third of the outline, a third of the width, gone elsewhere. |
+| The basic attack's core | 35 to 45 cm (it was 45 to 60); twelve tongues behind it that reach 4 to 12 cm beyond the round; four threads 0.9 to 2.75 times as long as it is wide, 5 cm thick at most | The order, and the correction below. |
+| Crush's core | 62 cm of which seven tenths are black, 43 cm, and tongues of 4 to 12 cm beyond that (it was a fist of 36), for the last 0.12 of the 0.2 seconds it hangs | The order: 40 to 60 cm. |
+| How dark pressed space is | 0.72 in its middle at first, 0.97 as it closes, nothing at its rim | It was 0.58 all over a ball with an edge. Whoever stands in it is still seen. |
+| How far Crush bends what is behind it | up to 54 cm for a blow of 3 m, never more than 68 cm, toward its middle | The order: stronger toward the middle. More, and an enemy in it is not read. |
+| The floor round the basic attack | bent by up to 15 cm, only outside its core; a fourth darker at most; both as far as 60 cm from its middle | The correction below: the floor carries it, not more light. Shifted itself, a core of 40 cm was seen as one of 25 (the drawing). |
+| The light where a stuck piece went in | 0.22 of what it was, a hand wide | At 0.6 and twice as wide the whole piece was violet in the drawing, and no glass. |
+| The one arc | a third of the way round, before the core; 1.5 cm thick at most, nothing at its ends, broken twice; about 150 of 255 | The correction below. It turned at 13 radians a second before. |
+| Streams of a well | 16 from the rim and 26 that begin further in; 1.5 m a second at the hole | The order: at most 55 of 100 of the outer half covered. Counted from the text they cover 27; in the drawing 13, and 61 of the inner half. |
+
+**Out with it.** The light that ran into Crush's fist (`bRunsIn`), the violet edge of its ball, the ring of light round the basic attack's ball, that ball's
+shine and wet skin, the gaps in its threads, and the small stones of Fold Space's dust, which lay about the folds as round black dots.
+
+**The picture was bent the wrong way, and by a third.** `LENS_BENDS` gave the engine a shift toward the middle with y downward. The engine's own source
+(`DistortionCommon.ush`, `DistortApplyScreenPS.usf`, read in 5.9 on 2026-12-30) takes it with y upward, multiplies it by 0.00023, the picture's width and how
+narrow the view is, and ADDS it to the place it reads. So it bent inward to the sides and outward above and below, by about a third of the centimetres written
+at 1280 pixels. It now shifts outward what it reads, which presses the picture toward the middle, and divides by the engine's factor. Read, not seen.
+It also went by the camera's own axes, so a ball away from the picture's middle leaned as a whole: its arc was gone on one side and all behind it was
+pushed aside. The drawing showed that on two balls of four. It goes by how the skin leans away from whoever looks, which is nought in the ball's middle.
+
+**Gravity Well's floor is a kind of its own** (`ECataclysmFloorKind::Streams`, `M_FX_FloorStreams`). In the second round it said `Well`, the slime that
+runs to the middle under a Singularity Well of the Void's dungeons. That well has no hole to run to and was not in this round's order, so it keeps its slime as
+the owner's build shows it in this branch. **The kind `Streams` is meant for that well too** (the coordinating session, 2026-12-30): it gets these streams and a
+small hole of its own later, together with the rework of the other purple patch.
+
+**The basic attack was corrected after its first drawing, the same day.** The coordinating session: it "still looks like a comic bomb: a smooth round ball with a
+shine dot, a thick white arc, and threads like strokes of a felt pen". It is a torn piece of nothing now, by that session's five points:
+
+- **No shine at all.** The ball has a skin of its own and not the wet skin of the other forms: specular 0, no highlight, and the light that falls on it is gone.
+- **No smooth sphere.** Round where it flies to, flatter behind, and there twelve tongues begin inside it and are its back. Seen from above, the outline differs
+  from a circle by 18 to 24 of 100 of the circle's area (15 to 21 of them outside it), measured on 72 balls of three widths in the drawing's copy of the text.
+- **The arc is light bent round the edge**, as the table says, and it lies on the side the ball flies to. Thinner than a line of the picture it is drawn as one
+  such line and fainter by as much.
+- **The threads** grow out of four tongues, taper from 5 cm to a point, are each longer than the one before, and the first two change sides, so they cross
+  from wherever they are seen. The gaps that tore them are out: what the gaps left were the loose round dabs.
+- **Crush's core** has the same arc and is as dull; it is never round, and torn into tongues away from its arc.
+
+**A ball has a front now.** Until this correction a ball and its lens stood as the world does whichever way the shot flew, so the first writing's threads
+trailed toward the world's -X and not behind the ball; its drawing turned them by hand and hid that. `Stands` in `CataclysmVoidForm.cpp` turns both the way
+they are told. A shot in flight is told the way its own actor points. Where a shot ends nothing says which way it flew, so it is taken to have come from its
+user. Crush's pressed space is told no way and stands as the world does.
+
+**No other game was read for this.** The order said what each must be.
+
+---
+
+## 2026-12-30 — The Void's Staff has its own look and movements, Shard Rain first
+
+**SAID FIRST.** The looks were filmed once, on 2026-12-30, and went round again after it. What stands here is the second round, written before its film: how it looks in the game
+is not judged yet, and its cost is not measured. The first round cost at most 0.61 ms of graphics time and 0.50 ms of the game's own.
+
+**Why now.** The project owner has played a void staff since 2026-12-28, for "madness + void shards", and saw only the general stand-ins. Their standing rule of
+2026-12-22: "from now on all skill work is required to have the nice vfx. And not just stand in vfx, vfx that fits how the skill is intended to look." The looks
+themselves were approved on 2026-12-23 and stand in `docs/Skill_Looks.md`, "Void", "Staff". The skills' rules do not change.
+
+**What is built.** Five forms beside the Void's seven (a black ball, a clear one that bends light, what creeps into a well, a skin that shuts, a fold of floor), the glass of Shard Rain, and
+seven movements. The basic attack uses two that other staffs have. The eight looks of the Staff's enchantments are not built yet.
+
+**The numbers, all of them judgements of the session that built it:**
+
+| What | Number | Why |
+|---|---|---|
+| Glass in one enemy | 3, the oldest falls out first | The order's number. More is one black lump from the game's distance. |
+| A stuck piece stays at least | 0.3 seconds | Many hits a second would change it in every picture. What comes sooner breaks on it. |
+| Glass in all enemies of one user | 48 | 16 enemies with three each. |
+| The basic attack's ball | 45 to 60 cm wide | Its blow is smaller than what can be seen from 12 m. |
+| Gravity Well's hole | 0.44 of its radius wide, 1.5 to 3.2 m | The slime needs the rest of the circle to be seen running. |
+| Crush's ball at its end | 36 cm, for 0.2 seconds after the blow | "The size of a fist", large enough to be seen. |
+| How dark that ball is | 0.58 in the middle | The coordinating session's answer: 55 to 65 of 100, and the enemies in it stay readable. |
+| No Way Out's walls | 0.92 m high until the last 2 m, then shut for about 0.2 seconds, 2 to 2.8 m high | The coordinating session's answer: they must hide nobody before that. |
+| A piece of glass | 72 cm long, 17 to 20 cm wide, three shapes | The first round's thin pieces were weaker than the look they replaced. |
+| A stuck piece stands out | 45 cm | The coordinating session's answer: 40 to 50 cm. |
+| Pieces that wait behind the shoulder | 3 to 6, by how fast they are thrown | Each is to be seen for 0.3 seconds. At 0.04 seconds a throw six give only 0.24. |
+| In an enemy that died | 0.5 seconds | The coordinating session's answer. |
+| Fold Space's strip of floor | the last 5.6 m before the player, 1.9 m wide, five folds, at most 0.46 m high, flat again after 0.55 seconds | The coordinating session's answer: 1.5 to 2 m wide, none higher than a knee, and where the player looks. |
+
+**One rule of the ground changed.** Ground in which a skill's own look stands had no floor of its own. It has one now when the skill says which, also where the ground deals
+no damage: Gravity Well says the slime that runs to the middle. All other ground is as it was.
+
+**What the first film showed, and why.** The fold was in no picture: our script made models without a material slot, and the engine leaves the see-through parts of such
+models out without a word. `tools/generate_void_forms.py` gives every model a slot now, and a test asks for it.
+
+**No other game was read for this.** The looks were approved line by line.
+
+---
+
+## 2026-12-30 — A hit is seen on the body that is drawn, nothing meant for enemies is drawn at the player, and the hand is empty while its weapon flies
+
+**Affects:** `docs/Skill_Looks.md` (Carom), `docs/Proposal_War_Cataclysm_Boss.md` (ability 7),
+`game/Source/Cataclysm/Character/CataclysmSeenBody.*`, `game/Source/Cataclysm/AbilitySystem/CataclysmEmptyHand.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisuals.*`, `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.*`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmImpactEffect.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmWarGreatswordLooks.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmWarLooks.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmSkillVisualsDemonic.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmBuriedWeapon.cpp`, `game/Source/Cataclysm/AbilitySystem/CataclysmTether.cpp`,
+`game/Source/Cataclysm/Character/CataclysmBodySlide.cpp`, `game/Source/Cataclysm/Character/CataclysmCharacterBase.h`,
+`game/Source/Cataclysm/Character/CataclysmPsykerCharacter.h`, `game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp`,
+`game/Source/Cataclysm/Character/CataclysmWarlordCharacter.cpp`, `game/Source/Cataclysm/Tests/CataclysmSeenBodyTests.cpp`,
+`game/Source/Cataclysm/Tests/CataclysmEmptyHandTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmSkillVisualsTests.cpp`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillFilm.cpp` (the scene `basic_on_a_hound_that_dies`),
+`tools/tests/test_the_warlord_matches_the_proposal.py`.
+
+**Whose words.** No sentence of the owner's is quoted here, because none was handed on. The coordinating session's order of 2026-12-30 says
+of its film of that day: "the white flash belongs to the hound and hangs about 1 m above its back, so it looks as if it stood beside it. The
+owner was told that this is corrected next, for all weapons." The rule for the hand stands in that order under "RULED". The owner's rule
+that every skill has its own fitting look (2026-12-22) is what both serve. The least size of a flash, and that the sword on its chain is no
+exception, are the coordinating session's, given the same day after it had read this change; both are marked where they stand.
+
+**1. A hit lies on the body that is drawn.** A creature's capsule is a rule: what can be struck and walked round. A hound stands 130 cm
+high in a capsule of 212, an Imp 112 in 176. Every hit was put in the capsule's middle, so on a hound it hung 41 cm over the middle of
+the body, and on an Imp 32 cm.
+
+- **The place** of what is drawn ON a body (a hit, a later hit, a phantom's, a mark that festers or bursts, sparks on armour, a nail)
+  comes from the height the creature states (`SeenHeightCm`), at the size its rank gives it, and from how far it flies above where it stands
+  (the Psyker's rise). `FCataclysmSeenBody` is the one place that knows this.
+- **The size: a flash is never smaller than 176 cm. The coordinating session's rule, 2026-12-30.** The owner praised these hits on Imps
+  ("these look fantastic", of the dagger sample; "Looks right now", 2026-12-23), and there they were drawn 176 cm large, as high as an
+  Imp's capsule. Sized by the body alone they would shrink to 112 cm on an Imp and from 212 to 130 on a hound. The place was the fault, and
+  not the size. So what flashes at the moment of a blow (a hit, a later hit, a phantom's, a burst, sparks on armour, a nail) is as large as
+  the body one sees and never smaller than 176 cm, one figure that is not multiplied by the rank
+  (`FCataclysmSkillVisuals::FlashNeverSmallerThanCm`). On an Imp the flash is exactly as large as in the approved films and sits 32 cm
+  lower, at its chest; a hound of a floor boss's size has one as large as its body. **What stays on a body** (a wound, what burns, a mark
+  that festers, a weapon stuck in it) **has the body's own size**, without that least figure.
+- **The blow that kills.** Death runs inside the damage and switches the body's collision off, and a skill draws its hit after the damage.
+  The engine calls a body that collides with nothing nought high, so the seen body asks the capsule itself for its height. Otherwise every
+  killing blow on a hound would have been drawn 171 cm over the floor.
+- **A creature that states no height stays as it was**: its capsule's middle and its capsule's height. The Watcher is one of them.
+- **The side the blow comes from.** A hit whose blow has a place is drawn where a line from that place meets the body's own parts, at the
+  height of its middle: on a hound's flank and not in its chest. A body without parts, and a blow whose place nobody knows, keep the middle.
+  This was small: the parts exist for the searches, and one ray asks them. **A line that begins inside a part does not count**: whoever
+  stands within a large body (a hound of a floor boss's size reaches 3 m from its middle) would be the skin. Then the next height is asked,
+  and then the middle is kept.
+- **A hit that pulls goes with the sliding body.** The rules move a pulled enemy at once and its drawn body slides after it. A hit on a body
+  that slides and is not sliding away from the blow hangs on that body; one that pushes stays where it landed, as before, and so does one
+  whose blow has no place. What follows the blow, the wound's drops and what holds the enemy, opens when the body is where the rules have it.
+- **The general burst of every blow** (`UCataclysmImpactEffect`, one effect coloured by damage type; there is no choice of blood, bone or
+  stone by what is struck) takes the same place when no trace gave it one. Its size is fixed and stays so.
+- **Others that read the capsule, corrected:** a wound (`BeginWound`), a lasting effect on a body (`BeginLasting`), the chest a line ends at
+  (`FCataclysmBodySlide::ChestSeenAt`), a weapon stuck in a body (`CataclysmBuriedWeapon.cpp`), a chain's end (`CataclysmTether.cpp`), and
+  the lash from a trap to whom it strikes.
+- **Not corrected, and why:** the Death and the Void looks' own heights (`CataclysmDeathLookParts.cpp`, `CataclysmSkillVisualsVoid.cpp`)
+  and the two places that work the floor out from them, because each of those looks was approved in film at these figures; looks made of
+  models, which place themselves on bones or by figures of their own and are handed a hit's place as it was asked (a wound's place is the
+  drawn body's for them too); and what a creature's own attack draws on the player (`FCataclysmEnemyVisuals`), which is another body.
+
+**2. Nothing meant for enemies is drawn at the player.** A self buff's `Hit` is what its traps, its echo or its crows show on whom they
+strike. It was also played on the buff's user once for each attack that landed, which was made for Combat Stance's sparking rim and asked
+only whether a `Hit` existed: Death by a Thousand Cuts drew its torn cut at the player's head, and War Shout and Carrion Crows had the same
+fault. There is a moment of its own now, `AsItLands`, "seen on the user when an attack lands", and only two skills name it: Slipstream (its
+flare and the heat on the body, at a blow from behind) and Combat Stance (the rim's sparks). It goes along with its user, who has moved on
+by then. The dagger Ultimates of Death and Demonic are no self buffs and never went this way.
+
+**3. The hand is empty while its weapon flies** (`FCataclysmEmptyHand`, taken out of the War Greatsword's file).
+
+- **Who:** every skill whose shot is drawn as the weapon in the hand: Spinning Axe, Emberhurl, Carom, Thrown Axe, Harrower, Sundering Throw,
+  and the leap that throws the weapon ahead (Infernal Plunge). **Not:** Skirmish (a throwing sword drawn with the free hand), Butcher's Bill
+  (thirty axes off a rack), Wraith Knife (a knife of no steel), and every shot that is no copy of the weapon. Spears and Hammer of Dawn fly
+  as looks of their own; their movements let go as before.
+- **Full again:** as soon as the next attack or skill begins, when the last one in the air is caught or gone, at death, when the weapon is
+  changed, and on the next floor. Several may fly at once, since a skill is ready again when its swing is over (entry of this date below).
+  What flies goes on flying. At death, at a change and on the next floor the throwing movement that still runs is asked no more, so it
+  does not empty the hand again.
+- **Only the hand that threw.** With a second weapon in the other hand, that one stays.
+- **No exception for the sword on its chain. The coordinating session, 2026-12-30:** "The next attack shows the sword in the hand, for
+  every weapon." So a next attack shows the Greatsword in the hand while the chained one still stands in its enemy.
+- **Judgements of the author:** Harrower counts, because its line calls it "a burning axe" and it is drawn as the hand's. "Called back" is
+  full when the returning copy arrives, not when the call is made. Every change of equipment fills the hands, not only a change of the
+  weapon.
+
+**4. Two small ones.** The ring round the Warlord while he spins (Make Way, 4 m) is the red of every place an enemy's blow lands. It had
+the violet of the Psyker's Psychic Pressure (ruling M5 of the Warlord's slices), which this replaces. And Carom's line in
+`docs/Skill_Looks.md` said the character "catches the axe when it returns": it does so while the body is free, and one that has begun the
+next attack by then has the axe in its hand already and plays no catch.
+
+**What other games do.** Not looked up: this corrects where and when something is drawn and adds no formula, affix or mechanic.
+
+---
+
+## 2026-12-30 — The Pallbearer, the Nailer, the Gorge and the Splinterer wear their own bodies and stand on the floors
+
+**SAID FIRST.** Nobody has played them. The four were built, tested and filmed in Unreal once, on commit `a1bf1f8a1`. What was corrected after that run is
+listed at the end of this entry and is not seen in the engine as this is written. The Unburied and the Walking Grave stay switched off, because their bodies are not finished.
+
+**RULED by the coordinating session** on 2026-12-30: the four whose bodies are finished go into the game; their attacks use the effects
+the game has, and no new ones are made for them now; the Pallbearer's coffin needs 4.5 metres of free height, or he uses his fist; the game draws three chains from
+the Nailer's fists to his three nails from 2.3 seconds on until they strike at 3.3, because without them nobody understood his movement.
+
+**WHAT THE FLOORS HOLD NOW.** On Death's, two Pallbearers where two Brutes were and a Nailer where the Corrupted Sentinel was; Imps and the Abyssal Warden
+stay until the other two are done. The Void's floors hold no demon any more: a Gorge, a Splinterer, one of each together, and two groups of three Voidlings
+where ten Imps were. **So the largest group of the Void is three**, and its town's rule of a free circle for a group of more than four has nothing to do there.
+
+**THE NUMBERS AFTER THE STRONGER TIERS** of the same day, from `sim/analyse_six_new_creatures.py` at tier 8. The figures of 2026-12-24 hold beside the demons',
+because every creature of a tier grew alike and the model's player is made as strong as the owner's measured pace asks. At 72 kills a minute one of each group
+of Death, all four of its new creatures counted, takes 2.6% of a life a second and falls at 75 a minute, of the Void 2.6% and 53; Demonic's 1.9% and 72. (On
+2026-12-24: 2.5% and 72, 2.4% and 51, 2.1% and 72.) So both take about a third more than the demons, where it was a fifth and an eighth. **As the floors are now,
+with Imps and the Abyssal Warden still on Death's, it is 2.2% for Death**, worked out from the same table and not run by itself. Nothing is changed for it;
+the model has no walls, no stuns and no healing. **The Void still has fewer enemies**, 13 for the demons' 17, and a ruling of 2026-12-24 keeps its groups as
+many as before until fights are measured.
+
+**JUDGEMENT, this session's:**
+- **The free height is asked over his middle and a metre before it**, from his chest up, and bodies do not count. A blow that has begun goes on.
+- **A chain to a fist hangs at first and is taut from 2.6 seconds on.** The first nail's goes to his right fist, the other two to his left, as in his movement.
+  They are of Death's rusted chain, which stands still there. As the chains strike they are let go, and the nails fly to the triangle's middle.
+- **A nail flies for 0.14 seconds from his hand**, whatever the distance, because his movement opens the hand so long before it stands.
+- **A creature whose movement is stopped stops at once**: a Gorge that is stunned on its way does not open its mouth, a frightened Nailer lets his chains go.
+- **A body with a movement for a stun, for lying on its back or for fear shows it.** Every creature without one leans over as before.
+- **Which of its two deaths it dies is drawn by lot.**
+- **The Gorge is 70 cm wide to each side**, as in the model. It was 75 for some hours: at the highest rung that is 187 cm, and what a floor sets down leaves
+  a creature 175.
+
+**AFTER THE FIRST RUN IN THE ENGINE** (the coordinating session's ten points, the same day):
+- **What they cost:** twenty of a kind in a fight take 0.08 to 0.24 ms more of the game thread than twenty plain cones. No kind was above the 0.3 ms allowed.
+- **A blow throws up what it strikes**, all of it from effects the game had: under the coffin the floor is cracked for 3 seconds, stone chips and dust fly at three
+  places along each long side, and splinters and earth come out of the coffin; each nail throws up a few chips and a little earth; the chains raise dust
+  along the triangle's sides and sparks at the nails; the Gorge lands in dust from its four hands, with black drops out of its mouth; each tear
+  spits black drops as it opens. The player's view does not shake, because the game has nothing that shakes it.
+- **The Gorge is 90 cm high to each side of its middle**, not 75: a body as high as it is wide scrapes the floor in its charge.
+- **The Pallbearer came in without colour**, because the script that brings a model in filled copies of its two places. A test asks every place of each body now.
+- **Feet against the floor**, measured in the film from 12 m: the Nailer's toes slid 1.8 to 3.3 pixels in a step, the Pallbearer's about 2 at most, the Gorge's
+  front hands 1.1 at most; the Splinterer has no feet. The Nailer's and the Pallbearer's walks are no whole number of frames long and were stored a little longer
+  or shorter; the game now plays them by the speed their feet really have, 297 and 282.5 cm a second.
+- **The cloth over the Nailer's face glows a little**, so that it is the brightest thing on him in shadow too.
+- **The Void's towns are emptier**, because a Gorge or a Splinterer stands alone or in pairs where six stood. Accepted: at least 0.70 of its number in the emptiest of
+  sixty towns and 0.80 in the average one. If the average falls below that, groups of Voidlings take the empty places.
+
+**AFTER THREE READERS HAD GONE THROUGH THE BRANCH** (ruled by the coordinating session, the same day, and like the list above not run in the engine as this is written):
+- **What is marked is what is struck, at every size.** The coffin's lane, its width, his reach and the free height he needs grow with the Pallbearer's body. The
+  warning stays 1.2 seconds.
+- **A Pallbearer frightened while his coffin lies runs with it on his back**, and takes all of every blow until he would have lifted it.
+- **An echo of a Splinterer shoots.** The step through its tear is no attack and is not remembered as its last one.
+- **Turned Inward, of the Avatar of Madness, reaches those without an ordinary attack too**: a mad Nailer takes one nail's blow at each interval.
+- **An Unburied that a rule orders onto somebody bursts out beside them**, however far off, as a heap and from the deep.
+- **The chains of a Nailer are a steady pull**, so an immunity to crowd control stops them and a resistance slows them.
+- **The second tear, the nails and their chains are loaded as the creature comes onto the floor**, so that no fight stops for them.
+- **The Walking Grave's width is settled before it is switched on**: it is a metre to each side, 249 cm at the highest rung, for which no floor keeps room.
+- **Seven of twenty creatures are heavily armoured now**, with these four counted. By the method Sundering Arc would deal 304% instead of 306%. That is less than 5%, so
+  its row stays (`KEPT_DAMAGE` in `tools/skill_damage.py`).
+
+---
+
+## 2026-12-30 — Four more armor bases, 130 in all: the Casque, the Shawl, the Wrappings and the Footwraps, so every armor slot has six
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Item Bases and Implicits, Drop Rates, Item Rarities), `docs/Inventory_Screen_Design.md`,
+`docs/README.md`, `docs/All_Things_Cataclysm.xlsx` (Item Bases), `game/Data/ItemBases.csv`, `sim/cataclysm_sim/affixes.py`,
+`game/Source/Cataclysm/Tests/CataclysmItemBasesTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmForgeBaseChangeTests.cpp`,
+`tools/tests/test_the_126_item_bases.py`.
+
+**The owner, 2026-12-30, about 18:46:** "Do you think we need more looks than that? For instance armors generally have base affixes like:
+health, health and armor, health and es, health and evasion, repeated for every combo in that kinda way." The coordinating session answered:
+no more looks, but four more bases. **The owner, about 18:58: "ok, your recommendations on the bases work for me".**
+
+**Why.** The gear's models are made in six looks, and a look has to be a whole outfit: head, shoulders, chest, gloves, belt, pants and boots.
+The look of armor and health mixed had no helmet, and the look of the minion builds had no shoulders, pants or boots. The four fill those
+places, and every armor slot now has six bases, inside the owner's own "4-6 different bases for each type of item" (2026-12-25).
+
+| Base | Slot | At +0 | At +10 | Taken from |
+|---|---|---|---|---|
+| Casque | Head | 40 armor, 14 health | 100 armor, 35 health | half the Helm, half the Visage's health, as the Carapace is made |
+| Shawl | Shoulders | 10% minion damage | 25% | the Bindings |
+| Wrappings | Pants | 26 health, 6% minion health | 65 health, 15% | half the Kilt; the Bonecoat's minion health |
+| Footwraps | Boots | 2% movement speed, 3% minion attack speed | 5%, 8% | the Sabatons' speed; under the Talisman's 4 and 10% |
+
+**No base joins evasion or energy shield to another defense**, which the owner's question named: helmets, chests and shoulders can roll health,
+armor and energy shield as random stats whatever their base.
+
+**The shoulders were to be the Shroud.** The skill Grave Shroud has that word and enchantments name it, so they are the Shawl. No item, set,
+skill, enemy, modifier or affix word uses any of the four names.
+
+**The measure: the best full minion set may deal at most 8% more minion damage a second than before.** Worked out as for the page of 126,
+with the project's combat numbers and a full set of minion affixes, not played:
+
+| Difficulty tier | More minion damage a second | Shawl alone | Footwraps alone |
+|---|---|---|---|
+| 1 | 6.3% | 3.6% | 2.6% |
+| 4 | 5.9% | 2.9% | 2.9% |
+| 8 | 5.3% | 2.2% | 3.0% |
+
+The same calculation gives the page's own 69%, 51% and 37% for the minion bases of that morning. **With no minion affix on any piece the four
+bases' share is larger, 9.8%, 12.2% and 14.5%**, because increases add up and there are fewer of them; the page did not count it that way.
+
+**What follows without new code.** A drop picks the slot first, so a certain helmet, pair of shoulders, pants or boots is 1 gear drop in 66
+(11 x 6) where it was 1 in 55; weapons are untouched. The forge's Change Base reads its list from the table, so it offers the four to every
+piece of their slots. A saved item holds its base's row name, and none was renamed or changed. The gear model count is 130. Until one of the
+four has a model or a picture of its own it is shown as every other base without one is.
+
+**What other games do** is in the entry on the 126 bases, further down on this page of the log; nothing was looked up again for four more
+rows of the same shape. The numbers are judgements, taken from bases the owner had approved.
+
+**NOT PROVED.** No Unreal build or test ran for this change. Nobody has played the four.
+
+---
+
 ## 2026-12-30 — The forge's Change Base: a piece becomes another base of its kind for 2 forge days, 500 gold and 10 residue, and keeps everything else
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (section VII, What a Player Can Do at the Forge; Item Bases and Implicits),
@@ -2210,6 +2712,150 @@ the new stuff we have in it before we run out of our limit".
   a fault. So its end is seen for 2.0 seconds, and the Bone Reaper's for 2.3. No more than twelve ends are seen at once, as before: the oldest goes first.
 - **The Husk's blow is made anew.** Both claws come down ahead of it, its trunk bends by 45 degrees at most, and its cloth falls behind the shoulder instead of before its bones.
 - **The Bone Reaper has the body made for him** and keeps the plain cone no longer. His scythe goes round his ribs, not through them. While he waits it leans on his hip.
+
+---
+
+## 2026-12-24 — Eighteen corrections to the six new creatures before any of them stands on a floor
+
+**SAID FIRST.** Two readers found these in the code of the six; nothing here has been built or run in Unreal when this is written, and all six still
+wait behind their switches.
+
+**RULED by the coordinating session**, on the readers' findings:
+- **What is marked is what is struck, and a body counts when its middle is inside.** A lane used to strike half a circle past either end. The one search for
+  it is `UCataclysmTargeting::FindEnemiesInMarkedLane`, used by the four new lanes and by three older ones: the Abyssal Warden boss's Split the Floor, the
+  Champion's run between his swords and the Dropped Eye's lane. The sweep of a charge and the player's skills keep their round ends.
+- **A lane goes from the creature's feet to where the player stands as the warning begins**, and the body turns there in the first moments. A brain lets an
+  attack begin up to 10 degrees off, which is 1.4 metres aside at 8 metres.
+- **An attack that must be aimed says so by a flag of its own** (`bTurnsFirst`), and not by calling itself a movement: Long Horizon, which keeps a creature
+  from moving itself, took the Pallbearer's coffin and both attacks of the Walking Grave away.
+- **The Splinterer's step away is no attack** (`bIsNoAttack`) and does not wait for the 2.5 seconds after a shard.
+- **A Horde wave does not halve a kind that has lost its second group already**, nor a pair of two kinds. With both creatures of the Void on, a wave holds 69 of
+  every 100 creatures that are counted for it; 46 before this ruling, and 50 today with neither, escorts left out.
+- **A Gorge whose flight ends anywhere but near the end of its lane bites nobody and opens no mouth**, and a flight that is not over a quarter of a second late
+  has been stopped.
+- **A Gorge's slap reaches 2 metres from its middle**, which is 1.3 from the edge of its body. The campaign's simulation reads no reach, so no win moves; in
+  the fights of `sim/analyse_six_new_creatures.py` only the player with half the pace of kills notices: the Void's groups take 2.9% of a life a second and not 2.4%.
+
+**JUDGEMENT, this session's:**
+- **Fear is one more thing that fetches an Unburied up**, as a heap and while it is deep, and it ends a Nailer's movement as a stun does.
+- **The Gorge's lane is laid towards the player as well**, though the finding named only the other two: it had the same fault.
+- **The Nailer's throw does not say that it lets a shot fly** (`bLetsAShotFly`), as the Splinterer's does. His first nail strikes in the moment of the order, so
+  an ordered one was never dealt twice.
+- **An echo of the past whose last attack was a claw bursts out**, and one of a Walking Grave that never attacked falls.
+
+---
+
+## 2026-12-24 — The Walking Grave, Death's large one, is written and stands on no floor yet
+
+**SAID FIRST.** It has no body of its own, nobody has played it, and nothing here has been built or run in Unreal when this is written. It waits behind
+`FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced`; with it off a Death floor holds what it held. It must not be switched on before the Unburied has its body.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": it falls forward, it opens the earth in a lane, and at three quarters, half and one quarter of its
+health a coffin falls off and two Unburied climb out, worth nothing; from the second floor down (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: as recommended there, resistance 35%, falls forward 300%,
+open grave 200%.
+
+**JUDGEMENT, this session's:**
+- **The circle's middle lies 1 metre ahead of its own.** The agreed page gives the circle's 4 metres and "before it"; the simulation counted a reach of 5.
+- **A blow that passes two marks throws off two coffins, and one that kills it none.** A coffin that is already falling still opens.
+- **Each mark counts once**, however often it is healed, and after a saved game is loaded too. The Unburied that had climbed out are not saved.
+- **The coffins are not a boss's phases** (`PhaseHealthFractions`), which would make it take 90% less damage for 2 seconds at each mark.
+- **One that fights for somebody else keeps its coffins**, and so does an echo of the past: who climbs out would fight against that one.
+- **Its fall is its ordinary attack**, so a silenced one falls and opens no grave.
+- **A knockdown holds it as it holds every creature.** "No knocking over" on the list of its movements is read as: it has no movement for lying on its back.
+- **It turns as fast as every other creature but the Brute and the Pallbearer.** The agreed page says that it walks slowly and says nothing of its turn.
+
+---
+
+## 2026-12-24 — The Nailer, Death's far shooter, is written and stands on no floor yet
+
+**SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind
+`FCataclysmFloorPopulator::bTheNailerIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": nails that stay in the floor, and chains between three of them that drag (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`, where a Nailer with a nail every 2 seconds died before
+his third: three nails in one movement at 0.8, 1.4 and 2.0 seconds, the chains 1.3 seconds after the last, then 4 seconds without nails; health 1.1, armour 1.0,
+20% resistance, nails 150%, chains 300%; one triangle at a time on a floor; without room for one, three nails and no chains.
+
+**JUDGEMENT, this session's:**
+- **The side the player walks to is asked 0.6 seconds in**, as the second nail is marked, and not when the movement begins.
+- **A body that touches the triangle is struck**, as in every other marked shape, and not only one whose middle is inside.
+- **A stun or his death ends the movement and takes the nails away**, so a stun after the third nail saves whoever is inside. A pin does not stop him.
+- **He shares the Angler's rule of one pull at a time.** Only one of the two creatures stands in any one Cataclysm's dungeon today.
+- **An echo of him throws one nail**, without chains.
+- **A creature may say that it has no ordinary attack** (`ACataclysmEnemyCharacter::HasAnOrdinaryAttack`). The brain ordered one of him whenever his nails
+  were held back; it struck nothing and began his 6.5 seconds anew, so a Nailer who had waited for another would have waited twice.
+
+---
+
+## 2026-12-24 — The Pallbearer, Death's heavy fighter, is written and stands on no floor yet
+
+**SAID FIRST.** He has no body of his own, nobody has played him, and nothing here has been built or run in Unreal when this is written. He waits behind
+`FCataclysmFloorPopulator::bThePallbearerIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": two that take half of every blow while the coffin is on their back (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: as recommended there, with 15% resistance.
+
+**JUDGEMENT, this session's:**
+- **He takes half until the coffin strikes**, so a blow in its warning is halved too, and all of it from that moment until he has lifted it, 2.9 seconds.
+- **A stun does not take the coffin off his back**, and does not keep it on the floor longer.
+- **He turns at 180 degrees a second, as the Brute whose place he takes.** The agreed page says he turns slowly and names no number.
+- **He is slower than every class, as the Brute he stands in for is.** His answer to a player who walks away is a lane that reaches 4 metres.
+
+---
+
+## 2026-12-24 — The Unburied, Death's swarm, are written and stand on no floor yet
+
+**SAID FIRST.** They have no body of their own, nobody has played them, and nothing here has been built or run in Unreal when this is written. They wait
+behind `FCataclysmFloorPopulator::bTheUnburiedIsPlaced`; with it off a Death floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": ten that come as heaps of earth and burst out beside the player (section X).
+
+**RULED by the coordinating session** the same day: they are deep, and cannot be struck, for the one second of their circle; what is already on one goes
+on in that second; at most three at once; a heap that is stunned, pinned, pulled or thrown comes up where it is without its blow; the player's minions
+do not chase one that is deep.
+
+**JUDGEMENT, this session's:**
+- **A circle lies beside the player and not under them**, its middle 1.25 metres away and its edge just past them, and each of the three has a side of
+  its own. Three circles on one spot would be one circle with three blows in it. With 1 metre instead, the way out between two of three was 1
+  centimetre longer than a second allows. The simulation laid every circle round the player's middle, which is 1.25 metres more to walk
+  for one Unburied alone, so one alone strikes a little less often than it did there.
+- **It is seen for the last quarter of its second**, as it climbs out, and can still not be struck.
+- **"Nobody within 4 metres" means whom it wants**, not every minion near it.
+- **A heap whose turn has not come runs up to the player and does nothing.**
+- **An order onto a creature that is nowhere for a moment waits until it is back**, and this holds for the Psyker while it is split and for the
+  Splinterer between its tears as well: until now the player's minions stood where the Psyker had been.
+
+---
+
+## 2026-12-24 — The Gorge and the Splinterer, the Void's heavy fighter and its far shooter, are written and stand on no floor yet
+
+**SAID FIRST.** Neither has a body, neither has been played, and nothing here has been built or run in Unreal when this is written. Each waits
+behind a switch of its own (`FCataclysmFloorPopulator::bTheGorgeIsPlaced` and `bTheSplintererIsPlaced`); with both off a Void floor holds what it held.
+
+**RULED by the owner**, on 2026-12-24, "build the creatures": the six creatures and what each does (section X).
+
+**RULED by the coordinating session** the same day, on the figures of `sim/analyse_six_new_creatures.py`: the Gorge and the Splinterer as
+recommended there, the Splinterer stepping away at 4 metres. No more groups than today until the fights are measured in the game. Later that
+day: its shard strikes at 90 cm above the floor and is drawn as leaving the tear's middle, 158 cm up, coming down over its first 2 metres. And the ten Imps give way to TWO groups of three Voidlings and not to one, at two spots of the same room, so that they notice one after the other; five
+that cling stays the most. And the Splinterer's body and its second tear change their size by time in the game, because their movements hold none.
+
+**JUDGEMENT, this session's:**
+- **The Gorge's lane is struck once, as it arrives**, and the flight itself touches nobody, so what is marked and what hurts are the same.
+- **A bite that is stopped on its way opens no mouth.** The open mouth is the price of a bite, and none was made.
+- **The softness is from every side.** A side that is softer than another could not be read off a creature that turns.
+- **The Splinterer must see the player**, as the Corrupted Sentinel must, though its shard starts elsewhere.
+- **A tear never opens on the way to the Splinterer**, within 60 degrees of it: the side it does not look from is what makes it itself.
+- **The Imps leave the Void with the last of the Demonic groups**, when both switches are on, and not with one of them.
+- **"The same room" is open floor in a straight line** between the two groups' middles, 16 to 24 metres on foot; a Voidling notices at 10. With no
+  such spot one group stands, and the floor draws another group for what is missing. A Horde wave, one crowd, has single groups of three.
+- **The Splinterer can be struck, and stopped, for the half second in which it folds into its tear**, and again for the half second in which it unfolds. It
+  is nowhere only for the half second between. A stun or a pin while it folds keeps it where it is.
+- **It chooses where it comes out when it is gone**, not when it begins to fold, so a player who runs round it meanwhile is not met there.
+- **The Gorge's slap has no mark on the floor**, as agreed, though the simulation's rule would ask for one: an arm that rises for 0.6 seconds.
 
 ---
 
