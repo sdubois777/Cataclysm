@@ -9,6 +9,7 @@
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWearing.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * Tests for pressing a held item onto a gear slot, which wears it in that slot. Issue #837, slice 3.
@@ -73,7 +74,7 @@ namespace CataclysmWearHeldIntoTest
 		/** Whether the bag holds an item of this base at this upgrade level. */
 		bool Carries(const TCHAR* Base, int32 GearLevel) const
 		{
-			for (int32 Cell = 0; Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
+			for (int32 Cell = 0; Cell < Inventory->GetSlots().Num(); ++Cell)
 			{
 				const FCataclysmItem* Item = Inventory->ItemAt(Cell);
 				if (Item && Item->Base == FName(Base) && Item->GearLevel == GearLevel)
@@ -306,24 +307,25 @@ bool FCataclysmWearHeldIntoNoRoom::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWearHeldIntoTest;
 
-	// TWO WEAPONS COME OFF FOR ONE GOING ON, and the cell the greatsword leaves makes room for one. With every other
-	// cell full there is nowhere for the second.
-	for (const bool bOneCellFree : {false, true})
+	// TWO WEAPONS COME OFF FOR ONE GOING ON. A spear of 1 by 6 leaves room for one of 1 by 3 and another under it; with a
+	// shield of 2 by 3 for the second there is nowhere for it, unless its own cells are free.
+	for (const bool bRoomForOne : {false, true})
 	{
-		const TCHAR* Case = bOneCellFree ? TEXT("CONTROL, one cell free") : TEXT("a full bag");
+		const TCHAR* Case = bRoomForOne ? TEXT("CONTROL, room for the shield") : TEXT("a full bag");
 		FCarriedAndWorn Character;
 		Character.WearIn(Of(OneHandedBase, 1), ECataclysmGearSlot::Weapon1);
-		Character.WearIn(Of(OtherOneHandedBase, 2), ECataclysmGearSlot::Weapon2);
-		const int32 Cell = Character.Hold(Of(TwoHandedBase, 9));
-		while (Character.Inventory->NumFreeSlots() > (bOneCellFree ? 1 : 0))
+		Character.WearIn(Of(TEXT("Weapon_Shield"), 2), ECataclysmGearSlot::Weapon2);
+		const int32 Cell = Character.Hold(Of(TEXT("Weapon_Spear"), 9));
+		CataclysmTestBag::Fill(*Character.Inventory);
+		if (bRoomForOne)
 		{
-			Character.Inventory->AddItem(Of(BootsBase));
+			Character.Inventory->RemoveItemAt(Cell + 1);
 		}
 		const int32 Before = Character.Everything();
 
 		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
 		const ECataclysmWearResult Result = Press(Character, ECataclysmGearSlot::Weapon2, Went);
-		if (bOneCellFree)
+		if (bRoomForOne)
 		{
 			TestEqual(FString::Printf(TEXT("%s: it goes on"), Case), Result, ECataclysmWearResult::Swapped);
 		}
@@ -332,9 +334,9 @@ bool FCataclysmWearHeldIntoNoRoom::RunTest(const FString& Parameters)
 			TestEqual(FString::Printf(TEXT("%s: it is refused"), Case), Result, ECataclysmWearResult::NoRoomInTheBag);
 			TestEqual(FString::Printf(TEXT("%s: the first hand still holds the sword"), Case),
 					  Character.LevelIn(ECataclysmGearSlot::Weapon1), 1);
-			TestEqual(FString::Printf(TEXT("%s: the second still holds the dagger"), Case),
+			TestEqual(FString::Printf(TEXT("%s: the second still holds the shield"), Case),
 					  Character.LevelIn(ECataclysmGearSlot::Weapon2), 2);
-			TestEqual(FString::Printf(TEXT("%s: the greatsword is still held, in its cell"), Case),
+			TestEqual(FString::Printf(TEXT("%s: the spear is still held, in its cells"), Case),
 					  Character.Inventory->HeldSlot(), Cell);
 		}
 		TestEqual(FString::Printf(TEXT("%s: nothing was lost"), Case), Character.Everything(), Before);
@@ -594,6 +596,10 @@ bool FCataclysmWearHeldIntoTheScreenSaysSo::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("a refusal shows its sentence: %s"), *UCataclysmWearing::Explain(Refused)),
 				  FScreen::PressLineFor(Refused), UCataclysmWearing::Explain(Refused));
 	}
+
+	// AND FOR WANT OF ROOM IT SAYS FOR WHAT.
+	TestEqual(TEXT("no room names the piece"), FScreen::PressLineFor(ECataclysmWearResult::NoRoomInTheBag, TEXT("Greatsword")),
+			  FString(TEXT("No room in the bag for Greatsword.")));
 
 	// CONTROL: a press that did what was asked shows nothing, so the line is not simply every sentence.
 	for (const ECataclysmWearResult Done : {ECataclysmWearResult::Worn, ECataclysmWearResult::Swapped,

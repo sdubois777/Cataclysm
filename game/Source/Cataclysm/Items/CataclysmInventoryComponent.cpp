@@ -1,17 +1,166 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Items/CataclysmInventoryComponent.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Save/CataclysmSaveWriter.h"
+
+namespace CataclysmBagGrid
+{
+	constexpr int32 Columns = UCataclysmInventoryComponent::Columns;
+	constexpr int32 Rows = UCataclysmInventoryComponent::Rows;
+
+	/** No place in the grid: beside the bag. */
+	const FIntPoint Nowhere(INDEX_NONE, INDEX_NONE);
+
+	FIntPoint CornerOf(const FCataclysmCarriedSlot& Slot)
+	{
+		return FIntPoint(Slot.Column, Slot.Row);
+	}
+
+	bool IsInside(FIntPoint Corner, FIntPoint Size)
+	{
+		return Corner.X >= 0 && Corner.Y >= 0 && Corner.X + Size.X <= Columns && Corner.Y + Size.Y <= Rows;
+	}
+
+	/** Which cells of the grid are taken. */
+	struct FGrid
+	{
+		bool Taken[Columns][Rows] = {};
+
+		bool Fits(FIntPoint Corner, FIntPoint Size) const
+		{
+			if (!IsInside(Corner, Size))
+			{
+				return false;
+			}
+			for (int32 Column = Corner.X; Column < Corner.X + Size.X; ++Column)
+			{
+				for (int32 Row = Corner.Y; Row < Corner.Y + Size.Y; ++Row)
+				{
+					if (Taken[Column][Row])
+					{
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+
+		void Take(FIntPoint Corner, FIntPoint Size)
+		{
+			for (int32 Column = Corner.X; Column < Corner.X + Size.X; ++Column)
+			{
+				for (int32 Row = Corner.Y; Row < Corner.Y + Size.Y; ++Row)
+				{
+					Taken[Column][Row] = true;
+				}
+			}
+		}
+
+		/** Takes the first free place of this size, column by column from the left, each from the top. */
+		FIntPoint TakeFirst(FIntPoint Size)
+		{
+			for (int32 Column = 0; Column + Size.X <= Columns; ++Column)
+			{
+				for (int32 Row = 0; Row + Size.Y <= Rows; ++Row)
+				{
+					if (Fits(FIntPoint(Column, Row), Size))
+					{
+						Take(FIntPoint(Column, Row), Size);
+						return FIntPoint(Column, Row);
+					}
+				}
+			}
+			return Nowhere;
+		}
+	};
+
+	/** The grid with every piece on it but these two. */
+	FGrid GridWithout(const TArray<FCataclysmCarriedSlot>& Slots, int32 First = INDEX_NONE, int32 Second = INDEX_NONE)
+	{
+		FGrid Grid;
+		for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+		{
+			if (Slot != First && Slot != Second && !UCataclysmInventoryComponent::SlotIsEmpty(Slots[Slot].Item)
+				&& Slots[Slot].Column != INDEX_NONE)
+			{
+				Grid.Take(CornerOf(Slots[Slot]), UCataclysmInventoryComponent::CellsOf(Slots[Slot].Item));
+			}
+		}
+		return Grid;
+	}
+
+	bool IsLarger(FIntPoint A, FIntPoint B)
+	{
+		return A.Y != B.Y ? A.Y > B.Y : A.X > B.X;
+	}
+
+	/** What the sort button orders pieces by. */
+	struct FSortKey
+	{
+		int32 Slot = INDEX_NONE;
+		FIntPoint Size = FIntPoint(1, 1);
+		int32 GearSlot = 0;
+		int32 Rarity = 0;
+		FString Name;
+
+		bool operator<(const FSortKey& Other) const
+		{
+			if (Size != Other.Size)
+			{
+				return IsLarger(Size, Other.Size);
+			}
+			if (GearSlot != Other.GearSlot)
+			{
+				return GearSlot < Other.GearSlot;
+			}
+			if (Rarity != Other.Rarity)
+			{
+				return Rarity > Other.Rarity;
+			}
+			const int32 ByName = Name.Compare(Other.Name);
+			return ByName != 0 ? ByName < 0 : Slot < Other.Slot;
+		}
+	};
+
+	const FCataclysmItemBaseRow* BaseRowOf(const FCataclysmItem& Item)
+	{
+		const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+		return Bases ? Bases->FindRow<FCataclysmItemBaseRow>(Item.Base, TEXT("the carried bag"), /*bWarnIfMissing=*/false)
+					 : nullptr;
+	}
+
+	FSortKey SortKeyOf(int32 Slot, const FCataclysmItem& Item)
+	{
+		FSortKey Key;
+		Key.Slot = Slot;
+		Key.Size = UCataclysmInventoryComponent::CellsOf(Item);
+		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+		UCataclysmItemModifiers::RarityOfItem(Item, Rarity);
+		Key.Rarity = static_cast<int32>(Rarity);
+		if (const FCataclysmItemBaseRow* Row = BaseRowOf(Item))
+		{
+			const TArray<ECataclysmGearSlot> Goes = UCataclysmGearSlots::CandidateSlotsFor(Row->Slot);
+			Key.GearSlot = static_cast<int32>(Goes.IsEmpty() ? ECataclysmGearSlot::Count : Goes[0]);
+			Key.Name = Row->BaseName;
+		}
+		return Key;
+	}
+}
 
 UCataclysmInventoryComponent::UCataclysmInventoryComponent()
 {
 	// NOTHING TICKS. An inventory changes when something puts an item in it or
 	// takes one out, and neither of those is a frame event.
 	PrimaryComponentTick.bCanEverTick = false;
+}
 
-	// THE FULL 48 EXIST FROM THE START, empty. See the header for why the store
-	// is a fixed array of slots rather than a list that grows.
-	Slots.SetNum(SlotCount);
+FIntPoint UCataclysmInventoryComponent::CellsOf(const FCataclysmItem& Item)
+{
+	const FCataclysmItemBaseRow* Row = CataclysmBagGrid::BaseRowOf(Item);
+	return Row ? FIntPoint(FMath::Clamp(Row->CellsWide, 1, Columns), FMath::Clamp(Row->CellsHigh, 1, Rows)) : FIntPoint(1, 1);
 }
 
 bool UCataclysmInventoryComponent::SlotIsEmpty(const FCataclysmItem& Item)
@@ -32,39 +181,62 @@ bool UCataclysmInventoryComponent::SlotIsEmpty(const FCataclysmCarriedSlot& Slot
 void UCataclysmInventoryComponent::NoteChanged()
 {
 	++Changes;
-	UCataclysmSaveWriter::NoteTriggerIn(GetWorld(), ECataclysmSaveTrigger::InventoryChanged);
+	if (!bRecordWaits)
+	{
+		UCataclysmSaveWriter::NoteTriggerIn(GetWorld(), ECataclysmSaveTrigger::InventoryChanged);
+	}
 }
 
 int32 UCataclysmInventoryComponent::NumItems() const
 {
-	// GEAR ONLY. Since #2849 a gear slot never holds a stack, and the gear item is
-	// what decides whether a slot is taken.
 	int32 Count = 0;
 	for (const FCataclysmCarriedSlot& Slot : Slots)
 	{
-		if (!SlotIsEmpty(Slot.Item))
+		Count += SlotIsEmpty(Slot.Item) ? 0 : 1;
+	}
+	return Count;
+}
+
+int32 UCataclysmInventoryComponent::NumCellsUsed() const
+{
+	int32 Count = 0;
+	for (const FCataclysmCarriedSlot& Slot : Slots)
+	{
+		if (!SlotIsEmpty(Slot.Item) && Slot.Column != INDEX_NONE)
 		{
-			++Count;
+			const FIntPoint Size = CellsOf(Slot.Item);
+			Count += Size.X * Size.Y;
 		}
 	}
 	return Count;
 }
 
-int32 UCataclysmInventoryComponent::NumFreeSlots() const
+int32 UCataclysmInventoryComponent::NumBeside() const
 {
-	return SlotCount - NumItems();
+	int32 Count = 0;
+	for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+	{
+		Count += IsBeside(Slot) ? 1 : 0;
+	}
+	return Count;
 }
 
-bool UCataclysmInventoryComponent::IsFull() const
+bool UCataclysmInventoryComponent::IsBeside(int32 Slot) const
 {
-	return FirstFreeSlot() == INDEX_NONE;
+	return Slots.IsValidIndex(Slot) && !SlotIsEmpty(Slots[Slot].Item) && Slots[Slot].Column == INDEX_NONE;
 }
 
-int32 UCataclysmInventoryComponent::FirstFreeSlot() const
+int32 UCataclysmInventoryComponent::PieceAt(FIntPoint Cell) const
 {
 	for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
 	{
-		if (SlotIsEmpty(Slots[Slot].Item))
+		if (SlotIsEmpty(Slots[Slot].Item) || Slots[Slot].Column == INDEX_NONE)
+		{
+			continue;
+		}
+		const FIntPoint In = Cell - CataclysmBagGrid::CornerOf(Slots[Slot]);
+		const FIntPoint Size = CellsOf(Slots[Slot].Item);
+		if (In.X >= 0 && In.Y >= 0 && In.X < Size.X && In.Y < Size.Y)
 		{
 			return Slot;
 		}
@@ -72,35 +244,94 @@ int32 UCataclysmInventoryComponent::FirstFreeSlot() const
 	return INDEX_NONE;
 }
 
+int32 UCataclysmInventoryComponent::PlacesFor(const TArray<FCataclysmItem>& Items, int32 Leaving,
+											  TArray<FIntPoint>& OutCorners) const
+{
+	TArray<FIntPoint> Sizes;
+	TArray<int32> Order;
+	for (const FCataclysmItem& Item : Items)
+	{
+		Order.Add(Sizes.Add(CellsOf(Item)));
+	}
+	Order.StableSort([&Sizes](int32 A, int32 B) { return CataclysmBagGrid::IsLarger(Sizes[A], Sizes[B]); });
+
+	CataclysmBagGrid::FGrid Grid = CataclysmBagGrid::GridWithout(Slots, Leaving);
+	OutCorners.Init(CataclysmBagGrid::Nowhere, Items.Num());
+	int32 Without = 0;
+	for (const int32 Each : Order)
+	{
+		OutCorners[Each] = Grid.TakeFirst(Sizes[Each]);
+		Without += OutCorners[Each] == CataclysmBagGrid::Nowhere ? 1 : 0;
+	}
+	return Without;
+}
+
+bool UCataclysmInventoryComponent::HasRoomForThese(const TArray<FCataclysmItem>& Items, int32 InPlaceOf) const
+{
+	TArray<FIntPoint> Corners;
+	return PlacesFor(Items, InPlaceOf, Corners) <= (IsBeside(InPlaceOf) ? 1 : 0);
+}
+
+bool UCataclysmInventoryComponent::HasRoomFor(const FCataclysmItem& Item) const
+{
+	return NumBeside() == 0 && HasRoomForThese({Item});
+}
+
+int32 UCataclysmInventoryComponent::PutPiece(const FCataclysmItem& Item, FIntPoint Corner)
+{
+	int32 Slot = Slots.IndexOfByPredicate([](const FCataclysmCarriedSlot& Each) { return SlotIsEmpty(Each.Item); });
+	if (Slot == INDEX_NONE)
+	{
+		Slot = Slots.AddDefaulted();
+	}
+	Slots[Slot] = FCataclysmCarriedSlot();
+	Slots[Slot].Item = Item;
+	Slots[Slot].Column = Corner.X;
+	Slots[Slot].Row = Corner.Y;
+	return Slot;
+}
+
 int32 UCataclysmInventoryComponent::AddItem(const FCataclysmItem& Item)
 {
-	// AN ITEM WITH NO BASE IS NOT AN ITEM. Storing one would fill a slot that
-	// every count in this file would go on reading as free, so the inventory
-	// would report room it does not have.
+	// NO ROOM, AND THE ITEM IS UNTOUCHED: the caller still has it, which is what lets a drop stay on the floor.
+	return !SlotIsEmpty(Item) && HasRoomFor(Item) ? Stow(Item) : INDEX_NONE;
+}
+
+int32 UCataclysmInventoryComponent::Stow(const FCataclysmItem& Item)
+{
 	if (SlotIsEmpty(Item))
 	{
 		return INDEX_NONE;
 	}
-
-	const int32 Slot = FirstFreeSlot();
-	if (Slot == INDEX_NONE)
-	{
-		// NO ROOM, AND THE ITEM IS UNTOUCHED. The caller still has it, which is
-		// what lets a drop stay on the floor rather than being destroyed.
-		return INDEX_NONE;
-	}
-
-	// GEAR NEVER STACKS. Two items of one base carry different affixes, upgrade
-	// levels, sockets and residue, so there is no sense in which they are the
-	// same thing.
-	Slots[Slot] = FCataclysmCarriedSlot();
-	Slots[Slot].Item = Item;
+	TArray<FIntPoint> Corners;
+	PlacesFor({Item}, INDEX_NONE, Corners);
+	const int32 Slot = PutPiece(Item, Corners[0]);
 
 	// AN ITEM ENTERING THE INVENTORY IS ONE OF THE FIVE EVENTS SECTION 6
 	// WRITES ON. What a character is carrying lives in its own record rather
 	// than in the run's, so this is one of the two triggers that writes it.
 	NoteChanged();
 	return Slot;
+}
+
+bool UCataclysmInventoryComponent::ExchangeItemAt(int32 Slot, const TArray<FCataclysmItem>& Arriving)
+{
+	if (ItemAt(Slot) == nullptr)
+	{
+		return false;
+	}
+	TArray<FIntPoint> Corners;
+	PlacesFor(Arriving, Slot, Corners);
+	Slots[Slot] = FCataclysmCarriedSlot();
+	for (int32 Each = 0; Each < Arriving.Num(); ++Each)
+	{
+		if (!SlotIsEmpty(Arriving[Each]))
+		{
+			PutPiece(Arriving[Each], Corners[Each]);
+		}
+	}
+	NoteChanged();
+	return true;
 }
 
 int32 UCataclysmInventoryComponent::StackOfMaterial(FName Material) const
@@ -278,29 +509,125 @@ bool UCataclysmInventoryComponent::AddMaterialsAndGems(const TMap<FName, int32>&
 	return bAdded;
 }
 
-bool UCataclysmInventoryComponent::SwapSlots(int32 First, int32 Second)
+bool UCataclysmInventoryComponent::PlanPutAt(int32 Slot, FIntPoint Corner, int32& OutOther, FIntPoint& OutOtherCorner) const
 {
-	if (!Slots.IsValidIndex(First) || !Slots.IsValidIndex(Second))
+	OutOther = INDEX_NONE;
+	OutOtherCorner = CataclysmBagGrid::Nowhere;
+	const FCataclysmItem* Piece = ItemAt(Slot);
+	const FIntPoint Size = Piece ? CellsOf(*Piece) : FIntPoint(1, 1);
+	if (!Piece || !CataclysmBagGrid::IsInside(Corner, Size))
 	{
 		return false;
 	}
-	if (First == Second)
+
+	for (int32 Column = Corner.X; Column < Corner.X + Size.X; ++Column)
 	{
-		// Putting something back where it came from. Nothing moved, so nothing
-		// is recorded as having changed either.
+		for (int32 Row = Corner.Y; Row < Corner.Y + Size.Y; ++Row)
+		{
+			const int32 Under = PieceAt(FIntPoint(Column, Row));
+			if (Under == INDEX_NONE || Under == Slot || Under == OutOther)
+			{
+				continue;
+			}
+			if (OutOther != INDEX_NONE)
+			{
+				return false; // Two pieces lie there, and a piece changes places with one.
+			}
+			OutOther = Under;
+		}
+	}
+	if (OutOther == INDEX_NONE)
+	{
 		return true;
 	}
 
-	// GEAR SLOTS ONLY, and since #2849 a gear slot holds nothing else, so a swap can never move a stack into a gear
-	// cell: the stacks are not in this array.
-	Slots.Swap(First, Second);
+	// THE OTHER ONE GOES WHERE THIS ONE WAS, or else to the first free place; beside the bag only when this one stood there.
+	CataclysmBagGrid::FGrid Grid = CataclysmBagGrid::GridWithout(Slots, Slot, OutOther);
+	Grid.Take(Corner, Size);
+	const FIntPoint OtherSize = CellsOf(Slots[OutOther].Item);
+	const FIntPoint Was = CataclysmBagGrid::CornerOf(Slots[Slot]);
+	OutOtherCorner = Grid.Fits(Was, OtherSize) ? Was : Grid.TakeFirst(OtherSize);
+	return OutOtherCorner != CataclysmBagGrid::Nowhere || IsBeside(Slot);
+}
 
-	// COUNTED AND RECORDED, because where an item sits is part of what the
-	// save holds. FCataclysmSaveGather writes the slots in order, so two
-	// pieces changing places changes the file even though the bag holds the
-	// same things.
+bool UCataclysmInventoryComponent::CanPutAt(int32 Slot, FIntPoint Corner, int32& OutOther) const
+{
+	FIntPoint OtherCorner;
+	return PlanPutAt(Slot, Corner, OutOther, OtherCorner);
+}
+
+bool UCataclysmInventoryComponent::PutAt(int32 Slot, FIntPoint Corner, int32& OutOther)
+{
+	FIntPoint OtherCorner;
+	if (!PlanPutAt(Slot, Corner, OutOther, OtherCorner))
+	{
+		return false;
+	}
+	if (CataclysmBagGrid::CornerOf(Slots[Slot]) == Corner)
+	{
+		return true; // Put back where it was: nothing moved, so nothing is recorded as having changed.
+	}
+	Slots[Slot].Column = Corner.X;
+	Slots[Slot].Row = Corner.Y;
+	if (OutOther != INDEX_NONE)
+	{
+		Slots[OutOther].Column = OtherCorner.X;
+		Slots[OutOther].Row = OtherCorner.Y;
+	}
+
+	// COUNTED AND RECORDED, because where an item lies is part of what the save holds.
 	NoteChanged();
 	return true;
+}
+
+bool UCataclysmInventoryComponent::Sort()
+{
+	TArray<CataclysmBagGrid::FSortKey> InTheBag;
+	TArray<CataclysmBagGrid::FSortKey> Beside;
+	for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+	{
+		if (!SlotIsEmpty(Slots[Slot].Item))
+		{
+			(IsBeside(Slot) ? Beside : InTheBag).Add(CataclysmBagGrid::SortKeyOf(Slot, Slots[Slot].Item));
+		}
+	}
+	InTheBag.Sort();
+	Beside.Sort();
+	TArray<CataclysmBagGrid::FSortKey> All = InTheBag;
+	All.Append(Beside);
+	All.Sort();
+
+	// EVERYTHING IN ONE ORDER, those beside the bag included; or, when that does not fit, what is in the bag first and
+	// then as many of the others as find a place.
+	for (const bool bTogether : {true, false})
+	{
+		TArray<CataclysmBagGrid::FSortKey> Order = bTogether ? All : InTheBag;
+		if (!bTogether)
+		{
+			Order.Append(Beside);
+		}
+		CataclysmBagGrid::FGrid Grid;
+		TArray<FIntPoint> Corners;
+		bool bFits = true;
+		for (int32 Each = 0; bFits && Each < Order.Num(); ++Each)
+		{
+			Corners.Add(Grid.TakeFirst(Order[Each].Size));
+			bFits = Corners[Each] != CataclysmBagGrid::Nowhere || (!bTogether && Each >= InTheBag.Num());
+		}
+		if (!bFits)
+		{
+			continue;
+		}
+		for (int32 Each = 0; Each < Order.Num(); ++Each)
+		{
+			Slots[Order[Each].Slot].Column = Corners[Each].X;
+			Slots[Order[Each].Slot].Row = Corners[Each].Y;
+		}
+		Held = INDEX_NONE;
+		NoteChanged();
+		return true;
+	}
+	return false;
 }
 
 bool UCataclysmInventoryComponent::HoldSlot(int32 Slot)
@@ -343,8 +670,8 @@ bool UCataclysmInventoryComponent::RemoveItemAt(int32 Slot)
 		return false;
 	}
 
-	// RESET RATHER THAN REMOVE. Taking the entry out of the array would shorten
-	// it, which would move every item after this one into a different slot.
+	// RESET RATHER THAN REMOVE. Taking the entry out of the array would give
+	// every piece after this one another number.
 	Slots[Slot] = FCataclysmCarriedSlot();
 
 	// LEAVING COUNTS AS WELL AS ARRIVING. Section 6 says "an item entering or
@@ -354,36 +681,55 @@ bool UCataclysmInventoryComponent::RemoveItemAt(int32 Slot)
 	return true;
 }
 
-bool UCataclysmInventoryComponent::RestoreSlots(const TArray<FCataclysmCarriedSlot>& Saved)
+void UCataclysmInventoryComponent::RestoreSlots(const TArray<FCataclysmCarriedSlot>& Saved)
 {
-	if (Saved.Num() != SlotCount)
-	{
-		return false;
-	}
-
-	// GEAR STAYS IN ITS CELL; A STACK IN A SAVED SLOT GOES TO ITS STORE, onto what the store holds, and its cell is left
-	// empty (#2849). See the header.
-	Slots.SetNum(SlotCount);
-	for (int32 Slot = 0; Slot < SlotCount; ++Slot)
+	// EACH PIECE KEEPS ITS NUMBER, AND ITS CELLS WHERE THEY ARE GOOD. A STACK IN A SAVED SLOT GOES TO ITS STORE, onto what
+	// the store holds, and its entry is left empty (#2849).
+	Slots.Reset();
+	Slots.SetNum(Saved.Num());
+	CataclysmBagGrid::FGrid Grid;
+	TArray<int32> WithoutCells;
+	TArray<FIntPoint> Sizes;
+	Sizes.Init(FIntPoint(1, 1), Saved.Num());
+	for (int32 Slot = 0; Slot < Saved.Num(); ++Slot)
 	{
 		const FCataclysmCarriedSlot& From = Saved[Slot];
-		Slots[Slot] = FCataclysmCarriedSlot();
-		Slots[Slot].Item = From.Item;
-		if (!SlotIsEmpty(From.Item) || From.Quantity <= 0)
+		if (!SlotIsEmpty(From.Item))
 		{
-			continue;
+			Slots[Slot].Item = From.Item;
+			Sizes[Slot] = CellsOf(From.Item);
+			const FIntPoint Corner = CataclysmBagGrid::CornerOf(From);
+			if (Grid.Fits(Corner, Sizes[Slot]))
+			{
+				Grid.Take(Corner, Sizes[Slot]);
+				Slots[Slot].Column = Corner.X;
+				Slots[Slot].Row = Corner.Y;
+			}
+			else
+			{
+				WithoutCells.Add(Slot);
+			}
 		}
-		if (!From.Material.IsNone())
+		else if (From.Quantity > 0 && !From.Material.IsNone())
 		{
 			PutMaterial(From.Material, From.Quantity);
 		}
-		else if (!From.Gem.IsNone())
+		else if (From.Quantity > 0 && !From.Gem.IsNone())
 		{
 			PutGems(From.Gem, From.GemRarity, From.Quantity);
 		}
 	}
+
+	// THE LARGEST FIRST, so that as few as can be stand beside the bag.
+	WithoutCells.StableSort([&Sizes](int32 A, int32 B) { return CataclysmBagGrid::IsLarger(Sizes[A], Sizes[B]); });
+	for (const int32 Slot : WithoutCells)
+	{
+		const FIntPoint Corner = Grid.TakeFirst(Sizes[Slot]);
+		Slots[Slot].Column = Corner.X;
+		Slots[Slot].Row = Corner.Y;
+	}
+	Held = INDEX_NONE;
 	++Changes;
-	return true;
 }
 
 void UCataclysmInventoryComponent::RestoreStacks(const TArray<FCataclysmCarriedSlot>& Materials,
@@ -410,10 +756,8 @@ void UCataclysmInventoryComponent::RestoreStacks(const TArray<FCataclysmCarriedS
 
 void UCataclysmInventoryComponent::RemoveEverything()
 {
-	for (FCataclysmCarriedSlot& Slot : Slots)
-	{
-		Slot = FCataclysmCarriedSlot();
-	}
+	Slots.Reset();
+	Held = INDEX_NONE;
 	MaterialStacks.Reset();
 	GemStacks.Reset();
 

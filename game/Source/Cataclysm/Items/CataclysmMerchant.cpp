@@ -15,6 +15,7 @@
 #include "Engine/DataTable.h"
 #include "HAL/PlatformTime.h"
 #include "Items/CataclysmInventoryComponent.h"
+#include "Items/CataclysmWearing.h"
 #include "Misc/DateTime.h"
 #include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
@@ -30,7 +31,6 @@ const TCHAR* UCataclysmMerchant::NoCharacterRefusal = TEXT("No character is play
 const TCHAR* UCataclysmMerchant::WeaponSlot = TEXT("Weapon");
 const TCHAR* UCataclysmMerchant::NothingForSaleRefusal = TEXT("There is nothing for sale there.");
 const TCHAR* UCataclysmMerchant::BoughtAlreadyRefusal = TEXT("That piece has been bought already.");
-const TCHAR* UCataclysmMerchant::BagFullRefusal = TEXT("Your bag is full. Make room in it first.");
 const TCHAR* UCataclysmMerchant::NoGoldToPayRefusal = TEXT("There is no gold balance to pay from.");
 const TCHAR* UCataclysmMerchant::NoSaleRefusal = TEXT("There is no sale there to buy back.");
 
@@ -67,7 +67,7 @@ TArray<int32> UCataclysmMerchant::CarriedPiecesOf(const ACataclysmPlayerCharacte
 	{
 		return Cells;
 	}
-	for (int32 Cell = 0; Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
+	for (int32 Cell = 0; Cell < Bag->GetSlots().Num(); ++Cell)
 	{
 		const FCataclysmItem* Item = Bag->ItemAt(Cell);
 		if (Item != nullptr && !UCataclysmInventoryComponent::SlotIsEmpty(*Item))
@@ -368,7 +368,13 @@ ACataclysmPlayerState* UCataclysmMerchant::StateIn(const UObject* WorldContext)
 	return Character != nullptr ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 }
 
-FString UCataclysmMerchant::PaymentRefusal(const UObject* WorldContext, int64 Price)
+FString UCataclysmMerchant::NoRoomRefusal(const FCataclysmItem& Item, const UCataclysmInventoryComponent* Bag)
+{
+	return UCataclysmWearing::NoRoomLine(UCataclysmForge::NameOf(Item, UCataclysmItemModifiers::LoadBaseTable(),
+																 UCataclysmDropRoll::LoadAffixTable()), Bag);
+}
+
+FString UCataclysmMerchant::PaymentRefusal(const UObject* WorldContext, int64 Price, const FCataclysmItem& Item)
 {
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(WorldContext);
 	const UCataclysmInventoryComponent* Bag = Character != nullptr ? Character->GetInventory() : nullptr;
@@ -376,9 +382,9 @@ FString UCataclysmMerchant::PaymentRefusal(const UObject* WorldContext, int64 Pr
 	{
 		return NoCharacterRefusal;
 	}
-	if (Bag->IsFull())
+	if (!Bag->HasRoomFor(Item))
 	{
-		return BagFullRefusal;
+		return NoRoomRefusal(Item, Bag);
 	}
 	int64 Held = 0;
 	if (!UCataclysmGameInstance::GoldHeldBy(WorldContext, Held))
@@ -415,7 +421,7 @@ bool UCataclysmMerchant::PayAndCarry(const UObject* WorldContext, const FCatacly
 		Undo();
 		bool bIntoTheCharacter = false;
 		UCataclysmGameInstance::AddGoldFor(WorldContext, Price, bIntoTheCharacter);
-		OutMessage = BagFullRefusal;
+		OutMessage = NoRoomRefusal(Item, Bag);
 		return false;
 	}
 	// THE ACCOUNT RECORD when the gold came from there; the bag, and a Solo Self-Found character's own gold, are in the
@@ -455,7 +461,7 @@ bool UCataclysmMerchant::Buy(const UObject* WorldContext, int32 StockIndex, int6
 		return false;
 	}
 	const int64 Price = BuyPriceAt(State->GetMerchantStockTier());
-	OutMessage = PaymentRefusal(WorldContext, Price);
+	OutMessage = PaymentRefusal(WorldContext, Price, State->GetMerchantStock()[StockIndex].Item);
 	if (!OutMessage.IsEmpty())
 	{
 		return false;
@@ -501,7 +507,7 @@ bool UCataclysmMerchant::BuyBack(const UObject* WorldContext, int32 SaleIndex, i
 	}
 	// THE PRICE IT SOLD FOR, so selling and buying back never makes or loses gold.
 	const FCataclysmMerchantSale Sale = State->GetMerchantBuyBack()[SaleIndex];
-	OutMessage = PaymentRefusal(WorldContext, Sale.Price);
+	OutMessage = PaymentRefusal(WorldContext, Sale.Price, Sale.Item);
 	if (!OutMessage.IsEmpty())
 	{
 		return false;

@@ -28,6 +28,7 @@
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * The merchant's stock, buying, buying back and their saving. Crafting slice 5, approved by the owner on 2026-12-17:
@@ -89,7 +90,7 @@ namespace CataclysmMerchantStockTest
 	/** The cell of the bag holding a piece the same as `Item`, or INDEX_NONE. */
 	int32 CellHolding(const UCataclysmInventoryComponent& Bag, const FCataclysmItem& Item)
 	{
-		for (int32 Cell = 0; Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
+		for (int32 Cell = 0; Cell < Bag.GetSlots().Num(); ++Cell)
 		{
 			const FCataclysmItem* Held = Bag.ItemAt(Cell);
 			if (Held != nullptr && !UCataclysmInventoryComponent::SlotIsEmpty(*Held) && SamePiece(*Held, Item))
@@ -639,16 +640,13 @@ bool FCataclysmMerchantBuyFullBagTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	for (int32 Cell = 0; Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
-	{
-		Scene.Bag()->AddItem(PieceAt(1, Cell % 10));
-	}
-	TestTrue(TEXT("CONTROL: the bag is full"), Scene.Bag()->IsFull());
+	CataclysmTestBag::Fill(*Scene.Bag());
+	TestTrue(TEXT("CONTROL: the bag is full"), CataclysmTestBag::IsFull(*Scene.Bag()));
 	GiveStock(*Scene.State, {PieceAt(3, 0)}, 1);
 	int64 Gold = 0;
 	FString Message;
 	TestFalse(TEXT("**the purchase is refused**"), FMerchant::Buy(Scene.World, 0, Gold, Message));
-	TestEqual(TEXT("**with the full bag's sentence**"), Message, FString(FMerchant::BagFullRefusal));
+	TestEqual(TEXT("**with the full bag's sentence**"), Message, FMerchant::NoRoomRefusal(PieceAt(3, 0)));
 	TestEqual(TEXT("**no gold was taken**"), Scene.State->GetOwnGold(), static_cast<int64>(5000));
 	TestFalse(TEXT("**the piece is not bought**"), Scene.State->GetMerchantStock()[0].bBought);
 	return true;
@@ -958,13 +956,10 @@ bool FCataclysmMerchantBuyBackRefusedTest::RunTest(const FString&)
 	TestEqual(TEXT("no gold was taken"), Scene.State->GetOwnGold(), static_cast<int64>(499));
 
 	Scene.State->SetOwnGold(5000);
-	for (int32 Index = 0; Index < UCataclysmInventoryComponent::SlotCount; ++Index)
-	{
-		Scene.Bag()->AddItem(PieceAt(1, Index % 10));
-	}
-	TestTrue(TEXT("CONTROL: the bag is full"), Scene.Bag()->IsFull());
+	CataclysmTestBag::Fill(*Scene.Bag());
+	TestTrue(TEXT("CONTROL: the bag is full"), CataclysmTestBag::IsFull(*Scene.Bag()));
 	TestFalse(TEXT("**with a full bag, refused**"), FMerchant::BuyBack(Scene.World, 0, Gold, Message));
-	TestEqual(TEXT("with the full bag's sentence"), Message, FString(FMerchant::BagFullRefusal));
+	TestEqual(TEXT("with the full bag's sentence"), Message, FMerchant::NoRoomRefusal(Scene.State->GetMerchantBuyBack()[0].Item));
 	TestEqual(TEXT("no gold was taken"), Scene.State->GetOwnGold(), static_cast<int64>(5000));
 	TestEqual(TEXT("**the sale is still on the list**"), Scene.State->GetMerchantBuyBack().Num(), 1);
 	return true;

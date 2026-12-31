@@ -23,6 +23,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * Tests for what ends up on the dungeon floor when something dies.
@@ -791,13 +792,8 @@ bool FCataclysmMaterialPickupTest::RunTest(const FString& Parameters)
 
 	// A FULL GEAR TAB STILL TAKES A MATERIAL IT IS NOT CARRYING.
 	Inventory->RemoveEverything();
-	for (int32 N = 0; N < UCataclysmInventoryComponent::SlotCount; ++N)
-	{
-		FCataclysmItem Filler;
-		Filler.Base = FName(*FString::Printf(TEXT("Filler%d"), N));
-		Inventory->AddItem(Filler);
-	}
-	if (!TestTrue(TEXT("set-up: the gear tab is full"), Inventory->IsFull())
+	CataclysmTestBag::Fill(*Inventory);
+	if (!TestTrue(TEXT("set-up: the gear tab is full"), CataclysmTestBag::IsFull(*Inventory))
 		|| !TestEqual(TEXT("set-up: and no material is carried"), Inventory->CountOfMaterial(Mote), 0))
 	{
 		return false;
@@ -819,7 +815,7 @@ bool FCataclysmMaterialPickupTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("so it leaves the floor"), IsValid(Taken));
 	TestEqual(TEXT("and one of it is carried"),
 		Inventory->CountOfMaterial(Mote), 1);
-	TestTrue(TEXT("and the gear tab is still full"), Inventory->IsFull());
+	TestTrue(TEXT("and the gear tab is still full"), CataclysmTestBag::IsFull(*Inventory));
 
 	return true;
 }

@@ -524,7 +524,7 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 {
 	TArray<FString> Files = {UCataclysmCastEffect::SystemAssetPath,		 UCataclysmGroundEffect::SystemAssetPath,
 			UCataclysmImpactEffect::SystemAssetPath,	 UCataclysmProjectileEffect::SystemAssetPath,
-			UCataclysmStrikeEffect::SystemAssetPath,	 FCataclysmFallingArrow::MeshPath,
+			UCataclysmStrikeEffect::SystemAssetPath,	 FCataclysmFallingArrow::MeshPath, FCataclysmShotModels::BoltPath,
 			FCataclysmShotModels::BoulderPath,			 FCataclysmShotModels::PotionBottlePath,
 			FCataclysmShotModels::SwordPath,			 FCataclysmShotModels::CometPath,
 			ACataclysmTelegraphMarker::HazardMaterialPath, ACataclysmTelegraphMarker::HazardFloorMaterialPath,
@@ -540,7 +540,7 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			UCataclysmDropRoll::GoldTableAssetPath};
 	Files.Append(ACataclysmHurtingFloor::Files());
 	Files.Append(UCataclysmWeaponMeshes::AllAssetPaths(UCataclysmWeaponMeshes::LoadTable()));
-	Files.Add(UCataclysmWhipRopeComponent::MeshPath);
+	Files.Append(UCataclysmWhipRopeComponent::MeshPaths());
 	// AND HOW A BODY SETS ONE DOWN, the same movement whatever the damage type, so its row is under `Device` alone.
 	const FName SetsDown[] = {FName(Device)};
 	Files.Append(FilesOf(SetsDown));

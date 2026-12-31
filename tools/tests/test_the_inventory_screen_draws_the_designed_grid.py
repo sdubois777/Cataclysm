@@ -5,27 +5,25 @@ WHY THIS IS CHECKED FROM PYTHON. Issue #731 drew the carried inventory and issue
 integration compiles no C++ at all, so the automation tests in
 `game/Source/Cataclysm/Tests/CataclysmInventoryScreenTests.cpp` never run on a
 pull request. Reading the source as text does. That is the same arrangement
-`tools/tests/test_carried_inventory_is_forty_eight_slots.py` uses for the
+`tools/tests/test_the_carried_bag_is_twenty_by_twelve_cells.py` uses for the
 capacity, and its header says why.
 
 WHAT IS CHECKED, AND EACH IS A THING THAT COULD DRIFT SILENTLY.
 
-**The grid's shape is read from the store, not copied.** The design fixes four
-rows of twelve, `UCataclysmInventoryComponent` already holds those two numbers,
+**The grid's shape is read from the store, not copied.** The design fixes twelve
+rows of twenty, `UCataclysmInventoryComponent` already holds those two numbers,
 and a second copy would be a second answer.
 
-**The frame's thickness is the drop names' ladder, not a second one.** The
-Interface Colour section of `docs/Cataclysm_GDD_v2.md` requires the frame to
-differ by shape as well as by colour, and gives one pixel a rung. A ladder
-written again here could drift from the one used on the dungeon floor.
+**The bag's cells are one picture and not 240 widgets**, and a piece is one cell
+of the widget however many cells of the bag it covers.
 
-**The requirement itself is still in the design document.** If that sentence is
-rewritten, the reason the thickness exists stops holding and this file should be
-revisited rather than quietly still passing.
+**The colours of the rarities are one table**, which the limits of the design page
+are checked on in `test_the_inventory_screen_is_readable.py`.
 
-**The widget ships no content asset and builds its own tree.** That was the
-project owner's choice on 2026-08-19 over a generated widget Blueprint, so that
-every size and colour stays readable in a diff.
+**The widget builds its own tree.** That was the project owner's choice on
+2026-08-19 over a generated widget Blueprint, so that every size and colour stays
+readable in a diff. Since 2026-12-31 four pictures lie behind it: the panel, the
+grid, a piece's ground and the sort button.
 
 **The tree is built in the one place that works.** `NativeConstruct` runs after
 Slate has already taken the root, so a tree built there never appears at all, and
@@ -74,40 +72,28 @@ def flat(path: pathlib.Path) -> str:
 
 
 def test_the_grid_shape_is_read_from_the_store() -> None:
-    """Twelve columns and four rows come from UCataclysmInventoryComponent."""
+    """Twenty columns and twelve rows come from UCataclysmInventoryComponent."""
     for path in (SCREEN_CPP, WIDGET_CPP):
         text = read(path)
-        name = path.relative_to(REPO_ROOT).as_posix()
-
-        assert "UCataclysmInventoryComponent::" in text, (
-            f"{name} does not read anything from UCataclysmInventoryComponent. "
-            f"The design fixes the carried grid at four rows of twelve and the "
-            f"store already holds both numbers; a copy is a second answer that "
-            f"can disagree with it.")
-
-    assert "UCataclysmInventoryComponent::Columns" in read(SCREEN_CPP)
-    assert "UCataclysmInventoryComponent::Rows" in read(SCREEN_CPP)
-    assert "UCataclysmInventoryComponent::Columns" in read(WIDGET_CPP), (
-        "CataclysmInventoryWidget.cpp does not read "
-        "UCataclysmInventoryComponent::Columns, so the row and column a cell "
-        "goes into is worked out from a number written here instead.")
-    assert "UCataclysmInventoryComponent::SlotCount" in read(WIDGET_CPP), (
-        "CataclysmInventoryWidget.cpp does not build "
-        "UCataclysmInventoryComponent::SlotCount cells.")
+        for number in ("Columns", "Rows"):
+            assert f"UCataclysmInventoryComponent::{number}" in text, (
+                f"{path.name} does not read UCataclysmInventoryComponent::{number}. The "
+                f"store holds the grid's shape; a copy is a second answer that can "
+                f"disagree with it.")
 
 
 def test_the_grid_writes_no_second_copy_of_its_shape() -> None:
-    """No bare 12 or 4 standing in for the grid's shape.
+    """No bare 20 or 12 standing in for the grid's shape.
 
     THE NUMBERS ARE LOOKED FOR ONLY WHERE THEY WOULD BE A SHAPE. A literal 4.0f
-    in a layout is ordinary arithmetic; `= 12` or `= 4` assigned to something is
+    in a layout is ordinary arithmetic; `= 20` or `= 12` assigned to something is
     what a copied grid dimension looks like.
     """
     for path in (SCREEN_CPP, WIDGET_CPP):
         offenders = [
             line.strip()
             for line in read(path).splitlines()
-            if re.search(r"(Columns|Rows|SlotCount)\s*=\s*(4|12|48)\b", line)
+            if re.search(r"\b(Columns|Rows)\s*=\s*(12|20)\b", line)
         ]
         assert not offenders, (
             f"{path.relative_to(REPO_ROOT).as_posix()} assigns the grid's shape "
@@ -115,62 +101,30 @@ def test_the_grid_writes_no_second_copy_of_its_shape() -> None:
             f"UCataclysmInventoryComponent:\n  " + "\n  ".join(offenders))
 
 
-def test_the_frame_thickness_is_the_drop_names_ladder() -> None:
+def test_the_empty_cells_are_one_picture() -> None:
+    """240 widgets for 240 mostly empty cells cost a frame its time and show nothing the picture does not."""
+    text = read(WIDGET_CPP)
+    assert "T_Inventory_Grid" in text
+    assert not re.search(r"Columns\s*\*\s*UCataclysmInventoryComponent::Rows;", text), (
+        "CataclysmInventoryWidget.cpp counts through every cell of the bag, as if it built one widget for each.")
+
+
+def test_a_cells_colours_come_from_the_one_table() -> None:
+    """A colour written anywhere else would be a palette the design page knows nothing about."""
     text = read(SCREEN_CPP)
-
-    # THE OPEN PARENTHESIS IS REQUIRED, or the first name below also matches
-    # every call to the second: NameBorderThicknessFor is a prefix of
-    # NameBorderThicknessForMaterialTier, so the plain substring test passed a
-    # build where the gear ladder had been replaced by a hand-written one. That
-    # is the same trap the drop-name tests hit and it was found here by breaking
-    # the guard on purpose.
-    for function in ("NameBorderThicknessFor(",
-                     "NameBorderThicknessForMaterialTier("):
-        assert f"UCataclysmDropPickup::{function}" in text, (
-            f"CataclysmInventoryScreen.cpp does not call "
-            f"UCataclysmDropPickup::{function}. The border thickness on an "
-            f"inventory frame and on a drop's name on the floor are the same "
-            f"ladder for the same item, and writing it twice lets the two "
-            f"drift. Issue #718 put the ladder there.")
+    assert "namespace CataclysmCellColours" in text, "the table of the rarities' colours is gone or renamed"
+    assert "CellColoursFor(" in read(WIDGET_CPP), "the widget decides a cell's colours itself"
 
 
-def test_the_frame_colours_come_from_the_two_palettes() -> None:
-    """The gear rarity ramp and the material tier ramp, both from their tables.
-
-    A colour written into the screen as a hex value would be a third palette
-    that the design document knows nothing about.
-    """
-    text = read(SCREEN_CPP)
-
-    assert "UCataclysmDropSpawner::ColourFor" in text, (
-        "CataclysmInventoryScreen.cpp does not call "
-        "UCataclysmDropSpawner::ColourFor, so an inventory frame does not take "
-        "its colour from the gear rarity table.")
-    assert "UCataclysmDropRoll::MaterialColourFor" in text, (
-        "CataclysmInventoryScreen.cpp does not call "
-        "UCataclysmDropRoll::MaterialColourFor, so a crafting material's frame "
-        "does not take its colour from the material tier table.")
-
-
-def test_the_design_still_requires_a_second_channel_on_a_frame() -> None:
-    """The sentence the thickness answers to.
-
-    If this is ever rewritten, the reason an inventory frame carries a thickness
-    at all stops holding, and this file should be revisited rather than quietly
-    still passing.
-    """
+def test_the_design_names_the_inventory_frame_as_a_rarity_surface() -> None:
     text = flat(GDD)
-
     assert ("the frame and the drop marker must differ by shape or motion as "
             "well as by colour") in text, (
         "The Interface Colour section of docs/Cataclysm_GDD_v2.md no longer "
-        "requires a frame to differ by shape or motion as well as by colour. "
-        "That requirement is why an inventory frame's thickness is its rarity.")
-
-    assert "inventory frames" in text, (
-        "docs/Cataclysm_GDD_v2.md no longer names inventory frames as a "
-        "surface the gear rarity colours appear on. That sentence is why the "
-        "screen colours a frame at all.")
+        "asks for a second sign beside the colour.")
+    assert "the tooltip names the rarity in words instead" in text, (
+        "docs/Cataclysm_GDD_v2.md no longer says what the second sign is on the "
+        "inventory grid, where the frame's thickness stopped being it on 2026-12-31.")
 
 
 def test_the_module_depends_on_all_three_widget_modules() -> None:
@@ -191,12 +145,11 @@ def test_the_module_depends_on_all_three_widget_modules() -> None:
             f"enough. Issue #735.")
 
 
-def test_the_widget_builds_its_own_tree_and_ships_no_asset() -> None:
-    """No widget Blueprint, and no image asset behind the frames.
+def test_the_widget_builds_its_own_tree() -> None:
+    """No widget Blueprint.
 
     The project owner chose a C++ tree over a generated asset on 2026-08-19, so
-    that every size and colour stays readable in a diff. A tree that started
-    loading assets would give that up without anything saying so.
+    that every size and colour stays readable in a diff.
     """
     text = read(WIDGET_CPP)
 
@@ -213,26 +166,13 @@ def test_the_widget_builds_its_own_tree_and_ships_no_asset() -> None:
         "UUserWidget::RebuildWidget falls back to an empty SSpacer when it is "
         "unset, so the screen would open and show nothing at all.")
 
-    # A HOLLOW FRAME WITH NO IMAGE. FSlateColorBrush fills a rectangle with a
-    # colour and no texture, which is what lets a frame of any thickness be
-    # drawn as one filled rectangle inside another.
-    assert "FSlateColorBrush" in text, (
-        "CataclysmInventoryWidget.cpp no longer uses FSlateColorBrush. That is "
-        "what fills a rectangle with a colour and no texture; anything else "
-        "needs an image asset, which this screen deliberately does not have.")
-
-    for loader in ("FObjectFinder", "LoadObject<UTexture",
-                   "SetBrushFromTexture", "SetBrushFromMaterial",
-                   "SetBrushFromAsset"):
-        assert loader not in text, (
-            f"CataclysmInventoryWidget.cpp uses {loader}, so the screen now "
-            f"needs a content asset. The project owner chose a C++ tree with no "
-            f"asset on 2026-08-19; if that changed, this test should change "
-            f"with it rather than be deleted.")
+    # A PICTURE IS READ THROUGH THE READY ASSETS AND NEVER WAITED FOR: a load in a tick stops the game for it.
+    for loader in ("FObjectFinder", "LoadObject<", "LoadSynchronous"):
+        assert loader not in text, f"CataclysmInventoryWidget.cpp uses {loader}: read it with FCataclysmReadyAssets"
 
 
 def test_the_tree_is_built_where_it_actually_appears() -> None:
-    """In RebuildWidget, and not in NativeConstruct.
+    """In RebuildWidget, and not in NativeConstruct, which only makes the figure's stage.
 
     NativeConstruct runs after Slate has already taken the widget's root, so a
     tree built there never appears and nothing reports it. That trap is recorded
@@ -245,10 +185,12 @@ def test_the_tree_is_built_where_it_actually_appears() -> None:
         "CataclysmInventoryWidget.cpp does not override RebuildWidget, which is "
         "the only place a C++ widget tree can be built and still appear.")
 
-    assert "NativeConstruct" not in text, (
-        "CataclysmInventoryWidget.cpp mentions NativeConstruct. That runs after "
-        "Slate has taken the root, so a tree built there never appears on "
-        "screen and nothing says so. Build it in RebuildWidget.")
+    construct = body_of(text, "::NativeConstruct()")
+    for building in ("BuildTree", "ConstructWidget", "RootWidget"):
+        assert building not in construct, (
+            f"NativeConstruct uses {building}. It runs after Slate has taken the "
+            f"root, so a tree built there never appears on screen and nothing "
+            f"says so. Build it in RebuildWidget.")
 
 
 def test_the_cells_can_be_hovered_but_the_widget_does_not_eat_the_click() -> None:
@@ -271,7 +213,7 @@ def test_the_cells_can_be_hovered_but_the_widget_does_not_eat_the_click() -> Non
     WHY THIS TEST CHANGED ON 2026-08-22. It used to require
     `HitTestInvisible`, which applies to the whole subtree. The tool tips of
     issue #733 merged under it and **could never be shown**: the text was written
-    onto all 48 cells every time the contents changed and Slate had no reason to
+    onto every cell every time the contents changed and Slate had no reason to
     ask for any of it. Eleven automation tests covering the wording all passed,
     because the wording was right. No test in this project can watch a widget
     draw -- the automation command passes `-nullrhi`, which is issue #559 -- so
@@ -287,29 +229,10 @@ def test_the_cells_can_be_hovered_but_the_widget_does_not_eat_the_click() -> Non
         "itself starts consuming mouse events and the controller's click guard "
         "stops being the thing that decides. Issue #735.")
 
-    # THE OPPOSITE MISTAKE, AND IT IS NOT CAUGHT BY THE CHECK ABOVE, because
-    # SelfHitTestInvisible could be set on one widget while the tree's root was
-    # set to something that swallows the whole subtree.
-    #
-    # SINCE ISSUE #2849 TWO FUNCTIONS HIDE ON PURPOSE, and only they: `ShowTab` collapses the two tabs' grids that are
-    # not shown, and `RefreshStacks` hides the gems tab's cells past its last stack. Neither touches the root. Their
-    # bodies are taken out before the search, so anything else that hides is still caught.
-    for allowed in ("void UCataclysmInventoryWidget::ShowTab(", "void UCataclysmInventoryWidget::RefreshStacks("):
-        start = text.index(allowed)
-        opening = text.index("{", start)
-        depth = 0
-        for index in range(opening, len(text)):
-            depth += {"{": 1, "}": -1}.get(text[index], 0)
-            if depth == 0:
-                text = text[:start] + text[index + 1:]
-                break
-    for swallowing in ("ESlateVisibility::HitTestInvisible",
-                       "ESlateVisibility::Collapsed",
-                       "ESlateVisibility::Hidden"):
-        assert swallowing not in text, (
-            f"CataclysmInventoryWidget.cpp sets {swallowing}, which applies to "
-            f"the whole subtree and stops every cell taking part in hit testing. "
-            f"A Slate tool tip is only offered on a widget that does.")
+    # THE OPPOSITE MISTAKE: a cell's frame that takes no part in hit testing shows no tool tip.
+    cell = body_of(text, "UCataclysmInventoryWidget::MakeCell(")
+    assert "bTakesPartInHitTesting" in cell, (
+        "MakeCell no longer separates the cells that show a tool tip from the piece on the cursor, which must not.")
 
 
 def test_a_click_on_the_panel_is_not_a_move_order() -> None:
@@ -325,7 +248,7 @@ def test_a_click_on_the_panel_is_not_a_move_order() -> None:
     # in the file passed a build where the press handler had stopped calling it,
     # because the function's own definition still carried the name. Found by
     # breaking this guard on purpose.
-    assert "bPressBeganOnInterface = CursorIsOverInterface();" in controller, (
+    assert "bPressBeganOnInterface = CursorIsOverInterface() || HoldsAPieceOnTheCursor();" in controller, (
         "ACataclysmPlayerController::Input_MoveToCursorStarted no longer asks "
         "whether the cursor is over an open screen. Without that, clicking a "
         "grid cell orders the character to walk to the floor behind the panel. "
@@ -379,17 +302,15 @@ def test_every_judgement_the_screen_makes_is_outside_the_widget() -> None:
     reporting a loss of coverage: the automation command runs with -nullrhi and
     nothing that reaches the screen can be watched.
 
-    IT IS SHORTER THAN IT WAS BEFORE THE PORT, and that is the port working
-    rather than cover being lost. Where the panel sat, where each cell sat, how a
-    label broke into lines and whether a point was over the panel were arithmetic
-    the canvas needed; Slate does all four, so there is nothing left to judge.
     """
     header = read(SCREEN_HEADER)
 
-    for judgement in ("CellSizeFor", "LabelFontSizeFor", "LabelFor",
-                      "QuantityTextFor", "ColourFor", "BorderThicknessFor",
-                      "HeaderTextFor", "HeldSlotToDraw", "CellLookFor",
-                      "FrameColourFor", "TextShownFor", "HeldItemTopLeftFor"):
+    for judgement in ("LandingCornerFor", "LandingBoxFor", "LandingColourFor",
+                      "BesidePlaceFor", "LabelFontSizeFor", "LabelFor",
+                      "QuantityTextFor", "CellColoursFor", "FrameThicknessFor",
+                      "CountLineFor", "BesideLineFor", "SortLineFor",
+                      "HeldSlotToDraw", "CellLookFor", "TextShownFor",
+                      "HeldItemTopLeftFor"):
         assert re.search(rf"\b{judgement}\s*\(", header), (
             f"UCataclysmInventoryScreen no longer declares {judgement}. Every "
             f"judgement the inventory screen makes lives outside the widget so "
@@ -422,15 +343,15 @@ def test_the_held_item_is_drawn_without_rebuilding_anything() -> None:
     and Slate closes and re-opens it until it never shows. Building or adding
     a widget every frame would be the same mistake for the whole cell.
 
-    SO THE TWO PER-FRAME FUNCTIONS ARE READ FOR WHAT THEY MUST NOT DO, and the
-    cell they write is checked to be built once, with the tree, and to take no
+    SO THE PER-FRAME FUNCTION IS READ FOR WHAT IT MUST NOT DO, and the
+    cell it writes is checked to be built once, with the tree, and to take no
     part in hit testing, or the cell under a held item could never show its own
     tool tip. No test can watch any of this draw, because the automation
     command passes -nullrhi (issue #559), so the source is what is checked.
     """
     text = read(WIDGET_CPP)
 
-    for definition in ("::RefreshHeldItem(", "::PlaceHeldItem("):
+    for definition in ("::PlaceHeldItem(",):
         body = body_of(text, definition)
         for forbidden in ("ConstructWidget", "MakeCell(", "SetToolTip",
                           "AddChild", "RemoveFromParent"):
@@ -451,7 +372,7 @@ def test_the_held_item_is_drawn_without_rebuilding_anything() -> None:
     # WHAT IS DRAWN, AND WHERE, ARE THE SCREEN'S JUDGEMENTS, which the
     # automation tests in CataclysmHeldItemTests.cpp cover.
     for call in ("FScreen::HeldSlotToDraw(", "FScreen::CellLookFor(",
-                 "FScreen::FrameColourFor(", "FScreen::TextShownFor(",
+                 "FScreen::TextShownFor(", "FScreen::LandingColourFor(",
                  "FScreen::HeldItemTopLeftFor("):
         assert call in text, (
             f"CataclysmInventoryWidget.cpp no longer calls {call.rstrip('(')}, "

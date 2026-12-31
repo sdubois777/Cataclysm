@@ -6,13 +6,14 @@ the lists of colours, the hairstyles, and the small pictures on the buttons of t
     python tools/player_body_film.py <worktree root> <a new or empty folder> --lists [--plugins MetaHumanCharacter,MetaHumanCrowd]
     python tools/player_body_film.py <worktree root> <a new or empty folder> --hairs [--plugins MetaHumanCharacter,MetaHumanCrowd]
     python tools/player_body_film.py <worktree root> <a new or empty folder> --buttons [--kinds Face,Neck]
+    python tools/player_body_film.py <worktree root> <a new or empty folder> --gear
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build of this branch and after
 `tools/generate_slider_bodies.py` and `tools/generate_player_looks.py` have made the bodies and what a look chooses. The game is
 started once, without a window and without sound, with `-CataclysmPlayerBodies=<folder>` (`CataclysmPlayerBodies.cpp` says what is in
 each picture) and quits by itself. Only a game this script started is ever ended by it.
 
-IT FILMS ONE OF FIVE THINGS, and which is said by `--sliders`, `--people`, `--lists`, `--hairs` or `--buttons`. WITHOUT ONE OF THEM it prints this,
+IT FILMS ONE OF SIX THINGS, and which is said by `--sliders`, `--people`, `--lists`, `--hairs`, `--buttons` or `--gear`. WITHOUT ONE OF THEM it prints this,
 starts nothing and answers 2: the game films nothing without one either, and says so as an error.
 
 IT TAKES NOTHING WHILE SOMEBODY PLAYS (`body_shots.py`). It answers 0 only when the game said it was done and logged no error.
@@ -29,6 +30,12 @@ its place on a two-handed weapon in every two-handed basic attack, feet against 
 the trunk, and what the morph targets cost on the graphics card. Nothing in it fails the run.
 
 CATACLYSM_SHOTS_SIZE=1280x720 takes the pictures at another size than the one named here.
+
+WITH `--gear` IT FILMS PEOPLE IN GEAR (`CataclysmPlayerFigure::WornOf`, `Geared` in `CataclysmPlayerBodies.cpp`), at 2560 x 1080 in the
+sandbox's sun: the thinnest and the heaviest man and woman in the whole iron set, and a man and a woman with the helm alone, the
+chest piece alone and the boots alone over the linen. Of each: `gear_<who>_figure.png`, `_behind.png` (three quarters from behind)
+and `_game.png` (as the game's camera sees it). `gear.jpg` lays them side by side, a row a view. The run does not count when the
+game says that somebody "does not wear" a piece.
 
 WITH `--people` IT FILMS SIX PEOPLE AS A LOOK MAKES THEM (`tools/generate_player_looks.py`, `CataclysmPlayerFigure::Dress`): every face
 once, each at another place of the sliders and with another hair, hair colour, skin tone and eye colour, at 2560 x 1080, in the
@@ -78,10 +85,12 @@ from effect_shots import EDITOR, outside_the_repository
 MAP = "/Game/Maps/L_Sandbox"
 SAID = "PLAYER BODIES"
 MOST_SECONDS = 2700.0
+#: The views of somebody in gear, as `TheGear` in `CataclysmPlayerBodies.cpp` names them.
+GEAR_VIEWS = ("figure", "behind", "game")
 
 
 def command(root: pathlib.Path, folder: pathlib.Path, size: str, plugins: tuple = (), sliders: bool = False, people: bool = False,
-            lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "") -> str:
+            lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "", gear: bool = False) -> str:
     """The line the game is started with. `plugins` are engine plug-ins the project leaves off; the looks' materials are copies of our own
     and need none. Without one of the five that say what to film, the game films nothing and says so as an error.
     `kinds` names the kinds of button pictures to film, with commas; empty is all."""
@@ -94,6 +103,7 @@ def command(root: pathlib.Path, folder: pathlib.Path, size: str, plugins: tuple 
             + (" -CataclysmPlayerBodiesSliders -NoTextureStreaming" if sliders else "") + (" -CataclysmPlayerBodiesPeople -NoTextureStreaming" if people else "")
             + (" -CataclysmPlayerBodiesLists -NoTextureStreaming" if lists else "") + (" -CataclysmPlayerBodiesHairs -NoTextureStreaming" if hairs else "")
             + (" -CataclysmPlayerBodiesButtons -NoTextureStreaming" if buttons else "") + (f" -CataclysmPlayerBodiesButtonKinds={kinds}" if buttons and kinds else "")
+            + (" -CataclysmPlayerBodiesGear -NoTextureStreaming" if gear else "")
             + (f" -EnablePlugins={','.join(plugins)}" if plugins else ""))
 
 
@@ -111,15 +121,15 @@ def said(log: str) -> list[str]:
 
 def verdict(lines: list[str]) -> list[str]:
     """Why the run does not count; empty when it does."""
-    wrong = [line for line in lines if "FAILED" in line or "is not there" in line or "has no mesh" in line]
+    wrong = [line for line in lines if "FAILED" in line or "is not there" in line or "has no mesh" in line or "does not wear" in line]
     return wrong if any(line.startswith(f"{SAID}: done") for line in lines) else [*wrong, "the game never said it was done"]
 
 
 def play(root: pathlib.Path, folder: pathlib.Path, plugins: tuple = (), sliders: bool = False, people: bool = False,
-         lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "") -> str:
+         lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "", gear: bool = False) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
-    size = PEOPLE_SIZE if people or lists else SIX_SIZE if sliders or buttons else "1280x720"
-    game = subprocess.Popen(command(root, folder, os.environ.get("CATACLYSM_SHOTS_SIZE", size), plugins, sliders, people, lists, hairs, buttons, kinds))
+    size = PEOPLE_SIZE if people or lists or gear else SIX_SIZE if sliders or buttons else "1280x720"
+    game = subprocess.Popen(command(root, folder, os.environ.get("CATACLYSM_SHOTS_SIZE", size), plugins, sliders, people, lists, hairs, buttons, kinds, gear))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
         time.sleep(1)
@@ -355,17 +365,37 @@ def button_pictures(folder: pathlib.Path, lines: list[str]) -> tuple[list[pathli
     return written, wrong
 
 
+def gear_sheet(folder: pathlib.Path) -> pathlib.Path:
+    """`gear.jpg`: everybody the game filmed in gear side by side, a row a view, each cut to the figure's middle third."""
+    from PIL import Image
+
+    who = sorted({one.name[len("gear_"):-len("_figure.png")] for one in folder.glob("gear_*_figure.png")})
+    cells = [[Image.open(folder / f"gear_{name}_{view}.png").convert("RGB") for name in who if (folder / f"gear_{name}_{view}.png").exists()] for view in GEAR_VIEWS]
+    cells = [[one.crop((one.width * 3 // 8, 0, one.width * 5 // 8, one.height)) for one in row] for row in cells if row]
+    sheet = Image.new("RGB", (max(sum(one.width for one in row) for row in cells), sum(row[0].height for row in cells)))
+    down = 0
+    for row in cells:
+        across = 0
+        for one in row:
+            sheet.paste(one, (across, down))
+            across += one.width
+        down += row[0].height
+    sheet.save(folder / "gear.jpg", quality=88)
+    return folder / "gear.jpg"
+
+
 def main(words: list[str]) -> int:
     hairs, words = "--hairs" in words, [word for word in words if word != "--hairs"]
     buttons, words = "--buttons" in words, [word for word in words if word != "--buttons"]
     people, words = "--people" in words, [word for word in words if word != "--people"]
     lists, words = "--lists" in words, [word for word in words if word != "--lists"]
     sliders, words = "--sliders" in words, [word for word in words if word != "--sliders"]
+    gear, words = "--gear" in words, [word for word in words if word != "--gear"]
     asked = {"--plugins": "", "--kinds": ""}
     while len(words) >= 4 and words[-2] in asked:
         asked[words[-2]], words = words[-1], words[:-2]
-    # WITHOUT ONE OF THE FIVE THE GAME FILMS NOTHING, and says so only after it has started: said here, before anything is started.
-    if len(words) != 2 or not (sliders or people or lists or hairs or buttons):
+    # WITHOUT ONE OF THE SIX THE GAME FILMS NOTHING, and says so only after it has started: said here, before anything is started.
+    if len(words) != 2 or not (sliders or people or lists or hairs or buttons or gear):
         print(__doc__)
         return 2
     root, folder = (pathlib.Path(word).resolve() for word in words)
@@ -378,7 +408,7 @@ def main(words: list[str]) -> int:
         return 3
     lines = said(play(root, folder, tuple(one for one in asked["--plugins"].split(",") if one), sliders,
                       **({"people": True} if people else {}), **({"lists": True} if lists else {}), **({"hairs": True} if hairs else {}),
-                      **({"buttons": True, "kinds": asked["--kinds"]} if buttons else {})))
+                      **({"buttons": True, "kinds": asked["--kinds"]} if buttons else {}), **({"gear": True} if gear else {})))
     print("\n".join(lines))
     print("\n".join(str(one) for one in sorted(folder.glob("*.png"))))
     for scene in sorted({one.parent for one in folder.glob("*/0000.png")}):
@@ -395,6 +425,8 @@ def main(words: list[str]) -> int:
         print("\n".join(str(one) for one in people_sheets(folder)))
     if hairs:
         print("\n".join(str(one) for one in hair_sheets(folder)))
+    if gear:
+        print(gear_sheet(folder))
     if lists:
         sheets, measured = list_sheets(folder)
         print("\n".join(str(one) for one in sheets))

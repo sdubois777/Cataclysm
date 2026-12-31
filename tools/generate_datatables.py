@@ -4223,15 +4223,6 @@ def weapon_meshes(book) -> list[dict]:
                     f"Write 0 for a mesh whose origin is already its grip."
                 ) from exc
 
-        # HOW MANY TIMES AS THICK IT IS DRAWN ACROSS ITS LENGTH, which stays. The pack's spear was a hair from the game's camera (2026-12-30).
-        thickness = _cell(raw, headers, "Thickness")
-        try:
-            thickness_value = float(thickness)
-        except (TypeError, ValueError) as exc:
-            raise DataError(f"{where}: Thickness is {thickness!r}, which is not a number.\nWrite 1 for a mesh as thick as the pack authored.") from exc
-        if thickness_value <= 0.0:
-            raise DataError(f"{where}: Thickness is {thickness_value}, and it has to be above zero. Write 1 for a mesh as thick as the pack authored.")
-
         out.append({
             "Name": key_of[name],
             "BaseName": name,
@@ -4241,7 +4232,6 @@ def weapon_meshes(book) -> list[dict]:
             "Mesh": "" if mesh == DRAWS_NOTHING else mesh,
             "Scale": scale_value,
             **grip,
-            "Thickness": thickness_value,
         })
 
     missing = sorted({type_base for _, _, type_base in keys} - covered)

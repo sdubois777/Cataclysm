@@ -86,8 +86,9 @@ def test_the_question_is_about_the_slot_pressed_and_its_yes_wears_it_there() -> 
 
 
 def test_a_refused_press_is_shown_on_the_screen() -> None:
-    report = function_body(read_code(CONTROLLER), "void ACataclysmPlayerController::ReportInventoryPress(")
-    assert "const FString Line = UCataclysmInventoryScreen::PressLineFor(Result);" in report, (
+    report = function_body(squeeze(read_code(CONTROLLER)), "void ACataclysmPlayerController::ReportInventoryPress( ECataclysmWearResult "
+                                                           "Result, int32 CarriedSlot, ECataclysmGearSlot GearSlot) const")
+    assert "const FString Line = UCataclysmInventoryScreen::PressLineFor(Result, WithoutRoom);" in report, (
         "a press's answer is no longer worded by UCataclysmInventoryScreen::PressLineFor")
     assert "InventoryScreen->ShowPressLine(Line," in report, "a press's answer is no longer shown on the screen"
 

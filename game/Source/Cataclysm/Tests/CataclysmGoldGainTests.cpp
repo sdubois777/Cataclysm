@@ -260,19 +260,19 @@ bool FCataclysmGoldGainSaleTest::RunTest(const FString&)
 			FString Message;
 			const bool bSold = UCataclysmMerchant::Sell(Scene.World, Cell, Gold, Message);
 			const int64 AfterSale = Held(Scene);
-			const int32 FreeAfterSale = Scene.Bag()->NumFreeSlots();
+			const int32 CarriedAfterSale = Scene.Bag()->NumItems();
 			const TArray<FCataclysmMerchantSale>& Sales = Scene.State->GetMerchantBuyBack();
 			const int64 Listed = Sales.Num() > 0 ? Sales[0].Price : -1;
 			int64 BackGold = -1;
 			FString BackMessage;
 			const bool bBack = bWorn && UCataclysmMerchant::BuyBack(Scene.World, 0, BackGold, BackMessage);
 			const int64 AfterBack = Held(Scene);
-			const int32 FreeAfterBack = Scene.Bag()->NumFreeSlots();
+			const int32 CarriedAfterBack = Scene.Bag()->NumItems();
 			Printed += FString::Printf(TEXT("[%s %s: sold %d for %lld '%s', held %lld, listed %lld; back %d for %lld '%s', "
-											"held %lld, free %d -> %d] "),
+											"held %lld, carried %d -> %d] "),
 									   KindName(bSolo), bWorn ? TEXT("worn") : TEXT("control"), bSold ? 1 : 0, Gold,
 									   *Message, AfterSale, Listed, bBack ? 1 : 0, BackGold, *BackMessage, AfterBack,
-									   FreeAfterSale, FreeAfterBack);
+									   CarriedAfterSale, CarriedAfterBack);
 
 			const FString Kind = FString::Printf(TEXT("%s, %s: "), KindName(bSolo), bWorn ? TEXT("worn") : TEXT("CONTROL"));
 			TestTrue(Kind + TEXT("**the sale goes through**"), bSold);
@@ -284,7 +284,7 @@ bool FCataclysmGoldGainSaleTest::RunTest(const FString&)
 				TestTrue(Kind + TEXT("**bought back**"), bBack);
 				TestEqual(Kind + TEXT("for nothing"), BackGold, static_cast<int64>(0));
 				TestEqual(Kind + TEXT("the balance is still unchanged"), AfterBack, static_cast<int64>(1000));
-				TestEqual(Kind + TEXT("and the piece is in the bag again"), FreeAfterBack, FreeAfterSale - 1);
+				TestEqual(Kind + TEXT("and the piece is in the bag again"), CarriedAfterBack, CarriedAfterSale + 1);
 			}
 			else
 			{

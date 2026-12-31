@@ -7,22 +7,24 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
 #include "Items/CataclysmInventoryComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestBag.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
  * Tests for what a character carries. Issue #714.
  *
- * WHAT THE INTERESTING CASE IS, AND IT IS NOT ADDING AN ITEM. The design's rule
- * is that the inventory is 48 slots and that an item which will not fit **stays
- * on the floor**: there is no way out of a dungeon partway through, so a full
- * inventory is a choice about what is worth carrying rather than a trip to town.
- * That makes the refusal the behaviour worth guarding, because a refusal that
+ * WHAT THE INTERESTING CASE IS, AND IT IS NOT ADDING AN ITEM. The bag is 20
+ * cells by 12 since 2026-12-31, a piece takes the cells of its base, and one
+ * that does not fit **stays on the floor**: there is no way out of a dungeon
+ * partway through, so a full bag is a choice about what is worth carrying. That
+ * makes the refusal the behaviour worth guarding, because a refusal that
  * silently succeeded would destroy the item and look like a successful pick-up.
  *
  * THE SIZE IS CHECKED FROM PYTHON AS WELL, by
- * `tools/tests/test_carried_inventory_is_forty_eight_slots.py`, which reads the
- * constants out of the header as text and compares them against the design
+ * `tools/tests/test_the_carried_bag_is_twenty_by_twelve_cells.py`, which reads
+ * the constants out of the header as text and compares them against the design
  * document. Continuous integration compiles no C++, so the tests in this file do
  * not run on a pull request and that one does.
  */
@@ -40,8 +42,21 @@ namespace CataclysmInventoryTest
 		return NewObject<UCataclysmInventoryComponent>(GetTransientPackage());
 	}
 
+	/** A slot of an old save: a piece, and no cells. */
+	FCataclysmCarriedSlot SavedPiece(const TCHAR* Base)
+	{
+		FCataclysmCarriedSlot Slot;
+		Slot.Item = CataclysmTestBag::PieceOf(Base);
+		return Slot;
+	}
+
+	FIntPoint CornerOf(const UCataclysmInventoryComponent& Bag, int32 Slot)
+	{
+		return FIntPoint(Bag.GetSlots()[Slot].Column, Bag.GetSlots()[Slot].Row);
+	}
+
 	/**
-	 * An item that is distinguishable from every other one this file makes.
+	 * An item that is distinguishable from every other one this file makes. No table has its base, so it is one cell.
 	 *
 	 * THE BASE IS WHAT MAKES A SLOT NOT EMPTY, so it is what has to differ; the
 	 * upgrade level rides along so a test can tell one stored item from another
@@ -61,139 +76,254 @@ namespace CataclysmInventoryTest
 // ---------------------------------------------------------------------------
 
 /**
- * It holds 48 and refuses the 49th, leaving that item with its caller.
+ * Twenty greatswords of twelve cells fill the 240, and then not even a ring is taken.
  *
- * THE REFUSAL IS THE POINT. `AddItem` answering INDEX_NONE is what lets the drop
- * stay on the floor. If it ever answered a slot number here, the 49th item would
- * overwrite something a player had chosen to carry.
+ * THE REFUSAL IS THE POINT. `AddItem` answering INDEX_NONE is what lets the drop stay on the floor.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryHoldsFortyEightTest,
-	"Cataclysm.Inventory.ItHoldsFortyEightAndRefusesTheFortyNinth",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryFullTest,
+	"Cataclysm.Inventory.TwentyGreatswordsFillItAndARingIsRefused",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmInventoryHoldsFortyEightTest::RunTest(const FString&)
+bool FCataclysmInventoryFullTest::RunTest(const FString&)
 {
 	using namespace CataclysmInventoryTest;
 
-	UCataclysmInventoryComponent* Inventory = MakeInventory();
-	if (!TestNotNull(TEXT("inventory"), Inventory))
+	UCataclysmInventoryComponent* Bag = MakeInventory();
+	TestEqual(TEXT("twenty cells wide"), UCataclysmInventoryComponent::Columns, 20);
+	TestEqual(TEXT("and twelve high"), UCataclysmInventoryComponent::Rows, 12);
+	TestEqual(TEXT("nothing is carried to begin with"), Bag->NumItems(), 0);
+
+	const FCataclysmItem Greatsword = CataclysmTestBag::PieceOf(TEXT("Weapon_Greatsword"));
+	const FCataclysmItem Ring = CataclysmTestBag::PieceOf(TEXT("Ring_Band"));
+	for (int32 N = 0; N < 20; ++N)
 	{
-		return false;
+		TestTrue(TEXT("there is room for a greatsword"), Bag->HasRoomFor(Greatsword));
+		TestEqual(FString::Printf(TEXT("greatsword %d is piece %d"), N, N), Bag->AddItem(Greatsword), N);
+		TestEqual(FString::Printf(TEXT("column by column, each from the top: greatsword %d"), N), CornerOf(*Bag, N), FIntPoint(N / 2 * 2, N % 2 * 6));
 	}
+	TestEqual(TEXT("all 240 cells are taken"), Bag->NumCellsUsed(), 240);
 
-	TestEqual(TEXT("the design's 48 slots"),
-		UCataclysmInventoryComponent::SlotCount, 48);
-	TestEqual(TEXT("four rows"), UCataclysmInventoryComponent::Rows, 4);
-	TestEqual(TEXT("of twelve"), UCataclysmInventoryComponent::Columns, 12);
+	const int32 Before = Bag->ChangeCount();
+	TestFalse(TEXT("there is no room for a ring"), Bag->HasRoomFor(Ring));
+	TestEqual(TEXT("and it is refused"), Bag->AddItem(Ring), INDEX_NONE);
+	TestEqual(TEXT("which changed nothing"), Bag->ChangeCount(), Before);
+	TestEqual(TEXT("the twenty are still carried"), Bag->NumItems(), 20);
 
-	// EVERY SLOT EXISTS FROM THE START, empty. A store that grew as items
-	// arrived would make slot 30 unaddressable until 30 items had been carried.
-	TestEqual(TEXT("48 slots exist before anything is carried"),
-		Inventory->GetSlots().Num(), 48);
-	TestEqual(TEXT("and none of them holds anything"), Inventory->NumItems(), 0);
-	TestEqual(TEXT("so all 48 are free"), Inventory->NumFreeSlots(), 48);
-	TestFalse(TEXT("an empty inventory is not full"), Inventory->IsFull());
-	TestEqual(TEXT("the first free slot is the first slot"),
-		Inventory->FirstFreeSlot(), 0);
-
-	// FILLED IN ORDER, so the slot each item lands in is predictable.
-	for (int32 N = 0; N < 48; ++N)
-	{
-		TestEqual(FString::Printf(TEXT("item %d goes into slot %d"), N, N),
-			Inventory->AddItem(ItemNumber(N)), N);
-	}
-
-	TestEqual(TEXT("48 items are carried"), Inventory->NumItems(), 48);
-	TestEqual(TEXT("no slot is free"), Inventory->NumFreeSlots(), 0);
-	TestTrue(TEXT("the inventory is full"), Inventory->IsFull());
-	TestEqual(TEXT("there is no first free slot"),
-		Inventory->FirstFreeSlot(), INDEX_NONE);
-
-	// THE 49TH. Refused, and nothing about the inventory changed.
-	const FCataclysmItem Refused = ItemNumber(1000);
-	TestEqual(TEXT("the 49th item is refused"),
-		Inventory->AddItem(Refused), INDEX_NONE);
-	TestEqual(TEXT("and the inventory still holds 48"),
-		Inventory->NumItems(), 48);
-	TestEqual(TEXT("and is still 48 slots long"),
-		Inventory->GetSlots().Num(), 48);
-
-	// AND THE REFUSED ITEM IS NOWHERE IN IT. Counting to 48 would still pass if
-	// the new item had replaced one that was already carried.
-	bool bRefusedIsStored = false;
-	for (const FCataclysmCarriedSlot& Stored : Inventory->GetSlots())
-	{
-		bRefusedIsStored = bRefusedIsStored || Stored.Item.Base == Refused.Base;
-	}
-	TestFalse(TEXT("the refused item did not overwrite a carried one"),
-		bRefusedIsStored);
-
-	// AND EVERY ITEM THAT WAS ACCEPTED IS STILL THE ONE THAT WENT IN.
-	for (int32 N = 0; N < 48; ++N)
-	{
-		const FCataclysmItem* Stored = Inventory->ItemAt(N);
-		if (!TestNotNull(FString::Printf(TEXT("slot %d holds something"), N), Stored))
-		{
-			return false;
-		}
-		TestEqual(FString::Printf(TEXT("slot %d holds item %d"), N, N),
-			Stored->Base, ItemNumber(N).Base);
-	}
-
+	// A PIECE THAT LEAVES MAKES ROOM FOR WHAT FITS THERE, AND THE OTHERS KEEP THEIR NUMBERS AND THEIR CELLS.
+	TestTrue(TEXT("the sixth leaves"), Bag->RemoveItemAt(5));
+	TestNull(TEXT("its number holds nothing"), Bag->ItemAt(5));
+	TestEqual(TEXT("the seventh lies where it lay"), CornerOf(*Bag, 6), FIntPoint(6, 0));
+	TestFalse(TEXT("a two-handed weapon and a ring do not both fit"), Bag->HasRoomForThese({Greatsword, Ring}));
+	TestTrue(TEXT("CONTROL: a chest piece, a sword and a dagger do"), Bag->HasRoomForThese({
+		CataclysmTestBag::PieceOf(TEXT("Chest_Cuirass")), CataclysmTestBag::PieceOf(TEXT("Weapon_Sword")),
+		CataclysmTestBag::PieceOf(TEXT("Weapon_Dagger"))}));
+	TestEqual(TEXT("a ring takes the number and the first cell that are free"), Bag->AddItem(Ring), 5);
+	TestEqual(TEXT("there"), CornerOf(*Bag, 5), FIntPoint(4, 6));
 	return true;
 }
 
 /**
- * A gap left by a removal is refilled before the end of the grid is used.
- *
- * WHY THE LOWEST FREE SLOT RATHER THAN THE NEXT ONE ALONG. A cursor that only
- * moved forward would leave a full inventory permanently full: dropping one item
- * would free slot 5 and the next pick-up would still find nothing after slot 47.
+ * The first free place, where a piece fits past a smaller gap.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryRefillsGapsTest,
-	"Cataclysm.Inventory.AGapIsRefilledBeforeTheEndOfTheGrid",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryFirstPlaceTest,
+	"Cataclysm.Inventory.APieceTakesTheFirstPlaceItFitsIn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmInventoryRefillsGapsTest::RunTest(const FString&)
+bool FCataclysmInventoryFirstPlaceTest::RunTest(const FString&)
 {
 	using namespace CataclysmInventoryTest;
 
-	UCataclysmInventoryComponent* Inventory = MakeInventory();
-	if (!TestNotNull(TEXT("inventory"), Inventory))
+	UCataclysmInventoryComponent* Bag = MakeInventory();
+	const auto Add = [Bag](const TCHAR* Base) { return CornerOf(*Bag, Bag->AddItem(CataclysmTestBag::PieceOf(Base))); };
+	TestEqual(TEXT("a staff of 1 by 6"), Add(TEXT("Weapon_Staff")), FIntPoint(0, 0));
+	TestEqual(TEXT("a sword of 1 by 3 under it"), Add(TEXT("Weapon_Sword")), FIntPoint(0, 6));
+	TestEqual(TEXT("a helm of 2 by 2 under that, over two columns"), Add(TEXT("Head_Helm")), FIntPoint(0, 9));
+	TestEqual(TEXT("a ring in the one cell left of the first column"), Add(TEXT("Ring_Band")), FIntPoint(0, 11));
+	TestEqual(TEXT("a greatsword past the helm"), Add(TEXT("Weapon_Greatsword")), FIntPoint(1, 0));
+	TestEqual(TEXT("and a belt of 2 by 1 under the greatsword"), Add(TEXT("Belt_Girdle")), FIntPoint(1, 6));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A bag from before places were kept, and what does not fit
+// ---------------------------------------------------------------------------
+
+/**
+ * A saved bag of 48 slots without places is laid out largest first, and what does not fit stands beside the bag: it is not lost,
+ * nothing is picked up while it stands there, and it can still leave or be put in.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryOldSaveTest,
+	"Cataclysm.Inventory.AnOldSaveLosesNothingAndWhatDoesNotFitStandsBesideTheBag",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmInventoryOldSaveTest::RunTest(const FString&)
+{
+	using namespace CataclysmInventoryTest;
+
+	// THE WORST OLD BAG: 48 GREATSWORDS, 576 CELLS. Twenty fit.
+	UCataclysmInventoryComponent* Bag = MakeInventory();
+	TArray<FCataclysmCarriedSlot> Saved;
+	Saved.Init(SavedPiece(TEXT("Weapon_Greatsword")), 48);
+	Bag->RestoreSlots(Saved);
+	TestEqual(TEXT("all 48 are carried"), Bag->NumItems(), 48);
+	TestEqual(TEXT("28 of them beside the bag"), Bag->NumBeside(), 28);
+	TestEqual(TEXT("and the bag is full"), Bag->NumCellsUsed(), 240);
+
+	// SAVED AGAIN AND LOADED AGAIN, they are where they were.
+	const TArray<FCataclysmCarriedSlot> Again = Bag->GetSlots();
+	Bag->RestoreSlots(Again);
+	TestEqual(TEXT("saved and loaded again, 48"), Bag->NumItems(), 48);
+	TestEqual(TEXT("and 28 beside it"), Bag->NumBeside(), 28);
+	for (int32 Slot = 0; Slot < 48; ++Slot)
 	{
-		return false;
+		TestEqual(FString::Printf(TEXT("piece %d is where it was"), Slot), CornerOf(*Bag, Slot), FIntPoint(Again[Slot].Column, Again[Slot].Row));
 	}
 
-	for (int32 N = 0; N < 48; ++N)
+	// NOTHING NEW IS PICKED UP WHILE ONE STANDS THERE, though a ring would fit.
+	int32 InTheBag = INDEX_NONE;
+	int32 Beside = INDEX_NONE;
+	for (int32 Slot = 0; Slot < 48; ++Slot)
 	{
-		Inventory->AddItem(ItemNumber(N));
+		(Bag->IsBeside(Slot) ? Beside : InTheBag) = Slot;
 	}
-	TestTrue(TEXT("full before anything is removed"), Inventory->IsFull());
+	Bag->RemoveItemAt(InTheBag);
+	TestEqual(TEXT("a ring is refused though there is room"), Bag->AddItem(CataclysmTestBag::PieceOf(TEXT("Ring_Band"))), INDEX_NONE);
+	int32 Other = INDEX_NONE;
+	TestTrue(TEXT("one from beside the bag is put into the gap"), Bag->PutAt(Beside, FIntPoint(Again[InTheBag].Column, Again[InTheBag].Row), Other));
+	TestEqual(TEXT("so 27 are left there"), Bag->NumBeside(), 27);
 
-	TestTrue(TEXT("slot 5 gave something up"), Inventory->RemoveItemAt(5));
-	TestEqual(TEXT("47 items are left"), Inventory->NumItems(), 47);
-	TestFalse(TEXT("and it is no longer full"), Inventory->IsFull());
-	TestEqual(TEXT("the gap is the first free slot"),
-		Inventory->FirstFreeSlot(), 5);
-	TestNull(TEXT("the emptied slot holds nothing"), Inventory->ItemAt(5));
+	// LARGEST FIRST: rings saved before a chest piece do not take its place, and each piece keeps its number.
+	UCataclysmInventoryComponent* Mixed = MakeInventory();
+	Saved.Init(FCataclysmCarriedSlot(), 48);
+	Saved[0] = SavedPiece(TEXT("Ring_Band"));
+	Saved[9] = SavedPiece(TEXT("Weapon_Sword"));
+	Saved[47] = SavedPiece(TEXT("Chest_Cuirass"));
+	Mixed->RestoreSlots(Saved);
+	TestEqual(TEXT("three pieces"), Mixed->NumItems(), 3);
+	TestEqual(TEXT("the chest piece first"), CornerOf(*Mixed, 47), FIntPoint(0, 0));
+	TestEqual(TEXT("then the sword"), CornerOf(*Mixed, 9), FIntPoint(0, 3));
+	TestEqual(TEXT("then the ring"), CornerOf(*Mixed, 0), FIntPoint(0, 6));
 
-	// THE ITEMS AFTER THE GAP DID NOT MOVE. Removing by shortening the array
-	// would have slid item 6 into slot 5 and every later item down one, which a
-	// player looking at a grid would see as their inventory rearranging itself.
-	const FCataclysmItem* AfterTheGap = Inventory->ItemAt(6);
-	if (!TestNotNull(TEXT("slot 6 still holds something"), AfterTheGap))
+	// SAVED PLACES THAT CANNOT ALL BE KEPT, as when a base has grown since: one keeps its own and the other gets a new one.
+	Saved.Reset();
+	for (const FIntPoint& Corner : {FIntPoint(4, 4), FIntPoint(5, 5), FIntPoint(19, 11)})
 	{
-		return false;
+		FCataclysmCarriedSlot Slot = SavedPiece(TEXT("Head_Helm"));
+		Slot.Column = Corner.X;
+		Slot.Row = Corner.Y;
+		Saved.Add(Slot);
 	}
-	TestEqual(TEXT("slot 6 still holds item 6"),
-		AfterTheGap->Base, ItemNumber(6).Base);
-	TestEqual(TEXT("and the store is still 48 long"),
-		Inventory->GetSlots().Num(), 48);
+	Mixed->RestoreSlots(Saved);
+	TestEqual(TEXT("three helms"), Mixed->NumItems(), 3);
+	TestEqual(TEXT("in twelve cells"), Mixed->NumCellsUsed(), 12);
+	TestEqual(TEXT("the first keeps its place"), CornerOf(*Mixed, 0), FIntPoint(4, 4));
+	TestEqual(TEXT("the one that would cover it gets another"), CornerOf(*Mixed, 1), FIntPoint(0, 0));
+	TestEqual(TEXT("and so does the one half outside"), CornerOf(*Mixed, 2), FIntPoint(0, 2));
+	return true;
+}
 
-	TestEqual(TEXT("the next item goes into the gap"),
-		Inventory->AddItem(ItemNumber(500)), 5);
-	TestTrue(TEXT("and the inventory is full again"), Inventory->IsFull());
+// ---------------------------------------------------------------------------
+// The sort button
+// ---------------------------------------------------------------------------
 
+/**
+ * One press, one order: the largest first, then by slot, then the rarest, then by name; every piece keeps its number and what stood
+ * beside the bag goes in when there is room. When the order does not fit, nothing moves.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventorySortTest,
+	"Cataclysm.Inventory.SortingLaysTheLargestFirstAndLosesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmInventorySortTest::RunTest(const FString&)
+{
+	using namespace CataclysmInventoryTest;
+
+	UCataclysmInventoryComponent* Bag = MakeInventory();
+	const auto Put = [Bag](const TCHAR* Base, FIntPoint Corner, int32 Affixes = 0)
+	{
+		FCataclysmItem Item = CataclysmTestBag::PieceOf(Base);
+		Item.Affixes.SetNum(Affixes);
+		int32 Other = INDEX_NONE;
+		const int32 Slot = Bag->AddItem(Item);
+		Bag->PutAt(Slot, Corner, Other);
+		return Slot;
+	};
+	const int32 Ring = Put(TEXT("Ring_Band"), FIntPoint(19, 11));
+	const int32 Boots = Put(TEXT("Boots_Sabatons"), FIntPoint(12, 6));
+	const int32 PlainHelm = Put(TEXT("Head_Helm"), FIntPoint(9, 9));
+	const int32 RareHelm = Put(TEXT("Head_Hood"), FIntPoint(6, 0), 3);
+	const int32 Circlet = Put(TEXT("Head_Circlet"), FIntPoint(14, 0));
+	const int32 Staff = Put(TEXT("Weapon_Staff"), FIntPoint(17, 0));
+	const int32 Greatsword = Put(TEXT("Weapon_Greatsword"), FIntPoint(4, 6));
+
+	Bag->HoldSlot(Ring);
+	TestTrue(TEXT("it sorts"), Bag->Sort());
+	TestFalse(TEXT("and nothing is on the cursor after it"), Bag->IsHolding());
+	TestEqual(TEXT("seven pieces"), Bag->NumItems(), 7);
+	TestEqual(TEXT("the greatsword first, 2 by 6"), CornerOf(*Bag, Greatsword), FIntPoint(0, 0));
+	TestEqual(TEXT("then the staff, 1 by 6"), CornerOf(*Bag, Staff), FIntPoint(0, 6));
+	TestEqual(TEXT("then of 2 by 2 the rarest helm"), CornerOf(*Bag, RareHelm), FIntPoint(1, 6));
+	TestEqual(TEXT("the Circlet before the Helm, by name"), CornerOf(*Bag, Circlet), FIntPoint(1, 8));
+	TestEqual(TEXT("then the Helm"), CornerOf(*Bag, PlainHelm), FIntPoint(1, 10));
+	TestEqual(TEXT("the boots after the helms, by slot"), CornerOf(*Bag, Boots), FIntPoint(2, 0));
+	TestEqual(TEXT("and the ring in the first gap"), CornerOf(*Bag, Ring), FIntPoint(2, 2));
+
+	// ONCE MORE CHANGES NOTHING.
+	const TArray<FCataclysmCarriedSlot> Sorted = Bag->GetSlots();
+	Bag->Sort();
+	for (int32 Slot = 0; Slot < Sorted.Num(); ++Slot)
+	{
+		TestEqual(FString::Printf(TEXT("sorted twice, piece %d stays"), Slot), CornerOf(*Bag, Slot), FIntPoint(Sorted[Slot].Column, Sorted[Slot].Row));
+	}
+
+	// WHAT STOOD BESIDE THE BAG GOES IN WHEN THE SORT MAKES ROOM.
+	UCataclysmInventoryComponent* Crowded = MakeInventory();
+	int32 Other = INDEX_NONE;
+	Crowded->PutAt(Crowded->AddItem(ItemNumber(1)), FIntPoint(9, 5), Other);
+	while (Crowded->AddItem(CataclysmTestBag::PieceOf(TEXT("Weapon_Greatsword"))) != INDEX_NONE)
+	{
+	}
+	const int32 Beside = Crowded->Stow(CataclysmTestBag::PieceOf(TEXT("Weapon_Greatsword")));
+	const int32 Carried = Crowded->NumItems();
+	TestTrue(TEXT("set-up: one greatsword stands beside the bag"), Crowded->IsBeside(Beside));
+	Crowded->RemoveItemAt(1);
+	Crowded->Sort();
+	TestEqual(TEXT("sorted, none does"), Crowded->NumBeside(), 0);
+	TestEqual(TEXT("and all are carried"), Crowded->NumItems(), Carried - 1);
+	return true;
+}
+
+/**
+ * A piece of gear can be exchanged for those that come off on a bag with no free cell, and never more is beside the bag after it
+ * than before.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryExchangeTest,
+	"Cataclysm.Inventory.WhatComesOffTakesTheCellsOfWhatGoesOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmInventoryExchangeTest::RunTest(const FString&)
+{
+	using namespace CataclysmInventoryTest;
+	using CataclysmTestBag::PieceOf;
+
+	UCataclysmInventoryComponent* Bag = MakeInventory();
+	const int32 Greatsword = Bag->AddItem(PieceOf(TEXT("Weapon_Greatsword")));
+	CataclysmTestBag::Fill(*Bag);
+	const int32 Changes = Bag->ChangeCount();
+	TestTrue(TEXT("a sword and a shield fit where the greatsword lay"),
+		Bag->HasRoomForThese({PieceOf(TEXT("Weapon_Sword")), PieceOf(TEXT("Weapon_Shield"))}, Greatsword));
+	TestTrue(TEXT("and are exchanged for it"), Bag->ExchangeItemAt(Greatsword, {PieceOf(TEXT("Weapon_Sword")), PieceOf(TEXT("Weapon_Shield"))}));
+	TestEqual(TEXT("in one change, so that one record is written"), Bag->ChangeCount(), Changes + 1);
+	TestEqual(TEXT("twenty-one pieces"), Bag->NumItems(), 21);
+	TestEqual(TEXT("none beside the bag"), Bag->NumBeside(), 0);
+
+	// ONE FROM BESIDE THE BAG: what comes off may stand there in its stead, and nothing else may.
+	const int32 Beside = Bag->Stow(PieceOf(TEXT("Weapon_Greatsword")));
+	TestTrue(TEXT("set-up: a greatsword stands beside the bag"), Bag->IsBeside(Beside));
+	TestTrue(TEXT("one may come off for it"), Bag->HasRoomForThese({PieceOf(TEXT("Weapon_Warhammer"))}, Beside));
+	TestFalse(TEXT("but not two"), Bag->HasRoomForThese({PieceOf(TEXT("Weapon_Warhammer")), PieceOf(TEXT("Weapon_Greataxe"))}, Beside));
+	Bag->ExchangeItemAt(Beside, {PieceOf(TEXT("Weapon_Warhammer"))});
+	TestEqual(TEXT("one stands there, as before"), Bag->NumBeside(), 1);
 	return true;
 }
 
@@ -227,8 +357,7 @@ bool FCataclysmInventoryRefusesANonItemTest::RunTest(const FString&)
 	TestEqual(TEXT("an item with no base is refused"),
 		Inventory->AddItem(FCataclysmItem()), INDEX_NONE);
 	TestEqual(TEXT("and nothing is carried"), Inventory->NumItems(), 0);
-	TestEqual(TEXT("and all 48 slots are still free"),
-		Inventory->NumFreeSlots(), 48);
+	TestEqual(TEXT("and no cell is taken"), Inventory->NumCellsUsed(), 0);
 
 	// AN ITEM CARRYING EVERYTHING BUT A BASE IS STILL NOT AN ITEM. Affixes and
 	// sockets do not make one, because nothing can name or value a piece whose
@@ -356,12 +485,11 @@ bool FCataclysmInventoryKeepsTheWholeItemTest::RunTest(const FString&)
 	TestEqual(TEXT("and which damage type it covers"),
 		Stored->Affixes[0].DamageTypes.Num(), 1);
 
-	// EMPTYING EVERYTHING LEAVES 48 EMPTY SLOTS, not zero slots.
+	// EMPTYING EVERYTHING.
 	Inventory->AddItem(ItemNumber(2));
 	Inventory->RemoveEverything();
 	TestEqual(TEXT("nothing is carried"), Inventory->NumItems(), 0);
-	TestEqual(TEXT("and the grid is still 48 slots"),
-		Inventory->GetSlots().Num(), 48);
+	TestEqual(TEXT("and no cell is taken"), Inventory->NumCellsUsed(), 0);
 
 	return true;
 }
@@ -371,7 +499,7 @@ bool FCataclysmInventoryKeepsTheWholeItemTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * The player character has an inventory, empty, with all 48 slots.
+ * The player character has an inventory, and it is empty.
  *
  * WHY THIS EXISTS SEPARATELY FROM EVERYTHING ABOVE. Every other test in this
  * file builds the component directly, so all of them would still pass if nothing
@@ -409,7 +537,6 @@ bool FCataclysmPlayerCarriesAnInventoryTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("with 48 slots"), Inventory->GetSlots().Num(), 48);
 	TestEqual(TEXT("carrying nothing"), Inventory->NumItems(), 0);
 
 	// AND IT WORKS ON THE PAWN, not only in isolation.
@@ -429,12 +556,12 @@ bool FCataclysmPlayerCarriesAnInventoryTest::RunTest(const FString&)
  * Every crafting material of one kind is one stack however many are held, and no
  * stack takes a gear slot.
  *
- * WHY IT MATTERS. A Cataclysm Boss averages 24 materials against a 48-slot bag,
+ * WHY IT MATTERS. A Cataclysm Boss averages 24 materials,
  * so without stacking one kill could fill half of it with dust and leave no room
  * for the gear the same kill dropped. The project owner decided on 2026-08-19
  * that all crafting materials stack (issue #717), and on 2026-11-22 that they
  * live in a materials tab of their own, one stack per material with no limit,
- * so the 48 slots hold gear only (issue #2849).
+ * so the bag's cells hold gear only (issue #2849).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMaterialsStackTest,
 	"Cataclysm.Inventory.CraftingMaterialsStackIntoOneSlot",
@@ -473,8 +600,7 @@ bool FCataclysmMaterialsStackTest::RunTest(const FString&)
 	TestEqual(TEXT("twenty-four are carried"),
 		Inventory->CountOfMaterial(Mote), 24);
 	TestEqual(TEXT("in one stack"), Inventory->GetMaterialStacks().Num(), 1);
-	TestEqual(TEXT("so all forty-eight gear slots are still free"),
-		Inventory->NumFreeSlots(), 48);
+	TestEqual(TEXT("so no cell is taken"), Inventory->NumCellsUsed(), 0);
 
 	// A DIFFERENT MATERIAL IS A DIFFERENT STACK. Four materials share tier 1 and
 	// a Corrupted Mote is not a Whispering Ash; stacking by tier would merge
@@ -562,7 +688,7 @@ bool FCataclysmGearDoesNotStackTest::RunTest(const FString&)
 	TestEqual(TEXT("and its quantity"), Stack.Quantity, 7);
 	TestEqual(TEXT("still three gear slots are used"), Inventory->NumItems(), 3);
 	TestNull(TEXT("the next gear slot reads as no gear"), Inventory->ItemAt(3));
-	TestTrue(TEXT("and does not hold the material"), Inventory->GetSlots()[3].Material.IsNone());
+	TestEqual(TEXT("and does not exist: a stack makes none"), Inventory->GetSlots().Num(), 3);
 
 	// A GEAR SLOT HOLDS NO MATERIAL.
 	TestTrue(TEXT("no material is stacked in a gear slot"),
@@ -579,8 +705,8 @@ bool FCataclysmGearDoesNotStackTest::RunTest(const FString&)
  * does not carry as well: the materials tab has no limit and never refuses.
  *
  * UNTIL ISSUE #2849 A NEW MATERIAL WAS REFUSED HERE, because a stack took one of
- * the 48 slots. The owner ruled on 2026-11-22 that materials and gems have a tab
- * each, one stack per kind with no limit. Gear is still refused when the 48 are
+ * the bag's slots. The owner ruled on 2026-11-22 that materials and gems have a tab
+ * each, one stack per kind with no limit. Gear is still refused when the bag is
  * full.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFullBagAndMaterialsTest,
@@ -600,16 +726,9 @@ bool FCataclysmFullBagAndMaterialsTest::RunTest(const FString&)
 	const FName Mote(TEXT("Material_Corrupted_Mote"));
 	const FName Ash(TEXT("Material_Whispering_Ash"));
 
-	// ONE MATERIAL, AND FORTY-EIGHT PIECES OF GEAR FILL THE GEAR TAB: the material takes none of the 48.
+	// ONE MATERIAL, AND TWENTY GREATSWORDS FILL THE GEAR TAB: the material takes no cell.
 	TestTrue(TEXT("the material is taken"), Inventory->AddMaterial(Mote, 2));
-	for (int32 N = 0; N < 47; ++N)
-	{
-		Inventory->AddItem(ItemNumber(N));
-	}
-	TestFalse(TEXT("one material and 47 pieces of gear do not fill it"), Inventory->IsFull());
-	Inventory->AddItem(ItemNumber(47));
-	if (!TestTrue(TEXT("the gear tab is full"), Inventory->IsFull())
-		|| !TestEqual(TEXT("with 48 pieces of gear"), Inventory->NumItems(), 48))
+	if (!TestEqual(TEXT("set-up: twenty greatswords fill it"), CataclysmTestBag::Fill(*Inventory), 20))
 	{
 		return false;
 	}
@@ -619,7 +738,7 @@ bool FCataclysmFullBagAndMaterialsTest::RunTest(const FString&)
 		Inventory->AddMaterial(Mote, 100));
 	TestEqual(TEXT("and the stack grew"),
 		Inventory->CountOfMaterial(Mote), 102);
-	TestTrue(TEXT("and the gear tab is still full"), Inventory->IsFull());
+	TestTrue(TEXT("and the gear tab is still full"), CataclysmTestBag::IsFull(*Inventory));
 
 	// AND SO DOES A MATERIAL IT IS NOT CARRYING, since #2849.
 	TestTrue(TEXT("a new material is taken"),
@@ -627,7 +746,7 @@ bool FCataclysmFullBagAndMaterialsTest::RunTest(const FString&)
 	TestEqual(TEXT("and one of it is carried"),
 		Inventory->CountOfMaterial(Ash), 1);
 	TestEqual(TEXT("in a second stack"), Inventory->GetMaterialStacks().Num(), 2);
-	TestEqual(TEXT("and the gear tab still holds its 48"), Inventory->NumItems(), 48);
+	TestEqual(TEXT("and the gear tab still holds its twenty"), Inventory->NumItems(), 20);
 
 	// AND SO IS A PIECE OF GEAR.
 	TestEqual(TEXT("gear is refused too"),
@@ -645,8 +764,8 @@ bool FCataclysmInventoryCountsItsChanges::RunTest(const FString& Parameters)
 	using namespace CataclysmInventoryTest;
 
 	// WHAT THE COUNT IS FOR. UCataclysmInventoryWidget refreshes from NativeTick
-	// and walks all 48 cells, and an item's tool tip is a dozen table lookups and
-	// a string join. Rebuilding 48 of those every frame would be a great deal of
+	// and walks every piece, and an item's tool tip is a dozen table lookups and
+	// a string join. Rebuilding all of those every frame would be a great deal of
 	// work for something that changes when the player picks something up, so the
 	// widget rebuilds them only when this moves. Issue #733.
 	//

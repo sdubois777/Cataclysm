@@ -2,16 +2,13 @@
 
 WHY THIS EXISTS. `docs/Inventory_Screen_Design.md` picks a grid of 240 cells and
 justifies it with a calculation: the average footprint of a drop, worked out
-from `game/Data/ItemBases.csv`, is 3.55 cells, so the 48 items the Storage
-section of `docs/Cataclysm_GDD_v2.md` tuned need about 170 cells packed
-perfectly and about 201 at a realistic packing efficiency. Issue #854.
+from `game/Data/ItemBases.csv`, is 3.48 cells, so the 48 pieces the Storage
+section of `docs/Cataclysm_GDD_v2.md` tuned need about 167 cells packed
+perfectly and about 197 at a realistic packing efficiency. Issue #854.
 
-THE AVERAGE IS OF A DROP, NOT OF A BASE, since the new bases of 2026-12-30. Until
-then it counted each of the 55 bases once and came to 4.24, which is what the
-grid was sized on. A drop picks its slot, then for a weapon its weapon type,
-then the base, each an even pick (`UCataclysmDropRoll::RollBase`), so 70 weapon
-bases in 130 are still one drop in eleven; counted once each they would come to
-5.28 cells and say the bag had shrunk when nothing a player carries had changed.
+THE AVERAGE IS OF A DROP, NOT OF A BASE: a drop picks its slot, then for a weapon
+its weapon type, then the base, each an even pick (`UCataclysmDropRoll::RollBase`),
+so 70 weapon bases in 130 are still one drop in eleven.
 
 WHAT WOULD GO WRONG WITHOUT IT. Every number in that argument depends on data
 that changes. A weapon type given a larger footprint raises the average
@@ -21,7 +18,7 @@ Changing 48 in the Storage section leaves the grid sized for a capacity the
 design no longer asks for. None of those produce an error; they produce a
 document whose reasoning has stopped being true.
 
-WHAT IS PINNED AND WHAT IS NOT. Nothing here asserts 240, or 3.55, or 48. Every
+WHAT IS PINNED AND WHAT IS NOT. Nothing here asserts 240, or 3.48, or 48. Every
 figure is read out of a document and checked against what the data comes to, so
 changing the design deliberately and consistently passes, and changing one number
 without the others fails.
@@ -65,16 +62,25 @@ AVERAGE = re.compile(
 PACKING = re.compile(
     r"at a realistic (\d+) per cent, \d+ items need about (\d+)")
 
-#: The Storage section's tuned item count, read the same way
-#: `test_carried_inventory_is_forty_eight_slots.py` reads it, so the design
-#: cannot be sized for a capacity the design document no longer states.
-STORAGE_SIZE = re.compile(r"The carried inventory is (\d+) slots,")
+#: The Storage section's tuned item count, so the design cannot be sized for a
+#: capacity the design document no longer states.
+STORAGE_SIZE = re.compile(r"cells hold about (\d+) pieces as they drop")
 
-#: Footprint table rows that are not a Slot value in ItemBases.csv. Weapons are
-#: split three ways because the sheet's Slot column calls all fourteen "Weapon".
-NOT_A_SLOT_NAME = {
-    "One-handed weapon", "Shield", "Two-handed weapon", "Crafting material",
+#: The weapon types each weapon row of the table names. The sheet's Slot column
+#: calls all fourteen "Weapon".
+WEAPON_ROWS = {
+    "Sword, dagger, axe, wand": ("Sword", "Dagger", "Axe", "Wand"),
+    "Fist weapon": ("Fist",),
+    "Whip": ("Whip",),
+    "Crossbow": ("Crossbow",),
+    "Shield": ("Shield",),
+    "Staff, spear": ("Staff", "Spear"),
+    "Two-handed crossbow": ("2H Crossbow",),
+    "Greatsword, greataxe, warhammer": ("Greatsword", "Greataxe", "Warhammer"),
 }
+
+#: Footprint table rows that are not a Slot value in ItemBases.csv.
+NOT_A_SLOT_NAME = {*WEAPON_ROWS, "Crafting material"}
 
 
 def text(path: pathlib.Path) -> str:
@@ -122,17 +128,13 @@ def bases() -> list[dict]:
 
 
 def footprint_of(row: dict, footprints: dict) -> tuple[int, int]:
-    """The width and height a base occupies, resolving the three weapon cases."""
-    slot = row["Slot"].strip()
-    if slot != "Weapon":
-        wide, high, _ = footprints[slot]
-        return wide, high
-    if row["WeaponType"].strip() == "Shield":
-        wide, high, _ = footprints["Shield"]
-    elif int(row["Hands"]) == 2:
-        wide, high, _ = footprints["Two-handed weapon"]
-    else:
-        wide, high, _ = footprints["One-handed weapon"]
+    """The width and height a base occupies: its slot's, or its weapon type's."""
+    name = row["Slot"].strip()
+    if name == "Weapon":
+        kind = row["WeaponType"].strip()
+        name = next((line for line, kinds in WEAPON_ROWS.items() if kind in kinds), "")
+        assert name in footprints, f"no row of the footprint table names the weapon type {kind!r}"
+    wide, high, _ = footprints[name]
     return wide, high
 
 
@@ -187,14 +189,11 @@ def test_every_footprint_multiplies_out(footprints) -> None:
         f"its width times its height: {'; '.join(wrong)}")
 
 
-def test_the_two_handed_footprint_is_the_one_the_owner_decided(footprints) -> None:
-    """2 wide by 6 high, decided by the project owner on 2026-08-23 in issue
-    #855. Everything else in the table was derived; this one was given."""
-    assert footprints["Two-handed weapon"][:2] == (2, 6), (
-        "issue #855 records the project owner deciding a two-handed weapon is "
-        f"2 wide by 6 high; the design says "
-        f"{footprints['Two-handed weapon'][0]} by "
-        f"{footprints['Two-handed weapon'][1]}")
+def test_the_footprints_the_owner_named_are_theirs(footprints) -> None:
+    """The project owner, 2026-08-23 and 2026-12-31: "a 2h warhammer would take up 2x6", "a helm would be
+    like a 2x2 and a ring would be 1x1 and a staff or a spear would be 1x6"."""
+    for name, cells in (("Greatsword, greataxe, warhammer", (2, 6)), ("Staff, spear", (1, 6)), ("Head", (2, 2)), ("Ring", (1, 1))):
+        assert footprints[name][:2] == cells, f"{name}: the design says {footprints[name][:2]}, the owner {cells}"
 
 
 # --------------------------------------------------------------------------
@@ -226,7 +225,7 @@ def test_the_footprint_table_invents_no_slot(bases, footprints) -> None:
 def test_the_stated_base_count_is_the_real_one(prose, bases) -> None:
     assert AVERAGE.search(prose), (
         f"{DESIGN.name} no longer states the average footprint in the form "
-        "'average footprint of a drop is 3.55 cells, so 48 items need 170 "
+        "'average footprint of a drop is 3.48 cells, so 48 items need 167 "
         "cells packed perfectly'")
     stated = BASE_COUNT.search(prose)
     assert stated, (
@@ -304,8 +303,8 @@ def test_the_design_carries_the_item_count_the_storage_section_states(
 
     storage = STORAGE_SIZE.search(flatten(text(GDD)))
     assert storage, (
-        "the Storage section of docs/Cataclysm_GDD_v2.md no longer says 'The "
-        "carried inventory is N slots,'")
+        "the Storage section of docs/Cataclysm_GDD_v2.md no longer says '240 "
+        "cells hold about N pieces as they drop'")
     in_storage = int(storage.group(1))
 
     assert in_design == in_storage, (

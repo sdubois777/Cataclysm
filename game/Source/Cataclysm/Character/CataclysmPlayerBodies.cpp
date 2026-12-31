@@ -562,6 +562,8 @@ namespace CataclysmPlayerBodiesFilm
 		bool bHairs = false;
 		/** The small pictures on the buttons of the character's screen (`-CataclysmPlayerBodiesButtons`): stills only. */
 		bool bButtons = false;
+		/** People in gear (`-CataclysmPlayerBodiesGear`): stills only. */
+		bool bGear = false;
 		/** The places of the sliders, each beside the grey figure (`-CataclysmPlayerBodiesSliders`): stills of four moments and a table. */
 		bool bSliders = false;
 	};
@@ -768,8 +770,11 @@ namespace CataclysmPlayerBodiesFilm
 		HallLamp(Run, HallRimStands, FVector(0.0, 0.0, 140.0), FLinearColor(0.62f, 0.74f, 1.0f), HallRimCandelas, 30.0f);
 	}
 
-	/** One of the people alone on the floor, dressed by the game's own `Dress`, and what of its look was found on this machine. */
-	void StandThePerson(FRun& Run, const int32 One)
+	/**
+	 * One of the people alone on the floor, dressed by the game's own `Dress`, and what of its look was found on this machine.
+	 * WITH `Bases` (item bases, with commas) it has those on and stands where `Weight` puts the slider, with the muscle in the middle.
+	 */
+	void StandThePerson(FRun& Run, const int32 One, const TCHAR* const Bases = nullptr, const float Weight = 0.0f)
 	{
 		const FPerson& Person = People[One];
 		Clear(Run);
@@ -793,7 +798,41 @@ namespace CataclysmPlayerBodiesFilm
 		Look.SkinTone = Person.SkinTone;
 		Look.EyeColour = Person.EyeColour;
 		USkeletalMeshComponent& Mesh = *Body->GetMesh();
-		CataclysmPlayerFigure::Dress(*Body, Mesh, Look);
+		CataclysmPlayerFigure::FWorn Gear;
+		if (Bases)
+		{
+			Look.Weight = Weight;
+			Look.Muscle = 0.0f;
+			TArray<FString> Named;
+			FString(Bases).ParseIntoArray(Named, TEXT(","));
+			TArray<FName> On;
+			for (const FString& Base : Named)
+			{
+				On.Add(FName(*Base));
+			}
+			Gear = CataclysmPlayerFigure::WornOf(On);
+		}
+		CataclysmPlayerFigure::Dress(*Body, Mesh, Look, Gear);
+		// WHAT IT HAS ON IS WHAT IS SEEN, slot by slot; a piece whose file is not here is said.
+		FString InSlots;
+		for (int32 Slot = 0; Slot < static_cast<int32>(CataclysmPlayerFigure::EWornSlot::Count); ++Slot)
+		{
+			const USkeletalMeshComponent* const Piece = CataclysmPlayerFigure::WornIn(*Body, Mesh, static_cast<CataclysmPlayerFigure::EWornSlot>(Slot));
+			const FString Has = Piece ? Piece->GetSkeletalMeshAsset()->GetPackage()->GetName() : FString();
+			InSlots += FString::Printf(TEXT(" %s;"), Piece ? *GetNameSafe(Piece->GetSkeletalMeshAsset()) : TEXT("-"));
+			if (const CataclysmPlayerFigure::FWornMesh* const Row = Gear.In[Slot]; Row && Has != (Look.IsWoman() ? Row->Womans : Row->Mans))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("PLAYER BODIES: person %s does not wear %s; tools/generate_player_gear.py makes it"), Person.Face, Row->Name);
+			}
+		}
+		if (Bases)
+		{
+			UE_LOG(LogCataclysm, Display, TEXT("PLAYER BODIES: person %s at weight %.1f has %s on and wears:%s skin not drawn %#x"), Person.Face, Weight, Bases, *InSlots,
+				   CataclysmPlayerFigure::HiddenSkin(Mesh));
+		}
+		const CataclysmPlayerFigure::FWornMesh* const OnTheHead = Gear.In[static_cast<int32>(CataclysmPlayerFigure::EWornSlot::Head)];
+		const bool bHairSeen = !OnTheHead || OnTheHead->Head == CataclysmPlayerFigure::EWornHead::Seen;
+		const bool bBrowsSeen = !OnTheHead || OnTheHead->Head != CataclysmPlayerFigure::EWornHead::Nothing;
 		FString Wears;
 		for (const USkeletalMeshComponent* const Part : {static_cast<const USkeletalMeshComponent*>(&Mesh), static_cast<const USkeletalMeshComponent*>(CataclysmPlayerFigure::HeadOf(*Body, Mesh)),
 				 static_cast<const USkeletalMeshComponent*>(CataclysmPlayerFigure::HairOf(*Body, Mesh)), static_cast<const USkeletalMeshComponent*>(CataclysmPlayerFigure::BeardOf(*Body, Mesh)),
@@ -808,8 +847,9 @@ namespace CataclysmPlayerBodiesFilm
 		}
 		UE_LOG(LogCataclysm, Display, TEXT("PLAYER BODIES: person %s wears:%s"), Person.Face, *Wears);
 		// A LOOK WHOSE FILES ARE MISSING stays grey or bald, and the run says so: every person has brows and a hair of cards.
-		if (!CataclysmPlayerFigure::HeadOf(*Body, Mesh) || !CataclysmPlayerFigure::BrowsOf(*Body, Mesh) || !CataclysmPlayerFigure::HairOf(*Body, Mesh) ||
-			(Person.Beard && !CataclysmPlayerFigure::BeardOf(*Body, Mesh)) || !Wears.Contains(Person.SkinTone) || !Wears.Contains(Person.EyeColour))
+		// UNDER A HOOD THERE IS NO HAIR TO FIND, under a closed helm no brows and no beard either.
+		if (!CataclysmPlayerFigure::HeadOf(*Body, Mesh) || (bBrowsSeen && !CataclysmPlayerFigure::BrowsOf(*Body, Mesh)) || (bHairSeen && !CataclysmPlayerFigure::HairOf(*Body, Mesh)) ||
+			(bBrowsSeen && Person.Beard && !CataclysmPlayerFigure::BeardOf(*Body, Mesh)) || !Wears.Contains(Person.SkinTone) || !Wears.Contains(Person.EyeColour))
 		{
 			UE_LOG(LogCataclysm, Error, TEXT("PLAYER BODIES: the look of person %s is not there in full; tools/generate_player_looks.py makes it"), Person.Face);
 		}
@@ -922,6 +962,50 @@ namespace CataclysmPlayerBodiesFilm
 	 * its head from the front and from three quarters behind, the whole figure from the front, and as the game's camera sees it
 	 * (`people_<light>_<Face>_<head_front|head_behind|figure|game>`). Nothing of the game's screen lies over a picture.
 	 */
+	/** Somebody in gear (`-CataclysmPlayerBodiesGear`): which of `People`, where the weight's slider stands, and the item bases put on. */
+	struct FGeared
+	{
+		const TCHAR* Name;
+		int32 Person;
+		float Weight;
+		const TCHAR* Bases;
+	};
+
+	const TCHAR* const WholeIronSet = TEXT("Head_Helm,Shoulders_Pauldrons,Chest_Cuirass,Gloves_Gauntlets,Belt_Cinch,Pants_Greaves,Boots_Sabatons");
+
+	/** The thinnest and the heaviest of both sexes in the whole set, and a man and a woman in one piece over the linen. */
+	const FGeared Geared[] = {
+		{TEXT("man_thin"), 1, -1.0f, WholeIronSet},		{TEXT("man_heavy"), 1, 1.0f, WholeIronSet},		{TEXT("woman_thin"), 4, -1.0f, WholeIronSet},
+		{TEXT("woman_heavy"), 4, 1.0f, WholeIronSet},	{TEXT("man_helm"), 1, 0.0f, TEXT("Head_Helm")}, {TEXT("man_chest"), 1, 0.0f, TEXT("Chest_Cuirass")},
+		{TEXT("man_boots"), 1, 0.0f, TEXT("Boots_Sabatons")}, {TEXT("woman_helm"), 4, 0.0f, TEXT("Head_Helm")}, {TEXT("woman_chest"), 4, 0.0f, TEXT("Chest_Cuirass")},
+		{TEXT("woman_boots"), 4, 0.0f, TEXT("Boots_Sabatons")},
+	};
+
+	/**
+	 * PEOPLE IN GEAR (`-CataclysmPlayerBodiesGear`), in the sandbox's sun: each of `Geared` standing, from the front
+	 * (`gear_<who>_figure`), three quarters from behind (`_behind`) and as the game's camera sees it (`_game`).
+	 */
+	void TheGear(FRun& Run)
+	{
+		for (int32 One = 0; One < UE_ARRAY_COUNT(Geared); ++One)
+		{
+			const FString Name = FString::Printf(TEXT("gear_%s"), Geared[One].Name);
+			Run.Steps.Add({FString(), FString(), 60, [One]
+						   {
+							   TurnTheSun(*GRun, /*bFromFrontLeft=*/true);
+							   StandThePerson(*GRun, Geared[One].Person, Geared[One].Bases, Geared[One].Weight);
+							   LookAtThePerson(*GRun);
+						   }});
+			Run.Steps.Add({Name + TEXT("_figure"), FString(), LookStillFrames, [] { LookAtThePerson(*GRun); }});
+			Run.Steps.Add({Name + TEXT("_behind"), FString(), LookStillFrames, [] { TurnTheRow(*GRun, 45.0f); }});
+			Run.Steps.Add({Name + TEXT("_game"), FString(), LookStillFrames, []
+						   {
+							   TurnTheRow(*GRun, 180.0f);
+							   LookAsTheGame(*GRun, GRun->Floor + FVector(0.0, 0.0, 90.0));
+						   }});
+		}
+	}
+
 	void ThePeople(FRun& Run)
 	{
 		for (int32 Light = 0; Light < 2; ++Light)
@@ -2322,7 +2406,12 @@ namespace CataclysmPlayerBodiesFilm
 		Run.bLists = FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlayerBodiesLists"));
 		Run.bHairs = FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlayerBodiesHairs"));
 		Run.bButtons = FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlayerBodiesButtons"));
-		if (Run.bButtons)
+		Run.bGear = FParse::Param(FCommandLine::Get(), TEXT("CataclysmPlayerBodiesGear"));
+		if (Run.bGear)
+		{
+			TheGear(Run);
+		}
+		else if (Run.bButtons)
 		{
 			TheButtons(Run);
 		}
@@ -2347,10 +2436,10 @@ namespace CataclysmPlayerBodiesFilm
 
 	void Finish(FRun& Run)
 	{
-		if (Run.bPeople || Run.bLists || Run.bHairs || Run.bButtons)
+		if (Run.bPeople || Run.bLists || Run.bHairs || Run.bButtons || Run.bGear)
 		{
 			Quit(true, FString::Printf(TEXT("%s: %d steps, pictures in %s"),
-									   Run.bButtons ? TEXT("the buttons' pictures") : Run.bHairs ? TEXT("the hairs") : Run.bLists ? TEXT("the lists") : TEXT("the people"), Run.Steps.Num(),
+									   Run.bGear ? TEXT("the people in gear") : Run.bButtons ? TEXT("the buttons' pictures") : Run.bHairs ? TEXT("the hairs") : Run.bLists ? TEXT("the lists") : TEXT("the people"), Run.Steps.Num(),
 									   *Run.Folder));
 			return;
 		}

@@ -49,6 +49,7 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/Package.h"
 #include "Tests/CataclysmTestRun.h"
+#include "Tests/CataclysmTestBag.h"
 
 namespace CataclysmDismantleTest
 {
@@ -472,10 +473,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDismantleFullBagTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The helm in a bag whose other 47 gear slots hold other pieces. Until #2849 a full bag refused, "Make room in the bag
+ * The helm in a bag whose other cells all hold other helms. Until #2849 a full bag refused, "Make room in the bag
  * first." (D4), because the helm gives back Of Life and four stones the bag held no stack of. Since #2849 materials and
  * gems go to stores that never refuse, so it is done: the helm leaves its cell and Of Life (Superb) is carried. THE
- * CONTROL: the other 47 pieces are all still carried. Prints "FULL BAG".
+ * CONTROL: the other 59 pieces are all still carried. Prints "FULL BAG".
  */
 bool FCataclysmDismantleFullBagTest::RunTest(const FString&)
 {
@@ -502,8 +503,8 @@ bool FCataclysmDismantleFullBagTest::RunTest(const FString&)
 	{
 		Others.Add(Cell2);
 	}
-	if (!TestEqual(TEXT("set-up: the gear tab is full"), Scene.Bag()->NumFreeSlots(), 0)
-		|| !TestEqual(TEXT("set-up: and holds 47 other pieces"), Others.Num(), 47))
+	if (!TestTrue(TEXT("set-up: the bag is full"), CataclysmTestBag::IsFull(*Scene.Bag()))
+		|| !TestEqual(TEXT("set-up: and holds 59 other helms of four cells"), Others.Num(), 59))
 	{
 		return false;
 	}
@@ -511,19 +512,19 @@ bool FCataclysmDismantleFullBagTest::RunTest(const FString&)
 	FString Message;
 	const ECataclysmForgeResult Result =
 		UCataclysmForgeCraft::Dismantle(Scene.World, FCataclysmForgeTarget::Carried(Cell), Done, Message);
-	AddInfo(FString::Printf(TEXT("FULL BAG: '%s'; %s; %d gear slots free"), *Message, *UCataclysmForge::DismantleGiven(Done),
-							Scene.Bag()->NumFreeSlots()));
-	TestEqual(TEXT("**the dismantle is done with every gear slot full**"), static_cast<int32>(Result),
+	AddInfo(FString::Printf(TEXT("FULL BAG: '%s'; %s; %d cells used"), *Message, *UCataclysmForge::DismantleGiven(Done),
+							Scene.Bag()->NumCellsUsed()));
+	TestEqual(TEXT("**the dismantle is done with every cell full**"), static_cast<int32>(Result),
 			  static_cast<int32>(ECataclysmForgeResult::Done));
 	TestNull(TEXT("**the helm has left its cell**"), Scene.Bag()->ItemAt(Cell));
 	TestEqual(TEXT("**and Of Life (Superb) is carried**"), Scene.Bag()->CountOfGems(OfLife, ECataclysmRarity::Superb), 1);
-	TestEqual(TEXT("one gear slot is free: the helm's"), Scene.Bag()->NumFreeSlots(), 1);
+	TestTrue(TEXT("there is room for one helm: where it lay"), Scene.Bag()->HasRoomFor(MasterfulHelm(0, 0, false)));
 	int32 StillCarried = 0;
 	for (const int32 Each : Others)
 	{
 		StillCarried += Scene.Bag()->ItemAt(Each) != nullptr ? 1 : 0;
 	}
-	TestEqual(TEXT("CONTROL: the other 47 pieces are all still carried"), StillCarried, 47);
+	TestEqual(TEXT("CONTROL: the other 59 pieces are all still carried"), StillCarried, 59);
 	return true;
 }
 

@@ -49,7 +49,7 @@
  * `PlaceholderBody`, the engine's basic cylinder.
  *
  * THE BODY HALF CHECKS FULLY IN EVERY CHECKOUT: the Mannequin the player wears is in git. THE WEAPON MESH HALF IS A
- * SKIPPED HALF WITHOUT THE `Medieval_Weapons` PACK, which git does not carry; what each hand draws is checked
+ * SKIPPED HALF WHERE THE MODELS DID NOT LOAD (git LFS); what each hand draws is checked
  * without it through the item base the copy records for each hand.
  *
  * A WORLD THAT HAS BEGUN PLAY, so a copy is dressed as it is when the game spawns one: its components register with the
@@ -207,8 +207,8 @@ namespace CataclysmPlayerCopiesTest
 
 	FString NoWeaponArtReason()
 	{
-		return TEXT("a mesh of the weapons it holds is not on this machine (those of the bought pack under "
-					"game/Content/Medieval_Weapons/ never are in a worktree), so the weapon mesh in each hand is NOT checked. The item base each hand draws is");
+		return TEXT("a mesh of the weapons it holds did not load, "
+					"so the weapon mesh in each hand is NOT checked. The item base each hand draws is");
 	}
 
 	/** A weapon of `Base`, at gear level 3, carrying the Demonic type, as the double tests build theirs. */

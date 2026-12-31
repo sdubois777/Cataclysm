@@ -10,8 +10,8 @@ WHAT IS CHECKED:
 
   1. `UCataclysmMerchant::Sell` banks the gold (`AddGoldFor`) before it takes the piece (`RemoveItemAt`), and takes the
      gold back if the piece cannot be taken;
-  2. neither the merchant nor its screen reads the bag's slot array: no `GetSlots`, no `.Slots`, only `ItemAt`,
-     `RemoveItemAt` and `SlotCount`;
+  2. neither the merchant nor its screen reads the bag's slot array: no `.Slots`, only `ItemAt`, `RemoveItemAt`
+     and how many entries `GetSlots` has;
   3. the price is the same at every difficulty tier, by the owner's ruling of 2026-12-17: `SellValueOf` takes only the
      piece, and neither it, the sale nor the screen reads a difficulty tier or a gold pile;
   4. the empire map's "Merchant" button and the screen's Close call `ToggleMerchant`, and the controller counts the
@@ -82,11 +82,11 @@ def test_a_sale_pays_before_it_takes_the_piece() -> None:
 def test_the_bag_is_read_only_through_the_inventory_components_functions() -> None:
     for path in (MERCHANT, SCREEN):
         text = code(path)
-        assert "GetSlots" not in text, f"{path.name} reads the slot array"
+        assert "GetSlots" not in text.replace("Bag->GetSlots().Num()", ""), f"{path.name} reads the slot array"
         assert not re.search(r"(->|\.)Slots\b", text), f"{path.name} reads the slot array"
         assert "ItemAt(" in text, f"{path.name} reads no cell through ItemAt"
     pieces = body(code(MERCHANT), "TArray<int32> UCataclysmMerchant::CarriedPiecesOf(")
-    assert "UCataclysmInventoryComponent::SlotCount" in pieces and "Bag->ItemAt(Cell)" in pieces
+    assert "Bag->ItemAt(" in pieces
 
 
 def test_the_price_is_the_same_at_every_difficulty_tier() -> None:
@@ -157,7 +157,7 @@ def test_buying_and_buying_back_pay_before_the_piece_moves() -> None:
              "Bag->AddItem(Item) == INDEX_NONE", "Undo();",
              "UCataclysmGameInstance::AddGoldFor(WorldContext, Price, bIntoTheCharacter);")
     refusal = body(text, "FString UCataclysmMerchant::PaymentRefusal(")
-    in_order(refusal, "Bag->IsFull()", "Held < Price")
+    in_order(refusal, "Bag->HasRoomFor(Item)", "Held < Price")
     for signature in ("bool UCataclysmMerchant::Buy(", "bool UCataclysmMerchant::BuyBack("):
         trade = body(text, signature)
         in_order(trade, "RefusalNow(WorldContext)", "PaymentRefusal(WorldContext,", "PayAndCarry(WorldContext,")

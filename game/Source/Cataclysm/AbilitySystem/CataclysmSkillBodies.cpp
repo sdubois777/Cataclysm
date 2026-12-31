@@ -21,6 +21,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
@@ -513,7 +514,8 @@ namespace CataclysmSkillBodiesFile
 	{
 		TInlineComponentArray<UStaticMeshComponent*> All(&Body);
 		UStaticMeshComponent** Found =
-			All.FindByPredicate([Hand](const UStaticMeshComponent* One) { return One->GetFName() == Hand && One->GetStaticMesh(); });
+			All.FindByPredicate([Hand](const UStaticMeshComponent* One) { return One->GetFName() == Hand && One->GetStaticMesh()
+				&& !UCataclysmWeaponMeshes::IsWornOnTheHand(*One->GetStaticMesh()); });
 		return Found ? *Found : nullptr;
 	}
 

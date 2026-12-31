@@ -162,7 +162,7 @@ AFTER = {
     "Cleanse": "DoItemCraft(",
     "Dismantle": "DoItemCraft(",
     "DoItemCraft": "Run->AdvanceDays(Step.Days);",
-    "TakeInto": "Inventory->AddItem(Drop->Item)",
+    "TakeInto": "Inventory->HasRoomFor(Item)",
     "WearFromCarried": "Equipment->Equip(Item, First, Second, OutSlot)",
 }
 

@@ -530,10 +530,10 @@ bool FCataclysmGoldBankTest::RunTest(const FString&)
 	const int64 AfterTwo = Balance(Scene);
 	const bool bTwoGone = !IsValid(ThirtySeven) && !IsValid(Five);
 	const int64 Walk = Scene.Instance->GoldPickedUpThisWalk;
-	const int32 BagBefore = Bag->NumFreeSlots();
+	const int32 BagBefore = Bag->NumItems();
 	const bool bTaken = UCataclysmDropPickup::TakeInto(Bag, ByHand, /*bByHand=*/true);
 	const int64 AfterHand = Balance(Scene);
-	const int32 BagAfter = Bag->NumFreeSlots();
+	const int32 BagAfter = Bag->NumItems();
 
 	const int64 OrdinarysOwn = Scene.State->GetOwnGold();
 
@@ -932,15 +932,10 @@ bool FCataclysmGoldWordsTest::RunTest(const FString&)
 	Unplayed->SetGameInstance(NewObject<UCataclysmGameInstance>());
 	const FString MapUnplayed = Layout::GoldLineIn(Unplayed);
 	const FString LoopUnplayed = FCataclysmPlayLoopLog::GoldLineIn(Unplayed, 9);
-	const FString Header = UCataclysmInventoryScreen::HeaderTextFor(12, 48, FString(),
-																	UCataclysmGameInstance::GoldBalanceText(Scene.World));
-	const FString HeaderHolding = UCataclysmInventoryScreen::HeaderTextFor(12, 48, TEXT("Quality Helm"),
-																		   TEXT("1,234 gold"));
-
 	AddInfo(FString::Printf(TEXT("WORDS: map '%s' -> '%s'; Solo Self-Found '%s'; no world '%s'; nobody playing '%s'; "
-								 "loop '%s'; Solo loop '%s'; nobody's loop '%s'; header '%s'; holding '%s'"),
+								 "loop '%s'; Solo loop '%s'; nobody's loop '%s'"),
 							*MapBefore, *MapAfter, *MapSolo, *MapNoWorld, *MapUnplayed, *LoopLine, *LoopSolo,
-							*LoopUnplayed, *Header, *HeaderHolding));
+							*LoopUnplayed));
 
 	TestEqual(TEXT("0"), ACataclysmDroppedItem::GoldAmountText(0), FString(TEXT("0")));
 	TestEqual(TEXT("999"), ACataclysmDroppedItem::GoldAmountText(999), FString(TEXT("999")));
@@ -960,11 +955,6 @@ bool FCataclysmGoldWordsTest::RunTest(const FString&)
 			  FString(TEXT("dungeon 7's walk picked up 50 gold; 50 gold held")));
 	TestEqual(TEXT("and with nobody playing"), LoopUnplayed,
 			  FString(TEXT("dungeon 9's walk picked up 0 gold; no gold balance to hold it")));
-	TestEqual(TEXT("the inventory header shows the balance"), Header, FString(TEXT("Carried    12 / 48        1,234 gold")));
-	TestEqual(TEXT("before what is held"), HeaderHolding,
-			  FString(TEXT("Carried    12 / 48        1,234 gold        holding Quality Helm")));
-	TestEqual(TEXT("CONTROL: with no balance it is the header it was"), UCataclysmInventoryScreen::HeaderTextFor(12, 48),
-			  FString(TEXT("Carried    12 / 48")));
 	return true;
 }
 

@@ -32,7 +32,6 @@ under test. Somebody has to look.
 from __future__ import annotations
 
 import csv
-import math
 import pathlib
 import re
 import sys
@@ -51,20 +50,6 @@ PLAYER_CPP = SOURCE / "Character" / "CataclysmPlayerCharacter.cpp"
 LOOKUP_CPP = SOURCE / "Items" / "CataclysmWeaponMeshes.cpp"
 CONTENT = REPO_ROOT / "game" / "Content"
 ASSET_RECORD = REPO_ROOT / "game" / "docs" / "weapon-source-assets.md"
-
-#: Bases that are meant to draw nothing, and why each one does.
-#:
-#: THE FIST IS A DESIGN DECISION: unarmed should show no weapon.
-DRAWS_NOTHING = {
-    "Weapon_Fist": "unarmed draws nothing, by design",
-}
-
-#: The two weapons drawn with our own models, issue #3180. They are no part of the weapons pack.
-OUR_OWN = {
-    "Weapon_Wand": "/Game/Models/Weapons/SM_Weapon_Wand",
-    "Weapon_Whip": "/Game/Models/Weapons/SM_Weapon_Whip",
-}
-
 
 def own_models() -> set[str]:
     """The bases with a model made after their own row's name, 2026-12-31. `tools/tests/test_item_pictures.py` holds what each must be."""
@@ -171,98 +156,24 @@ def test_every_mesh_path_is_content_and_every_scale_is_positive():
             "a weapon nobody can see, which is what an empty Mesh is for.")
 
 
-#: The two-handed bases that still draw a one-handed mesh of the pack scaled up; the Greatsword has models of its own since 2026-12-31. 1.75 was set on
-#: issue #1130 on 2026-09-14 under the owner's delegation, for all four. The
-#: Two-Handed Crossbow's 1.40 was chosen from pictures on 2026-12-24.
-SCALED_TWO_HANDED = {"Greataxe": 1.75, "Warhammer": 1.75, "Two-Handed Crossbow": 1.4}
-#: Already two-handed meshes in the pack, drawn as they are.
-NATIVE_TWO_HANDED = ("Spear", "Staff")
+def test_every_base_is_drawn_with_a_model_of_its_own():
+    """The owner: "2d/3d models for the rest of the gear". Until 2026-12-31 a type had one mesh, most of them a bought pack's, and the Fist had none.
 
-
-def test_the_four_scaled_two_handed_bases_have_their_ruled_scales():
-    """Issue #1130: the owner reported the two-handed weapons too small at 1.45
-    and 1.25, and the ruling of 2026-09-14 drew all four at 1.75; the crossbow, 156 cm
-    wide then, is at 1.40 since 2026-12-24. The Spear and the Staff are two-handed
-    meshes already and stay at 1.
-
-    Read from game/Data/WeaponMeshes.csv, which the Weapon Meshes sheet of
-    docs/All_Things_Cataclysm.xlsx generates, so a workbook edit that moves one
-    of them fails here rather than only on screen.
-    """
-    scales = {row["BaseName"]: float(row["Scale"]) for row in rows(WEAPON_MESHES)}
-
-    for name, ruled in SCALED_TWO_HANDED.items():
-        assert name in scales, f"{name} has no row in WeaponMeshes.csv"
-        assert scales[name] == pytest.approx(ruled), (
-            f"{name} is drawn at {scales[name]}, not at its ruled {ruled}: docs/DECISIONS.md, "
-            "2026-11-21 (issue #1130) and 2026-12-24 (the Two-Handed Crossbow).")
-    for name in NATIVE_TWO_HANDED:
-        assert name in scales, f"{name} has no row in WeaponMeshes.csv"
-        assert scales[name] == pytest.approx(1.0), (
-            f"{name} is drawn at {scales[name]}. It is a two-handed mesh in the "
-            "pack already, and issue #1130's ruling left it at 1.")
-
-
-def test_only_the_fist_draws_nothing():
-    """Drawing nothing is deliberate for the Fist and a mistake anywhere else.
-
-    THE WAND AND THE WHIP DREW NOTHING TOO until 2026-12-23. The owner, 2026-12-05: "second weapon is a wand, but there
-    isn't a wand in my second hand." Issue #3180.
-    """
-    present = present_base_of()
-    empty = {r["Name"] for r in rows(WEAPON_MESHES) if not r["Mesh"]}
-
-    # EVERY BASE OF THE FIST'S TYPE, AND NO OTHER: the Cestus, the Claws, the Knuckles and the Blood Wraps of 2026-12-30
-    # are fists, and are drawn as the Fist is.
-    assert empty == {name for name, first in present.items() if first in DRAWS_NOTHING}
-    empty = {present[name] for name in empty}
-    assert empty == set(DRAWS_NOTHING), (
-        f"the bases drawing nothing are {sorted(empty)}, expected "
-        f"{sorted(DRAWS_NOTHING)}.\n"
-        + "\n".join(f"  {name}: {why}" for name, why in DRAWS_NOTHING.items())
-        + "\nIf a base gained a mesh, take it out of DRAWS_NOTHING here. If one "
-          "lost its mesh, say why in this table rather than only in the data.")
-
-
-def test_the_wand_and_the_whip_are_drawn_with_our_own_models():
-    drawn = {r["Name"]: r["Mesh"] for r in rows(WEAPON_MESHES)}
-    assert {name: drawn[name] for name in OUR_OWN} == OUR_OWN
+    What each model must be is held by `tools/tests/test_item_pictures.py`."""
+    drawn = {row["Name"]: row["Mesh"] for row in rows(WEAPON_MESHES)}
+    assert len(drawn) == 70 == len(set(drawn.values()))
+    assert set(drawn) == own_models()
     # LOADED BY PATH AT RUN TIME, so the packaged game has them only if their folder is named here.
     config = read(REPO_ROOT / "game" / "Config" / "DefaultGame.ini")
     assert '+DirectoriesToAlwaysCook=(Path="/Game/Models")' in config
 
 
-def test_the_meshes_named_exist_when_the_weapons_pack_is_installed():
-    """The paths are real, checked against disk rather than trusted.
-
-    SKIPPED RATHER THAN FAILED WITHOUT THE PACK. The weapons pack is
-    third-party content and `.gitignore` excludes it, exactly as it excludes the
-    Paragon packs, so a fresh checkout and continuous integration have none of
-    it. A skip here means this check did not run, not that it passed.
-    """
-    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"] and not r["Mesh"].startswith("/Game/Models/")]
-    assert named, "no row names a mesh at all, so this check has nothing to do."
-
-    present = [r for r in named
-               if (CONTENT / (r["Mesh"][len("/Game/"):] + ".uasset")).is_file()]
-    if not present:
-        pytest.skip(
-            "the weapons pack is not on this machine, so no mesh path could be "
-            "checked against disk. Every path's SHAPE is checked by "
-            "test_every_mesh_path_is_content_and_every_scale_is_positive; that "
-            "the assets exist is not.")
-
-    missing = []
-    for row in named:
-        on_disk = CONTENT / (row["Mesh"][len("/Game/"):] + ".uasset")
-        if not on_disk.is_file():
-            missing.append(f"  {row['Name']} -> {row['Mesh']}")
-
-    assert not missing, (
-        "the weapons pack is installed but these meshes are not in it:\n"
-        + "\n".join(missing)
-        + "\n\nThese load by path at run time and a missing one is only a "
-          "warning in the log, so nothing else would notice.")
+def test_nothing_the_game_reads_names_the_bought_weapons():
+    """No checkout but the owner's holds them, so a path into them would be a weapon nobody sees anywhere else."""
+    pack = "/Game/" + "Medieval_Weapons"
+    named = [file.relative_to(REPO_ROOT).as_posix() for folder in (SOURCE, DATA, REPO_ROOT / "game" / "Config") for file in folder.rglob("*")
+             if file.suffix in (".cpp", ".h", ".csv", ".ini", ".json") and pack in file.read_text(encoding="utf-8", errors="ignore")]
+    assert not named
 
 
 # --------------------------------------------------------------------------
@@ -329,127 +240,25 @@ def test_the_asset_record_exists_and_names_the_pack():
 # The grip, 2026-11-27
 # ---------------------------------------------------------------------------
 
-#: The rows held somewhere other than their origin, and how: (Grip Z, Grip Roll).
-#: Measured from each mesh's own vertices on 2026-11-27; game/docs/weapon-source-assets.md.
-GRIPS = {
-    "Weapon_Warhammer": (-19.0, 0.0),
-}
-
-#: The rows chosen from PICTURES of the character holding them, 2026-12-23, issue #1131: all six fields, in the order of
-#: `GRIP_FIELDS`. The owner: "my character holds the 1h crossbow by the neck instead of correctly by the handle."
-LAID = {
-    "Weapon_Crossbow": (18.0, 0.0, 0.0, -90.0, -90.0, 0.0),
-    "Weapon_Two_Handed_Crossbow": (18.0, 0.0, 0.0, -90.0, -90.0, 0.0),
-    "Weapon_Shield": (-8.0, -4.0, -8.0, -45.8, -163.4, 82.3),
-    "Weapon_Spear": (0.0, 0.0, 90.0, 0.0, 0.0, 0.0),
-}
-
+#: A shield is made upright and its row lays it on the arm, chosen from PICTURES of the character holding one (2026-12-23, issue #1131). The Buckler is
+#: held by a bar behind its middle and not by a strap at the forearm.
+LAID = (-45.8, -163.4, 82.3)
+STRAP, BAR = (-8.0, -4.0, -8.0), (0.0, -4.0, 0.0)
 GRIP_FIELDS = ("GripX", "GripY", "GripZ", "GripPitch", "GripYaw", "GripRoll")
 
 
-def test_each_corrected_row_holds_its_measured_grip_and_every_other_its_origin():
-    """The owner, 2026-11-27: "he's holding the greatsword by the tip.. instead of the handle".
-
-    THE CONTROL is every other row: all six grip fields nought, held at the origin
-    as before, because those meshes were measured the right way round.
-
-    THE 14 PRESENT BASES ONLY. A later base of a type holds its type's row whole, which
-    `test_a_later_base_of_a_type_is_held_exactly_as_its_types_present_base` checks."""
-    present = present_base_of()
-    seen = {}
+def test_only_a_shield_is_held_by_another_point_than_its_origin():
+    """The owner, 2026-11-27: "he's holding the greatsword by the tip.. instead of the handle". Every other model has its grip at its origin."""
+    shields = 0
     for row in rows(WEAPON_MESHES):
-        if present[row["Name"]] != row["Name"]:
-            continue
-        values = {field: float(row[field]) for field in GRIP_FIELDS}
-        seen[row["Name"]] = values
-        if row["Name"] in GRIPS:
-            grip_z, roll = GRIPS[row["Name"]]
-            assert values == {"GripX": 0.0, "GripY": 0.0, "GripZ": grip_z, "GripPitch": 0.0, "GripYaw": 0.0,
-                              "GripRoll": roll}, (row["Name"], values)
-        elif row["Name"] in LAID:
-            assert tuple(values[field] for field in GRIP_FIELDS) == LAID[row["Name"]], (row["Name"], values)
+        held = tuple(float(row[field]) for field in GRIP_FIELDS)
+        if row["Name"].startswith("Weapon_Shield"):
+            shields += 1
+            assert held == (*(BAR if row["Name"] == "Weapon_Shield_Buckler" else STRAP), *LAID), row["Name"]
         else:
-            assert all(value == 0.0 for value in values.values()), (row["Name"], values)
-    assert set(GRIPS) | set(LAID) <= set(seen)
-    assert len(seen) == 14
-
-
-def test_a_later_base_of_a_type_is_held_exactly_as_its_types_present_base():
-    """The owner's order of 2026-12-30: "A new weapon base is held with the model of its type's present base", and
-    "No base may end up without a model in the hand".
-
-    `tools/generate_datatables.py` writes a row for every weapon base the Weapon Meshes sheet does not name, copied
-    from its type's present base: the mesh, the scale and all six grip fields. So a Cleaver is the Axe's model, and a Maul the
-    Warhammer's at 1.75. A BASE WITH A MODEL OF ITS OWN is held as that was made, and is left out here. THE CONTROL is that a Cleaver and a Maul are not
-    drawn alike, so the copy is of the base's own type and not of one row."""
-    present = present_base_of()
-    by_name = {row["Name"]: row for row in rows(WEAPON_MESHES)}
-    own = ("Name", "BaseName")
-    later, ours = 0, own_models()
-    for name, first in present.items():
-        if name == first:
-            continue
-        later += 1
-        if name in ours:
-            continue
-        assert {k: v for k, v in by_name[name].items() if k not in own} == {
-            k: v for k, v in by_name[first].items() if k not in own}, (name, first)
-        assert by_name[name]["BaseName"] != by_name[first]["BaseName"]
-    assert later == len(present) - 14 == 56
-    assert by_name["Weapon_Axe_Cleaver"]["Mesh"] != by_name["Weapon_Warhammer_Maul"]["Mesh"]
-    assert by_name["Weapon_Warhammer_Maul"]["Scale"] == "1.75"
-    assert by_name["Weapon_Warhammer_Maul"]["GripZ"] == "-19.0"
-
-
-def test_a_crossbow_points_where_a_blade_points_with_its_bow_level():
-    """Its bow is at the mesh's -X and its trigger under +Z's far side, seen in the pictures. A blade points along the hand's +Z,
-    so -X goes there; and the mesh's top goes to the hand's -Y, which is up while the character stands."""
-    for name in ("Weapon_Crossbow", "Weapon_Two_Handed_Crossbow"):
-        row = next(r for r in rows(WEAPON_MESHES) if r["Name"] == name)
-        pitch, yaw, roll = (math.radians(float(row[f])) for f in ("GripPitch", "GripYaw", "GripRoll"))
-        # The first and the third row of the engine's `FRotationMatrix`: where the mesh's X and Z go.
-        x = (math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch))
-        z = (-(math.cos(roll) * math.sin(pitch) * math.cos(yaw) + math.sin(roll) * math.sin(yaw)),
-             math.cos(yaw) * math.sin(roll) - math.cos(roll) * math.sin(pitch) * math.sin(yaw), math.cos(roll) * math.cos(pitch))
-        assert [-value for value in x] == pytest.approx([0, 0, 1], abs=1e-6), name
-        assert z == pytest.approx((0, -1, 0), abs=1e-6), name
-
-
-def test_the_one_handed_crossbow_is_smaller_than_its_mesh():
-    """The owner: "The crossbow should probably also be smaller." 0.6 of the mesh's 89 cm is 53."""
-    scales = {row["Name"]: float(row["Scale"]) for row in rows(WEAPON_MESHES)}
-    assert scales["Weapon_Crossbow"] == 0.6
-
-
-def test_the_spear_alone_is_drawn_thicker_and_its_grip_lies_on_its_length():
-    """The pack's spear was a hair from the game's camera (2026-12-30). Thickness widens a mesh across its Z, so a grip on that axis is not moved."""
-    table = {row["Name"]: row for row in rows(WEAPON_MESHES)}
-    # EVERY BASE THAT IS DRAWN AS THE SPEAR, the Partisan, the Harpoon, the Pike and the Glaive too, and nothing else.
-    spears = {name for name, row in table.items() if row["Mesh"] == table["Weapon_Spear"]["Mesh"]}
-    assert len(spears) == 5 and {name for name, row in table.items() if float(row["Thickness"]) != 1.0} == spears
-    for name in spears:
-        assert float(table[name]["Thickness"]) == 1.8 and float(table[name]["GripX"]) == 0.0 and float(table[name]["GripY"]) == 0.0, name
-    source = (REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp").read_text(encoding="utf-8")
-    assert "return FVector(Across, Across, Long);" in source and "Scale, Row->Thickness);" in source
-    # WHEREVER IT IS SEEN: thrown (spinning or not), stuck in a body and standing in the floor take the same three sizes, and none a single one.
-    assert source.count("DrawnFor(Row, Scale)") == 3 and "FVector(Drawn)" not in source
-
-
-def test_the_workbook_holds_the_grips_the_script_writes():
-    import sys
-    sys.path.insert(0, str(REPO_ROOT / "tools"))
-    import apply_weapon_grips_2026_11_27 as script
-    import openpyxl
-
-    # OF ITS OWN FOUR ROWS those whose mesh is still the pack's. The rows of `LAID` were nought when it ran, and it refuses a sheet in which they are not.
-    book = openpyxl.load_workbook(REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx", read_only=True, data_only=True)
-    sheet = list(book["Weapon Meshes"].iter_rows(values_only=True))
-    book.close()
-    first = sheet[0].index("Grip X")
-    held = {row[0]: tuple(row[first:first + 6]) for row in sheet[1:]}
-    still = {name.removeprefix("Weapon_") for name in GRIPS}
-    assert still <= set(script.GRIPS)
-    assert {name: held[name] for name in still} == {name: tuple(script.GRIPS[name]) for name in still}
+            assert held == (0.0,) * 6, row["Name"]
+        assert float(row["Scale"]) == 1.0, row["Name"]
+    assert shields == 5
 
 
 def test_the_hand_is_placed_by_the_grip():
@@ -461,7 +270,7 @@ def test_the_hand_is_placed_by_the_grip():
     body = function_body(read(PLAYER_CPP), "void ACataclysmPlayerCharacter::DrawWeaponsInHands")
     # SINCE 2026-12-30 THROUGH `HeldAtItsOwnSize`: a figure made taller by its look would make the weapon larger and hold it
     # farther from the hand. On a body nobody dressed it gives the grip back unchanged, and a hand without a body takes the grip.
-    assert "const FTransform Grip = UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale);" in body
+    assert re.search(r"const FTransform Grip = UCataclysmWeaponMeshes::GripFor\(Table, Worn->Base, Scale,\s+Hand\.Value == LeftHand\);", body)
     assert ("SetRelativeTransform(Holder ? CataclysmPlayerFigure::HeldAtItsOwnSize(*Holder, Grip) : Grip)" in body)
     assert "SetRelativeScale3D" not in body, (
         "DrawWeaponsInHands sets the scale apart from the grip; GripFor's transform carries the scale")

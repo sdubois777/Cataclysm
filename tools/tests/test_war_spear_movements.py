@@ -29,8 +29,12 @@ def along(name, second, reach=POINT):
 
 
 def test_the_spear_is_held_where_these_clips_think_it_is():
+    """Our own spear is held at its origin (2026-12-31), so its foot lies as far behind the hand as the clips count."""
     row = next(line for line in (REPO / "game" / "Data" / "WeaponMeshes.csv").read_text(encoding="utf-8").splitlines() if line.startswith("Weapon_Spear,"))
-    assert float(row.split(",")[6]) == -BUTT
+    assert [float(value) for value in row.split(",")[3:10]] == [1, 0, 0, 0, 0, 0, 0]
+    made = (REPO / "tools" / "models" / "weapon_recipes_hafted.py").read_text(encoding="utf-8")
+    # The spike of its iron foot: 5 cm under the place the foot is set at.
+    assert BUTT == -90 and "(0.001, -5.0)], at=(0, 0, -85)" in made
 
 
 @pytest.mark.parametrize("name", CLIPS)

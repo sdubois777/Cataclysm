@@ -486,8 +486,8 @@ bool FCataclysmShieldThrowDrawsTheShieldTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THE MESH DT_WeaponMeshes NAMES FOR THE SHIELD, which is the one the left hand draws. It is gitignored art
-	// (`game/Content/Medieval_Weapons/`), so a checkout without it loads none, and then only the projectile's own
+	// THE MESH DT_WeaponMeshes NAMES FOR THE SHIELD, which is the one the left hand draws. Where git LFS has
+	// not fetched it none loads, and then only the projectile's own
 	// effect is drawn and this half cannot be checked.
 	float Scale = 1.0f;
 	const UStaticMesh* Expected = UCataclysmWeaponMeshes::MeshFor(
@@ -495,7 +495,7 @@ bool FCataclysmShieldThrowDrawsTheShieldTest::RunTest(const FString&)
 	if (!Expected)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the shield's mesh did not load (no Medieval_Weapons art in this checkout), so which mesh the thrown "
+			TEXT("the shield's mesh did not load, so which mesh the thrown "
 				 "shield draws was not checked"));
 		return true;
 	}

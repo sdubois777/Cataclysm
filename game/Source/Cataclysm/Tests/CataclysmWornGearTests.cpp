@@ -1,0 +1,370 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "Character/CataclysmCharacterLook.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
+#include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestSkip.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * The gear a figure wears (`CataclysmPlayerFigure::WornMeshes`, `ShownFor`, `Dress`). The owner, 2026-12-25: the player's character
+ * wears what is equipped.
+ *
+ * WHAT THESE GUARD. That every row is whole; that an item base shows its look's piece, another look's until its own is made, or
+ * nothing of its own; that a figure dressed in the iron set wears each piece in its slot, draws no skin under a piece that covers
+ * it whole, draws the skin a row covers in the row's cloth, and shows nothing of the head under the closed helm but the neck; that
+ * what is taken off gives the linen and the skin back; that a copy of the figure hides what the figure hides; and that a change of
+ * gear dresses the player at once and leaves the capsule as it was.
+ *
+ * WHAT THEY DO NOT COVER. How a piece looks and whether it cuts through another in movement: that is for a film. Without the files
+ * of `/Game/PlayerBodies` (git ignores them) or of the iron set, the half that needs them is reported as skipped.
+ */
+
+namespace CataclysmWornGearTest
+{
+	using namespace CataclysmPlayerFigure;
+
+	const TCHAR* const WholeSet[] = {TEXT("Head_Helm"),	 TEXT("Shoulders_Pauldrons"), TEXT("Chest_Cuirass"), TEXT("Gloves_Gauntlets"),
+									 TEXT("Belt_Cinch"), TEXT("Pants_Greaves"),		  TEXT("Boots_Sabatons")};
+
+	inline FWorn WornOfThe(const TConstArrayView<const TCHAR*> Bases)
+	{
+		TArray<FName> Names;
+		for (const TCHAR* const Base : Bases)
+		{
+			Names.Add(FName(Base));
+		}
+		return WornOf(Names);
+	}
+
+	inline ACataclysmPlayerCharacter* SpawnPossessedPlayer(UWorld* World)
+	{
+		ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!PlayerState || !Controller || !Character)
+		{
+			return nullptr;
+		}
+		Controller->SetPlayerState(PlayerState);
+		Controller->Possess(Character);
+		return Character;
+	}
+
+	/** Whether the body, the linen and every piece of the iron set are on this machine, for both sexes. */
+	inline bool TheIronSetIsHere()
+	{
+		bool bAll = HasOwnBodies();
+		for (const FWornMesh& Row : WornMeshes())
+		{
+			bAll = bAll && FPackageName::DoesPackageExist(Row.Mans) && FPackageName::DoesPackageExist(Row.Womans) && (!Row.Cover || FPackageName::DoesPackageExist(Row.Cover));
+		}
+		return bAll;
+	}
+
+	/** The package of what the figure wears in a slot, or nothing. */
+	inline FString InSlot(const ACataclysmPlayerCharacter& Player, const EWornSlot Slot)
+	{
+		const USkeletalMeshComponent* const Piece = WornIn(Player, *Player.GetMesh(), Slot);
+		return Piece ? Piece->GetSkeletalMeshAsset()->GetPackage()->GetName() : FString();
+	}
+
+	/** The package of the material a place of the body's skin is drawn in, or nothing for a body without that place. */
+	inline FString SkinWears(const USkeletalMeshComponent& Body, const ESkinPlace Place)
+	{
+		const FString Wanted = FString(TEXT("PlayerBodySkin_")) + NameOf(Place);
+		const TArray<FName> Places = Body.GetMaterialSlotNames();
+		for (int32 Index = 0; Index < Places.Num(); ++Index)
+		{
+			if (Places[Index].ToString().Contains(Wanted))
+			{
+				const UMaterialInterface* const Worn = Body.GetMaterial(Index);
+				return Worn ? Worn->GetPackage()->GetName() : FString();
+			}
+		}
+		return FString();
+	}
+
+	/** How many material places of a mesh are not drawn, on its nearest level of detail. */
+	inline int32 PlacesNotDrawn(const USkeletalMeshComponent& Mesh)
+	{
+		int32 Hidden = 0;
+		for (int32 Place = 0; Mesh.LODInfo.IsValidIndex(0) && Place < Mesh.LODInfo[0].HiddenMaterials.Num(); ++Place)
+		{
+			Hidden += Mesh.LODInfo[0].HiddenMaterials[Place] ? 1 : 0;
+		}
+		return Hidden;
+	}
+}
+
+#define CATACLYSM_WORN_GEAR_TEST(TestClass, TestName) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool TestClass::RunTest(const FString& Parameters)
+
+CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearRowsTest, "Cataclysm.WornGear.EveryRowIsWholeAndABaseShowsItsPieceAnotherLooksOrTheLinen")
+{
+	using namespace CataclysmPlayerFigure;
+	int32 Iron = 0;
+	for (const FWornMesh& Row : WornMeshes())
+	{
+		TestEqual(FString::Printf(TEXT("%s covers skin exactly when it names what it covers it in"), Row.Name), Row.Covers != 0u, Row.Cover != nullptr);
+		TestEqual(FString::Printf(TEXT("%s does not hide a place it covers"), Row.Name), Row.Hides & Row.Covers, 0u);
+		TestTrue(FString::Printf(TEXT("only a piece on the head says what is seen of the head: %s"), Row.Name), Row.Slot == EWornSlot::Head || Row.Head == EWornHead::Seen);
+		TestEqual(FString::Printf(TEXT("%s is found by its name"), Row.Name), PieceNamed(FName(Row.Name)), &Row);
+		Iron += FString(Row.Name).StartsWith(TEXT("Iron_")) ? 1 : 0;
+	}
+	TestEqual(TEXT("the iron set is a piece for each of the seven slots"), Iron, static_cast<int32>(EWornSlot::Count));
+	TestNull(TEXT("a name nobody gave is no piece"), PieceNamed(FName(TEXT("Iron_Cape"))));
+
+	bool bKnown = false;
+	const FWornMesh* const Helm = ShownFor(FName(TEXT("Head_Helm")), &bKnown);
+	if (TestNotNull(TEXT("**THE HELM SHOWS ITS PIECE**"), Helm))
+	{
+		TestTrue(TEXT("which is the iron set's, on the head, and closed"), FString(Helm->Name) == TEXT("Iron_Head") && Helm->Slot == EWornSlot::Head && Helm->Head == EWornHead::Nothing);
+	}
+	TestTrue(TEXT("and its base is known"), bKnown);
+	const FWornMesh* const Chest = ShownFor(FName(TEXT("Chest_Cuirass")));
+	if (TestNotNull(TEXT("the cuirass shows its piece"), Chest))
+	{
+		TestEqual(TEXT("**THE CHEST HIDES THE TRUNK ALONE**"), Chest->Hides, SkinBit(ESkinPlace::Trunk));
+		TestEqual(TEXT("**AND COVERS CHEST AND UPPER ARMS: an armpit under mail is never skin**"), Chest->Covers, SkinBit(ESkinPlace::Chest) | SkinBit(ESkinPlace::UpperArms));
+	}
+	if (const FWornMesh* const Gloves = ShownFor(FName(TEXT("Gloves_Gauntlets"))); TestNotNull(TEXT("the gauntlets show their piece"), Gloves))
+	{
+		TestEqual(TEXT("the gauntlets cover the hands in the gloves' leather"), Gloves->Covers, SkinBit(ESkinPlace::Hands));
+		TestEqual(TEXT("and hide the wrists"), Gloves->Hides, SkinBit(ESkinPlace::Wrists));
+	}
+	TestEqual(TEXT("**A BASE OF MAIL SHOWS THE IRON SET'S PIECE UNTIL ITS OWN IS MADE**"), ShownFor(FName(TEXT("Chest_Hauberk"))), Chest);
+	TestEqual(TEXT("and so does one of shell"), ShownFor(FName(TEXT("Head_Casque"))), Helm);
+	bKnown = false;
+	TestNull(TEXT("**A BASE OF LEATHER SHOWS NOTHING OF ITS OWN YET**"), ShownFor(FName(TEXT("Chest_Jerkin")), &bKnown));
+	TestTrue(TEXT("and is known all the same"), bKnown);
+	bKnown = true;
+	TestNull(TEXT("a weapon shows no piece"), ShownFor(FName(TEXT("Weapon_Dagger")), &bKnown));
+	TestFalse(TEXT("CONTROL: and its base is not one of the table's"), bKnown);
+
+	const FWorn Mixed = CataclysmWornGearTest::WornOfThe({TEXT("Head_Helm"), TEXT("Chest_Jerkin"), TEXT("Boots_Sabatons"), TEXT("Weapon_Dagger")});
+	TestEqual(TEXT("what is worn goes into its piece's slot"), Mixed.In[static_cast<int32>(EWornSlot::Head)], Helm);
+	TestNull(TEXT("a base that shows nothing leaves its slot to the underclothes"), Mixed.In[static_cast<int32>(EWornSlot::Chest)]);
+	TestEqual(TEXT("the sabatons are on the feet"), Mixed.In[static_cast<int32>(EWornSlot::Boots)], PieceNamed(FName(TEXT("Iron_Boots"))));
+	TestNull(TEXT("and nothing is on the hands"), Mixed.In[static_cast<int32>(EWornSlot::Hands)]);
+	return true;
+}
+
+CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearOnTheFigureTest, "Cataclysm.WornGear.AFigureWearsWhatItHasOnAndTheLinenWhereThatShowsNothing")
+{
+	using namespace CataclysmPlayerFigure;
+	using namespace CataclysmWornGearTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = SpawnPossessedPlayer(World);
+	USkeletalMeshComponent* Body = Player ? Player->GetMesh() : nullptr;
+	if (!TestNotNull(TEXT("a player with a body"), Body))
+	{
+		return false;
+	}
+	const FCataclysmCharacterLook His = FCataclysmCharacterLook::DefaultFor(/*bWoman=*/false);
+	FCataclysmCharacterLook Hers = FCataclysmCharacterLook::DefaultFor(/*bWoman=*/true);
+	Hers.Weight = 1.0f;
+	if (!TheIronSetIsHere())
+	{
+		// WITHOUT THE FILES A FIGURE DRESSED IN GEAR IS THE FIGURE IT WAS: nothing is worn that is not there, and nothing is hidden.
+		Dress(*Player, *Body, His, WornOfThe(WholeSet));
+		TestNull(TEXT("without the set's files no helm is worn"), WornIn(*Player, *Body, EWornSlot::Head));
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Iron are not on this machine: the iron set on a body of our own was not checked"));
+		return true;
+	}
+
+	// THE WHOLE SET ON A MAN, who has hair and brows before it.
+	Dress(*Player, *Body, His);
+	TestTrue(TEXT("CONTROL: without a helm the man's hair and brows are seen"), HairOf(*Player, *Body) && BrowsOf(*Player, *Body));
+	Dress(*Player, *Body, His, WornOfThe(WholeSet));
+	const TArray<USkeletalMeshComponent*> All = Meshes(*Player, *Body);
+	for (const TCHAR* const Base : WholeSet)
+	{
+		const FWornMesh* const Row = ShownFor(FName(Base));
+		USkeletalMeshComponent* const Piece = Row ? WornIn(*Player, *Body, Row->Slot) : nullptr;
+		if (TestNotNull(FString::Printf(TEXT("**%s IS WORN IN ITS SLOT**"), Base), Piece))
+		{
+			TestEqual(TEXT("a man wears the man's"), Piece->GetSkeletalMeshAsset()->GetPackage()->GetName(), FString(Row->Mans));
+			TestTrue(TEXT("**AND IT IS ONE OF THE MESHES THE FIGURE IS SEEN IN**"), All.Contains(Piece));
+			TestTrue(TEXT("it takes its pose from the body"), Piece->LeaderPoseComponent.Get() == Body);
+			TestEqual(TEXT("it has as many places as it wears materials, one or two"), Piece->GetNumMaterials() >= 1 && Piece->GetNumMaterials() <= 2, true);
+			for (int32 Place = 0; Place < Piece->GetNumMaterials(); ++Place)
+			{
+				TestNotNull(TEXT("and no place of it is without a material"), Piece->GetMaterial(Place));
+			}
+			for (const FName Morph : {CataclysmCharacterLook::WeightLowMorph, CataclysmCharacterLook::WeightHighMorph, CataclysmCharacterLook::MuscleLowMorph, CataclysmCharacterLook::MuscleHighMorph})
+			{
+				TestNotNull(FString::Printf(TEXT("**%s HAS THE SLIDERS' MORPH TARGET %s**"), Base, *Morph.ToString()), Piece->GetSkeletalMeshAsset()->FindMorphTarget(Morph));
+			}
+		}
+	}
+	const uint32 UnderTheSet = SkinBit(ESkinPlace::Trunk) | SkinBit(ESkinPlace::Wrists) | SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees)
+							   | SkinBit(ESkinPlace::Shins) | SkinBit(ESkinPlace::Feet);
+	TestEqual(TEXT("**THE SKIN UNDER WHAT COVERS IT WHOLE IS NOT DRAWN, and neck, chest, arms and hands are**"), HiddenSkin(*Body), UnderTheSet);
+	const FWornMesh* const Chest = PieceNamed(FName(TEXT("Iron_Chest")));
+	const FWornMesh* const Gloves = PieceNamed(FName(TEXT("Iron_Hands")));
+	TestEqual(TEXT("**THE CHEST'S SKIN IS DRAWN IN THE CHEST PIECE'S CLOTH**"), SkinWears(*Body, ESkinPlace::Chest), FString(Chest->Cover));
+	TestEqual(TEXT("**AND SO ARE THE UPPER ARMS: no armpit shows skin**"), SkinWears(*Body, ESkinPlace::UpperArms), FString(Chest->Cover));
+	TestEqual(TEXT("**THE HANDS ARE DRAWN IN THE GLOVES' LEATHER**"), SkinWears(*Body, ESkinPlace::Hands), FString(Gloves->Cover));
+	const FString Skin = SkinWears(*Body, ESkinPlace::Neck);
+	TestTrue(TEXT("CONTROL: the neck wears the skin, which is no cover"), !Skin.IsEmpty() && Skin != Chest->Cover && Skin != Gloves->Cover);
+	TestEqual(TEXT("and so do the forearms"), SkinWears(*Body, ESkinPlace::Forearms), Skin);
+
+	// UNDER THE CLOSED HELM.
+	USkeletalMeshComponent* const Head = HeadOf(*Player, *Body);
+	if (TestNotNull(TEXT("the figure keeps its head"), Head))
+	{
+		TestNull(TEXT("**NO HAIR UNDER THE CLOSED HELM**"), HairOf(*Player, *Body));
+		TestNull(TEXT("no brows"), BrowsOf(*Player, *Body));
+		TestNull(TEXT("no beard"), BeardOf(*Player, *Body));
+		const bool bCut = Head->GetMaterialSlotNames().ContainsByPredicate([](const FName Place) { return Place.ToString().Contains(TEXT("PlayerHeadSkin_Neck")); });
+		if (bCut)
+		{
+			TestEqual(TEXT("**EVERY PLACE OF THE HEAD BUT THE NECK'S IS NOT DRAWN**"), PlacesNotDrawn(*Head), Head->GetNumMaterials() - 1);
+			TestTrue(TEXT("and the head is still a mesh the figure is seen in: its neck is"), All.Contains(Head));
+
+			// A COPY HIDES WHAT THE FIGURE HIDES.
+			AActor* const Other = World->SpawnActor<AActor>();
+			USceneComponent* const Root = NewObject<USceneComponent>(Other);
+			Other->SetRootComponent(Root);
+			Root->RegisterComponent();
+			const FFigureCopy Copy = CopyOf(*Other, *Body, FCopyAs());
+			if (TestNotNull(TEXT("a copy of the figure"), Copy.Body))
+			{
+				USkeletalMeshComponent* const ItsHead = HeadOf(*Other, *Copy.Body);
+				TestTrue(TEXT("**A COPY'S HEAD SHOWS AS LITTLE AS THE FIGURE'S**"), ItsHead && PlacesNotDrawn(*ItsHead) == PlacesNotDrawn(*Head));
+				TestEqual(TEXT("its body draws as little skin"), HiddenSkin(*Copy.Body), UnderTheSet);
+				TestEqual(TEXT("and its chest is drawn in the cloth too"), SkinWears(*Copy.Body, ESkinPlace::Chest), FString(Chest->Cover));
+				TestEqual(TEXT("**THE COPY WEARS EVERY PIECE**"), Meshes(*Other, *Copy.Body).Num(), All.Num());
+			}
+		}
+		else
+		{
+			CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the heads on this machine are not cut for gear (no place PlayerHeadSkin_Neck): what a closed helm hides of the head was not checked"));
+		}
+	}
+
+	// THE CHEST ALONE, ON A HEAVY WOMAN: the linen everywhere else, and the head as the look has it.
+	Dress(*Player, *Body, Hers, WornOfThe({TEXT("Chest_Cuirass")}));
+	TestEqual(TEXT("**A WOMAN WEARS THE WOMAN'S**"), InSlot(*Player, EWornSlot::Chest), FString(Chest->Womans));
+	TestEqual(TEXT("**WHERE NOTHING IS WORN THE LINEN IS: trousers**"), InSlot(*Player, EWornSlot::Pants), FString(UnderclothesIn(EWornSlot::Pants)->Womans));
+	TestEqual(TEXT("and wraps"), InSlot(*Player, EWornSlot::Boots), FString(UnderclothesIn(EWornSlot::Boots)->Womans));
+	TestNull(TEXT("**THE HELM IS OFF**"), WornIn(*Player, *Body, EWornSlot::Head));
+	TestNull(TEXT("and the gauntlets"), WornIn(*Player, *Body, EWornSlot::Hands));
+	TestEqual(TEXT("**THE HANDS ARE SKIN AGAIN**"), SkinWears(*Body, ESkinPlace::Hands), SkinWears(*Body, ESkinPlace::Neck));
+	TestEqual(TEXT("the chest is still in the cloth"), SkinWears(*Body, ESkinPlace::Chest), FString(Chest->Cover));
+	TestEqual(TEXT("what the chest and the linen trousers cover whole is not drawn, and feet, shins and wrists are again"), HiddenSkin(*Body),
+			  SkinBit(ESkinPlace::Trunk) | UnderclothesIn(EWornSlot::Pants)->Hides);
+	if (USkeletalMeshComponent* const HerHead = HeadOf(*Player, *Body); TestNotNull(TEXT("her head"), HerHead))
+	{
+		TestEqual(TEXT("**WITHOUT THE HELM EVERY PLACE OF THE HEAD IS DRAWN AGAIN**"), PlacesNotDrawn(*HerHead), 0);
+		TestTrue(TEXT("**AND HAIR AND BROWS ARE SEEN AGAIN**"), HairOf(*Player, *Body) && BrowsOf(*Player, *Body));
+	}
+	if (USkeletalMeshComponent* const Piece = WornIn(*Player, *Body, EWornSlot::Chest))
+	{
+		TestEqual(TEXT("**THE PIECE TAKES THE BODY'S WEIGHT**"), Piece->GetMorphTarget(CataclysmCharacterLook::WeightHighMorph), 1.0f);
+	}
+
+	// A BASE WHOSE LOOK IS NOT MADE, AND NOTHING AT ALL.
+	Dress(*Player, *Body, Hers, WornOfThe({TEXT("Chest_Jerkin"), TEXT("Head_Hood")}));
+	TestEqual(TEXT("**A JERKIN SHOWS THE LINEN SHIRT UNTIL THE LEATHER IS MADE**"), InSlot(*Player, EWornSlot::Chest), FString(UnderclothesIn(EWornSlot::Chest)->Womans));
+	TestEqual(TEXT("**AND THE CHEST IS SKIN AGAIN**"), SkinWears(*Body, ESkinPlace::Chest), SkinWears(*Body, ESkinPlace::Neck));
+	Dress(*Player, *Body, Hers);
+	TestEqual(TEXT("dressed without a word of gear, the figure is in its linen"), InSlot(*Player, EWornSlot::Chest), FString(UnderclothesIn(EWornSlot::Chest)->Womans));
+	TestEqual(TEXT("and hides what the linen hides"), HiddenSkin(*Body), UnderclothesIn(EWornSlot::Chest)->Hides | UnderclothesIn(EWornSlot::Pants)->Hides | UnderclothesIn(EWornSlot::Boots)->Hides);
+	return true;
+}
+
+CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearChangeOfGearTest, "Cataclysm.WornGear.AChangeOfGearDressesThePlayerAtOnceAndLeavesItsCapsuleAsItWas")
+{
+	using namespace CataclysmPlayerFigure;
+	using namespace CataclysmWornGearTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = SpawnPossessedPlayer(World);
+	ACataclysmPlayerState* State = Player ? Player->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	if (!TestNotNull(TEXT("a player with a state"), State) || !TestNotNull(TEXT("and equipment"), Player->GetEquipment()))
+	{
+		return false;
+	}
+	const float Radius = Player->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const float HalfHeight = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	State->SetLook(FCataclysmCharacterLook::DefaultFor(/*bWoman=*/false));
+
+	// THE BASES THE FIGURE IS DRESSED IN ARE THOSE OF WHAT IS ON, in the seven slots; a ring and a weapon are none of them.
+	FCataclysmItem Cuirass;
+	Cuirass.Base = FName(TEXT("Chest_Cuirass"));
+	FCataclysmItem Off;
+	FCataclysmItem AlsoOff;
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	const ECataclysmEquipResult Result = Player->GetEquipment()->Equip(Cuirass, Off, AlsoOff, Went);
+	if (!TestTrue(TEXT("the cuirass goes on"), Result == ECataclysmEquipResult::Equipped && Went == ECataclysmGearSlot::Chest))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**WHAT IS ON THE CHEST IS ONE OF THE BASES THE FIGURE IS DRESSED IN**"), BasesWornBy(Player->GetEquipment()).Contains(FName(TEXT("Chest_Cuirass"))));
+	TestEqual(TEXT("and nothing else is"), BasesWornBy(Player->GetEquipment()).Num(), 1);
+	TestEqual(TEXT("no equipment is no bases"), BasesWornBy(nullptr).Num(), 0);
+	TestEqual(TEXT("**THE CAPSULE IS AS WIDE AS IT WAS**"), Player->GetCapsuleComponent()->GetScaledCapsuleRadius(), Radius);
+	TestEqual(TEXT("**AND AS HIGH**"), Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), HalfHeight);
+
+	if (!TheIronSetIsHere())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Iron are not on this machine: that the figure changes with the gear was not checked"));
+		return true;
+	}
+	const FWornMesh* const Chest = PieceNamed(FName(TEXT("Iron_Chest")));
+	TestEqual(TEXT("**PUT ON, IT IS SEEN AT ONCE**"), InSlot(*Player, EWornSlot::Chest), FString(Chest->Mans));
+	FCataclysmItem Removed;
+	TestTrue(TEXT("it comes off"), Player->GetEquipment()->Unequip(ECataclysmGearSlot::Chest, Removed));
+	TestEqual(TEXT("**TAKEN OFF, THE LINEN SHIRT IS SEEN AT ONCE**"), InSlot(*Player, EWornSlot::Chest), FString(UnderclothesIn(EWornSlot::Chest)->Mans));
+	FCataclysmItem Hauberk;
+	Hauberk.Base = FName(TEXT("Chest_Hauberk"));
+	Player->GetEquipment()->Equip(Hauberk, Off, AlsoOff, Went);
+	TestEqual(TEXT("**A HAUBERK IS SEEN AS THE IRON CHEST UNTIL THE MAIL IS MADE**"), InSlot(*Player, EWornSlot::Chest), FString(Chest->Mans));
+	// CHANGED AT THE FORGE INTO ANOTHER BASE OF ITS KIND, where it is worn.
+	FCataclysmItem Jerkin;
+	Jerkin.Base = FName(TEXT("Chest_Jerkin"));
+	if (Player->GetEquipment()->ReplaceEquippedAt(ECataclysmGearSlot::Chest, Jerkin, /*bAnotherBaseOfItsKind=*/true))
+	{
+		TestEqual(TEXT("**A BASE CHANGED AT THE FORGE IS SEEN AT ONCE: a jerkin shows the linen shirt**"), InSlot(*Player, EWornSlot::Chest), FString(UnderclothesIn(EWornSlot::Chest)->Mans));
+		TestTrue(TEXT("and back into the hauberk"), Player->GetEquipment()->ReplaceEquippedAt(ECataclysmGearSlot::Chest, Hauberk, /*bAnotherBaseOfItsKind=*/true));
+		TestEqual(TEXT("which is the iron chest again"), InSlot(*Player, EWornSlot::Chest), FString(Chest->Mans));
+	}
+	else
+	{
+		AddError(TEXT("the forge's change of a worn piece into another base of its kind was refused: a hauberk into a jerkin"));
+	}
+	// ANOTHER LOOK ON THE SAME GEAR: the look's change keeps what is worn.
+	State->SetLook(FCataclysmCharacterLook::DefaultFor(/*bWoman=*/true));
+	TestEqual(TEXT("**A CHANGE OF LOOK KEEPS THE GEAR ON, in the other sex's piece**"), InSlot(*Player, EWornSlot::Chest), FString(Chest->Womans));
+	TestEqual(TEXT("the capsule is as wide as it was"), Player->GetCapsuleComponent()->GetScaledCapsuleRadius(), Radius);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

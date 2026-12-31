@@ -21,6 +21,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * Both Hands Full, `Ravager_capstone_200` option 2: "You may hold a two-handed
@@ -114,10 +115,7 @@ namespace CataclysmBothHandsFullTest
 
 		void FillTheBag() const
 		{
-			while (!Inventory->IsFull())
-			{
-				Inventory->AddItem(Of(Boots));
-			}
+			CataclysmTestBag::Fill(*Inventory);
 		}
 
 		AActor* Actor = nullptr;
@@ -423,10 +421,10 @@ bool FCataclysmBothHandsFullBagTest::RunTest(const FString&)
 	TestEqual(TEXT("in the second hand"), Held.In(ECataclysmGearSlot::Weapon2),
 			  FName(Greataxe));
 
-	// THE GREATAXE LEFT ITS SLOT FREE, and a dagger goes in it, so the bag is
-	// full again with the dagger carried.
+	// THE GREATAXE LEFT ITS CELLS FREE, and a dagger goes in them. With the dagger's own that is
+	// room for one weapon of 2 by 6, and two would come off.
 	const int32 DaggerSlot = Held.Inventory->AddItem(Of(Dagger));
-	TestTrue(TEXT("the bag is full with the dagger in it"), Held.Inventory->IsFull());
+	TestFalse(TEXT("CONTROL: beside the dagger there is no room for a greatsword"), Held.Inventory->HasRoomFor(Of(Greatsword)));
 	TestTrue(TEXT("a dagger worn over two two-handed weapons from a full bag is "
 				  "refused, since two would come off"),
 			 UCataclysmWearing::WearFromCarried(Held.Inventory, Held.Equipment,

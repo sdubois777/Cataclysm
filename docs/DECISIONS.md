@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-31 — Items take up cells by their size in a bag of 20 by 12, beside a large figure in the gear it wears
+
+**Affects:** `docs/Inventory_Screen_Design.md`, `docs/Cataclysm_GDD_v2.md` (Storage; the colours of the inventory), `docs/Save_System_Design.md`.
+It ends the bag of 48 slots, decided 2026-08-18, and builds what issue #880 kept for later.
+
+**The owner:** "So, we have a backlog issue to make items takes up a different number of grids at some point. So like a 2h warhammer would take up 2x6
+as would a chest armor and a helm would be like a 2x2 and a ring would be 1x1 and a staff or a spear would be 1x6 etc. Do you think now is a good time
+to implement that?" and, told what it would be, "Yes, start it". On the first drawing: "Have you noticed in this image everything looks a bit
+too... bright and shiny/cartoony? Doesn't need to be fixed now, but just something i'm noticing".
+
+**Decided** by the coordinating session, in its order and its answers of the same day.
+1. **The bag is 240 cells, twelve rows of twenty.** A piece takes the cells of its base, `CellsWide` by `CellsHigh`. Nothing is turned on its side.
+2. **Sizes that changed:** staffs and spears 1 by 6 (the owner's words), crossbows 2 by 3, two-handed crossbows 2 by 4, fists and whips 2 by 2: a base has
+   the shape of its finished picture. A two-handed crossbow must cost more room than a one-handed one, so it keeps 2 by 4 although it is
+   as wide as it is tall. **A chest piece stays 2 by 3**: the owner's words name 2 by 6 for it, and the coordinating session kept the size
+   the design page has had since issue #880.
+3. **A new piece goes to the first free place, column by column from the left.** "Is there room" is asked for a piece, never for the bag.
+4. **A piece is lifted and put down with the left button and worn with the right.** Put down on one other piece, the two change places; on two, or half
+   outside, it is refused, and the cells under it are red before the press.
+5. **Changing gear never needs a spare cell that the exchange itself frees.** What comes off may take the cells of what goes on. When a
+   second weapon would find no room, nothing moves.
+6. **An old bag loses nothing.** Its pieces are laid out the largest first. What does not fit stands beside the bag, where it can be worn, sold, dropped
+   and lifted in; while one stands there no new piece is picked up.
+7. **One sort button, one order:** the largest first, then by slot, by rarity and by name. If the sorted bag did not fit, nothing moves.
+8. **The figure stands between two columns of slots**, on the new-character screen's stage, and is turned by dragging.
+9. **The rarity is a dark tint and a thin line, and the piece is the brightest thing in its cells**: grounds of at most 30 of 255, frames at about 60 per
+   cent of the rarity's own brightness. Thickness no longer says the rarity; the tooltip says it in words.
+10. **A piece fills its cells**: its outline reaches to 4 to 6 pixels from the frame on its longer side. A chest piece and a belt have a picture of
+    their own for that.
+
+**Closed on the way.** Wearing a piece took it out of the bag before it was worn, and picking one up put it in the bag before it left the floor; a
+crash between the two saves lost the first and doubled the second. Both now change in the order that can do neither,
+and putting a piece on or off writes one record at its end, also when a second two-handed weapon comes off with it.
+
+**What other games do.** Path of Exile lays pieces of several cells in a grid, the largest at 2 by 4 (https://www.poewiki.net/wiki/Inventory).
+Diablo IV gives every piece one cell; its screen of December 2022 (https://www.purediablo.com/diablo4/Inventory) has the figure large between
+two columns of slots, and dark coloured grounds that are stronger than ours. Weapons six cells high and eight rings are this game's own.
+
+**Not proved, and for the backlog.**
+- That 240 cells are enough: they hold about 48 pieces as they drop, by the drop table and not by play.
+- Dropping a piece by hand puts it on the floor before it leaves the bag: a crash exactly between the two doubles it.
+- Nobody has judged the dark frames on the owner's own monitor.
+
+---
+
 ## 2026-12-31 — A dead character falls: the engine's physics takes its body over near the end of the death movement, with that movement's speed
 
 **The owner, 2026-12-31, 08:41:** "let's just add a backlog item and move on" for small points of the look; a dead character that stood bent over on its
@@ -117,6 +162,65 @@ beards 86. The man's face and the woman's were pictured with `Cataclysm.StageLig
 
 **NOT checked:** the packaged game; a click on a face there; every level of ManP's head (which place a level's triangles draw with was not read
 back); the whole Python suite and the whole Unreal suite.
+
+---
+
+## 2026-12-31 — What a character has on is seen on it: one row a piece, one row an item base, and the linen wherever a slot shows nothing of its own
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` says nothing on how gear is drawn. It carries out the owner's order of 2026-12-25 (the player's
+character wears what is equipped) for the first finished set, the Iron look (look 1 of the gear's six: iron and old gold, approved as a
+sheet on 2026-12-31), and builds on the entry below on the skin's twelve places.
+
+**The owner** asked for gear that is seen and approved the set's sheet. The owner of 2026-12-31, 09:57, on the sheet: "Minor detail, but
+you can see under the shoulder pads where there's exposed skin. This can be fixed later, just want it noted". Everything else here is a
+technical decision by the coordinating session's order of that day.
+
+**A piece is a row** (`CataclysmPlayerFigure::WornMeshes`): its slot (Head, Shoulders, Chest, Hands, Belt, Pants, Boots), a mesh for a man
+and one for a woman, and what it does to the body under it. Of each of the skin's twelve places a row says one of three things:
+
+- **shown**: the skin is drawn as it is;
+- **hidden**: the place is not drawn, because the piece covers it whole and lies close on it;
+- **covered**: the place is drawn, in the piece's own under-cloth or leather and not as skin.
+
+Covered is what answers the owner's note. A gap between two plates, at an armpit or an elbow, never shows skin and never a hole one can look
+into, on any body and in any pose, and no piece has to close every gap with a mesh of its own. The same rows serve every later look. A cover
+whose file is missing leaves the skin.
+
+**The Iron set's rows.** Chest: Trunk hidden, Chest and UpperArms covered in the dark cloth of the arming sleeve (as dark as the mail's
+shade). Hands: Wrists hidden, Hands covered in the gloves' leather, so the gauntlet's glove is the body's own hand and bends with it. Legs:
+Hips, Thighs and Knees hidden. Boots: Shins and Feet hidden. Shoulders and belt hide nothing.
+
+**Under a piece on the head** a row says one of three things as well: the head is seen as it is (a circlet), the hair is not drawn (a hood),
+or nothing of the head is drawn (a closed helm) except its neck, `PlayerHeadSkin_Neck`, which is always drawn. The Iron helm is closed:
+hair, beard, brows and face are not drawn under it.
+
+**An item base is a row too** (`BaseRows`, beside the pieces): each of the 42 bases of the seven slots names the piece it shows, or none.
+A test fails for a base of those slots without a row (`tools/tests/test_worn_bases.py`), so a new base cannot be forgotten.
+
+**Judgements, each to change freely:**
+
+1. **Until a look has pieces of its own, a base of mail (look 4) and of shell (look 5) shows the Iron set's piece of its slot, and a base
+   of leather (2), cloth (3) and bone (6) shows the linen.** Metal reads as metal and the rest as cloth, so nothing a player puts on is
+   seen as its opposite. Each look takes its rows over when it is made; nothing else changes then.
+2. **A slot that shows nothing of its own wears the linen** where the linen has a piece (shirt, trousers, wraps): a person is never less
+   than in underclothes. One piece alone is worn over the linen.
+3. **The figure changes at once**: when something is put on, taken off or changed at the forge, when a save is loaded, and on the figure
+   beside the list of characters, which stands in what that character has on. A new character stands in linen.
+4. **Gear is for the eye only**, as the look is: the capsule, the body's parts for hits, reach and speed are the same in the whole set and
+   in linen.
+5. **A copy of the figure** (ash, a decoy, a ghost, the grave's figure) wears what the figure wears and hides what it hides.
+
+**How the set comes into the game.** The pieces are made in Blender on the bodies' own skeleton with the sliders' four morph targets
+(`tools/models/player_gear_export.py`, a look's own module beside it), one set of pictures a slot and material, and brought in by
+`tools/generate_player_gear.py`, which reads only the page the export writes. No measured outline and no geometry of Epic's people is in
+the repository: the pieces are fitted to work files that stay outside it.
+
+**Measured, outside the engine.** Read back by Blender, 14 files: 38,308 triangles a sex over the seven pieces, 89 bones each, off by at
+most 0.0004 cm, one to four bones a point, morph targets off by 0.0000 cm. On the Blender stage the baked set on a man and a woman reads as
+the approved sheet.
+
+**Not proved when this was written.** Nothing of it had been in the engine: the import had not run, and the rows, the closed helm and the
+change at once had been compiled and not run. What the machine turn showed is in the pull request.
 
 ---
 
@@ -665,6 +769,33 @@ drawn cartoon; three thin Death trails that draw a puff out are ropes of lumps.
 `tools/generate_skill_effects.py`, `tools/generate_war_greatsword.py`, `tools/generate_war_spear.py`, `tools/generate_general_effects.py`,
 `tools/generate_enemy_effects.py`, `tools/generate_war_heavy.py`, `CataclysmWarGround.cpp`, `CataclysmGroundLook.h`, `CataclysmSkillTemplate.cpp`,
 `CataclysmSkillVisualsWar.cpp`, `CataclysmSkillVisualsWarClose.cpp`, `docs/Skill_Looks.md`, `docs/Niagara_Conventions.md`.
+
+---
+
+## 2026-12-31 — The other 55 weapons: every weapon base has a model and a picture of its own, a worn fist weapon is seen, and the bought pack is drawn nowhere
+
+**SAID FIRST.** Seen in Blender's pictures only when this is recorded. A fist weapon ends at the wrist, because one model hangs on the hand alone; a
+forearm piece would need a second one. The Pike and the Spear are thin from the game's camera, and the Axe and the Hatchet are alike in the small picture.
+
+**WHY.** The owner: "2d/3d models for the rest of the gear". The first fifteen are the entry below this one.
+
+**WHAT A PLAYER SEES.**
+
+- Axes, greataxes, warhammers, spears, staves, wands, shields, both kinds of crossbow, whips and fist weapons: five of each, each with an outline of its
+  own and its own picture in the bag. What a base does is on it: the Censer Staff's hanging censer, the Barbed Crossbow's barbs, the Moon Axe's moon.
+- **A worn fist weapon is drawn on the hand** (Fist, Knuckles, Claws, Cestus, Blood Wraps). Until now it drew nothing. A hand without an item stays bare,
+  and each hand shows its own item. Skills treat such a hand as before: nothing is heated on it, nothing is thrown from it.
+- **Each whip has a lash of its own** that drags on the floor. The Scourge's three thongs move together, because the rope has one row of bones.
+- The arrows of falling volleys and the heavy bolt of Artillery Strike are our own. Artillery Strike's shot was drawn as an arrow before.
+
+**DECIDED IN BUILDING.**
+
+- **The Weapon Meshes sheet has a row for each of the 70 bases and no column `Thickness` any more.** It was for the bought spear, a hair from the
+  game's camera; ours is made as thick as it has to be seen. Scale stays, at 1 everywhere.
+- **The left hand's fist weapon is the right one's mirror image**, made by a scale of -1 across, and not a second model.
+- **The two-handed weapons are made at their size**: 126 cm above the hand for a greataxe, 122 for a warhammer, 154 for a spear, 125 cm across for a
+  two-handed crossbow, which is what the scaled meshes measured, so no skill's reach looks different.
+- `game/docs/weapon-source-assets.md` says how each kind is held.
 
 ---
 

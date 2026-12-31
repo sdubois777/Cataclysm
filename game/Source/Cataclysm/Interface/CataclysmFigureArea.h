@@ -54,6 +54,10 @@ public:
 
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	/** A stage that is seen in a picture (`ACataclysmFigureStage::ForAPicture`) is drawn here, over the whole area. */
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+							  FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle,
+							  bool bParentEnabled) const override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -65,4 +69,7 @@ private:
 	bool bTurning = false;
 
 	TWeakObjectPtr<ACataclysmFigureStage> GivenStage;
+
+	/** The stage's picture, when it has one. */
+	FSlateBrush Picture;
 };

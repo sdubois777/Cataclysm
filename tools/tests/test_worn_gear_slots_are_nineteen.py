@@ -11,7 +11,7 @@ WHY IT IS CHECKED FROM PYTHON RATHER THAN BY A `static_assert`. Continuous
 integration compiles no C++ at all, so an assertion beside the enum would never
 run on a pull request. A test that reads the enum out of the source as text does.
 This is the same arrangement
-`tools/tests/test_carried_inventory_is_forty_eight_slots.py` uses for the carried
+`tools/tests/test_the_carried_bag_is_twenty_by_twelve_cells.py` uses for the carried
 bag, and that file's header says why; this is the worn half, which had no
 equivalent.
 

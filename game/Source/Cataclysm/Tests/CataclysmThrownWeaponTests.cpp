@@ -56,7 +56,7 @@ namespace CataclysmThrownWeaponTest
 	struct FWeapon
 	{
 		const TCHAR* Base;
-		/** Which way along the mesh's Z the end that leads lies: toward +Z for all of them since the swords and the dagger are models of our own, 2026-12-31. */
+		/** Which way along the mesh's Z the end that leads lies: toward +Z for all of them since they are models of our own, 2026-12-31. */
 		float LeadsTowardZ;
 		/** The two ends along Z, in centimetres, before the hand's scale. */
 		float LowZ;
@@ -72,8 +72,8 @@ namespace CataclysmThrownWeaponTest
 		{TEXT("Weapon_Sword"), 1.0f, -11.7f, 70.0f, 9.7f, 1.3f, 1.0f},
 		{TEXT("Weapon_Greatsword"), 1.0f, -31.4f, 145.0f, 16.5f, 2.6f, 1.0f},
 		{TEXT("Weapon_Dagger"), 1.0f, -7.3f, 27.0f, 5.6f, 1.6f, 1.0f},
-		{TEXT("Weapon_Axe"), 1.0f, -19.0f, 72.0f, 18.5f, 3.5f, 1.0f},
-		{TEXT("Weapon_Greataxe"), 1.0f, -19.0f, 72.0f, 18.5f, 3.5f, 1.75f},
+		{TEXT("Weapon_Axe"), 1.0f, -12.1f, 72.0f, 11.9f, 1.8f, 1.0f},
+		{TEXT("Weapon_Greataxe"), 1.0f, -37.2f, 126.0f, 27.8f, 2.6f, 1.0f},
 	};
 
 	const FWeapon* WeaponFor(FName Base)
@@ -542,7 +542,7 @@ bool FCataclysmThrownWeaponInFlightTest::RunTest(const FString&)
 	if (NoArt.Num() > 0)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(
-			TEXT("the Medieval Weapons meshes did not load, so what %s draws in flight is not checked; only that each "
+			TEXT("the weapons' models did not load, so what %s draws in flight is not checked; only that each "
 				 "throws and faces its travel"),
 			*FString::Join(NoArt, TEXT(", "))));
 	}
@@ -921,7 +921,7 @@ bool FCataclysmThrownWeaponSplitSwordsTest::RunTest(const FString&)
 	if (!Hand)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT(
-			"the Medieval Weapons meshes did not load, so whether each split sword holds the sword is not checked; only "
+			"the weapons' models did not load, so whether each split sword holds the sword is not checked; only "
 			"that the throw splits into two swords that face their travel and do not spin"));
 	}
 	return true;

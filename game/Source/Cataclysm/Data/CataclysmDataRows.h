@@ -712,17 +712,13 @@ struct FCataclysmItemBaseRow : public FTableRowBase
 	/**
 	 * How many cells wide and high the piece is in the carried bag.
 	 *
-	 * From the footprint table in `docs/Inventory_Screen_Design.md`, which
-	 * #854 settled: a ring is 1 by 1, a chest 2 by 3, a two-handed weapon 2 by
-	 * 6. Issue #855.
+	 * From the footprint table in `docs/Inventory_Screen_Design.md`: a ring is
+	 * 1 by 1, a chest 2 by 3, a greatsword 2 by 6. Issue #855.
 	 *
 	 * EVERY BASE HAS ONE, and tools/generate_datatables.py refuses to write
 	 * the file if any is missing or below one. A zero would read as a piece
 	 * that takes no room rather than as a base somebody forgot.
-	 *
-	 * NOTHING READS THESE YET. The carried bag is still a flat array of 48
-	 * slots where every item takes one, and rebuilding it to pack rectangles
-	 * is the rest of #855. These are the data that has to exist first.
+	 * `UCataclysmInventoryComponent::CellsOf` reads them.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item Base")
 	int32 CellsWide = 1;
@@ -890,15 +886,6 @@ struct FCataclysmWeaponMeshRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Mesh")
 	float GripRoll = 0.0f;
-
-	/**
-	 * How many times as thick the mesh is drawn in the hand ACROSS ITS LENGTH, which lies along the mesh's Z; its length stays. 1 draws it as authored.
-	 *
-	 * THE PACK'S SPEAR IS 244 cm LONG AND AS THIN AS A FINGER, and from the game's camera its shaft was a hair (the films of War's Spear, 2026-12-30).
-	 * A grip that lies on the mesh's own Z is not moved by it.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Mesh")
-	float Thickness = 1.0f;
 };
 
 /**

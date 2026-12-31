@@ -322,6 +322,11 @@ void UCataclysmNewCharacterWidget::NativeConstruct()
 		BackButton->OnClicked.AddDynamic(this, &UCataclysmNewCharacterWidget::HandleBackClicked);
 	}
 	UCataclysmCharacterLookPanel* Choices = LookChoices();
+	if (ACataclysmFigureStage* const On = Stage())
+	{
+		// A CHARACTER BEING MADE HAS NOTHING ON: the stage may have shown one that exists before.
+		On->Wears({});
+	}
 	Choices->UseStage(Stage());
 	if (LookHolder)
 	{
@@ -445,6 +450,11 @@ ACataclysmFigureStage* UCataclysmNewCharacterWidget::Stage() const
 void UCataclysmNewCharacterWidget::UseStage(ACataclysmFigureStage* InStage)
 {
 	GivenStage = InStage;
+	if (InStage)
+	{
+		// A CHARACTER BEING MADE HAS NOTHING ON: the stage may have shown one that exists before.
+		InStage->Wears({});
+	}
 	LookChoices()->UseStage(InStage);
 }
 

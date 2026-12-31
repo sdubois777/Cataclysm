@@ -5,15 +5,19 @@
 #include "CoreMinimal.h"
 #include "Character/CataclysmCharacterLook.h"
 #include "GameFramework/Actor.h"
+#include "UObject/ObjectKey.h"
 #include "CataclysmFigureStage.generated.h"
 
+class ACataclysmPlayerCharacter;
 class UCameraComponent;
 class UInstancedStaticMeshComponent;
 class UProceduralMeshComponent;
+class USceneCaptureComponent2D;
 class USceneComponent;
 class USkeletalMeshComponent;
 class USpotLightComponent;
 class UStaticMeshComponent;
+class UTextureRenderTarget2D;
 
 /**
  * THE STAGE A CHARACTER STANDS ON WHILE ITS LOOK IS CHOSEN: the figure in the player's idle movement on dark stone, a warm light from
@@ -23,9 +27,8 @@ class UStaticMeshComponent;
  *
  * WHY A STAGE IN THE LEVEL AND NOT A SCENE CAPTURE. The front end's level holds nothing else, so its one view can be this stage's
  * camera: the figure is drawn exactly as the game draws it, once, with the game's own shadows. A capture draws the scene a second time
- * into a texture, loses what the view adds afterwards, and its background has to be cut out. FOR THE INVENTORY LATER, where the game
- * is drawn behind the screen, this same actor can carry a capture: where the camera stands is one function (`CameraFor`), and the
- * light is the actor's own.
+ * into a texture, loses what the view adds afterwards, and its background has to be cut out. IN THE INVENTORY, where the game is
+ * drawn behind the screen, this same actor carries a capture (`ForAPicture`): the same camera and lamps, and no hall.
  *
  * THE FIGURE IS MADE BY `CataclysmPlayerFigure::Dress`, the one function that dresses the player in the game too, with this actor as
  * the owner. Without the files of `/Game/PlayerBodies` it is the grey figure, scaled.
@@ -82,11 +85,36 @@ public:
 
 	// --- The figure --------------------------------------------------------------------------------------------------------------
 
+	/**
+	 * A STAGE THAT IS SEEN ONLY IN A PICTURE, `Dots` large: for the inventory, over a running game. Far below the player, without the
+	 * hall, so the floor fades into the dark round the feet, and seen by no other camera. It goes on while the game is paused,
+	 * which the inventory does in a dungeon. Null in a world that cannot hold one. WHOEVER ASKED DESTROYS IT.
+	 */
+	static ACataclysmFigureStage* ForAPicture(ACataclysmPlayerCharacter& Of, FIntPoint Dots);
+
+	/** The picture `ForAPicture` draws, or null for a stage that is the screen's own view. */
+	UTextureRenderTarget2D* GetPicture() const;
+
+	/** The figure as `Of` is now: its body, every piece it wears that has a model, and what its hands hold. */
+	void StandAs(ACataclysmPlayerCharacter& Of);
+
+	/** `StandAs` again if `Of` is seen in anything else than when it was copied. Asked every frame. */
+	void KeepUpWith(ACataclysmPlayerCharacter& Of);
+
+	/** The picture is drawn this often a second; the figure only breathes, and its cost is halved by it at 60. */
+	static constexpr float PicturesASecond = 30.0f;
+
 	/** Makes the figure look like `Look`, brought into its limits. May be called with every move of a slider. */
 	void Show(const FCataclysmCharacterLook& Look);
 
 	/** The look the figure wears, as it was allowed. */
 	const FCataclysmCharacterLook& Shown() const { return Look; }
+
+	/**
+	 * The item bases the figure has on, for a character that exists (`CataclysmPlayerFigure::WornOf`); none for one being made.
+	 * Seen from the next `Show` on, and at once on a figure that is shown.
+	 */
+	void Wears(const TArray<FName>& Bases);
 
 	/** Turns the figure about itself: by so many degrees its front goes to the picture's right. The light and the camera stay. */
 	void TurnBy(float Degrees);
@@ -239,7 +267,25 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Stage")
 	TObjectPtr<USpotLightComponent> SpillLight;
 
+	/** What draws the picture; none on a stage that is the screen's own view. */
+	UPROPERTY(Transient)
+	TObjectPtr<USceneCaptureComponent2D> Capture;
+
+	/** The copy of the player that stands here in the figure's place (`StandAs`); none for the grey figure. */
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> Copy;
+
+	/** What the player was seen as when `Copy` was made. */
+	TArray<FObjectKey> CopiedFrom;
+
+	/** Whether this stage was made by `ForAPicture`. */
+	bool bForAPicture = false;
+
+	/** What every mesh here must be when only the picture may see it. */
+	void HideFromTheGame();
+
 	FCataclysmCharacterLook Look;
+	TArray<FName> WornBases;
 	float TurnedDegrees = 0.0f;
 	float Wanted = 0.0f;
 	float Now = 0.0f;

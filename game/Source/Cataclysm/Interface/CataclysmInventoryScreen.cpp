@@ -26,46 +26,13 @@ FLinearColor UCataclysmInventoryScreen::InkColour()
 }
 const TCHAR* UCataclysmInventoryScreen::PanelEdgeHex = TEXT("4A525C");
 const TCHAR* UCataclysmInventoryScreen::CellInteriorHex = TEXT("0A0F12");
+const TCHAR* UCataclysmInventoryScreen::EmptyFrameHex = TEXT("3A424B");
 const TCHAR* UCataclysmInventoryScreen::EmptyCellHex = TEXT("5A6470");
 const TCHAR* UCataclysmInventoryScreen::InkHex = TEXT("F5F0EA");
+const TCHAR* UCataclysmInventoryScreen::QuietInkHex = TEXT("979999");
 
 namespace
 {
-	// NAMED `Grid...` AND NOT `Rows` AND `Columns`, WHICH IS NOT A STYLE
-	// PREFERENCE. An anonymous namespace is file scope to the compiler and
-	// MODULE scope to a unity build, which concatenates several .cpp files into
-	// one translation unit. `Rows` is an ordinary parameter name in this module
-	// -- `UCataclysmEnemyModifiers` alone takes `const TArray<FName>& Rows` nine
-	// times, and `UCataclysmDropRoll::RollEnchantments` has a lambda that does
-	// -- and any of those landing in the same blob as this file hides this
-	// constant. Unreal builds with warnings as errors, so the module then stops
-	// compiling, in a file nobody edited.
-	//
-	// IT HAD ALREADY STOPPED. `development` did not compile at 82f9276 for
-	// exactly this collision, between this file and
-	// `UCataclysmDropRoll::RollEnchantments`, which is issue #1462.
-	//
-	// IT IS FIXED FROM BOTH ENDS, ON PURPOSE. Pull request #1473 renamed that
-	// lambda's parameter to `CandidateRows`, which removes one of the thirteen
-	// declarations named `Rows` in this module; this renames what all thirteen
-	// would shadow, so none of them can collide with it. Either alone unblocks
-	// the build. Both together are what stops the next one.
-	//
-	// WHY NOBODY SAW IT SOONER, AND IT IS THE PART WORTH REMEMBERING. The build
-	// log says `Using 'git status' to determine working set for adaptive
-	// non-unity build`. **A file you have modified is compiled on its own**,
-	// where nothing else declares the same names, so a session editing either
-	// file builds green every time. The collision appears only once the tree is
-	// clean and the files are merged into one translation unit. Continuous
-	// integration does not compile C++ at all -- that is issue #20 -- so nothing
-	// else catches it. Issue #1469 carries the guard that would.
-
-	/** Twelve. Read from the store rather than copied, so there is one answer. */
-	constexpr int32 GridColumns = UCataclysmInventoryComponent::Columns;
-
-	/** Four. */
-	constexpr int32 GridRows = UCataclysmInventoryComponent::Rows;
-
 	/**
 	 * The rarity of a carried item, defaulting to the bottom rung.
 	 *
@@ -93,50 +60,48 @@ namespace
 	}
 }
 
-float UCataclysmInventoryScreen::CellSizeFor(float ViewportWidth,
-											 float ViewportHeight)
+FVector2D UCataclysmInventoryScreen::BesidePlaceFor(int32 Index)
 {
-	// WHAT IS LEFT FOR THE CELLS THEMSELVES once the panel's share of the
-	// viewport has given up its padding, its header and the gaps between cells.
-	// EVERY COLUMN THE PANEL HOLDS, not only the carried grid's twelve.
-	// The panel of worn gear sits beside it and its columns come out of the
-	// same width. Issue #831.
-	constexpr int32 AllColumns = GridColumns + ColumnsBeside;
-	const float AcrossWidth = ViewportWidth * PanelWidthShare
-		- PanelPaddingPx * 2.0f - CellGapPx * (AllColumns - 1);
-	const float DownHeight = ViewportHeight * PanelHeightShare
-		- PanelPaddingPx * 2.0f - HeaderHeightPx - CellGapPx * (GridRows - 1);
-
-	const float Fits = FMath::Min(AcrossWidth / AllColumns,
-								  DownHeight / GridRows);
-
-	// THE FLOOR IS A READABLE SIZE RATHER THAN A GUARD AGAINST A NEGATIVE
-	// ONE. See SmallestCellPx: a frame is padding inside its cell, so a cell
-	// under twice the thickest frame has no interior left for its label.
-	return FMath::Clamp(Fits, SmallestCellPx, MaxCellPx);
+	// UNDER THE LINE THAT SAYS WHAT THEY ARE.
+	constexpr float Under = UCataclysmInventoryComponent::Rows * CellPx + 34.0f;
+	const int32 At = FMath::Max(0, Index);
+	return FVector2D(At % BesideColumns * (BesideCellPx + 2.0f), Under + At / BesideColumns * (BesideCellPx + 2.0f));
 }
 
-float UCataclysmInventoryScreen::CellSizeForViewport(const float ViewportWidthPx, const float ViewportHeightPx,
-													 const float ViewportScale)
+bool UCataclysmInventoryScreen::LandingCornerFor(const FVector2D& InTheGrid, FIntPoint Size, FIntPoint& OutCorner)
 {
-	// A SCALE OF NOTHING IS TREATED AS 1.0, which is what a viewport the engine has not measured yet reports.
-	const float Scale = ViewportScale > UE_KINDA_SMALL_NUMBER ? ViewportScale : 1.0f;
-	return CellSizeFor(ViewportWidthPx / Scale, ViewportHeightPx / Scale);
+	const FVector2D Cells = InTheGrid / CellPx;
+	OutCorner = FIntPoint(FMath::RoundToInt32(Cells.X - Size.X / 2.0), FMath::RoundToInt32(Cells.Y - Size.Y / 2.0));
+	return Cells.X >= 0.0 && Cells.Y >= 0.0 && Cells.X < UCataclysmInventoryComponent::Columns
+		&& Cells.Y < UCataclysmInventoryComponent::Rows;
 }
 
-int32 UCataclysmInventoryScreen::LabelFontSizeFor(float CellPx)
+FBox2f UCataclysmInventoryScreen::LandingBoxFor(FIntPoint Corner, FIntPoint Size)
+{
+	const FIntPoint From(FMath::Max(0, Corner.X), FMath::Max(0, Corner.Y));
+	const FIntPoint To(FMath::Min(UCataclysmInventoryComponent::Columns, Corner.X + Size.X),
+					   FMath::Min(UCataclysmInventoryComponent::Rows, Corner.Y + Size.Y));
+	return FBox2f(FVector2f(From) * CellPx, FVector2f(To) * CellPx);
+}
+
+FLinearColor UCataclysmInventoryScreen::LandingColourFor(bool bFits, bool bOnAnother)
+{
+	return !bFits ? FLinearColor(0.75f, 0.06f, 0.04f) : bOnAnother ? FLinearColor(0.80f, 0.80f, 0.80f) : FLinearColor(0.16f, 0.60f, 0.20f);
+}
+
+int32 UCataclysmInventoryScreen::LabelFontSizeFor(float SidePx)
 {
 	// ROUNDED TO A WHOLE POINT, because a font size is a point size and Slate
 	// caches a face per size. A size that changed by a fraction as the window
 	// resized would rebuild the atlas for no visible gain.
-	const int32 Sized = FMath::RoundToInt(FMath::Max(0.0f, CellPx)
+	const int32 Sized = FMath::RoundToInt(FMath::Max(0.0f, SidePx)
 										  * LabelFontShareOfCell);
 	return FMath::Max(SmallestLabelFontPx, Sized);
 }
 
-int32 UCataclysmInventoryScreen::QuantityFontSizeFor(float CellPx)
+int32 UCataclysmInventoryScreen::QuantityFontSizeFor(float SidePx)
 {
-	const int32 Sized = FMath::RoundToInt(FMath::Max(0.0f, CellPx)
+	const int32 Sized = FMath::RoundToInt(FMath::Max(0.0f, SidePx)
 										  * QuantityFontShareOfCell);
 	return FMath::Max(SmallestLabelFontPx, Sized);
 }
@@ -186,82 +151,100 @@ FString UCataclysmInventoryScreen::QuantityTextFor(
 	return FString::FromInt(Slot.Quantity);
 }
 
-FLinearColor UCataclysmInventoryScreen::ColourFor(
-	const FCataclysmCarriedSlot& Slot, const UDataTable* GearRarityTable,
-	const UDataTable* CraftingMaterialTable,
-	const UDataTable* MaterialTierTable)
+namespace CataclysmCellColours
+{
+	/** A cell's frame and its ground at the strongest place, in the hue the data gives the same rarity or tier. */
+	struct FRow
+	{
+		const TCHAR* Frame;
+		const TCHAR* Ground;
+	};
+
+	/** By `ECataclysmRarity`. The merchant's and the forge's lists can take theirs from here (`CellColoursOf`). */
+	const FRow Rarities[] = {
+		{TEXT("484848"), TEXT("121212")}, // Everyday
+		{TEXT("757575"), TEXT("1D1D1D")}, // Quality
+		{TEXT("42823A"), TEXT("151E14")}, // Superb
+		{TEXT("3A5F82"), TEXT("14191E")}, // Masterful
+		{TEXT("8A7C3E"), TEXT("1E1C14")}, // Legendary
+		{TEXT("825A3A"), TEXT("1E1914")}, // Mythical
+		{TEXT("5E3679"), TEXT("1A141E")}, // Ascendant
+		{TEXT("823A3A"), TEXT("1E1414")}, // Cataclysmic
+	};
+
+	/** By a crafting material's tier, 1 to 5. */
+	const FRow MaterialTiers[] = {
+		{TEXT("24504A"), TEXT("0C1211")},
+		{TEXT("2C615A"), TEXT("0F1615")},
+		{TEXT("327068"), TEXT("111918")},
+		{TEXT("377A72"), TEXT("131C1B")},
+		{TEXT("5C827C"), TEXT("151D1C")},
+	};
+
+	UCataclysmInventoryScreen::FCellColours Of(const FRow& Row)
+	{
+		return {UCataclysmCombatOverlay::ColourFromHex(Row.Frame), UCataclysmCombatOverlay::ColourFromHex(Row.Ground)};
+	}
+}
+
+UCataclysmInventoryScreen::FCellColours UCataclysmInventoryScreen::CellColoursOf(ECataclysmRarity Rarity)
+{
+	const int32 Row = FMath::Clamp(static_cast<int32>(Rarity), 0, static_cast<int32>(UE_ARRAY_COUNT(CataclysmCellColours::Rarities)) - 1);
+	return CataclysmCellColours::Of(CataclysmCellColours::Rarities[Row]);
+}
+
+UCataclysmInventoryScreen::FCellColours UCataclysmInventoryScreen::CellColoursFor(const FCataclysmCarriedSlot& Slot,
+																				  const UDataTable* CraftingMaterialTable)
 {
 	if (UCataclysmInventoryComponent::SlotIsEmpty(Slot))
 	{
-		return UCataclysmCombatOverlay::ColourFromHex(EmptyCellHex);
+		return {UCataclysmCombatOverlay::ColourFromHex(EmptyFrameHex), FLinearColor::Transparent};
 	}
-
 	if (HoldsGear(Slot))
 	{
-		return UCataclysmDropSpawner::ColourFor(GearRarityTable,
-												RarityOfCarried(Slot.Item));
+		return CellColoursOf(RarityOfCarried(Slot.Item));
 	}
 
 	// A GEM IN ITS RARITY'S COLOUR, as gear is: "Gems have the same rarity tiers as gear". Issue #46, slice G2.
 	if (!Slot.Gem.IsNone())
 	{
-		return UCataclysmDropSpawner::ColourFor(GearRarityTable, Slot.GemRarity);
+		return CellColoursOf(Slot.GemRarity);
 	}
-
-	return UCataclysmDropRoll::MaterialColourFor(
-		MaterialTierTable,
-		UCataclysmDropRoll::MaterialTierOf(CraftingMaterialTable,
-										   Slot.Material));
+	const int32 Tiers = UE_ARRAY_COUNT(CataclysmCellColours::MaterialTiers);
+	return CataclysmCellColours::Of(CataclysmCellColours::MaterialTiers[
+		FMath::Clamp(UCataclysmDropRoll::MaterialTierOf(CraftingMaterialTable, Slot.Material), 1, Tiers) - 1]);
 }
 
-int32 UCataclysmInventoryScreen::BorderThicknessFor(
-	const FCataclysmCarriedSlot& Slot, const UDataTable* CraftingMaterialTable)
+float UCataclysmInventoryScreen::FrameThicknessFor(float Scale)
 {
-	if (UCataclysmInventoryComponent::SlotIsEmpty(Slot))
-	{
-		return EmptyCellBorderPx;
-	}
-
-	if (HoldsGear(Slot))
-	{
-		return UCataclysmDropPickup::NameBorderThicknessFor(
-			RarityOfCarried(Slot.Item));
-	}
-
-	// AND ITS RARITY'S BORDER, as gear's. Issue #46, slice G2.
-	if (!Slot.Gem.IsNone())
-	{
-		return UCataclysmDropPickup::NameBorderThicknessFor(Slot.GemRarity);
-	}
-
-	return UCataclysmDropPickup::NameBorderThicknessForMaterialTier(
-		UCataclysmDropRoll::MaterialTierOf(CraftingMaterialTable,
-										   Slot.Material));
+	const float Drawn = FMath::Max(Scale, 0.1f);
+	return FMath::Max(1.0f, FMath::FloorToFloat(Drawn + 0.7f)) / Drawn;
 }
 
-FString UCataclysmInventoryScreen::HeaderTextFor(int32 Used, int32 Capacity,
-												 const FString& HeldName,
-												 const FString& Gold)
+const TCHAR* UCataclysmInventoryScreen::HelpLine =
+	TEXT("Left: lift and put down      Right: wear      Lifted, beside this window: drop on the floor");
+
+FString UCataclysmInventoryScreen::CountLineFor(const UCataclysmInventoryComponent* Inventory)
 {
-	// BOTH FIGURES, NOT A FRACTION OR A BAR. The number that matters when the
-	// bag fills is how many slots are left, and the design makes a full bag a
-	// choice about what to leave on the floor rather than a state to avoid.
-	//
-	// AND THE GOLD BALANCE AFTER THEM, when there is one to show. Issue #2742,
-	// the owner's request of 2026-11-18.
-	const FString Counted = Gold.IsEmpty()
-		? FString::Printf(TEXT("Carried    %d / %d"), Used, Capacity)
-		: FString::Printf(TEXT("Carried    %d / %d        %s"), Used, Capacity, *Gold);
+	const int32 Pieces = Inventory ? Inventory->NumItems() : 0;
+	return FString::Printf(TEXT("%d %s, %d of %d cells used"), Pieces, Pieces == 1 ? TEXT("piece") : TEXT("pieces"),
+						   Inventory ? Inventory->NumCellsUsed() : 0,
+						   UCataclysmInventoryComponent::Columns * UCataclysmInventoryComponent::Rows);
+}
 
-	// NOTHING SAID WHEN NOTHING IS HELD. A line reading "holding nothing" is
-	// there every time the screen is open and tells the player something they
-	// already know.
-	if (HeldName.IsEmpty())
+FString UCataclysmInventoryScreen::BesideLineFor(int32 Beside)
+{
+	if (Beside <= 0)
 	{
-		return Counted;
+		return FString();
 	}
+	return FString::Printf(TEXT("%d %s not fit in the bag. Wear, sell or drop %s: until then you pick up no gear."), Beside,
+						   Beside == 1 ? TEXT("piece does") : TEXT("pieces do"), Beside == 1 ? TEXT("it") : TEXT("them"));
+}
 
-	return FString::Printf(TEXT("%s        holding %s"), *Counted, *HeldName);
+FString UCataclysmInventoryScreen::SortLineFor(bool bSorted)
+{
+	return bSorted ? FString() : FString(TEXT("Sorted, the pieces would not all fit. Nothing was moved."));
 }
 
 FString UCataclysmInventoryScreen::TabNameFor(ECataclysmInventoryTab Tab, int32 KindsHeld)
@@ -273,13 +256,13 @@ FString UCataclysmInventoryScreen::TabNameFor(ECataclysmInventoryTab Tab, int32 
 	case ECataclysmInventoryTab::Gems:
 		return FString::Printf(TEXT("Gems (%d)"), FMath::Max(0, KindsHeld));
 	default:
-		return FString();
+		return TEXT("Gear");
 	}
 }
 
 FLinearColor UCataclysmInventoryScreen::TabColourFor(bool bShown)
 {
-	return bShown ? InkColour() : UCataclysmCombatOverlay::ColourFromHex(EmptyCellHex);
+	return UCataclysmCombatOverlay::ColourFromHex(bShown ? InkHex : QuietInkHex);
 }
 
 TArray<FName> UCataclysmInventoryScreen::MaterialTabOrder(const UDataTable* CraftingMaterialTable)
@@ -318,13 +301,6 @@ FString UCataclysmInventoryScreen::MaterialTabLabelFor(FName Material, const UDa
 FString UCataclysmInventoryScreen::MaterialTabCountFor(int32 Held)
 {
 	return FString::FromInt(FMath::Max(0, Held));
-}
-
-int32 UCataclysmInventoryScreen::GemStacksPerPage(int32 MaterialKinds)
-{
-	const int32 Columns = UCataclysmInventoryComponent::Columns;
-	const int32 Rows = FMath::Max(1, (FMath::Max(0, MaterialKinds) + Columns - 1) / Columns);
-	return Rows * Columns;
 }
 
 int32 UCataclysmInventoryScreen::GemPageCount(int32 Stacks, int32 PerPage)
@@ -387,22 +363,7 @@ ECataclysmCellLook UCataclysmInventoryScreen::CellLookFor(
 											  : ECataclysmCellLook::Full;
 }
 
-FLinearColor UCataclysmInventoryScreen::FrameColourFor(
-	const FLinearColor& ItemColour, ECataclysmCellLook Look)
-{
-	if (Look != ECataclysmCellLook::Lifted)
-	{
-		return ItemColour;
-	}
-
-	// THE SAME HUE, DIMMED. The frame's thickness is left alone by the caller,
-	// so the rarity is still there to read in both channels, only quieter.
-	FLinearColor Dimmed = ItemColour;
-	Dimmed.A *= LiftedFrameOpacity;
-	return Dimmed;
-}
-
-FString UCataclysmInventoryScreen::PressLineFor(ECataclysmWearResult Result)
+FString UCataclysmInventoryScreen::PressLineFor(ECataclysmWearResult Result, const FString& WithoutRoom)
 {
 	switch (Result)
 	{
@@ -414,7 +375,7 @@ FString UCataclysmInventoryScreen::PressLineFor(ECataclysmWearResult Result)
 	case ECataclysmWearResult::Exchanged:
 		return FString(); // It did what was asked, and the screen shows that.
 	default:
-		return UCataclysmWearing::Explain(Result);
+		return UCataclysmWearing::Explain(Result, WithoutRoom);
 	}
 }
 
@@ -429,11 +390,7 @@ FString UCataclysmInventoryScreen::TextShownFor(const FString& Text,
 	return Look == ECataclysmCellLook::Lifted ? FString() : Text;
 }
 
-FVector2D UCataclysmInventoryScreen::HeldItemTopLeftFor(const FVector2D& Cursor,
-														 float CellPx)
+FVector2D UCataclysmInventoryScreen::HeldItemTopLeftFor(const FVector2D& Cursor, const FVector2D& SizePx)
 {
-	// HALF A CELL UP AND HALF A CELL LEFT, which puts the cursor in the middle
-	// of the drawn item.
-	const double HalfCell = static_cast<double>(FMath::Max(0.0f, CellPx)) * 0.5;
-	return Cursor - FVector2D(HalfCell, HalfCell);
+	return Cursor - SizePx / 2.0;
 }

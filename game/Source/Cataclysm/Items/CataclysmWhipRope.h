@@ -115,18 +115,22 @@ class CATACLYSM_API UCataclysmWhipRopeComponent : public UPoseableMeshComponent
 public:
 	UCataclysmWhipRopeComponent(const FObjectInitializer& ObjectInitializer);
 
-	/** The first base of the weapon type that is drawn so, and its model. */
+	/** The first base of the weapon type that is drawn so. */
 	static const FName Base;
-	static const TCHAR* const MeshPath;
+
+	/** The model with bones of a worn whip, which lies beside its coil (`SK_Weapon_Scourge` beside `SM_Weapon_Scourge`); empty for what is no whip. */
+	static FString MeshPathFor(FName WornBase);
+	/** Those of every whip, so that a change of weapon in a fight has nothing to load. */
+	static TArray<FString> MeshPaths();
 
 	/**
 	 * Whether a worn base is a whip: `Base`, or any other base of its weapon type in the item base table. A Scourge and
-	 * a Chain Whip are held as the Whip is since 2026-12-30, and their lash falls and drags as its does.
+	 * a Chain Whip fall and drag as the Whip does since 2026-12-30, each with a model of its own since 2026-12-31.
 	 */
 	static bool IsAWhip(FName WornBase);
 
-	/** Gives this hand a rope, or takes it away. Asked each time the weapons are drawn, and changes nothing for one that has it already. */
-	static void Dress(UStaticMeshComponent& Hand, bool bHoldsAWhip);
+	/** Gives this hand the rope of the whip it holds, or takes it away. Asked each time the weapons are drawn, and changes nothing for one that has it already. */
+	static void Dress(UStaticMeshComponent& Hand, FName WornBase);
 	/** The rope in this hand, or null. */
 	static UCataclysmWhipRopeComponent* In(const UStaticMeshComponent* Hand);
 

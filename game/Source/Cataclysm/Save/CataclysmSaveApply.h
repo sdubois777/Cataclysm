@@ -264,12 +264,12 @@ public:
 	/**
 	 * Puts a saved character back into a possessed player. Issue #753, its character step, ruled 2026-10-29.
 	 *
-	 * REFUSED, AND NOTHING CHANGED, when the character has no player state, inventory or equipment, when the record
-	 * does not hold the inventory's 48 slots, or when a worn item names a slot that does not exist or one already
-	 * named. `OutWhy` says which.
+	 * REFUSED, AND NOTHING CHANGED, when the character has no player state, inventory or equipment, or when a worn item
+	 * names a slot that does not exist or one already named. `OutWhy` says which. A bag is never refused: what has no
+	 * place in it stands beside it (`UCataclysmInventoryComponent::RestoreSlots`).
 	 *
 	 * THE ORDER: the level, the experience and the kills; the creation choice; the spent attribute points; the worn
-	 * gear, silently (`UCataclysmEquipmentComponent::RestoreWornGear` says why); the 48 bag slots by position; the
+	 * gear, silently (`UCataclysmEquipmentComponent::RestoreWornGear` says why); the pieces of the bag; the
 	 * passive allocation, the bosses and the figure an allocation was handed with, after the gear as the 2026-10-09
 	 * "order a save loader must keep" entry requires, without computing the figure again; the saved skill choices and
 	 * the remembered defaults, AS DATA (`ACataclysmPlayerState::RestoreSkillChoices`); then ONE announcement, which

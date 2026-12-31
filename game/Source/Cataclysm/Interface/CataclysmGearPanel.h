@@ -15,7 +15,7 @@ class UDataTable;
  * Every judgement the panel of worn gear makes, outside the widget.
  *
  * WHY THIS EXISTS. Issue #831. Equipment landed in issue #828 and the only way
- * to use it was three console commands: the inventory screen drew the 48 carried
+ * to use it was three console commands: the inventory screen drew the carried
  * cells and had nowhere to show what a character was wearing.
  *
  * WHY IT IS A SEPARATE CLASS FROM THE WIDGET, which is the same reason
@@ -25,8 +25,8 @@ class UDataTable;
  * function over plain values.
  *
  * WHY IT IS SEPARATE FROM `UCataclysmInventoryScreen` AS WELL, which is less
- * obvious. That class is about a grid of 48 interchangeable cells whose contents
- * are decided by what the player put where. This one is about 19 named places,
+ * obvious. That class is about a grid of cells whose contents are decided by
+ * what the player put where. This one is about 19 named places,
  * each of which accepts one kind of thing and says what it is when empty. The
  * two share a cell's colours and sizes and share nothing else.
  */
@@ -36,23 +36,24 @@ class CATACLYSM_API UCataclysmGearPanel : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** How many columns the panel is laid out in. */
-	static constexpr int32 Columns = 3;
-
 	/**
-	 * Where a slot sits in the panel.
+	 * Where a slot stands on the inventory's panel, in its pixels, and how many of the bag's cells it is wide and high: as large as
+	 * the largest piece that goes there, so a worn piece is drawn as large as it lies in the bag.
 	 *
-	 * THREE COLUMNS BY WHAT A THING IS, not nineteen cells in reading order.
-	 * The armour goes down the first column head to foot, the eight rings fill
-	 * the second, and the weapons take the third. A single run of nineteen would
-	 * put a ring between a belt and a necklace, and the eight rings are half the
-	 * panel: broken across a wrap they stop reading as a set.
+	 * IN TWO COLUMNS BESIDE THE FIGURE AND A ROW UNDER IT, each piece about where the body wears it: helm, shoulders, gloves and the
+	 * main hand on the left; necklace, relic, chest, belt and the other hand on the right; pants, the eight rings and boots below. NOT
+	 * IN THE MIDDLE, over the figure: nineteen slots of this size would hide it. Accepted by the coordinator on 2026-12-31.
 	 *
-	 * THE COLUMNS ARE RAGGED AND THAT IS FINE. A uniform grid simply has no
-	 * widget at a position nothing claims.
+	 * @return an empty box for a slot nobody has given a place
 	 */
-	static void PlacementFor(ECataclysmGearSlot Slot, int32& OutRow,
-							 int32& OutColumn);
+	static FBox2f PlaceOf(ECataclysmGearSlot Slot);
+	static FIntPoint CellsOf(ECataclysmGearSlot Slot);
+
+	/** The part of the panel between the two columns, where the figure is seen. */
+	static FBox2f FigurePlace();
+
+	/** The base whose picture stands, dark, in an empty slot. */
+	static FName GhostFor(ECataclysmGearSlot Slot);
 
 	/**
 	 * What a slot's cell says.
@@ -65,9 +66,6 @@ public:
 	 */
 	static FString LabelFor(ECataclysmGearSlot Slot, const FCataclysmItem* Worn,
 							const UDataTable* BaseTable);
-
-	/** What the panel's own heading reads, given how many slots are filled. */
-	static FString HeaderTextFor(int32 Worn, int32 Slots);
 
 	/**
 	 * Whether a slot's cell should be drawn as filled.

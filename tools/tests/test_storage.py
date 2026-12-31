@@ -501,7 +501,8 @@ def test_the_stash_entry_no_longer_calls_gold_ownership_open(decision_entry):
 # stated a size either.
 #
 # DECIDED 2026-08-05: 48 slots, four rows of twelve, one item per slot, and
-# nothing increases it. There is no operator answer; the reasoning is in
+# nothing increases it. Since 2026-12-31 it is 240 cells and a piece takes the
+# cells of its base; that nothing increases it stands. There is no operator answer; the reasoning is in
 # docs/DECISIONS.md and the number is a tuning value.
 # --------------------------------------------------------------------------
 
@@ -525,12 +526,12 @@ def inventory_entry() -> str:
 def inventory_figures(storage: str) -> tuple[int, int, int]:
     """(total slots, rows, slots per row) as the Storage section states them."""
     match = re.search(
-        r"carried inventory is (\d+) slots, (\w+) rows of (\w+)", storage)
+        r"carried inventory is (\d+) cells, (\w+) rows of (\w+)", storage)
     assert match, (
         "the Storage section does not state a carried inventory size in the "
-        "form 'carried inventory is N slots, R rows of C'. Issue #308.")
+        "form 'carried inventory is N cells, R rows of C'. Issue #308.")
     words = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
-             "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+             "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "twenty": 20}
     return int(match.group(1)), words[match.group(2)], words[match.group(3)]
 
 
@@ -544,7 +545,7 @@ def test_the_inventory_rows_and_the_total_agree(storage):
     expected to move and must not move in one sentence only."""
     total, rows, per_row = inventory_figures(storage)
     assert rows * per_row == total, (
-        f"the Storage section says {total} inventory slots and also {rows} rows "
+        f"the Storage section says {total} inventory cells and also {rows} rows "
         f"of {per_row}, which is {rows * per_row}. Issue #308.")
 
 

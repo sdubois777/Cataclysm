@@ -50,6 +50,10 @@ def clouded(material, colour, rough, metal, strength, grain=0.35):
     return material
 
 
+def is_shield(name):
+    return name.startswith("Weapon_Shield")
+
+
 def worn(folder, name):
     """The light model with its three pictures, as the game draws it."""
     import blender_kit as kit
@@ -59,6 +63,11 @@ def worn(folder, name):
     bpy.ops.import_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_custom_normals=True)
     thing = bpy.context.selected_objects[0]
     bpy.context.view_layer.objects.active = thing
+    if is_shield(name):                                               # its outer face is +Y in the game, and the camera stands at -Y
+        thing.rotation_mode = "XYZ"
+        thing.rotation_euler.z += math.pi
+    elif name.startswith("Weapon_Fist"):                              # the back of the hand to the camera, the fingers up
+        thing.matrix_world = kit.Matrix(((0, 0, -1, 0), (1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1))) @ thing.matrix_world
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     n = kit.Nodes(name)
 
@@ -89,7 +98,10 @@ def span(thing):
 
 
 #: Known by what is at the far end, and not by a hilt.
-HAFTED = ("Axe", "Greataxe", "Warhammer", "Spear", "Staff", "Wand")
+HAFTED = ("Axe", "Greataxe", "Warhammer", "Spear", "Staff", "Wand", "Shield", "Crossbow", "Two")
+
+#: In the inventory's picture a long haft runs out of the lower corner after so many cm: whole, a spear is a line and a hammer's head a dot.
+HEAD_ONLY = {"Spear": 105.0, "Greataxe": 100.0, "Warhammer": 90.0}
 
 #: A model of ours has 6,000 to 15,000 triangles.
 FEWEST = 6500
@@ -97,13 +109,17 @@ FEWEST = 6500
 
 def make(folder, names):
     import weapon_kit
-    from weapon_recipes_hafted import RECIPES
+    from weapon_fists import RECIPES as FISTS
+    from weapon_recipes_far import RECIPES
+    from weapon_shots import RECIPES as SHOTS
+
+    RECIPES = {**RECIPES, **FISTS, **SHOTS}
 
     for name in names or RECIPES:
         recipe, size = RECIPES[name]
         weapon = weapon_kit.Weapon(name, recipe(), size)
         # A PLAIN WEAPON OF FEW PARTS HAS TRIANGLES TO SPARE, so its lines lie closer and its round parts are rounder.
-        if (few := FEWEST / weapon.triangles()) > 1:
+        if (few := FEWEST / weapon.triangles()) > 1 and name not in SHOTS:       # of an arrow there are dozens at once
             before = weapon_kit.ROWS, weapon_kit.ROUND
             weapon_kit.ROWS, weapon_kit.ROUND = before[0] / few ** 0.6, before[1] * few ** 0.6
             weapon = weapon_kit.Weapon(name, recipe(), size)
@@ -125,11 +141,14 @@ def near(folder, out, names):
         thing = worn(folder, name)
         low, high = span(thing)
         long = high[2] - low[2]
-        thing.location = (0, 0, 100 - (low[2] + high[2]) / 2)
-        lift = 100 - (low[2] + high[2]) / 2
+        up = max(100.0, long / 2 + 12.0)                              # all of it above the floor, which throws a shadow though it is not seen
+        lift = up - (low[2] + high[2]) / 2
+        thing.location = (-(low[0] + high[0]) / 2, 0, lift)
         # LYING: the picture is wide, so the weapon is turned a quarter in the picture instead of the camera's frame
-        view = kit.camera((0, -900, 100), (0, 0, 100), 2 * math.degrees(math.atan(0.53 * max(long, (high[0] - low[0]) * 1500 / 370) / 900)))
-        view.rotation_euler.rotate_axis("Z", math.radians(-90))
+        along, across = (high[0] - low[0], long) if is_shield(name) else (long, high[0] - low[0])
+        view = kit.camera((0, -900, up), (0, 0, up), 2 * math.degrees(math.atan(0.53 * max(along, across * 1500 / 370) / 900)))
+        if not is_shield(name):
+            view.rotation_euler.rotate_axis("Z", math.radians(-90))
         kit.picture(out / f"side_{name}.png", (1500, 380), look=gear.LOOK)
         part = min(48.0 if long > 120 else 30.0 if long > 50 else 20.0, long)
         middle = (low[2] + 0.5 * part if long > 50 else 0.5 * (low[2] + high[2])) + lift
@@ -173,17 +192,25 @@ def items(folder, out, names):
         scene.view_settings.view_transform = "ACES 1.3"
         thing = worn(folder, name)
         low, high = span(thing)
+        if part := HEAD_ONLY.get(name.split("_")[1]):
+            low[2] = high[2] - part
         middle = (low + high) / 2
         at = np.array([v.co for v in thing.data.vertices]) - middle
         # A LONG THIN THING LEANS AWAY from the eye with its far end, so that its hilt or head is large enough to be known at 96 dots
         lean = math.acos(np.clip(2.6 * (high[0] - low[0]) / (high[2] - low[2]), 0.62, 1.0))
         turn = math.radians(45)
         first = np.array(((1, 0, 0), (0, math.cos(lean), math.sin(lean)), (0, -math.sin(lean), math.cos(lean))))    # its tip goes back (+Y)
+        if is_shield(name):                                           # it stands, a little turned, so that its curve shows
+            turn, side = math.radians(10), math.radians(-30)
+            first = np.array(((math.cos(side), -math.sin(side), 0), (math.sin(side), math.cos(side), 0), (0, 0, 1)))
         around = np.array(((math.cos(turn), 0, math.sin(turn)), (0, 1, 0), (-math.sin(turn), 0, math.cos(turn))))
         at = at @ (around @ first).T
         far = 2.3 * (high[2] - low[2])
         size = far / (far + at[:, 1])                                 # as the lens sees it
         x, z = at[:, 0] * size, at[:, 2] * size
+        seen = np.array([v.co.z for v in thing.data.vertices]) >= low[2] - 1.0
+        if not seen.all():                                            # the corner is where the cut lies, and not the last seen line of the light model
+            x, z = np.append(x[seen], -math.sin(turn) * part / 2 * math.cos(lean)), np.append(z[seen], -math.cos(turn) * part / 2 * math.cos(lean))
         half = 0.5 * max(np.ptp(x), np.ptp(z)) / 0.97
         shift = ((x.min() + x.max()) / 2, (z.min() + z.max()) / 2)
         k = half / 50.0

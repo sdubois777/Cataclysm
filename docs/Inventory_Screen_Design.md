@@ -4,10 +4,8 @@ How the carried inventory and the worn gear are laid out and operated. Written
 for issue #854, after the project owner played on 2026-08-23 and reported that
 the whole screen was bad and should follow what Path of Exile and Last Epoch do.
 
-**This describes the screen being built, not the screen that exists.** The game
-today draws 48 identical cells beside a panel of nineteen gear slots, every item
-occupies exactly one cell, and the cells are up to 112 pixels across. Everything
-below is the target. The section at the end says which parts have landed.
+**This is the screen the game has since 2026-12-31** (issue #880). Until then it drew
+48 identical cells beside a list of nineteen gear slots, and every piece took one cell.
 
 ## What was already decided, and by whom
 
@@ -17,7 +15,10 @@ below is the target. The section at the end says which parts have landed.
 that this game follows Path of Exile here rather than Last Epoch, which
 deliberately removed footprints, and that the choice was made knowingly.
 
-Everything below builds on that. The footprint question is not reopened here.
+**The project owner asked for it again on 2026-12-31**: "make items takes up a different
+number of grids at some point. So like a 2h warhammer would take up 2x6 as would a chest
+armor and a helm would be like a 2x2 and a ring would be 1x1 and a staff or a spear would
+be 1x6 etc." A staff and a spear became 1 by 6 with it. A chest piece stays 2 by 3.
 
 ## What the genre does
 
@@ -61,7 +62,7 @@ items rather than to match another game's screen.
 
 The grid was sized when the game had 55 item bases, counting each base once:
 their footprints averaged 4.24 cells, so 48 items needed 203 cells packed
-perfectly, and about 239 at 85 per cent, because rectangles of mixed sizes do not
+perfectly, and about 239 with a seventh lost, because rectangles of mixed sizes do not
 pack perfectly. **240 is that number.** Choosing 72 cells instead, which is the
 smallest grid that holds a two-handed weapon, would hold about 14 items and would
 cut the carrying capacity the design tuned by seventy per cent without anyone
@@ -73,28 +74,47 @@ counting each base once no longer says what a bag holds. A drop picks its slot
 first, a weapon then its weapon type, and only then the base, each an even pick;
 and every base of a slot, and every base of a weapon type, has the same
 footprint. So more bases do not change the mix of sizes a player picks up. The
-average footprint of a drop is 3.55 cells, so 48 items need 170 cells packed
-perfectly; at a realistic 85 per cent, 48 items need about 201. The 240 cells
-hold that. (Counted the same way the 55 bases come to 3.55 too: 4.24 counted a
-weapon as 14 bases in 55 where it is one drop in eleven.)
+average footprint of a drop is 3.48 cells, so 48 items need 167 cells packed
+perfectly; at a realistic 85 per cent, 48 items need about 197. The 240 cells
+hold that. (It was 3.55 before staffs and spears, the crossbows, the fist weapons
+and the whips got the shapes of their pictures.)
 
 **Why 12 rows.** A two-handed weapon is 6 cells high, so 6 is the floor. Twelve
-means a weapon never has to land in an exact-fit column, and it lets the gear
-panel beside it be the same height so the two align.
+means two of them stand in one column of the bag, and that the gear beside it can
+hold a weapon's slot under three others.
 
-## Cell size
+### Where a piece goes
 
-**48 pixels at most, shrinking to fit the viewport, and never below 20.**
+- **A new piece takes the first free place**, looked for column by column from the left and
+  in each column from the top. Nothing is ever turned on its side: a sword that lies would
+  need a second picture, and no game of the four that were looked at turns one.
+- **"Is there room" is asked for a piece and not for the bag.** "No room in the bag for
+  Greatsword." is what a refusal says, because a ring may still fit.
+- **When gear is changed, the piece that goes on gives up its cells first**, and what comes off
+  may use them. A full bag therefore never stops a sword from being changed for a sword. If a
+  second weapon that comes off does not fit, nothing moves.
+- **A bag saved without places is laid out largest first.** What does not fit stands in a row
+  under the bag. It can be worn, sold, dropped, or lifted into the bag, and no gear is picked up
+  while one stands there. Nothing is lost.
 
-The screen today allows up to 112 pixels per cell, which is what the play test
-called far too large. Path of Exile and Diablo IV both sit near 48 pixels at a
-1920 by 1080 viewport, and a cell has to hold an icon rather than an image.
+### The sort button
 
-The whole screen fits: 20 bag cells plus 8 gear cells is 28 across, which at 48
-pixels with 4-pixel gaps is 1452 pixels, inside the 1651 the panel is given on a
-1920-wide viewport. Twelve rows is 620 pixels plus the header, inside the 778 a
-1080-high viewport gives. On a smaller viewport the cell shrinks and nothing
-reflows.
+**One button, one order**: the largest first (height, then width), within a size by slot, then
+the rarest first, then by name. If that order did not fit, nothing moves and the line above the
+panel says so. Diablo IV has one such button as well; Last Epoch sorts and filters. A filter is
+not made: the four colours and shapes in one bag are found by eye.
+
+## Size on the screen
+
+**A cell is 48 pixels at 1080 lines and never under 20.**
+
+It was up to 112, which is what the play test called far too large. Path of Exile and Diablo IV
+both sit near 48 pixels at 1080 lines, and a cell has to hold an icon rather than an image.
+
+**The whole screen is one panel of 1650 by 778, made for 1920 by 1080**: the figure and the worn
+gear on its left, the bag of 960 by 576 on its right. It grows and shrinks as one with the lines of
+the monitor, so a monitor of 2560 by 1080 shows the same panel with more of the dungeon beside it, and
+the interface size the player chose does not push it off the screen.
 
 ## What each item occupies
 
@@ -112,28 +132,30 @@ Width by height, in cells.
 | Boots | 2 by 2 | 4 |
 | Pants | 2 by 2 | 4 |
 | Chest | 2 by 3 | 6 |
-| One-handed weapon | 1 by 3 | 3 |
+| Sword, dagger, axe, wand | 1 by 3 | 3 |
+| Fist weapon | 2 by 2 | 4 |
+| Whip | 2 by 2 | 4 |
+| Crossbow | 2 by 3 | 6 |
 | Shield | 2 by 3 | 6 |
-| Two-handed weapon | 2 by 6 | 12 |
+| Staff, spear | 1 by 6 | 6 |
+| Two-handed crossbow | 2 by 4 | 8 |
+| Greatsword, greataxe, warhammer | 2 by 6 | 12 |
 | Crafting material | 1 by 1 | 1 |
 
-**A shield is 2 by 3 and not 1 by 3**, even though it is a one-handed weapon
-everywhere else in this design, because it is the one one-handed piece that is
-broad rather than long.
+**A weapon has the shape of its finished picture**, ruled on 2026-12-31: a staff and a spear are one
+narrow line, a crossbow and a shield are broad, a fist weapon and a rolled-up whip are square. Until
+then every one-handed weapon but the shield was 1 by 3 and every two-handed one 2 by 6.
 
-**A crafting material is one cell whatever the quantity.** Materials stack, and
-the Storage section already says a stack of any size is one place in the bag.
+**A crafting material is one cell whatever the quantity**, in a tab of its own.
 
-**These are per slot, not per base.** All four Head bases are 2 by 2. A base
-needs its own footprint only if it should differ from its slot, and none does
-today. Issue #855 adds the columns to the Item Bases sheet of
-`All_Things_Cataclysm.xlsx` that carry this.
+**These are per slot and per weapon type, not per base.** All six Head bases are 2 by 2. The `Cells Wide` and
+`Cells High` columns of the Item Bases sheet of `All_Things_Cataclysm.xlsx` carry them.
 
 ## What a cell shows
 
 **A piece whose base has a picture shows the picture alone. A piece whose base has none shows its name**, as every piece did
-until 2026-12-31. The name is on the tooltip in both cases. The frame keeps the rarity's colour and thickness, and nothing is
-written over a picture. **One worn piece keeps its words although it has a picture: a piece that is disabled**, because its words say so.
+until 2026-12-31. The name is on the tooltip in both cases. The frame and the ground keep the rarity's colour, and nothing is
+written over a picture. **A piece is one picture over all its cells**, in one frame. **One worn piece keeps its words although it has a picture: a piece that is disabled**, because its words say so.
 
 - **One picture for each base**, `/Game/Interface/ItemPictures/T_Item_<the base's row name>`, 256 by 256 dots with an empty
   ground. It is drawn from the same model the hand holds, lying from the lower left to the upper right, under one warm light
@@ -141,37 +163,56 @@ written over a picture. **One worn piece keeps its words although it has a pictu
 - **A ring, a necklace or a relic is seen only as its picture**, so `tools/models/small_pieces.py` builds it for the picture alone. It is
   known by its outline: a ring seen from a steep angle with its head up, a necklace with the first links of its chain, a relic upright.
 - **The picture is found by the name alone** (`FCataclysmItemPictures`): a picture that is added is shown, and no table lists it.
-- **It is square and keeps its shape** in a cell of any size, and a piece that is held on the cursor shows it as well.
+- **A piece that is not square has a second picture in its own shape**, `T_Grid_<the base's row name>`, upright and point up. The bag, the
+  gear slots and the cursor show it; the merchant and the forge keep the square one. `tools/inventory_pictures.py` makes them from the
+  same models or drawings, so the two never show different things. A base without one shows its square picture in the middle of its cells.
+- **A piece fills its cells**: its outline reaches to 4 to 6 pixels from the frame on its longer side. So a chest piece's arms hang down in
+  its upright picture, and a belt is seen from lower down. A two-handed crossbow fills its width and leaves cells empty over and under it.
+- **A picture keeps its shape** in a cell of any size, and a piece that is held on the cursor shows it as well.
 - **The merchant's and the forge's lines show it small, 30 pixels, at their left**, and keep their words.
 
 The weapons are made first, in four batches; `game/docs/weapon-source-assets.md` says which have one. The rings, necklaces and relics have theirs; armor comes
 after.
 
+### Dark, worn and dull
+
+**The project owner on the first drawing of this screen, 2026-12-31**: "everything looks a bit too... bright and
+shiny/cartoony?" So the rarity is a tint of dark stone and a thin line, and the piece is the brightest thing in its cells:
+
+- **The ground behind a piece** is at most 30 of 255 in its brightest channel, with a saturation of 0.35 at most.
+- **The frame** is one line of the monitor at 1080 lines and two from 1440 lines on, at about 60 per cent of the rarity's own brightness and a
+  saturation of 0.55 at most. **Its hue is the rarity's**, the same as on the floor, so the eight can be told apart.
+- **All these colours are in one small table**, `CataclysmCellColours` in `CataclysmInventoryScreen.cpp`, so that the merchant and the forge can take
+  the same ones later.
+
+**The frame's thickness no longer says the rarity.** It did, as a second sign for a player who cannot tell two hues apart: one pixel for each step,
+then 1 to 3 pixels in the drawing the coordinator accepted at noon. The ruling after the owner's remark made it one line. **The tooltip names the rarity
+in words**, which is what is left as the second sign here, and the names on the dungeon floor keep their borders of 1 to 8 pixels.
+**The frames are also below the 3 to 1 contrast** that WCAG asks for the edge of a control (the lowest, Everyday, is about 2 to 1 against its ground).
+That is the price of the darker look, taken knowingly; all text keeps 4.5 to 1.
+
 ## Where the gear slots sit
 
-**A character figure with the eleven body slots around it, and the eight rings in
-their own block below.**
+**The player's own figure, large, in the gear it wears, between two columns of slots.** It stands on the new-character screen's stage under
+its lamps and is turned by dragging. It is made when the screen opens and gone when it closes. A build without the made bodies shows the grey figure.
 
-The eleven keep the three-column arrangement the gear panel already uses, read
-around the figure rather than as a list:
-
-| Left | Centre | Right |
+| Left column, from the top | Between them | Right column, from the top |
 | :-- | :-- | :-- |
-| Shoulders | Head | Necklace |
-| Gloves | Chest | Relic |
-| Main hand | Belt | Off hand |
-| | Pants | |
-| | Boots | |
+| Head | the figure | Necklace, and the relic beside it |
+| Shoulders | | Chest |
+| Gloves | | Belt |
+| Main hand | | Off hand |
 
-**The eight rings are a 4 by 2 block beneath the figure**, and not on the body.
-Path of Exile, Last Epoch and Diablo IV all have two rings and can put one on
-each hand. Eight is a list, and drawing a list around a figure would push
-everything else out to make room for six slots that mean nothing positionally.
+**Under the figure stand the trousers, the eight rings in two rows of four, and the boots.**
 
-**A gear slot is drawn at the footprint of the item it accepts**, in the same
-cell unit as the bag, which is what Path of Exile does. The two weapon slots are
-therefore 2 wide by 6 high. The panel comes to 8 cells wide by 12 tall, the same
-height as the bag.
+**Two columns and not three.** The first design had a middle column with the head, the chest, the belt, the trousers and the boots in it. That column is
+where the figure stands, so it would have covered what the owner asked to see. Path of Exile and Diablo IV keep the figure clear for the same reason.
+
+**The eight rings are a block, and not on the body.** Path of Exile, Last Epoch and Diablo IV all have two rings and can put one on each hand. Eight is a list,
+and drawing a list around a figure would push everything else out for six slots that mean nothing positionally.
+
+**A gear slot is as large as the largest piece that goes in it**, in the bag's own cells: the two hands are 2 by 6. An empty slot shows a dark
+picture of what belongs there. A two-handed weapon stands in both hands' slots, darker in the second.
 
 ## Crafting materials share the bag
 
@@ -196,10 +237,10 @@ two-handed weapon costs twelve. That is a real softening of the rule compared
 with today, where a material and a greatsword each cost one slot of 48, and it
 is worth watching in play rather than pre-empting.
 
-## The gold balance is on the header line
+## The gold balance is beside the tabs
 
-**The header above the carried grid shows the character's gold**, after the count of
-slots: "Carried    12 / 48        1,234 gold". The project owner asked on 2026-11-18
+**The line above the grid shows the character's gold**, at the right of the tabs. Under the grid
+stands how full the bag is: "12 pieces, 57 of 240 cells used". The project owner asked on 2026-11-18
 for "the player's total gold" to be "displayed somewhere in the inventory screen"
 (issue #2742), so a player can see what they can afford without opening the empire
 map.
@@ -207,7 +248,7 @@ map.
 **Which balance it is.** Gold is not an item and does not take a cell (the Storage
 section of `docs/Cataclysm_GDD_v2.md`). An ordinary character's gold is its
 lethality mode's, held by the account and shared with the mode's other characters;
-a Solo Self-Found character's is its own. The header shows whichever one the
+a Solo Self-Found character's is its own. The line shows whichever one the
 character playing has, and shows nothing when there is no balance to read rather
 than a 0 that is not true.
 
@@ -229,12 +270,16 @@ agrees on and a mixed pair carries none.
 
 ## How it is operated
 
-| Button | On a carried item | On a worn item | On neither panel |
+| Button | On a carried item | On a worn item | On neither, on the panel or beside it |
 | :-- | :-- | :-- | :-- |
-| Left | Pick it up and hold it on the cursor; a second left click puts it down under the cursor | Take it off onto the cursor the same way. While holding an item, wear the held item in this slot; what was here goes into the bag | While holding an item, drop it on the floor. Otherwise nothing |
+| Left | Pick it up and hold it on the cursor; a second left click puts it down where its cells are shown | Take it off onto the cursor the same way. While holding an item, wear the held item in this slot; what was here goes into the bag | While holding an item: beside the panel, drop it on the floor; on the panel, nothing: "It does not fit there." Otherwise nothing |
 | Right | Wear it | Take it off into the bag | Nothing |
 
 This is issue #853, and it is what Path of Exile, Last Epoch and Diablo all do.
+
+**While a piece is held, the cells it would take are shown under it**: green when they are free, white when it lies on
+exactly one other piece and the two would change places, red when it does not fit. Changing places means that the other piece is
+then on the cursor. Over two pieces or half outside the bag the press is refused and the piece stays on the cursor.
 
 **A held item pressed onto a gear slot is worn in that slot.** The project
 owner's ruling of 2026-11-24 (issue #837, Q5). It puts a weapon into the hand
@@ -248,8 +293,7 @@ because no rule had been chosen for it. No ARPG source was read for it; it
 follows the click-to-place gesture this screen already uses, and is a judgement.
 
 **A press that does not do what was asked says why, above the panel**, for four
-seconds (issue #837, Q6): for example "There is no room in the bag, so nothing
-was moved." Until then such a press only wrote to the log, so it looked exactly
+seconds (issue #837, Q6): for example "No room in the bag for Greatsword." Until then such a press only wrote to the log, so it looked exactly
 like a press that missed.
 
 **Any weapon can be taken off, the last one included.** The project owner,
@@ -259,33 +303,30 @@ them back in the hands they wanted. A character holding no weapon has no skill
 and no attack: "No attack for now", ruled the same day.
 
 **A held item is not a third place an item can be**, and it was described as one
-here until 2026-09-02. `UCataclysmInventoryComponent` holds only the slot number
-the cursor is pointing at; the item stays in its slot the whole time it is drawn
+here until 2026-09-02. `UCataclysmInventoryComponent` holds only the number of the
+piece that was lifted; the item stays in its slot the whole time it is drawn
 on the cursor. That is deliberate, and it is what makes a save taken part way
 through a drag lose nothing.
 
-**What a held item looks like.** Issue #878. The item is drawn under the cursor
-as the cell it came from, at a cell's size, centred on the pointer so it sits
-over the cell a press would put it in, and it follows the mouse off the panels as
-well. The slot it was lifted from keeps its frame, at its rarity's colour and
-thickness but dimmed to about a third, and shows no name or count, because those
-are on the cursor now: a lifted cell must not read as full, and must not read as
-empty either, since the item is still in it. The line above the grid still says
-"holding" and the item's name. Centring on the pointer and the dimming are
+**What a held item looks like.** Issue #878. The item is drawn under the cursor at the size of its cells,
+centred on the pointer, and it follows the mouse off the panel as well. The cells it was lifted from keep
+their frame, dimmed to about a third, and show no picture: they must not read as full, and must not read as
+empty either, since the item is still in them. Centring on the pointer and the dimming are
 judgements to be settled in play; no published source was found for where Path of
 Exile, Last Epoch or Diablo place a held item relative to the pointer.
 
 **Wearing the held item lets go of it.** Ruled 2026-11-02 under issue #878. A
 right click on the item being held puts it on and leaves nothing on the cursor.
-The cursor holds a slot number, and what comes off the body lands in the first
-free slot, which is usually the one just emptied, so keeping the hold would put
+The cursor holds a piece's number, and what comes off the body takes the number
+that was just given up, so keeping the hold would put
 a piece the player never picked up on the cursor. Wearing a different item while
 holding one keeps the held one where it is.
 
 ## Dropping an item on the floor
 
-**Left click outside both panels while holding an item and it lands on the floor
-in front of the character.** Issue #1190.
+**Left click outside the panel while holding an item and it lands on the floor
+in front of the character**, in a paused dungeon too, and the character does not walk there. Issue #1190.
+On the panel nothing is dropped: a press that misses the cells by a little must not throw a piece away (2026-12-31).
 
 **Why this exists at all.** The Storage section of `Cataclysm_GDD_v2.md` gives
 this game no town portal: a player who fills the bag part way down a dungeon
@@ -328,28 +369,8 @@ item exactly where it was.
 `Cataclysm.Drop <carried slot>` does the same thing from the console, through the
 same code, so the two cannot drift apart.
 
-## What has to change elsewhere, and what is holding it
-
-**The Storage section of `Cataclysm_GDD_v2.md` still says "48 slots, four rows of
-twelve" and "one item takes one slot whatever it is", which is the opposite of
-this document.** That is deliberate and the sentence is left alone here, because
-`tools/tests/test_carried_inventory_is_forty_eight_slots.py` reads that exact
-sentence and asserts the engine's `SlotCount`, `Rows` and `Columns` match it. The
-sentence and the C++ change together when issue #855 lands, and that test is what
-keeps them together. Changing the sentence now would only break the guard.
-
-`Save_System_Design.md` states the same 48 and is checked by the same test.
-
-**The bag is a flat array indexed by slot number**, and that is the substantial
-work rather than the drawing. Issue #855 lists it: `AddItem` answers which index
-an item went to, `UCataclysmWearing` passes carried slot indices throughout, the
-`Cataclysm.Equip` console command names a slot 0 to 47, and the save format
-records what is carried. "Is there room" becomes "is there a free rectangle".
-
 ## What this does not settle
 
-- **A footprint for each item base**, and the workbook columns that carry them. Issue #855. Note issue #331: a change that adds a workbook column cannot be completed from a git worktree.
-- **What happens to a save written before the change.** Issue #855.
 - **The comparison tooltip's contents.** Issue #832.
-- **Sorting and filtering.** Last Epoch has both. Nothing here needs them yet and no issue asks for them.
-- **The stash screen.** A different container with its own 600 slots, and it needs issue #529 before it persists at all.
+- **Filtering.** Last Epoch has it. Nothing here needs it yet and no issue asks for it.
+- **The stash screen.** A different container with its own 600 slots.

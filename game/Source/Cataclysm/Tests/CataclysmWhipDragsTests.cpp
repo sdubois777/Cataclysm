@@ -442,6 +442,23 @@ CATACLYSM_TEST(FCataclysmWhipInTheHandTest, "Cataclysm.WhipDrags.AWhipInTheHandH
 	UCataclysmWhipRopeComponent* const Same = One.Right;
 	One.Refresh();
 	TestTrue(TEXT("drawn again it is the same rope"), One.Right == Same);
+	// EACH WHIP HAS A ROPE OF ITS OWN SINCE 2026-12-31, and one put on in place of another brings its own.
+	TSet<const USkinnedAsset*> Ropes = {One.Right->GetSkinnedAsset()};
+	for (const TCHAR* const Other : {TEXT("Weapon_Whip_Scourge"), TEXT("Weapon_Whip_Barbed_Lash"), TEXT("Weapon_Whip_Chain_Whip"), TEXT("Weapon_Whip_Quicklash")})
+	{
+		FCataclysmItem Removed, AlsoRemoved;
+		ECataclysmGearSlot Went = ECataclysmGearSlot::Weapon1;
+		One.Player->GetEquipment()->Unequip(ECataclysmGearSlot::Weapon1, Removed);
+		One.Player->GetEquipment()->Equip(Plain(FName(Other)), Removed, AlsoRemoved, Went);
+		One.Refresh();
+		if (TestNotNull(*FString::Printf(TEXT("**%s has a rope**"), Other), One.Right))
+		{
+			Ropes.Add(One.Right->GetSkinnedAsset());
+			TestEqual(*FString::Printf(TEXT("%s: with the handle and the lash as places for a material"), Other), One.Right->GetNumMaterials(), 2);
+		}
+	}
+	TestEqual(TEXT("**five whips, five ropes**"), Ropes.Num(), 5);
+	TestEqual(TEXT("and all of them are loaded ahead"), UCataclysmWhipRopeComponent::MeshPaths().Num(), 5);
 	One.TakeOff();
 	TestNull(TEXT("taken off it is gone"), One.Right);
 	TestTrue(TEXT("and the hand draws its next weapon"), Holds->bRenderInMainPass && Holds->bRenderInDepthPass && Holds->CastShadow);

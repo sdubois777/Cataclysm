@@ -74,31 +74,31 @@ Weapon_Axe_Hatchet,Hatchet,Weapon,1,Slashing,Axe,4,1.25,Strike,Radius=1.8; Angle
 Weapon_Axe_Cleaver,Cleaver,Weapon,1,Slashing,Axe,4,1.25,Strike,Radius=1.8; Angle=100; MaxTargets=1,1,3,attack_damage,flat,40.0,16,dot_damage,increased,7.5,3
 Weapon_Axe_Bearded_Axe,Bearded Axe,Weapon,1,Slashing,Axe,4,1.25,Strike,Radius=1.8; Angle=100; MaxTargets=1,1,3,attack_damage,flat,40.0,16,penetration,flat,2.5,1
 Weapon_Axe_Reaver,Reaver,Weapon,1,Slashing,Axe,4,1.25,Strike,Radius=1.8; Angle=100; MaxTargets=1,1,3,attack_damage,flat,40.0,16,life_leech,flat,2.5,1
-Weapon_Fist,Fist,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,1,3,attack_damage,flat,30.0,12,attack_speed,increased,10.0,4
-Weapon_Fist_Knuckles,Knuckles,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,1,3,attack_damage,flat,30.0,12,crit_multiplier,flat,20.0,8
-Weapon_Fist_Claws,Claws,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,1,3,attack_damage,flat,30.0,12,dot_damage,increased,12.5,5
-Weapon_Fist_Cestus,Cestus,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,1,3,attack_damage,flat,30.0,12,area_of_effect,increased,10.0,4
-Weapon_Fist_Blood_Wraps,Blood Wraps,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,1,3,attack_damage,flat,30.0,12,life_leech,flat,2.5,1
+Weapon_Fist,Fist,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,2,2,attack_damage,flat,30.0,12,attack_speed,increased,10.0,4
+Weapon_Fist_Knuckles,Knuckles,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,2,2,attack_damage,flat,30.0,12,crit_multiplier,flat,20.0,8
+Weapon_Fist_Claws,Claws,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,2,2,attack_damage,flat,30.0,12,dot_damage,increased,12.5,5
+Weapon_Fist_Cestus,Cestus,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,2,2,attack_damage,flat,30.0,12,area_of_effect,increased,10.0,4
+Weapon_Fist_Blood_Wraps,Blood Wraps,Weapon,1,Blunt,Fist,4,1.45,Strike,Radius=1.5; Angle=60; MaxTargets=1,2,2,attack_damage,flat,30.0,12,life_leech,flat,2.5,1
 Weapon_Wand,Wand,Weapon,1,Magic,Wand,4,1.35,Projectile,Range=12; Radius=0.6; Pierce=0; Speed=2600,1,3,attack_damage,flat,38.0,15,spell_damage,increased,18.0,7
 Weapon_Wand_Bone_Wand,Bone Wand,Weapon,1,Magic,Wand,4,1.35,Projectile,Range=12; Radius=0.6; Pierce=0; Speed=2600,1,3,attack_damage,flat,38.0,15,minion_damage,increased,20.0,8
 Weapon_Wand_Focus_Wand,Focus Wand,Weapon,1,Magic,Wand,4,1.35,Projectile,Range=12; Radius=0.6; Pierce=0; Speed=2600,1,3,attack_damage,flat,38.0,15,crit_multiplier,flat,20.0,8
 Weapon_Wand_Ember_Wand,Ember Wand,Weapon,1,Magic,Wand,4,1.35,Projectile,Range=12; Radius=0.6; Pierce=0; Speed=2600,1,3,attack_damage,flat,38.0,15,dot_damage,increased,12.5,5
 Weapon_Wand_Siphon_Wand,Siphon Wand,Weapon,1,Magic,Wand,4,1.35,Projectile,Range=12; Radius=0.6; Pierce=0; Speed=2600,1,3,attack_damage,flat,38.0,15,mana_leech,flat,2.5,1
-Weapon_Whip,Whip,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,1,3,attack_damage,flat,32.0,13,area_of_effect,increased,12.0,5
-Weapon_Whip_Scourge,Scourge,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,1,3,attack_damage,flat,32.0,13,dot_damage,increased,12.5,5
-Weapon_Whip_Barbed_Lash,Barbed Lash,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,1,3,attack_damage,flat,32.0,13,life_leech,flat,2.5,1
-Weapon_Whip_Chain_Whip,Chain Whip,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,1,3,attack_damage,flat,32.0,13,penetration,flat,5.0,2
-Weapon_Whip_Quicklash,Quicklash,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,1,3,attack_damage,flat,32.0,13,attack_speed,increased,10.0,4
+Weapon_Whip,Whip,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,2,2,attack_damage,flat,32.0,13,area_of_effect,increased,12.0,5
+Weapon_Whip_Scourge,Scourge,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,2,2,attack_damage,flat,32.0,13,dot_damage,increased,12.5,5
+Weapon_Whip_Barbed_Lash,Barbed Lash,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,2,2,attack_damage,flat,32.0,13,life_leech,flat,2.5,1
+Weapon_Whip_Chain_Whip,Chain Whip,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,2,2,attack_damage,flat,32.0,13,penetration,flat,5.0,2
+Weapon_Whip_Quicklash,Quicklash,Weapon,1,Slashing,Whip,4,1.4,Strike,Radius=3; Angle=45; MaxTargets=1,2,2,attack_damage,flat,32.0,13,attack_speed,increased,10.0,4
 Weapon_Shield,Shield,Weapon,1,Blunt,Shield,4,1.2,,,2,3,block_chance,flat,12.0,5,armor,flat,260.0,104
 Weapon_Shield_Tower_Shield,Tower Shield,Weapon,1,Blunt,Shield,4,1.2,,,2,3,block_chance,flat,7.5,3,armor,flat,400.0,160
 Weapon_Shield_Buckler,Buckler,Weapon,1,Blunt,Shield,4,1.2,,,2,3,block_chance,flat,10.0,4,evasion,flat,7.5,3
 Weapon_Shield_Spiked_Shield,Spiked Shield,Weapon,1,Blunt,Shield,4,1.2,,,2,3,block_chance,flat,10.0,4,retaliation,flat,15.0,6
 Weapon_Shield_Kite_Shield,Kite Shield,Weapon,1,Blunt,Shield,4,1.2,,,2,3,block_chance,flat,10.0,4,max_health,flat,100.0,40
-Weapon_Crossbow,Crossbow,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,1,3,attack_damage,flat,38.0,15,crit_multiplier,flat,20.0,8
-Weapon_Crossbow_Repeater,Repeater,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,1,3,attack_damage,flat,38.0,15,attack_speed,increased,7.5,3
-Weapon_Crossbow_Arbalest,Arbalest,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,1,3,attack_damage,flat,38.0,15,penetration,flat,5.0,2
-Weapon_Crossbow_Barbed_Crossbow,Barbed Crossbow,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,1,3,attack_damage,flat,38.0,15,dot_damage,increased,12.5,5
-Weapon_Crossbow_Trappers_Crossbow,Trapper's Crossbow,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,1,3,attack_damage,flat,38.0,15,cooldown_reduction,flat,7.5,3
+Weapon_Crossbow,Crossbow,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,2,3,attack_damage,flat,38.0,15,crit_multiplier,flat,20.0,8
+Weapon_Crossbow_Repeater,Repeater,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,2,3,attack_damage,flat,38.0,15,attack_speed,increased,7.5,3
+Weapon_Crossbow_Arbalest,Arbalest,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,2,3,attack_damage,flat,38.0,15,penetration,flat,5.0,2
+Weapon_Crossbow_Barbed_Crossbow,Barbed Crossbow,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,2,3,attack_damage,flat,38.0,15,dot_damage,increased,12.5,5
+Weapon_Crossbow_Trappers_Crossbow,Trapper's Crossbow,Weapon,1,Piercing,Crossbow,4,1.35,Projectile,Range=14; Radius=0.4; Pierce=0; Speed=2400,2,3,attack_damage,flat,38.0,15,cooldown_reduction,flat,7.5,3
 Weapon_Greatsword,Greatsword,Weapon,2,Slashing,Greatsword,8,1.25,Strike,Radius=2.7; Angle=140; MaxTargets=1,2,6,attack_damage,flat,78.0,31,,,0.0,0
 Weapon_Greatsword_Claymore,Claymore,Weapon,2,Slashing,Greatsword,8,1.25,Strike,Radius=2.7; Angle=140; MaxTargets=1,2,6,attack_damage,flat,67.5,27,area_of_effect,increased,7.5,3
 Weapon_Greatsword_Flamberge,Flamberge,Weapon,2,Slashing,Greatsword,8,1.25,Strike,Radius=2.7; Angle=140; MaxTargets=1,2,6,attack_damage,flat,67.5,27,dot_damage,increased,7.5,3
@@ -109,21 +109,21 @@ Weapon_Greataxe_Headsmans_Axe,Headsman's Axe,Weapon,2,Slashing,Greataxe,8,1.28,S
 Weapon_Greataxe_Moon_Axe,Moon Axe,Weapon,2,Slashing,Greataxe,8,1.28,Strike,Radius=2.4; Angle=120; MaxTargets=1,2,6,attack_damage,flat,72.0,29,area_of_effect,increased,12.5,5
 Weapon_Greataxe_Bonecleaver,Bonecleaver,Weapon,2,Slashing,Greataxe,8,1.28,Strike,Radius=2.4; Angle=120; MaxTargets=1,2,6,attack_damage,flat,72.0,29,minion_damage,increased,20.0,8
 Weapon_Greataxe_Gorefeast,Gorefeast,Weapon,2,Slashing,Greataxe,8,1.28,Strike,Radius=2.4; Angle=120; MaxTargets=1,2,6,attack_damage,flat,72.0,29,life_leech,flat,2.5,1
-Weapon_Spear,Spear,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,2,6,attack_damage,flat,64.0,26,penetration,flat,6.0,2
-Weapon_Spear_Partisan,Partisan,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,2,6,attack_damage,flat,64.0,26,area_of_effect,increased,12.5,5
-Weapon_Spear_Harpoon,Harpoon,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,2,6,attack_damage,flat,64.0,26,dot_damage,increased,12.5,5
-Weapon_Spear_Pike,Pike,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,2,6,attack_damage,flat,64.0,26,crit_multiplier,flat,20.0,8
-Weapon_Spear_Glaive,Glaive,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,2,6,attack_damage,flat,64.0,26,attack_speed,increased,7.5,3
-Weapon_Staff,Staff,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,2,6,attack_damage,flat,66.0,26,spell_damage,increased,32.0,13
-Weapon_Staff_Crook,Crook,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,2,6,attack_damage,flat,66.0,26,minion_damage,increased,25.0,10
-Weapon_Staff_Censer_Staff,Censer Staff,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,2,6,attack_damage,flat,66.0,26,dot_damage,increased,15.0,6
-Weapon_Staff_Crosier,Crosier,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,2,6,attack_damage,flat,66.0,26,area_of_effect,increased,12.5,5
-Weapon_Staff_Runestaff,Runestaff,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,2,6,attack_damage,flat,66.0,26,cooldown_reduction,flat,10.0,4
-Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,6,attack_damage,flat,66.0,26,crit_chance,flat,7.0,3
-Weapon_Two_Handed_Crossbow_Windlass_Crossbow,Windlass Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,6,attack_damage,flat,66.0,26,attack_speed,increased,7.5,3
-Weapon_Two_Handed_Crossbow_Siege_Crossbow,Siege Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,6,attack_damage,flat,66.0,26,area_of_effect,increased,12.5,5
-Weapon_Two_Handed_Crossbow_Rampart_Crossbow,Rampart Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,6,attack_damage,flat,66.0,26,penetration,flat,5.0,2
-Weapon_Two_Handed_Crossbow_Wallbow,Wallbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,6,attack_damage,flat,66.0,26,crit_multiplier,flat,20.0,8
+Weapon_Spear,Spear,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,1,6,attack_damage,flat,64.0,26,penetration,flat,6.0,2
+Weapon_Spear_Partisan,Partisan,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,1,6,attack_damage,flat,64.0,26,area_of_effect,increased,12.5,5
+Weapon_Spear_Harpoon,Harpoon,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,1,6,attack_damage,flat,64.0,26,dot_damage,increased,12.5,5
+Weapon_Spear_Pike,Pike,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,1,6,attack_damage,flat,64.0,26,crit_multiplier,flat,20.0,8
+Weapon_Spear_Glaive,Glaive,Weapon,2,Piercing,Spear,8,1.35,Strike,Radius=3.3; Angle=40; MaxTargets=1,1,6,attack_damage,flat,64.0,26,attack_speed,increased,7.5,3
+Weapon_Staff,Staff,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,1,6,attack_damage,flat,66.0,26,spell_damage,increased,32.0,13
+Weapon_Staff_Crook,Crook,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,1,6,attack_damage,flat,66.0,26,minion_damage,increased,25.0,10
+Weapon_Staff_Censer_Staff,Censer Staff,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,1,6,attack_damage,flat,66.0,26,dot_damage,increased,15.0,6
+Weapon_Staff_Crosier,Crosier,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,1,6,attack_damage,flat,66.0,26,area_of_effect,increased,12.5,5
+Weapon_Staff_Runestaff,Runestaff,Weapon,2,Magic,Staff,8,1.3,Projectile,Range=12; Radius=0.9; Pierce=0; Speed=2000,1,6,attack_damage,flat,66.0,26,cooldown_reduction,flat,10.0,4
+Weapon_Two_Handed_Crossbow,Two-Handed Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,4,attack_damage,flat,66.0,26,crit_chance,flat,7.0,3
+Weapon_Two_Handed_Crossbow_Windlass_Crossbow,Windlass Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,4,attack_damage,flat,66.0,26,attack_speed,increased,7.5,3
+Weapon_Two_Handed_Crossbow_Siege_Crossbow,Siege Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,4,attack_damage,flat,66.0,26,area_of_effect,increased,12.5,5
+Weapon_Two_Handed_Crossbow_Rampart_Crossbow,Rampart Crossbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,4,attack_damage,flat,66.0,26,penetration,flat,5.0,2
+Weapon_Two_Handed_Crossbow_Wallbow,Wallbow,Weapon,2,Piercing,2H Crossbow,8,1.3,Projectile,Range=14; Radius=0.9; Pierce=0; Speed=1800,2,4,attack_damage,flat,66.0,26,crit_multiplier,flat,20.0,8
 Weapon_Warhammer,Warhammer,Weapon,2,Blunt,Warhammer,8,1.2,Strike,Radius=2.1; Angle=80; MaxTargets=1,2,6,attack_damage,flat,84.0,34,,,0.0,0
 Weapon_Warhammer_Maul,Maul,Weapon,2,Blunt,Warhammer,8,1.2,Strike,Radius=2.1; Angle=80; MaxTargets=1,2,6,attack_damage,flat,75.0,30,area_of_effect,increased,7.5,3
 Weapon_Warhammer_Rams_Head,Ram's Head,Weapon,2,Blunt,Warhammer,8,1.2,Strike,Radius=2.1; Angle=80; MaxTargets=1,2,6,attack_damage,flat,75.0,30,penetration,flat,2.5,1

@@ -27,6 +27,8 @@ class USkeletalMesh;
  * `-CataclysmPlayerBodiesHairs` every hairstyle on a head of each sex and every beard on a man's (`TheHairs`).
  * `-CataclysmPlayerBodiesButtons` the small pictures on the buttons of the character's screen: every face, beard and hairstyle
  * from one camera in the dark hall (`TheButtons`).
+ * `-CataclysmPlayerBodiesGear` people in gear: the thinnest and the heaviest of both sexes in the whole iron set, and a man and a
+ * woman in the helm alone, the chest piece alone and the boots alone (`TheGear`).
  */
 namespace CataclysmPlayerBodies
 {

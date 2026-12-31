@@ -1358,7 +1358,7 @@ protected:
 	TObjectPtr<UCataclysmWeaponSlotsComponent> WeaponSlots;
 
 	/**
-	 * The 48 carried slots. Issue #714.
+	 * The carried bag. Issue #714.
 	 *
 	 * On the pawn for the same reason the weapon slots are: what is
 	 * carried is a property of the body. What happens to it on death is

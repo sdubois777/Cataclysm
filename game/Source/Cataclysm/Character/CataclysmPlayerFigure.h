@@ -3,8 +3,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/ObjectKey.h"
 
 class AActor;
+class UCataclysmEquipmentComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USkeletalMeshComponent;
@@ -31,6 +33,8 @@ struct FCataclysmCharacterLook;
  */
 namespace CataclysmPlayerFigure
 {
+	struct FWorn;
+
 	/**
 	 * Makes the figure `Body` is the body of look like `Look`, which is brought into its limits first.
 	 *
@@ -42,7 +46,11 @@ namespace CataclysmPlayerFigure
 	 *
 	 * Without the files of `/Game/PlayerBodies` the grey figure stays, scaled. No error, no warning. A face whose file is missing leaves
 	 * the head as it is, and a figure that has none without one.
+	 *
+	 * @param Worn  what it wears in the seven slots (`FWorn`, `WornOf`); a slot left empty shows the underclothes. WHOEVER
+	 *              DRESSES A FIGURE THAT WEARS GEAR SAYS IT EVERY TIME: a call without it puts the linen back on.
 	 */
+	CATACLYSM_API void Dress(AActor& Owner, USkeletalMeshComponent& Body, const FCataclysmCharacterLook& Look, const FWorn& Worn);
 	CATACLYSM_API void Dress(AActor& Owner, USkeletalMeshComponent& Body, const FCataclysmCharacterLook& Look);
 
 	/**
@@ -90,10 +98,29 @@ namespace CataclysmPlayerFigure
 		Count
 	};
 
+	/** What a piece worn on the head leaves of the head under it. */
+	enum class EWornHead : uint8
+	{
+		/** A circlet: everything stays. */
+		Seen,
+		/** A hood: the hair is not drawn. */
+		NoHair,
+		/**
+		 * A closed helm: hair, brows, beard, lashes, eyes, teeth and the head's skin are not drawn. THE HEAD'S SECOND PLACE
+		 * `PlayerHeadSkin_Neck` (the neck's base and the shoulders' tops) STAYS, and goes with the body's place Neck as ever. A
+		 * head that has no such place is not cut for gear and is drawn whole.
+		 */
+		Nothing,
+	};
+
 	/**
 	 * ONE ROW OF `WornMeshes`: a piece a figure wears. A piece is one skeletal mesh for each sex, bound in the rest pose of that
 	 * sex's body, with the sliders' four morph targets and its own materials; it follows the body's pose (the engine's leader
 	 * pose) as the head does. NEW GEAR IS A ROW HERE and no code.
+	 *
+	 * A ROW SAYS OF EACH PLACE OF THE BODY'S SKIN: SHOWN (in neither number), HIDDEN (`Hides`: not drawn) OR COVERED (`Covers`: drawn in `Cover`, the piece's own cloth or leather, in place of the skin).
+	 * Hide only what the piece covers whole in every pose; cover what a gap of it can show (an armpit under mail, a hand in a
+	 * glove): then no gap of any look shows bare skin, and none is a hole one looks into.
 	 */
 	struct FWornMesh
 	{
@@ -107,7 +134,38 @@ namespace CataclysmPlayerFigure
 		uint32 Hides;
 		/** Whether a figure wears it wherever its slot shows no model of its own: a person is always at least in these. */
 		bool bUnderclothes;
+		/** The places of the body's skin that are drawn in `Cover` under it (`SkinBit`). */
+		uint32 Covers = 0u;
+		/** The package of the material those places are drawn in. Where its file is missing they keep the skin. */
+		const TCHAR* Cover = nullptr;
+		/** What a piece on the head leaves of the head. */
+		EWornHead Head = EWornHead::Seen;
 	};
+
+	/** What a figure wears in each of the seven slots: a row of `WornMeshes`, or null for a slot that shows the underclothes. */
+	struct FWorn
+	{
+		const FWornMesh* In[static_cast<int32>(EWornSlot::Count)] = {};
+	};
+
+	/** The row of that name, or null. */
+	CATACLYSM_API const FWornMesh* PieceNamed(FName Name);
+
+	/**
+	 * THE SECOND TABLE: WHICH ITEM BASE SHOWS WHICH PIECE (`Head_Helm` shows `Iron_Head`). Every base of the seven slots has a
+	 * row; one whose look is not made yet shows another look's piece of its slot or nothing of its own (the linen stays), as
+	 * `docs/DECISIONS.md` of 2026-12-31 says. `tools/tests/test_worn_bases.py` names every base without a row.
+	 *
+	 * @param bOutKnown  whether the base has a row at all: a ring has none, and a base of the seven slots without one is a fault
+	 * @return the piece, or null for a base that shows nothing of its own
+	 */
+	CATACLYSM_API const FWornMesh* ShownFor(FName Base, bool* bOutKnown = nullptr);
+
+	/** What a figure that has those item bases on wears: each base's piece in the piece's slot. */
+	CATACLYSM_API FWorn WornOf(TConstArrayView<FName> Bases);
+
+	/** The item bases worn in the seven slots that show on a figure; none for no equipment. `WornOf` makes the pieces of them. */
+	CATACLYSM_API TArray<FName> BasesWornBy(const UCataclysmEquipmentComponent* Equipment);
 
 	/** Every piece a figure can wear. */
 	CATACLYSM_API TConstArrayView<FWornMesh> WornMeshes();
@@ -124,6 +182,9 @@ namespace CataclysmPlayerFigure
 	 * body of the player's own has no head.
 	 */
 	CATACLYSM_API TArray<USkeletalMeshComponent*> Meshes(const AActor& Owner, USkeletalMeshComponent& Body);
+
+	/** What a figure is seen as: the models `Meshes` gives and those in its hands. Another list when it puts something on or off. */
+	CATACLYSM_API TArray<FObjectKey> SeenAs(const AActor& Owner, USkeletalMeshComponent& Body);
 
 	/** Whether `Body` is the body of a figure `Dress` has made: it has a head of its own. The grey figure and every enemy are not. */
 	CATACLYSM_API bool IsOurOwn(const AActor& Owner, const USkeletalMeshComponent& Body);

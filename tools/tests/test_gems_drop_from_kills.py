@@ -131,7 +131,8 @@ def test_a_death_rolls_its_gems_last_only_when_it_pays_and_marked_when_raised() 
 
 def test_a_gem_drop_goes_onto_its_stack_and_is_a_quantity() -> None:
     taking = squeeze(body(code(DROPPED_CPP), "bool UCataclysmDropPickup::TakeInto(", DROPPED_CPP.name))
-    assert "Drop->IsGem() ? Inventory->AddGems(Drop->Gem, Drop->GemRarity, Drop->GemQuantity)" in taking, (
+    # THE DROP GOES FIRST: the bag's change writes both records at once, and a drop still lying there would be in both.
+    assert taking.find("Drop->Destroy();") < taking.find("Inventory->AddGems(Kind, GemRarity, Quantity);") != -1, (
         "TakeInto no longer puts a gem drop onto the stack of its gem and rarity")
     header = squeeze(code(DROPPED_H))
     assert "return IsMaterial() || IsGold() || IsGem();" in header, (

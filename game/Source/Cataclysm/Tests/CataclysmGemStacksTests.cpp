@@ -16,6 +16,7 @@
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "UObject/Package.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * GEMS AS ITEMS: CARRIED IN STACKS, ONE PER GEM AND RARITY. Issue #46, slice G2.
@@ -107,15 +108,9 @@ bool FCataclysmGemStacksFullBagTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FCataclysmItem Piece;
-	Piece.Base = FName(TEXT("Test_Gem_Stack_Filler"));
-	for (int32 Index = 0; Index < UCataclysmInventoryComponent::SlotCount; ++Index)
-	{
-		Bag->AddItem(Piece);
-	}
-	if (!TestTrue(TEXT("set-up: the gear tab is full"), Bag->IsFull())
-		|| !TestEqual(TEXT("set-up: with 48 pieces, the gem taking none of the slots"), Bag->NumItems(),
-					  UCataclysmInventoryComponent::SlotCount))
+	const int32 Pieces = CataclysmTestBag::Fill(*Bag);
+	if (!TestTrue(TEXT("set-up: the gear tab is full"), CataclysmTestBag::IsFull(*Bag))
+		|| !TestEqual(TEXT("set-up: with its twenty greatswords, the gem taking none of the cells"), Pieces, 20))
 	{
 		return false;
 	}
@@ -124,7 +119,7 @@ bool FCataclysmGemStacksFullBagTest::RunTest(const FString&)
 	TestTrue(TEXT("a carried stack still has room"), Bag->AddGems(Viper, ECataclysmRarity::Superb, 4));
 	TestEqual(TEXT("so five are carried"), Bag->CountOfGems(Viper, ECataclysmRarity::Superb), 5);
 	TestEqual(TEXT("in two stacks"), Bag->GetGemStacks().Num(), 2);
-	TestEqual(TEXT("CONTROL: and a piece of gear is still refused"), Bag->AddItem(Piece), INDEX_NONE);
+	TestEqual(TEXT("CONTROL: and a piece of gear is still refused"), Bag->AddItem(CataclysmTestBag::Pebble()), INDEX_NONE);
 	return true;
 }
 
@@ -195,9 +190,9 @@ bool FCataclysmGemStacksTooltipTest::RunTest(const FString&)
 	TestEqual(TEXT("the cell names the gem"), UCataclysmInventoryScreen::LabelFor(Slot, nullptr, nullptr),
 			  FString(TEXT("Of The Viper")));
 	TestEqual(TEXT("and shows how many"), UCataclysmInventoryScreen::QuantityTextFor(Slot), FString(TEXT("3")));
-	TestEqual(TEXT("with its rarity's border, as gear of that rarity has"),
-			  UCataclysmInventoryScreen::BorderThicknessFor(Slot, nullptr),
-			  UCataclysmDropPickup::NameBorderThicknessFor(ECataclysmRarity::Superb));
+	TestTrue(TEXT("in its rarity's frame, as gear of that rarity has"),
+			 UCataclysmInventoryScreen::CellColoursFor(Slot, nullptr).Frame.Equals(
+				 UCataclysmInventoryScreen::CellColoursOf(ECataclysmRarity::Superb).Frame));
 
 	const TArray<FString> Lines = UCataclysmItemTooltip::LinesFor(Slot, nullptr, nullptr, nullptr, nullptr, nullptr);
 	const TArray<FString> Expected = {TEXT("Of The Viper"), TEXT("Superb Attack gem"), TEXT("60% chance to apply poison"),
@@ -324,17 +319,16 @@ bool FCataclysmGemStacksSaveTest::RunTest(const FString&)
 	// THE STORES FIRST, THEN THE SLOTS, the order the load uses (RestoreSlots moves any stack it finds onto a store).
 	UCataclysmInventoryComponent* Loaded = NewBag();
 	Loaded->RestoreStacks(Read->CarriedMaterials, Read->CarriedGems);
-	const bool bRestored = Loaded->RestoreSlots(Read->CarriedSlots);
+	Loaded->RestoreSlots(Read->CarriedSlots);
 	const TArray<FCataclysmCarriedSlot>& Gems = Loaded->GetGemStacks();
-	AddInfo(FString::Printf(TEXT("GEM STACK SAVED: restored %d; %d gem stack(s) in the file, %d restored, first %s; Viper "
+	AddInfo(FString::Printf(TEXT("GEM STACK SAVED: %d gem stack(s) in the file, %d restored, first %s; Viper "
 								 "Superb %d, Rot Quality %d, motes %d; Viper Quality %d; %d gear slot(s) used"),
-							bRestored, Read->CarriedGems.Num(), Gems.Num(),
+							Read->CarriedGems.Num(), Gems.Num(),
 							Gems.IsEmpty() ? TEXT("none") : *Gems[0].Gem.ToString(),
 							Loaded->CountOfGems(Viper, ECataclysmRarity::Superb),
 							Loaded->CountOfGems(Rot, ECataclysmRarity::Quality), Loaded->CountOfMaterial(Mote),
 							Loaded->CountOfGems(Viper, ECataclysmRarity::Quality), Loaded->NumItems()));
 
-	TestTrue(TEXT("the bag is restored"), bRestored);
 	TestTrue(TEXT("and the file names the gem"), Text.Contains(TEXT("\"Gem_Of_The_Viper\"")));
 	TestEqual(TEXT("the file holds two gem stacks"), Read->CarriedGems.Num(), 2);
 	TestEqual(TEXT("and one material stack"), Read->CarriedMaterials.Num(), 1);

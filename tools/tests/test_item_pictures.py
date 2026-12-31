@@ -31,16 +31,18 @@ def test_every_picture_has_an_item_base():
 
 def test_every_weapon_with_a_model_of_its_own_has_a_picture():
     own = own_models()
-    assert len(own) >= 15, sorted(own)
+    assert len(own) == 70, sorted(own)
     missing = {base for base in own if item_pictures.name_for(base) not in pictures()}
     assert not missing, f"no picture in {item_pictures.SOURCE} for {sorted(missing)}"
 
 
 def test_every_weapon_with_a_model_of_its_own_is_held_as_it_was_made():
-    """The models are made as the hand holds them: at their grip, along +Z, at their size. A turn or a scale in the table would be a second truth."""
+    """The models are made as the hand holds them: at their grip, along +Z, at their size. A turn or a scale in the table would be a second truth.
+    THE SHIELDS ALONE are made upright, and their row lays them on the arm."""
     for base, row in own_models().items():
-        assert [float(row[key]) for key in ("Scale", "Thickness")] == [1, 1], base
-        assert [float(row[key]) for key in row if key.startswith("Grip")] == [0] * 6, base
+        assert float(row["Scale"]) == 1, base
+        held = [float(row[key]) for key in row if key.startswith("Grip")]
+        assert held[3:] == [-45.8, -163.4, 82.3] if base.startswith("Weapon_Shield") else held == [0] * 6, base
         folder, name = item_pictures.model_for(base)
         assert (item_pictures.ROOT / "game" / "Content" / folder.removeprefix("/Game/") / f"{name}.uasset").is_file(), base
 

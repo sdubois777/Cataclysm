@@ -36,12 +36,11 @@ enum class ECataclysmWearResult : uint8
 	/**
 	 * Refused, because carrying out the change would have destroyed an item.
 	 *
-	 * NOT A FAILURE OF THE BAG BEING FULL AS SUCH. A one-for-one swap works with
-	 * a full bag, because the slot the item came out of is free by the time
-	 * anything needs putting back. This is the case where more would come off
-	 * than there is room for -- a two-handed weapon replacing two one-handed
-	 * ones -- and the design's rule that an item which will not fit stays where
-	 * it is rather than vanishing.
+	 * NOT A FAILURE OF THE BAG BEING FULL AS SUCH. A change of pieces of one size
+	 * works with a full bag, because the cells the item came out of are free by
+	 * then. This is the case where what comes off finds no place -- two one-handed
+	 * weapons, or a two-handed one for a dagger -- and the design's rule that an
+	 * item which will not fit stays where it is rather than vanishing.
 	 */
 	NoRoomInTheBag		UMETA(DisplayName = "No room in the bag"),
 
@@ -56,11 +55,11 @@ enum class ECataclysmWearResult : uint8
 	/** It is on the cursor now, and still in its slot. */
 	PickedUp			UMETA(DisplayName = "Picked up"),
 
-	/** It went into the cell, which was empty. */
+	/** It lies there now, on cells that were free. */
 	PutDown				UMETA(DisplayName = "Put down"),
 
-	/** It went into the cell and what was there took its place. */
-	Exchanged			UMETA(DisplayName = "Put down, and the two changed places"),
+	/** It lies there now, and the one piece that did is on the cursor. */
+	Exchanged			UMETA(DisplayName = "Put down, and what lay there is held"),
 
 	/** That cell is empty, so there is nothing there to pick up. */
 	NothingToPickUp		UMETA(DisplayName = "Nothing there to pick up"),
@@ -107,6 +106,9 @@ enum class ECataclysmWearResult : uint8
 	 * was open.
 	 */
 	NoLongerThere		UMETA(DisplayName = "It is no longer where it was"),
+
+	/** Not put down, and still held: two or more pieces lie there, or part of it would be outside the bag. Issue #880. */
+	DoesNotFitThere		UMETA(DisplayName = "It does not fit there"),
 };
 
 /**
@@ -182,14 +184,14 @@ public:
 	/**
 	 * Take the item out of a carried slot and put it on.
 	 *
-	 * Whatever comes off goes into the bag. The slot the item came out of is
-	 * emptied first, so a one-for-one swap always has somewhere to put the old
-	 * piece even when the bag was full.
+	 * Whatever comes off goes into the bag, in the first free place, the cells
+	 * the item leaves among them; so a change of pieces of one size always has
+	 * somewhere to put the old piece even when the bag was full.
 	 *
-	 * A TWO-HANDED WEAPON CAN TAKE TWO WEAPONS OFF FOR ONE GOING ON, which needs
-	 * a second free slot and is the only case that can be refused for room. It
-	 * is refused before anything moves rather than half-done and rolled back:
-	 * a rollback has its own failure modes and this has one honest answer.
+	 * WHEN SOMETHING THAT WOULD COME OFF FINDS NO PLACE, nothing moves: two
+	 * weapons for one, or a two-handed weapon for a dagger. It is refused before
+	 * anything moves rather than half-done and rolled back: a rollback has its
+	 * own failure modes and this has one honest answer.
 	 *
 	 * ASKED FIRST WHEN IT WOULD CROSS THE CONSUMPTION THRESHOLD. Issue #2687.
 	 * Unless the player has already said yes, an item that would take the Worn
@@ -200,16 +202,15 @@ public:
 	 * ones that do not ask.
 	 *
 	 * WEARING THE ITEM ON THE CURSOR TAKES IT OFF THE CURSOR. Ruled 2026-11-02
-	 * under issue #878. The hold is a slot number, and what comes off lands in
-	 * the first free slot -- often the one just emptied -- so a hold left in
+	 * under issue #878. The hold is a piece's number, and what comes off takes
+	 * the first free number -- often the one just emptied -- so a hold left in
 	 * place would put that piece on the cursor. Wearing any other item leaves
 	 * the hold alone, and so does every refusal.
 	 *
 	 * A SLOT CAN BE NAMED, `Into`, AND IT IS THEN THE ONLY SLOT. Issue #837, slice 3: a held item pressed onto a
 	 * gear slot. `Equip`'s own choice is not asked, so with every ring slot full the ring pressed onto replaces
 	 * the one pressed and not the one `UCataclysmGearSlots::SlotToReplace` names (the coordinating session's
-	 * ruling of 2026-11-24). An item that does not go in that slot is refused as CannotBeWorn before anything moves, so it stays
-	 * in its own cell; taken out and put back it would land in the first free cell instead. Every other check above
+	 * ruling of 2026-11-24). An item that does not go in that slot is refused as CannotBeWorn before anything moves. Every other check above
 	 * is the same, and the threshold question is about that slot.
 	 *
 	 * @param OutSlot  where the item ended up. Untouched when nothing was worn.
@@ -373,8 +374,8 @@ public:
 	/**
 	 * Take off what is worn in a gear slot and put it in the bag.
 	 *
-	 * REFUSED WHEN THE BAG IS FULL, rather than taking the item off and leaving
-	 * it nowhere.
+	 * REFUSED WHEN THE BAG HAS NO PLACE OF ITS SIZE, rather than taking the item
+	 * off and leaving it nowhere.
 	 *
 	 * THIS COMMENT USED TO SAY "there is no floor to drop it on from a screen",
 	 * AND SINCE ISSUE #1190 THERE IS: DropCarried below puts a carried item on
@@ -408,19 +409,14 @@ public:
 		UCataclysmInventoryComponent* Inventory, int32 CarriedSlot);
 
 	/**
-	 * Put what is on the cursor into a carried slot, exchanging with whatever
-	 * is there. Issue #853.
+	 * Put what is on the cursor down with its top left corner in this cell of the bag. Issues #853 and #880.
 	 *
-	 * AN OCCUPIED CELL IS AN EXCHANGE AND NOT A REFUSAL, which is what every
-	 * game in the genre does and what makes the grid rearrangeable at all.
-	 * Nothing enters or leaves the bag, so nothing can be destroyed.
-	 *
-	 * PUTTING IT BACK WHERE IT CAME FROM IS ALLOWED and is how a player
-	 * cancels. It reports PutDown, because from the player's side that is what
-	 * happened.
+	 * ON ONE OTHER PIECE THE TWO CHANGE PLACES, and that one is on the cursor next (Exchanged). On two or more, or partly
+	 * outside, it is refused and stays on the cursor (DoesNotFitThere). Nothing enters or leaves the bag, so nothing can be
+	 * destroyed. PUTTING IT BACK WHERE IT CAME FROM IS ALLOWED and is how a player cancels.
 	 */
 	static ECataclysmWearResult PutDownCarried(
-		UCataclysmInventoryComponent* Inventory, int32 CarriedSlot);
+		UCataclysmInventoryComponent* Inventory, FIntPoint Corner);
 
 	/**
 	 * Take a worn piece off into the bag and put it on the cursor. Issue #853.
@@ -513,6 +509,16 @@ public:
 	static FString RefusalForGivingUpBothHandsFull(const UCataclysmInventoryComponent* Inventory,
 												   const UCataclysmEquipmentComponent* Equipment);
 
-	/** What a result should say to somebody, in one line. */
-	static FString Explain(ECataclysmWearResult Result);
+	/**
+	 * The name of the piece the bag had no place for, when a wear or a taking off was refused as NoRoomInTheBag: of what
+	 * would come off for the carried piece `CarriedSlot`, or of what is worn in `GearSlot` when that is none.
+	 */
+	static FString NameOfWhatHasNoRoom(const UCataclysmInventoryComponent* Inventory, UCataclysmEquipmentComponent* Equipment,
+									   int32 CarriedSlot, ECataclysmGearSlot GearSlot);
+
+	/** "No room in the bag for Greatsword.", or what to do first when pieces stand beside `Bag`: nothing goes in then, room or not. */
+	static FString NoRoomLine(const FString& Name, const UCataclysmInventoryComponent* Bag = nullptr);
+
+	/** What a result should say to somebody, in one line. `WithoutRoom` names the piece for NoRoomInTheBag. */
+	static FString Explain(ECataclysmWearResult Result, const FString& WithoutRoom = FString());
 };

@@ -18,6 +18,7 @@
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Player/CataclysmPlayLoopLog.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * Tests for picking a drop up. Issue #707.
@@ -685,11 +686,8 @@ bool FCataclysmPickupFullInventoryTest::RunTest(const FString&)
 		return false;
 	}
 
-	for (int32 N = 0; N < UCataclysmInventoryComponent::SlotCount; ++N)
-	{
-		Inventory->AddItem(SomeItem(*FString::Printf(TEXT("Filler%d"), N)));
-	}
-	if (!TestTrue(TEXT("the inventory is full"), Inventory->IsFull()))
+	const int32 Filled = CataclysmTestBag::Fill(*Inventory);
+	if (!TestTrue(TEXT("the inventory is full"), CataclysmTestBag::IsFull(*Inventory)))
 	{
 		return false;
 	}
@@ -711,7 +709,7 @@ bool FCataclysmPickupFullInventoryTest::RunTest(const FString&)
 	TestEqual(TEXT("still named"), Drop->DisplayName,
 		FString(TEXT("Cataclysmic Greataxe of Ruin")));
 	TestEqual(TEXT("and the inventory did not grow"), Inventory->NumItems(),
-		UCataclysmInventoryComponent::SlotCount);
+		Filled);
 
 	// AND IT CAN BE TAKEN ONCE THERE IS ROOM, so the refusal is about space and
 	// not about the drop having been spoiled by the attempt.
@@ -1953,11 +1951,8 @@ bool FCataclysmPickupWearsPastAFullBagTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	for (int32 N = 0; N < UCataclysmInventoryComponent::SlotCount; ++N)
-	{
-		Full.Bag->AddItem(SomeItem(*FString::Printf(TEXT("Filler%d"), N)));
-	}
-	if (!TestTrue(TEXT("set-up: the bag is full"), Full.Bag->IsFull()))
+	CataclysmTestBag::Fill(*Full.Bag);
+	if (!TestTrue(TEXT("set-up: the bag is full"), CataclysmTestBag::IsFull(*Full.Bag)))
 	{
 		return false;
 	}

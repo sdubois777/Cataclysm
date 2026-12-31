@@ -2,56 +2,74 @@
 
 #include "Interface/CataclysmGearPanel.h"
 
+#include "Algo/Find.h"
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "Interface/CataclysmInventoryScreen.h"
 #include "Items/CataclysmItem.h"
 
-void UCataclysmGearPanel::PlacementFor(ECataclysmGearSlot Slot, int32& OutRow,
-									   int32& OutColumn)
+namespace CataclysmGearPlaces
 {
-	// THE ARMOUR COLUMN, HEAD TO FOOT. Written out rather than taken from the
-	// enum's order, because the enum lists the belt after the boots and a
-	// player reading a column expects it above them.
-	static const TArray<ECataclysmGearSlot> Armour = {
-		ECataclysmGearSlot::Head,
-		ECataclysmGearSlot::Shoulders,
-		ECataclysmGearSlot::Chest,
-		ECataclysmGearSlot::Gloves,
-		ECataclysmGearSlot::Belt,
-		ECataclysmGearSlot::Pants,
-		ECataclysmGearSlot::Boots,
-		ECataclysmGearSlot::Necklace,
-		ECataclysmGearSlot::Relic,
+	/** One slot: where its top left corner is on the panel, its cells, and the base whose picture stands in it while it is empty. */
+	struct FPlace
+	{
+		ECataclysmGearSlot Slot;
+		FVector2f Corner;
+		FIntPoint Cells;
+		const TCHAR* Ghost;
 	};
 
-	if (const int32 Index = Armour.IndexOfByKey(Slot); Index != INDEX_NONE)
-	{
-		OutRow = Index;
-		OutColumn = 0;
-		return;
-	}
+	// READ BY `tools/inventory_pictures.py`, which sinks each place into the panel's picture: one line for each slot.
+	const FPlace Places[] = {
+		{ECataclysmGearSlot::Head, FVector2f(28, 28), FIntPoint(2, 2), TEXT("Head_Helm")},
+		{ECataclysmGearSlot::Shoulders, FVector2f(28, 129), FIntPoint(2, 2), TEXT("Shoulders_Pauldrons")},
+		{ECataclysmGearSlot::Gloves, FVector2f(28, 230), FIntPoint(2, 2), TEXT("Gloves_Gauntlets")},
+		{ECataclysmGearSlot::Weapon1, FVector2f(28, 331), FIntPoint(2, 6), TEXT("Weapon_Sword")},
+		{ECataclysmGearSlot::Necklace, FVector2f(542, 28), FIntPoint(1, 1), TEXT("Necklace_Amulet")},
+		{ECataclysmGearSlot::Relic, FVector2f(590, 28), FIntPoint(1, 2), TEXT("Relic_Idol")},
+		{ECataclysmGearSlot::Chest, FVector2f(542, 129), FIntPoint(2, 3), TEXT("Chest_Cuirass")},
+		{ECataclysmGearSlot::Belt, FVector2f(542, 278), FIntPoint(2, 1), TEXT("Belt_Cinch")},
+		{ECataclysmGearSlot::Weapon2, FVector2f(542, 331), FIntPoint(2, 6), TEXT("Weapon_Sword")},
+		{ECataclysmGearSlot::Pants, FVector2f(123, 630), FIntPoint(2, 2), TEXT("Pants_Greaves")},
+		{ECataclysmGearSlot::Ring1, FVector2f(234, 630), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring2, FVector2f(284, 630), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring3, FVector2f(334, 630), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring4, FVector2f(384, 630), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring5, FVector2f(234, 680), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring6, FVector2f(284, 680), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring7, FVector2f(334, 680), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Ring8, FVector2f(384, 680), FIntPoint(1, 1), TEXT("Ring_Band")},
+		{ECataclysmGearSlot::Boots, FVector2f(447, 630), FIntPoint(2, 2), TEXT("Boots_Sabatons")},
+	};
 
-	if (const int32 Index = UCataclysmGearSlots::RingSlots().IndexOfByKey(Slot);
-		Index != INDEX_NONE)
+	const FPlace* Of(ECataclysmGearSlot Slot)
 	{
-		OutRow = Index;
-		OutColumn = 1;
-		return;
+		return Algo::FindBy(Places, Slot, &FPlace::Slot);
 	}
+}
 
-	if (const int32 Index = UCataclysmGearSlots::WeaponSlots().IndexOfByKey(Slot);
-		Index != INDEX_NONE)
-	{
-		OutRow = Index;
-		OutColumn = 2;
-		return;
-	}
+FBox2f UCataclysmGearPanel::PlaceOf(ECataclysmGearSlot Slot)
+{
+	const CataclysmGearPlaces::FPlace* Place = CataclysmGearPlaces::Of(Slot);
+	return Place ? FBox2f(Place->Corner, Place->Corner + FVector2f(Place->Cells) * UCataclysmInventoryScreen::CellPx)
+				 : FBox2f(FVector2f::ZeroVector, FVector2f::ZeroVector);
+}
 
-	// A SLOT ADDED TO THE ENUM AND NOT TO A COLUMN LANDS OFF THE PANEL RATHER
-	// THAN ON TOP OF SOMETHING. Cataclysm.GearPanel.EverySlotHasAPlaceOfItsOwn
-	// is what stops that reaching a build.
-	OutRow = INDEX_NONE;
-	OutColumn = INDEX_NONE;
+FIntPoint UCataclysmGearPanel::CellsOf(ECataclysmGearSlot Slot)
+{
+	const CataclysmGearPlaces::FPlace* Place = CataclysmGearPlaces::Of(Slot);
+	return Place ? Place->Cells : FIntPoint(1, 1);
+}
+
+FName UCataclysmGearPanel::GhostFor(ECataclysmGearSlot Slot)
+{
+	const CataclysmGearPlaces::FPlace* Place = CataclysmGearPlaces::Of(Slot);
+	return Place ? FName(Place->Ghost) : FName();
+}
+
+FBox2f UCataclysmGearPanel::FigurePlace()
+{
+	return FBox2f(FVector2f(131.0f, 22.0f), FVector2f(535.0f, 626.0f));
 }
 
 FString UCataclysmGearPanel::LabelFor(ECataclysmGearSlot Slot,
@@ -84,11 +102,6 @@ FString UCataclysmGearPanel::DisabledNoteFor(
 			&& Equipment->GetDisabledSlot() == Slot
 		? FString(TEXT(" (off this floor)"))
 		: FString();
-}
-
-FString UCataclysmGearPanel::HeaderTextFor(int32 Worn, int32 Slots)
-{
-	return FString::Printf(TEXT("Worn  %d / %d"), Worn, Slots);
 }
 
 bool UCataclysmGearPanel::SlotIsBlocked(

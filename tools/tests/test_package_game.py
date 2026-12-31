@@ -427,7 +427,7 @@ def test_the_falling_arrow_is_swept_and_its_folder_is_cooked():
     the Countess's wing, a model looked at for Wings of the Host's feathers and not used, is in a folder the cook does
     not hold, so a check that answered yes for everything could not pass both lines. (Until part 3 the control was
     Sevarog's comet, whose folder part 3 cooks.)"""
-    arrow = "/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh"
+    arrow = "/Game/Models/Weapons/Shots/SM_Shot_Arrow"
     settings = package_game.read_settings(GAME_DIR)
     found = {package_game.package_of(path) for path in package_game.swept_paths(GAME_DIR)}
     assert arrow in found, "the sweep does not find the falling arrow's path"

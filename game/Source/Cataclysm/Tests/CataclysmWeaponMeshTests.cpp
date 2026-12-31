@@ -13,6 +13,7 @@
 // For a weapon left standing in the ground, which draws no weapon in a
 // hand while it stands there. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Items/CataclysmEquipmentComponent.h"
@@ -38,12 +39,8 @@
  * hand was empty. `ItStopsDrawingAWeaponThatWasTakenOff` below is the assertion
  * this file exists for.
  *
- * THESE NEED THE WEAPONS PACK AND SAY SO WHEN IT IS ABSENT.
- * `game/Content/Medieval_Weapons/` is third-party content and `.gitignore`
- * excludes it, so a fresh checkout has none of it and every mesh lookup answers
- * null. That is correct behaviour -- the character fights identically with an
- * empty hand -- and it means these report through
- * `CataclysmTestSkip::ReportSkippedHalf` rather than failing.
+ * THESE NEED THE MODELS IN `game/Content/Models/Weapons`, which are ours and in git. Where git LFS
+ * has fetched only pointers they report through `CataclysmTestSkip::ReportSkippedHalf` rather than failing.
  *
  * WHAT THESE DELIBERATELY DO NOT COVER. Whether the weapon looks right, sits in
  * the hand at a sensible angle, or is a sensible size. The automation command
@@ -60,8 +57,8 @@ namespace CataclysmWeaponMeshTest
 	const TCHAR* OffHandBase = TEXT("Weapon_Shield");
 	const TCHAR* TwoHandedBase = TEXT("Weapon_Greatsword");
 
-	/** The base the design says draws nothing on purpose. */
-	const TCHAR* DrawsNothingBase = TEXT("Weapon_Fist");
+	/** A weapon that is worn on the hand and not held in it. It drew nothing until 2026-12-31. */
+	const TCHAR* WornOnTheHandBase = TEXT("Weapon_Fist");
 
 	FCataclysmItem Plain(const TCHAR* Base)
 	{
@@ -154,7 +151,7 @@ namespace CataclysmWeaponMeshTest
 		return nullptr;
 	}
 
-	/** Whether the weapons pack is on this machine at all: the shield is still one of its models, the sword is our own since 2026-12-31. */
+	/** Whether a weapon's model loads at all. Every one is ours and in git since 2026-12-31, so on a sound checkout it does. */
 	bool WeaponArtIsPresent()
 	{
 		const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
@@ -170,7 +167,7 @@ namespace CataclysmWeaponMeshTest
 
 	FString NoArtReason()
 	{
-		return TEXT("game/Content/Medieval_Weapons/ is not on this machine, so "
+		return TEXT("the Shield's model did not load (git LFS?), so "
 					"every weapon mesh lookup answers null and there is nothing "
 					"to see in a hand. That the table has a row for every "
 					"weapon base IS checked; that a mesh reaches a hand is not. "
@@ -196,13 +193,13 @@ CATACLYSM_TEST(FCataclysmWeaponMeshTableTest,
 		return false;
 	}
 
-	// EVERY WEAPON BASE, INCLUDING THE ONES THAT DRAW NOTHING. A base with no
+	// EVERY WEAPON BASE. A base with no
 	// row would draw nothing and say nothing, which is the failure this table
 	// exists to make impossible.
 	for (const TCHAR* Base : {CataclysmWeaponMeshTest::OneHandedBase,
 							  CataclysmWeaponMeshTest::OffHandBase,
 							  CataclysmWeaponMeshTest::TwoHandedBase,
-							  CataclysmWeaponMeshTest::DrawsNothingBase})
+							  CataclysmWeaponMeshTest::WornOnTheHandBase})
 	{
 		TestTrue(FString::Printf(TEXT("%s has a row"), Base),
 			UCataclysmWeaponMeshes::HasRowFor(Table, FName(Base)));
@@ -216,29 +213,46 @@ CATACLYSM_TEST(FCataclysmWeaponMeshTableTest,
 	return true;
 }
 
-CATACLYSM_TEST(FCataclysmWeaponDrawsNothingTest,
-	"Cataclysm.WeaponMesh.AFistHasARowAndStillDrawsNothing")
+CATACLYSM_TEST(FCataclysmWeaponWornOnTheHandTest,
+	"Cataclysm.WeaponMesh.AFistWeaponIsWornOnTheHandAndMirroredForTheLeft")
 {
+	using namespace CataclysmWeaponMeshTest;
 	const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
-	if (!TestNotNull(TEXT("DT_WeaponMeshes"), Table))
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("DT_WeaponMeshes"), Table) || !TestNotNull(TEXT("a world"), World))
 	{
 		return false;
 	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	// THE TWO FACTS TOGETHER ARE THE POINT. Having a row is what says somebody
-	// decided; the empty mesh is the decision. Either alone would be
-	// indistinguishable from a base nobody filled in.
-	TestTrue(TEXT("the Fist has a row, so this was decided"),
-		UCataclysmWeaponMeshes::HasRowFor(
-			Table, FName(CataclysmWeaponMeshTest::DrawsNothingBase)));
+	// UNTIL 2026-12-31 A FIST DREW NOTHING. A character with no weapon at all still shows bare hands.
+	for (const TCHAR* const Fist : {WornOnTheHandBase, TEXT("Weapon_Fist_Knuckles"), TEXT("Weapon_Fist_Claws"), TEXT("Weapon_Fist_Cestus"), TEXT("Weapon_Fist_Blood_Wraps")})
+	{
+		float Scale = 0.0f;
+		const UStaticMesh* const Mesh = UCataclysmWeaponMeshes::MeshFor(Table, FName(Fist), Scale);
+		if (TestNotNull(FString::Printf(TEXT("%s has its model"), Fist), Mesh))
+		{
+			TestTrue(FString::Printf(TEXT("**%s is worn, not held**"), Fist), UCataclysmWeaponMeshes::IsWornOnTheHand(*Mesh));
+			const FBox Box = Mesh->GetBoundingBox();
+			TestTrue(FString::Printf(TEXT("%s: the hand is inside it, and it strikes along +Y, where the fingers' joints are"), Fist), Box.IsInside(FVector::ZeroVector) && Box.Max.Y > 5.0);
+		}
+		TestTrue(FString::Printf(TEXT("%s is as it was made on the right hand"), Fist), UCataclysmWeaponMeshes::GripFor(Table, FName(Fist), 1.0f).Equals(FTransform::Identity, 1.e-3f));
+		TestTrue(FString::Printf(TEXT("**%s is its own mirror image on the left**"), Fist),
+			UCataclysmWeaponMeshes::GripFor(Table, FName(Fist), 1.0f, /*bInTheLeftHand=*/true).GetScale3D().Equals(FVector(-1.0, 1.0, 1.0), 1.e-3));
+	}
+	TestTrue(TEXT("CONTROL: a sword in the left hand is no mirror image"), UCataclysmWeaponMeshes::GripFor(Table, FName(OneHandedBase), 1.0f, true).GetScale3D().Equals(FVector::OneVector, 1.e-3));
 
-	float Scale = 1.0f;
-	TestNull(TEXT("and it draws nothing, because unarmed should show no weapon"),
-		UCataclysmWeaponMeshes::MeshFor(
-			Table, FName(CataclysmWeaponMeshTest::DrawsNothingBase), Scale));
-
-	TestEqual(TEXT("and the scale it was given is left alone"), Scale, 1.0f);
-
+	ACataclysmPlayerCharacter* const Player = SpawnPlayer(World);
+	ECataclysmGearSlot WentTo = ECataclysmGearSlot::Weapon1;
+	if (!TestNotNull(TEXT("a player"), Player) || !TestEqual(TEXT("set-up: Claws are worn"), Wear(Player, TEXT("Weapon_Fist_Claws"), WentTo), FName(TEXT("Weapon_Fist_Claws"))))
+	{
+		return false;
+	}
+	const UStaticMeshComponent* const Right = HandNamed(Player, TEXT("RightHandWeapon"));
+	TestTrue(TEXT("**THE CLAWS ARE ON THE HAND**"), Right && Right->GetStaticMesh());
+	TestNull(TEXT("**and no skill takes them for a blade to heat or to throw**"), FCataclysmSkillBodies::WeaponInTheHand(*Player));
+	TestEqual(TEXT("set-up: a sword is worn"), Wear(Player, OneHandedBase, WentTo), FName(OneHandedBase));
+	TestNotNull(TEXT("CONTROL: a sword is one"), FCataclysmSkillBodies::WeaponInTheHand(*Player));
 	return true;
 }
 
@@ -859,8 +873,8 @@ CATACLYSM_TEST(FCataclysmRightHandEmptiedDrawsOtherTest,
 // `UCataclysmWeaponMeshes::GripFor` puts that point on the socket. Automation
 // tests do not render, so these say where the grip lands, not how it looks.
 //
-// SINCE 2026-12-31 the greatsword is a model of our own, held at its origin, so what holds a mesh by another point is
-// shown on the shield, which is still the pack's.
+// SINCE 2026-12-31 every weapon is a model of our own, held at its origin, except the shields: they are made upright, and
+// their row lays them on the arm.
 
 namespace CataclysmWeaponMeshTest
 {
@@ -964,8 +978,9 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 	TestTrue(TEXT("the Shield's grip lands on the socket"), Shield.TransformPosition(ShieldGrip).IsNearlyZero(GripTolerance));
 	TestFalse(TEXT("and it is turned"), Shield.GetRotation().Equals(FQuat::Identity, 0.1f));
 
-	// OUR OWN MODELS ARE MADE AS THE HAND HOLDS THEM, at their size. 1.75 and the turn of the pack's sword must not stay on ours.
-	for (const TCHAR* const Own : {TEXT("Weapon_Sword"), TEXT("Weapon_Dagger_Kris"), TEXT("Weapon_Greatsword"), TEXT("Weapon_Greatsword_Zweihander")})
+	// OUR OWN MODELS ARE MADE AS THE HAND HOLDS THEM, at their size. No scale and no turn of the bought pack's may stay on ours.
+	for (const TCHAR* const Own : {TEXT("Weapon_Sword"), TEXT("Weapon_Dagger_Kris"), TEXT("Weapon_Greatsword"), TEXT("Weapon_Greatsword_Zweihander"), TEXT("Weapon_Axe_Reaver"),
+								   TEXT("Weapon_Wand"), TEXT("Weapon_Wand_Siphon_Wand")})
 	{
 		float Scale = 0.0f;
 		const UStaticMesh* const Mesh = UCataclysmWeaponMeshes::MeshFor(Table, FName(Own), Scale);
@@ -986,27 +1001,20 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 		Axe.TransformPosition(FVector::ZeroVector).IsNearlyZero(GripTolerance));
 	TestTrue(TEXT("CONTROL: and is not turned"), Axe.GetRotation().Equals(FQuat::Identity, 1.e-4f));
 
-	// THE SPEAR'S SHAFT IS DRAWN THICKER AND NO LONGER, and the hand holds the same point of it: the pack's was a hair from the game's camera (2026-12-30).
-	const FTransform Spear = UCataclysmWeaponMeshes::GripFor(Table, TEXT("Weapon_Spear"), 1.0f);
-	TestEqual(TEXT("**THE SPEAR IS 1.8 TIMES AS THICK**"), Spear.GetScale3D(), FVector(1.8, 1.8, 1.0), 1.e-3f);
-	TestTrue(TEXT("**AND ITS GRIP STAYS ON THE SOCKET**"), Spear.TransformPosition(FVector(0.0, 0.0, 90.0)).IsNearlyZero(GripTolerance));
-	TestEqual(TEXT("CONTROL: the axe is as thick as it was made"), Axe.GetScale3D(), FVector::OneVector, 1.e-4f);
 	// WHEREVER IT IS SEEN, not in the hand alone: thrown, stuck in a body, standing in the floor. A box that is a shaft, two metres along Z.
 	const FBoxSphereBounds Shaft(FVector(0.0, 0.0, 100.0), FVector(3.0, 3.0, 100.0), 100.0);
 	const FVector Where(300.0, 200.0, 0.0), Toward(1.0, 0.0, 0.0);
-	const FVector Strikes = UCataclysmWeaponMeshes::StrikingPart(Table, TEXT("Weapon_Spear"), Shaft);
 	for (const TCHAR* const Base : {TEXT("Weapon_Spear"), TEXT("Weapon_Axe")})
 	{
-		const FVector Drawn = FName(Base) == FName(TEXT("Weapon_Spear")) ? FVector(1.8, 1.8, 1.0) : FVector::OneVector;
+		const FVector Strikes = UCataclysmWeaponMeshes::StrikingPart(Table, Base, Shaft);
 		const FTransform Thrown = UCataclysmWeaponMeshes::ThrownFor(Table, Base, Shaft, 1.0f, /*bSpins=*/false);
 		const FTransform Spun = UCataclysmWeaponMeshes::ThrownFor(Table, Base, Shaft, 1.0f, /*bSpins=*/true);
 		const FTransform Lodged = UCataclysmWeaponMeshes::LodgedFor(Table, Base, Shaft, 1.0f, Where, Toward);
 		const FTransform Stands = UCataclysmWeaponMeshes::StandingInTheFloorFor(Table, Base, Shaft, 1.0f, Where, Toward);
 		for (const FTransform* const One : {&Thrown, &Spun, &Lodged, &Stands})
 		{
-			TestEqual(*FString::Printf(TEXT("**%s: AS THICK OUT OF THE HAND AS IN IT**"), Base), One->GetScale3D(), Drawn, 1.e-3f);
+			TestEqual(*FString::Printf(TEXT("**%s: AS LARGE OUT OF THE HAND AS IN IT**"), Base), One->GetScale3D(), FVector::OneVector, 1.e-3f);
 		}
-		// AND IT IS PLACED BY THE SAME POINT OF IT: both hold their length along Z and unturned, so the same points of the box serve both.
 		TestTrue(*FString::Printf(TEXT("%s: its leading end is at the shot's middle"), Base), Thrown.TransformPosition(FVector(0.0, 0.0, 200.0)).IsNearlyZero(GripTolerance));
 		TestTrue(*FString::Printf(TEXT("%s: one that spins turns about its own middle"), Base), Spun.TransformPosition(Shaft.Origin).IsNearlyZero(GripTolerance));
 		TestTrue(*FString::Printf(TEXT("%s: its striking part is in the body"), Base), Lodged.TransformPosition(Strikes).Equals(Where, GripTolerance));

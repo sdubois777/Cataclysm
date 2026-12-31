@@ -252,12 +252,11 @@ bool FCataclysmFallingShotStrikesNothingTest::RunTest(const FString&)
 // ==========================================================================
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFallingShotArrowTest,
-	"Cataclysm.FallingShot.ItIsDrawnAsTheArrowWhenThePackIsThere",
+	"Cataclysm.FallingShot.ItIsDrawnAsOurOwnArrow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A shot given the falling arrow draws it. The arrow is the Medieval Weapons pack's, which no worktree holds: there the
- * shot falls with its glow alone, and the half that reads the model is reported skipped.
+ * A shot given the falling arrow draws it. The arrow is our own model since 2026-12-31, and in git.
  *
  * AND ITS MODEL IS DRAWN THROUGH `DrawBodyAs` (falling projectiles part 3a): half its longest side the size asked,
  * centred on the shot. Checked with the engine's cube, which every checkout has.
@@ -273,9 +272,9 @@ bool FCataclysmFallingShotArrowTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	TestTrue(TEXT("the arrow named is the Medieval Weapons pack's projectile arrow"),
+	TestTrue(TEXT("the arrow named is our own"),
 			 FString(FCataclysmFallingArrow::MeshPath)
-				 == TEXT("/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh.SM_ProjectileArrowMesh"));
+				 == TEXT("/Game/Models/Weapons/Shots/SM_Shot_Arrow.SM_Shot_Arrow"));
 
 	FBody Source(World, FVector::ZeroVector);
 
@@ -300,15 +299,18 @@ bool FCataclysmFallingShotArrowTest::RunTest(const FString&)
 	UStaticMesh* Arrow = FCataclysmFallingArrow::Mesh();
 	ACataclysmProjectile* Shot = ACataclysmProjectile::FallOnto(Source.Actor, FVector(10.0f * Metre, 0.0f, 0.0f),
 		FVector(0.0f, 1.0f, 0.0f), ACataclysmProjectile::SecondsToFall, 80.0f, Arrow, FGameplayTagContainer(), true);
-	if (!TestNotNull(TEXT("it fell, with or without the pack"), Shot))
+	if (!TestNotNull(TEXT("it fell"), Shot))
 	{
 		return false;
 	}
-	if (!Arrow)
+	if (!TestNotNull(TEXT("the arrow's model, which is in git"), Arrow))
 	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Medieval Weapons pack is absent, so the arrow is not drawn"));
-		return true;
+		return false;
 	}
+	// IT FLIES POINT FIRST: a shot flies along +X, so the model is long along X and its broad head is at that end.
+	const FBox ArrowBox = Arrow->GetBoundingBox();
+	TestTrue(TEXT("**its length lies along X, and its middle near the origin**"), ArrowBox.GetSize().X > 6.0 * ArrowBox.GetSize().Y
+		&& ArrowBox.Max.X > 20.0 && ArrowBox.Min.X < -20.0);
 	const UStaticMesh* Drawn = Shot->PlaceholderBody ? Shot->PlaceholderBody->GetStaticMesh().Get() : nullptr;
 	TestTrue(*FString::Printf(TEXT("IT IS DRAWN AS THE ARROW: %s"), *GetNameSafe(Drawn)), Drawn == Arrow);
 	return true;

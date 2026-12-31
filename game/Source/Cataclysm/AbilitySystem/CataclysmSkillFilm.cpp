@@ -28,6 +28,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -2127,6 +2128,34 @@ namespace CataclysmSkillFilm
 			Run.Takes.Append(InPlay(Weapon));
 			UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the player wears the look %s, and its body is %s"), *Person,
 				   *GetNameSafe(Player.GetMesh() ? Player.GetMesh()->GetSkeletalMeshAsset() : nullptr));
+		}
+		// WHAT THE FIGURE HAS ON (`-CataclysmSkillFilmWears=Head_Helm,Chest_Cuirass`): item bases, each put on as the bag puts it on.
+		FString GearOn;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false))
+		{
+			TArray<FString> Bases;
+			GearOn.ParseIntoArray(Bases, TEXT(","));
+			for (const FString& Base : Bases)
+			{
+				FCataclysmItem Piece;
+				Piece.Base = FName(*Base);
+				FCataclysmItem Off;
+				FCataclysmItem AlsoOff;
+				ECataclysmGearSlot Into;
+				const ECataclysmEquipResult Went = Player.GetEquipment()->Equip(Piece, Off, AlsoOff, Into);
+				if (Went != ECataclysmEquipResult::Equipped && Went != ECataclysmEquipResult::Swapped)
+				{
+					Quit(false, FString::Printf(TEXT("the %s could not be put on"), *Base));
+					return false;
+				}
+			}
+			FString Seen;
+			for (int32 Slot = 0; Slot < static_cast<int32>(CataclysmPlayerFigure::EWornSlot::Count); ++Slot)
+			{
+				const USkeletalMeshComponent* const Worn = Player.GetMesh() ? CataclysmPlayerFigure::WornIn(Player, *Player.GetMesh(), static_cast<CataclysmPlayerFigure::EWornSlot>(Slot)) : nullptr;
+				Seen += FString::Printf(TEXT(" %s;"), Worn ? *GetNameSafe(Worn->GetSkeletalMeshAsset()) : TEXT("-"));
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the player has %s on, and the figure wears:%s"), *GearOn, *Seen);
 		}
 		// A SECOND DAGGER, to see the left hand strike.
 		if (FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmTwoDaggers")))

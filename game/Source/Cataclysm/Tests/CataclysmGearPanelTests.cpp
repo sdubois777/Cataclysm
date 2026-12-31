@@ -4,9 +4,12 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Interface/CataclysmGearPanel.h"
 #include "Interface/CataclysmInventoryScreen.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
 
 /**
@@ -22,10 +25,9 @@
  *   the panel, and a position two slots share puts one cell on top of another.
  *   Both look like a missing slot rather than like a fault.
  *
- *   **The screen leaves room for the panel's columns.** The cell size is worked
- *   out from the share of the viewport the panel gets, and it has to divide that
- *   by every column, not only the carried grid's twelve. Two constants say how
- *   many, in two files, and they must agree.
+ *   **A slot is as large as what goes in it, and lies on nothing else.** The
+ *   places are written by hand round the figure, so nothing but this keeps two of
+ *   them apart, or a greatsword's slot as large as a greatsword.
  *
  *   **An empty slot says what it is for.** Nineteen blank squares tell a player
  *   nothing about where a ring goes.
@@ -51,82 +53,65 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGearPanelPlacesEverySlot,
 
 bool FCataclysmGearPanelPlacesEverySlot::RunTest(const FString& Parameters)
 {
-	// A SLOT WITH NO POSITION AND TWO SLOTS SHARING ONE FAIL THE SAME WAY ON
-	// SCREEN: a cell the player cannot see. The first lands outside the grid and
-	// the second is covered by whichever was added last, and neither says
-	// anything.
-	TMap<FIntPoint, ECataclysmGearSlot> Taken;
+	using FScreen = UCataclysmInventoryScreen;
 
+	// THE FIGURE, THE BAG AND EVERY SLOT: all inside the panel, and none over another.
+	TArray<TPair<FString, FBox2f>> Places;
+	Places.Emplace(TEXT("the figure"), UCataclysmGearPanel::FigurePlace());
+	const FVector2f Bag(FScreen::BagLeftPx, FScreen::BagTopPx);
+	Places.Emplace(TEXT("the bag"), FBox2f(Bag, Bag + FVector2f(UCataclysmInventoryComponent::Columns, UCataclysmInventoryComponent::Rows)
+														  * FScreen::CellPx));
 	for (const ECataclysmGearSlot Slot : UCataclysmGearSlots::AllSlots())
 	{
-		int32 Row = INDEX_NONE;
-		int32 Column = INDEX_NONE;
-		UCataclysmGearPanel::PlacementFor(Slot, Row, Column);
-
-		const FString Name = UCataclysmGearSlots::DisplayName(Slot);
-
-		if (Row < 0 || Column < 0)
-		{
-			AddError(FString::Printf(
-				TEXT("%s has no place on the panel, so its cell would land "
-					 "outside the grid and never be seen."), *Name));
-			continue;
-		}
-
-		if (Column >= UCataclysmGearPanel::Columns)
-		{
-			AddError(FString::Printf(
-				TEXT("%s sits in column %d and the panel is %d columns wide."),
-				*Name, Column, UCataclysmGearPanel::Columns));
-		}
-
-		const FIntPoint Where(Column, Row);
-		if (const ECataclysmGearSlot* Already = Taken.Find(Where))
-		{
-			AddError(FString::Printf(
-				TEXT("%s and %s are both at row %d, column %d, so one covers "
-					 "the other."), *Name,
-				*UCataclysmGearSlots::DisplayName(*Already), Row, Column));
-			continue;
-		}
-		Taken.Add(Where, Slot);
+		Places.Emplace(UCataclysmGearSlots::DisplayName(Slot), UCataclysmGearPanel::PlaceOf(Slot));
 	}
-
-	TestEqual(TEXT("every slot has a place"), Taken.Num(),
-		UCataclysmGearSlots::AllSlots().Num());
-
+	TestEqual(TEXT("nineteen slots, the figure and the bag"), Places.Num(), 21);
+	const FBox2f Panel(FVector2f::ZeroVector, FVector2f(FScreen::PanelWidthPx, FScreen::PanelHeightPx));
+	for (int32 One = 0; One < Places.Num(); ++One)
+	{
+		TestTrue(*(Places[One].Key + TEXT(" is inside the panel")),
+			Panel.IsInsideOrOn(Places[One].Value.Min) && Panel.IsInsideOrOn(Places[One].Value.Max));
+		for (int32 Other = One + 1; Other < Places.Num(); ++Other)
+		{
+			const FBox2f Both = Places[One].Value.Overlap(Places[Other].Value);
+			TestTrue(*(Places[One].Key + TEXT(" does not cover ") + Places[Other].Key),
+				!Both.bIsValid || Both.GetArea() <= 0.0f);
+		}
+	}
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGearPanelFitsOnTheScreen,
-	"Cataclysm.GearPanel.TheScreenReservesRoomForEveryGearColumn",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGearPanelSlotSizes,
+	"Cataclysm.GearPanel.ASlotIsAsLargeAsTheLargestPieceThatGoesInIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmGearPanelFitsOnTheScreen::RunTest(const FString& Parameters)
+bool FCataclysmGearPanelSlotSizes::RunTest(const FString& Parameters)
 {
-	// TWO CONSTANTS IN TWO FILES SAY HOW WIDE THIS PANEL IS. The panel's own
-	// column count decides where a cell goes; the screen's ColumnsBeside decides
-	// how much width the cell size is worked out against. If the panel grew a
-	// fourth column and the screen did not hear about it, every cell would stay
-	// the size it was and the panel would be wider than the share of the
-	// viewport it was given -- on a small window, off the edge of it.
-	TestEqual(TEXT("the screen reserves exactly the panel's columns"),
-		UCataclysmInventoryScreen::ColumnsBeside,
-		UCataclysmGearPanel::Columns);
-
-	// AND THE CELL SIZE REALLY DOES SHRINK when there is not enough width, which
-	// is what proves the reservation is used rather than merely stated.
-	const float Wide = UCataclysmInventoryScreen::CellSizeFor(2560.0f, 1440.0f);
-	const float Narrow = UCataclysmInventoryScreen::CellSizeFor(800.0f, 1440.0f);
-	TestTrue(FString::Printf(
-		TEXT("a narrow window gives a smaller cell: %.1f against %.1f"),
-		Narrow, Wide), Narrow < Wide);
-
-	// A CELL IS NEVER ZERO OR NEGATIVE, which Slate treats as an error rather
-	// than as a very small box.
-	TestTrue(TEXT("even an absurd window gives a positive cell"),
-		UCataclysmInventoryScreen::CellSizeFor(1.0f, 1.0f) > 0.0f);
-
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("the table of bases"), Bases))
+	{
+		return false;
+	}
+	TMap<ECataclysmGearSlot, FIntPoint> Largest;
+	for (const FName& Base : Bases->GetRowNames())
+	{
+		const FCataclysmItemBaseRow* Row = Bases->FindRow<FCataclysmItemBaseRow>(Base, TEXT("GearPanelTests"));
+		FCataclysmItem Item;
+		Item.Base = Base;
+		for (const ECataclysmGearSlot Slot : UCataclysmGearSlots::CandidateSlotsFor(Row->Slot))
+		{
+			FIntPoint& Size = Largest.FindOrAdd(Slot, FIntPoint(0, 0));
+			Size = Size.ComponentMax(UCataclysmInventoryComponent::CellsOf(Item));
+		}
+	}
+	for (const ECataclysmGearSlot Slot : UCataclysmGearSlots::AllSlots())
+	{
+		const FString Name = UCataclysmGearSlots::DisplayName(Slot);
+		TestEqual(*(Name + TEXT(" is as large as the largest piece for it")), UCataclysmGearPanel::CellsOf(Slot), Largest.FindRef(Slot));
+		TestTrue(*(Name + TEXT(" is drawn at that size")),
+			UCataclysmGearPanel::PlaceOf(Slot).GetSize().Equals(FVector2f(UCataclysmGearPanel::CellsOf(Slot)) * UCataclysmInventoryScreen::CellPx));
+		TestTrue(*(Name + TEXT("'s picture while it is empty is a base's")), Bases->FindRowUnchecked(UCataclysmGearPanel::GhostFor(Slot)) != nullptr);
+	}
 	return true;
 }
 
@@ -141,7 +126,7 @@ bool FCataclysmGearPanelLabels::RunTest(const FString& Parameters)
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 
 	// NINETEEN BLANK SQUARES WOULD SAY NOTHING. The carried grid can leave an
-	// empty cell blank because all 48 of its cells accept anything; here the
+	// empty cell blank because each of its cells accepts anything; here the
 	// whole point of a cell is which one thing goes in it.
 	for (const ECataclysmGearSlot Slot : UCataclysmGearSlots::AllSlots())
 	{
@@ -160,9 +145,6 @@ bool FCataclysmGearPanelLabels::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a worn helm is named by its base"), Worn, FString(TEXT("Helm")));
 	TestNotEqual(TEXT("which is not what the empty slot said"), Worn,
 		UCataclysmGearPanel::LabelFor(ECataclysmGearSlot::Head, nullptr, Bases));
-
-	TestFalse(TEXT("the heading says something"),
-		UCataclysmGearPanel::HeaderTextFor(3, 19).IsEmpty());
 
 	return true;
 }

@@ -78,7 +78,7 @@ def test_a_gem_stack_is_not_an_empty_slot() -> None:
 
 
 def test_a_stack_is_found_by_gem_and_rarity() -> None:
-    # SINCE ISSUE #2849 THE STACKS ARE IN THE GEMS TAB, `GemStacks`, and not in the 48 slots: `StackOfGems` finds one,
+    # SINCE ISSUE #2849 THE STACKS ARE IN THE GEMS TAB, `GemStacks`, and not in the bag: `StackOfGems` finds one,
     # and `PutGems` (which `AddGems` calls) adds to it.
     found = body(code(INVENTORY_CPP), "int32 UCataclysmInventoryComponent::StackOfGems(", INVENTORY_CPP.name)
     assert "GemStacks[Stack].Gem == Gem" in found and "GemStacks[Stack].GemRarity == Rarity" in found, (
@@ -104,8 +104,7 @@ def test_a_dropped_gem_stack_goes_to_the_floor_as_gems() -> None:
 @pytest.mark.parametrize("path, signature", [
     (SCREEN_CPP, "FString UCataclysmInventoryScreen::LabelFor("),
     (SCREEN_CPP, "FString UCataclysmInventoryScreen::QuantityTextFor("),
-    (SCREEN_CPP, "FLinearColor UCataclysmInventoryScreen::ColourFor("),
-    (SCREEN_CPP, "int32 UCataclysmInventoryScreen::BorderThicknessFor("),
+    (SCREEN_CPP, "UCataclysmInventoryScreen::FCellColours UCataclysmInventoryScreen::CellColoursFor("),
     (TOOLTIP_CPP, "TArray<FString> UCataclysmItemTooltip::LinesFor(\n\tconst FCataclysmCarriedSlot& Slot"),
 ])
 def test_each_reader_of_a_carried_slot_knows_a_gem_stack(path: pathlib.Path, signature: str) -> None:

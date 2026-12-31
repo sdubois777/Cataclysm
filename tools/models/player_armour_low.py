@@ -219,8 +219,42 @@ def skirt_net(m):
 SKIRT_OPEN = (SKIRT_TURNS // 4, 3 * SKIRT_TURNS // 4 - 1)       # the strand before each opening: at the left side and at the right
 
 
+SKIRT_UNDER = 0.6           # where the skirt lies behind the waist's lames it lies at least this far under them, cm
+SKIRT_HELD = 1.0            # a row less than this far under the lowest lame's rim is held under that rim as well, cm
+
+
+def under_lames(m, net, pieces):
+    """The skirt's upper rows as they lie UNDER the waist's lames: a point that stands nearer than `SKIRT_UNDER` behind a
+    lame, or outside it, is drawn in towards the hips' middle line at its own height, and not into the hips where the lame leaves room. On the man the first row lay in the
+    lowest lame's own sheet in front, and the cloth stood through it as a torn patch over the belt's buckle (the owner's
+    picture of 2026-12-31). Answers (the net, how many points were drawn in, by how much the furthest)."""
+    lames = [piece for piece in pieces if piece["kind"] == "plate" and piece["name"].startswith("fauld lame")]
+    if not lames:
+        return net, 0, 0.0
+    cast = player_body.caster(*pa.joined([(piece["corners"], piece["faces"]) for piece in lames]))
+    rim = min(float(piece["corners"][:, 2].min()) for piece in lames)
+    net, count, most = np.array(net, dtype=float), 0, 0.0
+    zs, ys = np.asarray(m["hip_z"], dtype=float)[::-1], np.asarray(m["hip_y"], dtype=float)[::-1]
+    for j in range(net.shape[1]):
+        if float(net[:, j, 2].max()) < rim - SKIRT_HELD:
+            continue
+        asked = np.maximum(net[:, j, 2], rim + 0.3)                 # a row just under the rim is asked at the rim
+        axis = np.stack((np.zeros(len(asked)), np.interp(asked, zs, ys), asked), 1)
+        off = (net[:, j] - axis) * np.array((1.0, 1.0, 0.0))
+        far = np.linalg.norm(off, axis=1)
+        way = off / far[:, None]
+        met = cast(axis, way, far + 8.0)
+        drawn = np.isfinite(met) & (far > met - SKIRT_UNDER)
+        # NOT INTO WHAT IS WORN UNDER IT, where the lame leaves room for that: 0.2 over the hips' round, and 0.3 under the lame at the least
+        hips = np.array([np.linalg.norm((hip_at(m, float(z), 360.0 * i / len(asked), 0.2) - at)[:2]) for i, (z, at) in enumerate(zip(asked, axis, strict=True))])
+        to = np.maximum(met - SKIRT_UNDER, np.minimum(hips, met - 0.3))
+        net[drawn, j, :2] = (axis + way * to[:, None])[drawn, :2]
+        count, most = count + int(drawn.sum()), max(most, float((far - to)[drawn].max()) if drawn.any() else 0.0)
+    return net, count, most
+
+
 def skirt(s: pa.Set, m) -> None:
-    net = skirt_net(m)
+    net = under_lames(m, skirt_net(m), s.pieces)[0]
     holes = {(first, j) for first in SKIRT_OPEN for j in range(2, net.shape[1] - 1)}
     s.put("skirt", "cloth", pa.SKIN, *pa.grid(net, True, holes), inside=np.array((0.0, float(m["hip_y"][0]), float(m["crotch"]))))
 

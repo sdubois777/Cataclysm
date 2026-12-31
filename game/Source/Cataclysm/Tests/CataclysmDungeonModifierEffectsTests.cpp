@@ -6547,7 +6547,7 @@ bool FCataclysmArtilleryBoltFallsTest::RunTest(const FString& Parameters)
 
 	if (!FCataclysmFallingArrow::Mesh())
 	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Medieval Weapons pack is absent, so the bolt is not drawn as the arrow"));
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the arrow's model did not load, so the bolt is not drawn as the arrow"));
 	}
 	else if (IsValid(Bolt) && Bolt->PlaceholderBody)
 	{

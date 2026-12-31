@@ -267,11 +267,7 @@ def test_every_reader_of_the_balance_goes_through_the_one_function(relative: str
 def test_the_inventory_screen_shows_the_balance() -> None:
     widget = code("Interface/CataclysmInventoryWidget.cpp")
     assert "UCataclysmGameInstance::GoldBalanceText(this)" in widget, (
-        "the inventory screen's header no longer shows the balance, which the owner asked for on 2026-11-18")
-    header = body("Interface/CataclysmInventoryScreen.cpp",
-                  "FString UCataclysmInventoryScreen::HeaderTextFor(int32 Used, int32 Capacity, const FString& HeldName, "
-                  "const FString& Gold)")
-    assert "*Gold" in header, "HeaderTextFor no longer writes the balance it is given"
+        "the inventory screen no longer shows the balance, which the owner asked for on 2026-11-18")
 
 
 def test_a_pickup_writes_the_records_that_changed() -> None:

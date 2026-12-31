@@ -355,7 +355,9 @@
 			"Material": "None",
 			"Quantity": 0,
 			"Gem": "None",
-			"GemRarity": "Everyday"
+			"GemRarity": "Everyday",
+			"Column": 0,
+			"Row": 0
 		},
 		{
 			"Item": {
@@ -382,7 +384,9 @@
 			"Material": "None",
 			"Quantity": 0,
 			"Gem": "None",
-			"GemRarity": "Everyday"
+			"GemRarity": "Everyday",
+			"Column": -1,
+			"Row": -1
 		}
 	],
 	"CarriedMaterials": [
@@ -411,7 +415,9 @@
 			"Material": "Whispering_Ash",
 			"Quantity": 12,
 			"Gem": "None",
-			"GemRarity": "Everyday"
+			"GemRarity": "Everyday",
+			"Column": -1,
+			"Row": -1
 		}
 	],
 	"CarriedGems": [
@@ -440,7 +446,9 @@
 			"Material": "None",
 			"Quantity": 3,
 			"Gem": "Gem_Of_The_Viper",
-			"GemRarity": "Superb"
+			"GemRarity": "Superb",
+			"Column": -1,
+			"Row": -1
 		}
 	],
 	"WornGear": [

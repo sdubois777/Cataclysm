@@ -11,9 +11,7 @@
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
-#include "Interface/CataclysmInventoryScreen.h"
 #include "Interface/CataclysmPauseScreenWidget.h"
-#include "Items/CataclysmInventoryComponent.h"
 #include "Player/CataclysmGameUserSettings.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -319,59 +317,6 @@ bool FCataclysmHudScalePauseRowTest::RunTest(const FString&)
 	TestEqual(TEXT("the line says 150%"), LineAt150, FString(TEXT("Interface size 150%")));
 	TestEqual(TEXT("Smaller gives 130%"), Back, 130);
 	TestEqual(TEXT("each of the three presses saved"), Saves, 3);
-	return true;
-}
-
-/**
- * The inventory takes the same share of the screen at 1280x720, 1920x1080 and 2560x1440: its cells are worked out in
- * Slate units against the viewport in Slate units, so the engine's scale does not multiply them a second time. Also
- * logs the share the old reading gave, which asked with physical pixels, so the run shows what changed. At 2560x1080,
- * 150% gives larger cells than 100% and the panel still fits. Prints "INVENTORY SHARE".
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScaleInventoryTest,
-	"Cataclysm.HudScale.TheInventoryTakesTheSameShareOfTheScreenAtEveryHeight",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmHudScaleInventoryTest::RunTest(const FString&)
-{
-	using namespace CataclysmHudScaleTest;
-	using FScreen = UCataclysmInventoryScreen;
-	FKeepPlayerScale Keep;
-	UCataclysmHudScale::SetPlayerScale(1.0f);
-
-	constexpr int32 AllColumns = UCataclysmInventoryComponent::Columns + FScreen::ColumnsBeside;
-	const auto PanelWidthShare = [](const float CellSlate, const float Scale, const float Width)
-	{
-		return (CellSlate * AllColumns + FScreen::CellGapPx * AllColumns + FScreen::PanelPaddingPx * 2.0f) * Scale
-			/ Width;
-	};
-
-	const FIntPoint Heights[] = {{1280, 720}, {1920, 1080}, {2560, 1440}};
-	const float Scale1080 = UCataclysmHudScale::For(FIntPoint(1920, 1080));
-	const float Share1080 = PanelWidthShare(FScreen::CellSizeForViewport(1920.0f, 1080.0f, Scale1080), Scale1080, 1920.0f);
-	FString Line;
-	for (const FIntPoint& Size : Heights)
-	{
-		const float W = static_cast<float>(Size.X);
-		const float H = static_cast<float>(Size.Y);
-		const float Scale = UCataclysmHudScale::For(Size);
-		const float Cell = FScreen::CellSizeForViewport(W, H, Scale);
-		const float Share = PanelWidthShare(Cell, Scale, W);
-		const float OldShare = PanelWidthShare(FScreen::CellSizeFor(W, H), Scale, W);
-		Line += FString::Printf(TEXT(" %dx%d cell %.1f, share %.3f (old reading %.3f);"), Size.X, Size.Y, Cell, Share,
-								OldShare);
-		TestEqual(*FString::Printf(TEXT("the panel's share of the width at %dx%d is the share at 1920x1080"), Size.X,
-								   Size.Y),
-				  Share, Share1080, Tolerance);
-		TestTrue(*FString::Printf(TEXT("and it fits at %dx%d"), Size.X, Size.Y), Share <= 1.0f);
-	}
-
-	const float Cell100 = FScreen::CellSizeForViewport(2560.0f, 1080.0f, 1.0f);
-	const float Cell150 = FScreen::CellSizeForViewport(2560.0f, 1080.0f, 1.5f);
-	Line += FString::Printf(TEXT(" 2560x1080 cell on screen %.1f at 100%%, %.1f at 150%%"), Cell100, Cell150 * 1.5f);
-	AddInfo(TEXT("INVENTORY SHARE:") + Line);
-	TestTrue(TEXT("at 2560x1080, 150% draws larger cells than 100%"), Cell150 * 1.5f > Cell100);
-	TestTrue(TEXT("and the panel still fits"), PanelWidthShare(Cell150, 1.5f, 2560.0f) <= 1.0f);
 	return true;
 }
 

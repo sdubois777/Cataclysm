@@ -67,6 +67,8 @@ struct CATACLYSM_API FCataclysmShotModels
 
 	static const TCHAR* BoulderPath;
 	static const TCHAR* PotionBottlePath;
+	/** The heavy bolt a two-handed crossbow lobs, our own model. */
+	static const TCHAR* BoltPath;
 	static const TCHAR* SwordPath;
 	static const TCHAR* CometPath;
 
