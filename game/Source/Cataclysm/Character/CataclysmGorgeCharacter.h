@@ -56,7 +56,10 @@ public:
 	static constexpr float BiteFliesSeconds = 0.35f;
 	/** A flight that is not over so much later, held back by somebody, has been stopped. */
 	static constexpr float BiteFliesTooLongSeconds = 0.25f;
-	/** So near to the lane's end, past its own radius, it has arrived: a wall it comes to at a slant stops it before the end. */
+	/**
+	 * So near to the lane's end, past its own radius, it has arrived: a wall it comes to at a slant stops it before the end.
+	 * And so near to the body of someone in its lane it touches them.
+	 */
 	static constexpr float ArrivesWithinCm = 30.0f;
 	static constexpr float BiteCooldownSeconds = 5.0f;
 	static constexpr float BiteDamagePercent = 300.0f;
@@ -88,6 +91,8 @@ protected:
 
 private:
 	void BiteAsItArrives();
+	/** Whether the body of someone it would bite is against its own. */
+	bool IsAgainstSomeoneInItsLane() const;
 	void ThrowUpWhereItLands();
 
 	bool bFlies = false;

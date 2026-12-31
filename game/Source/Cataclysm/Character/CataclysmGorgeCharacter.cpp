@@ -155,6 +155,20 @@ void ACataclysmGorgeCharacter::BiteAsItArrives()
 	UCataclysmDamageTakenMultiplier::Hold(this, OpenMouthDamageTakenMultiplier, MouthStaysOpenSeconds + MouthShutsSeconds);
 }
 
+bool ACataclysmGorgeCharacter::IsAgainstSomeoneInItsLane() const
+{
+	const FVector Up(0.0, 0.0, 90.0);
+	for (const AActor* One : UCataclysmTargeting::FindEnemiesInMarkedLane(GetWorld(), this, LaneFrom + Up, LaneTo + Up, BiteHalfWidthCm))
+	{
+		if (FVector::Dist2D(GetActorLocation(), One->GetActorLocation())
+			<= GetSimpleCollisionRadius() + One->GetSimpleCollisionRadius() + ArrivesWithinCm)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACataclysmGorgeCharacter::StepItsOwnRules()
 {
 	if (!bFlies)
@@ -175,6 +189,15 @@ void ACataclysmGorgeCharacter::StepItsOwnRules()
 		// OR IT WOULD BE SEEN with its mouth open all the same.
 		BreakOff(ClipOfAbility(BiteAbility));
 		return;
+	}
+	// THE BODY OF SOMEONE IN ITS LANE STOPS IT, because the engine pushes two bodies apart each frame, and then it never came
+	// to the lane's end and bit nobody who stood still (film of 2026-12-30). It has arrived where they are. Never before its
+	// flight would have been over, which is the time its mark on the floor leaves to step out.
+	const bool bStoppedByOneItBites = IsCharging() && GetWorld()->GetTimeSeconds() >= FliesSinceSeconds + BiteFliesSeconds
+		&& IsAgainstSomeoneInItsLane();
+	if (bStoppedByOneItBites)
+	{
+		CancelCharge();
 	}
 	if (!IsCharging())
 	{

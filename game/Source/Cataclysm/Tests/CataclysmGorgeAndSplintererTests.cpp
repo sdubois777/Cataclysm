@@ -12,6 +12,7 @@
 #include "Character/CataclysmVoidBodies.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
@@ -178,6 +179,57 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmGorgeBiteTest, "Cataclysm.Gorge.ItBitesWhoeve
 		Fight.Pass(Gorge, 0.5f);
 	}), 0.0f);
 	TestEqual(TEXT("CONTROL: it did bite"), Gorge->LastBiteCaught, 0);
+	return true;
+}
+
+CATACLYSM_VOID_PAIR_TEST(FCataclysmGorgeBodyInItsWayTest, "Cataclysm.Gorge.StoppedByTheBodyOfWhoeverStandsStillInItsLaneItBitesThem")
+{
+	using namespace CataclysmGorgeAndSplintererTest;
+	FNexusFight Fight(*this);
+	FGorge* Gorge = StandOne<FGorge>(*this, Fight, 0.0, 0.0, /*bWithItsBrain=*/false);
+	if (!Gorge)
+	{
+		return false;
+	}
+	// THE ENGINE'S OWN WALKING STEP pushes the two bodies apart, as in play, and no test world runs it by itself. Without it
+	// the Gorge flies through the player to the lane's end, which is why no other test here showed the fault.
+	UCharacterMovementComponent* Movement = Gorge->GetCharacterMovement();
+	Movement->bRunPhysicsWithNoController = true;
+	Movement->SetMovementMode(MOVE_Walking);
+	constexpr float FrameSeconds = 1.0f / 60.0f;
+	const auto Frames = [&](int32 Count)
+	{
+		for (int32 Frame = 0; Frame < Count; ++Frame)
+		{
+			CataclysmTestWorld::RunClock(Fight.Room.World, FrameSeconds, FrameSeconds);
+			Gorge->Tick(FrameSeconds);
+			Movement->TickComponent(FrameSeconds, LEVELTICK_All, nullptr);
+		}
+	};
+	// A METRE AND A HALF SHORT OF THE LANE'S END.
+	Fight.PutThePlayer(0.0, FGorge::BiteLengthCm - 150.0);
+	Frames(3);
+	TestEqual(TEXT("set-up: the Gorge is as wide as in play"),
+			  Gorge->GetSimpleCollisionRadius(), FCataclysmVoidBodies::Gorge().CapsuleRadiusCm, 0.1f);
+
+	Gorge->BeginEnemyAbilityWindUp(FGorge::BiteAbility, Fight.Player);
+	const float Early = LostTo(Fight, [&]
+	{
+		Gorge->UseEnemyAbility(FGorge::BiteAbility, Fight.Player, Gorge->LaneTo);
+		// A TENTH OF A SECOND BEFORE THE FLIGHT WOULD BE OVER, and already against them.
+		Frames(15);
+	});
+	TestTrue(TEXT("CONTROL: the player's body has stopped it, short of them"),
+			 Gorge->IsCharging() && FVector::Dist2D(Gorge->GetActorLocation(), Gorge->LaneTo) > 200.0);
+	TestEqual(TEXT("**it bites no sooner than its mark on the floor says**"), Early, 0.0f);
+
+	const float Lost = LostTo(Fight, [&] { Frames(12); });
+	TestTrue(TEXT("**it bites whoever stopped it**"), Lost > 1.0f);
+	TestEqual(TEXT("one, once"), Gorge->LastBiteCaught, 1);
+	TestTrue(TEXT("**and stands there with its mouth open**"), Gorge->IsItsMouthOpen() && !Gorge->IsCharging());
+	TestEqual(TEXT("the lane is gone"), Gorge->OwnMarkers.Num(), 0);
+	TestTrue(TEXT("CONTROL: it never came to the lane's end"),
+			 FVector::Dist2D(Gorge->GetActorLocation(), Gorge->LaneTo) > 200.0);
 	return true;
 }
 
