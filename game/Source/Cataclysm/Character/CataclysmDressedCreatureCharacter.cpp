@@ -71,6 +71,7 @@ void ACataclysmDressedCreatureCharacter::BeginPlay()
 	Super::BeginPlay();
 	TArray<FString> Files;
 	Files.Append(BlowEffects);
+	Files.Append(BlowThings);
 	for (const TCHAR* Ground : BlowGrounds)
 	{
 		Files.Append(ACataclysmGroundLook::FilesOf(Ground));

@@ -222,8 +222,9 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Gorge()
 		// game carries it, and its jaws snap at 1.65.
 		One.Attacks = {{TEXT("Bite"), TEXT("Bite"), 1.3f}};
 		One.Swings = {{TEXT("Slap"), TEXT("Slap_Left"), 0.6f}, {TEXT("Slap"), TEXT("Slap_Right"), 0.6f}};
-		// ITS ARMS REACH A METRE AND A HALF FURTHER and may pass through others.
-		One.CapsuleRadiusCm = 75.0f;
+		// ITS ARMS REACH A METRE AND A HALF FURTHER and may pass through others. NOT WIDER: at the highest rung 70 is 174 cm, and
+		// what a floor sets down leaves a creature 175 (`FCataclysmPlacedThingRoom::WidestCreatureRadiusCm`).
+		One.CapsuleRadiusCm = 70.0f;
 		// HIGHER THAN IT IS WIDE, or its charge, which sweeps a ball of its width, would scrape the floor and stop.
 		One.CapsuleHalfHeightCm = 90.0f;
 		One.FeetBones = {TEXT("hand_fl"), TEXT("hand_fr"), TEXT("hand_bl"), TEXT("hand_br")};

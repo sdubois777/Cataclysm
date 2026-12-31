@@ -324,6 +324,17 @@ void ACataclysmUnburiedCharacter::AttackTarget(AActor* Target)
 	{
 		PlaySwingAt(Target);
 	}
+	else if (IsStrikingByOrder() && Target)
+	{
+		// ORDERED ONTO SOMEBODY, however far off, it bursts out there: beside them as always, and under them where no place is
+		// free. AS ONE THAT IS DEEP, which keeps the place chosen here, and which it may be already.
+		if (!FindsAPlaceBeside(Target, ComesUpAt))
+		{
+			ComesUpAt = ACataclysmEnemyController::FloorUnder(this, Target->GetActorLocation());
+		}
+		Is = EIs::Deep;
+		UseOrdinaryAttackOn(ComesUpAbility, Target);
+	}
 	else if (Is == EIs::Heap && bIsAnEchoOfThePast && Target)
 	{
 		// AN ECHO WHOSE LAST ATTACK WAS A CLAW stands there as a heap, and has one strike: it bursts out.

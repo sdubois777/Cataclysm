@@ -31,7 +31,8 @@ many as before until fights are measured.
 - **A creature whose movement is stopped stops at once**: a Gorge that is stunned on its way does not open its mouth, a frightened Nailer lets his chains go.
 - **A body with a movement for a stun, for lying on its back or for fear shows it.** Every creature without one leans over as before.
 - **Which of its two deaths it dies is drawn by lot.**
-- **The Gorge is 75 cm wide to each side**, not 70: its slap reaches as far as before from its middle.
+- **The Gorge is 70 cm wide to each side**, as in the model. It was 75 for some hours: at the highest rung that is 187 cm, and what a floor sets down leaves
+  a creature 175.
 
 **AFTER THE FIRST RUN IN THE ENGINE** (the coordinating session's ten points, the same day):
 - **What they cost:** twenty of a kind in a fight take 0.08 to 0.24 ms more of the game thread than twenty plain cones. No kind was above the 0.3 ms allowed.
@@ -47,6 +48,19 @@ many as before until fights are measured.
 - **The cloth over the Nailer's face glows a little**, so that it is the brightest thing on him in shadow too.
 - **The Void's towns are emptier**, because a Gorge or a Splinterer stands alone or in pairs where six stood. Accepted: at least 0.70 of its number in the emptiest of
   sixty towns and 0.80 in the average one. If the average falls below that, groups of Voidlings take the empty places.
+
+**AFTER THREE READERS HAD GONE THROUGH THE BRANCH** (ruled by the coordinating session, the same day, and like the list above not run in the engine as this is written):
+- **What is marked is what is struck, at every size.** The coffin's lane, its width, his reach and the free height he needs grow with the Pallbearer's body. The
+  warning stays 1.2 seconds.
+- **A Pallbearer frightened while his coffin lies runs with it on his back**, and takes all of every blow until he would have lifted it.
+- **An echo of a Splinterer shoots.** The step through its tear is no attack and is not remembered as its last one.
+- **Turned Inward, of the Avatar of Madness, reaches those without an ordinary attack too**: a mad Nailer takes one nail's blow at each interval.
+- **An Unburied that a rule orders onto somebody bursts out beside them**, however far off, as a heap and from the deep.
+- **The chains of a Nailer are a steady pull**, so an immunity to crowd control stops them and a resistance slows them.
+- **The second tear, the nails and their chains are loaded as the creature comes onto the floor**, so that no fight stops for them.
+- **The Walking Grave's width is settled before it is switched on**: it is a metre to each side, 249 cm at the highest rung, for which no floor keeps room.
+- **Seven of twenty creatures are heavily armoured now**, with these four counted. By the method Sundering Arc would deal 304% instead of 306%. That is less than 5%, so
+  its row stays (`KEPT_DAMAGE` in `tools/skill_damage.py`).
 
 ---
 

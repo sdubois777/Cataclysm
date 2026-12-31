@@ -283,6 +283,16 @@ def test_the_heavily_armoured_share_is_read_from_the_creatures():
     assert sd.HEAVILY_ARMOURED == sd.heavily_armoured_share()
 
 
+def test_a_row_that_keeps_its_damage_is_within_five_percent_of_the_methods(rows, monkeypatch):
+    kept = sd.KEPT_DAMAGE
+    monkeypatch.setattr(sd, "KEPT_DAMAGE", {})
+    method = sd.figures(rows, "Heavy")
+    for name, (at_share, damage) in kept.items():
+        assert at_share == sd.HEAVILY_ARMOURED, f"{name}: the share has moved, so ask anew what it deals"
+        assert method[name].damage != damage, f"{name} needs no entry"
+        assert abs(method[name].damage / damage - 1.0) < 0.05, (name, method[name].damage, damage)
+
+
 def test_every_ailment_and_debuff_the_method_reads_is_a_row_of_the_status_table():
     status = sd.status_rows()
     for name in [*sd.AILMENT_ROWS.values(), sd.SHRED_ROW]:

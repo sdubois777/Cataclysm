@@ -320,6 +320,34 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedEchoTest, "Cataclysm.Unburied.AnEchoWh
 	return true;
 }
 
+CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedOrderedTest, "Cataclysm.Unburied.OrderedOntoSomebodyFarAwayItBurstsOutThereFromAHeapAndFromTheDeep")
+{
+	using namespace CataclysmUnburiedTest;
+	for (const bool bDeep : {false, true})
+	{
+		FNexusFight Fight(*this);
+		FUnburied* One = StandOne<FUnburied>(*this, Fight, 180.0, bDeep ? 400.0 : 1500.0, /*bWithItsBrain=*/false);
+		if (!One)
+		{
+			return false;
+		}
+		Fight.PutThePlayer(0.0, 0.0);
+		if (bDeep)
+		{
+			One->BeginEnemyAbilityWindUp(FUnburied::ComesUpAbility, Fight.Player);
+			TestTrue(TEXT("set-up: it is deep"), One->WhatItIs() == EIs::Deep);
+			Fight.PutThePlayer(0.0, 1500.0);
+		}
+		TestTrue(TEXT("**who is ordered to be struck is struck**"),
+				 LostTo(Fight, [&] { One->StrikeAsARuleOrders(Fight.Player); }) > 1.0f);
+		TestEqual(TEXT("**by the burst itself, once**"), One->LastBurstCaught, 1);
+		TestTrue(TEXT("**and there it stands, up**"), One->WhatItIs() == EIs::Up && !One->IsNowhere()
+				 && FVector::Dist2D(One->GetActorLocation(), Fight.Player->GetActorLocation()) < 300.0);
+		TestTrue(TEXT("nothing is marked"), One->OwnMarkers.IsEmpty());
+	}
+	return true;
+}
+
 CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSwitchTest, "Cataclysm.Unburied.NoneIsOnAFloorWhileItsSwitchIsOff")
 {
 	using namespace CataclysmUnburiedTest;

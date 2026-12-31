@@ -236,3 +236,22 @@ def test_what_its_blow_throws_up_has_a_file_and_is_loaded_ahead(name):
     assert {one.strip() for one in ahead.split(",")} == set(named)
     for path in named.values():
         assert (REPO_ROOT / "game/Content" / f"{path}.uasset").is_file(), path
+
+
+@pytest.mark.parametrize(("name", "thing", "how_many"), [("Splinterer", "SplintererTear", 3), ("Nailer", "NailersNail", 3)])
+def test_what_its_attack_sets_down_is_loaded_ahead_and_never_waited_for(name, thing, how_many):
+    """The second tear and a nail appear in the middle of a fight, where the game must not stop to read their files."""
+    code = re.sub(r"//[^\n]*", " ", source(CPP[name]))
+    assert "TryLoad" not in code and "LoadObject" not in code
+    named = set(re.findall(rf"ACataclysm{thing}::(\w+Path) = TEXT", code))
+    assert len(named) == how_many
+    ahead = re.search(r"BlowThings = \{([^}]*)\};", code).group(1)
+    assert {one.strip() for one in ahead.split(",")} == {f"ACataclysm{thing}::{each}" for each in named}
+    assert named == set(re.findall(r"FCataclysmReadyAssets::Get<\w+>\((\w+Path)\)", code))
+    assert "Files.Append(BlowThings);" in source(CHARACTERS / "CataclysmDressedCreatureCharacter.cpp")
+
+
+def test_the_gorge_is_as_wide_as_the_models():
+    bodies = source(CHARACTERS / "CataclysmVoidBodies.cpp")
+    its = bodies[bodies.index("FCataclysmVoidBodies::Gorge()"):]
+    assert float(re.search(r"One\.CapsuleRadiusCm = ([\d.]+)f;", its).group(1)) == archetype("Gorge").body_radius * CM_PER_METRE

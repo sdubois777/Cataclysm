@@ -34,6 +34,8 @@ PULLS = {
     "UCataclysmProjectileSkill::RollTheMoonOn",
     # THE ANGLER'S PULL, the drag to the middle of its marked circle (2026-12-23).
     "ACataclysmAnglerCharacter::StepItsOwnRules",
+    # THE NAILER'S CHAINS, which drag whoever stays between his nails to their middle (2026-12-30).
+    "ACataclysmNailerCharacter::Drag",
     # A CHASM OF THOSE IN THE DARK, which pulls a player within 8 metres of it (the owner's of 2026-12-26).
     "ACataclysmDungeonGameMode::PullTowardsTheChasms",
 }

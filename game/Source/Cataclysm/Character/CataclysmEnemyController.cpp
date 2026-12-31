@@ -1975,9 +1975,10 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 
 	LastAction = ECataclysmBrainAction::Attacking;
 
-	// ONE WITH NOTHING BUT ABILITIES WAITS FOR THEM, and its interval is not begun anew by a blow it does not strike.
+	// ONE WITH NOTHING BUT ABILITIES WAITS FOR THEM, and its interval is not begun anew by a blow it does not strike. BUT ON
+	// ITSELF (Turned Inward of the Avatar of Madness) it lands one blow of its ability, in `StrikeItself`.
 	const ACataclysmEnemyCharacter* const AsCreature = Cast<ACataclysmEnemyCharacter>(Driven);
-	if (AsCreature && !AsCreature->HasAnOrdinaryAttack())
+	if (AsCreature && Target != Driven && !AsCreature->HasAnOrdinaryAttack())
 	{
 		return LastAction;
 	}
@@ -3027,8 +3028,9 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	++AbilitiesUsed;
 	// Announced as a skill used. See `ContinueWindUp`. Issue #41, slice 4.
 	UCataclysmCombatEvents::NoteCreatureAbility(Driven, Chosen);
-	// RECORDED FOR ECHOES OF THE PAST, as after a wind-up above.
-	if (ACataclysmEnemyCharacter* Recorded = Cast<ACataclysmEnemyCharacter>(Driven))
+	// RECORDED FOR ECHOES OF THE PAST, as after a wind-up above. NOT WHAT IS NO ATTACK: the echo of a Splinterer that had just
+	// stepped away would step away and strike nobody.
+	if (ACataclysmEnemyCharacter* Recorded = Abilities[Chosen].bIsNoAttack ? nullptr : Cast<ACataclysmEnemyCharacter>(Driven))
 	{
 		Recorded->LastAttackUsed = Chosen;
 	}

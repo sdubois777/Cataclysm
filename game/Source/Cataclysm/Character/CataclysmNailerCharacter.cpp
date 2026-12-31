@@ -3,12 +3,12 @@
 #include "Character/CataclysmNailerCharacter.h"
 
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
-#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -39,6 +39,7 @@ ACataclysmNailerCharacter::ACataclysmNailerCharacter()
 	AbilitiesItStandsFor = {NailsAbility};
 	BlowEffects = {CrumbsPath, DragPath, SparksPath};
 	BlowGrounds = {StruckGround};
+	BlowThings = {ACataclysmNailersNail::ModelPath, ACataclysmNailersNail::ChainPath, ACataclysmNailersNail::ChainMaterialPath};
 
 	MeleeReachCm = NailReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -455,13 +456,13 @@ ACataclysmNailersNail::ACataclysmNailersNail()
 void ACataclysmNailersNail::BeginPlay()
 {
 	Super::BeginPlay();
-	if (UStaticMesh* Nail = Cast<UStaticMesh>(CataclysmArtLookup::TryLoad(ModelPath)))
+	if (UStaticMesh* Nail = FCataclysmReadyAssets::Get<UStaticMesh>(ModelPath))
 	{
 		bOwnNail = true;
 		Shaft->SetStaticMesh(Nail);
 	}
-	UStaticMesh* Links = Cast<UStaticMesh>(CataclysmArtLookup::TryLoad(ChainPath));
-	UMaterialInterface* Iron = Cast<UMaterialInterface>(CataclysmArtLookup::TryLoad(ChainMaterialPath));
+	UStaticMesh* Links = FCataclysmReadyAssets::Get<UStaticMesh>(ChainPath);
+	UMaterialInterface* Iron = FCataclysmReadyAssets::Get<UMaterialInterface>(ChainMaterialPath);
 	if (Links && Iron)
 	{
 		bOwnChain = true;

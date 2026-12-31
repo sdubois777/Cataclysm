@@ -12,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
+#include "Tests/CataclysmTestSkip.h"
 
 /** Death's heavy fighter, in the Void Nexus's round room, 18 m to its wall. 2026-12-24. */
 namespace CataclysmPallbearerTest
@@ -102,6 +103,66 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerCoffinTest, "Cataclysm.Pallbearer.
 	return true;
 }
 
+CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerSizeTest, "Cataclysm.Pallbearer.TheLaneHisReachAndTheHeightHeNeedsGrowWithHisBody")
+{
+	using namespace CataclysmPallbearerTest;
+	FNexusFight Fight(*this);
+	FPallbearer* One = StandOne<FPallbearer>(*this, Fight, 0.0, 0.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	const FVector Stood = One->GetActorLocation();
+	One->SetActorScale3D(FVector(2.0));
+	One->SetActorLocation(Stood + FVector(0.0, 0.0, One->GetSimpleCollisionHalfHeight() / 2.0));
+	const FCataclysmEnemyAbility Blow = One->EnemyAbilities()[FPallbearer::CoffinAbility];
+	TestEqual(TEXT("**twice as large he strikes from twice as far**"), Blow.MaxRangeCm, 800.0f, 0.1f);
+	TestEqual(TEXT("after the same warning"), Blow.WindUpSeconds, FPallbearer::CoffinWindUpSeconds);
+	Fight.PutThePlayer(0.0, 600.0);
+	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
+	TestEqual(TEXT("**his lane is 8 m long**"), FVector::Dist2D(One->LaneFrom, One->LaneTo), 800.0, 1.0);
+	// 1.25 M TO THE SIDE, 6 M ALONG: inside 1.4 m, and outside the 0.7 m of a small one with the body's own half metre.
+	Fight.PutThePlayer(FMath::RadiansToDegrees(FMath::Atan2(125.0, 600.0)), FMath::Sqrt(125.0 * 125.0 + 600.0 * 600.0));
+	TestTrue(TEXT("**and strikes who stands 1.25 m beside its middle**"),
+			 LostTo(Fight, [&] { One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo); }) > 1.0f);
+	return true;
+}
+
+CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerFearTest, "Cataclysm.Pallbearer.FrightenedWhileTheCoffinLiesHeRunsWithItOnHisBackAndStillTakesAllOfABlow")
+{
+	using namespace CataclysmPallbearerTest;
+	FNexusFight Fight(*this);
+	FPallbearer* One = StandOne<FPallbearer>(*this, Fight, 0.0, 0.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	Fight.PutThePlayer(0.0, 350.0);
+	const float Carrying = Takes(Fight, One);
+	One->BeginEnemyAbilityWindUp(FPallbearer::CoffinAbility, Fight.Player);
+	One->UseEnemyAbility(FPallbearer::CoffinAbility, Fight.Player, One->LaneTo);
+	Fight.Pass(One, 0.5f);
+	const bool bHasHisClips = One->CoffinLiesAnimation && One->CoffinLiftAnimation;
+	if (bHasHisClips)
+	{
+		TestTrue(TEXT("CONTROL: the coffin lies before him"), One->IsPlayingAOneShot() && One->LastPlayedAnimation == One->CoffinLiesAnimation);
+	}
+	One->FleeFrom(Fight.Player->GetActorLocation(), Fight.Room.World->GetTimeSeconds() + 1.0f);
+	Fight.Pass(One, 0.15f);
+	TestFalse(TEXT("**frightened he neither stands over it nor lifts it**"), One->IsPlayingAOneShot());
+	TestTrue(TEXT("**and takes all of a blow all the same**"), FMath::IsNearlyEqual(Takes(Fight, One) / Carrying, 2.0f, 0.02f));
+	bool bLaidItDownAgain = false;
+	Fight.Pass(One, 2.0f, [&] { bLaidItDownAgain |= One->IsPlayingAOneShot(); });
+	TestFalse(TEXT("**nor does he lay it down again when the fear is over**"), bLaidItDownAgain);
+	Fight.Pass(One, 0.5f);
+	TestTrue(TEXT("**and after its 2.9 seconds he takes half again**"), FMath::IsNearlyEqual(Takes(Fight, One), Carrying, Carrying * 0.01f));
+	if (!bHasHisClips)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("without his body no movement of the coffin plays"));
+	}
+	return true;
+}
+
 CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerRoomTest, "Cataclysm.Pallbearer.UnderAnythingLowerThanFourAndAHalfMetresHeUsesHisFist")
 {
 	using namespace CataclysmPallbearerTest;
@@ -121,6 +182,9 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerRoomTest, "Cataclysm.Pallbearer.Un
 	const FVector Feet = One->GetActorLocation() - FVector(0.0, 0.0, One->GetSimpleCollisionHalfHeight());
 	Over->SetActorLocation(Feet + FVector(0.0, 0.0, 480.0));
 	TestTrue(TEXT("**4.7 m of free height are enough**"), One->HasRoomForTheCoffin());
+	One->SetActorScale3D(FVector(2.0));
+	TestFalse(TEXT("**but not for one twice as large, who needs 9**"), One->HasRoomForTheCoffin());
+	One->SetActorScale3D(FVector::OneVector);
 	Over->SetActorLocation(Feet + FVector(0.0, 0.0, 420.0));
 	TestFalse(TEXT("**4.1 m are not**"), One->HasRoomForTheCoffin());
 	TestEqual(TEXT("**so it is never its turn, and his fist goes on**"), One->EnemyAbilities()[FPallbearer::CoffinAbility].Phase,

@@ -48,6 +48,7 @@ public:
 	static constexpr float DesignedTurnRateDegreesPerSecond = 180.0f;
 	static constexpr float PallbearerNoticeRadiusCm = 1200.0f;
 
+	/** THE LANE, ITS WIDTH, HIS REACH AND THE HEIGHT HE NEEDS ARE FOR A BODY OF SIZE 1, and grow with him: the coffin he lays there does. */
 	static constexpr float CoffinLaneCm = 400.0f;
 	static constexpr float CoffinHalfWidthCm = 70.0f;
 	static constexpr float CoffinWindUpSeconds = 1.2f;
@@ -105,4 +106,6 @@ private:
 	void ThrowUpTheFloor();
 
 	double CoffinFellAtSeconds = -1.0;
+	/** Frightened while it lay, he ran with it on his back, and does not lay it down again when the fear is over. */
+	bool bRanWithTheCoffin = false;
 };

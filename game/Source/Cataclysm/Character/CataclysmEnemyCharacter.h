@@ -3555,6 +3555,9 @@ public:
 	static const TCHAR* ChargeTags;
 
 protected:
+	/** Whether the attack `AttackTarget` is being asked for now is one a rule ordered, on somebody at any distance. */
+	bool IsStrikingByOrder() const { return bStrikeOrderedByARule; }
+
 	virtual void InitAbilityActorInfo() override;
 
 	/**

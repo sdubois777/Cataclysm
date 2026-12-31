@@ -536,7 +536,9 @@ public:
 
 	/**
 	 * A Walking Grave takes the Abyssal Warden's, FROM THE SECOND FLOOR DOWN, so that a player meets the Unburied before what
-	 * carries them. NOT BEFORE THE UNBURIED HAS ITS BODY: they climb out of it.
+	 * carries them. NOT BEFORE THE UNBURIED HAS ITS BODY: they climb out of it. AND NOT BEFORE ITS WIDTH IS SETTLED: a metre to
+	 * each side is 249 cm at the highest rung, and what a floor sets down leaves a creature 175. The test of that room leaves
+	 * it out only while this is off.
 	 */
 	static bool bTheWalkingGraveIsPlaced;
 	static constexpr int32 WalkingGraveFromFloor = 2;

@@ -366,6 +366,7 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 		Fight.Pass(One, 0.05f, [&] { Fight.Player->SetActorLocation(Far); });
 	}
 	TestNotNull(TEXT("set-up: a shard has just left"), One->LastShotFired.Get());
+	TestEqual(TEXT("set-up: and is remembered for an echo"), One->LastAttackUsed, static_cast<int32>(FSplinterer::ShardAbility));
 
 	Fight.PutThePlayer(180.0, 250.0);
 	const FVector Near = Fight.Player->GetActorLocation();
@@ -397,6 +398,8 @@ CATACLYSM_VOID_PAIR_TEST(FCataclysmSplintererStepTest, "Cataclysm.Splinterer.Whe
 	{
 		return false;
 	}
+	TestEqual(TEXT("**its echo would shoot, and not step away: the step is no attack**"), One->LastAttackUsed,
+			  static_cast<int32>(FSplinterer::ShardAbility));
 	TestTrue(TEXT("it is not drawn"), One->IsHidden());
 	TestEqual(TEXT("**nothing finds it where it was**"),
 			  UCataclysmTargeting::FindEnemiesInSphere(Fight.Room.World, Fight.Player, Was, 300.0f).Num(), 0);

@@ -231,6 +231,8 @@ protected:
 	 */
 	TArray<const TCHAR*> BlowEffects;
 	TArray<const TCHAR*> BlowGrounds;
+	/** Models, clips and materials of what else its attacks show, a tear or a nail: loaded with those, and taken without waiting. */
+	TArray<const TCHAR*> BlowThings;
 
 	/** Draws one of `BlowEffects` at a place, turned so and so large; and nothing while its file is still on its way. */
 	void ThrowUp(const TCHAR* Effect, const FVector& At, double YawDegrees = 0.0, float Scale = 1.0f);

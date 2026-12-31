@@ -4,12 +4,12 @@
 
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Animation/AnimSequence.h"
-#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmVoidBodies.h"
@@ -35,6 +35,7 @@ ACataclysmSplintererCharacter::ACataclysmSplintererCharacter()
 	Wear(FCataclysmVoidBodies::Splinterer(), {TEXT("Step Through"), TEXT("Shard")});
 	AbilitiesItStandsFor = {ShardAbility};
 	BlowEffects = {DropsPath};
+	BlowThings = {ACataclysmSplintererTear::ModelPath, ACataclysmSplintererTear::OpensPath, ACataclysmSplintererTear::ShutsPath};
 
 	MeleeReachCm = ShardReachCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -456,13 +457,13 @@ bool ACataclysmSplintererTear::WearsItsModel() const
 void ACataclysmSplintererTear::BeginPlay()
 {
 	Super::BeginPlay();
-	if (USkeletalMesh* Its = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(ModelPath)))
+	if (USkeletalMesh* Its = FCataclysmReadyAssets::Get<USkeletalMesh>(ModelPath))
 	{
 		Model->SetSkeletalMesh(Its);
 		Ball->SetVisibility(false);
 		UCataclysmCreatureAnimInstance::UseOn(Model);
 		// ITS LAST PICTURE STAYS, for a warning that lasts longer.
-		UCataclysmCreatureAnimInstance::PlayLoop(Model, Cast<UAnimSequence>(CataclysmArtLookup::TryLoad(OpensPath)), /*bLooping=*/false);
+		UCataclysmCreatureAnimInstance::PlayLoop(Model, FCataclysmReadyAssets::Get<UAnimSequence>(OpensPath), /*bLooping=*/false);
 		UCataclysmCreatureAnimInstance::ShowTheFirstMoment(Model);
 	}
 	ShowItsSize();
@@ -480,7 +481,7 @@ void ACataclysmSplintererTear::Shut()
 	ShutForSeconds = 0.0f;
 	if (WearsItsModel())
 	{
-		UCataclysmCreatureAnimInstance::PlayLoop(Model, Cast<UAnimSequence>(CataclysmArtLookup::TryLoad(ShutsPath)), /*bLooping=*/false);
+		UCataclysmCreatureAnimInstance::PlayLoop(Model, FCataclysmReadyAssets::Get<UAnimSequence>(ShutsPath), /*bLooping=*/false);
 	}
 }
 

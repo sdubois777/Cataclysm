@@ -45,7 +45,7 @@ public:
 	static constexpr float DesignedEvasionPercent = 0.0f;
 	static constexpr float DesignedWalkSpeedCmPerSecond = 280.0f;
 	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
-	/** FROM MIDDLE TO MIDDLE: an arm's 1.25 metres from the edge of its body, which is 75 cm wide to either side. */
+	/** FROM MIDDLE TO MIDDLE: an arm's 1.3 metres from the edge of its body, which is 70 cm wide to either side. */
 	static constexpr float DesignedMeleeReachCm = 200.0f;
 	static constexpr float GorgeNoticeRadiusCm = 1000.0f;
 	static constexpr float GorgeRoamRadiusCm = 600.0f;
