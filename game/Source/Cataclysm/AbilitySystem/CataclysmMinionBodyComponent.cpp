@@ -260,6 +260,8 @@ void UCataclysmMinionBodyComponent::BlowLanded(const ACataclysmMinion& Minion, A
 	Place.Toward = Place.At + FVector(Place.At.X - From.X, Place.At.Y - From.Y, 0.0).GetSafeNormal() * 100.0;
 	Place.Body = &Target;
 	Place.bFromADevice = true;
+	// ON ITS SKIN, on the side the machine stands (`FCataclysmVisualPlace::StruckFrom`), and not in the middle of the body.
+	Place.StruckFrom = From;
 	FCataclysmSkillVisuals::Play(Player, SkillRow, ECataclysmVisualMoment::Hit, War, Place);
 	if (UCataclysmSkillEffects::IsPinned(&Target) && !UCataclysmSkillEffects::IsDead(&Target))
 	{

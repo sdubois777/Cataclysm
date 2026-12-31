@@ -5,11 +5,14 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Character/CataclysmPassiveTree.h"
+#include "Data/CataclysmDataRows.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
+#include "Dungeon/CataclysmFloorBrief.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
 #include "Engine/DataTable.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Player/CataclysmEmpireTree.h"
@@ -41,7 +44,8 @@ namespace CataclysmEmpireTreeWalkTest
 {
 	// The tree file's identifiers, by the node names the table gives them.
 	const FName Pacing(TEXT("basic_00000029"));					// -1% walk a point, 10 points (2.5% until 2026-12-17)
-	const FName ChartedShortcuts(TEXT("basic_expl_t3g"));		// -1 floor a point, 20 points (Overclock until 2026-12-06)
+	const FName HuntingGrounds(TEXT("basic_expl_t3h"));			// 2.5% of the Commons raised a point, 20 points (2026-12-30)
+	const FName RetiredChartedShortcuts(TEXT("basic_expl_t3g")); // -1 floor a point, 20 points, until 2026-12-30
 	const FName CollapsedPassages(TEXT("basic_expl_t4f"));		// -1 floor a point, 25 points (Temporal Mastery until then)
 	const FName FleetFooted(TEXT("keystone_0000002b"));			// -12% walk
 	const FName TacticalEntry(TEXT("keystone_0000002d"));		// floors halved from 50 (the walk above 50 until 2026-12-17)
@@ -138,8 +142,8 @@ namespace CataclysmEmpireTreeWalkTest
  * The walk and depth nodes add up through the generated tables: Pacing at 1% (the owner's text of 2026-12-17; 2.5% until
  * then) and Rapid Descent at 2.5%, 10 points each, and Fleet Footed leave 0.99^10 x 0.975^10 x 0.88 of a walk, the
  * simulation's `run_days_mult`; Tactical Entry halves from 50 floors; The Delver 5 days; Opportunist 5; Imperial Roads
- * 10; The Last Stand 7 days; Deep Boring, Architect of Greed, Charted Shortcuts, Collapsed Passages and The Collector's
- * Decree -5 floors. SOVEREIGN'S HASTE AND EXCLUSIONARY MAPPING ARE HELD AND GIVE THE WALK NOTHING since the owner's edit
+ * 10; The Last Stand 7 days; Deep Boring, Architect of Greed, Collapsed Passages and The Collector's
+ * Decree +15 floors (-5 until 2026-12-30, with Charted Shortcuts' -20; Hunting Grounds, in its place, moves no floor). SOVEREIGN'S HASTE AND EXCLUSIONARY MAPPING ARE HELD AND GIVE THE WALK NOTHING since the owner's edit
  * of 2026-12-17 made them experience nodes (slice 5, `Cataclysm.EmpireTreeLoot.`): until then 10 days a type to 30, and -10 floors
  * (-15 in all); UNTIL 2026-12-06 Overclock and Temporal Mastery were two more share nodes (0.975^65 x 0.88) and the floors
  * were +30; Infinite Depths +20 a type; The Warlord 15%; Veteran's Edge +30%.
@@ -158,7 +162,7 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	}
 	FCataclysmPassiveAllocation Tree;
 	Tree.Add(Pacing, 10);
-	Tree.Add(ChartedShortcuts, 20);
+	Tree.Add(HuntingGrounds, 20);
 	Tree.Add(CollapsedPassages, 25);
 	Tree.Add(FleetFooted, 1);
 	Tree.Add(TacticalEntry, 1);
@@ -201,11 +205,111 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	TestEqual(TEXT("and no cap"), Held.WalkDaysFewerPerActiveTypeCap, 0.0f);
 	TestEqual(TEXT("Imperial Roads at 10 points: 10 days"), Held.WalkDaysFewerOnFallenCities, 10.0f, 0.0001f);
 	TestEqual(TEXT("The Last Stand: 7 days"), Held.OneDayWalkWithinDaysOfFalling, 7);
-	TestEqual(TEXT("+10 +20 -20 -25 +10 floors, Exclusionary Mapping's -10 gone since 2026-12-17"), Held.FloorsAdded,
-			  -5);
+	TestEqual(TEXT("+10 +20 -25 +10 floors: Exclusionary Mapping's -10 gone since 2026-12-17, and Charted Shortcuts' -20 "
+				   "since 2026-12-30, when Hunting Grounds took its place"),
+			  Held.FloorsAdded, 15);
 	TestEqual(TEXT("Infinite Depths at 10 points: 20 a type"), Held.FloorsAddedPerActiveType, 20);
 	TestEqual(TEXT("The Warlord: 15%"), Held.RemoveAnotherDungeonChance, 0.15f, 0.0001f);
 	TestEqual(TEXT("Veteran's Edge at 10 points: +30%"), Held.EmpirePointsIncrease, 0.30f, 0.0001f);
+	return true;
+}
+
+/**
+ * HUNTING GROUNDS STANDS WHERE CHARTED SHORTCUTS STOOD, ON A NEW ROW, AND RAISES COMMONS INSTEAD OF TAKING FLOORS. The
+ * owner, 2026-12-30: "changing those to something like increasing enemy rarities?" Through the real tables: its 20 points
+ * are a share of 0.5 (2.5% a point) in the player bonuses and no floor in the run's; 8 points are 0.2; the old row is
+ * gone from the node table, so 20 points saved in it go back to the bank free and leave the allocation, while Collapsed
+ * Passages keeps its 25. And the share reaches the floor: `BriefFor` copies it from the dungeon's identity, held between 0
+ * and 1, and a War squad's rung is drawn at it (at a share of 1 no squad of 200 is Common; at 0 each is what it was).
+ * Prints "HUNTING GROUNDS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkHuntingGroundsTest,
+	"Cataclysm.EmpireTreeWalk.HuntingGroundsRaisesCommonsOnANewRowAndChartedShortcutsPointsComeBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkHuntingGroundsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	const UDataTable* NodeTable = UCataclysmEmpireTree::LoadNodeTable();
+	const UDataTable* EffectTable = UCataclysmEmpireTree::LoadEffectTable();
+	if (!TestNotNull(TEXT("set-up: DT_EmpireTreeNodes"), NodeTable)
+		|| !TestNotNull(TEXT("set-up: DT_EmpireTreeEffects"), EffectTable))
+	{
+		return false;
+	}
+	const FCataclysmEmpireTreeNodeRow* Row = UCataclysmEmpireTree::FindNode(NodeTable, HuntingGrounds);
+	if (!TestNotNull(TEXT("set-up: Hunting Grounds' row"), Row))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its name"), Row->NodeName, FString(TEXT("Hunting Grounds")));
+	TestEqual(TEXT("its 20 points"), Row->MaxPoints, 20);
+	TestTrue(TEXT("**Charted Shortcuts' row is gone**"),
+			 UCataclysmEmpireTree::FindNode(NodeTable, RetiredChartedShortcuts) == nullptr);
+
+	FCataclysmPassiveAllocation Full;
+	Full.Add(HuntingGrounds, 20);
+	FCataclysmPassiveAllocation Eight;
+	Eight.Add(HuntingGrounds, 8);
+	const float AtFull = UCataclysmEmpireTree::PlayerBonusesFor(NodeTable, EffectTable, Full).CommonEnemiesRaised;
+	const float AtEight = UCataclysmEmpireTree::PlayerBonusesFor(NodeTable, EffectTable, Eight).CommonEnemiesRaised;
+	const float AtNone =
+		UCataclysmEmpireTree::PlayerBonusesFor(NodeTable, EffectTable, FCataclysmPassiveAllocation()).CommonEnemiesRaised;
+	const int32 FloorsItMoves = BonusesOf(Full).FloorsAdded;
+
+	FCataclysmPassiveAllocation Saved;
+	Saved.Add(RetiredChartedShortcuts, 20);
+	Saved.Add(CollapsedPassages, 25);
+	double Bank = 0.5;
+	const int32 Returned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(NodeTable, Saved, Bank);
+
+	AddInfo(FString::Printf(TEXT("HUNTING GROUNDS: 20 points raise %.3f of the Commons, 8 raise %.3f, none %.3f; it moves %d "
+								 "floors; %d points of Charted Shortcuts returned, bank %.1f, Collapsed Passages holds %d"),
+							AtFull, AtEight, AtNone, FloorsItMoves, Returned, Bank, Saved.PointsIn(CollapsedPassages)));
+	TestEqual(TEXT("**20 points: half the Commons**"), AtFull, 0.5f, 0.0001f);
+	TestEqual(TEXT("8 points: a fifth"), AtEight, 0.2f, 0.0001f);
+	TestEqual(TEXT("no point: none"), AtNone, 0.0f);
+	TestEqual(TEXT("**and it takes no floor**"), FloorsItMoves, 0);
+	TestEqual(TEXT("**20 points saved in Charted Shortcuts come back**"), Returned, 20);
+	TestEqual(TEXT("to the bank, free"), Bank, 20.5, 0.0001);
+	TestEqual(TEXT("and leave the allocation"), Saved.PointsIn(RetiredChartedShortcuts), 0);
+	TestEqual(TEXT("CONTROL: Collapsed Passages keeps its 25"), Saved.PointsIn(CollapsedPassages), 25);
+
+	// THE SHARE REACHES THE FLOOR. A dungeon's identity built by hand, as every rule of a brief is tested.
+	FCataclysmDungeonIdentity Dungeon;
+	Dungeon.DungeonSeed = 2741;
+	Dungeon.TotalFloors = 10;
+	const float BriefAtNone = FCataclysmDungeonFloorRules::BriefFor(Dungeon, 1).CommonEnemiesRaised;
+	Dungeon.CommonEnemiesRaised = 0.5f;
+	const float BriefAtHalf = FCataclysmDungeonFloorRules::BriefFor(Dungeon, 3).CommonEnemiesRaised;
+	Dungeon.CommonEnemiesRaised = 7.0f;
+	const float BriefAbove = FCataclysmDungeonFloorRules::BriefFor(Dungeon, 3).CommonEnemiesRaised;
+	TestEqual(TEXT("a dungeon nobody raised: a brief at 0"), BriefAtNone, 0.0f);
+	TestEqual(TEXT("**the brief carries the dungeon's share**"), BriefAtHalf, 0.5f, 0.0001f);
+	TestEqual(TEXT("held at 1"), BriefAbove, 1.0f, 0.0001f);
+
+	int32 CommonSquads = 0;
+	int32 CommonSquadsRaised = 0;
+	int32 SquadsMoved = 0;
+	int32 SquadsLowered = 0;
+	for (int32 Squad = 0; Squad < 200; ++Squad)
+	{
+		const int32 Was = FCataclysmFloorPopulator::DrawWarSquadRung(2741, Squad);
+		const int32 AtNoShare = FCataclysmFloorPopulator::DrawWarSquadRung(2741, Squad, 0.0f);
+		const int32 Raised = FCataclysmFloorPopulator::DrawWarSquadRung(2741, Squad, 1.0f);
+		CommonSquads += Was == 0 ? 1 : 0;
+		CommonSquadsRaised += Raised == 0 ? 1 : 0;
+		SquadsMoved += Was != AtNoShare ? 1 : 0;
+		SquadsLowered += Raised < Was ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("HUNTING GROUNDS: of 200 War squads %d are Common, %d at a share of 1; %d differ at no share, "
+								 "%d are lower raised"),
+							CommonSquads, CommonSquadsRaised, SquadsMoved, SquadsLowered));
+	TestTrue(TEXT("set-up: some squads are Common at the table's weights"), CommonSquads > 0);
+	TestEqual(TEXT("**at a share of 1 no War squad is Common**"), CommonSquadsRaised, 0);
+	TestEqual(TEXT("at no share every squad is what it was"), SquadsMoved, 0);
+	TestEqual(TEXT("and no squad is a lower rank raised"), SquadsLowered, 0);
 	return true;
 }
 
@@ -620,11 +724,13 @@ bool FCataclysmEmpireTreeWalkFloorsTest::RunTest(const FString&)
 }
 
 /**
- * Infinite Depths adds its floors for each active type, and fewer floors never go below one: a run facing its types
- * with 2 a type adds 2 x that many; a tree taking 500 floors away leaves every dungeon one floor.
+ * Infinite Depths adds its floors for each active type, and fewer floors never go below half the dungeon's starting
+ * depth, rounded up: a run facing its types with 2 a type adds 2 x that many; a tree taking 500 floors away leaves every
+ * dungeon half the floors it rolled. NAMED `...AndFloorsNeverGoBelowOne` UNTIL 2026-12-30, when the owner asked for
+ * "limiting how many floors you can reduce dungeons to"; until then 500 fewer left one floor.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkPerTypeTest,
-	"Cataclysm.EmpireTreeWalk.InfiniteDepthsCountsActiveTypesAndFloorsNeverGoBelowOne",
+	"Cataclysm.EmpireTreeWalk.InfiniteDepthsCountsActiveTypesAndFloorsNeverGoBelowHalf",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeWalkPerTypeTest::RunTest(const FString&)
@@ -653,19 +759,25 @@ bool FCataclysmEmpireTreeWalkPerTypeTest::RunTest(const FString&)
 		? Deep->Dungeons[0].Floors - Plain->Dungeons[0].Floors : -1;
 	// A COW LEVEL KEEPS ITS FLOORS, since 2026-12-30; the two runs make the same dungeons in the same order.
 	int32 OneFloor = 0;
+	int32 AboveOneFloor = 0;
 	for (int32 Index = 0; Index < Flat->Dungeons.Num() && Plain->Dungeons.IsValidIndex(Index); ++Index)
 	{
 		const FCataclysmDungeon& Dungeon = Flat->Dungeons[Index];
 		const bool bCow = Dungeon.SubType == ECataclysmDungeonSubType::CowLevel;
-		OneFloor += Dungeon.Floors == (bCow ? Plain->Dungeons[Index].Floors : 1) ? 1 : 0;
+		const int32 Rolled = Plain->Dungeons[Index].Floors;
+		OneFloor += Dungeon.Floors == (bCow ? Rolled : UCataclysmSurgeScheduler::FewestFloorsFor(Rolled)) ? 1 : 0;
+		AboveOneFloor += Dungeon.Floors > 1 ? 1 : 0;
 	}
 
-	AddInfo(FString::Printf(TEXT("PER TYPE: %d active types add %d floors; %d of %d dungeons at one floor, or a Cow Level at its own"), Types, Added,
-							OneFloor, Flat->Dungeons.Num()));
+	AddInfo(FString::Printf(TEXT("PER TYPE: %d active types add %d floors; %d of %d dungeons at half their floors, or a Cow "
+								 "Level at its own; %d above one floor"),
+							Types, Added, OneFloor, Flat->Dungeons.Num(), AboveOneFloor));
 	TestTrue(TEXT("set-up: the run faces at least one type"), Types > 0);
 	TestEqual(TEXT("2 floors for each active type"), Added, 2 * Types);
 	TestTrue(TEXT("set-up: a surge landed"), Flat->Dungeons.Num() > 0);
-	TestEqual(TEXT("500 floors fewer leaves every dungeon one floor, and a Cow Level its own"), OneFloor, Flat->Dungeons.Num());
+	TestEqual(TEXT("**500 floors fewer leaves every dungeon half its floors, rounded up, and a Cow Level its own**"), OneFloor,
+			  Flat->Dungeons.Num());
+	TestTrue(TEXT("so at least one of them has more than the one floor it had until 2026-12-30"), AboveOneFloor > 0);
 	return true;
 }
 

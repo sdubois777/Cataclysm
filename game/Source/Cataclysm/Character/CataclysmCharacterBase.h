@@ -205,6 +205,25 @@ struct FCataclysmEnemyAbility
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
 	bool bIsBasicAttack = false;
+
+	/**
+	 * Whether the creature turns to its target before it begins, though the shape does not ask for it: a lane or a circle it
+	 * lays ahead of itself without leaving its place. NOT `Shape = Movement`, which also says that it carries the creature, so
+	 * one that may not move itself could not use it. 2026-12-24.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	bool bTurnsFirst = false;
+
+	/** Whether this is no attack, so it does not wait for the attack interval: the Splinterer's step away. 2026-12-24. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	bool bIsNoAttack = false;
+
+	/**
+	 * Whether it lets a shot fly that strikes when it arrives, though the shape is not Projectile: the Splinterer's shard, which
+	 * leaves a tear, so the creature need not face its target. An ordered one is not dealt a second time. 2026-12-24.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	bool bLetsAShotFly = false;
 };
 
 /**
@@ -254,6 +273,12 @@ public:
 	 * the blows on it hang there. Nought for every other, whose bounds say it (`UCataclysmCombatOverlay::AnchorHeightFor`).
 	 */
 	virtual float SeenHeightCm() const { return 0.0f; }
+
+	/**
+	 * How far its drawn body hangs above where it stands now, in the world, in cm: a body that flies while its capsule stays on the floor. Nought for
+	 * every other. What is drawn on it is drawn that much higher (`FCataclysmSeenBody`).
+	 */
+	virtual float SeenRisenCm() const { return 0.0f; }
 
 	//~ IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;

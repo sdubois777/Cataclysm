@@ -6,6 +6,7 @@
 
 #include "Tests/CataclysmAvatarTestPlayer.h"
 #include "AbilitySystem/CataclysmTaunt.h"
+#include "Character/CataclysmNailerCharacter.h"
 
 /**
  * Step 2 of the Avatar of Madness' tree (2026-12-22): what follows a mad enemy's blow, and whom a mad enemy attacks. The nodes
@@ -146,6 +147,51 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarWhomTheyAttackTest,
 	Scene.Wait(10.0f);
 	TestEqual(TEXT("control: one that is not mad takes nothing from itself"), TakenFrom(Mad, [&] { BrainOf(Mad)->Think(); }),
 			  0.0f, 0.001f);
+	return true;
+}
+
+CATACLYSM_AVATAR_TEST(FCataclysmAvatarInwardWithoutASwingTest,
+	"Cataclysm.AvatarTree.TurnedInwardANailerWhoHasNoOrdinaryAttackTakesOneNailsBlowAtEachInterval")
+{
+	using namespace CataclysmAvatarBlowTest;
+	using FNailer = ACataclysmNailerCharacter;
+	const FAvatarScene Scene(*this);
+	if (!Scene.bReady)
+	{
+		return false;
+	}
+	const FSingularityPlayer& Player = Scene.Player;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	FNailer* Mad = Scene.World->SpawnActor<FNailer>(FNailer::StaticClass(), FVector(600.0, 0.0, 0.0), FRotator(0.0, 180.0, 0.0), Spawn);
+	if (!TestNotNull(TEXT("set-up: a Nailer"), Mad))
+	{
+		return false;
+	}
+	Mad->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Mad->SetHealth(100000.0f);
+	Mad->SetAttackDamage(100.0f);
+	TestFalse(TEXT("set-up: he has no ordinary attack"), Mad->HasAnOrdinaryAttack());
+	const float OneNail = TakenFrom(Mad, [&]
+	{
+		UCataclysmSkillEffects::ApplyHit(Mad, Mad, FNailer::NailDamagePercent,
+										 UCataclysmSkillShapes::TagsFromCell(ACataclysmEnemyCharacter::BasicAttackTags));
+	});
+	TestTrue(TEXT("set-up: a nail's blow takes health"), OneNail > 1.0f);
+
+	Player.Take({{At100, 1, 3}});
+	Calm(Mad);
+	TestTrue(TEXT("set-up: he is mad"), Madden(Player, Mad));
+	Scene.Wait(10.0f);
+	const float Whole = Player.Health();
+	const auto Thinks = [&] { return TakenFrom(Mad, [&] { BrainOf(Mad)->Think(); }); };
+	TestEqual(TEXT("**he strikes himself for one nail**"), Thinks(), OneNail, OneNail * 0.01f);
+	Scene.Wait(FNailer::DesignedAttackIntervalSeconds - 1.0f);
+	TestEqual(TEXT("**not again before his interval is over**"), Thinks(), 0.0f, 0.001f);
+	Scene.Wait(1.5f);
+	TestEqual(TEXT("**and then once more**"), Thinks(), OneNail, OneNail * 0.01f);
+	TestEqual(TEXT("**the player loses nothing**"), Player.Health(), Whole, 0.01f);
+	TestTrue(TEXT("no nail is thrown"), Mad->OwnMarkers.IsEmpty());
 	return true;
 }
 

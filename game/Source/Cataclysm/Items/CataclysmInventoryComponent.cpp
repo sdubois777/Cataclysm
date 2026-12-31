@@ -316,10 +316,17 @@ bool UCataclysmInventoryComponent::HoldSlot(int32 Slot)
 	return true;
 }
 
-bool UCataclysmInventoryComponent::ReplaceItemAt(int32 Slot, const FCataclysmItem& Changed)
+bool UCataclysmInventoryComponent::ReplaceItemAt(int32 Slot, const FCataclysmItem& Changed, bool bAnotherBaseOfItsKind)
 {
 	const FCataclysmItem* Current = ItemAt(Slot);
-	if (Current == nullptr || Changed.Base != Current->Base)
+	if (Current == nullptr)
+	{
+		return false;
+	}
+	if (Changed.Base != Current->Base
+		&& !(bAnotherBaseOfItsKind
+			 && UCataclysmItemModifiers::AreBasesOfOneKind(UCataclysmItemModifiers::LoadBaseTable(), Current->Base,
+														   Changed.Base)))
 	{
 		return false;
 	}

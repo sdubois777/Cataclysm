@@ -3,9 +3,9 @@
 WHY THIS EXISTS. The design document said nothing at all about how rarity is
 shown. That absence is what let issue #17, the 3D asset bake-off, open with "24
 classes of gear, 15 weapon types across eight rarity tiers" and treat the eight
-tiers as a multiplier on the model count. They are not: there are 55 item bases
-and 55 gear models, because the base determines the geometry and rarity does not
-touch it.
+tiers as a multiplier on the model count. They are not: there is one gear model
+for each item base (55 then, 130 since 2026-12-30), because the base determines
+the geometry and rarity does not touch it.
 
 WHY THE ANSWER FOLLOWS FROM THE DOCUMENT RATHER THAN FROM TASTE. Two sentences
 already in the Item Rarities section decide it between them:
@@ -26,7 +26,7 @@ THE EIGHT COLOURS ARE CHECKED HERE TOO, since issue #602 assigned them on
 sit close to one of the eight Cataclysm damage hues, which is deliberate and
 safe, because the two palettes never appear on the same surface.
 
-THE MODEL COUNT IS READ FROM THE DATA, not pinned to 55 here. Adding an item base
+THE MODEL COUNT IS READ FROM THE DATA, not pinned here. Adding an item base
 should not break a test; the document claiming a count that disagrees with
 `game/Data/ItemBases.csv` should.
 """
@@ -118,17 +118,20 @@ def test_the_stated_model_count_matches_the_item_bases(document, item_bases):
     survived. It fails when the data moves and the sentence does not.
     """
     bases = len(item_bases)
-    weapons = len({row["WeaponType"] for row in item_bases
-                   if row["WeaponType"].strip()})
+    weapons = sum(1 for row in item_bases if row["WeaponType"].strip())
+    types = len({row["WeaponType"] for row in item_bases
+                 if row["WeaponType"].strip()})
 
     assert f"the number of gear\nmodels this project has to produce is {bases}" in document, (
         f"game/Data/ItemBases.csv holds {bases} item bases, and the design "
         f"document does not say that is the gear model count. Issue #537.")
 
-    assert f"{bases} item bases, {weapons} of them weapon" in document, (
-        f"the design document's item base and weapon type counts do not match "
-        f"the data: {bases} bases and {weapons} weapon types in "
-        f"game/Data/ItemBases.csv. Issue #537.")
+    # 55 BASES AND ONE OF EACH WEAPON TYPE until 2026-12-30; five of each since.
+    assert (f"{bases} item bases, {weapons} of them weapons of the {types} "
+            "weapon types") in document, (
+        f"the design document's item base and weapon counts do not match the "
+        f"data: {bases} bases, {weapons} of them weapons of {types} weapon "
+        f"types, in game/Data/ItemBases.csv. Issue #537.")
 
 
 def test_the_two_sentences_the_decision_rests_on_are_still_there(document):

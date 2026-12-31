@@ -114,6 +114,10 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("War_Shield_Ultimate"), AllRound, TEXT("its enchantment strikes with what its user lost shortly before it ended")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Support"), Rises, TEXT("the dust under a plank shield that claps up: the shields are models, and here those are only noted")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Ultimate"), Between, TEXT("the rope to a machine that is called back, which is drawn by a model that is only noted here")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Basic"), StruckNobody, TEXT("the thrust's own look asks for it the frame after a thrust that struck nobody, and here that look is only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Basic"), IntoFlesh, TEXT("the thrust's own look asks for it on a body without heavy armor, and here that look is only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Heavy"), StakesBreakOut, TEXT("the waiting stakes of a trap that grew ask for it as they come out: they are models, and here those are only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("War_Spear_Ultimate"), MachineDragged, TEXT("the dust behind a machine that is dragged, which a machine's shown body asks for, and here that is only noted")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Sword_Heavy"), LineAhead, TEXT("its enchantment asks for a critical strike")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Whip_Heavy"), Rupture, TEXT("its enchantment asks for a critical strike on one that bleeds")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Whip_Ultimate"), ReachesOut, TEXT("its enchantment asks for a critical strike")),
@@ -121,7 +125,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::BoltFlies;
+	constexpr EMoment LastMoment = EMoment::MachineDragged;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, TheyLive, AgainstAWall, OutOfATrap, OutOfAGadget };
 

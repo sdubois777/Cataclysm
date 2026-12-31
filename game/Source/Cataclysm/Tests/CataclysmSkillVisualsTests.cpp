@@ -20,6 +20,7 @@
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmBodySlide.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -418,11 +419,20 @@ bool FCataclysmSkillVisualsSlipstreamTest::RunTest(const FString&)
 
 	TestTrue(TEXT("the movement skill is used"), UseAimedAt(User, Step, FVector(3.0f * M, 0.0f, 0.0f)));
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/false, /*bCritical=*/false);
-	TestEqual(TEXT("a blow from the front does not flare"), At(Answer, EMoment::Hit).Num(), 0);
+	TestEqual(TEXT("a blow from the front does not flare"), At(Answer, EMoment::AsItLands).Num(), 0);
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/true, /*bCritical=*/false);
-	TestEqual(TEXT("one from behind does"), At(Answer, EMoment::Hit).Num(), 1);
+	TestEqual(TEXT("one from behind does"), At(Answer, EMoment::AsItLands).Num(), 1);
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/true, /*bCritical=*/false);
-	TestEqual(TEXT("AND SO DOES A SECOND"), At(Answer, EMoment::Hit).Num(), 2);
+	TestEqual(TEXT("AND SO DOES A SECOND"), At(Answer, EMoment::AsItLands).Num(), 2);
+	TestEqual(TEXT("**AND NONE OF THEM IS A HIT**, which is for enemies"), At(Answer, EMoment::Hit).Num(), 0);
+	// THE USER HAS GONE ON by the time it is seen: until 2026-12-30 the flare stayed where its user had been.
+	FCataclysmVisualPlace OnTheUser;
+	OnTheUser.At = User->GetActorLocation();
+	OnTheUser.Toward = OnTheUser.At;
+	OnTheUser.Body = User;
+	TestTrue(TEXT("**AND THE FLARE GOES ALONG WITH ITS USER**"),
+			 FCataclysmSkillVisuals::GoesAlongWithTheBody(EMoment::AsItLands)
+				 && FCataclysmSkillVisuals::WhatItGoesAlongWith(EMoment::AsItLands, OnTheUser) == FCataclysmBodySlide::HangsOn(*User));
 	TestEqual(TEXT("which had nothing to give back"), Stream->CooldownsReturned, 1);
 	TestEqual(TEXT("and still one glow"), At(Answer, EMoment::While).Num(), 1);
 	return true;

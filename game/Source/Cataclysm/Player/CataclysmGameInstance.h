@@ -35,6 +35,16 @@ struct FCataclysmHeldEmpireTree
 	/** What the tree has bought; null when there is no tree. */
 	FCataclysmPassiveAllocation* Allocation = nullptr;
 
+	/**
+	 * How many respecs of this tree are free; null when there is no tree. The owner's yes of 2026-12-30: one for every
+	 * account and every Solo Self-Found character that existed that day, none for a new one. A free respec costs no
+	 * days and is used before a paid one (`UCataclysmGameInstance::RespecEmpireTree`).
+	 */
+	int32* FreeRespecs = nullptr;
+
+	/** Whether the next respec of this tree is free. */
+	bool HasAFreeRespec() const { return FreeRespecs != nullptr && *FreeRespecs > 0; }
+
 	/** Why there is no tree, in a sentence a screen or a log can show; empty when there is one. */
 	FString Why;
 
@@ -301,6 +311,10 @@ public:
 	 * CHARACTER'S OWN RUN FIRST (`UCataclysmKeptCampaign::Keep`). Its seed is the clock's, so each fight's dungeon rolls its
 	 * own modifiers. Standard lethality, whatever the character's is: a run's rung decides surges, city slots and what a
 	 * death costs in days, and a practice fight reaches none of them.
+	 *
+	 * IT OPENS WHAT THE RUN IT REPLACES OPENS, whatever `Tier` is: a practice is fought with the character as it stands
+	 * in its campaign, so the tree's circles that work there work here, and no others
+	 * (`UCataclysmEmpireRun::OpenTierOfTheCampaign`). Ruled 2026-12-30.
 	 */
 	UCataclysmEmpireRun* BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier);
 
@@ -311,10 +325,18 @@ private:
 	 * the character already faced, and a practice fight's run faces the one named. An empty `Facing` draws, which is how
 	 * `BeginACharactersEmpireRun` calls it. Ruled 2026-12-05. Private: its other callers are those three and
 	 * `BeginEmpireRunFacing`, all in this class.
+	 *
+	 * @param bOpensWithTheTier `UCataclysmEmpireRun::bOpensWithTheTier` of the run begun. True for every new run; the
+	 *                          run after a loss hands over the lost run's, because it replays a tier the character has
+	 *                          not finished. Set before the tree's bonuses are read, so the cities are built at the
+	 *                          maxima of the tree that is open.
+	 * @param OpenTierOfTheCampaign `UCataclysmEmpireRun::OpenTierOfTheCampaign` of the run begun: 0 but for a practice
+	 *                          fight's run. Set before the tree's bonuses are read, as the other is.
 	 */
 	UCataclysmEmpireRun* BeginACharactersEmpireRunFacing(int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode,
 														 int32 LethalityRung, int32 DifficultyTier,
-														 const TArray<ECataclysmType>& Facing);
+														 const TArray<ECataclysmType>& Facing,
+														 bool bOpensWithTheTier = true, int32 OpenTierOfTheCampaign = 0);
 
 public:
 
@@ -428,6 +450,16 @@ public:
 	static UCataclysmEmpireRun* EmpireRunFor(const UObject* WorldContext,
 											 bool bStartIfNone = false);
 
+	/**
+	 * WHICH TIER IS OPEN IN THE WORLD GIVEN, 1 to 4: `UCataclysmEmpireRun::OpenTier` of the run `EmpireRunFor` finds,
+	 * without starting one, and `UCataclysmEmpireRun::OpenTierWithoutARun` (1) where there is none -- the front end, or
+	 * a world nobody plays a run in. The owner's yes of 2026-12-30.
+	 *
+	 * THE ONE HELPER: the empire upgrade tree's circles, the gold of earlier runs and the city upgrade levels all ask
+	 * it, here or of the run itself, so what the player owns opens together.
+	 */
+	static int32 OpenTierFor(const UObject* WorldContext);
+
 	// ----------------------------------------------------------------------
 	// The empire upgrade point bank -- issue #52, the first slice
 	// ----------------------------------------------------------------------
@@ -536,6 +568,14 @@ public:
 	 * owner's ruling of 2026-11-18 that a Solo Self-Found character earns gold. The inventory screen, the empire map's
 	 * status line, the PLAY LOOP line and slice 2's city screen all read it here.
 	 *
+	 * THE GOLD THAT CAN BE USED, SINCE 2026-12-30, AND NOT THE WHOLE BALANCE: the gold earned in the run being played,
+	 * and of the gold of earlier runs what the run's open tier leaves -- 50,000 in total over the run at open tier 1,
+	 * 150,000 at 2, 400,000 at 3, all of it at 4 (`UCataclysmEmpireRun::UsableGoldOf`). The owner: "if I play on a
+	 * character with my gold and full empire tree... it's way too easy". EVERY PRICE CHECK AND EVERY EFFECT THAT COUNTS
+	 * HELD GOLD READS THIS, so the rest can neither be spent nor counted: Venture Capital, Imperial Reserve, The Gilded
+	 * Path, Wealth Interest, Treasury Guard. `GoldClosedBy` is the rest. A Solo Self-Found character's own balance
+	 * alike. WITH NO RUN ON THE GAME INSTANCE there is no record to count against, and the whole balance can be used.
+	 *
 	 * @return false, with `OutGold` 0, when there is no balance to read: no world, no character playing, or -- for a
 	 *         character that is not Solo Self-Found -- no game instance of this project's or an account record that
 	 *         would not read. A Solo Self-Found character's needs no game instance.
@@ -543,7 +583,27 @@ public:
 	static bool GoldHeldBy(const UObject* WorldContext, int64& OutGold);
 
 	/**
+	 * THE GOLD OF EARLIER RUNS THAT THE RUN'S TIER HAS NOT OPENED: the whole balance less what `GoldHeldBy` answers.
+	 * 0 in a run at open tier 4, in a run saved before 2026-12-30, and with no run. Only a screen's extra line reads
+	 * it (`GoldClosedText`); nothing prices or counts it.
+	 *
+	 * @return false, with 0, where `GoldHeldBy` has no balance
+	 */
+	static bool GoldClosedBy(const UObject* WorldContext, int64& OutClosed);
+
+	/** "1,179,083 more from earlier runs opens in higher tiers.", or empty when no gold is closed. */
+	static FString GoldClosedText(const UObject* WorldContext);
+
+	/** `Shown`, a screen's gold line, with `GoldClosedText` on one more line under it when some gold is closed. An
+	 *  empty `Shown` stays empty. The city screen, the empire map, the forge and the merchant pass their line through
+	 *  here; the inventory's header is one line high and shows the usable gold only. */
+	static FString WithTheGoldClosedLine(const UObject* WorldContext, const FString& Shown);
+
+	/**
 	 * Adds gold to the balance `GoldHeldBy` reads, and says which record now holds the change. Issue #2742.
+	 * EVERYTHING ADDED COUNTS AS THE GOLD OF THE RUN BEING PLAYED (`UCataclysmEmpireRun::NoteGoldEarned`), a price
+	 * given back among it: what a purchase took of the earlier gold stays counted as used, so giving it back leaves
+	 * exactly as much usable as before the purchase.
 	 *
 	 * @param bOutIntoTheCharacter  true when the gold went to a Solo Self-Found character's own balance, which the
 	 *                              character record saves; false when it went to the account's
@@ -568,9 +628,10 @@ public:
 	 * Takes gold from the balance `GoldHeldBy` reads, and says which record now holds the change. Issue #2742's second
 	 * slice: a city upgrade's price. `AddGoldFor`'s other half.
 	 *
-	 * ALL OR NOTHING. A balance holding less than `Gold` is left as it was and the answer is false, so no balance goes
-	 * below nought and no purchase is half paid. IT DOES NOT WRITE THE RECORD: `UCataclysmCityUpgradePurchase::Buy`
-	 * raises the save triggers.
+	 * ALL OR NOTHING. A balance with less than `Gold` USABLE is left as it was and the answer is false, so no balance
+	 * goes below nought and no purchase is half paid. THE RUN'S OWN GOLD PAYS FIRST, and what is left of the price counts
+	 * against the gold of earlier runs (`UCataclysmEmpireRun::NoteGoldSpent`). IT DOES NOT WRITE THE RECORD:
+	 * `UCataclysmCityUpgradePurchase::Buy` raises the save triggers.
 	 *
 	 * @param bOutFromTheCharacter  true when the gold came from a Solo Self-Found character's own balance, which the
 	 *                              character record saves; false when it came from the account's
@@ -661,7 +722,7 @@ public:
 	static bool LearnEnchantmentFor(const UObject* WorldContext, FName Positive, bool& bOutIntoTheAccount);
 
 	/**
-	 * Takes a price the balance cannot cover on credit (D2): THE WHOLE BALANCE, AND THE REST OWED. Only while nothing is
+	 * Takes a price the balance cannot cover on credit (D2): ALL THE GOLD THAT CAN BE USED, AND THE REST OWED. Only while nothing is
 	 * owed, and only when the rest is no more than `Allowance`. With `bRepaidDaily` -- Sovereign Loans held at the
 	 * purchase (D4) -- a tenth of the debt, rounded up, is saved as the part taken each day. A price the balance covers
 	 * is `SpendGoldFor`'s. IT DOES NOT WRITE THE RECORD: `UCataclysmCityUpgradePurchase::Buy` raises the saves.
@@ -777,6 +838,17 @@ public:
 	 * Issue #2741 slice 3a; `UCataclysmEmpireTree::CityBonusesFor` does the adding.
 	 */
 	static FCataclysmEmpireTreeBonuses EmpireTreeBonusesFor(const UObject* WorldContext);
+
+	/**
+	 * THE TREE AS ITS EFFECTS READ IT: the allocation `EmpireTreeHeldBy` names with every sleeping node taken out
+	 * (`UCataclysmEmpireTree::WakingAllocation`), for the tier this world's run has open, `OpenTierFor`, which is 1
+	 * without a run. `EmpireTreeBonusesFor` and `EmpireTreePlayerBonusesFor` read this and nothing else reads an
+	 * effect, so a node whose circle is not open does nothing anywhere. Buying reads the whole allocation instead.
+	 * The owner's yes of 2026-12-30.
+	 *
+	 * @return false when nobody holds a tree, with `OutWaking` unchanged
+	 */
+	static bool WakingEmpireTreeFor(const UObject* WorldContext, FCataclysmPassiveAllocation& OutWaking);
 
 	/**
 	 * What the tree `EmpireTreeHeldBy` reads adds up to for the player inside a dungeon, or no bonuses when nobody

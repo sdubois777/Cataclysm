@@ -402,8 +402,9 @@ const FCataclysmSkillBodies::FWeaponHeat* FCataclysmSkillBodies::WeaponHeatOf(FN
 		{TEXT("Demonic_Greataxe_Support"), 0.0f, 0.6f, true},
 		{TEXT("Demonic_Axe_Support"), 0.0f, 0.6f, true},
 		// BACKSWING: "the blade heats from red to white while you hold" (the approved page).
-		{TEXT("Demonic_Greatsword_Heavy"), 1.0f, 0.75f, true},
-		{TEXT("Demonic_Greatsword_Ultimate"), 0.3f, 0.7f, true},
+		// THE WHOLE BLADE, since 2026-12-30: thin lines on a blade a hand wide were not seen at all (the film of 2026-12-26).
+		{TEXT("Demonic_Greatsword_Heavy"), 1.0f, 0.75f, true, 0.0f, /*bWholeBlade=*/true},
+		{TEXT("Demonic_Greatsword_Ultimate"), 0.3f, 0.7f, true, 0.0f, /*bWholeBlade=*/true},
 		// ASHEN EDGE: "the blade turns grey and crumbling, embers along its edge" (the approved page).
 		{TEXT("Demonic_Sword_Support"), 1.0f, 0.95f, true, 2.4f},
 		// AND ANY WEAPON THAT THE LAST FIRE OF SOMEBODY IT KILLED FLIES INTO (Flashpoint's skill enchantment).
@@ -511,6 +512,7 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 	UMaterialInstanceDynamic* const Paint = CataclysmSkillBodiesFile::LayTheGlowOn(
 		*Weapon, *Material, static_cast<float>(Hand) + EndCm, FMath::Abs(EndCm) * Row->Part, Row->White, DamageType, Blow - Now);
 	Paint->SetScalarParameterValue(TEXT("AshCm"), Row->AshCm);
+	Paint->SetScalarParameterValue(TEXT("Whole"), Row->bWholeBlade ? 1.0f : 0.0f);
 	if (Row->bForAsLongAsItLasts)
 	{
 		auto& Glows = CataclysmSkillBodiesFile::LastingGlows();
@@ -532,13 +534,19 @@ UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatWeapon(const ACharacter& Bo
 }
 
 UMaterialInstanceDynamic* FCataclysmSkillBodies::HeatAModel(UStaticMeshComponent& Model, const FVector& StrikingPart, float Part, float White,
-															FName DamageType, float HottestInSeconds)
+															FName DamageType, float HottestInSeconds, bool bWholeBlade)
 {
 	UMaterialInterface* const Material = Model.GetWorld() ? FCataclysmReadyAssets::Get<UMaterialInterface>(WeaponHeatPath) : nullptr;
-	return Material ? CataclysmSkillBodiesFile::LayTheGlowOn(Model, *Material, static_cast<float>(StrikingPart.Z),
-															 FMath::Abs(static_cast<float>(StrikingPart.Z)) * Part, White, DamageType,
-															 FMath::Max(HottestInSeconds, 0.08f))
-					: nullptr;
+	UMaterialInstanceDynamic* const Paint =
+		Material ? CataclysmSkillBodiesFile::LayTheGlowOn(Model, *Material, static_cast<float>(StrikingPart.Z),
+														  FMath::Abs(static_cast<float>(StrikingPart.Z)) * Part, White, DamageType,
+														  FMath::Max(HottestInSeconds, 0.08f))
+				 : nullptr;
+	if (Paint)
+	{
+		Paint->SetScalarParameterValue(TEXT("Whole"), bWholeBlade ? 1.0f : 0.0f);
+	}
+	return Paint;
 }
 
 void FCataclysmSkillBodies::FlareUp(UMaterialInstanceDynamic& Glow, const UWorld& World)

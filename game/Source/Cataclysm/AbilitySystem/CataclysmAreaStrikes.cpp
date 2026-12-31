@@ -331,6 +331,8 @@ FCataclysmShotsBurst::FCataclysmShotsBurst(ACataclysmProjectile& InShot, AActor*
 		More *= InShot.bHalfAsWide ? UCataclysmAreaStrikes::HalfWidthDamage : 1.0f;
 		return;
 	}
+	// ALL OF WHAT ITS USE HELD FIRST, when the skill is on a later use by now. See the header.
+	AsItsOwnUse = MakeUnique<FCataclysmAsAnEarlierUse>(Skill, InShot.FiguresItCarries());
 	UseBefore = Skill->UseNumber;
 	IncreaseBefore = Skill->LastNextUseIncreasePercent;
 	MoreBefore = Skill->LastNextUseMoreMultiplier;

@@ -1142,6 +1142,111 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 DifficultyTier = 1;
 
+	// ----------------------------------------------------------------------
+	// What the run has open: `OpenTier`. The owner's yes of 2026-12-30.
+	// ----------------------------------------------------------------------
+
+	/** The open tier at which everything is open. A run at tier 4 or higher has it, and so has a run that does not open with its tier. */
+	static constexpr int32 EverythingOpenTier = 4;
+
+	/** The open tier where there is no run: the front end, and a world nobody plays a run in. As a run at tier 1. */
+	static constexpr int32 OpenTierWithoutARun = 1;
+
+	/**
+	 * WHETHER WHAT THE PLAYER OWNS OPENS WITH THIS RUN'S TIER: the empire upgrade tree's circles, the gold of earlier
+	 * runs and the levels of the city upgrades. The owner, 2026-12-30: "On a fresh start such as ssf, the game is pretty
+	 * difficult. ... However, if I play on a character with my gold and full empire tree... it's way too easy."
+	 *
+	 * FALSE IN A RUN SAVED BEFORE 2026-12-30, so the character being played keeps the whole tree, all its gold and every
+	 * city upgrade level until it finishes its present tier: `OpenTier` then answers `EverythingOpenTier`. TRUE IN EVERY
+	 * RUN THE GAME BEGINS (`UCataclysmGameInstance::BeginACharactersEmpireRunFacing`), the run after a win among them,
+	 * which is how a run enters its next tier. THE RUN AFTER A LOSS KEEPS THE LOST RUN'S VALUE: it replays the same
+	 * tier, which the character has not finished (`UCataclysmGameInstance::BeginTheRunAfterALoss`).
+	 *
+	 * `Begin` DOES NOT TOUCH IT. It says which run this is and not what happened in it, and whoever makes the run says
+	 * so: the game instance for a new run, `FCataclysmSaveApply::RunInto` for a loaded one. A run built bare, as most
+	 * tests build one, has everything open, as every run had before.
+	 *
+	 * SAVED, `UCataclysmRunSave::bOpensWithTheTier`, by `FCataclysmSaveGather::IdentityFrom`. Not a schema version bump:
+	 * a file without it reads false, which is what it meant.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bOpensWithTheTier = false;
+
+	/**
+	 * A PRACTICE FIGHT'S RUN OPENS WHAT THE CAMPAIGN'S RUN OPENS, whatever tier its boss has: a practice is fought with
+	 * the character as it stands in its campaign (ruled 2026-12-30). This is the campaign run's `OpenTier`, 1 to
+	 * `EverythingOpenTier`, which answers for its tier and its `bOpensWithTheTier` both; 0 in every other run, which
+	 * answers for itself. Set by `UCataclysmGameInstance::BeginAPracticeRun`. NOT SAVED: nothing of a practice fight is.
+	 */
+	int32 OpenTierOfTheCampaign = 0;
+
+	/**
+	 * THE ONE ANSWER TO "WHICH TIER IS OPEN", 1 to `EverythingOpenTier`: the tier of a run that opens with its tier, at
+	 * most 4, and 4 for a run that does not. The tree's circles, the gold of earlier runs and the city upgrade levels all
+	 * ask it, so they open together.
+	 */
+	static int32 OpenTierFor(int32 InDifficultyTier, bool bInOpensWithTheTier);
+
+	/** `OpenTierOfTheCampaign` in a practice fight's run; `OpenTierFor` of this run's tier and its `bOpensWithTheTier` in any other. */
+	int32 OpenTier() const;
+
+	/** `OpenTier` of the run given, or `OpenTierWithoutARun` for none. */
+	static int32 OpenTierOf(const UCataclysmEmpireRun* Run);
+
+	// ----------------------------------------------------------------------
+	// The gold of earlier runs. The owner's yes of 2026-12-30.
+	// ----------------------------------------------------------------------
+
+	/** How much gold of earlier runs a run may use, in total over the run, at open tier 1, 2 and 3. At 4, all of it. */
+	static constexpr int64 EarlierGoldAtOpenTierOne = 50000;
+	static constexpr int64 EarlierGoldAtOpenTierTwo = 150000;
+	static constexpr int64 EarlierGoldAtOpenTierThree = 400000;
+
+	/** `EarlierGoldLimitFor` where everything is open: no limit. */
+	static constexpr int64 AllEarlierGold = MAX_int64;
+
+	/**
+	 * THE GOLD EARNED IN THIS RUN AND NOT YET SPENT. The rest of the balance is the gold of earlier runs: what the
+	 * account, or a Solo Self-Found character, held when the run began, and what another character of the same account
+	 * has earned since. EVERYTHING ADDED TO THE BALANCE WHILE THIS RUN IS PLAYED COUNTS, whatever `bOpensWithTheTier`
+	 * says: a sale, a clear's pay, the day's income, a pile picked up, and a price given back.
+	 *
+	 * THE BALANCE ITSELF IS THE `Cataclysm` MODULE'S, which this module may not reach, so the run is told it:
+	 * `UCataclysmGameInstance`'s gold functions are the one place that does (`NoteGoldEarned`, `NoteGoldSpent`).
+	 * SAVED, `UCataclysmRunSave::GoldOfThisRun`. A record written before 2026-12-30 holds none and reads 0.
+	 *
+	 * A WIN AND A LOSS HAND BOTH COUNTS TO THE NEXT RUN (`UCataclysmGameInstance::BeginTheRunAfterAWin`, `...ALoss`),
+	 * so "this run" is the character's whole climb through the tiers: what it earned in tier 1 is still its own in
+	 * tier 2, the limit is one total (150,000 in tier 2 includes what tier 1 used), and a loss gives no new limit. A
+	 * character's first run starts both at 0.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int64 GoldOfThisRun = 0;
+
+	/** How much of the gold of earlier runs this run has used: what `EarlierGoldLimitFor` is counted against. Counted
+	 *  only while a limit stands (`NoteGoldSpent`), and handed to the next run as `GoldOfThisRun` is. SAVED,
+	 *  `UCataclysmRunSave::EarlierGoldUsed`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int64 EarlierGoldUsed = 0;
+
+	/** 50,000 at open tier 1, 150,000 at 2, 400,000 at 3, and `AllEarlierGold` from 4. */
+	static int64 EarlierGoldLimitFor(int32 InOpenTier);
+
+	/**
+	 * THE GOLD THAT CAN BE USED OF A BALANCE: this run's gold, and of the rest what the open tier's limit leaves after
+	 * what was used; never more than the balance. Every price check and every effect that counts held gold reads this,
+	 * through `UCataclysmGameInstance::GoldHeldBy`. A run that does not open with its tier has all of it.
+	 */
+	int64 UsableGoldOf(int64 Balance) const;
+
+	/** `Gold` was added to a balance that held `BalanceBefore`: it is this run's. */
+	void NoteGoldEarned(int64 Gold, int64 BalanceBefore);
+
+	/** `Gold` was paid from a balance that held `BalanceBefore`: THIS RUN'S GOLD FIRST, and the rest counts as gold of
+	 *  earlier runs used, unless everything is open. The caller has checked it against `UsableGoldOf`. */
+	void NoteGoldSpent(int64 Gold, int64 BalanceBefore);
+
 	/**
 	 * Every dungeon modifier the table holds, or empty.
 	 *
@@ -2603,8 +2708,8 @@ public:
 	/**
 	 * What `RaiseCityUpgrade` would answer, without raising anything, for the screen as `WouldBuyCityUpgrade` is.
 	 * In order: no run, not an upgrade, not built, the cleanse (which has no ladder), no such city, a fallen city, a
-	 * besieged one, not held (or being built, not yet held), already at tier 3, a tier other than the next, another
-	 * build under way, and last the gold.
+	 * besieged one, not held (or being built, not yet held), already at tier 3, a tier other than the next, a level
+	 * the run's tier has not opened (`OpenTier`, 2026-12-30), another build under way, and last the gold.
 	 */
 	ECataclysmCityUpgradeResult WouldRaiseCityUpgrade(int32 CityId, const FCataclysmCityUpgrade& Raised,
 													  int64 GoldCost = 0, int64 GoldHeld = 0) const;

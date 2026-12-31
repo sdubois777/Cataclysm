@@ -59,12 +59,24 @@ tuned figure. Footprints do not change how much a player should be able to carry
 they change how it is measured, so the cell count is chosen to hold the same 48
 items rather than to match another game's screen.
 
-The average footprint over all 55 item bases is 4.24 cells, so 48 items need 203
-cells packed perfectly. Rectangles of mixed sizes do not pack perfectly; at a
-realistic 85 per cent, 48 items need about 239. **240 is that number.** Choosing
-72 cells instead, which is the smallest grid that holds a two-handed weapon,
-would hold about 14 items and would cut the carrying capacity the design tuned by
-seventy per cent without anyone deciding to.
+The grid was sized when the game had 55 item bases, counting each base once:
+their footprints averaged 4.24 cells, so 48 items needed 203 cells packed
+perfectly, and about 239 at 85 per cent, because rectangles of mixed sizes do not
+pack perfectly. **240 is that number.** Choosing 72 cells instead, which is the
+smallest grid that holds a two-handed weapon, would hold about 14 items and would
+cut the carrying capacity the design tuned by seventy per cent without anyone
+deciding to.
+
+**The grid holds the same 48 items with 130 bases, counted the way an item
+drops.** Since 2026-12-30 the game has 130 item bases, 70 of them weapons, and
+counting each base once no longer says what a bag holds. A drop picks its slot
+first, a weapon then its weapon type, and only then the base, each an even pick;
+and every base of a slot, and every base of a weapon type, has the same
+footprint. So more bases do not change the mix of sizes a player picks up. The
+average footprint of a drop is 3.55 cells, so 48 items need 170 cells packed
+perfectly; at a realistic 85 per cent, 48 items need about 201. The 240 cells
+hold that. (Counted the same way the 55 bases come to 3.55 too: 4.24 counted a
+weapon as 14 bases in 55 where it is one drop in eleven.)
 
 **Why 12 rows.** A two-handed weapon is 6 cells high, so 6 is the floor. Twelve
 means a weapon never has to land in an exact-fit column, and it lets the gear

@@ -198,6 +198,16 @@ FTransform UCataclysmWeaponMeshes::LodgedFor(const UDataTable* Table, FName Base
 	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), FVector(Drawn));
 }
 
+FTransform UCataclysmWeaponMeshes::StandingInTheFloorFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale,
+	const FVector& Where, const FVector& Toward)
+{
+	const float Drawn = Scale > 0.0f ? Scale : 1.0f;
+	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
+	const FQuat Turn = FRotator(InTheFloorPitch, Toward.Rotation().Yaw, 0.0f).Quaternion() * Grip.Quaternion();
+	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), FVector(Drawn));
+}
+
 FTransform UCataclysmWeaponMeshes::GripFor(const UDataTable* Table, FName Base, float Scale)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);

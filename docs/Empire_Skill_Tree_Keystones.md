@@ -53,6 +53,10 @@ The Empire Development Tree is a circular, four-branched skill tree that visuall
 
 The tree is divided into four distinct "pie slices," with each slice representing a core strategic path. The passives within each slice are tiered, radiating outwards from the center of the tree.
 
+**The tiers are the run's tiers, since 2026-12-30.** The node graph draws circles at 280, 410 and 540 and labels the four rings TIER 1 to TIER 4. A node works only in a run whose difficulty tier has reached its ring (tier 4 and above open everything); below it the node sleeps: it keeps its points, can still be bought, and does nothing. The four milestones at the centre follow their text ("as you enter Tier N") and the four final capstones are of tier 4. A run saved before that day keeps the whole tree open until it is won. `docs/DECISIONS.md`, 2026-12-30.
+
+**Seven nodes changed rings that day, and the tier headings below are older than that.** In the graph Tool Maintenance, Limited Knowledge, Architectural Synergy and Tax Collection stand in the third ring, Apprentice Smith in the second, and Heat Shielding and Forge Upgrades in the first. Where a heading below puts a node in another tier, the graph is right, as everywhere in this file. Every tree saved before that day has one free respec.
+
 ### The Four Branches
 
 1. **Architect:** Focuses on city defense, population management, and the overall resilience of the empire.
@@ -177,14 +181,14 @@ The final ability in each branch is a powerful capstone passive. These are not m
 ### Tier 3: The Trailblazer
 
 - **Architect of Greed (Max 20 pts):** +1 floors to dungeons per point.
-- **Charted Shortcuts (Max 20 pts):** -1 floors to dungeons per point.
+- **Hunting Grounds (Max 20 pts):** 2.5% of a dungeon's ordinary enemies per point become Elites, Legendaries or Heralds instead.
 - **NOTABLE: Field Depot (Rank 2):** A Stash appears every 15 floors.
 - **NOTABLE: Temporal Efficiency:** Every 5 points invested in the **Artisan** branch increases loot quantity by 10%.
 - **NOTABLE: The High Roller:** For every 10 floors added to a dungeon, 5% chance Bosses drops an item of Legendary rarity or higher.
 
 ### Tier 4: Master Explorer
 
-- **Collapsed Passages (Max 25 pts):** -1 floors to dungeons per point.
+- **Collapsed Passages (Max 25 pts):** -1 floors to dungeons per point, to a minimum of half the dungeon's starting floors.
 - **Manifest Wealth (Max 25 pts):** +1% Magic Find per floor cleared in the current dungeon.
 - **NOTABLE: Field Depot (Rank 3):** A Stash appears every 5 floors.
 - **DECISION NOTABLE: Auto-Seller:** Items hidden by your loot filter are automatically sold for 25% gold value **OR** **Auto-Shatter:** Items hidden by your loot filter are automatically converted into crafting materials upon drop. Infested items are left. The choice is made when Auto-Loot is bought and can be changed between dungeons (built 2026-12-30).

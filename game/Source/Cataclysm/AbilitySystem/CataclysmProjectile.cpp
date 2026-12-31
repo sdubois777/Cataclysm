@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
@@ -528,6 +529,8 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 
 		// AND THE USE THAT FIRED IT, for "Each of your skills hits at most one enemy per use" (D1-1). See `UseNumber`.
 		Projectile->UseNumber = Firing->UseNumber;
+		// AND THE REST OF WHAT THAT USE HOLDS FOR ITS BLOWS (2026-12-30). See `FiguresOfItsUse`.
+		Projectile->FiguresOfItsUse = MakeShared<const FCataclysmUseFigures>(Firing->FiguresOfThisUse());
 
 		// AND THE SKILL'S RANGE WITH ITS INCREASES, read now while the use is live, for the line `Finish` logs: a shot
 		// given less than this was sent short of its skill's range. The owner's report of 2026-12-02.
@@ -994,8 +997,21 @@ void ACataclysmProjectile::CarriesWhatWasFiredWith(const ACataclysmProjectile& P
 	// AND OF THE SAME USE, for "one enemy per use" (D1-1) and for the cast of a gadget's volley its parent was: `Fire` gave it
 	// the number of the skill's use now, which for a basic attack is often the next one (2026-12-21).
 	UseNumber = Parent.UseNumber;
+	FiguresOfItsUse = Parent.FiguresOfItsUse;
+	// AND ITS FINISH SAYS AS LITTLE OF THE USE THAT RUNS THEN as its parent's did (2026-12-30).
+	bItsUseIsOver = Parent.bItsUseIsOver;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
+}
+
+FCataclysmUseFigures ACataclysmProjectile::FiguresItCarries() const
+{
+	FCataclysmUseFigures Figures = FiguresOfItsUse.IsValid() ? *FiguresOfItsUse : FCataclysmUseFigures();
+	Figures.UseNumber = UseNumber;
+	Figures.IncreasePercent = SpentIncreasePercent;
+	Figures.MoreMultiplier = SpentMoreMultiplier;
+	Figures.HealthCostPercent = SkillHealthCostPercent;
+	return Figures;
 }
 
 void ACataclysmProjectile::BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck)
@@ -1068,6 +1084,16 @@ TArray<AActor*> ACataclysmProjectile::StruckEnemies() const
 		}
 	}
 	return Struck;
+}
+
+AActor* ACataclysmProjectile::EndedOn() const
+{
+	if (AActor* const Caught = NearestItsBurstLandedOn.Get())
+	{
+		return Caught;
+	}
+	const bool bATouchEndedIt = !bReturning && (bEndedByItsLastGlance || StopReason == CataclysmProjectileStopReasons::OutOfPierces);
+	return bATouchEndedIt ? LastTouchedEnemy.Get() : nullptr;
 }
 
 float ACataclysmProjectile::ArcHeightAfter(float HorizontalTravelledCm) const
@@ -1472,6 +1498,11 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		return;
 	}
 	const FCataclysmEnemyVisuals::FScopedAttack ItsAttack(*this);
+
+	// WHATEVER THIS CONTACT ASKS OF THE FIRING SKILL, IT IS ANSWERED AS THE USE THAT FIRED THE SHOT: the burn of a use that
+	// deals no damage, the strength of a stated burn by what that use cost, where it was cast from. The skill may be on
+	// a later use by now (the owner's rule of 2026-12-30). Nothing while the skill still holds this shot's use.
+	const FCataclysmAsAnEarlierUse AsItsOwnUse(FiringSkill.Get(), FiguresItCarries());
 
 	// WHETHER THIS CAN BE EVADED COMES FROM SkillTags, which is carried from the
 	// skill that fired it. Emberhurl is `Type.Projectile` and nothing else, so it
@@ -2529,6 +2560,8 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// A SHOT REMOVED BEFORE IT LANDED -- a floor change, a void aura -- warns of nothing any longer.
 	DismissLandingWarning();
+	// NOR DOES IT KEEP A HAND EMPTY, however it went: a hand is never empty for longer than what it threw is there.
+	FCataclysmEmptyHand::NoLonger(*this);
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
 	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
@@ -2671,6 +2704,8 @@ void ACataclysmProjectile::Finish()
 	bFinishedAndSettled = true;
 	bFinished = true;
 	SetActorTickEnabled(false);
+	// THE HAND THAT THREW IT IS FULL AGAIN: it is caught, or it has landed and is gone (`FCataclysmEmptyHand`).
+	FCataclysmEmptyHand::NoLonger(*this);
 	// A CARRY ENDS WHERE THE SHOT DOES, however it ends (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
 	SetDownWhatItCarries();
 	// A SHOT THAT IS ONLY SEEN STRIKES NOTHING WHERE IT STOPS, and splits into nothing: the attack it showed has struck
@@ -2731,7 +2766,12 @@ void ACataclysmProjectile::Finish()
 				LandedContacts = LandedBefore;
 				HitOne(Target);
 				StruckWhereItStopped.Add(Target);
-				bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
+				if (LandedContacts > LandedBefore && !bAnyLanded)
+				{
+					// THE SEARCH NAMES THE NEAREST FIRST.
+					bAnyLanded = true;
+					NearestItsBurstLandedOn = Target;
+				}
 			}
 
 			// AND THE FIRER ITSELF, WHEN ITS DEPLOYABLE CAST THE USE AND IT STANDS INSIDE THE BLAST. Ruled 2026-10-19 (B2,

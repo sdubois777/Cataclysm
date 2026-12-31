@@ -197,6 +197,14 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * A FIELD AND NOT A QUESTION TO THE GAME MODE, so the rules stay functions of a struct a test can build by hand.
 	 */
 	ECataclysmType ArenaCataclysm = ECataclysmType::None;
+
+	/**
+	 * The share of this dungeon's Common enemies that are rolled as a higher rank instead: the empire tree's Hunting
+	 * Grounds, 0.025 a point (`FCataclysmEmpireTreePlayerBonuses::CommonEnemiesRaised`), the owner, 2026-12-30. 0
+	 * outside a dungeon of the empire and in a struct built by hand, which draws at the rarity table's own weights.
+	 * A FIELD AND NOT A QUESTION TO THE GAME MODE, for the reason `ArenaCataclysm` gives.
+	 */
+	float CommonEnemiesRaised = 0.0f;
 };
 
 /**
@@ -399,6 +407,14 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 * not an arena (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
 	 */
 	ECataclysmType ArenaCataclysm = ECataclysmType::None;
+
+	/**
+	 * `FCataclysmDungeonIdentity::CommonEnemiesRaised`, for everything that rolls a rank on this floor: a creature the
+	 * floor places, a wave, an ambush or a summons without a set rank (`ACataclysmGameMode::RarityStepFor`), a War
+	 * squad's rung (`FCataclysmFloorPopulator::DrawWarSquadRung`) and a Hollow seal's waves. A creature with a set rank
+	 * is not touched.
+	 */
+	float CommonEnemiesRaised = 0.0f;
 
 	/**
 	 * `Modifiers` without the row the arena's room carries of itself (`FCataclysmDungeonFloorRules::RoomModifierOf`):

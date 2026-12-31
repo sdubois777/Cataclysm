@@ -87,7 +87,8 @@ def test_the_guard_stands_in_the_room_after_it_is_held_and_before_the_barred_cel
     folded in, which it reads itself. Never in the doorway: only `IsInBossRoom`, not `IsInBossRoomOrItsWall`."""
     place = populate()
     held = place.index("if(Plan.IsInBossRoomOrItsWall(Plan.CellAt(Index))){Occupied.Add(Index);}")
-    guard = place.index("constint32GuardRung=DrawWarSquadRung(Plan.Seed,Out.PackCount);")
+    # THE FLOOR'S SHARE OF COMMONS RAISED GOES WITH IT SINCE 2026-12-30 (Hunting Grounds), as with every squad's rung.
+    guard = place.index("constint32GuardRung=DrawWarSquadRung(Plan.Seed,Out.PackCount,Brief.CommonEnemiesRaised);")
     barred = place.index("for(constFIntPoint&Barred:NoCreatureOn){constint32BarredIndex=Plan.IndexOf(Barred);"
                          "if(BarredIndex!=INDEX_NONE){Occupied.Add(BarredIndex);}}if(Out.Wanted<=0)")
     assert held < guard < barred

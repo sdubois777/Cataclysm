@@ -926,27 +926,6 @@ TArray<FVector> ACataclysmPsykerCharacter::MirrorSplitLandingPoints(const FVecto
 	return Points;
 }
 
-void ACataclysmPsykerCharacter::HideWhileSplit(bool bHide)
-{
-	// HIDDEN, WITH NO BODY AND NO MOVEMENT: nothing walks into it, it does not fall through a floor it no longer touches,
-	// and the overhead bar, which skips a hidden creature, is not drawn. The boss bar still reads it, and shows its
-	// bodies' health, which it holds.
-	SetActorHiddenInGame(bHide);
-	SetActorEnableCollision(!bHide);
-	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
-	{
-		if (bHide)
-		{
-			Movement->StopMovementImmediately();
-			Movement->DisableMovement();
-		}
-		else
-		{
-			Movement->SetMovementMode(MOVE_Walking);
-		}
-	}
-}
-
 bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 {
 	UWorld* World = GetWorld();
@@ -988,7 +967,8 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 	const FVector From = GetActorLocation();
 	const float HalfHeightCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
 	const FVector FromFeet(From.X, From.Y, From.Z - HalfHeightCm);
-	HideWhileSplit(true);
+	// THE BOSS BAR STILL READS IT, and shows its bodies' health, which it holds.
+	BeNowhere(true);
 	MirrorSplit = EMirrorSplit::JumpingOut;
 	MirrorSplitStageBeganAtSeconds = Now;
 
@@ -1044,7 +1024,7 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 	// NOTHING COULD BE RAISED: it fights on as one, at full strength, rather than standing hidden for ever.
 	if (SplitBodies.IsEmpty())
 	{
-		HideWhileSplit(false);
+		BeNowhere(false);
 		MirrorSplit = EMirrorSplit::Joined;
 		BodiesKilledAtTheJoin = 0;
 		NextPsychicCollapseAtSeconds = Now;
@@ -1188,7 +1168,7 @@ void ACataclysmPsykerCharacter::FinishTheJoin(float NowSeconds)
 	BodiesKilledAtTheJoin = SplitBodies.Num() - Standing;
 
 	SetActorLocation(bHasFightCentre ? FightCentre : GetActorLocation());
-	HideWhileSplit(false);
+	BeNowhere(false);
 	const float Whole = HealthFromItsBodies(Sum);
 	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this))
 	{
@@ -1215,7 +1195,7 @@ void ACataclysmPsykerCharacter::DieWithItsLastBody()
 	{
 		SetActorLocation(LastBodyFellAt);
 	}
-	HideWhileSplit(false);
+	BeNowhere(false);
 
 	// EVEN IF IT IS IMMUNE TO THAT HAND: a player wearing "Enemies that have been alive for more than 15 seconds become
 	// immune to your damage until you disengage for 3 seconds" is still in the combat that began on the Psyker, and the

@@ -35,7 +35,8 @@ def test_the_game_places_only_what_the_script_builds():
 
 def test_every_number_the_game_sets_is_one_the_materials_read():
     told = set(re.findall(r'(?:ParameterValue\(TEXT\(|const FName \w+\(TEXT\()"(\w+)"', PLACED))
-    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire", "Band", "Mirror", "Spread"}
+    # `Stays` since 2026-12-30: the cracks round Buried Fire's sword "brighten every second" (`ACataclysmGroundLook::GlowAs`).
+    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire", "Stays", "Band", "Mirror", "Spread"}
     scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE | re.DOTALL)[1]))
     # A WAY TORN AS ONE PICTURE OF THREE BANDS (`M_War_TornGround`) is told which band it draws; that material's own numbers are with War's Spear.
     spear = (ROOT / "tools/generate_war_spear.py").read_text(encoding="utf-8")

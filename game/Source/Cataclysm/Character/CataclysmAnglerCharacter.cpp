@@ -28,25 +28,9 @@ const TCHAR* ACataclysmAnglerCharacter::PullTags = TEXT("Type.AOE.PointBlank, Ty
 ACataclysmAnglerCharacter::ACataclysmAnglerCharacter()
 {
 	ArchetypeRow = TEXT("Angler");
-	const FCataclysmVoidBody& Body = FCataclysmVoidBodies::Angler();
 	CreatureLabel = TEXT("Angler");
-	BodyMeshPath = Body.MeshPath;
-	AnimationFolder = Body.AnimationFolder;
-	IdleClipName = Body.Idle;
-	JogClipName = Body.Walk;
-	DeathClipNames = {Body.Death};
-	for (const TCHAR* Attack : {TEXT("Pull"), TEXT("Bolt")})
-	{
-		const FCataclysmVoidClip* Clip = Body.ClipOf(Attack);
-		AbilityClipNames.Add(Clip ? Clip->Clip : nullptr);
-		AbilityReleaseSeconds.Add(Clip ? Clip->StrikeSeconds : 0.0f);
-	}
+	Wear(FCataclysmVoidBodies::Angler(), {TEXT("Pull"), TEXT("Bolt")});
 	AbilitiesItStandsFor = {PullAbility, BoltAbility};
-	BodyScale = Body.MeshScale;
-	AuthoredJogSpeedCmPerSecond = Body.WalkSpeedCmPerSecond;
-	LoopBlendSeconds = Body.LoopBlendSeconds;
-	CapsuleHalfHeightCm = Body.CapsuleHalfHeightCm;
-	SetHitReactionClipsIn(Body.AnimationFolder, Body.Struck[0], Body.Struck[1], Body.Struck[2], Body.Struck[3]);
 
 	MeleeReachCm = BoltRangeCm;
 	AttackIntervalSeconds = DesignedAttackIntervalSeconds;
@@ -56,7 +40,6 @@ ACataclysmAnglerCharacter::ACataclysmAnglerCharacter()
 	EvasionPercent = DesignedEvasionPercent;
 	EnergyShieldFraction = DesignedEnergyShieldFraction;
 	NoticeRadiusCm = AnglerNoticeRadiusCm;
-	GetCapsuleComponent()->InitCapsuleSize(Body.CapsuleRadiusCm, Body.CapsuleHalfHeightCm);
 	GetCharacterMovement()->MaxWalkSpeed = DesignedWalkSpeedCmPerSecond;
 	GetCharacterMovement()->RotationRate = FRotator(0.0f, DesignedTurnRateDegreesPerSecond, 0.0f);
 }

@@ -1499,8 +1499,8 @@ public:
 	TSubclassOf<ACataclysmEnemyCharacter> ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung) const;
 
 	/**
-	 * ONE ANGLER'S PULL AT A TIME: whether one may begin now, and that one has begun, which keeps every other from beginning
-	 * for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23.
+	 * ONE PULL AT A TIME, an Angler's or a Nailer's chains: whether one may begin now, and that one has begun, which keeps
+	 * every other from beginning for `Seconds`. `ACataclysmAnglerCharacter`, 2026-12-23; `ACataclysmNailerCharacter`.
 	 */
 	bool APullMayBegin() const;
 	void NoteAPull(float Seconds);
@@ -1668,6 +1668,10 @@ public:
 
 	/** True on a floor carrying `Chaos_Chaotic_Loot`. Issues #1820 and #41. */
 	virtual bool DropsAreChaotic() const override;
+
+	/** The floor's `FCataclysmFloorBrief::CommonEnemiesRaised`: Hunting Grounds' share, 0 outside a dungeon of the
+	 *  empire. Every rank `RarityStepFor` rolls on this floor is drawn at it. */
+	virtual float CommonEnemiesRaised() const override { return FloorBrief.CommonEnemiesRaised; }
 
 	virtual ECataclysmDungeonType RunDungeonType() const override
 	{
@@ -4183,6 +4187,9 @@ public:
 	 * for one out of each dark seal. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
 	 */
 	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
+
+	/** The same of any creature, which is then not counted among the voidlings: a Walking Grave's Unburied, 2026-12-24. */
+	ACataclysmEnemyCharacter* RaiseACommon(ECataclysmDungeonCreature Creature, const FVector& Where);
 
 	/**
 	 * A Common of `Living`'s kind on the nearest cell beside it, on the floor's list: the second half of a creature that

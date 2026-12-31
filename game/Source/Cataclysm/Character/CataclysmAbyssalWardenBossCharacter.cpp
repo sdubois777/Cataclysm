@@ -356,7 +356,7 @@ void ACataclysmAbyssalWardenBossCharacter::MarkTheSplit(const AActor* Target)
 void ACataclysmAbyssalWardenBossCharacter::LandTheSplit()
 {
 	const FGameplayTagContainer HitTags = UCataclysmSkillShapes::TagsFromCell(SplitTags);
-	for (AActor* One : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), this, SplitFrom + WardenCrackStruckFrom,
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInMarkedLane(GetWorld(), this, SplitFrom + WardenCrackStruckFrom,
 															  SplitTo + WardenCrackStruckFrom, SplitHalfWidthCm))
 	{
 		UCataclysmSkillEffects::ApplyHit(this, One, SplitDamagePercent, HitTags);

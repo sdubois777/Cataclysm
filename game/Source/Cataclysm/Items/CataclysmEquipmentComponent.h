@@ -194,8 +194,12 @@ public:
 	 * NOT `Equip`, which decides a slot and takes off what is there: this is the same piece, changed, in its own slot.
 	 *
 	 * REFUSED, CHANGING NOTHING, for an empty slot or one outside the range, and for a replacement of another base.
+	 *
+	 * @param bAnotherBaseOfItsKind the forge's Change Base (2026-12-30): the replacement may be of another base of the
+	 *        worn piece's kind (`UCataclysmItemModifiers::AreBasesOfOneKind`), which fits the same slot and the same
+	 *        hand. A base of another kind is refused with it as without it.
 	 */
-	bool ReplaceEquippedAt(ECataclysmGearSlot Slot, const FCataclysmItem& Changed);
+	bool ReplaceEquippedAt(ECataclysmGearSlot Slot, const FCataclysmItem& Changed, bool bAnotherBaseOfItsKind = false);
 
 	/** Whether a slot holds an item. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Equipment")

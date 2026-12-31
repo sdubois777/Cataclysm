@@ -79,7 +79,8 @@ def test_every_implicit_states_the_simulations_whole_value_at_plus_nought():
                 f"{row['BaseName']} implicit {n}: {row[f'Implicit{n}AtZero']} at +0, the "
                 f"simulation gives {expected} from {row[f'Implicit{n}Value']} at +10")
             checked += 1
-    assert checked == 76
+    # 76 until 2026-12-30; the 130 bases since: 45 with one built-in stat and 85 with two.
+    assert checked == 215
 
 
 def test_the_games_constants_are_the_simulations():

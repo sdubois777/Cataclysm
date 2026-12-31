@@ -312,8 +312,10 @@ tiers ran against one fixed Cataclysm, Demonic, so it compared two power scales
 rather than two tiers — issue
 [#1338](https://github.com/sdubois777/Cataclysm/issues/1338), and the next
 section. It also used `TREE_EXPLORER_AS_DESIGNED` when that preset held a single
-tier 1 number. It no longer does: `floors_added` is 40 at tier 1 and 180 at tier
-8, and `days_removed` is 10 and 30, so a preset is now correct at every tier.
+tier 1 number. It no longer does: `floors_added` was 40 at tier 1 and 180 at tier
+8 then, and `days_removed` 10 and 30, so a preset is now correct at every tier.
+Since 2026-12-30 `floors_added` is 25 and 165: Charted Shortcuts, which removed 20
+floors, is Hunting Grounds in the game and removes none.
 
 **A LARGER SAMPLE DOES CHANGE AN ANSWER ELSEWHERE IN SECTION 7, SO DO NOT READ
 THE ABOVE AS "THE SAMPLE NEVER MATTERS".** At tier 1 the same four-times-larger
@@ -407,6 +409,15 @@ on what evidence at the time.
   25 days, half its floors, the least a walk can cost. **Depth and reward are
   the same axis; depth and time are not, once a player has invested.** This model
   has no upgrades, so here the two never come apart.
+- **A dungeon keeps half the floors it rolled, rounded up.** The owner,
+  2026-12-30: "limiting how many floors you can reduce dungeons to".
+  `fewest_floors_share` is 0.5 and `TuningConfig.fewest_floors` answers it for a
+  roll; `_make_dungeon` holds an empire tree preset's negative `floors_added` to
+  it, as the game's `UCataclysmSurgeScheduler::FewestFloorsFor` does. It was one
+  floor until then. A Cow Level keeps its floors, and the Cataclysm boss dungeon
+  is not rolled and has no such limit. **Hunting Grounds, which took Charted
+  Shortcuts' place, is not modelled**: it raises the rank of enemies, and this
+  model has no enemies, only floors.
 - **Resolve timers scale with depth**: `resolve_days = base + floors * ratio`.
   A flat timer table cannot coexist with the rule above — a 40-floor dungeon
   on a 30-day timer is unsavable no matter how well the player plays.

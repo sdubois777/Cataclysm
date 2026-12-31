@@ -478,7 +478,7 @@ int32 ACataclysmGameMode::RarityStepFor(int32 Setting,
 	// EVERY CREATURE DRAWS ITS OWN, INDEPENDENTLY. See UCataclysmEnemyRarity for
 	// why an independent draw rather than a guaranteed count per floor.
 	const UDataTable* Table = UCataclysmEnemyRarity::LoadEnemyRarityTable();
-	const int32 Step = UCataclysmEnemyRarity::RollRarityStep(Table, Stream);
+	const int32 Step = UCataclysmEnemyRarity::RollRarityStep(Table, Stream, CommonEnemiesRaised());
 
 	// SAID OUT LOUD, BECAUSE NOTHING ON SCREEN SAYS IT. An enemy's rarity has no
 	// name plate, no colour and no size, and the three things it changes -- how

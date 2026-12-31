@@ -52,7 +52,10 @@ TOTAL = False
 #: Trees that move floors and nothing else, so no other lever acts on a hit.
 DEEPER = EmpireTree(name="forty more floors", floor_delta=20.0,
                     floor_delta_per_type=20.0)
-SHALLOWER = EmpireTree(name="five fewer floors", floor_delta=-5.0)
+# TWO AND NOT FIVE, since 2026-12-30: a dungeon keeps half its starting floors
+# (`TuningConfig.fewest_floors_share`), and five off an Outpost's 5 to 10 would
+# be stopped there. `test_a_dungeon_keeps_half_its_floors.py` has that rule.
+SHALLOWER = EmpireTree(name="two fewer floors", floor_delta=-2.0)
 NO_TREE = EmpireTree(name="no tree")
 
 
@@ -117,8 +120,8 @@ class TestWhatNaturalFloorsAre:
         plain, _ = one_hit(NATURAL, NO_TREE)
         shallower, _ = one_hit(NATURAL, SHALLOWER)
 
-        assert shallower.floors == plain.floors - 5
-        assert shallower.tree_floors == -5
+        assert shallower.floors == plain.floors - 2
+        assert shallower.tree_floors == -2
         assert shallower.natural_floors == plain.natural_floors
 
     def test_the_cataclysm_patterns_multiplier_is_part_of_the_natural(self):

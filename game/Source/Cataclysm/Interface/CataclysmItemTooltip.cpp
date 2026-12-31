@@ -418,7 +418,7 @@ TArray<FString> UCataclysmItemTooltip::WeaponLines(const FCataclysmItem& Item,
 	{
 		// NOT A WEAPON, which game/Data/ItemBases.csv says by leaving the
 		// WeaponType column blank. None of the lines below means anything on a
-		// helm, and forty-one of the fifty-five bases are not weapons.
+		// helm, and 60 of the 130 bases are not weapons.
 		return Lines;
 	}
 

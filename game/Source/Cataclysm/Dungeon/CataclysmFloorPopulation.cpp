@@ -29,6 +29,12 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::RiftDuelist:		return TEXT("RiftDuelist");
 	case ECataclysmDungeonCreature::Voidling:			return TEXT("Voidling");
 	case ECataclysmDungeonCreature::Angler:				return TEXT("Angler");
+	case ECataclysmDungeonCreature::Gorge:				return TEXT("Gorge");
+	case ECataclysmDungeonCreature::Splinterer:			return TEXT("Splinterer");
+	case ECataclysmDungeonCreature::Unburied:			return TEXT("Unburied");
+	case ECataclysmDungeonCreature::Pallbearer:			return TEXT("Pallbearer");
+	case ECataclysmDungeonCreature::Nailer:				return TEXT("Nailer");
+	case ECataclysmDungeonCreature::WalkingGrave:		return TEXT("Walking Grave");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -110,14 +116,15 @@ int32 FCataclysmFloorPopulator::WarSquadLeaderRung(int32 SquadRung)
 	return FMath::Min(SquadRung + 1, HighestWarSquadRung());
 }
 
-int32 FCataclysmFloorPopulator::DrawWarSquadRung(int32 FloorSeed, int32 Squad)
+int32 FCataclysmFloorPopulator::DrawWarSquadRung(int32 FloorSeed, int32 Squad, float CommonsRaised)
 {
 	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(
 		static_cast<int32>(HashCombine(GetTypeHash(FloorSeed), GetTypeHash(Squad))), WarSquadRaritySalt));
 	// HELD BELOW THE BOSS RUNGS as well as weighted away from them: a table edited to weight a boss rung must not put a
 	// squad of bosses on a floor.
-	return FMath::Clamp(UCataclysmEnemyRarity::RollRarityStep(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Stream), 0,
-						HighestWarSquadRung());
+	return FMath::Clamp(
+		UCataclysmEnemyRarity::RollRarityStep(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Stream, CommonsRaised), 0,
+		HighestWarSquadRung());
 }
 
 int32 FCataclysmFloorPopulator::WarSquadInAWave(int32 FullHere)
@@ -151,6 +158,13 @@ int32 FCataclysmFloorPopulation::KindsPresent() const
 	return Kinds;
 }
 
+bool FCataclysmFloorPopulator::bTheGorgeIsPlaced = true;
+bool FCataclysmFloorPopulator::bTheSplintererIsPlaced = true;
+bool FCataclysmFloorPopulator::bTheUnburiedIsPlaced = false;
+bool FCataclysmFloorPopulator::bThePallbearerIsPlaced = true;
+bool FCataclysmFloorPopulator::bTheNailerIsPlaced = true;
+bool FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced = false;
+
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKinds()
 {
 	// A FUNCTION-LOCAL STATIC RATHER THAN A FILE-SCOPE ONE. Unreal merges a
@@ -167,7 +181,7 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 	return Kinds;
 }
 
-const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKindsFor(ECataclysmType Cataclysm)
+const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKindsFor(ECataclysmType Cataclysm, int32 FloorNumber)
 {
 	// THE DEMONIC GROUPS WITH THE HELLHOUND'S GIVEN TO ANOTHER CREATURE: the same sizes, the same weights and the same
 	// order, so such a floor draws exactly the floor any other Cataclysm would with that one kind changed.
@@ -196,7 +210,35 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 	if (Cataclysm == ECataclysmType::Death)
 	{
 		static const TArray<FPackKind> DeathKinds = WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::Wraith);
-		return DeathKinds;
+		// AND SINCE 2026-12-24 EACH OF ITS OWN CREATURES WHERE THE OTHERS HAVE A DEMON, once its switch is on: as many of
+		// them, as often. ONE LIST FOR EACH WAY THE SWITCHES CAN STAND, the first with all of them off.
+		using ECreature = ECataclysmDungeonCreature;
+		static const TPair<ECreature, ECreature> Instead[] = {
+			{ ECreature::Imp, ECreature::Unburied }, { ECreature::Brute, ECreature::Pallbearer },
+			{ ECreature::CorruptedSentinel, ECreature::Nailer }, { ECreature::AbyssalWarden, ECreature::WalkingGrave } };
+		static const TArray<TArray<FPackKind>> WithThoseWhoWait = []
+		{
+			TArray<TArray<FPackKind>> Every;
+			constexpr int32 Many = UE_ARRAY_COUNT(Instead);
+			for (int32 On = 0; On < (1 << Many); ++On)
+			{
+				TArray<FPackKind>& Kinds = Every.Add_GetRef(DeathKinds);
+				for (FPackKind& Kind : Kinds)
+				{
+					for (int32 Which = 0; Which < Many; ++Which)
+					{
+						if ((On & (1 << Which)) != 0 && Kind.Creature == Instead[Which].Key)
+						{
+							Kind.Creature = Instead[Which].Value;
+							break;
+						}
+					}
+				}
+			}
+			return Every;
+		}();
+		return WithThoseWhoWait[(bTheUnburiedIsPlaced ? 1 : 0) + (bThePallbearerIsPlaced ? 2 : 0) + (bTheNailerIsPlaced ? 4 : 0)
+								 + (bTheWalkingGraveIsPlaced && FloorNumber >= WalkingGraveFromFloor ? 8 : 0)];
 	}
 	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
 	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is
@@ -210,7 +252,36 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 		static const TArray<FPackKind> VoidKinds =
 			AndAGroupOf(WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::RiftDuelist),
 						{ ECataclysmDungeonCreature::Voidling, 3, 1.0f });
-		return VoidKinds;
+		// AND SINCE 2026-12-24 THE GORGE AND THE SPLINTERER, each only where its switch is on (`bTheGorgeIsPlaced`).
+		const auto WithTheTwo = [](bool bGorge, bool bSplinterer)
+		{
+			using ECreature = ECataclysmDungeonCreature;
+			TArray<FPackKind> Kinds = VoidKinds;
+			for (FPackKind& Kind : Kinds)
+			{
+				if (bGorge && Kind.Creature == ECreature::Brute)
+				{
+					Kind = { ECreature::Gorge, 1, Kind.Weight };
+				}
+				else if (bSplinterer && Kind.Creature == ECreature::CorruptedSentinel)
+				{
+					Kind = { ECreature::Splinterer, 1, Kind.Weight };
+				}
+				else if (bGorge && bSplinterer && Kind.Creature == ECreature::AbyssalWarden)
+				{
+					Kind = { ECreature::Gorge, 2, Kind.Weight, ECreature::Splinterer };
+				}
+				else if (bGorge && bSplinterer && Kind.Creature == ECreature::Imp)
+				{
+					// TWO GROUPS OF THREE, at two spots of one room.
+					Kind = { ECreature::Voidling, 3, Kind.Weight, ECreature::Count, 2 };
+				}
+			}
+			return Kinds;
+		};
+		static const TArray<FPackKind> WithThoseWhoWait[] = {
+			VoidKinds, WithTheTwo(true, false), WithTheTwo(false, true), WithTheTwo(true, true) };
+		return WithThoseWhoWait[(bTheGorgeIsPlaced ? 1 : 0) + (bTheSplintererIsPlaced ? 2 : 0)];
 	}
 	// WAR DRAWS SQUADS, NOT KINDS OF GROUP (`WarSquadMembers`), since War creature squads slice S1 (2026-12-12). Its
 	// roster is empty so nothing can draw a Demonic group for a War floor by asking here.
@@ -347,6 +418,46 @@ namespace
 		}
 		return Site;
 	}
+}
+
+bool FCataclysmFloorPopulator::IsOpenFloorBetween(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
+{
+	// EIGHT LOOKS A CELL, so a corner that is only just cut is seen.
+	const FIntPoint Way = To - From;
+	const int32 Looks = 8 * FMath::Max3(FMath::Abs(Way.X), FMath::Abs(Way.Y), 1);
+	for (int32 Look = 0; Look <= Looks; ++Look)
+	{
+		const double Along = static_cast<double>(Look) / Looks;
+		if (!Plan.IsFloor(From + FIntPoint(FMath::RoundToInt(Way.X * Along), FMath::RoundToInt(Way.Y * Along))))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+int32 FCataclysmFloorPopulator::FindsASecondSpot(const FCataclysmFloorPlan& Plan, int32 Site, const TArray<int32>& FromSite,
+												 const TArray<int32>& FromEntrance, TFunctionRef<bool(int32)> MayHoldAGroup)
+{
+	int32 Best = INDEX_NONE;
+	int32 BestDiffers = -1;
+	for (int32 Index = 0; Index < FromSite.Num(); ++Index)
+	{
+		if (FromSite[Index] < LeastCellsBetweenPacks || FromSite[Index] > MostCellsToTheSecondSpot
+			|| FromEntrance[Index] < LeastCellsFromEntranceOn(Plan.Layout))
+		{
+			// `INDEX_NONE`, which is nowhere to walk to, is less than both.
+			continue;
+		}
+		// TIES GO TO THE LOWER CELL INDEX, so the same seed gives the same floor.
+		const int32 Differs = FMath::Abs(FromEntrance[Index] - FromEntrance[Site]);
+		if (Differs > BestDiffers && MayHoldAGroup(Index) && IsOpenFloorBetween(Plan, Plan.CellAt(Site), Plan.CellAt(Index)))
+		{
+			Best = Index;
+			BestDiffers = Differs;
+		}
+	}
+	return Best;
 }
 
 FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
@@ -533,7 +644,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 				GuardCells.Add(Cell);
 			}
 		}
-		const int32 GuardRung = DrawWarSquadRung(Plan.Seed, Out.PackCount);
+		const int32 GuardRung = DrawWarSquadRung(Plan.Seed, Out.PackCount, Brief.CommonEnemiesRaised);
 		const TArray<ECataclysmDungeonCreature> Guard = WarSquadMembers(GuardRung);
 		const int32 GuardHere = FMath::Min(Guard.Num(), GuardCells.Num());
 		const int32 GuardPack = Out.PackCount++;
@@ -804,7 +915,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// wave places its leader and half its members (Q9), and no escort joins it (Q8).
 		if (Brief.Cataclysm == ECataclysmType::War)
 		{
-			const int32 SquadRung = DrawWarSquadRung(Plan.Seed, Out.PackCount);
+			const int32 SquadRung = DrawWarSquadRung(Plan.Seed, Out.PackCount, Brief.CommonEnemiesRaised);
 			const TArray<ECataclysmDungeonCreature> Squad = WarSquadMembers(SquadRung);
 			const int32 SquadHere = FMath::Min(Squad.Num(), Nearby.Num());
 			if (SquadHere <= 0)
@@ -831,7 +942,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 
 		// FROM THE ROSTER OF THE CATACLYSM THAT SENT THE DUNGEON, which is the Demonic seven for every one but Death and
 		// War: `PackKindsFor`. Slice B3, 2026-11-25.
-		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm), Stream);
+		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm, Brief.FloorNumber), Stream);
 
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
@@ -846,7 +957,10 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// ROUNDED DOWN, AND NEVER BELOW ONE. The roster's packs are 10, 3, 2, 1 and 1, drawn with equal weight; the two
 		// packs of one cannot be halved, so rounding the others down gives 5, 1, 1, 1 and 1, nine of seventeen, where
 		// rounding half up would give ten of seventeen. Down is the nearer to half.
-		const int32 HowManyHere = bHalvePacks
+		// NOT ONE THAT HAS LOST HALF OF ITSELF ALREADY, its second group, nor a pair of two kinds, which would be one of them:
+		// the coordinating session's ruling of 2026-12-24.
+		const bool bHalved = bHalvePacks && (Kind.Groups == 1 || bSpreadOut) && Kind.LastOne == ECataclysmDungeonCreature::Count;
+		const int32 HowManyHere = bHalved
 			? FMath::Max(1, FMath::FloorToInt(static_cast<float>(FullHere) * FCataclysmFloorBrief::HordeWavePackShare))
 			: FullHere;
 		Budget += FullHere;
@@ -862,12 +976,53 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		{
 			FCataclysmEnemyPlacement Placement;
 			Placement.Cell = Plan.CellAt(Nearby[Member].Value);
-			Placement.Creature = Kind.Creature;
+			// THE OTHER KIND ONLY IN A WHOLE GROUP: one that is trimmed is of the first alone.
+			Placement.Creature = Kind.LastOne != ECataclysmDungeonCreature::Count && Member == Kind.Count - 1
+				? Kind.LastOne
+				: Kind.Creature;
 			Placement.Pack = Pack;
 
 			Out.Enemies.Add(Placement);
 			Occupied.Add(Nearby[Member].Value);
 			++Placed;
+		}
+
+		// AND ITS SECOND GROUP AT ANOTHER SPOT OF THE SAME ROOM, for a kind that stands as two. With no such spot the first
+		// stands alone and only it is counted, so another group is drawn for what is missing. NOT IN A WAVE, which is one
+		// crowd with no two spots in it, for the same reason.
+		if (Kind.Groups > 1 && bSpreadOut)
+		{
+			const int32 Second = FindsASecondSpot(Plan, SiteIndex, FromSite, FromEntrance, [&](int32 Index)
+			{
+				return !Claimed.Contains(Index) && !Occupied.Contains(Index)
+					&& !Plan.IsInBossRoomOrItsWall(Plan.CellAt(Index));
+			});
+			if (Second != INDEX_NONE)
+			{
+				const TArray<int32> FromSecond = CataclysmFloorDistancesFrom(Plan, Plan.CellAt(Second));
+				for (int32 Index = 0; Index < FromSecond.Num(); ++Index)
+				{
+					if (FromSecond[Index] != INDEX_NONE && FromSecond[Index] < LeastCellsBetweenPacks)
+					{
+						Claimed.Add(Index);
+					}
+				}
+				const TArray<TPair<int32, int32>> There = CataclysmCellsNear(
+					FromSecond, FromEntrance, Occupied, MostCellsFromPackSite, KeepOut);
+				const int32 SecondPack = Out.PackCount++;
+				Out.PackSites.Add(Plan.CellAt(Second));
+				for (int32 Member = 0; Member < FMath::Min(Kind.Count, There.Num()); ++Member)
+				{
+					FCataclysmEnemyPlacement Placement;
+					Placement.Cell = Plan.CellAt(There[Member].Value);
+					Placement.Creature = Kind.Creature;
+					Placement.Pack = SecondPack;
+					Out.Enemies.Add(Placement);
+					Occupied.Add(There[Member].Value);
+					++Placed;
+					++Budget;
+				}
+			}
 		}
 
 		// AND ONE GROUP IN FOUR IS JOINED BY A SUCCUBUS. See
@@ -893,7 +1048,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		// nearest one left, so if that is beyond the aura then every later one is
 		// too, and this group goes without.
 		const int32 Spare = HowManyHere;
-		if (Nearby.IsValidIndex(Spare)
+		if (Nearby.IsValidIndex(Spare) && !Occupied.Contains(Nearby[Spare].Value)
 			&& Nearby[Spare].Key <= CataclysmPopulationSuccubusAuraCells)
 		{
 			FCataclysmEnemyPlacement Escort;

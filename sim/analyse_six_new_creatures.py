@@ -106,7 +106,7 @@ WALKING_GRAVE = Kind("Walking Grave", 3.5, 1.8, 3.0, 2.0,
                      (Attack("Falls forward", 250, 1.6, 2.8, 7.0, 5.0, 4.0 - 1.0 + BODY),
                       Attack("Open grave", 150, 1.3, 1.8, 10.0, 8.0, 0.7 + BODY)), sheds=(0.75, 0.50, 0.25))
 GORGE = Kind("Gorge", 3.0, 1.8, 3.5, 2.8,
-             (Attack("Bite", 250, 1.65, 3.6, 5.0, 5.0, 0.8 + BODY), Attack("Slap", 100, 0.6, 1.3, 2.0, 1.3)),
+             (Attack("Bite", 250, 1.65, 3.6, 5.0, 5.0, 0.8 + BODY), Attack("Slap", 100, 0.6, 1.3, 2.0, 2.0)),
              open_after="Bite", open_for=1.9, open_share=1.5)
 SPLINTERER = Kind("Splinterer", 0.8, 0.6, 0.0, 3.5,
                   (Attack("Shard", 150, 1.0, 1.4, 2.5, 14.0, 0.4 + BODY),), shield=0.30, keeps_at=12.0, steps_away=2.5)

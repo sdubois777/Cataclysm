@@ -81,6 +81,20 @@ def rows(path: pathlib.Path) -> list[dict]:
         return list(csv.DictReader(handle))
 
 
+def present_base_of() -> dict[str, str]:
+    """Every weapon base's row name -> the row name of its weapon type's present base.
+
+    THE PRESENT BASE IS THE ONE THE TYPE HAD BEFORE 2026-12-30, when each of the 14 weapon types went from one base to
+    five: `Weapon_Sword` for a Falchion. Its row name is the smallest of its type, because a later base's row name is
+    the present one's with the base's own name after it (`Weapon_Sword_Falchion`). A later base is held with the model
+    of that present base until it has one of its own, so what this file holds a model to, it holds for the type."""
+    by_type: dict[str, list[str]] = {}
+    for row in rows(ITEM_BASES):
+        if row["Slot"] == "Weapon":
+            by_type.setdefault(row["WeaponType"], []).append(row["Name"])
+    return {name: min(names) for names in by_type.values() for name in names}
+
+
 def function_body(text: str, signature: str) -> str:
     """A function's code, with its comments stripped out.
 
@@ -185,8 +199,13 @@ def test_only_the_fist_draws_nothing():
     THE WAND AND THE WHIP DREW NOTHING TOO until 2026-12-23. The owner, 2026-12-05: "second weapon is a wand, but there
     isn't a wand in my second hand." Issue #3180.
     """
+    present = present_base_of()
     empty = {r["Name"] for r in rows(WEAPON_MESHES) if not r["Mesh"]}
 
+    # EVERY BASE OF THE FIST'S TYPE, AND NO OTHER: the Cestus, the Claws, the Knuckles and the Blood Wraps of 2026-12-30
+    # are fists, and are drawn as the Fist is.
+    assert empty == {name for name, first in present.items() if first in DRAWS_NOTHING}
+    empty = {present[name] for name in empty}
     assert empty == set(DRAWS_NOTHING), (
         f"the bases drawing nothing are {sorted(empty)}, expected "
         f"{sorted(DRAWS_NOTHING)}.\n"
@@ -211,7 +230,7 @@ def test_the_meshes_named_exist_when_the_weapons_pack_is_installed():
     Paragon packs, so a fresh checkout and continuous integration have none of
     it. A skip here means this check did not run, not that it passed.
     """
-    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"] and r["Name"] not in OUR_OWN]
+    named = [r for r in rows(WEAPON_MESHES) if r["Mesh"] and r["Mesh"] not in OUR_OWN.values()]
     assert named, "no row names a mesh at all, so this check has nothing to do."
 
     present = [r for r in named
@@ -325,9 +344,15 @@ def test_each_corrected_row_holds_its_measured_grip_and_every_other_its_origin()
     """The owner, 2026-11-27: "he's holding the greatsword by the tip.. instead of the handle".
 
     THE CONTROL is every other row: all six grip fields nought, held at the origin
-    as before, because those meshes were measured the right way round."""
+    as before, because those meshes were measured the right way round.
+
+    THE 14 PRESENT BASES ONLY. A later base of a type holds its type's row whole, which
+    `test_a_later_base_of_a_type_is_held_exactly_as_its_types_present_base` checks."""
+    present = present_base_of()
     seen = {}
     for row in rows(WEAPON_MESHES):
+        if present[row["Name"]] != row["Name"]:
+            continue
         values = {field: float(row[field]) for field in GRIP_FIELDS}
         seen[row["Name"]] = values
         if row["Name"] in GRIPS:
@@ -340,6 +365,32 @@ def test_each_corrected_row_holds_its_measured_grip_and_every_other_its_origin()
             assert all(value == 0.0 for value in values.values()), (row["Name"], values)
     assert set(GRIPS) | set(LAID) <= set(seen)
     assert seen["Weapon_Greatsword"]["GripRoll"] == 180.0
+    assert len(seen) == 14
+
+
+def test_a_later_base_of_a_type_is_held_exactly_as_its_types_present_base():
+    """The owner's order of 2026-12-30: "A new weapon base is held with the model of its type's present base", and
+    "No base may end up without a model in the hand".
+
+    `tools/generate_datatables.py` writes a row for every weapon base the Weapon Meshes sheet does not name, copied
+    from its type's present base: the mesh, the scale and all six grip fields. So a Falchion is the Sword's model held
+    by the Sword's grip, and a Claymore the Greatsword's at 1.75. THE CONTROL is that a Falchion and a Claymore are not
+    drawn alike, so the copy is of the base's own type and not of one row."""
+    present = present_base_of()
+    by_name = {row["Name"]: row for row in rows(WEAPON_MESHES)}
+    own = ("Name", "BaseName")
+    later = 0
+    for name, first in present.items():
+        if name == first:
+            continue
+        later += 1
+        assert {k: v for k, v in by_name[name].items() if k not in own} == {
+            k: v for k, v in by_name[first].items() if k not in own}, (name, first)
+        assert by_name[name]["BaseName"] != by_name[first]["BaseName"]
+    assert later == len(present) - 14 == 56
+    assert by_name["Weapon_Sword_Falchion"]["Mesh"] != by_name["Weapon_Greatsword_Claymore"]["Mesh"]
+    assert by_name["Weapon_Greatsword_Claymore"]["Scale"] == "1.75"
+    assert by_name["Weapon_Sword_Falchion"]["GripZ"] == "69.5"
 
 
 def test_a_crossbow_points_where_a_blade_points_with_its_bow_level():
@@ -365,9 +416,11 @@ def test_the_one_handed_crossbow_is_smaller_than_its_mesh():
 def test_the_spear_alone_is_drawn_thicker_and_its_grip_lies_on_its_length():
     """The pack's spear was a hair from the game's camera (2026-12-30). Thickness widens a mesh across its Z, so a grip on that axis is not moved."""
     table = {row["Name"]: row for row in rows(WEAPON_MESHES)}
-    assert {name for name, row in table.items() if float(row["Thickness"]) != 1.0} == {"Weapon_Spear"}
-    spear = table["Weapon_Spear"]
-    assert float(spear["Thickness"]) == 1.8 and float(spear["GripX"]) == 0.0 and float(spear["GripY"]) == 0.0
+    # EVERY BASE THAT IS DRAWN AS THE SPEAR, the Partisan, the Harpoon, the Pike and the Glaive too, and nothing else.
+    spears = {name for name, row in table.items() if row["Mesh"] == table["Weapon_Spear"]["Mesh"]}
+    assert len(spears) == 5 and {name for name, row in table.items() if float(row["Thickness"]) != 1.0} == spears
+    for name in spears:
+        assert float(table[name]["Thickness"]) == 1.8 and float(table[name]["GripX"]) == 0.0 and float(table[name]["GripY"]) == 0.0, name
     source = (REPO_ROOT / "game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp").read_text(encoding="utf-8")
     assert "const FVector Drawn(Across, Across, Long);" in source and "Scale, Row->Thickness);" in source
 

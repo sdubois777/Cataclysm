@@ -1013,6 +1013,27 @@ bool ACataclysmEnemyCharacter::IsHeld() const
 		&& !UCataclysmSkillEffects::IsDead(this);
 }
 
+void ACataclysmEnemyCharacter::BeNowhere(bool bNowhere)
+{
+	bIsNowhere = bNowhere;
+	// HIDDEN, WITH NO BODY AND NO MOVEMENT: nothing walks into it, it does not fall through a floor it no longer touches,
+	// and the overhead bar, which skips a hidden creature, is not drawn.
+	SetActorHiddenInGame(bNowhere);
+	SetActorEnableCollision(!bNowhere);
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		if (bNowhere)
+		{
+			Movement->StopMovementImmediately();
+			Movement->DisableMovement();
+		}
+		else
+		{
+			Movement->SetMovementMode(MOVE_Walking);
+		}
+	}
+}
+
 void ACataclysmEnemyCharacter::NoteDisplaced()
 {
 	HeldLastLocation = GetActorLocation();
@@ -1305,7 +1326,7 @@ void ACataclysmEnemyCharacter::UseOrdinaryAttackOn(int32 Index, AActor* Target)
 
 	// A SWEEP REACHES ONLY WHAT STANDS ROUND THE CREATURE. An enemy it did not reach takes its one blow all the same, as an
 	// ordered swing lands wherever its target stands.
-	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile)
+	if (Abilities[Index].Shape != ECataclysmSkillShape::Projectile && !Abilities[Index].bLetsAShotFly)
 	{
 		if (!Struck || Struck->GetResolvedHitStamp() == Before)
 		{

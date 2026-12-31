@@ -2267,6 +2267,21 @@ struct FCataclysmEmpireTreeNodeRow : public FTableRowBase
 	float PositionY = 0.0f;
 
 	/**
+	 * THE TIER OF A RUN FROM WHICH THE NODE WORKS, 1 to 4: its circle on the tree. The owner's yes of 2026-12-30, "I
+	 * completely forgot abut the circles on the tree": a node works only while the run's open tier
+	 * (`UCataclysmEmpireRun::OpenTier`) is at least this. Below it the node SLEEPS: it keeps its points, counts for
+	 * buying, and does nothing (`UCataclysmEmpireTree::WakingAllocation`).
+	 *
+	 * NOT IN THE SOURCE FILE. The generator reads it from where the node sits against the file's rings at 280, 410 and
+	 * 540 -- nearer the centre than 280 is 1, than 410 is 2, than 540 is 3, else 4 -- and for the four centre capstones
+	 * from their text, "as you enter Tier 2" (`tools/generate_datatables.py`, `_empire_works_from_tier`).
+	 *
+	 * 1 WHEN THE TABLE HOLDS NO SUCH COLUMN, so a table made before the column existed leaves every node awake.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Empire Tree")
+	int32 WorksFromTier = 1;
+
+	/**
 	 * Empty when the node can be bought; otherwise what it needs that the game does not have, in words that follow
 	 * "it needs" -- "crafting, which the game does not have yet (issue #47)".
 	 *
@@ -2842,6 +2857,11 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	 *  of what the merchant pays (0.25), and Auto-Shatter dismantles it. `FCataclysmAutoLoot`. */
 	HiddenDropsSold,
 	HiddenDropsDismantled,
+
+	/** The share of a dungeon's Common enemies that are rolled as a higher rank instead, 0.025 a point: Hunting
+	 *  Grounds, the owner, 2026-12-30. The higher ranks take it in the rarity table's own proportion
+	 *  (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`). LAST, so no earlier value's number moves. */
+	CommonEnemiesRaised,
 };
 
 /**

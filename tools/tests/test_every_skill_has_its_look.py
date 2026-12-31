@@ -36,8 +36,11 @@ def built_skills():
 
 def with_one(kind):
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES[kind])))
+    # A SKILL WHOSE LOOK IS A KIND OF ITS OWN (`FCataclysmOtherLook`) and has no row in a table: its file names it.
+    others = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob("Cataclysm*Look.cpp"))) if kind == "effect" else ""
+    its_own = set(re.findall(r'::SkillRow = TEXT\("(\w+)"\)', others))
     # WHAT ANY TRAP OR GADGET SHOWS stands under `<type>_Device`, and any widened strike's sweep under `<type>_AnyStrike`. Neither is a skill.
-    return {name for name in re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text) if name != "Device" and not name.endswith(("_Device", "_AnyStrike"))}
+    return its_own | {name for name in re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text) if name != "Device" and not name.endswith(("_Device", "_AnyStrike"))}
 
 
 def test_every_damage_type_with_effects_has_its_own_for_traps_and_widened_strikes():

@@ -51,7 +51,9 @@ PLANS = {"UpgradeOf": "Out.Stone", "CombineOf": "Out.From", "GemCombineOf": "NAM
          "SocketGemOf": "Out.Material", "UnsocketGemOf": "Out.Material", "AddSocketOf": "Out.Material",
          "ChangeSocketTypeOf": "Out.Material", "AffixWorkOf": "Out.Material", "DeterministicAffixOf": "Out.Material",
          "AffixShiftOf": "Out.Material", "DamageTypeWorkOf": "Out.Material", "ImprintOf": "Out.Material",
-         "ChangeNegativeOf": "Out.Material", "CleanseOf": "Out.Material", "ChosenEnchantmentOf": "Out.Material"}
+         "ChangeNegativeOf": "Out.Material", "CleanseOf": "Out.Material", "ChosenEnchantmentOf": "Out.Material",
+         # CHANGE BASE (2026-12-30) TAKES NO MATERIAL, so its price is read at material tier 0's factor, as a gem combine's.
+         "ChangeBaseOf": "NAME_None"}
 
 
 def code(path: pathlib.Path) -> str:
@@ -203,7 +205,7 @@ def test_every_plan_and_options_call_the_game_makes_passes_a_pricing() -> None:
                 continue  # the declaration or the definition
             assert pricing in statement, f"{path.name}: an options call without the craft's pricing: {statement[:120]}"
             calls += 1
-    assert calls == 14, f"{calls} options calls: seven crafts and the screen's seven questions are expected"
+    assert calls == 16, f"{calls} options calls: eight crafts and the screen's eight questions are expected"
 
 
 def test_the_count_is_added_once_a_craft_is_done() -> None:
@@ -247,7 +249,7 @@ def test_the_forge_screen_says_what_the_tree_took_off() -> None:
     widget = code(WIDGET_CPP)
     questions = re.findall(r"Message = UCataclysmForge::(\w+Question)\((.*?);", widget, flags=re.S)
     priced = [(name, statement) for name, statement in questions if name != "DismantleQuestion"]
-    assert len(priced) == 8, [name for name, _ in priced]
+    assert len(priced) == 9, [name for name, _ in priced]
     for name, statement in priced:
         assert "UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget)," in flat(
             statement), f"{name} does not say what the empire tree took off its price"

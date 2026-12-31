@@ -191,14 +191,17 @@ def spell_increases_by_whether_they_stand_alone(rows: list[dict[str, str]], key:
     return alone, paired
 
 
-def test_the_only_implicits_on_spell_damage_are_the_wands_and_the_staffs():
-    """Both implicits on the stat stand alone, as every gear line does."""
+def test_the_only_implicits_on_spell_damage_are_the_wands_the_staffs_and_the_codexs():
+    """Every implicit on the stat stands alone, as every gear line does. The Codex is a relic of the 126 bases of
+    2026-12-30 (the owner's page: "+14 → 35% spell damage"), so its line raises the whole hit of a spell as the Wand's
+    does. The four later wands and the four later staffs carry other second stats and none on this one."""
     found = {}
     for row in read(ITEM_BASES):
         for index in (1, 2):
             if row[f"Implicit{index}Stat"] == "spell_damage":
                 found[row["Name"]] = (row[f"Implicit{index}Kind"], float(row[f"Implicit{index}Value"]))
-    assert found == {"Weapon_Wand": ("increased", 18.0), "Weapon_Staff": ("increased", 32.0)}
+    assert found == {"Weapon_Wand": ("increased", 18.0), "Weapon_Staff": ("increased", 32.0),
+                     "Relic_Codex": ("increased", 35.0)}
 
 
 def test_the_rolled_spell_damage_affix_exists_and_no_hybrid_affix_has_a_spell_half():

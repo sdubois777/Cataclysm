@@ -428,8 +428,10 @@ def read_weapon(constants: dict[str, str]) -> dict:
     applies the two-handed multiplier. `GiveStartingWeapon` builds the item at
     gear level 0 with no affixes, so the Greataxe's stated 72 attack damage is
     not 72 in a player's hands. `docs/Cataclysm_GDD_v2.md` states the rule:
-    "Gear upgrade level multiplies an implicit exactly as it multiplies an
-    affix, so the values below are the fully upgraded ones."
+    "A built-in stat is a whole number at +0, and gear upgrade level multiplies
+    it as it multiplies an affix, 2.5 times from +0 to +10". (Until the 126
+    bases of 2026-12-30 the document's table showed the stated +10 figures; it
+    shows the worn ones at +0 and at +10 now.)
     """
     path = DATA / "ItemBases.csv"
     if not path.is_file():

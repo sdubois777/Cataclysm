@@ -143,6 +143,11 @@ struct CATACLYSM_API FCataclysmCityUpgradeOffer
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	bool bRaiseShortOfGold = false;
 
+	/** Whether the run's tier is all that stops it: `RaiseRefusal` is then "Level 2 opens in tier 2.", which the button
+	 *  says where the price stood (`ECataclysmCityUpgradeResult::LevelNotOpenYet`, 2026-12-30). */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bRaiseLevelNotOpenYet = false;
+
 	/** What it costs (`PriceIn` at the raised tier) and the days it takes (`BuildDaysIn` at that tier). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int64 RaisePrice = 0;
@@ -154,7 +159,7 @@ struct CATACLYSM_API FCataclysmCityUpgradeOffer
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int64 RaiseOwedIfBought = 0;
 
-	/** Why it cannot be raised, or empty when it can: "Already at tier 3." among the run's own words. */
+	/** Why it cannot be raised, or empty when it can: "Already at level 3." among the run's own words. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	FString RaiseRefusal;
 
@@ -364,10 +369,10 @@ public:
 	static FString RushButtonTextFor(const FCataclysmCityUpgradeOffer& Offer);
 
 	/**
-	 * The words on a held upgrade's Raise button, issue #1265: "Raise to tier 2: removes 50% of this city's dungeons
+	 * The words on a held upgrade's Raise button, issue #1265: "Raise to level 2: removes 50% of this city's dungeons
 	 * when built  --  20,000 gold, 12 days to build"; on credit, "... 20,000 gold on credit, 1,000 owed, 12 days to
 	 * build"; when gold is all that stops it, "...  --  Costs 20,000 gold; 5,000 more needed."; and otherwise
-	 * "Raise  --  " and the reason, "Already at tier 3." among them.
+	 * "Raise  --  " and the reason, "Already at level 3." among them.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FString RaiseButtonTextFor(const FCataclysmCityUpgradeOffer& Offer);

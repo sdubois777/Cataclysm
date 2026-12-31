@@ -289,6 +289,16 @@ public:
 	/** A later blow into it: hot again, a little deeper, and as large as both reach. It then closes when the last of them ends. */
 	void StrikeAgain(const FVector& OnTheFloor, float RadiusCm);
 
+	/**
+	 * How brightly it goes on glowing once the heat of the blow that opened it is gone, as a share of its brightest: for ground that grows hotter
+	 * while it lies open. The veins stay as thin as they are; what changes is their heat, from a dull dark brown to pale.
+	 */
+	void GlowAs(float Share);
+	/** The share it was last told to glow at; 1 for ground nobody told. */
+	float GlowsAs() const { return GlowShare; }
+	/** What the dimmest of that still shows of the material's `Stays`: dark red lines. At 0.1, until 2026-12-30, they were brown and hardly lines. */
+	static constexpr float DimmestGlow = 0.2f;
+
 	/** How many blows hold it open. */
 	int32 HeldOpenBy() const { return Holds; }
 
@@ -351,6 +361,9 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+
+	/** See `GlowAs`. */
+	float GlowShare = 1.0f;
 
 	/** Where dust rises as it shuts, and how wide. */
 	struct FSettles

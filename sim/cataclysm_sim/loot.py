@@ -1134,8 +1134,9 @@ def roll_slot(rng) -> str:
     in eleven.
 
     UNIFORM OVER SLOTS RATHER THAN OVER BASES, and the two are different
-    answers. There are 14 weapon bases against four for most slots, so drawing
-    uniformly from all 55 bases would make a weapon a quarter of every drop.
+    answers. There are 70 weapon bases against six for every other
+    slot, so drawing uniformly from all 130 bases would make a weapon more than
+    half of every drop. (14 against four, and a quarter, until 2026-12-30.)
 
     AND IT IS NOT THE SAME AS UNIFORM OVER WORN POSITIONS EITHER, which is the
     part worth knowing. `affixes.GEAR_SLOTS` maps each slot to how many are
@@ -1151,6 +1152,36 @@ def roll_slot(rng) -> str:
     it is this one function.
     """
     return rng.choice(SLOTS_A_DROP_CAN_BE)
+
+
+def roll_base(slot: str, rng):
+    """Which base a drop for this slot is.
+
+    THE WEAPON TYPE FIRST, THEN THE BASE, EACH AN EVEN PICK: the owner's page
+    of 2026-12-30, decision 4, "the game picks the item slot first, for a
+    weapon then the weapon type, and only then the base. Each step is an even
+    pick, so all 14 weapon types stay equally common." A type with more bases
+    than another is therefore no more common than it, and one certain weapon
+    base is 1 drop in 11 x 14 x 5 = 770.
+
+    EVERY BASE OF A SLOT, OR OF A WEAPON TYPE, IS EQUALLY LIKELY, decided by
+    the project owner on 2026-08-18. They are alternatives rather than a ladder
+    -- a Helm grants armour, a Hood evasion, a Circlet energy shield -- so none
+    of them is the good one to hold out for, and weighting them would be saying
+    otherwise. Path of Exile and Diablo both gate WHICH bases can appear by
+    area or item level; this design gates the same thing through rarity and the
+    difficulty tier instead, and every base drops from tier 1.
+
+    One draw for a slot with no weapon types, two for the Weapon slot. The
+    game's `UCataclysmDropRoll::RollBase`.
+    """
+    bases = af.bases_for(slot)
+    types = tuple(dict.fromkeys(
+        base.weapon_type for base in bases if isinstance(base, af.WeaponBase)))
+    if len(types) > 1:
+        chosen = rng.choice(types)
+        bases = tuple(base for base in bases if base.weapon_type == chosen)
+    return rng.choice(bases)
 
 
 def _a_hybrid_rolls_tier_three_at_the_least(affix, tier: int) -> int:
@@ -1191,15 +1222,8 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
     given = rarity is not None
     rarity = rarity if given else roll_rarity(tier, magic_find, rng)
 
-    # EVERY BASE IN THE SLOT IS EQUALLY LIKELY, decided by the project owner on
-    # 2026-08-18. The bases in a slot are alternatives rather than a ladder --
-    # a Helm grants armour, a Hood evasion, a Circlet energy shield -- so none
-    # of them is the good one to hold out for, and weighting them would be
-    # saying otherwise. Path of Exile and Diablo both gate WHICH bases can
-    # appear by area or item level; this design gates the same thing through
-    # rarity and the difficulty tier instead, and leaves the choice within a
-    # slot flat.
-    base = rng.choice(af.bases_for(slot))
+    # THE WEAPON TYPE, THEN THE BASE, EACH AN EVEN PICK (`roll_base`).
+    base = roll_base(slot, rng)
 
     prefixes, suffixes = split_for_a_drop(af.affix_slots_for(rarity), rng)
 

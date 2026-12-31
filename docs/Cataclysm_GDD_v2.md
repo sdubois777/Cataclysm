@@ -3176,7 +3176,7 @@ Reaper cannot be maddened**: it attacks the player and nobody else, so a madness
 
   
 
-**A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second and the Void Spear's Axis at 3, from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it. The same holds for every steady pull on the player: the wells of a Void dungeon, the Harvest and the Reaping of the Death boss, the pull and the drag of the Void Nexus, and a chasm of Those in the Dark. A steady pull moves the body and does not turn it: a player who attacks inside one goes on facing their aim (2026-12-30; a single push, pull or throw still ends that). The project owner, 2026-12-22, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
+**A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second and the Void Spear's Axis at 3, from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it. The same holds for every steady pull on the player: the wells of a Void dungeon, the Harvest and the Reaping of the Death boss, the pull and the drag of the Void Nexus, a chasm of Those in the Dark, and the chains of a Nailer. A steady pull moves the body and does not turn it: a player who attacks inside one goes on facing their aim (2026-12-30; a single push, pull or throw still ends that). The project owner, 2026-12-22, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
 
   
 
@@ -3311,12 +3311,21 @@ crafting bench promotes the piece. A model that tracked rarity would therefore
 change shape on the bench, in the player's hands, without the item having become
 a different object.
 
-**It also sets the model count.** There are 55 item bases, 14 of them weapon
-types and the rest armour and jewellery slots. Rarity-per-model would multiply
+**It also sets the model count.** There are
+130 item bases, 70 of them weapons of the 14 weapon types and the rest armour
+and jewellery. Rarity-per-model would multiply
 that by the eight tiers. The base alone determines it, so the number of gear
-models this project has to produce is 55.
+models this project has to produce is 130. It was 55 until 2026-12-30, when
+every armour and jewellery type got six bases and every weapon type five (Item
+Bases and Implicits).
 
-**Named sets are not an exception, and 55 is the whole model count.** This
+**Until a base has a model of its own, a weapon is held with the model its weapon
+type had before**: a Falchion with the Sword's, at the Sword's grip, and a
+Cestus, like the Fist, with none. The owner's order of 2026-12-30: "A new weapon
+base is held with the model of its type's present base and is thrown when its
+type is thrown"; own models come with the gear models later.
+
+**Named sets are not an exception, and 130 is the whole model count.** This
 paragraph used to say that a named set was the one thing that bought bespoke
 geometry, and that adding a set was a decision to fund ten or more models. That
 followed from sets being items. **The project owner ruled on 2026-09-08 that a set
@@ -3411,11 +3420,15 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**Every slot is equally likely, and every base within it.** A drop rolls one of the eleven slots with the same chance each, then one of that slot's bases with the same chance each. A Head drop is a Helm, a Hood, a Circlet or a Visage with the same chance each.
+**Every slot is equally likely, then every weapon type, then every base.** A drop rolls one of the eleven slots with the same chance each. A weapon then rolls one of the 14 weapon types with the same chance each. Last it rolls one of the bases of that slot, or of that weapon type, with the same chance each. A Head drop is a Helm, a Hood, a Circlet, a Visage, a Diadem or a Casque with the same chance each; a weapon is a sword one time in fourteen, and a sword is a Sword, a Broadsword, a Falchion, a Flayer or a Rune Sword with the same chance each. The owner approved this order with the 126 bases on 2026-12-30: "the game picks the item slot first, for a weapon then the weapon type, and only then the base. Each step is an even pick, so all 14 weapon types stay equally common." Until then a weapon rolled one of the 14 weapon bases, which was the same thing while each type had one.
 
   
 
-**Uniform over slots is not the same as uniform over bases**, and the difference matters. There are 14 weapon bases against four for most slots, so drawing from all 55 bases would make a weapon a quarter of every drop. It is also not the same as uniform over WORN POSITIONS: a character wears eight rings and one of everything else, so one drop in eleven being a Ring means each ring position fills about an eighth as often as the helmet does. That is a consequence of the rule rather than a defect in it. The bases in a slot are alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them is the good one to hold out for, and weighting them would say otherwise. What gates the QUALITY of a drop is its rarity and the difficulty tier, not which base it is.
+**Every base drops from difficulty tier 1 on, and the order is the same wherever an item is made without a wish for one**: a kill, a chest and a dungeon's reward, a merchant's stock and a boss's hoard all roll their items through it. A merchant shows four weapons of four different types and picks each one's base evenly within its type; a hoard's upgrade for a weapon slot is of the worn weapon's type, and picks its base the same way. One certain weapon base is 1 gear drop in 770 (11 slots, 14 types, 5 bases), and one certain base of any other slot 1 in 66 (11 slots, 6 bases).
+
+  
+
+**Uniform over slots is not the same as uniform over bases**, and the difference matters. There are 70 weapon bases against six for every other slot, so drawing from all 130 bases would make a weapon more than half of every drop, and drawing from all 70 weapon bases would only keep the weapon types equally common for as long as each has the same number of bases. It is also not the same as uniform over WORN POSITIONS: a character wears eight rings and one of everything else, so one drop in eleven being a Ring means each ring position fills about an eighth as often as the helmet does. That is a consequence of the rule rather than a defect in it. The bases in a slot are alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them is the good one to hold out for, and weighting them would say otherwise. What gates the QUALITY of a drop is its rarity and the difficulty tier, not which base it is.
 
   
 
@@ -3935,69 +3948,103 @@ The split above says which pool an affix is drawn from. It does not say what an 
 
 ### **Item Bases and Implicits**
 
-Every slot is a **category**, not a single item. Each category contains several **bases**, and each base carries one to three **implicit** stats. An implicit does not roll and cannot be changed. It is what the item **is**, so picking a base commits a character to a defensive layer or an offensive property before any affix is involved.
+Every slot is a **category**, not a single item. Each category contains several **bases**, and each base carries one or two **implicit** stats, its built-in stats. An implicit does not roll and cannot be changed. It is what the item **is**, so picking a base commits a character to a defensive layer or an offensive property before any affix is involved.
 
   
 
-There are 55 bases across the 11 slots. Gear upgrade level multiplies an implicit exactly as it multiplies an affix -- 2.5 times from +0 to +10 -- so the values below are the fully upgraded ones.
+**There are 130 bases across the 11 slots: six for each of the ten armour and jewellery slots, and five for each of the 14 weapon types.** There were 55 until 2026-12-30, four or five a slot and one for each weapon type. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter when gearing." The owner read the page of all 126 with their numbers on 2026-12-30 and answered its three questions "Yes, all three". The same evening they said yes to four more, the Casque, the Shawl, the Wrappings and the Footwraps, so that every armour slot has six: "ok, your recommendations on the bases work for me". `docs/DECISIONS.md` has both entries of that day.
+
+  
+
+**What a base is, and is not.**
+
+- **Its built-in stats and nothing else.** A base favours no random stat: every helmet can roll everything a helmet can roll. Several bases give a stat their slot can never roll, which is what makes them worth hunting: cooldown reduction on a helmet, block chance on a belt.
+- **No base is a better version of another.** Every base drops from difficulty tier 1 on, and none is outgrown. Upgrading the piece is what makes its built-in stats grow.
+- **On a weapon, everything but the built-in stats belongs to the weapon type**: the attack rate, the basic attack and its reach, the sub-type, the damage type limit, the skills and the cells it takes in the bag. `tools/generate_datatables.py` refuses a base that differs from its type in one of them.
+- **The new axes, greatswords and warhammers hit 11 to 13% less hard** than the Axe, the Greatsword and the Warhammer, and carry a second built-in stat for it. Those three are untouched and stay the hardest hitters of their types.
+- **The 55 bases of before all stay, with their names.** Three weak ones are stronger, the Mantle, the Epaulets and the Cord, and none is weaker. A saved item holds its base's name and reads its built-in stats from the table, so everything a player owns keeps its base and is at least as good as before.
+- **The forge turns a piece into another base of its kind**, Change Base, for 2 forge days, 500 base gold and 10 residue, and keeps everything else on it. Section VII's "What a Player Can Do at the Forge" has the rule.
+
+  
+
+**How to read the tables.** "+80 → 200" is 80 on a new piece and 200 on the same piece at +10. A built-in stat is a whole number at +0, and gear upgrade level multiplies it as it multiplies an affix, 2.5 times from +0 to +10, to the nearest whole number. A two-handed weapon's numbers are shown as worn, with its doubling counted. Penetration ignores that much of an enemy's resistance. Bold names are the 55 bases of before 2026-12-30.
 
   
 
 #### **Armor and Jewelry Bases**
 
-| Base | Implicit |
-| :-- | :-- |
-| **Head** — Helm | 200 armor |
-| Hood | 4 evasion |
-| Circlet | 55 maximum energy shield |
-| Visage | 70 maximum health, 4 crowd control resistance |
-| **Chest** — Cuirass | 440 armor |
-| Jerkin | 8 evasion |
-| Vestment | 120 maximum energy shield |
-| Hauberk | 180 maximum health |
-| Carapace | 220 armor, 90 maximum health |
-| **Shoulders** — Pauldrons | 165 armor |
-| Mantle | 3.5 evasion |
-| Epaulets | 1.1 health regeneration |
-| Spaulders | 11 retaliation |
-| **Gloves** — Gauntlets | 130 armor |
-| Grips | 9% increased attack speed |
-| Handwraps | 5 critical strike chance |
-| Vambraces | 12 flat damage |
-| **Pants** — Greaves | 250 armor |
-| Leggings | 5 evasion |
-| Kilt | 130 maximum health |
-| Trousers | 65 maximum energy shield |
-| **Boots** — Sabatons | 145 armor, 5% increased movement speed |
-| Treads | 12% increased movement speed |
-| Striders | 3 evasion, 8% increased movement speed |
-| Sollerets | 80 maximum health, 6% increased movement speed |
-| **Belt** — Girdle | 130 maximum health |
-| Sash | 60 maximum mana |
-| Cord | 1.3 health regeneration |
-| Cinch | 150 armor |
-| **Ring** — Band | 10 flat damage |
-| Signet | 16 critical strike multiplier |
-| Loop | 60 maximum health |
-| Circle | 30 maximum mana, 0.5 mana regeneration |
-| **Necklace** — Amulet | 60 maximum mana |
-| Pendant | 6 critical strike chance |
-| Torc | 95 maximum health |
-| Locket | 55 maximum energy shield |
-| **Relic** — Idol | 28 critical strike multiplier |
-| Fetish | 10% increased area of effect |
-| Reliquary | 10% increased cooldown reduction |
-| Effigy | 10% increased damage over time frequency |
+| Slot | Base | Built in, at +0 → at +10 | For whom |
+| :-- | :-- | :-- | :-- |
+| Head | **Helm** | +80 → 200 armor | you stand in front and take hits |
+|  | **Hood** | +2 → 5% evasion | you would rather not be hit at all |
+|  | **Circlet** | +22 → 55 energy shield, +4 → 10 shield refill a second | your energy shield is your life |
+|  | **Visage** | +28 → 70 health, +2 → 5% crowd control resistance | big health, and you hate being stunned |
+|  | Diadem | +3 → 8% cooldown reduction, +10 → 25 mana | your best skill is always on cooldown |
+|  | Casque | +40 → 100 armor, +14 → 35 health | half armor, half health, for a build with neither |
+| Chest | **Cuirass** | +176 → 440 armor | as much armor as one piece can hold |
+|  | **Jerkin** | +3 → 8% evasion | dodging builds |
+|  | **Vestment** | +48 → 120 energy shield, +10 → 25 shield refill a second | energy shield builds |
+|  | **Hauberk** | +72 → 180 health | as much health as one piece can hold |
+|  | **Carapace** | +88 → 220 armor, +36 → 90 health | half armor, half health, for a build with neither |
+|  | Bonecoat | +36 → 90 health, +6 → 15% minion health | you lead minions and want them to live |
+| Shoulders | **Pauldrons** | +66 → 165 armor | armor builds |
+|  | **Mantle** | +2 → 5% evasion | dodging builds |
+|  | **Epaulets** | +3 → 8 health a second | long fights without a break |
+|  | **Spaulders** | 4 → 10% of each hit thrown back | you want to be hit and pay it back |
+|  | Amice | +20 → 50 energy shield, +4 → 10 shield refill a second | energy shield builds |
+|  | Shawl | +10 → 25% minion damage | minion builds |
+| Gloves | **Gauntlets** | +52 → 130 armor | tanks who give up damage here |
+|  | **Grips** | +4 → 10% attack speed | basic attacks and spinning skills |
+|  | **Handwraps** | +2 → 5% critical chance | critical strike builds |
+|  | **Vambraces** | +5 → 13 damage | everyone early, and big slow hits |
+|  | Bindings | +10 → 25% minion damage | minion builds |
+|  | Cerements | +4 → 10% damage over time | burn, bleed and poison builds |
+| Pants | **Greaves** | +100 → 250 armor | armor builds |
+|  | **Leggings** | +2 → 5% evasion | dodging builds |
+|  | **Kilt** | +52 → 130 health | health builds |
+|  | **Trousers** | +26 → 65 energy shield, +5 → 13 shield refill a second | energy shield builds |
+|  | Faulds | 2 → 5% less damage taken | you have plenty of armor and health already |
+|  | Wrappings | +26 → 65 health, +6 → 15% minion health | you lead minions and want them to live |
+| Boots | **Sabatons** | +58 → 145 armor, +2 → 5% movement speed | armor builds |
+|  | **Treads** | +5 → 13% movement speed | speed above all |
+|  | **Striders** | +1 → 3% evasion, +3 → 8% movement speed | dodging builds |
+|  | **Sollerets** | +32 → 80 health, +2 → 5% movement speed | health builds |
+|  | Slippers | +16 → 40 mana, +3 → 8% movement speed | casters who run dry |
+|  | Footwraps | +2 → 5% movement speed, +3 → 8% minion attack speed | minion builds |
+| Belt | **Girdle** | +52 → 130 health | health builds |
+|  | **Sash** | +24 → 60 mana | mana for auras and costly skills |
+|  | **Cord** | +4 → 10 health a second | long fights without a break |
+|  | **Cinch** | +60 → 150 armor | armor builds |
+|  | Baldric | +3 → 8% block chance | shield bearers, block builds |
+|  | Purse | +6 → 15% magic find | treasure hunters |
+| Ring | **Band** | +4 → 10 damage | anyone who hits; strongest early |
+|  | **Signet** | +6 → 15% critical damage | critical strike builds, late |
+|  | **Loop** | +24 → 60 health | anyone who dies too often |
+|  | **Circle** | +12 → 30 mana, +1 → 3 mana a second | casters who run dry |
+|  | Coil | +8 → 20% minion damage | minion builds |
+|  | Halo | +16 → 40 energy shield, +3 → 8 shield refill a second | energy shield builds |
+| Necklace | **Amulet** | +24 → 60 mana | mana for auras and costly skills |
+|  | **Pendant** | +2 → 5% critical chance | critical strike builds |
+|  | **Torc** | +38 → 95 health | health builds |
+|  | **Locket** | +22 → 55 energy shield, +4 → 10 shield refill a second | energy shield builds |
+|  | Talisman | +4 → 10% minion attack speed | minion builds |
+|  | Charm | +4 → 10% longer damage over time | burn, bleed and poison builds |
+| Relic | **Idol** | +11 → 28% critical damage | critical strike builds |
+|  | **Fetish** | +4 → 10% area | you fight whole packs at once |
+|  | **Reliquary** | +4 → 10% cooldown reduction | your best skill is always on cooldown |
+|  | **Effigy** | +4 → 10% faster damage over time | burn, bleed and poison builds |
+|  | Totem | +14 → 35% minion damage | minion builds |
+|  | Codex | +14 → 35% spell damage | spell casters |
 
   
 
-**Every slot offers at least three bases**, or picking one would not be a choice.
+**Every slot of armour and jewellery offers six bases**, so picking one is a choice, and each of the six looks the gear is made in can be a whole outfit.
 
   
 
 #### **Weapon Bases**
 
-A weapon carries two things no other item has: a physical **sub-type**, and a limit on **how many damage types it can hold**.
+A weapon carries two things no other item has: a physical **sub-type**, and a limit on **how many damage types it can hold**. Both belong to its weapon type, with its hands and its attack rate.
 
   
 
@@ -4005,22 +4052,105 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 
   
 
-| Base | Hands | Sub-Type | Max Damage Types | Attacks/sec | Implicit |
-| :-- | :-: | :-: | :-: | :-: | :-- |
-| Sword | 1 | Slashing | 4 | 1.30 | 40 flat damage, 5% increased attack speed |
-| Dagger | 1 | Piercing | 4 | 1.50 | 26 flat damage, 8 critical strike chance |
-| Axe | 1 | Slashing | 4 | 1.25 | 46 flat damage |
-| Fist | 1 | Blunt | 4 | 1.45 | 30 flat damage, 10% increased attack speed |
-| Wand | 1 | Magic | 4 | 1.35 | 38 flat damage, 18% increased spell damage |
-| Whip | 1 | Slashing | 4 | 1.40 | 32 flat damage, 12% increased area of effect |
-| Shield | 1 | Blunt | 4 | 1.20 | 12 block chance, 260 armor |
-| Crossbow | 1 | Piercing | 4 | 1.35 | 38 flat damage, 20 critical strike multiplier |
-| Greatsword | 2 | Slashing | 8 | 1.25 | 78 flat damage |
-| Greataxe | 2 | Slashing | 8 | 1.28 | 72 flat damage, 22 critical strike multiplier |
-| Spear | 2 | Piercing | 8 | 1.35 | 64 flat damage, 6 penetration |
-| Staff | 2 | Magic | 8 | 1.30 | 66 flat damage, 32% increased spell damage |
-| Two-Handed Crossbow | 2 | Piercing | 8 | 1.30 | 66 flat damage, 7 critical strike chance |
-| Warhammer | 2 | Blunt | 8 | 1.20 | 84 flat damage |
+| Weapon type | Hands | Sub-Type | Max Damage Types | Attacks/sec |
+| :-- | :-: | :-: | :-: | :-: |
+| Sword | 1 | Slashing | 4 | 1.30 |
+| Dagger | 1 | Piercing | 4 | 1.50 |
+| Axe | 1 | Slashing | 4 | 1.25 |
+| Fist | 1 | Blunt | 4 | 1.45 |
+| Wand | 1 | Magic | 4 | 1.35 |
+| Whip | 1 | Slashing | 4 | 1.40 |
+| Shield | 1 | Blunt | 4 | 1.20 |
+| Crossbow | 1 | Piercing | 4 | 1.35 |
+| Greatsword | 2 | Slashing | 8 | 1.25 |
+| Greataxe | 2 | Slashing | 8 | 1.28 |
+| Spear | 2 | Piercing | 8 | 1.35 |
+| Staff | 2 | Magic | 8 | 1.30 |
+| Two-Handed Crossbow | 2 | Piercing | 8 | 1.30 |
+| Warhammer | 2 | Blunt | 8 | 1.20 |
+
+  
+
+**Each weapon type has five bases.** The first of each is the one the type had before, and it is the one a weapon type stands for wherever no item is named: a new character's weapon, a film's, a practice command's. A skill's damage reads the weapon that is worn.
+
+  
+
+| Weapon type | Base | Built in, at +0 → at +10 | For whom |
+| :-- | :-- | :-- | :-- |
+| Sword | **Sword** | +16 → 40 damage, +2 → 5% attack speed | steady, quick basic attacks |
+|  | Broadsword | +16 → 40 damage, +3 → 8% area | packs |
+|  | Falchion | +16 → 40 damage, +4 → 10% critical damage | critical strikes |
+|  | Flayer | +16 → 40 damage, +3 → 8% damage over time | bleed and burn |
+|  | Rune Sword | +16 → 40 damage, +2 → 5% cooldown reduction | skills over basic attacks |
+| Dagger | **Dagger** | +10 → 25 damage, +3 → 8% critical chance | critical strikes |
+|  | Stiletto | +10 → 25 damage, +2 → 5% penetration | enemies with high resistances |
+|  | Kris | +10 → 25 damage, +6 → 15% damage over time | poison and burn |
+|  | Dirk | +10 → 25 damage, +4 → 10% attack speed | pure speed |
+|  | Athame | +10 → 25 damage, +4 → 10% cooldown reduction | skills and traps more often |
+| Axe | **Axe** | +18 → 45 damage | the hardest single one-handed hit |
+|  | Hatchet | +16 → 40 damage, +2 → 5% attack speed | faster basic attacks |
+|  | Cleaver | +16 → 40 damage, +3 → 8% damage over time | bleed |
+|  | Bearded Axe | +16 → 40 damage, +1 → 3% penetration | enemies with high resistances |
+|  | Reaver | +16 → 40 damage, 1 → 3% of damage back as health | healing while you fight |
+| Fist | **Fist** | +12 → 30 damage, +4 → 10% attack speed | pure speed |
+|  | Knuckles | +12 → 30 damage, +8 → 20% critical damage | critical strikes |
+|  | Claws | +12 → 30 damage, +5 → 13% damage over time | bleed and burn |
+|  | Cestus | +12 → 30 damage, +4 → 10% area | packs |
+|  | Blood Wraps | +12 → 30 damage, 1 → 3% of damage back as health | healing while you fight |
+| Wand | **Wand** | +15 → 38 damage, +7 → 18% spell damage | pure spell damage |
+|  | Bone Wand | +15 → 38 damage, +8 → 20% minion damage | minions |
+|  | Focus Wand | +15 → 38 damage, +8 → 20% critical damage | critical strikes |
+|  | Ember Wand | +15 → 38 damage, +5 → 13% damage over time | burning ground and burns |
+|  | Siphon Wand | +15 → 38 damage, 1 → 3% of damage back as mana | never out of mana |
+| Whip | **Whip** | +13 → 33 damage, +5 → 13% area | packs |
+|  | Scourge | +13 → 33 damage, +5 → 13% damage over time | bleed and burn |
+|  | Barbed Lash | +13 → 33 damage, 1 → 3% of damage back as health | healing while you fight |
+|  | Chain Whip | +13 → 33 damage, +2 → 5% penetration | enemies with high resistances |
+|  | Quicklash | +13 → 33 damage, +4 → 10% attack speed | pure speed |
+| Shield | **Shield** | +5 → 13% block chance, +104 → 260 armor | block and armor in balance |
+|  | Tower Shield | +3 → 8% block chance, +160 → 400 armor | armor first |
+|  | Buckler | +4 → 10% block chance, +3 → 8% evasion | dodge first, block second |
+|  | Spiked Shield | +4 → 10% block chance, 6 → 15% of each hit thrown back | pay back every hit |
+|  | Kite Shield | +4 → 10% block chance, +40 → 100 health | health builds |
+| Crossbow | **Crossbow** | +15 → 38 damage, +8 → 20% critical damage | critical strikes |
+|  | Repeater | +15 → 38 damage, +3 → 8% attack speed | faster shots |
+|  | Arbalest | +15 → 38 damage, +2 → 5% penetration | enemies with high resistances |
+|  | Barbed Crossbow | +15 → 38 damage, +5 → 13% damage over time | bleed and poison |
+|  | Trapper's Crossbow | +15 → 38 damage, +3 → 8% cooldown reduction | traps and skills more often |
+| Greatsword | **Greatsword** | +62 → 155 damage | the plain hard hit |
+|  | Claymore | +54 → 135 damage, +6 → 15% area | packs |
+|  | Flamberge | +54 → 135 damage, +6 → 15% damage over time | bleed and burn |
+|  | Executioner's Sword | +54 → 135 damage, +8 → 20% critical damage | critical strikes |
+|  | Zweihander | +54 → 135 damage, +4 → 10% attack speed | a faster swing |
+| Greataxe | **Greataxe** | +58 → 145 damage, +18 → 45% critical damage | critical strikes |
+|  | Headsman's Axe | +58 → 145 damage, +4 → 10% penetration | enemies with high resistances |
+|  | Moon Axe | +58 → 145 damage, +10 → 25% area | packs |
+|  | Bonecleaver | +58 → 145 damage, +16 → 40% minion damage | fights beside minions |
+|  | Gorefeast | +58 → 145 damage, 2 → 5% of damage back as health | healing while you fight |
+| Spear | **Spear** | +52 → 130 damage, +4 → 10% penetration | enemies with high resistances |
+|  | Partisan | +52 → 130 damage, +10 → 25% area | packs |
+|  | Harpoon | +52 → 130 damage, +10 → 25% damage over time | bleed and burn |
+|  | Pike | +52 → 130 damage, +16 → 40% critical damage | critical strikes |
+|  | Glaive | +52 → 130 damage, +6 → 15% attack speed | faster thrusts |
+| Staff | **Staff** | +52 → 130 damage, +26 → 65% spell damage | pure spell damage |
+|  | Crook | +52 → 130 damage, +20 → 50% minion damage | minions |
+|  | Censer Staff | +52 → 130 damage, +12 → 30% damage over time | burn and poison |
+|  | Crosier | +52 → 130 damage, +10 → 25% area | packs |
+|  | Runestaff | +52 → 130 damage, +8 → 20% cooldown reduction | your best skill is always on cooldown |
+| Two-Handed Crossbow | **Two-Handed Crossbow** | +52 → 130 damage, +6 → 15% critical chance | critical strikes, low chance so far |
+|  | Windlass Crossbow | +52 → 130 damage, +6 → 15% attack speed | faster shots |
+|  | Siege Crossbow | +52 → 130 damage, +10 → 25% area | packs |
+|  | Rampart Crossbow | +52 → 130 damage, +4 → 10% penetration | enemies with high resistances |
+|  | Wallbow | +52 → 130 damage, +16 → 40% critical damage | critical strikes, already high chance |
+| Warhammer | **Warhammer** | +68 → 170 damage | the hardest-hitting weapon of all |
+|  | Maul | +60 → 150 damage, +6 → 15% area | packs |
+|  | Ram's Head | +60 → 150 damage, +2 → 5% penetration | enemies with high resistances |
+|  | Morning Star | +60 → 150 damage, +6 → 15% damage over time | burn and bleed |
+|  | Bell Hammer | +60 → 150 damage, +4 → 10% cooldown reduction | skills over basic attacks |
+
+  
+
+**A weapon base is held with the model of its weapon type** until it has one of its own (Item Rarities, "It also sets the model count"), and a skill that throws, buries or plants the weapon shows that model.
 
   
 
@@ -4048,7 +4178,7 @@ These are the most once every pairing the design allows has its skills. Until th
 
 ### **A Two-Handed Weapon Is Worth Double, Per Implicit and Per Affix**
 
-A two-handed weapon multiplies **both** its implicit values and every affix rolled on it by **2**. The values in the table above are the stated ones; a Greatsword therefore supplies 156 flat damage, and a flat damage affix on it is worth twice what the same affix is worth on an Axe.
+A two-handed weapon multiplies **both** its implicit values and every affix rolled on it by **2**. The weapon table above shows a two-handed weapon's built-in stats as worn, with the doubling counted: a Greatsword supplies 62 flat damage at +0 and 155 at +10, and a flat damage affix on it is worth twice what the same affix is worth on an Axe. (This sentence said "the stated ones ... 156" until the 126 bases of 2026-12-30; 156 was twice the 78 the sheet states, and the game has given 155 since each implicit became a whole number at +0, issue #2883: 31 at +0 for one hand, doubled, times 2.5.)
 
   
 
@@ -4576,7 +4706,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 ## **What a Player Can Do at the Forge**
 
-Nineteen operations, and Combine. Each names the material it consumes, the residue it adds to
+Twenty operations, and Combine. Each names the material it consumes, if any, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
 applied. Every day in the table is a forge day: the run spends a fifth of a craft's forge days, rounded, and at least one (above).
 
@@ -4593,6 +4723,7 @@ applied. Every day in the table is a forge day: the run spends a fifth of a craf
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
 | Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Built by crafting slice 3; before it the forge charged the current tier's days and had no learned cap |
 | Chosen Enchantment | Aetherial Shard | 10 | 4 | Adds the enchantment the player chooses, from those learned by dismantling, with a drawback drawn as a drop draws it. The same pieces as Imprint Enchantment. 1,000 base gold, its 4 days at the sheet's 250 a day. A judgement to tune (issue #2919, crafting slice 4) |
+| Change Base | None | 10 | 2 | Turns a piece into another base of its slot, a weapon into another base of its weapon type. Everything else on the piece is kept. 500 base gold, its 2 days at the sheet's 250 a day (the owner, 2026-12-30; below) |
 | Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments. An affix below tier 3 never becomes a hybrid, which starts there (issue #2915) |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
@@ -4625,6 +4756,17 @@ Purified Essence halves what has already accumulated.
 - base upgrade stones by rarity, by the owner's wish that shattering drops should help farm stones: 0.025 to Masterful, then 0.05, 0.1, 0.2 and 0.4. Each is a material tier's stone, rolled as a material drop rolls one with the player's magic find, and held at the best stone the piece's own tier can drop.
 
 Each fractional yield gives its whole part and one more with the fraction's chance, drawn from the run's seed and the day. Salvage Protocol (2.5% a point) and Disassembly Expert (20% on Masterful and above, the owner's text of 2026-12-17) raise the drawn yields and never the refund. A worn piece and the weapon made at creation are not dismantled.
+
+  
+
+**Change Base turns a piece into another base of its kind, and keeps everything else.** The owner, 2026-12-30, "Yes, all three", to the page of 126 bases whose third question was whether the forge should do this for days and gold, with the random stats kept. `docs/DECISIONS.md` has the entry.
+
+- **Which bases.** Another base of the piece's slot, and for a weapon of its weapon type: a Helm becomes a Hood, a Circlet, a Visage or a Diadem, a Greatsword a Claymore, and never a Sword. The base the piece has cannot be chosen.
+- **What changes.** The base, so the piece's name and its built-in stats, read at the piece's own upgrade level. A +10 Greatsword's 155 attack damage becomes a +10 Claymore's 135 with 15% increased area of effect.
+- **What is kept.** The rarity, every affix with its tier and roll, the enchantments and so a set piece's set, the sockets and gems, the damage types, the upgrade level, the residue it had, and its place: a piece worn while it changes is worn on, and a carried one stays in its cell.
+- **What it costs.** No material. 10 residue, 2 forge days and 500 base gold, so one day of the run and 500 gold on a piece with no residue at tier 1. The residue's gold and days, the tier's gold, a Chaos Stabilizer, Tainted Shards and the empire tree's forge nodes act on it as on every other craft, and a day it takes can end a dungeon's time.
+- **What it refuses.** A base of another slot or weapon type, the base the piece has, and too little gold. A worn piece whose change would cross the Consumption Threshold asks first, as every craft does.
+- **On the screen.** The Forge tab's last group, CHANGE BASE, lists every base the chosen piece can become at once: the line "Base now: Helm: +80 to armor", then each other base with its price and days, and under it its built-in stats at this piece's level beside today's, as "+2% to evasion, new; loses +80 to armor" or "+54 to attack damage, down 8". One press chooses a base and the confirm button makes it. With too little gold, one line under the heading says so and the bases are greyed with their price.
 
   
 
@@ -4833,6 +4975,10 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 A floor is **one level of the dungeon**: a single connected space with one entrance and one stairwell down, themed by the dungeon's Cataclysm and by its type and sub-type. A floor should take an efficient player between two and five minutes, including finding the stairs. One floor costs one day of empire time to begin with, which is why a floor is a substantial space rather than a single room.
 
 **That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **A walk is a whole number of days**: what the reductions leave is rounded to the nearest day, a half rounded up, and each floor is charged whole days that add up to that figure, so some floors of a shortened walk cost none. A dungeon's resolve timer is rounded to a whole number of days where it is rolled. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't." The shortest walk is half the dungeon's starting depth, rounded up, the owner's ruling of 2026-12-17, so an invested player can run a fifty floor dungeon in twenty-five days; only the empire tree's The Last Stand option goes below that, to one day in a city within 7 days of falling. A fifty floor dungeon made quicker to walk is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
+
+**A dungeon never has fewer than half the floors it started with, rounded up.** The owner, 2026-12-30: "limiting how many floors you can reduce dungeons to". The starting floors are the ones the walk's minimum is counted from: the floors the dungeon rolled, halved first by Tactical Entry when it applies. Everything that removes floors obeys the limit together, the Explorer city upgrade and the empire tree's Collapsed Passages, so a fifty floor dungeon keeps 25 and a five floor dungeon keeps 3. Until then the limit was one floor, and a player with the whole tree from earlier runs walked tier 1 in 22 floors where a fresh character walked 86. A Cow Level, a Rift and a Hollow keep the floors they have, as before, and a dungeon that was on the map before the change keeps its floors.
+
+**Hunting Grounds makes a dungeon stronger instead of shorter.** It stands in the Explorer branch where Charted Shortcuts stood, which removed a floor a point. The owner, 2026-12-30: "So the player could "juice" their dungeons by ramping the number of stronger enemies". For each of its 20 points, 2.5% of a dungeon's ordinary enemies become Elites, Legendaries or Heralds instead, in the proportion those three already have; at 20 points that is half of them. It acts in every dungeon of the empire, on every enemy whose rank is rolled, and a creature placed with a set rank is not touched. Points spent in Charted Shortcuts come back free.
 
   
 
@@ -5485,6 +5631,8 @@ Each city has upgrade slots (3 normally, 2 on Heretic difficulty). Upgrades affe
 
 **A bought upgrade can be raised to tier 2 and then tier 3, in its own slot.** A raise costs the next tier's gold from the City Upgrades sheet, at every difficulty tier (issue #3014), and takes that tier's build days, 12 or 24; the empire tree's build and price nodes, its credit and Rapid Funding's rush act on it as on any build, and it is the city's one build at a time. The upgrade keeps working at its old tier until the raise is finished and works at the new tier from that day. A one-time upgrade fires again at the new tier's full figure when its raise is finished. An upgrade that repairs every N days keeps a repair that was already due, or moves it sooner. A raised maximum replaces the old raise rather than adding to it, and a full city stays full. The cleanse has no tier 2 or 3 and cannot be raised. Ruled by the coordinating session on 2026-11-22 (issue #1265), after looking at how Darkest Dungeon, XCOM 2, Frostpunk and Total War raise a building's level in place.
 
+**Level 2 of an upgrade can be bought from difficulty tier 2, and level 3 from difficulty tier 3.** The city screen says "level" for what this section calls an upgrade's tier ("Raise to level 2", "Already at level 3."), so the word tier is left to the difficulty. The owner's yes of 2026-12-30, with the rule that what a player owns from earlier runs opens with each tier (Empire-Wide Upgrades). One-time upgrades alike. A level that is already built, or being built, keeps working in any tier. The prices stay. Where the price stood, the city screen says "Level 2 opens in tier 2." A run that was being played before that day has every level open until it enters its next tier.
+
   
 
 ## **Empire-Wide Upgrades**
@@ -5632,6 +5780,48 @@ tuning value and is not fixed here. A respec moves an allocation inside one tree
 it is not a route between trees, because the points are scoped to the lethality
 mode that earned them and moving where they sit does not change which mode that
 was.
+
+**One respec is free for every tree that existed on 2026-12-30.** The project
+owner moved seven nodes of the tree that day, so every account's tree and every
+Solo Self-Found character's own tree saved before it has one respec that passes
+no day. It is used before a paid one, and while it is there the button reads
+"Respec: free". A new account and a new character have none.
+
+**A node of the tree works only once the run has reached the tier of its
+circle.** The tree is drawn in four rings, labelled TIER 1 to TIER 4 from the
+centre outwards, and a run has an open tier: its difficulty tier, at most 4. A
+node in a ring beyond the open tier sleeps. It keeps its points and does
+nothing until the run that reaches its tier, and a node that counts the points
+of a branch counts the waking ones only. The four milestones at the centre
+follow their text, "as you enter Tier 1" to "Tier 4", and the four branch
+capstones are of tier 4. The project owner, 2026-12-30, of a character played
+with a full tree: "it's way too easy. I think I got to t3 by level 18 with no
+issues and had ridiculous gear." A full tree handed to a new character made the
+first tiers trivial; now the tree opens as the run climbs, and a first run and a
+hundredth meet tier 1 with the same ring.
+
+**Buying is not changed by it.** A sleeping node can be bought, a line's
+requirement counts every point, and the milestones open at 25, 50, 100 and 200
+points spent, asleep or not. The screen says what a point would buy before it is
+spent: a sleeping node's mark is drawn faint, and its tool tip and its
+description end "Works from tier 3. This run is in tier 1." The whole tree's
+line says how many points were spent and how many work now, and a branch's line
+does while some of its points sleep. Without a run, at
+the front end, the tree is read as in tier 1.
+
+**A run saved before 2026-12-30 keeps the whole tree open until it is won.**
+The character being played does not lose what it was built on in the middle of a
+tier. The run after the win opens with its tier, as every new run does; the run
+after a loss replays the same tier with what was open. A practice fight opens
+what the character's campaign run opens, whatever tier the practised boss has:
+it is fought with the character as it stands in its campaign.
+
+**The strongest crafting nodes and Tax Collection stand further out since that
+day.** Tool Maintenance, Limited Knowledge, Architectural Synergy and Tax
+Collection are in the third ring and Apprentice Smith in the second; Heat
+Shielding and Forge Upgrades took the places near the centre that Tool
+Maintenance and Apprentice Smith left. `docs/DECISIONS.md` has each node's
+lines.
 
 **A city keeps its share of its maximum when the tree moves the maximum.** The
 project owner, 2026-11-23, verbatim: "When increasing city defenses through the
@@ -5880,6 +6070,30 @@ from a second and every Heretic character from a third, and nothing moves betwee
 them. A Solo Self-Found character is the exception again: its gold is its own and
 is shared with nothing, for the same reason its empire tree and its lack of a
 stash are.
+
+**A run can use only so much gold of earlier runs: 50,000 in difficulty tier 1,
+150,000 in tier 2, 400,000 in tier 3, and all of it from tier 4.** The owner's
+yes of 2026-12-30: "if I play on a character with my gold and full empire tree...
+it's way too easy." The limit is one total over a character's climb and not per
+tier, so a character that used 50,000 in tier 1 can use 100,000 more in tier 2,
+and a lost run gives no new limit. Everything the character earns is its own,
+in every tier after as well, and can always be used; a payment takes that gold
+first. So the gold that can be used is the character's own gold plus what the
+limit leaves, and never more than the balance.
+
+**Gold that cannot be used does not count either.** Every price is checked
+against the gold that can be used, and so is every effect that counts gold held:
+Venture Capital, Imperial Reserve, The Gilded Path, Wealth Interest and Treasury
+Guard. A screen that shows gold shows the gold that can be used. While some is
+closed, the city screen, the empire map, the forge and the merchant say under it
+"1,179,083 more from earlier runs opens in higher tiers."; the inventory's
+header has one line and shows the usable gold only. Nothing is taken away: the
+closed gold stays in the balance and opens as the run enters higher tiers. A
+Solo Self-Found character's own balance follows the same rule, and since it is
+shared with nothing all of it is the character's own: none of it is ever
+closed, the gold such a character saved before that day included. A run that
+was being played before that day can use all its gold until it enters its next
+tier.
 
 **Why the account rather than the character.** The Empire-Wide Upgrades section
 already says that making another character in a mode already being played "costs
@@ -6213,6 +6427,12 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Voidling | 0.9 s | 0.2 m | **No** |
 | Angler | 1.5 s | 1.2 m | **No**, for its basic attack |
+| Gorge | 2.0 s | 2.1 m | **No**, for its basic attack |
+| Unburied | 1.1 s | 0.5 m | **No**, for its basic attack |
+| Pallbearer | 1.8 s | 1.8 m | **No**, for its basic attack |
+| Walking Grave | 2.4 s | 2.8 m | Yes: a circle of 4 m, on its own 7 s cooldown |
+| Nailer | 6.5 s | 10.0 m | Yes: three circles of 1 m |
+| Splinterer | 2.5 s | 3.0 m | Yes: a lane 0.8 m wide |
 
   
 
@@ -6831,7 +7051,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Angler, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gorge, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Nailer, the Pallbearer, the Rift Duelist, the Shieldbearer, the Splinterer, the Succubus, the Unburied, the Voidling, the Walking Grave and the Wraith are designed** — the seven Demonic enemies, Death's six creatures of its own, War's six and the Void's five. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21; the Angler on 2026-12-23; the Gorge, the Splinterer, the Unburied, the Pallbearer, the Nailer and the Walking Grave on 2026-12-24.
 
   
 
@@ -7849,6 +8069,72 @@ A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 se
 
   
 
+### **The Unburied**
+
+**The Unburied are Death's swarm, ten together.** The project owner agreed to them on 2026-12-24. Each is the upper half of a dried corpse in a torn burial cloth, with a sack tied over its head, that drags itself along on long arms. The Imps run at the player from the front; these come up on all sides. **No floor holds them until their own body is made** (`bTheUnburiedIsPlaced`); then they take the ten Imps' group in a Death dungeon. Their figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Comes Up | Heavy | Strike | `Radius=1.5; Angle=360` | a 2 s cooldown | Yes: a circle for 1.0 s |
+| Claw | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.1 s attack interval | No |
+
+#### **It comes under the ground**
+
+It runs at 5 metres a second as a low heap of black earth, and the heap can be struck. From 5 metres away the heap goes flat, and a circle 1.5 metres in radius is marked beside the player, its middle 1.25 metres from theirs. A second later it bursts out there and strikes everybody in the circle for 100% of its damage. In that second nothing new strikes it, and what is already on it goes on. At most three come up at once round one body, each on a side of its own, so that there is always a way out between them; the others wait as heaps.
+
+A heap that is stunned, pinned, pulled or thrown comes up where it is, without its blow. The player's minions do not go after one while it is deep, even one they were ordered onto.
+
+#### **Once it is up it is slow**
+
+On its arms it crawls at 1.5 metres a second and claws at whoever is within 1.2 metres. When whom it wants is more than 4 metres away for half a second, it goes under again.
+
+### **The Pallbearer**
+
+**The Pallbearer is Death's heavy fighter, two together.** The project owner agreed to him on 2026-12-24. He is a broad dead man in rusted iron bands, his face wrapped in black cloth, and he carries a coffin on chains on his back. Two take the two Brutes' group in a Death dungeon, since 2026-12-30 (`bThePallbearerIsPlaced`). His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Coffin Blow | Heavy | Strike | `Radius=0.7` | a 6 s cooldown | Yes: a lane for 1.2 s |
+| Fist | Basic | Strike | `Radius=1.3; Angle=90; MaxTargets=1` | his 1.8 s attack interval | No |
+
+#### **While he carries the coffin he takes half**
+
+As long as the coffin is on his back he takes half of every blow, from whichever side it comes. He marks a lane 4 metres long and 1.4 metres wide towards the player, and 1.2 seconds later the coffin comes down on it and strikes everybody there for 250% of his damage. Then it lies on the floor for 2 seconds, and he lifts it in 0.9. From the moment it strikes until it is on his back again he stands still, begins nothing and takes all of every blow. He does this every 6 seconds. The player makes him strike, steps aside and hits then. He swings the coffin up to 4.5 metres, so under anything lower he does not begin the blow and uses his fist.
+
+Between those blows he pushes whoever stands before him with his forearm. He walks at 2.8 metres a second and turns at 180 degrees a second, as slowly as the Brute.
+
+### **The Nailer**
+
+**The Nailer is Death's far shooter, one alone.** The project owner agreed to him on 2026-12-24. He is a tall, thin corpse wrapped in rusted chain, with coffin nails through his arms and shoulders. He walks stiffly, stops to throw and never runs away. One takes the Corrupted Sentinel's place in a Death dungeon, since 2026-12-30 (`bTheNailerIsPlaced`). His figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Coffin Nails | Basic | Strike | `Radius=1; Angle=360` | his 6.5 s attack interval, counted from the first nail | Yes: a circle for each, 0.8 s |
+| Chains | Special | Strike | `Radius=2; Angle=360` | the third nail | Yes: the triangle, 1.3 s |
+
+#### **Three nails, and the ground between them**
+
+He throws from up to 14 metres and must see whom he throws at. In one movement three nails come down, 0.8, 1.4 and 2.0 seconds after it begins, each in a marked circle 1 metre in radius and each for 150% of his damage. The first stands where the player stood. The other two stand 3.5 metres from it and from each other, on the side the player is walking to, or on any side when they stand still, and always where the floor is free.
+
+Then the triangle between them is marked. He holds a chain from each nail in his fists and pulls the three tight, and 1.3 seconds after the last nail chains jump from nail to nail. Whoever is still inside is struck for 300% of his damage and dragged to its middle, and the nails are gone. For 4 seconds after that he throws nothing. A stun or his death ends the movement and takes the nails away.
+
+**One triangle at a time on a floor.** Another Nailer waits with his nails until the first is done. Where a triangle finds no room he throws his three nails, no chains come, and the nails stay in the floor for 8 seconds.
+
+### **The Walking Grave**
+
+**The Walking Grave is Death's large one, one alone.** The project owner agreed to it on 2026-12-24. It is a hill of black earth twice as tall as the player, with leaning gravestones on its back and coffins in its sides, and many dead arms carry it. **No floor holds it until its own body is made** (`bTheWalkingGraveIsPlaced`), nor before the Unburied has its own; then one takes the Abyssal Warden's place in a Death dungeon, from the second floor down, so that the player meets the Unburied before the thing that carries them. Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Falls Forward | Heavy | Strike | `Radius=4; Angle=360` | a 7 s cooldown | Yes: a circle for 1.6 s |
+| Open Grave | Special | Strike | `Radius=0.7` | a 10 s cooldown | Yes: a lane for 1.3 s |
+
+#### **It carries what the player must fight**
+
+It walks at 2 metres a second, slower than every class. When somebody is within 5 metres it throws its whole weight on the ground before it: a circle 4 metres in radius, whose middle lies 1 metre ahead of its own, for 300% of its damage. It needs 1.2 seconds to get up. When somebody is within 8 metres the earth tears open toward them in a lane 8 metres long and 1.4 metres wide, and hands strike out of it for 200%.
+
+At three quarters, half and one quarter of its health a coffin falls off. It falls for 0.8 seconds, then two Unburied climb out of the ground beside it in 1 second, on their arms and not as heaps, and do nothing until they stand. They are worth nothing. A blow that passes two marks throws off two coffins, and what is killed throws off no more. The player kills it quickly, or fights what it carries.
+
 ### **The Shieldbearer**
 
   
@@ -8085,6 +8371,42 @@ It bites the player while five cling already or while the player stands in a lig
 It marks a circle 5 metres in radius for 1.3 seconds, whose middle lies between the player and the nearest group of creatures, so that the player stands a step inside the edge and can walk out of it. Whoever is still in the circle when the warning ends takes one hit and is dragged to the middle in 0.4 seconds. **Black threads as thick as a wrist run from its raised hand to the chest of everybody it drags**, both ends go along, and the player and their minions are drawn leaning after them, chest first; when the drag ends the threads snap and they stand up again. With no group on the floor it pulls to 1.5 metres in front of itself, and never past a group that is already close. Resistance to crowd control shortens the drag, and an immunity to it stops it.
 
 **One pull at a time on a floor, and 4 seconds of rest after each.** An Angler that finds a pull under way shoots. So does one whose drag a wall would stop, and one whose player already stands within 2.3 metres of the group's middle, or with no group within 2.3 metres of the place in front of itself, because nobody could walk out of that circle in time.
+
+### **The Gorge**
+
+**The Gorge is the Void's heavy fighter, one alone.** The project owner agreed to it on 2026-12-24. It is wide and low, on four thick limbs, and its whole back is a mouth. Its skin stops most of a blow: it has as much armour as the Abyssal Warden and 35% resistance. The Void's floors hold it since 2026-12-30 (`bTheGorgeIsPlaced`). Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Bite | Heavy | Movement | `Mode=Charge; Range=5; Radius=0.8` | a 5 s cooldown | Yes: a lane for 1.3 s |
+| Slap | Basic | Strike | `Radius=2; Angle=90; MaxTargets=1` | its 2.0 s attack interval | No |
+
+#### **It is soft while its mouth is open**
+
+It marks a lane 5 metres long and 1.6 metres wide towards the player and draws back. Then it throws itself down the lane in 0.35 seconds and bites whoever stands in it as it arrives, for 300% of its damage. After that its mouth stays open for 1.5 seconds and shuts in 0.4. Until it is shut it stands still, begins nothing and takes half as much damage again, from every side. It bites every 5 seconds. Stopped on its way, by a stun, a pin, fear, a wall or whatever holds it, it bites nobody and its mouth does not open.
+
+Between bites one arm comes down on whoever stands in front of it, then the other, 0.6 seconds after it is raised. The arm reaches 1.25 metres from the edge of its body, which is 2 metres from its middle.
+
+### **The Splinterer**
+
+**The Splinterer is the Void's far shooter, one alone, and the only one whose shot does not come from it.** The project owner agreed to it on 2026-12-24. It is thin, upright and made of splinters round a tear in the air. A third of its health again is energy shield, and it wears no armour. The Void's floors hold it since 2026-12-30 (`bTheSplintererIsPlaced`).
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Step Through | Movement | Movement | `Mode=Blink; Range=8` | a 10 s cooldown | No: the second tear shows where |
+| Shard | Basic | Projectile | `Range=8; Radius=0.4; Speed=2400` | its 2.5 s attack interval | Yes: a lane for 1.0 s |
+
+#### **Its shard comes from the side or from behind**
+
+It must see the player within 14 metres. A second tear opens 3 metres from the player, on a side where the floor is free and never on the way to the Splinterer, and a lane 8 metres long and 0.8 metres wide is marked from there through the place where the player stands. A second later a shard flies down the lane and strikes everybody in it for 200% of its damage. Where the player is walled in on every other side, the tear opens between the two.
+
+#### **Somebody near makes it leave**
+
+When somebody is within 4 metres it does not wait for its next shot: it folds into its tear in half a second, is gone for half a second and unfolds in half a second out of a second tear 8 metres away, straight away from them where the floor allows. The second tear stands open while it is gone. While it folds and unfolds it stands still and can be struck, and stunned or pinned as it folds it stays where it is. While it is gone nothing strikes it; what already burns in it goes on. With less than 5 metres of free floor on every side it stays and shoots.
+
+#### **Where the two stand**
+
+No Demonic creature is left in a Void dungeon. One Gorge takes the two Brutes' group, one Splinterer the Corrupted Sentinel's, one of each together the Abyssal Warden's, and two groups of three Voidlings the ten Imps'. Those two stand in one room, 16 to 24 metres apart along the way between them, one nearer to the entrance than the other where the room allows, so that the player wakes one and then the other. Where a room has no second spot only one group stands there. A Horde wave, whose groups are half as large, has the pair as a pair and one whole group of three Voidlings.
 
 # **XI. Cataclysm Quest Mechanics**
 

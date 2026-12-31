@@ -157,7 +157,10 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	Stones = UCataclysmForgeLayout::StonesLine(Inventory);
 	// THE GOLD HELD, the screen's top line (crafting slice 1).
 	int64 GoldHeld = 0;
-	GoldWords = UCataclysmGameInstance::GoldHeldBy(Context(), GoldHeld) ? ACataclysmDroppedItem::GoldName(GoldHeld) : FString();
+	// WHAT CAN BE USED, and on one more line what the run's tier has not opened (2026-12-30).
+	GoldWords = UCataclysmGameInstance::GoldHeldBy(Context(), GoldHeld)
+		? UCataclysmGameInstance::WithTheGoldClosedLine(Context(), ACataclysmDroppedItem::GoldName(GoldHeld))
+		: FString();
 
 	// THE PIECE CHOSEN STAYS CHOSEN while it is listed, so a raised piece shows its next step. A piece that is gone --
 	// taken off, put down -- leaves nothing chosen.
@@ -303,6 +306,8 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		bDamageTypeListOpen = bDamageTypeListOpen && ShownTab == ECataclysmCraftTab::Enchanter
 			&& ShownDamageTypeActions.ContainsByPredicate([](const FCataclysmForgeDamageTypeAction& Each)
 														  { return Each.ButtonName == UCataclysmForgeLayout::InfuseChosenTypeButtonName(); });
+		// AND EVERY BASE OF THE PIECE'S KIND, the one it has first. Change Base, 2026-12-30.
+		ShownBaseActions = UCataclysmForgeLayout::BaseActionsFor(*Item, BaseTable, AffixTable);
 		// AND THE RESIDUE TOOLS: the two options the next craft uses, and the cleanse. Issue #47, slice F5.
 		const int32 Stabilizers = Inventory ? Inventory->CountOfMaterial(FName(UCataclysmForge::ChaosStabilizerRow)) : 0;
 		ShardsHeldNow = Inventory ? Inventory->CountOfMaterial(FName(UCataclysmForge::TaintedShardRow)) : 0;
@@ -403,6 +408,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownAffixChangeActions.Reset();
 		AddableAffixes.Reset();
 		ShownDamageTypeActions.Reset();
+		ShownBaseActions.Reset();
 		ShownOptionActions.Reset();
 		ShownDismantleActions.Reset();
 		ShownDismantleLines.Reset();
@@ -743,6 +749,39 @@ void UCataclysmForgeWidget::BuildCard()
 	}
 }
 
+void UCataclysmForgeWidget::SayTheBasesRefusalOnce(int32 First, int32& Reasons)
+{
+	// EVERY BASE COSTS THE SAME, so what refuses one refuses all: too little gold, the forge's rules or an option.
+	FString Shared;
+	for (int32 Index = First; Index < ShownRows.Num(); ++Index)
+	{
+		const FCataclysmForgeRowCost& Cost = ShownRows[Index].Cost;
+		if (!Cost.bCosted)
+		{
+			continue;
+		}
+		if (Cost.Refusal.IsEmpty() || (!Shared.IsEmpty() && Cost.Refusal != Shared))
+		{
+			return;
+		}
+		Shared = Cost.Refusal;
+	}
+	if (Shared.IsEmpty())
+	{
+		return;
+	}
+	for (int32 Index = First; Index < ShownRows.Num(); ++Index)
+	{
+		ShownRows[Index].Cost.Refusal.Reset();
+	}
+	FCataclysmCraftRow Why;
+	Why.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(Reasons++);
+	Why.Label = Shared;
+	Why.Family = ECataclysmCraftFamily::Base;
+	Why.bAvailable = false;
+	ShownRows.Insert(Why, First);
+}
+
 void UCataclysmForgeWidget::ComposeRows()
 {
 	ShownRows.Reset();
@@ -884,6 +923,34 @@ void UCataclysmForgeWidget::ComposeRows()
 				AddRow(Family, Action.ButtonName, Action.Label, bOn);
 			}
 			break;
+		case ECataclysmCraftFamily::Base:
+			// EVERY BASE OF THE PIECE'S KIND AT ONCE (the owner, 2026-12-30): the one it has as a line of words, then each
+			// other as a row with its price, and under it its built-in stats at this piece's level beside today's. A piece
+			// with no other base to become shows the family's reason instead.
+			if (ShownBaseActions.Num() < 2)
+			{
+				break;
+			}
+			for (const FCataclysmForgeBaseAction& Action : ShownBaseActions)
+			{
+				if (!Action.bToday)
+				{
+					AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+				}
+				FCataclysmCraftRow Stats;
+				Stats.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(Reasons++);
+				Stats.Label = Action.bToday ? UCataclysmForgeLayout::BaseTodayLine(Action) : Action.Stats;
+				Stats.Family = Family;
+				Stats.bAvailable = false;
+				Stats.bDetail = true;
+				Stats.bInInk = Action.bToday;
+				if (!Stats.Label.IsEmpty())
+				{
+					ShownRows.Add(Stats);
+				}
+			}
+			SayTheBasesRefusalOnce(Before, Reasons);
+			break;
 		case ECataclysmCraftFamily::Enchantments:
 			for (const FCataclysmForgeEnchantmentAction& Action : ShownEnchantmentActions)
 			{
@@ -967,9 +1034,9 @@ void UCataclysmForgeWidget::ComposeRows()
 			ShownRows.Add(Reason);
 		}
 		// THE HINT THAT A PART OF THE CARD CAN BE PRESSED, after the family it stands in for: the affixes' on the Forge
-		// tab (`7_forge_item.png` writes it at the foot; here it follows the residue, the last family), the sockets' on
+		// tab (`7_forge_item.png` writes it at the foot; here it follows the base, the last family), the sockets' on
 		// the Jeweler tab.
-		const bool bAffixHint = Family == ECataclysmCraftFamily::Residue && ShownTab == ECataclysmCraftTab::Forge
+		const bool bAffixHint = Family == ECataclysmCraftFamily::Base && ShownTab == ECataclysmCraftTab::Forge
 			&& ShownCard.Lines.ContainsByPredicate([](const FCataclysmCraftLine& Line) { return Line.AffixIndex != INDEX_NONE; });
 		const bool bSocketHint = Family == ECataclysmCraftFamily::Sockets
 			&& ShownCard.Lines.ContainsByPredicate([](const FCataclysmCraftLine& Line) { return Line.SocketIndex != INDEX_NONE; });
@@ -1021,6 +1088,13 @@ void UCataclysmForgeWidget::ComposeRows()
 	for (const FCataclysmForgeOptionAction& Each : ShownDismantleActions) { Consider(Each.ButtonName, Each.Label); }
 	for (const FCataclysmForgeDamageTypeAction& Each : ShownDamageTypeActions) { Consider(Each.ButtonName, Each.Label); }
 	for (const FCataclysmForgeEnchantmentAction& Each : ShownEnchantmentActions) { Consider(Each.ButtonName, Each.Label); }
+	// A BASE'S ROW READS ITS NAME ALONE, so the confirm says what the press does: "Change to Hood".
+	FCataclysmForgeBaseAction PendingBase;
+	const bool bBasePending = UCataclysmForgeLayout::BaseActionForButton(PendingSocketAction, ShownBaseActions, PendingBase);
+	if (bBasePending)
+	{
+		Consider(PendingBase.ButtonName, TEXT("Change to ") + PendingBase.Label);
+	}
 	ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(Action.IsEmpty() ? FString(TEXT("Confirm")) : Action,
 															PendingGold, PendingDays);
 	// THE ADD ROW'S CONFIRM IS "Add affix", its row's words being the list's (2026-12-18); THE DISMANTLE'S ASKS FOR THE
@@ -1054,6 +1128,11 @@ void UCataclysmForgeWidget::ComposeRows()
 	else if (PendingSocketAction == UCataclysmForgeLayout::DismantleCheckedButtonName())
 	{
 		ConfirmWords = UCataclysmForgeLayout::DismantleCheckedConfirmText(ShownBatch.Num());
+	}
+	// AND A BASE'S FOOT NAMES THE CRAFT AND THE BASE CHOSEN, "Change base | Hood" (2026-12-30).
+	else if (bBasePending)
+	{
+		Action = TEXT("Change base: ") + PendingBase.Label;
 	}
 	ComposePreview(Action);
 }
@@ -1203,9 +1282,18 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			Text->SetText(FText::FromString(Row.Label));
 			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx
 										  : Row.bListed ? Look::RowFontPx
+										  : Row.bInInk ? Look::NoteFontPx
 										  : Look::ReasonFontPx));
+			if (Row.bDetail && DetailLabel)
+			{
+				// THE SCREEN'S REGULAR FACE, as an action row's reason line has it: a text block made here is bold.
+				FSlateFontInfo Quiet = DetailLabel->GetFont();
+				Quiet.Size = Text->GetFont().Size;
+				Text->SetFont(Quiet);
+			}
 			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading()
 												 : Row.bListed ? Look::Enchantment()
+												 : Row.bInInk ? Look::Ink()
 												 : Look::Greyed()));
 			Text->SetAutoWrapText(true);
 			Made = Text;
@@ -1235,7 +1323,8 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			// THE INSET FROM THE SCROLL BAR ON EVERY ROW BUT AN ACTION ROW, which keeps it inside its ground (2026-12-18).
 			const float RightPx = Made->IsA<UCataclysmCraftActionRow>() ? 0.0f : Look::ScrollTextInsetPx;
 			RowSlot->SetPadding(
-				FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx, bLine ? 0.0f : Look::RowGapPx));
+				FMargin(Row.bDetail ? Look::ActionPaddingXPx : 0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx,
+						bLine ? 0.0f : Look::RowGapPx));
 		}
 	}
 }
@@ -2511,6 +2600,62 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		return;
 	}
 
+	// A BASE CHOSEN BY ONE PRESS OF ITS ROW AND MADE BY THE CONFIRM, as a socket's craft is. Change Base, 2026-12-30.
+	FCataclysmForgeBaseAction BaseChange;
+	if (bHasChosen && UCataclysmForgeLayout::BaseActionForButton(ButtonName, ShownBaseActions, BaseChange))
+	{
+		const bool bSecondPress = PendingSocketAction == ButtonName;
+		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
+		CancelThePendingUpgrade();
+
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeBaseChange> Quote = QuoteBaseChange(BaseChange);
+		const FCataclysmForgeBaseChange& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
+		if (!Quote.Refusal.IsEmpty())
+		{
+			Message = Quote.Refusal;
+			RefreshDisplay();
+			return;
+		}
+		if (!bSecondPress)
+		{
+			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
+			Message = UCataclysmForge::ChangeBaseQuestion(Plan)
+				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), NAME_None)
+				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, NAME_None, 0, Effect.Materials)
+				+ UCataclysmForge::OptionsQuestion(Effect, Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days)
+				+ UCataclysmForge::CostsText(Effect, Plan.ResidueBefore)
+				+ UCataclysmForgeCraft::AffixNodesTextFor(Context(), /*bDrawsARoll=*/false)
+				+ TimersRunningOutIn(Effect.Days);
+			RefreshDisplay();
+			return;
+		}
+
+		FCataclysmForgeBaseChange Done;
+		FString Said;
+		const ECataclysmForgeResult Result = UCataclysmForgeCraft::ChangeBase(
+			Context(), ChosenTarget, BaseChange.Base, bThresholdWasAsked, Done, Said, Options);
+		switch (Result)
+		{
+		case ECataclysmForgeResult::AsksAboutTheThreshold:
+			PendingSocketAction = ButtonName;
+			bThresholdAsked = true;
+			Message = Said + TEXT(" Press it again to go on.");
+			break;
+		case ECataclysmForgeResult::Done:
+			Message = UCataclysmForge::ChangeBaseDoneText(Done) + WhatTheDaysDid();
+			break;
+		case ECataclysmForgeResult::Refused:
+		default:
+			Message = Said;
+			break;
+		}
+		RefreshDisplay();
+		return;
+	}
+
 	// A DAMAGE TYPE INFUSED OR CHANGED, ASKED ON ITS FIRST PRESS AND DONE ON ITS SECOND, as the other crafts are. Issue
 	// #47, slice F4.
 	FCataclysmForgeDamageTypeAction DamageTypeWork;
@@ -2949,6 +3094,27 @@ TCataclysmForgeQuote<FCataclysmForgeCleanse> UCataclysmForgeWidget::QuoteCleanse
 	return {Plan, FCataclysmForgeOptionEffect(), Refusal};
 }
 
+TCataclysmForgeQuote<FCataclysmForgeBaseChange> UCataclysmForgeWidget::QuoteBaseChange(const FCataclysmForgeBaseAction& BaseChange) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeBaseChange Plan = UCataclysmForgeCraft::ChangeBasePlanFor(Context(), ChosenTarget, BaseChange.Base);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5). NO
+	// MATERIAL: the tree reads a material of none, as `UCataclysmForgeCraft::ChangeBase` does.
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, NAME_None));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
 TCataclysmForgeQuote<FCataclysmForgeDamageTypeWork> UCataclysmForgeWidget::QuoteDamageTypeWork(const FCataclysmForgeDamageTypeAction& DamageTypeWork) const
 {
 	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
@@ -3124,6 +3290,14 @@ FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 			Cost.bPossible = false;
 			Cost.Refusal = UCataclysmForgeLayout::AddAffixNothingLearnedText();
 		}
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	FCataclysmForgeBaseAction BaseChange;
+	if (UCataclysmForgeLayout::BaseActionForButton(ButtonName, ShownBaseActions, BaseChange))
+	{
+		// NO MATERIAL: the column stays empty, and the gold and the days are the price.
+		const auto Quote = QuoteBaseChange(BaseChange);
+		Costed(Quote.Refusal, NAME_None, 0, 0, Quote.Plan.Gold + Quote.Effect.Gold, Quote.Effect.Days);
 		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
 	}
 	FCataclysmForgeDamageTypeAction DamageTypeWork;

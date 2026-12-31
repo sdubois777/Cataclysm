@@ -77,11 +77,16 @@ def test_a_loaded_run_is_handed_its_characters_tree() -> None:
     text = without_comments(SAVE_LOAD.read_text(encoding="utf-8")).replace("\r\n", "\n")
     installed = text.find("Instance->EmpireRun = RestoredEmpire;")
     assert installed >= 0, "CataclysmSaveLoad.cpp no longer installs the restored run where this expects"
+    # THE RUN IS THE GAME'S BEFORE THE CHARACTER GOES BACK since 2026-12-30, because the character's load reads the tree
+    # for the tier the run has open; the tree is the character's, so it is handed over once the character is back.
+    character = text.find("FCataclysmSaveApply::CharacterInto(", installed)
+    assert 0 <= character - installed < 200, "the character no longer goes back straight after its run becomes the game's"
     # THROUGH THE LOAD'S OWN DOOR SINCE ISSUE #2859, which writes nothing into the cities; a change in play keeps each
     # city's share instead, and doing that to a loaded run would scale its saved cities by the whole tree.
-    handed = text.find("UCataclysmGameInstance::HandEmpireTreeBonusesToALoadedRun(&World);", installed)
-    assert handed >= 0 and handed - installed < 400, (
-        "the loaded run is not handed its character's tree straight after it becomes the game's")
+    taken = text.find("RunId = SavedRun->RunId;", character)
+    handed = text.find("UCataclysmGameInstance::HandEmpireTreeBonusesToALoadedRun(&World);", character)
+    assert 0 <= taken < handed and handed - taken < 400, (
+        "the loaded run is not handed its character's tree straight after the character is back")
     assert "RefreshEmpireTreeBonuses(" not in text, (
         "a load hands its run the tree through the door for a change in play, which keeps each city's share and so "
         "scales the cities the record saved by the whole tree")

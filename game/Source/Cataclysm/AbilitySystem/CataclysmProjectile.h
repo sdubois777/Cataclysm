@@ -11,6 +11,8 @@
 
 class ACataclysmProjectile;
 class UGameplayAbility;
+// What one use of a skill holds for every blow it deals (`FiguresOfItsUse`).
+struct FCataclysmUseFigures;
 class UStaticMeshComponent;
 
 /** Told when a projectile has finished flying, and where it stopped. */
@@ -451,6 +453,22 @@ public:
 
 	/** Whether the use that fired it ended as it left the hand, so its finish says nothing of the use running then. */
 	bool bItsUseIsOver = false;
+
+	/**
+	 * EVERYTHING ELSE ITS USE HELD FOR ITS BLOWS, as the firing skill held it when this was fired: whether the use deals
+	 * damage at all, what was walked before it, how wide a worn row made it strike, the Fervour it spent, where it started.
+	 * One record for every shot of a use, a split's and a detonated minion's lance among them. The owner's rule of
+	 * 2026-12-30: a player's skill is used again as soon as its own swing is over, so the skill is often on a later use
+	 * when this lands, and what it then asks of the skill is answered as its own use (`FCataclysmAsAnEarlierUse`).
+	 * Null for a shot no skill template fired. Set by `Fire`; read through `FiguresItCarries`.
+	 */
+	TSharedPtr<const FCataclysmUseFigures> FiguresOfItsUse;
+
+	/**
+	 * The figures of the use that fired this, with what the shot itself carries of them: its use's number
+	 * (`UseNumberItCarries`), what that use spent (`SpentIncreasePercent`, `SpentMoreMultiplier`) and what it cost.
+	 */
+	FCataclysmUseFigures FiguresItCarries() const;
 
 	/** Which bounce of its throw this vial is: nought for the one thrown, 1 for the first bounce. Read by tests. */
 	int32 BounceNumber = 0;
@@ -1150,6 +1168,13 @@ public:
 	/** Whether that blast landed on anybody: not on one that evaded it, nor on one the shot had glanced from before. */
 	bool bItsBurstLanded = false;
 
+	/** Of those it landed on, the one nearest to `BurstAt`. */
+	TWeakObjectPtr<AActor> NearestItsBurstLandedOn;
+
+	/** The enemy its way ended on: the nearest its burst landed on, or the one it touched last when that touch ended it (its last glance, its last
+	 *  pierce). Null for one that ended anywhere else, whomever it struck on its way. */
+	AActor* EndedOn() const;
+
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
 
@@ -1433,6 +1458,9 @@ public:
 
 	/** The use of the skill that fired this (`UseNumber`, below); 0 for a projectile no skill template fired. */
 	int32 UseNumberItCarries() const { return UseNumber; }
+
+	/** Whether `Skill` fired this. Asked by a skill that looks for its own shots once their use is over (2026-12-30). */
+	bool WasFiredBy(const UGameplayAbility* Skill) const { return Skill && FiringSkill.Get() == Skill; }
 
 	virtual void Tick(float DeltaSeconds) override;
 

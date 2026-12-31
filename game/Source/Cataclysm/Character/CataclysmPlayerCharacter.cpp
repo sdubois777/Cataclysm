@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmPlayerCharacter.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "Character/CataclysmClingingVoidlings.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the one sentence every way of leaving a walk early is refused with. Issue #2733 slice 3.
@@ -449,9 +450,11 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 
 		// SAID WHEN A BASE HAS NO ROW AT ALL, which is a different thing from a
 		// base that draws nothing on purpose. tools/generate_datatables.py
-		// refuses a weapon base with no row, so reaching this means the table on
-		// disk is older than the design -- exactly the case that would otherwise
-		// look like a weapon quietly failing to appear.
+		// writes a row for every weapon base -- a later base of a weapon type
+		// gets its type's first base's -- and refuses only a type whose FIRST
+		// base has none, so reaching this means the table on disk is older than
+		// the design -- exactly the case that would otherwise look like a weapon
+		// quietly failing to appear.
 		if (Table && !UCataclysmWeaponMeshes::HasRowFor(Table, Worn->Base))
 		{
 			UE_LOG(LogCataclysm, Warning,
@@ -476,7 +479,7 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
 		Hand.Value->SetRelativeTransform(UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale));
 		// A WHIP'S LASH FALLS TO THE FLOOR AND DRAGS. The coil stays the hand's model and is not drawn. The owner, 2026-12-25.
-		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && Worn->Base == UCataclysmWhipRopeComponent::Base);
+		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && UCataclysmWhipRopeComponent::IsAWhip(Worn->Base));
 	}
 }
 
@@ -707,19 +710,17 @@ void ACataclysmPlayerCharacter::KeepTheHandEmpty()
 		FillTheHand();
 		return;
 	}
-	const bool bHolds = AnimInstance->Montage_GetPosition(LetsGoIn.Get()) < LetsGoAtSeconds;
-	if (Hand->GetVisibleFlag() != bHolds)
-	{
-		Hand->SetVisibility(bHolds, /*bPropagateToChildren=*/true);
-	}
+	// ONE PLACE SAYS WHETHER THE HAND IS SEEN (`FCataclysmEmptyHand`): what flies keeps it empty after this clip is over.
+	FCataclysmEmptyHand::LetGoByTheMovement(*Hand, AnimInstance->Montage_GetPosition(LetsGoIn.Get()) >= LetsGoAtSeconds);
 }
 
 void ACataclysmPlayerCharacter::FillTheHand()
 {
 	GetWorldTimerManager().ClearTimer(HandTimer);
-	if (UStaticMeshComponent* const Hand = HandThatLetsGo.Get(); Hand && !Hand->GetVisibleFlag())
+	// THE CLIP HOLDS IT AGAIN. Until 2026-12-30 that showed the weapon, also while its copy was in the air.
+	if (UStaticMeshComponent* const Hand = HandThatLetsGo.Get())
 	{
-		Hand->SetVisibility(true, /*bPropagateToChildren=*/true);
+		FCataclysmEmptyHand::LetGoByTheMovement(*Hand, false);
 	}
 	HandThatLetsGo.Reset();
 	LetsGoIn.Reset();
@@ -828,6 +829,10 @@ void ACataclysmPlayerCharacter::NotePutOnAFloor()
 {
 	++PutOnAFloor;
 	LandTheBody();
+	// WHAT FLEW STAYED ON THE FLOOR ABOVE: the hands are full here. THE CLIP THAT LET GO IS ASKED NO MORE (`FillTheHand`), or it would empty the hand
+	// again on its next frame.
+	FillTheHand();
+	FCataclysmEmptyHand::Fill(*this);
 }
 
 void ACataclysmPlayerCharacter::HoldTheSwingRaised(float Seconds)
@@ -2987,6 +2992,9 @@ void ACataclysmPlayerCharacter::HealthChanged()
 
 void ACataclysmPlayerCharacter::HandleDeath()
 {
+	// IT DIES WITH ITS WEAPON IN THE HAND, whatever of it still flies (ruled 2026-12-30), and the clip that let go is asked no more.
+	FillTheHand();
+	FCataclysmEmptyHand::Fill(*this);
 	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, SAID BEFORE THE WRITE BELOW, which keeps it with the walk: a death
 	// by the double loses the run, and the run is lost when the character stands back up, `RespawnDelaySeconds` later. A
 	// player who quits inside those seconds loads this record, and it is the only thing that says who killed them. Issue
@@ -3893,6 +3901,10 @@ void ACataclysmPlayerCharacter::OnEquipmentChanged()
 	// reliably clear the hand. This function already recomputes the whole stat
 	// line for a change of boots for the same reason.
 	RefreshWeaponMeshes();
+	// AND WHAT IS WORN NOW IS SEEN IN THE HAND, though the weapon thrown before the change still flies (ruled 2026-12-30), and the clip that let go
+	// is asked no more.
+	FillTheHand();
+	FCataclysmEmptyHand::Fill(*this);
 }
 
 void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(

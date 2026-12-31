@@ -3,6 +3,7 @@
 #include "Character/CataclysmBodySlide.h"
 
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmSeenBody.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -462,9 +463,10 @@ void FCataclysmBodySlide::EndLean(const AActor* Dragged)
 
 FVector FCataclysmBodySlide::ChestSeenAt(const AActor& One)
 {
-	// A THIRD OF THE WAY FROM THE MIDDLE TO THE TOP OF ITS HEAD.
+	// A THIRD OF THE WAY FROM THE MIDDLE TO THE TOP OF ITS HEAD, OF THE BODY THAT IS SEEN (2026-12-30): a hound's chest was 143 cm over the floor, above
+	// its back. The same as ever for one that states no height.
 	const double Size = FMath::Max(One.GetActorScale3D().Z, 0.01);
-	const FVector Chest(0.0, 0.0, One.GetSimpleCollisionHalfHeight() / Size * 0.35);
+	const FVector Chest(0.0, 0.0, (FCataclysmSeenBody::MiddleOverTheCapsulesCm(One) + FCataclysmSeenBody::HeightCm(One) * 0.5 * 0.35) / Size);
 	return One.GetActorTransform().TransformPosition(TransformNow(&One).TransformPosition(Chest));
 }
 

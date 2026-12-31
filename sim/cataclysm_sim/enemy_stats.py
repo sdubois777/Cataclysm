@@ -646,7 +646,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # SequenceLength on 2026-12-10, so each plays at its authored speed inside the interval.
             attack_interval=1.4,
             # 4.6, THE FASTEST CLASS'S OWN SPEED (judgement): a melee creature slower than every class could be walked
-            # away from and never fought, which `test_exactly_three_melee_enemies_cannot_catch_the_player` refuses for any
+            # away from and never fought, which `test_only_five_melee_enemies_cannot_catch_the_player` refuses for any
             # enemy without an answer of its own. A slow line that holds its ground belongs to the formation slice,
             # where a squad moves together; until then it walks as fast as the fastest player.
             move_speed=4.6,
@@ -714,7 +714,7 @@ ARCHETYPES: dict[str, Archetype] = {
             # authored speed.
             attack_interval=1.6,
             # 4.6, THE FASTEST CLASS'S OWN SPEED, AND NOT THE PLAN'S 3.5, for the Shieldbearer's reason above:
-            # `test_exactly_three_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
+            # `test_only_five_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
             # Its sword throw and the appearance at the sword close ground as well; a leader that moves at its
             # squad's pace belongs to the formation slice.
             move_speed=4.6,
@@ -766,6 +766,62 @@ ARCHETYPES: dict[str, Archetype] = {
             attack_interval=1.5, crit_chance=10.0, crit_multiplier=200.0,
             move_speed=3.0, evasion=0.0, energy_shield_fraction=0.30,
             resistance=15.0,
+        ),
+        # THE VOID'S HEAVY FIGHTER AND ITS FAR SHOOTER, agreed to by the owner on 2026-12-24 ("build the creatures"). THE FIGURES
+        # CAME OUT OF `sim/analyse_six_new_creatures.py`, beside the demons they replace, ruled by the coordinating session that day.
+        Archetype(
+            name="Gorge",
+            cataclysm="Void",
+            role="Heavy fighter. Throws itself forward to bite, and is soft while its mouth stays open",
+            health_share=3.0, damage_share=1.8, armor_share=3.5,
+            attack_interval=2.0, move_speed=2.8, evasion=0.0,
+            resistance=35.0, body_radius=0.70,
+        ),
+        Archetype(
+            name="Splinterer",
+            cataclysm="Void",
+            role="Far shooter. Its shard flies out of a tear beside the player, and it steps away through another",
+            health_share=1.0, damage_share=0.60, armor_share=0.0,
+            attack_interval=2.5, move_speed=3.5, evasion=0.0, energy_shield_fraction=0.35,
+            resistance=20.0,
+        ),
+        # DEATH'S SWARM, the same day and out of the same script. Its speed is the heap's; on its arms it crawls at 1.5.
+        Archetype(
+            name="Unburied",
+            cataclysm="Death",
+            role="Swarm. Runs under the ground as a heap of earth and bursts out beside the player",
+            health_share=0.35, damage_share=0.40, armor_share=0.0,
+            attack_interval=1.1, move_speed=5.0, evasion=0.0,
+            resistance=0.0, body_radius=0.30,
+        ),
+        # DEATH'S HEAVY FIGHTER. He takes half of every blow while his coffin is on his back, which no share here says. His turn is
+        # the Brute's, whose place he takes: the agreed page says only that he turns slowly.
+        Archetype(
+            name="Pallbearer",
+            cataclysm="Death",
+            role="Heavy fighter. Takes half damage while he carries his coffin, and all of it while it lies on the floor",
+            health_share=2.2, damage_share=1.7, armor_share=2.5,
+            attack_interval=1.8, move_speed=2.8, evasion=0.0,
+            resistance=15.0, body_radius=0.50, turn_rate_degrees=180.0,
+        ),
+        # DEATH'S FAR SHOOTER. HIS INTERVAL COUNTS FROM THE FIRST NAIL, as the game counts it: with 0.8 seconds of warning before it,
+        # one movement begins every 7.3 seconds, 4 seconds after the chains of the one before.
+        Archetype(
+            name="Nailer",
+            cataclysm="Death",
+            role="Far shooter. Throws three nails round the player and drags whoever stays between them to the middle",
+            health_share=1.1, damage_share=0.55, armor_share=1.0,
+            attack_interval=6.5, move_speed=3.0, evasion=0.0,
+            resistance=20.0,
+        ),
+        # DEATH'S LARGE ONE. Its interval lies between its two attacks and is the Abyssal Warden's, whose place it takes.
+        Archetype(
+            name="Walking Grave",
+            cataclysm="Death",
+            role="Large, one alone. Throws its weight on the ground, and loses coffins with Unburied in them as it is struck",
+            health_share=3.5, damage_share=1.8, armor_share=3.0,
+            attack_interval=2.4, move_speed=2.0, evasion=0.0,
+            resistance=35.0, body_radius=1.0,
         ),
     )
 }

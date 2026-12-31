@@ -8,6 +8,7 @@
 // For Blood Frenzy's count of bleeding enemies, by the tag the Bleed row grants (W10, issue #2972).
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmEmptyHand.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -256,7 +257,14 @@ void UCataclysmStrikeSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
 	Runs.EndsIt(TEXT("the ring"), RingTimer);
 	Runs.EndsIt(TEXT("the hauls"), HaulTimer);
 	Runs.EndsIt(TEXT("the bowls"), BowlTimer);
-	Runs.EndsIt(TEXT("the wave"), WaveTimer);
+	for (const FWaveOut& Wave : WavesOut)
+	{
+		// ONLY ONE THE RUNNING USE WAITS FOR: a player's own use is over when its wave sets out.
+		if (Wave.bItsUseWaits)
+		{
+			Runs.EndsIt(TEXT("the wave"), Wave.Timer);
+		}
+	}
 	Runs.AlsoRuns(TEXT("the spin"), RepeatTimer);
 }
 
@@ -432,16 +440,15 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	if (const float RecallCapCm = bFreeRepeat ? 0.0f : RecallsTheThrownAxeCm(); RecallCapCm > 0.0f)
 	{
 		AActor* Holder = Avatar();
-		if (UCataclysmProjectileSkill* Thrower = Holder ? ThrownAxeInFlight() : nullptr)
+		if (ACataclysmProjectile* const Axe = Holder ? ThrownAxeInFlight() : nullptr)
 		{
-			ACataclysmProjectile* Axe = Thrower->InFlight;
 			const float AxeCm = static_cast<float>(FVector::Dist2D(Axe->GetActorLocation(), CastOrigin()));
 			RecalledAxeReachCm = FMath::Min(AxeCm, RecallCapCm);
 			bAxeRecalledThisUse = true;
 			DrawItsOwnEffects(ECataclysmVisualMoment::Recalled, Axe->GetActorLocation(), CastOrigin(), Holder);
 			Axe->EndRecalledToTheHand();
-			UE_LOG(LogCataclysm, Log, TEXT("'%s' recalled '%s' from %.0fcm; its swing reaches %.0fcm."), *SkillName,
-				   *Thrower->SkillName, AxeCm, SwingReachCm());
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' recalled the thrown axe from %.0fcm; its swing reaches %.0fcm."), *SkillName,
+				   AxeCm, SwingReachCm());
 		}
 	}
 
@@ -621,9 +628,10 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			return;
 		}
 
-		// NOR IS A SWING WHOSE WAVE A ROW SENDS ON (Grim Swath's skill enchantment, DTH-GAX-H-3, 2026-12-14):
-		// `TravelTheWave` ends the use when the wave has travelled its distance.
-		if (bWaveTravelling)
+		// NOR IS A SWING WHOSE WAVE A ROW SENDS ON (Grim Swath's skill enchantment, DTH-GAX-H-3, 2026-12-14), WHEN ITS USE
+		// WAITS FOR IT: `TravelTheWave` ends the use when the wave has travelled its distance. A player's own use waits for
+		// nothing it has sent out and ends here (2026-12-30).
+		if (AWaveKeepsTheUse())
 		{
 			return;
 		}
@@ -2054,7 +2062,7 @@ float UCataclysmStrikeSkill::RecallsTheThrownAxeCm() const
 		: 0.0f;
 }
 
-UCataclysmProjectileSkill* UCataclysmStrikeSkill::ThrownAxeInFlight() const
+ACataclysmProjectile* UCataclysmStrikeSkill::ThrownAxeInFlight() const
 {
 	UAbilitySystemComponent* Holding = GetAbilitySystemComponentFromActorInfo();
 	if (!Holding)
@@ -2080,11 +2088,15 @@ UCataclysmProjectileSkill* UCataclysmStrikeSkill::ThrownAxeInFlight() const
 	}
 	for (const FGameplayAbilitySpec& Spec : Holding->GetActivatableAbilities())
 	{
-		UCataclysmProjectileSkill* Thrower = Cast<UCataclysmProjectileSkill>(Spec.GetPrimaryInstance());
-		if (Thrower && Spec.IsActive() && Thrower->Params.bReturns && Thrower->SkillTags.HasTagExact(Weapon)
-			&& Thrower->SkillTags.HasTagExact(Special) && IsValid(Thrower->InFlight) && !Thrower->InFlight->bFinished)
+		// RUNNING OR NOT: a player's throw is over as the axe leaves the hand (2026-12-30), and the axe is still theirs.
+		const UCataclysmProjectileSkill* Thrower = Cast<UCataclysmProjectileSkill>(Spec.GetPrimaryInstance());
+		if (Thrower && Thrower->Params.bReturns && Thrower->SkillTags.HasTagExact(Weapon)
+			&& Thrower->SkillTags.HasTagExact(Special))
 		{
-			return Thrower;
+			if (ACataclysmProjectile* const Axe = Thrower->ThrownLastAndStillOut())
+			{
+				return Axe;
+			}
 		}
 	}
 	return nullptr;
@@ -2535,34 +2547,60 @@ void UCataclysmStrikeSkill::BeginTheWave(const FVector& Apex, const FVector& Fac
 										 const TArray<AActor*>& SwingStruck)
 {
 	UWorld* World = GetWorld();
-	if (!World)
+	UAbilitySystemComponent* const Keeper = GetAbilitySystemComponentFromActorInfo();
+	if (!World || !Keeper)
 	{
 		return;
 	}
+	// ONE WAVE AT A TIME FOR A USE THAT WAITS FOR IT, as before. A player's earlier wave goes on beside this one.
 	StopTheWave();
 
 	// FROM THE SWING'S OWN REACH TO THE WAVE'S, in the swing's own arc, from where the use was cast and toward where it
 	// was aimed then: "on through its arc".
-	WaveApex = Apex;
-	WaveFacing = Facing;
-	WaveFromCm = ScaledRadiusCm();
-	WaveToCm = WaveReachCm();
-	WaveArcDegrees = ArcDegrees();
-	WavePercent = SwingPercent * WaveDamagePercent() / 100.0f;
-	WaveBeganAtSeconds = World->GetTimeSeconds();
+	FWaveOut& Wave = WavesOut.AddDefaulted_GetRef();
+	Wave.Id = ++WavesSent;
+	Wave.Figures = FiguresOfThisUse();
+	Wave.bItsUseWaits = !IsAPlayersOwnUse();
+	Wave.Apex = Apex;
+	Wave.Facing = Facing;
+	Wave.FromCm = ScaledRadiusCm();
+	Wave.ToCm = WaveReachCm();
+	Wave.ArcDegrees = ArcDegrees();
+	Wave.Percent = SwingPercent * WaveDamagePercent() / 100.0f;
+	Wave.BeganAtSeconds = World->GetTimeSeconds();
 
 	// WHAT THE SWING STRUCK IS NOT STRUCK AGAIN by its wave: the swing struck it already, at the full figure.
 	for (AActor* Struck : SwingStruck)
 	{
-		WaveStruck.Add(Struck);
+		Wave.Struck.Add(Struck);
 	}
-	bWaveTravelling = true;
-	DrawTheWave();
+	DrawAWave(Wave.Apex, Wave.Facing, Wave.ToCm, FMath::Max(0.0f, Wave.ToCm - Wave.FromCm) / WaveSpeedCmPerSecond,
+			  /*bAllRound=*/Wave.ArcDegrees > 180.0f);
 
-	World->GetTimerManager().SetTimer(WaveTimer, this, &UCataclysmStrikeSkill::TravelTheWave, WaveTickSeconds,
-									  /*bLoop=*/true, /*InFirstDelay=*/WaveTickSeconds);
+	// NOT A TIMER OF THIS ABILITY'S OWN, which the end of any use of it clears: the user's ability system keeps it, and the
+	// skill is asked for only while it is still there. WITH THE SKILL GONE, its weapon taken off while the wave travels,
+	// the timer ends itself: the wave that held its handle went with the skill.
+	const TSharedRef<FTimerHandle> ItsTimer = MakeShared<FTimerHandle>();
+	World->GetTimerManager().SetTimer(
+		*ItsTimer,
+		FTimerDelegate::CreateWeakLambda(Keeper, [Skill = TWeakObjectPtr<UCataclysmStrikeSkill>(this), Id = Wave.Id, Keeper, ItsTimer]()
+		{
+			if (UCataclysmStrikeSkill* const Sending = Skill.Get())
+			{
+				Sending->TravelTheWave(Id);
+				return;
+			}
+			// A COPY OF THE HANDLE, because clearing a timer that is running destroys this lambda and what it holds.
+			FTimerHandle Own = *ItsTimer;
+			if (UWorld* const Its = Keeper->GetWorld())
+			{
+				Its->GetTimerManager().ClearTimer(Own);
+			}
+		}),
+		WaveTickSeconds, /*bLoop=*/true, /*InFirstDelay=*/WaveTickSeconds);
+	Wave.Timer = *ItsTimer;
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent a wave on from %.0fcm to %.0fcm, for %.1f%%."), *SkillName,
-		   WaveFromCm, WaveToCm, WavePercent);
+		   Wave.FromCm, Wave.ToCm, Wave.Percent);
 }
 
 float UCataclysmStrikeSkill::ShareOfTheStrongestByFervour(float Fervour) const
@@ -2571,11 +2609,6 @@ float UCataclysmStrikeSkill::ShareOfTheStrongestByFervour(float Fervour) const
 	return Params.MaxDamagePercent > Least
 		? FMath::Clamp((ScaledDamagePercent(Fervour) - Least) / (Params.MaxDamagePercent - Least), 0.0f, 1.0f)
 		: 1.0f;
-}
-
-void UCataclysmStrikeSkill::DrawTheWave() const
-{
-	DrawAWave(WaveApex, WaveFacing, WaveToCm, FMath::Max(0.0f, WaveToCm - WaveFromCm) / WaveSpeedCmPerSecond, /*bAllRound=*/WaveArcDegrees > 180.0f);
 }
 
 void UCataclysmStrikeSkill::DrawAWave(const FVector& Apex, const FVector& Facing, float ToCm, float Seconds, bool bAllRound) const
@@ -2604,36 +2637,55 @@ void UCataclysmStrikeSkill::DrawAWave(const FVector& Apex, const FVector& Facing
 	FCataclysmSkillVisuals::Play(Avatar(), Row, ECataclysmVisualMoment::Wave, Type, Place);
 }
 
-void UCataclysmStrikeSkill::TravelTheWave()
+void UCataclysmStrikeSkill::TravelTheWave(int32 Id)
 {
-	UWorld* World = GetWorld();
-	AActor* Self = Avatar();
-	if (!World || !Self || !bWaveTravelling || !IsActive())
+	const auto ById = [Id](const FWaveOut& One) { return One.Id == Id; };
+	FWaveOut* Wave = WavesOut.FindByPredicate(ById);
+	if (!Wave)
 	{
-		StopTheWave();
+		// Stopped with its use (`StopTheWave`).
 		return;
 	}
+	UWorld* World = GetWorld();
+	AActor* Self = Avatar();
+	// A WAVE ITS USE WAITS FOR GOES WITH THAT USE, as before; one whose use is over needs only its user.
+	if (!World || !Self || (Wave->bItsUseWaits && !IsActive()))
+	{
+		if (World)
+		{
+			World->GetTimerManager().ClearTimer(Wave->Timer);
+		}
+		WavesOut.RemoveAll(ById);
+		return;
+	}
+	const bool bItsUseWaits = Wave->bItsUseWaits;
+	const FCataclysmUseFigures Figures = Wave->Figures;
+	const FVector Apex = Wave->Apex;
+	const float ToCm = Wave->ToCm;
+	const float Percent = Wave->Percent;
 
 	// HOW FAR THE EDGE HAS COME, from the world's clock, so a late tick strikes everything the edge passed meanwhile.
-	const float Elapsed = static_cast<float>(World->GetTimeSeconds() - WaveBeganAtSeconds);
-	const float EdgeCm = FMath::Min(WaveToCm, WaveFromCm + WaveSpeedCmPerSecond * Elapsed);
+	const float Elapsed = static_cast<float>(World->GetTimeSeconds() - Wave->BeganAtSeconds);
+	const float EdgeCm = FMath::Min(ToCm, Wave->FromCm + WaveSpeedCmPerSecond * Elapsed);
 
 	// EACH ENEMY ONCE: one the edge has reached, inside the arc, that neither the swing nor the wave has struck.
 	TArray<AActor*> Reached;
-	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInCone(World, Self, WaveApex, WaveFacing, EdgeCm,
-																	WaveArcDegrees, /*MaxTargets=*/0))
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInCone(World, Self, Apex, Wave->Facing, EdgeCm,
+																	Wave->ArcDegrees, /*MaxTargets=*/0))
 	{
-		if (!WaveStruck.Contains(Enemy))
+		if (!Wave->Struck.Contains(Enemy))
 		{
-			WaveStruck.Add(Enemy);
+			Wave->Struck.Add(Enemy);
 			Reached.Add(Enemy);
 		}
 	}
 
-	if (!Reached.IsEmpty() && WavePercent > 0.0f)
+	if (!Reached.IsEmpty() && Percent > 0.0f)
 	{
+		// AS PART OF THE USE THAT SENT IT, whichever use the skill is on by now (2026-12-30).
+		const FCataclysmAsAnEarlierUse AsItsOwnUse(this, Figures);
 		// THE WAVE'S SHARE OF THE SWING'S FIGURE, and what the swing's blow carries on each it landed on.
-		HitTargets(Reached, WavePercent);
+		HitTargets(Reached, Percent);
 		TArray<AActor*> Landed;
 		for (AActor* Target : Reached)
 		{
@@ -2642,7 +2694,7 @@ void UCataclysmStrikeSkill::TravelTheWave()
 				Landed.Add(Target);
 			}
 		}
-		DrawOnTheStruck(Landed, WaveApex);
+		DrawOnTheStruck(Landed, Apex);
 		for (AActor* Target : Landed)
 		{
 			if (IsValid(Target))
@@ -2652,22 +2704,40 @@ void UCataclysmStrikeSkill::TravelTheWave()
 		}
 	}
 
-	// A BLOW ABOVE MAY HAVE ENDED THE USE; then `EndAbility` has stopped the wave already.
-	if (EdgeCm >= WaveToCm && bWaveTravelling)
+	// A BLOW ABOVE MAY HAVE ENDED THE USE; then `EndAbility` has stopped a wave that use waited for already, and it is
+	// looked for again. One that is out goes, and ends the use that waited for it.
+	Wave = WavesOut.FindByPredicate(ById);
+	if (Wave && EdgeCm >= ToCm)
 	{
-		StopTheWave();
-		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		World->GetTimerManager().ClearTimer(Wave->Timer);
+		WavesOut.RemoveAll(ById);
+		if (bItsUseWaits)
+		{
+			EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		}
 	}
+}
+
+bool UCataclysmStrikeSkill::AWaveKeepsTheUse() const
+{
+	return WavesOut.ContainsByPredicate([](const FWaveOut& One) { return One.bItsUseWaits; });
 }
 
 void UCataclysmStrikeSkill::StopTheWave()
 {
-	if (UWorld* World = GetWorld())
+	UWorld* const World = GetWorld();
+	for (int32 Index = WavesOut.Num() - 1; Index >= 0; --Index)
 	{
-		World->GetTimerManager().ClearTimer(WaveTimer);
+		if (!WavesOut[Index].bItsUseWaits)
+		{
+			continue;
+		}
+		if (World)
+		{
+			World->GetTimerManager().ClearTimer(WavesOut[Index].Timer);
+		}
+		WavesOut.RemoveAt(Index);
 	}
-	bWaveTravelling = false;
-	WaveStruck.Reset();
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat = TEXT("strike_dealt_by_minion_metres");
@@ -3259,6 +3329,10 @@ void UCataclysmStrikeSkill::FinishTheReturningThrow(ACataclysmProjectile* Shot)
 	{
 		return;
 	}
+
+	// AS PART OF THE USE THAT THREW IT: a strike's use is over long before its thrown weapon is back, and the skill may
+	// be on a later one by then (2026-12-30).
+	const FCataclysmAsAnEarlierUse AsItsOwnUse(this, Shot->FiguresItCarries());
 
 	// THE THROWER'S MINIONS ON THE PATH IT FLEW GO OFF, ALONG THE WHOLE FLIGHT, AS WIDE AS THE THROWN WEAPON: Marrow
 	// Lance's rule (`UCataclysmProjectileSkill::FinishOneShot`), whose line is known only when it finishes. Out and back,
@@ -5449,7 +5523,7 @@ bool UCataclysmStrikeSkill::CanBeInterruptedByAHit() const
 	// LET ITS USER GO (`StrikeSpinLeftWhereCastStat`, 2026-12-19).
 	//
 	// NOR A TRAP'S OR A GADGET'S COPY, which the one who is hit is not using: a trap's runs to its end (2026-12-23).
-	if (bRingTravelling || bWaveTravelling || bBowlsOpening || bHauling || bStormLetItsUserGo || bFreeRepeatHasOrigin)
+	if (bRingTravelling || AWaveKeepsTheUse() || bBowlsOpening || bHauling || bStormLetItsUserGo || bFreeRepeatHasOrigin)
 	{
 		return false;
 	}
@@ -6372,12 +6446,18 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 		Parent->DetonationsOfItsUse = NewGroupRecord();
 	}
 
-	// AND EACH IS COUNTED AS THE PARENT WAS: a single throw's swords keep its use running until the last has finished,
-	// and a rack's are among the shots its kill cap waits for. A parent from a use already over is neither, and its swords
-	// change nothing about the use that runs now, as the parent's own finish does not.
+	// AND EACH IS COUNTED AS THE PARENT WAS: the swords of a throw whose use waits for it keep that use running until the
+	// last has finished, and a rack's are among the shots its kill cap waits for. A parent from a use already over is
+	// neither (a player's own throw always, since 2026-12-30), and its swords change nothing about the use that runs now,
+	// as the parent's own finish does not.
 	const bool bRack = ThrowsRepeatedly();
 	const bool bOfThisUse = Parent == InFlight || AlsoInFlight.Contains(Parent);
 	const bool bOfThisRack = RackShotsOfThisUse.Contains(Parent);
+
+	// FIRED AS THE PARENT'S USE FIRED IT, whichever use the skill is on by now (2026-12-30), AND NONE OF THEM TAKES THE
+	// ONE PULL OF COLLAPSING STAR FROM THE USE THAT RUNS: that goes with a use's first shot, which is no split.
+	const FCataclysmAsAnEarlierUse AsItsParentsUse(this, Parent->FiguresItCarries());
+	TGuardValue<bool> NoCollapseOfTheirOwn(bCollapseIsDue, false);
 
 	const int32 Swords = bBounce ? 1 : bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto;
 	for (int32 Index = 0; Index < Swords; ++Index)
@@ -6436,6 +6516,10 @@ void UCataclysmProjectileSkill::DriveALanceFromEachDetonated(ACataclysmProjectil
 	{
 		return;
 	}
+
+	// FIRED AS THE USE OF THE LANCE THAT SET THEM OFF, whichever use the skill is on by now (2026-12-30). See `FireTheSplit`.
+	const FCataclysmAsAnEarlierUse AsItsParentsUse(this, Finished.FiguresItCarries());
+	TGuardValue<bool> NoCollapseOfTheirOwn(bCollapseIsDue, false);
 
 	// THEY JOIN THE RECORD OF WHOM THE USE'S LANCES HAVE LANDED ON, or one made now for a lance thrown alone.
 	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn = Finished.LandedOnInItsUse.IsValid()
@@ -6579,6 +6663,23 @@ void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) 
 	// axe passed 1.5 m from enemies it struck.
 	const bool bGrows = Shot && Shot->bPierces && Params.RadiusCm > 0.0f && DrawsItsOwnEffects();
 	DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow, bGrows ? Shot->BodyRadiusCm / Params.RadiusCm : 1.0f);
+	EmptyTheHandThatThrew(Shot);
+}
+
+void UCataclysmSkillTemplate::EmptyTheHandThatThrew(const AActor* Flies) const
+{
+	// THE BODY'S OWN THROW ONLY: a trap, a gadget and a copy throw one of their own, and the user's stays where it is. AND ONLY THE WEAPON IN THE
+	// HAND: a throwing sword, an axe off the rack and a knife of no steel leave it there (`FCataclysmEmptyHand::ThrowsItsOwn`).
+	const ACharacter* const Thrower = bFreeRepeatHasOrigin || CastingDevice() ? nullptr : Cast<ACharacter>(Avatar());
+	if (!Flies || !Thrower || !FCataclysmEmptyHand::ThrowsItsOwn(LooksAs()) || UCataclysmProjectileSkill::ThrownWeaponBaseFor(SkillTags).IsNone())
+	{
+		return;
+	}
+	// THE HAND THAT THREW, and not the other one's weapon (`ACataclysmPlayerCharacter::StrikesFromTheLeft`).
+	if (UStaticMeshComponent* const Held = FCataclysmSkillBodies::WeaponInTheHand(*Thrower, LooksAs()))
+	{
+		FCataclysmEmptyHand::While(*Held, *Flies);
+	}
 }
 
 void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags,
@@ -6646,9 +6747,17 @@ void UCataclysmProjectileSkill::TellWhatRuns(FCataclysmWhatRuns& Runs) const
 	Runs.EndsIt(TEXT("the rack's time"), RackTimer);
 	Runs.EndsIt(TEXT("the lance's stay"), LanceStays);
 	Runs.EndsIt(TEXT("the spear's stay"), SpearStays);
-	for (const FTimerHandle& Each : EruptionTimers)
+	for (const TPair<int32, FEruptionsOfAUse>& Use : EruptionsOut)
 	{
-		Runs.EndsIt(TEXT("an eruption"), Each);
+		// ONLY THOSE THE RUNNING USE WAITS FOR: a use that ended as its shot left is ended by none of its own.
+		if (!Use.Value.bItsUseWaits)
+		{
+			continue;
+		}
+		for (const FTimerHandle& Each : Use.Value.Timers)
+		{
+			Runs.EndsIt(TEXT("an eruption"), Each);
+		}
 	}
 	// THROWN OR GATHERED UNTIL THE KEY COMES UP, OR UNTIL A STATED NUMBER IS OUT.
 	Runs.EndsIt(TEXT("the key"), (bHeldRackThisUse || bGathering) && Runs.World.GetTimerManager().IsTimerActive(ThrowTimer));
@@ -7116,15 +7225,16 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// above and its act ends with the rack, at `EndAbility`.
 		NoteTheActIsOver();
 
-		// AND THE BASIC ATTACK'S USE IS OVER WITH IT, so the next swing waits for the weapon's interval and for no flight.
-		// Ruled 2026-12-21. NAMED AS NOTHING THE SKILL WAITS FOR FIRST: left standing, `InFlight` would tell a hit during the
-		// next wind-up that the shot has already gone.
+		// AND THE USE IS OVER WITH IT, FOR A PLAYER'S OWN SKILL AND FOR THE BASIC ATTACK, so the next use waits for its own
+		// swing, its cooldown and its cost, and for no flight. The owner's rule of 2026-12-30, which widened the basic
+		// attack's of 2026-12-21; `UseEndsAsItsShotsLeave` says for whom not. NAMED AS NOTHING THE SKILL WAITS FOR FIRST:
+		// left standing, `InFlight` would tell a hit during the next wind-up that the shot has already gone.
 		//
 		// AND SO IS THE USE OF A SKILL WHOSE SHOT HANGS BEFORE IT BURSTS (`HangsBeforeItBurstsSecondsStat`), but not one
-		// started in the user's name, whose ability is removed as its use ends. EACH SHOT IS TOLD: what a row says may
-		// have changed by the time it bursts.
+		// started in the user's name, whose ability is removed as its use ends. EACH SHOT IS TOLD, and its finish goes by
+		// what it was told: what a row says may have changed by the time it stops.
 		const bool bItsShotHangs = !bFreeRepeat && InFlight && InFlight->HangsForSeconds > 0.0f;
-		if (bItsShotHangs)
+		if (UseEndsAsItsShotsLeave() || bItsShotHangs)
 		{
 			for (const TWeakObjectPtr<ACataclysmProjectile>& Each : FiredThisUse)
 			{
@@ -7133,9 +7243,6 @@ void UCataclysmProjectileSkill::ActivateAbility(
 					Shot->bItsUseIsOver = true;
 				}
 			}
-		}
-		if (UseEndsAsItsShotsLeave() || bItsShotHangs)
-		{
 			InFlight = nullptr;
 			AlsoInFlight.Reset();
 			EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
@@ -7234,10 +7341,12 @@ void UCataclysmProjectileSkill::ShowItIsMadeReady(float Seconds)
 	// NOTHING IS MADE READY IN NO TIME (a cast made twice, whose second blow has no wait): what is seen here stays until the blow, and there is
 	// none to take it away.
 	const AActor* const Self = Avatar();
+	ShownReadySeconds = 0.0f;
 	if (!Self || Seconds <= 0.0f || !DrawsItsOwnEffects() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Readies))
 	{
 		return;
 	}
+	ShownReadySeconds = Seconds;
 	FCataclysmVisualPlace Place;
 	Place.At = Params.SpeedCmPerSecond > 0.0f ? CastOrigin() : MarkedPoint;
 	Place.Toward = Params.SpeedCmPerSecond > 0.0f ? MarkedPoint : MarkedPoint + (MarkedPoint - CastOrigin()).GetSafeNormal2D() * 100.0;
@@ -7532,42 +7641,81 @@ float UCataclysmProjectileSkill::EruptsAgainPercentWithRows() const
 void UCataclysmProjectileSkill::BeginTheEruptions(const FVector& Point)
 {
 	UWorld* World = GetWorld();
+	UAbilitySystemComponent* const Keeper = GetAbilitySystemComponentFromActorInfo();
 	const float Share = EruptsAgainPercentWithRows();
-	if (!World || Share <= 0.0f || !IsActive())
+	// A USE THAT ENDED AS ITS SHOT LEFT ERUPTS WITHOUT RUNNING, and waits for none of it (2026-12-30): asked of the shot
+	// that is finishing, which was told as it left. Every other use must still run, and stays open for them.
+	const bool bItsUseWaits = !bFinishingForAUseThatIsOver;
+	if (!World || !Keeper || Share <= 0.0f || (bItsUseWaits && !IsActive()))
 	{
 		return;
 	}
 
-	// THE FIRST IMPACT OF A USE STARTS ITS COUNT AFRESH; a second shot's impact in the same use adds to it.
-	if (EruptingShotsThisUse == 0)
+	// THE FIRST IMPACT OF A USE STARTS ITS COUNT AFRESH; a second shot's impact in the same use adds to it. BY THE USE'S
+	// NUMBER, which is the shot's own while it finishes (`FinishOneShot`).
+	const int32 Use = UseNumber;
+	FEruptionsOfAUse& Its = EruptionsOut.FindOrAdd(Use);
+	if (Its.Shots == 0)
 	{
 		EruptionsThisUse = 0;
 		EruptionBlowsThisUse = 0;
-		EruptionStruckBy.Reset();
+		Its.Figures = FiguresOfThisUse();
+		Its.bItsUseWaits = bItsUseWaits;
 	}
-	const int32 Shot = ++EruptingShotsThisUse;
+	const int32 Shot = ++Its.Shots;
 
 	// THE SKILL'S OWN FIGURE, NOT THE SHOT'S: a judgement of the proposal.
 	const float Percent = GetDamagePercent() * Share / 100.0f;
 	for (int32 Index = 1; Index <= EruptionsAfterImpact; ++Index)
 	{
 		++EruptionsPending;
-		FTimerHandle& Timer = EruptionTimers.AddDefaulted_GetRef();
+		++Its.Pending;
+		EruptionsItsUseWaitsFor += Its.bItsUseWaits ? 1 : 0;
+		// NOT A TIMER OF THIS ABILITY'S OWN, which the end of any use of it clears: the user's ability system keeps it, and
+		// the skill is asked for only while it is still there.
+		FTimerHandle& Timer = Its.Timers.AddDefaulted_GetRef();
 		World->GetTimerManager().SetTimer(
-			Timer, FTimerDelegate::CreateUObject(this, &UCataclysmProjectileSkill::EruptOnce, Point, Shot, Percent),
+			Timer,
+			FTimerDelegate::CreateWeakLambda(Keeper, [Skill = TWeakObjectPtr<UCataclysmProjectileSkill>(this), Point, Use, Shot, Percent]()
+			{
+				if (UCataclysmProjectileSkill* const Erupting = Skill.Get())
+				{
+					Erupting->EruptOnce(Point, Use, Shot, Percent);
+				}
+			}),
 			EruptionEverySeconds * Index, /*bLoop=*/false);
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' left no pyre: its impact erupts %d more times for %.1f%%."), *SkillName,
 		   EruptionsAfterImpact, Percent);
 }
 
-void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Percent)
+void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Use, int32 Shot, float Percent)
 {
+	FEruptionsOfAUse* const Set = EruptionsOut.Find(Use);
+	if (!Set)
+	{
+		// Stopped with its use (`StopTheEruptions`).
+		return;
+	}
+	const bool bItsUseWaits = Set->bItsUseWaits;
+	const FCataclysmUseFigures Figures = Set->Figures;
 	EruptionsPending = FMath::Max(0, EruptionsPending - 1);
+	Set->Pending = FMath::Max(0, Set->Pending - 1);
+	EruptionsItsUseWaitsFor = FMath::Max(0, EruptionsItsUseWaitsFor - (bItsUseWaits ? 1 : 0));
+
+	// WHOM ONE SHOT'S ERUPTIONS STRUCK, asked afresh each time: a blow below may begin another use's eruptions and move the map.
+	const auto StruckBy = [this, Use]() -> TMap<TWeakObjectPtr<AActor>, int32>*
+	{
+		FEruptionsOfAUse* const Now = EruptionsOut.Find(Use);
+		return Now ? &Now->StruckBy : nullptr;
+	};
+
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
-	if (Self && World && IsActive())
+	if (Self && World && (IsActive() || !bItsUseWaits))
 	{
+		// AS PART OF THE USE THAT THREW THE PYRE, whichever use the skill is on by now (2026-12-30).
+		const FCataclysmAsAnEarlierUse AsItsOwnUse(this, Figures);
 		// EVERY ENEMY NOW WITHIN THE RADIUS: a repeat in time strikes whatever is there (ruled 2026-12-19). BUT ONE SHOT'S
 		// ERUPTIONS ONLY, unless the skill can shotgun: copies in space are instances.
 		Point = GatherBeforeTheStrike(Point);
@@ -7577,21 +7725,26 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 			UCataclysmTargeting::FindEnemiesInSphere(World, Self, Point, ScaledRadiusCm(), Params.MaxTargets);
 		if (!CanShotgun())
 		{
-			Again.RemoveAll([this, Shot](AActor* One)
+			Again.RemoveAll([&StruckBy, Shot](AActor* One)
 			{
-				const int32* By = EruptionStruckBy.Find(One);
+				const TMap<TWeakObjectPtr<AActor>, int32>* const Struck = StruckBy();
+				const int32* By = Struck ? Struck->Find(One) : nullptr;
 				return By && *By != Shot;
 			});
 		}
 		for (AActor* Target : Again)
 		{
-			EruptionStruckBy.FindOrAdd(Target, Shot);
+			if (TMap<TWeakObjectPtr<AActor>, int32>* const Struck = StruckBy())
+			{
+				Struck->FindOrAdd(Target, Shot);
+			}
 		}
 		{
 			FCataclysmAreaStrike Erupting(*this, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets), Percent, Params.MaxTargets);
-			Erupting.MayNotStrike = [this, Shot](AActor* One)
+			Erupting.MayNotStrike = [this, &StruckBy, Shot](AActor* One)
 			{
-				return EruptionStruckBy.FindOrAdd(One, Shot) != Shot && !CanShotgun();
+				TMap<TWeakObjectPtr<AActor>, int32>* const Struck = StruckBy();
+				return Struck && Struck->FindOrAdd(One, Shot) != Shot && !CanShotgun();
 			};
 			HitTargets(Again, Percent);
 		}
@@ -7606,8 +7759,14 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 		EruptionBlowsThisUse += Again.Num();
 	}
 
+	// A USE WHOSE LAST HAS STRUCK IS FORGOTTEN.
+	if (const FEruptionsOfAUse* const Left = EruptionsOut.Find(Use); Left && Left->Pending <= 0)
+	{
+		EruptionsOut.Remove(Use);
+	}
+
 	// THE LAST ERUPTION A FINISHED USE WAITED FOR ENDS IT. A blow above may have ended it already.
-	if (EruptionsPending <= 0 && bWaitingForEruptions && IsActive())
+	if (EruptionsItsUseWaitsFor <= 0 && bWaitingForEruptions && IsActive())
 	{
 		bWaitingForEruptions = false;
 		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
@@ -7616,17 +7775,26 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 
 void UCataclysmProjectileSkill::StopTheEruptions()
 {
-	if (UWorld* World = GetWorld())
+	// ONLY THOSE A USE STAYS OPEN FOR: the use that ends here is that one. What a use already over set goes on, whatever
+	// a later use of the skill does and however it ends (2026-12-30).
+	UWorld* const World = GetWorld();
+	for (auto Each = EruptionsOut.CreateIterator(); Each; ++Each)
 	{
-		for (FTimerHandle& Timer : EruptionTimers)
+		if (!Each.Value().bItsUseWaits)
 		{
-			World->GetTimerManager().ClearTimer(Timer);
+			continue;
 		}
+		for (FTimerHandle& Timer : Each.Value().Timers)
+		{
+			if (World)
+			{
+				World->GetTimerManager().ClearTimer(Timer);
+			}
+		}
+		EruptionsPending = FMath::Max(0, EruptionsPending - Each.Value().Pending);
+		Each.RemoveCurrent();
 	}
-	EruptionTimers.Reset();
-	EruptionsPending = 0;
-	EruptingShotsThisUse = 0;
-	EruptionStruckBy.Reset();
+	EruptionsItsUseWaitsFor = 0;
 	bWaitingForEruptions = false;
 }
 
@@ -7801,22 +7969,79 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 
 bool UCataclysmProjectileSkill::UseEndsAsItsShotsLeave() const
 {
-	return GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack && !bFreeRepeat;
+	// NEVER FOR A USE STARTED IN THE USER'S NAME: its ability is removed as its use ends.
+	if (bFreeRepeat)
+	{
+		return false;
+	}
+	// THE BASIC ATTACK'S, whoever swings it (2026-12-21).
+	if (GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack)
+	{
+		return true;
+	}
+	// AND EVERY OTHER SKILL A PLAYER USES, unless its own text makes it wait for what it threw (2026-12-30).
+	return IsAPlayersOwnUse() && !WaitsForWhatItThrew();
+}
+
+ACataclysmProjectile* UCataclysmProjectileSkill::ThrownLastAndStillOut() const
+{
+	// THE ONE A RUNNING USE WAITS FOR, as before the rule of 2026-12-30: a creature's, or a player's whose text waits.
+	if (IsActive() && IsValid(InFlight) && !InFlight->bFinished)
+	{
+		return InFlight;
+	}
+	// OTHERWISE ASKED OF THE WORLD: the skill names no shot of a use that is over, and several uses' may be in the air.
+	ACataclysmProjectile* Last = nullptr;
+	if (UWorld* const World = GetWorld())
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			ACataclysmProjectile* const Shot = *It;
+			if (IsValid(Shot) && !Shot->bFinished && !Shot->IsOnlySeen() && Shot->WasFiredBy(this)
+				&& (!Last || Shot->UseNumberItCarries() > Last->UseNumberItCarries()))
+			{
+				Last = Shot;
+			}
+		}
+	}
+	return Last;
+}
+
+bool UCataclysmProjectileSkill::NoThrowOfItsOwnIsBeingMade() const
+{
+	const UCataclysmAbilitySystemComponent* const Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return !IsActive() && !(Mine && Mine->IsInsideItsOwnSwing(GetCurrentAbilitySpecHandle()));
+}
+
+bool UCataclysmProjectileSkill::WaitsForWhatItThrew() const
+{
+	// EACH BY ITS OWN SENTENCE. See the header.
+	return RecastGoesToIt() || StaysSeconds() > 0.0f || CarriesYouWithRows() || ParamsNow().bDisarmsUntilRecalled;
 }
 
 void UCataclysmProjectileSkill::OnProjectileFinished(
 	ACataclysmProjectile* Projectile)
 {
-	// THE HAND CATCHES WHAT CAME BACK TO IT, unless its body already does something else for a later use.
-	if (Projectile && Projectile->HasComeBack() && ItsBodyIsFree() && IsActive() && (Projectile == InFlight || AlsoInFlight.Contains(Projectile)))
+	// THE HAND CATCHES WHAT CAME BACK TO IT, WHILE ITS BODY DOES NOTHING ELSE: neither another skill's swing nor a later
+	// throw of this one, which a returning axe never cuts short (the owner's rule of 2026-12-30). A use that still waits
+	// for its shot catches it as it always did, and the basic attack has no catching movement, as it never had.
+	const bool bItsUseIsOver = Projectile && Projectile->bItsUseIsOver;
+	const bool bOfTheUseThatRuns = IsActive() && Projectile && (Projectile == InFlight || AlsoInFlight.Contains(Projectile));
+	const bool bCaughtAfterItsUse = bItsUseIsOver && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
+		&& NoThrowOfItsOwnIsBeingMade();
+	if (Projectile && Projectile->HasComeBack() && ItsBodyIsFree() && (bOfTheUseThatRuns || bCaughtAfterItsUse))
 	{
 		MakeItsOwnMovement(ECataclysmMovementPart::End);
 	}
 
-	// A SHOT WHOSE USE ENDED AS IT LEFT THE HAND, the basic attack's. NOTHING ABOUT A USE: the one running now, if any, is a
-	// later one, perhaps still winding up, and ending it here would take its shot from it. It is counted only while its own
-	// use is still the latest, so `Landings` speaks of one use. OR A SHOT THAT HUNG BEFORE IT BURST (Dark Star, 2026-12-23).
-	if (UseEndsAsItsShotsLeave() || (Projectile && Projectile->bItsUseIsOver))
+	// A SHOT WHOSE USE ENDED AS IT LEFT THE HAND: a player's own skill's (2026-12-30), the basic attack's (2026-12-21), one
+	// that hung before it burst (Dark Star, 2026-12-23), and what any of those split into. NOTHING ABOUT A USE: the one
+	// running now, if any, is a later one, perhaps still winding up, and ending it here would take its shot from it. It is
+	// counted only while its own use is still the latest, so `Landings` speaks of one use. ASKED OF THE SHOT, which was
+	// told as it left. THE RULE IS ASKED ONLY FOR A SHOT NOBODY TOLD AND NO RUNNING USE WAITS FOR (one a test fired): a use
+	// that waited at its release still waits, whatever its rows say by now, or it would never end.
+	if (bItsUseIsOver || (!bOfTheUseThatRuns && UseEndsAsItsShotsLeave()))
 	{
 		if (Projectile)
 		{
@@ -7825,6 +8050,9 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 				Landings += Projectile->LegsFlown();
 			}
 			FinishOneShot(Projectile);
+			// AND EACH MINION IT DETONATED DRIVES A LANCE OF ITS OWN, WHEN A ROW SAYS SO (DTH-STF-H-1, 2026-12-21): as part of
+			// its own use, and never as one the running use waits for.
+			DriveALanceFromEachDetonated(*Projectile, /*bOfThisUse=*/false);
 		}
 		return;
 	}
@@ -7864,10 +8092,10 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		++Landings;
 	}
 
-	// THE USE ENDS WHEN THE LAST OF ITS PROJECTILES HAS FINISHED, AND NOT BEFORE. Ruled 2026-10-12. Each leaves its
-	// own ground, buried weapon and spread curses above, through this skill, as it finishes. A skill that throws
-	// once has always stayed active until its shot finished, and a use of several keeps that: until the last has
-	// finished the skill reads as running, and `CanBeInterruptedByAHit` answers as it does for one shot in the air.
+	// A USE THAT WAITS FOR ITS SHOTS ENDS WHEN THE LAST OF THEM HAS FINISHED, AND NOT BEFORE. Ruled 2026-10-12. Each
+	// leaves its own ground, buried weapon and spread curses above, through this skill, as it finishes. Until the last
+	// has finished the skill reads as running, and `CanBeInterruptedByAHit` answers as it does for one shot in the air.
+	// A PLAYER'S OWN USE NEVER COMES HERE since 2026-12-30: it ended as its shots left, and returned above.
 	if (InFlight)
 	{
 		return;
@@ -7886,9 +8114,9 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		}
 	}
 
-	// A USE WHOSE IMPACT STILL HAS ERUPTIONS TO STRIKE STAYS OPEN FOR THEM (DEM-FST-S-5, `EruptionsPending`): the last
+	// A USE WHOSE IMPACT STILL HAS ERUPTIONS TO STRIKE STAYS OPEN FOR THEM (DEM-FST-S-5, `EruptionsItsUseWaitsFor`): the last
 	// ends it.
-	if (EruptionsPending > 0 && IsActive())
+	if (EruptionsItsUseWaitsFor > 0 && IsActive())
 	{
 		bWaitingForEruptions = true;
 		return;
@@ -8232,7 +8460,7 @@ void UCataclysmProjectileSkill::OnShotRemoved(ACataclysmProjectile* Shot)
 	{
 		return;
 	}
-	if (EruptionsPending > 0)
+	if (EruptionsItsUseWaitsFor > 0)
 	{
 		bWaitingForEruptions = true;
 		return;
@@ -8244,7 +8472,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 {
 	if (Projectile)
 	{
-		// AS PART OF THE USE THAT FIRED IT. See the header. The same figures the skill holds while its use still runs.
+		// AS PART OF THE USE THAT FIRED IT. See the header. The same figures the skill holds while its use still runs: all
+		// of them when the skill is on a later use by now (`FCataclysmAsAnEarlierUse`, 2026-12-30), so the ground, the
+		// eruptions, the buried weapon and the soul that comes back are that use's too.
+		const FCataclysmAsAnEarlierUse AsItsOwnUse(this, Projectile->FiguresItCarries());
+		TGuardValue<bool> ForAUseThatIsOver(bFinishingForAUseThatIsOver, Projectile->bItsUseIsOver);
 		TGuardValue<int32> ItsUse(UseNumber, Projectile->UseNumberItCarries());
 		TGuardValue<float> ItsIncrease(LastNextUseIncreasePercent, Projectile->SpentIncreasePercent);
 		TGuardValue<float> ItsMore(LastNextUseMoreMultiplier, Projectile->SpentMoreMultiplier);
@@ -9257,15 +9489,15 @@ bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 	// never sets it, so a rack answers as every running skill does.
 	//
 	// SEVERAL SHOTS OF ONE USE ANSWER AS ONE DOES. Ruled 2026-10-12: `InFlight` is null only when the last of them
-	// has finished. See `OnProjectileFinished`. NONE OF THIS IS THE BASIC ATTACK'S, whose use is over once its shots have
-	// left and which names none of them here.
+	// has finished. See `OnProjectileFinished`. NONE OF THIS IS A PLAYER'S OWN USE'S OR THE BASIC ATTACK'S, which are over
+	// once their shots have left and which name none of them here.
 	if (InFlight)
 	{
 		return false;
 	}
 
 	// NOR WHILE ITS IMPACT ERUPTS (DEM-FST-S-5): the shot has landed and the eruptions are already set.
-	if (EruptionsPending > 0)
+	if (EruptionsItsUseWaitsFor > 0)
 	{
 		return false;
 	}
@@ -9539,7 +9771,7 @@ void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVe
 	// ITS OWN LOOK IN PLACE OF THE BURST every skill draws.
 	if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
 	{
-		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward);
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Where, Where + Toward, /*Body=*/nullptr, /*bByItself=*/false, ShownReadySeconds);
 		return;
 	}
 	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
@@ -9552,8 +9784,15 @@ void UCataclysmProjectileSkill::DrawWhereAShotBurst(const ACataclysmProjectile& 
 	{
 		return;
 	}
+	if (FCataclysmSkillVisuals::EndsWithItsShot(LooksAs()))
+	{
+		const AActor* const On = Shot.EndedOn();
+		const FVector Ended = On ? FCataclysmBodySlide::SeenAt(*On) : Shot.BurstAt.Get(Shot.GetActorLocation());
+		DrawItsOwnEffects(ECataclysmVisualMoment::Arrive, Ended, Ended, On);
+		return;
+	}
 	// A BASIC ATTACK'S SHOT THAT STRUCK NOBODY GOES OUT WHERE ITS WAY ENDED, though it ended with no burst.
-	const bool bGoesOut = UseEndsAsItsShotsLeave() && Shot.StruckEnemies().IsEmpty();
+	const bool bGoesOut = GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack && !bFreeRepeat && Shot.StruckEnemies().IsEmpty();
 	if (!Shot.BurstAt.IsSet() && !bGoesOut)
 	{
 		return;
@@ -10122,7 +10361,7 @@ void UCataclysmProjectileSkill::LandThenFinish()
 	}
 
 	// AND STAYS OPEN FOR ITS ERUPTIONS, as a flying shot's use does (DEM-FST-S-5).
-	if (EruptionsPending > 0 && IsActive())
+	if (EruptionsItsUseWaitsFor > 0 && IsActive())
 	{
 		bWaitingForEruptions = true;
 		return;
@@ -12005,18 +12244,19 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		CooldownsReturned += RefundCooldown() ? 1 : 0;
 		if (const AActor* Holder = Avatar())
 		{
-			DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+			DrawItsOwnEffects(ECataclysmVisualMoment::AsItLands, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 		}
 	}
 
 	// AND ONCE FOR EACH ATTACK THAT LANDS, for a buff that asks for no kind of blow and has a look for it (War's Combat Stance, 2026-12-23):
-	// an attack on five enemies tells this five times.
+	// an attack on five enemies tells this five times. A MOMENT OF ITS OWN, AND NEVER `Hit` (2026-12-30): a buff's `Hit` is what its traps, its echo or
+	// its crows show on the ENEMIES they strike, and Death by a Thousand Cuts drew that at its user's head with every attack.
 	if (const AActor* const Holder = Avatar(); Holder && !RequiresCondition(TEXT("RearHit"))
 		&& (!SpendingSkillNow || AttackShownOf != SpendingSkillNow || AttackShownInUse != SpendingUseNow))
 	{
 		AttackShownOf = SpendingSkillNow;
 		AttackShownInUse = SpendingUseNow;
-		DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
+		DrawItsOwnEffects(ECataclysmVisualMoment::AsItLands, Holder->GetActorLocation(), Holder->GetActorLocation(), Holder);
 	}
 
 	// AND A ROW LAYING ITS RIDERS WITH EVERY BLOW LAYS THEM ON WHAT THIS ONE HIT. Issue #2885, the Death draft's N17,
@@ -19683,6 +19923,7 @@ void UCataclysmMovementSkill::ThrowTheWeapon()
 	Shot->bStrikesOnlyWhereItLands = true;
 	// DRAWN AS THE WEAPON IN FLIGHT, and gone with the shot when it lands: nothing is left to pick up (ruled 2026-12-13).
 	UCataclysmProjectileSkill::DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow);
+	EmptyTheHandThatThrew(Shot);
 	FCataclysmSkillVisuals::BeginFlight(Self, *Shot, LooksAs(), TypeItsEffectsAreDrawnAs(), /*StrikesToEachSideCm=*/0.0f, CastingDevice() != nullptr);
 	Shot->OnFinished.AddUObject(this, &UCataclysmMovementSkill::ThrownWeaponLanded);
 

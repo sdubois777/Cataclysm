@@ -158,7 +158,8 @@ def test_every_forge_question_warns_and_every_forge_craft_done_says_what_its_day
     text = body(code(FORGE_WIDGET), "void UCataclysmForgeWidget::HandleActionClicked(")
     questions = re.findall(r"Message = UCataclysmForge::(\w+Question)\(", text)
     expected = ["SocketingQuestion", "SocketWorkQuestion", "AffixWorkQuestion", "AffixChangeQuestion",
-                "DismantleQuestion", "CleanseQuestion", "DamageTypeQuestion", "EnchantmentWorkQuestion", "UpgradeQuestion"]
+                "DismantleQuestion", "CleanseQuestion", "ChangeBaseQuestion", "DamageTypeQuestion", "EnchantmentWorkQuestion",
+                "UpgradeQuestion"]
     assert questions == expected, f"the forge screen's questions changed: {questions}; update this check with them"
     # A DISMANTLE TAKES NO DAYS (issue #2848, slice S2: "no gold and no days"), so it has no timers to warn of and no
     # days to report. It merged on development after this check was written, beside #2857's rebase.
@@ -173,7 +174,8 @@ def test_every_forge_question_warns_and_every_forge_craft_done_says_what_its_day
     assert warned == with_days, (
         f"{with_days - warned} of the forge screen's {with_days} questions of a craft that takes days do not end with "
         "the dungeons whose timers the craft's days run out (TimersRunningOutIn)")
-    # EVERY CRAFT REPORTED DONE: seven in a `case ECataclysmForgeResult::Done:` and the cleanse, which asks `== Done`.
+    # EVERY CRAFT REPORTED DONE: eight in a `case ECataclysmForgeResult::Done:`, Change Base among them since 2026-12-30,
+    # and the cleanse, which asks `== Done`.
     cases = [text[match.end() : text.find("break;", match.end())]
              for match in re.finditer(r"case ECataclysmForgeResult::Done:", text)]
     cleanse = text[text.find("UCataclysmForgeCraft::Cleanse(") :]

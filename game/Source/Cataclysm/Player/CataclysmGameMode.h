@@ -394,6 +394,9 @@ public:
 	 *
 	 * @return Common when there is no world or no creature, which is what every
 	 *         creature spawned as before anything drew a rarity at all
+	 *
+	 * A ROLLED RANK IS DRAWN AT `CommonEnemiesRaised`'s WEIGHTS: the floor's creatures, a wave's, an ambush's and a
+	 * summons's all come here. A rank that was asked for is returned as it is and is not raised.
 	 */
 	int32 RarityStepFor(int32 Setting, const AActor* Spawned,
 						const FRandomStream* FromTheFloor = nullptr) const;
@@ -526,6 +529,13 @@ public:
 	 * authority game mode, so a test asks the mode it spawned.
 	 */
 	virtual bool DropsAreChaotic() const { return false; }
+
+	/**
+	 * The share of the Common enemies this mode rolls that become a higher rank instead (the empire tree's Hunting
+	 * Grounds, the owner, 2026-12-30). 0 here, so the sandbox rolls at the rarity table's own weights; the dungeon game
+	 * mode answers from its floor's brief. `RarityStepFor` hands it to `UCataclysmEnemyRarity::RollRarityStep`.
+	 */
+	virtual float CommonEnemiesRaised() const { return 0.0f; }
 
 	/**
 	 * The difficulty tier whose rarity chances gear and gem drops in this world roll at:
@@ -1039,6 +1049,62 @@ protected:
 	float AnglerAttackDamage = 12.0f;
 
 	/**
+	 * The Gorge's and the Splinterer's figures when `DT_EnemyArchetypes` has no row for them, 2026-12-24: the model's at tier 1
+	 * (`tools/tests/test_the_six_new_creatures_match_the_model.py`). The Splinterer has no armour. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float GorgeHealth = 748.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float GorgeArmour = 175.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float GorgeAttackDamage = 36.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float SplintererHealth = 250.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float SplintererAttackDamage = 12.0f;
+
+	/** The Unburied's, as above; no armour. */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float UnburiedHealth = 87.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float UnburiedAttackDamage = 8.0f;
+
+	/** The Pallbearer's. */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float PallbearerHealth = 549.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float PallbearerArmour = 125.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float PallbearerAttackDamage = 34.0f;
+
+	/** The Nailer's. */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float NailerHealth = 274.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float NailerArmour = 50.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float NailerAttackDamage = 11.0f;
+
+	/** The Walking Grave's. */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float WalkingGraveHealth = 873.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float WalkingGraveArmour = 150.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float WalkingGraveAttackDamage = 36.0f;
+
+	/**
 	 * How many Imps to place. Zero for none.
 	 *
 	 * **TEN, WHICH IS THE ONLY FIGURE HERE THE DESIGN STATES OUTRIGHT.**
@@ -1485,6 +1551,32 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 AnglerRarityStep = -1;
+
+	/** Which rung each Gorge and each Splinterer spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 GorgeRarityStep = -1;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 SplintererRarityStep = -1;
+
+	/** Which rung each Unburied, each Pallbearer, each Nailer and each Walking Grave spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 UnburiedRarityStep = -1;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 PallbearerRarityStep = -1;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 NailerRarityStep = -1;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 WalkingGraveRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

@@ -1028,7 +1028,46 @@ public:
 								 const UDataTable* EffectTable);
 
 	/**
-	 * What a weapon of this TYPE supplies as attack damage.
+	 * The first base of a weapon type: the row a weapon TYPE stands for wherever no item names its own.
+	 *
+	 * A TYPE HAS FIVE BASES SINCE 2026-12-30 (the owner's "Yes, all three" to the page of that day), and they differ in
+	 * their implicits, their damage included: an Axe gives 18 at +0 and a Hatchet 16. So "a Sword" with no item behind
+	 * it has to be one certain row, and it is the one that was the type's only base until then: `Weapon_Sword`,
+	 * `Weapon_Two_Handed_Crossbow`. A new character's weapon (`UCataclysmCharacterCreation::ItemBaseFor`),
+	 * `WeaponDamageForType` and the frame benchmark's weapon ask here.
+	 *
+	 * THE SMALLEST ROW NAME OF THE TYPE, and `tools/generate_datatables.py` names the rows so that this is that base:
+	 * every later base of a type carries the first one's name in front, `Weapon_Sword_Falchion` (`base_row_key`). Not
+	 * the first row met: a DataTable's rows live in a map, and its order is not the sheet's.
+	 *
+	 * A SKILL NEVER ASKS THIS FOR ITS DAMAGE. That reads the weapon worn (`WeaponDamageForItem`).
+	 *
+	 * @return none when the table is missing or no row is of that weapon type
+	 */
+	static FName FirstBaseOfWeaponType(const UDataTable* BaseTable, const FString& WeaponType);
+
+	/**
+	 * Whether two bases are of one kind: both rows of the table, of the same slot and, for weapons, the same weapon type.
+	 * The bases a drop picks between at its last step (`UCataclysmDropRoll::RollBase`), and the ones the forge's Change
+	 * Base turns into each other (`UCataclysmForge::ChangeBaseOf`).
+	 *
+	 * THE SAME HANDS AND THE SAME CELLS TOO. `tools/generate_datatables.py` refuses a weapon type whose bases differ in
+	 * them, and every base of an armor or jewelry slot takes the same cells; asked here as well, because a piece that
+	 * changes its base keeps its hand and its cells in the bag, and a table that broke that rule must not move it.
+	 *
+	 * A base is of its own kind. False for a base the table lacks, and with no table.
+	 */
+	static bool AreBasesOfOneKind(const UDataTable* BaseTable, FName One, FName Other);
+
+	/**
+	 * Every base of the kind of `Base`, itself included, by row name from the smallest: a slot's six, a weapon
+	 * type's five with the one the type had before first (`FirstBaseOfWeaponType`). Sorted, because a DataTable's order
+	 * is not the sheet's. Empty for a base the table lacks.
+	 */
+	static TArray<FName> BasesOfTheKindOf(const UDataTable* BaseTable, FName Base);
+
+	/**
+	 * What a weapon of this TYPE supplies as attack damage: its first base's (`FirstBaseOfWeaponType`).
 	 *
 	 * BY TYPE RATHER THAN BY BASE NAME, because that is what the game currently
 	 * has to ask with. UCataclysmWeaponSlotsComponent equips a weapon TYPE --

@@ -1345,27 +1345,54 @@ FName UCataclysmDropRoll::RollBase(const UDataTable* BaseTable,
 		return NAME_None;
 	}
 
-	// EVERY BASE IN THE SLOT IS EQUALLY LIKELY, decided by the project owner on
-	// 2026-08-18. The bases in a slot are alternatives rather than a ladder --
-	// one grants armour, another evasion, another energy shield -- so none of
-	// them is the good one to hold out for.
-	TArray<FName> Bases;
+	// EVERY BASE OF A SLOT, OR OF A WEAPON TYPE, IS EQUALLY LIKELY, decided by the project owner on 2026-08-18. They are
+	// alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them
+	// is the good one to hold out for, and every one drops from tier 1.
+	struct FOfTheSlot
+	{
+		FName Key;
+		FString WeaponType;
+	};
+	TArray<FOfTheSlot> InTheSlot;
+	TArray<FString> Types;
 	BaseTable->ForeachRow<FCataclysmItemBaseRow>(TEXT("RollBase"),
 		[&](const FName& Key, const FCataclysmItemBaseRow& Row)
 		{
 			// AND OF THE WEAPON TYPE ASKED FOR, when one is (the hoard's upgrade for a weapon slot, issue #3037 S6). No
-			// draw is spent on the filter, so an empty one draws exactly what it drew before.
+			// draw is spent on that filter.
 			if (Row.Slot.Equals(Slot, ESearchCase::IgnoreCase)
 				&& (WeaponType.IsEmpty() || Row.WeaponType.Equals(WeaponType, ESearchCase::IgnoreCase)))
 			{
-				Bases.Add(Key);
+				InTheSlot.Add(FOfTheSlot{Key, Row.WeaponType});
+				if (!Row.WeaponType.IsEmpty())
+				{
+					Types.AddUnique(Row.WeaponType);
+				}
 			}
 		});
-	if (Bases.Num() == 0)
+	if (InTheSlot.Num() == 0)
 	{
 		return NAME_None;
 	}
 
+	// THE WEAPON TYPE FIRST, WHERE THERE IS ONE TO CHOOSE: an even pick among the types, so a type with more bases than
+	// another is no more common than it (the owner's page of 2026-12-30, decision 4). Sorted, as the bases are below,
+	// because the order a table hands its rows over is not part of the data.
+	FString Chosen;
+	if (Types.Num() > 1)
+	{
+		Types.Sort();
+		Chosen = Types[Stream.RandRange(0, Types.Num() - 1)];
+	}
+
+	TArray<FName> Bases;
+	for (const FOfTheSlot& Each : InTheSlot)
+	{
+		if (Chosen.IsEmpty() || Each.WeaponType.Equals(Chosen, ESearchCase::IgnoreCase))
+		{
+			Bases.Add(Each.Key);
+		}
+	}
 	Bases.Sort(FNameLexicalLess());
 	return Bases[Stream.RandRange(0, Bases.Num() - 1)];
 }

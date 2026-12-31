@@ -254,6 +254,9 @@ public:
 	 * doing it by reading the table means a base renamed in the design workbook
 	 * moves this with it.
 	 *
+	 * THE FIRST BASE OF THE TYPE (`UCataclysmItemModifiers::FirstBaseOfWeaponType`): the Sword for `Sword`, never one
+	 * of the four other swords the table holds since 2026-12-30.
+	 *
 	 * @return NAME_None when no row carries that weapon type
 	 */
 	static FName ItemBaseFor(const UDataTable* BaseTable, FName WeaponType);

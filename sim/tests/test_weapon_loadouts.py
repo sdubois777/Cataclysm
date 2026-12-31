@@ -72,7 +72,10 @@ def test_a_shield_is_the_only_held_item_that_grants_no_attack_damage():
 
     no_damage = [b.name for b in af.ITEM_BASES
                  if isinstance(b, af.WeaponBase) and attack_damage(b) == 0.0]
-    assert no_damage == [pd.UNARMED_WEAPON]
+    # THE FIVE SHIELDS since the 126 bases of 2026-12-30, the Shield first.
+    shields = [b.name for b in af.WEAPON_BASES if b.weapon_type == "Shield"]
+    assert no_damage == shields
+    assert shields[0] == pd.UNARMED_WEAPON and len(shields) == 5
 
 
 def test_a_loadout_that_arms_nobody_is_refused():
@@ -89,7 +92,11 @@ def test_a_shield_grants_block_and_armor_and_no_weapon_does():
     assert shield["armor"] > 0
 
     for base in af.ITEM_BASES:
-        if not isinstance(base, af.WeaponBase) or base.name == pd.UNARMED_WEAPON:
+        if not isinstance(base, af.WeaponBase):
+            continue
+        if base.weapon_type == "Shield":
+            # EVERY SHIELD BLOCKS. Its second built-in stat is its own: armor on the Shield and the Tower Shield.
+            assert base.implicit_values()["block_chance"] > 0, base.name
             continue
         granted = base.implicit_values()
         assert "block_chance" not in granted, base.name

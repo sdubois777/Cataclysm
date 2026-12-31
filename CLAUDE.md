@@ -208,20 +208,23 @@ upgrades and the empire upgrade tree lower the days a dungeon takes to walk
 *while its floor count stays where it is*. That is the point of those upgrades
 rather than a loophole in them.
 
-**The shortest run is half the starting depth, rounded up to a whole day**, and
-every cut obeys it together: the owner's ruling of 2026-12-17, answering
-"Every reduction" to Pacing's new text. The starting depth is the floors the
-dungeon rolled, halved first by Tactical Entry when it applies; floors added or
-removed afterwards never move the minimum. The owner, verbatim: "You can still
-lower the amount of floors below that, but not the run time. So you can lower it
-down to 1 floor and it would still take 25 days to run." Without Tactical Entry a
-fifty-floor dungeon therefore takes at least 25 days however invested the player
-is; with Tactical Entry its starting depth is 25 and its minimum 13 days. **This
-paragraph said until 2026-12-17 that an invested player could run a fifty-one
-floor dungeon in six days**; that was true of the tree before the owner's edit
-of that date. The Last Stand's one day is the one stated exception, and the
-Cataclysm boss dungeon's starting depth is its arenas (Tactical Entry does not
-halve it).
+**The shortest run is half the starting depth, rounded up to a whole day, and no
+dungeon is cut below half its starting floors**, rounded up as well. Every cut
+obeys both together. The starting depth is the floors the dungeon rolled, halved
+first by Tactical Entry when it applies; floors added or removed afterwards never
+move either minimum. The limit on the days is the owner's ruling of 2026-12-17,
+answering "Every reduction" to Pacing's new text. The limit on the floors is
+theirs of 2026-12-30 ("Yes, build it"), and it replaces what they had said on
+2026-12-17: "You can still lower the amount of floors below that, but not the run
+time. So you can lower it down to 1 floor and it would still take 25 days to
+run." Without Tactical Entry a fifty-floor dungeon therefore keeps at least 25
+floors and takes at least 25 days however invested the player is; with Tactical
+Entry its starting depth is 25 and both minimums are 13. Dungeons that stood on a
+map before that change keep their floors. **This paragraph said until 2026-12-17
+that an invested player could run a fifty-one floor dungeon in six days**; that
+was true of the tree before the owner's edit of that date. The Last Stand's one
+day is the one stated exception, and the Cataclysm boss dungeon's starting depth
+is its arenas (Tactical Entry does not halve it).
 
 **Depth and reward are the same axis. Depth and time are not, once a player has
 invested in separating them.** A dungeon made shallower is made poorer; a dungeon

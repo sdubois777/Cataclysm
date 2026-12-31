@@ -41,6 +41,10 @@ namespace CataclysmVoidLooksTest
 		Place.Toward = Place.At + FVector(RadiusCm, 0.0, 0.0);
 		Place.RadiusCm = RadiusCm;
 		Place.Body = Enemy;
+		// WHAT IS SHOWN WHILE A SHOT IS MADE READY lasts that long; and what lands then shows only its end, unless nobody was seen winding up for it.
+		Place.Seconds = Row.Moment == EMoment::Readies ? 0.7f : 0.0f;
+		Place.bFromADevice = Row.Moment == EMoment::Arrive
+			&& FCataclysmVoidLooks::Rows().ContainsByPredicate([&Row](const FCataclysmVoidLook& One) { return FName(One.SkillRow) == FName(Row.SkillRow) && One.Moment == EMoment::Readies; });
 		TArray<FCataclysmVoidPart> Parts;
 		Row.Compose({User, *User.GetWorld(), Place, Enemy ? Enemy->GetRootComponent() : nullptr}, Parts);
 		TArray<FCataclysmVoidFormAsk> All;
@@ -81,7 +85,8 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.Ever
 		const TArray<FCataclysmVoidFormAsk> Said = SaidBy(Row, *User, Enemy, 300.0f);
 		TestTrue(*(What + TEXT(": it says at least one form")), !Said.IsEmpty());
 		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound || Row.Moment == EMoment::Cursed
-			|| Row.Moment == EMoment::Pinned || Row.Moment == EMoment::Mad || Row.Moment == EMoment::HoldsAPlace || Row.Moment == EMoment::Under;
+			|| Row.Moment == EMoment::Pinned || Row.Moment == EMoment::Mad || Row.Moment == EMoment::HoldsAPlace || Row.Moment == EMoment::Under
+			|| Row.Moment == EMoment::Flight || Row.Moment == EMoment::LeftBehind;
 		for (const FCataclysmVoidFormAsk& Ask : Said)
 		{
 			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm);

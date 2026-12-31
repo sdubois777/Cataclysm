@@ -159,6 +159,10 @@ class TestTheThreeSentencesBuiltToDefeatANaiveReader:
         assert gen.parse_tier_one(
             "Dungeons here have 5 fewer floors, to a minimum of 1.", 1) == \
             ("Flat", 5.0, 0.0)
+        # THE SENTENCE SINCE 2026-12-30, whose minimum is half the starting floors and holds no second number.
+        assert gen.parse_tier_one(
+            "Dungeons here have 5 fewer floors, to a minimum of half the dungeon's starting floors.", 1) == \
+            ("Flat", 5.0, 0.0)
 
     def test_the_upgrade_with_no_tier_ladder_publishes_no_magnitude(self):
         """The unbranched upgrade cleanses half the dungeons from every city and

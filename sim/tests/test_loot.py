@@ -20,6 +20,7 @@ WHAT THESE GUARD, and each is something the module can get wrong silently:
 from __future__ import annotations
 
 import collections
+import dataclasses
 import random
 
 import pytest
@@ -1331,12 +1332,94 @@ def test_a_ring_is_no_likelier_than_a_helmet_even_though_eight_are_worn():
 
 
 def test_a_weapon_is_not_a_quarter_of_every_drop():
-    """Uniform over SLOTS, not over bases. There are 14 weapon bases against
-    four for most slots, so drawing from all 55 bases would give a weapon about
-    a quarter of the time."""
+    """Uniform over SLOTS, not over bases. There were 14 weapon bases against
+    four for most slots, so drawing from all 55 bases would have given a weapon
+    about a quarter of the time. Since the bases of 2026-12-30 there are 70
+    against six, and it would be more than half."""
     rng = random.Random(6)
     seen = collections.Counter(loot.roll_slot(rng) for _ in range(11000))
     assert seen["Weapon"] / 11000 == pytest.approx(1 / 11, rel=0.15)
+    assert len(af.bases_for("Weapon")) / len(af.ITEM_BASES) > 0.5
+
+
+class _Counting(random.Random):
+    """A generator that counts the picks made from it."""
+
+    picks = 0
+
+    def choice(self, seq):
+        self.picks += 1
+        return super().choice(seq)
+
+
+def test_a_weapon_drop_picks_its_weapon_type_and_then_its_base():
+    """The owner's page of 2026-12-30, decision 4: "the game picks the item slot
+    first, for a weapon then the weapon type, and only then the base. Each step
+    is an even pick, so all 14 weapon types stay equally common."
+
+    28,000 weapons: 2,000 of each type and 400 of each base, expected. The
+    bounds are six standard deviations, so a fair pick fails about once in a
+    billion runs and a pick over all 70 bases at once passes only while every
+    type has five -- which the last assertion does not rely on.
+    """
+    rng = random.Random(20261230)
+    rolls = 28000
+    seen = collections.Counter(loot.roll_base("Weapon", rng) for _ in range(rolls))
+    by_type = collections.Counter()
+    for base, count in seen.items():
+        by_type[base.weapon_type] += count
+
+    assert set(by_type) == set(af.weapon_types()) and len(by_type) == 14
+    assert len(seen) == 70, "a base that never drops"
+    for weapon_type, count in by_type.items():
+        expected = rolls / 14
+        assert abs(count - expected) < 6 * (expected * 13 / 14) ** 0.5, weapon_type
+    for base, count in seen.items():
+        expected = rolls / 70
+        assert abs(count - expected) < 6 * (expected * 69 / 70) ** 0.5, base.name
+
+
+def test_a_weapon_type_with_more_bases_is_no_more_common(monkeypatch):
+    """What the order is FOR. Today every type has five bases, so picking from
+    all 70 at once would give the same numbers and the test above could not tell
+    the two apart. Give the Sword a sixth and it can: the swords stay one weapon
+    in fourteen, where an even pick over the bases would make them 6 in 71."""
+    sword = af.first_base_of("Sword")
+    sixth = dataclasses.replace(sword, name="A Sixth Sword")
+    monkeypatch.setitem(af.BASES_BY_SLOT, "Weapon", af.BASES_BY_SLOT["Weapon"] + (sixth,))
+    assert sum(1 for base in af.bases_for("Weapon") if base.weapon_type == "Sword") == 6
+
+    rng = random.Random(7)
+    rolls = 28000
+    swords = sum(loot.roll_base("Weapon", rng).weapon_type == "Sword" for _ in range(rolls))
+    assert swords == pytest.approx(rolls / 14, rel=0.1)
+    assert swords < rolls * 6 / 71 * 0.93
+
+
+def test_a_weapon_takes_two_picks_and_every_other_slot_one():
+    """So one seed gives the same item in the simulation's order as in the
+    game's: `UCataclysmDropRoll::RollBase` draws the type, then the base, and
+    for a slot without weapon types the base alone."""
+    for slot in loot.SLOTS_A_DROP_CAN_BE:
+        rng = _Counting(1)
+        base = loot.roll_base(slot, rng)
+        assert base.slot == slot
+        assert rng.picks == (2 if slot == "Weapon" else 1), slot
+
+
+def test_every_base_of_a_slot_drops_and_none_is_likelier():
+    """Every base from tier 1, with nothing held back for later: the page's
+    "No base is a better version of another"."""
+    rng = random.Random(11)
+    for slot in loot.SLOTS_A_DROP_CAN_BE:
+        if slot == "Weapon":
+            continue
+        bases = af.bases_for(slot)
+        rolls = 1000 * len(bases)
+        seen = collections.Counter(loot.roll_base(slot, rng) for _ in range(rolls))
+        assert set(seen) == set(bases), slot
+        for base, count in seen.items():
+            assert abs(count - 1000) < 6 * (1000 * (1 - 1 / len(bases))) ** 0.5, base.name
 
 
 def test_a_kill_can_drop_for_more_than_one_slot():

@@ -5,10 +5,13 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Materials/MaterialInterface.h"
 
 namespace CataclysmWhipRopeFile
@@ -454,6 +457,19 @@ TStaticArray<FVector, FCataclysmWhipRope::Pieces + 1> FCataclysmWhipRope::Seen(c
 
 const FName UCataclysmWhipRopeComponent::Base(TEXT("Weapon_Whip"));
 const TCHAR* const UCataclysmWhipRopeComponent::MeshPath = TEXT("/Game/Models/Weapons/SK_Weapon_Whip.SK_Weapon_Whip");
+
+bool UCataclysmWhipRopeComponent::IsAWhip(FName WornBase)
+{
+	if (WornBase == Base)
+	{
+		return true;
+	}
+	// BY ITS WEAPON TYPE, read off the Whip's own row, so a whip base added to the design drags without a line here.
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const FCataclysmItemBaseRow* Whip = Bases ? Bases->FindRow<FCataclysmItemBaseRow>(Base, TEXT("IsAWhip"), /*bWarnIfMissing=*/false) : nullptr;
+	const FCataclysmItemBaseRow* Worn = Bases ? Bases->FindRow<FCataclysmItemBaseRow>(WornBase, TEXT("IsAWhip"), /*bWarnIfMissing=*/false) : nullptr;
+	return Whip && Worn && !Whip->WeaponType.IsEmpty() && Worn->WeaponType.Equals(Whip->WeaponType, ESearchCase::IgnoreCase);
+}
 
 UCataclysmWhipRopeComponent::UCataclysmWhipRopeComponent(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {

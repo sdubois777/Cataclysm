@@ -63,6 +63,9 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "NiagaraComponent.h"
+#include "NiagaraEffectType.h"
+#include "NiagaraSystem.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "UObject/UObjectIterator.h"
@@ -143,6 +146,68 @@ namespace CataclysmSkillFilm
 			One.Enemies = Enemies;
 			One.Acts = Acts;
 			All.Add(MoveTemp(One));
+		}
+	}
+
+	/**
+	 * A SCENE ASKED FOR ON ANOTHER BODY OR OUT OF A RUN, made from the scene it names when the scene book has none of that name:
+	 * `basic_on_a_hound`, `basic_on_an_imp`, `basic_on_a_floor_boss` and `basic_on_a_hound_that_dies` (of the first blow) are `basic` with one such
+	 * enemy where its first one stands, and
+	 * `spinning_axe_running` is `spinning_axe` out of a run in a curve. So a look that lies on a body can be filmed on a low, a small and a large one
+	 * with every weapon (2026-12-30: the flash of a hit hung a metre above a hound).
+	 */
+	void AddTheTwinAskedFor(TArray<FTake>& All, const FString& Asked)
+	{
+		static TArray<TUniquePtr<FString>> Names;
+		const auto Named = [&All](const FString& Name) { return All.FindByPredicate([&Name](const FTake& Take) { return Name == Take.Name; }); };
+		if (Named(Asked))
+		{
+			return;
+		}
+		UClass* (*const Hound)() = []() -> UClass* { return ACataclysmHellhoundCharacter::StaticClass(); };
+		const struct
+		{
+			const TCHAR* Ending;
+			UClass* (*Kind)();
+			bool bFloorBoss;
+			/** What it can lose before it dies, or nought for one that does not. */
+			float Health;
+		} Bodies[] = {{TEXT("_on_a_hound"), Hound, false, 0.0f},
+					  {TEXT("_on_an_imp"), nullptr, false, 0.0f},
+					  {TEXT("_on_a_floor_boss"), Hound, true, 0.0f},
+					  {TEXT("_on_a_hound_that_dies"), Hound, false, 1.0f}};
+		for (const auto& Body : Bodies)
+		{
+			const FTake* const Of = Asked.EndsWith(Body.Ending) ? Named(Asked.LeftChop(FCString::Strlen(Body.Ending))) : nullptr;
+			if (!Of || Of->Enemies.IsEmpty())
+			{
+				continue;
+			}
+			FTake Twin = *Of;
+			Names.Add(MakeUnique<FString>(Asked));
+			Twin.Name = **Names.Last();
+			Twin.Enemies.SetNum(1);
+			Twin.Enemies[0].Kind = Body.Kind;
+			Twin.Enemies[0].bFloorBoss = Body.bFloorBoss;
+			Twin.Enemies[0].Health = Body.Health;
+			All.Add(MoveTemp(Twin));
+			return;
+		}
+		const TCHAR* const Running = TEXT("_running");
+		if (const FTake* const Of = Asked.EndsWith(Running) ? Named(Asked.LeftChop(FCString::Strlen(Running))) : nullptr)
+		{
+			// ROUND THE MIDDLE OF THE SCENE, a point 50 degrees ahead on the circle each time, as the War Greatsword's scenes run.
+			constexpr float RunsFrom = 0.1f, StepSeconds = 0.1f, StepDegrees = 9.0f, RoundCm = 330.0f;
+			FTake Twin = *Of;
+			Names.Add(MakeUnique<FString>(Asked));
+			Twin.Name = **Names.Last();
+			Twin.PlayerAt = FVector2D(0.0, -RoundCm);
+			for (int32 Step = 0; RunsFrom + StepSeconds * Step < Twin.Seconds - 0.3f; ++Step)
+			{
+				const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + StepDegrees * Step);
+				Twin.Acts.Add(FAct{RunsFrom + StepSeconds * Step, ECataclysmAbilitySlot::None, FVector2D(FMath::Cos(Ahead), FMath::Sin(Ahead)) * RoundCm, StepSeconds});
+			}
+			All.Add(MoveTemp(Twin));
 		}
 	}
 
@@ -240,6 +305,44 @@ namespace CataclysmSkillFilm
 			Add({TEXT("worn_called_back"), 8.4f, FAt(0.0, 0.0), FAt(0.0, 200.0)}, InFront,
 				{FAct{PressSeconds, ESlot::Special, FAt(0.0, 230.0)}, FAct{2.0f, ESlot::None, FAt(0.0, -4000.0), 1.0f}, FAct{6.2f, ESlot::Special, FAt(0.0, 230.0)}},
 				TEXT("Positive_Pulling_Buried_Fire_free_throws_the_greatsword_b"));
+			// AND EACH OUT OF A RUN IN A CURVE, 2026-12-30: a skill is looked at standing and running in a curve. What it lays on the floor or hangs on the
+			// body may not turn with the player, and its movement has to begin and end in a run. The player runs a circle of 330 cm round the middle for
+			// as long as `Runs` says, and stands where they are between two runs.
+			struct FRuns
+			{
+				float From;
+				float To;
+			};
+			const auto Running = [&All, &Add](FTake Take, std::initializer_list<FStand> Enemies, std::initializer_list<FAct> Presses, std::initializer_list<FRuns> Runs)
+			{
+				Take.PlayerAt = FAt(0.0, -330.0);
+				Add(MoveTemp(Take), Enemies, Presses);
+				int32 Step = 0;
+				for (const FRuns& Run : Runs)
+				{
+					for (float At = Run.From; At < Run.To; At += 0.1f, ++Step)
+					{
+						// A POINT 50 DEGREES AHEAD ON THE CIRCLE, as `running_fire` has it.
+						const float Ahead = FMath::DegreesToRadians(-90.0f + 50.0f + 9.0f * Step);
+						All.Last().Acts.Add(FAct{At, ESlot::None, FAt(FMath::Cos(Ahead), FMath::Sin(Ahead)) * 330.0, 0.1f});
+					}
+				}
+			};
+			const std::initializer_list<FStand> OnTheCircle = {FStand{FAt(330.0, 110.0), 180.0f}, FStand{FAt(0.0, 420.0), -90.0f}, FStand{FAt(-400.0, 0.0), 0.0f},
+															   FStand{FAt(60.0, -150.0), -90.0f}};
+			Running({TEXT("basic_running"), 5.2f}, OnTheCircle, {FAct{1.0f, ESlot::BasicAttack}, FAct{2.4f, ESlot::BasicAttack}, FAct{3.8f, ESlot::BasicAttack}},
+					{{0.1f, 1.0f}, {1.8f, 2.4f}, {3.2f, 3.8f}, {4.6f, 5.0f}});
+			// STANDS FOUR SECONDS OUT OF THE RUN, then runs the curve while the stone breaks off.
+			Running({TEXT("unbroken_running"), 10.4f}, OnTheCircle, {FAct{1.1f, ESlot::Support, FAt(0.0, 0.0)}}, {{0.1f, 1.0f}, {5.4f, 10.0f}});
+			Running({TEXT("backswing_running"), 6.2f}, OnTheCircle, {FAct{1.1f, ESlot::Heavy, FAt(330.0, 110.0), 0.0f, 2.3f}}, {{0.1f, 1.0f}, {4.6f, 6.0f}});
+			Running({TEXT("whole_weight_running"), 7.6f}, OnTheCircle, {FAct{1.1f, ESlot::Ultimate, FAt(0.0, 420.0)}}, {{0.1f, 1.0f}, {6.2f, 7.4f}});
+			Happens({{1.8f, EHappens::StrikesThePlayer, 3, 0.05f}, {2.5f, EHappens::StrikesThePlayer, 3, 0.05f}, {3.2f, EHappens::StrikesThePlayer, 3, 0.05f}});
+			// THE CHARGE GOES UP THE HALL, where there is floor for it wherever on the circle it begins.
+			Running({TEXT("inexorable_running"), 4.6f}, {FStand{FAt(60.0, 500.0), -90.0f}, FStand{FAt(-80.0, 800.0), -90.0f}}, {FAct{1.1f, ESlot::Movement, FAt(0.0, 1500.0)}},
+					{{0.1f, 1.0f}});
+			// DRIVEN IN OUT OF THE RUN, then the curve round it while it grows hotter, and torn out from where the player then is.
+			Running({TEXT("buried_fire_running"), 10.6f}, OnTheCircle, {FAct{1.1f, ESlot::Special, FAt(0.0, 0.0)}, FAct{8.2f, ESlot::Special, FAt(0.0, 0.0)}},
+					{{0.1f, 1.0f}, {2.6f, 8.0f}, {9.4f, 10.4f}});
 			return All;
 		}
 		if (Weapon == TEXT("Spear"))
@@ -462,6 +565,22 @@ namespace CataclysmSkillFilm
 			const std::initializer_list<FStand> Scattered = {FStand{FAt(0.0, 0.0), -90.0f}, FStand{FAt(190.0, 160.0), 180.0f}, FStand{FAt(-150.0, 290.0), -90.0f},
 															 FStand{FAt(110.0, 450.0), -90.0f}};
 			Add({TEXT("carom"), 3.8f, FAt(0.0, -450.0), FAt(0.0, 200.0)}, Scattered, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 0.0)}});
+			// THE KEY HELD FOR FIVE SECONDS, five enemies 5 to 9 m off who do not die: a throw begins as the swing before it is over, whatever still
+			// flies (the owner, 2026-12-30). Standing, at three swings a second and with two more projectiles; and running in a curve, at one and a half.
+			const std::initializer_list<FStand> FiveOff = {FStand{FAt(0.0, 50.0), -90.0f}, FStand{FAt(250.0, 120.0), 180.0f}, FStand{FAt(-260.0, 230.0), 0.0f},
+														   FStand{FAt(150.0, 330.0), -90.0f}, FStand{FAt(-60.0, 440.0), -90.0f}};
+			const FAct HoldsTheKey{PressSeconds, ESlot::Heavy, FAt(0.0, 50.0), 0.0f, 5.0f};
+			Add({TEXT("carom_held_fast"), 7.0f, FAt(0.0, -450.0), FAt(0.0, 200.0)}, FiveOff, {HoldsTheKey},
+				TEXT("Positive_Skills_get_1_4_to_projectile_count"));
+			All.Last().WearsRolled = 1.0f / 3.0f;
+			All.Last().HeldAtAttackSpeed = 3.0f;
+			Add({TEXT("carom_held_running"), 7.0f, FAt(260.0, -420.0), FAt(0.0, 200.0)}, FiveOff, {HoldsTheKey});
+			All.Last().HeldAtAttackSpeed = 1.5f;
+			for (int32 Step = 0; Step < 27; ++Step)
+			{
+				const float Heads = FMath::DegreesToRadians(90.0f + 14.4f * Step);
+				All.Last().Acts.Add(FAct{0.1f + 0.2f * Step, ESlot::None, FAt(FMath::Cos(Heads), FMath::Sin(Heads)) * 100000.0, 0.2f});
+			}
 			// THE AXE'S FIRST HOLDER FALLS to its burn, and the axe goes on to the next.
 			Add({TEXT("harrower"), 5.2f, FAt(0.0, -450.0), FAt(0.0, 200.0)}, Scattered, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)}});
 			Happens({{2.0f, EHappens::Weakened, 0, 0.0f}});
@@ -875,6 +994,11 @@ namespace CataclysmSkillFilm
 		/** `-CataclysmSkillFilmCost`: no pictures are taken; each take's frames are timed instead, those of the half second it settles in too. */
 		bool bTiming = false;
 		TArray<float> GameMs;
+		/** What `CountTheThrows` counts in the take that plays. */
+		int32 LastUseNumber = 0;
+		int32 Throws = 0;
+		int32 MostInTheAir = 0;
+		int32 MostEffects = 0;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -1140,10 +1264,17 @@ namespace CataclysmSkillFilm
 			Enemy->DetachFromControllerPendingDestroy();
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
-			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>())
+			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>() || One.bFloorBoss)
 			{
 				// A BOSS BY ITS RUNG, as the game mode places it: nothing cuts its head off.
 				Enemy->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+			}
+			if (One.bFloorBoss)
+			{
+				// AS MUCH FARTHER FROM THE PLAYER AS ITS RANK HAS MADE IT WIDER, and on the floor at its new height.
+				const float Larger = static_cast<float>(Enemy->GetActorScale3D().Z);
+				const FVector2D Away = (One.At - Take.PlayerAt).GetSafeNormal();
+				Enemy->SetActorLocation(Spot(Run, One.At + Away * Enemy->BodyGrowthCm(), HalfHeight * Larger));
 			}
 			Enemy->SetHealth(One.Health > 0.0f ? One.Health : 100000000.0f);
 			if (UAbilitySystemComponent* Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Enemy))
@@ -1183,6 +1314,7 @@ namespace CataclysmSkillFilm
 					{
 						FCataclysmRolledEnchantment Rolled;
 						Rolled.Positive = Take.Wears ? FName(Take.Wears) : NAME_None;
+						Rolled.PositiveRoll = Take.WearsRolled;
 						Rolled.Negative = Take.Suffers ? FName(Take.Suffers) : NAME_None;
 						Helm.Enchantments.Add(Rolled);
 						Helm.EnchantmentCount = 1;
@@ -1214,6 +1346,11 @@ namespace CataclysmSkillFilm
 			{
 				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 100.0f);
 			}
+			// THE NEXT SCENE HAS THE PLAYER'S OWN AGAIN, from the same `RefreshAttributes`.
+			if (Take.HeldAtAttackSpeed > 0.0f)
+			{
+				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), Take.HeldAtAttackSpeed);
+			}
 			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
 			MakeEverythingReady(*Abilities);
 			if (Take.HuskAt && !UCataclysmDetonation::RaiseHuskAt(&Player, Spot(Run, *Take.HuskAt, 90.0f), Take.Seconds + 1.0f))
@@ -1242,8 +1379,8 @@ namespace CataclysmSkillFilm
 		return true;
 	}
 
-	/** How far the skill in this slot strikes now, or nought. */
-	float ReachOf(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
+	/** The skill in this slot, or null. */
+	const UCataclysmSkillTemplate* SkillIn(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
 	{
 		const UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player);
 		for (const FGameplayAbilitySpec& Spec : Abilities ? Abilities->GetActivatableAbilities() : TArray<FGameplayAbilitySpec>())
@@ -1251,10 +1388,68 @@ namespace CataclysmSkillFilm
 			const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
 			if (Skill && Skill->Slot == Slot)
 			{
-				return Skill->ScaledRadiusCm();
+				return Skill;
 			}
 		}
-		return 0.0f;
+		return nullptr;
+	}
+
+	/** How far the skill in this slot strikes now, or nought. */
+	float ReachOf(ACataclysmPlayerCharacter& Player, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmSkillTemplate* const Skill = SkillIn(Player, Slot);
+		return Skill ? Skill->ScaledRadiusCm() : 0.0f;
+	}
+
+	/**
+	 * How often the held skill was used, how many of its shots flew at once, and how many effects of the type that player skills use lived at once.
+	 * THE ENGINE DRAWS NO MORE OF THAT TYPE THAN ITS LIMIT (`tools/generate_effect_types.py`), so a count at the limit says that some were left out,
+	 * and not how many. One line at the end of the filmed take.
+	 */
+	void CountTheThrows(FRun& Run, const FTake& Take, int32 Frame, int32 Last)
+	{
+		const UCataclysmSkillTemplate* const Skill = Take.Acts.IsEmpty() ? nullptr : SkillIn(*Run.Player, Take.Acts[0].Slot);
+		static const TCHAR* const TypesPath = TEXT("/Game/Effects/EffectTypes/FXT_PlayerSkill.FXT_PlayerSkill");
+		const UNiagaraEffectType* const Type = LoadObject<UNiagaraEffectType>(nullptr, TypesPath);
+		if (!Skill || !Type)
+		{
+			if (Frame == 0)
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: %s counts nothing: there is no %s"), Take.Name, Skill ? TypesPath : TEXT("skill on its key"));
+			}
+			return;
+		}
+		if (Frame == 0)
+		{
+			Run.LastUseNumber = Skill->UseNumber;
+			Run.Throws = Run.MostInTheAir = Run.MostEffects = 0;
+		}
+		// EACH USE HAS A NUMBER OF ITS OWN, and no swing is as short as a frame.
+		if (Skill->UseNumber != Run.LastUseNumber)
+		{
+			Run.LastUseNumber = Skill->UseNumber;
+			++Run.Throws;
+		}
+		int32 InTheAir = 0;
+		for (TActorIterator<ACataclysmProjectile> Shot(Run.World.Get()); Shot; ++Shot)
+		{
+			InTheAir += !Shot->bFinished && !Shot->IsOnlySeen() && Shot->WasFiredBy(Skill) ? 1 : 0;
+		}
+		int32 Effects = 0;
+		for (TObjectIterator<UNiagaraComponent> Effect; Effect; ++Effect)
+		{
+			const UNiagaraSystem* const System = Effect->GetWorld() == Run.World.Get() && Effect->IsActive() ? Effect->GetAsset() : nullptr;
+			Effects += System && System->GetEffectType() == Type ? 1 : 0;
+		}
+		Run.MostInTheAir = FMath::Max(Run.MostInTheAir, InTheAir);
+		Run.MostEffects = FMath::Max(Run.MostEffects, Effects);
+		if (Run.bFilming && Frame == Last - 1)
+		{
+			UE_LOG(LogCataclysm, Display,
+				   TEXT("SKILL FILM: carom held: %d throws in %.1f s, at most %d axes in the air, at most %d skill effects at once of %d allowed (%s, %s)"),
+				   Run.Throws, FMath::Min(Take.Acts[0].KeySeconds, Take.Seconds - Take.Acts[0].At), Run.MostInTheAir, Run.MostEffects, Type->GetActiveSystemScalabilitySettings().MaxInstances,
+				   Take.Name, ModeNames[Run.Mode]);
+		}
 	}
 
 	/**
@@ -1521,6 +1716,13 @@ namespace CataclysmSkillFilm
 			else if (Now(Act.At + Act.KeySeconds) && Act.Slot != ECataclysmAbilitySlot::BasicAttack)
 			{
 				Abilities->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(Act.Slot));
+			}
+			else if (Take.HeldAtAttackSpeed > 0.0f && Seconds > Act.At && Seconds < Act.At + Act.KeySeconds)
+			{
+				// AS THE GAME'S OWN BINDING DOES on every frame a key is down.
+				Abilities->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Act.Slot));
+				Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(),
+												   Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
 			}
 		}
 		for (const FHappens& One : Take.Happens)
@@ -1794,6 +1996,7 @@ namespace CataclysmSkillFilm
 			}
 			for (const TPair<FString, float>& Asked : Until)
 			{
+				AddTheTwinAskedFor(Run.Takes, Asked.Key);
 				if (!Run.Takes.ContainsByPredicate([&Asked](const FTake& Take) { return Asked.Key == Take.Name; }))
 				{
 					Quit(false, FString::Printf(TEXT("the %s %s has no scene called %s"), *Type, *Weapon, *Asked.Key));
@@ -1880,6 +2083,10 @@ namespace CataclysmSkillFilm
 		if (Frame >= 0 && Frame < Last)
 		{
 			Do(Run, Take, static_cast<float>(Frame) / ASecond);
+			if (Take.HeldAtAttackSpeed > 0.0f)
+			{
+				CountTheThrows(Run, Take, Frame, Last);
+			}
 			if (const float ReachCm = Take.RingOf != ECataclysmAbilitySlot::None ? ReachOf(*Run.Player, Take.RingOf) : 0.0f; ReachCm > 0.0f)
 			{
 				DrawDebugCircle(World, Spot(Run, Take.RingAt, 6.0f), ReachCm, 128, FColor(90, 220, 255), /*bPersistentLines=*/false,

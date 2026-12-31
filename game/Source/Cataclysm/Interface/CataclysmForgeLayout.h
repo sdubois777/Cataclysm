@@ -11,6 +11,7 @@
 class UCataclysmInventoryComponent;
 class UCataclysmEquipmentComponent;
 class UWidget;
+struct FCataclysmItemBaseRow;
 
 /** One piece of gear the forge lists: where it is, the name of its button, and its words. */
 struct FCataclysmForgeEntry
@@ -179,6 +180,33 @@ struct FCataclysmForgeDamageTypeAction
 };
 
 /**
+ * One base of the chosen piece's kind on the Forge tab: the base it has, or one the forge offers to turn it into. The
+ * owner's Change Base, 2026-12-30. ALL OF A KIND AT ONCE, each with its built-in stats: no list to click through (the
+ * owner, 2026-12-27, of the enchanter: "you have to click through the entire list to find the one you want").
+ */
+struct FCataclysmForgeBaseAction
+{
+	/** `ChangeBase_<row name>`; none for the base the piece has, which no press reaches. */
+	FName ButtonName;
+
+	/** The base's name, "Hood". */
+	FString Label;
+
+	/** The base's row in the item base table. */
+	FName Base;
+
+	/** True for the base the piece has. */
+	bool bToday = false;
+
+	/**
+	 * The base's built-in stats at the piece's upgrade level, as the tool tip writes them, each beside today's: "+46 to
+	 * armor, up 6", "+36 to armor, down 4", "+40 to armor, as now", "+30 to evasion, new", and "loses +40 to armor" for
+	 * one the piece gives up. Today's base lists its own and nothing more.
+	 */
+	FString Stats;
+};
+
+/**
  * One imprint the forge offers, giving up one affix, or one enchantment whose drawback it offers to change, for the piece
  * chosen. Issue #47, slice F3.
  */
@@ -266,6 +294,8 @@ enum class ECataclysmCraftFamily : uint8
 	ItemLevel,
 	Affixes,
 	Residue,
+	/** Change Base: every base of the chosen piece's kind (the owner, 2026-12-30). The Forge tab's last family. */
+	Base,
 	Enchantments,
 	DamageTypes,
 	Sockets,
@@ -285,7 +315,8 @@ struct FCataclysmForgeRowCost
 	/** True for a row with a craft behind it. An option or a chooser's step has none, and its columns stay empty. */
 	bool bCosted = false;
 
-	/** Whether a press could do it now, and if not why: the rules', the plan's or the options' refusal. */
+	/** Whether a press could do it now, and if not why: the rules', the plan's or the options' refusal. The refusal is
+	 *  empty on the rows of CHANGE BASE when all of them share it: it stands once under their heading (2026-12-30). */
 	bool bPossible = true;
 	FString Refusal;
 
@@ -368,6 +399,15 @@ struct FCataclysmCraftRow
 
 	/** The row waiting on its confirm, or an option that is on. */
 	bool bChosen = false;
+
+	/**
+	 * A line of words that belongs to the action row above it, or stands for a thing the piece has: a base's built-in
+	 * stats under its row on the Forge tab (2026-12-30). Drawn as an action row's reason line is, small and quiet, and
+	 * set in as the rows' names are; `bAvailable` is false with it, so no press reaches it. `bInInk` keeps the ink colour
+	 * and the note's size for the line to be read first, "Base now: ...".
+	 */
+	bool bDetail = false;
+	bool bInInk = false;
 
 	/**
 	 * A listed line, not an action: an enchantment learned, on the Learned tab. Drawn as text in the enchantment colour
@@ -865,6 +905,33 @@ public:
 	 *  `Open` holds it. Its press opens the list (`DamageTypeChoiceButtonNameFor`); the confirm infuses the type chosen. */
 	static TArray<FCataclysmForgeDamageTypeAction> DamageTypeActionsFor(const FCataclysmItem& Item, const TArray<FName>& Open,
 																		 int32 MaxTypes, FName Picked);
+
+	//~ Change Base: every base of the chosen piece's kind, on the Forge tab at once. The owner, 2026-12-30.
+
+	/**
+	 * The base the piece has, first, then every other base of its kind by row name: a slot's six, a weapon type's
+	 * five. Each with its built-in stats at the piece's level beside today's. None for nothing chosen and for a base the
+	 * table lacks.
+	 */
+	static TArray<FCataclysmForgeBaseAction> BaseActionsFor(const FCataclysmItem& Item, const UDataTable* BaseTable,
+															const UDataTable* AffixTable);
+
+	/** The built-in stats of `To` at `GearLevel` beside those of `From`: see `FCataclysmForgeBaseAction::Stats`. */
+	static FString BaseStatsBeside(const FCataclysmItemBaseRow& From, const FCataclysmItemBaseRow& To, int32 GearLevel,
+								   const UDataTable* AffixTable);
+
+	/** The built-in stats of a base at `GearLevel`, as the tool tip writes them, joined by "; ". */
+	static FString BaseStatsOf(const FCataclysmItemBaseRow& Row, int32 GearLevel, const UDataTable* AffixTable);
+
+	/** The button that turns the piece into `Base`: `ChangeBase_Head_Hood`. */
+	static FName ChangeBaseButtonNameFor(FName Base);
+
+	/** What the row of the base the piece has reads: "Base now: Helm: +40 to armor". */
+	static FString BaseTodayLine(const FCataclysmForgeBaseAction& Today);
+
+	/** The offered base a button stands for, among those shown. False for a button that is none of them. */
+	static bool BaseActionForButton(FName ButtonName, const TArray<FCataclysmForgeBaseAction>& Shown,
+									FCataclysmForgeBaseAction& OutAction);
 
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool DamageTypeActionForButton(FName ButtonName, const TArray<FCataclysmForgeDamageTypeAction>& Shown,

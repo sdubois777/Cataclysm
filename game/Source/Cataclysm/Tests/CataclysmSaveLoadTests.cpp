@@ -16319,4 +16319,140 @@ bool FCataclysmSaveLoadCountsNotInFileTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// A Solo Self-Found character's saved gold is its own
+// ---------------------------------------------------------------------------
+
+/**
+ * THE GOLD A SOLO SELF-FOUND CHARACTER HOLDS IS ALL ITS OWN, so none of it is gold of earlier runs. The owner's yes of
+ * 2026-12-30 (what a player owns opens with each tier) closes the gold of earlier runs above 50,000, 150,000 or 400,000;
+ * the run counts its own gold in `UCataclysmEmpireRun::GoldOfThisRun`, and a run record written before that day holds no
+ * such count and reads 0. Such a character's balance is shared with nothing, so a load counts all of it as its own
+ * (`FCataclysmSaveLoad::CharacterAndRun`).
+ *
+ * THE RUN SAVED HERE OPENS WITH ITS TIER AND IS AT TIER 1, as the character's run is once it has won its present tier,
+ * which is when the count would bite: without the rule 50,000 of the 600,000 could be used.
+ */
+namespace CataclysmSaveLoadSoloGoldTest
+{
+	constexpr int64 SavedGold = 600000;
+
+	struct FLoaded
+	{
+		bool bLoaded = false;
+		ECataclysmLoadOutcome Outcome = ECataclysmLoadOutcome::Refused;
+		FString Why;
+		bool bOpensWithTheTier = false;
+		int32 OpenTier = 0;
+		int64 CountedAsItsOwn = -1;
+		int64 Usable = -1;
+	};
+
+	/**
+	 * Saves a character and its run, writes 600,000 gold and the mode into the character record, loads it into another
+	 * world, and answers what the game's run then counts as its own gold and how much `GoldHeldBy` says can be used.
+	 *
+	 * @param bWithItsRunRecord  false: the character record names no run, so the load begins a new one.
+	 */
+	FLoaded SaveAndLoad(FAutomationTestBase& Test, bool bSoloSelfFound, bool bWithItsRunRecord)
+	{
+		using namespace CataclysmSaveLoadTest;
+		FLoaded Out;
+
+		FSaved Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		if (!SaveACharacter(Test, /*bDies=*/false, Saved)
+			|| !RewriteCharacter(Test, Saved, [bSoloSelfFound, bWithItsRunRecord](UCataclysmCharacterSave& Record)
+				{
+					Record.Partition.bSoloSelfFound = bSoloSelfFound;
+					Record.Gold = SavedGold;
+					if (!bWithItsRunRecord)
+					{
+						Record.CurrentRunId.Invalidate();
+					}
+				}))
+		{
+			return Out;
+		}
+
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenTheLoad; // Issue #2928: a load may begin a run.
+		FLoadScene Scene = MakeScene();
+		if (!Test.TestTrue(TEXT("set-up: the loading world was built"), Scene.IsUsable()))
+		{
+			if (Scene.World)
+			{
+				Scene.World->DestroyWorld(false);
+			}
+			return Out;
+		}
+		ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.World, *Scene.Character,
+																				 Saved.CharacterId);
+		Out.Outcome = Report.Outcome;
+		Out.Why = Report.Why;
+		const UCataclysmEmpireRun* Run = Scene.Instance->EmpireRun.Get();
+		if (!Test.TestNotNull(TEXT("set-up: the game holds a run after the load"), Run))
+		{
+			return Out;
+		}
+		Out.bLoaded = true;
+		Out.bOpensWithTheTier = Run->bOpensWithTheTier;
+		Out.OpenTier = Run->OpenTier();
+		Out.CountedAsItsOwn = Run->GoldOfThisRun;
+		if (bSoloSelfFound)
+		{
+			UCataclysmGameInstance::GoldHeldBy(Scene.World, Out.Usable);
+		}
+		return Out;
+	}
+
+	/** One case and its control, the same file loaded as an ordinary character. Prints "SOLO GOLD LOAD". */
+	bool TheCase(FAutomationTestBase& Test, bool bWithItsRunRecord, ECataclysmLoadOutcome Expected)
+	{
+		const FLoaded Solo = SaveAndLoad(Test, /*bSoloSelfFound=*/true, bWithItsRunRecord);
+		const FLoaded Ordinary = SaveAndLoad(Test, /*bSoloSelfFound=*/false, bWithItsRunRecord);
+		if (!Solo.bLoaded || !Ordinary.bLoaded)
+		{
+			return false;
+		}
+		Test.AddInfo(FString::Printf(TEXT("SOLO GOLD LOAD, %s: %s (%s); open tier %d; Solo Self-Found counts %lld of %lld "
+										  "as its own and can use %lld; an ordinary character's run counts %lld"),
+									 bWithItsRunRecord ? TEXT("with its run record") : TEXT("no run record"),
+									 FCataclysmSaveLoad::Describe(Solo.Outcome), *Solo.Why, Solo.OpenTier,
+									 Solo.CountedAsItsOwn, SavedGold, Solo.Usable, Ordinary.CountedAsItsOwn));
+
+		Test.TestEqual(TEXT("set-up: the load's outcome"), static_cast<int32>(Solo.Outcome), static_cast<int32>(Expected));
+		Test.TestTrue(TEXT("set-up: the run opens with its tier"), Solo.bOpensWithTheTier);
+		Test.TestEqual(TEXT("set-up: at tier 1, where 50,000 of earlier gold can be used"), Solo.OpenTier, 1);
+		Test.TestEqual(TEXT("the run counts all the Solo Self-Found character's gold as its own"), Solo.CountedAsItsOwn,
+					   SavedGold);
+		Test.TestEqual(TEXT("so all of it can be used"), Solo.Usable, SavedGold);
+		Test.TestEqual(TEXT("CONTROL: an ordinary character's run is left as read, counting none"),
+					   Ordinary.CountedAsItsOwn, static_cast<int64>(0));
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadSoloGoldWithItsRunTest,
+	"Cataclysm.SaveLoad.ASoloSelfFoundCharactersSavedGoldIsItsOwnWhenItsRunIsRead",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The run record is read, and holds no count of the run's own gold, as one written before 2026-12-30. */
+bool FCataclysmSaveLoadSoloGoldWithItsRunTest::RunTest(const FString&)
+{
+	return CataclysmSaveLoadSoloGoldTest::TheCase(*this, /*bWithItsRunRecord=*/true, ECataclysmLoadOutcome::Loaded);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadSoloGoldWithANewRunTest,
+	"Cataclysm.SaveLoad.ASoloSelfFoundCharactersSavedGoldIsItsOwnWhenANewRunIsBegun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The character record names no run, so the load begins a new one, which counts from nothing. */
+bool FCataclysmSaveLoadSoloGoldWithANewRunTest::RunTest(const FString&)
+{
+	return CataclysmSaveLoadSoloGoldTest::TheCase(*this, /*bWithItsRunRecord=*/false,
+												  ECataclysmLoadOutcome::LoadedWithANewRun);
+}
+
 #endif // WITH_AUTOMATION_TESTS

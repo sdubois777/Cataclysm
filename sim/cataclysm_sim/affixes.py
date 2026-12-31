@@ -2279,6 +2279,16 @@ def _weapon(name: str, weapon_type: str, hands: int, sub_type: str,
 #: pieces along the three defensive layers the design has -- armour, evasion,
 #: energy shield -- plus health or recovery; jewellery along what a build is
 #: short of; weapons along the fourteen weapon types the design lists.
+#:
+#: 130 OF THEM SINCE 2026-12-30, from 55: six in each armour and jewellery slot
+#: and five of each weapon type, the owner's "We also need 4-6 different
+#: bases for each type of item" (2026-12-25) and "Yes, all three" to the page of
+#: 2026-12-30, which listed 126. The Casque, the Shawl, the Wrappings and the
+#: Footwraps are the four they approved that evening. A base is its one or two implicits and favours no affix. THE FIRST
+#: BASE OF A WEAPON TYPE IS THE ONE OF BEFORE THAT DATE (`first_base_of`), and the
+#: later ones of a type share its rate, reach, hands and sub-type. Mantle,
+#: Epaulets and Cord were raised the same day, to 5, 7.5 and 10 from 3.5, 1.1
+#: and 1.3; no base was lowered.
 ITEM_BASES: tuple[ItemBase, ...] = (
     # -- Head ------------------------------------------------------------
     ItemBase("Helm", "Head", (Implicit("armor", "flat", 200.0),)),
@@ -2288,6 +2298,11 @@ ITEM_BASES: tuple[ItemBase, ...] = (
               Implicit("energy_shield_regen", "flat", 11.0))),
     ItemBase("Visage", "Head", (Implicit("max_health", "flat", 70.0),
                                 Implicit("crowd_control_resistance", "flat", 4.0))),
+    ItemBase("Diadem", "Head",
+             (Implicit("cooldown_reduction", "flat", 7.5),
+              Implicit("max_mana", "flat", 25.0))),
+    ItemBase("Casque", "Head", (Implicit("armor", "flat", 100.0),
+                                Implicit("max_health", "flat", 35.0))),
     # -- Chest -----------------------------------------------------------
     ItemBase("Cuirass", "Chest", (Implicit("armor", "flat", 440.0),)),
     ItemBase("Jerkin", "Chest", (Implicit("evasion", "flat", 8.0),)),
@@ -2297,17 +2312,26 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Hauberk", "Chest", (Implicit("max_health", "flat", 180.0),)),
     ItemBase("Carapace", "Chest", (Implicit("armor", "flat", 220.0),
                                    Implicit("max_health", "flat", 90.0))),
+    ItemBase("Bonecoat", "Chest",
+             (Implicit("max_health", "flat", 90.0),
+              Implicit("minion_health", "increased", 15.0))),
     # -- Shoulders -------------------------------------------------------
     ItemBase("Pauldrons", "Shoulders", (Implicit("armor", "flat", 165.0),)),
-    ItemBase("Mantle", "Shoulders", (Implicit("evasion", "flat", 3.5),)),
+    ItemBase("Mantle", "Shoulders", (Implicit("evasion", "flat", 5.0),)),
     ItemBase("Epaulets", "Shoulders",
-             (Implicit("health_regen", "flat", 1.1),)),
+             (Implicit("health_regen", "flat", 7.5),)),
     ItemBase("Spaulders", "Shoulders", (Implicit("retaliation", "flat", 11.0),)),
+    ItemBase("Amice", "Shoulders",
+             (Implicit("max_energy_shield", "flat", 50.0),
+              Implicit("energy_shield_regen", "flat", 10.0))),
+    ItemBase("Shawl", "Shoulders", (Implicit("minion_damage", "increased", 25.0),)),
     # -- Gloves ----------------------------------------------------------
     ItemBase("Gauntlets", "Gloves", (Implicit("armor", "flat", 130.0),)),
     ItemBase("Grips", "Gloves", (Implicit("attack_speed", "increased", 9.0),)),
     ItemBase("Handwraps", "Gloves", (Implicit("crit_chance", "flat", 5.0),)),
     ItemBase("Vambraces", "Gloves", (Implicit("attack_damage", "flat", 12.0),)),
+    ItemBase("Bindings", "Gloves", (Implicit("minion_damage", "increased", 25.0),)),
+    ItemBase("Cerements", "Gloves", (Implicit("dot_damage", "increased", 10.0),)),
     # -- Pants -----------------------------------------------------------
     ItemBase("Greaves", "Pants", (Implicit("armor", "flat", 250.0),)),
     ItemBase("Leggings", "Pants", (Implicit("evasion", "flat", 5.0),)),
@@ -2315,6 +2339,10 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Trousers", "Pants",
              (Implicit("max_energy_shield", "flat", 65.0),
               Implicit("energy_shield_regen", "flat", 13.0))),
+    ItemBase("Faulds", "Pants", (Implicit("damage_reduction", "flat", 5.0),)),
+    ItemBase("Wrappings", "Pants",
+             (Implicit("max_health", "flat", 65.0),
+              Implicit("minion_health", "increased", 15.0))),
     # -- Boots -----------------------------------------------------------
     ItemBase("Sabatons", "Boots", (Implicit("armor", "flat", 145.0),
                                    Implicit("movement_speed", "increased", 5.0))),
@@ -2323,17 +2351,29 @@ ITEM_BASES: tuple[ItemBase, ...] = (
                                    Implicit("movement_speed", "increased", 8.0))),
     ItemBase("Sollerets", "Boots", (Implicit("max_health", "flat", 80.0),
                                     Implicit("movement_speed", "increased", 6.0))),
+    ItemBase("Slippers", "Boots",
+             (Implicit("max_mana", "flat", 40.0),
+              Implicit("movement_speed", "increased", 7.5))),
+    ItemBase("Footwraps", "Boots",
+             (Implicit("movement_speed", "increased", 5.0),
+              Implicit("minion_attack_speed", "increased", 7.5))),
     # -- Belt ------------------------------------------------------------
     ItemBase("Girdle", "Belt", (Implicit("max_health", "flat", 130.0),)),
     ItemBase("Sash", "Belt", (Implicit("max_mana", "flat", 60.0),)),
-    ItemBase("Cord", "Belt", (Implicit("health_regen", "flat", 1.3),)),
+    ItemBase("Cord", "Belt", (Implicit("health_regen", "flat", 10.0),)),
     ItemBase("Cinch", "Belt", (Implicit("armor", "flat", 150.0),)),
+    ItemBase("Baldric", "Belt", (Implicit("block_chance", "flat", 7.5),)),
+    ItemBase("Purse", "Belt", (Implicit("magic_find", "flat", 15.0),)),
     # -- Ring ------------------------------------------------------------
     ItemBase("Band", "Ring", (Implicit("attack_damage", "flat", 10.0),)),
     ItemBase("Signet", "Ring", (Implicit("crit_multiplier", "flat", 16.0),)),
     ItemBase("Loop", "Ring", (Implicit("max_health", "flat", 60.0),)),
     ItemBase("Circle", "Ring", (Implicit("max_mana", "flat", 30.0),
                                 Implicit("mana_regen", "flat", 0.5))),
+    ItemBase("Coil", "Ring", (Implicit("minion_damage", "increased", 20.0),)),
+    ItemBase("Halo", "Ring",
+             (Implicit("max_energy_shield", "flat", 40.0),
+              Implicit("energy_shield_regen", "flat", 8.0))),
     # -- Necklace --------------------------------------------------------
     ItemBase("Amulet", "Necklace", (Implicit("max_mana", "flat", 60.0),)),
     ItemBase("Pendant", "Necklace", (Implicit("crit_chance", "flat", 6.0),)),
@@ -2341,6 +2381,8 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Locket", "Necklace",
              (Implicit("max_energy_shield", "flat", 55.0),
               Implicit("energy_shield_regen", "flat", 11.0))),
+    ItemBase("Talisman", "Necklace", (Implicit("minion_attack_speed", "increased", 10.0),)),
+    ItemBase("Charm", "Necklace", (Implicit("dot_duration", "increased", 10.0),)),
     # -- Relic -----------------------------------------------------------
     ItemBase("Idol", "Relic", (Implicit("crit_multiplier", "flat", 28.0),)),
     ItemBase("Fetish", "Relic", (Implicit("area_of_effect", "increased", 10.0),)),
@@ -2349,18 +2391,68 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Reliquary", "Relic",
              (Implicit("cooldown_reduction", "flat", 10.0),)),
     ItemBase("Effigy", "Relic", (Implicit("dot_frequency", "increased", 10.0),)),
+    ItemBase("Totem", "Relic", (Implicit("minion_damage", "increased", 35.0),)),
+    ItemBase("Codex", "Relic", (Implicit("spell_damage", "increased", 35.0),)),
     # -- Weapon, one-handed ----------------------------------------------
     _weapon("Sword", "Sword", 1, "Slashing", 1.30,
             Implicit("attack_damage", "flat", 40.0),
             Implicit("attack_speed", "increased", 5.0)),
+    _weapon("Broadsword", "Sword", 1, "Slashing", 1.30,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("area_of_effect", "increased", 7.5)),
+    _weapon("Falchion", "Sword", 1, "Slashing", 1.30,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("crit_multiplier", "flat", 10.0)),
+    _weapon("Flayer", "Sword", 1, "Slashing", 1.30,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("dot_damage", "increased", 7.5)),
+    _weapon("Rune Sword", "Sword", 1, "Slashing", 1.30,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("cooldown_reduction", "flat", 5.0)),
     _weapon("Dagger", "Dagger", 1, "Piercing", 1.50,
             Implicit("attack_damage", "flat", 26.0),
             Implicit("crit_chance", "flat", 8.0)),
+    _weapon("Stiletto", "Dagger", 1, "Piercing", 1.50,
+            Implicit("attack_damage", "flat", 26.0),
+            Implicit("penetration", "flat", 5.0)),
+    _weapon("Kris", "Dagger", 1, "Piercing", 1.50,
+            Implicit("attack_damage", "flat", 26.0),
+            Implicit("dot_damage", "increased", 15.0)),
+    _weapon("Dirk", "Dagger", 1, "Piercing", 1.50,
+            Implicit("attack_damage", "flat", 26.0),
+            Implicit("attack_speed", "increased", 10.0)),
+    _weapon("Athame", "Dagger", 1, "Piercing", 1.50,
+            Implicit("attack_damage", "flat", 26.0),
+            Implicit("cooldown_reduction", "flat", 10.0)),
     _weapon("Axe", "Axe", 1, "Slashing", 1.25,
             Implicit("attack_damage", "flat", 46.0)),
+    _weapon("Hatchet", "Axe", 1, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("attack_speed", "increased", 5.0)),
+    _weapon("Cleaver", "Axe", 1, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("dot_damage", "increased", 7.5)),
+    _weapon("Bearded Axe", "Axe", 1, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("penetration", "flat", 2.5)),
+    _weapon("Reaver", "Axe", 1, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 40.0),
+            Implicit("life_leech", "flat", 2.5)),
     _weapon("Fist", "Fist", 1, "Blunt", 1.45,
             Implicit("attack_damage", "flat", 30.0),
             Implicit("attack_speed", "increased", 10.0)),
+    _weapon("Knuckles", "Fist", 1, "Blunt", 1.45,
+            Implicit("attack_damage", "flat", 30.0),
+            Implicit("crit_multiplier", "flat", 20.0)),
+    _weapon("Claws", "Fist", 1, "Blunt", 1.45,
+            Implicit("attack_damage", "flat", 30.0),
+            Implicit("dot_damage", "increased", 12.5)),
+    _weapon("Cestus", "Fist", 1, "Blunt", 1.45,
+            Implicit("attack_damage", "flat", 30.0),
+            Implicit("area_of_effect", "increased", 10.0)),
+    _weapon("Blood Wraps", "Fist", 1, "Blunt", 1.45,
+            Implicit("attack_damage", "flat", 30.0),
+            Implicit("life_leech", "flat", 2.5)),
     # The flat damage comes first here for the same reason it does on every other
     # weapon: it is what a skill takes its percentage of. A Wand without it deals
     # nothing at all, because every skill deals a percent of weapon damage and a
@@ -2370,9 +2462,33 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     _weapon("Wand", "Wand", 1, "Magic", 1.35,
             Implicit("attack_damage", "flat", 38.0),
             Implicit("spell_damage", "increased", 18.0)),
+    _weapon("Bone Wand", "Wand", 1, "Magic", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("minion_damage", "increased", 20.0)),
+    _weapon("Focus Wand", "Wand", 1, "Magic", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("crit_multiplier", "flat", 20.0)),
+    _weapon("Ember Wand", "Wand", 1, "Magic", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("dot_damage", "increased", 12.5)),
+    _weapon("Siphon Wand", "Wand", 1, "Magic", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("mana_leech", "flat", 2.5)),
     _weapon("Whip", "Whip", 1, "Slashing", 1.40,
             Implicit("attack_damage", "flat", 32.0),
             Implicit("area_of_effect", "increased", 12.0)),
+    _weapon("Scourge", "Whip", 1, "Slashing", 1.40,
+            Implicit("attack_damage", "flat", 32.0),
+            Implicit("dot_damage", "increased", 12.5)),
+    _weapon("Barbed Lash", "Whip", 1, "Slashing", 1.40,
+            Implicit("attack_damage", "flat", 32.0),
+            Implicit("life_leech", "flat", 2.5)),
+    _weapon("Chain Whip", "Whip", 1, "Slashing", 1.40,
+            Implicit("attack_damage", "flat", 32.0),
+            Implicit("penetration", "flat", 5.0)),
+    _weapon("Quicklash", "Whip", 1, "Slashing", 1.40,
+            Implicit("attack_damage", "flat", 32.0),
+            Implicit("attack_speed", "increased", 10.0)),
     # A shield is a one-handed WEAPON in this design, not an offhand: section V
     # lists it among the one-handed weapon types and states there are no offhand
     # items. It is the one weapon whose implicit is defensive, and that is what
@@ -2380,26 +2496,122 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     _weapon("Shield", "Shield", 1, "Blunt", 1.20,
             Implicit("block_chance", "flat", 12.0),
             Implicit("armor", "flat", 260.0)),
+    _weapon("Tower Shield", "Shield", 1, "Blunt", 1.20,
+            Implicit("block_chance", "flat", 7.5),
+            Implicit("armor", "flat", 400.0)),
+    _weapon("Buckler", "Shield", 1, "Blunt", 1.20,
+            Implicit("block_chance", "flat", 10.0),
+            Implicit("evasion", "flat", 7.5)),
+    _weapon("Spiked Shield", "Shield", 1, "Blunt", 1.20,
+            Implicit("block_chance", "flat", 10.0),
+            Implicit("retaliation", "flat", 15.0)),
+    _weapon("Kite Shield", "Shield", 1, "Blunt", 1.20,
+            Implicit("block_chance", "flat", 10.0),
+            Implicit("max_health", "flat", 100.0)),
     _weapon("Crossbow", "Crossbow", 1, "Piercing", 1.35,
             Implicit("attack_damage", "flat", 38.0),
             Implicit("crit_multiplier", "flat", 20.0)),
+    _weapon("Repeater", "Crossbow", 1, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("attack_speed", "increased", 7.5)),
+    _weapon("Arbalest", "Crossbow", 1, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("penetration", "flat", 5.0)),
+    _weapon("Barbed Crossbow", "Crossbow", 1, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("dot_damage", "increased", 12.5)),
+    _weapon("Trapper's Crossbow", "Crossbow", 1, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 38.0),
+            Implicit("cooldown_reduction", "flat", 7.5)),
     # -- Weapon, two-handed ----------------------------------------------
     _weapon("Greatsword", "Greatsword", 2, "Slashing", 1.25,
             Implicit("attack_damage", "flat", 78.0)),
+    _weapon("Claymore", "Greatsword", 2, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 67.5),
+            Implicit("area_of_effect", "increased", 7.5)),
+    _weapon("Flamberge", "Greatsword", 2, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 67.5),
+            Implicit("dot_damage", "increased", 7.5)),
+    _weapon("Executioner's Sword", "Greatsword", 2, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 67.5),
+            Implicit("crit_multiplier", "flat", 10.0)),
+    _weapon("Zweihander", "Greatsword", 2, "Slashing", 1.25,
+            Implicit("attack_damage", "flat", 67.5),
+            Implicit("attack_speed", "increased", 5.0)),
     _weapon("Greataxe", "Greataxe", 2, "Slashing", 1.28,
             Implicit("attack_damage", "flat", 72.0),
             Implicit("crit_multiplier", "flat", 22.0)),
+    _weapon("Headsman's Axe", "Greataxe", 2, "Slashing", 1.28,
+            Implicit("attack_damage", "flat", 72.0),
+            Implicit("penetration", "flat", 5.0)),
+    _weapon("Moon Axe", "Greataxe", 2, "Slashing", 1.28,
+            Implicit("attack_damage", "flat", 72.0),
+            Implicit("area_of_effect", "increased", 12.5)),
+    _weapon("Bonecleaver", "Greataxe", 2, "Slashing", 1.28,
+            Implicit("attack_damage", "flat", 72.0),
+            Implicit("minion_damage", "increased", 20.0)),
+    _weapon("Gorefeast", "Greataxe", 2, "Slashing", 1.28,
+            Implicit("attack_damage", "flat", 72.0),
+            Implicit("life_leech", "flat", 2.5)),
     _weapon("Spear", "Spear", 2, "Piercing", 1.35,
             Implicit("attack_damage", "flat", 64.0),
             Implicit("penetration", "flat", 6.0)),
+    _weapon("Partisan", "Spear", 2, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 64.0),
+            Implicit("area_of_effect", "increased", 12.5)),
+    _weapon("Harpoon", "Spear", 2, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 64.0),
+            Implicit("dot_damage", "increased", 12.5)),
+    _weapon("Pike", "Spear", 2, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 64.0),
+            Implicit("crit_multiplier", "flat", 20.0)),
+    _weapon("Glaive", "Spear", 2, "Piercing", 1.35,
+            Implicit("attack_damage", "flat", 64.0),
+            Implicit("attack_speed", "increased", 7.5)),
     _weapon("Staff", "Staff", 2, "Magic", 1.30,
             Implicit("attack_damage", "flat", 66.0),
             Implicit("spell_damage", "increased", 32.0)),
+    _weapon("Crook", "Staff", 2, "Magic", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("minion_damage", "increased", 25.0)),
+    _weapon("Censer Staff", "Staff", 2, "Magic", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("dot_damage", "increased", 15.0)),
+    _weapon("Crosier", "Staff", 2, "Magic", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("area_of_effect", "increased", 12.5)),
+    _weapon("Runestaff", "Staff", 2, "Magic", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("cooldown_reduction", "flat", 10.0)),
     _weapon("Two-Handed Crossbow", "2H Crossbow", 2, "Piercing", 1.30,
             Implicit("attack_damage", "flat", 66.0),
             Implicit("crit_chance", "flat", 7.0)),
+    _weapon("Windlass Crossbow", "2H Crossbow", 2, "Piercing", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("attack_speed", "increased", 7.5)),
+    _weapon("Siege Crossbow", "2H Crossbow", 2, "Piercing", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("area_of_effect", "increased", 12.5)),
+    _weapon("Rampart Crossbow", "2H Crossbow", 2, "Piercing", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("penetration", "flat", 5.0)),
+    _weapon("Wallbow", "2H Crossbow", 2, "Piercing", 1.30,
+            Implicit("attack_damage", "flat", 66.0),
+            Implicit("crit_multiplier", "flat", 20.0)),
     _weapon("Warhammer", "Warhammer", 2, "Blunt", 1.20,
             Implicit("attack_damage", "flat", 84.0)),
+    _weapon("Maul", "Warhammer", 2, "Blunt", 1.20,
+            Implicit("attack_damage", "flat", 75.0),
+            Implicit("area_of_effect", "increased", 7.5)),
+    _weapon("Ram's Head", "Warhammer", 2, "Blunt", 1.20,
+            Implicit("attack_damage", "flat", 75.0),
+            Implicit("penetration", "flat", 2.5)),
+    _weapon("Morning Star", "Warhammer", 2, "Blunt", 1.20,
+            Implicit("attack_damage", "flat", 75.0),
+            Implicit("dot_damage", "increased", 7.5)),
+    _weapon("Bell Hammer", "Warhammer", 2, "Blunt", 1.20,
+            Implicit("attack_damage", "flat", 75.0),
+            Implicit("cooldown_reduction", "flat", 5.0)),
 )
 
 BASES_BY_SLOT: dict[str, tuple[ItemBase, ...]] = {
@@ -2438,6 +2650,21 @@ def bases_for(slot: str) -> tuple[ItemBase, ...]:
         raise ValueError(f"unknown gear slot {slot!r}; "
                          f"expected one of {sorted(GEAR_SLOTS)}")
     return BASES_BY_SLOT[slot]
+
+
+def first_base_of(weapon_type: str) -> WeaponBase:
+    """The first base of a weapon type: the one that was the type's only base
+    until 2026-12-30, and the one a weapon type stands for wherever no item is
+    named. The game's `UCataclysmItemModifiers::FirstBaseOfWeaponType`."""
+    for base in WEAPON_BASES:
+        if base.weapon_type == weapon_type:
+            return base
+    raise ValueError(f"no weapon base of type {weapon_type!r}")
+
+
+def weapon_types() -> tuple[str, ...]:
+    """The weapon types that have a base, each once, in the order of their first base."""
+    return tuple(dict.fromkeys(base.weapon_type for base in WEAPON_BASES))
 
 
 def base_named(name: str) -> ItemBase:
@@ -3072,12 +3299,17 @@ def _check_every_slot_offers_a_real_choice_of_base() -> None:
 
 
 def _check_bases_in_a_slot_are_actually_different() -> None:
-    """Two bases granting the same thing are one base written twice."""
+    """Two bases granting the same thing are one base written twice.
+
+    WITHIN ONE WEAPON TYPE, for a weapon: a Hatchet and a Sword both grant 40
+    damage and 5% attack speed, and they are an axe and a sword, with their own
+    rate, reach and skills.
+    """
     for slot in GEAR_SLOTS:
         seen: dict[tuple, str] = {}
         for base in bases_for(slot):
-            key = tuple(sorted((i.stat, i.kind, i.value)
-                               for i in base.implicits))
+            key = (getattr(base, "weapon_type", ""),) + tuple(
+                sorted((i.stat, i.kind, i.value) for i in base.implicits))
             if key in seen:
                 raise ValueError(
                     f"{base.name} and {seen[key]} grant the same implicits")

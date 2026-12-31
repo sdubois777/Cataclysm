@@ -1001,6 +1001,79 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoAffixChange(const UObject* WorldCo
 	return Result;
 }
 
+FCataclysmForgeBaseChange UCataclysmForgeCraft::ChangeBasePlanFor(const UObject* WorldContext,
+																  const FCataclysmForgeTarget& Target, FName ToBase)
+{
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const FCataclysmItem* Item = Character != nullptr ? ItemAt(*Character, Target) : nullptr;
+	if (Item == nullptr)
+	{
+		return UCataclysmForge::ChangeBaseOf(FCataclysmItem(), ToBase, BaseTable, GoldTierOf(WorldContext), 0);
+	}
+	return UCataclysmForge::ChangeBaseOf(*Item, ToBase, BaseTable, GoldTierOf(WorldContext), GoldHeldIn(WorldContext),
+										 PricingFor(WorldContext, Target));
+}
+
+ECataclysmForgeResult UCataclysmForgeCraft::ChangeBase(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
+													   FName ToBase, bool bConfirmedPastThreshold,
+													   FCataclysmForgeBaseChange& OutDone, FString& OutMessage,
+													   const FCataclysmForgeCraftOptions& Options)
+{
+	OutDone = FCataclysmForgeBaseChange();
+	OutMessage = RefusalNow(WorldContext);
+	if (!OutMessage.IsEmpty())
+	{
+		return ECataclysmForgeResult::Refused;
+	}
+	const FCataclysmForgeBaseChange Plan = ChangeBasePlanFor(WorldContext, Target, ToBase);
+	if (!Plan.bPossible)
+	{
+		OutMessage = Plan.Refusal;
+		return ECataclysmForgeResult::Refused;
+	}
+	// NO MATERIAL OF ITS OWN: the options' materials are the step's only ones, and the tree reads a material of none.
+	const FCataclysmForgeOptionEffect Effect =
+		OptionsFor(WorldContext, Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+				   PricingFor(WorldContext, Target), CostsFor(WorldContext, Target, NAME_None));
+	if (!Effect.bPossible)
+	{
+		OutMessage = Effect.Refusal;
+		return ECataclysmForgeResult::Refused;
+	}
+	FCataclysmForgeCraftStep Step = ForgeStepOf(Target, NAME_None, 0, Plan.Gold, Effect, TEXT("Changing the base of"));
+	Step.bAnotherBase = true;
+	FCataclysmForgeBaseChange Done = Plan;
+	Done.ResidueAfter = Step.ResidueAfter;
+	Done.Days = Step.Days;
+	Done.Gold = Step.Gold;
+	const ECataclysmForgeResult Result = DoItemCraft(
+		WorldContext, Step, bConfirmedPastThreshold,
+		[&](const FCataclysmItem&, FCataclysmItem& Changed, const UCataclysmEmpireRun&, FString&)
+		{
+			// THE BASE AND NOTHING ELSE: the built-in stats are read from the base's row at the piece's own level, and
+			// every other thing on the piece is the copy's.
+			Changed.Base = Plan.ToBase;
+			return true;
+		},
+		[&](const FString& Name, int32 DayFrom, int32 DayTo)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("The forge changed the base of %s to %s (%s to %s); residue %.0f to %.0f; %d day(s), "
+										   "day %d to day %d."),
+				   *Name, *Plan.ToName, *Plan.FromBase.ToString(), *Plan.ToBase.ToString(), Plan.ResidueBefore,
+				   Done.ResidueAfter, Done.Days, DayFrom, DayTo);
+			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeBaseChangeLine(
+				Name, Plan.ToName, Done.Gold, FMath::RoundToInt(Plan.ResidueBefore), FMath::RoundToInt(Done.ResidueAfter),
+				Done.Days, DayFrom, DayTo));
+		},
+		FCataclysmForgeCraftHooks(), OutMessage);
+	if (Result == ECataclysmForgeResult::Done)
+	{
+		OutDone = Done;
+	}
+	return Result;
+}
+
 FCataclysmForgeDamageTypeWork UCataclysmForgeCraft::DamageTypeWorkPlanFor(const UObject* WorldContext,
 																		  const FCataclysmForgeTarget& Target,
 																		  ECataclysmForgeDamageTypeCraft Craft, FName Chosen)
@@ -1550,8 +1623,8 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 	Changed.Residue = Step.ResidueAfter;
 	const auto PutTheItem = [&](const FCataclysmItem& Item)
 	{
-		return Step.Target.bWorn ? Equipment->ReplaceEquippedAt(Step.Target.WornSlot, Item)
-								 : Inventory->ReplaceItemAt(Step.Target.CarriedSlot, Item);
+		return Step.Target.bWorn ? Equipment->ReplaceEquippedAt(Step.Target.WornSlot, Item, Step.bAnotherBase)
+								 : Inventory->ReplaceItemAt(Step.Target.CarriedSlot, Item, Step.bAnotherBase);
 	};
 	if (!PutTheItem(Changed))
 	{
