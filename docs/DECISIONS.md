@@ -18,7 +18,7 @@ and are nearly black"; "THE IRON POSTS are read as black bollards". Its judgemen
 - **Basic attack.** The streak of pale steel ENDS AT THE BODY it struck, for a tenth of a second. On flesh dark old blood is thrown out of the far side:
   ten to fourteen drops, two short strings that tear, a few dark spots on the floor for a second. On heavy armor a short pale spark in place of it.
   No dust behind a struck body; the jet of dust from the point comes only when the thrust struck nobody. The spear's shaft is drawn 1.8 times as thick
-  and no longer (`Thickness`, a new column of the Weapon Meshes sheet; the table has one row for every spear).
+  and no longer (`Thickness`, a new column of the Weapon Meshes sheet; the table has five rows of spears, all drawn with the one model, and each says 1.8).
 - **Phalanx Stance.** The shields lean back by 22 degrees and no longer by 10, so that the light lies on their planks; the prop swings out by as much
   as that needs. A blue-grey cloth, 30 cm wide and 45 long, lies over the upper edge of the middle shield of each machine and hangs down its front.
 - **Impaler.** Dust at each stake's foot and a few stones thrown outward from it, in place of grey plates. GROWN (46): every waiting tip has a low
@@ -55,6 +55,33 @@ thickness, which is measured on no model.
 
 **THE MODELS** of this round are made by `tools/models/war_spear_round_3.py` (the cloth; the post is `war_machines_more.spike_post`), the effects
 by `tools/generate_war_spear.py`, fourteen of them, and the two floor pictures by `tools/war_ground_pictures.py`.
+
+**AFTER TWO READERS HAD GONE THROUGH IT (the fourth round, the same day).** Read by the compiler; not built, not run, not filmed as this is written.
+The joined state of that evening (the Void's Staff, hits on the seen body, the four new enemies, the armor bases) was taken in first.
+
+- **What an effect states as a place or a way turns with the effect.** The streak that "ENDS AT THE BODY", the blood out of the far side, each
+  stake's own puff and a shield's line of dust lay along the world's X however their user stood: an emitter's places are the world's unless it
+  follows its effect. Every emitter of the spear that states more than a ring round its middle and a height follows now, and a test asks it. So the
+  sentences above about the streak and about each stake are true only from this round on.
+- **The spear is as thick wherever it is seen**: in the hand, thrown, stuck in a body, standing in the floor. Only the hand had `Thickness`.
+- **A nail stays in the foot only while its enemy stands on it.** Moved more than 40 cm from where it was nailed (a knockback, a pull, a charge), the
+  nail sinks into the floor within 0.2 seconds. Both figures are the author's judgement. A trap that goes off late shows its nail too.
+- **A dragged machine.** Shooting does not end its drag. The key pressed again while it is dragged goes on from where it is seen, with the rope it
+  has. No crack runs from the player to a machine that arrives by a drag; the floor still breaks where it arrives. Where two machines stood on one
+  spot one after another, the broken floor is the newer one's.
+- **Iron Fortress's crack is drawn for 2.2 m** and is pressed or stretched by 0.71 to 1.2, the five cracks being 1.6 to 2.7 m long; it was drawn for 3.5 m and
+  most were pressed to less than two thirds. A torn way has one closing dust for each 2 m of its length, and no longer one whatever its length.
+- **The grit under a bolt and behind a dragged machine neither jumps nor falls.** Each grain is made as the thing leaves and shown as it passes, up
+  to half a second later; one that fell was under the floor by then.
+- **Whose words.** About twenty comments of this branch gave the coordinating session's words to the owner. They name the coordinating session now.
+- **Three tests of the joined run asked the wrong question, and one fault was the code's.** The code: the wound and the pin of a body that a trap
+  pulls waited in a timer that needs the trap's skill, which is gone as its cast ends; they wait in one the user's body holds, the means the Spear's
+  late looks already had. The tests: a basic attack has no row in the weapon skills, so a test's stage grants the one the game builds for its weapon
+  (`LearnTheBasicAttack`); what a buff shows on its user as an attack lands is `AsItLands` and never a `Hit`; and the least size of a flash, written
+  as 176 cm, is compared with an Imp's capsule to half a centimetre and not to a hundredth.
+- **SEEN AND NOT CHANGED.** A trap that pushes with a delay would not show its push dust, for the same reason as the wound (`ShowWhomARowPushed`
+  still waits on the skill). The furrow of a first drag runs on to its old goal when the key is pressed again. A body thrown down is lifted 15 cm
+  whatever its creature's size.
 
 ---
 
