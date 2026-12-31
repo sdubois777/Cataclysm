@@ -301,8 +301,10 @@ def ground(found) -> None:
         replace(f"{fx.MATERIALS}/MI_FX_Ground_{look}")
     replace(f"{fx.MATERIALS}/M_FX_BrokenGround")
     made = fx.create("M_FX_BrokenGround", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
-    fx.set_and_check(made, "material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    # TRANSLUCENT FIRST, A DECAL SECOND, as `generate_burning_floor.soot` does: a decal that is still opaque does not compile, and for that
+    # moment the material is counted as a fault of the run that makes it (seen of `M_War_TornGround`, 2026-12-30).
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    fx.set_and_check(made, "material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     fx.set_and_check(made, "tangent_space_normal", False)
     g = fx.Graph(made)
     asked = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "V": g.node(unreal.MaterialExpressionCameraVectorWS),

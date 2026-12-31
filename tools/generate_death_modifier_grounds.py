@@ -167,7 +167,8 @@ def whole(g, name: str, kind):
 def pit() -> None:
     kinds = unreal.MaterialSamplerType
     found = pictures()
-    made, g = begun("M_Death_BonePit", {"material_domain": unreal.MaterialDomain.MD_DEFERRED_DECAL, "blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT,
+    # TRANSLUCENT FIRST, A DECAL SECOND, and `begun` sets them in this order: a decal that is still opaque does not compile for that moment.
+    made, g = begun("M_Death_BonePit", {"blend_mode": unreal.BlendMode.BLEND_TRANSLUCENT, "material_domain": unreal.MaterialDomain.MD_DEFERRED_DECAL,
                                         "tangent_space_normal": False})
     # THE COLOUR EVERY ENEMY OF DEATH SHINES IN, which the game gives it.
     pale = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Pale", default_value=unreal.LinearColor(0.35, 0.75, 0.45, 1.0))

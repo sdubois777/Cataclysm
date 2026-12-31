@@ -840,13 +840,26 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearBrokenFloorTest, "Cataclysm.WarSpearL
 		{
 			TestEqual(*FString::Printf(TEXT("%s: and each holds its own broken floor"), Row), One->BrokenFloors(), 1);
 		}
-		const auto Open = [&Scene]()
+		// TWO THINGS ARE ASKED OF THE FLOOR, AND THROWN STONES ARE NEITHER. The floor a machine broke is round and has its picture (`Broken`); a crack, and
+		// the way that feet tear, is a line and has none. UNTIL 2026-12-30 ONE COUNT OF EVERY LOOK THAT WAS NOT CLOSING stood for both. Where a dragged
+		// machine arrived it also counted the stones that every machine breaks loose as it comes up, which are a look of their own while they fly, lie
+		// and sink, and so it said 7 for 6 where no crack had run.
+		const auto Floors = [&Scene]()
 		{
-			return Every<ACataclysmGroundLook>(Scene.World).FilterByPredicate([](const ACataclysmGroundLook* One) { return !One->IsClosing(); }).Num();
+			return Every<ACataclysmGroundLook>(Scene.World).FilterByPredicate([](const ACataclysmGroundLook* One) { return !One->IsClosing() && One->Broken(); }).Num();
 		};
+		const auto Lines = [&Scene]()
+		{
+			return Every<ACataclysmGroundLook>(Scene.World)
+				.FilterByPredicate([](const ACataclysmGroundLook* One) { return !One->IsClosing() && !One->Broken() && One->DustPlaces() > 0; })
+				.Num();
+		};
+		// CONTROL: a crack is such a line, one from the butt of the spear to each machine of Iron Fortress. A Ballista comes up alone and gets none.
+		TestEqual(*FString::Printf(TEXT("%s: control: the cracks that run to its machines, while they are open"), Row), Lines(), Row == IronFortress ? Machines : 0);
 		// LONG AFTER A CRACK WOULD HAVE CLOSED BY ITSELF: "stay slanted until the machine goes" (the coordinating session, 2026-12-30).
 		Run(Scene, FCataclysmWarSpearLooks::CrackStaysSeconds + 3.0f);
-		TestEqual(*FString::Printf(TEXT("%s: **IT STAYS BROKEN FOR AS LONG AS THEY STAND**, and the cracks to them have closed"), Row), Open(), Machines);
+		TestEqual(*FString::Printf(TEXT("%s: **IT STAYS BROKEN FOR AS LONG AS THEY STAND**"), Row), Floors(), Machines);
+		TestEqual(*FString::Printf(TEXT("%s: and the cracks to them have closed"), Row), Lines(), 0);
 		if (Row == IronFortress)
 		{
 			const auto Dust = Scene.At(Row, EMoment::Ground);
@@ -858,7 +871,7 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearBrokenFloorTest, "Cataclysm.WarSpearL
 			}
 			TestTrue(*FString::Printf(TEXT("**NO TWO LIE THE SAME WAY ROUND** (%d ways for %d)"), Turned.Num(), Dust.Num()), Turned.Num() == Dust.Num());
 			// ONE THAT A ROPE DRAGS breaks the floor anew where it arrives and leaves the floor it stood in, AND NO CRACK RUNS TO IT FROM ITS USER: no
-			// spear came down for it. What its feet tear on the way is open before and after, so the count is the same.
+			// spear came down for it. The one line there is the way its feet tear, which is open before it arrives and after.
 			ACataclysmMinion* Hauled = nullptr;
 			for (ACataclysmMinion* const One : Skill->Deployed)
 			{
@@ -871,15 +884,17 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearBrokenFloorTest, "Cataclysm.WarSpearL
 				Hauled->MoveGadgetTo(StoodAt + FVector(0.0f, 3.0f * M, 0.0f));
 				UCataclysmMinionBodyComponent::IsPulledHere(*Hauled, StoodAt);
 				Run(Scene, 0.05f);
-				const int32 OnItsWay = Open();
+				const int32 TornOnItsWay = Lines();
+				TestEqual(TEXT("control: its feet tear one way into the floor, and that is a line"), TornOnItsWay, 1);
 				Run(Scene, 1.0f);
-				TestEqual(TEXT("**WHERE A DRAGGED MACHINE ARRIVES THE FLOOR BREAKS UNDER IT AND NO CRACK RUNS TO IT**"), Open(), OnItsWay);
+				TestEqual(TEXT("**WHERE A DRAGGED MACHINE ARRIVES NO CRACK RUNS TO IT**"), Lines(), TornOnItsWay);
+				TestEqual(TEXT("**AND THE FLOOR BREAKS UNDER IT**, while the floor it left has closed"), Floors(), Machines);
 				TestEqual(TEXT("and each machine holds its own broken floor again"), Pieces(Scene.World, EPiece::BrokenFloor).Num(), Machines);
 			}
 		}
 		Skill->Deployed[0]->Destroy();
 		Run(Scene, 0.1f);
-		TestEqual(*FString::Printf(TEXT("%s: **AND CLOSES WHEN ITS MACHINE GOES**"), Row), Open(), Machines - 1);
+		TestEqual(*FString::Printf(TEXT("%s: **AND CLOSES WHEN ITS MACHINE GOES**"), Row), Floors(), Machines - 1);
 		TestEqual(*FString::Printf(TEXT("%s: with what held it"), Row), Pieces(Scene.World, EPiece::BrokenFloor).Num(), Machines - 1);
 	}
 	return true;
