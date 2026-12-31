@@ -147,12 +147,18 @@ CATACLYSM_PALLBEARER_TEST(FCataclysmPallbearerFearTest, "Cataclysm.Pallbearer.Fr
 	{
 		TestTrue(TEXT("CONTROL: the coffin lies before him"), One->IsPlayingAOneShot() && One->LastPlayedAnimation == One->CoffinLiesAnimation);
 	}
+	// THE COFFIN'S OWN TWO MOVEMENTS, and no other: the blow below that measures what he takes makes him flinch, as it should.
+	const auto MovesTheCoffin = [One, bHasHisClips]
+	{
+		return bHasHisClips && One->IsPlayingAOneShot()
+			&& (One->LastPlayedAnimation == One->CoffinLiesAnimation || One->LastPlayedAnimation == One->CoffinLiftAnimation);
+	};
 	One->FleeFrom(Fight.Player->GetActorLocation(), Fight.Room.World->GetTimeSeconds() + 1.0f);
 	Fight.Pass(One, 0.15f);
 	TestFalse(TEXT("**frightened he neither stands over it nor lifts it**"), One->IsPlayingAOneShot());
 	TestTrue(TEXT("**and takes all of a blow all the same**"), FMath::IsNearlyEqual(Takes(Fight, One) / Carrying, 2.0f, 0.02f));
 	bool bLaidItDownAgain = false;
-	Fight.Pass(One, 2.0f, [&] { bLaidItDownAgain |= One->IsPlayingAOneShot(); });
+	Fight.Pass(One, 2.0f, [&] { bLaidItDownAgain |= MovesTheCoffin(); });
 	TestFalse(TEXT("**nor does he lay it down again when the fear is over**"), bLaidItDownAgain);
 	Fight.Pass(One, 0.5f);
 	TestTrue(TEXT("**and after its 2.9 seconds he takes half again**"), FMath::IsNearlyEqual(Takes(Fight, One), Carrying, Carrying * 0.01f));
