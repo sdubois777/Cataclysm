@@ -88,15 +88,23 @@ struct FCataclysmVoidFormAsk
 	/** It lies in the floor, whatever height `At` says. An arm that comes out of the floor and a hole always do. */
 	bool bInTheFloor = false;
 
+	/** It stands so far over the floor under `At`, whatever height `At` says. */
+	TOptional<float> OverTheFloorCm;
+
 	/** FOR A MOUTH, from 0 to 1: how far it stays shut. At 1 only its lips move. */
 	float Shut = 0.0f;
 
 	/** How far round a tear runs, in degrees, as a lying arc with its middle at `Toward` and its nearest point at `At`. At 0 it is straight. */
 	float RoundDegrees = 0.0f;
 
-	/** FOR A BALL AND ITS LENS: it shrinks from `SizeCm` to `LengthCm` in its time, or falls into itself where that is nought. Else it flies as large as it is.
-	 *  FOR STONES: they are crumbs of the floor that run once into Crush's fist, and are in it `HangsSeconds` before their time ends. Else a hole draws them in. */
+	/** FOR STONES: they are crumbs of the floor that run once into Crush's fist, and are in it `HangsSeconds` before their time ends. Else a hole draws them in. */
 	bool bShrinks = false;
+
+	/** FOR A BALL AND ITS LENS: it ends. The ball swells from `LengthCm` to `SizeCm` and is pulled into nothing in `Seconds`; its lens, whose `LengthCm` is
+	 *  how wide the ball swells and whose `SizeCm` twice how far its ripple runs, lasts `EndsLongerSeconds` longer, for a point of light and that ripple.
+	 *  Else a ball flies as wide as `SizeCm`, and its lens knows by `LengthCm` how wide the ball in it is. */
+	bool bEnds = false;
+	static constexpr float EndsLongerSeconds = 0.14f;
 
 	/** FOR A LENS: it is Crush's own pressed space, as wide as the blow, that shrinks to a black core of `LengthCm` and hangs there for the last `HangsSeconds` of its time. */
 	bool bDark = false;

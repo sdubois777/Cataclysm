@@ -1,4 +1,4 @@
-"""The shapes of the forms that only the Void's Staff has, in plain Python as in `void_form_shapes.py`: a ball with its threads, the stones a well draws in, a sack of
+"""The shapes of the forms that only the Void's Staff has, in plain Python as in `void_form_shapes.py`: a ball, the stones a well draws in, a sack of
 skin and a strip of floor that folds. `generate_void_staff.py` builds them.
 
 EACH IS DRAWN HERE AT REST; the material (`void_staff_texts.py`) works out where every corner goes. A BALL is one metre wide. A STONE lies round its
@@ -12,9 +12,6 @@ import math
 from void_form_shapes import _ball, _grid
 
 BALL_SIDES, BALL_ROWS = 40, 24
-#: THE BACK OF THE BALL THAT FLIES TEARS INTO TONGUES, eight to fourteen of them, and a thread grows out of four.
-TONGUES, TONGUE_RINGS, TONGUE_SIDES = 12, 5, 5
-THREADS, THREAD_RINGS, THREAD_SIDES = 4, 14, 3
 #: Larger stones first, then chips, which are seen as dust. A chip has fewer corners.
 STONES, CHIPS = 18, 30
 SACK_ROUND, SACK_UP = 144, 30
@@ -28,22 +25,9 @@ def lens():
 
 
 def ball():
-    """The ball, and what hangs behind it: first its tongues and then its threads, each a body along -X that is a metre long and one centimetre thick here.
-    The material says how long and how thick each is, and where it grows. THE WHOLE PART OF ITS FIRST NUMBER SAYS WHICH IT IS, the second how far along it
-    a corner lies; each lies a centimetre further back than the one before AND IS TURNED A LITTLE FURTHER ABOUT ITS WAY, so that no two corners of two of them
-    are one place: a tongue's third ring and a thread's seventh were, before it was turned."""
-    points: list = []
-    faces = _ball(points, (0.0, 0.0, 0.0), (50.0, 50.0, 50.0), 0.0, BALL_SIDES, BALL_ROWS)
-    for which in range(1, TONGUES + THREADS + 1):
-        rings, sides = (TONGUE_RINGS, TONGUE_SIDES) if which <= TONGUES else (THREAD_RINGS, THREAD_SIDES)
-        first = len(points)
-        for ring in range(rings + 1):
-            along = ring / rings
-            for side in range(sides + 1):
-                turn = side / sides * math.tau + 0.1 * which
-                points.append(((-100.0 * along - which, math.cos(turn), -math.sin(turn)), (which + 0.48, along)))
-        faces += _grid(points, rings, sides, first)
-    return faces
+    """The ball: round, and nothing hangs on it (torn into tongues, with threads behind it, it was a flat star: the coordinating session, 2026-12-30). The disc
+    of dust round it, the ring of bent light over it and what it trails are drawn by its lens (`LENS_LIGHT` in `void_staff_texts.py`)."""
+    return lens()
 
 
 def stones():

@@ -35,16 +35,17 @@ namespace CataclysmVoidStaffLookTest
 			}
 		}
 
-		/** All that this skill's row asks for at this moment. */
+		/** All that this skill's rows ask for at this moment. */
 		TArray<FCataclysmVoidFormAsk> Asks(const TCHAR* Skill, EMoment Moment, const FCataclysmVisualPlace& Place) const
 		{
 			TArray<FCataclysmVoidFormAsk> All;
-			const FCataclysmVoidLook* const Row = FCataclysmVoidLooks::Rows().FindByPredicate(
-				[&](const FCataclysmVoidLook& One) { return FName(One.SkillRow) == FName(Skill) && One.Moment == Moment; });
 			TArray<FCataclysmVoidPart> Parts;
-			if (Row && User)
+			for (const FCataclysmVoidLook& Row : FCataclysmVoidLooks::Rows())
 			{
-				Row->Compose({*User, *World, Place}, Parts);
+				if (User && FName(Row.SkillRow) == FName(Skill) && Row.Moment == Moment)
+				{
+					Row.Compose({*User, *World, Place}, Parts);
+				}
 			}
 			for (const FCataclysmVoidPart& Part : Parts)
 			{
@@ -118,7 +119,7 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFrontTest, "Cataclysm.VoidStaffLook
 	FCataclysmVisualPlace Place = Circle(40.0f, 0.0f);
 	Place.Toward = Place.At + FVector(0.0, 100.0, 0.0);
 	const TArray<FCataclysmVoidFormAsk> Flies = Scene.Asks(TEXT("Void_Staff_Basic"), EMoment::Flight, Place);
-	if (!TestTrue(TEXT("the shot is a core and the space round it"), Flies.Num() == 2 && Flies[0].Form == EForm::Ball && Flies[1].Form == EForm::Lens))
+	if (!TestTrue(TEXT("the shot is a ball and the lens round it"), Flies.Num() == 2 && Flies[0].Form == EForm::Ball && Flies[1].Form == EForm::Lens))
 	{
 		return false;
 	}
@@ -126,8 +127,9 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFrontTest, "Cataclysm.VoidStaffLook
 	{
 		TestTrue(TEXT("BOTH ARE TOLD THE WAY IT FLIES"), (One.Toward - One.At).GetSafeNormal().Y > 0.99);
 	}
-	// THE FLOOR IS DARKER AND BENT AS FAR AS 60 CM from its middle and no further.
-	TestTrue(TEXT("the pressed space reaches at most 60 cm"), Flies[1].SizeCm > Flies[0].SizeCm * 2.0f && Flies[1].SizeCm <= 120.0f);
+	// THE LENS DRAWS THE DISC ROUND THE BALL AND THE DUST BEHIND IT, 1.2 m long: it knows how wide its ball is.
+	TestTrue(TEXT("the lens knows its ball and reaches behind it"),
+			 Flies[1].LengthCm == Flies[0].SizeCm && Flies[1].SizeCm >= 2.0f * 120.0f && !Flies[0].bEnds && !Flies[1].bEnds);
 	const ACataclysmModelLook* const Shown = FCataclysmVoidForms::Show(*Scene.User, Flies);
 	for (const EForm Form : {EForm::Ball, EForm::Lens})
 	{
@@ -135,17 +137,27 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFrontTest, "Cataclysm.VoidStaffLook
 		FTransform Stands;
 		if (TestTrue(TEXT("it is drawn"), Drawn && Drawn->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true)))
 		{
-			TestTrue(TEXT("ITS OWN FRONT IS THE WAY IT FLIES: round there, torn behind, the arc before it"), Stands.GetUnitAxis(EAxis::X).Y > 0.99);
+			TestTrue(TEXT("ITS OWN FRONT IS THE WAY IT FLIES: its dust trails behind it"), Stands.GetUnitAxis(EAxis::X).Y > 0.99);
 		}
 	}
-	// WHERE IT ENDS nothing says which way it flew: it came from its user, who stands at the world's middle here.
+	// WHERE IT ENDS it has no way: it swells, is pulled in, and leaves a point and a ripple.
 	Place.At = FVector(0.0, -800.0, 0.0);
 	Place.Toward = Place.At;
 	const TArray<FCataclysmVoidFormAsk> Ends = Scene.Asks(TEXT("Void_Staff_Basic"), EMoment::Arrive, Place);
 	if (TestEqual(TEXT("it ends as the same two"), Ends.Num(), 2))
 	{
-		TestTrue(TEXT("AND THEY FACE THE WAY IT CAME, away from its user"), Ends[0].bShrinks && (Ends[0].Toward - Ends[0].At).GetSafeNormal().Y < -0.99
-																			&& (Ends[1].Toward - Ends[1].At).GetSafeNormal().Y < -0.99);
+		TestTrue(TEXT("BOTH END, at one place"),
+				 Ends[0].Form == EForm::Ball && Ends[1].Form == EForm::Lens && Ends[0].bEnds && Ends[1].bEnds && Ends[0].At.Equals(Ends[1].At));
+		TestTrue(TEXT("THE BALL SWELLS to what its lens draws round"), Ends[0].LengthCm < Ends[0].SizeCm && Ends[1].LengthCm == Ends[0].SizeCm);
+		TestEqual(TEXT("AND THE LENS OUTLASTS IT, for the point and the ripple"), Ends[1].Seconds, Ends[0].Seconds + FCataclysmVoidFormAsk::EndsLongerSeconds, 0.001f);
+	}
+	// AS CRUSH'S BLOW FALLS the same two end over its middle, as high as its fist hung, and their ripple runs as far as it struck.
+	const TArray<FCataclysmVoidFormAsk> Falls = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Arrive, Circle(250.0f, 0.7f));
+	if (TestEqual(TEXT("Crush ends as a ball and its lens"), Falls.Num(), 2))
+	{
+		TestTrue(TEXT("BOTH END OVER THE FLOOR"), Falls[0].Form == EForm::Ball && Falls[1].Form == EForm::Lens && Falls[0].bEnds && Falls[1].bEnds
+												 && Falls[0].OverTheFloorCm.IsSet() && Falls[1].OverTheFloorCm == Falls[0].OverTheFloorCm);
+		TestTrue(TEXT("at once, and its ripple runs 2.5 m"), Falls[1].LateSeconds == 0.0f && Falls[1].SizeCm >= 2.0f * 250.0f);
 	}
 	// CONTROL: Crush's pressed space is told no way and stands as the world does.
 	const TArray<FCataclysmVoidFormAsk> Crush = Scene.Asks(TEXT("Void_Staff_Heavy"), EMoment::Readies, Circle(250.0f, 0.7f));
@@ -222,6 +234,7 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFormsTest, "Cataclysm.VoidStaffLook
 		One.SizeCm = 222.0f;
 		One.Seconds = 1.0f;
 		One.bShrinks = true;
+		One.bEnds = true;
 		One.SackHalf = 2;
 	}
 	const ACataclysmModelLook* const Shown = FCataclysmVoidForms::Show(*Scene.User, Asks);
@@ -229,7 +242,7 @@ CATACLYSM_VOID_STAFF_TEST(FCataclysmVoidStaffFormsTest, "Cataclysm.VoidStaffLook
 	{
 		return false;
 	}
-	const TPair<EForm, float> Third[] = {{EForm::Ball, 1.0f}, {EForm::Lens, 1.0f}, {EForm::Sack, 2.0f}};
+	const TPair<EForm, float> Third[] = {{EForm::Ball, 3.0f}, {EForm::Lens, 3.0f}, {EForm::Sack, 2.0f}};
 	for (const TPair<EForm, float>& One : Third)
 	{
 		const UInstancedStaticMeshComponent* const Drawn = Shown->DrawnWith(FCataclysmVoidForms::ModelOf(One.Key));

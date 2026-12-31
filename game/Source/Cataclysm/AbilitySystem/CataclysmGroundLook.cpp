@@ -32,7 +32,7 @@ namespace CataclysmGroundLookFile
 		static const TArray<FCataclysmGroundLookRow> All = []
 		{
 			TArray<FCataclysmGroundLookRow> Joined;
-			for (const CataclysmGroundLookRows::FOfAType& Type : {CataclysmGroundLookRows::Demonic(), CataclysmGroundLookRows::Death(), CataclysmGroundLookRows::War()})
+			for (const CataclysmGroundLookRows::FOfAType& Type : {CataclysmGroundLookRows::Demonic(), CataclysmGroundLookRows::Death(), CataclysmGroundLookRows::War(), CataclysmGroundLookRows::Void()})
 			{
 				for (FCataclysmGroundLookRow Row : Type.Rows)
 				{

@@ -181,6 +181,10 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
 		}
+		if (Ask.OverTheFloorCm)
+		{
+			Piece.OverTheFloorCm = Ask.OverTheFloorCm;
+		}
 		// AN ARM OUT OF THE FLOOR stands there as a body does. Out of a hand it is in the air. Round an enemy's feet it is a sign on that enemy, and casts none.
 		Piece.bCastsShadow = Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody && !Holds.On;
 		Piece.LateSeconds = Ask.LateSeconds;
@@ -199,7 +203,12 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		{
 			Piece.Bend = static_cast<float>(Ask.OnlyBundle);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens || Ask.Form == ECataclysmVoidForm::Stones)
+		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens)
+		{
+			// WHAT `WIDE` IN `tools/void_staff_texts.py` KNOWS THEM BY.
+			Piece.Bend = Ask.bEnds ? 3.0f : 0.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Stones)
 		{
 			Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;
 		}

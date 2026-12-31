@@ -16,6 +16,7 @@ NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 1
 NS_Void_Holds is a circle of 800 cm that lies for as long as a gadget holds a skill round itself.
 NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
 NS_Void_Thud presses dust along the floor, a metre far. NS_Void_Creases runs 400 cm along its own X on the floor, most of it near the far end.
+NS_Void_FallsIn throws a violet light 150 cm far from its middle, and dust and crumbs a metre along the floor.
 """
 from __future__ import annotations
 
@@ -175,6 +176,20 @@ SYSTEMS |= {
         "Dust": {"material": "MI_FX_Dust", "burst": 24, "life": (0.35, 0.75), "wide": (44, 80), "tall": (26, 44), "at": f"float3({FAR_ALONG}, (rand(2.0) - 1.0) * 85.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("10.0"),
                  "follows": True, "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, 14.0 + rand(34.0))", "drag": 2.6, "tilt": 180, "size": f"float2({THICK}, {THICK})",
                  "colour": DUST, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+    },
+    "NS_Void_FallsIn": {
+        # WHERE THE STAFF'S BALL HAS FALLEN INTO ITSELF, AND CRUSH'S (`BallEnds` in `CataclysmSkillVisualsVoid.cpp`): as its point shines, 0.18 seconds after it began
+        # to end, a violet light without a shadow falls on the enemy and the floor for a tenth of a second (the coordinating session, 2026-12-30: the hit was weaker
+        # than the old one). Then, with the ripple, low dust of the floor's own colour and crumbs of 2 to 4 cm jump a metre outward and are gone after 0.4 seconds.
+        # No sprite of light: the point itself is the lens's (`LENS_LIGHT` in `tools/void_staff_texts.py`).
+        "Light": {"light": 150.0, "burst": 1, "after": 0.18, "life": (0.10, 0.10), "wide": (1, 1), "tall": (1, 1), "at": "float3(0.0, 0.0, 0.0)",
+                  "colour": f"{VIOLET} * 12.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0"},
+        "Dust": {"material": "MI_FX_Dust", "burst": 10, "after": 0.20, "life": (0.25, 0.4), "wide": (40, 70), "tall": (22, 38), "at": f"{OUT} * (10.0 + rand(16.0)) + " + effects.on_the_floor("8.0"),
+                 "speed": f"{OUT} * (180.0 + rand(230.0)) + float3(0.0, 0.0, 6.0 + rand(18.0))", "drag": 4.2, "tilt": 180, "colour": DUST, "alpha": "0.7 * (1.0 - {age})",
+                 "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        "Crumbs": {"material": "MI_FX_Chunk", "burst": 26, "after": 0.20, "life": (0.25, 0.4), "wide": (2, 4), "tall": (2, 4), "at": f"{OUT} * (8.0 + rand(22.0)) + " + effects.on_the_floor("3.0"),
+                   "speed": f"{OUT} * (170.0 + rand(200.0)) + float3(0.0, 0.0, 60.0 + rand(90.0))", "drag": 0.6, "falls": -980, "tilt": 180, "spin": 420, "colour": STONE,
+                   "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
     },
 }
 SYSTEMS["NS_Void_Spit"] = {

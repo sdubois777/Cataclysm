@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmVoidSlime.h"
 
+#include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmModelRing.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -148,9 +149,20 @@ namespace CataclysmVoidLooksFile
 		return Files;
 	}
 
-	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place)
+	/** CRUSH BREAKS THE FLOOR IT PRESSES THEM TO, as its blow falls: the game's own cracks, a hand deep, and stones that jump out of them
+	 *  (`CataclysmVoidGround.cpp`), so far round its middle. They lie so long and close. */
+	const FName BreaksTheFloor(TEXT("Void_Staff_Heavy"));
+	constexpr float BreaksCm = 125.0f;
+	constexpr float BrokenLiesSeconds = 1.5f;
+
+	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName DamageType, const FCataclysmVisualPlace& Place)
 	{
 		const UWorld* World = User.GetWorld();
+		if (Moment == EMoment::Arrive && SkillRow == BreaksTheFloor)
+		{
+			// THE LOOK IS HUNG ON THE USER, whom it does not change otherwise.
+			ACataclysmGroundLook::OpenForAWhile(const_cast<AActor&>(User), SkillRow, Place.At, BreaksCm, DamageType, BrokenLiesSeconds);
+		}
 		if (!Place.bFromADevice && !Place.bFromACopy)
 		{
 			FCataclysmVoidSlime::Cover(User, SkillRow, Moment, Place.bMirrored);
