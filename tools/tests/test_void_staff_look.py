@@ -270,26 +270,15 @@ def test_the_ball_ends_as_a_point_and_one_ripple_and_the_game_knows_the_times():
         assert f'{{TEXT("Void_Staff_{skill}"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, ' in ROWS
 
 
-def test_crush_ends_as_the_same_ball_over_its_middle_and_breaks_the_floor():
+def test_crush_ends_as_the_same_ball_over_its_middle_and_leaves_the_floor_whole():
     assert '{TEXT("Void_Staff_Heavy"), EMoment::Arrive, &BallEndsOverThem, EForm::Ball, EForm::Lens},' in ROWS
     assert ("BallEnds(Parts.AddDefaulted_GetRef(), Scene.Place.At, /*WideCm=*/45.0f, /*RippleCm=*/250.0f, FistHangsCm, ComesAtOnce(Scene) ? ClosesAtOnceSeconds : 0.0f);"
             in ROWS)
     # AS HIGH AS ITS FIST ROSE.
     assert "constexpr float FistHangsCm = 95.0f;" in ROWS and "Dark ? 95 * Fall * Fall : 0" in texts.LENS
     assert "if (Ask.OverTheFloorCm)\n\t\t{\n\t\t\tPiece.OverTheFloorCm = Ask.OverTheFloorCm;" in PLACED
-    # THE FLOOR UNDER IT BREAKS AS THE BLOW FALLS: the game's own cracks, a hand deep and 1 to 1.5 m far, and stones that jump out and lie 1.5 seconds.
-    looks = (ABILITY / "CataclysmVoidLooks.cpp").read_text(encoding="utf-8")
-    ground = (ABILITY / "CataclysmVoidGround.cpp").read_text(encoding="utf-8")
-    assert 'const FName BreaksTheFloor(TEXT("Void_Staff_Heavy"));' in looks
-    assert "ACataclysmGroundLook::OpenForAWhile(const_cast<AActor&>(User), SkillRow, Place.At, BreaksCm, DamageType, BrokenLiesSeconds);" in looks
-    assert 100 <= float(re.search(r"constexpr float BreaksCm = ([\d.]+)f;", looks)[1]) <= 150
-    assert float(re.search(r"constexpr float BrokenLiesSeconds = ([\d.]+)f;", looks)[1]) == 1.5
-    deep, stones = re.search(r'\{TEXT\("Void_Staff_Heavy"\), Cracks, ([\d.]+)f, (\d+), 0\.0f, 0\.0f\}', ground).groups()
-    assert 8 <= float(deep) <= 12 and int(stones) > 0
-    # NOTHING OF IT GLOWS: the cracks, the stones and the dust are War's, which have no colour of a type.
-    assert "MI_War_Ground_Ruts" in ground and "CataclysmGroundLookRows::War().Parts" in ground
-    assert "CataclysmGroundLookRows::Void()" in (ABILITY / "CataclysmGroundLook.cpp").read_text(encoding="utf-8")
-    # WITH A `Ground` MOMENT the game would open it as wide as the whole blow, in place of the moment the blow falls.
+    # NO BROKEN FLOOR (the coordinating session, 2026-12-30: its cracks read as dark scribbles, and it went out): no look of the ground is Crush's.
+    assert "GroundLook" not in (ABILITY / "CataclysmVoidLooks.cpp").read_text(encoding="utf-8")
     assert not re.search(r'TEXT\("Void_Staff_Heavy"\), EMoment::Ground', ROWS)
 
 

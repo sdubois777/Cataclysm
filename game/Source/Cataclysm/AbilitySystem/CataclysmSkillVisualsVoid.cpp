@@ -702,8 +702,7 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 	/** CRUSH'S END, as the blow falls: where its fist hung over the middle, the same ball in its disc as the Staff's shot, 45 cm wide, which ends as that does.
-	 *  Its ripple runs 2.5 m. The lens round it is that much nearer the camera, so nobody it presses down hides it. The floor under it breaks
-	 *  (`CataclysmVoidLooks.cpp`). */
+	 *  Its ripple runs 2.5 m. The lens round it is that much nearer the camera, so nobody it presses down hides it. */
 	void BallEndsOverThem(const FScene& Scene, FParts& Parts)
 	{
 		/** As high as the fist rose: `LENS` in `tools/void_staff_texts.py`. */
