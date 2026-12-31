@@ -45,6 +45,9 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarDamageRowsTest,
 	World->TimeSeconds += 10.0f;
 	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
 	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	// NO HIT MADDENS BY CHANCE. The node held for the first hits is Loud Thoughts, 1% chance to madden: about once in a hundred
+	// runs the first of them drove the enemy mad, and the control below read 1.12 (2026-12-30).
+	const CataclysmTestWorld::FScopedAilmentRoll NeverByChance(100.0f);
 	const TCHAR* const Projectile = TEXT("Type.Melee, Type.Projectile");
 
 	ACataclysmEnemyCharacter* Enemy = StrikerAt(World, 5.0f, 0.0f);
@@ -62,7 +65,15 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarDamageRowsTest,
 		return Player.Hit(Whom, Tags ? Tags : SingularityMelee).DealtToHealth;
 	};
 	TakeForDamage(TEXT("AvatarofMadness_basic_spine_003"), 1);
+	{
+		const CataclysmTestWorld::FScopedAilmentRoll Certain(0.0f);
+		ACataclysmEnemyCharacter* Struck = StrikerAt(World, 5.0f, -8.0f);
+		Share(Struck);
+		TestTrue(TEXT("CONTROL: with the lowest roll this very hit maddens"), UCataclysmMadness::IsMadOrFrightened(Struck));
+		Struck->Destroy();
+	}
 	const float Plain = Share(Enemy);
+	TestFalse(TEXT("set-up: the first hit left it as it was"), UCataclysmMadness::IsMadOrFrightened(Enemy));
 	const float PlainOfBoss = Share(Boss);
 	if (!TestTrue(TEXT("set-up: both hits land"), Plain > 0.0f && PlainOfBoss > 0.0f))
 	{
