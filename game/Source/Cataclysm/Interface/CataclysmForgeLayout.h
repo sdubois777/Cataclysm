@@ -909,7 +909,7 @@ public:
 	//~ Change Base: every base of the chosen piece's kind, on the Forge tab at once. The owner, 2026-12-30.
 
 	/**
-	 * The base the piece has, first, then every other base of its kind by row name: a slot's five or six, a weapon type's
+	 * The base the piece has, first, then every other base of its kind by row name: a slot's six, a weapon type's
 	 * five. Each with its built-in stats at the piece's level beside today's. None for nothing chosen and for a base the
 	 * table lacks.
 	 */

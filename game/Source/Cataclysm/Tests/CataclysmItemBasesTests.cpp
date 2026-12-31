@@ -30,16 +30,18 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * The 126 item bases. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with
+ * The 130 item bases. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with
  * different affixes so bases will matter when gearing." And to the page of all 126 on 2026-12-30: "Yes, all three".
+ * The Casque, the Shawl, the Wrappings and the Footwraps are the four they approved that evening: "ok, your
+ * recommendations on the bases work for me".
  *
- * THE TABLE BELOW IS THAT PAGE, typed out: every base's name and its one or two built-in stats as the page shows them,
- * at +0 and at +10, a two-handed weapon's with its doubling counted. So nothing here is worked out from the data it
- * checks: `game/Data/ItemBases.csv` states a +0 figure, the game upgrades it, and these tests hold what a player wears
- * to what the owner read.
+ * THE TABLE BELOW IS THAT PAGE AND THOSE FOUR, typed out: every base's name and its one or two built-in stats as the
+ * page shows them, at +0 and at +10, a two-handed weapon's with its doubling counted. So nothing here is worked out
+ * from the data it checks: `game/Data/ItemBases.csv` states a +0 figure, the game upgrades it, and these tests hold
+ * what a player wears to what the owner read.
  *
  * WHAT THE GAME READS, NOT THE FILE. Every test here asks `UCataclysmItemModifiers::LoadBaseTable`, the table asset the
- * game loads. An asset made before the 126 rows fails the first test by its row count, which says to make the assets
+ * game loads. An asset made before the 130 rows fails the first test by its row count, which says to make the assets
  * again (`tools/generate_datatable_assets.py`).
  */
 namespace CataclysmItemBasesTest
@@ -70,6 +72,7 @@ namespace CataclysmItemBasesTest
 			{TEXT("Head_Circlet"), TEXT("Circlet"), {TEXT("max_energy_shield"), false, 22, 55}, {TEXT("energy_shield_regen"), false, 4, 10}},
 			{TEXT("Head_Visage"), TEXT("Visage"), {TEXT("max_health"), false, 28, 70}, {TEXT("crowd_control_resistance"), false, 2, 5}},
 			{TEXT("Head_Diadem"), TEXT("Diadem"), {TEXT("cooldown_reduction"), false, 3, 8}, {TEXT("max_mana"), false, 10, 25}},
+			{TEXT("Head_Casque"), TEXT("Casque"), {TEXT("armor"), false, 40, 100}, {TEXT("max_health"), false, 14, 35}},
 			{TEXT("Chest_Cuirass"), TEXT("Cuirass"), {TEXT("armor"), false, 176, 440}, {}},
 			{TEXT("Chest_Jerkin"), TEXT("Jerkin"), {TEXT("evasion"), false, 3, 8}, {}},
 			{TEXT("Chest_Vestment"), TEXT("Vestment"), {TEXT("max_energy_shield"), false, 48, 120}, {TEXT("energy_shield_regen"), false, 10, 25}},
@@ -81,6 +84,7 @@ namespace CataclysmItemBasesTest
 			{TEXT("Shoulders_Epaulets"), TEXT("Epaulets"), {TEXT("health_regen"), false, 3, 8}, {}},
 			{TEXT("Shoulders_Spaulders"), TEXT("Spaulders"), {TEXT("retaliation"), false, 4, 10}, {}},
 			{TEXT("Shoulders_Amice"), TEXT("Amice"), {TEXT("max_energy_shield"), false, 20, 50}, {TEXT("energy_shield_regen"), false, 4, 10}},
+			{TEXT("Shoulders_Shawl"), TEXT("Shawl"), {TEXT("minion_damage"), true, 10, 25}, {}},
 			{TEXT("Gloves_Gauntlets"), TEXT("Gauntlets"), {TEXT("armor"), false, 52, 130}, {}},
 			{TEXT("Gloves_Grips"), TEXT("Grips"), {TEXT("attack_speed"), true, 4, 10}, {}},
 			{TEXT("Gloves_Handwraps"), TEXT("Handwraps"), {TEXT("crit_chance"), false, 2, 5}, {}},
@@ -92,11 +96,13 @@ namespace CataclysmItemBasesTest
 			{TEXT("Pants_Kilt"), TEXT("Kilt"), {TEXT("max_health"), false, 52, 130}, {}},
 			{TEXT("Pants_Trousers"), TEXT("Trousers"), {TEXT("max_energy_shield"), false, 26, 65}, {TEXT("energy_shield_regen"), false, 5, 13}},
 			{TEXT("Pants_Faulds"), TEXT("Faulds"), {TEXT("damage_reduction"), false, 2, 5}, {}},
+			{TEXT("Pants_Wrappings"), TEXT("Wrappings"), {TEXT("max_health"), false, 26, 65}, {TEXT("minion_health"), true, 6, 15}},
 			{TEXT("Boots_Sabatons"), TEXT("Sabatons"), {TEXT("armor"), false, 58, 145}, {TEXT("movement_speed"), true, 2, 5}},
 			{TEXT("Boots_Treads"), TEXT("Treads"), {TEXT("movement_speed"), true, 5, 13}, {}},
 			{TEXT("Boots_Striders"), TEXT("Striders"), {TEXT("evasion"), false, 1, 3}, {TEXT("movement_speed"), true, 3, 8}},
 			{TEXT("Boots_Sollerets"), TEXT("Sollerets"), {TEXT("max_health"), false, 32, 80}, {TEXT("movement_speed"), true, 2, 5}},
 			{TEXT("Boots_Slippers"), TEXT("Slippers"), {TEXT("max_mana"), false, 16, 40}, {TEXT("movement_speed"), true, 3, 8}},
+			{TEXT("Boots_Footwraps"), TEXT("Footwraps"), {TEXT("movement_speed"), true, 2, 5}, {TEXT("minion_attack_speed"), true, 3, 8}},
 			{TEXT("Belt_Girdle"), TEXT("Girdle"), {TEXT("max_health"), false, 52, 130}, {}},
 			{TEXT("Belt_Sash"), TEXT("Sash"), {TEXT("max_mana"), false, 24, 60}, {}},
 			{TEXT("Belt_Cord"), TEXT("Cord"), {TEXT("health_regen"), false, 4, 10}, {}},
@@ -301,7 +307,7 @@ namespace CataclysmItemBasesTest
 
 // ---------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmItemBasesTableTest,
-	"Cataclysm.ItemBases.TheTableHoldsThe126BasesOfThePageAndNoOther",
+	"Cataclysm.ItemBases.TheTableHoldsEveryApprovedBaseAndNoOther",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
@@ -316,13 +322,13 @@ bool FCataclysmItemBasesTableTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	if (!TestEqual(TEXT("**the table the game loads holds 126 bases** (55 until 2026-12-30: make the table assets again "
-						"with tools/generate_datatable_assets.py if this says 55)"),
-				   Bases->GetRowMap().Num(), 126))
+	if (!TestEqual(TEXT("**the table the game loads holds 130 bases** (make the table assets again with "
+						"tools/generate_datatable_assets.py if this says 126 or 55)"),
+				   Bases->GetRowMap().Num(), 130))
 	{
 		return false;
 	}
-	TestEqual(TEXT("set-up: the page is typed out whole"), Approved().Num(), 126);
+	TestEqual(TEXT("set-up: the page is typed out whole"), Approved().Num(), 130);
 
 	TSet<FName> OfThePage;
 	int32 Right = 0;
@@ -365,7 +371,7 @@ bool FCataclysmItemBasesTableTest::RunTest(const FString&)
 		}
 		++Right;
 	}
-	TestEqual(TEXT("**every base of the page is in the table with its name, its stats and its two numbers**"), Right, 126);
+	TestEqual(TEXT("**every base of the page is in the table with its name, its stats and its two numbers**"), Right, 130);
 	for (const TPair<FName, uint8*>& Held : Bases->GetRowMap())
 	{
 		TestTrue(*FString::Printf(TEXT("the table's row %s is a base of the page"), *Held.Key.ToString()),
@@ -380,7 +386,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmItemBasesWornAloneTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Each of the 126 bases is worn alone, at +0 and at +10, by a character wearing nothing else, and each built-in stat is
+ * Each of the 130 bases is worn alone, at +0 and at +10, by a character wearing nothing else, and each built-in stat is
  * looked for in three places:
  *
  * 1. WHAT THE ITEM GIVES (`GatherModifiers`): one line of the stat, from the base, flat or increased as the page says,
@@ -523,9 +529,9 @@ bool FCataclysmItemBasesWornAloneTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("ITEM BASES WORN ALONE: %d pieces worn; %d built-in stats, %d given by the item, %d on "
 								 "the stat line; %d of %d attributes larger; %d minion stats answered"),
 							Worn, BuiltIns, Given, OnTheLine, AttributesLarger, AttributesAsked, MinionStatsAnswered));
-	TestEqual(TEXT("each of the 126 bases was worn at +0 and at +10"), Worn, 252);
-	// 44 BASES WITH ONE BUILT-IN STAT AND 82 WITH TWO, each at two levels.
-	TestEqual(TEXT("set-up: 416 built-in stats were looked for"), BuiltIns, 416);
+	TestEqual(TEXT("each of the 130 bases was worn at +0 and at +10"), Worn, 260);
+	// 45 BASES WITH ONE BUILT-IN STAT AND 85 WITH TWO, each at two levels.
+	TestEqual(TEXT("set-up: 430 built-in stats were looked for"), BuiltIns, 430);
 	TestEqual(TEXT("**every built-in stat is given by its item at the page's number**"), Given, BuiltIns);
 	TestEqual(TEXT("**and stands on the character's stat line at that number**"), OnTheLine, BuiltIns);
 	TestEqual(TEXT("**and every attribute asked of is larger than a bare character's**"), AttributesLarger, AttributesAsked);
@@ -656,7 +662,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmItemBasesDropTest,
  * over 6,000 draws each. THE CONTROL is what an even pick among all 70 weapon bases would not give if the types had
  * unequal numbers of bases; here they all have five, so the control is the typed draw: asked for a Sword, every roll is
  * one of the five swords and all five come. LAST, whole items rolled at difficulty tier 1 through `RollItem`, as a kill,
- * a chest, a merchant and a hoard roll them: every one of the 126 bases comes.
+ * a chest, a merchant and a hoard roll them: every one of the 130 bases comes.
  */
 bool FCataclysmItemBasesDropTest::RunTest(const FString&)
 {
@@ -750,8 +756,8 @@ bool FCataclysmItemBasesDropTest::RunTest(const FString&)
 			EvenOtherBases += IsEven(Counts.FindRef(Base), PieceRolls, OfSlot.Value.Num()) ? 1 : 0;
 		}
 	}
-	TestEqual(TEXT("set-up: 56 bases of armor and jewelry"), OtherBases, 56);
-	TestEqual(TEXT("**each base of a slot of armor or jewelry is an even pick within it**"), EvenOtherBases, 56);
+	TestEqual(TEXT("set-up: 60 bases of armor and jewelry"), OtherBases, 60);
+	TestEqual(TEXT("**each base of a slot of armor or jewelry is an even pick within it**"), EvenOtherBases, 60);
 
 	// ASKED FOR A TYPE: ONLY THAT TYPE, AND ALL OF IT.
 	TSet<FName> Swords;
@@ -796,7 +802,7 @@ bool FCataclysmItemBasesDropTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("ITEM BASES DROPPED: %d of %d items rolled at tier 1, %d bases among them"), Rolled, Items,
 							Dropped.Num()));
 	TestEqual(TEXT("every item at tier 1 rolled"), Rolled, Items);
-	TestEqual(TEXT("**every one of the 126 bases drops at difficulty tier 1**"), Dropped.Num(), 126);
+	TestEqual(TEXT("**every one of the 130 bases drops at difficulty tier 1**"), Dropped.Num(), 130);
 	return true;
 }
 
