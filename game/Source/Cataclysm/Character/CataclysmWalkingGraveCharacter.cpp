@@ -23,7 +23,7 @@
 #include "UObject/ConstructorHelpers.h"
 
 // ITS OWN WEIGHT ON THE FLOOR BEFORE IT; and hands out of the earth, which strike a lane at once from afar.
-const TCHAR* ACataclysmWalkingGraveCharacter::FallTags = TEXT("Type.Melee, Type.AOE.PointBlank");
+const TCHAR* ACataclysmWalkingGraveCharacter::FallTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
 const TCHAR* ACataclysmWalkingGraveCharacter::GraveTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 
 ACataclysmWalkingGraveCharacter::ACataclysmWalkingGraveCharacter()

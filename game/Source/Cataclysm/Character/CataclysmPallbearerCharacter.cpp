@@ -15,7 +15,7 @@
 #include "GameplayTagContainer.h"
 
 // A BLOW ON THE FLOOR BEFORE HIM and on everybody there.
-const TCHAR* ACataclysmPallbearerCharacter::CoffinTags = TEXT("Type.Melee, Type.AOE.PointBlank");
+const TCHAR* ACataclysmPallbearerCharacter::CoffinTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
 // THE CATAPULT STONE'S: War's plain rock, broken into plates.
 const TCHAR* ACataclysmPallbearerCharacter::StruckGround = TEXT("War_Warhammer_Special");
 const TCHAR* ACataclysmPallbearerCharacter::SplintersPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Nailed.NS_Death_Nailed");

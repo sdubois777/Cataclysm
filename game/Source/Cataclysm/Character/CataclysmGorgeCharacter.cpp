@@ -16,7 +16,7 @@
 #include "GameplayTagContainer.h"
 
 // AS THE RIFT DUELIST'S CUTS, a blow of its own body on whoever stands there, and `Keyword.Charge` for the way it comes.
-const TCHAR* ACataclysmGorgeCharacter::BiteTags = TEXT("Type.Melee, Type.AOE.PointBlank, Keyword.Charge");
+const TCHAR* ACataclysmGorgeCharacter::BiteTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.Charge");
 // DRY EARTH AND GREY DUST, whoever's floor it is.
 const TCHAR* ACataclysmGorgeCharacter::DustPath = TEXT("/Game/Effects/Systems/Skills/NS_Death_Crumbs.NS_Death_Crumbs");
 const TCHAR* ACataclysmGorgeCharacter::DropsPath = TEXT("/Game/Effects/Systems/Skills/NS_Void_Spit.NS_Void_Spit");

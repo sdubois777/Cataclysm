@@ -23,7 +23,7 @@
 #include "UObject/ConstructorHelpers.h"
 
 // A BLOW ALL ROUND ITS OWN BODY.
-const TCHAR* ACataclysmUnburiedCharacter::ComesUpTags = TEXT("Type.Melee, Type.AOE.PointBlank");
+const TCHAR* ACataclysmUnburiedCharacter::ComesUpTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
 
 ACataclysmUnburiedCharacter::ACataclysmUnburiedCharacter()
 {
