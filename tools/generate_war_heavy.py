@@ -253,13 +253,14 @@ def rock() -> None:
     fx.save(made)
 
 
-def pictures() -> dict:
+def pictures(looks=None) -> dict:
+    """The two pictures of each of these looks, made anew and brought in: all of this file's, or those another weapon names."""
     folder = pathlib.Path(tempfile.mkdtemp(prefix="war_ground_"))
     # BY THE PYTHON OF THIS MACHINE: the editor's own has neither numpy nor Pillow.
     made = subprocess.run(["python", str(pathlib.Path(__file__).with_name("war_ground_pictures.py")), str(folder)], capture_output=True, text=True, check=False)
     if made.returncode:
         fx.stop(f"the pictures were not made: {made.stderr[-600:]}")
-    names = [f"T_Ground_War_{look}_{letter}" for look in LOOKS for letter in "AB"]
+    names = [f"T_Ground_War_{look}_{letter}" for look in (LOOKS if looks is None else looks) for letter in "AB"]
     tasks = []
     for name in names:
         replace(f"{fx.TEXTURES}/{name}")

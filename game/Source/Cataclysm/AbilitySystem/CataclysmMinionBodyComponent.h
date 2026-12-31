@@ -112,6 +112,8 @@ public:
 	static void BlowLanded(const ACataclysmMinion& Minion, AActor& Target);
 	/** Its player has just moved it here from `StoodAt`: a body that `bIsDraggedWhenMoved` is seen to come. ITS RULES ARE HERE ALREADY. */
 	static void IsPulledHere(const ACataclysmMinion& Minion, const FVector& StoodAt);
+	/** How long the rope to such a body is taut before the body moves: it is seen to be pulled, and not to jump. */
+	static constexpr float RopeIsTautSeconds = 0.15f;
 	/** A trap goes off, set off by `Enemy`, which may be null. */
 	static void GoesOff(const ACataclysmMinion& Minion, const AActor* Enemy);
 	static void Ends(const ACataclysmMinion& Minion, ECataclysmBodyEnd How);

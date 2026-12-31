@@ -75,7 +75,9 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    assert spec.get("material") in {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL} if "light" not in spec else "material" not in spec
+    # THE SPEAR'S DUST is a material of its own that its own script builds, as the haze and the billow are.
+    built = {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL, WAR_SPEAR.DUSTY}
+    assert spec.get("material") in built if "light" not in spec else "material" not in spec
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -117,7 +119,7 @@ def test_what_ends_by_itself_and_what_lasts():
                                                          "Decoy", "WakeGround", "Coils", "Tether", "LashTip", "HellRing", "Inside")),
                      "NS_War_Drops", "NS_War_Flies", "NS_War_Drags", "NS_War_Ploughs", "NS_War_Beat",
                      "NS_War_Device_Holds", "NS_War_Grinds", "NS_War_Crumbles", "NS_War_Saw", "NS_War_Furrow", "NS_War_Slides", "NS_War_Taut",
-                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain", "NS_War_Gallop"}
+                     "NS_War_Point_Drags", "NS_War_Gash", "NS_War_Chain", "NS_War_Gallop", "NS_War_Hemp"}
 
 
 #: WHAT ONE SKILL PLAYS TOGETHER IS JUDGED AS ONE. The basic attack's arc is meant to be quiet, and its flash and falling sparks are
@@ -174,7 +176,7 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_War_Stop", "NS_War_Flung"),
             # War's Spear: a thrust draws blood or sparks where it lands, what the charge leaves behind it ends as its load is thrown down, and the dust under a bolt
             # ends where that bolt strikes.
-            ("NS_War_Jab", "NS_War_Spear_Bleeds", "NS_War_Blade_Nick"), ("NS_War_Gallop", "NS_War_Thrown_Down"), ("NS_War_Bolt_Wake", "NS_War_Blade_Nick"),
+            ("NS_War_Thrust_Glances", "NS_War_Thrust_In"), ("NS_War_Gallop", "NS_War_Thrown_Down"), ("NS_War_Bolt_Wake", "NS_War_Blade_Nick"),
             # The Wand, the Whip and the aura: what flies, winds or stays has its flash on the enemy it reaches.
             ("NS_Spark_Demonic", "NS_Prick_Demonic"), ("NS_Sign_Demonic", "NS_Hex_Demonic", "NS_HexSpark_Demonic", "NS_Taken_Demonic"),
             ("NS_Crooked_Demonic", "NS_BlackThread_Demonic", "NS_Prick_Demonic"), ("NS_Branded_Demonic", "NS_BrandFall_Demonic", "NS_ThreadsPull_Demonic"),
@@ -217,6 +219,9 @@ class Place(tuple):
     def __mul__(self, by):
         return Place(a * by for a in self)
 
+    def __truediv__(self, by):
+        return Place(a / by for a in self)
+
 
 def lowest(spec: dict, scale: float, floor: float) -> float:
     """How far above the floor a particle begins at the least."""
@@ -226,7 +231,8 @@ def lowest(spec: dict, scale: float, floor: float) -> float:
     heights = []
     for most in (False, True):
         names = {"float3": lambda *of: Place(map(float, of)), "rand": lambda of, most=most: of if most else 0.0, "cos": math.cos, "sin": math.sin,
-                 "frac": lambda of: of % 1.0, "fmod": math.fmod, "floor": math.floor, "pow": pow, "sqrt": math.sqrt}
+                 "frac": lambda of: of % 1.0, "fmod": math.fmod, "floor": math.floor, "pow": pow, "sqrt": math.sqrt, "abs": abs, "radians": math.radians,
+                 "lerp": lambda low, high, share: low + (high - low) * share}
         heights.append(eval(said, {"__builtins__": {}}, names)[2] + floor)
     return min(heights)
 

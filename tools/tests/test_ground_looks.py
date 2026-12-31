@@ -35,9 +35,13 @@ def test_the_game_places_only_what_the_script_builds():
 
 def test_every_number_the_game_sets_is_one_the_materials_read():
     told = set(re.findall(r'(?:ParameterValue\(TEXT\(|const FName \w+\(TEXT\()"(\w+)"', PLACED))
-    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire"}
+    assert told == {"DepthCm", "RadiusCm", "Turn", "BornAt", "HotAt", "ClosesAt", "Fire", "Band", "Mirror", "Spread"}
     scalars = set(re.findall(r'"(\w+)": ', re.search(r"^SCALARS = \{(.*?)\}$", SCRIPT, re.MULTILINE | re.DOTALL)[1]))
-    assert told - {"Fire"} <= scalars and 'parameter_name="Fire"' in SCRIPT
+    # A WAY TORN AS ONE PICTURE OF THREE BANDS (`M_War_TornGround`) is told which band it draws; that material's own numbers are with War's Spear.
+    spear = (ROOT / "tools/generate_war_spear.py").read_text(encoding="utf-8")
+    torn = set(re.findall(r'"(\w+)": ', re.search(r"^TORN_SCALARS = \{(.*?)\}$", spear, re.MULTILINE)[1]))
+    assert {"Band", "Mirror"} <= torn and not {"Band", "Mirror"} & scalars
+    assert told - {"Fire"} <= scalars | torn and 'parameter_name="Fire"' in SCRIPT
 
 
 def test_nothing_reaches_the_pictures_border_and_the_game_knows_how_wide_it_is():

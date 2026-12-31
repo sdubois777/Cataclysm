@@ -16,14 +16,17 @@
 #include "Algo/Count.h"
 #include "Camera/CameraComponent.h"
 #include "Cataclysm.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 
 #define CATACLYSM_WAR(Name) TEXT("/Game/Models/War/SM_War_" Name ".SM_War_" Name)
 
@@ -33,6 +36,7 @@ namespace CataclysmWarSpearLooksFile
 	using ESign = ECataclysmWarSign;
 	using EPiece = ACataclysmSpearPiece::EDoes;
 
+	constexpr const TCHAR* Thrust = TEXT("War_Spear_Basic");
 	constexpr const TCHAR* Phalanx = TEXT("War_Spear_Support");
 	constexpr const TCHAR* Impaler = TEXT("War_Spear_Heavy");
 	constexpr const TCHAR* Ballista = TEXT("War_Spear_Special");
@@ -58,20 +62,29 @@ namespace CataclysmWarSpearLooksFile
 	constexpr const TCHAR* ShieldPlanks = CATACLYSM_WAR("TallShield_shield");
 	constexpr const TCHAR* ShieldProp = CATACLYSM_WAR("TallShield_prop");
 	constexpr const TCHAR* ShieldCloth = CATACLYSM_WAR("TallShield_cloth");
+	// THE CLOTH OVER A SHIELD'S UPPER EDGE (`tools/models/war_spear_round_3.py`): 30 cm wide and 45 long, a hand of it behind the planks and the rest down
+	// their front. The banner's strip, nailed under the upper band, hung in the shield's own shade and was not seen as blue-grey.
+	constexpr const TCHAR* EdgeCloth = CATACLYSM_WAR("EdgeCloth_cloth");
 	// THE STAKES OF THE FIVE (`CataclysmMinionBodiesWar.cpp`), which stand straight up as models, and how long each is over the floor.
 	constexpr const TCHAR* StakeKinds[] = {CATACLYSM_WAR("SplitStake1_stake"), CATACLYSM_WAR("SplitStake2_stake"), CATACLYSM_WAR("SplitStake3_stake")};
 	constexpr double StakeLongCm[] = {142.0, 130.0, 150.0};
 	// THE BALLISTA'S BOLT AS IT FLIES, and as it stands in whoever it nailed: 171 cm from its string end, which is its nought, to its point.
 	constexpr const TCHAR* PaleBolt = CATACLYSM_WAR("PaleBolt_bolt");
 	constexpr double BoltLongCm = 171.0;
-	constexpr const TCHAR* Clod = TEXT("/Game/Effects/Meshes/SM_FX_Stone_Flying_5.SM_FX_Stone_Flying_5");
+	// THE LIFTED PIECES OF FLOOR ROUND A STAKE THAT WAITS: two of the slabs that lean beside War's cracks, small, each drawn many times.
+	constexpr const TCHAR* CollarKinds[] = {TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_2.SM_FX_Stone_Slab_2"),
+											TEXT("/Game/Effects/Meshes/SM_FX_Stone_Slab_5.SM_FX_Stone_Slab_5")};
 	constexpr const TCHAR* Earth = TEXT("/Game/Effects/Materials/M_War_Slab.M_War_Slab");
 
-	/** WHERE THE PARTS OF A SHIELD TURN, from the middle of its foot; +x is its front (`AXLE`, `PROP_AT` and `CLOTH_AT` in that script, Y the other way). */
+	/** WHERE THE PARTS OF A SHIELD TURN, from the middle of its foot; +x is its front (`AXLE` and `PROP_AT` in that script, Y the other way). */
 	const FVector ShieldTurnsAt(0.0, 0.0, 3.0);
 	const FVector PropOnTheShield(-5.6, -0.6, 60.0);
-	const FVector ClothOnTheShield(2.6, 15.5, 81.0);
 	constexpr float PropFoldsDegrees = 28.0f;
+	/**
+	 * THE PROP WAS MADE FOR A SHIELD THAT LEANS BACK BY TEN DEGREES. At 22 its foot would stand 16 cm in the floor, so it swings out from the planks by
+	 * so much as they come up, and its foot is 7 cm in the floor as it was: 71 cm long from an eye that is then 54 cm high.
+	 */
+	constexpr float PropSwingsOutDegrees = 19.5f;
 
 	/** NOT EVENLY ROUND THE MACHINE, and none as high as another. The one in the middle has the cloth. */
 	constexpr float ShieldAt[] = {28.0f, 141.0f, 262.0f};
@@ -80,8 +93,23 @@ namespace CataclysmWarSpearLooksFile
 	constexpr float RoundABallistaCm = 126.0f;
 	constexpr float RoundATurretCm = 80.0f;
 
-	/** How far a clod lies in the floor. */
-	constexpr double ClodCm = 26.0;
+	/**
+	 * WHERE THE IMPALER'S FIVE STAND ROUND WHOEVER STEPPED ON IT (`StakesStand` in `CataclysmMinionBodiesWar.cpp`, and `STAKE_WAY` in
+	 * `tools/generate_war_spear.py`, which draws a puff at each): what each breaks loose is thrown outward from there.
+	 */
+	constexpr float FiveStandAtDegrees[] = {8.0f, 83.0f, 149.0f, 221.0f, 297.0f};
+	constexpr double FiveStandOutCm = 40.0;
+	/**
+	 * THE STONES A STAKE OR A MACHINE BREAKS LOOSE AS IT COMES THROUGH THE FLOOR: models, thrown to one side, that fall and lie for a second. Until
+	 * 2026-12-30 they were flat pictures in the effect, "paper cut-outs" from the game's camera.
+	 */
+	constexpr float StonesFromCm = 8.0f;
+	constexpr float StonesToCm = 20.0f;
+	constexpr float StonesLieSeconds = 1.0f;
+	constexpr int32 StonesOfOneOfFive = 3;
+	constexpr int32 StonesOfAMachine = 6;
+	/** WHEN EACH USER'S THRUST LAST LANDED ON SOMEBODY, in its world's seconds: one that landed on nobody throws its jet of dust. */
+	TMap<TWeakObjectPtr<const AActor>, double> ThrustLandedAt;
 	/** A machine that is so far from where it broke the floor has left that place. */
 	constexpr double LeftItsPlaceCm = 80.0;
 	/** How far before its user's feet the butt of the spear comes down, where the cracks of Iron Fortress begin. */
@@ -98,7 +126,8 @@ namespace CataclysmWarSpearLooksFile
 			}
 		}
 		return Is(Phalanx, EMoment::Sheltered) || Is(Impaler, EMoment::AtTheDevice) || Is(Impaler, EMoment::Ground) || Is(Fortress, EMoment::Ground)
-			|| Is(Ballista, EMoment::Ground) || Is(Charge, EMoment::Hit) || Is(Impaler, EMoment::Pinned) || Is(Ballista, EMoment::Pinned);
+			|| Is(Ballista, EMoment::Ground) || Is(Charge, EMoment::Hit) || Is(Impaler, EMoment::Pinned) || Is(Ballista, EMoment::Pinned)
+			|| Is(Thrust, EMoment::Way) || Is(Thrust, EMoment::Hit);
 	}
 
 	TArray<FString> FilesOf(FName SkillRow)
@@ -114,15 +143,20 @@ namespace CataclysmWarSpearLooksFile
 		TArray<FString> Files = FCataclysmWarSigns::FilesOf(Its);
 		if (SkillRow == FName(Phalanx))
 		{
-			Files.Append({ShieldFoot, ShieldPlanks, ShieldProp, ShieldCloth});
+			Files.Append({ShieldFoot, ShieldPlanks, ShieldProp, ShieldCloth, EdgeCloth});
 		}
 		if (SkillRow == FName(Impaler))
 		{
-			Files.Append({StakeKinds[0], StakeKinds[1], StakeKinds[2], Clod, Earth});
+			Files.Append({StakeKinds[0], StakeKinds[1], StakeKinds[2], CollarKinds[0], CollarKinds[1], Earth});
 		}
 		if (SkillRow == FName(Ballista))
 		{
 			Files.Add(PaleBolt);
+		}
+		if (SkillRow == FName(Fortress))
+		{
+			// A MACHINE OF IT THAT IS DRAGGED tears the furrow of the Cavalry Charge, which its player may not have.
+			Files.Append(ACataclysmGroundLook::FilesOf(FName(Charge)));
 		}
 		return Files;
 	}
@@ -196,12 +230,63 @@ namespace CataclysmWarSpearLooksFile
 													FCataclysmWarSpearLooks::CrackStaysSeconds, How);
 				}
 			}
+			if (SkillRow != FName(Impaler))
+			{
+				// AND WHAT A MACHINE BREAKS LOOSE AS IT COMES UP flies to one side of it, the way its slabs are turned.
+				const FCataclysmThrownFrom Loose{Floor, FRotator(0.0f, Faces, 0.0f).Vector(), StonesOfAMachine, 0.0f};
+				ACataclysmGroundLook::ThrowAFew(By, SkillRow, MakeArrayView(&Loose, 1), StonesFromCm, StonesToCm, StonesLieSeconds, DamageType);
+			}
 		}
 		else if (SkillRow == FName(Impaler) && Moment == EMoment::AtTheDevice)
 		{
 			// THE EARTH BREAKS ROUND WHOEVER STEPPED ON IT, where the stakes come up, and lies broken for as long as that one is pinned.
 			ACataclysmGroundLook::OpenForAWhile(By, SkillRow, Place.At, FCataclysmWarSpearLooks::StakesBreakRadiusCm, DamageType,
 												FCataclysmWarSpearLooks::StakesBreakSeconds);
+			// EACH OF THE FIVE THROWS A FEW STONES OUTWARD, the way it slants. Turned as the effect that draws a puff at each is.
+			const FRotator Turned = FCataclysmSkillVisuals::FacingFor(Place, static_cast<float>(User.GetActorRotation().Yaw));
+			TArray<FCataclysmThrownFrom, TInlineAllocator<5>> Five;
+			for (const float Degrees : FiveStandAtDegrees)
+			{
+				const FVector Out = FRotator(0.0f, Turned.Yaw + Degrees, 0.0f).Vector();
+				Five.Add({Place.At + Out * FiveStandOutCm, Out, StonesOfOneOfFive, 0.0f});
+			}
+			ACataclysmGroundLook::ThrowAFew(By, SkillRow, Five, StonesFromCm, StonesToCm, StonesLieSeconds, DamageType);
+		}
+		else if (SkillRow == FName(Thrust) && Moment == EMoment::Hit && Place.Body && World)
+		{
+			// THE STREAK OF STEEL ENDS AT THE BODY IT STRUCK, and what leaves it leaves on its far side: away from whoever thrust. ON FLESH DARK BLOOD;
+			// on heavy armor the spark that the skill's row draws there, and no blood (the project owner, 2026-12-30).
+			for (auto It = ThrustLandedAt.CreateIterator(); It; ++It)
+			{
+				if (!It.Key().IsValid())
+				{
+					It.RemoveCurrent();
+				}
+			}
+			ThrustLandedAt.Add(&User, World->GetTimeSeconds());
+			if (!UCataclysmEnemyStrength::IsHeavilyArmoured(Place.Body))
+			{
+				FCataclysmVisualPlace Into = Place;
+				const FVector Past = (Place.At - User.GetActorLocation()).GetSafeNormal2D();
+				Into.Toward = Place.At + (Past.IsNearlyZero() ? User.GetActorForwardVector() : Past) * 100.0;
+				FCataclysmSkillVisuals::Play(&User, SkillRow, EMoment::IntoFlesh, DamageType, Into);
+			}
+		}
+		else if (SkillRow == FName(Thrust) && Moment == EMoment::Way && World)
+		{
+			// THE JET OF DUST FROM THE POINT ONLY WHEN NOBODY WAS STRUCK: played along the whole reach it lay behind the back of an enemy that stood
+			// nearer. The blows of a use are drawn after its way, in the same frame, so it is asked a frame later whether one landed.
+			FCataclysmVisualPlace Along = Place;
+			Along.Body = nullptr;
+			World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(
+				&By, [Thruster = TWeakObjectPtr<const AActor>(&User), SkillRow, DamageType, Along, Asked = World->GetTimeSeconds()]()
+				{
+					const double* const Landed = ThrustLandedAt.Find(Thruster);
+					if (Thruster.IsValid() && (!Landed || *Landed < Asked))
+					{
+						FCataclysmSkillVisuals::Play(Thruster.Get(), SkillRow, EMoment::StruckNobody, DamageType, Along);
+					}
+				}));
 		}
 		else if (SkillRow == FName(Charge) && Moment == EMoment::Hit && Place.Body)
 		{
@@ -325,34 +410,42 @@ void FCataclysmWarSpearLooks::TrapGoesOff(const ACataclysmMinion& Trap, float La
 
 void FCataclysmWarSpearLooks::IsDragged(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float AfterSeconds, float ForSeconds)
 {
-	const FVector Along = (To - From).GetSafeNormal2D();
 	const double LongCm = FVector::Dist2D(From, To);
 	if (LongCm < 2.0 * FurrowHalfWidthCm || ForSeconds <= 0.0f || !ACataclysmGroundLook::RowFor(SkillRow))
 	{
 		return;
 	}
-	const FVector Beside(-Along.Y, Along.X, 0.0);
 	FCataclysmTornLine How;
-	// CHIPS OF THE FLOOR, no longer than a foot, stand up along both: its pale scratched edges.
-	How.SlabTimes = 0.32f;
+	// ONE PICTURE OF BOTH HEELS' WAYS (`tools/war_ground_pictures.py`, "furrows"): two gouges that run apart and together again, pale scratched stone at
+	// their edges, crumbs along one side. NO SLABS: two lines of the trench with chips beside them were "black barbed wire" from the game's camera.
+	How.SlabTimes = 0.0f;
 	How.LateSeconds = AfterSeconds;
 	How.RunsCmASecond = static_cast<float>(LongCm) / ForSeconds;
-	for (const double Side : {-1.0, 1.0})
-	{
-		// NOT TWO RULED LINES: the right heel catches the floor a little later, and they run apart a little as the body is heaved up.
-		const FVector Begins = From + Beside * (Side * FurrowsApartCm) + Along * (Side > 0.0 ? 22.0 : 0.0);
-		const FVector Ends = To + Beside * (Side * FurrowsApartCm * 1.35) - Along * (Side > 0.0 ? 0.0 : 16.0);
-		ACataclysmGroundLook::OpenALine(User, SkillRow, Begins, Ends, FurrowHalfWidthCm, FName(TEXT("War")), AfterSeconds + ForSeconds + FurrowsStaySeconds, How);
-	}
+	ACataclysmGroundLook::OpenALine(User, SkillRow, From, To, FurrowHalfWidthCm, FName(TEXT("War")), AfterSeconds + ForSeconds + FurrowsStaySeconds, How);
 }
 
-void FCataclysmWarSpearLooks::IsHauled(const ACataclysmMinion& Machine, FName SkillRow, float Seconds)
+void FCataclysmWarSpearLooks::IsHauled(const ACataclysmMinion& Machine, FName SkillRow, const FVector& From, const FVector& To, float TautSeconds,
+									   float SlidesSeconds)
 {
+	using namespace CataclysmWarSpearLooksFile;
 	if (ACataclysmSpearPiece* const Rope = ACataclysmSpearPiece::Show(Machine, SkillRow, ACataclysmSpearPiece::EDoes::Rope))
 	{
-		Rope->HaulsForSeconds = Seconds;
+		Rope->HaulsForSeconds = TautSeconds + SlidesSeconds;
 		Rope->PlaceTheRope();
 	}
+	AActor* const Puller = Machine.Summoner;
+	if (!Puller || SlidesSeconds <= 0.0f)
+	{
+		return;
+	}
+	// ITS FEET TEAR A FURROW no faster than it slides, as a body's heels do that hangs on the spear, and dust rises behind it.
+	IsDragged(*Puller, FName(Charge), From, To, TautSeconds, SlidesSeconds);
+	FCataclysmVisualPlace Way;
+	Way.At = From;
+	Way.Toward = To;
+	Way.Seconds = TautSeconds + SlidesSeconds;
+	Way.bFromADevice = true;
+	FCataclysmSkillVisuals::Play(Puller, SkillRow, EMoment::MachineDragged, FName(TEXT("War")), Way);
 }
 
 // ==========================================================================
@@ -562,13 +655,12 @@ void ACataclysmSpearPiece::MakeShields()
 	OutCm = Machine && Machine->TypeName == TEXT("Ballista") ? RoundABallistaCm : RoundATurretCm;
 	for (int32 Index = 0; Index < ShieldsEach; ++Index)
 	{
-		// FOUR MODELS EACH, in this order: foot, planks, prop, and cloth on the middle one alone. The last two hang on the planks.
+		// FOUR MODELS EACH, in this order: foot, planks, prop, and cloth over the upper edge of the middle one alone. The last two hang on the planks,
+		// and the cloth was made where it lies on them.
 		Add(ShieldFoot);
 		UStaticMeshComponent* const Planks = Add(ShieldPlanks);
 		Add(ShieldProp, Planks);
-		UStaticMeshComponent* const Strip = Add(ShieldCloth, Planks);
-		Strip->SetRelativeLocation(ClothOnTheShield);
-		Strip->SetVisibility(Index == 1);
+		Add(EdgeCloth, Planks)->SetVisibility(Index == 1);
 	}
 	// SAID IN THE LOG, because in the first films of 2026-12-30 "no shield ever appears" and nothing told whether none was made or none was seen.
 	const int32 Drawn = static_cast<int32>(Algo::CountIf(Models, [](const UStaticMeshComponent* One) { return One->GetStaticMesh() != nullptr; }));
@@ -615,7 +707,7 @@ bool ACataclysmSpearPiece::PlaceTheShields(float DeltaSeconds)
 											 Foot + ShieldTurnsAt * Size + FVector(0.0, 0.0, Under), FVector(Size)));
 		// THE PROP DROPS LAST.
 		const float Folded = 1.0f - FMath::Clamp((Up[Index] - 0.6f) / 0.4f, 0.0f, 1.0f);
-		Models[Index * 4 + 2]->SetRelativeLocationAndRotation(PropOnTheShield, FRotator(PropFoldsDegrees * Folded, 0.0f, 0.0f));
+		Models[Index * 4 + 2]->SetRelativeLocationAndRotation(PropOnTheShield, FRotator(FMath::Lerp(-PropSwingsOutDegrees, PropFoldsDegrees, Folded), 0.0f, 0.0f));
 		const bool bSeen = Up[Index] > 0.0f && (!Machine || !Machine->IsHidden());
 		Iron->SetVisibility(bSeen);
 		Planks->SetVisibility(bSeen);
@@ -639,7 +731,25 @@ void ACataclysmSpearPiece::MakeTips()
 {
 	using namespace CataclysmWarSpearLooksFile;
 	UMaterialInterface* const BrokenEarth = FCataclysmReadyAssets::Get<UMaterialInterface>(Earth);
-	const float Turned = 360.0f * FMath::Frac(On->GetUniqueID() * 0.618034f);
+	double CollarIsCm[UE_ARRAY_COUNT(CollarKinds)] = {};
+	for (int32 Kind = 0; Kind < UE_ARRAY_COUNT(CollarKinds); ++Kind)
+	{
+		// ONE MODEL DRAWN MANY TIMES, and no floor of its own: the floor's own stone, lifted.
+		UInstancedStaticMeshComponent* const Drawn = NewObject<UInstancedStaticMeshComponent>(this);
+		Drawn->SetupAttachment(GetRootComponent());
+		Drawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Drawn->SetGenerateOverlapEvents(false);
+		Drawn->SetCanEverAffectNavigation(false);
+		Drawn->SetReceivesDecals(false);
+		UStaticMesh* const Slab = FCataclysmReadyAssets::Get<UStaticMesh>(CollarKinds[Kind]);
+		Drawn->SetStaticMesh(Slab);
+		Drawn->SetMaterial(0, BrokenEarth);
+		Drawn->RegisterComponent();
+		Collars.Add(Drawn);
+		CollarIsCm[Kind] = Slab ? FMath::Max(1.0, Slab->GetBounds().BoxExtent.X * 2.0) : 1.0;
+	}
+	TipsTurned = 360.0f * FMath::Frac(On->GetUniqueID() * 0.618034f);
+	const float Turned = TipsTurned;
 	for (int32 Index = 0; Index < MostTips; ++Index)
 	{
 		FTip& Tip = Tips.AddDefaulted_GetRef();
@@ -653,16 +763,31 @@ void ACataclysmSpearPiece::MakeTips()
 		At.Z = FloorZ;
 		// EACH SLANTS AWAY FROM THE PLATE, more or less, as the five round the enemy slant away from it.
 		Tip.Stands = FTransform(FRotator(-16.0f - 14.0f * Lot(Index, 6.7f), Round + 70.0f * (Lot(Index, 1.9f) - 0.5f), 0.0f), At, FVector(0.82 + 0.26 * Lot(Index, 5.3f)));
-		// THREE MODELS EACH, unseen so far: the stake, and two clods at its foot.
-		for (const TCHAR* const Model : {StakeKinds[Index % 3], Clod, Clod})
+		Add(StakeKinds[Index % 3])->SetVisibility(false);
+		// A LOW COLLAR OF BROKEN FLOOR AT ITS FOOT, which is what shows that it breaks through: three to five pieces that lean away from it, lifted where
+		// they touch it, 35 to 45 cm across together and 8 to 12 cm high. Under the floor so far.
+		Tip.FirstPiece = Pieces.Num();
+		const int32 Many = 3 + Index % 3;
+		const float Begins = 360.0f * Lot(Index, 8.9f);
+		for (int32 Piece = 0; Piece < Many; ++Piece)
 		{
-			UStaticMeshComponent* const Made = Add(Model);
-			Made->SetVisibility(false);
-			if (Model == Clod)
-			{
-				Made->SetMaterial(0, BrokenEarth);
-			}
+			const int32 Number = Index * 5 + Piece, Kind = Number % UE_ARRAY_COUNT(CollarKinds);
+			const FVector Out = FRotator(0.0f, Begins + (Piece + 0.7f * Lot(Number, 2.3f)) * 360.0f / Many, 0.0f).Vector();
+			const double LongCm = FMath::Lerp(CollarPieceFromCm, CollarPieceToCm, Lot(Number, 9.1f));
+			const float Lift = FMath::DegreesToRadians(34.0f + 16.0f * Lot(Number, 4.7f));
+			// AS A SLAB LEANS BESIDE A CRACK (`ACataclysmGroundLook::LeanASlab`): its long side across the way it faces, its far edge in the floor.
+			const FQuat Leans = FQuat(FVector::CrossProduct(FVector::UpVector, Out), Lift)
+				* FRotator(0.0f, static_cast<float>(Out.Rotation().Yaw) + 90.0f + 50.0f * (Lot(Number, 6.1f) - 0.5f), 0.0f).Quaternion();
+			FPiece& Made = Pieces.AddDefaulted_GetRef();
+			Made.Kind = Kind;
+			// FROM THIS ACTOR, which stays where its trap was laid.
+			Made.Stands = FTransform(Leans, At - GetActorLocation() + Out * (CollarOutCm + 0.2 * LongCm) + FVector(0.0, 0.0, 0.32 * LongCm * FMath::Sin(Lift)),
+									 FVector(LongCm / CollarIsCm[Kind]));
+			FTransform Under = Made.Stands;
+			Under.AddToTranslation(FVector(0.0, 0.0, -CollarComesFromBelowCm));
+			Made.Instance = Collars[Kind]->AddInstance(Under, /*bWorldSpace=*/false);
 		}
+		Tip.Pieces = Many;
 	}
 }
 
@@ -674,6 +799,35 @@ int32 ACataclysmSpearPiece::TipsSeen() const
 		Seen += Tip.Up > 0.0f ? 1 : 0;
 	}
 	return Seen;
+}
+
+void ACataclysmSpearPiece::BreakOut()
+{
+	using namespace CataclysmWarSpearLooksFile;
+	// EVERY STAKE THAT WAITED COMES OUT WHOLE NOW: at the foot of each a puff of dust as high as a knee and a few stones, thrown the way it slants. As
+	// large as at any other trap, however far this one has grown, and nothing in the middle: one burst as wide as the whole field threw chips like plates.
+	TArray<FCataclysmThrownFrom> Feet;
+	float ReachCm = 0.0f;
+	for (int32 Index = 0; Index < Tips.Num(); ++Index)
+	{
+		if (Tips[Index].Up > 0.0f)
+		{
+			const FVector Slants = FRotator(0.0f, static_cast<float>(Tips[Index].Stands.Rotator().Yaw), 0.0f).Vector();
+			Feet.Add({Tips[Index].Stands.GetLocation(), Slants, 4 + Index % 3, 0.0f});
+			ReachCm = FMath::Max(ReachCm, Tips[Index].OutCm);
+		}
+	}
+	if (Feet.IsEmpty())
+	{
+		return;
+	}
+	ACataclysmGroundLook::ThrowAFew(*this, SkillRow, Feet, StonesFromCm, StonesToCm, StonesLieSeconds, FName(TEXT("War")));
+	FCataclysmVisualPlace Round;
+	Round.At = GetActorLocation();
+	Round.Toward = Round.At + FRotator(0.0f, TipsTurned, 0.0f).Vector() * 100.0;
+	Round.RadiusCm = ReachCm;
+	Round.bFromADevice = true;
+	FCataclysmSkillVisuals::Play(this, SkillRow, ECataclysmVisualMoment::StakesBreakOut, FName(TEXT("War")), Round);
 }
 
 void ACataclysmSpearPiece::GoOff(float LaterSeconds)
@@ -735,8 +889,15 @@ bool ACataclysmSpearPiece::PlaceTheTips(float DeltaSeconds)
 	{
 		ReachCm = Trap->GrownBlastRadiusCm(Skill.Params.RadiusCm, Skill.Tags);
 	}
-	const UStaticMesh* const Lump = Models[1]->GetStaticMesh();
-	const double ClodIsCm = Lump ? FMath::Max(1.0, Lump->GetBounds().BoxExtent.GetMax() * 2.0) : 1.0;
+	if (Gone < 0.0f)
+	{
+		bBrokeOut = false;
+	}
+	else if (!bBrokeOut)
+	{
+		bBrokeOut = true;
+		BreakOut();
+	}
 	bool bAnyUp = false;
 	for (int32 Index = 0; Index < Tips.Num(); ++Index)
 	{
@@ -762,25 +923,21 @@ bool ACataclysmSpearPiece::PlaceTheTips(float DeltaSeconds)
 		{
 			continue;
 		}
-		for (int32 Part = 0; Part < 3; ++Part)
-		{
-			Models[Index * 3 + Part]->SetVisibility(Tip.Up > 0.0f && (!Trap || !Trap->IsHidden()));
-		}
+		const bool bSeen = Tip.Up > 0.0f && (!Trap || !Trap->IsHidden());
+		Models[Index]->SetVisibility(bSeen);
 		const double Large = Tip.Stands.GetScale3D().X, Long = StakeLongCm[Index % 3];
 		const double Out = (Tip.Up <= 1.0f ? TipShowsCm * Tip.Up : FMath::Lerp(static_cast<double>(TipShowsCm), Long, Tip.Up - 1.0)) * Large;
 		// ALONG ITSELF, as the five do.
 		FTransform At = Tip.Stands;
 		At.AddToTranslation(Tip.Stands.GetRotation().GetUpVector() * (Out - Long * Large));
-		Models[Index * 3]->SetWorldTransform(At);
-		for (int32 Side = 0; Side < 2; ++Side)
+		Models[Index]->SetWorldTransform(At);
+		// ITS COLLAR IS PUSHED UP AS THE TIP COMES, and goes under again with the stake.
+		const double Lifted = bSeen ? FMath::Min(Tip.Up, 1.0f) : 0.0;
+		for (int32 Piece = Tip.FirstPiece; Piece < Tip.FirstPiece + Tip.Pieces; ++Piece)
 		{
-			// TWO CLODS OF UNEVEN SIZE AT THE FOOT OF EACH, half in the floor: the broken earth, and no floor of its own.
-			const int32 Number = Index * 2 + Side;
-			const double Wide = ClodCm * (0.55 + 0.75 * Lot(Number, 2.3f)), Lifts = FMath::Min(Tip.Up, 1.0f);
-			const FVector Beside = FRotator(0.0f, 360.0f * Lot(Number, 9.1f), 0.0f).Vector() * (9.0 + 8.0 * Lot(Number, 4.7f));
-			Models[Index * 3 + 1 + Side]->SetWorldTransform(
-				FTransform(FRotator(60.0f * Lot(Number, 6.1f), 360.0f * Lot(Number, 8.3f), 40.0f * Lot(Number, 0.7f)),
-						   Tip.Stands.GetLocation() + Beside - FVector(0.0, 0.0, Wide * (0.62 - 0.44 * Lifts)), FVector(Wide / ClodIsCm)));
+			FTransform Lies = Pieces[Piece].Stands;
+			Lies.AddToTranslation(FVector(0.0, 0.0, -CollarComesFromBelowCm * (1.0 - Lifted)));
+			Collars[Pieces[Piece].Kind]->UpdateInstanceTransform(Pieces[Piece].Instance, Lies, /*bWorldSpace=*/false, /*bMarkRenderStateDirty=*/true);
 		}
 	}
 	return bAnyUp || !bCloses;

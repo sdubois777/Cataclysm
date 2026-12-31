@@ -33,6 +33,8 @@ namespace CataclysmWarSpearFilm
 
 		AddBoth(All, {TEXT("basic"), TEXT("basic_running"), 3.4f, FAt(0.0, -170.0), {Dark(0.0, 40.0, -90.0f), Pale(130.0, 70.0, -90.0f)},
 					  {FAct{0.3f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}, FAct{2.2f, ESlot::BasicAttack}}, {}});
+		// NOBODY IN ITS WAY: only then does the point throw its jet of dust (the third round, 2026-12-30).
+		AddBoth(All, {TEXT("basic_in_the_air"), TEXT("basic_in_the_air_running"), 2.4f, FAt(0.0, -170.0), {}, {FAct{0.3f, ESlot::BasicAttack}, FAct{1.2f, ESlot::BasicAttack}}, {}});
 		// A MACHINE AND A TRAP FIRST, so that it is seen who gets shields and who does not. THE USER STEPS BACK FROM THE MACHINE, TOWARDS THE CAMERA, so that the
 		// machine stands behind it in the picture, near (120, 70): in the first films of 2026-12-30 it stood at the lower edge, half outside, and whether a
 		// shield stood round it could not be told.

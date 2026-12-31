@@ -11,11 +11,13 @@ class ACataclysmGroundLook;
 class ACataclysmMinion;
 class ACataclysmModelLook;
 class ACharacter;
+class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 
 /**
  * WHAT WAR'S SPEAR SHOWS AS MODELS beside its machines: iron through the foot of whoever is pinned, torn cloth on the arm and on the spear, the plank shields that
- * clap up round each machine Phalanx Stance helps, and the iron tips that come up round an Impaler that grows while it waits. AND THE FLOOR IT BREAKS
+ * clap up round each machine Phalanx Stance helps, and the iron tips that come up round an Impaler that grows while it waits, each in a collar of lifted
+ * floor. WHERE ITS THRUST ENDS: on the enemy it struck, or in a jet of dust when it struck nobody. AND THE FLOOR IT BREAKS
  * (`CataclysmWarGround.cpp`): slabs that stay tilted round each machine it brings up, cracks that run to them, the earth its plate waits in, the furrows
  * of feet that are dragged and the stone under a body slammed down. The machines are bodies
  * (`CataclysmMinionBodiesWar.cpp`), the effects are in `CataclysmSkillVisualsWarSpear.cpp`, and `docs/Skill_Looks.md`, "War", says what each means.
@@ -28,23 +30,24 @@ struct CATACLYSM_API FCataclysmWarSpearLooks
 	/** A skill trap waits from now on: iron tips come up round it, for an Impaler that grows while it does. Nothing for any other. */
 	static void TrapIsArmed(const ACataclysmMinion& Trap);
 
-	/** A rope from the player's hands to a machine that is dragged to them, for as long as that takes. */
-	static void IsHauled(const ACataclysmMinion& Machine, FName SkillRow, float Seconds);
+	/**
+	 * A machine is dragged to its player over the floor from here to there: a hemp rope from the player's hands to it, taut for so long before it
+	 * moves and until it is there; the furrow its feet tear as it slides, and dust behind it.
+	 */
+	static void IsHauled(const ACataclysmMinion& Machine, FName SkillRow, const FVector& From, const FVector& To, float TautSeconds, float SlidesSeconds);
 
 	/** A trap is seen to go off so much later than now: the iron tips that wait round an Impaler come up whole then, and not before. */
 	static void TrapGoesOff(const ACataclysmMinion& Trap, float LaterSeconds);
 
 	/**
-	 * An enemy hangs on the spear of a Cavalry Charge and its feet drag from here to there, beginning after so long and taking so long: two furrows
-	 * are torn into the floor no faster than it is dragged. Nothing for a skill without that ground.
+	 * An enemy hangs on the spear of a Cavalry Charge and its feet drag from here to there, beginning after so long and taking so long: the two furrows
+	 * of its heels are torn into the floor no faster than it is dragged, as one way. Nothing for a skill without that ground.
 	 */
 	static void IsDragged(AActor& User, FName SkillRow, const FVector& From, const FVector& To, float AfterSeconds, float ForSeconds);
 
-	/** How wide the floor is broken along a crack of Iron Fortress and along a furrow: the trench itself is two thirds of it. */
+	/** How wide the floor is broken along a crack of Iron Fortress and along the furrows of two heels: where its slabs lean and its dust settles. */
 	static constexpr float CrackHalfWidthCm = 38.0f;
 	static constexpr float FurrowHalfWidthCm = 23.0f;
-	/** The two feet of one that is dragged, so far to each side of its way. */
-	static constexpr float FurrowsApartCm = 15.0f;
 	static constexpr float CrackStaysSeconds = 3.0f;
 	static constexpr float FurrowsStaySeconds = 3.0f;
 	/** The stone under a body that a Cavalry Charge slams down breaks two metres wide. */
@@ -89,8 +92,11 @@ public:
 	static constexpr float ComesWithAShotWithinSeconds = 0.6f;
 	/** How far a shield that lies is turned from one that stands upright. */
 	static constexpr float LiesAtDegrees = 88.0f;
-	/** A STANDING SHIELD LEANS BACK ON ITS PROP by so much, so that the camera, which looks down, sees its face and not its upper edge. */
-	static constexpr float LeansBackDegrees = 10.0f;
+	/**
+	 * A STANDING SHIELD LEANS BACK ON ITS PROP by so much, so that the light lies on its planks and the camera, which looks down, sees its face and not
+	 * its upper edge. At ten degrees it stood in its own shade and was nearly black (the films of 2026-12-30).
+	 */
+	static constexpr float LeansBackDegrees = 22.0f;
 
 	static constexpr int32 MostTips = 24;
 	static constexpr float TipsFromCm = 220.0f;
@@ -103,6 +109,11 @@ public:
 	static constexpr float StakesRiseSeconds = 0.1f;
 	static constexpr float StakesSinkAfterSeconds = 0.8f;
 	static constexpr float StakesSinkSeconds = 0.25f;
+	/** THE COLLAR OF LIFTED FLOOR ROUND A TIP: how long one of its pieces is, how far from the tip it begins, and how far under the floor it waits. */
+	static constexpr float CollarPieceFromCm = 17.0f;
+	static constexpr float CollarPieceToCm = 25.0f;
+	static constexpr float CollarOutCm = 8.0f;
+	static constexpr float CollarComesFromBelowCm = 16.0f;
 
 	ACataclysmSpearPiece();
 
@@ -139,6 +150,8 @@ public:
 	float HowFarUp(int32 Shield) const { return Up[Shield]; }
 	/** How many tips are out of the floor. Read by tests. */
 	int32 TipsSeen() const;
+	/** How many lifted pieces of floor lie round its tips, seen or still under the floor. Read by tests. */
+	int32 CollarPieces() const { return Pieces.Num(); }
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -150,9 +163,15 @@ private:
 	/** False once they lie and are to go. */
 	bool PlaceTheShields(float DeltaSeconds);
 	bool PlaceTheTips(float DeltaSeconds);
+	/** Every stake that waited comes out whole: a puff and a few stones at the foot of each. */
+	void BreakOut();
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Models;
+
+	/** The lifted pieces of floor round the tips: one for each of their two models. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Collars;
 
 	TArray<TWeakObjectPtr<ACataclysmModelLook>> Its;
 	TArray<TWeakObjectPtr<ACataclysmGroundLook>> Broken;
@@ -180,8 +199,23 @@ private:
 		FTransform Stands;
 		float OutCm = 0.0f;
 		float Up = 0.0f;
+		/** Its collar: which of `Pieces`. */
+		int32 FirstPiece = 0;
+		int32 Pieces = 0;
 	};
 	TArray<FTip> Tips;
+	/** One lifted piece of floor: which model, which of its drawings, and where it lies once it is up. */
+	struct FPiece
+	{
+		int32 Kind = 0;
+		int32 Instance = 0;
+		FTransform Stands;
+	};
+	TArray<FPiece> Pieces;
+	/** How the whole field of tips is turned, by its trap's own lot. */
+	float TipsTurned = 0.0f;
+	/** Whether what flies as the stakes come out whole has been thrown, for this time it went off. */
+	bool bBrokeOut = false;
 	float WentOffAt = -1.0f;
 	/** How long its trap has been gone: one that a falling body set off is seen to go off a little later than it is destroyed. */
 	float TrapGoneSeconds = 0.0f;

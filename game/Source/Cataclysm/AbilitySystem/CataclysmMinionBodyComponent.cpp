@@ -673,8 +673,9 @@ void UCataclysmMinionBodyComponent::BreakTheFloor()
 
 void UCataclysmMinionBodyComponent::IsPulledHere(const ACataclysmMinion& Minion, const FVector& StoodAt)
 {
-	// A TENTH OF A SECOND TO FOLD, and a fortieth more for each metre.
-	constexpr float ForACm = 0.00025f, AtMostSeconds = 0.3f, TooNearCm = 60.0f;
+	// THE ROPE IS TAUT FIRST, and the machine folds; THEN IT SLIDES, a tenth of a second and a fortieth more for each metre. Until 2026-12-30 it slid at
+	// once and for 0.3 seconds at most, and in the films it was "at its new place within one picture".
+	constexpr float ForACm = 0.00025f, AtMostSeconds = 0.35f, TooNearCm = 60.0f;
 	UCataclysmMinionBodyComponent* const Shown = Of(&Minion);
 	const FVector Way = Minion.GetActorLocation() - StoodAt;
 	if (!Shown || !Shown->Stand || !Shown->Body || !Shown->Body->bIsDraggedWhenMoved || Shown->bEnded || Way.Size2D() < TooNearCm)
@@ -686,14 +687,15 @@ void UCataclysmMinionBodyComponent::IsPulledHere(const ACataclysmMinion& Minion,
 	Shown->DraggedFrom = Shown->Stand->GetComponentLocation() - Way;
 	Shown->DraggedAt = Shown->Pose.FoldsAt = Shown->Now();
 	Shown->DraggedForSeconds = FMath::Min(FCataclysmBodyPose::FoldsInSeconds + ForACm * static_cast<float>(Way.Size2D()), AtMostSeconds);
-	Shown->Pose.OpensAgainAt = Shown->DraggedAt + Shown->DraggedForSeconds;
+	Shown->Pose.OpensAgainAt = Shown->DraggedAt + RopeIsTautSeconds + Shown->DraggedForSeconds;
 	Shown->ShowTheChange();
-	FCataclysmWarSpearLooks::IsHauled(Minion, FName(Shown->Body->SkillRow), Shown->DraggedForSeconds);
+	FCataclysmWarSpearLooks::IsHauled(Minion, FName(Shown->Body->SkillRow), Shown->DraggedFrom, Shown->DraggedFrom + Way, RopeIsTautSeconds, Shown->DraggedForSeconds);
 }
 
 void UCataclysmMinionBodyComponent::PutWhereItIsDragged()
 {
-	const float Along = FMath::Clamp(static_cast<float>(Now() - DraggedAt) / FMath::Max(DraggedForSeconds, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
+	// NOT YET, while the rope is only taut.
+	const float Along = FMath::Clamp((static_cast<float>(Now() - DraggedAt) - RopeIsTautSeconds) / FMath::Max(DraggedForSeconds, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
 	if (Along >= 1.0f)
 	{
 		IsDraggedNoMore();

@@ -16,6 +16,8 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWarSpearLooks.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Dungeon/CataclysmFloorContents.h"
@@ -368,6 +370,27 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearGrowsTest, "Cataclysm.WarSpearLooks.M
 	Run(Grows, 6.0f);
 	TestTrue(*FString::Printf(TEXT("**MORE AS IT REACHES FARTHER** (%d, then %d)"), Few, Tips[0]->TipsSeen()), Few > 0 && Tips[0]->TipsSeen() > Few);
 	TestEqual(TEXT("in the end all of them"), Tips[0]->TipsSeen(), ACataclysmSpearPiece::MostTips);
+	// "WHAT SHOWS THAT A STAKE BREAKS THROUGH IS A LOW COLLAR OF BROKEN FLOOR AT ITS FOOT: three to five lifted pieces" (the project owner, 2026-12-30).
+	TestTrue(*FString::Printf(TEXT("**A COLLAR OF THREE TO FIVE LIFTED PIECES ROUND EACH** (%d pieces)"), Tips[0]->CollarPieces()),
+			 Tips[0]->CollarPieces() >= 3 * ACataclysmSpearPiece::MostTips && Tips[0]->CollarPieces() <= 5 * ACataclysmSpearPiece::MostTips);
+	TArray<UInstancedStaticMeshComponent*> Drawn;
+	Tips[0]->GetComponents(Drawn);
+	TestTrue(TEXT("**OF TWO MODELS, EACH DRAWN MANY TIMES**"), Drawn.Num() == 2);
+	// AS IT GOES OFF each of them has its own puff at its foot, as far out as it has grown, and no burst in the middle.
+	TestEqual(TEXT("CONTROL: nothing while it waits"), Grows.At(Impaler, EMoment::StakesBreakOut).Num(), 0);
+	Tips[0]->GoOff();
+	Run(Grows, 0.06f);
+	const auto Out = Grows.At(Impaler, EMoment::StakesBreakOut);
+	if (TestEqual(TEXT("**ONE EFFECT FOR ALL THE STAKES THAT COME OUT WHOLE**"), Out.Num(), 1))
+	{
+		TestTrue(TEXT("round the trap"), FVector::Dist2D(Out[0].At, Trap->GetActorLocation()) < 1.0f * M);
+		TestTrue(*FString::Printf(TEXT("**AS FAR OUT AS THE FARTHEST OF THEM STANDS** (%.0f cm drawn)"), Out[0].DrawnCm),
+				 Out[0].DrawnCm > ACataclysmSpearPiece::TipsFromCm && Out[0].DrawnCm <= ACataclysmSpearPiece::TipsToCm);
+	}
+	// THEY SINK BACK, and a trap that is kept begins anew with its tips.
+	Run(Grows, 1.6f);
+	TestEqual(TEXT("and once"), Grows.At(Impaler, EMoment::StakesBreakOut).Num(), 1);
+	TestEqual(TEXT("set-up: its tips wait again"), Tips[0]->TipsSeen(), ACataclysmSpearPiece::MostTips);
 	Trap->Destroy();
 	Run(Grows, 0.6f);
 	TestEqual(TEXT("**AND NONE STAYS WITHOUT ITS TRAP**"), Pieces(Grows.World, EPiece::Tips).Num(), 0);
@@ -502,7 +525,19 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearDraggedTest, "Cataclysm.WarSpearLooks
 		Machine->MoveGadgetTo(Is);
 		UCataclysmMinionBodyComponent::IsPulledHere(*Machine, StoodAt);
 		TestTrue(TEXT("the machine itself is there at once"), FVector::Dist2D(Machine->GetActorLocation(), Is) < 1.0);
-		Run(Scene, 0.12f);
+		Run(Scene, 0.1f);
+		if (bDragged)
+		{
+			// "AT THEIR NEW PLACE WITHIN ONE PICTURE AND NO ROPE IS SEEN" (the project owner, 2026-12-30): the rope is taut first, and nothing moves.
+			TestEqual(TEXT("**THE ROPE IS TAUT**"), Pieces(Scene.World, EPiece::Rope).Num(), 1);
+			TestTrue(TEXT("**AND THE MACHINE HAS NOT MOVED YET**"), FVector::Dist2D(Shown->GetStand()->GetComponentLocation(), StoodAt) < 1.0);
+			const auto Dust = Scene.At(IronFortress, EMoment::MachineDragged);
+			if (TestEqual(TEXT("**DUST BEHIND IT, ALONG ITS WAY**"), Dust.Num(), 1))
+			{
+				TestTrue(TEXT("from where it stood to where it is hauled"), FVector::Dist2D(Dust[0].At, StoodAt) < 1.0 && FVector::Dist2D(Dust[0].Toward, Is) < 1.0);
+			}
+		}
+		Run(Scene, 0.14f);
 		const double Off = FVector::Dist2D(Shown->GetStand()->GetComponentLocation(), Machine->GetActorLocation());
 		if (bDragged)
 		{
@@ -754,7 +789,7 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearBrokenFloorTest, "Cataclysm.WarSpearL
 	return true;
 }
 
-CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearFurrowsTest, "Cataclysm.WarSpearLooks.FeetThatAreDraggedTearTwoFurrowsIntoTheFloor")
+CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearFurrowsTest, "Cataclysm.WarSpearLooks.FeetThatAreDraggedTearTheirFurrowsIntoTheFloorAsOneWay")
 {
 	using namespace CataclysmWarSpearLooksTest;
 	const FStage Scene(TEXT("Spear"));
@@ -768,8 +803,96 @@ CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearFurrowsTest, "Cataclysm.WarSpearLooks
 	FCataclysmWarSpearLooks::IsDragged(*Scene.Player, FName(CavalryCharge), From, From + FVector(30.0f, 0.0f, 0.0f), 0.1f, 0.5f);
 	TestEqual(TEXT("CONTROL: none for the basic attack, and none for a step"), Every<ACataclysmGroundLook>(Scene.World).Num(), 0);
 	FCataclysmWarSpearLooks::IsDragged(*Scene.Player, FName(CavalryCharge), From, To, 0.1f, 0.5f);
-	// "TWO ROWS OF SMALL DASHES LIKE A LINE OF WRITING" (the project owner, 2026-12-30) were effects; these are the floor itself, torn.
-	TestEqual(TEXT("**TWO FURROWS, ONE FOR EACH FOOT**"), Every<ACataclysmGroundLook>(Scene.World).Num(), 2);
+	// "TWO ROWS OF SMALL DASHES LIKE A LINE OF WRITING" (the project owner, 2026-12-30) were effects; this is the floor itself, torn. ONE PICTURE HOLDS BOTH
+	// HEELS' FURROWS: two lines of the trench, shrunk to a hand's width, were "black barbed wire" in the second films.
+	const TArray<ACataclysmGroundLook*> Torn = Every<ACataclysmGroundLook>(Scene.World);
+	if (!TestEqual(TEXT("**ONE TORN WAY FOR BOTH FEET**"), Torn.Num(), 1))
+	{
+		return false;
+	}
+	TArray<UDecalComponent*> Laid;
+	Torn[0]->GetComponents(Laid);
+	// SIX METERS OF A PICTURE DRAWN FOUR METERS LONG: two pieces, each one band of its three and so far narrower across the way than along it.
+	TestEqual(TEXT("**IN PIECES ABOUT AS LONG AS THE PICTURE WAS DRAWN**"), Laid.Num(), 2);
+	for (const UDecalComponent* const One : Laid)
+	{
+		TestTrue(*FString::Printf(TEXT("**ONE BAND OF THE PICTURE, AND AS WIDE AS IT WAS DRAWN** (%.0f cm across, %.0f along)"), 2.0 * One->DecalSize.Y, 2.0 * One->DecalSize.Z),
+				 One->DecalSize.Y < 0.5 * One->DecalSize.Z && FMath::IsNearlyEqual(One->DecalSize.Y, 206.0 * ACataclysmGroundLook::PictureReach * ACataclysmGroundLook::BandShare, 2.0));
+		TestEqual(TEXT("along the way"), FMath::Abs(static_cast<float>(One->GetComponentTransform().GetUnitAxis(EAxis::Z) | FVector::ForwardVector)), 1.0f, 0.01f);
+	}
+	TestEqual(TEXT("and no slab stands beside them"), Torn[0]->StonesShown(), 0);
+	return true;
+}
+
+CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearThrustEndsTest, "Cataclysm.WarSpearLooks.TheThrustEndsOnTheBodyItStruckAndThrowsItsDustOnlyWhenItStruckNobody")
+{
+	using namespace CataclysmWarSpearLooksTest;
+	// "THE BASIC ATTACK STRIKES BEHIND THE ENEMY" (the project owner, 2026-12-30): its streak and its jet of dust began at the spear's full length.
+	for (const bool bSomebody : {false, true})
+	{
+		FStage Scene(TEXT("Spear"));
+		Scene.Answer.InPlaceOfTheOtherLooks.Add(&FCataclysmWarSpearLooks::Look());
+		const ACataclysmEnemyCharacter* const Enemy = bSomebody ? Scene.EnemyAt(FVector(1.5f * M, 0.0f, 0.0f)) : nullptr;
+		if (!TestTrue(TEXT("set-up: a thrust"), Scene.Uses(Scene.Learn(Basic), FVector(3.0f * M, 0.0f, 0.0f)) && (Enemy != nullptr) == bSomebody))
+		{
+			return false;
+		}
+		Run(Scene, 1.0f);
+		const auto Into = Scene.At(Basic, EMoment::IntoFlesh);
+		const auto Jet = Scene.At(Basic, EMoment::StruckNobody);
+		if (!bSomebody)
+		{
+			TestEqual(TEXT("**NOBODY IN ITS WAY: THE JET OF DUST FROM THE POINT**"), Jet.Num(), 1);
+			TestEqual(TEXT("and nothing on a body"), Into.Num(), 0);
+			continue;
+		}
+		if (TestEqual(TEXT("**ON THE BODY IT STRUCK**"), Into.Num(), 1))
+		{
+			TestTrue(TEXT("at that body"), FVector::Dist2D(Into[0].At, Enemy->GetActorLocation()) < 0.5f * M);
+			TestTrue(TEXT("**AND OUT OF ITS FAR SIDE**, away from whoever thrust"),
+					 ((Into[0].Toward - Into[0].At).GetSafeNormal2D() | (Enemy->GetActorLocation() - Scene.Player->GetActorLocation()).GetSafeNormal2D()) > 0.9);
+		}
+		TestEqual(TEXT("**NO DUST BEHIND ITS BACK**"), Jet.Num(), 0);
+	}
+	return true;
+}
+
+CATACLYSM_WAR_SPEAR_TEST(FCataclysmWarSpearStonesTest, "Cataclysm.WarSpearLooks.WhatBreaksThroughTheFloorThrowsAFewStonesToOneSideAndTheyAreGoneAgain")
+{
+	using namespace CataclysmWarSpearLooksTest;
+	const FStage Scene(TEXT("Spear"));
+	if (!TestTrue(TEXT("set-up: a floor"), StandsOnAFloor(Scene)))
+	{
+		return false;
+	}
+	// "THE CHIPS ARE PAPER CUT-OUTS" (the project owner, 2026-12-30): they were pictures in an effect. These are the floor's own stones, as models.
+	const FCataclysmThrownFrom Places[] = {{FVector(2.0f * M, 0.0f, 0.0f), FVector::ForwardVector, 5, 0.0f}, {FVector(2.0f * M, 3.0f * M, 0.0f), FVector::RightVector, 4, 0.0f}};
+	TestNull(TEXT("CONTROL: a skill that breaks no ground throws none"),
+			 ACataclysmGroundLook::ThrowAFew(*Scene.Player, FName(Basic), Places, 8.0f, 20.0f, 1.0f, FName(TEXT("War"))));
+	const ACataclysmGroundLook* const Thrown = ACataclysmGroundLook::ThrowAFew(*Scene.Player, FName(Ballista), Places, 8.0f, 20.0f, 1.0f, FName(TEXT("War")));
+	if (!TestNotNull(TEXT("set-up: stones are thrown"), Thrown))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**AS MANY AS EACH PLACE ASKS FOR, IN ONE LOOK**"), Thrown->StonesShown(), 9);
+	TArray<UInstancedStaticMeshComponent*> Kinds;
+	Thrown->GetComponents(Kinds);
+	for (const UInstancedStaticMeshComponent* const Kind : Kinds)
+	{
+		for (int32 Index = 0; Index < Kind->GetInstanceCount(); ++Index)
+		{
+			FTransform Lies;
+			Kind->GetInstanceTransform(Index, Lies, /*bWorldSpace=*/true);
+			const FCataclysmThrownFrom& From = Lies.GetLocation().Y < 1.5f * M ? Places[0] : Places[1];
+			const FVector Flew = (Lies.GetLocation() - From.At) * FVector(1.0, 1.0, 0.0);
+			TestTrue(*FString::Printf(TEXT("**TO THE ONE SIDE IT WAS THROWN TO** (%.0f cm off, %.0f of them that way)"), Flew.Size(), Flew | From.Toward),
+					 (Flew.GetSafeNormal() | From.Toward) > 0.8 && Flew.Size() > 20.0 && Flew.Size() < 1.3 * M);
+			const double Long = Kind->GetStaticMesh()->GetBounds().BoxExtent.GetMax() * 2.0 * Lies.GetScale3D().X;
+			TestTrue(*FString::Printf(TEXT("**SMALL**: 8 to 20 cm (%.0f)"), Long), Long > 7.5 && Long < 20.5);
+		}
+	}
+	Run(Scene, 4.0f);
+	TestEqual(TEXT("**AND THEY ARE GONE AGAIN**"), Every<ACataclysmGroundLook>(Scene.World).Num(), 0);
 	return true;
 }
 
