@@ -2280,10 +2280,11 @@ def _weapon(name: str, weapon_type: str, hands: int, sub_type: str,
 #: energy shield -- plus health or recovery; jewellery along what a build is
 #: short of; weapons along the fourteen weapon types the design lists.
 #:
-#: 126 OF THEM SINCE 2026-12-30, from 55: five or six in each armour and jewellery
-#: slot and five of each weapon type, the owner's "We also need 4-6 different
+#: 130 OF THEM SINCE 2026-12-30, from 55: six in each armour and jewellery slot
+#: and five of each weapon type, the owner's "We also need 4-6 different
 #: bases for each type of item" (2026-12-25) and "Yes, all three" to the page of
-#: 2026-12-30. A base is its one or two implicits and favours no affix. THE FIRST
+#: 2026-12-30, which listed 126. The Casque, the Shawl, the Wrappings and the
+#: Footwraps are the four they approved that evening. A base is its one or two implicits and favours no affix. THE FIRST
 #: BASE OF A WEAPON TYPE IS THE ONE OF BEFORE THAT DATE (`first_base_of`), and the
 #: later ones of a type share its rate, reach, hands and sub-type. Mantle,
 #: Epaulets and Cord were raised the same day, to 5, 7.5 and 10 from 3.5, 1.1
@@ -2300,6 +2301,8 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Diadem", "Head",
              (Implicit("cooldown_reduction", "flat", 7.5),
               Implicit("max_mana", "flat", 25.0))),
+    ItemBase("Casque", "Head", (Implicit("armor", "flat", 100.0),
+                                Implicit("max_health", "flat", 35.0))),
     # -- Chest -----------------------------------------------------------
     ItemBase("Cuirass", "Chest", (Implicit("armor", "flat", 440.0),)),
     ItemBase("Jerkin", "Chest", (Implicit("evasion", "flat", 8.0),)),
@@ -2321,6 +2324,7 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Amice", "Shoulders",
              (Implicit("max_energy_shield", "flat", 50.0),
               Implicit("energy_shield_regen", "flat", 10.0))),
+    ItemBase("Shawl", "Shoulders", (Implicit("minion_damage", "increased", 25.0),)),
     # -- Gloves ----------------------------------------------------------
     ItemBase("Gauntlets", "Gloves", (Implicit("armor", "flat", 130.0),)),
     ItemBase("Grips", "Gloves", (Implicit("attack_speed", "increased", 9.0),)),
@@ -2336,6 +2340,9 @@ ITEM_BASES: tuple[ItemBase, ...] = (
              (Implicit("max_energy_shield", "flat", 65.0),
               Implicit("energy_shield_regen", "flat", 13.0))),
     ItemBase("Faulds", "Pants", (Implicit("damage_reduction", "flat", 5.0),)),
+    ItemBase("Wrappings", "Pants",
+             (Implicit("max_health", "flat", 65.0),
+              Implicit("minion_health", "increased", 15.0))),
     # -- Boots -----------------------------------------------------------
     ItemBase("Sabatons", "Boots", (Implicit("armor", "flat", 145.0),
                                    Implicit("movement_speed", "increased", 5.0))),
@@ -2347,6 +2354,9 @@ ITEM_BASES: tuple[ItemBase, ...] = (
     ItemBase("Slippers", "Boots",
              (Implicit("max_mana", "flat", 40.0),
               Implicit("movement_speed", "increased", 7.5))),
+    ItemBase("Footwraps", "Boots",
+             (Implicit("movement_speed", "increased", 5.0),
+              Implicit("minion_attack_speed", "increased", 7.5))),
     # -- Belt ------------------------------------------------------------
     ItemBase("Girdle", "Belt", (Implicit("max_health", "flat", 130.0),)),
     ItemBase("Sash", "Belt", (Implicit("max_mana", "flat", 60.0),)),

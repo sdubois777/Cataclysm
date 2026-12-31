@@ -6,12 +6,12 @@ from `game/Data/ItemBases.csv`, is 3.55 cells, so the 48 items the Storage
 section of `docs/Cataclysm_GDD_v2.md` tuned need about 170 cells packed
 perfectly and about 201 at a realistic packing efficiency. Issue #854.
 
-THE AVERAGE IS OF A DROP, NOT OF A BASE, since the 126 bases of 2026-12-30. Until
+THE AVERAGE IS OF A DROP, NOT OF A BASE, since the new bases of 2026-12-30. Until
 then it counted each of the 55 bases once and came to 4.24, which is what the
 grid was sized on. A drop picks its slot, then for a weapon its weapon type,
 then the base, each an even pick (`UCataclysmDropRoll::RollBase`), so 70 weapon
-bases in 126 are still one drop in eleven; counted once each they would come to
-5.33 cells and say the bag had shrunk when nothing a player carries had changed.
+bases in 130 are still one drop in eleven; counted once each they would come to
+5.28 cells and say the bag had shrunk when nothing a player carries had changed.
 
 WHAT WOULD GO WRONG WITHOUT IT. Every number in that argument depends on data
 that changes. A weapon type given a larger footprint raises the average
@@ -231,7 +231,7 @@ def test_the_stated_base_count_is_the_real_one(prose, bases) -> None:
     stated = BASE_COUNT.search(prose)
     assert stated, (
         f"{DESIGN.name} no longer states the bases in the form 'the game has "
-        "126 item bases, 70 of them weapons'")
+        "130 item bases, 70 of them weapons'")
     weapons = sum(1 for row in bases if row["Slot"].strip() == "Weapon")
     assert (int(stated.group(1)), int(stated.group(2))) == (len(bases), weapons), (
         f"the design says {stated.group(1)} item bases, {stated.group(2)} of "

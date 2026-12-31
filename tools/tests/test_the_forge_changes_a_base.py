@@ -8,7 +8,7 @@ entry, and `Cataclysm.ForgeBaseChange.` the automation tests that play it.
 WHAT EACH CHECK HOLDS, and what would go wrong without it:
 
   1. the sheet's row holds the figures the forge's constants state, and the design document's table states them;
-  2. every kind of piece has four or five other bases, alike in hands and cells, so the screen always lists a choice and
+  2. every kind of armour and jewellery has five other bases and every weapon type four, alike in hands and cells, so the screen always lists a choice and
      a piece's cells in the bag never change under it;
   3. the craft writes the base and nothing else, so an affix, a socket or a level cannot be lost to it;
   4. a piece's base changes only through that craft: the bag and the worn gear refuse another base unless asked, and
@@ -85,13 +85,14 @@ def test_the_design_documents_table_states_the_row() -> None:
 # 2: every kind has a choice, and its bases are alike in hands and cells
 # --------------------------------------------------------------------------
 
-def test_every_kind_of_piece_has_four_or_five_other_bases_alike_in_hands_and_cells() -> None:
+def test_every_kind_of_piece_has_its_other_bases_alike_in_hands_and_cells() -> None:
     kinds: dict[tuple[str, str], list[dict]] = collections.defaultdict(list)
     for row in rows("ItemBases.csv"):
         kinds[(row["Slot"], row["WeaponType"])].append(row)
     assert len(kinds) == 24, f"{len(kinds)} kinds of piece; the page has ten slots and fourteen weapon types"
     for kind, bases in kinds.items():
-        assert len(bases) in (5, 6), f"{kind} has {len(bases)} bases, so its Change Base lists {len(bases) - 1}"
+        expected = 5 if kind[1] else 6
+        assert len(bases) == expected, f"{kind} has {len(bases)} bases, so its Change Base lists {len(bases) - 1}"
         shapes = {(row["Hands"], row["CellsWide"], row["CellsHigh"]) for row in bases}
         assert len(shapes) == 1, f"the bases of {kind} differ in hands or cells: {sorted(shapes)}"
     # AND THE RULE ASKS EXACTLY THOSE FIVE THINGS, so a base it lets through fits the hand and the cells the piece has.
@@ -192,7 +193,7 @@ def test_the_screen_lists_every_base_of_the_kind_under_one_heading() -> None:
 
 
 def test_no_text_of_the_craft_puts_an_article_before_a_name() -> None:
-    # `Cataclysm.ForgeBaseChange.NoTextPutsAnArticleBeforeABasesName` reads the finished texts over the 126 bases. This
+    # `Cataclysm.ForgeBaseChange.NoTextPutsAnArticleBeforeABasesName` reads the finished texts over every base. This
     # one also reads the developer's log line, which no automation test can.
     article = re.compile(r"\b[Aa]n? %s")
     assert article.search('TEXT("This piece is a %s.")'), "the search finds no article where one stands"

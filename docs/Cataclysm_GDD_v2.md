@@ -3312,11 +3312,12 @@ change shape on the bench, in the player's hands, without the item having become
 a different object.
 
 **It also sets the model count.** There are
-126 item bases, 70 of them weapons of the 14 weapon types and the rest armour
+130 item bases, 70 of them weapons of the 14 weapon types and the rest armour
 and jewellery. Rarity-per-model would multiply
 that by the eight tiers. The base alone determines it, so the number of gear
-models this project has to produce is 126. It was 55 until 2026-12-30, when
-every type of item went from one base to five or six (Item Bases and Implicits).
+models this project has to produce is 130. It was 55 until 2026-12-30, when
+every armour and jewellery type got six bases and every weapon type five (Item
+Bases and Implicits).
 
 **Until a base has a model of its own, a weapon is held with the model its weapon
 type had before**: a Falchion with the Sword's, at the Sword's grip, and a
@@ -3324,7 +3325,7 @@ Cestus, like the Fist, with none. The owner's order of 2026-12-30: "A new weapon
 base is held with the model of its type's present base and is thrown when its
 type is thrown"; own models come with the gear models later.
 
-**Named sets are not an exception, and 126 is the whole model count.** This
+**Named sets are not an exception, and 130 is the whole model count.** This
 paragraph used to say that a named set was the one thing that bought bespoke
 geometry, and that adding a set was a decision to fund ten or more models. That
 followed from sets being items. **The project owner ruled on 2026-09-08 that a set
@@ -3419,15 +3420,15 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**Every slot is equally likely, then every weapon type, then every base.** A drop rolls one of the eleven slots with the same chance each. A weapon then rolls one of the 14 weapon types with the same chance each. Last it rolls one of the bases of that slot, or of that weapon type, with the same chance each. A Head drop is a Helm, a Hood, a Circlet, a Visage or a Diadem with the same chance each; a weapon is a sword one time in fourteen, and a sword is a Sword, a Broadsword, a Falchion, a Flayer or a Rune Sword with the same chance each. The owner approved this order with the 126 bases on 2026-12-30: "the game picks the item slot first, for a weapon then the weapon type, and only then the base. Each step is an even pick, so all 14 weapon types stay equally common." Until then a weapon rolled one of the 14 weapon bases, which was the same thing while each type had one.
+**Every slot is equally likely, then every weapon type, then every base.** A drop rolls one of the eleven slots with the same chance each. A weapon then rolls one of the 14 weapon types with the same chance each. Last it rolls one of the bases of that slot, or of that weapon type, with the same chance each. A Head drop is a Helm, a Hood, a Circlet, a Visage, a Diadem or a Casque with the same chance each; a weapon is a sword one time in fourteen, and a sword is a Sword, a Broadsword, a Falchion, a Flayer or a Rune Sword with the same chance each. The owner approved this order with the 126 bases on 2026-12-30: "the game picks the item slot first, for a weapon then the weapon type, and only then the base. Each step is an even pick, so all 14 weapon types stay equally common." Until then a weapon rolled one of the 14 weapon bases, which was the same thing while each type had one.
 
   
 
-**Every base drops from difficulty tier 1 on, and the order is the same wherever an item is made without a wish for one**: a kill, a chest and a dungeon's reward, a merchant's stock and a boss's hoard all roll their items through it. A merchant shows four weapons of four different types and picks each one's base evenly within its type; a hoard's upgrade for a weapon slot is of the worn weapon's type, and picks its base the same way. One certain weapon base is 1 gear drop in 770 (11 slots, 14 types, 5 bases).
+**Every base drops from difficulty tier 1 on, and the order is the same wherever an item is made without a wish for one**: a kill, a chest and a dungeon's reward, a merchant's stock and a boss's hoard all roll their items through it. A merchant shows four weapons of four different types and picks each one's base evenly within its type; a hoard's upgrade for a weapon slot is of the worn weapon's type, and picks its base the same way. One certain weapon base is 1 gear drop in 770 (11 slots, 14 types, 5 bases), and one certain base of any other slot 1 in 66 (11 slots, 6 bases).
 
   
 
-**Uniform over slots is not the same as uniform over bases**, and the difference matters. There are 70 weapon bases against five or six for every other slot, so drawing from all 126 bases would make a weapon more than half of every drop, and drawing from all 70 weapon bases would only keep the weapon types equally common for as long as each has the same number of bases. It is also not the same as uniform over WORN POSITIONS: a character wears eight rings and one of everything else, so one drop in eleven being a Ring means each ring position fills about an eighth as often as the helmet does. That is a consequence of the rule rather than a defect in it. The bases in a slot are alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them is the good one to hold out for, and weighting them would say otherwise. What gates the QUALITY of a drop is its rarity and the difficulty tier, not which base it is.
+**Uniform over slots is not the same as uniform over bases**, and the difference matters. There are 70 weapon bases against six for every other slot, so drawing from all 130 bases would make a weapon more than half of every drop, and drawing from all 70 weapon bases would only keep the weapon types equally common for as long as each has the same number of bases. It is also not the same as uniform over WORN POSITIONS: a character wears eight rings and one of everything else, so one drop in eleven being a Ring means each ring position fills about an eighth as often as the helmet does. That is a consequence of the rule rather than a defect in it. The bases in a slot are alternatives rather than a ladder -- one grants armour, another evasion, another energy shield -- so none of them is the good one to hold out for, and weighting them would say otherwise. What gates the QUALITY of a drop is its rarity and the difficulty tier, not which base it is.
 
   
 
@@ -3951,7 +3952,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 
   
 
-**There are 126 bases across the 11 slots: five or six for each of the ten armour and jewellery slots, and five for each of the 14 weapon types.** There were 55 until 2026-12-30, four or five a slot and one for each weapon type. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter when gearing." The owner read the page of all 126 with their numbers on 2026-12-30 and answered its three questions "Yes, all three". `docs/DECISIONS.md` has the entry of that day.
+**There are 130 bases across the 11 slots: six for each of the ten armour and jewellery slots, and five for each of the 14 weapon types.** There were 55 until 2026-12-30, four or five a slot and one for each weapon type. The owner, 2026-12-25: "We also need 4-6 different bases for each type of item that comes with different affixes so bases will matter when gearing." The owner read the page of all 126 with their numbers on 2026-12-30 and answered its three questions "Yes, all three". The same evening they said yes to four more, the Casque, the Shawl, the Wrappings and the Footwraps, so that every armour slot has six: "ok, your recommendations on the bases work for me". `docs/DECISIONS.md` has both entries of that day.
 
   
 
@@ -3979,6 +3980,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | **Circlet** | +22 → 55 energy shield, +4 → 10 shield refill a second | your energy shield is your life |
 |  | **Visage** | +28 → 70 health, +2 → 5% crowd control resistance | big health, and you hate being stunned |
 |  | Diadem | +3 → 8% cooldown reduction, +10 → 25 mana | your best skill is always on cooldown |
+|  | Casque | +40 → 100 armor, +14 → 35 health | half armor, half health, for a build with neither |
 | Chest | **Cuirass** | +176 → 440 armor | as much armor as one piece can hold |
 |  | **Jerkin** | +3 → 8% evasion | dodging builds |
 |  | **Vestment** | +48 → 120 energy shield, +10 → 25 shield refill a second | energy shield builds |
@@ -3990,6 +3992,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | **Epaulets** | +3 → 8 health a second | long fights without a break |
 |  | **Spaulders** | 4 → 10% of each hit thrown back | you want to be hit and pay it back |
 |  | Amice | +20 → 50 energy shield, +4 → 10 shield refill a second | energy shield builds |
+|  | Shawl | +10 → 25% minion damage | minion builds |
 | Gloves | **Gauntlets** | +52 → 130 armor | tanks who give up damage here |
 |  | **Grips** | +4 → 10% attack speed | basic attacks and spinning skills |
 |  | **Handwraps** | +2 → 5% critical chance | critical strike builds |
@@ -4001,11 +4004,13 @@ Every slot is a **category**, not a single item. Each category contains several 
 |  | **Kilt** | +52 → 130 health | health builds |
 |  | **Trousers** | +26 → 65 energy shield, +5 → 13 shield refill a second | energy shield builds |
 |  | Faulds | 2 → 5% less damage taken | you have plenty of armor and health already |
+|  | Wrappings | +26 → 65 health, +6 → 15% minion health | you lead minions and want them to live |
 | Boots | **Sabatons** | +58 → 145 armor, +2 → 5% movement speed | armor builds |
 |  | **Treads** | +5 → 13% movement speed | speed above all |
 |  | **Striders** | +1 → 3% evasion, +3 → 8% movement speed | dodging builds |
 |  | **Sollerets** | +32 → 80 health, +2 → 5% movement speed | health builds |
 |  | Slippers | +16 → 40 mana, +3 → 8% movement speed | casters who run dry |
+|  | Footwraps | +2 → 5% movement speed, +3 → 8% minion attack speed | minion builds |
 | Belt | **Girdle** | +52 → 130 health | health builds |
 |  | **Sash** | +24 → 60 mana | mana for auras and costly skills |
 |  | **Cord** | +4 → 10 health a second | long fights without a break |
@@ -4033,7 +4038,7 @@ Every slot is a **category**, not a single item. Each category contains several 
 
   
 
-**Every slot offers at least five bases**, or picking one would not be a choice.
+**Every slot of armour and jewellery offers six bases**, so picking one is a choice, and each of the six looks the gear is made in can be a whole outfit.
 
   
 

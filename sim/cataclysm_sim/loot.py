@@ -1134,8 +1134,8 @@ def roll_slot(rng) -> str:
     in eleven.
 
     UNIFORM OVER SLOTS RATHER THAN OVER BASES, and the two are different
-    answers. There are 70 weapon bases against five or six for every other
-    slot, so drawing uniformly from all 126 bases would make a weapon more than
+    answers. There are 70 weapon bases against six for every other
+    slot, so drawing uniformly from all 130 bases would make a weapon more than
     half of every drop. (14 against four, and a quarter, until 2026-12-30.)
 
     AND IT IS NOT THE SAME AS UNIFORM OVER WORN POSITIONS EITHER, which is the
