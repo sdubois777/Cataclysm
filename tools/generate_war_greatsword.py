@@ -38,14 +38,16 @@ NECK_CM = 150.0
 AT_THE_NECK = f"float3(0.0, 0.0, {NECK_CM - 96.0} / {S})"
 #: To one side of the split and to the other by turns, more or less straight away from it.
 SIDE = f"(4.0 * frac({NUMBER} * 0.5) - 1.0)"
+#: Where one of fifteen pictures on each side lies along the crack, -1 to 1, in uneven steps.
+HERE = f"((fmod(floor({NUMBER} * 0.5), 15.0) + 0.1 + 0.8 * frac({NUMBER} * 0.6180340)) / 7.5 - 1.0)"
 #: THICKER HERE AND THINNER THERE, so that what rolls out is no even ring.
 UNEVEN = f"(0.62 + 0.38 * sin({ROUND} * 3.0 + 1.3) * sin({ROUND} * 2.0))"
 
 #: EARTH THAT ONE SEES AGAINST THE DARK FLOOR: the shared one was black there (the films of 2026-12-26).
 BROWN = "lerp(float3(0.105, 0.078, 0.052), float3(0.290, 0.225, 0.155), rand(1.0))"
-#: A CLOD'S PICTURE never reaches its own colour (`MI_FX_Chunk`), so it is told a lighter one: at `BROWN` they were black specks.
-#: NOT BY ONE FIGURE FOR ALL THREE COLOURS: times 3.2 they were (120, 87, 52) in the films of 2026-12-30, orange leaves on a floor of (71, 66, 56).
-CLOD = f"({BROWN} * float3(1.8, 2.7, 4.8))"
+#: A CLOD IS SEEN IN THE COLOUR IT IS TOLD since 2026-12-30 (`MI_FX_Chunk` is a broken stone lit from four sides; before, its picture never reached its
+#: own colour, and a clod was told up to (0.52, 0.61, 0.74) to be seen at all: with the new material those are pale blue clods). No part above about 0.22.
+CLOD = f"({BROWN} * 0.74)"
 #: ONE HARD GLINT is a line and no ball of light.
 HARD = {"tall": (13.0, 13.0)}
 
@@ -60,18 +62,19 @@ def at_the_neck(emitters: dict) -> dict:
 
 
 def jumps(reach: float, tufts: int) -> dict:
-    """THE WHOLE FLOOR JUMPS ONCE, as a drum's skin does: dust in tufts that are no two alike, knee-high, and gone within a second. No ring, and nothing runs outward."""
-    # FIVE CLOUDS A TUFT, the tufts evenly over the circle and each a little out of its place.
-    tuft = f"floor({NUMBER} / 5.0)"
-    lot = f"frac(sin({tuft} * 78.233 + 1.7) * 437.58)"
-    turn = f"({tuft} * 2.399963 + 1.1 * sin({tuft} * 12.9))"
-    far = f"({reach * 0.93:.1f} * sqrt(({tuft} + 0.5) / {tufts}.0))"
-    at = f"float3(cos({turn}), sin({turn}), 0.0) * {far} + {OUT} * rand({30 + reach * 0.035:.0f}.0) + "
-    strong = f"(0.6 + 0.4 * {lot})"
+    """THE WHOLE FLOOR JUMPS ONCE, as a drum's skin does: one low, thin film of dust over all of it, knee-high, and gone within a second. No ring, and nothing runs outward."""
+    # IT WAS FIVE THICK, PALE CLOUDS TO A TUFT, and on the game's floor those were white clouds in a sky, seen from above (2026-12-31). THIN, LOW AND WIDE
+    # PICTURES NOW, in the floor's own hue, evenly over the circle, each a little out of its place, begun at its own moment, half over the next.
+    many = round(tufts * 1.5)
+    nth = f"fmod({NUMBER}, {many}.0)"
+    lot = f"frac({NUMBER} * 0.7548777)"
+    turn = f"({nth} * 2.399963 + 0.5 * sin({nth} * 12.9))"
+    at = f"float3(cos({turn}), sin({turn}), 0.0) * ({reach * 0.9:.1f} * sqrt(({nth} + 0.5) / {many}.0)) + "
     return {
         "Kick": kick(250, 90, on_the_floor("26.0")),
-        "Tufts": dust(5 * tufts, at + on_the_floor("14.0"), f"{OUT} * rand(34.0) + float3(0.0, 0.0, (80.0 + rand(120.0)) * {strong})", (110, 230), 1.0, life=(0.5, 0.95), falls=-300, drag=1.0,
-                      tall=(60, 116), tilt=16, colour=f"{PALE} * 1.25") | {"alpha": f"{strong} * (1.0 - {{age}} * {{age}})", "grow": f"(0.55 + 0.45 * {lot}) * (0.6 + 0.6 * {EASE})"},
+        "Film": {"material": "MI_FX_Dust", "burst": many, "life": (0.6, 0.8), "wide": (220, 320), "tall": (110, 160), "at": at + on_the_floor("24.0"),
+                 "speed": f"{OUT} * rand(24.0) + float3(0.0, 0.0, 40.0 + 50.0 * {lot})", "falls": -120, "drag": 1.0, "tilt": 40, "colour": DUST,
+                 "alpha": f"(Particles.Age < frac({NUMBER} * 0.37) * 0.08 ? 0.0 : 0.22 + 0.12 * {lot}) * (1.0 - {{age}} * {{age}})", "grow": f"0.6 + 0.5 * {EASE}", "behind": True},
         "Grit": crumbs(3 * tufts, f"{OUT} * ({reach * 0.96:.1f} * sqrt(rand(1.0))) + " + on_the_floor("4.0"), f"{OUT} * rand(30.0) + float3(0.0, 0.0, 130.0 + rand(170.0))", CLOD, (4, 11)),
     }
 
@@ -178,15 +181,17 @@ SYSTEMS = {
     # LEAPING CLEAVE, 400 cm: the split lies along X, and everything goes to its two SIDES: splinters, then dust, as the two slabs tip.
     "NS_War_Cleft": {
         "Kick": kick(250, 200, on_the_floor("66.0")),
-        "Sides": dust(38, f"float3((rand(2.0) - 1.0) * 170.0, {SIDE} * 40.0, 0.0) + " + on_the_floor("26.0"), f"float3((rand(2.0) - 1.0) * 260.0, {SIDE} * (1120.0 + rand(320.0)), 20.0 + rand(60.0))",
-                      (120, 200), 0.72, life=(0.45, 0.75), drag=4.2, tall=(64, 116), tilt=14, follows=True, colour=PALE),
+        # TWO TORN WALLS, one along each side of the crack, highest over its middle: each one body of the recipe's pictures, thrown sideways and braked at once.
+        # Level strips on both sides were "two stacks like combs", and what the slabs left at 0.8 s two brown clumps (the coordinating session, 2026-12-31).
+        "Sides": {"material": "MI_FX_Dust", "burst": 30, "life": (0.75, 0.9), "wide": (140, 200), "tall": (110, 160), "follows": True,
+                  "at": f"float3({HERE} * 185.0, {SIDE} * (22.0 + rand(24.0)), 0.0) + " + on_the_floor("30.0"),
+                  "speed": f"float3({HERE} * 60.0 + (rand(2.0) - 1.0) * 70.0, {SIDE} * (330.0 + 520.0 * frac({NUMBER} * 0.5698403)), (40.0 + rand(130.0)) * (1.0 - 0.8 * {HERE} * {HERE}))",
+                  "drag": 4.6, "tilt": 180, "spin": 16, "colour": f"{PALE} * 0.85", "behind": True, "grow": f"0.5 + 0.6 * {EASE}",
+                  "alpha": f"(0.36 + 0.1 * frac({NUMBER} * 0.7548777)) * lerp(1.0, 0.55, saturate(({{age}} * 0.82 - 0.2) / 0.15)) * (1.0 - {{age}} * {{age}})"},
         "Splinters": splinters(34, f"float3((rand(2.0) - 1.0) * 150.0, {SIDE} * 24.0, 0.0) + " + on_the_floor("16.0 + rand(50.0)"),
                                f"float3((rand(2.0) - 1.0) * 220.0, {SIDE} * (620.0 + rand(700.0)), 60.0 + rand(230.0))", colour=CLOD, follows=True),
         "Clods": crumbs(34, f"float3((rand(2.0) - 1.0) * 190.0, {SIDE} * 30.0, 0.0) + " + on_the_floor("8.0"),
                         f"float3((rand(2.0) - 1.0) * 90.0, {SIDE} * (120.0 + rand(300.0)), 220.0 + rand(320.0))", CLOD, (8, 24), follows=True),
-        # WHAT THE SLABS LEAVE as they crumble.
-        "Crumbles": dust(20, f"float3((rand(2.0) - 1.0) * 95.0, {SIDE} * (175.0 + rand(75.0)), 0.0) + " + on_the_floor("18.0 + rand(40.0)"), f"float3(0.0, {SIDE} * (40.0 + rand(90.0)), -20.0)", (90, 160),
-                         0.6, after=0.66, life=(0.5, 0.95), drag=1.6, follows=True),
     },
     # SUNDERING THROW IN THE AIR: the sword rips the floor below it open. Earth is flung low out of it, and the dark rut lies until the picture of one does.
     "NS_War_Gash": {
@@ -297,9 +302,14 @@ def slab() -> None:
     was at 21 where the floor beside it is at 77 (measured in the film of 2026-12-26). The side the sun is on is only five times as light, as it was."""
     stone, name = heavy.moves.STONE, heavy.ROCK
     lit = "Broken *= 0.6 + 0.4 * saturate(Skin.z + 0.6);"
+    # ITS SIDES STAY AS THEY WERE MEASURED: what lightens a small stone's sides since 2026-12-30 is not laid over the slab's own.
+    small = f"max(Sides, {heavy.moves.SIDES_AT_LEAST})"
+    if stone.count(small) != 1:
+        signs.fx.stop("the stone's words are not as they were: M_War_Slab's sides would be lighter than they were measured")
+    stone_of_the_slab = stone.replace(small, "Sides")
     if stone.count(lit) != 1:
         signs.fx.stop("the stone's words are not as they were: M_War_Slab would look like M_War_Rock")
-    heavy.moves.STONE, heavy.ROCK = stone.replace(lit, lit + "\nBroken *= lerp(14.0, 5.0, saturate(Skin.z * 2.0 + 0.2));"), "M_War_Slab"
+    heavy.moves.STONE, heavy.ROCK = stone_of_the_slab.replace(lit, lit + "\nBroken *= lerp(14.0, 5.0, saturate(Skin.z * 2.0 + 0.2));"), "M_War_Slab"
     try:
         heavy.rock()
     finally:
@@ -310,10 +320,17 @@ SURFACES = {"M_War_Stump": stump, "M_War_Slab": slab, "M_War_Cloth_Held": held_c
             "M_War_Stripe": lambda: signs.layer("Stripe", signs.moves.STRIPE, signs.moves.STRIPE_NUMBERS, signs.of_the_stripe)}
 
 
+#: NO LEAVES: a simulated cloud drawn small becomes fewer, larger pictures (`generate_skill_effects.massed`).
+SYSTEMS = effects.without_leaves(SYSTEMS)
+
+
 def build() -> None:
-    for name, make in SURFACES.items():
-        if not unreal.EditorAssetLibrary.does_asset_exist(f"{signs.fx.MATERIALS}/{name}"):
-            make()
+    # ONE OF SEVERAL EDITORS looks after the surfaces, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`). It makes only what is
+    # missing; an editor that did not take them does not wait for them, so start several only when the surfaces are there.
+    if effects.claim("WarGreatswordSurfaces"):
+        for name, make in SURFACES.items():
+            if not unreal.EditorAssetLibrary.does_asset_exist(f"{signs.fx.MATERIALS}/{name}"):
+                make()
     effects.SYSTEMS = SYSTEMS
     effects.build()
 

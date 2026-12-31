@@ -689,6 +689,13 @@ public:
 	 */
 	virtual bool BodyPartsCanBeStruck() const { return true; }
 
+	/**
+	 * By how much this character's body is DRAWN larger or smaller than the rules know it: 1 for everybody but a player whose look
+	 * has a height (`CataclysmPlayerFigure::Dress`). HEIGHT IS FOR THE EYE ONLY (`docs/DECISIONS.md`, 2026-12-30), so whoever
+	 * decides something from where a part of this body is divides this out: `UCataclysmBodyParts` does. What is only seen does not.
+	 */
+	virtual float FigureScale() const { return 1.0f; }
+
 	/** Hit the given target once. Called by the controller when it is in reach. */
 	virtual void AttackTarget(AActor* Target) {}
 

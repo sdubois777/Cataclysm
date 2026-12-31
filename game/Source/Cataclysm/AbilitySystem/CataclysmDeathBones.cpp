@@ -11,6 +11,7 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -70,13 +71,27 @@ USkeletalMeshComponent* FCataclysmDeathBones::InPlaceOf(ACharacter& Body, USkele
 	Look->RegisterComponent();
 	// EVERY BONE WHERE THE HIDDEN BODY HAS IT. The engine goes on moving a hidden body's bones for a second after it was last drawn, and no stride takes as long.
 	Look->SetLeaderPoseComponent(Theirs);
-	// THE BODY ALONE: what hangs on it, as the weapon in its hand, is still seen.
-	Theirs->SetHiddenInGame(true, /*bPropagateToChildren=*/false);
-	Shown.AtTheEnd([Hidden = TWeakObjectPtr<USkeletalMeshComponent>(Theirs)]
+	// THE WHOLE FIGURE AND NOTHING ELSE. A body of the player's own has no head: its head, hair, beard, brows and what it wears are
+	// meshes of their own, and with the flesh they are gone, or a head and a shirt would hang in the air over the bones (ruled
+	// 2026-12-30: "the armour is gone with the flesh, or nobody would see the bones"). What hangs on the body, as the weapon in its
+	// hand, is still seen. ONLY WHAT WAS SEEN IS HIDDEN, so that the end shows nothing that something else has hidden meanwhile.
+	TArray<TWeakObjectPtr<USkeletalMeshComponent>> Hidden;
+	for (USkeletalMeshComponent* const Mesh : CataclysmPlayerFigure::Meshes(Body, *Theirs))
 	{
-		if (Hidden.IsValid())
+		if (Mesh && !Mesh->bHiddenInGame)
 		{
-			Hidden->SetHiddenInGame(false, /*bPropagateToChildren=*/false);
+			Mesh->SetHiddenInGame(true, /*bPropagateToChildren=*/false);
+			Hidden.Add(Mesh);
+		}
+	}
+	Shown.AtTheEnd([Hidden]
+	{
+		for (const TWeakObjectPtr<USkeletalMeshComponent>& Mesh : Hidden)
+		{
+			if (Mesh.IsValid())
+			{
+				Mesh->SetHiddenInGame(false, /*bPropagateToChildren=*/false);
+			}
 		}
 	});
 	GoesWith(Shown, Look);

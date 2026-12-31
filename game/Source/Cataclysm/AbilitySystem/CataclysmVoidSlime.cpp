@@ -55,17 +55,17 @@ namespace CataclysmVoidSlimeFile
 	}
 
 	/** It draws back at this time of the world and is then taken off, unless it was laid on again. */
-	void EndAt(USkeletalMeshComponent& Mesh, UMaterialInstanceDynamic& Paint, FName Why, float At)
+	void EndAt(USkeletalMeshComponent& Mesh, const FCataclysmLayerPaint& Paint, FName Why, float At)
 	{
 		Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, At);
 		UWorld* World = Mesh.GetWorld();
 		const float After = At + FCataclysmVoidSlime::GoesSeconds - static_cast<float>(World->GetTimeSeconds());
 		FTimerHandle Gone;
-		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(&Paint, [Body = TWeakObjectPtr<USkeletalMeshComponent>(&Mesh), &Paint, Why, At]
+		World->GetTimerManager().SetTimer(Gone, FTimerDelegate::CreateWeakLambda(&Mesh, [Body = TWeakObjectPtr<USkeletalMeshComponent>(&Mesh), Paint, Why, At]
 		{
-			// THE BODY WEAKLY: this waits for the paint and not for the body, which may be gone before it.
+			// THE LAYER BY ITS NAME: laid on again meanwhile, it ends later, and that call has a timer of its own.
 			USkeletalMeshComponent* const Its = Body.Get();
-			if (Its && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) <= At)
+			if (Its && Paint && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) <= At)
 			{
 				UCataclysmBodyLayers::TakeOff(*Its, Why);
 			}
@@ -99,7 +99,7 @@ bool FCataclysmVoidSlime::Cover(const AActor& User, FName SkillRow, ECataclysmVi
 	}
 	// USED AGAIN WHILE IT IS STILL THERE it stays, and does not come out of the wrists a second time.
 	const bool bThere = UCataclysmBodyLayers::Has(*Mesh, SkillRow);
-	UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Mesh, *Slime, SkillRow);
+	const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Mesh, *Slime, SkillRow);
 	if (!Paint)
 	{
 		return false;
@@ -107,25 +107,25 @@ bool FCataclysmVoidSlime::Cover(const AActor& User, FName SkillRow, ECataclysmVi
 	const float Now = static_cast<float>(Mesh->GetWorld()->GetTimeSeconds());
 	if (!bThere)
 	{
-		Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, Now);
+		Paint.SetScalarParameterValue(ACataclysmModelLook::BornAt, Now);
 	}
-	Paint->SetVectorParameterValue(TEXT("HandR"), FLinearColor(*Right));
-	Paint->SetVectorParameterValue(TEXT("HandL"), FLinearColor(*Left));
-	Paint->SetScalarParameterValue(TEXT("ReachR"), bLeft ? Row->OtherCm : Row->StrikingCm);
-	Paint->SetScalarParameterValue(TEXT("ReachL"), bLeft ? Row->StrikingCm : Row->OtherCm);
+	Paint.SetVectorParameterValue(TEXT("HandR"), FLinearColor(*Right));
+	Paint.SetVectorParameterValue(TEXT("HandL"), FLinearColor(*Left));
+	Paint.SetScalarParameterValue(TEXT("ReachR"), bLeft ? Row->OtherCm : Row->StrikingCm);
+	Paint.SetScalarParameterValue(TEXT("ReachL"), bLeft ? Row->StrikingCm : Row->OtherCm);
 	FLinearColor Primary;
 	FLinearColor Secondary;
 	if (UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), Primary, Secondary))
 	{
-		Paint->SetVectorParameterValue(TEXT("Violet"), Primary);
+		Paint.SetVectorParameterValue(TEXT("Violet"), Primary);
 	}
 	if (Row->Seconds > 0.0f)
 	{
-		EndAt(*Mesh, *Paint, SkillRow, Now + Row->Seconds);
+		EndAt(*Mesh, Paint, SkillRow, Now + Row->Seconds);
 	}
 	else
 	{
-		Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Never);
+		Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Never);
 	}
 	return true;
 }
@@ -136,8 +136,8 @@ void FCataclysmVoidSlime::Uncover(const AActor& User, FName SkillRow)
 	USkeletalMeshComponent* Mesh = BodyOf(User);
 	UMaterialInterface* Slime = Mesh && Mesh->GetWorld() && UCataclysmBodyLayers::Has(*Mesh, SkillRow) ? FCataclysmReadyAssets::Get<UMaterialInterface>(Material) : nullptr;
 	// THE LAYER THAT IS THERE is given back.
-	if (UMaterialInstanceDynamic* Paint = Slime ? UCataclysmBodyLayers::PutOn(*Mesh, *Slime, SkillRow) : nullptr)
+	if (const FCataclysmLayerPaint Paint = Slime ? UCataclysmBodyLayers::PutOn(*Mesh, *Slime, SkillRow) : FCataclysmLayerPaint())
 	{
-		EndAt(*Mesh, *Paint, SkillRow, static_cast<float>(Mesh->GetWorld()->GetTimeSeconds()));
+		EndAt(*Mesh, Paint, SkillRow, static_cast<float>(Mesh->GetWorld()->GetTimeSeconds()));
 	}
 }

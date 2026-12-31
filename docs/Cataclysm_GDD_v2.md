@@ -75,7 +75,14 @@ Amidst the dungeons' perilous challenges, heroes unearth not only artifacts but 
 
 ## **Character Creation and Customization**
 
-When starting a new character, players choose a starting weapon type and damage type, which determines their initial skill set and first available passive class tree. Character appearance is customizable with preset body types, skin tones, hairstyles, and height. The character creator is intentionally streamlined — build identity comes from gear and passives, not appearance.
+When starting a new character, players choose a starting weapon type and damage type, which determines their initial skill set and first available passive class tree.
+
+**How the character looks is set with sliders and lists:** man or woman; sliders for
+height, weight and muscle; a hairstyle from a list of many; and a hair colour, a skin
+tone and an eye colour. Every piece of armor follows the body the sliders make. Looks
+change nothing a character can do: height does not change reach, speed, or where a hit
+lands. The creator stays short, because build identity comes from gear and passives,
+not appearance.
 
 **Thirteen of the fourteen weapon types may be chosen.** The Shield may not. It
 is a one-handed weapon and a single one-handed weapon is a legal loadout, so a
@@ -91,8 +98,14 @@ its list until the skills are written. A damage type the weapon can never carry 
 listed and cannot be chosen. A character saved with a pairing that is not offered
 still loads with it.
 
-**The appearance choices are not built.** The game has no player character art for
-them to change. Issue #931.
+**The choices of looks stand on the right of the same screen**, and the character stands in
+its middle and changes while a slider is dragged: sixteen faces for men and thirteen for
+women, each chosen from its small picture, eight skin tones, eight eye colors, twelve hair colors, hairstyles, and for men a
+beard or none. The character can be turned with the mouse and seen from near.
+
+**A character that exists can change its look at any time, free of charge**, with "Change
+look" beside its name in the list of characters, in the middle of a run too. A change of
+look changes nothing else of the character.
 
   
 
@@ -8071,7 +8084,7 @@ A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 se
 
 ### **The Unburied**
 
-**The Unburied are Death's swarm, ten together.** The project owner agreed to them on 2026-12-24. Each is the upper half of a dried corpse in a torn burial cloth, with a sack tied over its head, that drags itself along on long arms. The Imps run at the player from the front; these come up on all sides. **No floor holds them until their own body is made** (`bTheUnburiedIsPlaced`); then they take the ten Imps' group in a Death dungeon. Their figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+**The Unburied are Death's swarm, ten together.** The project owner agreed to them on 2026-12-24. Each is the upper half of a dried corpse in a torn burial cloth, with a sack tied over its head, that drags itself along on long arms. The Imps run at the player from the front; these come up on all sides. **Since 2026-12-31 they have their own body and take the ten Imps' group in a Death dungeon** (`bTheUnburiedIsPlaced`). Their figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -8122,7 +8135,7 @@ Then the triangle between them is marked. He holds a chain from each nail in his
 
 ### **The Walking Grave**
 
-**The Walking Grave is Death's large one, one alone.** The project owner agreed to it on 2026-12-24. It is a hill of black earth twice as tall as the player, with leaning gravestones on its back and coffins in its sides, and many dead arms carry it. **No floor holds it until its own body is made** (`bTheWalkingGraveIsPlaced`), nor before the Unburied has its own; then one takes the Abyssal Warden's place in a Death dungeon, from the second floor down, so that the player meets the Unburied before the thing that carries them. Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
+**The Walking Grave is Death's large one, one alone.** The project owner agreed to it on 2026-12-24. It is a hill of black earth twice as tall as the player, with leaning gravestones on its back and coffins in its sides, and many dead arms carry it. **Since 2026-12-31 it has its own body and one takes the Abyssal Warden's place in a Death dungeon** (`bTheWalkingGraveIsPlaced`), from the second floor down, so that the player meets the Unburied before the thing that carries them. It stands only where at least 4 metres are free on every side of it; where its group has no such place, a Pallbearer stands there alone. That is asked for the floor's own groups only: one that a dungeon rule adds or brings back may stand in a passage. It is 2.9 metres wide and grows with its rarity to 1.2 times that and no further. Its figures come out of `sim/analyse_six_new_creatures.py`, to be moved by play.
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
@@ -8133,7 +8146,7 @@ Then the triangle between them is marked. He holds a chain from each nail in his
 
 It walks at 2 metres a second, slower than every class. When somebody is within 5 metres it throws its whole weight on the ground before it: a circle 4 metres in radius, whose middle lies 1 metre ahead of its own, for 300% of its damage. It needs 1.2 seconds to get up. When somebody is within 8 metres the earth tears open toward them in a lane 8 metres long and 1.4 metres wide, and hands strike out of it for 200%.
 
-At three quarters, half and one quarter of its health a coffin falls off. It falls for 0.8 seconds, then two Unburied climb out of the ground beside it in 1 second, on their arms and not as heaps, and do nothing until they stand. They are worth nothing. A blow that passes two marks throws off two coffins, and what is killed throws off no more. The player kills it quickly, or fights what it carries.
+At three quarters, half and one quarter of its health a coffin falls off. It falls for 0.8 seconds, then two Unburied climb out of it, one over each side, in 1 second, on their arms and not as heaps, and do nothing until they stand. They are worth nothing. A blow that passes two marks throws off two coffins, and what is killed throws off no more. The player kills it quickly, or fights what it carries.
 
 ### **The Shieldbearer**
 

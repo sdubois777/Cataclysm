@@ -996,6 +996,28 @@ second; the measurement further down this section is this project meeting it). A
 adds light and hides what is behind by a stated share, `Cover` in `M_FX_Sprite`. Plain smoke needs only ordinary
 transparency.
 
+**Since 2026-12-30 matter that is lit by the place it is in has a material of its own, `M_FX_Lit`** (dust, smoke, chips of stone, a sheet of
+blood): simulated pictures lit from four sides, of which the material shows the side the dungeon's sun stands on, however the sprite is turned. There
+a particle's alpha thins the cloud evenly and opens its holes a little further. What follows is `M_FX_Sprite`'s, which fire, glow and steel still wear.
+`docs/DECISIONS.md`, 2026-12-30, "Effects from simulated pictures".
+
+**A simulated cloud is never scattered small** (2026-12-31): by the dozen at 20 to 60 cm it reads as dead leaves, and three to five large ones over
+a wide place read as single lumps. What an emitter of small clouds becomes is decided by the PLACE it fills (`generate_skill_effects.matter_of`):
+
+| The place | What it gets |
+|---|---|
+| under 1.2 m | no cloud, but chips, flecks or sparks. **Where the approved line of `Skill_Looks.md` names dust**: one pinch, three pictures of 35 to 60 cm half over each other, gone after 0.4 s (`A_PINCH`); one that was seen too little or too much has its own cover (`PINCH_OF_ITS_OWN`) |
+| 1.2 to 2.5 m | one cloud of three to five pictures (`one_cloud`) |
+| wider, a blow that throws stones | the recipe of every ground blow (`thrown_dust`) |
+| wider, a wave | one low torn front, a picture for every 40 cm, never a closed ring, gone after 0.55 s (`one_wave`) |
+| along a blade's arc | pictures that LIE ALONG THE ARC, one for every 28 cm and up to 12 cm off its place, at most 0.34 opaque (smoke behind fire 0.17), with one or two real gaps of 40 to 60 cm (`one_arc`). A picture is turned to its flight (`along`): what flies along the arc has its long side as its height |
+| along a way | one streak: pictures of 60 to 90 cm that are not drawn out, one for every 32 cm (`one_trail`) |
+| behind something that moves | the same by the metre of its way AT ITS OWN SPEED in the game (`by_the_metre`, `MOVES`): the shot tool shows it at rest and hides the gaps |
+
+Only flakes and threads under 20 cm stay as they are. **Blood
+is a simulated liquid whose sheet also holds how thick it is**: a thin skin is brighter and lets the floor through (`Thick` in `M_FX_Lit`). **A
+flash that dust would hide is drawn in front of it** (`front` in an emitter). `docs/DECISIONS.md`, 2026-12-31.
+
 **Judgement: an effect ends by being eaten away and not by fading.** `M_FX_Sprite` reads the particle's alpha as an edge
 that rises through the shape, so the thin parts go first and the brightest last. A flame that fades looks like a picture of
 a flame being turned down.

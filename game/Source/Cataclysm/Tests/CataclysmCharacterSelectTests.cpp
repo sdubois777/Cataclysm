@@ -10,7 +10,9 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Player/CataclysmGameMode.h"
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/CheckBox.h"
 #include "Components/EditableTextBox.h"
 #include "Components/PanelWidget.h"
@@ -422,6 +424,10 @@ bool FCataclysmCharacterSelectDeleteModeTest::RunTest(const FString&)
  * screen shown when New is pressed, which is on the owner's launch list. Fails until
  * `tools/generate_interface_assets.py` has made `WBP_NewCharacter`. Issue #753, select-screen step 4b, ruled
  * 2026-11-01. Prints "NEW CHARACTER ASSET".
+ *
+ * SINCE 2026-12-30 THE FIGURE STANDS BEHIND THIS SCREEN, so its tree also holds the free middle and the holder of the look,
+ * and its panel of choices is a column at the left edge and no longer lies over the whole picture. Fails until the generator
+ * has made the screen ANEW: the one in git before that day is one panel over everything.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNewCharacterAssetTest,
 	"Cataclysm.CharacterSelect.TheNewCharacterScreenAssetLoadsAndHoldsItsBoundWidgets",
@@ -468,6 +474,48 @@ bool FCataclysmNewCharacterAssetTest::RunTest(const FString&)
 	Holds(TEXT("PopulationBox"), UPanelWidget::StaticClass());
 	Holds(TEXT("CreationRefusalLabel"), UTextBlock::StaticClass());
 	Holds(TEXT("BackButton"), UButton::StaticClass());
+	// AND THE TWO THE FIGURE BEHIND THE SCREEN NEEDS.
+	Holds(TEXT("FigureArea"), UBorder::StaticClass());
+	Holds(TEXT("LookHolder"), UBorder::StaticClass());
+
+	// THE THREE PARTS ACROSS: the choices at the left edge, the look at the right, and the free middle between them, which
+	// takes the mouse.
+	auto Across = [Tree](const TCHAR* Name, FAnchors& OutAnchors, FMargin& OutOffsets)
+	{
+		const UWidget* Found = Tree->FindWidget(FName(Name));
+		const UCanvasPanelSlot* On = Found ? Cast<UCanvasPanelSlot>(Found->Slot) : nullptr;
+		if (On)
+		{
+			OutAnchors = On->GetAnchors();
+			OutOffsets = On->GetOffsets();
+		}
+		return On != nullptr;
+	};
+	FAnchors Choices, Look, Free;
+	FMargin ChoicesAt, LookAt, FreeAt;
+	if (TestTrue(TEXT("the three parts lie on the screen's canvas"),
+				 Across(TEXT("Backdrop"), Choices, ChoicesAt) && Across(TEXT("LookHolder"), Look, LookAt)
+					 && Across(TEXT("FigureArea"), Free, FreeAt)))
+	{
+		AddInfo(FString::Printf(TEXT("NEW CHARACTER ASSET: choices %.0f wide at the left, look %.0f wide at the right, the free "
+									 "middle inset %.0f and %.0f"),
+								ChoicesAt.Right, LookAt.Right, FreeAt.Left, FreeAt.Right));
+		TestTrue(TEXT("the choices are a column at the left edge, the screen's whole height"),
+				 Choices.Minimum.X == 0.0 && Choices.Maximum.X == 0.0 && Choices.Minimum.Y == 0.0 && Choices.Maximum.Y == 1.0);
+		TestTrue(TEXT("the look is a column at the right edge"),
+				 Look.Minimum.X == 1.0 && Look.Maximum.X == 1.0 && Look.Minimum.Y == 0.0 && Look.Maximum.Y == 1.0);
+		TestTrue(TEXT("the free middle reaches from one to the other"),
+				 Free.Minimum.X == 0.0 && Free.Maximum.X == 1.0 && FreeAt.Left == ChoicesAt.Right && FreeAt.Right == LookAt.Right);
+		// 1920 BY 1080 IS THE NARROWER SCREEN IT MUST FIT: a standing figure needs about 400 of its units.
+		TestTrue(TEXT("and at 1920 wide it leaves the figure 600 units or more"), 1920.0f - FreeAt.Left - FreeAt.Right >= 600.0f);
+	}
+	if (const UWidget* Middle = Tree->FindWidget(FName(TEXT("FigureArea"))))
+	{
+		TestTrue(TEXT("the free middle takes the mouse, so a drag reaches the screen"),
+				 Middle->GetVisibility() == ESlateVisibility::Visible);
+		const UBorder* Seen = Cast<UBorder>(Middle);
+		TestTrue(TEXT("and draws nothing over the figure"), Seen && Seen->GetBrushColor().A == 0.0f);
+	}
 	return true;
 }
 

@@ -13,8 +13,8 @@ const TCHAR* FCataclysmShotModels::BoulderPath = TEXT("/Game/ParagonRampage/FX/M
 const TCHAR* FCataclysmShotModels::PotionBottlePath =
 	TEXT("/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh/SM_DemoPotionBottle.SM_DemoPotionBottle");
 // THE SWORD THE PLAYER HOLDS (DT_WeaponMeshes, `Weapon_Sword`), so its thrown turn is the one the thrown-weapon tests
-// already check. SM_Sword_2, the plan's pick, has no row and so no measured turn.
-const TCHAR* FCataclysmShotModels::SwordPath = TEXT("/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1.SM_Sword_1");
+// already check.
+const TCHAR* FCataclysmShotModels::SwordPath = TEXT("/Game/Models/Weapons/Sword/SM_Weapon_Sword.SM_Weapon_Sword");
 const FName FCataclysmShotModels::SwordBase(TEXT("Weapon_Sword"));
 const TCHAR* FCataclysmShotModels::CometPath =
 	TEXT("/Game/ParagonSevarog/FX/Meshes/Shapes/SM_Sevarog_Comet_v1.SM_Sevarog_Comet_v1");

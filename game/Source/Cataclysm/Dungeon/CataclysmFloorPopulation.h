@@ -393,6 +393,14 @@ public:
 	static constexpr float LavaIslandsCrowding = 968.0f / 877.0f;
 
 	/**
+	 * The same for Death's village, so that a floor of it is PLANNED with as many creatures as a floor of halls: its baked
+	 * floors have 680 cells of ground to the rules on average (`tools/tests/test_village_floors.py` holds the figure to
+	 * the files). The order of 2026-12-31: "the numbers a Death floor has today". WHAT A FLOOR THEN HOLDS is measured by
+	 * `Cataclysm.DeathVillage.EveryBakedFloorIsAFloorOfTheGameAndHoldsMostOfTheCreaturesPlannedForIt`: 0.80 of the planned on average and 0.70 at least.
+	 */
+	static constexpr float DeathVillageCrowding = 968.0f / 680.0f;
+
+	/**
 	 * How far from its own group's middle, in cells walked, a creature may stand.
 	 *
 	 * THREE CELLS IS 12 METRES. A group of ten Imps needs ten walkable cells and
@@ -519,8 +527,7 @@ public:
 	static constexpr int32 MostCellsToTheSecondSpot = 6;
 
 	/**
-	 * WHICH OF THE SIX CREATURES OF 2026-12-24 A FLOOR MAY HOLD: those whose own body is made. The Unburied and the Walking Grave still wait for
-	 * theirs. With every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
+	 * WHICH OF THE SIX CREATURES OF 2026-12-24 A FLOOR MAY HOLD: those whose own body is made, which is all of them. With every one false each floor holds exactly the groups it held before. Constants in play: only a test writes them.
 	 *
 	 * On a Void floor the Gorge alone takes the two Brutes' group, one of it; the Splinterer alone the Corrupted Sentinel's.
 	 * With both, one of each takes the Abyssal Warden's, and two groups of three Voidlings the ten Imps', so that no
@@ -536,9 +543,9 @@ public:
 
 	/**
 	 * A Walking Grave takes the Abyssal Warden's, FROM THE SECOND FLOOR DOWN, so that a player meets the Unburied before what
-	 * carries them. NOT BEFORE THE UNBURIED HAS ITS BODY: they climb out of it. AND NOT BEFORE ITS WIDTH IS SETTLED: a metre to
-	 * each side is 249 cm at the highest rung, and what a floor sets down leaves a creature 175. The test of that room leaves
-	 * it out only while this is off.
+	 * carries them. NOT WITHOUT THE UNBURIED: they climb out of it. ONLY WHERE THERE IS ROOM FOR IT: on a cell whose eight
+	 * neighbours are floor, and where its group has none a Pallbearer stands there alone. Its width never passes what the things a
+	 * floor sets down leave free (`ACataclysmWalkingGraveCharacter::MostBodyScale`).
 	 */
 	static bool bTheWalkingGraveIsPlaced;
 	static constexpr int32 WalkingGraveFromFloor = 2;

@@ -46,8 +46,24 @@ EARTH = "lerp(float3(0.040, 0.029, 0.019), float3(0.135, 0.100, 0.066), rand(1.0
 DUST = "lerp(float3(0.055, 0.046, 0.036), float3(0.265, 0.222, 0.168), rand(1.0))"
 SMOKE = "lerp(float3(0.045, 0.043, 0.042), float3(0.165, 0.158, 0.148), rand(1.0))"
 CHIP = "lerp(float3(0.050, 0.054, 0.060), float3(0.190, 0.205, 0.225), rand(1.0))"
+#: A STONE OF THE FLOOR, brown-grey as the floor is and no lighter than it: the game's own pictures of 2026-12-30 showed stones told `CHIP` (which is
+#: iron's blue-grey) pale blue at about 150 of 255 over a brown floor of 70. With the chip's material as it is since then, its lit side is seen at
+#: about 100 and its shaded side at about 42 (`tools/tests/test_effect_sheets.py`).
+STONE = "lerp(float3(0.040, 0.035, 0.030), float3(0.130, 0.115, 0.098), rand(1.0))"
 BLOOD = "lerp(float3(0.014, 0.003, 0.003), float3(0.052, 0.008, 0.007), rand(1.0))"
 FADES = "1.0 - {age} * {age} * {age} * {age}"
+#: WHAT DOES NOT GO ALONG WITH A BODY (no `follows`) stays in the world, and still has to know which way the blow went: the two axes of the effect itself, in
+#: the world. FOR PLACES ONLY (`at`). A SPEED IS NEVER BUILT FROM THEM: the engine turns a speed with the effect by itself (`AddVelocity`, whose space is the
+#: effect's own), so a speed made of these is turned twice, and at a quarter turn the dust flies back at the player. A speed is a plain
+#: float3(ahead, to the right, up). `test_no_speed_is_built_from_the_effects_axes` holds it.
+AHEAD, RIGHT = "Engine.Owner.SystemXAxis", "Engine.Owner.SystemYAxis"
+#: DARK RED AND NEVER BLACK: what the simulated sheet of blood (`MI_War_Spray`) is told. That material lights it, so it is told lighter than `BLOOD`, and with
+#: hardly any green or blue: seen, its shaded side is about (64, 5, 4) of 255, its lit one (104, 12, 8) and the wet light on it at most (116, 15, 10)
+#: (`python tools/effect_sheets.py measure`; the coordinating session, 2026-12-31: the brightest place at most (115, 14, 10)).
+OLD_BLOOD = "lerp(float3(0.055, 0.0015, 0.0011), float3(0.071, 0.0020, 0.0014), rand(1.0))"
+#: HOW FAR THE MIDDLE OF A SHEET OF BLOOD STANDS BEYOND THE WOUND, as a share of the sprite's size: its picture's hind edge is half of it behind the
+#: middle and the wound a little inside that edge (`mouth_m` of the sheet's width).
+BLOOD_AHEAD = 0.5 - 0.12 / 3.2
 
 
 def sparks(burst: int, at: str, speed: str, **more) -> dict:
@@ -79,6 +95,22 @@ def drops(burst: int, at: str, speed: str, **more) -> dict:
 
 #: IN A CONE ALONG X, away from the one who struck.
 ON = "float3(1.0, (rand(2.0) - 1.0) * 0.55, (rand(2.0) - 0.7) * 0.5)"
+#: THE WAY A CUT FROM THE RIGHT GOES where it lands before whoever struck: across him to his left, level. X is away from him, Y his right.
+WAY_OF_THE_CUT = "float3(0.0, -1.0, 0.0)"
+#: Which side of the bundle a sliver lies on, -0.5 to 0.5, the same at every reading: it leans to that side.
+SLIVER_SIDE = f"(frac({effects.NUMBER} * 0.37 + 0.19) - 0.5)"
+
+
+def sliver(burst: int, wide: tuple, long: str, beside: float, begins: str, life: tuple, colour: str) -> dict:
+    """Slivers of a blade's hit: single thin pictures along the blade's way (`WAY_OF_THE_CUT`), each facing the camera.
+
+    `long` is its length in metres (words, so that where it lies can follow from it), `beside` how many cm it may lie off the bundle's line,
+    `begins` how many cm along the way its hind end lies from the place struck. One that lies to a side leans to it by up to 7 degrees.
+    """
+    leans = f"normalize({WAY_OF_THE_CUT} + float3((rand(2.0) - 1.0) * 0.03, 0.0, {SLIVER_SIDE} * 0.24 + (rand(2.0) - 1.0) * 0.02))"
+    return {"material": STEEL, "burst": burst, "life": life, "wide": wide, "tall": (100.0, 100.0), "size": f"float2({effects.S}, {effects.S} * {long})", "along": True, "front": True,
+            "at": f"float3((rand(2.0) - 1.0) * {beside:.1f}, 0.0, {SLIVER_SIDE} * {2.0 * beside:.1f}) + {WAY_OF_THE_CUT} * ({begins} + 50.0 * {long})",
+            "speed": f"{leans} * 160.0", "colour": colour, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.25 * {age}"}
 FLAT = "float3(1.0, (rand(2.0) - 1.0) * 0.8, 0.0)"
 
 
@@ -111,6 +143,21 @@ def steel_arc(reach: float, half: float, run: float, count: int, wide: float = 1
 
 
 #: A CUT CAN BE TURNED HALF ROUND for the one from the left, so its height goes from below nought to above it, as `NS_Cut_Demonic`'s does.
+#: WHERE THE SWORD'S BAND RUNS, seen from the one who strikes (+X ahead, +Y to the right): a fleck's place on it, from 80 degrees to the right to 30
+#: to the left. Each fleck has its own place, by its number, and is seen from when the blade has come that far.
+FLECK_SHARE = f"frac({effects.NUMBER} * 0.618034)"
+#: WHAT FLIES OFF THE SWORD'S BAND IS MADE IN THE BAND'S OWN TURN: +X points where the blade's tip is when its fast part begins, and the tip
+#: turns from there toward -Y (`UCataclysmSwingBandComponent::ThrowTheFlecks` turns the effect so, and changes the sides for the cut from
+#: the left). The flecks tear off over the last part of the turn, these degrees on from its beginning.
+FLECK_TURN = f"radians(88.0 + 52.0 * {FLECK_SHARE})"
+#: THE DUST UNDER THE SLIVERS: six pictures, evenly along the middle and the end of the turn and each a little off its place. THE SAME AT
+#: EVERY READING, with no `rand`: its place, its way and the moment it shows are three readings of it, and what fades is read every picture.
+DUST_PLACE = f"(frac(({effects.NUMBER} + 0.5) / 6.0) + (frac({effects.NUMBER} * 0.37 + 0.11) * 0.06 - 0.03))"
+DUST_TURN = f"radians(34.0 + 92.0 * {DUST_PLACE})"
+#: Each is seen from 0.04 s after the blade passed its place, or later. The effect is thrown 0.03 s after the blade became fast, and the
+#: slower of the two cuts (the one from the left, `swing_bands.json`) has its blade at a place this long after that.
+DUST_FROM = f"(0.045 + 0.09 * {DUST_PLACE})"
+
 CUT = {
     "Edge": effects.CUT["Edge"] | {"material": STEEL, "wide": (11, 11), "colour": f"{IRON} * 1.15"},
     "Body": effects.CUT["Heat"] | {"material": STEEL, "wide": (34, 34), "colour": DULL},
@@ -136,9 +183,8 @@ SYSTEMS = {
     "NS_War_Jump": {
         "Kick": {"material": "MI_FX_Dust", "burst": 1, "life": (0.1, 0.1), "wide": (240, 240), "tall": (90, 90), "at": on_the_floor("22.0"), "colour": f"{DUST} * 1.2",
                  "alpha": "0.7 * (1.0 - {age})", "grow": "0.6 + 0.6 * {age}"},
+        # ONE FRONT, the wind of the jump (`generate_skill_effects.one_wave`). Fifty-six clouds that jumped at its edge were a second ring.
         "Runs": dust(30, f"{OUT} * 60.0 + " + on_the_floor("16.0"), f"{OUT} * (1500.0 + rand(260.0))", (100, 170), 0.32, life=(0.35, 0.55), drag=3.3, tall=(40, 70), tilt=14),
-        "Jumps": dust(56, f"{OUT} * (455.0 + rand(60.0)) + " + on_the_floor("10.0"), f"{OUT} * (20.0 + rand(40.0)) + float3(0.0, 0.0, 70.0 + rand(120.0))", (120, 200), 0.6,
-                      after=0.2, life=(0.45, 0.8), falls=-240, drag=1.6, tall=(45, 85), tilt=14),
         "Grit": crumbs(44, f"{OUT} * (450.0 + rand(70.0)) + " + on_the_floor("4.0"), f"{OUT} * rand(50.0) + float3(0.0, 0.0, 130.0 + rand(150.0))", after=0.2, wide=(4, 9)),
     },
     # ------------------------------------------------------------------------------------------------ ANY TRAP AND ANY GADGET
@@ -220,10 +266,74 @@ SYSTEMS = {
     # THE BASIC ATTACK, seen several times a second: a narrow, bright arc, and short white sparks where it met something. A little blood: War shows
     # more of it than the others.
     "NS_War_Cut": CUT,
+    # THE SWORD'S SWING IS A BAND THAT THE GAME SHOWS ITSELF (`tools/swing_bands.py`), and it throws this off the band 0.03 s after its blade
+    # became fast (`CataclysmSwingBand.cpp`). MADE IN THE BAND'S OWN TURN (`FLECK_TURN`), 145 CM OUT, the one who strikes at its middle and the
+    # band's height at nought: the game puts it at the band's height. Nothing falls: a third of a second is too short to be seen falling.
+    # Everything goes with the strip it is on.
+    # FLECKS: 12 grey ones of 4 to 8 cm torn off the outer edge over the last third of the turn, each seen from when the blade passes its
+    # place, flying on the way of the cut and a little outward, unequal, gone within a third of a second.
+    # DUST: ONE SOFT LAYER UNDER THE SLIVERS (the coordinating session, 2026-12-31: the approved line names "grey dust along the blade's
+    # path", and a swing has a soft and a hard layer at once). Six torn pictures of half a metre, a third to a half over each other along
+    # the band's outer half, each seen from 0.04 s after the blade passed it, at most 0.25 opaque, drifting on the way of the cut, gone
+    # 0.35 s after the blade became fast. Placed by hand (`effects.BY_HAND`): a row along an arc, and no cloud of its own.
+    "NS_War_Sword_Dust": {
+        "Flecks": {
+            "material": "MI_FX_Chunk", "burst": 12, "life": (0.26, 0.32), "wide": (3.0, 6.0), "tall": (4.0, 8.0), "along": True, "drag": 2.8, "follows": True,
+            "at": f"float3(cos({FLECK_TURN}), -sin({FLECK_TURN}), 0.0) * (132.0 + rand(22.0)) + float3(0.0, 0.0, rand(24.0) - 12.0)",
+            "speed": f"float3(-sin({FLECK_TURN}), -cos({FLECK_TURN}), 0.0) * (260.0 + rand(520.0)) + float3(cos({FLECK_TURN}), -sin({FLECK_TURN}), 0.0) * (40.0 + rand(150.0))"
+                     " + float3(0.0, 0.0, rand(120.0) - 60.0)",
+            "colour": CHIP, "alpha": f"(Particles.Age < 0.055 + {FLECK_SHARE} * 0.065 ? 0.0 : 1.0) * ({FADES})", "grow": "1.0 - 0.5 * {age}"},
+        "Dust": {
+            "material": "MI_FX_Dust", "burst": 6, "life": (0.32, 0.32), "wide": (48.0, 60.0), "tall": (48.0, 60.0), "drag": 2.0, "follows": True, "behind": True,
+            # THE BAND FALLS ALONG ITS TURN, by 16 to 30 cm, and the effect stands at the height of its last part: the dust begins higher.
+            "at": f"float3(cos({DUST_TURN}), -sin({DUST_TURN}), 0.0) * (116.0 + rand(14.0)) + float3(0.0, 0.0, 14.0 - 22.0 * {DUST_PLACE} + rand(10.0) - 5.0)",
+            "speed": f"float3(-sin({DUST_TURN}), -cos({DUST_TURN}), 0.0) * (50.0 + rand(60.0)) + float3(cos({DUST_TURN}), -sin({DUST_TURN}), 0.0) * (10.0 + rand(20.0))",
+            "colour": DUST,
+            # ITS LIFE IS 0.32 S, so `{{age}} * 0.32` is its age in seconds.
+            "alpha": f"0.25 * saturate(({{age}} * 0.32 - {DUST_FROM}) / 0.03) * pow(saturate((0.32 - {{age}} * 0.32) / (0.29 - {DUST_FROM})), 0.7)",
+            "grow": f"0.8 + 0.4 * {EASE}"}},
     "NS_War_Nick": {
         "Glint": glint("float3(20, 0, 60)", 90.0, follows=True),
         "Sparks": sparks(12, "float3(22.0, 0.0, 58.0)", f"{ON} * (160.0 + rand(260.0))", follows=True),
         "Drops": drops(7, "float3(10.0, 0.0, 40.0)", f"{ON} * (90.0 + rand(150.0)) + float3(0.0, 0.0, 60.0)", follows=True, life=(0.25, 0.45)),
+    },
+    # THE SWORD'S BASIC ATTACK, WHERE THE BLADE MEETS THE BODY: A BUNDLE OF SLIVERS ALONG THE BLADE'S WAY (the drawing accepted on 2026-12-31,
+    # `hit_bundle_3`), and no star, no ball and no round light. Two long slivers of white steel and six short ones, nearly parallel (within
+    # 8 degrees; those that lie to one side lean to that side, so the bundle opens a little ahead), 0.3 to 1.5 m long, up to 12 cm beside
+    # each other, each a single picture that faces the camera and lies along the blow; where they lie over each other their light adds up to
+    # white. Full for 0.05 s, the short ones gone first, all gone at 0.12 s, sliding on a little. Three thin orange ones beside them. Then
+    # the matter flies ON ALONG THE BLOW: orange sparks, two thirds of them within 30 degrees, slowing and falling, the last gone at 0.35 s,
+    # and a few chips of the armor. MADE FOR A CUT FROM THE RIGHT, which crosses before whoever struck to his left (-Y; X is away from
+    # him): the game changes the sides for a cut from the left. IT STANDS BETWEEN THE BODY AND THE CAMERA (its row's last word), so the
+    # body never hides it, and its middle is the place struck.
+    "NS_War_Sword_Struck": {
+        "Long": sliver(2, (2.2, 2.8), f"(1.0 + 0.45 * {FLECK_SHARE})", 1.6, "rand(27.0) - 5.0", (0.11, 0.12), "float3(1.55, 1.68, 1.85) * 2.2"),
+        "Short": sliver(6, (0.9, 2.0), f"(0.3 + 0.6 * {FLECK_SHARE})", 7.0, "rand(75.0) - 30.0", (0.07, 0.12), "float3(1.55, 1.68, 1.85) * (1.0 + rand(1.2))"),
+        "Fringe": sliver(3, (0.7, 1.1), f"(0.3 + 0.5 * {FLECK_SHARE})", 11.0, "rand(50.0) - 15.0", (0.08, 0.12), "float3(1.5, 0.62, 0.18) * 1.3"),
+        "Sparks": sparks(14, f"{WAY_OF_THE_CUT} * rand(40.0)",
+                         f"normalize({WAY_OF_THE_CUT} + float3((rand(2.0) - 1.0) * 0.5, 0.0, (rand(2.0) - 0.4) * 0.5)) * (220.0 + rand(520.0))"),
+        "Chips": crumbs(5, f"{WAY_OF_THE_CUT} * rand(20.0)",
+                        f"normalize({WAY_OF_THE_CUT} + float3((rand(2.0) - 1.0) * 0.6, 0.0, 0.2 + rand(0.6))) * (110.0 + rand(210.0))", CHIP, (3, 6), spin=900, life=(0.2, 0.35)),
+    },
+    # WHAT THE SWORD'S BLOW TEARS OUT OF THE BODY: no glow and no light (the blade's own meeting with it is `NS_War_Sword_Struck`). One sheet of thick blood torn out
+    # the way the blade went (a simulated one), drops that fly on and spots that lie on the floor for under two seconds, splinters of the armor, and
+    # the dust the enemy's feet give up as the blow rocks it. X is away from the one who struck.
+    "NS_War_Sword_Bites": {
+        # ONE SHEET OF SIMULATED BLOOD, 0.9 TO 1.2 M LONG: 3.2 m of picture drawn at about half its size. The picture holds the flight (half a metre long
+        # at once, a metre after a quarter of a second, torn into strings and drops in its second half); the sprite itself hardly moves, and its speed
+        # only says which way it lies. IT DOES NOT FOLLOW THE BODY: the blood has left the wound within a twentieth of a second and flies on where it was
+        # thrown, whatever the body does. Its middle stands `BLOOD_AHEAD` of its size beyond the wound, which is where the sparks start.
+        "Spray": {"material": "MI_War_Spray", "burst": 1, "life": (0.53, 0.59), "wide": (160, 176), "tall": (160, 176),
+                  "at": f"{AHEAD} * {22.0 + BLOOD_AHEAD * 168.0:.1f} + float3(0.0, 0.0, 54.0 + rand(6.0))",
+                  "speed": "float3(40.0, (rand(2.0) - 1.0) * 7.0, 3.0 + rand(5.0))", "drag": 2.0, "along": True, "colour": OLD_BLOOD,
+                  "alpha": "1.0 - {age} * {age} * {age} * {age}", "grow": "1.0 + 0.05 * {age}"},
+        "Drops": drops(14, "float3(10.0, 0.0, 40.0)", f"{ON} * (140.0 + rand(260.0)) + float3(0.0, 0.0, 70.0)", follows=True, life=(0.3, 0.55)),
+        "Spots": {"material": DROP, "burst": 7, "after": 0.22, "life": (1.4, 1.9), "wide": (12, 30), "tall": (9, 20),
+                  "at": f"{AHEAD} * (50.0 + rand(150.0)) + {RIGHT} * ((rand(2.0) - 1.0) * 60.0) + float3(0.0, 0.0, 1.0)", "floor": True,
+                  "tilt": 180, "colour": BLOOD, "alpha": FADES, "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+        "Shed": crumbs(6, "float3(18.0, 0.0, 52.0)", f"{ON} * (110.0 + rand(210.0)) + float3(0.0, 0.0, 50.0 + rand(120.0))", CHIP, (3, 7), follows=True, spin=900),
+        "Rocked": dust(5, "float3(10.0 + rand(30.0), (rand(2.0) - 1.0) * 24.0, 0.0) + " + on_the_floor("16.0"), "float3(70.0 + rand(120.0), (rand(2.0) - 1.0) * 70.0, 10.0 + rand(24.0))", (45, 80), 0.55,
+                       follows=True, life=(0.45, 0.8)),
     },
     # RENDING STRIKE, 300 cm along X: one straight streak at the height of the belly, and dust under the long step.
     "NS_War_Thrust": {
@@ -420,9 +530,16 @@ def instances() -> None:
         fx.save(made)
 
 
+#: NO LEAVES: a simulated cloud drawn small becomes fewer, larger pictures (`generate_skill_effects.massed`).
+SYSTEMS = effects.without_leaves(SYSTEMS)
+
+
 def build() -> None:
     """The shared `build` makes what this list holds, a few in one editor, and says at its end how many are left for the next start."""
-    instances()
+    # ONE OF SEVERAL EDITORS looks after the instances, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`). It makes only what is
+    # missing; an editor that did not take them does not wait for them, so start several only when the instances are there.
+    if effects.claim("WarInstances"):
+        instances()
     effects.SYSTEMS = SYSTEMS
     effects.build()
 

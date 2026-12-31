@@ -34,14 +34,14 @@ namespace CataclysmWarPaintFile
 	/** So long it takes to crumble after its end, as the material has it. */
 	constexpr float CrumblesSeconds = 0.5f;
 
-	void TakeOffWhenOver(UWorld& World, TWeakObjectPtr<UMeshComponent> Mesh, TWeakObjectPtr<UMaterialInstanceDynamic> Paint, const float Seconds)
+	void TakeOffWhenOver(UWorld& World, TWeakObjectPtr<UMeshComponent> Mesh, FCataclysmLayerPaint Paint, const float Seconds)
 	{
 		FTimerHandle Once;
 		World.GetTimerManager().SetTimer(Once, FTimerDelegate::CreateLambda([Mesh, Paint]()
 		{
 			// PUT ON AGAIN MEANWHILE, it ends later, and the later call has a timer of its own.
-			if (Mesh.IsValid() && Paint.IsValid() && Mesh->GetWorld()
-				&& Mesh->GetWorld()->GetTimeSeconds() + 0.02 >= Paint->K2_GetScalarParameterValue(TEXT("Ends")) + CrumblesSeconds)
+			if (Mesh.IsValid() && Paint && Mesh->GetWorld()
+				&& Mesh->GetWorld()->GetTimeSeconds() + 0.02 >= Paint.K2_GetScalarParameterValue(TEXT("Ends")) + CrumblesSeconds)
 			{
 				UCataclysmBodyLayers::TakeOff(*Mesh, StripeWhy);
 			}
@@ -126,21 +126,21 @@ bool FCataclysmWarPaint::Stripe(const AActor& On, const float Seconds)
 		return false;
 	}
 	const bool bLiesThere = UCataclysmBodyLayers::Has(*Mesh, StripeWhy);
-	UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Mesh, *Material, StripeWhy);
+	const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Mesh, *Material, StripeWhy);
 	if (!Paint)
 	{
 		return false;
 	}
 	const float Now = World->GetTimeSeconds();
-	const float Ends = bLiesThere ? FMath::Max(Paint->K2_GetScalarParameterValue(TEXT("Ends")), Now + Seconds) : Now + Seconds;
+	const float Ends = bLiesThere ? FMath::Max(Paint.K2_GetScalarParameterValue(TEXT("Ends")), Now + Seconds) : Now + Seconds;
 	if (!bLiesThere)
 	{
-		Paint->SetScalarParameterValue(TEXT("From"), Now);
-		Paint->SetScalarParameterValue(TEXT("Middle"), Its->Middle);
-		Paint->SetScalarParameterValue(TEXT("Half"), Its->Half);
-		Paint->SetScalarParameterValue(TEXT("WideCm"), Its->WideCm);
+		Paint.SetScalarParameterValue(TEXT("From"), Now);
+		Paint.SetScalarParameterValue(TEXT("Middle"), Its->Middle);
+		Paint.SetScalarParameterValue(TEXT("Half"), Its->Half);
+		Paint.SetScalarParameterValue(TEXT("WideCm"), Its->WideCm);
 	}
-	Paint->SetScalarParameterValue(TEXT("Ends"), Ends);
+	Paint.SetScalarParameterValue(TEXT("Ends"), Ends);
 	TakeOffWhenOver(*World, Mesh, Paint, Ends - Now + CrumblesSeconds);
 	return true;
 }
@@ -202,12 +202,12 @@ int32 FCataclysmWarPaint::Dent(const AActor& Bearer)
 		return 0;
 	}
 	const bool bDentedBefore = UCataclysmBodyLayers::Has(*Shield, DentsWhy);
-	UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Shield, *Material, DentsWhy);
+	const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Shield, *Material, DentsWhy);
 	if (!Paint)
 	{
 		return 0;
 	}
-	const int32 Has = FMath::Min((bDentedBefore ? FMath::RoundToInt32(Paint->K2_GetScalarParameterValue(TEXT("Dents"))) : 0) + 1, MostDents);
+	const int32 Has = FMath::Min((bDentedBefore ? FMath::RoundToInt32(Paint.K2_GetScalarParameterValue(TEXT("Dents"))) : 0) + 1, MostDents);
 	// A SHIELD IS FLAT: its thinnest side is the way it faces, whatever way its model was made.
 	const FBoxSphereBounds Bounds = Shield->GetStaticMesh()->GetBounds();
 	const FVector Size = Bounds.BoxExtent;
@@ -215,12 +215,12 @@ int32 FCataclysmWarPaint::Dent(const AActor& Bearer)
 	FVector Across = FVector::ZeroVector, Up = FVector::ZeroVector;
 	Across[(Thin + 1) % 3] = 1.0;
 	Up[(Thin + 2) % 3] = 1.0;
-	Paint->SetVectorParameterValue(TEXT("Middle"), FLinearColor(Bounds.Origin));
-	Paint->SetVectorParameterValue(TEXT("Across"), FLinearColor(Across));
-	Paint->SetVectorParameterValue(TEXT("Up"), FLinearColor(Up));
-	Paint->SetScalarParameterValue(TEXT("Wide"), Size[(Thin + 1) % 3]);
-	Paint->SetScalarParameterValue(TEXT("High"), Size[(Thin + 2) % 3]);
-	Paint->SetScalarParameterValue(TEXT("Dents"), Has);
+	Paint.SetVectorParameterValue(TEXT("Middle"), FLinearColor(Bounds.Origin));
+	Paint.SetVectorParameterValue(TEXT("Across"), FLinearColor(Across));
+	Paint.SetVectorParameterValue(TEXT("Up"), FLinearColor(Up));
+	Paint.SetScalarParameterValue(TEXT("Wide"), Size[(Thin + 1) % 3]);
+	Paint.SetScalarParameterValue(TEXT("High"), Size[(Thin + 2) % 3]);
+	Paint.SetScalarParameterValue(TEXT("Dents"), Has);
 	if (!bDentedBefore)
 	{
 		TakeDentsOutWhenSpent(&Bearer, Shield, Shield->GetStaticMesh());

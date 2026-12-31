@@ -9,9 +9,13 @@
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmWalkingGraveCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Engine/SkeletalMesh.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
+#include "Tests/CataclysmTestSkip.h"
 
 /** Death's large one, in the Void Nexus's round room, 18 m to its wall. 2026-12-24. */
 namespace CataclysmWalkingGraveTest
@@ -118,6 +122,19 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveCoffinsTest, "Cataclysm.WalkingGrave.
 		return false;
 	}
 	ACataclysmGravesCoffin* const Coffin = One->FallenCoffins[0].Get();
+	// ON THE FLOOR WHERE THE MOVEMENT OF ITS FALL ENDS, and off the hill's back.
+	const FVector Off = One->GetActorTransform().InverseTransformVector(Coffin->GetActorLocation() - One->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("**the first lies 1.3 m ahead and 2.4 m to its left: %s**"), *Off.ToCompactString()),
+			 FMath::IsNearlyEqual(Off.X, FGrave::CoffinPlaces[0].AheadCm, 1.0) && FMath::IsNearlyEqual(Off.Y, FGrave::CoffinPlaces[0].RightCm, 1.0));
+	if (One->GetMesh()->GetSkeletalMeshAsset())
+	{
+		TestTrue(TEXT("**and is not on its back any more**"), One->GetMesh()->IsBoneHiddenByName(TEXT("coffin_0")));
+		TestFalse(TEXT("CONTROL: the next still is"), One->GetMesh()->IsBoneHiddenByName(TEXT("coffin_1")));
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("without its body no coffin is hidden on it"));
+	}
 	Fight.Pass(One, 0.6f);
 	TestEqual(TEXT("**nobody climbs out while it falls**"), Coffin->Released.Num(), 0);
 	Fight.Pass(One, 0.2f);
@@ -134,7 +151,9 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveCoffinsTest, "Cataclysm.WalkingGrave.
 		TestTrue(TEXT("**worth nothing**"), Each->bDiesUnpaid && Each->bRaisedByARule);
 		TestTrue(TEXT("**as bodies and not as heaps**"), Each->WhatItIs() == FUnburied::EIs::Up);
 		TestTrue(TEXT("**doing nothing while they climb**"), Each->IsClimbing() && Each->TakesNoHostileAction());
-		TestTrue(TEXT("beside their coffin"), FVector::Dist2D(Each->GetActorLocation(), Coffin->GetActorLocation()) < 60.0);
+		const double Beside = FVector::Dist2D(Each->GetActorLocation(), Coffin->GetActorLocation());
+		TestTrue(FString::Printf(TEXT("**beside their coffin, clear of its side: %.0f cm**"), Beside), Beside > 70.0 && Beside < 120.0);
+		TestTrue(TEXT("**drawn in it as they begin**"), FVector::Dist2D(Each->GetMesh()->GetComponentLocation(), Coffin->GetActorLocation()) < 10.0);
 		for (float Passed = 0.0f; Passed < FUnburied::GoesUnderSeconds + 0.3f; Passed += 0.05f)
 		{
 			Each->Tick(0.05f);
@@ -145,6 +164,8 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveCoffinsTest, "Cataclysm.WalkingGrave.
 			Each->Tick(0.05f);
 		}
 		TestFalse(TEXT("**after a second they stand**"), Each->IsClimbing());
+		TestTrue(TEXT("**and are drawn where they stand**"),
+				 Each->GetMesh()->GetRelativeLocation().Equals(FVector(0.0, 0.0, -FCataclysmVoidBodies::Unburied().CapsuleHalfHeightCm), 0.5));
 	}
 
 	LeaveIt(One, 1.0f);
@@ -195,7 +216,7 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveLeftBehindTest, "Cataclysm.WalkingGra
 		return false;
 	}
 	const FVector Middle = Fight.Room.At(0.0, 0.0, 0.0);
-	const TWeakObjectPtr<ACataclysmGravesCoffin> Coffin = ACataclysmGravesCoffin::Fall(Fight.Room.World, Middle, FVector::ForwardVector);
+	const TWeakObjectPtr<ACataclysmGravesCoffin> Coffin = ACataclysmGravesCoffin::Fall(Fight.Room.World, /*Which=*/0, Middle, FVector::ForwardVector);
 	const TWeakObjectPtr<ACataclysmNailersNail> Nail = ACataclysmNailersNail::Throw(Fight.Room.World, Middle + FVector(0.0, 0.0, 200.0), Middle);
 	TestTrue(TEXT("set-up: a coffin that is falling and a nail"), Coffin.IsValid() && Nail.IsValid());
 	UCataclysmFloorContents::ClearTheFloor(*Fight.Room.World);
@@ -204,26 +225,121 @@ CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveLeftBehindTest, "Cataclysm.WalkingGra
 	return true;
 }
 
-CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveSwitchTest, "Cataclysm.WalkingGrave.NoneIsOnAFloorWhileItsSwitchIsOffAndNeverOnTheFirst")
+CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveSeenTest, "Cataclysm.WalkingGrave.ItsFallBreaksTheFloorAllRoundItAndItsLaneIsTornOpenToItsEnd")
+{
+	using namespace CataclysmWalkingGraveTest;
+	FNexusFight Fight(*this);
+	FGrave* One = StandOne<FGrave>(*this, Fight, 180.0, 700.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	const FVector Stands = One->GetActorLocation();
+	PutThePlayerBefore(Fight, One, 400.0, 0.0);
+	One->BeginEnemyAbilityWindUp(FGrave::FallAbility, Fight.Player);
+	One->UseEnemyAbility(FGrave::FallAbility, Fight.Player, Fight.Player->GetActorLocation());
+	int32 ToTheLeft = 0;
+	int32 ToTheRight = 0;
+	for (const FGrave::FThrownUp& Each : One->ThrownUpByItsBlow)
+	{
+		const FVector Off = Each.At - Stands;
+		TestTrue(TEXT("**what its fall throws up is before its middle and in its circle**"), Off.X >= 0.0 && Off.Size2D() <= 490.0);
+		ToTheLeft += Off.Y < -50.0 ? 1 : 0;
+		ToTheRight += Off.Y > 50.0 ? 1 : 0;
+	}
+	TestTrue(FString::Printf(TEXT("**on both sides: %d and %d**"), ToTheLeft, ToTheRight), ToTheLeft >= 3 && ToTheRight >= 3);
+
+	Fight.Pass(One, 1.5f);
+	PutThePlayerBefore(Fight, One, 600.0, 0.0);
+	One->BeginEnemyAbilityWindUp(FGrave::GraveAbility, Fight.Player);
+	One->UseEnemyAbility(FGrave::GraveAbility, Fight.Player, Fight.Player->GetActorLocation());
+	double Nearest = TNumericLimits<double>::Max();
+	double Furthest = 0.0;
+	for (const FGrave::FThrownUp& Each : One->ThrownUpByItsBlow)
+	{
+		const FVector Off = Each.At - Stands;
+		TestTrue(TEXT("**all of it in the lane**"), FMath::Abs(Off.Y) <= FGrave::GraveHalfWidthCm);
+		Nearest = FMath::Min(Nearest, Off.X);
+		Furthest = FMath::Max(Furthest, Off.X);
+	}
+	TestTrue(FString::Printf(TEXT("**from its hands on, and to near its end: %.0f to %.0f cm**"), Nearest, Furthest), Nearest > 100.0 && Furthest > 700.0);
+
+	// AS LARGE AS THE LADDER MAKES IT, and never too large for what a floor sets down.
+	for (int32 Rung = 0; Rung <= ACataclysmEnemyCharacter::FirstBossRarityStep; ++Rung)
+	{
+		One->SetRarityStep(Rung);
+		TestTrue(FString::Printf(TEXT("**on rung %d it is %.0f cm to each side**"), Rung, One->GetSimpleCollisionRadius()),
+				 One->GetSimpleCollisionRadius() <= FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
+	}
+	TestTrue(TEXT("CONTROL: it does grow"), One->GetSimpleCollisionRadius() > 1.1f * FGrave::BodyRadiusCm);
+	return true;
+}
+
+CATACLYSM_GRAVE_TEST(FCataclysmWalkingGraveSwitchTest, "Cataclysm.WalkingGrave.DeathsFloorsHoldItWhereItHasRoomAndNeverTheFirst")
 {
 	using namespace CataclysmWalkingGraveTest;
 	using ECreature = ECataclysmDungeonCreature;
-	TestFalse(TEXT("**it waits for its body**"), FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced);
-	const TMap<ECreature, int32> Now = WhatFloorsHold(ECataclysmType::Death, /*FloorNumber=*/2);
-	TestFalse(TEXT("**no Walking Grave**"), Now.Contains(ECreature::WalkingGrave));
+	TestTrue(TEXT("**it has its body and is placed**"), FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced);
+	TMap<ECreature, int32> Now;
+	{
+		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced, false);
+		Now = WhatFloorsHold(ECataclysmType::Death, /*FloorNumber=*/2);
+	}
+	TestFalse(TEXT("**switched off there is no Walking Grave**"), Now.Contains(ECreature::WalkingGrave));
 	TestTrue(TEXT("CONTROL: the floors hold Abyssal Wardens"), Now.Contains(ECreature::AbyssalWarden));
 	{
-		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced, true);
 		TMap<ECreature, int32> Held = WhatFloorsHold(ECataclysmType::Death, /*FloorNumber=*/2);
-		TestTrue(TEXT("**switched on it takes the Abyssal Warden's place**"),
-				 Held.Contains(ECreature::WalkingGrave) && !Held.Contains(ECreature::AbyssalWarden));
-		int32 Many = 0;
-		Held.RemoveAndCopyValue(ECreature::WalkingGrave, Many);
-		Held.Add(ECreature::AbyssalWarden, Many);
-		TestTrue(TEXT("as many as there were, and nobody else's"), Held.OrderIndependentCompareEqual(Now));
+		TestTrue(TEXT("**it takes the Abyssal Warden's place**"), Held.Contains(ECreature::WalkingGrave) && !Held.Contains(ECreature::AbyssalWarden));
+		// WHERE IT HAS NO ROOM A PALLBEARER STANDS THERE. How many join either follows from where they stand.
+		const auto InThatPlace = [](const TMap<ECreature, int32>& Of)
+		{ return Of.FindRef(ECreature::WalkingGrave) + Of.FindRef(ECreature::AbyssalWarden) + Of.FindRef(ECreature::Pallbearer); };
+		const int32 Before = InThatPlace(Now);
+		const int32 After = InThatPlace(Held);
+		TestTrue(FString::Printf(TEXT("**as many as there were: %d against %d, %d of them Graves for %d Wardens**"), After, Before,
+								 Held.FindRef(ECreature::WalkingGrave), Now.FindRef(ECreature::AbyssalWarden)),
+				 FMath::Abs(After - Before) <= Before / 20 && Held.FindRef(ECreature::WalkingGrave) <= Now.FindRef(ECreature::AbyssalWarden));
 		TestTrue(TEXT("**and the first floor holds none, but what it held**"),
 				 WhatFloorsHold(ECataclysmType::Death, /*FloorNumber=*/1).OrderIndependentCompareEqual(Now));
 	}
+	// AND EVERY ONE OF THEM HAS SIX METRES OF FLOOR TO EACH SIDE OF ITS CELL.
+	FCataclysmFloorBrief Brief;
+	Brief.FloorNumber = 2;
+	Brief.Cataclysm = ECataclysmType::Death;
+	int32 Seen = 0;
+	int32 Narrow = 0;
+	int32 NotItsMiddle = 0;
+	int32 Floors = 0;
+	int32 Everybody = 0;
+	int32 Unburied = 0;
+	for (int32 Seed = 11; Seed < 31; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = CataclysmVoidNexusTest::NexusPlan(Seed, 2, ECataclysmFloorLayout::Halls);
+		const FCataclysmFloorPopulation Held = Plan.IsBuilt() ? FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief) : FCataclysmFloorPopulation();
+		Floors += Held.Enemies.IsEmpty() ? 0 : 1;
+		Everybody += Held.Enemies.Num();
+		Unburied += Held.HowMany(ECreature::Unburied);
+		for (const FCataclysmEnemyPlacement& Enemy : Held.Enemies)
+		{
+			if (Enemy.Creature != ECreature::WalkingGrave)
+			{
+				continue;
+			}
+			++Seen;
+			bool bRoom = true;
+			for (int32 Which = 0; Which < 9; ++Which)
+			{
+				bRoom &= Plan.IsFloor(Enemy.Cell + FIntPoint(Which % 3 - 1, Which / 3 - 1));
+			}
+			Narrow += bRoom ? 0 : 1;
+			NotItsMiddle += Held.PackSites[Enemy.Pack] == Enemy.Cell ? 0 : 1;
+		}
+	}
+	TestTrue(TEXT("set-up: some were placed"), Seen > 0);
+	AddInfo(FString::Printf(TEXT("A second floor of Death's holds %d creatures, %d of them Unburied and %.1f Walking Graves, over %d floors"),
+							Everybody / FMath::Max(1, Floors), Unburied / FMath::Max(1, Floors), static_cast<float>(Seen) / FMath::Max(1, Floors), Floors));
+	TestEqual(FString::Printf(TEXT("**none of %d stands where it has less than 4 m beside its body**"), Seen), Narrow, 0);
+	// WHERE MORALE BREAK BRINGS A GROUP BACK, and what the next group keeps its distance from.
+	TestEqual(TEXT("**and each stands on its group's recorded middle**"), NotItsMiddle, 0);
 	TestTrue(TEXT("it has its class"),
 			 ACataclysmDungeonGameMode::ClassFor(ECreature::WalkingGrave) == ACataclysmWalkingGraveCharacter::StaticClass());
 	TestNotNull(TEXT("its fall a clip"), FCataclysmVoidBodies::WalkingGrave().ClipOf(TEXT("Falls Forward")));

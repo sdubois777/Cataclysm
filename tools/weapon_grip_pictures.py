@@ -34,7 +34,7 @@ FOLDER, TRIALS = "CATACLYSM_GRIP_FOLDER", "CATACLYSM_GRIP_TRIALS"
 PACK = "/Game/Medieval_Weapons/Meshes/VOL2/"
 MESHES = {"Weapon_Axe": "SM_Axe", "Weapon_Greataxe": "SM_Axe", "Weapon_Spear": "SM_Spear", "Weapon_Staff": "SM_Staff",
           "Weapon_Shield": "SM_Shield_1", "Weapon_Crossbow": "SM_Crossbow", "Weapon_Two_Handed_Crossbow": "SM_Crossbow",
-          "Weapon_Sword": "SM_Sword_1", "Weapon_Wand": "/Game/Models/Weapons/SM_Weapon_Wand",
+          "Weapon_Sword": "/Game/Models/Weapons/Sword/SM_Weapon_Sword", "Weapon_Wand": "/Game/Models/Weapons/SM_Weapon_Wand",
           "Weapon_Whip": "/Game/Models/Weapons/SM_Weapon_Whip"}
 MANNEQUIN = "/Game/Characters/Mannequins/"
 #: The clip and how far into it, in seconds.
@@ -52,7 +52,12 @@ BOTH_HANDS = ("Weapon_Two_Handed_Crossbow", "Weapon_Spear")
 
 
 def path_of(base: str) -> str:
-    """Our own models name their whole path; the others lie in the pack."""
+    """Our own models name their whole path; the others lie in the pack. A base not named above is one with a model after its own row's name."""
+    if base not in MESHES:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))          # the editor does not look here by itself
+        import item_pictures
+
+        return "/".join(item_pictures.model_for(base, item_pictures.rows()))
     return MESHES[base] if MESHES[base].startswith("/") else PACK + MESHES[base]
 
 
@@ -64,7 +69,7 @@ def first_trials() -> list[dict]:
         how = how or {"turn": [0, 0, 0]}
         trials.append({"base": base, "hand": hand, "name": name, "scale": scale, "point": list(point), **how})
 
-    add("Weapon_Sword", "as today, to compare", 1.0, (0, 0, 69.5), turn=[0, 0, 180])
+    add("Weapon_Sword", "as today, to compare", 1.0)
     for base, scale in (("Weapon_Axe", 1.0), ("Weapon_Greataxe", 1.75)):
         add(base, "at the mesh's origin", scale)
         add(base, "lower on the shaft", scale, (0, 0, -8))
@@ -221,7 +226,7 @@ def in_the_editor() -> None:
     trials = json.loads(pathlib.Path(os.environ[TRIALS]).read_text(encoding="utf-8"))
     studio = Studio()
     sockets = {name: studio.pose(name) for name in POSES}
-    absent = [base for base in MESHES if not unreal.EditorAssetLibrary.does_asset_exist(path_of(base))]
+    absent = [base for base in {trial["base"] for trial in trials} if not unreal.EditorAssetLibrary.does_asset_exist(path_of(base))]
     figures = [f"NOT PHOTOGRAPHED: {base}, because {path_of(base)} is not in this checkout" for base in absent]
     shown = None
     for pose, hands in sockets.items():
@@ -238,7 +243,7 @@ def in_the_editor() -> None:
             chest, wrist = unreal.Vector(0, 0, 95), hands[hand].translation
             side = 1 if hand == "L" else -1
             left = hands["L"].translation
-            studio_views = (("left hand", left, (90, 110, 50)),) if trial["base"] in BOTH_HANDS else ()
+            studio_views = (("left hand", left, (90, 110, 50)),) if trial["base"] in BOTH_HANDS or trial.get("both_hands") else ()
             for view, at, away in (*studio_views, ("game", chest, (side * 140, 230, 330)), ("front", chest, (0, 430, 30)),
                                    ("side", chest, (side * 430, 0, 30)), ("hand", wrist, (side * 90, 110, 50))):
                 studio.shoot(at, away, folder, f"{number:03d}_{pose}_{view}.png")
@@ -258,7 +263,7 @@ def sheets(folder: pathlib.Path, trials: list[dict]) -> list[pathlib.Path]:
 
     made = []
     for number, trial in enumerate(trials):
-        views = ["game", "front", "side", "hand"] + (["left hand"] if trial["base"] in BOTH_HANDS else [])
+        views = ["game", "front", "side", "hand"] + (["left hand"] if trial["base"] in BOTH_HANDS or trial.get("both_hands") else [])
         poses = [pose for pose in POSES if (folder / f"{number:03d}_{pose}_hand.png").is_file()]
         if not poses:
             continue

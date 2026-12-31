@@ -1,6 +1,7 @@
 """`tools/skill_film.py`: what it refuses, and the films it joins from pictures. No game is started."""
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import shutil
@@ -175,3 +176,56 @@ def test_no_weapon_of_a_damage_type_has_its_scenes_in_two_files():
     assert ("Demonic", "Warhammer") in given
     assert ("War", "Whip") in given
     assert sorted(given) == sorted(set(given))
+
+
+def test_a_list_may_give_the_player_a_look_and_start_engine_plug_ins(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(skill_film, "play", lambda *all_of_it: asked.append(all_of_it[-1]) or "")
+    skill_film.run_parts(ROOT, tmp_path / "plain", a_list())
+    assert not any("Look" in one or "EnablePlugins" in one for one in asked)
+    del asked[:]
+    look = "WomanC,164,0.7,-0.3,M_TwistedBraids,SoftBlack,,Tone6,Brown"
+    skill_film.run_parts(ROOT, tmp_path / "worn", a_list(look=look, plugins=["MetaHumanCharacter", "MetaHumanCrowd"]))
+    assert len(asked) == 2
+    assert all(one.endswith(f" -CataclysmSkillFilmLook={look} -EnablePlugins=MetaHumanCharacter,MetaHumanCrowd") for one in asked)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed here")
+def test_a_run_whose_log_says_a_material_is_drawn_grey_fails(tmp_path, monkeypatch, capsys):
+    said = ["SKILL FILM: done"]
+
+    def play(root, folder, modes, takes, more):
+        for mode in modes:
+            for n in range(20):
+                Image.new("RGB", (640, 360), (9, n, 0)).save(folder / mode / takes / f"{n:04d}.png")
+        return "\n".join(said)
+
+    monkeypatch.setattr(skill_film, "play", play)
+    assert skill_film.run_parts(ROOT, tmp_path / "clean", a_list()) == 0, "CONTROL: the same run with a clean log passes"
+    said.append("LogMaterial: Warning: Material MI_ManB_Head_Tone8 missing usage flag MorphTargets, drawn with the default material")
+    assert skill_film.run_parts(ROOT, tmp_path / "grey", a_list()) == 1
+    assert "1 lines of the log say that a material is drawn grey" in capsys.readouterr().out
+    assert skill_film.grey_materials("LogShaders: Error: Failed to compile Material /Game/PlayerBodies/Epic/M_Skin for platform") != []
+    assert skill_film.grey_materials("SKILL FILM: done") == []
+
+
+def test_the_films_of_the_player_in_play_ask_for_scenes_and_seconds_the_game_has():
+    text = COMMAND.read_text(encoding="utf-8")
+    scene = text[text.index("TArray<FTake> InPlay("):text.index("bool LookAsked(")]
+    lasts = {"in_play": float(re.search(r"Whole\.Seconds = ([\d.]+)f;", scene).group(1)),
+             "in_play_near": float(re.search(r"Near\.Seconds = ([\d.]+)f;", scene).group(1))}
+    assert 'Whole.Name = TEXT("in_play");' in scene and 'Near.Name = TEXT("in_play_near");' in scene
+    films = sorted((ROOT / "tools" / "skill_films").glob("player_in_play_*.json"))
+    assert [one.stem for one in films] == ["player_in_play_man", "player_in_play_woman"]
+    for one in films:
+        film = json.loads(one.read_text(encoding="utf-8"))
+        # NINE VALUES, as `LookAsked` in the game reads them; the first names the face and so the sex.
+        assert len(film["look"].split(",")) == 9, one.name
+        assert film["look"].split(",")[0].startswith("Woman" if "woman" in one.stem else "Man")
+        assert film["file"] == one.stem
+        # WITHOUT THE BOUGHT BODIES, and with the plug-ins the looks' materials still lie in.
+        assert film["own_bodies"] is True and film["plugins"] == ["MetaHumanCharacter", "MetaHumanCrowd"]
+        assert {part["take"] for part in film["parts"]} == set(lasts)
+        for part in film["parts"]:
+            assert part["mode"] == "after" and 0 <= part["from"] < part["to"] <= lasts[part["take"]], (one.name, part["take"])
+        assert sum(skill_film.seconds_shown(part) for part in film["parts"]) <= film["at_most"]

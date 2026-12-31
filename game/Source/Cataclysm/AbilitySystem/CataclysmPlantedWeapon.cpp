@@ -279,7 +279,7 @@ void ACataclysmPlantedWeapon::ShowAs(const FGameplayTagContainer& InSkillTags, F
 		return;
 	}
 	float Scale = 1.0f;
-	const FName Base = MakeItsModel(InSkillTags, Scale);
+	const FName Base = MakeItsModel(UCataclysmWeaponMeshes::WornAs(Whose, UCataclysmBuriedWeapon::WeaponBaseFor(InSkillTags), SkillRow), Scale);
 	if (!Base.IsNone())
 	{
 		// WITH ITS POINT IN THE FLOOR before the user, where both hands have driven it, and its hilt leaning back a little.
@@ -323,12 +323,11 @@ void ACataclysmPlantedWeapon::GlowTheCracks(float Share) const
 	}
 }
 
-FName ACataclysmPlantedWeapon::MakeItsModel(const FGameplayTagContainer& InSkillTags, float& OutScale)
+FName ACataclysmPlantedWeapon::MakeItsModel(FName Base, float& OutScale)
 {
 	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, for the reason
 	// `UCataclysmBuriedWeapon::DrawWeaponIn` gives: `MeshFor` warns each time.
 	static TSet<FName> BasesWithNoMesh;
-	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(InSkillTags);
 	if (Base.IsNone() || BasesWithNoMesh.Contains(Base) || !Anchor)
 	{
 		return NAME_None;
@@ -357,10 +356,10 @@ FName ACataclysmPlantedWeapon::MakeItsModel(const FGameplayTagContainer& InSkill
 	return Base;
 }
 
-bool ACataclysmPlantedWeapon::DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom)
+bool ACataclysmPlantedWeapon::DrawLying(FName Base, const FVector& CameFrom)
 {
 	float Scale = 1.0f;
-	if (MakeItsModel(InSkillTags, Scale).IsNone())
+	if (MakeItsModel(Base, Scale).IsNone())
 	{
 		return false;
 	}

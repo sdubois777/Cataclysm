@@ -29,8 +29,11 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr const TCHAR* DeviceHolds = TEXT("/Game/Effects/Systems/Skills/NS_War_Device_Holds.NS_War_Device_Holds");
 	constexpr const TCHAR* SweepHalf = TEXT("/Game/Effects/Systems/Skills/NS_War_Half.NS_War_Half");
 	constexpr const TCHAR* SweepRound = TEXT("/Game/Effects/Systems/Skills/NS_War_Round.NS_War_Round");
-	constexpr const TCHAR* Cut = TEXT("/Game/Effects/Systems/Skills/NS_War_Cut.NS_War_Cut");
 	constexpr const TCHAR* Nick = TEXT("/Game/Effects/Systems/Skills/NS_War_Nick.NS_War_Nick");
+	/** Where the Sword's basic attack bites, its own since 2026-12-30: blood torn out the way the blade went, and spots that lie. */
+	constexpr const TCHAR* Bites = TEXT("/Game/Effects/Systems/Skills/NS_War_Sword_Bites.NS_War_Sword_Bites");
+	/** Where its blade meets the body, since 2026-12-31: a bundle of slivers along the blade's way, and sparks that fly on along it. */
+	constexpr const TCHAR* Struck = TEXT("/Game/Effects/Systems/Skills/NS_War_Sword_Struck.NS_War_Sword_Struck");
 	constexpr const TCHAR* Thrust = TEXT("/Game/Effects/Systems/Skills/NS_War_Thrust.NS_War_Thrust");
 	constexpr const TCHAR* Torn = TEXT("/Game/Effects/Systems/Skills/NS_War_Torn.NS_War_Torn");
 	constexpr const TCHAR* Storm = TEXT("/Game/Effects/Systems/Skills/NS_War_Storm.NS_War_Storm");
@@ -53,7 +56,6 @@ namespace CataclysmSkillVisualsWarFile
 
 	// HOW LARGE EACH IS AT SCALE ONE: what it is built with in that script.
 	constexpr float BodyCm = 180.0f;
-	constexpr float CutLengthCm = 150.0f;
 	constexpr float ThrustLengthCm = 300.0f;
 	constexpr float StormLengthCm = 300.0f;
 	constexpr float TrailLengthCm = 400.0f;
@@ -69,9 +71,14 @@ namespace CataclysmSkillVisualsWarFile
 	constexpr float HoldsRadiusCm = 800.0f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
-		// THE SWORD, a trained hand. Its basic attack is seen several times a second: a narrow, bright arc and a few white sparks.
-		{TEXT("War_Sword_Basic"), EMoment::Way, Cut, ESize::Length, CutLengthCm, 2},
-		{TEXT("War_Sword_Basic"), EMoment::Hit, Nick, ESize::Body, BodyCm, StruckAtOnce},
+		// THE SWORD, a trained hand. Its basic attack is seen several times a second: ONE BAND ALONG THE BLADE'S PATH and grey flecks off it,
+		// WHICH ARE NO ROW HERE: the band goes by the clip's time and begins before the blow lands, so the player's own component shows both
+		// (`CataclysmSwingBand.h`). Until 2026-12-31 its `Way` was `NS_War_Cut`, played at the blow. What it meets, white sparks and blood, is below.
+		{TEXT("War_Sword_Basic"), EMoment::Hit, Bites, ESize::Body, BodyCm, StruckAtOnce},
+		// WHERE THE BLADE MEETS THE BODY: a bundle of slivers along the blade's way, between the body and the camera so that no body hides it,
+		// and as large on the screen whatever it struck. The sides of both rows change places for a cut from the left (`DrawItsOwnEffects`).
+		{TEXT("War_Sword_Basic"), EMoment::Hit, Struck, ESize::Body, BodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/false,
+		 /*bBeforeTheBody=*/true},
 
 		// Combat Stance: the blade is slapped on the small shield, and at each attack sparks jump from its rim. THOSE ARE SPAWNED IN `CataclysmWarLooks.cpp`,
 		// because only that knows where the rim is: on the small shield, or on the one that is in the hand already.

@@ -25,6 +25,9 @@ struct FCataclysmForgeEntry
 	/** The piece's name alone, "Quality Helm", drawn in its rarity's colour. */
 	FString Name;
 
+	/** Its base, whose picture stands at the row's left (`FCataclysmItemPictures`); none draws no picture. 2026-12-31. */
+	FName Base;
+
 	/** Its slot and level, drawn at the row's right in grey: "Head +2". */
 	FString Where;
 

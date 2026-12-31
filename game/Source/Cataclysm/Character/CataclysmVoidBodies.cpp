@@ -271,19 +271,33 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::Unburied()
 {
 	static const FCataclysmVoidBody Body = []
 	{
-		// THE HUSK OF THE PLAYER'S OWN DEAD UNTIL ITS OWN IS MADE. It walks on legs, which this one has not.
 		FCataclysmVoidBody One;
-		One.bStandsIn = true;
-		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_Husk.SK_Husk");
-		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
-		One.Idle = TEXT("AS_Husk_Waits");
-		One.Walk = TEXT("AS_Husk_Lurches");
-		One.Death = TEXT("AS_Husk_FallsApart");
-		One.Attacks = {{TEXT("Comes Up"), TEXT("AS_Husk_Rises"), 0.6f}};
-		One.Swings = {{TEXT("Claw"), TEXT("AS_Husk_Strikes"), 0.4f}, {TEXT("Claw"), TEXT("AS_Husk_Strikes"), 0.4f}};
-		One.MeshScale = 0.6f;
-		One.CapsuleRadiusCm = 30.0f;
-		One.CapsuleHalfHeightCm = 50.0f;
+		One.MeshPath = TEXT("/Game/Creatures/Unburied/SK_Unburied.SK_Unburied");
+		One.AnimationFolder = TEXT("/Game/Creatures/Unburied/Clips");
+		One.Idle = TEXT("Idle");
+		One.Walk = TEXT("Crawl");
+		One.WalkSpeedCmPerSecond = 150.0f;
+		One.LoopBlendSeconds = 0.15f;
+		One.Afraid = TEXT("Flee");
+		One.AfraidSpeedCmPerSecond = 260.0f;
+		One.Death = TEXT("Death_Down");
+		One.OtherDeath = TEXT("Death_Back");
+		One.Struck[0] = TEXT("Struck_Front");
+		One.Struck[1] = TEXT("Struck_Back");
+		One.Struck[2] = TEXT("Struck_Left");
+		One.Struck[3] = TEXT("Struck_Right");
+		One.Stunned = TEXT("Stunned");
+		One.Falls = TEXT("Knocked_Over");
+		One.Lies = TEXT("Lying");
+		One.GetsUp = TEXT("Gets_Up");
+		// THE OTHER TWO ARE NO ATTACK: how he is fetched out of the ground, and how he goes under it.
+		One.Attacks = {{TEXT("Comes Up"), TEXT("Comes_Up"), 1.0f}, {TEXT("Is Fetched"), TEXT("Comes_Up_Dazed"), 0.0f},
+					   {TEXT("Goes Under"), TEXT("Dives"), 0.0f}};
+		One.Swings = {{TEXT("Claw"), TEXT("Claw_Left"), 0.4f}, {TEXT("Claw"), TEXT("Claw_Right"), 0.4f}};
+		// AS HIGH AS HE LIES: 70 cm. What he drags behind him is no part of it.
+		One.CapsuleRadiusCm = 35.0f;
+		One.CapsuleHalfHeightCm = 35.0f;
+		One.FistBones = {TEXT("hand_L"), TEXT("hand_R")};
 		return One;
 	}();
 	return Body;
@@ -366,19 +380,30 @@ const FCataclysmVoidBody& FCataclysmVoidBodies::WalkingGrave()
 {
 	static const FCataclysmVoidBody Body = []
 	{
-		// THE BARROW GUARD OF THE PLAYER'S OWN DEAD, TWICE AS TALL AS THE PLAYER, UNTIL ITS OWN IS MADE: only its size is right.
 		FCataclysmVoidBody One;
-		One.bStandsIn = true;
-		One.MeshPath = TEXT("/Game/Models/DeathServants/SK_BarrowGuard.SK_BarrowGuard");
-		One.AnimationFolder = TEXT("/Game/Models/DeathServants/Clips");
-		One.Idle = TEXT("AS_BarrowGuard_Waits");
-		One.Walk = TEXT("AS_BarrowGuard_Runs");
-		One.Death = TEXT("AS_BarrowGuard_FallsApart");
-		One.Attacks = {{TEXT("Falls Forward"), TEXT("AS_BarrowGuard_Strikes"), 0.4f},
-					   {TEXT("Open Grave"), TEXT("AS_BarrowGuard_Strikes"), 0.4f}};
-		One.MeshScale = 1.75f;
-		One.CapsuleRadiusCm = 100.0f;
-		One.CapsuleHalfHeightCm = 180.0f;
+		One.MeshPath = TEXT("/Game/Creatures/WalkingGrave/SK_WalkingGrave.SK_WalkingGrave");
+		One.AnimationFolder = TEXT("/Game/Creatures/WalkingGrave/Clips");
+		One.Idle = TEXT("Idle");
+		One.Walk = TEXT("Walk");
+		One.WalkSpeedCmPerSecond = 200.0f;
+		// ITS MANY HANDS STAND UP TO A METRE ELSEWHERE between walking or lying and standing.
+		One.LoopBlendSeconds = 0.25f;
+		One.Afraid = TEXT("Run");
+		One.AfraidSpeedCmPerSecond = 320.0f;
+		One.Death = TEXT("Death_Down");
+		One.OtherDeath = TEXT("Death_Side");
+		// `Struck` STAYS EMPTY: a hill does not flinch. KNOCKED DOWN it sits low on its elbows, as when it is stunned.
+		One.Stunned = TEXT("Stunned");
+		One.Lies = TEXT("Stunned");
+		One.Attacks = {{TEXT("Falls Forward"), TEXT("Falls_Forward"), 1.6f}, {TEXT("Open Grave"), TEXT("Tears_Open"), 1.3f},
+					   {TEXT("Loses Coffin 0"), TEXT("Loses_Coffin_0"), 0.0f}, {TEXT("Loses Coffin 1"), TEXT("Loses_Coffin_1"), 0.0f},
+					   {TEXT("Loses Coffin 2"), TEXT("Loses_Coffin_2"), 0.0f}};
+		// 174 cm AT THE LARGEST IT GROWS (`ACataclysmWalkingGraveCharacter::MostBodyScale`), and what a floor sets down leaves a creature
+		// 175. Its body reaches 2.4 m to each side: its outer arms may pass through others.
+		One.CapsuleRadiusCm = 145.0f;
+		One.CapsuleHalfHeightCm = 170.0f;
+		One.FistBones = {TEXT("arm09_c"), TEXT("arm07_c")};
+		One.FeetBones = {TEXT("low"), TEXT("top")};
 		return One;
 	}();
 	return Body;

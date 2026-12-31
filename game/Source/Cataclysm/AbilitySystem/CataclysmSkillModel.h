@@ -81,7 +81,7 @@ private:
 	static bool EndIt(AActor& Shown);
 	static void Strengthen(AActor& Shown, float Strength);
 
-	bool PutInTheEnemy(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, AActor* Enemy);
+	bool PutInTheEnemy(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, AActor* Enemy, const AActor& User);
 	bool StandInTheGround(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place, const AActor& User);
 	bool RaiseAWood(FName SkillRow, FName DamageType, const FCataclysmVisualPlace& Place);
 	bool GrowOnTheLegs(FName DamageType, const AActor& User);

@@ -100,4 +100,6 @@ enum class ECataclysmDungeonPlace : uint8
 	WarField,
 	/** Demonic's islands in a sea of lava. */
 	LavaIslands,
+	/** Death's silent village at night: each floor one of the baked ones (`FCataclysmVillageFile`). 2026-12-31. */
+	DeathVillage,
 };

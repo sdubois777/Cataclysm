@@ -134,6 +134,11 @@ public class Cataclysm : ModuleRules
 			"Chaos",
 			"ChaosCore",
 			"PhysicsCore",
+
+			// What a picture cost on the graphics card: `RHIGetGPUFrameCycles`, asked once, by the film of the player's own
+			// bodies (`CataclysmPlayerBodies.cpp`, not in the shipped game). The engine links this module itself, so its
+			// header is found without this line and the file compiles; without it the editor's build does not link.
+			"RHI",
 		});
 	}
 }

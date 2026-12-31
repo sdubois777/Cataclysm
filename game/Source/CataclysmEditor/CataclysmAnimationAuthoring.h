@@ -48,6 +48,27 @@ public:
 	static UMirrorDataTable* MakeMirrorTable(USkeleton* Skeleton, const FString& PackagePath);
 
 	/**
+	 * Builds the graph of a body's post-process Blueprint (a new one, whose parent is `UCataclysmPlayerHandsAnimInstance`), with the
+	 * engine's own nodes only.
+	 *
+	 * THE FINGERS: over what the body's Blueprint made, `Grip`'s fingers are laid on each hand by that hand's number (`GripRight`,
+	 * `GripLeft`), from each finger's first bone outwards. The wrist stays as the movement has it.
+	 *
+	 * THE LEFT HAND'S REACH, exact in every pose. `Body` has its own shoulders, so both hands lie elsewhere than the mannequin's in
+	 * the same movement, and the weapon goes with the right one. Where the mannequin's left hand would be on that weapon: the arms'
+	 * bones are laid at the mannequin's lengths for a moment (Transform Bone), the right hand's place is kept on `ik_hand_gun` and
+	 * the left's on `ik_hand_l`, which hangs on it (Copy Bone), and the arms are laid back. Then THE STANCE'S EIGHT TURNS
+	 * (`UCataclysmPlayerHandsAnimInstance::StanceBones`, Transform Bone, each by its own number). Then `ik_hand_gun` is laid on the
+	 * right hand as it now is, which takes the left hand's kept place with it, and the left arm reaches it (Two Bone IK, by
+	 * `BothHands`; the elbow bends towards where it is). NO CLIP'S `ik_hand` BONES ARE USED: a clip moves the trunk and the arms
+	 * only, so they stay with the walk, 6 to 31 cm off the hands (measured 2026-12-31).
+	 *
+	 * @return empty when it is done and the Blueprint compiled; otherwise what was missing
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Authoring")
+	static FString MakeTheHandsGraph(UAnimBlueprint* Blueprint, USkeletalMesh* Body, UAnimSequence* Grip);
+
+	/**
 	 * The game is given every picture of this clip. A clip a script writes is packed at the project's 30 pictures a second whatever it was made
 	 * at, and only an import tells the engine otherwise, by a call the Python layer does not have. The caller saves the clip.
 	 * @return whether it is packed at the rate it was made at now

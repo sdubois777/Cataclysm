@@ -465,6 +465,23 @@ def _editor_command(monkeypatch, tmp_path, allow_rendering: bool) -> list[str]:
     return commands[0]
 
 
+def test_a_plug_in_the_project_leaves_off_is_enabled_only_for_the_run_that_asks(monkeypatch, tmp_path):
+    """`generate_player_bodies.py` reads Epic's materials out of two plug-ins the project does not enable."""
+    import run_editor_python
+
+    plain = run_editor_python.editor_command(tmp_path / "script.py", tmp_path / "run.log", False)
+    assert not any(word.startswith("-EnablePlugins") for word in plain)
+    with_two = run_editor_python.editor_command(tmp_path / "script.py", tmp_path / "run.log", False, ("MetaHumanCharacter", "MetaHumanCrowd"))
+    assert with_two == [*plain, "-EnablePlugins=MetaHumanCharacter,MetaHumanCrowd"]
+    asked = {}
+    monkeypatch.setattr(run_editor_python, "run", lambda script, **how: asked.update(how) or "")
+    run_editor_python.main(["--enable-plugins", "MetaHumanCharacter,MetaHumanCrowd", str(tmp_path / "script.py")])
+    assert asked["plugins"] == ("MetaHumanCharacter", "MetaHumanCrowd")
+    asked.clear()
+    run_editor_python.main([str(tmp_path / "script.py")])
+    assert "plugins" not in asked
+
+
 def test_the_editor_gets_a_renderer_only_when_the_run_asks(monkeypatch, tmp_path):
     """Unreal 5.9 compiles no material in a commandlet without `-AllowCommandletRendering`; every other generator
     stays renderer-free."""

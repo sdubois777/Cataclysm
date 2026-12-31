@@ -165,6 +165,16 @@ void ACataclysmPlayerState::SetIdentity(const FString& InCharacterName, const FC
 	bHasIdentity = true;
 }
 
+void ACataclysmPlayerState::SetLook(const FCataclysmCharacterLook& InLook)
+{
+	Look = InLook.Allowed();
+	bHasLook = true;
+	if (ACataclysmPlayerCharacter* Standing = Cast<ACataclysmPlayerCharacter>(GetPawn()))
+	{
+		Standing->WearLook();
+	}
+}
+
 void ACataclysmPlayerState::SetDifficultyTier(int32 Tier)
 {
 	DifficultyTier = FMath::Clamp(Tier, ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier);

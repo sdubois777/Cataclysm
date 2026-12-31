@@ -266,7 +266,9 @@ def test_the_ball_ends_as_a_point_and_one_ripple_and_the_game_knows_the_times():
     made = (ROOT / "tools/generate_void_effects.py").read_text(encoding="utf-8")
     falls = made[made.index('"NS_Void_FallsIn": {'):]
     assert float(re.search(r'"Light": \{"light": 150\.0, "burst": 1, "after": ([\d.]+), "life": \(0\.10, 0\.10\)', falls)[1]) == ball
-    assert [float(one) for one in re.findall(r'"(?:Dust|Crumbs)": \{"material": "MI_FX_\w+", "burst": \d+, "after": ([\d.]+),', falls)] == [round(ball + 0.02, 3)] * 2
+    found = (re.search(r'"Dust": effects\.thrown_dust\([^\n]*?after=([\d.]+),', falls)[1],
+             re.search(r'"Crumbs": \{"material": "MI_FX_\w+", "burst": \d+, "after": ([\d.]+),', falls)[1])
+    assert [float(one) for one in found] == [round(ball + 0.02, 3)] * 2
     assert '{TEXT("Void_Staff_Heavy"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, ' in ROWS
 
 

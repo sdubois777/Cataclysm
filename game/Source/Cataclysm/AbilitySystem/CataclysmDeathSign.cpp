@@ -148,22 +148,22 @@ namespace CataclysmDeathSignFile
 	}
 
 	/** The layer with both on this body, told how tall the body is when it is new. Null when the material is not here yet. */
-	UMaterialInstanceDynamic* LayerOn(USkeletalMeshComponent& Body)
+	FCataclysmLayerPaint LayerOn(USkeletalMeshComponent& Body)
 	{
 		UMaterialInterface* Material = FCataclysmReadyAssets::Get<UMaterialInterface>(FCataclysmDeathSigns::BodyMaterial);
 		const USkeletalMesh* Model = Body.GetSkeletalMeshAsset();
 		if (!Material || !Model)
 		{
-			return nullptr;
+			return FCataclysmLayerPaint();
 		}
 		const bool bNew = !UCataclysmBodyLayers::Has(Body, FCataclysmDeathSigns::OnTheBody);
-		UMaterialInstanceDynamic* Layer = UCataclysmBodyLayers::PutOn(Body, *Material, FCataclysmDeathSigns::OnTheBody);
+		const FCataclysmLayerPaint Layer = UCataclysmBodyLayers::PutOn(Body, *Material, FCataclysmDeathSigns::OnTheBody);
 		if (Layer && bNew)
 		{
 			// AS THE MODEL WAS MADE, before its bones move it: that is what the material measures on.
 			const FBox Made = Model->GetImportedBounds().GetBox();
-			Layer->SetScalarParameterValue(Bottom, static_cast<float>(Made.Min.Z));
-			Layer->SetScalarParameterValue(Tall, static_cast<float>(Made.GetSize().Z));
+			Layer.SetScalarParameterValue(Bottom, static_cast<float>(Made.Min.Z));
+			Layer.SetScalarParameterValue(Tall, static_cast<float>(Made.GetSize().Z));
 		}
 		return Layer;
 	}
@@ -177,16 +177,16 @@ namespace CataclysmDeathSignFile
 		{
 			return;
 		}
-		UMaterialInstanceDynamic* Layer = LayerOn(Body);
+		const FCataclysmLayerPaint Layer = LayerOn(Body);
 		if (!Layer)
 		{
 			return;
 		}
-		const float RimeGone = Layer->K2_GetScalarParameterValue(RimeTo) > 0.0f
-			? Layer->K2_GetScalarParameterValue(RimeEnds) + FCataclysmDeathSigns::RimeGoesSeconds
+		const float RimeGone = Layer.K2_GetScalarParameterValue(RimeTo) > 0.0f
+			? Layer.K2_GetScalarParameterValue(RimeEnds) + FCataclysmDeathSigns::RimeGoesSeconds
 			: 0.0f;
-		const float RotGone = Layer->K2_GetScalarParameterValue(RotCm) > 0.0f
-			? Layer->K2_GetScalarParameterValue(RotEnds) + FCataclysmDeathSigns::RotGoesSeconds
+		const float RotGone = Layer.K2_GetScalarParameterValue(RotCm) > 0.0f
+			? Layer.K2_GetScalarParameterValue(RotEnds) + FCataclysmDeathSigns::RotGoesSeconds
 			: 0.0f;
 		const float Gone = FMath::Max(RimeGone, RotGone);
 		const float Left = Gone - NowIn(Body);
@@ -211,11 +211,11 @@ namespace CataclysmDeathSignFile
 		{
 			return;
 		}
-		UMaterialInstanceDynamic* Layer = LayerOn(Body);
+		const FCataclysmLayerPaint Layer = LayerOn(Body);
 		const float Now = NowIn(Body);
-		if (Layer && Layer->K2_GetScalarParameterValue(Shown) > 0.0f && Layer->K2_GetScalarParameterValue(Ends) > Now)
+		if (Layer && Layer.K2_GetScalarParameterValue(Shown) > 0.0f && Layer.K2_GetScalarParameterValue(Ends) > Now)
 		{
-			Layer->SetScalarParameterValue(Ends, Now);
+			Layer.SetScalarParameterValue(Ends, Now);
 			TakeOffWhenBothAreGone(Body);
 		}
 	}
@@ -236,7 +236,7 @@ namespace CataclysmDeathSignFile
 	}
 
 	/** Takes the pale edge off once it is gone, and asks again when it was given more time since. */
-	void TakeTheEdgeOffWhenGone(UStaticMeshComponent& Weapon, UMaterialInstanceDynamic& Paint)
+	void TakeTheEdgeOffWhenGone(UStaticMeshComponent& Weapon, const FCataclysmLayerPaint& Paint)
 	{
 		UWorld* World = Weapon.GetWorld();
 		if (!World)
@@ -251,11 +251,11 @@ namespace CataclysmDeathSignFile
 			return;
 		}
 		FTimerHandle Then;
-		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(&Weapon, [On = &Weapon, Its = TWeakObjectPtr<UMaterialInstanceDynamic>(&Paint)]
+		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(&Weapon, [On = &Weapon, Its = Paint]
 		{
-			if (Its.IsValid() && UCataclysmBodyLayers::Has(*On, FCataclysmDeathSigns::OnTheEdge))
+			if (Its && UCataclysmBodyLayers::Has(*On, FCataclysmDeathSigns::OnTheEdge))
 			{
-				TakeTheEdgeOffWhenGone(*On, *Its);
+				TakeTheEdgeOffWhenGone(*On, Its);
 			}
 		}), Left + 0.01f, /*bLoop=*/false);
 	}
@@ -661,7 +661,7 @@ void FCataclysmDeathSigns::PaleEdge(const ACharacter& Body, float Seconds)
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
 	{
-		UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, OnTheEdge);
+		const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, OnTheEdge);
 		if (!Paint)
 		{
 			continue;
@@ -669,14 +669,14 @@ void FCataclysmDeathSigns::PaleEdge(const ACharacter& Body, float Seconds)
 		const FBox Whole = Weapon->GetStaticMesh()->GetBoundingBox();
 		const bool bWideAlongX = Whole.GetSize().X >= Whole.GetSize().Y;
 		const float Hand = static_cast<float>(Weapon->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z);
-		Paint->SetScalarParameterValue(TEXT("Hand"), Hand);
-		Paint->SetScalarParameterValue(TEXT("Ends"), Hand + FCataclysmSkillBodies::StrikingEndCm(*Weapon));
-		Paint->SetScalarParameterValue(TEXT("Half"), static_cast<float>(bWideAlongX ? Whole.GetExtent().X : Whole.GetExtent().Y));
-		Paint->SetVectorParameterValue(TEXT("Middle"), FLinearColor(Whole.GetCenter()));
-		Paint->SetVectorParameterValue(TEXT("Across"), FLinearColor(bWideAlongX ? FVector::ForwardVector : FVector::RightVector));
-		Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, Now);
-		Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now + Seconds);
-		CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, *Paint);
+		Paint.SetScalarParameterValue(TEXT("Hand"), Hand);
+		Paint.SetScalarParameterValue(TEXT("Ends"), Hand + FCataclysmSkillBodies::StrikingEndCm(*Weapon));
+		Paint.SetScalarParameterValue(TEXT("Half"), static_cast<float>(bWideAlongX ? Whole.GetExtent().X : Whole.GetExtent().Y));
+		Paint.SetVectorParameterValue(TEXT("Middle"), FLinearColor(Whole.GetCenter()));
+		Paint.SetVectorParameterValue(TEXT("Across"), FLinearColor(bWideAlongX ? FVector::ForwardVector : FVector::RightVector));
+		Paint.SetScalarParameterValue(ACataclysmModelLook::BornAt, Now);
+		Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now + Seconds);
+		CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, Paint);
 	}
 }
 
@@ -685,12 +685,12 @@ void FCataclysmDeathSigns::EndPaleEdge(const ACharacter& Body)
 	for (UStaticMeshComponent* Weapon : CataclysmDeathSignFile::WeaponsOf(Body))
 	{
 		UMaterialInterface* Material = UCataclysmBodyLayers::Has(*Weapon, OnTheEdge) ? FCataclysmReadyAssets::Get<UMaterialInterface>(EdgeMaterial) : nullptr;
-		UMaterialInstanceDynamic* Paint = Material ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, OnTheEdge) : nullptr;
+		const FCataclysmLayerPaint Paint = Material ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, OnTheEdge) : FCataclysmLayerPaint();
 		const float Now = Body.GetWorld() ? static_cast<float>(Body.GetWorld()->GetTimeSeconds()) : 0.0f;
-		if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) > Now)
+		if (Paint && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) > Now)
 		{
-			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now);
-			CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, *Paint);
+			Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Now);
+			CataclysmDeathSignFile::TakeTheEdgeOffWhenGone(*Weapon, Paint);
 		}
 	}
 }
@@ -707,16 +707,16 @@ bool FCataclysmDeathSigns::Dull(const ACharacter& Body)
 			continue;
 		}
 		const bool bNew = !UCataclysmBodyLayers::Has(*Weapon, Dulled);
-		UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled);
+		const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled);
 		if (Paint && bNew)
 		{
-			Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+			Paint.SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
 			bAny = true;
 		}
 		// JUST LOSING IT, because the aura was switched off and on at once: it stays, and nothing darkens anew.
-		else if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) < CataclysmDeathSignFile::Never)
+		else if (Paint && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) < CataclysmDeathSignFile::Never)
 		{
-			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, CataclysmDeathSignFile::Never);
+			Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, CataclysmDeathSignFile::Never);
 			bAny = true;
 		}
 	}
@@ -735,17 +735,17 @@ void FCataclysmDeathSigns::EndDull(const ACharacter& Body)
 		{
 			continue;
 		}
-		if (UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled))
+		if (const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled))
 		{
-			Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(World->GetTimeSeconds()));
+			Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(World->GetTimeSeconds()));
 		}
 		FTimerHandle Then;
 		World->GetTimerManager().SetTimer(Then, FTimerDelegate::CreateWeakLambda(Weapon, [Weapon, Material]
 		{
 			// NOT WHEN IT HAS BEEN DULLED AGAIN SINCE, or was and has begun to lose it later than this one: that one's own end takes it off.
-			UMaterialInstanceDynamic* Paint = UCataclysmBodyLayers::Has(*Weapon, Dulled) ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled) : nullptr;
+			const FCataclysmLayerPaint Paint = UCataclysmBodyLayers::Has(*Weapon, Dulled) ? UCataclysmBodyLayers::PutOn(*Weapon, *Material, Dulled) : FCataclysmLayerPaint();
 			const float Now = static_cast<float>(Weapon->GetWorld()->GetTimeSeconds());
-			if (Paint && Paint->K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) + GoesSeconds <= Now + 0.02f)
+			if (Paint && Paint.K2_GetScalarParameterValue(ACataclysmModelLook::ClosesAt) + GoesSeconds <= Now + 0.02f)
 			{
 				UCataclysmBodyLayers::TakeOff(*Weapon, Dulled);
 			}
@@ -761,23 +761,23 @@ float FCataclysmDeathSigns::RimeFor(float SlowPercent)
 void FCataclysmDeathSigns::Rime(USkeletalMeshComponent& Body, float Share, float Seconds)
 {
 	using namespace CataclysmDeathSignFile;
-	UMaterialInstanceDynamic* Layer = Share > 0.0f ? LayerOn(Body) : nullptr;
+	const FCataclysmLayerPaint Layer = Share > 0.0f ? LayerOn(Body) : FCataclysmLayerPaint();
 	if (!Layer)
 	{
 		return;
 	}
 	const float Now = NowIn(Body);
 	float Reaches = 0.0f;
-	if (Layer->K2_GetScalarParameterValue(RimeTo) > 0.0f && Layer->K2_GetScalarParameterValue(RimeEnds) > Now)
+	if (Layer.K2_GetScalarParameterValue(RimeTo) > 0.0f && Layer.K2_GetScalarParameterValue(RimeEnds) > Now)
 	{
 		// FROM WHERE IT IS NOW, also in the middle of its climb.
-		const float Left = 1.0f - FMath::Clamp((Now - Layer->K2_GetScalarParameterValue(RimeFrom)) / RimeClimbsSeconds, 0.0f, 1.0f);
-		Reaches = FMath::Lerp(Layer->K2_GetScalarParameterValue(RimeWas), Layer->K2_GetScalarParameterValue(RimeTo), 1.0f - Left * Left);
+		const float Left = 1.0f - FMath::Clamp((Now - Layer.K2_GetScalarParameterValue(RimeFrom)) / RimeClimbsSeconds, 0.0f, 1.0f);
+		Reaches = FMath::Lerp(Layer.K2_GetScalarParameterValue(RimeWas), Layer.K2_GetScalarParameterValue(RimeTo), 1.0f - Left * Left);
 	}
-	Layer->SetScalarParameterValue(RimeWas, Reaches);
-	Layer->SetScalarParameterValue(RimeTo, Share);
-	Layer->SetScalarParameterValue(RimeFrom, Now);
-	Layer->SetScalarParameterValue(RimeEnds, Seconds > 0.0f ? Now + Seconds : Never);
+	Layer.SetScalarParameterValue(RimeWas, Reaches);
+	Layer.SetScalarParameterValue(RimeTo, Share);
+	Layer.SetScalarParameterValue(RimeFrom, Now);
+	Layer.SetScalarParameterValue(RimeEnds, Seconds > 0.0f ? Now + Seconds : Never);
 	TakeOffWhenBothAreGone(Body);
 	// AND HOARFROST ON THE FLOOR UNDER ITS FEET, which goes along.
 	const ACharacter* Whose = Cast<ACharacter>(Body.GetOwner());
@@ -799,17 +799,17 @@ void FCataclysmDeathSigns::EndRime(USkeletalMeshComponent& Body)
 void FCataclysmDeathSigns::Rot(USkeletalMeshComponent& Body, const FVector& WoundAt, float ReachesCm, float Seconds)
 {
 	using namespace CataclysmDeathSignFile;
-	UMaterialInstanceDynamic* Layer = ReachesCm > 0.0f ? LayerOn(Body) : nullptr;
+	const FCataclysmLayerPaint Layer = ReachesCm > 0.0f ? LayerOn(Body) : FCataclysmLayerPaint();
 	if (!Layer)
 	{
 		return;
 	}
 	const float Now = NowIn(Body);
-	Layer->SetVectorParameterValue(Wound, FLinearColor(OnTheModel(Body, WoundAt)));
+	Layer.SetVectorParameterValue(Wound, FLinearColor(OnTheModel(Body, WoundAt)));
 	// IN THE MODEL'S OWN CENTIMETRES, which a scaled creature draws larger or smaller.
-	Layer->SetScalarParameterValue(RotCm, ReachesCm / FMath::Max(static_cast<float>(Body.GetComponentScale().Z), 0.01f));
-	Layer->SetScalarParameterValue(RotFrom, Now);
-	Layer->SetScalarParameterValue(RotEnds, Seconds > 0.0f ? Now + Seconds : Never);
+	Layer.SetScalarParameterValue(RotCm, ReachesCm / FMath::Max(static_cast<float>(Body.GetComponentScale().Z), 0.01f));
+	Layer.SetScalarParameterValue(RotFrom, Now);
+	Layer.SetScalarParameterValue(RotEnds, Seconds > 0.0f ? Now + Seconds : Never);
 	TakeOffWhenBothAreGone(Body);
 }
 

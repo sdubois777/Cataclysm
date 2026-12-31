@@ -125,10 +125,12 @@ def test_the_generator_and_the_floor_build_the_graveyard_on_their_own_paths() ->
 
 def test_the_sweeps_leave_out_the_cataclysm_rooms_and_the_tests_are_registered() -> None:
     """The sweeps leave out the four rooms of the Cataclysm's arenas: the round room, the graveyard, the colosseum and,
-    since 2026-12-21, the Void Nexus's room. The test that says so no longer has their number in its name."""
+    since 2026-12-21, the Void Nexus's room. The test that says so no longer has their number in its name. Since 2026-12-31
+    they leave out a fifth layout, Death's village, whose floors are baked files and are not carved; the test names it."""
     generator_tests = (TESTS / "CataclysmFloorGeneratorTests.cpp").read_text(encoding="utf-8")
     assert '"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms"' in generator_tests
-    assert "static_cast<int32>(ECataclysmFloorLayout::Count) - 4" in generator_tests
+    assert "static_cast<int32>(ECataclysmFloorLayout::Count) - 5" in generator_tests
+    assert "Swept.Contains(ECataclysmFloorLayout::DeathVillage)" in generator_tests
     for path, name in (
             ("CataclysmFloorGeneratorTests.cpp",
              "Cataclysm.Dungeon.TheDeathGraveyardIsNineCellsBySevenWithTheBierInTheMiddleAndTheGate16MetresSouth"),

@@ -54,8 +54,11 @@ return Off + P * C + cross(Axis, P) * S + Axis * dot(Axis, P) * (1 - C) - P;
 """
 
 #: `S` is the stones' picture: R its own shade, G where the floor's old top is still on it, B how open to the light, A its seams, which stay dark here.
-#: THE TOP IS LIGHTER THAN THE FLOOR IN THE SUN AND THE BROKEN SIDES CLEARLY DARKER, so that a ring of plates is seen in grey from the game's camera.
+#: THE TOP IS LIGHTER THAN THE FLOOR IN THE SUN AND THE BROKEN SIDES ABOUT AS LIGHT AS THE FLOOR'S STONE: `SIDES_AT_LEAST` times their own colour, which
+#: is a quarter of the top's. At that colour alone (until 2026-12-30) a thrown stone of 8 to 20 cm was a dark cube from the game's camera. WHO ASKS FOR
+#: MORE THAN THAT (`Sides`: the Greatsword's plates, at 5) GETS WHAT HE ASKED FOR, as before.
 #: Tried in the dungeon's light in Blender on 2026-12-23: twice as light a top was near white on that floor.
+SIDES_AT_LEAST = 2.2
 STONE = """
 float A = length(Turned);
 float3 Axis = A > 0.0001 ? Turned / A : float3(0, 0, 1);
@@ -64,8 +67,8 @@ Skin = normalize(N * C + cross(Axis, N) * T + Axis * dot(Axis, N) * (1 - C));
 float3 Broken = float3(0.030, 0.025, 0.019) * (0.25 + 1.7 * S.r), Top = float3(0.108, 0.100, 0.087) * (0.5 + 0.9 * S.r);
 // EARTH STILL HANGS UNDER IT: the darkest where it faces down.
 Broken *= 0.6 + 0.4 * saturate(Skin.z + 0.6);
-return lerp(Broken * Sides, Top * Tops, saturate(S.g * 1.1)) * (0.35 + 0.65 * S.b) * (1 - 0.35 * S.a);
-"""
+return lerp(Broken * max(Sides, SIDES_AT_LEAST), Top * Tops, saturate(S.g * 1.1)) * (0.35 + 0.65 * S.b) * (1 - 0.35 * S.a);
+""".replace("SIDES_AT_LEAST", str(SIDES_AT_LEAST))
 MOVE_ASKS = {"Now": 1, "BornAt": 1, "ClosesAt": 1, "Its": 3, "Fly": 3, "P": 3}
 MOVE_GIVES = {"Turned": 3}
 STONE_ASKS = {"S": 4, "N": 3, "Turned": 3, "Tops": 1, "Sides": 1}

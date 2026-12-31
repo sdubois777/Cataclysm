@@ -141,6 +141,52 @@ bool FCataclysmGroundLookTearTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookDentTest, "Cataclysm.GroundLook.TheFloorDentsUnderWhomHaymakerLandedOnAndNowhereElse",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The War Fist's Haymaker, 2026-12-30: a shallow dent of broken slabs under the enemy it struck, in place of a drawn crack. */
+bool FCataclysmGroundLookDentTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* const User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AStaticMeshActor* const Floor = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator);
+	UStaticMesh* const Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!TestTrue(TEXT("set-up: a user and a floor"), User && Floor && Cube))
+	{
+		return false;
+	}
+	Floor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+	Floor->GetStaticMeshComponent()->SetStaticMesh(Cube);
+	Floor->SetActorScale3D(FVector(20.0, 20.0, 1.0));
+	Floor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	const FName War(TEXT("War"));
+	const FName Haymaker(TEXT("War_Fist_Heavy"));
+	const FVector Stood(300.0, 0.0, 90.0);
+	const FVector Went(0.0, 100.0, 0.0);
+	TestNull(TEXT("CONTROL: a punch that is no Haymaker dents nothing"),
+			 ACataclysmGroundLook::OpenUnderTheStruck(*User, FName(TEXT("War_Fist_Basic")), Stood, Went, War));
+	TestNull(TEXT("CONTROL: nor does the Warhammer's Earthquake, which breaks the floor where it struck"),
+			 ACataclysmGroundLook::OpenUnderTheStruck(*User, FName(TEXT("War_Warhammer_Heavy")), Stood, Went, War));
+	TestNull(TEXT("**A HAYMAKER THAT MEETS NOBODY BREAKS NO FLOOR**"), ACataclysmGroundLook::OpenWhereItStruck(*User, Haymaker, FVector::ZeroVector, Stood, War));
+	ACataclysmGroundLook* const Look = ACataclysmGroundLook::OpenUnderTheStruck(*User, Haymaker, Stood, Went, War);
+	if (!TestTrue(TEXT("**THE FLOOR DENTS UNDER WHOM IT LANDED ON**"), Look && Look->Broken()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("where that one stood"), static_cast<float>(FVector::Dist2D(Look->GetActorLocation(), Stood)), 0.0f, 1.0f);
+	const float AcrossCm = static_cast<float>(Look->Broken()->DecalSize.Y) / ACataclysmGroundLook::PictureReach * 2.0f;
+	TestTrue(TEXT("**A DENT AND NO CRATER: between 1.4 and 2 m across**"), AcrossCm >= 140.0f && AcrossCm <= 200.0f);
+	TestEqual(TEXT("five slabs lean in it and no stone is thrown"), Look->StoneCount(), 5);
+	TestEqual(TEXT("**TURNED THE WAY THE BLOW WENT**"),
+			  FMath::Abs(static_cast<float>(FVector::DotProduct(Look->Broken()->GetUpVector(), Went.GetSafeNormal()))), 1.0f, 0.01f);
+	TestFalse(TEXT("it stays for a while"), Look->IsClosing());
+	CataclysmTestWorld::RunClock(World, 9.2f);
+	TestTrue(TEXT("**AND IT CLOSES BY ITSELF**"), Look->IsClosing());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLookRidgeTest, "Cataclysm.GroundLook.ARidgeIsDrawnAsRocksAndItsWallStaysSolid",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

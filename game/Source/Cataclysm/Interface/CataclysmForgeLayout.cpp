@@ -93,6 +93,7 @@ namespace CataclysmCraftPieces
 		Entry.Where = Slot.IsEmpty() ? FString::Printf(TEXT("+%d"), Item.GearLevel)
 									 : FString::Printf(TEXT("%s +%d"), *Slot, Item.GearLevel);
 		Entry.Colour = UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), RarityOf(Item));
+		Entry.Base = Item.Base;
 	}
 
 	FCataclysmCraftLine Heading(const FString& Words)

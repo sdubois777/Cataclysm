@@ -33,7 +33,7 @@ from generate_ground_looks import NEVER, STONES_N, STONES_S, THREE, code, from_t
 
 ALONG, EASE, NUMBER, OUT = effects.ALONG, effects.EASE, effects.NUMBER, effects.OUT
 on_the_floor = effects.on_the_floor
-CHIP, DUST, EARTH, FADES, STEEL = war.CHIP, war.DUST, war.EARTH, war.FADES, war.STEEL
+CHIP, DUST, EARTH, FADES, STEEL, STONE = war.CHIP, war.DUST, war.EARTH, war.FADES, war.STEEL, war.STONE
 crumbs, drops, dust, glint, sparks = war.crumbs, war.drops, war.dust, war.glint, war.sparks
 
 #: OF THE LATER BLOWS OF A LEAP THAT GOES ON, FEWER AND FEWER are seen (`User.Strength`: 1 for the first landing).
@@ -46,6 +46,8 @@ LOOKS = {"Plates": {"Spread": 0.14, "Steps": 32.0, "Char": 0.15}, "Trench": {"Sp
 
 #: PALE STONE DUST beside the brown, so that a wave of it is seen on dark floor.
 PALE = "lerp(float3(0.120, 0.105, 0.085), float3(0.330, 0.295, 0.245), rand(1.0))"
+#: THE DUST THAT A BLOW THROWS (`effects.thrown_dust`): one picture has one colour, so this is the middle of `PALE` and a tenth either way, never its darkest.
+WAVE_DUST = "(float3(0.215, 0.190, 0.158) * (0.9 + rand(0.2)))"
 #: Clods and splinters are told apart by their shape: `long` ones fly point first.
 def splinters(burst: int, at: str, speed: str, wide: tuple = (7, 13), tall: tuple = (28, 58), colour: str = EARTH, **more) -> dict:
     return {"material": "MI_FX_Chunk", "burst": burst, "life": (0.32, 0.55), "wide": wide, "tall": tall, "at": at, "speed": speed, "drag": 1.5, "falls": -260,
@@ -56,6 +58,19 @@ def kick(wide: float, tall: float, at: str = on_the_floor("26.0"), **more) -> di
     """The first three frames: the floor's dust jumps where the blow came down."""
     return {"material": "MI_FX_Dust", "burst": 1, "life": (0.1, 0.1), "wide": (wide, wide), "tall": (tall, tall), "at": at, "colour": f"{PALE} * 1.2",
             "alpha": "0.85 * (1.0 - {age})", "grow": "0.6 + 0.6 * {age}"} | more
+
+
+def gust(count: int, far: float, late: float, nth: int) -> dict:
+    """One torn front of a roar, `far` cm out and 60 degrees wide: pictures as `effects.one_wave` has them, half over each other, unevenly far out."""
+    part = f"((fmod({NUMBER}, {count}.0) + 0.1 + 0.8 * frac({NUMBER} * 0.7548777)) / {count}.0)"
+    way = f"float3(cos(({part} - 0.5) * 1.02), sin(({part} - 0.5) * 1.02), 0.0)"
+    uneven = f"(sin({part} * {7.0 + 2.3 * nth:.1f} + {1.7 * nth:.1f}) + 0.6 * sin({part} * {17.0 + 3.1 * nth:.1f} + {2.9 * nth:.1f}))"
+    thin = f"(0.35 + 0.65 * saturate(abs({part} - {(0.23 + 0.37 * nth) % 1:.2f}) * 7.0))"
+    return {"material": "MI_FX_Dust", "burst": count, "after": late, "life": (0.5, 0.6), "wide": (90, 170), "tall": (60, 108),
+            "at": f"{way} * ({far}.0 + 45.0 + {16 + 13 * nth}.0 * {uneven} + rand(40.0)) + " + on_the_floor("20.0"),
+            "speed": f"{way} * (300.0 + rand(260.0)) + float3(0.0, 0.0, 30.0 + rand(150.0) * (0.5 + 0.5 * {uneven}))", "drag": 2.0, "falls": -260, "follows": True, "tilt": 25, "spin": 14,
+            "colour": PALE, "alpha": f"(Particles.Age < frac({NUMBER} * 0.37) * 0.1 ? 0.0 : (0.28 + 0.14 * frac({NUMBER} * 0.5698403))) * {thin} * (1.0 - {{age}} * {{age}})",
+            "grow": f"0.6 + 0.6 * {EASE}", "behind": True}
 
 
 def ring(burst: int, near: float, far: float, late: float, up: tuple, wide: tuple = (6, 15), colour: str = EARTH) -> dict:
@@ -75,15 +90,14 @@ SYSTEMS = {
         "Crumbs": crumbs(16, f"float3(128.0, (frac({NUMBER} * 0.5) < 0.25 ? -1.0 : 1.0) * 12.0, 0.0) + " + on_the_floor("5.0"),
                          f"float3((rand(2.0) - 0.8) * 110.0, (frac({NUMBER} * 0.5) < 0.25 ? -1.0 : 1.0) * (150.0 + rand(260.0)), 50.0 + rand(110.0))", wide=(5, 13), follows=True),
     },
-    # EARTHQUAKE, 600 cm: the dust and clods that go with the wave of plates, which reaches its end after a third of a second.
+    # EARTHQUAKE, 600 cm: the dust and clods that go with the wave of plates, which reaches its end after a third of a second. ITS DUST IS THE RECIPE'S
+    # (`effects.thrown_dust`), thrown out behind the plates: it was 44 clouds that ran outward in a ring and 40 that hung.
     "NS_War_Rolls": {
         "Kick": kick(330, 130),
-        "Runs": dust(44, f"{OUT} * 70.0 + " + on_the_floor("20.0"), f"{OUT} * (2350.0 + rand(420.0))", (120, 200), 0.5, life=(0.5, 0.75), drag=4.1, tall=(60, 105), tilt=14, colour=PALE),
+        "Thrown": effects.thrown_dust(600.0, WAVE_DUST),
         "Near": ring(20, 80, 230, 0.05, (170, 330)),
         "Middle": ring(28, 230, 420, 0.16, (170, 330)),
         "Far": ring(36, 420, 600, 0.28, (150, 300)),
-        "Hangs": dust(40, f"{OUT} * (120.0 + rand(460.0)) + " + on_the_floor("22.0"), f"{OUT} * rand(50.0) + float3(0.0, 0.0, 16.0 + rand(34.0))", (100, 170), 0.42,
-                      after=0.3, life=(0.6, 1.1), drag=1.2, tall=(60, 100)),
     },
     # WHAT GRINDS, 200 cm, for as long as the ground lies: grit hops out of the gaps and thin dust seeps up.
     "NS_War_Grinds": {
@@ -96,11 +110,11 @@ SYSTEMS = {
                   "speed": f"{OUT} * ((rand(2.0) - 1.0) * 26.0) + float3(0.0, 0.0, 12.0 + rand(24.0))", "drag": 0.8, "tilt": 180, "colour": DUST,
                   "alpha": "0.42 * sin({age} * 3.14159)", "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
     },
-    # SHOCKWAVE LEAP, 500 cm: NO PLATES. Dust shoves everything outward from where the head sank in, thick at the front, and leaves the floor swept.
+    # SHOCKWAVE LEAP, 500 cm: NO PLATES. Dust shoves everything outward from where the head sank in, thick at the front, and leaves the floor swept:
+    # THE RECIPE'S THROWN DUST (`effects.thrown_dust`). It was a ring of 40 clouds and 34 low ones under them.
     "NS_War_Shoves": {
         "Kick": kick(210, 210, on_the_floor("70.0")),
-        "Front": dust(40, f"{OUT} * 60.0 + " + on_the_floor("34.0"), f"{OUT} * (2150.0 + rand(130.0))", (130, 190), 0.75, life=(0.42, 0.58), drag=4.2, tall=(95, 140), tilt=12, colour=PALE),
-        "Swept": dust(34, f"{OUT} * (60.0 + rand(120.0)) + " + on_the_floor("12.0"), f"{OUT} * (900.0 + rand(700.0))", (110, 180), 0.45, life=(0.4, 0.75), drag=3.4, tall=(28, 48), tilt=10),
+        "Thrown": effects.thrown_dust(500.0, WAVE_DUST),
         "Grit": crumbs(52, f"{OUT} * 50.0 + " + on_the_floor("8.0"), f"{OUT} * (620.0 + rand(560.0)) + float3(0.0, 0.0, 40.0 + rand(130.0))", wide=(5, 12), drag=1.3),
         "Column": dust(9, f"{OUT} * rand(26.0) + " + on_the_floor("40.0"), "float3(0.0, 0.0, 90.0 + rand(170.0))", (70, 120), 0.6, life=(0.45, 0.8), drag=2.4),
     },
@@ -114,33 +128,31 @@ SYSTEMS = {
     # AND BURSTS, 400 cm. Its large pieces are stones (`ACataclysmGroundLook::ScatterPieces`).
     "NS_War_Boulder": {
         "Kick": kick(300, 240, on_the_floor("70.0")),
-        "Cloud": dust(26, f"{OUT} * 40.0 + " + on_the_floor("46.0"), f"{OUT} * (820.0 + rand(560.0)) + float3(0.0, 0.0, 40.0 + rand(160.0))", (100, 170), 0.72, life=(0.5, 0.95), drag=3.0,
-                      colour=PALE),
+        # THE RECIPE OF EVERY GROUND BLOW. Two rings of single clouds stood on a square (the coordinating session, 2026-12-31).
+        "Thrown": effects.thrown_dust(400.0, WAVE_DUST),
         "Pieces": crumbs(56, f"{OUT} * 30.0 + " + on_the_floor("40.0"), f"{OUT} * (260.0 + rand(560.0)) + float3(0.0, 0.0, 120.0 + rand(330.0))", wide=(7, 22), life=(0.5, 0.85)),
         "Shards": splinters(26, f"{OUT} * 30.0 + " + on_the_floor("30.0"), f"{OUT} * (760.0 + rand(560.0)) + float3(0.0, 0.0, 30.0 + rand(170.0))", (6, 11), (18, 40)),
-        "Low": dust(24, f"{OUT} * 60.0 + " + on_the_floor("14.0"), f"{OUT} * (1300.0 + rand(260.0))", (110, 170), 0.4, life=(0.4, 0.65), drag=3.6, tall=(30, 52), tilt=12),
     },
     # WARCRY AS A FAN, 2000 cm along X and 60 degrees wide: dust jumps in arcs that run away from the one who roars, and nowhere else.
     "NS_War_Fan": {
         "Breath": {"material": "MI_FX_Dust", "burst": 2, "life": (0.12, 0.12), "wide": (170, 220), "tall": (80, 110), "at": "float3(110.0, 0.0, 0.0) + " + on_the_floor("60.0"),
                    "follows": True, "colour": f"{PALE} * 1.2", "alpha": "0.7 * (1.0 - {age})", "grow": "0.6 + 0.7 * {age}"},
-        **{f"Arc{n}": dust(count, f"float3(cos(({ALONG} - 0.5) * 1.02), sin(({ALONG} - 0.5) * 1.02), 0.0) * ({far}.0 + rand(90.0)) + " + on_the_floor("14.0"),
-                           f"float3(cos(({ALONG} - 0.5) * 1.02), sin(({ALONG} - 0.5) * 1.02), 0.0) * (300.0 + rand(200.0)) + float3(0.0, 0.0, 70.0 + rand(130.0))",
-                           (110, 190), 0.6, after=late, follows=True, falls=-260, life=(0.45, 0.75), drag=2.0, tall=(50, 90), tilt=14, colour=PALE)
-           for n, (count, far, late) in enumerate(((12, 350, 0.03), (22, 850, 0.10), (32, 1350, 0.17), (42, 1820, 0.24)), 1)},
+        # FOUR TORN FRONTS, one after another, none of them level and none like another: how far out each picture jumps follows a slow noise along the
+        # front, and each front has a place where it is thin. They were straight bars of one height (the coordinating session, 2026-12-31).
+        **{f"Arc{n}": gust(count, far, late, n) for n, (count, far, late) in enumerate(((14, 350, 0.03), (28, 850, 0.10), (38, 1350, 0.17), (46, 1820, 0.24)), 1)},
         "Grit": crumbs(60, f"float3(cos(({ALONG} - 0.5) * 1.02), sin(({ALONG} - 0.5) * 1.02), 0.0) * (200.0 + rand(1750.0)) + " + on_the_floor("5.0"),
                        "float3(60.0 + rand(120.0), 0.0, 110.0 + rand(170.0))", after=0.12, wide=(5, 11), follows=True),
     },
-    # WORLDBREAKER, 800 cm: the floor slams up. Earth stands waist-high over the whole circle for a moment and comes down again.
+    # WORLDBREAKER, 800 cm: the floor slams up. Earth stands waist-high over the whole circle for a moment and comes down again. ITS DUST IS TWO
+    # SHEETS THAT LIE LEVEL, unlike each other: the burst a blunt blow throws out of a stone floor, 9 m wide over the middle, and the veil that runs
+    # out to the edge (`effects.thrown_dust`). It was 56 clouds in a ring, 54 that jumped up all over the circle and 34 that hung: 144 single pictures.
     "NS_War_World": {
         "Kick": kick(560, 260, on_the_floor("90.0")),
-        "Runs": dust(56, f"{OUT} * 90.0 + " + on_the_floor("30.0"), f"{OUT} * (3050.0 + rand(520.0))", (180, 290), 0.55, life=(0.55, 0.85), drag=4.0, tall=(100, 170), tilt=14, colour=PALE),
+        "Blast": {"material": "MI_FX_Burst", "burst": 1, "life": (0.9, 0.9), "wide": (900, 900), "tall": (900, 900), "at": on_the_floor("40.0"), "flat": True, "tilt": 180,
+                  "colour": f"{WAVE_DUST} * 0.9", "alpha": effects.thins(0.9), "grow": "0.8 + 0.2 * {age}", "behind": True},
+        "Thrown": effects.thrown_dust(800.0, WAVE_DUST),
         "Inner": ring(40, 60, 380, 0.03, (300, 560), (9, 24)),
         "Outer": ring(66, 380, 800, 0.13, (260, 500), (9, 24)),
-        "Jumps": dust(54, f"{OUT} * (90.0 + rand(680.0)) + " + on_the_floor("20.0"), f"{OUT} * 30.0 + float3(0.0, 0.0, 150.0 + rand(260.0))", (150, 250), 0.6, after=0.08,
-                      life=(0.6, 1.0), falls=-420, drag=1.3),
-        "Hangs": dust(34, f"{OUT} * (120.0 + rand(640.0)) + " + on_the_floor("30.0"), f"{OUT} * rand(40.0) + float3(0.0, 0.0, 14.0 + rand(26.0))", (170, 280), 0.34, after=0.5,
-                      life=(0.9, 1.6), drag=0.9, tall=(90, 150)),
     },
     # ------------------------------------------------------------------------------------------------ THE GREATAXE
     # THE BASIC ATTACK, 240 cm: a wide brown arc, more grit than steel, and a few hard sparks where the edge grazed the floor.
@@ -174,7 +186,7 @@ SYSTEMS = {
     # SAVAGE LEAP, 500 cm: stone splinters as long as a forearm shoot out FLAT at the height of a shin. No ring of dust and no plate.
     "NS_War_Chips": {
         "Kick": kick(150, 80),
-        "Long": splinters(38, f"{OUT} * 34.0 + " + on_the_floor("34.0 + rand(26.0)"), f"{OUT} * (1450.0 + rand(620.0)) + float3(0.0, 0.0, 10.0 + rand(70.0))", (9, 16), (44, 92), CHIP, drag=2.4, alpha=FEWER),
+        "Long": splinters(38, f"{OUT} * 34.0 + " + on_the_floor("34.0 + rand(26.0)"), f"{OUT} * (1450.0 + rand(620.0)) + float3(0.0, 0.0, 10.0 + rand(70.0))", (9, 16), (44, 92), STONE, drag=2.4, alpha=FEWER),
         "Short": splinters(40, f"{OUT} * 30.0 + " + on_the_floor("22.0 + rand(40.0)"), f"{OUT} * (800.0 + rand(900.0)) + float3(0.0, 0.0, 20.0 + rand(130.0))", (6, 11), (20, 42), drag=2.2, alpha=FEWER),
         "Streaks": {"material": STEEL, "burst": 22, "life": (0.12, 0.2), "wide": (5, 9), "tall": (130, 260), "at": f"{OUT} * (60.0 + rand(120.0)) + " + on_the_floor("36.0 + rand(20.0)"),
                     "speed": f"{OUT} * (1500.0 + rand(500.0))", "drag": 3.0, "along": True, "colour": "float3(0.30, 0.27, 0.22)", "alpha": "0.8 * " + FEWER, "grow": "1.0 - 0.4 * {age}"},
@@ -205,15 +217,20 @@ SYSTEMS = {
         "Dust": effects.rising(effects.torn(40, 200.0, 3.1, 0.26, 330.0, 420.0, material="MI_FX_Dust", life=(0.35, 0.65), wide=(70, 125), tall=(30, 55), drag=3.0, colour=DUST,
                                             alpha="0.5 * (1.0 - {age})", grow=f"0.5 + 0.7 * {EASE}", behind=True), "rand(24.0)"),
     },
-    # AND ITS CLOSING BLOW: the torn floor is thrown up as high as a chest all round, and falls.
+    # AND ITS CLOSING BLOW: the torn floor is thrown up as high as a chest all round, and falls. ITS DUST IS ONE MASS (the coordinating session on the
+    # game's pictures of 2026-12-31: "about forty of them in a circle, no mass", they read as dead leaves): one simulated burst that lies level and is 6 m
+    # wide, a shin's height above the floor (ONE ONLY: two of the same picture within 3 m are seen as the same), and round it ONE WAVE that runs out as far
+    # as the blow strikes (`effects.thrown_dust`, accepted on this effect first). The nine clouds that rose round the burst and the ten that ran outward were sent back the same day: "middle
+    # good, the lumps round it stand alone".
     "NS_War_Heave": {
         "Kick": kick(260, 190, on_the_floor("70.0")),
+        "Blast": {"material": "MI_FX_Burst", "burst": 1, "life": (0.9, 0.9), "wide": (600, 600), "tall": (600, 600), "at": on_the_floor("35.0"), "flat": True, "tilt": 180,
+                  "colour": f"{PALE} * 0.9", "alpha": effects.thins(0.9), "grow": "0.8 + 0.2 * {age}", "behind": True},
         "Wall": crumbs(88, f"{OUT} * (70.0 + rand(250.0)) + " + on_the_floor("6.0"), f"{OUT} * (40.0 + rand(150.0)) + float3(0.0, 0.0, 300.0 + rand(240.0))", wide=(9, 27), life=(0.6, 0.95)),
-        "Clods": crumbs(30, f"{OUT} * (50.0 + rand(200.0)) + " + on_the_floor("8.0"), f"{OUT} * (120.0 + rand(260.0)) + float3(0.0, 0.0, 200.0 + rand(260.0))", CHIP, (12, 32), life=(0.55, 0.9),
+        "Clods": crumbs(30, f"{OUT} * (50.0 + rand(200.0)) + " + on_the_floor("8.0"), f"{OUT} * (120.0 + rand(260.0)) + float3(0.0, 0.0, 200.0 + rand(260.0))", STONE, (12, 32), life=(0.55, 0.9),
                         spin=260),
-        "Stands": dust(34, f"{OUT} * (50.0 + rand(270.0)) + " + on_the_floor("30.0"), f"{OUT} * (30.0 + rand(70.0)) + float3(0.0, 0.0, 190.0 + rand(200.0))", (90, 160), 0.66, falls=-330,
-                       drag=1.5, life=(0.55, 0.95)),
-        "Runs": dust(28, f"{OUT} * 90.0 + " + on_the_floor("16.0"), f"{OUT} * (1050.0 + rand(260.0))", (110, 170), 0.42, life=(0.4, 0.65), drag=3.6, tall=(36, 60), tilt=12),
+        # THE ONE EFFECT THAT HAS THE OTHER WAY in place of the veil (`thrown_dust`), so that both are seen in the game.
+        "Thrown": effects.thrown_dust(350.0, WAVE_DUST),
     },
 }
 
@@ -311,6 +328,10 @@ def soaked() -> None:
     signs.material("Soaked")
 
 
+#: NO LEAVES: a simulated cloud drawn small becomes fewer, larger pictures (`generate_skill_effects.massed`).
+SYSTEMS = effects.without_leaves(SYSTEMS)
+
+
 def build() -> None:
     needed = [f"{fx.MATERIALS}/{ROCK}", f"{fx.MATERIALS}/M_War_Soaked", *(f"{fx.MATERIALS}/MI_War_Ground_{look}" for look in LOOKS)]
     if os.environ.get("CATACLYSM_WAR_HEAVY_ANEW") or not all(unreal.EditorAssetLibrary.does_asset_exist(path) for path in needed):
@@ -320,6 +341,10 @@ def build() -> None:
             grounds()
             soaked()
             unreal.log(f"Built {ROCK}, M_War_Soaked and {len(LOOKS)} pictures of broken floor.")
+    elif os.environ.get("CATACLYSM_WAR_ROCK_ANEW") and effects.claim("WarRock"):
+        # THE STONE ALONE, after its words changed (`tools/war_heavy_moves.py`): the grounds and the cloth stay the files they are.
+        rock()
+        unreal.log(f"Built {ROCK} anew.")
     effects.SYSTEMS = SYSTEMS
     effects.build()
 

@@ -207,8 +207,8 @@ namespace CataclysmPlayerCopiesTest
 
 	FString NoWeaponArtReason()
 	{
-		return TEXT("game/Content/Medieval_Weapons/ is not on this machine, so every weapon mesh lookup answers null: "
-					"the weapon mesh in each hand is NOT checked. The item base each hand draws is");
+		return TEXT("a mesh of the weapons it holds is not on this machine (those of the bought pack under "
+					"game/Content/Medieval_Weapons/ never are in a worktree), so the weapon mesh in each hand is NOT checked. The item base each hand draws is");
 	}
 
 	/** A weapon of `Base`, at gear level 3, carrying the Demonic type, as the double tests build theirs. */

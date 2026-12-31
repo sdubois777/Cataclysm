@@ -13,6 +13,7 @@
 // For a weapon left standing in the ground, which draws no weapon in a
 // hand while it stands there. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmSkillMovements.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -153,7 +154,7 @@ namespace CataclysmWeaponMeshTest
 		return nullptr;
 	}
 
-	/** Whether the weapons pack is on this machine at all. */
+	/** Whether the weapons pack is on this machine at all: the shield is still one of its models, the sword is our own since 2026-12-31. */
 	bool WeaponArtIsPresent()
 	{
 		const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
@@ -164,7 +165,7 @@ namespace CataclysmWeaponMeshTest
 
 		float Scale = 1.0f;
 		return UCataclysmWeaponMeshes::MeshFor(
-				   Table, FName(OneHandedBase), Scale) != nullptr;
+				   Table, FName(OffHandBase), Scale) != nullptr;
 	}
 
 	FString NoArtReason()
@@ -857,14 +858,67 @@ CATACLYSM_TEST(FCataclysmRightHandEmptiedDrawsOtherTest,
 // (GripX to GripZ) and the turn about it (GripPitch to GripRoll), and
 // `UCataclysmWeaponMeshes::GripFor` puts that point on the socket. Automation
 // tests do not render, so these say where the grip lands, not how it looks.
+//
+// SINCE 2026-12-31 the greatsword is a model of our own, held at its origin, so what holds a mesh by another point is
+// shown on the shield, which is still the pack's.
 
 namespace CataclysmWeaponMeshTest
 {
 	/** SM_Sword_3's grip, measured from its vertices: the middle of Z 78 to 88. */
 	const FVector GreatswordGrip(0.0f, 0.0f, 83.0f);
 
+	/** The shield's own row: which point of it the hand holds. */
+	const FVector ShieldGrip(-8.0f, -4.0f, -8.0f);
+
 	/** How close to the socket's origin a grip point must land: a tenth of a millimetre. */
 	constexpr float GripTolerance = 0.01f;
+}
+
+CATACLYSM_TEST(FCataclysmWeaponWornAsTest, "Cataclysm.WeaponMesh.ASkillThatThrowsAWeaponDrawsTheOneThatIsWorn")
+{
+	using namespace CataclysmWeaponMeshTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = SpawnPlayer(World);
+	ECataclysmGearSlot WentTo = ECataclysmGearSlot::Weapon1;
+	const FName Sword(OneHandedBase), Falchion(TEXT("Weapon_Sword_Falchion"));
+	if (!TestNotNull(TEXT("a player"), Player) || !TestEqual(TEXT("set-up: a Falchion is worn"), Wear(Player, TEXT("Weapon_Sword_Falchion"), WentTo), Falchion))
+	{
+		return false;
+	}
+	// EACH BASE HAS A MODEL OF ITS OWN SINCE 2026-12-31, and a skill's tags name the type alone.
+	TestEqual(TEXT("**A THROWN FALCHION IS A FALCHION**"), UCataclysmWeaponMeshes::WornAs(Player, Sword), Falchion);
+	TestEqual(TEXT("a skill of a weapon that is not worn draws its type's first, as out of a trap"), UCataclysmWeaponMeshes::WornAs(Player, FName(TEXT("Weapon_Axe"))), FName(TEXT("Weapon_Axe")));
+	TestEqual(TEXT("a greatsword is no sword"), UCataclysmWeaponMeshes::WornAs(Player, FName(TwoHandedBase)), FName(TwoHandedBase));
+	TestEqual(TEXT("CONTROL: nobody's sword is the plain one"), UCataclysmWeaponMeshes::WornAs(nullptr, Sword), Sword);
+
+	// TWO DIFFERENT AXES, which War's Thrown Axe throws by turns: each throw flies as the one that leaves its hand.
+	const FName Axe(TEXT("Weapon_Axe")), InRight(TEXT("Weapon_Axe_Hatchet")), InLeft(TEXT("Weapon_Axe_Cleaver")), Throw(TEXT("War_Axe_Special"));
+	FCataclysmItem Second, Off, AlsoOff;
+	Second.Base = InLeft;
+	Second.GearLevel = 3;
+	ECataclysmGearSlot SecondWentTo = ECataclysmGearSlot::Weapon1;
+	if (TestEqual(TEXT("set-up: a Hatchet is worn"), Wear(Player, TEXT("Weapon_Axe_Hatchet"), WentTo), InRight))
+	{
+		Player->GetEquipment()->Equip(Second, Off, AlsoOff, SecondWentTo);
+		TestEqual(TEXT("set-up: a Cleaver in the other hand"), SecondWentTo, ECataclysmGearSlot::Weapon2);
+		TestEqual(TEXT("with no skill named it is the right hand's"), UCataclysmWeaponMeshes::WornAs(Player, Axe), InRight);
+		int32 FromTheLeft = 0, FromTheRight = 0;
+		for (int32 Use = 0; Use < 2; ++Use)
+		{
+			TestTrue(TEXT("set-up: the throw's movement begins"), Player->PlaySkillMovement(Throw, ECataclysmMovementPart::Start));
+			const bool bLeft = Player->StrikesFromTheLeft(Throw);
+			(bLeft ? FromTheLeft : FromTheRight) += 1;
+			TestEqual(TEXT("**WHAT FLIES IS THE AXE OF THE HAND THAT THROWS**"), UCataclysmWeaponMeshes::WornAs(Player, Axe, Throw), bLeft ? InLeft : InRight);
+		}
+		TestTrue(TEXT("set-up: each hand threw once"), FromTheLeft == 1 && FromTheRight == 1);
+	}
+	TestEqual(TEXT("and what is no weapon stays none"), UCataclysmWeaponMeshes::WornAs(Player, NAME_None), FName(NAME_None));
+	return true;
 }
 
 CATACLYSM_TEST(FCataclysmWeaponGripArithmeticTest,
@@ -894,7 +948,7 @@ CATACLYSM_TEST(FCataclysmWeaponGripArithmeticTest,
 }
 
 CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
-	"Cataclysm.WeaponMesh.TheGreatswordsRowHoldsItByItsGripAndTheAxesByItsOrigin")
+	"Cataclysm.WeaponMesh.TheShieldsRowHoldsItByItsGripAndOurOwnWeaponsByTheirOrigin")
 {
 	using namespace CataclysmWeaponMeshTest;
 
@@ -906,11 +960,25 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 
 	// THE TABLE THE GAME LOADS, not the arithmetic alone: an asset built before
 	// the grip columns existed reads every grip as nought and fails here.
-	const FTransform Greatsword = UCataclysmWeaponMeshes::GripFor(Table, FName(TwoHandedBase), 1.75f);
-	TestTrue(TEXT("the Greatsword's grip lands on the socket"),
-		Greatsword.TransformPosition(GreatswordGrip).IsNearlyZero(GripTolerance));
-	TestTrue(TEXT("and its blade points along +Z from the hand"),
-		Greatsword.TransformPosition(FVector::ZeroVector).Z > 100.0f);
+	const FTransform Shield = UCataclysmWeaponMeshes::GripFor(Table, FName(OffHandBase), 1.0f);
+	TestTrue(TEXT("the Shield's grip lands on the socket"), Shield.TransformPosition(ShieldGrip).IsNearlyZero(GripTolerance));
+	TestFalse(TEXT("and it is turned"), Shield.GetRotation().Equals(FQuat::Identity, 0.1f));
+
+	// OUR OWN MODELS ARE MADE AS THE HAND HOLDS THEM, at their size. 1.75 and the turn of the pack's sword must not stay on ours.
+	for (const TCHAR* const Own : {TEXT("Weapon_Sword"), TEXT("Weapon_Dagger_Kris"), TEXT("Weapon_Greatsword"), TEXT("Weapon_Greatsword_Zweihander")})
+	{
+		float Scale = 0.0f;
+		const UStaticMesh* const Mesh = UCataclysmWeaponMeshes::MeshFor(Table, FName(Own), Scale);
+		if (TestNotNull(FString::Printf(TEXT("%s has its model, on every machine"), Own), Mesh))
+		{
+			TestEqual(FString::Printf(TEXT("**%s is drawn at its own size**"), Own), Scale, 1.0f);
+			TestTrue(FString::Printf(TEXT("**%s is held at its origin, unturned**"), Own),
+				UCataclysmWeaponMeshes::GripFor(Table, FName(Own), Scale).Equals(FTransform::Identity, 1.e-3f));
+			// THE HAND IS ON ITS GRIP AND ITS POINT IS UP.
+			const FBox Box = Mesh->GetBoundingBox();
+			TestTrue(FString::Printf(TEXT("%s: the hand is on it, and its far end is above"), Own), Box.Min.Z < -4.0 && Box.Max.Z > 4.0 * -Box.Min.Z * 0.8);
+		}
+	}
 
 	// THE CONTROL: the axe was always held the right way, at its origin, unturned.
 	const FTransform Axe = UCataclysmWeaponMeshes::GripFor(Table, TEXT("Weapon_Axe"), 1.0f);
@@ -953,7 +1021,7 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 }
 
 CATACLYSM_TEST(FCataclysmWeaponGripInTheHandTest,
-	"Cataclysm.WeaponMesh.AnEquippedGreatswordIsHeldByItsGripAndTheNextWeaponIsNotTurned")
+	"Cataclysm.WeaponMesh.AnEquippedShieldIsHeldByItsGripAndTheNextWeaponIsNotTurned")
 {
 	using namespace CataclysmWeaponMeshTest;
 
@@ -976,7 +1044,7 @@ CATACLYSM_TEST(FCataclysmWeaponGripInTheHandTest,
 	}
 
 	ECataclysmGearSlot WentTo = ECataclysmGearSlot::Weapon1;
-	if (!TestEqual(TEXT("set-up: the Greatsword is worn"), Wear(Player, TwoHandedBase, WentTo), FName(TwoHandedBase)))
+	if (!TestEqual(TEXT("set-up: the Shield is worn"), Wear(Player, OffHandBase, WentTo), FName(OffHandBase)))
 	{
 		return false;
 	}
@@ -985,18 +1053,18 @@ CATACLYSM_TEST(FCataclysmWeaponGripInTheHandTest,
 	{
 		return false;
 	}
-	TestTrue(TEXT("the Greatsword's grip is on the hand socket"),
-		Right->GetRelativeTransform().TransformPosition(GreatswordGrip).IsNearlyZero(GripTolerance));
+	TestTrue(TEXT("the Shield's grip is on the hand socket"),
+		Right->GetRelativeTransform().TransformPosition(ShieldGrip).IsNearlyZero(GripTolerance));
 
 	// THE CONTROL, AND THE HALF THAT WOULD BREAK SILENTLY: the axe drawn next is
-	// held at its origin, unturned, so the sword's turn did not stay on the hand.
+	// held at its origin, unturned, so the shield's turn did not stay on the hand.
 	if (!TestEqual(TEXT("set-up: the Axe is worn"), Wear(Player, TEXT("Weapon_Axe"), WentTo), FName(TEXT("Weapon_Axe"))))
 	{
 		return false;
 	}
 	TestTrue(TEXT("CONTROL: the Axe is held at its origin"),
 		Right->GetRelativeTransform().GetLocation().IsNearlyZero(GripTolerance));
-	TestTrue(TEXT("CONTROL: and the Greatsword's turn did not stay"),
+	TestTrue(TEXT("CONTROL: and the Shield's turn did not stay"),
 		Right->GetRelativeTransform().GetRotation().Equals(FQuat::Identity, 1.e-4f));
 	return true;
 }

@@ -7,12 +7,16 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Tests/CataclysmSixCreaturesFixture.h"
+#include "Tests/CataclysmTestSkip.h"
 
 /** Death's swarm, in the Void Nexus's round room, 18 m to its wall. 2026-12-24. */
 namespace CataclysmUnburiedTest
@@ -348,18 +352,101 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedOrderedTest, "Cataclysm.Unburied.Order
 	return true;
 }
 
-CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSwitchTest, "Cataclysm.Unburied.NoneIsOnAFloorWhileItsSwitchIsOff")
+CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSeenTest, "Cataclysm.Unburied.ItsEarthRunsToTheCircleAndOpensThereAndItsBlowThrowsEarthUp")
+{
+	using namespace CataclysmUnburiedTest;
+	FNexusFight Fight(*this);
+	FUnburied* One = StandOne<FUnburied>(*this, Fight, 180.0, 400.0, /*bWithItsBrain=*/false);
+	if (!One)
+	{
+		return false;
+	}
+	Fight.PutThePlayer(0.0, 0.0);
+	Fight.Pass(One, 0.1f);
+	const bool bHasItsFiles = One->GetMesh()->GetSkeletalMeshAsset() && One->HeapMesh->GetSkeletalMeshAsset() && One->FetchedAnimation && One->GoesUnderAnimation;
+
+	One->BeginEnemyAbilityWindUp(FUnburied::ComesUpAbility, Fight.Player);
+	ACataclysmUnburiedsEarth* const Earth = One->Earth.Get();
+	if (!TestNotNull(TEXT("**the earth runs on over it when it is deep**"), Earth))
+	{
+		return false;
+	}
+	const auto EarthPasses = [Earth, One, &Fight](float Seconds) { Fight.Pass(One, Seconds, [Earth] { if (IsValid(Earth)) { Earth->Tick(0.05f); } }); };
+	const double Goes = FVector::Dist2D(Earth->GetActorLocation(), One->ComesUpAt);
+	EarthPasses(0.45f);
+	const double Left = FVector::Dist2D(Earth->GetActorLocation(), One->ComesUpAt);
+	TestTrue(FString::Printf(TEXT("**half way there after half of its time: %.0f of %.0f cm**"), Left, Goes), Left < 0.7 * Goes && Left > 0.3 * Goes);
+	TestFalse(TEXT("and still shut"), Earth->IsOpen());
+	EarthPasses(0.35f);
+	TestTrue(TEXT("**before its warning ends the floor opens in the circle**"), Earth->IsOpen() && FVector::Dist2D(Earth->GetActorLocation(), One->ComesUpAt) < 1.0);
+	if (bHasItsFiles)
+	{
+		TestTrue(TEXT("**and its coming up plays**"), One->IsPlayingAOneShot() && One->LastPlayedAnimation && One->LastPlayedAnimation->GetName() == TEXT("Comes_Up"));
+	}
+	const FVector ToThePlayer = (Fight.Player->GetActorLocation() - One->GetActorLocation()).GetSafeNormal2D();
+	TestTrue(TEXT("**it comes up looking at the player**"), FVector::DotProduct(One->GetActorForwardVector(), ToThePlayer) > 0.95);
+
+	One->UseEnemyAbility(FUnburied::ComesUpAbility, Fight.Player, Fight.Player->GetActorLocation());
+	int32 Effects = 0;
+	int32 Broken = 0;
+	for (const FUnburied::FThrownUp& Each : One->ThrownUpByItsBlow)
+	{
+		(Each.What.ToString().StartsWith(TEXT("/Game/")) ? Effects : Broken) += 1;
+		TestTrue(TEXT("**all of it inside its circle**"), FVector::Dist2D(Each.At, One->ComesUpAt) <= FUnburied::CircleRadiusCm);
+	}
+	TestEqual(TEXT("**earth as it breaks through and again as its claws come down**"), Effects, 2);
+	TestEqual(TEXT("**stones, and a crack that stays**"), Broken, 2);
+	EarthPasses(1.6f);
+	TestFalse(TEXT("**the floor has shut again**"), IsValid(Earth));
+
+	// FETCHED UP BY A STUN: the floor opens where it is, and it comes out of it before it lies there stunned.
+	FUnburied* Stunned = StandOne<FUnburied>(*this, Fight, 90.0, 700.0, /*bWithItsBrain=*/false);
+	if (!Stunned)
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::ApplyStun(Fight.Player, Stunned, 2.0f, 100.0f, /*bStunIsDesigned=*/true);
+	Fight.Pass(Stunned, 0.1f);
+	TestTrue(TEXT("**the floor opens where it was**"), Stunned->Earth.IsValid() && Stunned->Earth->IsOpen()
+			 && FVector::Dist2D(Stunned->Earth->GetActorLocation(), Stunned->GetActorLocation()) < 10.0);
+	if (bHasItsFiles)
+	{
+		TestTrue(TEXT("**and it is seen to come out of it**"), Stunned->LastPlayedAnimation == Stunned->FetchedAnimation);
+	}
+
+	// NOBODY'S EARTH RUNS ON WHEN IT IS KILLED BELOW.
+	FUnburied* Killed = StandOne<FUnburied>(*this, Fight, 270.0, 400.0, /*bWithItsBrain=*/false);
+	if (!Killed)
+	{
+		return false;
+	}
+	Killed->BeginEnemyAbilityWindUp(FUnburied::ComesUpAbility, Fight.Player);
+	const TWeakObjectPtr<ACataclysmUnburiedsEarth> ItsEarth = Killed->Earth;
+	TestTrue(TEXT("set-up: its earth runs"), ItsEarth.IsValid());
+	Killed->Destroy();
+	TestFalse(TEXT("**one that is taken away below leaves none**"), ItsEarth.IsValid());
+	if (!bHasItsFiles)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("without its body and its heap no movement plays"));
+	}
+	return true;
+}
+
+CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSwitchTest, "Cataclysm.Unburied.DeathsFloorsHoldItInTheImpsPlaceWhileItsSwitchIsOn")
 {
 	using namespace CataclysmUnburiedTest;
 	using ECreature = ECataclysmDungeonCreature;
-	TestFalse(TEXT("**it waits for its body**"), FCataclysmFloorPopulator::bTheUnburiedIsPlaced);
-	const TMap<ECreature, int32> Now = WhatFloorsHold(ECataclysmType::Death);
-	TestFalse(TEXT("**no Unburied**"), Now.Contains(ECreature::Unburied));
+	TestTrue(TEXT("**it has its body and is placed**"), FCataclysmFloorPopulator::bTheUnburiedIsPlaced);
+	TMap<ECreature, int32> Now;
+	{
+		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheUnburiedIsPlaced, false);
+		Now = WhatFloorsHold(ECataclysmType::Death);
+	}
+	TestFalse(TEXT("**switched off there is no Unburied**"), Now.Contains(ECreature::Unburied));
 	TestTrue(TEXT("CONTROL: the floors hold Imps"), Now.Contains(ECreature::Imp));
 	{
-		const TGuardValue<bool> Placed(FCataclysmFloorPopulator::bTheUnburiedIsPlaced, true);
 		TMap<ECreature, int32> Held = WhatFloorsHold(ECataclysmType::Death);
-		TestTrue(TEXT("**switched on they take the Imps' place**"), Held.Contains(ECreature::Unburied) && !Held.Contains(ECreature::Imp));
+		TestTrue(TEXT("**they take the Imps' place**"), Held.Contains(ECreature::Unburied) && !Held.Contains(ECreature::Imp));
 		int32 Swarm = 0;
 		Held.RemoveAndCopyValue(ECreature::Unburied, Swarm);
 		Held.Add(ECreature::Imp, Swarm);

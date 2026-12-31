@@ -114,13 +114,18 @@ ECataclysmDungeonPlace FCataclysmDungeon::PlaceItIsMadeAs(int32 RunMask) const
 {
 	/** Keeps this answer apart from everything else that is drawn from the walk's seed. */
 	constexpr int32 PlaceSalt = 0x506C6163;
-	if (Type != ECataclysmDungeonType::Basic || Cataclysm != ECataclysmType::Demonic || SubType == ECataclysmDungeonSubType::Horde)
+	const bool bDemonic = Cataclysm == ECataclysmType::Demonic;
+	if (Type != ECataclysmDungeonType::Basic || (!bDemonic && Cataclysm != ECataclysmType::Death) || SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return ECataclysmDungeonPlace::Carved;
 	}
-	return static_cast<uint32>(CataclysmSeedMix::Mix(WalkSeed(RunMask), PlaceSalt, 0)) % DemonicStaysCarvedOneIn == 0
-		? ECataclysmDungeonPlace::Carved
-		: ECataclysmDungeonPlace::LavaIslands;
+	// ONE DRAW FOR BOTH, so a dungeon Demonic sent is what it was before Death had a place of its own.
+	const uint32 Drawn = static_cast<uint32>(CataclysmSeedMix::Mix(WalkSeed(RunMask), PlaceSalt, 0));
+	if (Drawn % (bDemonic ? DemonicStaysCarvedOneIn : DeathStaysCarvedOneIn) == 0)
+	{
+		return ECataclysmDungeonPlace::Carved;
+	}
+	return bDemonic ? ECataclysmDungeonPlace::LavaIslands : ECataclysmDungeonPlace::DeathVillage;
 }
 
 int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks, int32 Hit) const

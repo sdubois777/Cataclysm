@@ -113,6 +113,109 @@ For scale, the seven vertical slice enemies run from 9,786 triangles (The Imp) t
 92,562 (The Hellhound), so the player is at the top of the range the game already
 draws.
 
+## The MetaHuman bodies that are to replace the mannequin
+
+Written 2026-12-30. **Not in the game yet**: this is where they come from and how to make them again. The game keeps the
+skeleton `SK_Mannequin` and every clip bound to it. Each build becomes a skeletal
+mesh on that skeleton. When this was written, bodies and heads had come out as FBX, and the script below had not run yet:
+whether the skin textures come out as files too is not known before it has.
+
+They are made on this machine with the MetaHuman plug-in that ships with Unreal Engine 5.9, without signing in at Epic
+and without a download:
+
+```bash
+python tools/metahuman_bodies.py --project C:/<a built checkout>/game/Cataclysm.uproject --folder C:/pc1_shots/bodies
+```
+
+It starts the editor once, without a build, and ends itself after at most eight minutes. `steps.txt` in that folder says
+what worked, and `bodies.json` holds the measured numbers: every joint against `SKM_Manny_Simple`, every body
+measurement, every texture with its size, and the values of the materials.
+
+**No file of a MetaHuman goes into git, and no picture of one.** This repository is public. The script refuses a folder
+inside a repository, and `game/Content/PlayerBodies/`, where the finished meshes will lie, is in the block of
+`.gitignore` that `tools/third_party_content.py` reads.
+
+| Build | Face from the preset | Chest | Waist | Hip | Upper arm | Neck | Thigh | Across the shoulders |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| Man, lean | Lorenzo | 94 | 76 | 93 | 32 | 38 | 54 | 37 |
+| Man, athletic | Bruce | 106 | 81 | 101 | 36 | 41 | 59 | 39 |
+| Man, heavy | Jorge | 122 | 105 | 115 | 42 | 44 | 68 | 42 |
+| Woman, lean | Jelena | 86 | 66 | 92 | 27 | 31 | 52 | 32 |
+| Woman, athletic | Ada | 94 | 72 | 99 | 31 | 34 | 58 | 35 |
+| Woman, heavy | Grace | 106 | 90 | 113 | 35 | 36 | 66 | 36 |
+
+The measures are in centimetres at the mannequin's height of 180.5 cm, and they are what a body has to reach, not what
+it is told: the plug-in takes three shape values (masculine to feminine, fat, muscularity), and the script searches the
+three that come nearest, reading the measures back from the plug-in after every try. Waist and upper arm count double.
+`bodies.json` has target, reached and values for each build, and names every measure that is more than 3 cm off. The
+first bodies, of 2026-12-30, were set by the three values alone, and the women came out with a waist of 43 and 49 cm:
+too thin for people who fight in plate. The preset's make-up is taken off. The joints are not moved by the plug-in (its
+length constraints moved nothing): `tools/models/player_bodies.py` puts them on the mannequin's in Blender, from the
+mannequin's rest pose that the script writes beside the bodies. The hair of each build is in `HAIR` in the script.
+
+### The bodies of the sliders for weight and muscle
+
+Written 2026-12-31. **Not in the game yet.** A character's body is to be set by two sliders, weight and muscle, and the
+game mixes five bodies of a sex point by point: the middle one, and one end of each slider on each side. Those five are
+not told to the body tool by measures any more. Bodies told that way came out with ribs 1.4 to 1.6 as wide as deep on
+the thin women, and with a line from waist to hip that did not change together.
+
+```bash
+python tools/metahuman_bodies.py --project C:/<a built checkout>/game/Cataclysm.uproject --folder C:/pc1_shots/bodies --shapes S
+```
+
+- **Thin, normal and heavy are Epic's own ready-made people of the plug-in.** Their files are read out of the engine's
+  folder when the command runs and the tool's own body is fitted onto each; nothing of them is copied here.
+- **Muscle is a difference.** A base body, one with much and one with little muscle are told to the tool, and what
+  they differ by is laid onto Epic's normal person. The middle body carries 0.3 of the difference for much muscle.
+- **A woman's thin and normal body carry more bust**, taken the same way from two more told bodies.
+- **Every face keeps one skull.** The tool gives each told body a head of another size (a crown 0.25 to 0.34 cm higher
+  or lower over the ears), which a slider would have turned into a skull that grows and a hairstyle that does not fit.
+  Each end wears its face's own head as one stiff piece, moved and never turned or scaled; only the neck bends, evenly,
+  down to the body's rim, and the body alone is scaled so that the sex's first face stands 180.5 cm.
+
+- **The face has a soft change of its own**, because every end wears the same face: cheeks, jaw and under the chin are
+  up to 8 mm fuller on the heavy body and up to 3.5 mm hollower on the thin one, and the jaw 1 to 1.5 mm with muscle.
+  Nothing behind the ears or above the cheekbones moves.
+
+The editor starts once, for both sexes and all six faces, and `tools/models/player_slider_ends.py` then does the sums
+and writes `shapes/<Sex>_ends.npz`: five bodies, and a head of each of the sex's three faces on each of them.
+`python tools/models/player_sliders_check.py C:/pc1_shots/bodies` measures them at the nine places where each slider
+stands at an end or in the middle, and says which of six rules hold: a woman's ribs 1.10 to 1.35 as wide as deep; waist,
+7.5 and 15 cm under it, and hip all growing with weight; none of them more than 2.0 cm smaller with more muscle; a
+man's hip at most 1.27 of his waist at the middle and narrower than a woman's at every place; the neck's seam closed
+within 0.02 cm; and the crown moving less than 0.1 cm against the ears. `tools/tests/test_player_sliders_check.py`
+holds the same rules to the files on this machine and reports a skip where there are none.
+
+`tools/models/player_slider_bodies.py` (in Blender) then puts both bodies and the six heads onto the game's skeleton and
+writes them to `<folder>/game` as FBX, four levels each, with the morph targets `Weight_Low`, `Weight_High`,
+`Muscle_Low` and `Muscle_High`. The sums hold the finest level only and no joints, so the coarser levels are laid on the
+finest skin and go where it goes, and the joints are the told bodies' own, summed the same way. **The files of Epic's
+ready-made people hold no joints that can be used** (the tool fits its skin onto them and leaves the bones elsewhere):
+theirs are those of the told body of the same build, taken along with the skin round each joint.
+
+**The drawing is the shape, and a joint is only a place to turn about.** The first bodies were laid onto the mannequin's
+joints bone by bone. Its collar bones lie 1.3 cm higher and its head's joint 3.3 cm lower than the middle man's, so he
+lost 4.6 cm of neck and his shoulders stood at his mouth. What the script does instead:
+
+- **One skeleton for all five, which no slider moves**: the mannequin's, with seven bones of another length, so that
+  the shoulder joints stand as wide and as high, and the head's joint as high, as the middle body's own. Only a length
+  shows in movement: `SK_Mannequin` takes every bone's place out of the clip and scales it by the mesh's own length
+  ("AnimationScaled"; only the root, the balls of the feet and the bones that lead a hand or a foot do otherwise), so a
+  bone's direction is always the clip's. The spine, the legs and the arms' lengths stay the mannequin's.
+- **The middle's trunk, collar bones, neck and head keep the shape they were drawn in**: their skin is moved onto the
+  skeleton and never turned or stretched to meet a joint. Only the skin of an arm, a leg, a hand or a foot is turned to
+  where the skeleton holds that bone at rest. The soles stand on the floor.
+- **An end is the middle's skin with the drawn difference laid on.** At its shoulders and hips it is as it was drawn,
+  wherever its own joints would lie; from under the armpit and the groin down the difference is taken out again, so
+  that elbows, knees, hands and feet lie on the middle's joints. Both hands keep their distance for a two-handed grip,
+  the feet their place on the floor and the skull its place on its joint, wherever the sliders stand.
+
+The record `slider_bodies.json` holds, for all five ends, the neck, the shoulders' height and width, the chest at
+three heights and the upper arm, each measured at the same points of skin in the drawing and on the skeleton. The
+script names every one that is further from the drawing than `LIMITS_OF_SHAPE` allows (0.5 to 1.0 cm) under "outside
+the limits", and `tools/tests/test_player_slider_bodies.py` holds the record on this machine to that list being empty.
+
 ## The death clips
 
 Drawn at random per death by `ACataclysmPlayerCharacter::PlayDeathAnimation`,

@@ -52,9 +52,11 @@
 #include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSplintererCharacter.h"
+#include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
+#include "Character/CataclysmWalkingGraveCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -122,6 +124,9 @@
  * the camera, turning, struck from four sides, stunned, knocked over, afraid and dying each its own way; `<name>_fights` one by its own
  * brain from near; `group_<name>` those who stand together in a dungeon, on the game's own floor from the game's own camera; `cost_<name>`
  * twenty with their bodies and with the plain cone in turn.
+ *
+ * THE UNBURIED AND THE WALKING GRAVE the same way, since 2026-12-31. The player runs in a curve before ten Unburied, and the Grave loses a
+ * coffin at a time: two Unburied climb out of each and fight on.
  *
  * THE WATCHER AND THE ANGLER the same way, since 2026-12-24: `_wait` standing, `_walks` walking past the camera, and `watcher` and `angler` a
  * fight by their own brains, in which every attack comes in its turn. The Watcher spits an eye there and loses half its health. In its fight
@@ -224,6 +229,7 @@ namespace CataclysmBodyShots
 		IsStunned,
 		IsKnockedDown,
 		IsAfraid,
+		/** Or down to the share `Way.X`, if one is given. */
 		LosesHalfItsHealth,
 		Dies,
 	};
@@ -289,6 +295,12 @@ namespace CataclysmBodyShots
 		bool bAtAWall = false;
 		/** Where the player stands from the scene's middle. */
 		FVector2D PlayerAt = FVector2D::ZeroVector;
+		/** Above nought: the player runs round the scene's middle in a ring of this radius, from `PlayerAt` on. */
+		float RunsRoundCm = 0.0f;
+		float RunsFrom = 0.0f;
+		/** The log says in every picture where each bone is whose name holds this, so that the way of a standing hand can be read. */
+		const TCHAR* StepBones = nullptr;
+		float RunsUntil = 0.0f;
 	};
 
 	const TCHAR* const War = TEXT("War");
@@ -414,6 +426,24 @@ namespace CataclysmBodyShots
 		return Its;
 	}
 
+	/** Ten Unburied come at a player who runs in a curve, stops, and lets them come up round them. */
+	FScene TenOfTheUnburied(UClass* Class, const TCHAR* Type)
+	{
+		TArray<FCreature> Who;
+		for (int32 Which = 0; Which < 10; ++Which)
+		{
+			// FROM TWO SIDES, as two packs come, at uneven distances.
+			const double Side = Which < 5 ? -1.0 : 1.0;
+			Who.Add(OneOf(Class, Type, FVector2D(180.0 - 95.0 * (Which % 5) + 40.0 * (Which % 3), Side * (640.0 + 70.0 * (Which * 3 % 4))), -90.0f * static_cast<float>(Side)));
+		}
+		FScene Its = Group(TEXT("group_unburied"), Who);
+		Its.PlayerAt = FVector2D(-230, 0);
+		Its.RunsRoundCm = 230.0f;
+		Its.RunsFrom = 0.4f;
+		Its.RunsUntil = 6.5f;
+		return Its;
+	}
+
 	FScene Costs(const TCHAR* Name, UClass* Class, const TCHAR* Type)
 	{
 		FScene Its;
@@ -430,6 +460,31 @@ namespace CataclysmBodyShots
 		const TCHAR* const OfTheVoid = TEXT("Void");
 		UClass* const Bearer = ACataclysmPallbearerCharacter::StaticClass();
 		UClass* const Nailer = ACataclysmNailerCharacter::StaticClass();
+		UClass* const Unburied = ACataclysmUnburiedCharacter::StaticClass();
+		UClass* const Grave = ACataclysmWalkingGraveCharacter::StaticClass();
+		// AS WIDE AS A SMALL HOUSE: from farther away, and the two beside each other without touching.
+		FScene GraveMoves = Moves(TEXT("grave_moves"), Grave, OfDeath);
+		GraveMoves.NearCm = 1500.0f;
+		GraveMoves.Creatures[0].At.Y = -330.0;
+		GraveMoves.Creatures[1].At.Y = 330.0;
+		// ITS TWO BLOWS IN TURN, and a coffin less at 5, 9 and 13 seconds.
+		FScene GraveFights = Fights(TEXT("grave_fights"), Grave, OfDeath, FVector2D(120, -620), 22.0f, 1250.0);
+		GraveFights.Deeds = {{EDeed::LosesHalfItsHealth, 5.0f, 0.0f, 0, FVector2D(0.70, 0.0)}, {EDeed::LosesHalfItsHealth, 9.0f, 0.0f, 0, FVector2D(0.45, 0.0)},
+							 {EDeed::LosesHalfItsHealth, 13.0f, 0.0f, 0, FVector2D(0.20, 0.0)}, {EDeed::Dies, 19.0f}};
+		FScene GraveFromTheGame = GraveFights;
+		GraveFromTheGame.Name = TEXT("group_grave");
+		GraveFromTheGame.Stone = EStone::AsTheyAre;
+		GraveFromTheGame.NearCm = 0.0f;
+		GraveFromTheGame.StillAt.Reset();
+		FScene UnburiedCrosses = Crossing(TEXT("steps_unburied"), {Unburied, Unburied}, true);
+		UnburiedCrosses.StepBones = TEXT("hand_");
+		FScene GraveCrosses = Crossing(TEXT("steps_grave"), {Grave});
+		GraveCrosses.StepBones = TEXT("_c");
+		FScene AllThree = Group(TEXT("group_grave_pallbearer_unburied"),
+								{OneOf(Grave, OfDeath, FVector2D(330, -560), 135.0f), OneOf(Bearer, OfDeath, FVector2D(330, 480), 225.0f),
+								 OneOf(Unburied, OfDeath, FVector2D(60, -760), 90.0f), OneOf(Unburied, OfDeath, FVector2D(-120, -700), 90.0f),
+								 OneOf(Unburied, OfDeath, FVector2D(-60, 740), -90.0f), OneOf(Unburied, OfDeath, FVector2D(120, 700), -90.0f)});
+		AllThree.Deeds.Add({EDeed::LosesHalfItsHealth, 5.0f, 0.0f, 0, FVector2D(0.70, 0.0)});
 		UClass* const Gorge = ACataclysmGorgeCharacter::StaticClass();
 		UClass* const Splinterer = ACataclysmSplintererCharacter::StaticClass();
 		const FStand Ballista{EMade::Minion, TEXT("War_Spear_Special"), TEXT("Ballista"), FVector2D(170, -350)};
@@ -706,9 +761,20 @@ namespace CataclysmBodyShots
 				Group(TEXT("group_nailer"), {OneOf(Nailer, OfDeath, FVector2D(260, -650), 90.0f)}),
 				Group(TEXT("group_gorge_splinterer"), {OneOf(Gorge, OfTheVoid, FVector2D(330, -420), 135.0f),
 														OneOf(Splinterer, OfTheVoid, FVector2D(330, 480), 225.0f)}),
+				GraveMoves,
+				Moves(TEXT("unburied_moves"), Unburied, OfDeath),
+				GraveFights,
+				Fights(TEXT("unburied_fights"), Unburied, OfDeath, FVector2D(60, -700), 9.0f, 800.0),
+				TenOfTheUnburied(Unburied, OfDeath),
+				GraveFromTheGame,
+				AllThree,
 				Crossing(TEXT("steps_own"), {Bearer, Nailer, Gorge}),
+				UnburiedCrosses,
+				GraveCrosses,
 				Costs(TEXT("cost_pallbearer"), Bearer, OfDeath),
 				Costs(TEXT("cost_nailer"), Nailer, OfDeath),
+				Costs(TEXT("cost_unburied"), Unburied, OfDeath),
+				Costs(TEXT("cost_grave"), Grave, OfDeath),
 				Costs(TEXT("cost_gorge"), Gorge, OfTheVoid),
 				Costs(TEXT("cost_splinterer"), Splinterer, OfTheVoid),
 				// LAST, because the player keeps the dagger. Echo's gadget holds its burning image as an aura.
@@ -729,8 +795,8 @@ namespace CataclysmBodyShots
 		/** The enemies of the scene, each at its own place in the list; empty where it has not come yet. And which of them were killed. */
 		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Creatures;
 		TSet<int32> Killed;
-		/** Which of them stay below half their health. */
-		TSet<int32> Halved;
+		/** Which of them stay at a share of their health, and at which. */
+		TMap<int32, float> Halved;
 		TWeakObjectPtr<ADirectionalLight> Sun;
 		TWeakObjectPtr<ASkyLight> Sky;
 		/** The light as the level has it. */
@@ -842,8 +908,9 @@ namespace CataclysmBodyShots
 	{
 		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
 		{
-			// AN EYE THE WATCHER HAS SPAT BELONGS TO IT, and goes with it.
-			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy) && !Enemy->IsA<ACataclysmDroppedEyeCharacter>())
+			// AN EYE THE WATCHER HAS SPAT BELONGS TO IT, and goes with it. So do those who climbed out of a Grave's coffin.
+			if (Run.Enemy.Get() != *Enemy && !Run.Creatures.Contains(*Enemy) && !Enemy->IsA<ACataclysmDroppedEyeCharacter>()
+				&& !(Enemy->bRaisedByARule && Enemy->IsA<ACataclysmUnburiedCharacter>()))
 			{
 				Enemy->Destroy();
 			}
@@ -1091,8 +1158,8 @@ namespace CataclysmBodyShots
 		case ECreature::OfAClass:
 		{
 			const ACataclysmEnemyCharacter* const AsMade = One.Class ? Cast<ACataclysmEnemyCharacter>(One.Class->GetDefaultObject()) : nullptr;
-			const float HalfHeight = AsMade ? AsMade->GetSimpleCollisionHalfHeight() * UCataclysmEnemyRarity::BodyScaleForStep(
-												  UCataclysmEnemyRarity::LoadEnemyRarityTable(), One.Rung) : 0.0f;
+			const float HalfHeight = AsMade ? AsMade->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * FMath::Min(AsMade->MostBodyScale(), UCataclysmEnemyRarity::BodyScaleForStep(
+												  UCataclysmEnemyRarity::LoadEnemyRarityTable(), One.Rung)) : 0.0f;
 			const FTransform Place(FRotator(0.0, One.Yaw, 0.0), Run.Middle + FVector(One.At, HalfHeight));
 			Made = AsMade ? Run.World->SpawnActorDeferred<ACataclysmEnemyCharacter>(One.Class, Place, nullptr, nullptr,
 																					 ESpawnActorCollisionHandlingMethod::AlwaysSpawn)
@@ -1147,6 +1214,10 @@ namespace CataclysmBodyShots
 			{
 				Old->Destroy();
 			}
+		}
+		for (TActorIterator<ACataclysmUnburiedCharacter> OutOfACoffin(Run.World.Get()); OutOfACoffin; ++OutOfACoffin)
+		{
+			OutOfACoffin->Destroy();
 		}
 		Run.Creatures.Reset();
 		Run.Killed.Reset();
@@ -1205,7 +1276,7 @@ namespace CataclysmBodyShots
 			It.AddMovementInput(FVector(Deed.Way, 0.0));
 			break;
 		case EDeed::LosesHalfItsHealth:
-			Run.Halved.Add(Who);
+			Run.Halved.Add(Who, Deed.Way.X > 0.0 ? static_cast<float>(Deed.Way.X) : 0.45f);
 			break;
 		case EDeed::Dies:
 			Run.Killed.Add(Who);
@@ -1261,7 +1332,8 @@ namespace CataclysmBodyShots
 			{
 				continue;
 			}
-			FillTheHealthOf(It, Run.Halved.Contains(Which) ? 0.45f : 1.0f);
+			const float* const Share = Run.Halved.Find(Which);
+			FillTheHealthOf(It, Share ? *Share : 1.0f);
 			if (Scene.NoticesAt > 0.0f)
 			{
 				It->SightRadiusMultiplier = Since < FMath::RoundToInt(Scene.NoticesAt * FramesPerSecond) ? 0.0f : 1.0f;
@@ -1563,6 +1635,37 @@ namespace CataclysmBodyShots
 		Run.NearEye->SetActorLocationAndRotation(At - Looks.Vector() * Scene.NearCm, Looks);
 	}
 
+	void SayWhereTheHandsAre(const FRun& Run, const FScene& Scene, int32 Since)
+	{
+		for (int32 Which = 0; Which < Run.Creatures.Num(); ++Which)
+		{
+			const USkeletalMeshComponent* const Body = Run.Creatures[Which].IsValid() ? Run.Creatures[Which]->GetMesh() : nullptr;
+			for (int32 Bone = 0; Body && Body->GetSkeletalMeshAsset() && Bone < Body->GetNumBones(); ++Bone)
+			{
+				const FString Name = Body->GetBoneName(Bone).ToString();
+				if (Name.Contains(Scene.StepBones))
+				{
+					const FVector At = Body->GetBoneLocation(Body->GetBoneName(Bone)) - Run.Middle;
+					UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: STEP %s %d %d %s %.2f %.2f %.2f"), *Scene.Name, Which, Since, *Name, At.X, At.Y, At.Z);
+				}
+			}
+		}
+	}
+
+	/** The player runs on along the ring, on their own legs. */
+	void RunRoundTheMiddle(const FRun& Run, const FScene& Scene, int32 Since)
+	{
+		if (Since < FMath::RoundToInt(Scene.RunsFrom * FramesPerSecond) || Since > FMath::RoundToInt(Scene.RunsUntil * FramesPerSecond))
+		{
+			return;
+		}
+		const FVector Out = (Run.Player->GetActorLocation() - Run.Middle) * FVector(1.0, 1.0, 0.0);
+		const FVector Outward = Out.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+		// BACK TO THE RING where a blow or its own speed has carried it off.
+		const double Off = (Out.Size2D() - Scene.RunsRoundCm) / 100.0;
+		Run.Player->AddMovementInput((FVector(-Outward.Y, Outward.X, 0.0) - Outward * FMath::Clamp(Off, -0.8, 0.8)).GetSafeNormal2D());
+	}
+
 	/** One frame of the film. Answers false when it is over. */
 	bool FilmOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
@@ -1583,6 +1686,14 @@ namespace CataclysmBodyShots
 		if (!Scene.Creatures.IsEmpty())
 		{
 			PlayTheCreatures(Run, Scene, Since);
+		}
+		if (Scene.StepBones)
+		{
+			SayWhereTheHandsAre(Run, Scene, Since);
+		}
+		if (Scene.RunsRoundCm > 0.0f)
+		{
+			RunRoundTheMiddle(Run, Scene, Since);
 		}
 		const auto IsNow = [Since](float Seconds) { return Since == FMath::RoundToInt(Seconds * FramesPerSecond); };
 		for (const FCast& One : Scene.Casts)

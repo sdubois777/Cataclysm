@@ -71,7 +71,11 @@ namespace CataclysmFloorTest
 			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom
 				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmGraveyard
 				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmColosseum
-				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmNexusRoom)
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmNexusRoom
+				// NOR DEATH'S VILLAGE, WHICH IS NOT CARVED EITHER: each floor is one of the baked ones, so over 120 seeds the same
+				// floor comes again by design. `Cataclysm.DeathVillage.EveryBakedFloorIsAFloorOfTheGame...` asks of every baked
+				// floor what these sweeps ask of a carved one, and `tools/tests/test_village_floors.py` of the files. 2026-12-31.
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::DeathVillage)
 			{
 				Out.Add(static_cast<ECataclysmFloorLayout>(Index));
 			}
@@ -2697,8 +2701,9 @@ bool FCataclysmBossRoomSweepExceptionTest::RunTest(const FString& Parameters)
 	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT THE FOUR ROOMS MADE FOR A CATACLYSM'S BOSS, and a layout added later must
 	// not drop out of them unseen.
 	const TArray<ECataclysmFloorLayout> Swept = EveryLayout();
-	TestEqual(TEXT("the sweeps cover every layout but four"), Swept.Num(),
-			  static_cast<int32>(ECataclysmFloorLayout::Count) - 4);
+	TestEqual(TEXT("the sweeps cover every layout but five"), Swept.Num(),
+			  static_cast<int32>(ECataclysmFloorLayout::Count) - 5);
+	TestFalse(TEXT("the fifth is Death's village, whose floors are baked and not carved"), Swept.Contains(ECataclysmFloorLayout::DeathVillage));
 	TestFalse(TEXT("one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
 	TestFalse(TEXT("another the Death Cataclysm's graveyard"),
 			  Swept.Contains(ECataclysmFloorLayout::CataclysmGraveyard));

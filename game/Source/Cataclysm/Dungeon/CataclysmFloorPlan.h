@@ -6,6 +6,7 @@
 #include "Dungeon/CataclysmFieldPlan.h"
 #include "Dungeon/CataclysmIslandPlan.h"
 #include "Dungeon/CataclysmTownPlan.h"
+#include "Dungeon/CataclysmVillagePlan.h"
 #include "CataclysmFloorPlan.generated.h"
 
 /**
@@ -140,6 +141,20 @@ enum class ECataclysmFloorLayout : uint8
 	 * and `Cataclysm.LavaIslands` open one too.
 	 */
 	LavaIslands UMETA(DisplayName = "Lava Islands"),
+
+	/**
+	 * Death's silent village at night (`FCataclysmVillageMaker`): houses in groups, a churchyard with its chapel, a road, open
+	 * places for a fight. The owner asked for it on 2026-12-24 from four pictures.
+	 *
+	 * NOT CARVED FROM THE SEED BUT CHOSEN BY IT: each floor is one of the floors baked by `tools/bake_village_floor.py`, turned
+	 * by a quarter, a half or three quarters, and never the same one twice in a row. As in a town what is past its ground is
+	 * not rock: `FCataclysmFloorPlan::Village` says what each `Solid` cell is. Bodies stop where the walked ground ends; shots
+	 * pass over the land outside and stop at a house.
+	 *
+	 * TWO IN THREE OF DEATH'S ORDINARY DUNGEONS ARE MADE AS ONE (`FCataclysmDungeon::PlaceItIsMadeAs`). `Cataclysm.DungeonLayout`
+	 * and `Cataclysm.SilentVillage` open one too. WITHOUT A BAKED FLOOR the generator carves halls and the log says so.
+	 */
+	DeathVillage UMETA(DisplayName = "Death Village"),
 
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
@@ -305,14 +320,18 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	/** What stands on each cell of the lava islands (`ECataclysmFloorLayout::LavaIslands`). Empty on every other layout. */
 	FCataclysmIslandPlan Islands;
 
+	/** What stands on each cell of Death's village (`ECataclysmFloorLayout::DeathVillage`). Empty on every other layout. */
+	FCataclysmVillagePlan Village;
+
 	/**
 	 * Whether the ground ends at an edge with nothing beyond it rather than at rock: a town over the Void's depth, a War
-	 * field with its trenches, or islands in lava. Bodies stop at such an edge, and shots and leaps pass over it.
+	 * field with its trenches, islands in lava, or Death's village in its fields. Bodies stop at such an edge, and shots and
+	 * leaps pass over it.
 	 */
 	bool HasOpenEdge() const
 	{
 		return Layout == ECataclysmFloorLayout::VoidTown || Layout == ECataclysmFloorLayout::WarField
-			|| Layout == ECataclysmFloorLayout::LavaIslands;
+			|| Layout == ECataclysmFloorLayout::LavaIslands || Layout == ECataclysmFloorLayout::DeathVillage;
 	}
 
 	/** Whether something solid stands on a cell of a floor with an open edge: neither ground nor a drop. */

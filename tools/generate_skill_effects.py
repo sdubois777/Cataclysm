@@ -32,6 +32,8 @@ import json
 import math
 import os
 import pathlib
+import random
+import re
 import sys
 import time
 
@@ -40,6 +42,7 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import burnt_places  # noqa: E402 -- it lies beside this script
 import cut_fire  # noqa: E402 -- and so does this
+import effect_cover  # noqa: E402 -- and so does this
 import effect_settings  # noqa: E402 -- and so does this
 
 FOLDER = "/Game/Effects/Systems/Skills"
@@ -70,6 +73,10 @@ THICK = f"pow({S}, 0.4)"
 #: The same for a distance to the side of a way, whose own space is stretched by the scale.
 BESIDE = f"pow({S}, -0.6)"
 FIRE = "User.ElementColour.rgb"
+#: A CHIP IS STONE AND NEVER GLOWS: what a Demonic blow breaks off the floor is dark basalt. `MI_FX_Chunk` shows a chip in the colour it is told since
+#: 2026-12-30 (it was a dark picture with one glowing side, so chips were told the fire's own colour, and were then seen as bright orange stones). What
+#: glows is a spark (`MI_FX_Ember`). The rule for every chip: the colour of its floor's stone, no part of it above about 0.22.
+BASALT = "lerp(float3(0.028, 0.026, 0.027), float3(0.120, 0.108, 0.100), rand(1.0))"
 ASH = "User.ElementColourDark.rgb"
 SOOT = f"{ASH} * 0.3"
 #: Fast at first and slowing down, 0 to 1 over a particle's life.
@@ -79,7 +86,8 @@ EASE = "(1.0 - pow(1.0 - {age}, 3.0))"
 #: `burst` makes them at once, `after` that many seconds late; `rate` so many a second for as long as the effect lasts.
 #: `follows` keeps them in the effect's own space. `floor` lays them on the ground, and `flat` just as level but at the height it says. `plane` lays
 #: one in the plane whose upward side it names, its picture's top along X. `drag` slows them. `light` makes the
-#: particle a light of that many cm and draws nothing.
+#: particle a light of that many cm and draws nothing. `behind` draws it before the effect's other emitters and `front` after them: a flash that
+#: dust would hide is drawn in front of the dust.
 LAYER = {
     # A mark on the ground that cools. It is under everything else.
     "Scorch": {"material": "MI_FX_Scorch", "burst": 1, "after": 0.05, "life": (1.7, 1.7), "wide": (250, 250),
@@ -131,7 +139,7 @@ LAYER = {
     "Splinters": {"material": "MI_FX_Chunk", "burst": 16, "life": (0.55, 1.0), "wide": (7, 15), "tall": (12, 28),
                   "at": f"{OUT} * 20.0 + float3(0, 0, -20)",
                   "speed": f"{OUT} * (90.0 + rand(260.0)) + float3(0, 0, 200.0 + rand(260.0))", "drag": 0.6, "falls": -980,
-                  "tilt": 180, "spin": 540, "colour": FIRE, "alpha": "1.0 - 0.9 * {age} * {age}",
+                  "tilt": 180, "spin": 540, "colour": BASALT, "alpha": "1.0 - 0.9 * {age} * {age}",
                   "grow": "1.0 - 0.4 * {age}"},
 }
 GLOW = {
@@ -170,6 +178,101 @@ FLARE = {
 def on_the_floor(high: str) -> str:
     """So far above the floor, whatever the scale and however high the effect was started. NOT WITH `floor`, which lays a particle there itself."""
     return f"float3(0.0, 0.0, {high} - User.Floor / {S})"
+
+
+#: THE WAVE: dust that a blow on the ground drives outward along the floor (`Wave` in `tools/effect_sheet_table.py`, simulated in Blender), as ONE sheet
+#: that lies level a shin's height over the floor like the burst. It stands for every ring of single clouds that ran outward from a blow (the coordinating
+#: session, 2026-12-31, on `NS_Slam_Demonic`: "a ring of separate lumps round the blow"; on `NS_War_Heave`: "the lumps round it stand alone"). Its front
+#: rolls and is uneven, two or three thick tongues and a third of the way round almost open, and a thin veil lies behind it. In its picture the front
+#: begins half a metre from the blow and its tongues have come 3 m after 0.6 s, in a picture 7 m wide: `WAVE_FRONT` is that share of the picture.
+WAVE_FRONT = 3.0 / 7.0
+
+
+#: ENEMIES STAY VISIBLE (the coordinating session on the game's pictures, 2026-12-31): dust over an area wider than `WIDE_FROM` cm covers at most
+#: `WIDE_COVERS` in its first 0.2 s, at most `WIDE_LATER` after 0.35 s, and is gone at `WIDE_GONE` s. Only at the contact, a metre round it, may it be denser.
+WIDE_FROM, WIDE_COVERS, WIDE_LATER, WIDE_GONE = 300.0, 0.55, 0.3, 0.9
+
+
+def thins(life: float, most: float = WIDE_COVERS, later: float = WIDE_LATER) -> str:
+    """The alpha of dust over a wide area whose particle lives `life` seconds: `most` until 0.2 s, `later` from 0.35 s on, nothing at its end."""
+    return f"{most} * lerp(1.0, {min(later / most, 1.0):.3f}, saturate(({{age}} * {life} - 0.2) / 0.15)) * (1.0 - {{age}} * {{age}} * {{age}})"
+
+
+def wave(reach: float, colour: str, **more) -> dict:
+    """The wave whose tongues come `reach` cm from the blow, at the effect's scale of one. ONE of them: two of the same picture within its reach are
+    seen as the same. It is turned any way (`MI_FX_Wave`, either of two). A whole life shows the whole sequence: 0.85 s is as it was simulated, a
+    shorter life a quicker wave. One that is wider than `WIDE_FROM` thins as `thins` says. ONLY WHERE IT WAS ACCEPTED: the three slams of the
+    Demonic and the fist's `Pressed`. Round a wide blow of War it stood as "dense clouds in the shape of letters"; those have `thrown_dust`."""
+    wide = round(reach / WAVE_FRONT)
+    life = more.get("life", (0.85, 0.85))
+    return {"material": "MI_FX_Wave", "burst": 1, "life": life, "wide": (wide, wide), "tall": (wide, wide),
+            "at": on_the_floor("35.0"), "flat": True, "colour": colour, "alpha": thins(life[1]) if 2 * reach > WIDE_FROM else "1.0 - {age} * {age} * {age}",
+            "grow": "1.0 + 0.05 * {age}", "behind": True, "tilt": 180} | more
+
+
+#: THE RECIPE FOR DUST ROUND A BLOW ON THE GROUND (the coordinating session on the game's pictures, 2026-12-31, of `NS_War_Heave`: "one soft torn
+#: body, enemies stay visible ... from now on THE recipe for every ground blow"). No picture of a wave: the simulated balls of dust that the wall has
+#: (`MI_FX_Dust`), each so large that it lies over its neighbours, thrown outward from near the middle and braked at once. A veil of grains ("a paper
+#: flower") and, round a wide blow, the simulated wave ("dense clouds in the shape of letters") were both sent back for it.
+THROWN_DRAG = 6.0
+#: How large they are for a blow that reaches 1.5 m and further, and for a smaller one; and how many at most. A larger blow has MORE of them, not
+#: larger ones: one for every 25 cm it reaches.
+THROWN_SIZES, THROWN_SMALL, THROWN_MOST = ((200.0, 240.0), (260.0, 320.0)), (140, 200), 26
+
+
+def thrown_dust(reach: float, colour: str, covers: float = 0.3, **more) -> dict:
+    """Balls of dust whose outer edge comes `reach` cm from the blow at the effect's scale of one. Each is 0.6 to 0.8 of the reach wide but 2.0 to
+    3.2 m (1.4 to 2.0 m for a blow under 1.5 m) and eight tenths as high, `covers` to a tenth more opaque at first and half of that after 0.35 s,
+    unequal in size, turn and speed. They stand a golden angle apart, so that no way round the blow is left open, and most of them come to rest
+    near the front and few in the middle. Savage Leap's closing blow, 3.5 m: 14 of 2.1 to 2.8 m, as it was accepted. THEY ARE NOT UNDER THE COVER
+    RULE (`is_thrown`): 26 pictures cannot lie over themselves one and a half times on the 16 m of Worldbreaker, and slowing them would leave their
+    edge short of the blow's."""
+    wide = reach >= 150.0
+    small, large = (round(min(max(reach * 0.6, THROWN_SIZES[0][0]), THROWN_SIZES[0][1])), round(min(max(reach * 0.8, THROWN_SIZES[1][0]), THROWN_SIZES[1][1]))) if wide else THROWN_SMALL
+    count = min(max(round(reach / 25.0), 6), THROWN_MOST)
+    begins = 40.0 if wide else 20.0
+    # THE FASTEST COMES TO REST where its grown half reaches the blow's edge; the slowest so near the middle that it still lies over it.
+    run = max(reach - 0.5625 * large - begins, 10.0)
+    slowest = min(0.55, 0.575 * small / run)
+    share = f"frac({NUMBER} * 0.618034)" if slowest >= 0.55 else f"pow(frac({NUMBER} * 0.618034), 0.6)"
+    life = more.get("life", (0.8, 0.9))
+    return {"material": "MI_FX_Dust", "burst": count, "life": life, "wide": (small, large), "tall": (round(small * 0.8), round(large * 0.8)),
+            "at": f"{OUT} * {begins} + " + on_the_floor(f"{min(round(reach * 0.1), 40)}.0"),
+            "speed": f"{OUT} * ({round(run * THROWN_DRAG)}.0 * ({slowest:.2f} + {1.0 - slowest:.2f} * {share}))", "drag": THROWN_DRAG, "tilt": 35, "spin": 14,
+            "colour": colour, "alpha": f"({covers} + 0.1 * frac({NUMBER} * 0.7548777)) * lerp(1.0, 0.5, saturate(({{age}} * {sum(life) / 2:.2f} - 0.2) / 0.15)) * (1.0 - {{age}} * {{age}})",
+            "grow": f"0.55 + 0.6 * {EASE}", "behind": True} | more
+
+
+def is_thrown(spec: dict) -> bool:
+    """Whether an emitter is the recipe's (`thrown_dust`): known by its brake and by the golden share in its speed."""
+    return spec.get("material") in CLOUDS and spec.get("drag") == THROWN_DRAG and "0.618034" in str(spec.get("speed", "")) and str(spec.get("speed", "")).startswith("float3(cos(")
+
+
+#: THE BRIGHT MOMENT OF A BLOW, as Haymaker has it (`generate_war_close.py`; the coordinating session, 2026-12-31: "the white torn flash of the first
+#: picture" is good, and a slam's "even white ellipse" is not): seven thin rays out of one point, five torn ones of 22 to 62 cm and two of 62 to 80,
+#: and a small hot middle; 1.2 to 1.6 m across at the effect's scale of one, full for 0.05 s and gone at 0.12 s, drawn in front of the dust. Each ray
+#: is one streak that stays rooted in the point (its speed only says which way it lies). NEVER ONE EVEN PICTURE OF LIGHT.
+MOMENT = "saturate((1.0 - {age}) / 0.58)"
+RAY_LONG, LANCE_LONG = f"(22.0 + 40.0 * frac({NUMBER} * 0.381966))", f"(62.0 + 18.0 * frac({NUMBER} * 0.618034))"
+
+
+def bright_moment(at: str, colour: str, level: bool = True, late: float = 0.0, rays: str = "MI_FX_Ember", strong: float = 1.0, middle: bool = True) -> dict:
+    """`colour` is the kind's own, with its brightest part at 1. `level`: the rays lie along the floor all round the blow, as a blow on the ground
+    throws them; or they stand in every direction round a point in the air. `rays`, `strong` and `middle` are for a kind that has no light of its
+    own: Death's is torn strokes of its cold edge, which cover and do not shine, and has no hot middle."""
+    turn = f"({ROUND} + 1.3)"
+    ray = f"float3(cos({ROUND}), sin({ROUND}), 0.14)" if level else f"float3(0.7 * cos({ROUND}), sin({ROUND}), 0.6 * cos({ROUND}))"
+    lance = f"float3(cos({turn}), sin({turn}), 0.10)" if level else f"float3(0.8 * cos({turn}), sin({turn}), 0.5 * sin({turn} * 1.7))"
+    when = {"after": late} if late else {}
+    same = when | {"material": rays, "life": (0.12, 0.12), "tall": (1, 1), "follows": True, "along": True, "front": True, "alpha": MOMENT}
+    hot = {"Glint": when | {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (54, 54), "tall": (54, 54), "at": at, "follows": True,
+                            "front": True, "colour": f"{colour} * {8.0 * strong}", "alpha": MOMENT, "grow": "1.0 - 0.7 * {age}"}} if middle else {}
+    return {
+        "Flash": same | {"burst": 5, "wide": (5, 9), "size": f"float2({S}, {S} * {RAY_LONG})", "at": f"{at} + {ray} * (3.0 + 0.5 * {RAY_LONG})",
+                         "speed": f"{ray} * 40.0", "colour": f"{colour} * ({12.0 * strong} + {8.0 * strong} * frac({NUMBER} * 0.7548777))", "grow": "1.0 - 0.3 * {age}"},
+        "Lance": same | {"burst": 2, "wide": (7, 9), "size": f"float2({S}, {S} * {LANCE_LONG})", "at": f"{at} + {lance} * (3.0 + 0.5 * {LANCE_LONG})",
+                         "speed": f"{lance} * 40.0", "colour": f"{colour} * {18.0 * strong}", "grow": "1.0 - 0.25 * {age}"},
+    } | hot
 
 
 def place_of(spec: dict) -> str:
@@ -267,7 +370,7 @@ WAY = {
     "Splinters": {"material": "MI_FX_Chunk", "burst": 16, "life": (0.5, 0.95), "wide": (6, 12), "tall": (10, 22),
                   "at": f"float3(sqrt({ALONG}) * 390.0, 0.0, -30.0)",
                   "speed": f"float3(60.0 + rand(140.0), (rand(2.0) - 1.0) * 170.0 * {BESIDE}, 160.0 + rand(220.0))",
-                  "drag": 0.6, "falls": -700, "follows": True, "tilt": 180, "spin": 540, "size": THICK, "colour": FIRE,
+                  "drag": 0.6, "falls": -700, "follows": True, "tilt": 180, "spin": 540, "size": THICK, "colour": BASALT,
                   "alpha": f"{PASSED} * (1.0 - 0.9 * {{age}} * {{age}})", "grow": "1.0 - 0.4 * {age}"},
     "Dust": {"material": "MI_FX_Ember", "burst": 80, "life": (0.4, 1.1), "wide": (3, 6), "tall": (6, 13),
              "at": f"float3(sqrt({ALONG}) * 400.0, (rand(2.0) - 1.0) * 30.0 * {BESIDE}, (rand(2.0) - 1.0) * 25.0)",
@@ -480,30 +583,29 @@ MOLTEN = {
 
 
 #: WHAT GLOWS COOLS, the light it throws like the ground itself (`generate_ground_looks.py`): a half after 0.4 seconds, a third after one.
+#: THE DUST OF A DEMONIC SLAM'S WAVE: one picture has one colour, so this is the lighter half of `DUST_COLOUR` and never its darkest, which is the floor's.
+SLAM_DUST = "float3(0.170, 0.153, 0.135)"
 COOLS = "exp(-0.35 * Particles.Age) / (1.0 + 2.0 * Particles.Age) * (1.0 - {age})"
 
 
 def slam(dust: int, sparks: int, tongues: int, glows: int = 1) -> dict:
-    """The ground bursts open in a circle of 500 cm: a low ring of dust runs outward and is gone after a second, a thin cloud rises and
-    drifts off, dark smoke stands over the hottest cracks, and small flames burn along them, fewer and fewer. The middle is soon clear."""
-    return {
-        "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (760, 760), "tall": (420, 420),
-                  "at": on_the_floor("60.0"), "colour": f"({FIRE} * 0.6 + 0.4) * 8.0", "alpha": "1.0 - 0.6 * {age}",
-                  "grow": "1.0 - 0.7 * {age}"},
+    """The ground bursts open in a circle of 500 cm: a wave of dust runs outward along the floor and is gone after a second, a thin cloud rises
+    over the middle and drifts off, dark smoke stands over the hottest cracks, and small flames burn along them, fewer and fewer.
+
+    ITS FIRST MOMENT IS TORN, orange-white, and no even white ellipse; ITS DUST IS ONE WAVE and no ring of single clouds (the coordinating session on
+    the game's pictures, 2026-12-31: "a ring of separate lumps round the blow; the flash an even white ellipse"). `dust` is how thick its cloud is."""
+    return bright_moment(on_the_floor("24.0"), f"({FIRE} * 0.5 + 0.5)") | {
         "Light": {"light": 1000.0, "burst": 1, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1), "at": on_the_floor("120.0"),
                   "colour": f"{FIRE} * 24.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
         # LOW OVER THE MELT, so that the walls round it are lit and not the whole room.
         "Glows": {"light": 420.0, "burst": glows, "life": (3.0, 3.0), "wide": (1, 1), "tall": (1, 1),
                   "at": f"{OUT} * {150.0 if glows > 1 else 0.0} + " + on_the_floor("70.0"), "colour": f"{FIRE} * 11.0", "alpha": COOLS,
                   "grow": "1.0 - 0.1 * {age}"},
-        "Wall": {"material": "MI_FX_Dust", "burst": dust, "life": (0.55, 1.15), "wide": (150, 250), "tall": (110, 180),
-                 "at": f"{OUT} * (190.0 + rand(100.0)) + " + on_the_floor("40.0"),
-                 "speed": f"{OUT} * (640.0 + rand(420.0)) + float3(0, 0, 20.0 + rand(60.0))", "drag": 2.7, "tilt": 180,
-                 "colour": f"{DUST_COLOUR} * (0.7 + rand(0.4))", "alpha": "0.8 * (1.0 - {age}) * (1.0 - 0.4 * {age})",
-                 "grow": f"0.35 + 0.9 * {EASE}"},
-        "Cloud": {"material": "MI_FX_Dust", "burst": dust // 2, "after": 0.12, "life": (2.0, 3.0), "wide": (230, 380), "tall": (190, 300),
-                  "at": f"{OUT} * (120.0 + rand(330.0)) + " + on_the_floor("60.0"), "speed": f"{OUT} * 60.0 + float3(46.0, 20.0, 50.0 + rand(50.0))",
-                  "drag": 0.35, "tilt": 180, "colour": f"{DUST_COLOUR} * 0.7", "alpha": "0.3 * min(1.0, {age} * 7.0) * (1.0 - {age})",
+        "Wall": wave(500.0, f"{SLAM_DUST} * (0.9 + rand(0.2))", life=(0.9, 0.9)),
+        # ONE THIN MASS OVER THE MIDDLE, each picture half over its neighbours: fifteen of them strewn over the whole circle stood alone.
+        "Cloud": {"material": "MI_FX_Dust", "burst": 9 + dust // 8, "after": 0.12, "life": (2.0, 3.0), "wide": (400, 500), "tall": (320, 400),
+                  "at": f"{OUT} * rand(170.0) + " + on_the_floor("90.0"), "speed": f"{OUT} * 40.0 + float3(46.0, 20.0, 50.0 + rand(50.0))",
+                  "drag": 0.35, "tilt": 180, "colour": f"{DUST_COLOUR} * 0.7", "alpha": "0.2 * min(1.0, {age} * 7.0) * (1.0 - {age})",
                   "grow": f"0.55 + 0.75 * {EASE}", "behind": True},
         "Smoke": {"material": "MI_FX_Smoke", "burst": 6 + dust // 4, "after": 0.25, "life": (1.3, 2.8), "wide": (55, 100), "tall": (130, 220),
                   "at": f"{OUT} * (20.0 + rand(190.0)) + " + on_the_floor("70.0"), "speed": "float3(26.0, 12.0, 90.0 + rand(70.0))", "drag": 0.3,
@@ -536,7 +638,7 @@ def slam(dust: int, sparks: int, tongues: int, glows: int = 1) -> dict:
 SLAM = slam(30, 40, 10)
 #: BREAK THE WORLD covers six times the ground: the strongest first moment of all, three glows, and embers that go on rising out of the bowl.
 COLLAPSE = slam(48, 90, 18, 3) | {
-    "Flash": SLAM["Flash"] | {"colour": f"({FIRE} * 0.5 + 0.5) * 16.0"},
+    "Flash": SLAM["Flash"] | {"colour": f"({FIRE} * 0.4 + 0.6) * (18.0 + 10.0 * frac({NUMBER} * 0.7548777))"},
     "Light": SLAM["Light"] | {"light": 1400.0, "colour": f"{FIRE} * 44.0"},
     # SOFT AND RISING AS ONE: narrow dark ones, each leaning its own way, looked like strokes of a brush.
     "Smoke": SLAM["Smoke"] | {"burst": 16, "life": (1.8, 3.0), "wide": (190, 300), "tall": (200, 310), "tilt": 180,
@@ -903,7 +1005,7 @@ ASH_CLOUD = {
                "grow": "1.0 - 0.6 * {age}"},
     "Flakes": {"material": "MI_FX_Chunk", "rate": 34, "life": (0.5, 1.0), "wide": (5, 11), "tall": (7, 15),
                "at": f"{OUT} * rand(40.0) + float3(0, 0, -50.0 + rand(110.0))", "speed": f"{OUT} * rand(70.0) + float3(0, 0, rand(60.0) - 20.0)",
-               "drag": 1.5, "falls": -130, "tilt": 180, "spin": 260, "colour": f"{FIRE} * 0.35", "alpha": "1.0 - {age} * {age}",
+               "drag": 1.5, "falls": -130, "tilt": 180, "spin": 260, "colour": BASALT, "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.4 * {age}"},
 }
 #: A THIN STREAK OF ASH from one place to another, 400 cm along X: a step the user takes in no time, or what flies to a place it throws at.
@@ -1346,8 +1448,10 @@ BLOOD_DARK = f"{FIRE} * {FIRE} * float3(0.16, 0.012, 0.01)"
 BLOOD = {
     "Gout": {"material": "MI_FX_Smoke", "rate": 90, "life": (0.12, 0.26), "wide": (34, 60), "tall": (34, 60), "at": f"{OUT} * rand(12.0)", "tilt": 180,
              "speed": f"{OUT} * rand(24.0)", "colour": f"{BLOOD_DARK} * (0.6 + rand(1.2))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.55 * {age}"},
-    "Drops": {"material": "MI_FX_Chunk", "rate": 60, "life": (0.3, 0.7), "wide": (6, 14), "tall": (10, 24), "at": f"{OUT} * rand(16.0)", "tilt": 180, "spin": 300,
-              "speed": f"{OUT} * (30.0 + rand(90.0)) + float3(0, 0, rand(80.0))", "drag": 0.6, "falls": -800, "colour": f"{BLOOD_DARK} * 1.5",
+    # A DROP IS NO STONE: `MI_FX_Chunk` shows one of sixteen broken stones since 2026-12-30, so drops wear War's dull wet drop. It shows 0.6 of the colour
+    # it is told where the chip's dark picture showed about half, so the colour is told a little darker and is seen as it was.
+    "Drops": {"material": "MI_War_Drop", "rate": 60, "life": (0.3, 0.7), "wide": (6, 14), "tall": (10, 24), "at": f"{OUT} * rand(16.0)", "tilt": 180, "spin": 300,
+              "speed": f"{OUT} * (30.0 + rand(90.0)) + float3(0, 0, rand(80.0))", "drag": 0.6, "falls": -800, "colour": f"{BLOOD_DARK} * 1.2",
               "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.4 * {age}"},
     "Fire": {"material": "MI_FX_FlameDeep", "rate": 60, "life": (0.16, 0.36), "wide": (22, 42), "tall": (46, 92), "at": f"{OUT} * (8.0 + rand(14.0))",
              "speed": f"{OUT} * rand(30.0) + float3(0, 0, 30.0 + rand(60.0))", "drag": 1.4, "tilt": 25, "colour": f"{FIRE} * (0.6 + rand(0.5))",
@@ -1366,9 +1470,9 @@ SPLASH = {
     "Sheet": {"material": "MI_FX_Smoke", "burst": 26, "life": (0.25, 0.5), "wide": (70, 120), "tall": (70, 130), "at": f"{OUT} * 30.0 + " + on_the_floor("22.0"),
               "speed": f"{OUT} * (420.0 + rand(340.0)) + float3(0, 0, 60.0 + rand(150.0))", "drag": 3.0, "falls": -500, "along": True,
               "colour": f"{BLOOD_DARK} * (0.7 + rand(1.2))", "alpha": "1.0 - {age} * {age}", "grow": f"0.4 + 0.7 * {EASE}"},
-    "Drops": {"material": "MI_FX_Chunk", "burst": 60, "life": (0.4, 0.85), "wide": (7, 18), "tall": (14, 38), "at": f"{OUT} * 30.0 + " + on_the_floor("20.0"),
+    "Drops": {"material": "MI_War_Drop", "burst": 60, "life": (0.4, 0.85), "wide": (7, 18), "tall": (14, 38), "at": f"{OUT} * 30.0 + " + on_the_floor("20.0"),
               "speed": f"{OUT} * (120.0 + rand(460.0)) + float3(0, 0, 180.0 + rand(360.0))", "drag": 0.5, "falls": -1000, "tilt": 180, "spin": 400,
-              "colour": f"{BLOOD_DARK} * 1.5", "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+              "colour": f"{BLOOD_DARK} * 1.2", "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
     "Fire": {"material": "MI_FX_Flame", "burst": 40, "after": 0.05, "life": (0.4, 0.85), "wide": (54, 96), "tall": (100, 190), "at": f"{OUT} * (40.0 + rand(190.0)) + "
              + on_the_floor("26.0"), "speed": f"{OUT} * (50.0 + rand(120.0)) + float3(0, 0, 60.0 + rand(150.0))", "drag": 2.0, "along": True,
              "colour": f"{FIRE} * (0.6 + rand(0.6))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
@@ -2324,7 +2428,7 @@ HEX = {
                "colour": f"({DIM_FIRE} * 0.6 + {FIRE} * 0.4) * (4.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
     "Flakes": {"material": "MI_FX_Chunk", "rate": 26, "life": (0.6, 1.1), "wide": (5, 10), "tall": (7, 14), "tilt": 180, "spin": 90, "follows": True, "drag": 0.8,
                "at": f"{IN_THE_BODY} + {OUT} * (30.0 + rand(6.0)) + float3(0, 0, rand(124.0) - 58.0)", "speed": f"{OUT} * rand(9.0) + float3(0, 0, 4.0 + rand(18.0))",
-               "colour": f"{DIM_FIRE} * 1.8 + {FIRE} * 0.6", "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.4 * {age}"},
+               "colour": BASALT, "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.4 * {age}"},
     "Smoulder": {"material": "MI_FX_Smoke", "rate": 5, "life": (0.6, 1.1), "wide": (22, 38), "tall": (28, 48), "tilt": 180, "drag": 0.5, "at": f"{IN_THE_BODY} + {OUT} * 24.0 + float3(0, 0, rand(80.0) - 20.0)",
                  "speed": "float3(4.0, 3.0, 32.0 + rand(24.0))", "follows": True, "colour": SOOT, "alpha": "0.4 * (1.0 - {age})", "grow": f"0.5 + 0.8 * {EASE}", "behind": True},
 }
@@ -2645,6 +2749,474 @@ INSIDE = {
 }
 
 
+#: NO LEAVES (the coordinating session on the game's pictures of 2026-12-31): "where the old soft spot of 20 to 60 cm was scattered by the dozen, the
+#: new simulated puff reads as dead leaves flying about". A simulated puff has a torn edge and folds, and drawn small it is a scrap. So an emitter that
+#: wears one (`CLOUDS`) and whose pictures are smaller than `MASS_BELOW` cm becomes FEWER, LARGER pictures over the same area: `MASS_TIMES` as large, at
+#: least `MASS_SIZES[0]` and at most `MASS_SIZES[1]` cm; the number down with the square of that, but never under half of what a row of them needs, so
+#: that each still overlaps its neighbours by half; thinner by what that leaves too many; and lifted by a part of what it grew, so that its body
+#: stays where the small one's was and is not under the floor. A mass has one body and a torn edge.
+#: ONLY FINE SINGLE THINGS STAY SMALL, under `FINE_BELOW` cm: flakes, grains and threads.
+CLOUDS = ("MI_FX_Dust", "MI_FX_Smoke", "MI_Death_Dust")
+MASS_BELOW, FINE_BELOW, MASS_TIMES, MASS_SIZES, MASS_TALLEST = 90.0, 20.0, 2.4, (100.0, 220.0), 330.0
+#: THE COVER RULE comes after it (`tools/effect_cover.py`): what is scattered lies over itself as one body, at least `effect_cover.LEAST`. A mass
+#: is first made larger, then its place narrower, then more of them; what still stands apart is kept in `NOT_COVERED` and done by hand.
+#: NOTHING STAYS SMALL any more: Haymaker's `Pressed` and `Beaten` were kept as the film of 2026-12-31 showed them, and the coordinating session no
+#: longer excepts them. WHAT KEEPS ITS OWN OPACITY, each with its reason:
+KEPT_OPAQUE = {
+    ("NS_AshCloud_Demonic", "Core"): "accepted as it is on 2026-12-31: the cloud IS the one who walks in it, and hides him",
+    ("NS_AshCloud_Demonic", "Wake"): "accepted with it on 2026-12-31",
+}
+#: WHAT IS PLACED BY HAND, picture by picture, and is left as it is by every rule:
+BY_HAND = {("NS_War_Stakes_Grown", "Puffs"): "eight pictures along the ring of the stakes that grew",
+           ("NS_War_Cleft", "Sides"): "a torn wall along each side of the crack, highest over its middle",
+           ("NS_War_Sword_Dust", "Dust"): "six torn pictures over each other along the outer half of the Sword's band, under its slivers",
+           **{("NS_War_Fan", f"Arc{n}"): "a torn front of a roar, unevenly far out" for n in (1, 2, 3, 4)},
+           ("NS_Death_Dust_Ball", "Body"): "the ball itself, whole in its first picture", ("NS_Death_Dust_Ball", "Ball"): "the ball itself, for as long as it flies"}
+#: What the cover rule could not make hold, by effect and emitter, with what was found. `python tools/effect_cover.py` prints it for every script.
+NOT_COVERED: dict = {}
+#: THE EFFECTS THAT KEEP FEWER, LARGER CLOUDS (`massed`), by name: each was accepted with them by the coordinating session on the game's pictures
+#: (2026-12-31), and what was accepted is not changed unseen. EVERY OTHER EFFECT HAS NO SMALL CLOUD (`one_cloud`, below) since the run that made
+#: every effect again; until then lists held the effects each rule had been shown on, because `build()` refuses to go on while a made effect is
+#: older than its settings.
+MASSED = ("NS_War_Haymaker", "NS_War_Crash", "NS_War_Sword_Bites", "NS_Slam_Demonic", "NS_Collapse_Demonic", "NS_Plunge_Demonic", "NS_AshCloud_Demonic")
+
+
+#: THERE IS NO SMALL CLOUD (the coordinating session on the game's pictures, 2026-12-31). A simulated cloud drawn smaller than 1.2 m "reads as
+#: popcorn", fewer and larger ones (`massed`) were clouds of a metre that stood alone, a soft blurred puff in their place was "round blurred
+#: spots: that is `T_FX_Soft` again", and ONE picture of the wall standing alone "reads as a lump cut out with scissors". So an emitter of clouds
+#: (`CLOUDS`) whose pictures are smaller than `ONE_CLOUD_BELOW` cm becomes ONE CLOUD OVER THE SAME PLACE OUT OF SEVERAL PICTURES: `ONE_CLOUD_COUNT`
+#: of the wall's, `ONE_CLOUD_SIZES` cm, half over each other, each thin (`ONE_CLOUD_COVERS`), unlike the others in turn, size and start (within
+#: `ONE_CLOUD_STARTS` s), and short (gone after `ONE_CLOUD_GONE`: a light blow, a heavy one). THE PLACE DECIDES, not the single picture: "Forty
+#: clouds of 0.4 m scattered over 3 m are one cloud of 3 m broken into crumbs" (`effect_cover.place_across`). WHERE THE WHOLE PLACE IS UNDER
+#: `NO_PLACE_BELOW` cm (a stab, a jab, a bullet, a fist, a shot that strikes) THERE IS NO CLOUD: only sparks, chips and drops. A STREAM (a fire's
+#: smoke, what trails behind a shot) covers a way that its numbers do not say, so it keeps a cloud however small its place works out: as many
+#: pictures alive at once. The fine single things under `FINE_BELOW` cm stay as they are, AND SO DOES A JOLT: dust that jumps for the first
+#: three pictures of a blow and is gone within `JOLT_AT_MOST` s is the blow's first moment and no cloud that stands.
+ONE_CLOUD_BELOW, NO_PLACE_BELOW, ONE_CLOUD_SIZES, ONE_CLOUD_COVERS, ONE_CLOUD_GONE, JOLT_AT_MOST = 120.0, 120.0, (120, 180), (0.15, 0.25), (0.45, 0.7), 0.12
+ONE_CLOUD_COUNT, ONE_CLOUD_STARTS = (3, 5), 0.08
+#: HOW MUCH ONE PICTURE OF SUCH A CLOUD COVERS, and from when: each begins at its own moment within `ONE_CLOUD_STARTS` s.
+ONE_CLOUD_SHOWS = (f"(Particles.Age < frac({NUMBER} * 0.37) * {ONE_CLOUD_STARTS} ? 0.0 : "
+                   f"({ONE_CLOUD_COVERS[0]} + {ONE_CLOUD_COVERS[1] - ONE_CLOUD_COVERS[0]:.2f} * frac({NUMBER} * 0.7548777)))")
+
+
+def one_cloud(spec: dict) -> dict | None:
+    """The same emitter as one cloud over the same place, None where the place is too small for a cloud, and itself where it is no small cloud."""
+    if spec.get("material") not in CLOUDS or not FINE_BELOW <= sum(spec["wide"]) / 2 < ONE_CLOUD_BELOW or spec["life"][1] <= JOLT_AT_MOST:
+        return spec
+    try:
+        across = effect_cover.place_across(spec)
+    except effect_cover.NotWorkedOut:
+        across = None
+    if across is not None and across < NO_PLACE_BELOW and spec.get("burst"):
+        return None
+    # HALF OVER EACH OTHER: one picture for every half of a picture's width that the place is across.
+    least, most = ONE_CLOUD_COUNT
+    pictures = min(max(round((across or 0.0) / (sum(ONE_CLOUD_SIZES) / 4)), least), most)
+    if not spec.get("burst"):
+        # A STREAM that kept forty alive at once drew a trail behind something that flies: a tenth as many, so that the way stays covered.
+        pictures = max(pictures, min(round(spec["rate"] * sum(spec["life"]) / 2 / 10.0), most))
+    gone = ONE_CLOUD_GONE[1] if spec["life"][1] > 0.6 else ONE_CLOUD_GONE[0]
+    shape = min(max(sum(spec["tall"]) / sum(spec["wide"]), 0.6), 1.0)
+    made = spec | {"wide": ONE_CLOUD_SIZES, "tall": tuple(round(one * shape) for one in ONE_CLOUD_SIZES), "life": (gone, gone),
+                   "alpha": f"{ONE_CLOUD_SHOWS} * (1.0 - {{age}} * {{age}})", "grow": f"0.7 + 0.4 * {EASE}"}
+    made |= {"burst": pictures} if spec.get("burst") else {"rate": round(pictures / gone, 1)}
+    if not (spec.get("floor") or spec.get("flat") or "plane" in spec):
+        # LIFTED by a part of what it grew, so that its body stays where the small one's was and is not under the floor. EACH TURNED ANOTHER WAY.
+        made["at"] = f"{spec['at']} + float3(0.0, 0.0, {0.3 * (sum(ONE_CLOUD_SIZES) - sum(spec['wide'])) / 2:.1f})"
+        if not spec.get("along"):
+            made["tilt"] = max(spec.get("tilt", 0), 35)
+    return made
+
+
+#: WHAT A WIDE PLACE GETS INSTEAD OF THREE TO FIVE PICTURES (the coordinating session on the pictures of all 377 effects, 2026-12-31: five pictures over a
+#: place of 5 to 17 m were "single lumps", and over a way "a row of dots"). FROM `WIDE_PLACE` cm on, what the place IS decides (`matter_of`):
+#: A BLOW, something heavy lands, bursts or splits, so stones or splinters fly with it: the recipe of every ground blow (`thrown_dust`).
+#: A WAVE, nothing heavy lands (a hem, a voice, a gust, the wind of a jump): one low torn front that runs outward (`one_wave`).
+#: AN ARC of a swing: the same pictures along the arc, each when the blade has passed. A TRAIL: one thin streak along the way (`one_trail`).
+#: A STREAM: as many alive as its place needs, and behind something that MOVES one for every piece of the WAY (`by_the_metre`).
+WIDE_PLACE = 250.0
+#: WHAT AN EFFECT'S CLOUDS ARE where the numbers do not say it, by name. Everything else is sorted by its own numbers.
+IS_A_WAVE = ("NS_Death_Choir", "NS_War_Jump", "NS_Death_Ridge_Line", "NS_Death_Sweeps", "NS_Death_Jumps", "NS_Death_Device_Pull", "NS_War_Device_Pull",
+             "NS_Death_Wheel")
+#: THE LINE NAMES DUST, SO THE EFFECT HAS SOME (the owner approved those lines on 2026-12-23; the coordinating session, 2026-12-31: "the effect follows the
+#: line"). One soft pinch at a place under `NO_PLACE_BELOW`, by effect and emitter, with the words of `docs/Skill_Looks.md` that name it.
+A_PINCH = {
+    ("NS_Death_Stab", "Pinch"): "a pinch of dust where it lands", ("NS_Death_Nick", "Dust"): "grey dust falls from the cut",
+    ("NS_Death_Cut", "Dust"): "grey dust falls from the cut", ("NS_Death_Sword_Cut", "Dust"): "fine dust falls from it",
+    ("NS_Death_Hew", "Dust"): "dry dust falls from it", ("NS_Death_Knuckles", "Burst"): "Grey dust jumps from the knuckles",
+    ("NS_Death_Butt", "Puff"): "a puff of grey dust at the butt of the spear", ("NS_Death_Splinter_Breaks", "Dust"): "it breaks to dust",
+    ("NS_Death_Snap", "Dust"): "its tip snaps and sheds bone dust", ("NS_Death_Bolt_Strikes", "Dust"): "dust falls where it strikes",
+    ("NS_Death_Ball_Falls", "Dust"): "Where it lands it falls apart", ("NS_Puff_Demonic", "Smoke"): "it goes out with a soft puff",
+    ("NS_War_Jab_Air", "Jet"): "A short jet of dust along the thrust",
+}
+#: Its pictures: three, half over each other, each 0.38 to 0.5 opaque (at 0.2 to 0.3 nothing of
+#: three was seen on the floor whose hue they have), begun within 0.05 s, gone after 0.4 s. A jet is six along 1.2 m.
+PINCH_WIDE, PINCH_COVERS, PINCH_GONE = (35, 60), (0.38, 0.5), (0.35, 0.4)
+#: SEEN TOO LITTLE OR TOO MUCH in the game's pictures of that rule (the coordinating session, 2026-12-31): dust at the knuckles and at the butt was
+#: faint, and the splinter's and the bolt's were a star. How much each picture covers, and of the bolt's there are two.
+PINCH_OF_ITS_OWN = {"NS_Death_Knuckles": (0.5, 0.6), "NS_Death_Butt": (0.5, 0.6), "NS_Death_Splinter_Breaks": (0.25, 0.35)}
+PINCH_OF_TWO = ("NS_Death_Bolt_Strikes",)
+#: WAVES THE GAME DRAWS MUCH LARGER than they are made, by how many times: the noose of a whip closes from 12 m on. Their pictures grow less than the ring.
+PLAYED_LARGER = {"NS_Death_Sweeps": 12.0, "NS_Death_Jumps": 4.0}
+#: Judged right on those pictures and left as the night made them: heavy blows and fire.
+STAYS_ONE_CLOUD = ("NS_Thump_Demonic", "NS_War_Device_Burst", "NS_Ridge_Demonic", "NS_RidgeRing_Demonic", "NS_War_Clay", "NS_Death_Barrow", "NS_Death_Dust_Runs",
+                   "NS_Death_Rag", "NS_War_Punch", "NS_Way_Demonic", "NS_HellPillar_Demonic", "NS_Low_Demonic", "NS_Splash_Demonic", "NS_War_Gore", ("NS_War_Upheaved", "Stands"))
+#: TWICE AS THICK AS THE OTHERS THAT STAY ONE CLOUD: beside the pictures from before the night the blood's dark mist was gone, and the burst of grave dust
+#: that runs ahead of a fist was hardly seen (2026-12-31).
+CLOUD_THICKER = ("NS_War_Gore", "NS_Death_Dust_Runs")
+#: A WAVE'S PICTURES: as long along the wave and as high as the coordinating session said, each at most 0.3 opaque, 0.6 to 1.4 times as large as the middle
+#: one, half over the next: one for every `WAVE_EVERY` cm of the ring, `WAVE_MANY` of them. NEVER A CLOSED RING: `WAVE_OPEN` of its circle stays open
+#: and at one place it is thin. It is at its edge at `WAVE_THERE` s and gone at `WAVE_GONE`.
+WAVE_WIDE, WAVE_TALL, WAVE_EVERY, WAVE_MANY, WAVE_OPEN, WAVE_THERE, WAVE_GONE, WAVE_COVERS = (80, 130), (44, 64), 40.0, (12, 64), 75.0 / 360.0, 0.4, 0.55, 0.3
+#: A TRAIL'S PICTURES, one for every `TRAIL_EVERY` cm of a way of `TRAIL_PLAYED` cm, which is as long as most are played; gone `TRAIL_GONE` s after what
+#: leaves it has passed. BEHIND SOMETHING THAT MOVES: small ones, and larger ones where the trail was of larger ones.
+TRAIL_WIDE, TRAIL_LARGER, TRAIL_EVERY, TRAIL_PLAYED, TRAIL_GONE, TRAIL_COVERS, TRAIL_ALIVE = (60, 90), (90, 130), 32.0, 1000.0, 0.45, (0.15, 0.25), 22
+#: THICKER BY SO MUCH: dark smoke, which at a quarter was not seen on the dark floor at all, and what is so fast that its pictures lie only half over each other.
+TRAIL_SMOKE, TRAIL_FAST, TRAIL_FASTEST = 2.0, 1.7, (120, 160)
+#: Smoke and ash hang longer than dust.
+TRAIL_SMOKE_GONE = 0.75
+#: WHICH OF THESE a picture is, by its sizes: none of them is a small cloud, for they lie over each other and are one body.
+KINDS = {(35, 60): "pinch", WAVE_WIDE: "wave", WAVE_TALL: "wave", TRAIL_WIDE: "trail", TRAIL_LARGER: "trail", TRAIL_FASTEST: "trail", (74, 137): "arc", (38, 70): "arc"}
+#: The dust along a straight front, a bar of wind, covers a little more than a wave round a wide place: it is one thin row, seen for a third of a second.
+ROW_COVERS = 0.42
+#: THE DUST ALONG A BLADE'S ARC LIES ALONG THE ARC (the coordinating session on the game's pictures, 2026-12-31: single tufts at even steps, every one
+#: turned outward). One picture for every `ARC_EVERY` cm, up to `ARC_NOISE` cm off its place, `ARC_LONG` along the arc and `ARC_LOW` across it, each
+#: `ARC_COVERS` opaque at most. ONE OR TWO REAL GAPS, two where the arc is longer than `ARC_TWO_GAPS`: `ARC_GAP` cm of free floor, for which two middles stand
+#: that far apart and `ARC_SEEN` more, which is how much of a picture is seen.
+ARC_EVERY, ARC_NOISE, ARC_LONG, ARC_LOW, ARC_COVERS, ARC_GAP, ARC_TWO_GAPS, ARC_SEEN, ARC_MANY = 28.0, 12.0, (74, 137), (38, 70), 0.34, (40.0, 60.0), 700.0, 80.0, (5, 64)
+#: HALF AS MUCH FOR THE SMOKE behind an arc of fire: at 28 cm two to three pictures lie over each other, and before the night there was next to none of it.
+ARC_SMOKE = 0.17
+#: A wave that covers more than the others and is not thin a third of the way round: the wheel of bolts was seen on one side only (2026-12-31).
+WAVE_OF_ITS_OWN = {"NS_Death_Wheel": 0.4}
+#: THE RECIPE'S DUST, FEWER OF IT: with one for every 25 cm the ring of earth lay under a cloud, and the mine's was a closed ring, so one side of it is open.
+THROWN_FEWER, THROWN_OPEN = {"NS_Death_Hands_Out": 6, "NS_War_Mine": 8}, ("NS_War_Mine",)
+#: Behind a thrown axe and a thrown sword the dust was hardly seen on the cobbles, though they are slower than `TRAIL_FAST` asks.
+TRAIL_THICKER = ("NS_War_Saw", "NS_War_Gash")
+#: HOW FAST WHAT CARRIES A STREAM MOVES IN THE GAME, in cm a second, for every effect that is carried. The shot tool shows it at rest, so a picture of it
+#: does not show the gaps: at 4 pictures a second a thrown axe left one lump every four metres. A shot has its row's own `Speed`, a charge its range over
+#: its duration, and one without a duration its range over 0.3 s (`UCataclysmMovementSkill::LeapSeconds`); a walk is 6 m a second.
+MOVES = {
+    "NS_Skid_Demonic": 4000.0, "NS_Lance_Demonic": 4000.0, "NS_Comet_Demonic": 3000.0, "NS_Wedge_Demonic": 2000.0, "NS_Bulwark_Demonic": 950.0,
+    "NS_Blood_Demonic": 1400.0, "NS_CoalBall_Demonic": 2400.0, "NS_Bundle_Demonic": 1400.0, "NS_Crooked_Demonic": 2600.0,
+    "NS_Death_Flakes": 1400.0, "NS_Death_Sheds": 950.0, "NS_Death_Dust_Ball": 2400.0, "NS_Death_Marrow": 2400.0, "NS_Death_Lance_Dust": 2400.0,
+    "NS_Death_Runs_Off": 600.0, "NS_Death_Follows": 600.0, "NS_Death_Whirls": 600.0,
+    "NS_War_Saw": 1800.0, "NS_War_Gash": 1800.0, "NS_War_Crumbles": 1400.0, "NS_War_Ploughs": 3000.0, "NS_War_Furrow": 1000.0, "NS_War_Gallop": 2700.0,
+    "NS_War_Slides": 1400.0, "NS_War_Point_Drags": 600.0, "NS_War_Drags": 400.0,
+    "NS_Soulfire_Flight": 1200.0, "NS_Mortar_Flight": 1400.0,
+}
+#: What makes a picture wait until the blade or the runner has passed it, at the start of an emitter's `alpha`.
+WAITS = re.compile(r"^\(+(.+?) \? 0\.0 : ")
+
+
+def opened(text: str, name: str, count: int) -> str:
+    """A setting whose pictures stood all round a blow, with `WAVE_OPEN` of the circle left free, on a side worked out of the effect's name."""
+    part = f"((fmod({NUMBER}, {count}.0) + 0.2 + 0.6 * frac({NUMBER} * 0.7548777)) / {count}.0)"
+    return text.replace(ROUND, f"({part} * {2 * math.pi * (1.0 - WAVE_OPEN):.3f} + {sum(map(ord, name)) % 63 / 10.0})")
+
+
+def one_arc(name: str, spec: dict) -> dict:
+    """The dust along a blade's arc: pictures that lie along it, at uneven steps, with one or two real gaps, and that go the way of the blade together."""
+    angle = float(re.search(r"cos\(\(\(0\.5 - .+?\) \* ([\d.]+)\)", str(spec["at"]))[1])
+    # HOW FAR OUT IT LIES, AND HOW FAST IT GOES along the arc and outward, in the middle of what its settings throw.
+    chance, far, along, outward, rises = random.Random(1), 0.0, 0.0, 0.0, 0.0
+    for number in range(200):
+        place = effect_cover.worked_out(spec["at"], number, chance)
+        goes = effect_cover.worked_out(spec["speed"], number, chance)
+        out = math.hypot(place.x, place.y)
+        far += out / 200
+        along += (goes.x * place.y - goes.y * place.x) / out / 200
+        outward += (goes.x * place.x + goes.y * place.y) / out / 200
+        rises += goes.z / 200
+    turns = along > outward
+    if turns:
+        # A PICTURE IS TURNED TO ITS FLIGHT, and what flies outward as fast as along the arc stood across it.
+        outward = min(outward, 0.25 * along)
+    long = angle * far
+    gaps = 2 if long > ARC_TWO_GAPS else 1
+    turn = sum(map(ord, name)) % 10 / 10.0
+    wide = [ARC_SEEN + ARC_GAP[0] + (ARC_GAP[1] - ARC_GAP[0]) * one - ARC_EVERY for one in (turn, 1.0 - turn)][:gaps]
+    count = min(max(round((long - sum(wide)) / ARC_EVERY), ARC_MANY[0]), ARC_MANY[1])
+    nth = f"fmod({NUMBER}, {count}.0)"
+    after = [round(count * (first + 0.14 * turn)) for first in ((0.22, 0.6) if gaps == 2 else (0.4,))]
+    jumps = "".join(f" + floor(({nth} + {count - one}.0) / {count}.0) * {gap:.1f}" for one, gap in zip(after, wide, strict=True))
+    part = f"(({nth} * {ARC_EVERY} + {ARC_EVERY / 2} + (2.0 * frac({NUMBER} * {NUMBER} * 0.2360680) - 1.0) * {ARC_NOISE}{jumps}) / {count * ARC_EVERY + sum(wide):.1f})"
+    drag, life = float(spec.get("drag", 0.0)), sum(spec["life"]) / 2
+
+    def gone(seconds: float) -> float:
+        return (1.0 - math.exp(-drag * seconds)) / drag if drag else seconds
+
+    faster = min(max(gone(0.8 * life) / gone(WAVE_THERE), 1.0), 2.5)
+    stands = f"((0.5 - {part}) * {angle:.4f})"
+    # TOGETHER, or the quick ones would close the gaps.
+    speed = (f"(float3(sin({stands}), -cos({stands}), 0.0) * {along * faster:.1f} + float3(cos({stands}), sin({stands}), 0.0) * {outward * faster:.1f}) "
+             f"* (0.9 + 0.2 * frac({NUMBER} * 0.6180340)) + float3(0.0, 0.0, {min(max(rises, -10.0), 25.0):.1f})")
+    shows = f"(Particles.Age < frac({NUMBER} * 0.37) * 0.1 ? 0.0 : {ARC_SMOKE if spec['material'] == 'MI_FX_Smoke' else ARC_COVERS} * (0.6 + 0.4 * frac({NUMBER} * 0.5698403)))"
+    waits = WAITS.match(spec["alpha"])
+    if waits:
+        shows = f"({waits[1].replace(ALONG, part)} ? 0.0 : {shows})"
+    return {k: v for k, v in spec.items() if k != "falls"} | {
+        "burst": count, "life": (WAVE_GONE - 0.07, WAVE_GONE), "wide": ARC_LOW if turns else ARC_LONG, "tall": ARC_LONG if turns else ARC_LOW, "along": True,
+        "speed": speed, "at": f"{str(spec['at']).replace(ALONG, part)} + float3(0.0, 0.0, {0.25 * sum(ARC_LOW) / 2:.1f})",
+        "alpha": f"{shows} * (1.0 - {{age}} * {{age}} * {{age}})", "grow": f"0.6 + 0.6 * {EASE}", "behind": True}
+
+
+def one_wave(name: str, spec: dict, across: float) -> dict:
+    """One low torn front in place of the clouds of a wide place. Where its pictures lay all round, they lie over a part of the circle, unevenly."""
+    ring = ROUND in str(spec.get("at", "")) and "cos(((" not in str(spec["at"])
+    long, narrow = max(effect_cover.spread(spec))
+    way = math.pi * across * (1.0 - WAVE_OPEN) if ring else 1.75 * long
+    way *= PLAYED_LARGER.get(name, 1.0) ** 0.6
+    count = min(max(round(way / WAVE_EVERY), WAVE_MANY[0]), WAVE_MANY[1])
+    if not ring:
+        count = min(max(count, 5), max(spec["burst"], 5))
+    nth = f"fmod({NUMBER}, {count}.0)"
+    waits = WAITS.match(spec["alpha"])
+    thin = "1.0"
+    made = dict(spec)
+    if ring:
+        # WHERE IT IS OPEN is the effect's own, worked out of its name, so that two of them are not open on the same side.
+        turn = sum(map(ord, name)) % 63 / 10.0
+        part = f"(({nth} + 0.15 + 0.7 * frac({NUMBER} * 0.7548777)) / {count}.0)"
+        angle = f"({part} * {2 * math.pi * (1.0 - WAVE_OPEN):.3f} + {turn})"
+        for text in ("at", "speed"):
+            made[text] = str(spec[text]).replace(ROUND, angle)
+        # ITS TWO ENDS FRAY, and a third of the way round it is thin.
+        thin = f"(saturate({part} * 6.0) * saturate((1.0 - {part}) * 6.0)" + (")" if name in WAVE_OF_ITS_OWN else f" * (0.35 + 0.65 * saturate(abs({part} - 0.36) * 9.0)))")
+    drag, life = float(spec.get("drag", 0.0)), sum(spec["life"]) / 2
+
+    def gone(seconds: float) -> float:
+        return (1.0 - math.exp(-drag * seconds)) / drag if drag else seconds
+
+    faster = min(max(gone(0.8 * life) / gone(WAVE_THERE), 1.0), 2.5)
+    begins = f"frac({NUMBER} * 0.37) * 0.1"
+    covers = 0.5 if name.startswith("NS_Void_") else WAVE_OF_ITS_OWN.get(name, WAVE_COVERS) if ring else ROW_COVERS
+    shows = f"(Particles.Age < {begins} ? 0.0 : {covers} * (0.6 + 0.4 * frac({NUMBER} * 0.7548777)))"
+    if waits:
+        shows = f"({waits[1]} ? 0.0 : {shows})"
+    size = spec.get("size")
+    # ONE THAT RUNS ROUND, not outward, is turned to its flight as well: its long side is then the picture's height.
+    round_it = str(spec.get("speed", "")).startswith("float3(-sin(")
+    return made | {
+        "burst": count, "life": (WAVE_GONE - 0.07, WAVE_GONE), "wide": WAVE_TALL if round_it else WAVE_WIDE, "tall": WAVE_WIDE if round_it else WAVE_TALL, "along": True,
+        "speed": f"({made.get('speed', 'float3(0.0, 0.0, 0.0)')}) * ({faster:.2f} * (0.78 + 0.26 * frac({NUMBER} * 0.6180340))) + {_side(name, spec)}",
+        "at": f"{made['at']} + float3(0.0, 0.0, {0.25 * sum(WAVE_TALL) / 2:.1f})",
+        "alpha": f"{shows} * {thin} * (1.0 - {{age}} * {{age}} * {{age}})", "grow": f"0.6 + 0.6 * {EASE}", "behind": True} | ({"size": size} if size else {})
+
+
+def _side(name: str, spec: dict) -> str:
+    """A little of its way to one side or the other, unlike for each picture: it frays outward, and no two stand turned alike."""
+    return f"float3(cos({NUMBER} * 1.9), sin({NUMBER} * 1.9), 0.3) * {14.0 if ROUND in str(spec.get('at', '')) else 8.0}"
+
+
+def _once_there(spec: dict) -> str:
+    """An emitter's `alpha` without what makes a picture wait: how much it covers once it is seen."""
+    waits = WAITS.match(spec["alpha"])
+    return "(" * (len(waits[0]) - len(waits[0].lstrip("("))) + spec["alpha"][waits.end():] if waits else spec["alpha"]
+
+
+def _smoke(spec: dict) -> float:
+    """How much thicker than dust a trail of smoke is: `TRAIL_SMOKE` where it was thick before, and hardly where it was a breath under a line of fire."""
+    if spec["material"] != "MI_FX_Smoke":
+        return 1.0
+    try:
+        return TRAIL_SMOKE if float(effect_cover.worked_out(_once_there(spec), 0, random.Random(1), 0.1)) * sum(spec["wide"]) / 2 >= 30.0 else 1.0
+    except effect_cover.NotWorkedOut:
+        return TRAIL_SMOKE
+
+
+def one_trail(spec: dict) -> dict:
+    """One thin streak along the way in place of the clouds that lay along it: pictures that lie half over each other, unlike in size and turn, a little to
+    either side, each there when what leaves them has passed. NOT DRAWN OUT: a simulated picture drawn out was "a rope of lumps"."""
+    long = max(effect_cover.spread(spec))[0] * 1.75
+    played = max(TRAIL_PLAYED / long, 1.0)
+    grows = played ** 0.4 if "0.4" in str(spec.get("size", "")) else 1.0
+    count = math.ceil(long * played / (TRAIL_EVERY * grows))
+    part = f"((fmod({NUMBER}, {count}.0) + 0.2 + 0.6 * frac({NUMBER} * 0.7548777)) / {count}.0)"
+
+    def along(text: str) -> str:
+        return re.sub(re.escape(f"frac({NUMBER} / ") + r"[\d.]+\)", part, str(text).replace(f"sqrt({ALONG})", ALONG).replace(ALONG, part))
+
+    waits = WAITS.match(spec["alpha"])
+    comes = re.match(r"Particles\.Age < (.+)$", along(waits[1])) if waits else None
+    # WHAT WAS DENSE STAYS THE DENSER ONE: ash that a blade tears loose is thick, a breath of dust under a bolt is not.
+    try:
+        dense = max(float(effect_cover.worked_out(_once_there(spec), 1, random.Random(1), 0.1)) / 0.4, 1.0)
+    except effect_cover.NotWorkedOut:
+        dense = 1.0
+    dense = min(dense, 1.6) * _smoke(spec) if _smoke(spec) > 1.0 or "Smoke" not in spec["material"] else 1.0
+    shows = f"{dense:.2f} * ({TRAIL_COVERS[0]} + {TRAIL_COVERS[1] - TRAIL_COVERS[0]:.2f} * frac({NUMBER} * 0.5698403))"
+    gone = TRAIL_SMOKE_GONE if spec["material"] == "MI_FX_Smoke" else TRAIL_GONE
+    if comes:
+        last = float(effect_cover.worked_out(waits[1].replace("Particles.Age < ", "").replace(ALONG, "1.0").replace("Engine.Owner.Scale.x", "2.0"), 13, random.Random(1)))
+        alpha = f"(Particles.Age < {comes[1]} ? 0.0 : {shows} * saturate(1.0 - pow(saturate((Particles.Age - {comes[1]}) / {gone}), 2.0))) * (1.0 - {{age}} * {{age}} * {{age}})"
+        life = round(last + gone, 2)
+    else:
+        life = round(gone + 0.2, 2)
+        alpha = f"({along(waits[1])} ? 0.0 : {shows}) * (1.0 - {{age}} * {{age}})" if waits else f"{shows} * (1.0 - {{age}} * {{age}})"
+    return {k: v for k, v in spec.items() if k != "along"} | {
+        "burst": count, "life": (life, life), "wide": TRAIL_WIDE, "tall": (48, 72), "tilt": 180, "at": f"{along(spec['at'])} + float3(0.0, 0.0, 8.0)",
+        "speed": f"({along(spec.get('speed', 'float3(0.0, 0.0, 0.0)'))}) * 0.5", "alpha": alpha, "grow": f"0.7 + 0.5 * {EASE}"}
+
+
+def by_the_metre(spec: dict, speed: float, thicker: bool = False) -> dict:
+    """The stream behind something that moves at `speed`: one picture for every piece of its way, at most half of itself from the next, and no more than
+    `TRAIL_ALIVE` at once, for which a fast one's are gone sooner."""
+    large = sum(spec["wide"]) / 2 >= 70.0
+    wide, every = (TRAIL_FASTEST, 60.0) if speed > 2500.0 and sum(spec["wide"]) / 2 >= 40.0 else (TRAIL_LARGER, 48.0) if large else (TRAIL_WIDE, TRAIL_EVERY)
+    rate = max(round(speed / every, 1), 8.0)
+    life = round(min(TRAIL_GONE, TRAIL_ALIVE / rate), 2)
+    dense = max(_smoke(spec), TRAIL_FAST if (speed > 2500.0 or thicker) and "Smoke" not in spec["material"] else 1.0)
+    return {k: v for k, v in spec.items() if k != "along"} | {
+        "rate": rate, "life": (life, life), "wide": wide, "tall": tuple(round(one * 0.8) for one in wide), "tilt": 180,
+        "alpha": f"{dense:.2f} * ({TRAIL_COVERS[0]} + {TRAIL_COVERS[1] - TRAIL_COVERS[0]:.2f} * frac({NUMBER} * 0.5698403)) * (1.0 - {{age}} * {{age}})",
+        "grow": f"0.8 + 0.4 * {EASE}"}
+
+
+def as_many_as_its_place_needs(spec: dict) -> dict:
+    """What a wide place breathes out all the time, a machine's circle of 8 m: five clouds alive at once stood 10 m apart. As many as were there before the
+    rule, and at most one for every 90 cm of its edge; each comes and goes softly."""
+    made = one_cloud(spec)
+    try:
+        across = effect_cover.place_across(spec)
+    except effect_cover.NotWorkedOut:
+        return made
+    alive = min(effect_cover.many_of(spec), math.pi * 0.8 * across / 90.0, 40.0)
+    if across < 600.0 or alive <= ONE_CLOUD_COUNT[1]:
+        return made
+    life = round(max(sum(spec["life"]) / 2, 0.9), 2)
+    return made | {"rate": round(alive / life, 1), "life": (life, life),
+                   "alpha": f"({ONE_CLOUD_COVERS[0]} + {ONE_CLOUD_COVERS[1] - ONE_CLOUD_COVERS[0]:.2f} * frac({NUMBER} * 0.7548777)) * 1.2 * sin({{age}} * 3.14159)"}
+
+
+def one_pinch(spec: dict, jet: bool = False, covers: tuple = PINCH_COVERS, many: int = 3) -> dict:
+    """One soft pinch of dust that drifts the way of the blow. OFF A BLADE'S ARC it falls from one place, past the arc's middle, not from all of it."""
+    nth = f"fmod({NUMBER}, {6 if jet else many}.0)"
+    off = f"(0.56 + 0.07 * {nth})"
+    texts = {text: re.sub(re.escape(f"({NUMBER} / ") + r"[\d.]+\)", off, str(spec[text])) for text in ("at", "speed")}
+    if "cos(((" in texts["at"]:
+        texts = {text: words.replace(ALONG, off) for text, words in texts.items()}
+    size = PINCH_WIDE
+    if jet:
+        texts["at"] = f"float3(300.0 - 100.0 / {S} + ({nth} + 0.7 * frac({NUMBER} * 0.7548777)) * 19.0 / {S}, (rand(2.0) - 1.0) * 5.0, 12.0)"
+        texts["speed"] = "float3(90.0 + rand(120.0), (rand(2.0) - 1.0) * 20.0, (rand(2.0) - 1.0) * 12.0)"
+    else:
+        # CLOSE TOGETHER: what threw a dozen small ones apart leaves three beside each other.
+        texts["speed"] = f"({texts['speed']}) * 0.45"
+    return {k: v for k, v in spec.items() if k != "along"} | texts | {
+        "burst": 6 if jet else many, "life": PINCH_GONE, "wide": size, "tall": (round(size[0] * 0.8), round(size[1] * 0.8)), "tilt": 180,
+        # NOT ITS DARKEST: dust of the floor's hue is seen by its light half only.
+        "colour": f"({spec['colour']}) * 1.25" if "Dust" in spec["material"] else spec["colour"],
+        "alpha": f"(Particles.Age < frac({NUMBER} * 0.37) * 0.05 ? 0.0 : ({covers[0]} + {covers[1] - covers[0]:.2f} * frac({NUMBER} * 0.7548777))) * (1.0 - {{age}} * {{age}})",
+        "grow": f"0.8 + 0.5 * {EASE}"}
+
+
+def matter_of(name: str, part: str, emitters: dict) -> dict | None:
+    """What one emitter of small clouds becomes: nothing, one cloud, a wave, a trail or a blow's dust, by the place it fills and by what it is."""
+    spec = emitters[part]
+    if not is_a_small_cloud(spec) and (name, part) not in WAVES_AS_WELL:
+        return spec
+    if (name, part) in A_PINCH:
+        return one_pinch(spec, jet=part == "Jet", covers=PINCH_OF_ITS_OWN.get(name, PINCH_COVERS), many=2 if name in PINCH_OF_TWO else 3)
+    if name in STAYS_ONE_CLOUD or (name, part) in STAYS_ONE_CLOUD:
+        made = one_cloud(spec)
+        return made | {"alpha": f"2.0 * {made['alpha']}"} if made and name in CLOUD_THICKER else made
+    if spec.get("rate"):
+        if name in MOVES and not spec.get("follows"):
+            return by_the_metre(spec, MOVES[name], name in TRAIL_THICKER)
+        return one_cloud(spec) if name.endswith("_Demonic") else as_many_as_its_place_needs(spec)
+    try:
+        across, (soon, late) = effect_cover.place_across(spec), effect_cover.spread(spec)
+    except effect_cover.NotWorkedOut:
+        return one_cloud(spec)
+    at = str(spec.get("at", ""))
+    row = all(narrow < 0.3 * long for long, narrow in (soon, late)) and "cos(((" not in at and (ALONG in at or f"frac({NUMBER} / " in at)
+    if across < WIDE_PLACE or (not row and ALONG not in at and ROUND not in at):
+        return one_cloud(spec)
+    # ONE BODY FOR ONE PLACE: a second row of clouds along the same way, or a second ring at the edge the first one runs out to, would be a second one.
+    if any(_same_place(spec, other) for other in list(emitters.values())[:list(emitters).index(part)]):
+        return None
+    if row:
+        return one_trail(spec)
+    stones = any(other.get("material") in ("MI_FX_Chunk", "MI_Death_Chip") for other in emitters.values())
+    if stones and name not in IS_A_WAVE and "cos(((" not in at and ROUND in at:
+        made = thrown_dust(across / 2, spec["colour"], **{k: spec[k] for k in ("after", "size", "follows") if k in spec})
+        made["burst"] = THROWN_FEWER.get(name, made["burst"])
+        return made | ({text: opened(made[text], name, made["burst"]) for text in ("at", "speed")} if name in THROWN_OPEN else {})
+    return one_arc(name, spec) if "cos(((" in at and ALONG in at else one_wave(name, spec, across)
+
+
+def _same_place(spec: dict, other: dict) -> bool:
+    if not is_a_small_cloud(other) or other.get("rate") or other.get("after", 0.0) > spec.get("after", 0.0):
+        return False
+    try:
+        mine, its = max(effect_cover.spread(spec)), max(effect_cover.spread(other))
+    except effect_cover.NotWorkedOut:
+        return False
+    return (mine[1] < 0.3 * mine[0]) == (its[1] < 0.3 * its[0]) and its[0] > 0.7 * mine[0]
+
+
+#: Large clouds that are a wave as well: the wind of a jump was forty single ones, and what the wheel of bolts stirs up two dozen.
+WAVES_AS_WELL = {("NS_War_Jump", "Runs"), ("NS_Death_Wheel", "Dust")}
+
+
+def is_a_small_cloud(spec: dict) -> bool:
+    return spec.get("material") in CLOUDS and FINE_BELOW <= sum(spec["wide"]) / 2 < ONE_CLOUD_BELOW and spec["life"][1] > JOLT_AT_MOST
+
+
+def is_a_leaf(spec: dict) -> bool:
+    """Whether an emitter wears a simulated cloud at a size at which it reads as a scrap."""
+    return spec.get("material") in CLOUDS and FINE_BELOW <= sum(spec["wide"]) / 2 < MASS_BELOW
+
+
+def massed(spec: dict) -> dict:
+    """The same emitter as fewer, larger pictures over the same area (see `CLOUDS`). One that is no leaf comes back as it is."""
+    if not is_a_leaf(spec):
+        return spec
+    middle = sum(spec["wide"]) / 2
+    larger = min(max(middle * MASS_TIMES, MASS_SIZES[0]), MASS_SIZES[1]) / middle
+    many = "rate" if "rate" in spec else "burst"
+    # WITH THE SQUARE, which keeps what they cover; a row of them needs half as many as it is shorter, and never fewer than that.
+    even, row = spec[many] / larger ** 2, 0.5 * spec[many] / larger
+    fewer = max(even, row)
+    if many == "burst":
+        fewer = max(math.ceil(fewer - 1e-9), 1)
+    else:
+        # ONE THAT IS MADE ALL THE TIME keeps at least one and a half alive at once, or it is seen to come and go.
+        fewer = round(min(max(fewer, 1.5 / (sum(spec["life"]) / 2)), spec[many]), 1)
+    # A PICTURE THAT WAS DRAWN OUT TALL is not drawn out further than `MASS_TALLEST` cm: a column of smoke becomes a cloud, not a pillar of 5 m.
+    taller = max(min(larger, MASS_TALLEST / spec["tall"][1]), 1.0)
+    made = spec | {"wide": tuple(round(one * larger, 1) for one in spec["wide"]), "tall": tuple(round(one * taller, 1) for one in spec["tall"]), many: fewer}
+    thinner = min(max(even / fewer, 0.5), 1.0)
+    if thinner < 0.995:
+        made["alpha"] = f"{thinner:.2f} * ({spec['alpha']})"
+    if not (spec.get("floor") or spec.get("flat") or "plane" in spec):
+        made["at"] = f"{spec['at']} + float3(0.0, 0.0, {0.3 * middle * (larger - 1.0):.1f})"
+    return made
+
+
+def without_leaves(systems: dict) -> dict:
+    """A script's effects as the rules make them. THERE IS NO SMALL CLOUD (`one_cloud`); in the seven effects of `MASSED` a small cloud is fewer,
+    larger ones instead (`massed`). THEN THE COVER RULE on every cloud that is left and is not the recipe's (`is_thrown`)."""
+    made = {}
+    for name, emitters in systems.items():
+        made[name] = {}
+        for part, spec in emitters.items():
+            if (name, part) in BY_HAND:
+                made[name][part] = spec
+                continue
+            if name not in MASSED:
+                one = matter_of(name, part, emitters)
+                if one is None:
+                    continue
+                if one is not spec or is_thrown(spec):
+                    made[name][part] = one
+                    continue
+            made[name][part], said = effect_cover.covered(massed(spec) if name in MASSED else spec, opaque=(name, part) not in KEPT_OPAQUE)
+            if said:
+                NOT_COVERED[(name, part)] = said
+    return made
+
+
 SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WAY, "NS_Cut_Demonic": CUT,
            "NS_Nick_Demonic": NICK, "NS_Flare_Demonic": FLARE, "NS_Low_Demonic": LOW, "NS_Rend_Demonic": REND,
            "NS_Gash_Demonic": GASH, "NS_Image_Demonic": IMAGE, "NS_Wound_Demonic": WOUND, "NS_Ground_Demonic": without_its_flames(GROUND),
@@ -2683,6 +3255,7 @@ SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WA
            "NS_CoilSnap_Demonic": COIL_SNAP, "NS_CoilCatch_Demonic": COIL_CATCH, "NS_HaulCord_Demonic": HAUL_CORD, "NS_Heap_Demonic": HEAP,
            "NS_ReelLine_Demonic": REEL_LINE, "NS_Tether_Demonic": TETHER, "NS_LashTip_Demonic": LASH_TIP, "NS_HellRing_Demonic": HELL_RING,
            "NS_Inside_Demonic": INSIDE}
+SYSTEMS = without_leaves(SYSTEMS)
 
 
 def stop(why: str) -> None:
@@ -2841,7 +3414,7 @@ class System:
             "Material": asset(f"{MATERIALS}/{spec['material']}.{spec['material']}"), "bCastShadows": False,
             "Alignment": "CustomAlignment" if lies else "VelocityAligned" if spec.get("along") else "Automatic",
             "FacingMode": "CustomFacingVector" if lies else "Automatic",
-            "SortOrderHint": -1 if spec.get("behind") else 0})})
+            "SortOrderHint": -1 if spec.get("behind") else 1 if spec.get("front") else 0})})
 
     def parameters(self, emitter: str, values: dict) -> None:
         """Set particle values that no module sets."""

@@ -26,7 +26,6 @@
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmRiftAltarCharacter.h"
 #include "Character/CataclysmRiftCharacter.h"
-#include "Character/CataclysmWalkingGraveCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -916,22 +915,17 @@ bool FCataclysmPlacedThingsWidestTest::RunTest(const FString& Parameters)
 		{
 			continue;
 		}
-		// NO FLOOR HOLDS A WALKING GRAVE YET, a metre to each side. Its width is settled before its switch goes on.
-		if (!FCataclysmFloorPopulator::bTheWalkingGraveIsPlaced && It->IsChildOf(ACataclysmWalkingGraveCharacter::StaticClass()))
-		{
-			continue;
-		}
-		const float Radius = It->GetDefaultObject<ACataclysmEnemyCharacter>()->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		// AS LARGE AS ITS HIGHEST RUNG MAKES IT, which for a Walking Grave is not the ladder's.
+		const ACataclysmEnemyCharacter* const AsMade = It->GetDefaultObject<ACataclysmEnemyCharacter>();
+		const float Radius = AsMade->GetCapsuleComponent()->GetScaledCapsuleRadius() * FMath::Min(Largest, AsMade->MostBodyScale());
 		if (Radius > Widest)
 		{
 			Widest = Radius;
 			Whose = It->GetName();
 		}
 	}
-	const float Needs = Widest * Largest;
-	AddInfo(FString::Printf(TEXT("the widest is %s: %.0f cm to each side, %.1f at the highest rung"), *Whose, Widest, Needs));
-	TestTrue(FString::Printf(TEXT("%s needs %.1f cm to each side"), *Whose, Needs),
-			 Needs > 100.0f && Needs <= FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
+	TestTrue(FString::Printf(TEXT("**%s needs %.1f cm to each side at the highest rung**"), *Whose, Widest),
+			 Widest > 100.0f && Widest <= FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
 	return true;
 }
 

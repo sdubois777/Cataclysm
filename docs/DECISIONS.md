@@ -2,6 +2,766 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-31 — Each of the 18 rings, necklaces and relics has a picture of its own, taken from a detailed model that is never a mesh of the game
+
+**Affects:** `docs/Inventory_Screen_Design.md`, "What a cell shows", where it said that jewellery comes after the weapons.
+
+**The owner**, on the rest of the gear: "2d/3d models for the rest of the gear"; "Make sure our armor pieces are high quality. Not just flat plain
+shapes and such. I want like gold fillagree and crests and such. Not on everything obviously, but you get the idea"; and on tweaks, 2026-12-31:
+"Just get as close as possible in 3-4 attempts and move on."
+
+**Decided.**
+1. **A ring, a necklace or a relic is seen only as its picture**: in the inventory, at the merchant and at the forge. So
+   `tools/models/small_pieces.py` builds each one in Blender for its picture alone, and the game gets no mesh of it.
+2. **Each is known by its outline at 48 dots, and no two share one.** 4 are plain (Band, Charm, Fetish, Effigy),
+   10 are worked (Loop, Circle, Coil, Halo, Amulet, Pendant, Locket, Talisman, Idol, Totem)
+   and 4 are rich (Signet, Torc, Reliquary, Codex).
+3. **Nothing glows by itself, gold is old and dull, and rarity never changes a picture**; the frame of the cell says the rarity.
+4. **The same lamps and the same treatment of light as the weapons' pictures**, with one more lamp from above for the inside of the hoops.
+5. **A relic stands upright and fills the height of its cell.** Every cell of the inventory is a square, a relic's too.
+6. **A ring is one a finger could wear.** The owner on the first Ring_Halo, two thin hoops with rays between them: "the "Halo" ring does actually look
+   like a ring should", asked back as "doesn't", and answered "Yes, remake it". Its halo is now round the stone, as jewellers use the word, on a plain
+   silver band.
+
+**What other games do**, looked at and not copied. Path of Exile 2 (https://www.poe2wiki.net/wiki/Ring, https://www.poe2wiki.net/wiki/Amulet) shows
+every ring from one steep three-quarter angle, its head up and large; a pendant fills the cell and only a few links of its chain are seen; one
+stone of strong colour sits in dark, dirty metal. Diablo IV's amulets (https://diablo4.wiki.fextralife.com/Unique_Amulets) are told apart by outline.
+Last Epoch's relics (https://lastepoch.fandom.com/wiki/Relics) stand upright with one emblem in the middle. Grim Dawn's
+(https://grimdawn.fandom.com/wiki/Relics) share one outline and differ by glowing signs alone, which is what point 2 avoids. Which thing each base
+is, was a judgement of our own.
+
+**Not proved, and for the backlog.** At most three attempts each, by the owner's rule above:
+- The pictures were not seen in the game: they are not imported yet.
+- Relic_Totem: its faces are soft and a little like a cartoon, and the bone covers the lowest one's mouth.
+- Relic_Idol: at 48 dots its body is a dark lump under the horns.
+- Necklace_Amulet: its blue stone is more even and brighter than the other stones.
+- The fresh gold of the Signet, the Torc, the Reliquary and the Halo is more orange than old gold.
+
+---
+
+## 2026-12-31 — A character's face is one of 29: the 16 men and 13 women Epic's tool brings, each chosen from its small picture
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Character Creation and Customization), which said "three faces for men and three for women", and the
+entry of this date below about the screen, which said "one of three faces for each sex".
+
+**Nothing of MetaHuman is in this repository**: every head, skin and picture named here lies under `/Game/PlayerBodies`, which git ignores.
+
+**The owner, 2026-12-31**, of the six faces: "I guess we probably need different noses and eyes as well huh? otherwise they all just look like the
+same person with a different haircut or skin tone". Told that Epic's tool brings 29 people ready made: "oh, if they have more faces we can just use
+those". So there are no sliders for a nose or for eyes: a face is picked whole.
+
+**What a player sees.** Under "Face" a man has 16 small pictures and a woman 13, nine in a row, all of them seen at once; nothing scrolls. A picture
+shows the head and neck in the third skin tone with the hair pulled back. A face has a number and no name: the names Epic gave its people are shown
+nowhere in the game. A save holds a face's own name (`ManA` to `ManP`, `WomanA` to `WomanM`), and the six that stood first keep theirs.
+
+**Judgements, each to change freely:**
+
+1. **The 23 new faces of a sex share one skull under the hair**, the first face's of that sex, and their own face before it. So every hairstyle fits
+   every new face as it lies, without a morph target of its own for each face. The six first faces keep their own skulls and their hair's morph
+   targets, and look as they did.
+2. **The 23 new faces have the first face's ears.** Own ears are a backlog item.
+3. **Every new face wears one of the four kinds of brows that were laid for the six** (its own kind where Epic's person has one of the four).
+   Epic's other kinds are a backlog item.
+4. **A beard has a morph target for each of the 16 men**, because the jaw is each face's own.
+5. **A face's skin is made the plain way**, as the six were: Epic's tool draws its colour picture in each of the eight tones, and its own normal,
+   cavity and six pictures of the face rig. That is about 19 MB a face on the disk. Four colour pictures a face with the tone as numbers (about
+   11.5 MB a face) is a backlog item, not built.
+6. **The small pictures are 60 units, nine in a row** (they were 69 and eight). With 16 faces and 35 hairstyles a man's panel was 1,084 units
+   high, more than a screen 1,080 high leaves.
+7. **`Cataclysm.StageLight` multiplies the three lamps on the figure of the character's stage.** On the stage hair, eyes and skin were two steps
+   lighter than the colour picked, while the game's own light showed them right. The stage has no automatic exposure, so the number is seen as
+   it is. Of pictures at 1.0, 0.6 and 0.4 the coordinator chose 0.55, which is written into the three lamps themselves, so the number is 1 again.
+8. **A new character begins with face 13 of its sex** (`ManM`, `WomanM`), and so does a character made before looks were chosen: a lean man and a
+   woman in their thirties. The same number for both, because changing the sex on the screen keeps the number.
+9. **Red hair has a dye** (Epic's `DyeColor` of the cards). With the pigments of hair alone "Red" was golden yellow at every strength of the
+   lamps. The dye was worked out from the engine's own function for hair colour (`GetHairColorFromMelanin`).
+
+**What is NOT done.** ManP has no lashes on his finest level (backlog). The lists are in the order of Epic's names, which was not chosen for looks. How long a click on a face takes in the packaged game was not measured:
+the figure of the editor is what the test logs.
+
+**What was measured, in the editor and not in a packaged game.** On `6c71d0750`, the first run: Epic's tool
+wrote the skins of all 23 new faces, each with nine pictures of its own and its colour in the eight tones ("23 faces, 184 tones; not the tones
+of the table: []"); the necks of 184 pictures were drawn to the body's colour; the import made 184 instances of the skin, 29 brows and 6 beards.
+The heads' import stopped at ManP and made 12 of the 23 heads, and one test failed: the panel was 584 by 1,084 units. On `f914ee756`, the second run: the eleven heads that were missing were made
+("heads now: 29 of 29"); everything under `/Game/PlayerBodies` was loaded without Epic's two plug-ins, 134 meshes and 352 instances among it,
+"not whole: 0"; 28 of 28 tests of `Cataclysm.PlayerFigure.`, `Cataclysm.CharacterLook.`, `Cataclysm.LookPanel.` and `Cataclysm.ChangeLook.`
+passed, one of them skipping part of what it checks (`ItWearsTheUnderclothesAndEveryMeshItIsSeenInIsGiven`). The new test
+`EveryFaceOfBothListsIsOnTheFigureWithItsOwnHeadSkinAndBrows` put each of the 29 faces on a figure; the slowest first click on a face took
+106 ms (WomanF). The panel is 584 by 948 units. 29 small pictures of faces were filmed and brought in beside 35 of hairstyles and 8 of beards,
+and the screen was pictured at 1920 by 1080 and at 2560 by 1080, five pictures each. The files of the 23 new faces are 737 MB on the disk: their skins 439, their heads 163, their brows 47 and the six
+beards 86. The man's face and the woman's were pictured with `Cataclysm.StageLight` at 1.0, 0.6 and 0.4.
+
+**NOT checked:** the packaged game; a click on a face there; every level of ManP's head (which place a level's triangles draw with was not read
+back); the whole Python suite and the whole Unreal suite.
+
+---
+
+## 2026-12-31 — A character's look is chosen on the new-character screen with the character beside the sliders, and can be changed from the list of characters free of charge
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Character Creation and Customization), which said "The appearance choices are not built yet". It carries out
+the entry of 2026-12-30 about sliders, below, with that entry's fourth judgement (a character made before this can set its look too).
+
+**What a player can choose.** Man or woman; height, weight and muscle with sliders; a face, of 16 for a man and 13 for a woman (three for each until the entry above); a hairstyle; for men a beard
+or none; one of 8 skin tones, 8 eye colors and 12 hair colors. The character stands in the middle of the screen and changes while a slider is
+dragged. It turns when it is dragged, and the wheel brings it nearer. A choice about the face or the hair brings the camera to the face by itself.
+
+**It is a look and nothing else.** No number of the character reads it, height included.
+
+**Judgements, each to change freely:**
+
+1. **Free of charge and at any time, in the middle of a run too.** The look touches nothing a run depends on, so there is nothing to pay for or to wait
+   for. A character whose save cannot be read has no "Change look".
+2. **An older copy is never written over a character.** When a save cannot be read, the game reads the copy it kept of the one before. A change of look
+   that began from that copy would write yesterday's character over today's. It is refused, and the screen says "This character's save can't be read
+   right now. Try again."
+3. **Going to the other sex and back changes nothing.** The other sex has its own faces and its own usual hairstyle, and a woman has no beard. What was
+   chosen for the first is kept until the screen closes, so that a look at the other one costs a player nothing.
+4. **The two screens and the list of characters share one look** (`Interface/CataclysmFrontEndLook`): dark panels, thin old gold, and one strong button
+   for each screen. The new-character screen and the list had the dark plain buttons of the game's other screens before.
+5. **The character stands in a ruined stone hall at night**, of our own walls and stones: a broken wall, an opening beside the character with steps
+   and a trace of cold light. The eye is to find the character first, so the hall is dark: the far wall is 18 of 255 on the screen at the head's
+   height, 27 low over the steps and 51 at its brightest. Behind the head is one plain piece of wall. At the face it is darker and out of focus.
+
+**What came after it.** The bodies, faces, hair, beards and skin came with the entries about them, above and below. The character on the screen is
+its own body, which follows all three sliders, and a face, a hairstyle and a beard are chosen from small pictures. A machine without the files of
+`/Game/PlayerBodies` shows the grey figure, which follows the height slider only, and words on those buttons.
+
+**What was measured, on `bedec35b6`, before the hall was built, in the editor and not in a packaged game.** 363 of 363 tests of the groups near the
+change passed. 26 pictures, 13 at 2560 by 1080 and 13 at 1920 by 1080, among them the longest words, the larger interface size and the list of
+characters. A change of look compared 45 fields of the character's record before and after, and only the look differed. Three guard proofs, each
+PROVED with exactly the test predicted for it: `TheNewCharacterScreenHandsTheCharacterOver`, `AnOlderCopyIsNeverWrittenOverTheCharacter`,
+`TheOtherSexAndBackAgainChangesNothing`.
+
+**The hall, measured in the editor.** On `d58e6d81f` 365 of 365 tests passed and 30 pictures were taken; the light behind the opening was too bright
+there, 81 of 255. It was made weaker and moved behind the steps. On `3b823d059` the 9 tests of the stage passed, 5 pictures at each of the two sizes
+were taken, the brightness was as judgement 5 says, and the hall cost the graphics card 1.17 ms more a frame at 2560 by 1080 and 1.15 ms at 1920 by
+1080.
+
+**NOT checked:** the packaged game; the character with its own body, skin and hair; the small pictures of hairstyles; a save held open by another
+program (the test uses a save whose bytes are no record); the screens played with the keyboard alone, where the list of characters has no starting
+place; and the whole Python suite.
+
+---
+
+## 2026-12-31 — What a look chooses from: 34 hairstyles, eight skin tones in even steps, an even ladder of hair colours, and a picture on every button
+
+**Affects:** the entry of 2026-12-30 below ("The character creator makes the body with sliders...") where it says 38 hairstyles, and the entry
+of 2026-12-31 below where it says how the eight tones are spread.
+
+**The owner, 2026-12-31**, on tweaks: "for all nitpicky stuff let's just add a backlog item and move on ... Just get as close as possible in
+3-4 attempts and move on." So the colours below had one round, and what is still a little off is listed under "Not proved".
+
+**Hairstyles.** None and the 34 of Epic's that are cards, in the order of the owner's sheet of 2026-12-31. Epic's four that are paint in the
+scalp alone (buzz cut, coiled buzz cut, waves, balding stubble) left the list: on a head in the game they read as a shadow, not as hair.
+**Skin tones.** Tone1 (very pale) and Tone8 (very dark) stay; between them the cheek in the game's sun goes down in even steps, about 14 of
+255 a tone: 171, 157, 143, 129, 115, 101, 87, 72. In Epic's field (u, v): (0.21, 0.85), (0.33, 0.60), (0.45, 1.00), (0.55, 0.25),
+(0.66, 0.55), (0.75, 0.25), (0.85, 0.60), (0.96, 0.40); shown as Very pale, Light, Light olive, Tan, Olive, Brown, Dark, Very dark.
+**The neck.** Epic's tool draws the men's necks yellower than their cheeks and than the body. `tools/player_face_neck.py` draws the neck of a
+face's colour picture to the tone's own colour over a soft edge a hand wide, between the tool's pictures and their import; pores stay.
+**Hair colours.** From Black to Blond each is meant about a third lighter than the one before (20, 32, 45, 62, 82, 104, 137 of 255 on the lit
+side), and Red is a copper instead of a second dark auburn.
+**Buttons.** Every face, beard and hairstyle has a picture 128 pixels square on its button, all from one camera
+(`tools/player_body_film.py --buttons`): hairstyles in brown on a head in plain grey and cut with the shoulders, so that long hair shows its
+length; beards and faces in skin.
+
+**Measured.** Second machine turn of 2026-12-31, commit `4665ca426`, `tools/player_body_film.py --lists`, the second woman in the sandbox's sun
+(`lists_measured.json`). Skin, the cheek's brightness from Tone1 to Tone8: 171, 157, 141, 130, 114, 102, 87, 73; at most 2 from what was
+asked. Hair, the lit side's red from Black to Blond: 17, 27, 42, 58, 79, 99, 133; red is 1.34 to 1.56 times green from SoftBlack to Blond.
+Red is (111, 62, 18). The neck's function drew 48 pictures of 6 faces; on the film of a man and a woman without hair in Tone1, Tone4 and
+Tone8, and on the six people in the sun, no step of colour shows between the head's neck and the body. 49 pictures of buttons were cut
+and brought in (35 of hair, 8 of beards, 6 of faces). Everything under `/Game/PlayerBodies` loaded in an editor without Epic's two
+plug-ins, and no file there names a path of theirs.
+
+**Not proved, and for the backlog.** One round each, by the owner's rule above; none of these was repaired:
+- Red is darker and more orange than the copper asked for, about (150, 72, 38).
+- The ladder from Black to Blond is 3 to 5 of 255 under its numbers at every step.
+- The swatches of the skin tones in `CataclysmCharacterLook.cpp` were written before the film: Tone3, Tone6 and Tone7 are up to 5 of 255
+  from the measured cheek in one channel.
+- The ends of the two longest hairstyles leave the lower edge of their button's picture.
+- The brows of a fair-haired face stay darker than its hair; the brows' numbers were not touched.
+- Epic's four hairstyles of paint, the buzz cut among them, were not tried again as cards or as a darker paint.
+- Orange dots were seen in men's hair from behind in the first turn's stills; not looked into.
+- `-CataclysmPlayerBodiesButtonKinds=Face,Neck` filmed the faces alone until `41ddd428a`; the correction was compiled, not run.
+- The colours were judged on the six first faces. The other 23 of Epic's people get their necks and pictures from the same two tools in
+  the branch of the faces.
+
+---
+
+## 2026-12-31 — The body's skin is twelve named places and the head's neck one more; a worn piece hides the places it covers
+
+**Affects:** nothing in `docs/` that said otherwise; it records how the player's own body (entries of 2026-12-30 and 2026-12-31 below) is cut
+so that gear can be worn over it.
+
+Nothing of MetaHuman is in this repository: the bodies lie under `/Game/PlayerBodies`, which git ignores.
+
+**The owner** has said nothing on this; it is a technical decision by the coordinating session's order of 2026-12-31. The owner's ruling it
+serves is of 2026-12-30: the bodies' shape is approved and is not changed. So no point of a body is moved to make room for a piece.
+
+**What a skin place is.** A material place of the body's mesh that holds the triangles of one part of the skin. A worn piece names the places
+it covers, and the game does not draw those; so skin never shows through cloth that lies close on it, and no body has to be made thinner
+under a piece. A cut only says which triangles belong together: points, weights, morph targets, directions and picture places stay as they
+are, so a body that hides nothing shows no line.
+
+**The names**, the same on both sexes, all five bodies of the sliders and every level of detail, in this order:
+`PlayerBodySkin_Neck`, `_Chest`, `_Trunk`, `_Hips`, `_UpperArms`, `_Forearms`, `_Wrists`, `_Hands`, `_Thighs`, `_Knees`, `_Shins`, `_Feet`.
+The head's mesh holds the neck, its base and the shoulders' tops; its skin under the neck fitting line is `PlayerHeadSkin_Neck`, the head's
+last place. The game puts the body's skin on every place whose name holds `PlayerBodySkin` and the head's on every one that holds
+`PlayerHeadSkin`, and hides a place by the part of its name behind the underscore (`CataclysmPlayerFigure`).
+
+**Where the cuts lie** (`tools/models/player_skin_places.py`, `CUTS`; cm over the soles on the middle body, man / woman): chest to trunk
+120.0 / 123.9; trunk to hips 102.7 / 106.5; hips to thighs 78.1; thighs to knees 56.8; knees to shins 41.4; shins to feet 14.9 / 15.0.
+On an arm, along the line shoulder, elbow, wrist: the arm begins 12 / 11 cm from the shoulder joint, the forearm 11.5 cm above the elbow
+(the elbow is the forearm's), the wrist 10.5 cm above the wrist joint, the hand at the wrist joint. The body's own mesh has no neck: its
+`Neck` is the ring of 2.75 cm under its upper rim, drawn under every piece. Each height is one at which the mesh's own edges run nearly
+level round the body, so a cut's line stays within 1.5 cm of its number.
+
+**Who hides what today.** The linen shirt hides Trunk. The linen trousers hide Hips, Thighs and Knees. The wraps hide nothing: their upper
+edge lies on the cut between Knees and Shins, so the shins stay drawn under them.
+
+**The fitting line for a chest piece.** A later chest piece that hides Trunk must reach down past the cut between Trunk and Hips. On the
+middle body that cut's line lies between 101.7 and 104.0 (man) and between 106.2 and 106.9 (woman), so the piece reaches z 101.5 / 106.0
+there at the least; the cut's own note asks for 2 cm past its number (100.7 / 104.5), because the thinnest body's waist skin lies 3.4 cm
+higher. A collar or a shoulder piece that hides the head's neck ends on the neck fitting line, 2 cm over the joint `neck_01`; the cut lies
+2.5 cm under it.
+
+**The import names the places itself.** The first import brought both bodies' first place in as `PlayerBodySkin` and `PlayerBodySkin_021`
+though the files name it `PlayerBodySkin_Neck`: the engine kept the name the place had before the cut. The import now gives a body's
+places the twelve names by their number and stops when the names it finds are any others, or not twelve.
+
+**Measured.** Before and after the cut, all 42 files of the bodies and heads compared in Blender: the same triangles in the same order, and
+points, directions, picture places, bones' tables, weights, morph targets and colours 0.0 apart (`COMPARED 42 files`). In the engine the
+bodies keep their points at every level (man 9021, 9021, 4237, 1409; woman 9001, 9001, 4220, 1420). The coordinating session judged the
+28 stills of the first machine turn (commit `17d4a2f4b`) and accepted the twelve cuts: no line where nothing is hidden. After the second
+turn (commit `4665ca426`) the import's log names the man's places `PlayerBodySkin_Neck` to `PlayerBodySkin_Feet` in this order, and the
+groups `Cataclysm.PlayerFigure.` and `Cataclysm.CharacterLook.` ran 12 tests, 12 succeeded.
+
+**Not proved.** Why the engine kept the old name is not proved, only that it did. No chest piece that hides Trunk has been made, so the
+fitting line is laid by the linen's edges and the cut alone. The dressed look with the places hidden was filmed by the branch that wears the linen, not by this
+one. In the first turn the figure's height test failed here (expected 15 parts, was 17): it now counts the head, hair, beard and brows,
+and the linen's branch has the text that also counts the underclothes; that one is to win where the two are joined.
+
+---
+
+## 2026-12-31 — A character's skin, eyes, hair, beard and brows are Epic's own MetaHuman materials, copied into the project, and coloured by their own values
+
+**Affects:** nothing in `docs/` that said otherwise; it records how the looks chosen in the character creator (entry of 2026-12-30 below) are made.
+
+Nothing of MetaHuman is in this repository: everything named here lies under `/Game/PlayerBodies`, which git ignores.
+
+**The owner, 2026-12-30**, on our own skin and hair shading: "maybe you should look up how to do the skin/hair stuff? This approach feels
+incorrect" and "I feel like metahuman already comes with tools for this". And of the result: "This is what the player sees on their
+character, as such, it needs to look good".
+
+**What was looked up, and what is done.** Epic's way first, our own only where Epic has none:
+- **Skin.** A tone is a place in the tone field of Epic's character tool. The tool draws the face's colour picture for it and gives the
+  head's and the body's material the same six numbers, so face, neck and body are one tone by Epic's function and not by a colour of ours.
+  Eight tones, spread evenly over what the game's fixed exposure shows (spread evenly over Epic's field, the three palest were one in play).
+- **Eyes.** Eight places in Epic's picture of iris colours, set as the tool sets them.
+- **Hair, beards, brows.** Epic's card meshes on skeletal meshes with Epic's card material for those (MetaHumanCrowd), coloured by Epic's three
+  numbers Melanin, Redness and WhiteAmount; twelve colours. Under short hair Epic's own paint in the head's skin.
+- **The one material of ours** is a copy of Epic's card material with two of the engine's hair inputs wired that Epic leaves unconnected
+  (Scatter and Backlit, `HairBsdf.ush`): without Scatter card hair has no colour of its own in light, only highlights. Told to the coordinator
+  before it was made. It also carries the usage for morph targets, which Epic's lacks.
+- **Copies, not the plug-ins.** The game and a package have neither MetaHumanCharacter nor MetaHumanCrowd, so every material, function and
+  picture a look uses is copied to `/Game/PlayerBodies/Epic` and every instance is made of the copies. The engine's advanced copy by loading
+  and duplicating gave materials that do not compile; its file mode (`AssetTools.UseHeaderPatchingAdvancedCopy`) copies each file and changes
+  only the names in its head. `tools/generate_player_looks.py` stops when a file it made still names a plug-in.
+- **Sizes in the game.** Skin and hair cards are drawn 2048 wide at the most, everything else 1024 (a person is about 200 pixels high in play).
+
+**Measured (take 5 of 2026-12-31, commit `653ef8ca6`, `tools/player_body_film.py`).** Six people filmed with the two plug-ins and without them:
+the heads differ by 0.02 to 0.09 of 255 on average, and no film's log names a missing usage or a material that failed to compile. An editor
+started without the plug-ins loaded all 188 instances, 101 meshes and 400 pictures of the looks whole. The pictures of one dressed person take
+275 to 288 MB of graphics memory with every level loaded. In the hall's light the palest face is 204 to 207 of 255 in red.
+
+**Not proved, and known to be short.** The palest three faces reach 237 to 239 in red in the sandbox's sun (230 was asked). Three pairs of
+neighbouring skin tones were less than 12 of 255 apart in brightness, and of the then 38 hairstyles only twelve were judged on one face
+(both changed since: the entry "What a look chooses from" above). About 96 MB of
+a person's pictures are Epic's wrinkle masks and animated face pictures, which a face that does not move may not need; not tried.
+Sources: Epic's MetaHuman Character and MetaHuman Crowd plug-ins as shipped with Unreal Engine 5.9, and the engine's `HairBsdf.ush`.
+
+---
+
+## 2026-12-30 — The character creator makes the body with sliders for height, weight and muscle; hairstyle, hair colour, skin tone and eye colour are chosen
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Character Creation and Customization), which said "preset body types, skin tones, hairstyles, and height".
+
+**The owner, 2026-12-30**, after sending back the women's bodies and seeing that all three had the same arms, legs and necks: "So for a
+character creator, what would it take to give the player sliders for things like height, weight, hair, etc? We can skip all of this if we can
+just give them sliders, then they can set it themselves". To the answer that it works, what it costs, and that the design document says
+otherwise: "Yeah, change the line. Let's just do the sliders, give them a bunch of different hairstyles to pick from, skin tones, eye color,
+hair color. That should be good enough for now".
+
+**What it replaces.** Six finished bodies, three men and three women, of which a player would have picked one.
+
+**How a slider makes a body.** The part of Epic's MetaHuman tool that computes a body runs in the editor only (`MetaHumanCoreTechLib`, a module of
+type Editor in 5.9), so a finished game cannot ask it for one. Instead each sex has five bodies made beforehand: a middle one, and the two ends
+of the weight slider and of the muscle slider. The game mixes them point by point, and height is the size of the whole figure. This works only
+while every body has the same points in the same order, and while no slider moves a joint, so all bodies of one sex share one set of joints.
+
+**What was measured before it was decided**, with the bodies of that evening, in Blender and not in the game:
+
+- Lean, athletic and heavy have the same 30,455 points of the body and 33,845 of the head, in the same order, with the same faces and the same
+  places in the pictures, for men and for women.
+- The first set of plate armor, fitted to the athletic and to the heavy man, was mixed the same way and fitted to nothing in between. Of the 24,865
+  points of the body in the game's skeleton, 0 stood through a plate at a quarter of the way, 1 at the half and 3 at three quarters; no plate bent
+  by more than 0.08 cm. What a worn piece covers is not drawn, so those points are not seen.
+
+NOT measured: anything in the game, anything in movement, women's armor, and a body at the ends of both sliders at once.
+
+**What other games do.** By its modders' accounts [Skyrim](https://forums.nexusmods.com/topic/608199-making-armor-work-with-weight-sliders) works
+this way: a thin and a heavy version of the body and of every armor, mixed by the character's weight; both versions must have the same points.
+Diablo IV's beta offered [two body types a class](https://pcgamer.com/diablo-4-character-creation), eight faces, eleven hairstyles, thirty hair
+colours and about thirty skin tones, and no slider was found for the body.
+
+**What the research settles and what is ours.** It settles that armor made at both ends and mixed is a way that has shipped, and that a list is the
+usual form for hair and colours. Ours, and judgements, each to change freely:
+
+1. **Three body sliders.** Each further one (bust, hips, shoulders) asks two more bodies, and every piece of armor fitted to both.
+2. **Height is for the eye only.** Reach, speed and where a hit lands stay the same, or the tallest character would be the best one.
+3. **The faces already made stay as a choice**, three for each sex. No sliders for a face: the owner asked for none.
+4. **A character made before this can set its look too**, from the screen that lists the characters. Until then it is the middle man.
+
+---
+
+## 2026-12-31 — The swing band's front is where the weapon's tip is SEEN, its slivers are grey matter, and the blade's hit is a bundle of slivers
+
+**SAID FIRST.** Written and tested outside the engine, after the film of the second machine turn (War's Sword, `C:/fx1_shots/swing_turn_2`).
+When this was recorded the C++ had not been compiled and no picture of the game showed any of it (it has been built and filmed since: the
+third turn, `C:/fx1_shots/swing_turn_3`); the sheets were judged in a drawing laid over
+that film's pictures 11, 12, 14, 55 and 57, beside the bought pack's pictures. What the third turn finds is added here.
+
+**CORRECTED AFTER A READER (2026-12-31, an independent reading of the band at `c1beb9efa`; not yet seen in a film when this is recorded).**
+(1) AT A RAISED ATTACK SPEED THE BAND WAS CUT SHORT, about two thirds of it at 2.5 attacks a second and none from 3: the engine begins a clip's
+own blend-out a quarter of a second of REAL time before its end (`AttackBlendOutSeconds`), and from then `Montage_IsPlaying` and
+`Montage_GetPosition` answer as if the clip were over (`AnimInstance.cpp`: both ask only the montages that are not blending out). The component
+now asks the clip's own instance (`GetInstanceForMontage`; every swing has a montage of its own). Whether a blending-out clip was BROKEN OFF the
+engine keeps private (`bInterrupted`), so it is read from the blend: a clip's own blend-out lasts exactly as long as what is left of the clip
+(`AnimMontage.cpp`, `Stop(FAlphaBlend(Montage->BlendOut, PlayTimeToEnd))`), and one that would end before its clip was stopped from outside. A
+roll and the next clip in the slot blend out in a tenth of a second and are told; a stop with a blend as long as the rest of the clip is not, and
+the body then shows the swing as long as if it had ended by itself. (2) A SWING BROKEN OFF IN ITS WIND-UP threw flecks and dust beside a player
+who had dodged: a band whose clip is gone before anything of it was drawn now ends at once. (3) A COPY OF THE PLAYER (an afterimage, a figure of
+embers) copied the band as if it were something held; the two loops of `CataclysmSkillBodies.cpp` leave it out. (4) THE FIGURE'S SIZE has no
+word at `Begin` any more: the strip hangs on the body's mesh, which is what is scaled for a body of another height. (5) The film's take
+`basic_fast` is at 3 attacks a second, given through the stat line as worn affixes give it. NOT DONE: a copy's blow with War's Sword shows no
+swing at all since the arc went (backlog).
+
+**WHAT THE FILM SHOWED, MEASURED.** The band stood up to 40 degrees ahead of the blade early in the stroke, and behind it later. Two causes.
+The player's clip is played with a blend-in of a tenth of a second (`PlaySlotAnimationAsDynamicMontage`), so the blade that is seen is not yet
+where the clip's time says. And the game showed the nearest of sixteen drawn moments: the Sword's tip turns up to 51 degrees in one picture at
+sixty a second (attack speed 1.35), and the nearest moment's front is up to 22 degrees from the blade (cut from the right, 28 ms in; 19 for the
+cut back). The change of the same day that put the band at the fast part's end in the picture the clip passes it moves that one picture only.
+
+**THE RULING (the coordinating session, 2026-12-31).** The material cuts the front at the blade's own share of its turn, given in every picture
+as the strip's third number, and that share is read from THE TIP OF THE WEAPON AS IT IS SEEN: its angle from above round the strip's own axis.
+Never from the clip's time. The sheet's clock stays for how the band tears and ends. While no weapon is in the hand, or its tip is nearer than
+55 cm to that axis, the clip's own share as before. With that, blending in and a player's body of another size can no longer part
+blade and band. ATTACK SPEED STILL COULD, until the correction of 2026-12-31 below ("CORRECTED AFTER A READER"), and from about three attacks a
+second THE BODY ITSELF left the swing too early: its way back to standing lasted a quarter of a second of real time at every speed, which is half a
+second of a clip played twice as fast, and the Sword's cut is 0.7 s long, so it began before the blade had struck. It now takes the same part of the clip at every speed
+(`ACataclysmPlayerCharacter::AttackBlendOutAt`), for every skill's movement.
+
+**HOW.** Every moment of the sheet is drawn ROUND ITS FRONT: the blade's line stands at one place of the picture (`FRONT_AT`), and
+`M_FX_Swing` lays the picture on the strip so that this place is at the share it is told. The game has each band's 17 measured shares
+(`CataclysmSwingBandNumbers.inl`), turns the seen tip into a share (`FCataclysmSwingBand::ShareOfTip`), and takes the moment whose own front is
+nearest (`SecondsAtShare`). The front never goes back and stays where it is once the band lies in the world. `UCataclysmSwingBandComponent::TipOf`
+finds a weapon model's tip: the end of its long side that is farther from the hand. The figure's size needs no word of its own: the strip hangs on the body's
+mesh and is scaled with it (corrected 2026-12-31; `Begin` had a last word for it, which beside a scaled mesh would have counted the size twice).
+
+**A JUDGEMENT, NOT DERIVED:** the seen tip is taken no further than 0.12 of the turn (about 18 degrees) ahead of the clip's own tip. A blade
+that blends in lags its clip; a reading far ahead of it is the weapon lying across the body before the stroke, and the band would jump there.
+Each band says in the log how far the seen tip was ahead of and behind the clip's (the first 24 of a run), so the third turn's film measures
+whether that limit is ever reached.
+
+**THE BAND ITSELF, FIVE CHANGES AND THREE ADDITIONS** (accepted as a drawing over the film's pictures). (1) The band is at its width 0.10 m
+behind the front, where it was 0.5 m, and the slant that put the hand's end 27 degrees behind the tip is gone. (2) Seven single slivers of very
+different length run on inward to 65 cm from the body's axis. (3) The slivers are solid grey matter (134 to 187 of 255, lighter and darker along
+the path) and no pale veil; white only at the outer edge and within 20 degrees of the front, and gaps a third wider from 0.04 s after the blade
+passed. (4) No longer than 110 degrees behind the front, and only the outer line before the front has gone 25 degrees. (5) Twelve flecks of 4 to
+8 cm tear off over the last part of the turn. Added by the coordinating session: for the first 0.05 s three slivers of the outer third are fully
+bright over their front half, not beside each other; THE FRONT IS NO EDGE, the slivers' heads end up to 20 degrees behind the blade's line,
+irregularly, and three or four of the outer half stand 5 to 10 degrees before their neighbours; and ONE SOFT LAYER lies under the slivers,
+because the approved line names "grey dust along the blade's path": six torn pictures of the dust that exists (`MI_FX_Dust`), half a metre
+each, over each other along the band's outer half, each seen from 0.04 s after the blade passed, at most 0.25 opaque, gone at 0.35 s. That row
+is placed by hand (`BY_HAND` in `tools/generate_skill_effects.py`) and is no cloud of its own. The picture's three colours changed with it: red
+the white light, green how light the covering matter is, blue how much it covers.
+
+**THE WHITE, AS COUNTED.** The coordinating session asked for 12 to 15% of the band white in the first 0.05 s, "today 4 to 8". That 4 to 8 was
+counted at 0.058 s and later. Counted the same way at 0.0375 s the band without the three bright slivers is already 19 to 24% white (the
+outer edge and the front are most of a short band). With them it is 27 to 31% at 0.0375 s, 17 to 26% at 0.056 s, and 4 to 6% from 0.09 s on
+(`python tools/swing_sheet.py numbers`). Wider bright slivers (2.2 cm and more) merged with the front's white into one white patch in the
+preview, so they are 1.0 to 1.5 cm.
+
+**THE HIT.** Where the Sword's blade meets a body there was a round glint and sparks thrown away from the striker. Now `NS_War_Sword_Struck`:
+two long and six short slivers of white steel along the blade's way (within 8 degrees, 0.3 to 1.5 m, up to 12 cm beside each other), three thin
+orange ones, gone at 0.12 s, and orange sparks and a few chips that fly ON ALONG THE BLOW. It stands between the body and the camera
+(`bBeforeTheBody`), and for a cut from the left the sides of the hit's effects change places. `NS_War_Sword_Bites` keeps what the blow tears out
+of the body and loses its glint and its sparks. EACH SLIVER IS ONE PICTURE OF THE STEEL STREAK that exists (`MI_War_Steel`), not a drawn sheet
+of moments on one sprite as the coordinating session proposed: the kit has no unlit material that plays a sheet, and eight single pictures are
+the drawing's eight slivers. They cannot tear into pieces; the short ones go first instead.
+
+**NOT PROVED.** Everything seen: no film yet. Whether the weapon's place is the same picture's when the band reads it (the band ticks after
+the body, which finishes its pose first; believed, not measured). How far the filmed Sword reaches against the 69.5 cm the strips were measured
+with: the game says it in the log (`the weapon's tip is ... cm from the hand`). What the band and the hit cost. No guard proof was run.
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSwingBand.h`, `CataclysmSwingBand.cpp`, `CataclysmSkillVisualsWar.cpp`, `CataclysmSkillTemplate.cpp`,
+`CataclysmPlayerCharacter.cpp`, `CataclysmWarFilm.cpp`, `tools/swing_sheet.py`, `tools/swing_layout.py`, `tools/swing_bands.py`,
+`tools/generate_swing_bands.py`, `tools/generate_war_effects.py`, `tools/skill_films/war_sword_swing.json`.
+
+---
+
+## 2026-12-31 — The dust along a blade's arc lies along it, and what the game's pictures showed too little or too much of
+
+**SAID FIRST.** Numbers put into the scripts from the pictures of the entry below; no picture of the game shows these yet.
+
+**WHAT THE PICTURES SHOWED** (112 effects, before the night, after it and now, at the same scale). The rings, the trails, War Shout's film and the
+charge's trail are right. The dust along a blade's arc was a row of single tufts at even steps, each turned OUTWARD: a picture is turned to its
+flight, and what a blade drags along flies along the arc, so its narrow side lay along it. The ring of the wheel of bolts was seen on one side only,
+for the same reason.
+
+**DECIDED** (the coordinating session).
+
+- **Arcs** (sixteen effects, `one_arc`): turned along the arc, a picture for every 28 cm and up to 12 cm off its place, 0.7 to 1.3 of the size they had,
+  at most 0.34 opaque, one or two real gaps of 40 to 60 cm of free floor. They go together, or the quick ones would close the gaps.
+- **More**: War's jab (30 grains of 5 to 9 cm), the clap (grit of 5 to 10 cm), the dust behind the thrown axe and the thrown sword (1.7 times), the
+  pinches at the knuckles and at the butt (0.5 to 0.6), the wheel (0.4, round all of it but one gap of 75 degrees). From the comparison of the other
+  265 effects with their pictures from before the night: the blood's dark mist and the grave dust that runs (twice as thick), and Hemlock's green,
+  which was dust and is flecks.
+- **Less**: the hands out of the ground (6 pictures, not 12: they hid the ring of earth), the mine (8, one side open), the splinter's pinch (0.25 to 0.35),
+  the bolt's (2 pictures), the mist that rolls out (0.4, one side open).
+- **The test for "nothing to see" asks for 1,500**, not 1,150: the clap had 1,397, passed, and was not seen.
+
+**NOT PROVED.** How any of it looks in the game. The fire's smoke along five arcs of the Demonic goes through the same rule and has up to four times
+as many pictures as before (`NS_Reap_Demonic` 6, now 23), so each covers half as much as dust does, 0.17.
+
+---
+
+## 2026-12-31 — What stands in place of the small clouds is decided by the place: a pinch, a cloud, a front, a streak or a blow's dust
+
+**SAID FIRST.** Written and tested outside the engine. When this is recorded no picture of the game shows the changed effects: they were judged in a
+drawing made with the emitters' own sums. What the machine turn finds is added here.
+
+**WHY.** The night before, every effect was made again without small clouds: three to five pictures over whatever place there was, and none under
+1.2 m. The pictures of all 377 showed what that did. Places of 3 to 8 m had single lumps standing in them (Grave Shroud, Death's Choir), ways of 10 m
+were a row of dots (the ballista's bolt), and some small effects had next to nothing left (`NS_War_Clap`: six grains). What moves had a gap of
+several metres between two pictures at its real speed, which the shot tool cannot show, for it shows the thing at rest.
+
+**DECIDED** (the coordinating session).
+
+- **By the place**: the table in `docs/Niagara_Conventions.md`, section 5A. A front lies over 285 of the 360 degrees, at most 0.3 opaque; the dust
+  along a blade's arc 0.34 and its smoke 0.17, the Void's dark dust 0.5.
+- **The approved line counts before the rule.** The owner approved the lines of `docs/Skill_Looks.md` on 2026-12-23. Thirteen effects under 1.2 m whose
+  line names dust, smoke or a puff have one small pinch of it, and a test reads the words out of the document.
+- **What moves leaves dust by the metre**: a picture for every 32 to 60 cm of its way at the speed `game/Data/WeaponSkills.csv` gives it, at most half
+  a picture from the next, about twenty alive at once.
+- **War Shout's dust is one low, thin film over the whole 10 m**, not fifty tufts of five thick clouds, which from above were white clouds in a sky.
+- **No effect is left with nothing to see**: a test adds up what each one shows a tenth of a second in, and the small ones are named.
+
+**A NUMBER THAT WAS CHANGED WHILE BUILDING.** The pinch was ordered at 0.2 to 0.3 opaque and is 0.38 to 0.5: in the drawing, dust of the floor's own
+hue was not seen at the ordered strength when only three small pictures lie over each other. The coordinating session accepted it.
+
+**NOT PROVED.** How any of it looks in the game; the speed of the staffs' basic shots, assumed 24 m a second.
+
+---
+
+## 2026-12-31 — A weapon's swing is one band on a piece of mesh the player carries, timed by the clip, and War's Sword is the first
+
+**SAID FIRST.** Prepared outside the engine, and built, tested and filmed there since: the film of 2026-12-31 at three attacks a second shows a band at
+every cut, whose front ended 0.95 to 0.97 of the way along. Only War's Sword has it.
+
+**WHY.** The owner's rule of 2026-12-22 that every skill has its own fitting effect, and the coordinating session's judgement of the arcs so far
+against the bought pack's pictures: a swing must be ONE band along the blade's path, pointed at the front, dense at the front's outer third, torn
+into long slivers that go out by getting thinner, there at a glance and gone at once. The drawing of it was accepted on 2026-12-31. Until then a
+swing was a Niagara effect of a `Way` row: sprites, played when the blow landed.
+
+**WHAT WAS MEASURED FIRST** (`tools/swing_bands.py`, from the key poses the clips are made of). The blade of the Sword's cut from the right is fast
+from 0.154 to 0.296 s of its clip, up to 43 m/s, and the blow lands at 0.23 s; the cut back, 0.150 to 0.302 s. So a `Way` row begins 0.07 s after
+the blade became fast, and it knows nothing of the clip's speed, which an attack plays at up to two and a half times. The tip comes down from over
+the shoulder: 184 cm high and 81 cm out at the beginning, 114 cm high and 139 cm out when the blow lands, in a plane 47 degrees steep.
+
+**THE DECISION: A PIECE OF MESH OF THE PLAYER'S OWN, NOT NIAGARA'S MESH RENDERER.** `UCataclysmSwingBandComponent` is a `UStaticMeshComponent` that
+wears a strip laid along the band, and is told each picture which moment of a sheet of 16 to show, as the first of its own numbers (custom primitive
+data: `UPrimitiveComponent::SetCustomPrimitiveDataFloat`, which hands the number to the scene without a material of its own). Its time is the
+montage's position while the blade is fast (asked of the clip's own instance since 2026-12-31, see "CORRECTED AFTER A READER"), so the front
+is where the blade is at any speed of the attack, and the world's seconds after. Niagara
+was looked up in the engine's source (5.9, `NiagaraComponent.h`): an effect's time is its own clock; to follow a clip it must be driven from
+outside each picture (`SetAgeUpdateMode`, `SetDesiredAge`, which seeks in steps of `SeekDelta`) and run alone (`SetForceSolo`), which is a whole
+effect ticking for one piece of mesh. A ribbon fed from the blade's place each picture was ruled out by the measurement: the fast part is eight
+pictures long at sixty a second and three at the fastest attack. The strips and the material are built in the editor by a script, as
+`tools/generate_burnt_ring.py` builds its ring, and `/Game/Effects` is always cooked.
+
+**WHERE THE BAND LIES, AND TWO NUMBERS THAT COULD NOT BOTH HOLD.** The order said "along the blade's own path" and also "90 to 120 cm high, the tip
+1.4 to 1.65 m out". A band on the blade's true path stands 47 degrees steep, and the camera, 60 degrees down, sees it edge-on from one side of the
+body: a line. The reading taken is the drawing's: a level arc 145 cm out, at the height the blow lands plus 0.35 of what the tip is above it (107
+to 140 cm). From the clip it takes when it runs, where its front is (the tip's direction seen from above, to 4 degrees) and which way round it
+goes. Early in the cut blade and band are up to half a metre apart on the screen; they meet at the blow. The coordinating session accepted this
+until the film is seen. A flatter clip would bring them together.
+
+**HOW LONG.** 0.30 s from the moment the blade becomes fast, where the drawing had 0.22: the clip's blade needs 0.14 s for its way and the drawing
+assumed 0.07. Each place of the band thins from when the blade passed it. A faster attack leaves it sooner, because the blade needs less time for its
+way.
+
+**ONE MOMENT WHILE THE FRONT RUNS.** The material mixes the two moments on either side of a number that is not whole. While the front runs that
+is two fronts half seen, a hand apart, so the game tells it the nearest whole moment until the blade has passed, and mixes after.
+
+**AFTER THE BLADE HAS PASSED THE BAND LIES IN THE WORLD** and turns no more with whoever struck, as matter that hangs does.
+
+**THE FLECKS** (`NS_War_Sword_Dust`, 12 grey flecks and 6 pictures of dust) are thrown by the same component, on the strip: at the band's height for each of the two
+cuts, as far out as its edge whatever the skill's reach, with left and right changed for the cut from the left. The Sword's basic attack has no
+`Way` row any more. The Dagger's keeps `NS_War_Cut` until its own band.
+
+**NOT PROVED.** What a band costs (`Cataclysm.SwingBand 0` shows none, for measuring); whether a strip that is seen through smears under the
+engine's upscaling over time; the grip, taken as the palm, to about 5 cm; what the 0.10 s of blending into the clip does to the blade's real path
+at a fast attack. Only the player has bands; a creature that copies a player has none.
+
+---
+
+## 2026-12-31 — Blood from a liquid simulation, Haymaker's one bright moment, and no small copies of a simulated cloud
+
+**SAID FIRST.** Built and tested without the engine. No picture of the game shows any of it when this is recorded: the lengths and colours of the
+blood are read off its sheet with the material's arithmetic, the flash and the sparks are known from a drawing made with the emitters' own sums, and
+nothing of the rule against small clouds has been seen at all.
+
+**WHY.** The owner, 2026-12-30, 20:29: "make sure we're still comparing our vfx with that vfx pack ... Ours still need to maintain that level of
+quality". The coordinating session then judged the game's pictures of the second machine turn (2026-12-31). Good: Haymaker's dust, the pressed dust,
+its stones, the white torn flash, the dent's slabs. Not good: the blood was still the stand-in, "a flat red glove"; the sparks were "an even ring of
+26 lines, a clock face"; the flash was there for one single picture and 60 cm wide; and "where the old soft spot of 20 to 60 cm was scattered by the
+dozen, the new simulated puff reads as dead leaves flying about".
+
+**DECIDED.**
+
+- **Blood is a liquid simulation** (Blender's own, `tools/models/blood_liquid.py`; `tools/effect_sheets.py liquid` tears its strings into drops in
+  its second half). It replaces the stand-in of written balls under the same name: `T_FX_Seq_Blood`, two sequences of 32 pictures, 3.2 m a cell,
+  53.45 pictures a second, the first 0.02 s after the blow. **The blunt blow's two sequences are worn by every blow**; the two of a cut read as a flat
+  torn rag (the coordinating session).
+- **The third number of the blood's second picture is how thick the liquid is, not heat** (`thick` in its row). `M_FX_Lit` has a choice that is
+  made when it is compiled, `Thick`: a place thinner than `OpaqueAt` is up to `1 + ThinBright` times as bright and only `ThinClear` of it is seen
+  (1.9 times and 35% for blood). Every other instance compiles without it.
+- **`MI_War_Spray`: `Sun` 1.1, `Sky` 0.85** (the coordinating session's numbers), and the colour its emitters give is a sixth darker than it was, so
+  that the brightest place is at most about (115, 14, 10) of 255: reckoned, the shaded side is (64, 5, 4), the lit side (104, 12, 8), the wet light
+  on it at most (116, 15, 10).
+- **Haymaker's blood is 1.6 to 2.0 m long and the sword's 0.9 to 1.2 m**, by the sprite's size alone; the wound in the picture lies at the wound; and
+  **the sheet no longer goes along with the body**: the blood has left it within a twentieth of a second and flies on.
+- **Haymaker's contact is the brightest moment of the blow**: seven rays out of one point, five torn ones of 25 to 81 cm and two of about a metre
+  along the blow, a hot middle and a light on the floor, full for 0.05 s and gone at 0.12 s, drawn IN FRONT of the dust (`front` in an emitter, the
+  opposite of `behind`). A ray is thin and stays rooted at the point: in a drawing, rays a fifth as wide as long read as petals.
+- **Its sparks are no ring**: 26 out of the point of contact at 3 to 14 m/s, two of three within 60 degrees of the blow's way, 8 to 60 cm long,
+  0.15 to 0.5 s, slowed and falling. A spark's speed is its own number times a step chosen so that sparks whose ways lie beside each other are never
+  equally fast. Reckoned 0.1 s after the blow their distances differ by more than 40% of their mean.
+- **NO LEAVES: an emitter that wears a simulated cloud under 90 cm becomes fewer, larger pictures over the same area**
+  (`generate_skill_effects.massed`): 2.4 times as large, 1.0 to 2.2 m; the number down with the square, never under half of what a row of them
+  needs; thinner by what that leaves too many; lifted so that its body is not under the floor. Flakes and threads under 20 cm stay. Two of
+  Haymaker's are kept by name, because the coordinating session judged them good.
+- **Savage Leap's closing blow is rebuilt by hand**: its clouds were large enough for the rule and still "about forty of them in a circle, no mass".
+  Now one simulated burst of 6 m that lies level, and 14 thrown pictures of 2.1 to 2.8 m.
+
+**WHERE THIS RULE STAYED.** On seven effects (`MASSED`), each accepted by the coordinating session. Every other effect has no small cloud at all
+since the run of 2026-12-31 that made all of them again: see the entry "What stands in place of the small clouds is decided by the place".
+
+**JUDGEMENTS, labelled as such.** The factor 2.4, the limit of 330 cm for a picture drawn out tall, the lift of 0.3 of what a cloud grew, and the
+floor of half a row are mine and unseen. A thin trail of smoke behind a small flying thing becomes a metre wide by this rule; whether that is right
+is for the pictures to say.
+
+---
+
+## 2026-12-30 — Effects from simulated pictures: dust, a burst, stones and blood lit from four sides, and a material that keeps the sun where it stands
+
+**SAID FIRST.** Built and tested without the engine. No picture of the game shows any of it when this is recorded, and every brightness below is
+worked out from two measured points and not seen.
+
+**WHY.** The owner, 2026-12-30, of our effects beside the bought V1 Combat VFX pack: they want ours at its quality. Three readers found what ours lack:
+the round soft spot that 244 systems wear as dust has no volume, no lit side and is eaten from outside; chips never leave their darkest colour and are
+black dots; a spark's core is under one point of the screen. A fourth read how shipped games build a blow; among the sources its report names are
+Blizzard's Diablo IV quarterly update of December 2021 (news.blizzard.com), Sucker Punch on the effects of Ghost of Tsushima (blog.playstation.com,
+2021-01-12) and threads of realtimevfx.com. From it come the recipes of the two looks below: a short bright contact, then matter that fills the place,
+and something that stays. THE FOUR LIGHTS AND THEIR WEIGHING ARE NOT FROM A SOURCE: the order for this work asked for a cloud lit from four sides, and
+no page was read for how others weigh them.
+
+**DECIDED.**
+
+- **Pictures are simulated in Blender and packed by our own scripts** (`tools/models/effect_sequences.py`, `tools/effect_sheets.py`; the numbers of each
+  sheet in `tools/effect_sheet_table.py`). Four sheets: a puff (4 variants of 16 pictures), a blunt burst (2 of 32), sixteen broken stones, a sheet of thick
+  blood (2 of 32). The burst's throw is the Blender trial's of that day, made uneven round the middle. THE COVERAGE OF GAS comes from a render of its
+  own that the denoiser cleans: Cycles never denoises the alpha of gas, and the lights are taken out of the coverage, so its noise was seen as grain.
+- **Blood is balls that run into each other** (Blender's metaballs), their flight written and not simulated: one opaque body that thins in patches,
+  gathered into strings toward its far edge, drops ahead. By the coordinating session's numbers: 1 m long 0.03 s after the blow, 1.6 to 2.0 m long and
+  0.6 to 0.9 m wide after 0.08 s, seen from about (70, 8, 6) to (115, 14, 10) of 255. A first one of bead strings was sent back as too thin.
+- **A sheet is two pictures**: the light from the right, from above, from the left and from below in one, and the sky's light, the coverage and the heat
+  in the other. Seven numbers do not fit four channels.
+- **One material, `M_FX_Lit`, beside `M_FX_Sprite`.** It brings the dungeon's sun from the camera's space into the sprite's own and weighs the four
+  sides by the square of the sun's share on each. So the light stays upper left however a sprite is turned, and also on one that follows its speed or
+  lies level. JUDGEMENT, ours: the squares, because they add up to one for every direction; the research settles the four sides, not the weighing.
+- **A sheet that lies level has its four suns round the upright** at the dungeon's 45 degrees (the burst); one that faces the camera has them round the
+  line of sight (the others).
+- **A particle's alpha thins a cloud evenly and opens its holes a little further.** It never eats it from outside at once.
+- **`MI_FX_Dust`, `MI_FX_Smoke`, `MI_Death_Dust`, `MI_FX_Chunk` and `MI_Death_Chip` keep their paths** and have the new parent, so every effect that
+  wears one changes without being made again.
+- **A chip is seen in the colour it is told, and is told the colour of its floor's stone, no part above about 0.22** (the coordinating session's rule,
+  after an independent reader found chips that had been told far lighter for the old dark picture). What glows is a spark and not a chip: the Demonic
+  splinters are dark basalt. Death's bone, plaster and rime keep their colours, and their material gets a third of the stone's light instead.
+- **A stone that is made anew many times a second wears an instance that holds one stone** (`MI_Death_Bone`, `MI_FX_Lump`): a chip takes one of
+  sixteen at each birth and would flicker.
+- **A speed is never built from the effect's axes in the world**; the engine turns it with the effect by itself. Places of what does not follow are.
+- **How light dust is** (the coordinating session's rule of that day): where a cloud covers more than 60% at its strongest moment, its lightest
+  twentieth is seen at 145 to 155 of 255 on the dungeon's floor and its darkest at 85 to 95. The material's numbers are set by it and a test holds them to
+  it, with one assumption: what an unlit material gives is seen 1.75 times as light (0.061 at 90 and 0.122 at 130 in that day's pictures).
+- **A small stone's broken sides are seen 2.2 times as light** in `M_War_Rock`, about the floor's stone. Their colour itself stands: the Warlord's granite
+  is pinned to it, the Greatsword's plates ask for five times and `M_War_Slab` for fourteen, and those three are as they were.
+- **The spark's core is 0.35 of its picture wide**, from 0.16.
+- **Two looks made new with it.** Haymaker has an effect of its own (`NS_War_Haymaker`; until now it was the basic punch again, larger), and the Sword's
+  basic attack has its own where it bites (`NS_War_Sword_Bites`). No glow in either: one pale glint of steel for three frames, then matter.
+- **After the game's first pictures of them** (the machine turn of that evening, `C:/fx1_shots/sample_1` on the desktop; the coordinating session's
+  four points on Haymaker):
+  - The dust was right, and the one assumption behind every brightness held: Haymaker's dust was reckoned at 172 and 103 of 255 and seen at 170 and 105.
+  - **A chip's material gives a lit side 0.8 of the colour it is told and a shaded side 0.15 of it** (`MI_FX_Chunk`: the sun 0.85, the sky 0.33; they
+    were 1.3 and 0.7). Stones stood pale blue-grey, at about 150, over a brown floor of 70. And **a stone of the floor is told the floor's own
+    brown-grey** (`STONE` in `tools/generate_war_effects.py`): Haymaker's and the wall's were told `CHIP`, which is iron's colour. So the rule for a
+    chip's colour above is narrower than "no part above 0.22": what is stone of the floor is told no more than about 0.13 (the coordinating session's
+    ruling of that night). The middle stone is then reckoned at 100 on its lit side and 42 on its shaded one, the lightest at 122. **What War breaks out
+    of the floor elsewhere is told the same**: Savage Leap's long splinters and the clods of its closing blow. The 21 emitters whose chips are iron
+    (scraps and plates of armour, a blade's halves, a pot's shards) keep `CHIP`; a test names every one of both kinds. The Greatsword's clods and the
+    Spear's grit are told as brown earth, up to 0.215, and are not changed here.
+  - **Haymaker's contact is seen**: a torn flash of nine unlike streaks and a small hot middle for 0.06 s, about a meter across; 26 sparks that fly 2 to
+    3 m; a low ring of dust pressed outward at once. For War that is force and not magic light. This replaces "no glow, one pale glint" for Haymaker.
+  - **What stays after Haymaker is the floor itself**: a dent of the Warhammer's broken plates, 1.7 m across and 9 cm deep, with five slabs tilted 3 to
+    10 degrees, under whoever the blow landed on, for nine seconds (`War_Fist_Heavy` in `CataclysmWarGround.cpp`,
+    `ACataclysmGroundLook::OpenUnderTheStruck`). A blow that lands on nobody dents nothing. The drawn black crack is gone.
+  - **A thin trail of dust behind something fast wears a soft spot and not a simulated puff** (`MI_Death_Wisp`: the Scythe's arc, the Spear's stab, the
+    Wand's bolt). A puff with lumps, a lit and a shaded side, drawn out three to six times as long as it is wide, was a rope of lumps.
+
+**SEEN IN THE GAME that evening** (the first machine turn; pictures on the dark floor and a fight filmed on War's field). The dust is right: it has a lit
+and a shaded side, no black dots are left, and Haymaker's was reckoned at 172 and 103 of 255 and seen at 170 and 105, so the one assumption held. NOT
+RIGHT YET, and left to the next author: the chips are too light (pale blue-grey at about 150 over a floor of 70 where they were told iron's colour); the
+blood sheet is a stand-in that a real liquid simulation replaces under the same name and size; Haymaker's contact is a dot of 10 cm and its crack a
+drawn cartoon; three thin Death trails that draw a puff out are ropes of lumps.
+
+**NOT DECIDED HERE.** Fire and its sheets. The Spear's effects are not made with the new grit until its branch is joined.
+
+**Affects:** `tools/generate_lit_effect_materials.py`, `tools/generate_effect_materials.py`, `tools/generate_death_effects.py`,
+`tools/generate_effect_textures.py`, `tools/war_heavy_moves.py`, `tools/generate_war_close.py`, `tools/generate_war_effects.py`,
+`tools/generate_skill_effects.py`, `tools/generate_war_greatsword.py`, `tools/generate_war_spear.py`, `tools/generate_general_effects.py`,
+`tools/generate_enemy_effects.py`, `tools/generate_war_heavy.py`, `CataclysmWarGround.cpp`, `CataclysmGroundLook.h`, `CataclysmSkillTemplate.cpp`,
+`CataclysmSkillVisualsWar.cpp`, `CataclysmSkillVisualsWarClose.cpp`, `docs/Skill_Looks.md`, `docs/Niagara_Conventions.md`.
+
+---
+
+## 2026-12-31 — Every weapon base gets a model and a picture of its own; the first fifteen: swords, greatswords, daggers
+
+**SAID FIRST.** Seen in Blender's pictures only when this is recorded: no engine has drawn these models in a hand or in the inventory. From the
+game's camera the Sword, the Broadsword and the Rune Sword are close to each other, and so are the Greatsword and the Claymore.
+
+**WHY.** The owner: "2d/3d models for the rest of the gear", and that clothes, armor and weapons must not "look like low poly blobs". Until now five
+bases of a type were one bought mesh, a Greatsword was a sword drawn at 1.75, and the inventory showed words.
+
+**WHAT A PLAYER SEES.**
+
+- Each of the fifteen has its own outline, and it shows what its base does where the base has such an effect: the Flayer's teeth and its blood groove,
+  the Rune Sword's signs filled with gold. Of five weapons of a type about two are plain, two worked and one is rich. Nothing glows.
+- In the bag, on the body and on the cursor a piece with a picture shows the picture alone; one without shows its name, as before. The merchant's and
+  the forge's lines show it small at their left. `docs/Inventory_Screen_Design.md`, "What a cell shows".
+- A skill that throws, plants or lodges a weapon draws the one that is worn, and of two different ones of a type the one in the hand that
+  throws it. NOT SO, because what they draw is no weapon of the player's: War's Skirmish, which flies a throwing sword of its own
+  (`SM_War_ThrownSword`), a wood of raised weapons, a spear out of Death's devices and the banner on a grave.
+
+**DECIDED IN BUILDING.**
+
+- **Each weapon has its own textures**, 1,024 dots a side and 512 for the daggers, and all share one material. The coordinating session agreed.
+- **The picture is found by the base's row name**, with no table between, so a picture that is missing is a name on the screen and no fault.
+- **The Greatswords are about a third broader and thicker than a long sword would be**, so that they read as heavy weapons from eight metres up.
+- **The signs are our own**, rings, moons, dots and twigs, and no real people's old letters.
+- **The other 55 follow in three batches.** Until then their types draw what they drew.
+
+---
+
+## 2026-12-31 — Two in three of Death's ordinary dungeons are the silent village, and a dungeon is played through it floor by floor
+
+**SAID FIRST.** Nobody has played it. One engine run of 2026-12-31: 9,909 tests, 9,908 passed. The one that failed expected a new sun to stand exactly as it was
+told to, and the engine adds its own 46 degrees to that; the test is corrected and no game code changed. One dungeon of six floors was filmed, two fights in it; the
+film goes down without the stairs, because the first floor's boss seals them and the film does not kill it. All 39 floors, each in one of its four turns: 232.4
+creatures planned a floor, 229.6 placed (0.988; the emptiest floor 0.869). 1,965 of 3,000 ordinary dungeons of Death were the village.
+
+**WHAT IT COSTS:** among twelve creatures 7.6 ms a frame on the graphics card and 5.7 ms on the game thread; the lava islands, measured after it in the same run but
+without a fight, 8.0 to 8.2 ms and 4.9 to 5.6 ms.
+
+**THE RULE.** An ordinary dungeon that Death sent is the silent village in two cases of three, as the dungeon's own seed says
+(`FCataclysmDungeon::DeathStaysCarvedOneIn = 3`, the same shape as Demonic's lava islands of 2026-12-25). The other third stays halls. Every floor
+of such a dungeon is a village. Death's Quest dungeons stay the horde in the graveyard, and the last boss keeps its place. It is decided once, when
+the dungeon is made, and kept with the dungeon by name (`ECataclysmDungeonPlace::DeathVillage`), so a run saved before this keeps the dungeons it
+had. The coordinating session's order of 2026-12-31 (`deaths_village_playable.md`), under the owner's rule of the same morning: "We're in the
+prototyping phase ... Just get as close as possible in 3-4 attempts and move on."
+
+**A FLOOR IS ONE OF 39 BAKED FILES**, five outlines of the road with eight seeds each, less one (`game/Content/Dungeons/Village/*.cvf`, 235 to 266 KB
+each, 9.9 MB together, in git by LFS). Forty were ordered; seed 3 of the outline "mound" is left out, because a body of 0.9 m or more cannot reach
+its start, so a large enemy would stand stuck while the player is safe (`bake_village_floor.LEFT_OUT`). The dungeon's seed and the floor's number choose the file and a turn of 0, 90, 180 or 270 degrees; a floor never
+has the file of the floor before it (`FCataclysmVillageFile::ChoiceOf`). Nothing is saved for it: the same seed and floor give the same file and
+turn for as long as there are 39 files. More files need no code; a run saved inside a village then wakes on another floor of it.
+
+**WHAT THE BAKER NOW WRITES INTO A FILE, AND CHECKS** (`tools/bake_village_floor.py`, parts `CELL` and `SPOT`): what each cell of 4 m is to the rules,
+the start, the stairs, the boss's place and where the boss stands. A cell of walked ground whose middle a thing covers (a grave, a cart, a fence,
+grown by 0.75 m) is closed to the rules, so nothing is placed there, the map draws it as not walked, and no creature stands in it. Where closing a
+cell would cut ground off for a body of half a metre going round the things' own boxes, the cell stays ground and only creatures are kept off it
+(4.7 such cells a floor on average, 10 at most; 70 closed). A floor is refused by the baker when a body cannot reach every cell of its ground from
+the start, when it has fewer than 520 cells of ground, when the stairs are too near the start, or when no free square of five by five cells (20 m),
+or four by four (16 m), lies for the boss at least ten cells from the start. The 39 floors have 680 cells of ground on average (580 to 738).
+
+**ENEMIES** are the numbers a floor of halls of Death has: the plan is multiplied by 968 / 680, as the lava islands' is by 968 / 877
+(`FCataclysmFloorPopulator::DeathVillageCrowding`). The order: a floor holds at least 0.80 of the planned creatures on average and never under 0.70.
+
+**WHAT A FLOOR HAS:** its start, stairs down that lead to the next floor, on the last floor the boss in its square with the stairs, the return to the
+entrance after a death, placed objects and enemy modifiers, chests, the floor's map, navigation, and things that stop bodies and shots. A house is
+a closed block and cannot be entered. Five modifiers that need halls are left out, as on the lava islands.
+
+**THE LOOK, IN ONE GO** (no drawing, no sheet beside it, no second round): the night the owner accepted on the small scene on 2026-12-30 is the whole
+village's (the moon 0.52 of colour (0.86, 0.93, 1.0), the sky light 25.1 of colour (1.0, 0.605, 0.446)); the moon is turned with the floor, so frost
+lies in the shade on a turned floor too. From the small scene, where its assets stand in `game/Content/Models/Village/Small`: its lantern with its
+light and the bars' shades in it where the plan has candles; its tree where the plan has a tree on walked ground; its tufts; its grass and frosted
+grass as the ground; its bare earth with ruts and ice as the road; its old wood on everything of boards; its bark; its frost on what looks up. What
+stays of the first drawing (stone, roofs, coffins, bone, cloth, trodden and dug earth) is lit 1.85 times, the ratio of the new ground's picture to
+the old one's, so that it stands to the ground as it stood: the accepted night is about a fifth as strong as the first. A JUDGEMENT, not compared
+with anything. Where the small scene's assets are missing the village keeps its first look and says so.
+
+**LEFT OUT, BY THE ORDER:** low mist, ragged frost, prints, slopes in the ruts, the lamp's flicker, sounds. **LEFT AS IT IS:** a floor is made in
+about 1.25 seconds with the picture standing; no world of this game has a dark moment while a floor is made, so the village has none either.
+
+**THE LIGHT IS PUT BACK.** A village changes the level's sun and sky light; when a floor that is not a village follows, they are as strong, of the
+colour and from where they were (`ACataclysmVillageGround::LeaveTheNight`).
+
+---
+
+## 2026-12-31 — The Unburied and the Walking Grave have their own bodies and stand in Death's dungeons
+
+**SAID FIRST.** Nobody has played against them. Their bodies were accepted before this; how their attacks look, every size below and where they stand is
+the author's judgement. The coordinating session looked at their first films in the engine on the same day (each alone, in a fight, ten Unburied round a
+running player, one Walking Grave losing its coffins) and changed nothing.
+
+**WHAT A PLAYER SEES.**
+
+- **The Unburied** runs under a heap of earth that leaves crumbs behind it. When the circle is marked the heap goes flat and runs under the floor to
+  it as a low crack. There the floor opens a quarter of a second before the blow, the body breaks through with earth flying, and its claws come down
+  with stones and a crack that stays 3 seconds. A stunned one comes up where it is, out of the same opening. It dives head first when nobody is near.
+- **The Walking Grave** falls on the floor before it: earth and dust from under the hill, stones at three uneven places round its front, three cracks of
+  different size. Its lane is torn open to its marked end with slabs of at most half a meter, dead arms reach out on both sides and are gone after
+  0.75 seconds. Earth runs off the hill while it moves or strikes.
+- **A coffin** leaves its back, turns over in the air and strikes the floor after 0.63 seconds with dust and splinters. Its lid flies off in two halves
+  and two Unburied climb out, one over each side. They were let out of the bare ground beside it before.
+
+**DECIDED IN BUILDING.**
+
+- **The Walking Grave is 2.9 meters wide** (it was 2, for a body nobody had seen) and grows with its rarity to at most 1.2 times. What a floor sets down
+  leaves a creature 1.75 meters to each side, and a larger one could be shut in by it. It is the largest thing on its floor at every rarity. The Unburied
+  is 70 cm wide and no longer 60. Neither circle, lane nor warning changed.
+- **It stands only where all eight cells round its own are floor**, which leaves 4 meters beside its body. Its group moves to the nearest such cell; where
+  there is none, one Pallbearer stands there. No draw of the floor changes for it. In Death's silent village none of the nine cells may have a grave or a cart
+  on its middle either.
+- **Each coffin falls to a place of its own**, where its movement ends: 2.7 meters to the left, 2.8 to the right, 3 behind. Where that place has no
+  floor it falls to another side. The two who climb out stand 95 cm from its middle and no longer 55, which was inside its wood.
+- **Heavily armoured enemies are 8 of 22** and no longer 7 of 20. The method gives Sundering Arc 303% for it; it keeps 306%, by the ruling of 2026-12-30
+  that a skill is not rewritten for less than 5%.
+
+**MEASURED IN THE SIMULATION** (`python -u sim/analyse_six_new_creatures.py`): one of each of Death's groups with both of them in takes 2.57% of a life a
+second at 72 kills a minute, from a player who walks out of half of the marks. The limit is 3.0%.
+
+---
+
 ## 2026-12-30 — War's Spear, third round: the floor's own lines, dust that is seen as dust, stones that are stones, a thrust that ends at the body, a rope that pulls
 
 **SAID FIRST.** Written and read by the compiler without a build; no engine has run it and no picture of it exists when this is recorded. Every colour
@@ -42,7 +802,7 @@ and are nearly black"; "THE IRON POSTS are read as black bollards". Its judgemen
   picture, each piece of the way one band of them, mirrored or not, by where the line points. It has a decal material of its own, `M_War_TornGround`.
 - **Stones thrown by something that breaks through the floor are models** (`ACataclysmGroundLook::ThrowAFew`): the six small flying stones of the
   floor's own kind, 8 to 20 cm, thrown to one side, lying for a second, then sinking.
-- **Dust has a lit side and a side in shade** (`M_War_Dust`), in the floor's hue: about 155 of 255 where the light falls and 90 away from it.
+- **Dust has a lit side and a side in shade** (`M_War_Dust`), in the floor's hue: about 155 of 255 where the light falls and 90 away from it. **Since 2026-12-31 the Spear's dust is the simulated one** (`MI_FX_Dust`, an instance of `M_FX_Lit`) in the colour of War's heavy blows: `M_War_Dust` was seen in the game as "cream-white lumps", and the material is gone.
 
 **NOT DONE, AND WHY.** The five stakes of the small trap have no collar: its broken earth, 1.5 m wide with seven stones, already shows where they
 come through. The collar's pieces are the game's two small floor slabs, drawn many times; how many triangles each has was not counted.
@@ -994,6 +1754,93 @@ skill is taken away; a throw with a short cooldown. **Without a test:** spread c
 **How many of a skill's flying effects are seen at once was raised with it**, because the axes of several throws are in the air together now and one effect more
 than the number allowed ends the oldest, whose axe or bolt then flies on without it: Carom 6 to 18, Harrower 6 to 12, Malefice 4 to 12, Hungering Soul 6 to 12,
 Coffin Nail 8 to 12, Thrown Axe 6 to 12 and 3 to 6 on its way back. All effects of players' skills together still stop at 40 (`FXT_PlayerSkill`).
+
+---
+
+## 2026-12-30 — The rest of the set: a helm with a ram's two horns at its sides, round shoulder cups with the beast's head on the left one, a closed neck, gauntlets whose plates lie on the fingers, a belt with the beast's ring as its buckle
+
+**The project owner's words are those of the entry below** ("gold fillagree and crests and such. Not on everything obviously"), and the
+crest they chose, "Horned beast". The forms and numbers are the coordinating session's, from its order `armour_helm_shoulders_hands.md`
+and its three judgements of the pictures on that day; none of them is the owner's own word.
+
+**What was built** (`tools/models/player_armour.py`, the pictures in `tools/models/set_ornament.py`, the sheet in
+`tools/models/player_set_sheet.py`):
+
+- **The helm.** A comb with a roped gilded edge; the beast's two horns, gilded, as a ram's horns AT THE SIDES (the coordinating session's
+  fourth judgement; its own order had laid them along the skull, which from the front read as two lumps). The root, 6.5 cm thick, sits at
+  the temple on the brow band's upper edge; the horn goes outwards and up, back, down and forward again in almost one full turn of 17 to
+  19 cm, and ends in a point of 1 cm beside the visor, 3 cm out. Its section is a rounded triangle with a keel; its 26 rings are real
+  relief of 2 to 3 mm, unequal and closer towards the point, and the picture's wear lies on the same rings. An iron socket with five
+  leaves grips the root. With the head turned 40 degrees or tilted 20 the horns stay more than 3 cm clear of the shoulders (tested). A
+  filigree band of 4 cm round the brow, a visor of its own with breathing slots, rosettes of eight petals as its pivots, only black behind
+  the sight.
+- **The shoulders.** A round cup over the joint, part of a ball: 13.5 cm on the left, 12 cm on the right. Under it three lames, each a
+  ring piece round the arm, 1 cm smaller than the one above with a dark gap; towards the neck a guard that curves outwards. The left cup
+  bears the beast's head on its crown, 22 cm with its horns, looking outwards, up and to the front, with the ring in its mouth; its horns
+  are real round horns that grow out of the forehead. The right cup bears a round embossed plate with the leaf.
+- **The neck.** Two lames all the way round under the helm's edge, with their beads, and a mail hood that hangs over the breastplate's
+  neck: no hole from behind, no bare neck from the front. **The upper arm** is a mail sleeve like the hood, with a hem of tooled leather.
+- **The gauntlets.** A cuff with a gilded filigree border of 3 cm; the beast's head, 5 cm, in relief on the back of the hand; a gilded
+  bead that closes round the hand's plate and is the knuckles' ridge; three plates on each finger, each with a rounded lower edge
+  over the next and a low ridge along its middle; the glove under them is cut away. `player_body.landmarks` now measures the four fingers' backs
+  (`finger_backs`), and the plates lie 2 to 6 mm over them: until this change they ran straight beside fingers that curl.
+- **The belt.** Leather with a tooled edge (two lines and a row of punched points), and a cast buckle in the shape of the ring the beast
+  bites: a twisted ring with its prong.
+
+**Two rules for every edge, from the second and third judgement.** No pipe: an edge is a half-round bead forged ON the plate, following
+its edge exactly, with no free end. And not every edge is a rope: rope only on the helm's brow, the visor's lower edge, a cup's rim and
+the breastplate's neck (and on the comb, as the order said); every other gilded edge is a plain half-round.
+
+**Two numbers that did not go together, and what was chosen.** The order allowed the helm 4,500 triangles; the fourth judgement raised that
+to 5,500 for the horns at its sides, and the helm has 5,1xx; the dressed person stays far under its 45,000. And a head of 22 cm on a cup of 13.5 cm
+whose face stands out 4 cm leaves the horns 3 to 4 cm free of the cup only from the brow on; their roots lie under the brow.
+
+**What is a judgement here and not derived.** Every size above. The gold from the game's camera is read by colour from a picture, which
+is an estimate; the sheet prints the figure it read.
+
+---
+
+## 2026-12-30 — What the player wears is ornate where its base is: gold filigree, a crest, real relief; the crest of the set is the horned beast
+
+**The project owner, 2026-12-30, about 15:27, word for word:** "Make sure our armor pieces are high quality. Not just flat plain shapes and such.
+I want like gold fillagree and crests and such. Not on everything obviously, but you get the idea. This is what the player sees on their
+character, as such, it needs to look good". With their earlier words: "make sure their clothes/armor/weapons don't look like low poly blobs"
+(12-23) and the art direction of 12-22, Path of Exile 2 and Diablo IV: dark, worn, realistic.
+
+**The rule made of it** (the coordinating session's, `gear_quality.md` of that day):
+
+1. **Three levels of form on every piece, the plain ones too:** a silhouette of its own; ridges, borders, overlapping plates, straps and buckles;
+   engraved lines, hammer marks, dents, wear. No field larger than a palm without middle or small form.
+2. **"Not on everything":** rarity never changes the model, so the BASE decides. Of a slot's bases about a third is plain and worn, a third has
+   embossing and borders, a third is ornate with gold filigree and a crest. On an ornate piece gold covers 15 to 25 of 100 of what is seen and
+   the rest stays dark; each piece has ONE main thing.
+3. **Two sizes:** from the game's camera (1 cm is about 1 point at 8 m) gold borders of 4 cm and an emblem of 16 cm; near, inside those borders,
+   stems and leaves of 2 to 4 mm with 1 to 2 mm of real relief on a sunk, punched, blackened ground.
+4. **Real relief, never a printed pattern.** Filigree is grown as a plant is (`tools/models/ornament.py`): a stem that winds round a row of
+   unequal rounds, a spiral in each, leaves with a midrib wherever room is left. Nothing is stamped twice within 30 cm; a plate is mirrored
+   only at its middle. What changes the outline is geometry (the crest's relief, the rolled edges, the rivets); the fine form is a height
+   the material reads. Wear is made from the height itself: gold rubbed to the iron on the highest edges, dirt in the hollows, rust along
+   edges, at the foot of the borders and under rivets, running downwards.
+5. **Old gold** is dull, seven tenths metal, dark in the recesses; never yellow plastic, never a glow.
+
+**The crest. "Horned beast"** — chosen by the project owner on 2026-12-30, about 16:05, out of three on one sheet: a crowned tower with
+broken rays, a two-headed raven with spread wings, and a horned beast's head that bites a ring. All three are our own designs
+(`tools/models/crests.py`); the other two stay there as names and are used nowhere. The beast's head is from now on the mark of the player's
+whole set: large on the breast, small on the back of the hand, large again on the show piece of the left shoulder (`crests.beast(size=...)`
+draws it at any size).
+
+**The breastplate is the first finished piece** (`tools/models/cuirass_ornament.py`): the crest in a sunk bed inside a thin gold line; a
+filigree border of 3.7 cm at the neck and the arm openings, one of 3 cm along the lower edge, and two bands of 3 cm that rise from the lower
+border to the arm openings and frame the crest, as on etched and gilded armour of the late 16th century; the waist's rings dark with one
+engraved line each. A band down the middle ridge was tried and taken out: the breast is 28 cm high at its middle, so under a 16 cm crest
+only 6 cm of it were left, and they looked like a label.
+
+**Sources looked at** (never stored): the Metropolitan Museum's essays on the decoration of European armour and on the etched decoration of
+German Renaissance armour, and the garniture of George Clifford (blued steel with etched and gilded bands) as the measure for gold bands on
+dark steel.
+
+**Not proved.** The pictures are Blender's, in a copy of the dungeon's light; the same materials have not been seen in Unreal. The helm, the
+shoulders and the gauntlets have no ornament yet.
 
 ---
 

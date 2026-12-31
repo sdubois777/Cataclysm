@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -85,31 +86,58 @@ namespace CataclysmDeathStonesFile
 		const double High = FMath::Max(80.0, 2.0 * static_cast<double>(Whose.GetSimpleCollisionHalfHeight()));
 		Lies->SetActorLocationAndRotation(Floor + FVector(0.0, 0.0, OverTheFloorCm) - Head * High * 0.5, FRotationMatrix::MakeFromXZ(FVector::UpVector, Head).ToQuat());
 
-		USkeletalMeshComponent* Look = NewObject<USkeletalMeshComponent>(Lies);
-		Look->SetupAttachment(Root);
 		// ITS FEET AT THE ROOT, turned to its actor's front as the player's own body is.
-		Look->SetRelativeTransform(FTransform(Theirs->GetRelativeRotation(), FVector::ZeroVector, Theirs->GetRelativeScale3D()));
-		Look->SetSkeletalMeshAsset(Mesh);
-		Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Look->SetCanEverAffectNavigation(false);
-		Look->SetCastShadow(false);
-		Look->RegisterComponent();
-		UMaterialInstanceDynamic* Paint = Pale ? UMaterialInstanceDynamic::Create(Pale, Lies) : nullptr;
+		const FTransform FeetAtTheRoot(Theirs->GetRelativeRotation(), FVector::ZeroVector, Theirs->GetRelativeScale3D());
 		const FBoxSphereBounds Made = Mesh->GetImportedBounds();
 		const float Tall = static_cast<float>(FMath::Max(1.0, 2.0 * Made.BoxExtent.Z));
-		if (Paint)
+		const auto Whole = [&Made, Tall, World](UMaterialInstanceDynamic& Paint)
 		{
 			// WHOLE, and not fading toward the legs as a soul does that hangs out of a body: the material counts from here.
-			Paint->SetScalarParameterValue(TEXT("Bottom"), static_cast<float>(Made.Origin.Z - Made.BoxExtent.Z) - 2.0f * Tall);
-			Paint->SetScalarParameterValue(TEXT("Tall"), Tall);
-			Paint->SetScalarParameterValue(TEXT("World"), 0.0f);
-			Paint->SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
-		}
-		for (int32 Slot = 0; Slot < Look->GetNumMaterials(); ++Slot)
+			Paint.SetScalarParameterValue(TEXT("Bottom"), static_cast<float>(Made.Origin.Z - Made.BoxExtent.Z) - 2.0f * Tall);
+			Paint.SetScalarParameterValue(TEXT("Tall"), Tall);
+			Paint.SetScalarParameterValue(TEXT("World"), 0.0f);
+			Paint.SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(World->GetTimeSeconds()));
+		};
+		USkeletalMeshComponent* Look = nullptr;
+		if (CataclysmPlayerFigure::IsOurOwn(Whose, *Theirs))
 		{
-			Look->SetMaterial(Slot, Paint ? static_cast<UMaterialInterface*>(Paint) : Theirs->GetMaterial(Slot));
+			// THE WHOLE PERSON LIES THERE: body, head, hair and what it wears, as it looks or each in the pale, the hair in the pale
+			// left out, because the pale has no form for cards; a pale one without brows and lashes. Its body plays the pose, and the rest follows it.
+			CataclysmPlayerFigure::FCopyAs As;
+			As.Paint = Pale;
+			As.PaintOnCards = Pale ? CataclysmPlayerFigure::ForCards(*Pale) : nullptr;
+			As.bBrowsAndLashes = Pale == nullptr;
+			As.bStill = false;
+			const CataclysmPlayerFigure::FFigureCopy Copy = CataclysmPlayerFigure::CopyOf(*Lies, const_cast<USkeletalMeshComponent&>(*Theirs), As);
+			Copy.ForEachPaint(Whole);
+			Look = Copy.Body;
+			if (Look)
+			{
+				Look->SetRelativeTransform(FeetAtTheRoot);
+			}
 		}
-		if (UAnimSequence* Pose = FCataclysmSkillMovements::ClipAt(ArmsCrossed))
+		else
+		{
+			Look = NewObject<USkeletalMeshComponent>(Lies);
+			Look->SetupAttachment(Root);
+			Look->SetRelativeTransform(FeetAtTheRoot);
+			Look->SetSkeletalMeshAsset(Mesh);
+			Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Look->SetCanEverAffectNavigation(false);
+			Look->SetCastShadow(false);
+			Look->RegisterComponent();
+			UMaterialInstanceDynamic* Paint = Pale ? UMaterialInstanceDynamic::Create(Pale, Lies) : nullptr;
+			if (Paint)
+			{
+				Whole(*Paint);
+			}
+			for (int32 Slot = 0; Slot < Look->GetNumMaterials(); ++Slot)
+			{
+				Look->SetMaterial(Slot, Paint ? static_cast<UMaterialInterface*>(Paint) : Theirs->GetMaterial(Slot));
+			}
+		}
+		UAnimSequence* const Pose = Look ? FCataclysmSkillMovements::ClipAt(ArmsCrossed) : nullptr;
+		if (Pose)
 		{
 			/** So slowly that it does not move while it lies there. */
 			constexpr float Held = 0.0001f;
@@ -272,11 +300,17 @@ void FCataclysmDeathStones::GraveOf(const AActor& Marks, const ACharacter* Whose
 		if (AActor* Lies = Shade.Get())
 		{
 			// IT SNAPS AWAY, as every soul does.
-			const USkeletalMeshComponent* Look = Lies->FindComponentByClass<USkeletalMeshComponent>();
-			UMaterialInstanceDynamic* Paint = Look ? Cast<UMaterialInstanceDynamic>(Look->GetMaterial(0)) : nullptr;
-			if (Paint && Lies->GetWorld())
+			// EVERY MESH OF IT: a figure of the player's own lies there as a body, a head, hair and what it wore, each in the pale.
+			TInlineComponentArray<USkeletalMeshComponent*> Looks(Lies);
+			for (const USkeletalMeshComponent* const Look : Looks)
 			{
-				Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(Lies->GetWorld()->GetTimeSeconds()));
+				for (int32 Slot = 0; Lies->GetWorld() && Slot < Look->GetNumMaterials(); ++Slot)
+				{
+					if (UMaterialInstanceDynamic* const Paint = Cast<UMaterialInstanceDynamic>(Look->GetMaterial(Slot)))
+					{
+						Paint->SetScalarParameterValue(ACataclysmModelLook::ClosesAt, static_cast<float>(Lies->GetWorld()->GetTimeSeconds()));
+					}
+				}
 			}
 			Lies->SetLifeSpan(FCataclysmDeathSigns::SoulGoesSeconds);
 		}

@@ -155,17 +155,22 @@ SYSTEMS = {
 }
 
 #: FROM A TRAP OR A GADGET TOWARD THE ENEMY: the same slime, thrown the other way, and nothing on the floor so far from it.
-#: DUST OF THE FLOOR, dull and gray. A sprite has no light on it, so this is what the dungeon's own light would leave of it.
-DUST = "lerp(float3(0.045, 0.043, 0.041), float3(0.095, 0.090, 0.086), rand(1.0))"
+#: DUST OF THE VOID'S FLOOR, grey-violet. ITS LIT SIDE IS SEEN AT 110 TO 130 of 255 (the coordinating session, 2026-12-31: `NS_Void_Thud` was "hardly
+#: seen: the Void's dust is as dark as the floor"; it was told 0.045 to 0.095, which the lit material shows at 60 to 85 over a floor of 72).
+DUST = "(float3(0.105, 0.099, 0.120) * (0.92 + rand(0.16)))"
+#: THE VOID'S TWO BLOWS ARE 2 TO 3 m WIDE IN PLAY (the coordinating session, 2026-12-31; in the pictures their dust was a clump of 0.9 m): the recipe's
+#: thrown dust (`effects.thrown_dust`) for a blow that reaches 1.3 m, six balls of 1.4 to 2.0 m. ITS DUST IS THE DARKEST OF THE FOUR KINDS, so it covers
+#: a half at first where the others cover three tenths.
+VOID_REACH, VOID_COVERS = 130.0, 0.5
 STONE = "lerp(float3(0.030, 0.029, 0.028), float3(0.110, 0.105, 0.100), rand(1.0))"
 #: WHERE THE CREASES ARE HIGHEST: more and more toward the far end, where the player stands.
 FAR_ALONG = f"(1.0 - (1.0 - {ALONG}) * (1.0 - {ALONG})) * 400.0"
 SYSTEMS |= {
     "NS_Void_Thud": {
         # WHAT WAS HANGING FALLS IN, and the floor under it answers: low dust pressed outward, uneven, a metre far, and a few stones that jump. No light and no ring.
-        "Dust": {"material": "MI_FX_Dust", "burst": 18, "after": 0.15, "life": (0.35, 0.7), "wide": (46, 84), "tall": (26, 44), "at": f"{OUT} * (12.0 + rand(18.0)) + " + effects.on_the_floor("9.0"),
-                 "speed": f"{OUT} * (180.0 + rand(230.0)) + float3(0.0, 0.0, 6.0 + rand(18.0))", "drag": 4.2, "tilt": 180, "colour": DUST, "alpha": "0.75 * (1.0 - {age})",
-                 "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        # THE DUST IS THE RECIPE'S (`effects.thrown_dust`): 18 single clouds of the floor's own darkness were "hardly seen", and one
+        # small wave of simulated clouds was a clump. IT BEGINS 0.15 s AFTER THE EFFECT: so long the form takes to fall in, and the game shows that.
+        "Dust": effects.thrown_dust(VOID_REACH, DUST, VOID_COVERS, after=0.15, life=(0.55, 0.65)),
         "Stones": {"material": "MI_FX_Chunk", "burst": 12, "after": 0.15, "life": (0.3, 0.5), "wide": (4, 10), "tall": (5, 12), "at": f"{OUT} * (15.0 + rand(40.0)) + " + effects.on_the_floor("4.0"),
                    "speed": f"{OUT} * (60.0 + rand(150.0)) + float3(0.0, 0.0, 90.0 + rand(120.0))", "drag": 0.4, "falls": -980, "tilt": 180, "spin": 420, "colour": STONE,
                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
@@ -175,18 +180,18 @@ SYSTEMS |= {
         # about the folds like errors (the coordinating session, 2026-12-30).
         "Dust": {"material": "MI_FX_Dust", "burst": 24, "life": (0.35, 0.75), "wide": (44, 80), "tall": (26, 44), "at": f"float3({FAR_ALONG}, (rand(2.0) - 1.0) * 85.0 * {effects.BESIDE}, 0.0) + " + effects.on_the_floor("10.0"),
                  "follows": True, "speed": "float3(rand(80.0) - 40.0, (rand(2.0) - 1.0) * 90.0, 14.0 + rand(34.0))", "drag": 2.6, "tilt": 180, "size": f"float2({THICK}, {THICK})",
-                 "colour": DUST, "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+                 # LIGHTER THAN THE FLOOR IT IS PRESSED OUT OF: in the floor's own darkness it was not seen at all.
+                 "colour": f"{DUST} * 1.7", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
     },
     "NS_Void_FallsIn": {
         # WHERE CRUSH'S BALL HAS FALLEN INTO ITSELF (`BallEnds` in `CataclysmSkillVisualsVoid.cpp`): as its point shines, 0.18 seconds after it began
         # to end, a violet light without a shadow falls on the enemy and the floor for a tenth of a second (the coordinating session, 2026-12-30: the hit was weaker
-        # than the old one). Then, with the ripple, low dust of the floor's own colour and crumbs of 2 to 4 cm jump a metre outward and are gone after 0.4 seconds.
-        # No sprite of light: the point itself is the lens's (`LENS_LIGHT` in `tools/void_staff_texts.py`).
+        # than the old one). Then, with the ripple, low dust of the floor and crumbs of 2 to 4 cm jump a metre outward and are gone after half a second:
+        # the dust is the recipe's (`effects.thrown_dust`). No sprite of light: the point itself is the lens's (`LENS_LIGHT` in `tools/void_staff_texts.py`),
+        # and so is its torn moment, five rays unlike each other.
         "Light": {"light": 150.0, "burst": 1, "after": 0.18, "life": (0.10, 0.10), "wide": (1, 1), "tall": (1, 1), "at": "float3(0.0, 0.0, 0.0)",
                   "colour": f"{VIOLET} * 12.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0"},
-        "Dust": {"material": "MI_FX_Dust", "burst": 10, "after": 0.20, "life": (0.25, 0.4), "wide": (40, 70), "tall": (22, 38), "at": f"{OUT} * (10.0 + rand(16.0)) + " + effects.on_the_floor("8.0"),
-                 "speed": f"{OUT} * (180.0 + rand(230.0)) + float3(0.0, 0.0, 6.0 + rand(18.0))", "drag": 4.2, "tilt": 180, "colour": DUST, "alpha": "0.7 * (1.0 - {age})",
-                 "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+        "Dust": effects.thrown_dust(VOID_REACH, DUST, VOID_COVERS, after=0.20, life=(0.5, 0.6)),
         "Crumbs": {"material": "MI_FX_Chunk", "burst": 26, "after": 0.20, "life": (0.25, 0.4), "wide": (2, 4), "tall": (2, 4), "at": f"{OUT} * (8.0 + rand(22.0)) + " + effects.on_the_floor("3.0"),
                    "speed": f"{OUT} * (170.0 + rand(200.0)) + float3(0.0, 0.0, 60.0 + rand(90.0))", "drag": 0.6, "falls": -980, "tilt": 180, "spin": 420, "colour": STONE,
                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.2 * {age}"},
@@ -226,8 +231,15 @@ def instances() -> None:
         fx.save(made)
 
 
+#: NO LEAVES: a simulated cloud drawn small becomes fewer, larger pictures (`generate_skill_effects.massed`).
+SYSTEMS = effects.without_leaves(SYSTEMS)
+
+
 def build() -> None:
-    instances()
+    # ONE OF SEVERAL EDITORS looks after the instances, as it does an effect (`CATACLYSM_CLAIMS`, `run_editor_shares.py`). It makes only what is
+    # missing; an editor that did not take them does not wait for them, so start several only when the instances are there.
+    if effects.claim("VoidInstances"):
+        instances()
     # THE CLASS BUILDS WHAT ITS OWN MODULE LISTS: its last look at a system and its way to leave no emitter half compiled are the same here.
     effects.SYSTEMS = SYSTEMS
     effects.build()

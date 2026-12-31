@@ -1,0 +1,5 @@
+{"type": "War", "file": "war_new_matter", "at_most": 20, "parts": [
+    {"weapon": "Fist", "take": "haymaker", "says": "Haymaker", "mode": "after", "from": 0.2, "to": 3.2},
+    {"weapon": "Fist", "take": "haymaker", "says": "Haymaker, near", "mode": "close", "from": 0.6, "to": 1.6},
+    {"weapon": "Sword", "take": "basic", "says": "Sword: basic attack", "mode": "after", "from": 0.1, "to": 2.6},
+    {"weapon": "Sword", "take": "basic", "says": "Sword: basic attack, near", "mode": "close", "from": 0.4, "to": 1.4}]}

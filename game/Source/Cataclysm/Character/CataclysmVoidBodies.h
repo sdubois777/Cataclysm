@@ -135,9 +135,8 @@ struct CATACLYSM_API FCataclysmVoidBody
 };
 
 /**
- * THE BODIES OF THE VOID'S BOSS AND OF SEVEN CREATURES, IN ONE PLACE. Six wear their own, made by the scripts in `tools/models`
- * and brought in by `void_creature_import.py`; the eye the boss drops still wears half a Voidling, and the Unburied and the
- * Walking Grave two of the player's own dead. The measures are those of the hand-over pages, 2026-12-24 and 2026-12-30. A NEW BODY FILLS ITS FUNCTION HERE AND CHANGES NO RULE of the fight.
+ * THE BODIES OF THE VOID'S BOSS AND OF SEVEN CREATURES, IN ONE PLACE. All but one wear their own, made by the scripts in `tools/models`
+ * and brought in by `void_creature_import.py`; the eye the boss drops still wears half a Voidling. The measures are those of the hand-over pages, 2026-12-24 and 2026-12-30. A NEW BODY FILLS ITS FUNCTION HERE AND CHANGES NO RULE of the fight.
  *
  * Functions and not constants, because another file's names are not there yet while constants are made.
  */
@@ -151,7 +150,6 @@ struct CATACLYSM_API FCataclysmVoidBodies
 	/** Death's, and here because one table is enough. */
 	static const FCataclysmVoidBody& Pallbearer();
 	static const FCataclysmVoidBody& Nailer();
-	/** Both wear another's body until theirs are made, and no floor holds them before. */
 	static const FCataclysmVoidBody& Unburied();
 	static const FCataclysmVoidBody& WalkingGrave();
 };

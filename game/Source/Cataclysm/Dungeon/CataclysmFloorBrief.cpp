@@ -132,6 +132,11 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 	{
 		return ECataclysmFloorLayout::LavaIslands;
 	}
+	// AND DEATH'S SILENT VILLAGE, for two in three of Death's ordinary dungeons. 2026-12-31.
+	if (Dungeon.Place == ECataclysmDungeonPlace::DeathVillage)
+	{
+		return ECataclysmFloorLayout::DeathVillage;
+	}
 
 	// ONE DUNGEON IN THREE IS A CAVERN, from the dungeon's seed, unless the layout was chosen by hand, the dungeon
 	// needs Halls, or it was set to something other than Halls already. Issue #3036.

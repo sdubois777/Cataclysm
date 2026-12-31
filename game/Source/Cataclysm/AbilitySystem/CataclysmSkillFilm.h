@@ -43,6 +43,8 @@ namespace CataclysmSkillFilm
 			StrikesThePlayer,
 			/** The player has this share of the health left. */
 			PlayerHasLeft,
+			/** The player dies: its health is written to nought, which is the game's own death by a write to health. The film fails when it is not dead after it. */
+			PlayerIsKilled,
 			/** The player's blows are critical this often, in percent. */
 			StrikesCritically,
 			/** This enemy burns. */
@@ -66,6 +68,10 @@ namespace CataclysmSkillFilm
 			/** One of the floors that hurt without fire lies at `Where` for this many seconds: `Which` is an `ECataclysmFloorKind`, and the first enemy or the
 			 *  player owns it, as each kind does in the game. Erase's is the whole 18 m, towards +Y. */
 			AFloorHurts,
+			/** The player takes what it holds out of its hands and holds `What` instead, a weapon type as `-CataclysmSkillFilmWeapon=` names it; null: nothing, and the game then gives it no basic attack. */
+			WearsInstead,
+			/** The player takes the stairs: the next floor is built, the player stands at its entrance, and the rest of the scene and every scene after it play there. */
+			TakesTheStairs,
 		};
 		float At = 0.0f;
 		EKind Kind = EKind::Weakened;
@@ -73,6 +79,7 @@ namespace CataclysmSkillFilm
 		float Much = 0.0f;
 		FVector2D Where = FVector2D::ZeroVector;
 		int32 Which = 0;
+		const TCHAR* What = nullptr;
 	};
 
 	/** Where an enemy stands, and which way it looks. */

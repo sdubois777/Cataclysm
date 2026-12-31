@@ -43,8 +43,9 @@ ACROSS = f"float3(0.0, cos({ROUND}), sin({ROUND}))"
 ON = "float3(-User.ImpactNormal.x, -User.ImpactNormal.y, 0.0)"
 #: Smoke that is black and not grey, with a breath of the type's dark colour.
 SOOT = f"({ASH} * 0.15 + 0.003)"
-#: BROKEN STONE as `MI_FX_Chunk` draws it: nearly black, with one side that catches the light. At `DARK_STONE` it was black all over.
-STONE = "(float3(0.46, 0.43, 0.4) * (0.7 + rand(0.5)))"
+#: BROKEN STONE, in the colour it is told since 2026-12-30: `MI_FX_Chunk` is a broken stone lit from four sides. Before, its picture was nearly black with
+#: one side that caught the light, and stone was told up to 0.55 to be seen at all; with the new material that is nearly white. No part above about 0.22.
+STONE = "(float3(0.185, 0.173, 0.160) * (0.6 + rand(0.55)))"
 
 #: WHAT A BLOW KNOCKS OFF A BODY is dark: charred black-brown where the type is a warm one, otherwise grey-brown. Paler, the pieces were petals.
 WARM = "step(User.ElementColour.b * 1.5, User.ElementColour.r)"

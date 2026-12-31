@@ -67,6 +67,8 @@ def surface(made: dict):
     replace(f"{fx.MATERIALS}/{SURFACE}")
     look = fx.create(SURFACE, fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(look, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(look, "used_with_morph_targets", True)
     g = fx.Graph(look)
     seen = {name: g.node(unreal.MaterialExpressionTextureSample, texture=made[name], sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{kind}"))
             for name, kind in PICTURES.items()}

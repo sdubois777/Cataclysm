@@ -1702,6 +1702,8 @@ def body(noise) -> None:
     replace(f"{fx.MATERIALS}/M_Death_Body")
     made = fx.create("M_Death_Body", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(made, "used_with_morph_targets", True)
     # AN ENEMY WHOSE COAT IS SIMULATED CLOTH shows the engine's own grey without this.
     fx.set_and_check(made, "used_with_clothing", True)
     fx.set_and_check(made, "tangent_space_normal", False)
@@ -1757,6 +1759,8 @@ def scalars(g, asked: dict) -> dict:
 
 def soul(noise) -> None:
     made, g = unlit("Soul", "used_with_skeletal_mesh")
+    # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
+    fx.set_and_check(made, "used_with_morph_targets", True)
     fx.set_and_check(made, "used_with_clothing", True)
     told, now = scalars(g, SOUL_SCALARS), g.node(unreal.MaterialExpressionTime)
     place = g.node(unreal.MaterialExpressionPreSkinnedPosition)

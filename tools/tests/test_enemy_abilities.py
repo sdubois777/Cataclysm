@@ -3207,6 +3207,9 @@ COINCIDENCES: dict[tuple[str, str], str] = {
     ("Brute", "0.78 at 3 metres"):
         "a thrown rock's flight time at a distance of 3 metres, not the "
         "Stomp's Knockback of 3",
+    ("Walking Grave", "at least 4 metres are free"):
+        "the free floor its wide body needs to stand and turn on, not the "
+        "radius of its fall",
 }
 
 

@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmSkillMovements.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
+#include "AbilitySystem/CataclysmSwingBand.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -475,6 +476,11 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> Asked)
 	}
 	for (const FName Row : SkillRows)
 	{
+		// THE BAND OF ITS SWING, a strip and its material: `CataclysmSwingBand.h`.
+		for (const FString& Band : FCataclysmSwingLook::FilesOf(Row))
+		{
+			Files.AddUnique(Band);
+		}
 		for (const FString& Ground : ACataclysmGroundLook::FilesOf(Row))
 		{
 			Files.AddUnique(Ground);
@@ -492,6 +498,7 @@ TArray<FString> FCataclysmSkillVisuals::FilesOf(TConstArrayView<FName> Asked)
 		if (FCataclysmSkillBodies::FallsToAsh(Row))
 		{
 			Files.AddUnique(FCataclysmSkillBodies::EmbersPath);
+			Files.AddUnique(FCataclysmSkillBodies::EmbersOnCardsPath);
 		}
 		if (FCataclysmSkillBodies::Heats(Row))
 		{
@@ -526,6 +533,7 @@ TArray<FString> FCataclysmSkillVisuals::FilesForAnyWeapon()
 			ACataclysmBurningFloor::SootMaterial,
 			// THE FIGURE AN ECHO CHAMBER'S COPY OF ANY SKILL IS MADE BY (`FCataclysmSkillBodies::Ghost`).
 			FCataclysmSkillBodies::EmbersPath,
+			FCataclysmSkillBodies::EmbersOnCardsPath,
 			TEXT("/Game/Data/DT_ElementVisuals.DT_ElementVisuals"),
 			TEXT("/Game/Data/DT_StatusEffects.DT_StatusEffects"),
 			UCataclysmDropRoll::EnemyDropTableAssetPath,

@@ -2,13 +2,24 @@
 
 #include "Interface/CataclysmNewCharacterWidget.h"
 
+#include "Blueprint/WidgetTree.h"
+#include "Character/CataclysmFigureStage.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/CheckBox.h"
 #include "Components/EditableTextBox.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/WrapBox.h"
+#include "Interface/CataclysmCharacterLookPanel.h"
 #include "Interface/CataclysmCharacterSelectWidget.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmFigureArea.h"
+#include "Interface/CataclysmFrontEndLook.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/CataclysmFrontEndGameMode.h"
 #include "Player/CataclysmGameInstance.h"
@@ -117,6 +128,7 @@ bool UCataclysmNewCharacterWidget::ConfirmInto(UCataclysmGameInstance* Instance)
 	Creation.Partition = Partition;
 	Creation.WeaponType = GetChoice().WeaponType;
 	Creation.DamageType = GetChoice().DamageType;
+	Creation.Look = LookChoices()->GetLook(); // A new character's: the look chosen.
 	Creation.bPending = true; // A new character's: the creation handed over.
 	ShowCreationRefusal(FString());
 
@@ -146,6 +158,151 @@ void UCataclysmNewCharacterWidget::GoBack()
 	}
 }
 
+void UCataclysmNewCharacterWidget::TypeName(const FString& Typed)
+{
+	if (NameBox)
+	{
+		NameBox->SetText(FText::FromString(Typed));
+	}
+	SetName(Typed);
+}
+
+/** How the left side divides. A NAMED NAMESPACE: unity build. */
+namespace CataclysmNewCharacterLook
+{
+	/** The room inside the column: its width, `NEW_CHARACTER_CHOICES_WIDTH` in the generator, less 32 at each side. */
+	constexpr float RoomPx = 496.0f;
+
+	/** The width of one of `Across` buttons side by side. Whole units, so that the last one never falls into a second line. */
+	float CellWidth(int32 Across)
+	{
+		return FMath::FloorToFloat((RoomPx - (Across - 1) * CataclysmFrontEndLook::CellGapPx) / Across);
+	}
+
+	/** Every choice button of `Box` in the front end's look, `Across` of them in a line, and the word chosen beside the heading. */
+	void Dress(UPanelWidget* Box, int32 Across, UTextBlock* Value)
+	{
+		FText Chosen;
+		for (int32 Index = 0; Box && Index < Box->GetChildrenCount(); ++Index)
+		{
+			if (UCataclysmChoiceButton* Button = Cast<UCataclysmChoiceButton>(Box->GetChildAt(Index)))
+			{
+				Button->SetFrontEndFace(FVector2D(CellWidth(Across), CataclysmFrontEndLook::ButtonHeightPx), CataclysmFrontEndLook::ChoiceWordScale);
+				Chosen = Button->IsChosen() ? Button->GetLabel() : Chosen;
+			}
+		}
+		if (Value)
+		{
+			Value->SetText(Chosen);
+		}
+	}
+}
+
+void UCataclysmNewCharacterWidget::LayOut()
+{
+	namespace Look = CataclysmFrontEndLook;
+	UCanvasPanel* Root = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	UBorder* Left = WidgetTree ? Cast<UBorder>(WidgetTree->FindWidget(TEXT("Backdrop"))) : nullptr;
+	const UCanvasPanelSlot* LeftSlot = Left ? Cast<UCanvasPanelSlot>(Left->Slot) : nullptr;
+	const UCanvasPanelSlot* RightSlot = LookHolder ? Cast<UCanvasPanelSlot>(LookHolder->Slot) : nullptr;
+	if (bLaidOut || !Root || !LeftSlot || !RightSlot || !NameBox || !LethalityBox || !SoloSelfFoundBox || !PopulationBox || !WeaponTypeBox
+		|| !DamageTypeBox || !UnlockedLabel || !SummaryLabel || !RefusalLabel || !CreationRefusalLabel || !ConfirmButton || !BackButton)
+	{
+		return;
+	}
+	bLaidOut = true;
+
+	Look::DressGround(*Left, FMargin(32.0f, 28.0f));
+	Look::DressGround(*LookHolder, FMargin(28.0f));
+	Look::AddEdge(*WidgetTree, *Root, LeftSlot->GetOffsets().Right, /*bRight=*/false);
+	Look::AddEdge(*WidgetTree, *Root, RightSlot->GetOffsets().Right, /*bRight=*/true);
+
+	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+	if (TitleLabel)
+	{
+		Look::DressWords(*TitleLabel, Look::TitlePoints, Look::Ink());
+		Column->AddChildToVerticalBox(TitleLabel);
+	}
+	Look::AddHeading(*WidgetTree, *Column, TEXT("Name"), Look::PartGapPx);
+	Look::DressNameBox(*NameBox);
+	NameBox->SetHintText(FText::FromString(TEXT("Type a name")));
+	Look::AddHeld(*WidgetTree, *Column, *NameBox, Look::ButtonHeightPx);
+
+	const auto AddPart = [this, Column](const TCHAR* Name, UPanelWidget* Choices)
+	{
+		UTextBlock* Value = Look::AddHeading(*WidgetTree, *Column, Name, Look::PartGapPx);
+		if (UWrapBox* Lines = Cast<UWrapBox>(Choices))
+		{
+			Lines->SetInnerSlotPadding(FVector2D(Look::CellGapPx, Look::CellGapPx));
+			// THE WIDTH IS SAID, so that the first frame wraps where every later one does.
+			Lines->SetExplicitWrapSize(true);
+			Lines->SetWrapSize(CataclysmNewCharacterLook::RoomPx);
+		}
+		Column->AddChildToVerticalBox(Choices);
+		return Value;
+	};
+	LethalityValue = AddPart(TEXT("Lethality"), LethalityBox);
+
+	// THE WORDS STAND IN THE BOX'S OWN WIDGET, so that a press on them sets the mark too.
+	Look::DressCheckBox(*SoloSelfFoundBox);
+	SoloSelfFoundBox->SetContent(Look::AddWords(*WidgetTree, TEXT("Solo Self-Found"), Look::WordPoints, Look::Ink()));
+	Column->AddChildToVerticalBox(SoloSelfFoundBox)->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+
+	PopulationValue = AddPart(TEXT("Population"), PopulationBox);
+	WeaponValue = AddPart(TEXT("Weapon"), WeaponTypeBox);
+	DamageValue = AddPart(TEXT("Damage type"), DamageTypeBox);
+
+	// WHAT FOLLOWS FROM THE TWO, quiet.
+	for (UTextBlock* Line : {UnlockedLabel.Get(), SummaryLabel.Get()})
+	{
+		Look::DressWords(*Line, Look::SmallPoints, Look::Grey());
+		Column->AddChildToVerticalBox(Line)->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+	}
+	Look::AddTheRest(*WidgetTree, *Column);
+	for (UTextBlock* Line : {RefusalLabel.Get(), CreationRefusalLabel.Get()})
+	{
+		Look::DressWords(*Line, Look::WordPoints, Look::Ink());
+		Column->AddChildToVerticalBox(Line)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::HeadingGapPx));
+	}
+	Look::AddTheFoot(*WidgetTree, *Column, *ConfirmButton, *BackButton);
+	Left->SetContent(Column);
+
+	// THE NAME IS WHAT A NEW CHARACTER BEGINS WITH: the box is typed into at once, and Tab goes on from there.
+	SetDesiredFocusWidget(NameBox);
+}
+
+void UCataclysmNewCharacterWidget::DressTheChoices()
+{
+	if (!bLaidOut)
+	{
+		return;
+	}
+	namespace Mine = CataclysmNewCharacterLook;
+	Mine::Dress(LethalityBox, 3, LethalityValue);
+	Mine::Dress(PopulationBox, 2, PopulationValue);
+	Mine::Dress(WeaponTypeBox, 4, WeaponValue);
+	Mine::Dress(DamageTypeBox, 4, DamageValue);
+	CataclysmFrontEndLook::DressStrong(ConfirmButton, CanConfirm());
+	CataclysmFrontEndLook::DressQuiet(BackButton);
+	// THE WEAPON AND THE DAMAGE TYPE STAND BESIDE THEIR HEADINGS, so this line has something to say only while the pair lacks skills:
+	// each of `UCataclysmCharacterCreation::SummaryFor`'s three ways to say that ends in "yet".
+	const bool bLacksSkills = SummaryText().ToString().Contains(TEXT(" yet"));
+	SummaryLabel->SetVisibility(bLacksSkills ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	RefusalLabel->SetVisibility(RefusalText().IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+}
+
+void UCataclysmNewCharacterWidget::RefreshDisplay()
+{
+	Super::RefreshDisplay();
+	DressTheChoices();
+}
+
+TSharedRef<SWidget> UCataclysmNewCharacterWidget::RebuildWidget()
+{
+	LayOut();
+	return UCataclysmFigureArea::FitToTheScreen(*this, Super::RebuildWidget());
+}
+
 void UCataclysmNewCharacterWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -164,7 +321,30 @@ void UCataclysmNewCharacterWidget::NativeConstruct()
 	{
 		BackButton->OnClicked.AddDynamic(this, &UCataclysmNewCharacterWidget::HandleBackClicked);
 	}
+	UCataclysmCharacterLookPanel* Choices = LookChoices();
+	Choices->UseStage(Stage());
+	if (LookHolder)
+	{
+		LookHolder->SetContent(Choices);
+	}
+	if (FigureArea && GetOwningPlayer())
+	{
+		UCataclysmFigureArea* Area = CreateWidget<UCataclysmFigureArea>(this);
+		Area->UseStage(Stage());
+		FigureArea->SetPadding(FMargin(0.0f));
+		FigureArea->SetContent(Area);
+	}
 	FillTheLockedChoices();
+}
+
+UCataclysmCharacterLookPanel* UCataclysmNewCharacterWidget::LookChoices()
+{
+	if (!LookPanel)
+	{
+		// WITHOUT A PLAYER THERE IS NO WIDGET TO MAKE, only the look: a test's screen is one.
+		LookPanel = GetOwningPlayer() ? CreateWidget<UCataclysmCharacterLookPanel>(this) : NewObject<UCataclysmCharacterLookPanel>(this);
+	}
+	return LookPanel;
 }
 
 void UCataclysmNewCharacterWidget::FillTheLockedChoices()
@@ -174,40 +354,57 @@ void UCataclysmNewCharacterWidget::FillTheLockedChoices()
 	{
 		return;
 	}
+	// THE BUTTONS ARE MADE ONCE AND UPDATED AFTERWARDS, as `FillChoicePanel` does for the weapons. This runs from a button's own click: to make
+	// new ones took away the button that had the keyboard, and Tab, the arrows and Enter then did nothing until a click of the mouse.
+	const auto ButtonAt = [this, &ButtonClass](UPanelWidget& Box, int32 Index, bool& bOutMade)
+	{
+		bOutMade = Index >= Box.GetChildrenCount();
+		return bOutMade ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass) : Cast<UCataclysmChoiceButton>(Box.GetChildAt(Index));
+	};
 	const UEnum* Lethalities = StaticEnum<ECataclysmLethality>();
 	if (LethalityBox)
 	{
-		LethalityBox->ClearChildren();
+		int32 Index = 0;
 		for (const ECataclysmLethality Each : {ECataclysmLethality::Standard, ECataclysmLethality::Hardcore,
 											   ECataclysmLethality::Heretic})
 		{
-			if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+			bool bMade = false;
+			if (UCataclysmChoiceButton* Button = ButtonAt(*LethalityBox, Index++, bMade))
 			{
 				Button->SetChoice(FName(*FString::FromInt(static_cast<int32>(Each))),
 								  Lethalities->GetDisplayNameTextByValue(static_cast<int64>(Each)),
 								  /*bInChosen=*/Partition.Lethality == Each, /*bInAvailable=*/true);
-				Button->OnChoiceClicked.AddDynamic(this, &UCataclysmNewCharacterWidget::HandleLethalityClicked);
-				LethalityBox->AddChild(Button);
+				if (bMade)
+				{
+					Button->OnChoiceClicked.AddDynamic(this, &UCataclysmNewCharacterWidget::HandleLethalityClicked);
+					LethalityBox->AddChild(Button);
+				}
 			}
 		}
 	}
 	if (PopulationBox)
 	{
-		PopulationBox->ClearChildren();
+		int32 Index = 0;
 		for (const ECataclysmPopulation Each : {ECataclysmPopulation::Offline, ECataclysmPopulation::Online})
 		{
-			if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+			bool bMade = false;
+			if (UCataclysmChoiceButton* Button = ButtonAt(*PopulationBox, Index++, bMade))
 			{
 				const bool bOffline = Each == ECataclysmPopulation::Offline;
 				Button->SetChoice(FName(*FString::FromInt(static_cast<int32>(Each))),
-								  FText::FromString(bOffline ? TEXT("Offline") : FString::Printf(TEXT("Online: %s"), OnlineIsNotBuilt)),
+								  // SHORT: the choices stand in a column at the screen's left now. Why not is `OnlineIsNotBuilt`.
+								  FText::FromString(bOffline ? TEXT("Offline") : TEXT("Online: not yet")),
 								  /*bInChosen=*/Partition.Population == Each, /*bInAvailable=*/bOffline);
-				Button->OnChoiceClicked.AddDynamic(this, &UCataclysmNewCharacterWidget::HandlePopulationClicked);
-				PopulationBox->AddChild(Button);
+				if (bMade)
+				{
+					Button->OnChoiceClicked.AddDynamic(this, &UCataclysmNewCharacterWidget::HandlePopulationClicked);
+					PopulationBox->AddChild(Button);
+				}
 			}
 		}
 	}
 	UCataclysmChoiceButton::GiveEveryButtonThePlainFace(*this);
+	DressTheChoices();
 }
 
 void UCataclysmNewCharacterWidget::HandleNameChanged(const FText& Text)
@@ -233,6 +430,22 @@ void UCataclysmNewCharacterWidget::HandlePopulationClicked(FName Value)
 void UCataclysmNewCharacterWidget::HandleBackClicked()
 {
 	GoBack();
+}
+
+ACataclysmFigureStage* UCataclysmNewCharacterWidget::Stage() const
+{
+	if (ACataclysmFigureStage* Given = GivenStage.Get())
+	{
+		return Given;
+	}
+	const ACataclysmFrontEndPlayerController* FrontEnd = Cast<ACataclysmFrontEndPlayerController>(GetOwningPlayer());
+	return FrontEnd ? FrontEnd->FigureStage() : nullptr;
+}
+
+void UCataclysmNewCharacterWidget::UseStage(ACataclysmFigureStage* InStage)
+{
+	GivenStage = InStage;
+	LookChoices()->UseStage(InStage);
 }
 
 void UCataclysmNewCharacterWidget::ShowCreationRefusal(const FString& Why)

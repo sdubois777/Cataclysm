@@ -233,6 +233,7 @@ JUMPS = frozenset({
     "ACataclysmMinion::StepOutOfBodiesAfterACharge",
     "ACataclysmPlayerCharacter::Revive",
     "ACataclysmTerrain::SetBesideTheWall",
+    "ACataclysmVillageGround::Open",
     "ACataclysmVoidNexusCharacter::RaiseTheVoidlings",
     # A Kingsfall nobody wound up: he is on the stone at once. His leap itself is in STEPS.
     "ACataclysmWarlordCharacter::UseEnemyAbility",

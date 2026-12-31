@@ -5,6 +5,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDetonation.h"
@@ -22,6 +23,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmAbyssalWardenBossCharacter.h"
+#include "Character/CataclysmCharacterLook.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
@@ -109,6 +111,8 @@ namespace CataclysmSkillFilm
 	constexpr int32 NearFramesPerSecond = 90;
 	/** Between two takes, so that the last one's burning ground has gone and its skill is ready again. */
 	constexpr float RestSeconds = 13.0f;
+	/** What a creature the film made is given as its attack damage, where it strikes the player (`Stage`). */
+	constexpr float StagedAttackDamage = 100.0f;
 	constexpr double MostSecondsToAFloor = 900.0;
 
 	enum class EMode : uint8
@@ -1281,6 +1285,14 @@ namespace CataclysmSkillFilm
 			{
 				Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 			}
+			// AND IT HAS AN ATTACK IN A TAKE IN WHICH IT STRIKES THE PLAYER. A creature gets its attack damage from the dungeon as it is
+			// placed there (`ACataclysmDungeonGameMode`, `SetAttackDamage`); one made here has none, and a blow of nothing is no blow:
+			// `UCataclysmSkillEffects::ApplyHit` answers nought for a weapon damage of nought. Until 2026-12-31 every `StrikesThePlayer`
+			// of every film landed on nothing for that. How much it is does not matter: a blow is sized against the player's health.
+			if (Take.Happens.ContainsByPredicate([](const FHappens& One) { return One.Kind == FHappens::EKind::StrikesThePlayer; }))
+			{
+				Enemy->SetAttackDamage(StagedAttackDamage);
+			}
 			Run.Staged.Add(Enemy);
 		}
 		if (UCataclysmAbilitySystemComponent* Abilities = AbilitiesOf(Player))
@@ -1346,10 +1358,39 @@ namespace CataclysmSkillFilm
 			{
 				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 100.0f);
 			}
-			// THE NEXT SCENE HAS THE PLAYER'S OWN AGAIN, from the same `RefreshAttributes`.
+			// THROUGH THE STAT LINE, as worn affixes give it, and not as the attribute's base (2026-12-31): a swing's time is asked of the
+			// stat's own lines (`UCataclysmBasicAttack::AttackSpeedAfterSlows`: `StatForSkill`, to which the attribute is only what it
+			// answers when it has none), so a base set here need not be the speed the swings have. ONE LINE THAT MULTIPLIES, as large as brings the player's own
+			// swings to the wanted number a second; the scene before's is taken back first, so the next scene has the player's own again.
+			static int32 SpeedLine = 0;
+			if (SpeedLine > 0)
+			{
+				Abilities->RemoveSkillBuffStatLine(SpeedLine);
+				SpeedLine = 0;
+			}
 			if (Take.HeldAtAttackSpeed > 0.0f)
 			{
-				Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), Take.HeldAtAttackSpeed);
+				const float Own = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Abilities);
+				FCataclysmStatModifier Faster;
+				Faster.Bucket = ECataclysmStatBucket::More;
+				Faster.Source = ECataclysmModifierSource::SkillBuff;
+				Faster.Value = Own > 0.0f ? (Take.HeldAtAttackSpeed * Own - 1.0f) * 100.0f : 0.0f;
+				SpeedLine = Abilities->AddSkillBuffStatLine(FName(TEXT("attack_speed")), Faster);
+				const float Between = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Abilities);
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s swings %.2f times a second through the stat line (the player's own: %.2f)"), Take.Name,
+					   Between > 0.0f ? 1.0f / Between : 0.0f, Own > 0.0f ? 1.0f / Own : 0.0f);
+				if (SpeedLine <= 0 || Between <= 0.0f || FMath::Abs(1.0f / Between - Take.HeldAtAttackSpeed) > 0.05f * Take.HeldAtAttackSpeed)
+				{
+					// SAID, AND THE OLD WAY TAKEN, so that a scene is never slower than it was before this: whoever reads the film reads this line.
+					UE_LOG(LogCataclysm, Error, TEXT("SKILL FILM: %s does not swing %.1f times a second through the stat line; the attribute's base is set instead"),
+						   Take.Name, Take.HeldAtAttackSpeed);
+					if (SpeedLine > 0)
+					{
+						Abilities->RemoveSkillBuffStatLine(SpeedLine);
+						SpeedLine = 0;
+					}
+					Abilities->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), Take.HeldAtAttackSpeed);
+				}
 			}
 			// NO SKILL COOLS DOWN FROM THE SCENE BEFORE: Break the World's 35 seconds had it refused in the second pass (2026-12-23).
 			MakeEverythingReady(*Abilities);
@@ -1701,17 +1742,20 @@ namespace CataclysmSkillFilm
 				const bool bSwings = Act.Slot == ECataclysmAbilitySlot::BasicAttack;
 				Controller->PointCursorForTest(
 					bSwings || Act.Slot == ECataclysmAbilitySlot::Heavy ? Enemy : nullptr, Point);
+				// WHETHER THE GAME BEGAN THE SWING IS SAID: a press it refuses (no weapon, nothing in reach, another skill in use) shows nothing.
+				bool bSwung = false;
 				if (bSwings)
 				{
-					Run.Uses += Controller->TrySwingAtForTest(Enemy) ? 1 : 0;
+					bSwung = Controller->TrySwingAtForTest(Enemy);
+					Run.Uses += bSwung ? 1 : 0;
 				}
 				else
 				{
 					Abilities->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Act.Slot));
 				}
-				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM ACT: %s, %s, slot %d at %.2f s, the player at %s"), Take.Name,
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM ACT: %s, %s, slot %d at %.2f s, the player at %s%s"), Take.Name,
 					   ModeNames[Run.Mode], static_cast<int32>(Act.Slot), Seconds,
-					   *(Player.GetActorLocation() - Run.Middle).ToCompactString());
+					   *(Player.GetActorLocation() - Run.Middle).ToCompactString(), !bSwings ? TEXT("") : bSwung ? TEXT(", the swing began") : TEXT(", THE SWING WAS REFUSED"));
 			}
 			else if (Now(Act.At + Act.KeySeconds) && Act.Slot != ECataclysmAbilitySlot::BasicAttack)
 			{
@@ -1801,11 +1845,62 @@ namespace CataclysmSkillFilm
 			}
 			else if (One.Kind == FHappens::EKind::StrikesThePlayer && Its)
 			{
-				UCataclysmSkillEffects::ApplyHit(Enemy, &Player, 100.0f * One.Much * Whole / FMath::Max(1.0f, UCataclysmSkillEffects::WeaponDamageOf(Its)));
+				// WHETHER THE BLOW WAS DEALT IS SAID: in the film of 2026-12-31 no blow of this kind reached the player and nothing in the log said so.
+				const float Attack = UCataclysmSkillEffects::WeaponDamageOf(Its);
+				const float Sent = UCataclysmSkillEffects::ApplyHit(Enemy, &Player, 100.0f * One.Much * Whole / FMath::Max(1.0f, Attack));
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s, %s struck the player at %.2f s for %.0f (its attack damage is %.1f): %s"), Take.Name, *Enemy->GetName(), Seconds,
+					   One.Much * Whole, Attack, Sent > 0.0f ? *FString::Printf(TEXT("%.0f were sent, before what the player's defences take"), Sent) : TEXT("THE BLOW LANDED ON NOTHING"));
 			}
 			else if (One.Kind == FHappens::EKind::PlayerHasLeft)
 			{
 				Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Whole * One.Much);
+			}
+			else if (One.Kind == FHappens::EKind::PlayerIsKilled)
+			{
+				// THE GAME'S OWN DEATH BY A WRITE TO HEALTH, as a health cost that empties it is: the fall, the three seconds and the return
+				// are the player's own (`ACataclysmPlayerCharacter::HandleDeath`, `Revive`). One a blow has killed already stays dead.
+				if (!UCataclysmSkillEffects::IsDead(&Player))
+				{
+					Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+				}
+				if (!UCataclysmSkillEffects::IsDead(&Player))
+				{
+					Quit(false, FString::Printf(TEXT("%s: the player did not die at %.2f s, with %.0f health"), Take.Name, Seconds,
+												Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())));
+					return;
+				}
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s, the player died at %.2f s"), Take.Name, Seconds);
+			}
+			else if (One.Kind == FHappens::EKind::WearsInstead)
+			{
+				// BOTH HANDS EMPTIED FIRST, as the player does it in the inventory: a two-handed weapon gives way to a one-handed one and back.
+				UCataclysmEquipmentComponent& Hands = *Player.GetEquipment();
+				FCataclysmItem Off, AlsoOff;
+				Hands.Unequip(ECataclysmGearSlot::Weapon1, Off);
+				Hands.Unequip(ECataclysmGearSlot::Weapon2, Off);
+				if (One.What)
+				{
+					FString Type = TEXT("Demonic");
+					FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmType="), Type);
+					FCataclysmItem Instead;
+					Instead.Base = FName(*(FString(TEXT("Weapon_")) + One.What));
+					Instead.DamageTypes = {FName(*Type)};
+					Hands.EquipInto(Instead, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
+				}
+				Player.RefreshWeaponMeshes();
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s, the player holds %s from %.2f s"), Take.Name, One.What ? One.What : TEXT("nothing"), Seconds);
+			}
+			else if (One.Kind == FHappens::EKind::TakesTheStairs)
+			{
+				ACataclysmDungeonGameMode* const Dungeon = ACataclysmDungeonGameMode::InWorld(Run.World.Get());
+				const bool bWentDown = Dungeon && Dungeon->GoDownOneFloor(&Player) && Dungeon->CurrentFloor;
+				if (bWentDown)
+				{
+					// EVERYTHING AFTER THIS STANDS ON THE NEW FLOOR: the scenes' places are counted from its open ground.
+					Run.Middle = OpenGround(*Dungeon->CurrentFloor);
+				}
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s, the player %s at %.2f s"), Take.Name,
+					   bWentDown ? TEXT("took the stairs") : TEXT("COULD NOT TAKE THE STAIRS"), Seconds);
 			}
 		}
 		for (int32 Index = 0; Index < Take.Enemies.Num() && Index < Run.Staged.Num(); ++Index)
@@ -1881,6 +1976,102 @@ namespace CataclysmSkillFilm
 	}
 
 	/** Puts this row of this weapon on its key, or ends the film. */
+	/**
+	 * THE PLAYER IN PLAY, for a film of a figure that wears a look (`-CataclysmSkillFilmLook=`): what one sees of one's own character
+	 * in the game, in the order one sees it most. It stands for two seconds and turns once on the spot, runs round a square, strikes
+	 * three times and uses its Heavy, is struck twice, takes another weapon and strikes with it, strikes with its fists, takes its
+	 * own weapon again; then it is killed, lies, comes back at the dungeon's entrance, walks and takes the stairs. `in_play_near` is
+	 * the same up to the death with the camera as near as the wheel brings it. Three Imps stand in front of it, which are our own
+	 * and do not die.
+	 *
+	 * THE FISTS ARE BURIED FIRE'S. With nothing in its hands the game gives the player no basic attack at all. It strikes with empty
+	 * hands in one case: while its Greatsword stands in the ground (the Demonic Greatsword's Special, `bDisarmsUntilRecalled`). So
+	 * whichever of the two weapons is the Greatsword is driven into the ground, the player strikes twice, and a second press pulls
+	 * it free.
+	 *
+	 * THE DEATH IS THE GAME'S: health is brought to a fiftieth, an Imp strikes for five times the whole, and the health is then
+	 * written to nought, which kills whatever the blow did. The film fails if the player is not dead after that.
+	 */
+	TArray<FTake> InPlay(const FString& Weapon)
+	{
+		using ESlot = ECataclysmAbilitySlot;
+		using EKind = FHappens::EKind;
+		using FAt = FVector2D;
+		// THE NAMES LIVE AS LONG AS THE FILM: a scene holds them as pointers.
+		static FString Own;
+		Own = Weapon;
+		const bool bOwnIsTheGreatsword = Weapon.Equals(TEXT("Greatsword"));
+		const TCHAR* const Other = bOwnIsTheGreatsword ? TEXT("Sword") : TEXT("Greatsword");
+		// WHEN IT TAKES THE OTHER WEAPON, WHEN THE GREATSWORD GOES INTO THE GROUND, and when it has its own weapon again.
+		const float OtherAt = bOwnIsTheGreatsword ? 15.4f : 12.1f;
+		const float PlantsAt = bOwnIsTheGreatsword ? 12.0f : 14.2f;
+		const float OwnAgainAt = 17.4f;
+		FTake Whole;
+		Whole.Name = TEXT("in_play");
+		Whole.Seconds = 25.5f;
+		Whole.bStartsEmpty = true;
+		Whole.Enemies = {FStand{FAt(0.0, 150.0), -90.0f}, FStand{FAt(-160.0, 170.0), -90.0f}, FStand{FAt(160.0, 170.0), -90.0f}};
+		Whole.Acts = {
+			// ROUND A SQUARE AND BACK TO WHERE IT STOOD: each side one heading, so the turns are the body's own.
+			FAct{4.0f, ESlot::None, FAt(-4000.0, 0.0), 0.6f}, FAct{4.6f, ESlot::None, FAt(0.0, -4000.0), 0.6f},
+			FAct{5.2f, ESlot::None, FAt(4000.0, 0.0), 1.2f}, FAct{6.4f, ESlot::None, FAt(0.0, 4000.0), 0.6f},
+			FAct{7.0f, ESlot::None, FAt(-4000.0, 0.0), 0.6f},
+			FAct{7.8f, ESlot::BasicAttack}, FAct{8.6f, ESlot::BasicAttack}, FAct{9.4f, ESlot::BasicAttack}, FAct{10.2f, ESlot::Heavy},
+			// WITH THE OTHER WEAPON,
+			FAct{OtherAt + 0.5f, ESlot::BasicAttack}, FAct{OtherAt + 1.3f, ESlot::BasicAttack},
+			// WITH THE FISTS while the Greatsword stands in the ground, and the second press that pulls it free,
+			FAct{PlantsAt, ESlot::Special, FAt(0.0, 150.0)}, FAct{PlantsAt + 1.0f, ESlot::BasicAttack}, FAct{PlantsAt + 1.8f, ESlot::BasicAttack},
+			FAct{PlantsAt + 2.6f, ESlot::Special, FAt(0.0, 150.0)},
+			// and what comes after the death.
+			FAct{21.6f, ESlot::None, FAt(4000.0, 0.0), 1.0f}, FAct{23.6f, ESlot::None, FAt(0.0, 4000.0), 1.0f}};
+		const auto Happens = [](const float At, const EKind Kind, const int32 Enemy = INDEX_NONE, const float Much = 0.0f, const TCHAR* const What = nullptr)
+		{
+			FHappens One;
+			One.At = At;
+			One.Kind = Kind;
+			One.Enemy = Enemy;
+			One.Much = Much;
+			One.What = What;
+			return One;
+		};
+		Whole.Happens = {Happens(0.1f, EKind::EverythingIsReady), Happens(2.0f, EKind::TurnsOnce, INDEX_NONE, 2.0f),
+						 Happens(11.0f, EKind::StrikesThePlayer, 0, 0.2f), Happens(11.5f, EKind::StrikesThePlayer, 1, 0.2f),
+						 Happens(OtherAt, EKind::WearsInstead, INDEX_NONE, 0.0f, Other), Happens(OwnAgainAt, EKind::WearsInstead, INDEX_NONE, 0.0f, *Own),
+						 // KILLED: more than it has, and then the health itself. It lies for the game's own three seconds and comes back by itself.
+						 Happens(17.8f, EKind::PlayerHasLeft, INDEX_NONE, 0.02f), Happens(17.9f, EKind::StrikesThePlayer, 0, 5.0f),
+						 Happens(18.0f, EKind::PlayerIsKilled), Happens(22.8f, EKind::TakesTheStairs)};
+		FTake Near = Whole;
+		Near.Name = TEXT("in_play_near");
+		Near.Seconds = 17.7f;
+		Near.CameraCm = 1.0f;
+		return {Whole, Near};
+	}
+
+	/**
+	 * The look `-CataclysmSkillFilmLook=` names, as `Face,HeightCm,Weight,Muscle,Hair,HairColour,Beard,SkinTone,EyeColour` (a beard
+	 * left empty is none; a face whose name begins with Woman is a woman's). False when it does not have those nine.
+	 */
+	bool LookAsked(const FString& Asked, FCataclysmCharacterLook& OutLook)
+	{
+		TArray<FString> Its;
+		Asked.ParseIntoArray(Its, TEXT(","), /*InCullEmpty=*/false);
+		if (Its.Num() != 9)
+		{
+			return false;
+		}
+		OutLook = FCataclysmCharacterLook::DefaultFor(Its[0].StartsWith(TEXT("Woman")));
+		OutLook.Face = FName(*Its[0]);
+		OutLook.HeightCm = FCString::Atoi(*Its[1]);
+		OutLook.Weight = FCString::Atof(*Its[2]);
+		OutLook.Muscle = FCString::Atof(*Its[3]);
+		OutLook.Hair = Its[4].IsEmpty() ? NAME_None : FName(*Its[4]);
+		OutLook.HairColour = FName(*Its[5]);
+		OutLook.Beard = Its[6].IsEmpty() ? NAME_None : FName(*Its[6]);
+		OutLook.SkinTone = FName(*Its[7]);
+		OutLook.EyeColour = FName(*Its[8]);
+		return true;
+	}
+
 	bool Assign(ACataclysmPlayerState& State, ECataclysmAbilitySlot Slot, const FString& Row)
 	{
 		FString Refused;
@@ -1921,6 +2112,21 @@ namespace CataclysmSkillFilm
 		{
 			Quit(false, FString::Printf(TEXT("the %s %s was refused: %s"), *Type, *Weapon, *Refused));
 			return false;
+		}
+		// A FIGURE THAT WEARS A LOOK, and the scenes of it in play after the weapon's own.
+		FString Person;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmLook="), Person, /*bShouldStopOnSeparator=*/false))
+		{
+			FCataclysmCharacterLook Look;
+			if (!LookAsked(Person, Look))
+			{
+				Quit(false, FString::Printf(TEXT("the look %s is not nine values"), *Person));
+				return false;
+			}
+			State->SetLook(Look);
+			Run.Takes.Append(InPlay(Weapon));
+			UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the player wears the look %s, and its body is %s"), *Person,
+				   *GetNameSafe(Player.GetMesh() ? Player.GetMesh()->GetSkeletalMeshAsset() : nullptr));
 		}
 		// A SECOND DAGGER, to see the left hand strike.
 		if (FParse::Param(FCommandLine::Get(), TEXT("CataclysmSkillFilmTwoDaggers")))

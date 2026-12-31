@@ -120,6 +120,8 @@ game/Content/TheMessenger/
 game/Content/ZombieAnimationPack/
 # "V1 - Combat VFX [Top-Down]". Fab marks it as not allowed for use with AI: play its effects, never open one.
 game/Content/V1_Pack/
+# The player's bodies, made with Epic's MetaHuman plug-in (tools/metahuman_bodies.py). They stay on this machine.
+game/Content/PlayerBodies/
 # THIRD-PARTY-PACKS-END
 
 # Clips made from those packs, tools/generate_player_movements.py: the packs' own movements, so never in this public repository.

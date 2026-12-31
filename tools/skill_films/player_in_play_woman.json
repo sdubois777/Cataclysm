@@ -1,0 +1,5 @@
+{"type": "Demonic", "file": "player_in_play_woman", "at_most": 45, "own_bodies": true,
+ "look": "WomanA,172,0.0,0.2,M_Layered,Auburn,,Tone2,Green", "plugins": ["MetaHumanCharacter", "MetaHumanCrowd"], "parts": [
+    {"weapon": "Sword", "take": "in_play", "says": "A woman with the Sword: the game's camera", "mode": "after", "from": 0.1, "to": 25.4},
+    {"weapon": "Sword", "take": "in_play_near", "says": "The same, as near as the wheel goes", "mode": "after", "from": 0.1, "to": 17.6}
+]}

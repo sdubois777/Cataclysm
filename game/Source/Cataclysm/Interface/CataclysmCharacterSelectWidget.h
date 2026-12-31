@@ -48,6 +48,10 @@ public:
 	 */
 	static FString RowText(const FCataclysmCharacterSummary& Row);
 
+	/** The two halves of that text, which a row shows apart: the name large, and the rest quieter behind it. */
+	static FString RowName(const FCataclysmCharacterSummary& Row);
+	static FString RowDetails(const FCataclysmCharacterSummary& Row);
+
 	/**
 	 * The level Continue opens for a row: the dungeon level for a run saved on a floor of a dungeon other than the
 	 * sandbox, else the capital (the sandbox until issue #2733 slice 2). False, with why, for a row whose record cannot
@@ -144,11 +148,26 @@ public:
 	int32 PendingDeleteIndex() const { return PendingDelete; }
 	FString ConfirmationText() const { return Confirmation; }
 
+	// --- Changing a character's look, 2026-12-30 -------------------------------------------------------------------------------
+
+	/** The words on the button beside each character. */
+	static constexpr const TCHAR* ChangeLookText = TEXT("Change look");
+
+	/**
+	 * Whether row `Index` has that button: every character whose record can be read, in a run or not; none in delete mode, where a
+	 * press on a row means something else.
+	 */
+	bool CanChangeLookAt(int32 Index) const;
+
+	/** Opens the screen that changes that character's look. False, with the reason shown, when it cannot be opened. */
+	bool ChangeLookAt(int32 Index);
+
 	/** The slots the last delete removed. */
 	const TArray<FString>& LastDeleted() const { return Deleted; }
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
 
 	/** The rows, one `WBP_ChoiceButton` each. */
 	UPROPERTY(meta = (BindWidget))
@@ -197,6 +216,9 @@ private:
 	void HandleRowClicked(FName Value);
 
 	UFUNCTION()
+	void HandleChangeLookClicked(FName Value);
+
+	UFUNCTION()
 	void HandleNewClicked();
 
 	UFUNCTION()
@@ -213,6 +235,16 @@ private:
 
 	/** The rows as buttons, from `Shown`: every row clickable in delete mode, only the readable ones otherwise. */
 	void ShowRows();
+
+	/**
+	 * Takes the asset's widgets into the front end's look (`CataclysmFrontEndLook`), once, before they are first drawn: a list of its
+	 * own width in the middle of a dark page, and the two buttons side by side at its foot. An asset of another shape stays as it is.
+	 */
+	void LayOut();
+	bool bLaidOut = false;
+
+	/** The screen's own buttons in that look, after `GiveEveryButtonThePlainFace` has given them the other one. */
+	void DressTheButtons();
 
 	/** The confirmation shown or hidden, and Delete enabled as `CanConfirmDelete` says. */
 	void ShowConfirmation();

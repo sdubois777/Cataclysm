@@ -209,9 +209,10 @@ def test_a_lane_can_be_stepped_out_of(name, half_width, seconds):
 @pytest.mark.parametrize("name", HEADER)
 def test_only_the_table_of_bodies_names_what_it_wears(name):
     code = re.sub(r"//[^\n]*", " ", source(CPP[name]))
-    # WHAT IS NO PART OF THE BODY is named by the class that shows it: the tear beside a Splinterer, a Nailer's nail and its chain,
-    # and the effects a blow throws up, which the test at the end of this file reads.
-    others = {"Splinterer": {"SplintererTear"}, "Nailer": {"Nailer/SM_Nailer_Nail", "Nailer/M_Nailer_Chain", "SM_Death_chain"}}.get(name, set())
+    # WHAT IS NO PART OF THE BODY is named by the class that shows it: the tear beside a Splinterer, a Nailer's nail and its chain, the
+    # earth over an Unburied, the coffins a Walking Grave has lost, and the effects a blow throws up, which the test at the end of this file reads.
+    others = {"Splinterer": {"SplintererTear"}, "Nailer": {"Nailer/SM_Nailer_Nail", "Nailer/M_Nailer_Chain", "SM_Death_chain"},
+              "Unburied": {"Unburied/Heap/"}, "Walking Grave": {"WalkingGrave/Coffin"}}.get(name, set())
     named = {path for path in re.findall(r'"(/Game/[^."]+)', code) if not path.startswith("/Game/Effects/Systems/Skills/")}
     assert all(any(other in path for other in others) for path in named), named
     assert not any(f"/SK_{joined(name)}." in path + "." for path in named)
@@ -219,14 +220,13 @@ def test_only_the_table_of_bodies_names_what_it_wears(name):
 
 
 @pytest.mark.parametrize("name", HEADER)
-def test_no_build_has_it_before_its_body(name):
-    """THE SWITCH. It is turned in the change that brings the body, and this line with it: four on 2026-12-30."""
-    placed = "false" if name in ("Unburied", "Walking Grave") else "true"
+def test_every_one_is_placed(name):
+    """THE SWITCH. It was turned in the change that brought the body: four on 2026-12-30, the last two on 2026-12-31."""
     population = source(SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp")
-    assert f"bool FCataclysmFloorPopulator::bThe{joined(name)}IsPlaced = {placed};" in population
+    assert f"bool FCataclysmFloorPopulator::bThe{joined(name)}IsPlaced = true;" in population
 
 
-@pytest.mark.parametrize("name", ["Pallbearer", "Nailer", "Gorge", "Splinterer"])
+@pytest.mark.parametrize("name", HEADER)
 def test_what_its_blow_throws_up_has_a_file_and_is_loaded_ahead(name):
     """An effect whose file is missing is left out of the blow, and nothing in play says so."""
     text = source(CPP[name])
@@ -251,7 +251,23 @@ def test_what_its_attack_sets_down_is_loaded_ahead_and_never_waited_for(name, th
     assert "Files.Append(BlowThings);" in source(CHARACTERS / "CataclysmDressedCreatureCharacter.cpp")
 
 
-def test_the_gorge_is_as_wide_as_the_models():
+def test_the_earth_and_the_coffins_are_loaded_ahead_and_never_waited_for():
+    """The same for what is named by a list, or shown by a function that is told which movement."""
+    for name, thing in (("Unburied", "UnburiedsEarth"), ("Walking Grave", "GravesCoffin")):
+        code = re.sub(r"//[^\n]*", " ", source(CPP[name]))
+        assert "TryLoad" not in code and "LoadObject" not in code
+        named = set(re.findall(rf"ACataclysm{thing}::(\w+Paths?)(?:\[Models\])? = ", code))
+        assert len(named) == (6 if name == "Unburied" else 3)
+        for each in named:
+            assert len(re.findall(rf"\b{each}\b", code)) >= 3, f"{each} is named, loaded ahead and shown"
+            if name == "Unburied":
+                assert f"ACataclysm{thing}::{each}" in re.search(r"BlowThings = \{([^}]*)\};", code).group(1)
+            else:
+                assert f"BlowThings.Append(ACataclysm{thing}::{each}, ACataclysm{thing}::Models);" in code
+
+
+@pytest.mark.parametrize("name", ["Gorge", "Unburied", "Walking Grave"])
+def test_it_is_as_wide_as_the_models(name):
     bodies = source(CHARACTERS / "CataclysmVoidBodies.cpp")
-    its = bodies[bodies.index("FCataclysmVoidBodies::Gorge()"):]
-    assert float(re.search(r"One\.CapsuleRadiusCm = ([\d.]+)f;", its).group(1)) == archetype("Gorge").body_radius * CM_PER_METRE
+    its = bodies[bodies.index(f"FCataclysmVoidBodies::{joined(name)}()"):]
+    assert float(re.search(r"One\.CapsuleRadiusCm = ([\d.]+)f;", its).group(1)) == pytest.approx(archetype(name).body_radius * CM_PER_METRE)

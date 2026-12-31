@@ -49,6 +49,7 @@ namespace CataclysmMerchantWords
 		Entry.Price = UCataclysmMerchantLayout::GoldText(Price);
 		Entry.Colour = UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(),
 														CataclysmCraftPieces::RarityOf(Item));
+		Entry.Base = Item.Base;
 		return Entry;
 	}
 
@@ -187,6 +188,7 @@ FCataclysmForgeEntry UCataclysmMerchantLayout::StockEntryFor(const FCataclysmMer
 	// THE BASE AND THE SLOT ONLY: the rarity and everything rolled are unknown until bought (the owner, 2026-12-17).
 	Entry.Name = BaseNameOf(Piece.Item);
 	Entry.Label = Entry.Name;
+	Entry.Base = Piece.Item.Base;
 	Entry.Colour = CataclysmCraftingLook::Material();
 	const FString Slot = SlotWordsOf(Piece.Item);
 	if (Piece.bBought)

@@ -377,13 +377,18 @@ bool FCataclysmOwnBodiesMaterialsTest::RunTest(const FString&)
 	{
 		const TCHAR* Name;
 		int32 Places;
+		/** The folder of the creature it belongs to, for what is part of one. */
+		const TCHAR* Of = nullptr;
 	};
 	TArray<FString> NotHere;
 	for (const FBody& One : {FBody{TEXT("Pallbearer"), 2}, FBody{TEXT("Nailer"), 1}, FBody{TEXT("Gorge"), 1}, FBody{TEXT("Splinterer"), 1},
-							 FBody{TEXT("SplintererTear"), 1}})
+							 FBody{TEXT("SplintererTear"), 1}, FBody{TEXT("Unburied"), 2}, FBody{TEXT("Heap/SK_UnburiedHeap.SK_UnburiedHeap"), 1, TEXT("Unburied")},
+							 FBody{TEXT("WalkingGrave"), 2}, FBody{TEXT("Coffin0/SK_WalkingGrave_Coffin0.SK_WalkingGrave_Coffin0"), 1, TEXT("WalkingGrave")},
+							 FBody{TEXT("Coffin1/SK_WalkingGrave_Coffin1.SK_WalkingGrave_Coffin1"), 1, TEXT("WalkingGrave")},
+							 FBody{TEXT("Coffin2/SK_WalkingGrave_Coffin2.SK_WalkingGrave_Coffin2"), 1, TEXT("WalkingGrave")}})
 	{
-		const FString Folder = FString::Printf(TEXT("/Game/Creatures/%s/"), One.Name);
-		const FString Path = FString::Printf(TEXT("%sSK_%s.SK_%s"), *Folder, One.Name, One.Name);
+		const FString Folder = FString::Printf(TEXT("/Game/Creatures/%s/"), One.Of ? One.Of : One.Name);
+		const FString Path = Folder + (One.Of ? FString(One.Name) : FString::Printf(TEXT("SK_%s.SK_%s"), One.Name, One.Name));
 		const USkeletalMesh* const Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(*Path));
 		if (!Body)
 		{

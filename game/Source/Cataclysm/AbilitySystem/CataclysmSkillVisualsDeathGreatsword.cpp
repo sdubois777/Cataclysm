@@ -282,7 +282,7 @@ namespace CataclysmSkillVisualsDeathGreatswordFile
 		ACataclysmProjectile* Shot = On ? Cast<ACataclysmProjectile>(On->GetOwner()) : nullptr;
 		UStaticMeshComponent* Sword = Shot ? Shot->PlaceholderBody.Get() : nullptr;
 		float Scale = 1.0f;
-		const FName Base(TEXT("Weapon_Greatsword"));
+		const FName Base = UCataclysmWeaponMeshes::WornAs(&Scene.User, TEXT("Weapon_Greatsword"));
 		const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
 		UStaticMesh* Mesh = Sword ? UCataclysmWeaponMeshes::MeshFor(Table, Base, Scale) : nullptr;
 		if (!Mesh || Sword->GetStaticMesh() != Mesh)

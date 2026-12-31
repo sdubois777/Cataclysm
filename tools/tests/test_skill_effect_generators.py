@@ -36,6 +36,8 @@ def tables(name: str):
 
 
 MATERIALS = tables("generate_effect_materials")
+#: Dust, smoke and chips of stone are instances of `M_FX_Lit` since 2026-12-30 (`test_effect_sheets.py`).
+LIT = tables("generate_lit_effect_materials")
 EFFECTS = tables("generate_skill_effects")
 CUT_FIRE = EFFECTS.cut_fire
 BURNT_PLACES = EFFECTS.burnt_places
@@ -52,6 +54,7 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
             WAR_GREATSWORD = tables("generate_war_greatsword")
             with mock.patch.dict(sys.modules, {"generate_war_greatsword": WAR_GREATSWORD}):
                 WAR_SPEAR = tables("generate_war_spear")
+                ENEMIES = tables("generate_enemy_effects")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
 SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS, **WAR_SPEAR.SYSTEMS}
 #: Every system that skills play.
@@ -76,9 +79,519 @@ def test_each_picture_a_material_uses_is_committed():
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
-    # THE SPEAR'S DUST is a material of its own that its own script builds, as the haze and the billow are.
-    built = {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, *CUT_FIRE.CUTS, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL, WAR_SPEAR.DUSTY}
+    built = {*MATERIALS.INSTANCES, *VOID.INSTANCES, *WAR.INSTANCES, *CUT_FIRE.CUTS, *LIT.INSTANCES, "M_FX_Haze", "MI_FX_Billow", REAPER.POOL_MATERIAL}
     assert spec.get("material") in built if "light" not in spec else "material" not in spec
+
+
+def test_no_simulated_puff_is_drawn_out_into_a_rope():
+    """A puff of the sheet has lumps, a lit and a shaded side. Drawn out along its way three to six times as long as it is wide it is a rope of lumps: the
+    Scythe's arc, the Spear's stab and the Wand's bolt were so in the game's pictures of 2026-12-30, where a soft spot had made a thin trail. Those
+    three wear the old soft spot (`MI_Death_Wisp`). The dark band under the Coils' fire is drawn out 3.1 times and was seen to be right."""
+    drawn_out = {}
+    for module in (EFFECTS, VOID, DEATH, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR):
+        for system, emitters in module.SYSTEMS.items():
+            for name, spec in emitters.items():
+                if spec.get("along") and "wide" in spec and sum(spec["tall"]) >= 2.5 * sum(spec["wide"]):
+                    drawn_out[f"{system} {name}"] = spec.get("material")
+    assert {where for where, material in drawn_out.items() if LIT.INSTANCES.get(material, ("",))[0] == "Puff"} == {"NS_Coils_Demonic Band"}
+    assert {drawn_out[where] for where in ("NS_Death_Stab Trail", "NS_Death_Reap Trail", "NS_Death_Bolt_Tail Dust")} == {DEATH.WISP}
+    assert DEATH.INSTANCES[DEATH.WISP][0] == "T_FX_Soft"
+
+
+def test_a_simulated_cloud_drawn_small_becomes_fewer_larger_pictures_over_the_same_area():
+    """The coordinating session on the game's pictures of 2026-12-31: scattered by the dozen at 20 to 60 cm, the simulated puff "reads as dead leaves flying
+    about". The rule in one place (`generate_skill_effects.massed`): 1.0 to 2.2 m, the number down with the square but never under half of what a row
+    needs, thinner by what that leaves too many, lifted so that its body is not under the floor. Only fine single things stay small."""
+    assert (EFFECTS.MASS_BELOW, EFFECTS.FINE_BELOW, EFFECTS.MASS_SIZES) == (90.0, 20.0, (100.0, 220.0))
+    assert set(EFFECTS.CLOUDS) == {name for name, (sheet, _) in LIT.INSTANCES.items() if sheet == "Puff"}, "an instance that wears the simulated puff is not under the rule"
+    leaf = {"material": "MI_FX_Dust", "burst": 70, "life": (0.4, 0.8), "wide": (60, 104), "tall": (45, 78), "at": "float3(0, 0, 10.0)", "alpha": "0.7 * (1.0 - {age})", "grow": "1.0"}
+    made = EFFECTS.massed(leaf)
+    larger = made["wide"][0] / leaf["wide"][0]
+    assert larger == pytest.approx(2.4) and made["tall"] == (108.0, 187.2) and 100 <= sum(made["wide"]) / 2 <= 220
+    # 70 / 2.4^2 is 12.2 and half a row is 14.6: fifteen, and thinner by 12.2 / 15.
+    assert made["burst"] == 15 and made["alpha"] == "0.81 * (0.7 * (1.0 - {age}))" and made["at"] == "float3(0, 0, 10.0) + float3(0.0, 0.0, 34.4)"
+    assert EFFECTS.massed(made) == made, "a mass is massed again"
+    # THE SMALLEST GOES TO A METRE, and a few of them stay at least one.
+    small = EFFECTS.massed(leaf | {"wide": (20, 30), "tall": (20, 30), "burst": 3})
+    assert small["wide"] == (80.0, 120.0) and small["burst"] == 1
+    # ONE THAT LIES ON THE FLOOR IS NOT LIFTED, and one that is drawn out tall is not drawn out to a pillar.
+    assert EFFECTS.massed(leaf | {"floor": True})["at"] == leaf["at"]
+    assert EFFECTS.massed(leaf | {"tall": (130, 220)})["tall"] == (195.0, 330.0)
+    # MADE ALL THE TIME: fewer a second, and at least one and a half alive at once.
+    assert EFFECTS.massed(leaf | {"rate": 60.0} | {"burst": None})["rate"] == 12.5 and EFFECTS.massed({k: v for k, v in leaf.items() if k != "burst"} | {"rate": 3.0})["rate"] == 2.5
+    # WHAT IS NO LEAF COMES BACK AS IT IS: a large cloud, a fine thread, a chip, a spark.
+    for other in ({"wide": (95, 140)}, {"wide": (11, 19)}, {"material": "MI_FX_Chunk"}, {"material": "MI_FX_Ember"}):
+        assert EFFECTS.massed(leaf | other) is not None and EFFECTS.massed(leaf | other) == leaf | other
+
+
+def test_no_effect_wears_leaves_and_seven_keep_fewer_larger_clouds_by_name():
+    """THE RULES ARE ON EVERY EFFECT since the run that made all of them again (2026-12-31), the enemies' too. There is no small cloud (the test
+    below); only the seven effects of `MASSED`, each accepted by the coordinating session with fewer, larger clouds, keep those."""
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS | ENEMIES.SYSTEMS
+    assert set(EFFECTS.MASSED) <= set(every) and len(EFFECTS.MASSED) == len(set(EFFECTS.MASSED)) == 7
+    # (A jolt of a tenth of a second under a blow is no cloud that stands, and the rule that there is no small cloud leaves it: `JOLT_AT_MOST`.)
+    leaves = {(name, part) for name, emitters in every.items() for part, spec in emitters.items() if EFFECTS.is_a_leaf(spec) and spec["life"][1] > EFFECTS.JOLT_AT_MOST
+              and spec["wide"] not in EFFECTS.KINDS and (name, part) not in EFFECTS.BY_HAND}
+    assert not leaves, f"{len(leaves)} emitters still wear leaves: {sorted(leaves)[:8]}"
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS
+    # THE FINE SINGLE THINGS that stay small, by name: flakes of ash, threads of smoke, and the dust that springs off a rope as it goes taut.
+    fine = {(name, part) for name, emitters in every.items() for part, spec in emitters.items() if spec.get("material") in EFFECTS.CLOUDS and sum(spec["wide"]) / 2 < EFFECTS.FINE_BELOW}
+    assert fine == {("NS_Madness_Demonic", "Smoke"), ("NS_Ashes_Demonic", "Flakes"), ("NS_Spark_Demonic", "Thread"), ("NS_Whisper_Demonic", "Thread"), ("NS_Coils_Demonic", "Band"),
+                    ("NS_War_Hemp", "Springs")}
+    # THE CLOSING BLOW OF SAVAGE LEAP, by hand: its clouds were large enough for the rule and still "about forty of them in a circle, no mass".
+    heave = WAR_HEAVY.SYSTEMS["NS_War_Heave"]
+    assert heave["Blast"]["material"] == "MI_FX_Burst" and heave["Blast"]["burst"] == 1 and heave["Blast"].get("flat") and heave["Blast"]["wide"][0] >= 500
+    # ITS RING OF CLOUDS WAS REFUSED ("the lumps round it stand alone"), and so was one wave of simulated clouds ("dense clouds in the shape of
+    # letters"). ROUND THE BURST NOW: the way many games show it, kept on this one effect beside the veil the others have. A dozen of the wall's
+    # balls of dust thrown outward from 40 cm and braked at once, each over its neighbours by half, unequal in size, turn and speed, 0.3 to 0.4 opaque.
+    thrown = heave["Thrown"]
+    assert "Stands" not in heave and "Runs" not in heave and thrown == EFFECTS.thrown_dust(350.0, WAR_HEAVY.WAVE_DUST), "HeaveRadiusCm in CataclysmSkillVisualsWarHeavy.cpp"
+    assert thrown["material"] == "MI_FX_Dust" and 10 <= thrown["burst"] <= 14 and thrown["drag"] >= 5 and thrown["spin"] and thrown["at"].startswith(f"{EFFECTS.OUT} * 40.0")
+    assert thrown["wide"][1] >= 1.3 * thrown["wide"][0] and "0.55 + 0.45 * frac(" in thrown["speed"] and "(0.3 + 0.1 * frac(" in thrown["alpha"]
+    # ITS OUTER EDGE COMES AS FAR AS THE BLOW STRIKES: where the fastest comes to rest (its speed over its drag, from 40 cm) and half its grown width.
+    rests = 40.0 + float(re.search(r"\* \((\d+)\.0 \* \(0\.55", thrown["speed"])[1]) / thrown["drag"]
+    assert rests + 1.15 * thrown["wide"][1] / 2 == pytest.approx(350, rel=0.06)
+    # AND THE SLOWEST, at 0.55 of that speed, still lie over the middle.
+    assert 40.0 + (rests - 40.0) * 0.55 - 1.15 * thrown["wide"][0] / 2 <= 40.0
+    import effect_cover as cover
+    assert cover.cover(thrown) >= cover.LEAST, "they lie over each other, which is what makes them one mass, and the cover rule leaves their speed alone"
+
+
+def test_dust_over_a_wide_area_thins_so_that_enemies_stay_visible():
+    """The coordinating session on the game's pictures of 2026-12-31: "Dust over an area wider than 3 m: at most 0.55 opaque in its first 0.2 s, at
+    most 0.3 after 0.35 s, gone at 0.9 s. Only at the contact (1 m round it) it may be denser. That holds for WarWorld too." """
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS
+    wide = {(name, part): spec for name, emitters in every.items() for part, spec in emitters.items()
+            if spec.get("material") in ("MI_FX_Wave", "MI_FX_Burst", "MI_Death_Drag")
+            and spec["wide"][0] * (2 * EFFECTS.WAVE_FRONT if spec["material"] == "MI_FX_Wave" else 1.0) > EFFECTS.WIDE_FROM}
+    assert {name for name, _ in wide} >= {"NS_Slam_Demonic", "NS_Collapse_Demonic", "NS_Plunge_Demonic", "NS_War_Heave", "NS_War_World", "NS_Death_Reap"}
+
+    def covers(spec: dict, seconds: float) -> float:
+        names = {"lerp": lambda a, b, t: a + (b - a) * t, "saturate": lambda x: min(max(x, 0.0), 1.0)}
+        said = spec["alpha"].format(age=seconds / spec["life"][1]).replace("(float)Particles.UniqueID", "1.0")
+        return eval(said, {"__builtins__": {}}, names | {"frac": lambda x: 0.999}) if seconds < spec["life"][1] else 0.0  # noqa: S307 -- our own expressions
+
+    # ONE WAITS for the run that makes every effect again: the fist's contact, a burst 4 m wide at the scale it is made for, accepted as it is seen.
+    waits = {("NS_War_Haymaker", "Blast")}
+    assert waits <= set(wide) and covers(wide[("NS_War_Haymaker", "Blast")], 0.1) > EFFECTS.WIDE_COVERS, "it thins now: take it off the list"
+    for where, spec in wide.items():
+        if where in waits:
+            continue
+        assert spec["life"][1] <= EFFECTS.WIDE_GONE and spec["burst"] == 1, where
+        assert max(covers(spec, one) for one in (0.0, 0.05, 0.1, 0.2)) <= EFFECTS.WIDE_COVERS + 1e-6, where
+        assert max(covers(spec, one) for one in (0.35, 0.45, 0.6, 0.8)) <= EFFECTS.WIDE_LATER + 1e-6, where
+        assert covers(spec, 0.1) >= 0.45, f"{where}: and it is there at first"
+    # THE RECIPE'S THROWN BALLS lie over each other, and each covers less for it: 0.4 at most (the Void's dark dust 0.6), half of that after 0.35 s.
+    thrown = {where: spec for name, emitters in every.items() for part, spec in emitters.items() if EFFECTS.is_thrown(spec) for where in [(name, part)]}
+    assert len(thrown) == 22
+    for where, spec in thrown.items():
+        assert "lerp(1.0, 0.5, saturate(({age} * " in spec["alpha"] and spec["life"][1] <= EFFECTS.WIDE_GONE, where
+        assert max(covers(spec, one) for one in (0.0, 0.1, 0.2)) <= (0.6 if where[0].startswith("NS_Void_") else 0.4) + 1e-6, where
+        assert max(covers(spec, one) for one in (0.36, 0.5)) <= 0.3 + 1e-6, where
+
+
+def test_there_is_no_small_cloud():
+    """The coordinating session on the game's pictures of 2026-12-31: "THERE IS NO SMALL CLOUD. Where an effect has clouds seen smaller than 1.2 m,
+    they are replaced by ONE cloud over the same place", gone after 0.45 s (a light blow) or 0.7 s (a heavy one). "THE PLACE decides, not the size
+    of the single picture." And after the next pictures: "A SINGLE picture of the wall standing alone reads as a lump cut out with scissors ... a
+    place under 1.2 m gets NO cloud, only sparks, chips, drops; a larger one gets at least 3 (3 to 5) pictures, half over each other, each 0.15 to
+    0.25 opaque, unlike in turn, size and start (within 0.08 s) ... The same for fire's smoke." ON EVERY EFFECT, the enemies' too ("the player sees the enemies' blows
+    as often as their own"), but the seven of `MASSED`, whose small clouds are fewer and larger."""
+    import effect_cover as cover
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS | ENEMIES.SYSTEMS
+    clouds = {(name, part): spec for name, emitters in every.items() for part, spec in emitters.items() if spec.get("material") in EFFECTS.CLOUDS}
+    # NO CLOUD SMALLER THAN 1.2 m IS LEFT except the fine things under 20 cm and a jolt of a tenth of a second under a blow.
+    small = {where for where, spec in clouds.items() if where[0] not in EFFECTS.MASSED and EFFECTS.FINE_BELOW <= sum(spec["wide"]) / 2 < EFFECTS.ONE_CLOUD_BELOW
+             and spec["life"][1] > EFFECTS.JOLT_AT_MOST and spec["wide"] not in EFFECTS.KINDS and where not in EFFECTS.BY_HAND}
+    assert not small, f"still clouds of under 1.2 m: {sorted(small)}"
+    # COUNTED: the clouds there are, how many of them are one cloud in place of small ones, and the enemies' among those.
+    ones = {where for where, spec in clouds.items() if spec["wide"] == EFFECTS.ONE_CLOUD_SIZES and spec["life"][0] == spec["life"][1] and spec["life"][0] in EFFECTS.ONE_CLOUD_GONE
+            and where not in EFFECTS.BY_HAND and EFFECTS.ONE_CLOUD_SHOWS in spec["alpha"] and spec.get("burst", 3) <= 5}
+    counted = (len(clouds), len(ones), len({where for where in ones if where[0] in ENEMIES.SYSTEMS}))
+    assert counted == (347, 108, 3), f"{counted[0]} clouds, {counted[1]} of them one cloud in place of small ones, {counted[2]} of those the enemies'"
+    # THE ENEMIES' SMOKE AND DUST ARE THE SIMULATED CLOUDS: the drawn billow is left only as a shadow on the floor.
+    drawn = {(name, part) for name, emitters in ENEMIES.SYSTEMS.items() for part, spec in emitters.items() if spec.get("material") in ("MI_FX_Billow", "M_FX_Puff")}
+    assert drawn == {("NS_Mortar_Flight", "Shadow"), ("NS_Mortar_Strike", "Flash"), ("NS_Mortar_Strike", "Smoke")}, drawn
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS
+    # NO PICTURE STANDS ALONE: every such cloud is three to five pictures, or as many alive at once where it is made all the time.
+    for where in ones:
+        spec = clouds[where]
+        assert 3 <= spec.get("burst", round(spec.get("rate", 0.0) * spec["life"][0])) <= 5 and EFFECTS.ONE_CLOUD_SHOWS in spec["alpha"], where
+    # THE RULE ITSELF. Forty clouds of 0.4 m scattered over 3 m: four of the wall's pictures over those 3 m, half over each other, thin and short,
+    # each turned another way and begun at its own moment within 0.08 s.
+    crumbs = {"material": "MI_FX_Dust", "burst": 40, "life": (0.6, 1.0), "wide": (30, 50), "tall": (30, 50), "alpha": "1.0 - {age}", "grow": "1.0 + 0.0 * {age}",
+              "at": f"{EFFECTS.OUT} * rand(130.0)"}
+    assert 250 <= cover.place_across(crumbs) <= 330
+    one = EFFECTS.one_cloud(crumbs)
+    assert (one["burst"], one["wide"], one["life"], one["tilt"]) == (4, (120, 180), (0.7, 0.7), 35) and one["at"].startswith(crumbs["at"])
+    assert "(0.15 + 0.10 * frac(" in one["alpha"] and "Particles.Age < frac(" in one["alpha"] and "* 0.08 ? 0.0" in one["alpha"]
+    assert EFFECTS.one_cloud(crumbs | {"at": f"{EFFECTS.OUT} * rand(400.0)"})["burst"] == 5, "five at most, however wide the place"
+    # A LIGHT BLOW'S IS GONE SOONER, and a stream keeps as many alive at once: three at least, four where it drew a trail of forty.
+    assert EFFECTS.one_cloud(crumbs | {"life": (0.3, 0.5)})["life"] == (0.45, 0.45)
+    stream = EFFECTS.one_cloud({k: v for k, v in crumbs.items() if k != "burst"} | {"rate": 60.0})
+    assert "burst" not in stream and stream["rate"] == round(5 / 0.7, 1), "forty-eight alive at once drew a trail: five"
+    # WHERE THE WHOLE PLACE IS UNDER 1.2 m THERE IS NO CLOUD: nine puffs of 40 cm within a metre. A stream there keeps a cloud: it may be moving.
+    spot = crumbs | {"burst": 9, "wide": (30, 50), "at": f"{EFFECTS.OUT} * rand(30.0)"}
+    assert cover.place_across(spot) < EFFECTS.NO_PLACE_BELOW == 120.0 and EFFECTS.one_cloud(spot) is None
+    assert EFFECTS.one_cloud({k: v for k, v in spot.items() if k != "burst"} | {"rate": 9.0})["rate"] == round(3 / 0.7, 1)
+    # WHAT IS NO SMALL CLOUD COMES BACK AS IT IS: a large cloud, a fine thread, a stone, a jolt of a tenth of a second.
+    for other in ({"wide": (120, 140)}, {"wide": (11, 19)}, {"material": "MI_FX_Chunk"}, {"life": (0.1, 0.1)}):
+        assert EFFECTS.one_cloud(crumbs | other) == crumbs | other
+    # A JAB AND A PRICK WHOSE LINE NAMES NO DUST HAVE NO CLOUD AT ALL. The stakes of a trap have one cloud for the group, and the ring of
+    # those that grew has eight pictures along it, placed by hand.
+    for name in ("NS_War_Jab", "NS_Prick_Demonic"):
+        assert not [spec for spec in every[name].values() if spec.get("material") in EFFECTS.CLOUDS and spec["life"][1] > 0.12], name
+    assert all(every["NS_War_Stakes"][part]["burst"] == 3 for part in ("Puffs", "Settles"))
+    ring = every["NS_War_Stakes_Grown"]["Puffs"]
+    assert ring == WAR_SPEAR.SYSTEMS["NS_War_Stakes_Grown"]["Puffs"] and ("NS_War_Stakes_Grown", "Puffs") in EFFECTS.BY_HAND
+    assert ring["burst"] == 8 and ring["wide"] == (120, 180) and "45.0 * " in ring["at"] and EFFECTS.ONE_CLOUD_SHOWS in ring["alpha"]
+    # THE BOLT'S WAKE IS ONE STREAK along the way (the test below). CHIPS OF THE FLOOR ALONG THE WAY, each thrown as the bolt passes it.
+    chips = every["NS_War_Bolt_Wake"]["Chips"]
+    assert chips["material"] == "MI_FX_Chunk" and chips["wide"][0] >= 8 and "* 1000.0" in chips["at"] and "Particles.Age < " in chips["alpha"]
+
+
+def _emitters(kind: str) -> dict:
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS | ENEMIES.SYSTEMS
+    return {(name, part): spec for name, emitters in every.items() for part, spec in emitters.items()
+            if spec.get("material") in EFFECTS.CLOUDS and EFFECTS.KINDS.get(spec["wide"]) == kind}
+
+
+def test_a_wide_place_has_one_torn_front_and_a_way_has_one_streak():
+    """The coordinating session on the pictures of all effects, 2026-12-31: three to five pictures over a place of 3 to 8 m were single lumps, and along
+    a way of 10 m "a row of dots". A WAVE: low, at most 0.3 opaque (0.42 in a straight row, 0.4 round the wheel of bolts, a half for the Void's dark dust), never a closed ring, gone after
+    0.55 s. A STREAK: pictures that lie half over each other and are not drawn out."""
+    waves = _emitters("wave")
+    assert {name for name, _ in waves} >= {"NS_Death_Hem", "NS_Death_Choir", "NS_Death_Sweeps", "NS_Death_Hour_Edge", "NS_War_Jump"}
+    for (name, part), spec in waves.items():
+        # ITS LONG SIDE LIES ALONG THE FRONT: a picture is turned to its flight, and the wheel's flies round, not outward.
+        low = spec["wide"] if "float3(-sin(" in spec["speed"] else spec["tall"]
+        assert spec["life"][1] <= 0.55 and spec["along"] and low == EFFECTS.WAVE_TALL, (name, part)
+        covers = float(re.search(r"0\.0 : ([\d.]+) \* \(0\.6", spec["alpha"])[1])
+        ring = "/ " in spec["at"] and "cos((((" in spec["at"]
+        assert covers <= (0.5 if name.startswith("NS_Void_") else 0.4 if name == "NS_Death_Wheel" else 0.3 if ring else 0.42), (name, part)
+        # NOT CLOSED: its pictures stand over 285 of the 360 degrees, and each frays off to one side.
+        assert not ring or f"* {2 * math.pi * 285 / 360:.3f} + " in spec["at"], (name, part)
+        assert spec["burst"] <= 64, (name, part)
+    # THE RULE ITSELF: forty lumps on a circle of 4 m become one front of a picture for every 40 cm of what is not open.
+    ring = {"material": "MI_FX_Dust", "burst": 40, "life": (0.4, 0.8), "wide": (40, 70), "tall": (30, 50), "at": f"{EFFECTS.OUT} * 200.0", "speed": f"{EFFECTS.OUT} * 60.0",
+            "colour": "float3(0.1, 0.1, 0.1)", "alpha": "0.6 * (1.0 - {age})", "grow": "1.0"}
+    made = EFFECTS.matter_of("NS_One", "Ring", {"Ring": ring})
+    assert EFFECTS.KINDS[made["wide"]] == "wave" and 26 <= made["burst"] <= 34
+    # WITH STONES IN IT IT IS A BLOW, and the blow's dust is the recipe's.
+    assert EFFECTS.is_thrown(EFFECTS.matter_of("NS_One", "Ring", {"Ring": ring, "Stones": {"material": "MI_FX_Chunk"}}))
+    # A WAY: the bolt's, 10 m long. A picture for every 32 cm, 60 to 90 cm wide, each there once the bolt has passed it.
+    streaks = {where: spec for where, spec in _emitters("trail").items() if spec.get("burst")}
+    assert {name for name, _ in streaks} >= {"NS_War_Bolt_Wake", "NS_Death_Bolt_Line", "NS_War_Prints", "NS_AshTrail_Demonic"}
+    for where, spec in streaks.items():
+        assert not spec.get("along") and not spec.get("flat") and spec["tall"][0] >= 0.75 * spec["wide"][0], f"{where} is drawn out"
+    wake = streaks[("NS_War_Bolt_Wake", "Veil")]
+    assert 1000.0 / wake["burst"] <= sum(wake["wide"]) / 4 and "Particles.Age < " in wake["alpha"]
+
+
+def test_the_dust_along_a_blades_arc_lies_along_it_at_uneven_steps_and_with_a_gap():
+    """The coordinating session on the game's pictures of 2026-12-31: single tufts at even steps, each turned OUTWARD, for a picture is turned to its flight
+    and what the blade drags along flies along the arc with its narrow side first. ASKED FOR: turned along the arc, one for every 28 cm and up to 12 cm off
+    its place, at most 0.34 opaque, and one or two real gaps of 40 to 60 cm of free floor. MEASURED 0.3 s in, where the pictures of the sheet were taken."""
+    import random
+
+    import effect_cover as cover
+    arcs = _emitters("arc")
+    assert {name for name, _ in arcs} == {"NS_Sweep_Half", "NS_Sweep_Round", "NS_Hook_Demonic", "NS_Reap_Demonic", "NS_Quench_Demonic", "NS_Death_Swath", "NS_Death_Wave_Line",
+                                          "NS_Death_Sweep_Half", "NS_Death_Sweep_Round", "NS_Death_Rust", "NS_War_Half", "NS_War_Round", "NS_War_Hew", "NS_War_Sunder",
+                                          "NS_War_Gravel", "NS_War_Sentence"}
+    for where, spec in arcs.items():
+        assert float(re.search(r"0\.0 : ([\d.]+) \* \(0\.6", spec["alpha"])[1]) == (0.17 if spec["material"] == "MI_FX_Smoke" else 0.34) and spec["life"][1] <= 0.55 and spec["along"], where
+        chance, drag = random.Random(3), float(spec.get("drag") or 0.0)
+        gone = (1.0 - math.exp(-drag * 0.3)) / drag if drag else 0.3
+        places, turned = [], []
+        for number in range(spec["burst"]):
+            at, goes = cover.worked_out(spec["at"], number, chance), cover.worked_out(spec["speed"], number, chance)
+            x, y = at.x + goes.x * gone, at.y + goes.y * gone
+            places.append((math.atan2(y, x), math.hypot(x, y)))
+            turned.append(abs(goes.x * y - goes.y * x) / math.hypot(x, y) / math.hypot(goes.x, goes.y))
+        # (The smoke behind five arcs of fire covers half as much: there was next to none of it before.)
+        # ITS LONG SIDE ALONG THE ARC: its height where it flies along the arc, its width where it flies outward.
+        assert min(turned) > 0.8 and spec["tall"] == EFFECTS.ARC_LONG or max(turned) < 0.3 and spec["wide"] == EFFECTS.ARC_LONG, (where, min(turned), max(turned))
+        far = sum(one for _, one in places) / len(places)
+        steps = [abs((one - other + math.pi) % (2 * math.pi) - math.pi) * far for (one, _), (other, _) in zip(places, places[1:], strict=False)]
+        gaps = [step for step in steps if step > 100.0]
+        assert 1 <= len(gaps) <= 2 and max(gaps) < 185.0, (where, [round(step) for step in steps])
+        others = [step for step in steps if step <= 100.0]
+        assert max(others) < 75.0 and max(others) - min(others) > 15.0, f"{where}: even steps, or one more gap: {[round(step) for step in steps]}"
+
+
+def test_what_the_games_pictures_showed_too_little_or_too_much_of():
+    """The coordinating session on the sheets of 2026-12-31. MORE of what was hardly seen, LESS of what hid the rest, and one side open of what was a ring."""
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS | ENEMIES.SYSTEMS
+    thick = {name: re.search(r"0\.0 : \(([\d.]+) \+ ([\d.]+) \*", every[name][part]["alpha"]) for name, part in
+             {"NS_Death_Knuckles": "Burst", "NS_Death_Butt": "Puff", "NS_Death_Splinter_Breaks": "Dust", "NS_Death_Snap": "Dust"}.items()}
+    assert {name: (float(found[1]), round(float(found[1]) + float(found[2]), 2)) for name, found in thick.items()} == {
+        "NS_Death_Knuckles": (0.5, 0.6), "NS_Death_Butt": (0.5, 0.6), "NS_Death_Splinter_Breaks": (0.25, 0.35), "NS_Death_Snap": (0.38, 0.5)}
+    assert all(every[name]["Dust"]["alpha"].startswith("1.70 * (") for name in ("NS_War_Saw", "NS_War_Gash"))
+    assert (every["NS_War_Jab"]["Grains"]["burst"], every["NS_War_Jab"]["Grains"]["wide"], every["NS_War_Clap"]["Grit"]["wide"]) == (30, (5, 9), (5, 10))
+    assert (every["NS_Death_Hands_Out"]["Dust"]["burst"], every["NS_War_Mine"]["Beaten"]["burst"]) == (6, 8)
+    assert {name for name, emitters in every.items() for spec in emitters.values() if str(spec.get("alpha")).startswith(f"2.0 * {EFFECTS.ONE_CLOUD_SHOWS}")} == set(EFFECTS.CLOUD_THICKER)
+    assert "0.072" in every["NS_Death_Hemlock_Goes"]["Green"]["colour"], "the poison's green"
+    # ONE SIDE OPEN, 75 of 360 degrees: of the mine's dust, of the mist that rolls out, and of the wheel, which is not thin anywhere else.
+    for name, part in (("NS_War_Mine", "Beaten"), ("NS_Death_Mist_Out", "Rolls"), ("NS_Death_Mist_Out", "Edge"), ("NS_Death_Wheel", "Dust")):
+        spec = every[name][part]
+        assert all(EFFECTS.ROUND not in spec[text] and f"* {2 * math.pi * 285 / 360:.3f} + " in spec[text] for text in ("at", "speed")), (name, part)
+    assert every["NS_Death_Mist_Out"]["Rolls"]["alpha"].startswith("0.4 *") and "0.35 + 0.65" not in every["NS_Death_Wheel"]["Dust"]["alpha"]
+
+
+#: The shots among what moves, and the row of `game/Data/WeaponSkills.csv` that says how fast each flies.
+SPEED_ROWS = {"NS_War_Saw": "War_Greataxe_Special", "NS_War_Gash": "War_Greatsword_Special", "NS_War_Crumbles": "War_Warhammer_Special", "NS_Death_Marrow": "Death_Staff_Heavy",
+              "NS_Death_Lance_Dust": "Death_Spear_Special", "NS_Crooked_Demonic": "Demonic_Wand_Heavy", "NS_Blood_Demonic": "Demonic_Fist_Special"}
+
+
+def test_what_moves_leaves_dust_by_the_metre():
+    """The shot tool shows a carried effect at rest. In the game a thrown axe goes 18 m a second, and at four pictures a second it left one lump every four
+    metres. AT ITS OWN SPEED two pictures lie at most half a picture apart, and no more than about twenty are alive at once."""
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS | ENEMIES.SYSTEMS
+    assert set(EFFECTS.MOVES) <= set(every)
+    # A STREAM OF CLOUDS that is not carried by one of these stands still: those that move in the game are named.
+    streams = {(name, part): spec for name, emitters in every.items() if name in EFFECTS.MOVES for part, spec in emitters.items()
+               if spec.get("rate") and not spec.get("follows") and spec.get("material") in EFFECTS.CLOUDS and sum(spec["wide"]) / 2 >= EFFECTS.FINE_BELOW}
+    assert {name for name, _ in streams} == set(EFFECTS.MOVES)
+    for (name, part), spec in streams.items():
+        if (name, part) in EFFECTS.BY_HAND:
+            continue
+        gap, wide = EFFECTS.MOVES[name] / spec["rate"], sum(spec["wide"]) / 2
+        assert gap <= wide / 2, f"{name} {part}: {gap:.0f} cm from one picture to the next, and each is {wide:.0f} cm wide"
+        assert spec["rate"] * spec["life"][1] <= EFFECTS.TRAIL_ALIVE + 1, (name, part)
+    # THE SPEEDS ARE THE GAME'S OWN.
+    with (ROOT / "game/Data/WeaponSkills.csv").open(encoding="utf-8-sig", newline="") as file:
+        said = {row["Name"]: row["ShapeParams"] for row in csv.DictReader(file)}
+    for name, skill in SPEED_ROWS.items():
+        assert float(re.search(r"Speed=([\d.]+)", said[skill])[1]) == EFFECTS.MOVES[name], (name, skill)
+
+
+def test_an_effect_whose_approved_line_names_dust_has_some():
+    """The owner approved the lines of `docs/Skill_Looks.md` on 2026-12-23, and the effect follows the line: "a pinch of dust where it lands" is a pinch,
+    not nothing and not a cloud of 1.2 to 1.8 m. THREE PICTURES (two where a bolt strikes) of 35 to 60 cm, begun within 0.05 s and gone after 0.4 s; the jet has six along 1.2 m."""
+    said = (ROOT / "docs/Skill_Looks.md").read_text(encoding="utf-8")
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS
+    pinches = _emitters("pinch")
+    assert set(pinches) == set(EFFECTS.A_PINCH), "a pinch nobody ordered, or one that is gone"
+    for (name, part), words in EFFECTS.A_PINCH.items():
+        spec = pinches[(name, part)]
+        assert words in said, f"no line of the document says {words!r} any more"
+        assert spec["burst"] == (6 if part == "Jet" else 2 if name in EFFECTS.PINCH_OF_TWO else 3) and spec["life"][1] <= 0.4 and "* 0.05 ? 0.0" in spec["alpha"], (name, part)
+    # THE WIDER ONES WHOSE LINE NAMES IT: their waves and streaks.
+    for name, words in {"NS_Death_Hem": "dust puffs out from its hem", "NS_Death_Lance_Dust": "a straight line of falling dust", "NS_War_Prints": "Dust jumps from a line of boot prints",
+                        "NS_War_Point_Drags": "its dust rolls out"}.items():
+        assert words.lower() in said.lower(), words
+        assert any(spec.get("material") in EFFECTS.CLOUDS and spec["life"][1] > EFFECTS.JOLT_AT_MOST for spec in every[name].values()), name
+
+
+def test_no_effect_is_left_with_nothing_to_see():
+    """`NS_War_Clap` was six grains of 5 mm after its cloud was taken. WHAT IS SEEN of an effect, in cm2: its pictures times their size times how much they
+    cover, a tenth of a second in. AT 1,150 THE CLAP OF 1,397 PASSED, and in the game's pictures nothing was seen of it (2026-12-31): 1,500. A flash that is gone after a tenth of a second does not count, for it is what was left of the clap; a light or a strip counts as
+    seen. The small ones are named with what they are."""
+    import random
+
+    import effect_cover as cover
+
+    def seen(emitters: dict) -> float:
+        total = 0.0
+        for spec in emitters.values():
+            if spec.get("light") or "wide" not in spec:
+                return math.inf
+            if spec["life"][1] <= EFFECTS.JOLT_AT_MOST:
+                continue
+            try:
+                covers = max(float(cover.worked_out(spec["alpha"], 1, random.Random(1), 0.1)), 0.0)
+            except cover.NotWorkedOut:
+                covers = 0.7
+            total += cover.many_of(spec) * sum(spec["wide"]) * sum(spec["tall"]) / 4 * covers
+        return total
+
+    small = {name for name, emitters in (PLAYABLE | WAR_CUNNING.SYSTEMS | ENEMIES.SYSTEMS).items() if seen(emitters) < 1500.0}
+    assert small == {
+        "NS_War_Spear_Bleeds", "NS_Trail_Demonic", "NS_Simmer_Demonic", "NS_Ground_Demonic", "NS_WakeGround_Demonic",  # single drops and sparks, all the time
+        "NS_Death_Grave_Beside", "NS_Death_Stalk_Crumbs", "NS_Death_Candle_Goes",  # crumbs beside a thing that is itself seen
+        "NS_Prick_Demonic",  # a dagger's prick: a few sparks
+        "NS_Death_Line",  # a line of cold light 1.1 m long, made anew thirty times a second
+        "NS_Death_Shuts",  # flakes of rust as an iron collar shuts, and the collar is what is seen
+        "NS_War_Sword_Dust",  # flecks and thin dust off the band of steel light, which is what is seen
+    }
+
+
+def test_a_blow_on_the_ground_has_one_wave_of_dust_and_a_torn_first_moment():
+    """The coordinating session on the game's pictures, 2026-12-31: `NS_Slam_Demonic` was "a ring of separate lumps round the blow; the flash an even
+    white ellipse", `NS_War_Heave` "middle good, the lumps round it stand alone", `NS_Death_Reap` "ten lumps strewn about", `NS_Void_Thud` "hardly
+    seen: the Void's dust is as dark as the floor". THE ANSWER: one simulated wave that lies level (`EFFECTS.wave`), as far as the blow strikes, and
+    for a slam Haymaker's torn moment in the kind's colour (`EFFECTS.bright_moment`)."""
+    import effect_sheet_table as table
+    assert EFFECTS.WAVE_FRONT == pytest.approx(3.0 / table.SHEETS["Wave"]["width_m"]), "the tongues come 3 m in a picture this wide (test_effect_sheets.py)"
+    # AS FAR AS THE BLOW STRIKES, which is the size the game draws each at (`ESize::Radius` in its rows), or as far as its own words say.
+    # THE WAVE OF SIMULATED CLOUDS stays only where it was accepted: the three slams of the Demonic and the fist's pressed dust. Round a wide blow it
+    # stood as "dense clouds in the shape of letters".
+    reaches = {("NS_Slam_Demonic", "Wall"): 500, ("NS_Collapse_Demonic", "Wall"): 500, ("NS_Plunge_Demonic", "Wall"): 500, ("NS_War_Haymaker", "Pressed"): 140}
+    every = PLAYABLE | WAR_CUNNING.SYSTEMS
+    waves = {(name, part): spec for name, emitters in every.items() for part, spec in emitters.items() if spec.get("material") == "MI_FX_Wave"}
+    assert {where: round(spec["wide"][0] * EFFECTS.WAVE_FRONT) for where, spec in waves.items()} == reaches
+    # EVERY OTHER BLOW ON THE GROUND HAS THE RECIPE (`EFFECTS.thrown_dust`), as far as the blow strikes: the size the game draws each at.
+    blows = {("NS_War_Heave", "Thrown"): 350, ("NS_War_Rolls", "Thrown"): 600, ("NS_War_Shoves", "Thrown"): 500, ("NS_War_World", "Thrown"): 800,
+             ("NS_Death_Slab", "Thrown"): 400, ("NS_War_Thrown_Down", "Pressed"): 240, ("NS_Void_Thud", "Dust"): 130, ("NS_Void_FallsIn", "Dust"): 130,
+             ("NS_Void_GoesOut", "Dust"): 130, ("NS_War_Boulder", "Thrown"): 400, ("NS_Death_Fills", "Lies"): 430}
+    # AND BLOWS THAT HAD SINGLE CLOUDS OVER A WIDE PLACE, since 2026-12-31: as far as their clouds stood (`EFFECTS.matter_of`).
+    by_the_rule = {("NS_Split_Demonic", "Puff"), ("NS_Shatter_Demonic", "Puff"), ("NS_Death_Earth", "Dust"), ("NS_Death_Slab", "Powder"), ("NS_Death_Opens", "Dust"),
+                   ("NS_Death_Hands_Out", "Dust"), ("NS_War_Device_Flare", "Dust"), ("NS_War_Storm", "Steps"), ("NS_War_Rammed", "Dust"), ("NS_War_Upheaved", "Low"),
+                   ("NS_War_Mine", "Beaten")}
+    assert {where for name, emitters in every.items() for part, spec in emitters.items() if EFFECTS.is_thrown(spec) for where in [(name, part)]} == set(blows) | by_the_rule
+    for (name, part), reach in blows.items():
+        spec = every[name][part]
+        rests = float(re.search(r"\* ([\d.]+) \+", spec["at"])[1]) + float(re.search(r"\* \((\d+)\.0 \* \(", spec["speed"])[1]) / spec["drag"]
+        assert rests + 1.125 * spec["wide"][1] / 2 == pytest.approx(reach, rel=0.06) or reach < 150, (name, part)
+        # THEIR SIZE STAYS, and a larger blow has more of them: 2.0 to 3.2 m (1.4 to 2.0 m for a blow under 1.5 m), one for every 25 cm, 26 at most.
+        assert (200 <= spec["wide"][0] and spec["wide"][1] <= 320) if reach >= 150 else spec["wide"] == (140, 200), (name, part)
+        assert spec["burst"] == min(max(round(reach / 25), 6), 26) and spec["tall"][0] == round(0.8 * spec["wide"][0])
+        # MOST OF THEM NEAR THE FRONT, FEW IN THE MIDDLE, where the blow is wider than the pictures reach.
+        assert ("pow(frac(" in spec["speed"]) == (reach >= 500), (name, part)
+    assert every["NS_Void_Thud"]["Dust"]["alpha"].startswith("(0.5 + 0.1 * frac(") and every["NS_War_World"]["Thrown"]["burst"] == 26
+    for (name, part), spec in waves.items():
+        # ONE, LEVEL, BEHIND WHAT STANDS IN IT, and it does not fly: its own pictures run.
+        assert spec["burst"] == 1 and spec.get("flat") and spec.get("behind") and not {"speed", "rate", "floor"} & set(spec), (name, part)
+        assert spec["wide"] == spec["tall"] and 0.4 <= spec["life"][0] == spec["life"][1] <= 1.0
+        # ONLY ONE OF THEM in an effect: two of the same picture within its reach are seen as the same.
+        assert sum(other.get("material") == "MI_FX_Wave" for other in every[name].values()) == 1
+        # IT IS TURNED ANY WAY. The wave of 120 degrees is gone with its instance: the Reap's dust lies along the scythe's path.
+        assert (spec.get("follows"), spec.get("tilt")) == (None, 180), (name, part)
+    assert LIT.INSTANCES["MI_FX_Wave"][1]["Variants"] == 2.0 and not {"MI_FX_Wave_Arc", "MI_FX_Veil", "MI_FX_Soft"} & set(LIT.INSTANCES)
+    # THE REAP'S ASH LIES ALONG THE SCYTHE'S PATH: one lying picture of what a blade drags, the user at its pivot, its band out to the pale line of
+    # the edge at 684 cm (for a tip 690 cm out the line hung 60 cm outside the band, alone).
+    ash = DEATH.SYSTEMS["NS_Death_Reap"]["Ash"]
+    import effect_sheets
+    drag = effect_sheets.DRAGGED["to"]
+    assert "Mown" not in DEATH.SYSTEMS["NS_Death_Reap"] and ash["material"] == "MI_Death_Drag" and ash["burst"] == 1 and ash.get("flat") and ash.get("follows")
+    assert ash["wide"][0] * drag[2] == pytest.approx(745, abs=1) and f"float3({(drag[1] - 0.5) * ash['wide'][0]:.1f}, 0.0, 0.0)" in ash["at"]
+    # NO RING OF SINGLE CLOUDS IS LEFT ROUND THESE BLOWS: none of them still has an emitter of dust that runs outward faster than 3 m/s.
+    for name in {name for name, _ in waves}:
+        runs = [part for part, spec in every[name].items() if spec.get("material") in EFFECTS.CLOUDS and re.search(r"\* \((\d{3,4})\.0 \+ rand", spec.get("speed", ""))
+                and float(re.search(r"\* \((\d{3,4})\.0 \+ rand", spec["speed"])[1]) >= 300 and EFFECTS.OUT in spec["speed"]]
+        assert not runs, f"{name}: {runs} still run outward in a ring"
+    # A SLAM'S FIRST MOMENT IS TORN: seven thin rays of unlike length and at most a small hot middle, never one picture of light wider than a metre.
+    for name in ("NS_Slam_Demonic", "NS_Collapse_Demonic", "NS_Plunge_Demonic", "NS_Death_Slab"):
+        slam = every[name]
+        assert (slam["Flash"]["burst"], slam["Lance"]["burst"]) == (5, 2) and slam["Flash"].get("along") and slam["Flash"]["life"] == (0.12, 0.12)
+        assert "frac(" in slam["Flash"]["size"] and "frac(" in slam["Lance"]["size"], "every ray has a length of its own"
+        assert not [part for part, spec in slam.items() if spec.get("material") == "MI_FX_Glow" and spec["life"][1] <= 0.2 and spec["wide"][1] > 100]
+    # DEATH HAS NO FIRE, NO SPARKS AND NO GLOW (`docs/Skill_Looks.md`): its torn moment is strokes of its own cold edge, pale green, and has no hot middle.
+    slab = DEATH.SYSTEMS["NS_Death_Slab"]
+    assert slab["Flash"]["material"] == slab["Lance"]["material"] == DEATH.EDGE and "Glint" not in slab and "float3(0.74, 1.0, 0.70)" in slab["Flash"]["colour"]
+    assert "ElementColour" in EFFECTS.SLAM["Flash"]["colour"] and EFFECTS.SLAM["Glint"]["wide"] == (54, 54)
+    # DEATH'S DUST OFF THE FLOOR IS NEVER BLUE-WHITE: red, green and blue fall toward blue and are within a twentieth of each other.
+    red, green, blue = (float(one) for one in re.search(r"float3\(([\d.]+), ([\d.]+), ([\d.]+)\)", DEATH.GREY_DUST).groups())
+    assert red >= green >= blue >= 0.93 * red and DEATH.GREY_DUST in slab["Thrown"]["colour"] and DEATH.GREY_DUST in ash["colour"]
+    # THE VOID'S DUST IS SEEN AND NOT MILKY: grey-violet, its lit side at 130 of 255 at most IN THE GAME'S PICTURES. Those show it 1.28 times lighter
+    # than the colour it is told: at (0.175, 0.165, 0.200), which this sum puts at 121, the sixth turn's pictures of the Thud had 155, "too milky".
+    red, green, blue = (float(one) for one in re.search(r"float3\(([\d.]+), ([\d.]+), ([\d.]+)\)", VOID.DUST).groups())
+    seen = [1.28 * 255 * (1.055 * (0.95 * one) ** (1 / 2.4) - 0.055) for one in (red, green, blue)]
+    assert all(105 <= one <= 130 for one in seen) and blue > red > green, f"the Void's dust is seen at {seen}"
+
+
+def test_haymakers_contact_is_seen_and_what_stays_is_the_floor_itself():
+    """The coordinating session on the game's pictures of it. 2026-12-30: the contact was "a white dot of 10 cm", and what stayed was a drawn black crack
+    with a white line in it, "a cartoon". 2026-12-31: the flash was there for one picture and 60 cm wide, and the sparks were "an even ring of 26 lines, a
+    clock face". Now: seven rays out of one point, 1.2 to 1.6 m across at the scale it is played at, two of them about a metre long along the blow and the
+    shortest 25 cm, full for 0.05 s and gone at 0.12 s, drawn in front of the dust; sparks at 3 to 14 m/s whose distances differ; dust pressed flat that
+    is more than a metre out after 0.15 s; and no drawn crack, because the floor itself dents under the enemy."""
+    blow, scale = WAR_CLOSE.SYSTEMS["NS_War_Haymaker"], 1.4
+    assert "Crack" not in blow and not any(spec.get("material") == "MI_FX_Scorch" for spec in blow.values()), "a drawn crack is back"
+    flash, lance = blow["Flash"], blow["Lance"]
+    assert 5 <= flash["burst"] + lance["burst"] <= 9 and lance["burst"] == 2, "five to nine rays, two of them along the blow"
+    numbers = lambda words: [float(v) for v in re.findall(r"\d+\.\d+", words)]  # noqa: E731
+    short, more = numbers(WAR_CLOSE.RAY_LONG)[:2]
+    long, further = numbers(WAR_CLOSE.LANCE_LONG)[:2]
+    assert short * scale <= 26 and (short + more) * scale >= 3 * short * scale, "the torn rays are of one length: a disc"
+    assert 80 <= long * scale and (long + further) * scale <= 105, f"the two along the blow are {long * scale:.0f} to {(long + further) * scale:.0f} cm long"
+    assert WAR_CLOSE.LANCE_WAY.startswith("float3(0.95,"), "the long rays do not go the way the blow went"
+    # ACROSS THE WHOLE: the middle one of the long rays ahead, and the middle one of the torn ones on the other side.
+    across = ((3 + long + further / 2) + (3 + short + more / 2) * 0.95) * scale
+    assert 120 <= across <= 160, f"the flash is {across:.0f} cm across"
+    for ray, way, length in ((flash, WAR_CLOSE.RAY_WAY, WAR_CLOSE.RAY_LONG), (lance, WAR_CLOSE.LANCE_WAY, WAR_CLOSE.LANCE_LONG)):
+        assert ray["material"] == "MI_FX_Ember" and ray["along"] and ray["follows"] and ray["front"] and "behind" not in ray
+        # ONE STREAK OUT OF THE POINT: its length is its own number's, and its middle stands half that length out along the way it points.
+        assert ray["size"] == f"float2({WAR_CLOSE.S}, {WAR_CLOSE.S} * {length})" and ray["tall"] == (1, 1)
+        assert ray["at"] == f"{WAR_CLOSE.CONTACT} + {way} * (3.0 + 0.5 * {length})" and ray["speed"].startswith(f"{way} * ") and "rand(" not in ray["at"] + ray["speed"] + ray["size"]
+        # FULL FOR 0.05 s AND GONE AT 0.12 s.
+        assert ray["life"] == (0.12, 0.12) and ray["alpha"] == WAR_CLOSE.MOMENT == "saturate((1.0 - {age}) / 0.58)" and (1 - 0.05 / 0.12) / 0.58 >= 1.0
+    assert blow["Glint"]["front"] and blow["Glint"]["alpha"] == WAR_CLOSE.MOMENT and blow["Lit"]["light"] >= 200 and blow["Lit"]["life"] == (0.12, 0.12)
+    assert not any(spec.get("front") for name, spec in blow.items() if spec.get("material") in LIT.INSTANCES), "dust or stones are drawn in front of the flash"
+    sparks = blow["Sparks"]
+    assert sparks["burst"] == WAR_CLOSE.SPARK_COUNT and 20 <= sparks["burst"] <= 30 and sparks["drag"] == WAR_CLOSE.SPARK_DRAG and sparks["falls"] < 0 and sparks["life"] == (0.15, 0.5)
+    assert 295 <= WAR_CLOSE.SPARK_SLOW * scale <= 305 and 1395 <= WAR_CLOSE.SPARK_FAST * scale <= 1405, "3 to 14 m/s in the game"
+    assert sparks["speed"] == f"{WAR_CLOSE.SPARK_WAY} * ({WAR_CLOSE.SPARK_SLOW} + {WAR_CLOSE.SPARK_FAST - WAR_CLOSE.SPARK_SLOW} * {WAR_CLOSE.SPARK_SHARE})"
+    assert WAR_CLOSE.SPARK_SHARE == f"pow(frac({WAR_CLOSE.NUMBER} * {WAR_CLOSE.SPARK_STEP}), 1.5)" and "rand(" not in sparks["speed"]
+    assert sparks["size"] == f"float2({WAR_CLOSE.S}, {WAR_CLOSE.S} * (0.14 + 0.86 * {WAR_CLOSE.SPARK_SHARE}))" and sparks["tall"] == (43, 43)
+    assert 8 <= 0.14 * 43 * scale <= 9 and 59 <= 43 * scale <= 61, "8 to 60 cm long"
+    # WHERE EACH SPARK IS 0.1 s AFTER THE BLOW, reckoned as the emitter does: the air's drag takes the same share of every speed.
+    goes = scale / WAR_CLOSE.SPARK_DRAG * (1 - math.exp(-WAR_CLOSE.SPARK_DRAG * 0.1))
+    for first in (0, 7, 1000):     # whatever number the engine gives the first of them
+        share = [math.fmod((first + k) * WAR_CLOSE.SPARK_STEP, 1.0) ** 1.5 for k in range(sparks["burst"])]
+        far = [(WAR_CLOSE.SPARK_SLOW + (WAR_CLOSE.SPARK_FAST - WAR_CLOSE.SPARK_SLOW) * one) * goes for one in share]
+        mean = sum(far) / len(far)
+        spread = math.sqrt(sum((one - mean) ** 2 for one in far) / len(far))
+        assert spread >= 0.4 * mean, f"the sparks' distances at 0.1 s differ by {spread:.0f} cm round a mean of {mean:.0f}: a ring"
+        assert min(far) <= 45 and max(far) >= 100, "none is near or none is far"
+        # NO TWO NEIGHBOURS AT THE SAME DISTANCE: their ways are a golden angle apart, so those beside each other differ by these numbers.
+        for apart in (1, 2, 3, 5, 8, 13, 21):
+            for k in range(sparks["burst"] - apart):
+                assert abs(far[k] - far[k + apart]) >= 0.02 * mean, f"sparks {k} and {k + apart} fly side by side at one distance"
+        # TWO OF THREE THE WAY THE BLOW WENT, within 60 degrees of it.
+        within = sum(math.fmod((first + k) * 0.333334, 1.0) < 0.6 for k in range(sparks["burst"]))
+        assert within >= sparks["burst"] * 0.62, f"{within} of {sparks['burst']} sparks go the way the blow went"
+    assert "1.047 * sqrt(" in WAR_CLOSE.SPARK_OFF and WAR_CLOSE.SPARK_WAY.startswith(f"float3(cos({WAR_CLOSE.SPARK_OFF})")
+    # THE PRESSED DUST IS ONE SMALL WAVE since the second turn of 2026-12-31 (16 single pictures in a ring before): there at once, level, and its
+    # tongues at their full 2 m (140 cm at the effect's scale of one) when 0.6 of its 0.85 pictures are played, 0.32 s after the blow.
+    pressed = blow["Pressed"]
+    assert pressed["material"] == "MI_FX_Wave" and pressed["burst"] == 1 and pressed.get("flat") and "after" not in pressed
+    assert pressed["wide"][0] * EFFECTS.WAVE_FRONT * scale >= 190 and pressed["life"][1] * 0.6 / 0.85 <= 0.35
+    # THE FLOOR ITSELF: the row that dents it under whom the blow landed on, and the call that opens it there.
+    source = pathlib.Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "AbilitySystem"
+    row = re.search(r'\{TEXT\("War_Fist_Heavy"\), Plates, ([^}]*\{\}[^}]*)\}', (source / "CataclysmWarGround.cpp").read_text(encoding="utf-8"))
+    assert row, "Haymaker dents no floor"
+    numbers = [float(v.rstrip("f")) for v in re.findall(r"\d+\.\d+f", row.group(1))]
+    deep, across, seconds = numbers[0], numbers[-2] * 2, numbers[-1]
+    assert deep <= 12 and 140 <= across <= 200 and seconds >= 5, "a dent and no crater, and it stays"
+    assert "ACataclysmGroundLook::OpenUnderTheStruck(*Avatar(), LooksAs(), Seen," in (source / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
+
+
+#: WHAT WAR BREAKS OFF IRON AND NOT OUT OF THE FLOOR: scraps and plates of armour, a blade's halves, a pot's shards, a peg, the grit of a blade that is
+#: stopped. These stay iron's blue-grey (`CHIP`).
+OF_IRON = {
+    "NS_War_Blade_Slam Iron", "NS_War_Bladed Halves", "NS_War_Burst Chips", "NS_War_Chop Shed", "NS_War_Device_Burst Scraps", "NS_War_Device_Flare Scraps",
+    "NS_War_Flung Scraps", "NS_War_Gore Scraps", "NS_War_Knives Shards", "NS_War_Mine Scraps", "NS_War_Powder Scraps", "NS_War_Rim Grit", "NS_War_Rings Chips",
+    "NS_War_Sheaf Scraps", "NS_War_Shed Scraps", "NS_War_Slam Iron", "NS_War_Splinters Splinters", "NS_War_Stop Grit", "NS_War_Sword_Bites Shed", "NS_War_Sword_Dust Flecks", "NS_War_Sword_Struck Chips",
+    "NS_War_Torn Plates", "NS_War_Wire Pegs"}
+#: AND WHAT IT BREAKS OUT OF THE FLOOR: Haymaker's three clumps, what falls from the wall, Savage Leap's long splinters and the clods of its closing blow.
+OF_THE_FLOOR = {"NS_War_Chips Long", "NS_War_Crash Later", "NS_War_Crash Stones", "NS_War_Haymaker Grit", "NS_War_Haymaker Rocks", "NS_War_Haymaker Stones",
+                "NS_War_Heave Clods"}
+
+
+def test_what_war_breaks_out_of_the_floor_is_told_the_floors_stone_and_iron_stays_iron():
+    """The game's first pictures of the new chips (2026-12-30) showed Haymaker's stones pale blue-grey over a brown floor: they were told `CHIP`, which is
+    iron's colour. The coordinating session: "Where CHIP is used for STONES in the other War systems, use the floor's stone colour as well; where it is
+    iron, leave it." So each emitter that wears either colour is named here as one or the other, and a new one must be put on a side."""
+    wears = {f"{system} {name}": spec.get("colour") for module in (WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR)
+             for system, emitters in module.SYSTEMS.items() for name, spec in emitters.items()}
+    assert {where for where, colour in wears.items() if colour == WAR.CHIP} == OF_IRON
+    assert {where for where, colour in wears.items() if colour == WAR.STONE} == OF_THE_FLOOR
+    stone, iron = ([float(v) for v in re.findall(r"\d+\.\d+", told)[:6]] for told in (WAR.STONE, WAR.CHIP))
+    assert stone[3] > stone[4] > stone[5] and max(stone) <= 0.135, "a stone of the floor is brown-grey and told no more than about 0.13"
+    assert iron[3] < iron[4] < iron[5], "iron is blue-grey"
+
+
+def test_no_speed_is_built_from_the_effects_axes():
+    """The engine turns a speed with the effect by itself, so one made of the effect's axes in the world is turned twice: at a quarter turn Haymaker's dust flew
+    a half turn off, and at a half turn back at the player (found by a reader, 2026-12-30). A place of what does not follow a body is made of them."""
+    wrong = [f"{system} {name}" for system, emitters in {**PLAYABLE, REAPER.SYSTEM: REAPER.GLOW}.items() for name, spec in emitters.items()
+             if any(axis in str(spec.get("speed", "")) for axis in ("Engine.Owner.System", WAR.AHEAD, WAR.RIGHT))]
+    assert not wrong, wrong
+    spots = WAR.SYSTEMS["NS_War_Sword_Bites"]["Spots"]
+    assert "follows" not in spots and WAR.AHEAD in spots["at"] and WAR.RIGHT in spots["at"], "spots on the floor that do not turn with the blow"
+    assert WAR_CLOSE.AHEAD is WAR.AHEAD and any(WAR.AHEAD in str(spec["at"]) for spec in WAR_CLOSE.SYSTEMS["NS_War_Haymaker"].values())
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -163,8 +676,9 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             ("NS_Dart_Demonic", "NS_Inrush_Demonic"), ("NS_Fuse_Demonic", "NS_Rupture_Demonic"), ("NS_CoalBall_Demonic", "NS_Puff_Demonic"),
             ("NS_ClawJump_Demonic", "NS_Claws_Demonic"), ("NS_Thrall_Demonic", "NS_Chains_Demonic"), ("NS_HellGround_Demonic", "NS_HellPillar_Demonic"),
             ("NS_Bundle_Demonic", "NS_HellBurst_Demonic"),
-            # WAR'S SWORD: the arc and what it met; a thrust, its wound and the drops after it; a sword that flies, sticks and makes the foot drag.
-            ("NS_War_Cut", "NS_War_Nick"), ("NS_War_Thrust", "NS_War_Torn", "NS_War_Drops"), ("NS_War_Flies", "NS_War_Nick", "NS_War_Drags"),
+            # WAR'S SWORD: the arc and what it met, which since 2026-12-31 is the bundle of slivers where the blade meets the body and what the blow
+            # tears out of it; a thrust, its wound and the drops after it; a sword that flies, sticks and makes the foot drag.
+            ("NS_War_Cut", "NS_War_Sword_Bites", "NS_War_Sword_Struck"), ("NS_War_Sword_Dust", "NS_War_Sword_Bites", "NS_War_Sword_Struck"), ("NS_War_Thrust", "NS_War_Torn", "NS_War_Drops"), ("NS_War_Flies", "NS_War_Nick", "NS_War_Drags"),
             # Its Shield ploughs until the heap bursts, and the aura begins with a stamp and goes on as a beat.
             ("NS_War_Ploughs", "NS_War_Heaped"), ("NS_War_Jump", "NS_War_Beat"),
             # Its Warhammer: grit trembles or jumps until the floor slams up, and the boulder crumbles until it bursts. Its Greataxe saws until it turns.
@@ -214,6 +728,8 @@ def test_what_lies_under_a_form_runs_and_has_no_light(name):
     # ONLY THE THUD THROWS STONES. In the folds of Fold Space they lay about as round black dots, like errors (the coordinating session, 2026-12-30).
     stones = name == "NS_Void_Thud"
     assert any("falls" in spec for spec in emitters) == stones
+    # THE THUD'S DUST IS THE RECIPE'S since 2026-12-31: 18 single clouds as dark as the floor were "hardly seen", and one wave of simulated clouds
+    # was a clump of 0.9 m where the blow is 2 to 3 m wide in play.
     assert {spec["material"] for spec in emitters} == ({"MI_FX_Dust", "MI_FX_Chunk"} if stones else {"MI_FX_Dust"})
 
 

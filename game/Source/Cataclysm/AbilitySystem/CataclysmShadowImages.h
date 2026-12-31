@@ -11,6 +11,7 @@
 #include "CataclysmShadowImages.generated.h"
 
 class UPoseableMeshComponent;
+class USkeletalMeshComponent;
 class USphereComponent;
 struct FCataclysmHitDelivery;
 struct FCataclysmSkillUsedNotice;
@@ -119,6 +120,14 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UPoseableMeshComponent> Look;
+
+	/**
+	 * THE WHOLE PERSON, where the maker is a figure of the player's own (`CataclysmPlayerFigure::CopyOf`): the copy's body, which
+	 * its head, hair and clothes hang on. Made once. An afterimage keeps the pose it was made in; every mesh of a clone follows
+	 * the maker's body (the engine's leader pose), so it moves as its maker moves and nothing is copied at each step.
+	 */
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> OwnLook;
 };
 
 /**
