@@ -2,9 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-30 — The Void Staff's ball is a black hole, and its end stands between the struck body and the camera
+
+**SAID FIRST.** The end of the basic attack on an enemy it struck is not filmed yet, and neither is its light measured. Everything else named here was filmed on
+2026-12-30 and accepted by the coordinating session. This entry replaces what the next one says of the basic attack's core and of Crush's core.
+
+**The ball.** The torn core of the next entry was "a flat black star". The approved line is "a slow black ball in a ring of bent light", so it is a round black ball in a
+tilted, ragged disc of dust, whose far half is lifted over the ball as a torn arch. It ends as a point with five rays and one ripple of bent floor. Crush ends as the
+same ball, 45 cm wide and 95 cm over the floor. `tools/void_staff_texts.py` has every number beside what it does.
+
+**Crush does not break the floor.** Its cracks were filmed and read as dark scribbles, and a stone hung in the air. They went out and nothing takes their place.
+
+**No blow that landed ever showed the ball's end.** Its rows stood only for the moment `Arrive`, and `UCataclysmProjectileSkill::DrawWhereAShotBurst` leaves that out for a
+shot that struck somebody when the look is of one spot: the blow itself is to show it. No row for `Hit` did, so the flying ball vanished and the slime of every Void
+blow was all that was left. The end has a row for each of the two moments now, as the shots of Death's and the Demonic Staff have.
+
+**Where the end stands** (`FCataclysmSkillVisuals::BeforeTheBody`), the coordinating session's order but for the two judgements marked so:
+
+| What | Number | Why |
+|---|---|---|
+| The line | straight from the struck place to the camera | It covers the same spot of the picture wherever the enemy stands in it. |
+| How far | where that line leaves the body, and 40 cm more; at least 90 cm | The body is an upright cylinder of its collision's width and height, and the line leaves it through the side or the top. A judgement: "its radius and 40 cm" is measured level, and at sixty degrees a line has gone twice the radius when it leaves the side. |
+| At most | a third of the way to the camera | Nearer, it would come at the player. From 8 m this is still inside a body 350 cm wide and 430 cm high; from the 12 m of a boss fight it is outside. |
+| How large | as much smaller as it came nearer | It is as large on the screen as at the struck place: ball, disc, point, rays and ripple. |
+| The point | whole for 0.08 seconds, gone after 0.13 | In three pictures of thirty a second. Crush's keeps its 0.02 and 0.05. |
+| The light | 330 cm far, for 0.17 seconds, and brighter in the first 0.10 | In four pictures. A judgement: it stands about 1.8 m over the floor, where Crush's 150 cm would not reach the floor. An effect of its own, `NS_Void_GoesOut`, so that Crush's stays as it was accepted. |
+
+**What it does not do.** A shot that goes through an enemy shows its end on each one it strikes and flies on.
+
+**No other game was read for this.** The order said what each must be.
+
+---
+
 ## 2026-12-30 — The Void Staff's third round: broken black glass, pressed space, streams to the well's hole, and nothing with a line round it
 
-**SAID FIRST.** Written before its film. The looks were drawn first, in Blender under the dungeon's light and camera (`tools/dungeon_light.py`), the glass by the
+**SAID FIRST.** Written before its film; the basic attack and Crush's core changed again the same day (the entry above). The looks were drawn first, in Blender under the dungeon's light and camera (`tools/dungeon_light.py`), the glass by the
 material's own text and the other three worked out over that floor by theirs; how they look in the game is not judged yet and their cost is not measured.
 
 **Why.** The coordinating session, of the second round's film: three of the six attacks "look like stickers: a flat dark shape with an even bright line round

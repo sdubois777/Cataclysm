@@ -1451,16 +1451,17 @@ It bends the place itself.
 
 What is only the Staff's (`tools/generate_void_staff.py`, `tools/generate_shard_rain.py`; numbers in `docs/DECISIONS.md`, 2026-12-30):
 
-- **Nothing of the Staff has a line round it** (third round, 2026-12-30): no closed ring, no flat disc, no even bright edge. **The basic attack is a torn piece of nothing**: a dull
-  black core, 35 to 45 cm, that throws no light back. It is round where it flies to, and behind its edge tears into twelve unequal tongues that reach 4 to 12 cm,
-  pointed, and waver. Out of four of them grow threads, 5 cm thick at most where they begin and ending in a point, each longer than the last; two of them cross.
-  Before it lies one arc of light bent round its edge: a third of the way round, 1.5 cm thick at most, gone at both ends, broken twice, pale and never white.
-  Round it the floor is up to a fourth darker and bent toward it, as far as 60 cm from its middle, and that has no edge. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right
+- **Nothing of the Staff has a line round it** (third round, 2026-12-30): no closed ring, no flat disc, no even bright edge. **The basic attack is a black ball**, round, 35 to
+  40 cm, that throws no light back; a thin crescent of the floor round it is seen in its outer third, on the side the light comes from. Round it turns a ragged, tilted
+  disc of violet-grey dust with gaps in it. Its near half runs before the ball, and its far half is lifted over the ball's upper edge as a torn arch: the ring of bent
+  light. A loose tail of dust hangs 1.2 m behind it, and the floor round it is bent as far as 70 cm from its middle. **It ends by falling into itself**: it swells to
+  70 cm, all of it is pulled in and glows as it falls, and a point of violet-white light with five unequal rays is left for a tenth of a second, while one ripple
+  of bent floor runs 1.35 m outward, a violet light falls on the enemy and the floor, and low dust and crumbs jump out. All of that stands between the struck
+  body and the camera, so no body hides it. **The fold shows the floor that is there**, bent up into creases no higher than a knee, so it is right
   on every floor. Only the last 5 to 6 meters before you are creased, because you look there; dust runs along them, and nothing else lies about.
 - **Crush is a place where space is pressed together**, as wide as the blow: what is behind it is bent toward its middle and darker there, and it dissolves outward
   and where it meets the floor, so it is neither a ball nor a disc. As it closes, crumbs of the floor, dust and short dark streaks run into it. In the moment the blow
-  falls it is a dull black core of 40 to 60 cm over the middle, never round and torn into tongues, which hangs a fifth of a second; for the last 0.12 seconds
-  the same thin arc of bent light as the basic attack's lies on a third of its rim. Then dust is pressed out along the floor. **No Way Out's walls** rise at the blow's edge until it falls, no
+  falls the basic attack's black ball hangs a metre over the middle, 45 cm wide, and ends as that one does, with a ripple of 2.5 m. The floor under it stays whole. **No Way Out's walls** rise at the blow's edge until it falls, no
   higher than a hip. Then they run inward as low folds and stand up only in the last 2 meters, where they shut into one black sack for a fifth of a second, so they hide nobody before that. Their skin is black; violet lies only deep in its folds. From a trap or a gadget, which winds up for nothing, both are seen whole as the blow falls.
 - **Gravity Well's floor is wet slime that runs to the hole**: long narrow streams, nearly black, from the outside in, wider and closer together toward the hole,
   where they are one. Between them the floor stays seen; where a stream begins it thins out over a metre and a half, so the well has no edge. It flows, 1.5 m a
