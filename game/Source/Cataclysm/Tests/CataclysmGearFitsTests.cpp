@@ -81,6 +81,10 @@ namespace CataclysmGearFitsTest
 		{
 			return false;
 		}
+		// A MESH WRITTEN BY BLENDER CAN STAND A HUNDRED TIMES AS LARGE IN ITS FILE: its own root at rest carries the same hundred, which the bones
+		// of the body it follows in the game take away again. Here it is taken away by hand, or no gear lies near any skin.
+		const TArray<FTransform>& AtRest = Mesh->GetRefSkeleton().GetRefBonePose();
+		const float Larger = AtRest.IsEmpty() ? 1.0f : FMath::Max(static_cast<float>(AtRest[0].GetScale3D().X), UE_KINDA_SMALL_NUMBER);
 		const FSkeletalMeshLODRenderData& Level = Render->LODRenderData[0];
 		const FPositionVertexBuffer& Rest = Level.StaticVertexBuffers.PositionVertexBuffer;
 		const int32 First = Out.Middle.Num();
@@ -89,7 +93,7 @@ namespace CataclysmGearFitsTest
 		TArray<int32> From;
 		for (uint32 Point = 0; Point < Rest.GetNumVertices(); ++Point)
 		{
-			const FVector3f Where = Rest.VertexPosition(Point);
+			const FVector3f Where = Rest.VertexPosition(Point) / Larger;
 			int32* const Same = Known.Find(Where);
 			Of.Add(Same ? *Same : First + From.Num());
 			if (!Same)
@@ -112,7 +116,7 @@ namespace CataclysmGearFitsTest
 			{
 				if (Of.IsValidIndex(static_cast<int32>(Delta->SourceIdx)))
 				{
-					Out.By[End][Of[static_cast<int32>(Delta->SourceIdx)]] = Delta->PositionDelta;
+					Out.By[End][Of[static_cast<int32>(Delta->SourceIdx)]] = Delta->PositionDelta / Larger;
 				}
 			}
 		}
@@ -130,6 +134,18 @@ namespace CataclysmGearFitsTest
 			}
 		}
 		return !Out.Triangles.IsEmpty();
+	}
+
+	/** What was read, in words: how many points and triangles, and between which heights and widths they stand. */
+	inline FString Said(const FNet& Net)
+	{
+		FBox3f Box(ForceInit);
+		for (const FVector3f& Point : Net.Middle)
+		{
+			Box += Point;
+		}
+		return FString::Printf(TEXT("%d points, %d triangles, x %.1f to %.1f, y %.1f to %.1f, z %.1f to %.1f"), Net.Middle.Num(), Net.Triangles.Num(), Box.Min.X, Box.Max.X, Box.Min.Y,
+			Box.Max.Y, Box.Min.Z, Box.Max.Z);
 	}
 
 	/** Out of the net at each point. WHICH WAY ROUND a triangle is drawn is the engine's matter: `Turn` is told by `WhichWay`. */
@@ -167,6 +183,9 @@ namespace CataclysmGearFitsTest
 	{
 		TArray<int32> Points;
 		TArray<TArray<int32>> Near;
+		/** How many points of the skin are bare, and how many of them have gear within reach. */
+		int32 Bare = 0;
+		int32 InReach = 0;
 	};
 
 	inline FIntVector CellOf(const FVector3f& Where)
@@ -236,6 +255,7 @@ namespace CataclysmGearFitsTest
 			}
 		}
 		FAsked Out;
+		Out.Bare = Bare.Num();
 		for (const int32 Point : Bare)
 		{
 			const FVector3f Where = Skin.Middle[Point];
@@ -260,6 +280,7 @@ namespace CataclysmGearFitsTest
 				}
 			}
 			float Gap = 0.0f;
+			Out.InReach += Near.IsEmpty() ? 0 : 1;
 			if (!Near.IsEmpty() && GapAt(Where, Ways[Point], Gear, Gear.Middle, Near, Turn, Gap) && (bHead || Gap > 0.0f))
 			{
 				Out.Points.Add(Point);
@@ -274,6 +295,11 @@ namespace CataclysmGearFitsTest
 	{
 		const FAsked Asked = Ask(Skin, Outward(Skin, Skin.Middle, SkinTurn), Gear, GearTurn, NotBare, bHead);
 		OutAsked += Asked.Points.Num();
+		if (Asked.Points.IsEmpty())
+		{
+			Test.AddInfo(FString::Printf(TEXT("%s: %d points are bare, %d have gear within reach, none has any before it; the skin: %s; the gear: %s; turned %.0f"), *Who, Asked.Bare,
+				Asked.InReach, *Said(Skin), *Said(Gear), SkinTurn));
+		}
 		for (const float Weight : Places)
 		{
 			for (const float Muscle : Places)

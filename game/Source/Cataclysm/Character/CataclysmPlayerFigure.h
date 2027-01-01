@@ -107,7 +107,7 @@ namespace CataclysmPlayerFigure
 		NoHair,
 		/**
 		 * A closed helm: hair, brows, beard, lashes, eyes, teeth and the head's skin are not drawn. THE HEAD'S SECOND PLACE
-		 * `PlayerHeadSkin_Neck` (the neck's base and the shoulders' tops) STAYS, and goes with the body's place Neck as ever. A
+		 * `PlayerHeadSkin_Neck` (the shoulders' tops, the neck and the throat) STAYS, and goes with the body's place Neck as ever. A
 		 * head that has no such place is not cut for gear and is drawn whole.
 		 */
 		Nothing,
@@ -291,7 +291,7 @@ namespace CataclysmPlayerFigure
 	/**
 	 * Draws the places of a body's skin in `Places` no more (`SkinBit`), and every other place of its skin again: on every level of
 	 * detail, each of which has sections of its own. A material place that is no place of the skin is never touched. THE HEAD'S
-	 * MESH GOES WITH IT: a head cut for gear carries the neck's base and the shoulders' tops as `PlayerHeadSkin_Neck`, which is
+	 * MESH GOES WITH IT: a head cut for gear carries the shoulders' tops, the neck and the throat as `PlayerHeadSkin_Neck`, which is
 	 * hidden and drawn with the body's place Neck.
 	 */
 	CATACLYSM_API void HideSkin(USkeletalMeshComponent& Body, uint32 Places);

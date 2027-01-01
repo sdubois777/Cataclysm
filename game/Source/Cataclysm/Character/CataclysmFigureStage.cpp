@@ -45,11 +45,6 @@ static TAutoConsoleVariable<float> CVarCataclysmStageLight(
 	TEXT("Multiplies the three lamps on the figure of the character's stage (key, rim, fill); the hall behind it is not changed. 1 is as made."),
 	ECVF_Default);
 
-/** `Cataclysm.StageGearLight "20 8 2.6"`: the front panel, the side panel and the lamp on the wall of a picture's stage, in candelas. */
-static TAutoConsoleVariable<FString> CVarCataclysmStageGearLight(
-	TEXT("Cataclysm.StageGearLight"), TEXT(""),
-	TEXT("Three numbers, in candelas: the front panel, the side panel and the wall's lamp of the inventory's figure. Empty is as made."),
-	ECVF_Default);
 
 namespace CataclysmFigureStageMeasures
 {
@@ -501,7 +496,7 @@ ACataclysmFigureStage* ACataclysmFigureStage::ForAPicture(ACataclysmPlayerCharac
 	// AS LIGHT AND NOT AS SCREEN NUMBERS, in halves of a float: the interface lays the screen's brightness curve on once, as on every
 	// picture. In a picture of 8 bits it was laid on twice, and the figure had chalk skin; told not to, the engine's own noise of one
 	// step in 255 stood in the dark as coloured dots (`BackbufferQuantizationDithering`, PostProcessTonemap.cpp). 2026-12-31.
-	Capture->TextureTarget->InitCustomFormat(Dots.X, Dots.Y, PF_FloatRGBA, /*bInForceLinearGamma=*/true);
+	Capture->TextureTarget->InitCustomFormat(Dots.X * DotsToOne, Dots.Y * DotsToOne, PF_FloatRGBA, /*bInForceLinearGamma=*/true);
 	Capture->CaptureSource = ESceneCaptureSource::SCS_FinalToneCurveHDR;
 	Capture->bCaptureEveryFrame = false;
 	Capture->bCaptureOnMovement = false;
@@ -535,14 +530,6 @@ void ACataclysmFigureStage::LightTheGear()
 {
 	namespace Measures = CataclysmFigureStageMeasures;
 
-	float Candelas[] = {GearFrontCandelas, GearSideCandelas, BackdropCandelas};
-	TArray<FString> Given;
-	CVarCataclysmStageGearLight.GetValueOnGameThread().ParseIntoArrayWS(Given);
-	for (int32 Each = 0; Each < UE_ARRAY_COUNT(Candelas) && Given.Num() == UE_ARRAY_COUNT(Candelas); ++Each)
-	{
-		Candelas[Each] = FMath::Max(FCString::Atof(*Given[Each]), 0.0f);
-	}
-
 	// TWO PANELS, MOSTLY FOR WHAT SHINES: skin and cloth take a third of their light, so that the face keeps the look it was given.
 	const auto Hang = [this](const FVector& Stands, float WideCm, float Strength)
 	{
@@ -560,8 +547,8 @@ void ACataclysmFigureStage::LightTheGear()
 		Panel->CastShadows = false;
 		Panel->RegisterComponent();
 	};
-	Hang(FVector(280.0, -60.0, 150.0), 200.0f, Candelas[0]);
-	Hang(FVector(-140.0, 260.0, 150.0), 70.0f, Candelas[1]);
+	Hang(FVector(280.0, -60.0, 150.0), 200.0f, GearFrontCandelas);
+	Hang(FVector(-140.0, 260.0, 150.0), 70.0f, GearSideCandelas);
 
 	// A WALL OF THE HALL'S STONE, 3 m behind the figure, and its lamp, which stands behind the figure and never reaches it.
 	UStaticMeshComponent* const Wall = NewObject<UStaticMeshComponent>(this);
@@ -579,7 +566,7 @@ void ACataclysmFigureStage::LightTheGear()
 	Lamp->SetMobility(EComponentMobility::Movable);
 	Lamp->SetRelativeLocationAndRotation(Stands, (FVector(-310.0, 0.0, 120.0) - Stands).Rotation());
 	Lamp->IntensityUnits = ELightUnits::Candelas;
-	Lamp->Intensity = Candelas[2];
+	Lamp->Intensity = BackdropCandelas;
 	Lamp->LightColor = Measures::Cold.ToFColor(/*bSRGB=*/true);
 	Lamp->OuterConeAngle = 50.0f;
 	Lamp->InnerConeAngle = 0.0f;

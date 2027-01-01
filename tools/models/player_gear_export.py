@@ -259,6 +259,18 @@ def sets_of(look, work, sex: str, middle: list) -> dict:
     return out
 
 
+def layout(look, work, sex: str) -> dict:
+    """`sets_of` the pieces AS THE LOOK MADE THEM: the one layout for the pictures and for every net that reads them. `figure` moves the pieces
+    afterwards, and a piece that is longer then would get another rectangle than the one painted for it."""
+    return sets_of(look, work, sex, look.pieces(work, sex, MIDDLE))
+
+
+def nets_to_write(look, work, sex: str) -> dict:
+    """{slot: its net (`joined`)} as `meshes` writes them: the pieces where the figure wears them, each face's place from the layout."""
+    made, sets = figure(look, work, sex), layout(look, work, sex)
+    return {slot: joined(look, work, sex, made, sets, slot) for slot in SLOTS if any((slot, material) in sets for material in MATERIALS)}
+
+
 def names(look, slot: str, sex: str, material: str | None = None, kind: str | None = None) -> str:
     if material is None:
         return f"SKM_{look.NAME}_{slot}_{sex}"
@@ -370,8 +382,7 @@ def pictures(look, work: pathlib.Path, to: pathlib.Path) -> dict:
     to.mkdir(parents=True, exist_ok=True)
     told = {"look": look.NAME, "sexes": list(SEXES), "slots": list(SLOTS), "morphs": list(ENDS), "meshes": {}, "pictures": {}, "covers": {}}
     for sex in SEXES:
-        middle = look.pieces(work, sex, MIDDLE)
-        sets = sets_of(look, work, sex, middle)
+        sets = layout(look, work, sex)
         for slot in SLOTS:
             places = [material for material in MATERIALS if (slot, material) in sets]
             if places:
@@ -436,7 +447,7 @@ def carried(relief, plate_corners, plate_middle, plate_end):
 
 def drawn_skin(body, hides) -> np.ndarray:
     """The triangles of a middle body (`player_clothes_body.Body`) that the game draws under a whole set: without the body's
-    places in `hides`, and of the head only its neck where `hides` names the Head."""
+    places in `hides`, and of the head only shoulder tops, neck and throat where `hides` names the Head."""
     own = body.faces.max(axis=1) < body.of_body
     order = np.argsort(-body.weights, axis=1)[:, :8]
     place = skin_places.places_of(body.corners, body.faces[own], order, np.take_along_axis(body.weights, order, 1), body.bones, body.at, skin_places.CUTS[body.sex])
@@ -614,13 +625,8 @@ def meshes(look, work: pathlib.Path, to: pathlib.Path) -> None:
     to.mkdir(parents=True, exist_ok=True)
     total = {}
     for sex in SEXES:
-        made = figure(look, work, sex)
-        sets = sets_of(look, work, sex, made[MIDDLE])
-        tables = tables_of(look.skeleton(sex))
-        for slot in SLOTS:
-            if not any((slot, material) in sets for material in MATERIALS):
-                continue
-            net = joined(look, work, sex, made, sets, slot)
+        nets, tables = nets_to_write(look, work, sex), tables_of(look.skeleton(sex))
+        for slot, net in nets.items():
             bpy.ops.wm.read_factory_settings(use_empty=True)
             # THIS NAME ONLY: the engine leaves out a node called Armature and makes one more bone out of any other
             holder = bpy.data.objects.new("Armature", bpy.data.armatures.new("Armature"))
@@ -706,8 +712,7 @@ def stage(look, work: pathlib.Path, to: pathlib.Path, sex: str, slots: list, vie
 
     kit.fresh_scene()
     kit.use_graphics_card(samples=64)
-    made = {MIDDLE: look.pieces(work, sex, MIDDLE)}
-    sets = sets_of(look, work, sex, made[MIDDLE])
+    made, sets = {MIDDLE: look.pieces(work, sex, MIDDLE)}, layout(look, work, sex)
     m = player_set_bodies.read_places(work / f"{sex}_{MIDDLE}")
     corners, faces, _ = player_set_bodies.skin_of_build(m)
     kit.new_mesh("skin", corners, faces).data.materials.append(kit.plain("skin", (0.2, 0.17, 0.15), 0.7))

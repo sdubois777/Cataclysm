@@ -81,6 +81,12 @@ def test_the_iron_look_leaves_out_the_skin_the_game_hides_under_the_set():
     assert hidden | {"Head"} == set(iron.HIDES) and any("EWornHead::Nothing" in row for row in rows)
 
 
+def test_no_worn_piece_hides_the_neck():
+    """The head's place of that name holds the throat: hidden with a chest piece it leaves a hole under every helm."""
+    rows = FIGURE.with_suffix(".cpp").read_text(encoding="utf-8").split("const FWornMesh WornRows[]")[1].split("};")[0]
+    assert "ESkinPlace::Trunk" in rows and not re.search(r"ESkinPlace::Neck\b", re.sub(r"//.*", "", rows))
+
+
 def test_a_plate_goes_out_with_the_mail_under_it_and_its_rim_with_the_plate(monkeypatch):
     """Round, made-up bodies: the mail lies under the skin where two ends are added up, and the plate over it, stiff and round, under the mail."""
     radius = {"Middle": 10.0, "Weight_Low": 8.0, "Weight_High": 13.0, "Muscle_Low": 9.0, "Muscle_High": 12.0}
@@ -153,6 +159,30 @@ def test_what_was_made_on_an_older_skin_comes_along_and_the_helmet_stays():
         assert wide_of(was, 0)[0] == 11.5 and np.linalg.norm(made[which][0]["corners"][:, :2], axis=1) == pytest.approx(radius[which] + 0.5, abs=0.05)
         assert np.array_equal(made[which][1]["corners"], was[which][1]["corners"])
     assert wide_of(made, 2) == pytest.approx(10.6, abs=0.05) and made["Weight_Low"][2]["corners"] is None
+
+
+def test_a_body_that_grew_moves_the_pieces_and_no_place_in_their_pictures(monkeypatch):
+    """The pictures are painted for the pieces as the look made them. The iron chest's were read in other places once it had come along (2026-12-31)."""
+    radius = {"Middle": 10.0, "Weight_Low": 9.0, "Weight_High": 12.0, "Muscle_Low": 9.5, "Muscle_High": 12.0}
+    given = {"breast": ("plate", 1.5, 1.5), "collar": ("plate", 1.5, 1.5), "crest": ("plate", 1.5, 1.5)}
+    _, old = a_figure(radius, {})
+    _, grown = a_figure({which: wide + 3.0 for which, wide in radius.items()}, {})
+    monkeypatch.setattr(written, "drawn_skin", lambda body, hides: body.faces)
+
+    def pieces(work, sex, which):
+        some = a_figure(radius, given)[0][which]
+        for piece, bone, tall in zip(some, ("spine_03", "neck_01", "head"), (1.0, 0.5, 0.8), strict=True):        # what hangs on the head stays as it is
+            piece.update(bone=bone, material="Gear_Solid", corners=piece["corners"] * (1.0, 1.0, tall))
+        return some
+
+    def nets(today: dict) -> dict:
+        return written.nets_to_write(types.SimpleNamespace(
+            NAME="Round", SIDES={}, SIDE=4096, pieces=pieces, fitted_on=lambda sex, which: old[which], body=lambda sex, which: today[which],
+            weights=lambda sex, some: (["head"], [np.ones((len(piece["corners"]), 1)) for piece in some])), None, "Man")["Chest"]
+
+    stays, grew = nets(old), nets(grown)
+    assert np.linalg.norm(grew["points"]["Middle"] - stays["points"]["Middle"], axis=1).max() > 2.5
+    assert np.array_equal(grew["corners"], stays["corners"]) and np.abs(grew["uv"] - stays["uv"]).max() < 1e-12
 
 
 def test_a_picture_and_a_mesh_are_named_by_look_slot_and_sex():

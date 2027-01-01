@@ -1153,7 +1153,7 @@ namespace CataclysmPlayerFigure
 	void HideSkin(USkeletalMeshComponent& Body, const uint32 Places)
 	{
 		HideSkinOn(Body, Places, BodySkinPlace);
-		// THE HEAD'S MESH CARRIES THE NECK'S BASE AND THE SHOULDERS' TOPS as a skin place of its own, `PlayerHeadSkin_Neck`, which goes
+		// THE HEAD'S MESH CARRIES THE SHOULDERS' TOPS, THE NECK AND THE THROAT as a skin place of its own, `PlayerHeadSkin_Neck`, which goes
 		// with the body's place Neck. A head with the one place `PlayerHeadSkin` has no such place and is drawn whole.
 		const AActor* const Owner = Body.GetOwner();
 		if (USkeletalMeshComponent* const Head = Owner ? HeadOf(*Owner, Body) : nullptr)

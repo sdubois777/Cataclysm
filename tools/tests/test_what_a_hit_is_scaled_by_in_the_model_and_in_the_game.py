@@ -177,7 +177,8 @@ def test_the_game_keeps_the_rolled_depth_apart_from_what_an_upgrade_moved(
             "Spec.LeastFloors, Spec.MostFloors));")
     kept = "const int32 Rolled = Dungeon.Floors;"
     # HELD AT HALF THE ROLLED DEPTH SINCE 2026-12-30 (`FewestFloorsFor`); at one floor until then.
-    moved = "Dungeon.Floors = FMath::Max(FewestFloorsFor(Rolled), Dungeon.Floors + Deeper - Shallower);"
+    # AND IN A FUNCTION OF ITS OWN SINCE 2026-12-31, which a dungeon that stands on the map asks again when the tree or its city changes.
+    moved = "Dungeon.Floors = UpgradedFloors(Rolled, ECataclysmDungeonSubType::None, &City);"
     stored = "Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;"
     marks = (roll, kept, moved, stored)
     for mark in marks + ("ECataclysmCityUpgradeEffect::DungeonFloorsMore",
@@ -185,6 +186,9 @@ def test_the_game_keeps_the_rolled_depth_apart_from_what_an_upgrade_moved(
         assert code.count(mark) == 1, (
             f"CataclysmSurge.cpp holds {mark!r} {code.count(mark)} times; "
             "this check expects one. " + WHEN_THE_GAME_CHANGES)
+    held = code[code.index("int32 UCataclysmSurgeScheduler::UpgradedFloors("):]
+    assert "return FMath::Max(Fewest, StartingDepth + Moved);" in held[:held.index("float UCataclysmSurgeScheduler::WalkDaysAsMade(")], (
+        "UpgradedFloors no longer holds a dungeon at half its starting depth. " + WHEN_THE_GAME_CHANGES)
     places = [code.index(mark) for mark in marks]
     assert places == sorted(places), (
         "MakeDungeon no longer rolls the depth, keeps it, applies the city's "
@@ -206,7 +210,7 @@ def test_the_game_keeps_the_rolled_depth_apart_from_what_an_upgrade_moved(
     assert code.count("Dungeon.UpgradeFloors = Dungeon.Floors - Natural;") == 1, (
         "MakeFallenCityDungeon no longer keeps the tree's floors apart from its "
         "natural depth. " + WHEN_THE_GAME_CHANGES)
-    assert "Dungeon.UpgradeFloors = Deeper - Shallower" not in code, (
+    assert "Dungeon.UpgradeFloors = Moved" not in code, (
         "UpgradeFloors is taken before the clamp at one floor, so a clamped "
         "dungeon's hit is no longer sized by the floors it rolled.")
 
@@ -229,12 +233,16 @@ def test_in_the_game_the_walk_and_the_timer_still_read_the_total_floors(
     code = surge_code_without_the_boss()
 
     stored = code.index("Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;")
-    walk = "Dungeon.Floors * UCataclysmDayClock::DaysPerFloor"
+    # THE WALK IN A FUNCTION OF ITS OWN SINCE 2026-12-31, as a dungeon that stands on the map asks it again (`FollowTheUpgrades`).
+    walk = "Dungeon.WalkDays = WalkDaysAsMade(Dungeon.Floors, Dungeon.SubType, City);"
+    per_floor = "Floors * UCataclysmDayClock::DaysPerFloor"
+    worked = code[code.index("float UCataclysmSurgeScheduler::WalkDaysAsMade("):]
+    worked = worked[:worked.index("float UCataclysmSurgeScheduler::SpawnWeightFor(")]
     timer = "UCataclysmDayClock::ResolveDaysFor(Dungeon.Floors)"
-    assert code.count(walk) == 2, (
-        f"MakeDungeon works the walk from {walk!r} {code.count(walk)} times "
-        "and two were read on 2026-10-13: a Cow Level and every other "
-        "dungeon. " + WHEN_THE_GAME_CHANGES)
+    assert code.count(walk) == 1 and worked.count(per_floor) == 2, (
+        f"MakeDungeon works the walk from {walk!r} {code.count(walk)} times, and WalkDaysAsMade "
+        f"reads {per_floor!r} {worked.count(per_floor)} times; two were read on 2026-10-13: a Cow "
+        "Level and every other dungeon. " + WHEN_THE_GAME_CHANGES)
     assert code.count(timer) == 1, WHEN_THE_GAME_CHANGES
     assert code.index(walk) > stored and code.index(timer) > stored, (
         "The walk or the timer is worked before the city's floor upgrades "

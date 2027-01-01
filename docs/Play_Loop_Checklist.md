@@ -265,6 +265,12 @@ The days away are the two numbers after "while away, days": 12 days in the examp
   day, under the branch ("Within 5 days, 1 dungeon's timer runs out: ..."), and the second says what the days did
   ("Meanwhile, days 20 to 25: dungeons resolved: ...").
 
+- **Dungeons already on the map change with the tree** (2026-12-31). When a point you buy or a respec changes how many
+  floors dungeons have, or a run is loaded whose dungeons were made under another tree, the map shows the new floors and
+  days at once, and the log names each dungeon that changed by its number. The run's first seconds may say it too:
+
+  `PLAY LOOP: 2 standing dungeons follow the upgrades held now: 3 has 12 floors and 41 days left, 7 has 9 floors and 30 days left`
+
 - **A centre capstone's choice is not reached in one session**: the first, Foundations of the Empire, opens at 25
   points spent in the tree. When it has, click it in the fifth list entry, "The centre", then one of the three options
   the list shows in its place:

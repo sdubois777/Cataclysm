@@ -76,12 +76,14 @@ LINEN = {
     "Woman": {"shirt's neck slit, lowest": 133.7, "shirt's armholes, lowest": 129.6, "shirt's hem, highest": 100.9, "trousers' upper edge": 110.0, "trousers' ends": 39.5,
               "wraps' upper edge, lowest": 39.3, "wraps close round the leg from": 10.0, "crotch": 83.6, "knee joint": 50.3},
 }
-#: THE HEAD'S MESH HOLDS THE NECK, ITS BASE AND THE SHOULDERS' TOPS. Its skin under the neck fitting line is a place of its own, so
-#: that a later chest piece with a collar or a shoulder piece can hide it: the name of the head's skin place with `_Neck` behind
-#: it (the game puts the head's skin on every place whose name holds `PlayerHeadSkin`). The neck fitting line lies NECK_LINE_OVER
-#: cm over the joint neck_01 (`gear_line.md`: a chest piece's collar ends on it); the cut lies NECK_INSIDE cm under it.
+#: THE HEAD'S MESH HOLDS THE NECK, ITS BASE AND THE SHOULDERS' TOPS. Shoulder tops, neck and throat are a place of their own, the one a
+#: closed helm leaves drawn: the name of the head's skin place with `_Neck` behind it (the game puts the head's skin on every place
+#: whose name holds `PlayerHeadSkin`). IT REACHES NECK_UP_TO cm over the joint neck_01 on every level, because a closed head piece
+#: ends at most 7 cm over that joint: a place that ended under the collar's line left a hole between a shirt and the helm (the
+#: coordinator, 2026-12-31). So NO WORN PIECE HIDES THE PLACE NECK: the throat would go with it. The neck fitting line lies
+#: NECK_LINE_OVER cm over the joint (`gear_line.md`: a chest piece's collar ends on it).
 HEAD_NECK = "PlayerHeadSkin_Neck"
-NECK_LINE_OVER, NECK_INSIDE, NECK_CORNER = 2.0, 2.5, 1.0
+NECK_LINE_OVER, NECK_UP_TO = 2.0, 8.0
 #: How far a corner is drawn in towards its triangle's middle when a coarser level asks which places a triangle reaches into.
 NEAR_A_CORNER = 0.25
 EVENED_ROUNDS = 400         # at most so many rounds of giving a triangle that stands out to the place it stands in; it ends when a round changes nothing
@@ -310,14 +312,12 @@ def places_from_above(points: np.ndarray, corners: np.ndarray, fine_points: np.n
 def head_neck(points: np.ndarray, corners: np.ndarray, skin: np.ndarray, neck_01_high: float) -> np.ndarray:
     """(triangles,) of yes or no: which triangles of a head's mesh are its neck, on any level. `skin` says which triangles are the
     head's skin (not eyes, teeth or lashes); `points` are the middle body's head at rest, `neck_01_high` the height of the joint
-    neck_01. A triangle is the neck's when its middle lies under the cut and no corner of it reaches NECK_CORNER cm under the neck
-    fitting line: a coarse level's large triangles then never carry the neck's place up to the line a collar ends on."""
+    neck_01. A triangle is the neck's when ANY corner of it lies under NECK_UP_TO: a coarse level's large triangles then leave no gap under
+    that height, and reach past it only where the helm is. What lies as low without hanging together with it, as the mouth's floor, is the head's."""
     own = np.flatnonzero(skin)
-    high = points[corners[own]][:, :, 2]
-    line = neck_01_high + NECK_LINE_OVER
-    labels, _ = evened((high.mean(axis=1) < line - NECK_INSIDE).astype(np.int64), corners[own], points)
+    labels, _ = evened((points[corners[own]][:, :, 2].min(axis=1) < neck_01_high + NECK_UP_TO).astype(np.int64), corners[own], points)
     neck = np.zeros(len(corners), bool)
-    neck[own] = (labels == 1) & (high.max(axis=1) < line - NECK_CORNER)
+    neck[own] = labels == 1
     return neck
 
 

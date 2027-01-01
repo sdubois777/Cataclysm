@@ -70,6 +70,9 @@ gear had been made: the shirt let skin through on other faces with both sliders 
 5. **Where cloth or mail and a plate cross, the one that nobody misses gives way.** In the iron set the trousers go in under the thigh, knee, shin and
    waist plates and under the skirt, the skirt under the waist plates, and the mail under the collar, by 1.5 cm at the most; the skin below
    them is never drawn.
+6. **Under a closed helm the throat is drawn too.** The head's place `PlayerHeadSkin_Neck` ended under the collar's line, so between a shirt and
+   the helm there was a hole. It now holds shoulder tops, neck and throat up to 8 cm over the joint `neck_01`, on all 29 heads and every level
+   of detail; a closed head piece ends at most 7 cm over that joint. No worn piece hides the place Neck any more, and a test says so.
 
 **Measured** on the made files, nine mixes of the two sliders at -1, 0 and +1, on faces A, B, F and M of both sexes; after it on all 29 (the men with face C's shoulder tops). The most points of bare skin more than 0.1 cm
 out of what covers them at any one mix, and the deepest of them at any mix, before and after:
@@ -425,8 +428,8 @@ are, so a body that hides nothing shows no line.
 
 **The names**, the same on both sexes, all five bodies of the sliders and every level of detail, in this order:
 `PlayerBodySkin_Neck`, `_Chest`, `_Trunk`, `_Hips`, `_UpperArms`, `_Forearms`, `_Wrists`, `_Hands`, `_Thighs`, `_Knees`, `_Shins`, `_Feet`.
-The head's mesh holds the neck, its base and the shoulders' tops; its skin under the neck fitting line is `PlayerHeadSkin_Neck`, the head's
-last place. The game puts the body's skin on every place whose name holds `PlayerBodySkin` and the head's on every one that holds
+The head's mesh holds the neck, its base and the shoulders' tops; these three, up to 8 cm over the joint `neck_01`, are
+`PlayerHeadSkin_Neck`, the head's last place. The game puts the body's skin on every place whose name holds `PlayerBodySkin` and the head's on every one that holds
 `PlayerHeadSkin`, and hides a place by the part of its name behind the underscore (`CataclysmPlayerFigure`).
 
 **Where the cuts lie** (`tools/models/player_skin_places.py`, `CUTS`; cm over the soles on the middle body, man / woman): chest to trunk
@@ -442,8 +445,8 @@ edge lies on the cut between Knees and Shins, so the shins stay drawn under them
 **The fitting line for a chest piece.** A later chest piece that hides Trunk must reach down past the cut between Trunk and Hips. On the
 middle body that cut's line lies between 101.7 and 104.0 (man) and between 106.2 and 106.9 (woman), so the piece reaches z 101.5 / 106.0
 there at the least; the cut's own note asks for 2 cm past its number (100.7 / 104.5), because the thinnest body's waist skin lies 3.4 cm
-higher. A collar or a shoulder piece that hides the head's neck ends on the neck fitting line, 2 cm over the joint `neck_01`; the cut lies
-2.5 cm under it.
+higher. A collar ends on the neck fitting line, 2 cm over the joint `neck_01`. No worn piece hides the place Neck (changed later the same
+day: the head's neck ended 0.5 cm under that line until then, and a closed helm over a shirt left a hole).
 
 **The import names the places itself.** The first import brought both bodies' first place in as `PlayerBodySkin` and `PlayerBodySkin_021`
 though the files name it `PlayerBodySkin_Neck`: the engine kept the name the place had before the cut. The import now gives a body's

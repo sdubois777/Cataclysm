@@ -188,13 +188,14 @@ def test_every_forge_question_warns_and_every_forge_craft_done_says_what_its_day
 
 
 def test_each_respecs_two_presses_warn_and_then_tell() -> None:
-    for path, signature, respec, tell in (
-            (TREE_WIDGET, "bool UCataclysmEmpireTreeWidget::PressRespec()", "UCataclysmGameInstance::RespecEmpireTree(",
-             "LastRefusal = UCataclysmGameInstance::CapitalDaysAccountIn(Context());"),
-            (BUILD_RESPEC, "bool FCataclysmRespecButton::Press(", "FCataclysmBuildRespec::Respec(",
-             "OutSaid = UCataclysmGameInstance::CapitalDaysAccountIn(State);")):
+    # THE EMPIRE TREE'S ASKS WITH THE TIMERS AN EMPTY TREE LEAVES, since 2026-12-31: its days pass after every point is back.
+    for path, signature, warn, respec, tell in (
+            (TREE_WIDGET, "bool UCataclysmEmpireTreeWidget::PressRespec()", "UCataclysmEmpireMapLayout::TimersRunningOutTextUnder(",
+             "UCataclysmGameInstance::RespecEmpireTree(", "LastRefusal = UCataclysmGameInstance::CapitalDaysAccountIn(Context());"),
+            (BUILD_RESPEC, "bool FCataclysmRespecButton::Press(", "UCataclysmEmpireMapLayout::TimersRunningOutText(",
+             "FCataclysmBuildRespec::Respec(", "OutSaid = UCataclysmGameInstance::CapitalDaysAccountIn(State);")):
         text = body(code(path), signature)
-        warned = text.find("UCataclysmEmpireMapLayout::TimersRunningOutText(")
+        warned = text.find(warn)
         respecced = text.find(respec)
         told = text.find(tell)
         assert -1 not in (warned, respecced, told), (

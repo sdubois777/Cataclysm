@@ -96,7 +96,9 @@ def test_both_makers_of_a_dungeon_hold_its_floors_at_half_its_starting_depth() -
     assert ("SubType == ECataclysmDungeonSubType::CowLevel ? StartingDepth : FewestFloorsFor(StartingDepth)") in moved, moved
     assert "return FMath::Max(Fewest, StartingDepth + Moved);" in moved, moved
     run = code(SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.cpp")
-    standing = body(run, "TArray<int32> UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades()")
+    each = body(run, "TArray<int32> UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades()")
+    assert "FollowTheUpgrades(Dungeon)" in each, each
+    standing = body(run, "bool UCataclysmEmpireRun::FollowTheUpgrades(FCataclysmDungeon& Dungeon)")
     assert "Surges->UpgradedFloors(Starting, Dungeon.SubType, City)" in standing, standing
     assert "if (Dungeon.Floors < (bCowLevel ? Had : UCataclysmSurgeScheduler::FewestFloorsFor(Had)))" in standing, (
         "a dungeon made before the limit no longer keeps its floors")

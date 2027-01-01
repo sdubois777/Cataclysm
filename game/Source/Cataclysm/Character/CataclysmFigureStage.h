@@ -104,6 +104,10 @@ public:
 	/** The picture is drawn this often a second; the figure only breathes, and its cost is halved by it at 60. */
 	static constexpr float PicturesASecond = 30.0f;
 
+	/** How many dots each way a picture has for one that is shown: the interface makes one of four. At one for one the thin gold lines of
+	 *  the iron set were rows of dots, for nothing smooths the edges in a capture of light (2026-12-31). */
+	static constexpr int32 DotsToOne = 2;
+
 	/** Makes the figure look like `Look`, brought into its limits. May be called with every move of a slider. */
 	void Show(const FCataclysmCharacterLook& Look);
 
