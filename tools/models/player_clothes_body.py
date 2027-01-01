@@ -15,6 +15,9 @@ BODIES = pathlib.Path("C:/pc1_shots/bodies/game")
 SEXES = ("Man", "Woman")
 MIDDLE = "Middle"
 ENDS = ("Weight_Low", "Weight_High", "Muscle_Low", "Muscle_High")
+#: THE MAN NEW GEAR IS FITTED ON, since 2026-12-31, 17:00: `body_Man_<which>.npz`, five files, with the shoulder tops all sixteen men have now. The
+#: older `body_Man_*.npz` in the looks' work folders have the first man's own, up to 4 cm from them; the women's are as they were.
+NEW_MAN = pathlib.Path("C:/cl1_shots/new_man")
 ARM = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
 
 
@@ -101,6 +104,11 @@ class Body:
     @property
     def trunk(self):
         return self.arm < 0.5
+
+
+def body_now(folder, sex: str, which: str) -> Body:
+    """The body as the game has it today: the man out of `NEW_MAN`, the woman out of the look's own work folder."""
+    return Body(NEW_MAN if sex == "Man" else folder, sex, which)
 
 
 def normals_of(corners, faces):

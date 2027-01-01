@@ -18,7 +18,7 @@ wrapper does not kill Unreal Build Accelerator's detached compile workers.
 WHERE IT PACKAGES FROM, AND TO. Always from the MAIN checkout, the one git
 names as the common directory's parent (C:\\Projects\\Cataclysm on the owner's
 machine), whichever worktree this script is run from. The art packs (Paragon*,
-Wraith, Lich, Medieval_Weapons and the rest) are gitignored and exist only
+Wraith, Lich and the rest) are gitignored and exist only
 there; a worktree cooked would be a game with no creatures in it. The package
 goes to `<main checkout>/Packaged`, and the game is `Packaged/Windows/Cataclysm.exe`.
 
@@ -31,7 +31,7 @@ one. Without that, every repackage would delete the owner's characters.
 
 WHAT IS COOKED. The cooker cooks the maps it is told to and what they reference.
 This game loads most of its art by a path written as text -- `TEXT("/Game/Wraith/
-Mesh/SK_Wraith.SK_Wraith")` in C++, `/Game/Medieval_Weapons/...` in
+Mesh/SK_Wraith.SK_Wraith")` in C++, `/Game/Models/Weapons/...` in
 game/Data/WeaponMeshes.csv -- and the cooker cannot follow text. So
 game/Config/DefaultGame.ini lists the folders those paths point into, under
 `DirectoriesToAlwaysCook`, and the maps the game opens under `MapsToCook`.

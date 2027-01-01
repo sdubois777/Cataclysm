@@ -794,6 +794,21 @@ bool FCataclysmSaveLoad::LookOf(const FGuid& CharacterId, int32 UserIndex, FCata
 	return true;
 }
 
+bool FCataclysmSaveLoad::WornBasesOf(const FGuid& CharacterId, int32 UserIndex, TArray<FName>& OutBases, FString& OutWhy)
+{
+	const UCataclysmCharacterSave* Record = CharacterRecordForItsLook(CharacterId, UserIndex, OutWhy);
+	if (!Record)
+	{
+		return false;
+	}
+	OutBases.Reset();
+	for (const FCataclysmWornItem& Worn : Record->WornGear)
+	{
+		OutBases.Add(Worn.Item.Base);
+	}
+	return true;
+}
+
 bool FCataclysmSaveLoad::ChangeLook(const FGuid& CharacterId, const FCataclysmCharacterLook& Look, int32 UserIndex, FString& OutWhy)
 {
 	UCataclysmCharacterSave* Record = CharacterRecordForItsLook(CharacterId, UserIndex, OutWhy);

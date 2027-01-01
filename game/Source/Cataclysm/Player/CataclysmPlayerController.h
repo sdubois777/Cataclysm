@@ -610,6 +610,15 @@ public:
 	 */
 	ECataclysmWearResult RightPressOnCarriedCell(ACataclysmPlayerCharacter* Wearer, int32 Carried);
 
+	/** Whether the inventory is open with a piece on the cursor: every left press is the inventory's then, on the panel or beside it. */
+	bool HoldsAPieceOnTheCursor() const;
+
+	/**
+	 * What a left press does with the piece on the cursor where it hits no cell and no slot: beside the panel it falls on the floor
+	 * in front of the character, on the panel it stays on the cursor. Reports the press. Public for the reason above.
+	 */
+	ECataclysmWearResult LetGoOfThePiece(ACataclysmPlayerCharacter& Holder);
+
 	/**
 	 * The cursor's place on screen and the character it is acting on, or
 	 * false when there is no open screen, no cursor or no pawn.
@@ -634,6 +643,9 @@ public:
 	 * what was asked takes the line away.
 	 */
 	void ReportInventoryPress(ECataclysmWearResult Result) const;
+
+	/** The same for a press that can be refused for want of room: the piece and the gear slot it was about, to name what has no room. */
+	void ReportInventoryPress(ECataclysmWearResult Result, int32 CarriedSlot, ECataclysmGearSlot GearSlot) const;
 
 	/**
 	 * Asks, on the choice panel, before the item in this carried cell is put on past this tier's Consumption

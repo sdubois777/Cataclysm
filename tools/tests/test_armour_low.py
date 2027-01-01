@@ -91,3 +91,32 @@ def test_cloth_that_stands_outside_a_leg_plate_is_laid_under_it():
     laid, count = low.under_plates(m, outside, made)
     assert count == 1 and np.allclose(laid[1], outside[1])
     assert np.linalg.norm(laid[0] - limb.at(0.6, 20.0, 0.0)) < low.CUISSE[4] + 0.45 - low.PRESSED + 0.3
+
+
+def test_a_skirt_that_stands_through_a_waist_lame_is_laid_under_it():
+    m = places()
+    net = low.skirt_net(m)
+    # A LAME TIGHTER THAN THE SKIRT: a ring 0.5 cm inside the skirt's first row, from above it to just above its second row.
+    turns = 2 * np.pi * np.arange(40) / 40
+    far = float(np.hypot(net[:, 0, 0], net[:, 0, 1]).min()) - 0.5
+    ring = np.stack([np.stack((far * np.sin(turns), -far * np.cos(turns), np.full(40, z)), 1) for z in (net[0, 1, 2] + 0.4, net[0, 0, 2] + 3.0)], 1)
+    corners, faces = player_armour.grid(ring, True)
+    lame = {"name": "fauld lame 3", "kind": "plate", "corners": corners, "faces": faces}
+    laid, count, most = low.under_lames(m, net, [lame])
+    assert count >= 2 * low.SKIRT_TURNS - 4 and 0.5 < most < 3.0             # the first row, and the second, which hangs just under the rim
+    assert np.hypot(laid[:, :2, 0], laid[:, :2, 1]).max() <= far - 0.3 + 1e-6      # at least 0.3 under the lame
+    assert np.array_equal(laid[:, 2:], net[:, 2:]) and np.array_equal(laid[..., 2], net[..., 2])      # the free rows hang as they hung, and no point changes its height
+    assert low.under_lames(m, net, [])[1] == 0
+
+
+def test_the_iron_shoe_s_closed_toe_and_heel_look_out_of_it():
+    """The engine shades a face that looks inward black: there was a hole at the toe of every boot (2026-12-31)."""
+    for side in ("left", "right"):
+        shoe = pieces(places())[f"sabaton {side} foot"]
+        caps = [face for face in shoe["faces"] if len(face) > 4]
+        assert len(caps) == 2
+        middle = shoe["corners"].mean(axis=0)
+        for face in caps:
+            points = shoe["corners"][list(face)]
+            across = sum(np.cross(points[k] - points[0], points[k + 1] - points[0]) for k in range(1, len(points) - 1))
+            assert across @ (points.mean(axis=0) - middle) > 0, (side, points.mean(axis=0))

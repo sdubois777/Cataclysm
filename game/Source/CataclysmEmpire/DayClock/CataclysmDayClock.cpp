@@ -103,6 +103,44 @@ bool UCataclysmDayClock::SetFloors(int32 DungeonId, int32 Floors)
 	return true;
 }
 
+bool UCataclysmDayClock::ChangeDepth(int32 DungeonId, int32 Floors)
+{
+	FCataclysmDungeonTimer* Timer = Timers.FindByPredicate(
+		[DungeonId](const FCataclysmDungeonTimer& Candidate)
+		{
+			return Candidate.DungeonId == DungeonId;
+		});
+
+	if (Timer == nullptr)
+	{
+		return false;
+	}
+
+	// THE EXACT FIGURE, WHILE THE WHOLE ONE IS STILL THE DAY IT ROUNDS TO, or the least, which holds it up.
+	const auto ExactOf = [](float Exact, float Now, float Least)
+	{
+		return Exact > Least - 1.0f && FMath::Max(Least, FMath::RoundToFloat(Exact)) == Now ? Exact : Now;
+	};
+	const float Before = ExactOf(Timer->ExactResolveDays, Timer->ResolveDays, 1.0f);
+	const float After = Before * ResolveDaysFor(FMath::Max(1, Floors)) / ResolveDaysFor(Timer->Floors);
+
+	// THE SHARE LEFT COUNTS THE TREE'S DAYS ON TOP, which no depth changes: while they keep a dungeon standing its own
+	// figure is at nought or below, and that is not run out. One that has run out stays so: the tree can have lost them.
+	const float OnTop = ResolveBonusDaysFor(DungeonId);
+	if (Timer->DaysUntilResolve + OnTop > 0.0f)
+	{
+		const float Tomorrow = FMath::CeilToFloat(1.0f - OnTop);
+		const float Left = ExactOf(Timer->ExactDaysUntilResolve, Timer->DaysUntilResolve, Tomorrow);
+		Timer->ExactDaysUntilResolve = (Left + OnTop) * (After + OnTop) / (Before + OnTop) - OnTop;
+		Timer->DaysUntilResolve = FMath::Max(Tomorrow, FMath::RoundToFloat(Timer->ExactDaysUntilResolve));
+	}
+	Timer->ExactResolveDays = After;
+	Timer->ResolveDays = FMath::Max(1.0f, WholeDays(After));
+	Timer->Floors = FMath::Max(1, Floors);
+
+	return true;
+}
+
 const FCataclysmDungeonTimer* UCataclysmDayClock::FindTimer(int32 DungeonId) const
 {
 	return Timers.FindByPredicate(

@@ -306,8 +306,7 @@ ACataclysmPlayerCharacter::ACataclysmPlayerCharacter()
 
 	WeaponSlots = CreateDefaultSubobject<UCataclysmWeaponSlotsComponent>(TEXT("WeaponSlots"));
 
-	// WHAT THE CHARACTER CARRIES. 48 slots, fixed by the design, and
-	// empty until something picks a drop up.
+	// WHAT THE CHARACTER CARRIES: a bag of 20 by 12 cells, empty until something picks a drop up.
 	Inventory = CreateDefaultSubobject<UCataclysmInventoryComponent>(TEXT("Inventory"));
 
 	// WHAT THE CHARACTER IS WEARING. Issue #828. Empty until something is
@@ -402,8 +401,8 @@ void ACataclysmPlayerCharacter::RefreshWeaponMeshes()
 	{
 		RightHandWeapon->SetStaticMesh(nullptr);
 		LeftHandWeapon->SetStaticMesh(nullptr);
-		UCataclysmWhipRopeComponent::Dress(*RightHandWeapon, /*bHoldsAWhip=*/false);
-		UCataclysmWhipRopeComponent::Dress(*LeftHandWeapon, /*bHoldsAWhip=*/false);
+		UCataclysmWhipRopeComponent::Dress(*RightHandWeapon, NAME_None);
+		UCataclysmWhipRopeComponent::Dress(*LeftHandWeapon, NAME_None);
 		return;
 	}
 
@@ -451,7 +450,7 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 			// hand, or the character goes on holding a weapon it no longer has
 			// while every number says otherwise.
 			Hand.Value->SetStaticMesh(nullptr);
-			UCataclysmWhipRopeComponent::Dress(*Hand.Value, /*bHoldsAWhip=*/false);
+			UCataclysmWhipRopeComponent::Dress(*Hand.Value, NAME_None);
 			continue;
 		}
 
@@ -486,11 +485,11 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
 		// AS LARGE AS IT WAS MADE ON A FIGURE OF ANY HEIGHT: a body `CataclysmPlayerFigure::Dress` made taller would make the
 		// weapon larger and hold it farther from the hand. Nothing changes on a body nobody dressed.
-		const FTransform Grip = UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale);
+		const FTransform Grip = UCataclysmWeaponMeshes::GripFor(Table, Worn->Base, Scale, /*bInTheLeftHand=*/Hand.Value == LeftHand);
 		const USkeletalMeshComponent* const Holder = Cast<USkeletalMeshComponent>(Hand.Value->GetAttachParent());
 		Hand.Value->SetRelativeTransform(Holder ? CataclysmPlayerFigure::HeldAtItsOwnSize(*Holder, Grip) : Grip);
 		// A WHIP'S LASH FALLS TO THE FLOOR AND DRAGS. The coil stays the hand's model and is not drawn. The owner, 2026-12-25.
-		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh && UCataclysmWhipRopeComponent::IsAWhip(Worn->Base));
+		UCataclysmWhipRopeComponent::Dress(*Hand.Value, WeaponMesh ? Worn->Base : FName(NAME_None));
 	}
 }
 
@@ -1378,7 +1377,8 @@ void ACataclysmPlayerCharacter::WearLook()
 	{
 		return;
 	}
-	CataclysmPlayerFigure::Dress(*this, *Body, State->GetLook());
+	// IN WHAT IT HAS ON: each worn item's base shows its piece, and a slot that shows none the linen (`CataclysmPlayerFigure::ShownFor`).
+	CataclysmPlayerFigure::Dress(*this, *Body, State->GetLook(), CataclysmPlayerFigure::WornOf(CataclysmPlayerFigure::BasesWornBy(Equipment)));
 	bWearsALook = true;
 	// A DEATH AND COMING BACK EACH MAKE THE BODY'S POST-PROCESS INSTANCE ANEW. The new one reads off the body whose it is and how
 	// much is on it (`CataclysmPlayerFigure::ReadOff`), so nothing is bound to that here.
@@ -4103,6 +4103,9 @@ void ACataclysmPlayerCharacter::OnEquipmentChanged()
 	// is asked no more.
 	FillTheHand();
 	FCataclysmEmptyHand::Fill(*this);
+	// AND WHAT IS WORN IS SEEN ON THE FIGURE, at once: put on, taken off, another base at the forge, a save's gear put back.
+	// The hit area, the reach and the speed are the capsule's and the numbers', and no piece changes them.
+	WearLook();
 }
 
 void ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon(
@@ -4289,9 +4292,8 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 	}
 
 	// ASKED BEFORE ANYTHING MOVES, which is the rule `UCataclysmWearing` keeps
-	// and the reason an item is never destroyed here either. A two-handed weapon
-	// can take two one-handed ones off, so it needs two free slots; nothing else
-	// takes more than one off.
+	// and the reason an item is never destroyed here either. Both worn weapons may
+	// come off, so there must be room for both.
 	FCataclysmItem Chosen;
 	Chosen.Base = ChosenBase;
 	Chosen.GearLevel = 0;
@@ -4304,7 +4306,7 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 	Chosen.GearLevelAtDrop = 0;
 	Chosen.TierAtDrop = ACataclysmGameMode::DifficultyTierIn(GetWorld());
 
-	int32 WeaponsWorn = 0;
+	TArray<FCataclysmItem> ComingOff;
 	for (const ECataclysmGearSlot WeaponSlot : UCataclysmGearSlots::WeaponSlots())
 	{
 		// THE WEAPON MADE AT CREATION IS NOT COUNTED: it is dropped below, not
@@ -4312,17 +4314,17 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 		const FCataclysmItem* Worn = Equipment->EquippedAt(WeaponSlot);
 		if (Worn && !Worn->bMadeAtCreation)
 		{
-			++WeaponsWorn;
+			ComingOff.Add(*Worn);
 		}
 	}
 
-	if (Inventory->NumFreeSlots() < WeaponsWorn)
+	if (!Inventory->HasRoomForThese(ComingOff))
 	{
 		UE_LOG(LogCataclysm, Warning,
-			   TEXT("The bag has %d free slots and %d worn weapons would come "
+			   TEXT("The bag has no room for the %d worn weapons that would come "
 					"off, so the creation choice was not applied and nothing "
 					"moved."),
-			   Inventory->NumFreeSlots(), WeaponsWorn);
+			   ComingOff.Num());
 		return false;
 	}
 
@@ -4342,9 +4344,7 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 		return false;
 	}
 
-	// WHAT CAME OFF GOES INTO THE BAG. The room for it was counted above, so
-	// neither of these can answer INDEX_NONE -- but the answer is read anyway,
-	// because a caller of AddItem that ignores it has destroyed an item.
+	// WHAT CAME OFF GOES INTO THE BAG, which was asked for the room above.
 	for (const FCataclysmItem& Removed : {CameOff, AlsoCameOff})
 	{
 		if (Removed.Base.IsNone())
@@ -4363,13 +4363,7 @@ bool ACataclysmPlayerCharacter::ApplyCreationChoice()
 			continue;
 		}
 
-		if (Inventory->AddItem(Removed) == INDEX_NONE)
-		{
-			UE_LOG(LogCataclysm, Error,
-				   TEXT("%s came off and the bag had no room for it after all, "
-						"so it has been lost."),
-				   *Removed.Base.ToString());
-		}
+		Inventory->Stow(Removed);
 	}
 
 	// THE SIX ABILITY SLOTS FOLLOW THE WEAPON. `Equip` broadcasts
@@ -4694,14 +4688,8 @@ void ACataclysmPlayerCharacter::InitAbilityActorInfo()
 /**
  * `Cataclysm.Equip`, `Cataclysm.Unequip` and `Cataclysm.ShowEquipment`.
  *
- * WHY CONSOLE COMMANDS AND NOT THE INVENTORY SCREEN. Issue #828 built the
- * equipment slots and made a worn item's stats reach the character. The screen
- * that lets a player do it by clicking is step 5 of that issue and is not built:
- * `UCataclysmInventoryWidget` draws the 48 carried cells and has no gear panel.
- *
- * Without these three commands the whole system would be unreachable in play --
- * every rule tested, nothing usable -- so somebody would have to take the tests
- * on trust. They are a stepping stone to the screen and not a substitute for it.
+ * A TOOL FOR DEVELOPMENT: a player does this on the inventory screen (`UCataclysmInventoryWidget`). The commands came first, in issue
+ * #828, when the screen had no gear on it, and they still put on what a test of the running game asks for without the mouse.
  *
  * THE BAG IS WHERE EVERYTHING COMES FROM AND GOES BACK TO, because an item that
  * is neither worn nor carried has been destroyed. `AddItem` answers where an
@@ -4757,7 +4745,7 @@ namespace CataclysmEquipConsole
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmEquip(
 	TEXT("Cataclysm.Equip"),
-	TEXT("Wear the item in a carried inventory slot, 0 to 47. Whatever comes "
+	TEXT("Wear a carried piece, by its number. Whatever comes "
 		 "off goes back into the bag. Add confirm to wear it past the "
 		 "Consumption Threshold."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
@@ -4773,7 +4761,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmEquip(
 
 			if (Args.Num() < 1)
 			{
-				Ar.Log(TEXT("Cataclysm.Equip <carried slot 0 to 47> [confirm]. "
+				Ar.Log(TEXT("Cataclysm.Equip <carried piece's number> [confirm]. "
 							"Cataclysm.ShowEquipment lists what is carried. confirm "
 							"puts it on past the Consumption Threshold."));
 				return;
@@ -4792,12 +4780,14 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmEquip(
 			// crossing equip is refused here, as it is asked about there; with it,
 			// a crossing equip marks the character, as "Wear it" does (#2688).
 			const bool bConfirmed = Args.Num() > 1 && Args[1].Equals(TEXT("confirm"), ESearchCase::IgnoreCase);
+			const int32 Piece = FCString::Atoi(*Args[0]);
 			const ECataclysmWearResult Result = bConfirmed
-				? Character->WearPastTheThreshold(FCString::Atoi(*Args[0]), nullptr, Slot)
+				? Character->WearPastTheThreshold(Piece, nullptr, Slot)
 				: UCataclysmWearing::WearFromCarried(Character->GetInventory(), Character->GetEquipment(),
-													 FCString::Atoi(*Args[0]), Slot);
+													 Piece, Slot);
 
-			Ar.Log(*UCataclysmWearing::Explain(Result));
+			Ar.Log(*UCataclysmWearing::Explain(Result, UCataclysmWearing::NameOfWhatHasNoRoom(
+				Character->GetInventory(), Character->GetEquipment(), Piece, ECataclysmGearSlot::Count)));
 
 			if (Result == ECataclysmWearResult::Worn
 				|| Result == ECataclysmWearResult::Swapped)
@@ -4836,13 +4826,15 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmUnequip(
 				return;
 			}
 
+			const FString WithoutRoom = UCataclysmWearing::NameOfWhatHasNoRoom(
+				Character->GetInventory(), Character->GetEquipment(), INDEX_NONE, Slot);
 			Ar.Log(*UCataclysmWearing::Explain(UCataclysmWearing::TakeOffInto(
-				Character->GetInventory(), Character->GetEquipment(), Slot)));
+				Character->GetInventory(), Character->GetEquipment(), Slot), WithoutRoom));
 		}));
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmDrop(
 	TEXT("Cataclysm.Drop"),
-	TEXT("Take the item in a carried inventory slot, 0 to 47, out of the bag "
+	TEXT("Take a carried piece, by its number, out of the bag "
 		 "and leave it on the floor in front of the character."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
@@ -4857,12 +4849,12 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmDrop(
 
 			if (Args.Num() < 1)
 			{
-				Ar.Log(TEXT("Cataclysm.Drop <carried slot 0 to 47>. "
+				Ar.Log(TEXT("Cataclysm.Drop <carried piece's number>. "
 							"Cataclysm.ShowEquipment lists what is carried."));
 				return;
 			}
 
-			// THE SAME RULE THE SCREEN USES. A left press on neither panel while
+			// THE SAME RULE THE SCREEN USES. A left press beside the panel while
 			// holding an item runs UCataclysmWearing::DropCarried too, so this
 			// command cannot drift away from the gesture it stands in for.
 			// Issue #1190 asked for this because there was no way to drop an
@@ -4980,7 +4972,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmGrantMaterial(
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowEquipment(
 	TEXT("Cataclysm.ShowEquipment"),
-	TEXT("List what is worn, and what is carried, with the slot numbers "
+	TEXT("List what is worn, and what is carried, with the numbers "
 		 "Cataclysm.Equip takes."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
@@ -5010,7 +5002,10 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowEquipment(
 				const FCataclysmItem* Item = Character->GetInventory()->ItemAt(Index);
 				if (Item)
 				{
-					Ar.Logf(TEXT("  %2d  %s"), Index, *Item->Base.ToString());
+					const FString At = Character->GetInventory()->IsBeside(Index)
+						? FString(TEXT("beside the bag"))
+						: FString::Printf(TEXT("column %d, row %d"), Carried[Index].Column, Carried[Index].Row);
+					Ar.Logf(TEXT("  %2d  %s  (%s)"), Index, *Item->Base.ToString(), *At);
 				}
 			}
 

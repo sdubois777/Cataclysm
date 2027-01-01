@@ -1134,12 +1134,6 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 		OutWhy = TEXT("the character has no player state, inventory or equipment to restore into");
 		return false;
 	}
-	if (Record.CarriedSlots.Num() != UCataclysmInventoryComponent::SlotCount)
-	{
-		OutWhy = FString::Printf(TEXT("the record holds %d carried slots and the inventory has %d"),
-								 Record.CarriedSlots.Num(), UCataclysmInventoryComponent::SlotCount);
-		return false;
-	}
 	TArray<TPair<ECataclysmGearSlot, FCataclysmItem>> Worn;
 	TSet<ECataclysmGearSlot> Named;
 	for (const FCataclysmWornItem& Saved : Record.WornGear)

@@ -927,6 +927,7 @@ bool FCataclysmItemBasesInTheHandTest::RunTest(const FString&)
 	TestEqual(TEXT("**the weapon mesh table holds a row for each of the 70 weapon bases** (14 until 2026-12-30: make the "
 				   "table assets again if this says 14)"), Meshes->GetRowMap().Num(), 70);
 
+	TSet<const UStaticMesh*> Drawn;
 	int32 Held = 0;
 	int32 Whips = 0;
 	int32 WeaponBases = 0;
@@ -945,24 +946,18 @@ bool FCataclysmItemBasesInTheHandTest::RunTest(const FString&)
 				return;
 			}
 			++WeaponBases;
-			const FName First = UCataclysmItemModifiers::FirstBaseOfWeaponType(Bases, Row.WeaponType);
-			float Scale = 1.0f;
-			float FirstScale = 1.0f;
-			const UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(Meshes, Key, Scale);
-			const UStaticMesh* FirstMesh = UCataclysmWeaponMeshes::MeshFor(Meshes, First, FirstScale);
-			const bool bItsOwn = Key != First && UCataclysmWeaponMeshes::HasAModelOfItsOwn(Meshes, Key);
-			const bool bHeld = bItsOwn ? Mesh && Mesh != FirstMesh : UCataclysmWeaponMeshes::HasRowFor(Meshes, Key) && Mesh == FirstMesh
-				&& FMath::IsNearlyEqual(Scale, FirstScale)
-				&& UCataclysmWeaponMeshes::GripFor(Meshes, Key, Scale).Equals(
-					UCataclysmWeaponMeshes::GripFor(Meshes, First, FirstScale));
+			float Scale = 0.0f;
+			const UStaticMesh* const Mesh = UCataclysmWeaponMeshes::MeshFor(Meshes, Key, Scale);
+			const bool bHeld = Mesh && Scale == 1.0f && UCataclysmWeaponMeshes::HasAModelOfItsOwn(Meshes, Key) && !Drawn.Contains(Mesh);
+			Drawn.Add(Mesh);
 			if (!bHeld)
 			{
-				AddError(FString::Printf(TEXT("%s is held neither with a model of its own nor as %s is"), *Key.ToString(), *First.ToString()));
+				AddError(FString::Printf(TEXT("%s is not held with a model of its own, at its size"), *Key.ToString()));
 			}
 			Held += bHeld ? 1 : 0;
 		});
 	TestEqual(TEXT("set-up: 70 weapon bases"), WeaponBases, 70);
-	TestEqual(TEXT("**every weapon base is held with a model of its own, or with its type's at its scale, by its grip**"), Held, 70);
+	TestEqual(TEXT("**every weapon base is held with a model of its own**"), Held, 70);
 	TestEqual(TEXT("**five bases are whips**"), Whips, 5);
 	TestFalse(TEXT("no base is no whip"), UCataclysmWhipRopeComponent::IsAWhip(NAME_None));
 

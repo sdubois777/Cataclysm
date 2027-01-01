@@ -107,16 +107,10 @@ namespace CataclysmSaveCharacterRestoreTest
 		Helm.Base = FName(TEXT("Head_Helm"));
 		FCataclysmItem Boots;
 		Boots.Base = FName(TEXT("Boots_Sabatons"));
-		const int32 HelmAt = Inventory.AddItem(Helm);
-		if (HelmAt != 3)
-		{
-			Inventory.SwapSlots(HelmAt, 3);
-		}
-		const int32 BootsAt = Inventory.AddItem(Boots);
-		if (BootsAt != 7)
-		{
-			Inventory.SwapSlots(BootsAt, 7);
-		}
+		// WHERE A PLAYER PUT THEM, and not where the bag would.
+		int32 Other = INDEX_NONE;
+		Inventory.PutAt(Inventory.AddItem(Helm), FIntPoint(7, 3), Other);
+		Inventory.PutAt(Inventory.AddItem(Boots), FIntPoint(15, 9), Other);
 
 		// AND WHAT THE MAW ATE, kept apart from the points spent (2026-12-22).
 		State.EatAttributePoints(TEXT("spirit"), 3, TEXT("a piece"));
@@ -163,8 +157,8 @@ namespace CataclysmSaveCharacterRestoreTest
 		{
 			if (!Slots[Index].Item.Base.IsNone() || !Slots[Index].Material.IsNone())
 			{
-				Out += FString::Printf(TEXT(" %d:%s%s"), Index, *Slots[Index].Item.Base.ToString(),
-									   *Slots[Index].Material.ToString());
+				Out += FString::Printf(TEXT(" %d:%s%s at %d,%d"), Index, *Slots[Index].Item.Base.ToString(),
+									   *Slots[Index].Material.ToString(), Slots[Index].Column, Slots[Index].Row);
 			}
 		}
 		Out += TEXT(" | skills");
@@ -306,8 +300,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveCharacterRefusedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Issue #753. A record put into a character with no player state is refused with a reason, and so is a record whose
- * carried slots are not the inventory's 48; the character handed over is unchanged both times. CONTROL: the same
+ * Issue #753. A record put into a character with no player state is refused with a reason, and so is a record that names
+ * one worn slot twice; the character handed over is unchanged both times. CONTROL: the same
  * record whole, into a possessed player, is accepted.
  */
 bool FCataclysmSaveCharacterRefusedTest::RunTest(const FString& Parameters)
@@ -357,34 +351,39 @@ bool FCataclysmSaveCharacterRefusedTest::RunTest(const FString& Parameters)
 	const bool bNoStateAccepted = FCataclysmSaveApply::CharacterInto(*Back, *Stateless, Refused, NoState);
 	const bool bStatelessBagUnchanged = BagOf(*Stateless) == StatelessBag;
 
-	// THE WRONG NUMBER OF CARRIED SLOTS.
+	// A WORN SLOT THAT IS NAMED TWICE.
 	const FPlayer Target(World);
 	if (!TestTrue(TEXT("set-up: a second possessed player"), Target.IsUsable()))
 	{
 		return false;
 	}
-	UCataclysmCharacterSave* Short = DuplicateObject<UCataclysmCharacterSave>(Back, GetTransientPackage());
-	Short->CarriedSlots.Pop();
+	UCataclysmCharacterSave* Twice = DuplicateObject<UCataclysmCharacterSave>(Back, GetTransientPackage());
+	if (!TestTrue(TEXT("set-up: the record wears something"), Twice->WornGear.Num() > 0))
+	{
+		return false;
+	}
+	const FCataclysmWornItem Again = Twice->WornGear[0]; // A COPY: the engine stops a list from taking a piece of itself.
+	Twice->WornGear.Add(Again);
 	const FString Before = Held(Target) + StatLine(Target);
-	FString WrongCount;
-	const bool bShortAccepted = FCataclysmSaveApply::CharacterInto(*Short, *Target.Character, Refused, WrongCount);
+	FString WhyTwice;
+	const bool bTwiceAccepted = FCataclysmSaveApply::CharacterInto(*Twice, *Target.Character, Refused, WhyTwice);
 	const FString After = Held(Target) + StatLine(Target);
 
 	// CONTROL: THE SAME RECORD WHOLE.
 	FString Whole;
 	const bool bWholeAccepted = FCataclysmSaveApply::CharacterInto(*Back, *Target.Character, Refused, Whole);
 
-	AddInfo(FString::Printf(TEXT("CHARACTER REFUSAL: no player state %s (\"%s\"); %d carried slots %s (\"%s\"), the player "
+	AddInfo(FString::Printf(TEXT("CHARACTER REFUSAL: no player state %s (\"%s\"); %d worn pieces %s (\"%s\"), the player "
 								 "%s; the whole record %s"),
-							bNoStateAccepted ? TEXT("accepted") : TEXT("refused"), *NoState, Short->CarriedSlots.Num(),
-							bShortAccepted ? TEXT("accepted") : TEXT("refused"), *WrongCount,
+							bNoStateAccepted ? TEXT("accepted") : TEXT("refused"), *NoState, Twice->WornGear.Num(),
+							bTwiceAccepted ? TEXT("accepted") : TEXT("refused"), *WhyTwice,
 							Before == After ? TEXT("unchanged") : TEXT("CHANGED"),
 							bWholeAccepted ? TEXT("accepted") : TEXT("refused")));
 	TestFalse(TEXT("a character with no player state is refused"), bNoStateAccepted);
 	TestFalse(TEXT("with a reason"), NoState.IsEmpty());
 	TestTrue(TEXT("and its bag is unchanged"), bStatelessBagUnchanged);
-	TestFalse(TEXT("a record without the inventory's 48 slots is refused"), bShortAccepted);
-	TestFalse(TEXT("with a reason"), WrongCount.IsEmpty());
+	TestFalse(TEXT("a record that names a worn slot twice is refused"), bTwiceAccepted);
+	TestFalse(TEXT("with a reason"), WhyTwice.IsEmpty());
 	TestEqual(TEXT("and the player handed over is unchanged"), After, Before);
 	TestTrue(TEXT("CONTROL: the same record whole is accepted"), bWholeAccepted);
 	return true;

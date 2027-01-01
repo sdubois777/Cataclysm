@@ -265,7 +265,8 @@ def blade(name, look, low, high, left, right, thick, bevel=(1.0, 1.0), cut=(True
 
     def light_columns(l, r):
         """Where the light surface has its lines: the edges, the bevels, the lips of the grooves, the middle."""
-        lines = [-l, np.minimum(-l + along(bevel[0], z_light) if cut[0] else -l + 0.2, r), np.maximum(r - (along(bevel[1], z_light) if cut[1] else 0.2), -l), r]
+        back = np.maximum(0.2, along(thick, z_light) / 1.1)          # a blunt back rises at 45 degrees to the blade's thickness
+        lines = [-l, np.minimum(-l + (along(bevel[0], z_light) if cut[0] else back), r), np.maximum(r - (along(bevel[1], z_light) if cut[1] else back), -l), r]
         for at, wide, *_ in grooves:
             a, w = along(at, z_light), along(wide, z_light)
             lines += [a - w, a, a + w]
@@ -549,18 +550,102 @@ def along_share(values, low, long):
     return values if np.ndim(values) == 0 or callable(values) else [((p - low) / long, v) for p, v in values]
 
 
+class Board(Part):
+    """A shield's body: rows from the middle of its front over the rim to the middle of its back. `rows` are the two rows between which the rim lies.
+    The front lies in the picture as it is seen, and the back, which few see, at half its size."""
+
+    def __init__(self, *args, rows=(0, 0), **more):
+        super().__init__(*args, **more)
+        self.rows = rows
+
+    def light_faces(self):
+        points, pieces = super().light_faces()
+        faces = np.concatenate([f for f, _ in pieces])
+        cols = self.light.shape[1]
+        row = faces // cols
+        front, back = (row <= self.rows[0]).all(1), (row >= self.rows[1]).all(1)
+        flat = points[:, [0, 2]]
+        out = [(faces[front], flat[faces[front]]), (faces[back], 0.5 * flat[faces[back]])]
+        rim = ~front & ~back
+        column = (faces[rim] % cols)
+        # the rim is a strip round the shield, cut in as many pieces as the skin is
+        for start in np.unique(starts := column.min(1) * len(self.seams) // cols):
+            here = starts == start
+            which = faces[rim][here]
+            c = which % cols
+            wide = np.ptp(c, axis=1, keepdims=True) > 1
+            c = np.where(wide & (c == 0), cols, c)
+            run = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(self.light[self.rows[0], np.arange(cols + 1) % cols], axis=0), axis=1))))
+            deep = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(self.light[:, 0], axis=0), axis=1))))
+            out.append((which, np.stack((run[c], deep[which // cols]), -1)))
+        return points, out
+
+
+def board(name, look, outline, out, thick=1.4, detail=None, middle=(0.0, 0.0), every=2.4, around=72, seams=6, follow=0.0, step=0.11):
+    """A shield's body. `outline`: its edge as places (x, z), a closed line with its corners given; `out(x, z)`: where the front lies along Y (the front
+    looks to -Y). `detail(x, z, edge, front)`: relief (outward) and masks, `edge` being how far a place is from the outline."""
+    outline, middle = np.asarray(outline, float), np.asarray(middle, float)
+    closed = np.vstack((outline, outline[:1]))
+    run = np.concatenate(([0.0], np.cumsum(np.hypot(*np.diff(closed, axis=0).T))))
+
+    def at_edge(t):
+        return np.stack([np.interp(t * run[-1], run, closed[:, k]) for k in range(2)], -1)
+
+    def grid(u, t):
+        flat = middle + u[:, None, None] * (at_edge(t) - middle)[None]
+        front = np.stack((flat[..., 0], out(flat[..., 0], flat[..., 1]), flat[..., 1]), -1)
+        return front, front[::-1] + np.array((0, thick, 0))
+
+    reach = np.hypot(*(outline - middle).T).max()
+    u, t = np.linspace(0, 1, math.ceil(reach / step)), np.arange(k := math.ceil(run[-1] / step)) / k
+    front, back = grid(u, t)
+    few_u, few_t = np.linspace(0, 1, max(8, len(u) // 7)), np.linspace(0, 1, 361)[:-1]
+    flat = (middle + few_u[:, None, None] * (at_edge(few_t) - middle)[None]).reshape(-1, 2)
+    line = at_edge(np.linspace(0, 1, 1500))
+    far = np.min(np.hypot(flat[:, None, 0] - line[None, :, 0], flat[:, None, 1] - line[None, :, 1]), axis=1).reshape(len(few_u), -1)
+    far = np.stack([np.interp(u, few_u, far[:, k]) for k in range(far.shape[1])], 1)
+    far = np.stack([np.interp(t, few_t, row, period=1.0) for row in far])
+    seen, unseen = (dict(detail(g[..., 0], g[..., 2], e, f)) if detail else {} for g, e, f in ((front, far, True), (back, far[::-1], False)))
+    full = lambda one, key: np.broadcast_to(np.asarray(one.get(key, 0.0), float), far.shape)  # noqa: E731
+    fine = np.concatenate((front, back))
+    height = np.concatenate((full(seen, "h"), full(unseen, "h")))
+    fine = fine + normals(fine, True) * height[..., None]
+    masks = {key: np.concatenate((full(seen, key), full(unseen, key))) for key in {*seen, *unseen} - {"h"}}
+    u_light = np.linspace(0, 1, max(4, math.ceil(reach / (every * ROWS))) + 1)
+    t_light = np.unique(np.round(np.concatenate((np.arange(n := round(around * ROUND)) / n, run[:-1][corners(outline)] / run[-1])), 5))
+    a, b = grid(u_light, t_light)
+    light = np.concatenate((a, b))
+    if follow:
+        rows, cols = np.clip(np.searchsorted(u, u_light), 0, len(u) - 1), np.round(t_light * len(t)).astype(int) % len(t)
+        light[: len(a)] += normals(light, True)[: len(a)] * (follow * height[: len(u)][np.ix_(rows, cols)])[..., None]
+    cut = [round(len(t_light) * k / seams) for k in range(seams)]
+    return Board(name, look, fine, light, masks, None, seams=cut, long=1e6, rows=(len(u_light) - 1, len(u_light)))
+
+
+def corners(outline, least=20.0):
+    """Which places of a closed line are corners, so that the light model keeps them."""
+    before, after = outline - np.roll(outline, 1, axis=0), np.roll(outline, -1, axis=0) - outline
+    turn = np.degrees(np.arctan2(before[:, 0] * after[:, 1] - before[:, 1] * after[:, 0], (before * after).sum(1)))
+    return np.abs(turn) > least
+
+
 # surfaces of the fine model -------------------------------------------------------------------------------------------
 
 GOLD, PALE, IRON, STEEL, DIRT, RUST = (tuple(float(c) for c in getattr(orn, k)) for k in ("GOLD", "PALE", "IRON", "STEEL", "DIRT", "RUST"))
 OLD_BLOOD = (0.030, 0.0042, 0.003)
 #: base colour, metal, roughness, depth of hammer marks (cm), rust, and how much its edges are rubbed bright
-METALS = {"blade": ((0.205, 0.205, 0.208), 0.44, 0.016, 0.85, 0.9), "iron": ((0.115, 0.116, 0.120), 0.52, 0.045, 1.0, 0.9), "black": ((0.055, 0.054, 0.057), 0.5, 0.03, 0.6, 0.85),
-          "gold": (tuple(0.8 * c for c in GOLD), 0.42, 0.012, 0.0, 0.3), "silver": ((0.62, 0.60, 0.55), 0.38, 0.008, 0.0, 0.4), "bronze": ((0.42, 0.24, 0.11), 0.48, 0.016, 0.0, 0.5)}
+METALS = {"blade": ((0.165, 0.160, 0.153), 0.50, 0.016, 0.85, 0.9), "iron": (IRON, orn.IRON_ROUGH, 0.045, 1.0, 0.9), "black": ((0.050, 0.047, 0.045), 0.58, 0.03, 0.6, 0.85),
+          "gold": (GOLD, orn.GOLD_ROUGH, 0.012, 0.0, 0.3), "silver": ((0.42, 0.405, 0.375), 0.46, 0.008, 0.0, 0.4), "bronze": ((0.30, 0.155, 0.062), 0.54, 0.016, 0.0, 0.5)}
+#: The edge a whetstone has just bared, the one bright place of a weapon.
+BARED = (0.52, 0.515, 0.50)
 #: dark, light, roughness, size of the grain (cm), its depth, how it is stretched along Z
 SOFT = {"leather": ((0.014, 0.008, 0.005), (0.082, 0.042, 0.022), 0.62, 0.10, 0.012, 1.0), "red leather": ((0.026, 0.006, 0.004), (0.120, 0.026, 0.016), 0.6, 0.10, 0.012, 1.0),
         "wood": ((0.028, 0.014, 0.007), (0.120, 0.062, 0.030), 0.55, 0.16, 0.014, 0.06), "black wood": ((0.007, 0.006, 0.006), (0.034, 0.028, 0.025), 0.42, 0.16, 0.010, 0.06),
         "bone": ((0.15, 0.095, 0.045), (0.50, 0.42, 0.29), 0.5, 0.22, 0.012, 0.25), "horn": ((0.012, 0.009, 0.007), (0.15, 0.115, 0.075), 0.42, 0.12, 0.010, 0.12), "strap": ((0.008, 0.005, 0.004), (0.050, 0.027, 0.016), 0.66, 0.16, 0.022, 1.0),
-        "linen": ((0.06, 0.047, 0.032), (0.26, 0.22, 0.165), 0.85, 0.08, 0.012, 1.0)}
+        "linen": ((0.06, 0.047, 0.032), (0.26, 0.22, 0.165), 0.85, 0.08, 0.012, 1.0), "ember": ((0.006, 0.005, 0.005), (0.045, 0.040, 0.038), 0.8, 0.3, 0.03, 1.0),
+        "glass": ((0.020, 0.018, 0.008), (0.075, 0.062, 0.028), 0.14, 1.5, 0.004, 1.0)}
+#: What still glows in the cracks of a coal.
+GLOWS = (0.95, 0.20, 0.022)
 
 
 def times(colour, k):
@@ -583,7 +668,7 @@ def surface(look, masks, shift=(0.0, 0.0, 0.0)):
     look, _, inlay = look.partition(":")                 # "blade:silver" has silver where its mask says gold
     n = Nodes(look)
     n.shift = shift
-    metal_in, thin = ((0.60, 0.59, 0.56), (0.80, 0.79, 0.76)) if inlay == "silver" else (times(GOLD, 0.72), PALE)
+    metal_in, thin = ((0.44, 0.43, 0.40), (0.56, 0.55, 0.52)) if inlay == "silver" else (GOLD, PALE)
     mask = {name: n.layer(name) if name in masks else 0.0 for name in MASKS}
     geometry = n.tree.nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
     bevel = n.tree.nodes.new("ShaderNodeBevel")
@@ -610,11 +695,11 @@ def surface(look, masks, shift=(0.0, 0.0, 0.0)):
         lines = n.math("MULTIPLY", n.fit(n.noise(0.11, 2, 0.5, stretch=(1, 1, 0.045), twist=0.15), 0.63, 0.70), n.fit(n.noise(2.2, 3), 0.45, 0.6))
         lines = n.math("MAXIMUM", lines, n.math("MULTIPLY", n.fit(n.noise(0.10, 2, 0.5, stretch=(0.05, 1, 0.9), twist=0.2), 0.66, 0.72), n.fit(n.noise(3.1, 3), 0.5, 0.62)))
         colour = n.mix(colour, times(STEEL, 0.75), n.math("MULTIPLY", lines, 0.55))
-        bright = PALE if look == "gold" else (0.8, 0.5, 0.28) if look == "bronze" else STEEL
+        bright = PALE if look == "gold" else (0.50, 0.29, 0.13) if look == "bronze" else STEEL
         worn = n.math("MULTIPLY", corner, n.fit(mid, 0.36, 0.6, 0.25, rub))
         colour = n.mix(colour, bright, worn)
         cut = n.math("MULTIPLY", mask["cut"], n.fit(mid, 0.25, 0.5, 0.6, 1.0))
-        colour = n.mix(colour, STEEL, cut)
+        colour = n.mix(colour, BARED, cut)
         gold = n.math("MULTIPLY", mask["gold"], n.fit(n.math("ADD", mid, n.math("MULTIPLY", corner, 0.12)), 0.70, 0.80, 1.0, 0.25), clamp=True)
         colour = n.mix(colour, n.mix(metal_in, thin, n.math("MAXIMUM", n.fit(big, 0.4, 0.8, 0.0, 0.5), worn)), gold)
         if mask["tint"]:
@@ -647,7 +732,7 @@ def surface(look, masks, shift=(0.0, 0.0, 0.0)):
         if look == "bone":
             crack = n.fit(n.cells(1.5, stretch=(1, 1, 0.22)), 0.035, 0.0)
             colour = n.mix(colour, (0.035, 0.02, 0.01), n.math("MULTIPLY", crack, n.fit(mid, 0.4, 0.6)))
-        colour = n.mix(colour, times(dark, 0.45), dirty)
+        colour = n.mix(colour, times(dark, 0.45), dirty) if look != "ember" else n.mix(colour, GLOWS, n.math("MULTIPLY", mask["deep"], n.fit(mid, 0.3, 0.55, 0.35, 1.0)))
         metal = n.math("MULTIPLY", gold, 1.0)
         rough = n.math("ADD", rough0, n.fit(mid, 0.3, 0.7, -0.08, 0.12))
         rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", worn, 0.12))
@@ -715,11 +800,22 @@ class Weapon:
     def __init__(self, name, parts, size=1024):
         self.name, self.parts, self.size = name, parts, size
 
+    def twin_of(self, k):
+        """The part whose skin this one wears: the first of its name. Only a part whose name ends in a star is one of many alike, `link 3*`."""
+        name = self.parts[k].name
+        return k if not name.endswith("*") else next(j for j, part in enumerate(self.parts) if part.name.endswith("*") and part.name.split()[0] == name.split()[0])
+
     def light_arrays(self, spread=0.0):
         corners, faces, uv, sharp, start, count = [], [], [], [], 0, []
+        lie, twin = {}, []                                           # which pieces of skin a part has, and which it shares with an earlier one
         for k, part in enumerate(self.parts):
+            if spread and self.twin_of(k) != k:
+                continue
             at, pieces = part.light_faces()
             corners.append(at + (0, spread * k, 0))
+            if (first := self.twin_of(k)) == k:
+                lie[k] = range(len(uv), len(uv) + len(pieces))
+            twin += lie[first]
             for f, places in pieces:
                 faces.append(f + start)
                 uv.append(places)
@@ -728,7 +824,9 @@ class Weapon:
             start += len(at)
         low = np.array([u.reshape(-1, 2).min(0) for u in uv])
         sizes = np.array([np.ptp(u.reshape(-1, 2), axis=0) for u in uv])
-        places, scale = packed(np.maximum(sizes, 0.02))
+        own, back = np.unique(twin, return_inverse=True)
+        places, scale = packed(np.maximum(sizes[own], 0.02))
+        places = places[back]
         uv = [(u - a) * scale + p for u, a, p in zip(uv, low, places, strict=True)]
         self.per_cm = scale * self.size
         return np.concatenate(corners), np.concatenate(faces), np.concatenate(uv), sharp
@@ -756,9 +854,11 @@ class Weapon:
         scene.cycles.use_denoising = False
         scene.world = bpy.data.worlds.new("world")
         shift = np.random.default_rng([ord(c) for c in self.name]).uniform(-400, 400, 3)
-        fine = [part.fine_thing(tuple(shift)) for part in self.parts]
-        for k, thing in enumerate(fine):
-            thing.location = (0, APART * k, 0)
+        fine = []
+        for k, part in enumerate(self.parts):
+            if self.twin_of(k) == k:
+                fine.append(part.fine_thing(tuple(shift)))
+                fine[-1].location = (0, APART * k, 0)
         low = self.light_thing(APART)
         material = bpy.data.materials.new("bake")
         material.use_nodes = True

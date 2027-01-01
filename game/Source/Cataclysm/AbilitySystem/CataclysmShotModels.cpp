@@ -3,7 +3,6 @@
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 
-#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "Engine/StaticMesh.h"
 #include "Items/CataclysmWeaponMeshes.h"
@@ -15,16 +14,16 @@ const TCHAR* FCataclysmShotModels::PotionBottlePath =
 // THE SWORD THE PLAYER HOLDS (DT_WeaponMeshes, `Weapon_Sword`), so its thrown turn is the one the thrown-weapon tests
 // already check.
 const TCHAR* FCataclysmShotModels::SwordPath = TEXT("/Game/Models/Weapons/Sword/SM_Weapon_Sword.SM_Weapon_Sword");
+const TCHAR* FCataclysmShotModels::BoltPath = TEXT("/Game/Models/Weapons/Shots/SM_Shot_Bolt.SM_Shot_Bolt");
 const FName FCataclysmShotModels::SwordBase(TEXT("Weapon_Sword"));
 const TCHAR* FCataclysmShotModels::CometPath =
 	TEXT("/Game/ParagonSevarog/FX/Meshes/Shapes/SM_Sevarog_Comet_v1.SM_Sevarog_Comet_v1");
 
 const FCataclysmShotModel* FCataclysmShotModels::ForSkillRow(FName Row)
 {
-	// Built on first use, not at static initialisation, so `FCataclysmFallingArrow::MeshPath` is set by then.
 	static const TMap<FName, FCataclysmShotModel> Models = {
 		{TEXT("War_Warhammer_Special"), {BoulderPath, LobDrawnRadiusCm, /*bPointsAlong=*/false}},
-		{TEXT("War_2H_Crossbow_Ultimate"), {FCataclysmFallingArrow::MeshPath, LobDrawnRadiusCm, /*bPointsAlong=*/true}},
+		{TEXT("War_2H_Crossbow_Ultimate"), {BoltPath, LobDrawnRadiusCm, /*bPointsAlong=*/true}},
 		{TEXT("Pestilence_Fist_Special"), {PotionBottlePath, LobDrawnRadiusCm, /*bPointsAlong=*/false}},
 	};
 	return Models.Find(Row);

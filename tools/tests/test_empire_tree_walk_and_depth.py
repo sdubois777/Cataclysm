@@ -105,7 +105,7 @@ def test_tactical_entry_halves_the_roll_before_the_floors_are_moved_and_not_the_
     make = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(")
     halved = make.find("HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom)")
     rolled = make.find("const int32 Rolled = Dungeon.Floors;")
-    deeper = make.find("const int32 Deeper")
+    deeper = make.find("UpgradedFloors(Rolled,")
     assert 0 <= halved < rolled < deeper, (halved, rolled, deeper)
     fallen = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(")
     assert "HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom)" in fallen

@@ -2,6 +2,170 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-31 — Hunter's leather and embroidered robes are worn, and every piece of gear can show how worn it is
+
+**Affects:** the looks of 14 item bases (no document names them one by one), `tools/gear_wear.py`, `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`, `WornOf`).
+
+**The bases of leather and of cloth show their own pieces now** (Hood, Mantle, Jerkin, Grips, Purse, Leggings, Striders; Circlet, Amice, Vestment, Handwraps,
+Sash, Trousers, Slippers). Mail and shell go on showing the iron set's and bone the linen, until they have pieces of their own.
+
+- **The hood takes hair and brows out of sight and leaves the face and beard.** It lies on the brow, and brows drawn there stand through its edge.
+- **The handwraps are a short pair under the robes' coat and a long pair without it.** The short ones end inside the coat's cuffs; over bare arms or under
+  another look's chest piece they would end in nothing. The item is the same one; only the figure chooses.
+- **Both sets cover the skin at every face, weight and muscle**, by the rule of this day's entry on gear that covers the skin, and the same engine test asks it of
+  them. Where both sliders stand at their ends, only what skin is seen through is moved, so that the approved shapes stay.
+
+**HOW WORN A PIECE IS comes from one number on its material, `Condition`, 0 beaten to 1 pristine.** The owner: "Could we "paint" items based on their
+quality? So like an everyday whatever could be beat up and rusty/chipped while a masterful could be pristine and shiny with minimal damage". A piece
+is painted once, clean, and a fourth picture (`Wear`) says how early each place is rubbed bare, dirty, or rusted and cracked; gold thread goes where it is
+rubbed through. So a quality costs no picture of its own, and the wear sits at the edges and folds of that piece.
+
+- **Nothing sets the number yet: everything stands at 0.6**, at which these two sets were judged. Which quality gets which number is still to be decided.
+- **The iron set and the linen have no such picture and look as they did**: the whole of it is switched off for them.
+
+---
+
+## 2026-12-31 — A dungeon standing on the map follows the empire tree and its city's upgrades when they change, and the tree's added floors have no limit
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (the paragraph on half the starting floors). It replaces the rule of issue #2741 slice 4 that a floor node
+reaches only dungeons made after it (W3), and the same rule for a city's two floor upgrades and its walk upgrade.
+
+**The owner, playing the build of this day:** "and why are all of the t1 dungeons on outposts suddenly 30 floors?" Deep Boring and Architectural
+Insight added 20 floors to every dungeon, both of them in tier 1. Until 2026-12-30 the owner's 20 points in Charted Shortcuts took 20 off again;
+Hunting Grounds has that node's place now. They respecced the tree, and the dungeons already on the map kept their 30 floors.
+
+**Asked whether the added floors should stop at double a dungeon's own length, the owner answered "Leave it".** Floors added have no upper limit.
+The lower limit, half the starting floors, stands.
+
+**A standing dungeon now has the floors, the walk and the timer it would be made with today**
+(`UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades`):
+
+- **When:** a point of the empire tree is bought, an option chosen, the tree respecced; a city upgrade is finished; a Quest dungeon moves to
+  another city; and after a load, because the account's tree may have been changed by another character since that run was saved.
+- **Its floors** are the depth it was rolled with, halved by Tactical Entry when that node is held, then what the tree and the city's floor upgrades
+  move, with the limits a new dungeon has. The rolled depth is saved with the dungeon (`FCataclysmDungeon::FloorsRolled`), so a change taken back
+  gives back what was there. The hit on the city reads the starting depth and is unchanged by added floors, as before.
+- **Its timer** is as long as its new depth makes it, with the same share of it left, in whole days and never less than one. The share is the owner's
+  own rule for the cities when the tree changes: "It should maintain the % they were at before buying the upgrades" (issue #2859). The other way, as many
+  days fewer as the shallower dungeon's timer has, was not taken: a respec from 30 floors to 10 takes 32 days off, and most dungeons on the map
+  would then hit their city the next day. The share is of the days shown: the days the tree adds on top of a timer count in it, and a dungeon
+  that stood only on those days still hits when the tree that gave them is gone.
+- **A respec's question names the dungeons that will hit during its days under the empty tree** (`UCataclysmEmpireRun::TimersRunningOutUnder`),
+  because the tree goes before the days pass.
+- **A Quest dungeon that moves follows the upgrades of the city it arrives on.** "Dungeons here have 5 fewer floors" is about the dungeons standing
+  there. The owner's "Keeps everything, fix the size" of 2026-09-06 stays true of the depth it rolled, of its sub-type, its quest progress and
+  the share of its timer. A ruling of the coordinating session, open to the owner's word; the other way would change the dungeon at the next load.
+- **Twenty points bought one by one end where twenty at once do.** The clock keeps the unrounded figures beside the whole ones until a day passes.
+- **What does not follow:** a Rift, a Hollow and the Cataclysm boss dungeon, whose floors are fixed; the dungeon being walked; and one with fewer
+  floors than today's limits allow. Only a dungeon made before the limits of 2026-12-27 (Cow Levels) and 2026-12-30 can have so few, and both entries
+  say that it keeps its floors. A Fallen City dungeon has no timer that runs out and no city upgrade, so only its floors follow.
+
+The simulation has no city upgrade that moves floors, and its tree does not change during a campaign, so nothing changes there.
+
+---
+
+## 2026-12-31 — Gear covers the skin at every face, weight and muscle, and all faces of a sex share one pair of shoulder tops
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Character Creation and Customization). It changes the starting clothes, the iron set and the 29 heads.
+
+**The owner,** from play, 2026-12-31: "in the character creator, it seems like the clothes aren't adjusting as you change things". Their standing rule:
+"The gear needs to actually fit to characters, regardless of their shape."
+
+**The two causes, measured.** The clothes did follow the sliders. But each piece was fitted on five bodies, the middle and one for each end of a
+slider, and the game adds the two sliders' changes up, on the skin and on the gear alike: where both stood at an end, two fits that were each
+just right added up to one that was too tight. And every face brought shoulder tops of its own, up to 4 cm from those of face A, on which all
+gear had been made: the shirt let skin through on other faces with both sliders at the middle.
+
+**Decided** by the coordinating session, in its order of the day.
+1. **One function for all gear**, `tools/models/player_both_sliders.py`: it moves a piece's four ends until the sums cover too. The middle fit stays
+   as it was approved. No new morph target, and nothing in the game's code changes. Cloth takes the push spread over 6 cm. A plate moves as
+   one stiff piece and is never dented.
+2. **The shoulder tops belong to the body.** Every face of a sex has the same ones, at the middle and at all four ends. The face, the head and the
+   seam to the body do not move. **The women have face A's, the men face C's.** The men had face A's for some hours of the same day: on the men's
+   body those make a high hump and a step behind the neck, with the neck sunk between them, and the owner had called such shoulders on the
+   women "hunched monkey shoulders" the day before. Face C's run smoothly from the skull to the back at every weight. A man's own neck
+   becomes face C's over 7 cm under the jaw, a woman's becomes face A's over 4.5 cm.
+3. **No end of a piece of the iron set moves further than 1.2 cm (plate) or 0.7 cm (mail and cloth)**, and a plate is not moved where that would
+   only make it stand off. In a big man's armpit the mail has nowhere to go.
+4. **Gear made before this day comes along to the men's new shoulders** by the skin's own step from the old to the new, in one smooth field: done
+   for the starting clothes and the iron set. **New gear is fitted on the new man**, `player_clothes_body.NEW_MAN`; that file is Epic's body and
+   not in git.
+5. **Where cloth or mail and a plate cross, the one that nobody misses gives way.** In the iron set the trousers go in under the thigh, knee, shin and
+   waist plates and under the skirt, the skirt under the waist plates, and the mail under the collar, by 1.5 cm at the most; the skin below
+   them is never drawn.
+6. **Under a closed helm the throat is drawn too.** The head's place `PlayerHeadSkin_Neck` ended under the collar's line, so between a shirt and
+   the helm there was a hole. It now holds shoulder tops, neck and throat up to 8 cm over the joint `neck_01`, on all 29 heads and every level
+   of detail; a closed head piece ends at most 7 cm over that joint. No worn piece hides the place Neck any more, and a test says so.
+
+**Measured** on the made files, nine mixes of the two sliders at -1, 0 and +1, on faces A, B, F and M of both sexes; after it on all 29 (the men with face C's shoulder tops). The most points of bare skin more than 0.1 cm
+out of what covers them at any one mix, and the deepest of them at any mix, before and after:
+
+| | Before | After |
+|---|---|---|
+| Starting clothes, woman, face A | 40 (0.71 cm) | 0 |
+| Starting clothes, woman, faces B, F, M | 76 (1.72 cm), 70 with both sliders at the middle | 0 |
+| Starting clothes, man, all four | 13 (1.41 cm) | 0 |
+| Iron set, bare skin, both sexes | 21 (0.33 cm), face M's neck | 0 |
+| Iron set, the dark cloth it draws over arms, chest and hands | 16 (1.53 cm) | 2 (1.02 cm), in the armpit |
+
+The iron set's skirt no longer comes through the woman's back plates, nor the mail through the man's breastplate. The man's dark trousers came
+through his thigh and knee plates at up to 92 points and 1.95 cm; now at 5 and 0.52. On the new shoulders the clothes stand at most 0.39 cm
+further off the skin than on the old ones; of the iron set 13 points do by more than half a centimetre, 0.70 at the most, on the mail and the
+collar. The toe of every iron boot was a black hole, because its closing face looked inward; it looks outward now.
+
+**Not proved.** A moving figure: with the arms hanging down the skin under the shirt shows at one point at the most, but at some mixes more of the shirt's own points
+lie under the skin than on the middle figure (287 against 218 for the man). The engine test for it, `Cataclysm.GearFits.`, is written and had not
+been compiled or run when this was written. The other 21 faces were measured after the change only. Hair and beards on the men's new necks have not been looked at.
+
+**What other games do** was not looked up: this repairs how our own parts are added up and chooses no rule of play.
+
+---
+
+## 2026-12-31 — Items take up cells by their size in a bag of 20 by 12, beside a large figure in the gear it wears
+
+**Affects:** `docs/Inventory_Screen_Design.md`, `docs/Cataclysm_GDD_v2.md` (Storage; the colours of the inventory), `docs/Save_System_Design.md`.
+It ends the bag of 48 slots, decided 2026-08-18, and builds what issue #880 kept for later.
+
+**The owner:** "So, we have a backlog issue to make items takes up a different number of grids at some point. So like a 2h warhammer would take up 2x6
+as would a chest armor and a helm would be like a 2x2 and a ring would be 1x1 and a staff or a spear would be 1x6 etc. Do you think now is a good time
+to implement that?" and, told what it would be, "Yes, start it". On the first drawing: "Have you noticed in this image everything looks a bit
+too... bright and shiny/cartoony? Doesn't need to be fixed now, but just something i'm noticing".
+
+**Decided** by the coordinating session, in its order and its answers of the same day.
+1. **The bag is 240 cells, twelve rows of twenty.** A piece takes the cells of its base, `CellsWide` by `CellsHigh`. Nothing is turned on its side.
+2. **Sizes that changed:** staffs and spears 1 by 6 (the owner's words), crossbows 2 by 3, two-handed crossbows 2 by 4, fists and whips 2 by 2: a base has
+   the shape of its finished picture. A two-handed crossbow must cost more room than a one-handed one, so it keeps 2 by 4 although it is
+   as wide as it is tall. **A chest piece stays 2 by 3**: the owner's words name 2 by 6 for it, and the coordinating session kept the size
+   the design page has had since issue #880.
+3. **A new piece goes to the first free place, column by column from the left.** "Is there room" is asked for a piece, never for the bag.
+4. **A piece is lifted and put down with the left button and worn with the right.** Put down on one other piece, the two change places; on two, or half
+   outside, it is refused, and the cells under it are red before the press.
+5. **Changing gear never needs a spare cell that the exchange itself frees.** What comes off may take the cells of what goes on. When a
+   second weapon would find no room, nothing moves.
+6. **An old bag loses nothing.** Its pieces are laid out the largest first. What does not fit stands beside the bag, where it can be worn, sold, dropped
+   and lifted in; while one stands there no new piece is picked up.
+7. **One sort button, one order:** the largest first, then by slot, by rarity and by name. If the sorted bag did not fit, nothing moves.
+8. **The figure stands between two columns of slots**, on the new-character screen's stage, and is turned by dragging.
+9. **The rarity is a dark tint and a thin line, and the piece is the brightest thing in its cells**: grounds of at most 30 of 255, frames at about 60 per
+   cent of the rarity's own brightness. Thickness no longer says the rarity; the tooltip says it in words.
+10. **A piece fills its cells**: its outline reaches to 4 to 6 pixels from the frame on its longer side. A chest piece and a belt have a picture of
+    their own for that.
+
+**Closed on the way.** Wearing a piece took it out of the bag before it was worn, and picking one up put it in the bag before it left the floor; a
+crash between the two saves lost the first and doubled the second. Both now change in the order that can do neither,
+and putting a piece on or off writes one record at its end, also when a second two-handed weapon comes off with it.
+
+**What other games do.** Path of Exile lays pieces of several cells in a grid, the largest at 2 by 4 (https://www.poewiki.net/wiki/Inventory).
+Diablo IV gives every piece one cell; its screen of December 2022 (https://www.purediablo.com/diablo4/Inventory) has the figure large between
+two columns of slots, and dark coloured grounds that are stronger than ours. Weapons six cells high and eight rings are this game's own.
+
+**Not proved, and for the backlog.**
+- That 240 cells are enough: they hold about 48 pieces as they drop, by the drop table and not by play.
+- Dropping a piece by hand puts it on the floor before it leaves the bag: a crash exactly between the two doubles it.
+- Nobody has judged the dark frames on the owner's own monitor.
+
+---
+
 ## 2026-12-31 — A dead character falls: the engine's physics takes its body over near the end of the death movement, with that movement's speed
 
 **The owner, 2026-12-31, 08:41:** "let's just add a backlog item and move on" for small points of the look; a dead character that stood bent over on its
@@ -120,6 +284,65 @@ back); the whole Python suite and the whole Unreal suite.
 
 ---
 
+## 2026-12-31 — What a character has on is seen on it: one row a piece, one row an item base, and the linen wherever a slot shows nothing of its own
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` says nothing on how gear is drawn. It carries out the owner's order of 2026-12-25 (the player's
+character wears what is equipped) for the first finished set, the Iron look (look 1 of the gear's six: iron and old gold, approved as a
+sheet on 2026-12-31), and builds on the entry below on the skin's twelve places.
+
+**The owner** asked for gear that is seen and approved the set's sheet. The owner of 2026-12-31, 09:57, on the sheet: "Minor detail, but
+you can see under the shoulder pads where there's exposed skin. This can be fixed later, just want it noted". Everything else here is a
+technical decision by the coordinating session's order of that day.
+
+**A piece is a row** (`CataclysmPlayerFigure::WornMeshes`): its slot (Head, Shoulders, Chest, Hands, Belt, Pants, Boots), a mesh for a man
+and one for a woman, and what it does to the body under it. Of each of the skin's twelve places a row says one of three things:
+
+- **shown**: the skin is drawn as it is;
+- **hidden**: the place is not drawn, because the piece covers it whole and lies close on it;
+- **covered**: the place is drawn, in the piece's own under-cloth or leather and not as skin.
+
+Covered is what answers the owner's note. A gap between two plates, at an armpit or an elbow, never shows skin and never a hole one can look
+into, on any body and in any pose, and no piece has to close every gap with a mesh of its own. The same rows serve every later look. A cover
+whose file is missing leaves the skin.
+
+**The Iron set's rows.** Chest: Trunk hidden, Chest and UpperArms covered in the dark cloth of the arming sleeve (as dark as the mail's
+shade). Hands: Wrists hidden, Hands covered in the gloves' leather, so the gauntlet's glove is the body's own hand and bends with it. Legs:
+Hips, Thighs and Knees hidden. Boots: Shins and Feet hidden. Shoulders and belt hide nothing.
+
+**Under a piece on the head** a row says one of three things as well: the head is seen as it is (a circlet), the hair is not drawn (a hood),
+or nothing of the head is drawn (a closed helm) except its neck, `PlayerHeadSkin_Neck`, which is always drawn. The Iron helm is closed:
+hair, beard, brows and face are not drawn under it.
+
+**An item base is a row too** (`BaseRows`, beside the pieces): each of the 42 bases of the seven slots names the piece it shows, or none.
+A test fails for a base of those slots without a row (`tools/tests/test_worn_bases.py`), so a new base cannot be forgotten.
+
+**Judgements, each to change freely:**
+
+1. **Until a look has pieces of its own, a base of mail (look 4) and of shell (look 5) shows the Iron set's piece of its slot, and a base
+   of leather (2), cloth (3) and bone (6) shows the linen.** Metal reads as metal and the rest as cloth, so nothing a player puts on is
+   seen as its opposite. Each look takes its rows over when it is made; nothing else changes then.
+2. **A slot that shows nothing of its own wears the linen** where the linen has a piece (shirt, trousers, wraps): a person is never less
+   than in underclothes. One piece alone is worn over the linen.
+3. **The figure changes at once**: when something is put on, taken off or changed at the forge, when a save is loaded, and on the figure
+   beside the list of characters, which stands in what that character has on. A new character stands in linen.
+4. **Gear is for the eye only**, as the look is: the capsule, the body's parts for hits, reach and speed are the same in the whole set and
+   in linen.
+5. **A copy of the figure** (ash, a decoy, a ghost, the grave's figure) wears what the figure wears and hides what it hides.
+
+**How the set comes into the game.** The pieces are made in Blender on the bodies' own skeleton with the sliders' four morph targets
+(`tools/models/player_gear_export.py`, a look's own module beside it), one set of pictures a slot and material, and brought in by
+`tools/generate_player_gear.py`, which reads only the page the export writes. No measured outline and no geometry of Epic's people is in
+the repository: the pieces are fitted to work files that stay outside it.
+
+**Measured, outside the engine.** Read back by Blender, 14 files: 38,308 triangles a sex over the seven pieces, 89 bones each, off by at
+most 0.0004 cm, one to four bones a point, morph targets off by 0.0000 cm. On the Blender stage the baked set on a man and a woman reads as
+the approved sheet.
+
+**Not proved when this was written.** Nothing of it had been in the engine: the import had not run, and the rows, the closed helm and the
+change at once had been compiled and not run. What the machine turn showed is in the pull request.
+
+---
+
 ## 2026-12-31 — A character's look is chosen on the new-character screen with the character beside the sliders, and can be changed from the list of characters free of charge
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (Character Creation and Customization), which said "The appearance choices are not built yet". It carries out
@@ -228,8 +451,8 @@ are, so a body that hides nothing shows no line.
 
 **The names**, the same on both sexes, all five bodies of the sliders and every level of detail, in this order:
 `PlayerBodySkin_Neck`, `_Chest`, `_Trunk`, `_Hips`, `_UpperArms`, `_Forearms`, `_Wrists`, `_Hands`, `_Thighs`, `_Knees`, `_Shins`, `_Feet`.
-The head's mesh holds the neck, its base and the shoulders' tops; its skin under the neck fitting line is `PlayerHeadSkin_Neck`, the head's
-last place. The game puts the body's skin on every place whose name holds `PlayerBodySkin` and the head's on every one that holds
+The head's mesh holds the neck, its base and the shoulders' tops; these three, up to 8 cm over the joint `neck_01`, are
+`PlayerHeadSkin_Neck`, the head's last place. The game puts the body's skin on every place whose name holds `PlayerBodySkin` and the head's on every one that holds
 `PlayerHeadSkin`, and hides a place by the part of its name behind the underscore (`CataclysmPlayerFigure`).
 
 **Where the cuts lie** (`tools/models/player_skin_places.py`, `CUTS`; cm over the soles on the middle body, man / woman): chest to trunk
@@ -245,8 +468,8 @@ edge lies on the cut between Knees and Shins, so the shins stay drawn under them
 **The fitting line for a chest piece.** A later chest piece that hides Trunk must reach down past the cut between Trunk and Hips. On the
 middle body that cut's line lies between 101.7 and 104.0 (man) and between 106.2 and 106.9 (woman), so the piece reaches z 101.5 / 106.0
 there at the least; the cut's own note asks for 2 cm past its number (100.7 / 104.5), because the thinnest body's waist skin lies 3.4 cm
-higher. A collar or a shoulder piece that hides the head's neck ends on the neck fitting line, 2 cm over the joint `neck_01`; the cut lies
-2.5 cm under it.
+higher. A collar ends on the neck fitting line, 2 cm over the joint `neck_01`. No worn piece hides the place Neck (changed later the same
+day: the head's neck ended 0.5 cm under that line until then, and a closed helm over a shirt left a hole).
 
 **The import names the places itself.** The first import brought both bodies' first place in as `PlayerBodySkin` and `PlayerBodySkin_021`
 though the files name it `PlayerBodySkin_Neck`: the engine kept the name the place had before the cut. The import now gives a body's
@@ -665,6 +888,33 @@ drawn cartoon; three thin Death trails that draw a puff out are ropes of lumps.
 `tools/generate_skill_effects.py`, `tools/generate_war_greatsword.py`, `tools/generate_war_spear.py`, `tools/generate_general_effects.py`,
 `tools/generate_enemy_effects.py`, `tools/generate_war_heavy.py`, `CataclysmWarGround.cpp`, `CataclysmGroundLook.h`, `CataclysmSkillTemplate.cpp`,
 `CataclysmSkillVisualsWar.cpp`, `CataclysmSkillVisualsWarClose.cpp`, `docs/Skill_Looks.md`, `docs/Niagara_Conventions.md`.
+
+---
+
+## 2026-12-31 — The other 55 weapons: every weapon base has a model and a picture of its own, a worn fist weapon is seen, and the bought pack is drawn nowhere
+
+**SAID FIRST.** Seen in Blender's pictures only when this is recorded. A fist weapon ends at the wrist, because one model hangs on the hand alone; a
+forearm piece would need a second one. The Pike and the Spear are thin from the game's camera, and the Axe and the Hatchet are alike in the small picture.
+
+**WHY.** The owner: "2d/3d models for the rest of the gear". The first fifteen are the entry below this one.
+
+**WHAT A PLAYER SEES.**
+
+- Axes, greataxes, warhammers, spears, staves, wands, shields, both kinds of crossbow, whips and fist weapons: five of each, each with an outline of its
+  own and its own picture in the bag. What a base does is on it: the Censer Staff's hanging censer, the Barbed Crossbow's barbs, the Moon Axe's moon.
+- **A worn fist weapon is drawn on the hand** (Fist, Knuckles, Claws, Cestus, Blood Wraps). Until now it drew nothing. A hand without an item stays bare,
+  and each hand shows its own item. Skills treat such a hand as before: nothing is heated on it, nothing is thrown from it.
+- **Each whip has a lash of its own** that drags on the floor. The Scourge's three thongs move together, because the rope has one row of bones.
+- The arrows of falling volleys and the heavy bolt of Artillery Strike are our own. Artillery Strike's shot was drawn as an arrow before.
+
+**DECIDED IN BUILDING.**
+
+- **The Weapon Meshes sheet has a row for each of the 70 bases and no column `Thickness` any more.** It was for the bought spear, a hair from the
+  game's camera; ours is made as thick as it has to be seen. Scale stays, at 1 everywhere.
+- **The left hand's fist weapon is the right one's mirror image**, made by a scale of -1 across, and not a second model.
+- **The two-handed weapons are made at their size**: 126 cm above the hand for a greataxe, 122 for a warhammer, 154 for a spear, 125 cm across for a
+  two-handed crossbow, which is what the scaled meshes measured, so no skill's reach looks different.
+- `game/docs/weapon-source-assets.md` says how each kind is held.
 
 ---
 

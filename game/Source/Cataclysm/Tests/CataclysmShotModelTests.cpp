@@ -7,7 +7,6 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
-#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmShotModels.h"
@@ -313,8 +312,8 @@ bool FCataclysmShotModelPlayerLobsTest::RunTest(const FString&)
 		}
 	}
 	const FCataclysmShotModel* Strike = FCataclysmShotModels::ForSkillRow(FName(TEXT("War_2H_Crossbow_Ultimate")));
-	TestTrue(TEXT("Artillery Strike's lob is the falling arrow"),
-			 Strike && FString(Strike->Path) == FString(FCataclysmFallingArrow::MeshPath));
+	TestTrue(TEXT("Artillery Strike's lob is the heavy bolt"),
+			 Strike && FString(Strike->Path) == FString(FCataclysmShotModels::BoltPath));
 	if (bAnyArtMissing)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("An art pack a lob model comes from is not installed, so whether "

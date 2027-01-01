@@ -29,6 +29,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Tests/CataclysmSaveFixtures.h"
+#include "Tests/CataclysmTestBag.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "UObject/Package.h"
 #include "Tests/CataclysmTestRun.h"
@@ -36,7 +37,7 @@
 /**
  * THE INVENTORY'S THREE TABS. Issue #2849, the owner's request of 2026-11-22 -- "I think we need to add tabs to the
  * inventory. One for crafting materials and one for gems. Otherwise you wont be able to carry any loot" -- and their
- * ruling the same day, "One cell per kind, no limit (Recommended)": the 48 slots hold gear, and crafting materials and
+ * ruling the same day, "One cell per kind, no limit (Recommended)": the bag's slots hold gear, and crafting materials and
  * gems each have a store of their own, one stack per kind, that never fills.
  * `Cataclysm.InventoryTabs.` IS A NEW GROUP and selects these seven and nothing else.
  *
@@ -59,7 +60,7 @@ namespace CataclysmInventoryTabsTest
 		return Item;
 	}
 
-	/** Every gear slot from the first free one filled, so the gear tab is full. */
+	/** Every free cell filled with a piece of one cell, so the gear tab is full. */
 	void FillTheGearTab(UCataclysmInventoryComponent& Bag)
 	{
 		int32 N = 0;
@@ -162,7 +163,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryTabsFullGearTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * All 48 gear slots full. A Corrupted Mote and a Superb Of The Viper lying on the floor are both taken, their counts
+ * The gear tab full. A Corrupted Mote and a Superb Of The Viper lying on the floor are both taken, their counts
  * rise, the gear tab is still full, and both drops are gone from the floor. CONTROL: a piece of gear is still refused,
  * and stays where it lies. Prints "TABS FULL GEAR".
  */
@@ -189,7 +190,7 @@ bool FCataclysmInventoryTabsFullGearTest::RunTest(const FString&)
 	ACataclysmDroppedItem* Gear = World->SpawnActor<ACataclysmDroppedItem>(FVector(300.0f, 0.0f, 0.0f),
 																		   FRotator::ZeroRotator);
 	if (!TestTrue(TEXT("set-up: three drops"), Material && Gem && Gear)
-		|| !TestTrue(TEXT("set-up: the gear tab is full"), Bag->IsFull() && Bag->NumFreeSlots() == 0))
+		|| !TestTrue(TEXT("set-up: the gear tab is full"), CataclysmTestBag::IsFull(*Bag)))
 	{
 		return false;
 	}
@@ -208,16 +209,16 @@ bool FCataclysmInventoryTabsFullGearTest::RunTest(const FString&)
 	const bool bGemTaken = UCataclysmDropPickup::TakeInto(Bag, Gem);
 	const bool bGearTaken = UCataclysmDropPickup::TakeInto(Bag, Gear);
 	AddInfo(FString::Printf(TEXT("TABS FULL GEAR: material taken %d (%d carried), gem taken %d (%d carried), gear taken %d; "
-								 "%d gear slots free"),
+								 "%d cells taken"),
 							bMaterialTaken, Bag->CountOfMaterial(Mote), bGemTaken,
-							Bag->CountOfGems(Viper, ECataclysmRarity::Superb), bGearTaken, Bag->NumFreeSlots()));
+							Bag->CountOfGems(Viper, ECataclysmRarity::Superb), bGearTaken, Bag->NumCellsUsed()));
 
 	TestTrue(TEXT("**the material is taken with every gear slot full**"), bMaterialTaken);
 	TestEqual(TEXT("**and two are carried**"), Bag->CountOfMaterial(Mote), 2);
 	TestTrue(TEXT("**the gem is taken too**"), bGemTaken);
 	TestEqual(TEXT("**and one is carried**"), Bag->CountOfGems(Viper, ECataclysmRarity::Superb), 1);
 	TestFalse(TEXT("both drops are gone from the floor"), IsValid(Material) || IsValid(Gem));
-	TestEqual(TEXT("the gear tab is still full"), Bag->NumFreeSlots(), 0);
+	TestTrue(TEXT("the gear tab is still full"), CataclysmTestBag::IsFull(*Bag));
 	TestFalse(TEXT("CONTROL: a piece of gear is still refused"), bGearTaken);
 	TestTrue(TEXT("CONTROL: and stays where it lies"), IsValid(Gear));
 	return true;
@@ -251,20 +252,16 @@ bool FCataclysmInventoryTabsStoresTest::RunTest(const FString&)
 		&& Bag->AddGems(Viper, ECataclysmRarity::Everyday, 4);
 	const int32 AfterAdding = Bag->ChangeCount();
 	const int32 Used = Bag->NumItems();
-	const int32 Free = Bag->NumFreeSlots();
-	const int32 First = Bag->FirstFreeSlot();
 	const TArray<FCataclysmCarriedSlot> Materials = Bag->GetMaterialStacks();
 	const TArray<FCataclysmCarriedSlot> Gems = Bag->GetGemStacks();
 	const int32 GearAt = Bag->AddItem(Filler(0));
-	AddInfo(FString::Printf(TEXT("TABS STORES: added %d; %d gear used, %d free, first free %d; materials %s; gems %s; gear went "
+	AddInfo(FString::Printf(TEXT("TABS STORES: added %d; %d gear used; materials %s; gems %s; gear went "
 								 "to %d; changes %d to %d"),
-							bAdded, Used, Free, First, *Describe(Materials), *Describe(Gems), GearAt, Before,
+							bAdded, Used, *Describe(Materials), *Describe(Gems), GearAt, Before,
 							AfterAdding));
 
 	TestTrue(TEXT("set-up: every add answers true"), bAdded);
 	TestEqual(TEXT("**no gear slot is used by a stack**"), Used, 0);
-	TestEqual(TEXT("**all 48 are free**"), Free, 48);
-	TestEqual(TEXT("and the first free is 0"), First, 0);
 	TestEqual(TEXT("the first piece of gear goes to slot 0"), GearAt, 0);
 	TestEqual(TEXT("each add raises the change count"), AfterAdding - Before, 6);
 	if (TestEqual(TEXT("**two material stacks**"), Materials.Num(), 2))
@@ -324,30 +321,31 @@ bool FCataclysmInventoryTabsRestoreTest::RunTest(const FString&)
 	FCataclysmSaveGather::CarriedSlotsFrom(*From, Slots);
 	FCataclysmSaveGather::CarriedStacksFrom(*From, Materials, Gems);
 	Into->RestoreStacks(Materials, Gems);
-	const bool bRestored = Into->RestoreSlots(Slots);
-	const FCataclysmItem* Piece = Into->ItemAt(0);
+	Into->RestoreSlots(Slots);
+	// A COPY OF ITS NAME: the next restore makes the list of pieces anew.
+	const FCataclysmItem* const Found = Into->ItemAt(0);
+	const FName Piece = Found ? Found->Base : NAME_None;
 	const int32 MoteBack = Into->CountOfMaterial(Mote);
 	const int32 LifeBack = Into->CountOfGems(Life, ECataclysmRarity::Quality);
 
 	TArray<FCataclysmCarriedSlot> WithAStack = Slots;
+	WithAStack.SetNum(48); // A bag of before 2026-12-31: forty-eight slots, most of them empty.
 	WithAStack[3].Material = Ash;
 	WithAStack[3].Quantity = 6;
 	Into->RestoreStacks(Materials, Gems);
-	const bool bRestoredWithAStack = Into->RestoreSlots(WithAStack);
-	AddInfo(FString::Printf(TEXT("TABS RESTORED: %d slots gathered, %d material and %d gem stacks; restored %d: slot 0 %s, "
-								 "%d Mote, %d Life | with a stack in slot 3: restored %d, %d Ash, %d Mote, slot 3 empty %d"),
-							Slots.Num(), Materials.Num(), Gems.Num(), bRestored,
-							Piece ? *Piece->Base.ToString() : TEXT("-"), MoteBack, LifeBack, bRestoredWithAStack,
+	Into->RestoreSlots(WithAStack);
+	AddInfo(FString::Printf(TEXT("TABS RESTORED: %d slots gathered, %d material and %d gem stacks: slot 0 %s, "
+								 "%d Mote, %d Life | with a stack in slot 3: %d Ash, %d Mote, slot 3 empty %d"),
+							Slots.Num(), Materials.Num(), Gems.Num(),
+							*Piece.ToString(), MoteBack, LifeBack,
 							Into->CountOfMaterial(Ash), Into->CountOfMaterial(Mote), Into->ItemAt(3) == nullptr
 								&& UCataclysmInventoryComponent::SlotIsEmpty(Into->GetSlots()[3])));
 
-	TestEqual(TEXT("set-up: 48 slots gathered"), Slots.Num(), UCataclysmInventoryComponent::SlotCount);
+	TestEqual(TEXT("set-up: one slot gathered"), Slots.Num(), 1);
 	TestTrue(TEXT("set-up: one stack of each kind gathered"), Materials.Num() == 1 && Gems.Num() == 1);
-	TestTrue(TEXT("restored"), bRestored);
-	TestTrue(TEXT("**the piece is back in slot 0**"), Piece != nullptr && Piece->Base == Filler(7).Base);
+	TestTrue(TEXT("**the piece is back in slot 0**"), !Piece.IsNone() && Piece == Filler(7).Base);
 	TestEqual(TEXT("**the 4 Mote are back**"), MoteBack, 4);
 	TestEqual(TEXT("**the 2 Quality Of Life are back**"), LifeBack, 2);
-	TestTrue(TEXT("restored with a stack in a saved slot"), bRestoredWithAStack);
 	TestEqual(TEXT("**the 6 Whispering Ash went to the materials tab**"), Into->CountOfMaterial(Ash), 6);
 	TestEqual(TEXT("beside the 4 Mote"), Into->CountOfMaterial(Mote), 4);
 	TestTrue(TEXT("**and slot 3 is empty**"), UCataclysmInventoryComponent::SlotIsEmpty(Into->GetSlots()[3]));
@@ -363,7 +361,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryTabsForgeTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A helm with a Superb Of The Viper in its second socket in slot 0, and the other 47 gear slots full. Two +1 stones
+ * A helm with a Superb Of The Viper in its second socket in slot 0, and every other cell full. Two +1 stones
  * combine into a +2, two Everyday Of Life into a Quality, and unsocketing the Viper with the one Dismantling Dust carried
  * is offered: until #2849 each of these was refused when no gear slot was free and no stack of the made thing was
  * carried (the unsocket allowed it only because the last Dust would free a cell). Prints "TABS FORGE".
@@ -392,7 +390,7 @@ bool FCataclysmInventoryTabsForgeTest::RunTest(const FString&)
 		&& Scene.Bag()->AddGems(Life, ECataclysmRarity::Everyday, 2)
 		&& Scene.Bag()->AddMaterial(FName(UCataclysmForge::DismantlingDustRow), 1);
 	if (!TestEqual(TEXT("set-up: the helm is in slot 0"), HelmAt, 0)
-		|| !TestEqual(TEXT("set-up: and every gear slot is full"), Scene.Bag()->NumFreeSlots(), 0)
+		|| !TestTrue(TEXT("set-up: and every cell is full"), CataclysmTestBag::IsFull(*Scene.Bag()))
 		|| !TestTrue(TEXT("set-up: two +1 stones, two Everyday Of Life and one Dismantling Dust carried"), bStacks))
 	{
 		return false;
@@ -417,7 +415,7 @@ bool FCataclysmInventoryTabsForgeTest::RunTest(const FString&)
 	TestTrue(TEXT("**two Everyday Of Life combine too**"), bGem);
 	TestEqual(TEXT("and a Quality Of Life is carried"), Scene.Bag()->CountOfGems(Life, ECataclysmRarity::Quality), 1);
 	TestTrue(TEXT("**unsocketing the Viper is offered**"), Unsocket.bPossible);
-	TestEqual(TEXT("CONTROL: the gear tab is still full"), Scene.Bag()->NumFreeSlots(), 0);
+	TestTrue(TEXT("CONTROL: the gear tab is still full"), CataclysmTestBag::IsFull(*Scene.Bag()));
 	return true;
 }
 
@@ -464,8 +462,8 @@ bool FCataclysmInventoryTabsScreenTest::RunTest(const FString&)
 			  UCataclysmInventoryScreen::TabNameFor(ECataclysmInventoryTab::Materials, 12), FString(TEXT("Materials (12)")));
 	TestEqual(TEXT("**the gems tab's name**"), UCataclysmInventoryScreen::TabNameFor(ECataclysmInventoryTab::Gems, 3),
 			  FString(TEXT("Gems (3)")));
-	TestTrue(TEXT("the gear tab's name is the header line, not this"),
-			 UCataclysmInventoryScreen::TabNameFor(ECataclysmInventoryTab::Gear, 5).IsEmpty());
+	TestEqual(TEXT("the gear tab's name, without a number"), UCataclysmInventoryScreen::TabNameFor(ECataclysmInventoryTab::Gear, 5),
+			  FString(TEXT("Gear")));
 	TestEqual(TEXT("**every material in the table**"), Order.Num(), Table->GetRowNames().Num());
 	TestTrue(TEXT("CONTROL: the table holds materials"), Table->GetRowNames().Num() > 0);
 	TestTrue(TEXT("**by tier, lowest first**"), bByTier);
@@ -479,24 +477,23 @@ bool FCataclysmInventoryTabsScreenTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// IT7. The gems tab pages: 200 stacks are six pages of 36, and page 2 begins with the 37th.
+// IT7. The gems tab pages: 200 stacks are three pages of 72, and page 2 begins with the 73rd.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryTabsPagesTest,
-	"Cataclysm.InventoryTabs.TheGemsTabPagesItsStacksAsManyRowsAPageAsTheMaterialsTabUses",
+	"Cataclysm.InventoryTabs.TheGemsTabPagesItsStacksSixRowsAPage",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The coordinating session's addition of 2026-11-22: 224 gem stacks are reachable, and a tab running off the screen
- * would hide gems, so the gems tab pages. With the crafting material table's 27 materials the materials tab uses 3 rows
- * of twelve, so a page is 36 stacks. A bag of 200 stacks, Gem000 to Gem199 at Everyday, is 6 pages; page 2 begins at
- * place 36, which is Gem036, the 37th; page 6 holds the last 20. Page 0 and page 9 are held to 1 and 6, and an empty tab
+ * would hide gems, so the gems tab pages: 6 rows of twelve, so a page is 72 stacks. A bag of 200 stacks, Gem000 to Gem199 at
+ * Everyday, is 3 pages; page 2 begins at place 72, which is Gem072, the 73rd; page 3 holds the last 56. Page 0 and page 9 are
+ * held to 1 and 3, and an empty tab
  * is page 1 of 1. Prints "TABS PAGES".
  */
 bool FCataclysmInventoryTabsPagesTest::RunTest(const FString&)
 {
-	const UDataTable* Table = UCataclysmDropRoll::LoadCraftingMaterialTable();
 	UCataclysmInventoryComponent* Bag = NewObject<UCataclysmInventoryComponent>(GetTransientPackage());
-	if (!TestNotNull(TEXT("set-up: the crafting material table"), Table) || !TestNotNull(TEXT("set-up: a bag"), Bag))
+	if (!TestNotNull(TEXT("set-up: a bag"), Bag))
 	{
 		return false;
 	}
@@ -509,7 +506,7 @@ bool FCataclysmInventoryTabsPagesTest::RunTest(const FString&)
 		Bag->AddGems(FName(*FString::Printf(TEXT("Gem%03d"), N)), ECataclysmRarity::Everyday, 1);
 	}
 	using FScreen = UCataclysmInventoryScreen;
-	const int32 PerPage = FScreen::GemStacksPerPage(Table->GetRowNames().Num());
+	const int32 PerPage = FScreen::GemStacksPerPage;
 	const int32 Stacks = Bag->GetGemStacks().Num();
 	const int32 Pages = FScreen::GemPageCount(Stacks, PerPage);
 	const int32 SecondStart = FScreen::GemPageStart(2, PerPage);
@@ -523,14 +520,14 @@ bool FCataclysmInventoryTabsPagesTest::RunTest(const FString&)
 							FScreen::ClampGemPage(9, Pages), FScreen::GemPageCount(0, PerPage)));
 
 	TestEqual(TEXT("set-up: 200 stacks"), Stacks, 200);
-	TestEqual(TEXT("**36 stacks a page: 3 rows of twelve, as the materials tab's 27 use**"), PerPage, 36);
-	TestEqual(TEXT("**6 pages**"), Pages, 6);
-	TestEqual(TEXT("**page 2 begins at place 36**"), SecondStart, 36);
-	TestTrue(TEXT("**which is the 37th stack, Gem036**"), SecondFirst == FName(TEXT("Gem036")));
-	TestEqual(TEXT("the last page holds the last 20"), Stacks - LastStart, 20);
-	TestEqual(TEXT("**its words**"), FScreen::GemPageText(2, Pages), FString(TEXT("Page 2 of 6")));
+	TestEqual(TEXT("**72 stacks a page: 6 rows of twelve**"), PerPage, 72);
+	TestEqual(TEXT("**3 pages**"), Pages, 3);
+	TestEqual(TEXT("**page 2 begins at place 72**"), SecondStart, 72);
+	TestTrue(TEXT("**which is the 73rd stack, Gem072**"), SecondFirst == FName(TEXT("Gem072")));
+	TestEqual(TEXT("the last page holds the last 56"), Stacks - LastStart, 56);
+	TestEqual(TEXT("**its words**"), FScreen::GemPageText(2, Pages), FString(TEXT("Page 2 of 3")));
 	TestEqual(TEXT("page 0 is held to 1"), FScreen::ClampGemPage(0, Pages), 1);
-	TestEqual(TEXT("page 9 is held to 6"), FScreen::ClampGemPage(9, Pages), 6);
+	TestEqual(TEXT("page 9 is held to 3"), FScreen::ClampGemPage(9, Pages), 3);
 	TestEqual(TEXT("an empty tab is one page"), FScreen::GemPageCount(0, PerPage), 1);
 	return true;
 }

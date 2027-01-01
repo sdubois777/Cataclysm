@@ -4,12 +4,16 @@
 
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Character/CataclysmFigureStage.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "InputCoreTypes.h"
+#include "Rendering/DrawElements.h"
 #include "Widgets/Layout/SDPIScaler.h"
 
 void UCataclysmFigureArea::UseStage(ACataclysmFigureStage* InStage)
 {
 	GivenStage = InStage;
+	Picture = FSlateBrush();
+	Picture.SetResourceObject(InStage ? InStage->GetPicture() : nullptr);
 }
 
 void UCataclysmFigureArea::TurnTheFigureBy(float Pixels)
@@ -65,7 +69,7 @@ void UCataclysmFigureArea::NativeTick(const FGeometry& MyGeometry, float InDelta
 
 	// THE FIGURE STANDS IN THE MIDDLE OF THE FREE SPACE. Asked each frame, of what was last drawn: the first frame has no size yet.
 	ACataclysmFigureStage* On = Stage();
-	if (!On || MyGeometry.GetLocalSize().X <= 0.0)
+	if (!On || On->GetPicture() || MyGeometry.GetLocalSize().X <= 0.0) // in a picture of its own it stands in the middle
 	{
 		return;
 	}
@@ -81,6 +85,20 @@ void UCataclysmFigureArea::NativeTick(const FGeometry& MyGeometry, float InDelta
 	{
 		On->StandAcross(Across);
 	}
+}
+
+int32 UCataclysmFigureArea::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+										FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle,
+										bool bParentEnabled) const
+{
+	if (Stage() && Picture.GetResourceObject())
+	{
+		// THE PICTURE'S OWN ALPHA SAYS NOTHING: a capture leaves in it what the engine used it for.
+		FSlateDrawElement::MakeBox(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), &Picture,
+								   ESlateDrawEffect::IgnoreTextureAlpha, FLinearColor::White);
+		++LayerId;
+	}
+	return Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 }
 
 FReply UCataclysmFigureArea::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)

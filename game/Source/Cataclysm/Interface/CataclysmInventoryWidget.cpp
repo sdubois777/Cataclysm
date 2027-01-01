@@ -1,25 +1,19 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmInventoryWidget.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
-#include "Character/CataclysmComparisonStandIn.h"
-#include "Interface/CataclysmCombatOverlay.h"
-#include "Interface/CataclysmGearPanel.h"
-#include "Interface/CataclysmInventoryScreen.h"
-#include "Interface/CataclysmItemComparison.h"
-#include "Interface/CataclysmItemPictures.h"
-#include "Interface/CataclysmItemTooltip.h"
-#include "Interface/CataclysmItemTooltipPanel.h"
-#include "Items/CataclysmDropRoll.h"
-#include "Items/CataclysmEquipmentComponent.h"
-#include "Items/CataclysmInventoryComponent.h"
-#include "Items/CataclysmItem.h"
-#include "Player/CataclysmGameInstance.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Character/CataclysmComparisonStandIn.h"
+#include "Character/CataclysmFigureStage.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -32,51 +26,67 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/DataTable.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
-#include "Blueprint/WidgetLayoutLibrary.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Interface/CataclysmCombatOverlay.h"
+#include "Interface/CataclysmFigureArea.h"
+#include "Interface/CataclysmGearPanel.h"
+#include "Interface/CataclysmInventoryScreen.h"
+#include "Interface/CataclysmItemComparison.h"
+#include "Interface/CataclysmItemPictures.h"
+#include "Interface/CataclysmItemTooltip.h"
+#include "Interface/CataclysmItemTooltipPanel.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmInventoryComponent.h"
+#include "Items/CataclysmItem.h"
+#include "Player/CataclysmGameInstance.h"
 
 namespace
 {
 	using FScreen = UCataclysmInventoryScreen;
 
-	/** The panel's colour, with the share of the world it hides. */
-	FLinearColor PanelColour()
-	{
-		return FScreen::PanelColour();
-	}
+	/** The screen's own pictures, `tools/inventory_pictures.py`. */
+	const TCHAR* PanelPath = TEXT("/Game/Interface/Inventory/T_Inventory_Panel.T_Inventory_Panel");
+	const TCHAR* VeilPath = TEXT("/Game/Interface/Inventory/T_Inventory_Veil.T_Inventory_Veil");
+	const TCHAR* GridPath = TEXT("/Game/Interface/Inventory/T_Inventory_Grid.T_Inventory_Grid");
+	const TCHAR* GroundPath = TEXT("/Game/Interface/Inventory/T_Inventory_Ground.T_Inventory_Ground");
+	const TCHAR* ButtonPath = TEXT("/Game/Interface/Inventory/T_Inventory_Button.T_Inventory_Button");
 
-	/**
-	 * The inside of a cell, laid over the frame's own colour.
-	 *
-	 * NOT FULLY OPAQUE, AND THAT IS THE POINT. Twelve per cent of the frame
-	 * beneath it reaches the middle of the cell, so an occupied cell is faintly
-	 * tinted with its own rarity and an empty one is not. Issue #734.
-	 */
+	/** The inside of a cell, laid over the frame's own colour. */
 	FLinearColor CellInteriorColour()
 	{
-		FLinearColor Colour =
-			UCataclysmCombatOverlay::ColourFromHex(FScreen::CellInteriorHex);
-		Colour.A = FScreen::CellInteriorOpacity;
-		return Colour;
+		return UCataclysmCombatOverlay::ColourFromHex(FScreen::CellInteriorHex);
 	}
 
-	/** Every piece of text on this screen: the header, a label and a count. */
-	FLinearColor InkColour()
-	{
-		return FScreen::InkColour();
-	}
-
-	/** The panel's edge and the rule under the header. */
+	/** The panel's edge, seen while the panel's own picture is still loading. */
 	FLinearColor EdgeColour()
 	{
-		FLinearColor Colour =
-			UCataclysmCombatOverlay::ColourFromHex(FScreen::PanelEdgeHex);
+		FLinearColor Colour = UCataclysmCombatOverlay::ColourFromHex(FScreen::PanelEdgeHex);
 		Colour.A = FScreen::PanelOpacity;
 		return Colour;
 	}
+
+	/** The gold, and the line under the open tab: bronze as the panel's corners. */
+	const FLinearColor Bronze(0.55f, 0.35f, 0.11f);
+	/** What an empty slot's picture is darkened to, and the second hand's of a two-handed weapon. */
+	const FLinearColor GhostInk(0.075f, 0.085f, 0.095f, 0.85f);
+	const FLinearColor OtherHandInk(0.22f, 0.22f, 0.22f, 0.85f);
+
+	const FSlateBrush NoBrush = FSlateColorBrush(FLinearColor::Transparent);
 }
+
+struct UCataclysmInventoryWidget::FTables
+{
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* Materials = UCataclysmDropRoll::LoadCraftingMaterialTable();
+	// THE TOOL TIPS' BUSINESS ALONE.
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	const UDataTable* Negatives = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
+};
 
 TSharedRef<SWidget> UCataclysmInventoryWidget::RebuildWidget()
 {
@@ -89,7 +99,43 @@ TSharedRef<SWidget> UCataclysmInventoryWidget::RebuildWidget()
 		BuildTree();
 	}
 
-	return Super::RebuildWidget();
+	return UCataclysmFigureArea::FitToTheScreen(*this, Super::RebuildWidget());
+}
+
+const UCataclysmInventoryComponent* UCataclysmInventoryWidget::InventoryOfThePawn() const
+{
+	const APawn* Pawn = GetOwningPlayerPawn();
+	return Pawn ? Pawn->FindComponentByClass<UCataclysmInventoryComponent>() : nullptr;
+}
+
+void UCataclysmInventoryWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetOwningPlayerPawn());
+	if (Player && FigureArea && !FigureStage.IsValid())
+	{
+		const FVector2f Size = UCataclysmGearPanel::FigurePlace().GetSize();
+		FigureStage = ACataclysmFigureStage::ForAPicture(*Player, FIntPoint(FMath::RoundToInt32(Size.X), FMath::RoundToInt32(Size.Y)));
+		FigureArea->UseStage(FigureStage.Get());
+	}
+}
+
+void UCataclysmInventoryWidget::NativeDestruct()
+{
+	// THE FIGURE AND THE STAND-IN GO WITH THE SCREEN. Both are made again the next time they are needed.
+	if (ACataclysmFigureStage* Stage = FigureStage.Get())
+	{
+		FigureArea->UseStage(nullptr);
+		Stage->Destroy();
+	}
+	FigureStage.Reset();
+	if (ACataclysmComparisonStandIn* StandIn = ComparisonStandIn.Get())
+	{
+		StandIn->Destroy();
+	}
+	ComparisonStandIn.Reset();
+
+	Super::NativeDestruct();
 }
 
 void UCataclysmInventoryWidget::NativeTick(const FGeometry& MyGeometry,
@@ -97,26 +143,28 @@ void UCataclysmInventoryWidget::NativeTick(const FGeometry& MyGeometry,
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
-	// THE PAWN IS ASKED EACH FRAME RATHER THAN REMEMBERED. A controller can
-	// possess a different pawn, and only the player character has an inventory
-	// at all; holding a pointer here would be a second record of what the
-	// controller already knows.
-	const UCataclysmInventoryComponent* Inventory = nullptr;
+	// THE PAWN IS ASKED EACH FRAME RATHER THAN REMEMBERED: a controller can possess another one.
+	const UCataclysmInventoryComponent* Inventory = InventoryOfThePawn();
 	UCataclysmEquipmentComponent* Equipment = nullptr;
 	const UAbilitySystemComponent* Abilities = nullptr;
 	if (const APawn* Pawn = GetOwningPlayerPawn())
 	{
-		Inventory = Pawn->FindComponentByClass<UCataclysmInventoryComponent>();
 		Equipment = Pawn->FindComponentByClass<UCataclysmEquipmentComponent>();
 		// THE PLAYER'S LIVES ON THE PLAYER STATE, which the targeting helper finds through the pawn.
 		Abilities = UCataclysmTargeting::AbilitySystemOf(Pawn);
 	}
 
+	SinceWritten += InDeltaTime;
 	Refresh(Inventory, Equipment, Abilities);
+	TellOfThePieceUnderTheMouse(Inventory, Equipment, Abilities);
+	PlaceHeldItem(Inventory);
 
-	// THE ITEM ON THE CURSOR FOLLOWS IT, after Refresh has said whether there is
-	// one. Issue #878.
-	PlaceHeldItem(MyGeometry);
+	// THE FIGURE PUTS ON WHAT THE PLAYER PUTS ON.
+	ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetOwningPlayerPawn());
+	if (Player && FigureStage.IsValid())
+	{
+		FigureStage->KeepUpWith(*Player);
+	}
 
 	// WHAT THE LAST PRESS SAID, for its seconds and then not. Issue #837, slice 3.
 	if (PressLineBacking)
@@ -137,18 +185,6 @@ void UCataclysmInventoryWidget::ShowPressLine(const FString& Line, double Now)
 	}
 }
 
-void UCataclysmInventoryWidget::NativeDestruct()
-{
-	// THE STAND-IN GOES WITH THE SCREEN. It is spawned again the next time a comparison is built.
-	if (ACataclysmComparisonStandIn* StandIn = ComparisonStandIn.Get())
-	{
-		StandIn->Destroy();
-	}
-	ComparisonStandIn.Reset();
-
-	Super::NativeDestruct();
-}
-
 ACataclysmComparisonStandIn* UCataclysmInventoryWidget::StandInForComparing()
 {
 	if (!ComparisonStandIn.IsValid())
@@ -158,232 +194,135 @@ ACataclysmComparisonStandIn* UCataclysmInventoryWidget::StandInForComparing()
 	return ComparisonStandIn.Get();
 }
 
-UWidget* UCataclysmInventoryWidget::MakeComparisonToolTip(const FString& Left, const FString& Right)
+UCanvasPanelSlot* UCataclysmInventoryWidget::PutOn(UCanvasPanel* Canvas, UWidget* Widget, const FVector2D& At, const FVector2D& SizePx,
+												   int32 Above)
 {
-	// THE PANEL THE GROUND HOVER DRAWS TOO, built in this widget's tree. Issue #2807: moved, unchanged, into
-	// `FCataclysmItemTooltipPanel::Build`, so the two look the same.
-	return FCataclysmItemTooltipPanel::Build(WidgetTree, Left, Right);
+	UCanvasPanelSlot* Placed = Canvas->AddChildToCanvas(Widget);
+	Placed->SetPosition(At);
+	Placed->SetSize(SizePx);
+	Placed->SetZOrder(Above);
+	return Placed;
+}
+
+UTextBlock* UCataclysmInventoryWidget::MakeText(const TCHAR* Name, const FString& Words, int32 FontPx, const FLinearColor& Colour)
+{
+	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+	Text->SetText(FText::FromString(Words));
+	Text->SetFontSize(static_cast<float>(FontPx));
+	Text->SetColorAndOpacity(FSlateColor(Colour));
+	return Text;
 }
 
 void UCataclysmInventoryWidget::BuildTree()
 {
-	// THE WIDGET ITSELF IS NOT HIT-TESTABLE AND ITS CELLS ARE, which is the
-	// difference between SelfHitTestInvisible and HitTestInvisible and it is
-	// not a detail.
-	//
-	// HitTestInvisible APPLIES TO THE WHOLE SUBTREE. It was right while the
-	// screen only had to be looked at. A Slate tool tip is only shown on a
-	// widget that takes part in hit testing, so under HitTestInvisible the
-	// tool tip text issue #733 sets on every cell could never appear -- it was
-	// set correctly, and Slate had no reason to ask for it.
-	//
-	// THE CLICK STILL REACHES THE GAME. A UBorder does not bind a mouse
-	// handler, so SBorder::OnMouseButtonDown returns unhandled and the event
-	// carries on to the viewport exactly as before. What stops the character
-	// walking when the player clicks the open screen is the controller asking
-	// CursorIsOverPanel, which the header describes and which is untouched.
+	// NOT HitTestInvisible, WHICH APPLIES TO THE WHOLE SUBTREE: a tool tip is only shown on a widget that takes part in hit testing.
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
 	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(
 		UOverlay::StaticClass(), TEXT("Root"));
 	WidgetTree->RootWidget = Root;
 
-	// THE PANEL IS TWO FILLED RECTANGLES, the same way a cell's frame is: an
-	// outer one in the edge colour, padded inward by the edge's thickness, and
-	// the panel itself laid on top of it. Without an edge the panel stops where
-	// the game stops being visible, which is not a boundary a player can see
-	// against a dark dungeon floor. Issue #734.
-	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(),
-												 TEXT("Panel"));
-	Panel->SetBrush(FSlateColorBrush(EdgeColour()));
-	Panel->SetPadding(FMargin(FScreen::PanelEdgePx));
-
-	// CENTRED BY THE OVERLAY AND SIZED BY ITS CONTENTS. This is what the canvas
-	// version had to work out for itself, and it is the whole reason the port
-	// deleted that arithmetic.
-	UOverlaySlot* PanelSlot = Root->AddChildToOverlay(Panel);
+	// THE PANEL IN PLAIN COLOUR, under its picture: an edge, and the panel itself on top of it.
+	const FVector2D PanelSize(FScreen::PanelWidthPx, FScreen::PanelHeightPx);
+	USizeBox* PanelSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PanelSize"));
+	PanelSizeBox->SetWidthOverride(FScreen::PanelWidthPx);
+	PanelSizeBox->SetHeightOverride(FScreen::PanelHeightPx);
+	UOverlaySlot* PanelSlot = Root->AddChildToOverlay(PanelSizeBox);
 	PanelSlot->SetHorizontalAlignment(HAlign_Center);
 	PanelSlot->SetVerticalAlignment(VAlign_Center);
 
-	UBorder* Inside = WidgetTree->ConstructWidget<UBorder>(
-		UBorder::StaticClass(), TEXT("PanelInside"));
-	Inside->SetBrush(FSlateColorBrush(PanelColour()));
-	Inside->SetPadding(FMargin(FScreen::PanelPaddingPx));
-	Panel->SetContent(Inside);
+	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(),
+												 TEXT("Panel"));
+	Panel->SetBrush(FSlateRoundedBoxBrush(FScreen::PanelColour(), 0.0f, EdgeColour(), 2.0f));
+	Panel->SetPadding(FMargin(0.0f));
+	PanelSizeBox->SetContent(Panel);
 
-	// THE WORN GEAR ON THE LEFT AND WHAT IS CARRIED ON THE RIGHT. Issue #831.
-	// Both are columns of their own so each keeps its own heading, and the
-	// width they need together is what UCataclysmInventoryScreen::CellSizeFor
-	// now works the cell size out from.
-	UHorizontalBox* Across = WidgetTree->ConstructWidget<UHorizontalBox>(
-		UHorizontalBox::StaticClass(), TEXT("Across"));
-	Inside->SetContent(Across);
+	UCanvasPanel* Board = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Board"));
+	Panel->SetContent(Board);
 
-	UVerticalBox* GearColumn = WidgetTree->ConstructWidget<UVerticalBox>(
-		UVerticalBox::StaticClass(), TEXT("GearColumn"));
-	UHorizontalBoxSlot* GearColumnSlot =
-		Across->AddChildToHorizontalBox(GearColumn);
-	GearColumnSlot->SetPadding(FMargin(0.0f, 0.0f, FScreen::CellGapPx, 0.0f));
-	GearColumnSlot->SetVerticalAlignment(VAlign_Top);
+	PanelPicture = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("PanelPicture"));
+	FCataclysmItemPictures::Show(PanelPicture, nullptr);
+	const FVector2D Over(FScreen::PanelPictureOverPx, FScreen::PanelPictureOverPx);
+	PutOn(Board, PanelPicture, -Over, PanelSize + Over * 2.0);
 
-	BuildGearPanel(GearColumn);
+	// THE FIGURE, AND THE WORN GEAR ROUND IT.
+	if (GetOwningPlayer())
+	{
+		FigureArea = CreateWidget<UCataclysmFigureArea>(this);
+		const FBox2f Place = UCataclysmGearPanel::FigurePlace();
+		PutOn(Board, FigureArea, FVector2D(Place.Min), FVector2D(Place.GetSize()));
+		// ITS PICTURE'S EDGES GO OVER INTO THE PANEL: the panel's own stone, fading inwards.
+		VeilPicture = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("VeilPicture"));
+		FCataclysmItemPictures::Show(VeilPicture, nullptr);
+		PutOn(Board, VeilPicture, FVector2D(Place.Min), FVector2D(Place.GetSize()));
+	}
+	GearCells.Reset();
+	for (const ECataclysmGearSlot GearSlot : UCataclysmGearSlots::AllSlots())
+	{
+		const FCataclysmInventoryCellWidgets Widgets = MakeCell(/*bTakesPartInHitTesting=*/true);
+		const FBox2f Place = UCataclysmGearPanel::PlaceOf(GearSlot);
+		PutOn(Board, Widgets.Size, FVector2D(Place.Min) + 1.0, FVector2D(Place.GetSize()) - 2.0);
+		GearCells.Add(Widgets);
+	}
 
-	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(
-		UVerticalBox::StaticClass(), TEXT("Column"));
-	UHorizontalBoxSlot* ColumnSlot = Across->AddChildToHorizontalBox(Column);
-	ColumnSlot->SetVerticalAlignment(VAlign_Top);
-
-	Header = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),
-													 TEXT("Header"));
-	Header->SetColorAndOpacity(FSlateColor(InkColour()));
-	Header->SetFontSize(static_cast<float>(FScreen::HeaderFontPx));
-	Header->SetJustification(ETextJustify::Center);
-
-	// THE HEADER, ITS RULE AND THE GAP UNDER THEM COME TO EXACTLY WHAT
-	// CellSizeFor RESERVED. Left to size itself the line would be as tall as its
-	// font happens to be, and the figure the cell size was worked out against
-	// would be a guess.
-	USizeBox* HeaderBand = WidgetTree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), TEXT("HeaderBand"));
-	HeaderBand->SetHeightOverride(FScreen::HeaderHeightPx
-								  - FScreen::HeaderRulePx - FScreen::CellGapPx);
-	// THE THREE TABS IN THE HEADER LINE, issue #2849: the gear tab's name is this line, and the materials and gems tabs'
-	// names stand beside it, so the panel is no taller than CellSizeFor reserved. The controller asks TabUnderCursor.
+	// THE THREE TABS' NAMES OVER THE GRID, issue #2849, each with a line under it, and the gold at the right.
 	UHorizontalBox* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Tabs"));
-	UHorizontalBoxSlot* GearTabSlot = Tabs->AddChildToHorizontalBox(Header);
-	GearTabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	GearTabSlot->SetVerticalAlignment(VAlign_Center);
-	MaterialsTab = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MaterialsTab"));
-	GemsTab = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("GemsTab"));
-	for (UTextBlock* Tab : {MaterialsTab.Get(), GemsTab.Get()})
+	TabNames.Reset();
+	TabLines.Reset();
+	for (const ECataclysmInventoryTab Tab : {ECataclysmInventoryTab::Gear, ECataclysmInventoryTab::Materials, ECataclysmInventoryTab::Gems})
 	{
-		Tab->SetFontSize(static_cast<float>(FScreen::HeaderFontPx));
-		Tab->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(false)));
-		UHorizontalBoxSlot* TabSlot = Tabs->AddChildToHorizontalBox(Tab);
-		TabSlot->SetPadding(FMargin(FScreen::CellGapPx * 4.0f, 0.0f, 0.0f, 0.0f));
-		TabSlot->SetVerticalAlignment(VAlign_Center);
+		UVerticalBox* One = WidgetTree->ConstructWidget<UVerticalBox>();
+		UTextBlock* Name = MakeText(nullptr, FScreen::TabNameFor(Tab, 0), FScreen::HeaderFontPx, FScreen::InkColour());
+		UBorder* Line = WidgetTree->ConstructWidget<UBorder>();
+		Line->SetBrush(FSlateColorBrush(Bronze));
+		Line->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
+		One->AddChildToVerticalBox(Name)->SetPadding(FMargin(2.0f, 0.0f, 2.0f, 3.0f));
+		One->AddChildToVerticalBox(Line);
+		Tabs->AddChildToHorizontalBox(One)->SetPadding(FMargin(0.0f, 0.0f, 34.0f, 0.0f));
+		TabNames.Add(Name);
+		TabLines.Add(Line);
 	}
-	HeaderBand->SetContent(Tabs);
+	constexpr float BagWidthPx = UCataclysmInventoryComponent::Columns * FScreen::CellPx;
+	constexpr float BagHeightPx = UCataclysmInventoryComponent::Rows * FScreen::CellPx;
+	PutOn(Board, Tabs, FVector2D(FScreen::BagLeftPx, 20.0f), FVector2D(BagWidthPx * 0.7f, 34.0f));
+	Gold = MakeText(TEXT("Gold"), FString(), FScreen::HeaderFontPx, Bronze);
+	Gold->SetJustification(ETextJustify::Right);
+	PutOn(Board, Gold, FVector2D(FScreen::BagLeftPx + BagWidthPx * 0.7f, 20.0f), FVector2D(BagWidthPx * 0.3f, 30.0f));
 
-	UVerticalBoxSlot* HeaderSlot = Column->AddChildToVerticalBox(HeaderBand);
-	HeaderSlot->SetHorizontalAlignment(HAlign_Fill);
-
-	// A LINE UNDER THE COUNT, so the header and the grid read as two things
-	// rather than as text floating above a rectangle.
-	UBorder* Rule = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(),
-														 TEXT("HeaderRule"));
-	Rule->SetBrush(FSlateColorBrush(EdgeColour()));
-
-	USizeBox* RuleBand = WidgetTree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), TEXT("HeaderRuleBand"));
-	RuleBand->SetHeightOverride(FScreen::HeaderRulePx);
-	RuleBand->SetContent(Rule);
-
-	UVerticalBoxSlot* RuleSlot = Column->AddChildToVerticalBox(RuleBand);
-	RuleSlot->SetHorizontalAlignment(HAlign_Fill);
-	RuleSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, FScreen::CellGapPx));
-
-	UUniformGridPanel* Grid = WidgetTree->ConstructWidget<UUniformGridPanel>(
-		UUniformGridPanel::StaticClass(), TEXT("Grid"));
-	CarriedGearGrid = Grid;
-
-	// HALF THE GAP ON EVERY SIDE OF EVERY CELL, which puts a whole gap between
-	// two of them. It also puts half a gap around the outside of the grid, on
-	// top of the panel's own padding; that is six pixels the panel is wider than
-	// CellSizeFor assumed, out of a share of the viewport that leaves 14% spare.
-	Grid->SetSlotPadding(FMargin(FScreen::CellGapPx * 0.5f));
-
-	Column->AddChildToVerticalBox(Grid);
-
+	// THE BAG: ONE PICTURE FOR ALL ITS CELLS, and the pieces come on it as the bag has them (`RefreshPieces`).
+	BagGrid = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("BagGrid"));
+	PutOn(Board, BagGrid, FVector2D(FScreen::BagLeftPx, FScreen::BagTopPx), FVector2D(BagWidthPx, FScreen::PanelHeightPx - FScreen::BagTopPx));
+	GridPicture = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("GridPicture"));
+	FCataclysmItemPictures::Show(GridPicture, nullptr);
+	PutOn(BagGrid, GridPicture, FVector2D::ZeroVector, FVector2D(BagWidthPx, BagHeightPx));
 	Cells.Reset();
-	Cells.Reserve(UCataclysmInventoryComponent::SlotCount);
-	for (int32 SlotIndex = 0;
-		 SlotIndex < UCataclysmInventoryComponent::SlotCount; ++SlotIndex)
-	{
-		BuildCell(Grid,
-				  /*Row=*/SlotIndex / UCataclysmInventoryComponent::Columns,
-				  /*Column=*/SlotIndex % UCataclysmInventoryComponent::Columns,
-				  Cells);
-	}
+	Landing = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Landing"));
+	// HIDDEN BY ITS VISIBILITY AND NEVER BY AN OPACITY: a rounded box's outline keeps its own opacity whatever its widget's is
+	// (`FSlateBrushOutlineSettings::bUseBrushTransparency`), and the frame stayed on the cells after the piece was put down.
+	Landing->SetVisibility(ESlateVisibility::Hidden);
+	PutOn(BagGrid, Landing, FVector2D::ZeroVector, FVector2D(FScreen::CellPx, FScreen::CellPx), /*Above=*/1);
 
-	// THE MATERIALS TAB AND THE GEMS TAB, issue #2849: a grid each under the same header, hidden until chosen. The
-	// materials tab has one cell per crafting material, held or not, by tier; the gems tab starts with none and grows
-	// a row at a time in RefreshStacks.
-	MaterialGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("MaterialGrid"));
-	MaterialGrid->SetSlotPadding(FMargin(FScreen::CellGapPx * 0.5f));
-	Column->AddChildToVerticalBox(MaterialGrid);
-	MaterialOrder = FScreen::MaterialTabOrder(UCataclysmDropRoll::LoadCraftingMaterialTable());
-	MaterialCells.Reset();
-	for (int32 Index = 0; Index < MaterialOrder.Num(); ++Index)
-	{
-		BuildCell(MaterialGrid, Index / UCataclysmInventoryComponent::Columns,
-				  Index % UCataclysmInventoryComponent::Columns, MaterialCells);
-	}
-	GemGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("GemGrid"));
-	GemGrid->SetSlotPadding(FMargin(FScreen::CellGapPx * 0.5f));
-	Column->AddChildToVerticalBox(GemGrid);
-	GemCells.Reset();
-	// ONE PAGE OF CELLS, as many rows as the materials tab uses, so the gems tab is never taller than it (the
-	// coordinating session, 2026-11-22: a tab running off the screen would hide gems).
-	const int32 PerPage = FScreen::GemStacksPerPage(MaterialOrder.Num());
-	for (int32 Index = 0; Index < PerPage; ++Index)
-	{
-		BuildCell(GemGrid, Index / UCataclysmInventoryComponent::Columns,
-				  Index % UCataclysmInventoryComponent::Columns, GemCells);
-	}
-	// THE PAGER: "Previous", "Page N of M", "Next", in the header's ink and size. The controller asks
-	// GemPagerUnderCursor, as it asks TabUnderCursor.
-	UHorizontalBox* Pager = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("GemPager"));
-	GemPrevious = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("GemPrevious"));
-	GemPageLine = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("GemPageLine"));
-	GemNext = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("GemNext"));
-	GemPrevious->SetText(FText::FromString(TEXT("Previous")));
-	GemNext->SetText(FText::FromString(TEXT("Next")));
-	for (UTextBlock* Word : {GemPrevious.Get(), GemPageLine.Get(), GemNext.Get()})
-	{
-		Word->SetFontSize(static_cast<float>(FScreen::HeaderFontPx));
-		Word->SetColorAndOpacity(FSlateColor(InkColour()));
-		UHorizontalBoxSlot* WordSlot = Pager->AddChildToHorizontalBox(Word);
-		WordSlot->SetPadding(FMargin(FScreen::CellGapPx * 2.0f, FScreen::CellGapPx, FScreen::CellGapPx * 2.0f, 0.0f));
-		WordSlot->SetVerticalAlignment(VAlign_Center);
-	}
-	UVerticalBoxSlot* PagerSlot = Column->AddChildToVerticalBox(Pager);
-	PagerSlot->SetHorizontalAlignment(HAlign_Center);
-	GemPager = Pager;
+	BuildFoot(Board);
+	BuildStacks(Board);
 	ShowTab(ECataclysmInventoryTab::Gear);
 
-	// WHAT A PRESS SAID, issue #837's slice 3 (the owner's Q6: the last weapon's
-	// refusal is shown on this screen). A line in the header's ink and size on
-	// the panel's colour, centred ABOVE the panel, which leaves at least 14% of
-	// the screen's height free over it (FScreen::PressLineTopPx). In the root
-	// rather than in the panel, so the panel stays the size CellSizeFor worked
-	// out. Drawn at no opacity until a press says something, as the item on the
-	// cursor is, and never hit-testable itself: nothing on this screen is
-	// collapsed or made wholly hit-test invisible, which would stop the cells'
-	// tool tips (test_the_inventory_screen_draws_the_designed_grid.py). NativeTick
-	// says when it shows.
+	// WHAT A PRESS SAID, above the panel. Issue #837's slice 3. In the root rather than in the panel, and drawn at no opacity until a
+	// press says something; NativeTick says when.
 	PressLineBacking = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PressLineBacking"));
-	PressLineBacking->SetBrush(FSlateColorBrush(PanelColour()));
+	PressLineBacking->SetBrush(FSlateColorBrush(FScreen::PanelColour()));
 	PressLineBacking->SetPadding(FMargin(FScreen::PanelPaddingPx * 0.5f));
-	PressLine = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PressLine"));
-	PressLine->SetColorAndOpacity(FSlateColor(InkColour()));
-	PressLine->SetFontSize(static_cast<float>(FScreen::HeaderFontPx));
-	PressLine->SetJustification(ETextJustify::Center);
-	PressLine->SetText(FText::FromString(PressLineText));
+	PressLine = MakeText(TEXT("PressLine"), PressLineText, FScreen::HeaderFontPx, FScreen::InkColour());
 	PressLine->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	PressLineBacking->SetContent(PressLine);
 	PressLineBacking->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	PressLineBacking->SetRenderOpacity(0.0f);
 	UOverlaySlot* PressLineSlot = Root->AddChildToOverlay(PressLineBacking);
 	PressLineSlot->SetHorizontalAlignment(HAlign_Center);
-	PressLineSlot->SetVerticalAlignment(VAlign_Top);
-	PressLineSlot->SetPadding(FMargin(0.0f, FScreen::PressLineTopPx, 0.0f, 0.0f));
+	PressLineSlot->SetVerticalAlignment(VAlign_Center);
+	PressLineSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, FScreen::PanelHeightPx + 70.0f));
 
-	// THE ITEM ON THE CURSOR, issue #878: one more cell, the same widgets a grid
-	// cell is, added to the root LAST so it is drawn over the panel. Pinned to
-	// the root's top left corner and moved by a render translation each frame
-	// (PlaceHeldItem), so following the mouse never lays anything out again.
-	// Drawn at no opacity until something is held; RefreshHeldItem says when.
+	// THE PIECE ON THE CURSOR, issue #878: added to the root LAST so it is drawn over the panel, pinned to the root's top left corner and
+	// moved by a render translation, so following the mouse never lays anything out again.
 	HeldCell = MakeCell(/*bTakesPartInHitTesting=*/false);
 	UOverlaySlot* CursorCellSlot = Root->AddChildToOverlay(HeldCell.Size);
 	CursorCellSlot->SetHorizontalAlignment(HAlign_Left);
@@ -391,66 +330,74 @@ void UCataclysmInventoryWidget::BuildTree()
 	HeldCell.Size->SetRenderOpacity(0.0f);
 }
 
-void UCataclysmInventoryWidget::BuildGearPanel(UVerticalBox* Into)
+void UCataclysmInventoryWidget::BuildFoot(UCanvasPanel* Board)
 {
-	GearHeader = WidgetTree->ConstructWidget<UTextBlock>(
-		UTextBlock::StaticClass(), TEXT("GearHeader"));
-	GearHeader->SetColorAndOpacity(FSlateColor(InkColour()));
-	GearHeader->SetFontSize(static_cast<float>(FScreen::HeaderFontPx));
-	GearHeader->SetJustification(ETextJustify::Center);
+	const FVector2D Under(FScreen::BagLeftPx + 2.0f, FScreen::BagTopPx + UCataclysmInventoryComponent::Rows * FScreen::CellPx + 12.0f);
+	const FVector2D Line(FScreen::SortLeftPx - FScreen::BagLeftPx - 12.0f, 22.0f);
+	Help = MakeText(TEXT("Help"), FScreen::HelpLine, FScreen::FootFontPx, FScreen::TabColourFor(false));
+	PutOn(Board, Help, Under, Line);
+	Count = MakeText(TEXT("Count"), FString(), FScreen::FootFontPx, FScreen::TabColourFor(false));
+	PutOn(Board, Count, Under + FVector2D(0.0, 26.0), Line);
+	BesideLine = MakeText(TEXT("BesideLine"), FString(), FScreen::FootFontPx, FScreen::InkColour());
+	PutOn(Board, BesideLine, Under, Line);
 
-	// THE SAME HEADER BAND AND RULE AS THE CARRIED GRID, so the two columns
-	// line up. Their headings sit on one line and their first row of cells
-	// starts at the same height.
-	USizeBox* Band = WidgetTree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), TEXT("GearHeaderBand"));
-	Band->SetHeightOverride(FScreen::HeaderHeightPx
-							- FScreen::HeaderRulePx - FScreen::CellGapPx);
-	Band->SetContent(GearHeader);
-	Into->AddChildToVerticalBox(Band)->SetHorizontalAlignment(HAlign_Fill);
-
-	UBorder* Rule = WidgetTree->ConstructWidget<UBorder>(
-		UBorder::StaticClass(), TEXT("GearHeaderRule"));
-	Rule->SetBrush(FSlateColorBrush(EdgeColour()));
-
-	USizeBox* RuleBand = WidgetTree->ConstructWidget<USizeBox>(
-		USizeBox::StaticClass(), TEXT("GearHeaderRuleBand"));
-	RuleBand->SetHeightOverride(FScreen::HeaderRulePx);
-	RuleBand->SetContent(Rule);
-
-	UVerticalBoxSlot* RuleSlot = Into->AddChildToVerticalBox(RuleBand);
-	RuleSlot->SetHorizontalAlignment(HAlign_Fill);
-	RuleSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, FScreen::CellGapPx));
-
-	UUniformGridPanel* GearGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(
-		UUniformGridPanel::StaticClass(), TEXT("GearGrid"));
-	GearGrid->SetSlotPadding(FMargin(FScreen::CellGapPx * 0.5f));
-	Into->AddChildToVerticalBox(GearGrid);
-
-	GearCells.Reset();
-	GearCells.Reserve(UCataclysmGearSlots::AllSlots().Num());
-	for (const ECataclysmGearSlot GearSlot : UCataclysmGearSlots::AllSlots())
-	{
-		int32 Row = INDEX_NONE;
-		int32 Column = INDEX_NONE;
-		UCataclysmGearPanel::PlacementFor(GearSlot, Row, Column);
-		BuildCell(GearGrid, Row, Column, GearCells);
-	}
+	SortButton = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SortButton"));
+	SortButton->SetBrush(FSlateRoundedBoxBrush(FScreen::PanelColour(), 0.0f, EdgeColour(), 2.0f));
+	SortButton->SetPadding(FMargin(0.0f));
+	SortButton->SetToolTipText(FText::FromString(TEXT("Lay the bag out again: the largest first, then by slot, rarity and name.")));
+	UOverlay* Face = WidgetTree->ConstructWidget<UOverlay>();
+	SortPicture = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("SortPicture"));
+	FCataclysmItemPictures::Show(SortPicture, nullptr);
+	UOverlaySlot* PictureSlot = Face->AddChildToOverlay(SortPicture);
+	PictureSlot->SetHorizontalAlignment(HAlign_Fill);
+	PictureSlot->SetVerticalAlignment(VAlign_Fill);
+	UOverlaySlot* WordSlot = Face->AddChildToOverlay(MakeText(TEXT("SortWord"), TEXT("Sort"), FScreen::HeaderFontPx - 3, FScreen::InkColour()));
+	WordSlot->SetHorizontalAlignment(HAlign_Center);
+	WordSlot->SetVerticalAlignment(VAlign_Center);
+	SortButton->SetHorizontalAlignment(HAlign_Fill);
+	SortButton->SetVerticalAlignment(VAlign_Fill);
+	SortButton->SetContent(Face);
+	PutOn(Board, SortButton, FVector2D(FScreen::SortLeftPx, FScreen::SortTopPx), FVector2D(FScreen::SortWidthPx, FScreen::SortHeightPx));
 }
 
-void UCataclysmInventoryWidget::BuildCell(
-	UUniformGridPanel* Grid, int32 Row, int32 Column,
-	TArray<FCataclysmInventoryCellWidgets>& Into)
+void UCataclysmInventoryWidget::BuildStacks(UCanvasPanel* Board)
 {
-	const FCataclysmInventoryCellWidgets Widgets =
-		MakeCell(/*bTakesPartInHitTesting=*/true);
+	// THE MATERIALS TAB AND THE GEMS TAB, issue #2849: a grid each where the bag's is, hidden until chosen. The materials tab has one
+	// cell per crafting material, held or not, by tier; the gems tab one page of cells.
+	const auto MakeGrid = [this, Board](const TCHAR* Name, int32 HowMany, TArray<FCataclysmInventoryCellWidgets>& Into)
+	{
+		UUniformGridPanel* Grid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), Name);
+		Grid->SetSlotPadding(FMargin(FScreen::CellGapPx * 0.5f));
+		Into.Reset();
+		for (int32 Index = 0; Index < HowMany; ++Index)
+		{
+			const FCataclysmInventoryCellWidgets Widgets = MakeCell(/*bTakesPartInHitTesting=*/true);
+			Widgets.Size->SetWidthOverride(FScreen::StackCellPx);
+			Widgets.Size->SetHeightOverride(FScreen::StackCellPx);
+			Grid->AddChildToUniformGrid(Widgets.Size, Index / FScreen::StackColumns, Index % FScreen::StackColumns);
+			Into.Add(Widgets);
+		}
+		PutOn(Board, Grid, FVector2D(FScreen::BagLeftPx, FScreen::BagTopPx), FVector2D::ZeroVector)->SetAutoSize(true);
+		return Grid;
+	};
+	MaterialOrder = FScreen::MaterialTabOrder(UCataclysmDropRoll::LoadCraftingMaterialTable());
+	MaterialGrid = MakeGrid(TEXT("MaterialGrid"), MaterialOrder.Num(), MaterialCells);
+	GemGrid = MakeGrid(TEXT("GemGrid"), FScreen::GemStacksPerPage, GemCells);
 
-	UUniformGridSlot* GridSlot =
-		Grid->AddChildToUniformGrid(Widgets.Size, Row, Column);
-	GridSlot->SetHorizontalAlignment(HAlign_Fill);
-	GridSlot->SetVerticalAlignment(VAlign_Fill);
-
-	Into.Add(Widgets);
+	// THE PAGER: "Previous", "Page N of M", "Next". The controller asks GemPagerUnderCursor, as it asks TabUnderCursor.
+	UHorizontalBox* Pager = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("GemPager"));
+	GemPrevious = MakeText(TEXT("GemPrevious"), TEXT("Previous"), FScreen::HeaderFontPx, FScreen::InkColour());
+	GemPageLine = MakeText(TEXT("GemPageLine"), FString(), FScreen::HeaderFontPx, FScreen::InkColour());
+	GemNext = MakeText(TEXT("GemNext"), TEXT("Next"), FScreen::HeaderFontPx, FScreen::InkColour());
+	for (UTextBlock* Word : {GemPrevious.Get(), GemPageLine.Get(), GemNext.Get()})
+	{
+		Pager->AddChildToHorizontalBox(Word)->SetPadding(FMargin(FScreen::CellGapPx * 2.0f, FScreen::CellGapPx));
+	}
+	UCanvasPanelSlot* PagerSlot = PutOn(Board, Pager, FVector2D(FScreen::BagLeftPx + UCataclysmInventoryComponent::Columns * FScreen::CellPx / 2.0f,
+		FScreen::BagTopPx + UCataclysmInventoryComponent::Rows * FScreen::CellPx - 60.0f), FVector2D::ZeroVector);
+	PagerSlot->SetAutoSize(true);
+	PagerSlot->SetAlignment(FVector2D(0.5, 0.0));
+	GemPager = Pager;
 }
 
 FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
@@ -464,76 +411,56 @@ FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
 		UBorder::StaticClass());
 	Widgets.Interior = WidgetTree->ConstructWidget<UBorder>(
 		UBorder::StaticClass());
+	Widgets.Ground = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	Widgets.Picture = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	Widgets.Label = WidgetTree->ConstructWidget<UTextBlock>(
 		UTextBlock::StaticClass());
 	Widgets.Quantity = WidgetTree->ConstructWidget<UTextBlock>(
 		UTextBlock::StaticClass());
 
-	// WRAPPED BY MEASURED WIDTH AND CUT WITH A REAL ELLIPSIS. The canvas version
-	// counted characters, because it had no font to measure with outside the
-	// draw, and lost the last word of a three-word material name.
+	// WRAPPED BY MEASURED WIDTH AND CUT WITH A REAL ELLIPSIS. IN THE INK AND NOT IN THE ITEM'S OWN COLOUR, since issue #734: ascendant
+	// purple measured 3.95:1 against the panel, under the 4.5:1 WCAG 2.1 asks for ordinary text. The frame carries the colour.
 	Widgets.Label->SetAutoWrapText(true);
 	Widgets.Label->SetJustification(ETextJustify::Center);
 	Widgets.Label->SetTextOverflowPolicy(ETextOverflowPolicy::MultilineEllipsis);
+	Widgets.Label->SetColorAndOpacity(FSlateColor(FScreen::InkColour()));
 
-	// IN THE INK AND NOT IN THE ITEM'S OWN COLOUR, since issue #734. Ascendant
-	// purple measured 3.95:1 against the panel, under the 4.5:1 WCAG 2.1 asks
-	// for ordinary text, and the thirteen label colours ranged over five to one.
-	// The frame carries the colour, its thickness carries the rung, and the
-	// cell's interior is tinted by it; the letters do not need to as well.
-	Widgets.Label->SetColorAndOpacity(FSlateColor(InkColour()));
-
-	// THE COUNT IN THE TEXT COLOUR RATHER THAN THE ITEM'S. It is how many, not
-	// what: in the material's own colour it would read as another word of the
-	// name. Every game in the genre puts a stack count in a corner.
-	Widgets.Quantity->SetColorAndOpacity(FSlateColor(InkColour()));
+	// THE COUNT IN THE TEXT COLOUR TOO: it is how many, not what.
+	Widgets.Quantity->SetColorAndOpacity(FSlateColor(FScreen::InkColour()));
 	Widgets.Quantity->SetJustification(ETextJustify::Right);
 
+	// THE GROUND, THE PICTURE IN THE MIDDLE OF IT, THE WORDS AND THE COUNT, one over the other.
 	UOverlay* Inside = WidgetTree->ConstructWidget<UOverlay>(
 		UOverlay::StaticClass());
-
-	// THE PICTURE UNDER THE WORDS AND THE COUNT, as large as the cell: every cell is square, and so is every picture.
-	UOverlaySlot* PictureSlot = Inside->AddChildToOverlay(Widgets.Picture);
-	PictureSlot->SetHorizontalAlignment(HAlign_Fill);
-	PictureSlot->SetVerticalAlignment(VAlign_Fill);
+	const auto Lay = [Inside](UWidget* Widget, EHorizontalAlignment Across, EVerticalAlignment Down, float RoomPx)
+	{
+		UOverlaySlot* Placed = Inside->AddChildToOverlay(Widget);
+		Placed->SetHorizontalAlignment(Across);
+		Placed->SetVerticalAlignment(Down);
+		Placed->SetPadding(FMargin(RoomPx));
+	};
+	Lay(Widgets.Ground, HAlign_Fill, VAlign_Fill, 0.0f);
+	Lay(Widgets.Picture, HAlign_Center, VAlign_Center, 0.0f);
+	Lay(Widgets.Label, HAlign_Fill, VAlign_Center, 3.0f);
+	Lay(Widgets.Quantity, HAlign_Right, VAlign_Bottom, 3.0f);
+	FCataclysmItemPictures::Show(Widgets.Ground, nullptr);
 	FCataclysmItemPictures::Show(Widgets.Picture, nullptr);
 
-	UOverlaySlot* LabelSlot = Inside->AddChildToOverlay(Widgets.Label);
-	LabelSlot->SetHorizontalAlignment(HAlign_Fill);
-	LabelSlot->SetVerticalAlignment(VAlign_Center);
-
-	UOverlaySlot* QuantitySlot = Inside->AddChildToOverlay(Widgets.Quantity);
-	QuantitySlot->SetHorizontalAlignment(HAlign_Right);
-	QuantitySlot->SetVerticalAlignment(VAlign_Bottom);
-
 	Widgets.Interior->SetBrush(FSlateColorBrush(CellInteriorColour()));
-	Widgets.Interior->SetPadding(FMargin(FScreen::LabelPaddingPx));
+	Widgets.Interior->SetPadding(FMargin(0.0f));
 	Widgets.Interior->SetContent(Inside);
 
-	// THE FRAME IS THE OUTER FILL AND ITS THICKNESS IS THE PADDING. Filling the
-	// outer border with the rarity's colour and laying the interior on top of it
-	// leaves an outline exactly as wide as the padding, with no image asset
-	// anywhere. Refresh sets both, because both follow what the slot holds.
+	// THE FRAME IS THE OUTER FILL AND ITS THICKNESS IS THE PADDING.
 	Widgets.Frame->SetContent(Widgets.Interior);
-
 	Widgets.Size->SetContent(Widgets.Frame);
 
-	// CLIPPED, so a label that overflows despite the wrapping cannot draw over
-	// its neighbours.
+	// CLIPPED, so a label that overflows despite the wrapping cannot draw over its neighbours.
 	Widgets.Size->SetClipping(EWidgetClipping::ClipToBounds);
 
-	// THE ITEM ON THE CURSOR TAKES NO PART IN HIT TESTING, EVERY WIDGET OF IT,
-	// one at a time. It is painted over the grid exactly where the cursor is, so
-	// a hit-testable piece of it would be the widget under the cursor for as long
-	// as anything is held: the cell beneath would never be hovered and its tool
-	// tip would never show. SelfHitTestInvisible exempts only the widget it is
-	// set on, which is why it is set on each of them rather than on the outermost
-	// (the picture is never hit-testable, in any cell: `FCataclysmItemPictures::Show`);
-	// the one value that covers a whole subtree is the one this file must not
-	// use, for the reason the root's visibility in BuildTree gives. Issue #878.
 	if (!bTakesPartInHitTesting)
 	{
+		// EVERY WIDGET OF IT, one at a time: SelfHitTestInvisible exempts only the widget it is set on, and the value that covers a
+		// subtree is the one this file must not use. The pictures are never hit-testable, in any cell.
 		UWidget* const Pieces[] = {
 			Widgets.Size.Get(), Widgets.Frame.Get(), Widgets.Interior.Get(),
 			Inside, Widgets.Label.Get(), Widgets.Quantity.Get()};
@@ -546,11 +473,50 @@ FCataclysmInventoryCellWidgets UCataclysmInventoryWidget::MakeCell(
 	return Widgets;
 }
 
-void UCataclysmInventoryWidget::ShowContents(const FCataclysmInventoryCellWidgets& Widgets, FName Base, const FString& Words)
+void UCataclysmInventoryWidget::ShowContents(const FCataclysmInventoryCellWidgets& Widgets, FName Base, FIntPoint Shaped,
+											 const FVector2D& RoomPx, const FString& Words)
 {
 	// THE NAME STAYS UNTIL THE PICTURE IS LOADED, which takes a moment the first time, so a cell never looks empty.
-	const bool bShown = FCataclysmItemPictures::Show(Widgets.Picture, FCataclysmItemPictures::PictureFor(Base));
+	FVector2D Shape(1.0, 1.0);
+	UTexture2D* Picture = FCataclysmItemPictures::GridPictureFor(Base, Shaped, Shape);
+	const bool bShown = FCataclysmItemPictures::Show(Widgets.Picture, Picture);
+	if (bShown)
+	{
+		// AS LARGE AS THE ROOM LETS IT BE, in its own shape.
+		const FVector2D Drawn = Shape * FMath::Max(1.0, FMath::Min(RoomPx.X / Shape.X, RoomPx.Y / Shape.Y));
+		if (!FVector2D(Widgets.Picture->GetBrush().GetImageSize()).Equals(Drawn, 0.01))
+		{
+			FSlateBrush Brush = Widgets.Picture->GetBrush();
+			Brush.SetImageSize(Drawn);
+			Widgets.Picture->SetBrush(Brush);
+		}
+		Widgets.Picture->SetColorAndOpacity(FLinearColor::White);
+	}
 	Widgets.Label->SetText(FText::FromString(bShown ? FString() : Words));
+}
+
+void UCataclysmInventoryWidget::WriteCell(const FCataclysmInventoryCellWidgets& Widgets, const FCataclysmCarriedSlot& Carried,
+										  ECataclysmCellLook Look, FIntPoint Shaped, const FVector2D& SizePx, const FTables& Tables) const
+{
+	const FScreen::FCellColours Colours = FScreen::CellColoursFor(Carried, Tables.Materials);
+	const float Scale = Panel->GetCachedGeometry().GetAccumulatedLayoutTransform().GetScale();
+	const float Thick = FScreen::FrameThicknessFor(Scale > 0.0f ? Scale : 1.0f);
+	const float ShorterPx = static_cast<float>(FMath::Min(SizePx.X, SizePx.Y));
+	Widgets.Label->SetFontSize(static_cast<float>(FScreen::LabelFontSizeFor(ShorterPx)));
+	Widgets.Quantity->SetFontSize(static_cast<float>(FScreen::QuantityFontSizeFor(ShorterPx)));
+	Widgets.Frame->SetBrush(FSlateColorBrush(
+		Colours.Frame.CopyWithNewOpacity(Look == ECataclysmCellLook::Lifted ? FScreen::LiftedFrameOpacity : 1.0f)));
+	Widgets.Frame->SetPadding(FMargin(Thick));
+	Widgets.Interior->SetBrush(FSlateColorBrush(CellInteriorColour()));
+
+	// A PIECE ON THE CURSOR LEAVES ITS FRAME, DIMMED, WHERE IT LAY: its picture and its ground are on the cursor. Issue #878.
+	const bool bLifted = Look == ECataclysmCellLook::Lifted;
+	FCataclysmItemPictures::Show(Widgets.Ground,
+		bLifted || Look == ECataclysmCellLook::Empty ? nullptr : FCataclysmReadyAssets::Get<UTexture2D>(GroundPath));
+	Widgets.Ground->SetColorAndOpacity(Colours.Ground);
+	ShowContents(Widgets, bLifted ? FName() : Carried.Item.Base, Shaped, SizePx - (Thick + 1.0f) * 2.0f,
+				 FScreen::TextShownFor(FScreen::LabelFor(Carried, Tables.Bases, Tables.Materials), Look));
+	Widgets.Quantity->SetText(FText::FromString(FScreen::TextShownFor(FScreen::QuantityTextFor(Carried), Look)));
 }
 
 void UCataclysmInventoryWidget::Refresh(
@@ -558,299 +524,284 @@ void UCataclysmInventoryWidget::Refresh(
 	UCataclysmEquipmentComponent* Equipment,
 	const UAbilitySystemComponent* Abilities)
 {
-	if (Cells.Num() != UCataclysmInventoryComponent::SlotCount || !Header)
+	if (GearCells.Num() != UCataclysmGearSlots::AllSlots().Num() || !BagGrid)
 	{
-		// THE TREE HAS NOT BEEN BUILT. RebuildWidget builds it when the widget
-		// is first taken, which is when it is added to the viewport, and a
-		// refresh before that has nothing to write to.
+		// THE TREE HAS NOT BEEN BUILT: RebuildWidget builds it when the widget is added to the viewport.
 		return;
 	}
 
-	// THE FOUR TABLES ARE LOADED ONCE FOR THE WHOLE GRID. A cell fetching its
-	// own would repeat four lookups 48 times a frame for something that cannot
-	// change while the screen is open.
-	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
-	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
-	const UDataTable* Materials = UCataclysmDropRoll::LoadCraftingMaterialTable();
-	const UDataTable* Tiers = UCataclysmDropRoll::LoadMaterialTierTable();
+	FWritten Now;
+	Now.Bag = Inventory;
+	Now.Carried = Inventory ? Inventory->ChangeCount() : 0;
+	Now.Worn = Equipment ? Equipment->ChangeCount() : 0;
+	Now.Held = FScreen::HeldSlotToDraw(Inventory);
+	Now.Disabled = Equipment ? Equipment->GetDisabledSlot() : ECataclysmGearSlot::Count;
+	Now.Tab = Shown;
+	Now.Scale = Panel->GetCachedGeometry().GetAccumulatedLayoutTransform().GetScale();
+	Now.LoadsEnded = FCataclysmReadyAssets::LoadsEnded();
 
-	// THE HEADER IS SET AFTER THE TABLES RATHER THAN BEFORE, because naming
-	// what is on the cursor needs them. Issue #853.
-	const int32 Used = Inventory ? Inventory->NumItems() : 0;
-	FString HeldName;
-	if (Inventory && Inventory->IsHolding()
-		&& Inventory->GetSlots().IsValidIndex(Inventory->HeldSlot()))
+	// A TOOL TIP ONLY WHEN WHAT IT SAYS CAN HAVE CHANGED: a new one every frame never fades in (issue #1192), and each is a dozen table
+	// lookups. The first refresh makes those of the worn gear and of the tab shown.
+	const bool bStacksChanged = !bWritten || Now.Bag != Written.Bag || Now.Carried != Written.Carried || Now.Tab != Written.Tab
+		|| (Shown == ECataclysmInventoryTab::Gems && GemPage != LastGemPageDrawn);
+	const bool bWornChanged = !bWritten || Now.Worn != Written.Worn;
+	// PICTURES THAT CAME IN ARE SHOWN TOGETHER, four times a second.
+	const bool bPictures = Now.LoadsEnded != Written.LoadsEnded && SinceWritten > 0.25f;
+	const bool bSame = !bStacksChanged && !bWornChanged && !bPictures && Now.Held == Written.Held && Now.Disabled == Written.Disabled
+		&& Now.Scale == Written.Scale;
+
+	// THE GOLD IS READ EVERY FRAME: it changes while the bag does not. Issue #2742.
+	const FString GoldNow = UCataclysmGameInstance::GoldBalanceText(this);
+	if (Gold && Gold->GetText().ToString() != GoldNow)
 	{
-		HeldName = FScreen::LabelFor(
-			Inventory->GetSlots()[Inventory->HeldSlot()], Bases, Materials);
+		Gold->SetText(FText::FromString(GoldNow));
 	}
-	// AND THE GOLD BALANCE OF THE CHARACTER PLAYING, its lethality mode's or a Solo Self-Found character's own.
-	// Issue #2742, the owner's request of 2026-11-18. Read every frame the screen is open, as the rest of the header is.
-	// THE GOLD THAT CAN BE USED (2026-12-30), AND NOT THE LINE ABOUT CLOSED GOLD. The header's band is one line of this
-	// font high, so a second line would lie on the first row of items, and beside the count, the gold, a held item's
-	// name and the two tabs the sentence does not fit on the same line. The city screen, the empire map, the forge and
-	// the merchant say it (`UCataclysmGameInstance::WithTheGoldClosedLine`).
-	Header->SetText(FText::FromString(FScreen::HeaderTextFor(
-		Used, UCataclysmInventoryComponent::SlotCount, HeldName, UCataclysmGameInstance::GoldBalanceText(this))));
-
-	// THE AFFIX TABLE IS ONLY THE TOOL TIP'S BUSINESS. A cell's label is the
-	// base's own name and its colour is its rarity, neither of which needs to
-	// know what the affixes are; the tool tip states every one of them.
-	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
-
-	// THE ENCHANTMENT TABLES ARE THE TOOL TIP'S BUSINESS TOO, and for the same
-	// reason as the affix table above. A Cataclysmic piece carries four
-	// enchantments (beside four affixes since 2026-12-09; a piece made before
-	// then carries none), so without these the tool tip on the best item in the
-	// game leaves out the half of it that makes it the best. Issue #45.
-	const UDataTable* PositiveEnchantments =
-		UCataclysmDropRoll::LoadPositiveEnchantmentTable();
-	const UDataTable* NegativeEnchantments =
-		UCataclysmDropRoll::LoadNegativeEnchantmentTable();
-
-	// TOOL TIPS ARE REBUILT WHEN THE CONTENTS CHANGE AND NOT EVERY FRAME.
-	// This function runs from NativeTick, so anything done per cell is done
-	// 48 times a frame; a tool tip's text is a dozen table lookups and a
-	// string join, and what it says changes when the player picks something
-	// up. UCataclysmInventoryComponent::ChangeCount is what makes that
-	// cheap to notice. Issue #733.
-	const int32 Changes = Inventory ? Inventory->ChangeCount() : 0;
-	const bool bContentsChanged = Changes != LastChangeCount
-		|| !bToolTipsBuilt;
-	LastChangeCount = Changes;
-	bToolTipsBuilt = true;
-
-	// AND WHAT IS WORN, read here rather than below the carried cells since issue
-	// #832: a carried item's tooltip compares it with what is worn, so it is
-	// stale when either changes. The worn gear's own tooltips read the same flag.
-	const int32 GearChanges = Equipment ? Equipment->ChangeCount() : 0;
-	const bool bWornChanged = GearChanges != LastGearChangeCount
-		|| !bGearToolTipsBuilt;
-	LastGearChangeCount = GearChanges;
-	bGearToolTipsBuilt = true;
-	const bool bCarriedToolTipsStale = bContentsChanged || bWornChanged;
-
-	// WHAT IS WORN NOW IS READ ONCE FOR EVERY CARRIED ITEM, when the first item
-	// that is gear needs it, so a bag of gear costs one reading more than it holds
-	// items rather than two for each.
-	FCataclysmComparisonReading WornNow;
-
-	float CellPx = LastCellPx;
-	if (const APlayerController* Controller = GetOwningPlayer())
+	if (bSame)
 	{
-		int32 SizeX = 0;
-		int32 SizeY = 0;
-		Controller->GetViewportSize(SizeX, SizeY);
-		if (SizeX > 0 && SizeY > 0)
-		{
-			// IN SLATE UNITS, which the size overrides below are: the viewport is physical pixels, and the engine
-			// multiplies a Slate unit by its interface scale. `CellSizeForViewport` gives the reason.
-			CellPx = FScreen::CellSizeForViewport(static_cast<float>(SizeX), static_cast<float>(SizeY),
-												  UWidgetLayoutLibrary::GetViewportScale(this));
-		}
+		return;
+	}
+	Written = Now;
+	bWritten = true;
+	SinceWritten = 0.0f;
+
+	FCataclysmItemPictures::Show(PanelPicture, FCataclysmReadyAssets::Get<UTexture2D>(PanelPath));
+	FCataclysmItemPictures::Show(GridPicture, FCataclysmReadyAssets::Get<UTexture2D>(GridPath));
+	FCataclysmItemPictures::Show(VeilPicture, FCataclysmReadyAssets::Get<UTexture2D>(VeilPath));
+	FCataclysmItemPictures::Show(SortPicture, FCataclysmReadyAssets::Get<UTexture2D>(ButtonPath));
+
+	const FTables Tables;
+	if (Shown == ECataclysmInventoryTab::Gear)
+	{
+		RefreshPieces(Inventory, Tables);
+	}
+	RefreshGear(Equipment, Tables, bWornChanged);
+	RefreshStacks(Inventory, Tables, bStacksChanged);
+
+	// THE PIECE ON THE CURSOR, drawn as it lies in the bag. `PlaceHeldItem` moves it.
+	HeldCell.Size->SetRenderOpacity(Now.Held == INDEX_NONE ? 0.0f : 1.0f);
+	if (Now.Held != INDEX_NONE)
+	{
+		const FCataclysmCarriedSlot& OnTheCursor = Inventory->GetSlots()[Now.Held];
+		const FIntPoint Size = UCataclysmInventoryComponent::CellsOf(OnTheCursor.Item);
+		HeldCell.Size->SetWidthOverride(Size.X * FScreen::CellPx);
+		HeldCell.Size->SetHeightOverride(Size.Y * FScreen::CellPx);
+		WriteCell(HeldCell, OnTheCursor, ECataclysmCellLook::Full, Size, FVector2D(Size) * FScreen::CellPx, Tables);
 	}
 
-	// A CELL'S SIZE AND ITS FONT ONLY MOVE WHEN THE WINDOW DOES. Writing 48 size
-	// overrides and 96 font sizes every frame would rebuild Slate's font atlas
-	// for a value that had not changed.
-	const bool bResized = !FMath::IsNearlyEqual(CellPx, LastCellPx);
-	LastCellPx = CellPx;
+	// UNDER THE BAG: how to do it and how full it is, or what stands beside it.
+	const FString Waiting = FScreen::BesideLineFor(Inventory ? Inventory->NumBeside() : 0);
+	BesideLine->SetText(FText::FromString(Waiting));
+	Help->SetRenderOpacity(Waiting.IsEmpty() ? 1.0f : 0.0f);
+	Count->SetRenderOpacity(Waiting.IsEmpty() ? 1.0f : 0.0f);
+	Count->SetText(FText::FromString(FScreen::CountLineFor(Inventory)));
+}
 
-	const float LabelFontPx =
-		static_cast<float>(FScreen::LabelFontSizeFor(CellPx));
-	const float QuantityFontPx =
-		static_cast<float>(FScreen::QuantityFontSizeFor(CellPx));
+void UCataclysmInventoryWidget::RefreshPieces(const UCataclysmInventoryComponent* Inventory, const FTables& Tables)
+{
+	const TArray<FCataclysmCarriedSlot> NoSlots;
+	const TArray<FCataclysmCarriedSlot>& Slots = Inventory ? Inventory->GetSlots() : NoSlots;
+	while (Cells.Num() < Slots.Num())
+	{
+		Cells.Add(MakeCell(/*bTakesPartInHitTesting=*/true));
+		PutOn(BagGrid, Cells.Last().Size, FVector2D::ZeroVector, FVector2D::ZeroVector);
+	}
 
-	const FCataclysmCarriedSlot Nothing;
+	int32 Beside = 0;
 	for (int32 Index = 0; Index < Cells.Num(); ++Index)
 	{
 		const FCataclysmInventoryCellWidgets& Widgets = Cells[Index];
-
-		const FCataclysmCarriedSlot& Carried =
-			Inventory && Inventory->GetSlots().IsValidIndex(Index)
-				? Inventory->GetSlots()[Index]
-				: Nothing;
-
-		if (bResized)
-		{
-			Widgets.Size->SetWidthOverride(CellPx);
-			Widgets.Size->SetHeightOverride(CellPx);
-			Widgets.Label->SetFontSize(LabelFontPx);
-			Widgets.Quantity->SetFontSize(QuantityFontPx);
-		}
-
-		// THE SLOT ON THE CURSOR IS DRAWN AS LIFTED, issue #878: its frame kept
-		// at its thickness in a dimmed colour, and no name or count, because
-		// those are on the cursor now. Before this the grid looked the same
-		// whether anything was held or not. Only the colour and the text are
-		// affected, both already written every frame; no tool tip is touched.
-		// Picking up does not move ChangeCount (HoldSlot counts nothing), so the
-		// comparison tool tips below are not rebuilt by it; putting down moves
-		// an item between slots and rebuilds them once, as it did before.
 		const ECataclysmCellLook Look = FScreen::CellLookFor(Inventory, Index);
-
-		const FLinearColor Colour = FScreen::FrameColourFor(
-			FScreen::ColourFor(Carried, Rarities, Materials, Tiers), Look);
-
-		Widgets.Frame->SetBrush(FSlateColorBrush(Colour));
-		Widgets.Frame->SetPadding(FMargin(static_cast<float>(
-			FScreen::BorderThicknessFor(Carried, Materials))));
-
-		ShowContents(Widgets, Look == ECataclysmCellLook::Lifted ? FName() : Carried.Item.Base,
-			FScreen::TextShownFor(FScreen::LabelFor(Carried, Bases, Materials), Look));
-
-		Widgets.Quantity->SetText(FText::FromString(
-			FScreen::TextShownFor(FScreen::QuantityTextFor(Carried), Look)));
-
-		if (bCarriedToolTipsStale)
+		if (Look == ECataclysmCellLook::Empty)
 		{
-			// ON THE FRAME RATHER THAN ON THE SIZE BOX. A USizeBox lays out and
-			// does not take part in hit testing, so a tool tip on one is never
-			// shown. The frame is a UBorder, which paints and is hit-testable,
-			// and it is the outermost widget of the cell that is.
-			//
-			// A PIECE OF GEAR IS COMPARED WITH WHAT WEARING IT WOULD REPLACE,
-			// since issue #832, in two columns, shown whenever it is hovered with
-			// no key held (ruling (d)).
-			//
-			// THROUGH `UCataclysmItemComparison::TooltipColumnsFor`, which the ground hover calls too, so the two
-			// cannot disagree. Issue #2807: these steps were written out here until then, and that function holds
-			// them unchanged.
-			ACataclysmComparisonStandIn* StandIn =
-				!Carried.Item.Base.IsNone() && Equipment ? StandInForComparing() : nullptr;
-			FString Left;
-			FString Right;
-			if (UCataclysmItemComparison::TooltipColumnsFor(Carried, Equipment, Abilities, StandIn, &WornNow, Bases,
-															Affixes, Materials, PositiveEnchantments,
-															NegativeEnchantments, Left, Right))
-			{
-				Widgets.Frame->SetToolTip(MakeComparisonToolTip(Left, Right));
-			}
-			else
-			{
-				// A MATERIAL, AN EMPTY CELL, OR GEAR WITH NOTHING TO COMPARE
-				// AGAINST: the item's own text, as before. The widget tooltip
-				// is cleared first, or a cell that held gear would keep it.
-				//
-				// AN EMPTY STRING REMOVES THE TOOL TIP RATHER THAN SHOWING A BLANK
-				// BOX, which is what an empty cell should do.
-				Widgets.Frame->SetToolTip(nullptr);
-				Widgets.Frame->SetToolTipText(FText::FromString(Left));
-			}
+			Widgets.Size->SetVisibility(ESlateVisibility::Collapsed);
+			continue;
 		}
+		Widgets.Size->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		const FCataclysmCarriedSlot& Carried = Slots[Index];
+
+		// IN ITS CELLS, or in a small square under the grid.
+		const bool bBeside = Inventory->IsBeside(Index);
+		const FIntPoint Size = bBeside ? FIntPoint(1, 1) : UCataclysmInventoryComponent::CellsOf(Carried.Item);
+		const FVector2D At = bBeside ? FScreen::BesidePlaceFor(Beside++) : FVector2D(Carried.Column, Carried.Row) * FScreen::CellPx + 1.0;
+		const FVector2D SizePx = bBeside ? FVector2D(FScreen::BesideCellPx, FScreen::BesideCellPx) : FVector2D(Size) * FScreen::CellPx - 2.0;
+		if (UCanvasPanelSlot* Placed = Cast<UCanvasPanelSlot>(Widgets.Size->Slot))
+		{
+			Placed->SetPosition(At);
+			Placed->SetSize(SizePx);
+		}
+		WriteCell(Widgets, Carried, Look, Size, SizePx, Tables);
 	}
-
-	// THE WORN GEAR IS REBUILT EVERY FRAME AND THE CARRIED CELLS ARE NOT, and
-	// that used to be true of its TOOL TIP TEXT as well, which is the whole of
-	// issue #1192: hovering a worn helmet showed no pop-up while hovering the
-	// same helmet in the bag did. The old comment here said there was "no cheap
-	// way to notice a change to what is worn". There is now --
-	// UCataclysmEquipmentComponent::ChangeCount, added for this and the same
-	// shape as the inventory's -- and the tool tip is the one thing that must
-	// use it, read above the carried cells. Everything else in RefreshGear is
-	// cheap and stays per frame.
-	RefreshGear(Equipment, Bases, Affixes, Rarities, Materials, Tiers,
-				PositiveEnchantments, NegativeEnchantments, bResized, CellPx,
-				LabelFontPx, bWornChanged);
-
-	RefreshHeldItem(Inventory, Bases, Rarities, Materials, Tiers, bResized,
-					CellPx, LabelFontPx, QuantityFontPx);
-
-	// THE MATERIALS TAB AND THE GEMS TAB, and their names. Issue #2849.
-	RefreshStacks(Inventory, Rarities, Materials, Tiers, Bases, Affixes, PositiveEnchantments, NegativeEnchantments,
-				  bResized, CellPx, LabelFontPx, QuantityFontPx, bContentsChanged);
 }
 
-void UCataclysmInventoryWidget::RefreshStacks(
-	const UCataclysmInventoryComponent* Inventory, const UDataTable* Rarities, const UDataTable* Materials,
-	const UDataTable* Tiers, const UDataTable* Bases, const UDataTable* Affixes,
-	const UDataTable* PositiveEnchantments, const UDataTable* NegativeEnchantments, bool bResized, float CellPx,
-	float LabelFontPx, float QuantityFontPx, bool bContentsChanged)
+void UCataclysmInventoryWidget::TellOfThePieceUnderTheMouse(const UCataclysmInventoryComponent* Inventory,
+															UCataclysmEquipmentComponent* Equipment, const UAbilitySystemComponent* Abilities)
+{
+	// THE FRAME IS ASKED, which takes part in hit testing; a cell without a piece can still say yes from before it was left.
+	int32 Under = INDEX_NONE;
+	for (int32 Index = 0; Inventory && Index < Cells.Num() && Under == INDEX_NONE; ++Index)
+	{
+		Under = Cells[Index].Frame->IsHovered() && Inventory->ItemAt(Index) ? Index : INDEX_NONE;
+	}
+	if (Under == INDEX_NONE)
+	{
+		Tip = FTip();
+		return;
+	}
+	const FCataclysmCarriedSlot& Carried = Inventory->GetSlots()[Under];
+	const int32 Worn = Equipment ? Equipment->ChangeCount() : 0;
+	const bool bLifted = FScreen::HeldSlotToDraw(Inventory) != INDEX_NONE;
+	if (Tip.Piece == Under && Tip.Worn == Worn && Tip.bLifted == bLifted && FCataclysmItem::StaticStruct()->CompareScriptStruct(&Tip.Item, &Carried.Item, PPF_None))
+	{
+		return;
+	}
+	Tip.Piece = Under;
+	Tip.Item = Carried.Item;
+	Tip.Worn = Worn;
+	Tip.bLifted = bLifted;
+	UBorder* const Frame = Cells[Under].Frame;
+	if (bLifted)
+	{
+		// WHILE A PIECE IS LIFTED no words lie over the cells: they hid the frame that says where it lands.
+		Frame->SetToolTip(nullptr);
+		Frame->SetToolTipText(FText::GetEmpty());
+		return;
+	}
+
+	// A PIECE IS COMPARED WITH WHAT WEARING IT WOULD REPLACE, since issue #832, through the function the ground hover calls too (#2807).
+	const FTables Tables;
+	FString Left;
+	FString Right;
+	if (UCataclysmItemComparison::TooltipColumnsFor(Carried, Equipment, Abilities, Equipment ? StandInForComparing() : nullptr, nullptr,
+													Tables.Bases, Tables.Affixes, Tables.Materials, Tables.Positives, Tables.Negatives,
+													Left, Right))
+	{
+		// THE PANEL THE GROUND HOVER DRAWS TOO. Issue #2807.
+		Frame->SetToolTip(FCataclysmItemTooltipPanel::Build(WidgetTree, Left, Right));
+	}
+	else
+	{
+		// NOTHING TO COMPARE WITH: the item's own text. The widget tool tip is cleared first, or the last piece's would stay.
+		Frame->SetToolTip(nullptr);
+		Frame->SetToolTipText(FText::FromString(Left));
+	}
+}
+
+void UCataclysmInventoryWidget::RefreshGear(const UCataclysmEquipmentComponent* Equipment, const FTables& Tables, bool bToolTips)
+{
+	for (int32 Index = 0; Index < GearCells.Num(); ++Index)
+	{
+		const FCataclysmInventoryCellWidgets& Widgets = GearCells[Index];
+		const ECataclysmGearSlot GearSlot =
+			static_cast<ECataclysmGearSlot>(Index);
+		const FCataclysmItem* Worn =
+			Equipment ? Equipment->EquippedAt(GearSlot) : nullptr;
+		const FIntPoint Room = UCataclysmGearPanel::CellsOf(GearSlot);
+		const FVector2D SizePx = FVector2D(Room) * FScreen::CellPx - 2.0;
+
+		// THROUGH THE BAG'S OWN FUNCTIONS, so a worn helm looks as it does in the bag.
+		FCataclysmCarriedSlot AsCarried;
+		if (Worn)
+		{
+			AsCarried.Item = *Worn;
+		}
+		const bool bBlocked = UCataclysmGearPanel::SlotIsBlocked(GearSlot, Equipment);
+		const FString Disabled = UCataclysmGearPanel::DisabledNoteFor(GearSlot, Equipment);
+		WriteCell(Widgets, AsCarried, Worn ? ECataclysmCellLook::Full : ECataclysmCellLook::Empty,
+				  Worn ? UCataclysmInventoryComponent::CellsOf(*Worn) : Room, SizePx, Tables);
+		if (!Worn)
+		{
+			// AN EMPTY PLACE IS SUNK INTO THE PANEL'S PICTURE, and what goes there stands in it, dark: the second hand of a two-handed
+			// weapon shows that weapon. The slot's name where there is no such picture.
+			const FCataclysmItem* Other = bBlocked ? Equipment->EquippedAt(ECataclysmGearSlot::Weapon1) : nullptr;
+			const FName Ghost = Other ? Other->Base : UCataclysmGearPanel::GhostFor(GearSlot);
+			Widgets.Frame->SetBrush(NoBrush);
+			Widgets.Interior->SetBrush(NoBrush);
+			ShowContents(Widgets, Ghost, Other ? UCataclysmInventoryComponent::CellsOf(*Other) : Room, SizePx - 14.0,
+						 UCataclysmGearPanel::LabelFor(GearSlot, nullptr, Tables.Bases) + Disabled);
+			Widgets.Picture->SetColorAndOpacity(Other ? OtherHandInk : GhostInk);
+		}
+		else if (!Disabled.IsEmpty())
+		{
+			// A PIECE THAT DOES NOTHING KEEPS ITS WORDS, picture or not: the note beside its name says why.
+			ShowContents(Widgets, FName(), Room, SizePx, UCataclysmGearPanel::LabelFor(GearSlot, Worn, Tables.Bases) + Disabled);
+		}
+		if (!bToolTips)
+		{
+			continue;
+		}
+
+		// THE SECOND HAND SAYS WHY IT IS EMPTY when a two-handed weapon fills both, and an empty hand says what it costs (issue #1184);
+		// every other empty slot says what goes there.
+		FString Words = Worn ? UCataclysmItemTooltip::TextFor(AsCarried, Tables.Bases, Tables.Affixes, Tables.Materials, Tables.Positives,
+															  Tables.Negatives)
+							 : UCataclysmGearPanel::EmptyWeaponHandNote(GearSlot, Equipment);
+		if (bBlocked)
+		{
+			Words = TEXT("Both hands are holding the two-handed weapon.");
+		}
+		Widgets.Frame->SetToolTipText(FText::FromString(Words.IsEmpty() ? UCataclysmGearSlots::DisplayName(GearSlot) : Words));
+	}
+}
+
+void UCataclysmInventoryWidget::RefreshStacks(const UCataclysmInventoryComponent* Inventory, const FTables& Tables, bool bToolTips)
 {
 	const TArray<FCataclysmCarriedSlot> NoStacks;
-	const TArray<FCataclysmCarriedSlot>& MaterialStacks = Inventory ? Inventory->GetMaterialStacks() : NoStacks;
 	const TArray<FCataclysmCarriedSlot>& GemStacks = Inventory ? Inventory->GetGemStacks() : NoStacks;
-
-	if (MaterialsTab)
-	{
-		MaterialsTab->SetText(FText::FromString(FScreen::TabNameFor(ECataclysmInventoryTab::Materials,
-																	 MaterialStacks.Num())));
-	}
-	if (GemsTab)
-	{
-		GemsTab->SetText(FText::FromString(FScreen::TabNameFor(ECataclysmInventoryTab::Gems, GemStacks.Num())));
-	}
+	TabNames[1]->SetText(FText::FromString(FScreen::TabNameFor(ECataclysmInventoryTab::Materials,
+															   Inventory ? Inventory->GetMaterialStacks().Num() : 0)));
+	TabNames[2]->SetText(FText::FromString(FScreen::TabNameFor(ECataclysmInventoryTab::Gems, GemStacks.Num())));
 
 	// EVERY MATERIAL, HELD OR NOT, with how many are held: a held one drawn as its stack is, one held at nought in the
 	// empty cell's colour, with its name and a 0 written over what the stack's functions leave blank.
-	for (int32 Index = 0; Index < MaterialCells.Num() && Index < MaterialOrder.Num(); ++Index)
+	for (int32 Index = 0; Shown == ECataclysmInventoryTab::Materials && Index < MaterialCells.Num() && Index < MaterialOrder.Num(); ++Index)
 	{
 		const FCataclysmInventoryCellWidgets& Widgets = MaterialCells[Index];
 		FCataclysmCarriedSlot Stack;
 		Stack.Material = MaterialOrder[Index];
 		Stack.Quantity = Inventory ? Inventory->CountOfMaterial(Stack.Material) : 0;
-		WriteStackCell(Widgets, Stack, Rarities, Materials, Tiers, Bases, Affixes, PositiveEnchantments,
-					   NegativeEnchantments, bResized, CellPx, LabelFontPx, QuantityFontPx, bContentsChanged);
-		Widgets.Label->SetText(FText::FromString(FScreen::MaterialTabLabelFor(Stack.Material, Materials)));
+		WriteStackCell(Widgets, Stack, Tables, bToolTips);
+		Widgets.Label->SetText(FText::FromString(FScreen::MaterialTabLabelFor(Stack.Material, Tables.Materials)));
 		Widgets.Quantity->SetText(FText::FromString(FScreen::MaterialTabCountFor(Stack.Quantity)));
 	}
 
-	// THE GEMS TAB SHOWS ONE PAGE: the page held to the pages there are, since stacks spent can leave fewer. A page
-	// turned redraws its tool tips, because its cells now hold other stacks.
-	const int32 PerPage = FMath::Max(1, GemCells.Num());
+	if (Shown != ECataclysmInventoryTab::Gems)
+	{
+		return;
+	}
+	// THE GEMS TAB SHOWS ONE PAGE: the page held to the pages there are, since stacks spent can leave fewer.
+	const int32 PerPage = GemCells.Num();
 	const int32 Pages = FScreen::GemPageCount(GemStacks.Num(), PerPage);
-	const int32 Page = FScreen::ClampGemPage(GemPage, Pages);
-	const bool bPageMoved = Page != LastGemPageDrawn;
-	GemPage = Page;
-	LastGemPageDrawn = Page;
-	const int32 Start = FScreen::GemPageStart(Page, PerPage);
+	GemPage = FScreen::ClampGemPage(GemPage, Pages);
+	LastGemPageDrawn = GemPage;
+	const int32 Start = FScreen::GemPageStart(GemPage, PerPage);
 	for (int32 Index = 0; Index < GemCells.Num(); ++Index)
 	{
 		const FCataclysmInventoryCellWidgets& Widgets = GemCells[Index];
 		const bool bHeld = GemStacks.IsValidIndex(Start + Index);
 		Widgets.Size->SetVisibility(bHeld ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
-		WriteStackCell(Widgets, bHeld ? GemStacks[Start + Index] : FCataclysmCarriedSlot(), Rarities, Materials, Tiers,
-					   Bases, Affixes, PositiveEnchantments, NegativeEnchantments, bResized, CellPx, LabelFontPx,
-					   QuantityFontPx, bContentsChanged || bPageMoved);
+		WriteStackCell(Widgets, bHeld ? GemStacks[Start + Index] : FCataclysmCarriedSlot(), Tables, bToolTips);
 	}
-	if (GemPageLine)
-	{
-		GemPageLine->SetText(FText::FromString(FScreen::GemPageText(Page, Pages)));
-	}
-	if (GemPrevious)
-	{
-		GemPrevious->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(Page > 1)));
-	}
-	if (GemNext)
-	{
-		GemNext->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(Page < Pages)));
-	}
+	GemPageLine->SetText(FText::FromString(FScreen::GemPageText(GemPage, Pages)));
+	GemPrevious->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(GemPage > 1)));
+	GemNext->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(GemPage < Pages)));
 }
 
-bool UCataclysmInventoryWidget::GemPagerUnderCursor(const FVector2D& ViewportPoint, int32& OutStep) const
+void UCataclysmInventoryWidget::WriteStackCell(const FCataclysmInventoryCellWidgets& Widgets, const FCataclysmCarriedSlot& Stack,
+											   const FTables& Tables, bool bToolTip)
 {
-	if (Shown != ECataclysmInventoryTab::Gems)
+	const bool bHeld = !UCataclysmInventoryComponent::SlotIsEmpty(Stack);
+	WriteCell(Widgets, Stack, bHeld ? ECataclysmCellLook::Full : ECataclysmCellLook::Empty, FIntPoint(1, 1),
+			  FVector2D(FScreen::StackCellPx, FScreen::StackCellPx), Tables);
+	if (bToolTip)
 	{
-		return false;
+		// A STACK'S OWN TEXT: nothing to compare with what is worn.
+		FString Left;
+		FString Right;
+		UCataclysmItemComparison::TooltipColumnsFor(Stack, nullptr, nullptr, nullptr, nullptr, Tables.Bases, Tables.Affixes,
+													 Tables.Materials, Tables.Positives, Tables.Negatives, Left, Right);
+		Widgets.Frame->SetToolTip(nullptr);
+		Widgets.Frame->SetToolTipText(FText::FromString(Left));
 	}
-	FVector2D Absolute = FVector2D::ZeroVector;
-	USlateBlueprintLibrary::ScreenToWidgetAbsolute(const_cast<UCataclysmInventoryWidget*>(this), ViewportPoint,
-												   Absolute, /*bIncludeWindowPosition=*/false);
-	const TPair<const UTextBlock*, int32> Words[] = {{GemPrevious.Get(), -1}, {GemNext.Get(), 1}};
-	for (const TPair<const UTextBlock*, int32>& Word : Words)
-	{
-		if (Word.Key == nullptr)
-		{
-			continue;
-		}
-		const FGeometry& Geometry = Word.Key->GetCachedGeometry();
-		if (!FVector2D(Geometry.GetLocalSize()).IsNearlyZero() && Geometry.IsUnderLocation(Absolute))
-		{
-			OutStep = Word.Value;
-			return true;
-		}
-	}
-	return false;
 }
 
 void UCataclysmInventoryWidget::TurnGemPage(int32 Step)
@@ -859,295 +810,146 @@ void UCataclysmInventoryWidget::TurnGemPage(int32 Step)
 	GemPage = FMath::Max(1, GemPage + Step);
 }
 
-void UCataclysmInventoryWidget::WriteStackCell(
-	const FCataclysmInventoryCellWidgets& Widgets, const FCataclysmCarriedSlot& Stack, const UDataTable* Rarities,
-	const UDataTable* Materials, const UDataTable* Tiers, const UDataTable* Bases, const UDataTable* Affixes,
-	const UDataTable* PositiveEnchantments, const UDataTable* NegativeEnchantments, bool bResized, float CellPx,
-	float LabelFontPx, float QuantityFontPx, bool bToolTip)
-{
-	if (bResized)
-	{
-		Widgets.Size->SetWidthOverride(CellPx);
-		Widgets.Size->SetHeightOverride(CellPx);
-		Widgets.Label->SetFontSize(LabelFontPx);
-		Widgets.Quantity->SetFontSize(QuantityFontPx);
-	}
-	// THE SAME COLOUR, FRAME AND WORDS A STACK HAD IN A CARRIED SLOT, through the same functions.
-	Widgets.Frame->SetBrush(FSlateColorBrush(FScreen::ColourFor(Stack, Rarities, Materials, Tiers)));
-	Widgets.Frame->SetPadding(FMargin(static_cast<float>(FScreen::BorderThicknessFor(Stack, Materials))));
-	Widgets.Label->SetText(FText::FromString(FScreen::LabelFor(Stack, Bases, Materials)));
-	Widgets.Quantity->SetText(FText::FromString(FScreen::QuantityTextFor(Stack)));
-	if (bToolTip)
-	{
-		// A STACK'S OWN TEXT, as a material's or gem's cell had it: nothing to compare with what is worn.
-		FString Left;
-		FString Right;
-		UCataclysmItemComparison::TooltipColumnsFor(Stack, nullptr, nullptr, nullptr, nullptr, Bases, Affixes,
-													 Materials, PositiveEnchantments, NegativeEnchantments, Left,
-													 Right);
-		Widgets.Frame->SetToolTip(nullptr);
-		Widgets.Frame->SetToolTipText(FText::FromString(Left));
-	}
-}
-
 void UCataclysmInventoryWidget::ShowTab(ECataclysmInventoryTab Tab)
 {
 	Shown = Tab;
-	if (CarriedGearGrid)
+	const auto Show = [](UWidget* Widget, bool bShow)
 	{
-		CarriedGearGrid->SetVisibility(Tab == ECataclysmInventoryTab::Gear ? ESlateVisibility::Visible
-																	 : ESlateVisibility::Collapsed);
-	}
-	if (MaterialGrid)
+		if (Widget)
+		{
+			Widget->SetVisibility(bShow ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		}
+	};
+	const bool bGear = Tab == ECataclysmInventoryTab::Gear;
+	for (UWidget* Widget : {Cast<UWidget>(BagGrid), Cast<UWidget>(Help), Cast<UWidget>(Count), Cast<UWidget>(BesideLine)})
 	{
-		MaterialGrid->SetVisibility(Tab == ECataclysmInventoryTab::Materials ? ESlateVisibility::Visible
-																			  : ESlateVisibility::Collapsed);
+		Show(Widget, bGear);
 	}
-	if (GemGrid)
+	if (SortButton)
 	{
-		GemGrid->SetVisibility(Tab == ECataclysmInventoryTab::Gems ? ESlateVisibility::Visible
-																	: ESlateVisibility::Collapsed);
+		SortButton->SetVisibility(bGear ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
-	if (GemPager)
+	Show(MaterialGrid, Tab == ECataclysmInventoryTab::Materials);
+	Show(GemGrid, Tab == ECataclysmInventoryTab::Gems);
+	Show(GemPager, Tab == ECataclysmInventoryTab::Gems);
+	for (int32 Index = 0; Index < TabNames.Num(); ++Index)
 	{
-		GemPager->SetVisibility(Tab == ECataclysmInventoryTab::Gems ? ESlateVisibility::Visible
-																	 : ESlateVisibility::Collapsed);
+		const bool bOpen = Index == static_cast<int32>(Tab);
+		TabNames[Index]->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(bOpen)));
+		TabLines[Index]->SetRenderOpacity(bOpen ? 1.0f : 0.0f);
 	}
-	if (Header)
+}
+
+void UCataclysmInventoryWidget::PlaceHeldItem(const UCataclysmInventoryComponent* Inventory)
+{
+	const int32 HeldSlot = FScreen::HeldSlotToDraw(Inventory);
+	const APlayerController* Controller = GetOwningPlayer();
+	float X = 0.0f;
+	float Y = 0.0f;
+	if (HeldSlot == INDEX_NONE || !HeldCell.Size || !WidgetTree->RootWidget || !Controller || !Controller->GetMousePosition(X, Y))
 	{
-		Header->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(Tab == ECataclysmInventoryTab::Gear)));
+		if (Landing && HeldSlot == INDEX_NONE)
+		{
+			Landing->SetVisibility(ESlateVisibility::Hidden);
+			Landed = FLanding();
+		}
+		return;
 	}
-	if (MaterialsTab)
+
+	// THE SAME POINT, AND THE SAME CONVERSION, THAT A PRESS IS JUDGED BY.
+	const FCataclysmItem& Held = Inventory->GetSlots()[HeldSlot].Item;
+	const FIntPoint Size = UCataclysmInventoryComponent::CellsOf(Held);
+	FVector2D Absolute = FVector2D::ZeroVector;
+	USlateBlueprintLibrary::ScreenToWidgetAbsolute(
+		this, FVector2D(X, Y), Absolute, /*bIncludeWindowPosition=*/false);
+	const FVector2D Local(WidgetTree->RootWidget->GetCachedGeometry().AbsoluteToLocal(FVector2f(Absolute)));
+	HeldCell.Size->SetRenderTranslation(FScreen::HeldItemTopLeftFor(Local, FVector2D(Size) * FScreen::CellPx));
+
+	FIntPoint Corner(INDEX_NONE, INDEX_NONE);
+	if (!LandingCornerUnderCursor(FVector2D(X, Y), Held, Corner))
 	{
-		MaterialsTab->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(Tab == ECataclysmInventoryTab::Materials)));
+		Landing->SetVisibility(ESlateVisibility::Hidden);
+		return;
 	}
-	if (GemsTab)
+	Landing->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (Landed.Held == HeldSlot && Landed.Corner == Corner && Landed.Carried == Inventory->ChangeCount())
 	{
-		GemsTab->SetColorAndOpacity(FSlateColor(FScreen::TabColourFor(Tab == ECataclysmInventoryTab::Gems)));
+		return;
 	}
+	Landed = {HeldSlot, Inventory->ChangeCount(), Corner};
+	int32 Other = INDEX_NONE;
+	const bool bFits = Inventory->CanPutAt(HeldSlot, Corner, Other);
+	const FLinearColor Colour = FScreen::LandingColourFor(bFits, Other != INDEX_NONE);
+	const FBox2f Box = FScreen::LandingBoxFor(Corner, Size);
+	Landing->SetBrush(FSlateRoundedBoxBrush(Colour.CopyWithNewOpacity(0.30f), 0.0f, Colour.CopyWithNewOpacity(0.90f), 2.0f));
+	if (UCanvasPanelSlot* Placed = Cast<UCanvasPanelSlot>(Landing->Slot))
+	{
+		Placed->SetPosition(FVector2D(Box.Min));
+		Placed->SetSize(FVector2D(Box.GetSize()));
+	}
+}
+
+bool UCataclysmInventoryWidget::IsUnderCursor(const UWidget* Widget, const FVector2D& ViewportPoint) const
+{
+	if (!Widget)
+	{
+		return false;
+	}
+	// THE MOUSE POSITION IS IN VIEWPORT PIXELS AND A GEOMETRY IS IN SLATE'S ABSOLUTE COORDINATES. One never painted is nowhere.
+	FVector2D Absolute = FVector2D::ZeroVector;
+	USlateBlueprintLibrary::ScreenToWidgetAbsolute(const_cast<UCataclysmInventoryWidget*>(this), ViewportPoint,
+												   Absolute, /*bIncludeWindowPosition=*/false);
+	const FGeometry& Geometry = Widget->GetCachedGeometry();
+	return !FVector2D(Geometry.GetLocalSize()).IsNearlyZero() && Geometry.IsUnderLocation(Absolute);
 }
 
 bool UCataclysmInventoryWidget::TabUnderCursor(const FVector2D& ViewportPoint, ECataclysmInventoryTab& OutTab) const
 {
-	FVector2D Absolute = FVector2D::ZeroVector;
-	USlateBlueprintLibrary::ScreenToWidgetAbsolute(const_cast<UCataclysmInventoryWidget*>(this), ViewportPoint,
-												   Absolute, /*bIncludeWindowPosition=*/false);
-	const TPair<const UTextBlock*, ECataclysmInventoryTab> Names[] = {
-		{Header.Get(), ECataclysmInventoryTab::Gear},
-		{MaterialsTab.Get(), ECataclysmInventoryTab::Materials},
-		{GemsTab.Get(), ECataclysmInventoryTab::Gems},
-	};
-	for (const TPair<const UTextBlock*, ECataclysmInventoryTab>& Name : Names)
+	for (int32 Index = 0; Index < TabNames.Num(); ++Index)
 	{
-		if (Name.Key == nullptr)
+		if (IsUnderCursor(TabNames[Index], ViewportPoint))
 		{
-			continue;
-		}
-		const FGeometry& Geometry = Name.Key->GetCachedGeometry();
-		if (!FVector2D(Geometry.GetLocalSize()).IsNearlyZero() && Geometry.IsUnderLocation(Absolute))
-		{
-			OutTab = Name.Value;
+			OutTab = static_cast<ECataclysmInventoryTab>(Index);
 			return true;
 		}
 	}
 	return false;
 }
 
-void UCataclysmInventoryWidget::RefreshHeldItem(
-	const UCataclysmInventoryComponent* Inventory, const UDataTable* Bases,
-	const UDataTable* Rarities, const UDataTable* Materials,
-	const UDataTable* Tiers, bool bResized, float CellPx, float LabelFontPx,
-	float QuantityFontPx)
+bool UCataclysmInventoryWidget::GemPagerUnderCursor(const FVector2D& ViewportPoint, int32& OutStep) const
 {
-	if (!HeldCell.Size || !HeldCell.Frame || !HeldCell.Label
-		|| !HeldCell.Quantity)
+	if (Shown != ECataclysmInventoryTab::Gems)
 	{
-		return;
+		return false;
 	}
-
-	// THE SAME SIZE AS A GRID CELL, and resized when they are.
-	if (bResized)
-	{
-		HeldCell.Size->SetWidthOverride(CellPx);
-		HeldCell.Size->SetHeightOverride(CellPx);
-		HeldCell.Label->SetFontSize(LabelFontPx);
-		HeldCell.Quantity->SetFontSize(QuantityFontPx);
-	}
-
-	const int32 Drawn = FScreen::HeldSlotToDraw(Inventory);
-	if (Drawn == INDEX_NONE)
-	{
-		// NOTHING HELD, NOTHING DRAWN. Hidden by opacity and not removed, so a
-		// pick-up and a put-down create and destroy no widget.
-		HeldCell.Size->SetRenderOpacity(0.0f);
-		return;
-	}
-
-	// DRAWN AS THE CELL IT CAME FROM WAS DRAWN BEFORE IT WAS LIFTED: the same
-	// rarity colour, frame thickness, label and count, from the same functions,
-	// so the thing on the cursor is recognisably the thing that was picked up.
-	// HeldSlotToDraw answered a slot, so the inventory is there and the index is
-	// in it.
-	const FCataclysmCarriedSlot& OnTheCursor = Inventory->GetSlots()[Drawn];
-
-	HeldCell.Frame->SetBrush(FSlateColorBrush(
-		FScreen::ColourFor(OnTheCursor, Rarities, Materials, Tiers)));
-	HeldCell.Frame->SetPadding(FMargin(static_cast<float>(
-		FScreen::BorderThicknessFor(OnTheCursor, Materials))));
-	ShowContents(HeldCell, OnTheCursor.Item.Base, FScreen::LabelFor(OnTheCursor, Bases, Materials));
-	HeldCell.Quantity->SetText(
-		FText::FromString(FScreen::QuantityTextFor(OnTheCursor)));
-
-	HeldCell.Size->SetRenderOpacity(1.0f);
+	OutStep = IsUnderCursor(GemPrevious, ViewportPoint) ? -1 : IsUnderCursor(GemNext, ViewportPoint) ? 1 : 0;
+	return OutStep != 0;
 }
 
-void UCataclysmInventoryWidget::PlaceHeldItem(const FGeometry& MyGeometry)
+bool UCataclysmInventoryWidget::SortUnderCursor(const FVector2D& ViewportPoint) const
 {
-	if (!HeldCell.Size || HeldCell.Size->GetRenderOpacity() <= 0.0f)
-	{
-		return;
-	}
-
-	// THE SAME CURSOR POSITION, AND THE SAME CONVERSION, THAT A PRESS IS
-	// JUDGED BY. The controller reads GetMousePosition and CarriedSlotUnderCursor
-	// converts it with ScreenToWidgetAbsolute; doing the same here means the
-	// drawn item is centred on exactly the point a press would put it down at.
-	const APlayerController* Controller = GetOwningPlayer();
-	float X = 0.0f;
-	float Y = 0.0f;
-	if (!Controller || !Controller->GetMousePosition(X, Y))
-	{
-		// NO MOUSE OVER THE VIEWPORT. It stays where it was last drawn rather
-		// than jumping to a corner.
-		return;
-	}
-
-	FVector2D Absolute = FVector2D::ZeroVector;
-	USlateBlueprintLibrary::ScreenToWidgetAbsolute(
-		this, FVector2D(X, Y), Absolute, /*bIncludeWindowPosition=*/false);
-
-	// INTO THIS WIDGET'S OWN SPACE, which is the root overlay's: the cell is
-	// pinned to the root's top left corner, so a translation in this space is a
-	// position in it.
-	const FVector2D Local =
-		FVector2D(MyGeometry.AbsoluteToLocal(FVector2f(Absolute)));
-
-	HeldCell.Size->SetRenderTranslation(
-		FScreen::HeldItemTopLeftFor(Local, LastCellPx));
-}
-
-void UCataclysmInventoryWidget::RefreshGear(
-	const UCataclysmEquipmentComponent* Equipment, const UDataTable* Bases,
-	const UDataTable* Affixes, const UDataTable* Rarities,
-	const UDataTable* Materials, const UDataTable* Tiers,
-	const UDataTable* PositiveEnchantments,
-	const UDataTable* NegativeEnchantments, bool bResized,
-	float CellPx, float LabelFontPx, bool bWornChanged)
-{
-	if (GearCells.Num() != UCataclysmGearSlots::AllSlots().Num() || !GearHeader)
-	{
-		return;
-	}
-
-	GearHeader->SetText(FText::FromString(UCataclysmGearPanel::HeaderTextFor(
-		Equipment ? Equipment->NumEquipped() : 0, GearCells.Num())));
-
-	const FCataclysmCarriedSlot Nothing;
-	for (int32 Index = 0; Index < GearCells.Num(); ++Index)
-	{
-		const FCataclysmInventoryCellWidgets& Widgets = GearCells[Index];
-		const ECataclysmGearSlot GearSlot =
-			static_cast<ECataclysmGearSlot>(Index);
-
-		const FCataclysmItem* Worn =
-			Equipment ? Equipment->EquippedAt(GearSlot) : nullptr;
-
-		// A CARRIED SLOT HOLDING THE WORN ITEM, so the colour, the frame's
-		// thickness and the tool tip all come from the same functions the
-		// carried grid uses. A worn Cataclysmic helm should not be a different
-		// colour from the same helm sitting in the bag.
-		FCataclysmCarriedSlot AsCarried = Nothing;
-		if (Worn)
-		{
-			AsCarried.Item = *Worn;
-		}
-
-		if (bResized)
-		{
-			Widgets.Size->SetWidthOverride(CellPx);
-			Widgets.Size->SetHeightOverride(CellPx);
-			Widgets.Label->SetFontSize(LabelFontPx);
-		}
-
-		Widgets.Frame->SetBrush(FSlateColorBrush(
-			FScreen::ColourFor(AsCarried, Rarities, Materials, Tiers)));
-		Widgets.Frame->SetPadding(FMargin(static_cast<float>(
-			FScreen::BorderThicknessFor(AsCarried, Materials))));
-
-		// A PIECE THAT DOES NOTHING KEEPS ITS WORDS, picture or not: the note beside its name says why.
-		const FString Disabled = UCataclysmGearPanel::DisabledNoteFor(GearSlot, Equipment);
-		ShowContents(Widgets, Worn && Disabled.IsEmpty() ? Worn->Base : FName(),
-			UCataclysmGearPanel::LabelFor(GearSlot, Worn, Bases) + Disabled);
-
-		// ONLY WHEN WHAT IS WORN HAS CHANGED, AND THAT IS THE FIX FOR #1192.
-		//
-		// Setting a widget's tool tip text builds a NEW tool tip object every
-		// call: UWidget::SetToolTipText hands it to SWidget::SetToolTipText,
-		// which calls FSlateApplicationBase::MakeToolTip. FSlateUser::UpdateTooltip
-		// then decides whether the tool tip changed by comparing that object
-		// against the active one, so a fresh object every frame reads as a
-		// change every frame. It closes and re-opens the tool tip window each
-		// time, and FSlateUser::ShowTooltip sets the window's opacity to zero
-		// and restarts its fade-in clock, so the opacity it computes is
-		// negative every frame and clamps to zero. The pop-up is summoned
-		// constantly and never allowed to become visible.
-		//
-		// The carried grid above was already guarded this way and its pop-ups
-		// worked, which is exactly the difference the play test reported.
-		if (!bWornChanged)
-		{
-			continue;
-		}
-
-		// THE SECOND HAND SAYS WHY IT IS EMPTY when a two-handed weapon fills
-		// both. Otherwise a player sees a free hand and tries to use it.
-		if (UCataclysmGearPanel::SlotIsBlocked(GearSlot, Equipment))
-		{
-			Widgets.Frame->SetToolTipText(FText::FromString(
-				TEXT("Both hands are holding the two-handed weapon.")));
-			continue;
-		}
-
-		// AND AN EMPTY HAND SAYS WHAT IT COSTS. Every other empty gear slot is
-		// worth nothing and obviously so; a weapon hand is not, because the two
-		// weapons' attack damage SUMS. Swapping a one-handed weapon in over a
-		// two-handed one leaves a hand empty without asking, so a player can
-		// arrive here having lost most of their damage in one click with
-		// nothing on screen saying so. Issue #1184.
-		if (!Worn)
-		{
-			const FString EmptyHand =
-				UCataclysmGearPanel::EmptyWeaponHandNote(GearSlot, Equipment);
-			if (!EmptyHand.IsEmpty())
-			{
-				Widgets.Frame->SetToolTipText(FText::FromString(EmptyHand));
-				continue;
-			}
-		}
-
-		Widgets.Frame->SetToolTipText(FText::FromString(
-			Worn ? UCataclysmItemTooltip::TextFor(AsCarried, Bases, Affixes,
-												  Materials, PositiveEnchantments,
-												  NegativeEnchantments)
-				 : FString()));
-	}
+	return Shown == ECataclysmInventoryTab::Gear && IsUnderCursor(SortButton, ViewportPoint);
 }
 
 int32 UCataclysmInventoryWidget::CarriedSlotUnderCursor(
 	const FVector2D& ViewportPoint) const
 {
-	// THE GEAR TAB'S CELLS ONLY WHILE IT IS SHOWN (#2849): a hidden grid keeps the geometry it was last painted with.
+	// THE GEAR TAB'S PIECES ONLY WHILE IT IS SHOWN (#2849): what is hidden keeps the place it was last painted in.
 	return Shown == ECataclysmInventoryTab::Gear ? IndexOfCellUnderCursor(Cells, ViewportPoint) : INDEX_NONE;
+}
+
+bool UCataclysmInventoryWidget::LandingCornerUnderCursor(const FVector2D& ViewportPoint, const FCataclysmItem& Held, FIntPoint& OutCorner) const
+{
+	if (Shown != ECataclysmInventoryTab::Gear || !BagGrid)
+	{
+		return false;
+	}
+	FVector2D Absolute = FVector2D::ZeroVector;
+	USlateBlueprintLibrary::ScreenToWidgetAbsolute(const_cast<UCataclysmInventoryWidget*>(this), ViewportPoint,
+												   Absolute, /*bIncludeWindowPosition=*/false);
+	const FGeometry& Geometry = BagGrid->GetCachedGeometry();
+	return !FVector2D(Geometry.GetLocalSize()).IsNearlyZero()
+		&& FScreen::LandingCornerFor(FVector2D(Geometry.AbsoluteToLocal(FVector2f(Absolute))), UCataclysmInventoryComponent::CellsOf(Held), OutCorner);
 }
 
 ECataclysmGearSlot UCataclysmInventoryWidget::GearSlotUnderCursor(
@@ -1162,63 +964,15 @@ int32 UCataclysmInventoryWidget::IndexOfCellUnderCursor(
 	const TArray<FCataclysmInventoryCellWidgets>& From,
 	const FVector2D& ViewportPoint) const
 {
-	// THE MOUSE POSITION IS IN VIEWPORT PIXELS AND A GEOMETRY IS IN SLATE'S
-	// ABSOLUTE COORDINATES, and the two differ by the interface's scale. This
-	// is the same conversion CursorIsOverPanel does.
-	FVector2D Absolute = FVector2D::ZeroVector;
-	USlateBlueprintLibrary::ScreenToWidgetAbsolute(
-		const_cast<UCataclysmInventoryWidget*>(this), ViewportPoint, Absolute,
-		/*bIncludeWindowPosition=*/false);
-
-	for (int32 Index = 0; Index < From.Num(); ++Index)
+	return From.IndexOfByPredicate([this, &ViewportPoint](const FCataclysmInventoryCellWidgets& Each)
 	{
-		const UBorder* Frame = From[Index].Frame;
-		if (!Frame)
-		{
-			continue;
-		}
-
-		const FGeometry& Geometry = Frame->GetCachedGeometry();
-		if (FVector2D(Geometry.GetLocalSize()).IsNearlyZero())
-		{
-			// NEVER PAINTED, so it is nowhere. The one frame between the key
-			// press that opens the screen and the first time it is drawn.
-			continue;
-		}
-
-		if (Geometry.IsUnderLocation(Absolute))
-		{
-			return Index;
-		}
-	}
-
-	return INDEX_NONE;
+		return Each.Size && Each.Size->GetVisibility() != ESlateVisibility::Collapsed && IsUnderCursor(Each.Frame, ViewportPoint);
+	});
 }
 
 bool UCataclysmInventoryWidget::CursorIsOverPanel(
 	const FVector2D& ViewportPoint) const
 {
-	if (!Panel)
-	{
-		return false;
-	}
-
-	const FGeometry& Geometry = Panel->GetCachedGeometry();
-	const FVector2D Size = FVector2D(Geometry.GetLocalSize());
-	if (Size.X <= 0.0 || Size.Y <= 0.0)
-	{
-		// NEVER PAINTED, so there is nothing to be over. See the header: this is
-		// the one frame between the key press that opens the screen and the
-		// first time it is drawn.
-		return false;
-	}
-
-	// THE MOUSE POSITION IS IN VIEWPORT PIXELS AND THE GEOMETRY IS IN SLATE'S
-	// ABSOLUTE COORDINATES, and the two differ by the interface's scale. This is
-	// the conversion between them.
-	FVector2D Absolute = FVector2D::ZeroVector;
-	USlateBlueprintLibrary::ScreenToWidgetAbsolute(
-		this, ViewportPoint, Absolute, /*bIncludeWindowPosition=*/false);
-
-	return USlateBlueprintLibrary::IsUnderLocation(Geometry, Absolute);
+	// FALSE UNTIL THE PANEL HAS BEEN PAINTED ONCE, the one frame between the key press that opens the screen and its first picture.
+	return IsUnderCursor(Panel, ViewportPoint);
 }

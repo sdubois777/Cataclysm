@@ -10,7 +10,7 @@
 #include "GameplayTagContainer.h"
 
 const TCHAR* FCataclysmFallingArrow::MeshPath =
-	TEXT("/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh.SM_ProjectileArrowMesh");
+	TEXT("/Game/Models/Weapons/Shots/SM_Shot_Arrow.SM_Shot_Arrow");
 
 UStaticMesh* FCataclysmFallingArrow::Mesh()
 {

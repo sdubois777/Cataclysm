@@ -33,6 +33,9 @@ struct CATACLYSM_API FCataclysmReadyAssets
 	 */
 	static void LoadAhead(TConstArrayView<FString> Paths, bool bWait);
 
+	/** How often a load has ended. While it stays the same, no `Get` that gave nothing gives anything now. */
+	static int32 LoadsEnded();
+
 	/** While one lives, a test's game goes by the rule too, as one that draws. */
 	struct CATACLYSM_API FScopedDrawnGame
 	{

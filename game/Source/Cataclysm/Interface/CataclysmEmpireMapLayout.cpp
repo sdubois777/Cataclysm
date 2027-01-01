@@ -796,11 +796,18 @@ FString UCataclysmEmpireMapLayout::DaysAwayLine(const UCataclysmEmpireRun* Run)
 
 FString UCataclysmEmpireMapLayout::TimersRunningOutText(const UCataclysmEmpireRun* Run, int32 Days)
 {
-	if (Run == nullptr || Days <= 0)
-	{
-		return FString();
-	}
-	const TArray<FCataclysmTimerForecast> Forecast = Run->TimersRunningOutWithin(Days);
+	return Run != nullptr ? ForecastText(*Run, Days, Run->TimersRunningOutWithin(Days)) : FString();
+}
+
+FString UCataclysmEmpireMapLayout::TimersRunningOutTextUnder(UCataclysmEmpireRun* Run, int32 Days,
+															 const FCataclysmEmpireTreeBonuses& Bonuses)
+{
+	return Run != nullptr && Days > 0 ? ForecastText(*Run, Days, Run->TimersRunningOutUnder(Bonuses, Days)) : FString();
+}
+
+FString UCataclysmEmpireMapLayout::ForecastText(const UCataclysmEmpireRun& Run, int32 Days,
+												const TArray<FCataclysmTimerForecast>& Forecast)
+{
 	if (Forecast.IsEmpty())
 	{
 		return FString();
@@ -811,9 +818,9 @@ FString UCataclysmEmpireMapLayout::TimersRunningOutText(const UCataclysmEmpireRu
 	TArray<FString> Parts;
 	for (const FCataclysmTimerForecast& Each : Forecast)
 	{
-		const FString Named = Run->NameOfDungeon(Each.DungeonId);
+		const FString Named = Run.NameOfDungeon(Each.DungeonId);
 		Parts.Add(FString::Printf(TEXT("dungeon %d (%s) hits %s on day %d"), Each.DungeonId,
-								  Named.IsEmpty() ? TEXT("a dungeon") : *Named, *CityNameIn(*Run, Each.CityId), Each.Day));
+								  Named.IsEmpty() ? TEXT("a dungeon") : *Named, *CityNameIn(Run, Each.CityId), Each.Day));
 	}
 	const int32 Count = Forecast.Num();
 	return FString::Printf(TEXT(" Within %d day%s, %d %s: %s."), Days, Days == 1 ? TEXT("") : TEXT("s"), Count,

@@ -121,9 +121,8 @@ def test_a_hollow_is_exactly_its_floors_in_both() -> None:
              "if (bAHollow) { Spec.LeastFloors = HollowFloors; Spec.MostFloors = HollowFloors; }",
              "const bool bFixedFloors = bARift || bAHollow;",
              "Stream.RandRange(Spec.LeastFloors, Spec.MostFloors)",
-             "if (!bFixedFloors)",
-             "const int32 Deeper = bFixedFloors ? 0 :",
-             "const int32 Shallower = bFixedFloors ? 0 :"]
+             "if (!bFixedFloors) { Dungeon.Floors = HalvedByTacticalEntry(",
+             "if (!bFixedFloors) { Dungeon.Floors = UpgradedFloors(Rolled, "]
     at = [make.find(part) for part in parts]
     assert -1 not in at, parts[at.index(-1)]
     assert at == sorted(at)

@@ -62,10 +62,11 @@ def test_the_floor_clock_is_added_to_in_one_place_called_from_the_game_modes_tic
 
 
 def test_nothing_in_the_game_module_ticks_while_the_game_is_paused() -> None:
-    """An actor ticks while paused only when told to. Nothing in the module tells one, so the clock stops on a pause."""
+    """An actor ticks while paused only when told to, and only the inventory's figure is: it stands in the picture of an
+    open screen, which pauses the game, and counts nothing. So the clock stops on a pause."""
     told = []
     for path in sorted(SOURCE.rglob("*")):
-        if path.suffix not in {".h", ".cpp"}:
+        if path.suffix not in {".h", ".cpp"} or path.name == "CataclysmFigureStage.cpp":
             continue
         for match in re.finditer(r"bTickEvenWhenPaused\s*=\s*true|SetTickableWhenPaused\s*\(\s*true", code(path)):
             told.append(f"{path.relative_to(REPO_ROOT)}: {match.group(0)}")

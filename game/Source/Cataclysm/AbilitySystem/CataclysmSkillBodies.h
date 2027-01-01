@@ -134,7 +134,8 @@ struct CATACLYSM_API FCataclysmSkillBodies
 	 */
 	static void CoolWeapon(const ACharacter& Body, const class UMaterialInstanceDynamic* Only = nullptr);
 
-	/** What `Body` holds in its right hand, or in its left when that is the hand that strikes with this skill; or null. */
+	/** What `Body` holds in its right hand, or in its left when that is the hand that strikes with this skill; or null. A fist weapon is WORN and has no
+	 *  blade to heat, throw or strike with: its skills show themselves on the bare hand, as they did when it was not drawn (2026-12-31). */
 	static UStaticMeshComponent* WeaponInTheHand(const ACharacter& Body, FName SkillRow = NAME_None);
 
 	/** Where along the weapon's own up axis its striking end lies, from the hand. Negative for one that is held upside down. */

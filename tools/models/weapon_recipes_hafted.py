@@ -17,9 +17,9 @@ from weapon_recipes import collar, filigree, fluted, grip_cord, grip_strap, ring
 
 
 def haft(low, high, wide, deep, look="wood", bend=(0.0, 0.0, 0.0), name="haft", detail=None):
-    """The wood: `bend` is how far aside (X) its butt, its middle and its top lie."""
-    middle = (low + high) / 2
-    return bar(name, look, [(bend[0], 0, low), (bend[1], 0, middle), (bend[2], 0, high)], wide, deep, power=2.2, sides=12, every=5.0, ends=(0.5, 0.5), detail=detail or worn_wood)
+    """The wood: `bend` is how far aside (X) its butt, its middle and its top lie. Where the hand holds it, it is straight, or what is wound there would not lie on it."""
+    line = [(bend[0], 0, low), (0, 0, low + 4.5), (0, 0, 8.0), (bend[1], 0, (8.0 + high) / 2), (bend[2], 0, high)] if any(bend) else [(0, 0, low), (0, 0, high)]
+    return bar(name, look, line, wide, deep, power=2.2, sides=12, every=5.0, ends=(0.5, 0.5), detail=detail or worn_wood)
 
 
 def worn_wood(s, a, xyz):
@@ -119,7 +119,7 @@ def skull(x, z, y, size, look="bone", side=-1):
 
 def axe():
     return [
-        haft(-12.0, 71.0, [(0, 1.75), (0.12, 1.45), (0.5, 1.35), (1, 1.5)], [(0, 1.4), (0.12, 1.15), (0.5, 1.1), (1, 1.15)], bend=(0.9, -0.3, 0)),
+        haft(-12.0, 71.0, [(0, 1.75), (0.12, 1.45), (0.5, 1.35), (1, 1.5)], [(0, 1.4), (0.12, 1.15), (0.5, 1.1), (1, 1.15)], bend=(0.8, 0.5, 0)),
         plate("head", "blade", [(1.0, 67.2), (7, 67.4), (12.5, 69.3), (15.8, 72)], [(1.0, 58.6), (6, 57.6), (10.5, 54.4), (13.6, 49.5)], [(13.6, 49.5), (17.4, 55.5), (18.6, 62), (17.8, 68), (15.8, 72)],
               thick=[(0, 1.45), (0.35, 0.8), (1, 0.42)], bevel=2.6, seed=201, nicks=1.6, detail=along_edge(lines=(3.4,), seed=3)),
         socket(57.4, 68.3, 2.05, 1.75),
@@ -131,13 +131,13 @@ def axe():
 
 def hatchet():
     return [
-        haft(-12.4, 71.2, [(0, 1.9), (0.06, 1.75), (0.16, 1.2), (0.5, 1.15), (1, 1.2)], [(0, 1.25), (0.16, 0.98), (1, 0.98)], bend=(2.0, -0.8, 0)),
+        haft(-12.4, 71.2, [(0, 1.9), (0.06, 1.75), (0.16, 1.2), (0.5, 1.15), (1, 1.2)], [(0, 1.25), (0.16, 0.98), (1, 0.98)], bend=(1.5, 1.1, 0)),
         plate("head", "blade", [(0.8, 70.0), (5, 70.2), (10.2, 72)], [(0.8, 63.8), (5, 63.2), (9.4, 59.6)], [(9.4, 59.6), (12.0, 65.5), (10.2, 72)], thick=[(0, 1.25), (0.4, 0.62), (1, 0.34)], bevel=1.7, seed=211, nicks=1.3, every=1.2, detail=along_edge(seed=4)),
         socket(62.8, 71.0, 1.6, 1.45),
         bar("poll", "iron", [(-1.0, 0, 67), (-3.4, 0, 67)], [(0, 2.6), (1, 2.2)], [(0, 1.3), (1, 1.3)], power=5, sides=14, every=1.0, ends=(0, 0.3), curve=False),
-        bar("lashing", "strap", [(-0.35, 0, 54.0), (-0.1, 0, 62.4)], [(0, 1.42), (1, 1.42)], [(0, 1.2), (1, 1.2)], ends=(0.2, 0.2), curve=False, sides=14, every=1.6, power=2.2, detail=grip_strap(1.5, 22), follow=0.6),
-        bar("cord", "linen", [(0.1, 0, -6.6), (-0.15, 0, 0), (-0.45, 0, 7.6)], 1.42, 1.2, ends=(0.2, 0.2), sides=14, every=1.4, power=2.2, detail=grip_cord(0.5)),
-        spike("feather a", "linen", [(-0.6, -1.0, 55.0), (-2.2, -1.5, 50.5), (-2.6, -1.4, 45.5)], 0.62, flat=0.3), spike("feather b", "strap", [(-0.2, -1.1, 54.6), (-0.9, -1.7, 49.0), (-0.6, -1.5, 43.0)], 0.5, flat=0.3),
+        bar("lashing", "strap", [(0.6, 0, 54.0), (0.2, 0, 62.4)], [(0, 1.42), (1, 1.42)], [(0, 1.2), (1, 1.2)], ends=(0.2, 0.2), curve=False, sides=14, every=1.6, power=2.2, detail=grip_strap(1.5, 22), follow=0.6),
+        bar("cord", "linen", [(0, 0, -6.6), (0, 0, 7.6)], 1.42, 1.2, curve=False, ends=(0.2, 0.2), sides=14, every=1.4, power=2.2, detail=grip_cord(0.5)),
+        spike("feather a", "linen", [(0.2, -1.0, 55.0), (-1.2, -1.5, 50.5), (-1.7, -1.4, 45.5)], 0.62, flat=0.3), spike("feather b", "strap", [(0.7, -1.1, 54.6), (0.1, -1.7, 49.0), (0.5, -1.5, 43.0)], 0.5, flat=0.3),
     ]
 
 
@@ -185,7 +185,7 @@ def knots(long, wide, inward):
 
 def reaver():
     return [
-        haft(-12.0, 70.0, [(0, 1.7), (0.12, 1.42), (1, 1.5)], [(0, 1.35), (0.12, 1.12), (1, 1.15)], look="black wood", bend=(-0.6, 0.4, 0)),
+        haft(-12.0, 70.0, [(0, 1.7), (0.12, 1.42), (1, 1.5)], [(0, 1.35), (0.12, 1.12), (1, 1.15)], look="black wood", bend=(-0.8, 0.5, 0)),
         plate("head", "blade", [(1.0, 65.8), (6, 64.8), (10.5, 66.5), (14.4, 72)], [(1.0, 58.4), (5.5, 58.4), (8.6, 54.5), (7.0, 45.0)], [(7.0, 45.0), (14.6, 48.5), (18.8, 57.0), (18.4, 65.5), (14.4, 72)],
               thick=[(0, 1.4), (0.35, 0.8), (1, 0.42)], bevel=2.4, seed=241, nicks=1.4, every=1.3, detail=along_edge(blood=(2.9, 4.0), gold=(4.7,), seed=9, drawn=scrolls(15, 4.6, 71, 0, 6.0, inward=7.4, size=0.8))),
         socket(56.8, 67.2, 2.0, 1.75, look="black", detail=rings_cut((), gold=(0.9, 9.5))),
@@ -274,7 +274,7 @@ def gorefeast():
     out = [*long_haft(-34, 121, look="black wood", skin="red leather"),
            plate("maw", "blade", [(1.2, 118.0), (8, 116.6), (14, 119.4), (18.6, 126)], [(1.2, 96.6), (8, 97.4), (13, 92.5), (15.0, 79.0)],
                  [(15.0, 79.0), (22.6, 83.5), (27.6, 91.5), (28.6, 99.0), (22.0, 101.6), (17.8, 105.0), (21.6, 108.6), (28.8, 110.6), (28.0, 117.5), (18.6, 126)],
-                 thick=[(0, 2.2), (0.3, 1.35), (1, 0.6)], bevel=2.8, seed=291, nicks=1.6, every=2.3, bright=0.5, detail=along_edge(blood=(3.4, 4.6), gold=(5.3,), seed=15, drawn=scrolls(18, 7.4, 83, 6.4, 98.2))),
+                 thick=[(0, 2.2), (0.3, 1.35), (1, 0.6)], bevel=2.8, seed=291, nicks=1.6, every=3.3, bright=0.5, detail=along_edge(blood=(3.4, 4.6), gold=(5.3,), seed=15, drawn=scrolls(18, 7.4, 83, 6.4, 98.2))),
            socket(95.0, 119.0, 2.8, 2.5, look="black", detail=rings_cut((), gold=(1.3, 2.2, 21.8, 22.7)))]
     # the teeth of both jaws
     out += [spike(f"fang {k}", "blade", points, r, flat=0.6, sides=8, every=0.9) for k, (points, r) in enumerate((
@@ -282,7 +282,7 @@ def gorefeast():
     out += [spike(f"claw {k}", "blade", [(-1.6, 0, z), (-7, 0, z + 2.6), (-12.2, 0, z + 0.4), (-13.6, 0, z - 6.4)], 1.9 - 0.2 * k, flat=0.6, sides=12, every=1.4) for k, z in enumerate((113.5, 105.0, 97.5))]
     out += [bar(f"claw ring {k}", "gold", [(-2.0, 0, z), (-4.6, 0, z + 1.5)], 2.05 - 0.2 * k, 1.35, power=2.6, sides=12, every=0.9, ends=(0.3, 0.3), curve=False, detail=rings_cut((0.7, 2.3))) for k, z in enumerate((113.5, 105.0, 97.5))]
     return [*out, spike("crown", "gold", [(0, 0, 118.0), (0.2, 0, 121.5), (0, 0, 125.0)], 1.9, flat=0.9), collar(9.3, 2.2, 2.0, 1.0, look="gold"), collar(-8.8, 2.2, 2.0, 1.0, look="gold"), collar(-16.6, 2.14, 1.94, 0.8, look="gold"),
-            turned("pommel", "gold", [(1.9, 0.6), (2.4, -0.2), (2.7, -1.8), (2.1, -3.6), (1.0, -4.8), (0.001, -5.0)], at=(0, 0, -32.6), sides=18, soft=True, detail=fluted(8, 0.2), squash=(1, 0.9))]
+            turned("pommel", "gold", [(1.9, 0.6), (2.4, -0.2), (2.7, -1.8), (2.1, -3.6), (1.0, -4.8), (0.001, -5.0)], at=(0, 0, -32.6), sides=12, soft=True, detail=fluted(8, 0.2), squash=(1, 0.9))]
 
 
 # warhammers: the head's top 122 above the grip ------------------------------------------------------------------------
@@ -406,9 +406,9 @@ def bell_hammer():
 
 
 def shaft(top, look="wood", second=-46.0, skin="leather", wound="leather", foot="iron", radius=1.72, **more):
-    return [haft(-86, top, radius, radius * 0.97, look=look), grip("grip", skin, -11, 11, radius + 0.2, radius * 0.97 + 0.2, wound=wound, **({"pitch": 2.2, "seed": 81, "every": 2.4} | more)),
+    return [haft(-88, top, radius, radius * 0.97, look=look), grip("grip", skin, -11, 11, radius + 0.2, radius * 0.97 + 0.2, wound=wound, **({"pitch": 2.2, "seed": 81, "every": 2.4} | more)),
             grip("grip below", skin, second - 8, second + 8, radius + 0.2, radius * 0.97 + 0.2, wound=wound, **({"pitch": 2.2, "seed": 83, "every": 2.4} | more)),
-            turned("foot", foot, [(1.95, 7.0), (2.05, 6.4), (1.95, 1.0), (1.4, -1.0), (0.8, -3.6), (0.001, -5.0)], at=(0, 0, -83), sides=14, detail=rings_cut((0.8, 5.6)))]
+            turned("foot", foot, [(1.95, 7.0), (2.05, 6.4), (1.95, 1.0), (1.4, -1.0), (0.8, -3.6), (0.001, -5.0)], at=(0, 0, -85), sides=14, detail=rings_cut((0.8, 5.6)))]
 
 
 def neck(low, high, look="iron", wide=2.05, top=1.4, detail=None):

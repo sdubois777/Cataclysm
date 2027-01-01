@@ -486,10 +486,8 @@ void FCataclysmSaveGather::CarriedSlotsFrom(
 	const UCataclysmInventoryComponent& Inventory,
 	TArray<FCataclysmCarriedSlot>& OutSlots)
 {
-	// THE WHOLE ARRAY INCLUDING THE EMPTY SLOTS, and that is deliberate. The
-	// component holds exactly 48 and never resizes, so which slot an item is in
-	// is part of what a player arranged. Copying only the filled ones would
-	// shuffle everything up against the left edge on the next load.
+	// EVERY ENTRY, THE EMPTY ONES INCLUDED, so a piece keeps its number; and each with the cell of its corner, which is
+	// what the player arranged. Issue #880.
 	OutSlots = Inventory.GetSlots();
 }
 

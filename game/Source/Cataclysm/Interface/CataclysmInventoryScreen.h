@@ -10,6 +10,7 @@ struct FCataclysmCarriedSlot;
 class UCataclysmInventoryComponent;
 class UDataTable;
 enum class ECataclysmInventoryTab : uint8;
+enum class ECataclysmRarity : uint8;
 enum class ECataclysmWearResult : uint8;
 
 /**
@@ -44,25 +45,9 @@ enum class ECataclysmCellLook : uint8
  * #650 says so outright. Everything here is a static function over plain values,
  * so all of it is covered while the drawing itself stays uncovered.
  *
- * WHAT MOVED OUT OF HERE WHEN THE SCREEN BECAME A WIDGET, issue #735. Where the
- * panel sits, where each of the 48 cells sits, how a long label breaks into
- * lines, and whether a point is over the panel were all arithmetic this class
- * did because a canvas draw has no layout. Slate does all four properly:
- * UUniformGridPanel places the cells, UTextBlock wraps by measured width rather
- * than by counting characters, and a widget knows its own geometry. Deleting
- * them was the point of the port rather than a loss of cover.
- *
- * WHAT DID NOT MOVE is everything that is a judgement about the game rather than
- * about layout: what a slot's label says, what colour and how thick its frame is,
- * what the header line reads, and the one layout rule Slate cannot know -- that a
- * cell is square and that twelve of them have to fit the viewport.
- *
- * WHAT THIS SCREEN IS AND IS NOT. It is issue #731 as ported by issue #735: the
- * four rows of twelve, the contents of each slot, and a key that opens and closes
- * it. It shows and does nothing else. Moving an item between slots, dropping one,
- * equipping one (issue #46), a tooltip carrying the item's whole name (issue
- * #733), sorting and the stash (issue #529) are all elsewhere. How it looks is
- * issue #734.
+ * WHAT IS HERE is everything that is a judgement about the game or a measure of the screen: where the bag's grid lies, which cells a
+ * held piece would take, what a slot's label says, what colour and how thick its frame is, and what the lines round the grid read.
+ * Issues #731, #735, #734, #878 and, since 2026-12-31, #880: the bag is a grid and a piece is as large as its base says.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmInventoryScreen : public UBlueprintFunctionLibrary
@@ -70,161 +55,77 @@ class CATACLYSM_API UCataclysmInventoryScreen : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	//~ Layout, in pixels at an unscaled viewport.
+	//~ Layout, in the interface's own units. THE WHOLE SCREEN IS MADE FOR 1920 BY 1080 of them and shrunk as one where there is
+	//~ less room (`UCataclysmFigureArea::FitToTheScreen`), so a cell is 48 pixels at 1080 high at every interface size.
+
+	/** One cell of the bag. A piece is as many of them wide and high as its base's row says. */
+	static constexpr float CellPx = 48.0f;
 
 	/**
-	 * The largest a cell is drawn, whatever the viewport can afford.
-	 *
-	 * WITHOUT A CEILING THE GRID GROWS WITH THE SCREEN and on a wide monitor 48
-	 * cells would each be the size of a playing card, which is not more
-	 * readable, only bigger. Every game in the genre fixes its slot size and
-	 * lets the surrounding space grow instead.
+	 * The panel, and where in it the bag's grid begins. The worn gear stands to the left of the grid, round the figure
+	 * (`UCataclysmGearPanel::PlaceOf`). `tools/inventory_pictures.py` reads these for the panel's picture.
 	 */
-	static constexpr float MaxCellPx = 112.0f;
+	static constexpr float PanelWidthPx = 1650.0f;
+	static constexpr float PanelHeightPx = 778.0f;
+	static constexpr float BagLeftPx = 672.0f;
+	static constexpr float BagTopPx = 58.0f;
 
-	/** Clear space between one cell and the next, in both directions. */
+	/** By how much the panel's picture stands over the panel on every side: the bronze corners. */
+	static constexpr float PanelPictureOverPx = 3.0f;
+
+	/** The sort button, by the panel. */
+	static constexpr float SortLeftPx = 1512.0f;
+	static constexpr float SortTopPx = 650.0f;
+	static constexpr float SortWidthPx = 120.0f;
+	static constexpr float SortHeightPx = 38.0f;
+
+	/** Clear space between a stack's cell and the next, and a panel's inner edge: other screens use the two as well. */
 	static constexpr float CellGapPx = 6.0f;
-
-	/** Clear space between the panel's edge and the grid inside it. */
 	static constexpr float PanelPaddingPx = 18.0f;
 
-	/**
-	 * Room reserved above the grid for the line saying how full the bag is.
-	 *
-	 * A FIGURE RATHER THAN THE HEADER'S ACTUAL HEIGHT. The header is a text
-	 * block in a vertical box and Slate sizes it from its font, so nothing has
-	 * to be told how tall it is. CellSizeFor still has to reserve the space
-	 * before any of it exists, because it answers how big a cell can be.
-	 */
-	static constexpr float HeaderHeightPx = 32.0f;
+	/** The materials tab and the gems tab: twelve cells across, and as wide as the bag's grid with the gap between two. */
+	static constexpr int32 StackColumns = 12;
+	static constexpr float StackCellPx = 74.0f;
+
+	/** A piece that stands beside the bag is drawn in a square of this size, in rows under the grid. */
+	static constexpr float BesideCellPx = 42.0f;
+	static constexpr int32 BesideColumns = 18;
+
+	/** Where the piece that stands `Index`th beside the bag is drawn, by the grid's top left corner. */
+	static FVector2D BesidePlaceFor(int32 Index);
 
 	/**
-	 * The largest share of the viewport the panel may take, each way.
-	 *
-	 * THE GRID HAS TO FIT ON THE SCREEN AND IT IS TWELVE CELLS WIDE, which is
-	 * three times as wide as it is tall. Width is therefore what binds on an
-	 * ordinary monitor and height never is, but both are checked so that no
-	 * viewport shape puts a cell off the edge.
+	 * The cell the top left corner of a held piece comes to when the cursor is at `InTheGrid` (by the grid's corner): the piece's
+	 * middle is on the cursor, and the nearest cell is meant. False when the cursor is not over the grid.
 	 */
-	static constexpr float PanelWidthShare = 0.86f;
-	static constexpr float PanelHeightShare = 0.72f;
+	static bool LandingCornerFor(const FVector2D& InTheGrid, FIntPoint Size, FIntPoint& OutCorner);
 
-	/**
-	 * How big one cell is for a viewport of this size.
-	 *
-	 * THE ONE LAYOUT RULE SLATE CANNOT WORK OUT. A UUniformGridPanel makes every
-	 * cell the same size and it sizes them from their contents, so a long item
-	 * name would make all 48 wider and push the grid off the edge. Each cell is
-	 * therefore given an exact size, and this is where that size comes from: a
-	 * square, no bigger than MaxCellPx, and small enough that twelve of them plus
-	 * the padding fit inside the panel's share of the viewport.
-	 *
-	 * THE SMALLER OF WHAT THE WIDTH AND THE HEIGHT ALLOW, capped at MaxCellPx,
-	 * and never below one pixel. The floor is not a readable size and is not
-	 * meant to be: it only stops a viewport too small to hold the padding from
-	 * producing a negative cell, which Slate would treat as an error.
-	 */
-	static float CellSizeFor(float ViewportWidth, float ViewportHeight);
+	/** The part of a held piece's cells that lies in the grid, in its pixels: what is coloured while it is held. */
+	static FBox2f LandingBoxFor(FIntPoint Corner, FIntPoint Size);
 
-	/**
-	 * How big one cell is, in Slate units, for a viewport measured in PHYSICAL PIXELS whose interface scale is
-	 * `ViewportScale` (`UWidgetLayoutLibrary::GetViewportScale`, or `UCataclysmHudScale::For`).
-	 *
-	 * CellSizeFor WORKS IN SLATE UNITS, because every figure in it -- the padding, the gaps, the header, the ceiling --
-	 * is applied as one. The viewport is therefore turned into Slate units before it is asked. Until 2026-12-16 the
-	 * widget asked it with physical pixels, and the engine multiplied the answer by the scale again, so the panel took a
-	 * smaller share of the screen below 1080 and a larger one above it. At 1920x1080, and on any screen whose scale is
-	 * 1.0, the two readings agree, so nothing changed there.
-	 * `Cataclysm.HudScale.TheInventoryTakesTheSameShareOfTheScreenAtEveryHeight` checks it.
-	 */
-	static float CellSizeForViewport(float ViewportWidthPx, float ViewportHeightPx, float ViewportScale);
-
-	/**
-	 * How many further columns of cells sit beside the carried grid.
-	 *
-	 * THE PANEL OF WORN GEAR, issue #831, which is three columns: the
-	 * armour head to foot, the eight rings, and the two weapon slots.
-	 *
-	 * IT IS STATED HERE BECAUSE CellSizeFor HAS TO FIT THEM. A cell size
-	 * worked out for twelve columns and then used for fifteen makes a
-	 * panel wider than the share of the viewport it was given, and on a
-	 * small window that runs off the edge.
-	 *
-	 * Cataclysm.GearPanel.TheScreenReservesRoomForEveryGearColumn checks
-	 * this against UCataclysmGearPanel::Columns, so the two cannot drift.
-	 */
-	static constexpr int32 ColumnsBeside = 3;
-
-	/**
-	 * The smallest a cell is allowed to be.
-	 *
-	 * A FRAME IS DRAWN AS PADDING INSIDE ITS CELL, so a cell smaller than
-	 * twice the thickest frame has no interior left for its label. The
-	 * thickest is 8 pixels, on a Cataclysmic item and on a tier 5 material,
-	 * so 20 leaves four pixels of interior at the very worst.
-	 *
-	 * IT USED TO BE ONE PIXEL, which was a guard against a negative cell
-	 * rather than a readable size, and it was harmless while the panel held
-	 * twelve columns. Adding the three of the worn gear panel (issue #831)
-	 * made a 400 by 300 window produce a cell of 14.9, and a Cataclysmic
-	 * item in one would have been a solid square of colour with the label
-	 * squeezed to nothing.
-	 *
-	 * A WINDOW TOO SMALL FOR THE PANEL NOW OVERFLOWS RATHER THAN SHRINKING
-	 * BELOW THIS, and that is the deliberate trade. Both are wrong at a
-	 * window that small; a panel running past the edge can at least be
-	 * read where it is visible, and a cell with no interior cannot be read
-	 * anywhere. The smallest window this actually costs anything at is
-	 * below 640 wide, and at 1024 by 768 the cell is 50 pixels.
-	 */
-	static constexpr float SmallestCellPx = 20.0f;
+	/** Green when it can be put down there, white when it would change places with one piece, red when it does not fit. */
+	static FLinearColor LandingColourFor(bool bFits, bool bOnAnother);
 
 	//~ Type sizes, in points.
 
-	/**
-	 * How much of a cell's height its label's font takes.
-	 *
-	 * IN PROPORTION TO THE CELL, so the same words fit whatever the viewport is
-	 * and the grid reads the same at every resolution. A fixed size would fit a
-	 * whole name on a wide monitor and two letters on a small one.
-	 */
+	/** How large a cell's words are, as a share of its shorter side, and the smallest they are drawn. */
 	static constexpr float LabelFontShareOfCell = 0.13f;
+	static constexpr int32 SmallestLabelFontPx = 9;
 
-	/** The smallest a label is drawn, below which it is not text any more. */
-	static constexpr int32 SmallestLabelFontPx = 6;
+	/** The font size of a cell's words, for a cell whose shorter side is this long. */
+	static int32 LabelFontSizeFor(float SidePx);
 
-	/** The font size a cell's label is drawn at, for a cell of this size. */
-	static int32 LabelFontSizeFor(float CellPx);
-
-	/**
-	 * How much of a cell's height a stack count's font takes.
-	 *
-	 * LARGER THAN THE LABEL'S, deliberately. How many of a material are carried
-	 * is one of the two things this screen exists to show, and at the label's
-	 * size the figure sat in a corner small enough to miss. It is also a figure
-	 * rather than a word, so it needs less room to be read.
-	 */
+	/** The same for how many are in a stack. */
 	static constexpr float QuantityFontShareOfCell = 0.16f;
+	static int32 QuantityFontSizeFor(float SidePx);
 
-	/** The font size a stack count is drawn at, for a cell of this size. */
-	static int32 QuantityFontSizeFor(float CellPx);
-
-	/**
-	 * The font size the header line is drawn at.
-	 *
-	 * FIXED, WHERE A CELL'S LABEL SCALES WITH ITS CELL. The header is one line
-	 * and its band is a fixed HeaderHeightPx, so shrinking it with the grid
-	 * would make it unreadable on a small viewport for no gain in room.
-	 */
+	/** The tabs' names and the gold. */
 	static constexpr int32 HeaderFontPx = 16;
 
-	/**
-	 * The font size a carried item's comparison tooltip is drawn at. Issue #832.
-	 *
-	 * A JUDGEMENT, NOT A MEASUREMENT: smaller than the header, because the tooltip holds two columns of a dozen lines
-	 * or more, and fixed, because a tooltip is not laid out in the grid. Slate's own text tooltip, which every other
-	 * cell still shows, sets its own size; a widget tooltip has to state one.
-	 */
+	/** The help and the count under the bag. */
+	static constexpr int32 FootFontPx = 11;
+
+	/** The two columns of a comparison's tooltip. `FCataclysmItemTooltipPanel` uses it. */
 	static constexpr int32 ComparisonFontPx = 12;
 
 	//~ What a cell says.
@@ -236,7 +137,7 @@ public:
 	 * about a hundred pixels across and `Cataclysmic Greatsword of Malice` is
 	 * not going into it, while `Greatsword` is exactly what an icon would say in
 	 * a game that had one. The rarity that the full name opens with is already
-	 * on the cell twice over, as the frame's colour and its thickness. Issue
+	 * on the cell, as the frame's colour. Issue
 	 * #733 is the tooltip that carries the rest.
 	 *
 	 * FOR A MATERIAL, THE MATERIAL'S OWN NAME, which is short for the same
@@ -262,79 +163,53 @@ public:
 	static FString QuantityTextFor(const FCataclysmCarriedSlot& Slot);
 
 	/**
-	 * The colour a slot's frame is drawn in.
+	 * The two colours a slot's cell is drawn in: its frame's, and its ground's at the strongest place, the lower edge.
 	 *
-	 * THE SAME TWO PALETTES THE DROPS ON THE FLOOR USE, because it is the same
-	 * item. The Interface Colour section of `docs/Cataclysm_GDD_v2.md` names
-	 * "inventory frames" as one of the three surfaces the gear rarity ramp
-	 * appears on, alongside item names and the marker over a drop.
-	 *
-	 * @return the empty-cell colour for a slot holding nothing, so a caller can
-	 *         draw every one of the 48 without asking first
+	 * THE HUES OF THE DROPS ON THE FLOOR, because it is the same item (the Interface Colour section of `docs/Cataclysm_GDD_v2.md`
+	 * names "inventory frames" beside item names and the marker over a drop), AND FAR DULLER: a hundred of them stand side by side
+	 * here. The owner, 2026-12-31, on the first drawing: "everything looks a bit too... bright and shiny/cartoony". So no ground
+	 * is brighter than 30 of 255 or more saturated than 0.35, and no frame more saturated than 0.55. ONE TABLE HOLDS THEM ALL,
+	 * `CataclysmCellColours` in the .cpp: a row for each rarity, and one for each tier of a crafting material.
 	 */
-	static FLinearColor ColourFor(const FCataclysmCarriedSlot& Slot,
-								  const UDataTable* GearRarityTable,
-								  const UDataTable* CraftingMaterialTable,
-								  const UDataTable* MaterialTierTable);
+	struct FCellColours
+	{
+		FLinearColor Frame;
+		FLinearColor Ground;
+	};
+
+	/** The colours of what a slot holds; a slot that holds nothing has the quiet frame, and no ground. */
+	static FCellColours CellColoursFor(const FCataclysmCarriedSlot& Slot, const UDataTable* CraftingMaterialTable);
+
+	/** The same for a rarity alone, for a list of gear. */
+	static FCellColours CellColoursOf(ECataclysmRarity Rarity);
 
 	/**
-	 * How thick a slot's frame is, in pixels.
-	 *
-	 * THE SECOND CHANNEL, AND THE SAME LADDER THE DROP NAMES USE. The Interface
-	 * Colour section requires that "the frame and the drop marker must differ by
-	 * shape or motion as well as by colour", because a player who cannot
-	 * separate two hues still has to separate two rarities, and the ramp puts
-	 * green, yellow, orange and red on four adjacent rungs. This calls
-	 * UCataclysmDropPickup::NameBorderThicknessFor rather than holding a second
-	 * ladder that could disagree with it.
-	 *
-	 * @return EmptyCellBorderPx for a slot holding nothing. An empty cell still
-	 *         has a frame, because the empty slots are what tell a player how
-	 *         much room is left.
+	 * How thick a frame is, in the screen's own units: one line of the monitor, and two from 1440 lines on. `Scale` is what the
+	 * interface is drawn at there. ONE THICKNESS FOR EVERY RARITY since 2026-12-31: the tool tip names the rarity in words.
 	 */
-	static int32 BorderThicknessFor(const FCataclysmCarriedSlot& Slot,
-									const UDataTable* CraftingMaterialTable);
+	static float FrameThicknessFor(float Scale);
 
-	/**
-	 * The line above the grid: how many of the slots are used, and what is
-	 * on the cursor.
-	 *
-	 * WHY WHAT IS HELD IS SAID HERE. A held item does not leave its slot, so
-	 * the grid looks identical whether something is held or not and a player
-	 * who pressed once could not tell. Issue #853.
-	 *
-	 * IT BEGAN AS A STAND-IN FOR DRAWING IT UNDER THE CURSOR, and it stays
-	 * now that the item is drawn there (issue #878, HeldSlotToDraw below). The
-	 * line says by name what the drawn cell says only as a short label and a
-	 * colour, and it is the one of the two a test can read: the drawing cannot
-	 * be checked here, because the automation command passes -nullrhi.
-	 *
-	 * AND THE GOLD BALANCE, since issue #2742: the project owner asked on
-	 * 2026-11-18 for "the player's total gold" to be shown "somewhere in the
-	 * inventory screen". It goes between the count and what is held:
-	 * "Carried    12 / 48        1,234 gold        holding Quality Helm".
-	 *
-	 * @param HeldName  what is on the cursor, from LabelFor. Empty when
-	 *                  nothing is held, which says nothing rather than saying
-	 *                  "holding nothing"
-	 * @param Gold      the balance as `UCataclysmGameInstance::GoldBalanceText`
-	 *                  gives it, "1,234 gold"; empty when there is no balance to
-	 *                  read, which says nothing rather than a 0 that is untrue
-	 */
-	static FString HeaderTextFor(int32 Used, int32 Capacity,
-								 const FString& HeldName = FString(),
-								 const FString& Gold = FString());
+	/** What the line under the bag says: "27 pieces, 121 of 240 cells used". */
+	static FString CountLineFor(const UCataclysmInventoryComponent* Inventory);
+
+	/** And what stands there instead while pieces stand beside the bag; empty while none does. */
+	static FString BesideLineFor(int32 Beside);
+
+	/** The one line of help under the bag. */
+	static const TCHAR* HelpLine;
+
+	/** What the sort button said: nothing when it did it, and why not when the pieces do not fit in that order. */
+	static FString SortLineFor(bool bSorted);
 
 	//~ The materials tab and the gems tab. Issue #2849, the owner's ruling of 2026-11-22: "One cell per kind, no limit
-	//~ (Recommended)". The header line above is the gear tab's name; these two names stand beside it.
+	//~ (Recommended)". The gear tab's name stands first.
 
 	/**
-	 * The name of the materials tab or the gems tab with how many kinds it holds: "Materials (12)", "Gems (3)". Empty
-	 * for the gear tab, whose name is `HeaderTextFor`'s line.
+	 * The name of the materials tab or the gems tab with how many kinds it holds: "Materials (12)", "Gems (3)". And "Gear".
 	 */
 	static FString TabNameFor(ECataclysmInventoryTab Tab, int32 KindsHeld);
 
-	/** A tab's name in ink when it is the tab shown, and in the empty cell's colour when it is not. */
+	/** A tab's name in ink when it is the tab shown, and in the quiet ink when it is not. */
 	static FLinearColor TabColourFor(bool bShown);
 
 	/**
@@ -354,11 +229,8 @@ public:
 	//~ reachable in play, and a tab whose bottom rows ran off the screen would hide gems. The screen code has no scroll
 	//~ box, so the tab pages: "Previous", "Page N of M", "Next".
 
-	/**
-	 * How many gem stacks one page shows: rows of twelve, as many rows as the materials tab uses for `MaterialKinds`
-	 * materials, so the gems tab is never taller than the materials tab. 27 materials use 3 rows: 36 stacks a page.
-	 */
-	static int32 GemStacksPerPage(int32 MaterialKinds);
+	/** How many gem stacks one page shows: six rows, which with the pager is as high as the bag's grid. */
+	static constexpr int32 GemStacksPerPage = StackColumns * 6;
 
 	/** How many pages `Stacks` gem stacks fill at `PerPage` a page: at least 1, so an empty tab is page 1 of 1. */
 	static int32 GemPageCount(int32 Stacks, int32 PerPage);
@@ -409,24 +281,12 @@ public:
 	 *
 	 * A JUDGEMENT, NOT A MEASUREMENT, and play should settle it. Low enough that
 	 * a lifted cell cannot be mistaken for a full one at a glance; high enough
-	 * that the item's rarity and the frame's thickness can still be made out,
+	 * that the item's rarity can still be made out,
 	 * so the player can see where the item came from and where a press puts it
 	 * back. Without its frame a lifted cell would look like an empty one, which
 	 * it is not: the item is still in it, and a save taken now writes it there.
 	 */
 	static constexpr float LiftedFrameOpacity = 0.35f;
-
-	/**
-	 * The frame colour a cell is drawn in, given the colour of what it holds.
-	 *
-	 * A LIFTED CELL KEEPS ITS COLOUR AND ITS THICKNESS AND IS DIMMED: the same
-	 * hue, at LiftedFrameOpacity of the alpha it had. A full or an empty cell is
-	 * drawn in the colour it was given.
-	 *
-	 * @param ItemColour  what ColourFor gives for the slot
-	 */
-	static FLinearColor FrameColourFor(const FLinearColor& ItemColour,
-									   ECataclysmCellLook Look);
 
 	/**
 	 * What a cell's label or count shows, given what it would show when full.
@@ -438,25 +298,12 @@ public:
 	static FString TextShownFor(const FString& Text, ECataclysmCellLook Look);
 
 	/**
-	 * Where the top left corner of the item drawn under the cursor goes, in
-	 * the same space as the cursor position given.
+	 * Where the top left corner of the item drawn under the cursor goes, in the same space as the cursor position given.
 	 *
-	 * CENTRED ON THE CURSOR. A press puts the item down in the cell under the
-	 * cursor, so an item drawn centred on it sits over the cell it will land
-	 * in, which is the question a player holding something is asking. A
-	 * JUDGEMENT: one search found nothing published about where Path of Exile,
-	 * Last Epoch or Diablo draw a held item relative to the pointer, so it is
-	 * not read off the genre. `docs/DECISIONS.md` says so.
-	 *
-	 * NOT CLAMPED TO THE SCREEN. The design does not ask for it, and an item
-	 * kept on screen while the cursor went on would stop marking the point a
-	 * press acts on. At the very edge half of it is off screen, which is where
-	 * the cursor is.
-	 *
-	 * @param CellPx  the size a cell is drawn at, from CellSizeFor; a negative
-	 *                size is treated as nought
+	 * CENTRED ON THE CURSOR, as `LandingCornerFor` takes it. NOT CLAMPED TO THE SCREEN: an item kept on screen while the cursor went
+	 * on would stop marking the point a press acts on.
 	 */
-	static FVector2D HeldItemTopLeftFor(const FVector2D& Cursor, float CellPx);
+	static FVector2D HeldItemTopLeftFor(const FVector2D& Cursor, const FVector2D& SizePx);
 
 	//~ What a press said. Issue #837, slice 3.
 
@@ -469,7 +316,7 @@ public:
 	 * way, so a press that changed nothing no longer looks like a press that missed. THE SAME RESULTS THE LOG LINE
 	 * NAMES, so the screen and the log never disagree: a drop on the floor is said in both, as it was logged before.
 	 */
-	static FString PressLineFor(ECataclysmWearResult Result);
+	static FString PressLineFor(ECataclysmWearResult Result, const FString& WithoutRoom = FString());
 
 	/** How long the line stays, in seconds: long enough to read a sentence of two clauses. A judgement. */
 	static constexpr double PressLineSeconds = 4.0;
@@ -480,13 +327,6 @@ public:
 	 */
 	static bool PressLineIsShown(const FString& Line, double PostedAt, double Now);
 
-	/**
-	 * How far below the top of the screen the line is drawn, centred across it. ABOVE THE PANEL, which is centred and
-	 * at most `PanelHeightShare` of the height tall, so the band above it is at least 14% of the screen: 151 units at
-	 * 1080, and the line and its backing take under 90 from the top. Below the panel the heads-up display's skill bar
-	 * is drawn, and a widget is drawn over it.
-	 */
-	static constexpr float PressLineTopPx = 48.0f;
 
 	//~ Colours. Six-digit hex, the same form UCataclysmCombatOverlay uses.
 
@@ -513,11 +353,7 @@ public:
 	 */
 	static const TCHAR* PanelEdgeHex;
 
-	/** How thick the panel's edge is. */
-	static constexpr float PanelEdgePx = 2.0f;
 
-	/** How thick the line under the header is. */
-	static constexpr float HeaderRulePx = 1.0f;
 
 	/**
 	 * The inside of a cell, within its frame.
@@ -529,41 +365,11 @@ public:
 	 */
 	static const TCHAR* CellInteriorHex;
 
-	/**
-	 * How opaque a cell's interior is over the frame beneath it.
-	 *
-	 * SO AN OCCUPIED CELL IS FAINTLY TINTED WITH ITS OWN COLOUR. Twelve per cent
-	 * of the frame's colour reaches the middle of the cell, which is what makes
-	 * a full cell and an empty one differ by more than a thin outline. Issue
-	 * #734 asked for that separation; this is where it comes from.
-	 *
-	 * IT WAS 6% BY ACCIDENT BEFORE THIS. The interior borrowed PanelOpacity,
-	 * which is the share of the world the panel hides and has nothing to do with
-	 * how much of a frame should show through. The two are separate decisions
-	 * and are now separate values.
-	 *
-	 * THE INK STAYS READABLE OVER IT. The lightest frame is Quality white, and
-	 * twelve per cent of white over the panel measures 12.4:1 against the ink,
-	 * well above the 4.5:1 WCAG 2.1 asks for ordinary text.
-	 */
-	static constexpr float CellInteriorOpacity = 0.88f;
+	/** The frame of a slot holding nothing: quieter than any rarity's. */
+	static const TCHAR* EmptyFrameHex;
 
-	/**
-	 * The frame around a slot holding nothing.
-	 *
-	 * RAISED FROM `#3A4149`, WHICH MEASURED 1.86:1 AGAINST THE PANEL. WCAG 2.1
-	 * asks 3:1 for the boundary of a user interface component, and below it the
-	 * three empty rows read as one flat rectangle rather than as 36 places an
-	 * item could go, which defeats the reason empty cells are drawn at all. This
-	 * measures 3.20:1.
-	 *
-	 * STILL PLAINLY NOT A RARITY. It is a desaturated slate, no rung of either
-	 * palette is near it, and an empty cell carries no label.
-	 */
+	/** What the merchant and the forge write a line in that cannot be pressed (`CataclysmCraftingLook.h`). */
 	static const TCHAR* EmptyCellHex;
-
-	/** The frame thickness of a slot holding nothing. The thinnest there is. */
-	static constexpr int32 EmptyCellBorderPx = 1;
 
 	/**
 	 * The colour every piece of text on this screen is drawn in.
@@ -576,9 +382,7 @@ public:
 	 * 19.27:1, so cells side by side were lit very differently for no reason a
 	 * player could use.
 	 *
-	 * THE COLOUR IS NOT LOST, it moves. The frame carries it, its thickness
-	 * carries the rung, and CellInteriorOpacity lets it tint the whole cell --
-	 * which is more coloured area than the letters ever were.
+	 * THE COLOUR IS NOT LOST, it moves: the frame carries it, and the ground is tinted with it.
 	 *
 	 * THE DESIGN ASKS FOR EXACTLY THIS. The Interface Colour section of
 	 * `docs/Cataclysm_GDD_v2.md` says rarity colours appear on "item names,
@@ -596,6 +400,9 @@ public:
 	 */
 	static const TCHAR* InkHex;
 
+	/** The help and the count under the bag, a tab that is not open and a word that does nothing now ("Next" on the last page). */
+	static const TCHAR* QuietInkHex;
+
 	/**
 	 * The panel's colour, `PanelHex` at `PanelOpacity`, and the ink's, `InkHex`: what the screen's widgets are drawn
 	 * in. HERE SINCE ISSUE #2807 so the item tooltip panel the bag and the ground hover share is drawn in the same
@@ -604,6 +411,4 @@ public:
 	static FLinearColor PanelColour();
 	static FLinearColor InkColour();
 
-	/** Clear space between a cell's frame and the label inside it. */
-	static constexpr float LabelPaddingPx = 3.0f;
 };

@@ -687,8 +687,8 @@ bool FCataclysmGravepointLodgesTest::RunTest(const FString&)
 	else
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the dagger's mesh did not load, so nothing is drawn and where "
-			"it is drawn is not checked; that the dagger lodges and Gravepoint waits is. game/Content/Medieval_Weapons/ "
-			"is not on this machine; see game/docs/weapon-source-assets.md."));
+			"it is drawn is not checked; that the dagger lodges and Gravepoint waits is. "
+			"See game/docs/weapon-source-assets.md."));
 	}
 
 	Wait(World, 3.5f);

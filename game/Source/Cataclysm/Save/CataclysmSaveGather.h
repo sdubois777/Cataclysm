@@ -217,7 +217,7 @@ public:
 	static bool IdentityFrom(const UCataclysmEmpireRun& Run,
 							 UCataclysmRunSave& Record);
 
-	/** The 48 carried slots, exactly as the component holds them. */
+	/** The carried gear, exactly as the component holds them. */
 	static void CarriedSlotsFrom(const UCataclysmInventoryComponent& Inventory,
 								 TArray<FCataclysmCarriedSlot>& OutSlots);
 

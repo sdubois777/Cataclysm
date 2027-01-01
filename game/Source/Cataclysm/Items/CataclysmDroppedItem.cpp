@@ -406,9 +406,9 @@ bool UCataclysmDropPickup::TakeInto(UCataclysmInventoryComponent* Inventory,
 		return BankGold(Holder ? Holder->GetWorld() : nullptr, { Drop }) > 0;
 	}
 
-	// A PIECE OF GEAR TAKES A GEAR SLOT, and can fail for want of one, leaving the drop where it is. A MATERIAL GOES TO
-	// THE MATERIALS TAB AND A GEM TO THE GEMS TAB, onto the stack of its kind (a gem's of its gem and rarity, issue #46,
-	// slice G5), and since #2849 neither is ever refused for room: a full gear tab does not stop them.
+	// A PIECE OF GEAR NEEDS A FREE PLACE OF ITS SIZE, and can fail for want of one, leaving the drop where it is. A MATERIAL
+	// GOES TO THE MATERIALS TAB AND A GEM TO THE GEMS TAB, onto the stack of its kind (a gem's of its gem and rarity, issue
+	// #46, slice G5), and since #2849 neither is ever refused for room: a full gear tab does not stop them.
 	//
 	// AND GEAR WHOSE SLOT IS EMPTY GOES ON BY ITSELF, tried before the bag. Issue #2981, the owner's ask of 2026-11-28 and
 	// answer of 2026-12-21, "Fill both slots". See `UCataclysmWearing::WearPickedUp`.
@@ -421,13 +421,14 @@ bool UCataclysmDropPickup::TakeInto(UCataclysmInventoryComponent* Inventory,
 		bWorn = UCataclysmWearing::WearPickedUp(
 			Wearer ? Wearer->FindComponentByClass<UCataclysmEquipmentComponent>() : nullptr, Drop->Item, Went, WoreLine);
 	}
-	const bool bTaken = Drop->IsMaterial()
-		? Inventory->AddMaterial(Drop->Material, Drop->MaterialQuantity)
+	const FCataclysmItem Item = Drop->Item;
+	const bool bCanBeTaken = Drop->IsMaterial()
+		? !Drop->Material.IsNone() && Drop->MaterialQuantity > 0
 		: Drop->IsGem()
-			? Inventory->AddGems(Drop->Gem, Drop->GemRarity, Drop->GemQuantity)
-			: bWorn || Inventory->AddItem(Drop->Item) != INDEX_NONE;
+			? !Drop->Gem.IsNone() && Drop->GemQuantity > 0
+			: bWorn || (!Item.Base.IsNone() && Inventory->HasRoomFor(Item));
 
-	if (!bTaken)
+	if (!bCanBeTaken)
 	{
 		// NO ROOM FOR GEAR, or a stack of nothing. The drop is untouched and stays where it is.
 		return false;
@@ -445,16 +446,34 @@ bool UCataclysmDropPickup::TakeInto(UCataclysmInventoryComponent* Inventory,
 		}
 	}
 
-	// WHERE IT LAY IS READ BEFORE THE ACTOR GOES, and the take announced after.
+	// WHERE IT LAY IS READ BEFORE THE ACTOR GOES, and the take announced after. THE DROP GOES BEFORE THE BAG CHANGES: the
+	// bag's change writes the run record and the character record at once, and a drop still lying there would be in both.
 	const FVector Where = Drop->GetActorLocation();
 	const bool bMarked = Drop->bDroppedByARaisedCreature;
 	const bool bInfested = Drop->bInfested;
+	const bool bMaterial = Drop->IsMaterial();
+	const bool bGem = Drop->IsGem();
+	const FName Kind = bMaterial ? Drop->Material : Drop->Gem;
+	const int32 Quantity = bMaterial ? Drop->MaterialQuantity : Drop->GemQuantity;
+	const ECataclysmRarity GemRarity = Drop->GemRarity;
 	Drop->Destroy();
-	if (bWorn)
+	if (bMaterial)
+	{
+		Inventory->AddMaterial(Kind, Quantity);
+	}
+	else if (bGem)
+	{
+		Inventory->AddGems(Kind, GemRarity, Quantity);
+	}
+	else if (bWorn)
 	{
 		// THE SAVE THAT PUTTING A PIECE IN THE BAG ASKS FOR (`UCataclysmInventoryComponent`), which a piece worn at once
-		// never reaches; nothing about the equipment asks for one. After the drop has gone, so no record holds both.
+		// never reaches; nothing about the equipment asks for one.
 		UCataclysmSaveWriter::NoteTriggerIn(Inventory->GetWorld(), ECataclysmSaveTrigger::InventoryChanged);
+	}
+	else
+	{
+		Inventory->Stow(Item);
 	}
 	UCataclysmCombatEvents::NoteLootTaken(Inventory->GetOwner(), Where, bByHand, bMarked, bInfested);
 	return true;

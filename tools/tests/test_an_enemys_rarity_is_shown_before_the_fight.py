@@ -9,7 +9,7 @@ project owner found it by playing.
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the
 automation tests in `game/Source/Cataclysm/Tests/CataclysmEnemyRarityTests.cpp`
 never run on a pull request. Reading the source as text does. That is the same
-arrangement `tools/tests/test_carried_inventory_is_forty_eight_slots.py` uses,
+arrangement `tools/tests/test_the_carried_bag_is_twenty_by_twelve_cells.py` uses,
 and its header says why.
 
 THE ONE THING WORTH GUARDING ABOVE ALL. **A rarity is shown before the fight, not

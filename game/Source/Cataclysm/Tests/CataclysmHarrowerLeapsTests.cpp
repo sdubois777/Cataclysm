@@ -372,8 +372,8 @@ CATACLYSM_HARROWER_LEAPS_TEST(FCataclysmHarrowerLeapsChainTest,
 	else
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the axe's mesh did not load, so nothing is drawn and where it "
-			"is drawn is not checked; that the axe leaps, strikes and burns is. game/Content/Medieval_Weapons/ is not on "
-			"this machine; see game/docs/weapon-source-assets.md."));
+			"is drawn is not checked; that the axe leaps, strikes and burns is. "
+			"See game/docs/weapon-source-assets.md."));
 	}
 	return true;
 }

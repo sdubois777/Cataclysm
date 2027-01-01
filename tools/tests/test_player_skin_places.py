@@ -184,19 +184,20 @@ def test_the_engine_holds_a_point_once_more_for_each_further_place_it_lies_in():
     assert sp.engine_points(place, corners, smooth) == {"as one place": len(points), "in places": len(points) + 16, "more": 16}       # the ring of the cut
 
 
-def test_a_heads_neck_is_its_skin_under_the_neck_line_and_nothing_of_its_eyes():
+def test_a_heads_neck_reaches_over_the_throat_on_every_level_and_holds_nothing_of_its_eyes():
     points, corners = tube((0, 0, 140), (0, 0, 180), 6.0)
     eye, eye_corners = tube((3, -6, 150), (3, -6, 152), 1.0, around=6)                  # an eye that happens to hang low: not skin
     both, skin = np.concatenate([points, eye]), np.concatenate([np.ones(len(corners), bool), np.zeros(len(eye_corners), bool)])
     all_corners = np.concatenate([corners, eye_corners + len(points)])
     neck = sp.head_neck(both, all_corners, skin, neck_01_high=155.0)
     high = both[all_corners].mean(axis=1)[:, 2]
-    line = 155.0 + sp.NECK_LINE_OVER - sp.NECK_INSIDE
+    line = 155.0 + sp.NECK_UP_TO
+    assert sp.NECK_UP_TO >= 7.0 + 0.5                                   # a closed head piece ends at most 7 cm over the joint (`gear_line.md`)
     assert not neck[~skin].any() and neck[skin & (high < line - RING_CM)].all() and not neck[skin & (high > line + RING_CM)].any()
-    # a coarse level is asked the same way, and none of its large triangles carries the neck up to the line a collar ends on
+    # a coarse level is asked the same way, and its large triangles leave no skin under that height to the head, which a helm hides
     coarse, coarse_corners = tube((0, 0, 140), (0, 0, 180), 6.0, around=8, every=4.0)
     below = sp.head_neck(coarse, coarse_corners, np.ones(len(coarse_corners), bool), neck_01_high=155.0)
-    assert below.any() and coarse[coarse_corners[below]][:, :, 2].max() < 155.0 + sp.NECK_LINE_OVER - sp.NECK_CORNER
+    assert below.any() and coarse[coarse_corners[~below]][:, :, 2].min() >= line and coarse[coarse_corners[below]][:, :, 2].max() < line + 4.0 + 1e-6
 
 
 def test_a_narrow_place_is_kept_on_a_level_whose_triangles_are_wider_than_it():

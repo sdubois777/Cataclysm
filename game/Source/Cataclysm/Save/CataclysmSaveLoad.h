@@ -184,6 +184,9 @@ struct CATACLYSM_API FCataclysmSaveLoad
 	/** The look in a character's record. False, with why, for a record that cannot be read. */
 	static bool LookOf(const FGuid& CharacterId, int32 UserIndex, FCataclysmCharacterLook& OutLook, FString& OutWhy);
 
+	/** The bases of the items a character's record says it has on, for its figure in the front end. False, with why, for a record that cannot be read. */
+	static bool WornBasesOf(const FGuid& CharacterId, int32 UserIndex, TArray<FName>& OutBases, FString& OutWhy);
+
 	/**
 	 * Changes the look in a character's record, brought into its limits, and nothing else of it: not its place in the list either,
 	 * which is the time it was last played. The owner's sliders of 2026-12-30, for a character that exists. False, with why, and the

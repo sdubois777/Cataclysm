@@ -69,20 +69,10 @@ namespace
 			: Row.Mesh;
 	}
 
-	/**
-	 * How large a mesh is drawn along its own three axes: `Thickness` times as thick across its Z, which is its length. ONE RULE WHEREVER THE WEAPON IS
-	 * SEEN: in the hand, thrown, stuck in a body and standing in the floor. Until the readers of 2026-12-30 only the hand had it, and the spear that left
-	 * the hand was the pack's hair again.
-	 */
-	FVector DrawnFrom(float Scale, float Thickness)
+	/** How large a mesh is drawn, wherever it is seen: in the hand, thrown, stuck in a body and standing in the floor. */
+	FVector DrawnAt(float Scale)
 	{
-		const float Long = Scale > 0.0f ? Scale : 1.0f, Across = Long * (Thickness > 0.0f ? Thickness : 1.0f);
-		return FVector(Across, Across, Long);
-	}
-
-	FVector DrawnFor(const FCataclysmWeaponMeshRow* Row, float Scale)
-	{
-		return DrawnFrom(Scale, Row ? Row->Thickness : 1.0f);
+		return FVector(Scale > 0.0f ? Scale : 1.0f);
 	}
 }
 
@@ -111,10 +101,20 @@ FName UCataclysmWeaponMeshes::WornAs(const AActor* Whose, FName OfType, FName Sk
 
 bool UCataclysmWeaponMeshes::HasAModelOfItsOwn(const UDataTable* Table, FName Base)
 {
-	// THE WAND'S AND THE WHIP'S OLDER MODELS, which five bases share, lie beside the folders and not in one.
 	const FCataclysmWeaponMeshRow* const Row = FindRow(Table, Base);
 	FString Rest;
 	return Row && Row->Mesh.Split(TEXT("/Models/Weapons/"), nullptr, &Rest) && Rest.Contains(TEXT("/"));
+}
+
+bool UCataclysmWeaponMeshes::IsWornOnTheHand(const UStaticMesh& Mesh)
+{
+	return Mesh.GetPathName().StartsWith(TEXT("/Game/Models/Weapons/Fist/"));
+}
+
+FString UCataclysmWeaponMeshes::AssetPathFor(const UDataTable* Table, FName Base)
+{
+	const FCataclysmWeaponMeshRow* const Row = FindRow(Table, Base);
+	return Row && !Row->Mesh.IsEmpty() ? AssetPathOf(*Row) : FString();
 }
 
 TArray<FString> UCataclysmWeaponMeshes::AllAssetPaths(const UDataTable* Table)
@@ -152,14 +152,10 @@ UStaticMesh* UCataclysmWeaponMeshes::MeshFor(const UDataTable* Table, FName Base
 	UStaticMesh* Mesh = Cast<UStaticMesh>(FSoftObjectPath(Path).TryLoad());
 	if (!Mesh)
 	{
-		// NOT FATAL, AND EXPECTED ON A MACHINE WITHOUT THE PACK. The weapons
-		// pack is third-party content and `.gitignore` excludes it, exactly as
-		// it excludes the Paragon packs, so a fresh checkout has none of it.
-		// The character fights identically with an empty hand.
+		// NOT FATAL: the character fights identically with an empty hand. But every model is ours and in git since 2026-12-31.
 		UE_LOG(LogCataclysm, Warning,
 			TEXT("%s names the mesh %s, which did not load, so nothing will be "
-				 "drawn in the hand. This is expected without the Dark Fantasy "
-				 "Weapons pack; see game/docs/weapon-source-assets.md."),
+				 "drawn in the hand. See game/docs/weapon-source-assets.md."),
 			*Row->BaseName, *Path);
 		return nullptr;
 	}
@@ -173,9 +169,9 @@ bool UCataclysmWeaponMeshes::HasRowFor(const UDataTable* Table, FName Base)
 	return FindRow(Table, Base) != nullptr;
 }
 
-FTransform UCataclysmWeaponMeshes::GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale, float Thickness)
+FTransform UCataclysmWeaponMeshes::GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale)
 {
-	const FVector Drawn = DrawnFrom(Scale, Thickness);
+	const FVector Drawn = DrawnAt(Scale);
 	const FQuat Turn = GripRotation.Quaternion();
 	// THE COMPONENT DRAWS A MESH POINT P AT Turn(Drawn * P) + Location, so the grip point lands on the socket's origin
 	// when Location is minus where the turn and the scale put it.
@@ -204,7 +200,7 @@ FTransform UCataclysmWeaponMeshes::ThrownFor(const UDataTable* Table, FName Base
 	float Scale, bool bSpins)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
-	const FVector Drawn = DrawnFor(Row, Scale);
+	const FVector Drawn = DrawnAt(Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
 	const FQuat Turn = ThrownTurnFrom(Grip);
 
@@ -239,7 +235,7 @@ FTransform UCataclysmWeaponMeshes::LodgedFor(const UDataTable* Table, FName Base
 	const FVector& Where, const FVector& Toward)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
-	const FVector Drawn = DrawnFor(Row, Scale);
+	const FVector Drawn = DrawnAt(Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
 	// THE WIDTH OF THE MESH LIES ALONG X, so a weapon with an edge stands across its own way into the body, and one with a point along it.
 	// ASKED OF THE TYPE, which begins the row name of each of its bases: a Reaver and a Maul are no less an axe and a hammer.
@@ -253,19 +249,24 @@ FTransform UCataclysmWeaponMeshes::StandingInTheFloorFor(const UDataTable* Table
 	const FVector& Where, const FVector& Toward)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
-	const FVector Drawn = DrawnFor(Row, Scale);
+	const FVector Drawn = DrawnAt(Scale);
 	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
 	const FQuat Turn = FRotator(InTheFloorPitch, Toward.Rotation().Yaw, 0.0f).Quaternion() * Grip.Quaternion();
 	return FTransform(Turn, Where - Turn.RotateVector(StrikingPart(Table, Base, MeshBounds) * Drawn), Drawn);
 }
 
-FTransform UCataclysmWeaponMeshes::GripFor(const UDataTable* Table, FName Base, float Scale)
+FTransform UCataclysmWeaponMeshes::GripFor(const UDataTable* Table, FName Base, float Scale, bool bInTheLeftHand)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
 	if (!Row)
 	{
 		return GripFrom(FVector::ZeroVector, FRotator::ZeroRotator, Scale);
 	}
-	return GripFrom(FVector(Row->GripX, Row->GripY, Row->GripZ),
-					FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll), Scale, Row->Thickness);
+	FTransform Held = GripFrom(FVector(Row->GripX, Row->GripY, Row->GripZ), FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll), Scale);
+	if (bInTheLeftHand && Base.ToString().StartsWith(TEXT("Weapon_Fist")))
+	{
+		// WHAT IS WORN ON A HAND IS MADE FOR THE RIGHT ONE: its palm looks to the mesh's +X. The left's palm looks the other way.
+		Held.SetScale3D(Held.GetScale3D() * FVector(-1.0, 1.0, 1.0));
+	}
+	return Held;
 }

@@ -21,6 +21,14 @@ a function below that reads a render in the same way: the linen shirt in the sun
 sun. The shirt's picture is the linen's own (`T_Linen_Man_Color.png`, albedo about 0.40, 0.34, 0.27). The stage is right
 when the shirt on the middle man reads the two shirt points and the floor the third, each within `NEAR` of 255.
 
+THE SKY IS A PHOTOGRAPHED ROOM (`surround`, since 2026-12-31): until then it was one even colour, so metal and smooth leather had
+nothing to mirror and every gloss was a grey smear. The room is Blender's own (`studiolights/world/interior.exr`), multiplied so
+that what it sends down on average is the fitted sky's strength, in the sky's colour (its own is a warm room's), and it turns
+with the sun, so the camera always sees the figure under the same light. The camera itself still sees the dark wall. ONLY `SURROUND`
+OF THE SKY IS THE ROOM, the rest stays even: under the whole room the two readers of the shirt in the sun (its own points, and the
+box round it as the film is read) part by 6 to 11 of 255 where they agreed within 2, because windows light cloth past `SUNLIT` that
+the sun does not reach; no sun and sky then read the film's three points both ways.
+
 `light` is the one place a look gets its sun, sky, floor and exposure from. After any change of SUN, SKY, FLOOR, EXPOSURE
 or LOOK run `check` again: `tools/tests/test_gear_stage.py` fails while the numbers kept in `gear_stage.json` are another
 stage's or lie further than `NEAR` from the fixed points.
@@ -41,9 +49,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import dungeon_light  # noqa: E402
 
 #: The sun's and the sky's strength for red, green and blue, and the floor's albedo: found by `fit`, 2026-12-31.
-SUN = (7.85, 6.91, 5.18)
-SKY = (0.801, 1.038, 1.239)
-FLOOR = (0.0492, 0.0407, 0.0328)
+SUN = (8.636, 7.542, 5.543)
+SKY = (0.932, 1.232, 1.471)
+FLOOR = (0.0442, 0.0362, 0.0289)
 EXPOSURE = 0.0
 #: The way from light to picture. The engine's own is built on ACES; Blender's AgX, which the old stage used, is flatter: under
 #: it a floor that reads 70 beside a shirt that reads 200 needs an albedo of 0.03 where the game's is 0.03 to 0.045 (ACES: 0.041).
@@ -57,6 +65,7 @@ OLD = {"sun": tuple(3.0 * c for c in dungeon_light.SUN_COLOUR), "sky": tuple(0.6
 FIXED = {"sun": (197, 188, 168), "shade": (109, 115, 109), "floor": (70, 62, 50)}
 #: Where in the film's frames each is read: (frame, left, top, right, bottom).
 FILM = {"sun": ("0288.png", 615, 305, 690, 400), "shade": ("0180.png", 612, 315, 670, 392), "floor": ("0288.png", 100, 420, 560, 700)}
+SURROUND = 0.4                      # how much of the sky is the photographed room; the rest is even, as the whole was (see the opening text)
 BEHIND = (0.07, 0.06, 0.05)         # what the camera sees where the sky is: a dark wall; the sky lights and is mirrored all the same
 FILM_SKIN = (0.12, 0.06, 0.04)      # the film's man is dark: the linen's lighter stand-in skin read as cloth in the sun
 NEAR = 4.0            # the stage is right when each of the nine numbers lies this near its fixed point, of 255
@@ -140,6 +149,15 @@ def light(yaw: float = dungeon_light.SUN_YAW, stage: dict | None = None):
     kit.background((1.0, 1.0, 1.0), 1.0)
     tree = bpy.context.scene.world.node_tree           # the camera itself sees a dark wall where the sky is: a near view is not a view of the sky
     sky_, path, wall, both = tree.nodes["Background"], tree.nodes.new("ShaderNodeLightPath"), tree.nodes.new("ShaderNodeBackground"), tree.nodes.new("ShaderNodeMixShader")
+    room, mean = surround()
+    place, turned, photo, tint, grey, share = (tree.nodes.new(kind) for kind in ("ShaderNodeTexCoord", "ShaderNodeMapping", "ShaderNodeTexEnvironment", "ShaderNodeMix", "ShaderNodeRGBToBW", "ShaderNodeMapRange"))
+    share.inputs["From Min"].default_value, share.inputs["From Max"].default_value = 0.0, mean          # the room's light over its average ...
+    share.inputs["To Min"].default_value, share.inputs["To Max"].default_value, share.clamp = 1.0 - SURROUND, 1.0, False      # ... laid over an even sky; its windows stay as bright as they are
+    photo.image, tint.data_type, tint.blend_type = room, "RGBA", "MULTIPLY"
+    tint.inputs["Factor"].default_value = 1.0
+    for a, b in ((place.outputs["Generated"], turned.inputs["Vector"]), (turned.outputs["Vector"], photo.inputs["Vector"]), (photo.outputs["Color"], grey.inputs["Color"]), (grey.outputs["Val"], share.inputs["Value"]), (share.outputs["Result"], tint.inputs["A"]),
+                 (tint.outputs["Result"], sky_.inputs["Color"])):
+        tree.links.new(a, b)
     wall.inputs[0].default_value, wall.inputs[1].default_value = (*BEHIND, 1.0), 1.0
     for a, b in ((path.outputs["Is Camera Ray"], both.inputs[0]), (sky_.outputs[0], both.inputs[1]), (wall.outputs[0], both.inputs[2]),
                  (both.outputs[0], next(node for node in tree.nodes if node.type == "OUTPUT_WORLD").inputs["Surface"])):
@@ -150,11 +168,12 @@ def light(yaw: float = dungeon_light.SUN_YAW, stage: dict | None = None):
         fall, turn = math.radians(dungeon_light.SUN_PITCH), math.radians(to)
         way = Vector((math.sin(turn) * math.cos(fall), math.cos(turn) * math.cos(fall), -math.sin(fall)))
         sun.rotation_euler = way.to_track_quat("-Z", "Y").to_euler()
+        turned.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(to - dungeon_light.SUN_YAW))       # the room turns with the sun
 
     def set_(sun_, sky, ground):
         data.energy, data.color = max(sun_), tuple(c / max(sun_) for c in sun_)
         sky_ = bpy.context.scene.world.node_tree.nodes["Background"]
-        sky_.inputs[0].default_value, sky_.inputs[1].default_value = (*(c / max(sky) for c in sky), 1.0), max(sky)
+        tint.inputs["B"].default_value, sky_.inputs[1].default_value = (*(c / max(sky) for c in sky), 1.0), max(sky)
         mix = next(node for node in material.node_tree.nodes if node.type == "MIX")
         mix.inputs["A"].default_value, mix.inputs["B"].default_value = (*(c * 0.65 for c in ground), 1.0), (*(c * 1.35 for c in ground), 1.0)
 
@@ -162,6 +181,24 @@ def light(yaw: float = dungeon_light.SUN_YAW, stage: dict | None = None):
     aim(yaw)
     aim.set = set_
     return aim
+
+
+def surround():
+    """Blender's photographed room as a picture, and its average light from above (each point of the upper half weighed by the sky
+    it stands for and by how steeply it shines down): dividing by it makes the room as strong as an even sky of 1. ONLY ITS LIGHT AND
+    DARK ARE TAKEN, its colour is the sky's: the room is a warm room, and with its own colour the fitted sun came out white
+    (10.3, 10.1, 9.8) where the game's sun is warm, because the room had taken the sun's colour."""
+    import bpy
+
+    path = pathlib.Path(bpy.utils.resource_path("LOCAL")) / "datafiles" / "studiolights" / "world" / "interior.exr"
+    image = bpy.data.images.load(str(path), check_existing=True)
+    pixels = np.empty(image.size[0] * image.size[1] * image.channels, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(image.size[1], image.size[0], image.channels)[:, :, :3]          # rows from the bottom: the upper half is above
+    up = (np.arange(image.size[1]) + 0.5) / image.size[1] * np.pi - np.pi / 2                  # each row's height over the horizon, radians
+    weight = np.where(up > 0, np.cos(up) * np.sin(up), 0.0)
+    mean = float(((pixels * (0.2126, 0.7152, 0.0722)).sum(2).mean(1) * weight).sum() / weight.sum())
+    return image, mean
 
 
 def seen(path):

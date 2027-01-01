@@ -8,49 +8,38 @@
 #include "CataclysmInventoryComponent.generated.h"
 
 /**
- * What a character carries into a dungeon: 48 slots, and nothing makes it 49.
+ * What a character carries into a dungeon: a grid of 20 by 12 cells, and nothing makes it larger.
  *
- * THE SIZE IS FIXED BY DESIGN AND NOT BY CONVENIENCE. The Storage section of
- * `docs/Cataclysm_GDD_v2.md` says 48 slots, four rows of twelve, one item per
- * slot, and that no empire node, no affix and no city upgrade grants another.
- * The decision of 2026-08-05 in `docs/DECISIONS.md` gives the reasoning: Diablo
- * IV fixes its inventory at 33 and states why, Path of Exile's grid never grows,
- * and a scaling source would weaken a pressure this design created on purpose --
- * a dungeon floor costs a day to begin with, so how much can be carried is part
- * of how deep it is worth going. **48 is a tuning value; that it does not change is the rule.**
+ * THE SIZE IS FIXED BY DESIGN AND NOT BY CONVENIENCE. The Storage section of `docs/Cataclysm_GDD_v2.md` says so, and that
+ * no empire node, no affix and no city upgrade grants another cell. The decision of 2026-08-05 in `docs/DECISIONS.md`
+ * gives the reasoning: a dungeon floor costs a day to begin with, so how much can be carried is part of how deep it is
+ * worth going. 240 cells hold about the 48 pieces the bag held until 2026-12-31, when every piece took one slot.
  *
- * SO ADDING AN ITEM CAN FAIL, AND THAT IS THE INTERESTING BRANCH. The decision
- * of 2026-08-14 settled what a full inventory means: there is no way out of a
- * dungeon partway through, so an item that will not fit **stays on the floor**
- * and the player chooses what is worth a slot. AddItem therefore answers where
- * the item went rather than assuming it went anywhere, and a caller that ignores
- * the answer has silently destroyed an item.
+ * THE BAG IS A LIST OF PIECES, each at its own size (`CellsWide` and `CellsHigh` of `game/Data/ItemBases.csv`) and with
+ * the cell of its top left corner. Issue #880. **A piece's number in the list is what every other screen names it by**
+ * (the merchant, the forge, the console), so it stays what it is while the piece is carried: a piece that leaves, leaves
+ * an empty entry, which the next piece that comes takes. Nothing is ever turned on its side.
  *
- * A FIXED ARRAY OF SLOTS RATHER THAN A LIST THAT GROWS TO 48. A slot is a place,
- * not just a unit of capacity: the design draws four rows of twelve, the save
- * design reserves "48 inventory slots" in an ordinary character record, and every
- * game in the genre lets a player leave a gap where they like. Storing 48 entries
- * from the start means a gap is representable now, so the interface that lets a
- * player arrange items does not need the store to change shape underneath it.
+ * SO ADDING AN ITEM CAN FAIL, AND THAT IS THE INTERESTING BRANCH. An item that will not fit **stays on the floor** and
+ * the player chooses what is worth the room (2026-08-14). AddItem answers where the item went, and a caller that ignores
+ * the answer has destroyed an item.
  *
- * AN EMPTY SLOT IS ONE WITH NO BASE. `FCataclysmItem::Base` names a row in the
- * ItemBases table and every rolled item has one; an item without a base cannot be
- * named, valued or drawn, so it is not an item. See SlotIsEmpty.
+ * A PIECE CAN STAND BESIDE THE BAG. A bag saved before pieces had sizes held 48 of any size, and what does not fit is
+ * never lost: it stands in a row under the grid, can be worn, dropped, sold and lifted in, and as long as one is there
+ * nothing new is picked up. The same row is what is left when a change that asked for room first finds none after all.
  *
- * SINCE ISSUE #2849 THE 48 SLOTS HOLD GEAR ONLY, and crafting materials and gems are carried in two stores of their
- * own, one stack per material and one per gem and rarity, with no limit. The project owner, 2026-11-22: "I think we need
- * to add tabs to the inventory. One for crafting materials and one for gems. Otherwise you wont be able to carry any
- * loot", and then, of the shape, "One cell per kind, no limit (Recommended)". So the pressure the paragraphs above
- * describe is now a pressure on gear: a material or a gem is never refused for want of room, and never takes a gear
- * slot. Diablo IV's Materials and Socketables tabs work this way.
+ * AN EMPTY ENTRY IS ONE WITH NO BASE. `FCataclysmItem::Base` names a row in the ItemBases table and every rolled item
+ * has one; an item without a base cannot be named, valued or drawn, so it is not an item. See SlotIsEmpty.
+ *
+ * THE GRID HOLDS GEAR ONLY since issue #2849, and crafting materials and gems are carried in two stores of their own, one
+ * stack per material and one per gem and rarity, with no limit. The project owner, 2026-11-22: "I think we need to add
+ * tabs to the inventory. One for crafting materials and one for gems. Otherwise you wont be able to carry any loot".
  *
  * WHAT IS DELIBERATELY NOT HERE.
  *
  * - **The stash.** A different container with different rules -- 600 slots, six
- *   tabs, shared per lethality mode, and it never enters a dungeon. Issue #529
- *   has to exist first for it to persist.
- * - **The inventory screen.** Drawing the grid is interface work, issue #49.
- * - **Equipping out of it**, issue #46, and **saving it**, issue #529.
+ *   tabs, shared per lethality mode, and it never enters a dungeon.
+ * - **The inventory screen**, `UCataclysmInventoryWidget`.
  * - **Replication.** Co-op is issue #56 and nothing in this project replicates
  *   yet; adding it here alone would be one replicated system in a game with none.
  */
@@ -60,8 +49,7 @@
  *
  * SINCE ISSUE #2849 A CARRIED GEAR SLOT HOLDS GEAR ONLY, and a carried stack is an entry of
  * `UCataclysmInventoryComponent`'s material or gem store, of this same type so the screen, the tool tips and the save
- * draw and write it as before. Until #2849 one bag held all three, so that everything competed for the same 48; the
- * owner ruled on 2026-11-22 that materials and gems are carried apart. THE STASH STILL HOLDS ALL THREE in this type
+ * draw and write it as before. THE STASH STILL HOLDS ALL THREE in this type
  * (`Stash`, `PrivateStash`); issue #529.
  *
  * A MATERIAL IS A NAME AND A COUNT, NOT AN ITEM. It has no affixes, no upgrade
@@ -123,10 +111,21 @@ struct CATACLYSM_API FCataclysmCarriedSlot
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Inventory")
 	int32 Quantity = 0;
+
+	/**
+	 * The bag's cell the piece's top left corner is in, counted from 0. INDEX_NONE for a piece that stands beside the
+	 * bag, for a stack, and in the stash. Issue #880. A record saved before 2026-12-31 has neither, and
+	 * `UCataclysmInventoryComponent::RestoreSlots` lays its pieces out.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Inventory")
+	int32 Column = INDEX_NONE;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Inventory")
+	int32 Row = INDEX_NONE;
 };
 
 /**
- * The three tabs of the carried inventory. Issue #2849, ruled 2026-11-22: gear in the 48 slots, crafting materials and
+ * The three tabs of the carried inventory. Issue #2849, ruled 2026-11-22: gear in the grid, crafting materials and
  * gems each in a store of their own.
  */
 UENUM(BlueprintType)
@@ -143,28 +142,12 @@ class CATACLYSM_API UCataclysmInventoryComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	/** Rows in the carried grid. Four, from the Storage section. */
-	static constexpr int32 Rows = 4;
-
-	/** Slots across one row. Twelve, which is Path of Exile's grid width. */
-	static constexpr int32 Columns = 12;
-
 	/**
-	 * How many items a character can carry. 48.
-	 *
-	 * WRITTEN AS A NUMBER RATHER THAN AS `Rows * Columns` so that
-	 * `tools/tests/test_carried_inventory_is_forty_eight_slots.py` can read it
-	 * out of this header as text. Continuous integration compiles no C++ at all,
-	 * so a `static_assert` here would never run on a pull request and a Python
-	 * test that reads the source does. The assert below still holds the three
-	 * constants together for anyone who does compile it.
+	 * Cells across and down the carried grid. WRITTEN AS NUMBERS so that
+	 * `tools/tests/test_the_carried_bag_is_twenty_by_twelve_cells.py` can hold them to the documents.
 	 */
-	static constexpr int32 SlotCount = 48;
-
-	static_assert(Rows * Columns == SlotCount,
-				  "The carried grid is four rows of twelve and holds 48 items. "
-				  "Changing one of these three without the others makes the "
-				  "grid and the capacity disagree.");
+	static constexpr int32 Columns = 20;
+	static constexpr int32 Rows = 12;
 
 	UCataclysmInventoryComponent();
 
@@ -180,39 +163,87 @@ public:
 	/** Whether a slot of the bag holds neither gear nor a material stack. */
 	static bool SlotIsEmpty(const FCataclysmCarriedSlot& Slot);
 
-	/** How many of the 48 gear slots hold an item. A material or gem stack is not counted: it has no slot (#2849). */
+	/**
+	 * How many cells wide (X) and high (Y) an item is in the bag, from its base's row. One by one for a base the table
+	 * does not hold, so an unknown item can still be carried.
+	 */
+	static FIntPoint CellsOf(const FCataclysmItem& Item);
+
+	/** How many pieces of gear are carried, those beside the bag included. A material or gem stack is not counted. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Inventory")
 	int32 NumItems() const;
 
-	/** How many gear slots are free. Never negative and never above 48. */
+	/** How many of the grid's cells a piece lies on. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Inventory")
-	int32 NumFreeSlots() const;
+	int32 NumCellsUsed() const;
 
-	/** True when every gear slot holds an item, so the next gear drop stays on the floor. Materials and gems are still
-	 *  taken (#2849). */
+	/** How many pieces stand beside the bag because it has no room for them. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Inventory")
-	bool IsFull() const;
+	int32 NumBeside() const;
 
-	/** The lowest-numbered free slot, or INDEX_NONE when there is none. */
-	UFUNCTION(BlueprintPure, Category = "Cataclysm|Inventory")
-	int32 FirstFreeSlot() const;
+	/** Whether the piece with this number stands beside the bag. False for an entry that holds none. */
+	bool IsBeside(int32 Slot) const;
+
+	/** The number of the piece that lies on this cell, or INDEX_NONE. */
+	int32 PieceAt(FIntPoint Cell) const;
 
 	/**
-	 * Puts an item in the lowest-numbered free slot.
+	 * Whether `AddItem` would take this item: a free place of its size, and no piece beside the bag. ASKED FOR A PIECE and
+	 * never as "is the bag full": twelve scattered free cells hold twelve rings and no greatsword.
+	 */
+	bool HasRoomFor(const FCataclysmItem& Item) const;
+
+	/**
+	 * Whether all of these find a place together, the cells of piece `InPlaceOf` counted as free: what comes off when that
+	 * piece is worn. When it stands beside the bag, one of them may stand there in its stead, so a bag with no free cell
+	 * can still be worn from.
+	 */
+	bool HasRoomForThese(const TArray<FCataclysmItem>& Items, int32 InPlaceOf = INDEX_NONE) const;
+
+	/**
+	 * Puts a new item in the first free place: column by column from the left, each column from the top.
 	 *
-	 * @return the slot it went into, or **INDEX_NONE when there was no room**,
-	 *         in which case nothing was stored and the caller still owns the
-	 *         item. Leaving it on the floor is what the design asks for.
+	 * @return the piece's number, or **INDEX_NONE when it does not fit**, or a piece stands beside the bag, in which case
+	 *         nothing was stored and the caller still owns the item. Leaving it on the floor is what the design asks for.
 	 *
-	 * THE LOWEST FREE SLOT, so a gap left by a removal is refilled before the
-	 * end of the grid is used. That is what the genre does and it is what stops
-	 * a player's inventory turning into 48 sparse entries after a few removals.
-	 *
-	 * AN ITEM WITH NO BASE IS REFUSED rather than stored, because storing one
-	 * would occupy a slot that every count here would then read as free.
+	 * AN ITEM WITH NO BASE IS REFUSED rather than stored.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Inventory")
 	int32 AddItem(const FCataclysmItem& Item);
+
+	/**
+	 * Puts an item the character already had into the bag, and **never fails**: in the first free place, or beside the bag
+	 * when it has none. For a piece taken off and one put back; ask `HasRoomForThese` first, and refuse.
+	 *
+	 * @return the piece's number; INDEX_NONE only for an item with no base
+	 */
+	int32 Stow(const FCataclysmItem& Item);
+
+	/**
+	 * Takes a piece out and stows these in its stead, as ONE change: the record a save writes holds all of them or none.
+	 * What wearing a piece does. False, changing nothing, for an entry that holds none.
+	 */
+	bool ExchangeItemAt(int32 Slot, const TArray<FCataclysmItem>& Arriving);
+
+	/**
+	 * Whether a piece may be put down with its top left corner in this cell. It must lie inside the grid, on free cells and
+	 * its own, or on ONE other piece that then finds a place: where this one was, or else the first free one.
+	 *
+	 * @param OutOther  the piece it changes places with, or INDEX_NONE
+	 */
+	bool CanPutAt(int32 Slot, FIntPoint Corner, int32& OutOther) const;
+
+	/** Puts it there, and the other piece in its new place. @return `CanPutAt`'s answer; false changes nothing. */
+	bool PutAt(int32 Slot, FIntPoint Corner, int32& OutOther);
+
+	/**
+	 * Lays the whole bag out again: the largest first (by height, then width), within a size by gear slot, then rarity from
+	 * high to low, then name. Issue #1191. The numbers of the pieces stay, only their cells change, and nothing stays on
+	 * the cursor.
+	 *
+	 * @return false when the pieces in the bag do not fit in that order, and everything stays where it was
+	 */
+	bool Sort();
 
 	/**
 	 * Empties a slot.
@@ -247,17 +278,16 @@ public:
 	void RemoveEverything();
 
 	/**
-	 * Puts the 48 saved gear slots back exactly, each in the position it was saved in. Issue #753, the character step.
+	 * Puts the saved pieces back, each with its number and in the cells it was saved in. Issue #753, the character step.
 	 *
-	 * REFUSED, CHANGING NOTHING, when the saved list does not hold exactly `SlotCount` slots: the shape is checked and
-	 * the contents are not, because the save is the authority for what was carried. IT RAISES NO SAVE TRIGGER, unlike
-	 * every other change to the bag: putting back what the file holds is not a change the file needs to record.
+	 * A PIECE WITH NO CELLS IS LAID OUT, the largest first: every piece of a record saved before pieces had sizes, one that
+	 * stood beside the bag, and one whose cells are outside the grid or taken. **What does not fit stands beside the bag;
+	 * nothing is refused and nothing is lost.** IT RAISES NO SAVE TRIGGER, unlike every other change to the bag: putting
+	 * back what the file holds is not a change the file needs to record.
 	 *
-	 * A STACK FOUND IN A SAVED SLOT GOES TO ITS STORE, added to any stack of that kind already there, and the slot is
-	 * left empty (#2849). A record of version 16 holds none there, because the upgrade step to version 16 (removed 2026-11-27) moved them out; a test
-	 * that builds a record by hand may, and nothing a player carried is lost either way.
+	 * A STACK FOUND IN A SAVED SLOT GOES TO ITS STORE, added to any stack of that kind already there (#2849).
 	 */
-	bool RestoreSlots(const TArray<FCataclysmCarriedSlot>& Saved);
+	void RestoreSlots(const TArray<FCataclysmCarriedSlot>& Saved);
 
 	/**
 	 * Puts the saved material and gem stores back, replacing what is carried there. Issue #2849.
@@ -344,32 +374,16 @@ public:
 	 */
 	const FCataclysmItem* ItemAt(int32 Slot) const;
 
-	/** Every slot in order, the empty ones included. Always 48 long. */
+	/** Every entry in order, the empty ones included: a piece's number is its place here. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Inventory")
 	const TArray<FCataclysmCarriedSlot>& GetSlots() const { return Slots; }
-
-	/**
-	 * Exchange what two carried slots hold. Issue #853.
-	 *
-	 * NOTHING ENTERS OR LEAVES THE BAG, so this cannot destroy an item however
-	 * it is called. Both entries are copies in a fixed-length array and the
-	 * exchange is total; there is no state where one slot holds both.
-	 *
-	 * SWAPPING A SLOT WITH ITSELF IS ALLOWED AND CHANGES NOTHING, because it
-	 * is what putting a held item back where it came from does, and refusing
-	 * it would make the caller special-case the commonest gesture.
-	 *
-	 * @return false when either index is outside the bag, having changed
-	 *         nothing
-	 */
-	bool SwapSlots(int32 First, int32 Second);
 
 	/**
 	 * Which carried slot is on the cursor, or INDEX_NONE for none.
 	 *
 	 * THE ITEM DOES NOT LEAVE ITS SLOT WHILE IT IS HELD, and that is the whole
 	 * design. A held item is drawn as though it were on the cursor, but it is
-	 * still one of the 48 and is still what FCataclysmSaveGather writes out, so
+	 * still one of the pieces and is still what FCataclysmSaveGather writes out, so
 	 * a save taken mid-drag loses nothing and there is no third place for an
 	 * item to be. UCataclysmWearing's rule that an item is never destroyed
 	 * holds here for free rather than needing to be extended to cover a
@@ -398,8 +412,8 @@ public:
 	 * every frame and should not redo work every frame.
 	 *
 	 * WHY A COUNT RATHER THAN COMPARING THE SLOTS. UCataclysmInventoryWidget
-	 * refreshes from NativeTick, so anything it works out per cell it works
-	 * out 48 times a frame. An item's tool tip is a dozen table lookups and a
+	 * refreshes from NativeTick, so anything it works out per piece it works
+	 * out for each of them every frame. An item's tool tip is a dozen table lookups and a
 	 * string join, and it changes when the player picks something up rather
 	 * than when the frame advances. Comparing the slots to spot that would
 	 * cost almost as much as rebuilding them.
@@ -411,14 +425,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Inventory")
 	int32 ChangeCount() const { return Changes; }
 
+	/** While set, a change is counted but writes no record: `UCataclysmWearing` sets it until a piece going on or off is in one place. */
+	bool bRecordWaits = false;
+
 private:
-	/**
-	 * The 48 slots, empty at construction and never resized.
-	 *
-	 * Nothing here changes its length, so `Slots.Num()` is 48 for the whole life
-	 * of the component and every slot number from 0 to 47 is addressable whether
-	 * or not anything is in it.
-	 */
 	/**
 	 * Raised by every function that changes what is carried. See ChangeCount.
 	 *
@@ -434,6 +444,7 @@ private:
 	 */
 	int32 Held = INDEX_NONE;
 
+	/** The pieces, each at its number. An entry a piece left is empty until the next piece takes it. */
 	UPROPERTY()
 	TArray<FCataclysmCarriedSlot> Slots;
 
@@ -457,6 +468,18 @@ private:
 
 	/** Adds to a gem stack, or starts one where the order by gem then rarity puts it. No count, no save trigger. */
 	void PutGems(FName Gem, ECataclysmRarity Rarity, int32 Quantity);
+
+	/** `CanPutAt`, and where the other piece goes: a cell, or INDEX_NONE twice for beside the bag. */
+	bool PlanPutAt(int32 Slot, FIntPoint Corner, int32& OutOther, FIntPoint& OutOtherCorner) const;
+
+	/**
+	 * Where each of these would go with the piece `Leaving` gone, the largest placed first: a cell each, or INDEX_NONE
+	 * twice where there is none. @return how many found none
+	 */
+	int32 PlacesFor(const TArray<FCataclysmItem>& Items, int32 Leaving, TArray<FIntPoint>& OutCorners) const;
+
+	/** Puts an item at a corner under the first free number. No count, no save trigger. @return the number */
+	int32 PutPiece(const FCataclysmItem& Item, FIntPoint Corner);
 
 	/** One change to what is carried: counted, and the inventory save trigger raised. */
 	void NoteChanged();

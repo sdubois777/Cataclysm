@@ -13,6 +13,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture.h"
 #include "GameFramework/Actor.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
@@ -67,6 +69,98 @@ namespace CataclysmPlayerFigure
 			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), true},
 			{TEXT("Linen_Wraps"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Linen/SKM_Linen_Wraps_Man"), TEXT("/Game/Models/PlayerGear/Linen/SKM_Linen_Wraps_Woman"),
 			 0u, true},
+			// IRON AND OLD GOLD, the first set (`tools/models/gear_look_iron.py`, `tools/generate_player_gear.py`). THE HELM IS CLOSED.
+			// THE CHEST hides the trunk under its plates and COVERS chest and upper arms in a cloth as dark as its mail's shade: the
+			// armpit under the mail and between its rings is never skin. Neck, forearms and hips stay. THE GAUNTLETS hide the wrists
+			// under their cuffs and cover the hands in the gloves' leather. THE GREAVES bring trousers of their own and hide what
+			// the linen's hide. THE SABATONS hide shins and feet. Shoulders and belt lie over what the chest covers.
+			{TEXT("Iron_Head"), EWornSlot::Head, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Head_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Head_Woman"), 0u, false, 0u, nullptr,
+			 EWornHead::Nothing},
+			{TEXT("Iron_Shoulders"), EWornSlot::Shoulders, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Shoulders_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Shoulders_Woman"), 0u,
+			 false},
+			{TEXT("Iron_Chest"), EWornSlot::Chest, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Chest_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Chest_Woman"),
+			 SkinBit(ESkinPlace::Trunk), false, SkinBit(ESkinPlace::Chest) | SkinBit(ESkinPlace::UpperArms), TEXT("/Game/Models/PlayerGear/Iron/MI_Iron_Chest_Cover")},
+			{TEXT("Iron_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Hands_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Hands_Woman"),
+			 SkinBit(ESkinPlace::Wrists), false, SkinBit(ESkinPlace::Hands), TEXT("/Game/Models/PlayerGear/Iron/MI_Iron_Hands_Cover")},
+			{TEXT("Iron_Belt"), EWornSlot::Belt, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Belt_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Belt_Woman"), 0u, false},
+			{TEXT("Iron_Pants"), EWornSlot::Pants, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Pants_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Pants_Woman"),
+			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false},
+			{TEXT("Iron_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Boots_Man"), TEXT("/Game/Models/PlayerGear/Iron/SKM_Iron_Boots_Woman"),
+			 SkinBit(ESkinPlace::Shins) | SkinBit(ESkinPlace::Feet), false},
+			// HUNTER'S LEATHER, the second set (`tools/models/player_leather_game.py`, `ROWS`). THE HOOD takes hair and brows out of sight; face and beard stay.
+			// What a piece covers only in part is COVERED in its own dark leather or cloth. The fingers stay bare.
+			{TEXT("Leather_Head"), EWornSlot::Head, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Head_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Head_Woman"),
+			 0u, false, 0u, nullptr, EWornHead::NoHairNoBrows},
+			{TEXT("Leather_Shoulders"), EWornSlot::Shoulders, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Shoulders_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Shoulders_Woman"),
+			 0u, false},
+			{TEXT("Leather_Chest"), EWornSlot::Chest, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Chest_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Chest_Woman"),
+			 SkinBit(ESkinPlace::Trunk), false, SkinBit(ESkinPlace::Chest) | SkinBit(ESkinPlace::UpperArms), TEXT("/Game/Models/PlayerGear/Leather/MI_Leather_Chest_Cover")},
+			{TEXT("Leather_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Hands_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Hands_Woman"),
+			 SkinBit(ESkinPlace::Wrists), false, SkinBit(ESkinPlace::Forearms), TEXT("/Game/Models/PlayerGear/Leather/MI_Leather_Hands_Cover")},
+			{TEXT("Leather_Belt"), EWornSlot::Belt, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Belt_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Belt_Woman"),
+			 0u, false},
+			{TEXT("Leather_Pants"), EWornSlot::Pants, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Pants_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Pants_Woman"),
+			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false, SkinBit(ESkinPlace::Shins), TEXT("/Game/Models/PlayerGear/Leather/MI_Leather_Pants_Cover")},
+			{TEXT("Leather_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Boots_Man"), TEXT("/Game/Models/PlayerGear/Leather/SKM_Leather_Boots_Woman"),
+			 SkinBit(ESkinPlace::Feet), false, SkinBit(ESkinPlace::Shins), TEXT("/Game/Models/PlayerGear/Leather/MI_Leather_Boots_Cover")},
+			// EMBROIDERED ROBES, the third set (`tools/models/gear_look_robes.py`). THE CIRCLET leaves head and hair. THE COAT hides trunk, upper arms and
+			// forearms and COVERS the chest in the linen of its shirt. THE HANDWRAPS leave the fingers bare and hide nothing.
+			{TEXT("Robes_Head"), EWornSlot::Head, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Head_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Head_Woman"),
+			 0u, false},
+			{TEXT("Robes_Shoulders"), EWornSlot::Shoulders, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Shoulders_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Shoulders_Woman"),
+			 0u, false},
+			{TEXT("Robes_Chest"), EWornSlot::Chest, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Chest_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Chest_Woman"),
+			 SkinBit(ESkinPlace::Trunk) | SkinBit(ESkinPlace::UpperArms) | SkinBit(ESkinPlace::Forearms), false, SkinBit(ESkinPlace::Chest), TEXT("/Game/Models/PlayerGear/Robes/MI_Robes_Chest_Cover")},
+			{TEXT("Robes_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Hands_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Hands_Woman"),
+			 0u, false},
+			{TEXT("Robes_Belt"), EWornSlot::Belt, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Belt_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Belt_Woman"),
+			 0u, false},
+			{TEXT("Robes_Pants"), EWornSlot::Pants, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Pants_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Pants_Woman"),
+			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false},
+			{TEXT("Robes_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Boots_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Boots_Woman"),
+			 SkinBit(ESkinPlace::Shins) | SkinBit(ESkinPlace::Feet), false},
+			// The same handwraps to below the elbow: no base shows them, `WornOf` puts them on where the chest is not the robes' coat.
+			{TEXT("RobesBare_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/RobesBare/SKM_RobesBare_Hands_Man"), TEXT("/Game/Models/PlayerGear/RobesBare/SKM_RobesBare_Hands_Woman"),
+			 0u, false},
+		};
+
+		/** One row of the second table: an item base, and the piece of `WornRows` it shows; null: nothing of its own. */
+		struct FBaseShows
+		{
+			const TCHAR* Base;
+			const TCHAR* Piece;
+		};
+
+		/**
+		 * WHICH ITEM BASE SHOWS WHICH PIECE. Every base of the seven slots (`game/Data/ItemBases.csv`), by the six looks of the
+		 * gear's plan. UNTIL A LOOK HAS PIECES OF ITS OWN (`docs/DECISIONS.md`, 2026-12-31): the bases of metal, mail and shell show
+		 * the iron set's piece of their slot, so that armor put on is seen as armor; the bases of bone
+		 * and grave linen show nothing of their own, and the linen stays. A LOOK THAT IS MADE CHANGES ITS SEVEN ROWS HERE.
+		 */
+		const FBaseShows BaseRows[] = {
+			// 1, iron and old gold: its own.
+			{TEXT("Head_Helm"), TEXT("Iron_Head")}, {TEXT("Shoulders_Pauldrons"), TEXT("Iron_Shoulders")}, {TEXT("Chest_Cuirass"), TEXT("Iron_Chest")},
+			{TEXT("Gloves_Gauntlets"), TEXT("Iron_Hands")}, {TEXT("Belt_Cinch"), TEXT("Iron_Belt")}, {TEXT("Pants_Greaves"), TEXT("Iron_Pants")},
+			{TEXT("Boots_Sabatons"), TEXT("Iron_Boots")},
+			// 4, mail and wool: the iron set's until its own is made.
+			{TEXT("Head_Visage"), TEXT("Iron_Head")}, {TEXT("Shoulders_Epaulets"), TEXT("Iron_Shoulders")}, {TEXT("Chest_Hauberk"), TEXT("Iron_Chest")},
+			{TEXT("Gloves_Vambraces"), TEXT("Iron_Hands")}, {TEXT("Belt_Girdle"), TEXT("Iron_Belt")}, {TEXT("Pants_Kilt"), TEXT("Iron_Pants")},
+			{TEXT("Boots_Sollerets"), TEXT("Iron_Boots")},
+			// 5, shell and thorns: the iron set's until its own is made.
+			{TEXT("Head_Casque"), TEXT("Iron_Head")}, {TEXT("Shoulders_Spaulders"), TEXT("Iron_Shoulders")}, {TEXT("Chest_Carapace"), TEXT("Iron_Chest")},
+			{TEXT("Gloves_Cerements"), TEXT("Iron_Hands")}, {TEXT("Belt_Baldric"), TEXT("Iron_Belt")}, {TEXT("Pants_Faulds"), TEXT("Iron_Pants")},
+			{TEXT("Boots_Treads"), TEXT("Iron_Boots")},
+			// 2, hunter's leather: its own.
+			{TEXT("Head_Hood"), TEXT("Leather_Head")}, {TEXT("Shoulders_Mantle"), TEXT("Leather_Shoulders")}, {TEXT("Chest_Jerkin"), TEXT("Leather_Chest")},
+			{TEXT("Gloves_Grips"), TEXT("Leather_Hands")}, {TEXT("Belt_Purse"), TEXT("Leather_Belt")}, {TEXT("Pants_Leggings"), TEXT("Leather_Pants")},
+			{TEXT("Boots_Striders"), TEXT("Leather_Boots")},
+			// 3, embroidered robes: its own.
+			{TEXT("Head_Circlet"), TEXT("Robes_Head")}, {TEXT("Shoulders_Amice"), TEXT("Robes_Shoulders")}, {TEXT("Chest_Vestment"), TEXT("Robes_Chest")},
+			{TEXT("Gloves_Handwraps"), TEXT("Robes_Hands")}, {TEXT("Belt_Sash"), TEXT("Robes_Belt")}, {TEXT("Pants_Trousers"), TEXT("Robes_Pants")},
+			{TEXT("Boots_Slippers"), TEXT("Robes_Boots")},
+			// 6, bone and grave linen: nothing of its own yet.
+			{TEXT("Head_Diadem"), nullptr}, {TEXT("Shoulders_Shawl"), nullptr}, {TEXT("Chest_Bonecoat"), nullptr}, {TEXT("Gloves_Bindings"), nullptr},
+			{TEXT("Belt_Cord"), nullptr}, {TEXT("Pants_Wrappings"), nullptr}, {TEXT("Boots_Footwraps"), nullptr},
 		};
 
 		/**
@@ -513,18 +607,70 @@ namespace CataclysmPlayerFigure
 			return true;
 		}
 
+		/** Whether a material is one a row covers skin in. */
+		bool IsACover(const UMaterialInterface* const Material)
+		{
+			const FString Package = Material ? Material->GetPackage()->GetName() : FString();
+			for (const FWornMesh& Row : WornRows)
+			{
+				if (Row.Cover && Package == Row.Cover)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** Draws a material place of a mesh, or draws it no more, on every level of detail; told the engine only where it changes. */
+		void DrawPlace(USkeletalMeshComponent& Mesh, int32 Place, bool bDraw);
+
 		/**
-		 * WHAT THE FIGURE WEARS: in every slot the underclothes of `WornMeshes`, in the look's sex, where their files are on this
-		 * machine. A slot without a piece is bare, and a piece whose file is missing takes its part out of sight. The skin under a
-		 * piece that covers it whole is not drawn.
+		 * WHAT A PIECE ON THE HEAD LEAVES OF THE HEAD (`EWornHead`), after `Coloured` has put hair, beard and brows in sight where
+		 * the look has them: a hood takes the hair out of sight, or hair and brows, a closed helm hair, beard, brows and every place of the head's
+		 * mesh but `PlayerHeadSkin_Neck`. Without such a piece every place of the head is drawn again.
 		 */
-		void Clothed(AActor& Owner, USkeletalMeshComponent& Body, const FCataclysmCharacterLook& Look)
+		void UnderAHelm(const AActor& Owner, const USkeletalMeshComponent& Body, const EWornHead Under)
+		{
+			for (const FName Tag : {HairTag, BeardTag, BrowsTag})
+			{
+				USkeletalMeshComponent* const Cards = PartOf(Owner, Body, Tag);
+				if (Cards && Cards->GetVisibleFlag() && (Under == EWornHead::Nothing || (Under >= EWornHead::NoHair && Tag == HairTag) || (Under == EWornHead::NoHairNoBrows && Tag == BrowsTag)))
+				{
+					Cards->SetVisibility(false);
+				}
+			}
+			USkeletalMeshComponent* const Head = PartOf(Owner, Body, HeadTag);
+			const int32 Neck = Head ? PlaceOf(*Head, TEXT("PlayerHeadSkin_Neck")) : INDEX_NONE;
+			for (int32 Place = 0; Neck != INDEX_NONE && Place < Head->GetNumMaterials(); ++Place)
+			{
+				if (Place != Neck)
+				{
+					DrawPlace(*Head, Place, Under != EWornHead::Nothing);
+				}
+			}
+		}
+
+		/**
+		 * WHAT THE FIGURE WEARS: in every slot what `Worn` names, and where that is nothing the underclothes of `WornMeshes`, in the
+		 * look's sex, where their files are on this machine. A slot without a piece is bare, and a piece whose file is missing
+		 * takes its part out of sight. The skin under a piece that covers it whole is not drawn, the skin a row covers is drawn in
+		 * the row's cloth, and a piece on the head says what is seen of the head.
+		 */
+		void Clothed(AActor& Owner, USkeletalMeshComponent& Body, const FCataclysmCharacterLook& Look, const FWorn& Worn)
 		{
 			uint32 Hidden = 0;
+			UMaterialInterface* Covers[static_cast<int32>(ESkinPlace::Count)] = {};
+			EWornHead Head = EWornHead::Seen;
 			for (int32 Index = 0; Index < static_cast<int32>(EWornSlot::Count); ++Index)
 			{
-				const FWornMesh* const Row = UnderclothesIn(static_cast<EWornSlot>(Index));
-				USkeletalMesh* const Mesh = Row ? OwnMesh(Look.IsWoman() ? Row->Womans : Row->Mans) : nullptr;
+				// WHAT IT WEARS THERE, and where that shows nothing or its file is not on this machine, the underclothes.
+				const FWornMesh* Row = Worn.In[Index];
+				USkeletalMesh* Mesh = Row ? OwnMesh(Look.IsWoman() ? Row->Womans : Row->Mans) : nullptr;
+				if (!Mesh)
+				{
+					Row = UnderclothesIn(static_cast<EWornSlot>(Index));
+					Mesh = Row ? OwnMesh(Look.IsWoman() ? Row->Womans : Row->Mans) : nullptr;
+				}
 				USkeletalMeshComponent* const Part = ThePart(Owner, Body, WornTags[Index], Mesh != nullptr);
 				if (!Part)
 				{
@@ -537,9 +683,49 @@ namespace CataclysmPlayerFigure
 					Part->EmptyOverrideMaterials();
 					Part->SetSkeletalMesh(Mesh);
 				}
-				Hidden |= Mesh ? Row->Hides : 0u;
+				if (!Mesh)
+				{
+					continue;
+				}
+				Hidden |= Row->Hides;
+				Head = FMath::Max(Head, Row->Head);
+				// A COVER WHOSE FILE IS MISSING LEAVES THE SKIN: never a hole one looks into.
+				if (UMaterialInterface* const Cover = Row->Covers && Row->Cover ? Own<UMaterialInterface>(Row->Cover) : nullptr)
+				{
+					for (int32 Place = 0; Place < static_cast<int32>(ESkinPlace::Count); ++Place)
+					{
+						if ((Row->Covers & (1u << Place)) && !Covers[Place])
+						{
+							Covers[Place] = Cover;
+						}
+					}
+				}
+			}
+			// THE COVERED PLACES OF THE SKIN, after `Coloured` has given every place the look's skin. A place that wore a cover and is
+			// covered no more, on a machine without the looks' skins, goes back to what its mesh has.
+			const TArray<FName> Places = Body.GetMaterialSlotNames();
+			for (int32 Index = 0; Index < Places.Num(); ++Index)
+			{
+				const int32 Place = SkinPlaceOf(Places[Index]);
+				if (Place == INDEX_NONE)
+				{
+					continue;
+				}
+				UMaterialInterface* const Has = Body.GetMaterial(Index);
+				if (Covers[Place])
+				{
+					if (Has != Covers[Place])
+					{
+						Body.SetMaterial(Index, Covers[Place]);
+					}
+				}
+				else if (IsACover(Has))
+				{
+					Body.SetMaterial(Index, nullptr);
+				}
 			}
 			HideSkin(Body, Hidden);
+			UnderAHelm(Owner, Body, Head);
 		}
 
 		/** One slider's two morph targets on one mesh. A MESH WITHOUT THEM IS LEFT AS IT IS: the engine would keep a name it never draws. */
@@ -578,7 +764,10 @@ namespace CataclysmPlayerFigure
 			return Mesh.ComponentHasTag(HairTag) || Mesh.ComponentHasTag(BeardTag) || Mesh.ComponentHasTag(BrowsTag);
 		}
 
-		/** Draws a material place of a mesh, or draws it no more, on every level of detail: routed as `ShowMaterialSection` routes it. */
+		/**
+		 * Draws a material place of a mesh, or draws it no more, on every level of detail: routed as `ShowMaterialSection` routes it.
+		 * ONLY WHAT CHANGES IS TOLD THE ENGINE: each telling sends the level's whole list to the renderer.
+		 */
 		void DrawPlace(USkeletalMeshComponent& Mesh, const int32 Place, const bool bDraw)
 		{
 			const USkeletalMesh* const Asset = Mesh.GetSkeletalMeshAsset();
@@ -594,7 +783,8 @@ namespace CataclysmPlayerFigure
 				for (int32 Section = 0; Section < Sections.Num(); ++Section)
 				{
 					const bool bRouted = Info && Info->LODMaterialMap.IsValidIndex(Section) && Info->LODMaterialMap[Section] != INDEX_NONE;
-					if ((bRouted ? Info->LODMaterialMap[Section] : Sections[Section].MaterialIndex) == Place)
+					const bool bHidden = Mesh.LODInfo.IsValidIndex(Level) && Mesh.LODInfo[Level].HiddenMaterials.IsValidIndex(Place) && Mesh.LODInfo[Level].HiddenMaterials[Place];
+					if ((bRouted ? Info->LODMaterialMap[Section] : Sections[Section].MaterialIndex) == Place && bHidden == bDraw)
 					{
 						Mesh.ShowMaterialSection(Sections[Section].MaterialIndex, Section, bDraw, Level);
 					}
@@ -626,6 +816,18 @@ namespace CataclysmPlayerFigure
 			for (int32 Place = 0; Place < Made.GetNumMaterials(); ++Place)
 			{
 				Made.SetMaterial(Place, Paint ? Paint : Like.GetMaterial(Place));
+			}
+		}
+
+		/** Every material place of `Like` that is not drawn is not drawn on `Made`: the head under a closed helm, on a copy of the figure. */
+		void HidesLike(USkeletalMeshComponent& Made, const USkeletalMeshComponent& Like)
+		{
+			for (int32 Place = 0; Like.LODInfo.IsValidIndex(0) && Place < Like.LODInfo[0].HiddenMaterials.Num(); ++Place)
+			{
+				if (Like.LODInfo[0].HiddenMaterials[Place])
+				{
+					DrawPlace(Made, Place, false);
+				}
 			}
 		}
 
@@ -670,6 +872,71 @@ namespace CataclysmPlayerFigure
 		return nullptr;
 	}
 
+	const FWornMesh* PieceNamed(const FName Name)
+	{
+		for (const FWornMesh& Row : WornRows)
+		{
+			if (Name == FName(Row.Name))
+			{
+				return &Row;
+			}
+		}
+		return nullptr;
+	}
+
+	const FWornMesh* ShownFor(const FName Base, bool* const bOutKnown)
+	{
+		for (const FBaseShows& Row : BaseRows)
+		{
+			if (Base == FName(Row.Base))
+			{
+				if (bOutKnown)
+				{
+					*bOutKnown = true;
+				}
+				return Row.Piece ? PieceNamed(Row.Piece) : nullptr;
+			}
+		}
+		if (bOutKnown)
+		{
+			*bOutKnown = false;
+		}
+		return nullptr;
+	}
+
+	FWorn WornOf(const TConstArrayView<FName> Bases)
+	{
+		FWorn Worn;
+		for (const FName Base : Bases)
+		{
+			if (const FWornMesh* const Piece = ShownFor(Base))
+			{
+				Worn.In[static_cast<int32>(Piece->Slot)] = Piece;
+			}
+		}
+		// THE SHORT HANDWRAPS END INSIDE THE COAT'S CUFFS: without that coat the long pair. What a base shows does not know what else is worn, the figure does.
+		const FWornMesh*& Hands = Worn.In[static_cast<int32>(EWornSlot::Hands)];
+		if (Hands && Hands == PieceNamed(TEXT("Robes_Hands")) && Worn.In[static_cast<int32>(EWornSlot::Chest)] != PieceNamed(TEXT("Robes_Chest")))
+		{
+			Hands = PieceNamed(TEXT("RobesBare_Hands"));
+		}
+		return Worn;
+	}
+
+	TArray<FName> BasesWornBy(const UCataclysmEquipmentComponent* const Equipment)
+	{
+		TArray<FName> Bases;
+		for (const ECataclysmGearSlot Slot : {ECataclysmGearSlot::Head, ECataclysmGearSlot::Shoulders, ECataclysmGearSlot::Chest, ECataclysmGearSlot::Gloves,
+											  ECataclysmGearSlot::Belt, ECataclysmGearSlot::Pants, ECataclysmGearSlot::Boots})
+		{
+			if (const FCataclysmItem* const Item = Equipment ? Equipment->EquippedAt(Slot) : nullptr)
+			{
+				Bases.Add(Item->Base);
+			}
+		}
+		return Bases;
+	}
+
 	USkeletalMeshComponent* WornIn(const AActor& Owner, const USkeletalMeshComponent& Body, const EWornSlot Slot)
 	{
 		USkeletalMeshComponent* const Piece = Slot < EWornSlot::Count ? PartOf(Owner, Body, WornTags[static_cast<int32>(Slot)]) : nullptr;
@@ -700,6 +967,31 @@ namespace CataclysmPlayerFigure
 			}
 		}
 		return Cover;
+	}
+
+	/** What is in its hands and drawn there: not a whip's stiff coil, whose rope is drawn in its place, and not a swing's band of 3.7 m. */
+	static bool IsInItsHands(const UStaticMeshComponent* const One, const USkeletalMeshComponent& Body)
+	{
+		return One && One->GetStaticMesh() && One->GetAttachParent() == &Body && One->IsVisible() && One->bRenderInMainPass
+			&& !One->IsA<UCataclysmSwingBandComponent>();
+	}
+
+	TArray<FObjectKey> SeenAs(const AActor& Owner, USkeletalMeshComponent& Body)
+	{
+		TArray<FObjectKey> Seen;
+		for (const USkeletalMeshComponent* const One : Meshes(Owner, Body))
+		{
+			Seen.Emplace(One->GetSkeletalMeshAsset());
+		}
+		TInlineComponentArray<UStaticMeshComponent*> Held(&Owner);
+		for (const UStaticMeshComponent* const One : Held)
+		{
+			if (IsInItsHands(One, Body))
+			{
+				Seen.Emplace(One->GetStaticMesh());
+			}
+		}
+		return Seen;
 	}
 
 	FFigureCopy CopyOf(AActor& On, USkeletalMeshComponent& Of, const FCopyAs& As)
@@ -766,6 +1058,8 @@ namespace CataclysmPlayerFigure
 			// ITS BOX IS THE COPY'S BODY'S. Not the box of a body it follows from afar: that one stands where the maker stands.
 			Part->bUseBoundsFromLeaderPoseComponent = As.Follows == nullptr;
 			Part->RegisterComponent();
+			// WHAT IS NOT DRAWN OF THE ONE IT COPIES IS NOT DRAWN OF IT: a head under a closed helm.
+			HidesLike(*Part, *Theirs);
 			// THE FOLLOWER'S MORPH WEIGHTS ARE LAID ON IN THIS CALL (`USkinnedMeshComponent::SetLeaderPoseComponent` ends in
 			// `UpdateFollowerComponent`, `SkinnedMeshComponent.cpp` line 3438): the leader's by name, then its own.
 			Part->SetLeaderPoseComponent(As.Follows ? As.Follows : Body);
@@ -805,13 +1099,10 @@ namespace CataclysmPlayerFigure
 
 		if (As.bWhatItHolds)
 		{
-			// WHAT IS IN ITS HANDS, except what is not drawn there: a whip's stiff coil, whose rope is drawn in its place.
 			TInlineComponentArray<UStaticMeshComponent*> Held(Whose);
 			for (const UStaticMeshComponent* const One : Held)
 			{
-				// NOT A SWING'S BAND, which is a static mesh on the body too: a copy would stand in a strip of 3.7 m.
-				if (One && One->GetStaticMesh() && One->GetAttachParent() == &Of && One->IsVisible() && One->bRenderInMainPass
-					&& !One->IsA<UCataclysmSwingBandComponent>())
+				if (IsInItsHands(One, Of))
 				{
 					UStaticMeshComponent* const Copied = NewObject<UStaticMeshComponent>(&On);
 					Copied->SetStaticMesh(One->GetStaticMesh());
@@ -905,7 +1196,7 @@ namespace CataclysmPlayerFigure
 	void HideSkin(USkeletalMeshComponent& Body, const uint32 Places)
 	{
 		HideSkinOn(Body, Places, BodySkinPlace);
-		// THE HEAD'S MESH CARRIES THE NECK'S BASE AND THE SHOULDERS' TOPS as a skin place of its own, `PlayerHeadSkin_Neck`, which goes
+		// THE HEAD'S MESH CARRIES THE SHOULDERS' TOPS, THE NECK AND THE THROAT as a skin place of its own, `PlayerHeadSkin_Neck`, which goes
 		// with the body's place Neck. A head with the one place `PlayerHeadSkin` has no such place and is drawn whole.
 		const AActor* const Owner = Body.GetOwner();
 		if (USkeletalMeshComponent* const Head = Owner ? HeadOf(*Owner, Body) : nullptr)
@@ -1006,6 +1297,11 @@ namespace CataclysmPlayerFigure
 
 	void Dress(AActor& Owner, USkeletalMeshComponent& Body, const FCataclysmCharacterLook& Asked)
 	{
+		Dress(Owner, Body, Asked, FWorn());
+	}
+
+	void Dress(AActor& Owner, USkeletalMeshComponent& Body, const FCataclysmCharacterLook& Asked, const FWorn& Worn)
+	{
 		FCataclysmCharacterLook Look = Asked.Allowed();
 
 		// THE BODY AND THE HEAD OF OUR OWN, where this machine has them: git ignores their files. A face whose files are not here is
@@ -1017,7 +1313,7 @@ namespace CataclysmPlayerFigure
 			if (!Look.Face.IsNone() && PutOn(Owner, Body, Look))
 			{
 				Coloured(Owner, Body, Look);
-				Clothed(Owner, Body, Look);
+				Clothed(Owner, Body, Look, Worn);
 			}
 		}
 

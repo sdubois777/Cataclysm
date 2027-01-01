@@ -79,7 +79,8 @@ When starting a new character, players choose a starting weapon type and damage 
 
 **How the character looks is set with sliders and lists:** man or woman; sliders for
 height, weight and muscle; a hairstyle from a list of many; and a hair colour, a skin
-tone and an eye colour. Every piece of armor follows the body the sliders make. Looks
+tone and an eye colour. Every piece of armor follows the body the sliders make,
+and covers the skin under it at every face and at every mix of weight and muscle. Looks
 change nothing a character can do: height does not change reach, speed, or where a hit
 lands. The creator stays short, because build identity comes from gear and passives,
 not appearance.
@@ -4991,6 +4992,8 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
 **A dungeon never has fewer than half the floors it started with, rounded up.** The owner, 2026-12-30: "limiting how many floors you can reduce dungeons to". The starting floors are the ones the walk's minimum is counted from: the floors the dungeon rolled, halved first by Tactical Entry when it applies. Everything that removes floors obeys the limit together, the Explorer city upgrade and the empire tree's Collapsed Passages, so a fifty floor dungeon keeps 25 and a five floor dungeon keeps 3. Until then the limit was one floor, and a player with the whole tree from earlier runs walked tier 1 in 22 floors where a fresh character walked 86. A Cow Level, a Rift and a Hollow keep the floors they have, as before, and a dungeon that was on the map before the change keeps its floors.
 
+**A dungeon on the map follows the upgrades.** When the empire tree is changed, or a city's floor or walk upgrade is finished, every dungeon already standing takes the floors and the walk it would be made with then, and its timer becomes as long as its new depth makes it, with the same share of it left. The tree cannot be changed during a walk, so the dungeon being walked is never changed under the player. A Rift, a Hollow and the Cataclysm boss dungeon have fixed floors. There is no upper limit on the floors the tree adds: the owner, 2026-12-31, "Leave it". `docs/DECISIONS.md`, 2026-12-31, has the rest.
+
 **Hunting Grounds makes a dungeon stronger instead of shorter.** It stands in the Explorer branch where Charted Shortcuts stood, which removed a floor a point. The owner, 2026-12-30: "So the player could "juice" their dungeons by ramping the number of stronger enemies". For each of its 20 points, 2.5% of a dungeon's ordinary enemies become Elites, Legendaries or Heralds instead, in the proportion those three already have; at 20 points that is half of them. It acts in every dungeon of the empire, on every enemy whose rank is rolled, and a creature placed with a set rank is not touched. Points spent in Charted Shortcuts come back free.
 
   
@@ -5089,7 +5092,8 @@ ordinary dungeon's hit takes from a city of its tier, whatever the Quest
 dungeon's own depth and whatever tier it was first placed on. If that hit fells
 the city, the Quest dungeon is not absorbed: like every Quest dungeon standing on
 a city that falls, for any reason, it moves at once to an adjacent city, keeping
-its floors, its timer, its sub-type and the quest progress it carries, and its
+its floors, its timer, its sub-type and the quest progress it carries (what a
+city's own upgrades add or take off is the new city's from then on), and its
 timer refreshes because it has just hit. Otherwise the timer
 refreshes to full and the dungeon **may move to an adjacent city** — adjacency as
 section IX defines it, the rim's perimeter links included. It may only move onto a
@@ -5969,30 +5973,35 @@ Everything an ordinary character stores is either in its own inventory or in the
 shared one. A Solo Self-Found character is the single exception, and the stash it
 opens is its own rather than the account's.
 
-**The carried inventory is 48 slots, four rows of twelve, and nothing increases
-it.** One item takes one slot whatever it is, the same rule the stash uses.
+**The carried inventory is 240 cells, twelve rows of twenty, and nothing increases
+it.** Since 2026-12-31 a piece takes the cells of its base: a ring 1, a helm 2 by 2,
+a chest piece 2 by 3, a staff 1 by 6, a greatsword 2 by 6. The project owner asked
+for it: "make items takes up a different number of grids". `docs/Inventory_Screen_Design.md`
+has the table. A piece always lies upright and is never turned on its side, and the
+player moves it by hand or presses the sort button. **The stash counts pieces
+instead: there one item takes one slot whatever it is.**
 
-**Since 2026-11-22 the 48 slots are for gear, and crafting materials and gems are
+**Since 2026-11-22 the bag is for gear, and crafting materials and gems are
 carried in two tabs of their own.** The project owner: "I think we need to add tabs
 to the inventory. One for crafting materials and one for gems. Otherwise you wont be
 able to carry any loot", and then, of their shape, "One cell per kind, no limit
 (Recommended)". The materials tab shows every crafting material, by tier, with how
 many are carried; the gems tab shows each stack of a gem at a rarity that is carried.
-Neither fills and neither refuses a pickup, so a material or a gem never takes one of
-the 48 slots. Diablo IV's Materials and Socketables tabs work this way. Issue #2849.
+Neither fills and neither refuses a pickup, so a material or a gem never takes a cell
+of the bag. Diablo IV's Materials and Socketables tabs work this way. Issue #2849.
 **The pressure described below is therefore a pressure on gear**: what fills the
 bag partway down a dungeon is pieces of gear, and a full bag still leaves gear on the
 floor.
 
   
 
-**Crafting materials stack, and every material of one kind takes one slot however many are held.** Decided by the project owner on 2026-08-19: "all crafting materials stack". A material is a quantity of an interchangeable thing rather than a piece with its own rolls, so two of them are not two objects the way two swords are, and a stack has no stated ceiling. That is what every game in the genre does with its currency and crafting items, and it is what stops eighteen material kinds from filling a 48-slot bag before any gear is picked up.
+**Crafting materials stack, and every material of one kind takes one place in its tab however many are held.** Decided by the project owner on 2026-08-19: "all crafting materials stack". A material is a quantity of an interchangeable thing rather than a piece with its own rolls, so two of them are not two objects the way two swords are, and a stack has no stated ceiling. That is what every game in the genre does with its currency and crafting items, and it is what stops eighteen material kinds from filling the bag before any gear is picked up.
 
   
 
 **Gear does not stack, and cannot.** Two items of the same base carry different affixes, upgrade levels, sockets and residue, so there is no sense in which they are the same thing. No
 empire upgrade node grants slots, no affix grants slots, and no city upgrade
-grants slots. A character carries the same 48 on its first dungeon and its last.
+grants slots. A character carries the same 240 cells on its first dungeon and its last.
 
 **Why nothing increases it.** Diablo IV fixes its inventory at 33 slots and says
 why: "To avoid interrupting gameplay with pockets of inventory management, we're
@@ -6002,15 +6011,21 @@ pressure this design created on purpose — a dungeon floor costs a day to begin
 with, so a dungeon is a long way from anywhere to put things down, and how much
 can be carried is part of how deep it is worth going.
 
-**48 rather than Diablo IV's 33** because that game's dungeons are minutes long
-with a free town portal at the end of them, and here a dungeon is many floors at
-a day each. Diablo III used 60. The number is a tuning value; the rule is that it
-does not change.
+**240 cells hold about 48 pieces as they drop**, which is what the bag held from
+2026-08-05 to 2026-12-31, when each piece took one of 48 slots. 48 rather than Diablo
+IV's 33 because that game's dungeons are minutes long with a free town portal at the
+end of them, and here a dungeon is many floors at a day each. Diablo III used 60. The
+number is a tuning value; the rule is that it does not change.
+
+**A bag saved before the pieces had sizes loses nothing.** Its pieces are laid out
+largest first. One that does not fit stands in a row under the bag, where it can be
+worn, sold, dropped or put into the bag, and no new gear is picked up while one stands
+there.
 
 **When the inventory fills partway down a dungeon, the player cannot leave.**
 There is no town portal and no way out except clearing the dungeon or dying. So a
 full inventory is a choice about what to leave behind: an item that will not fit
-stays on the floor, and the player decides what is worth a slot. That pressure is
+stays on the floor, and the player decides what is worth its cells. That pressure is
 the point, and it is what makes depth cost something beyond time.
 
 **A Stash appears inside a dungeon at the entrance to its middle floor**, on
@@ -6025,7 +6040,7 @@ ranked keystones, each replacing the one before: Field Depot I puts a Stash ever
 30 floors, Field Depot II every 15 floors, and Field Depot III every 5 floors.
 They stack with the middle-floor default rather than replacing it. On a short dungeon only the
 default applies unless the player has Field Depot III, which is the right shape:
-48 slots is not under pressure over ten floors, and it is under real pressure over
+240 cells is not under pressure over ten floors, and it is under real pressure over
 the 100 to 150 a Cataclysm dungeon spans.
 
 **Supply Caches is a different thing and is not an answer to a full inventory.**
@@ -9781,19 +9796,13 @@ carries a second one. A player who cannot separate two hues has to be able to
 separate two rarities, so the frame and the drop marker must differ by shape or
 motion as well as by colour. The Accessibility section is what this answers to.
 
-**On the inventory grid the frame carries that colour and the label inside a cell
-does not.** A cell shows an item base's own name, as a stand-in for the icon this
-project has no art for yet, and drawing those letters in the item's colour put one
-of the thirteen rungs -- Ascendant purple -- at 3.95:1 against the interface
-panel, under the 4.5:1 an ordinary line of text has to reach, with the thirteen
-spread over five to one. Every piece of text on that screen is drawn in one ink
-instead, and the rarity reaches the player through the frame's colour, through its
-thickness, and through a faint tint of that colour across the whole cell, which is
-more coloured area than the letters were. **The colours themselves are unchanged.**
-They were chosen for a name lying on a dungeon floor, where the design guarantees
-the surface under it stays below 30% brightness; a near-black interface panel is a
-different and much darker background. Decided on 2026-08-19, issue #734, and
-`DECISIONS.md` carries the measurements and the sources.
+**On the inventory grid the frame and the ground carry that colour, dulled, and no text does.** Every piece of
+text on that screen is drawn in one ink: letters in the item's colour put one of the thirteen rungs, Ascendant
+purple, at 3.95:1 against the panel, under the 4.5:1 an ordinary line of text has to reach (2026-08-19, issue #734).
+Since 2026-12-31 the frame is one line of about 60 per cent of the colour's brightness round a tint of dark stone, after the
+owner found the first drawing "a bit too... bright and shiny/cartoony". **The hue is the same as on the floor.** The frame's
+thickness no longer rises with the rarity there; the tooltip names the rarity in words instead.
+`Inventory_Screen_Design.md`, "Dark, worn and dull", has the limits.
 
   
 

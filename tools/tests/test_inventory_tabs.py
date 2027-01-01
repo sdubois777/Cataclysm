@@ -1,4 +1,4 @@
-"""The carried inventory has three tabs: the 48 slots hold gear, and crafting materials and gems have stores of their own.
+"""The carried inventory has three tabs: the bag holds gear, and crafting materials and gems have stores of their own.
 
 WHY THIS EXISTS. Issue #2849, the project owner's request of 2026-11-22 -- "I think we need to add tabs to the
 inventory. One for crafting materials and one for gems. Otherwise you wont be able to carry any loot" -- and their
@@ -15,7 +15,7 @@ WHAT IS CHECKED:
   4. `Character_v16.json` is `Character_v15.json` with its stack moved, plus one gem stack, and the README lists it, and
      every chain test that adds version 15's writes adds version 16's;
   5. the screen asks for a tab before a cell, and answers a gear cell only while the gear tab is shown;
-  6. the design document's Storage section says the 48 slots are for gear, quoting the owner.
+  6. the design document's Storage section says the bag is for gear, quoting the owner.
 """
 
 from __future__ import annotations
@@ -66,14 +66,14 @@ def test_a_stack_never_looks_for_a_gear_slot_and_the_gear_counts_read_gear() -> 
     inventory = code(INVENTORY_CPP)
     for adding in ("bool UCataclysmInventoryComponent::AddMaterial(", "bool UCataclysmInventoryComponent::AddGems("):
         added = body(inventory, adding)
-        assert "FirstFreeSlot" not in added and "Slots[" not in added, (
+        assert "FirstFreeCell" not in added and "Slots[" not in added, (
             f"{adding} reaches into the gear slots: a stack has a store of its own since #2849")
         assert "return true;" in added, f"{adding} does not answer true when it added"
     for putting in ("void UCataclysmInventoryComponent::PutMaterial(", "void UCataclysmInventoryComponent::PutGems("):
         assert "Slots[" not in body(inventory, putting), f"{putting} writes a gear slot"
     assert "SlotOfMaterial" not in inventory and "SlotOfGems" not in inventory, (
         "SlotOfMaterial or SlotOfGems is back: a stack has no gear slot to name")
-    for counting in ("int32 UCataclysmInventoryComponent::NumItems(", "int32 UCataclysmInventoryComponent::FirstFreeSlot("):
+    for counting in ("int32 UCataclysmInventoryComponent::NumItems(",):
         assert ".Item)" in body(inventory, counting), f"{counting} does not read the gear item alone"
 
 
@@ -82,7 +82,7 @@ def test_the_forge_asks_no_gear_slot_for_a_stack() -> None:
     for signature in ("bool UCataclysmForgeCraft::Combine(", "bool UCataclysmForgeCraft::CombineGems(",
                       "FCataclysmForgeSocketing UCataclysmForgeCraft::UnsocketPlanFor("):
         found = body(craft, signature)
-        assert "NumFreeSlots" not in found and "IsFull" not in found, (
+        assert "HasRoom" not in found, (
             f"{signature} asks for a free gear slot, which a stone or a gem never needs since #2849")
     assert "const bool bRoom = From != nullptr;" in body(craft, "FCataclysmForgeSocketing UCataclysmForgeCraft::UnsocketPlanFor(")
 
@@ -106,7 +106,7 @@ def test_the_screen_asks_for_a_tab_before_a_cell() -> None:
         "a gear cell is answered while another tab is shown, from geometry it was last painted with")
 
 
-def test_the_design_says_the_48_slots_are_for_gear() -> None:
+def test_the_design_says_the_bag_is_for_gear() -> None:
     gdd = flat(GDD.read_text(encoding="utf-8"))  # Read with its line breaks as spaces: the paragraph is wrapped.
     assert "Otherwise you wont be able to carry any loot" in gdd, "the Storage section does not quote the owner (#2849)"
     assert "One cell per kind, no limit (Recommended)" in gdd, "the Storage section does not quote the ruling"
@@ -114,15 +114,15 @@ def test_the_design_says_the_48_slots_are_for_gear() -> None:
 
 def test_the_gems_tab_pages_rather_than_running_off_the_screen() -> None:
     """The coordinating session's addition of 2026-11-22: 224 gem stacks are reachable, and a tab whose bottom rows ran
-    off the screen would hide gems. One page of cells is built, as many rows as the materials tab uses, and a refresh
+    off the screen would hide gems. One page of cells is built, and a refresh
     shows the stacks from the page's start."""
     widget = code(WIDGET)
-    built = body(widget, "void UCataclysmInventoryWidget::BuildTree(")
-    assert "const int32 PerPage = FScreen::GemStacksPerPage(MaterialOrder.Num());" in built, (
-        "the gems tab's cells are not one page, as many rows as the materials tab uses")
+    built = body(widget, "void UCataclysmInventoryWidget::BuildStacks(")
+    assert "FScreen::GemStacksPerPage" in built, (
+        "the gems tab's cells are not one page")
     refreshed = body(widget, "void UCataclysmInventoryWidget::RefreshStacks(")
     assert "BuildCell(" not in refreshed, "the gems tab grows its cells again rather than paging"
-    assert "GemStacks[Start + Index]" in refreshed and "FScreen::GemPageStart(Page, PerPage)" in refreshed, (
+    assert "GemStacks[Start + Index]" in refreshed and "FScreen::GemPageStart(GemPage, PerPage)" in refreshed, (
         "a refresh does not show the stacks from the page's start")
     press = body(code(CONTROLLER), "void ACataclysmPlayerController::PressOnTheInventoryScreen(")
     assert "InventoryScreen->GemPagerUnderCursor(Point, PageStep)" in press, "no press turns the gems tab's page"

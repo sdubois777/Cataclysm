@@ -66,6 +66,38 @@ bool FCataclysmItemPicturesFoundTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmItemPicturesUprightTest,
+	"Cataclysm.ItemPictures.APieceThatIsNotSquareHasAPictureInItsOwnShape",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmItemPicturesUprightTest::RunTest(const FString&)
+{
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("the table of bases"), Bases))
+	{
+		return false;
+	}
+	int32 Shaped = 0;
+	for (const FName& Base : Bases->GetRowNames())
+	{
+		FCataclysmItem Item;
+		Item.Base = Base;
+		const FIntPoint Cells = UCataclysmInventoryComponent::CellsOf(Item);
+		UTexture2D* const Square = FCataclysmItemPictures::PictureFor(Base);
+		FVector2D Shape;
+		UTexture2D* const InTheBag = FCataclysmItemPictures::GridPictureFor(Base, Cells, Shape);
+		if (Cells.X == Cells.Y || !Square)
+		{
+			TestTrue(*FString::Printf(TEXT("%s shows its square one"), *Base.ToString()), InTheBag == Square || !Square);
+			continue;
+		}
+		++Shaped;
+		TestTrue(*FString::Printf(TEXT("%s has one of %d by %d cells"), *Base.ToString(), Cells.X, Cells.Y),
+			InTheBag && InTheBag != Square && Shape == FVector2D(Cells));
+	}
+	TestTrue(*FString::Printf(TEXT("fifteen weapons and more have one; it is %d"), Shaped), Shaped >= 15);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmItemPicturesInACellTest,
 	"Cataclysm.ItemPictures.ACellShowsThePictureAloneOrTheNameAlone",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -74,20 +106,25 @@ bool FCataclysmItemPicturesInACellTest::RunTest(const FString&)
 	FCataclysmInventoryCellWidgets Cell;
 	Cell.Picture = NewObject<UImage>(GetTransientPackage());
 	Cell.Label = NewObject<UTextBlock>(GetTransientPackage());
+	const FVector2D Room(44.0, 140.0);
 	const auto Shown = [&Cell] { return Cell.Picture->GetVisibility() != ESlateVisibility::Collapsed; };
 
-	UCataclysmInventoryWidget::ShowContents(Cell, TEXT("Weapon_Sword"), TEXT("Sword"));
+	UCataclysmInventoryWidget::ShowContents(Cell, TEXT("Weapon_Sword"), FIntPoint(1, 3), Room, TEXT("Sword"));
 	TestTrue(TEXT("**A SWORD SHOWS ITS PICTURE**"), Shown());
-	TestTrue(TEXT("which is the sword's"), Cell.Picture->GetBrush().GetResourceObject() == FCataclysmItemPictures::PictureFor(TEXT("Weapon_Sword")));
+	FVector2D Shape;
+	TestTrue(TEXT("which is the sword's upright one"), Cell.Picture->GetBrush().GetResourceObject()
+		== FCataclysmItemPictures::GridPictureFor(TEXT("Weapon_Sword"), FIntPoint(1, 3), Shape));
+	TestTrue(TEXT("in the shape of its cells, as large as the room lets it be"), Shape == FVector2D(1.0, 3.0)
+		&& FVector2D(Cell.Picture->GetBrush().GetImageSize()).Equals(FVector2D(44.0, 132.0), 0.01));
 	TestTrue(TEXT("**AND NO WORDS OVER IT**"), Cell.Label->GetText().IsEmpty());
 	TestEqual(TEXT("and it takes no click from the cell"), Cell.Picture->GetVisibility(), ESlateVisibility::HitTestInvisible);
 
 	// THE SAME CELL NEXT HOLDS SOMETHING WITHOUT A PICTURE, as when an item is moved: the sword must not stay in it.
-	UCataclysmInventoryWidget::ShowContents(Cell, TEXT("Not_A_Base"), TEXT("Helm"));
+	UCataclysmInventoryWidget::ShowContents(Cell, TEXT("Not_A_Base"), FIntPoint(2, 2), Room, TEXT("Helm"));
 	TestFalse(TEXT("**WHAT HAS NONE SHOWS NONE**"), Shown());
 	TestEqual(TEXT("**BUT ITS NAME**"), Cell.Label->GetText().ToString(), FString(TEXT("Helm")));
 
-	UCataclysmInventoryWidget::ShowContents(Cell, NAME_None, FString());
+	UCataclysmInventoryWidget::ShowContents(Cell, NAME_None, FIntPoint(1, 1), Room, FString());
 	TestTrue(TEXT("an empty cell shows neither"), !Shown() && Cell.Label->GetText().IsEmpty());
 	return true;
 }

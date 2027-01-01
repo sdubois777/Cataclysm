@@ -10,8 +10,8 @@ class AActor;
 class UStaticMesh;
 
 /**
- * The arrow a falling bolt or arrow is drawn as: the Medieval Weapons pack's projectile arrow, ruled by the coordinating
- * session on 2026-12-14 because its folder is already packaged (`DirectoriesToAlwaysCook`).
+ * The arrow a falling bolt or arrow is drawn as: our own model since 2026-12-31 (`tools/models/weapon_shots.py`), which
+ * points along +X.
  *
  * NOT IN `ACataclysmProjectile`, which every projectile skill fires through and so may name no art-pack content
  * (tools/tests/test_projectile_art.py, `test_no_mesh_is_baked_into_the_generic_projectile`). A caller that wants the

@@ -1965,6 +1965,70 @@ bool FCataclysmEmpireTreeScreenRespecDaysTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * THE QUESTION IS ABOUT THE TREE THE RESPEC LEAVES. Ten points of Deep Boring give every dungeon 10 floors more and a longer
+ * timer; one ordinary dungeon shows 7 days, more than the respec's five, and has five or fewer without those floors. The
+ * first press names it. CONTROL: the timers as shown name none. Prints "RESPEC UNDER THE EMPTY TREE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenRespecLeavesTest,
+	"Cataclysm.EmpireTreeScreen.ARespecWarnsOfTheTimersItLeaves",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeScreenRespecLeavesTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeScreenTest;
+
+	FTreeScreenScene Scene = MakeScene(/*bSoloSelfFound*/ false, /*bWithARun*/ true);
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	UCataclysmAccountSave* Account = Scene.Account();
+	UCataclysmEmpireRun* Run = Scene.Run();
+	UCataclysmEmpireTreeWidget* Screen = MakeScreen(Scene);
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestTrue(TEXT("set-up: with its account, its run and the screen"),
+					 Account != nullptr && Run != nullptr && Run->Clock != nullptr && Run->Map != nullptr && Screen != nullptr))
+	{
+		return false;
+	}
+
+	Account->EmpireTree.Add(FName(TEXT("basic_0000002g")), 10); // Deep Boring, a floor a point.
+	UCataclysmGameInstance::RefreshEmpireTreeBonuses(Scene.World);
+	const FCataclysmDungeon* Deep = Run->Dungeons.FindByPredicate([Run](const FCataclysmDungeon& Each)
+	{
+		const FCataclysmCity* City = Run->Map->Find(Each.CityId);
+		return Each.Type == ECataclysmDungeonType::Basic && !Each.bBonus && City != nullptr && !City->bFallen
+			&& City->Tier == ECataclysmCityTier::Outpost;
+	});
+	if (!TestNotNull(TEXT("set-up: an ordinary dungeon on an Outpost"), Deep))
+	{
+		return false;
+	}
+	const int32 Due = Deep->DungeonId;
+	const int32 Added = Deep->UpgradeFloors;
+	for (FCataclysmDungeonTimer& Timer : Run->Clock->Timers)
+	{
+		Timer.DaysUntilResolve = Timer.DungeonId == Due ? 7.0f : 90.0f;
+	}
+	const FString AsShown = UCataclysmEmpireMapLayout::TimersRunningOutText(Run, 5);
+	const bool bAsked = Screen->PressRespec();
+	const FString Warned = Screen->RefusalText().ToString();
+
+	AddInfo(FString::Printf(TEXT("RESPEC UNDER THE EMPTY TREE: %d floors added; as shown \"%s\"; asked \"%s\""), Added, *AsShown,
+							*Warned));
+	TestEqual(TEXT("set-up: the tree added ten floors to it"), Added, 10);
+	TestTrue(TEXT("CONTROL: none of the timers shown runs out within five days"), AsShown.IsEmpty());
+	TestFalse(TEXT("the first press asks"), bAsked);
+	TestTrue(TEXT("**and names the dungeon that will hit during the respec's days**"),
+			 Warned.Contains(FString::Printf(TEXT("dungeon %d ("), Due)));
+	TestEqual(TEXT("asking took no floors from it"), Run->FindDungeon(Due)->UpgradeFloors, 10);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // A Solo Self-Found character's own tree
 // ---------------------------------------------------------------------------

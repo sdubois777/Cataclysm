@@ -2184,7 +2184,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 			{
 				Inventory->RemoveGems(Gem.Key, Gem.Value, 1);
 			}
-			Inventory->AddItem(Dismantled);
+			Inventory->Stow(Dismantled);
 		};
 		const auto AddOne = [&](FName Material) -> bool
 		{

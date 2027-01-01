@@ -12,6 +12,7 @@
 #include "Animation/AnimMontage.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -259,6 +260,15 @@ namespace CataclysmSwingBandTestFile
 	{
 		const FName Skill(TEXT("War_Sword_Basic"));
 		Out.Player = World.SpawnActor<ACataclysmPlayerCharacter>();
+		// NOTHING IN ITS HAND, so that the band goes by the clip: these tests move the clip on and never the bones, and the tip of a weapon in
+		// the hand would stay where it was. That the front is at the blade's tip is asked with numbers in the first test and looked at in films.
+		for (UStaticMeshComponent* const Held : TInlineComponentArray<UStaticMeshComponent*>(Out.Player))
+		{
+			if (Held->GetFName() == TEXT("RightHandWeapon") || Held->GetFName() == TEXT("LeftHandWeapon"))
+			{
+				Held->SetStaticMesh(nullptr);
+			}
+		}
 		Out.Mesh = Out.Player ? Out.Player->GetMesh() : nullptr;
 		Out.Body = Out.Mesh ? Out.Mesh->GetAnimInstance() : nullptr;
 		if (!Out.Body || !FCataclysmSkillMovements::HasOwn(Skill))

@@ -79,7 +79,7 @@ namespace CataclysmUnarmedTest
 				const FCataclysmItem* Worn = Equipment->EquippedAt(Hand);
 				Count += (Worn && Worn->Base == GreataxeBase) ? 1 : 0;
 			}
-			for (int32 Cell = 0; Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
+			for (int32 Cell = 0; Cell < Inventory->GetSlots().Num(); ++Cell)
 			{
 				const FCataclysmItem* Carried = Inventory->ItemAt(Cell);
 				Count += (Carried && Carried->Base == GreataxeBase) ? 1 : 0;

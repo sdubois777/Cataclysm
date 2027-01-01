@@ -1,6 +1,6 @@
 """Pictures of our own character holding each weapon, in several placements at once, to judge how a weapon sits in the hand.
 
-    python tools/weapon_grip_pictures.py <worktree root> <a new or empty folder> [<a file of trials>]
+    python tools/weapon_grip_pictures.py <worktree root> <a new or empty folder> [<a file of trials> [own]]
 
 WHAT FOR. Issue #1131: the owner saw the crossbow held by its neck and the shield held wrongly. Where a weapon sits is six
 numbers of the sheet Weapon Meshes (Grip X to Grip Roll) and its Scale, and they are found by looking. This shows many
@@ -9,8 +9,8 @@ hand's socket exactly as `UCataclysmWeaponMeshes::GripFrom` hangs it, and each p
 front, the side and close to the hand, or both hands. One sheet for each placement, `<folder>/sheet_<number>_<weapon>.png`, and `<folder>/figures.txt` with the
 six numbers of every placement.
 
-THE WEAPONS ARE A BOUGHT PACK'S, which only a checkout with `game/Content/Medieval_Weapons` has, and its mark for AI is not
-known: a mesh is placed and looked at here, and nothing of it is read. The Wand and the Whip are our own models. THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public.
+EVERY WEAPON IS OUR OWN MODEL. With `own` behind the file of trials the player's own body holds them (OWN below), whose files are never in
+git, and no picture of it may be: THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public.
 
 IT STARTS THE EDITOR (a commandlet with a renderer, no window and no sound), so run it only while holding the Unreal lock.
 
@@ -31,11 +31,9 @@ except ImportError:
     unreal = None
 
 FOLDER, TRIALS = "CATACLYSM_GRIP_FOLDER", "CATACLYSM_GRIP_TRIALS"
-PACK = "/Game/Medieval_Weapons/Meshes/VOL2/"
-MESHES = {"Weapon_Axe": "SM_Axe", "Weapon_Greataxe": "SM_Axe", "Weapon_Spear": "SM_Spear", "Weapon_Staff": "SM_Staff",
-          "Weapon_Shield": "SM_Shield_1", "Weapon_Crossbow": "SM_Crossbow", "Weapon_Two_Handed_Crossbow": "SM_Crossbow",
-          "Weapon_Sword": "/Game/Models/Weapons/Sword/SM_Weapon_Sword", "Weapon_Wand": "/Game/Models/Weapons/SM_Weapon_Wand",
-          "Weapon_Whip": "/Game/Models/Weapons/SM_Weapon_Whip"}
+#: The first look's weapons.
+BASES = ("Weapon_Axe", "Weapon_Greataxe", "Weapon_Spear", "Weapon_Staff", "Weapon_Shield", "Weapon_Crossbow", "Weapon_Two_Handed_Crossbow",
+         "Weapon_Sword", "Weapon_Wand", "Weapon_Whip")
 MANNEQUIN = "/Game/Characters/Mannequins/"
 #: The clip and how far into it, in seconds.
 #: A TEXT IN PLACE OF THE SECONDS: how far from the clip's start to its strike marker, 0 the start, 1 the marker, above it past it.
@@ -47,18 +45,27 @@ POSES = {"stands": ("Anims/Unarmed/MM_Idle", 0.5), "runs": ("Anims/Unarmed/Jog/M
 DIRECTIONS = {"forward": (0, 1, 0), "back": (0, -1, 0), "left": (1, 0, 0), "right": (-1, 0, 0), "up": (0, 0, 1),
               "down": (0, 0, -1)}
 SIDE = 400
+#: WITH `own` BEHIND THE LIST OF PLACEMENTS the player's own man stands in the place of the grey figure, in linen: his body, a head, and
+#: the clothes, whose bones all take the pose of the same clip. His files are the ones of `tools/generate_slider_bodies.py`, which are
+#: never in git, so the folder must have them (`game/Content/PlayerBodies`). Only these two moments are taken then.
+OWN, OWN_POSES = "CATACLYSM_GRIP_OWN_BODY", ("attack1strikes", "runs")
+OWN_BODIES, OWN_LINEN = "/Game/PlayerBodies/", "/Game/Models/PlayerGear/Linen/SKM_Linen_"
+OWN_PARTS = (f"{OWN_BODIES}Faces/ManB/SKM_ManB", f"{OWN_LINEN}Shirt_Man", f"{OWN_LINEN}Trousers_Man", f"{OWN_LINEN}Wraps_Man")
+#: What the clothes cover whole, which the game does not draw either (`WornRows` in `CataclysmPlayerFigure.cpp`).
+OWN_COVERED = ("Trunk", "Hips", "Thighs", "Knees")
+#: The right hand's fingers, which `A_Grip_Man` closes round a shaft as the game does.
+FINGERS = ("thumb_", "index_", "middle_", "ring_", "pinky_")
 #: Held in both hands: a close look at the left one too.
 BOTH_HANDS = ("Weapon_Two_Handed_Crossbow", "Weapon_Spear")
 
 
 def path_of(base: str) -> str:
-    """Our own models name their whole path; the others lie in the pack. A base not named above is one with a model after its own row's name."""
-    if base not in MESHES:
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))          # the editor does not look here by itself
-        import item_pictures
+    """Every weapon base has a model named after its own row."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))          # the editor does not look here by itself
+    import item_pictures
 
-        return "/".join(item_pictures.model_for(base, item_pictures.rows()))
-    return MESHES[base] if MESHES[base].startswith("/") else PACK + MESHES[base]
+    return "/".join(item_pictures.model_for(base, item_pictures.rows()))
+
 
 
 def first_trials() -> list[dict]:
@@ -171,7 +178,24 @@ class Studio:
 
     def a_body(self):
         """A body whose bones are set by hand: nothing ticks here, so no animation would play."""
-        self.skin = unreal.load_asset(MANNEQUIN + "Meshes/SKM_Manny_Simple")
+        self.own = bool(os.environ.get(OWN))
+        self.skin = unreal.load_asset(f"{OWN_BODIES}Man/SKM_Man" if self.own else MANNEQUIN + "Meshes/SKM_Manny_Simple")
+        body = self.a_mesh(self.skin)
+        self.parts = [self.a_mesh(unreal.load_asset(part)) for part in OWN_PARTS] if self.own else []
+        if self.own:
+            for mesh, skin in ((body, "Man/MI_Man_Body_Tone4"), (self.parts[0], "ManB/MI_ManB_Head_Tone4")):
+                for place, name in enumerate(mesh.get_material_slot_names()):
+                    if "Skin" in str(name):
+                        mesh.set_material(place, unreal.load_asset(f"{OWN_BODIES}Skin/{skin}"))
+                    if mesh is body and any(f"Skin_{covered}" in str(name) for covered in OWN_COVERED):
+                        for level in range(4):
+                            mesh.show_material_section(place, place, False, level)
+        return body
+
+    def a_mesh(self, skin):
+        """One mesh of the body, at the middle of the level."""
+        if not skin:
+            raise RuntimeError("a mesh of the body is not in this checkout")
         holder = self.actors.spawn_actor_from_class(unreal.StaticMeshActor, vector((0, 0, 0)))
         subsystem = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
         root = subsystem.k2_gather_subobject_data_for_instance(holder)[0]
@@ -180,7 +204,7 @@ class Studio:
         body = holder.get_component_by_class(unreal.PoseableMeshComponent)
         if not body:
             raise RuntimeError(f"no body could be made: {why}")
-        body.set_skinned_asset_and_update(self.skin)
+        body.set_skinned_asset_and_update(skin)
         return body
 
     def pose(self, name: str):
@@ -196,14 +220,22 @@ class Studio:
         options.set_editor_property("optional_skeletal_mesh", self.skin)
         library = unreal.AnimPoseExtensions
         pose = library.get_anim_pose_at_time(unreal.load_asset(MANNEQUIN + clip), seconds, options)
-        for bone in library.get_bone_names(pose):
-            self.body.set_bone_transform_by_name(bone, library.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD),
-                                                 unreal.BoneSpaces.COMPONENT_SPACE)
+        grip = library.get_anim_pose_at_time(unreal.load_asset(f"{OWN_BODIES}Hands/A_Grip_Man"), 0.0, options) if self.own else None
+        stands = {}
+        for bone in map(str, library.get_bone_names(pose)):
+            stands[bone] = library.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD)
+            above = str(self.body.get_parent_bone(bone))
+            if grip and bone.startswith(FINGERS) and bone.endswith("_r") and above in stands:
+                stands[bone] = unreal.MathLibrary.compose_transforms(
+                    library.get_bone_pose(grip, bone, unreal.AnimPoseSpaces.LOCAL), stands[above])
+            for mesh in (self.body, *self.parts):
+                mesh.set_bone_transform_by_name(bone, stands[bone], unreal.BoneSpaces.COMPONENT_SPACE)
         sockets = {hand: library.get_socket_pose(pose, f"HandGrip_{hand}", unreal.AnimPoseSpaces.WORLD) for hand in "RL"}
         # NOTHING TICKS HERE, so the bones set above reach the drawn body only when its component is registered again, which the
         # change of a property does. CHECKED, because the body otherwise stands in its rest pose while the weapon follows the clip.
         self.larger = not getattr(self, "larger", False)
-        self.body.set_editor_property("bounds_scale", 2.0 if self.larger else 1.5)
+        for mesh in (self.body, *self.parts):
+            mesh.set_editor_property("bounds_scale", 2.0 if self.larger else 1.5)
         off = max(unreal.MathLibrary.vector_distance(self.body.get_socket_location(f"HandGrip_{hand}"), at.translation)
                   for hand, at in sockets.items())
         if off > 1.0:
@@ -230,6 +262,8 @@ def in_the_editor() -> None:
     figures = [f"NOT PHOTOGRAPHED: {base}, because {path_of(base)} is not in this checkout" for base in absent]
     shown = None
     for pose, hands in sockets.items():
+        if studio.own and pose not in OWN_POSES:
+            continue
         studio.pose(pose)
         for number, trial in enumerate(trials):
             if trial["base"] in absent:
@@ -247,7 +281,7 @@ def in_the_editor() -> None:
             for view, at, away in (*studio_views, ("game", chest, (side * 140, 230, 330)), ("front", chest, (0, 430, 30)),
                                    ("side", chest, (side * 430, 0, 30)), ("hand", wrist, (side * 90, 110, 50))):
                 studio.shoot(at, away, folder, f"{number:03d}_{pose}_{view}.png")
-            if pose == "stands":
+            if pose == ("runs" if studio.own else "stands"):
                 figures.append(f"{number:03d} {trial['base']} ({trial['name']}): scale {trial['scale']}, point "
                                f"{trial['point']}, pitch {turn.pitch:.1f}, yaw {turn.yaw:.1f}, roll {turn.roll:.1f}")
     (pathlib.Path(folder) / "figures.txt").write_text("\n".join(figures) + "\n", encoding="utf-8")
@@ -286,7 +320,7 @@ def main(argv: list[str]) -> int:
     import effect_shots
     import unreal_build
 
-    if len(argv) not in (2, 3):
+    if len(argv) not in (2, 3, 4) or argv[3:] not in ([], ["own"]):
         print(__doc__)
         return 2
     root, folder = pathlib.Path(argv[0]).resolve(), pathlib.Path(argv[1]).resolve()
@@ -297,7 +331,7 @@ def main(argv: list[str]) -> int:
     if any(folder.iterdir()):
         print(f"{folder} is not empty")
         return 2
-    trials = json.loads(pathlib.Path(argv[2]).read_text(encoding="utf-8")) if len(argv) == 3 else first_trials()
+    trials = json.loads(pathlib.Path(argv[2]).read_text(encoding="utf-8")) if len(argv) > 2 else first_trials()
     wanted = folder / "trials.json"
     wanted.write_text(json.dumps(trials, indent=1), encoding="utf-8")
     log = folder / "editor.log"
@@ -306,7 +340,7 @@ def main(argv: list[str]) -> int:
         [str(unreal_build.EDITOR_CMD), str(root / "game" / "Cataclysm.uproject"), "-run=pythonscript",
          f"-script={pathlib.Path(__file__).resolve()}", f"-abslog={log}", "-unattended", "-nopause", "-nosplash", "-nosound",
          "-AllowCommandletRendering", unreal_build.MCP_SERVER_OFF],
-        env={**os.environ, FOLDER: str(folder), TRIALS: str(wanted)}, check=False,
+        env={**os.environ, FOLDER: str(folder), TRIALS: str(wanted), OWN: "1" if argv[3:] else ""}, check=False,
         creationflags=unreal_build.BELOW_NORMAL)
     text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
     if "WEAPON GRIPS:" not in text or not (folder / "figures.txt").is_file():

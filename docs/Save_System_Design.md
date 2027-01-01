@@ -173,7 +173,8 @@ change that, because it lives in the character record beside the private empire
 tree rather than in an account record.
 
 **It does make that file much larger**, and anybody implementing this should
-expect it. An ordinary character record holds 48 inventory slots and 19 equipped
+expect it. An ordinary character record holds a bag of 240 cells, which is about 48
+pieces and never more than 240, each with the cell its top left corner is in, and 19 equipped
 items; a Solo Self-Found one holds those plus 600 stash slots, so the worst case
 is about ten times the item data. Every one of those items carries its rolled
 affixes.
@@ -208,7 +209,7 @@ across both populations and all three lethality modes, so the worst case is six
 account records and 24 character records, of which at most 24 are Solo
 Self-Found. That matters to the format because a Solo Self-Found character record
 is the largest object in it: it carries a private 600-slot stash and a private
-empire upgrade tree as well as the ordinary 48 inventory slots and 19 equipped
+empire upgrade tree as well as the ordinary bag of 240 cells and 19 equipped
 items.
 
 ---

@@ -1147,7 +1147,7 @@ namespace CataclysmSkillDefaultsTest
 					  Second && Second->Base == FName(InSecondHand));
 		bool bFirstInTheBag = false;
 		const UCataclysmInventoryComponent* Bag = Carrier.Character->GetInventory();
-		for (int32 Cell = 0; Bag && Cell < UCataclysmInventoryComponent::SlotCount; ++Cell)
+		for (int32 Cell = 0; Bag && Cell < Bag->GetSlots().Num(); ++Cell)
 		{
 			const FCataclysmItem* Carried = Bag->ItemAt(Cell);
 			bFirstInTheBag = bFirstInTheBag || (Carried && Carried->Base == FName(FirstBase));

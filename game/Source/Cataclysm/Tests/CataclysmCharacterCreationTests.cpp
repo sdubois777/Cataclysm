@@ -1125,7 +1125,7 @@ bool FCataclysmCreationReachesARealCharacterTest::RunTest(const FString&)
 	TestEqual(TEXT("so it is still holding the Greataxe"),
 			  Equipment->EquippedWeaponType(), FString(TEXT("Greataxe")));
 
-	const int32 FreeBefore = Inventory->NumFreeSlots();
+	const int32 CarriedBefore = Inventory->NumItems();
 
 	// THE REAL TABLES HERE, not built ones, because this is the end-to-end
 	// path and the item it wears has to be a row the game actually has.
@@ -1161,8 +1161,8 @@ bool FCataclysmCreationReachesARealCharacterTest::RunTest(const FString&)
 	// ("every character I start gets a greataxe still") this asserted the axe
 	// went into the bag; a weapon not made at creation still does, which
 	// `AWeaponTheCharacterDidNotGetAtCreationStillGoesIntoTheBag` holds.
-	TestEqual(TEXT("no carried slot was used: the starting axe is not kept"),
-			  Inventory->NumFreeSlots(), FreeBefore);
+	TestEqual(TEXT("nothing more is carried: the starting axe is not kept"),
+			  Inventory->NumItems(), CarriedBefore);
 
 	bool bFoundTheAxe = false;
 	for (const FCataclysmCarriedSlot& Slot : Inventory->GetSlots())
@@ -1181,7 +1181,7 @@ bool FCataclysmCreationReachesARealCharacterTest::RunTest(const FString&)
 	TestTrue(TEXT("applying it a second time succeeds"),
 			 Character->ApplyCreationChoice());
 	TestEqual(TEXT("and put no second Staff anywhere"),
-			  Inventory->NumFreeSlots(), FreeBefore);
+			  Inventory->NumItems(), CarriedBefore);
 	TestEqual(TEXT("and the character still holds one Staff"),
 			  Equipment->EquippedWeaponType(), FString(TEXT("Staff")));
 
@@ -1233,7 +1233,7 @@ bool FCataclysmCreationKeepsAFoundWeaponTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const int32 FreeBefore = Inventory->NumFreeSlots();
+	const int32 CarriedBefore = Inventory->NumItems();
 
 	FString Reason;
 	if (!TestTrue(TEXT("a Staff carrying Demonic is a legal choice"),
@@ -1250,7 +1250,7 @@ bool FCataclysmCreationKeepsAFoundWeaponTest::RunTest(const FString&)
 	}
 
 	TestEqual(TEXT("the character now holds the Staff"), Equipment->EquippedWeaponType(), FString(TEXT("Staff")));
-	TestEqual(TEXT("one carried slot was used by the Sword that came off"), Inventory->NumFreeSlots(), FreeBefore - 1);
+	TestEqual(TEXT("the Sword that came off is carried"), Inventory->NumItems(), CarriedBefore + 1);
 	int32 Swords = 0;
 	for (const FCataclysmCarriedSlot& Slot : Inventory->GetSlots())
 	{

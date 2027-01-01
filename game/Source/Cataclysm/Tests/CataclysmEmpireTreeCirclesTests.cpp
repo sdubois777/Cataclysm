@@ -8,6 +8,7 @@
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "DayClock/CataclysmDayClock.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
@@ -21,6 +22,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
+#include "Player/CataclysmPlayLoopLog.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveLoad.h"
 #include "Save/CataclysmSavePartition.h"
@@ -769,7 +771,13 @@ namespace CataclysmEmpireTreeCirclesTest
 		SavedRun->bOpensWithTheTier = bRunOpensWithItsTier;
 		if (bCharacterRefuses)
 		{
-			SavedCharacter->CarriedSlots.Reset(); // Not the inventory's count: the character refuses before it changes anything.
+			if (SavedCharacter->WornGear.IsEmpty())
+			{
+				return Out;
+			}
+			// ONE WORN SLOT NAMED TWICE: the character refuses before it changes anything. A bag of any count goes back.
+			const FCataclysmWornItem Twice = SavedCharacter->WornGear[0];
+			SavedCharacter->WornGear.Add(Twice);
 		}
 		FString Error;
 		if (!FCataclysmSaveStorage::WriteToSlot(SavedCharacter, CharacterSlot, SaveUser, Error)
@@ -1128,6 +1136,70 @@ bool FCataclysmEmpireTreeCirclesHuntingGroundsTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("HUNTING GROUNDS BY TIER: share %.3f before the rule, %.3f at tier 1, %.3f at tier 2, %.3f at "
 								 "tier 3; of 400 enemies %d are Common without the node and %d at tier 3, %d raised"),
 							ShareOfBefore, ShareAt[1], ShareAt[2], ShareAt[3], PlainCommons, RaisedCommons, Higher));
+	return true;
+}
+
+/**
+ * A LOADED RUN'S DUNGEONS FOLLOW THE TREE THE CHARACTER HOLDS NOW, since 2026-12-31: a run saved while the tree added 20
+ * floors, loaded after the respec, has its 28-floor dungeon back at the 8 it was rolled with. Under Deep Boring's ten
+ * points it has 18, and a load that finds the same tree changes nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCirclesLoadedDungeonsTest,
+	"Cataclysm.EmpireTreeCircles.ALoadedRunsDungeonsFollowTheTreeHeldNow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeCirclesLoadedDungeonsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeCirclesTest;
+
+	FCirclesScene Scene = MakeScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable() && Scene.Run->Map != nullptr))
+	{
+		return false;
+	}
+	Scene.PlayAtTier(1);
+	Scene.Run->Dungeons.Empty();
+	Scene.Run->Clock->Timers.Empty();
+	FCataclysmDungeon Saved;
+	Saved.DungeonId = 930;
+	Saved.CityId = Scene.Run->Map->Cities[0].CityId;
+	Saved.Floors = 28;
+	Saved.UpgradeFloors = 20;
+	Saved.WalkDays = 28.0f;
+	Saved.ResolveDays = 55.0f;
+	Scene.Run->Dungeons.Add(Saved);
+	Scene.Run->Clock->AddDungeon(Saved.DungeonId, Saved.Floors);
+	Scene.Run->Clock->SetResolveDays(Saved.DungeonId, Saved.ResolveDays);
+
+	const auto Load = [&Scene]()
+	{
+		UCataclysmGameInstance::HandEmpireTreeBonusesToALoadedRun(Scene.World);
+		return Scene.Run->FindDungeon(930)->Floors;
+	};
+	const int32 NoTree = Load();
+	const float Days = Scene.Run->Clock->FindTimer(930)->ResolveDays;
+	FCataclysmPassiveAllocation Spent;
+	Spent.Add(FName(TEXT("basic_0000002g")), 10); // Deep Boring, +1 floor a point.
+	Scene.State->SetOwnEmpireTree(/*Banked*/ 0.0, Spent);
+	const int32 DeepBoring = Load();
+	const int32 Again = Load();
+	const FString Line = FCataclysmPlayLoopLog::DungeonsFollowedLine(Scene.Run, {930});
+
+	AddInfo(FString::Printf(TEXT("LOADED: 28 floors saved, %d without the tree (%.0f days), %d under Deep Boring, %d again; %s"),
+							NoTree, Days, DeepBoring, Again, *Line));
+	TestEqual(TEXT("**the 20 floors of the tree it was saved under are gone**"), NoTree, 8);
+	TestEqual(TEXT("and its timer is an 8-floor dungeon's"), Days, 23.0f);
+	TestEqual(TEXT("Deep Boring's ten are on it"), DeepBoring, 18);
+	TestEqual(TEXT("and once"), Again, 18);
+	TestTrue(TEXT("the log names it and its floors"),
+			 Line.StartsWith(TEXT("1 standing dungeon follows the upgrades held now: 930 has 18 floors and ")));
 	return true;
 }
 

@@ -9,25 +9,24 @@
 #include "CataclysmInventoryWidget.generated.h"
 
 class ACataclysmComparisonStandIn;
+class ACataclysmFigureStage;
 class UAbilitySystemComponent;
 class UBorder;
+class UCanvasPanel;
+class UCanvasPanelSlot;
 class UCataclysmEquipmentComponent;
+class UCataclysmFigureArea;
 class UCataclysmInventoryComponent;
 class UDataTable;
+enum class ECataclysmCellLook : uint8;
 class UImage;
 class USizeBox;
 class UTextBlock;
 class UUniformGridPanel;
-class UVerticalBox;
 
 /**
- * One cell of the carried grid: the widgets that have to be written to when
- * what is in that slot changes.
- *
- * KEPT AS A STRUCT OF POINTERS RATHER THAN LOOKED UP BY NAME EACH TIME. The
- * refresh runs every frame the screen is open and walks all 48; searching the
- * widget tree for a name 48 times a frame would be a lookup for something that
- * cannot move.
+ * The widgets of one piece or one stack: what has to be written to when what it holds changes. KEPT AS POINTERS rather than looked up
+ * by name, because the refresh goes through every one of them.
  */
 USTRUCT()
 struct FCataclysmInventoryCellWidgets
@@ -46,7 +45,11 @@ struct FCataclysmInventoryCellWidgets
 	UPROPERTY()
 	TObjectPtr<UBorder> Interior = nullptr;
 
-	/** The item's picture, filling the cell (`FCataclysmItemPictures`). Collapsed for whatever has none. 2026-12-31. */
+	/** The item's colour, rising from the lower edge behind its picture. */
+	UPROPERTY()
+	TObjectPtr<UImage> Ground = nullptr;
+
+	/** The item's one picture over all its cells (`FCataclysmItemPictures`). Collapsed for whatever has none. 2026-12-31. */
 	UPROPERTY()
 	TObjectPtr<UImage> Picture = nullptr;
 
@@ -60,52 +63,25 @@ struct FCataclysmInventoryCellWidgets
 };
 
 /**
- * The carried inventory as a widget: 48 cells in four rows of twelve.
+ * The inventory: the bag's grid on the right, and on the left the player's figure with the worn gear round it. Issues #731, #831, #880.
  *
- * IT SHIPS NO CONTENT ASSET. The widget tree is built in C++, in RebuildWidget,
- * and there is no widget Blueprint anywhere under `game/Content`. The project
- * owner chose that over a generated asset on 2026-08-19, for the reason
- * `Interface/CataclysmCombatOverlay.h` already records: a `.uasset` is binary, it
- * cannot be reviewed in a diff, and the editor rewrites it when merely opened
- * (issue #140). The cost is that nothing here can be moved around in the editor;
- * every size and colour is a named constant on UCataclysmInventoryScreen.
+ * THE WIDGET TREE IS BUILT IN C++, in RebuildWidget, and there is no widget Blueprint (the owner's choice of 2026-08-19: a `.uasset`
+ * cannot be reviewed in a diff). IN RebuildWidget AND NOT IN NativeConstruct, which runs after the Slate root has been taken, so that a
+ * tree built there never appears. Every place and size is a named constant of `UCataclysmInventoryScreen` or `UCataclysmGearPanel`, for a
+ * screen of 1920 by 1080, and the whole is shrunk where there is less room.
  *
- * IN RebuildWidget AND NOT IN NativeConstruct OR NativeOnInitialized.
- * NativeConstruct runs after the Slate root has already been taken, so a tree
- * built there never appears. NativeOnInitialized runs early enough, but
- * UUserWidget::Initialize only calls it when the widget has a valid player
- * context, which depends on how it was created. RebuildWidget always runs, and
- * UUserWidget::Initialize has created WidgetTree before it does.
+ * A PIECE IS ONE WIDGET OVER ALL ITS CELLS, and the empty cells are one picture (`T_Inventory_Grid`), not 240 widgets. The panel, its worn
+ * iron edge and the sunk places of the slots are one picture too (`T_Inventory_Panel`, `tools/inventory_pictures.py`).
  *
- * A HOLLOW FRAME OF ANY THICKNESS, WITH NO IMAGE ASSET. Each cell is a border
- * filled with the frame's colour, padded inward by the frame's thickness, holding
- * a second border filled with the cell's interior colour. FSlateColorBrush fills
- * a rectangle with a colour and no texture, so the two together draw an outline
- * whose width is the padding. That is what carries the rarity as a thickness, and
- * the Interface Colour section of `docs/Cataclysm_GDD_v2.md` requires it.
+ * WHAT IS WRITTEN EVERY FRAME is the piece on the cursor and the cells under it. Everything else is written when what is carried, worn
+ * or held has changed, and four times a second for pictures that have come in since.
  *
- * THE WIDGET ITSELF IS NOT HIT-TESTABLE AND ITS CELLS ARE. It used to be
- * HitTestInvisible, which applies to the whole subtree, so that Slate never
- * consumed a mouse event: letting a widget eat the click would also stop the
- * character walking, and whether that happens depends on the input mode and on
- * which widgets are hit-testable, none of which can be tested here because the
- * automation command passes -nullrhi. The controller's existing guard, which the
- * project owner has played, was kept instead and asks CursorIsOverPanel.
+ * THE WIDGET ITSELF IS NOT HIT-TESTABLE AND ITS PIECES ARE. SelfHitTestInvisible exempts this widget and not its children, so a piece can
+ * be hovered and shows its tool tip. The click still reaches the game: a UBorder binds no mouse handler, so the event carries on to the
+ * viewport, where the controller asks `CursorIsOverPanel` and then what lies there. Only the figure takes the mouse itself, to be turned.
  *
- * THAT MADE THE TOOL TIPS OF ISSUE #733 IMPOSSIBLE TO SHOW, and it was found
- * after they had merged. A Slate tool tip is only offered on a widget that takes
- * part in hit testing, so the text was being set on all 48 cells every time the
- * contents changed and Slate had no reason to ask for any of it. Nothing failed:
- * the tests cover the wording, which was correct.
- *
- * SelfHitTestInvisible EXEMPTS THIS WIDGET AND NOT ITS CHILDREN, so a cell can
- * be hovered. The click still reaches the game -- a UBorder binds no mouse
- * handler, so SBorder::OnMouseButtonDown returns unhandled and the event carries
- * on to the viewport -- and CursorIsOverPanel is untouched.
- *
- * NOTHING HERE DECIDES ANYTHING. What a cell says, what colour and how thick its
- * frame is, how big a cell is and what the header reads are all static functions
- * on UCataclysmInventoryScreen, for the reason that class's header gives.
+ * NOTHING HERE DECIDES ANYTHING: colours, words, sizes and which cells a held piece takes are static functions of the two classes above
+ * and of the bag, which a test can ask.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmInventoryWidget : public UUserWidget
@@ -133,20 +109,16 @@ public:
 				 const UAbilitySystemComponent* Abilities = nullptr);
 
 	/**
-	 * Which carried slot the cursor is over, or INDEX_NONE.
-	 *
-	 * ASKED OF SLATE'S OWN GEOMETRY rather than of arithmetic this class
-	 * does. Every cell knows where it was last painted, so the question is a
-	 * loop and a containment test; the port in issue #735 deleted the
-	 * arithmetic that used to answer it and there is no reason to bring it
-	 * back.
-	 *
-	 * IT CANNOT BE TESTED HERE, and neither can CursorIsOverPanel beside it:
-	 * a cached geometry is empty until the widget has been painted and the
-	 * automation command passes -nullrhi. What happens once a slot is named
-	 * is UCataclysmWearing, which is covered.
+	 * The number of the piece the cursor is over, in the grid or beside the bag, or INDEX_NONE. Asked of Slate's own geometry, which
+	 * is empty until the widget has been painted; the automation command passes -nullrhi, so no test reaches it.
 	 */
 	int32 CarriedSlotUnderCursor(const FVector2D& ViewportPoint) const;
+
+	/** Whether the cursor is over the grid while `Held` is on it, and the cell that piece's top left corner would come to. */
+	bool LandingCornerUnderCursor(const FVector2D& ViewportPoint, const FCataclysmItem& Held, FIntPoint& OutCorner) const;
+
+	/** Whether the cursor is over the sort button, which is there on the gear tab. */
+	bool SortUnderCursor(const FVector2D& ViewportPoint) const;
 
 	/**
 	 * Which of the three tab names in the header the cursor is over. Issue #2849. False when it is over none; the
@@ -205,31 +177,33 @@ public:
 	void ShowPressLine(const FString& Line, double Now);
 
 	/**
-	 * Shows what a cell holds: its item's picture alone when the base has one, and otherwise the words. The name of an item
-	 * with a picture is in its tool tip. Called every frame for every cell and for the item on the cursor. 2026-12-31.
+	 * Shows what a piece's widget holds: its item's picture alone when the base has one, and otherwise the words. The name of an item
+	 * with a picture is in its tool tip.
 	 *
-	 * @param Base  the item's base, or none for an empty cell, a material, a gem and a cell whose item is on the cursor
+	 * @param Base  the item's base, or none for a material, a gem and a piece that is on the cursor
+	 * @param Cells  the piece's cells, which choose between the square and the upright picture
+	 * @param RoomPx  the room inside the frame, which the picture fills as far as its shape allows
 	 */
-	static void ShowContents(const FCataclysmInventoryCellWidgets& Widgets, FName Base, const FString& Words);
+	static void ShowContents(const FCataclysmInventoryCellWidgets& Widgets, FName Base, FIntPoint Shaped, const FVector2D& RoomPx,
+							 const FString& Words);
 
 	/** The line last given to `ShowPressLine`, shown or not. */
 	const FString& LastPressLine() const { return PressLineText; }
 
+	/**
+	 * The actor a comparison gathers stats onto, spawned the first time one is
+	 * needed and kept until the screen goes. Issue #832. Null with no world.
+	 * Public so a test can ask what a closed screen leaves of it.
+	 */
+	ACataclysmComparisonStandIn* StandInForComparing();
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
-	/**
-	 * Refreshes the grid from whatever the possessed pawn is carrying.
-	 *
-	 * EVERY FRAME THE SCREEN IS OPEN, rather than when the inventory changes.
-	 * UCataclysmInventoryComponent reports no change to anything, and giving it
-	 * a delegate to satisfy one screen is a wider change than this issue.
-	 * Nothing here allocates: 48 cells have their text and colour written, and
-	 * Slate does nothing when a value has not moved.
-	 *
-	 * A NATIVE UUserWidget DOES TICK. UUserWidget::UpdateCanTick turns ticking on
-	 * for any class that is not a widget Blueprint, which this is not.
-	 */
+	/** The figure's stage is made when the screen opens and gone when it closes. */
+	virtual void NativeConstruct() override;
+
+	/** Refreshes from whatever the possessed pawn carries and wears. A native UUserWidget does tick. */
 	virtual void NativeTick(const FGeometry& MyGeometry,
 							float InDeltaTime) override;
 
@@ -237,121 +211,92 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
-	/** Builds the panel, the header and the 48 cells. Runs once. */
+	/** What a refresh reads, each table once. */
+	struct FTables;
+
+	/** Builds everything. Runs once. */
 	void BuildTree();
 
-	/** Builds one cell and records the widgets the refresh writes to. */
-	/**
-	 * One cell, built into a grid at a row and column, appended to a list.
-	 *
-	 * THE ROW AND COLUMN COME FROM THE CALLER because the two grids place
-	 * their cells by different rules. The carried grid runs its 48 slots
-	 * across twelve columns in order; the panel of worn gear puts the armour
-	 * in one column, the eight rings in another and the weapons in a third,
-	 * which is UCataclysmGearPanel::PlacementFor.
-	 */
-	void BuildCell(UUniformGridPanel* Grid, int32 Row, int32 Column,
-				   TArray<FCataclysmInventoryCellWidgets>& Into);
+	/** The stacks' tabs, their pager and the lines and the button under the bag. Called from BuildTree. */
+	void BuildStacks(UCanvasPanel* Board);
+	void BuildFoot(UCanvasPanel* Board);
+
+	/** Puts a widget at a place on a canvas. */
+	static UCanvasPanelSlot* PutOn(UCanvasPanel* Canvas, UWidget* Widget, const FVector2D& At, const FVector2D& SizePx, int32 Above = 0);
+
+	UTextBlock* MakeText(const TCHAR* Name, const FString& Words, int32 FontPx, const FLinearColor& Colour);
 
 	/**
-	 * The widgets of one cell, built and not yet placed anywhere.
+	 * The widgets of one piece or stack, built and not yet placed anywhere.
 	 *
-	 * SHARED BY THE GRIDS AND THE ITEM ON THE CURSOR, so the held item is drawn
-	 * by exactly the widgets a cell is. Issue #878.
-	 *
-	 * @param bTakesPartInHitTesting  false for the item on the cursor. Every
-	 *        widget of that cell is then made SelfHitTestInvisible one by one,
-	 *        because it is drawn on top of the grid exactly where the cursor
-	 *        is: a hit-testable one would be the widget under the cursor all the
-	 *        time it is held, and the cell beneath would never show its tool tip.
+	 * @param bTakesPartInHitTesting  false for the piece on the cursor. Every widget of it is then made SelfHitTestInvisible one by
+	 *        one: it is drawn exactly where the cursor is, and the piece beneath would never be hovered.
 	 */
 	FCataclysmInventoryCellWidgets MakeCell(bool bTakesPartInHitTesting);
 
-	/**
-	 * Writes the item on the cursor: what it looks like, or that nothing is
-	 * drawn. Called from Refresh, every frame, and cheap: one cell's colour,
-	 * frame and text, and never a tool tip. Issue #878.
-	 */
-	void RefreshHeldItem(const UCataclysmInventoryComponent* Inventory,
-						 const UDataTable* Bases, const UDataTable* Rarities,
-						 const UDataTable* Materials, const UDataTable* Tiers,
-						 bool bResized, float CellPx, float LabelFontPx,
-						 float QuantityFontPx);
+	/** Writes a piece or a stack: colour, frame, ground, picture or words, and count. */
+	void WriteCell(const FCataclysmInventoryCellWidgets& Widgets, const FCataclysmCarriedSlot& Carried, ECataclysmCellLook Look,
+				   FIntPoint Shaped, const FVector2D& SizePx, const FTables& Tables) const;
 
-	/**
-	 * Moves the item on the cursor to the cursor. Called from NativeTick after
-	 * Refresh, because it needs the widget's geometry and Refresh has none.
-	 *
-	 * A RENDER TRANSLATION AND NOT A LAYOUT CHANGE. Moving it changes where it is
-	 * painted and nothing about the panel's layout, so following the mouse every
-	 * frame costs no layout pass and touches no other cell.
-	 */
-	void PlaceHeldItem(const FGeometry& MyGeometry);
+	/** The pieces of the bag and those beside it, in the grid. A widget for each number, made when the bag first has one more. */
+	void RefreshPieces(const UCataclysmInventoryComponent* Inventory, const FTables& Tables);
 
-	/** Which cell of a list the cursor is over, or INDEX_NONE. */
+	/** Makes the tool tip of the piece under the mouse, when that is another one or what is worn has changed. The other pieces have none. */
+	void TellOfThePieceUnderTheMouse(const UCataclysmInventoryComponent* Inventory, UCataclysmEquipmentComponent* Equipment,
+									 const UAbilitySystemComponent* Abilities);
+
+	/** The worn gear. `bToolTips` only when what is worn has changed: a new tool tip every frame never shows. Issue #1192. */
+	void RefreshGear(const UCataclysmEquipmentComponent* Equipment, const FTables& Tables, bool bToolTips);
+
+	/** Which of these the cursor is over, or INDEX_NONE. One that is not shown is passed over: it keeps the place it had. */
 	int32 IndexOfCellUnderCursor(
 		const TArray<FCataclysmInventoryCellWidgets>& From,
 		const FVector2D& ViewportPoint) const;
 
-	/**
-	 * The actor a comparison gathers stats onto, spawned the first time one is
-	 * needed and kept until the screen goes. Issue #832. Null with no world.
-	 */
-	ACataclysmComparisonStandIn* StandInForComparing();
+	/** Whether the cursor is over a widget as it was last painted. */
+	bool IsUnderCursor(const UWidget* Widget, const FVector2D& ViewportPoint) const;
+
+	/** The bag of the pawn this screen's player has. */
+	const UCataclysmInventoryComponent* InventoryOfThePawn() const;
+
+	/** Moves the held piece to the cursor and colours the cells it would take. Called from NativeTick, every frame. */
+	void PlaceHeldItem(const UCataclysmInventoryComponent* Inventory);
 
 	/**
-	 * A carried item's comparison tooltip: two columns of text on the panel's
-	 * colour. Issue #832.
-	 *
-	 * ITS OWN BACKGROUND, because a widget handed to `SetToolTip` is shown with
-	 * none: `UWidget::SetToolTip` wraps it in an `SToolTip` whose border image
-	 * is null, where a text tooltip gets Slate's own box.
-	 */
-	UWidget* MakeComparisonToolTip(const FString& Left, const FString& Right);
-
-	/** Builds the panel of worn gear into a column. Called from BuildTree. */
-	void BuildGearPanel(UVerticalBox* Into);
-
-	/**
-	 * Fills the materials tab and the gems tab, and the two tab names. Called from Refresh. Issue #2849.
+	 * Fills the materials tab or the gems tab, whichever is shown, and the two tab names. Issue #2849.
 	 *
 	 * THE GEMS TAB PAGES: one page of cells, `UCataclysmInventoryScreen::GemStacksPerPage`, built once, showing the
 	 * stacks of the page shown; the cells past the last stack are hidden. The materials tab has one cell per crafting
 	 * material, built once.
 	 */
-	void RefreshStacks(const UCataclysmInventoryComponent* Inventory, const UDataTable* Rarities,
-					   const UDataTable* Materials, const UDataTable* Tiers, const UDataTable* Bases,
-					   const UDataTable* Affixes, const UDataTable* PositiveEnchantments,
-					   const UDataTable* NegativeEnchantments, bool bResized, float CellPx, float LabelFontPx,
-					   float QuantityFontPx, bool bContentsChanged);
+	void RefreshStacks(const UCataclysmInventoryComponent* Inventory, const FTables& Tables, bool bToolTips);
 
-	/** Writes one stack's cell: its frame, name, count and tool tip. The tool tip only when `bToolTip`. */
-	void WriteStackCell(const FCataclysmInventoryCellWidgets& Widgets, const FCataclysmCarriedSlot& Stack,
-						const UDataTable* Rarities, const UDataTable* Materials, const UDataTable* Tiers,
-						const UDataTable* Bases, const UDataTable* Affixes, const UDataTable* PositiveEnchantments,
-						const UDataTable* NegativeEnchantments, bool bResized, float CellPx, float LabelFontPx,
-						float QuantityFontPx, bool bToolTip);
-
-	/**
-	 * Fills the panel of worn gear. Called from Refresh.
-	 *
-	 * @param bWornChanged  whether what is worn has changed since the last
-	 *                      refresh. ONLY THE TOOL TIP TEXT IS GATED ON IT. The
-	 *                      colour, the border thickness and the label are cheap
-	 *                      and are written every frame as before; the tool tip
-	 *                      is the one thing that must not be. Issue #1192.
-	 */
-	void RefreshGear(const UCataclysmEquipmentComponent* Equipment,
-					 const UDataTable* Bases, const UDataTable* Affixes,
-					 const UDataTable* Rarities, const UDataTable* Materials,
-					 const UDataTable* Tiers,
-					 const UDataTable* PositiveEnchantments,
-					 const UDataTable* NegativeEnchantments, bool bResized,
-					 float CellPx, float LabelFontPx, bool bWornChanged);
+	/** Writes one stack's cell, and its tool tip when `bToolTip`. */
+	void WriteStackCell(const FCataclysmInventoryCellWidgets& Widgets, const FCataclysmCarriedSlot& Stack, const FTables& Tables,
+						bool bToolTip);
 
 	/** The panel behind everything. What CursorIsOverPanel measures. */
 	UPROPERTY()
 	TObjectPtr<UBorder> Panel = nullptr;
+
+	/** The pictures of the screen's own, each laid over plain colour and shown when it has loaded. */
+	UPROPERTY()
+	TObjectPtr<UImage> PanelPicture = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UImage> GridPicture = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UImage> VeilPicture = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UImage> SortPicture = nullptr;
+
+	/** Where the figure stands and is turned, and its stage while the screen is open. */
+	UPROPERTY()
+	TObjectPtr<UCataclysmFigureArea> FigureArea = nullptr;
+
+	TWeakObjectPtr<ACataclysmFigureStage> FigureStage;
 
 	/** What a press said, above the panel, and its backing. Issue #837, slice 3. At no opacity while nothing is shown. */
 	UPROPERTY()
@@ -364,59 +309,51 @@ private:
 	FString PressLineText;
 	double PressLinePostedAt = 0.0;
 
-	/** The line above the grid saying how many slots are used. */
+	/** The names of the three tabs in `ECataclysmInventoryTab`'s order, each with the line under it that shows which is open. */
 	UPROPERTY()
-	TObjectPtr<UTextBlock> Header = nullptr;
+	TArray<TObjectPtr<UTextBlock>> TabNames;
 
-	/**
-	 * One entry per slot, in the same order as
-	 * UCataclysmInventoryComponent::GetSlots. Always 48 long once built.
-	 */
+	UPROPERTY()
+	TArray<TObjectPtr<UBorder>> TabLines;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> Gold = nullptr;
+
+	/** Under the bag: the help and the count, or in their place what stands beside the bag; and the sort button. */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> Help = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> Count = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> BesideLine = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UBorder> SortButton = nullptr;
+
+	/** The bag's grid and everything on it; the pieces beside the bag lie on it too, under the grid. */
+	UPROPERTY()
+	TObjectPtr<UCanvasPanel> BagGrid = nullptr;
+
+	/** One for each entry of `UCataclysmInventoryComponent::GetSlots`, collapsed for an empty one. */
 	UPROPERTY()
 	TArray<FCataclysmInventoryCellWidgets> Cells;
 
-	/**
-	 * The panel of worn gear, one entry per ECataclysmGearSlot in its order.
-	 *
-	 * INDEXED BY THE ENUM'S VALUE, which holds because the cells are built by
-	 * walking UCataclysmGearSlots::AllSlots, and that is built from 0 upwards.
-	 */
+	/** The worn gear, one for each ECataclysmGearSlot in its order. */
 	UPROPERTY()
 	TArray<FCataclysmInventoryCellWidgets> GearCells;
 
+	/** The cells the held piece would take. */
+	UPROPERTY()
+	TObjectPtr<UImage> Landing = nullptr;
+
 	/**
-	 * The item on the cursor, drawn as one more cell over everything else.
-	 * Issue #878.
-	 *
-	 * BUILT ONCE WITH THE REST OF THE TREE AND NEVER REBUILT. It is shown by
-	 * opacity rather than added and removed, so picking an item up and putting
-	 * it down creates no widget, and it is in neither Cells nor GearCells, so
-	 * the cursor's own cell is never what CarriedSlotUnderCursor answers.
+	 * The piece on the cursor, over everything else. Issue #878. BUILT ONCE and shown by opacity, so lifting a piece and putting it
+	 * down creates no widget; and in neither list above, so the cursor never finds it.
 	 */
 	UPROPERTY()
 	FCataclysmInventoryCellWidgets HeldCell;
-
-	/** The line above the panel of worn gear. */
-	UPROPERTY()
-	TObjectPtr<UTextBlock> GearHeader = nullptr;
-
-	/**
-	 * THE THREE TABS, issue #2849, the owner's ruling of 2026-11-22. `Header` is the gear tab's name (it still says how
-	 * many of the 48 are used); these are the other two, beside it in the same line, so the panel is no taller.
-	 */
-	UPROPERTY()
-	TObjectPtr<UTextBlock> MaterialsTab = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> GemsTab = nullptr;
-
-	/**
-	 * The three grids, one shown at a time. `CarriedGearGrid` holds `Cells`. NOT `GearGrid`: that is the name of the
-	 * worn-gear panel's local grid in `BuildGearPanel`'s body, and a member of the same name is hidden by it, which the
-	 * build refuses (C4458; window inv-w1's first build, 2026-11-24).
-	 */
-	UPROPERTY()
-	TObjectPtr<UUniformGridPanel> CarriedGearGrid = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UUniformGridPanel> MaterialGrid = nullptr;
@@ -448,69 +385,55 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> GemNext = nullptr;
 
-	/** The gems tab's page shown, from 1. */
+	/** The gems tab's page shown, from 1, and the one last drawn. */
 	int32 GemPage = 1;
-
-	/** The page last drawn, so a page turned redraws its cells' tool tips once and not every frame. */
 	int32 LastGemPageDrawn = 0;
 
 	/** The tab whose grid is shown. */
 	ECataclysmInventoryTab Shown = ECataclysmInventoryTab::Gear;
 
 	/**
-	 * The cell size the widgets were last set to.
-	 *
-	 * KEPT SO THE REFRESH CAN SKIP THE RESIZE. A cell's size and its label's
-	 * font size follow the viewport, which changes when the window is resized
-	 * and at no other time. Writing 48 size overrides and 96 font sizes every
-	 * frame would rebuild Slate's font atlas for a value that had not moved.
+	 * What was last written: whose bag, `ChangeCount` of the bag and of the worn gear, what was held, the slot a floor switched off, the
+	 * tab shown, the screen's scale, and how many loads had ended. A refresh with the same eight writes nothing.
 	 */
-	float LastCellPx = 0.0f;
+	struct FWritten
+	{
+		TWeakObjectPtr<const UCataclysmInventoryComponent> Bag;
+		int32 Carried = 0;
+		int32 Worn = 0;
+		int32 Held = INDEX_NONE;
+		ECataclysmGearSlot Disabled = ECataclysmGearSlot::Count;
+		ECataclysmInventoryTab Tab = ECataclysmInventoryTab::Gear;
+		float Scale = 0.0f;
+		int32 LoadsEnded = 0;
+	};
+	FWritten Written;
 
-	/**
-	 * What UCataclysmInventoryComponent::ChangeCount read last refresh.
-	 *
-	 * A tool tip's text is rebuilt only when this moves. Refresh runs from
-	 * NativeTick and walks all 48 cells, and a tool tip is a dozen table
-	 * lookups and a string join, so rebuilding them every frame would be a
-	 * lot of work for something that changes when the player picks
-	 * something up. Issue #733.
-	 *
-	 * AND WHEN WHAT IS WORN CHANGES, since issue #832: a carried item's tooltip
-	 * compares it with what is worn, so a change to either makes it stale. Never
-	 * every frame, which issue #1192 says why.
-	 */
-	int32 LastChangeCount = 0;
+	/** Whether anything was written yet. The first refresh writes everything. */
+	bool bWritten = false;
 
-	/**
-	 * Whether tool tips have been built at all since the tree was made.
-	 *
-	 * NEEDED SEPARATELY FROM THE COUNT, because a fresh widget and a fresh
-	 * inventory both start at zero, so the first refresh would see no
-	 * change and leave all 48 cells with no tool tip at all.
-	 */
-	bool bToolTipsBuilt = false;
+	/** Seconds since anything was written: pictures come in one after the other while the screen is open. */
+	float SinceWritten = 0.0f;
 
-	/**
-	 * What UCataclysmEquipmentComponent::ChangeCount read last refresh.
-	 *
-	 * THE WORN GEAR'S EQUIVALENT OF LastChangeCount ABOVE, and the reason it
-	 * exists is not saved work. Setting a tool tip's text builds a new tool tip
-	 * object, and Slate reads a new object as a changed tool tip, so setting it
-	 * every frame closes and re-opens the pop-up window every frame and never
-	 * lets it fade in. Hovering worn gear showed nothing at all. Issue #1192.
-	 */
-	int32 LastGearChangeCount = 0;
+	/** The piece whose tool tip was made: its number, what it was, and `ChangeCount` of the gear it is compared with. */
+	struct FTip
+	{
+		int32 Piece = INDEX_NONE;
+		FCataclysmItem Item;
+		int32 Worn = 0;
+		/** Whether a piece was lifted then: no words are shown meanwhile. */
+		bool bLifted = false;
+	};
+	FTip Tip;
 
-	/**
-	 * Whether the worn gear's tool tips have been built at all.
-	 *
-	 * NEEDED SEPARATELY FROM THE COUNT, for the same reason bToolTipsBuilt is:
-	 * a fresh widget and a character wearing its starting gear both begin at
-	 * zero, so the first refresh would see no change and leave all nineteen
-	 * cells with no tool tip.
-	 */
-	bool bGearToolTipsBuilt = false;
+	/** Where the held piece would land, worked out when the cell under it or the bag changes. */
+	struct FLanding
+	{
+		int32 Held = INDEX_NONE;
+		int32 Carried = INDEX_NONE;
+		FIntPoint Corner = FIntPoint(INDEX_NONE, INDEX_NONE);
+	};
+	FLanding Landed;
 
 	/** See `StandInForComparing`. Weak, because a level change destroys it with the world. */
 	TWeakObjectPtr<ACataclysmComparisonStandIn> ComparisonStandIn;

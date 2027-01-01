@@ -25,6 +25,13 @@ struct CATACLYSM_API FCataclysmItemPictures
 	 */
 	static UTexture2D* PictureFor(FName Base);
 
+	/**
+	 * The picture a piece of `Cells` shows in the bag, and its shape (width and height in cells). A piece as wide as high shows the
+	 * picture above. EVERY OTHER HAS ONE OF ITS OWN SHAPE BESIDE IT, a weapon's upright with the point up: "T_Grid_" and the row name,
+	 * `tools/inventory_pictures.py`. The square one where there is none.
+	 */
+	static UTexture2D* GridPictureFor(FName Base, FIntPoint Cells, FVector2D& OutShape);
+
 	/** Shows the picture in `Image`, or hides it when there is none. `true` when one is shown. */
 	static bool Show(UImage* Image, UTexture2D* Picture);
 };

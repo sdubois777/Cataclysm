@@ -187,6 +187,34 @@ int32 UCataclysmSurgeScheduler::FewestFloorsFor(int32 StartingDepth)
 	return FMath::Max(1, FMath::DivideAndRoundUp(StartingDepth, 2));
 }
 
+int32 UCataclysmSurgeScheduler::UpgradedFloors(int32 StartingDepth, ECataclysmDungeonSubType SubType,
+											   const FCataclysmCity* City) const
+{
+	int32 Moved = FloorsTheTreeAdds;
+	if (City != nullptr)
+	{
+		Moved += FMath::RoundToInt(City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsMore));
+		Moved -= FMath::RoundToInt(City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
+	}
+
+	// NEVER BELOW HALF ITS STARTING DEPTH, ROUNDED UP, everything together: the owner, 2026-12-30, "limiting how many
+	// floors you can reduce dungeons to". A COW LEVEL'S ARE NEVER LOWERED: the owner, 2026-12-27, "Cow levels aren't
+	// supposed to let you reduce the number of floors"; floors added still deepen it.
+	const int32 Fewest = SubType == ECataclysmDungeonSubType::CowLevel ? StartingDepth : FewestFloorsFor(StartingDepth);
+	return FMath::Max(Fewest, StartingDepth + Moved);
+}
+
+float UCataclysmSurgeScheduler::WalkDaysAsMade(int32 Floors, ECataclysmDungeonSubType SubType, const FCataclysmCity& City)
+{
+	// A DAY A FLOOR, LESS WHAT THE CITY'S UPGRADE TAKES OFF, NEVER BELOW ONE. Except on a Cow Level, where the upgrade is
+	// not read at all: "Time to complete is doubled and cannot be reduced" is two rules, and doubling the already reduced
+	// figure would honour only the first.
+	return SubType == ECataclysmDungeonSubType::CowLevel
+		? FMath::Max(1.0f, Floors * UCataclysmDayClock::DaysPerFloor) * CowLevelWalkMultiplier
+		: FMath::Max(1.0f, Floors * UCataclysmDayClock::DaysPerFloor
+							   - City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer));
+}
+
 // ---------------------------------------------------------------------------
 // What a dungeon does differently
 // ---------------------------------------------------------------------------
@@ -1057,6 +1085,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(
 	const int32 Natural = HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom);
 	Dungeon.Floors = FMath::Max(FewestFloorsFor(Natural), Natural + FloorsAdded);
 	Dungeon.UpgradeFloors = Dungeon.Floors - Natural;
+	Dungeon.FloorsRolled = FMath::Max(Absorbed, Spec.LeastFloors);
 
 	// ONE BOSS PER DUNGEON THAT WAS STANDING, which is the same count and not
 	// the same number as the floors: a city that fell holding three dungeons is
@@ -1571,6 +1600,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's nor a
 	// Hollow's, as no floor modifier below moves one.
 	const int32 BeforeTheHalving = Dungeon.Floors; // A Cow Level's own depth, below.
+	Dungeon.FloorsRolled = BeforeTheHalving;
 	if (!bFixedFloors)
 	{
 		Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);
@@ -1591,21 +1621,15 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	//
 	// AND THE EMPIRE UPGRADE TREE'S FLOORS WITH THEM, which are added floors in the same sense: counted in `UpgradeFloors`
 	// below, so the timer and the walk grow with them and the hit does not. Issue #2741 slice 4, W3. Collapsed
-	// Passages can make it negative, and the clamp at half the starting depth below holds then too.
-	const int32 Deeper = bFixedFloors ? 0 : FMath::RoundToInt(
-		City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsMore)) + FloorsTheTreeAdds;
+	// Passages can make it negative, and the clamp at half the starting depth holds then too: see `UpgradedFloors`. The
+	// starting depth is `Rolled`, the one `MinimumWalkDays` reads: the roll, halved first by Tactical Entry. A Rift's and
+	// a Hollow's floors are not moved at all, so they stay as they are.
+	if (!bFixedFloors)
+	{
+		Dungeon.Floors = UpgradedFloors(Rolled, ECataclysmDungeonSubType::None, &City);
+	}
 
-	const int32 Shallower = bFixedFloors ? 0 : FMath::RoundToInt(
-		City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
-
-	// NEVER BELOW HALF ITS STARTING DEPTH, ROUNDED UP, the city's upgrades and the tree's floors together: the owner,
-	// 2026-12-30, "limiting how many floors you can reduce dungeons to". The starting depth is `Rolled`, the one
-	// `MinimumWalkDays` reads: the roll, halved first by Tactical Entry. Until then the minimum was one floor ("to a
-	// minimum of 1" in the sheet), and a 50-floor dungeon could be made with one. A Rift's and a Hollow's floors are
-	// not moved at all, so they stay as they are.
-	Dungeon.Floors = FMath::Max(FewestFloorsFor(Rolled), Dungeon.Floors + Deeper - Shallower);
-
-	// WHAT THE UPGRADES MOVED, TAKEN AFTER THE CLAMP. Not `Deeper - Shallower`:
+	// WHAT THE UPGRADES MOVED, TAKEN AFTER THE CLAMP. Not the sum of the upgrades:
 	// where the clamp at half the starting depth stopped the change short, the
 	// two differ, and `BiteScale` must get back exactly the floors that were rolled.
 	Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;
@@ -1650,7 +1674,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// makes it one, so no draw moves; and before the walk, the timer and the bite, which all read its depth.
 	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
 	{
-		Dungeon.Floors = FMath::Max(BeforeTheHalving, BeforeTheHalving + Deeper - Shallower);
+		Dungeon.Floors = bFixedFloors ? BeforeTheHalving : UpgradedFloors(BeforeTheHalving, Dungeon.SubType, &City);
 		Dungeon.UpgradeFloors = Dungeon.Floors - BeforeTheHalving;
 	}
 
@@ -1665,9 +1689,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// A MINIMUM OF ONE DAY, which the sheet states. A dungeon that cost no time
 	// at all would be free, and the empire layer's whole tension is that nothing
 	// is.
-	const float Quicker = City.UpgradeValueFor(
-		ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer);
-
+	//
 	// EXCEPT ON A COW LEVEL, WHERE THE UPGRADE IS NOT READ AT ALL. "Time to
 	// complete is doubled and cannot be reduced" is two rules, and doubling the
 	// already-reduced figure would honour only the first: a city that bought the
@@ -1676,13 +1698,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	//
 	// IT IS STILL THE SLOWEST DUNGEON THERE IS, which is the trade the design
 	// document sets against "ridiculous amounts of loot".
-	Dungeon.WalkDays =
-		(Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
-			? FMath::Max(1.0f, Dungeon.Floors * UCataclysmDayClock::DaysPerFloor)
-				  * CowLevelWalkMultiplier
-			: FMath::Max(
-				  1.0f,
-				  Dungeon.Floors * UCataclysmDayClock::DaysPerFloor - Quicker);
+	Dungeon.WalkDays = WalkDaysAsMade(Dungeon.Floors, Dungeon.SubType, City);
 
 	// THE TIMER COMES FROM THE DEPTH AND THEN VARIES. `ResolveDaysFor` is the
 	// day clock's; the jitter is what stops two dungeons of one depth coming due

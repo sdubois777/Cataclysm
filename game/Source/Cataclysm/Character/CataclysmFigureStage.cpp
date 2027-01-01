@@ -9,6 +9,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerFigure.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -17,9 +19,12 @@
 #include "Dungeon/CataclysmLowFog.h"
 #include "Engine/Scene.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Player/CataclysmPlayerState.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/SoftObjectPath.h"
@@ -39,6 +44,7 @@ static TAutoConsoleVariable<float> CVarCataclysmStageLight(
 	TEXT("Cataclysm.StageLight"), 1.0f,
 	TEXT("Multiplies the three lamps on the figure of the character's stage (key, rim, fill); the hall behind it is not changed. 1 is as made."),
 	ECVF_Default);
+
 
 namespace CataclysmFigureStageMeasures
 {
@@ -366,7 +372,10 @@ void ACataclysmFigureStage::BeginPlay()
 {
 	Super::BeginPlay();
 
-	RaiseTheHall();
+	if (!bForAPicture)
+	{
+		RaiseTheHall();
+	}
 	// THE GREY FIGURE, WITH ITS FEET ON THE STAGE'S MIDDLE. `Dress` puts the body of our own over it where the files are.
 	ACataclysmPlayerCharacter::WearTheMannequinsBody(Figure, /*HalfHeightCm=*/0.0f);
 	// NOT `ABP_Player`: its graph asks its owner for a character's movement, and this actor is none. One clip, on the mesh itself.
@@ -374,10 +383,22 @@ void ACataclysmFigureStage::BeginPlay()
 	Show(Look);
 }
 
+void ACataclysmFigureStage::Wears(const TArray<FName>& Bases)
+{
+	if (WornBases != Bases)
+	{
+		WornBases = Bases;
+		if (HasActorBegunPlay())
+		{
+			Show(Look);
+		}
+	}
+}
+
 void ACataclysmFigureStage::Show(const FCataclysmCharacterLook& InLook)
 {
 	Look = InLook.Allowed();
-	CataclysmPlayerFigure::Dress(*this, *Figure, Look);
+	CataclysmPlayerFigure::Dress(*this, *Figure, Look, CataclysmPlayerFigure::WornOf(WornBases));
 	// IT STANDS IN ITS IDLE CLIP, AND AGAIN AFTER ANOTHER BODY. A body of the other sex is another mesh, a new mesh makes the animation
 	// anew, and the engine fills a new single-node instance from the component's `AnimationData`, which playing a clip never writes:
 	// until 2026-12-31 the figure of the creator stood in its mesh's rest pose, arms out, from its first body of our own on.
@@ -437,6 +458,189 @@ void ACataclysmFigureStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Glide(DeltaSeconds);
+	if (Capture)
+	{
+		Capture->CaptureSceneDeferred();
+	}
+}
+
+ACataclysmFigureStage* ACataclysmFigureStage::ForAPicture(ACataclysmPlayerCharacter& Of, FIntPoint Dots)
+{
+	UWorld* const World = Of.GetWorld();
+	if (!World || Dots.X <= 0 || Dots.Y <= 0)
+	{
+		return nullptr;
+	}
+	const FTransform At(FVector(Of.GetActorLocation().X, Of.GetActorLocation().Y, -50000.0));
+	ACataclysmFigureStage* const Stage = World->SpawnActorDeferred<ACataclysmFigureStage>(
+		StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Stage)
+	{
+		return nullptr;
+	}
+	Stage->bForAPicture = true;
+	// BEFORE THE STAGE BEGINS TO PLAY, which dresses its own figure; and the camera stands for this look's height.
+	if (const ACataclysmPlayerState* const State = Of.GetPlayerState<ACataclysmPlayerState>())
+	{
+		Stage->Look = State->GetLook();
+	}
+	Stage->Hall->SetVisibility(false, /*bPropagateToChildren=*/true);
+	Stage->SetTickableWhenPaused(true);
+	Stage->PrimaryActorTick.TickInterval = 1.0f / PicturesASecond;
+	Stage->FinishSpawning(At);
+
+	USceneCaptureComponent2D* const Capture = NewObject<USceneCaptureComponent2D>(Stage);
+	Capture->SetupAttachment(Stage->Root);
+	Capture->TextureTarget = NewObject<UTextureRenderTarget2D>(Stage);
+	Capture->TextureTarget->ClearColor = FLinearColor::Black;
+	// AS LIGHT AND NOT AS SCREEN NUMBERS, in halves of a float: the interface lays the screen's brightness curve on once, as on every
+	// picture. In a picture of 8 bits it was laid on twice, and the figure had chalk skin; told not to, the engine's own noise of one
+	// step in 255 stood in the dark as coloured dots (`BackbufferQuantizationDithering`, PostProcessTonemap.cpp). 2026-12-31.
+	Capture->TextureTarget->InitCustomFormat(Dots.X * DotsToOne, Dots.Y * DotsToOne, PF_FloatRGBA, /*bInForceLinearGamma=*/true);
+	Capture->CaptureSource = ESceneCaptureSource::SCS_FinalToneCurveHDR;
+	Capture->bCaptureEveryFrame = false;
+	Capture->bCaptureOnMovement = false;
+	// THE PICTURE BEFORE IS KEPT, which is what makes hair and thin edges smooth.
+	Capture->bAlwaysPersistRenderingState = true;
+	// THE ENGINE COUNTS THE ANGLE ACROSS; the stage holds the one up and down.
+	Capture->FOVAngle = FMath::RadiansToDegrees(2.0f * FMath::Atan(
+		FMath::Tan(FMath::DegreesToRadians(FieldOfViewDegrees / 2.0f)) * Dots.X / Dots.Y));
+	Capture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+	Capture->ShowOnlyActors.Add(Stage);
+	// ONLY THE STAGE'S THREE LAMPS: the level's sun, sky and fog stay with the level. AS SETTINGS AND NOT AS FLAGS: each time the
+	// component is registered the engine takes all its flags from the class's defaults and puts only the settings on them
+	// (`USceneCaptureComponent::UpdateShowFlags`). Flags set here before that left the figure in the level's daylight.
+	TArray<FEngineShowFlagsSetting> Off;
+	for (const TCHAR* const Flag : {TEXT("DirectionalLights"), TEXT("SkyLighting"), TEXT("Atmosphere"), TEXT("Fog"),
+									TEXT("VolumetricFog"), TEXT("MotionBlur"), TEXT("DepthOfField")})
+	{
+		FEngineShowFlagsSetting& Setting = Off.AddDefaulted_GetRef();
+		Setting.ShowFlagName = Flag;
+		Setting.Enabled = false;
+	}
+	Capture->SetShowFlagSettings(Off);
+	Capture->RegisterComponent();
+	Stage->Capture = Capture;
+	Stage->LightTheGear();
+	Stage->StandAs(Of);
+	return Stage;
+}
+
+void ACataclysmFigureStage::LightTheGear()
+{
+	namespace Measures = CataclysmFigureStageMeasures;
+
+	// TWO PANELS, MOSTLY FOR WHAT SHINES: skin and cloth take a third of their light, so that the face keeps the look it was given.
+	const auto Hang = [this](const FVector& Stands, float WideCm, float Strength)
+	{
+		URectLightComponent* const Panel = NewObject<URectLightComponent>(this);
+		Panel->SetupAttachment(Root);
+		Panel->SetMobility(EComponentMobility::Movable);
+		Panel->SetRelativeLocationAndRotation(Stands, (Measures::Chest - Stands).Rotation());
+		Panel->IntensityUnits = ELightUnits::Candelas;
+		Panel->Intensity = Strength;
+		Panel->LightColor = Measures::FaintCold.ToFColor(/*bSRGB=*/true);
+		Panel->SourceWidth = WideCm;
+		Panel->SourceHeight = 240.0f;
+		Panel->AttenuationRadius = 900.0f;
+		Panel->DiffuseScale = 0.35f;
+		Panel->CastShadows = false;
+		Panel->RegisterComponent();
+	};
+	Hang(FVector(280.0, -60.0, 150.0), 200.0f, GearFrontCandelas);
+	Hang(FVector(-140.0, 260.0, 150.0), 70.0f, GearSideCandelas);
+
+	// A WALL OF THE HALL'S STONE, 3 m behind the figure, and its lamp, which stands behind the figure and never reaches it.
+	UStaticMeshComponent* const Wall = NewObject<UStaticMeshComponent>(this);
+	Wall->SetupAttachment(Root);
+	Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Wall->SetGenerateOverlapEvents(false);
+	Wall->SetStaticMesh(Cast<UStaticMesh>(FSoftObjectPath(ACataclysmDungeonFloor::BlockMeshPath).TryLoad()));
+	Wall->SetMaterial(0, Cast<UMaterialInterface>(FSoftObjectPath(ACataclysmDungeonFloor::WallStonePath).TryLoad()));
+	Wall->SetRelativeLocation(FVector(-330.0, 0.0, 250.0));
+	Wall->SetRelativeScale3D(FVector(0.4, 12.0, 6.0));
+	Wall->RegisterComponent();
+	const FVector Stands(-120.0, 90.0, 300.0);
+	USpotLightComponent* const Lamp = NewObject<USpotLightComponent>(this);
+	Lamp->SetupAttachment(Root);
+	Lamp->SetMobility(EComponentMobility::Movable);
+	Lamp->SetRelativeLocationAndRotation(Stands, (FVector(-310.0, 0.0, 120.0) - Stands).Rotation());
+	Lamp->IntensityUnits = ELightUnits::Candelas;
+	Lamp->Intensity = BackdropCandelas;
+	Lamp->LightColor = Measures::Cold.ToFColor(/*bSRGB=*/true);
+	Lamp->OuterConeAngle = 50.0f;
+	Lamp->InnerConeAngle = 0.0f;
+	Lamp->AttenuationRadius = 700.0f;
+	Lamp->CastShadows = false;
+	Lamp->RegisterComponent();
+}
+
+UTextureRenderTarget2D* ACataclysmFigureStage::GetPicture() const
+{
+	return Capture ? Capture->TextureTarget.Get() : nullptr;
+}
+
+void ACataclysmFigureStage::KeepUpWith(ACataclysmPlayerCharacter& Of)
+{
+	if (Of.GetMesh() && CataclysmPlayerFigure::SeenAs(Of, *Of.GetMesh()) != CopiedFrom)
+	{
+		StandAs(Of);
+	}
+}
+
+void ACataclysmFigureStage::StandAs(ACataclysmPlayerCharacter& Of)
+{
+	if (Copy)
+	{
+		// ITS HEAD, ITS HAIR, WHAT IT WEARS AND WHAT IT HOLDS GO WITH IT.
+		TArray<USceneComponent*> Parts;
+		Copy->GetChildrenComponents(/*bIncludeAllDescendants=*/true, Parts);
+		for (USceneComponent* const Part : Parts)
+		{
+			Part->DestroyComponent();
+		}
+		Copy->DestroyComponent();
+		Copy = nullptr;
+	}
+	USkeletalMeshComponent* const Theirs = Of.GetMesh();
+	CopiedFrom = Theirs ? CataclysmPlayerFigure::SeenAs(Of, *Theirs) : TArray<FObjectKey>();
+	if (Theirs && CataclysmPlayerFigure::IsOurOwn(Of, *Theirs))
+	{
+		CataclysmPlayerFigure::FCopyAs As;
+		As.bStill = false;
+		As.bWhatItHolds = true;
+		As.bCastsShadow = true;
+		Copy = CataclysmPlayerFigure::CopyOf(*this, *Theirs, As).Body;
+	}
+	// WITHOUT A BODY OF OUR OWN THE GREY FIGURE STANDS HERE, which `BeginPlay` has dressed.
+	Figure->SetVisibility(Copy == nullptr, /*bPropagateToChildren=*/true);
+	if (Copy)
+	{
+		// ON THE TURNTABLE, WITH ITS FEET ON THE FLOOR: it hangs in the player's capsule until here.
+		Copy->AttachToComponent(Turntable, FAttachmentTransformRules::KeepRelativeTransform);
+		Copy->SetRelativeLocation(FVector::ZeroVector);
+		UCataclysmCreatureAnimInstance::PlayLoop(Copy, Cast<UAnimSequence>(FSoftObjectPath(IdleClipPath).TryLoad()), /*bLooping=*/true);
+		for (USkeletalMeshComponent* const Mesh : CataclysmPlayerFigure::Meshes(*this, *Copy))
+		{
+			// THE ENGINE JUDGES BOTH BY THE GAME'S VIEW, which never sees this figure.
+			Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			Mesh->SetForcedLOD(1);
+		}
+	}
+	HideFromTheGame();
+	PlaceTheCamera();
+}
+
+void ACataclysmFigureStage::HideFromTheGame()
+{
+	ForEachComponent<UActorComponent>(/*bIncludeFromChildActors=*/false, [](UActorComponent* Component)
+	{
+		Component->SetTickableWhenPaused(true);
+		if (UPrimitiveComponent* const Seen = Cast<UPrimitiveComponent>(Component))
+		{
+			Seen->SetVisibleInSceneCaptureOnly(true);
+		}
+	});
 }
 
 void ACataclysmFigureStage::PlaceTheCamera()
@@ -444,6 +648,10 @@ void ACataclysmFigureStage::PlaceTheCamera()
 	const FTransform Stands = CameraFor(Now, static_cast<float>(Look.HeightCm), Across);
 	Camera->SetRelativeTransform(Stands);
 	Camera->PostProcessSettings.DepthOfFieldFocalDistance = static_cast<float>(Stands.GetLocation().X) - FaceBeforeTheMiddleCm;
+	if (Capture)
+	{
+		Capture->SetRelativeTransform(Stands);
+	}
 
 	// THE LAMPS ON THE FIGURE, all three by the one number of `Cataclysm.StageLight`, so that they keep their strengths against
 	// each other.

@@ -2518,11 +2518,8 @@ public:
 	float CataclysmicResidue = 0.0f;
 
 	/**
-	 * The 48 carried slots.
-	 *
-	 * THE ONE FIELD HERE THAT HAS A RUNTIME SOURCE TODAY:
-	 * `UCataclysmInventoryComponent` holds exactly this array, and nothing
-	 * resizes it.
+	 * The carried gear: `UCataclysmInventoryComponent::GetSlots`, each piece with the cell of its corner. A record saved
+	 * before 2026-12-31 holds 48 entries and no cells, and its pieces are laid out when it is loaded. Issue #880.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<FCataclysmCarriedSlot> CarriedSlots;

@@ -16,7 +16,7 @@ import whip_model  # noqa: E402
 
 CODE = (REPO / "game/Source/Cataclysm/Items/CataclysmWhipRope.cpp").read_text(encoding="utf-8")
 HEADER = (REPO / "game/Source/Cataclysm/Items/CataclysmWhipRope.h").read_text(encoding="utf-8")
-IMPORT = (REPO / "tools/import_whip.py").read_text(encoding="utf-8")
+IMPORT = (REPO / "tools/import_weapons.py").read_text(encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
@@ -66,8 +66,13 @@ def test_the_game_the_model_and_the_import_count_alike():
     assert float(re.search(r"TailAtCm = LengthCm - ([\d.]+);", CODE).group(1)) == whip_model.TAIL
     assert 'BONES = ["handle", *(f"lash_{k + 1:02d}" for k in range(28))]' in IMPORT
     assert whip_model.BONES == ["handle", *(f"lash_{k + 1:02d}" for k in range(28))]
-    path = re.search(r'MeshPath = TEXT\("([^".]+)\.', CODE).group(1)
-    assert path == re.search(r'FOLDER = "([^"]+)"', IMPORT).group(1) + "/" + re.search(r'MODEL, MATERIAL = "([^"]+)"', IMPORT).group(1)
+    # EACH OF THE FIVE WHIPS HAS A ROPE beside its coil, under the coil's name with another beginning.
+    assert 'TEXT("SM_Weapon_"), TEXT("SK_Weapon_")' in CODE and 'path = f"SK_{name}"' in IMPORT
+    made = (REPO / "tools/models/weapon_whips.py").read_text(encoding="utf-8")
+    assert "from whip_model import BONES, HIGH, LENGTH, PIECE_CM, PIECES, TAIL, half_thick" in made
+    with (REPO / "game/Data/ItemBases.csv").open(encoding="utf-8-sig", newline="") as lines:
+        whips = {row["Name"] for row in csv.DictReader(lines) if row["WeaponType"] == "Whip"}
+    assert len(whips) == 5 and all(f'"{name}"' in made for name in whips), whips
 
 
 def test_every_blow_in_the_games_list_is_a_skill_of_the_whip():

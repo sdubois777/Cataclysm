@@ -17,10 +17,10 @@
 /**
  * Tests for the carried inventory screen. Issues #731 and #735.
  *
- * WHAT IS COVERED. Every judgement UCataclysmInventoryScreen makes: how big a
- * cell is for a viewport, what a slot is labelled, how many are stacked in it,
- * what colour and how thick its frame is, what size its label is drawn at, and
- * what the header line reads.
+ * WHAT IS COVERED. Every judgement UCataclysmInventoryScreen makes: that the
+ * panel fits the screen, which cells a held piece would take, what a slot is
+ * labelled, how many are stacked in it, the colours and the thickness of its
+ * frame, what size its label is drawn at, and what the lines under the bag say.
  *
  * WHAT IS THEREFORE NOT COVERED, said plainly: anything that reaches the screen.
  * That UCataclysmInventoryWidget builds the tree it means to, that the panel is
@@ -29,13 +29,6 @@
  * automation command in tools/unreal_build.py passes -nullrhi, and issue #650
  * records that a widget does not move that wall. Those four were checked by
  * playing.
- *
- * WHAT THESE TESTS LOST WHEN THE SCREEN BECAME A WIDGET, issue #735. Where the
- * panel sat, where each of the 48 cells sat, and how a long label broke into
- * lines were all tested here, because a canvas draw has no layout and the screen
- * had to work them out. Slate does all three, so the functions are gone and so
- * are their tests. What replaced them is one assertion below: that a cell size
- * really does leave twelve cells and their padding fitting the viewport.
  */
 namespace CataclysmInventoryScreenTest
 {
@@ -69,94 +62,97 @@ namespace CataclysmInventoryScreenTest
 						UCataclysmItemValues::EnchantmentsFor(Rarity));
 	}
 
-	/** Every viewport shape the cell size has to hold for. */
-	struct FViewportShape
-	{
-		float Width;
-		float Height;
-	};
-
-	// Sixteen by nine, sixteen by ten, four by three, a tall window, an
-	// ultra-wide monitor, and a viewport small enough to be silly.
-	const FViewportShape Viewports[] = {
-		{ 3840.0f, 2160.0f }, { 2560.0f, 1440.0f }, { 1920.0f, 1080.0f },
-		{ 1660.0f,  750.0f }, { 1600.0f, 1000.0f }, { 1280.0f,  720.0f },
-		{ 1024.0f,  768.0f }, {  800.0f,  600.0f }, {  720.0f, 1280.0f },
-		{ 3440.0f, 1440.0f }, {  400.0f,  300.0f },
-	};
 }
 
 // ---------------------------------------------------------------------------
-// The grid fits on the screen
+// The panel, and where a held piece goes
 // ---------------------------------------------------------------------------
 
-/**
- * Twelve cells and their padding fit inside every viewport shape.
- *
- * THIS IS THE ONE LAYOUT RULE SLATE CANNOT WORK OUT, and it is why CellSizeFor
- * survived the port to a widget. A UUniformGridPanel makes every cell the same
- * size and sizes them from their contents, so one long item name would widen all
- * 48 and push the last column past the edge of the screen, where it cannot be
- * read and nothing says why. Each cell is given an exact size instead, and this
- * is the guarantee that size carries.
- *
- * THE GAP IS COUNTED TWELVE TIMES AND NOT ELEVEN. The widget gives every cell
- * half a gap on each of its four sides, which puts a whole gap between two of
- * them and also half a gap outside the first and the last. Asserting the larger
- * figure is what makes this true of the widget rather than of the arithmetic.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryCellSizeFitsTest,
-	"Cataclysm.InventoryScreen.TwelveCellsFitInsideEveryViewport",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryPanelFitsTest,
+	"Cataclysm.InventoryScreen.ThePanelAndItsLineFitTheScreen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmInventoryCellSizeFitsTest::RunTest(const FString&)
+bool FCataclysmInventoryPanelFitsTest::RunTest(const FString&)
 {
 	using namespace CataclysmInventoryScreenTest;
 
-	const int32 Columns = UCataclysmInventoryComponent::Columns;
-	const int32 Rows = UCataclysmInventoryComponent::Rows;
+	// THE SCREEN IS LAID OUT IN 1920 BY 1080 UNITS, which is what `UCataclysmFigureArea::FitToTheScreen` fits to a viewport.
+	TestTrue(TEXT("the panel is no wider than the screen"), FScreen::PanelWidthPx <= 1920.0f);
+	TestTrue(TEXT("and leaves room above it for what a press said"), (1080.0f - FScreen::PanelHeightPx) / 2.0f >= 110.0f);
+	TestEqual(TEXT("a cell is 48 at most, the ruling of 2026-12-31"), FScreen::CellPx, 48.0f);
 
-	for (const FViewportShape& Viewport : Viewports)
+	// THE BAG, WHAT STANDS BESIDE IT AND THE SORT BUTTON ALL LIE IN THE PANEL.
+	const float Right = FScreen::BagLeftPx + UCataclysmInventoryComponent::Columns * FScreen::CellPx;
+	const float Bottom = FScreen::BagTopPx + UCataclysmInventoryComponent::Rows * FScreen::CellPx;
+	TestTrue(TEXT("the bag"), Right <= FScreen::PanelWidthPx && Bottom <= FScreen::PanelHeightPx);
+	TestTrue(TEXT("the sort button, under the bag"), FScreen::SortTopPx >= Bottom && FScreen::SortLeftPx + FScreen::SortWidthPx <= Right + 1.0f
+		&& FScreen::SortTopPx + FScreen::SortHeightPx <= FScreen::PanelHeightPx);
+	const FVector2D Last = FVector2D(FScreen::BagLeftPx, FScreen::BagTopPx) + FScreen::BesidePlaceFor(2 * FScreen::BesideColumns - 1)
+		+ FScreen::BesideCellPx;
+	TestTrue(*FString::Printf(TEXT("two rows of pieces beside the bag, to %.0f, %.0f"), Last.X, Last.Y),
+		Last.X <= FScreen::SortLeftPx && Last.Y <= FScreen::PanelHeightPx);
+
+	// ONE LINE OF THE MONITOR ROUND A PIECE, AND TWO FROM 1440 LINES ON.
+	for (const TPair<float, float>& Each : {TPair<float, float>(0.667f, 1.0f), {1.0f, 1.0f}, {1.333f, 2.0f}, {2.0f, 2.0f}})
 	{
-		const FString Where = FString::Printf(TEXT("at %.0fx%.0f"),
-											  Viewport.Width, Viewport.Height);
-
-		const float CellPx = FScreen::CellSizeFor(Viewport.Width,
-												  Viewport.Height);
-
-		TestTrue(*(Where + TEXT(": a cell has a positive size")),
-			CellPx > 0.0f);
-		TestTrue(*(Where + TEXT(": and is no bigger than the ceiling")),
-			CellPx <= FScreen::MaxCellPx);
-
-		const float PanelWidth = CellPx * Columns
-			+ FScreen::CellGapPx * Columns + FScreen::PanelPaddingPx * 2.0f;
-		const float PanelHeight = FScreen::HeaderHeightPx + CellPx * Rows
-			+ FScreen::CellGapPx * Rows + FScreen::PanelPaddingPx * 2.0f;
-
-		TestTrue(*(Where + TEXT(": twelve cells fit across the viewport")),
-			PanelWidth <= Viewport.Width);
-		TestTrue(*(Where + TEXT(": four rows and the header fit down it")),
-			PanelHeight <= Viewport.Height);
+		TestEqual(*FString::Printf(TEXT("a frame at a scale of %.3f"), Each.Key), FScreen::FrameThicknessFor(Each.Key) * Each.Key,
+			Each.Value, 0.001f);
 	}
+	return true;
+}
 
-	// THE CEILING REALLY BINDS somewhere, or it is not a ceiling. A very wide
-	// viewport has room for far more than MaxCellPx and must not use it.
-	TestEqual(TEXT("a huge viewport draws cells at the ceiling size"),
-		FScreen::CellSizeFor(7680.0f, 4320.0f), FScreen::MaxCellPx);
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryLandingTest,
+	"Cataclysm.InventoryScreen.AHeldPieceTakesTheCellsItIsDrawnOver",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-	// AND THE VIEWPORT REALLY BINDS somewhere too, or the ceiling is the only
-	// rule and the fitting is untested.
-	TestTrue(TEXT("a narrow viewport draws them smaller than the ceiling"),
-		FScreen::CellSizeFor(800.0f, 600.0f) < FScreen::MaxCellPx);
+bool FCataclysmInventoryLandingTest::RunTest(const FString&)
+{
+	using namespace CataclysmInventoryScreenTest;
 
-	// A CELL IS NEVER ZERO OR NEGATIVE, whatever it is asked. Slate treats a
-	// negative size override as an error rather than as a very small box.
-	TestTrue(TEXT("a viewport of nothing still gives a positive cell"),
-		FScreen::CellSizeFor(0.0f, 0.0f) > 0.0f);
-	TestTrue(TEXT("and so does a viewport too small to hold the padding"),
-		FScreen::CellSizeFor(50.0f, 40.0f) > 0.0f);
+	struct FCase
+	{
+		FVector2D Point;
+		FIntPoint Size;
+		FIntPoint Corner;
+		const TCHAR* Says;
+	};
+	const FCase Cases[] = {
+		{FVector2D(24.0, 24.0), FIntPoint(1, 1), FIntPoint(0, 0), TEXT("a ring in the first cell")},
+		{FVector2D(47.0, 1.0), FIntPoint(1, 1), FIntPoint(0, 0), TEXT("a ring in the first cell's corner")},
+		{FVector2D(49.0, 1.0), FIntPoint(1, 1), FIntPoint(1, 0), TEXT("and past its edge, in the next")},
+		{FVector2D(480.0, 288.0), FIntPoint(2, 6), FIntPoint(9, 3), TEXT("a greatsword held by its middle")},
+		{FVector2D(10.0, 288.0), FIntPoint(2, 6), FIntPoint(-1, 3), TEXT("one half outside the left edge")},
+		{FVector2D(950.0, 570.0), FIntPoint(2, 2), FIntPoint(19, 11), TEXT("a helm half outside the last corner")},
+	};
+	for (const FCase& Case : Cases)
+	{
+		FIntPoint Corner;
+		TestTrue(*FString::Printf(TEXT("%s: over the grid"), Case.Says), FScreen::LandingCornerFor(Case.Point, Case.Size, Corner));
+		TestEqual(Case.Says, Corner, Case.Corner);
 
+		// WHERE IT IS DRAWN AND WHERE IT LANDS ARE HALF A CELL APART AT MOST.
+		const FVector2D Drawn = FScreen::HeldItemTopLeftFor(Case.Point, FVector2D(Case.Size) * FScreen::CellPx);
+		const FVector2D Lands = FVector2D(Corner) * FScreen::CellPx;
+		TestTrue(*FString::Printf(TEXT("%s: it lands where it is drawn"), Case.Says),
+			FMath::Abs(Drawn.X - Lands.X) <= FScreen::CellPx * 0.5 + 0.01 && FMath::Abs(Drawn.Y - Lands.Y) <= FScreen::CellPx * 0.5 + 0.01);
+	}
+	FIntPoint Corner;
+	for (const FVector2D& Outside : {FVector2D(-1.0, 50.0), FVector2D(50.0, -1.0), FVector2D(961.0, 50.0), FVector2D(50.0, 577.0)})
+	{
+		TestFalse(TEXT("beside the grid is no cell"), FScreen::LandingCornerFor(Outside, FIntPoint(1, 1), Corner));
+	}
+	const FBox2f Box = FScreen::LandingBoxFor(FIntPoint(19, 10), FIntPoint(2, 6));
+	TestTrue(TEXT("what is coloured of a piece half outside is the part inside"),
+		Box.Min.Equals(FVector2f(912.0f, 480.0f)) && Box.Max.Equals(FVector2f(960.0f, 576.0f)));
+
+	// THREE ANSWERS, THREE COLOURS.
+	const FLinearColor Free = FScreen::LandingColourFor(true, false);
+	const FLinearColor Exchange = FScreen::LandingColourFor(true, true);
+	const FLinearColor Refused = FScreen::LandingColourFor(false, false);
+	TestTrue(TEXT("green when free"), Free.G > Free.R * 2.0f && Free.G > Free.B * 2.0f);
+	TestTrue(TEXT("white when it changes places"), Exchange.R == Exchange.G && Exchange.G == Exchange.B);
+	TestTrue(TEXT("red when it does not fit"), Refused.R > Refused.G * 2.0f && Refused.R > Refused.B * 2.0f);
+	TestTrue(TEXT("over two pieces as well"), FScreen::LandingColourFor(false, true).Equals(Refused));
 	return true;
 }
 
@@ -183,20 +179,20 @@ bool FCataclysmInventoryLabelFontTest::RunTest(const FString&)
 {
 	using namespace CataclysmInventoryScreenTest;
 
-	TestEqual(TEXT("a full-size cell takes its share of the cell's height"),
-		FScreen::LabelFontSizeFor(FScreen::MaxCellPx),
-		FMath::RoundToInt(FScreen::MaxCellPx * FScreen::LabelFontShareOfCell));
+	TestEqual(TEXT("a material's cell takes its share of the cell's height"),
+		FScreen::LabelFontSizeFor(FScreen::StackCellPx),
+		FMath::RoundToInt(FScreen::StackCellPx * FScreen::LabelFontShareOfCell));
 
 	// A SMALLER CELL REALLY DOES GET A SMALLER FONT, or the proportion is not
 	// doing anything.
 	TestTrue(TEXT("half a cell gets a smaller font than a whole one"),
-		FScreen::LabelFontSizeFor(FScreen::MaxCellPx * 0.5f)
-			< FScreen::LabelFontSizeFor(FScreen::MaxCellPx));
+		FScreen::LabelFontSizeFor(FScreen::StackCellPx * 0.5f)
+			< FScreen::LabelFontSizeFor(FScreen::StackCellPx));
 
 	// IT NEVER RISES AS THE CELL SHRINKS, checked across the range rather than
 	// at two points.
 	int32 Previous = FScreen::LabelFontSizeFor(1.0f);
-	for (float CellPx = 1.0f; CellPx <= FScreen::MaxCellPx; CellPx += 1.0f)
+	for (float CellPx = 1.0f; CellPx <= FScreen::StackCellPx; CellPx += 1.0f)
 	{
 		const int32 Sized = FScreen::LabelFontSizeFor(CellPx);
 		if (Sized < Previous)
@@ -221,14 +217,14 @@ bool FCataclysmInventoryLabelFontTest::RunTest(const FString&)
 	// THE HEADER IS BIGGER THAN A CELL'S LABEL at the largest cell, because it
 	// is the one line a player reads first.
 	TestTrue(TEXT("the header is larger than a cell's label"),
-		FScreen::HeaderFontPx > FScreen::LabelFontSizeFor(FScreen::MaxCellPx));
+		FScreen::HeaderFontPx > FScreen::LabelFontSizeFor(FScreen::StackCellPx));
 
 	// A STACK COUNT IS BIGGER THAN THE LABEL BESIDE IT, since issue #734. How
 	// many of a material are carried is one of the two things this screen
 	// exists to show, and at the label's size the figure sat in a corner small
 	// enough to miss. Checked across the range, not at one cell size, because
 	// two proportions can cross over.
-	for (float CellPx = 1.0f; CellPx <= FScreen::MaxCellPx; CellPx += 1.0f)
+	for (float CellPx = 1.0f; CellPx <= FScreen::StackCellPx; CellPx += 1.0f)
 	{
 		const int32 Label = FScreen::LabelFontSizeFor(CellPx);
 		const int32 Quantity = FScreen::QuantityFontSizeFor(CellPx);
@@ -243,8 +239,8 @@ bool FCataclysmInventoryLabelFontTest::RunTest(const FString&)
 	}
 
 	TestTrue(TEXT("and really is bigger at a full-size cell"),
-		FScreen::QuantityFontSizeFor(FScreen::MaxCellPx)
-			> FScreen::LabelFontSizeFor(FScreen::MaxCellPx));
+		FScreen::QuantityFontSizeFor(FScreen::StackCellPx)
+			> FScreen::LabelFontSizeFor(FScreen::StackCellPx));
 
 	// IT SHARES THE LABEL'S FLOOR, so a cell too small for a readable label does
 	// not get a readable count either, which would be the wrong way round.
@@ -353,128 +349,21 @@ bool FCataclysmInventoryCellLabelTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// The frame carries the rarity twice
+// The frame and the ground
 // ---------------------------------------------------------------------------
 
 /**
- * A frame's thickness is its rung, and it is the same ladder the drop names use.
+ * A cell is drawn in the hue the floor draws the same thing in, and duller.
  *
- * WHY A FRAME NEEDS ANYTHING BUT ITS COLOUR. The Interface Colour section of
- * `docs/Cataclysm_GDD_v2.md` requires that "the frame and the drop marker must
- * differ by shape or motion as well as by colour", because a player who cannot
- * separate two hues still has to separate two rarities and the ramp puts green,
- * yellow, orange and red on four adjacent rungs. That section names inventory
- * frames as a surface the rarity ramp appears on.
- *
- * THE THICKNESS IS THE PADDING BETWEEN TWO FILLED RECTANGLES in the widget, so
- * this figure is a real number of pixels there as it was on the canvas.
+ * IT IS THE SAME ITEM, so it is the same hue (the Interface Colour section of `docs/Cataclysm_GDD_v2.md`). DULLER, because the
+ * owner found the first drawing "a bit too... bright and shiny/cartoony" (2026-12-31). The table is written by hand, so this holds
+ * it to the data's hues and to the limits.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryFrameThicknessTest,
-	"Cataclysm.InventoryScreen.AFrameThicknessIsItsRung",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryCellColourTest,
+	"Cataclysm.InventoryScreen.ACellHasTheHueOfTheFloorAndIsDuller",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmInventoryFrameThicknessTest::RunTest(const FString&)
-{
-	using namespace CataclysmInventoryScreenTest;
-
-	const UDataTable* Materials = UCataclysmDropRoll::LoadCraftingMaterialTable();
-	if (!Materials)
-	{
-		AddError(TEXT("DT_CraftingMaterials does not exist. Run "
-					  "tools/generate_datatable_assets.py."));
-		return false;
-	}
-
-	// EVERY RUNG, AND THE SAME ANSWER THE FLOOR GIVES. Written against
-	// UCataclysmDropPickup rather than against numbers written here, because the
-	// point is that the two agree; a second ladder is exactly what this avoids.
-	for (int32 Step = 0; Step < UCataclysmDropRoll::RarityCount; ++Step)
-	{
-		const ECataclysmRarity Rarity = static_cast<ECataclysmRarity>(Step);
-		const FCataclysmCarriedSlot Slot = SlotOfRarity(TEXT("Head_Helm"),
-													   Rarity);
-
-		TestEqual(FString::Printf(
-			TEXT("rarity step %d carries the same thickness on a cell as on the floor"),
-			Step),
-			FScreen::BorderThicknessFor(Slot, Materials),
-			UCataclysmDropPickup::NameBorderThicknessFor(Rarity));
-	}
-
-	// THE LADDER REALLY RISES, or every frame could be the same thickness and
-	// the loop above would still pass.
-	TestEqual(TEXT("Everyday sits inside one pixel"),
-		FScreen::BorderThicknessFor(
-			SlotOfRarity(TEXT("Head_Helm"), ECataclysmRarity::Everyday),
-			Materials), 1);
-	TestEqual(TEXT("Cataclysmic sits inside eight"),
-		FScreen::BorderThicknessFor(
-			SlotOfRarity(TEXT("Head_Helm"), ECataclysmRarity::Cataclysmic),
-			Materials), 8);
-
-	// A MATERIAL USES ITS TIER, ON THE SAME ONE-PIXEL-A-RUNG RULE.
-	TestEqual(TEXT("a tier 1 material sits inside one pixel"),
-		FScreen::BorderThicknessFor(
-			MaterialSlot(TEXT("Material_Corrupted_Mote"), 5), Materials), 1);
-	TestEqual(TEXT("a tier 5 material sits inside five"),
-		FScreen::BorderThicknessFor(
-			MaterialSlot(TEXT("Material_Purified_Essence"), 1), Materials), 5);
-
-	// AN EMPTY SLOT STILL HAS A FRAME. The empty ones are what tell a player how
-	// much room is left, so a cell drawn with nothing round it would read as a
-	// fault in the drawing.
-	TestEqual(TEXT("an empty slot gets the thinnest frame there is"),
-		FScreen::BorderThicknessFor(FCataclysmCarriedSlot(), Materials),
-		FScreen::EmptyCellBorderPx);
-	TestTrue(TEXT("which is a frame rather than none"),
-		FScreen::EmptyCellBorderPx > 0);
-
-	// AND NO FRAME IS THICK ENOUGH TO SWALLOW ITS OWN CELL, AT ANY WINDOW.
-	// The frame is drawn as padding inside the cell, so a thickness at or
-	// above half the cell's size leaves no interior for the label.
-	//
-	// IT USED TO CHECK ONE WINDOW AND THAT WAS NOT ENOUGH. Adding the three
-	// columns of the worn gear panel in issue #831 made a 400 by 300 window
-	// produce a cell of 14.9 against a thickest frame of 8, and only that
-	// one window was being asked. The floor UCataclysmInventoryScreen::
-	// SmallestCellPx now puts under the cell is what makes the rule hold
-	// everywhere, so the test asks everywhere rather than somewhere.
-	const int32 Thickest = FMath::Max(
-		FScreen::BorderThicknessFor(
-			MaterialSlot(TEXT("Material_Purified_Essence"), 1), Materials),
-		FScreen::EmptyCellBorderPx);
-
-	for (const FVector2D Viewport : {FVector2D(3840.0, 2160.0),
-									 FVector2D(1920.0, 1080.0),
-									 FVector2D(1024.0, 768.0),
-									 FVector2D(400.0, 300.0),
-									 FVector2D(1.0, 1.0)})
-	{
-		const float Cell = FScreen::CellSizeFor(
-			static_cast<float>(Viewport.X), static_cast<float>(Viewport.Y));
-		TestTrue(FString::Printf(
-			TEXT("a %.0f by %.0f window leaves an interior: cell %.1f against "
-				 "a thickest frame of %d each side"),
-			Viewport.X, Viewport.Y, Cell, Thickest),
-			static_cast<float>(Thickest) * 2.0f < Cell);
-	}
-
-	return true;
-}
-
-/**
- * A frame's colour comes from the same two palettes the floor uses.
- *
- * IT IS THE SAME ITEM, so it is the same colour. The Interface Colour section
- * lists item names, inventory frames and the marker over a drop as the three
- * surfaces the gear rarity ramp appears on, and gives crafting materials a
- * separate ramp of five cyans that the gear ramp does not use.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryFrameColourTest,
-	"Cataclysm.InventoryScreen.AFrameColourComesFromTheSamePaletteAsTheFloor",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmInventoryFrameColourTest::RunTest(const FString&)
+bool FCataclysmInventoryCellColourTest::RunTest(const FString&)
 {
 	using namespace CataclysmInventoryScreenTest;
 
@@ -483,61 +372,70 @@ bool FCataclysmInventoryFrameColourTest::RunTest(const FString&)
 	const UDataTable* Tiers = UCataclysmDropRoll::LoadMaterialTierTable();
 	if (!Rarities || !Materials || !Tiers)
 	{
-		AddError(TEXT("DT_GearRarity, DT_CraftingMaterials or "
-					  "DT_MaterialTiers does not exist. Run "
-					  "tools/generate_datatable_assets.py."));
+		AddError(TEXT("DT_GearRarity, DT_CraftingMaterials or DT_MaterialTiers does not exist. Run tools/generate_datatable_assets.py."));
 		return false;
 	}
 
-	// EVERY RUNG MATCHES THE FLOOR'S ANSWER, and the eight are all different
-	// from each other. Without the second half, a cell drawn white whatever it
-	// held would pass the first.
-	TSet<FString> Seen;
+	/** Hue in degrees, saturation, and the brightest channel of 255, as the screen shows it. */
+	const auto Seen = [](const FLinearColor& Colour)
+	{
+		const FColor Shown = Colour.ToFColor(/*bSRGB=*/true);
+		return FLinearColor(Shown.R, Shown.G, Shown.B).LinearRGBToHSV();
+	};
+	struct FCell
+	{
+		FString Name;
+		FCataclysmCarriedSlot Slot;
+		FLinearColor OnTheFloor;
+	};
+	TArray<FCell> Cells;
 	for (int32 Step = 0; Step < UCataclysmDropRoll::RarityCount; ++Step)
 	{
 		const ECataclysmRarity Rarity = static_cast<ECataclysmRarity>(Step);
-		const FLinearColor OnTheCell = FScreen::ColourFor(
-			SlotOfRarity(TEXT("Head_Helm"), Rarity), Rarities, Materials, Tiers);
-		const FLinearColor OnTheFloor =
-			UCataclysmDropSpawner::ColourFor(Rarities, Rarity);
-
-		TestTrue(FString::Printf(
-			TEXT("rarity step %d is the same colour on a cell as on the floor"),
-			Step), OnTheCell.Equals(OnTheFloor, 0.0001f));
-
-		Seen.Add(OnTheCell.ToString());
+		Cells.Add({FString::Printf(TEXT("rarity step %d"), Step), SlotOfRarity(TEXT("Head_Helm"), Rarity),
+				   UCataclysmDropSpawner::ColourFor(Rarities, Rarity)});
 	}
-	TestEqual(TEXT("the eight rarities are eight different colours"),
-		Seen.Num(), UCataclysmDropRoll::RarityCount);
-
-	// A MATERIAL TAKES ITS TIER'S COLOUR, which is a different family.
-	const FLinearColor Mote = FScreen::ColourFor(
-		MaterialSlot(TEXT("Material_Corrupted_Mote"), 34), Rarities, Materials,
-		Tiers);
-	TestTrue(TEXT("a tier 1 material is its tier's colour"),
-		Mote.Equals(UCataclysmDropRoll::MaterialColourFor(Tiers, 1), 0.0001f));
-
-	const FLinearColor Essence = FScreen::ColourFor(
-		MaterialSlot(TEXT("Material_Purified_Essence"), 1), Rarities, Materials,
-		Tiers);
-	TestTrue(TEXT("a tier 5 material is its tier's colour"),
-		Essence.Equals(UCataclysmDropRoll::MaterialColourFor(Tiers, 5),
-					   0.0001f));
-	TestFalse(TEXT("and the two tiers are not the same colour"),
-		Mote.Equals(Essence, 0.0001f));
-
-	// AN EMPTY SLOT IS NOT ANY RARITY'S COLOUR, or an empty cell would read as
-	// holding something.
-	const FLinearColor Empty = FScreen::ColourFor(FCataclysmCarriedSlot(),
-												 Rarities, Materials, Tiers);
-	for (int32 Step = 0; Step < UCataclysmDropRoll::RarityCount; ++Step)
+	int32 Tier = 0;
+	for (const TCHAR* Material : {TEXT("Material_Corrupted_Mote"), TEXT("Material_Tainted_Shard"), TEXT("Material_Aetherial_Shard"),
+								  TEXT("Material_Focusing_Lens"), TEXT("Material_Purified_Essence")})
 	{
-		TestFalse(FString::Printf(
-			TEXT("an empty cell is not rarity step %d's colour"), Step),
-			Empty.Equals(UCataclysmDropSpawner::ColourFor(
-				Rarities, static_cast<ECataclysmRarity>(Step)), 0.0001f));
+		++Tier;
+		Cells.Add({FString::Printf(TEXT("a material of tier %d"), Tier), MaterialSlot(Material, 3),
+				   UCataclysmDropRoll::MaterialColourFor(Tiers, Tier)});
 	}
 
+	TArray<FLinearColor> Frames;
+	for (const FCell& Cell : Cells)
+	{
+		const FScreen::FCellColours Colours = FScreen::CellColoursFor(Cell.Slot, Materials);
+		const FLinearColor Frame = Seen(Colours.Frame);
+		const FLinearColor Ground = Seen(Colours.Ground);
+		const FLinearColor Floor = Seen(Cell.OnTheFloor);
+		const auto Apart = [](float A, float B) { return FMath::Abs(FMath::FindDeltaAngleDegrees(A, B)); };
+		if (Floor.G > 0.05f)
+		{
+			TestTrue(*FString::Printf(TEXT("%s: the frame's hue %.0f is the floor's %.0f"), *Cell.Name, Frame.R, Floor.R), Apart(Frame.R, Floor.R) < 6.0f);
+			TestTrue(*FString::Printf(TEXT("%s: and so is the ground's %.0f"), *Cell.Name, Ground.R), Apart(Ground.R, Floor.R) < 14.0f);
+		}
+		else
+		{
+			TestTrue(*(Cell.Name + TEXT(": as grey as on the floor")), Frame.G < 0.05f && Ground.G < 0.05f);
+		}
+		TestTrue(*FString::Printf(TEXT("%s: the frame is dull, saturation %.2f"), *Cell.Name, Frame.G), Frame.G <= 0.556f);
+		TestTrue(*FString::Printf(TEXT("%s: the ground is dull, saturation %.2f"), *Cell.Name, Ground.G), Ground.G <= 0.351f);
+		TestTrue(*FString::Printf(TEXT("%s: and dark, %.0f of 255"), *Cell.Name, Ground.B), Ground.B <= 30.0f);
+		TestTrue(*(Cell.Name + TEXT(": the frame is brighter than the ground")), Frame.B > Ground.B * 2.0f);
+		for (const FLinearColor& Other : Frames)
+		{
+			TestTrue(*(Cell.Name + TEXT(": its frame is no other's")), !Colours.Frame.Equals(Other, 0.005f));
+		}
+		Frames.Add(Colours.Frame);
+	}
+
+	// AN EMPTY CELL HAS A FRAME QUIETER THAN ANY RARITY'S BUT THE LOWEST, AND NO GROUND. A GEM HAS ITS RARITY'S.
+	const FScreen::FCellColours Empty = FScreen::CellColoursFor(FCataclysmCarriedSlot(), Materials);
+	TestTrue(TEXT("an empty cell has no ground"), Empty.Ground.A == 0.0f);
+	TestTrue(TEXT("and a frame that is none of theirs"), !Frames.ContainsByPredicate([&Empty](const FLinearColor& Each) { return Each.Equals(Empty.Frame, 0.005f); }));
 	return true;
 }
 
@@ -651,81 +549,32 @@ bool FCataclysmMaterialTierOfTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// The header line
+// The lines under the bag
 // ---------------------------------------------------------------------------
 
-/**
- * The header says how many of the 48 slots are used.
- *
- * BOTH FIGURES RATHER THAN A BAR OR A FRACTION. The design makes a full bag a
- * choice about what to leave on the floor -- there is no way out of a dungeon
- * partway through -- so the number a player needs is how many slots are left.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryHeaderTest,
-	"Cataclysm.InventoryScreen.TheHeaderSaysHowFullTheBagIs",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryFootTest,
+	"Cataclysm.InventoryScreen.TheLinesUnderTheBagSayHowFullItIsAndWhatStandsBesideIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmInventoryHeaderTest::RunTest(const FString&)
+bool FCataclysmInventoryFootTest::RunTest(const FString&)
 {
 	using namespace CataclysmInventoryScreenTest;
 
-	TestEqual(TEXT("an empty bag says 0 of 48"),
-		FScreen::HeaderTextFor(0, UCataclysmInventoryComponent::SlotCount),
-		FString(TEXT("Carried    0 / 48")));
+	UCataclysmInventoryComponent* Bag = NewObject<UCataclysmInventoryComponent>(GetTransientPackage());
+	TestEqual(TEXT("an empty bag"), FScreen::CountLineFor(Bag), FString(TEXT("0 pieces, 0 of 240 cells used")));
+	Bag->AddItem(SlotOfRarity(TEXT("Head_Helm"), ECataclysmRarity::Quality).Item);
+	TestEqual(TEXT("one helm"), FScreen::CountLineFor(Bag), FString(TEXT("1 piece, 4 of 240 cells used")));
+	Bag->AddItem(SlotOfRarity(TEXT("Weapon_Greatsword"), ECataclysmRarity::Quality).Item);
+	TestEqual(TEXT("and a greatsword"), FScreen::CountLineFor(Bag), FString(TEXT("2 pieces, 16 of 240 cells used")));
 
-	TestEqual(TEXT("a part-full bag says how many are used"),
-		FScreen::HeaderTextFor(12, 48), FString(TEXT("Carried    12 / 48")));
+	TestEqual(TEXT("nothing is said while nothing stands beside it"), FScreen::BesideLineFor(0), FString());
+	TestEqual(TEXT("one piece"), FScreen::BesideLineFor(1),
+		FString(TEXT("1 piece does not fit in the bag. Wear, sell or drop it: until then you pick up no gear.")));
+	TestEqual(TEXT("three pieces"), FScreen::BesideLineFor(3),
+		FString(TEXT("3 pieces do not fit in the bag. Wear, sell or drop them: until then you pick up no gear.")));
 
-	TestEqual(TEXT("a full bag says 48 of 48"),
-		FScreen::HeaderTextFor(48, 48), FString(TEXT("Carried    48 / 48")));
-
-	// THE CAPACITY IS PASSED IN RATHER THAN ASSUMED, so this line does not need
-	// changing if the design ever moves the number the store holds.
-	TestEqual(TEXT("a different capacity is printed as given"),
-		FScreen::HeaderTextFor(3, 60), FString(TEXT("Carried    3 / 60")));
-
-	return true;
-}
-
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInventoryHeaderSaysWhatIsHeld,
-	"Cataclysm.InventoryScreen.TheHeaderSaysWhatIsOnTheCursor",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmInventoryHeaderSaysWhatIsHeld::RunTest(const FString& Parameters)
-{
-	using FScreen = UCataclysmInventoryScreen;
-
-	// WHY THE HEADER SAYS IT AT ALL. A held item does not leave its slot -- see
-	// UCataclysmInventoryComponent::HeldSlot for why that is the design -- so the
-	// grid looks identical whether something is held or not. Without this line a
-	// player who pressed once would have no way to tell they were holding
-	// anything. Issue #853.
-	TestEqual(TEXT("holding something is said after the count"),
-		FScreen::HeaderTextFor(12, 48, TEXT("Quality Helm")),
-		FString(TEXT("Carried    12 / 48        holding Quality Helm")));
-
-	// NOTHING SAID WHEN NOTHING IS HELD, which is every moment the screen is open
-	// and not mid-move. A line reading "holding nothing" would be there almost
-	// always and would tell the player what they already know.
-	TestEqual(TEXT("nothing is added when nothing is held"),
-		FScreen::HeaderTextFor(12, 48, FString()),
-		FString(TEXT("Carried    12 / 48")));
-
-	// AND THE OLD CALL STILL MEANS WHAT IT MEANT. Every caller that does not know
-	// about the cursor keeps working, which is what the defaulted argument is
-	// for.
-	TestEqual(TEXT("the count on its own is unchanged"),
-		FScreen::HeaderTextFor(12, 48),
-		FString(TEXT("Carried    12 / 48")));
-
-	// A NAME THE TABLES COULD NOT SUPPLY IS AN EMPTY NAME, and LabelFor returns
-	// one for an item whose base is missing. Saying "holding" with nothing after
-	// it would read as a fault, so an empty name says nothing at all -- which the
-	// second check above already covers, and this states why it matters.
-	TestFalse(TEXT("an unnamed held item does not leave a dangling word"),
-		FScreen::HeaderTextFor(1, 48, FString()).Contains(TEXT("holding")));
-
+	TestEqual(TEXT("a sort that was done says nothing"), FScreen::SortLineFor(true), FString());
+	TestFalse(TEXT("and one that was not says why"), FScreen::SortLineFor(false).IsEmpty());
 	return true;
 }
 

@@ -362,6 +362,14 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 UpgradeFloors = 0;
 
 	/**
+	 * The depth it was rolled with, before Tactical Entry halved it, so that a standing dungeon can be halved, or whole
+	 * again, when that node is taken or given back (`UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades`). Nought on
+	 * one made before 2026-12-31 or built by hand, whose starting depth, `BaseFloors`, is read in its place.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 FloorsRolled = 0;
+
+	/**
 	 * Nought on every dungeon made since 2026-12-23. Above nought only in a run saved before that day, where it is the
 	 * depth an old Hollow was made with: 20 to 50 floors, shrinking by one a day.
 	 *
@@ -1855,7 +1863,8 @@ public:
 	 *
 	 * ADDED WHEN A DUNGEON IS MADE, to the city's own floor upgrades, so they are counted in `UpgradeFloors`: the
 	 * dungeon's timer grows with them and its hit does not, as the simulation's `_make_dungeon` adds the tree's floors
-	 * after the natural depth. A dungeon already standing keeps the floors it was made with.
+	 * after the natural depth. A dungeon already standing follows a change of them since 2026-12-31:
+	 * `UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades`.
 	 */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 FloorsTheTreeAdds = 0;
@@ -1882,9 +1891,20 @@ public:
 	 * IT REPLACES the owner's sentence of 2026-12-17, "So you can lower it down to 1 floor and it would still take 25
 	 * days to run": the walk's minimum is unchanged, and the floors now stop at the same half. `MakeDungeon` and
 	 * `MakeFallenCityDungeon` both ask it. NOT ASKED for a Cow Level (never lowered at all), a Rift or a Hollow (fixed
-	 * floors) or the Cataclysm boss dungeon. A dungeon already standing on a map keeps the floors it was made with.
+	 * floors) or the Cataclysm boss dungeon. A dungeon that stood on a map before that day with fewer keeps them.
 	 */
 	static int32 FewestFloorsFor(int32 StartingDepth);
+
+	/**
+	 * The floors a dungeon of this starting depth has under the upgrades held now: the empire tree's (`FloorsTheTreeAdds`)
+	 * and `City`'s own two, all together, never below `FewestFloorsFor`, and a Cow Level never below its own depth. No
+	 * city for a Fallen City's, which no city upgrade reaches. `MakeDungeon` asks it, and so does a standing dungeon when
+	 * the upgrades change. Not for a Rift, a Hollow or the Cataclysm boss dungeon, whose floors are fixed.
+	 */
+	int32 UpgradedFloors(int32 StartingDepth, ECataclysmDungeonSubType SubType, const FCataclysmCity* City) const;
+
+	/** The `WalkDays` a dungeon of this many floors on this city is made with; the tree's cuts are taken when it is read. */
+	static float WalkDaysAsMade(int32 Floors, ECataclysmDungeonSubType SubType, const FCataclysmCity& City);
 
 	/**
 	 * How many days it has been since a surge last fired.

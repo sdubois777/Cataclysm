@@ -10,6 +10,7 @@
 
 class ACataclysmPlayerCharacter;
 class ACataclysmPlayerState;
+class UCataclysmInventoryComponent;
 
 /**
  * One piece of the merchant's stock: an ordinary rolled item, sold with its rarity and contents unknown until it is
@@ -64,7 +65,7 @@ struct CATACLYSM_API FCataclysmMerchantSale
  * ONLY A CARRIED PIECE IS SOLD. A worn piece is never offered and cannot be named: `Sell` takes a cell of the bag. A
  * material, a gem or an empty cell is refused.
  *
- * THE BAG IS READ THROUGH THE INVENTORY COMPONENT'S OWN FUNCTIONS (`ItemAt`, `RemoveItemAt`, `SlotCount`), never its
+ * THE BAG IS READ THROUGH THE INVENTORY COMPONENT'S OWN FUNCTIONS (`ItemAt`, `RemoveItemAt`), never its
  * slot array, so the inventory tabs being planned (#2849) have one place to change.
  */
 UCLASS()
@@ -148,7 +149,6 @@ public:
 	/** More sentences the merchant says. */
 	static const TCHAR* NothingForSaleRefusal;
 	static const TCHAR* BoughtAlreadyRefusal;
-	static const TCHAR* BagFullRefusal;
 	static const TCHAR* NoGoldToPayRefusal;
 	static const TCHAR* NoSaleRefusal;
 
@@ -233,12 +233,15 @@ public:
 	/** Puts a sale at the front of the character's buy back list, and drops the oldest beyond `BuyBackKept`. */
 	static void RememberSale(ACataclysmPlayerState& State, const FCataclysmItem& Item, int64 Price);
 
+	/** "No room in the bag for Greatsword.", or that what lies beside `Bag` is put away first. */
+	static FString NoRoomRefusal(const FCataclysmItem& Item, const UCataclysmInventoryComponent* Bag = nullptr);
+
 private:
 	/** The player state of the character playing in `WorldContext`, or null. */
 	static ACataclysmPlayerState* StateIn(const UObject* WorldContext);
 
-	/** The refusals `Buy` and `BuyBack` share, after `RefusalNow`: a full bag, or less gold held than `Price`. */
-	static FString PaymentRefusal(const UObject* WorldContext, int64 Price);
+	/** The refusals `Buy` and `BuyBack` share, after `RefusalNow`: no room for `Item`, or less gold held than `Price`. */
+	static FString PaymentRefusal(const UObject* WorldContext, int64 Price, const FCataclysmItem& Item);
 
 	/**
 	 * Pays `Price`, then calls `Commit`, then puts `Item` in the bag; if the bag refuses it, calls `Undo` and gives the

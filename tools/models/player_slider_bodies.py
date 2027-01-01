@@ -17,7 +17,7 @@ IT WRITES, into `<folder>/game_places` (FILES), which lies outside every reposit
                                          TWELVE MATERIAL PLACES, `PlayerBodySkin_<Place>` (`player_skin_places.py`), the same on
                                          every level, so that the game does not draw skin a worn piece covers.
   <Face>/<Face>_L0.fbx .. _L3.fbx        that face's head (skin, eyes, teeth, lashes), one mesh a level, with the same four morph targets;
-                                         its skin under the neck fitting line is a place of its own behind them, `PlayerHeadSkin_Neck`.
+                                         its shoulder tops, neck and throat are a place of their own behind them, `PlayerHeadSkin_Neck`.
   <Sex>_<which>/<Sex>_<which>_L0.fbx     each of the five bodies alone, as it stands at that end: for whoever fits armour to them.
   slider_bodies.json                     every number.
 

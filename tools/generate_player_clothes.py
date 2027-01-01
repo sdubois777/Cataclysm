@@ -8,8 +8,9 @@ is our own work and goes into git. It takes away `/Game/Models/PlayerGear/Linen`
 asset it is asked to import over, a mesh's morph targets among them.
 
 WHAT IT MAKES
-  `/Game/Models/PlayerGear/M_Gear_Soft`                  cloth, rope and leather of every look; made once, taken as it is afterwards.
-                                                         One made before it had the parameter `Tint` gets its nodes anew.
+  `/Game/Models/PlayerGear/M_Gear_Soft`                  cloth, rope, leather and mail of every look; made once, taken as it is afterwards.
+                                                         One made before it had the parameters `Tint` and `Metal` gets its nodes anew.
+                                                         THE MASKS' BLUE IS METAL (times `Metal`, 1): mail is rings of iron. The linen's blue is 0.
   `/Game/Models/PlayerGear/Linen/SKM_Linen_<Piece>_<Sex>`  Shirt (with the cord), Trousers, Wraps; Man, Woman
   `/Game/PlayerBodies/Skin/T_Underclothes_Linen`         one colour, undyed linen: see "THE PAINTED UNDERCLOTHES" below
   `/Game/Models/PlayerGear/Linen/MI_Linen_<Piece>_<Sex>`  the look of one piece, in its one place `Gear_Soft`: that sex's pictures and the piece's `Tint`
@@ -68,6 +69,10 @@ FOLDER = "CATACLYSM_PLAYER_CLOTHES"
 GEAR = "/Game/Models/PlayerGear"
 ROOT = f"{GEAR}/Linen"
 SKELETON = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
+# THE EDITOR RUNS THIS FILE BY ITS PATH and does not put its folder on the search path.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gear_wear  # noqa: E402
+
 PARENT, SLOT = "M_Gear_Soft", "Gear_Soft"
 SEXES, PIECES = ("Man", "Woman"), ("Shirt", "Trousers", "Wraps")
 #: The four morph targets every mesh of a figure has.
@@ -80,6 +85,10 @@ SKIN = ("neck", "trunk", "hips", "upper arms", "forearms", "wrists", "hands", "t
 COVERS = {"Shirt": (("trunk",), ("neck", "upper arms", "hips")), "Trousers": (("hips", "thighs", "knees"), ()), "Wraps": ((), ("shins", "feet"))}
 #: The parent's colour parameter, and what each piece's look sets it to (linear): see "EACH PIECE HAS A TINT" above.
 TINT = "Tint"
+#: The parent's number that the Masks' blue is multiplied by to be the metal: 1. A look that is no metal anywhere needs none.
+METAL = "Metal"
+#: The parent's switch, off, and number by which a look's surface lies so many cm deeper than its mesh (`sunk`).
+DEEP, DEEPER = "Deep", "Deeper"
 TINTS = {"Shirt": (0.38, 0.27, 0.19), "Trousers": (0.84, 0.54, 0.44), "Wraps": (0.50, 0.39, 0.30)}
 #: The skins with painted underclothes, the picture they are given, its colour (linear), and the two places of a skin it goes into.
 SKINS = "/Game/PlayerBodies/Skin"
@@ -167,11 +176,38 @@ def pictures(fx, folder: pathlib.Path) -> dict:
     return made
 
 
+def soft_lacks(fx, look) -> list:
+    """The parameters the parent of the soft parts must have and has not."""
+    return ([] if TINT in [str(name) for name in fx.LIBRARY.get_vector_parameter_names(look)] else [f"the parameter {TINT}"]) \
+        + ([] if METAL in [str(name) for name in fx.LIBRARY.get_scalar_parameter_names(look)] else [f"the parameter {METAL}"]) + gear_wear.lacks(fx, look) \
+        + ([] if DEEP in [str(name) for name in fx.LIBRARY.get_static_switch_parameter_names(look)] else [f"the parameter {DEEP}"])
+
+
+def sunk(g):
+    """How far every corner of a look goes IN along its normal: `Deeper` cm where the switch `Deep` is on, and nothing at all where it is off. Only the covers
+    of a set's skin turn it on (`generate_player_gear.py`): covered skin lies close under the cloth and comes through it where a limb bends."""
+    deep = g.node(unreal.MaterialExpressionStaticSwitchParameter, parameter_name=DEEP, default_value=False)
+    far = g.times(g.node(unreal.MaterialExpressionScalarParameter, parameter_name=DEEPER, default_value=0.0), -1.0)
+    g.wire(g.times(g.node(unreal.MaterialExpressionVertexNormalWS), far), deep, "True")
+    g.wire(g.triple(0.0, 0.0, 0.0), deep, "False")
+    return deep
+
+
+def lie_deeper(fx, one, much: float) -> None:
+    """Turns `sunk` on for one look, and reads it back."""
+    fx.LIBRARY.set_material_instance_static_switch_parameter_value(one, DEEP, True)
+    fx.LIBRARY.set_material_instance_scalar_parameter_value(one, DEEPER, much)
+    took = fx.LIBRARY.get_material_instance_static_switch_parameter_value(one, DEEP), fx.LIBRARY.get_material_instance_scalar_parameter_value(one, DEEPER)
+    if not took[0] or abs(took[1] - much) > 0.0005:
+        fx.stop(f"PLAYER CLOTHES: {one.get_name()} did not take {DEEP} and {DEEPER} {much}: it has {took}")
+
+
 def soft(fx, made: dict):
     """The parent of every look's soft parts. One that is there is taken as it is: other looks may hang on it. One that is there
-    without the parameter `Tint` keeps its place and gets its nodes anew, so that what hangs on it goes on hanging."""
+    without the parameter `Tint`, `Metal` or `Deep`, or without those of `gear_wear.py`, keeps its place and gets its nodes anew, so that what hangs on it goes on hanging.
+    `made` {(the first sex, kind): picture} are what its three places read where a look says nothing."""
     look = fx.there(GEAR, PARENT)
-    if look is None or TINT not in [str(name) for name in fx.LIBRARY.get_vector_parameter_names(look)]:
+    if look is None or soft_lacks(fx, look):
         if look is None:
             look = fx.create(PARENT, GEAR, unreal.Material, unreal.MaterialFactoryNew())
         else:
@@ -184,13 +220,16 @@ def soft(fx, made: dict):
                              sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{how}")) for kind, how in PICTURES.items()}
         where = unreal.MaterialProperty
         tint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name=TINT, default_value=unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
-        for value, place in ((g.times(seen["Color"], tint), where.MP_BASE_COLOR), ((seen["Color"], "A"), where.MP_OPACITY_MASK), (seen["Normal"], where.MP_NORMAL),
-                             ((seen["Masks"], "R"), where.MP_AMBIENT_OCCLUSION), ((seen["Masks"], "G"), where.MP_ROUGHNESS), (g.number(0.25), where.MP_SPECULAR)):
+        metal = g.times((seen["Masks"], "B"), g.node(unreal.MaterialExpressionScalarParameter, parameter_name=METAL, default_value=1.0))
+        colour, rough, metal = gear_wear.laid_on(g, made[SEXES[0], "Masks"], True, g.times(seen["Color"], tint), (seen["Masks"], "G"), metal)
+        for value, place in ((colour, where.MP_BASE_COLOR), ((seen["Color"], "A"), where.MP_OPACITY_MASK), (seen["Normal"], where.MP_NORMAL),
+                             ((seen["Masks"], "R"), where.MP_AMBIENT_OCCLUSION), (rough, where.MP_ROUGHNESS), (g.number(0.25), where.MP_SPECULAR), (metal, where.MP_METALLIC),
+                             (sunk(g), where.MP_WORLD_POSITION_OFFSET)):
             g.out(value, place)
         fx.LIBRARY.recompile_material(look)
         fx.save(look)
     lacks = [flag for flag in ("used_with_skeletal_mesh", "used_with_morph_targets", "two_sided") if not look.get_editor_property(flag)]
-    lacks += [] if TINT in [str(name) for name in fx.LIBRARY.get_vector_parameter_names(look)] else [f"the parameter {TINT}"]
+    lacks += soft_lacks(fx, look)
     if lacks:
         fx.stop(f"PLAYER CLOTHES: {PARENT} is there and lacks {lacks}")
     return look

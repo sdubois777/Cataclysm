@@ -12,6 +12,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInterface.h"
 
 namespace CataclysmWhipRopeFile
@@ -456,7 +457,29 @@ TStaticArray<FVector, FCataclysmWhipRope::Pieces + 1> FCataclysmWhipRope::Seen(c
 // ---------------------------------------------------------------- the whip in a hand
 
 const FName UCataclysmWhipRopeComponent::Base(TEXT("Weapon_Whip"));
-const TCHAR* const UCataclysmWhipRopeComponent::MeshPath = TEXT("/Game/Models/Weapons/SK_Weapon_Whip.SK_Weapon_Whip");
+
+FString UCataclysmWhipRopeComponent::MeshPathFor(FName WornBase)
+{
+	FString Path = IsAWhip(WornBase) ? UCataclysmWeaponMeshes::AssetPathFor(UCataclysmWeaponMeshes::LoadTable(), WornBase) : FString();
+	Path.ReplaceInline(TEXT("SM_Weapon_"), TEXT("SK_Weapon_"), ESearchCase::CaseSensitive);
+	return Path;
+}
+
+TArray<FString> UCataclysmWhipRopeComponent::MeshPaths()
+{
+	TArray<FString> Paths;
+	if (const UDataTable* const Table = UCataclysmWeaponMeshes::LoadTable())
+	{
+		for (const FName& Each : Table->GetRowNames())
+		{
+			if (const FString Path = MeshPathFor(Each); !Path.IsEmpty())
+			{
+				Paths.AddUnique(Path);
+			}
+		}
+	}
+	return Paths;
+}
 
 bool UCataclysmWhipRopeComponent::IsAWhip(FName WornBase)
 {
@@ -496,17 +519,20 @@ UCataclysmWhipRopeComponent* UCataclysmWhipRopeComponent::In(const UStaticMeshCo
 	return nullptr;
 }
 
-void UCataclysmWhipRopeComponent::Dress(UStaticMeshComponent& Hand, bool bHoldsAWhip)
+void UCataclysmWhipRopeComponent::Dress(UStaticMeshComponent& Hand, FName WornBase)
 {
 	AActor* const Holder = Hand.GetOwner();
 	UCataclysmWhipRopeComponent* Whip = In(&Hand);
-	USkeletalMesh* const Model = bHoldsAWhip && Holder && Holder->GetWorld() ? Cast<USkeletalMesh>(FSoftObjectPath(MeshPath).TryLoad()) : nullptr;
+	const FString Path = Holder && Holder->GetWorld() ? MeshPathFor(WornBase) : FString();
+	USkeletalMesh* const Model = Path.IsEmpty() ? nullptr : Cast<USkeletalMesh>(FSoftObjectPath(Path).TryLoad());
 	const bool bRope = Model && Model->GetRefSkeleton().GetNum() == CataclysmWhipRopeFile::Bones;
-	if (Whip && !bRope)
+	// ANOTHER WHIP IS ANOTHER ROPE, laid down anew.
+	if (Whip && (!bRope || Whip->GetSkinnedAsset() != Model))
 	{
 		Whip->DestroyComponent();
+		Whip = nullptr;
 	}
-	else if (!Whip && bRope)
+	if (!Whip && bRope)
 	{
 		Whip = NewObject<UCataclysmWhipRopeComponent>(Holder);
 		Whip->SetupAttachment(&Hand);

@@ -14,13 +14,13 @@ import weapon_grip_pictures as pictures  # noqa: E402
 def test_the_weapons_it_photographs_draw_the_meshes_of_the_table():
     with (ROOT / "game" / "Data" / "WeaponMeshes.csv").open(encoding="utf-8", newline="") as file:
         meshes = {row["Name"]: row["Mesh"] for row in csv.DictReader(file)}
-    for base in pictures.MESHES:
+    for base in pictures.BASES:
         assert meshes[base] == pictures.path_of(base), f"{base} is not drawn with {pictures.path_of(base)}"
 
 
 def test_every_first_placement_says_how_the_weapon_lies():
     trials = pictures.first_trials()
-    assert {trial["base"] for trial in trials} == set(pictures.MESHES)
+    assert {trial["base"] for trial in trials} == set(pictures.BASES)
     for trial in trials:
         assert trial["hand"] in "RL" and trial["scale"] > 0 and len(trial["point"]) == 3
         assert ("turn" in trial) != ("lay" in trial), trial

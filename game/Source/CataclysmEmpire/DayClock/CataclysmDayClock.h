@@ -61,6 +61,14 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeonTimer
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 TimesResolved = 0;
+
+	/**
+	 * `DaysUntilResolve` and `ResolveDays` before `UCataclysmDayClock::ChangeDepth` rounded them to whole days, so twenty
+	 * points of the empire tree bought one by one end at the timer one change of twenty gives. NOT SAVED, and not counted
+	 * down: one the whole figure is no longer the rounding of is out of date and is not read.
+	 */
+	float ExactDaysUntilResolve = 0.0f;
+	float ExactResolveDays = 0.0f;
 };
 
 /**
@@ -361,6 +369,17 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Empire")
 	bool SetFloors(int32 DungeonId, int32 Floors);
+
+	/**
+	 * Gives a standing dungeon another depth AND THE TIMER THAT GOES WITH IT: as much longer or shorter as
+	 * `ResolveDaysFor` makes the new depth's, with the same share of it left. Both are whole days, at least one, so a
+	 * change never makes a dungeon bite before tomorrow. The share, as a city keeps its share of its maxima when the
+	 * empire tree changes (issue #2859), and of the days shown: the tree's days on top (`ResolveBonusDaysFor`) count in
+	 * what is left and in the whole. Until 2026-12-31 a standing dungeon's depth never changed.
+	 *
+	 * @return whether the clock knew that dungeon
+	 */
+	bool ChangeDepth(int32 DungeonId, int32 Floors);
 
 	/** The timer for a dungeon, or null if the clock does not know it. */
 	const FCataclysmDungeonTimer* FindTimer(int32 DungeonId) const;

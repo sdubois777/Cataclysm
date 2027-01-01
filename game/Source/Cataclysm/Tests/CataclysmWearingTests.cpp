@@ -9,6 +9,7 @@
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWearing.h"
 #include "Player/CataclysmPlayLoopLog.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * Tests for moving an item between the bag and what is worn. Issues #828, #831.
@@ -73,13 +74,10 @@ namespace CataclysmWearingTest
 		return Item;
 	}
 
-	/** Fills every free carried slot, so the bag is exactly full. */
+	/** Fills every free cell, so the bag is exactly full. */
 	void FillTheBag(FCarriedAndWorn& Character)
 	{
-		while (!Character.Inventory->IsFull())
-		{
-			Character.Inventory->AddItem(Of(BootsBase));
-		}
+		CataclysmTestBag::Fill(*Character.Inventory);
 	}
 }
 
@@ -142,16 +140,20 @@ bool FCataclysmWearingSwapsIntoTheBag::RunTest(const FString& Parameters)
 
 	Character.Inventory->AddItem(Of(HelmBase, 9));
 	FillTheBag(Character);
-	TestTrue(TEXT("the bag is full"), Character.Inventory->IsFull());
+	TestTrue(TEXT("the bag is full"), CataclysmTestBag::IsFull(*Character.Inventory));
 
 	const int32 Before = Character.Everything();
 	const int32 Second = 0;   // the second helm went into the first free slot
+	const int32 Changes = Character.Inventory->ChangeCount();
 
 	const ECataclysmWearResult Result = UCataclysmWearing::WearFromCarried(
 		Character.Inventory, Character.Equipment, Second, Went);
 
 	TestTrue(TEXT("the swap happens even with a full bag"),
 		Result == ECataclysmWearResult::Swapped);
+
+	// THE BAG CHANGES ONCE, AND THE RECORD IS WRITTEN AS IT DOES: two changes would write one that holds the helm nowhere.
+	TestEqual(TEXT("in one change of the bag"), Character.Inventory->ChangeCount(), Changes + 1);
 	TestEqual(TEXT("and nothing was destroyed"),
 		Character.Everything(), Before);
 
@@ -183,19 +185,19 @@ bool FCataclysmWearingRefusesRatherThanLosing::RunTest(const FString& Parameters
 	const int32 Sword = Character.Inventory->AddItem(Of(OneHandedBase));
 	UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
 									   Sword, Went);
-	const int32 Dagger = Character.Inventory->AddItem(Of(OtherOneHandedBase));
+	const int32 Shield = Character.Inventory->AddItem(Of(TEXT("Weapon_Shield")));
 	UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
-									   Dagger, Went);
+									   Shield, Went);
 	TestEqual(TEXT("both hands are full"), Character.Equipment->NumEquipped(), 2);
 
-	const int32 Greatsword = Character.Inventory->AddItem(Of(TwoHandedBase));
+	const int32 Staff = Character.Inventory->AddItem(Of(TEXT("Weapon_Staff")));
 	FillTheBag(Character);
 
 	const int32 Before = Character.Everything();
 	const int32 WornBefore = Character.Equipment->NumEquipped();
 
 	const ECataclysmWearResult Result = UCataclysmWearing::WearFromCarried(
-		Character.Inventory, Character.Equipment, Greatsword, Went);
+		Character.Inventory, Character.Equipment, Staff, Went);
 
 	TestTrue(TEXT("it is refused"),
 		Result == ECataclysmWearResult::NoRoomInTheBag);
@@ -204,11 +206,11 @@ bool FCataclysmWearingRefusesRatherThanLosing::RunTest(const FString& Parameters
 	TestEqual(TEXT("and nothing was even moved"),
 		Character.Equipment->NumEquipped(), WornBefore);
 
-	const FCataclysmItem* StillCarried = Character.Inventory->ItemAt(Greatsword);
-	if (TestNotNull(TEXT("the greatsword is still in the bag"), StillCarried))
+	const FCataclysmItem* StillCarried = Character.Inventory->ItemAt(Staff);
+	if (TestNotNull(TEXT("the staff is still in the bag"), StillCarried))
 	{
 		TestEqual(TEXT("in the slot it was in"),
-			StillCarried->Base, FName(TwoHandedBase));
+			StillCarried->Base, FName(TEXT("Weapon_Staff")));
 	}
 
 	return true;
@@ -232,7 +234,10 @@ bool FCataclysmWearingTwoHandedWithRoom::RunTest(const FString& Parameters)
 	UCataclysmWearing::WearFromCarried(Character.Inventory, Character.Equipment,
 									   Dagger, Went);
 
+	// ON A FULL BAG: the greatsword's own twelve cells are the room, and the sword and the dagger need six.
 	const int32 Greatsword = Character.Inventory->AddItem(Of(TwoHandedBase));
+	FillTheBag(Character);
+	const int32 CarriedBefore = Character.Inventory->NumItems();
 	const int32 Before = Character.Everything();
 
 	const ECataclysmWearResult Result = UCataclysmWearing::WearFromCarried(
@@ -244,7 +249,7 @@ bool FCataclysmWearingTwoHandedWithRoom::RunTest(const FString& Parameters)
 		Character.Everything(), Before);
 	TestEqual(TEXT("one weapon is worn"), Character.Equipment->NumEquipped(), 1);
 	TestEqual(TEXT("and both the others are carried"),
-		Character.Inventory->NumItems(), 2);
+		Character.Inventory->NumItems(), CarriedBefore + 1);
 
 	return true;
 }
@@ -695,7 +700,7 @@ bool FCataclysmWearingPicksUpAndPutsDown::RunTest(const FString& Parameters)
 
 	// PUTTING IT BACK WHERE IT CAME FROM IS HOW A PLAYER CANCELS.
 	TestEqual(TEXT("putting it back down where it came from succeeds"),
-		UCataclysmWearing::PutDownCarried(Character.Inventory, Where),
+		UCataclysmWearing::PutDownCarried(Character.Inventory, FIntPoint(0, 0)),
 		ECataclysmWearResult::PutDown);
 	TestFalse(TEXT("nothing is held afterwards"),
 		Character.Inventory->IsHolding());
@@ -720,36 +725,40 @@ bool FCataclysmWearingExchangesTwoSlots::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmWearingTest;
 
+	// A HELM AT 0,0 AND BOOTS UNDER IT AT 0,2, two cells by two each.
 	FCarriedAndWorn Character;
-	const int32 First = Character.Inventory->AddItem(Of(HelmBase));
-	const int32 Second = Character.Inventory->AddItem(Of(BootsBase));
+	UCataclysmInventoryComponent& Bag = *Character.Inventory;
+	const int32 Helm = Bag.AddItem(Of(HelmBase));
+	const int32 Boots = Bag.AddItem(Of(BootsBase));
 	const int32 Before = Character.Everything();
 
-	UCataclysmWearing::PickUpCarried(Character.Inventory, First);
-	TestEqual(TEXT("putting it on an occupied cell is an exchange"),
-		UCataclysmWearing::PutDownCarried(Character.Inventory, Second),
-		ECataclysmWearResult::Exchanged);
+	UCataclysmWearing::PickUpCarried(&Bag, Helm);
+	TestEqual(TEXT("putting it half over the boots is an exchange"),
+		UCataclysmWearing::PutDownCarried(&Bag, FIntPoint(0, 1)), ECataclysmWearResult::Exchanged);
+	TestEqual(TEXT("the helm lies where it was put"), Bag.PieceAt(FIntPoint(0, 1)), Helm);
+	TestEqual(TEXT("and the boots are held next"), Bag.HeldSlot(), Boots);
+	TestEqual(TEXT("in a place of their own, the first free one: they are in the bag all the while"),
+		Bag.PieceAt(FIntPoint(0, 3)), Boots);
+	TestEqual(TEXT("and the character has exactly what it had"), Character.Everything(), Before);
 
-	// AN EXCHANGE AND NOT A REFUSAL, which is what makes the grid rearrangeable
-	// at all, and neither piece went anywhere but into the other's cell.
-	const FCataclysmItem* NowFirst = Character.Inventory->ItemAt(First);
-	const FCataclysmItem* NowSecond = Character.Inventory->ItemAt(Second);
-	TestTrue(TEXT("the boots are where the helm was"),
-		NowFirst != nullptr && NowFirst->Base == FName(BootsBase));
-	TestTrue(TEXT("the helm is where the boots were"),
-		NowSecond != nullptr && NowSecond->Base == FName(HelmBase));
-	TestFalse(TEXT("nothing is held afterwards"),
-		Character.Inventory->IsHolding());
-	TestEqual(TEXT("and the character has exactly what it had"),
-		Character.Everything(), Before);
+	TestEqual(TEXT("an empty place is a plain put down"),
+		UCataclysmWearing::PutDownCarried(&Bag, FIntPoint(18, 10)), ECataclysmWearResult::PutDown);
+	TestFalse(TEXT("nothing is held after it"), Bag.IsHolding());
+	TestEqual(TEXT("the boots lie in the last corner"), Bag.PieceAt(FIntPoint(19, 11)), Boots);
 
-	// AN EMPTY CELL IS A PLAIN PUT DOWN.
-	const int32 Empty = Character.Inventory->FirstFreeSlot();
-	UCataclysmWearing::PickUpCarried(Character.Inventory, First);
-	TestEqual(TEXT("putting it on an empty cell is not an exchange"),
-		UCataclysmWearing::PutDownCarried(Character.Inventory, Empty),
-		ECataclysmWearResult::PutDown);
-	TestEqual(TEXT("and still nothing was lost"), Character.Everything(), Before);
+	// WHAT DOES NOT FIT IS REFUSED AND STAYS HELD: half outside, and over two pieces at once.
+	UCataclysmWearing::PickUpCarried(&Bag, Boots);
+	TestEqual(TEXT("half outside the bag is refused"),
+		UCataclysmWearing::PutDownCarried(&Bag, FIntPoint(19, 5)), ECataclysmWearResult::DoesNotFitThere);
+	TestEqual(TEXT("and the boots are still held"), Bag.HeldSlot(), Boots);
+	UCataclysmWearing::ReleaseHeld(&Bag);
+	const int32 Gloves = Bag.AddItem(Of(TEXT("Gloves_Gauntlets")));
+	int32 Other = INDEX_NONE;
+	TestTrue(TEXT("set-up: the gauntlets lie to the right of the helm"), Gloves != INDEX_NONE && Bag.PutAt(Gloves, FIntPoint(2, 1), Other));
+	UCataclysmWearing::PickUpCarried(&Bag, Boots);
+	TestEqual(TEXT("over the helm and the gauntlets at once is refused"),
+		UCataclysmWearing::PutDownCarried(&Bag, FIntPoint(1, 1)), ECataclysmWearResult::DoesNotFitThere);
+	TestEqual(TEXT("and still nothing was lost"), Character.Everything(), Before + 1);
 
 	return true;
 }
@@ -764,10 +773,11 @@ bool FCataclysmWearingCursorRefusals::RunTest(const FString& Parameters)
 
 	FCarriedAndWorn Character;
 	const int32 Where = Character.Inventory->AddItem(Of(HelmBase));
-	const int32 Empty = Character.Inventory->FirstFreeSlot();
+	const int32 Empty = Character.Inventory->AddItem(Of(BootsBase));
+	Character.Inventory->RemoveItemAt(Empty);
 
 	TestEqual(TEXT("putting down with nothing held is refused"),
-		UCataclysmWearing::PutDownCarried(Character.Inventory, Where),
+		UCataclysmWearing::PutDownCarried(Character.Inventory, FIntPoint(0, 0)),
 		ECataclysmWearResult::NothingHeld);
 
 	TestEqual(TEXT("picking up an empty cell is refused"),
@@ -795,7 +805,7 @@ bool FCataclysmWearingCursorRefusals::RunTest(const FString& Parameters)
 		UCataclysmWearing::PickUpCarried(nullptr, 0),
 		ECataclysmWearResult::NothingToWorkWith);
 	TestEqual(TEXT("and so is putting down without one"),
-		UCataclysmWearing::PutDownCarried(nullptr, 0),
+		UCataclysmWearing::PutDownCarried(nullptr, FIntPoint(0, 0)),
 		ECataclysmWearResult::NothingToWorkWith);
 
 	return true;
@@ -907,7 +917,7 @@ bool FCataclysmWearingCursorLosesNothing::RunTest(const FString& Parameters)
 		const int32 Target = (Step * 7 + 3) % Slots;
 		if (Character.Inventory->IsHolding())
 		{
-			UCataclysmWearing::PutDownCarried(Character.Inventory, Target);
+			UCataclysmWearing::PutDownCarried(Character.Inventory, FIntPoint(Step * 7 % 20, Step * 5 % 12));
 		}
 		else
 		{
@@ -928,6 +938,145 @@ bool FCataclysmWearingCursorLosesNothing::RunTest(const FString& Parameters)
 			Now != nullptr && *Now == Each.Value);
 	}
 
+	return true;
+}
+
+/**
+ * Six hundred random steps -- picking up, lifting, putting down, wearing, taking off, sorting, dropping, being handed a piece on a
+ * full bag, saving and loading -- and after each every piece ever made is in exactly one place, and no two lie on one cell.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWearingRandomSteps,
+	"Cataclysm.Wearing.InSixHundredRandomStepsNoPieceIsLostDoubledOrOnAnothersCells",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWearingRandomSteps::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmWearingTest;
+
+	const UDataTable* Table = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("the table of bases"), Table))
+	{
+		return false;
+	}
+	const TArray<FName> Bases = Table->GetRowNames();
+	FRandomStream Random(20261231);
+	FCarriedAndWorn Character;
+	UCataclysmInventoryComponent& Bag = *Character.Inventory;
+
+	// EACH PIECE HAS A NUMBER, kept in its residue, which nothing here changes.
+	int32 Made = 0;
+	const auto NumberOf = [](const FCataclysmItem& Item) { return FMath::RoundToInt32(Item.Residue * 1000.0f); };
+	const auto Make = [&]
+	{
+		FCataclysmItem Item;
+		Item.Base = Bases[Random.RandRange(0, Bases.Num() - 1)];
+		Item.Residue = ++Made / 1000.0f;
+		return Item;
+	};
+	TArray<int32> OnTheFloor;
+	int32 MostBeside = 0;
+	int32 Worn = 0;
+	int32 Refused = 0;
+	int32 Moved = 0;
+
+	for (int32 Step = 0; Step < 600; ++Step)
+	{
+		const int32 Slot = Random.RandRange(0, FMath::Max(0, Bag.GetSlots().Num() - 1));
+		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+		const int32 What = Random.RandRange(0, 19);
+		if (What < 7)
+		{
+			const FCataclysmItem Found = Make();
+			if (Bag.AddItem(Found) == INDEX_NONE)
+			{
+				OnTheFloor.Add(NumberOf(Found));
+				++Refused;
+			}
+		}
+		else if (What < 12)
+		{
+			const FIntPoint Corner(Random.RandRange(-1, 19), Random.RandRange(-1, 11));
+			const ECataclysmWearResult Result = Bag.IsHolding() ? UCataclysmWearing::PutDownCarried(&Bag, Corner)
+																: UCataclysmWearing::PickUpCarried(&Bag, Slot);
+			Moved += Result == ECataclysmWearResult::PutDown || Result == ECataclysmWearResult::Exchanged ? 1 : 0;
+		}
+		else if (What < 15)
+		{
+			const ECataclysmWearResult Result = UCataclysmWearing::WearFromCarried(&Bag, Character.Equipment, Slot, Went, true);
+			Worn += Result == ECataclysmWearResult::Worn || Result == ECataclysmWearResult::Swapped ? 1 : 0;
+		}
+		else if (What == 15)
+		{
+			UCataclysmWearing::TakeOffInto(&Bag, Character.Equipment,
+										   static_cast<ECataclysmGearSlot>(Random.RandRange(0, static_cast<int32>(ECataclysmGearSlot::Count) - 1)));
+		}
+		else if (What == 16)
+		{
+			Bag.Sort();
+		}
+		else if (What == 17)
+		{
+			if (const FCataclysmItem* Leaving = Bag.ItemAt(Slot))
+			{
+				OnTheFloor.Add(NumberOf(*Leaving));
+				Bag.RemoveItemAt(Slot);
+			}
+		}
+		else if (What == 18 && Step % 3 == 0)
+		{
+			Bag.Stow(Make());
+		}
+		else
+		{
+			const TArray<FCataclysmCarriedSlot> Saved = Bag.GetSlots();
+			Bag.RestoreSlots(Saved);
+		}
+		MostBeside = FMath::Max(MostBeside, Bag.NumBeside());
+
+		// EVERY PIECE ONCE, AND EVERY CELL HELD BY ONE.
+		TArray<int32> Found = OnTheFloor;
+		TMap<FIntPoint, int32> Cells;
+		bool bGood = true;
+		for (int32 Each = 0; Each < Bag.GetSlots().Num(); ++Each)
+		{
+			const FCataclysmCarriedSlot& Carried = Bag.GetSlots()[Each];
+			if (UCataclysmInventoryComponent::SlotIsEmpty(Carried.Item))
+			{
+				continue;
+			}
+			Found.Add(NumberOf(Carried.Item));
+			const FIntPoint Size = UCataclysmInventoryComponent::CellsOf(Carried.Item);
+			for (int32 Cell = 0; !Bag.IsBeside(Each) && Cell < Size.X * Size.Y; ++Cell)
+			{
+				const FIntPoint At(Carried.Column + Cell % Size.X, Carried.Row + Cell / Size.X);
+				bGood = bGood && At.X >= 0 && At.X < 20 && At.Y >= 0 && At.Y < 12 && !Cells.Contains(At) && Bag.PieceAt(At) == Each;
+				Cells.Add(At, Each);
+			}
+		}
+		for (const ECataclysmGearSlot GearSlot : UCataclysmGearSlots::AllSlots())
+		{
+			if (const FCataclysmItem* On = Character.Equipment->EquippedAt(GearSlot))
+			{
+				Found.Add(NumberOf(*On));
+			}
+		}
+		Found.Sort();
+		bGood = bGood && Found.Num() == Made && Cells.Num() == Bag.NumCellsUsed();
+		for (int32 Each = 0; bGood && Each < Found.Num(); ++Each)
+		{
+			bGood = Found[Each] == Each + 1;
+		}
+		if (!TestTrue(FString::Printf(TEXT("after step %d (kind %d): %d pieces made, %d found, each once, no two on one cell"), Step, What,
+									  Made, Found.Num()), bGood))
+		{
+			return false;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("RANDOM BAG: %d pieces made, %d worn, %d put down by hand, %d refused, at most %d beside the bag"), Made, Worn,
+							Moved, Refused, MostBeside));
+
+	// CONTROL: the steps did meet what they are here for.
+	TestTrue(TEXT("CONTROL: pieces were worn, moved, refused and stood beside the bag"), Worn > 20 && Moved > 10 && Refused > 5 && MostBeside > 0);
 	return true;
 }
 

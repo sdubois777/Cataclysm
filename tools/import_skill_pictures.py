@@ -40,8 +40,9 @@ def stop(why: str) -> None:
     raise SystemExit(1)
 
 
-def bring(name: str, file: pathlib.Path, folder: str = FOLDER) -> None:
-    """One picture into one asset, with `SETTINGS`. The items' pictures come in by it too (`import_item_pictures.py`)."""
+def bring(name: str, file: pathlib.Path, folder: str = FOLDER, size: tuple[int, int] = (skill_pictures.SIZE, skill_pictures.SIZE),
+          other: dict | None = None) -> None:
+    """One picture into one asset, with `SETTINGS`. The items' and the inventory's come in by it too; `other` settings go before."""
     task = unreal.AssetImportTask()
     for key, value in {"filename": str(file), "destination_path": folder, "destination_name": name,
                        "automated": True, "replace_existing": True, "save": False}.items():
@@ -50,9 +51,9 @@ def bring(name: str, file: pathlib.Path, folder: str = FOLDER) -> None:
     texture = unreal.EditorAssetLibrary.load_asset(f"{folder}/{name}")
     if not isinstance(texture, unreal.Texture2D):
         stop(f"{file} was not imported")
-    if (texture.blueprint_get_size_x(), texture.blueprint_get_size_y()) != (skill_pictures.SIZE, skill_pictures.SIZE):
+    if (texture.blueprint_get_size_x(), texture.blueprint_get_size_y()) != size:
         stop(f"{name} has {texture.blueprint_get_size_x()} by {texture.blueprint_get_size_y()} dots")
-    for key, value in SETTINGS.items():
+    for key, value in {**SETTINGS, **(other or {})}.items():
         texture.set_editor_property(key, value)
         if texture.get_editor_property(key) != value:
             stop(f"{name}: {key} did not take the value {value!r}")

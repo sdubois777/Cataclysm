@@ -969,7 +969,8 @@ bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		// THE MOUSE BUTTONS. A press acts only where the running game's would: a left press on a skill box on the
 		// heads-up bar opens the skill screen on that key, as `Input_MoveToCursorStarted` does, asked first for the
 		// reason it gives; a press on the open inventory is the inventory's (`CursorIsOverInterface`, as
-		// `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask). A press anywhere else is taken and does nothing,
+		// `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask), and so is a left press anywhere while a piece is on
+		// the cursor, which drops it. A press anywhere else is taken and does nothing,
 		// so a click on the world while paused moves nothing and attacks nothing.
 		//
 		// A RELEASE GOES ON TO THE ENGINE, which counts the keys that are down and starts nothing on one coming up. Until
@@ -990,7 +991,7 @@ bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 				{
 					OpenSkillAssignmentOn(Box);
 				}
-				else if (IsTheInventoryScreenOpen() && CursorIsOverInterface())
+				else if (IsTheInventoryScreenOpen() && (CursorIsOverInterface() || (bLeft && HoldsAPieceOnTheCursor())))
 				{
 					if (bLeft)
 					{
@@ -2327,6 +2328,24 @@ bool ACataclysmPlayerController::CursorIsOverInterface() const
 	return InventoryScreen->CursorIsOverPanel(FVector2D(X, Y));
 }
 
+bool ACataclysmPlayerController::HoldsAPieceOnTheCursor() const
+{
+	const ACataclysmPlayerCharacter* const Holder = IsTheInventoryScreenOpen() ? Cast<ACataclysmPlayerCharacter>(GetPawn()) : nullptr;
+	return Holder && Holder->GetInventory() && Holder->GetInventory()->IsHolding();
+}
+
+ECataclysmWearResult ACataclysmPlayerController::LetGoOfThePiece(ACataclysmPlayerCharacter& Holder)
+{
+	// ON THE PANEL BUT ON NO CELL AND NO SLOT, a press that missed by a little: it must not throw a piece away.
+	UCataclysmInventoryComponent* const Bag = Holder.GetInventory();
+	const ECataclysmWearResult Result = CursorIsOverInterface()
+		? ECataclysmWearResult::DoesNotFitThere
+		: UCataclysmWearing::DropCarried(Bag, Bag ? Bag->HeldSlot() : INDEX_NONE, GetWorld(),
+										 UCataclysmDropSpawner::DropSpotInFrontOf(Holder));
+	ReportInventoryPress(Result);
+	return Result;
+}
+
 bool ACataclysmPlayerController::InventoryPressTarget(
 	FVector2D& OutPoint, ACataclysmPlayerCharacter*& OutWearer) const
 {
@@ -2354,13 +2373,24 @@ bool ACataclysmPlayerController::InventoryPressTarget(
 	return true;
 }
 
-void ACataclysmPlayerController::ReportInventoryPress(
-	ECataclysmWearResult Result) const
+void ACataclysmPlayerController::ReportInventoryPress(ECataclysmWearResult Result) const
 {
+	ReportInventoryPress(Result, INDEX_NONE, ECataclysmGearSlot::Count);
+}
+
+void ACataclysmPlayerController::ReportInventoryPress(
+	ECataclysmWearResult Result, int32 CarriedSlot, ECataclysmGearSlot GearSlot) const
+{
+	// NO ROOM FOR WHAT? Nothing moved, so the same question gives the piece the press was refused for.
+	const ACataclysmPlayerCharacter* Wearer = Cast<ACataclysmPlayerCharacter>(GetPawn());
+	const FString WithoutRoom = Wearer && Result == ECataclysmWearResult::NoRoomInTheBag
+		? UCataclysmWearing::NameOfWhatHasNoRoom(Wearer->GetInventory(), Wearer->GetEquipment(), CarriedSlot, GearSlot)
+		: FString();
+
 	// THE SCREEN'S LINE DECIDES WHAT IS SAID, and the log says the same. Issue
 	// #837, slice 3. A press that did what was asked takes the last line away,
 	// so a refusal is never left up beside the change that followed it.
-	const FString Line = UCataclysmInventoryScreen::PressLineFor(Result);
+	const FString Line = UCataclysmInventoryScreen::PressLineFor(Result, WithoutRoom);
 	if (!Line.IsEmpty())
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("%s"), *Line);
@@ -2409,17 +2439,31 @@ void ACataclysmPlayerController::PressOnTheInventoryScreen()
 		return;
 	}
 
-	// THE CARRIED GRID FIRST. The two panels cannot overlap, so the order only
-	// decides which is asked first and not which answers.
+	// THE SORT BUTTON. Issue #1191. What is on the cursor goes back into the bag with the rest.
+	if (InventoryScreen->SortUnderCursor(Point))
+	{
+		if (Bag)
+		{
+			const UWorld* World = GetWorld();
+			InventoryScreen->ShowPressLine(UCataclysmInventoryScreen::SortLineFor(Bag->Sort()), World ? World->GetTimeSeconds() : 0.0);
+		}
+		return;
+	}
+
+	// ONE BUTTON, TWO HALVES OF ONE GESTURE. Holding something, a press on the grid puts it down on the cells shown under it, and
+	// holding nothing, a press lifts the piece under the cursor. The two halves ask different things: a cell, and a piece.
+	const FCataclysmItem* Held = Bag && Bag->IsHolding() ? Bag->ItemAt(Bag->HeldSlot()) : nullptr;
+	FIntPoint Corner(INDEX_NONE, INDEX_NONE);
+	if (Held && InventoryScreen->LandingCornerUnderCursor(Point, *Held, Corner))
+	{
+		ReportInventoryPress(UCataclysmWearing::PutDownCarried(Bag, Corner));
+		return;
+	}
 	const int32 Carried = InventoryScreen->CarriedSlotUnderCursor(Point);
 	if (Carried != INDEX_NONE)
 	{
-		// ONE BUTTON, TWO HALVES OF ONE GESTURE. Holding nothing, a press picks
-		// up; holding something, the same press puts it down, exchanging with
-		// whatever is in the cell. Pressing the cell it came from puts it back.
-		ReportInventoryPress(Bag && Bag->IsHolding()
-			? UCataclysmWearing::PutDownCarried(Bag, Carried)
-			: UCataclysmWearing::PickUpCarried(Bag, Carried));
+		// SAID, when something is held already: only a piece beside the bag can be pressed then.
+		ReportInventoryPress(UCataclysmWearing::PickUpCarried(Bag, Carried));
 		return;
 	}
 
@@ -2443,17 +2487,17 @@ void ACataclysmPlayerController::PressOnTheInventoryScreen()
 				AskBeforeWearing(Wearer, HeldCell, Worn);
 				return;
 			}
-			ReportInventoryPress(Result);
+			ReportInventoryPress(Result, HeldCell, Worn);
 			return;
 		}
 
 		// HOLDING NOTHING, A WORN PIECE COMES OFF ONTO THE CURSOR.
 		ReportInventoryPress(UCataclysmWearing::PickUpWorn(
-			Bag, Wearer->GetEquipment(), Worn));
+			Bag, Wearer->GetEquipment(), Worn), INDEX_NONE, Worn);
 		return;
 	}
 
-	// A PRESS ON NEITHER PANEL WHILE HOLDING SOMETHING IS THE DROP GESTURE, and
+	// A PRESS BESIDE THE PANEL WHILE HOLDING SOMETHING IS THE DROP GESTURE, and
 	// it is the only way an item leaves the bag without going onto the body.
 	// docs/Cataclysm_GDD_v2.md gives this game no town portal, so a player who
 	// fills the bag part way down a dungeon cannot leave, sell or destroy
@@ -2469,9 +2513,7 @@ void ACataclysmPlayerController::PressOnTheInventoryScreen()
 	// The item lands within reach and can be picked straight back up.
 	if (Bag && Bag->IsHolding())
 	{
-		ReportInventoryPress(UCataclysmWearing::DropCarried(
-			Bag, Bag->HeldSlot(), GetWorld(),
-			UCataclysmDropSpawner::DropSpotInFrontOf(*Wearer)));
+		LetGoOfThePiece(*Wearer);
 		return;
 	}
 
@@ -2498,7 +2540,7 @@ ECataclysmWearResult ACataclysmPlayerController::RightPressOnCarriedCell(ACatacl
 		AskBeforeWearing(Wearer, Carried, ECataclysmGearSlot::Count);
 		return Result;
 	}
-	ReportInventoryPress(Result);
+	ReportInventoryPress(Result, Carried, ECataclysmGearSlot::Count);
 	return Result;
 }
 
@@ -2529,7 +2571,7 @@ void ACataclysmPlayerController::RightPressOnTheInventoryScreen()
 	if (Worn != ECataclysmGearSlot::Count)
 	{
 		ReportInventoryPress(UCataclysmWearing::TakeOffInto(
-			Wearer->GetInventory(), Wearer->GetEquipment(), Worn));
+			Wearer->GetInventory(), Wearer->GetEquipment(), Worn), INDEX_NONE, Worn);
 		return;
 	}
 
@@ -2599,7 +2641,8 @@ void ACataclysmPlayerController::Input_MoveToCursorStarted()
 		}
 	}
 
-	bPressBeganOnInterface = CursorIsOverInterface();
+	// WITH A PIECE ON THE CURSOR A PRESS ANYWHERE IS THE INVENTORY'S: beside the panel it drops the piece, and nobody walks there.
+	bPressBeganOnInterface = CursorIsOverInterface() || HoldsAPieceOnTheCursor();
 	if (bPressBeganOnInterface)
 	{
 		// IT IS NOT A MOVE ORDER, AND SINCE ISSUE #831 IT IS NOT NOTHING
@@ -3074,7 +3117,7 @@ void ACataclysmPlayerController::AskBeforeWearing(ACataclysmPlayerCharacter* Wea
 				return;
 			}
 			ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
-			Controller->ReportInventoryPress(Now->WearPastTheThreshold(CarriedSlot, &AskedAbout, Went, Into));
+			Controller->ReportInventoryPress(Now->WearPastTheThreshold(CarriedSlot, &AskedAbout, Went, Into), CarriedSlot, Into);
 		});
 	if (!Panel->IsInViewport())
 	{
@@ -3561,13 +3604,15 @@ bool ACataclysmPlayerController::TakeDrop(ACataclysmDroppedItem* Drop)
 		return false;
 	}
 
-	// FULL. Said out loud rather than silently ignored, because from the
+	// NO ROOM FOR IT, or pieces beside the bag. Said out loud rather than silently ignored, because from the
 	// player's side a click that does nothing is indistinguishable from a click
-	// that missed. The real answer is a message on screen, which needs the
-	// designed interface and is issue #49.
-	UE_LOG(LogCataclysm, Warning,
-		   TEXT("Inventory full at %d slots, so '%s' stays on the floor."),
-		   UCataclysmInventoryComponent::SlotCount, *Drop->DisplayName);
+	// that missed.
+	const FString Line = UCataclysmWearing::NoRoomLine(Drop->DisplayName, Inventory);
+	UE_LOG(LogCataclysm, Log, TEXT("%s"), *Line);
+	if (ACataclysmPlayerCharacter* Taker = Cast<ACataclysmPlayerCharacter>(ControlledPawn))
+	{
+		Taker->PostNotice(Line);
+	}
 	return false;
 }
 

@@ -38,6 +38,7 @@
 #include "Save/CataclysmSaveWriter.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmTestBag.h"
 
 /**
  * The respec of the class passives and of the attribute points, each paid for in days of the run: `FCataclysmBuildRespec`
@@ -560,10 +561,7 @@ bool FCataclysmRespecFullBagTest::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	Equipment->EquipInto(Of(TEXT("Weapon_Greatsword")), ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
 	Equipment->EquipInto(Of(TEXT("Weapon_Greataxe")), ECataclysmGearSlot::Weapon2, Removed, AlsoRemoved);
-	while (!Bag->IsFull())
-	{
-		Bag->AddItem(Of(TEXT("Boots_Sabatons")));
-	}
+	CataclysmTestBag::Fill(*Bag);
 	const auto SecondHand = [Equipment]()
 	{
 		const FCataclysmItem* Item = Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);

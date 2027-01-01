@@ -2067,6 +2067,8 @@ bool FCataclysmFloorBriefRealDungeonTest::RunTest(const FString& Parameters)
 	// half of this test is not weakened by emptying the floor.
 	const int32 Floors = 4;
 	Run->Dungeons[0].Floors = Floors;
+	// AND AS MANY ROLLED: a dungeon left standing is worked out again from its roll.
+	Run->Dungeons[0].FloorsRolled = Floors;
 	Mode->EnemyScale = 0.0f;
 
 	struct FCase

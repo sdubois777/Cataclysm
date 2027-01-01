@@ -20,7 +20,7 @@ sentence goes away.
 
 THE BORDER IS NOW BUILT, and the last test in this file pins the engine's
 thickness to what the document says, read out of the C++ as text — the same
-arrangement `tools/tests/test_carried_inventory_is_forty_eight_slots.py` uses,
+arrangement `tools/tests/test_the_carried_bag_is_twenty_by_twelve_cells.py` uses,
 and for the same reason: continuous integration compiles no C++, so an assertion
 beside the constant would never run on a pull request.
 
@@ -80,31 +80,16 @@ def test_crafting_materials_stack_and_gear_does_not(document) -> None:
     """Issue #717. Both halves matter: a stacking rule that quietly covered gear
     would merge two items that carry different affixes."""
     assert ("Crafting materials stack, and every material of one kind takes one "
-            "slot however many are held.") in document, (
+            "place in its tab however many are held.") in document, (
         "docs/Cataclysm_GDD_v2.md no longer says crafting materials stack. A "
-        "Cataclysm Boss averages 24 materials and the carried inventory is 48 "
-        "slots, so without stacking one kill could fill half the bag with dust. "
+        "Cataclysm Boss averages 24 materials, so without stacking one kill could "
+        "fill its tab with dust. "
         "Decided by the project owner on 2026-08-19. Issue #717.")
 
     assert "Gear does not stack, and cannot." in document, (
         "docs/Cataclysm_GDD_v2.md no longer rules out stacking gear. Two items "
         "of the same base carry different affixes, upgrade levels, sockets and "
         "residue, so there is no sense in which they are the same thing.")
-
-
-def test_the_one_item_one_slot_rule_survives_the_stacking_exception(
-        document) -> None:
-    """The stacking rule is an exception to a rule that has to still be there.
-
-    `tools/tests/test_carried_inventory_is_forty_eight_slots.py` checks the 48
-    and what may not increase it. This checks the sentence stacking is carved
-    out of, which that file does not.
-    """
-    assert ("One item takes one slot whatever it is, the same rule the stash "
-            "uses.") in document, (
-        "The Storage section no longer says one item takes one slot. Crafting "
-        "materials stacking is an exception to that rule, and an exception to a "
-        "rule nobody states is just an unexplained behaviour.")
 
 
 DROP_HEADER = (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Items"

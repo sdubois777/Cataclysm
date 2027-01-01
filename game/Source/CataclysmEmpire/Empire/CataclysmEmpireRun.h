@@ -718,8 +718,27 @@ public:
 	 *
 	 * So an Outpost at 800 of 1000 holds 840 of 1050 after a point of Foundation, and 800 of 1000 again after a respec;
 	 * its people likewise under a population node. A fallen city is left as it is. With no map, it is `SetTreeBonuses`.
+	 *
+	 * AND EVERY STANDING DUNGEON FOLLOWS (`StandingDungeonsFollowTheUpgrades`), since 2026-12-31. Returns the ones changed.
 	 */
-	void ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses);
+	TArray<int32> ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses);
+
+	/**
+	 * GIVES EVERY STANDING DUNGEON THE FLOORS, THE WALK AND THE TIMER IT WOULD BE MADE WITH NOW, under the empire tree and
+	 * the city upgrades held now, its timer at the share it had left. The owner, 2026-12-31, whose outposts still held 30
+	 * floors after a respec: "why are all of the t1 dungeons on outposts suddenly 30 floors?" Until then a floor node, a
+	 * city's floor upgrade and its walk upgrade reached only dungeons made after them.
+	 *
+	 * Called when the tree is changed in play, when a city upgrade is finished, and after a load. What the dungeon was
+	 * rolled with never moves (`FloorsRolled`), so a change taken back gives back what was there. NOT CHANGED: a Rift, a
+	 * Hollow and the Cataclysm boss dungeon, whose floors are fixed; the dungeon being walked; and one that has fewer
+	 * floors than today's limits allow, which was made before them and keeps its floors (`docs/DECISIONS.md`, 2026-12-27
+	 * and 2026-12-30). A Fallen City dungeon has no timer and no city upgrade, so only its floors follow. A QUEST DUNGEON
+	 * THAT MOVES follows its new city's upgrades as it arrives (`RelocateQuestDungeon`, `CityFell`).
+	 *
+	 * @return the dungeons that changed
+	 */
+	TArray<int32> StandingDungeonsFollowTheUpgrades();
 
 	/**
 	 * What a hit by a dungeon `Sender` sent on this city is reduced to by the tree: at every place a dungeon damages a
@@ -2269,6 +2288,12 @@ public:
 	 */
 	TArray<FCataclysmTimerForecast> TimersRunningOutWithin(int32 Days) const;
 
+	/**
+	 * The same, when the run is first given another tree, which the standing dungeons follow: a respec drops the tree and
+	 * then passes its days, and a shallower dungeon's timer is shorter. Nothing is changed when it answers.
+	 */
+	TArray<FCataclysmTimerForecast> TimersRunningOutUnder(const FCataclysmEmpireTreeBonuses& Bonuses, int32 Days);
+
 	// ----------------------------------------------------------------------
 	// The dungeons standing on the map
 	// ----------------------------------------------------------------------
@@ -2906,6 +2931,9 @@ private:
 	 * move is the Last Stand, issue #43.
 	 */
 	void RelocateQuestDungeon(int32 DungeonId, FCataclysmDayReport& OutReport);
+
+	/** One dungeon's part of `StandingDungeonsFollowTheUpgrades`. Whether it changed. */
+	bool FollowTheUpgrades(FCataclysmDungeon& Dungeon);
 
 	/**
 	 * Every Siege takes its daily share of the city it stands on.

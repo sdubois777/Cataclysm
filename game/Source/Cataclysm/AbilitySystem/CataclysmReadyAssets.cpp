@@ -29,6 +29,7 @@ namespace CataclysmReadyAssetsFile
 		return All;
 	}
 	int32 DrawnGames = 0;
+	int32 Ended = 0;
 
 	bool NeverWaits()
 	{
@@ -45,6 +46,7 @@ namespace CataclysmReadyAssetsFile
 	/** Notes what of `Paths` has arrived. What has not cannot be loaded, and is not asked for again. */
 	void TakeIn(const TArray<FSoftObjectPath>& Paths, double AskedAt)
 	{
+		++Ended;
 		int32 Here = 0;
 		for (const FSoftObjectPath& Path : Paths)
 		{
@@ -157,6 +159,11 @@ void FCataclysmReadyAssets::LoadAhead(TConstArrayView<FString> Paths, bool bWait
 	{
 		Handle->WaitUntilComplete();
 	}
+}
+
+int32 FCataclysmReadyAssets::LoadsEnded()
+{
+	return CataclysmReadyAssetsFile::Ended;
 }
 
 FCataclysmReadyAssets::FScopedDrawnGame::FScopedDrawnGame()

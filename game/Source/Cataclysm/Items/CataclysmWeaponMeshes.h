@@ -68,6 +68,12 @@ public:
 	 */
 	static bool HasAModelOfItsOwn(const UDataTable* Table, FName Base);
 
+	/** Whether this is the model of a fist weapon, which lies round the hand and is not held in it. */
+	static bool IsWornOnTheHand(const UStaticMesh& Mesh);
+
+	/** The asset path of the mesh a base draws; empty when it draws none or has no row. */
+	static FString AssetPathFor(const UDataTable* Table, FName Base);
+
 	/** Every mesh the table names, once each, so that a change of weapon in a fight has nothing to load. */
 	static TArray<FString> AllAssetPaths(const UDataTable* Table);
 
@@ -91,7 +97,7 @@ public:
 	 * SEPARATE FROM MeshFor BECAUSE "DRAWS NOTHING" AND "NOBODY SAID" ARE
 	 * DIFFERENT and issue #1125 asked for the difference to be visible:
 	 * "Drawing nothing is a reasonable answer; drawing nothing silently is
-	 * not." A Fist draws nothing by design. A base with no row is a mistake,
+	 * not." A row may name no mesh, though since 2026-12-31 every one does. A base with no row is a mistake,
 	 * and the player character logs it as one.
 	 */
 	static bool HasRowFor(const UDataTable* Table, FName Base);
@@ -105,17 +111,17 @@ public:
 	 * the handle". The grip point and turn are data (`FCataclysmWeaponMeshRow`'s
 	 * GripX to GripRoll), so a correction costs no rebuild.
 	 *
-	 * @param Scale  the scale `MeshFor` gave, so the two always agree
+	 * @param Scale           the scale `MeshFor` gave, so the two always agree
+	 * @param bInTheLeftHand  a fist weapon is worn, made for the right hand and mirrored for the left; no other weapon is
 	 */
-	static FTransform GripFor(const UDataTable* Table, FName Base, float Scale);
+	static FTransform GripFor(const UDataTable* Table, FName Base, float Scale, bool bInTheLeftHand = false);
 
 	/**
 	 * The arithmetic `GripFor` does, apart from the table: rotate by
 	 * `GripRotation`, scale by `Scale`, then move so the mesh point `GripPoint`
-	 * lands on the socket's origin. `Thickness` times as thick across the mesh's
-	 * Z, which is its length (`FCataclysmWeaponMeshRow::Thickness`).
+	 * lands on the socket's origin.
 	 */
-	static FTransform GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale, float Thickness = 1.0f);
+	static FTransform GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale);
 
 	/**
 	 * The turn that lays a thrown weapon in flight: tip first, flat side up. A projectile actor faces its travel (+X),

@@ -143,7 +143,7 @@
       "asset": "DT_ItemBases",
       "csv": "ItemBases.csv",
       "rows": 130,
-      "csv_sha256": "327bcb241fd305fd3c05af3af25beefa753dacc9cc58cd41de889586ab33cd80"
+      "csv_sha256": "885444a9444b68ef8c537888637e73a4760bb71c1fb02de9576d28ff9afaccd0"
     },
     {
       "asset": "DT_ItemSockets",
@@ -203,7 +203,7 @@
       "asset": "DT_WeaponMeshes",
       "csv": "WeaponMeshes.csv",
       "rows": 70,
-      "csv_sha256": "7598fdaed55fedbc7575c3c098112b7584c17084a9798be111a5aeb30c4e52e3"
+      "csv_sha256": "a5857d00c6323c54b0678c9c827f563d9204ecc23a4b6547dfc0ebdc828d92f4"
     },
     {
       "asset": "DT_WeaponSkills",

@@ -47,19 +47,6 @@ ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 	const FCataclysmItem Item = *Carried;
 
 	// -- refuse before anything moves --------------------------------------
-	// A WEAPON IS THE ONLY THING THAT CAN TAKE TWO PIECES OFF for one going on,
-	// and the slot this item is vacating only makes room for one. So it needs a
-	// second free slot, and the check happens here rather than after the fact:
-	// a half-completed change would have to be rolled back, and a rollback has
-	// failure modes of its own.
-	//
-	// ASKED OF THE EQUIPMENT, WHICH DECIDES IT. Issue #1515. Until Both Hands
-	// Full only a two-handed weapon over two held weapons took two off. Now a
-	// one-handed weapon over two two-handed ones does too, and a second
-	// two-handed weapon beside a first takes none.
-	//
-	// EVERYTHING ELSE IS A ONE-FOR-ONE SWAP AND ALWAYS FITS, including on a full
-	// bag, which is why this is not simply "refuse when the bag is full".
 	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
 	const FCataclysmItemBaseRow* Base = BaseTable
 		? BaseTable->FindRow<FCataclysmItemBaseRow>(
@@ -67,26 +54,22 @@ ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 		: nullptr;
 
 	// A SLOT THE PLAYER NAMED IS ASKED ABOUT FIRST. Issue #837, slice 3. An item
-	// that does not go there is refused before anything moves, so it stays in its
-	// own cell: taken out and put back, AddItem would put it in the first free
-	// cell.
+	// that does not go there is refused before anything moves.
 	const bool bNamed = Into != ECataclysmGearSlot::Count;
 	if (bNamed && !(Base && UCataclysmGearSlots::CandidateSlotsFor(Base->Slot).Contains(Into)))
 	{
 		return ECataclysmWearResult::CannotBeWorn;
 	}
 
-	// THE SAME ROOM CHECK FOR A NAMED HAND, AND IT IS EXACT THERE TOO. Two
-	// weapons come off only when both hands are held, and then the hand pressed
-	// does not change how many: a two-handed weapon without Both Hands Full
-	// takes both from either hand, and a weapon of the other kind from the pair
-	// held takes both wherever it goes.
-	const bool bWeapon = Base
-		&& UCataclysmGearSlots::CandidateSlotsFor(Base->Slot)
-			   .Contains(ECataclysmGearSlot::Weapon1);
-	const bool bTwoHanded = UCataclysmItemModifiers::IsTwoHanded(Item, BaseTable);
-	if (bWeapon && Inventory->NumFreeSlots() < 1
-		&& Equipment->WeaponsComingOffFor(bTwoHanded) > 1)
+	// EVERYTHING THAT COMES OFF MUST FIND A PLACE, the cells this piece leaves among them. ASKED OF THE EQUIPMENT, WHICH
+	// DECIDES WHAT COMES OFF: two weapons for one going on, or a longer weapon than the one that goes on. A one-for-one
+	// change of pieces of one size always fits, on a full bag too.
+	const FCataclysmEquipPreview Preview = Equipment->PreviewEquip(Item, Into);
+	if (!Preview.bWearable)
+	{
+		return ECataclysmWearResult::CannotBeWorn;
+	}
+	if (!Inventory->HasRoomForThese(Preview.Replaced, CarriedSlot))
 	{
 		return ECataclysmWearResult::NoRoomInTheBag;
 	}
@@ -100,75 +83,52 @@ ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 		return ECataclysmWearResult::WouldCrossConsumptionThreshold;
 	}
 
-	// READ BEFORE THE SLOT IS EMPTIED, so the answer is about the item being
-	// worn and not about whatever lands in its slot afterwards. Issue #878.
-	const bool bWearingWhatIsHeld = Inventory->HeldSlot() == CarriedSlot;
-
 	// THE HITS BEFORE ANYTHING MOVES, for the play loop's line below.
 	const FCataclysmPlayLoopLog::FHits HitsBefore = FCataclysmPlayLoopLog::HitsOf(*Equipment);
-
-	Inventory->RemoveItemAt(CarriedSlot);
 
 	FCataclysmItem First;
 	FCataclysmItem Second;
 	ECataclysmEquipResult Result = ECataclysmEquipResult::NotAnItem;
-	if (bNamed)
 	{
-		Result = Equipment->EquipInto(Item, Into, First, Second);
-		OutSlot = Equipment->SlotItLandsIn(Item, Into);
-	}
-	else
-	{
-		Result = Equipment->Equip(Item, First, Second, OutSlot);
+		// A SECOND TWO-HANDED WEAPON CAN COME INTO THE BAG WHILE THIS ONE GOES ON (`ReturnSecondTwoHandedWeapon`).
+		TGuardValue<bool> OneRecord(Inventory->bRecordWaits, true);
+		if (bNamed)
+		{
+			Result = Equipment->EquipInto(Item, Into, First, Second);
+			OutSlot = Equipment->SlotItLandsIn(Item, Into);
+		}
+		else
+		{
+			Result = Equipment->Equip(Item, First, Second, OutSlot);
+		}
 	}
 
 	if (Result != ECataclysmEquipResult::Equipped
 		&& Result != ECataclysmEquipResult::Swapped)
 	{
-		// IT GOES STRAIGHT BACK, and it always fits: the slot it came out of is
-		// still free because nothing has been put there.
-		Inventory->AddItem(Item);
+		// NOTHING MOVED, and the piece is still in the bag: it leaves only below.
 		return ECataclysmWearResult::CannotBeWorn;
 	}
 
-	// WEARING THE HELD ITEM ENDS THE HOLD. Ruled 2026-11-02 under issue #878.
-	// The hold is a slot number and not the item, so left in place it would
-	// pass to whatever lands in that slot next -- and what came off below
-	// lands exactly there whenever no lower slot is free, being put in the
-	// first free slot. The player would then see a piece they never
-	// picked up drawn on the pointer, and the next press would move it.
-	// Every wear the player chooses -- the right button's, a held item pressed
-	// onto a gear slot (WearHeldInto, issue #837), the one asked about
-	// first (WearAfterConfirming) and the Cataclysm.Equip command's -- comes
-	// through here, so this is the one place that covers them all. Wearing a different item leaves the
-	// hold where it is: that item is still in its slot.
-	if (bWearingWhatIsHeld)
+	// WEARING THE HELD ITEM ENDS THE HOLD. Ruled 2026-11-02 under issue #878. The hold is a piece's number, and what came
+	// off takes that number next. Every wear the player chooses comes through here. Wearing a different item leaves the
+	// hold where it is.
+	if (Inventory->HeldSlot() == CarriedSlot)
 	{
 		ReleaseHeld(Inventory);
 	}
 
-	bool bAnythingCameOff = false;
-	for (const FCataclysmItem& CameOff : {First, Second})
+	// THE BAG CHANGES LAST AND ONCE, so the character record its change writes holds the piece worn and what came off. Until
+	// 2026-12-31 the piece left the bag before it was worn, and the record written then held it nowhere.
+	TArray<FCataclysmItem> CameOff;
+	for (const FCataclysmItem& Each : {First, Second})
 	{
-		if (CameOff.Base.IsNone())
+		if (!Each.Base.IsNone())
 		{
-			continue;
-		}
-		bAnythingCameOff = true;
-
-		// THE ANSWER IS READ. A refusal here would mean an item had been lost,
-		// and the check at the top of this function is what makes it impossible;
-		// if it ever happens, that check is wrong rather than this being a case
-		// to handle quietly.
-		if (Inventory->AddItem(CameOff) == INDEX_NONE)
-		{
-			UE_LOG(LogCataclysm, Error,
-				   TEXT("%s came off and the bag would not take it. An item has "
-						"been lost. UCataclysmWearing::WearFromCarried's room "
-						"check is wrong."),
-				   *CameOff.Base.ToString());
+			CameOff.Add(Each);
 		}
 	}
+	Inventory->ExchangeItemAt(CarriedSlot, CameOff);
 
 	// AND THE PLAY LOOP'S LINE, with the basic attack's hit before and after: the coordinating session's ruling of
 	// 2026-11-19. After the equip, which refreshed the wearer's numbers as it announced the change.
@@ -176,8 +136,7 @@ ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 		UCataclysmForge::NameOf(Item, BaseTable, UCataclysmDropRoll::LoadAffixTable()),
 		UCataclysmGearSlots::DisplayName(OutSlot), HitsBefore, FCataclysmPlayLoopLog::HitsOf(*Equipment)));
 
-	return bAnythingCameOff ? ECataclysmWearResult::Swapped
-							: ECataclysmWearResult::Worn;
+	return CameOff.IsEmpty() ? ECataclysmWearResult::Worn : ECataclysmWearResult::Swapped;
 }
 
 bool UCataclysmWearing::WearPickedUp(UCataclysmEquipmentComponent* Equipment, const FCataclysmItem& Item,
@@ -280,18 +239,22 @@ ECataclysmWearResult UCataclysmWearing::TakeOffInto(
 	// ASKED BEFORE THE PIECE COMES OFF. Taking it off first and finding nowhere
 	// to put it would leave it held by a local variable about to go out of
 	// scope, and there is no floor to drop it on from a screen.
-	if (Inventory->IsFull())
+	if (!Inventory->HasRoomForThese({*Equipment->EquippedAt(Slot)}))
 	{
 		return ECataclysmWearResult::NoRoomInTheBag;
 	}
 
 	FCataclysmItem TakenOff;
-	if (!Equipment->Unequip(Slot, TakenOff))
 	{
-		return ECataclysmWearResult::NothingWorn;
+		// A SECOND TWO-HANDED WEAPON CAN COME OFF WITH IT, and a record written then would hold this piece nowhere.
+		TGuardValue<bool> OneRecord(Inventory->bRecordWaits, true);
+		if (!Equipment->Unequip(Slot, TakenOff))
+		{
+			return ECataclysmWearResult::NothingWorn;
+		}
 	}
 
-	const int32 LandedIn = Inventory->AddItem(TakenOff);
+	const int32 LandedIn = Inventory->Stow(TakenOff);
 	if (OutCarriedSlot)
 	{
 		*OutCarriedSlot = LandedIn;
@@ -300,7 +263,7 @@ ECataclysmWearResult UCataclysmWearing::TakeOffInto(
 }
 
 // ---------------------------------------------------------------------------
-// Moving a carried slot with the cursor. Issue #853.
+// Moving a carried piece with the cursor. Issue #853.
 // ---------------------------------------------------------------------------
 
 ECataclysmWearResult UCataclysmWearing::PickUpCarried(
@@ -326,7 +289,7 @@ ECataclysmWearResult UCataclysmWearing::PickUpCarried(
 }
 
 ECataclysmWearResult UCataclysmWearing::PutDownCarried(
-	UCataclysmInventoryComponent* Inventory, int32 CarriedSlot)
+	UCataclysmInventoryComponent* Inventory, FIntPoint Corner)
 {
 	if (!Inventory)
 	{
@@ -336,27 +299,17 @@ ECataclysmWearResult UCataclysmWearing::PutDownCarried(
 	{
 		return ECataclysmWearResult::NothingHeld;
 	}
-	if (!Inventory->GetSlots().IsValidIndex(CarriedSlot))
+
+	int32 Other = INDEX_NONE;
+	if (!Inventory->PutAt(Inventory->HeldSlot(), Corner, Other))
 	{
-		return ECataclysmWearResult::NothingToPickUp;
+		return ECataclysmWearResult::DoesNotFitThere;
 	}
 
-	// READ BEFORE THE SWAP, because afterwards the target holds what was on
-	// the cursor and the two cases cannot be told apart.
-	const int32 From = Inventory->HeldSlot();
-	const bool bWasOccupied =
-		!UCataclysmInventoryComponent::SlotIsEmpty(
-			Inventory->GetSlots()[CarriedSlot])
-		&& CarriedSlot != From;
-
-	if (!Inventory->SwapSlots(From, CarriedSlot))
-	{
-		return ECataclysmWearResult::NothingToWorkWith;
-	}
-	Inventory->HoldSlot(INDEX_NONE);
-
-	return bWasOccupied ? ECataclysmWearResult::Exchanged
-						: ECataclysmWearResult::PutDown;
+	// THE PIECE THAT LAY THERE IS HELD NEXT, so the player says where it goes. It is in the bag already.
+	Inventory->HoldSlot(Other);
+	return Other != INDEX_NONE ? ECataclysmWearResult::Exchanged
+							   : ECataclysmWearResult::PutDown;
 }
 
 ECataclysmWearResult UCataclysmWearing::PickUpWorn(
@@ -383,14 +336,6 @@ ECataclysmWearResult UCataclysmWearing::PickUpWorn(
 	if (Result != ECataclysmWearResult::TakenOff)
 	{
 		return Result;
-	}
-
-	if (LandedIn == INDEX_NONE)
-	{
-		// IT CAME OFF AND IS IN THE BAG, so nothing is lost; only the cursor
-		// missed it. Reported as taken off rather than picked up, because that
-		// is what happened.
-		return ECataclysmWearResult::TakenOff;
 	}
 
 	Inventory->HoldSlot(LandedIn);
@@ -477,7 +422,8 @@ namespace CataclysmBothHandsFull
 FString UCataclysmWearing::RefusalForGivingUpBothHandsFull(const UCataclysmInventoryComponent* Inventory,
 														   const UCataclysmEquipmentComponent* Equipment)
 {
-	if (!Inventory || !Equipment || !Inventory->IsFull() || !CataclysmBothHandsFull::HoldsTwoTwoHanded(*Equipment))
+	if (!Inventory || !Equipment || !CataclysmBothHandsFull::HoldsTwoTwoHanded(*Equipment)
+		|| Inventory->HasRoomForThese({*Equipment->EquippedAt(ECataclysmGearSlot::Weapon2)}))
 	{
 		return FString();
 	}
@@ -505,11 +451,11 @@ ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 
 	// TO THE BAG WHEN IT HAS ROOM, which a respec has asked before it takes the option away
 	// (`RefusalForGivingUpBothHandsFull`). Ruled 2026-12-21.
-	if (!Inventory->IsFull())
+	if (Inventory->HasRoomForThese({*Equipment->EquippedAt(ECataclysmGearSlot::Weapon2)}))
 	{
 		FCataclysmItem TakenOff;
 		Equipment->Unequip(ECataclysmGearSlot::Weapon2, TakenOff);
-		Inventory->AddItem(TakenOff);
+		Inventory->Stow(TakenOff);
 		return ECataclysmWearResult::TakenOff;
 	}
 
@@ -520,7 +466,7 @@ ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 	{
 		UE_LOG(LogCataclysm, Warning,
 			   TEXT("%s is a second two-handed weapon held without Both Hands "
-					"Full, the bag is full and the floor refused it, so it is "
+					"Full, the bag has no room for it and the floor refused it, so it is "
 					"still held."),
 			   *Leaving.Base.ToString());
 		return ECataclysmWearResult::TheFloorRefusedIt;
@@ -626,7 +572,49 @@ FString UCataclysmWearing::ThresholdQuestion(const FString& ItemName,
 		Crossing.bPracticeFight ? ThresholdConsequenceInPractice : ThresholdConsequence);
 }
 
-FString UCataclysmWearing::Explain(ECataclysmWearResult Result)
+FString UCataclysmWearing::NameOfWhatHasNoRoom(const UCataclysmInventoryComponent* Inventory,
+											   UCataclysmEquipmentComponent* Equipment, int32 CarriedSlot,
+											   ECataclysmGearSlot GearSlot)
+{
+	if (!Inventory || !Equipment)
+	{
+		return FString();
+	}
+	TArray<FCataclysmItem> ComingOff;
+	if (const FCataclysmItem* GoingOn = Inventory->ItemAt(CarriedSlot))
+	{
+		ComingOff = Equipment->PreviewEquip(*GoingOn, GearSlot).Replaced;
+	}
+	else if (const FCataclysmItem* Worn = Equipment->EquippedAt(GearSlot))
+	{
+		ComingOff.Add(*Worn);
+	}
+
+	// THE ONE THAT DOES NOT FIT ALONE, or the last when each would and they do not together.
+	const FCataclysmItem* Without = nullptr;
+	for (const FCataclysmItem& Each : ComingOff)
+	{
+		Without = &Each;
+		if (!Inventory->HasRoomForThese({Each}, CarriedSlot))
+		{
+			break;
+		}
+	}
+	return Without ? UCataclysmForge::NameOf(*Without, UCataclysmItemModifiers::LoadBaseTable(),
+											 UCataclysmDropRoll::LoadAffixTable())
+				   : FString();
+}
+
+FString UCataclysmWearing::NoRoomLine(const FString& Name, const UCataclysmInventoryComponent* Bag)
+{
+	if (Bag && Bag->NumBeside() > 0)
+	{
+		return TEXT("Put away what lies beside the bag first.");
+	}
+	return FString::Printf(TEXT("No room in the bag for %s."), Name.IsEmpty() ? TEXT("it") : *Name);
+}
+
+FString UCataclysmWearing::Explain(ECataclysmWearResult Result, const FString& WithoutRoom)
 {
 	switch (Result)
 	{
@@ -643,7 +631,7 @@ FString UCataclysmWearing::Explain(ECataclysmWearResult Result)
 	case ECataclysmWearResult::CannotBeWorn:
 		return TEXT("That goes in no slot this character has.");
 	case ECataclysmWearResult::NoRoomInTheBag:
-		return TEXT("There is no room in the bag, so nothing was moved.");
+		return NoRoomLine(WithoutRoom);
 	case ECataclysmWearResult::NothingToWorkWith:
 		return TEXT("This character has no inventory or no equipment.");
 	case ECataclysmWearResult::PickedUp:
@@ -651,7 +639,7 @@ FString UCataclysmWearing::Explain(ECataclysmWearResult Result)
 	case ECataclysmWearResult::PutDown:
 		return TEXT("Put down.");
 	case ECataclysmWearResult::Exchanged:
-		return TEXT("Put down, and the two changed places.");
+		return TEXT("Put down, and what lay there is held.");
 	case ECataclysmWearResult::NothingToPickUp:
 		return TEXT("There is nothing there to pick up.");
 	case ECataclysmWearResult::NothingHeld:
@@ -669,6 +657,8 @@ FString UCataclysmWearing::Explain(ECataclysmWearResult Result)
 		return TEXT("Wearing it would take your Worn Residue past this tier's "
 					"Consumption Threshold, so it was not put on. Confirm to "
 					"wear it.");
+	case ECataclysmWearResult::DoesNotFitThere:
+		return TEXT("It does not fit there.");
 	case ECataclysmWearResult::NoLongerThere:
 		return TEXT("It is no longer where it was when you were asked, so "
 					"nothing was put on.");

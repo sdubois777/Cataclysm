@@ -23342,6 +23342,9 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 		{
 			Run->Clock->LeaveDungeon();
 		}
+
+		// A QUEST DUNGEON A DEATH LEAVES STANDING follows a city upgrade finished in those days, as the others did then.
+		Run->StandingDungeonsFollowTheUpgrades();
 	}
 
 	EmpireDungeonId = INDEX_NONE;
