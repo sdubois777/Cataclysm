@@ -2,6 +2,29 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-31 — Hunter's leather and embroidered robes are worn, and every piece of gear can show how worn it is
+
+**Affects:** the looks of 14 item bases (no document names them one by one), `tools/gear_wear.py`, `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`, `WornOf`).
+
+**The bases of leather and of cloth show their own pieces now** (Hood, Mantle, Jerkin, Grips, Purse, Leggings, Striders; Circlet, Amice, Vestment, Handwraps,
+Sash, Trousers, Slippers). Mail and shell go on showing the iron set's and bone the linen, until they have pieces of their own.
+
+- **The hood takes hair and brows out of sight and leaves the face and beard.** It lies on the brow, and brows drawn there stand through its edge.
+- **The handwraps are a short pair under the robes' coat and a long pair without it.** The short ones end inside the coat's cuffs; over bare arms or under
+  another look's chest piece they would end in nothing. The item is the same one; only the figure chooses.
+- **Both sets cover the skin at every face, weight and muscle**, by the rule of this day's entry on gear that covers the skin, and the same engine test asks it of
+  them. Where both sliders stand at their ends, only what skin is seen through is moved, so that the approved shapes stay.
+
+**HOW WORN A PIECE IS comes from one number on its material, `Condition`, 0 beaten to 1 pristine.** The owner: "Could we "paint" items based on their
+quality? So like an everyday whatever could be beat up and rusty/chipped while a masterful could be pristine and shiny with minimal damage". A piece
+is painted once, clean, and a fourth picture (`Wear`) says how early each place is rubbed bare, dirty, or rusted and cracked; gold thread goes where it is
+rubbed through. So a quality costs no picture of its own, and the wear sits at the edges and folds of that piece.
+
+- **Nothing sets the number yet: everything stands at 0.6**, at which these two sets were judged. Which quality gets which number is still to be decided.
+- **The iron set and the linen have no such picture and look as they did**: the whole of it is switched off for them.
+
+---
+
 ## 2026-12-31 — A dungeon standing on the map follows the empire tree and its city's upgrades when they change, and the tree's added floors have no limit
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (the paragraph on half the starting floors). It replaces the rule of issue #2741 slice 4 that a floor node

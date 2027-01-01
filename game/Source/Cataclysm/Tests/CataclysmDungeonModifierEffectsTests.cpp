@@ -61658,6 +61658,8 @@ bool FCataclysmRiftAltarsThoseInTheDarkTest::RunTest(const FString& Parameters)
 			{
 				Dungeon.Cataclysm = Sender;
 				Dungeon.Floors = Floors;
+				// AND AS MANY ROLLED: a dungeon left standing is worked out again from its roll.
+				Dungeon.FloorsRolled = Floors;
 			}
 		}
 	};

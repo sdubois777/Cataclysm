@@ -409,6 +409,8 @@ def pictures(look, work: pathlib.Path, to: pathlib.Path) -> dict:
             Image.fromarray(np.zeros((POINT, POINT, len(value)), np.uint8) + np.array(value, np.uint8)).save(to / f"T_{look.NAME}_{slot}_Cover_{kind}.png")
             told["pictures"][f"T_{look.NAME}_{slot}_Cover_{kind}"] = {"side": POINT}
         told["covers"][slot] = {"look": f"MI_{look.NAME}_{slot}_Cover", "pictures": {kind: f"T_{look.NAME}_{slot}_Cover_{kind}" for kind in KINDS}}
+        if getattr(look, "DEEPER", 0.0):
+            told["covers"][slot]["deeper"] = look.DEEPER
     (to / f"{look.NAME}.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
     return told
 
@@ -445,6 +447,12 @@ def carried(relief, plate_corners, plate_middle, plate_end):
     return out
 
 
+def hidden_under(look) -> tuple:
+    """A look's `HIDES`, which names the places under the whole set or {slot: the places that piece hides}."""
+    told = getattr(look, "HIDES", ())
+    return tuple(place for some in told.values() for place in some) if isinstance(told, dict) else tuple(told)
+
+
 def drawn_skin(body, hides) -> np.ndarray:
     """The triangles of a middle body (`player_clothes_body.Body`) that the game draws under a whole set: without the body's
     places in `hides`, and of the head only shoulder tops, neck and throat where `hides` names the Head."""
@@ -476,8 +484,14 @@ def come_along(look, sex: str, made: dict) -> None:
 def covering(look, sex: str, made: dict) -> None:
     """Lays the pieces of `made` over the drawn skin, and its layers over each other, wherever both sliders stand: their four ends change, the middle does not."""
     bodies = {which: look.body(sex, which) for which in made}
-    skin, faces = {which: body.corners for which, body in bodies.items()}, drawn_skin(bodies[MIDDLE], getattr(look, "HIDES", ()))
+    skin, faces = {which: body.corners for which, body in bodies.items()}, drawn_skin(bodies[MIDDLE], hidden_under(look))
     given = [{which: np.asarray(made[which][n]["corners"], dtype=float) for which in made} if piece.get("on") is None else None for n, piece in enumerate(made[MIDDLE])]
+    if getattr(look, "TOGETHER", None):                       # every layer of every piece moves as one from body to body (cm; `player_both_sliders.together`)
+        free = [n for n, one in enumerate(given) if one is not None]
+        begins = np.cumsum([0] + [len(given[n][MIDDLE]) for n in free])
+        as_one = both.together({which: np.vstack([given[n][which] for n in free]) for which in made}, look.TOGETHER)
+        for k, n in enumerate(free):
+            given[n] = {which: points[begins[k]:begins[k + 1]] for which, points in as_one.items()}
     leads = [n for n, piece in enumerate(made[MIDDLE]) if given[n] is not None and piece["kind"] in (*CLOTHS, *PLATES)]
     nets, kinds = {n: triangles(made[MIDDLE][n])[0] for n in leads}, {n: made[MIDDLE][n]["kind"] for n in leads}
     new, lines = {n: given[n] for n in leads}, []
@@ -486,7 +500,7 @@ def covering(look, sex: str, made: dict) -> None:
         # ONLY A PIECE THAT WHAT LIES UNDER IT IS SEEN THROUGH IS PUSHED: a plate over mail that covers stays where its look has it.
         for n in [outer[k] for k in both.seen_through([(new[n], nets[n]) for n in outer], under, under_faces)]:
             plates = [np.arange(len(new[n][MIDDLE]))] if kinds[n] in PLATES else None
-            told = both.ends_that_cover(new[n], nets[n], under, under_faces, plates=plates, apart=False, most_cm=MOST_CM[plates is not None])
+            told = both.ends_that_cover(new[n], nets[n], under, under_faces, plates=plates, apart=False, most_cm=getattr(look, "MOST_CM", MOST_CM)[plates is not None])
             if under is not skin and min(told.lacks) > WORTH * told.lacks[0]:
                 print(f"##   {made[MIDDLE][n]['name']} stays as it is over {what}, it would only stand off: {told.lines[0]}", flush=True)
                 continue
@@ -498,7 +512,9 @@ def covering(look, sex: str, made: dict) -> None:
         start = np.cumsum([0] + [len(new[n][MIDDLE]) for n in some])
         return {which: np.vstack([new[n][which] for n in some]) for which in made}, np.vstack([nets[n] + first for n, first in zip(some, start, strict=False)])
 
-    push(leads, skin, faces, "skin")
+    gently = isinstance(getattr(look, "HIDES", None), dict)
+    if not gently:
+        push(leads, skin, faces, "skin")
     # THEN LAYER OVER LAYER, for the same sum of two ends lays mail before a breastplate. WHAT GIVES WAY (`look.PRESSED`: a cloth's name and how the
     # names begin of what lies over it) is pressed under what covers it, for the skin under it is never drawn; every other cloth has the plates pushed off it.
     names, gives = [piece["name"] for piece in made[MIDDLE]], getattr(look, "PRESSED", {})
@@ -516,6 +532,25 @@ def covering(look, sex: str, made: dict) -> None:
             far = [min(np.linalg.norm(given[k][MIDDLE] - point, axis=1).min() for point in given[n][MIDDLE][::5]) for k in leads if made[MIDDLE][k]["slot"] == piece["slot"]]
             lead = [k for k in leads if made[MIDDLE][k]["slot"] == piece["slot"]][int(np.argmin(far))] if far else None
             new[n] = given[n] if lead is None else both.riding(given[n], given[lead], new[lead])
+    # A LOOK THAT SAYS OF EACH PIECE WHAT IT HIDES IS MOVED ONLY WHERE SKIN IS SEEN, and no further than that takes: every slot alone, for it is
+    # worn with other looks' pieces too, then the whole set. (`ends_that_cover` lifts a glove off the whole thumb for the one fold where there is no room.)
+    if gently:
+        of = bodies[MIDDLE].of_body
+        nets |= {n: triangles(made[MIDDLE][n])[0] for n in new if n not in nets}
+        for slots in ([slot] for slot in SLOTS) if len({piece["slot"] for piece in made[MIDDLE]}) == 1 else (*([slot] for slot in SLOTS), list(SLOTS)):
+            some = [n for n in new if made[MIDDLE][n]["slot"] in slots]
+            gone = [place for slot in slots for place in look.HIDES.get(slot, ())]          # what is covered is asked too: its plain colour shows as well
+            if not some:
+                continue
+            told = both.last_points_out(*together(some), skin, drawn_skin(bodies[MIDDLE], gone), np.arange(len(skin[MIDDLE])) >= of, out=0.03)
+            if max(far.max() for far in told.moved.values()) > 0:
+                print(f"##   {'+'.join(slots) if len(slots) < len(SLOTS) else 'the whole set'}, last points: {told.lines[0]}", flush=True)
+            start = np.cumsum([0] + [len(new[n][MIDDLE]) for n in some])
+            for k, n in enumerate(some):
+                moved = {which: p[start[k]:start[k + 1]] for which, p in told.shapes.items()}
+                if made[MIDDLE][n]["kind"] in PLATES:           # a plate goes as one piece: by what it was moved most
+                    moved = {which: new[n][which] + (step := p - new[n][which])[np.linalg.norm(step, axis=1).argmax()] for which, p in moved.items()}
+                new[n] = moved
     for which in ENDS:
         for n, shapes in new.items():
             made[which][n]["corners"] = shapes[which]

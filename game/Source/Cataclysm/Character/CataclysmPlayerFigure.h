@@ -105,6 +105,8 @@ namespace CataclysmPlayerFigure
 		Seen,
 		/** A hood: the hair is not drawn. */
 		NoHair,
+		/** A hood that lies on the brow: hair and brows are not drawn; face and beard stay. */
+		NoHairNoBrows,
 		/**
 		 * A closed helm: hair, brows, beard, lashes, eyes, teeth and the head's skin are not drawn. THE HEAD'S SECOND PLACE
 		 * `PlayerHeadSkin_Neck` (the shoulders' tops, the neck and the throat) STAYS, and goes with the body's place Neck as ever. A
@@ -161,7 +163,7 @@ namespace CataclysmPlayerFigure
 	 */
 	CATACLYSM_API const FWornMesh* ShownFor(FName Base, bool* bOutKnown = nullptr);
 
-	/** What a figure that has those item bases on wears: each base's piece in the piece's slot. */
+	/** What a figure that has those item bases on wears: each base's piece in the piece's slot, and the long handwraps where the robes' coat is not worn over them. */
 	CATACLYSM_API FWorn WornOf(TConstArrayView<FName> Bases);
 
 	/** The item bases worn in the seven slots that show on a figure; none for no equipment. `WornOf` makes the pieces of them. */

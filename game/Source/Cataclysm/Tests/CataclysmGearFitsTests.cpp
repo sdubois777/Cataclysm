@@ -35,6 +35,10 @@ namespace CataclysmGearFitsTest
 
 	/** cm the skin may stand out of what covers it: under a pixel at the creator's nearest view. */
 	constexpr float MostOutCm = 0.1f;
+	/** How near a rim of the gear BEFORE the skin a point's line may pass and still be one that meets it, measured in the rim's own plane. On 2026-12-31 one
+	 * line of 1,280 passed 0.11 cm beside the rim of the robes' collar and met the undercollar 0.34 cm behind the skin; what is seen there is the open neck.
+	 * Gear BEHIND the skin counts only where the line meets it: the open neck over a collar's rim has none, and is no skin out of the gear. */
+	constexpr float BesideCm = 0.2f;
 	/** How deep under the skin gear is still looked for, and how far before it: deeper, the plate of the next finger would answer. */
 	constexpr float DeepCm = 2.0f;
 	constexpr float FarCm = 4.5f;
@@ -193,8 +197,10 @@ namespace CataclysmGearFitsTest
 		return FIntVector(FMath::FloorToInt32(Where.X / TogetherCm), FMath::FloorToInt32(Where.Y / TogetherCm), FMath::FloorToInt32(Where.Z / TogetherCm));
 	}
 
-	/** How far before a point of the skin the outermost gear lies, below nought behind it; false where none is before or behind it. */
-	inline bool GapAt(const FVector3f& From, const FVector3f& Way, const FNet& Gear, const TArray<FVector3f>& Points, const TArray<int32>& Near, const float Turn, float& OutGap)
+	/** How far before a point of the skin the outermost gear lies, below nought behind it; false where none is before or behind it. A triangle before the
+	 * skin that the line passes by no more than `Beside` cm counts as met: 0 where it is asked WHICH points a set covers, `BesideCm` where it is asked whether
+	 * it still does. */
+	inline bool GapAt(const FVector3f& From, const FVector3f& Way, const FNet& Gear, const TArray<FVector3f>& Points, const TArray<int32>& Near, const float Turn, const float Beside, float& OutGap)
 	{
 		bool bFound = false;
 		for (const int32 Triangle : Near)
@@ -218,11 +224,22 @@ namespace CataclysmGearFitsTest
 			const float V = FVector3f::DotProduct(To, P) / Det;
 			const float W = FVector3f::DotProduct(Way, Q) / Det;
 			const float Far = FVector3f::DotProduct(AC, Q) / Det;
-			if (V >= 0.0f && W >= 0.0f && V + W <= 1.0f && Far > -DeepCm && Far < FarCm && (!bFound || Far > OutGap))
+			if (Far <= -DeepCm || Far >= FarCm || (bFound && Far <= OutGap))
 			{
-				OutGap = Far;
-				bFound = true;
+				continue;
 			}
+			if (V < 0.0f || W < 0.0f || V + W > 1.0f)
+			{
+				const FVector3f Met = From + Way * Far;
+				const float Reach = FMath::Sqrt(FMath::Max(AB.SizeSquared(), AC.SizeSquared())) + Beside;
+				if (Beside <= 0.0f || Far <= 0.0f || FVector3f::DistSquared(Met, A) > Reach * Reach
+					|| FVector::DistSquared(FVector(Met), FMath::ClosestPointOnTriangleToPoint(FVector(Met), FVector(A), FVector(Points[One.Y]), FVector(Points[One.Z]))) > Beside * Beside)
+				{
+					continue;
+				}
+			}
+			OutGap = Far;
+			bFound = true;
 		}
 		return bFound;
 	}
@@ -281,7 +298,7 @@ namespace CataclysmGearFitsTest
 			}
 			float Gap = 0.0f;
 			Out.InReach += Near.IsEmpty() ? 0 : 1;
-			if (!Near.IsEmpty() && GapAt(Where, Ways[Point], Gear, Gear.Middle, Near, Turn, Gap) && (bHead || Gap > 0.0f))
+			if (!Near.IsEmpty() && GapAt(Where, Ways[Point], Gear, Gear.Middle, Near, Turn, 0.0f, Gap) && (bHead || Gap > 0.0f))
 			{
 				Out.Points.Add(Point);
 				Out.Near.Add(MoveTemp(Near));
@@ -314,7 +331,7 @@ namespace CataclysmGearFitsTest
 				{
 					const int32 Point = Asked.Points[Index];
 					float Gap = 0.0f;
-					if (GapAt(Body[Point], Ways[Point], Gear, Worn, Asked.Near[Index], GearTurn, Gap) && Gap < -MostOutCm)
+					if (GapAt(Body[Point], Ways[Point], Gear, Worn, Asked.Near[Index], GearTurn, BesideCm, Gap) && Gap < -MostOutCm)
 					{
 						++Outside;
 						if (-Gap > Most)
@@ -409,6 +426,20 @@ CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsIronTest, "Cataclysm.GearFits.NoSkinS
 	return CataclysmGearFitsTest::HoldTheSet(*this,
 		{TEXT("Iron_Head"), TEXT("Iron_Shoulders"), TEXT("Iron_Chest"), TEXT("Iron_Hands"), TEXT("Iron_Belt"), TEXT("Iron_Pants"), TEXT("Iron_Boots")},
 		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Iron are not on this machine: whether the iron set covers the skin of every face, weight and muscle was not checked"));
+}
+
+CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsLeatherTest, "Cataclysm.GearFits.NoSkinStandsOutOfTheLeatherAtAnyFaceWeightOrMuscle")
+{
+	return CataclysmGearFitsTest::HoldTheSet(*this,
+		{TEXT("Leather_Head"), TEXT("Leather_Shoulders"), TEXT("Leather_Chest"), TEXT("Leather_Hands"), TEXT("Leather_Belt"), TEXT("Leather_Pants"), TEXT("Leather_Boots")},
+		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Leather are not on this machine: whether the leather covers the skin of every face, weight and muscle was not checked"));
+}
+
+CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsRobesTest, "Cataclysm.GearFits.NoSkinStandsOutOfTheRobesAtAnyFaceWeightOrMuscle")
+{
+	return CataclysmGearFitsTest::HoldTheSet(*this,
+		{TEXT("Robes_Head"), TEXT("Robes_Shoulders"), TEXT("Robes_Chest"), TEXT("Robes_Hands"), TEXT("Robes_Belt"), TEXT("Robes_Pants"), TEXT("Robes_Boots")},
+		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Robes are not on this machine: whether the robes cover the skin of every face, weight and muscle was not checked"));
 }
 
 #endif // WITH_AUTOMATION_TESTS

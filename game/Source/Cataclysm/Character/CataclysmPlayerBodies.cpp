@@ -774,7 +774,7 @@ namespace CataclysmPlayerBodiesFilm
 	 * One of the people alone on the floor, dressed by the game's own `Dress`, and what of its look was found on this machine.
 	 * WITH `Bases` (item bases, with commas) it has those on and stands where `Weight` puts the slider, with the muscle in the middle.
 	 */
-	void StandThePerson(FRun& Run, const int32 One, const TCHAR* const Bases = nullptr, const float Weight = 0.0f)
+	void StandThePerson(FRun& Run, const int32 One, const TCHAR* const Bases = nullptr, const float Weight = 0.0f, const float Muscle = 0.0f)
 	{
 		const FPerson& Person = People[One];
 		Clear(Run);
@@ -802,7 +802,7 @@ namespace CataclysmPlayerBodiesFilm
 		if (Bases)
 		{
 			Look.Weight = Weight;
-			Look.Muscle = 0.0f;
+			Look.Muscle = Muscle;
 			TArray<FString> Named;
 			FString(Bases).ParseIntoArray(Named, TEXT(","));
 			TArray<FName> On;
@@ -832,7 +832,7 @@ namespace CataclysmPlayerBodiesFilm
 		}
 		const CataclysmPlayerFigure::FWornMesh* const OnTheHead = Gear.In[static_cast<int32>(CataclysmPlayerFigure::EWornSlot::Head)];
 		const bool bHairSeen = !OnTheHead || OnTheHead->Head == CataclysmPlayerFigure::EWornHead::Seen;
-		const bool bBrowsSeen = !OnTheHead || OnTheHead->Head != CataclysmPlayerFigure::EWornHead::Nothing;
+		const bool bBrowsSeen = !OnTheHead || OnTheHead->Head < CataclysmPlayerFigure::EWornHead::NoHairNoBrows;
 		FString Wears;
 		for (const USkeletalMeshComponent* const Part : {static_cast<const USkeletalMeshComponent*>(&Mesh), static_cast<const USkeletalMeshComponent*>(CataclysmPlayerFigure::HeadOf(*Body, Mesh)),
 				 static_cast<const USkeletalMeshComponent*>(CataclysmPlayerFigure::HairOf(*Body, Mesh)), static_cast<const USkeletalMeshComponent*>(CataclysmPlayerFigure::BeardOf(*Body, Mesh)),
@@ -962,13 +962,14 @@ namespace CataclysmPlayerBodiesFilm
 	 * its head from the front and from three quarters behind, the whole figure from the front, and as the game's camera sees it
 	 * (`people_<light>_<Face>_<head_front|head_behind|figure|game>`). Nothing of the game's screen lies over a picture.
 	 */
-	/** Somebody in gear (`-CataclysmPlayerBodiesGear`): which of `People`, where the weight's slider stands, and the item bases put on. */
+	/** Somebody in gear (`-CataclysmPlayerBodiesGear`): which of `People`, where the two sliders stand, and the item bases put on. */
 	struct FGeared
 	{
 		const TCHAR* Name;
 		int32 Person;
 		float Weight;
 		const TCHAR* Bases;
+		float Muscle = 0.0f;
 	};
 
 	const TCHAR* const WholeIronSet = TEXT("Head_Helm,Shoulders_Pauldrons,Chest_Cuirass,Gloves_Gauntlets,Belt_Cinch,Pants_Greaves,Boots_Sabatons");
@@ -981,19 +982,68 @@ namespace CataclysmPlayerBodiesFilm
 		{TEXT("woman_boots"), 4, 0.0f, TEXT("Boots_Sabatons")},
 	};
 
+	const TCHAR* const WholeLeatherSet = TEXT("Head_Hood,Shoulders_Mantle,Chest_Jerkin,Gloves_Grips,Belt_Purse,Pants_Leggings,Boots_Striders");
+	const TCHAR* const WholeRobesSet = TEXT("Head_Circlet,Shoulders_Amice,Chest_Vestment,Gloves_Handwraps,Belt_Sash,Pants_Trousers,Boots_Slippers");
+
+	/** THE SAME FOR ONE OF THE LATER SETS (`-CataclysmPlayerBodiesGearOf=Leather` or `=Robes`): both sexes thin, in the middle, and heavy and muscular. */
+	const FGeared GearedInLeather[] = {
+		{TEXT("man_thin"), 1, -1.0f, WholeLeatherSet},	{TEXT("man_middle"), 1, 0.0f, WholeLeatherSet},	  {TEXT("man_heavy"), 1, 1.0f, WholeLeatherSet, 1.0f},
+		{TEXT("woman_thin"), 4, -1.0f, WholeLeatherSet}, {TEXT("woman_middle"), 4, 0.0f, WholeLeatherSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeLeatherSet, 1.0f},
+		{TEXT("man_hood_on_iron"), 2, 0.0f, TEXT("Head_Hood,Shoulders_Pauldrons,Chest_Cuirass")},
+	};
+	const FGeared GearedInRobes[] = {
+		{TEXT("man_thin"), 1, -1.0f, WholeRobesSet},   {TEXT("man_middle"), 1, 0.0f, WholeRobesSet},	{TEXT("man_heavy"), 1, 1.0f, WholeRobesSet, 1.0f},
+		{TEXT("woman_thin"), 4, -1.0f, WholeRobesSet}, {TEXT("woman_middle"), 4, 0.0f, WholeRobesSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeRobesSet, 1.0f},
+		{TEXT("woman_wraps"), 4, 0.0f, TEXT("Gloves_Handwraps")},
+	};
+
+	/** What `-CataclysmPlayerBodiesGearOf=` asks for; the iron set's own list without it. */
+	TConstArrayView<FGeared> WhoIsGeared()
+	{
+		FString Of;
+		FParse::Value(FCommandLine::Get(), TEXT("CataclysmPlayerBodiesGearOf="), Of);
+		if (Of == TEXT("Leather"))
+		{
+			return GearedInLeather;
+		}
+		if (Of == TEXT("Robes"))
+		{
+			return GearedInRobes;
+		}
+		if (!Of.IsEmpty())
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("PLAYER BODIES: no set of gear is called %s; the iron set is filmed"), *Of);
+		}
+		return Geared;
+	}
+
+	void SlidersRun(FRun& Run);
+
+	/** From the side and a little from in front of somebody who runs, always as far off. */
+	void LookAtTheRunner(FRun& Run)
+	{
+		if (const ACharacter* const Body = Run.Row.IsEmpty() ? nullptr : Run.Row[0].Body.Get())
+		{
+			const FVector Stands = Body->GetActorLocation();
+			const FVector To(Stands.X, Stands.Y, Run.Floor.Z + 95.0);
+			Look(Run, To + FVector(-0.82, 0.57 * FMath::Sign(Body->GetVelocity().Y), 0.0) * 600.0, To, 48.5f);
+		}
+	}
+
 	/**
 	 * PEOPLE IN GEAR (`-CataclysmPlayerBodiesGear`), in the sandbox's sun: each of `Geared` standing, from the front
-	 * (`gear_<who>_figure`), three quarters from behind (`_behind`) and as the game's camera sees it (`_game`).
+	 * (`gear_<who>_figure`), three quarters from behind (`_behind`) and as the game's camera sees it (`_game`). One of a later set in the whole set runs
+	 * as well: a film (`gear_<who>_run`) and its last picture.
 	 */
 	void TheGear(FRun& Run)
 	{
-		for (int32 One = 0; One < UE_ARRAY_COUNT(Geared); ++One)
+		for (const FGeared& Who : WhoIsGeared())
 		{
-			const FString Name = FString::Printf(TEXT("gear_%s"), Geared[One].Name);
-			Run.Steps.Add({FString(), FString(), 60, [One]
+			const FString Name = FString::Printf(TEXT("gear_%s"), Who.Name);
+			Run.Steps.Add({FString(), FString(), 60, [&Who]
 						   {
 							   TurnTheSun(*GRun, /*bFromFrontLeft=*/true);
-							   StandThePerson(*GRun, Geared[One].Person, Geared[One].Bases, Geared[One].Weight);
+							   StandThePerson(*GRun, Who.Person, Who.Bases, Who.Weight, Who.Muscle);
 							   LookAtThePerson(*GRun);
 						   }});
 			Run.Steps.Add({Name + TEXT("_figure"), FString(), LookStillFrames, [] { LookAtThePerson(*GRun); }});
@@ -1003,6 +1053,14 @@ namespace CataclysmPlayerBodiesFilm
 							   TurnTheRow(*GRun, 180.0f);
 							   LookAsTheGame(*GRun, GRun->Floor + FVector(0.0, 0.0, 90.0));
 						   }});
+			if (Who.Bases == WholeLeatherSet || Who.Bases == WholeRobesSet)
+			{
+				Run.Steps.Add({Name + TEXT("_run"), Name + TEXT("_run"), 75, nullptr, [](const int32)
+							   {
+								   SlidersRun(*GRun);
+								   LookAtTheRunner(*GRun);
+							   }});
+			}
 		}
 	}
 

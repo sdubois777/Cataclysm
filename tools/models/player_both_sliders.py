@@ -351,6 +351,74 @@ def ends_that_cover(shapes: dict, faces, skin: dict, skin_faces, plates=None, le
     return Made(shapes, moved, lacks, lines)
 
 
+def together(shapes: dict, apart: float, chunk: int = 800) -> dict:
+    """The same nets with ends that MOVE AS ONE: each point's way from the middle body to an end becomes the mean of the ways round it, whatever layer they are
+    of (`apart` cm is the distance at which another point counts 0.6). Every end was draped for itself and has folds of its own; added up, one's fold
+    pushes a strap or a panel through the cloth it lies on. This way each body wears the middle one's folds and layers. The middle stays as it is. The
+    left and the right half do not pull at each other, but within 1.5 cm of the middle line."""
+    middle = np.asarray(shapes[MIDDLE], float)
+    ends = [which for which in shapes if which != MIDDLE]
+    ways = np.stack([np.asarray(shapes[which], float) - middle for which in ends], 1)
+    half = np.where(np.abs(middle[:, 0]) < 1.5, 0.0, np.sign(middle[:, 0]))
+    order = np.argsort(middle[:, 2])                            # by height, so that each chunk asks only the points at its own height
+    height, out = middle[order, 2], np.empty_like(ways)
+    for start in range(0, len(order), chunk):
+        mine = order[start:start + chunk]
+        low, high = np.searchsorted(height, (middle[mine, 2].min() - 4.0 * apart, middle[mine, 2].max() + 4.0 * apart))
+        near = order[low:high]
+        far = (middle[mine] ** 2).sum(1)[:, None] + (middle[near] ** 2).sum(1)[None] - 2.0 * middle[mine] @ middle[near].T
+        weight = np.exp(-np.maximum(far, 0.0) / (2.0 * apart * apart)) * (half[mine][:, None] * half[near][None] >= 0.0)
+        weight /= weight.sum(1, keepdims=True)
+        out[mine] = (weight @ ways[near].reshape(len(near), -1)).reshape(len(mine), *ways.shape[1:])
+    return {MIDDLE: shapes[MIDDLE], **{which: middle + out[:, n] for n, which in enumerate(ends)}}
+
+
+def last_points_out(shapes: dict, faces, skin: dict, skin_faces, skull: np.ndarray, out: float = 0.1, reach: float = 2.5, most_cm: float = 1.5) -> Made:
+    """The gentle way: only the points of skin that stand out of the outermost gear are covered, and nothing is moved further than that takes. For gear
+    that fits the five bodies and lacks a little at the corners. Only skin that is SEEN is asked, as the engine's test asks it (`Cataclysm.GearFits.`): each such point lifts the
+    triangle over it along its own direction, at the ends that make that place, and the gear within `reach` cm with it. `skull`: which points are the head's,
+    which are asked where they stand out on the middle body as well."""
+    shapes = {which: np.asarray(p, float).copy() for which, p in shapes.items()}
+    skin = {which: np.asarray(p, float) for which, p in skin.items()}
+    given, between, lacks, best = {which: p.copy() for which, p in shapes.items()}, Between(shapes, faces, skin, skin_faces), [], None
+    drawn = np.zeros(len(skin[MIDDLE]), bool)
+    drawn[np.unique(between.skin_triangles)] = True
+    between.covered = np.ones(len(drawn), bool)
+    first = between.skin_gaps(shapes, skin, ())[0]
+    between.covered = drawn & ((first > 0) | (skull & ~np.isnan(first)))
+    if not between.covered.any():
+        return Made(shapes, {end: np.zeros(len(shapes[MIDDLE])) for end in ENDS}, [0.0], ["covers none of this skin; nothing moved"])
+    looks = normals_of(shapes[MIDDLE], between.triangles)
+    i, j, far = pairs_within(shapes[MIDDLE], shapes[MIDDLE], reach)
+    near = i, j, (1 - (far / reach) ** 2) ** 2 * np.clip(2 * (looks[i] * looks[j]).sum(1), 0, 1)
+    while True:
+        steps, most = {end: np.zeros_like(shapes[MIDDLE]) for end in ENDS}, 0.0
+        for place in PLACES:
+            gap, face, _ = between.skin_gaps(shapes, skin, place)
+            short = np.flatnonzero(gap < 0)
+            if not len(short):
+                continue
+            most = max(most, float(-gap[short].min()))
+            ways = normals_of(mixed(skin, place), between.skin_triangles)[short] * (out - gap[short])[:, None] / len(place)
+            for end in place:
+                for k in range(3):
+                    at = between.triangles[face[short], k]
+                    for point, way in zip(at, ways, strict=True):
+                        if np.linalg.norm(way) > np.linalg.norm(steps[end][point]):
+                            steps[end][point] = way
+        if best is None or most < min(lacks):
+            best = {which: p.copy() for which, p in shapes.items()}
+        lacks.append(most)
+        if most == 0.0 or len(lacks) > ROUNDS:
+            break
+        for end in ENDS:
+            step = shapes[end] + spread_ways(steps[end], near) - given[end]
+            shapes[end] = given[end] + step * np.minimum(1.0, most_cm / np.maximum(np.linalg.norm(step, axis=1), 1e-9))[:, None]
+    moved = {end: np.linalg.norm(best[end] - given[end], axis=1) for end in ENDS}
+    return Made(best, moved, lacks, [f"skin stood {lacks[0]:.2f} cm out at the most, {min(lacks):.2f} after {int(np.argmin(lacks))} rounds; moved at the most "
+                                     + ", ".join(f"{end} {moved[end].max(initial=0):.2f}" for end in ENDS) + " cm"])
+
+
 def halved(triangles: np.ndarray, count: int) -> tuple:
     """((S, 2): the two points each asked place lies halfway between, a point itself first; the triangles, each cut in four)."""
     sides = np.sort(np.concatenate([triangles[:, [k, (k + 1) % 3]] for k in range(3)]), 1)

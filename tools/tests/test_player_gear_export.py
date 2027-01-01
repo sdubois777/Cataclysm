@@ -318,7 +318,8 @@ def test_what_is_wrong_with_an_imported_mesh_is_said():
 
 def test_the_soft_parent_takes_metal_from_the_masks_blue_and_the_linen_has_none():
     text = (TOOLS / "generate_player_clothes.py").read_text(encoding="utf-8")
-    assert 'g.times((seen["Masks"], "B"), g.node(unreal.MaterialExpressionScalarParameter, parameter_name=METAL, default_value=1.0)), where.MP_METALLIC' in text
+    assert 'metal = g.times((seen["Masks"], "B"), g.node(unreal.MaterialExpressionScalarParameter, parameter_name=METAL, default_value=1.0))' in text
+    assert "(metal, where.MP_METALLIC)" in text
     assert clothes.METAL == "Metal"
 
 
