@@ -107,3 +107,16 @@ def test_a_skirt_that_stands_through_a_waist_lame_is_laid_under_it():
     assert np.hypot(laid[:, :2, 0], laid[:, :2, 1]).max() <= far - 0.3 + 1e-6      # at least 0.3 under the lame
     assert np.array_equal(laid[:, 2:], net[:, 2:]) and np.array_equal(laid[..., 2], net[..., 2])      # the free rows hang as they hung, and no point changes its height
     assert low.under_lames(m, net, [])[1] == 0
+
+
+def test_the_iron_shoe_s_closed_toe_and_heel_look_out_of_it():
+    """The engine shades a face that looks inward black: there was a hole at the toe of every boot (2026-12-31)."""
+    for side in ("left", "right"):
+        shoe = pieces(places())[f"sabaton {side} foot"]
+        caps = [face for face in shoe["faces"] if len(face) > 4]
+        assert len(caps) == 2
+        middle = shoe["corners"].mean(axis=0)
+        for face in caps:
+            points = shoe["corners"][list(face)]
+            across = sum(np.cross(points[k] - points[0], points[k + 1] - points[0]) for k in range(1, len(points) - 1))
+            assert across @ (points.mean(axis=0) - middle) > 0, (side, points.mean(axis=0))

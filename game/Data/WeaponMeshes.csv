@@ -2,7 +2,7 @@ Name,BaseName,Mesh,Scale,GripX,GripY,GripZ,GripPitch,GripYaw,GripRoll
 Weapon_Sword,Sword,/Game/Models/Weapons/Sword/SM_Weapon_Sword,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Dagger,Dagger,/Game/Models/Weapons/Dagger/SM_Weapon_Dagger,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Axe,Axe,/Game/Models/Weapons/Axe/SM_Weapon_Axe,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Shield,Shield,/Game/Models/Weapons/Shield/SM_Weapon_Shield,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
+Weapon_Shield,Shield,/Game/Models/Weapons/Shield/SM_Weapon_Shield,1.0,-8.0,4.0,-8.0,42.7,-22.2,-109.9
 Weapon_Crossbow,Crossbow,/Game/Models/Weapons/Crossbow/SM_Weapon_Crossbow,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Spear,Spear,/Game/Models/Weapons/Spear/SM_Weapon_Spear,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Staff,Staff,/Game/Models/Weapons/Staff/SM_Weapon_Staff,1.0,0.0,0.0,0.0,0.0,0.0,0.0
@@ -53,10 +53,10 @@ Weapon_Whip_Scourge,Scourge,/Game/Models/Weapons/Whip/SM_Weapon_Scourge,1.0,0.0,
 Weapon_Whip_Barbed_Lash,Barbed Lash,/Game/Models/Weapons/Whip/SM_Weapon_Barbed_Lash,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Whip_Chain_Whip,Chain Whip,/Game/Models/Weapons/Whip/SM_Weapon_Chain_Whip,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Whip_Quicklash,Quicklash,/Game/Models/Weapons/Whip/SM_Weapon_Quicklash,1.0,0.0,0.0,0.0,0.0,0.0,0.0
-Weapon_Shield_Tower_Shield,Tower Shield,/Game/Models/Weapons/Shield/SM_Weapon_Tower_Shield,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Shield_Buckler,Buckler,/Game/Models/Weapons/Shield/SM_Weapon_Buckler,1.0,0.0,-4.0,0.0,-45.8,-163.4,82.3
-Weapon_Shield_Spiked_Shield,Spiked Shield,/Game/Models/Weapons/Shield/SM_Weapon_Spiked_Shield,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
-Weapon_Shield_Kite_Shield,Kite Shield,/Game/Models/Weapons/Shield/SM_Weapon_Kite_Shield,1.0,-8.0,-4.0,-8.0,-45.8,-163.4,82.3
+Weapon_Shield_Tower_Shield,Tower Shield,/Game/Models/Weapons/Shield/SM_Weapon_Tower_Shield,1.0,-8.0,4.0,-8.0,42.7,-22.2,-109.9
+Weapon_Shield_Buckler,Buckler,/Game/Models/Weapons/Shield/SM_Weapon_Buckler,1.0,0.0,4.0,0.0,42.7,-22.2,-109.9
+Weapon_Shield_Spiked_Shield,Spiked Shield,/Game/Models/Weapons/Shield/SM_Weapon_Spiked_Shield,1.0,-8.0,4.0,-8.0,42.7,-22.2,-109.9
+Weapon_Shield_Kite_Shield,Kite Shield,/Game/Models/Weapons/Shield/SM_Weapon_Kite_Shield,1.0,-8.0,4.0,-8.0,42.7,-22.2,-109.9
 Weapon_Crossbow_Repeater,Repeater,/Game/Models/Weapons/Crossbow/SM_Weapon_Repeater,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Crossbow_Arbalest,Arbalest,/Game/Models/Weapons/Crossbow/SM_Weapon_Arbalest,1.0,0.0,0.0,0.0,0.0,0.0,0.0
 Weapon_Crossbow_Barbed_Crossbow,Barbed Crossbow,/Game/Models/Weapons/Crossbow/SM_Weapon_Barbed_Crossbow,1.0,0.0,0.0,0.0,0.0,0.0,0.0

@@ -165,6 +165,18 @@ public:
 	/** A faint cold light from the front, so that the side away from the warm light is dark and not black: about a tenth of it. */
 	static constexpr float FillCandelas = 6.6f;
 
+	// THE LAMPS OF A PICTURE (`ForAPicture`), over those three. What it shows wears gear, and metal shows the lamp that stands before it, not
+	// the light that falls on it: from three small lamps on a black stage an iron set was a row of gold lines. SET FROM PICTURES.
+
+	/** A panel 2 m by 2.4 m before the figure, seen in every plate that faces the camera. */
+	static constexpr float GearFrontCandelas = 20.0f;
+
+	/** A narrow panel behind it to the picture's left: an edge on arms and legs, as the rim lamp gives on the right. */
+	static constexpr float GearSideCandelas = 8.0f;
+
+	/** What lights the stone wall behind it, so that dark gear stands out from it; it dies away towards the picture's edges. */
+	static constexpr float BackdropCandelas = 2.6f;
+
 	// THE HALL'S OWN LIGHT: chosen on a drawing of this stage with the same lengths, lamps and pictures of stone, whose floor was about a
 	// third brighter than the game's photograph of it, and set a sixth higher than there for that. None of the three reaches the figure.
 
@@ -280,6 +292,9 @@ private:
 
 	/** Whether this stage was made by `ForAPicture`. */
 	bool bForAPicture = false;
+
+	/** The lamps and the wall a picture has and the screen's own view has not. */
+	void LightTheGear();
 
 	/** What every mesh here must be when only the picture may see it. */
 	void HideFromTheGame();

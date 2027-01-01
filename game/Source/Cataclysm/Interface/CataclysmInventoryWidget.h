@@ -421,6 +421,8 @@ private:
 		int32 Piece = INDEX_NONE;
 		FCataclysmItem Item;
 		int32 Worn = 0;
+		/** Whether a piece was lifted then: no words are shown meanwhile. */
+		bool bLifted = false;
 	};
 	FTip Tip;
 

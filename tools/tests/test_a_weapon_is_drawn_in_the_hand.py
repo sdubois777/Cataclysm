@@ -240,10 +240,10 @@ def test_the_asset_record_exists_and_names_the_pack():
 # The grip, 2026-11-27
 # ---------------------------------------------------------------------------
 
-#: A shield is made upright and its row lays it on the arm, chosen from PICTURES of the character holding one (2026-12-23, issue #1131). The Buckler is
-#: held by a bar behind its middle and not by a strap at the forearm.
-LAID = (-45.8, -163.4, 82.3)
-STRAP, BAR = (-8.0, -4.0, -8.0), (0.0, -4.0, 0.0)
+#: A shield is made upright and its row lays it on the arm, chosen from PICTURES of the character holding one: its outer face away from the arm, its lower
+#: end 65 degrees from the forearm (2026-12-31; issue #1131). The Buckler is held by a bar behind its middle and not by a strap at the forearm.
+LAID = (42.7, -22.2, -109.9)
+STRAP, BAR = (-8.0, 4.0, -8.0), (0.0, 4.0, 0.0)
 GRIP_FIELDS = ("GripX", "GripY", "GripZ", "GripPitch", "GripYaw", "GripRoll")
 
 

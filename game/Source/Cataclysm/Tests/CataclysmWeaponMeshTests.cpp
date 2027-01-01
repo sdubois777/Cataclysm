@@ -881,8 +881,11 @@ namespace CataclysmWeaponMeshTest
 	/** SM_Sword_3's grip, measured from its vertices: the middle of Z 78 to 88. */
 	const FVector GreatswordGrip(0.0f, 0.0f, 83.0f);
 
-	/** The shield's own row: which point of it the hand holds. */
-	const FVector ShieldGrip(-8.0f, -4.0f, -8.0f);
+	/** The shield's own row: which point of it the hand holds. It lies BEHIND the board, whose outer face looks to -Y in the engine. */
+	const FVector ShieldGrip(-8.0f, 4.0f, -8.0f);
+
+	/** Where the outer side of a shield on the arm looks, in the hand socket's space: away from the forearm (read from the pictures of 2026-12-23). */
+	const FVector AwayFromTheArm(0.72f, 0.07f, -0.69f);
 
 	/** How close to the socket's origin a grip point must land: a tenth of a millimetre. */
 	constexpr float GripTolerance = 0.01f;
@@ -977,6 +980,25 @@ CATACLYSM_TEST(FCataclysmWeaponGripRowsTest,
 	const FTransform Shield = UCataclysmWeaponMeshes::GripFor(Table, FName(OffHandBase), 1.0f);
 	TestTrue(TEXT("the Shield's grip lands on the socket"), Shield.TransformPosition(ShieldGrip).IsNearlyZero(GripTolerance));
 	TestFalse(TEXT("and it is turned"), Shield.GetRotation().Equals(FQuat::Identity, 0.1f));
+
+	// THE ARM IS BEHIND THE BOARD, for every shield. Until 2026-12-31 our models kept the bought shield's row, whose face looks the other way:
+	// the arm went through the board and the inner side looked at the enemy.
+	for (const TCHAR* const Each : {TEXT("Weapon_Shield"), TEXT("Weapon_Shield_Tower_Shield"), TEXT("Weapon_Shield_Buckler"), TEXT("Weapon_Shield_Spiked_Shield"),
+									TEXT("Weapon_Shield_Kite_Shield")})
+	{
+		float Scale = 0.0f;
+		const UStaticMesh* const Mesh = UCataclysmWeaponMeshes::MeshFor(Table, FName(Each), Scale);
+		if (!TestNotNull(FString::Printf(TEXT("%s has its model"), Each), Mesh))
+		{
+			continue;
+		}
+		const FTransform Lies = UCataclysmWeaponMeshes::GripFor(Table, FName(Each), Scale);
+		TestTrue(FString::Printf(TEXT("**%s: its outer face looks away from the arm**"), Each),
+				 FVector::DotProduct(Lies.TransformVectorNoScale(FVector(0.0, -1.0, 0.0)), AwayFromTheArm.GetSafeNormal()) > 0.95);
+		// ITS MIDDLE IS OUTSIDE THE HAND, whichever way the model was made.
+		TestTrue(FString::Printf(TEXT("**%s: the board is on the outer side of the hand**"), Each),
+				 FVector::DotProduct(Lies.TransformPosition(Mesh->GetBoundingBox().GetCenter()), AwayFromTheArm) > 2.0);
+	}
 
 	// OUR OWN MODELS ARE MADE AS THE HAND HOLDS THEM, at their size. No scale and no turn of the bought pack's may stay on ours.
 	for (const TCHAR* const Own : {TEXT("Weapon_Sword"), TEXT("Weapon_Dagger_Kris"), TEXT("Weapon_Greatsword"), TEXT("Weapon_Greatsword_Zweihander"), TEXT("Weapon_Axe_Reaver"),

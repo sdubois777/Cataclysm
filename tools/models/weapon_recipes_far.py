@@ -1,7 +1,7 @@
 """The recipes of staffs, wands, shields and crossbows. `RECIPES` here holds those of the two other files too.
 
-A staff's and a wand's far end look to +Z. A shield's outer face looks to -Y while it is drawn here and to +Y in the game (`shown` turns it), because
-the table of weapon meshes has turned a shield so since 2026-12-23. A crossbow shoots along +Z, its upper side looks to -Y, and the hand is at its trigger.
+A staff's and a wand's far end look to +Z. A shield's outer face looks to -Y while it is drawn here and to +Y in its file (`shown` turns it), which
+the engine reads as -Y: the sideways axis is mirrored on the way. Its row in the table of weapon meshes lays it on the arm from there. A crossbow shoots along +Z, its upper side looks to -Y, and the hand is at its trigger.
 """
 
 from __future__ import annotations
@@ -309,7 +309,7 @@ def rivets(places, out, r=0.95, look="iron", high=0.75, name="rivet"):
 
 
 def shown(parts):
-    """As the game holds a shield: its outer face to +Y."""
+    """A shield as its file has it: its outer face to +Y, which the engine reads as -Y."""
     return [part.moved(turn=((-1, 0, 0), (0, -1, 0), (0, 0, 1))) for part in parts]
 
 

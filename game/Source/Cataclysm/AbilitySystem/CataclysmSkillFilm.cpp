@@ -1305,7 +1305,16 @@ namespace CataclysmSkillFilm
 			if (UCataclysmEquipmentComponent* Worn = Player.GetEquipment())
 			{
 				FCataclysmItem Off;
-				Worn->Unequip(ECataclysmGearSlot::Head, Off);
+				// EXCEPT WHAT THE COMMAND LINE PUT ON THE HEAD, in a take that wears nothing of its own: a film of a set of armour
+				// showed it without its helm until 2026-12-31.
+				FString GearOn;
+				const bool bItsOwnHelm = !Take.Wears && !Take.Suffers && Take.AreaGems <= 0
+					&& FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false)
+					&& GearOn.Contains(TEXT("Head_"));
+				if (!bItsOwnHelm)
+				{
+					Worn->Unequip(ECataclysmGearSlot::Head, Off);
+				}
 				if (ACataclysmPlayerState* const Its = Player.GetPlayerState<ACataclysmPlayerState>())
 				{
 					FCataclysmPassiveAllocation Nodes;

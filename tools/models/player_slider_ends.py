@@ -40,6 +40,16 @@ give that tool's own rib cage, too wide and too flat (width over depth 1.4 to 1.
           SCALP[1] cm it becomes the face's own, and brows, eyes, nose, cheeks, mouth, chin and neck are untouched. No hair needs a
           target for them. The first three keep their own skulls.
 
+  ONE PAIR OF SHOULDER TOPS A SEX (`SHOULDERS_OF`, `shoulder_share`; the coordinator, 2026-12-31, after the owner's "it seems like the
+          clothes aren't adjusting as you change things"). A head file brings its own neck AND the tops of the shoulders, down to 143
+          cm, and each person of Epic's has others: up to 1.7 cm higher and 0.9 further forward. Clothes and armor are fitted once,
+          so the other faces' shoulders stood through the straps. Now every face of a sex has ONE face's skin there, at all
+          five ends, and becomes its own over the last SHOULDERS_FADE cm under the jaw and the back of the skull. THE WOMEN HAVE
+          WomanA's. THE MEN HAVE ManC's: a smooth line from the skull to the back at every weight. ManA's, on which the first
+          gear was made, have a hump and a step behind the neck on the men's body, which is ManB's, and the neck sinks between
+          them (the coordinator, 2026-12-31, for the owner's "hunched monkey shoulders" of the day before). A face's
+          own skull, jaw and ears do not move.
+
 It reads `<folder>/parts/<Face>/<Shape>_Body.fbx` and `_Head.fbx` and writes `<folder>/<Sex>_ends.npz`, in metres, in the tool's own
 order of points: `<End>_body`, `<End>_head_<Face>` for every face, `rim_body` and `rim_head_<Face>` (the 92 points of the neck's
 seam, pair by pair), `neck_<Face>` (the head's points that bend), `stiff_<Face>` (those that move as one piece), `face_<Face>` (those
@@ -50,6 +60,7 @@ Epic's MetaHuman files: the folder must lie outside every repository, and nothin
 
 from __future__ import annotations
 
+import heapq
 import pathlib
 import re
 import struct
@@ -70,6 +81,10 @@ OWN_SKULL = ("ManA", "ManB", "ManC", "WomanA", "WomanB", "WomanC")
 #: The coordinator asked for "about 3 cm in front of the hairline"; SEEN ON THE POINTS (2026-12-31): the distance is measured
 #: straight through the head, and at 3 the outer corner of the eye and the corner of the jaw were the first face's too. A judgement.
 SCALP = (1.5, 4.0)
+#: The face whose shoulder tops and lower neck every face of the sex has: gear is fitted on them. And over how many cm of skin, down from
+#: where a head stops bending with the neck, a face's own neck becomes that one: longer for the men, whose ManC has a wide neck, so that
+#: no edge is seen under the jaw. SEEN: at 4.5 there is one, at 7 none, and below 153 cm of height all sixteen are still one to the point.
+SHOULDERS_OF, SHOULDERS_FADE = {"Man": "ManC", "Woman": "WomanA"}, {"Man": 7.0, "Woman": 4.5}
 TOLD = ("Base", "high", "low", "thin", "heavy")       # the told bodies every face has, each with its head
 EPIC = ("thin", "normal", "heavy")                    # Epic's own people, as `Epic_<name>`, on the sex's first face
 TALL = 180.5                                          # cm every end stands, with the head of the sex's first face
@@ -456,6 +471,37 @@ class Neck:
         return float(np.linalg.norm(head[self.rim_head] - body[self.rim_body], axis=1).max())
 
 
+def along_the_skin(points: np.ndarray, joined: np.ndarray, starts: np.ndarray, most: float) -> np.ndarray:
+    """(N,) how far each point lies from the nearest of `starts` along the edges `joined`, in cm; `most` where it is that or more."""
+    beside, far = {}, np.full(len(points), float(most))
+    for (a, b), long in zip(joined.tolist(), np.linalg.norm(points[joined[:, 0]] - points[joined[:, 1]], axis=1).tolist(), strict=True):
+        beside.setdefault(a, []).append((b, long))
+        beside.setdefault(b, []).append((a, long))
+    far[starts] = 0.0
+    todo = [(0.0, int(start)) for start in starts]
+    while todo:
+        here, point = heapq.heappop(todo)
+        if here > far[point]:
+            continue
+        for other, long in beside.get(point, ()):
+            if here + long < far[other]:
+                far[other] = here + long
+                heapq.heappush(todo, (here + long, other))
+    return far
+
+
+def shoulder_share(head: np.ndarray, polygons: np.ndarray, neck: Neck, other: Neck, fade: float) -> np.ndarray:
+    """(N,) how much of each point of a face's head is that of the face in `SHOULDERS_OF`: 0 on all that is stiff on either of the two, rising softly
+    over `fade` cm of skin down the neck, 1 on the rest of the neck and the shoulder tops. `head` is that one's own, `neck` its
+    bending, `other` the face's. The same at every end: the game mixes the ends in a straight line, and so it mixes these."""
+    joined, _ = edges(polygons)
+    joined = joined[np.isin(joined, neck.skin).all(1)]
+    bends = np.concatenate([np.intersect1d(neck.free, other.free), neck.rim_head])
+    share = np.zeros(len(head))
+    share[bends] = rising(0.0, fade, along_the_skin(head, joined, np.setdiff1d(neck.skin, bends), 2 * fade))[bends]
+    return share
+
+
 # ------------------------------------------------------------------------------------------------ the sums
 
 
@@ -497,9 +543,9 @@ def told_under(told: dict) -> dict:
 
 def ends_of(parts: pathlib.Path, sex: str, one_skull: bool = ONE_SKULL, faces: tuple = ()) -> tuple:
     """({name: array} as the file holds it, the lines of the report) for one sex; with `faces`, for those of its faces alone (the
-    sex's first is always made: the bodies are its)."""
+    sex's first is always made: the bodies are its; and the one whose shoulder tops all have)."""
     own = FACES[sex][0]
-    faces = tuple(face for face in FACES[sex] if not faces or face == own or face in faces)
+    faces = tuple(face for face in FACES[sex] if not faces or face in (own, SHOULDERS_OF[sex]) or face in faces)
     people = {face: {shape: person(parts, face, shape) for shape in TOLD} for face in faces}
     shared, lines, brought = [face for face in faces if face not in OWN_SKULL], [], {}
     if shared and one_skull:
@@ -528,6 +574,8 @@ def ends_of(parts: pathlib.Path, sex: str, one_skull: bool = ONE_SKULL, faces: t
     for face, neck in necks.items():
         if not np.array_equal(np.sort(neck.rim_body), np.sort(necks[own].rim_body)):
             raise ValueError(f"{face}'s head meets other points of the body than {own}'s")
+    of_all = SHOULDERS_OF[sex]
+    shoulders = {face: shoulder_share(people[of_all]["Base"][1], people[of_all]["Base"][3], necks[of_all], neck, SHOULDERS_FADE[sex]) for face, neck in necks.items()}
     floors, scales, own_at, first_at = [], [], {}, {}
     for end in ENDS:
         floors.append(float(bodies[end][:, 2].min()))
@@ -542,7 +590,7 @@ def ends_of(parts: pathlib.Path, sex: str, one_skull: bool = ONE_SKULL, faces: t
         else:
             scale = TALL / first[:, 2].max()
         scales.append(float(scale))
-        made[f"{end}_body"], said = (body if one_skull else body * scale) / 100.0, []
+        made[f"{end}_body"], said, heads, shifts = (body if one_skull else body * scale) / 100.0, [], {}, {}
         for face, neck in necks.items():
             # EVERY FACE'S SKULL MOVES AS THE SEX'S FIRST FACE'S DOES, from the middle body to an end: the head's joint then follows
             # one skull, and each face's hair, which hangs on that joint, lies on its scalp wherever the sliders stand.
@@ -559,8 +607,14 @@ def ends_of(parts: pathlib.Path, sex: str, one_skull: bool = ONE_SKULL, faces: t
                 first_at[face] = head[neck.stiff].mean(0)
             if one_skull:
                 head = softened(head, neck.places, neck.out, amounts_of(face, end))
+            heads[face], shifts[face] = head, shift
+        for face, neck in necks.items():
+            apart = shoulders[face][:, None] * (heads[of_all] - heads[face])
+            head = heads[face] + apart
             made[f"{end}_head_{face}"] = head / 100.0
-            said.append(f"{face} moved {shift.round(2)}, stands {head[:, 2].max():.2f}, gap {neck.gap(made[f'{end}_body'] * 100.0, head):.4f}")
+            if end == ENDS[0] and face != of_all:
+                lines.append(f"{sex}, {face}: wears {of_all}'s shoulder tops, up to {np.linalg.norm(apart, axis=1).max():.2f} cm from its own")
+            said.append(f"{face} moved {shifts[face].round(2)}, stands {head[:, 2].max():.2f}, gap {neck.gap(made[f'{end}_body'] * 100.0, head):.4f}")
         lines.append(f"{sex}_{end}: scaled {scale:.4f} | " + " | ".join(said))
     # WHAT A JOINT NEEDS TO COME ALONG: an end's body is the sum of the parts, less `floors` in height, times `scales` (in ENDS' order).
     made["floors"], made["scales"] = np.array(floors), np.array(scales)
@@ -572,9 +626,9 @@ def file_of(folder: pathlib.Path, sex: str, one_skull: bool = ONE_SKULL) -> path
 
 
 def missing(folder: pathlib.Path, sex: str, faces: tuple = ()) -> list:
-    """The parts of one sex that are not there; with `faces`, of those faces and the sex's first."""
+    """The parts of one sex that are not there; with `faces`, of those faces, the sex's first and the one whose shoulder tops all have."""
     own = FACES[sex][0]
-    wanted = [*((face, shape) for face in FACES[sex] if not faces or face == own or face in faces for shape in TOLD), *((own, f"Epic_{name}") for name in EPIC),
+    wanted = [*((face, shape) for face in FACES[sex] if not faces or face in (own, SHOULDERS_OF[sex]) or face in faces for shape in TOLD), *((own, f"Epic_{name}") for name in EPIC),
               *(((own, shape) for shape, _ in MORE_BUST.values()) if sex == "Woman" else ())]
     return [f"{face}/{shape}_{part}.fbx" for face, shape in wanted for part in ("Body", "Head") if not (folder / "parts" / face / f"{shape}_{part}.fbx").is_file()]
 

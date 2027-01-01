@@ -84,13 +84,22 @@ def test_both_makers_of_a_dungeon_hold_its_floors_at_half_its_starting_depth() -
 
     make = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(")
     rolled = make.find("const int32 Rolled = Dungeon.Floors;")
-    held = make.find("Dungeon.Floors = FMath::Max(FewestFloorsFor(Rolled), Dungeon.Floors + Deeper - Shallower);")
+    held = make.find("Dungeon.Floors = UpgradedFloors(Rolled, ECataclysmDungeonSubType::None, &City);")
     halved = make.find("HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom)")
     # THE STARTING DEPTH IS THE ROLL AFTER TACTICAL ENTRY'S HALVING, the one `MinimumWalkDays` reads.
     assert 0 <= halved < rolled < held, (halved, rolled, held)
-    assert "FMath::Max(1, Dungeon.Floors + Deeper - Shallower)" not in make, "MakeDungeon still stops at one floor"
-    # A COW LEVEL STAYS AS IT WAS: never below what it rolled before the halving.
-    assert "FMath::Max(BeforeTheHalving, BeforeTheHalving + Deeper - Shallower)" in make
+    # A COW LEVEL STAYS AS IT WAS: asked of what it rolled before the halving, and never below that.
+    assert "UpgradedFloors(BeforeTheHalving, Dungeon.SubType, &City)" in make
+
+    # ONE RULE FOR A DUNGEON BEING MADE AND FOR ONE THAT STANDS, since 2026-12-31.
+    moved = body(surge, "int32 UCataclysmSurgeScheduler::UpgradedFloors(")
+    assert ("SubType == ECataclysmDungeonSubType::CowLevel ? StartingDepth : FewestFloorsFor(StartingDepth)") in moved, moved
+    assert "return FMath::Max(Fewest, StartingDepth + Moved);" in moved, moved
+    run = code(SOURCE / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.cpp")
+    standing = body(run, "TArray<int32> UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades()")
+    assert "Surges->UpgradedFloors(Starting, Dungeon.SubType, City)" in standing, standing
+    assert "if (Dungeon.Floors < (bCowLevel ? Had : UCataclysmSurgeScheduler::FewestFloorsFor(Had)))" in standing, (
+        "a dungeon made before the limit no longer keeps its floors")
 
     fallen = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(")
     assert "Dungeon.Floors = FMath::Max(FewestFloorsFor(Natural), Natural + FloorsAdded);" in fallen, fallen

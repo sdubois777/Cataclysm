@@ -2,6 +2,99 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-31 — A dungeon standing on the map follows the empire tree and its city's upgrades when they change, and the tree's added floors have no limit
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (the paragraph on half the starting floors). It replaces the rule of issue #2741 slice 4 that a floor node
+reaches only dungeons made after it (W3), and the same rule for a city's two floor upgrades and its walk upgrade.
+
+**The owner, playing the build of this day:** "and why are all of the t1 dungeons on outposts suddenly 30 floors?" Deep Boring and Architectural
+Insight added 20 floors to every dungeon, both of them in tier 1. Until 2026-12-30 the owner's 20 points in Charted Shortcuts took 20 off again;
+Hunting Grounds has that node's place now. They respecced the tree, and the dungeons already on the map kept their 30 floors.
+
+**Asked whether the added floors should stop at double a dungeon's own length, the owner answered "Leave it".** Floors added have no upper limit.
+The lower limit, half the starting floors, stands.
+
+**A standing dungeon now has the floors, the walk and the timer it would be made with today**
+(`UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades`):
+
+- **When:** a point of the empire tree is bought, an option chosen, the tree respecced; a city upgrade is finished; a Quest dungeon moves to
+  another city; and after a load, because the account's tree may have been changed by another character since that run was saved.
+- **Its floors** are the depth it was rolled with, halved by Tactical Entry when that node is held, then what the tree and the city's floor upgrades
+  move, with the limits a new dungeon has. The rolled depth is saved with the dungeon (`FCataclysmDungeon::FloorsRolled`), so a change taken back
+  gives back what was there. The hit on the city reads the starting depth and is unchanged by added floors, as before.
+- **Its timer** is as long as its new depth makes it, with the same share of it left, in whole days and never less than one. The share is the owner's
+  own rule for the cities when the tree changes: "It should maintain the % they were at before buying the upgrades" (issue #2859). The other way, as many
+  days fewer as the shallower dungeon's timer has, was not taken: a respec from 30 floors to 10 takes 32 days off, and most dungeons on the map
+  would then hit their city the next day. The share is of the days shown: the days the tree adds on top of a timer count in it, and a dungeon
+  that stood only on those days still hits when the tree that gave them is gone.
+- **A respec's question names the dungeons that will hit during its days under the empty tree** (`UCataclysmEmpireRun::TimersRunningOutUnder`),
+  because the tree goes before the days pass.
+- **A Quest dungeon that moves follows the upgrades of the city it arrives on.** "Dungeons here have 5 fewer floors" is about the dungeons standing
+  there. The owner's "Keeps everything, fix the size" of 2026-09-06 stays true of the depth it rolled, of its sub-type, its quest progress and
+  the share of its timer. A ruling of the coordinating session, open to the owner's word; the other way would change the dungeon at the next load.
+- **Twenty points bought one by one end where twenty at once do.** The clock keeps the unrounded figures beside the whole ones until a day passes.
+- **What does not follow:** a Rift, a Hollow and the Cataclysm boss dungeon, whose floors are fixed; the dungeon being walked; and one with fewer
+  floors than today's limits allow. Only a dungeon made before the limits of 2026-12-27 (Cow Levels) and 2026-12-30 can have so few, and both entries
+  say that it keeps its floors. A Fallen City dungeon has no timer that runs out and no city upgrade, so only its floors follow.
+
+The simulation has no city upgrade that moves floors, and its tree does not change during a campaign, so nothing changes there.
+
+---
+
+## 2026-12-31 — Gear covers the skin at every face, weight and muscle, and all faces of a sex share one pair of shoulder tops
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` (Character Creation and Customization). It changes the starting clothes, the iron set and the 29 heads.
+
+**The owner,** from play, 2026-12-31: "in the character creator, it seems like the clothes aren't adjusting as you change things". Their standing rule:
+"The gear needs to actually fit to characters, regardless of their shape."
+
+**The two causes, measured.** The clothes did follow the sliders. But each piece was fitted on five bodies, the middle and one for each end of a
+slider, and the game adds the two sliders' changes up, on the skin and on the gear alike: where both stood at an end, two fits that were each
+just right added up to one that was too tight. And every face brought shoulder tops of its own, up to 4 cm from those of face A, on which all
+gear had been made: the shirt let skin through on other faces with both sliders at the middle.
+
+**Decided** by the coordinating session, in its order of the day.
+1. **One function for all gear**, `tools/models/player_both_sliders.py`: it moves a piece's four ends until the sums cover too. The middle fit stays
+   as it was approved. No new morph target, and nothing in the game's code changes. Cloth takes the push spread over 6 cm. A plate moves as
+   one stiff piece and is never dented.
+2. **The shoulder tops belong to the body.** Every face of a sex has the same ones, at the middle and at all four ends. The face, the head and the
+   seam to the body do not move. **The women have face A's, the men face C's.** The men had face A's for some hours of the same day: on the men's
+   body those make a high hump and a step behind the neck, with the neck sunk between them, and the owner had called such shoulders on the
+   women "hunched monkey shoulders" the day before. Face C's run smoothly from the skull to the back at every weight. A man's own neck
+   becomes face C's over 7 cm under the jaw, a woman's becomes face A's over 4.5 cm.
+3. **No end of a piece of the iron set moves further than 1.2 cm (plate) or 0.7 cm (mail and cloth)**, and a plate is not moved where that would
+   only make it stand off. In a big man's armpit the mail has nowhere to go.
+4. **Gear made before this day comes along to the men's new shoulders** by the skin's own step from the old to the new, in one smooth field: done
+   for the starting clothes and the iron set. **New gear is fitted on the new man**, `player_clothes_body.NEW_MAN`; that file is Epic's body and
+   not in git.
+5. **Where cloth or mail and a plate cross, the one that nobody misses gives way.** In the iron set the trousers go in under the thigh, knee, shin and
+   waist plates and under the skirt, the skirt under the waist plates, and the mail under the collar, by 1.5 cm at the most; the skin below
+   them is never drawn.
+
+**Measured** on the made files, nine mixes of the two sliders at -1, 0 and +1, on faces A, B, F and M of both sexes; after it on all 29 (the men with face C's shoulder tops). The most points of bare skin more than 0.1 cm
+out of what covers them at any one mix, and the deepest of them at any mix, before and after:
+
+| | Before | After |
+|---|---|---|
+| Starting clothes, woman, face A | 40 (0.71 cm) | 0 |
+| Starting clothes, woman, faces B, F, M | 76 (1.72 cm), 70 with both sliders at the middle | 0 |
+| Starting clothes, man, all four | 13 (1.41 cm) | 0 |
+| Iron set, bare skin, both sexes | 21 (0.33 cm), face M's neck | 0 |
+| Iron set, the dark cloth it draws over arms, chest and hands | 16 (1.53 cm) | 2 (1.02 cm), in the armpit |
+
+The iron set's skirt no longer comes through the woman's back plates, nor the mail through the man's breastplate. The man's dark trousers came
+through his thigh and knee plates at up to 92 points and 1.95 cm; now at 5 and 0.52. On the new shoulders the clothes stand at most 0.39 cm
+further off the skin than on the old ones; of the iron set 13 points do by more than half a centimetre, 0.70 at the most, on the mail and the
+collar. The toe of every iron boot was a black hole, because its closing face looked inward; it looks outward now.
+
+**Not proved.** A moving figure: with the arms hanging down the skin under the shirt shows at one point at the most, but at some mixes more of the shirt's own points
+lie under the skin than on the middle figure (287 against 218 for the man). The engine test for it, `Cataclysm.GearFits.`, is written and had not
+been compiled or run when this was written. The other 21 faces were measured after the change only. Hair and beards on the men's new necks have not been looked at.
+
+**What other games do** was not looked up: this repairs how our own parts are added up and chooses no rule of play.
+
+---
+
 ## 2026-12-31 — Items take up cells by their size in a bag of 20 by 12, beside a large figure in the gear it wears
 
 **Affects:** `docs/Inventory_Screen_Design.md`, `docs/Cataclysm_GDD_v2.md` (Storage; the colours of the inventory), `docs/Save_System_Design.md`.

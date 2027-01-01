@@ -9,6 +9,9 @@ or to the import (`tools/generate_player_gear.py`): a second look is a second mo
                                   what a piece without a picture is painted with
     COVERS                        slot -> (colour, roughness): the cloth or leather a slot draws the body's skin in where its
                                   row says COVERED (`CataclysmPlayerFigure::FWornMesh`); a slot not named covers nothing
+    HIDES                         the places of the body's skin the game does not draw under the whole set (`player_skin_places.PLACES`; `Head`:
+                                  of the head only the neck is drawn); a look without it is laid over the whole skin
+    body(sex, which)              the skin under the pieces on one of the five bodies (`player_clothes_body.Body`)
     skeleton(sex)                 the body's own file, whose bones the pieces are bound to
     pieces(work, sex, which)      the pieces on one of the sliders' five bodies, each a dict:
         name, slot (Head, Shoulders, Chest, Hands, Belt, Pants, Boots), kind, material (`Gear_Solid` or `Gear_Soft`),
@@ -56,12 +59,30 @@ PLAIN.update(gilt=(cuirass_sheet.GOLD, 0.52, 1.0, 0.22, 0.6), shadow=((0.002, 0.
 #: The chest draws the skin under its mail in a cloth as dark as the mail's shade (not the sleeves' red: it shows between rings
 #: and at the armpits), the gauntlets draw the hands in the gloves' leather.
 COVERS = {"Chest": (tuple(0.5 * value for value in cuirass_sheet.LOOKS["mail"][0]), 0.92), "Hands": (cuirass_sheet.LOOKS["leather"][0], cuirass_sheet.LOOKS["leather"][1])}
+#: The skin the game does not draw under the whole set (`CataclysmPlayerFigure::WornRows`, each row's `Hides`; the helm hides the head but its neck).
+HIDES = ("Head", "Trunk", "Wrists", "Hips", "Thighs", "Knees", "Shins", "Feet")
 RELIEF = (-3.0, 21.0)       # what a height picture's black and white are, mm (`player_cuirass_sheet.dress`)
 TROUSERS = "linen trousers"
 
 
 def skeleton(sex: str) -> pathlib.Path:
     return pb.BODIES / sex / f"{sex}_L0.fbx"
+
+
+def body(sex: str, which: str):
+    """The skin the pieces are laid over where both sliders stand (`player_gear_export.covering`)."""
+    return pb.body_now(bodies.LINEN, sex, which)
+
+
+#: What gives way where two layers cross, and how the names begin of what lies over it: the skirt and the trousers lie on skin that is never drawn,
+#: and the mail goes under the collar, for a collar pushed off the mail stood 2 cm off the neck, a second collar. In this order.
+PRESSED = {"skirt": ("fauld lame", "breastplate", "backplate"), "linen trousers": ("skirt", "fauld lame", "breastplate", "backplate", "cuisse", "knee", "sabaton"),
+           "mail mantle": ("collar plate",)}
+
+
+def fitted_on(sex: str, which: str):
+    """The skin the pieces were made on, where that is not `body`: the men's older shoulder tops. A look made on `body` has no such function."""
+    return pb.Body(bodies.LINEN, sex, which)
 
 
 def picture(work: pathlib.Path, sex: str, name: str) -> dict:

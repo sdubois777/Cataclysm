@@ -9,6 +9,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerFigure.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -42,6 +43,12 @@ const TCHAR* ACataclysmFigureStage::IdleClipPath = TEXT("/Game/Characters/Manneq
 static TAutoConsoleVariable<float> CVarCataclysmStageLight(
 	TEXT("Cataclysm.StageLight"), 1.0f,
 	TEXT("Multiplies the three lamps on the figure of the character's stage (key, rim, fill); the hall behind it is not changed. 1 is as made."),
+	ECVF_Default);
+
+/** `Cataclysm.StageGearLight "20 8 2.6"`: the front panel, the side panel and the lamp on the wall of a picture's stage, in candelas. */
+static TAutoConsoleVariable<FString> CVarCataclysmStageGearLight(
+	TEXT("Cataclysm.StageGearLight"), TEXT(""),
+	TEXT("Three numbers, in candelas: the front panel, the side panel and the wall's lamp of the inventory's figure. Empty is as made."),
 	ECVF_Default);
 
 namespace CataclysmFigureStageMeasures
@@ -491,8 +498,11 @@ ACataclysmFigureStage* ACataclysmFigureStage::ForAPicture(ACataclysmPlayerCharac
 	Capture->SetupAttachment(Stage->Root);
 	Capture->TextureTarget = NewObject<UTextureRenderTarget2D>(Stage);
 	Capture->TextureTarget->ClearColor = FLinearColor::Black;
-	Capture->TextureTarget->InitCustomFormat(Dots.X, Dots.Y, PF_B8G8R8A8, /*bInForceLinearGamma=*/false);
-	Capture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+	// AS LIGHT AND NOT AS SCREEN NUMBERS, in halves of a float: the interface lays the screen's brightness curve on once, as on every
+	// picture. In a picture of 8 bits it was laid on twice, and the figure had chalk skin; told not to, the engine's own noise of one
+	// step in 255 stood in the dark as coloured dots (`BackbufferQuantizationDithering`, PostProcessTonemap.cpp). 2026-12-31.
+	Capture->TextureTarget->InitCustomFormat(Dots.X, Dots.Y, PF_FloatRGBA, /*bInForceLinearGamma=*/true);
+	Capture->CaptureSource = ESceneCaptureSource::SCS_FinalToneCurveHDR;
 	Capture->bCaptureEveryFrame = false;
 	Capture->bCaptureOnMovement = false;
 	// THE PICTURE BEFORE IS KEPT, which is what makes hair and thin edges smooth.
@@ -502,18 +512,80 @@ ACataclysmFigureStage* ACataclysmFigureStage::ForAPicture(ACataclysmPlayerCharac
 		FMath::Tan(FMath::DegreesToRadians(FieldOfViewDegrees / 2.0f)) * Dots.X / Dots.Y));
 	Capture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 	Capture->ShowOnlyActors.Add(Stage);
-	// ONLY THE STAGE'S THREE LAMPS: the level's sun, sky and fog stay with the level.
-	Capture->ShowFlags.SetDirectionalLights(false);
-	Capture->ShowFlags.SetSkyLighting(false);
-	Capture->ShowFlags.SetAtmosphere(false);
-	Capture->ShowFlags.SetFog(false);
-	Capture->ShowFlags.SetVolumetricFog(false);
-	Capture->ShowFlags.SetMotionBlur(false);
-	Capture->ShowFlags.SetDepthOfField(false);
+	// ONLY THE STAGE'S THREE LAMPS: the level's sun, sky and fog stay with the level. AS SETTINGS AND NOT AS FLAGS: each time the
+	// component is registered the engine takes all its flags from the class's defaults and puts only the settings on them
+	// (`USceneCaptureComponent::UpdateShowFlags`). Flags set here before that left the figure in the level's daylight.
+	TArray<FEngineShowFlagsSetting> Off;
+	for (const TCHAR* const Flag : {TEXT("DirectionalLights"), TEXT("SkyLighting"), TEXT("Atmosphere"), TEXT("Fog"),
+									TEXT("VolumetricFog"), TEXT("MotionBlur"), TEXT("DepthOfField")})
+	{
+		FEngineShowFlagsSetting& Setting = Off.AddDefaulted_GetRef();
+		Setting.ShowFlagName = Flag;
+		Setting.Enabled = false;
+	}
+	Capture->SetShowFlagSettings(Off);
 	Capture->RegisterComponent();
 	Stage->Capture = Capture;
+	Stage->LightTheGear();
 	Stage->StandAs(Of);
 	return Stage;
+}
+
+void ACataclysmFigureStage::LightTheGear()
+{
+	namespace Measures = CataclysmFigureStageMeasures;
+
+	float Candelas[] = {GearFrontCandelas, GearSideCandelas, BackdropCandelas};
+	TArray<FString> Given;
+	CVarCataclysmStageGearLight.GetValueOnGameThread().ParseIntoArrayWS(Given);
+	for (int32 Each = 0; Each < UE_ARRAY_COUNT(Candelas) && Given.Num() == UE_ARRAY_COUNT(Candelas); ++Each)
+	{
+		Candelas[Each] = FMath::Max(FCString::Atof(*Given[Each]), 0.0f);
+	}
+
+	// TWO PANELS, MOSTLY FOR WHAT SHINES: skin and cloth take a third of their light, so that the face keeps the look it was given.
+	const auto Hang = [this](const FVector& Stands, float WideCm, float Strength)
+	{
+		URectLightComponent* const Panel = NewObject<URectLightComponent>(this);
+		Panel->SetupAttachment(Root);
+		Panel->SetMobility(EComponentMobility::Movable);
+		Panel->SetRelativeLocationAndRotation(Stands, (Measures::Chest - Stands).Rotation());
+		Panel->IntensityUnits = ELightUnits::Candelas;
+		Panel->Intensity = Strength;
+		Panel->LightColor = Measures::FaintCold.ToFColor(/*bSRGB=*/true);
+		Panel->SourceWidth = WideCm;
+		Panel->SourceHeight = 240.0f;
+		Panel->AttenuationRadius = 900.0f;
+		Panel->DiffuseScale = 0.35f;
+		Panel->CastShadows = false;
+		Panel->RegisterComponent();
+	};
+	Hang(FVector(280.0, -60.0, 150.0), 200.0f, Candelas[0]);
+	Hang(FVector(-140.0, 260.0, 150.0), 70.0f, Candelas[1]);
+
+	// A WALL OF THE HALL'S STONE, 3 m behind the figure, and its lamp, which stands behind the figure and never reaches it.
+	UStaticMeshComponent* const Wall = NewObject<UStaticMeshComponent>(this);
+	Wall->SetupAttachment(Root);
+	Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Wall->SetGenerateOverlapEvents(false);
+	Wall->SetStaticMesh(Cast<UStaticMesh>(FSoftObjectPath(ACataclysmDungeonFloor::BlockMeshPath).TryLoad()));
+	Wall->SetMaterial(0, Cast<UMaterialInterface>(FSoftObjectPath(ACataclysmDungeonFloor::WallStonePath).TryLoad()));
+	Wall->SetRelativeLocation(FVector(-330.0, 0.0, 250.0));
+	Wall->SetRelativeScale3D(FVector(0.4, 12.0, 6.0));
+	Wall->RegisterComponent();
+	const FVector Stands(-120.0, 90.0, 300.0);
+	USpotLightComponent* const Lamp = NewObject<USpotLightComponent>(this);
+	Lamp->SetupAttachment(Root);
+	Lamp->SetMobility(EComponentMobility::Movable);
+	Lamp->SetRelativeLocationAndRotation(Stands, (FVector(-310.0, 0.0, 120.0) - Stands).Rotation());
+	Lamp->IntensityUnits = ELightUnits::Candelas;
+	Lamp->Intensity = Candelas[2];
+	Lamp->LightColor = Measures::Cold.ToFColor(/*bSRGB=*/true);
+	Lamp->OuterConeAngle = 50.0f;
+	Lamp->InnerConeAngle = 0.0f;
+	Lamp->AttenuationRadius = 700.0f;
+	Lamp->CastShadows = false;
+	Lamp->RegisterComponent();
 }
 
 UTextureRenderTarget2D* ACataclysmFigureStage::GetPicture() const

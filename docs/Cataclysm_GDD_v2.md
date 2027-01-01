@@ -79,7 +79,8 @@ When starting a new character, players choose a starting weapon type and damage 
 
 **How the character looks is set with sliders and lists:** man or woman; sliders for
 height, weight and muscle; a hairstyle from a list of many; and a hair colour, a skin
-tone and an eye colour. Every piece of armor follows the body the sliders make. Looks
+tone and an eye colour. Every piece of armor follows the body the sliders make,
+and covers the skin under it at every face and at every mix of weight and muscle. Looks
 change nothing a character can do: height does not change reach, speed, or where a hit
 lands. The creator stays short, because build identity comes from gear and passives,
 not appearance.
@@ -4991,6 +4992,8 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 
 **A dungeon never has fewer than half the floors it started with, rounded up.** The owner, 2026-12-30: "limiting how many floors you can reduce dungeons to". The starting floors are the ones the walk's minimum is counted from: the floors the dungeon rolled, halved first by Tactical Entry when it applies. Everything that removes floors obeys the limit together, the Explorer city upgrade and the empire tree's Collapsed Passages, so a fifty floor dungeon keeps 25 and a five floor dungeon keeps 3. Until then the limit was one floor, and a player with the whole tree from earlier runs walked tier 1 in 22 floors where a fresh character walked 86. A Cow Level, a Rift and a Hollow keep the floors they have, as before, and a dungeon that was on the map before the change keeps its floors.
 
+**A dungeon on the map follows the upgrades.** When the empire tree is changed, or a city's floor or walk upgrade is finished, every dungeon already standing takes the floors and the walk it would be made with then, and its timer becomes as long as its new depth makes it, with the same share of it left. The tree cannot be changed during a walk, so the dungeon being walked is never changed under the player. A Rift, a Hollow and the Cataclysm boss dungeon have fixed floors. There is no upper limit on the floors the tree adds: the owner, 2026-12-31, "Leave it". `docs/DECISIONS.md`, 2026-12-31, has the rest.
+
 **Hunting Grounds makes a dungeon stronger instead of shorter.** It stands in the Explorer branch where Charted Shortcuts stood, which removed a floor a point. The owner, 2026-12-30: "So the player could "juice" their dungeons by ramping the number of stronger enemies". For each of its 20 points, 2.5% of a dungeon's ordinary enemies become Elites, Legendaries or Heralds instead, in the proportion those three already have; at 20 points that is half of them. It acts in every dungeon of the empire, on every enemy whose rank is rolled, and a creature placed with a set rank is not touched. Points spent in Charted Shortcuts come back free.
 
   
@@ -5089,7 +5092,8 @@ ordinary dungeon's hit takes from a city of its tier, whatever the Quest
 dungeon's own depth and whatever tier it was first placed on. If that hit fells
 the city, the Quest dungeon is not absorbed: like every Quest dungeon standing on
 a city that falls, for any reason, it moves at once to an adjacent city, keeping
-its floors, its timer, its sub-type and the quest progress it carries, and its
+its floors, its timer, its sub-type and the quest progress it carries (what a
+city's own upgrades add or take off is the new city's from then on), and its
 timer refreshes because it has just hit. Otherwise the timer
 refreshes to full and the dungeon **may move to an adjacent city** — adjacency as
 section IX defines it, the rim's perimeter links included. It may only move onto a

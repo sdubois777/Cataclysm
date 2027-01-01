@@ -42,7 +42,7 @@ def test_every_weapon_with_a_model_of_its_own_is_held_as_it_was_made():
     for base, row in own_models().items():
         assert float(row["Scale"]) == 1, base
         held = [float(row[key]) for key in row if key.startswith("Grip")]
-        assert held[3:] == [-45.8, -163.4, 82.3] if base.startswith("Weapon_Shield") else held == [0] * 6, base
+        assert held[3:] == [42.7, -22.2, -109.9] if base.startswith("Weapon_Shield") else held == [0] * 6, base
         folder, name = item_pictures.model_for(base)
         assert (item_pictures.ROOT / "game" / "Content" / folder.removeprefix("/Game/") / f"{name}.uasset").is_file(), base
 

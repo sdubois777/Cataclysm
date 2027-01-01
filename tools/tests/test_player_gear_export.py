@@ -8,6 +8,7 @@ import os
 import pathlib
 import re
 import sys
+import types
 
 import numpy as np
 import pytest
@@ -61,7 +62,7 @@ def test_the_slots_are_the_game_s_seven_in_its_order():
 
 
 def test_the_iron_look_says_of_itself_what_a_look_must():
-    for name in ("NAME", "SIDES", "SIDE", "PLAIN", "COVERS", "skeleton", "pieces", "picture", "weights"):
+    for name in ("NAME", "SIDES", "SIDE", "PLAIN", "COVERS", "HIDES", "body", "fitted_on", "PRESSED", "skeleton", "pieces", "picture", "weights"):
         assert hasattr(iron, name), name
     assert written.look_of("Iron") is iron
     assert iron.SIDES == {"Chest": 2048} and iron.SIDE == 1024                # the order: 2048 for the chest, 1024 for the others
@@ -69,6 +70,89 @@ def test_the_iron_look_says_of_itself_what_a_look_must():
     for colour, rough, metal, strength, grain in iron.PLAIN.values():
         assert len(colour) == 3 and 0 <= rough <= 1 and metal in (0.0, 1.0, 0.9) and 0 <= strength < 1 and grain > 0
     assert {"plate", "rim", "rivet", "gilt", "strap", "cloth", "mail", "shadow"} <= set(iron.PLAIN)       # every kind `player_armour` puts
+
+
+def test_the_iron_look_leaves_out_the_skin_the_game_hides_under_the_set():
+    """Skin that is drawn after all would not be asked, and skin that is hidden would push plates for nothing."""
+    rows = re.findall(r'\{TEXT\("Iron_\w+"\).*?\},\n', FIGURE.with_suffix(".cpp").read_text(encoding="utf-8").split("const FWornMesh WornRows[]")[1].split("};")[0], re.S)
+    assert len(rows) == len(written.SLOTS)
+    # Of a row: the numbers after its two packages. `Hides` stands before the word that says whether it is underclothes.
+    hidden = {place for row in rows for place in re.findall(r"ESkinPlace::(\w+)", row.split("false")[0])}
+    assert hidden | {"Head"} == set(iron.HIDES) and any("EWornHead::Nothing" in row for row in rows)
+
+
+def test_a_plate_goes_out_with_the_mail_under_it_and_its_rim_with_the_plate(monkeypatch):
+    """Round, made-up bodies: the mail lies under the skin where two ends are added up, and the plate over it, stiff and round, under the mail."""
+    radius = {"Middle": 10.0, "Weight_Low": 8.0, "Weight_High": 13.0, "Muscle_Low": 9.0, "Muscle_High": 12.0}
+    room = {which: 1.5 if which == "Middle" else 0.6 for which in radius}                # the sum of two of them is -0.3
+
+    def band(name: str, kind: str, more: float, tall: float = 6.0, up: float = 0.0) -> dict:
+        return {which: dict(ring(40, 5, radius[which] + room[which] * (1.0 + more), tall), name=name, kind=kind) for which in radius} if not up else {
+            which: dict(piece, corners=piece["corners"] + (0.0, 0.0, up)) for which, piece in band(name, kind, more, tall).items()}
+
+    pieces = [band("mail", "mail", 0.0, 12.0), band("plate", "plate", 0.6, 6.0, 3.0), band("rim", "rim", 0.7, 0.5, 8.5)]
+    made = {which: [dict(piece[which]) for piece in pieces] for which in radius}
+    bodies = {which: ring(72, 13, wide, 20.0) for which, wide in radius.items()}
+    skin = np.array([(a, b, c) for face in bodies["Middle"]["faces"] for a, b, c in ((face[0], face[1], face[2]), (face[0], face[2], face[3]))])
+    monkeypatch.setattr(written, "drawn_skin", lambda body, hides: skin)
+    look = types.SimpleNamespace(body=lambda sex, which: types.SimpleNamespace(corners=bodies[which]["corners"] - (0.0, 0.0, 4.0)))
+    written.covering(look, "Man", made)
+    corner = ("Weight_High", "Muscle_High")
+
+    def wide(n: int, shapes=made) -> float:
+        middle = np.asarray(shapes["Middle"][n]["corners"])
+        return float(np.linalg.norm((middle + sum(np.asarray(shapes[end][n]["corners"]) - middle for end in corner))[:, :2], axis=1).min())
+
+    was = {which: [piece[which] for piece in pieces] for which in radius}
+    assert wide(1, was) < wide(0, was) < 15.0                    # the body is 15 there
+    assert wide(0) > 15.0 + 0.2 and wide(1) > wide(0) + 0.02 and wide(2) - wide(1) == pytest.approx(wide(2, was) - wide(1, was), abs=0.1)
+    assert all(np.array_equal(made["Middle"][n]["corners"], pieces[n]["Middle"]["corners"]) for n in range(3))
+    plate = np.linalg.norm(np.asarray(made["Weight_High"][1]["corners"])[::5, :2], axis=1)
+    assert np.abs(plate - np.roll(plate, 1)).max() < 0.04        # shifted and grown as one: no dent from one point to the next (the push is 0.87)
+
+
+def a_figure(radius: dict, pieces: dict) -> tuple:
+    """Round bodies of `radius`, and rings `name: (kind, cm off the skin at the middle, and at each end)` round them."""
+    bodies = {which: ring(72, 13, wide, 20.0) for which, wide in radius.items()}
+    made = {which: [dict(ring(40, 5, wide + (middle if which == "Middle" else end), 6.0), name=name, kind=kind, bone="spine_03", slot="Chest")
+                    for name, (kind, middle, end) in pieces.items()] for which, wide in radius.items()}
+    skin = np.array([(a, b, c) for face in bodies["Middle"]["faces"] for a, b, c in ((face[0], face[1], face[2]), (face[0], face[2], face[3]))])
+    return made, {which: types.SimpleNamespace(corners=body["corners"] - (0.0, 0.0, 4.0), faces=skin) for which, body in bodies.items()}
+
+
+def wide_of(made: dict, n: int, place=()) -> np.ndarray:
+    middle = np.asarray(made["Middle"][n]["corners"])
+    return np.linalg.norm((middle + sum(np.asarray(made[end][n]["corners"]) - middle for end in place))[:, :2], axis=1)
+
+
+def test_a_cloth_the_look_names_gives_way_under_its_plate_and_the_plate_stays(monkeypatch):
+    radius = {"Middle": 10.0, "Weight_Low": 9.0, "Weight_High": 12.0, "Muscle_Low": 9.5, "Muscle_High": 12.0}
+    given, bodies = a_figure(radius, {"mail mantle": ("mail", 1.5, 1.4), "collar plate 1": ("plate", 2.3, 1.7)})        # added up 1.3 and 1.1 off the skin
+    monkeypatch.setattr(written, "drawn_skin", lambda body, hides: body.faces)
+    corner = ("Weight_High", "Muscle_High")
+    assert wide_of(given, 0, corner).max() > wide_of(given, 1, corner).min()
+    for gives in ({"mail mantle": ("collar plate",)}, {}):
+        made = {which: [dict(piece) for piece in pieces] for which, pieces in given.items()}
+        written.covering(types.SimpleNamespace(body=lambda sex, which: bodies[which], PRESSED=gives), "Man", made)
+        gone = [np.abs(wide_of(made, n, corner) - wide_of(given, n, corner)).max() for n in (0, 1)]
+        assert wide_of(made, 0, corner).max() < wide_of(made, 1, corner).min()
+        assert (gone[0] > 0.1 and gone[1] < 1e-6) if gives else (gone[0] < 1e-6 and gone[1] > 0.1), gives
+
+
+def test_what_was_made_on_an_older_skin_comes_along_and_the_helmet_stays():
+    radius = {"Middle": 10.0, "Weight_Low": 9.0, "Weight_High": 12.0, "Muscle_Low": 9.5, "Muscle_High": 12.0}
+    made, old = a_figure(radius, {"collar": ("plate", 1.5, 1.5), "helmet": ("plate", 1.5, 1.5), "flower": ("relief", 1.6, 1.6)})
+    _, new = a_figure({which: wide - 1.0 for which, wide in radius.items()}, {})
+    was = {which: [dict(piece) for piece in pieces] for which, pieces in made.items()}
+    for which, pieces in made.items():
+        pieces[1]["bone"] = "head"
+        if which != "Middle":
+            pieces[2]["corners"] = None                                    # a relief is given for the middle body alone
+    written.come_along(types.SimpleNamespace(fitted_on=lambda sex, which: old[which], body=lambda sex, which: new[which]), "Man", made)
+    for which in radius:
+        assert wide_of(was, 0)[0] == 11.5 and np.linalg.norm(made[which][0]["corners"][:, :2], axis=1) == pytest.approx(radius[which] + 0.5, abs=0.05)
+        assert np.array_equal(made[which][1]["corners"], was[which][1]["corners"])
+    assert wide_of(made, 2) == pytest.approx(10.6, abs=0.05) and made["Weight_Low"][2]["corners"] is None
 
 
 def test_a_picture_and_a_mesh_are_named_by_look_slot_and_sex():

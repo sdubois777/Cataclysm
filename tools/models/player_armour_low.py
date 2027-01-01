@@ -377,7 +377,8 @@ def sabatons(s: pa.Set, m, limb) -> None:
     s.plate("sabaton left shin", "calf_l", pa.forged(m, "sabaton left shin", lambda m: shin_net(m, limbs(m))), shin.a + shin.along * 0.5 * shin.long, wrap=True, rolled=("low",), gilt=True)
     net = pa.forged(m, "sabaton left foot", foot_net)
     corners, faces = pa.grid(net)
-    faces += [tuple(i * net.shape[1] for i in range(9)), tuple(i * net.shape[1] + net.shape[1] - 1 for i in range(9))]      # closed at the toe and at the heel
+    # Closed at the toe and at the heel, each looking out of the shoe, as the net between them does: the two in opposite orders of corners.
+    faces += [tuple(i * net.shape[1] for i in reversed(range(9))), tuple(i * net.shape[1] + net.shape[1] - 1 for i in range(9))]
     inside = np.array((float(net[:, :, 0].mean()), float(net[:, :, 1].mean()), 2.5))
     s.put("sabaton left foot", "plate", "foot_l", corners, faces, inside=inside)
     out = pa.normals(net, False, inside)

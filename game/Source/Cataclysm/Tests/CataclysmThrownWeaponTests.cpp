@@ -596,7 +596,8 @@ bool FCataclysmThrownWeaponFanAndRackTest::RunTest(const FString&)
 			if (Hand)
 			{
 				CheckHoldsTheWeapon(*this, *Shots[Index], *Axe, Hand, HandScale,
-					FString::Printf(TEXT("the fan's axe %d"), Index + 1));
+					FString::Printf(TEXT("the fan's axe %d"), Index + 1),
+					UCataclysmProjectileSkill::SpinningThrowRows().Contains(FName(TEXT("War_Axe_Special"))));
 			}
 		}
 	}

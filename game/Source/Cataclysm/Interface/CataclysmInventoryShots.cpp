@@ -16,6 +16,7 @@
 #include "Items/CataclysmInventoryComponent.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
 
@@ -147,6 +148,12 @@ namespace CataclysmInventoryShots
 			FPlatformMisc::RequestExit(false);
 			return;
 		}
+		// AS IN PLAY, where every character has a look and the screen copies the body that wears it. One started from a command line has
+		// none: until 2026-12-31 these pictures showed the stage's own figure in linen beside a full set of armour.
+		if (ACataclysmPlayerState* const State = Character->GetPlayerState<ACataclysmPlayerState>(); State && !State->HasLook())
+		{
+			State->SetLook(FCataclysmCharacterLook());
+		}
 		const TCHAR* const Worn[] = {TEXT("Head_Helm"), TEXT("Shoulders_Pauldrons"), TEXT("Chest_Cuirass"), TEXT("Gloves_Gauntlets"), TEXT("Pants_Greaves"),
 			TEXT("Boots_Sabatons"), TEXT("Belt_Cinch"), TEXT("Necklace_Amulet"), TEXT("Relic_Idol"), TEXT("Ring_Band"), TEXT("Ring_Signet"), TEXT("Ring_Halo"),
 			TEXT("Ring_Coil"), TEXT("Weapon_Sword_Falchion")};
@@ -190,10 +197,13 @@ namespace CataclysmInventoryShots
 			PressOnTheHelm();
 			PointAt(CellAt(17.5, 8.5));
 		});
-		After(30.0f, [] { Capture(3, TEXT("a helm over free cells")); PointAt(CellAt(1.0, 2.0)); });
+		// THE MOUSE MOVES HALF A SECOND AFTER A PICTURE: the picture is taken at the end of the frame, and showed the next place.
+		After(30.0f, [] { Capture(3, TEXT("a helm over free cells")); });
+		After(30.5f, [] { PointAt(CellAt(1.0, 2.0)); });
 		After(31.0f, [] { PointAt(CellAt(0.5, 2.0)); });
-		After(32.0f, [] { Capture(4, TEXT("a helm over one other piece")); PointAt(CellAt(1.5, 2.0)); });
-		After(33.0f, [] { Capture(5, TEXT("a helm over two pieces")); });
+		After(32.0f, [] { Capture(4, TEXT("a helm over one other piece")); });
+		After(32.5f, [] { PointAt(CellAt(1.5, 2.0)); });
+		After(33.5f, [] { Capture(5, TEXT("a helm over two pieces")); });
 		After(34.0f, []
 		{
 			PointAt(CellAt(17.5, 8.5));

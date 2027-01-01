@@ -362,7 +362,8 @@ bool FCataclysmSaveCharacterRefusedTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	Twice->WornGear.Add(Twice->WornGear[0]);
+	const FCataclysmWornItem Again = Twice->WornGear[0]; // A COPY: the engine stops a list from taking a piece of itself.
+	Twice->WornGear.Add(Again);
 	const FString Before = Held(Target) + StatLine(Target);
 	FString WhyTwice;
 	const bool bTwiceAccepted = FCataclysmSaveApply::CharacterInto(*Twice, *Target.Character, Refused, WhyTwice);

@@ -334,6 +334,30 @@ def body_of(text: str, definition: str) -> str:
     return parts[1].split("\n}", 1)[0]
 
 
+def test_the_frame_where_a_lifted_piece_lands_goes_when_the_piece_is_down() -> None:
+    """The frame over the cells is hidden by its visibility, never by an opacity.
+
+    A rounded box's outline keeps its own opacity whatever its widget's is
+    (`FSlateBrushOutlineSettings::bUseBrushTransparency` is false), so a frame
+    whose widget was faded to nothing lost its fill and kept its red line on
+    the cells, in the pictures of 2026-12-31, 16:25. The tests draw nothing
+    (`-nullrhi`), so the source is what is checked.
+    """
+    text = read(WIDGET_CPP)
+    assert "Landing->SetRenderOpacity(" not in text
+    assert text.count("Landing->SetVisibility(ESlateVisibility::Hidden);") == 3, (
+        "the frame is hidden when it is made, when nothing is lifted, and when the lifted piece is beside the grid")
+    assert body_of(text, "::PlaceHeldItem(").count("Landing->SetVisibility(ESlateVisibility::HitTestInvisible);") == 1
+
+
+def test_no_words_lie_over_the_cells_while_a_piece_is_lifted() -> None:
+    """The tooltip of the piece below hid the cells and the frame that says where the lifted one lands."""
+    body = body_of(read(WIDGET_CPP), "::TellOfThePieceUnderTheMouse(")
+    lifted = body.index("if (bLifted)")
+    assert "FScreen::HeldSlotToDraw(Inventory) != INDEX_NONE" in body[:lifted]
+    assert body.index("SetToolTipText(FText::GetEmpty());", lifted) < body.index("return;", lifted) < body.index("TooltipColumnsFor(")
+
+
 def test_the_held_item_is_drawn_without_rebuilding_anything() -> None:
     """The item on the cursor follows the mouse every frame and builds nothing.
 

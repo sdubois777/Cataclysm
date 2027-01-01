@@ -1647,6 +1647,10 @@ void UCataclysmEmpireRun::RelocateQuestDungeon(int32 DungeonId,
 	Dungeon->CityId = MovingTo;
 	Dungeon->ArrivedDay = OutReport.Day; // A Siege's growth counts from here. Issue #51 slice B4.
 
+	// WHAT IT KEEPS IS WHAT IT ROLLED. The floors and the walk a city's upgrades move are those of the city it stands on,
+	// "Dungeons here have 5 more floors", so the new city's count now and the old one's no longer. Since 2026-12-31.
+	FollowTheUpgrades(*Dungeon);
+
 	// AND `CityTier` DOES NOT MOVE WITH IT, WHICH IS THE OTHER HALF OF THAT
 	// RULING. This line used to read `Dungeon->CityTier = To->Tier;`.
 	//
@@ -1959,6 +1963,7 @@ void UCataclysmEmpireRun::CityFell(int32 CityId, FCataclysmDayReport& OutReport)
 
 			Dungeon->CityId = Refuge;
 			Dungeon->ArrivedDay = OutReport.Day; // A Siege's growth counts from here. Issue #51 slice B4.
+			FollowTheUpgrades(*Dungeon); // Its new city's, as on the timer's move.
 
 			OutReport.Relocated.Add(DungeonId);
 			OutReport.MovedByAFall.Add(DungeonId);
@@ -2577,12 +2582,12 @@ void UCataclysmEmpireRun::SetTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonu
 	}
 }
 
-void UCataclysmEmpireRun::ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses)
+TArray<int32> UCataclysmEmpireRun::ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses)
 {
 	if (Map == nullptr)
 	{
 		SetTreeBonuses(Bonuses);
-		return;
+		return {};
 	}
 
 	// EVERY CITY'S SHARE UNDER THE TREE AS IT WAS, THEN THE TREE AS IT IS, THEN EVERY STANDING CITY PUT BACK AT ITS SHARE
@@ -2590,6 +2595,91 @@ void UCataclysmEmpireRun::ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& B
 	const FCataclysmCityShares Before = Map->SharesNow();
 	SetTreeBonuses(Bonuses);
 	Map->KeepShares(Before);
+	return StandingDungeonsFollowTheUpgrades();
+}
+
+TArray<int32> UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades()
+{
+	TArray<int32> Changed;
+	for (FCataclysmDungeon& Dungeon : Dungeons)
+	{
+		if ((Clock == nullptr || Dungeon.DungeonId != Clock->CurrentDungeonId) && FollowTheUpgrades(Dungeon))
+		{
+			Changed.Add(Dungeon.DungeonId);
+		}
+	}
+	return Changed;
+}
+
+bool UCataclysmEmpireRun::FollowTheUpgrades(FCataclysmDungeon& Dungeon)
+{
+	if (Clock == nullptr || Map == nullptr || Surges == nullptr || Dungeon.IsARift() || Dungeon.IsHollow()
+		|| Dungeon.Type == ECataclysmDungeonType::Cataclysm)
+	{
+		return false;
+	}
+
+	// ONE THAT HAS FEWER FLOORS THAN TODAY'S LIMITS ALLOW WAS MADE BEFORE THEM, and keeps its floors.
+	const bool bCowLevel = Dungeon.SubType == ECataclysmDungeonSubType::CowLevel;
+	const int32 Had = Dungeon.BaseFloors();
+	if (Dungeon.Floors < (bCowLevel ? Had : UCataclysmSurgeScheduler::FewestFloorsFor(Had)))
+	{
+		return false;
+	}
+
+	// AS `MakeDungeon` AND `MakeFallenCityDungeon` MAKE THEM: the roll, halved by Tactical Entry (a Cow Level's is not),
+	// then what the tree and the city move.
+	const int32 Rolled = Dungeon.FloorsRolled > 0 ? Dungeon.FloorsRolled : Had;
+	const int32 Starting =
+		bCowLevel ? Rolled : UCataclysmSurgeScheduler::HalvedByTacticalEntry(Rolled, Surges->HalveFloorsFrom);
+	const bool bFallenCity = Dungeon.Type == ECataclysmDungeonType::FallenCity;
+	const FCataclysmCity* City = bFallenCity ? nullptr : Map->Find(Dungeon.CityId);
+	const int32 Floors = Surges->UpgradedFloors(Starting, Dungeon.SubType, City);
+
+	// A WALK OF NOUGHT IS ONE READ FROM THE FLOORS (`EffectiveWalkDaysFor`), a Fallen City's among them.
+	const float Walk = City != nullptr && Dungeon.WalkDays > 0.0f
+		? UCataclysmSurgeScheduler::WalkDaysAsMade(Floors, Dungeon.SubType, *City)
+		: Dungeon.WalkDays;
+	if (Floors == Dungeon.Floors && Starting == Had && Walk == Dungeon.WalkDays)
+	{
+		return false;
+	}
+
+	// THE TIMER FOLLOWS THE DEPTH, as when a dungeon is made. A Fallen City's never runs out, so it is left alone.
+	if (bFallenCity)
+	{
+		Clock->SetFloors(Dungeon.DungeonId, Floors);
+	}
+	else if (Floors != Dungeon.Floors && Clock->ChangeDepth(Dungeon.DungeonId, Floors))
+	{
+		Dungeon.ResolveDays = Clock->FindTimer(Dungeon.DungeonId)->ResolveDays;
+	}
+	Dungeon.FloorsRolled = Rolled;
+	Dungeon.Floors = Floors;
+	Dungeon.UpgradeFloors = Floors - Starting;
+	Dungeon.WalkDays = Walk;
+	return true;
+}
+
+TArray<FCataclysmTimerForecast> UCataclysmEmpireRun::TimersRunningOutUnder(const FCataclysmEmpireTreeBonuses& Bonuses, int32 Days)
+{
+	if (Clock == nullptr || Map == nullptr)
+	{
+		return {};
+	}
+
+	// DONE AND TAKEN BACK, so the forecast is what the change itself would leave.
+	const FCataclysmEmpireTreeBonuses TreeNow = TreeBonuses;
+	const TArray<FCataclysmCity> CitiesNow = Map->Cities;
+	const TArray<FCataclysmDungeon> DungeonsNow = Dungeons;
+	const TArray<FCataclysmDungeonTimer> TimersNow = Clock->Timers;
+	ChangeTreeBonuses(Bonuses);
+	TArray<FCataclysmTimerForecast> Forecast = TimersRunningOutWithin(Days);
+	SetTreeBonuses(TreeNow);
+	Map->Cities = CitiesNow;
+	Dungeons = DungeonsNow;
+	Clock->Timers = TimersNow;
+	return Forecast;
 }
 
 FCataclysmTreeDamageFactors UCataclysmEmpireRun::TreeDamageFactorsFor(int32 CityId, ECataclysmType Sender) const
@@ -3885,6 +3975,9 @@ void UCataclysmEmpireRun::CompleteCityUpgrade(int32 CityId, FCataclysmCityUpgrad
 		// do, because it involves dungeons.
 		Map->AddUpgrade(CityId, Bought);
 	}
+
+	// "DUNGEONS HERE HAVE 5 MORE FLOORS" MEANS THE ONES STANDING HERE TOO, since 2026-12-31.
+	StandingDungeonsFollowTheUpgrades();
 
 	// A PURCHASE OR A RAISE OF IT: a raise fires it again at the new tier's full figure (Q9, issue #1265).
 	if (Bought.Effect == ECataclysmCityUpgradeEffect::RemoveDungeons)

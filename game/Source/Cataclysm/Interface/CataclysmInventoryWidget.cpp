@@ -297,8 +297,9 @@ void UCataclysmInventoryWidget::BuildTree()
 	PutOn(BagGrid, GridPicture, FVector2D::ZeroVector, FVector2D(BagWidthPx, BagHeightPx));
 	Cells.Reset();
 	Landing = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Landing"));
-	Landing->SetVisibility(ESlateVisibility::HitTestInvisible);
-	Landing->SetRenderOpacity(0.0f);
+	// HIDDEN BY ITS VISIBILITY AND NEVER BY AN OPACITY: a rounded box's outline keeps its own opacity whatever its widget's is
+	// (`FSlateBrushOutlineSettings::bUseBrushTransparency`), and the frame stayed on the cells after the piece was put down.
+	Landing->SetVisibility(ESlateVisibility::Hidden);
 	PutOn(BagGrid, Landing, FVector2D::ZeroVector, FVector2D(FScreen::CellPx, FScreen::CellPx), /*Above=*/1);
 
 	BuildFoot(Board);
@@ -648,19 +649,28 @@ void UCataclysmInventoryWidget::TellOfThePieceUnderTheMouse(const UCataclysmInve
 	}
 	const FCataclysmCarriedSlot& Carried = Inventory->GetSlots()[Under];
 	const int32 Worn = Equipment ? Equipment->ChangeCount() : 0;
-	if (Tip.Piece == Under && Tip.Worn == Worn && FCataclysmItem::StaticStruct()->CompareScriptStruct(&Tip.Item, &Carried.Item, PPF_None))
+	const bool bLifted = FScreen::HeldSlotToDraw(Inventory) != INDEX_NONE;
+	if (Tip.Piece == Under && Tip.Worn == Worn && Tip.bLifted == bLifted && FCataclysmItem::StaticStruct()->CompareScriptStruct(&Tip.Item, &Carried.Item, PPF_None))
 	{
 		return;
 	}
 	Tip.Piece = Under;
 	Tip.Item = Carried.Item;
 	Tip.Worn = Worn;
+	Tip.bLifted = bLifted;
+	UBorder* const Frame = Cells[Under].Frame;
+	if (bLifted)
+	{
+		// WHILE A PIECE IS LIFTED no words lie over the cells: they hid the frame that says where it lands.
+		Frame->SetToolTip(nullptr);
+		Frame->SetToolTipText(FText::GetEmpty());
+		return;
+	}
 
 	// A PIECE IS COMPARED WITH WHAT WEARING IT WOULD REPLACE, since issue #832, through the function the ground hover calls too (#2807).
 	const FTables Tables;
 	FString Left;
 	FString Right;
-	UBorder* const Frame = Cells[Under].Frame;
 	if (UCataclysmItemComparison::TooltipColumnsFor(Carried, Equipment, Abilities, Equipment ? StandInForComparing() : nullptr, nullptr,
 													Tables.Bases, Tables.Affixes, Tables.Materials, Tables.Positives, Tables.Negatives,
 													Left, Right))
@@ -840,7 +850,7 @@ void UCataclysmInventoryWidget::PlaceHeldItem(const UCataclysmInventoryComponent
 	{
 		if (Landing && HeldSlot == INDEX_NONE)
 		{
-			Landing->SetRenderOpacity(0.0f);
+			Landing->SetVisibility(ESlateVisibility::Hidden);
 			Landed = FLanding();
 		}
 		return;
@@ -858,10 +868,10 @@ void UCataclysmInventoryWidget::PlaceHeldItem(const UCataclysmInventoryComponent
 	FIntPoint Corner(INDEX_NONE, INDEX_NONE);
 	if (!LandingCornerUnderCursor(FVector2D(X, Y), Held, Corner))
 	{
-		Landing->SetRenderOpacity(0.0f);
+		Landing->SetVisibility(ESlateVisibility::Hidden);
 		return;
 	}
-	Landing->SetRenderOpacity(1.0f);
+	Landing->SetVisibility(ESlateVisibility::HitTestInvisible);
 	if (Landed.Held == HeldSlot && Landed.Corner == Corner && Landed.Carried == Inventory->ChangeCount())
 	{
 		return;

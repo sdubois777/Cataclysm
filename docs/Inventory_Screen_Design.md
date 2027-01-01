@@ -254,6 +254,9 @@ than a 0 that is not true.
 
 ## What the tooltip says
 
+**While a piece is lifted, the pieces in the bag show no tooltip.** It covered the cells and the frame that says where the lifted
+piece will land.
+
 **What the item is, and what the character's totals would become if it were
 worn.**
 

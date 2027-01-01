@@ -7,6 +7,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Character/CataclysmComparisonStandIn.h"
 #include "Character/CataclysmFigureStage.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "EngineUtils.h"
 #include "Interface/CataclysmInventoryScreen.h"
 #include "Interface/CataclysmInventoryWidget.h"
@@ -141,6 +143,47 @@ CATACLYSM_INVENTORY_USE_TEST(FCataclysmInventoryUseLeavesNothingBehind, "Catacly
 	TestEqual(TEXT("CONTROL: and one stand-in"), StandIns, 50);
 	TestEqual(TEXT("no figure is left"), HowMany<ACataclysmFigureStage>(Keys.World), 0);
 	TestEqual(TEXT("and no stand-in"), HowMany<ACataclysmComparisonStandIn>(Keys.World), 0);
+	return true;
+}
+
+/** ASKED OF THE REGISTERED COMPONENT, since registering it is what takes the flags back. NOT ASKED: how bright the lamps make it. */
+CATACLYSM_INVENTORY_USE_TEST(FCataclysmInventoryUseFigureIsLitByItsLampsAlone, "Cataclysm.InventoryUse.TheFiguresPictureHasNoSunSkyOrFogOfTheLevel")
+{
+	const CataclysmKeyedPlayer::FKeyedPlayer Keys;
+	if (!TestTrue(*(FString(TEXT("set-up: a player ")) + Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmInventoryWidget* const Screen =
+		CreateWidget<UCataclysmInventoryWidget>(Keys.Controller, UCataclysmInventoryWidget::StaticClass());
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
+	int32 Pictures = 0;
+	for (TActorIterator<ACataclysmFigureStage> It(Keys.World); It; ++It)
+	{
+		const USceneCaptureComponent2D* const Capture = It->FindComponentByClass<USceneCaptureComponent2D>();
+		if (!TestTrue(TEXT("set-up: the figure's picture is registered"), Capture && Capture->IsRegistered()))
+		{
+			return false;
+		}
+		++Pictures;
+		TestFalse(TEXT("**the level's sun does not light it**"), Capture->ShowFlags.DirectionalLights != 0);
+		TestFalse(TEXT("**nor does the light of its sky**"), Capture->ShowFlags.SkyLighting != 0);
+		TestFalse(TEXT("**its sky is not behind the figure**"), Capture->ShowFlags.Atmosphere != 0);
+		TestFalse(TEXT("**nor its fog**"), Capture->ShowFlags.Fog != 0 || Capture->ShowFlags.VolumetricFog != 0);
+		TestTrue(TEXT("CONTROL: the lamps of the stage light it"), Capture->ShowFlags.PointLights != 0 && Capture->ShowFlags.SpotLights != 0);
+		// THE SCREEN'S BRIGHTNESS CURVE IS LAID ON ONCE, by the interface, as on every picture that holds light: neither the picture's
+		// format nor the colour step before it does. AND THAT STEP WRITES NO NOISE, which it does into a picture of 8 bits.
+		TestTrue(TEXT("**the picture holds light, unrounded**"), Capture->TextureTarget && Capture->TextureTarget->GetFormat() == PF_FloatRGBA);
+		TestFalse(TEXT("its format lays no brightness curve on"), Capture->TextureTarget && Capture->TextureTarget->IsSRGB());
+		TestEqual(TEXT("**nor does the step before it**"), Capture->TextureTarget ? Capture->TextureTarget->GetDisplayGamma() : 0.0f, 1.0f);
+		TestTrue(TEXT("which draws the finished colours as light"), Capture->CaptureSource == ESceneCaptureSource::SCS_FinalToneCurveHDR);
+		TestTrue(TEXT("and the two panels for metal shine in it"), Capture->ShowFlags.RectLights != 0);
+	}
+	TestEqual(TEXT("set-up: one figure"), Pictures, 1);
 	return true;
 }
 

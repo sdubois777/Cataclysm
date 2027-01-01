@@ -417,10 +417,12 @@ bool UCataclysmEmpireTreeWidget::PressRespec()
 		}
 
 		// A RESPEC THE RULES ALLOW SAYS WHICH DUNGEONS' TIMERS RUN OUT WITHIN ITS DAYS, as a forge craft's first press does,
-		// in the line the screen says a refusal in; nothing when none does. Issue #2857.
+		// in the line the screen says a refusal in; nothing when none does. Issue #2857. ITS DAYS PASS UNDER AN EMPTY TREE,
+		// whose dungeons can have fewer floors and less time than they show now, since 2026-12-31.
 		LastRefusal = Refusal.IsEmpty()
-			? UCataclysmEmpireMapLayout::TimersRunningOutText(
-				  UCataclysmGameInstance::EmpireRunFor(Context(), /*bStartIfNone*/ false), RespecDaysNow()).TrimStart()
+			? UCataclysmEmpireMapLayout::TimersRunningOutTextUnder(
+				  UCataclysmGameInstance::EmpireRunFor(Context(), /*bStartIfNone*/ false), RespecDaysNow(),
+				  FCataclysmEmpireTreeBonuses()).TrimStart()
 			: Refusal;
 		bAwaitingTheSecondRespecPress = Refusal.IsEmpty();
 		RefreshDisplay();

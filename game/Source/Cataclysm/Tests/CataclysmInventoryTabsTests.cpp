@@ -322,7 +322,9 @@ bool FCataclysmInventoryTabsRestoreTest::RunTest(const FString&)
 	FCataclysmSaveGather::CarriedStacksFrom(*From, Materials, Gems);
 	Into->RestoreStacks(Materials, Gems);
 	Into->RestoreSlots(Slots);
-	const FCataclysmItem* Piece = Into->ItemAt(0);
+	// A COPY OF ITS NAME: the next restore makes the list of pieces anew.
+	const FCataclysmItem* const Found = Into->ItemAt(0);
+	const FName Piece = Found ? Found->Base : NAME_None;
 	const int32 MoteBack = Into->CountOfMaterial(Mote);
 	const int32 LifeBack = Into->CountOfGems(Life, ECataclysmRarity::Quality);
 
@@ -335,13 +337,13 @@ bool FCataclysmInventoryTabsRestoreTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("TABS RESTORED: %d slots gathered, %d material and %d gem stacks: slot 0 %s, "
 								 "%d Mote, %d Life | with a stack in slot 3: %d Ash, %d Mote, slot 3 empty %d"),
 							Slots.Num(), Materials.Num(), Gems.Num(),
-							Piece ? *Piece->Base.ToString() : TEXT("-"), MoteBack, LifeBack,
+							*Piece.ToString(), MoteBack, LifeBack,
 							Into->CountOfMaterial(Ash), Into->CountOfMaterial(Mote), Into->ItemAt(3) == nullptr
 								&& UCataclysmInventoryComponent::SlotIsEmpty(Into->GetSlots()[3])));
 
 	TestEqual(TEXT("set-up: one slot gathered"), Slots.Num(), 1);
 	TestTrue(TEXT("set-up: one stack of each kind gathered"), Materials.Num() == 1 && Gems.Num() == 1);
-	TestTrue(TEXT("**the piece is back in slot 0**"), Piece != nullptr && Piece->Base == Filler(7).Base);
+	TestTrue(TEXT("**the piece is back in slot 0**"), !Piece.IsNone() && Piece == Filler(7).Base);
 	TestEqual(TEXT("**the 4 Mote are back**"), MoteBack, 4);
 	TestEqual(TEXT("**the 2 Quality Of Life are back**"), LifeBack, 2);
 	TestEqual(TEXT("**the 6 Whispering Ash went to the materials tab**"), Into->CountOfMaterial(Ash), 6);

@@ -8,6 +8,7 @@
 #include "CataclysmEmpireMapLayout.generated.h"
 
 class UCataclysmEmpireRun;
+struct FCataclysmTimerForecast;
 
 /**
  * How a city should read at a glance.
@@ -587,6 +588,15 @@ public:
 	 * @param Days the days the press would spend, after anything that changes them (the forge's Tainted Shards)
 	 */
 	static FString TimersRunningOutText(const UCataclysmEmpireRun* Run, int32 Days);
+
+	/**
+	 * The same warning for a press that first gives the run another tree, as the respec does
+	 * (`UCataclysmEmpireRun::TimersRunningOutUnder`): with the timers the dungeons have under that tree.
+	 */
+	static FString TimersRunningOutTextUnder(UCataclysmEmpireRun* Run, int32 Days, const FCataclysmEmpireTreeBonuses& Bonuses);
+
+	/** The words of both, for this forecast. */
+	static FString ForecastText(const UCataclysmEmpireRun& Run, int32 Days, const TArray<FCataclysmTimerForecast>& Forecast);
 
 	/**
 	 * The second line of the map's surge label, for as long as nothing replaces it: what the last walk's end did. The

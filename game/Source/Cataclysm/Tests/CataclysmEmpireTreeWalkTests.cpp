@@ -29,7 +29,8 @@
  *               Cow Level not reduced; The Last Stand option one day on a city the hits scheduled over 7 days would fell
  *   Tactical    since 2026-12-17 a dungeon rolled with 50 floors or more is made with half of them, before every floor
  *     Entry     modifier, a Fallen City's included and the boss dungeon's not; until then it halved the walk
- *   the depth   added when a dungeon is made and counted in `UpgradeFloors`, so the timer grows and the hit does not:
+ *   the depth   added when a dungeon is made, and to a standing one when the tree is changed (since 2026-12-31), and
+ *               counted in `UpgradeFloors`, so the timer grows and the hit does not:
  *               Deep Boring, Architect of Greed, Exclusionary Mapping (until 2026-12-17), Charted Shortcuts and Collapsed Passages since
  *               2026-12-06, The Collector's Decree, Architectural Insight to
  *               +10, and Infinite Depths per active type but not on the boss
@@ -117,6 +118,33 @@ namespace CataclysmEmpireTreeWalkTest
 		Run.Clock->AddDungeon(DungeonId, Dungeon.Floors);
 		Run.Clock->SetResolveDays(DungeonId, ResolveDays);
 		return Run.Dungeons.Last();
+	}
+
+	/**
+	 * A dungeon standing on a city as the scheduler makes one: rolled with this many floors, `Moved` by upgrades, its walk
+	 * and its timer those of its depth, with this many days of it left.
+	 */
+	void Stand(UCataclysmEmpireRun& Run, int32 DungeonId, const FCataclysmCity& City, int32 Rolled, int32 Moved, float DaysLeft,
+			   ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::None,
+			   ECataclysmDungeonType Type = ECataclysmDungeonType::Basic)
+	{
+		const int32 Floors = Rolled + Moved;
+		FCataclysmDungeon& Made =
+			Place(Run, DungeonId, Type, SubType, City, UCataclysmDayClock::WholeDays(UCataclysmDayClock::ResolveDaysFor(Floors)),
+				  Floors, UCataclysmSurgeScheduler::WalkDaysAsMade(Floors, SubType, City));
+		Made.UpgradeFloors = Moved;
+		Made.FloorsRolled = Rolled;
+		Run.Clock->Timers.Last().DaysUntilResolve = DaysLeft;
+	}
+
+	/** Buys a city one upgrade with this effect, for nothing and finished at once. */
+	bool Buy(UCataclysmEmpireRun& Run, int32 CityId, const TCHAR* Row, ECataclysmCityUpgradeEffect Effect, float Value)
+	{
+		FCataclysmCityUpgrade Upgrade;
+		Upgrade.RowName = FName(Row);
+		Upgrade.Effect = Effect;
+		Upgrade.Value = Value;
+		return Run.BuyCityUpgrade(CityId, Upgrade, 0, 0, 0) == ECataclysmCityUpgradeResult::Bought;
 	}
 
 	/** A dungeon not on the map, for asking the walk of. */
@@ -782,11 +810,13 @@ bool FCataclysmEmpireTreeWalkPerTypeTest::RunTest(const FString&)
 }
 
 /**
- * A floor node reaches only dungeons made after it (W3): a run's standing dungeons keep their floors when the tree is
- * taken away, and a Fallen City dungeon made with 30 added floors has its depth plus 30.
+ * A STANDING DUNGEON FOLLOWS THE TREE WHEN IT IS CHANGED, since 2026-12-31; until then a floor node reached only dungeons
+ * made after it (W3), and the owner's outposts still held 30 floors after a respec. Two runs of one seed, one under 20
+ * added floors: after the respec each of its dungeons has the floors and the walk the other run's has, and its timer
+ * within the one day that rounding twice can cost. A Fallen City dungeon made with 30 added floors has its depth plus 30.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkStandingTest,
-	"Cataclysm.EmpireTreeWalk.AFloorNodeReachesOnlyDungeonsMadeAfterIt",
+	"Cataclysm.EmpireTreeWalk.AStandingDungeonFollowsTheTreeWhenItIsChanged",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeWalkStandingTest::RunTest(const FString&)
@@ -794,37 +824,389 @@ bool FCataclysmEmpireTreeWalkStandingTest::RunTest(const FString&)
 	using namespace CataclysmEmpireTreeWalkTest;
 
 	FCataclysmEmpireTreeBonuses Deeper;
-	Deeper.FloorsAdded = 30;
+	Deeper.FloorsAdded = 20;
 	UCataclysmEmpireRun* Run = QuietRun(2741, Deeper);
-	Run->Surges->NextSurgeDay = static_cast<float>(Run->Day() + 1);
-	Run->AdvanceDay();
-	TArray<int32> Before;
-	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
+	UCataclysmEmpireRun* Bare = QuietRun(2741);
+	for (UCataclysmEmpireRun* One : {Run, Bare})
 	{
-		Before.Add(Dungeon.Floors);
+		One->Surges->NextSurgeDay = static_cast<float>(One->Day() + 1);
+		One->AdvanceDay();
 	}
-	Run->SetTreeBonuses(FCataclysmEmpireTreeBonuses());
-	TArray<int32> After;
-	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
+	if (!TestTrue(TEXT("set-up: a surge landed on both, the same number of dungeons"),
+				  Run->Dungeons.Num() > 0 && Run->Dungeons.Num() == Bare->Dungeons.Num()))
 	{
-		After.Add(Dungeon.Floors);
+		return false;
 	}
+
+	const auto Unlike = [Run, Bare](float& OutFurthest)
+	{
+		int32 Count = 0;
+		OutFurthest = 0.0f;
+		for (int32 Index = 0; Index < Run->Dungeons.Num(); ++Index)
+		{
+			const FCataclysmDungeon& Now = Run->Dungeons[Index];
+			const FCataclysmDungeon& Made = Bare->Dungeons[Index];
+			const FCataclysmDungeonTimer* Timer = Run->Clock->FindTimer(Now.DungeonId);
+			const bool bAlike = Now.DungeonId == Made.DungeonId && Now.Floors == Made.Floors
+				&& Now.UpgradeFloors == Made.UpgradeFloors && Now.WalkDays == Made.WalkDays && Timer != nullptr
+				&& Timer->Floors == Now.Floors && Timer->ResolveDays == Now.ResolveDays;
+			Count += bAlike ? 0 : 1;
+			OutFurthest = FMath::Max(OutFurthest, FMath::Abs(Now.ResolveDays - Made.ResolveDays));
+		}
+		return Count;
+	};
+	float FurthestBefore = 0.0f;
+	const int32 Before = Unlike(FurthestBefore);
+	const TArray<int32> Changed = Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
+	float FurthestAfter = 0.0f;
+	const int32 After = Unlike(FurthestAfter);
+	const TArray<int32> Again = Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
 
 	const FCataclysmCity* Outpost = FirstOf(*Run, ECataclysmCityTier::Outpost);
 	if (!TestNotNull(TEXT("set-up: an Outpost"), Outpost))
 	{
 		return false;
 	}
-	const int32 Least = UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::FallenCity, Outpost->Tier).LeastFloors;
 	const FCataclysmDungeon Fallen = UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, *Outpost, 40, 1, 30);
-	const FCataclysmDungeon Bare = UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, *Outpost, 40, 1);
+	const FCataclysmDungeon Plain = UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, *Outpost, 40, 1);
 
-	AddInfo(FString::Printf(TEXT("STANDING: %d dungeons keep their floors %s; a Fallen City dungeon %d floors with 30 added, "
-								 "%d without (least %d)"),
-							Before.Num(), Before == After ? TEXT("yes") : TEXT("NO"), Fallen.Floors, Bare.Floors, Least));
-	TestTrue(TEXT("set-up: a surge landed"), Before.Num() > 0);
-	TestTrue(TEXT("standing dungeons keep the floors they were made with"), Before == After);
-	TestEqual(TEXT("a Fallen City dungeon made with 30 added: its depth plus 30"), Fallen.Floors, Bare.Floors + 30);
+	AddInfo(FString::Printf(TEXT("STANDING: %d of %d dungeons unlike the run without the tree, timers up to %.0f days apart; "
+								 "after the respec %d unlike, %.0f days; a Fallen City dungeon %d floors with 30 added, %d without"),
+							Before, Run->Dungeons.Num(), FurthestBefore, After, FurthestAfter, Fallen.Floors, Plain.Floors));
+	TestTrue(TEXT("CONTROL: the tree made some of them deeper"), Before > 0 && FurthestBefore > 20.0f);
+	TestEqual(TEXT("**after the respec every one has the floors and the walk it has without the tree**"), After, 0);
+	TestTrue(TEXT("and its timer, to a day"), FurthestAfter <= 1.0f);
+	TestEqual(TEXT("those the change reached are named"), Changed.Num(), Before);
+	TestEqual(TEXT("and a change that moves nothing names none"), Again.Num(), 0);
+	TestEqual(TEXT("a Fallen City dungeon made with 30 added: its depth plus 30"), Fallen.Floors, Plain.Floors + 30);
+	return true;
+}
+
+/**
+ * THE TIMER KEEPS THE SHARE IT HAD LEFT, AND TWENTY POINTS ONE BY ONE END WHERE TWENTY AT ONCE DO. A 10-floor dungeon with
+ * 3 of its 26 days left becomes one of 30 floors with 7 of 58, both ways, and goes back to 3 of 26.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkStandingShareTest,
+	"Cataclysm.EmpireTreeWalk.AStandingDungeonsTimerKeepsItsShareHoweverThePointsAreSpent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkStandingShareTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	FCataclysmEmpireTreeBonuses Twenty;
+	Twenty.FloorsAdded = 20;
+	UCataclysmEmpireRun* OneByOne = QuietRun(2741);
+	UCataclysmEmpireRun* AtOnce = QuietRun(2741);
+	for (UCataclysmEmpireRun* Run : {OneByOne, AtOnce})
+	{
+		const FCataclysmCity* Outpost = FirstOf(*Run, ECataclysmCityTier::Outpost);
+		if (!TestNotNull(TEXT("set-up: an Outpost"), Outpost))
+		{
+			return false;
+		}
+		Stand(*Run, 900, *Outpost, 10, 0, 3.0f);
+	}
+	for (int32 Points = 1; Points <= 20; ++Points)
+	{
+		FCataclysmEmpireTreeBonuses Bonuses;
+		Bonuses.FloorsAdded = Points;
+		OneByOne->ChangeTreeBonuses(Bonuses);
+	}
+	AtOnce->ChangeTreeBonuses(Twenty);
+	for (UCataclysmEmpireRun* Run : {OneByOne, AtOnce})
+	{
+		const FCataclysmDungeonTimer Deep = *Run->Clock->FindTimer(900);
+		const FCataclysmDungeon Dungeon = *Run->FindDungeon(900);
+		Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
+		const FCataclysmDungeonTimer Back = *Run->Clock->FindTimer(900);
+		AddInfo(FString::Printf(TEXT("SHARE, %s: %d floors, %.0f of %.0f days left; back at %d floors, %.0f of %.0f"),
+								Run == AtOnce ? TEXT("at once") : TEXT("one by one"), Deep.Floors, Deep.DaysUntilResolve,
+								Deep.ResolveDays, Back.Floors, Back.DaysUntilResolve, Back.ResolveDays));
+		TestEqual(TEXT("30 floors"), Dungeon.Floors, 30);
+		TestEqual(TEXT("walked in 30 days"), Dungeon.WalkDays, 30.0f);
+		TestEqual(TEXT("**58 days, a 30-floor dungeon's**"), Deep.ResolveDays, 58.0f);
+		TestEqual(TEXT("**with the same share of them left, 7**"), Deep.DaysUntilResolve, 7.0f);
+		TestEqual(TEXT("taken back: 26 days"), Back.ResolveDays, 26.0f);
+		TestEqual(TEXT("and 3 left"), Back.DaysUntilResolve, 3.0f);
+	}
+	return true;
+}
+
+/**
+ * THE DAYS THE TREE ADDS TO A TIMER COUNT IN THE SHARE, AND A TIMER HELD AT ITS LAST DAY GAINS NONE. A dungeon of 30 floors
+ * stands on 10 days of the tree, its own figure at -4 of 58: 6 of 68 days are shown. Without its 20 added floors it shows 3
+ * of 36, where lifting its own figure to one day showed 11, and 6 again with them. Without the tree's days it has run out,
+ * as it had before its floors followed. BESIDE IT: 1 day of 58 becomes 1 of 26, and 1 of 58 again, not 2.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkStandingBonusDaysTest,
+	"Cataclysm.EmpireTreeWalk.TheTreesDaysCountInTheShareAStandingDungeonKeeps",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkStandingBonusDaysTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	FCataclysmEmpireTreeBonuses Days;
+	Days.ResolveDaysAll = 10.0f;
+	FCataclysmEmpireTreeBonuses Floors;
+	Floors.FloorsAdded = 20;
+	FCataclysmEmpireTreeBonuses Both = Days;
+	Both.FloorsAdded = 20;
+	UCataclysmEmpireRun* Run = QuietRun(2741, Both);
+	UCataclysmEmpireRun* Plain = QuietRun(2741, Floors);
+	const FCataclysmCity* Outpost = FirstOf(*Run, ECataclysmCityTier::Outpost);
+	const FCataclysmCity* PlainOutpost = FirstOf(*Plain, ECataclysmCityTier::Outpost);
+	if (!TestTrue(TEXT("set-up: an Outpost in both"), Outpost != nullptr && PlainOutpost != nullptr))
+	{
+		return false;
+	}
+	Stand(*Run, 930, *Outpost, 10, 20, -4.0f);
+	Stand(*Plain, 931, *PlainOutpost, 10, 20, 1.0f);
+
+	const float Before = Run->Clock->DaysUntilResolveFor(930);
+	Run->ChangeTreeBonuses(Days);
+	const float Shallow = Run->Clock->DaysUntilResolveFor(930);
+	Run->ChangeTreeBonuses(Both);
+	const float Back = Run->Clock->DaysUntilResolveFor(930);
+	Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
+	const float Gone = Run->Clock->DaysUntilResolveFor(930);
+	Plain->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
+	const float Last = Plain->Clock->DaysUntilResolveFor(931);
+	Plain->ChangeTreeBonuses(Floors);
+	const float LastBack = Plain->Clock->DaysUntilResolveFor(931);
+
+	AddInfo(FString::Printf(TEXT("BONUS DAYS: %.0f shown of 68, %.0f of 36, %.0f of 68 again, %.0f without the tree; the last "
+								 "day %.0f, then %.0f"),
+							Before, Shallow, Back, Gone, Last, LastBack));
+	TestEqual(TEXT("CONTROL: six days shown"), Before, 6.0f);
+	TestEqual(TEXT("**three of the shallower dungeon's 36**"), Shallow, 3.0f);
+	TestEqual(TEXT("and six again"), Back, 6.0f);
+	TestEqual(TEXT("**without the tree's days it has run out**"), Gone, -4.0f);
+	TestEqual(TEXT("a last day stays a day"), Last, 1.0f);
+	TestEqual(TEXT("**and gains none on the way back**"), LastBack, 1.0f);
+	return true;
+}
+
+/**
+ * THE RESPEC'S QUESTION NAMES THE DUNGEONS THAT WILL HIT UNDER THE EMPTY TREE, whose days it then passes. A dungeon with 10
+ * of its 58 days left is out of reach of a respec's five; without its 20 added floors it has 4 of 26, and hits. Asking
+ * changes nothing, and the change itself leaves the timer that was forecast.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkRespecForecastTest,
+	"Cataclysm.EmpireTreeWalk.TheRespecsWarningReadsTheTimersTheRespecLeaves",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkRespecForecastTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	FCataclysmEmpireTreeBonuses Twenty;
+	Twenty.FloorsAdded = 20;
+	UCataclysmEmpireRun* Run = QuietRun(2741, Twenty);
+	const FCataclysmCity* Outpost = FirstOf(*Run, ECataclysmCityTier::Outpost);
+	if (!TestNotNull(TEXT("set-up: an Outpost"), Outpost))
+	{
+		return false;
+	}
+	Stand(*Run, 940, *Outpost, 10, 20, 10.0f);
+
+	const FCataclysmEmpireTreeBonuses Empty;
+	const FString AsShown = UCataclysmEmpireMapLayout::TimersRunningOutText(Run, 5);
+	const TArray<FCataclysmTimerForecast> Forecast = Run->TimersRunningOutUnder(Empty, 5);
+	const FString Warning = UCataclysmEmpireMapLayout::TimersRunningOutTextUnder(Run, 5, Empty);
+	const FCataclysmDungeon Asked = *Run->FindDungeon(940);
+	const FCataclysmDungeonTimer AskedTimer = *Run->Clock->FindTimer(940);
+	const int32 AskedTree = Run->Surges->FloorsTheTreeAdds;
+	Run->ChangeTreeBonuses(Empty);
+	const float Left = Run->Clock->DaysUntilResolveFor(940);
+
+	AddInfo(FString::Printf(TEXT("RESPEC FORECAST: as shown \"%s\"; under the empty tree \"%s\"; then %.0f days left"),
+							*AsShown, *Warning, Left));
+	TestTrue(TEXT("CONTROL: with the timers shown, none runs out within five days"), AsShown.IsEmpty());
+	if (TestEqual(TEXT("**under the empty tree one does**"), Forecast.Num(), 1))
+	{
+		TestEqual(TEXT("this one"), Forecast[0].DungeonId, 940);
+		TestEqual(TEXT("**on the fourth day**"), Forecast[0].Day, Run->Day() + 4);
+	}
+	TestTrue(TEXT("and the warning names it"), Warning.Contains(TEXT("dungeon 940 (")));
+	TestEqual(TEXT("asking changed no floors"), Asked.Floors, 30);
+	TestEqual(TEXT("nor the timer"), AskedTimer.DaysUntilResolve, 10.0f);
+	TestEqual(TEXT("nor its length"), AskedTimer.ResolveDays, 58.0f);
+	TestEqual(TEXT("nor the tree"), AskedTree, 20);
+	TestEqual(TEXT("**and the change leaves the four days forecast**"), Left, 4.0f);
+	return true;
+}
+
+/**
+ * TACTICAL ENTRY REACHES A STANDING DUNGEON AND GIVES IT BACK WHOLE, AND WHAT DOES NOT FOLLOW: a Cow Level is not halved, a
+ * Rift and a Hollow keep their four floors, the dungeon being walked is not changed, and one made before the limit of
+ * 2026-12-30 with 2 of its 10 floors keeps them. A Fallen City dungeon's floors follow and its timer, which never runs
+ * out, is left alone.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkWhichFollowTest,
+	"Cataclysm.EmpireTreeWalk.TacticalEntryReachesAStandingDungeonAndFixedDepthsStay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkWhichFollowTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	UCataclysmEmpireRun* Run = QuietRun(2741);
+	const FCataclysmCity* Pillar = FirstOf(*Run, ECataclysmCityTier::Pillar);
+	if (!TestNotNull(TEXT("set-up: a Pillar"), Pillar))
+	{
+		return false;
+	}
+	enum { Halved = 910, Cow, Rift, Hollow, Walked, Shallow, Fallen };
+	Stand(*Run, Halved, *Pillar, 60, 0, 50.0f);
+	Stand(*Run, Cow, *Pillar, 60, 0, 50.0f, ECataclysmDungeonSubType::CowLevel);
+	Stand(*Run, Rift, *Pillar, 4, 0, 9.0f, ECataclysmDungeonSubType::None, ECataclysmDungeonType::Quest);
+	Run->Dungeons.Last().Cataclysm = ECataclysmType::Demonic;
+	Stand(*Run, Hollow, *Pillar, 4, 0, 9.0f, ECataclysmDungeonSubType::Hollow, ECataclysmDungeonType::Quest);
+	Run->Dungeons.Last().Cataclysm = ECataclysmType::Void;
+	Stand(*Run, Walked, *Pillar, 60, 0, 50.0f);
+	Stand(*Run, Shallow, *Pillar, 10, -8, 9.0f);
+	Stand(*Run, Fallen, *Pillar, 40, 0, 500.0f, ECataclysmDungeonSubType::None, ECataclysmDungeonType::FallenCity);
+	Run->Clock->CurrentDungeonId = Walked;
+
+	const auto Floors = [Run](int32 DungeonId) { return Run->FindDungeon(DungeonId)->Floors; };
+	FCataclysmEmpireTreeBonuses Bonuses;
+	Bonuses.HalveFloorsFrom = 50;
+	Bonuses.FloorsAdded = 5;
+	Run->ChangeTreeBonuses(Bonuses);
+	AddInfo(FString::Printf(TEXT("WHICH FOLLOW: halved %d, cow %d, rift %d, hollow %d, walked %d, shallow %d, fallen city %d"),
+							Floors(Halved), Floors(Cow), Floors(Rift), Floors(Hollow), Floors(Walked), Floors(Shallow),
+							Floors(Fallen)));
+	TestEqual(TEXT("**60 floors halved to 30, and 5 added**"), Floors(Halved), 35);
+	TestEqual(TEXT("its starting depth is the halved one"), Run->FindDungeon(Halved)->BaseFloors(), 30);
+	TestEqual(TEXT("a Cow Level is deepened and not halved"), Floors(Cow), 65);
+	TestEqual(TEXT("and walked at two days a floor"), Run->FindDungeon(Cow)->WalkDays, 130.0f);
+	TestEqual(TEXT("a Rift keeps its four"), Floors(Rift), 4);
+	TestEqual(TEXT("a Hollow keeps its four"), Floors(Hollow), 4);
+	TestEqual(TEXT("the dungeon being walked keeps its floors"), Floors(Walked), 60);
+	TestEqual(TEXT("one made before the limit keeps its two"), Floors(Shallow), 2);
+	TestEqual(TEXT("a Fallen City dungeon is deepened"), Floors(Fallen), 45);
+	TestEqual(TEXT("and its timer is left alone"), Run->Clock->FindTimer(Fallen)->DaysUntilResolve, 500.0f);
+
+	Run->Clock->CurrentDungeonId = INDEX_NONE;
+	Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
+	TestEqual(TEXT("**the respec gives the 60 floors back**"), Floors(Halved), 60);
+	TestEqual(TEXT("and the Cow Level's"), Floors(Cow), 60);
+	TestEqual(TEXT("and the Fallen City's 40"), Floors(Fallen), 40);
+	return true;
+}
+
+/**
+ * "DUNGEONS HERE HAVE 5 FEWER FLOORS" MEANS THE ONES STANDING THERE TOO, since 2026-12-31, and so does the walk upgrade. Two
+ * Outposts, a 10-floor dungeon on each: the upgrade bought on one leaves its dungeon 5 floors, walked in 5 days, at the
+ * share of its timer it had left; the other city's is untouched until that city buys 3 walk days off.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkCityUpgradeTest,
+	"Cataclysm.EmpireTreeWalk.ACityUpgradeReachesTheDungeonsStandingThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkCityUpgradeTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	UCataclysmEmpireRun* Run = QuietRun(2741);
+	TArray<int32> Outposts;
+	for (const FCataclysmCity& City : Run->Map->Cities)
+	{
+		if (City.Tier == ECataclysmCityTier::Outpost && !City.bFallen)
+		{
+			Outposts.Add(City.CityId);
+		}
+	}
+	if (!TestTrue(TEXT("set-up: two Outposts"), Outposts.Num() >= 2))
+	{
+		return false;
+	}
+	Stand(*Run, 920, *Run->Map->Find(Outposts[0]), 10, 0, 13.0f);
+	Stand(*Run, 921, *Run->Map->Find(Outposts[1]), 10, 0, 13.0f);
+	const bool bFewer = Buy(*Run, Outposts[0], TEXT("Test_Fewer"), ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 5.0f);
+	const FCataclysmDungeon Shorter = *Run->FindDungeon(920);
+	const FCataclysmDungeonTimer Timer = *Run->Clock->FindTimer(920);
+	const FCataclysmDungeon Other = *Run->FindDungeon(921);
+	const bool bQuicker = Buy(*Run, Outposts[1], TEXT("Test_Quicker"), ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer, 3.0f);
+	const FCataclysmDungeon Quicker = *Run->FindDungeon(921);
+
+	AddInfo(FString::Printf(TEXT("CITY: %d floors walked in %.0f days, %.0f of %.0f days left; the other city's %d floors in "
+								 "%.0f days, then %.0f"),
+							Shorter.Floors, Shorter.WalkDays, Timer.DaysUntilResolve, Timer.ResolveDays, Other.Floors,
+							Other.WalkDays, Quicker.WalkDays));
+	TestTrue(TEXT("set-up: both upgrades were bought"), bFewer && bQuicker);
+	TestEqual(TEXT("**the dungeon standing there has 5 floors**"), Shorter.Floors, 5);
+	TestEqual(TEXT("walked in 5 days"), Shorter.WalkDays, 5.0f);
+	TestEqual(TEXT("a 5-floor dungeon's 18 days"), Timer.ResolveDays, 18.0f);
+	TestEqual(TEXT("half of them left, as before"), Timer.DaysUntilResolve, 9.0f);
+	TestEqual(TEXT("the other city's keeps its 10"), Other.Floors, 10);
+	TestEqual(TEXT("**and is walked in 7 days once that city buys 3 off**"), Quicker.WalkDays, 7.0f);
+	TestEqual(TEXT("at the depth it had"), Quicker.Floors, 10);
+	return true;
+}
+
+/**
+ * A QUEST DUNGEON THAT MOVES FOLLOWS THE UPGRADES OF THE CITY IT ARRIVES ON, by its timer's move and by a fall's. War's, 20
+ * floors, stands on an Outpost that bought 10 floors fewer and 3 walk days: 10 floors, walked in 7 days. On a city that
+ * bought nothing it has its 20 again, walked in 20, with a 20-floor dungeon's timer, full because it has just hit.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkQuestMoveTest,
+	"Cataclysm.EmpireTreeWalk.AQuestDungeonThatMovesFollowsItsNewCitysUpgrades",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeWalkQuestMoveTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	for (const bool bByAFall : {false, true})
+	{
+		UCataclysmEmpireRun* Run = QuietRun(2741);
+		const FCataclysmCity* From = FirstOf(*Run, ECataclysmCityTier::Outpost);
+		if (!TestNotNull(TEXT("set-up: an Outpost"), From))
+		{
+			return false;
+		}
+		const int32 Left = From->CityId;
+		Stand(*Run, 950, *From, 20, 0, 1.0f, ECataclysmDungeonSubType::None, ECataclysmDungeonType::Quest);
+		Run->Dungeons.Last().Cataclysm = ECataclysmType::War;
+		const bool bBought =
+			Buy(*Run, Left, TEXT("Test_Fewer"), ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 10.0f)
+			&& Buy(*Run, Left, TEXT("Test_Quicker"), ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer, 3.0f);
+		const FCataclysmDungeon There = *Run->FindDungeon(950);
+
+		// ITS TIMER RUNS OUT EVERY DAY UNTIL IT HAS MOVED: the move is a coin's, a fall's is not.
+		FCataclysmDayReport Report;
+		for (int32 Tries = 0; Tries < 60 && Run->FindDungeon(950)->CityId == Left; ++Tries)
+		{
+			for (FCataclysmDungeonTimer& Timer : Run->Clock->Timers)
+			{
+				Timer.DaysUntilResolve = Timer.DungeonId == 950 ? 1.0f : 60.0f;
+			}
+			FCataclysmCity* City = Run->Map->Cities.FindByPredicate([Left](const FCataclysmCity& Each) { return Each.CityId == Left; });
+			City->Defence = bByAFall ? 1.0f : City->MaxDefence;
+			City->Population = City->MaxPopulation;
+			Report = Run->AdvanceDay();
+		}
+		const FCataclysmDungeon Moved = *Run->FindDungeon(950);
+		const FCataclysmDungeonTimer Timer = *Run->Clock->FindTimer(950);
+
+		AddInfo(FString::Printf(TEXT("QUEST MOVE, %s: %d floors in %.0f days on its city; then %s, %d floors in %.0f days, %.0f "
+									 "of %.0f days left"),
+								bByAFall ? TEXT("by a fall") : TEXT("by its timer"), There.Floors, There.WalkDays,
+								Moved.CityId != Left ? TEXT("moved") : TEXT("STILL THERE"), Moved.Floors, Moved.WalkDays,
+								Timer.DaysUntilResolve, Timer.ResolveDays));
+		TestTrue(TEXT("set-up: both upgrades were bought"), bBought);
+		TestEqual(TEXT("CONTROL: 10 floors where the upgrade stands"), There.Floors, 10);
+		TestEqual(TEXT("walked in 7 days"), There.WalkDays, 7.0f);
+		TestTrue(TEXT("it moved"), Moved.CityId != Left);
+		TestEqual(TEXT("the way this turn is about"), Report.MovedByAFall.Contains(950), bByAFall);
+		TestEqual(TEXT("**its 20 floors on the new city**"), Moved.Floors, 20);
+		TestEqual(TEXT("walked in 20 days"), Moved.WalkDays, 20.0f);
+		TestEqual(TEXT("with a 20-floor dungeon's timer"), Timer.ResolveDays, 42.0f);
+		TestEqual(TEXT("full, for it has just hit"), Timer.DaysUntilResolve, 42.0f);
+	}
 	return true;
 }
 

@@ -9,6 +9,9 @@ After `player_clothes_game.py` (the light nets), `player_clothes_paint.py` (the 
 
 THE SKELETON is the one in the game's body file of that sex (`<Sex>/<Sex>_L0.fbx`), bone by bone: the clothes follow that body's
 pose, so they are bound in its rest pose. None of the body's points is written here.
+
+BOTH SLIDERS: the nets fit the five bodies one by one, and the game adds two ends up. Right before they are written `covering` lays them
+over the skin at the corners as well (`player_both_sliders.py`); the accepted nets in the work folder stay as they are.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import player_both_sliders as both  # noqa: E402
 import player_clothes_paint as paint  # noqa: E402
 
 SEXES, MIDDLE = ("Man", "Woman"), "Middle"
@@ -28,6 +32,29 @@ MESHES = {"Shirt": ("shirt", "cord"), "Trousers": ("trousers",), "Wraps": ("wrap
 MOST = {"Shirt": 7000, "Trousers": 6000, "Wraps": 4000}                                        # triangles
 SLOT = "Gear_Soft"
 PICTURES = {"colour": "Color", "normal": "Normal", "orm": "Masks"}
+
+
+def covering(work: pathlib.Path, sex: str, games: dict) -> dict:
+    """The five light nets of a sex with ends that cover wherever both sliders stand. The cord and the lace go with the shirt."""
+    import player_clothes_body as pb
+
+    bodies, old = ({which: of(work, sex, which) for which in games} for of in (pb.body_now, pb.Body))
+    skin, out = {which: body.corners for which, body in bodies.items()}, {which: dict(game) for which, game in games.items()}
+    if sex == "Man":                    # the linen was fitted on the men's older shoulder tops
+        came = {piece: both.following({which: game[piece] for which, game in games.items()}, {which: body.corners for which, body in old.items()}, skin, bodies[MIDDLE].faces)
+                for piece in ("shirt", "cord")}
+        games = {which: {**game, **{piece: came[piece][which] for piece in came}} for which, game in games.items()}
+        out = {which: dict(game) for which, game in games.items()}
+    for piece in ("shirt", "trousers", "wraps"):
+        given = {which: game[piece] for which, game in games.items()}
+        made = both.ends_that_cover(given, games[MIDDLE][f"{piece}_faces"], skin, bodies[MIDDLE].faces)
+        print(f"## {sex} {piece}, both sliders: {made.lines[0]}", flush=True)
+        ridden = both.riding({which: game["cord"] for which, game in games.items()}, given, made.shapes) if piece == "shirt" else None
+        for which in games:
+            out[which][piece] = made.shapes[which]
+            if ridden:
+                out[which]["cord"] = ridden[which]
+    return out
 
 
 def joined(games: dict, held, places, pieces) -> dict:
@@ -57,6 +84,7 @@ def meshes(work: pathlib.Path, to: pathlib.Path) -> None:
     to.mkdir(parents=True, exist_ok=True)
     for sex in SEXES:
         games = {which: dict(np.load(work / f"game_{sex}_{which}.npz")) for which in (MIDDLE, *ENDS)}
+        games = covering(work, sex, games)
         held, places, bones = dict(np.load(work / f"held_{sex}.npz")), dict(np.load(work / f"places_{sex}.npz")), pb.Body(work, sex, MIDDLE).bones
         for name, pieces in MESHES.items():
             bpy.ops.wm.read_factory_settings(use_empty=True)

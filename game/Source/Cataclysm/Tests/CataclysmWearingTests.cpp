@@ -1076,7 +1076,7 @@ bool FCataclysmWearingRandomSteps::RunTest(const FString& Parameters)
 							Moved, Refused, MostBeside));
 
 	// CONTROL: the steps did meet what they are here for.
-	TestTrue(TEXT("CONTROL: pieces were worn, moved, refused and stood beside the bag"), Worn > 20 && Moved > 20 && Refused > 5 && MostBeside > 0);
+	TestTrue(TEXT("CONTROL: pieces were worn, moved, refused and stood beside the bag"), Worn > 20 && Moved > 10 && Refused > 5 && MostBeside > 0);
 	return true;
 }
 

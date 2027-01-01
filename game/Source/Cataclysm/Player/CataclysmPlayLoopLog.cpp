@@ -418,6 +418,23 @@ FString FCataclysmPlayLoopLog::TreeRespecLine(int32 PointsBack, double Banked, i
 		*UCataclysmEmpireMapLayout::EmpirePointsText(Banked), Days, DayFrom, DayTo);
 }
 
+FString FCataclysmPlayLoopLog::DungeonsFollowedLine(const UCataclysmEmpireRun* Run, const TArray<int32>& DungeonIds)
+{
+	TArray<FString> Each;
+	for (const int32 DungeonId : DungeonIds)
+	{
+		const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
+		if (Dungeon != nullptr)
+		{
+			Each.Add(FString::Printf(TEXT("%d has %d floors and %.0f days left"), DungeonId, Dungeon->Floors,
+									 Run->Clock != nullptr ? Run->Clock->DaysUntilResolveFor(DungeonId) : -1.0f));
+		}
+	}
+	return FString::Printf(TEXT("%d standing dungeon%s follow%s the upgrades held now: %s"), Each.Num(),
+						   Each.Num() == 1 ? TEXT("") : TEXT("s"), Each.Num() == 1 ? TEXT("s") : TEXT(""),
+						   *FString::Join(Each, TEXT(", ")));
+}
+
 FString FCataclysmPlayLoopLog::PassivePointLine(const FString& Node, const FString& Tree, int32 Points,
 												int32 MaxPoints, int32 Spent, int32 Available)
 {

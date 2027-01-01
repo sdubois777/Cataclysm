@@ -11,6 +11,7 @@ import math
 import pathlib
 import struct
 import sys
+import types
 import zlib
 
 import numpy as np
@@ -343,6 +344,44 @@ def test_the_file_of_a_sex_holds_five_bodies_and_a_head_of_each_face_on_each_all
     assert ends.file_of(folder, sex).name == f"{sex}_ends.npz"
 
 
+def test_every_face_has_one_faces_shoulder_tops_and_its_own_neck_under_the_jaw():
+    """A neck of rings a centimetre apart that stops bending at 160: 1 from 4.5 cm down, 0 from there up, softly between."""
+    head, polygons = rings([(140.0 + ring, 14.0 - 0.5 * min(ring, 14), 12.0 - 0.4 * min(ring, 14)) for ring in range(30)], (0.0, 0.0, 180.0))
+    of_ring = lambda first, last: np.arange(first * AROUND, last * AROUND)  # noqa: E731
+    neck = types.SimpleNamespace(skin=np.arange(len(head)), rim_head=of_ring(0, 1), free=of_ring(1, 20))
+    lower = types.SimpleNamespace(skin=neck.skin, rim_head=neck.rim_head, free=of_ring(1, 18))
+    share = ends.shoulder_share(head, polygons, neck, neck, 4.5).round(9)
+    rows = share[:30 * AROUND].reshape(30, AROUND)
+    assert (rows[:14] == 1.0).all() and (rows[20:] == 0.0).all() and share[-1] == 0.0
+    assert (np.diff(rows[13:21], axis=0) <= 0).all() and np.abs(np.diff(rows, axis=0)).max() < 0.40          # no step one could see
+    longer = ends.shoulder_share(head, polygons, neck, neck, 7.0)[:20 * AROUND].reshape(20, AROUND)
+    assert (longer <= rows[:20] + 1e-9).all() and np.abs(np.diff(longer, axis=0)).max() < np.abs(np.diff(rows, axis=0)).max()          # softer
+    # A FACE WHOSE JAW STANDS LOWER becomes itself lower down: nothing that is stiff on either of the two is moved.
+    assert (ends.shoulder_share(head, polygons, neck, lower, 4.5)[18 * AROUND:] == 0.0).all()
+
+
+@pytest.mark.parametrize("sex", ends.SEXES)
+def test_the_shoulder_tops_of_all_faces_are_one_at_every_end(tmp_path, sex, monkeypatch):
+    """Every face's told neck is another; just over the seam all are the one of `SHOULDERS_OF`, and what is stiff is as it was without that."""
+    folder, wide = the_parts(tmp_path / "shapes", sex), {face: 0.15 * number for number, face in enumerate(ends.FACES[sex])}
+    for face in ends.FACES[sex]:
+        for shape, how in TOLD.items():
+            body, head, *polygons = a_person(**{**how, "skull": how["skull"] + FACE[face]})
+            head[AROUND:3 * AROUND, :2] *= 1.0 + 0.1 * wide[face]
+            write(folder / "parts", face, shape, (body, head, *polygons))
+    monkeypatch.setattr(ends, "SHOULDERS_FADE", dict.fromkeys(ends.SEXES, 2.0))                       # the made-up neck is 7.5 cm long
+    assert ends.main([str(folder), sex]) == 0
+    made = dict(np.load(folder / f"{sex}_ends.npz"))
+    monkeypatch.setattr(ends, "shoulder_share", lambda head, *_: np.zeros(len(head)))
+    assert ends.main([str(folder), sex]) == 0
+    before, low, of_all = np.load(folder / f"{sex}_ends.npz"), np.arange(2 * AROUND), ends.SHOULDERS_OF[sex]
+    for end in ends.ENDS:
+        for face in ends.FACES[sex]:
+            head, was, stiff = made[f"{end}_head_{face}"], before[f"{end}_head_{face}"], made[f"stiff_{face}"]
+            assert np.abs(head[low] - made[f"{end}_head_{of_all}"][low]).max() < 1e-9 and np.array_equal(head[stiff], was[stiff])
+            assert (np.abs(was[low] - before[f"{end}_head_{of_all}"][low]).max() > 1e-4) == (face != of_all)
+
+
 def test_it_refuses_a_repository_and_names_the_parts_that_are_missing(tmp_path, capsys):
     (tmp_path / "repository" / ".git").mkdir(parents=True)
     assert ends.main([str(tmp_path / "repository" / "shapes")]) == 2 and "REFUSED" in capsys.readouterr().out
@@ -352,22 +391,23 @@ def test_it_refuses_a_repository_and_names_the_parts_that_are_missing(tmp_path, 
     (folder / "parts" / "ManB" / "Epic_thin_Body.fbx").unlink()
     assert ends.main([str(folder), "Man"]) == 1
     said = capsys.readouterr().out
-    assert "ManC/heavy_Head.fbx" in said and "ManB/Epic_thin_Body.fbx" in said and "ManA" not in said and not (folder / "Man_ends.npz").exists()
+    assert "ManC/heavy_Head.fbx" in said and "ManB/Epic_thin_Body.fbx" in said and "ManA/" not in said and not (folder / "Man_ends.npz").exists()
     # A woman's parts are asked for with those that carry more bust; a man has none.
     assert [name for name in ends.missing(tmp_path / "nothing", "Woman") if "_b_" in name] == [f"WomanB/{shape}_{part}.fbx" for shape in ("thin_b", "Base_b")
                                                                                                  for part in ("Body", "Head")]
     assert not [name for name in ends.missing(tmp_path / "nothing", "Man") if "_b_" in name] and len(ends.missing(tmp_path / "nothing", "Man")) == 2 * (16 * 5 + 3)
-    # ONLY SOME OF THE FACES: the sex's first is always among them, because the bodies are made of its parts.
-    assert len(ends.missing(tmp_path / "nothing", "Man", ("ManE",))) == 2 * (2 * 5 + 3)
+    # ONLY SOME OF THE FACES: the sex's first is always among them, because the bodies are made of its parts, and the one whose
+    # shoulder tops all have.
+    assert len(ends.missing(tmp_path / "nothing", "Man", ("ManE",))) == 2 * (3 * 5 + 3)
 
 
 def test_some_of_the_faces_alone_and_no_shared_skull_without_the_scalp(tmp_path, capsys):
     folder = the_parts(tmp_path / "shapes", "Man")
     assert ends.main([str(folder), "Man", "--faces=ManE,ManP"]) == 0
     made = np.load(folder / "Man_ends.npz")
-    assert sorted(name.removeprefix("Middle_head_") for name in made.files if name.startswith("Middle_head_")) == ["ManB", "ManE", "ManP"]
+    assert sorted(name.removeprefix("Middle_head_") for name in made.files if name.startswith("Middle_head_")) == ["ManB", "ManC", "ManE", "ManP"]
     said = capsys.readouterr().out
-    assert "ManE: wears ManB's skull" in said and "ManP: wears ManB's skull" in said and "for each of ManB, ManE, ManP;" in said
+    assert "ManE: wears ManB's skull" in said and "ManP: wears ManB's skull" in said and "for each of ManB, ManC, ManE, ManP;" in said
     # THE THREE WITH THEIR OWN SKULLS need no scalp; a face that shares one is not made without it, and a name that is no face is refused.
     ends.scalp_file(folder).unlink()
     assert ends.main([str(folder), "Man", "--faces=ManA,ManC"]) == 0
