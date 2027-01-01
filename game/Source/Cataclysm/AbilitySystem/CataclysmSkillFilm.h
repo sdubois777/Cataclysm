@@ -72,6 +72,8 @@ namespace CataclysmSkillFilm
 			AFloorHurts,
 			/** The player takes what it holds out of its hands and holds `What` instead, a weapon type as `-CataclysmSkillFilmWeapon=` names it; null: nothing, and the game then gives it no basic attack. */
 			WearsInstead,
+			/** This enemy walks toward `Where` for this many seconds, 5 m in each: no enemy of a scene has a mind of its own. */
+			WalksTo,
 			/** The player takes the stairs: the next floor is built, the player stands at its entrance, and the rest of the scene and every scene after it play there. */
 			TakesTheStairs,
 		};

@@ -90,7 +90,7 @@ struct CATACLYSM_API FCataclysmModelLookSpent
  * material is one drawn thing, however many of it there are.
  *
  * NOTHING HERE TICKS. A material is told once when it came, how long it lasts and how large it is, and works out the rest from the time.
- * Only while a look grows or breaks into dots are its numbers told anew each frame. What the material must read is said at `NumbersEach`,
+ * Only while a look grows or breaks into dots are its numbers told anew each frame, and only while it is drawn in is it moved. What the material must read is said at `NumbersEach`,
  * `BornAt` and `ClosesAt`.
  *
  * IT IS SEEN ONLY WHILE WHAT IT HANGS ON IS: a creature hidden from the player hides its signs too.
@@ -124,6 +124,10 @@ public:
 
 	/** The first piece goes here and all others with it, over the floor under the new place if it stands on one. Nothing opens again. */
 	void MoveTo(const FVector& At);
+
+	/** THE FIRST PIECE IS DRAWN TO THIS PLACE and all others with it: it waits so long, and is there so long after that, slowly at first and then faster and faster, as the
+	 *  square of the time. For what hangs on a thread that is pulled in. It lets go of what it hung on. */
+	void DrawInTo(const FVector& There, float AfterSeconds, float WithinSeconds);
 
 	/** Every piece is so long from now on, and as wide as it was: for threads whose two ends come nearer. Nothing opens again. */
 	void SetLength(float Cm);
@@ -189,6 +193,8 @@ private:
 	/** Tells the pieces how far they have grown and dissolved by now. */
 	void Step();
 	void BeginToStep();
+	/** Puts it where it is on its way by now. */
+	void GoOnIn();
 
 	/** One for each model with its material, and with its shadow or without. */
 	UPROPERTY()
@@ -226,6 +232,12 @@ private:
 	FGoes Times{1.0f, 1.0f, 1.0f};
 	FGoes Dots;
 
+	/** The way it is drawn in, and from when to when. */
+	FVector InFrom = FVector::ZeroVector;
+	FVector InTo = FVector::ZeroVector;
+	double InSince = 0.0;
+	float InWithin = 0.0f;
+
 	/** The first piece's height over the floor, if it stands on one. */
 	TOptional<float> OverTheFloorCm;
 
@@ -239,4 +251,5 @@ private:
 	FTimerHandle Asking;
 	FTimerHandle LettingGo;
 	FTimerHandle Stepping;
+	FTimerHandle GoingIn;
 };

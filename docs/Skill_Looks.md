@@ -50,7 +50,7 @@ A skill that slows, rots or gives Fervour always shows its sign, also where its 
 | **Rime** | Dirty white frost on the legs: up to the ankles, the knees or the hips. | This enemy is slowed: by 20%, by 30 to 40%, or by 50%. |
 | **Grey rot** | Around the wound the skin sinks in and turns grey, with black veins. | Necrosis. |
 | **Drops** | Dull green drops from the body; or black drops on the floor, only while it walks. | Poisoned; or bleeding. |
-| **Grey linen on the arms** | Torn strips that hang down. | This enemy deals less damage. |
+| **Dry ash** | The whole body loses its colour and turns dry ash-grey, with thin dark cracks. It climbs from the feet to the head, and goes the same way back. Eyes and what glows on a body shine on. Only on bodies, never on a thing such as a rift or an altar. | This enemy deals less damage. |
 | **Soul half out** | A pale, dull copy of the enemy hangs from its own shoulders. | It resists Death less. |
 | **Soul** | A starved, pale face with a torn cloth behind it. The smallest are only a cold light with a tail. | It flies by itself and seeks an enemy. |
 | **Grave** | Black earth tears open, a small heap beside it. | Something climbs out, or someone falls in. |
@@ -112,7 +112,7 @@ Dead before they know it.
 | **Basic attack** | A thin, cold edge follows the blade; grey dust falls from the cut. | In turn: short, quick cuts, each different from the one before. |
 | **Grave Shroud** | Torn grey linen winds round you. Each second dust puffs out from its hem, 4 meters around; enemies in it rot. For 5 seconds your blade's edge is pale. | Throws the linen over one shoulder with the free hand and walks on, back straight. |
 | **Gravepoint** | The wound runs with black earth instead of blood for 10 seconds, grey rot around it. From behind, earth also bursts out of the chest. | Grips the enemy's shoulder, drives the dagger up under the ribs and turns it slowly. |
-| **Reaping Hour** | Every enemy's shadow within 8 meters turns on the floor like the hand of a clock, stops, and cuts it (text). Wounds rot; grey linen hangs from the arms, 8 seconds. | Turns slowly on one heel, dagger pointing at the floor, and stops dead. |
+| **Reaping Hour** | Every enemy's shadow within 8 meters turns on the floor like the hand of a clock, stops, and cuts it (text). Wounds rot, and the whole body turns to dry ash, 8 seconds. | Turns slowly on one heel, dagger pointing at the floor, and stops dead. |
 | **Veilstep** | A black burial cloth drops empty where you stood; another rises with you under it. Each hem cuts the backs within 2 meters. | Sweeps the free arm overhead, sinks straight down; rises and throws the cloth off. |
 | **Wraith Knife** | A pale knife, long as an arm, flies out and comes back hilt first. Every enemy it passes has its soul hanging half out for 6 seconds. | Slings the hand out from the opposite shoulder; pulls it back as the knife returns. |
 
@@ -290,7 +290,7 @@ For every weapon.
 
 | Skill | How it looks | What the character does |
 |---|---|---|
-| **Pall of Ending** | The floor loses its colour 10 meters around you, and your side's weapons turn dull black. Grey linen hangs from the enemies' arms until 5 seconds after they leave. | Lowers the open free hand slowly, palm down, and walks on. |
+| **Pall of Ending** | The floor loses its colour 10 meters around you, and your side's weapons turn dull black. Enemies in it turn dry ash-grey from the feet to the head, until 5 seconds after they leave. | Lowers the open free hand slowly, palm down, and walks on. |
 
 | # | Enchantment of | What you see |
 |---|---|---|
@@ -1345,6 +1345,50 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 |---|---|
 | Every 2 seconds Blood and Iron strikes the enemy inside it with the most armour for 40% weapon damage with 100% bleed chance | looks: a loose plate on the most armored enemy slams inward, with sparks and a few dark drops. |
 
+### Void Fist
+
+| Enchantment | What it changes |
+|---|---|
+| When Appetite kills an enemy, the health it still had is dealt as damage to the nearest other enemy within 4 meters | looks: a small mouth jumps from the dead enemy to the next one and bites it. |
+| Beckon also drags every splintered enemy within 10 meters 2 meters closer to you | looks: threads run to you from the shards in every one of them. |
+| Used on an enemy within 2 meters of you, Beckon throws it 5 meters toward your aim instead. Each enemy it lands on takes 50% of the hit and is knocked back as well | looks: the black arm lifts the enemy and hurls it away instead of tearing it back. |
+| Swallow reaches up to 8 meters: the enemy is dragged to you, then struck. A Boss is struck where it stands | looks: an arm shoots out of the mouth, grabs the enemy and pulls it in. |
+| When Swallow kills, every other enemy within 8 meters runs from you for 2 seconds. A Boss does not run | looks: after the kill the mouth turns to the others and opens wide once, and then they run. |
+| After landing, Pounce leaps on to the nearest enemy within 8 meters, up to 2 more times. Each landing deals 30% less damage than the first | looks: the slime stays on your back and throws you up again at once, up to two more times. |
+| Rip Away tears out an eye: the enemy goes mad for 3 seconds and attacks whatever is nearest to it. A Boss does not go mad | looks: the black strip ends in a violet eye, and a dark hole stays in the enemy's face while it is mad. |
+
+### Void Whip
+
+| Enchantment | What it changes |
+|---|---|
+| The enemies Crack Together drags to one place are bound for 3 seconds, up to 6 of them: each takes 20% of the damage your hits deal to the others | looks: the lash's arms stay wrapped around them, and at each hit violet light runs from one to the others. |
+| The arms of Snatch bring what they seize to your feet instead of to the point | looks: the ring of arms closes, then threads drag what it holds to your feet. |
+| The arms of Snatch stay at the point for 5 seconds and seize the next enemy that comes within 3 meters of it as well, once | looks: the arms stay in a low ring for 5 seconds and feel around, then seize the next enemy. |
+| Hold Dragged Under to stay under the floor for up to 2 seconds, with the enemies you took along. Nothing can touch you, and each of them takes 50% weapon damage a second. Let go to come up | looks: the hole closes, and a flat, dark stain with bubbles moves with your aim: there you come up. |
+| Where an enemy dies in Grasping Dark, more arms grow: they cripple and splinter every enemy within 3 meters of that place until Grasping Dark ends, in up to 4 places | looks: the arms pull the dead enemy down, and a new group of arms grows in that place. |
+| Many Arms comes out of a point up to 10 meters away and drags everything there, not to you | looks: the arms come out of a deep hole where you aim, and the threads lead there, not to you. |
+| Each enemy that dies in Many Arms adds one lash to it, up to 6 lashes more | looks: the same arms; each death adds one, so they beat longer. |
+
+### Void aura, with any weapon
+
+| Enchantment | What it changes |
+|---|---|
+| The first time an enemy within Feeding Dark falls below half of its health, you get half of what its death gives. A Boss pays as before | looks: at half health the jaws snap once at the enemy's legs, and a smaller lump already runs to you. |
+| Each death within Feeding Dark also makes your running Support skill last 1 second longer, up to 8 seconds for each use | looks: at each death the lump does not end at your feet but goes on into your weapon. |
+
+### Void Staff
+
+| Enchantment | What it changes |
+|---|---|
+| When Gravity Well ends, it closes: every enemy within 2 meters of its center takes 150% weapon damage | looks: teeth come out of the hole's edge 0.6 seconds before the well ends, as wide as it will strike, and snap shut like a mouth. When the well is made to last longer meanwhile, they sink back and come out again before its new end. |
+| Gravity Well follows your aim at 3 meters a second | looks: the hole glides over the floor toward your aim, and the slime flows after it. |
+| Crush first drags every enemy within 5 meters to its point, but deals 20% less damage | looks: threads creep in from as far as it drags and pull the enemies together; then the black ball closes round them. |
+| A Crush that lands in your Gravity Well strikes every enemy in the well | looks: the ball is as large as the well, closes in its middle and is pressed down into the hole. It is hollow: dark at its rim and thin in its middle, so that whoever stands in it is seen. |
+| For 4 seconds, an enemy that gets more than 6 meters away from the point of No Way Out is dragged back to it, once | looks: a low fold of black skin stays as a ring 6 meters out for the 4 seconds, or until every enemy it struck has been dragged back once, and threads pull back whoever crosses it. |
+| Fold Space changes the two places: enemies within 5 meters of where you arrive are put where you left, and those around where you left are put where you arrive. It does not drag them. A Boss stays where it is | looks: two round pieces of floor turn over like pages, each toward the other, and everyone who stood on one now stands on the other. |
+| A shard that kills an enemy flies on to the nearest enemy within 6 meters | looks: the shard pulls itself out of the dead enemy and flies into the next one. |
+| Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all of them fly at once at the enemy nearest your aim | looks: the shards gather round you, more and more, uneven in height, size and distance, at your shoulders and behind your back; then all of them fly at once. |
+
 ## Void
 
 Approved by the owner on 2026-12-23 ("Yes, all three", to the page with these lines and three
@@ -1521,7 +1565,7 @@ For every weapon.
 
 Approved by the owner on 2026-12-23 ("Yes, all six", to the page with these 59 lines and to three questions). Each line says
 what the enchantment adds to the picture of its skill. The rules above hold here too. None of them can drop before its look is in
-the game. **●** marks the one of each of the 41 skills that is drawn first.
+the game: since 2027-01-01 the 24 of the Fist, the Whip, the Staff and the aura do, and the 35 of the other weapons wait. **●** marks the one of each of the 41 skills that is drawn first.
 
 **The owner's answers:** all 59 lines as written; Rip Away leaves a dark hole in the enemy's face for 3 seconds, of black slime
 and without blood, which shows which enemy is maddened; small eyes show that Fall Inward and Trade Places can be used again.
@@ -1597,7 +1641,7 @@ and without blood, which shows which enemy is maddened; small eyes show that Fal
 | ● No Way Out: drags back | A low fold of black skin stays as a ring. Threads pull back whoever crosses it. |
 | ● Fold Space: changes the two places | Two round pieces of floor turn over like pages. Everyone who stood on one now stands on the other. |
 | ● Shard Rain: a shard flies on | The shard pulls itself out of the dead enemy and flies into the next one. |
-| Shard Rain: hold to gather | The shards form a slow ring around you, more and more. Then all of them fly at once. |
+| Shard Rain: hold to gather | The shards gather round you, more and more: uneven in height, size and distance, at your shoulders and behind your back, turning slowly. Then all of them fly at once. |
 
 #### Whip: enchantments
 

@@ -2,11 +2,18 @@
 
 #include "Dungeon/CataclysmOpenGround.h"
 
+#include "AI/NavigationSystemBase.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
+#include "Async/ParallelFor.h"
 #include "Cataclysm.h"
 #include "Components/BoxComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFieldGround.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -14,14 +21,20 @@
 #include "Dungeon/CataclysmTownGround.h"
 #include "Dungeon/CataclysmVillageGround.h"
 #include "Empire/CataclysmDungeonKind.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
 #include "MeshUVChannelInfo.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
+#include "StaticMeshResources.h"
 #include "UObject/ConstructorHelpers.h"
 
 const FName ACataclysmOpenGround::EdgeProfile(TEXT("InvisibleWall"));
@@ -30,6 +43,29 @@ const FName ACataclysmOpenGround::UpperSlot(TEXT("UpperGrey"));
 
 namespace CataclysmOpenGround
 {
+	/** The level's own light, as it was before the first ground with a light of its own: what is put back when the last of them goes. */
+	struct FLevelSun
+	{
+		TWeakObjectPtr<ADirectionalLight> Sun;
+		FRotator Turn = FRotator::ZeroRotator;
+		float Intensity = 0.0f;
+		FLinearColor Colour = FLinearColor::White;
+	};
+	struct FLevelSky
+	{
+		TWeakObjectPtr<ASkyLight> Sky;
+		float Intensity = 0.0f;
+		FLinearColor Colour = FLinearColor::White;
+	};
+	struct FLevelFog
+	{
+		TWeakObjectPtr<AExponentialHeightFog> Fog;
+		bool bSeen = true;
+	};
+	TArray<FLevelSun> GLevelSuns;
+	TArray<FLevelSky> GLevelSkies;
+	TArray<FLevelFog> GLevelFogs;
+
 	/** Mixed into the floor's seed, so what is only drawn takes no number from what is carved. */
 	constexpr int32 LookSalt = 0x6C6F6F6B;
 }
@@ -320,8 +356,8 @@ void ACataclysmOpenGround::MakeTheForms(UMaterialInterface* Grey)
 			UMaterialInterface* Paint = Finished ? Finished : Grey;
 			if (UMaterialInstanceDynamic* Own = Grey && !Finished ? UMaterialInstanceDynamic::Create(Grey, this) : nullptr)
 			{
-				const float Shade = Models.Grey * (0.94f + 0.12f * Form / FMath::Max(1, Models.Forms));
-				Own->SetVectorParameterValue(TEXT("Color"), FLinearColor(Shade, Shade, Shade));
+				const float Tone = Models.Grey * (0.94f + 0.12f * Form / FMath::Max(1, Models.Forms));
+				Own->SetVectorParameterValue(TEXT("Color"), FLinearColor(Tone, Tone, Tone));
 				Paint = Own;
 			}
 			UInstancedStaticMeshComponent* Pieces = AddPieces(FName(*FString::Printf(TEXT("Piece_%d_%d"), Kind, Form)),
@@ -386,6 +422,8 @@ TArray<FString> ACataclysmOpenGround::FilesOf(ECataclysmDungeonPlace Place)
 	{
 	case ECataclysmDungeonPlace::VoidTown:
 		return ACataclysmTownGround::Files();
+	case ECataclysmDungeonPlace::WarField:
+		return ACataclysmFieldGround::Files();
 	case ECataclysmDungeonPlace::LavaIslands:
 		return ACataclysmIslandGround::Files();
 	default:
@@ -426,4 +464,359 @@ void ACataclysmOpenGround::Fill(const ACataclysmDungeonFloor& Floor, UMaterialIn
 	UE_LOG(LogCataclysm, Log, TEXT("%s: %d solid things, %d edge blocks and %lld triangles in %d models put up in %.0f ms"),
 		   PlaceName(), Places.Stops.Num(), Edge->GetInstanceCount(), TriangleCount(), Drawn.Num(),
 		   (FPlatformTime::Seconds() - Began) * 1000.0);
+}
+
+void ACataclysmOpenGround::BuildModels(UObject* Owner, TConstArrayView<TUniquePtr<FMeshDescription>> Shapes, UMaterialInterface* Look, TArray<UStaticMesh*>& Models)
+{
+	// THE ENGINE'S OWN `UStaticMesh::BuildFromMeshDescriptions`, its fast way, in three parts: what belongs to the game's thread, what each shape needs for
+	// itself, which is nearly all of the time and reads nothing but the shape, and the game's thread again.
+	const int32 First = Models.Num();
+	TArray<FMeshUVChannelInfo> Densities;
+	Densities.SetNum(Shapes.Num());
+	for (int32 Which = 0; Which < Shapes.Num(); ++Which)
+	{
+		UStaticMesh* const Model = NewObject<UStaticMesh>(Owner, NAME_None, RF_Transient);
+		FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Look, MaterialSlot);
+#if WITH_EDITORONLY_DATA
+		Surface.ImportedMaterialSlotName = MaterialSlot;
+#else
+		(void)Surface;
+#endif
+		Model->bSupportRayTracing = false;
+		Model->NeverStream = true;
+		Model->bDoFastBuild = true;
+		Model->SetRenderData(MakeUnique<FStaticMeshRenderData>());
+		Model->GetRenderData()->AllocateLODResources(1);
+		Model->GetRenderData()->LODResources[0].IndexBuffer.TrySetAllowCPUAccess(false);
+		Models.Add(Model);
+	}
+	ParallelFor(Shapes.Num(), [&](int32 Which)
+	{
+		UStaticMesh* const Model = Models[First + Which];
+		Model->BuildFromMeshDescription(*Shapes[Which], Model->GetRenderData()->LODResources[0]);
+		Densities[Which] = DensityOf(*Shapes[Which], MaterialSlot);
+	});
+	for (int32 Which = 0; Which < Shapes.Num(); ++Which)
+	{
+		UStaticMesh* const Model = Models[First + Which];
+		Model->GetStaticMaterials()[0].UVChannelData = Densities[Which];
+		Model->InitResources();
+		Model->GetRenderData()->Bounds = Shapes[Which]->GetBounds();
+		Model->CalculateExtendedBounds();
+		Model->GetRenderData()->ScreenSize[0].Default = 1.0f;
+		Model->CreateBodySetup();
+		if (Model->GetBodySetup())
+		{
+			Model->GetBodySetup()->InvalidatePhysicsData();
+		}
+#if WITH_EDITOR
+		const FStaticMeshLODResources& Level = Model->GetRenderData()->LODResources[0];
+		for (int32 Section = 0; Section < Level.Sections.Num(); ++Section)
+		{
+			FMeshSectionInfo Info;
+			Info.MaterialIndex = Level.Sections[Section].MaterialIndex;
+			Info.bEnableCollision = Level.Sections[Section].bEnableCollision;
+			Info.bCastShadow = Level.Sections[Section].bCastShadow;
+			Model->GetSectionInfoMap().Set(0, Section, Info);
+		}
+#endif
+	}
+}
+
+void ACataclysmOpenGround::ForEachCell(const FIntRect& Cells, TFunctionRef<void(int32, int32)> Do)
+{
+	const int32 Wide = Cells.Width();
+	ParallelFor(Wide * Cells.Height(), [&](int32 Index) { Do(Cells.Min.X + Index % Wide, Cells.Min.Y + Index / Wide); });
+}
+
+void ACataclysmOpenGround::MakeTheStops()
+{
+	const auto Unseen = [this](const TCHAR* Name, const FName& Profile)
+	{
+		UInstancedStaticMeshComponent* const Made = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Made->SetupAttachment(GetRootComponent());
+		Made->SetMobility(PiecesMobility);
+		Made->SetVisibility(false);
+		Made->SetCastShadow(false);
+		Made->SetCollisionProfileName(Profile);
+		// TOLD TO THE NAVIGATION, unlike the edge and the other solids: these stand on ground that is walked on.
+		Made->SetCanEverAffectNavigation(true);
+		Made->SetStaticMesh(Solids->GetStaticMesh());
+		return Made;
+	};
+	HighStops = Unseen(TEXT("HighStops"), TEXT("BlockAll"));
+	LowStops = Unseen(TEXT("LowStops"), EdgeProfile);
+}
+
+void ACataclysmOpenGround::PutUpTheStops(TConstArrayView<const FCataclysmGroundSolid*> Blocked)
+{
+	TArray<FTransform> High, Low;
+	for (const FCataclysmGroundSolid* const Solid : Blocked)
+	{
+		if (Solid->IsAStopOfItsOwn())
+		{
+			// A BODY STEPS ONTO WHAT IS LOWER THAN 45 CM: what stops it is never lower than a wall, and a shot passes `LowStops` whatever its height.
+			const bool bLow = Solid->Size.Z < FCataclysmGroundSolid::ShotsPassBelowCm;
+			const FVector Size(Solid->Size.X, Solid->Size.Y, bLow ? FCataclysmGroundSolid::LowStopsAreCm : Solid->Size.Z);
+			(bLow ? Low : High).Add(FTransform(FRotator(0.0, Solid->YawDegrees, 0.0), Solid->Foot + FVector(0.0, 0.0, Size.Z * 0.5), Size / UnitCm));
+		}
+	}
+	HighStops->ClearInstances();
+	LowStops->ClearInstances();
+	HighStops->AddInstances(High, /*bShouldReturnIndices=*/false);
+	LowStops->AddInstances(Low, /*bShouldReturnIndices=*/false);
+	FNavigationSystem::UpdateComponentData(*HighStops);
+	FNavigationSystem::UpdateComponentData(*LowStops);
+}
+
+int32 ACataclysmOpenGround::PutUpTheRows(TConstArrayView<TArray<FTransform>> Places, TFunctionRef<UInstancedStaticMeshComponent*(int32)> Make)
+{
+	PieceParts.SetNum(Places.Num());
+	int32 Missing = 0;
+	for (int32 Row = 0; Row < Places.Num(); ++Row)
+	{
+		if (PieceParts[Row])
+		{
+			PieceParts[Row]->ClearInstances();
+		}
+		if (Places[Row].IsEmpty())
+		{
+			continue;
+		}
+		if (!PieceParts[Row])
+		{
+			PieceParts[Row] = Make(Row);
+			if (!PieceParts[Row])
+			{
+				++Missing;
+				continue;
+			}
+		}
+		PieceParts[Row]->AddInstances(Places[Row], /*bShouldReturnIndices=*/false);
+	}
+	return Missing;
+}
+
+UInstancedStaticMeshComponent* ACataclysmOpenGround::MakeARow(const FString& Name, UStaticMesh* Model, bool bCastsShadow, int32 DrawnToCm)
+{
+	UInstancedStaticMeshComponent* const Part = AddPieces(FName(*Name), Model);
+	Part->SetCastShadow(bCastsShadow);
+	if (DrawnToCm > 0)
+	{
+		Part->SetCullDistances(DrawnToCm, DrawnToCm);
+	}
+	AddInstanceComponent(Part);
+	Part->RegisterComponent();
+	return Part;
+}
+
+UStaticMeshComponent* ACataclysmOpenGround::Stand(UStaticMesh* Model, UMaterialInterface* Look, const FVector& At, const FVector& Size, bool bCastsShadow)
+{
+	UStaticMeshComponent* const Part = NewObject<UStaticMeshComponent>(this);
+	Part->SetMobility(PiecesMobility);
+	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Part->SetCanEverAffectNavigation(false);
+	Part->SetStaticMesh(Model);
+	Part->SetMaterial(0, Look);
+	Part->SetCastShadow(bCastsShadow);
+	Part->SetupAttachment(GetRootComponent());
+	Part->SetRelativeLocation(At);
+	Part->SetRelativeScale3D(Size);
+	AddInstanceComponent(Part);
+	Part->RegisterComponent();
+	return Part;
+}
+
+FString ACataclysmOpenGround::Sow(TConstArrayView<TArray<TArray<FTransform>>> Places, const FVector& Corner, TFunctionRef<void(int32, int32, FMeshDescription&)> Shape, TFunctionRef<FSownSeen(int32)> SeenAs)
+{
+	for (UInstancedStaticMeshComponent* const Old : SownParts)
+	{
+		if (Old)
+		{
+			Old->DestroyComponent();
+		}
+	}
+	SownParts.Reset();
+	SownKinds.Reset();
+	if (SownModels.IsEmpty())
+	{
+		TArray<TUniquePtr<FMeshDescription>> Shapes;
+		for (int32 Kind = 0; Kind < Places.Num(); ++Kind)
+		{
+			for (int32 Form = 0; Form < Places[Kind].Num(); ++Form)
+			{
+				Shape(Kind, Form, *Shapes.Add_GetRef(MakeUnique<FMeshDescription>()));
+			}
+		}
+		TArray<UStaticMesh*> Made;
+		BuildModels(this, Shapes, nullptr, Made);
+		for (UStaticMesh* const One : Made)
+		{
+			SownModels.Add(One);
+		}
+	}
+	FString Said;
+	int32 Model = 0;
+	for (int32 Kind = 0; Kind < Places.Num(); ++Kind)
+	{
+		const FSownSeen Seen = SeenAs(Kind);
+		int32 Many = 0;
+		for (const TArray<FTransform>& Form : Places[Kind])
+		{
+			UStaticMesh* const Its = SownModels[Model++];
+			Many += Form.Num();
+			if (Form.IsEmpty() || !SownLooks[Kind])
+			{
+				continue;
+			}
+			UInstancedStaticMeshComponent* const Part = NewObject<UInstancedStaticMeshComponent>(this);
+			Part->SetMobility(PiecesMobility);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetCanEverAffectNavigation(false);
+			Part->SetStaticMesh(Its);
+			Part->SetMaterial(0, SownLooks[Kind]);
+			Part->SetCastShadow(Seen.bCastsShadow);
+			if (Seen.DrawnToCm > 0)
+			{
+				Part->SetCullDistances(0, Seen.DrawnToCm);
+			}
+			Part->InstancingRandomSeed = Model;
+			Part->SetupAttachment(GetRootComponent());
+			Part->SetRelativeLocation(Corner);
+			Part->AddInstances(Form, /*bShouldReturnIndices=*/false, /*bWorldSpace=*/false);
+			AddInstanceComponent(Part);
+			Part->RegisterComponent();
+			SownParts.Add(Part);
+			SownKinds.Add(static_cast<uint8>(Kind));
+		}
+		if (UMaterialInstanceDynamic* const Own = Cast<UMaterialInstanceDynamic>(SownLooks[Kind]))
+		{
+			Own->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(GetActorLocation().Z));
+		}
+		Said += FString::Printf(TEXT(" %d"), Many);
+	}
+	return Said;
+}
+
+void ACataclysmOpenGround::PutUpTheLight(const FCataclysmGroundLight& Light)
+{
+	using namespace CataclysmOpenGround;
+	UWorld* const World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// WHAT IS LEFT OF A LEVEL THAT IS GONE is forgotten, and what a level's light was is remembered once for the level, before it is changed:
+	// a second such ground would else remember the first one's.
+	GLevelSuns.RemoveAll([](const FLevelSun& Kept) { return !Kept.Sun.IsValid(); });
+	GLevelSkies.RemoveAll([](const FLevelSky& Kept) { return !Kept.Sky.IsValid(); });
+	GLevelFogs.RemoveAll([](const FLevelFog& Kept) { return !Kept.Fog.IsValid(); });
+	for (TActorIterator<ADirectionalLight> Sun(World); Sun; ++Sun)
+	{
+		const ADirectionalLight* const Level = *Sun;
+		if (!GLevelSuns.ContainsByPredicate([Level](const FLevelSun& Kept) { return Kept.Sun.Get() == Level; }))
+		{
+			GLevelSuns.Add({*Sun, Sun->GetActorRotation(), Sun->GetLightComponent()->Intensity, Sun->GetLightComponent()->GetLightColor()});
+		}
+		Sun->SetActorRotation(Light.SunGoes.Rotation());
+		Sun->GetLightComponent()->SetIntensity(Light.Sun);
+		Sun->GetLightComponent()->SetLightColor(Light.SunColour);
+	}
+	for (TActorIterator<ASkyLight> Sky(World); Sky; ++Sky)
+	{
+		const ASkyLight* const Level = *Sky;
+		if (!GLevelSkies.ContainsByPredicate([Level](const FLevelSky& Kept) { return Kept.Sky.Get() == Level; }))
+		{
+			GLevelSkies.Add({*Sky, Sky->GetLightComponent()->Intensity, Sky->GetLightComponent()->GetLightColor()});
+		}
+		Sky->GetLightComponent()->SetIntensity(Light.Sky);
+		Sky->GetLightComponent()->SetLightColor(Light.SkyColour);
+	}
+	// THE LEVEL'S FOG would lie grey over what is seen beyond the edge, whose own haze is in its material.
+	for (TActorIterator<AExponentialHeightFog> Fog(World); Fog; ++Fog)
+	{
+		if (UExponentialHeightFogComponent* const Own = Fog->GetComponent())
+		{
+			const AExponentialHeightFog* const Level = *Fog;
+			if (!GLevelFogs.ContainsByPredicate([Level](const FLevelFog& Kept) { return Kept.Fog.Get() == Level; }))
+			{
+				GLevelFogs.Add({*Fog, Own->IsVisible()});
+			}
+			Own->SetVisibility(false);
+		}
+	}
+	if (!Shade)
+	{
+		Shade = NewObject<UPostProcessComponent>(this);
+		Shade->bUnbound = true;
+		Shade->Settings.bOverride_LumenSkylightLeaking = true;
+		Shade->Settings.bOverride_LumenFullSkylightLeakingDistance = true;
+		// WHERE TWO THINGS TOUCH it stays dark: the share is whole only from a metre and a half on.
+		Shade->Settings.LumenFullSkylightLeakingDistance = 150.0f;
+		Shade->SetupAttachment(GetRootComponent());
+		Shade->RegisterComponent();
+	}
+	Shade->Settings.LumenSkylightLeaking = Light.IntoTheShade;
+}
+
+void ACataclysmOpenGround::PutTheLevelsLightBack()
+{
+	using namespace CataclysmOpenGround;
+	if (Shade)
+	{
+		Shade->DestroyComponent();
+		Shade = nullptr;
+	}
+	UWorld* const World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ACataclysmOpenGround> Other(World); Other; ++Other)
+	{
+		if (*Other != this && Other->Shade && !Other->IsActorBeingDestroyed())
+		{
+			// ANOTHER GROUND WITH A LIGHT OF ITS OWN STANDS HERE, and the light is its too.
+			return;
+		}
+	}
+	GLevelSuns.RemoveAll([World](const FLevelSun& Kept)
+	{
+		ADirectionalLight* const Sun = Kept.Sun.Get();
+		if (Sun && Sun->GetWorld() == World)
+		{
+			Sun->SetActorRotation(Kept.Turn);
+			Sun->GetLightComponent()->SetIntensity(Kept.Intensity);
+			Sun->GetLightComponent()->SetLightColor(Kept.Colour);
+		}
+		return !Sun || Sun->GetWorld() == World;
+	});
+	GLevelSkies.RemoveAll([World](const FLevelSky& Kept)
+	{
+		ASkyLight* const Sky = Kept.Sky.Get();
+		if (Sky && Sky->GetWorld() == World)
+		{
+			Sky->GetLightComponent()->SetIntensity(Kept.Intensity);
+			Sky->GetLightComponent()->SetLightColor(Kept.Colour);
+		}
+		return !Sky || Sky->GetWorld() == World;
+	});
+	GLevelFogs.RemoveAll([World](const FLevelFog& Kept)
+	{
+		AExponentialHeightFog* const Fog = Kept.Fog.Get();
+		if (Fog && Fog->GetWorld() == World)
+		{
+			Fog->GetComponent()->SetVisibility(Kept.bSeen);
+		}
+		return !Fog || Fog->GetWorld() == World;
+	});
+}
+
+void ACataclysmOpenGround::Destroyed()
+{
+	if (Shade)
+	{
+		PutTheLevelsLightBack();
+	}
+	Super::Destroyed();
 }

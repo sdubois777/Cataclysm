@@ -5,6 +5,7 @@
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorWay.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "Dungeon/CataclysmTownPieces.h"
 #include "Dungeon/CataclysmTownScreens.h"
 
@@ -2109,20 +2110,7 @@ TArray<FIntPoint> FCataclysmTownStanding::CellsWithoutRoomFor(const FCataclysmFl
 	TArray<FIntPoint> Out = Groups;
 	for (const FCataclysmTownSolid& Solid : Blocked)
 	{
-		const double Reach = 0.5 * Solid.Size.Size2D() + RadiusCm;
-		const FVector2D Foot(Solid.Foot.X + Plan.Width * CellCm * 0.5, Solid.Foot.Y + Plan.Height * CellCm * 0.5);
-		for (int32 Y = FMath::FloorToInt32((Foot.Y - Reach) / CellCm); Y <= FMath::FloorToInt32((Foot.Y + Reach) / CellCm); ++Y)
-		{
-			for (int32 X = FMath::FloorToInt32((Foot.X - Reach) / CellCm); X <= FMath::FloorToInt32((Foot.X + Reach) / CellCm); ++X)
-			{
-				const FVector2D In = Turned(FVector2D(X + 0.5, Y + 0.5) * CellCm - Foot, -Solid.YawDegrees);
-				const FVector2D Away(FMath::Max(0.0, FMath::Abs(In.X) - 0.5 * Solid.Size.X), FMath::Max(0.0, FMath::Abs(In.Y) - 0.5 * Solid.Size.Y));
-				if (Away.Size() < RadiusCm && Plan.IsFloor(FIntPoint(X, Y)))
-				{
-					Out.AddUnique(FIntPoint(X, Y));
-				}
-			}
-		}
+		Solid.BarCells(Plan, RadiusCm, Out);
 	}
 	return Out;
 }

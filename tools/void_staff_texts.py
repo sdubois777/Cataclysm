@@ -52,7 +52,8 @@ On = UV;
 float Drawn_ = saturate((t - (When.y - 0.24)) / 0.10);
 float Half = Ends ? 0.5 * Shape.x * lerp(0.57, 1, Swell) * (1 - pow(Drawn_, 1.5)) : 0.5 * Shape.x * Wide / max(Shape.y, 1);
 float Big = Ends ? Shape.y * (t > 0 && Left > 0 ? 1 : 0) : Wide;
-Told = float4(Ends ? Shape.z + When.y : Shape.z, t, Dark ? Fall + Hung : Half, Big);
+// A BALL AS WIDE AS A WELL'S HOLE IS HOLLOW, and that is told by the sign of its size: whoever stands in it has to be seen.
+Told = float4(Ends ? Shape.z + When.y : Shape.z, t, Dark ? Fall + Hung : Half, Big * (Shape.x > 120 ? -1 : 1));
 return P / 100 * Big + float3(0, 0, Dark ? 95 * Fall * Fall : 0) - P;
 """
 #: HOW MUCH SPACE IS PRESSED THERE, from 0 to 1: most where the line of sight goes through the middle, nothing at the rim, AND NOTHING WHERE IT MEETS THE FLOOR, by
@@ -60,7 +61,7 @@ return P / 100 * Big + float3(0, 0, Dark ? 95 * Fall * Fall : 0) - P;
 PRESSED = """
 float3 Nn = normalize(N);
 bool Crush = Told.x > 1.5 && Told.x < 2.5;
-float Face = saturate(dot(Nn, V)), Out = sqrt(1 - Face * Face), R = max(0.5 * Told.w, 1), Fall = saturate(Told.z), Hung = saturate(Told.z - 1);
+float Face = saturate(dot(Nn, V)), Out = sqrt(1 - Face * Face), R = max(0.5 * abs(Told.w), 1), Fall = saturate(Told.z), Hung = saturate(Told.z - 1);
 float Floor = Crush ? saturate(max(Nn.z * R + 95 * Fall * Fall, 0) / max(V.z, 0.2) / R) : 1;
 float Space = Face * Face * Face * Floor * Floor;
 // AN END BEFORE A BODY is nearer to the camera and so made smaller: what follows counts in centimetres as seen where the body was struck, `Near` times those of its own place.
@@ -94,6 +95,10 @@ float Round = atan2(Side.y, Side.x);
 bool Ends = Told.x > 2.5;
 float3 Black = float3(0.002, 0.0015, 0.003), Dust = float3(0.022, 0.020, 0.018);
 float Dark = Crush ? Space * lerp(0.72, 0.97, Fall) : 0;
+// HOLLOW (`LENS`): strong where it is seen from the side, torn there, and next to nothing in its middle. `Through` is how much of it may cover what is behind.
+bool Hollow = Told.w < 0;
+float Torn_ = 0.72 + 0.28 * sin(Round * 3 + 1.1) * sin(Round * 7 + 0.4 + Told.y * 2), Through = lerp(0.28, 1, smoothstep(0.56, 0.84, Out));
+Dark = Crush && Hollow ? saturate(Floor * 2.5) * max(0.24, lerp(0.7, 0.92, Fall) * Torn_ * smoothstep(0.60, 0.88, Out) * smoothstep(1.0, 0.96, Out)) * smoothstep(1.0, 0.985, Out) : Dark;
 // WHAT RUNS IN: seventeen places round it.
 float Cell = (Round + 0.35 * sin(Round * 2 + 0.8)) / 6.2831853 * 17, Lot = frac(sin(floor(Cell) * 12.9 + 4.1) * 437.5453), Is = step(0.33, frac(Lot * 7.3 + 0.2));
 float Beside = abs(frac(Cell) - 0.5 - 0.5 * (Lot - 0.5)) / 17 * 6.2831853 * Out * R;
@@ -107,6 +112,7 @@ float Over = Crush ? smoothstep(2.0 + 3.0 * frac(Mine * 3.7), 0.6, Aside) * smoo
     * smoothstep(0.03, 0.2, Lower) * saturate(Floor * 6) * (1 - Hung) * (0.45 + 0.55 * frac(Mine * 5.3)) * smoothstep(0.02, 0.2, Fall) : 0;
 float3 Carried = lerp(float3(0.19, 0.156, 0.14), float3(0.115, 0.045, 0.30), frac(Mine * 9.1));
 float A = saturate(max(max(Dark, 0.7 * Streak), max(Smear, 0.6 * Over)));
+A = Hollow ? min(A, Through) : A;
 float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, saturate(Over * 3) * (1 - Streak));
 #define VOIDOVER(K, S) { float s_ = saturate(S), a_ = s_ + A * (1 - s_); C = ((K) * s_ + C * A * (1 - s_)) / max(a_, 0.0001); A = a_; }
 #define VOIDLOT(c) frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453)
@@ -121,7 +127,7 @@ float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, 
     float Far = length(Cm), B = Far / max(Half, 0.01);
     bool Is = Half > 0.3, InBall = Is && B < 1;
     // A SOFT SHADE ROUND IT, three ball's radii wide, with no edge.
-    VOIDOVER(Black, Is ? 0.25 * smoothstep(3.2, 1.0, B) : 0)
+    VOIDOVER(Black, Is ? (Hollow ? 0.10 : 0.25) * smoothstep(3.2, 1.0, B) : 0)
     // THE TAIL, behind a shot that flies: specks of dust, fewer and smaller the further back.
     float3 Goes = Flies - V * dot(Flies, V);
     float2 Flew = normalize(float2(dot(Goes, View.ViewRight), dot(Goes, View.ViewUp)) + float2(0.00001, 0));
@@ -134,7 +140,7 @@ float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, 
     // THE BALL: black, but for the crescent, where the bent floor is seen (`LENS_BENDS` takes it from outside the ball).
     float Lights = 0.05 + 0.95 * pow(saturate(dot(Way, float2(-0.707, 0.707))), 1.5);
     float Crescent = Ends ? 0 : pow(smoothstep(0.62, 1.0, B), 1.4) * Lights;
-    VOIDOVER(Black, InBall ? 1 - Crescent : 0)
+    VOIDOVER(Black, InBall ? (Hollow ? lerp(0.15, 0.95, smoothstep(0.60, 0.92, B)) : 1 - Crescent) : 0)
     // THE DISC, by its own two measures: 1 at its outer edge, and round it by turns.
     float2 D = float2(Cm.x * cos(Leans_) + Cm.y * sin(Leans_), (Cm.y * cos(Leans_) - Cm.x * sin(Leans_)) / Tilt) / max(Half * Reach, 0.01);
     float About = atan2(D.y, D.x) / 6.2831853, In = (length(D) * Reach - 1) / (Reach - 1), Drawn_ = In * (1 - 0.8 * Pull);
@@ -154,7 +160,9 @@ float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, 
     float High = 0.06 + 0.5 * Lifted * Lifted;
     float Arch = Is ? smoothstep(1 + High, 1 + 0.3 * High, B) * step(1.0, B) * smoothstep(-0.15, 0.35, Way.y) * (0.1 + 0.9 * saturate((Torn - 0.3) * 2.5)) : 0;
     VOIDOVER(Pale, 0.9 * Arch)
-    VOIDOVER(Matter, Is && (D.y < 0 || !InBall) ? 0.95 * Lies : 0)
+    VOIDOVER(Matter, Is && (D.y < 0 || !InBall) ? (Hollow ? 0.25 : 0.95) * Lies : 0)
+    // A HOLLOW ONE COVERS NOBODY IN ITS MIDDLE, whatever lies over it there.
+    A = Hollow && InBall ? min(A, lerp(0.28, 1, smoothstep(0.56, 0.84, B))) : A;
     // THE POINT AND ITS RAYS, off the middle of nothing round.
     float Shines = Ends ? step(Gone, Since) * (Before ? smoothstep(Gone + 0.13, Gone + 0.08, Since) : smoothstep(Gone + 0.05, Gone + 0.02, Since)) : 0;
     float Rays = 0;
@@ -327,4 +335,43 @@ float Turned = frac(On.x) < 0.5 ? 0.34 : 1.18, Below = smoothstep(0.86, 1.0, Slo
 float Light = lerp(1, Turned * (1 - 0.8 * Below) + 0.35 * Above, Rose);
 Clear = smoothstep(0.0, 0.05, Told.z) * smoothstep(0.0, 0.12, Told.w) * (Told.y > 0 ? 1 : 0);
 return Floor * Light + Violet * Violet * Below * Rose * 0.03;
+"""
+#: A ROUND PIECE OF THE FLOOR TURNS OVER LIKE A PAGE (Fold Space changes the two places): the half on the far side rises, goes over and comes down on the near one,
+#: its rim first and the line it turns about last, so that it is bent as paper is. It rises less than half as high as it is wide, or it would hide the fight.
+#: `Shape` is how wide the whole piece is, and its third number says that this is the DARK PLACE the half lay in. `Moves` is how far each corner has come, for
+#: where the floor is seen that lies on it.
+PAGE = """
+float R = 0.5 * Shape.x, Round = (UV.y - 0.5) * 3.14159265, Part = saturate(t / max(When.y, 0.05));
+// NO CIRCLE: it is torn out of the floor.
+float Rim = 1 + 0.035 * sin(Round * 5 + 0.8) + 0.022 * sin(Round * 11 + 2.0) + 0.014 * sin(Round * 23 + 1.1);
+float3 Lay = float3(-cos(Round), sin(Round), 0) * UV.x * R * Rim;
+float Turn = 3.14159265 * smoothstep(0.0, 1.0, saturate(saturate(Part / 0.82) * 1.45 - 0.45 * (1 - UV.x)));
+bool Bed = Shape.z > 0.5;
+float3 To = Bed ? Lay + float3(0, 0, 1.0) : float3(Lay.x * cos(Turn), Lay.y, 0.62 * abs(Lay.x) * sin(Turn) + 2.0);
+Bent = To - Lay;
+On = float2(UV.x, Round);
+Told = float4(Part, t, Bed ? -1 : Turn / 3.14159265, To.z);
+return To - P;
+"""
+#: WHERE THE FLOOR THAT LIES ON THIS PAGE IS ON THE SCREEN.
+PAGE_WHERE = """
+float4 Lay = mul(float4(Where - Moves, 1), View.TranslatedWorldToClip);
+return saturate(float2(Lay.x, -Lay.y) / max(Lay.w, 0.001) * 0.5 + 0.5);
+"""
+#: ITS UPPER SIDE IS THE FLOOR, in less light the steeper it stands; ITS UNDERSIDE IS THE VOID'S: nearly black, with a few torn strings of violet, and it is
+#: gone as it has come down. Its rim is a pale broken line, which is what is seen of a page.
+PAGE_SKIN = """
+float Torn = 0.5 + 0.5 * sin(On.y * 9 + On.x * 5) * sin(On.y * 17 + 1.3), Edge = smoothstep(0.945, 0.985, On.x) * (0.35 + 0.65 * Torn);
+if (Told.z < -0.5)
+{
+    // IT LIES ON THE FLOOR, under everybody's feet.
+    Clear = 0.5 * smoothstep(0.02, 0.2, Told.x) * (1 - smoothstep(0.45, 0.95, Told.x)) * (1 - smoothstep(0.86, 1.0, On.x)) * (Told.y > 0 ? 1 : 0);
+    return Violet * Violet * 0.03 * Torn;
+}
+float Stands = sin(Told.z * 3.14159265), Over = smoothstep(0.47, 0.53, Told.z);
+float Veins = pow(saturate(1 - abs(sin(On.y * 7 + 3 * sin(On.x * 6)) * sin(On.x * 15 + On.y * 2))), 12);
+float3 Under = float3(0.006, 0.005, 0.009) + Violet * Violet * 0.10 * Veins;
+// THIN FROM THE MOMENT IT STANDS ON ITS EDGE, 0.35 seconds after it began (the coordinating session, 2027-01-01): it goes over ten metres of enemies.
+Clear = lerp(0.95, 0.55, smoothstep(20, 120, Told.w)) * lerp(1, 0.29, smoothstep(0.20, 0.35, Told.y)) * smoothstep(0.0, 0.06, Told.x) * (1 - smoothstep(0.80, 1.0, Told.x)) * (Told.y > 0 ? 1 : 0);
+return lerp(Floor * lerp(1, 0.38, Stands), Under, Over) + float3(0.30, 0.28, 0.36) * Edge * (0.25 + 0.75 * Stands);
 """

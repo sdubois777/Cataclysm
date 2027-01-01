@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmUnburiedCharacter.h"
 
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -149,6 +150,8 @@ ACataclysmUnburiedCharacter::ACataclysmUnburiedCharacter()
 	HeapMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("HeapMesh"));
 	HeapMesh->SetupAttachment(RootComponent);
 	HeapMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// RIME, ASH AND THE FLASH OF A HIT show on it while it is a heap.
+	HeapMesh->ComponentTags.Add(UCataclysmBodyLayers::OfTheSameBody);
 	HeapMesh->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -CapsuleHalfHeightCm), FRotator(0.0, -90.0, 0.0));
 }
 

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Dungeon/CataclysmGroundSolid.h"
 #include "GameFramework/Actor.h"
 #include "Math/RandomStream.h"
 #include "CataclysmOpenGround.generated.h"
@@ -11,25 +12,29 @@ class ACataclysmDungeonFloor;
 class UBoxComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UPostProcessComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 struct FCataclysmFloorPlan;
 struct FMeshDescription;
 struct FMeshUVChannelInfo;
 enum class ECataclysmDungeonPlace : uint8;
 
-/** One solid thing on such a floor: a turned box that stops bodies and shots. */
-struct FCataclysmGroundSolid
+/** The light of a ground that has one of its own. The level's sun and sky take it on while such a ground stands, and the level's fog is put out. */
+struct FCataclysmGroundLight
 {
-	/** The middle of its foot, in centimetres from the middle of the floor. */
-	FVector Foot = FVector::ZeroVector;
+	float Sun = 0.0f;
+	FLinearColor SunColour = FLinearColor::White;
 
-	/** Its length, width and height in centimetres. */
-	FVector Size = FVector::ZeroVector;
+	/** THE LEVEL'S SKY IS LIT BY THIS SAME SUN: what it gives grows with both numbers, so a weaker sun asks for a stronger sky. */
+	float Sky = 0.0f;
+	FLinearColor SkyColour = FLinearColor::White;
 
-	float YawDegrees = 0.0f;
+	/** THE SHARE OF THE SKY THAT WALLS DO NOT TAKE AWAY. */
+	float IntoTheShade = 0.0f;
 
-	/** Whether it stands between the camera and ground one can walk on, and is therefore kept low. */
-	bool bLow = false;
+	/** Where the sun's light goes: down, away from the camera and to the right, so shadows lie beside what stands. */
+	FVector SunGoes = FVector(0.24, 0.62, -0.75);
 };
 
 /** How many models a kind of piece has, how fine each one is, and its grey. */
@@ -106,6 +111,15 @@ public:
 									UMaterialInterface* Upper = nullptr);
 
 	/**
+	 * Models out of shapes made in code, all at once and on several threads: the fast way, for ground that is made anew for every floor. No collision, one slot, and
+	 * no shadow or distance field that would need a long build. `Look` may be null when the component brings one.
+	 */
+	static void BuildModels(UObject* Owner, TConstArrayView<TUniquePtr<FMeshDescription>> Shapes, UMaterialInterface* Look, TArray<UStaticMesh*>& Models);
+
+	/** Runs `Do(CellX, CellY)` for every cell of `Cells` on several threads. */
+	static void ForEachCell(const FIntRect& Cells, TFunctionRef<void(int32, int32)> Do);
+
+	/**
 	 * The pieces' actor for `Floor`: `Standing` emptied, when the last floor was a place of the same kind, so the models
 	 * made for it are kept; otherwise a new one, and `Standing` is destroyed. The caller adds the edge's pieces to `Edge`
 	 * and then calls `Fill`. Null for a floor whose ground ends at rock.
@@ -128,6 +142,8 @@ public:
 	int32 PiecesOfKind(int32 Kind) const;
 	int64 TriangleCount() const;
 
+	virtual void Destroyed() override;
+
 	/** The middle of a place on the plan, in centimetres from the middle of the floor; `CellsX` counts from the grid's corner. */
 	static FVector FromTheMiddle(const FCataclysmFloorPlan& Plan, double CellsX, double CellsY);
 
@@ -141,6 +157,16 @@ public:
 	/** What stops bodies and shots, unseen: the drawn pieces have no collision. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UInstancedStaticMeshComponent> Solids;
+
+	/**
+	 * What stops a body on walked ground: with the height of a metre and more a shot too, below it a body only. Both are known to the navigation. Only a ground that
+	 * asked for them has them (`MakeTheStops`).
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UInstancedStaticMeshComponent> HighStops;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UInstancedStaticMeshComponent> LowStops;
 
 	/**
 	 * A flat unseen box under the whole floor. It answers the cursor past the edge, and a body that got past the edge
@@ -196,6 +222,59 @@ protected:
 	/** Triangles of what `RaiseMore` made. */
 	virtual int64 MoreTriangles() const { return 0; }
 
+	/** A part of this floor only: fixed in place, no collision, unknown to the navigation. */
+	UStaticMeshComponent* Stand(UStaticMesh* Model, UMaterialInterface* Look, const FVector& At, const FVector& Size, bool bCastsShadow);
+
+	/** How a kind of what is sown is seen. */
+	struct FSownSeen
+	{
+		/** How far away it is still drawn, or 0 for always. */
+		int32 DrawnToCm = 0;
+
+		/** Most are smaller than a hand and need none, and what moves would draw its shadow anew in every frame. */
+		bool bCastsShadow = false;
+	};
+
+	/**
+	 * What lies about by the hundred, in place of the last floor's. `Places` by kind and then by form, counted from `Corner`; `SownLooks` has what each kind wears, and a
+	 * kind without a look is not put up. `Shape` is asked once for each form.
+	 * Answers with how many there are of each kind.
+	 */
+	FString Sow(TConstArrayView<TArray<TArray<FTransform>>> Places, const FVector& Corner, TFunctionRef<void(int32, int32, FMeshDescription&)> Shape, TFunctionRef<FSownSeen(int32)> SeenAs);
+
+	/** Makes `HighStops` and `LowStops`. Only in a constructor. */
+	void MakeTheStops();
+
+	/** What is low or stands on walked ground (`FCataclysmGroundSolid::IsAStopOfItsOwn`), in place of the last floor's. What is low is put up as high as `LowStopsAreCm`. */
+	void PutUpTheStops(TConstArrayView<const FCataclysmGroundSolid*> Blocked);
+
+	/**
+	 * The finished pieces, in place of the last floor's: `Places` by the rows of the ground's own table. `Make` is asked for a row's part when a floor has the first of
+	 * it, and answers null where its model is missing. Answers with how many rows are.
+	 */
+	int32 PutUpTheRows(TConstArrayView<TArray<FTransform>> Places, TFunctionRef<UInstancedStaticMeshComponent*(int32)> Make);
+
+	/** A part for one row, without collision and unknown to the navigation. Drawn from any distance where `DrawnToCm` is 0. */
+	UInstancedStaticMeshComponent* MakeARow(const FString& Name, UStaticMesh* Model, bool bCastsShadow, int32 DrawnToCm = 0);
+
+	/** A part for each row of the ground's table, null until a floor has such a piece; kept for the next floor. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> PieceParts;
+
+	/** Gives the level this light until the last ground with a light of its own goes. May be asked again with another. */
+	void PutUpTheLight(const FCataclysmGroundLight& Light);
+
+	/** The parts of what is sown, with the kind of each, and every kind's shapes and looks, which the next floor wears again. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> SownParts;
+	TArray<uint8> SownKinds;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> SownModels;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInterface>> SownLooks;
+
 	/** Says where every solid block and every drawn piece stands. */
 	virtual void Place(const FCataclysmFloorPlan& Plan, FPlaces& Places) const PURE_VIRTUAL(ACataclysmOpenGround::Place, );
 
@@ -203,6 +282,12 @@ protected:
 	virtual const TCHAR* PlaceName() const { return TEXT("Open ground"); }
 
 private:
+	void PutTheLevelsLightBack();
+
+	/** Holds for the whole level while this ground stands, and goes with it. Only a ground with a light of its own has it. */
+	UPROPERTY(Transient)
+	TObjectPtr<UPostProcessComponent> Shade;
+
 	/** The drawn pieces' components, `Forms` for each kind in the kinds' order. Made by the first `Fill`. */
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Drawn;

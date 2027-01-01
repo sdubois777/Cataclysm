@@ -66,8 +66,8 @@ void ShowSign(const FScene& Scene, const FCataclysmDeathSignAsk& Ask, const FCat
 
 /** Grey rot round the wound for as long as this enemy carries Necrosis. */
 void RotTheWound(const FScene& Scene, float Share = 0.24f);
-/** Linen on the arms for as long as this enemy is weakened. */
-void LinenWhileWeakened(const FScene& Scene);
+/** Dry ash over the whole body for as long as this enemy is weakened. Nothing on a thing, and nothing on what has no skeleton. */
+void AshWhileWeakened(const FScene& Scene);
 /** Its soul hangs half out for as long as it resists less. */
 void SoulOut(const FScene& Scene);
 /** Rime at its feet for as long as it is slowed; it cracks off as `RimeCracksOff` of the skill's own row. */

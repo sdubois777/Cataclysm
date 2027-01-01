@@ -8,6 +8,9 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDeathLooks.h"
+#include "AbilitySystem/CataclysmDeathSign.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -16,6 +19,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -24,6 +28,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmAnglerCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
@@ -49,9 +54,11 @@
 #include "Character/CataclysmNailerCharacter.h"
 #include "Character/CataclysmPallbearerCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmRiftCharacter.h"
 #include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSplintererCharacter.h"
+#include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Character/CataclysmVoidlingCharacter.h"
@@ -68,6 +75,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmOpenDungeon.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -131,6 +139,13 @@
  * THE WATCHER AND THE ANGLER the same way, since 2026-12-24: `_wait` standing, `_walks` walking past the camera, and `watcher` and `angler` a
  * fight by their own brains, in which every attack comes in its turn. The Watcher spits an eye there and loses half its health. In its fight
  * the camera goes back to 12 m by the game's own rule.
+ *
+ * WEAKENED ENEMIES, since 2027-01-01: `ash_plain`, `ash` and `ash_all` are seven of them as they are, weakened, and weakened with rime and rot, from the
+ * game's camera; the same names with `_small` and `_large` at the end are from near. `ash_rift` is an Abyssal Rift that the aura weakens, `ash_shroud`
+ * the player in Grave Shroud, `ash_film` five who walk into Pall of Ending and out again. `ash_mounds_plain`, `ash_mounds` and `ash_mounds_all` are a Walking
+ * Grave and two Unburied in the same three ways. `ash_bone_choir` and `ash_wraithwalk` are films of four enemies that the two skills slow: the log says
+ * in which picture. `ash_cost` is forty Imps with ash and without it in turns, and the graphics card's time of both in the log. With `-CataclysmBodyShotsLava=<seed>` every scene stands on
+ * Demonic's lava islands of that seed.
  */
 namespace CataclysmBodyShots
 {
@@ -154,6 +169,8 @@ namespace CataclysmBodyShots
 	constexpr int32 CostFrames = 300;
 	constexpr int32 CostFramesLeftOut = 120;
 	constexpr int32 CostMinions = 20;
+	/** How many enemies an aura turns to ash at once (`FCataclysmDeathSigns::MostAshen`). */
+	constexpr int32 CostAshen = FCataclysmDeathSigns::MostAshen;
 
 	enum class EMade : uint8
 	{
@@ -219,6 +236,17 @@ namespace CataclysmBodyShots
 		int32 Rung = 0;
 		/** For `OfAClass`: whose creature it is, or null for Demonic. */
 		const TCHAR* Type = nullptr;
+		/** It is a thing with a model and no body, as a rift is. */
+		bool bAThing = false;
+	};
+
+	/** What Death has done to all the enemies of a scene. */
+	enum class EDeaths : uint8
+	{
+		Nothing,
+		Weakened,
+		/** And slowed by half, and rotting from a wound. */
+		WeakenedSlowedAndRotting,
 	};
 
 	enum class EDeed : uint8
@@ -301,6 +329,10 @@ namespace CataclysmBodyShots
 		/** The log says in every picture where each bone is whose name holds this, so that the way of a standing hand can be read. */
 		const TCHAR* StepBones = nullptr;
 		float RunsUntil = 0.0f;
+		EDeaths OnThem = EDeaths::Nothing;
+		/** The player wears Grave Shroud's linen; or burns Pall of Ending from 0.3 s of a film to its end. */
+		bool bInTheShroud = false;
+		bool bPallOfEnding = false;
 	};
 
 	const TCHAR* const War = TEXT("War");
@@ -310,10 +342,12 @@ namespace CataclysmBodyShots
 	const TCHAR* const AnySkill = TEXT("War_Any_Skill");
 
 	TArray<FScene> AllScenes();
+	TArray<FScene> AshScenes();
 
 	TArray<FScene> Scenes()
 	{
 		TArray<FScene> All = AllScenes();
+		All.Append(AshScenes());
 		for (FScene& Each : All)
 		{
 			for (FCreature& One : Each.Creatures)
@@ -452,6 +486,110 @@ namespace CataclysmBodyShots
 		Its.bCost = true;
 		Its.Creatures = {OneOf(Class, Type, FVector2D(300, 0), 180.0f)};
 		return Its;
+	}
+
+	/** See the head of this file. */
+	TArray<FScene> AshScenes()
+	{
+		const TCHAR* const OfDeath = TEXT("Death");
+		UClass* const Imp = ACataclysmImpCharacter::StaticClass();
+		UClass* const Hound = ACataclysmHellhoundCharacter::StaticClass();
+		UClass* const Brute = ACataclysmBruteCharacter::StaticClass();
+		UClass* const Succubus = ACataclysmSuccubusCharacter::StaticClass();
+		UClass* const Warden = ACataclysmAbyssalWardenCharacter::StaticClass();
+		UClass* const Unburied = ACataclysmUnburiedCharacter::StaticClass();
+		UClass* const Bearer = ACataclysmPallbearerCharacter::StaticClass();
+		TArray<FScene> All;
+		const TPair<const TCHAR*, EDeaths> States[] = {{TEXT("ash_plain"), EDeaths::Nothing}, {TEXT("ash"), EDeaths::Weakened},
+													  {TEXT("ash_all"), EDeaths::WeakenedSlowedAndRotting}};
+		for (const TPair<const TCHAR*, EDeaths>& State : States)
+		{
+			FScene Far;
+			Far.Name = State.Key;
+			Far.CameraCm = 1200.0f;
+			Far.OnThem = State.Value;
+			Far.Creatures = {OneOf(Brute, nullptr, FVector2D(260, -520), 180.0f), OneOf(Succubus, nullptr, FVector2D(260, -190), 180.0f),
+							 OneOf(Warden, nullptr, FVector2D(260, 170), 180.0f), OneOf(Bearer, OfDeath, FVector2D(260, 530), 180.0f),
+							 OneOf(Imp, nullptr, FVector2D(-230, -430), 180.0f), OneOf(Hound, nullptr, FVector2D(-230, -170), 180.0f),
+							 OneOf(Unburied, OfDeath, FVector2D(-230, 230), 180.0f)};
+			FScene Small = Far;
+			Small.Name += TEXT("_small");
+			Small.CameraCm = 500.0f;
+			Small.PlayerAt = FVector2D(-120, 0);
+			Small.Creatures = {OneOf(Imp, nullptr, FVector2D(60, -210), 180.0f), OneOf(Hound, nullptr, FVector2D(60, 0), 180.0f),
+							   OneOf(Unburied, OfDeath, FVector2D(60, 210), 180.0f)};
+			FScene Large = Far;
+			Large.Name += TEXT("_large");
+			Large.CameraCm = 750.0f;
+			Large.PlayerAt = FVector2D(-220, 0);
+			Large.Creatures = {OneOf(Brute, nullptr, FVector2D(60, -390), 180.0f), OneOf(Succubus, nullptr, FVector2D(60, -140), 180.0f),
+							   OneOf(Warden, nullptr, FVector2D(60, 120), 180.0f), OneOf(Bearer, OfDeath, FVector2D(60, 400), 180.0f)};
+			All.Append({Far, Small, Large});
+		}
+		FScene Rift;
+		Rift.Name = TEXT("ash_rift");
+		Rift.CameraCm = 800.0f;
+		Rift.PlayerAt = FVector2D(-250, 0);
+		Rift.OnThem = EDeaths::Weakened;
+		Rift.Creatures = {OneOf(ACataclysmRiftCharacter::StaticClass(), nullptr, FVector2D(60, 0), 180.0f), OneOf(Imp, nullptr, FVector2D(-60, -330), 180.0f)};
+		Rift.Creatures[0].bAThing = true;
+		FScene Shroud;
+		Shroud.Name = TEXT("ash_shroud");
+		Shroud.CameraCm = 500.0f;
+		Shroud.bInTheShroud = true;
+		FScene Film;
+		Film.Name = TEXT("ash_film");
+		Film.bFilm = true;
+		// THE WEAKNESS LASTS 5 S AFTER THEY HAVE LEFT, and its end is what is asked to be seen.
+		Film.Seconds = 11.0f;
+		Film.bPallOfEnding = true;
+		// THE AURA REACHES 10 M, so its edge lies 1 m right of the scene's middle, which the standing camera looks at.
+		Film.PlayerAt = FVector2D(0, -900);
+		Film.NearCm = 1200.0f;
+		Film.StillAt = FVector2D(0, 0);
+		Film.Creatures = {OneOf(Imp, nullptr, FVector2D(-260, 420), -90.0f), OneOf(Hound, nullptr, FVector2D(-80, 520), -90.0f),
+						  OneOf(Succubus, nullptr, FVector2D(90, 430), -90.0f), OneOf(Brute, nullptr, FVector2D(300, 520), -90.0f),
+						  OneOf(Unburied, OfDeath, FVector2D(-420, 540), -90.0f)};
+		Film.Deeds = {{EDeed::Runs, 0.6f, 2.4f, INDEX_NONE, FVector2D(0, -1)}, {EDeed::Runs, 3.3f, 2.9f, INDEX_NONE, FVector2D(0, 1)}};
+		All.Append({Rift, Shroud, Film});
+		// THE TWO OF DEATH THAT ARE HEAPS OF EARTH: the Walking Grave, and an Unburied while it runs as one.
+		for (const TPair<const TCHAR*, EDeaths>& State : States)
+		{
+			FScene Mounds;
+			Mounds.Name = FString(State.Key).Replace(TEXT("ash"), TEXT("ash_mounds"));
+			Mounds.CameraCm = 1200.0f;
+			Mounds.PlayerAt = FVector2D(-330, 60);
+			Mounds.OnThem = State.Value;
+			Mounds.Creatures = {OneOf(ACataclysmWalkingGraveCharacter::StaticClass(), OfDeath, FVector2D(150, -330), 180.0f),
+								OneOf(Unburied, OfDeath, FVector2D(-60, 260), 180.0f), OneOf(Unburied, OfDeath, FVector2D(200, 420), 210.0f)};
+			All.Add(Mounds);
+		}
+		// THE TWO SKILLS OF THE STAFF THAT SLOW, each on four enemies, from a camera that stands still.
+		FScene Choir;
+		Choir.Name = TEXT("ash_bone_choir");
+		Choir.bFilm = true;
+		Choir.Seconds = 4.0f;
+		Choir.PlayerAt = FVector2D(-330, 0);
+		Choir.NearCm = 950.0f;
+		Choir.StillAt = FVector2D(60, 0);
+		Choir.Casts = {{0.3f, TEXT("Staff"), ECataclysmAbilitySlot::Ultimate, FVector2D(130, 0)}};
+		Choir.Creatures = {OneOf(Imp, nullptr, FVector2D(40, -330), 180.0f), OneOf(Hound, nullptr, FVector2D(300, -210), 180.0f),
+						   OneOf(Succubus, nullptr, FVector2D(300, 210), 180.0f), OneOf(Unburied, OfDeath, FVector2D(40, 330), 180.0f)};
+		FScene Walk = Choir;
+		Walk.Name = TEXT("ash_wraithwalk");
+		Walk.PlayerAt = FVector2D(0, -620);
+		Walk.StillAt = FVector2D(0, 0);
+		Walk.Casts = {{0.3f, TEXT("Staff"), ECataclysmAbilitySlot::Movement, FVector2D(0, 560)}};
+		Walk.Creatures = {OneOf(Imp, nullptr, FVector2D(30, -330), 180.0f), OneOf(Hound, nullptr, FVector2D(-30, -110), 180.0f),
+						  OneOf(Succubus, nullptr, FVector2D(30, 110), 180.0f), OneOf(Unburied, OfDeath, FVector2D(-30, 330), 180.0f)};
+		// WHAT ASH COSTS THE GRAPHICS CARD: as many as ever wear it, all of them in the picture, in turns with and without.
+		FScene Cost;
+		Cost.Name = TEXT("ash_cost");
+		Cost.CameraCm = 1200.0f;
+		Cost.bCost = true;
+		Cost.OnThem = EDeaths::Weakened;
+		All.Append({Choir, Walk, Cost});
+		return All;
 	}
 
 	TArray<FScene> AllScenes()
@@ -810,6 +948,11 @@ namespace CataclysmBodyShots
 		TWeakObjectPtr<ACameraActor> NearEye;
 		bool bNearEyeHasFound = false;
 		TWeakObjectPtr<ACataclysmDungeonFloor> Floor;
+		/** The seed of the lava islands the scenes stand on, or nothing for the dungeon; and whether they have been asked for. */
+		FString Lava;
+		bool bAskedForTheLava = false;
+		/** What the player wears of Grave Shroud in this scene. */
+		TWeakObjectPtr<AActor> Shroud;
 		/** What the floor's parts wear in the game: the ground's and the walls'. */
 		TWeakObjectPtr<UMaterialInterface> OwnLooks[2];
 		TArray<FScene> Scenes;
@@ -827,6 +970,10 @@ namespace CataclysmBodyShots
 		int32 Counted[2] = {0, 0};
 		/** The game thread's milliseconds of every frame counted, for the median: one build of somebody else's can double a mean. */
 		TArray<float> GameEach[2];
+		/** The same of the graphics card. */
+		TArray<float> GpuEach[2];
+		/** In which picture of a film the first of its enemies was slowed. */
+		int32 SlowedAt = INDEX_NONE;
 	};
 	TUniquePtr<FRun> GRun;
 
@@ -939,6 +1086,17 @@ namespace CataclysmBodyShots
 			ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 			if (GameMode && Player && World->HasBegunPlay() && GameMode->CurrentFloor && GameMode->CurrentFloor->IsBuilt())
 			{
+				if (!Run.Lava.IsEmpty() && !Run.bAskedForTheLava)
+				{
+					Run.bAskedForTheLava = true;
+					UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s"),
+						   *FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::LavaIslands, {TEXT("1"), Run.Lava, TEXT("yes")}));
+					return false;
+				}
+				if (!Run.Lava.IsEmpty() && ACataclysmDungeonFloor::FindWithAnOpenEdge(World) != GameMode->CurrentFloor)
+				{
+					return false;
+				}
 				Run.World = World;
 				Run.Player = Player;
 				Run.Floor = GameMode->CurrentFloor;
@@ -1187,7 +1345,7 @@ namespace CataclysmBodyShots
 		}
 		}
 		// AN EYE IS DRAWN AS THE VOID'S EYE and needs no body.
-		UE_CLOG(bWithItsBody && One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
+		UE_CLOG(bWithItsBody && !One.bAThing && One.Kind != ECreature::DroppedEye && (!Made || !Made->GetMesh() || !Made->GetMesh()->GetSkeletalMeshAsset()), LogCataclysm, Error,
 				TEXT("BODY SHOTS: an enemy of the kind %d shows no body"), static_cast<int32>(One.Kind));
 		if (!Made)
 		{
@@ -1318,6 +1476,13 @@ namespace CataclysmBodyShots
 					// A CREATURE HAS NO ATTACK DAMAGE until a floor gives it some, and a blow without any lands on nobody: until 2026-12-24 no `StruckAt` shook anyone.
 					Run.Creatures[Which]->SetAttackDamage(100.0f);
 				}
+				if (UAbilitySystemComponent* const Its = !Scene.bFight && !Scene.Casts.IsEmpty() ? UCataclysmTargeting::AbilitySystemOf(Run.Creatures[Which].Get()) : nullptr)
+				{
+					// IT IS THERE TO BE STRUCK, every time, and to be seen afterwards: Bone Choir killed all four at once (2027-01-01).
+					Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+					Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e6f);
+					FillTheHealthOf(Run.Creatures[Which].Get());
+				}
 				if (ACataclysmImpCharacter* const Imp = Cast<ACataclysmImpCharacter>(Run.Creatures[Which].Get()); Imp && One.ComesAt >= 0.0f)
 				{
 					Imp->ClawOutOfTheGround(Run.Middle.Z);
@@ -1359,6 +1524,33 @@ namespace CataclysmBodyShots
 			}
 		}
 		Run.Staged.Reset();
+		if (Run.Shroud.IsValid())
+		{
+			FCataclysmDeathLooks::Look.End(*Run.Shroud);
+		}
+		Run.Shroud = nullptr;
+	}
+
+	/** What Death's skills leave on an enemy, asked for as they ask for it: the aura's weakness by its own look, which a thing gets as well. */
+	void DoWhatDeathDoes(const FRun& Run, ACataclysmEnemyCharacter& To, EDeaths What)
+	{
+		UAbilitySystemComponent* const Its = UCataclysmTargeting::AbilitySystemOf(&To);
+		if (!Its || What == EDeaths::Nothing)
+		{
+			return;
+		}
+		Its->AddLooseGameplayTag(UCataclysmDebuffs::WeakenTag());
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = To.GetActorLocation();
+		Place.Body = &To;
+		FCataclysmDeathLooks::Look.Begin(*Run.Player, TEXT("Death_All_Aura"), ECataclysmVisualMoment::Cursed, TEXT("Death"), Place, To.GetRootComponent());
+		if (What == EDeaths::WeakenedSlowedAndRotting && To.GetMesh())
+		{
+			const double Half = To.GetSimpleCollisionHalfHeight();
+			FCataclysmDeathSigns::Rime(*To.GetMesh(), FCataclysmDeathSigns::RimeFor(50.0f), 0.0f);
+			// FROM A WOUND TOWARD THE CAMERA.
+			FCataclysmDeathSigns::Rot(*To.GetMesh(), To.GetActorLocation() + FVector(-To.GetSimpleCollisionRadius(), 0.0, Half * 0.3), static_cast<float>(Half) * 0.48f, 0.0f);
+		}
 	}
 
 	/**
@@ -1463,9 +1655,28 @@ namespace CataclysmBodyShots
 		PaintThePlayer(Player, Scene.Stone == EStone::DarkStone || Scene.Stone == EStone::NewLight);
 		// VOIDLINGS CLING ONLY WHERE A RULE OF THE FLOOR SAYS SO, and none does here.
 		ACataclysmVoidlingCharacter::bNoneClings = true;
+		if (Scene.Name.StartsWith(TEXT("ash")))
+		{
+			FCataclysmSkillVisuals::LoadAhead({FName(TEXT("Death_All_Aura")), FName(TEXT("Death_Dagger_Ultimate")), FName(TEXT("Death_Dagger_Support")),
+											   FName(TEXT("Death_Greataxe_Support")), FName(TEXT("Death_Staff_Ultimate")), FName(TEXT("Death_Staff_Movement"))},
+											  /*bWait=*/true);
+		}
 		for (const FCreature& One : Scene.Creatures)
 		{
-			Run.Creatures.Add(MakeTheCreature(Run, One, /*bItsOwnBrain=*/false));
+			ACataclysmEnemyCharacter* const Made = MakeTheCreature(Run, One, /*bItsOwnBrain=*/false);
+			Run.Creatures.Add(Made);
+			if (Made)
+			{
+				DoWhatDeathDoes(Run, *Made, Scene.OnThem);
+			}
+		}
+		if (Scene.bInTheShroud)
+		{
+			FCataclysmVisualPlace Place;
+			Place.At = Place.Toward = Player.GetActorLocation();
+			Place.Body = &Player;
+			Run.Shroud = FCataclysmDeathLooks::Look.Begin(Player, TEXT("Death_Dagger_Support"), ECataclysmVisualMoment::While, TEXT("Death"), Place, Player.GetRootComponent());
+			UE_CLOG(!Run.Shroud.IsValid(), LogCataclysm, Error, TEXT("BODY SHOTS: %s: the player wears no shroud"), *Scene.Name);
 		}
 		for (const FStand& One : Scene.Stands)
 		{
@@ -1674,6 +1885,7 @@ namespace CataclysmBodyShots
 			// STAGED ANEW with every file at hand, so that their opening is filmed too.
 			Stage(Run, Scene);
 			Run.WalkedFrames = 0;
+			Run.SlowedAt = INDEX_NONE;
 			if (!Scene.Casts.IsEmpty())
 			{
 				ClearTheStage(Run);
@@ -1686,6 +1898,13 @@ namespace CataclysmBodyShots
 		if (!Scene.Creatures.IsEmpty())
 		{
 			PlayTheCreatures(Run, Scene, Since);
+		}
+		if (Run.SlowedAt == INDEX_NONE && Run.Creatures.ContainsByPredicate([](const TWeakObjectPtr<ACataclysmEnemyCharacter>& One)
+																			  { return One.IsValid() && UCataclysmSkillEffects::HasTag(One.Get(), UCataclysmDebuffs::CrippleTag()); }))
+		{
+			// SO THAT THE PICTURES SO LONG AFTER THE SLOW CAN BE FOUND (`sheets.py` of the turn).
+			Run.SlowedAt = Since / FramesPerFilmPicture;
+			UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s: the first is slowed in picture %d"), *Scene.Name, Run.SlowedAt);
 		}
 		if (Scene.StepBones)
 		{
@@ -1701,6 +1920,17 @@ namespace CataclysmBodyShots
 			if (IsNow(One.Seconds) || IsNow(One.Seconds + KeyHeldSeconds))
 			{
 				PressTheKey(Run, One, /*bDown=*/IsNow(One.Seconds));
+			}
+		}
+		if (Scene.bPallOfEnding)
+		{
+			// ITS KEY AGAIN AT THE END, so that it does not burn on in the next scene.
+			for (const float Seconds : {0.3f, Scene.Seconds - 0.3f})
+			{
+				if (IsNow(Seconds) || IsNow(Seconds + KeyHeldSeconds))
+				{
+					PressTheKey(Run, {Seconds, TEXT("Dagger"), ECataclysmAbilitySlot::Aura, Scene.PlayerAt + FVector2D(0.0, 100.0)}, /*bDown=*/IsNow(Seconds));
+				}
 			}
 		}
 		if (!Scene.Casts.IsEmpty())
@@ -1761,6 +1991,11 @@ namespace CataclysmBodyShots
 				}
 				continue;
 			}
+			if (!Scene.Stands.IsValidIndex(Index))
+			{
+				// ONE THAT THE SCENE'S OWN SKILL CALLED is none of its stands.
+				continue;
+			}
 			const bool bTrap = Scene.Stands[Index].Made == EMade::Trap;
 			if (!bTrap && (IsNow(StrikesAtSeconds[0]) || IsNow(StrikesAtSeconds[1])))
 			{
@@ -1811,10 +2046,43 @@ namespace CataclysmBodyShots
 			   Body->AnimUpdateRateParams ? Body->AnimUpdateRateParams->EvaluationRate : 0, Body->GetAttachChildren().Num());
 	}
 
+	/** THE SAME BODIES ALL THE TIME, standing, so that the ash is all that differs between two turns. */
+	void PutTheAshOnAndOff(FRun& Run, int32 Since, bool bOn)
+	{
+		if (Since == 0)
+		{
+			ClearTheStage(Run);
+			for (int32 Index = 0; Index < CostAshen; ++Index)
+			{
+				FCreature Each{ECreature::Imp, Index, FVector2D(-330.0 + 190.0 * (Index / 8), 165.0 * (Index % 8 - 3.5))};
+				Run.Creatures.Add(MakeTheCreature(Run, Each, /*bItsOwnBrain=*/false));
+			}
+		}
+		int32 InThePicture = 0;
+		for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Each : Run.Creatures)
+		{
+			USkeletalMeshComponent* const Body = Each.IsValid() ? Each->GetMesh() : nullptr;
+			if (!Body)
+			{
+				continue;
+			}
+			InThePicture += Body->WasRecentlyRendered(0.1f) ? 1 : 0;
+			if (Since % CostFrames == 0)
+			{
+				bOn ? static_cast<void>(FCataclysmDeathSigns::Ash(*Body, 0.0f)) : FCataclysmDeathSigns::EndAsh(*Body);
+			}
+		}
+		UE_CLOG(Since % CostFrames == CostFrames - 1, LogCataclysm, Display, TEXT("BODY SHOTS: %d of %d are in the picture, %s"), InThePicture, Run.Creatures.Num(),
+				bOn ? TEXT("in ash") : TEXT("as they are"));
+	}
+
 	/** One frame of the cost. Answers false when it is over, and logs it then. */
 	bool MeasureOneFrame(FRun& Run, const FScene& Scene, int32 Since)
 	{
 		const int32 Turn = Since / CostFrames;
+		const bool bOfAsh = Scene.OnThem != EDeaths::Nothing;
+		const TCHAR* const Without = bOfAsh ? TEXT("nothing on them") : TEXT("the plain cone");
+		const TCHAR* const With = bOfAsh ? TEXT("ash on them") : TEXT("their bodies");
 		const auto ShowUnit = [&Run](bool bShown)
 		{
 			if (GEngine->GameViewport && GEngine->GameViewport->IsStatEnabled(TEXT("Unit")) != bShown)
@@ -1828,7 +2096,7 @@ namespace CataclysmBodyShots
 			{
 				const int32 Frames = FMath::Max(1, Run.Counted[On]);
 				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s, %d of them in a fight with %s: graphics %.1f us, game thread %.1f us, over %d frames"),
-					   *Scene.Name, CostMinions, On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0 * Run.GpuMs[On] / Frames,
+					   *Scene.Name, bOfAsh ? CostAshen : CostMinions, On ? With : Without, 1000.0 * Run.GpuMs[On] / Frames,
 					   1000.0 * Run.GameMs[On] / Frames, Run.Counted[On]);
 				FString Turns;
 				for (int32 First = 0; First < Run.GameEach[On].Num(); First += CostFrames - CostFramesLeftOut)
@@ -1837,8 +2105,17 @@ namespace CataclysmBodyShots
 						First, FMath::Min(CostFrames - CostFramesLeftOut, Run.GameEach[On].Num() - First)))));
 				}
 				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s with %s: game thread's median %.1f us; of each turn%s"), *Scene.Name,
-					   On ? TEXT("their bodies") : TEXT("the plain cone"), 1000.0f * MiddleOf(Run.GameEach[On]), *Turns);
+					   On ? With : Without, 1000.0f * MiddleOf(Run.GameEach[On]), *Turns);
+				Turns.Reset();
+				for (int32 First = 0; First < Run.GpuEach[On].Num(); First += CostFrames - CostFramesLeftOut)
+				{
+					Turns += FString::Printf(TEXT(" %.0f"), 1000.0f * MiddleOf(TArray<float>(MakeArrayView(Run.GpuEach[On]).Slice(
+						First, FMath::Min(CostFrames - CostFramesLeftOut, Run.GpuEach[On].Num() - First)))));
+				}
+				UE_LOG(LogCataclysm, Display, TEXT("BODY SHOTS: %s with %s: the graphics card's median %.1f us; of each turn%s"), *Scene.Name,
+					   On ? With : Without, 1000.0f * MiddleOf(Run.GpuEach[On]), *Turns);
 				Run.GameEach[On].Reset();
+				Run.GpuEach[On].Reset();
 				Run.GpuMs[On] = Run.GameMs[On] = 0.0;
 				Run.Counted[On] = 0;
 			}
@@ -1853,7 +2130,11 @@ namespace CataclysmBodyShots
 		{
 			SayHowManyBones(Run, Scene);
 		}
-		if (Since % CostFrames == 0)
+		if (bOfAsh)
+		{
+			PutTheAshOnAndOff(Run, Since, On == 1);
+		}
+		else if (Since % CostFrames == 0)
 		{
 			ClearTheStage(Run);
 			Run.Shown.Emplace(On ? TConstArrayView<FCataclysmMinionBody>(Run.Table) : TConstArrayView<FCataclysmMinionBody>());
@@ -1875,7 +2156,7 @@ namespace CataclysmBodyShots
 										  FVector2D(-150.0 - 170.0 * (Index / 5), 170.0 * (Index % 5 - 2))}));
 			}
 		}
-		else if (Since % CostFrames >= CostFramesLeftOut)
+		if (Since % CostFrames >= CostFramesLeftOut)
 		{
 			// THE FIGURES OF `stat unit`, which the engine keeps only while that is shown.
 			if (const FStatUnitData* Times = GEngine->GameViewport ? GEngine->GameViewport->GetStatUnitData() : nullptr)
@@ -1883,6 +2164,7 @@ namespace CataclysmBodyShots
 				Run.GpuMs[On] += Times->RawGPUFrameTime[0];
 				Run.GameMs[On] += Times->RawGameThreadTime;
 				Run.GameEach[On].Add(Times->RawGameThreadTime);
+				Run.GpuEach[On].Add(Times->RawGPUFrameTime[0]);
 				++Run.Counted[On];
 			}
 		}
@@ -1998,6 +2280,7 @@ namespace CataclysmBodyShots
 		GRun->Table = WithTheRest();
 		GRun->Shown.Emplace(GRun->Table);
 		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBodyShots="), GRun->Folder);
+		FParse::Value(FCommandLine::Get(), TEXT("-CataclysmBodyShotsLava="), GRun->Lava);
 		// ONLY THE SCENES NAMED, AND IN THAT ORDER, when some are: `-Scenes=five+film`.
 		FString Named;
 		TArray<FString> Only;

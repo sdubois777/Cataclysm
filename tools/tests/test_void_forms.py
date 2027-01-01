@@ -177,7 +177,9 @@ def test_a_strand_sticks_wide_is_thin_in_the_middle_and_they_lie_apart():
     apart = float(re.search(r"To\.y = Side \* Shape\.y \* \([\d.]+ \* Fan \+ \(Torn \? [\d.]+ : ([\d.]+) \* Mid\)", SCRIPT)[1])
     assert thin + wrist + on_the_skin > 3 * thin and apart > 2 * thin
     asked = [float(size) for size in re.findall(r"Form\(EForm::Threads, .*?, 0\.0f, ([\d.]+)f, [\d.]+f\)", ROWS)]
-    assert len(asked) == 5 and all(2 * thin * size * 0.75 > 1.9 for size in asked), asked
+    # AND RIP AWAY'S WITH AN EYE AT ITS END, whose time has a name.
+    asked += [float(size) for size in re.findall(r"Form\(EForm::Threads, .*?, 0\.0f, ([\d.]+)f, StripSeconds\)", ROWS)]
+    assert len(asked) == 6 and all(2 * thin * size * 0.75 > 1.9 for size in asked), asked
     # ITS LINE OF LIGHT fades where the strand is too thin for it.
     assert "smoothstep(1.2, 3.0, Told.w)" in SCRIPT and "Told.w = Fat;" in SCRIPT
 
@@ -208,6 +210,39 @@ def test_what_comes_out_fast_stands_still_with_its_corners():
 def test_no_strand_is_thinner_than_three_drawn_pixels_or_three_centimetres():
     assert "max(1.9 * Fat, max(3.5, 3.5 / Drawn))" in _text("PULL"), "seven centimetres and seven pixels: thinner, they broke up into grains"
     assert SCRIPT.count("1.5 / Drawn") == 1, "the arm"
+
+
+def test_what_hangs_on_the_end_of_threads_goes_as_the_material_draws_it_in():
+    header = (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8")
+    holds, before = (float(re.search(rf"{name} = ([\d.]+)f;", header)[1]) for name in ("ThreadsHoldSeconds", "ThreadsInBeforeEndSeconds"))
+    begins, less = map(float, re.search(r"saturate\(\(t - ([\d.]+)\) / max\(When\.y - ([\d.]+), ", _text("PULL")).groups())
+    assert (holds, round(holds + before, 3)) == (begins, less) and "Pull *= Pull;" in _text("PULL")
+    assert "FMath::Lerp(InFrom, InTo, Share * Share)" in LOOK
+    # THE EYE IS OPEN, a third of a second after it came, before a tenth of the way is behind it.
+    strip = float(re.search(r"constexpr float StripSeconds = ([\d.]+)f;", ROWS)[1])
+    assert ((0.34 - begins) / (strip - less)) ** 2 < 0.1
+
+
+def test_an_eye_turned_to_the_camera_counts_on_what_its_material_adds():
+    header = (ABILITY / "CataclysmVoidForm.h").read_text(encoding="utf-8")
+    assert f"+ float2({float(re.search(r'EyeLooksUpDegrees = ([0-9.]+)f;', header)[1]):.0f}, 0);" in _text("LIDS")
+
+
+def test_the_hole_of_an_eye_and_falling_drops_are_told_apart_from_a_tear_and_strands():
+    """Rip Away with its enchantment. A tear that is not one is told 0 or more, and strands nought, or every tear and strand of the Void would change."""
+    assert re.search(r"Tear && Ask\.bOfAnEye\)\s*\{\s*Piece\.Bend = -1\.0f;", PLACED) and "bool OfAnEye = Shape.z < -0.5;" in _text("SLIT")
+    assert "(OfAnEye ? 3 : 1) + In" in _text("SLIT") and "(OfAnEye ? -1 : 0)" in _text("SLIT")
+    skin = SCRIPT.split('\nTEAR_SKIN = WET + """')[1].split('"""')[0]
+    assert [float(one) for one in re.findall(r"if \(Told\.z [<>] (-?[\d.]+)\)", skin)] == [-0.5, 2.5, 0.5]
+    assert "Piece.Bend = Ask.bFalls ? 1.0f : 0.0f;" in PLACED and "if (Shape.z > 0.5)" in _text("HANG")
+
+
+def test_the_game_chooses_an_arm_that_hits_true_by_the_waves_the_material_draws():
+    bend = _text("BEND")
+    up = re.search(r"\+ \(0\.18 \+ 0\.42 \* u\) \* sin\(Now \* ([\d.]+) \+ Seed \* ([\d.]+) - ([\d.]+) \* u\)", bend).groups()
+    side = re.search(r"Side = \(0\.12 \+ 0\.45 \* u\) \* sin\(Now \* ([\d.]+) \+ Seed \* ([\d.]+) - ([\d.]+) \* u\)", bend).groups()
+    chosen = re.findall(r"\* \((0\.\d+) \+ (0\.\d+) \* Along\) \* FMath::Sin\(Now \* ([\d.]+) \+ Own \* ([\d.]+) - ([\d.]+) \* Along\)", PLACED)
+    assert [tuple(map(float, one)) for one in chosen] == [(0.18, 0.42, *map(float, up)), (0.12, 0.45, *map(float, side))]
 
 
 def test_the_game_and_the_material_mean_the_same_bundle_of_shards():

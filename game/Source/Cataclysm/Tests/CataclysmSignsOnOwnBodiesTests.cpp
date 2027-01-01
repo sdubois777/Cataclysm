@@ -4,9 +4,9 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
-#include "AbilitySystem/CataclysmDeathWorn.h"
 #include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
@@ -22,6 +22,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "StaticMeshResources.h"
@@ -339,7 +340,7 @@ CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesStripeTest, "Cataclysm.SignsOnOwnBo
 	return true;
 }
 
-CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesDeathTest, "Cataclysm.SignsOnOwnBodies.DeathsLinenStringAndHandsAreAtTheBody")
+CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesDeathTest, "Cataclysm.SignsOnOwnBodies.DeathsLinenAshStringAndHandsAreAtTheBody")
 {
 	using namespace CataclysmSignsOnOwnBodiesTest;
 	using ESign = ECataclysmDeathSign;
@@ -351,37 +352,24 @@ CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesDeathTest, "Cataclysm.SignsOnOwnBod
 			const double Far = Its.FromTheSkin(Place);
 			TestTrue(FString::Printf(TEXT("**%s: %s IS AT THE BODY**: %.0f cm from it"), *Name, What, Far), Far <= Most);
 		};
-		const TArray<ACataclysmModelLook*> Arms = FCataclysmDeathSigns::LinenOnTheArmsOf(User, *Its.Body, 0.0f);
-		const TArray<ACataclysmModelLook*> Round = FCataclysmDeathSigns::LinenRound(User, *Its.Body);
-		TestEqual(Name + TEXT(": linen on both arms"), Arms.Num(), 2);
-		TestEqual(Name + TEXT(": and with that round shoulders, chest and hips"), Round.Num(), 5);
-		for (const TArray<ACataclysmModelLook*>* Looks : {&Arms, &Round})
+		// GRAVE SHROUD'S LINEN is wound round five lines of its bones, on the model as it was made.
+		const TArray<FCataclysmShroudLine> Lines = FCataclysmDeathSigns::ShroudLines(*Mesh.GetSkeletalMeshAsset());
+		TestEqual(Name + TEXT(": a trunk, two arms and two thighs"), Lines.Num(), 5);
+		const FBox Whole = Mesh.GetSkeletalMeshAsset()->GetImportedBounds().GetBox();
+		for (const FCataclysmShroudLine& Line : Lines)
 		{
-			for (const ACataclysmModelLook* const Look : *Looks)
-			{
-				TestFalse(Name + TEXT(": **LINEN HANGS ON A BONE**"), BoneOf(*Look, Mesh).IsNone());
-				const TArray<FTransform> Strips = StandsOf(*Look, FCataclysmDeathSigns::ModelOf(ESign::Linen));
-				TestTrue(Name + TEXT(": there are strips"), !Strips.IsEmpty());
-				for (const FTransform& Strip : Strips)
-				{
-					At(TEXT("linen"), Strip.GetLocation(), MostCm);
-				}
-			}
+			TestTrue(FString::Printf(TEXT("**%s: FROM %s TO %s IS A LINE OF ITS OWN BODY**"), *Name, Line.From, Line.To),
+					 FVector::Dist(Line.Begins, Line.Ends) > 1.0 && Whole.ExpandBy(2.0).IsInside(Line.Begins) && Whole.ExpandBy(2.0).IsInside(Line.Ends));
 		}
-		// AND WHAT A WEAKENED ENEMY WEARS, which is drawn by another.
-		if (ACataclysmDeathWorn* const Worn = ACataclysmDeathWorn::In(Its.Body->GetWorld()))
+		// AND WHAT A WEAKENED ENEMY WEARS: it lies on the body and is no piece of its own.
+		USkeletalMeshComponent& Ashen = *Its.Body->GetMesh();
+		TestTrue(Name + TEXT(": **ASH LIES ON IT**"), FCataclysmDeathSigns::Ash(Ashen, 5.0f) && UCataclysmBodyLayers::Has(Ashen, FCataclysmDeathSigns::OnTheBody));
+		UMaterialInstanceDynamic* const Layer = Cast<UMaterialInstanceDynamic>(Ashen.GetOverlayMaterial());
+		if (TestNotNull(Name + TEXT(": and is what is seen over its skin"), Layer))
 		{
-			Worn->PutLinenOn(*Its.Body, 5.0f);
-			const UInstancedStaticMeshComponent* const Drawn = Worn->Linen();
-			if (TestTrue(Name + TEXT(": two strips are worn"), Drawn && Drawn->GetInstanceCount() == 2))
-			{
-				for (int32 Index = 0; Index < 2; ++Index)
-				{
-					FTransform Strip;
-					Drawn->GetInstanceTransform(Index, Strip, /*bWorldSpace=*/true);
-					At(TEXT("worn linen"), Strip.GetLocation(), MostCm);
-				}
-			}
+			const FBox Made = Ashen.GetSkeletalMeshAsset()->GetImportedBounds().GetBox();
+			TestEqual(Name + TEXT(": it climbs from the lowest place of the body"), Layer->K2_GetScalarParameterValue(TEXT("Bottom")), static_cast<float>(Made.Min.Z), 0.1f);
+			TestEqual(Name + TEXT(": to the highest"), Layer->K2_GetScalarParameterValue(TEXT("Tall")), static_cast<float>(Made.GetSize().Z), 0.1f);
 		}
 		if (const ACataclysmModelLook* const Bones = FCataclysmDeathGraves::StringRound(User, *Its.Body, 0.0f); TestNotNull(Name + TEXT(": a string of bones"), Bones))
 		{

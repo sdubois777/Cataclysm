@@ -7,6 +7,7 @@
 
 class ACharacter;
 class UMaterialInstanceDynamic;
+class USkeletalMesh;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 
@@ -16,8 +17,6 @@ enum class ECataclysmDeathSign : uint8
 {
 	/** Cracked old bones out of the floor, joint after joint: it pierces along the ground. */
 	Bones,
-	/** Torn grey strips that hang from an arm: this enemy deals less damage. */
-	Linen,
 	/** Black burial cloth that drops empty, or rises over a body and is thrown off: Death takes you elsewhere. */
 	Cloth,
 	/** The pale knife, long as an arm. */
@@ -114,21 +113,30 @@ enum class ECataclysmDeathSign : uint8
 	Count
 };
 
+/** One line that Grave Shroud's linen is wound round: what the material calls its two ends, and where they lie on the model as it was made. */
+struct FCataclysmShroudLine
+{
+	const TCHAR* From = TEXT("");
+	const TCHAR* To = TEXT("");
+	FVector Begins = FVector::ZeroVector;
+	FVector Ends = FVector::ZeroVector;
+};
+
 /** One sign at one place. Everything it can be told, so that a skill, an enchantment, a trap and a gadget all ask in the same way. */
 struct FCataclysmDeathSignAsk
 {
 	ECataclysmDeathSign Sign = ECataclysmDeathSign::Bones;
 
-	/** Where bones leave the floor; the middle of the arm that linen hangs from; the middle of a cloth, a knife or the enemy a shadow turns under. */
+	/** Where bones leave the floor; the middle of a cloth, a knife or the enemy a shadow turns under. */
 	FVector At = FVector::ZeroVector;
 
-	/** A PLACE and not a direction: where bones run to, the end of the arm, what a cloth's wearer faces, a knife's point, what a shadow stops toward. */
+	/** A PLACE and not a direction: where bones run to, what a cloth's wearer faces, a knife's point, what a shadow stops toward. */
 	FVector Toward = FVector::ZeroVector;
 
-	/** How long a strip of linen, a knife or a shadow is, and HOW FAR A CLOTH'S HEM REACHES from its middle. Bones take the way between their two places. */
+	/** How long a knife or a shadow is, and HOW FAR A CLOTH'S HEM REACHES from its middle. Bones take the way between their two places. */
 	float LengthCm = 60.0f;
 
-	/** How thick a bone is at its joints, how wide a strip of linen or a shadow is, and how tall the body is that a cloth lies on. */
+	/** How thick a bone is at its joints, how wide a shadow is, and how tall the body is that a cloth lies on. */
 	float SizeCm = 13.0f;
 
 	/** How high the point of the last bone stands over the floor. */
@@ -152,8 +160,8 @@ struct FCataclysmDeathSignAsk
 
 /**
  * DEATH'S SIGNS: which files each has, and where and which way round it stands. What a sign of models can do while it lives, and when it
- * ends, is `ACataclysmModelLook`'s. RIME AND GREY ROT are no models but a second material on the enemy's own body, put on through
- * `UCataclysmBodyLayers`; one material holds both, because a body shows only one. Made by `tools/generate_death_signs.py`.
+ * ends, is `ACataclysmModelLook`'s. RIME, GREY ROT AND DRY ASH are no models but a second material on the enemy's own body, put on
+ * through `UCataclysmBodyLayers`; one material holds all three, because a body shows only one. Made by `tools/generate_death_signs.py`.
  */
 struct CATACLYSM_API FCataclysmDeathSigns
 {
@@ -165,18 +173,6 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	 * @param Holds  what they move with; without it they stay where they are
 	 */
 	static ACataclysmModelLook* Show(const AActor& User, TConstArrayView<FCataclysmDeathSignAsk> Asks, const FCataclysmModelHold& Holds = {});
-
-	/** How long and how wide linen on an arm is for a body so high: for 180 cm 78 cm and 14. Shorter and narrower strips were hidden by the arm at the
-	 *  game's camera (seen 2026-12-23). */
-	static float LinenLongFor(float HighCm) { return HighCm / 2.3f; }
-	static float LinenWideFor(float HighCm) { return HighCm / 13.0f; }
-
-	/** Linen on both arms of the USER, each moving with its own; at the sides of a body that has none. One look for each arm. What enemies wear hangs in
-	 *  `ACataclysmDeathWorn`, which costs far less. */
-	static TArray<ACataclysmModelLook*> LinenOnTheArmsOf(const AActor& User, const ACharacter& Enemy, float Seconds);
-
-	/** Linen wound round the body at the shoulders, the chest and the hips, and on both arms. It moves with them, and drops as it is closed. */
-	static TArray<ACataclysmModelLook*> LinenRound(const AActor& User, const AActor& Wearer);
 
 	/**
 	 * The arm out of a trap or a gadget, whose blow has landed: it is out already. With a rusted copy of `Weapon` in its fist when that is given,
@@ -223,10 +219,32 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static void Rot(USkeletalMeshComponent& Body, const FVector& WoundAt, float ReachesCm, float Seconds);
 	static void EndRot(USkeletalMeshComponent& Body);
 
-	/** Under which name both lie on a body (`UCataclysmBodyLayers`). */
+	/**
+	 * THIS ENEMY DEALS LESS DAMAGE: dry ash climbs its body from the feet to the head and goes the same way back, the head first. Nought seconds stays
+	 * until `EndAsh`. Asked again it goes on and takes the new time; while it goes it climbs again from where it stands.
+	 * @return false, and nothing lies there, for what has no body with a skeleton or while the material is not here yet
+	 */
+	static bool Ash(USkeletalMeshComponent& Body, float Seconds);
+	static void EndAsh(USkeletalMeshComponent& Body);
+
+	/**
+	 * GRAVE SHROUD: torn grey linen winds round this body from the hips to the shoulders and lies ON it, on skin and gear alike; `EndShroud` lets it fall, the
+	 * shoulders first. No strip of it is a model, so nothing stands off (until 2027-01-01 it was stiff strips hung on the bones).
+	 * @return false for what has no body with a skeleton, or while the material is not here yet
+	 */
+	static bool Shroud(USkeletalMeshComponent& Body);
+	static void EndShroud(USkeletalMeshComponent& Body);
+
+	/** The five lines the linen is wound round, on the model as it was made: the trunk, both upper arms and both thighs. One the body has not is of no length. */
+	static TArray<FCataclysmShroudLine> ShroudLines(const USkeletalMesh& Model);
+
+	/** Under which name all three lie on a body (`UCataclysmBodyLayers`). */
 	static const FName OnTheBody;
-	/** The material of both. */
+	/** The material of all three. */
 	static const TCHAR* const BodyMaterial;
+	/** The linen of Grave Shroud, and under which name it lies there. A LAYER OF ITS OWN: of two on one body only the one put on last is seen. */
+	static const TCHAR* const ShroudMaterial;
+	static const FName WoundRound;
 	static const TCHAR* const SoulMaterial;
 	static const TCHAR* const EdgeMaterial;
 	static const TCHAR* const DullMaterial;
@@ -242,17 +260,25 @@ struct CATACLYSM_API FCataclysmDeathSigns
 	static const FName OnTheEdge;
 	static const FName Dulled;
 
-	/** The files these signs are drawn with, for `FCataclysmReadyAssets`. Rime and rot need `BodyMaterial`. */
+	/** The files these signs are drawn with, for `FCataclysmReadyAssets`. Rime, rot and ash need `BodyMaterial`. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmDeathSign> Signs);
 
 	/** The model of a sign, or null for none. Of one that has several, the first is nought and any other number is one of them. */
 	static const TCHAR* ModelOf(ECataclysmDeathSign Sign, int32 Which = 0);
 	static const TCHAR* MaterialOf(ECataclysmDeathSign Sign);
 
-	/** How long rime takes to climb, and how long rime and rot take to go. The material holds the same numbers. */
+	/** How long rime and ash take to climb, and how long each of the three takes to go. The material holds the same numbers. */
 	static constexpr float RimeClimbsSeconds = 0.35f;
 	static constexpr float RimeGoesSeconds = 0.45f;
 	static constexpr float RotGoesSeconds = 0.5f;
+	static constexpr float AshClimbsSeconds = 0.4f;
+	/** AN AURA WEAKENS WHOLE GROUPS, and one that stands in it without its ash would say that it is not weakened. So more at once than the twelve of other
+	 *  signs (`ACataclysmModelLook::MostEnemies`). */
+	static constexpr int32 MostAshen = 40;
+	static constexpr float AshGoesSeconds = 0.4f;
+	/** How long the linen takes to wind up, and to fall. The material holds the same numbers. */
+	static constexpr float ShroudWindsSeconds = 0.5f;
+	static constexpr float ShroudDropsSeconds = 0.4f;
 	static constexpr float SoulGoesSeconds = 0.16f;
 	static constexpr float EdgeGoesSeconds = 0.3f;
 	/** When the bony arm has struck, counted from its first moment. */

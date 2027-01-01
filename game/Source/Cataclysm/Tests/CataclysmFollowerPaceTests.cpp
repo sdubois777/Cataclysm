@@ -281,7 +281,39 @@ bool FCataclysmFollowerPaceLeadTest::RunTest(const FString&)
 	Imp->RefreshWalkSpeed();
 	TestFalse(TEXT("**2 m past the point, it waits for it**"), Brain->IsKeepingPace());
 	TestEqual(TEXT("and would walk at 1.25 times the player's speed"), SpeedOf(Imp), PlayersWalk * 1.25f, 0.01f);
-	return true;
+
+	// BESIDE ITS OWN PLACE, AND FARTHER THAN 3 M FROM THE POINT. Every minion walks to a place of its own round the point
+	// since 2027-01-01. Judged by the point alone, one whose place lies to the side went on at 1.25 times the speed,
+	// stopped at its place and set off again.
+	const FVector Lead = At + FVector(6.0f * M, 0.0f, 0.0f);
+	for (int32 Try = 0; Try < 12; ++Try)
+	{
+		ACataclysmMinion* Other = ACataclysmMinion::Spawn(Player, At + FVector(3.5f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
+														  /*bBurns=*/false, TEXT("Imp"));
+		ACataclysmEnemyController* Its = BrainOf(Other);
+		if (!TestNotNull(TEXT("set-up: another imp with a brain"), Its))
+		{
+			return false;
+		}
+		const FVector Place = ACataclysmEnemyController::PlaceRoundTheLead(*Other, *Player, Lead);
+		if (FMath::Abs(Place.Y - Lead.Y) < 1.0f * M)
+		{
+			continue;
+		}
+		Other->StandsReady();
+		Other->SetActorLocation(Place + FVector(0.0f, Place.Y > Lead.Y ? 2.5f * M : -2.5f * M, 0.0f), /*bSweep=*/false, nullptr,
+								ETeleportType::TeleportPhysics);
+		Its->Think();
+		Other->RefreshWalkSpeed();
+		TestTrue(TEXT("set-up: it is led, and farther from the point than the follow distance"),
+				 Its->bLastFollowLed
+					 && FVector::Dist2D(Other->GetActorLocation(), Lead) > ACataclysmEnemyController::FollowDistanceCm + 1.0f);
+		TestTrue(TEXT("**2.5 m from its own place, it keeps pace too**"), Its->IsKeepingPace());
+		TestEqual(TEXT("**at the player's own walking speed, so it does not stop and start**"), SpeedOf(Other), PlayersWalk, 0.01f);
+		return true;
+	}
+	AddError(TEXT("set-up: none of twelve imps has a place a metre or more to the side"));
+	return false;
 }
 
 #endif // WITH_AUTOMATION_TESTS

@@ -17,7 +17,6 @@ EVERY WORD THAT TIMES AN ARM OR AN EYE COMES FROM ITS PLACE IN THE WORLD, so no 
 """
 from __future__ import annotations
 
-import json
 import os
 import pathlib
 import sys
@@ -28,6 +27,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_effect_materials as fx  # noqa: E402
 from generate_ground_looks import ONE, THREE, code, replace  # noqa: E402
 from generate_void_town import finish, lit, number, there  # noqa: E402
+
+import piece_import as common  # noqa: E402
+from piece_import import axis  # noqa: E402
 
 HERE = "/Game/Models/VoidTown/Pieces"
 SETS = ("house", "chapel", "living", "things")
@@ -119,27 +121,9 @@ return Seen * Bright * (1 + 0.20 * Warm * Flicker);
 """
 
 
-def imported(file: pathlib.Path, name: str, options=None) -> None:
-    replace(f"{HERE}/{name}")
-    task = unreal.AssetImportTask()
-    for key, value in {"filename": str(file), "destination_path": HERE, "destination_name": name, "automated": True, "save": False, "replace_existing": True, "options": options}.items():
-        if value is not None:
-            task.set_editor_property(key, value)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-
-
 def pictures(found: dict) -> None:
-    kinds = unreal.TextureCompressionSettings
     for (which, kind), path in found.items():
-        name = f"T_Void_{which}_{kind}"
-        imported(path, name)
-        made = there(f"{HERE}/{name}")
-        # THE PICTURES HAVE GREEN UP, the engine wants it down.
-        asked = {"srgb": kind == "colour", "compression_settings": kinds.TC_NORMALMAP if kind == "normal" else kinds.TC_BC7, "flip_green_channel": kind == "normal", "never_stream": True}
-        for key, value in asked.items():
-            fx.set_and_check(made, key, value)
-        fx.save(made)
-        unreal.log(f"VOID PIECE PICTURE {name}: {made.blueprint_get_size_x()} by {made.blueprint_get_size_y()}")
+        common.picture(HERE, path, f"T_Void_{which}_{kind}", kind, "VOID PIECE")
 
 
 def collection() -> None:
@@ -151,14 +135,6 @@ def collection() -> None:
     player.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 0.0))
     made.set_editor_property("vector_parameters", [player])
     fx.save(made)
-
-
-def axis(g, x: float, y: float, z: float):
-    """One of the piece's own axes in the world, as long as the piece is large."""
-    made = g.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE,
-                  transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
-    g.wire(g.triple(x, y, z), made, "")
-    return made
 
 
 def moves(g, mark):
@@ -233,49 +209,10 @@ def materials() -> None:
 
 
 def model(folder: pathlib.Path, name: str, told: dict) -> None:
-    ui = unreal.FbxImportUI()
-    ui.import_as_skeletal = ui.import_materials = ui.import_textures = ui.import_animations = False
-    ui.import_mesh, ui.automated_import_should_detect_type = True, False
-    ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
-    for key, value in {"combine_meshes": True, "auto_generate_collision": False, "generate_lightmap_u_vs": False, "normal_import_method": unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS,
-                       "vertex_color_import_option": unreal.VertexColorImportOption.REPLACE}.items():
-        ui.static_mesh_import_data.set_editor_property(key, value)
-    imported(folder / f"{name}.fbx", f"SM_Void_{name}", ui)
-    made = there(f"{HERE}/SM_Void_{name}")
-    if len(made.static_materials) != 1:
-        fx.stop(f"SM_Void_{name} has {len(made.static_materials)} slots")
-    made.set_material(0, there(f"{HERE}/MI_Void_{told['look']}"))
-    if LOOKS[told["look"]][0] == "Living":
-        # WHAT SWAYS reaches out of the box it was made with.
-        for key in ("positive_bounds_extension", "negative_bounds_extension"):
-            made.set_editor_property(key, unreal.Vector(14.0, 14.0, 4.0))
-    fx.save(made)
-    # A mesh does not say it itself in Python; a script's run has no instance of the subsystem, so its default object is asked (`generate_war_signs.py`).
-    meshes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
-    sets = meshes.get_num_uv_channels(made, 0)
-    if sets < (4 if LOOKS[told["look"]][0] in ("Living", "Growth") else 1):
-        fx.stop(f"SM_Void_{name} kept {sets} sets of places: its eyes would not know where they are")
-    size, many = made.get_bounding_box(), made.get_num_triangles(0)
-    wrong = max(abs(a - b) for a, b in zip((size.min.x, size.min.y, size.min.z, size.max.x, size.max.y, size.max.z), (*told["low"], *told["high"]), strict=True))
-    if wrong > (15.0 if LOOKS[told["look"]][0] == "Living" else 1.0):
-        fx.stop(f"SM_Void_{name} reaches from {size.min} to {size.max}, and its file says from {told['low']} to {told['high']}")
-    if many != told["triangles"]:
-        unreal.log_warning(f"VOID PIECE MODEL {name}: {many} triangles in the engine, {told['triangles']} in its file")
-    unreal.log(f"VOID PIECE MODEL {name}: {many} triangles, {sets} sets of places, {told['look']}")
-
-
-def models(folder: pathlib.Path) -> None:
-    """Every model. One that cannot be made does not take the later ones with it: the end names all that failed."""
-    known, failed = json.loads((folder / "void_pieces.json").read_text()), []
-    for name, told in known.items():
-        try:
-            model(folder, name, told)
-        except (SystemExit, Exception) as why:  # noqa: BLE001 - whatever stops one model is said, and the next is made
-            unreal.log_error(f"VOID PIECE MODEL {name}: NOT MADE: {type(why).__name__}: {why}")
-            failed.append(name)
-    if failed:
-        fx.stop(f"{len(failed)} of {len(known)} pieces of the Void's town were NOT MADE: {', '.join(failed)}")
-    unreal.log(f"VOID PIECES: {len(known)} models")
+    lives = LOOKS[told["look"]][0]
+    # WHAT SWAYS reaches out of the box it was made with.
+    common.model(HERE, folder / f"{name}.fbx", f"SM_Void_{name}", told, {f"void_{told['look']}": f"{HERE}/MI_Void_{told['look']}"}, "VOID PIECE", 4 if lives in ("Living", "Growth") else 1,
+                 (14.0, 14.0, 4.0) if lives == "Living" else None)
 
 
 def build() -> None:
@@ -290,7 +227,7 @@ def build() -> None:
         pictures(found)
     materials()
     if whole:
-        models(folder)
+        common.models(folder / "void_pieces.json", model, "VOID PIECE")
     unreal.log("VOID PIECES: DONE.")
 
 

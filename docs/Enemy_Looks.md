@@ -176,7 +176,7 @@ The warning on the floor stays on top of everything below. MODEL = a thing that 
 | **Dirge Resonance** | One ring of dust runs over the whole floor. For ten seconds every enemy's eyes burn pale and dust trails behind it. | EFFECT |
 | **Funereal Procession** | Six Wraiths carry an old coffin on two poles (later the new Pallbearers, if you like them). *In a fight:* it stands on the floor. *Broken:* split lid, treasure beside it. | MODEL, made |
 | **Grave Tide** | Under each circle a grave tears open, a hand comes out, then the creature. The later the wave, the more earth flies. | EFFECT |
-| **Grim Totem** | A crooked post with skulls and a cold lantern. *Embraced:* its light enters your weapon, three graves open. *Dispelled:* the lantern falls, linen hangs from enemies around. | BOTH |
+| **Grim Totem** | A crooked post with skulls and a cold lantern. *Embraced:* its light enters your weapon, three graves open. *Dispelled:* the lantern falls, and enemies around turn dry ash-grey. | BOTH |
 | **Necrotic Bloom** | A chest-high flower of bone petals. *Closed:* it swells. *Open:* graves around it open too. *Broken or used up:* the petals lie flat. | BOTH |
 | **Obsidian Sarcophagus** | A black glass coffin with eight iron bands. Enemies near it turn glassy black. Each death breaks a band. *Open:* a pale lord rises. | BOTH |
 | **Soul Chains** | Rusted chains with pale faces close a passage. Each of two guards drags a loose end. *Open:* the chains lie on the floor. | BOTH |

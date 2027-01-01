@@ -125,9 +125,6 @@ public:
 	void MakeGround(TArray<TUniquePtr<FMeshDescription>>& Shapes) const;
 	void MakeTorn(TArray<TUniquePtr<FMeshDescription>>& Shapes) const;
 
-	/** Models of shapes, worked out on several threads; the game's own thread only begins and ends them. */
-	static void Build(UObject* Owner, TConstArrayView<TUniquePtr<FMeshDescription>> Shapes, UMaterialInterface* Look, TArray<UStaticMesh*>& Models);
-
 	/** Gives the ground's material its three pictures of this floor and where they lie, for ground whose place (0, 0, 0) is `Origin` in the world. */
 	void Dress(UMaterialInstanceDynamic& Look, const FVector& Origin) const;
 
@@ -187,8 +184,8 @@ private:
 	void Hang(const FCataclysmTownLayout& Layout);
 	void CloseGaps();
 
-	/** Runs `Do(CellX, CellY)` for every cell, its room's too, on several threads. */
-	void ForEachCell(TFunctionRef<void(int32, int32)> Do) const;
+	/** The cells it has, its room's too. */
+	FIntRect Cells() const { return FIntRect(-Room, -Room, (Wide - 1) / PerCell - Room, (Deep - 1) / PerCell - Room); }
 
 	/** A corner of the line by its number: a point's number three times, and 0 for the point, 1 for the side toward X, 2 for the one toward Y. */
 	FVector2f CornerAt(int32 Number) const;

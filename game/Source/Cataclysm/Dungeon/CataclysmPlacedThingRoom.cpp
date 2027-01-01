@@ -288,7 +288,7 @@ TArray<FVector> FCataclysmPlacedThingRoom::SolidOn(const ACataclysmDungeonFloor&
 			Add(*It);
 		}
 	}
-	// AND WHAT A TOWN HAS ON ITS OPEN GROUND, which fills its cells: a wagon, a procession and everybody else go round it. 2027-01-01.
+	// AND WHAT A TOWN OR A WAR FIELD HAS ON ITS OPEN GROUND, which fills its cells: a wagon, a procession and everybody else go round it. 2027-01-01.
 	for (const FIntPoint& Cell : Floor.GetPlan().TakenCells)
 	{
 		Out.Add(FVector(Cell.X, Cell.Y, 0.5));

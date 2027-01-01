@@ -16,17 +16,18 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 
-// AN ENEMY THAT HITS THE PLAYER BECOMES THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING:
-// the owner, 2026-12-18, "if an enemy hits you they instantly come back to kill it", ruled by the coordinating session
-// the same day (`UCataclysmMinionThreat::RetaliationTargetFor`, read by `ACataclysmEnemyController::ChooseTarget` after
-// the Quarry order and before the gadget rules and the threat scale). Each test asks `ChooseTarget` of a real minion's
-// brain. The player stands at the origin.
+// EVERY ENEMY THAT HIT THE PLAYER IS ANSWERED BY ITS NEAREST FEW, UNTIL IT DIES OR STOPS HITTING: the owner, 2026-12-18,
+// "if an enemy hits you they instantly come back to kill it" (`UCataclysmMinionThreat::RetaliationTargetFor`, read by
+// `ACataclysmEnemyController::ChooseTarget` after the Quarry order and before the gadget rules and the threat scale).
+// Until 2027-01-01 one such enemy at a time was the target of every minion. Each test asks `ChooseTarget` of a real
+// minion's brain. The player stands at the origin.
 //
 // THE MONSTER STRIKING THE MINION. Most tests first let a monster beside the minion strike it ten times, which builds 40
 // against the minions. That is the owner's complaint: under the threat scale alone, a minion busy with the enemy
@@ -224,17 +225,16 @@ bool FCataclysmMinionRetaliationWindowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRetaliationOneAtATimeTest,
-	"Cataclysm.MinionRetaliation.OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRetaliationKeepsTest,
+	"Cataclysm.MinionRetaliation.AMinionKeepsTheAttackerItHasAndTakesTheOtherWhenThatOneGoesQuietOrDies",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two monsters strike the player: B first, C a second later. The Imp takes B, not C, though C struck more recently and
- * the threat scale, leaning to the player, would take C. B strikes again at 2 s and the Imp keeps it at 5 s. C strikes
- * at 5.5 s; at 6.1 s, B having been quiet for 4.1 s, the Imp takes C. B then strikes again, and when C dies the Imp
- * takes B.
+ * Two monsters strike the player: B first, C a second later and nearer to the Imp. The Imp, which has B, keeps it.
+ * CONTROL: an Imp that has nobody takes C, the nearer to it. At 4.1 s, B having been quiet for that long, it takes C. B
+ * then strikes again and the Imp keeps C; when C dies it takes B.
  */
-bool FCataclysmMinionRetaliationOneAtATimeTest::RunTest(const FString&)
+bool FCataclysmMinionRetaliationKeepsTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionRetaliationTest;
 
@@ -252,19 +252,14 @@ bool FCataclysmMinionRetaliationOneAtATimeTest::RunTest(const FString&)
 	Chooses(*this, TEXT("CONTROL: after B's blow the Imp takes B"), Rig.Brain, B);
 	Pass(World, 1.0);
 	Strike(C, Rig.Player);
-	Chooses(*this, TEXT("**after C's later blow the Imp keeps to B**"), Rig.Brain, B);
-	Pass(World, 1.0);
+	Chooses(*this, TEXT("CONTROL: with nobody of its own it takes C, the nearer to it"), Rig.Brain, C);
+	Rig.Brain->CurrentTarget = B;
+	Chooses(*this, TEXT("**after C's later blow the Imp that has B keeps it**"), Rig.Brain, B);
+	Pass(World, 3.1);
+	Chooses(*this, TEXT("**with B quiet for 4.1 s, the Imp takes C**"), Rig.Brain, C);
+	Rig.Brain->CurrentTarget = C;
 	Strike(B, Rig.Player);
-	Pass(World, 3.0);
-	Chooses(*this, TEXT("**3 s after B's second blow, the Imp still takes B**"), Rig.Brain, B);
-	Pass(World, 0.5);
-	Strike(C, Rig.Player);
-	Pass(World, 0.6);
-	Chooses(*this, TEXT("**with B quiet for 4.1 s, the Imp takes C, the latest to strike the player**"), Rig.Brain, C);
-	Pass(World, 0.4);
-	Strike(B, Rig.Player);
-	Chooses(*this, TEXT("CONTROL: B's new blow does not take the Imp from C, which still strikes within the window"),
-			Rig.Brain, C);
+	Chooses(*this, TEXT("CONTROL: B's new blow does not take the Imp from C"), Rig.Brain, C);
 	UCataclysmSkillEffects::MarkDead(C);
 	Chooses(*this, TEXT("**when C dies the Imp takes B, which struck the player since**"), Rig.Brain, B);
 	return true;
@@ -407,6 +402,167 @@ bool FCataclysmMinionRetaliationDamageOverTimeTest::RunTest(const FString&)
 	Strike(AtThePlayer, Rig.Player);
 	Chooses(*this, TEXT("CONTROL: after a blow on the player, the Imp takes the monster that struck the player"),
 			Rig.Brain, AtThePlayer);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRetaliationFloorRuleTest,
+	"Cataclysm.MinionRetaliation.ABlowOfTheFloorsOwnRulesTurnsNoMinion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * FROM PLAY, 2027-01-01: "sometimes all of my minions are getting stuck attacking a single point. No idea why, there's
+ * nothing there." What a floor's rules strike with has no body (`ACataclysmFloorHazardSource`). The Imp, struck ten times
+ * by the monster beside it, keeps to it after ten blows of the floor on the player and ten on itself; with that monster
+ * gone it takes nobody. CONTROL: a monster that strikes the player once is taken.
+ */
+bool FCataclysmMinionRetaliationFloorRuleTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionRetaliationTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRig Rig = MakeRig(*this, World, FVector(3.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* AtTheImp = SpawnMonsterAt(World, FVector(3.0f * M, 1.0f * M, 0.0f));
+	ACataclysmFloorHazardSource* Floor = ACataclysmFloorHazardSource::ForFloor(World);
+	if (!Rig.IsComplete() || !TestTrue(TEXT("set-up: a monster, and what the floor's rules strike with"), AtTheImp && Floor))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: it is hostile to the Imp, so its side alone keeps nobody from it"),
+			 UCataclysmTargeting::IsHostileTo(Floor, Rig.Minion));
+
+	Strike(AtTheImp, Rig.Minion, 10);
+	Strike(Floor, Rig.Player, 9);
+	FCataclysmDamageResult Struck;
+	UCataclysmSkillEffects::ApplyDirectDamage(Floor, Rig.Player, 1.0f, FCataclysmHitDelivery(), &Struck);
+	TestTrue(TEXT("set-up: the floor's blow reached the player's health"), Struck.DealtToHealth > 0.0f);
+	Strike(Floor, Rig.Minion, 10);
+	Chooses(*this, TEXT("**after the floor's blows, the Imp keeps to the monster striking it**"), Rig.Brain, AtTheImp);
+	AtTheImp->Destroy();
+	Chooses(*this, TEXT("**and with no enemy left it takes nobody**"), Rig.Brain, nullptr);
+
+	ACataclysmEnemyCharacter* AtThePlayer = SpawnMonsterAt(World, FVector(-4.0f * M, 0.0f, 0.0f));
+	Strike(AtThePlayer, Rig.Player);
+	Chooses(*this, TEXT("CONTROL: a monster that strikes the player is taken"), Rig.Brain, AtThePlayer);
+	return true;
+}
+
+/** Imps of the player's at these places, each with health and the target it is given, and their brains. */
+static TArray<ACataclysmEnemyController*> RetaliationImpsAt(FAutomationTestBase& Test, ACataclysmPlayerCharacter* Player,
+															const TArray<FVector>& Places, AActor* Fights)
+{
+	TArray<ACataclysmEnemyController*> Brains;
+	for (const FVector& Where : Places)
+	{
+		ACataclysmMinion* Made =
+			ACataclysmMinion::Spawn(Player, Where, /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Imp"));
+		if (ACataclysmEnemyController* Brain = Made ? Cast<ACataclysmEnemyController>(Made->GetController()) : nullptr)
+		{
+			CataclysmMinionRetaliationTest::GiveHealth(Made);
+			Made->SetActorLocation(Where);
+			Brain->CurrentTarget = Fights;
+			Brains.Add(Brain);
+		}
+	}
+	Test.TestEqual(TEXT("set-up: every Imp has a brain"), Brains.Num(), Places.Num());
+	return Brains;
+}
+
+/** Five rounds in which each brain in turn chooses and holds what it chose. */
+static void RetaliationRounds(const TArray<ACataclysmEnemyController*>& Brains)
+{
+	for (int32 Round = 0; Round < 5; ++Round)
+	{
+		for (ACataclysmEnemyController* Brain : Brains)
+		{
+			Brain->CurrentTarget = Brain->ChooseTarget();
+		}
+	}
+}
+
+static int32 RetaliationHolding(const TArray<ACataclysmEnemyController*>& Brains, const AActor* Enemy)
+{
+	int32 Held = 0;
+	for (const ACataclysmEnemyController* Brain : Brains)
+	{
+		Held += Brain->CurrentTarget.Get() == Enemy ? 1 : 0;
+	}
+	return Held;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRetaliationNearestThreeTest,
+	"Cataclysm.MinionRetaliation.TheNearestThreeAnswerAnEnemyThatHitThePlayerAndTheOthersKeepTheirs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Three Imps on the player's right fight a Common there; three on its left fight another. A third Common, 6 m to the
+ * left, strikes the player. The three on the left take it. The three on the right, WHO CHOOSE FIRST, have their own
+ * again once the nearer ones have taken the places.
+ */
+bool FCataclysmMinionRetaliationNearestThreeTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionRetaliationTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRig Rig = MakeRig(*this, World, FVector(6.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OnTheRight = SpawnMonsterAt(World, FVector(7.5f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OnTheLeft = SpawnMonsterAt(World, FVector(-1.0f * M, 5.5f * M, 0.0f));
+	ACataclysmEnemyCharacter* Hits = SpawnMonsterAt(World, FVector(-6.0f * M, 0.0f, 0.0f));
+	if (!Rig.IsComplete() || !TestTrue(TEXT("set-up: three monsters"), OnTheRight && OnTheLeft && Hits))
+	{
+		return false;
+	}
+	TArray<ACataclysmEnemyController*> Right = RetaliationImpsAt(
+		*this, Rig.Player, {FVector(6.0f * M, 1.2f * M, 0.0f), FVector(6.0f * M, -1.2f * M, 0.0f)}, OnTheRight);
+	Rig.Brain->CurrentTarget = OnTheRight;
+	Right.Add(Rig.Brain);
+	const TArray<ACataclysmEnemyController*> Left = RetaliationImpsAt(
+		*this, Rig.Player,
+		{FVector(-1.0f * M, 0.0f, 0.0f), FVector(-1.0f * M, 1.2f * M, 0.0f), FVector(-1.0f * M, -1.2f * M, 0.0f)}, OnTheLeft);
+	TArray<ACataclysmEnemyController*> All = Right;
+	All.Append(Left);
+
+	Strike(Hits, Rig.Player);
+	RetaliationRounds(All);
+	TestEqual(TEXT("**the three nearest take the one that hit the player**"), RetaliationHolding(Left, Hits), 3);
+	TestEqual(TEXT("**and the three on the other side have their own**"), RetaliationHolding(Right, OnTheRight), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRetaliationBothTest,
+	"Cataclysm.MinionRetaliation.TwoThatHitThePlayerAreBothAnswered",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two Commons, 6 m from the player on either side, strike it in the same moment. Of six Imps beside it three take the one
+ * and three the other. Until 2027-01-01 all six took the first.
+ */
+bool FCataclysmMinionRetaliationBothTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionRetaliationTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRig Rig = MakeRig(*this, World, FVector(1.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* One = SpawnMonsterAt(World, FVector(-6.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Other = SpawnMonsterAt(World, FVector(6.0f * M, 0.0f, 0.0f));
+	if (!Rig.IsComplete() || !TestTrue(TEXT("set-up: two monsters"), One && Other))
+	{
+		return false;
+	}
+	TArray<ACataclysmEnemyController*> Six = RetaliationImpsAt(
+		*this, Rig.Player,
+		{FVector(1.0f * M, 1.2f * M, 0.0f), FVector(1.0f * M, -1.2f * M, 0.0f), FVector(1.0f * M, 2.4f * M, 0.0f),
+		 FVector(1.0f * M, -2.4f * M, 0.0f), FVector(1.0f * M, 3.6f * M, 0.0f)},
+		nullptr);
+	Six.Add(Rig.Brain);
+
+	Strike(One, Rig.Player);
+	Strike(Other, Rig.Player);
+	RetaliationRounds(Six);
+	TestEqual(TEXT("**three take the one**"), RetaliationHolding(Six, One), 3);
+	TestEqual(TEXT("**and three the other**"), RetaliationHolding(Six, Other), 3);
 	return true;
 }
 

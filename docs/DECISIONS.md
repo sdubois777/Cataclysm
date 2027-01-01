@@ -2,6 +2,188 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2027-01-01 — Every minion picks its own enemy, and only as many go for one enemy as it takes (amends the minion threat entries of 2026-12-09 and 2026-12-18)
+
+**SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The figures of the new rule below come from a small model of it in Python, not from the game.
+
+**The owner, from play:** "Also, can you verify our minions are using their own aggro ratings? I don't think they are... they move in a herd and they all attack the same thing at all times. Even if I
+just summon something and there's enemies near me, it goes and attacks with the rest that were already out."
+
+**They are right, measured in their own log of that day** (35,350 blows by minions). In the 2,675 seconds in which four or more minions struck, 9.3 struck on average, at 2.15 different enemies.
+80% of them struck one and the same enemy, and in 45% of those seconds all of them did. It was the same within 4 seconds of a hit on the player (81%) and without one (79%), so it was
+not the rule about enemies that hit the player alone.
+
+**Why:** each minion has had a threat table of its own since 2026-12-18, but the choice around it gave all of them one answer. The enemy of the 0 end was the one nearest the PLAYER, that of the 1 end
+the one that most threatens the PLAYER, and one enemy at a time that hit the player was the target of every minion.
+
+**Affects:** `UCataclysmMinionThreat` (`RetaliationTargetFor` and its record, the new `PlacesRound`, `IsFullFor`, `HowManyGoFor`), `ACataclysmEnemyController::ChooseFromWhatIsThere`,
+`ChooseByThreat`, `FollowCommander` and the new `PlaceRoundTheLead`, `UCataclysmTargetCandidates::NearestHostile` (it can measure from another place than the sphere's centre); the GDD's two paragraphs on
+where a minion walks and what it attacks.
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How many go for one enemy | Common 3, Elite 4, Legendary 6, Herald 9; no limit for a Boss and a Cataclysm arena's boss. An altar, an anchor, a standard and whatever else is placed to be destroyed counts as a Common | The coordinating session, 2027-01-01, a judgement |
+| Which of them | An enemy is full for a minion when that many others have it and stand nearer to it. One that has it counts 2 metres nearer than it stands. So the nearest few have it, in whatever order they think. One that is stunned or knocked down holds no place | The coordinating session, 2027-01-01, a judgement |
+| A minion that is struck | What strikes it is never full for it | The coordinating session, 2027-01-01 |
+| Every enemy full | The choice is made again as if there were room: nobody stands idle | The coordinating session, 2027-01-01 |
+| An enemy that hit the player | Each one within the window (4 seconds, 8 with Guard the Master) is answered by its nearest few, at most 8 such enemies remembered. Before: one at a time, by all | The coordinating session, 2027-01-01; the rule itself is the owner's of 2026-12-18 |
+| The 0 end of the threat scale | The enemy nearest to THIS minion: within 4 metres of the player; then ahead of the walk; then within the player's reach; then within its own notice. Nearness to the minion over everything is not the rule: before 2026-12-09 it was, and the owner got swarmed | The coordinating session, 2027-01-01 |
+| When it changes its own pick | When that one dies, leaves, or is full without it; when somebody stands within 4 metres of the player and its own does not; when it has still to walk there and another is nearer by a fifth. From the middle of the threat scale on, which one blow on the player gives, the enemy that threatens the player most and has room comes before its own pick | The coordinating session, 2027-01-01 |
+| Where they walk while the player moves | Each to a place of its own round the point 6 metres ahead, up to 3 metres aside and 1.5 along. Within 3 metres of the point or of that place it walks at the player's own speed (issue #3023) | The coordinating session, 2027-01-01, a judgement |
+| The log | `MINION CHOICE: <minion> takes <enemy>, <reason>, <n> others on it, <d> m from it`, at each change; the line `MINION RETALIATION` is gone | The coordinating session, 2027-01-01 |
+
+**UNCHANGED:** a taunt, a Quarry order (all of them, no limit), a gadget's own rules, the leash, a travelling player (issue #3039), no minion defends another, and every weight of the threat scale.
+
+**What the research settles, and what not.** Path of Exile 1's minions choose round the aim point and were made to stick to a target; Last Epoch made its minions stick to a target too, and has them protect
+the player by default since 2025 ([announcement](https://forum.lastepoch.com/t/quality-of-life-minion-ai-coming-to-last-epoch-august-21st/78609)). So: defend the player, and stick. A search of this day found no
+game that publishes how its minions spread over enemies, so the places and all their numbers are a judgement of ours.
+
+**In the model** (ten minions, ten Commons and an Elite that walk up to the player, a hit on it every second from the third): 28% of the minions on one and the same enemy on average, on 4.6 different ones. By the old rule
+100%, on one. `Cataclysm.MinionChoice.TenMinionsInAPackAreNotOnOneEnemyAsInTheOwnersLog` plays the same in the game's own code, prints `MINION SPREAD` and allows 45%.
+
+**KNOWN LIMITS.** An enemy whose blow reaches many minions at once is full for none of them, for as long as their threat lasts, so more than its few may go for it. And when an enemy hits the player, a minion far
+from it may turn to it for one pass of its brain, a quarter of a second, before nearer ones have taken the places; longer while the nearer ones finish a blow.
+
+**Tests changed because the rule changed:**
+
+- `Cataclysm.MinionRetaliation.OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies` is now `AMinionKeepsTheAttackerItHasAndTakesTheOtherWhenThatOneGoesQuietOrDies`: there is no one attacker for all any more.
+- `Cataclysm.MinionChoice.AtRestAMinionTakesTheEnemyAheadOfTheWalkAndNotTowardTheCursor`: its second monster stood within the 10 metres ahead and nearer to the Imp, which takes it now. It stands outside them.
+
+---
+
+## 2027-01-01 — 24 of the Void's 59 skill enchantments drop, because what each adds to its skill is seen
+
+**Why now:** the owner approved the 59 lines on 2026-12-23 with the rule that none of them drops before its look is in the game. The looks of these 24 were watched in films of
+the game engine and accepted one by one: 7 of the Fist, 7 of the Whip, 8 of the Staff and the aura's 2.
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (the mark that held each of them back is taken off), `game/Data/EnchantmentsPositive.csv`,
+`tools/apply_void_skill_enchantments_2026_12_23.py` (`LOOK_IS_IN_THE_GAME`), `docs/Skill_Looks.md`.
+
+**No sentence, weight or number of theirs changed.** The other 35 wait for the looks of their own weapons: Greatsword 8, Dagger 7, Spear 7, Warhammer 7, Wand 6. With these, every
+skill of the Void's Fist, Whip and Staff and its aura have at least one that drops.
+
+---
+
+## 2027-01-01 — Death's signs lie on the body: no frost needles round the feet, and Grave Shroud's linen is drawn on its wearer
+
+**SAID FIRST.** Nobody has seen it in the engine when this was written: no build, test or picture had run.
+
+**Why:** the owner's "stone spurs or something sticking out of them" (the entry below). The pictures of weakened enemies showed two more looks with the same fault: a star of
+stiff grey needles round the feet of every slowed enemy, and the linen of Grave Shroud, which was blocky olive pleats that stood off the player.
+
+**Affects:** `docs/Skill_Looks.md` (its lines for Grave Shroud stay true as written), `CataclysmDeathSign.cpp`, `CataclysmDeathWorn.cpp`, `CataclysmBodyLayers.cpp`,
+`CataclysmSkillVisualsDeath.cpp`, `tools/generate_death_signs.py`.
+
+- **The hoarfrost round the feet is gone** (the coordinator's ruling). No approved line named it: they say only that rime climbs the legs. The rime on the legs stays as it is.
+- **Grave Shroud's linen is a second material on the body** and no model: torn bands 6 to 9 cm wide in two slanting layers round the trunk, the upper arms and the thighs, dull
+  neutral grey, with gaps in which skin, clothes or armour show. It is worked out on the body as it was modelled, from five lines between its bones, and so moves with the skin and
+  lies on skin and gear alike. It winds up from the hips in 0.5 s and falls from the shoulders in 0.4 s.
+- **The banner's cloth is neutral grey too.** It was yellow-grey, and olive in a dungeon's light. It is the only thing that still uses the cut strip of linen; the Skeletal
+  Mage's linen is modelled with its body and stays.
+- **What lies on a body lies on its other parts too** (a component tag, `UCataclysmBodyLayers::OfTheSameBody`): the heap an Unburied runs as and the Wraith's helm showed neither
+  rime nor ash nor the flash of a hit.
+
+**KNOWN LIMITS.** The engine draws one second material over a mesh, so the linen is not seen while a later one lies there: the flash of a hit, a buff's glow. Long hair lies over it
+bare. A Warlord's helm is a stiff model on a bone and shows none of these signs.
+
+**A THIRD CAUSE, found in this change's own pictures, and the one that looked like stone:** the rime of a slowed enemy was a crust of white and nearly black pieces, every fifth
+corner of it pushed 4 to 11 cm out as a spike. It is a thin cool film of frost of fine grain now, two fifths opaque and ragged at its upper border, and the body is seen through it. No corner of a
+model is moved by it, so nothing of it can stick out. It still climbs to the ankles, the knees or the hips, by how much the enemy is slowed.
+
+**TWO MORE LAYERS MADE THE SAME PATTERN** of white and black pieces, seen in the engine's own pictures on the same day: the ash of a weakened enemy, which was nearly white with deep dark cracks, and
+the black veins of rot over it. The ash is a third darker now and its cracks are faint; the rot is dark grey, and its veins half as strong.
+
+---
+
+## 2027-01-01 — A weakened enemy turns to dry ash, and no linen hangs on any enemy
+
+**SAID FIRST.** Nobody has seen it in the engine when this was written: no build, test or picture had run.
+
+**The owner, from play:** "Ok something weird keeps happening when enemies come into my aura. They're gaining these like... stone spurs or something sticking out of them.
+It looks terrible". These were the two bundles of linen strips that Death's aura, Pall of Ending, hung on the arms of every enemy it weakens. They were flat and stiff and
+stuck out, and beside an Abyssal Rift, which has no arms, they hung in the air.
+
+**Affects:** `docs/Skill_Looks.md` (the table of Death's signs, Pall of Ending, Reaping Hour), `docs/Enemy_Looks.md` (the Grim Totem), `CataclysmDeathSign.cpp`,
+`CataclysmDeathWorn.cpp`, `tools/generate_death_signs.py`.
+
+**What stands for "this enemy deals less damage" now** (the coordinator's ruling): the whole body turns dry ash-grey, as the floor under the aura loses its colour. Nothing
+sticks out of the body. It climbs from the feet to the head in 0.4 s and goes the same way back when the weakness ends. It is a third part of the layer that already lies on a
+body for rime and rot, so all three can be seen on one body: rime on top, then rot, then ash. Pall of Ending and Reaping Hour use it; nothing else put linen on an enemy.
+
+**JUDGEMENTS, not derived:**
+
+- **About 65 of 100 of the skin is covered**, more on what faces up and less in the hollows, so that the body's own shapes stay readable. The grey is meant to be about
+  110 of 255 in daylight.
+- **What shines on a body shines on.** The layer reads the picture of the body under it, and where that is strongly coloured and bright, or very bright, it lets it through.
+- **A thing gets nothing**: a rift, an altar, a totem or a standard is no body.
+- **As many as 40 enemies are ashen at once**, and not twelve as for the other signs: an aura weakens whole groups, and one without its ash would say that it is not
+  weakened. What 40 cost has not been measured.
+
+**STAYS AS IT WAS:** the Skeletal Mage's own linen. Grave Shroud's and the banner's were changed the same day: the entry above.
+
+---
+
+## 2027-01-01 — War's battlefield has its ground and everything that stands on it, and nothing of it is grey
+
+**Affects:** `docs/War_Field_Plan.md` (new, the floor's own page), the place of War's ordinary dungeons, `FCataclysmFieldStanding`, `FCataclysmFieldSoil`, `ACataclysmFieldGround`,
+`FCataclysmFloorGenerator`.
+
+**SAID FIRST.** Nobody has played it, and the finished floor has not run in the engine yet. The counts below come from the same code built outside it on 2027-01-01. What
+the engine measures, a frame's cost above all, is added here with its run. The ground alone ran before its pieces were there: 5.742 ms on the graphics card and 1.419 ms
+on the game thread, and a floor stood after 183 to 197 ms.
+
+**WHAT IT REPLACES.** Of "War's battlefield as a floor, in grey" (2026-12-23) the PLAN and its rules stay as they are: 42 by 28 cells, four or five trenches with three ways
+over each, strips, pits, tents, stakes, the palisade. Its grey boxes are gone. Three things they did are different now:
+
+- **A piece stops a body at what one sees of it**, with blocks of its own that are turned with it, and no longer with whole cells. Nobody is stopped more than 60 cm before something
+  he sees. For that the bank round a gun pit is closed at its back too, and stakes stand on a bank of dug earth as deep as their cells: before, the player stopped 3.2 m before a
+  weapon and 1.4 m before stakes, on bare mud.
+- **The great sword lies over one of the ways, and it closes one of that way's two columns** before the trench. With both closed, 42 of 107 floors had ground nobody could reach.
+- **Groups stand and lie on open ground**: about 5 and 8 a floor, on 1.3 of 100 walked cells. They are there because of the rule that NO SCREEN IS EMPTY. Of 11,545 screens on
+  the way through 200 floors none is, 88 of 100 show two kinds of thing and 64 something higher than a metre. The limits are the coordinating session's: 0, 80 and 60, and at most 5 of 100 cells.
+
+**WHO STANDS WHERE** is worked out once, by the generator, and kept in the plan. Creatures and the objects of a floor's rules stay out of every cell in whose middle the
+widest creature would touch something; a wagon and a procession go round what stands. It is the town's rule of the same day. What two places have in common lies in one
+place now (`CataclysmOpenGround`, `CataclysmGroundSolid`, `CataclysmGroundShape`), and the town's numbers did not change.
+
+**A SQUAD'S GROUND MAY BE USED IN AN ORDINARY DUNGEON**: 5 by 5 cells of every strip were kept free for War's squads, and groups may stand there. The siege of War's Quest dungeon,
+which is not built, keeps it free (`bKeepsSquads`).
+
+**MUD HAS REASONS, AND WATER IS DARK.** In the ground's first run its three muds lay in patches of one size with clear edges and looked like camouflage cloth from above, and far
+water was light enough to pass for snow. Now each kind lies where something made it, in patches of 3 to 25 m that fade into one another, and water stays under 95 of 255 at any
+distance. `docs/War_Field_Plan.md` says which mud lies where.
+
+**THE FIRST FLOOR DOES NOT WAIT FOR THE DISK.** `ACataclysmOpenGround::FilesOf` names the field's models; their materials and pictures come with them. The entry of the same day on War's
+ordinary dungeons says that it names nothing until this ground is joined: it is joined.
+
+**LIMITS FOR THE ENGINE'S RUN:** among twelve creatures 7.6 ms on the graphics card and 5.7 ms on the game thread; raising a floor in 450 ms.
+
+---
+
+## 2027-01-01 — The eight skill enchantments of the Void's Staff are seen, and no number of theirs changed
+
+**SEEN on 2027-01-01** in a film of the game engine, on the player's own body, and accepted. Nobody has played with them.
+
+**Affects:** `docs/Skill_Looks.md` (the lines of the 24 finished enchantments of Fist, Whip, aura and Staff; the line of the held Shard Rain), `CataclysmSkillVisualsVoid.cpp`,
+`CataclysmShardRainLook.cpp`, `CataclysmGroundZone.cpp`, `tools/generate_void_staff.py`.
+
+**What is marked is what is struck.** The mouth of a closing Gravity Well is 4 m wide, twice the 2 m it strikes within; No Way Out's fold stands at the 6 m an enemy may
+go; Fold Space turns over the 5 m round each place whose enemies change; a Crush in the well shuts in from the well's own edge, to its middle. Each comes from the number
+the rule reads, area of effect included.
+
+**JUDGEMENTS, not derived:**
+
+- **The teeth show 0.6 s before the well ends** and have met as it strikes. So its end is announced, which it was not.
+- **A Crush that drags first closes 0.4 s after its blow fell.** The rule drags and strikes in one moment; the eye needs the drag before the ball. During the wind-up threads
+  creep in from as far as it will drag, and no ball is seen.
+- **Gathered shards hang at eight places that are neither equally far nor equally high nor equally large**, at the shoulders and behind the back, and none before the user.
+  The approved line of 2026-12-23 said a slow ring; the owner asked on 2026-12-24 for no ring of equal things.
+- **One new form, the page**: no form there was could turn a piece of the real floor over. It is gone after 0.75 s.
+
+**LEFT OUT:** a Crush cast by a trap that a thrown body sets off is seen at once with one of these enchantments and not as that body lands.
+
+---
+
 ## 2027-01-01 — Bone and grave linen is worn: every armor base shows a look of its own
 
 **Affects:** the looks of Head_Diadem, Shoulders_Shawl, Chest_Bonecoat, Gloves_Bindings, Belt_Cord, Pants_Wrappings and Boots_Footwraps (no document names them one by
@@ -13,6 +195,42 @@ one), `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`), `tools/models/gear_l
 - **The bindings leave the fingers' ends bare**, so the hands are drawn under them.
 - **A bone does not grow with the body.** A rib keeps its thickness and nearly its length on a broad or a thin back, and ends sooner or later on it; its height over
   the coat is what it was made with. In movement every bone hangs on one hold, so none of them bends.
+
+---
+
+## 2027-01-01 — Two in three of War's ordinary dungeons are its battlefield, and a squad comes round a trench
+
+**SAID FIRST.** Nobody has played it, and no engine has run this change yet: it was read by the compiler only. What a run finds is added here. The field is
+still grey; its mud, water and trenches, and what stands on it, are made in changes of their own.
+
+**THE RULE.** An ordinary dungeon that War sent is the battlefield in two cases of three, as the dungeon's own seed says
+(`FCataclysmDungeon::WarStaysCarvedOneIn = 3`, the same shape as the other three Cataclysms'). The other third stays halls or caverns. Every floor of such a
+dungeon is a field. War's Quest dungeons, a Horde, a fallen city and the last boss keep their places; the siege will be built on this field later, so its
+engines, its places for squads and its last strip stay lists of their own. It is decided once, when the dungeon is made, and kept with the dungeon by the name
+it had already (`ECataclysmDungeonPlace::WarField`), so a run saved before this keeps the dungeons it had and no save version is raised. The coordinating
+session's order of 2027-01-01 (`war_field_playable.md`).
+
+**A FLOOR** comes from the dungeon's seed and the floor's number alone, as before (2026-12-23, "War's battlefield as a floor, in grey"). The way down stands at
+the far end; on the last floor War's boss stands there, at the brow, with the last strip to itself.
+
+**WHO CROSSES A TRENCH.** A way over is two cells wide, 8 m, whatever it looks like. War's widest are the squad's leader at the Herald rung, 83 cm in radius, and
+the floor's boss at the Boss rung, 99 cm: each fits. Centurion, Shieldbearer and Legionary walk round, a Diver leaps, Archer and Gunner shoot across and stay. So
+nobody is held to the player's side.
+
+**BUT A SQUAD DID NOT COME ROUND, and now does.** Its line holds a swing's reach before its target, on the straight line to it. With the player less than about two
+metres behind a trench that place lies in the trench, every place of the formation with it, and the squad would have stood at the edge for ever. Found by reading
+the code, not in play. The line's goal is then the player's own ground (`FCataclysmWarFormationRules::GoalOnGround`), so it walks round; and no member's place lies
+over an edge (`PlaceOnGround`). This holds on the other open places too. In halls nothing changes.
+
+**ENEMIES: A FACTOR OF 1.11.** A field has 876 walked cells on average and a floor of halls 968, so what is planned is multiplied by the quotient
+(`WarFieldCrowding`), as on the lava islands and in the village. Before the factor 60 fields held 1.02 of what was planned and none held less than all of it: a squad is
+placed whole.
+
+**THE FLOOR'S MAP** draws trenches, engines, tents, stakes and the palisade dark beside the pale ground and its ways, and nothing past the brow. Ground behind a
+trench shows once the player has a line of ground to it, as everywhere.
+
+**LEFT AS IT IS:** the floor modifiers that do nothing here were left out on 2026-12-23. What the field's finished ground reads from the disk is asked for early by the
+function the town's is (`ACataclysmOpenGround::ReadAheadFor`); until that ground is joined it names nothing.
 
 ---
 

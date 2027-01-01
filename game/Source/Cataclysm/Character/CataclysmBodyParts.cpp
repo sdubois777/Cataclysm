@@ -310,6 +310,12 @@ bool FCataclysmBodyShapes::MetByRay(const USkeletalMeshComponent& Body, const FV
 				OutDistanceCm = static_cast<float>(DistanceCm);
 				OutPoint = From + Direction * DistanceCm;
 				OutPart = Part.Index;
+				// BEGUN INSIDE THIS PART, so nothing is nearer. THE ENGINE REFUSES A RAY OF NO LENGTH (`ensure(Length > 0)`), and its
+				// refusal stopped the owner's game for 0.6 s on 2027-01-01: a minion struck from within a large enemy.
+				if (LengthCm <= 0.0)
+				{
+					return true;
+				}
 			}
 		}
 	}

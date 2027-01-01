@@ -90,7 +90,10 @@ private:
  *   THE LASHES ARE LEFT OUT: they are cards in the head's own mesh, and the engine lays one material over a whole mesh or over single
  *   material places, so the head is laid over place by place and the lashes' place is not.
  *   A PART OF THE FIGURE NEVER WEARS A SECOND MATERIAL OF ITS OWN: taking the last layer off leaves it with none.
- * Asked for any other mesh (an enemy's body, a weapon in a hand, a shield) it lies on that one mesh, as before.
+ * ON A CREATURE'S OTHER MESHES TOO, 2027-01-01, where it has any that is its body as much as the character's own mesh is: the heap an Unburied runs as,
+ * the Wraith's helm. They carry the tag `OfTheSameBody`. Before, such a heap showed neither rime nor ash nor the flash of a hit. WITH THE LAST LAYER OFF
+ * such a part wears what the body wears itself again, as the Wraith's helm its outline.
+ * Asked for any other mesh (a weapon in a hand, a shield) it lies on that one mesh, as before.
  *
  * Made on the mesh's owner when it is first asked for, and gone with it.
  */
@@ -109,6 +112,10 @@ public:
 	 */
 	static FCataclysmLayerPaint PutOn(UMeshComponent& Mesh, UMaterialInterface& Material, FName Why, float FlashSeconds = 0.0f);
 
+	/** A component tag: what lies on the character's own mesh lies on this skeletal mesh of it too. MODELLED LIKE THAT ONE, with its feet at nought, because
+	 *  the materials measure their heights on it. */
+	static const FName OfTheSameBody;
+
 	/** Takes what was laid on for this reason off. Nothing when nothing was. */
 	static void TakeOff(UMeshComponent& Mesh, FName Why);
 
@@ -126,6 +133,8 @@ private:
 
 	static UCataclysmBodyLayers* Of(const UMeshComponent& Mesh);
 	void Show();
+	/** Takes every layer off one other mesh. */
+	void Bare(UMeshComponent& Part) const;
 	/** Lays the layer that is seen on one other mesh of the figure. */
 	void ShowOn(UMeshComponent& Part, FCataclysmBodyLayer& Seen);
 	FCataclysmBodyLayer* LayerFor(FName Why);

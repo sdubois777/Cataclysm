@@ -12,6 +12,7 @@
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmTownStanding.h"
+#include "Dungeon/CataclysmFieldStanding.h"
 #include "Dungeon/CataclysmRuleModel.h"
 
 #include "AbilitySystem/CataclysmRegeneration.h"
@@ -12833,7 +12834,7 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 	Held.Add(Floor.GetPlan().Entrance);
 	Held.Add(Floor.GetPlan().Exit);
 
-	// AND WHERE SOMETHING OF THE VOID'S TOWN STANDS ON WALKED GROUND: no chasm, pillar or pit comes up in it.
+	// AND WHERE SOMETHING OF THE VOID'S TOWN OR WAR'S FIELD STANDS ON WALKED GROUND: no chasm, pillar or pit comes up in it.
 	Held.Append(Floor.GetPlan().BarredCells);
 
 	// WHAT STANDS ON THE FLOOR NOW, asked of the world rather than of any list: every living pawn -- creatures, rule
@@ -14721,8 +14722,9 @@ FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoi
 	{
 		Plan.Fill(Cell);
 	}
-	// AND ROUND WHAT STANDS ON THE VOID'S TOWN, its columns included. 2027-01-01.
+	// AND ROUND WHAT STANDS ON THE VOID'S TOWN, its columns included, AND ON WAR'S FIELD. 2027-01-01.
 	FCataclysmTownStanding::CloseForWhatRolls(Plan);
+	FCataclysmFieldStanding::CloseForWhatRolls(Plan);
 	return Plan;
 }
 

@@ -224,6 +224,58 @@ FVector2D FCataclysmWarFormationRules::AimOnTheGrid(const FCataclysmFloorPlan& P
 	return AnchorCells;
 }
 
+namespace
+{
+	/** Walked ground on which nothing stands. A group of a town or a field stands on cells the plan has as ground (`TakenCells`), and nobody of a squad can take a place there. */
+	bool IsFreeGroundAt(const FCataclysmFloorPlan& Plan, const FVector2D& At)
+	{
+		const FIntPoint Cell(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y));
+		return Plan.IsFloor(Cell) && !Plan.TakenCells.Contains(Cell);
+	}
+}
+
+FVector2D FCataclysmWarFormationRules::GoalOnGround(const FCataclysmFloorPlan& Plan, const FVector2D& GoalCells,
+													const FVector2D& TargetCells)
+{
+	const auto IsFloorAt = [&Plan](const FVector2D& At)
+	{
+		return Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y)));
+	};
+	return Plan.HasOpenEdge() && !IsFreeGroundAt(Plan, GoalCells) && IsFloorAt(TargetCells) ? TargetCells : GoalCells;
+}
+
+FVector2D FCataclysmWarFormationRules::PlaceOnGround(const FCataclysmFloorPlan& Plan, const FVector2D& AnchorCells,
+													 const FVector2D& PlaceCells)
+{
+	const auto IsFloorAt = [&Plan](const FVector2D& At)
+	{
+		return Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y)));
+	};
+	if (!Plan.HasOpenEdge() || !IsFloorAt(AnchorCells))
+	{
+		return PlaceCells;
+	}
+	// THE CENTRE POINT IS NO BODY and may go through a group. While it is in one, the line first has to come out of it.
+	bool bOut = IsFreeGroundAt(Plan, AnchorCells);
+	const double Length = FVector2D::Distance(AnchorCells, PlaceCells);
+	const int32 Samples = FMath::Max(1, FMath::CeilToInt(Length / WidthSampleCells));
+	double Reached = 0.0;
+	for (int32 Step = 1; Step <= Samples; ++Step)
+	{
+		// NEVER PAST THE PLACE: the last sample is the place itself.
+		const double Share = static_cast<double>(Step) / Samples;
+		const FVector2D At = FMath::Lerp(AnchorCells, PlaceCells, Share);
+		const bool bFree = IsFreeGroundAt(Plan, At);
+		if (!bFree && (bOut || !IsFloorAt(At)))
+		{
+			return FMath::Lerp(AnchorCells, PlaceCells, FMath::Max(0.0, Reached - InsideTheEdgeCells) / Length);
+		}
+		bOut = bOut || bFree;
+		Reached = Share * Length;
+	}
+	return PlaceCells;
+}
+
 float FCataclysmWarFormationRules::FreeWidthAcrossCells(const FCataclysmFloorPlan& Plan, const FVector2D& AtCells,
 														const FVector2D& AcrossUnit, float MaxCells)
 {

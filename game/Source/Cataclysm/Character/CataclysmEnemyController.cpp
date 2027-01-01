@@ -643,6 +643,7 @@ void ACataclysmEnemyController::CallThoseNear(AActor* Whom) const
 AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 {
 	const ACataclysmCharacterBase* Driven = Body();
+	ChosenBecause = nullptr;
 	if (!Driven)
 	{
 		return nullptr;
@@ -680,6 +681,7 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 	// AND NOT YOU HOLDS AGAINST A TAUNT TOO: "mad enemies do not attack you" holds for the character that taunts one.
 	if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven); Taunter && !UCataclysmMadness::PassesOver(Driven, Taunter))
 	{
+		ChosenBecause = TEXT("a taunt");
 		return Taunter;
 	}
 	// A WAR SQUAD'S RANGED MEMBER UNDER ITS LEADER'S FOCUS TAKES THE FOCUSED MINION, DIRECTLY AFTER THE TAUNT: slice S4c,
@@ -759,24 +761,30 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 	{
 		if (!IsNowhere(Ordered))
 		{
+			ChosenBecause = TEXT("an order");
 			return Ordered;
 		}
 	}
-	// AN ENEMY THAT HITS THE PLAYER IS THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING:
-	// the owner, 2026-12-18, "if an enemy hits you they instantly come back to kill it", ruled by the coordinating
-	// session the same day. BELOW THE TAUNT AND THE QUARRY ORDER, which an enemy forces and the player chose; ABOVE THE
-	// GADGET RULES AND THE THREAT SCALE. Every follower that walks, a ranged one included, and wherever it stands,
-	// travelling or not: the leash still brings back one past its break distance before it fights. A gadget stays where
-	// it is put and keeps its own rules. Null when no enemy has hit the player within the window, and the lines below
-	// then run exactly as before. `UCataclysmMinionThreat::RetaliationTargetFor` says which enemy and for how long.
+	// EVERY ENEMY THAT HIT THE PLAYER IS ANSWERED BY ITS NEAREST FEW, 2027-01-01: the owner, 2026-12-18, "if an enemy hits
+	// you they instantly come back to kill it", and 2027-01-01, "they all attack the same thing at all times". BELOW THE
+	// TAUNT AND THE QUARRY ORDER, which an enemy forces and the player chose; ABOVE THE GADGET RULES AND THE THREAT SCALE.
+	// Every follower that walks, a ranged one included, and wherever it stands, travelling or not: the leash still brings
+	// back one past its break distance before it fights. A gadget stays where it is put and keeps its own rules. Null when
+	// no enemy has hit the player within the window, and when each that has is full for this minion, which then goes on to
+	// the threat scale. `UCataclysmMinionThreat::RetaliationTargetFor` says which enemy and for how long.
 	if (!Driven->StaysWhereItIsPut())
 	{
 		ECataclysmThreatAgainst RetaliatingSide = ECataclysmThreatAgainst::Minions;
 		const AActor* Defended = UCataclysmMinionThreat::PlayerSideOf(Driven, RetaliatingSide);
-		UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
-		AActor* Attacker = Threat ? Threat->RetaliationTargetFor(Defended) : nullptr;
-		if (Attacker && Attacker != Driven && !IsNowhere(Attacker) && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
+		const UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
+		const auto MayTake = [&](const AActor* Attacker)
 		{
+			return Attacker != Driven && !IsNowhere(Attacker) && UCataclysmTargeting::IsHostileTo(Attacker, Driven);
+		};
+		if (AActor* Attacker =
+				Threat ? Threat->RetaliationTargetFor(Defended, Driven, CurrentTarget.Get(), MayTake) : nullptr)
+		{
+			ChosenBecause = TEXT("hit you");
 			return Attacker;
 		}
 	}
@@ -1016,35 +1024,9 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	const bool bMinionSideReach = !bPlayerTravels;
 	const float MinionReachCm = Driven->NoticesFromCm();
 
-	// THE 0 END: ahead along the player's walk while it moves, by its velocity and not the cursor; the nearest to the
-	// player when it stands, or when nothing is ahead. A blink travels at a velocity of nought, so it is standing here.
-	AActor* ZeroEnd = nullptr;
-	const ACharacter* Walker = Cast<const ACharacter>(Player);
-	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
-	const FVector Walk = Movement ? FVector(Movement->Velocity.X, Movement->Velocity.Y, 0.0f) : FVector::ZeroVector;
-	if (!Walk.IsNearlyZero() && IsCommanderMovingForTheLead(Player))
-	{
-		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt + Walk.GetSafeNormal() * LeadAheadCm(), LeashResumeCm());
-	}
-	if (!ZeroEnd)
-	{
-		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt, ReachCm);
-	}
-	if (!ZeroEnd && bMinionSideReach)
-	{
-		ZeroEnd = Candidates->NearestHostile(Driven, DrivenAt, MinionReachCm);
-	}
-
-	// THE CANDIDATES: the strongest entries of the tables, the 0 end's enemy and the current target, once each.
-	// THE PLAYER'S TABLE AND THIS MINION'S OWN, and no other minion's: threat against the player is shared, threat
-	// against a minion is that minion's alone, and no minion defends another (2026-12-18).
 	const UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(World);
-	TArray<TPair<AActor*, FCataclysmThreat>> Scored;
-	if (Threat)
-	{
-		Threat->StrongestFor(Player, Driven, Scored);
-	}
-	const float Lean = Threat ? Threat->LeanFor(Player, Driven) : 0.0f;
+	AActor* const Current = CurrentTarget.Get();
+
 	// MEASURED AS `NearestHostile` MEASURES, any part of the capsule inside the sphere, so a candidate one search
 	// finds is never dropped by a second, different measure: window B of slice M2 found a monster whose centre was
 	// 15.13 m from the player found by the search and dropped by a centre-distance filter. Anything not a character,
@@ -1057,17 +1039,89 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		}
 		return FVector::Dist(Enemy->GetActorLocation(), Origin) <= RadiusCm;
 	};
+	const auto MayFight = [&](const AActor* Enemy)
+	{
+		return IsValid(Enemy) && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
+			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven);
+	};
 	const auto Eligible = [&](const AActor* Enemy)
 	{
-		return Enemy && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
-			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven)
+		return MayFight(Enemy)
 			&& (Reaches(Enemy, PlayerAt, ReachCm) || (bMinionSideReach && Reaches(Enemy, DrivenAt, MinionReachCm)));
 	};
+	// ONLY AS MANY GO FOR ONE ENEMY AS IT TAKES. 2027-01-01, `UCataclysmMinionThreat::IsFullFor`.
+	const auto IsFull = [&](const AActor* Enemy) { return Threat && Threat->IsFullFor(Driven, Player, Enemy); };
+
+	// THE 0 END IS THIS MINION'S OWN PICK, since 2027-01-01: the nearest to IT, of the enemies within 4 m of its player;
+	// with none there, of those ahead along the player's walk while it moves, by its velocity and not the cursor; with
+	// none, of those within the player's reach; with none, of those it notices itself. Until then it was the enemy nearest
+	// the PLAYER, one and the same for every minion. A blink travels at a velocity of nought, so it is standing here.
+	const float NearThePlayerCm = UCataclysmMinionThreat::NearPlayerMetres * 100.0f;
+	const ACharacter* Walker = Cast<const ACharacter>(Player);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	const FVector Walk = Movement ? FVector(Movement->Velocity.X, Movement->Velocity.Y, 0.0f) : FVector::ZeroVector;
+	const bool bPlayerWalks = !Walk.IsNearlyZero() && IsCommanderMovingForTheLead(Player);
+	const FVector AheadAt = PlayerAt + Walk.GetSafeNormal() * LeadAheadCm();
+	const bool bCurrentStillFits =
+		Eligible(Current) || (bPlayerWalks && MayFight(Current) && Reaches(Current, AheadAt, LeashResumeCm()));
+	const auto OwnPick = [&](bool bPlacesCount) -> AActor*
+	{
+		const auto NearestToItOfThoseRound = [&](const FVector& Middle, float RadiusCm)
+		{
+			return Candidates->NearestHostile(
+				Driven, Middle, RadiusCm,
+				[&](const ACataclysmCharacterBase& Whom) { return !bPlacesCount || !IsFull(&Whom); }, &DrivenAt);
+		};
+		AActor* Fresh = NearestToItOfThoseRound(PlayerAt, NearThePlayerCm);
+		const bool bFreshIsNearThePlayer = Fresh != nullptr;
+		if (!Fresh && bPlayerWalks)
+		{
+			Fresh = NearestToItOfThoseRound(AheadAt, LeashResumeCm());
+		}
+		if (!Fresh)
+		{
+			Fresh = NearestToItOfThoseRound(PlayerAt, ReachCm);
+		}
+		if (!Fresh && bMinionSideReach)
+		{
+			Fresh = NearestToItOfThoseRound(DrivenAt, MinionReachCm);
+		}
+		// IT KEEPS THE ONE IT HAS, unless that one is full without it, or somebody stands near the player and its own does
+		// not, or it has still to walk to its own and another is nearer by the quarter that `Stickiness` asks.
+		if (!bCurrentStillFits || (bPlacesCount && IsFull(Current)))
+		{
+			return Fresh;
+		}
+		if (Fresh && bFreshIsNearThePlayer && !Reaches(Current, PlayerAt, NearThePlayerCm))
+		{
+			return Fresh;
+		}
+		const bool bAnotherIsMuchNearer = Fresh && !IsInReach(Driven, Current)
+			&& FVector::Dist(Fresh->GetActorLocation(), DrivenAt) * UCataclysmMinionThreat::Stickiness
+				< FVector::Dist(Current->GetActorLocation(), DrivenAt);
+		return bAnotherIsMuchNearer ? Fresh : Current;
+	};
+	AActor* ZeroEnd = OwnPick(/*bPlacesCount=*/true);
+	if (!ZeroEnd)
+	{
+		// EVERYBODY HAS ITS FEW, AND NOBODY STANDS IDLE: asked once more as if there were room.
+		ZeroEnd = OwnPick(/*bPlacesCount=*/false);
+	}
+
+	// THE CANDIDATES: the strongest entries of the tables, the 0 end's enemy and the current target, once each.
+	// THE PLAYER'S TABLE AND THIS MINION'S OWN, and no other minion's: threat against the player is shared, threat
+	// against a minion is that minion's alone, and no minion defends another (2026-12-18).
+	TArray<TPair<AActor*, FCataclysmThreat>> Scored;
+	if (Threat)
+	{
+		Threat->StrongestFor(Player, Driven, Scored);
+	}
+	const float Lean = Threat ? Threat->LeanFor(Player, Driven) : 0.0f;
 	Scored.RemoveAll([&](const TPair<AActor*, FCataclysmThreat>& Each) { return !Eligible(Each.Key); });
 	// THE 0 END'S ENEMY IS NOT HELD TO THE REACH: its own search already bounds it, and ahead along the walk that is
 	// 10 m from a point 6 m out, up to 16 m from the player, which the owner ruled. Window B of slice M2 caught the
 	// reach filter dropping a monster 15.5 m ahead.
-	for (AActor* Also : {ZeroEnd, CurrentTarget.Get()})
+	for (AActor* Also : {ZeroEnd, Current})
 	{
 		const bool bAllowed = (Also && Also == ZeroEnd) || Eligible(Also);
 		if (bAllowed && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
@@ -1075,6 +1129,13 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		{
 			Scored.Emplace(Also, Threat ? Threat->ThreatFor(Player, Driven, Also) : FCataclysmThreat());
 		}
+	}
+	// ONE THAT IS FULL IS LEFT OUT WHILE ANOTHER IS NOT, for the two ends of the scale as for its own pick.
+	if (auto WithRoom = Scored.FilterByPredicate([&](const TPair<AActor*, FCataclysmThreat>& Each)
+												 { return !IsFull(Each.Key); });
+		!WithRoom.IsEmpty())
+	{
+		Scored = MoveTemp(WithRoom);
 	}
 
 	float MostOnPlayer = 0.0f;
@@ -1094,10 +1155,11 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	float BestScore = -1.0f;
 	for (const TPair<AActor*, FCataclysmThreat>& Each : Scored)
 	{
-		float Score = (Each.Key == ZeroEnd ? WeightAhead : 0.0f)
-			+ (MostOnMinions > 0.0f ? WeightMinions * Each.Value.AgainstMinions / MostOnMinions : 0.0f)
-			+ (MostOnPlayer > 0.0f ? WeightPlayer * Each.Value.AgainstPlayer / MostOnPlayer : 0.0f);
-		if (Each.Key == CurrentTarget.Get())
+		const float AsItsOwnPick = Each.Key == ZeroEnd ? WeightAhead : 0.0f;
+		const float AsItsAttacker = MostOnMinions > 0.0f ? WeightMinions * Each.Value.AgainstMinions / MostOnMinions : 0.0f;
+		const float AsThePlayers = MostOnPlayer > 0.0f ? WeightPlayer * Each.Value.AgainstPlayer / MostOnPlayer : 0.0f;
+		float Score = AsItsOwnPick + AsItsAttacker + AsThePlayers;
+		if (Each.Key == Current)
 		{
 			Score *= UCataclysmMinionThreat::Stickiness;
 		}
@@ -1105,9 +1167,31 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		{
 			BestScore = Score;
 			Best = Each.Key;
+			// WHAT WEIGHED MOST, for the line `NoteTheChoice` writes.
+			ChosenBecause = AsThePlayers > FMath::Max(AsItsOwnPick, AsItsAttacker) ? TEXT("threatens you")
+				: AsItsAttacker > AsItsOwnPick									   ? TEXT("strikes it")
+																				   : TEXT("its own pick");
 		}
 	}
 	return Best;
+}
+
+void ACataclysmEnemyController::NoteTheChoice(const ACataclysmCharacterBase& Driven, const AActor* Target) const
+{
+	if (!Target || Target == CurrentTarget.Get() || !ChosenBecause || Driven.StaysWhereItIsPut())
+	{
+		return;
+	}
+	ECataclysmThreatAgainst Side = ECataclysmThreatAgainst::Player;
+	const AActor* Player = UCataclysmMinionThreat::PlayerSideOf(&Driven, Side);
+	const UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(GetWorld());
+	if (Player && Threat && Side == ECataclysmThreatAgainst::Minions)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s: %s takes %s, %s, %d others on it, %.1f m from it"),
+			   UCataclysmMinionThreat::ChoiceLogPrefix, *Driven.GetName(), *Target->GetName(), ChosenBecause,
+			   Threat->HowManyGoFor(Target, Player, &Driven),
+			   FVector::Dist(Driven.GetActorLocation(), Target->GetActorLocation()) / 100.0);
+	}
 }
 
 bool ACataclysmEnemyController::StartsAFight(const AActor* Target) const
@@ -1656,6 +1740,7 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	// one is not a notice, and the kill's own save is not followed by this one.
 	const bool bJustNoticedSomebody = Target != nullptr && CurrentTarget == nullptr;
 
+	NoteTheChoice(*Driven, Target);
 	CurrentTarget = Target;
 
 	if (bJustNoticedSomebody && StartsAFight(Target))
@@ -3494,6 +3579,24 @@ bool ACataclysmEnemyController::LeadPointFor(const ACataclysmCharacterBase* Foll
 	return IsValid(Commander) && LeadPointOf(Commander, OutPoint);
 }
 
+FVector ACataclysmEnemyController::PlaceRoundTheLead(const ACataclysmCharacterBase& Follower, const AActor& Commander,
+													 const FVector& LeadPoint)
+{
+	const FVector Along = (LeadPoint - Commander.GetActorLocation()).GetSafeNormal2D();
+	// FROM ITS OWN NUMBER, so it is the same place for its whole life and another's for the next minion.
+	FRandomStream Own(static_cast<int32>(HashCombine(GetTypeHash(Follower.GetUniqueID()), 20270101u)));
+	const float Aside = Own.FRandRange(-PlaceAsideCm, PlaceAsideCm);
+	const float Ahead = Own.FRandRange(-PlaceAlongCm, PlaceAlongCm);
+	const FVector Place = LeadPoint + FVector(-Along.Y, Along.X, 0.0f) * Aside + Along * Ahead;
+
+	// WHERE IT CAN WALK STRAIGHT FROM THE POINT, or the point itself. A world with no navigation mesh takes the place.
+	UWorld* World = Follower.GetWorld();
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	FVector Hit;
+	const bool bHasAMesh = Navigation && Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate);
+	return bHasAMesh && UNavigationSystemV1::NavigationRaycast(World, LeadPoint, Place, Hit) ? LeadPoint : Place;
+}
+
 float ACataclysmEnemyController::LeashBreakCm()
 {
 	return FMath::Max(0.0f, CVarMinionLeashBreakMetres.GetValueOnAnyThread()) * 100.0f;
@@ -3825,9 +3928,15 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	// BESIDE A GOAL THAT IS WALKING, IT WALKS ON, AT ITS COMMANDER'S OWN SPEED. Issue #3023; see `IsKeepingPace`. Until
 	// 2026-12-21 it stopped here and set off again each time the goal was past the follow distance.
 	const bool bGoalWalks = IsCarriedByTheWalk(Commander, Goal, Driven->GetActorLocation());
-	bKeepingPace = bGoalWalks && Distance <= FollowDistanceCm;
+	const bool bWaits = Distance <= FollowDistanceCm && !bGoalWalks;
+	// LED, TO A PLACE OF ITS OWN ROUND THE POINT, so they do not run as one lump. 2027-01-01. NEAR THAT PLACE IT KEEPS PACE
+	// AS WELL: judged by the point alone, one whose place lies to the side never came near enough, walked at 1.25 times its
+	// player's speed, stopped at its place and set off again, which was about a third of them.
+	const FVector Place = bLeads && !bWaits ? PlaceRoundTheLead(*Driven, *Commander, LeadPoint) : Goal;
+	bKeepingPace = bGoalWalks
+		&& (Distance <= FollowDistanceCm || FVector::Dist2D(Driven->GetActorLocation(), Place) <= FollowDistanceCm);
 
-	if (Distance <= FollowDistanceCm && !bGoalWalks)
+	if (bWaits)
 	{
 		// CLOSE ENOUGH, SO IT STOPS. Every pass rather than once, for the reason
 		// the stun and pin branches record: StopMovement is not sticky.
@@ -3847,7 +3956,7 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	FAIMoveRequest Request;
 	if (bLeads)
 	{
-		Request.SetGoalLocation(LeadPoint);
+		Request.SetGoalLocation(Place);
 	}
 	else
 	{

@@ -35,6 +35,8 @@ enum class ECataclysmVoidForm : uint8
 	Sack,
 	/** The floor between two places, folded up like paper. It shows the floor that is there. */
 	Fold,
+	/** A round piece of floor that turns over like a page. It shows the floor that is there, and its black underside. */
+	Page,
 	Count
 };
 
@@ -91,6 +93,12 @@ struct FCataclysmVoidFormAsk
 	/** It stands so far over the floor under `At`, whatever height `At` says. */
 	TOptional<float> OverTheFloorCm;
 
+	/** FOR A MOUTH THAT LIES IN THE FLOOR: it looks straight up, and `LengthCm` is how high its lips stand over the floor. */
+	bool bLooksUp = false;
+
+	/** FOR A PAGE: it is the dark place it leaves and not the page. */
+	bool bBed = false;
+
 	/** FOR A MOUTH, from 0 to 1: how far it stays shut. At 1 only its lips move. */
 	float Shut = 0.0f;
 
@@ -120,6 +128,16 @@ struct FCataclysmVoidFormAsk
 	bool bSlimePoursIn = false;
 	static constexpr float SlimePoursIn = 5.0f;
 
+	/** FOR A TEAR: it is the hole in a face where an eye was: black, with one thin violet line round it. */
+	bool bOfAnEye = false;
+
+	/** FOR DRIPS: they are drops that fall `LengthCm` deep, one after the other, and no strands that hang. */
+	bool bFalls = false;
+
+	/** FOR AN ARM OUT OF A BODY: it winds as little to the side and up as it ever does WHILE THE BLOW LANDS, so that it is seen to have hold of the one it was sent to.
+	 *  Any other winds as it happens to, by up to an eleventh of its length. */
+	bool bHitsTrue = false;
+
 	/** WHICH HALF OF A SACK THIS IS: 0 it rises, 1 it closes, 2 both. The blow falls between the two. */
 	int32 SackHalf = 0;
 
@@ -148,6 +166,15 @@ struct CATACLYSM_API FCataclysmVoidForms
 
 	/** Which way round an eye stands at this place that looks at that one, for one that turns while it lives. */
 	static FQuat EyeLooks(const UWorld& World, const FVector& At, const FVector& Toward);
+
+	/** A place for an eye at `At` to look at so that the whole of its iris is seen: its material turns it up by `EyeLooksUpDegrees` more (`LIDS`). */
+	static FVector SeenByTheCamera(const UWorld& World, const FVector& At);
+	static constexpr float EyeLooksUpDegrees = 16.0f;
+
+	/** THE END OF THREADS THAT WAS TORN OUT begins to be drawn in so long after they came, and is at `Toward` so long before they end, slowly at first and then
+	 *  faster and faster, as the square of the time (`PULL`). For what hangs on that end. */
+	static constexpr float ThreadsHoldSeconds = 0.14f;
+	static constexpr float ThreadsInBeforeEndSeconds = 0.12f;
 
 	/** How far from the middle of a body an arm of this thickness stands that grips it. `BEND` in `tools/generate_void_forms.py` counts on it. */
 	static float GripsFromCm(float GripsCm, float SizeCm)

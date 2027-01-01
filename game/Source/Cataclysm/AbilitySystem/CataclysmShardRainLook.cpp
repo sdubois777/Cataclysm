@@ -49,6 +49,22 @@ namespace CataclysmShardRainLookFile
 	};
 	constexpr FStandsInTheFan Fan[FCataclysmShardRainLook::MostWaiting] = {{-26.0, 4.0}, {12.0, 13.0}, {47.0, 0.0}, {-7.0, 20.0}, {30.0, 5.0}, {66.0, 14.0}};
 
+	/**
+	 * WHERE THE HELD ONES GATHER: no ring of equal things (the owner, 2026-12-24), but shards that hang at the shoulders and behind the back. How far round from
+	 * ahead in degrees, more than nought to the left; how far out; how high over the body's middle; how large; and how far it leans out from upright, in degrees.
+	 * In the order they come.
+	 */
+	struct FHangs
+	{
+		double Round;
+		double OutCm;
+		double HighCm;
+		float Big;
+		double Leans;
+	};
+	constexpr FHangs Hangs[] = {{148.0, 60.0, 64.0, 1.10f, 24.0},  {-122.0, 72.0, 40.0, 0.84f, 52.0}, {176.0, 90.0, 102.0, 0.76f, 8.0}, {102.0, 64.0, 86.0, 1.26f, 38.0},
+								{-164.0, 66.0, 8.0, 1.00f, 66.0}, {-90.0, 84.0, 82.0, 0.70f, 20.0},	{126.0, 104.0, 18.0, 0.90f, 74.0}, {-144.0, 98.0, 122.0, 1.36f, 30.0}};
+
 	int32 ShapeOf(int32 Number)
 	{
 		return (Number + Number / FCataclysmShardRainLook::MostWaiting) % FCataclysmShardRainLook::Shapes;
@@ -57,7 +73,7 @@ namespace CataclysmShardRainLookFile
 	bool Has(FName SkillRow, TOptional<EMoment> Moment)
 	{
 		return SkillRow == FName(FCataclysmShardRainLook::SkillRow)
-			&& (!Moment.IsSet() || *Moment == EMoment::Shoulders || *Moment == EMoment::Flight || *Moment == EMoment::Hit);
+			&& (!Moment.IsSet() || *Moment == EMoment::Shoulders || *Moment == EMoment::Flight || *Moment == EMoment::Hit || *Moment == EMoment::Gathers);
 	}
 
 	TArray<FString> FilesOf(FName SkillRow)
@@ -67,6 +83,14 @@ namespace CataclysmShardRainLookFile
 
 	void Play(const AActor& User, FName SkillRow, EMoment Moment, FName, const FCataclysmVisualPlace& Place)
 	{
+		if (Moment == EMoment::Gathers && Has(SkillRow, Moment))
+		{
+			if (ACataclysmShardRain* Its = ACataclysmShardRain::Of(User))
+			{
+				Its->Gather(Place.HowMany, Place.bLetsGo);
+			}
+			return;
+		}
 		if (Moment != EMoment::Hit || !Has(SkillRow, Moment) || !Place.Body)
 		{
 			return;
@@ -90,7 +114,7 @@ namespace CataclysmShardRainLookFile
 			Its->BeginRising();
 			return Its;
 		}
-		// WHAT IS LOOSED BESIDE THE USER, out of the ring its enchantment gathers, or by a trap or a gadget, sets off from there.
+		// WHAT A TRAP OR A GADGET LOOSES sets off from there.
 		constexpr double AtTheUserCm = 40.0;
 		Its->Flies(*On, !Place.bFromADevice && FVector::DistSquared2D(On->GetComponentLocation(), User.GetActorLocation()) < FMath::Square(AtTheUserCm));
 		return Its;
@@ -277,6 +301,116 @@ bool ACataclysmShardRain::BehindTheShoulder(int32 Number, FTransform& Out) const
 	return true;
 }
 
+TArray<FTransform> ACataclysmShardRain::GatheredAt() const
+{
+	TArray<FTransform> All;
+	for (const FGathered& One : Gathered)
+	{
+		if (One.Was)
+		{
+			All.Add(*One.Was);
+		}
+	}
+	return All;
+}
+
+void ACataclysmShardRain::Gather(int32 HowMany, bool bLetsGo)
+{
+	using namespace CataclysmShardRainLookFile;
+	bLetsThemGo = bLetsGo;
+	const AActor* const Whose = User.Get();
+	if (Gathered.IsEmpty() && Whose)
+	{
+		GatheredYaw = Whose->GetActorRotation().Yaw;
+	}
+	// THOSE THAT ARE HELD NO LONGER AND WERE NOT LOOSED fall and break, as what stands behind the shoulder does.
+	const double Floor = Whose ? Whose->GetActorLocation().Z - Whose->GetSimpleCollisionHalfHeight() : -UE_BIG_NUMBER;
+	while (Gathered.Num() > FMath::Max(HowMany, 0))
+	{
+		if (const FGathered& Falls = Gathered[0]; Falls.Was)
+		{
+			Fall(*Falls.Was, FVector::ZeroVector, Hangs[Falls.Place].Big, Falls.Number, Floor);
+		}
+		Gathered.RemoveAt(0);
+	}
+	for (const int32 Most = FMath::Min(HowMany, static_cast<int32>(UE_ARRAY_COUNT(Hangs))); Gathered.Num() < Most;)
+	{
+		int32 Free = 0;
+		while (Gathered.ContainsByPredicate([Free](const FGathered& Each) { return Each.Place == Free; }))
+		{
+			++Free;
+		}
+		FGathered& One = Gathered.AddDefaulted_GetRef();
+		One.Number = NextNumber++;
+		One.Place = Free;
+		One.From = GetWorld()->GetTimeSeconds();
+	}
+}
+
+void ACataclysmShardRain::ShowTheGathered(double Now, float DeltaSeconds)
+{
+	using namespace CataclysmShardRainLookFile;
+	const AActor* const Whose = User.Get();
+	if (Gathered.IsEmpty())
+	{
+		return;
+	}
+	if (!Whose || UCataclysmSkillEffects::IsDead(Whose))
+	{
+		Gather(0);
+		return;
+	}
+	// THEY COME AFTER A BODY THAT TURNS and do not turn with it as if they were nailed to it. WHERE IT GOES THEY GO, in every frame.
+	GatheredYaw += FMath::FindDeltaAngleDegrees(GatheredYaw, static_cast<double>(Whose->GetActorRotation().Yaw)) * (1.0 - FMath::Exp(-DeltaSeconds / GatheredLagsSeconds));
+	if (Whose->IsHidden())
+	{
+		return;
+	}
+	const FVector Middle = FCataclysmBodySlide::SeenAt(*Whose);
+	for (FGathered& One : Gathered)
+	{
+		const FHangs& Its = Hangs[One.Place];
+		const float Up = FMath::InterpEaseOut(0.0f, 1.0f, FMath::Clamp(static_cast<float>(Now - One.From + 0.02) / ComesUpSeconds, 0.0f, 1.0f), 2.0f);
+		// EACH DRIFTS ROUND A LITTLE AND BACK in its own time, rises and sinks, and turns slowly about its long axis, one this way and the next the other.
+		const double Drifts = 13.0 * FMath::Sin(Now * (0.55 + 0.07 * One.Place) + One.Place * 1.9);
+		const FVector Out = FRotator(0.0, GatheredYaw - Its.Round + Drifts, 0.0).Vector();
+		const double Leans = FMath::DegreesToRadians(Its.Leans);
+		const FVector Way = FVector::UpVector * FMath::Cos(Leans) + Out * FMath::Sin(Leans);
+		const FVector At = Middle + Out * (Its.OutCm + 55.0 * (1.0 - Up)) + FVector(0.0, 0.0, Its.HighCm + 5.0 * FMath::Sin(Now * 1.7 + One.Place * 2.3));
+		const float Turned = static_cast<float>(One.Place * 77.0 + Now * (One.Place % 2 ? 38.0 : -31.0));
+		const FTransform Stands(Along(Way, Turned), At);
+		const FVector Moved = One.Was ? At - One.Was->GetLocation() : FVector::ZeroVector;
+		One.Was = Stands;
+		Write(At, Moved, Stands.GetRotation(), DrawnLong * Its.Big * Up, DrawnWide * Its.Big * Up, One.Number, 0.0f, 1.0f - Up);
+	}
+}
+
+void ACataclysmShardRain::PullOutOfTheDead(FFlying& One, double Now)
+{
+	// IN THE FRAME ITS BLOW FELL, or nearly: not out of one that it went through and that died of something else.
+	constexpr double JustNowSeconds = 0.15;
+	const int32 In = Stuck.IndexOfByPredicate([&One, Now](const FStuck& Each)
+	{
+		return Each.Number == One.Number && Now - Each.At < JustNowSeconds && Each.Body.IsValid() && UCataclysmSkillEffects::IsDead(Each.Body.Get());
+	});
+	if (In == INDEX_NONE)
+	{
+		return;
+	}
+	const FTransform Was = Stuck[In].Seen;
+	One.From = Was.GetLocation();
+	One.Lay = Was.GetRotation();
+	One.Was = One.From;
+	One.Big = Stuck[In].Big;
+	One.At = Now;
+	One.bSetsOff = true;
+	One.bPullsOut = true;
+	// FROM NOW ON IT HAS STRUCK NOBODY: where its way ends on no enemy it breaks.
+	One.bStruck = false;
+	Stuck.RemoveAt(In);
+	Break(One.From, -One.Lay.GetForwardVector(), 6);
+}
+
 void ACataclysmShardRain::Flies(USceneComponent& Shot, bool bFromTheUser)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -286,6 +420,29 @@ void ACataclysmShardRain::Flies(USceneComponent& Shot, bool bFromTheUser)
 	One.Was = Shot.GetComponentLocation();
 	const ACataclysmProjectile* Its = Cast<ACataclysmProjectile>(Shot.GetOwner());
 	One.Way = (Its ? Its->TravelDirection() : Shot.GetForwardVector()).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	// THE GATHERED ONE THAT HANGS NEAREST to where its shot begins, AS THEY ARE LET GO AND NOT BEFORE: a copy of the skill, made by a row or by a shadow, looses shots
+	// of its own while the user still holds them.
+	int32 Nearest = INDEX_NONE;
+	for (int32 Index = 0; bLetsThemGo && Index < Gathered.Num(); ++Index)
+	{
+		if (Gathered[Index].Was && (Nearest == INDEX_NONE || FVector::DistSquared2D(Gathered[Index].Was->GetLocation(), One.Was)
+																 < FVector::DistSquared2D(Gathered[Nearest].Was->GetLocation(), One.Was)))
+		{
+			Nearest = Index;
+		}
+	}
+	if (Nearest != INDEX_NONE)
+	{
+		const FGathered& Hung = Gathered[Nearest];
+		One.Number = Hung.Number;
+		One.From = Hung.Was->GetLocation();
+		One.Lay = Hung.Was->GetRotation();
+		One.Big = CataclysmShardRainLookFile::Hangs[Hung.Place].Big;
+		One.Was = One.From;
+		One.bSetsOff = true;
+		Gathered.RemoveAt(Nearest);
+		return;
+	}
 	if (!bFromTheUser)
 	{
 		One.Number = NextNumber++;
@@ -449,6 +606,12 @@ void ACataclysmShardRain::Strikes(AActor& Body, const FVector& Way)
 	const FTransform Bones = On->GetSocketTransform(One.Bone);
 	One.Place = Bones.InverseTransformPosition(One.Seen.GetLocation());
 	One.Lay = Bones.GetRotation().Inverse() * Lay;
+	// ITS SHOT WAS HERE BEFORE IT, because it was still being drawn out of the one it killed: it comes the rest of the way.
+	constexpr double FarBehindCm = 100.0;
+	if (Nearest && Nearest->bPullsOut && Nearest->Shot.IsValid() && FVector::Dist(Nearest->Was, Nearest->Shot->GetComponentLocation()) > FarBehindCm)
+	{
+		One.ComesFrom = FTransform(Nearest->Lies, Nearest->Was);
+	}
 	Stuck.Add(One);
 	Break(Skin, -In, 7);
 	Flashes.Add({Skin, FMath::FRand() * 360.0f, Now});
@@ -556,10 +719,17 @@ void ACataclysmShardRain::ShowTheFlying(double Now)
 		}
 		const ACataclysmProjectile* Its = Cast<ACataclysmProjectile>(Shot->GetOwner());
 		It->Way = (Its ? Its->TravelDirection() : It->Way).GetSafeNormal(UE_SMALL_NUMBER, It->Way);
-		const float Gone = static_cast<float>(Now - It->At);
+		// WHAT KILLED AND FLIES ON (`ACataclysmProjectile::FliesOnAfterAKillCm`).
+		if (It->bStruck && Its && Its->FliesOnAfterAKillCm > 0.0f)
+		{
+			PullOutOfTheDead(*It, Now);
+		}
+		const float Gone = static_cast<float>(Now - It->At) - (It->bPullsOut ? PullsOutSeconds : 0.0f);
 		const float On = It->bSetsOff ? FMath::SmoothStep(0.0f, 1.0f, Gone / SetsOffSeconds) : 1.0f;
+		const float Out = It->bPullsOut ? FMath::Clamp(Gone / PullsOutSeconds + 1.0f, 0.0f, 1.0f) : 0.0f;
 		const FVector Before = It->Was;
-		It->Was = FMath::Lerp(It->From, Shot->GetComponentLocation(), static_cast<double>(On));
+		// BACK THE WAY IT WENT IN, slowly at first, and then after its shot.
+		It->Was = FMath::Lerp(It->From - It->Lay.GetForwardVector() * (PullsOutCm * Out * Out), Shot->GetComponentLocation(), static_cast<double>(On));
 		if (!It->bSetsOff)
 		{
 			It->Was = Shot->GetComponentLocation();
@@ -569,7 +739,9 @@ void ACataclysmShardRain::ShowTheFlying(double Now)
 		const FQuat Flies = Along(It->Way, It->Number * 137.0f + static_cast<float>(It->FlownCm / TurnsOnceInCm * 360.0));
 		// THE SPLINTERS BEHIND IT are the model's own, so that one piece with its tail is still one.
 		const bool bWithATail = Flying.Num() <= FCataclysmShardRainLook::MostWithATail;
-		Write(It->Was, Moved, FQuat::Slerp(It->Lay, Flies, On), DrawnLong, DrawnWide, It->Number, /*Stick=*/bWithATail ? -On : 0.0f, /*Flash=*/On);
+		It->Lies = FQuat::Slerp(It->Lay, Flies, On);
+		const float Big = FMath::Lerp(It->Big, 1.0f, On);
+		Write(It->Was, Moved, It->Lies, DrawnLong * Big, DrawnWide * Big, It->Number, /*Stick=*/bWithATail ? -On : 0.0f, /*Flash=*/FMath::Max(On, Out));
 	}
 }
 
@@ -604,6 +776,15 @@ void ACataclysmShardRain::ShowTheStuck(double Now)
 		const float Quivers = Age < 0.25f ? 0.10f * FMath::Sin(Age * 90.0f) * (1.0f - Age / 0.25f) : 0.0f;
 		const FVector Before = It->Seen.GetLocation();
 		It->Seen = FTransform(Bones.GetRotation() * It->Lay * FQuat(FVector::UpVector, Quivers), Bones.TransformPosition(It->Place));
+		if (It->ComesFrom)
+		{
+			const float Came = FMath::Clamp(Age / ComesTheRestSeconds, 0.0f, 1.0f);
+			It->Seen.Blend(FTransform(*It->ComesFrom), FTransform(It->Seen), Came);
+			if (Came >= 1.0f)
+			{
+				It->ComesFrom.Reset();
+			}
+		}
 		It->FloorCm = FCataclysmBodySlide::SeenAt(*Body).Z - Body->GetSimpleCollisionHalfHeight();
 		if (Body->IsHidden())
 		{
@@ -711,12 +892,13 @@ void ACataclysmShardRain::Tick(float DeltaSeconds)
 	PlacesBefore.Reset();
 	Numbers.Reset();
 	ShowTheWaiting(Now);
+	ShowTheGathered(Now, DeltaSeconds);
 	ShowTheFlying(Now);
 	ShowTheStuck(Now);
 	ShowTheLoose(Now, DeltaSeconds);
 	ShowTheFlashes(Now);
 	Draw();
-	if (Uses == 0 && Flying.IsEmpty() && Stuck.IsEmpty() && Loose.IsEmpty() && Flashes.IsEmpty())
+	if (Uses == 0 && Gathered.IsEmpty() && Flying.IsEmpty() && Stuck.IsEmpty() && Loose.IsEmpty() && Flashes.IsEmpty())
 	{
 		Destroy();
 	}

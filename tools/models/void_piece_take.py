@@ -35,8 +35,10 @@ def of_blocks(made, number):
     return [Fine(look, c, f, atlas.round_the(w, 1000.0 * number), {"tone": t, "void": np.zeros(len(c))} | ({"grain": g} if g is not None else {})) for look, c, f, t, w, g in made]
 
 
-def take(folder, name, panels, makers, looks_of, fade=(), only=(), ao=14.0):
-    """`fade`: panels drawn `FADE` cm longer than they are, whose end runs over into their beginning, so that they come again without a seam."""
+def take(folder, name, panels, makers, looks_of, fade=(), only=(), ao=14.0, blue="glow"):
+    """`fade`: panels drawn `FADE` cm longer than they are, whose end runs over into their beginning, so that they come again without a seam.
+
+    `blue`: what the third picture's blue holds, "glow" or "metal"."""
     import blender_kit as kit
     import village_bake as bake
     import void_town as town
@@ -83,7 +85,7 @@ def take(folder, name, panels, makers, looks_of, fade=(), only=(), ao=14.0):
             node.inputs["Distance"].default_value = ao
             source = node.outputs["AO"]
         else:
-            socket = skin.inputs[{"colour": "Base Color", "rough": "Roughness", "glow": "Emission Strength"}[what]]
+            socket = skin.inputs[{"colour": "Base Color", "rough": "Roughness", "glow": "Emission Strength", "metal": "Metallic"}[what]]
             source = socket.links[0].from_socket if socket.links else None
             if source is None:
                 v = socket.default_value
@@ -94,7 +96,7 @@ def take(folder, name, panels, makers, looks_of, fade=(), only=(), ao=14.0):
 
     plain = bpy.data.materials.new("plain low")
     plain.use_nodes = True
-    kinds = ("colour", "normal", "rough", "open", "glow")
+    kinds = ("colour", "normal", "rough", "open", blue)
     keep = folder / f"{name}_kept.npz"
     full = {what: np.zeros((POINTS, POINTS, 3), np.float32) for what in kinds}
     full["normal"][:] = (0.5, 0.5, 1)
@@ -187,10 +189,10 @@ def take(folder, name, panels, makers, looks_of, fade=(), only=(), ao=14.0):
     normal = way / np.maximum(np.linalg.norm(way, axis=-1, keepdims=True), 1e-6) / 2 + 0.5
     bake.write(folder / f"{name}_colour.png", full["colour"], colour=True)
     bake.write(folder / f"{name}_normal.png", normal)
-    bake.write(folder / f"{name}_orm.png", np.stack((full["open"][..., 0], full["rough"][..., 0], np.clip(full["glow"][..., 0], 0, 1)), -1))
+    bake.write(folder / f"{name}_orm.png", np.stack((full["open"][..., 0], full["rough"][..., 0], np.clip(full[blue][..., 0], 0, 1)), -1))
     for key, p in panels.items():
         part = tuple(slice(round(a * FINE), round((a + b) * FINE)) for a, b in ((p.low, p.high), (p.left, p.wide)))
-        print(f"TAKEN {key}: colour {full['colour'][part].mean((0, 1)).round(3)}, open {full['open'][part].mean():.2f}, rough {full['rough'][part].mean():.2f}, glow {full['glow'][part].max():.2f}")
+        print(f"TAKEN {key}: colour {full['colour'][part].mean((0, 1)).round(3)}, open {full['open'][part].mean():.2f}, rough {full['rough'][part].mean():.2f}, {blue} {full[blue][part].max():.2f}")
 
 
 FADE = 60.0

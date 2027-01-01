@@ -24,7 +24,7 @@ FORMS = (ROOT / "tools/generate_void_forms.py").read_text(encoding="utf-8")
 PLACED = (ABILITY / "CataclysmVoidForm.cpp").read_text(encoding="utf-8")
 ROWS = (ABILITY / "CataclysmSkillVisualsVoid.cpp").read_text(encoding="utf-8")
 MOVES = (ABILITY / "CataclysmSkillMovementsVoid.cpp").read_text(encoding="utf-8")
-MOVING = {"Ball": texts.BALL, "Lens": texts.LENS, "Stones": texts.STONES, "Sack": texts.SACK, "Fold": texts.FOLD}
+MOVING = {"Ball": texts.BALL, "Lens": texts.LENS, "Stones": texts.STONES, "Sack": texts.SACK, "Fold": texts.FOLD, "Page": texts.PAGE}
 #: The staff's skills, by the row of the design data.
 SKILLS = ("Basic", "Support", "Heavy", "Ultimate", "Movement", "Special")
 
@@ -179,6 +179,37 @@ def test_pressed_space_has_no_edge_no_ring_and_no_disc():
     assert "return FMath::Clamp(Scene.Place.RadiusCm, 35.0f, 40.0f);" in ROWS
 
 
+def smooth(low: float, high: float, at: float) -> float:
+    share = min(1.0, max(0.0, (at - low) / (high - low)))
+    return share * share * (3 - 2 * share)
+
+
+def test_whoever_stands_in_a_ball_as_wide_as_a_well_is_seen():
+    """The coordinating session, 2027-01-01: the Crush that fills a well covered 5 m of enemies. It keeps its size; its rim is strong and its middle covers 0.3 at most."""
+    light = texts.LENS_LIGHT
+    # WHICH BALLS ARE HOLLOW: wider than any but a well's. The widest other is Crush's own fist, 62 cm, and the smallest hole is 150.
+    wider = float(re.search(r"Big \* \(Shape\.x > ([\d.]+) \? -1 : 1\)\);", texts.LENS)[1])
+    assert 70 < wider < float(re.search(r"RadiusCm \* 0\.44f, ([\d.]+)f, ", ROWS)[1])
+    assert "bool Hollow = Told.w < 0;" in light and "R = max(0.5 * abs(Told.w), 1)" in texts.PRESSED
+    # WHAT LIES OVER IT IS CUT OFF THERE, last of all but the point of light it leaves.
+    closes, ends = (tuple(map(float, found)) for found in re.findall(r"lerp\(([\d.]+), 1, smoothstep\(([\d.]+), ([\d.]+), (?:Out|B)\)\)", light))
+    for middle, low, high in (closes, ends):
+        assert all(middle + (1 - middle) * smooth(low, high, at / 100) <= 0.3 for at in range(0, 57)) and middle + (1 - middle) * smooth(low, high, 0.85) > 0.9
+    assert light.index("A = Hollow ? min(A, Through) : A;") > light.index("float A = saturate(")
+    assert light.index("VOIDOVER(Matter,") < light.index("A = Hollow && InBall ? min(A, ") < light.index("float Shines = ")
+    # ITS RIM IS STRONG.
+    assert "lerp(0.7, 0.92, Fall) * Torn_ * smoothstep(0.60, 0.88, Out) * smoothstep(1.0, 0.96, Out)" in light
+    # AND NO BLACK BALL IS IN IT.
+    assert "if (bHollow && !bLens)" in ROWS and "+ LowerSeconds, /*bHollow=*/true);" in ROWS
+
+
+def test_the_page_is_thin_from_the_moment_it_stands_on_its_edge():
+    """The same: over ten metres it covered 0.55 and more until 0.47 s. Under 0.3 from 0.35 s on."""
+    most, least = map(float, re.search(r"Clear = lerp\(([\d.]+), ([\d.]+), smoothstep\(20, 120, Told\.w\)\)", texts.PAGE_SKIN).groups())
+    thin, low, high = map(float, re.search(r"\* lerp\(1, ([\d.]+), smoothstep\(([\d.]+), ([\d.]+), Told\.y\)\)", texts.PAGE_SKIN).groups())
+    assert most >= least and high <= 0.35 and low < high and most * thin < 0.3
+
+
 def test_one_sees_that_a_ball_closes():
     """A soft shadow on the floor was all of Crush (the coordinating session, 2026-12-30): its surface bends the picture sharply, and dust runs down over it."""
     # A BAND AT ITS SURFACE, 30 to 40 cm, that goes inward with it: nothing at the very rim, nothing inside the band, nothing on the floor, nothing while it hangs.
@@ -217,7 +248,7 @@ def test_the_ball_is_round_and_its_lens_draws_a_black_hole_round_it():
     inner = float(re.search(r"float Crescent = Ends \? 0 : pow\(smoothstep\(([\d.]+), 1\.0, B\), 1\.4\) \* Lights;", light)[1])
     assert 0.6 <= inner <= 0.7 and f"float Crescent = B > {inner:g} && !Ends ? (1 + (1 - B) * 9) * Half - Far : 0;" in bends
     assert "float Lights = 0.05 + 0.95 * pow(saturate(dot(Way, float2(-0.707, 0.707))), 1.5);" in light
-    assert "VOIDOVER(Black, InBall ? 1 - Crescent : 0)" in light
+    assert "VOIDOVER(Black, InBall ? (Hollow ? lerp(0.15, 0.95, smoothstep(0.60, 0.92, B)) : 1 - Crescent) : 0)" in light
     # THE DISC BEGINS AT THE BALL'S EDGE, densest and palest there, and ends 2.3 times its radius out at most, torn. It is tilted.
     tilt, reach = map(float, re.search(r"const float Tilt = ([\d.]+), Leans_ = -0\.2, Reach = ([\d.]+);", light).groups())
     assert 0.3 <= tilt <= 0.45 and 2.2 <= reach <= 2.4
@@ -235,7 +266,7 @@ def test_the_ball_is_round_and_its_lens_draws_a_black_hole_round_it():
     gap = re.search(r"float Gaps = saturate\(\(abs\(frac\(About \* (\d+) - Now \* 0\.4 \+ In \* 0\.8\) - 0\.5\) - ([\d.]+)\) \* 12\);", light)
     assert int(gap[1]) >= 3 and float(gap[2]) > 0 and "float Lies = 0.85 * Gaps * " in light
     # ITS NEAR HALF RUNS BEFORE THE BALL; its far half is behind it, and is lifted over the ball's upper edge as a torn arch: the ring of bent light.
-    assert "VOIDOVER(Matter, Is && (D.y < 0 || !InBall) ? 0.95 * Lies : 0)" in light
+    assert "VOIDOVER(Matter, Is && (D.y < 0 || !InBall) ? (Hollow ? 0.25 : 0.95) * Lies : 0)" in light
     assert "step(1.0, B) * smoothstep(-0.15, 0.35, Way.y) * (0.1 + 0.9 * saturate((Torn - 0.3) * 2.5))" in light
     # NO SHINE ON A HOLE: the one light is the point it leaves when it is gone.
     assert "float Shines = Ends ? step(Gone, Since) * " in light and light.count("Shines") == 4
@@ -362,7 +393,7 @@ def test_gravity_well_has_its_own_floor_of_streams_that_run_to_the_hole():
     assert template.count("Zone->LieAs(ECataclysmFloorKind::Streams);") == 1 and "FloorKind::Streams" not in mode and "LieAs(ECataclysmFloorKind::Well);" in mode
     assert "case EKind::Slime:\n\tcase EKind::Well:\n\tcase EKind::Threads: return Slime;" in laid
     # 150 CM A SECOND AT THE HOLE'S EDGE, which lies where `HoleThatDrawsIn` puts it.
-    hole = float(re.search(r"HoleCm = FMath::Clamp\(Scene\.Place\.RadiusCm \* ([\d.]+)f", ROWS)[1]) / 2
+    hole = float(re.search(r"HoleCm = FMath::Clamp\(WellRadiusCm \* ([\d.]+)f", ROWS)[1]) / 2
     assert f"float Runs = Out * Out / (2.0 * 150.0 * {hole:g} * Wide) + Now;" in words
     # HOW MUCH OF A CIRCLE THE STREAMS COVER, at most: all of it at the hole, and under 55 of 100 of the outer half.
     counts = [float(found) for found in re.search(r"Count = Kind == 0 \? ([\d.]+) : ([\d.]+),", words).groups()]
@@ -424,6 +455,29 @@ def test_a_look_that_needs_a_wind_up_has_one():
     assert clips["PM_Own_Staff_Press"]["strike"] >= 0.6 and clips["PM_Own_Staff_Clap"]["strike"] >= 0.5
 
 
+def test_a_page_lies_on_its_other_side_while_it_is_still_seen_and_is_gone_within_nine_tenths_of_a_second():
+    """Fold Space changes the two places, 2027-01-01. Wider than 3 meters, so it is gone at 0.9 s; the floor it came from and the far side it shows are the floor's own."""
+    seconds = float(re.search(r"void TheFloorTurnsOver\(.*?constexpr float Seconds = ([\d.]+)f;", ROWS, re.DOTALL)[1])
+    turned = float(re.search(r"saturate\(Part / ([\d.]+)\)", texts.PAGE)[1])
+    fades, gone = (float(one) for one in re.search(r"1 - smoothstep\(([\d.]+), ([\d.]+), Told\.x\)\) \* \(Told\.y > 0 \? 1 : 0\);\nreturn", texts.PAGE_SKIN).groups())
+    # THE PART NEAREST THE LINE TURNS LAST: a turn is half done at 0.5 of `smoothstep`.
+    half_done = turned * (0.5 + 0.45) / 1.45
+    assert seconds <= 0.9 and half_done < fades < gone <= 1.0 and turned <= 0.9
+    # IT HIDES NOBODY: what stands high of it is no more than 0.55 opaque.
+    assert "lerp(0.95, 0.55, smoothstep(20, 120, Told.w))" in texts.PAGE_SKIN
+    half = {(round(on[0], 6), round(on[1], 6)) for face in faces_of("SM_Void_Page") for _, on, _ in face}
+    assert {min(x for x, _ in half), max(x for x, _ in half)} == {0.0, 1.0} == {min(y for _, y in half), max(y for _, y in half)}
+
+
+def test_the_fold_that_stays_never_shuts_and_the_mouth_is_shut_as_the_well_ends():
+    stays = float(re.search(r"void AFoldStays\(.*?ShutsInSeconds = ([\d.]+)f", ROWS, re.DOTALL)[1])
+    # IT STANDS FOUR SECONDS. So small a part of its way in may not be seen.
+    assert 4.0 / stays < 0.01
+    before = float(re.search(r"ShutBeforeItsEndSeconds = ([\d.]+)f", ROWS)[1])
+    begins, lasts = (float(one) for one in re.search(r"Bite = saturate\(\(([\d.]+) - Left\) / ([\d.]+)\);", FORMS).groups())
+    assert before == pytest.approx(begins - lasts), "the mouth is shut at another time before its end"
+
+
 def test_every_model_has_a_place_for_its_material():
     """Without one the engine leaves a see-through model out of the picture and says nothing: the fold and the lens were in none (2026-12-30)."""
     model = FORMS[FORMS.index("def model("):FORMS.index("def test_floor(")]
@@ -448,7 +502,7 @@ def test_the_streams_end_at_the_holes_own_rim_and_pour_down_its_wall():
         floors = 1.0 - float(rim[4]) * math.sin(float(rim[5]) * world) - float(rim[6]) * math.sin(float(rim[7]) * world)
         assert hole == pytest.approx(floors, abs=1e-9)
     # AS WIDE AS THE GAME MAKES THE HOLE: its width is so much of the well's, between two limits, and the floor knows half of each.
-    wide = re.search(r"HoleCm = FMath::Clamp\(Scene\.Place\.RadiusCm \* ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\);", ROWS)
+    wide = re.search(r"HoleCm = FMath::Clamp\(WellRadiusCm \* ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\);", ROWS)
     assert [float(rim[i]) for i in (1, 2, 3)] == pytest.approx([float(wide[i]) / 2 for i in (1, 2, 3)])
     # THE STREAMS ARE GONE JUST OUTSIDE IT, on its lip: the hole breathes by 12 of 1,000.
     ends = re.search(r"smoothstep\(([\d.]+) \* Rim, ([\d.]+) \* Rim, length\(Here\)\);", streams)

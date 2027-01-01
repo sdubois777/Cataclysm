@@ -396,7 +396,8 @@ bool UCataclysmTargetCandidates::MayChoose(const ACataclysmCharacterBase* Search
 
 AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase* Searcher,
 												   const FVector& Origin, float RadiusCm,
-												   const TFunction<bool(const ACataclysmCharacterBase&)>& IsSeen)
+												   const TFunction<bool(const ACataclysmCharacterBase&)>& IsSeen,
+												   const FVector* NearestTo)
 {
 	LookedAt = 0;
 	if (!Searcher || RadiusCm <= 0.0f)
@@ -408,6 +409,7 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 
 	ACataclysmCharacterBase* Nearest = nullptr;
 	double NearestDistanceSquared = TNumericLimits<double>::Max();
+	const FVector MeasuredFrom = NearestTo ? *NearestTo : Origin;
 
 	const auto LookAt = [&](const TArray<TWeakObjectPtr<ACataclysmCharacterBase>>& Entries)
 	{
@@ -428,7 +430,7 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 			// is asked only of a candidate that would be nearer than the best so
 			// far. `MayChoose` is the hostility and everything that hides one.
 			const double DistanceSquared =
-				FVector::DistSquared(Candidate->GetActorLocation(), Origin);
+				FVector::DistSquared(Candidate->GetActorLocation(), MeasuredFrom);
 			if (DistanceSquared >= NearestDistanceSquared
 				|| !CapsuleReachesInto(Candidate, Origin, RadiusCm)
 				|| !MayChoose(Searcher, Candidate, DistanceSquared)

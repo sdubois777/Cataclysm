@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmFloorGenerator.h"
 
+#include "Dungeon/CataclysmFieldStanding.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmTownStanding.h"
 #include "Math/RandomStream.h"
@@ -2296,7 +2297,14 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	if (Request.Layout == ECataclysmFloorLayout::WarField)
 	{
 		FCataclysmFloorPlan Field;
-		FCataclysmFieldMaker::Make(Field, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		if (FCataclysmFieldMaker::Make(Field, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom))
+		{
+			// WHAT STANDS ON IT, worked out here and nowhere else: the plan brings it to whoever places, draws or rolls something.
+			const TSharedRef<const FCataclysmFieldStanding> Standing = MakeShared<const FCataclysmFieldStanding>(FCataclysmFieldStanding::Of(Field));
+			Field.TakenCells = Standing->Taken;
+			Field.BarredCells = Standing->CellsWithoutRoomFor(Field, FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
+			Field.FieldStands = Standing;
+		}
 		return Field;
 	}
 	// AND DEMONIC'S LAVA ISLANDS, whose outline comes from the dungeon's seed and the floor's number as a town's does.

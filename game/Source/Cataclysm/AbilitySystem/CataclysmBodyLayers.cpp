@@ -7,14 +7,17 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Texture.h"
 #include "Engine/World.h"
-#include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
 
+const FName UCataclysmBodyLayers::OfTheSameBody(TEXT("OfTheSameBody"));
+
 namespace CataclysmBodyLayersFile
 {
-	/** The other meshes of the figure that `Over` is the body of: its head, hair, beard, brows and what it wears. None for any other mesh. */
+	/** The other meshes of the figure that `Over` is the body of: its head, hair, beard, brows and what it wears; and of a creature those that are its body
+	 *  as well. None for any other mesh. */
 	TArray<UMeshComponent*> PartsOf(UMeshComponent& Over)
 	{
 		TArray<UMeshComponent*> Parts;
@@ -28,15 +31,19 @@ namespace CataclysmBodyLayersFile
 					Parts.Add(Mesh);
 				}
 			}
+			if (const ACharacter* const Creature = Cast<ACharacter>(Owner); Creature && Creature->GetMesh() == Body)
+			{
+				TInlineComponentArray<USkeletalMeshComponent*> All(Creature);
+				for (USkeletalMeshComponent* const Mesh : All)
+				{
+					if (Mesh != Body && Mesh->ComponentHasTag(UCataclysmBodyLayers::OfTheSameBody))
+					{
+						Parts.AddUnique(Mesh);
+					}
+				}
+			}
 		}
 		return Parts;
-	}
-
-	/** A part of a figure wears no second material of its own, so taking a layer off it leaves none. */
-	void Bare(UMeshComponent& Part)
-	{
-		Part.EmptyMaterialSlotsOverlayMaterial();
-		Part.SetOverlayMaterial(nullptr);
 	}
 }
 
@@ -183,6 +190,13 @@ void UCataclysmBodyLayers::FigureChanged(UMeshComponent& Body)
 	{
 		Mine->Show();
 	}
+}
+
+void UCataclysmBodyLayers::Bare(UMeshComponent& Part) const
+{
+	Part.EmptyMaterialSlotsOverlayMaterial();
+	// A PART OF A FIGURE WEARS NO SECOND MATERIAL OF ITS OWN. One that is the same body wears what that body wears.
+	Part.SetOverlayMaterial(Part.ComponentHasTag(OfTheSameBody) ? Own.Get() : nullptr);
 }
 
 void UCataclysmBodyLayers::Show()

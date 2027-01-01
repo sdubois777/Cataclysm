@@ -39,7 +39,7 @@ EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in DE
 def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
     signs = re.findall(r'"(\w+)": \("SM_Death_(\w+)", ([A-Z_]+), (\w+), (True|False)\)', SCRIPT)
     assert [(name, model) for name, model, *_ in signs] == [
-        ("Bones", "bones"), ("Linen", "linen"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
+        ("Bones", "bones"), ("Cloth", "burial_cloth"), ("Knife", "wraith_knife"), ("Hour", "burial_cloth"), ("Arm", "bony_arm"),
         ("String", "bone_necklace"), ("Grass", "grass_1"), ("Chain", "chain"), ("Coffin", "coffin_whole"), ("Bell", "husk_bell"), ("Earth", "burial_cloth"),
         ("Banner", "linen"), ("Soul_Flies", "face"), ("Toll", "bell"), ("Stone", "gravestone_1"), ("Slab", "slab"), ("Slab_Broken", "slab_broken"), ("Ridge", "ridge"),
         ("Shade", "face"), ("Dead_Arm", "dead_arm"), ("Dead_Hand", "dead_arm_shut"), ("Wraith", "wraith"), ("Icicles", "icicles"), ("Skull", "skull_half"),
@@ -53,13 +53,13 @@ def test_every_sign_moves_the_pieces_of_a_model_and_has_a_skin():
         # EVERY ONE SAYS where its corners go, which way they face, and what its skin has to know.
         # AN ICICLE'S OWN TIME is not the row's: each freezes after the one before it.
         assert "return " in text and "Bent = " in text and f"Told = float4(See, {'Came' if name == 'Icicles' else 't'}, " in text, name
-        if name in ("Bones", "Linen"):
+        if name == "Bones":
             assert "min(floor(Piece.y), 2)" in text
         # CLOTH IS SEEN FROM BOTH SIDES; bone and iron are not. A shadow is dressed with nothing.
-        assert (both == "True") == (name in ("Linen", "Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith", "Wing", "Rag", "Spill", "Frost"))
+        assert (both == "True") == (name in ("Cloth", "Hour", "Grass", "Earth", "Banner", "Soul_Flies", "Shade", "Wraith", "Wing", "Rag", "Spill", "Frost"))
         # A SHADOW, EARTH, DUST, ROT AND JUICE have no picture of their own on the cloth's flat sheet.
         assert f"{skin} = " + ('"""' if name in ("Hour", "Earth", "Wing", "Rag", "Spill", "Frost") else "PALE_BONE_SKIN" if skin in ("PUSHED_SKIN", "SHARD_SKIN") else "DRY") in SCRIPT
-    assert SCRIPT.count("Of.b > 0.5") == 6, "linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
+    assert SCRIPT.count("Of.b > 0.5") == 6, "a banner's linen, burial cloth, the wraith, grass and the linen behind a soul and a shade are cut out by their picture"
 
 
 def test_no_text_of_the_script_is_written_over_by_a_later_one_of_its_name():
@@ -129,19 +129,61 @@ def test_a_soul_and_a_pale_edge_go_in_the_time_the_game_waits():
             assert re.search(rf'TEXT\("{name}"\)|ACataclysmModelLook::{name}', code), f"the game never tells the material {name}"
 
 
-def test_the_linen_hangs_to_the_worlds_floor_and_not_to_the_arms():
+def test_the_shroud_is_drawn_on_the_body_in_neutral_grey_and_reads_every_number():
+    shader = SCRIPT[SCRIPT.index('SHROUD_LOOK = """'):SCRIPT.index("SHROUD_SCALARS = ")]
+    numbers = re.findall(r'"(\w+)": ', re.search(r"SHROUD_SCALARS = \{(.*?)\}", SCRIPT)[1])
+    lines = re.findall(r'"(\w+)"', re.search(r"SHROUD_LINES = \((.*?)\)", SCRIPT)[1])
+    assert len(numbers) == 3 and len(lines) == 10 and [name for name in numbers + lines if not re.search(rf"\b{name}\b", shader)] == []
+    code = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.cpp").read_text(encoding="utf-8")
+    assert [name for name in lines + ["From", "Ends"] if f'TEXT("{name}")' not in code] == [], "the game does not tell the material all it asks for"
+    # NOTHING STANDS OFF: no corner of the body is moved by it.
+    makes = SCRIPT[SCRIPT.index("def shroud(noise)"):SCRIPT.index("def body(noise)")]
+    assert "WORLD_POSITION_OFFSET" not in makes and "WORLD_POSITION_OFFSET" not in SCRIPT[SCRIPT.index("def on_a_body("):SCRIPT.index("def shroud(noise)")]
+    # NEVER OLIVE AND NEVER WHITE. The linen of a banner neither.
+    red, green, blue = (float(one) for one in re.search(r"Skins = float3\(([\d.]+), ([\d.]+), ([\d.]+)\)", shader).groups())
+    assert max(red, green, blue) < 0.25 and max(red, green, blue) / min(red, green, blue) < 1.05
+    banner = SCRIPT[SCRIPT.index("LINEN_SKIN = "):]
+    tones = re.findall(r"float3\(([\d.]+), ([\d.]+), ([\d.]+)\)", banner[banner.index("// OLD AND DIRTY"):banner.index("Glow = ")])
+    assert len(tones) == 3 and all(max(map(float, one)) / min(map(float, one)) < 1.08 for one in tones[1:])
+    # BANDS OF 6 TO 9 CM: borders 7.5 apart, each up to 0.75 from its place.
+    assert "* 7.5 + (frac(" in shader and "- 0.5) * 1.5)" in shader
+    # THE GAME AND THE MATERIAL TAKE THE SAME TIME over its winding and its fall.
+    header = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSign.h").read_text(encoding="utf-8")
+    winds, drops = (re.search(rf"Shroud{one}Seconds = ([\d.]+)f;", header)[1] for one in ("Winds", "Drops"))
+    assert f"(Now - From) / {winds}" in shader and f"(Now - Ends) / {drops}" in shader
+
+
+def test_a_banners_linen_hangs_to_the_worlds_floor():
     hang = SCRIPT[SCRIPT.index('HANG = AGE'):SCRIPT.index("#: WHAT BOTH SKINS")]
     assert "Up = -normalize(Fall)" in hang and "Up * To.z" in hang and "Up * Bent.z" in hang
     assert re.search(r'"Fall": turned\(g, .*LinearColor\(0\.0, 0\.0, -1\.0, 0\.0\)\), False\)', SCRIPT)
 
 
-def test_the_rime_and_the_rot_read_every_number_they_are_given():
+def test_the_rime_the_rot_and_the_ash_read_every_number_they_are_given():
     text = SCRIPT[SCRIPT.index('REACH = """'):]
     shader, numbers = text[:text.index('"""\nBODY_SCALARS')], text[text.index("BODY_SCALARS"):text.index("#: The model it is put on")]
     names = re.findall(r'"(\w+)": ', numbers)
-    assert len(names) == 10 and [name for name in names if not re.search(rf"\b{name}\b", shader)] == []
-    # A BODY NOBODY SLOWED AND NOBODY WOUNDED shows neither.
+    assert len(names) == 14 and [name for name in names if not re.search(rf"\b{name}\b", shader)] == []
+    # A BODY NOBODY SLOWED, NOBODY WOUNDED AND NOBODY WEAKENED shows none of them.
     assert '"RimeTo": 0.0' in numbers and '"RotCm": 0.0' in numbers and "Reach > 0.001 ?" in shader and shader.count("RotCm > 0.1 ?") == 2
+    assert '"AshTo": 0.0' in numbers and "AshOn = AshTo > 0.001 ?" in shader
+
+
+def test_the_ash_covers_about_two_thirds_from_the_feet_up_and_nothing_sticks_out():
+    shader = SCRIPT[SCRIPT.index('BODY = REACH'):SCRIPT.index('#: A SOUL HANGS')]
+    # NO CORNER OF A BODY IS MOVED, by ash, rime or rot: what the rime pushed out 4 to 11 cm were the "stone spurs" of 2027-01-01.
+    assert "WORLD_POSITION_OFFSET" not in SCRIPT[SCRIPT.index('def body(noise)'):SCRIPT.index('def unlit(')] and "CRUST" not in SCRIPT
+    # THE SHADER'S OWN LINE, worked out here: how far it is over a place at this share of the height.
+    step = re.search(r"AshOn = .*smoothstep\((-?[\d.]+), ([\d.]+), AshReach \* ([\d.]+) - ([\d.]+) - Up \+ \(A - 0\.5\) \* ([\d.]+)\)", shader)
+    low, high, far, back, rough = map(float, step.groups())
+    lies = [[far * reach - back - up + (grain - 0.5) * rough for grain in (0.0, 1.0)] for reach, up in ((0.0, 0.0), (1.0, 1.0), (0.5, 0.2), (0.5, 0.8))]
+    assert max(lies[0]) <= low, "nothing is left at the feet when it has gone"
+    assert min(lies[1]) >= high, "the top of the head is covered when it has climbed"
+    assert min(lies[2]) >= high and max(lies[3]) <= low, "the feet before the head"
+    up, more, less = map(float, re.search(r"Faces > 0 \? ([\d.]+) \+ ([\d.]+) \* Faces : [\d.]+ \+ ([\d.]+) \* Faces", shader).groups())
+    assert 0.55 <= up <= 0.70 and up + more <= 0.9 and up - less >= 0.4, "the body's own shapes stay readable through it"
+    # EYES AND CRACKS SHINE ON: it reads what the body itself looks like under it.
+    assert "(1 - 0.94 * Shines)" in shader and '"Behind": g.node(unreal.MaterialExpressionSceneColor' in SCRIPT
 
 
 @pytest.mark.parametrize("spec", EMITTERS)
@@ -187,7 +229,7 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     built = re.findall(r'"(\w+)": \("SM_Death_\w+", "(\w+)"\)', SCRIPT)
     assert [(model, sign) for sign, model in re.findall(r"ECataclysmDeathSign::(\w+), TEXT\(\"/Game/Effects/Meshes/SM_Death_(\w+)\.", others)] == built and len(built) == 26
     for name in re.findall(r"Materials/M_Death_(\w+)\.M_Death_\w+\"\);", code):
-        assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
+        assert f'"M_Death_{name}"' in SCRIPT or f'unlit("{name}"' in SCRIPT or f'on_a_body("{name}"' in SCRIPT or f'material("{name}"' in SCRIPT, name
     # WHAT THE GAME SETS ON A BODY the material has.
     told = set(re.findall(r'const FName (\w+)\(TEXT\("\1"\)\);', code))
     assert told - {"Wound"} == set(re.findall(r'"(\w+)": ', SCRIPT[SCRIPT.index("BODY_SCALARS = "):SCRIPT.index("#: The model it is put on")])) - {"Lift"}
@@ -195,6 +237,8 @@ def test_the_game_and_the_script_agree_on_names_and_times():
     assert f"(Now - RimeFrom) / {seconds['RimeClimbs']})" in SCRIPT
     assert f"(Now - RimeEnds) / {seconds['RimeGoes']})" in SCRIPT
     assert f"(Now - RotEnds) / {seconds['RotGoes'].rstrip('0').rstrip('.')})" in SCRIPT
+    assert f"(min(Now, AshEnds) - AshFrom) / {seconds['AshClimbs']})" in SCRIPT
+    assert f"(Now - AshEnds) / {seconds['AshGoes']})" in SCRIPT
     # EVERY SYSTEM IS IN A PICTURE OR BELONGS TO A SKILL, and none that is not made.
     rows = "".join((folder / name).read_text(encoding="utf-8") for name in (*LOOKS, "CataclysmDeathGround.cpp"))
     assert set(re.findall(r'TEXT\("(/Game/[\w/]+)\.NS_', shots + rows)) == {f"{EFFECTS.FOLDER}/{name}" for name in DEATH.SYSTEMS}
@@ -279,10 +323,12 @@ def test_the_slope_of_torn_earth_is_measured_for_every_dot():
     earth = SCRIPT.split('EARTH_SKIN = """')[1].split('"""')[0]
     assert "DDX(High" not in earth and "DDY(High" not in earth
     assert "Highs[Step] = High;" in earth and "(Highs.y - Highs.x) * Ax + (Highs.z - Highs.x) * Bx" in earth
-    # EACH KIND THAT THE GAME ASKS FOR is drawn: 0 a grave, 1 frozen, 2 a heap, 3 hoarfrost, 4 dead ground, 5 a rim alone.
+    # EACH KIND THAT THE GAME ASKS FOR is drawn: 0 a grave, 1 frozen, 2 a heap, 4 dead ground, 5 a rim alone. THREE WAS NEEDLES OF HOARFROST round the
+    # feet of a slowed enemy, which looked like spurs that stood out of it: nothing asks for them and nothing draws them.
     graves = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathGraves.cpp").read_text(encoding="utf-8")
     asked = {float(re.search(rf"{name} = ([\d.]+)f;", graves)[1]) for name in ("IsAHeap", "HasALightInItsCracks", "IsTheRimAlone")}
     assert asked == {2.0, 4.0, 5.0} and "bool Alone = Kind > 4.5" in earth
+    assert "Kind > 2.5" not in earth and "HOARFROST" not in earth
 
 
 def test_the_bell_tolls_through_the_blows_own_angle_as_fast_as_its_rust_falls():
@@ -320,7 +366,7 @@ def test_every_card_takes_its_pictures_while_its_sign_is_there(tmp_path):
 
     shots = (ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmDeathSignShots.cpp").read_text(encoding="utf-8")
     begins = {name: float(at) for at, name in re.findall(r"\{([\d.]+)f, &(\w+)\}", shots)}
-    shown_by = {"bones": "Bones", "rime": "Rime", "linen": "Linen", "rot": "Rot", "poison": "Poisoned", "blood": "Bleeding", "breath": "BreathToThePlayer",
+    shown_by = {"bones": "Bones", "rime": "Rime", "ash": "Ash", "rot": "Rot", "poison": "Poisoned", "blood": "Bleeding", "breath": "BreathToThePlayer",
                 "grave": "GraveAndBurst", "burst": "GraveAndBurst", "soul half": "SoulsHalfOut", "soul": "SoulsFly", "chain": "Dragged", "rope": "Dragged",
                 "cloth": "Cloths"}
     order = sorted(begins.values())

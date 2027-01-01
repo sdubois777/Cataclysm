@@ -73,7 +73,11 @@ public:
 	/** The skill has begun: pieces come up behind the shoulder until `StopRising`. ONCE FOR EACH USE: two may run at once, and the glass is one. */
 	void BeginRising();
 	void StopRising();
-	/** One was loosed. It sets off from behind the shoulder when it was loosed at the user, else from where it is. */
+	/** So many are held back round the user now (`ECataclysmVisualMoment::Gathers`): each that is new comes to a place of its own, and of those that are
+	 *  too many the first fall. With `bLetsGo` every shot that begins from now until the next call is one of them. */
+	void Gather(int32 HowMany, bool bLetsGo = false);
+	/** One was loosed. It sets off from where it was gathered while those are let go (`bLetsGo`), from behind the shoulder when it was loosed at the
+	 *  user, else from where it is. */
 	void Flies(USceneComponent& Shot, bool bFromTheUser);
 	/** One struck this enemy, on its way from there. */
 	void Strikes(AActor& Struck, const FVector& Way);
@@ -98,12 +102,22 @@ public:
 	/** How large they are drawn, of a metre and of the model's width: 72 cm long and 17 to 20 wide. IN AN ENEMY AS LARGE AS IN THE AIR, and 45 cm of it stick out. */
 	static constexpr float DrawnLong = 0.72f;
 	static constexpr float DrawnWide = 0.75f;
+	/** ONE THAT KILLED AND FLIES ON is drawn out of the dead body first, so far and in so long. */
+	static constexpr float PullsOutSeconds = 0.1f;
+	static constexpr double PullsOutCm = 42.0;
+	/** One that struck before it had caught up with its shot comes the rest of the way in so long. */
+	static constexpr float ComesTheRestSeconds = 0.1f;
+	/** The gathered come after a user that turns: in so long two thirds of the way. */
+	static constexpr double GatheredLagsSeconds = 0.18;
 	/** It turns once about its long axis on so much of its way. */
 	static constexpr double TurnsOnceInCm = 800.0;
 
 	/** Read by tests. */
 	bool IsRising() const { return Uses > 0; }
 	int32 WaitingNow() const { return Waiting.Num(); }
+	int32 GatheredNow() const { return Gathered.Num(); }
+	/** Where the gathered are drawn, those that are drawn yet. */
+	TArray<FTransform> GatheredAt() const;
 	int32 FlashesNow() const { return Flashes.Num(); }
 	int32 FlyingNow() const { return Flying.Num(); }
 	int32 StuckNow() const { return Stuck.Num(); }
@@ -137,6 +151,20 @@ private:
 		FVector Was = FVector::ZeroVector;
 		FVector Way = FVector::ForwardVector;
 		bool bStruck = false;
+		/** It is drawn out of a body it killed before it sets off. */
+		bool bPullsOut = false;
+		/** How much larger it was where it came from. */
+		float Big = 1.0f;
+		/** How it was drawn last. */
+		FQuat Lies = FQuat::Identity;
+	};
+	/** One that is held back round the user. ITS PLACE is one of those in the file, until it is loosed. */
+	struct FGathered
+	{
+		int32 Number = 0;
+		int32 Place = 0;
+		double From = 0.0;
+		TOptional<FTransform> Was;
 	};
 	struct FStuck
 	{
@@ -155,6 +183,8 @@ private:
 		double FloorCm = 0.0;
 		/** Where it was last seen, for the moment its body is gone. */
 		FTransform Seen;
+		/** Where it was drawn as its blow fell, when its shot was far ahead of it. */
+		TOptional<FTransform> ComesFrom;
 	};
 	struct FLoose
 	{
@@ -187,6 +217,9 @@ private:
 	/** One more is drawn this frame. `Moved` is how far it has come since the frame before: without it whatever is fast leaves a smear behind it. */
 	void Write(const FVector& At, const FVector& Moved, const FQuat& Lay, float Long, float Wide, int32 Number, float Stick = 0.0f, float Flash = 0.0f, float SeeThrough = 0.0f);
 	void ShowTheWaiting(double Now);
+	void ShowTheGathered(double Now, float DeltaSeconds);
+	/** THE ONE IN THE BODY IS THE ONE THAT FLIES ON: it is taken out of it. */
+	void PullOutOfTheDead(FFlying& One, double Now);
 	void ShowTheFlying(double Now);
 	void ShowTheStuck(double Now);
 	void ShowTheLoose(double Now, float DeltaSeconds);
@@ -204,6 +237,11 @@ private:
 	TArray<FFlash> Flashes;
 	/** THE FIRST GOES FIRST. */
 	TArray<FWaiting> Waiting;
+	TArray<FGathered> Gathered;
+	/** Whether they are let go now (`FCataclysmVisualPlace::bLetsGo`), so that a shot which begins is one of them. */
+	bool bLetsThemGo = false;
+	/** Which way the gathered are turned, in degrees: after the user, a little late. */
+	double GatheredYaw = 0.0;
 	/** How many uses of the skill run now. */
 	int32 Uses = 0;
 	double ThrewAt = -1.0;

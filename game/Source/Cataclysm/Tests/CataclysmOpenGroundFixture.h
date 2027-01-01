@@ -20,6 +20,8 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmFloorWay.h"
+#include "Dungeon/CataclysmGroundSolid.h"
 #include "Engine/World.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Player/CataclysmPlayerController.h"
@@ -41,6 +43,54 @@ namespace CataclysmOpenGroundFixture
 		Request.bBossRoom = bBossRoom;
 		Request.bExitAlongTheWalk = true;
 		return FCataclysmFloorGenerator::Generate(Request);
+	}
+
+	/**
+	 * At how many places the wagon of Supply Lines would stand in something solid, for it rolls itself and waits before what is solid: three balls of 80 cm along its
+	 * 3.5 m, as `ACataclysmSupplyWagon::IsFreeAt` asks. `Left` is the plan with the cells closed that are stood on, `Ways` the ways it may take.
+	 */
+	inline int32 PlacesWhereAWagonStops(const FCataclysmFloorPlan& Left, TConstArrayView<FCataclysmWayFound> Ways, TConstArrayView<const FCataclysmGroundSolid*> Solids, FString& First)
+	{
+		constexpr double Cell = FCataclysmFloorGenerator::CellSizeCm;
+		const FVector2D Corner(Left.Width * Cell * 0.5, Left.Height * Cell * 0.5);
+		int32 Stops = 0;
+		for (const FCataclysmWayFound& Way : Ways)
+		{
+			for (int32 Index = 1; Index < Way.Points.Num(); ++Index)
+			{
+				const FVector2D From = (Way.Points[Index - 1] + FVector2D(0.5, 0.5)) * Cell - Corner, To = (Way.Points[Index] + FVector2D(0.5, 0.5)) * Cell - Corner;
+				const double Long = (To - From).Size();
+				const FVector2D Ahead = (To - From) * (1.0 / FMath::Max(Long, 1.0));
+				for (double At = 0.0; At < Long; At += 50.0)
+				{
+					for (const double Off : {-95.0, 0.0, 135.0})
+					{
+						const FVector2D Ball = From + Ahead * (At + Off);
+						for (const FCataclysmGroundSolid* const Solid : Solids)
+						{
+							const FVector In = FRotator(0.0, -Solid->YawDegrees, 0.0).RotateVector(FVector(Ball.X - Solid->Foot.X, Ball.Y - Solid->Foot.Y, 0.0));
+							if (Solid->Size.Z > 15.0 && FMath::Abs(In.X) < Solid->Size.X * 0.5 + 80.0 && FMath::Abs(In.Y) < Solid->Size.Y * 0.5 + 80.0)
+							{
+								++Stops;
+								First = First.IsEmpty() ? FString::Printf(TEXT("at cell (%d, %d)"), FMath::FloorToInt32((Ball.X + Corner.X) / Cell), FMath::FloorToInt32((Ball.Y + Corner.Y) / Cell)) : First;
+							}
+						}
+					}
+				}
+			}
+		}
+		return Stops;
+	}
+
+	/** Whether there are such ways and each of them ends at the stairs. */
+	inline bool ReachesTheStairs(const FCataclysmFloorPlan& Left, TConstArrayView<FCataclysmWayFound> Ways)
+	{
+		bool bAll = !Ways.IsEmpty();
+		for (const FCataclysmWayFound& Way : Ways)
+		{
+			bAll = bAll && !Way.Points.IsEmpty() && (Way.Points.Last() - FVector2D(Left.Exit.X, Left.Exit.Y)).Size() <= 1.5;
+		}
+		return bAll;
 	}
 
 	/** Whether the cell and the eight round it are all walked on: a circle of 12 m. */

@@ -6,7 +6,6 @@
 
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
-#include "AbilitySystem/CataclysmDeathWorn.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
@@ -193,22 +192,17 @@ namespace CataclysmDeathSignShots
 		}
 	}
 
-	void Linen(FStage& Stage)
+	void Ash(FStage& Stage)
 	{
-		ACataclysmDeathWorn* Worn = ACataclysmDeathWorn::In(Stage.World.Get());
 		for (const int32 Which : Both)
 		{
-			const ACharacter* One = Enemy(Stage, Which);
-			if (One && Worn)
+			ACharacter* One = Enemy(Stage, Which);
+			if (One && !FCataclysmDeathSigns::Ash(*One->GetMesh(), 1.6f))
 			{
-				Worn->PutLinenOn(*One, 1.9f);
+				UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: nothing was shown of Death's ash"));
 			}
 		}
-		if (!Worn || !Worn->Linen())
-		{
-			UE_LOG(LogCataclysm, Error, TEXT("MODEL LOOKS: nothing was shown of Death's linen"));
-		}
-		SayBoth(Stage, TEXT("linen"));
+		SayBoth(Stage, TEXT("ash"));
 	}
 
 	void Rot(FStage& Stage)
@@ -381,10 +375,10 @@ namespace CataclysmDeathSignShots
 		Stage.SayWhere(TEXT("cloth_rises"), Asks[1].At - FVector(130.0, 130.0, 0.0), Asks[1].At + FVector(130.0, 130.0, 180.0));
 	}
 
-	/** One look that stays, so that a strike of which every sign hangs in `ACataclysmDeathWorn` has something to count by. */
+	/** One look that stays, so that a strike of which every sign lies on a body has something to count by. */
 	TWeakObjectPtr<ACataclysmModelLook> CountsBy;
 
-	/** What a ring of bones and Pall of Ending would cost together: twelve bones, rime, rot and linen on all of the staged. */
+	/** What a ring of bones and Pall of Ending would cost together: twelve bones, and rime, rot and ash on all of the staged. */
 	void Costliest(FStage& Stage)
 	{
 		TArray<FCataclysmDeathSignAsk> Asks;
@@ -396,48 +390,39 @@ namespace CataclysmDeathSignShots
 		}
 		CountsBy = FCataclysmDeathSigns::Show(*Stage.Player, Asks);
 		Stage.Expect(CountsBy.Get(), TEXT("Death's bones"));
-		ACataclysmDeathWorn* Worn = ACataclysmDeathWorn::In(Stage.World.Get());
 		for (int32 Which = 0; Which < Stage.Staged.Num(); ++Which)
 		{
 			if (ACharacter* One = Enemy(Stage, Which))
 			{
 				FCataclysmDeathSigns::Rime(*One->GetMesh(), 0.52f, 0.0f);
 				FCataclysmDeathSigns::Rot(*One->GetMesh(), One->GetActorLocation(), 30.0f, 0.0f);
-				if (Worn)
-				{
-					// LONGER THAN THE RUN and not for as long as it is weakened, which it is not.
-					Worn->PutLinenOn(*One, 60.0f);
-				}
+				FCataclysmDeathSigns::Ash(*One->GetMesh(), 0.0f);
 			}
 		}
 	}
 
-	/** What Pall of Ending and the slows leave on an enemy. THE TWO ARE TIMED APART, and with the twelfth so is what moving all of them takes. */
+	/** What Pall of Ending and the slows leave on an enemy. THE TWO ARE TIMED APART. */
 	ACataclysmModelLook* OnOneBody(FStage& Stage, AActor& Body)
 	{
 		static double RimeMs = 0.0;
-		static double LinenMs = 0.0;
+		static double AshMs = 0.0;
 		static int32 Many = 0;
 		const ACharacter* One = Cast<ACharacter>(&Body);
-		ACataclysmDeathWorn* Worn = ACataclysmDeathWorn::In(Stage.World.Get());
-		if (!One || !Worn)
+		if (!One)
 		{
 			return nullptr;
 		}
 		const double Begins = FPlatformTime::Seconds();
 		FCataclysmDeathSigns::Rime(*One->GetMesh(), 0.52f, 0.8f);
 		const double Between = FPlatformTime::Seconds();
-		Worn->PutLinenOn(*One, 0.8f);
+		FCataclysmDeathSigns::Ash(*One->GetMesh(), 0.8f);
 		const double Ends = FPlatformTime::Seconds();
 		RimeMs += (Between - Begins) * 1000.0;
-		LinenMs += (Ends - Between) * 1000.0;
+		AshMs += (Ends - Between) * 1000.0;
 		if (++Many == ACataclysmModelLook::MostEnemies)
 		{
-			Worn->Tick(0.0f);
-			UE_LOG(LogCataclysm, Display,
-				   TEXT("MODEL LOOKS COST: of one strike on twelve, rime with hoarfrost %.3f ms and linen %.3f ms; to move the %d strips and patches once took %.3f ms"),
-				   RimeMs, LinenMs, Worn->Moving(), (FPlatformTime::Seconds() - Ends) * 1000.0);
-			RimeMs = LinenMs = 0.0;
+			UE_LOG(LogCataclysm, Display, TEXT("MODEL LOOKS COST: of one strike on twelve, rime %.3f ms and ash %.3f ms"), RimeMs, AshMs);
+			RimeMs = AshMs = 0.0;
 			Many = 0;
 		}
 		return CountsBy.Get();
@@ -445,18 +430,18 @@ namespace CataclysmDeathSignShots
 
 	TArray<FString> Files()
 	{
-		TArray<FString> All = FCataclysmDeathSigns::FilesOf({ECataclysmDeathSign::Bones, ECataclysmDeathSign::Linen, ECataclysmDeathSign::Cloth,
+		TArray<FString> All = FCataclysmDeathSigns::FilesOf({ECataclysmDeathSign::Bones, ECataclysmDeathSign::Cloth,
 															 ECataclysmDeathSign::Chain, ECataclysmDeathSign::Earth, ECataclysmDeathSign::Soul});
 		All.Append({FCataclysmDeathSigns::BodyMaterial, FCataclysmDeathSigns::SoulMaterial, Poison, Blood, Breath, Earth, RimeOff, Burst, BonesFloor});
 		return All;
 	}
 
-	const FMoment Moments[] = {{0.3f, &Bones}, {2.1f, &Rime}, {3.8f, &RimeCracksOff}, {4.6f, &Linen}, {6.8f, &Rot},
+	const FMoment Moments[] = {{0.3f, &Bones}, {2.1f, &Rime}, {3.8f, &RimeCracksOff}, {4.6f, &Ash}, {6.8f, &Rot},
 							   {9.0f, &Poisoned}, {11.5f, &Bleeding}, {14.0f, &BreathToThePlayer}, {15.0f, &GraveAndBurst}, {17.1f, &SoulsHalfOut},
 							   {19.2f, &SoulsFly}, {20.8f, &Dragged}, {22.8f, &Cloths}};
 
-	const FAdds Deaths(FList{TEXT("Death"), &Files, Moments, 24.6f, &Costliest, TEXT("twelve bones, and rime, rot and linen on every body"),
-								  &OnOneBody, TEXT("rime with hoarfrost, and linen on both arms"), &WhoStandsAt});
+	const FAdds Deaths(FList{TEXT("Death"), &Files, Moments, 24.6f, &Costliest, TEXT("twelve bones, and rime, rot and ash on every body"),
+								  &OnOneBody, TEXT("rime and ash"), &WhoStandsAt});
 }
 
 #endif // !UE_BUILD_SHIPPING

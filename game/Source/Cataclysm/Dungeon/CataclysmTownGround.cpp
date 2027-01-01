@@ -2,21 +2,13 @@
 
 #include "Dungeon/CataclysmTownGround.h"
 
-#include "AI/NavigationSystemBase.h"
 #include "Cataclysm.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/PostProcessComponent.h"
-#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmTownPieces.h"
 #include "Dungeon/CataclysmTownSoil.h"
 #include "Dungeon/CataclysmTownSown.h"
-#include "Engine/DirectionalLight.h"
-#include "Engine/ExponentialHeightFog.h"
-#include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -30,32 +22,6 @@ namespace CataclysmTownGround
 {
 	/** The town's light, the same for every town that stands. */
 	FCataclysmTownLight GTownLight;
-
-	/** The level's own light, as it was before the first town's: what is put back when its last town goes. */
-	struct FTownLevelSun
-	{
-		TWeakObjectPtr<ADirectionalLight> Sun;
-		FRotator Turn = FRotator::ZeroRotator;
-		float Intensity = 0.0f;
-		FLinearColor Colour = FLinearColor::White;
-	};
-	struct FTownLevelSky
-	{
-		TWeakObjectPtr<ASkyLight> Sky;
-		float Intensity = 0.0f;
-		FLinearColor Colour = FLinearColor::White;
-	};
-	struct FTownLevelFog
-	{
-		TWeakObjectPtr<AExponentialHeightFog> Fog;
-		bool bSeen = true;
-	};
-	TArray<FTownLevelSun> GTownLevelSuns;
-	TArray<FTownLevelSky> GTownLevelSkies;
-	TArray<FTownLevelFog> GTownLevelFogs;
-
-	/** Where the sun's light goes: down, away from the camera and to the right, so shadows lie beside what stands. */
-	const FVector SunGoes(0.24, 0.62, -0.75);
 
 	/** How far the bottom of the depth reaches past the floor. */
 	constexpr float DepthRoomCm = 9000.0f;
@@ -116,21 +82,7 @@ ACataclysmTownGround::ACataclysmTownGround()
 {
 	// ONLY TO TELL THE EYES where the player is.
 	PrimaryActorTick.bCanEverTick = true;
-	const auto Unseen = [this](const TCHAR* Name, const FName& Profile)
-	{
-		UInstancedStaticMeshComponent* const Made = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
-		Made->SetupAttachment(GetRootComponent());
-		Made->SetMobility(PiecesMobility);
-		Made->SetVisibility(false);
-		Made->SetCastShadow(false);
-		Made->SetCollisionProfileName(Profile);
-		// TOLD TO THE NAVIGATION, unlike the edge and the other solids: these stand on ground that is walked on.
-		Made->SetCanEverAffectNavigation(true);
-		Made->SetStaticMesh(Solids->GetStaticMesh());
-		return Made;
-	};
-	HighStops = Unseen(TEXT("HighStops"), TEXT("BlockAll"));
-	LowStops = Unseen(TEXT("LowStops"), EdgeProfile);
+	MakeTheStops();
 }
 
 void ACataclysmTownGround::Tick(float Seconds)
@@ -163,7 +115,7 @@ void ACataclysmTownGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Place
 	for (const FCataclysmTownSolid& Solid : Standing.Blocked)
 	{
 		// WHAT IS LOW OR STANDS ON WALKED GROUND has blocks of its own: `PutUpThePieces`.
-		if (!Solid.bOnWalkedGround && Solid.Size.Z >= FCataclysmTownSolid::ShotsPassBelowCm)
+		if (!Solid.IsAStopOfItsOwn())
 		{
 			Places.Stop(Solid);
 		}
@@ -172,24 +124,12 @@ void ACataclysmTownGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Place
 
 void ACataclysmTownGround::PutUpThePieces()
 {
-	// WHAT STOPS ONE where one walks, and what is so low that a shot passes it.
-	TArray<FTransform> High, Low;
+	TArray<const FCataclysmGroundSolid*> Blocked;
 	for (const FCataclysmTownSolid& Solid : Standing.Blocked)
 	{
-		const bool bLow = Solid.Size.Z < FCataclysmTownSolid::ShotsPassBelowCm;
-		if (bLow || Solid.bOnWalkedGround)
-		{
-			// A BODY STEPS ONTO WHAT IS LOWER THAN 45 CM: what stops it is never lower than a wall, and a shot passes `LowStops` whatever its height.
-			const FVector Size(Solid.Size.X, Solid.Size.Y, bLow ? FCataclysmTownSolid::LowStopsAreCm : Solid.Size.Z);
-			(bLow ? Low : High).Add(FTransform(FRotator(0.0, Solid.YawDegrees, 0.0), Solid.Foot + FVector(0.0, 0.0, Size.Z * 0.5), Size / UnitCm));
-		}
+		Blocked.Add(&Solid);
 	}
-	HighStops->ClearInstances();
-	LowStops->ClearInstances();
-	HighStops->AddInstances(High, /*bShouldReturnIndices=*/false);
-	LowStops->AddInstances(Low, /*bShouldReturnIndices=*/false);
-	FNavigationSystem::UpdateComponentData(*HighStops);
-	FNavigationSystem::UpdateComponentData(*LowStops);
+	PutUpTheStops(Blocked);
 
 	const TConstArrayView<FCataclysmTownPieceRow> Rows = CataclysmTownPieces::All();
 	TArray<TArray<FTransform>> Places;
@@ -198,61 +138,36 @@ void ACataclysmTownGround::PutUpThePieces()
 	{
 		Places[One.Row].Add(One.Place);
 	}
-	PieceParts.SetNum(Rows.Num());
 	PlayersPlace = CataclysmTownPieces::PlaceCollection();
+	const int32 Missing = PutUpTheRows(Places, [this, &Rows](int32 Row) -> UInstancedStaticMeshComponent*
+	{
+		UStaticMesh* const Model = CataclysmTownPieces::ModelOf(Rows[Row]);
+		if (!Model)
+		{
+			return nullptr;
+		}
+		const ECataclysmTownPieceKind Kind = Rows[Row].Kind;
+		const bool bFlat = Kind == ECataclysmTownPieceKind::GrowthOnGround || Kind == ECataclysmTownPieceKind::GrowthOnWall || Kind == ECataclysmTownPieceKind::Slime;
+		const bool bSmall = bFlat || Kind == ECataclysmTownPieceKind::Sac || Kind == ECataclysmTownPieceKind::Drum || Kind == ECataclysmTownPieceKind::Small || Kind == ECataclysmTownPieceKind::OnRuinFloor;
+		const bool bBelow = Kind == ECataclysmTownPieceKind::City || Kind == ECataclysmTownPieceKind::ArmToCity || Kind == ECataclysmTownPieceKind::Sunken || Kind == ECataclysmTownPieceKind::FountainEye;
+		UInstancedStaticMeshComponent* const Part = MakeARow(FString::Printf(TEXT("Town_%s"), Rows[Row].Name), Model, !bSmall && !bBelow, bSmall ? SownDrawnToCm : 0);
+		// ITS MATERIAL HAS TO KNOW HOW HIGH THE FLOOR LIES: below it everything fades into the depth.
+		TObjectPtr<UMaterialInstanceDynamic>& Look = PieceLooks.FindOrAdd(static_cast<uint8>(Rows[Row].Look));
+		if (!Look && Model->GetMaterial(0))
+		{
+			Look = UMaterialInstanceDynamic::Create(Model->GetMaterial(0), this);
+			Look->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(GetActorLocation().Z));
+		}
+		if (Look)
+		{
+			Part->SetMaterial(0, Look);
+		}
+		return Part;
+	});
 	PieceTriangles = 0;
-	int32 Missing = 0;
 	for (int32 Row = 0; Row < Rows.Num(); ++Row)
 	{
-		UInstancedStaticMeshComponent* Part = PieceParts[Row];
-		if (Part)
-		{
-			Part->ClearInstances();
-		}
-		if (Places[Row].IsEmpty())
-		{
-			continue;
-		}
-		if (!Part)
-		{
-			UStaticMesh* const Model = CataclysmTownPieces::ModelOf(Rows[Row]);
-			if (!Model)
-			{
-				++Missing;
-				continue;
-			}
-			Part = NewObject<UInstancedStaticMeshComponent>(this, FName(*FString::Printf(TEXT("Town_%s"), Rows[Row].Name)));
-			Part->SetMobility(PiecesMobility);
-			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Part->SetCanEverAffectNavigation(false);
-			Part->SetStaticMesh(Model);
-			Part->SetupAttachment(GetRootComponent());
-			// ITS MATERIAL HAS TO KNOW HOW HIGH THE FLOOR LIES: below it everything fades into the depth.
-			TObjectPtr<UMaterialInstanceDynamic>& Look = PieceLooks.FindOrAdd(static_cast<uint8>(Rows[Row].Look));
-			if (!Look && Model->GetMaterial(0))
-			{
-				Look = UMaterialInstanceDynamic::Create(Model->GetMaterial(0), this);
-				Look->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(GetActorLocation().Z));
-			}
-			if (Look)
-			{
-				Part->SetMaterial(0, Look);
-			}
-			const ECataclysmTownPieceKind Kind = Rows[Row].Kind;
-			const bool bFlat = Kind == ECataclysmTownPieceKind::GrowthOnGround || Kind == ECataclysmTownPieceKind::GrowthOnWall || Kind == ECataclysmTownPieceKind::Slime;
-			const bool bSmall = bFlat || Kind == ECataclysmTownPieceKind::Sac || Kind == ECataclysmTownPieceKind::Drum || Kind == ECataclysmTownPieceKind::Small || Kind == ECataclysmTownPieceKind::OnRuinFloor;
-			const bool bBelow = Kind == ECataclysmTownPieceKind::City || Kind == ECataclysmTownPieceKind::ArmToCity || Kind == ECataclysmTownPieceKind::Sunken || Kind == ECataclysmTownPieceKind::FountainEye;
-			Part->SetCastShadow(!bSmall && !bBelow);
-			if (bSmall)
-			{
-				Part->SetCullDistances(SownDrawnToCm, SownDrawnToCm);
-			}
-			AddInstanceComponent(Part);
-			Part->RegisterComponent();
-			PieceParts[Row] = Part;
-		}
-		Part->AddInstances(Places[Row], /*bShouldReturnIndices=*/false);
-		PieceTriangles += static_cast<int64>(Places[Row].Num()) * Rows[Row].Triangles;
+		PieceTriangles += PieceParts[Row] ? static_cast<int64>(Places[Row].Num()) * Rows[Row].Triangles : 0;
 	}
 	if (Missing > 0)
 	{
@@ -294,23 +209,6 @@ int32 ACataclysmTownGround::PiecesUp() const
 		Count += Part ? Part->GetInstanceCount() : 0;
 	}
 	return Count;
-}
-
-UStaticMeshComponent* ACataclysmTownGround::Stand(UStaticMesh* Model, UMaterialInterface* Look, const FVector& At, const FVector& Size, bool bCastsShadow)
-{
-	UStaticMeshComponent* const Part = NewObject<UStaticMeshComponent>(this);
-	Part->SetMobility(PiecesMobility);
-	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Part->SetCanEverAffectNavigation(false);
-	Part->SetStaticMesh(Model);
-	Part->SetMaterial(0, Look);
-	Part->SetCastShadow(bCastsShadow);
-	Part->SetupAttachment(GetRootComponent());
-	Part->SetRelativeLocation(At);
-	Part->SetRelativeScale3D(Size);
-	AddInstanceComponent(Part);
-	Part->RegisterComponent();
-	return Part;
 }
 
 void ACataclysmTownGround::RaiseMore(const FCataclysmFloorPlan& Plan)
@@ -357,8 +255,8 @@ void ACataclysmTownGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 	Soil.MakeTorn(Hanging);
 	const double Shaped = FPlatformTime::Seconds();
 	TArray<UStaticMesh*> Levels, Hangings;
-	FCataclysmTownSoil::Build(this, Level, Looks[0], Levels);
-	FCataclysmTownSoil::Build(this, Hanging, Looks[1], Hangings);
+	BuildModels(this, Level, Looks[0], Levels);
+	BuildModels(this, Hanging, Looks[1], Hangings);
 	const double Built = FPlatformTime::Seconds();
 	const FVector Corner = FromTheMiddle(Plan, 0.0, 0.0);
 	for (UStaticMesh* const Model : Levels)
@@ -386,7 +284,11 @@ void ACataclysmTownGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 		Bottom.Add(Stand(Plane, Looks[2], FVector(0.0, 0.0, -DepthBelowCm), FVector((Plan.Width * Cell + 2.0 * CataclysmTownGround::DepthRoomCm) / 100.0, (Plan.Height * Cell + 2.0 * CataclysmTownGround::DepthRoomCm) / 100.0, 1.0), false));
 	}
 	const double Stood = FPlatformTime::Seconds();
-	Sow(FCataclysmTownSown::Of(Layout, Soil, Standing.Blocked, Corner), Corner);
+	const FCataclysmTownSown Sown = FCataclysmTownSown::Of(Layout, Soil, Standing.Blocked, Corner);
+	// THE CLODS ARE THE TORN SIDE'S LEDGES, and are seen as far as that is. None of it throws a shadow.
+	const FString Said = Sow(Sown.Places, Corner, [](int32 Kind, int32 Form, FMeshDescription& Into) { FCataclysmTownSown::Shape(static_cast<ECataclysmTownSown>(Kind), Form, Into); },
+							 [](int32 Kind) { return FSownSeen{static_cast<ECataclysmTownSown>(Kind) == ECataclysmTownSown::Clod ? 0 : SownDrawnToCm, false}; });
+	UE_LOG(LogCataclysm, Log, TEXT("Town: sown, in the order tufts, stones, loose paving stones, slates, clods, drifting stones, dust:%s"), *Said);
 	const double Scattered = FPlatformTime::Seconds();
 	PutUpThePieces();
 	const double Furnished = FPlatformTime::Seconds();
@@ -399,82 +301,12 @@ void ACataclysmTownGround::RaiseMore(const FCataclysmFloorPlan& Plan)
 		Looks[1]->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(GetActorLocation().Z));
 	}
 	SoilTriangles = Soil.GroundTriangles + Soil.TornTriangles;
-	PutUpTheLight(*GetWorld());
+	PutUpTheLight(CataclysmTownGround::GTownLight);
 	const double Ended = FPlatformTime::Seconds();
 	RaisedMs = static_cast<float>((Ended - Began) * 1000.0);
 	UE_LOG(LogCataclysm, Log, TEXT("Town: the ground raised in %.0f ms: files %.0f, fields %.0f, shapes %.0f, models %.0f, put up %.0f, sown %.0f, pieces %.0f, pictures and light %.0f; %d pieces; %lld triangles of ground in %d models, %lld of the torn side in %d; %d points of gaps closed, %d of scraps taken away"),
 		   RaisedMs, (Loaded - Began) * 1000.0, (Worked - Loaded) * 1000.0, (Shaped - Worked) * 1000.0, (Built - Shaped) * 1000.0, (Stood - Built) * 1000.0, (Scattered - Stood) * 1000.0, (Furnished - Scattered) * 1000.0, (Ended - Furnished) * 1000.0, PiecesUp(), Soil.GroundTriangles, Grounds.Num(),
 		   Soil.TornTriangles, Sides.Num(), Soil.Closed, Soil.TakenAway);
-}
-
-void ACataclysmTownGround::Sow(const FCataclysmTownSown& Sown, const FVector& Corner)
-{
-	for (UInstancedStaticMeshComponent* const Old : SownParts)
-	{
-		if (Old)
-		{
-			Old->DestroyComponent();
-		}
-	}
-	SownParts.Reset();
-	SownKinds.Reset();
-	if (SownModels.IsEmpty())
-	{
-		TArray<TUniquePtr<FMeshDescription>> Shapes;
-		for (int32 Kind = 0; Kind < FCataclysmTownSown::Kinds; ++Kind)
-		{
-			for (int32 Form = 0; Form < FCataclysmTownSown::FormsOf(static_cast<ECataclysmTownSown>(Kind)); ++Form)
-			{
-				FCataclysmTownSown::Shape(static_cast<ECataclysmTownSown>(Kind), Form, *Shapes.Add_GetRef(MakeUnique<FMeshDescription>()));
-			}
-		}
-		TArray<UStaticMesh*> Made;
-		FCataclysmTownSoil::Build(this, Shapes, nullptr, Made);
-		for (UStaticMesh* const One : Made)
-		{
-			SownModels.Add(One);
-		}
-	}
-	FString Said;
-	int32 Model = 0;
-	for (int32 Kind = 0; Kind < FCataclysmTownSown::Kinds; ++Kind)
-	{
-		const ECataclysmTownSown What = static_cast<ECataclysmTownSown>(Kind);
-		for (const TArray<FTransform>& Places : Sown.Places[Kind])
-		{
-			UStaticMesh* const Its = SownModels[Model++];
-			if (Places.IsEmpty() || !SownLooks[Kind])
-			{
-				continue;
-			}
-			UInstancedStaticMeshComponent* const Part = NewObject<UInstancedStaticMeshComponent>(this);
-			Part->SetMobility(PiecesMobility);
-			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Part->SetCanEverAffectNavigation(false);
-			Part->SetStaticMesh(Its);
-			Part->SetMaterial(0, SownLooks[Kind]);
-			// NONE THROWS A SHADOW: most are smaller than a hand, and what drifts would draw its shadow anew in every frame.
-			Part->SetCastShadow(false);
-			if (What != ECataclysmTownSown::Clod)
-			{
-				Part->SetCullDistances(0, SownDrawnToCm);
-			}
-			Part->InstancingRandomSeed = Model;
-			Part->SetupAttachment(GetRootComponent());
-			Part->SetRelativeLocation(Corner);
-			Part->AddInstances(Places, /*bShouldReturnIndices=*/false, /*bWorldSpace=*/false);
-			AddInstanceComponent(Part);
-			Part->RegisterComponent();
-			SownParts.Add(Part);
-			SownKinds.Add(static_cast<uint8>(Kind));
-		}
-		if (UMaterialInstanceDynamic* const Own = Cast<UMaterialInstanceDynamic>(SownLooks[Kind]))
-		{
-			Own->SetScalarParameterValue(TEXT("FloorAt"), static_cast<float>(GetActorLocation().Z));
-		}
-		Said += FString::Printf(TEXT(" %d"), Sown.CountOf(What));
-	}
-	UE_LOG(LogCataclysm, Log, TEXT("Town: sown, in the order tufts, stones, loose paving stones, slates, clods, drifting stones, dust:%s"), *Said);
 }
 
 bool ACataclysmTownGround::IsSown(const UInstancedStaticMeshComponent& Part) const
@@ -503,122 +335,6 @@ void ACataclysmTownGround::SetTheLight(UWorld* World, const FCataclysmTownLight&
 	}
 	for (TActorIterator<ACataclysmTownGround> Town(World); Town; ++Town)
 	{
-		Town->PutUpTheLight(*World);
+		Town->PutUpTheLight(CataclysmTownGround::GTownLight);
 	}
-}
-
-void ACataclysmTownGround::PutUpTheLight(UWorld& World)
-{
-	using namespace CataclysmTownGround;
-	const FCataclysmTownLight& Light = GTownLight;
-	// WHAT IS LEFT OF A LEVEL THAT IS GONE is forgotten, and what a level's light was is remembered once for the level, before it is changed:
-	// a second town would else remember the first one's.
-	GTownLevelSuns.RemoveAll([](const FTownLevelSun& Kept) { return !Kept.Sun.IsValid(); });
-	GTownLevelSkies.RemoveAll([](const FTownLevelSky& Kept) { return !Kept.Sky.IsValid(); });
-	GTownLevelFogs.RemoveAll([](const FTownLevelFog& Kept) { return !Kept.Fog.IsValid(); });
-	for (TActorIterator<ADirectionalLight> Sun(&World); Sun; ++Sun)
-	{
-		const ADirectionalLight* const Level = *Sun;
-		if (!GTownLevelSuns.ContainsByPredicate([Level](const FTownLevelSun& Kept) { return Kept.Sun.Get() == Level; }))
-		{
-			GTownLevelSuns.Add({*Sun, Sun->GetActorRotation(), Sun->GetLightComponent()->Intensity, Sun->GetLightComponent()->GetLightColor()});
-		}
-		Sun->SetActorRotation(SunGoes.Rotation());
-		Sun->GetLightComponent()->SetIntensity(Light.Sun);
-		Sun->GetLightComponent()->SetLightColor(Light.SunColour);
-	}
-	for (TActorIterator<ASkyLight> Sky(&World); Sky; ++Sky)
-	{
-		const ASkyLight* const Level = *Sky;
-		if (!GTownLevelSkies.ContainsByPredicate([Level](const FTownLevelSky& Kept) { return Kept.Sky.Get() == Level; }))
-		{
-			GTownLevelSkies.Add({*Sky, Sky->GetLightComponent()->Intensity, Sky->GetLightComponent()->GetLightColor()});
-		}
-		Sky->GetLightComponent()->SetIntensity(Light.Sky);
-		Sky->GetLightComponent()->SetLightColor(Light.SkyColour);
-	}
-	// THE LEVEL'S FOG would lie grey over the depth, whose own haze is in its material.
-	for (TActorIterator<AExponentialHeightFog> Fog(&World); Fog; ++Fog)
-	{
-		if (UExponentialHeightFogComponent* const Own = Fog->GetComponent())
-		{
-			const AExponentialHeightFog* const Level = *Fog;
-			if (!GTownLevelFogs.ContainsByPredicate([Level](const FTownLevelFog& Kept) { return Kept.Fog.Get() == Level; }))
-			{
-				GTownLevelFogs.Add({*Fog, Own->IsVisible()});
-			}
-			Own->SetVisibility(false);
-		}
-	}
-	if (!Shade)
-	{
-		Shade = NewObject<UPostProcessComponent>(this);
-		Shade->bUnbound = true;
-		Shade->Settings.bOverride_LumenSkylightLeaking = true;
-		Shade->Settings.bOverride_LumenFullSkylightLeakingDistance = true;
-		// WHERE TWO THINGS TOUCH it stays dark: the share is whole only from a metre and a half on.
-		Shade->Settings.LumenFullSkylightLeakingDistance = 150.0f;
-		Shade->SetupAttachment(GetRootComponent());
-		Shade->RegisterComponent();
-	}
-	Shade->Settings.LumenSkylightLeaking = Light.IntoTheShade;
-}
-
-void ACataclysmTownGround::PutTheLevelsLightBack()
-{
-	using namespace CataclysmTownGround;
-	if (Shade)
-	{
-		Shade->DestroyComponent();
-		Shade = nullptr;
-	}
-	UWorld* const World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-	for (TActorIterator<ACataclysmTownGround> Town(World); Town; ++Town)
-	{
-		if (*Town != this && !Town->IsActorBeingDestroyed())
-		{
-			// ANOTHER TOWN STANDS HERE, and the light is its too.
-			return;
-		}
-	}
-	GTownLevelSuns.RemoveAll([World](const FTownLevelSun& Kept)
-	{
-		ADirectionalLight* const Sun = Kept.Sun.Get();
-		if (Sun && Sun->GetWorld() == World)
-		{
-			Sun->SetActorRotation(Kept.Turn);
-			Sun->GetLightComponent()->SetIntensity(Kept.Intensity);
-			Sun->GetLightComponent()->SetLightColor(Kept.Colour);
-		}
-		return !Sun || Sun->GetWorld() == World;
-	});
-	GTownLevelSkies.RemoveAll([World](const FTownLevelSky& Kept)
-	{
-		ASkyLight* const Sky = Kept.Sky.Get();
-		if (Sky && Sky->GetWorld() == World)
-		{
-			Sky->GetLightComponent()->SetIntensity(Kept.Intensity);
-			Sky->GetLightComponent()->SetLightColor(Kept.Colour);
-		}
-		return !Sky || Sky->GetWorld() == World;
-	});
-	GTownLevelFogs.RemoveAll([World](const FTownLevelFog& Kept)
-	{
-		AExponentialHeightFog* const Fog = Kept.Fog.Get();
-		if (Fog && Fog->GetWorld() == World)
-		{
-			Fog->GetComponent()->SetVisibility(Kept.bSeen);
-		}
-		return !Fog || Fog->GetWorld() == World;
-	});
-}
-
-void ACataclysmTownGround::Destroyed()
-{
-	PutTheLevelsLightBack();
-	Super::Destroyed();
 }

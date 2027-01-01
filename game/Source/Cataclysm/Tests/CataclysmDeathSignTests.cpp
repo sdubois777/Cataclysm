@@ -20,10 +20,11 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/UObjectIterator.h"
 
 /**
  * Death's signs, 2026-12-23. How they look is judged in pictures. HERE: that bones run level from one place to the other, that linen lies
- * along the arm, and that rime and rot share one layer, which goes when neither is there any more.
+ * along the arm, and that rime, rot and ash share one layer, which goes when none of them is there any more.
  */
 namespace CataclysmDeathSignTest
 {
@@ -33,24 +34,19 @@ namespace CataclysmDeathSignTest
 		return Layer ? Layer->K2_GetScalarParameterValue(FName(Name)) : -1.0f;
 	}
 
-	/** The world's clock, and what this one does each frame: a test world moves no actor by itself. */
-	void Wear(UWorld* World, ACataclysmDeathWorn& Worn, float Seconds)
+	/** Everything in this world that draws copies of a model: bones, clods, what lay under feet. */
+	int32 DrawnModels(const UWorld* World)
 	{
-		for (float Left = Seconds; Left > 0.0f; Left -= 0.05f)
+		int32 Count = 0;
+		for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
 		{
-			CataclysmTestWorld::RunClock(World, 0.05f);
-			Worn.Tick(0.05f);
+			Count += It->GetWorld() == World ? It->GetInstanceCount() : 0;
 		}
-	}
-
-	bool Seen(const UInstancedStaticMeshComponent& Drawn, int32 Which)
-	{
-		FTransform Stands;
-		return Drawn.GetInstanceTransform(Which, Stands, /*bWorldSpace=*/true) && Stands.GetScale3D().X > 0.5;
+		return Count;
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSignModelsTest, "Cataclysm.DeathSign.BonesRunLevelAndLinenLiesAlongTheArm",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSignModelsTest, "Cataclysm.DeathSign.BonesRunLevelAndAKnifeLiesAsItPoints",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDeathSignModelsTest::RunTest(const FString&)
@@ -63,34 +59,34 @@ bool FCataclysmDeathSignModelsTest::RunTest(const FString&)
 	Bones.Toward = FVector(100.0, 300.0, 210.0);
 	Bones.HighCm = 80.0f;
 	Bones.Seconds = 1.5f;
-	FCataclysmDeathSignAsk Linen;
-	Linen.Sign = ECataclysmDeathSign::Linen;
-	Linen.At = FVector(0.0, 0.0, 120.0);
-	Linen.Toward = FVector(0.0, 0.0, 95.0);
-	Linen.Seconds = 1.0f;
+	FCataclysmDeathSignAsk Knife;
+	Knife.Sign = ECataclysmDeathSign::Knife;
+	Knife.At = FVector(0.0, 0.0, 120.0);
+	Knife.Toward = FVector(0.0, 0.0, 95.0);
+	Knife.Seconds = 1.0f;
 	FCataclysmDeathSignAsk None;
 	None.Sign = ECataclysmDeathSign::Count;
 	None.Seconds = 9.0f;
-	const ACataclysmModelLook* Shown = FCataclysmDeathSigns::Show(*User, {Bones, Linen, None});
+	const ACataclysmModelLook* Shown = FCataclysmDeathSigns::Show(*User, {Bones, Knife, None});
 	if (!TestNotNull(TEXT("they are shown"), Shown))
 	{
 		return false;
 	}
 	TestEqual(TEXT("A SIGN THAT IS NONE is left out and does not make them stay longer"), Shown->GetLifeSpan(), 1.6f, 0.02f);
 	const UInstancedStaticMeshComponent* Its = Shown->DrawnWith(FCataclysmDeathSigns::ModelOf(ECataclysmDeathSign::Bones));
-	const UInstancedStaticMeshComponent* Strips = Shown->DrawnWith(FCataclysmDeathSigns::ModelOf(ECataclysmDeathSign::Linen));
-	if (!TestNotNull(TEXT("the bones"), Its) || !TestNotNull(TEXT("and the linen"), Strips))
+	const UInstancedStaticMeshComponent* Blade = Shown->DrawnWith(FCataclysmDeathSigns::ModelOf(ECataclysmDeathSign::Knife));
+	if (!TestNotNull(TEXT("the bones"), Its) || !TestNotNull(TEXT("and the knife"), Blade))
 	{
 		return false;
 	}
 	TestEqual(TEXT("bones are as long as their way over the floor"), Its->PerInstanceSMCustomData[3], 300.0f, 0.01f);
 	TestEqual(TEXT("and their point stands as high as it was asked for"), Its->PerInstanceSMCustomData[5], 80.0f, 0.01f);
-	TestTrue(TEXT("high bones cast a shadow, linen does not"), Its->CastShadow && !Strips->CastShadow);
+	TestTrue(TEXT("high bones cast a shadow"), Its->CastShadow);
 	FTransform Stands;
 	Its->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
 	TestTrue(TEXT("LEVEL, though the other place is two meters higher"), Stands.GetUnitAxis(EAxis::X).Equals(FVector::RightVector, 0.001));
-	Strips->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
-	TestTrue(TEXT("linen lies along an arm that hangs down"), Stands.GetUnitAxis(EAxis::X).Equals(-FVector::UpVector, 0.001));
+	Blade->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
+	TestTrue(TEXT("a knife that points down lies so"), Stands.GetUnitAxis(EAxis::X).Equals(-FVector::UpVector, 0.001));
 	return true;
 }
 
@@ -135,7 +131,69 @@ bool FCataclysmDeathSignBodyTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathWornTest, "Cataclysm.DeathSign.LinenOnTwelveEnemiesIsOneThingThatGoesWithEachOfThem",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathAshTest, "Cataclysm.DeathSign.AshClimbsTheWholeBodyAndGoesBackTheSameWay",
+								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathAshTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSignTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* Enemy = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	USkeletalMeshComponent* Body = NewObject<USkeletalMeshComponent>(Enemy);
+	Enemy->SetRootComponent(Body);
+	Body->RegisterComponent();
+	const auto Lies = [Body] { return UCataclysmBodyLayers::Has(*Body, FCataclysmDeathSigns::OnTheBody); };
+	const auto Now = [World] { return static_cast<float>(World->GetTimeSeconds()); };
+	TestFalse(TEXT("**WHAT HAS NO BODY WITH A SKELETON GETS NONE**"), FCataclysmDeathSigns::Ash(*Body, 0.0f) || Lies());
+
+	Body->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube")));
+	FCataclysmDeathSigns::EndAsh(*Body);
+	TestFalse(TEXT("to end what was never there lays nothing on"), Lies());
+	if (!TestTrue(TEXT("ash lies on the body"), FCataclysmDeathSigns::Ash(*Body, 0.0f) && Lies()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("it climbs from the feet"), Told(*Body, TEXT("AshWas")), 0.0f, 0.001f);
+	TestEqual(TEXT("from this moment on"), Told(*Body, TEXT("AshFrom")), Now(), 0.001f);
+	TestTrue(TEXT("and the material knows how tall the body is"), Told(*Body, TEXT("Tall")) > 1.0f);
+	const float Came = Now();
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	FCataclysmDeathSigns::Ash(*Body, 0.0f);
+	TestEqual(TEXT("WEAKENED AGAIN IT DOES NOT CLIMB AGAIN"), Told(*Body, TEXT("AshFrom")), Came, 0.001f);
+
+	// BESIDE THE OTHER TWO on the same body, and none of them takes another along.
+	FCataclysmDeathSigns::Rime(*Body, 0.28f, 0.5f);
+	FCataclysmDeathSigns::Rot(*Body, FVector(0.0, 0.0, 10.0), 40.0f, 0.5f);
+	TestTrue(TEXT("all three on one layer"), Told(*Body, TEXT("AshTo")) > 0.0f && Told(*Body, TEXT("RimeTo")) > 0.0f && Told(*Body, TEXT("RotCm")) > 0.0f);
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestTrue(TEXT("rime and rot are over and THE ASH KEEPS THE LAYER"), Lies());
+	TestTrue(TEXT("and has not begun to go"), Told(*Body, TEXT("AshEnds")) > Now());
+
+	// IT GOES, AND IS WEAKENED AGAIN HALFWAY.
+	FCataclysmDeathSigns::EndAsh(*Body);
+	const float Ended = Now();
+	TestEqual(TEXT("ended, it goes from this moment on"), Told(*Body, TEXT("AshEnds")), Ended, 0.001f);
+	CataclysmTestWorld::RunClock(World, 0.5f * FCataclysmDeathSigns::AshGoesSeconds);
+	TestTrue(TEXT("it is still seen as it goes"), Lies());
+	const float StandsAt = 1.0f - (Now() - Ended) / FCataclysmDeathSigns::AshGoesSeconds;
+	FCataclysmDeathSigns::Ash(*Body, 0.0f);
+	TestEqual(TEXT("**WEAKENED WHILE IT GOES, IT CLIMBS FROM WHERE IT STANDS**"), Told(*Body, TEXT("AshWas")), StandsAt, 0.001f);
+	TestTrue(TEXT("about half way"), StandsAt > 0.2f && StandsAt < 0.8f);
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("and the end it had begun does not take it off"), Lies());
+
+	FCataclysmDeathSigns::EndAsh(*Body);
+	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::AshGoesSeconds + 0.2f);
+	TestFalse(TEXT("**GONE, NOTHING LIES ON THE BODY**"), Lies());
+	FCataclysmDeathSigns::Ash(*Body, 0.5f);
+	TestEqual(TEXT("ash that comes anew climbs from the feet"), Told(*Body, TEXT("AshWas")), 0.0f, 0.001f);
+	CataclysmTestWorld::RunClock(World, 0.5f + FCataclysmDeathSigns::AshGoesSeconds + 0.2f);
+	TestFalse(TEXT("and with a time of its own it ends by itself"), Lies());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathWornTest, "Cataclysm.DeathSign.AKeptSignEndsOnceWithItsConditionItsBodysDeathOrWithOneTooMany",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDeathWornTest::RunTest(const FString&)
@@ -143,76 +201,48 @@ bool FCataclysmDeathWornTest::RunTest(const FString&)
 	using namespace CataclysmDeathSignTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FGameplayTag Slowed = UCataclysmDebuffs::CrippleTag();
 	TArray<ACataclysmImpCharacter*> Enemies;
-	for (int32 Index = 0; Index < 12; ++Index)
+	for (int32 Index = 0; Index < 5; ++Index)
 	{
 		Enemies.Add(World->SpawnActor<ACataclysmImpCharacter>(FVector(300.0 * Index, 0.0, 200.0), FRotator::ZeroRotator));
-		if (!TestNotNull(TEXT("set-up: an enemy"), Enemies.Last()))
+		if (!TestTrue(TEXT("set-up: an enemy that can be slowed"), Enemies.Last() && Enemies.Last()->GetAbilitySystemComponent()))
 		{
 			return false;
 		}
+		Enemies.Last()->GetAbilitySystemComponent()->AddLooseGameplayTag(Slowed);
 	}
-	TestNull(TEXT("nothing is there before anybody wears any"), ACataclysmDeathWorn::Find(World));
+	TestNull(TEXT("nothing is there before anybody has any"), ACataclysmDeathWorn::Find(World));
 	ACataclysmDeathWorn* Worn = ACataclysmDeathWorn::In(World);
 	if (!TestNotNull(TEXT("the one of this world"), Worn))
 	{
 		return false;
 	}
 	TestTrue(TEXT("there is only the one"), ACataclysmDeathWorn::In(World) == Worn);
-	for (ACataclysmImpCharacter* Enemy : Enemies)
+	const FName Sign(TEXT("Test"));
+	constexpr int32 Most = 4;
+	int32 Ended[5] = {};
+	for (int32 Index = 0; Index < 5; ++Index)
 	{
-		Worn->PutLinenOn(*Enemy, 1.0f);
-		Worn->PutLinenOn(*Enemy, 0.5f);
+		Worn->KeepWhile(*Enemies[Index], Sign, Slowed, [&Ended, Index] { ++Ended[Index]; }, Most);
 	}
-	if (!TestNotNull(TEXT("linen is drawn"), Worn->Linen()))
-	{
-		return false;
-	}
-	TestEqual(TEXT("TWO STRIPS FOR EACH and not four, though it was put on twice"), Worn->Linen()->GetInstanceCount(), 24);
-	Enemies[3]->SetActorLocation(FVector(0.0, 900.0, 200.0));
-	Enemies[4]->SetActorHiddenInGame(true);
-	Wear(World, *Worn, 0.1f);
-	FTransform Stands;
-	Worn->Linen()->GetInstanceTransform(6, Stands, /*bWorldSpace=*/true);
-	TestTrue(TEXT("a strip goes along with its wearer"), FVector::Dist2D(Stands.GetLocation(), Enemies[3]->GetActorLocation()) < 120.0);
-	TestFalse(TEXT("ONE HIDDEN FROM THE PLAYER is not given away by its linen"), Seen(*Worn->Linen(), 8));
-	TestTrue(TEXT("the others are seen"), Seen(*Worn->Linen(), 6) && Seen(*Worn->Linen(), 0));
+	TestTrue(TEXT("WITH ONE MORE THAN SHOW IT AT ONCE the oldest ends"), Ended[0] == 1 && !Worn->IsKept(*Enemies[0], Sign));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("the others keep theirs for as long as they are slowed"), Ended[1] + Ended[2] + Ended[3] + Ended[4] == 0 && Worn->IsKept(*Enemies[4], Sign));
 
-	// DEATH, AND THE ACTOR GONE.
-	UAbilitySystemComponent* System = Enemies[0]->GetAbilitySystemComponent();
-	if (!TestNotNull(TEXT("set-up: one that can die"), System))
-	{
-		return false;
-	}
-	System->AddLooseGameplayTag(UCataclysmSkillEffects::DeadTag());
-	const FVector LiesAt = Enemies[1]->GetActorLocation();
-	Enemies[1]->Destroy();
-	Wear(World, *Worn, 0.05f);
-	TestFalse(TEXT("one that has died no longer counts as wearing any"), Worn->WearsLinen(*Enemies[0]));
-	TestTrue(TEXT("and its strips are still seen as they fall"), Seen(*Worn->Linen(), 0));
-	TestEqual(TEXT("twenty strips are still carried"), Worn->Moving(), 20);
-	Worn->Linen()->GetInstanceTransform(2, Stands, /*bWorldSpace=*/true);
-	TestTrue(TEXT("those of the destroyed one fall where it stood"), FVector::Dist2D(Stands.GetLocation(), LiesAt) < 120.0);
-	Wear(World, *Worn, 0.6f);
-	TestFalse(TEXT("then they are gone"), Seen(*Worn->Linen(), 0) || Seen(*Worn->Linen(), 2));
-	Wear(World, *Worn, 0.8f);
-	TestEqual(TEXT("THE LONGER OF THE TWO TIMES counted, and it is over for all"), Worn->Moving(), 0);
-	TestFalse(TEXT("nothing moves while nobody wears any"), Worn->IsActorTickEnabled());
-
-	// AGAIN, without end but only while weakened.
-	UAbilitySystemComponent* Third = Enemies[2]->GetAbilitySystemComponent();
-	Third->AddLooseGameplayTag(UCataclysmDebuffs::WeakenTag());
-	Worn->PutLinenOn(*Enemies[2]);
-	Wear(World, *Worn, 3.0f);
-	TestTrue(TEXT("it hangs there for as long as the enemy is weakened"), Worn->WearsLinen(*Enemies[2]));
-	TestEqual(TEXT("in strips that were used before"), Worn->Linen()->GetInstanceCount(), 24);
-	Third->RemoveLooseGameplayTag(UCataclysmDebuffs::WeakenTag());
-	Wear(World, *Worn, 0.3f);
-	TestFalse(TEXT("AND NOT LONGER"), Worn->WearsLinen(*Enemies[2]));
+	// THE SLOW ENDS, ONE DIES, ONE IS GONE.
+	Enemies[1]->GetAbilitySystemComponent()->RemoveLooseGameplayTag(Slowed);
+	Enemies[2]->GetAbilitySystemComponent()->AddLooseGameplayTag(UCataclysmSkillEffects::DeadTag());
+	Enemies[3]->Destroy();
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestEqual(TEXT("no longer slowed: ended, once"), Ended[1], 1);
+	TestEqual(TEXT("dead: ended, once"), Ended[2], 1);
+	TestEqual(TEXT("one that is gone took its signs along, and nothing is done to it"), Ended[3], 0);
+	TestEqual(TEXT("and the last still has its own"), Ended[4], 0);
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathFrostTest, "Cataclysm.DeathSign.HoarfrostLiesUnderTheFeetForAsLongAsTheRimeClimbs",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathFrostTest, "Cataclysm.DeathSign.RimeLiesOnTheLegsAndNothingStandsRoundTheFeet",
 								 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDeathFrostTest::RunTest(const FString&)
@@ -228,18 +258,16 @@ bool FCataclysmDeathFrostTest::RunTest(const FString&)
 	// A BODY WITH A MODEL, because rime lies on nothing else and this pack may be absent.
 	Enemy->GetMesh()->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube")));
 	FCataclysmDeathSigns::Rime(*Enemy->GetMesh(), 0.28f, 0.0f);
-	ACataclysmDeathWorn* Worn = ACataclysmDeathWorn::Find(World);
-	if (!TestTrue(TEXT("rime brings hoarfrost with it"), Worn && Worn->HasFrost(*Enemy) && Worn->Frost()))
-	{
-		return false;
-	}
-	Enemy->SetActorLocation(FVector(700.0, 0.0, 200.0));
-	Wear(World, *Worn, 0.1f);
-	FTransform Stands;
-	Worn->Frost()->GetInstanceTransform(0, Stands, /*bWorldSpace=*/true);
-	TestEqual(TEXT("UNDER THE FEET, and it goes along"), Stands.GetLocation(), Enemy->GetActorLocation() - FVector(0.0, 0.0, Enemy->GetSimpleCollisionHalfHeight()), 0.5f);
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("rime lies on its body"), Told(*Enemy->GetMesh(), TEXT("RimeTo")) > 0.0f);
+	// THE OWNER'S WORDS, 2027-01-01: "stone spurs or something sticking out of them". Needles of hoarfrost stood round the feet of every slowed enemy.
+	TestEqual(TEXT("**AND NOTHING STANDS ROUND ITS FEET**"), DrawnModels(World), 0);
+	TArray<AActor*> Hangs;
+	Enemy->GetAttachedActors(Hangs);
+	TestEqual(TEXT("nor hangs on it"), Hangs.Num(), 0);
 	FCataclysmDeathSigns::EndRime(*Enemy->GetMesh());
-	TestFalse(TEXT("ended with the rime"), Worn->HasFrost(*Enemy));
+	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RimeGoesSeconds + 0.2f);
+	TestFalse(TEXT("ended, the rime is gone"), UCataclysmBodyLayers::Has(*Enemy->GetMesh(), FCataclysmDeathSigns::OnTheBody));
 	return true;
 }
 

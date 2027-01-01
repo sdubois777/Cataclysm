@@ -67,7 +67,7 @@ KINDS = {
     # THE SAME TIMES AS THE LIST `Moments` in `CataclysmDeathSignShots.cpp`: each sign alone, on the pale and the dark body at once.
     "Death": Kind((0.4, 0.5, 0.7, 1.4, 1.7, 1.8, 2.4, 3.2, 3.9, 4.8, 5.6, 6.4, 7.0, 7.8, 8.6, 9.6, 10.2, 10.8, 12.1, 12.7, 13.3, 14.2, 14.4, 14.6,
                    15.07, 15.2, 15.4, 16.2, 17.3, 18.2, 19.5, 19.8, 20.1, 21.0, 21.4, 22.0, 22.9, 23.1, 23.5),
-                  {f"{sign}_{body}": at for sign, at in (("bones", 1.2), ("rime", 3.2), ("linen", 5.6), ("rot", 7.8), ("poison", 10.2), ("blood", 12.7),
+                  {f"{sign}_{body}": at for sign, at in (("bones", 1.2), ("rime", 3.2), ("ash", 5.6), ("rot", 7.8), ("poison", 10.2), ("blood", 12.7),
                                                          ("breath", 14.4), ("soul_out", 18.2), ("soul", 19.8)) for body in ("pale", "dark")}
                   | {"bones_dissolved": 1.2, "rime_ankles": 3.2, "grave": 16.0, "burst": 15.3, "chain_pale": 21.6, "rope_dark": 21.6, "cloth_drops": 23.1,
                      "cloth_rises": 23.1}),

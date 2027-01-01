@@ -78,7 +78,7 @@ def test_the_waiting_list_only_gets_shorter(kind):
     assert len(waiting(kind)) <= AT_MOST[kind], f"a skill was added to the list of those that wait for a {kind}; make it one instead"
 
 
-def enchantments_of_skills_with_effects():
+def enchantments_of_skills_with_effects(and_those_that_wait=False):
     """The working enchantments that ask for the weapon, the damage type and the slot of one skill that has effects of its own. An aura is every
     weapon's ("All"), so its enchantments name none. NOT ONE THAT WAITS FOR ITS LOOK (`WaitsForItsLook`): it reaches no player until that is made,
     and is asked for here from the change on that takes the mark off."""
@@ -90,7 +90,7 @@ def enchantments_of_skills_with_effects():
         # AN AURA IS OF NO WEAPON (`War_All_Aura`), and its enchantments ask for none.
         asked[skill] = {f"Element.{damage}", f"Slot.{slot}"} | ({f"Item.Weapon.{weapon.replace('_', '')}"} if weapon != "All" else set())
     return {row["Enchantment"] for row in rows_of("EnchantmentEffects.csv")
-            if row["Enchantment"] not in waits and any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
+            if (and_those_that_wait or row["Enchantment"] not in waits) and any(tags <= {tag.strip() for tag in row["RequiredTags"].split(",")} for tags in asked.values())}
 
 
 def test_every_enchantment_of_a_skill_with_effects_says_what_it_looks_like():
@@ -99,6 +99,8 @@ def test_every_enchantment_of_a_skill_with_effects_says_what_it_looks_like():
     section = (ROOT / "docs/Skill_Looks.md").read_text(encoding="utf-8").split("## What the skill enchantments change", 1)[1]
     lines = dict(re.findall(r"^\| (.+?) \| (looks: .{20,}|same look, because .{20,}) \|$", section, re.MULTILINE))
     wanted = {texts[name] for name in enchantments_of_skills_with_effects()}
+    # ITS LINE MAY STAND BEFORE ITS MARK COMES OFF: the looks land first, and the workbook that frees them after.
+    may_stand = {texts[name] for name in enchantments_of_skills_with_effects(and_those_that_wait=True)}
     assert len(wanted) >= 20, "this check reads nothing"
     assert not wanted - set(lines), f"docs/Skill_Looks.md does not say what these look like: {sorted(wanted - set(lines))}"
-    assert not set(lines) - wanted, f"docs/Skill_Looks.md describes these, which no skill with effects has: {sorted(set(lines) - wanted)}"
+    assert not set(lines) - may_stand, f"docs/Skill_Looks.md describes these, which no skill with effects has: {sorted(set(lines) - may_stand)}"

@@ -9,6 +9,8 @@
 #include "Dungeon/CataclysmVillagePlan.h"
 #include "CataclysmFloorPlan.generated.h"
 
+struct FCataclysmFieldStanding;
+
 /**
  * Which layout family carved a floor.
  *
@@ -127,7 +129,8 @@ enum class ECataclysmFloorLayout : uint8
 	 * CARVED FROM THE SEED, and as in a town what is past its ground is not rock: `FCataclysmFloorPlan::Field` says what
 	 * each `Solid` cell is. Bodies stop at a trench and at the brow above the plain; shots and leaps pass over them.
 	 *
-	 * ORDINARY WAR DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.WarField` open one.
+	 * TWO IN THREE OF WAR'S ORDINARY DUNGEONS ARE ONE on every floor, since 2027-01-01 (`FCataclysmDungeon::PlaceItIsMadeAs`).
+	 * `Cataclysm.DungeonLayout` and `Cataclysm.WarField` open one too.
 	 */
 	WarField UMETA(DisplayName = "War Field"),
 
@@ -316,17 +319,17 @@ struct CATACLYSM_API FCataclysmFloorPlan
 	FCataclysmTownPlan Town;
 
 	/**
-	 * WALKED GROUND THAT SOMETHING OF A TOWN STANDS ON, though the plan has it as ground. `TakenCells`: a group stands in them; wagon and
+	 * WALKED GROUND THAT SOMETHING OF A TOWN OR A WAR FIELD STANDS ON, though the plan has it as ground. `TakenCells`: a group stands in them; wagon and
 	 * procession go round them, and a creature that walks by itself is led round by the navigation. `BarredCells`: those and every other in whose middle the widest creature
 	 * would stand in something solid: the floor's population, `ConvergenceArrivalCells`, `FarthestWalkableCellFrom` and `NecroticBloomWaveCells` put nobody there, and nothing
-	 * that asks `CellsTheFloorHolds` comes up there. `ColumnFeetCm`: where the chapel's columns on walked ground stand, from the floor's middle.
-	 * `FCataclysmFloorGenerator` fills them from `FCataclysmTownStanding`. Empty on every other layout.
+	 * that asks `CellsTheFloorHolds` comes up there. `ColumnFeetCm`: where the chapel's columns on walked ground stand, from the floor's middle; a field has none.
+	 * `FCataclysmFloorGenerator` fills them from `FCataclysmTownStanding` and `FCataclysmFieldStanding`. Empty on every other layout.
 	 */
 	TArray<FIntPoint> TakenCells;
 	TArray<FIntPoint> BarredCells;
 	TArray<FVector2D> ColumnFeetCm;
 
-	/** Whether something stands in this cell of walked ground: in Death's village a grave or a cart, in the Void's town what `BarredCells` says. */
+	/** Whether something stands in this cell of walked ground: in Death's village a grave or a cart, in the Void's town and on War's field what `BarredCells` says. */
 	bool IsBarredAt(int32 Index) const
 	{
 		return Village.IsBarredAt(Index) || (!BarredCells.IsEmpty() && BarredCells.Contains(CellAt(Index)));
@@ -334,6 +337,9 @@ struct CATACLYSM_API FCataclysmFloorPlan
 
 	/** What stands on each cell of a War field (`ECataclysmFloorLayout::WarField`). Empty on every other layout. */
 	FCataclysmFieldPlan Field;
+
+	/** What stands on that field and where, worked out once by `FCataclysmFloorGenerator`. Ask `FCataclysmFieldStanding::For`. Null on every other layout. */
+	TSharedPtr<const FCataclysmFieldStanding> FieldStands;
 
 	/** What stands on each cell of the lava islands (`ECataclysmFloorLayout::LavaIslands`). Empty on every other layout. */
 	FCataclysmIslandPlan Islands;

@@ -76,6 +76,10 @@ namespace CataclysmVoidLooksFile
 				continue;
 			}
 			Made->Tags.Add(Mine);
+			if (Part.DrawnTo)
+			{
+				Made->DrawInTo(*Part.DrawnTo, Part.DrawnAfterSeconds, Part.DrawnWithinSeconds);
+			}
 			if (First)
 			{
 				Made->SetOwner(First);

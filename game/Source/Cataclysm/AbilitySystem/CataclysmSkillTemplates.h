@@ -2458,6 +2458,8 @@ public:
 
 	/** How far from the user the gathered throws wait, a judgement for the look: they fly from there. */
 	static constexpr float GatheredRingCm = 80.0f;
+	/** Shows how many are held back now (`ECataclysmVisualMoment::Gathers`), on the user. Nothing for a skill without a look for it, and for a trap's or a gadget's. */
+	void ShowTheGathered(bool bLetsGo = false) const;
 
 	/** Whether this use is gathering now. */
 	bool bGathering = false;
@@ -3509,6 +3511,8 @@ private:
 	 * abilities: "They don't need a ground marker at all").
 	 */
 	void DrawTheLanding() const;
+	/** The user's own Gravity Well this strikes the whole of when it lands at `Point`, or none (`StrikesAllInOwnPullingGroundStat`). For what is seen. */
+	const ACataclysmGroundZone* OwnWellItFills(const FVector& Point) const;
 
 	/** `DrawTheLanding` at `Where`, turned `Toward`: where a lance arcs on to (`ProjectileArcsOnToStat`), 2026-12-21. */
 	void DrawTheLandingAt(const FVector& Where, const FVector& Toward) const;

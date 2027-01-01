@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmTownScreens.h"
 #include "Dungeon/CataclysmTownStanding.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/CataclysmOpenGroundFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -426,35 +427,16 @@ namespace CataclysmTownStandingTest
 		Found.Closed = FCataclysmPlacedThingRoom::EveryWayStaysOpen(Plan, Things, Widest) && FCataclysmPlacedThingRoom::NoWayBesideIsClosed(Plan, Things, Widest) ? 0 : 1;
 		Found.Barred = Town.CellsWithoutRoomFor(Plan, FCataclysmPlacedThingRoom::WidestCreatureRadiusCm).Num();
 
-		// THE WAGON OF SUPPLY LINES ROLLS ITSELF and waits before what is solid: three balls of 80 cm along its 3.5 m, as `ACataclysmSupplyWagon::IsFreeAt` asks.
+		// THE WAGON OF SUPPLY LINES ROLLS ITSELF and waits before what is solid.
 		const TArray<FCataclysmWayFound> WagonWays = FCataclysmFloorWay::WaysToTheExit(Left, Left.Entrance);
-		Found.NoWagonWay = WagonWays.IsEmpty() ? 1 : 0;
-		for (const FCataclysmWayFound& Way : WagonWays)
+		Found.WagonWays = WagonWays.Num();
+		Found.NoWagonWay = CataclysmOpenGroundFixture::ReachesTheStairs(Left, WagonWays) ? 0 : 1;
+		TArray<const FCataclysmGroundSolid*> Solids;
+		for (const FCataclysmTownSolid& Solid : Town.Blocked)
 		{
-			Found.NoWagonWay |= Way.Points.IsEmpty() || (Way.Points.Last() - FVector2D(Left.Exit.X, Left.Exit.Y)).Size() > 1.5 ? 1 : 0;
-			++Found.WagonWays;
-			for (int32 Index = 1; Index < Way.Points.Num(); ++Index)
-			{
-				const FVector2D From = (Way.Points[Index - 1] + FVector2D(0.5, 0.5)) * Cell - Corner, To = (Way.Points[Index] + FVector2D(0.5, 0.5)) * Cell - Corner;
-				const double Long = (To - From).Size();
-				const FVector2D Ahead = (To - From) * (1.0 / FMath::Max(Long, 1.0));
-				for (double At = 0.0; At < Long; At += 50.0)
-				{
-					for (const double Off : {-95.0, 0.0, 135.0})
-					{
-						const FVector2D Ball = From + Ahead * (At + Off);
-						for (const FCataclysmTownSolid& Solid : Town.Blocked)
-						{
-							if (Solid.Size.Z > 15.0 && IsIn(Ball, FVector2D(Solid.Foot.X, Solid.Foot.Y), FVector2D(Solid.Size.X, Solid.Size.Y) * 0.5, Solid.YawDegrees, 80.0))
-							{
-								++Found.WagonStops;
-								Found.FirstStop = Found.FirstStop.IsEmpty() ? FString::Printf(TEXT("kind %d at cell (%d, %d)"), static_cast<int32>(Solid.Kind), FMath::FloorToInt32((Ball.X + Corner.X) / Cell), FMath::FloorToInt32((Ball.Y + Corner.Y) / Cell)) : Found.FirstStop;
-							}
-						}
-					}
-				}
-			}
+			Solids.Add(&Solid);
 		}
+		Found.WagonStops = CataclysmOpenGroundFixture::PlacesWhereAWagonStops(Left, WagonWays, Solids, Found.FirstStop);
 		return Found;
 	}
 }

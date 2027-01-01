@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmHurtingFloor.h"
+#include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
@@ -678,8 +679,59 @@ void ACataclysmGroundZone::WidenTo(float InRadiusCm)
 	MarkTheHazard();
 }
 
+void ACataclysmGroundZone::ShowItClosing(float SecondsBefore, TFunction<TArray<TWeakObjectPtr<UObject>>(const FVector&, float)> Shows)
+{
+	ShowsItClosing = MoveTemp(Shows);
+	ClosingIsSeenBefore = FMath::Max(0.0f, SecondsBefore);
+	AskWhetherItCloses();
+}
+
+void ACataclysmGroundZone::AskWhetherItCloses()
+{
+	// ASKED AGAIN WHEN ITS TIME WAS MADE LONGER MEANWHILE.
+	constexpr float SoonEnough = 0.02f;
+	const float Left = GetLifeSpan();
+	if (!ShowsItClosing || bIsSeenToClose || Left <= 0.0f)
+	{
+		return;
+	}
+	if (Left > ClosingIsSeenBefore + SoonEnough)
+	{
+		GetWorldTimerManager().SetTimer(ClosingTimer, this, &ACataclysmGroundZone::AskWhetherItCloses, Left - ClosingIsSeenBefore, /*bLoop=*/false);
+		return;
+	}
+	// KEPT, and asked again should its time be made longer while this is seen (`LastFor`).
+	bIsSeenToClose = true;
+	SeenClosing = ShowsItClosing(Centre(), Left);
+}
+
+void ACataclysmGroundZone::CloseNothingYet()
+{
+	// WHAT IS MADE OF MODELS SINKS BACK INTO THE FLOOR AS IT IS: ended in the ordinary way a mouth shuts, and it would shut on nobody.
+	constexpr double DeepCm = 160.0;
+	constexpr float SinksWithinSeconds = 0.25f;
+	for (const TWeakObjectPtr<UObject>& One : SeenClosing)
+	{
+		if (ACataclysmModelLook* const Model = Cast<ACataclysmModelLook>(One.Get()); Model && !Model->IsEnding())
+		{
+			Model->DrawInTo(Model->GetActorLocation() - FVector(0.0, 0.0, DeepCm), /*AfterSeconds=*/0.0f, SinksWithinSeconds);
+			Model->SetLifeSpan(SinksWithinSeconds);
+		}
+	}
+	SeenClosing.RemoveAll([](const TWeakObjectPtr<UObject>& One) { return One.IsValid() && One->IsA<ACataclysmModelLook>(); });
+	FCataclysmSkillVisuals::EndLasting(SeenClosing);
+	bIsSeenToClose = false;
+}
+
 void ACataclysmGroundZone::ClosesNow()
 {
+	// ENDED BEFORE ITS TIME, it was not seen to close yet. ONCE: what is seen now ends by itself.
+	const auto Shows = MoveTemp(ShowsItClosing);
+	ShowsItClosing = nullptr;
+	if (Shows && !bIsSeenToClose)
+	{
+		Shows(Centre(), 0.0f);
+	}
 	// TAKEN OUT BEFORE IT IS CALLED, so what it does cannot make it happen a second time.
 	const TFunction<void(const FVector&)> Closing = MoveTemp(AsItEnds);
 	AsItEnds = nullptr;
@@ -842,6 +894,15 @@ void ACataclysmGroundZone::FollowStep(float StepSeconds)
 			FVector ToIt = Leader->GetActorLocation() + FromTheOwner.GetClampedToMaxSize2D(AimFollowWithinCm) - Centre();
 			ToIt.Z = 0.0;
 			MoveBy(ToIt.GetClampedToMaxSize2D(AimFollowPerSecond * StepSeconds));
+			if (!FollowedFrom)
+			{
+				FollowedFrom = Centre() - ToIt.GetClampedToMaxSize2D(AimFollowPerSecond * StepSeconds);
+			}
+			if (AsItFollows && FVector::Dist2D(*FollowedFrom, Centre()) >= DrawnEveryCm)
+			{
+				AsItFollows(*FollowedFrom, Centre());
+				FollowedFrom = Centre();
+			}
 		}
 		return;
 	}
@@ -933,15 +994,18 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 			Look->MoveBy(Delta);
 		}
 	}
-	for (const TWeakObjectPtr<UObject>& One : ShownAs)
+	for (const TArray<TWeakObjectPtr<UObject>>* const Shown : {&ShownAs, &SeenClosing})
 	{
-		if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+		for (const TWeakObjectPtr<UObject>& One : *Shown)
 		{
-			Effect->AddWorldOffset(Delta);
-		}
-		else if (AActor* const Model = Cast<AActor>(One.Get()))
-		{
-			Model->AddActorWorldOffset(Delta);
+			if (USceneComponent* const Effect = Cast<USceneComponent>(One.Get()))
+			{
+				Effect->AddWorldOffset(Delta);
+			}
+			else if (AActor* const Model = Cast<AActor>(One.Get()))
+			{
+				Model->AddActorWorldOffset(Delta);
+			}
 		}
 	}
 
@@ -1423,6 +1487,9 @@ void ACataclysmGroundZone::LastFor(float Seconds)
 	SetLifeSpan(Seconds);
 	UCataclysmGroundEffect::EndFor(Drawings);
 	Drawings = AskForTheImpactDrawing(Seconds);
+	// WHAT WAS SEEN OF ITS END ALREADY GOES, and is seen again before the end it has now: a mouth shut on nobody, and the blow fell without one.
+	CloseNothingYet();
+	AskWhetherItCloses();
 }
 
 float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
@@ -1520,7 +1587,9 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	Drawings = AskForTheImpactDrawing(GetLifeSpan());
 	MarkTheHazard();
 
-	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
+	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`). IT CLOSES ON NOBODY (`AsItEnds`), so what was seen
+	// of that goes with it, and this patch has an end of its own.
+	Earlier->CloseNothingYet();
 	Earlier->Destroy();
 }
 

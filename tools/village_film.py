@@ -4,6 +4,7 @@
     python tools/village_film.py <worktree root> <a new or empty folder> [seed] --lava     what the lava islands cost, beside it
     python tools/village_film.py <worktree root> <a new or empty folder> [seed] --dungeon  a dungeon of Death played through the village
     python tools/village_film.py <worktree root> <a new or empty folder> [seed] --dungeon town    one of the Void, through its floating town
+    python tools/village_film.py <worktree root> <a new or empty folder> [seed] --dungeon field   one of War, over its battlefield
 
 It needs a build, the baked floor in `game/Content/Dungeons/Village` and what `tools/generate_village.py` makes.
 `CataclysmVillageFilm.cpp` is the game's half: it finds the light at which the floor is as light as ordered, takes the whole floor
@@ -67,7 +68,7 @@ def said(log: str) -> list[str]:
 
 def broken(log: str) -> list[str]:
     """What stops a picture from being what it is taken for: a material that does not compile, something missing, an error of ours."""
-    found = re.findall(r"[^\n]*(?:Failed to compile Material|MISSING, AND LEFT OUT|LogCataclysm: Error: VILLAGE|LogCataclysm: Error: DUNGEON|LogCataclysm: Error: ISLAND|LogCataclysm: Error: TOWN FLOOR|LogCataclysm: Error: Town:|LogCataclysm: Error: The Void's town)[^\n]*", log)
+    found = re.findall(r"[^\n]*(?:Failed to compile Material|MISSING, AND LEFT OUT|LogCataclysm: Error: VILLAGE|LogCataclysm: Error: DUNGEON|LogCataclysm: Error: ISLAND|LogCataclysm: Error: TOWN FLOOR|LogCataclysm: Error: Town:|LogCataclysm: Error: The Void's town|LogCataclysm: Error: War field)[^\n]*", log)
     return list(dict.fromkeys(line.strip()[:400] for line in found))
 
 
@@ -97,8 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("folder", type=pathlib.Path)
     parser.add_argument("seed", type=int, nargs="?", default=41)
     parser.add_argument("--lava", action="store_true", help="what the lava islands cost, instead of the village")
-    parser.add_argument("--dungeon", nargs="?", const="village", choices=("village", "town"),
-                        help="a dungeon played through its place, instead of the one floor in the sandbox: Death's village, or the Void's town")
+    parser.add_argument("--dungeon", nargs="?", const="village", choices=("village", "town", "field"),
+                        help="a dungeon played through its place, instead of the one floor in the sandbox: Death's village, the Void's town or War's battlefield")
     asked = parser.parse_args(argv)
     root, folder = asked.root.resolve(), asked.folder.resolve()
     if not outside_the_repository(folder):

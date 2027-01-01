@@ -2,330 +2,301 @@
 
 #include "Dungeon/CataclysmFieldGround.h"
 
+#include "Cataclysm.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmFieldSown.h"
+#include "Dungeon/CataclysmFieldTraces.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "MeshDescription.h"
 
 namespace CataclysmFieldGround
 {
-	/** How high things are, in centimetres, where the camera's view allows it. */
-	constexpr float PalisadeHighCm = 300.0f;
-	constexpr float TentHighCm = 260.0f;
-	constexpr float WeaponHighCm = 180.0f;
-	constexpr float BankHighCm = 75.0f;
+	/** The field's light, the same for every field that stands. */
+	FCataclysmFieldLight GFieldLight;
 
-	constexpr float TentInsetCm = 40.0f;
-	constexpr float BankThickCm = 130.0f;
-	constexpr float StakesDeepCm = 120.0f;
-	constexpr float PalisadeThickCm = 45.0f;
+	FString PathOf(const TCHAR* Name)
+	{
+		return FString::Printf(TEXT("/Game/Models/WarField/M_War_%s.M_War_%s"), Name, Name);
+	}
 
-	/** How far below the field the plain lies. */
-	constexpr float PlainBelowCm = 3000.0f;
+	UMaterialInterface* LookNamed(const TCHAR* Name)
+	{
+		UMaterialInterface* const Made = LoadObject<UMaterialInterface>(nullptr, *PathOf(Name));
+		if (!Made)
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("War field: M_War_%s is MISSING: tools/generate_war_field.py makes it"), Name);
+		}
+		return Made;
+	}
 
-	const FIntPoint Steps[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
+	/** What each kind of sown thing has for a colour, in the kinds' order. All wear `M_War_Sown`. */
+	const FLinearColor SownTints[FCataclysmFieldSown::Kinds] = {
+		FLinearColor(0.098f, 0.087f, 0.074f), // Clod: dried, so paler than the bank it lies on
+		FLinearColor(0.118f, 0.113f, 0.104f), // Stone
+		FLinearColor(0.122f, 0.110f, 0.086f), // Tuft
+		FLinearColor(0.150f, 0.132f, 0.100f), // Straw
+		FLinearColor(0.105f, 0.086f, 0.065f), // Splinter
+		FLinearColor(0.175f, 0.150f, 0.112f), // Arrow
+	};
+
+	/** What is flat, lies deep in a trench or is far below throws no shadow that anybody sees, and flames throw none. */
+	bool CastsShadow(const FCataclysmFieldPieceRow& Row)
+	{
+		using EKind = ECataclysmFieldPieceKind;
+		return Row.Kind != EKind::TrenchFloor && Row.Kind != EKind::FilledWay && Row.Kind != EKind::Fire && Row.Kind != EKind::FarEnd && Row.High.Z > 8.0;
+	}
+
+	/** Where the marks count from: a little before the grid's corner. */
+	FVector CornerOf(const FCataclysmFloorPlan& Plan)
+	{
+		return ACataclysmOpenGround::FromTheMiddle(Plan, 0.0, 0.0) - FVector(FCataclysmFieldTraces::BeyondCm, FCataclysmFieldTraces::BeyondCm, 0.0);
+	}
+}
+
+FCataclysmFieldLight::FCataclysmFieldLight()
+{
+	Sun = 1.815f;
+	SunColour = FLinearColor(0.922f, 0.939f, 1.0f);
+	// THE LEVEL'S SKY is blue already, so its colour takes blue away.
+	Sky = 8.360f;
+	SkyColour = FLinearColor(1.0f, 0.611f, 0.390f);
+	IntoTheShade = 0.45f;
+	// AS BAKED INTO THE MUD'S PICTURES: `SUN` in `tools/models/war_mud.py`, whose x is this Y.
+	SunGoes = FVector(0.20, 0.70, -0.62);
+}
+
+TArray<FString> ACataclysmFieldGround::Files()
+{
+	TArray<FString> All;
+	for (const TCHAR* Name : {TEXT("Ground"), TEXT("Sown")})
+	{
+		All.Add(CataclysmFieldGround::PathOf(Name));
+	}
+	// THE PIECES BRING their materials and pictures with them.
+	for (const FCataclysmFieldPieceRow& Row : CataclysmFieldPieces::All())
+	{
+		All.Add(FString::Printf(TEXT("/Game/Models/WarField/Pieces/SM_War_%s.SM_War_%s"), Row.Name, Row.Name));
+	}
+	return All;
+}
+
+ACataclysmFieldGround::ACataclysmFieldGround()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	MakeTheStops();
+}
+
+void ACataclysmFieldGround::Tick(float Seconds)
+{
+	Super::Tick(Seconds);
+	const UWorld* const World = GetWorld();
+	const APlayerController* const Player = World ? World->GetFirstPlayerController() : nullptr;
+	if (const APawn* const Body = Player ? Player->GetPawn() : nullptr)
+	{
+		Fires.Follow(Body->GetActorLocation(), World->GetTimeSeconds());
+	}
 }
 
 TConstArrayView<FCataclysmGroundPieceKind> ACataclysmFieldGround::Kinds() const
 {
-	// THE PLAN'S EXPECTATION OF THE FINISHED FIELD: about 55 models, 300,000 to 500,000 triangles in view. THE GREYS SAY
-	// WHAT ONE CAN WALK ON: the trench is the darkest, its rim and the boards over it are lighter than the ground.
-	static const FCataclysmGroundPieceKind Pieces[] = {
-		{12, 11, false, 0.20f},	 // Ground: 1,452 triangles
-		{3, 3, false, 0.50f},	 // Rim: 108
-		{6, 7, false, 0.09f},	 // TrenchSide: 588
-		{4, 4, false, 0.04f},	 // TrenchFloor: 192
-		{4, 3, true, 0.42f},	 // Board: 108
-		{2, 7, false, 0.30f},	 // Filled: 588
-		{4, 10, true, 0.26f},	 // Palisade: 1,200
-		{3, 8, true, 0.30f},	 // Stakes: 768
-		{3, 10, true, 0.15f},	 // Bank: 1,200
-		{3, 36, true, 0.12f},	 // Weapon: 15,552
-		{3, 16, true, 0.34f},	 // Tent: 3,072
-		{3, 7, true, 0.24f},	 // Basket: 588
-		{6, 4, false, 0.15f},	 // Clod: 192
-		{1, 20, true, 0.62f},	 // Sword: 4,800, in three parts
-		{1, 1, false, 0.03f},	 // Plain: 12
-		{2, 8, false, 0.05f},	 // City: 768
-	};
-	static_assert(UE_ARRAY_COUNT(Pieces) == static_cast<int32>(ECataclysmFieldPiece::Count),
-				  "every kind of piece needs its models");
-	return Pieces;
+	// NOTHING IS GREY ANY MORE: every piece has a model of its own (`PutUpThePieces`).
+	return TConstArrayView<FCataclysmGroundPieceKind>();
 }
 
 FVector ACataclysmFieldGround::Shaped(int32 Kind, int32 Form, const FVector& At) const
 {
-	const FVector Asked = At * 4.0 + FVector(Form * 17.3 + 0.5, Kind * 9.1 + 0.5, 0.5);
-	const double Rough = FMath::PerlinNoise3D(Asked);
-	const double Fine = FMath::PerlinNoise3D(Asked * 3.0);
-	const double Up = At.Z + 0.5;
-	switch (static_cast<ECataclysmFieldPiece>(Kind))
-	{
-	case ECataclysmFieldPiece::TrenchSide:
-		// ITS OPEN SIDE, +Y, IS ROUGH; its top is level and its ends meet the next.
-		return FVector(At.X, At.Y + (At.Y > 0.0 ? 0.35 * Rough + 0.1 * Fine : 0.0), At.Z);
-	case ECataclysmFieldPiece::Bank:
-		return FVector(At.X * (1.0 - 0.12 * Up), At.Y * (1.0 - 0.45 * Up) + 0.05 * Rough, At.Z * (1.0 + 0.12 * Rough));
-	case ECataclysmFieldPiece::Tent:
-		return FVector(At.X, At.Y * (1.0 - 0.8 * Up) + 0.02 * Fine, At.Z);
-	case ECataclysmFieldPiece::Basket:
-	{
-		// THE SQUARE DRAWN IN TO A CIRCLE.
-		const double Square = FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
-		const double Round = FMath::Max(FMath::Sqrt(At.X * At.X + At.Y * At.Y), UE_DOUBLE_SMALL_NUMBER);
-		return FVector(At.X * Square / Round, At.Y * Square / Round, At.Z);
-	}
-	case ECataclysmFieldPiece::Clod:
-		return At * (0.85 + 0.45 * Rough + 0.15 * Fine);
-	case ECataclysmFieldPiece::Stakes:
-		return FVector(At.X * (1.0 - 0.6 * Up) + 0.05 * Fine, At.Y, At.Z * (1.0 + 0.25 * Rough));
-	case ECataclysmFieldPiece::Palisade:
-		return FVector(At.X, At.Y + 0.1 * Fine, At.Z + (At.Z > 0.4 ? 0.05 * FMath::Abs(Fine) : 0.0));
-	case ECataclysmFieldPiece::Weapon:
-		return At * (1.0 + 0.06 * Fine);
-	default:
-		return At;
-	}
-}
-
-TArray<FCataclysmFieldSolid> ACataclysmFieldGround::SolidsOf(const FCataclysmFloorPlan& Plan)
-{
-	using namespace CataclysmFieldGround;
-	TArray<FCataclysmFieldSolid> Found;
-	const FCataclysmFieldPlan& Field = Plan.Field;
-	if (Field.Cells.Num() != Plan.Cells.Num())
-	{
-		return Found;
-	}
-	const float Cell = FCataclysmFloorGenerator::CellSizeCm;
-	const auto MiddleOf = [&Plan](const FIntRect& Cells)
-	{
-		return FromTheMiddle(Plan, (Cells.Min.X + Cells.Max.X) * 0.5, (Cells.Min.Y + Cells.Max.Y) * 0.5);
-	};
-
-	for (const FIntRect& Pit : Field.Pits)
-	{
-		FCataclysmFieldSolid Bank;
-		Bank.Kind = ECataclysmFieldCell::Pit;
-		Bank.bLow = HidesWalkedGround(Plan, Pit);
-		Bank.Foot = MiddleOf(Pit);
-		Bank.Size = FVector(Pit.Width() * Cell, Pit.Height() * Cell, BankHighCm);
-		Found.Add(Bank);
-		// ITS WEAPON POINTS AT THE CITY, along +X.
-		FCataclysmFieldSolid Weapon = Bank;
-		Weapon.bWeapon = true;
-		Weapon.Size = FVector(560.0f, 230.0f, Bank.bLow ? LowCm : WeaponHighCm);
-		Found.Add(Weapon);
-	}
-	for (const FIntRect& Tent : Field.Tents)
-	{
-		FCataclysmFieldSolid Solid;
-		Solid.Kind = ECataclysmFieldCell::Tent;
-		Solid.bLow = HidesWalkedGround(Plan, Tent);
-		Solid.Foot = MiddleOf(Tent);
-		Solid.Size = FVector(Tent.Width() * Cell - 2.0f * TentInsetCm, Tent.Height() * Cell - 2.0f * TentInsetCm,
-							 Solid.bLow ? LowCm : TentHighCm);
-		Found.Add(Solid);
-	}
-	for (int32 Index = 0; Index < Field.Cells.Num(); ++Index)
-	{
-		const ECataclysmFieldCell Kind = Field.Cells[Index];
-		if (Kind != ECataclysmFieldCell::Stakes && Kind != ECataclysmFieldCell::Palisade)
-		{
-			continue;
-		}
-		const FIntPoint Here = Plan.CellAt(Index);
-		const FIntRect One(Here, Here + FIntPoint(1, 1));
-		FCataclysmFieldSolid Solid;
-		Solid.Kind = Kind;
-		Solid.bLow = HidesWalkedGround(Plan, One);
-		Solid.Foot = MiddleOf(One);
-		Solid.Size = Kind == ECataclysmFieldCell::Stakes
-			? FVector(StakesDeepCm, Cell, LowCm)
-			: FVector(Cell, Cell, Solid.bLow ? LowCm : PalisadeHighCm);
-		Found.Add(Solid);
-	}
-	return Found;
+	return At;
 }
 
 void ACataclysmFieldGround::Place(const FCataclysmFloorPlan& Plan, FPlaces& Places) const
 {
+	Began = FPlatformTime::Seconds();
+	Standing = *FCataclysmFieldStanding::For(Plan);
+	Marks = FCataclysmFieldTraces::Of(Plan, Standing);
+	Soil = MakeShared<FCataclysmFieldSoil>(FCataclysmFieldSoil::Of(Marks));
+	Worked = FPlatformTime::Seconds();
+	for (const FCataclysmFieldSolid& Solid : Standing.Blocked)
+	{
+		// WHAT IS LOW OR STANDS ON WALKED GROUND has blocks of its own: `PutUpThePieces`.
+		if (!Solid.IsAStopOfItsOwn())
+		{
+			Places.Stop(Solid);
+		}
+	}
+}
+
+void ACataclysmFieldGround::PutUpThePieces(const FVector& Corner)
+{
+	TArray<const FCataclysmGroundSolid*> Blocked;
+	for (const FCataclysmFieldSolid& Solid : Standing.Blocked)
+	{
+		Blocked.Add(&Solid);
+	}
+	PutUpTheStops(Blocked);
+
+	const TConstArrayView<FCataclysmFieldPieceRow> Rows = CataclysmFieldPieces::All();
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Rows.Num());
+	TArray<FVector> Lamps;
+	for (const FCataclysmFieldStood& One : Standing.Pieces)
+	{
+		FTransform At = One.Place;
+		if (One.bOnABank)
+		{
+			At.AddToTranslation(FVector(0.0, 0.0, Soil->HeightAt(FVector2f(FVector2D(At.GetLocation() - Corner)))));
+		}
+		Places[One.Row].Add(At);
+		for (const FCataclysmFieldPieceFire& Fire : Rows[One.Row].Fires)
+		{
+			if (const FCataclysmFieldPieceRow* const Flames = CataclysmFieldPieces::Find(Fire.Flames))
+			{
+				const FTransform Burns = Fire.Standing(At);
+				Places[static_cast<int32>(Flames - Rows.GetData())].Add(Burns);
+				// THE CITY'S FIRES light nothing up here.
+				if (FCString::Stricmp(Fire.Flames, TEXT("fire")) == 0)
+				{
+					Lamps.Add(GetActorLocation() + Burns.GetLocation());
+				}
+			}
+		}
+	}
+	const int32 Missing = PutUpTheRows(Places, [this, &Rows](int32 Row) -> UInstancedStaticMeshComponent*
+	{
+		UStaticMesh* const Model = CataclysmFieldPieces::ModelOf(Rows[Row]);
+		return Model ? MakeARow(FString::Printf(TEXT("Field_%s"), Rows[Row].Name), Model, CataclysmFieldGround::CastsShadow(Rows[Row])) : nullptr;
+	});
+	PieceTriangles = 0;
+	for (int32 Row = 0; Row < Rows.Num(); ++Row)
+	{
+		PieceTriangles += PieceParts[Row] ? static_cast<int64>(Places[Row].Num()) * Rows[Row].Triangles : 0;
+	}
+	if (Missing > 0)
+	{
+		UE_LOG(LogCataclysm, Error, TEXT("War field: %d kinds of piece have NO MODEL: tools/generate_war_pieces.py makes them"), Missing);
+	}
+	Fires.Begin(*this, MoveTemp(Lamps));
+}
+
+int32 ACataclysmFieldGround::PieceCount(ECataclysmFieldPieceKind Kind) const
+{
+	const TConstArrayView<FCataclysmFieldPieceRow> Rows = CataclysmFieldPieces::All();
+	int32 Count = 0;
+	for (int32 Row = 0; Row < PieceParts.Num(); ++Row)
+	{
+		Count += PieceParts[Row] && Rows[Row].Kind == Kind ? PieceParts[Row]->GetInstanceCount() : 0;
+	}
+	return Count;
+}
+
+int32 ACataclysmFieldGround::PiecesUp() const
+{
+	int32 Count = 0;
+	for (const UInstancedStaticMeshComponent* const Part : PieceParts)
+	{
+		Count += Part ? Part->GetInstanceCount() : 0;
+	}
+	return Count;
+}
+
+void ACataclysmFieldGround::RaiseMore(const FCataclysmFloorPlan& Plan)
+{
 	using namespace CataclysmFieldGround;
-	const FCataclysmFieldPlan& Field = Plan.Field;
-	const float Cell = FCataclysmFloorGenerator::CellSizeCm;
-	FRandomStream& Stream = Places.Stream;
-	const auto Put = [&Places](ECataclysmFieldPiece Kind, const FVector& Middle, const FVector& Size, double Turned = 0.0)
+	if (!Soil)
 	{
-		Places.Put(static_cast<int32>(Kind), Middle, Size, FPlaces::Yaw(Turned));
-	};
-	const auto KindAt = [&Plan, &Field](const FIntPoint& At)
+		return;
+	}
+	const FVector Corner = CornerOf(Plan);
+	PutUpThePieces(Corner);
+	const double Placed = FPlatformTime::Seconds();
+	for (UStaticMeshComponent* const Part : Grounds)
 	{
-		const int32 Index = Plan.IndexOf(At);
-		return Index == INDEX_NONE ? ECataclysmFieldCell::Plain : Field.Cells[Index];
-	};
-	const auto Down = [](double Cm) { return FVector(0.0, 0.0, -Cm); };
-
-	// THE GROUND, THE TRENCHES AND WHAT LIES OVER THEM.
-	TArray<FIntPoint> Closed;
-	TArray<FIntPoint> Solid;
-	for (int32 Index = 0; Index < Field.Cells.Num(); ++Index)
-	{
-		const FIntPoint Here = Plan.CellAt(Index);
-		const ECataclysmFieldCell Kind = Field.Cells[Index];
-		if (Kind == ECataclysmFieldCell::Plain)
+		if (Part)
 		{
-			continue;
-		}
-		const FVector Middle = FromTheMiddle(Plan, Here.X + 0.5, Here.Y + 0.5);
-		const bool bHollow = Kind == ECataclysmFieldCell::Trench || Kind == ECataclysmFieldCell::Boards;
-		if (bHollow)
-		{
-			Put(ECataclysmFieldPiece::TrenchFloor, Middle + Down(TrenchDeepCm + 10.0), FVector(Cell, Cell, 20.0f));
-		}
-		else
-		{
-			constexpr float Slab = 40.0f;
-			Put(Kind == ECataclysmFieldCell::Filled ? ECataclysmFieldPiece::Filled : ECataclysmFieldPiece::Ground,
-				Middle + Down(Slab * 0.5f), FVector(Cell, Cell, Slab));
-			Solid.Add(Here);
-			if (Kind == ECataclysmFieldCell::Palisade || Kind == ECataclysmFieldCell::Tent)
-			{
-				Closed.Add(Here);
-			}
-		}
-		if (Kind == ECataclysmFieldCell::Boards)
-		{
-			// EIGHT BOARDS WITH GAPS BETWEEN THEM, across the way.
-			constexpr int32 Boards = 8;
-			for (int32 Board = 0; Board < Boards; ++Board)
-			{
-				const float Off = (Board + 0.5f) / Boards * Cell - Cell * 0.5f;
-				Put(ECataclysmFieldPiece::Board, Middle + FVector(Off, Stream.FRandRange(-12.0f, 12.0f), -3.0),
-					FVector(Cell / Boards - 6.0f, Cell - 26.0f, 12.0f), Stream.FRandRange(-1.5f, 1.5f));
-			}
-		}
-		for (const FIntPoint& Step : Steps)
-		{
-			const FVector Out(Step.X, Step.Y, 0.0);
-			const double Turned = Out.Rotation().Yaw - 90.0;
-			const ECataclysmFieldCell Beside = KindAt(Here + Step);
-			if (!bHollow && (Beside == ECataclysmFieldCell::Trench || Beside == ECataclysmFieldCell::Boards))
-			{
-				// THE EARTH'S SIDE, whose rough face looks into the trench. Its bumps stand out by some centimetres past the ground's edge.
-				constexpr float Thick = 40.0f;
-				Put(ECataclysmFieldPiece::TrenchSide,
-					Middle + Out * (Cell * 0.5f - Thick * 0.5f) + Down(40.0 + (TrenchDeepCm - 40.0f) * 0.5f),
-					FVector(Cell, Thick, TrenchDeepCm - 40.0f), Turned);
-			}
-			if (Plan.IsFloor(Here) && FCataclysmFieldPlan::IsDrop(Beside))
-			{
-				// THE RIM LIES ON THE GROUND ITSELF, 5 cm high, and ends where the ground does.
-				Put(ECataclysmFieldPiece::Rim, Middle + Out * ((Cell - RimWideCm) * 0.5f) + FVector(0.0, 0.0, 1.0),
-					FVector(Cell, RimWideCm, 8.0f), Turned);
-			}
+			Part->DestroyComponent();
 		}
 	}
-
-	// WHAT IS SOLID: a block that stops, and what is drawn of it.
-	for (const FCataclysmFieldSolid& Thing : SolidsOf(Plan))
+	Grounds.Reset();
+	// THE NEXT FLOOR WEARS THE LOOKS THAT ARE THERE.
+	if (SownLooks.IsEmpty())
 	{
-		Places.Stop(Thing);
-		const FVector Middle = Thing.Foot + FVector(0.0, 0.0, Thing.Size.Z * 0.5);
-		switch (Thing.Kind)
+		UMaterialInterface* const Mud = LookNamed(TEXT("Ground"));
+		Look = Mud ? UMaterialInstanceDynamic::Create(Mud, this) : nullptr;
+		UMaterialInterface* const Small = LookNamed(TEXT("Sown"));
+		for (int32 Kind = 0; Kind < FCataclysmFieldSown::Kinds; ++Kind)
 		{
-		case ECataclysmFieldCell::Stakes:
-			Put(ECataclysmFieldPiece::Stakes, Middle, Thing.Size);
-			break;
-		case ECataclysmFieldCell::Tent:
-			Put(ECataclysmFieldPiece::Tent, Middle, Thing.Size);
-			break;
-		case ECataclysmFieldCell::Pit:
-			if (!Thing.bWeapon)
+			UMaterialInstanceDynamic* const Own = Small ? UMaterialInstanceDynamic::Create(Small, this) : nullptr;
+			if (Own)
 			{
-				// THE BANK ROUND THE PIT, open to the back, where the crew goes in: two sides, and baskets before the gun.
-				const FVector Half = Thing.Size * 0.5;
-				for (const double Side : {-1.0, 1.0})
-				{
-					Put(ECataclysmFieldPiece::Bank, Middle + FVector(0.0, Side * (Half.Y - BankThickCm * 0.5), 0.0),
-						FVector(Thing.Size.X, BankThickCm, Thing.Size.Z));
-				}
-				constexpr int32 Baskets = 9;
-				for (int32 Basket = 0; Basket < Baskets; ++Basket)
-				{
-					const double Along = (Basket + 0.5) / Baskets * (Thing.Size.Y - 2.0 * BankThickCm)
-						- (Half.Y - BankThickCm);
-					Put(ECataclysmFieldPiece::Basket,
-						Thing.Foot + FVector(Half.X - 60.0 + Stream.FRandRange(-8.0f, 8.0f), Along, 40.0),
-						FVector(92.0f, 92.0f, 80.0f), Stream.FRandRange(0.0f, 360.0f));
-				}
+				Own->SetVectorParameterValue(TEXT("Tint"), SownTints[Kind]);
+				Own->SetScalarParameterValue(TEXT("Foot"), static_cast<ECataclysmFieldSown>(Kind) == ECataclysmFieldSown::Tuft ? 1.0f : 0.0f);
 			}
-			else
-			{
-				Put(ECataclysmFieldPiece::Weapon, Middle, Thing.Size);
-			}
-			break;
-		default:
-		{
-			// THE PALISADE STANDS AT THE SIDE THE FIELD IS ON, which a corner of the ring has none of.
-			const FIntPoint Here(FMath::FloorToInt32(Thing.Foot.X / Cell + Plan.Width * 0.5),
-								 FMath::FloorToInt32(Thing.Foot.Y / Cell + Plan.Height * 0.5));
-			for (const FIntPoint& Step : Steps)
-			{
-				const ECataclysmFieldCell Beside = KindAt(Here + Step);
-				if (Beside != ECataclysmFieldCell::Palisade && Beside != ECataclysmFieldCell::Plain)
-				{
-					const FVector Out(Step.X, Step.Y, 0.0);
-					Put(ECataclysmFieldPiece::Palisade, Middle + Out * (Cell * 0.5f - PalisadeThickCm * 0.5f),
-						FVector(Cell, PalisadeThickCm, Thing.Size.Z), Out.Rotation().Yaw - 90.0);
-				}
-			}
-			break;
-		}
+			SownLooks.Add(Own);
 		}
 	}
-
-	// THE GREAT SWORD, FLAT IN THE MUD over its filled way and along it: its blade, its guard and its grip. NOT HIGHER THAN
-	// A STEP, so one walks over it; the city is at its point.
-	if (Field.HasSword())
+	const double Loaded = FPlatformTime::Seconds();
+	TArray<TUniquePtr<FMeshDescription>> Shapes;
+	TArray<bool> Shadows;
+	Soil->MakeGround(Shapes, Shadows);
+	SoilTriangles = 0;
+	for (const TUniquePtr<FMeshDescription>& Each : Shapes)
 	{
-		const FVector Middle = FromTheMiddle(Plan, (Field.Sword.Min.X + Field.Sword.Max.X) * 0.5,
-											 (Field.Sword.Min.Y + Field.Sword.Max.Y) * 0.5);
-		Put(ECataclysmFieldPiece::Sword, Middle + FVector(220.0, 0.0, 1.0), FVector(1500.0f, 190.0f, 14.0f));
-		Put(ECataclysmFieldPiece::Sword, Middle + FVector(-560.0, 0.0, 2.0), FVector(60.0f, 520.0f, 18.0f));
-		Put(ECataclysmFieldPiece::Sword, Middle + FVector(-760.0, 0.0, 1.0), FVector(340.0f, 60.0f, 14.0f));
+		SoilTriangles += Each->Triangles().Num();
 	}
-
-	// BASKETS on closed cells only, against the palisade and round the tents.
-	constexpr int32 MoreBaskets = 90;
-	for (int32 Basket = 0; Basket < MoreBaskets && !Closed.IsEmpty(); ++Basket)
+	const double Shaped = FPlatformTime::Seconds();
+	TArray<UStaticMesh*> Models;
+	BuildModels(this, Shapes, Look, Models);
+	for (int32 Which = 0; Which < Models.Num(); ++Which)
 	{
-		const FIntPoint At = Closed[Stream.RandRange(0, Closed.Num() - 1)];
-		const float High = Stream.FRandRange(60.0f, 80.0f);
-		Put(ECataclysmFieldPiece::Basket,
-			FromTheMiddle(Plan, At.X + Stream.FRandRange(0.2f, 0.8f), At.Y + Stream.FRandRange(0.2f, 0.8f))
-				+ FVector(0.0, 0.0, High * 0.5f),
-			FVector(90.0f, 90.0f, High), Stream.FRandRange(0.0f, 360.0f));
+		Grounds.Add(Stand(Models[Which], Look, Corner, FVector::OneVector, Shadows[Which]));
 	}
-
-	// HEAPS OF CLODS everywhere there is ground.
-	constexpr int32 Clods = 400;
-	for (int32 Clod = 0; Clod < Clods && !Solid.IsEmpty(); ++Clod)
+	const double Stood = FPlatformTime::Seconds();
+	const FCataclysmFieldSown Sown = FCataclysmFieldSown::Of(*Soil, Marks, Plan, Standing);
+	// ONLY THE CLODS THROW A SHADOW: earth on earth is not seen without.
+	const FString Said = Sow(Sown.Places, Corner, [](int32 Kind, int32 Form, FMeshDescription& Into) { FCataclysmFieldSown::Shape(static_cast<ECataclysmFieldSown>(Kind), Form, Into); },
+							 [](int32 Kind) { return FSownSeen{SownDrawnToCm, static_cast<ECataclysmFieldSown>(Kind) == ECataclysmFieldSown::Clod}; });
+	const double Scattered = FPlatformTime::Seconds();
+	if (Look)
 	{
-		const FIntPoint At = Solid[Stream.RandRange(0, Solid.Num() - 1)];
-		const float Wide = Stream.FRandRange(25.0f, 80.0f);
-		Put(ECataclysmFieldPiece::Clod,
-			FromTheMiddle(Plan, At.X + Stream.FRandRange(0.15f, 0.85f), At.Y + Stream.FRandRange(0.15f, 0.85f)),
-			FVector(Wide, Wide, FMath::Min(Wide * 0.5f, MostOnWalkedGroundCm)), Stream.FRandRange(0.0f, 360.0f));
+		Soil->Dress(*Look, GetActorLocation() + Corner);
 	}
+	PutUpTheLight(GFieldLight);
+	Soil.Reset();
+	const double Ended = FPlatformTime::Seconds();
+	RaisedMs = static_cast<float>((Ended - Began) * 1000.0);
+	UE_LOG(LogCataclysm, Log, TEXT("War field: the ground raised in %.0f ms: fields %.0f, pieces %.0f, files %.0f, shapes %.0f, models %.0f, sown %.0f, pictures and light %.0f; %lld triangles of ground in %d models; %d pieces with %lld triangles, %d groups; clods, stones, tufts, straw, splinters, arrows:%s"),
+		   RaisedMs, (Worked - Began) * 1000.0, (Placed - Worked) * 1000.0, (Loaded - Placed) * 1000.0, (Shaped - Loaded) * 1000.0, (Stood - Shaped) * 1000.0, (Scattered - Stood) * 1000.0,
+		   (Ended - Scattered) * 1000.0, SoilTriangles, Grounds.Num(), PiecesUp(), PieceTriangles, Standing.Groups.Num(), *Said);
+}
 
-	// AND FAR BELOW THE BROW: the plain, and the city on it, past the field's far end.
-	const FVector FarEnd = FromTheMiddle(Plan, Plan.Width, Plan.Height * 0.5);
-	Put(ECataclysmFieldPiece::Plain, Down(PlainBelowCm), FVector(Plan.Width * Cell * 3.0f, Plan.Height * Cell * 4.0f, 10.0f));
-	constexpr int32 Houses = 60;
-	for (int32 House = 0; House < Houses; ++House)
+TArray<UInstancedStaticMeshComponent*> ACataclysmFieldGround::SownPartsOf(bool bClods) const
+{
+	TArray<UInstancedStaticMeshComponent*> Found;
+	for (int32 Index = 0; Index < SownParts.Num(); ++Index)
 	{
-		const float High = Stream.FRandRange(600.0f, 1800.0f);
-		const float Wide = Stream.FRandRange(700.0f, 1600.0f);
-		Put(ECataclysmFieldPiece::City,
-			FarEnd + FVector(Stream.FRandRange(2500.0f, 9000.0f), Stream.FRandRange(-9000.0f, 9000.0f), 0.0)
-				+ Down(PlainBelowCm - High * 0.5f),
-			FVector(Wide, Wide, High), Stream.FRandRange(0.0f, 90.0f));
+		if (SownParts[Index] && (static_cast<ECataclysmFieldSown>(SownKinds[Index]) == ECataclysmFieldSown::Clod) == bClods)
+		{
+			Found.Add(SownParts[Index]);
+		}
+	}
+	return Found;
+}
+
+void ACataclysmFieldGround::SetTheLight(UWorld* World, const FCataclysmFieldLight& Light)
+{
+	CataclysmFieldGround::GFieldLight = Light;
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ACataclysmFieldGround> Field(World); Field; ++Field)
+	{
+		Field->PutUpTheLight(CataclysmFieldGround::GFieldLight);
 	}
 }

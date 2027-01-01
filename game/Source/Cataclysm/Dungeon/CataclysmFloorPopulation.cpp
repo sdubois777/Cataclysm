@@ -486,7 +486,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			NoCreatureOn.Add(Plan.CellAt(Index));
 		}
 	}
-	// NOR WHERE THE WIDEST WOULD STAND IN SOMETHING of the Void's town: in a group on its open ground, in a barrel at a wall. 2027-01-01.
+	// NOR WHERE THE WIDEST WOULD STAND IN SOMETHING of the Void's town: in a group on its open ground, in a barrel at a wall; or in a group on War's field. 2027-01-01.
 	NoCreatureOn.Append(Plan.BarredCells);
 
 	if (!Plan.IsBuilt())
@@ -514,9 +514,10 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		? FCataclysmFloorGenerator::ArenaWaveDensityMultiplier
 		: 1.0f;
 	// LAVA ISLANDS HAVE FEWER WALKED CELLS THAN HALLS and hold as many creatures, so they stand a little closer. 2026-12-26.
-	// AND SO DOES DEATH'S VILLAGE, which has fewer still. 2026-12-31.
+	// AND SO DOES DEATH'S VILLAGE, which has fewer still. 2026-12-31. AND WAR'S BATTLEFIELD, 876 of them. 2027-01-01.
 	const float OnIslands = Plan.Layout == ECataclysmFloorLayout::LavaIslands ? LavaIslandsCrowding
-		: Plan.Layout == ECataclysmFloorLayout::DeathVillage ? DeathVillageCrowding : 1.0f;
+		: Plan.Layout == ECataclysmFloorLayout::DeathVillage ? DeathVillageCrowding
+		: Plan.Layout == ECataclysmFloorLayout::WarField ? WarFieldCrowding : 1.0f;
 	// THE ENTRANCE KEEP-OUT FOR THIS LAYOUT: six cells on an arena, eight elsewhere. Issue #3020; see the header.
 	const int32 KeepOut = LeastCellsFromEntranceOn(Plan.Layout);
 	const float Density = EnemiesPerWalkableCell * OnIslands * FMath::Max(0.0f, Scale) * Crowding;

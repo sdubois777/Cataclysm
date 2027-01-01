@@ -25,6 +25,7 @@ NOTHING FADES AS A WHOLE. A bone sinks back, joint after joint; linen lets go of
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 
@@ -340,7 +341,7 @@ Told = float4(See, t, 0, Gone);
 return To - P;
 """
 #: TORN EARTH ON THE FLOOR, without depth: the burial cloth laid flat. `Shape` is its length and width in cm and what it is: 0 a grave, black in its
-#: middle with a rim of broken earth, 1 ground frozen black, 2 a heap, 3 hoarfrost round the feet of one that rime slows, 4 dead ground (Gravebell's),
+#: middle with a rim of broken earth, 1 ground frozen black, 2 a heap, 4 dead ground (Gravebell's),
 #: 5 the broken earth alone, round a pit that has depth. WHAT IT COVERS is as long and as wide as it is asked for; the cloth is a quarter larger.
 EARTH = AGE + """
 float2 q = P.xy / 100;
@@ -944,8 +945,8 @@ LINEN_SKIN = DRY + """
 // THE PICTURE TEARS IT. As it falls it goes to threads: the gaps between them widen until nothing is left.
 float Threads = 0.5 + 0.5 * sin(UV.x * 520);
 Cover *= Of.b > 0.5 && Grain * 0.6 + 0.4 * Threads > Told.w * 1.05 ? 1 : 0;
-// OLD AND DIRTY: yellow-grey, and brown toward its lower end.
-Skins *= lerp(float3(1.15, 1.02, 0.70), float3(0.55, 0.44, 0.28), saturate(Told.z * 0.9 + (Grain - 0.5) * 0.9));
+// OLD AND DIRTY: NEUTRAL GREY, darker toward its lower end. Until 2027-01-01 it was yellow-grey, and olive in the dungeons' light.
+Skins = dot(Skins, float3(0.34, 0.40, 0.26)) * lerp(float3(0.98, 0.97, 0.95), float3(0.48, 0.47, 0.45), saturate(Told.z * 0.9 + (Grain - 0.5) * 0.9));
 Glow = Skins * Lift;
 return Skins;
 """
@@ -1355,20 +1356,6 @@ if (Alone && !Long && abs(length(Middle) - 0.91) > 0.28)
         Skins = lerp(float3(0.012, 0.009, 0.007), float3(0.050, 0.040, 0.031), saturate(0.7 * C + 0.5 * B)) * lerp(1, 0.05, Hole) * lerp(0.72, 1.12, max(Clod, 0.5 * Rim));
         Cover = max(saturate((In + (C - 0.5) * 0.16) / Dot + 0.5), In > -0.24 ? saturate((0.7 * D + 0.3 * C - 0.57 + 0.9 * In) / (0.6 * Dot) + 0.5) : 0);
     }
-    else if (Kind > 2.5 && Kind < 3.5)
-    {
-        // HOARFROST: needles of dirty white that grow outward from the feet, thinner the further out, with the floor seen between them. Wet blue-black under it.
-        float Turn = atan2(w.y, w.x), Far = length(w);
-        float Needle = Noise.SampleLevel(NoiseSampler, float2(Turn * 1.9099 + Own * 0.37, Far * 0.28), 1).r, Branch = Noise.SampleLevel(NoiseSampler, float2(Turn * 5.7296 + 0.3, Far * 0.9 + Own * 0.61), 1).r;
-        // NOT BRIGHTER THAN A WHITE SHIRT: at nearly twice this colour it was drawn at 141 of 255 and its lightest tenth at 169, a shirt beside it at 100 and 119.
-        // A THIRD OF THE RING IS EMPTY, in three or four places, so that it is no star.
-        float Gap = smoothstep(-0.38, 0.02, 0.60 * sin(Turn * 2 + Own * 7.1) + 0.55 * sin(Turn * 5 + Own * 13.7));
-        float Reaches = (0.12 + 0.98 * smoothstep(0.34, 0.80, Needle) * Gap) * Opens * (1 - Gone);
-        float White = smoothstep(0.0, 0.10, Reaches - Far) * smoothstep(0.44, 0.62, 0.55 * Branch + 0.45 * C + 0.22 * (1 - Far));
-        High = 5 * White * (0.5 + C);
-        Skins = lerp(float3(0.010, 0.013, 0.020), lerp(float3(0.044, 0.046, 0.045), float3(0.104, 0.110, 0.112), C), White);
-        Cover = max(saturate((White - 0.35) / 0.3 + 0.5), Far < 0.75 * Reaches && B > 0.52 ? 1 : 0);
-    }
     else if (Kind > 1.5 && Kind < 2.5)
     {
         // A HEAP: crumbs all over it, its foot torn. It falls flat first and is gone after that.
@@ -1423,43 +1410,31 @@ Rough = 1;
 Glow = float3(0.42, 0.60, 0.70) * (0.10 * Edge * (Since > 0 ? 1 - Goes : 1) + 2.2 * Cut);
 return float3(0.001, 0.001, 0.0012);
 """
-#: RIME AND GREY ROT, laid over an enemy's own material: one material for both, because a body has one place for such a layer. Everything is measured
+#: RIME, GREY ROT AND DRY ASH, laid over an enemy's own material: one material for all three, because a body has one place for such a layer. Everything is measured
 #: on the body AS ITS MODEL WAS MADE, before its bones move it, so that the rime stays on the shin that is lifted and the rot stays at its wound.
 #: `Bottom` and `Tall` are where the model's feet are and how tall it is, `Wound` and `RotCm` the wound's middle and how far the rot reaches.
-#: RIME climbs from `RimeWas` to `RimeTo` (a share of the height; 0 is none) and at its end cracks off, plate after plate. ROT creeps out from its
-#: wound, and at its end falls to dust.
+#: RIME climbs from `RimeWas` to `RimeTo` (a share of the height; 0 is none) and at its end melts in patches. ROT creeps out from its
+#: wound, and at its end falls to dust. ASH lies over the whole body of an enemy that deals less damage: it climbs from `AshWas` (a share of the height) to the head
+#: when `AshTo` is 1, and at its end goes the same way back, the head first. `Behind` is what the body itself looks like there, and `Expose` how bright the picture is made.
 REACH = """
 float Up = (P.z - Bottom) / max(Tall, 1), Climbs = saturate((Now - RimeFrom) / 0.35), Goes = saturate((Now - RimeEnds) / 0.45);
 float Reach = lerp(RimeWas, RimeTo, 1 - (1 - Climbs) * (1 - Climbs));
 """
-#: THE CRUST STANDS OUT OF THE OUTLINE, or white frost would be lost on a pale enemy: single corners of the model are pushed out 4 to 11 cm as spikes, the
-#: others half a centimetre. Corners at one place move alike, so that the crust has no gaps of its own.
-CRUST = REACH + """
-float3 At = round(P * 2);
-float3 Lot = frac(sin(float3(dot(At, float3(12.99, 78.23, 37.72)), dot(At, float3(39.35, 11.14, 83.16)), dot(At, float3(73.16, 52.24, 9.15)))) * 4375.8545);
-float In = (Reach - Up) * Tall, On = Reach > 0.001 ? smoothstep(-1.0, 6.0, In) * (1 - Goes) : 0;
-float Spike = saturate((Lot.x - 0.78) / 0.22);
-Told = Lot.x > 0.78 ? On : 0;
-return normalize(N + float3(Lot.yz - 0.5, 0.35) * 0.9) * On * (Lot.x > 0.78 ? 4 + 7 * Spike : 0.5);
-"""
+#: NO CORNER OF A MODEL IS MOVED, so nothing of these three can stick out of a body. FROM PLAY, 2027-01-01: the rime used to be a crust of white and nearly black pieces, every
+#: fifth corner of it pushed out 4 to 11 cm, and the owner saw "stone spurs ... sticking out of them".
 BODY = REACH + """
 float2 Flat = P.xz / 34 + P.y * float2(0.011, 0.007), Other = P.yz / 21 + P.x * float2(0.009, 0.013);
 float A = Noise.Sample(NoiseSampler, Flat).r, B = Noise.Sample(NoiseSampler, Other).r, C = Noise.Sample(NoiseSampler, Flat * 3.7 + 0.4).r;
-// ITS UPPER BORDER IS NEARLY LEVEL, a little in needles, so that ankle, knee and hip are told apart.
-float Needles = Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z * 0.16) / 9).r, In = (Reach - Up) * Tall + (Needles - 0.5) * 9;
-float Rime = Reach > 0.001 ? smoothstep(-0.5, 0.8, In) : 0;
-// PLATES: what lies between two steps of the noise breaks off as one piece.
-float2 Broad = float2(P.x + 0.6 * P.y, P.z) / 60;
-float Plate = frac(floor(Noise.Sample(NoiseSampler, Broad).r * 11) * 0.379 + floor(Noise.Sample(NoiseSampler, Broad + 0.47).r * 11) * 0.617);
-Rime *= Plate < Goes * 1.01 ? 0 : 1;
-float Crust = saturate(0.5 + 1.1 * (C - 0.5) + 0.6 * (A - 0.4));
-// THE GAPS between its pieces are a blue that is nearly black: they are what shows it on a pale body, as the white does on a dark one.
-float Gap = saturate(smoothstep(0.50, 0.72, 1 - abs(2 * B - 1)) + smoothstep(0.52, 0.36, Crust)) * (1 - 0.8 * Told);
-float RimeCover = Rime * 0.97;
-float3 RimeColour = lerp(lerp(float3(0.110, 0.112, 0.108), float3(0.40, 0.42, 0.42), Crust * Crust), float3(0.006, 0.010, 0.022), Gap);
-RimeColour = lerp(RimeColour, float3(0.50, 0.55, 0.57), 0.7 * Told);
-// A THIN PALE BLUE LINE OF LIGHT along the border.
-float Line = Rime * smoothstep(4.5, 1.5, In);
+// WHAT THE BODY ITSELF LOOKS LIKE HERE: its light and shade stay readable through rime and ash, and what shines on a body shines on.
+float Grit = Noise.Sample(NoiseSampler, Other * 6.1 + 0.2).r;
+float3 Seen = Behind * max(Expose, 0);
+float Bright = max(Seen.r, max(Seen.g, Seen.b)), Chroma = Bright - min(Seen.r, min(Seen.g, Seen.b)), Shade = lerp(0.62, 1.18, Bright / (Bright + 0.07));
+float Shines = saturate(smoothstep(0.45, 1.1, Chroma) + smoothstep(1.6, 3.0, Bright));
+// RIME IS A THIN COOL FILM OF FINE GRAIN, and the body is seen through it: its cover counts for more than its colour on a thin leg. Its upper border is ragged and thins out over a hand's breadth, so that ankle, knee and hip are told apart; at its end it melts in patches.
+float In = (Reach - Up) * Tall + (A - 0.5) * 16 + (Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z * 0.16) / 9).r - 0.5) * 8;
+float Rime = Reach > 0.001 ? smoothstep(-2, 12, In) * (Goes > 0 ? smoothstep(0.0, 0.12, C * 0.6 + B * 0.4 - Goes * 1.1) : 1) : 0;
+float RimeCover = saturate(Rime * (0.30 + 1.1 * C) * (0.55 + 0.9 * Grit)) * 0.42 * (1 - 0.6 * Shines);
+float3 RimeColour = float3(0.150, 0.185, 0.225) * (0.75 + 0.3 * C + 0.3 * Grit) * Shade;
 // THE ROT: nearly black where the wound is, grey round it, and at its edge a border of ash that shows it on a dark body.
 float3 Off = P - Wound;
 float Far = length(Off), Creeps = saturate((Now - RotFrom) / 0.7), Most = max(RotCm, 1);
@@ -1473,27 +1448,124 @@ float Vein = 1 - abs(2 * Noise.Sample(NoiseSampler, float2(Way.x * 0.45 + Way.y 
 Vein = RotCm > 0.1 ? smoothstep(lerp(0.80, 0.90, Out), lerp(0.88, 0.96, Out), Vein) * smoothstep(1.0, 0.8, Out / max(saturate((Now - RotFrom) / 1.1), 0.01)) : 0;
 float Dust = saturate((Now - RotEnds) / 0.5);
 float Left = Dust > 0 ? smoothstep(0.0, 0.08, C * 0.6 + B * 0.4 - Dust * 1.1) : 1;
-float RotCover = max(Rot * 0.96, Vein) * Left;
-float3 RotColour = lerp(lerp(float3(0.040, 0.038, 0.034), float3(0.095, 0.091, 0.082), A), float3(0.004, 0.004, 0.004), Black);
-RotColour = lerp(RotColour, float3(0.220, 0.213, 0.195), Ash * smoothstep(0.35, 0.55, C + 0.15));
-RotColour = lerp(RotColour, float3(0.004, 0.004, 0.005), Vein);
-// RIME LIES ON TOP, raised; the rot is sunk in.
+float RotCover = max(Rot * 0.86, Vein * 0.55) * Left;
+float3 RotColour = lerp(lerp(float3(0.040, 0.038, 0.034), float3(0.095, 0.091, 0.082), A), float3(0.014, 0.013, 0.012), Black);
+RotColour = lerp(RotColour, float3(0.150, 0.145, 0.133), Ash * smoothstep(0.35, 0.55, C + 0.15));
+RotColour = lerp(RotColour, float3(0.018, 0.017, 0.017), Vein);
+// DRY ASH.
+float AshReach = saturate(AshWas + (min(Now, AshEnds) - AshFrom) / 0.4) - saturate((Now - AshEnds) / 0.4);
+float AshOn = AshTo > 0.001 ? smoothstep(-0.03, 0.05, AshReach * 1.22 - 0.10 - Up + (A - 0.5) * 0.10) : 0;
+// IT SETTLES ON WHAT FACES UP and leaves the hollows dark.
+float Faces = normalize(N).z, Settles = (Faces > 0 ? 0.62 + 0.22 * Faces : 0.62 + 0.14 * Faces) * lerp(0.74, 1, smoothstep(0.004, 0.05, Bright));
+float Veined = Noise.Sample(NoiseSampler, Other * 0.45 + 0.23).r;
+// FAINT: dark cracks over light ash were a pattern of white and black pieces at the game's distance, which the owner disliked in the rime (2027-01-01).
+float Crack = smoothstep(0.80, 0.93, 1 - abs(2 * Veined - 1));
+float AshCover = AshOn * Settles * (1 - 0.94 * Shines);
+float3 AshColour = float3(0.140, 0.134, 0.122) * (0.66 + 0.38 * C + 0.30 * Grit) * Shade * (1 - 0.28 * Crack);
+// RIME LIES ON TOP; the rot is sunk in; the ash is under both.
 Cover = max(RimeCover, RotCover);
 float On = saturate(RimeCover / max(Cover, 0.001));
-float High = 1.2 * Crust * Rime * (1 - Gap) - 2.2 * Rot * Left * smoothstep(0.0, 0.7, Inside) - 0.6 * Vein;
+float High = 0.25 * Grit * Rime - 2.2 * Rot * Left * smoothstep(0.0, 0.7, Inside) - 0.6 * Vein + AshOn * (1 - Cover) * (0.35 * Grit - 0.15 * Crack);
 float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N);
-// A SPIKE HAS FLAT SIDES: there the direction is the triangle's own and not the body's.
-float3 Side = cross(Px, Py);
-Side = normalize(Side * (dot(Side, Nn) < 0 ? -1 : 1) + Nn * 0.0000001);
-Nn = normalize(lerp(Nn, Side, 0.75 * Rime * saturate(Told * 3)));
 float3 Ax = cross(Py, Nn), Bx = cross(Nn, Px);
 float Area = dot(Px, Ax);
 Skin = normalize(abs(Area) * Nn - sign(Area) * (DDX(High) * Ax + DDY(High) * Bx) + Nn * 0.0000001);
-Rough = lerp(0.95, 0.55, On);
-float3 Skins = lerp(RotColour, RimeColour, On);
-Glow = Skins * Lift + float3(0.30, 0.58, 0.80) * 1.5 * Line;
+float Over = Cover;
+Cover = Over + AshCover * (1 - Over);
+float Ashen = AshCover * (1 - Over) / max(Cover, 0.001);
+Rough = lerp(lerp(0.95, 0.55, On), 1, Ashen);
+float3 Skins = lerp(lerp(RotColour, RimeColour, On), AshColour, Ashen);
+Glow = Skins * Lift;
 return Skins;
 """
+#: GRAVE SHROUD: LINEN WOUND ROUND A BODY AND DRAWN ON IT, so that it stands off nowhere. It is worked out in the body's own space as it was modelled, and so moves
+#: with the skin, lies on what is worn as on what is bare, and follows every slider. THE GAME TELLS IT FIVE LINES of the wearer's bones, from and to: the trunk, both
+#: upper arms and both thighs; a line of no length is left out. Round each line go two layers of bands 6 to 9 cm wide, one slanting against the other. Each band is a slice
+#: of the body between two slanting planes, so it closes behind the back and may have its own width, tone and tears; some are missing, and there clothes or armour show.
+#: NEUTRAL GREY: olive strips that stood off the body were what the owner disliked (2027-01-01).
+SHROUD_LOOK = """
+float3 From_[5] = {Hips, LeftShoulder, RightShoulder, LeftHip, RightHip}, To_[5] = {Neck, LeftElbow, RightElbow, LeftKnee, RightKnee};
+float Nearest = 1000, Next = 1000, T = 0, Long = 1, Part = -1;
+float3 Along = float3(0, 0, 1), Q = 0;
+[unroll] for (int Line = 0; Line < 5; ++Line)
+{
+    float3 Way = To_[Line] - From_[Line];
+    float Is = length(Way);
+    Way /= max(Is, 1);
+    float S = dot(P - From_[Line], Way) / max(Is, 1);
+    // THE FOREARM IS THE ARM'S TOO, so that nothing is wound round it and no other line takes it.
+    float Far = Is < 1 ? 1000 : length(P - From_[Line] - Way * clamp(S, 0, Line == 1 || Line == 2 ? 2.3 : 1) * Is) / (Is * (Line == 0 ? 0.38 : Line < 3 ? 0.22 : 0.26));
+    if (Far < Nearest)
+    {
+        Next = Nearest;
+        Nearest = Far;
+        T = S;
+        Long = Is;
+        Part = Line;
+        Along = Way;
+        Q = P - From_[Line];
+    }
+    else
+    {
+        Next = min(Next, Far);
+    }
+}
+bool Trunk = Part < 0.5, Arm = Part > 0.5 && Part < 2.5;
+float3 Side = Arm ? float3(0, 1, 0) : float3(1, 0, 0);
+Side = normalize(Side - Along * dot(Side, Along) + float3(0.00001, 0, 0));
+float Round = atan2(dot(Q, cross(Along, Side)), dot(Q, Side) + 0.00001), U = Round * Long * (Trunk ? 0.30 : Arm ? 0.20 : 0.22);
+float A = Noise.Sample(NoiseSampler, P.xz / 31 + P.y * float2(0.013, 0.017)).r, B = Noise.Sample(NoiseSampler, P.xz / 9 + P.y * float2(0.05, -0.04) + float2(0.3, 0)).r;
+// WHERE IT ENDS: under the neck, over the elbows and over the knees, along a slanting band and torn.
+float Slant = dot(Q, Side) * 0.3;
+float Room = min((T - (Trunk ? -0.45 : Arm ? -0.50 : -0.35)) * Long + Slant, ((Trunk ? 0.97 : Arm ? 0.88 : 0.84) - T) * Long - Slant) + (A - 0.6) * 5;
+Room = Nearest > 3 ? -100 : Room;
+// IT WINDS UP from the hips to the shoulders, each turn a little behind the one before, and falls away from the shoulders down.
+float Share = max(Trunk ? T : Arm ? 1 - 0.4 * T : 0.45 * T, 0), Winds = saturate((Now - From) / 0.5), Falls = saturate((Now - Ends) / 0.4);
+Room = min(Room, 50 * (Winds * 1.3 - Share - 0.14 * (Round / 6.2832 + 0.5)));
+Room = min(Room, 50 * (1.15 * (1 - Falls) - Share - 0.12 * A));
+float3 Dx = DDX(P), Dy = DDY(P);
+float Foot = max(max(length(Dx), length(Dy)), 0.01);
+float2 Inside = 0, Tone = 0, Thick = 0;
+[unroll] for (int Layer = 0; Layer < 2; ++Layer)
+{
+    float H = dot(Q, normalize(Along + Side * (Layer == 0 ? 0.26 : -0.36) * (Trunk ? 1 : 1.25))) + 3.3 * Layer + (A - 0.6) * 1.1 + (Trunk ? 16 : -16) * Falls * Falls + 60;
+    float Own = Part * 37.1 + Layer * 71.7, Row = floor(H / 7.5);
+    // EACH BORDER BETWEEN TWO BANDS LIES UP TO 0.75 CM from its place, so a band is 6 to 9 cm wide.
+#define BORDER(n) ((n) * 7.5 + (frac(sin((n) * 12.9898 + Own) * 43758.5453) - 0.5) * 1.5)
+#define THERE(n) (frac(sin((n) * 12.9898 + Own + 19.3) * 43758.5453) > (Layer == 0 ? 0.24 : 0.46))
+    Row += H < BORDER(Row) ? -1 : H > BORDER(Row + 1) ? 1 : 0;
+    float Down = H - BORDER(Row), Up = BORDER(Row + 1) - H, Near = min(Down, Up), Luck = frac(sin(Row * 12.9898 + Own + 38.6) * 43758.5453);
+    // TORN IN PLACES, and frayed.
+    float Holes = smoothstep(0.72, 0.90, Noise.Sample(NoiseSampler, float2(U / 34 + Row * 0.37, H / 13 + Layer * 0.5)).r);
+    float In = THERE(Row) ? Near - 0.15 - 2.8 * Holes - 0.28 * (B - 0.5) : THERE(Down < Up ? Row - 1 : Row + 1) ? -Near : -9;
+#undef BORDER
+#undef THERE
+    In = min(In, Room);
+    // THE WEAVE IS SEEN FROM NEAR and fades before its threads are finer than the picture's dots.
+    float Weave = (0.5 + 0.5 * sin(U * 17)) * (0.5 + 0.5 * sin(H * 17)), Seen = saturate(1.5 - Foot * 9);
+    float Crease = Noise.Sample(NoiseSampler, float2(U / 30 + Luck, H / 6.5)).r;
+    Inside[Layer] = In;
+    // A THIN SHADOW LINE ALONG EACH EDGE, never thinner than a dot of the picture.
+    Tone[Layer] = (0.78 + 0.36 * Luck) * (0.88 + 0.24 * B) * lerp(1, 0.62 + 0.75 * Weave, Seen) * (0.82 + 0.30 * Crease) * lerp(0.30, 1, smoothstep(0, max(0.6, Foot * 1.3), In));
+    Thick[Layer] = 0.32 * Crease + 0.05 * Weave * Seen + 0.28 * smoothstep(0, 1, In);
+}
+// THE UPPER LAYER THROWS ITS SHADOW on the lower, and both on the body.
+Tone.x *= lerp(0.42, 1, smoothstep(0, 1.7 + Foot, -Inside.y));
+float2 On = saturate(Inside / Foot + 0.5);
+float Cloth = max(On.x, On.y), Under = 0.6 * smoothstep(1.1 + Foot, 0, -max(Inside.x, Inside.y));
+float High = lerp(Thick.x, Thick.y + 0.3, On.y) * Cloth;
+Cover = Cloth + Under * (1 - Cloth);
+float3 Skins = float3(0.170, 0.169, 0.167) * lerp(Tone.x, Tone.y, On.y) * lerp(0.5, 1, smoothstep(0, 0.12, Next - Nearest)) * Cloth / max(Cover, 0.001);
+float3 Px = DDX(Where), Py = DDY(Where), Nn = normalize(N), Ax = cross(Py, Nn), Bx = cross(Nn, Px);
+float Area = dot(Px, Ax);
+Skin = normalize(abs(Area) * Nn - sign(Area) * (DDX(High) * Ax + DDY(High) * Bx) + Nn * 0.0000001);
+Rough = 0.95;
+Glow = Skins * Lift;
+return Skins;
+"""
+SHROUD_SCALARS = {"From": 0.0, "Ends": NEVER, "Lift": 0.06}
+#: The five lines, as the game names them. Of no length until it does.
+SHROUD_LINES = ("Hips", "Neck", "LeftShoulder", "LeftElbow", "RightShoulder", "RightElbow", "LeftHip", "LeftKnee", "RightHip", "RightKnee")
 #: A SOUL HANGS HALF OUT OF ITS BODY: the same model on the same bones, drawn once more and pulled out from the hips up, toward `Away`, swaying. It is
 #: seen most where it is seen from the side. When it is let go it snaps back in.
 SOUL_MOVES = """
@@ -1524,7 +1596,7 @@ Cover = Edge * 0.85;
 return Ice * 0.75 + 0.18;
 """
 BODY_SCALARS = {"Bottom": 0.0, "Tall": 180.0, "RimeWas": 0.0, "RimeTo": 0.0, "RimeFrom": 0.0, "RimeEnds": NEVER, "RotCm": 0.0, "RotFrom": 0.0,
-                "RotEnds": NEVER, "Lift": 0.06}
+                "RotEnds": NEVER, "AshWas": 0.0, "AshTo": 0.0, "AshFrom": 0.0, "AshEnds": NEVER, "Lift": 0.06}
 #: The model it is put on, what moves it, its skin, and whether both sides are drawn.
 #: THE BANNER that the minion carries round which Pall of Ending stands: three torn strips of linen close beside each other. Its bar turns with
 #: whoever carries it, so these hang along the bar and not along a direction of the room.
@@ -1565,7 +1637,7 @@ float Grain = Noise.Sample(NoiseSampler, float2(P.x + P.y, P.z * 0.35) / 19).r, 
 return lerp(float3(0.200, 0.180, 0.130), float3(0.520, 0.485, 0.395), smoothstep(0.42, 0.75, 0.6 * Grain + 0.4 * Broad));
 """
 
-SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False), "Linen": ("SM_Death_linen", HANG, LINEN_SKIN, True),
+SIGNS = {"Bones": ("SM_Death_bones", RISE, SPINE_SKIN, False),
          "Cloth": ("SM_Death_burial_cloth", DRAPE, CLOTH_SKIN, True), "Knife": ("SM_Death_wraith_knife", FLY, KNIFE_SKIN, False),
          "Hour": ("SM_Death_burial_cloth", HOUR, HOUR_SKIN, True), "Arm": ("SM_Death_bony_arm", ARM, ARM_SKIN, False),
          "String": ("SM_Death_bone_necklace", STRING, ARM_SKIN, False), "Grass": ("SM_Death_grass_1", GRASS, GRASS_SKIN, True),
@@ -1698,9 +1770,10 @@ def material(name: str, moves: str, skin: str, both_sides: bool, noise):
     return made
 
 
-def body(noise) -> None:
-    replace(f"{fx.MATERIALS}/M_Death_Body")
-    made = fx.create("M_Death_Body", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
+def on_a_body(name: str):
+    """A lit material that is laid over a whole body and what it wears."""
+    replace(f"{fx.MATERIALS}/M_Death_{name}")
+    made = fx.create(f"M_Death_{name}", fx.MATERIALS, unreal.Material, unreal.MaterialFactoryNew())
     fx.set_and_check(made, "used_with_skeletal_mesh", True)
     # OUR OWN BODIES ARE MOVED BY MORPH TARGETS: without this the engine draws its grey material on them in a packaged game.
     fx.set_and_check(made, "used_with_morph_targets", True)
@@ -1710,21 +1783,11 @@ def body(noise) -> None:
     fx.set_and_check(made, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     # LIT BY THE ROOM, or white frost would shine in the dark. The cheaper of the two ways to light it; what it costs has to be measured.
     fx.set_and_check(made, "translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
-    g = fx.Graph(made)
-    wound = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Wound", default_value=unreal.LinearColor(0.0, 0.0, 120.0, 0.0))
-    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
-    g.wire(wound, only, "")
-    asked = {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value) for name, value in BODY_SCALARS.items()}
-    now, place = g.node(unreal.MaterialExpressionTime), g.node(unreal.MaterialExpressionPreSkinnedPosition)
-    crust = code(g, CRUST, {name: asked[name] for name in ("Bottom", "Tall", "RimeWas", "RimeTo", "RimeFrom", "RimeEnds")} | {
-        "Now": now, "P": place, "N": g.node(unreal.MaterialExpressionVertexNormalWS)}, THREE, (("Told", ONE),))
-    g.out((crust, "return"), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-    look = code(g, BODY, asked | {
-        "Now": now, "Wound": only, "Told": carried(g, (crust, "Told")),
-        "P": carried(g, place), "N": g.node(unreal.MaterialExpressionVertexNormalWS),
-        "Where": g.node(unreal.MaterialExpressionWorldPosition,
-                        world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
-        "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
+    return made
+
+
+def lit(made, g, look) -> None:
+    """Wires what such a material's shader answers, and keeps the material."""
     for out, where in (("return", unreal.MaterialProperty.MP_BASE_COLOR), ("Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR),
                        ("Skin", unreal.MaterialProperty.MP_NORMAL), ("Rough", unreal.MaterialProperty.MP_ROUGHNESS),
                        ("Cover", unreal.MaterialProperty.MP_OPACITY)):
@@ -1732,6 +1795,46 @@ def body(noise) -> None:
     g.out(g.number(0.15), unreal.MaterialProperty.MP_SPECULAR)
     fx.LIBRARY.recompile_material(made)
     fx.save(made)
+
+
+def place_on_the_body(g):
+    """Where a point lies on its body as that was made, in centimetres.
+
+    WHAT THE PLAYER WEARS IS STORED A HUNDRED TIMES AS LARGE as the body it follows (Blender writes it so, and its own root takes the hundred away again). Seen on 2027-01-01:
+    Grave Shroud lay on bare skin alone. A model whose box is longer than 15 metres is such a piece; none of our bodies is as long.
+    """
+    return code(g, "return P * (max(Box.x, max(Box.y, Box.z)) > 1500 ? 0.01 : 1);", {
+        "P": g.node(unreal.MaterialExpressionPreSkinnedPosition), "Box": (g.node(unreal.MaterialExpressionPreSkinnedLocalBounds), "Extents")}, THREE)
+
+
+def shroud(noise) -> None:
+    made = on_a_body("Shroud")
+    g = fx.Graph(made)
+    lit(made, g, code(g, SHROUD_LOOK, scalars(g, SHROUD_SCALARS) | {name: direction(g, name, (0.0, 0.0, 0.0)) for name in SHROUD_LINES} | {
+        "Now": g.node(unreal.MaterialExpressionTime), "P": carried(g, place_on_the_body(g)),
+        "N": g.node(unreal.MaterialExpressionVertexNormalWS),
+        "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                        world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+        "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS))
+
+
+def body(noise) -> None:
+    made = on_a_body("Body")
+    g = fx.Graph(made)
+    wound = g.node(unreal.MaterialExpressionVectorParameter, parameter_name="Wound", default_value=unreal.LinearColor(0.0, 0.0, 120.0, 0.0))
+    only = g.node(unreal.MaterialExpressionComponentMask, r=True, g=True, b=True, a=False)
+    g.wire(wound, only, "")
+    asked = {name: g.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=value) for name, value in BODY_SCALARS.items()}
+    look = code(g, BODY, asked | {
+        "Now": g.node(unreal.MaterialExpressionTime), "Wound": only,
+        "P": carried(g, place_on_the_body(g)), "N": g.node(unreal.MaterialExpressionVertexNormalWS),
+        "Where": g.node(unreal.MaterialExpressionWorldPosition,
+                        world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE),
+        # THE BODY ITSELF, as it is drawn under this layer, at this very place of the picture: nothing else tells the ash where a body's eyes and cracks shine.
+        "Behind": g.node(unreal.MaterialExpressionSceneColor, input_mode=unreal.MaterialSceneAttributeInputMode.COORDINATES),
+        "Expose": g.node(unreal.MaterialExpressionEyeAdaptation),
+        "Noise": picture(g, noise, "MASKS")}, THREE, LOOKS)
+    lit(made, g, look)
 
 
 def unlit(name: str, usage: str = ""):
@@ -1861,22 +1964,34 @@ def dress(name: str, model: str, look) -> None:
 
 def build() -> None:
     noise = found(f"{fx.TEXTURES}/T_FX_Noise")
+    # `CATACLYSM_DEATH_SIGNS_ONLY=Body,Shroud,Earth` makes those alone.
+    only = [name for name in os.environ.get("CATACLYSM_DEATH_SIGNS_ONLY", "").split(",") if name]
+    lie_on_a_body = {"Body": body, "Shroud": shroud}
+    if unknown := [name for name in only if name not in SIGNS and name not in lie_on_a_body]:
+        fx.stop(f"there is no sign called {', '.join(unknown)}")
+    for name, make in lie_on_a_body.items():
+        if not only or name in only:
+            make(noise)
     for name, (shape, moves, skin, both_sides) in SIGNS.items():
+        if only and name not in only:
+            continue
         look = material(name, moves, skin, both_sides, noise)
         dress(name, shape, look)
         for other, (model, whose) in OTHERS.items():
             if whose == name:
                 dress(other, model, look)
+    if only:
+        unreal.log(f"Built {', '.join(only)} of Death's signs, and nothing else.")
+        return
     # ON NO MODEL OF OURS: the game puts it on a copy of the weapon that the user holds.
     material("Copy", COPY, COPY_SKIN, True, noise)
     material("Pole", POLE, COPY_SKIN, True, noise)
-    body(noise)
     soul(noise)
     edge(noise)
     dull(noise)
     flown(noise)
     pall(noise)
-    unreal.log(f"Built {len(SIGNS)} of Death's signs, the rime and rot of a body, a soul that hangs out of one, and a blade's pale edge.")
+    unreal.log(f"Built {len(SIGNS)} of Death's signs, the rime, rot and ash of a body, the linen wound round one, a soul that hangs out of one, and a blade's pale edge.")
 
 
 if __name__ == "__main__":

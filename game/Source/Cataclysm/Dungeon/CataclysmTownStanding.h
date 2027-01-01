@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Dungeon/CataclysmOpenGround.h"
+#include "Dungeon/CataclysmGroundSolid.h"
 #include "Dungeon/CataclysmTownPieces.h"
 #include "Dungeon/CataclysmTownPlan.h"
 
@@ -27,17 +27,8 @@ struct FCataclysmTownSolid : FCataclysmGroundSolid
 	/** What it is, as the cells it stands on say. */
 	ECataclysmTownCell Kind = ECataclysmTownCell::House;
 
-	/** IT STANDS ON GROUND THAT IS WALKED ON, so the navigation has to know it. Everything else stands on closed cells, and the floor's edge runs round those. */
-	bool bOnWalkedGround = false;
-
 	/** As the piece's. */
 	int32 Group = 0;
-
-	/** A shot passes what is lower than this. */
-	static constexpr float ShotsPassBelowCm = 100.0f;
-
-	/** And what stops a body there is this high, from the ground up: nobody steps onto a sack. */
-	static constexpr float LowStopsAreCm = 120.0f;
 };
 
 /**

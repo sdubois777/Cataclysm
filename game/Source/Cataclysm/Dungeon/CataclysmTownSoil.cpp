@@ -5,8 +5,8 @@
 #include "Async/ParallelFor.h"
 #include "Cataclysm.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmGroundShape.h"
 #include "Dungeon/CataclysmOpenGround.h"
-#include "Dungeon/CataclysmTownShape.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "MaterialDomain.h"
@@ -19,6 +19,8 @@
 
 namespace CataclysmTownSoil
 {
+	using CataclysmGroundShape::FShape;
+
 	/** THE SIDES OF THE ROWS OF SETTS in the paving's picture, as `tools/models/void_ground.py` draws it: `tools/tests/test_void_town.py` compares them. */
 	constexpr float RowSides[] = {0.000f, 12.902f, 27.100f, 40.719f, 51.715f, 63.069f, 77.154f, 87.104f, 100.940f, 114.660f, 126.813f,
 									  138.181f, 149.431f, 160.569f, 172.613f, 184.941f, 197.502f, 212.168f, 225.868f, 238.755f, 253.390f, 264.340f,
@@ -445,12 +447,6 @@ FCataclysmTownSoil FCataclysmTownSoil::Of(const FCataclysmTownLayout& Layout)
 	return Made;
 }
 
-void FCataclysmTownSoil::ForEachCell(TFunctionRef<void(int32, int32)> Do) const
-{
-	const int32 CellsWide = (Wide - 1) / PerCell, CellsDeep = (Deep - 1) / PerCell;
-	ParallelFor(CellsWide * CellsDeep, [&](int32 Index) { Do(Index % CellsWide - Room, Index / CellsWide - Room); });
-}
-
 void FCataclysmTownSoil::Soften(const FCataclysmTownLayout& Layout)
 {
 	using namespace CataclysmTownSoil;
@@ -471,7 +467,7 @@ void FCataclysmTownSoil::Soften(const FCataclysmTownLayout& Layout)
 			Soft[Point][Cell] = Sum(Point * StepCm - (Cell - 1) * CellCm) - Sum(Point * StepCm - Cell * CellCm);
 		}
 	}
-	ForEachCell([&](int32 CellX, int32 CellY)
+	ACataclysmOpenGround::ForEachCell(Cells(), [&](int32 CellX, int32 CellY)
 	{
 		// The nine cells round it: what each is and whose.
 		uint8 Is[9], Of[9];
@@ -667,7 +663,7 @@ void FCataclysmTownSoil::CrackIn(const FCataclysmTownLayout& Layout)
 void FCataclysmTownSoil::BreakTheLine(const FCataclysmTownLayout& Layout)
 {
 	using namespace CataclysmTownSoil;
-	ForEachCell([&](int32 CellX, int32 CellY)
+	ACataclysmOpenGround::ForEachCell(Cells(), [&](int32 CellX, int32 CellY)
 	{
 		const int32 FromX = (CellX + Room) * PerCell, FromY = (CellY + Room) * PerCell;
 		for (int32 Y = FromY; Y < FromY + PerCell; ++Y)
@@ -1346,63 +1342,6 @@ namespace CataclysmTownSoil
 		Mip.BulkData.Unlock();
 		Made->UpdateResource();
 		return Made;
-	}
-}
-
-void FCataclysmTownSoil::Build(UObject* Owner, TConstArrayView<TUniquePtr<FMeshDescription>> Shapes, UMaterialInterface* Look, TArray<UStaticMesh*>& Models)
-{
-	// THE ENGINE'S OWN `UStaticMesh::BuildFromMeshDescriptions`, its fast way, in three parts: what belongs to the game's thread, what each shape needs for
-	// itself, which is nearly all of the time and reads nothing but the shape, and the game's thread again.
-	const int32 First = Models.Num();
-	TArray<FMeshUVChannelInfo> Densities;
-	Densities.SetNum(Shapes.Num());
-	for (int32 Which = 0; Which < Shapes.Num(); ++Which)
-	{
-		UStaticMesh* const Model = NewObject<UStaticMesh>(Owner, NAME_None, RF_Transient);
-		FStaticMaterial& Surface = Model->GetStaticMaterials().Emplace_GetRef(Look, ACataclysmOpenGround::MaterialSlot);
-#if WITH_EDITORONLY_DATA
-		Surface.ImportedMaterialSlotName = ACataclysmOpenGround::MaterialSlot;
-#else
-		(void)Surface;
-#endif
-		Model->bSupportRayTracing = false;
-		Model->NeverStream = true;
-		Model->bDoFastBuild = true;
-		Model->SetRenderData(MakeUnique<FStaticMeshRenderData>());
-		Model->GetRenderData()->AllocateLODResources(1);
-		Model->GetRenderData()->LODResources[0].IndexBuffer.TrySetAllowCPUAccess(false);
-		Models.Add(Model);
-	}
-	ParallelFor(Shapes.Num(), [&](int32 Which)
-	{
-		UStaticMesh* const Model = Models[First + Which];
-		Model->BuildFromMeshDescription(*Shapes[Which], Model->GetRenderData()->LODResources[0]);
-		Densities[Which] = ACataclysmOpenGround::DensityOf(*Shapes[Which], ACataclysmOpenGround::MaterialSlot);
-	});
-	for (int32 Which = 0; Which < Shapes.Num(); ++Which)
-	{
-		UStaticMesh* const Model = Models[First + Which];
-		Model->GetStaticMaterials()[0].UVChannelData = Densities[Which];
-		Model->InitResources();
-		Model->GetRenderData()->Bounds = Shapes[Which]->GetBounds();
-		Model->CalculateExtendedBounds();
-		Model->GetRenderData()->ScreenSize[0].Default = 1.0f;
-		Model->CreateBodySetup();
-		if (Model->GetBodySetup())
-		{
-			Model->GetBodySetup()->InvalidatePhysicsData();
-		}
-#if WITH_EDITOR
-		const FStaticMeshLODResources& Level = Model->GetRenderData()->LODResources[0];
-		for (int32 Section = 0; Section < Level.Sections.Num(); ++Section)
-		{
-			FMeshSectionInfo Info;
-			Info.MaterialIndex = Level.Sections[Section].MaterialIndex;
-			Info.bEnableCollision = Level.Sections[Section].bEnableCollision;
-			Info.bCastShadow = Level.Sections[Section].bCastShadow;
-			Model->GetSectionInfoMap().Set(0, Section, Info);
-		}
-#endif
 	}
 }
 

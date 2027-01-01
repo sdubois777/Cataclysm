@@ -401,6 +401,13 @@ public:
 	static constexpr float DeathVillageCrowding = 968.0f / 680.0f;
 
 	/**
+	 * The same for War's battlefield, which has 876 walked cells on average: 60 fields were planned 12,610 creatures at
+	 * `EnemiesPerWalkableCell` (the engine's run of 2027-01-01). `Cataclysm.WarField.SixtyFloorsHoldTheirSquadsOnWalkedGroundAndReachTheWayDown`
+	 * measures what a floor then holds.
+	 */
+	static constexpr float WarFieldCrowding = 968.0f / 876.0f;
+
+	/**
 	 * How far from its own group's middle, in cells walked, a creature may stand.
 	 *
 	 * THREE CELLS IS 12 METRES. A group of ten Imps needs ten walkable cells and

@@ -72,7 +72,11 @@ LOOK_HEADER = "Waits For Its Look"
 LOOK_MARK = "yes"
 
 #: The pool ids of the rows below whose look is in the game: their mark comes off. Empty until the first one is.
-LOOK_IS_IN_THE_GAME: frozenset[str] = frozenset()
+LOOK_IS_IN_THE_GAME: frozenset[str] = frozenset({
+    "VOI-ALL-A-1", "VOI-ALL-A-2", "VOI-FST-H-1", "VOI-FST-H-2", "VOI-FST-M-1", "VOI-FST-P-1", "VOI-FST-S-1", "VOI-FST-U-1",
+    "VOI-FST-U-2", "VOI-STF-H-1", "VOI-STF-H-2", "VOI-STF-M-1", "VOI-STF-P-1", "VOI-STF-P-2", "VOI-STF-S-1", "VOI-STF-S-2",
+    "VOI-STF-U-1", "VOI-WHP-H-1", "VOI-WHP-M-1", "VOI-WHP-P-1", "VOI-WHP-S-1", "VOI-WHP-S-2", "VOI-WHP-U-1", "VOI-WHP-U-2",
+})
 
 SKILL_ENCHANTMENTS = (
     # Two seconds, where Reaping Arc's row of the same shape has one.

@@ -7,8 +7,8 @@
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
 
-/** Only for the town's own files that make shapes: `CataclysmTownSoil.cpp` and `CataclysmTownSown.cpp`. */
-namespace CataclysmTownSoil
+/** What the open grounds' files that make shapes share: the Void's town and War's field. */
+namespace CataclysmGroundShape
 {
 	/** What a model is made into: corners with their normals and places in a picture. */
 	struct FShape
@@ -57,4 +57,16 @@ namespace CataclysmTownSoil
 			Mesh.CreateTriangle(Group, MakeArrayView<const FVertexInstanceID>({A, B, C}));
 		}
 	};
+
+	/**
+	 * BROKEN STONE: a ball cut flat by planes, each with a face of its own, so every edge is sharp and no side is round. `Nearest` is how near to its middle a cut may
+	 * go, `Halvings` how fine the ball is: 20 triangles, four times as many for each. A picture of `PictureCm` lies on each side.
+	 */
+	void Stone(FMeshDescription& Into, int32 Form, const FVector3f& Half, int32 Cuts, float Nearest, int32 Halvings, float PictureCm);
+
+	/** How high the highest blade of a tuft is, before its size. */
+	constexpr float HighestTuftCm = 19.0f;
+
+	/** DRY GRASS: single blades that rise from one place and lie over to all sides. The place in the picture says how far along a blade a corner is, and which blade. */
+	void Grass(FMeshDescription& Into, int32 Form);
 }

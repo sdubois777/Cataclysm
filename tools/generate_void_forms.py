@@ -164,7 +164,9 @@ if (Shape.z > 0.01)
     To = float3(S * Out, To.y, Wide - C * Out);
     Bent = float3(Bent.x * C - Bent.z * S, Bent.y, Bent.x * S + Bent.z * C);
 }
-Told = float4(See, t, UV.y < 1.5 ? 0 : 1 + In, Lid);
+// A THIRD NUMBER UNDER NOUGHT IS THE HOLE WHERE AN EYE WAS (`FCataclysmVoidFormAsk::bOfAnEye`, Rip Away): `TEAR_SKIN` knows its rim by -1 and its depth by 3.
+bool OfAnEye = Shape.z < -0.5;
+Told = float4(See, t, UV.y < 1.5 ? (OfAnEye ? -1 : 0) : (OfAnEye ? 3 : 1) + In, Lid);
 return To - P;
 """
 #: THE HOLE FALLS OPEN FROM ITS MIDDLE and closes to it. `Shape` is its depth and how wide it is. It lies one centimetre over the floor and
@@ -312,6 +314,17 @@ return To - P;
 HANG = AGE + """
 float k = min(floor(UV.x), 3), s = UV.y, About = (UV.x - k) / 0.96 * 6.2831853;
 float3 Lot = frac(sin(float3(k * 12.9 + Seed * 78.2, k * 39.3 + Seed * 11.1, k * 73.1 + Seed * 45.7)) * 43758.5453);
+if (Shape.z > 0.5)
+{
+    // EACH STRING IS A DROP THAT FALLS instead (`FCataclysmVoidFormAsk::bFalls`), again and again: `Shape.x` is how far, and it takes as long as anything that
+    // falls does. It swells where it comes out, and is as thick as nothing before it falls anew.
+    float Takes = sqrt(max(Shape.x, 10) / 490), Each = Takes + 0.25 + 0.5 * Lot.x, Goes = frac(Now / Each + Lot.y) * Each, Fell = Goes / Takes;
+    float Full = saturate(t / 0.2) * saturate(Left / 0.2) * saturate(Goes * 9) * saturate((1 - Fell) * 10), Thick = Shape.y * sqrt(saturate(s * (1 - s))) * Full;
+    Bent = float3(cos(About), sin(About), 0);
+    On = float2(k + About / 6.2831853, s);
+    Told = float4(See, t, 0, Thick);
+    return float3((Lot.x - 0.5) * 8, (Lot.z - 0.5) * 8, -Shape.x * Fell * Fell - 2.4 * Shape.y * Full * (s - 0.5)) + float3(P.xy * Thick, 0) - P;
+}
 float Slow = 0.5 + 0.5 * sin(Now * (1.6 + Lot.x) + k * 2.4), Long = Shape.x * (0.35 + 0.65 * Lot.y) * (0.65 + 0.35 * Slow) * saturate(t / 0.2) * saturate(Left / 0.2);
 float Fat = 0.5 * Shape.y * (0.28 + 1.1 * pow(1 - s, 4) + 0.75 * exp(-pow((s - 0.88) * 11, 2))) * saturate(Long / 4);
 Bent = float3(cos(About), sin(About), 0);
@@ -409,7 +422,20 @@ return Skins;
 """
 TEAR_SKIN = WET + """
 float In = Told.z - 1;
-if (Told.z > 0.5)
+if (Told.z < -0.5)
+{
+    // THE RIM OF THE HOLE WHERE AN EYE WAS: one thin violet line all round, broken up a little by the skin, so that a black hole is seen in a dark face.
+    Glow += Violet * (0.35 + 0.35 * Deep);
+}
+else if (Told.z > 2.5)
+{
+    // AND NOTHING BUT BLACK IN IT.
+    Glow = 0;
+    Skins = 0;
+    Rough = 1;
+    Spec = 0;
+}
+else if (Told.z > 0.5)
 {
     // BEHIND THE EDGE: black, as the hole is, and far in a deep violet haze that wanders slowly. IN WAVES, NOT IN THE PICTURE OF THE NOISE: that
     // has steep steps, and drawn so wide they looked like lit windows (2026-12-23). It is only the grain. NOTHING IN IT SHINES.

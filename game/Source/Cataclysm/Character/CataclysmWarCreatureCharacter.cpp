@@ -131,6 +131,24 @@ ACataclysmWarCreatureCharacter* ACataclysmWarCreatureCharacter::SquadLeader() co
 	return nullptr;
 }
 
+/** A floor's ground in cell space, in which a cell `C` spans `[C, C + 1)`, and back. */
+namespace CataclysmWarSquadGround
+{
+	static FVector2D CellsOf(const ACataclysmDungeonFloor& Floor, const FVector2D& Where)
+	{
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		const FVector2D Offset = (Where - FVector2D(Floor.GetActorLocation())) / FCataclysmFloorGenerator::CellSizeCm;
+		return FVector2D(Offset.X + Plan.Width * 0.5, Offset.Y + Plan.Height * 0.5);
+	}
+
+	static FVector2D PlaceAt(const ACataclysmDungeonFloor& Floor, const FVector2D& Cells)
+	{
+		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+		return FVector2D(Floor.GetActorLocation())
+			+ FVector2D(Cells.X - Plan.Width * 0.5, Cells.Y - Plan.Height * 0.5) * FCataclysmFloorGenerator::CellSizeCm;
+	}
+}
+
 bool ACataclysmWarCreatureCharacter::FormationPlaceFor(const AActor* Target, FVector& OutPlace)
 {
 	ACataclysmWarCreatureCharacter* Leader = SquadLeader();
@@ -162,8 +180,14 @@ bool ACataclysmWarCreatureCharacter::FormationPlaceFor(const AActor* Target, FVe
 	{
 		return false;
 	}
-	const FVector2D At = Leader->FormationAnchor
+	FVector2D At = Leader->FormationAnchor
 		+ FCataclysmWarFormationRules::Rotate(*Offset, Leader->FormationYawDegrees);
+	// NOT IN A TRENCH BEHIND OR BESIDE THE LINE: a place there is never reached. 2027-01-01.
+	if (const ACataclysmDungeonFloor* Floor = Leader->FormationFloor.Get())
+	{
+		At = CataclysmWarSquadGround::PlaceAt(*Floor, FCataclysmWarFormationRules::PlaceOnGround(
+			Floor->GetPlan(), CataclysmWarSquadGround::CellsOf(*Floor, Leader->FormationAnchor), CataclysmWarSquadGround::CellsOf(*Floor, At)));
+	}
 	OutPlace = FVector(At.X, At.Y, GetActorLocation().Z);
 	return true;
 }
@@ -300,22 +324,12 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 	const float CellCm = FCataclysmFloorGenerator::CellSizeCm;
 	FVector2D Aim = Goal;
 	float FreeWidthCm = FCataclysmWarFormationRules::UnlimitedWidthCm;
-	const auto ToCells = [Floor, CellCm](const FVector2D& Where)
-	{
-		const FCataclysmFloorPlan& Plan = Floor->GetPlan();
-		const FVector2D Offset = Where - FVector2D(Floor->GetActorLocation());
-		return FVector2D(Offset.X / CellCm + (Plan.Width - 1) * 0.5 + 0.5, Offset.Y / CellCm + (Plan.Height - 1) * 0.5 + 0.5);
-	};
-	const auto FromCells = [Floor, CellCm](const FVector2D& Cells)
-	{
-		const FCataclysmFloorPlan& Plan = Floor->GetPlan();
-		return FVector2D(Floor->GetActorLocation())
-			+ FVector2D((Cells.X - 0.5 - (Plan.Width - 1) * 0.5) * CellCm, (Cells.Y - 0.5 - (Plan.Height - 1) * 0.5) * CellCm);
-	};
 	if (Floor && CellCm > 0.0f)
 	{
-		Aim = FromCells(FCataclysmWarFormationRules::AimOnTheGrid(Floor->GetPlan(), ToCells(FormationAnchor),
-																	ToCells(Goal)));
+		using namespace CataclysmWarSquadGround;
+		const FVector2D GoalCells =
+			FCataclysmWarFormationRules::GoalOnGround(Floor->GetPlan(), CellsOf(*Floor, Goal), CellsOf(*Floor, TargetAt));
+		Aim = PlaceAt(*Floor, FCataclysmWarFormationRules::AimOnTheGrid(Floor->GetPlan(), CellsOf(*Floor, FormationAnchor), GoalCells));
 	}
 	FCataclysmWarFormationRules::StepAnchor(FormationAnchor, FormationYawDegrees, Aim, GoalYaw, PaceCmPerSecond,
 										   Now - FormationSteppedAtSeconds);
@@ -323,7 +337,7 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 	{
 		const FVector2D Across = FCataclysmWarFormationRules::Rotate(FVector2D(0.0, 1.0), FormationYawDegrees);
 		FreeWidthCm = CellCm * FCataclysmWarFormationRules::FreeWidthAcrossCells(
-			Floor->GetPlan(), ToCells(FormationAnchor), Across, FCataclysmWarFormationRules::UnlimitedWidthCm / CellCm);
+			Floor->GetPlan(), CataclysmWarSquadGround::CellsOf(*Floor, FormationAnchor), Across, FCataclysmWarFormationRules::UnlimitedWidthCm / CellCm);
 	}
 
 	// DOES ITS TARGET STAND STILL IN FRONT OF THE LINE? Checked on this step, so the 2.0 s is seen up to one step late,

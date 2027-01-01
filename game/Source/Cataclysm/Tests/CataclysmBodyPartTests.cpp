@@ -444,6 +444,40 @@ namespace CataclysmBodyPartTest
 									   ApartCm));
 		}
 	}
+
+	/**
+	 * Rays that begin inside a part, often inside two or three at once, as one from a minion that stands within a large enemy does.
+	 * They are met after no way at all. A PART ASKED ABOUT WITH THE LENGTH OF NOTHING THAT IS THEN LEFT fails the engine's own check,
+	 * which is logged as an error and so fails the test that is running (the first time in each run of the editor).
+	 */
+	int32 CastFromInsideEachPart(const USkeletalMeshComponent* Body, FCataclysmBodyShapes& Shapes, FBodyPartTally& Tally)
+	{
+		int32 Cast = 0;
+		for (const USkeletalBodySetup* Part : Body->GetPhysicsAsset()->SkeletalBodySetups)
+		{
+			const int32 Bone = Body->GetBoneIndex(Part->BoneName);
+			const FVector Inside = Bone == INDEX_NONE
+				? FVector::ZeroVector : Part->AggGeom.CalcAABB(Body->GetBoneTransform(Bone)).GetCenter();
+			if (Bone == INDEX_NONE || !Shapes.TouchedBySphere(*Body, Inside, 0.01f))
+			{
+				continue;
+			}
+			for (const FVector& Out : {FVector::ForwardVector, FVector::RightVector, FVector::UpVector})
+			{
+				float DistanceCm = -1.0f;
+				FVector Point = FVector::ZeroVector;
+				int32 Index = INDEX_NONE;
+				const bool bMet = Shapes.MetByRay(*Body, Inside, Inside + Out * 300.0, DistanceCm, Point, Index);
+				++Cast;
+				if (!bMet || DistanceCm > 0.02f)
+				{
+					Tally.Note(FString::Printf(TEXT("a ray that begins inside %s %s, after %.3f cm"), *Part->BoneName.ToString(),
+											   bMet ? TEXT("is met") : TEXT("meets nothing"), DistanceCm));
+				}
+			}
+		}
+		return Cast;
+	}
 }
 
 /**
@@ -493,6 +527,7 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartComparisonTest,
 
 		FRandomStream Random(3032 + Compared);
 		FBodyPartTally Tally;
+		int32 FromInside = 0;
 		for (const float Size : {1.0f, 0.7f, 1.9f})
 		{
 			Creature->SetActorScale3D(FVector(Size));
@@ -501,9 +536,11 @@ CATACLYSM_BODY_PART_TEST(FCataclysmBodyPartComparisonTest,
 				PoseAtRandom(Body, Degrees, Random);
 				CompareSpheres(Body, *Shapes, /*Count=*/170, Random, Tally);
 				CompareRays(Body, *Shapes, /*Count=*/42, Random, Tally);
+				FromInside += CastFromInsideEachPart(Body, *Shapes, Tally);
 			}
 		}
 		++Compared;
+		TestTrue(FString::Printf(TEXT("%s: rays were cast from inside its parts too"), *Model->GetName()), FromInside > 0);
 		AddInfo(FString::Printf(TEXT("BODY PARTS: %s, %d parts: %d spheres, %d of them touching; %d rays, %d of them meeting, ")
 								TEXT("at most %.4f cm apart; %d at an edge; %d wrong"),
 								*Model->GetName(), Body->Bodies.Num(), Tally.Spheres, Tally.SpheresThatTouched, Tally.Rays,

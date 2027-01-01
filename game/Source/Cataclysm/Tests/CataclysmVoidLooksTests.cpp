@@ -230,6 +230,42 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksEnchantmentsTest, "Cataclysm.VoidLo
 	TestEqual(TEXT("CONTROL: Rip Away by itself tears no eye out"), Eyes(), 0);
 	Place.bTearsSomethingOut = true;
 	TestEqual(TEXT("AND WITH ITS ROW ONE"), Eyes(), 1);
+	{
+		TArray<FCataclysmVoidPart> Parts;
+		RipAway->Compose({*User, *World, Place, Enemy->GetRootComponent()}, Parts);
+		const auto Of = [&Parts](ECataclysmVoidForm Form) { return Parts.FindByPredicate([Form](const FCataclysmVoidPart& Part) { return Part.Asks.Num() == 1 && Part.Asks[0].Form == Form; }); };
+		const FCataclysmVoidPart* Strip = Of(ECataclysmVoidForm::Threads);
+		const FCataclysmVoidPart* Eye = Of(ECataclysmVoidForm::Eye);
+		if (TestTrue(TEXT("set-up: a strip, and the eye by itself"), Strip && Eye && Parts.Num() == 2))
+		{
+			const FCataclysmVoidFormAsk& It = Eye->Asks[0];
+			TestTrue(TEXT("**THE EYE IS ABOUT 30 CM WIDE**"), It.SizeCm >= 28.0f && It.SizeCm <= 36.0f);
+			TestTrue(TEXT("it comes out of the enemy"), FVector::Dist2D(It.At, Enemy->GetActorLocation()) < 90.0 && It.At.Z > Enemy->GetActorLocation().Z - 40.0);
+			TestTrue(TEXT("**AND HANGS FROM THE STRIP'S END ALL THE WAY TO THE HAND**"), Eye->DrawnTo.IsSet() && FVector::Dist(It.At, Strip->Asks[0].At) < 12.0
+				&& FVector::Dist(*Eye->DrawnTo, Strip->Asks[0].Toward) < 12.0);
+			TestEqual(TEXT("there as the strip is in"), Eye->DrawnAfterSeconds + Eye->DrawnWithinSeconds, Strip->Asks[0].Seconds - FCataclysmVoidForms::ThreadsInBeforeEndSeconds, 0.001f);
+			TestTrue(TEXT("its lids have begun to shut by then, so that nothing bright is at the user"), It.Seconds - 0.24f <= Eye->DrawnAfterSeconds + Eye->DrawnWithinSeconds);
+			const FVector Turned = FCataclysmVoidForms::EyeLooks(*World, It.At, It.Toward).GetAxisX();
+			TestTrue(TEXT("**IT IS TURNED TO THE CAMERA** and not to the enemy"), (Turned | FCataclysmVoidForms::TowardTheCamera(*World)) > 0.5 && Turned.Z > 0.5);
+		}
+	}
+
+	// WHO IS MAD IS SEEN by the hole and by what falls out of it, for as long as the enemy is mad: the skill ends both.
+	const FCataclysmVoidLook* Mad = RowOf(TEXT("Void_AnyStrike"), EMoment::Mad);
+	if (TestNotNull(TEXT("set-up: the row of the mad"), Mad))
+	{
+		TArray<FCataclysmVoidPart> Parts;
+		Mad->Compose({*User, *World, Place, Enemy->GetRootComponent()}, Parts);
+		if (TestTrue(TEXT("a hole and drops, on one head"), Parts.Num() == 1 && Parts[0].Asks.Num() == 2 && Parts[0].Holds.On))
+		{
+			const FCataclysmVoidFormAsk& Hole = Parts[0].Asks[0];
+			const FCataclysmVoidFormAsk& Drops = Parts[0].Asks[1];
+			TestTrue(TEXT("**THE HOLE OF AN EYE**, 20 cm wide at least"), Hole.Form == ECataclysmVoidForm::Tear && Hole.bOfAnEye && Hole.SizeCm >= 20.0f);
+			TestTrue(TEXT("**AND DROPS FALL OUT OF IT**"), Drops.Form == ECataclysmVoidForm::Drips && Drops.bFalls && FVector::Dist(Drops.At, Hole.At) < Hole.SizeCm);
+			TestTrue(TEXT("down to the floor"), Drops.LengthCm > 30.0f && Drops.LengthCm < 400.0f);
+			TestTrue(TEXT("both until they are ended"), Hole.Seconds == 0.0f && Drops.Seconds == 0.0f);
+		}
+	}
 
 	// SWALLOW'S ARM GOES TO WHERE THE ENEMY STOOD, which is where the place begins, and not to where it is by now.
 	Place.At = FVector(800.0, 0.0, 96.0);

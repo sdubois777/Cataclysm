@@ -34,6 +34,7 @@ void FCataclysmFloorPlan::Reset(int32 InWidth, int32 InHeight)
 	BarredCells.Reset();
 	ColumnFeetCm.Reset();
 	Field = FCataclysmFieldPlan();
+	FieldStands.Reset();
 	Islands = FCataclysmIslandPlan();
 	Village = FCataclysmVillagePlan();
 }

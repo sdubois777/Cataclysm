@@ -318,6 +318,32 @@ void ACataclysmModelLook::MoveTo(const FVector& At)
 	SetActorLocation(CataclysmModelLookFile::Over(GetWorld(), At, OverTheFloorCm, OverTheFloorCm ? GetActorLocation().Z : At.Z));
 }
 
+void ACataclysmModelLook::DrawInTo(const FVector& There, float AfterSeconds, float WithinSeconds)
+{
+	if (GetRootComponent()->GetAttachParent())
+	{
+		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	}
+	InFrom = GetActorLocation();
+	InTo = There;
+	InSince = GetWorld()->GetTimeSeconds() + AfterSeconds;
+	InWithin = FMath::Max(WithinSeconds, 0.001f);
+	FTimerManagerTimerParameters EachFrame;
+	EachFrame.bLoop = true;
+	EachFrame.bMaxOncePerFrame = true;
+	GetWorldTimerManager().SetTimer(GoingIn, this, &ACataclysmModelLook::GoOnIn, 0.001f, EachFrame);
+}
+
+void ACataclysmModelLook::GoOnIn()
+{
+	const double Share = FMath::Clamp((GetWorld()->GetTimeSeconds() - InSince) / InWithin, 0.0, 1.0);
+	SetActorLocation(FMath::Lerp(InFrom, InTo, Share * Share));
+	if (Share >= 1.0)
+	{
+		GetWorldTimerManager().ClearTimer(GoingIn);
+	}
+}
+
 void ACataclysmModelLook::SetLength(float Cm)
 {
 	using namespace CataclysmModelLookFile;

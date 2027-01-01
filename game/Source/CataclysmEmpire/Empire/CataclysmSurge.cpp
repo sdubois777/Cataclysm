@@ -130,6 +130,10 @@ ECataclysmDungeonPlace FCataclysmDungeon::PlaceItIsMadeAs(int32 RunMask) const
 		Own = ECataclysmDungeonPlace::VoidTown;
 		StaysCarvedOneIn = VoidStaysCarvedOneIn;
 		break;
+	case ECataclysmType::War:
+		Own = ECataclysmDungeonPlace::WarField;
+		StaysCarvedOneIn = WarStaysCarvedOneIn;
+		break;
 	default:
 		// THE OTHERS HAVE NO PLACE OF THEIR OWN YET.
 		return ECataclysmDungeonPlace::Carved;
@@ -138,7 +142,7 @@ ECataclysmDungeonPlace FCataclysmDungeon::PlaceItIsMadeAs(int32 RunMask) const
 	{
 		return ECataclysmDungeonPlace::Carved;
 	}
-	// ONE DRAW FOR ALL OF THEM, so a dungeon Demonic or Death sent is what it was before the next of them had a place of its own.
+	// ONE DRAW FOR ALL OF THEM, so a dungeon one of them sent is what it was before the next of them had a place of its own.
 	const uint32 Drawn = static_cast<uint32>(CataclysmSeedMix::Mix(WalkSeed(RunMask), PlaceSalt, 0));
 	return Drawn % StaysCarvedOneIn == 0 ? ECataclysmDungeonPlace::Carved : Own;
 }

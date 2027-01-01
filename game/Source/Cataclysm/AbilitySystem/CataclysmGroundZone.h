@@ -828,6 +828,19 @@ public:
 	 */
 	TFunction<void(const FVector&)> AsItEnds;
 
+	/**
+	 * WHAT IS SEEN OF THAT: `Shows` is asked `SecondsBefore` its time is up, with its middle and how long there is still to go, or with nought as it ends when
+	 * that came sooner. What it answers goes along when this patch moves, and ends by itself. MADE LONGER MEANWHILE, it is ended and asked for again (`LastFor`).
+	 */
+	void ShowItClosing(float SecondsBefore, TFunction<TArray<TWeakObjectPtr<UObject>>(const FVector& Middle, float InSeconds)> Shows);
+
+	/** WHAT IS SEEN BEHIND IT AS IT FOLLOWS THE AIM: asked each time its middle has come `DrawnEveryCm` farther, with where that was and where it is. */
+	TFunction<void(const FVector& Was, const FVector& Is)> AsItFollows;
+	static constexpr double DrawnEveryCm = 75.0;
+
+	/** The middle of this patch: its place for a round one, half way along for a long one. */
+	FVector Centre() const { return (GetActorLocation() + FarEnd) * 0.5f; }
+
 	/** The enemies of `Of` that stand in this patch, by its own shape: a circle, a line or a wedge. */
 	TArray<AActor*> EnemiesInside(const AActor& Of) const;
 
@@ -1100,12 +1113,21 @@ private:
 	/** See `FollowTheAimAt`. */
 	float AimFollowPerSecond = 0.0f;
 	float AimFollowWithinCm = 0.0f;
+	/** Where its middle was when `AsItFollows` was last asked. */
+	TOptional<FVector> FollowedFrom;
+
+	/** See `ShowItClosing`. */
+	void AskWhetherItCloses();
+	/** Ends what is seen of its end, so that it can be asked for again: its time was made longer, or a newer patch goes on in its place. */
+	void CloseNothingYet();
+	TFunction<TArray<TWeakObjectPtr<UObject>>(const FVector&, float)> ShowsItClosing;
+	float ClosingIsSeenBefore = 0.0f;
+	bool bIsSeenToClose = false;
+	TArray<TWeakObjectPtr<UObject>> SeenClosing;
+	FTimerHandle ClosingTimer;
 
 	/** Every patch that draws enemies, in any world, so `PullStep` finds the nearest centre without a world search. */
 	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> EnemyPullZones;
-
-	/** The middle of this patch: its place for a round one, half way along for a long one. */
-	FVector Centre() const { return (GetActorLocation() + FarEnd) * 0.5f; }
 
 	/** Whether another patch that draws enemies covers `Point` and has its centre nearer to it than this one's. */
 	bool AnotherPullIsNearer(const FVector& Point) const;
