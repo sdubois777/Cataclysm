@@ -6,7 +6,7 @@ the lists of colours, the hairstyles, and the small pictures on the buttons of t
     python tools/player_body_film.py <worktree root> <a new or empty folder> --lists [--plugins MetaHumanCharacter,MetaHumanCrowd]
     python tools/player_body_film.py <worktree root> <a new or empty folder> --hairs [--plugins MetaHumanCharacter,MetaHumanCrowd]
     python tools/player_body_film.py <worktree root> <a new or empty folder> --buttons [--kinds Face,Neck]
-    python tools/player_body_film.py <worktree root> <a new or empty folder> --gear [--set Leather|Robes]
+    python tools/player_body_film.py <worktree root> <a new or empty folder> --gear [--set Leather|Robes|Mail|Shell|Bone]
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build of this branch and after
 `tools/generate_slider_bodies.py` and `tools/generate_player_looks.py` have made the bodies and what a look chooses. The game is
@@ -35,7 +35,7 @@ WITH `--gear` IT FILMS PEOPLE IN GEAR (`CataclysmPlayerFigure::WornOf`, `Geared`
 sandbox's sun: the thinnest and the heaviest man and woman in the whole iron set, and a man and a woman with the helm alone, the
 chest piece alone and the boots alone over the linen. Of each: `gear_<who>_figure.png`, `_behind.png` (three quarters from behind)
 and `_game.png` (as the game's camera sees it). `gear.jpg` lays them side by side, a row a view. The run does not count when the
-game says that somebody "does not wear" a piece. `--set Leather` and `--set Robes` film those sets instead: both sexes thin, in the middle,
+game says that somebody "does not wear" a piece. `--set Leather`, `Robes`, `Mail`, `Shell` and `Bone` film those sets instead: both sexes thin, in the middle,
 and heavy and muscular, and each of them running too (`gear_<who>_run.mp4`).
 
 WITH `--people` IT FILMS SIX PEOPLE AS A LOOK MAKES THEM (`tools/generate_player_looks.py`, `CataclysmPlayerFigure::Dress`): every face

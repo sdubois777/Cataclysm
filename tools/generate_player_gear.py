@@ -165,6 +165,15 @@ def pictures(fx, told: dict, folder: pathlib.Path) -> dict:
         fx.set_and_check(one, "address_y", unreal.TextureAddress.TA_CLAMP)
         fx.save(one)
         made[name] = one
+    for name, (normal, power) in told.get("composed", {}).items():
+        # THE RINGS OF MAIL FROM AFAR: what a smaller level of the Normal picture has lost of them the engine adds to the same level's roughness (green)
+        one = made[name]
+        fx.set_and_check(one, "composite_texture", made[normal])
+        fx.set_and_check(one, "composite_texture_mode", unreal.CompositeTextureMode.CTM_NORMAL_ROUGHNESS_TO_GREEN)
+        one.set_editor_property("composite_power", power)
+        if abs(one.get_editor_property("composite_power") - power) > 0.0005:          # the engine keeps 32 bits: 0.2 comes back as 0.200000003
+            fx.stop(f"PLAYER GEAR: {name} did not take its composite_power {power}: it has {one.get_editor_property('composite_power')}")
+        fx.save(one)
     return made
 
 
@@ -224,7 +233,7 @@ def dressed(fx, told: dict, made: dict, parents: dict) -> dict:
         if name in deeper:
             clothes.lie_deeper(fx, one, deeper[name])
         if name in wear:
-            gear_wear.put_on(fx, one, made[wear[name]], told.get("bare", {}).get(name))
+            gear_wear.put_on(fx, one, made[wear[name]], told.get("bare", {}).get(name), told.get("neglect", {}).get(name))
         fx.LIBRARY.update_material_instance(one)
         fx.save(one)
         out[name] = one

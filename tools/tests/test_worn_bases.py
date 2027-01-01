@@ -9,9 +9,12 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "models")]
+import gear_look_bone as bone  # noqa: E402
 import gear_look_iron as iron  # noqa: E402
+import gear_look_mail as mail  # noqa: E402
 import gear_look_robes as robes  # noqa: E402
 import gear_look_robesbare as robesbare  # noqa: E402
+import gear_look_shell as shell  # noqa: E402
 import player_gear_export as written  # noqa: E402
 import player_leather_game as leather  # noqa: E402
 
@@ -29,8 +32,8 @@ LOOKS = {
     5: "Casque Spaulders Carapace Cerements Baldric Faulds Treads",
     6: "Diadem Shawl Bonecoat Bindings Cord Wrappings Footwraps",
 }
-#: Whose pieces a look's bases show: until it has its own, mail and shell the iron set's, and bone (not named) the linen.
-SHOWS = {1: "Iron", 2: "Leather", 3: "Robes", 4: "Iron", 5: "Iron"}
+#: Whose pieces a look's bases show.
+SHOWS = {1: "Iron", 2: "Leather", 3: "Robes", 4: "Mail", 5: "Shell", 6: "Bone"}
 
 
 def bases() -> dict:
@@ -70,14 +73,14 @@ def test_a_base_shows_a_piece_of_its_own_slot():
             assert pieces[piece][0] == SLOTS[bases()[base]], f"{base} is worn in {bases()[base]} and shows a piece of {pieces[piece][0]}"
 
 
-def test_each_look_shows_its_own_pieces_mail_and_shell_the_iron_set_and_bone_the_linen():
+def test_each_look_shows_its_own_pieces():
     shown = dict(base_rows())
     by_name = {name.split("_", 1)[1]: name for name in bases()}
     assert sorted(by_name) == sorted(" ".join(LOOKS.values()).split())           # the six looks are all 42 bases
     for look, names in LOOKS.items():
         for name in names.split():
             base = by_name[name]
-            wanted = f"{SHOWS[look]}_{SLOTS[bases()[base]]}" if look in SHOWS else None
+            wanted = f"{SHOWS[look]}_{SLOTS[bases()[base]]}"
             assert shown[base] == wanted, f"{base} of look {look} shows {shown[base]} and not {wanted}"
 
 
@@ -137,6 +140,37 @@ def test_the_robes_rows_are_what_their_models_say_of_themselves():
             assert pieces[f"{look.NAME}_{slot}"] == (slot, *(f"/Game/Models/PlayerGear/{look.NAME}/{written.names(look, slot, sex)}" for sex in written.SEXES))
     assert all(shown[base] == f"Robes_{slot}" for slot, base in robes.ITEMS.items())
     assert "RobesBare_Hands" not in shown.values()          # the figure chooses it (`WornOf`), no base
+
+
+def test_the_mails_rows_are_what_its_models_say_of_themselves():
+    rows, pieces, shown = skin_rows("Mail"), worn_rows(), dict(base_rows())
+    assert set(rows) == set(mail.HIDES)
+    for slot in mail.HIDES:
+        cover = f"MI_Mail_{slot}_Cover" if slot in mail.COVERED else None
+        assert rows[slot] == (set(mail.HIDES[slot]) - {"Head"}, set(mail.COVERED.get(slot, ())), cover, "Nothing" if slot == "Head" else "Seen"), slot
+        assert pieces[f"Mail_{slot}"] == (slot, *(f"/Game/Models/PlayerGear/Mail/{written.names(mail, slot, sex)}" for sex in written.SEXES))
+    assert set(mail.COVERS) == set(mail.COVERED)            # a colour for what is covered, and none for what is not
+    assert all(shown[base] == f"Mail_{slot}" for slot, base in mail.ITEMS.items())
+
+
+def test_the_shells_rows_are_what_its_models_say_of_themselves():
+    shown, rows, pieces = dict(base_rows()), skin_rows("Shell"), worn_rows()
+    assert set(rows) == set(shell.HIDES) == set(shell.ITEMS)
+    for slot in shell.HIDES:
+        wanted = (set(shell.HIDES[slot]), set(shell.COVERED.get(slot, ())), f"MI_Shell_{slot}_Cover" if slot in shell.COVERS else None, "NoHair" if slot == "Head" else "Seen")
+        assert rows[slot] == wanted, slot                   # NoHair: the beard stays under the casque
+        assert pieces[f"Shell_{slot}"] == (slot, *(f"/Game/Models/PlayerGear/Shell/{written.names(shell, slot, sex)}" for sex in written.SEXES))
+        assert shown[shell.ITEMS[slot]] == f"Shell_{slot}"
+
+
+def test_the_bone_sets_rows_are_what_its_models_say_of_themselves():
+    shown, rows, pieces = dict(base_rows()), skin_rows("Bone"), worn_rows()
+    assert set(rows) == set(bone.HIDES) == set(bone.ITEMS)
+    for slot in bone.HIDES:
+        wanted = (set(bone.HIDES[slot]), set(bone.COVERED.get(slot, ())), f"MI_Bone_{slot}_Cover" if slot in bone.COVERS else None, "Seen")
+        assert rows[slot] == wanted, slot                   # Seen: hair, brows and beard stay under the diadem
+        assert pieces[f"Bone_{slot}"] == (slot, *(f"/Game/Models/PlayerGear/Bone/{written.names(bone, slot, sex)}" for sex in written.SEXES))
+        assert shown[bone.ITEMS[slot]] == f"Bone_{slot}"
 
 
 def test_no_row_hides_the_neck():

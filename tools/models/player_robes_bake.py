@@ -195,10 +195,20 @@ def bake(words):
     bpy.context.scene.cycles.use_denoising = False
     start = time.time()
     body, told, pieces = fine_of(bodies, work, sex, "Middle")
-    kept, points = whole(work / f"light_{sex}.npz"), whole(work / f"flat_{sex}.npz")
-    names = [str(n) for n in kept["names"]]
     fine = real.dressed(pieces, told, body, 1.0)
     print(f"## the fine pieces stand, {time.time() - start:.0f} s", flush=True)
+    baked(work, sex, fine, options, SIDES, REACH)
+
+
+def baked(work, sex, fine, options, sides, reach, inside=None):
+    """The pictures of the light nets in `work` from `fine`, {name: its object in the scene}; `sides` and `reach` as `SIDES` and `REACH`; a
+    reach of several lengths is tried one after the other, each where those before met nothing. `inside`: the colour (0 to 255) the fine set shows from behind."""
+    import blender_kit as kit
+    import bpy
+
+    start = time.time()
+    kept, points = whole(work / f"light_{sex}.npz"), whole(work / f"flat_{sex}.npz")
+    names = [str(n) for n in kept["names"]]
     target = bpy.data.materials.new("target")
     target.use_nodes = True
     picture = target.node_tree.nodes.new("ShaderNodeTexImage")
@@ -213,7 +223,7 @@ def bake(words):
         if slot in wanted:
             sets.setdefault((slot, material), []).append(name)
     for (slot, material), own in sets.items():
-        side = int(SIDES.get((slot, material), SIDE) * float(options.get("size", 1.0)))
+        side = int(sides.get((slot, material), SIDE) * float(options.get("size", 1.0)))
         for thing in list(bpy.data.objects):
             thing.hide_render = True
             thing.select_set(False)
@@ -235,21 +245,36 @@ def bake(words):
         low.data.polygons.foreach_set("use_smooth", [True] * len(low.data.polygons))
         low.select_set(True)
         bpy.context.view_layer.objects.active = low
-        how.cage_extrusion, how.max_ray_distance = REACH[slot], 2.3 * REACH[slot]
+        lengths = reach.get((slot, material), reach[slot])
         seen = {}
-        for what in PASSES:
-            image = bpy.data.images.new(what, side, side, float_buffer=True, is_data=True)
-            picture.image = image
-            undo = shown_as(what) if what != "normal" else None
-            scene.cycles.samples = 8 if what == "orm" else 4
-            bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT")
-            if undo:
-                undo()
-            flat = np.empty(side * side * 4, np.float32)
-            image.pixels.foreach_get(flat)
-            seen[what] = flat.reshape(side, side, 4)[::-1]
-            bpy.data.images.remove(image)
-            print(f"## {slot} {what}: {time.time() - start:.0f} s", flush=True)
+        for turn, far in enumerate(lengths if isinstance(lengths, tuple) else (lengths,)):
+            how.cage_extrusion, how.max_ray_distance = far, 2.3 * far
+            now = {}
+            for what in PASSES:
+                image = bpy.data.images.new(what, side, side, float_buffer=True, is_data=True)
+                picture.image = image
+                undo = shown_as(what) if what != "normal" else None
+                scene.cycles.samples = 8 if what == "orm" else 4
+                bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT")
+                if undo:
+                    undo()
+                flat = np.empty(side * side * 4, np.float32)
+                image.pixels.foreach_get(flat)
+                now[what] = flat.reshape(side, side, 4)[::-1].copy()
+                bpy.data.images.remove(image)
+            print(f"## {slot} {material} from {far} cm: {time.time() - start:.0f} s", flush=True)
+            if inside is not None:                                # a ray that began inside the cloth met its back: as if it had met nothing
+                back = np.abs(export.to_shown(np.clip(now["colour"][..., :3], 0, 1)).astype(int) - inside).max(2) <= 2
+                if export.MATERIALS[material] == "Soft":          # with its rim, mixed of both: on plain cloth a hole would be filled from it, dark
+                    back = mended.wider(back, 3)
+                for what in PASSES:
+                    now[what][back] = 0.0
+            if turn:                                              # what an earlier reach has seen stays
+                new = ~((seen["colour"][..., :3].max(2) > 1e-5) | (seen["orm"][..., :3].max(2) > 1e-3))
+                for what in PASSES:
+                    seen[what][new] = now[what][new]
+            else:
+                seen = now
         bpy.data.objects.remove(low)
         stem = f"bake_{sex}_{slot}_{export.MATERIALS[material]}"
         missed = saved(work, stem, seen, covered(np.vstack(places), side))
@@ -292,14 +317,18 @@ def filled(picture, hit, rounds=64):
     for _ in range(rounds):
         if hit.all():
             break
-        total, many = np.zeros_like(picture), np.zeros(hit.shape)
-        for step, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
-            near = np.roll(hit, step, axis)
-            total += np.where(near[..., None], np.roll(picture, step, axis), 0.0)
-            many += near
-        new = ~hit & (many > 0)
-        picture[new] = total[new] / many[new][:, None]
-        hit |= new
+        near = {(step, axis): np.roll(hit, step, axis) for step, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1))}
+        rows, columns = np.nonzero(~hit & np.logical_or.reduce(list(near.values())))           # only the rim of what is known: a picture has 16 million points
+        if not len(rows):
+            break
+        total, many = np.zeros((len(rows), picture.shape[2])), np.zeros(len(rows))
+        for (step, axis), known in near.items():
+            there = known[rows, columns]
+            beside = picture[(rows - step) % hit.shape[0], columns] if axis == 0 else picture[rows, (columns - step) % hit.shape[1]]
+            total += np.where(there[:, None], beside, 0.0)
+            many += there
+        picture[rows, columns] = total / many[:, None]
+        hit[rows, columns] = True
     picture[~hit] = mean
     return picture
 
@@ -459,7 +488,14 @@ def out(words):
                 sheet[y - export.PAD:y + tall + export.PAD, x - export.PAD:x + wide + export.PAD] = wear_cut(file, group["box"], wide, tall)
             wear = export.names(look_, slot, sex, material, "Wear")
             Image.fromarray(np.dstack([np.asarray(Image.fromarray(sheet[..., k]).resize((side // 2, side // 2), Image.BOX)) for k in range(4)])).save(to / f"{wear}.png")
-            told["wear"][export.names(look_, slot, sex, material)] = wear
+            own = export.names(look_, slot, sex, material)
+            told["wear"][own] = wear
+            if neglect := getattr(look_, "NEGLECT", {}).get((slot, export.MATERIALS[material])):
+                told.setdefault("neglect", {})[own] = neglect
+            if bare := getattr(look_, "BARE", {}).get((slot, export.MATERIALS[material])):
+                told.setdefault("bare", {})[own] = bare
+            if (slot, material) in getattr(look_, "COMPOSED", {}):           # the engine adds to the roughness what the relief loses from afar
+                told.setdefault("composed", {})[export.names(look_, slot, sex, material, "Masks")] = [export.names(look_, slot, sex, material, "Normal"), look_.COMPOSED[slot, material]]
     (to / f"{look_.NAME}.json").write_text(json.dumps(told, indent=1), encoding="utf-8")
     print(f"## {look_.NAME}: {len(told['pictures'])} pictures and {len(told['wear'])} of wear", flush=True)
     folder.cleanup()

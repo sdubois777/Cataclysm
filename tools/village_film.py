@@ -3,6 +3,7 @@
     python tools/village_film.py <worktree root> <a new or empty folder> [seed]            the village
     python tools/village_film.py <worktree root> <a new or empty folder> [seed] --lava     what the lava islands cost, beside it
     python tools/village_film.py <worktree root> <a new or empty folder> [seed] --dungeon  a dungeon of Death played through the village
+    python tools/village_film.py <worktree root> <a new or empty folder> [seed] --dungeon town    one of the Void, through its floating town
 
 It needs a build, the baked floor in `game/Content/Dungeons/Village` and what `tools/generate_village.py` makes.
 `CataclysmVillageFilm.cpp` is the game's half: it finds the light at which the floor is as light as ordered, takes the whole floor
@@ -10,9 +11,9 @@ and seven places from the game's camera, walks twenty seconds along the road int
 script starts the game, joins the walk's single pictures into `walk.mp4` and takes them away, and prints every line the game said.
 With `--lava` it starts a dungeon of Demonic's lava islands and prints `Cataclysm.IslandCost`'s lines and the memory used, so that
 both stand in one log of one turn on one machine. With `--dungeon` (2026-12-31) `CataclysmVillageDungeonFilm.cpp` is the game's
-half: four floors of one dungeon from straight above (`above_1.png` to `above_4.png`), then the player walks the first floor from
-its start along the way to the stairs, fights two groups, takes the stairs and stands on the second floor (`dungeon.mp4`), and
-the cost of a frame among twelve creatures there is said. Exit code 0: everything was said and every picture is there.
+half: four floors of one dungeon from straight above (`above_1.png` to `above_4.png`) and the last one's boss (`boss.png`), then the
+player walks the first floor from its start along the way to the stairs, fights two groups and the boss where one guards the stairs,
+takes the stairs and stands on the second floor (`dungeon.mp4`), and the cost of a frame among twelve creatures there is said. Exit code 0: everything was said and every picture is there.
 """
 from __future__ import annotations
 
@@ -35,18 +36,18 @@ MOST_SECONDS = 2400.0
 VIEWS = ("whole", "gate", "graves", "court", "gallows", "makers", "belt", "place")
 #: A picture every second frame of sixty a second.
 WALK_PICTURES_A_SECOND = 30
-SAID = re.compile(r"(?:VILLAGE (?:FILM|LIGHT|VIEW|COST|MEMORY)|VILLAGE DUNGEON (?:FILM|COST)|ISLAND (?:FILM|COST)|MEMORY): .*|Death's village[ :].*")
+SAID = re.compile(r"(?:VILLAGE (?:FILM|LIGHT|VIEW|COST|MEMORY)|DUNGEON (?:FILM|COST)|ISLAND (?:FILM|COST)|MEMORY): .*|Death's village[ :].*|Town: the ground raised.*")
 #: The floors the dungeon's film takes from above
 FLOORS_ABOVE = 4
 
 
-def play(root: pathlib.Path, folder: pathlib.Path, level: str, commands: str) -> str:
+def play(root: pathlib.Path, folder: pathlib.Path, level: str, commands: str, high: int = HEIGHT) -> str:
     """Start the game once with console commands and wait until it has quit. Answers its log."""
     log = folder / "game.log"
     wait_until_nobody_plays()
     # ONE STRING: the value holds spaces, so its quotes must stand after "ExecCmds=", where the engine looks for them.
     game = subprocess.Popen(
-        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {level} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={HEIGHT} '
+        f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {level} -game -RenderOffscreen -windowed -ForceRes -ResX={WIDTH} -ResY={high} '
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
         f'-ExecCmds="{commands}"')
     give_up = time.monotonic() + MOST_SECONDS
@@ -66,19 +67,19 @@ def said(log: str) -> list[str]:
 
 def broken(log: str) -> list[str]:
     """What stops a picture from being what it is taken for: a material that does not compile, something missing, an error of ours."""
-    found = re.findall(r"[^\n]*(?:Failed to compile Material|MISSING, AND LEFT OUT|LogCataclysm: Error: VILLAGE|LogCataclysm: Error: ISLAND)[^\n]*", log)
+    found = re.findall(r"[^\n]*(?:Failed to compile Material|MISSING, AND LEFT OUT|LogCataclysm: Error: VILLAGE|LogCataclysm: Error: DUNGEON|LogCataclysm: Error: ISLAND|LogCataclysm: Error: TOWN FLOOR|LogCataclysm: Error: Town:|LogCataclysm: Error: The Void's town)[^\n]*", log)
     return list(dict.fromkeys(line.strip()[:400] for line in found))
 
 
-def join_the_walk(folder: pathlib.Path, film: str = "walk.mp4") -> int:
+def join_the_walk(folder: pathlib.Path, film: str = "walk.mp4", single: str = "walk") -> int:
     """The film out of the walk's single pictures, which go when it is made. Answers how many there were."""
-    pictures = sorted((folder / "walk").glob("*.png"))
+    pictures = sorted((folder / single).glob("*.png"))
     if not pictures:
         return 0
     if not shutil.which("ffmpeg"):
         print("ffmpeg is not on this machine: the walk stays as single pictures")
         return len(pictures)
-    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(WALK_PICTURES_A_SECOND), "-i", str(folder / "walk" / "%05d.png"),
+    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(WALK_PICTURES_A_SECOND), "-i", str(folder / single / "%05d.png"),
                            "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", str(folder / film)], check=False)
     if done.returncode == 0 and (folder / film).stat().st_size > 0:
         # Every tenth stays for a close look; the others are large and are in the film.
@@ -96,7 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("folder", type=pathlib.Path)
     parser.add_argument("seed", type=int, nargs="?", default=41)
     parser.add_argument("--lava", action="store_true", help="what the lava islands cost, instead of the village")
-    parser.add_argument("--dungeon", action="store_true", help="a dungeon of Death played through the village, instead of the one floor in the sandbox")
+    parser.add_argument("--dungeon", nargs="?", const="village", choices=("village", "town"),
+                        help="a dungeon played through its place, instead of the one floor in the sandbox: Death's village, or the Void's town")
     asked = parser.parse_args(argv)
     root, folder = asked.root.resolve(), asked.folder.resolve()
     if not outside_the_repository(folder):
@@ -112,19 +114,20 @@ def main(argv: list[str] | None = None) -> int:
         costs = [line for line in lines if line.startswith("ISLAND COST")]
         return 0 if costs and not wrong and any(line.startswith("MEMORY") for line in lines) else 1
     if asked.dungeon:
-        log = play(root, folder, LAVA_MAP, f"Cataclysm.SayMemory,Cataclysm.VillageDungeonFilm {folder.as_posix()} {asked.seed}")
+        log = play(root, folder, LAVA_MAP, f"Cataclysm.SayMemory,Cataclysm.VillageDungeonFilm {folder.as_posix()} {asked.seed} {asked.dungeon}")
         lines, wrong = said(log), broken(log)
         memory = [line for line in lines if line.startswith("MEMORY")]
         lines = [line for line in lines if not line.startswith("MEMORY")] + memory[-1:]
         print("\n".join(lines + wrong) or "THE GAME SAID NOTHING.")
         missing = [f"above_{floor}" for floor in range(1, FLOORS_ABOVE + 1) if not (folder / f"above_{floor}.png").is_file()]
+        boss = (folder / "boss.png").is_file()
         walk = join_the_walk(folder, "dungeon.mp4")
-        ended = any(line.startswith("VILLAGE DUNGEON FILM: ended with") for line in lines)
-        costs = sum(line.startswith("VILLAGE DUNGEON COST") for line in lines)
+        ended = any(line.startswith("DUNGEON FILM: ended with") for line in lines)
+        costs = sum(line.startswith("DUNGEON COST") for line in lines)
         print(f"{FLOORS_ABOVE - len(missing)} of {FLOORS_ABOVE} floors from above{' (missing: ' + ', '.join(missing) + ')' if missing else ''}, "
-              f"{walk} pictures of the walk ({walk / WALK_PICTURES_A_SECOND:.0f} s), {costs} lines of cost, in {folder}. "
+              f"{'the' if boss else 'NO'} picture of the last floor's boss, {walk} pictures of the walk ({walk / WALK_PICTURES_A_SECOND:.0f} s), {costs} lines of cost, in {folder}. "
               f"{'The film ended by itself.' if ended else 'THE FILM DID NOT END BY ITSELF.'}")
-        return 0 if ended and not missing and not wrong and walk and costs else 1
+        return 0 if ended and not missing and boss and not wrong and walk and costs else 1
     log = play(root, folder, VILLAGE_MAP, f"Cataclysm.VillageFilm {folder.as_posix()} {asked.seed}")
     lines, wrong = said(log), broken(log)
     print("\n".join(lines + wrong) or "THE GAME SAID NOTHING.")

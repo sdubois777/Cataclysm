@@ -250,8 +250,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmOpenDungeon(
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmVoidTown(
 	TEXT("Cataclysm.VoidTown"),
-	TEXT("Walk a dungeon of the Void whose floors are towns over a depth, in plain grey blocks while their look is being "
-		 "made: Cataclysm.VoidTown [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
+	TEXT("Walk a dungeon of the Void whose floors are towns over a depth, as two in three ordinary dungeons of the Void "
+		 "are: Cataclysm.VoidTown [tier 1-8] [seed] yes. Ordinary creatures and loot. Everything else is as "
 		 "Cataclysm.OpenDungeon does it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while "
 		 "there is one."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(

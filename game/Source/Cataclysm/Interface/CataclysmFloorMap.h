@@ -167,6 +167,12 @@ public:
 	/** The seen walkable cells as runs along cell Y, in order of X then Y. Nothing unseen and nothing Solid. */
 	static TArray<FCataclysmFloorMapRun> RunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen);
 
+	/**
+	 * The seen cells of a town on which something solid stands, as runs in the same order: its houses, its walls and the fountain.
+	 * They are drawn dark, so a street is told from the depth, which is not drawn at all. Nothing on any other floor. 2027-01-01.
+	 */
+	static TArray<FCataclysmFloorMapRun> HouseRunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen);
+
 	// ------------------------------------------------------------------
 	// Where it is drawn
 	// ------------------------------------------------------------------
@@ -270,8 +276,12 @@ public:
 	/** The opacity of the seen floor. 40%, inside the 30 to 50% players report setting in Path of Exile. */
 	static constexpr float FloorOpacity = 0.4f;
 
+	/** The opacity of a town's houses. A judgement. */
+	static constexpr float HouseOpacity = 0.55f;
+
 	/** The seen floor, the player and the stairs, as hex colours. Judgements. */
 	static const TCHAR* FloorHex;
+	static const TCHAR* HouseHex;
 	static const TCHAR* PlayerHex;
 	static const TCHAR* ExitHex;
 

@@ -16,7 +16,6 @@ import pathlib
 import sys
 
 import numpy as np
-from PIL import Image
 
 #: The picture reaches this much further than the break's own edge, as the game's material expects.
 REACH = 1.25
@@ -558,6 +557,9 @@ def pictures(ground: Ground):
 
 
 def main(arguments):
+    # HERE AND NOT ABOVE: Blender's own Python has no PIL, and the Void's town reads this file's numbers there.
+    from PIL import Image
+
     folder = pathlib.Path(arguments[0])
     folder.mkdir(parents=True, exist_ok=True)
     for name in arguments[1:]:

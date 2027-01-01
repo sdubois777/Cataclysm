@@ -244,9 +244,59 @@ namespace CataclysmGearFitsTest
 		return bFound;
 	}
 
+	/** Whether one way out of a point of the skin meets that skin again. */
+	inline bool MeetsTheSkin(const FNet& Skin, const int32 Point, const FVector3f& Way)
+	{
+		const FVector3f& From = Skin.Middle[Point];
+		for (const FIntVector3& One : Skin.Triangles)
+		{
+			const FVector3f& A = Skin.Middle[One.X];
+			if (One.X == Point || One.Y == Point || One.Z == Point || FVector3f::DistSquared(A, From) > FMath::Square(FarCm + 1.0f))
+			{
+				continue;
+			}
+			const FVector3f AB = Skin.Middle[One.Y] - A;
+			const FVector3f AC = Skin.Middle[One.Z] - A;
+			const FVector3f P = FVector3f::CrossProduct(Way, AC);
+			const float Det = FVector3f::DotProduct(AB, P);
+			if (FMath::Abs(Det) < 1.0e-9f)
+			{
+				continue;
+			}
+			const FVector3f To = From - A;
+			const FVector3f Q = FVector3f::CrossProduct(To, AB);
+			const float V = FVector3f::DotProduct(To, P) / Det;
+			const float W = FVector3f::DotProduct(Way, Q) / Det;
+			const float Far = FVector3f::DotProduct(AC, Q) / Det;
+			if (V >= 0.0f && W >= 0.0f && V + W <= 1.0f && Far > 0.02f && Far < FarCm)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether the way out of a point of the skin, straight or 20 degrees beside it, meets that skin again: the back of an ear, its root, a nostril. Nothing of it is seen from outside. */
+	inline bool IsInAFold(const FNet& Skin, const int32 Point, const FVector3f& Way)
+	{
+		const FVector3f Least = FMath::Abs(Way.X) <= FMath::Abs(Way.Y) && FMath::Abs(Way.X) <= FMath::Abs(Way.Z) ? FVector3f::XAxisVector
+			: FMath::Abs(Way.Y) <= FMath::Abs(Way.Z) ? FVector3f::YAxisVector : FVector3f::ZAxisVector;
+		const FVector3f Aside = FVector3f::CrossProduct(Way, Least).GetSafeNormal() * 0.364f;
+		const FVector3f Across = FVector3f::CrossProduct(Way, Aside);
+		for (const FVector3f& Step : {FVector3f::ZeroVector, Aside, -Aside, Across, -Across})
+		{
+			if (MeetsTheSkin(Skin, Point, (Way + Step).GetSafeNormal()))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * The points of the bare skin a set covers. OF A BODY those it lies before on the middle figure. OF A HEAD also those that stand out of
-	 * it already there: a face whose shoulder tops are higher than the gear was made for is the fault that is looked for.
+	 * it already there: a face whose shoulder tops are higher than the gear was made for is the fault that is looked for. NOT IN A FOLD: an open
+	 * helmet lies behind the back of an ear, and no skin stands out of it there.
 	 */
 	inline FAsked Ask(const FNet& Skin, const TArray<FVector3f>& Ways, const FNet& Gear, const float Turn, const TSet<FString>& NotBare, const bool bHead)
 	{
@@ -298,7 +348,7 @@ namespace CataclysmGearFitsTest
 			}
 			float Gap = 0.0f;
 			Out.InReach += Near.IsEmpty() ? 0 : 1;
-			if (!Near.IsEmpty() && GapAt(Where, Ways[Point], Gear, Gear.Middle, Near, Turn, 0.0f, Gap) && (bHead || Gap > 0.0f))
+			if (!Near.IsEmpty() && GapAt(Where, Ways[Point], Gear, Gear.Middle, Near, Turn, 0.0f, Gap) && (Gap > 0.0f || (bHead && !IsInAFold(Skin, Point, Ways[Point]))))
 			{
 				Out.Points.Add(Point);
 				Out.Near.Add(MoveTemp(Near));
@@ -440,6 +490,30 @@ CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsRobesTest, "Cataclysm.GearFits.NoSkin
 	return CataclysmGearFitsTest::HoldTheSet(*this,
 		{TEXT("Robes_Head"), TEXT("Robes_Shoulders"), TEXT("Robes_Chest"), TEXT("Robes_Hands"), TEXT("Robes_Belt"), TEXT("Robes_Pants"), TEXT("Robes_Boots")},
 		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Robes are not on this machine: whether the robes cover the skin of every face, weight and muscle was not checked"));
+}
+
+CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsMailTest, "Cataclysm.GearFits.NoSkinStandsOutOfTheMailAtAnyFaceWeightOrMuscle")
+{
+	const TCHAR* const NotHere =
+		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Mail are not on this machine: whether the mail covers the skin of every face, weight and muscle was not checked");
+	const bool bWhole = CataclysmGearFitsTest::HoldTheSet(*this,
+		{TEXT("Mail_Head"), TEXT("Mail_Shoulders"), TEXT("Mail_Chest"), TEXT("Mail_Hands"), TEXT("Mail_Belt"), TEXT("Mail_Pants"), TEXT("Mail_Boots")}, NotHere);
+	// THE GLOVES OVER THE LINEN SHIRT: without the hauberk's sleeve the forearm under their bracers is bare skin, and none of it stands out of them.
+	return CataclysmGearFitsTest::HoldTheSet(*this, {TEXT("Linen_Shirt"), TEXT("Linen_Trousers"), TEXT("Linen_Wraps"), TEXT("Mail_Hands")}, NotHere) && bWhole;
+}
+
+CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsShellTest, "Cataclysm.GearFits.NoSkinStandsOutOfShellAndThornsAtAnyFaceWeightOrMuscle")
+{
+	return CataclysmGearFitsTest::HoldTheSet(*this,
+		{TEXT("Shell_Head"), TEXT("Shell_Shoulders"), TEXT("Shell_Chest"), TEXT("Shell_Hands"), TEXT("Shell_Belt"), TEXT("Shell_Pants"), TEXT("Shell_Boots")},
+		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Shell are not on this machine: whether shell and thorns cover the skin of every face, weight and muscle was not checked"));
+}
+
+CATACLYSM_GEAR_FITS_TEST(FCataclysmGearFitsBoneTest, "Cataclysm.GearFits.NoSkinStandsOutOfBoneAndGraveLinenAtAnyFaceWeightOrMuscle")
+{
+	return CataclysmGearFitsTest::HoldTheSet(*this,
+		{TEXT("Bone_Head"), TEXT("Bone_Shoulders"), TEXT("Bone_Chest"), TEXT("Bone_Hands"), TEXT("Bone_Belt"), TEXT("Bone_Pants"), TEXT("Bone_Boots")},
+		TEXT("the files of /Game/PlayerBodies or of /Game/Models/PlayerGear/Bone are not on this machine: whether bone and grave linen cover the skin of every face, weight and muscle was not checked"));
 }
 
 #endif // WITH_AUTOMATION_TESTS

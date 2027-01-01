@@ -707,10 +707,11 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 
 	/**
 	 * WHICH PLACE THIS DUNGEON IS MADE AS: Demonic's lava islands for two in three ordinary dungeons Demonic sent, as the
-	 * dungeon's own seed says, Death's silent village for two in three ordinary dungeons Death sent, and carved for every other
-	 * (`docs/DECISIONS.md`, 2026-12-25 and 2026-12-31). THE THIRD stays a walled building, so that a Cataclysm's dungeons are not
-	 * all one kind. NEVER A QUEST DUNGEON, which a Rift and a lair are, a Dungeon City, the Cataclysm's own dungeon or a Horde:
-	 * those have rooms of their own.
+	 * dungeon's own seed says, Death's silent village for two in three ordinary dungeons Death sent, the Void's floating town for two in
+	 * three ordinary dungeons the Void sent, and carved for every other (`docs/DECISIONS.md`, 2026-12-25, 2026-12-31 and
+	 * 2027-01-01). THE THIRD stays a walled building, so that a Cataclysm's dungeons are not all one kind. NEVER A QUEST
+	 * DUNGEON, which a Rift, a lair and a Hollow are, a Dungeon City, the Cataclysm's own dungeon or a Horde: those have rooms
+	 * of their own.
 	 *
 	 * ASKED ONCE, WHEN THE DUNGEON IS MADE (`UCataclysmEmpireRun::GiveModifiersFrom`), and kept in `Place`: a dungeon of a run saved
 	 * before this rule stays what it was.
@@ -722,6 +723,9 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 
 	/** One in this many of Death's ordinary dungeons is not the village. */
 	static constexpr uint32 DeathStaysCarvedOneIn = 3;
+
+	/** One in this many of the Void's ordinary dungeons is not the town. */
+	static constexpr uint32 VoidStaysCarvedOneIn = 3;
 
 	/**
 	 * How many Void stacks this Hollow's hit adds to a city carrying `CityStacks`, when it is the `Hit`th time its timer
@@ -773,8 +777,8 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 
 	/**
 	 * WHICH PLACE ITS FLOORS ARE: carved halls and caverns, or a layout of its own (`docs/DECISIONS.md`, 2026-12-23).
-	 * `PlaceItIsMadeAs` gives Demonic's islands and Death's village; only the console lines `Cataclysm.VoidTown` and `Cataclysm.WarField` make a town
-	 * or a battlefield so far. On the
+	 * `PlaceItIsMadeAs` gives Demonic's islands, Death's village and the Void's town; only the console line `Cataclysm.WarField`
+	 * makes a battlefield so far. On the
 	 * dungeon and not on the game mode, so a walk saved in a town loads the same town. NO SAVE VERSION RAISED: a run saved
 	 * before 2026-12-23 has no such dungeon, and a field missing from a file keeps its default.
 	 */

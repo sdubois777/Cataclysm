@@ -373,11 +373,28 @@ def together(shapes: dict, apart: float, chunk: int = 800) -> dict:
     return {MIDDLE: shapes[MIDDLE], **{which: middle + out[:, n] for n, which in enumerate(ends)}}
 
 
-def last_points_out(shapes: dict, faces, skin: dict, skin_faces, skull: np.ndarray, out: float = 0.1, reach: float = 2.5, most_cm: float = 1.5) -> Made:
+def folded(which: np.ndarray, points: np.ndarray, ways: np.ndarray, triangles: np.ndarray, reach: float = 4.0) -> np.ndarray:
+    """Whether the skin's own way out of each point of `which`, straight or up to 20 degrees beside it, meets the skin again: the back of an ear, its root, a nostril.
+    Nothing is seen of it from outside."""
+    a, b, c = (points[triangles[:, k]] for k in range(3))
+    middle, out = (a + b + c) / 3, np.zeros(len(which), bool)
+    for n, point in enumerate(which):
+        near = np.flatnonzero((np.abs(middle - points[point]).max(1) < reach + 1.0) & (triangles != point).all(1))
+        aside = np.cross(ways[point], np.eye(3)[np.abs(ways[point]).argmin()])
+        aside /= np.linalg.norm(aside) + 1e-9
+        for step in (np.zeros(3), aside, -aside, np.cross(ways[point], aside), -np.cross(ways[point], aside)):
+            way = ways[point] + 0.364 * step
+            far = crossing(np.repeat(points[point][None], len(near), 0), np.repeat((way / np.linalg.norm(way))[None], len(near), 0), a[near], b[near], c[near])[0]
+            out[n] |= ((far > 0.02) & (far < reach)).any()
+    return out
+
+
+def last_points_out(shapes: dict, faces, skin: dict, skin_faces, skull: np.ndarray, out: float = 0.1, reach: float = 2.5, most_cm: float = 1.5, deepest: float = 99.0) -> Made:
     """The gentle way: only the points of skin that stand out of the outermost gear are covered, and nothing is moved further than that takes. For gear
     that fits the five bodies and lacks a little at the corners. Only skin that is SEEN is asked, as the engine's test asks it (`Cataclysm.GearFits.`): each such point lifts the
     triangle over it along its own direction, at the ends that make that place, and the gear within `reach` cm with it. `skull`: which points are the head's,
-    which are asked where they stand out on the middle body as well."""
+    which are asked where they stand out on the middle body as well. `deepest`: what lies further in than that is another side of
+    the gear, met past its edge, and is not asked."""
     shapes = {which: np.asarray(p, float).copy() for which, p in shapes.items()}
     skin = {which: np.asarray(p, float) for which, p in skin.items()}
     given, between, lacks, best = {which: p.copy() for which, p in shapes.items()}, Between(shapes, faces, skin, skin_faces), [], None
@@ -385,6 +402,8 @@ def last_points_out(shapes: dict, faces, skin: dict, skin_faces, skull: np.ndarr
     drawn[np.unique(between.skin_triangles)] = True
     between.covered = np.ones(len(drawn), bool)
     first = between.skin_gaps(shapes, skin, ())[0]
+    behind = np.flatnonzero(drawn & skull & (first < 0))           # a helmet lies behind the back of an ear, and no skin stands out of it there
+    drawn[behind[folded(behind, skin[MIDDLE], normals_of(skin[MIDDLE], between.skin_triangles), between.skin_triangles)]] = False
     between.covered = drawn & ((first > 0) | (skull & ~np.isnan(first)))
     if not between.covered.any():
         return Made(shapes, {end: np.zeros(len(shapes[MIDDLE])) for end in ENDS}, [0.0], ["covers none of this skin; nothing moved"])
@@ -395,7 +414,7 @@ def last_points_out(shapes: dict, faces, skin: dict, skin_faces, skull: np.ndarr
         steps, most = {end: np.zeros_like(shapes[MIDDLE]) for end in ENDS}, 0.0
         for place in PLACES:
             gap, face, _ = between.skin_gaps(shapes, skin, place)
-            short = np.flatnonzero(gap < 0)
+            short = np.flatnonzero((gap < 0) & (gap > -deepest))
             if not len(short):
                 continue
             most = max(most, float(-gap[short].min()))

@@ -8,6 +8,9 @@ early each place of it wears:
                alpha = where NO gold lies (a picture without an alpha has none). A place is worn where its number is above the condition, and wholly so three tenths above it.
   `Condition`  0 beaten to 1 pristine; 0.6 until the game sets it by an item's quality. NOTHING IN THE GAME SETS IT YET.
   `Bare`       what shows where a place is rubbed: its colour, and in the alpha what is added to the roughness there
+  `Beaten`     how much of its light each colour of the piece keeps at condition 0 (1, 1, 1: all of it, as before there was this step)
+  `Faded`      what its CLEAN colour comes back as, and in the alpha in which share of it, at condition 0 (alpha 0: none of it)
+               Both fade in from 0.6 down to 0 and are nothing above: without them beaten iron is white and orange, and pale wool black.
   `Worn`       a static switch, OFF in the parents and on in the instance of a piece that has a `Wear` picture
 
 A PIECE WITHOUT A `Wear` PICTURE (the iron set, the linen) IS DRAWN AS BEFORE, WHATEVER THE CONDITION: with the switch off none of this is compiled.
@@ -17,12 +20,13 @@ height to break an edge with, and here the picture has it already.
 
 from __future__ import annotations
 
-WEAR, CONDITION, BARE, WORN = "Wear", "Condition", "Bare", "Worn"
+WEAR, CONDITION, BARE, WORN, BEATEN, FADED = "Wear", "Condition", "Bare", "Worn", "Beaten", "Faded"
 STARTS = 0.6                     # the condition of everything until the game sets it
 OVER = 0.3                       # a place is wholly worn this far above the condition
 DIRT = (0.020, 0.015, 0.011)
 RUST = (0.115, 0.047, 0.020)
 #: `Bare` where a look names none: leather, and steel.
+NEGLECT = {BEATEN: (1.0, 1.0, 1.0, 1.0), FADED: (1.0, 1.0, 1.0, 0.0)}       # of every look that names none: nothing changes
 BARES = {True: (0.24, 0.15, 0.09, -0.16), False: (0.55, 0.54, 0.52, 0.0)}
 
 
@@ -39,7 +43,7 @@ def lacks(fx, look) -> list:
     library = fx.LIBRARY
     have = {str(name) for names in (library.get_texture_parameter_names(look), library.get_scalar_parameter_names(look), library.get_vector_parameter_names(look),
                                     library.get_static_switch_parameter_names(look)) for name in names}
-    return [f"the parameter {name}" for name in (WEAR, CONDITION, BARE, WORN) if name not in have]
+    return [f"the parameter {name}" for name in (WEAR, CONDITION, BARE, WORN, BEATEN, FADED) if name not in have]
 
 
 def laid_on(g, first, soft: bool, colour, rough, metal) -> tuple:
@@ -76,6 +80,10 @@ def laid_on(g, first, soft: bool, colour, rough, metal) -> tuple:
         dry = g.minus(1.0, step(state, 0.0, 0.6))
         grey = g.times(g.dot(new, g.triple(0.2126, 0.7152, 0.0722)), g.triple(1.0, 0.95, 0.88))
         new, dull = g.between(new, grey, g.times(dry, 0.4)), g.add(dull, g.times(dry, 0.1))
+    old = g.minus(1.0, step(state, 0.0, 0.6))
+    beaten, faded = (node("VectorParameter", parameter_name=name, default_value=unreal.LinearColor(*NEGLECT[name])) for name in (BEATEN, FADED))
+    new = g.times(new, g.between(g.triple(1.0, 1.0, 1.0), beaten, old))
+    new = g.between(new, g.times(colour, faded), g.times(old, (faded, "A")))
     dull = g.held(g.minus(dull, polish))
 
     def switched(worn, clean):
@@ -87,8 +95,8 @@ def laid_on(g, first, soft: bool, colour, rough, metal) -> tuple:
     return switched(new, colour), switched(dull, rough), switched(shine, metal)
 
 
-def put_on(fx, one, picture, bare=None) -> None:
-    """Gives a piece's look its `Wear` picture, its `Bare` and the switch, and reads each back."""
+def put_on(fx, one, picture, bare=None, neglect=None) -> None:
+    """Gives a piece's look its `Wear` picture, its `Bare`, its `Beaten` and `Faded` ({name: four numbers}) and the switch, and reads each back."""
     import unreal
 
     library, name = fx.LIBRARY, one.get_name()
@@ -98,8 +106,8 @@ def put_on(fx, one, picture, bare=None) -> None:
     library.set_material_instance_texture_parameter_value(one, WEAR, picture)
     if library.get_material_instance_texture_parameter_value(one, WEAR) != picture:
         fx.stop(f"GEAR WEAR: {name} did not take its picture {WEAR}")
-    if bare is not None:
-        library.set_material_instance_vector_parameter_value(one, BARE, unreal.LinearColor(*bare))
-        took = library.get_material_instance_vector_parameter_value(one, BARE)
-        if max(abs(a - b) for a, b in zip((took.r, took.g, took.b, took.a), bare, strict=True)) > 0.0005:
-            fx.stop(f"GEAR WEAR: {name} did not take its {BARE}: it has {took}")
+    for vector, value in {**({} if bare is None else {BARE: bare}), **(neglect or {})}.items():
+        library.set_material_instance_vector_parameter_value(one, vector, unreal.LinearColor(*value))
+        took = library.get_material_instance_vector_parameter_value(one, vector)
+        if max(abs(a - b) for a, b in zip((took.r, took.g, took.b, took.a), value, strict=True)) > 0.0005:
+            fx.stop(f"GEAR WEAR: {name} did not take its {vector}: it has {took}")

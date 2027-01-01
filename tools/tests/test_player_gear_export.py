@@ -276,6 +276,18 @@ def test_a_plain_rectangle_has_its_kind_s_colour_roughness_and_metal():
 
 
 # ------------------------------------------------------------------------------------------------ the page and the import
+def test_an_end_that_moves_nothing_is_written_with_one_point_moved():
+    """The engine throws a morph target without movement away, and the import then misses it (the casque's Weight_Low)."""
+    middle = np.array([(8.0, -9.0, 171.0), (1.0, 2.0, 165.0), (-3.0, 4.0, 180.0)])
+    for end in (middle.copy(), middle + 0.0004):
+        moved = written.never_still(end, middle).astype(np.float32) - middle.astype(np.float32)
+        assert np.abs(moved).max() == pytest.approx(0.008, abs=1e-5) and np.count_nonzero(moved) == 1
+        # as Blender's writer compares them: what is close is left out of the file
+        assert (~np.isclose(written.never_still(end, middle).astype(np.float32), middle.astype(np.float32)).all(1)).sum() == 1
+    far = middle + (0.0, 0.0, 0.02)
+    assert written.never_still(far, middle) is far
+
+
 def test_a_page_as_the_export_writes_it_is_taken():
     assert brought.wrong_in(page()) == []
     assert brought.root_of(page()) == "/Game/Models/PlayerGear/Iron"

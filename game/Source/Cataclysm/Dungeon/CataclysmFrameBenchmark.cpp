@@ -13,23 +13,28 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillFilm.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemGlobals.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterCreation.h"
+#include "Character/CataclysmCharacterLook.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
@@ -619,6 +624,29 @@ namespace CataclysmFrameBenchmarkRun
 		Run.PackWanted = FMath::Clamp(Run.PackWanted, GroupSize, MostInThePack);
 		const int32 Worn = WearGear(Player);
 		const int32 Points = SpendPassives(*State);
+
+		// THE PLAYER'S OWN BODY IN ITS GEAR, only when a look is named as the film of the skills names it, so that the figures of earlier runs,
+		// which fight with the white figure, stay comparable. What it wears is logged: an item base without a model shows nothing.
+		// ITS GEAR IS THE ONE `WearGear` ROLLED: `-CataclysmSkillFilmWears=` is read by the film alone.
+		FString Person;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmLook="), Person, /*bShouldStopOnSeparator=*/false))
+		{
+			FCataclysmCharacterLook Look;
+			if (!CataclysmSkillFilm::LookAsked(Person, Look))
+			{
+				End(ExitSceneBroke, FString::Printf(TEXT("the look %s is not nine values"), *Person));
+				return false;
+			}
+			State->SetLook(Look);
+			FString Seen;
+			for (int32 Slot = 0; Slot < static_cast<int32>(CataclysmPlayerFigure::EWornSlot::Count); ++Slot)
+			{
+				const USkeletalMeshComponent* const Piece = Player.GetMesh() ? CataclysmPlayerFigure::WornIn(Player, *Player.GetMesh(), static_cast<CataclysmPlayerFigure::EWornSlot>(Slot)) : nullptr;
+				Seen += FString::Printf(TEXT(" %s;"), Piece ? *GetNameSafe(Piece->GetSkeletalMeshAsset()) : TEXT("-"));
+			}
+			UE_LOG(LogCataclysm, Display, TEXT("FRAME BENCHMARK PLAYER: the look %s, the body %s, and the figure wears:%s"), *Person,
+				   *GetNameSafe(Player.GetMesh() ? Player.GetMesh()->GetSkeletalMeshAsset() : nullptr), *Seen);
+		}
 
 		const FCataclysmFloorPlan& Plan = Run.Floor->GetPlan();
 		TArray<FIntPoint> Cells;

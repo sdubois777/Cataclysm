@@ -1003,6 +1003,7 @@ void ACataclysmHUD::DrawFloorMap()
 	if (Floor != FloorMapRunsFloor.Get() || Floor->SeenChangeCount() != FloorMapRunsChange)
 	{
 		FloorMapRuns = Map::RunsOf(Plan, Floor->SeenCells());
+		FloorMapHouseRuns = Map::HouseRunsOf(Plan, Floor->SeenCells());
 		FloorMapRunsFloor = Floor;
 		FloorMapRunsChange = Floor->SeenChangeCount();
 	}
@@ -1017,17 +1018,22 @@ void ACataclysmHUD::DrawFloorMap()
 	// seen floor is clipped and where a mark is held at the edge (`UCataclysmFloorMap::LayoutFor`); only no line is
 	// drawn along it.
 
-	FLinearColor FloorColour = UCataclysmCombatOverlay::ColourFromHex(Map::FloorHex);
-	FloorColour.A = Map::FloorOpacity;
-	for (const FCataclysmFloorMapRun& Run : FloorMapRuns)
+	const auto DrawRuns = [this, &PlayerCell, &Layout](const TArray<FCataclysmFloorMapRun>& Runs, const TCHAR* Hex, float Opacity)
 	{
-		FBox2D Box = Map::BoxOf(Run, PlayerCell, Layout);
-		if (Map::ClipToArea(Box, Layout))
+		FLinearColor Colour = UCataclysmCombatOverlay::ColourFromHex(Hex);
+		Colour.A = Opacity;
+		for (const FCataclysmFloorMapRun& Run : Runs)
 		{
-			DrawRect(FloorColour, static_cast<float>(Box.Min.X), static_cast<float>(Box.Min.Y),
-				static_cast<float>(Box.Max.X - Box.Min.X), static_cast<float>(Box.Max.Y - Box.Min.Y));
+			FBox2D Box = Map::BoxOf(Run, PlayerCell, Layout);
+			if (Map::ClipToArea(Box, Layout))
+			{
+				DrawRect(Colour, static_cast<float>(Box.Min.X), static_cast<float>(Box.Min.Y),
+					static_cast<float>(Box.Max.X - Box.Min.X), static_cast<float>(Box.Max.Y - Box.Min.Y));
+			}
 		}
-	}
+	};
+	DrawRuns(FloorMapRuns, Map::FloorHex, Map::FloorOpacity);
+	DrawRuns(FloorMapHouseRuns, Map::HouseHex, Map::HouseOpacity);
 
 	// THE SHAPES, each drawn with `AHUD::DrawLine` or `AHUD::DrawRect`, which need no texture. EVERY LINE OF A SHAPE IS
 	// DRAWN DARK AND WIDE FIRST AND IN ITS COLOUR SECOND, so the shape carries a dark rim on any floor, and one line's

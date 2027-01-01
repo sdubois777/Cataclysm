@@ -10,6 +10,8 @@
 
 #include <initializer_list>
 
+struct FCataclysmCharacterLook;
+
 /** The scenes of the film of the skills, DEVELOPMENT ONLY: see CataclysmSkillFilm.cpp, which plays them. */
 namespace CataclysmSkillFilm
 {
@@ -142,6 +144,9 @@ namespace CataclysmSkillFilm
 	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */
 	void AddAtThreeSizes(TArray<FTake>& All, const TCHAR* What, FTake Take, std::initializer_list<FStand> Enemies,
 						 std::initializer_list<FAct> Acts);
+
+	/** The look that `-CataclysmSkillFilmLook=` names in nine words, which the test fight (CataclysmFrameBenchmark) takes as well. False when they are not nine. */
+	bool LookAsked(const FString& Asked, FCataclysmCharacterLook& OutLook);
 
 	/** Makes the scenes of this weapon, or none when it has none. */
 	using FMakeTakes = TArray<FTake> (*)(const FString& Weapon);

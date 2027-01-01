@@ -2,6 +2,88 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2027-01-01 — Bone and grave linen is worn: every armor base shows a look of its own
+
+**Affects:** the looks of Head_Diadem, Shoulders_Shawl, Chest_Bonecoat, Gloves_Bindings, Belt_Cord, Pants_Wrappings and Boots_Footwraps (no document names them one by
+one), `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`), `tools/models/gear_look_bone.py`.
+
+**The seven bases show their own pieces instead of the linen.** With them all 42 bases of the seven slots show what they are.
+
+- **The diadem takes nothing of the head away**: hair, brows and beard stay, and hair may stand up between its points.
+- **The bindings leave the fingers' ends bare**, so the hands are drawn under them.
+- **A bone does not grow with the body.** A rib keeps its thickness and nearly its length on a broad or a thin back, and ends sooner or later on it; its height over
+  the coat is what it was made with. In movement every bone hangs on one hold, so none of them bends.
+
+---
+
+## 2027-01-01 — Two in three of the Void's ordinary dungeons are its floating town, and a dungeon is played through it floor by floor
+
+**SAID FIRST.** Nobody has played it, and no engine has run this change yet: it was read by the compiler only. What a run finds is added here. The houses, the
+chapel, the black arms and the growth are placed in a change of their own.
+
+**THE RULE.** An ordinary dungeon that the Void sent is the floating town in two cases of three, as the dungeon's own seed says
+(`FCataclysmDungeon::VoidStaysCarvedOneIn = 3`, the same shape as Demonic's lava islands of 2026-12-25 and Death's village of 2026-12-31). The other third
+stays halls or caverns. Every floor of such a dungeon is a town. The Void's Quest dungeons, whose seals are held, and the last boss keep their places. It is
+decided once, when the dungeon is made, and kept with the dungeon by the name it had already (`ECataclysmDungeonPlace::VoidTown`), so a run saved before this
+keeps the dungeons it had and no save version is raised. The coordinating session's order of 2027-01-01 (`void_town_playable.md`).
+
+**A FLOOR** comes from the dungeon's seed and the floor's number alone, as before (2026-12-23, "The Void's town as a floor, in grey"). So do its start at the
+gate, its stairs in the chapel and, on the last floor, the boss in a chapel of 40 m or more across. What stops bodies, shots and leaps there did not change.
+
+**ENEMIES: NO FACTOR.** The lava islands and the village have fewer walked cells than a floor of halls (968 on average), so what is planned for them is
+multiplied. A town has as many: 60 towns measured on 2026-12-23 were planned 14,050 creatures, which is 976 cells each at 0.24 a cell. The factor would be 0.99
+and is left out. The same run placed 0.896 of what was planned on average and 0.746 in the emptiest town; the order asks for 0.80 and 0.70.
+
+**THE FLOOR'S MAP** draws a town's houses, walls and fountain dark beside the pale streets, and the depth not at all, so a closed side of a street is told from
+an open one. Only what the player has seen, as everywhere. The dark tone and its opacity of 55% are a JUDGEMENT.
+
+**THE FIRST TOWN OF A GAME** read its materials from the disk for about a second. The capital now asks for them in the background while the player looks at the
+map, when a town stands on it, and a walk asks again for the dungeon it chose (`ACataclysmOpenGround::ReadAheadFor`). A walk saved inside a town and continued from the
+list of characters still waits for them, while its level is loaded.
+
+**LEFT AS IT IS:** a floor is made in about a third of a second with the picture standing when the stairs are taken; no world of this game has a dark moment
+while a floor is made, so the town has none either.
+
+---
+
+## 2026-12-31 — Chainmail and wool have a look of their own, and a worn-out piece stays recognisable
+
+**Affects:** the looks of seven item bases (no document names them one by one), `tools/gear_wear.py`, `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`).
+
+**The Visage, Epaulets, Hauberk, Vambraces, Girdle, Kilt and Sollerets show their own pieces now**, where they showed the iron set's: mail with
+strips of pale wool over it, dark iron at shoulders, forearms and shins. Bone goes on showing the linen.
+
+- **The Visage is a closed helm**, a mask under a crown of mail: nothing of the head is drawn under it, as under the iron helm.
+- **The Vambraces bring whole gloves**, so the hands under them are not drawn. The Hauberk's sleeves end at the elbow.
+
+**WHAT A PIECE BECOMES WHEN IT IS NEGLECTED IS SAID BY TWO MORE NUMBERS OF ITS MATERIAL**, `Beaten` and `Faded`. With rubbed edges and dirt alone, iron
+at condition 0 came out white and orange and brighter than before, and pale wool went as dark as the dirt, so that the worst piece of the set no
+longer looked like that set. Now beaten iron goes dull and brown, leather grey, and wool yellow but still the lightest thing on the figure.
+
+- **From condition 0.6 up nothing changes, for any set.** Everything stands at 0.6 until the game sets a piece's condition.
+- **Leather, robes, iron and linen name neither number and look as they did at every condition.** Whether leather and robes should get them too is open.
+
+**Mail does not flicker from afar**: what a smaller picture of the rings loses in relief is added to its roughness by the engine when the
+picture is imported, so distant mail is dull and even rather than full of sparks.
+
+---
+
+## 2026-12-31 — Shell and thorns are worn: seven more bases show a look of their own
+
+**Affects:** the looks of Head_Casque, Shoulders_Spaulders, Chest_Carapace, Gloves_Cerements, Belt_Baldric, Pants_Faulds and Boots_Treads (no document names them one
+by one), `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`), `tools/models/gear_look_shell.py`.
+
+**The seven bases show their own pieces instead of the iron set's.** Bone goes on showing the linen until it has pieces of its own.
+
+- **The casque takes the hair out of sight and leaves the beard**: it is open from brow to chin, and its cheeks end beside the mouth.
+- **The neck cloth belongs to the carapace** and lies over the spaulders' inner edge. Spaulders worn over another look's chest piece end on the skin.
+- **The carapace brings a thin linen shirt for the tops of the shoulders.** They are the head's skin, which no row of the figure can leave out or draw in linen. The
+  shirt is made of that skin's own triangles, so it goes wherever the skin goes.
+- **What counts as skin standing out was made narrower for heads, for every set.** A point of a face that stands before the gear is not asked where the way out of it,
+  straight or 20 degrees beside it, meets the face again: behind an ear, which an open helmet lies behind by design. The tool and the engine's test share the rule.
+
+---
+
 ## 2026-12-31 — Hunter's leather and embroidered robes are worn, and every piece of gear can show how worn it is
 
 **Affects:** the looks of 14 item bases (no document names them one by one), `tools/gear_wear.py`, `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`, `WornOf`).

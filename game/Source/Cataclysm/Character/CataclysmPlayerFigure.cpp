@@ -119,6 +119,56 @@ namespace CataclysmPlayerFigure
 			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false},
 			{TEXT("Robes_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Boots_Man"), TEXT("/Game/Models/PlayerGear/Robes/SKM_Robes_Boots_Woman"),
 			 SkinBit(ESkinPlace::Shins) | SkinBit(ESkinPlace::Feet), false},
+			// MAIL AND WOOL, the fourth set (`tools/models/gear_look_mail.py`). THE HELM IS CLOSED, a mask under a crown of mail. THE HAUBERK'S SLEEVES end at the
+			// elbow and its grey under-sleeve at the wrist: it hides the upper arms and covers the forearms. The gloves hide hands and wrists; their bracers begin
+			// in the middle of the forearm, which stays bare above them where another chest piece has no long sleeve.
+			{TEXT("Mail_Head"), EWornSlot::Head, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Head_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Head_Woman"),
+			 0u, false, 0u, nullptr, EWornHead::Nothing},
+			{TEXT("Mail_Shoulders"), EWornSlot::Shoulders, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Shoulders_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Shoulders_Woman"),
+			 0u, false},
+			{TEXT("Mail_Chest"), EWornSlot::Chest, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Chest_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Chest_Woman"),
+			 SkinBit(ESkinPlace::Trunk) | SkinBit(ESkinPlace::UpperArms), false, SkinBit(ESkinPlace::Chest) | SkinBit(ESkinPlace::Forearms), TEXT("/Game/Models/PlayerGear/Mail/MI_Mail_Chest_Cover")},
+			{TEXT("Mail_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Hands_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Hands_Woman"),
+			 SkinBit(ESkinPlace::Wrists) | SkinBit(ESkinPlace::Hands), false},
+			{TEXT("Mail_Belt"), EWornSlot::Belt, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Belt_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Belt_Woman"),
+			 0u, false},
+			{TEXT("Mail_Pants"), EWornSlot::Pants, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Pants_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Pants_Woman"),
+			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false},
+			{TEXT("Mail_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Boots_Man"), TEXT("/Game/Models/PlayerGear/Mail/SKM_Mail_Boots_Woman"),
+			 SkinBit(ESkinPlace::Shins) | SkinBit(ESkinPlace::Feet), false},
+			// SHELL AND THORNS, the fifth set (`tools/models/gear_look_shell.py`). THE CASQUE takes the hair out of sight; brows, face and BEARD stay. THE CARAPACE
+			// brings sleeves to the wrist and the neck cloth; chest and upper arms are COVERED in the sleeves' dark linen, for between jerkin and sleeve one can look in.
+			// THE CEREMENTS are whole gloves, wound to below the elbow.
+			{TEXT("Shell_Head"), EWornSlot::Head, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Head_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Head_Woman"),
+			 0u, false, 0u, nullptr, EWornHead::NoHair},
+			{TEXT("Shell_Shoulders"), EWornSlot::Shoulders, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Shoulders_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Shoulders_Woman"),
+			 0u, false},
+			{TEXT("Shell_Chest"), EWornSlot::Chest, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Chest_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Chest_Woman"),
+			 SkinBit(ESkinPlace::Trunk) | SkinBit(ESkinPlace::Forearms), false, SkinBit(ESkinPlace::Chest) | SkinBit(ESkinPlace::UpperArms), TEXT("/Game/Models/PlayerGear/Shell/MI_Shell_Chest_Cover")},
+			{TEXT("Shell_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Hands_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Hands_Woman"),
+			 SkinBit(ESkinPlace::Wrists), false, SkinBit(ESkinPlace::Hands), TEXT("/Game/Models/PlayerGear/Shell/MI_Shell_Hands_Cover")},
+			{TEXT("Shell_Belt"), EWornSlot::Belt, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Belt_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Belt_Woman"),
+			 0u, false},
+			{TEXT("Shell_Pants"), EWornSlot::Pants, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Pants_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Pants_Woman"),
+			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false, SkinBit(ESkinPlace::Shins), TEXT("/Game/Models/PlayerGear/Shell/MI_Shell_Pants_Cover")},
+			{TEXT("Shell_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Boots_Man"), TEXT("/Game/Models/PlayerGear/Shell/SKM_Shell_Boots_Woman"),
+			 SkinBit(ESkinPlace::Feet), false, SkinBit(ESkinPlace::Shins), TEXT("/Game/Models/PlayerGear/Shell/MI_Shell_Boots_Cover")},
+			// BONE AND GRAVE LINEN, the sixth set (`tools/models/gear_look_bone.py`). THE DIADEM TAKES NOTHING AWAY: hair, brows and beard stay. THE BONECOAT brings
+			// its own sleeves to below the elbow; what skin its collar leaves is COVERED in its leather. THE BINDINGS leave the fingers' ends bare, so the hands are drawn.
+			{TEXT("Bone_Head"), EWornSlot::Head, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Head_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Head_Woman"),
+			 0u, false},
+			{TEXT("Bone_Shoulders"), EWornSlot::Shoulders, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Shoulders_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Shoulders_Woman"),
+			 0u, false},
+			{TEXT("Bone_Chest"), EWornSlot::Chest, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Chest_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Chest_Woman"),
+			 SkinBit(ESkinPlace::Trunk) | SkinBit(ESkinPlace::UpperArms) | SkinBit(ESkinPlace::Forearms), false, SkinBit(ESkinPlace::Chest), TEXT("/Game/Models/PlayerGear/Bone/MI_Bone_Chest_Cover")},
+			{TEXT("Bone_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Hands_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Hands_Woman"),
+			 SkinBit(ESkinPlace::Wrists), false},
+			{TEXT("Bone_Belt"), EWornSlot::Belt, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Belt_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Belt_Woman"),
+			 0u, false},
+			{TEXT("Bone_Pants"), EWornSlot::Pants, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Pants_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Pants_Woman"),
+			 SkinBit(ESkinPlace::Hips) | SkinBit(ESkinPlace::Thighs) | SkinBit(ESkinPlace::Knees), false, SkinBit(ESkinPlace::Shins), TEXT("/Game/Models/PlayerGear/Bone/MI_Bone_Pants_Cover")},
+			{TEXT("Bone_Boots"), EWornSlot::Boots, TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Boots_Man"), TEXT("/Game/Models/PlayerGear/Bone/SKM_Bone_Boots_Woman"),
+			 SkinBit(ESkinPlace::Feet), false, SkinBit(ESkinPlace::Shins), TEXT("/Game/Models/PlayerGear/Bone/MI_Bone_Boots_Cover")},
 			// The same handwraps to below the elbow: no base shows them, `WornOf` puts them on where the chest is not the robes' coat.
 			{TEXT("RobesBare_Hands"), EWornSlot::Hands, TEXT("/Game/Models/PlayerGear/RobesBare/SKM_RobesBare_Hands_Man"), TEXT("/Game/Models/PlayerGear/RobesBare/SKM_RobesBare_Hands_Woman"),
 			 0u, false},
@@ -133,23 +183,21 @@ namespace CataclysmPlayerFigure
 
 		/**
 		 * WHICH ITEM BASE SHOWS WHICH PIECE. Every base of the seven slots (`game/Data/ItemBases.csv`), by the six looks of the
-		 * gear's plan. UNTIL A LOOK HAS PIECES OF ITS OWN (`docs/DECISIONS.md`, 2026-12-31): the bases of metal, mail and shell show
-		 * the iron set's piece of their slot, so that armor put on is seen as armor; the bases of bone
-		 * and grave linen show nothing of their own, and the linen stays. A LOOK THAT IS MADE CHANGES ITS SEVEN ROWS HERE.
+		 * gear's plan. Each look has pieces of its own (`docs/DECISIONS.md`, 2027-01-01).
 		 */
 		const FBaseShows BaseRows[] = {
 			// 1, iron and old gold: its own.
 			{TEXT("Head_Helm"), TEXT("Iron_Head")}, {TEXT("Shoulders_Pauldrons"), TEXT("Iron_Shoulders")}, {TEXT("Chest_Cuirass"), TEXT("Iron_Chest")},
 			{TEXT("Gloves_Gauntlets"), TEXT("Iron_Hands")}, {TEXT("Belt_Cinch"), TEXT("Iron_Belt")}, {TEXT("Pants_Greaves"), TEXT("Iron_Pants")},
 			{TEXT("Boots_Sabatons"), TEXT("Iron_Boots")},
-			// 4, mail and wool: the iron set's until its own is made.
-			{TEXT("Head_Visage"), TEXT("Iron_Head")}, {TEXT("Shoulders_Epaulets"), TEXT("Iron_Shoulders")}, {TEXT("Chest_Hauberk"), TEXT("Iron_Chest")},
-			{TEXT("Gloves_Vambraces"), TEXT("Iron_Hands")}, {TEXT("Belt_Girdle"), TEXT("Iron_Belt")}, {TEXT("Pants_Kilt"), TEXT("Iron_Pants")},
-			{TEXT("Boots_Sollerets"), TEXT("Iron_Boots")},
-			// 5, shell and thorns: the iron set's until its own is made.
-			{TEXT("Head_Casque"), TEXT("Iron_Head")}, {TEXT("Shoulders_Spaulders"), TEXT("Iron_Shoulders")}, {TEXT("Chest_Carapace"), TEXT("Iron_Chest")},
-			{TEXT("Gloves_Cerements"), TEXT("Iron_Hands")}, {TEXT("Belt_Baldric"), TEXT("Iron_Belt")}, {TEXT("Pants_Faulds"), TEXT("Iron_Pants")},
-			{TEXT("Boots_Treads"), TEXT("Iron_Boots")},
+			// 4, mail and wool: its own.
+			{TEXT("Head_Visage"), TEXT("Mail_Head")}, {TEXT("Shoulders_Epaulets"), TEXT("Mail_Shoulders")}, {TEXT("Chest_Hauberk"), TEXT("Mail_Chest")},
+			{TEXT("Gloves_Vambraces"), TEXT("Mail_Hands")}, {TEXT("Belt_Girdle"), TEXT("Mail_Belt")}, {TEXT("Pants_Kilt"), TEXT("Mail_Pants")},
+			{TEXT("Boots_Sollerets"), TEXT("Mail_Boots")},
+			// 5, shell and thorns: its own.
+			{TEXT("Head_Casque"), TEXT("Shell_Head")}, {TEXT("Shoulders_Spaulders"), TEXT("Shell_Shoulders")}, {TEXT("Chest_Carapace"), TEXT("Shell_Chest")},
+			{TEXT("Gloves_Cerements"), TEXT("Shell_Hands")}, {TEXT("Belt_Baldric"), TEXT("Shell_Belt")}, {TEXT("Pants_Faulds"), TEXT("Shell_Pants")},
+			{TEXT("Boots_Treads"), TEXT("Shell_Boots")},
 			// 2, hunter's leather: its own.
 			{TEXT("Head_Hood"), TEXT("Leather_Head")}, {TEXT("Shoulders_Mantle"), TEXT("Leather_Shoulders")}, {TEXT("Chest_Jerkin"), TEXT("Leather_Chest")},
 			{TEXT("Gloves_Grips"), TEXT("Leather_Hands")}, {TEXT("Belt_Purse"), TEXT("Leather_Belt")}, {TEXT("Pants_Leggings"), TEXT("Leather_Pants")},
@@ -158,9 +206,10 @@ namespace CataclysmPlayerFigure
 			{TEXT("Head_Circlet"), TEXT("Robes_Head")}, {TEXT("Shoulders_Amice"), TEXT("Robes_Shoulders")}, {TEXT("Chest_Vestment"), TEXT("Robes_Chest")},
 			{TEXT("Gloves_Handwraps"), TEXT("Robes_Hands")}, {TEXT("Belt_Sash"), TEXT("Robes_Belt")}, {TEXT("Pants_Trousers"), TEXT("Robes_Pants")},
 			{TEXT("Boots_Slippers"), TEXT("Robes_Boots")},
-			// 6, bone and grave linen: nothing of its own yet.
-			{TEXT("Head_Diadem"), nullptr}, {TEXT("Shoulders_Shawl"), nullptr}, {TEXT("Chest_Bonecoat"), nullptr}, {TEXT("Gloves_Bindings"), nullptr},
-			{TEXT("Belt_Cord"), nullptr}, {TEXT("Pants_Wrappings"), nullptr}, {TEXT("Boots_Footwraps"), nullptr},
+			// 6, bone and grave linen: its own.
+			{TEXT("Head_Diadem"), TEXT("Bone_Head")}, {TEXT("Shoulders_Shawl"), TEXT("Bone_Shoulders")}, {TEXT("Chest_Bonecoat"), TEXT("Bone_Chest")},
+			{TEXT("Gloves_Bindings"), TEXT("Bone_Hands")}, {TEXT("Belt_Cord"), TEXT("Bone_Belt")}, {TEXT("Pants_Wrappings"), TEXT("Bone_Pants")},
+			{TEXT("Boots_Footwraps"), TEXT("Bone_Boots")},
 		};
 
 		/**

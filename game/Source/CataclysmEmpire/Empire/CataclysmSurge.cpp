@@ -114,18 +114,33 @@ ECataclysmDungeonPlace FCataclysmDungeon::PlaceItIsMadeAs(int32 RunMask) const
 {
 	/** Keeps this answer apart from everything else that is drawn from the walk's seed. */
 	constexpr int32 PlaceSalt = 0x506C6163;
-	const bool bDemonic = Cataclysm == ECataclysmType::Demonic;
-	if (Type != ECataclysmDungeonType::Basic || (!bDemonic && Cataclysm != ECataclysmType::Death) || SubType == ECataclysmDungeonSubType::Horde)
+	ECataclysmDungeonPlace Own = ECataclysmDungeonPlace::Carved;
+	uint32 StaysCarvedOneIn = 1;
+	switch (Cataclysm)
+	{
+	case ECataclysmType::Demonic:
+		Own = ECataclysmDungeonPlace::LavaIslands;
+		StaysCarvedOneIn = DemonicStaysCarvedOneIn;
+		break;
+	case ECataclysmType::Death:
+		Own = ECataclysmDungeonPlace::DeathVillage;
+		StaysCarvedOneIn = DeathStaysCarvedOneIn;
+		break;
+	case ECataclysmType::Void:
+		Own = ECataclysmDungeonPlace::VoidTown;
+		StaysCarvedOneIn = VoidStaysCarvedOneIn;
+		break;
+	default:
+		// THE OTHERS HAVE NO PLACE OF THEIR OWN YET.
+		return ECataclysmDungeonPlace::Carved;
+	}
+	if (Type != ECataclysmDungeonType::Basic || SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return ECataclysmDungeonPlace::Carved;
 	}
-	// ONE DRAW FOR BOTH, so a dungeon Demonic sent is what it was before Death had a place of its own.
+	// ONE DRAW FOR ALL OF THEM, so a dungeon Demonic or Death sent is what it was before the next of them had a place of its own.
 	const uint32 Drawn = static_cast<uint32>(CataclysmSeedMix::Mix(WalkSeed(RunMask), PlaceSalt, 0));
-	if (Drawn % (bDemonic ? DemonicStaysCarvedOneIn : DeathStaysCarvedOneIn) == 0)
-	{
-		return ECataclysmDungeonPlace::Carved;
-	}
-	return bDemonic ? ECataclysmDungeonPlace::LavaIslands : ECataclysmDungeonPlace::DeathVillage;
+	return Drawn % StaysCarvedOneIn == 0 ? ECataclysmDungeonPlace::Carved : Own;
 }
 
 int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks, int32 Hit) const

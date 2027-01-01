@@ -70,7 +70,9 @@ class Look:
     much of the photo's own colour stays in it. `rough` moves and stretches the photo's roughness (add, times). `depth` is what the
     whole range of the photo's height stands for, cm. `kind` says how it wears: "leather", "cloth" or "steel". `turn`: whether each
     panel is turned its own way (leather) or only shifted (cloth, whose threads run with the garment). `bare` is what shows where
-    it is rubbed through."""
+    it is rubbed through. `beaten` and `faded` say what neglect makes of the whole piece, nothing of it from condition 0.6 on and all of it at 0: how much
+    of its light each colour keeps, and the share (the last number) in which its CLEAN colour comes back, times the first three. Without the first, iron
+    went white and orange at 0, without the second pale wool went black (the mail set, 2026-12-31). The game: `tools/gear_wear.py`, `Beaten`, `Faded`."""
 
     name: str
     kind: str = "leather"
@@ -81,6 +83,8 @@ class Look:
     turn: bool = True
     bare: tuple = (0.33, 0.20, 0.11)
     size: float = 1.0           # the tile drawn this many times its true size (1: true)
+    beaten: tuple = (1.0, 1.0, 1.0)
+    faded: tuple = (1.0, 1.0, 1.0, 0.0)
 
 
 def worn_at(condition: float, how_early: float) -> float:
@@ -293,6 +297,7 @@ def surface(name: str, look: Look, condition: float = 0.6, panel: str = "panel",
     for socket, value in zip(wear.inputs, (rubbed, dirty, broken), strict=False):
         n.put(socket, value)
 
+    clean = colour
     # THE CONDITION lays the wear on
     state = n.new("Value", label="Condition", name="Condition")
     state.outputs[0].default_value = condition
@@ -313,6 +318,10 @@ def surface(name: str, look: Look, condition: float = 0.6, panel: str = "panel",
         dry = n.math("SUBTRACT", 1.0, n.step(state.outputs[0], 0.0, 0.6))
         colour = n.mix(n.math("MULTIPLY", dry, 0.4), colour, n.vector("SCALE", (1.0, 0.95, 0.88), scale=n.light_of(colour)))
         rough = n.math("ADD", rough, n.math("MULTIPLY", dry, 0.1))
+    if look.beaten != (1.0, 1.0, 1.0) or look.faded[3] > 0:
+        old = n.math("SUBTRACT", 1.0, n.step(state.outputs[0], 0.0, 0.6))
+        colour = n.vector("MULTIPLY", colour, n.mix(old, (1.0, 1.0, 1.0), look.beaten))
+        colour = n.mix(n.math("MULTIPLY", old, look.faded[3]), colour, n.vector("MULTIPLY", clean, look.faded[:3]))
     rough = n.math("SUBTRACT", rough, polish, clamp=True)
     relief = n.kept("height", n.math("SUBTRACT", height, n.math("MULTIPLY", on[2], 0.6)))
     bump = n.new("Bump")

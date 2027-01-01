@@ -55,6 +55,7 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import player_both_sliders as both  # noqa: E402
 import player_skin_places as skin_places  # noqa: E402
+import player_turned_faces  # noqa: E402
 
 SEXES, MIDDLE = ("Man", "Woman"), "Middle"
 ENDS = ("Weight_Low", "Weight_High", "Muscle_Low", "Muscle_High")
@@ -486,14 +487,18 @@ def covering(look, sex: str, made: dict) -> None:
     bodies = {which: look.body(sex, which) for which in made}
     skin, faces = {which: body.corners for which, body in bodies.items()}, drawn_skin(bodies[MIDDLE], hidden_under(look))
     given = [{which: np.asarray(made[which][n]["corners"], dtype=float) for which in made} if piece.get("on") is None else None for n, piece in enumerate(made[MIDDLE])]
+    as_given = getattr(look, "AS_GIVEN", ())                  # slots the look has fitted itself, to more than this skin shows (a helm over every face): not moved here
+    kept = {n for n, piece in enumerate(made[MIDDLE]) if piece["slot"] in as_given}
     if getattr(look, "TOGETHER", None):                       # every layer of every piece moves as one from body to body (cm; `player_both_sliders.together`)
-        free = [n for n, one in enumerate(given) if one is not None]
+        free = [n for n, one in enumerate(given) if one is not None and n not in kept]
         begins = np.cumsum([0] + [len(given[n][MIDDLE]) for n in free])
         as_one = both.together({which: np.vstack([given[n][which] for n in free]) for which in made}, look.TOGETHER)
         for k, n in enumerate(free):
             given[n] = {which: points[begins[k]:begins[k + 1]] for which, points in as_one.items()}
-    leads = [n for n, piece in enumerate(made[MIDDLE]) if given[n] is not None and piece["kind"] in (*CLOTHS, *PLATES)]
+    leads = [n for n, piece in enumerate(made[MIDDLE]) if given[n] is not None and n not in kept and piece["kind"] in (*CLOTHS, *PLATES)]
     nets, kinds = {n: triangles(made[MIDDLE][n])[0] for n in leads}, {n: made[MIDDLE][n]["kind"] for n in leads}
+    still = [n for n, piece in enumerate(made[MIDDLE]) if piece["name"].startswith(tuple(getattr(look, "UNDER", ())))]               # asked for nothing and moved by nothing
+    leads = [n for n in leads if n not in still]
     new, lines = {n: given[n] for n in leads}, []
 
     def push(outer: list, under: dict, under_faces, what: str) -> None:
@@ -518,7 +523,7 @@ def covering(look, sex: str, made: dict) -> None:
     # THEN LAYER OVER LAYER, for the same sum of two ends lays mail before a breastplate. WHAT GIVES WAY (`look.PRESSED`: a cloth's name and how the
     # names begin of what lies over it) is pressed under what covers it, for the skin under it is never drawn; every other cloth has the plates pushed off it.
     names, gives = [piece["name"] for piece in made[MIDDLE]], getattr(look, "PRESSED", {})
-    plates = [n for n in leads if kinds[n] in PLATES]
+    plates = [n for n in leads if kinds[n] in PLATES and not names[n].startswith(tuple(getattr(look, "STAYS", ())))]
     for below, above in [([n for n in leads if kinds[n] in CLOTHS and not (names[n] in gives and names[k].startswith(gives[names[n]]))], [k]) for k in plates]:
         if below:
             push(above, *together(below), "cloth and mail")
@@ -528,7 +533,7 @@ def covering(look, sex: str, made: dict) -> None:
             new[n] = told.shapes
             print(f"##   {name} under what covers it: {told.lines[0]}", flush=True)
     for n, piece in enumerate(made[MIDDLE]):
-        if given[n] is not None and n not in new:        # a rim, a rivet, a buckle, a strap: with the piece it stands on
+        if given[n] is not None and n not in new and n not in still:        # a rim, a rivet, a buckle, a strap: with the piece it stands on
             far = [min(np.linalg.norm(given[k][MIDDLE] - point, axis=1).min() for point in given[n][MIDDLE][::5]) for k in leads if made[MIDDLE][k]["slot"] == piece["slot"]]
             lead = [k for k in leads if made[MIDDLE][k]["slot"] == piece["slot"]][int(np.argmin(far))] if far else None
             new[n] = given[n] if lead is None else both.riding(given[n], given[lead], new[lead])
@@ -536,21 +541,45 @@ def covering(look, sex: str, made: dict) -> None:
     # worn with other looks' pieces too, then the whole set. (`ends_that_cover` lifts a glove off the whole thumb for the one fold where there is no room.)
     if gently:
         of = bodies[MIDDLE].of_body
+        shut = {}                                           # {slot: the points of skin that lie under such a cloth of it}: with it on, what lies over it is not asked about them
+        for n in still:
+            far = np.array([np.linalg.norm(given[n][MIDDLE] - point, axis=1).min() for point in skin[MIDDLE]])
+            shut[made[MIDDLE][n]["slot"]] = far < 0.15
         nets |= {n: triangles(made[MIDDLE][n])[0] for n in new if n not in nets}
         for slots in ([slot] for slot in SLOTS) if len({piece["slot"] for piece in made[MIDDLE]}) == 1 else (*([slot] for slot in SLOTS), list(SLOTS)):
             some = [n for n in new if made[MIDDLE][n]["slot"] in slots]
             gone = [place for slot in slots for place in look.HIDES.get(slot, ())]          # what is covered is asked too: its plain colour shows as well
-            if not some:
+            if not set(some) - kept:
                 continue
-            told = both.last_points_out(*together(some), skin, drawn_skin(bodies[MIDDLE], gone), np.arange(len(skin[MIDDLE])) >= of, out=0.03)
+            asked = drawn_skin(bodies[MIDDLE], gone)
+            for slot in set(slots) & set(shut):
+                asked = asked[~shut[slot][asked].all(1)]
+            told = both.last_points_out(*together(some), skin, asked, np.arange(len(skin[MIDDLE])) >= of, out=0.03)
             if max(far.max() for far in told.moved.values()) > 0:
                 print(f"##   {'+'.join(slots) if len(slots) < len(SLOTS) else 'the whole set'}, last points: {told.lines[0]}", flush=True)
+            if len(slots) == len(SLOTS) and hasattr(look, "faces"):          # and the faces that have other ears, another chin or other ends
+                shapes = told.shapes
+                for face in look.faces(sex):
+                    again = both.last_points_out(shapes, together(some)[1], face, asked[(asked >= of).all(1)], np.arange(len(skin[MIDDLE])) >= of, out=0.03, deepest=0.7)
+                    shapes = again.shapes
+                    print(f"##   a face more, last points: {again.lines[0]}", flush=True)
+                told.shapes = shapes
             start = np.cumsum([0] + [len(new[n][MIDDLE]) for n in some])
             for k, n in enumerate(some):
+                if n in kept:
+                    continue
                 moved = {which: p[start[k]:start[k + 1]] for which, p in told.shapes.items()}
                 if made[MIDDLE][n]["kind"] in PLATES:           # a plate goes as one piece: by what it was moved most
                     moved = {which: new[n][which] + (step := p - new[n][which])[np.linalg.norm(step, axis=1).argmax()] for which, p in moved.items()}
                 new[n] = moved
+    # WHAT STANDS ON A PLATE AND IS STIFF (a thorn) goes as far as that plate went, whatever the steps above did to it (`look.GOES_WITH`).
+    for n in new:
+        under = next((lead for begins, lead in getattr(look, "GOES_WITH", {}).items() if names[n].startswith(begins)), None)
+        if under is not None:
+            k = names.index(f"{under}_{names[n].split('_')[-1]}")
+            new[n] = {which: given[n][which] + (new[k][which] - given[k][which]).mean(0) for which in made}
+    if hasattr(look, "at_last"):          # a look's own last word, once the skin is covered: {number: its five shapes}, changed in place
+        look.at_last(made[MIDDLE], new, {n: nets[n] if n in nets else triangles(made[MIDDLE][n])[0] for n in new})
     for which in ENDS:
         for n, shapes in new.items():
             made[which][n]["corners"] = shapes[which]
@@ -615,6 +644,15 @@ def joined(look, work, sex: str, made: dict, sets: dict, slot: str) -> dict:
                 out["smooth"].append(np.full(len(corners), own[k]["kind"] in SMOOTH))
     out["points"] = {which: np.vstack(points) for which, points in out["points"].items()}
     out.update({key: np.concatenate(out[key]) for key in ("corners", "uv", "material", "smooth")}, weights=np.vstack(out["weights"]), bones=bones)
+    if getattr(look, "OWN_CORNERS", False):                  # what no other diagonal helps, a rim's strip mostly, gets corners of its own, and with them its own direction
+        for _ in range(4):
+            bad = np.unique(np.concatenate([player_turned_faces.turned(points, out["corners"], 0.4) for points in out["points"].values()]))
+            bad = bad[np.array([np.isin(out["corners"][t], np.delete(out["corners"], t, 0)).any() for t in bad], bool)]
+            if not len(bad):
+                break
+            own, count = out["corners"][bad].ravel(), len(out["weights"])
+            out["corners"][bad] = np.arange(count, count + len(own)).reshape(-1, 3)
+            out["points"], out["weights"] = {which: np.vstack([points, points[own]]) for which, points in out["points"].items()}, np.vstack([out["weights"], out["weights"][own]])
     drop = np.argsort(-out["weights"], axis=1)[:, MOST_BONES:]
     np.put_along_axis(out["weights"], drop, 0.0, axis=1)
     out["weights"] /= np.maximum(out["weights"].sum(axis=1, keepdims=True), 1e-9)
@@ -653,6 +691,16 @@ def thing_of(name: str, net: dict):
     return thing
 
 
+def never_still(end, middle):
+    """An end's points as they are written. One that moves nothing gets its first point 0.008 cm to the side."""
+    if np.abs(end - middle).max() > 0.0005:
+        return end
+    # THE ENGINE THROWS A MORPH TARGET AWAY THAT MOVES NO POINT BY MORE THAN 0.004 cm; `read_back` allows 0.01
+    end = np.array(middle, float)
+    end[0, 0] += 0.008
+    return end
+
+
 def meshes(look, work: pathlib.Path, to: pathlib.Path) -> None:
     import bpy
     from mathutils import Matrix
@@ -688,7 +736,7 @@ def meshes(look, work: pathlib.Path, to: pathlib.Path) -> None:
                         group.add((i,), float(net["weights"][i, k]), "REPLACE")
             thing.shape_key_add(name="Basis", from_mix=False)
             for which in ENDS:
-                thing.shape_key_add(name=which, from_mix=False).data.foreach_set("co", net["points"][which].astype(np.float32).ravel())
+                thing.shape_key_add(name=which, from_mix=False).data.foreach_set("co", never_still(net["points"][which], net["points"][MIDDLE]).astype(np.float32).ravel())
             thing.parent = holder
             thing.modifiers.new("Armature", "ARMATURE").object = holder
             for one in bpy.context.scene.objects:

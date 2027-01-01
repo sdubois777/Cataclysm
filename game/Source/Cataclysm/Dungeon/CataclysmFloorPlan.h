@@ -115,7 +115,8 @@ enum class ECataclysmFloorLayout : uint8
 	 * ROCK: a `Solid` cell is a house, a wall or the depth, and `FCataclysmFloorPlan::Town` says which. Bodies stop at the
 	 * depth's edge and shots pass over it.
 	 *
-	 * ORDINARY VOID DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.VoidTown` open one.
+	 * TWO IN THREE OF THE VOID'S ORDINARY DUNGEONS ARE ONE on every floor, since 2027-01-01 (`FCataclysmDungeon::PlaceItIsMadeAs`).
+	 * `Cataclysm.DungeonLayout` and `Cataclysm.VoidTown` open one too.
 	 */
 	VoidTown UMETA(DisplayName = "Void Town"),
 

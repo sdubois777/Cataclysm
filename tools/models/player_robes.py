@@ -504,7 +504,7 @@ def drape(name, start, faces, held, grow, colliders, frames, **cloth):
     scene.collection.objects.link(thing)
     group = thing.vertex_groups.new(name="held")
     group.add(held.tolist(), 1.0, "REPLACE")
-    most = float(grow.max())
+    most = max(float(grow.max()), 1e-6)
     keeps = thing.vertex_groups.new(name="keeps")
     for i, share in enumerate(1 - np.maximum(grow, 0) / most):
         keeps.add([i], float(share), "REPLACE")
@@ -512,7 +512,7 @@ def drape(name, start, faces, held, grow, colliders, frames, **cloth):
     s, hit = mod.settings, mod.collision_settings
     s.quality, s.mass = int(cloth["quality"]), cloth["mass"]
     s.bending_model = "ANGULAR"
-    s.tension_stiffness = s.compression_stiffness = cloth["stiff"]
+    s.tension_stiffness, s.compression_stiffness = cloth["stiff"], cloth.get("press", cloth["stiff"])      # `press`: mail pulls taut and pushes together freely
     s.shear_stiffness, s.bending_stiffness = cloth["shear"], cloth["bend"]
     s.tension_damping = s.compression_damping = 8
     s.shear_damping, s.bending_damping = 5, 0.5

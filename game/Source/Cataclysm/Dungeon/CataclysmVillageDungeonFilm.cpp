@@ -43,20 +43,22 @@
 #endif
 
 /**
- * `Cataclysm.VillageDungeonFilm <folder> <seed>`: DEVELOPMENT ONLY. Opens a dungeon of Death whose floors are its silent village
- * and quits the game when it is done. Written after `CataclysmIslandFilm.cpp`, the lava islands' film.
+ * `Cataclysm.VillageDungeonFilm <folder> <seed> [village|town]`: DEVELOPMENT ONLY. Opens a dungeon of Death whose floors are its silent
+ * village, or with `town` one of the Void whose floors are its floating town, and quits the game when it is done. Written after
+ * `CataclysmIslandFilm.cpp`, the lava islands' film.
  *
  * FOUR PICTURES FROM ABOVE first, `above_1.png` to `above_4.png`: the dungeon's first four floors, each seen straight down from
- * 300 m. THEN THE FILM, 30 pictures for each second of the game into `<folder>/walk`: the player arrives on floor 1, runs the
- * shortest way to the stairs, fights a group a third of the way along and another at two thirds, takes the stairs and runs a few
- * steps on floor 2. THEN THE COST: what a frame costs the graphics card and the game thread while the player stands among
- * creatures on floor 2, for the lava islands' numbers of the same turn (`Cataclysm.IslandCost`).
+ * 300 m, and `boss.png`: the last floor from the game's own camera, the player in its boss's place. THEN THE FILM, 30 pictures for
+ * each second of the game into `<folder>/walk`: the player arrives on floor 1, runs the shortest way to the stairs, fights a
+ * group a third of the way along and another at two thirds, and the floor's boss where one guards the stairs, which dies of the sixth
+ * blow, takes the stairs and runs a few steps on floor 2. THEN THE COST: what a frame costs the graphics card and the game thread
+ * while the player stands among creatures on floor 2, for the lava islands' numbers of the same turn (`Cataclysm.IslandCost`).
  *
  * STAGED AS THE LAVA ISLANDS' FILM IS. The creatures of each fight are put at its place and the others near the way are taken
  * away; a common creature dies of the first blow that reaches it and a rarer one of the second, whatever a blow is worth on this
  * floor; and the player lives through it. THE DUNGEON'S SEED IS THE FIRST FROM <seed> ON whose first floor has a way of 34 cells
- * at most, so that the film is under a minute. WHERE THE STAIRS ARE SEALED by one of the dungeon's own rows the log says by
- * which, and the film goes down without them.
+ * at most, 46 in the town, where no way is shorter than 41, so that the film is about a minute. WHERE THE STAIRS ARE SEALED by one of
+ * the dungeon's own rows the log says by which, and the film goes down without them.
  *
  * IT THROWS AWAY THE RUN IN PROGRESS, so start the game with a `-UserDir` of its own. No automated test: it is a camera.
  */
@@ -70,7 +72,13 @@ namespace CataclysmVillageDungeonFilm
 	constexpr int32 FramesAfterAPictureFromAbove = 45;
 	constexpr double AboveCm = 30000.0;
 	constexpr int32 MostCellsOfTheWay = 34;
+	constexpr int32 MostCellsOfTheWayInTown = 46;
 	constexpr int32 SeedsTried = 60;
+	constexpr int32 SeedsTriedInTown = 200;
+	constexpr int32 Fights = 3;
+	constexpr int32 TheBosss = 2;
+	constexpr int32 BlowsForABoss = 6;
+	constexpr int32 FramesBeforeTheBosssPicture = 150;
 	constexpr int32 MostFightFrames = 9 * GameFramesASecond;
 	constexpr int32 FramesASwing = 30;
 	constexpr int32 InAFight = 6;
@@ -79,13 +87,14 @@ namespace CataclysmVillageDungeonFilm
 	constexpr double MetCm = 500.0;
 	constexpr float Unkillable = 100000000.0f;
 	constexpr int32 FramesOnTheNextFloor = 5 * GameFramesASecond;
-	constexpr int32 MostFramesOfTheFilm = 85 * GameFramesASecond;
+	constexpr int32 MostFramesOfTheFilm = 110 * GameFramesASecond;
 	constexpr int32 CostFrames = 420;
 	constexpr int32 CostFramesNotCounted = 120;
 
 	enum class EPart : uint8
 	{
 		Above,
+		TheLastFloor,
 		Walk,
 		NextFloor,
 		Cost,
@@ -95,6 +104,7 @@ namespace CataclysmVillageDungeonFilm
 	{
 		TWeakObjectPtr<UWorld> World;
 		FString Folder;
+		ECataclysmDungeonPlace Place = ECataclysmDungeonPlace::DeathVillage;
 		int32 Seed = 0;
 		double Began = 0.0;
 		bool bOpened = false;
@@ -107,11 +117,11 @@ namespace CataclysmVillageDungeonFilm
 		int32 FloorAbove = 1;
 		int32 FloorsThere = 0;
 		TWeakObjectPtr<ACameraActor> Above;
-		/** The way on floor 1, the places of the two fights on it, and which comes next. */
+		/** The way on floor 1, the places of the fights on it, and which comes next. The third is the boss's, where one guards the stairs. */
 		TArray<FVector> Way;
 		int32 Next = 0;
-		int32 FightAt[2] = {INDEX_NONE, INDEX_NONE};
-		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Groups[2];
+		int32 FightAt[Fights] = {INDEX_NONE, INDEX_NONE, INDEX_NONE};
+		TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> Groups[Fights];
 		int32 Fight = 0;
 		int32 FightBegan = INDEX_NONE;
 		TMap<TWeakObjectPtr<ACataclysmEnemyCharacter>, FVector3f> Struck;
@@ -131,7 +141,7 @@ namespace CataclysmVillageDungeonFilm
 			Control->Set(*Value, ECVF_SetByConsole);
 			return;
 		}
-		UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: there is no console variable %s"), Name);
+		UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: there is no console variable %s"), Name);
 	}
 
 	/** The walk from one cell to another, a cell at a time, both ends included. Empty when there is none. */
@@ -156,22 +166,52 @@ namespace CataclysmVillageDungeonFilm
 		return Walk;
 	}
 
-	/** The first seed from `From` on whose first floor is a village with a short way to its stairs. `From` itself when none is. */
-	int32 SeedWithAShortWay(int32 From)
+	ECataclysmFloorLayout LayoutOf(ECataclysmDungeonPlace Place)
 	{
-		for (int32 Seed = From; Seed < From + SeedsTried; ++Seed)
+		return Place == ECataclysmDungeonPlace::VoidTown ? ECataclysmFloorLayout::VoidTown : ECataclysmFloorLayout::DeathVillage;
+	}
+
+	/** Which floor it is, for the log. */
+	FString NameOf(const FCataclysmFloorPlan& Plan)
+	{
+		return Plan.Town.IsEmpty() ? FString::Printf(TEXT("%s turned %d quarters"), *Plan.Village.File, Plan.Village.Quarters)
+								   : FString::Printf(TEXT("a town (%s) of %d walked cells"), CataclysmTownOutlineName(Plan.Town.Outline), Plan.FloorCount());
+	}
+
+	/** Whether nothing stands on the middle of this walked cell. */
+	bool IsFree(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
+	{
+		const int32 Index = Plan.IndexOf(Cell);
+		return Plan.IsFloor(Cell)
+			&& (Plan.Village.IsEmpty() || (Plan.Village.Cells.IsValidIndex(Index) && Plan.Village.Cells[Index] == ECataclysmVillageCell::Ground));
+	}
+
+	/** The first seed from `From` on whose first floor is such a place with a short way to its stairs; the shortest way's when none is short enough. */
+	int32 SeedWithAShortWay(ECataclysmDungeonPlace Place, int32 From)
+	{
+		const bool bTown = Place == ECataclysmDungeonPlace::VoidTown;
+		const int32 Most = bTown ? MostCellsOfTheWayInTown : MostCellsOfTheWay;
+		int32 Best = From;
+		int32 Shortest = MAX_int32;
+		for (int32 Seed = From; Seed < From + (bTown ? SeedsTriedInTown : SeedsTried); ++Seed)
 		{
-			FCataclysmFloorPlan Plan;
-			if (FCataclysmVillageMaker::Make(Plan, Seed, 1, /*bBossRoom=*/false))
+			FCataclysmFloorRequest Request;
+			Request.DungeonSeed = Seed;
+			Request.FloorNumber = 1;
+			Request.Layout = LayoutOf(Place);
+			const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+			const int32 Cells = Plan.Layout == Request.Layout ? WalkBetween(Plan, Plan.Entrance, Plan.Exit).Num() : 0;
+			if (Cells >= 20 && Cells < Shortest)
 			{
-				const int32 Cells = WalkBetween(Plan, Plan.Entrance, Plan.Exit).Num();
-				if (Cells >= 20 && Cells <= MostCellsOfTheWay)
+				Best = Seed;
+				Shortest = Cells;
+				if (Cells <= Most)
 				{
-					return Seed;
+					break;
 				}
 			}
 		}
-		return From;
+		return Best;
 	}
 
 	bool ArmThePlayer(ACataclysmPlayerCharacter& Player)
@@ -183,20 +223,20 @@ namespace CataclysmVillageDungeonFilm
 										TEXT("Demonic"), Refused)
 			|| !Player.ApplyCreationChoice())
 		{
-			UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: no weapon in the hand: %s"), *Refused);
+			UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: no weapon in the hand: %s"), *Refused);
 			return false;
 		}
 		return true;
 	}
 
 	/** The way on the floor, two groups put at a third and at two thirds of it, and the others near it taken away. */
-	bool StageTheWalk(FFilm& Film, const ACataclysmDungeonFloor& Floor, ACataclysmPlayerCharacter& Player)
+	bool StageTheWalk(FFilm& Film, const ACataclysmDungeonGameMode& Mode, const ACataclysmDungeonFloor& Floor, ACataclysmPlayerCharacter& Player)
 	{
 		const FCataclysmFloorPlan& Plan = Floor.GetPlan();
 		const TArray<FIntPoint> Cells = WalkBetween(Plan, Plan.Entrance, Plan.Exit);
 		if (Cells.Num() < 12)
 		{
-			UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: the floor has no way from its start to its stairs (%d cells)"), Cells.Num());
+			UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: the floor has no way from its start to its stairs (%d cells)"), Cells.Num());
 			return false;
 		}
 		Film.Way.Reset();
@@ -236,8 +276,7 @@ namespace CataclysmVillageDungeonFilm
 				const FIntPoint Off = Cell - Middle;
 				const int32 Far = FMath::Max(FMath::Abs(Off.X), FMath::Abs(Off.Y));
 				const int32 OnTheWay = Cells.IndexOfByKey(Cell);
-				if (Plan.IsFloor(Cell) && Plan.Village.Cells.IsValidIndex(Index) && Plan.Village.Cells[Index] == ECataclysmVillageCell::Ground && Far >= 1
-					&& Far <= 3 && (OnTheWay == INDEX_NONE || OnTheWay > Film.FightAt[Fight]))
+				if (IsFree(Plan, Cell) && Far >= 1 && Far <= 3 && (OnTheWay == INDEX_NONE || OnTheWay > Film.FightAt[Fight]))
 				{
 					Room.Add(Cell);
 				}
@@ -259,6 +298,15 @@ namespace CataclysmVillageDungeonFilm
 				++Placed[Fight];
 			}
 		}
+		// AND THE BOSS, where one guards the stairs: it is fought where it stands.
+		ACataclysmEnemyCharacter* const Boss = Mode.FloorBossNow();
+		if (Boss)
+		{
+			FCataclysmSaveApply::MaximumsInto(*Boss, Unkillable, 0.0f);
+			FCataclysmSaveApply::VitalsInto(*Boss, Unkillable, 0.0f, 0.0f);
+			Film.Groups[TheBosss].Add(Boss);
+			Film.FightAt[TheBosss] = Cells.Num() - 1;
+		}
 		int32 Taken = 0;
 		for (ACataclysmEnemyCharacter* Enemy : All)
 		{
@@ -271,9 +319,8 @@ namespace CataclysmVillageDungeonFilm
 			}
 		}
 		UE_LOG(LogCataclysm, Display,
-			   TEXT("VILLAGE DUNGEON FILM: floor 1 is %s turned %d quarters, %d creatures on it; the way has %d cells; %d and %d creatures in the two fights; %d "
-					"taken off the way"),
-			   *Plan.Village.File, Plan.Village.Quarters, All.Num(), Cells.Num(), Placed[0], Placed[1], Taken);
+			   TEXT("DUNGEON FILM: floor 1 is %s, %d creatures on it; the way has %d cells; %d and %d creatures in the two fights; %d taken off the way; %s"),
+			   *NameOf(Plan), All.Num(), Cells.Num(), Placed[0], Placed[1], Taken, Boss ? TEXT("a boss guards the stairs") : TEXT("no boss guards the stairs"));
 		return Placed[0] > 0 && Placed[1] > 0;
 	}
 
@@ -313,7 +360,7 @@ namespace CataclysmVillageDungeonFilm
 			{
 				Told.Y = FMath::Max(Told.Y, Taken);
 				Told.Z += 1.0f;
-				if (Told.Z >= (Enemy->RarityStep > 0 ? 2 : 1))
+				if (Told.Z >= (Film.Fight == TheBosss ? BlowsForABoss : Enemy->RarityStep > 0 ? 2 : 1))
 				{
 					++Film.Killed;
 					Enemy->HandleDeath();
@@ -349,7 +396,9 @@ namespace CataclysmVillageDungeonFilm
 		if (Target)
 		{
 			Controller.PointCursorForTest(Target, Target->GetActorLocation());
-			if (FVector::Dist2D(Target->GetActorLocation(), Here) > ReachCm)
+			// TO ITS EDGE: a floor's boss is wider than the reach to its middle.
+			constexpr double OrdinaryRadiusCm = 45.0;
+			if (FVector::Dist2D(Target->GetActorLocation(), Here) > ReachCm + FMath::Max(0.0, Target->GetSimpleCollisionRadius() - OrdinaryRadiusCm))
 			{
 				Player.AddMovementInput((Target->GetActorLocation() - Here).GetSafeNormal2D());
 			}
@@ -387,7 +436,7 @@ namespace CataclysmVillageDungeonFilm
 		{
 			if (Film.FloorAbove > 1 && !Mode.GoToFloor(Film.FloorAbove, &Player))
 			{
-				UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: floor %d was not built"), Film.FloorAbove);
+				UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: floor %d was not built"), Film.FloorAbove);
 				return false;
 			}
 			const FVector From = Floor.GetActorLocation() + FVector(0.0, 0.0, AboveCm);
@@ -397,9 +446,10 @@ namespace CataclysmVillageDungeonFilm
 			}
 			if (ACameraActor* const Camera = Film.Above.Get())
 			{
-				// THE WHOLE FLOOR, 272 m, from top to bottom of the picture, with a tenth to spare.
+				// THE WHOLE FLOOR in the picture, with a tenth to spare. Its `Width` runs up the picture and its `Height` across.
 				const FIntPoint Size = GEngine->GameViewport->Viewport->GetSizeXY();
-				const double High = Floor.GetPlan().Height * FCataclysmFloorGenerator::CellSizeCm * 0.55 / AboveCm;
+				const double Cells = FMath::Max<double>(Floor.GetPlan().Width, Floor.GetPlan().Height * static_cast<double>(Size.Y) / FMath::Max(Size.X, 1));
+				const double High = Cells * FCataclysmFloorGenerator::CellSizeCm * 0.55 / AboveCm;
 				Camera->SetActorLocationAndRotation(From, FRotator(-90.0, 0.0, 0.0));
 				Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
 				Camera->GetCameraComponent()->SetFieldOfView(static_cast<float>(2.0 * FMath::RadiansToDegrees(FMath::Atan(High * Size.X / FMath::Max(Size.Y, 1)))));
@@ -411,8 +461,8 @@ namespace CataclysmVillageDungeonFilm
 			{
 				++Creatures;
 			}
-			UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: floor %d of %d from above is %s (%s) turned %d quarters, %d creatures"), Film.FloorAbove,
-				   Film.FloorsThere, *Plan.Village.File, CataclysmFloorLayoutName(Plan.Layout), Plan.Village.Quarters, Creatures);
+			UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: floor %d of %d from above is %s (%s), %d creatures"), Film.FloorAbove,
+				   Film.FloorsThere, *NameOf(Plan), CataclysmFloorLayoutName(Plan.Layout), Creatures);
 		}
 #if WITH_EDITOR
 		if (Film.Frame < FramesBeforeAPictureFromAbove && GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
@@ -435,14 +485,63 @@ namespace CataclysmVillageDungeonFilm
 		{
 			return true;
 		}
-		// BACK TO THE FIRST FLOOR AND THE GAME'S OWN CAMERA.
+		Controller.SetViewTarget(&Player);
+		Film.Part = EPart::TheLastFloor;
+		return true;
+	}
+
+	/** The last floor and its boss from the game's own camera, and then back to the first. Answers whether the film goes on. */
+	bool LastFloorAFrame(FFilm& Film, ACataclysmDungeonGameMode& Mode, const ACataclysmDungeonFloor& Floor, ACataclysmPlayerCharacter& Player)
+	{
+		if (Film.Frame == 0)
+		{
+			if (!Mode.GoToFloor(Film.FloorsThere, &Player))
+			{
+				UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: the last floor was not built"));
+				return false;
+			}
+			const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+			// THREE CELLS FROM THE BOSS, in its room and where nothing stands.
+			FIntPoint At = Plan.Exit;
+			int32 Off = MAX_int32;
+			for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+			{
+				const FIntPoint Cell = Plan.CellAt(Index);
+				const int32 Wrong = FMath::Abs((Cell - Plan.BossSpot).SizeSquared() - 9);
+				if (IsFree(Plan, Cell) && Plan.IsInBossRoom(Cell) && Wrong < Off)
+				{
+					At = Cell;
+					Off = Wrong;
+				}
+			}
+			const FVector To = Floor.WorldOfCell(At);
+			Player.TeleportTo(FVector(To.X, To.Y, Player.GetActorLocation().Z), (Floor.ExitWorld() - To).GetSafeNormal2D().Rotation());
+			const ACataclysmEnemyCharacter* const Boss = Mode.FloorBossNow();
+			UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: the last floor, %d, is %s; its boss's place is %d by %d cells; %s"), Film.FloorsThere, *NameOf(Plan),
+				   Plan.BossRoom.Width(), Plan.BossRoom.Height(), Boss ? *Boss->GetClass()->GetName() : TEXT("NO BOSS STANDS THERE"));
+		}
+#if WITH_EDITOR
+		if (Film.Frame < FramesBeforeTheBosssPicture && GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+		{
+			Film.Frame = 1;
+			return true;
+		}
+#endif
+		if (Film.Frame == FramesBeforeTheBosssPicture)
+		{
+			FScreenshotRequest::RequestScreenshot(Film.Folder / TEXT("boss.png"), /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
+		}
+		if (Film.Frame < FramesBeforeTheBosssPicture + FramesAfterAPictureFromAbove)
+		{
+			return true;
+		}
 		if (!Mode.GoToFloor(1, &Player))
 		{
-			UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: the first floor was not built again"));
+			UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: the first floor was not built again"));
 			return false;
 		}
-		Controller.SetViewTarget(&Player);
 		Film.Part = EPart::Walk;
+		Film.Frame = -1;
 		return true;
 	}
 
@@ -450,7 +549,7 @@ namespace CataclysmVillageDungeonFilm
 	bool WalkAFrame(FFilm& Film, ACataclysmDungeonGameMode& Mode, const ACataclysmDungeonFloor& Floor, ACataclysmPlayerCharacter& Player,
 					ACataclysmPlayerController& Controller, UCataclysmAbilitySystemComponent& Abilities)
 	{
-		if (Film.Frame == 0 && !StageTheWalk(Film, Floor, Player))
+		if (Film.Frame == 0 && !StageTheWalk(Film, Mode, Floor, Player))
 		{
 			return false;
 		}
@@ -459,7 +558,7 @@ namespace CataclysmVillageDungeonFilm
 			return true;
 		}
 		const float Second = static_cast<float>(Film.Seen) / GameFramesASecond;
-		if (Film.Fight < 2)
+		if (Film.Fight < Fights && Film.FightAt[Film.Fight] != INDEX_NONE)
 		{
 			TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Fighting = Film.Groups[Film.Fight];
 			if (Film.FightBegan == INDEX_NONE)
@@ -473,7 +572,7 @@ namespace CataclysmVillageDungeonFilm
 				if (bMet || Film.Next >= Film.FightAt[Film.Fight])
 				{
 					Film.FightBegan = Film.Frame;
-					UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: fight %d begins at %.1f s, at cell %d of the way"), Film.Fight + 1, Second, Film.Next);
+					UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: fight %d begins at %.1f s, at cell %d of the way"), Film.Fight + 1, Second, Film.Next);
 				}
 				return true;
 			}
@@ -485,7 +584,7 @@ namespace CataclysmVillageDungeonFilm
 			}
 			EndAllSkills(Film, Abilities);
 			Controller.ForgetCursorForTest();
-			UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: fight %d ends at %.1f s, %d creatures dead of blows so far, %d of this group left"),
+			UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: fight %d ends at %.1f s, %d creatures dead of blows so far, %d of this group left"),
 				   Film.Fight + 1, Second, Film.Killed, Fighting.Num());
 			// WHO IS LEFT is taken away, so that the way on is free.
 			for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Held : Fighting)
@@ -512,7 +611,7 @@ namespace CataclysmVillageDungeonFilm
 		// ON TO THE STAIRS.
 		if (Mode.FloorNumber >= 2)
 		{
-			UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: the stairs were taken at %.1f s"), Second);
+			UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: the stairs were taken at %.1f s"), Second);
 			Film.Part = EPart::NextFloor;
 			Film.Frame = -1;
 			return true;
@@ -520,7 +619,7 @@ namespace CataclysmVillageDungeonFilm
 		if (WalkAlong(Film, Player) && Film.AtTheStairs == INDEX_NONE)
 		{
 			Film.AtTheStairs = Film.Frame;
-			UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: at the stairs at %.1f s"), Second);
+			UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: at the stairs at %.1f s"), Second);
 		}
 		if (Film.AtTheStairs != INDEX_NONE)
 		{
@@ -534,8 +633,8 @@ namespace CataclysmVillageDungeonFilm
 				{
 					By += (By.IsEmpty() ? TEXT("") : TEXT(", ")) + Row.ToString();
 				}
-				UE_CLOG(!Sealed.IsEmpty(), LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: the stairs are sealed by %s, so the film goes down without them"), *By);
-				UE_CLOG(Sealed.IsEmpty(), LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: THE STAIRS DID NOT TAKE THE PLAYER DOWN though nothing seals them"));
+				UE_CLOG(!Sealed.IsEmpty(), LogCataclysm, Display, TEXT("DUNGEON FILM: the stairs are sealed by %s, so the film goes down without them"), *By);
+				UE_CLOG(Sealed.IsEmpty(), LogCataclysm, Error, TEXT("DUNGEON FILM: THE STAIRS DID NOT TAKE THE PLAYER DOWN though nothing seals them"));
 				Film.bWentDownWithoutTheStairs = true;
 				if (!Mode.GoToFloor(2, &Player))
 				{
@@ -554,18 +653,18 @@ namespace CataclysmVillageDungeonFilm
 		ACataclysmPlayerCharacter* const Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 		ACataclysmDungeonGameMode* const Mode = World ? ACataclysmDungeonGameMode::InWorld(World) : nullptr;
 		const ACataclysmDungeonFloor* const Floor = World ? ACataclysmDungeonFloor::FindWithAnOpenEdge(World) : nullptr;
-		if (!Player || !Mode || !Film.bOpened || !Floor || Floor->GetPlan().Village.IsEmpty())
+		if (!Player || !Mode || !Film.bOpened || !Floor || Floor->GetPlan().Layout != LayoutOf(Film.Place))
 		{
 			if (!World || FPlatformTime::Seconds() - Film.Began > MostSecondsToOpen)
 			{
-				UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: no floor of the village with a player on it; start it on /Game/Maps/L_Dungeon"));
+				UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: no floor of the place with a player on it; start it on /Game/Maps/L_Dungeon"));
 				return false;
 			}
 			if (Player && Mode && !Film.bOpened)
 			{
 				Film.bOpened = true;
-				UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: %s"),
-					   *FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::DeathVillage, {TEXT("1"), FString::FromInt(Film.Seed), TEXT("yes")}));
+				UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: %s"),
+					   *FCataclysmOpenDungeon::OpenAPlace(World, Film.Place, {TEXT("1"), FString::FromInt(Film.Seed), TEXT("yes")}));
 			}
 			return true;
 		}
@@ -598,6 +697,10 @@ namespace CataclysmVillageDungeonFilm
 		{
 			bMore = AboveAFrame(Film, *World, *Mode, *Floor, *Player, *Controller);
 		}
+		else if (Film.Part == EPart::TheLastFloor)
+		{
+			bMore = LastFloorAFrame(Film, *Mode, *Floor, *Player);
+		}
 		else if (Film.Part == EPart::Walk || Film.Part == EPart::NextFloor)
 		{
 			if (Film.Seen % GameFramesAPicture == 0)
@@ -611,7 +714,7 @@ namespace CataclysmVillageDungeonFilm
 				bMore = WalkAFrame(Film, *Mode, *Floor, *Player, *Controller, *Abilities);
 				if (bMore && Film.Seen > MostFramesOfTheFilm)
 				{
-					UE_LOG(LogCataclysm, Error, TEXT("VILLAGE DUNGEON FILM: the player is stuck before place %d of %d of the way, in part %d of the walk"), Film.Next,
+					UE_LOG(LogCataclysm, Error, TEXT("DUNGEON FILM: the player is stuck before place %d of %d of the way, in part %d of the walk"), Film.Next,
 						   Film.Way.Num(), Film.Fight);
 					bMore = false;
 				}
@@ -628,8 +731,8 @@ namespace CataclysmVillageDungeonFilm
 						Film.Way.Add(Floor->WorldOfCell(Cell));
 					}
 					Film.Next = 0;
-					UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: floor 2 is %s turned %d quarters; the player stands at cell %d, %d, %s"),
-						   *Plan.Village.File, Plan.Village.Quarters, Floor->CellOfWorld(Player->GetActorLocation()).X,
+					UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: floor 2 is %s; the player stands at cell %d, %d, %s"),
+						   *NameOf(Plan), Floor->CellOfWorld(Player->GetActorLocation()).X,
 						   Floor->CellOfWorld(Player->GetActorLocation()).Y,
 						   Floor->CellOfWorld(Player->GetActorLocation()) == Plan.Entrance ? TEXT("its start") : TEXT("WHICH IS NOT ITS START"));
 				}
@@ -639,7 +742,7 @@ namespace CataclysmVillageDungeonFilm
 				}
 				if (Film.Frame >= FramesOnTheNextFloor)
 				{
-					UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: the film is %.1f s long, %d pictures; %d creatures died of blows; %s"),
+					UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: the film is %.1f s long, %d pictures; %d creatures died of blows; %s"),
 						   static_cast<float>(Film.Seen) / GameFramesASecond, Film.Pictures, Film.Killed,
 						   Film.bWentDownWithoutTheStairs ? TEXT("IT WENT DOWN WITHOUT THE STAIRS") : TEXT("the stairs took the player down"));
 					Film.Part = EPart::Cost;
@@ -673,7 +776,8 @@ namespace CataclysmVillageDungeonFilm
 				for (int32 Each = 0; Each < FMath::Min(All.Num(), 12); ++Each)
 				{
 					const double Angle = Each * UE_DOUBLE_TWO_PI / 12.0;
-					const FVector To = Here + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0) * (Each % 2 ? 380.0 : 560.0);
+					// ON GROUND, where the place ends beside the player.
+					const FVector To = Floor->NearestGroundTo(Here + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0) * (Each % 2 ? 380.0 : 560.0), 80.0f);
 					All[Each]->SetActorLocation(FVector(To.X, To.Y, All[Each]->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
 				}
 				GEngine->Exec(World, TEXT("stat unit"));
@@ -687,7 +791,7 @@ namespace CataclysmVillageDungeonFilm
 			}
 			if (Film.Frame + 1 >= CostFrames)
 			{
-				UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON COST: among twelve creatures on floor 2: %.3f ms on the graphics card, %.3f ms on the game thread, %d frames"),
+				UE_LOG(LogCataclysm, Display, TEXT("DUNGEON COST: among twelve creatures on floor 2: %.3f ms on the graphics card, %.3f ms on the game thread, %d frames"),
 					   Film.Milliseconds / FMath::Max(Film.Counted, 1), Film.GameThread / FMath::Max(Film.Counted, 1), Film.Counted);
 				bMore = false;
 			}
@@ -698,17 +802,20 @@ namespace CataclysmVillageDungeonFilm
 
 	void Begin(const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 	{
-		if (!World || Args.Num() != 2 || !Args[1].IsNumeric())
+		const bool bTown = Args.Num() == 3 && Args[2].Equals(TEXT("town"), ESearchCase::IgnoreCase);
+		const bool bVillage = Args.Num() == 2 || (Args.Num() == 3 && Args[2].Equals(TEXT("village"), ESearchCase::IgnoreCase));
+		if (!World || (!bTown && !bVillage) || !Args[1].IsNumeric())
 		{
-			Ar.Log(TEXT("Cataclysm.VillageDungeonFilm <folder> <seed>. Nothing was started."));
+			Ar.Log(TEXT("Cataclysm.VillageDungeonFilm <folder> <seed> [village|town]. Nothing was started."));
 			return;
 		}
 		const TSharedRef<FFilm> Film = MakeShared<FFilm>();
 		Film->World = World;
 		Film->Folder = Args[0];
-		Film->Seed = SeedWithAShortWay(FCString::Atoi(*Args[1]));
+		Film->Place = bTown ? ECataclysmDungeonPlace::VoidTown : ECataclysmDungeonPlace::DeathVillage;
+		Film->Seed = SeedWithAShortWay(Film->Place, FCString::Atoi(*Args[1]));
 		Film->Began = FPlatformTime::Seconds();
-		UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: asked for the seed %s, taken %d"), *Args[1], Film->Seed);
+		UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: asked for the seed %s, taken %d"), *Args[1], Film->Seed);
 		// THE FLOORS' OWN SEED, so that the floors are the ones this looked at.
 		SetControl(TEXT("Cataclysm.DungeonSeed"), FString::FromInt(Film->Seed));
 		// A FILM IS THE GAME'S TIME and not the machine's: every frame is a sixtieth, however long its picture takes to write.
@@ -720,7 +827,7 @@ namespace CataclysmVillageDungeonFilm
 			{
 				return true;
 			}
-			UE_LOG(LogCataclysm, Display, TEXT("VILLAGE DUNGEON FILM: ended with %d pictures"), Film->Pictures);
+			UE_LOG(LogCataclysm, Display, TEXT("DUNGEON FILM: ended with %d pictures"), Film->Pictures);
 			FPlatformMisc::RequestExit(/*Force=*/false);
 			return false;
 		}));
@@ -729,9 +836,9 @@ namespace CataclysmVillageDungeonFilm
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmVillageDungeonFilmCommand(
 	TEXT("Cataclysm.VillageDungeonFilm"),
-	TEXT("DEVELOPMENT ONLY. Four floors of a dungeon of Death's silent village from above, then a film of a run with two fights to the stairs and onto "
-		 "the next floor, then what a frame costs among creatures; and quit the game: Cataclysm.VillageDungeonFilm <folder> <seed>. IT THROWS AWAY THE RUN "
-		 "IN PROGRESS."),
+	TEXT("DEVELOPMENT ONLY. Four floors of a dungeon of Death's silent village, or of the Void's floating town, from above and the last one's boss, then a "
+		 "film of a run with two fights to the stairs and onto the next floor, then what a frame costs among creatures; and quit the game: "
+		 "Cataclysm.VillageDungeonFilm <folder> <seed> [village|town]. IT THROWS AWAY THE RUN IN PROGRESS."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar) { CataclysmVillageDungeonFilm::Begin(Args, World, Ar); }));
 

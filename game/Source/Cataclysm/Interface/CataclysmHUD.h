@@ -224,6 +224,7 @@ private:
 
 	/** The runs last worked out, which floor and which change they are for. Rebuilt only on a change. */
 	TArray<FCataclysmFloorMapRun> FloorMapRuns;
+	TArray<FCataclysmFloorMapRun> FloorMapHouseRuns;
 	TWeakObjectPtr<class ACataclysmDungeonFloor> FloorMapRunsFloor;
 	int32 FloorMapRunsChange = -1;
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import functools
 import pathlib
+import re
 import struct
 import zlib
 
@@ -33,6 +34,32 @@ def head(face: str) -> np.ndarray:
             best = np.frombuffer(zlib.decompress(raw) if packed else raw, "<f8", many)
     points = best.reshape(-1, 3)
     return points * (100.0 if np.abs(points).max() < 5.0 else 1.0)
+
+
+def _list(told: bytes, at: int) -> np.ndarray:
+    """The list of numbers of an FBX file whose letter stands at `at`."""
+    kind, size_of = {b"d": ("<f8", 8), b"f": ("<f4", 4), b"i": ("<i4", 4)}[told[at:at + 1]]
+    many, packed, size = struct.unpack("<III", told[at + 1:at + 13])
+    raw = told[at + 13:at + 13 + (size if packed else many * size_of)]
+    return np.frombuffer(zlib.decompress(raw) if packed else raw, kind, many)
+
+
+def ends(face: str) -> dict:
+    """{"Middle" and the four ends of the two sliders: the corners of a head's file in cm}: what each end moves is kept there as a list of numbers and steps.
+    For a file that counts in cm, as the game's heads do."""
+    told = (HEADS / face / f"{face}_L0.fbx").read_bytes()
+    points, name, at, out = head(face), re.compile(rb"((?:Weight|Muscle)_(?:Low|High))\x00\x01Geometry"), -1, {}
+    named = [(m.start(), m.group(1).decode()) for m in name.finditer(told)]
+    while (at := told.find(b"\x07Indexesi", at + 1)) >= 0:
+        steps = told.find(b"\x08Verticesd", at)
+        whose = [which for begins, which in named if begins < at]
+        if steps < 0 or not whose:
+            continue
+        which, rows, by = whose[-1], _list(told, at + 8), _list(told, steps + 9).reshape(-1, 3)
+        if which not in out and len(rows) == len(by):
+            out[which] = points.copy()
+            out[which][rows] += by
+    return {"Middle": points, **out}
 
 
 def turned(points: np.ndarray, middle: np.ndarray):

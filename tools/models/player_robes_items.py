@@ -1,7 +1,7 @@
 """The robes' pictures in the inventory, from the finished meshes in the pictures written for them.
 
     B = python C:/Projects/Cataclysm/.claude/windows/blender_slot.py --background --factory-startup --python tools/models/player_robes_items.py --
-    B <work folder> <out folder> [Slot ...]     `<out>/items/T_Item_<base>.png`, 256 x 256, and `<out>/items/T_Grid_<base>.png`, as many cells
+    B <work folder> <out folder> [Slot ...] [look=Shell]     `<out>/items/T_Item_<base>.png`, 256 x 256, and `<out>/items/T_Grid_<base>.png`, as many cells
                                                 broad and tall as the item takes in the bag (`game/Data/ItemBases.csv`), 128 points a cell
 
 Lamps, lens and ground are those of every other item's picture (`player_gear_export.items`). What is the robes' own: the amice is shown whole,
@@ -44,6 +44,18 @@ def hung(at, by):
     a = math.radians(by) * t * t * (3 - 2 * t)
     dx, dz = over - joint, at[:, 2] - top
     return np.column_stack([side * (joint + dx * np.cos(a) + dz * np.sin(a)), at[:, 1], top - dx * np.sin(a) + dz * np.cos(a)])
+
+
+def arms_down(shown, pieces: list) -> None:
+    """Armor of stiff shells with its arms down, by the bones: hung as cloth is, its shells would bend."""
+    import player_clothes_body as pb
+    import player_clothes_worn as worn
+
+    worn.POSES["as it hangs"] = worn.both("clavicle", worn.Y, 4) + worn.both("upperarm", worn.Y, HANG)
+    frames = worn.frames_of(pb.body_now(shown.LINEN, "Man", export.MIDDLE), "as it hangs")
+    for piece in pieces:
+        if piece["slot"] == "Chest":
+            piece["corners"] = worn.posed(piece["corners"], np.asarray(piece["weights"], float), frames)
 
 
 def one_upright(at):
@@ -91,15 +103,51 @@ def worn_as_written(look, work: pathlib.Path, to: pathlib.Path, sex: str, made: 
     return thing
 
 
+def pictured(thing, first, pose, base, cells, to):
+    """The two pictures of the thing with its points at `first`, turned and leaned by `pose`, in the lamps and lens of every other item's."""
+    import blender_kit as kit
+    import bpy
+
+    scene = bpy.context.scene
+    turn, lean = (math.radians(a) for a in pose)
+    around = np.array(((math.cos(turn), -math.sin(turn), 0), (math.sin(turn), math.cos(turn), 0), (0, 0, 1)))
+    toward = np.array(((1, 0, 0), (0, math.cos(lean), math.sin(lean)), (0, -math.sin(lean), math.cos(lean))))
+    for name, wide, high, points in ((f"T_Item_{base}", 1, 1, 256), (f"T_Grid_{base}", *cells, 128)):
+        at = first - (first.min(0) + first.max(0)) / 2
+        at = at @ (toward @ around).T
+        far = 2.6 * float(np.ptp(at, axis=0).max())
+        size = far / (far + at[:, 1])
+        x, z, shape = at[:, 0] * size, at[:, 2] * size, wide / high
+        half = 0.5 * max(np.ptp(z), np.ptp(x) / shape) / 0.95                       # half the picture's height
+        shift, k = ((x.min() + x.max()) / 2, (z.min() + z.max()) / 2), 0.5 * max(np.ptp(x), np.ptp(z)) / 47.0
+        thing.data.vertices.foreach_set("co", at.astype(np.float32).ravel())
+        thing.data.update()
+        for old in [t for t in bpy.data.objects if t is not thing]:
+            bpy.data.objects.remove(old)
+        kit.background((0.30, 0.33, 0.40), 0.5)
+        kit.lamp((-70 * k, -90 * k, 95 * k), (0, 0, 0), 55 * k, 60 * k * k, (1.0, 0.80, 0.55))
+        kit.lamp((95 * k, 40 * k, -40 * k), (0, 0, 0), 60 * k, 42 * k * k, (0.50, 0.66, 1.0))
+        kit.lamp((0, -160 * k, 10 * k), (0, 0, 0), 120 * k, 26 * k * k, (1.0, 0.92, 0.82))
+        view = kit.camera((0, -far, 0), (0, 0, 0), 30)
+        view.data.sensor_fit, view.data.angle_y = "VERTICAL", 2 * math.atan(half / far)
+        view.data.clip_start, view.data.clip_end = far / 50, far * 4
+        view.data.shift_x, view.data.shift_y = shift[0] / (2 * half), shift[1] / (2 * half)         # fitted by the height, the lens counts both by the height
+        scene.render.image_settings.color_mode = "RGBA"
+        kit.picture(to / "items" / f"{name}.png", (points * wide, points * high), look="None")
+        print("ITEM", name, flush=True)
+
+
 def main(words):
     import blender_kit as kit
     import bmesh
     import bpy
 
-    work, to, *only = words
+    asked = next((word[5:] for word in words if word.startswith("look=")), look.NAME)
+    work, to, *only = (word for word in words if not word.startswith("look="))
+    its = export.look_of(asked)
     work, to, broad = pathlib.Path(work), pathlib.Path(to), cells()
     (to / "items").mkdir(parents=True, exist_ok=True)
-    for slot, base in look.ITEMS.items():
+    for slot, base in its.ITEMS.items():
         if only and slot not in only:
             continue
         kit.fresh_scene()
@@ -108,8 +156,11 @@ def main(words):
         scene.render.film_transparent = True
         scene.view_settings.view_transform = "ACES 1.3"
         # the short handwraps end in a sleeve and lie in a bag as a stump: the picture shows the pair to below the elbow
-        shown, where = (bare, to.with_name("robesbare")) if slot == "Hands" else (look, to)
+        shown, where = (bare, to.with_name("robesbare")) if slot == "Hands" and its.NAME == look.NAME else (its, to)
         made = {export.MIDDLE: shown.pieces(work, "Man", export.MIDDLE)}
+        stiff = bool(getattr(shown, "SHELLS", ()))
+        if stiff and slot == "Chest":
+            arms_down(shown, made[export.MIDDLE])
         thing = worn_as_written(shown, work, where, "Man", made, export.sets_of(shown, work, "Man", made[export.MIDDLE]), slot)
         if slot == "Hands":
             cut = bmesh.new()
@@ -119,34 +170,10 @@ def main(words):
             cut.to_mesh(thing.data)
             cut.free()
         first = np.array([v.co for v in thing.data.vertices])
-        first = hung(first, HANG) if slot == "Chest" else one_upright(first) if slot == "Hands" else first
-        turn, lean = (math.radians(a) for a in POSE[slot])
-        around = np.array(((math.cos(turn), -math.sin(turn), 0), (math.sin(turn), math.cos(turn), 0), (0, 0, 1)))
-        toward = np.array(((1, 0, 0), (0, math.cos(lean), math.sin(lean)), (0, -math.sin(lean), math.cos(lean))))
-        for name, wide, high, points in ((f"T_Item_{base}", 1, 1, 256), (f"T_Grid_{base}", *broad[base], 128)):
-            at = first - (first.min(0) + first.max(0)) / 2
-            at = at @ (toward @ around).T
-            far = 2.6 * float(np.ptp(at, axis=0).max())
-            size = far / (far + at[:, 1])
-            x, z, shape = at[:, 0] * size, at[:, 2] * size, wide / high
-            half = 0.5 * max(np.ptp(z), np.ptp(x) / shape) / 0.95                       # half the picture's height
-            shift, k = ((x.min() + x.max()) / 2, (z.min() + z.max()) / 2), 0.5 * max(np.ptp(x), np.ptp(z)) / 47.0
-            thing.data.vertices.foreach_set("co", at.astype(np.float32).ravel())
-            thing.data.update()
-            for old in [t for t in bpy.data.objects if t is not thing]:
-                bpy.data.objects.remove(old)
-            kit.background((0.30, 0.33, 0.40), 0.5)
-            kit.lamp((-70 * k, -90 * k, 95 * k), (0, 0, 0), 55 * k, 60 * k * k, (1.0, 0.80, 0.55))
-            kit.lamp((95 * k, 40 * k, -40 * k), (0, 0, 0), 60 * k, 42 * k * k, (0.50, 0.66, 1.0))
-            kit.lamp((0, -160 * k, 10 * k), (0, 0, 0), 120 * k, 26 * k * k, (1.0, 0.92, 0.82))
-            view = kit.camera((0, -far, 0), (0, 0, 0), 30)
-            view.data.sensor_fit, view.data.angle_y = "VERTICAL", 2 * math.atan(half / far)
-            view.data.clip_start, view.data.clip_end = far / 50, far * 4
-            longest = max(shape, 1.0)                                                   # the lens counts its shift by the picture's longer side
-            view.data.shift_x, view.data.shift_y = shift[0] / (2 * half * longest), shift[1] / (2 * half * longest)
-            scene.render.image_settings.color_mode = "RGBA"
-            kit.picture(to / "items" / f"{name}.png", (points * wide, points * high), look="None")
-            print("ITEM", name, flush=True)
+        first = hung(first, HANG) if slot == "Chest" and not stiff else one_upright(first) if slot == "Hands" else first
+        if stiff and slot == "Shoulders":                                             # the pair moved together until three centimetres are between them
+            first[:, 0] -= np.sign(first[:, 0]) * (np.abs(first[:, 0]).min() - 1.5)
+        pictured(thing, first, POSE[slot], base, broad[base], to)
 
 
 if __name__ == "__main__":
