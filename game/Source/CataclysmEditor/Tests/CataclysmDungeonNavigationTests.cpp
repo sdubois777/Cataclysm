@@ -3420,6 +3420,37 @@ namespace CataclysmTownNavTest
 		return Found;
 	}
 
+	/**
+	 * Where a break's side is asked from: the cell itself, or where a group of the town stands in it (`TakenCells`), whose middle nobody can stand in, the nearest cell
+	 * with room for everybody that is reached over walked ground without leaving that side. The cell itself when there is none, so that the break then counts as closed.
+	 * `Away`: from the break to that side.
+	 */
+	FIntPoint StandsBeside(const FCataclysmFloorPlan& Plan, FIntPoint Cell, FIntPoint Away)
+	{
+		if (!Plan.TakenCells.Contains(Cell))
+		{
+			return Cell;
+		}
+		TArray<FIntPoint> Round = {Cell};
+		for (int32 Next = 0; Next < Round.Num(); ++Next)
+		{
+			const FIntPoint Here = Round[Next];
+			if (!Plan.IsBarredAt(Plan.IndexOf(Here)))
+			{
+				return Here;
+			}
+			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const FIntPoint To = Here + Step, Off = To - Cell;
+				if (Plan.IsFloor(To) && Off.X * Away.X + Off.Y * Away.Y >= 0 && FMath::Abs(Off.X) + FMath::Abs(Off.Y) <= 4)
+				{
+					Round.AddUnique(To);
+				}
+			}
+		}
+		return Cell;
+	}
+
 	/** The length of the way from one place to another, below nought when there is none. `OutOff` counts the places on it,
 	 *  one each half metre, with no ground under them. */
 	double WayBetween(const CataclysmDungeonNavTest::FNavigableFloor& Setup, FIntPoint From, FIntPoint To, int32& OutOff)
@@ -3452,7 +3483,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTownWayRoundTest,
 
 /**
  * One town of each of the four outlines, with the navigation mesh every creature walks by. From each side of every break of
- * two or three cells to the other there is a whole way, and no place on it is over the depth. Prints "TOWN WAYS".
+ * two or three cells to the other there is a whole way, and no place on it is over the depth. Where a group stands on a side, from beside it. Prints "TOWN WAYS".
  */
 bool FCataclysmTownWayRoundTest::RunTest(const FString& Parameters)
 {
@@ -3462,6 +3493,7 @@ bool FCataclysmTownWayRoundTest::RunTest(const FString& Parameters)
 	TSet<ECataclysmTownOutline> Seen;
 	int32 Breaks = 0;
 	int32 WithNoWay = 0;
+	int32 Moved = 0;
 	int32 Off = 0;
 	double Longest = 0.0;
 	for (int32 Seed = 1; Seed <= 40 && Seen.Num() < static_cast<int32>(ECataclysmTownOutline::Count); ++Seed)
@@ -3483,15 +3515,23 @@ bool FCataclysmTownWayRoundTest::RunTest(const FString& Parameters)
 		Seen.Add(Setup.Floor->GetPlan().Town.Outline);
 		for (const FBreak& One : BreaksOf(Setup.Floor->GetPlan()))
 		{
-			const double Way = WayBetween(Setup, One.Near, One.Far, Off);
+			const FCataclysmFloorPlan& Plan = Setup.Floor->GetPlan();
+			const FIntPoint Apart = One.Far - One.Near, Step(FMath::Sign(Apart.X), FMath::Sign(Apart.Y));
+			const FIntPoint From = StandsBeside(Plan, One.Near, FIntPoint(-Step.X, -Step.Y)), To = StandsBeside(Plan, One.Far, Step);
+			const double Way = WayBetween(Setup, From, To, Off);
 			++Breaks;
-			WithNoWay += Way < 0.0 ? 1 : 0;
+			Moved += From != One.Near || To != One.Far ? 1 : 0;
+			if (Way < 0.0)
+			{
+				++WithNoWay;
+				AddInfo(FString::Printf(TEXT("seed %d: no way from (%d, %d) to (%d, %d)"), Seed, From.X, From.Y, To.X, To.Y));
+			}
 			Longest = FMath::Max(Longest, Way);
 		}
 	}
 	AddInfo(FString::Printf(TEXT("TOWN WAYS: %d outlines, %d breaks, %d with no way round, the longest way %.0f m, %d places "
-								 "over the depth"),
-							Seen.Num(), Breaks, WithNoWay, Longest / 100.0, Off));
+								 "over the depth; %d asked from beside a group"),
+							Seen.Num(), Breaks, WithNoWay, Longest / 100.0, Off, Moved));
 	TestEqual(TEXT("all four outlines were asked"), Seen.Num(), static_cast<int32>(ECataclysmTownOutline::Count));
 	TestTrue(TEXT("set-up: at least twenty breaks were asked"), Breaks >= 20);
 	TestEqual(TEXT("**breaks with no way round them**"), WithNoWay, 0);

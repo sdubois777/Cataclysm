@@ -3254,19 +3254,37 @@ AActor* ACataclysmPlayerController::EnemyUnderCursor() const
 		return IsClickableEnemy(CursorEnemyForTest.Get(), ControlledPawn) ? CursorEnemyForTest.Get() : nullptr;
 	}
 
-	// THE PAWN CHANNEL, NOT VISIBILITY. `UpdateCachedDestination` traces on
+	// BODIES, NOT VISIBILITY. `UpdateCachedDestination` traces on
 	// visibility because it wants the piece of floor under the cursor; that
 	// trace stops at the ground and would answer with the ground beneath a
 	// creature rather than the creature.
-	FHitResult Hit;
-	if (!GetHitResultUnderCursor(ECollisionChannel::ECC_Pawn,
-								 /*bTraceComplex=*/false, Hit))
+	float X = 0.0f;
+	float Y = 0.0f;
+	FVector From;
+	FVector Toward;
+	if (!GetMousePosition(X, Y) || (GetHUD() && GetHUD()->GetHitBoxAtCoordinates(FVector2D(X, Y), /*bIsConsumingInput=*/true))
+		|| !DeprojectScreenPositionToWorld(X, Y, From, Toward) || !GetWorld())
 	{
 		return nullptr;
 	}
-
-	AActor* Found = Hit.GetActor();
+	AActor* Found = FirstBodyAlong(*GetWorld(), From, From + Toward * HitResultTraceDistance);
 	return IsClickableEnemy(Found, ControlledPawn) ? Found : nullptr;
+}
+
+AActor* ACataclysmPlayerController::FirstBodyAlong(const UWorld& World, const FVector& From, const FVector& To)
+{
+	TArray<FHitResult> Hits;
+	World.LineTraceMultiByObjectType(Hits, From, To, FCollisionObjectQueryParams(ECC_Pawn), FCollisionQueryParams(SCENE_QUERY_STAT(ClickableTrace), /*bTraceComplex=*/false));
+	for (const FHitResult& Hit : Hits)
+	{
+		// A BODY THAT LETS OTHERS THROUGH COVERS NOBODY, as when this was a trace on the pawn channel: a trap worn on the player, who is held under the floor.
+		const UPrimitiveComponent* const Body = Hit.GetComponent();
+		if (Body && Body->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)
+		{
+			return Hit.GetActor();
+		}
+	}
+	return nullptr;
 }
 
 bool ACataclysmPlayerController::AimPointUnderCursor(FVector& OutPoint) const

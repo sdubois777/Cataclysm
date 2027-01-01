@@ -3,6 +3,7 @@
 #include "Interface/CataclysmWalkFromTheScreen.h"
 
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmCapitalGameMode.h"
 
@@ -100,6 +101,12 @@ FString FCataclysmWalkFromTheScreen::Walk(const UCataclysmEmpireRun* Run, ACatac
 	if (!Refusal.IsEmpty())
 	{
 		return Refusal;
+	}
+
+	// WHAT ITS PLACE READS FROM THE DISK, for a dungeon that came after the capital had asked for what stood then.
+	if (const FCataclysmDungeon* Chosen = Run ? Run->FindDungeon(DungeonId) : nullptr)
+	{
+		ACataclysmOpenGround::ReadAheadFor(Chosen->Place);
 	}
 
 	// IN THE CAPITAL, THE TRIP. The dungeon level enters the dungeon once the character arrives.

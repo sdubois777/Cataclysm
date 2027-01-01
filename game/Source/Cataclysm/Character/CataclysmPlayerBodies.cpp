@@ -984,8 +984,11 @@ namespace CataclysmPlayerBodiesFilm
 
 	const TCHAR* const WholeLeatherSet = TEXT("Head_Hood,Shoulders_Mantle,Chest_Jerkin,Gloves_Grips,Belt_Purse,Pants_Leggings,Boots_Striders");
 	const TCHAR* const WholeRobesSet = TEXT("Head_Circlet,Shoulders_Amice,Chest_Vestment,Gloves_Handwraps,Belt_Sash,Pants_Trousers,Boots_Slippers");
+	const TCHAR* const WholeMailSet = TEXT("Head_Visage,Shoulders_Epaulets,Chest_Hauberk,Gloves_Vambraces,Belt_Girdle,Pants_Kilt,Boots_Sollerets");
+	const TCHAR* const WholeShellSet = TEXT("Head_Casque,Shoulders_Spaulders,Chest_Carapace,Gloves_Cerements,Belt_Baldric,Pants_Faulds,Boots_Treads");
+	const TCHAR* const WholeBoneSet = TEXT("Head_Diadem,Shoulders_Shawl,Chest_Bonecoat,Gloves_Bindings,Belt_Cord,Pants_Wrappings,Boots_Footwraps");
 
-	/** THE SAME FOR ONE OF THE LATER SETS (`-CataclysmPlayerBodiesGearOf=Leather` or `=Robes`): both sexes thin, in the middle, and heavy and muscular. */
+	/** THE SAME FOR ONE OF THE LATER SETS (`-CataclysmPlayerBodiesGearOf=Leather`, `=Robes`, `=Mail`, `=Shell` or `=Bone`): both sexes thin, in the middle, and heavy and muscular. */
 	const FGeared GearedInLeather[] = {
 		{TEXT("man_thin"), 1, -1.0f, WholeLeatherSet},	{TEXT("man_middle"), 1, 0.0f, WholeLeatherSet},	  {TEXT("man_heavy"), 1, 1.0f, WholeLeatherSet, 1.0f},
 		{TEXT("woman_thin"), 4, -1.0f, WholeLeatherSet}, {TEXT("woman_middle"), 4, 0.0f, WholeLeatherSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeLeatherSet, 1.0f},
@@ -995,6 +998,21 @@ namespace CataclysmPlayerBodiesFilm
 		{TEXT("man_thin"), 1, -1.0f, WholeRobesSet},   {TEXT("man_middle"), 1, 0.0f, WholeRobesSet},	{TEXT("man_heavy"), 1, 1.0f, WholeRobesSet, 1.0f},
 		{TEXT("woman_thin"), 4, -1.0f, WholeRobesSet}, {TEXT("woman_middle"), 4, 0.0f, WholeRobesSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeRobesSet, 1.0f},
 		{TEXT("woman_wraps"), 4, 0.0f, TEXT("Gloves_Handwraps")},
+	};
+	const FGeared GearedInMail[] = {
+		{TEXT("man_thin"), 1, -1.0f, WholeMailSet},	  {TEXT("man_middle"), 1, 0.0f, WholeMailSet},	 {TEXT("man_heavy"), 1, 1.0f, WholeMailSet, 1.0f},
+		{TEXT("woman_thin"), 4, -1.0f, WholeMailSet}, {TEXT("woman_middle"), 4, 0.0f, WholeMailSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeMailSet, 1.0f},
+		{TEXT("man_mail_with_iron"), 2, 0.0f, TEXT("Head_Visage,Shoulders_Pauldrons,Chest_Hauberk,Gloves_Gauntlets,Pants_Greaves,Boots_Sollerets")},
+	};
+	const FGeared GearedInShell[] = {
+		{TEXT("man_thin"), 1, -1.0f, WholeShellSet},   {TEXT("man_middle"), 1, 0.0f, WholeShellSet},	{TEXT("man_heavy"), 1, 1.0f, WholeShellSet, 1.0f},
+		{TEXT("woman_thin"), 4, -1.0f, WholeShellSet}, {TEXT("woman_middle"), 4, 0.0f, WholeShellSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeShellSet, 1.0f},
+		{TEXT("man_casque"), 2, 0.0f, TEXT("Head_Casque")}, {TEXT("man_casque_on_iron"), 2, 0.0f, TEXT("Head_Casque,Shoulders_Pauldrons,Chest_Cuirass")},
+	};
+	const FGeared GearedInBone[] = {
+		{TEXT("man_thin"), 1, -1.0f, WholeBoneSet},	  {TEXT("man_middle"), 1, 0.0f, WholeBoneSet},	 {TEXT("man_heavy"), 1, 1.0f, WholeBoneSet, 1.0f},
+		{TEXT("woman_thin"), 4, -1.0f, WholeBoneSet}, {TEXT("woman_middle"), 4, 0.0f, WholeBoneSet}, {TEXT("woman_heavy"), 4, 1.0f, WholeBoneSet, 1.0f},
+		{TEXT("man_diadem"), 2, 0.0f, TEXT("Head_Diadem")}, {TEXT("man_diadem_on_iron"), 2, 0.0f, TEXT("Head_Diadem,Shoulders_Shawl,Chest_Cuirass")},
 	};
 
 	/** What `-CataclysmPlayerBodiesGearOf=` asks for; the iron set's own list without it. */
@@ -1009,6 +1027,18 @@ namespace CataclysmPlayerBodiesFilm
 		if (Of == TEXT("Robes"))
 		{
 			return GearedInRobes;
+		}
+		if (Of == TEXT("Mail"))
+		{
+			return GearedInMail;
+		}
+		if (Of == TEXT("Shell"))
+		{
+			return GearedInShell;
+		}
+		if (Of == TEXT("Bone"))
+		{
+			return GearedInBone;
 		}
 		if (!Of.IsEmpty())
 		{
@@ -1037,7 +1067,8 @@ namespace CataclysmPlayerBodiesFilm
 	 */
 	void TheGear(FRun& Run)
 	{
-		for (const FGeared& Who : WhoIsGeared())
+		const TConstArrayView<FGeared> All = WhoIsGeared();
+		for (const FGeared& Who : All)
 		{
 			const FString Name = FString::Printf(TEXT("gear_%s"), Who.Name);
 			Run.Steps.Add({FString(), FString(), 60, [&Who]
@@ -1053,7 +1084,10 @@ namespace CataclysmPlayerBodiesFilm
 							   TurnTheRow(*GRun, 180.0f);
 							   LookAsTheGame(*GRun, GRun->Floor + FVector(0.0, 0.0, 90.0));
 						   }});
-			if (Who.Bases == WholeLeatherSet || Who.Bases == WholeRobesSet)
+			// WHOLE is a piece for each of the seven slots, counted and not named: until 2027-01-01 the sets were named here, and the mail was forgotten.
+			TArray<FString> Pieces;
+			FString(Who.Bases).ParseIntoArray(Pieces, TEXT(","));
+			if (All.GetData() != Geared && Pieces.Num() == static_cast<int32>(CataclysmPlayerFigure::EWornSlot::Count))
 			{
 				Run.Steps.Add({Name + TEXT("_run"), Name + TEXT("_run"), 75, nullptr, [](const int32)
 							   {

@@ -19,6 +19,7 @@
 #include "Algo/StableSort.h"
 
 const TCHAR* UCataclysmFloorMap::FloorHex = TEXT("D8D2C4");
+const TCHAR* UCataclysmFloorMap::HouseHex = TEXT("15121F");
 const TCHAR* UCataclysmFloorMap::PlayerHex = TEXT("FFFFFF");
 const TCHAR* UCataclysmFloorMap::ExitHex = TEXT("F0B040");
 const TCHAR* UCataclysmFloorMap::ObjectiveHex = TEXT("E05050");
@@ -98,7 +99,8 @@ int32 UCataclysmFloorMap::RevealAround(const FCataclysmFloorPlan& Plan, TBitArra
 	return Newly;
 }
 
-TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::RunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen)
+/** The seen cells that `Drawn` names, as runs along cell Y. */
+static TArray<FCataclysmFloorMapRun> SeenRunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen, TFunctionRef<bool(FIntPoint)> Drawn)
 {
 	TArray<FCataclysmFloorMapRun> Runs;
 	if (Seen.Num() != Plan.Width * Plan.Height)
@@ -111,7 +113,7 @@ TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::RunsOf(const FCataclysmFloorPl
 		for (int32 Y = 0; Y <= Plan.Height; ++Y)
 		{
 			const FIntPoint Cell(X, Y);
-			const bool bDrawn = Y < Plan.Height && Plan.IsFloor(Cell) && Seen[Plan.IndexOf(Cell)];
+			const bool bDrawn = Y < Plan.Height && Seen[Plan.IndexOf(Cell)] && Drawn(Cell);
 			if (bDrawn && First == INDEX_NONE)
 			{
 				First = Y;
@@ -124,6 +126,20 @@ TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::RunsOf(const FCataclysmFloorPl
 		}
 	}
 	return Runs;
+}
+
+TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::RunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen)
+{
+	return SeenRunsOf(Plan, Seen, [&Plan](FIntPoint Cell) { return Plan.IsFloor(Cell); });
+}
+
+TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::HouseRunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen)
+{
+	if (Plan.Town.IsEmpty())
+	{
+		return {};
+	}
+	return SeenRunsOf(Plan, Seen, [&Plan](FIntPoint Cell) { return Plan.HasASolidOn(Cell); });
 }
 
 FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx)

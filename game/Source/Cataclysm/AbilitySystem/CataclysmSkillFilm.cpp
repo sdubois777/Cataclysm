@@ -1305,16 +1305,14 @@ namespace CataclysmSkillFilm
 			if (UCataclysmEquipmentComponent* Worn = Player.GetEquipment())
 			{
 				FCataclysmItem Off;
-				// EXCEPT WHAT THE COMMAND LINE PUT ON THE HEAD, in a take that wears nothing of its own: a film of a set of armour
-				// showed it without its helm until 2026-12-31.
+				Worn->Unequip(ECataclysmGearSlot::Head, Off);
+				// WHAT THE COMMAND LINE PUT ON THE HEAD stays the head piece of every take and carries a take's enchantment or gems: a film of
+				// a set of armour showed it without its helm, and every set of 2026-12-31 under the iron one.
 				FString GearOn;
-				const bool bItsOwnHelm = !Take.Wears && !Take.Suffers && Take.AreaGems <= 0
-					&& FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false)
-					&& GearOn.Contains(TEXT("Head_"));
-				if (!bItsOwnHelm)
-				{
-					Worn->Unequip(ECataclysmGearSlot::Head, Off);
-				}
+				FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false);
+				TArray<FString> Told;
+				GearOn.ParseIntoArray(Told, TEXT(","));
+				const FString* const ItsOwnHelm = Told.FindByPredicate([](const FString& One) { return One.StartsWith(TEXT("Head_")); });
 				if (ACataclysmPlayerState* const Its = Player.GetPlayerState<ACataclysmPlayerState>())
 				{
 					FCataclysmPassiveAllocation Nodes;
@@ -1328,10 +1326,10 @@ namespace CataclysmSkillFilm
 					}
 					Its->SetPassiveAllocation(Nodes, TArray<FName>());
 				}
-				if (Take.Wears || Take.Suffers || Take.AreaGems > 0)
+				if (Take.Wears || Take.Suffers || Take.AreaGems > 0 || ItsOwnHelm)
 				{
 					FCataclysmItem Helm;
-					Helm.Base = FName(TEXT("Head_Helm"));
+					Helm.Base = ItsOwnHelm ? FName(**ItsOwnHelm) : FName(TEXT("Head_Helm"));
 					if (Take.Wears || Take.Suffers)
 					{
 						FCataclysmRolledEnchantment Rolled;

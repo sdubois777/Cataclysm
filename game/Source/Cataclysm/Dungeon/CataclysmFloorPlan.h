@@ -115,7 +115,8 @@ enum class ECataclysmFloorLayout : uint8
 	 * ROCK: a `Solid` cell is a house, a wall or the depth, and `FCataclysmFloorPlan::Town` says which. Bodies stop at the
 	 * depth's edge and shots pass over it.
 	 *
-	 * ORDINARY VOID DUNGEONS ARE NOT CARVED AS ONE YET. `Cataclysm.DungeonLayout` and `Cataclysm.VoidTown` open one.
+	 * TWO IN THREE OF THE VOID'S ORDINARY DUNGEONS ARE ONE on every floor, since 2027-01-01 (`FCataclysmDungeon::PlaceItIsMadeAs`).
+	 * `Cataclysm.DungeonLayout` and `Cataclysm.VoidTown` open one too.
 	 */
 	VoidTown UMETA(DisplayName = "Void Town"),
 
@@ -313,6 +314,23 @@ struct CATACLYSM_API FCataclysmFloorPlan
 
 	/** What stands on each cell of a town (`ECataclysmFloorLayout::VoidTown`). Empty on every other layout. */
 	FCataclysmTownPlan Town;
+
+	/**
+	 * WALKED GROUND THAT SOMETHING OF A TOWN STANDS ON, though the plan has it as ground. `TakenCells`: a group stands in them; wagon and
+	 * procession go round them, and a creature that walks by itself is led round by the navigation. `BarredCells`: those and every other in whose middle the widest creature
+	 * would stand in something solid: the floor's population, `ConvergenceArrivalCells`, `FarthestWalkableCellFrom` and `NecroticBloomWaveCells` put nobody there, and nothing
+	 * that asks `CellsTheFloorHolds` comes up there. `ColumnFeetCm`: where the chapel's columns on walked ground stand, from the floor's middle.
+	 * `FCataclysmFloorGenerator` fills them from `FCataclysmTownStanding`. Empty on every other layout.
+	 */
+	TArray<FIntPoint> TakenCells;
+	TArray<FIntPoint> BarredCells;
+	TArray<FVector2D> ColumnFeetCm;
+
+	/** Whether something stands in this cell of walked ground: in Death's village a grave or a cart, in the Void's town what `BarredCells` says. */
+	bool IsBarredAt(int32 Index) const
+	{
+		return Village.IsBarredAt(Index) || (!BarredCells.IsEmpty() && BarredCells.Contains(CellAt(Index)));
+	}
 
 	/** What stands on each cell of a War field (`ECataclysmFloorLayout::WarField`). Empty on every other layout. */
 	FCataclysmFieldPlan Field;

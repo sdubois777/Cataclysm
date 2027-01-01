@@ -15,6 +15,7 @@ class UStaticMesh;
 struct FCataclysmFloorPlan;
 struct FMeshDescription;
 struct FMeshUVChannelInfo;
+enum class ECataclysmDungeonPlace : uint8;
 
 /** One solid thing on such a floor: a turned box that stops bodies and shots. */
 struct FCataclysmGroundSolid
@@ -110,6 +111,15 @@ public:
 	 * and then calls `Fill`. Null for a floor whose ground ends at rock.
 	 */
 	static ACataclysmOpenGround* Raise(UWorld* World, const ACataclysmDungeonFloor& Floor, ACataclysmOpenGround* Standing);
+
+	/**
+	 * What the first floor of such a place reads from the disk, or nothing for a place that is carved or names none. The Void's town needs about a second
+	 * for its files, so they are asked for while nobody waits: `ReadAheadFor`.
+	 */
+	static TArray<FString> FilesOf(ECataclysmDungeonPlace Place);
+
+	/** Begins to read them in the background. Asked where a dungeon stands that the player may walk next, and when one is walked. */
+	static void ReadAheadFor(ECataclysmDungeonPlace Place);
 
 	/** Puts up everything but the edge, from the floor's plan and its seed. */
 	void Fill(const ACataclysmDungeonFloor& Floor, UMaterialInterface* Grey);

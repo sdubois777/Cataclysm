@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmGraspingArms.h"
 #include "Dungeon/CataclysmPlacedThingLook.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Dungeon/CataclysmTownStanding.h"
 #include "Dungeon/CataclysmRuleModel.h"
 
 #include "AbilitySystem/CataclysmRegeneration.h"
@@ -4760,7 +4761,8 @@ FIntPoint ACataclysmDungeonGameMode::FarthestWalkableCellFrom(const FCataclysmFl
 		for (int32 X = 0; X < Plan.Width; ++X)
 		{
 			const int32 Index = Plan.IndexOf(FIntPoint(X, Y));
-			if (Distances.IsValidIndex(Index) && Distances[Index] > Most)
+			// NOT WHERE SOMETHING STANDS ON THE GROUND, as in the two pickers below it: a creature is put down here.
+			if (Distances.IsValidIndex(Index) && Distances[Index] > Most && !Plan.IsBarredAt(Index))
 			{
 				Most = Distances[Index];
 				Farthest = FIntPoint(X, Y);
@@ -5499,7 +5501,7 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::ConvergenceArrivalCells(
 		for (int32 X = 0; X < Plan.Width; ++X)
 		{
 			const FIntPoint Cell(X, Y);
-			if (Plan.IsFloor(Cell)
+			if (Plan.IsFloor(Cell) && !Plan.IsBarredAt(Plan.IndexOf(Cell))
 				&& (!Plan.IsFloor(Cell + FIntPoint(1, 0)) || !Plan.IsFloor(Cell + FIntPoint(-1, 0))
 					|| !Plan.IsFloor(Cell + FIntPoint(0, 1)) || !Plan.IsFloor(Cell + FIntPoint(0, -1))))
 			{
@@ -6634,7 +6636,7 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::FloorSourceCells(const ACataclysmDu
 		{
 			const FIntPoint Cell(X, Y);
 			// NOT WHERE A THING OF DEATH'S VILLAGE STANDS: no altar in a grave or a cart.
-			if (Plan.IsFloor(Cell) && !Plan.Village.IsBarredAt(Plan.IndexOf(Cell)) && (!bBesideAWallOnly || InfestedVeinsCellIsBesideAWall(Plan, Cell))
+			if (Plan.IsFloor(Cell) && !Plan.IsBarredAt(Plan.IndexOf(Cell)) && (!bBesideAWallOnly || InfestedVeinsCellIsBesideAWall(Plan, Cell))
 				&& FVector::Dist2D(Floor.WorldOfCell(Cell), Entrance) >= Effects::EternalChorusApartCm)
 			{
 				Candidates.Add(Cell);
@@ -6863,17 +6865,28 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::NecroticBloomWaveCells(const ACatac
 		for (int32 X = 0; X < Plan.Width; ++X)
 		{
 			const FIntPoint Cell(X, Y);
-			if (Cell != Own && Plan.IsFloor(Cell)
+			if (Cell != Own && Plan.IsFloor(Cell) && !Plan.IsBarredAt(Plan.IndexOf(Cell))
 				&& FVector::Dist2D(Floor.WorldOfCell(Cell), Flower) <= Effects::NecroticBloomWaveWithinCm)
 			{
 				Cells.Add(Cell);
 			}
 		}
 	}
-	// A FLOWER WITH NO FLOOR BESIDE IT sends its wave onto its own cell rather than none.
+	// A FLOWER WITH NO FLOOR BESIDE IT sends its wave onto its own cell rather than none, and where something stands in that one too, onto the nearest that is free.
 	if (Cells.IsEmpty() && Plan.IsFloor(Own))
 	{
-		Cells.Add(Own);
+		FIntPoint Nearest = Own;
+		int32 Least = MAX_int32;
+		for (int32 Index = 0; Index < Plan.Cells.Num() && Plan.IsBarredAt(Plan.IndexOf(Own)); ++Index)
+		{
+			const int32 Away = (Plan.CellAt(Index) - Own).SizeSquared();
+			if (Plan.IsFloor(Plan.CellAt(Index)) && !Plan.IsBarredAt(Index) && Away < Least)
+			{
+				Least = Away;
+				Nearest = Plan.CellAt(Index);
+			}
+		}
+		Cells.Add(Nearest);
 	}
 	return Cells;
 }
@@ -11130,7 +11143,7 @@ TArray<FIntPoint> ACataclysmDungeonGameMode::SeededSourceCells(const FCataclysmF
 	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 	{
 		const FIntPoint Cell = Plan.CellAt(Index);
-		if (Plan.IsFloor(Cell) && !Plan.Village.IsBarredAt(Index) && CellsBetween(Cell, Plan.Entrance) >= Apart)
+		if (Plan.IsFloor(Cell) && !Plan.IsBarredAt(Index) && CellsBetween(Cell, Plan.Entrance) >= Apart)
 		{
 			Candidates.Add(Cell);
 		}
@@ -12819,6 +12832,9 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 
 	Held.Add(Floor.GetPlan().Entrance);
 	Held.Add(Floor.GetPlan().Exit);
+
+	// AND WHERE SOMETHING OF THE VOID'S TOWN STANDS ON WALKED GROUND: no chasm, pillar or pit comes up in it.
+	Held.Append(Floor.GetPlan().BarredCells);
 
 	// WHAT STANDS ON THE FLOOR NOW, asked of the world rather than of any list: every living pawn -- creatures, rule
 	// fixtures, the player's followers and the player -- every floor object, every ground zone and the stairs.
@@ -14705,6 +14721,8 @@ FCataclysmFloorPlan ACataclysmDungeonGameMode::PlanForTheProcession(TSet<FIntPoi
 	{
 		Plan.Fill(Cell);
 	}
+	// AND ROUND WHAT STANDS ON THE VOID'S TOWN, its columns included. 2027-01-01.
+	FCataclysmTownStanding::CloseForWhatRolls(Plan);
 	return Plan;
 }
 

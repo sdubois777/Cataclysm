@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmOpenGround.h"
 
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "Cataclysm.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -12,6 +13,7 @@
 #include "Dungeon/CataclysmIslandGround.h"
 #include "Dungeon/CataclysmTownGround.h"
 #include "Dungeon/CataclysmVillageGround.h"
+#include "Empire/CataclysmDungeonKind.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
@@ -376,6 +378,25 @@ ACataclysmOpenGround* ACataclysmOpenGround::Raise(UWorld* World, const ACataclys
 		}
 	}
 	return Raised;
+}
+
+TArray<FString> ACataclysmOpenGround::FilesOf(ECataclysmDungeonPlace Place)
+{
+	switch (Place)
+	{
+	case ECataclysmDungeonPlace::VoidTown:
+		return ACataclysmTownGround::Files();
+	case ECataclysmDungeonPlace::LavaIslands:
+		return ACataclysmIslandGround::Files();
+	default:
+		return {};
+	}
+}
+
+void ACataclysmOpenGround::ReadAheadFor(ECataclysmDungeonPlace Place)
+{
+	// WHAT IS HERE OR ON ITS WAY ALREADY IS NOT ASKED FOR AGAIN.
+	FCataclysmReadyAssets::LoadAhead(FilesOf(Place), /*bWait=*/false);
 }
 
 void ACataclysmOpenGround::Fill(const ACataclysmDungeonFloor& Floor, UMaterialInterface* Grey)

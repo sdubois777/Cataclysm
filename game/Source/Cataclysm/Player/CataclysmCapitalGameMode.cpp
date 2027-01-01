@@ -4,6 +4,7 @@
 
 #include "Cataclysm.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmOpenGround.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -104,6 +105,16 @@ bool ACataclysmCapitalGameMode::OpenTheEmpireMapIfReady()
 	for (const FString& Line : FCataclysmPlayLoopLog::StandingLines(Run))
 	{
 		FCataclysmPlayLoopLog::Say(Line);
+	}
+
+	// WHILE THE PLAYER LOOKS AT THE MAP, WHAT THE STANDING DUNGEONS' PLACES READ FROM THE DISK: the first floor of a game in
+	// the Void's town would otherwise wait about a second for it. 2027-01-01.
+	if (Run)
+	{
+		for (const FCataclysmDungeon& Standing : Run->Dungeons)
+		{
+			ACataclysmOpenGround::ReadAheadFor(Standing.Place);
+		}
 	}
 
 	// NOT IN AN AUTOMATION TEST, which has no viewport; it reads `HasOpenedTheEmpireMap`.
