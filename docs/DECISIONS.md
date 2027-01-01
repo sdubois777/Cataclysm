@@ -4,7 +4,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2027-01-01 — Every minion picks its own enemy, and only as many go for one enemy as it takes (amends the minion threat entries of 2026-12-09 and 2026-12-18)
 
-**SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The figures of the new rule below come from a small model of it in Python, not from the game.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-01, at 1abcf24a9: the whole suite, 10,071 of 10,071 tests, and the game's own test fight, in which 43% of the minions that struck at once struck one and the same enemy, on average. The build before had 82%
+in the same fight. The figures of the model further below come from Python, not from the game.
 
 **The owner, from play:** "Also, can you verify our minions are using their own aggro ratings? I don't think they are... they move in a herd and they all attack the same thing at all times. Even if I
 just summon something and there's enemies near me, it goes and attacks with the rest that were already out."
@@ -66,7 +67,8 @@ skill of the Void's Fist, Whip and Staff and its aura have at least one that dro
 
 ## 2027-01-01 — Death's signs lie on the body: no frost needles round the feet, and Grave Shroud's linen is drawn on its wearer
 
-**SAID FIRST.** Nobody has seen it in the engine when this was written: no build, test or picture had run.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-01, at 1abcf24a9: the whole suite, 10,071 of 10,071 tests; films of a man and a woman in linen and of a man in the iron armor,
+looked at by the coordinating session.
 
 **Why:** the owner's "stone spurs or something sticking out of them" (the entry below). The pictures of weakened enemies showed two more looks with the same fault: a star of
 stiff grey needles round the feet of every slowed enemy, and the linen of Grave Shroud, which was blocky olive pleats that stood off the player.
@@ -97,7 +99,8 @@ the black veins of rot over it. The ash is a third darker now and its cracks are
 
 ## 2027-01-01 — A weakened enemy turns to dry ash, and no linen hangs on any enemy
 
-**SAID FIRST.** Nobody has seen it in the engine when this was written: no build, test or picture had run.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-01, at 1abcf24a9: the whole suite, 10,071 of 10,071 tests; its pictures were shown to the project owner. Forty ashen Imps cost
+0.195 ms more on the graphics card and 0.025 ms on the game thread, measured before the last change of the colors.
 
 **The owner, from play:** "Ok something weird keeps happening when enemies come into my aura. They're gaining these like... stone spurs or something sticking out of them.
 It looks terrible". These were the two bundles of linen strips that Death's aura, Pall of Ending, hung on the arms of every enemy it weakens. They were flat and stiff and
@@ -128,9 +131,9 @@ body for rime and rot, so all three can be seen on one body: rime on top, then r
 **Affects:** `docs/War_Field_Plan.md` (new, the floor's own page), the place of War's ordinary dungeons, `FCataclysmFieldStanding`, `FCataclysmFieldSoil`, `ACataclysmFieldGround`,
 `FCataclysmFloorGenerator`.
 
-**SAID FIRST.** Nobody has played it, and the finished floor has not run in the engine yet. The counts below come from the same code built outside it on 2027-01-01. What
-the engine measures, a frame's cost above all, is added here with its run. The ground alone ran before its pieces were there: 5.742 ms on the graphics card and 1.419 ms
-on the game thread, and a floor stood after 183 to 197 ms.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-01, at 17462eb7c: a frame in the dungeon cost 7.118 ms on the graphics card and 2.039 ms on the game thread,
+on a whole floor 6.987 ms and 1.547 ms; a floor stood after 169 to 341 ms; the film's walk reached the stairs. The far edge was corrected after that and seen in pictures at
+1abcf24a9, its cost was not measured again. The counts below come from the same code built outside the engine.
 
 **WHAT IT REPLACES.** Of "War's battlefield as a floor, in grey" (2026-12-23) the PLAN and its rules stay as they are: 42 by 28 cells, four or five trenches with three ways
 over each, strips, pits, tents, stakes, the palisade. Its grey boxes are gone. Three things they did are different now:
@@ -200,8 +203,8 @@ one), `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`), `tools/models/gear_l
 
 ## 2027-01-01 — Two in three of War's ordinary dungeons are its battlefield, and a squad comes round a trench
 
-**SAID FIRST.** Nobody has played it, and no engine has run this change yet: it was read by the compiler only. What a run finds is added here. The field is
-still grey; its mud, water and trenches, and what stands on it, are made in changes of their own.
+**SAID FIRST.** Nobody has played it. What the engine measured stands in the entry on the field's ground above. The field was still grey in this change; its
+mud, water and trenches, and what stands on it, came with that entry.
 
 **THE RULE.** An ordinary dungeon that War sent is the battlefield in two cases of three, as the dungeon's own seed says
 (`FCataclysmDungeon::WarStaysCarvedOneIn = 3`, the same shape as the other three Cataclysms'). The other third stays halls or caverns. Every floor of such a
