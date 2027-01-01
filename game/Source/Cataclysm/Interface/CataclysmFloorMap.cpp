@@ -135,11 +135,16 @@ TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::RunsOf(const FCataclysmFloorPl
 
 TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::HouseRunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen)
 {
-	if (Plan.Town.IsEmpty())
+	if (Plan.Town.IsEmpty() && Plan.Field.IsEmpty())
 	{
 		return {};
 	}
-	return SeenRunsOf(Plan, Seen, [&Plan](FIntPoint Cell) { return Plan.HasASolidOn(Cell); });
+	return SeenRunsOf(Plan, Seen, [&Plan](FIntPoint Cell)
+	{
+		// A TRENCH AS WELL, so that the ways over it are read at a glance. The plain below the brow is drawn no more than the depth is.
+		const int32 Index = Plan.IndexOf(Cell);
+		return Plan.HasASolidOn(Cell) || (Plan.Field.Cells.IsValidIndex(Index) && Plan.Field.Cells[Index] == ECataclysmFieldCell::Trench);
+	});
 }
 
 FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx)

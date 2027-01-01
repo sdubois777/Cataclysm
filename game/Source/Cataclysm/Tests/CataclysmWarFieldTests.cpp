@@ -5,11 +5,16 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmWarFormation.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFieldGround.h"
 #include "Dungeon/CataclysmFieldPlan.h"
+#include "Dungeon/CataclysmFieldStanding.h"
+#include "Dungeon/CataclysmFieldTraces.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
@@ -19,16 +24,19 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Interface/CataclysmFloorMap.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Tests/CataclysmOpenGroundFixture.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * War's field, step 1 of 3: a battlefield with trenches across it (`docs/DECISIONS.md`, 2026-12-23). The plan over 200 seeds,
- * what is put up from it, the edge of a trench, and the console line `Cataclysm.WarField`.
+ * War's field: a battlefield with trenches across it (`docs/DECISIONS.md`, 2026-12-23). The plan over 200 seeds, what is put up
+ * from it, the edge of a trench, the console line `Cataclysm.WarField`, and a dungeon played through it (2027-01-01).
  *
  * WHAT THESE CANNOT SAY. The harness draws nothing, so whether one sees where a trench can be crossed is for the pictures of
  * `Cataclysm.FieldShots` and for the owner's walk. That creatures walk round a trench and shoot over one is asked where there
@@ -273,53 +281,181 @@ bool FCataclysmWarFieldVarietyTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldGroupsTest,
-	"Cataclysm.WarField.WarsSquadsStandWhereThereIsRoomAndTheFieldIsAsFullAsAnyFloor",
+	"Cataclysm.WarField.SixtyFloorsHoldTheirSquadsOnWalkedGroundAndReachTheWayDown",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Sixty fields with War's own creatures, the last strip kept for a boss: every creature on walked ground, none behind the
- * last trench, at least nine squads in ten round a free circle of 12 m, and each field holds three quarters of its number or
- * more. Prints "FIELD GROUPS".
+ * Sixty floors as they are played, floors 1 to 10 of six dungeons, each tenth the last with its boss: every creature stands on
+ * ground that is walked to from the start, none in a trench, an engine, a tent or the palisade and none past the brow; the way down
+ * is reached; War's boss stands at the brow with 16 m of free ground and its own guard round it, and no other squad waits in its strip; nine
+ * squads in ten have a free circle of 12 m. A FIELD IS PLANNED WITH WHAT A FLOOR OF HALLS IS, by `WarFieldCrowding`. Prints "FIELD CREATURES".
  */
 bool FCataclysmWarFieldGroupsTest::RunTest(const FString&)
 {
 	using namespace CataclysmWarFieldTest;
 
-	FCataclysmFloorBrief Brief;
-	Brief.Cataclysm = ECataclysmType::War;
+	constexpr int32 Dungeons = 6;
+	constexpr int32 FloorsEach = 10;
+	constexpr int32 Floors = Dungeons * FloorsEach;
+	constexpr float CellsOfHalls = 968.0f;
 	int32 Squads = 0;
 	int32 WithNoRoom = 0;
+	int32 InWhatStands = 0;
 	int32 OffTheGround = 0;
+	int32 NotReached = 0;
+	int32 NoWayDown = 0;
 	int32 WithTheBoss = 0;
+	int32 NoGuard = 0;
+	int32 GuardsElsewhere = 0;
+	int32 NoBoss = 0;
+	int32 Ground = 0;
 	int32 Wanted = 0;
 	int32 Placed = 0;
-	float Worst = 1.0f;
-	for (int32 Seed = 1; Seed <= 60; ++Seed)
+	float Worst = 1.0e9f;
+	FString Emptiest;
+	for (int32 Number = 0; Number < Floors; ++Number)
 	{
-		const FCataclysmFloorPlan Plan = FieldOf(Seed, 1, /*bBossRoom=*/true);
+		const int32 Seed = 500 + Number / FloorsEach;
+		FCataclysmFloorBrief Brief;
+		Brief.Cataclysm = ECataclysmType::War;
+		Brief.FloorNumber = 1 + Number % FloorsEach;
+		Brief.bBossAtTheExit = Brief.FloorNumber == FloorsEach;
+		const FCataclysmFloorPlan Plan = FieldOf(Seed, Brief.FloorNumber, Brief.bBossAtTheExit);
+		const FString Which = FString::Printf(TEXT("dungeon %d floor %d"), Seed, Brief.FloorNumber);
+		if (!TestTrue(Which + TEXT(" is made"), Plan.IsBuilt() && !Plan.Field.IsEmpty()))
+		{
+			continue;
+		}
+		const TArray<int32> Far = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+		NoWayDown += Plan.IsFloor(Plan.Exit) && Far[Plan.IndexOf(Plan.Exit)] > 0 ? 0 : 1;
 		const FCataclysmFloorPopulation People = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
 		for (const FIntPoint& Site : People.PackSites)
 		{
 			++Squads;
 			WithNoRoom += HasRoomForAFight(Plan, Site) ? 0 : 1;
 		}
+		int32 Bosses = 0;
+		int32 Ordinary = 0;
+		// A WAR FLOOR'S BOSS HAS A SQUAD OF ITS OWN ROUND IT, of its own pack, and it stands in its strip (`FCataclysmFloorPopulator::Populate`, 2026-12-12).
+		const FCataclysmEnemyPlacement* const Boss = People.Enemies.FindByPredicate([](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; });
+		int32 Guards = 0;
 		for (const FCataclysmEnemyPlacement& Enemy : People.Enemies)
 		{
-			OffTheGround += Plan.IsFloor(Enemy.Cell) ? 0 : 1;
-			WithTheBoss += Plan.IsInBossRoomOrItsWall(Enemy.Cell) ? 1 : 0;
+			const int32 At = Plan.IndexOf(Enemy.Cell);
+			const bool bGuard = Boss && &Enemy != Boss && Enemy.Pack == Boss->Pack;
+			Guards += bGuard ? 1 : 0;
+			GuardsElsewhere += bGuard && !Plan.IsInBossRoom(Enemy.Cell) ? 1 : 0;
+			OffTheGround += Plan.IsFloor(Enemy.Cell) && FCataclysmFieldPlan::IsOpen(Plan.Field.Cells[At]) ? 0 : 1;
+			InWhatStands += Plan.BarredCells.Contains(Enemy.Cell) ? 1 : 0;
+			NotReached += At != INDEX_NONE && Far[At] >= 0 ? 0 : 1;
+			Bosses += Enemy.bFloorBoss ? 1 : 0;
+			Ordinary += Enemy.bFloorBoss ? 0 : 1;
+			NoBoss += Enemy.bFloorBoss && Enemy.Cell != Plan.Exit ? 1 : 0;
+			WithTheBoss += !Enemy.bFloorBoss && !bGuard && Plan.IsInBossRoomOrItsWall(Enemy.Cell) ? 1 : 0;
 		}
+		NoGuard += Brief.bBossAtTheExit && Guards == 0 ? 1 : 0;
+		if (Brief.bBossAtTheExit)
+		{
+			// FOUR CELLS EACH WAY WITH THE BOSS IN THEM, all of it ground of the last strip.
+			bool bPlace = false;
+			for (int32 Corner = 0; Corner < 16 && !bPlace; ++Corner)
+			{
+				const FIntPoint From = Plan.BossSpot - FIntPoint(Corner % 4, Corner / 4);
+				bPlace = true;
+				for (int32 Cell = 0; Cell < 16; ++Cell)
+				{
+					const FIntPoint At = From + FIntPoint(Cell % 4, Cell / 4);
+					bPlace &= Plan.IsFloor(At) && Plan.IsInBossRoom(At);
+				}
+			}
+			NoBoss += bPlace && Bosses == 1 ? 0 : 1;
+		}
+		Ground += Plan.FloorCount();
 		Wanted += People.Wanted;
-		Placed += People.Enemies.Num();
-		Worst = FMath::Min(Worst, static_cast<float>(People.Enemies.Num()) / FMath::Max(1, People.Wanted));
+		Placed += Ordinary;
+		const float Share = static_cast<float>(Ordinary) / FMath::Max(1, People.Wanted);
+		if (Share < Worst)
+		{
+			Worst = Share;
+			Emptiest = Which;
+		}
 	}
-	AddInfo(FString::Printf(TEXT("FIELD GROUPS: 60 fields, %d squads, %d with no free circle; wanted %d, placed %d, the emptiest "
-								 "%.2f of its number"),
-							Squads, WithNoRoom, Wanted, Placed, Worst));
-	TestTrue(TEXT("set-up: squads were placed"), Squads > 0);
-	TestEqual(TEXT("**creatures on ground nobody walks on**"), OffTheGround, 0);
+	const float Mean = static_cast<float>(Placed) / FMath::Max(1, Wanted);
+	const float Planned = static_cast<float>(Wanted) / Floors;
+	const float OfHalls = CellsOfHalls * FCataclysmFloorPopulator::EnemiesPerWalkableCell;
+	AddInfo(FString::Printf(TEXT("FIELD CREATURES: %d floors, %.1f cells of ground a floor; planned %.1f a floor (halls %.1f), placed %.1f, %.3f of "
+								 "the planned; the emptiest %.3f (%s); %d squads, %d with no free circle"),
+							Floors, static_cast<float>(Ground) / Floors, Planned, OfHalls, static_cast<float>(Placed) / Floors, Mean, Worst,
+							*Emptiest, Squads, WithNoRoom));
+	TestTrue(TEXT("CONTROL: squads were planned and placed"), Wanted > 0 && Placed > 0 && Squads > 0);
+	TestEqual(TEXT("**creatures in a trench, in something solid or past the brow**"), OffTheGround, 0);
+	TestEqual(TEXT("**creatures that stand in a tent, a cart or the great sword**"), InWhatStands, 0);
+	TestEqual(TEXT("**creatures that cannot be walked to**"), NotReached, 0);
+	TestEqual(TEXT("**floors whose way down is not reached**"), NoWayDown, 0);
+	TestEqual(TEXT("**last floors without one boss at the brow with 16 m of room**"), NoBoss, 0);
+	TestEqual(TEXT("**nobody but its own guard waits in the strip kept for a boss**"), WithTheBoss, 0);
+	TestEqual(TEXT("**last floors whose boss has no guard**"), NoGuard, 0);
+	TestEqual(TEXT("**guards that stand outside that strip**"), GuardsElsewhere, 0);
 	TestTrue(TEXT("**nine squads in ten have a free circle of 12 m**"), WithNoRoom * 10 <= Squads);
-	TestEqual(TEXT("nothing waits in the strip kept for a boss"), WithTheBoss, 0);
-	TestTrue(TEXT("**the emptiest holds three quarters of its number**"), Worst >= 0.75f);
+	TestTrue(FString::Printf(TEXT("**as many are planned as for halls (%.1f and %.1f)**"), Planned, OfHalls), FMath::Abs(Planned - OfHalls) <= OfHalls * 0.05f);
+	TestTrue(FString::Printf(TEXT("**the floors hold 0.80 of the planned on average (%.3f)**"), Mean), Mean >= 0.80f);
+	TestTrue(FString::Printf(TEXT("**and none under 0.70 (%.3f, %s)**"), Worst, *Emptiest), Worst >= 0.70f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldTakenCellsTest,
+	"Cataclysm.WarField.ItsPlanSaysWhatIsStoodOnAndWhatRollsGoesRoundIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** 40 floors, every other one with a boss, as the game makes them: what stands on a field is worked out once and is in the plan. Prints "FIELD TAKEN". */
+bool FCataclysmWarFieldTakenCellsTest::RunTest(const FString&)
+{
+	int32 Taken = 0, Barred = 0, NotTheSame = 0, NotBarred = 0, StillOpen = 0, NoWay = 0, Lost = 0, Ways = 0, Stops = 0;
+	FString First;
+	double Slowest = 0.0;
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = Seed;
+		Request.Layout = ECataclysmFloorLayout::WarField;
+		Request.bBossRoom = Seed % 2 == 0;
+		const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+		if (!TestTrue(TEXT("a floor brings what stands on it"), Plan.FieldStands.IsValid()))
+		{
+			return false;
+		}
+		const double Before = FPlatformTime::Seconds();
+		const FCataclysmFieldStanding Again = FCataclysmFieldStanding::Of(Plan);
+		Slowest = FMath::Max(Slowest, (FPlatformTime::Seconds() - Before) * 1000.0);
+		NotTheSame += Again.Taken == Plan.TakenCells && Again.Pieces.Num() == Plan.FieldStands->Pieces.Num() ? 0 : 1;
+		Lost += &FCataclysmFieldStanding::For(Plan).Get() == Plan.FieldStands.Get() ? 0 : 1;
+		Taken += Plan.TakenCells.Num();
+		Barred += Plan.BarredCells.Num();
+		FCataclysmFloorPlan Left = Plan;
+		FCataclysmFieldStanding::CloseForWhatRolls(Left);
+		for (const FIntPoint& Cell : Plan.TakenCells)
+		{
+			NotBarred += Plan.BarredCells.Contains(Cell) ? 0 : 1;
+			StillOpen += Left.IsFloor(Cell) ? 1 : 0;
+		}
+		TArray<const FCataclysmGroundSolid*> Solids;
+		for (const FCataclysmFieldSolid& Solid : Plan.FieldStands->Blocked)
+		{
+			Solids.Add(&Solid);
+		}
+		const TArray<FCataclysmWayFound> WagonWays = FCataclysmFloorWay::WaysToTheExit(Left, Left.Entrance);
+		Ways += WagonWays.Num();
+		Stops += CataclysmOpenGroundFixture::PlacesWhereAWagonStops(Left, WagonWays, Solids, First);
+		NoWay += CataclysmOpenGroundFixture::ReachesTheStairs(Left, WagonWays) ? 0 : 1;
+	}
+	AddInfo(FString::Printf(TEXT("FIELD TAKEN: %.1f cells a floor are stood on and %.1f have no room for the widest creature; worked out in %.1f ms at most"), Taken / 40.0, Barred / 40.0, Slowest));
+	TestTrue(TEXT("set-up: something stands on walked ground"), Taken > 200);
+	TestEqual(TEXT("**floors where it is not what the plan says**"), NotTheSame, 0);
+	TestEqual(TEXT("**floors where it is worked out a second time**"), Lost, 0);
+	TestEqual(TEXT("**cells stood on where a creature may be placed**"), NotBarred, 0);
+	TestEqual(TEXT("**cells stood on that a wagon rolls over**"), StillOpen, 0);
+	TestEqual(TEXT("**floors where a wagon finds no way round**"), NoWay, 0);
+	TestEqual(FString::Printf(TEXT("**places where a wagon would stand in something solid (%s)**"), *First), Stops, 0);
 	return true;
 }
 
@@ -328,10 +464,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldPiecesTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A floor actor built as a field, as another field, as a town and as Halls. The field's actor is there for the two fields, the
- * same one; the town takes its place with an actor of its own; the Halls have neither. A rim lies along every side where
- * walked ground ends at a trench or at the brow, and every way has its boards or its filled ground. No solid thing stands on a
- * walked cell, and a thing with walked ground straight behind it, as the camera sees it, is low. Prints "FIELD PIECES".
+ * A floor actor built as four fields one after another, as a town and as Halls. The fields share one actor, which keeps its models; the town takes its place with an
+ * actor of its own; the Halls have none. Along every side where walked ground ends lies the edge no body passes. The ground is mud whose surface goes down into every
+ * trench and is level where one walks, and every piece and every block of `FCataclysmFieldStanding` is put up once. Where they stand is for
+ * `Cataclysm.FieldFloor.ItsPiecesStandWhereTheyMayAndStopABodyAtWhatOneSees`. Prints "FIELD PIECES".
  */
 bool FCataclysmWarFieldPiecesTest::RunTest(const FString&)
 {
@@ -374,49 +510,66 @@ bool FCataclysmWarFieldPiecesTest::RunTest(const FString&)
 				  Pieces->Edge->GetInstanceCount(), ACataclysmDungeonFloor::WallPiecesFor(AsHalls));
 		TestFalse(TEXT("the floor's own ground is not drawn"), Floor->Ground->IsVisible());
 
-		int32 OpenSides = 0;
-		int32 Boarded = 0;
-		int32 Filled = 0;
+		// THE GROUND'S OWN PARTS, and how high they lie in the middle of a trench's cell and of a walked one.
+		int64 Ground = 0;
+		for (const UStaticMeshComponent* const Part : Pieces->GroundParts())
+		{
+			Ground += Part && Part->GetStaticMesh() ? Part->GetStaticMesh()->GetNumTriangles(0) : 0;
+		}
+		const FCataclysmFieldSoil Soil = FCataclysmFieldSoil::Of(FCataclysmFieldTraces::Of(Plan, *FCataclysmFieldStanding::For(Plan)));
+		int32 OpenSides = 0, Trenches = 0, Walked = 0, TooShallow = 0, NotLevel = 0;
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
 			const FIntPoint Cell = Plan.CellAt(Index);
-			Boarded += Plan.Field.Cells[Index] == ECataclysmFieldCell::Boards ? 1 : 0;
-			Filled += Plan.Field.Cells[Index] == ECataclysmFieldCell::Filled ? 1 : 0;
 			for (const FIntPoint& Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
 			{
 				OpenSides += Plan.IsFloor(Cell) && Deep(Plan, Cell + Step) ? 1 : 0;
 			}
-		}
-		TestTrue(TEXT("set-up: there are open sides and boarded cells"), OpenSides > 100 && Boarded > 0);
-		TestEqual(TEXT("**a rim along every side where walked ground ends in the open**"),
-				  Pieces->PieceCount(ECataclysmFieldPiece::Rim), OpenSides);
-		TestEqual(TEXT("**eight boards on every boarded cell**"), Pieces->PieceCount(ECataclysmFieldPiece::Board), Boarded * 8);
-		TestEqual(TEXT("and filled ground on every filled one"), Pieces->PieceCount(ECataclysmFieldPiece::Filled), Filled);
-		TestEqual(TEXT("**the sword's three parts, or none**"), Pieces->PieceCount(ECataclysmFieldPiece::Sword),
-				  Plan.Field.HasSword() ? 3 : 0);
-		TestEqual(TEXT("a weapon in every pit"), Pieces->PieceCount(ECataclysmFieldPiece::Weapon), 4);
-
-		int32 OnWalkedGround = 0;
-		int32 HighBefore = 0;
-		const TArray<FCataclysmFieldSolid> Solids = ACataclysmFieldGround::SolidsOf(Plan);
-		for (const FCataclysmFieldSolid& Solid : Solids)
-		{
-			// THE FOUR CORNERS, a centimetre in: a solid may end where its cells do.
-			for (int32 Corner = 0; Corner < 4; ++Corner)
+			const float Height = Soil.HeightAt(FVector2f(FCataclysmFieldTraces::BeyondCm, FCataclysmFieldTraces::BeyondCm) + FVector2f(Cell.X + 0.5f, Cell.Y + 0.5f) * FCataclysmFloorGenerator::CellSizeCm);
+			if (Plan.Field.Cells[Index] == ECataclysmFieldCell::Trench)
 			{
-				const FVector Off((Corner % 2 ? 0.5 : -0.5) * (Solid.Size.X - 2.0), (Corner / 2 ? 0.5 : -0.5) * (Solid.Size.Y - 2.0), 0.0);
-				OnWalkedGround += Plan.IsFloor(Floor->CellOfWorld(Solid.Foot + Off)) ? 1 : 0;
+				++Trenches;
+				TooShallow += Height > -150.0f ? 1 : 0;
 			}
-			const FVector Behind =
-				Solid.Foot + FVector(Solid.Size.X * 0.5 + FCataclysmFloorGenerator::CellSizeCm * 0.5, 0.0, 0.0);
-			HighBefore +=
-				Solid.Size.Z > ACataclysmOpenGround::LowCm + 1.0f && Plan.IsFloor(Floor->CellOfWorld(Behind)) ? 1 : 0;
+			else if (Plan.IsFloor(Cell) && !Pieces->GetStanding().IsTaken(Cell) && Plan.Field.Cells[Index] == ECataclysmFieldCell::Mud)
+			{
+				++Walked;
+				NotLevel += Height > 1.5f || Height < -9.0f ? 1 : 0;
+			}
 		}
-		AddInfo(FString::Printf(TEXT("FIELD PIECES: seed %d: %d of the edge, %d solid, %lld triangles, %d of the rim"), Seed,
-								Pieces->Edge->GetInstanceCount(), Solids.Num(), Pieces->TriangleCount(), OpenSides));
-		TestTrue(TEXT("set-up: solid things stand"), Solids.Num() > 50);
-		TestEqual(TEXT("**corners of solid things on walked ground**"), OnWalkedGround, 0);
-		TestEqual(TEXT("**high things with walked ground straight behind them**"), HighBefore, 0);
+		TestTrue(TEXT("set-up: there are open sides, trenches and walked cells"), OpenSides > 100 && Trenches > 60 && Walked > 500);
+		TestTrue(TEXT("**the ground itself stands**"), Pieces->GroundParts().Num() > 0 && Ground > 200000);
+		TestEqual(TEXT("**cells of a trench that are not a metre and a half deep**"), TooShallow, 0);
+		TestEqual(TEXT("**walked cells that are not level**"), NotLevel, 0);
+
+		// WHAT STANDS: each piece once, with the flames of its fires, and each block once.
+		const FCataclysmFieldStanding& Standing = Pieces->GetStanding();
+		const TConstArrayView<FCataclysmFieldPieceRow> Rows = CataclysmFieldPieces::All();
+		int32 Wanted = 0, WithModel = 0, Low = 0, High = 0, Closed = 0;
+		for (const FCataclysmFieldStood& One : Standing.Pieces)
+		{
+			const bool bModel = CataclysmFieldPieces::ModelOf(Rows[One.Row]) != nullptr;
+			WithModel += bModel ? 1 : 0;
+			Wanted += bModel ? 1 : 0;
+			for (const FCataclysmFieldPieceFire& Fire : Rows[One.Row].Fires)
+			{
+				Wanted += CataclysmFieldPieces::ModelOf(*CataclysmFieldPieces::Find(Fire.Flames)) ? 1 : 0;
+			}
+		}
+		for (const FCataclysmFieldSolid& Solid : Standing.Blocked)
+		{
+			(!Solid.IsAStopOfItsOwn() ? Closed : Solid.Size.Z < FCataclysmGroundSolid::ShotsPassBelowCm ? Low : High) += 1;
+		}
+		AddInfo(FString::Printf(TEXT("FIELD PIECES: seed %d: %d of the edge, %lld triangles of ground, %lld in all, %d pieces, %d blocks a shot passes, %d on walked ground, %d others"), Seed, Pieces->Edge->GetInstanceCount(), Ground,
+								Pieces->TriangleCount(), Pieces->PiecesUp(), Low, High, Closed));
+		if (WithModel < Standing.Pieces.Num())
+		{
+			CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("%d of %d pieces have no model here: tools/generate_war_pieces.py makes them"), Standing.Pieces.Num() - WithModel, Standing.Pieces.Num()));
+		}
+		TestEqual(TEXT("**every piece with a model stands once**"), Pieces->PiecesUp(), Wanted);
+		TestEqual(TEXT("**blocks a shot passes**"), Pieces->LowStops->GetInstanceCount(), Low);
+		TestEqual(TEXT("**blocks on walked ground**"), Pieces->HighStops->GetInstanceCount(), High);
+		TestEqual(TEXT("**all other blocks**"), Pieces->Solids->GetInstanceCount(), Closed);
 		int32 MayMove = 0;
 		TInlineComponentArray<UPrimitiveComponent*> Parts(Pieces);
 		for (const UPrimitiveComponent* Part : Parts)
@@ -552,6 +705,369 @@ bool FCataclysmWarFieldLineTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("FIELD LINE: %s | %d creatures"), *Said, Creatures));
 	TestTrue(TEXT("with creatures on it"), Creatures > 0);
 	TestEqual(TEXT("**none of them over a trench**"), OffTheGround, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldWhichTest,
+	"Cataclysm.WarField.TwoInThreeOfWarsOrdinaryDungeonsAreTheFieldAndAFloorComesBackTheSame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Of 3,000 ordinary dungeons of War about two in three are the battlefield; a siege and any other Quest dungeon, a Horde, a fallen
+ * city, the Cataclysm's own dungeon and another Cataclysm's dungeons never are. A FLOOR COMES FROM THE DUNGEON'S SEED AND THE FLOOR'S
+ * NUMBER ALONE, so a run loaded again, whose dungeon keeps its place and its seed, stands on the same floor: the same cells,
+ * trenches, engines, start and way down. Prints "FIELD OF".
+ */
+bool FCataclysmWarFieldWhichTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarFieldTest;
+
+	constexpr int32 Many = 3000;
+	constexpr int32 Mask = 0x2A5F31C7;
+	constexpr ECataclysmDungeonPlace AsAField = ECataclysmDungeonPlace::WarField;
+	FCataclysmDungeon Dungeon;
+	int32 AreFields = 0;
+	int32 Changed = 0;
+	int32 Wrong = 0;
+	for (int32 Id = 0; Id < Many; ++Id)
+	{
+		Dungeon.DungeonId = Id;
+		Dungeon.Cataclysm = ECataclysmType::War;
+		Dungeon.Type = ECataclysmDungeonType::Basic;
+		Dungeon.SubType = ECataclysmDungeonSubType::None;
+		const ECataclysmDungeonPlace Place = Dungeon.PlaceItIsMadeAs(Mask);
+		AreFields += Place == AsAField ? 1 : 0;
+		Wrong += Place != AsAField && Place != ECataclysmDungeonPlace::Carved ? 1 : 0;
+		Changed += Dungeon.PlaceItIsMadeAs(Mask) != Place ? 1 : 0;
+		Dungeon.SubType = ECataclysmDungeonSubType::Horde;
+		Wrong += Dungeon.PlaceItIsMadeAs(Mask) == AsAField ? 1 : 0;
+		Dungeon.SubType = ECataclysmDungeonSubType::Siege;
+		for (const ECataclysmDungeonType Type : {ECataclysmDungeonType::Quest, ECataclysmDungeonType::FallenCity, ECataclysmDungeonType::Cataclysm})
+		{
+			Dungeon.Type = Type;
+			Wrong += Dungeon.PlaceItIsMadeAs(Mask) == AsAField ? 1 : 0;
+		}
+		Dungeon.Type = ECataclysmDungeonType::Basic;
+		Dungeon.SubType = ECataclysmDungeonSubType::None;
+		for (const ECataclysmType Sender : {ECataclysmType::None, ECataclysmType::Demonic, ECataclysmType::Void, ECataclysmType::Death})
+		{
+			Dungeon.Cataclysm = Sender;
+			Wrong += Dungeon.PlaceItIsMadeAs(Mask) == AsAField ? 1 : 0;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("FIELD OF %d ordinary dungeons of War: %d"), Many, AreFields));
+	TestTrue(TEXT("**about two in three are the battlefield**"), FMath::Abs(AreFields - Many * 2 / 3) < Many / 25);
+	TestEqual(TEXT("the same when asked again"), Changed, 0);
+	TestEqual(TEXT("**none of another kind or another Cataclysm, and no other place for War**"), Wrong, 0);
+
+	// A FLOOR MADE AGAIN.
+	int32 Another = 0;
+	int32 SameAsTheNext = 0;
+	for (int32 Seed = 1; Seed <= 12; ++Seed)
+	{
+		const bool bBoss = Seed % 3 == 0;
+		const FCataclysmFloorPlan First = FieldOf(Seed, 3, bBoss);
+		const FCataclysmFloorPlan Next = FieldOf(Seed, 4, bBoss);
+		const FCataclysmFloorPlan Again = FieldOf(Seed, 3, bBoss);
+		const bool bSame = First.Seed == Again.Seed && First.Cells == Again.Cells && First.Field.Cells == Again.Field.Cells
+			&& First.Field.Pits == Again.Field.Pits && First.Field.Tents == Again.Field.Tents && First.Field.Sword == Again.Field.Sword
+			&& First.Entrance == Again.Entrance && First.Exit == Again.Exit && First.BossSpot == Again.BossSpot;
+		Another += bSame ? 0 : 1;
+		SameAsTheNext += First.Cells == Next.Cells ? 1 : 0;
+	}
+	TestEqual(TEXT("**floors that came out otherwise when they were made again**"), Another, 0);
+	TestEqual(TEXT("CONTROL: the next floor is another one"), SameAsTheNext, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldWayDownTest,
+	"Cataclysm.WarField.AFloorIsLeftByItsWayDownAndTheLastOneHasItsBossAtTheBrow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A dungeon of three floors whose floors are fields, with nothing of the empire in it: the way down stands on the ground where the
+ * plan has it, taking it leads to floor 2, which is another field, and one field stands, not two. The last floor has one creature
+ * in its last strip, the boss. HALLS AFTER IT have no field. Prints "FIELD WAY DOWN".
+ */
+bool FCataclysmWarFieldWayDownTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const auto FieldsStanding = [World]()
+	{
+		int32 Standing = 0;
+		for (TActorIterator<ACataclysmFieldGround> It(World); It; ++It)
+		{
+			Standing += IsValid(*It) && !It->IsActorBeingDestroyed() ? 1 : 0;
+		}
+		return Standing;
+	};
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Mode))
+	{
+		return false;
+	}
+	Mode->Layout = ECataclysmFloorLayout::WarField;
+	Mode->DungeonSeed = 77;
+	Mode->TotalFloors = 3;
+	Mode->GoToFloor(1);
+	const ACataclysmDungeonFloor* First = Mode->CurrentFloor;
+	if (!TestTrue(TEXT("**the first floor is a field**"), First && First->GetPlan().Layout == ECataclysmFloorLayout::WarField && First->IsBuilt()))
+	{
+		return false;
+	}
+	const int32 FirstSeed = First->GetPlan().Seed;
+	const TArray<ECataclysmFloorCell> FirstCells = First->GetPlan().Cells;
+	TestEqual(TEXT("one field stands"), FieldsStanding(), 1);
+	TestTrue(TEXT("**the way down stands where the plan has it, on ground**"),
+			 Mode->Stairs && First->GetPlan().IsFloor(First->GetPlan().Exit) && FVector::Dist2D(Mode->Stairs->GetActorLocation(), First->ExitWorld()) < 1.0);
+
+	const TArray<FName> Sealed = Mode->StairsSealedBy();
+	TestTrue(FString::Printf(TEXT("nothing seals it (%s)"), Sealed.IsEmpty() ? TEXT("nothing") : *Sealed[0].ToString()), Sealed.IsEmpty());
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**taking it leads to floor 2**"), Mode->FloorNumber, 2);
+	TestEqual(TEXT("**as one floor descended**"), Mode->FloorsDescended, 1);
+	const ACataclysmDungeonFloor* Second = Mode->CurrentFloor;
+	TestTrue(TEXT("**which is another field**"),
+			 Second && Second->GetPlan().Layout == ECataclysmFloorLayout::WarField && Second->GetPlan().Cells != FirstCells);
+	TestEqual(TEXT("**and one field stands, not two**"), FieldsStanding(), 1);
+
+	Mode->GoToFloor(3);
+	const ACataclysmDungeonFloor* Last = Mode->CurrentFloor;
+	if (TestTrue(TEXT("**the last floor is a field with a place for its boss**"),
+				 Last && Last->GetPlan().Layout == ECataclysmFloorLayout::WarField && Last->GetPlan().HasBossRoom()))
+	{
+		int32 AtTheBrow = 0;
+		for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+		{
+			AtTheBrow += IsValid(*It) && Last->GetPlan().IsInBossRoom(Last->CellOfWorld(It->GetActorLocation())) ? 1 : 0;
+		}
+		TestEqual(TEXT("**one creature waits at the brow: the boss**"), AtTheBrow, 1);
+	}
+
+	Mode->Layout = ECataclysmFloorLayout::Halls;
+	Mode->GoToFloor(2);
+	const ACataclysmDungeonFloor* Halls = Mode->CurrentFloor;
+	TestTrue(TEXT("set-up: the next floor is halls"), Halls && Halls->GetPlan().Layout == ECataclysmFloorLayout::Halls);
+	TestEqual(TEXT("**no field stands over halls**"), FieldsStanding(), 0);
+	AddInfo(FString::Printf(TEXT("FIELD WAY DOWN: floor 1 of seed %d, down to another field, the last with its boss, then halls"), FirstSeed));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldMapTest,
+	"Cataclysm.WarField.ItsMapDrawsTrenchesDarkAndNothingPastTheBrow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** On a field seen whole every walked cell, the ways among them, is in the pale runs, every trench and solid thing in the dark ones, the plain in neither. */
+bool FCataclysmWarFieldMapTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarFieldTest;
+
+	const FCataclysmFloorPlan Plan = FieldOf(5);
+	TBitArray<> Seen(true, Plan.Width * Plan.Height);
+	TMap<FIntPoint, int32> Drawn;
+	constexpr int32 Pale = 1;
+	constexpr int32 Dark = 100;
+	const auto Mark = [&Drawn](const TArray<FCataclysmFloorMapRun>& Runs, int32 As)
+	{
+		for (const FCataclysmFloorMapRun& Run : Runs)
+		{
+			for (int32 Y = Run.FirstY; Y <= Run.LastY; ++Y)
+			{
+				Drawn.FindOrAdd(FIntPoint(Run.X, Y)) += As;
+			}
+		}
+	};
+	Mark(UCataclysmFloorMap::RunsOf(Plan, Seen), Pale);
+	Mark(UCataclysmFloorMap::HouseRunsOf(Plan, Seen), Dark);
+	int32 Wrong = 0;
+	int32 Trench = 0;
+	int32 Ways = 0;
+	int32 Plain = 0;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		const FIntPoint Cell = Plan.CellAt(Index);
+		const ECataclysmFieldCell Kind = Plan.Field.Cells[Index];
+		const int32 Expected = Plan.IsFloor(Cell) ? Pale : Kind == ECataclysmFieldCell::Plain ? 0 : Dark;
+		Trench += Kind == ECataclysmFieldCell::Trench ? 1 : 0;
+		Ways += Kind == ECataclysmFieldCell::Boards || Kind == ECataclysmFieldCell::Filled ? 1 : 0;
+		Plain += Kind == ECataclysmFieldCell::Plain ? 1 : 0;
+		Wrong += Drawn.FindRef(Cell) == Expected ? 0 : 1;
+	}
+	TestTrue(TEXT("CONTROL: the field has trenches, ways over them and the plain"), Trench > 0 && Ways > 0 && Plain > 0);
+	TestEqual(TEXT("**cells drawn as something else than they are**"), Wrong, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldSquadGoalTest,
+	"Cataclysm.WarField.ASquadsCentreIsLedRoundEveryTrenchAndNoPlaceOfItLiesInOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The rule alone, on twelve fields, at every trench: the squad's centre stands before it and its target half a metre behind it, so
+ * that the place a swing's reach before the target lies in the trench. Led as `StepFormation` leads it, a quarter of a cell at a
+ * time, the centre comes within that reach of the target on the target's side and is never over the trench, and of 24 places round
+ * it none is off the ground. CONTROL: without the rule the goal is in the trench. Prints "FIELD SQUAD GOALS".
+ */
+bool FCataclysmWarFieldSquadGoalTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarFieldTest;
+	using Rules = FCataclysmWarFormationRules;
+
+	/** The Shieldbearer's swing against the player, in cells: about two metres. */
+	constexpr double Hold = 0.5;
+	constexpr int32 MostSteps = 400;
+	int32 Asked = 0;
+	int32 InTheTrench = 0;
+	int32 NotThere = 0;
+	int32 OffTheGround = 0;
+	int32 PlacesOff = 0;
+	int32 LongestWalk = 0;
+	for (int32 Seed = 1; Seed <= 12; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = FieldOf(Seed);
+		const auto IsGround = [&Plan](const FVector2D& At)
+		{
+			return Plan.IsFloor(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y)));
+		};
+		for (const FCataclysmFieldTrench& Trench : Plan.Field.Trenches)
+		{
+			for (int32 Y = 3; Y < Plan.Height - 3; Y += 5)
+			{
+				FVector2D Centre(Trench.X - 0.5, Y + 0.5);
+				const FVector2D Target(Trench.X + 1.125, Y + 0.5);
+				if (!IsGround(Centre) || !IsGround(Target) || IsGround(FVector2D(Trench.X + 0.5, Y + 0.5)))
+				{
+					continue;
+				}
+				++Asked;
+				const auto PlainGoal = [&Target, Hold](const FVector2D& From) { return Target - (Target - From).GetSafeNormal() * Hold; };
+				InTheTrench += IsGround(PlainGoal(Centre)) ? 0 : 1;
+				float Yaw = 0.0f;
+				int32 Step = 0;
+				for (; Step < MostSteps && !(Centre.X > Trench.X + 1.0 && FVector2D::Distance(Centre, Target) <= Hold + 0.3); ++Step)
+				{
+					const FVector2D Goal = Rules::GoalOnGround(Plan, PlainGoal(Centre), Target);
+					Rules::StepAnchor(Centre, Yaw, Rules::AimOnTheGrid(Plan, Centre, Goal), 0.0f, /*a cell a second*/ 1.0f, 0.25f);
+					OffTheGround += IsGround(Centre) ? 0 : 1;
+					for (int32 Place = 0; Place < 24; ++Place)
+					{
+						const double Angle = UE_DOUBLE_TWO_PI * (Place % 8) / 8.0;
+						const FVector2D At = Centre + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (0.4 + 0.6 * (Place / 8));
+						PlacesOff += IsGround(Rules::PlaceOnGround(Plan, Centre, At)) ? 0 : 1;
+					}
+				}
+				NotThere += Step < MostSteps ? 0 : 1;
+				LongestWalk = FMath::Max(LongestWalk, Step);
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("FIELD SQUAD GOALS: %d places behind a trench, %d of them with the line's own goal in it; the longest walk %d "
+								 "steps of a metre"),
+							Asked, InTheTrench, LongestWalk));
+	TestTrue(TEXT("set-up: at least a hundred places were asked"), Asked >= 100);
+	TestEqual(TEXT("CONTROL: at each the line's own goal lies in the trench"), InTheTrench, Asked);
+	TestEqual(TEXT("**squads that never came to their target**"), NotThere, 0);
+	TestEqual(TEXT("**steps on which the centre was over a trench**"), OffTheGround, 0);
+	TestEqual(TEXT("**places of a squad off the ground**"), PlacesOff, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldSquadGroupTest,
+	"Cataclysm.WarField.NoPlaceOfASquadLiesUnderAGroupOrFartherAwayThanItWas",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The rule alone, on twelve fields. At every group that stands: the target half a metre behind it, the squad's centre led there from
+ * its other side as `StepFormation` leads it; the centre comes to the target, and then none of 24 places round it lies under a group
+ * or off the ground. And over some ten thousand places of the same fields, from any free cell up to three cells out: the answer is
+ * never farther from the centre than the place was, so nobody is sent away. Prints "FIELD SQUAD PLACES".
+ */
+bool FCataclysmWarFieldSquadGroupTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarFieldTest;
+	using Rules = FCataclysmWarFormationRules;
+
+	constexpr double Hold = 0.5;
+	constexpr int32 MostSteps = 200;
+	int32 Groups = 0;
+	int32 GoalsUnder = 0;
+	int32 NotThere = 0;
+	int32 Under = 0;
+	int32 PlainlyUnder = 0;
+	int32 Asked = 0;
+	int32 Moved = 0;
+	int32 SentAway = 0;
+	double Farthest = 0.0;
+	for (int32 Seed = 1; Seed <= 12; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = FieldOf(Seed);
+		const auto IsFree = [&Plan](const FVector2D& At)
+		{
+			const FIntPoint Cell(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y));
+			return Plan.IsFloor(Cell) && !Plan.TakenCells.Contains(Cell);
+		};
+		const TSharedRef<const FCataclysmFieldStanding> Stands = FCataclysmFieldStanding::For(Plan);
+		for (const FCataclysmFieldPlaced& Group : Stands->Groups)
+		{
+			const double Middle = 0.5 * (Group.Cells.Min.Y + Group.Cells.Max.Y);
+			FVector2D Centre(Group.Cells.Min.X - 1.5, Middle);
+			const FVector2D Target(Group.Cells.Max.X + 0.125, Middle);
+			if (!FCataclysmFieldStanding::IsUpright(Group.Kind) || !IsFree(Centre) || !IsFree(Target))
+			{
+				continue;
+			}
+			++Groups;
+			const auto PlainGoal = [&Target, Hold](const FVector2D& From) { return Target - (Target - From).GetSafeNormal() * Hold; };
+			GoalsUnder += IsFree(PlainGoal(Centre)) ? 0 : 1;
+			float Yaw = 0.0f;
+			int32 Step = 0;
+			for (; Step < MostSteps && !(IsFree(Centre) && FVector2D::Distance(Centre, Target) <= Hold + 0.3); ++Step)
+			{
+				const FVector2D Goal = Rules::GoalOnGround(Plan, PlainGoal(Centre), Target);
+				Rules::StepAnchor(Centre, Yaw, Rules::AimOnTheGrid(Plan, Centre, Goal), 0.0f, /*a cell a second*/ 1.0f, 0.25f);
+			}
+			NotThere += Step < MostSteps ? 0 : 1;
+			for (int32 Place = 0; Place < 24; ++Place)
+			{
+				const double Angle = UE_DOUBLE_TWO_PI * (Place % 8) / 8.0;
+				const FVector2D At = Centre + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (0.4 + 0.6 * (Place / 8));
+				PlainlyUnder += IsFree(At) ? 0 : 1;
+				Under += IsFree(Rules::PlaceOnGround(Plan, Centre, At)) ? 0 : 1;
+			}
+		}
+		FRandomStream Luck(Seed);
+		for (int32 Try = 0; Try < 1500; ++Try)
+		{
+			const FVector2D From(Luck.FRandRange(0.0f, static_cast<float>(Plan.Width)), Luck.FRandRange(0.0f, static_cast<float>(Plan.Height)));
+			const double Angle = UE_DOUBLE_TWO_PI * Luck.FRand();
+			const FVector2D At = From + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (3.0 * Luck.FRand());
+			if (!IsFree(From))
+			{
+				continue;
+			}
+			const FVector2D Answer = Rules::PlaceOnGround(Plan, From, At);
+			const double Off = FVector2D::Distance(At, Answer);
+			++Asked;
+			Moved += Off > 0.01 ? 1 : 0;
+			SentAway += FVector2D::Distance(From, Answer) > FVector2D::Distance(From, At) + 0.01 ? 1 : 0;
+			Under += IsFree(Answer) ? 0 : 1;
+			Farthest = FMath::Max(Farthest, Off);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("FIELD SQUAD PLACES: %d groups with the target behind, %d of the line's own goals under them, %d of %d places round it; "
+								 "of %d places anywhere %d moved, by at most %.1f m"),
+							Groups, GoalsUnder, PlainlyUnder, 24 * Groups, Asked, Moved, 4.0 * Farthest));
+	TestTrue(TEXT("set-up: thirty groups and ten thousand places were asked"), Groups >= 30 && Asked >= 10000 && Moved > 100);
+	TestTrue(TEXT("CONTROL: the line's own goal lies under a group, and so do places"), GoalsUnder == Groups && PlainlyUnder > 20);
+	TestEqual(TEXT("**squads that never came to their target**"), NotThere, 0);
+	TestEqual(TEXT("**places under a group or off the ground**"), Under, 0);
+	TestEqual(TEXT("**places farther from the centre than they were**"), SentAway, 0);
+	TestTrue(TEXT("**nobody is sent more than twelve metres from his place**"), Farthest <= 3.01);
 	return true;
 }
 

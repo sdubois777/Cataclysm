@@ -89,6 +89,8 @@ struct FCataclysmDeathLook
 	float Seconds = 2.0f;
 	/** A second sign the same function shows. */
 	ECataclysmDeathSign AndSign = ECataclysmDeathSign::Count;
+	/** On how many enemies at once. Nought is twelve (`ACataclysmModelLook::MostEnemies`). */
+	int32 MostAtOnce = 0;
 };
 
 /** DEATH'S LOOKS MADE OF MODELS AND OF BODIES, asked for beside the effects of the table at the same moments. */

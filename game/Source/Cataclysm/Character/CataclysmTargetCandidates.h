@@ -105,10 +105,23 @@ public:
 	 * @param RadiusCm  how far it notices, `ACataclysmCharacterBase::NoticesFromCm`
 	 * @param IsSeen    whether one that would be chosen is also seen, for a creature that looks in a cone (issue #3188);
 	 *                  one that is not is passed over and the next nearest asked. Asked last, because it may trace a line
+	 * @param NearestTo from where "nearest" is measured, when that is not the sphere's centre: a minion's own place, for
+	 *                  the nearest to IT of those round its player (2027-01-01). Null measures from `Origin`
 	 */
 	AActor* NearestHostile(const ACataclysmCharacterBase* Searcher,
 						   const FVector& Origin, float RadiusCm,
-						   const TFunction<bool(const ACataclysmCharacterBase&)>& IsSeen = nullptr);
+						   const TFunction<bool(const ACataclysmCharacterBase&)>& IsSeen = nullptr,
+						   const FVector* NearestTo = nullptr);
+
+	/**
+	 * Which build of the lists is the present one, building them first when they are out of date. A caller that keeps a
+	 * list of its own of the level's characters builds it again when this answers another number (2027-01-01).
+	 */
+	int32 PresentLists()
+	{
+		BuildTheListsIfStale();
+		return ListsBuilt;
+	}
 
 	/**
 	 * How far away each hostile character within `Metres` is, in metres, for a

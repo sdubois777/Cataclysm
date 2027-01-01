@@ -1783,6 +1783,13 @@ namespace CataclysmSkillFilm
 			{
 				Player.AddActorWorldRotation(FRotator(0.0, 360.0 / (One.Much * FramesASecond(Run)), 0.0));
 			}
+			if (One.Kind == FHappens::EKind::WalksTo && Seconds >= One.At && Seconds < One.At + One.Much && Run.Staged.IsValidIndex(One.Enemy) && Run.Staged[One.Enemy].IsValid())
+			{
+				ACataclysmEnemyCharacter* const Walks = Run.Staged[One.Enemy].Get();
+				const FVector Left = (Run.Middle + FVector(One.Where, 0.0) - Walks->GetActorLocation()) * FVector(1.0, 1.0, 0.0);
+				Walks->SetActorRotation(Left.IsNearlyZero() ? Walks->GetActorRotation() : Left.Rotation());
+				UCataclysmMovement::MoveWithoutSticking(Walks, Left.GetClampedToMaxSize(500.0 / FramesASecond(Run)));
+			}
 			if (!Now(One.At))
 			{
 				continue;

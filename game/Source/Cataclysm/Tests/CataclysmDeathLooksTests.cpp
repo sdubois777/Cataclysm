@@ -20,6 +20,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmRiftCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -267,13 +268,13 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksWoundTest, "Cataclysm.DeathLooks.
 	return true;
 }
 
-CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksShroudTest, "Cataclysm.DeathLooks.GraveShroudHangsRoundItsWearerUntilItEnds")
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksShroudTest, "Cataclysm.DeathLooks.GraveShroudIsWoundOnItsWearersBodyUntilItEndsAndNothingHangs")
 {
 	using namespace CataclysmDeathLooksTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
-	AActor* Minion = World->SpawnActor<ACataclysmImpCharacter>(FVector(0.0, 400.0, 96.0), FRotator::ZeroRotator);
+	AActor* Minion = DressedEnemyAt(World, FVector(0.0, 400.0, 96.0));
 	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: one beside them"), Minion))
 	{
 		return false;
@@ -281,20 +282,56 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksShroudTest, "Cataclysm.DeathLooks
 	FCataclysmVisualPlace Place;
 	Place.At = Place.Toward = User->GetActorLocation();
 	Place.RadiusCm = 400.0f;
-	AActor* OnTheUser = FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Dagger_Support"), EMoment::While, TEXT("Death"), Place, User->GetRootComponent());
-	const int32 Strips = Drawn(*World, ECataclysmDeathSign::Linen).Num();
-	TestTrue(TEXT("linen hangs from both arms and round the body"), Strips >= 5);
-	Place.At = Place.Toward = Minion->GetActorLocation();
-	const AActor* OnTheMinion = FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Dagger_Support"), EMoment::While, TEXT("Death"), Place, Minion->GetRootComponent());
-	TestTrue(TEXT("and round one that carries it for the user"), Drawn(*World, ECataclysmDeathSign::Linen).Num() > Strips);
+	const auto Begin = [&](AActor& Wearer)
+	{
+		Place.At = Place.Toward = Wearer.GetActorLocation();
+		return FCataclysmDeathLooks::Look.Begin(*User, TEXT("Death_Dagger_Support"), EMoment::While, TEXT("Death"), Place, Wearer.GetRootComponent());
+	};
+	const auto Wound = [](const AActor& Wearer)
+	{
+		return UCataclysmBodyLayers::Has(*CastChecked<ACharacter>(&Wearer)->GetMesh(), FCataclysmDeathSigns::WoundRound);
+	};
+	USkeletalMeshComponent& Skin = *CastChecked<ACharacter>(User)->GetMesh();
+	if (!Skin.GetSkeletalMeshAsset())
+	{
+		Skin.SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube")));
+	}
+	const auto Number = [&Skin](const TCHAR* Name)
+	{
+		UMaterialInstanceDynamic* const Linen = Cast<UMaterialInstanceDynamic>(Skin.GetOverlayMaterial());
+		return Linen ? Linen->K2_GetScalarParameterValue(Name) : -1.0f;
+	};
+	AActor* OnTheUser = Begin(*User);
+	TestTrue(TEXT("**LINEN IS WOUND ON ITS BODY**"), Wound(*User));
+	const AActor* OnTheMinion = Begin(*Minion);
+	TestTrue(TEXT("and on one that carries it for the user"), Wound(*Minion));
+	int32 Models = 0;
+	for (TActorIterator<ACataclysmModelLook> It(World); It; ++It)
+	{
+		++Models;
+	}
+	TestEqual(TEXT("**AND NO MODEL HANGS ON EITHER**"), Models, 0);
 	if (!TestNotNull(TEXT("the first"), OnTheUser) || !TestNotNull(TEXT("and the second"), OnTheMinion))
 	{
 		return false;
 	}
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	const float Since = Number(TEXT("From"));
+	FCataclysmDeathLooks::Look.End(*OnTheUser);
+	OnTheUser = Begin(*User);
+	TestTrue(TEXT("SHOWN ANEW IN ONE MOMENT it stays as it is wound"), Since >= 0.0f && Number(TEXT("From")) == Since && Number(TEXT("Ends")) > World->GetTimeSeconds());
+	if (!TestNotNull(TEXT("the first once more"), OnTheUser))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("also after the first one's fall would be over"), Wound(*User));
 	FCataclysmDeathLooks::Look.End(*OnTheUser);
 	Minion->Destroy();
-	CataclysmTestWorld::RunClock(World, 0.4f);
-	TestEqual(TEXT("ENDED, AND ITS WEARER GONE, no linen stays"), Drawn(*World, ECataclysmDeathSign::Linen).Num(), 0);
+	CataclysmTestWorld::RunClock(World, 0.2f);
+	TestTrue(TEXT("it falls"), Wound(*User) && Number(TEXT("Ends")) < World->GetTimeSeconds());
+	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::ShroudDropsSeconds + 0.1f);
+	TestFalse(TEXT("**ENDED, no linen stays**"), Wound(*User));
 	return true;
 }
 
@@ -531,6 +568,90 @@ CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksRimeTest, "Cataclysm.DeathLooks.R
 	Enemy->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::CrippleTag());
 	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RimeGoesSeconds + 0.4f);
 	TestFalse(TEXT("AND GOES WHEN IT IS NOT"), HasRot(*Enemy));
+	return true;
+}
+
+CATACLYSM_DEATH_LOOKS_TEST(FCataclysmDeathLooksAshTest, "Cataclysm.DeathLooks.EveryWeakenedEnemyIsAshenAndNothingHangsOnAny")
+{
+	using namespace CataclysmDeathLooksTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const AActor* User = World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 0.0, 96.0), FRotator::ZeroRotator);
+	ACataclysmRiftCharacter* Rift = World->SpawnActor<ACataclysmRiftCharacter>(FVector(-400.0, 0.0, 96.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player"), User) || !TestNotNull(TEXT("set-up: a rift"), Rift))
+	{
+		return false;
+	}
+	// EVEN A THING WHOSE MODEL HAS A SKELETON.
+	Rift->GetMesh()->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube")));
+	const auto Weaken = [&](ACataclysmEnemyCharacter& Enemy, const TCHAR* Skill, EMoment Moment)
+	{
+		Enemy.GetAbilitySystemComponent()->AddLooseGameplayTag(UCataclysmDebuffs::WeakenTag());
+		FCataclysmVisualPlace Place;
+		Place.At = Place.Toward = Enemy.GetActorLocation();
+		Place.Body = &Enemy;
+		return FCataclysmDeathLooks::Look.Begin(*User, Skill, Moment, TEXT("Death"), Place, Enemy.GetRootComponent());
+	};
+	const auto AshOf = [](const ACharacter& Enemy, const TCHAR* Number)
+	{
+		UMaterialInstanceDynamic* const Layer = Cast<UMaterialInstanceDynamic>(Enemy.GetMesh()->GetOverlayMaterial());
+		return Layer ? Layer->K2_GetScalarParameterValue(Number) : 0.0f;
+	};
+
+	// MORE THAN TWELVE come into the aura in one frame.
+	TArray<ACataclysmImpCharacter*> Enemies;
+	TArray<AActor*> Looks;
+	for (int32 Index = 0; Index < 15; ++Index)
+	{
+		ACataclysmImpCharacter* Enemy = DressedEnemyAt(World, FVector(300.0, Index * 200.0, 96.0));
+		if (!TestNotNull(TEXT("set-up: an enemy"), Enemy) || !TestNotNull(TEXT("set-up: with a model"), Enemy->GetMesh()->GetSkeletalMeshAsset()))
+		{
+			return false;
+		}
+		Enemies.Add(Enemy);
+		Looks.Add(Weaken(*Enemy, TEXT("Death_All_Aura"), EMoment::Cursed));
+	}
+	Weaken(*Rift, TEXT("Death_All_Aura"), EMoment::Cursed);
+	int32 Ashen = 0;
+	for (const ACataclysmImpCharacter* Enemy : Enemies)
+	{
+		Ashen += AshOf(*Enemy, TEXT("AshTo")) > 0.0f ? 1 : 0;
+	}
+	TestEqual(TEXT("**EVERY ENEMY THE AURA WEAKENS TURNS TO ASH**, the thirteenth too"), Ashen, 15);
+	TestFalse(TEXT("**A THING DOES NOT**"), HasRot(*Rift));
+	const auto Linen = [](const ACataclysmImpCharacter& Enemy)
+	{
+		return UCataclysmBodyLayers::Has(*Enemy.GetMesh(), FCataclysmDeathSigns::WoundRound);
+	};
+	TestFalse(TEXT("**AND NO LINEN IS ON ANY**"), Enemies.ContainsByPredicate([&Linen](const ACataclysmImpCharacter* Enemy) { return Linen(*Enemy); }));
+
+	// THE LOOK OF THE AURA ENDS ON ONE THAT LEFT IT, the weakness not yet.
+	if (TestNotNull(TEXT("the aura's look on the first"), Looks[0]))
+	{
+		FCataclysmDeathLooks::Look.End(*Looks[0]);
+	}
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	TestTrue(TEXT("IT STAYS WHILE THE ENEMY IS WEAKENED, also out of the aura"), AshOf(*Enemies[0], TEXT("AshEnds")) > World->GetTimeSeconds());
+	Enemies[0]->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::WeakenTag());
+	Enemies[1]->GetAbilitySystemComponent()->AddLooseGameplayTag(UCataclysmSkillEffects::DeadTag());
+	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::AshGoesSeconds + 0.5f);
+	TestFalse(TEXT("**AND NOT LONGER**"), HasRot(*Enemies[0]));
+	TestFalse(TEXT("nor on one that died"), HasRot(*Enemies[1]));
+	TestTrue(TEXT("CONTROL: the others keep theirs"), HasRot(*Enemies[2]) && HasRot(*Enemies[14]));
+
+	// REAPING HOUR'S WOUND rots and weakens.
+	ACataclysmImpCharacter* Reaped = DressedEnemyAt(World, FVector(-300.0, 0.0, 96.0));
+	if (!TestNotNull(TEXT("set-up: one more"), Reaped))
+	{
+		return false;
+	}
+	Reaped->GetAbilitySystemComponent()->AddLooseGameplayTag(UCataclysmDebuffs::NecrosisTag());
+	Weaken(*Reaped, TEXT("Death_Dagger_Ultimate"), EMoment::Wound);
+	TestTrue(TEXT("**ONE THAT WAS REAPED ROTS AND IS ASHEN**"), AshOf(*Reaped, TEXT("RotCm")) > 0.0f && AshOf(*Reaped, TEXT("AshTo")) > 0.0f);
+	Reaped->GetAbilitySystemComponent()->RemoveLooseGameplayTag(UCataclysmDebuffs::NecrosisTag());
+	CataclysmTestWorld::RunClock(World, FCataclysmDeathSigns::RotGoesSeconds + 0.5f);
+	TestTrue(TEXT("the rot is healed and the ash stays"), HasRot(*Reaped) && AshOf(*Reaped, TEXT("RotEnds")) < World->GetTimeSeconds() && AshOf(*Reaped, TEXT("AshEnds")) > World->GetTimeSeconds());
+	TestFalse(TEXT("and no linen is on it"), Linen(*Reaped));
 	return true;
 }
 

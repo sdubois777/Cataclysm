@@ -5,6 +5,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -157,6 +158,7 @@ ACataclysmWraithCharacter::ACataclysmWraithCharacter()
 	Helm = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Helm"));
 	Helm->SetupAttachment(GetMesh());
 	Helm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Helm->ComponentTags.Add(UCataclysmBodyLayers::OfTheSameBody);
 
 	Scythe = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Scythe"));
 	Scythe->SetupAttachment(GetMesh(), FName(ScytheBoneName));

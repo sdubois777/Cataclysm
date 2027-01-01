@@ -4,12 +4,16 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDeathSign.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInterface.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmUnburiedCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
@@ -429,6 +433,36 @@ CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSeenTest, "Cataclysm.Unburied.ItsEarth
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("without its body and its heap no movement plays"));
 	}
+	return true;
+}
+
+CATACLYSM_UNBURIED_TEST(FCataclysmUnburiedSignsTest, "Cataclysm.Unburied.WhatLiesOnItsBodyLiesOnItsHeapToo")
+{
+	using namespace CataclysmUnburiedTest;
+	FNexusFight Fight(*this);
+	FUnburied* One = StandOne<FUnburied>(*this, Fight, 180.0, 400.0, /*bWithItsBrain=*/false);
+	UMaterialInterface* const Any = UMaterial::GetDefaultMaterial(MD_Surface);
+	if (!One || !TestNotNull(TEXT("set-up: a material"), Any))
+	{
+		return false;
+	}
+	const FName Why(TEXT("Test"));
+	TestTrue(TEXT("set-up: what is seen is its heap"), One->HeapMesh->IsVisible() && !One->GetMesh()->IsVisible());
+	TestNull(TEXT("set-up: nothing lies on the heap"), One->HeapMesh->GetOverlayMaterial());
+	UCataclysmBodyLayers::PutOn(*One->GetMesh(), *Any, Why);
+	TestTrue(TEXT("**WHAT IS LAID ON ITS BODY IS SEEN ON THE HEAP**, and it is the same, so its numbers are too"),
+			 One->HeapMesh->GetOverlayMaterial() && One->HeapMesh->GetOverlayMaterial() == One->GetMesh()->GetOverlayMaterial());
+	UCataclysmBodyLayers::TakeOff(*One->GetMesh(), Why);
+	TestNull(TEXT("**and goes with it**"), One->HeapMesh->GetOverlayMaterial());
+
+	if (!One->GetMesh()->GetSkeletalMeshAsset() || !LoadObject<UMaterialInterface>(nullptr, FCataclysmDeathSigns::BodyMaterial))
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Unburied's model or the material of ash is not there"));
+		return true;
+	}
+	FCataclysmDeathSigns::Ash(*One->GetMesh(), 0.0f);
+	TestTrue(TEXT("**A WEAKENED HEAP IS ASHEN**"), One->HeapMesh->GetOverlayMaterial() && One->HeapMesh->GetOverlayMaterial()->GetBaseMaterial()
+		== LoadObject<UMaterialInterface>(nullptr, FCataclysmDeathSigns::BodyMaterial)->GetBaseMaterial());
 	return true;
 }
 

@@ -128,7 +128,7 @@ namespace CataclysmDeathLooksFile
 		return All.FindOrAdd(&Row);
 	}
 
-	/** As for an effect: with twelve of one row on enemies the oldest ends, and none more comes when all twelve are of this frame. */
+	/** As for an effect: with twelve of one row on enemies, or as many as it states, the oldest ends, and none more comes when all are of this frame. */
 	bool MakeRoomFor(const FCataclysmDeathLook& Row)
 	{
 		TArray<FNow>& Now = NowOf(Row);
@@ -138,7 +138,7 @@ namespace CataclysmDeathLooksFile
 		{
 			Began.Add(One.InFrame);
 		}
-		const int32 Ends = FCataclysmSkillVisuals::HowManyToEnd(Began, ACataclysmModelLook::MostEnemies, GFrameCounter);
+		const int32 Ends = FCataclysmSkillVisuals::HowManyToEnd(Began, Row.MostAtOnce > 0 ? Row.MostAtOnce : ACataclysmModelLook::MostEnemies, GFrameCounter);
 		for (int32 Index = 0; Index < Ends; ++Index)
 		{
 			Now[Index].Shown->End();

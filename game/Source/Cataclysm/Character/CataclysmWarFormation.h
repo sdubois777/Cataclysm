@@ -136,6 +136,24 @@ struct CATACLYSM_API FCataclysmWarFormationRules
 	static FVector2D AimOnTheGrid(const FCataclysmFloorPlan& Plan, const FVector2D& AnchorCells,
 								  const FVector2D& GoalCells);
 
+	/**
+	 * WHERE THE CENTRE POINT IS TO END ON GROUND WITH AN OPEN EDGE (`FCataclysmFloorPlan::HasOpenEdge`), in cell space. A squad
+	 * holds a swing's reach before its target, on the straight line to it. With a target close behind a trench that place is IN
+	 * the trench: the line went there, every place of the formation with it, and the squad stood at the edge for ever. The goal is
+	 * then the target's own place, so the squad walks round; on the target's side the line crosses ground and the goal is the
+	 * ordinary one again. THE SAME BEHIND A GROUP that stands on walked ground (`FCataclysmFloorPlan::TakenCells`). Unchanged on
+	 * every other floor and for a target off the ground. 2027-01-01.
+	 */
+	static FVector2D GoalOnGround(const FCataclysmFloorPlan& Plan, const FVector2D& GoalCells, const FVector2D& TargetCells);
+
+	/**
+	 * A MEMBER'S PLACE, on the same ground as the centre point: the place itself when the line to it from the centre point crosses
+	 * only ground on which nothing stands, otherwise the last of that line before the edge or the group, `InsideTheEdgeCells` back
+	 * from it, and so never farther from the centre point than the place. Unchanged on every floor without an open edge. 2027-01-01.
+	 */
+	static FVector2D PlaceOnGround(const FCataclysmFloorPlan& Plan, const FVector2D& AnchorCells, const FVector2D& PlaceCells);
+	static constexpr float InsideTheEdgeCells = 0.25f;
+
 	/** Whether the straight line between two cell-space points crosses only floor, sampled every `WidthSampleCells`. */
 	static bool LineCrossesOnlyFloor(const FCataclysmFloorPlan& Plan, const FVector2D& FromCells,
 									 const FVector2D& ToCells);

@@ -254,11 +254,11 @@ def test_the_film_script_reads_what_the_game_says_and_notices_what_spoils_a_pict
                     "LogCataclysm: Warning: Death's village hamlets ... MISSING, AND LEFT OUT: SM_Village_house_1 (3 places).",
                     "LogCataclysm: Error: VILLAGE LIGHT: NOT REACHED. The floor is 31.0 of 255"):
         assert film.broken(log + "\n" + spoiled) == [spoiled]
-    # A dungeon played through its place, the village or the town.
+    # A dungeon played through its place: the village, the town or the battlefield.
     played = ["DUNGEON FILM: ended with 1362 pictures", "DUNGEON COST: among twelve creatures on floor 2: 7.6 ms on the graphics card"]
     assert film.said("\n".join(f"LogCataclysm: Display: {line}" for line in played)) == played
     assert film.broken("LogCataclysm: Error: DUNGEON FILM: the player is stuck") == ["LogCataclysm: Error: DUNGEON FILM: the player is stuck"]
-    for words in ("DUNGEON FILM: ended with", "DUNGEON COST: ", 'TEXT("boss.png")', 'Equals(TEXT("town")', 'Equals(TEXT("village")'):
+    for words in ("DUNGEON FILM: ended with", "DUNGEON COST: ", 'TEXT("boss.png")', 'Equals(TEXT("town")', 'Equals(TEXT("field")', 'Equals(TEXT("village")'):
         assert words in source("CataclysmVillageDungeonFilm.cpp")
     # The game's own words, so that the script and the game do not drift apart.
     game = source("CataclysmVillageFilm.cpp") + source("CataclysmVillageGround.cpp")

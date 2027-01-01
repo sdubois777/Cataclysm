@@ -265,6 +265,11 @@ CATACLYSM_VOID_PLAYED_TEST(FCataclysmVoidPlayedBeckonTest, "Cataclysm.VoidLooks.
 	if (TestTrue(TEXT("and it is an arm"), Parts.Num() == 1 && Parts[0].Asks.Num() == 1))
 	{
 		TestTrue(*FString::Printf(TEXT("AS LONG AS THE WAY THERE: %.0f cm"), Parts[0].Asks[0].LengthCm), Parts[0].Asks[0].LengthCm > 3.3f * M);
+		const FCataclysmVoidFormAsk& Arm = Parts[0].Asks[0];
+		TestTrue(TEXT("**IT IS BENT AS THE BLOW LANDS**, or its tip is over the enemy's head"), Arm.LateSeconds <= -0.5f);
+		TestTrue(TEXT("winds as little as it can"), Arm.bHitsTrue);
+		TestTrue(TEXT("AND DOES NOT TURN AWAY WITH THE HAND"), Parts[0].Holds.On == User.Character->GetMesh() && Parts[0].Holds.bKeepsItsDirection);
+		TestEqual(TEXT("it is gone as soon as any other arm"), Arm.LateSeconds + Arm.Seconds, 0.55f, 0.001f);
 	}
 	return true;
 }

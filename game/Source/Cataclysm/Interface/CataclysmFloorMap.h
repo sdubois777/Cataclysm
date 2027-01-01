@@ -169,7 +169,8 @@ public:
 
 	/**
 	 * The seen cells of a town on which something solid stands, as runs in the same order: its houses, its walls and the fountain.
-	 * They are drawn dark, so a street is told from the depth, which is not drawn at all. Nothing on any other floor. 2027-01-01.
+	 * They are drawn dark, so a street is told from the depth, which is not drawn at all. ON WAR'S FIELD its trenches, engines, tents,
+	 * stakes and palisade, and nothing past the brow. Nothing on any other floor. 2027-01-01.
 	 */
 	static TArray<FCataclysmFloorMapRun> HouseRunsOf(const FCataclysmFloorPlan& Plan, const TBitArray<>& Seen);
 

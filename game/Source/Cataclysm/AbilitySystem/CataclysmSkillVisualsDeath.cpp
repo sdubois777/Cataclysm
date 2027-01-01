@@ -132,7 +132,18 @@ namespace CataclysmSkillVisualsDeathFile
 		{
 			return;
 		}
-		Scene.Shown.Add(FCataclysmDeathSigns::LinenRound(Scene.User, *Wearer));
+		// A GADGET HAS NO BODY TO WIND IT ROUND and shows the dust alone.
+		const ACharacter* const Worn = Cast<ACharacter>(Wearer);
+		if (USkeletalMeshComponent* const Skin = Worn ? Worn->GetMesh() : nullptr; Skin && FCataclysmDeathSigns::Shroud(*Skin))
+		{
+			Scene.Shown.AtTheEnd([Its = TWeakObjectPtr<USkeletalMeshComponent>(Skin)]
+			{
+				if (Its.IsValid())
+				{
+					FCataclysmDeathSigns::EndShroud(*Its);
+				}
+			});
+		}
 		if (const ACharacter* Body = Wearer == &Scene.User ? Cast<ACharacter>(&Scene.User) : nullptr)
 		{
 			FCataclysmDeathSigns::PaleEdge(*Body, PaleSeconds);
@@ -353,7 +364,7 @@ namespace CataclysmSkillVisualsDeathFile
 	void ReapedWound(const FScene& Scene)
 	{
 		RotTheWound(Scene);
-		LinenWhileWeakened(Scene);
+		AshWhileWeakened(Scene);
 	}
 
 	/** Veilstep's two cloths. THE HEM REACHES AS FAR AS IT CUTS. */
@@ -737,7 +748,7 @@ namespace CataclysmSkillVisualsDeathFile
 
 	/**
 	 * Pall of Ending: a floor without colour that goes with whoever carries it. The skill itself asks who is inside: `Sheltered` turns the weapons of
-	 * the user's side dull, and `Cursed` puts linen on the enemies it weakens. A MINION THAT CARRIES IT has a banner, and nothing of it is at the user then.
+	 * the user's side dull, and `Cursed` turns the enemies it weakens to ash. A MINION THAT CARRIES IT has a banner, and nothing of it is at the user then.
 	 */
 	void Pall(const FScene& Scene)
 	{
@@ -856,12 +867,12 @@ namespace CataclysmSkillVisualsDeathFile
 	};
 
 	const FCataclysmDeathLook Signs[] = {
-		{TEXT("Death_Dagger_Support"), EMoment::While, &Shroud, ESign::Linen, FCataclysmDeathSigns::EdgeMaterial},
+		{TEXT("Death_Dagger_Support"), EMoment::While, &Shroud, ESign::Count, FCataclysmDeathSigns::ShroudMaterial, FCataclysmDeathSigns::EdgeMaterial},
 		{TEXT("Death_Dagger_Support"), EMoment::Cursed, &ShroudedRot, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Dagger_Heavy"), EMoment::Wound, &Gravepoint, ESign::Count, FCataclysmDeathSigns::BodyMaterial, FCataclysmDeathSigns::CopyMaterial, 2.0f, ESign::Arm},
 		{TEXT("Death_Dagger_Ultimate"), EMoment::Cast, &ShadowsTurn, ESign::Hour},
 		{TEXT("Death_Dagger_Ultimate"), EMoment::Hit, &ShadowCuts, ESign::Hour},
-		{TEXT("Death_Dagger_Ultimate"), EMoment::Wound, &ReapedWound, ESign::Linen, FCataclysmDeathSigns::BodyMaterial},
+		{TEXT("Death_Dagger_Ultimate"), EMoment::Wound, &ReapedWound, ESign::Count, FCataclysmDeathSigns::BodyMaterial},
 		{TEXT("Death_Dagger_Movement"), EMoment::Leave, &ClothDrops, ESign::Cloth},
 		{TEXT("Death_Dagger_Movement"), EMoment::Arrive, &ClothRises, ESign::Cloth},
 		{TEXT("Death_Dagger_Movement"), EMoment::Way, &ClothOnTheWay, ESign::Cloth},
@@ -890,7 +901,8 @@ namespace CataclysmSkillVisualsDeathFile
 		{TEXT("Death_Greataxe_Special"), EMoment::Stands, &BellAtTheThroat, ESign::Bell},
 		{TEXT("Death_All_Aura"), EMoment::While, &Pall, ESign::Banner, FCataclysmDeathSigns::PallMaterial, FCataclysmDeathSigns::DullMaterial},
 		{TEXT("Death_All_Aura"), EMoment::Sheltered, &DulledByThePall, ESign::Count, FCataclysmDeathSigns::DullMaterial},
-		{TEXT("Death_All_Aura"), EMoment::Cursed, &LinenWhileWeakened, ESign::Linen, FCataclysmDeathSigns::PoleMaterial},
+		{TEXT("Death_All_Aura"), EMoment::Cursed, &AshWhileWeakened, ESign::Count, FCataclysmDeathSigns::BodyMaterial, FCataclysmDeathSigns::PoleMaterial, 2.0f,
+		 ESign::Count, FCataclysmDeathSigns::MostAshen},
 		{TEXT("Death_Device"), EMoment::DeviceStrikes, &ArmOutOfADevice, ESign::Arm, FCataclysmDeathSigns::CopyMaterial},
 	};
 }

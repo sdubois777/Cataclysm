@@ -11,6 +11,8 @@ does not wait for the game to be closed, because Unreal is held meanwhile.
 
 CATACLYSM_SHOTS_SIZE=2560x1080 takes them at another size than 1920 x 1080.
 
+CATACLYSM_SHOTS_LAVA=<seed> takes them on Demonic's lava islands of that seed and not in the dungeon.
+
 CATACLYSM_NO_GENERAL_EFFECTS=1 leaves out the general hit, shot, swing, cast and zone effects, for a checkout that lacks the files they are made of.
 
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: the floor in the pictures may wear a bought pack.
@@ -57,6 +59,7 @@ def play(root: pathlib.Path, folder: pathlib.Path, scenes: str) -> str:
         f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={log}" '
         f'"-UserDir={(folder / "user").as_posix()}/" "-CataclysmBodyShots={folder.as_posix()}" {STONE}'
         + (f" -Scenes={scenes}" if scenes else "")
+        + (f" -CataclysmBodyShotsLava={int(os.environ['CATACLYSM_SHOTS_LAVA'])}" if os.environ.get("CATACLYSM_SHOTS_LAVA") else "")
         + (" -NoGeneralEffects" if os.environ.get("CATACLYSM_NO_GENERAL_EFFECTS") else ""))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:

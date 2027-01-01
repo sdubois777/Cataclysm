@@ -1,5 +1,5 @@
 """The shapes of the forms that only the Void's Staff has, in plain Python as in `void_form_shapes.py`: a ball, the stones a well draws in, a sack of
-skin and a strip of floor that folds. `generate_void_staff.py` builds them.
+skin, a strip of floor that folds and a round piece of it that turns over. `generate_void_staff.py` builds them.
 
 EACH IS DRAWN HERE AT REST; the material (`void_staff_texts.py`) works out where every corner goes. A BALL is one metre wide. A STONE lies round its
 own middle, a tenth as large as its number says it may be, and the whole part of its first number says which stone it is. THE SACK carries only where a
@@ -17,6 +17,8 @@ STONES, CHIPS = 18, 30
 SACK_ROUND, SACK_UP = 144, 30
 #: How many times the floor folds up. Each fold has as many quads as `FOLD_STEPS` on each of its two slopes, so that its edges lie on corners.
 FOLDS, FOLD_STEPS, FOLD_ACROSS = 5, 4, 12
+#: A page's quads from the line it turns about to its rim, and round that rim.
+PAGE_OUT, PAGE_ROUND = 16, 40
 
 
 def lens():
@@ -62,4 +64,13 @@ def fold():
     return _grid(points, FOLD_ACROSS, along, 0)
 
 
-SHAPES = {"SM_Void_Ball": ball, "SM_Void_Lens": lens, "SM_Void_Stones": stones, "SM_Void_Sack": sack, "SM_Void_Fold": fold}
+def page():
+    """One half of a round piece of floor: the first number says how far from the line it turns about, the second how far round. Only those are used."""
+    points = []
+    for across in range(PAGE_ROUND + 1):
+        for step in range(PAGE_OUT + 1):
+            points.append(((100.0 * step / PAGE_OUT, 100.0 * across / PAGE_ROUND - 50.0, 0.0), (step / PAGE_OUT, across / PAGE_ROUND)))
+    return _grid(points, PAGE_ROUND, PAGE_OUT, 0)
+
+
+SHAPES = {"SM_Void_Ball": ball, "SM_Void_Lens": lens, "SM_Void_Stones": stones, "SM_Void_Sack": sack, "SM_Void_Fold": fold, "SM_Void_Page": page}

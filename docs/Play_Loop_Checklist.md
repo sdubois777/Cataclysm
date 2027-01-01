@@ -85,7 +85,8 @@ Choose a dungeon on **another** city than the one you will walk. This is how you
 
 - **Click the city of the dungeon you will walk**, then the **Walk** button under that dungeon's line.
 - **On screen:** the dungeon level, on floor 1. The map and the city screen close. Two in three of the ordinary dungeons of
-  Demonic, of Death and of the Void are open land on every floor: lava islands, a silent village at night, a town over a dark depth.
+  Demonic, of Death, of the Void and of War are open land on every floor: lava islands, a silent village at night, a town over a
+  dark depth, a battlefield with trenches across it.
 - **In the log**, one line for the press and one for arriving:
 
   `PLAY LOOP: Walk pressed: dungeon 3, the Horde dungeon on Outpost (-3,0): 12 floors, 9 days until it bites, modifiers Brand of the Aggressor, Hard Mode; travelling to the dungeon level`

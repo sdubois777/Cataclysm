@@ -76,9 +76,10 @@ ACataclysmFloorHazardSource* ACataclysmFloorHazardSource::ForFloor(UWorld* World
 		return Already;
 	}
 
-	// AT THE ORIGIN, BECAUSE ITS POSITION IS NEVER READ. A hazard carries its
+	// AT THE ORIGIN, BECAUSE NOBODY MAY GO BY ITS POSITION. A hazard carries its
 	// own two ends and its own radius; this actor is asked for an ability system
-	// component and a side, and for nothing else.
+	// component and a side, and for nothing else. Minions did go there, until
+	// `UCataclysmMinionThreat::Note` left out everything that is no character.
 	//
 	// A ONE-STEP SPAWN IS CORRECT HERE, unlike in `ACataclysmGroundZone` and
 	// `ACataclysmTerrain`. Both of those defer because `BeginPlay` reads

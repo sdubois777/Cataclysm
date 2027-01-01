@@ -144,8 +144,8 @@ bool FCataclysmTownSoilShapeTest::RunTest(const FString&)
 		Soil.MakeGround(Level);
 		Soil.MakeTorn(Hanging);
 		TArray<UStaticMesh*> Ground, Torn;
-		FCataclysmTownSoil::Build(GetTransientPackage(), Level, nullptr, Ground);
-		FCataclysmTownSoil::Build(GetTransientPackage(), Hanging, nullptr, Torn);
+		ACataclysmOpenGround::BuildModels(GetTransientPackage(), Level, nullptr, Ground);
+		ACataclysmOpenGround::BuildModels(GetTransientPackage(), Hanging, nullptr, Torn);
 		if (!TestTrue(TEXT("There is ground"), !Ground.IsEmpty()) || !TestTrue(TEXT("There is a torn side"), !Torn.IsEmpty()))
 		{
 			return false;

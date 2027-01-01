@@ -839,8 +839,8 @@ public:
 	 * BEFORE the ordinary search. 2026-12-02, the coordinating session's ruling.
 	 *
 	 * A MINION OR THRALL A PLAYER COMMANDS DOES NOT SEARCH FOR THE NEAREST: below the taunt, the order and a gadget's
-	 * rows, it chooses by its player's threat table (`ChooseByThreat`), slice M2 of the minion threat
-	 * build, ruled 2026-12-09. The lead point then decides only where it walks.
+	 * rows, it takes an enemy that hit its player and has not its few yet, and then chooses by threat with a pick of its
+	 * own (`ChooseByThreat`), 2026-12-09 and 2027-01-01. The lead point then decides only where it walks.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	AActor* ChooseTarget() const;
@@ -997,7 +997,18 @@ public:
 	/** `LeadPointOf` the commander of `Follower`, false for a follower that stays where it is put or has no commander. */
 	static bool LeadPointFor(const ACataclysmCharacterBase* Follower, FVector& OutPoint);
 
-	/** Where the last follow walked to, or stood at: the lead point when `bLastFollowLed`, else the commander. Tests. */
+	/** How far to either side across the way, and along it, a follower's own place round the lead point may be. 2027-01-01. */
+	static constexpr float PlaceAsideCm = 300.0f;
+	static constexpr float PlaceAlongCm = 150.0f;
+
+	/**
+	 * Where `Follower` walks to while it is led: a place of its own round `LeadPoint`, the same for its whole life, or the
+	 * point itself where it could not walk straight there. NO FORMATION. The owner, 2027-01-01: "they move in a herd".
+	 */
+	static FVector PlaceRoundTheLead(const ACataclysmCharacterBase& Follower, const AActor& Commander,
+									 const FVector& LeadPoint);
+
+	/** What the last follow walked by, or stood at: the lead point when `bLastFollowLed`, else the commander. Tests. */
 	FVector LastFollowGoal = FVector::ZeroVector;
 
 	/** Whether the last follow walked to the lead point rather than to the commander. Read by tests. */
@@ -1005,7 +1016,8 @@ public:
 
 	/**
 	 * Whether this follower walks WITH its goal rather than after it: its last follow found it within `FollowDistanceCm`
-	 * of a goal that its commander's walk is carrying along (`IsCarriedByTheWalk`). It then walks on at its commander's
+	 * of a goal that its commander's walk is carrying along (`IsCarriedByTheWalk`), or of its own place round the point it
+	 * is led to (`PlaceRoundTheLead`). It then walks on at its commander's
 	 * own speed (`UCataclysmCommand::HeldToTheCommandersPace`) instead of stopping.
 	 *
 	 * ISSUE #3023, the owner, 2026-12-02: "The skelly mages and risen minions appear to do the same", of the Brutes'
@@ -1298,21 +1310,28 @@ protected:
 
 private:
 	/**
-	 * WHAT A MINION OR THRALL A PLAYER COMMANDS ATTACKS, chosen by that player's threat table: slice M2 of the minion
-	 * threat build, ruled by the owner on 2026-12-09 (`UCataclysmMinionThreat`). Asked by `ChooseTarget` in place of the
-	 * nearest-first search, below a taunt, a Quarry order and a gadget's own rows.
+	 * WHAT A MINION OR THRALL A PLAYER COMMANDS ATTACKS, chosen by threat: slice M2 of the minion threat build, ruled by
+	 * the owner on 2026-12-09 (`UCataclysmMinionThreat`), with a pick of each minion's own since 2027-01-01. Asked by
+	 * `ChooseTarget` in place of the nearest-first search, below a taunt, a Quarry order, an enemy that hit the player and
+	 * a gadget's own rows.
 	 *
-	 * Each candidate scores w0 x Ahead + wHalf x Minions / most Minions + w1 x Player / most Player, the three weights
-	 * triangles on the player's lean D: w0 is 1 at 0 and 0 from a half, wHalf 1 at a half and 0 at 0 and 1, w1 0 up to a
-	 * half and 1 at 1. Ahead is 1 for the 0 end's enemy alone: while the player moves, the nearest within
-	 * `LeashResumeCm` of a point `LeadAheadCm` along its velocity, NOT the cursor (the owner: the cursor is for movement
-	 * only); otherwise, or with none there, the nearest to the player within `ReachCm`; and with none there either,
-	 * while the player does not travel, the nearest to the minion within its own notice. The candidates are the 0 end's
-	 * enemy, which its own search bounds, and the `UCataclysmMinionThreat::Scored` entries with the most threat and the
-	 * current target, each alive, hostile, and within `ReachCm` of the player or, while the player does not travel, within the minion's own notice
-	 * of the minion: a minion does not ignore an enemy beside it because its player is far away (the coordinating
-	 * session's judgement, 2026-12-09). The current target's score is multiplied by
-	 * `UCataclysmMinionThreat::Stickiness`. Null with no candidate.
+	 * Each candidate scores w0 x Own + wHalf x Minion / most Minion + w1 x Player / most Player, the three weights
+	 * triangles on the lean D: w0 is 1 at 0 and 0 from a half, wHalf 1 at a half and 0 at 0 and 1, w1 0 up to a half and
+	 * 1 at 1. Own is 1 for the 0 end's enemy alone, THIS MINION'S OWN PICK: the nearest to it of the enemies within
+	 * `NearPlayerMetres` of the player; with none, while the player walks, of those within `LeashResumeCm` of a point
+	 * `LeadAheadCm` along its velocity, NOT the cursor (the owner: the cursor is for movement only); with none, of those
+	 * within `ReachCm` of the player; with none, while the player does not travel, of those within its own notice. It
+	 * keeps the one it has while that one still fits, unless somebody stands near the player and its own does not, or it
+	 * has still to walk there and another is nearer by a fifth.
+	 *
+	 * ONLY AS MANY GO FOR ONE ENEMY AS IT TAKES (`UCataclysmMinionThreat::IsFullFor`): a full one is left out while any
+	 * other is not; with all full, it is asked as if there were room, so nobody stands idle.
+	 *
+	 * The candidates are the 0 end's enemy, which its own search bounds, and the `UCataclysmMinionThreat::Scored` entries
+	 * with the most threat and the current target, each alive, hostile, and within `ReachCm` of the player or, while the
+	 * player does not travel, within the minion's own notice of the minion: a minion does not ignore an enemy beside it
+	 * because its player is far away (the coordinating session's judgement, 2026-12-09). The current target's score is
+	 * multiplied by `UCataclysmMinionThreat::Stickiness`. Null with no candidate.
 	 *
 	 * @param Player  the player whose table it reads, from `UCataclysmMinionThreat::PlayerSideOf`
 	 * @param ReachCm how far from the player a candidate may be: `LeashResumeCm` while the player travels, the
@@ -1321,6 +1340,15 @@ private:
 	 */
 	AActor* ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player, float ReachCm,
 						   bool bPlayerTravels) const;
+
+	/** Why the last choice fell as it did, for `NoteTheChoice`. Null for a reason that line has no word for. */
+	mutable const TCHAR* ChosenBecause = nullptr;
+
+	/**
+	 * One `UCataclysmMinionThreat::ChoiceLogPrefix` line when a follower of a player that walks takes another target than
+	 * `CurrentTarget`, so a play log can be measured (2027-01-01). Asked before `CurrentTarget` is set.
+	 */
+	void NoteTheChoice(const ACataclysmCharacterBase& Driven, const AActor* Target) const;
 
 	/**
 	 * Roam, or stand still if this character does not roam.

@@ -118,8 +118,8 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 		return ECataclysmFloorLayout::Arena;
 	}
 
-	// THE VOID'S TOWN, WAR'S FIELD AND DEMONIC'S ISLANDS, for a dungeon marked as one. Two in three of the Void's and of Demonic's
-	// ordinary dungeons are (`FCataclysmDungeon::PlaceItIsMadeAs`); War's are not until its field has its own look.
+	// THE VOID'S TOWN, WAR'S FIELD AND DEMONIC'S ISLANDS, for a dungeon marked as one. Two in three of the ordinary dungeons
+	// of each of the three are (`FCataclysmDungeon::PlaceItIsMadeAs`).
 	if (Dungeon.Place == ECataclysmDungeonPlace::VoidTown)
 	{
 		return ECataclysmFloorLayout::VoidTown;

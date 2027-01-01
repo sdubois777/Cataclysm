@@ -136,11 +136,11 @@ namespace CataclysmVoidFilm
 		}
 
 		/** The user runs a curve round two enemies and uses one skill on them, or strikes again every so many seconds. */
-		void AddRun(const TCHAR* Name, float Seconds, ESlot Slot, float AgainSeconds = 0.0f)
+		void AddRun(const TCHAR* Name, float Seconds, ESlot Slot, float AgainSeconds = 0.0f, const TCHAR* Wears = nullptr, float KeySeconds = HeldSeconds)
 		{
 			Add(Name, Seconds, FAt(-420.0, -420.0), FAt(0.0, 100.0), {FStand{FAt(-60.0, 60.0), -90.0f}, Dark(110.0, 170.0, -90.0f)},
 				{FAct{0.05f, ESlot::None, FAt(4000.0, -420.0), 1.0f}, FAct{1.05f, ESlot::None, FAt(4000.0, 3600.0), 0.8f}, FAct{1.85f, ESlot::None, FAt(380.0, 4000.0), 0.9f},
-				 FAct{0.6f, Slot, FAt(0.0, 110.0)}});
+				 FAct{0.6f, Slot, FAt(0.0, 110.0), 0.0f, KeySeconds}}, Wears);
 			for (float At = 0.6f + AgainSeconds; AgainSeconds > 0.0f && At < Seconds - 0.8f; At += AgainSeconds)
 			{
 				All.Last().Acts.Add(FAct{At, Slot, FAt(0.0, 110.0)});
@@ -179,16 +179,24 @@ namespace CataclysmVoidFilm
 		To.Add(TEXT("swallow_lives"), 3.0f, FAt(0.0, -80.0), FAt(0.0, 100.0), {Dark(0.0, 90.0, -90.0f)},
 			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 90.0)}});
 		// WITH A SKILL ENCHANTMENT WORN.
-		To.Add(TEXT("worn_beckon_drags"), 4.6f, FAt(0.0, -220.0), FAt(0.0, 150.0), {Dark(0.0, 160.0, -90.0f), FStand{FAt(230.0, 200.0), -90.0f}},
-			   {FAct{PressSeconds, ESlot::Heavy, FAt(230.0, 200.0)}, FAct{2.2f, ESlot::Heavy, FAt(0.0, 160.0)}},
+		// THE KEY IS PRESSED AT THE NEAREST. First that is the small one, which is splintered and then walks away; the soldier comes nearer meanwhile, and as it is
+		// taken the small one is dragged after it from nearly six metres away.
+		To.Add(TEXT("worn_beckon_drags"), 4.6f, FAt(0.0, -220.0), FAt(0.0, 150.0), {FStand{FAt(0.0, 160.0), -90.0f}, Dark(190.0, 400.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 160.0)}, FAct{2.4f, ESlot::Heavy, FAt(70.0, 160.0)}},
 			   TEXT("Positive_Beckon_also_drags_every_splintered_enemy_within"));
+		To.All.Last().Happens.Add({1.0f, FHappens::EKind::WalksTo, 0, 1.2f, FAt(-150.0, 330.0)});
+		To.All.Last().Happens.Add({1.6f, FHappens::EKind::WalksTo, 1, 0.7f, FAt(70.0, 160.0)});
 		To.Add(TEXT("worn_beckon_throws"), 3.4f, FAt(0.0, -200.0), FAt(0.0, 150.0), {Dark(0.0, -70.0, -90.0f), FStand{FAt(20.0, 280.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 260.0)}}, TEXT("Positive_Used_on_an_enemy_within_2_meters_of_you_Beckon"));
-		To.Add(TEXT("worn_rip_away"), 5.0f, FAt(0.0, -80.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 80.0), -90.0f}, Dark(180.0, 160.0, 180.0f)},
+		To.Add(TEXT("worn_rip_away"), 5.0f, FAt(0.0, -80.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 80.0), -135.0f}, Dark(-190.0, 110.0, 0.0f)},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 80.0)}}, TEXT("Positive_Rip_Away_tears_out_an_eye_the_enemy_goes_mad_fo"));
-		To.Add(TEXT("worn_appetite"), 4.0f, FAt(0.0, -110.0), FAt(0.0, 100.0), {Weak(0.0, 20.0, -90.0f, 60.0f), Dark(220.0, 130.0, 180.0f)},
-			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}, FAct{2.6f, ESlot::BasicAttack}},
+		// ITS FACE HALF TO THE CAMERA, and as the eye is in the hand it turns on the one beside it, which stands on the camera's side.
+		To.All.Last().Happens.Add({1.7f, FHappens::EKind::WalksTo, 0, 1.0f, FAt(-50.0, 88.0)});
+		To.Add(TEXT("worn_appetite"), 4.0f, FAt(0.0, -110.0), FAt(0.0, 100.0), {FStand{FAt(0.0, 20.0), -90.0f}, Dark(190.0, 90.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::BasicAttack}},
 			   TEXT("Positive_When_Appetite_kills_an_enemy_the_health_it_stil"));
+		// A TWENTIETH OF ITS HEALTH AND NOT ONE POINT: the blow has to leave it alive and below a tenth, or the blow has killed it, Appetite has not, and nothing goes on.
+		To.All.Last().Happens.Add({1.3f, FHappens::EKind::HasLeft, 0, 0.05f});
 		To.Add(TEXT("worn_pounce"), 5.0f, FAt(0.0, -450.0), FAt(0.0, 100.0),
 			   {FStand{FAt(0.0, -60.0), -90.0f}, Dark(330.0, 230.0, 180.0f), FStand{FAt(-120.0, 560.0), -90.0f}},
 			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, -80.0)}}, TEXT("Positive_After_landing_Pounce_leaps_on_to_the_nearest_en"));
@@ -299,6 +307,72 @@ namespace CataclysmVoidFilm
 		To.Add(TEXT("turns_shard_rain"), 5.0f, FAt(0.0, -200.0), FAt(0.0, 200.0), {FStand{FAt(-60.0, 260.0), -90.0f}, Dark(150.0, 220.0, -90.0f)},
 			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0)}});
 		To.All.Last().Happens.Add({0.75f, FHappens::EKind::TurnsOnce, INDEX_NONE, 2.0f});
+		// WITH A SKILL ENCHANTMENT WORN, each named after what it changes, and after it THE SAME WITHOUT (`plain_`), to be laid beside it.
+		const auto AndPlain = [&To](const TCHAR* Name)
+		{
+			FTake Same = To.All.Last();
+			Same.Name = Name;
+			Same.Wears = nullptr;
+			To.All.Add(MoveTemp(Same));
+		};
+		const TCHAR* const Follows = TEXT("Positive_Gravity_Well_follows_your_aim_at_3_meters_a_seco");
+		const TCHAR* const Holds = TEXT("Positive_For_4_seconds_an_enemy_that_gets_more_than_6_me");
+		const TCHAR* const Gathers = TEXT("Positive_Hold_Shard_Rain_and_its_shards_gather_around_you");
+		To.Add(TEXT("worn_closes"), 7.6f, FAt(0.0, -450.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-150.0, 170.0), 0.0f}, Dark(160.0, 190.0, 180.0f), FStand{FAt(30.0, 330.0), -90.0f}, Dark(440.0, 330.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 120.0)}}, TEXT("Positive_When_Gravity_Well_ends_it_closes_every_enemy_w"));
+		LooksBeside(420.0);
+		AndPlain(TEXT("plain_closes"));
+		// THE CURSOR GOES THERE AND BACK, and the well after it.
+		To.Add(TEXT("worn_follows"), 6.9f, FAt(0.0, -450.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-420.0, 330.0), 0.0f}, Dark(330.0, 420.0, 180.0f), FStand{FAt(120.0, 60.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(-380.0, 60.0)}, FAct{1.2f, ESlot::None, FAt(420.0, 140.0)}, FAct{4.2f, ESlot::None, FAt(0.0, 560.0)}}, Follows);
+		LooksBeside(480.0);
+		AndPlain(TEXT("plain_follows"));
+		// THE NEAREST STANDS WHERE THE BALL LANDS: the key of the heavy attack is pressed at it. The others stand beyond the blow and within the drag.
+		To.Add(TEXT("worn_drags_first"), 3.8f, FAt(0.0, -500.0), FAt(0.0, 100.0),
+			   {FStand{FAt(10.0, 80.0), -90.0f}, Dark(-430.0, 180.0, 0.0f), FStand{FAt(390.0, 330.0), 180.0f}, Dark(-60.0, 540.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(10.0, 80.0)}}, TEXT("Positive_Crush_first_drags_every_enemy_within_5_meters_to"));
+		LooksBeside(480.0);
+		AndPlain(TEXT("plain_drags_first"));
+		To.Add(TEXT("worn_into_the_well"), 4.6f, FAt(0.0, -500.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-40.0, -60.0), -90.0f}, Dark(-400.0, 260.0, 0.0f), FStand{FAt(410.0, 240.0), 180.0f}, Dark(40.0, 500.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 120.0)}, FAct{1.5f, ESlot::Heavy, FAt(0.0, 60.0)}}, TEXT("Positive_A_Crush_that_lands_in_your_Gravity_Well_strikes"));
+		LooksBeside(480.0);
+		AndPlain(TEXT("plain_into_the_well"));
+		To.Add(TEXT("worn_stays"), 6.8f, FAt(0.0, -600.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-420.0, 180.0), 0.0f}, Dark(430.0, 60.0, 180.0f), FStand{FAt(160.0, 540.0), -90.0f}, Dark(-200.0, -160.0, 45.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 120.0)}}, Holds);
+		To.All.Last().Happens.Add({2.0f, FHappens::EKind::WalksTo, 0, 1.4f, FAt(-900.0, 220.0)});
+		To.All.Last().Happens.Add({3.0f, FHappens::EKind::WalksTo, 1, 1.4f, FAt(900.0, 20.0)});
+		LooksBeside(560.0);
+		AndPlain(TEXT("plain_stays"));
+		To.Add(TEXT("worn_places"), 3.6f, FAt(0.0, -450.0), FAt(0.0, 100.0),
+			   {FStand{FAt(230.0, -380.0), 180.0f}, FStand{FAt(-220.0, -420.0), 0.0f}, Dark(260.0, 420.0, 180.0f), Dark(-230.0, 480.0, -45.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 420.0)}}, TEXT("Positive_Fold_Space_changes_the_two_places_enemies_withi"));
+		LooksBeside(-380.0);
+		AndPlain(TEXT("plain_places"));
+		To.Add(TEXT("worn_flies_on"), 5.0f, FAt(0.0, -350.0), FAt(0.0, 100.0),
+			   {Weak(-90.0, 80.0, -90.0f, 1.0f), Weak(260.0, 290.0, 180.0f, 1.0f), Dark(-170.0, 480.0, -60.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 100.0)}}, TEXT("Positive_A_shard_that_kills_an_enemy_flies_on_to_the_near"));
+		LooksBeside(450.0);
+		To.All.Last().CameraCm = 800.0f;
+		AndPlain(TEXT("plain_flies_on"));
+		To.Add(TEXT("worn_gathers"), 5.2f, FAt(0.0, -300.0), FAt(0.0, 100.0), {FStand{FAt(-60.0, 260.0), -90.0f}, Dark(150.0, 330.0, -90.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 250.0), 0.0f, 2.6f}}, Gathers);
+		LooksBeside(200.0);
+		To.All.Last().CameraCm = 700.0f;
+		AndPlain(TEXT("plain_gathers"));
+		// AND RUNNING, for the three that stay or come along.
+		To.AddRun(TEXT("worn_runs_follows"), 6.2f, ESlot::Support, 0.0f, Follows);
+		To.All.Last().Acts.Add(FAct{1.6f, ESlot::None, FAt(-350.0, 420.0)});
+		To.All.Last().Acts.Add(FAct{3.6f, ESlot::None, FAt(300.0, 300.0)});
+		AndPlain(TEXT("plain_runs_follows"));
+		To.AddRun(TEXT("worn_runs_stays"), 6.2f, ESlot::Ultimate, 0.0f, Holds);
+		To.All.Last().Happens.Add({2.4f, FHappens::EKind::WalksTo, 0, 1.4f, FAt(-900.0, 220.0)});
+		AndPlain(TEXT("plain_runs_stays"));
+		To.AddRun(TEXT("worn_runs_gathers"), 5.2f, ESlot::Special, 0.0f, Gathers, 2.0f);
+		AndPlain(TEXT("plain_runs_gathers"));
 		To.AddSizes(TEXT("crush"), 2.6f, ESlot::Heavy, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 220.0);
 		To.AddSizes(TEXT("gravity_well"), 3.0f, ESlot::Support, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 420.0);
 		To.AddSizes(TEXT("no_way_out"), 2.6f, ESlot::Ultimate, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 850.0);

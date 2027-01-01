@@ -21,18 +21,19 @@ pieces themselves, so it cannot tell another story than they do; `tools/tests/te
 
 from __future__ import annotations
 
-import json
 import pathlib
 import sys
 
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import piece_export as files  # noqa: E402
 import void_piece_chapel as chapel  # noqa: E402
 import void_piece_city as city  # noqa: E402
 import void_piece_houses as houses  # noqa: E402
 import void_piece_living as living  # noqa: E402
 import void_piece_things as things  # noqa: E402
+from piece_export import to_the_game  # noqa: E402
 from void_piece_atlas import SIZE  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -184,25 +185,15 @@ def told(name) -> dict:
 
 def table(known=None) -> str:
     """The rows as C++ reads them."""
-    def f(v):
-        return f"{v:.1f}f"
-
     lines = ["// MADE BY tools/models/void_town_export.py table, FROM THE PIECES THEMSELVES. Change a piece there and make this again; do not write here."]
     for name in CATALOGUE:
         one = (known or {}).get(name) or told(name)
-        stops = ", ".join("{FVector2D(" + f"{b[0]:.1f}, {b[1]:.1f}" + "), FVector2D(" + f"{b[2]:.1f}, {b[3]:.1f}" + f"), {f(b[4])}, {f(b[5])}" + "}" for b in one["boxes"])
-        lengths = ", ".join("{FVector2D(" + f"{b[0]:.1f}, {b[1]:.1f}" + "), FVector2D(" + f"{b[2]:.1f}, {b[3]:.1f}" + f"), {f(b[4])}, {f(b[5])}, {f(b[6])}" + "}" for b in one["parts"])
-        lo, hi = (", ".join(f"{v:.1f}" for v in one[k]) for k in ("low", "high"))
-        lines.append("{" + f'TEXT("{name}"), ECataclysmTownPieceKind::{one["kind"]}, ECataclysmTownPieceLook::{one["look"]}, FIntPoint({one["cells"][0]}, {one["cells"][1]}), FVector({lo}), FVector({hi}), {{{stops}}}, {one["triangles"]}, {{{lengths}}}' + "},")
+        lengths = ", ".join("{FVector2D(" + f"{b[0]:.1f}, {b[1]:.1f}" + "), FVector2D(" + f"{b[2]:.1f}, {b[3]:.1f}" + f"), {b[4]:.1f}f, {b[5]:.1f}f, {b[6]:.1f}f" + "}" for b in one["parts"])
+        lines.append("{" + f'TEXT("{name}"), ECataclysmTownPieceKind::{one["kind"]}, ECataclysmTownPieceLook::{one["look"]}, {files.measures(one)}, {one["triangles"]}, {{{lengths}}}' + "},")
     return "\n".join(lines) + "\n"
 
 
 # the files -----------------------------------------------------------------------------------------------------------------------
-
-
-def to_the_game(v):
-    """A place or a direction of the piece in the game's axes."""
-    return np.asarray(v)[..., [1, 0, 2]]
 
 
 def kept(name) -> dict:
@@ -256,59 +247,12 @@ def seen_by_the_game(file: dict, open_=1.0, player=None, sway=0.0, now=0.0):
     return out
 
 
-def mesh_of(name, file):
-    import bpy
-
-    corners, faces = file["corners"], file["faces"]
-    mesh = bpy.data.meshes.new(name)
-    mesh.materials.append(bpy.data.materials.new("void_" + look_of(name)))
-    mesh.vertices.add(len(corners))
-    # THE GAME'S X IS THE PIECE'S Y. Blender's -Y is the game's +Y, so the piece is turned a quarter here and not mirrored.
-    mesh.vertices.foreach_set("co", np.c_[corners[:, 1], -corners[:, 0], corners[:, 2]].astype(np.float32).ravel())
-    mesh.loops.add(faces.size)
-    mesh.loops.foreach_set("vertex_index", faces.astype(np.int32).ravel())
-    mesh.polygons.add(len(faces))
-    mesh.polygons.foreach_set("loop_start", np.arange(len(faces), dtype=np.int32) * 4)
-    for number, place in enumerate(file["places"]):
-        mesh.uv_layers.new(name=f"UV{number}").uv.foreach_set("vector", place.astype(np.float32).ravel())
-    mesh.color_attributes.new("Col", "FLOAT_COLOR", "CORNER").data.foreach_set("color", file["color"][faces.ravel()].astype(np.float32).ravel())
-    mesh.update(calc_edges=True)
-    mesh.validate()
-    mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
-    if name not in living.CATALOGUE and name not in things.OF_LIVING:
-        mesh.set_sharp_from_angle(angle=np.radians(SHARP_THING if name in things.CATALOGUE else SHARP))
-    return mesh
-
-
 def export(folder, only=()):
-    import bpy
+    def sharp(name):
+        return None if name in living.CATALOGUE or name in things.OF_LIVING else SHARP_THING if name in things.CATALOGUE else SHARP
 
-    record = folder / "void_pieces.json"
-    known = json.loads(record.read_text()) if only and record.exists() else {}
-    for name in only or CATALOGUE:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.context.scene.unit_settings.scale_length = 0.01
-        body = bpy.data.objects.new(name, mesh_of(name, kept(name)))
-        bpy.context.scene.collection.objects.link(body)
-        body.select_set(True)
-        bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"}, bake_anim=False, mesh_smooth_type="EDGE", axis_forward="-Z", axis_up="Y", colors_type="LINEAR")
-        known[name] = told(name)
-        if len(body.data.polygons) * 2 != known[name]["triangles"]:
-            raise RuntimeError(f"{name}: Blender kept {len(body.data.polygons)} of {known[name]['triangles'] // 2} faces")
-        print("VOID PIECE file", name, known[name]["triangles"], "triangles", flush=True)
-    record.write_text(json.dumps(known, indent=1))
-    print(f"VOID PIECES: wrote {len(only or CATALOGUE)} of {len(CATALOGUE)} to {folder}; {sum(v['triangles'] for v in known.values()):,} triangles")
+    files.export(folder, "void_pieces.json", "VOID PIECE", CATALOGUE, only, kept, told, lambda name: ["void_" + look_of(name)], sharp)
 
 
 if __name__ == "__main__":
-    given = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
-    if given == ["table"]:
-        TABLE.write_text(table(), encoding="utf-8", newline="\n")
-        print(f"wrote {len(CATALOGUE)} rows to {TABLE}")
-    elif given:
-        target = pathlib.Path(given[0])
-        target.mkdir(parents=True, exist_ok=True)
-        export(target, tuple(given[1:]))
-    else:
-        print(__doc__)
-        sys.exit(2)
+    files.command(sys.argv, __doc__, CATALOGUE, TABLE, table, export)

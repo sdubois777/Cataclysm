@@ -27,7 +27,7 @@ CARDS = {
     "bones before a warning": (0.6, 1.2, ("bones_dissolved",)),
     "rime": (2.3, 3.2, ("rime_pale", "rime_dark")),
     "rime to the ankles": (2.3, 3.2, ("rime_ankles",)),
-    "linen": (4.8, 5.6, ("linen_pale", "linen_dark")),
+    "ash": (4.8, 5.6, ("ash_pale", "ash_dark")),
     "rot": (7.0, 7.8, ("rot_pale", "rot_dark")),
     "poison": (9.5, 10.2, ("poison_pale", "poison_dark")),
     "blood": (12.0, 12.7, ("blood_pale", "blood_dark")),

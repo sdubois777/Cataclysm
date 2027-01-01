@@ -208,6 +208,34 @@ CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookMovesTest, "Cataclysm.ModelLook.ItM
 	return true;
 }
 
+CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookDrawnInTest, "Cataclysm.ModelLook.ItIsDrawnInSlowlyAtFirstAndStaysWhereItWasDrawnTo")
+{
+	using namespace CataclysmModelLookTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* User = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	const FVector Begins(100.0, 0.0, 90.0);
+	const FVector There(500.0, 200.0, 190.0);
+	FCataclysmModelPiece Pieces[] = {Piece(Begins), Piece(Begins + FVector(0.0, 30.0, 0.0))};
+	ACataclysmModelLook* Look = ACataclysmModelLook::Show(*User, Pieces);
+	if (!TestNotNull(TEXT("it is shown"), Look))
+	{
+		return false;
+	}
+	const TArray<float> Before = ToldOf(*Look);
+	Look->DrawInTo(There, /*AfterSeconds=*/0.3f, /*WithinSeconds=*/1.0f);
+	CataclysmTestWorld::RunClock(World, 0.25f);
+	TestEqual(TEXT("it waits first"), PlaceOf(*Look), Begins, 0.1f);
+	CataclysmTestWorld::RunClock(World, 0.55f);
+	const double Share = FVector::Dist(PlaceOf(*Look), Begins) / FVector::Dist(There, Begins);
+	TestTrue(*FString::Printf(TEXT("**HALF THE TIME, A QUARTER OF THE WAY** (%.2f)"), Share), Share > 0.18 && Share < 0.33);
+	CataclysmTestWorld::RunClock(World, 0.7f);
+	TestEqual(TEXT("it is there and stays"), PlaceOf(*Look), There, 0.1f);
+	TestEqual(TEXT("and the others went with the first"), PlaceOf(*Look, 1), There + FVector(0.0, 30.0, 0.0), 0.1f);
+	TestTrue(TEXT("NOTHING OPENS AGAIN"), ToldOf(*Look) == Before);
+	return true;
+}
+
 CATACLYSM_MODEL_LOOK_TEST(FCataclysmModelLookGrowsTest, "Cataclysm.ModelLook.ItGrowsWithoutOpeningAgain")
 {
 	using namespace CataclysmModelLookTest;

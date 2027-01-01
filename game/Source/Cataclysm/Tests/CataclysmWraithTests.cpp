@@ -6,6 +6,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -25,6 +26,8 @@
 #include "Engine/World.h"
 #include "GameplayTagsManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -84,6 +87,37 @@ namespace CataclysmWraithTest
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, \
 		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
 	bool TestClass::RunTest(const FString& Parameters)
+
+CATACLYSM_WRAITH_TEST(FCataclysmWraithHelmLayersTest, "Cataclysm.Wraith.WhatLiesOnItsBodyLiesOnItsHelmAndItsOutlineComesBack")
+{
+	using namespace CataclysmWraithTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmWraithCharacter* Wraith = SpawnWraith(World, FVector::ZeroVector);
+	UMaterialInterface* const Any = UMaterial::GetDefaultMaterial(MD_Surface);
+	if (!TestNotNull(TEXT("a Wraith"), Wraith) || !TestNotNull(TEXT("a material"), Any))
+	{
+		return false;
+	}
+	// AS THE REAPER'S LOOK PUTS ITS OUTLINE ON ALL THREE.
+	UMaterialInterface* const Outline = UMaterialInstanceDynamic::Create(Any, Wraith);
+	Wraith->GetMesh()->SetOverlayMaterial(Outline);
+	Wraith->Helm->SetOverlayMaterial(Outline);
+	Wraith->Scythe->SetOverlayMaterial(Outline);
+	const FName Why(TEXT("Test"));
+	UCataclysmBodyLayers::PutOn(*Wraith->GetMesh(), *Any, Why);
+	const UMaterialInterface* const Laid = Wraith->GetMesh()->GetOverlayMaterial();
+	TestTrue(TEXT("**what is laid on its body lies on its helm**"), Laid && Laid != Outline && Wraith->Helm->GetOverlayMaterial() == Laid);
+	TestTrue(TEXT("its scythe is no part of its body"), Wraith->Scythe->GetOverlayMaterial() == Outline);
+	UCataclysmBodyLayers::TakeOff(*Wraith->GetMesh(), Why);
+	TestTrue(TEXT("**AND THE HELM HAS ITS OUTLINE AGAIN**, as the body has"),
+			 Wraith->GetMesh()->GetOverlayMaterial() == Outline && Wraith->Helm->GetOverlayMaterial() == Outline);
+	return true;
+}
 
 CATACLYSM_WRAITH_TEST(FCataclysmWraithProfileTest, "Cataclysm.Wraith.ItCarriesItsDesignedProfile")
 {

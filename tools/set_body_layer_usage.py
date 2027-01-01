@@ -24,7 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_effect_materials as fx  # noqa: E402
 
 LAID_ON_BODIES = (
-    "/Game/Effects/Materials/M_Death_Body",
+    "/Game/Effects/Materials/M_Death_Body", "/Game/Effects/Materials/M_Death_Shroud",
     "/Game/Effects/Materials/M_Death_Soul",
     "/Game/Effects/Materials/M_Death_Bare",
     "/Game/Effects/Materials/M_Void_Slime",

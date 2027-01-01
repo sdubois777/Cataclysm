@@ -6,6 +6,9 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "CataclysmMinionThreat.generated.h"
 
+class ACataclysmCharacterBase;
+class ACataclysmEnemyController;
+
 /** Which of a player's two threat values a deed raises. */
 enum class ECataclysmThreatAgainst : uint8
 {
@@ -94,8 +97,8 @@ private:
 };
 
 /**
- * EVERY PLAYER'S MINION THREAT TABLE in this world, and what feeds it. Slice M1 of the minion threat build: the table
- * only. Nothing here changes what any minion attacks; slice M2 reads it.
+ * EVERY PLAYER'S MINION THREAT TABLE in this world and what feeds it, the enemies that hit the player, and how many
+ * minions go for one enemy. `ACataclysmEnemyController::ChooseFromWhatIsThere` and its `ChooseByThreat` read them.
  *
  * WHAT BUILDS THREAT, each a play-test value the coordinating session ruled on 2026-12-09:
  *
@@ -160,26 +163,60 @@ public:
 	static constexpr int32 Scored = 16;
 
 	/**
-	 * AN ENEMY THAT HITS THE PLAYER BECOMES THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING.
-	 * The owner, 2026-12-18: "if an enemy hits you they instantly come back to kill it", ruled by the coordinating session
-	 * the same day. How long an enemy's last blow on the player keeps it the minions' target. A blow counts landed, blocked or
-	 * evaded, as the table counts it; a tick of damage over time does not.
+	 * EVERY ENEMY THAT HIT THE PLAYER IS ANSWERED BY ITS NEAREST FEW (2027-01-01). The owner, 2026-12-18: "if an enemy
+	 * hits you they instantly come back to kill it". How long an enemy's last blow on the player counts. A blow counts
+	 * landed, blocked or evaded, as the table counts it; a tick of damage over time does not.
 	 */
 	static constexpr float RetaliationSeconds = 4.0f;
 
 	/** The same, for a player holding Guard the Master (`DoubleThreatStat`), which the ruling lengthens to 8 seconds. */
 	static constexpr float GuardTheMasterRetaliationSeconds = 8.0f;
 
-	/** What each switch of the minions' retaliation target writes to the log, so a play log can be measured. */
-	static const TCHAR* RetaliationLogPrefix;
+	/** How many enemies that hit one player are remembered at once; the one whose blow is oldest goes. A judgement. */
+	static constexpr int32 MostRetaliators = 8;
 
 	/**
-	 * The enemy every minion `Player` commands attacks because it hit `Player`, or null. ONE AT A TIME: the enemy taken
-	 * stays the target while it lives, is within the leash's break distance of the player and has hit the player within
-	 * `RetaliationSecondsFor`. When it dies or goes quiet, the enemy other than it that hit the player most recently takes
-	 * over, if that blow is within the window too. Writes a `RetaliationLogPrefix` line at each switch.
+	 * The enemy `Minion` attacks because it hit `Player`, or null (2027-01-01). Of every enemy that hit the player within
+	 * `RetaliationSecondsFor`, lives, stands within the leash's break distance of the player, and is not full for this
+	 * minion (`IsFullFor`): the one it has already (`Current`), or the nearest to ITSELF. Null when each of them has its
+	 * few: the minion is not needed there.
+	 *
+	 * @param MayTake what else the caller asks of one before it is taken
 	 */
-	AActor* RetaliationTargetFor(const AActor* Player);
+	AActor* RetaliationTargetFor(const AActor* Player, const ACataclysmCharacterBase* Minion, const AActor* Current,
+								 TFunctionRef<bool(const AActor*)> MayTake) const;
+
+	// ---- Places: only as many minions go for one enemy as it takes. 2027-01-01 ---------------------------------------
+	//
+	// The owner, from play: "they move in a herd and they all attack the same thing at all times". In their log of that
+	// day 80% of the minions that struck in one second struck one and the same enemy. The numbers are the coordinating
+	// session's judgements: no game was found that publishes how its minions spread over enemies.
+
+	/** What each change of a minion's target writes to the log, so a play log can be measured. */
+	static const TCHAR* ChoiceLogPrefix;
+
+	static constexpr int32 PlacesRoundACommon = 3;
+	static constexpr int32 PlacesRoundAnElite = 4;
+	static constexpr int32 PlacesRoundALegendary = 6;
+	static constexpr int32 PlacesRoundAHerald = 9;
+	/** A Boss, a Cataclysm arena's boss, and whatever is no enemy creature with a rank. */
+	static constexpr int32 NoLimitOfPlaces = MAX_int32;
+
+	/** A minion counts as this much nearer to the enemy it has already, so that two do not trade a place to and fro. */
+	static constexpr float NearerToItsOwnCm = 200.0f;
+
+	/** How many minions of one player go for `Enemy`: by its rank. */
+	static int32 PlacesRound(const AActor* Enemy);
+
+	/**
+	 * Whether `Enemy` is FULL for `Minion`: at least `PlacesRound` other followers of `Player` that walk have it as their
+	 * target and stand nearer to it. So the nearest few take it, in whatever order they think. NEVER FULL FOR ONE IT
+	 * THREATENS: a minion may always fight what strikes it (its own table, above `DropBelow`).
+	 */
+	bool IsFullFor(const ACataclysmCharacterBase* Minion, const AActor* Player, const AActor* Enemy) const;
+
+	/** How many followers of `Player` that walk have `Enemy` as their target, `Except` not counted. */
+	int32 HowManyGoFor(const AActor* Enemy, const AActor* Player, const AActor* Except = nullptr) const;
 
 	/** `RetaliationSeconds`, or `GuardTheMasterRetaliationSeconds` for a player holding Guard the Master. */
 	static float RetaliationSecondsFor(const AActor* Player);
@@ -279,24 +316,37 @@ private:
 	/** Seconds gathered toward the next nearness pass. */
 	float SinceNearnessPass = 0.0f;
 
-	/** One player's record for `RetaliationTargetFor`. */
+	/** One player's record for `RetaliationTargetFor`: each enemy that hit it and when it last did, at most `MostRetaliators`. */
 	struct FRetaliation
 	{
-		/** The enemy the minions take, and when it last hit the player. */
-		TWeakObjectPtr<AActor> Target;
-		double TargetHitSeconds = 0.0;
-
-		/** The enemy other than `Target` that hit the player most recently, and when. */
-		TWeakObjectPtr<AActor> Latest;
-		double LatestHitSeconds = 0.0;
+		struct FHit
+		{
+			TWeakObjectPtr<AActor> Enemy;
+			double Seconds = 0.0;
+		};
+		TArray<FHit> Hits;
 	};
-
 	/** Each player's retaliation record, by player. */
 	TMap<TWeakObjectPtr<AActor>, FRetaliation> Retaliations;
 
-	/** `Who` when it is alive, hit `Player` within the window at `HitSeconds`, and stands within reach; else null. */
-	AActor* StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds, const AActor* Player) const;
+	/** `Who` when it is alive, hit `Player` at `HitSeconds`, no longer ago than `Window`, and stands within reach; else null. */
+	AActor* StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds, const AActor* Player,
+								   double Window) const;
 
-	/** Make `Enemy` the minions' target for `Record`, and write the `RetaliationLogPrefix` line. */
-	void TakeAsRetaliationTarget(FRetaliation& Record, AActor* Enemy, double HitSeconds, const AActor* Player) const;
+	/** One follower that walks: a minion or thrall, a thrall's own creatures among them, and the brain that has its target. */
+	struct FFollower
+	{
+		TWeakObjectPtr<const ACataclysmCharacterBase> Body;
+		TWeakObjectPtr<const ACataclysmEnemyController> Brain;
+	};
+
+	/**
+	 * `Player`'s living followers that walk. ONE WALK OF THE LEVEL'S CHARACTERS FOR ALL PLAYERS AND A WHOLE FRAME, made
+	 * again when the target lists are (`UCataclysmTargetCandidates::PresentLists`). Whom each goes for is read live.
+	 */
+	const TArray<FFollower>& FollowersOf(const AActor* Player) const;
+
+	/** What `FollowersOf` keeps, and the build of the target lists it belongs to. */
+	mutable TMap<TWeakObjectPtr<const AActor>, TArray<FFollower>> Followers;
+	mutable int32 FollowersBuiltAt = INDEX_NONE;
 };

@@ -125,6 +125,13 @@ namespace CataclysmDeathFilm
 			   {FStand{FAt(170.0, 60.0), 180.0f}, Dark(-200.0, 130.0, 0.0f), FStand{FAt(60.0, -300.0), 90.0f}},
 			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{1.4f, ESlot::None, FAt(0.0, 4000.0), 0.5f},
 				FAct{2.4f, ESlot::BasicAttack}, FAct{3.2f, ESlot::None, FAt(0.0, -4000.0), 0.5f}});
+		// ITS LINEN ALONE, for pictures of it: wound, seen from every side as the player turns once, then three seconds of running in a circle, and its fall.
+		To.Add(TEXT("grave_shroud_worn"), 7.6f, FAt(0.0, -60.0), FAt(0.0, 200.0), {FStand{FAt(0.0, 900.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{3.1f, ESlot::None, FAt(4000.0, 0.0), 0.5f},
+				FAct{3.6f, ESlot::None, FAt(2000.0, 3464.0), 0.5f}, FAct{4.1f, ESlot::None, FAt(-2000.0, 3464.0), 0.5f},
+				FAct{4.6f, ESlot::None, FAt(-4000.0, 0.0), 0.5f}, FAct{5.1f, ESlot::None, FAt(-2000.0, -3464.0), 0.5f},
+				FAct{5.6f, ESlot::None, FAt(2000.0, -3464.0), 0.5f}});
+		To.All.Last().Happens.Add({1.2f, FHappens::EKind::TurnsOnce, INDEX_NONE, 1.8f});
 		To.Add(TEXT("reaping_hour"), 3.4f, FAt(0.0, 0.0), FAt(0.0, 250.0),
 			   {FStand{FAt(0.0, 190.0), -90.0f}, Dark(170.0, -160.0, 180.0f), FStand{FAt(-220.0, 120.0), 0.0f}, Dark(-120.0, -280.0, 0.0f),
 				FStand{FAt(260.0, 300.0), 180.0f}, Dark(40.0, 620.0, -90.0f)},

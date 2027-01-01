@@ -17,7 +17,8 @@ import skill_film  # noqa: E402
 SCENES = (ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmVoidFilm.cpp").read_text(encoding="utf-8")
 LISTS = sorted((ROOT / "tools" / "skill_films").glob("void_*.json"))
 #: The skills whose skill enchantments the scenes show worn, one scene for each.
-SKILLS = ("Beckon", "Rip Away", "Appetite", "Pounce", "Swallow", "Crack Together", "Snatch", "Dragged Under", "Grasping Dark", "Many Arms", "Feeding Dark")
+SKILLS = ("Beckon", "Rip Away", "Appetite", "Pounce", "Swallow", "Crack Together", "Snatch", "Dragged Under", "Grasping Dark", "Many Arms", "Feeding Dark",
+          "Gravity Well", "(?<!Molten )Crush", "No Way Out", "Fold Space", "Shard Rain", "A shard that kills")
 
 
 def scenes_of(what: str) -> dict[str, float]:
@@ -45,7 +46,7 @@ def test_every_skill_enchantment_of_these_skills_is_worn_in_a_scene_of_its_own()
     worn = re.findall(r'TEXT\("(Positive_\w+)"\)', SCENES)
     assert len(worn) == len(set(worn)) and set(worn) <= set(there)
     theirs = {name for name, effect in there.items() if any(re.search(rf"\b{skill}\b", effect) for skill in SKILLS)}
-    assert len(theirs) == 16 and theirs == {name for name in worn if "converted_into" not in name}
+    assert len(theirs) == 24 and theirs == {name for name in worn if "converted_into" not in name}
 
 
 def test_the_film_shows_every_skill_of_both_weapons_and_the_aura():

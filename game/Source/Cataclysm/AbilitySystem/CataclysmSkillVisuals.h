@@ -263,6 +263,14 @@ enum class ECataclysmVisualMoment : uint8
 	StakesBreakOut,
 	/** Along the way a machine is dragged over the floor to its player, from where it stood, as its rope goes taut (Iron Fortress). `Dragged` is an enemy's. */
 	MachineDragged,
+	// AND WHAT THE SKILL ENCHANTMENTS OF THE VOID'S STAFF NEEDED, 2027-01-01.
+	/** Behind ground that follows its user's aim, from where its middle was to where it is by now, each time it has come `DrawnEveryCm` farther
+	 *  (`ACataclysmGroundZone::FollowTheAimAt`). */
+	Follows,
+	/** At each of two places whose enemies change places, toward the other one, as far as it takes them from there (Fold Space). */
+	ChangesPlaces,
+	/** On the user, each time one more throw is held back until the key comes up, and once more as none is: `HowMany` are held now (Shard Rain). */
+	Gathers,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -344,8 +352,16 @@ struct FCataclysmVisualPlace
 	 * that asks for it reads `User.Strength`; every other is drawn the same. 1 where nobody counts anything.
 	 */
 	float Strength = 1.0f;
-	/** For a `Loosed`: how many shots its volley began with. */
+	/** For a `Loosed`: how many shots its volley began with. For a `Gathers`: how many are held back now. */
 	int32 HowMany = 0;
+	/** For a `Gathers`: whether those that are held are let go NOW, and every shot that begins until the next `Gathers` is one of them. A copy of the same skill
+	 *  that is loosed while they are held is not. */
+	bool bLetsGo = false;
+	/** FOR A `Readies` AND AN `Arrive` WHOSE ROW DRAGS EVERYBODY THERE FIRST (Crush): while it is made ready `RadiusCm` is as far as it drags, and what closes over
+	 *  them closes only once they are there, after the blow. */
+	bool bDragsFirst = false;
+	/** FOR THOSE TWO, WHERE IT STRIKES ALL OF THE USER'S OWN GROUND IT LANDS IN (Crush in Gravity Well): `At` is that ground's middle and `RadiusCm` as wide as it is. */
+	bool bInOwnGround = false;
 	/**
 	 * FOR WHAT IS DRAWN ON A STRUCK BODY: where the blow came from, when whoever draws it knows: the user, the trap or the gadget, the copy, or where the
 	 * shot flew from. A `Hit` is then put on the skin of that side (`FCataclysmSeenBody::SkinToward`), and one on a body that slides TOWARD there goes

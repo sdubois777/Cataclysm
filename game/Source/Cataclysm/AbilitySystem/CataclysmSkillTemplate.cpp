@@ -9347,6 +9347,21 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 			if (const float FollowsCm = FromWornRows(GroundFollowsAimStat) * 100.0f; FollowsCm > 0.0f)
 			{
 				Zone->FollowTheAimAt(FollowsCm, ScaledRangeCm());
+				// AND THE SLIME FLOWS AFTER IT. BY VALUE, as what it does at its end: the skill's use is over long before.
+				if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Follows))
+				{
+					Zone->AsItFollows = [Caster = TWeakObjectPtr<AActor>(Self), Looks = LooksAs(), Type = TypeItsEffectsAreDrawnAs()](const FVector& Was, const FVector& Is)
+					{
+						// FROM WELL BEHIND IT TO ITS HOLE'S RIM, now on this side of its way and now on that.
+						constexpr double BehindCm = 300.0, RimCm = 90.0, BesideCm = 85.0;
+						const FVector Way = (Is - Was).GetSafeNormal2D();
+						const FVector Beside = (Way ^ FVector::UpVector) * FMath::FRandRange(-BesideCm, BesideCm);
+						FCataclysmVisualPlace Place;
+						Place.At = Is - Way * BehindCm + Beside;
+						Place.Toward = Is - Way * RimCm + Beside * 0.5;
+						FCataclysmSkillVisuals::Play(Caster.Get(), Looks, ECataclysmVisualMoment::Follows, Type, Place);
+					};
+				}
 			}
 			const float ClosesCm = AreaFromWornRowsCm(GroundClosesWithinMetresStat);
 			const float ClosesPercent = FromWornRows(GroundClosesPercentStat);
@@ -9358,7 +9373,7 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 				Delivery.Skill = this;
 				Delivery.UseNumber = UseNumber;
 				Delivery.CastBy = FreeRepeatCastBy;
-				Zone->AsItEnds = [Caster = TWeakObjectPtr<AActor>(Self), Tags = SkillTags, Delivery, ClosesCm,
+				Zone->AsItEnds = [Caster = TWeakObjectPtr<AActor>(Self), Tags = SkillTags, Delivery, ClosesCm, DrawnAs = TypeItsEffectsAreDrawnAs(),
 								  ClosesPercent](const FVector& Middle)
 				{
 					AActor* const By = Caster.Get();
@@ -9366,6 +9381,8 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 					{
 						return;
 					}
+					// SLIME JUMPS OUT AS THE TEETH MEET, as far as it strikes.
+					FCataclysmSkillVisuals::PlayForAnyStrike(By, ECataclysmVisualMoment::Blast, Middle, Middle, ClosesCm, /*Body=*/nullptr, DrawnAs);
 					for (AActor* Each : UCataclysmTargeting::FindEnemiesInSphere(By->GetWorld(), By, Middle, ClosesCm))
 					{
 						if (IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
@@ -9374,6 +9391,21 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 						}
 					}
 				};
+				// AND IT IS SEEN TO CLOSE, as wide as it strikes, and is shut as it does.
+				if (FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Finish))
+				{
+					constexpr float SeenBeforeSeconds = 0.6f;
+					Zone->ShowItClosing(SeenBeforeSeconds, [Caster = TWeakObjectPtr<AActor>(Self), Looks = LooksAs(), Type = TypeItsEffectsAreDrawnAs(), ClosesCm](const FVector& Middle, float InSeconds)
+					{
+						FCataclysmVisualPlace Place;
+						Place.At = Middle;
+						Place.Toward = Middle;
+						Place.RadiusCm = ClosesCm;
+						Place.Seconds = InSeconds;
+						const AActor* const By = Caster.Get();
+						return By ? FCataclysmSkillVisuals::BeginStanding(*By, Looks, Type, ECataclysmVisualMoment::Finish, Place) : TArray<TWeakObjectPtr<UObject>>();
+					});
+				}
 			}
 		}
 

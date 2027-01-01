@@ -25,6 +25,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmFieldPieces.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
@@ -32,6 +33,7 @@
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Dungeon/CataclysmOpenGround.h"
 #include "Dungeon/CataclysmTownGround.h"
+#include "Dungeon/CataclysmTownPieces.h"
 #include "Dungeon/CataclysmTownPlan.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
@@ -1306,13 +1308,26 @@ bool FCataclysmVoidTownReadyTest::RunTest(const FString&)
 {
 	using namespace CataclysmVoidTownTest;
 
-	const TArray<FString> Files = ACataclysmOpenGround::FilesOf(ECataclysmDungeonPlace::VoidTown);
+	TArray<FString> Files = ACataclysmOpenGround::FilesOf(ECataclysmDungeonPlace::VoidTown);
+	// THE PIECES ARE MOST OF WHAT A FIRST FLOOR WAITS FOR; their pictures come with the materials they wear.
+	int32 Unnamed = 0;
+	for (const FCataclysmTownPieceRow& Row : CataclysmTownPieces::All())
+	{
+		Unnamed += Row.Kind == ECataclysmTownPieceKind::Plate || Files.ContainsByPredicate([&Row](const FString& File) { return File.EndsWith(FString::Printf(TEXT(".SM_Void_%s"), Row.Name)); }) ? 0 : 1;
+	}
+	const TArray<FString> OfTheField = ACataclysmOpenGround::FilesOf(ECataclysmDungeonPlace::WarField);
+	for (const FCataclysmFieldPieceRow& Row : CataclysmFieldPieces::All())
+	{
+		Unnamed += OfTheField.ContainsByPredicate([&Row](const FString& File) { return File.EndsWith(FString::Printf(TEXT(".SM_War_%s"), Row.Name)); }) ? 0 : 1;
+	}
+	Files.Append(OfTheField);
 	int32 Missing = 0;
 	for (const FString& File : Files)
 	{
 		Missing += LoadObject<UObject>(nullptr, *File) ? 0 : 1;
 	}
-	TestTrue(TEXT("**the town names its files**"), Files.Num() > 0);
+	TestTrue(TEXT("**the town and the field name their files**"), Files.Num() > OfTheField.Num() && !OfTheField.IsEmpty());
+	TestEqual(TEXT("**pieces that a first floor would have to wait for**"), Unnamed, 0);
 	TestEqual(TEXT("files that are not there"), Missing, 0);
 	TestEqual(TEXT("a carved dungeon names none"), ACataclysmOpenGround::FilesOf(ECataclysmDungeonPlace::Carved).Num(), 0);
 

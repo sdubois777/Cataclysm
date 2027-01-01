@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmModelLook.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -45,12 +46,13 @@ void ShowSign(const FScene& Scene, const FCataclysmDeathSignAsk& Ask, const FCat
 	Scene.Shown.Add(FCataclysmDeathSigns::Show(Scene.User, MakeArrayView(&Ask, 1), Holds));
 }
 
-// RIME, ROT, LINEN AND THE SOUL HALF OUT EACH SAY ONE THING OF AN ENEMY, AND STAY FOR AS LONG AS THAT IS TRUE OF IT, whoever made it so
+// RIME, ROT, ASH AND THE SOUL HALF OUT EACH SAY ONE THING OF AN ENEMY, AND STAY FOR AS LONG AS THAT IS TRUE OF IT, whoever made it so
 // (ruled 2026-12-23): slowed, healed by nothing, dealing less, resisting less. So none of them ends with the look of the blow that brought it,
 // and nothing else that blow left keeps it. What belongs to one skill, as Death Rattle's string of bones does, ends with that skill's own effect.
 const FName KeptRime(TEXT("Rime"));
 const FName KeptRot(TEXT("Rot"));
 const FName KeptSoul(TEXT("Soul"));
+const FName KeptAsh(TEXT("Ash"));
 
 /** Grey rot round the wound for as long as this enemy carries Necrosis. A quarter of the body, so that a large one shows it as well as a small one. */
 void RotTheWound(const FScene& Scene, float Share)
@@ -72,14 +74,24 @@ void RotTheWound(const FScene& Scene, float Share)
 	});
 }
 
-/** Linen on the arms for as long as this enemy is weakened, by whichever skill. IT IS NO PART OF THIS LOOK: the rot of the same blow lasts longer. */
-void LinenWhileWeakened(const FScene& Scene)
+/** Dry ash for as long as this enemy is weakened, by whichever skill. IT IS NO PART OF THIS LOOK: the rot of the same blow lasts longer. */
+void AshWhileWeakened(const FScene& Scene)
 {
-	const ACharacter* Enemy = EnemyOf(Scene);
-	if (ACataclysmDeathWorn* Worn = Enemy ? ACataclysmDeathWorn::In(&Scene.World) : nullptr)
+	ACharacter* Enemy = EnemyOf(Scene);
+	// A THING IS NO BODY: a rift, an altar or a standard gets nothing, also when its model has a skeleton.
+	USkeletalMeshComponent* Body = Enemy && !Enemy->IsA<ACataclysmFloorSourceCharacter>() ? Enemy->GetMesh() : nullptr;
+	ACataclysmDeathWorn* Worn = Body ? ACataclysmDeathWorn::In(&Scene.World) : nullptr;
+	if (!Worn || !FCataclysmDeathSigns::Ash(*Body, 0.0f))
 	{
-		Worn->PutLinenOn(*Enemy);
+		return;
 	}
+	Worn->KeepWhile(*Enemy, KeptAsh, UCataclysmDebuffs::WeakenTag(), [Its = TWeakObjectPtr<USkeletalMeshComponent>(Body)]
+	{
+		if (Its.IsValid())
+		{
+			FCataclysmDeathSigns::EndAsh(*Its);
+		}
+	}, FCataclysmDeathSigns::MostAshen);
 }
 
 /** An enemy whose soul was struck: it hangs half out, away from where the knife came from, for as long as it resists less. ONE THAT HANGS OUT

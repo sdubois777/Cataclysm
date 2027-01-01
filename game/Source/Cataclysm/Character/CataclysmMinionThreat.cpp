@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
@@ -217,6 +218,14 @@ void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlay
 	{
 		return;
 	}
+	// ONLY A CHARACTER CAN BE FOUGHT, as only characters are listed for the search (`UCataclysmTargetCandidates`). What a
+	// floor's own rules strike with is none: one hostile actor without a body, at the middle of the floor
+	// (`ACataclysmFloorHazardSource`). FROM PLAY, 2027-01-01: each pulse of a Blood Altar made it the target of every
+	// minion, for the seconds of retaliation below and then by the threat it had built, so they struck at an empty place.
+	if (!Attacker->IsA<ACataclysmCharacterBase>())
+	{
+		return;
+	}
 	// NOTHING ON THE PLAYER'S OWN SIDE BUILDS THREAT IN ITS TABLE: a maddened minion striking the player is not an enemy
 	// for the player's other minions to turn on.
 	ECataclysmThreatAgainst AttackersSide = ECataclysmThreatAgainst::Player;
@@ -238,53 +247,37 @@ void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlay
 
 	// AND A BLOW ON THE PLAYER ITSELF IS REMEMBERED FOR `RetaliationTargetFor`. Not a blow on a minion, and not an attack
 	// only begun: the owner's rule is about an enemy that hits you.
-	// THE FIRST ATTACKER IS TAKEN AT ONCE when the minions hold no target, so two blows before any minion asks do not lose
-	// the first; while they hold one, a different attacker waits as the most recent.
 	if (bIsABlow && Against == ECataclysmThreatAgainst::Player)
 	{
-		FRetaliation& Record = Retaliations.FindOrAdd(Player);
-		if (Record.Target.Get() == Attacker)
+		TArray<FRetaliation::FHit>& Hits = Retaliations.FindOrAdd(Player).Hits;
+		const double Window = RetaliationSecondsFor(Player);
+		// THE DEAD GO FIRST, so that none of them takes the place of one that lives.
+		Hits.RemoveAll(
+			[&](const FRetaliation::FHit& Each)
+			{
+				const AActor* Enemy = Each.Enemy.Get();
+				return !Enemy || Enemy == Attacker || UCataclysmSkillEffects::IsDead(Enemy) || Now() - Each.Seconds > Window;
+			});
+		// IN THE ORDER OF THEIR LAST BLOWS, so the first is the oldest.
+		if (Hits.Num() >= MostRetaliators)
 		{
-			Record.TargetHitSeconds = Now();
+			Hits.RemoveAt(0, Hits.Num() - MostRetaliators + 1);
 		}
-		else if (!StillRetaliatedAgainst(Record.Target, Record.TargetHitSeconds, Player))
-		{
-			TakeAsRetaliationTarget(Record, Attacker, Now(), Player);
-		}
-		else
-		{
-			Record.Latest = Attacker;
-			Record.LatestHitSeconds = Now();
-		}
+		Hits.Add({Attacker, Now()});
 	}
 }
 
 AActor* UCataclysmMinionThreat::StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds,
-													   const AActor* Player) const
+													   const AActor* Player, double Window) const
 {
 	AActor* Enemy = Who.Get();
 	return Enemy && Player && !UCataclysmSkillEffects::IsDead(Enemy)
-			&& Now() - HitSeconds <= RetaliationSecondsFor(Player)
+			&& Now() - HitSeconds <= Window
 			&& FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation())
 				<= ACataclysmEnemyController::LeashBreakCm()
 		? Enemy
 		: nullptr;
 }
-
-void UCataclysmMinionThreat::TakeAsRetaliationTarget(FRetaliation& Record, AActor* Enemy, double HitSeconds,
-													 const AActor* Player) const
-{
-	Record.Target = Enemy;
-	Record.TargetHitSeconds = HitSeconds;
-	if (Record.Latest.Get() == Enemy)
-	{
-		Record.Latest = nullptr;
-	}
-	UE_LOG(LogCataclysm, Log, TEXT("%s: %s's minions take %s, which hit it %.1f s ago."), RetaliationLogPrefix,
-		   *Player->GetName(), *Enemy->GetName(), Now() - HitSeconds);
-}
-
-const TCHAR* UCataclysmMinionThreat::RetaliationLogPrefix = TEXT("MINION RETALIATION");
 
 float UCataclysmMinionThreat::RetaliationSecondsFor(const AActor* Player)
 {
@@ -295,26 +288,148 @@ float UCataclysmMinionThreat::RetaliationSecondsFor(const AActor* Player)
 		: RetaliationSeconds;
 }
 
-AActor* UCataclysmMinionThreat::RetaliationTargetFor(const AActor* Player)
+AActor* UCataclysmMinionThreat::RetaliationTargetFor(const AActor* Player, const ACataclysmCharacterBase* Minion,
+													 const AActor* Current, TFunctionRef<bool(const AActor*)> MayTake) const
 {
-	FRetaliation* Record = Player ? Retaliations.Find(const_cast<AActor*>(Player)) : nullptr;
-	if (!Record)
+	const FRetaliation* Record = Player && Minion ? Retaliations.Find(const_cast<AActor*>(Player)) : nullptr;
+	AActor* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	if (Record && !Record->Hits.IsEmpty())
 	{
-		return nullptr;
+		// READ ONCE, because it asks the player's stats.
+		const double Window = RetaliationSecondsFor(Player);
+		for (const FRetaliation::FHit& Each : Record->Hits)
+		{
+			AActor* Enemy = StillRetaliatedAgainst(Each.Enemy, Each.Seconds, Player, Window);
+			if (!Enemy || !MayTake(Enemy) || IsFullFor(Minion, Player, Enemy))
+			{
+				continue;
+			}
+			if (Enemy == Current)
+			{
+				return Enemy;
+			}
+			const double Cm = FVector::Dist(Enemy->GetActorLocation(), Minion->GetActorLocation());
+			if (Cm < NearestCm)
+			{
+				NearestCm = Cm;
+				Nearest = Enemy;
+			}
+		}
 	}
-	if (AActor* Held = StillRetaliatedAgainst(Record->Target, Record->TargetHitSeconds, Player))
-	{
-		return Held;
-	}
-	if (AActor* Next = StillRetaliatedAgainst(Record->Latest, Record->LatestHitSeconds, Player))
-	{
-		TakeAsRetaliationTarget(*Record, Next, Record->LatestHitSeconds, Player);
-		return Next;
-	}
-	Record->Target = nullptr;
-	return nullptr;
+	return Nearest;
 }
 
+// ---------------------------------------------------------------------------
+// Places: only as many go for one enemy as it takes
+// ---------------------------------------------------------------------------
+
+const TCHAR* UCataclysmMinionThreat::ChoiceLogPrefix = TEXT("MINION CHOICE");
+
+int32 UCataclysmMinionThreat::PlacesRound(const AActor* Enemy)
+{
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy);
+	if (!Creature || Creature->IsBoss() || Creature->bIsACataclysmArenaBoss)
+	{
+		return NoLimitOfPlaces;
+	}
+	// THE RUNGS of `game/Data/EnemyRarities.csv`: Common 0, Elite 1, Legendary 2, Herald 3.
+	switch (Creature->RarityStep)
+	{
+	case 0:
+		return PlacesRoundACommon;
+	case 1:
+		return PlacesRoundAnElite;
+	case 2:
+		return PlacesRoundALegendary;
+	case 3:
+		return PlacesRoundAHerald;
+	default:
+		return NoLimitOfPlaces;
+	}
+}
+
+const TArray<UCataclysmMinionThreat::FFollower>& UCataclysmMinionThreat::FollowersOf(const AActor* Player) const
+{
+	static const TArray<FFollower> Nobody;
+	UWorld* World = GetWorld();
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(World);
+	if (!World || !Candidates)
+	{
+		return Nobody;
+	}
+	if (const int32 Present = Candidates->PresentLists(); Present != FollowersBuiltAt)
+	{
+		FollowersBuiltAt = Present;
+		Followers.Reset();
+		for (TActorIterator<ACataclysmCharacterBase> It(World); It; ++It)
+		{
+			const ACataclysmCharacterBase* Body = *It;
+			const ACataclysmEnemyController* Brain =
+				IsValid(Body) ? Cast<ACataclysmEnemyController>(Body->GetController()) : nullptr;
+			if (!Brain || Body->StaysWhereItIsPut() || UCataclysmSkillEffects::IsDead(Body))
+			{
+				continue;
+			}
+			ECataclysmThreatAgainst Side = ECataclysmThreatAgainst::Player;
+			const AActor* Commander = PlayerSideOf(Body, Side);
+			if (Commander && Side == ECataclysmThreatAgainst::Minions)
+			{
+				Followers.FindOrAdd(Commander).Add({Body, Brain});
+			}
+		}
+	}
+	const TArray<FFollower>* Theirs = Player ? Followers.Find(Player) : nullptr;
+	return Theirs ? *Theirs : Nobody;
+}
+
+int32 UCataclysmMinionThreat::HowManyGoFor(const AActor* Enemy, const AActor* Player, const AActor* Except) const
+{
+	int32 Going = 0;
+	for (const FFollower& Each : FollowersOf(Player))
+	{
+		const ACataclysmCharacterBase* Body = Each.Body.Get();
+		const ACataclysmEnemyController* Brain = Each.Brain.Get();
+		Going += Enemy && Body && Body != Except && Brain && Brain->CurrentTarget.Get() == Enemy ? 1 : 0;
+	}
+	return Going;
+}
+
+bool UCataclysmMinionThreat::IsFullFor(const ACataclysmCharacterBase* Minion, const AActor* Player,
+									   const AActor* Enemy) const
+{
+	const int32 Places = PlacesRound(Enemy);
+	if (!Minion || Places == NoLimitOfPlaces)
+	{
+		return false;
+	}
+	const ACataclysmEnemyController* Mine = Cast<ACataclysmEnemyController>(Minion->GetController());
+	const FVector At = Enemy->GetActorLocation();
+	const double MineCm = FVector::Dist(Minion->GetActorLocation(), At)
+		- (Mine && Mine->CurrentTarget.Get() == Enemy ? NearerToItsOwnCm : 0.0f);
+	int32 Nearer = 0;
+	for (const FFollower& Each : FollowersOf(Player))
+	{
+		const ACataclysmCharacterBase* Body = Each.Body.Get();
+		const ACataclysmEnemyController* Brain = Each.Brain.Get();
+		if (!Body || Body == Minion || !Brain || Brain->CurrentTarget.Get() != Enemy)
+		{
+			continue;
+		}
+		// WHO CANNOT ACT HOLDS NO PLACE: it keeps its target through a stun, and the enemy would be left alone for as long.
+		if (UCataclysmSkillEffects::CannotAct(Body))
+		{
+			continue;
+		}
+		const double TheirsCm = FVector::Dist(Body->GetActorLocation(), At) - NearerToItsOwnCm;
+		// EQUALLY NEAR: the one that was made first, so that two of them never both count as the nearer.
+		if (TheirsCm < MineCm || (TheirsCm == MineCm && Body->GetUniqueID() < Minion->GetUniqueID()))
+		{
+			++Nearer;
+		}
+	}
+	return Nearer >= Places && MinionThreatOf(Minion, Enemy).AgainstMinions <= DropBelow;
+}
 const FCataclysmThreatTable* UCataclysmMinionThreat::TableOf(const AActor* Player) const
 {
 	return Player ? Tables.Find(const_cast<AActor*>(Player)) : nullptr;

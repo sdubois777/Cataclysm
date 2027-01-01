@@ -7355,6 +7355,18 @@ void UCataclysmProjectileSkill::ShowItIsMadeReady(float Seconds)
 	Place.bFromADevice = CastingDevice() != nullptr;
 	Place.bFromACopy = bFreeRepeatHasOrigin && !Place.bFromADevice;
 	Place.Seconds = Seconds;
+	// WHAT ITS ROWS MAKE OF IT (Crush): it drags everybody there first, or it strikes the whole well it lands in.
+	if (const float DragsFirstCm = AreaFromWornRowsCm(ProjectileDragsFirstWithinMetresStat); DragsFirstCm > 0.0f)
+	{
+		Place.bDragsFirst = true;
+		Place.RadiusCm = DragsFirstCm;
+	}
+	else if (const ACataclysmGroundZone* const Well = OwnWellItFills(MarkedPoint))
+	{
+		Place.bInOwnGround = true;
+		Place.At = Well->Centre();
+		Place.RadiusCm = FMath::Max(Well->RadiusCm, Place.RadiusCm);
+	}
 	FCataclysmSkillVisuals::EndLasting(StrikeToCome);
 	StrikeToCome = FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::Readies, Place);
 }
@@ -8962,6 +8974,7 @@ void UCataclysmProjectileSkill::GatherOne()
 	if (ThrowsGathered < Params.Count)
 	{
 		++ThrowsGathered;
+		ShowTheGathered();
 	}
 	if (ThrowsGathered >= Params.Count)
 	{
@@ -8970,6 +8983,22 @@ void UCataclysmProjectileSkill::GatherOne()
 			World->GetTimerManager().ClearTimer(ThrowTimer);
 		}
 	}
+}
+
+void UCataclysmProjectileSkill::ShowTheGathered(bool bLetsGo) const
+{
+	const AActor* const Self = Avatar();
+	if (!Self || !DrawsItsOwnEffects() || CastingDevice() || !FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Gathers))
+	{
+		return;
+	}
+	FCataclysmVisualPlace Place;
+	Place.At = Self->GetActorLocation();
+	Place.Toward = Place.At + Self->GetActorForwardVector() * 100.0;
+	Place.Body = Self;
+	Place.HowMany = ThrowsGathered;
+	Place.bLetsGo = bLetsGo;
+	FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Gathers, TypeItsEffectsAreDrawnAs(), Place);
 }
 
 void UCataclysmProjectileSkill::LooseTheGathered()
@@ -9001,6 +9030,8 @@ void UCataclysmProjectileSkill::LooseTheGathered()
 		// EACH FROM ITS OWN PLACE IN THE RING THEY GATHERED IN, on the user's side of every wall.
 		FCollisionQueryParams Sight(SCENE_QUERY_STAT(CataclysmGatheredShards), /*bInTraceComplex=*/false, Self);
 		const int32 Gathered = ThrowsGathered;
+		// THESE ARE THE SHOTS OF WHAT IS HELD, and no other.
+		ShowTheGathered(/*bLetsGo=*/true);
 		for (int32 Index = 0; Index < Gathered; ++Index)
 		{
 			const FVector Place = From
@@ -9014,6 +9045,7 @@ void UCataclysmProjectileSkill::LooseTheGathered()
 		UE_LOG(LogCataclysm, Log, TEXT("'%s' loosed %d gathered throws at %s."), *SkillName, Gathered, *GetNameSafe(Target));
 	}
 	ThrowsGathered = 0;
+	ShowTheGathered();
 	StopThrowing();
 	TheHeldBlowIsOut();
 }
@@ -9453,7 +9485,12 @@ void UCataclysmProjectileSkill::EndAbility(
 	// started, and this one had not started when it was made.
 	bHeldRackThisUse = false;
 	bGathering = false;
-	ThrowsGathered = 0;
+	if (ThrowsGathered > 0)
+	{
+		// GIVEN UP BEFORE THE KEY CAME UP: nothing is held any more.
+		ThrowsGathered = 0;
+		ShowTheGathered();
+	}
 	if (bCooldownWaitsForTheEnd)
 	{
 		bCooldownWaitsForTheEnd = false;
@@ -9763,8 +9800,34 @@ FVector UCataclysmProjectileSkill::PullTowardAimPoint() const
 	return ScaledProjectileSpeed() <= 0.0f ? Destination : Super::PullTowardAimPoint();
 }
 
+const ACataclysmGroundZone* UCataclysmProjectileSkill::OwnWellItFills(const FVector& Point) const
+{
+	const ACataclysmGroundZone* const Nearest = FromWornRows(StrikesAllInOwnPullingGroundStat) > 0.0f ? NearestGroundLeftBy(Avatar(), GravityWellRow, Point) : nullptr;
+	return Nearest && Nearest->Covers(Point) ? Nearest : nullptr;
+}
+
 void UCataclysmProjectileSkill::DrawTheLanding() const
 {
+	// WHAT A ROW CHANGES ABOUT A CRUSH IS SEEN AS IT LANDS: what closes over those it dragged closes now that they are there, and what fills a well is pressed
+	// down into it. AS `DrawItsOwnEffects` DRAWS IT for a skill without such a row.
+	const AActor* const Self = Avatar();
+	const bool bDragsFirst = AreaFromWornRowsCm(ProjectileDragsFirstWithinMetresStat) > 0.0f;
+	const ACataclysmGroundZone* const Well = OwnWellItFills(Destination);
+	if (Self && (bDragsFirst || Well) && DrawsItsOwnEffects() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::Arrive))
+	{
+		FCataclysmVisualPlace Place;
+		Place.At = Well ? Well->Centre() : Destination;
+		Place.Toward = Place.At + FVector::ForwardVector;
+		Place.RadiusCm = Well ? FMath::Max(Well->RadiusCm, ScaledRadiusCm()) : ScaledRadiusCm();
+		Place.bFromADevice = CastingDevice() != nullptr;
+		Place.bFromACopy = bFreeRepeatHasOrigin && !Place.bFromADevice;
+		Place.bLaterBlow = bRepeatsTheUse;
+		Place.Seconds = ShownReadySeconds;
+		Place.bDragsFirst = bDragsFirst;
+		Place.bInOwnGround = Well != nullptr;
+		FCataclysmSkillVisuals::Play(Self, LooksAs(), ECataclysmVisualMoment::Arrive, TypeItsEffectsAreDrawnAs(), Place);
+		return;
+	}
 	DrawTheLandingAt(Destination, FVector::ForwardVector);
 }
 
@@ -10104,12 +10167,19 @@ void UCataclysmProjectileSkill::HoldThemToThePoint(const TArray<AActor*>& Struck
 		}
 		return Away;
 	};
-	Tether->Does = [Point = Destination](AActor& By, AActor& Each)
+	Tether->Does = [Point = Destination, Looks = LooksAs(), Type = TypeItsEffectsAreDrawnAs()](AActor& By, AActor& Each)
 	{
 		FCataclysmPullRules Rules;
 		Rules.bOutsideTheHalving = true;
+		const FVector Stood = Each.GetActorLocation();
 		UCataclysmSkillEffects::ApplyPullFrom(&By, &Each, Point, /*DistanceCm=*/0.0f, Rules);
+		DrawTheWayItWasDragged(By, Looks, Type, Stood, Each);
 	};
+	// AND WHERE THAT BEGINS IS SEEN, for as long as it holds anybody.
+	if (DrawsItsOwnEffects() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::HoldsAPlace))
+	{
+		Tether->Shown = FCataclysmSkillVisuals::BeginStanding(*Avatar(), LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::HoldsAPlace, Destination, BeyondCm);
+	}
 	for (AActor* Each : Tether->WhoIsIn(*Avatar()))
 	{
 		Tether->Inside.Add(Each);
@@ -15890,6 +15960,13 @@ void UCataclysmMovementSkill::ChangeTheTwoPlaces(const FVector& Left, const FVec
 	};
 	Gather(Left, Reached);
 	Gather(Reached, Left);
+
+	// BOTH PIECES OF FLOOR ARE SEEN TO TURN OVER, whether or not anybody stood on them, each toward the other.
+	if (DrawsItsOwnEffects() && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::ChangesPlaces))
+	{
+		DrawItsOwnEffects(ECataclysmVisualMoment::ChangesPlaces, Left, Reached);
+		DrawItsOwnEffects(ECataclysmVisualMoment::ChangesPlaces, Reached, Left);
+	}
 
 	int32 Changed = 0;
 	for (int32 Index = 0; Index < Going.Num(); ++Index)

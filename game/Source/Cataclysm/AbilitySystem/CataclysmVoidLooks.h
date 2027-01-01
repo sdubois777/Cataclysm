@@ -21,6 +21,11 @@ struct FCataclysmVoidPart
 {
 	TArray<FCataclysmVoidFormAsk> Asks;
 	FCataclysmModelHold Holds;
+	/** IT IS DRAWN TO THIS PLACE, as `ACataclysmModelLook::DrawInTo` says: what hangs on the end of threads. Unset it stays where it is or goes along with what
+	 *  it hangs on. */
+	TOptional<FVector> DrawnTo;
+	float DrawnAfterSeconds = 0.0f;
+	float DrawnWithinSeconds = 0.0f;
 };
 
 /** THE FORMS ONE SKILL SHOWS AT ONE MOMENT, beside its effects of slime. The rows are in `CataclysmSkillVisualsVoid.cpp`. */

@@ -21,7 +21,7 @@ SCRIPTS = ("generate_death_signs.py", "generate_death_bare.py", "generate_death_
 SKELETAL, MORPHS = "used_with_skeletal_mesh", "used_with_morph_targets"
 #: Each function of those scripts that asks for skeletal meshes, and the materials it makes.
 MAKES = {
-    "generate_death_signs.py::body": ("/Game/Effects/Materials/M_Death_Body",),
+    "generate_death_signs.py::on_a_body": ("/Game/Effects/Materials/M_Death_Body", "/Game/Effects/Materials/M_Death_Shroud"),
     "generate_death_signs.py::soul": ("/Game/Effects/Materials/M_Death_Soul",),
     "generate_death_bare.py::surface": ("/Game/Effects/Materials/M_Death_Bare",),
     "generate_death_body.py::parent": ("/Game/Models/DeathServants/M_Death_Body",),

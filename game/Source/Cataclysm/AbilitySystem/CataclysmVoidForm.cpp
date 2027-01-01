@@ -32,6 +32,7 @@ namespace CataclysmVoidFormFile
 		{TEXT("/Game/Effects/Meshes/SM_Void_Stones.SM_Void_Stones"), TEXT("/Game/Effects/Materials/M_Void_Stones.M_Void_Stones")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Sack.SM_Void_Sack"), TEXT("/Game/Effects/Materials/M_Void_Sack.M_Void_Sack")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Fold.SM_Void_Fold"), TEXT("/Game/Effects/Materials/M_Void_Fold.M_Void_Fold")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Page.SM_Void_Page"), TEXT("/Game/Effects/Materials/M_Void_Page.M_Void_Page")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
 
@@ -54,6 +55,38 @@ namespace CataclysmVoidFormFile
 		const double Apart = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Wanted, Camera), -1.0, 1.0)));
 		const FVector About = FVector::CrossProduct(Wanted, Camera).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
 		return Apart <= MostDegrees ? Wanted : Wanted.RotateAngleAxis(Apart - MostDegrees, About);
+	}
+
+	/** The own number of an arm out of a body that winds least to the side and up as the blow lands. ITS WAVES ARE THOSE OF `BEND` in
+	 *  `tools/generate_void_forms.py`, added up from its foot to its tip. */
+	float OwnThatHitsTrue(double Seconds)
+	{
+		// AFTER A TWENTIETH OF A SECOND, in the middle of what is seen of it at its whole length.
+		const double Now = Seconds + 0.05;
+		constexpr int32 Tries = 64;
+		constexpr int32 Steps = 8;
+		float Best = 0.0f;
+		double Least = TNumericLimits<double>::Max();
+		for (int32 Try = 0; Try < Tries; ++Try)
+		{
+			const double Own = (Try + 0.5) / Tries;
+			double Up = 0.0;
+			double Side = 0.0;
+			for (int32 Step = 0; Step < Steps; ++Step)
+			{
+				const double Along = (Step + 0.5) / Steps;
+				// WHAT TURNS IT NEAR ITS FOOT MOVES ALL THAT IS BEYOND.
+				const double Moves = (1.0 - Along) / Steps;
+				Up += Moves * (0.18 + 0.42 * Along) * FMath::Sin(Now * 2.6 + Own * 6.28 - 5.5 * Along);
+				Side += Moves * (0.12 + 0.45 * Along) * FMath::Sin(Now * 1.9 + Own * 17.0 - 4.5 * Along);
+			}
+			if (const double Off = Up * Up + Side * Side; Off < Least)
+			{
+				Least = Off;
+				Best = static_cast<float>(Own);
+			}
+		}
+		return Best;
 	}
 
 	/** Where one stands and which way round. */
@@ -83,6 +116,10 @@ namespace CataclysmVoidFormFile
 		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bOutOfABody)
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Mouth && Ask.bLooksUp)
+		{
+			return FTransform(FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::ForwardVector).ToQuat(), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Mouth)
 		{
@@ -127,6 +164,13 @@ namespace CataclysmVoidFormFile
 FVector FCataclysmVoidForms::TowardTheCamera(const UWorld& World)
 {
 	return (-CataclysmVoidFormFile::CameraLooks(World)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::BackwardVector);
+}
+
+FVector FCataclysmVoidForms::SeenByTheCamera(const UWorld& World, const FVector& At)
+{
+	FRotator Turned = (-CataclysmVoidFormFile::CameraLooks(World)).Rotation();
+	Turned.Pitch -= EyeLooksUpDegrees;
+	return At + Turned.Vector() * 100.0;
 }
 
 FQuat FCataclysmVoidForms::EyeLooks(const UWorld& World, const FVector& At, const FVector& Toward)
@@ -176,7 +220,7 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
 		Piece.Stands = Stands(*World, Ask);
 		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Stones
-			|| Ask.Form == ECataclysmVoidForm::Sack || Ask.Form == ECataclysmVoidForm::Fold || Ask.bInTheFloor)
+			|| Ask.Form == ECataclysmVoidForm::Sack || Ask.Form == ECataclysmVoidForm::Fold || Ask.Form == ECataclysmVoidForm::Page || Ask.bInTheFloor)
 		{
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
@@ -208,6 +252,18 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 			// WHAT `WIDE` IN `tools/void_staff_texts.py` KNOWS THEM BY.
 			Piece.Bend = !Ask.bEnds ? 0.0f : Ask.bBeforeABody ? 4.0f : 3.0f;
 		}
+		if (Ask.Form == ECataclysmVoidForm::Tear && Ask.bOfAnEye)
+		{
+			Piece.Bend = -1.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Drips)
+		{
+			Piece.Bend = Ask.bFalls ? 1.0f : 0.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Arm && Ask.bHitsTrue)
+		{
+			Piece.Own = OwnThatHitsTrue(World->GetTimeSeconds());
+		}
 		if (Ask.Form == ECataclysmVoidForm::Stones)
 		{
 			Piece.Bend = Ask.bShrinks ? 1.0f : 0.0f;
@@ -215,6 +271,10 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		if (Ask.Form == ECataclysmVoidForm::Lens && Ask.bDark)
 		{
 			Piece.Bend = 2.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Page)
+		{
+			Piece.Bend = Ask.bBed ? 1.0f : 0.0f;
 		}
 		if (Ask.Form == ECataclysmVoidForm::Sack)
 		{

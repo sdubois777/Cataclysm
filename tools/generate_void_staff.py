@@ -1,13 +1,14 @@
-"""Build the forms that only the Void's Staff has: `SM_Void_Ball`, `Lens`, `Stones`, `Sack` and `Fold` with their materials. Runs inside the editor:
+"""Build the forms that only the Void's Staff has: `SM_Void_Ball`, `Lens`, `Stones`, `Sack`, `Fold` and `Page` with their materials. Runs inside the editor:
 
     python tools/run_editor_python.py --allow-rendering tools/generate_void_staff.py
 
 `--allow-rendering` is required from Unreal 5.9: without a renderer it refuses to compile a material.
 
-It replaces what it built before. The shapes are in `void_staff_shapes.py`, what the materials work out in `void_staff_texts.py`, and `CataclysmVoidForm.cpp`
-stands them where they belong. The ball, the stones and the sack are wet black skin as every form is; THE LENS AND THE FOLD ARE CLEAR: they only show
+It replaces what it built before, or only the forms named in `CATACLYSM_VOID_STAFF_ONLY` (`Page`, or several with commas). The shapes are in `void_staff_shapes.py`, what the materials work out in `void_staff_texts.py`, and `CataclysmVoidForm.cpp`
+stands them where they belong. The ball, the stones and the sack are wet black skin as every form is; THE LENS, THE FOLD AND THE PAGE ARE CLEAR: they only show
 what is behind them, or the floor under them, in another place.
 """
+import os
 import pathlib
 import sys
 
@@ -21,7 +22,7 @@ import void_staff_texts as texts  # noqa: E402
 from generate_ground_looks import ONE, THREE, code, replace  # noqa: E402
 
 #: How far each may be drawn outside its own box. A sack stands ten metres from its middle, and further with a larger area.
-REACHES = {"Ball": 600.0, "Lens": 900.0, "Stones": 1500.0, "Sack": 3000.0, "Fold": 2600.0}
+REACHES = {"Ball": 600.0, "Lens": 900.0, "Stones": 1500.0, "Sack": 3000.0, "Fold": 2600.0, "Page": 1600.0}
 SOLID = {"Ball": (texts.BALL, texts.BALL_SKIN, False), "Stones": (texts.STONES, forms.WET + texts.STONES_SKIN, False),
          "Sack": (texts.SACK, forms.WET + texts.SACK_SKIN, True)}
 
@@ -81,10 +82,30 @@ def fold():
     return made
 
 
+def page():
+    made, g, has = clear("Page")
+    fx.set_and_check(made, "two_sided", True)
+    its = moved(g, has, texts.PAGE)
+    told, on = forms.carried(g, (its, "Told")), forms.carried(g, (its, "On"))
+    where = code(g, texts.PAGE_WHERE, {"Where": has["Where"], "Moves": forms.carried(g, forms.turned(g, (its, "Bent"), True))}, forms.TWO)
+    floor = g.node(unreal.MaterialExpressionSceneColor, input_mode=unreal.MaterialSceneAttributeInputMode.COORDINATES)
+    g.wire(where, floor, "")
+    seen = code(g, texts.PAGE_SKIN, {"Floor": floor, "Told": told, "On": on, "Violet": has["Violet"]}, THREE, (("Clear", ONE),))
+    g.out((seen, "return"), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    g.out((seen, "Clear"), unreal.MaterialProperty.MP_OPACITY)
+    fx.LIBRARY.recompile_material(made)
+    fx.save(made)
+    return made
+
+
 def build() -> None:
+    wanted = {one.strip() for one in os.environ.get("CATACLYSM_VOID_STAFF_ONLY", "").split(",") if one.strip()} or set(REACHES)
+    if wanted - set(REACHES):
+        fx.stop(f"there is no such form: {sorted(wanted - set(REACHES))}")
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
-    looks = {name: forms.material(name, forms.AGE + moves, skin, both_sides, noise) for name, (moves, skin, both_sides) in SOLID.items()}
-    looks |= {"Lens": lens(), "Fold": fold()}
+    looks = {name: forms.material(name, forms.AGE + moves, skin, both_sides, noise) for name, (moves, skin, both_sides) in SOLID.items()
+             if name in wanted}
+    looks |= {name: make() for name, make in {"Lens": lens, "Fold": fold, "Page": page}.items() if name in wanted}
     for name, look in looks.items():
         forms.model(f"SM_Void_{name}", shapes.SHAPES[f"SM_Void_{name}"](), look, REACHES[name])
     unreal.log(f"Built {len(looks)} forms of the Void's Staff.")

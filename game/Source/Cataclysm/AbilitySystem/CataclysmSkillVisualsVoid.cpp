@@ -329,11 +329,18 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 
-	/** Beckon: the forearm becomes an arm that has hold of the enemy, and draws back with the elbow. */
+	/** Beckon: the forearm becomes an arm that has hold of the enemy, and draws back with the elbow. IT IS BENT ALREADY AS THE BLOW LANDS, winds then as little as it can
+	 *  and does not turn with the hand: begun as late as the other arms, it stood a fifth of its length higher than its way and its tip was at another enemy (2027-01-01). */
 	void OneThickArm(const FScene& Scene, FParts& Parts)
 	{
 		// TO WHERE IT STOOD, because the enemy has been pulled near by now.
 		ArmFromTheHand(Scene, Parts, Scene.Place.Toward, /*ThickCm=*/24.0f, /*Bend=*/0.6f);
+		FCataclysmVoidFormAsk& Arm = Parts.Last().Asks.Last();
+		constexpr float BentAfterSeconds = 0.5f;
+		Arm.Seconds += BentAfterSeconds + Arm.LateSeconds;
+		Arm.LateSeconds = -BentAfterSeconds;
+		Arm.bHitsTrue = true;
+		Parts.Last().Holds.bKeepsItsDirection = true;
 	}
 
 	/** Swallow: a mouth as high as the enemy, out of the fist and over it. It is wide open as the hands meet and shut a tenth of a second after. */
@@ -357,6 +364,27 @@ namespace CataclysmSkillVisualsVoidFile
 												  static_cast<float>(FMath::Max(HeightOf(Eaten), Round * 3.0)), 0.5f, -0.1f));
 	}
 
+	/** Where the eye of a body is, and what goes along with it. */
+	struct FFace
+	{
+		FVector At;
+		FCataclysmModelHold Holds;
+	};
+	FFace FaceOf(const AActor& Whose, USceneComponent* Else)
+	{
+		const ACharacter* Body = Cast<ACharacter>(&Whose);
+		USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
+		const FName Head(TEXT("head"));
+		const double High = HeightOf(&Whose);
+		const FVector ToTheEye = Whose.GetActorForwardVector() * High * 0.08 + FVector(0.0, 0.0, High * 0.03);
+		if (Mesh && Mesh->DoesSocketExist(Head))
+		{
+			return {Mesh->GetSocketLocation(Head) + ToTheEye, {Mesh, Head}};
+		}
+		// ONE WITHOUT SUCH A BONE has its head where its height says.
+		return {Whose.GetActorLocation() + FVector(0.0, 0.0, High * 0.38) + ToTheEye, {Else}};
+	}
+
 	/** Rip Away: one long strip out of the enemy, over the way to the hand, and into the arm. */
 	void StripToTheHand(const FScene& Scene, FParts& Parts)
 	{
@@ -370,12 +398,24 @@ namespace CataclysmSkillVisualsVoidFile
 		AtTheUser.bFromADevice = AtTheUser.bFromACopy = false;
 		const FHand Hand = HandOf({Scene.User, Scene.World, AtTheUser}, false);
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		Part.Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 10.0f, 0.55f));
-		if (Scene.Place.bTearsSomethingOut)
+		if (!Scene.Place.bTearsSomethingOut)
 		{
-			// THE STRIP ENDS IN AN EYE, which looks at whom it was torn out of. It is in the hand as the strip has come in.
-			constexpr float WideCm = 24.0f;
-			Part.Asks.Add(Form(EForm::Eye, Hand.At, Scene.Place.Body->GetActorLocation(), WideCm, WideCm, 0.55f, 0.35f));
+			Part.Asks.Add(Form(EForm::Threads, Scene.Place.Body->GetActorLocation() + FVector(0.0, 0.0, 15.0), Hand.At, 0.0f, 10.0f, 0.55f));
+		}
+		else
+		{
+			// OUT OF THE FACE, AND THE STRIP ENDS IN THE EYE, open and turned to the camera, which hangs from it all the way to the hand and shuts there. TWICE AS SLOW AS WITHOUT,
+			// because an eye needs a third of a second to open: at the hand for half a second it was a small dark ball (2027-01-01).
+			constexpr float StripSeconds = 1.1f;
+			constexpr float WideCm = 32.0f;
+			const FVector Hangs(0.0, 0.0, -8.0);
+			const FVector Torn = FaceOf(*Scene.Place.Body, nullptr).At;
+			Part.Asks.Add(Form(EForm::Threads, Torn, Hand.At, 0.0f, 10.0f, StripSeconds));
+			FCataclysmVoidPart& Eye = Parts.AddDefaulted_GetRef();
+			Eye.Asks.Add(Form(EForm::Eye, Torn + Hangs, FCataclysmVoidForms::SeenByTheCamera(Scene.World, Torn + Hangs), WideCm, WideCm, StripSeconds + 0.1f));
+			Eye.DrawnTo = Hand.At + Hangs;
+			Eye.DrawnAfterSeconds = FCataclysmVoidForms::ThreadsHoldSeconds;
+			Eye.DrawnWithinSeconds = StripSeconds - FCataclysmVoidForms::ThreadsHoldSeconds - FCataclysmVoidForms::ThreadsInBeforeEndSeconds;
 		}
 	}
 
@@ -415,7 +455,7 @@ namespace CataclysmSkillVisualsVoidFile
 		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Mouth, Scene.Place.At + Up, Scene.Place.Toward + Up, 110.0f, 170.0f, 0.6f));
 	}
 
-	/** Rip Away: a dark hole in the face, where the eye was, for as long as the enemy is mad. */
+	/** Rip Away: a black hole in the face with a thin violet rim, where the eye was, and dark drops that fall out of it, for as long as the enemy is mad. */
 	void HoleInTheFace(const FScene& Scene, FParts& Parts)
 	{
 		const AActor* Mad = Scene.Place.Body;
@@ -423,23 +463,18 @@ namespace CataclysmSkillVisualsVoidFile
 		{
 			return;
 		}
-		const ACharacter* Body = Cast<ACharacter>(Mad);
-		USkeletalMeshComponent* Mesh = Body ? Body->GetMesh() : nullptr;
-		const FName Head(TEXT("head"));
-		const FVector Ahead = Mad->GetActorForwardVector();
-		const double High = HeightOf(Mad);
+		const FFace Face = FaceOf(*Mad, Scene.On);
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
-		// ONE WITHOUT SUCH A BONE has its head where its height says.
-		FVector At = Mad->GetActorLocation() + FVector(0.0, 0.0, High * 0.38);
-		Part.Holds.On = Scene.On;
-		if (Mesh && Mesh->DoesSocketExist(Head))
-		{
-			At = Mesh->GetSocketLocation(Head);
-			Part.Holds = {Mesh, Head};
-		}
-		const float WideCm = static_cast<float>(FMath::Clamp(High * 0.09, 13.0, 40.0));
-		const FVector Eye = At + Ahead * High * 0.07 + FVector(0.0, 0.0, High * 0.03);
-		Part.Asks.Add(Form(EForm::Tear, Eye, Eye + (FVector::UpVector ^ Ahead).GetSafeNormal() * WideCm, WideCm, WideCm * 0.8f, /*Seconds=*/0.0f));
+		Part.Holds = Face.Holds;
+		// AS WIDE AS MOST OF THE FACE: at nine hundredths of its height nobody saw it from the game's camera (2027-01-01).
+		const float WideCm = static_cast<float>(FMath::Clamp(HeightOf(Mad) * 0.14, 20.0, 52.0));
+		FCataclysmVoidFormAsk& Hole = Part.Asks.Add_GetRef(Form(EForm::Tear, Face.At, Face.At + (FVector::UpVector ^ Mad->GetActorForwardVector()).GetSafeNormal() * WideCm, WideCm, WideCm,
+																/*Seconds=*/0.0f));
+		Hole.bOfAnEye = true;
+		// DOWN TO THE FLOOR IT STANDS ON.
+		const double FallsCm = FMath::Max(30.0, Face.At.Z - Mad->GetActorLocation().Z + HeightOf(Mad) * 0.5);
+		FCataclysmVoidFormAsk& Drops = Part.Asks.Add_GetRef(Form(EForm::Drips, Face.At - FVector(0.0, 0.0, WideCm * 0.3), Face.At, static_cast<float>(FallsCm), /*SizeCm=*/7.0f, /*Seconds=*/0.0f));
+		Drops.bFalls = true;
 	}
 
 	// ---------------------------------------------------------------- the Whip: the lash is an arm
@@ -613,10 +648,11 @@ namespace CataclysmSkillVisualsVoidFile
 
 	// ---------------------------------------------------------------- the Staff: it bends the place itself
 
-	/** Whether nobody was seen winding up for it, so that what the wind-up would have shown is shown as the blow falls. A COPY MAY HAVE BEEN: then its seconds say so. */
+	/** Whether nobody was seen winding up for it, so that what the wind-up would have shown is shown as the blow falls. A COPY MAY HAVE BEEN: then its seconds say so.
+	 *  AND WHAT DRAGS EVERYBODY THERE FIRST closes only when they are there. */
 	bool ComesAtOnce(const FScene& Scene)
 	{
-		return (Scene.Place.bFromADevice || Scene.Place.bFromACopy) && Scene.Place.Seconds <= 0.0f;
+		return Scene.Place.bDragsFirst || ((Scene.Place.bFromADevice || Scene.Place.bFromACopy) && Scene.Place.Seconds <= 0.0f);
 	}
 
 	/** The Staff's shot: a black ball in a tilted disc of dust, which the lens round it draws with the floor it bends, the ring of bent light over the ball and
@@ -631,13 +667,18 @@ namespace CataclysmSkillVisualsVoidFile
 	/** THE SAME BALL ENDS: it swells to `WideCm` and its disc opens, all of it is pulled in and glows as it falls, and where it was there is a point of light
 	 *  and then one ripple of bent floor as far as `RippleCm` from it. `WIDE` and `LENS` in `tools/void_staff_texts.py` have the times; the light it throws
 	 *  and the dust that jumps out are an effect, at the same moment. */
-	void BallEnds(FCataclysmVoidPart& Part, const FVector& At, float WideCm, float RippleCm, TOptional<float> OverTheFloorCm = {}, float LateSeconds = 0.0f)
+	void BallEnds(FCataclysmVoidPart& Part, const FVector& At, float WideCm, float RippleCm, TOptional<float> OverTheFloorCm = {}, float LateSeconds = 0.0f, bool bHollow = false)
 	{
 		/** The ball: 0.08 to swell and 0.10 to be pulled in. As wide at first as `LENS` says of its lens. */
 		constexpr float BallSeconds = 0.18f;
 		constexpr float FirstShare = 0.57f;
 		for (const bool bLens : {false, true})
 		{
+			// ONE AS WIDE AS A WELL'S HOLE IS DRAWN BY ITS LENS ALONE, whose middle one sees through (`LENS_LIGHT`): the ball itself is black and covers all.
+			if (bHollow && !bLens)
+			{
+				continue;
+			}
 			FCataclysmVoidFormAsk& Ball = Part.Asks.Add_GetRef(bLens
 				? Form(EForm::Lens, At, At, WideCm, RippleCm * 2.0f, BallSeconds + FCataclysmVoidFormAsk::EndsLongerSeconds, LateSeconds)
 				: Form(EForm::Ball, At, At, WideCm * FirstShare, WideCm, BallSeconds, LateSeconds));
@@ -672,22 +713,41 @@ namespace CataclysmSkillVisualsVoidFile
 		}
 	}
 
+	/** How wide the hole in the middle of a Gravity Well is. */
+	float WellHoleCm(float WellRadiusCm)
+	{
+		const float HoleCm = FMath::Clamp(WellRadiusCm * 0.44f, 150.0f, 320.0f);
+		return HoleCm;
+	}
+
 	/** Gravity Well: a deep hole, and stones and dust that begin at the well's edge and creep into it. The streams of slime that run to it are the floor itself
 	 *  (`ECataclysmFloorKind::Streams`): they end at its rim, and what pours over it runs down the hole's own wall. */
 	void HoleThatDrawsIn(const FScene& Scene, FParts& Parts)
 	{
 		const FVector& At = Scene.Place.At;
-		const float HoleCm = FMath::Clamp(Scene.Place.RadiusCm * 0.44f, 150.0f, 320.0f);
+		const float HoleCm = WellHoleCm(Scene.Place.RadiusCm);
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
 		Part.Asks.Add_GetRef(Form(EForm::Hole, At, At, /*deep*/ 420.0f, HoleCm, /*Seconds=*/0.0f)).bSlimePoursIn = true;
 		Part.Asks.Add(Form(EForm::Stones, At, At, Scene.Place.RadiusCm, HoleCm, /*Seconds=*/0.0f));
+	}
+
+	/** GRAVITY WELL CLOSES (its enchantment): a mouth as wide as it strikes comes out of the floor round the hole, all teeth, and has snapped shut as the blow falls.
+	 *  `JAWS` in `tools/generate_void_forms.py` shuts it from 0.40 to 0.26 s before its end. WHERE THE WELL ENDED BEFORE ITS TIME it shuts just after. */
+	void TheHoleBites(const FScene& Scene, FParts& Parts)
+	{
+		constexpr float ShutBeforeItsEndSeconds = 0.26f, AtOnceSeconds = 0.34f, LipsStandCm = 62.0f;
+		FCataclysmVoidFormAsk& Mouth = Parts.AddDefaulted_GetRef().Asks.Add_GetRef(
+			Form(EForm::Mouth, Scene.Place.At, Scene.Place.At, LipsStandCm, Scene.Place.RadiusCm * 2.0f, FMath::Max(Scene.Place.Seconds, AtOnceSeconds) + ShutBeforeItsEndSeconds));
+		Mouth.bLooksUp = true;
+		Mouth.OverTheFloorCm = 0.0f;
 	}
 
 	/** Crush: the space round all it will strike is pressed together, darker and bent toward its middle, and crumbs of the floor run into it. It is a black core
 	 *  when the blow falls and hangs there a moment longer. */
 	void BallShutsOnThem(const FScene& Scene, FParts& Parts, float Seconds)
 	{
-		constexpr float FistCm = 62.0f;
+		// THE BALL THAT FILLS A WELL is no fist in the end but as wide as the hole it is pressed into.
+		const float FistCm = Scene.Place.bInOwnGround ? WellHoleCm(Scene.Place.RadiusCm) : 62.0f;
 		constexpr float Hangs = FCataclysmVoidFormAsk::HangsSeconds;
 		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
 		// THE CRUMBS FIRST, so that they are under it.
@@ -697,8 +757,30 @@ namespace CataclysmSkillVisualsVoidFile
 		Ball.bDark = true;
 		Ball.bInTheFloor = true;
 	}
+	/** CRUSH DRAGS FIRST (its enchantment): threads creep in over the floor from as far as it drags, none as long as the next and none at the same time, and crumbs run
+	 *  with them. The ball does not close yet. */
+	void ThreadsCreepIn(const FScene& Scene, FParts& Parts)
+	{
+		constexpr int32 Threads = 9;
+		const FVector& At = Scene.Place.At;
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add_GetRef(Form(EForm::Stones, At, At, Scene.Place.RadiusCm, 90.0f, Scene.Place.Seconds + FCataclysmVoidFormAsk::HangsSeconds)).bShrinks = true;
+		for (int32 Index = 0; Index < Threads; ++Index)
+		{
+			const FVector Out = FVector::ForwardVector.RotateAngleAxis((Index + 0.75 * FMath::FRand()) * 360.0 / Threads, FVector::UpVector);
+			const float Late = Scene.Place.Seconds * FMath::FRandRange(0.0f, 0.35f);
+			FCataclysmVoidFormAsk& Thread = Part.Asks.Add_GetRef(Form(EForm::Threads, At + Out * Scene.Place.RadiusCm * FMath::FRandRange(0.72f, 1.0f),
+																	   At + Out * FMath::FRandRange(40.0f, 130.0f), 0.0f, FMath::FRandRange(5.0f, 9.0f), Scene.Place.Seconds - Late, Late));
+			Thread.OverTheFloorCm = FMath::FRandRange(10.0f, 24.0f);
+		}
+	}
 	void BallCloses(const FScene& Scene, FParts& Parts)
 	{
+		if (Scene.Place.bDragsFirst)
+		{
+			ThreadsCreepIn(Scene, Parts);
+			return;
+		}
 		BallShutsOnThem(Scene, Parts, Scene.Place.Seconds);
 	}
 	/** How long it closes where nobody was seen winding up for it. */
@@ -716,6 +798,15 @@ namespace CataclysmSkillVisualsVoidFile
 	{
 		/** As high as the fist rose: `LENS` in `tools/void_staff_texts.py`. */
 		constexpr float FistHangsCm = 95.0f;
+		if (Scene.Place.bInOwnGround)
+		{
+			// PRESSED DOWN INTO THE HOLE: while the fist still hangs over it the ball swells at the floor, where only what stands over it is seen, and is gone. Its
+			// ripple runs as far as the well. WHOEVER STANDS IN IT IS SEEN THROUGH IT: a second ball, black and over two meters wide, hid them (2027-01-01).
+			constexpr float LowerSeconds = 0.09f;
+			BallEnds(Parts.AddDefaulted_GetRef(), Scene.Place.At, WellHoleCm(Scene.Place.RadiusCm) * 1.25f, Scene.Place.RadiusCm, /*OverTheFloorCm=*/8.0f,
+					 (ComesAtOnce(Scene) ? ClosesAtOnceSeconds : 0.0f) + LowerSeconds, /*bHollow=*/true);
+			return;
+		}
 		BallEnds(Parts.AddDefaulted_GetRef(), Scene.Place.At, /*WideCm=*/45.0f, /*RippleCm=*/250.0f, FistHangsCm, ComesAtOnce(Scene) ? ClosesAtOnceSeconds : 0.0f);
 	}
 
@@ -734,6 +825,28 @@ namespace CataclysmSkillVisualsVoidFile
 	{
 		const bool bBoth = ComesAtOnce(Scene);
 		Walls(Scene, Parts, bBoth ? 2 : 1, bBoth ? 1.5f : 1.2f);
+	}
+
+	/** NO WAY OUT HOLDS THEM (its enchantment): a low fold of the same skin stays as far from the point as they may go. IT DOES NOT MOVE: a sack that shuts in so many
+	 *  seconds has not begun to in the four it stands (`SACK` in `tools/void_staff_texts.py`), and as it is ended it melts away. */
+	void AFoldStays(const FScene& Scene, FParts& Parts)
+	{
+		constexpr float ShutsInSeconds = 600.0f, LowCm = 30.0f;
+		FCataclysmVoidFormAsk& Sack = Parts.AddDefaulted_GetRef().Asks.Add_GetRef(
+			Form(EForm::Sack, Scene.Place.At, Scene.Place.At, LowCm, Scene.Place.RadiusCm * 2.0f, ShutsInSeconds));
+		Sack.SackHalf = 1;
+	}
+
+	/** FOLD SPACE CHANGES THE TWO PLACES (its enchantment): a round piece of the floor turns over toward the other place, and the place it lay in is dark meanwhile. */
+	void TheFloorTurnsOver(const FScene& Scene, FParts& Parts)
+	{
+		constexpr float Seconds = 0.75f;
+		const FVector Way = (Scene.Place.Toward - Scene.Place.At).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		for (const bool bBed : {true, false})
+		{
+			Part.Asks.Add_GetRef(Form(EForm::Page, Scene.Place.At, Scene.Place.At + Way * 100.0, Scene.Place.RadiusCm * 2.0f, Scene.Place.RadiusCm * 2.0f, Seconds)).bBed = bBed;
+		}
 	}
 
 	/** Fold Space: THE LAST OF THE FLOOR BEFORE THE PLACE IT ENDS AT, where the player looks. It stands in creases as the body comes out, and lies flat again. */
@@ -814,6 +927,8 @@ namespace CataclysmSkillVisualsVoidFile
 		// THE BALL'S END, ONCE FOR EVERY BALL where its way ends, on whom it struck there or on nobody (`UCataclysmProjectileSkill::DrawWhereAShotBurst`).
 		{TEXT("Void_Staff_Basic"), EMoment::Arrive, GoesOut, ESize::Body, FallsInBodyCm, StruckAtOnce, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/false, /*bBeforeTheBody=*/true},
 		{TEXT("Void_Staff_Support"), EMoment::Arrive, Thud, ESize::Body, ThudBodyCm, 3},
+		// ITS ENCHANTMENT: slime runs after a well that follows the aim.
+		{TEXT("Void_Staff_Support"), EMoment::Follows, Stain, ESize::Length, StainLengthCm, 14},
 		{TEXT("Void_Staff_Heavy"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, FallsIn, ESize::Body, FallsInBodyCm, 6},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
@@ -833,7 +948,7 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_AnyStrike"), EMoment::HalfRound, &HalfRound, EForm::Tear},
 		{TEXT("Void_AnyStrike"), EMoment::AllRound, &AllRound, EForm::Tear},
 		{TEXT("Void_AnyStrike"), EMoment::Phantom, &CutInTheBody, EForm::Tear},
-		{TEXT("Void_AnyStrike"), EMoment::Mad, &HoleInTheFace, EForm::Tear},
+		{TEXT("Void_AnyStrike"), EMoment::Mad, &HoleInTheFace, EForm::Tear, EForm::Drips},
 
 		{TEXT("Void_Fist_Support"), EMoment::While, &MouthsInThePalms, EForm::Mouth},
 		{TEXT("Void_Fist_Support"), EMoment::Eaten, &OneBite, EForm::Mouth},
@@ -875,14 +990,18 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Staff_Basic"), EMoment::Arrive, &BallFallsIntoItself, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Support"), EMoment::LeftBehind, &HoleThatDrawsIn, EForm::Hole, EForm::Stones},
 		{TEXT("Void_Staff_Support"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
+		{TEXT("Void_Staff_Support"), EMoment::Finish, &TheHoleBites, EForm::Mouth},
 		{TEXT("Void_Staff_Heavy"), EMoment::Readies, &BallCloses, EForm::Lens, EForm::Stones},
+		{TEXT("Void_Staff_Heavy"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, &BallClosesAtOnce, EForm::Lens, EForm::Stones},
 		{TEXT("Void_Staff_Heavy"), EMoment::Arrive, &BallEndsOverThem, EForm::Ball, EForm::Lens},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Readies, &WallsRise, EForm::Sack},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Arrive, &WallsClose, EForm::Sack},
 		{TEXT("Void_Staff_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Staff_Ultimate"), EMoment::HoldsAPlace, &AFoldStays, EForm::Sack},
 		{TEXT("Void_Staff_Movement"), EMoment::Way, &TheFloorFolds, EForm::Fold},
 		{TEXT("Void_Staff_Movement"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Staff_Movement"), EMoment::ChangesPlaces, &TheFloorTurnsOver, EForm::Page},
 	};
 }
 

@@ -64,8 +64,8 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("Death_AnyStrike"), Blast, AnEchoOrABurst),
 		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), HalfRound, AnotherSkillsStrike),
 		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), AllRound, AnotherSkillsStrike),
+		// NOT ITS `Blast`: Gravity Well closes with it, with the enchantment that closes it.
 		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), Phantom, AnEchoOrABurst),
-		CATACLYSM_NOT_REACHED(TEXT("Void_AnyStrike"), Blast, AnEchoOrABurst),
 		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), HalfRound, AnotherSkillsStrike),
 		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), AllRound, AnotherSkillsStrike),
 		CATACLYSM_NOT_REACHED(TEXT("War_AnyStrike"), Phantom, AnEchoOrABurst),
@@ -104,6 +104,7 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Sword_Support"), FireTaken, TEXT("it takes three blows on one that burns")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Warhammer_Heavy"), ThrownInto, TEXT("whoever is knocked back has to be thrown into another")),
 		CATACLYSM_NOT_REACHED(TEXT("Void_All_Aura"), Fed, TEXT("the look of the bite asks for it once the lump has run to the user, and here it is only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Staff_Support"), Follows, TEXT("the well follows the cursor of the game's own player controller, and the player here has the engine's plain one")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Way, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Spent, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Greataxe_Heavy"), Recalled, TEXT("another skill, the thrown axe, has to be in the air")),
@@ -125,7 +126,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::MachineDragged;
+	constexpr EMoment LastMoment = EMoment::Gathers;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, TheyLive, AgainstAWall, OutOfATrap, OutOfAGadget };
 
@@ -458,6 +459,11 @@ namespace CataclysmEveryLookIsSeenTest
 		if (Use == EUse::OnEnemies)
 		{
 			Scene.Fight(*Skill);
+			// GROUND THAT IS SEEN TO CLOSE is watched until it does (Gravity Well).
+			if (Skill->Params.GroundDuration > 0.0f && FCataclysmSkillVisuals::HasFor(Row, EMoment::Finish))
+			{
+				Scene.Run(Skill->Params.GroundDuration);
+			}
 		}
 		Scene.Run(1.0f);
 		Note(Scene, Seen);
