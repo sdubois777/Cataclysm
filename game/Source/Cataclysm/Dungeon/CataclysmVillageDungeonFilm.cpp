@@ -147,7 +147,13 @@ namespace CataclysmVillageDungeonFilm
 	/** The walk from one cell to another, a cell at a time, both ends included. Empty when there is none. */
 	TArray<FIntPoint> WalkBetween(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
 	{
-		const TArray<int32> Steps = CataclysmFloorDistancesFrom(Plan, To);
+		// ROUND WHAT STANDS ON A TOWN'S OPEN GROUND, which the plan has as ground.
+		FCataclysmFloorPlan Open = Plan;
+		for (const FIntPoint& Cell : Plan.TakenCells)
+		{
+			Open.Fill(Cell);
+		}
+		const TArray<int32> Steps = CataclysmFloorDistancesFrom(Open, To);
 		TArray<FIntPoint> Walk;
 		int32 Left = Plan.IndexOf(From) == INDEX_NONE ? INDEX_NONE : Steps[Plan.IndexOf(From)];
 		for (FIntPoint At = From; Left >= 0; --Left)
@@ -182,7 +188,7 @@ namespace CataclysmVillageDungeonFilm
 	bool IsFree(const FCataclysmFloorPlan& Plan, FIntPoint Cell)
 	{
 		const int32 Index = Plan.IndexOf(Cell);
-		return Plan.IsFloor(Cell)
+		return Plan.IsFloor(Cell) && !Plan.BarredCells.Contains(Cell)
 			&& (Plan.Village.IsEmpty() || (Plan.Village.Cells.IsValidIndex(Index) && Plan.Village.Cells[Index] == ECataclysmVillageCell::Ground));
 	}
 

@@ -10,7 +10,7 @@ and the chapel. They and the tools' working pictures are not in git.
 | Step | Where | What it does |
 |---|---|---|
 | Plan | `FCataclysmTownMaker`, `FCataclysmTownPlan` | Cells of 4 m: street, ground, house or depth; the blocks (square, chapel, gate, garden, yard, bridge, field); the fountain, the chapel's room and door. |
-| Standing | `FCataclysmTownStanding::Of` | Which piece of `CataclysmTownPieces` stands where, what each stops, and where growth darkens the ground. |
+| Standing | `FCataclysmTownStanding::Of` | Which piece of `CataclysmTownPieces` stands where, what each stops, which open cells groups take, and where growth darkens the ground. |
 | Layout | `FCataclysmTownLayout::Of` | Which laying of stones each cell has: rows across a street with kerbs, rings round the fountain with up to three pale ones, slabs in the chapel; how large, how pale, how much is gone. |
 | Soil | `FCataclysmTownSoil::Of` | Fields with a point every 16.7 cm: how far past the line where a body is stopped, the torn line, where paving is gone, how deep the ground has sunk, cracks, where feet have worn it, where dirt and moss lie, where earth is washed over. Plates that hang beside the town. |
 | Shapes | `MakeGround`, `MakeTorn` | The ground as triangles cut at the torn line, and the torn side under it. On several threads. |
@@ -35,26 +35,33 @@ Held by `Cataclysm.TownSoil.` (200 floors) and, for the drawing, by `tools/tests
 
 Held by `Cataclysm.TownStanding.` over 200 floors. The camera looks along +X and down by 60 degrees.
 
-- **Nothing tall stands straight before walked ground.** A house 5.5 m high hides 3.2 m behind it, so a closed strip of 4 m behind it is enough; where there
-  is none, low walls and heaps stand instead. Exception: a standing column of the chapel, a shaft of 60 cm; where none has a closed cell behind it, up to two
-  stand all the same.
+- **No house, wall or standing column of a closed cell stands straight before walked ground**: 5.5 m hide 3.2 m behind them, so a closed strip of 4 m is enough; where there is
+  none, low walls and heaps stand. Exception: a standing column of the chapel, a shaft of 60 cm; where none has a closed cell behind it, up to two stand all the same.
 - **Every plot is filled**, a house as large as its plot allows and 1.15 times its size at most; a ruin on about every third. The same house never stands twice
   within 25 m unless nothing else fits (one in 200 houses).
 - **The chapel's walls stand at the side of their cell that faces the room.** They are torn down where a low wall or corner follows. Outside them lie stones and
   growth up to the line where a body is stopped: that strip stays closed, because walked ground is cut by cells.
-- **No body is stopped more than 60 cm before something it sees**, from any closed cell beside walked ground. `Mend` lays stones where that would happen: at
-  the feet of columns, tombs, wells and stalls, whose cell is closed as a whole.
-- **The black arms**: 4 to 7 on a floor, 26 m apart, closer on a floor with few edges. They stand in the depth, lie over an edge or go round a house, always on the
-  far side of walked ground, so none is between the camera and the player. Up to three stand left of a way, for the sun goes to the right and their shadow falls on it.
+- **No body is stopped more than 60 cm before something it sees**, beside every closed cell along walked ground. An arm counts with its own outline, 20 lengths (`Parts`), not with
+  its box. `Mend` lays stones where nothing would be seen.
+- **The black arms**: 4 to 7 on a floor (three where the edge has no more room), 26 m apart, closer on a floor with few edges. They stand in the depth, lie over an edge or go round a
+  house of 2 by 2 cells at the depth, which is cut out of a larger plot where it has to be; no length of one comes between the camera and the chest or head of somebody on
+  walked ground. Up to three stand left of a way, for the sun goes to the right and their shadow falls on it.
 - **Things**: the fountain with its eye (1.55 times its size, for four cells are closed for it); one well, up to three stalls and three carts on closed cells;
   barrels, crates, sacks, jars and benches at the walls of houses, one to three together in up to 16 places, all of them in the outer 1.3 m of a cell so
   that its middle stays free. In ruins lie hearths, beds, rafters and slates.
+- **Groups on open ground**: a nest of growth with eyes (three or more a floor), a market corner, a broken cart, a well, two columns, two tombs, each of at most 2 by 2 cells
+  (`Groups`), none higher than 2.3 m, 8 m apart, none within 3 cells of start, stairs and chapel door nor in the boss's room, on at most 6 of 100 walked cells. Of the screens on
+  the shortest way to the stairs (`FCataclysmTownScreens`) at least 80 of 100 show two kinds, one of them large. About 2 of 100 show none: there these limits leave no room.
 - **Three to five houses have sunk into the depth**, 7 to 13 m down and tilted.
 - **The burning city lies under the last floor only**, the one with the boss: its picture is 65 m down and is seen through a pit of three cells by three near the
   chapel. Up to five arms reach over that pit's border. `M_Void_Depth` is open there (`HoleX`, `HoleY`, `HoleDeep`, `HoleWide`), worked out where the
   eye's line passes the floor, so the hole stays where the ground is while one walks. The `drift` pieces are not used: the ground hangs its own.
-- **A way stays as wide as the plan says.** What stops a body on walked ground (columns, altar, tombs, sacs) leaves every cell's middle free.
-- What is a metre high or more stops a shot, what is lower only a body. Growth stops nobody. The navigation knows all of it.
+- **Outside the groups every walked cell's middle stays free**, and round a group the widest creature (1.75 m) still finds every way. The generator writes down the groups'
+  cells (`TakenCells`), those where that creature has no room (`BarredCells`, 7 of 100) and the columns' feet. Neither the floor's creatures nor those a modifier brings in later
+  (`ConvergenceArrivalCells`, `FarthestWalkableCellFrom`, `NecroticBloomWaveCells`) are put down in a barred cell, and no chasm, pillar or pit comes up in one
+  (`CellsTheFloorHolds`). A wagon or procession plans its way round groups and columns (`CloseForWhatRolls`).
+- What is a metre high or more stops a body and a shot, what is lower only a body, with a block of 120 cm: a body would step onto 45. Of the growth only the sacs and the nests stop
+  one; slime, ground growth and the arms do not. The navigation knows all of it.
 - Growth, sacs, slime, drums, small things and what lies in ruins throw no shadow. One instanced part for each kind of piece, kept from floor to floor.
 
 ## The materials
@@ -92,18 +99,17 @@ Mean of 40 floors, counted outside the engine: 23,714 tufts, 13,398 small stones
 `FCataclysmTownLight` holds the sun's and the sky's strength and colour. They were worked out on 2027-01-01 from one game with the sun alone and one with the
 sky alone. The sun has to give most of the light, or nothing throws a shadow. The level's sky is lit by this same sun: what the sky gives grows with both
 numbers. Walls take the sky away from the ground at their feet; `IntoTheShade` gives a share of it back (the engine's own `LumenSkylightLeaking`), so that
-whoever stands there is seen. The film takes one place in the town's light and in two harder ones, lays them on `light.png` and
-measures each, and seed 1's street and square in the same three. The chapel's slabs are paler stone and lie open to the sun,
+whoever stands there is seen. Chosen from three on 2027-01-01: sun 2.0, sky 5.8, all of that share, for the hard shadow. The chapel's slabs are paler stone and lie open to the sun,
 so their tone is 0.68. The level's own sun, sky and fog are remembered once for the level and put back when its last town goes.
 
 ## To look at it, and what it costs
 
-`python tools/void_town_floor.py <worktree> <folder> --approved <street> <square> <chapel>` starts the game twice: three lights at one place, the places of two
-floors and three of a last floor, a walk over a floor and one along an edge; then the cost among twelve creatures, with parts taken away in turn. It lays the approved pictures beside
+`python tools/void_town_floor.py <worktree> <folder> --approved <street> <square> <chapel>` starts the game twice: the light at one place, the places of two
+floors and four of a last floor, a walk over a floor and one along an edge; then the cost among twelve creatures, with parts taken away in turn. `--short` takes few views, one walk and one cost. It lays the approved pictures beside
 ours and measures both the same way.
 
-Measured in the first turn, before anything was sown: the whole floor with twelve creatures 6.769 ms on the graphics card and 3.065 ms on the game's thread;
-of it ground, side and depth 1.82 ms and the depth alone 0.67. The limits with the real houses are 7.6 and 5.7 ms. Raising a floor took 130 to 235 ms; the first one of a
+Measured on 2027-01-01 before the groups: the whole floor of seed 1 with twelve creatures 7.351 ms on the graphics card and 1.471 ms on the game's thread; of it the houses 0.6,
+the small shadows 0.22, grass and stones 0.16. The limits are 7.6 and 5.7 ms. Raising a floor took 130 to 235 ms; the first one of a
 game 1,165 ms, 955 of them for reading the materials and their pictures. `ACataclysmTownGround::Files()` names them for who wants them read ahead.
 
 `python tools/village_film.py <worktree> <folder> <seed> --dungeon town` films a dungeon played through the town: four floors from above, the last floor's

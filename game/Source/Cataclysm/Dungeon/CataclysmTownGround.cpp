@@ -87,7 +87,7 @@ namespace CataclysmTownGround
 		{TEXT("Small"), FLinearColor(0.185f, 0.178f, 0.165f)}, // Loose
 		{TEXT("Small"), FLinearColor(0.078f, 0.083f, 0.091f)}, // Slate
 		{nullptr, FLinearColor::White},						// Clod
-		{TEXT("Drifting"), FLinearColor(0.34f, 0.335f, 0.32f)}, // Drifting
+		{TEXT("Drifting"), FLinearColor(0.15f, 0.148f, 0.142f)}, // Drifting: no lighter than the paving
 		{TEXT("Dust"), FLinearColor::White},					// Dust
 	};
 }
@@ -179,7 +179,9 @@ void ACataclysmTownGround::PutUpThePieces()
 		const bool bLow = Solid.Size.Z < FCataclysmTownSolid::ShotsPassBelowCm;
 		if (bLow || Solid.bOnWalkedGround)
 		{
-			(bLow ? Low : High).Add(FTransform(FRotator(0.0, Solid.YawDegrees, 0.0), Solid.Foot + FVector(0.0, 0.0, Solid.Size.Z * 0.5), Solid.Size / UnitCm));
+			// A BODY STEPS ONTO WHAT IS LOWER THAN 45 CM: what stops it is never lower than a wall, and a shot passes `LowStops` whatever its height.
+			const FVector Size(Solid.Size.X, Solid.Size.Y, bLow ? FCataclysmTownSolid::LowStopsAreCm : Solid.Size.Z);
+			(bLow ? Low : High).Add(FTransform(FRotator(0.0, Solid.YawDegrees, 0.0), Solid.Foot + FVector(0.0, 0.0, Size.Z * 0.5), Size / UnitCm));
 		}
 	}
 	HighStops->ClearInstances();

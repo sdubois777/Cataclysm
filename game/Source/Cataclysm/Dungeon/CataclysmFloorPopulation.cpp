@@ -486,6 +486,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			NoCreatureOn.Add(Plan.CellAt(Index));
 		}
 	}
+	// NOR WHERE THE WIDEST WOULD STAND IN SOMETHING of the Void's town: in a group on its open ground, in a barrel at a wall. 2027-01-01.
+	NoCreatureOn.Append(Plan.BarredCells);
 
 	if (!Plan.IsBuilt())
 	{

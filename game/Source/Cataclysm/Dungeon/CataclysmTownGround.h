@@ -24,15 +24,15 @@ struct FCataclysmTownSown;
 struct FCataclysmTownLight
 {
 	/** MOST OF THE LIGHT, so that whatever stands throws a shadow. Its blue is what makes brown stones grey on the screen. */
-	float Sun = 2.42f;
+	float Sun = 2.0f;
 	FLinearColor SunColour = FLinearColor(0.506f, 0.681f, 1.0f);
 
 	/** THE LEVEL'S SKY IS LIT BY THIS SAME SUN: what it gives grows with both numbers, so a weaker sun asks for a stronger sky. It is blue already, so its colour takes blue away. */
-	float Sky = 8.13f;
+	float Sky = 5.8f;
 	FLinearColor SkyColour = FLinearColor(1.0f, 0.462f, 0.249f);
 
-	/** THE SHARE OF THE SKY THAT WALLS DO NOT TAKE AWAY. Without it the ground at their feet is nearly black, and so is whatever stands there; a body's shadow in the open stays as dark as it is. */
-	float IntoTheShade = 0.45f;
+	/** THE SHARE OF THE SKY THAT WALLS DO NOT TAKE AWAY: all of it, chosen from three on 2027-01-01 together with the harder shadow of a weaker sky. Without it the ground at their feet is nearly black, and so is whatever stands there; a body's shadow in the open stays as dark as it is. */
+	float IntoTheShade = 1.0f;
 };
 
 /** The Void's town: its ground with a torn edge, its houses and walls, and what holds it over the depth. */

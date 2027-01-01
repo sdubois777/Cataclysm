@@ -15,6 +15,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -41,6 +42,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
@@ -423,6 +425,182 @@ bool FCataclysmVoidTownPiecesTest::RunTest(const FString&)
 	TestTrue(TEXT("their ground is drawn"), Floor->Ground->IsVisible());
 	TestTrue(TEXT("and their walls stand"), Floor->WallBlockCount() > 0);
 	TestNull(TEXT("and the world has no floor with a depth"), ACataclysmDungeonFloor::FindWithAnOpenEdge(World));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownPickersTest,
+	"Cataclysm.VoidTown.WhoeverARuleBringsInIsNotPutIntoAGroup",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The three places the modifiers take a cell from for a creature that comes in later, on three first floors and a last one: none of them names a cell something stands in, and
+ * each still finds one, the wave round a flower from every walked cell.
+ */
+bool FCataclysmVoidTownPickersTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidTownTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonFloor* const Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("a floor"), Floor))
+	{
+		return false;
+	}
+	int32 Barred = 0, EdgeBarred = 0, InAGroup[3] = {0, 0, 0}, None[3] = {0, 0, 0};
+	for (int32 Seed = 1; Seed <= 4; ++Seed)
+	{
+		if (!TestTrue(TEXT("a town is built"), Floor->Build(Seed < 4 ? Town(Seed) : Town(Seed, 10, true))))
+		{
+			return false;
+		}
+		const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+		const auto Count = [&Plan, &InAGroup, &None](int32 Which, const TArray<FIntPoint>& Cells)
+		{
+			None[Which] += Cells.IsEmpty() ? 1 : 0;
+			for (const FIntPoint& Cell : Cells)
+			{
+				InAGroup[Which] += Plan.BarredCells.Contains(Cell) ? 1 : 0;
+			}
+		};
+		Barred += Plan.BarredCells.Num();
+		for (const FIntPoint& Cell : Plan.BarredCells)
+		{
+			EdgeBarred += !Plan.IsFloor(Cell + FIntPoint(1, 0)) || !Plan.IsFloor(Cell + FIntPoint(-1, 0)) || !Plan.IsFloor(Cell + FIntPoint(0, 1)) || !Plan.IsFloor(Cell + FIntPoint(0, -1)) ? 1 : 0;
+		}
+		Count(0, ACataclysmDungeonGameMode::ConvergenceArrivalCells(Plan, Plan.Entrance, Plan.Cells.Num()));
+		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+		{
+			const FIntPoint From = Plan.CellAt(Index);
+			if (!Plan.IsFloor(From))
+			{
+				continue;
+			}
+			Count(2, ACataclysmDungeonGameMode::NecroticBloomWaveCells(*Floor, Floor->WorldOfCell(From)));
+			if (Index % 7 == 0)
+			{
+				const FIntPoint Farthest = ACataclysmDungeonGameMode::FarthestWalkableCellFrom(Plan, From);
+				Count(1, Farthest == From ? TArray<FIntPoint>() : TArray<FIntPoint>{Farthest});
+			}
+		}
+	}
+	TestTrue(TEXT("CONTROL: things stand on these floors, some of them at an edge"), Barred > 100 && EdgeBarred > 0);
+	const TCHAR* const Names[] = {TEXT("a horde at the edge"), TEXT("a hunter at the far end"), TEXT("a wave round a flower")};
+	for (int32 Which = 0; Which < 3; ++Which)
+	{
+		TestEqual(FString::Printf(TEXT("**%s: cells something stands in**"), Names[Which]), InAGroup[Which], 0);
+		TestEqual(FString::Printf(TEXT("%s: times no cell was found"), Names[Which]), None[Which], 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidTownLowThingsTest,
+	"Cataclysm.VoidTown.WhoWalksAgainstASackIsStoppedAndNotLifted",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Somebody walks against things lower than the 45 cm a body steps up, from wherever two metres before one are free: he is stopped by it and his feet stay on the ground.
+ * CONTROL: he did walk, and he reached it.
+ */
+bool FCataclysmVoidTownLowThingsTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidTownTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	// THE ENGINE LETS NOBODY FALL IN A WORLD'S FIRST SECOND IN THE EDITOR.
+	CataclysmTestWorld::RunClock(World, 1.1f);
+	ACataclysmDungeonFloor* const Floor = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("a town is built"), Floor && Floor->Build(Town(1)) && Floor->OpenGround()))
+	{
+		return false;
+	}
+	const ACataclysmTownGround* const Ground = Cast<ACataclysmTownGround>(Floor->OpenGround());
+	FActorSpawnParameters How;
+	How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* const Body = World->SpawnActor<ACataclysmEnemyCharacter>(ACataclysmEnemyCharacter::StaticClass(), Floor->EntranceWorld() + FVector(0.0, 0.0, 300.0), FRotator::ZeroRotator, How);
+	if (!TestTrue(TEXT("set-up: a town's ground and somebody to walk on it"), Ground && Body && Body->GetCharacterMovement()))
+	{
+		return false;
+	}
+	UCharacterMovementComponent* const Movement = Body->GetCharacterMovement();
+	Movement->bRunPhysicsWithNoController = true;
+	const double Half = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Radius = Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const auto Frames = [Movement](int32 Count, const FVector& Toward)
+	{
+		for (int32 Frame = 0; Frame < Count; ++Frame)
+		{
+			++GFrameCounter;
+			Movement->AddInputVector(Toward, /*bForce=*/true);
+			Movement->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
+		}
+	};
+	const TArray<FCataclysmTownSolid>& Blocked = Ground->GetStanding().Blocked;
+	// How far a place is from what a solid stops, along the ground.
+	const auto FarFrom = [](const FCataclysmTownSolid& Solid, const FVector& Place)
+	{
+		const FVector Turned = FRotator(0.0, -Solid.YawDegrees, 0.0).RotateVector(Place - Solid.Foot);
+		return FVector2D(FMath::Max(0.0, FMath::Abs(Turned.X) - Solid.Size.X * 0.5), FMath::Max(0.0, FMath::Abs(Turned.Y) - Solid.Size.Y * 0.5)).Size();
+	};
+	int32 Tried = 0, Reached = 0, Inside = 0, Covered = 0, Pointed = 0;
+	double Highest = 0.0;
+	for (int32 Index = 0; Index < Blocked.Num() && Tried < 12; ++Index)
+	{
+		const FCataclysmTownSolid& Low = Blocked[Index];
+		if (Low.Size.Z >= 45.0 || !Low.bOnWalkedGround)
+		{
+			continue;
+		}
+		for (const FVector& Side : {FVector(-1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), FVector(0.0, -1.0, 0.0), FVector(1.0, 0.0, 0.0)})
+		{
+			const double Start = FMath::Max(Low.Size.X, Low.Size.Y) * 0.5 + Radius + 110.0;
+			bool bFree = true;
+			for (double Far = Start; Far > 40.0 && bFree; Far -= 20.0)
+			{
+				const FVector Here = FVector(Low.Foot.X, Low.Foot.Y, 0.0) + Side * Far;
+				bFree = Floor->GetPlan().IsFloor(Floor->CellOfWorld(Ground->GetActorTransform().TransformPosition(Here)));
+				for (int32 Other = 0; Other < Blocked.Num() && bFree; ++Other)
+				{
+					bFree = Other == Index || FarFrom(Blocked[Other], FVector(Here.X, Here.Y, Blocked[Other].Foot.Z)) > Radius + 12.0;
+				}
+			}
+			if (!bFree)
+			{
+				continue;
+			}
+			++Tried;
+			Movement->StopMovementImmediately();
+			Body->SetActorLocation(Ground->GetActorTransform().TransformPosition(FVector(Low.Foot.X, Low.Foot.Y, 0.0) + Side * Start) + FVector(0.0, 0.0, Half + 2.0));
+			Movement->SetMovementMode(MOVE_Walking);
+			Frames(3, FVector::ZeroVector);
+			const double Feet = Body->GetActorLocation().Z;
+			// POINTED AT FROM THE OTHER SIDE OF THE THING, low through its block: he is found, and the old question, for whatever stops a body, finds the block.
+			const FVector Chest = Body->GetActorLocation(), Beyond = FVector(Chest.X, Chest.Y, Feet - Half + 60.0) - Side * (2.0 * Start);
+			const FVector Shins(Chest.X, Chest.Y, Beyond.Z);
+			FHitResult Before;
+			Covered += World->LineTraceSingleByChannel(Before, Beyond, Shins, ECC_Pawn) && Before.GetActor() != Body ? 1 : 0;
+			Pointed += ACataclysmPlayerController::FirstBodyAlong(*World, Beyond, Shins) == Body ? 1 : 0;
+			Frames(90, -Side);
+			const FVector Ends = Ground->GetActorTransform().InverseTransformPosition(Body->GetActorLocation());
+			const double Away = FarFrom(Low, FVector(Ends.X, Ends.Y, Low.Foot.Z));
+			Reached += Away < Radius + 12.0 ? 1 : 0;
+			Inside += Away < Radius - 6.0 ? 1 : 0;
+			Highest = FMath::Max(Highest, FMath::Abs(Body->GetActorLocation().Z - Feet));
+			break;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("TOWN LOW THINGS: walked against %d, reached %d, feet moved %.1f cm up or down at most"), Tried, Reached, Highest));
+	TestTrue(TEXT("CONTROL: there are low things with free ground before them, and most were reached"), Tried >= 4 && Reached * 2 > Tried);
+	TestEqual(TEXT("**times he came to stand on or in one**"), Inside, 0);
+	TestEqual(TEXT("CONTROL: every one of them covers him from a trace for what stops a body"), Covered, Tried);
+	TestEqual(TEXT("**and he is found behind each when he is pointed at**"), Pointed, Tried);
+	TestTrue(FString::Printf(TEXT("**and his feet stay on the ground (%.1f cm)**"), Highest), Highest < 5.0);
 	return true;
 }
 
@@ -1020,7 +1198,7 @@ bool FCataclysmVoidTownFloorsTest::RunTest(const FString&)
 	TestEqual(TEXT("**floors whose stairs are not reached**"), NoStairs, 0);
 	TestEqual(TEXT("**last floors without one boss at the stairs with 16 m of room**"), NoBoss, 0);
 	TestTrue(FString::Printf(TEXT("**as many are planned as for halls (%.1f and %.1f)**"), Planned, OfHalls), FMath::Abs(Planned - OfHalls) <= OfHalls * 0.1f);
-	TestTrue(FString::Printf(TEXT("**the floors hold 0.80 of the planned on average (%.3f)**"), Mean), Mean >= 0.80f);
+	TestTrue(FString::Printf(TEXT("**the floors hold 0.85 of the planned on average (%.3f)**"), Mean), Mean >= 0.85f);
 	TestTrue(FString::Printf(TEXT("**and none under 0.70 (%.3f, %s)**"), Worst, *Emptiest), Worst >= 0.70f);
 	return true;
 }
@@ -1070,6 +1248,16 @@ bool FCataclysmVoidTownStairsTest::RunTest(const FString&)
 	TestEqual(TEXT("one town stands"), TownsStanding(), 1);
 	TestTrue(TEXT("**the stairs stand where the plan has them, on ground**"),
 			 Mode->Stairs && First->GetPlan().IsFloor(First->GetPlan().Exit) && FVector::Dist2D(Mode->Stairs->GetActorLocation(), First->ExitWorld()) < 1.0);
+
+	// NO CHASM, PILLAR OR PIT COMES UP IN A GROUP: whoever puts one asks this list.
+	const TSet<FIntPoint> Holds = Mode->CellsTheFloorHolds();
+	int32 NotHeld = 0;
+	for (const FIntPoint& Barred : First->GetPlan().BarredCells)
+	{
+		NotHeld += Holds.Contains(Barred) ? 0 : 1;
+	}
+	TestTrue(TEXT("CONTROL: groups stand on this floor"), First->GetPlan().TakenCells.Num() > 0 && First->GetPlan().BarredCells.Num() > First->GetPlan().TakenCells.Num());
+	TestEqual(TEXT("**cells something stands in that the floor does not hold**"), NotHeld, 0);
 
 	// DOWN THE STAIRS.
 	const TArray<FName> Sealed = Mode->StairsSealedBy();

@@ -1175,15 +1175,15 @@ void FCataclysmTownSoil::MakeTorn(TArray<TUniquePtr<FMeshDescription>>& Shapes) 
 			Chunks.Add({Which, From, FMath::Min(Count, From + ChunkCorners)});
 		}
 	}
-	const auto MeanOf = [](const TArray<FVector2f>& Values, int32 K, int32 Reach)
+	const auto MeanOf = [](const TArray<FVector2f>& Values, int32 K, int32 Span)
 	{
 		const int32 Count = Values.Num();
 		FVector2f Sum = FVector2f::ZeroVector;
-		for (int32 Off = -Reach; Off <= Reach; ++Off)
+		for (int32 Off = -Span; Off <= Span; ++Off)
 		{
 			Sum += Values[((K + Off) % Count + Count) % Count];
 		}
-		return Sum / static_cast<float>(2 * Reach + 1);
+		return Sum / static_cast<float>(2 * Span + 1);
 	};
 	// WHERE EACH CORNER LIES.
 	ParallelFor(Chunks.Num(), [&](int32 Which)
@@ -1211,9 +1211,9 @@ void FCataclysmTownSoil::MakeTorn(TArray<TUniquePtr<FMeshDescription>>& Shapes) 
 			for (int32 Ring = 0; Ring < Rings; ++Ring)
 			{
 				// THE DEEPER, THE LESS IT KNOWS OF THE LINE'S SMALL TEETH.
-				const int32 Reach = FMath::Min(1 + FMath::FloorToInt32(Down[Ring] / 45.0f), (Count - 1) / 3);
-				const FVector2f Smooth = MeanOf(Loop.Way, K, Reach).GetSafeNormal();
-				const FVector2f At = Down[Ring] > 30.0f ? MeanOf(Loop.Flat, K, Reach / 2) : Loop.Flat[K];
+				const int32 Span = FMath::Min(1 + FMath::FloorToInt32(Down[Ring] / 45.0f), (Count - 1) / 3);
+				const FVector2f Smooth = MeanOf(Loop.Way, K, Span).GetSafeNormal();
+				const FVector2f At = Down[Ring] > 30.0f ? MeanOf(Loop.Flat, K, Span / 2) : Loop.Flat[K];
 				FVector3f Place(At, Top - Down[Ring] * Share - (Ring == 0 ? 0.3f : 0.0f));
 				// THE GROUND LIES ON THE LEFT for one who looks at the floor from below: toward it is (Y, -X) here.
 				const FVector2f Inward(Smooth.Y, -Smooth.X);
@@ -1221,9 +1221,9 @@ void FCataclysmTownSoil::MakeTorn(TArray<TUniquePtr<FMeshDescription>>& Shapes) 
 				float Rough = 17.0f * Shard(FVector3f(Spot.X, Spot.Y, Spot.Z * 0.8f), 88.0f, 11) + 6.0f * Shard(Spot, 30.0f, 12);
 				Rough = FMath::Min(1.0f, Down[Ring] / 60.0f) * (Rough + (Down[Ring] > 95.0f ? 18.0f * Noise(At + FVector2f(FMath::FloorToFloat(Down[Ring] / 52.0f) * 911.0f), 210.0f, 9) : 0.0f));
 				// ROUND A TIP OF GROUND the way back is shorter than the tip is round, or the side would fold through itself and stick out as fins.
-				const FVector2f Before = MeanOf(Loop.Way, K - Reach, Reach), Behind = MeanOf(Loop.Way, K + Reach, Reach);
+				const FVector2f Before = MeanOf(Loop.Way, K - Span, Span), Behind = MeanOf(Loop.Way, K + Span, Span);
 				const float Turn = FMath::Atan2(Before.Y * Behind.X - Before.X * Behind.Y, Before | Behind);
-				const float Arc = FMath::Fmod(Loop.Far[Around(K + Reach)] - Loop.Far[Around(K - Reach)] + Loop.Whole, Loop.Whole);
+				const float Arc = FMath::Fmod(Loop.Far[Around(K + Span)] - Loop.Far[Around(K - Span)] + Loop.Whole, Loop.Whole);
 				const float Most = Turn > 0.05f ? 0.6f * Arc / Turn : MAX_flt;
 				// A PLATE GROWS NARROW DOWNWARD, like what is left of a hill.
 				const float Under = Loop.bAdrift ? 0.11f * Loop.Whole * (Down[Ring] / TornDeepCm) : Back[Ring];

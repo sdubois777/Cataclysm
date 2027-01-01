@@ -1,14 +1,16 @@
 """Whole floors of the Void's town in the game: their pictures, a walk and what they cost, beside the pictures the owner approved.
 
-    python tools/void_town_floor.py <worktree root> <a new or empty folder> [--approved <street.png> <square.png> <chapel.png>] [--only pictures|cost]
+    python tools/void_town_floor.py <worktree root> <a new or empty folder> [--approved <street.png> <square.png> <chapel.png>] [--only pictures|cost] [--short]
 
 It needs a build and what `tools/generate_void_town.py` makes. `CataclysmTownFloorFilm.cpp` is the game's half. This script starts it twice, once for the
 pictures and once for the cost, and then
 
 - lays each approved picture and the same place of two floors beside each other, the same part at the same scale: `street_beside.png` and so on;
-- lays every place of a floor on one sheet, `seed1.png` and `seed2.png`, and the town's light with two harder ones on `light.png`, `street_lights.png` and `square_lights.png`;
+- lays every place of a floor on one sheet, `seed1.png` and `seed2.png`, the last floor's on `last.png`;
 - says how light and how blue the paving beside the figure, its joints and the depth are, there and here;
 - joins the two walks into `walk.mp4` and `walk_edge.mp4`, and prints every line the game said.
+
+`--short` takes the views of `SHORT`, the first walk and the cost of the whole floor alone.
 
 Exit code 0: both games ended by themselves, every picture is there, all states were measured and no material failed.
 """
@@ -24,11 +26,11 @@ from village_film import VILLAGE_MAP, broken, join_the_walk, play
 SAID = re.compile(r"(?:TOWN FLOOR(?: VIEW| LIGHT| COST| BUILT)?|Town: the ground raised|Town: sown).*")
 PLACES = ("start", "street", "square", "chapel", "edge", "chapel_inside", "chapel_outside", "arm", "arm_house", "arm_beside", "things", "above")
 #: The last floor of a dungeon: the burning city under it, the chapel kept for the boss.
-LAST = ("last_city", "last_chapel", "last_above")
-LIGHTS = ("light", "light_hard", "light_harder")
-#: The same two harder lights where houses stand and where the square is open.
-HARDER = ("seed1_street_hard", "seed1_street_harder", "seed1_square_hard", "seed1_square_harder")
-VIEWS = (*LIGHTS, *(f"seed{seed}_{place}" for seed in (1, 2) for place in PLACES), *HARDER, *LAST)
+LAST = ("last_rim", "last_city", "last_chapel", "last_above")
+VIEWS = ("light", *(f"seed{seed}_{place}" for seed in (1, 2) for place in PLACES), *LAST)
+#: What `--short` takes.
+SHORT = ("light", "seed1_start", "seed1_street", "seed1_square", "seed1_chapel_inside", "seed1_chapel_outside", "seed1_arm_house", "seed1_things", "seed2_street", "seed2_arm_house", "seed2_things",
+         "last_rim", "last_city")
 STATES = 12
 #: The part of a picture 2560 by 1440 that is compared, and the paving right of the figure (left, top, right, bottom).
 PART, PAVING, EDGE, ARMS = (640, 180, 1920, 1260), (1420, 560, 1700, 800), (1280, 360, 2560, 1440), (0, 180, 1280, 1260)
@@ -74,9 +76,12 @@ def told(name: str, picture) -> str:
     return line
 
 
-def sheets(folder: pathlib.Path, approved: list[pathlib.Path]) -> None:
+def sheets(folder: pathlib.Path, approved: list[pathlib.Path], views) -> None:
+    def ours(place: str):
+        return [(f"{place}: seed {seed}", read(folder / f"seed{seed}_{place}.png")) for seed in (1, 2) if f"seed{seed}_{place}" in views]
+
     for place, path in zip(("street", "square", "chapel"), approved, strict=False):
-        row = [(f"{place}: seed {seed}", read(folder / f"seed{seed}_{place}.png")) for seed in (1, 2)]
+        row = ours(place)
         if path.is_file():
             row.insert(0, (f"{place}: approved", read(path)))
         else:
@@ -84,27 +89,15 @@ def sheets(folder: pathlib.Path, approved: list[pathlib.Path]) -> None:
         for name, one in row:
             print(told(name, one))
         sheet([(name, one.crop(PART)) for name, one in row], folder / f"{place}_beside.png", 1080, 3)
-    if approved and approved[0].is_file():
-        # THE APPROVED PICTURE OF THE STREET HAS THE EDGE, in its lower right part.
-        edge = [("edge: approved", read(approved[0]).crop(EDGE)), *((f"edge: seed {seed}", read(folder / f"seed{seed}_edge.png").crop(PART)) for seed in (1, 2))]
-        print(told("edge: approved", read(approved[0])))
-        sheet(edge, folder / "edge_beside.png", 1080, 3)
     if len(approved) > 2 and all(path.is_file() for path in (approved[0], approved[2])):
-        # THE APPROVED STREET HAS AN ARM ROUND A HOUSE in its left half, and the approved chapel its wall with what breeds there.
-        for name, path in (("chapel_inside", approved[2]), ("chapel_outside", approved[2]), ("arm", approved[0]), ("arm_house", approved[0])):
-            row = [(f"{name}: approved", read(path).crop(ARMS))]
-            row += [(f"{name}: seed {seed}", read(folder / f"seed{seed}_{name}.png").crop(PART)) for seed in (1, 2)]
-            sheet(row, folder / f"{name}_beside.png", 1080, 3)
+        # THE APPROVED STREET HAS AN ARM ROUND A HOUSE in its left half and the edge in its lower right part, and the approved chapel its wall with what breeds there.
+        for name, path, part in (("edge", approved[0], EDGE), ("chapel_inside", approved[2], ARMS), ("chapel_outside", approved[2], ARMS), ("arm", approved[0], ARMS), ("arm_house", approved[0], ARMS)):
+            row = ours(name)
+            if row:
+                sheet([(f"{name}: approved", read(path).crop(part)), *((one, picture.crop(PART)) for one, picture in row)], folder / f"{name}_beside.png", 1080, 3)
     for seed in (1, 2):
-        sheet([(place, read(folder / f"seed{seed}_{place}.png")) for place in PLACES], folder / f"seed{seed}.png", 720, 2)
-        print(told(f"edge: seed {seed}", read(folder / f"seed{seed}_edge.png")))
-    sheet([(name, read(folder / f"{name}.png")) for name in LAST], folder / "last.png", 1080, 2)
-    sheet([(name, read(folder / f"{name}.png")) for name in LIGHTS], folder / "light.png", 720, 3)
-    # THREE LIGHTS SIDE BY SIDE, the approved picture first.
-    for place, path in zip(("street", "square"), approved, strict=False):
-        row = [(f"{place}: approved", read(path))] if path.is_file() else []
-        row += [(name, read(folder / f"{name}.png")) for name in (f"seed1_{place}", f"seed1_{place}_hard", f"seed1_{place}_harder")]
-        sheet([(name, one.crop(PART)) for name, one in row], folder / f"{place}_lights.png", 1080, 2)
+        sheet([(place, read(folder / f"seed{seed}_{place}.png")) for place in PLACES if f"seed{seed}_{place}" in views], folder / f"seed{seed}.png", 720, 2)
+    sheet([(name, read(folder / f"{name}.png")) for name in LAST if name in views], folder / "last.png", 1080, 2)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -113,16 +106,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("folder", type=pathlib.Path)
     parser.add_argument("--approved", type=pathlib.Path, nargs="*", default=[], help="the approved street, square and chapel")
     parser.add_argument("--only", choices=("pictures", "cost"), help="one of the two games alone")
+    parser.add_argument("--short", action="store_true", help="few views, one walk, the whole floor's cost alone")
     asked = parser.parse_args(argv)
     root, folder = asked.root.resolve(), asked.folder.resolve()
     if not outside_the_repository(folder):
         parser.error("the folder must lie outside the repository")
     folder.mkdir(parents=True, exist_ok=True)
     good = True
+    views, states = (SHORT, 1) if asked.short else (VIEWS, STATES)
     for kind in (asked.only,) if asked.only else ("pictures", "cost"):
         own = folder if kind == "pictures" else folder / "cost"
         own.mkdir(exist_ok=True)
-        log = play(root, own, VILLAGE_MAP, f"Cataclysm.TownFloor {own.as_posix()} {kind}", high=1440 if kind == "pictures" else 1080)
+        log = play(root, own, VILLAGE_MAP, f"Cataclysm.TownFloor {own.as_posix()} {kind}{' short' if asked.short else ''}", high=1440 if kind == "pictures" else 1080)
         lines, wrong = list(dict.fromkeys(match.group(0).strip() for match in SAID.finditer(log))), broken(log)
         print("\n".join(lines + wrong) or "THE GAME SAID NOTHING.")
         ended = any(line.startswith("TOWN FLOOR: ended with") and "NOT as it should" not in line for line in lines)
@@ -131,15 +126,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"THE GAME DID NOT END AS IT SHOULD ({kind}).")
         if kind == "cost":
             measured = sum(line.startswith("TOWN FLOOR COST") for line in lines)
-            print(f"{measured} of {STATES} states measured")
-            good = good and measured == STATES
+            print(f"{measured} of {states} states measured")
+            good = good and measured == states
             continue
-        missing = [view for view in VIEWS if not (folder / f"{view}.png").is_file()]
-        walk, edge = join_the_walk(folder), join_the_walk(folder, "walk_edge.mp4", "walk_edge")
-        print(f"{len(VIEWS) - len(missing)} of {len(VIEWS)} pictures{' (missing: ' + ', '.join(missing) + ')' if missing else ''}, {walk} pictures of the walk and {edge} of the one along an edge, in {folder}")
-        good = good and not missing and walk > 0 and edge > 0
+        missing = [view for view in views if not (folder / f"{view}.png").is_file()]
+        walk, edge = join_the_walk(folder), 0 if asked.short else join_the_walk(folder, "walk_edge.mp4", "walk_edge")
+        print(f"{len(views) - len(missing)} of {len(views)} pictures{' (missing: ' + ', '.join(missing) + ')' if missing else ''}, {walk} pictures of the walk and {edge} of the one along an edge, in {folder}")
+        good = good and not missing and walk > 0 and (edge > 0 or asked.short)
         if not missing:
-            sheets(folder, asked.approved)
+            sheets(folder, asked.approved, views)
     return 0 if good else 1
 
 

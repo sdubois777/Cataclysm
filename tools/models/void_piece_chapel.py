@@ -542,7 +542,7 @@ def _steps(body, rng, left, right, edge=-OUT, rows=2):
         for a, b in zip(cuts[:-1], cuts[1:], strict=True):
             deep = 40 * (rows - k) + (75 if k == rows - 1 else 0)
             front = edge - 42 * (rows - k)
-            block(body, "step", ((a + b) / 2, front + deep / 2 + rng.normal(0, 1.2), 4.5 + 9 * k - 5), ((b - a) / 2 - 0.5, deep / 2, 9.5), turns(rng.normal(0, 0.008, 1), rng.normal(0, 0.01, 1), rng.normal(0, 0.01, 1))[0], slab_places(1 + int(rng.integers(2))), rng.uniform(0.46, 0.6), rng, 2.4)
+            block(body, "step", ((a + b) / 2, front + deep / 2 + rng.normal(0, 1.2), 4.5 + 9 * k - 5), ((b - a) / 2 - 0.5, deep / 2, 9.5), turns(rng.normal(0, 0.008, 1), rng.normal(0, 0.01, 1), rng.normal(0, 0.01, 1))[0], slab_places(1 + int(rng.integers(2))), rng.uniform(0.46, 0.6) * 0.45, rng, 2.4)
 
 
 def doorway():

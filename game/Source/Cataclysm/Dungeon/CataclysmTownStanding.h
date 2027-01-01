@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Dungeon/CataclysmOpenGround.h"
+#include "Dungeon/CataclysmTownPieces.h"
 #include "Dungeon/CataclysmTownPlan.h"
 
 struct FCataclysmFloorPlan;
@@ -34,6 +35,9 @@ struct FCataclysmTownSolid : FCataclysmGroundSolid
 
 	/** A shot passes what is lower than this. */
 	static constexpr float ShotsPassBelowCm = 100.0f;
+
+	/** And what stops a body there is this high, from the ground up: nobody steps onto a sack. */
+	static constexpr float LowStopsAreCm = 120.0f;
 };
 
 /**
@@ -54,8 +58,19 @@ struct CATACLYSM_API FCataclysmTownStanding
 	static constexpr float ArmsApartCm = 2600.0f;
 	static constexpr int32 MostArms = 7;
 
+	/** Groups on the open ground: so much free between two, so far from the start, the stairs and the chapel's door, and so much of what is walked on they may take. */
+	static constexpr float GroupsApartCm = 800.0f;
+	static constexpr int32 GroupsFromTheDoorsCells = 3;
+	static constexpr float GroupsShare = 0.055f;
+	/** Two of a kind are not nearer than this. */
+	static constexpr float GroupTwinsApartCm = 3000.0f;
+	static constexpr int32 FewestNests = 3;
+
 	TArray<FCataclysmTownPlaced> Pieces;
 	TArray<FCataclysmTownSolid> Blocked;
+
+	/** The cells of walked ground that the groups on it stand in: no way leads over them. */
+	TArray<FIntPoint> Groups;
 
 	/** Where the ground is darker, in centimetres from the corner of the floor's first cell, and how far round. */
 	TArray<FVector3f> Dark;
@@ -68,4 +83,16 @@ struct CATACLYSM_API FCataclysmTownStanding
 	static constexpr float HoleWideCm = 620.0f;
 
 	static FCataclysmTownStanding Of(const FCataclysmFloorPlan& Plan);
+
+	/** The lengths of an arm where it stands, in centimetres from the middle of the floor. None for everything else. */
+	static TArray<FCataclysmTownPiecePart> PartsOf(const FCataclysmTownPlaced& One);
+
+	/**
+	 * Closes the cells of `Plan` that nothing may roll over by itself, a wagon or a procession: those of the groups, and those at each of the chapel's columns
+	 * where what is two cells wide still gets to the stairs.
+	 */
+	static void CloseForWhatRolls(FCataclysmFloorPlan& Plan);
+
+	/** The walked cells in whose middle a body of this radius would stand in something. */
+	TArray<FIntPoint> CellsWithoutRoomFor(const FCataclysmFloorPlan& Plan, float RadiusCm) const;
 };

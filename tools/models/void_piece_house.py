@@ -102,18 +102,39 @@ def stone_places(rng):
     return places
 
 
+#: WHAT HAS FALLEN is the paving's own grey and no lighter: measured in the game's pictures of 2027-01-01, where it was 1.8 times as light as the setts
+#: beside it. A doorstep lies flat in the light and was 2.5 times as light.
+FALLEN, LOOSE, STEP = 0.50, 0.70, 0.38
+
+
 def stone(body, name, rng, middle, half, turn, tone=PLAIN, around=6):
-    """A worn block: sides, a slanting rim and a top, so that its outline is round where a box has corners. No under side."""
+    """A broken sett: straight sides, a narrow worn rim, a flat top that leans a little, and corners struck off: two of them where `around` is 6, one pushed in
+    where it is 4. No under side. It takes the dice it took when it was round, so everything set down after it lies where it lay."""
     a = 2 * np.pi * (np.arange(around) + rng.uniform(0.3, 0.7)) / around + rng.uniform(-0.16, 0.16, around)
-    ring = np.stack((np.cos(a), np.sin(a)), 1)
-    ring /= (np.abs(ring) ** 3.5).sum(1, keepdims=True) ** (1 / 3.5)
-    rows = [np.c_[ring * s * rng.uniform(0.93, 1.05, (around, 1)), np.full(around, z) + rng.uniform(-0.1, 0.1, around)] for s, z in ((0.95, -1.0), (1.0, 0.30), (0.70, 1.0))]
+    for _ in range(3):
+        rng.uniform(0.93, 1.05, (around, 1)), rng.uniform(-0.1, 0.1, around)
+    left, low = (int(rng.integers(n)) * c for n, c in zip(atlas.CELLS, atlas.CELL, strict=True))
+    for _ in range(2 * around + (2 if around == 6 else 1)):
+        rng.uniform(0, 1, 2)
+    own = np.random.default_rng(int(a[0] * 1e9))
+    square = np.array(((-1, -1), (1, -1), (1, 1), (-1, 1)), float) * own.uniform(0.84, 1.0, (4, 2))
+    struck = own.permutation(4)[:2] if around == 6 else ()
+    ring = []
+    for k, at in enumerate(square):
+        if k in struck:
+            ring += [at + own.uniform(0.12, 0.75) * 0.9 * (square[k - 1] - at) / 2, at + own.uniform(0.12, 0.75) * 0.9 * (square[(k + 1) % 4] - at) / 2]
+        else:
+            ring.append(at)
+    ring = np.array(ring)
+    if around == 4:
+        ring[int(own.integers(4))] *= own.uniform(0.45, 0.9)
+    lean = own.uniform(-0.16, 0.16, 2)
+    rows = [np.c_[ring * s, np.full(around, z) + (ring @ lean if z > 0 else 0)] for s, z in ((own.uniform(0.88, 1.0), -1.0), (1.0, 0.72), (0.86, 1.0))]
     corners = np.vstack(rows) * half @ np.asarray(turn, float).reshape(3, 3).T + middle
     faces = [(i + k * around, (i + 1) % around + k * around, (i + 1) % around + (k + 1) * around, i + (k + 1) * around) for k in (0, 1) for i in range(around)]
     top = 2 * around
     faces += [(top, top + 1, top + 2, top + 3)] + ([(top, top + 3, top + 4, top + 5)] if around == 6 else [])
     # EACH FACE wears a piece of one stone's own middle, at its true size.
-    left, low = (int(rng.integers(n)) * c for n, c in zip(atlas.CELLS, atlas.CELL, strict=True))
     laid = []
     for face in faces:
         q = corners[list(face)]
@@ -125,7 +146,7 @@ def stone(body, name, rng, middle, half, turn, tone=PLAIN, around=6):
         flat -= flat.min(0)
         room = np.array(atlas.CELL) - 4
         flat *= min(1.0, *(room / np.maximum(flat.max(0), 1e-6)))
-        laid.append(atlas.PANELS["dressed"].at(*(flat + (left + 2, low + 2) + rng.uniform(0, 1, 2) * (room - flat.max(0))).T))
+        laid.append(atlas.PANELS["dressed"].at(*(flat + (left + 2, low + 2) + own.uniform(0, 1, 2) * (room - flat.max(0))).T))
     body.add(name, corners, faces, laid, tone)
 
 
@@ -343,10 +364,10 @@ class House:
                 if rng.random() < 0.52 * self.much:
                     half = np.array((rng.uniform(0.40, 0.60) * (right - left), rng.uniform(8.5, 12), rng.uniform(5, 8.5))) * np.clip(rng.lognormal(-0.05, 0.30), 0.55, 1.6)
                     turn = turns(*(np.array([v]) for v in (rng.normal(0, 0.12), rng.normal(0, 0.12), angle + rng.normal(0, 0.33))))[0]
-                    stone(body, "loose stone", rng, place(m + rng.normal(0, 2), face * (13 + rng.normal(0, 2)), high + half[2] - 1)[0], half, turn, rng.uniform(0.34, 0.6))
+                    stone(body, "loose stone", rng, place(m + rng.normal(0, 2), face * (13 + rng.normal(0, 2)), high + half[2] - 1)[0], half, turn, rng.uniform(0.34, 0.6) * LOOSE)
             for _ in range(rng.integers(1, 4) if rng.random() < self.much else 0):
                 half = rng.uniform(2.8, 7.0) * np.array((1.15, 0.9, 0.7))
-                stone(body, "loose stone", rng, place(rng.uniform(left, right), rng.normal(0, 8), high + 0.5 * half[2])[0], half, turns(*rng.normal(0, 0.4, (2, 1)), rng.uniform(0, 6.28, 1))[0], rng.uniform(0.34, 0.56), 4)
+                stone(body, "loose stone", rng, place(rng.uniform(left, right), rng.normal(0, 8), high + 0.5 * half[2])[0], half, turns(*rng.normal(0, 0.4, (2, 1)), rng.uniform(0, 6.28, 1))[0], rng.uniform(0.34, 0.56) * LOOSE, 4)
 
     def raised(self, a, b, gable, holes, covered, shift):
         """Some of the wall's own stones stand a little out of it: the very stone of the picture, as a body. Most of them near its upper end, where the roof's side shows them."""
@@ -427,7 +448,7 @@ class House:
             box(body, "door", hinge + turn @ (wide / 2, 3, 103), (wide / 2 - 2, 2.4, 99), turn, timber_places(rng, "planks", atlas.PLANK, atlas.PLANKS, 4), 0.45, 0.5, rng)
             for z in (45, 160):
                 box(body, "door", hinge + turn @ (wide / 2, -1.2, z), (wide / 2 - 5, 1.8, 7), turn, timber_places(rng, "beams", atlas.BEAM, atlas.BEAMS), 0.4, 0.3, rng)
-            box(body, "door", np.r_[a + way * middle - side * 46, 2], (68, 24, 9), about_z(angle + rng.normal(0, 0.03)), stone_places(rng), 0.6, 1.5, rng, ("-z",))
+            box(body, "door", np.r_[a + way * middle - side * 46, 2], (68, 24, 9), about_z(angle + rng.normal(0, 0.03)), stone_places(rng), 0.6 * STEP, 1.5, rng, ("-z",))
             return
         for s in (-1, 1):
             if rng.random() < 0.25:
@@ -668,10 +689,10 @@ class House:
 
         for _, (at, up) in zip(range(stones), size, strict=False):
             half = np.array((rng.uniform(8, 18), rng.uniform(6.5, 11), rng.uniform(5.5, 9)))
-            stone(body, "fallen stone", rng, (*at, half[2] * 0.6 + up * rng.random()), half, level(0.32), rng.uniform(0.38, 0.6))
+            stone(body, "fallen stone", rng, (*at, half[2] * 0.6 + up * rng.random()), half, level(0.32), rng.uniform(0.38, 0.6) * FALLEN)
         for _, (at, up) in zip(range(small), size, strict=False):
             half = rng.uniform(3, 8) * np.array((1.1, 0.9, 0.75))
-            stone(body, "fallen stone", rng, (*at, half[2] * 0.5 + up * rng.random()), half, level(0.4), rng.uniform(0.34, 0.58), 4)
+            stone(body, "fallen stone", rng, (*at, half[2] * 0.5 + up * rng.random()), half, level(0.4), rng.uniform(0.34, 0.58) * FALLEN, 4)
         for _, (at, up) in zip(range(slates), size, strict=False):
             row, k = int(rng.integers(atlas.SLATE_ROWS)), int(rng.integers(12))
             left, right = atlas.SLATES[row][k : k + 2]

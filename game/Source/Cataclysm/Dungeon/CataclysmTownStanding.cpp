@@ -4,7 +4,9 @@
 
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmFloorWay.h"
 #include "Dungeon/CataclysmTownPieces.h"
+#include "Dungeon/CataclysmTownScreens.h"
 
 namespace CataclysmTownStanding
 {
@@ -79,9 +81,19 @@ namespace CataclysmTownStanding
 		TArray<FVector2D> Arms;
 		int32 Groups = 0;
 
-		/** Cells that an arm lies on: no heap there. And the first cells of the plots whose house stands already, with an arm round it. */
+		/** While a thing is put up that one can walk round and that reaches farther than what it stands on. */
+		bool bStopsWhole = false;
+
+		/** Cells that an arm lies on: no heap there. */
 		TArray<FIntPoint> Taken;
-		TArray<FIntPoint> Embraced;
+		/** The plots whose house stands already, with an arm round it, and the cells of that house. */
+		struct FHeld
+		{
+			FIntRect Plot, House;
+		};
+		TArray<FHeld> Held;
+		/** The places of the shortest way from the start to the stairs, a cell apart. */
+		TArray<FVector2D> Walked;
 
 		ECell At(const FIntPoint& Cell) const
 		{
@@ -112,6 +124,18 @@ namespace CataclysmTownStanding
 		}
 		bool Chance(float Share) { return Luck.FRand() < Share; }
 		double Within(double Most) { return Most * (2.0 * Luck.FRand() - 1.0); }
+		// NO CALL DRAWS TWICE AMONG ITS OWN ARGUMENTS, and no sum: which of two is drawn first is the compiler's to choose.
+		FVector2D Within(double MostX, double MostY)
+		{
+			const double X = Within(MostX);
+			return FVector2D(X, Within(MostY));
+		}
+		/** One of `Many` turns of `Each` degrees, and askew by at most `Most`. */
+		double Askew(int32 Many, double Each, double Most)
+		{
+			const double Turn = Each * Luck.RandHelper(Many);
+			return Turn + Within(Most);
+		}
 		template <int32 Count>
 		const TCHAR* Any(const TCHAR* const (&Names)[Count]) { return Names[Luck.RandHelper(Count)]; }
 
@@ -168,7 +192,16 @@ namespace CataclysmTownStanding
 			One.Row = Row;
 			One.Place = FTransform(FRotator(0.0, Yaw, 0.0), Middle + FVector(0.0, 0.0, Up), FVector(Scale, Scale, Scale * Squat));
 			One.Group = Group;
-			for (const FCataclysmTownPieceStop& Stop : Rows[Row].Stops)
+			TArray<FCataclysmTownPieceStop> Stops = Rows[Row].Stops;
+			if (bStopsWhole && Stops.Num() > 0)
+			{
+				// IN THE OPEN one walks round it on every side: what is drawn stops one, not only what it stands on.
+				Stops.SetNum(1);
+				Stops[0].Middle = FVector2D(Rows[Row].Low.X + Rows[Row].High.X, Rows[Row].Low.Y + Rows[Row].High.Y) * 0.5;
+				Stops[0].Half = FVector2D(Rows[Row].High.X - Rows[Row].Low.X, Rows[Row].High.Y - Rows[Row].Low.Y) * 0.5 - FVector2D(18.0, 18.0);
+				Stops[0].YawDegrees = 0.0f;
+			}
+			for (const FCataclysmTownPieceStop& Stop : Stops)
 			{
 				if (StopScale < 0.0)
 				{
@@ -320,7 +353,8 @@ namespace CataclysmTownStanding
 					if (Kind == EKind::HouseRuin && Chance(0.75f))
 					{
 						// WHAT FELL IN. Without it a ruin's floor looks swept.
-						Put(TEXT("heap_3"), Middle + Shift + FVector2D(Within(70.0), Within(70.0)), 360.0 * Luck.FRand(), 1.0, ECell::House, Groups);
+						const FVector2D In = Within(70.0, 70.0);
+						Put(TEXT("heap_3"), Middle + Shift + In, 360.0 * Luck.FRand(), 1.0, ECell::House, Groups);
 					}
 					if (Kind != EKind::House)
 					{
@@ -369,7 +403,9 @@ namespace CataclysmTownStanding
 			}
 			if (Chance(0.5f))
 			{
-				Put(Any({TEXT("fill_heap"), TEXT("fill_slates"), TEXT("fill_rafters")}), Middle + Turned(FVector2D(-Half.X + 150.0, Within(FMath::Max(0.0, Half.Y - 215.0))), Yaw), Yaw + 180.0 * Luck.RandHelper(2), 1.0, ECell::House, Groups);
+				const TCHAR* const What = Any({TEXT("fill_heap"), TEXT("fill_slates"), TEXT("fill_rafters")});
+				const double Aside = Within(FMath::Max(0.0, Half.Y - 215.0));
+				Put(What, Middle + Turned(FVector2D(-Half.X + 150.0, Aside), Yaw), Yaw + 180.0 * Luck.RandHelper(2), 1.0, ECell::House, Groups);
 			}
 			if (bHasAWall && Chance(0.3f))
 			{
@@ -383,8 +419,9 @@ namespace CataclysmTownStanding
 			for (const FCataclysmTownHouse& One : Town.Houses)
 			{
 				const FIntRect& C = One.Cells;
-				if (Embraced.Contains(C.Min))
+				if (const FHeld* const Arms0 = Held.FindByPredicate([&C](const FHeld& Other) { return Other.Plot.Min == C.Min; }))
 				{
+					Rest(C, FIntRect(Arms0->House));
 					continue;
 				}
 				const FVector2D Middle = FVector2D(C.Min.X + C.Max.X, C.Min.Y + C.Max.Y) * 0.5 * CellCm;
@@ -394,12 +431,12 @@ namespace CataclysmTownStanding
 				if (C.Width() == 4 && C.Height() == 3)
 				{
 					House(FIntRect(C.Min, FIntPoint(C.Min.X + 2, C.Max.Y)), Turn, Shift, Ruined());
-					House(FIntRect(FIntPoint(C.Min.X + 2, C.Min.Y), C.Max), Within(4.0), FVector2D(Within(20.0), Within(20.0)), Ruined());
+					Second(FIntRect(FIntPoint(C.Min.X + 2, C.Min.Y), C.Max), Ruined());
 				}
 				else if (C.Width() == 3 && C.Height() == 4)
 				{
 					House(FIntRect(C.Min, FIntPoint(C.Max.X, C.Min.Y + 2)), Turn, Shift, Ruined());
-					House(FIntRect(FIntPoint(C.Min.X, C.Min.Y + 2), C.Max), Within(4.0), FVector2D(Within(20.0), Within(20.0)), Ruined());
+					Second(FIntRect(FIntPoint(C.Min.X, C.Min.Y + 2), C.Max), Ruined());
 				}
 				else if (C.Width() == 3 && C.Height() == 3)
 				{
@@ -445,6 +482,13 @@ namespace CataclysmTownStanding
 			}
 		}
 
+		/** The other house of a plot for two: askew in its own way. */
+		void Second(const FIntRect& Cells, bool bBroken)
+		{
+			const double Turn = Within(4.0);
+			House(Cells, Turn, Within(20.0, 20.0), bBroken);
+		}
+
 		/** Three cells in a row: low walls on two of them and a heap on the third. */
 		void Strip(const FIntRect& Cells)
 		{
@@ -466,7 +510,7 @@ namespace CataclysmTownStanding
 			else if (Which < 0.72f)
 			{
 				// `heap_1` IS TWICE AS LONG AS WIDE, as two cells are.
-				const double Yaw = (Cells.Width() > Cells.Height() ? 90.0 : 0.0) + 180.0 * Luck.RandHelper(2) + Within(2.5);
+				const double Yaw = (Cells.Width() > Cells.Height() ? 90.0 : 0.0) + Askew(2, 180.0, 2.5);
 				const int32 Row = Find(TEXT("heap_1"));
 				const FVector2D Off = FVector2D(Rows[Row].High.X + Rows[Row].Low.X, Rows[Row].High.Y + Rows[Row].Low.Y) * 0.66;
 				const FVector2D Where = FVector2D(Cells.Min.X + Cells.Max.X, Cells.Min.Y + Cells.Max.Y) * 0.5 * CellCm - Turned(Off, Yaw);
@@ -486,7 +530,7 @@ namespace CataclysmTownStanding
 			const bool bSecond = Chance(0.5f);
 			const int32 Row = Find(bSecond ? TEXT("heap_2") : TEXT("heap_3"));
 			// `heap_2` FILLS A CELL, `heap_3` is narrower and is made larger.
-			const double Scale = bSecond ? 0.95 : 1.10, Yaw = 90.0 * Luck.RandHelper(4) + Within(5.0);
+			const double Scale = bSecond ? 0.95 : 1.10, Yaw = Askew(4, 90.0, 5.0);
 			const FVector2D Off = FVector2D(Rows[Row].High.X + Rows[Row].Low.X, Rows[Row].High.Y + Rows[Row].Low.Y) * (0.5 * Scale);
 			const FVector2D Where = MiddleOf(Cell) - Turned(Off, Yaw);
 			Put(Row, Where, Yaw, Scale, ECell::Ruin, Mine, 0.0, RoomFor(Row, Where, Yaw, Scale * 0.94, Mine));
@@ -515,7 +559,7 @@ namespace CataclysmTownStanding
 						if (Carts > 0 && Chance(0.35f) && !ACataclysmOpenGround::HidesWalkedGround(Plan, Both))
 						{
 							// A CART THAT WAS LEFT, its shafts toward +Y.
-							const double Yaw = (Step.X ? 90.0 : 0.0) + 180.0 * Luck.RandHelper(2) + Within(9.0);
+							const double Yaw = (Step.X ? 90.0 : 0.0) + Askew(2, 180.0, 9.0);
 							const int32 Cart = Find(Any({TEXT("cart"), TEXT("cart_broken")}));
 							const FVector2D Where = FVector2D(Both.Min.X + Both.Max.X, Both.Min.Y + Both.Max.Y) * 0.5 * CellCm - Turned(FVector2D(0.0, 78.0), Yaw);
 							if (!IsUnderAnArm(Where, 240.0) && HasRoom(Cart, Where, Yaw, 1.0, 4.0, 0))
@@ -592,21 +636,24 @@ namespace CataclysmTownStanding
 			{
 				for (const double Side : {-1.0, 1.0})
 				{
-					Put(TEXT("heap_3"), Middle + Out * 62.0 + Along * (Side * 119.0), Yaw + 180.0 * Luck.RandHelper(2) + Within(4.0), 0.60 + 0.06 * Luck.FRand(), ECell::Ruin, Group);
+					const double Lies = Yaw + Askew(2, 180.0, 4.0);
+					Put(TEXT("heap_3"), Middle + Out * 62.0 + Along * (Side * 119.0), Lies, 0.60 + 0.06 * Luck.FRand(), ECell::Ruin, Group);
 				}
 				return;
 			}
 			if (Chance(0.55f))
 			{
-				Put(TEXT("heap_1"), Middle + Out * 84.0, Yaw + 180.0 * Luck.RandHelper(2) + Within(3.0), 0.70, ECell::Ruin, Group);
+				Put(TEXT("heap_1"), Middle + Out * 84.0, Yaw + Askew(2, 180.0, 3.0), 0.70, ECell::Ruin, Group);
 				if (Chance(0.5f))
 				{
-					Put(Any({TEXT("growth_ground_2"), TEXT("growth_ground_4")}), Middle - Out * 60.0 + Along * Within(90.0), 360.0 * Luck.FRand(), 0.8, ECell::Ruin, Group);
+					const TCHAR* const Growth = Any({TEXT("growth_ground_2"), TEXT("growth_ground_4")});
+					const double Aside = Within(90.0);
+					Put(Growth, Middle - Out * 60.0 + Along * Aside, 360.0 * Luck.FRand(), 0.8, ECell::Ruin, Group);
 				}
 			}
 			else
 			{
-				Put(TEXT("heap_2"), Middle + Out * 40.0, Yaw + 180.0 * Luck.RandHelper(2) + Within(4.0), 0.74, ECell::Ruin, Group);
+				Put(TEXT("heap_2"), Middle + Out * 40.0, Yaw + Askew(2, 180.0, 4.0), 0.74, ECell::Ruin, Group);
 			}
 		}
 
@@ -618,7 +665,8 @@ namespace CataclysmTownStanding
 			const double Yaw = YawOf(In);
 			if (!IsTall(Cell))
 			{
-				Put(Any({TEXT("wall_knee_1"), TEXT("wall_knee_2")}), Where, Yaw + 180.0 * Luck.RandHelper(2), 1.0, ECell::Wall, Group);
+				const TCHAR* const Knee = Any({TEXT("wall_knee_1"), TEXT("wall_knee_2")});
+				Put(Knee, Where, Yaw + 180.0 * Luck.RandHelper(2), 1.0, ECell::Wall, Group);
 				return;
 			}
 			// BESIDE A LOW WALL OR NONE IT IS TORN DOWN TO IT: its broken end lies toward +Y.
@@ -717,7 +765,7 @@ namespace CataclysmTownStanding
 					{
 						Out = Out + FVector2D(Way.X, Way.Y);
 					}
-					Put(TEXT("heap_2"), MiddleOf(Here) + Out * 34.0, 90.0 * Luck.RandHelper(4) + Within(5.0), 0.78, ECell::Ruin, Mine);
+					Put(TEXT("heap_2"), MiddleOf(Here) + Out * 34.0, Askew(4, 90.0, 5.0), 0.78, ECell::Ruin, Mine);
 				}
 				else if (bGate && Inside.IsEmpty() && !Taken.Contains(Here) && Chance(0.55f))
 				{
@@ -759,10 +807,13 @@ namespace CataclysmTownStanding
 					// IN WHAT FELL FROM IT, which fills the cell nobody can walk on.
 					Heap(Here);
 					const bool bTall = !IsLow(Here);
-					Put(bTall ? TEXT("column_standing") : Any({TEXT("column_broken_1"), TEXT("column_broken_2")}), Middle, Within(8.0), 1.0, ECell::Column, Groups);
+					const TCHAR* const Column = bTall ? TEXT("column_standing") : Any({TEXT("column_broken_1"), TEXT("column_broken_2")});
+					Put(Column, Middle, Within(8.0), 1.0, ECell::Column, Groups);
 					if (!bTall)
 					{
-						Put(Any({TEXT("drum_1"), TEXT("drum_2")}), Middle + Turned(FVector2D(105.0, 0.0), 360.0 * Luck.FRand()), 360.0 * Luck.FRand(), 1.0, ECell::Column, Groups, 14.0);
+						const TCHAR* const Drum = Any({TEXT("drum_1"), TEXT("drum_2")});
+						const FVector2D Aside = Turned(FVector2D(105.0, 0.0), 360.0 * Luck.FRand());
+						Put(Drum, Middle + Aside, 360.0 * Luck.FRand(), 1.0, ECell::Column, Groups, 14.0);
 					}
 					break;
 				}
@@ -770,11 +821,12 @@ namespace CataclysmTownStanding
 				{
 					// TWO GRAVES SIDE BY SIDE fill the cell better than one.
 					++Groups;
-					const double Yaw = 90.0 * Luck.RandHelper(2) + Within(3.0);
+					const double Yaw = Askew(2, 90.0, 3.0);
 					const int32 First = Luck.RandHelper(2);
 					for (const double Side : {-1.0, 1.0})
 					{
-						Put((Side > 0.0) == (First == 0) ? TEXT("tomb_1") : TEXT("tomb_2"), Middle + Turned(FVector2D(Side * 95.0, Within(6.0)), Yaw), Yaw + (Side > 0.0 ? 180.0 : 0.0) + Within(3.0), 1.16, ECell::Tomb, Groups, 0.0, 0.0, 0.84);
+						const double Aside = Within(6.0);
+						Put((Side > 0.0) == (First == 0) ? TEXT("tomb_1") : TEXT("tomb_2"), Middle + Turned(FVector2D(Side * 95.0, Aside), Yaw), Yaw + (Side > 0.0 ? 180.0 : 0.0) + Within(3.0), 1.16, ECell::Tomb, Groups, 0.0, 0.0, 0.84);
 					}
 					break;
 				}
@@ -863,11 +915,14 @@ namespace CataclysmTownStanding
 					const int32 Mine = ++Groups;
 					const bool bMay = HasOneCellBehind(Where), bStands = bMay ? Chance(0.75f) : Anyway > 0 && Chance(0.35f);
 					Anyway -= bStands && !bMay ? 1 : 0;
-					Put(bStands ? TEXT("column_standing") : Any({TEXT("column_broken_1"), TEXT("column_broken_2")}), Where, 90.0 * Luck.RandHelper(4) + Within(4.0), 1.0, ECell::Column, Mine);
+					const TCHAR* const Column = bStands ? TEXT("column_standing") : Any({TEXT("column_broken_1"), TEXT("column_broken_2")});
+					Put(Column, Where, Askew(4, 90.0, 4.0), 1.0, ECell::Column, Mine);
 					if (!bStands && Chance(0.65f))
 					{
 						// ITS DRUM LIES IN THE ROW, touching it: no gap a body could be caught in, and between two cells.
-						Put(Any({TEXT("drum_1"), TEXT("drum_2")}), Where + In * (Chance(0.5f) ? 82.0 : -82.0), YawOf(In) + Within(8.0), 1.0, ECell::Column, Mine, -4.0);
+						const TCHAR* const Drum = Any({TEXT("drum_1"), TEXT("drum_2")});
+						const double Along = Chance(0.5f) ? 82.0 : -82.0;
+						Put(Drum, Where + In * Along, YawOf(In) + Within(8.0), 1.0, ECell::Column, Mine, -4.0);
 					}
 				}
 			}
@@ -915,7 +970,8 @@ namespace CataclysmTownStanding
 					Put(Patch == 0 ? TEXT("growth_wall_1") : Any({TEXT("growth_wall_2"), TEXT("growth_wall_3")}), Foot - ToTheWall * 4.0, YawOf(ToTheWall), IsTall(CellOf(Foot + ToTheWall * 50.0)) ? 1.0 : 0.42, ECell::Wall, Mine);
 					Put(Patch == 0 ? TEXT("growth_ground_1") : TEXT("growth_ground_3"), Foot - ToTheWall * 120.0, Patch == 0 ? 360.0 * Luck.FRand() : YawOf(ToTheWall), 1.0, ECell::Ground, Mine);
 				}
-				Put(TEXT("slime_1"), OnTheWall(At0 * CellCm + Within(150.0)) - ToTheWall * 190.0, 360.0 * Luck.FRand(), 1.1, ECell::Ground, Mine);
+				const FVector2D Wet = OnTheWall(At0 * CellCm + Within(150.0)) - ToTheWall * 190.0;
+				Put(TEXT("slime_1"), Wet, 360.0 * Luck.FRand(), 1.1, ECell::Ground, Mine);
 				// IN NESTS OF EVERY SIZE, as on the approved picture, and never a row: a few large ones at the wall, lesser ones round them, small ones before them.
 				double Nests[3];
 				for (int32 Nest = 0; Nest < 3; ++Nest)
@@ -930,7 +986,7 @@ namespace CataclysmTownStanding
 					for (int32 Try = 0; Try < 80 && Sacs < Many[Size]; ++Try)
 					{
 						const double Scale = FMath::Lerp(Least[Size], Most[Size], static_cast<double>(Luck.FRand()));
-						const double Far = Nests[Luck.RandHelper(3)] + Within(Spread[Size]) + Within(0.5 * Spread[Size]), Off = 38.0 * Scale + 4.0 + FMath::Max(0.0, 112.0 - 80.0 * Scale) * Luck.FRand();
+						const double Round = Nests[Luck.RandHelper(3)], Once = Within(Spread[Size]), Twice = Within(0.5 * Spread[Size]), Far = Round + Once + Twice, Off = 38.0 * Scale + 4.0 + FMath::Max(0.0, 112.0 - 80.0 * Scale) * Luck.FRand();
 						const FVector2D Where = OnTheWall(Far) - ToTheWall * Off;
 						const int32 Row = Find(Any({TEXT("sac_1"), TEXT("sac_2"), TEXT("sac_3")}));
 						// THEY TOUCH AND NONE IS IN ANOTHER: their own group counts here.
@@ -976,56 +1032,296 @@ namespace CataclysmTownStanding
 			return true;
 		}
 
-		/** A house with an arm round it: before the other houses, because the arm was made for these. */
+		/** One length of an arm where it would stand, in centimetres from the grid's corner. */
+		struct FLength
+		{
+			FBlock Block;
+			double Low = 0.0;
+			double High = 0.0;
+		};
+
+		TArray<FLength> LengthsOf(int32 Row, const FVector2D& Where, double Yaw) const
+		{
+			TArray<FLength> Out;
+			for (const FCataclysmTownPiecePart& Part : Rows[Row].Parts)
+			{
+				FLength& One = Out.AddDefaulted_GetRef();
+				One.Block.Middle = Where + Turned(Part.Middle, Yaw);
+				One.Block.Half = Part.Half;
+				One.Block.Yaw = Yaw + Part.YawDegrees;
+				One.Low = Part.LowCm;
+				One.High = Part.HighCm;
+			}
+			return Out;
+		}
+
+		/** Whether an arm comes between the camera and the chest or the head of somebody on walked ground. The camera looks along +X, 60 degrees down. */
+		bool HidesSomebody(const TArray<FLength>& Arm) const
+		{
+			constexpr double Rises = 1.7320508;
+			for (const FLength& One : Arm)
+			{
+				if (One.High < 110.0)
+				{
+					continue;
+				}
+				const FIntPoint From = CellOf(One.Block.Middle - FVector2D(300.0, 300.0)), To = CellOf(One.Block.Middle + FVector2D(700.0, 300.0));
+				constexpr int32 Each = 7 * 14;
+				for (int32 Step = 0; Step < Each * (To.X - From.X + 1) * (To.Y - From.Y + 1); ++Step)
+				{
+					const int32 Number = Step / Each, Wide = To.X - From.X + 1;
+					const FIntPoint Cell(From.X + Number % Wide, From.Y + Number / Wide);
+					if (!Plan.IsFloor(Cell))
+					{
+						continue;
+					}
+					const FVector2D Body = Turned(MiddleOf(Cell) + FVector2D((Step % 7 - 3) * 43.3, (Step % Each / 7 - 6.5) * 20.0) - One.Block.Middle, -One.Block.Yaw);
+					const FVector2D Back = Turned(FVector2D(-1.0, 0.0), -One.Block.Yaw);
+					for (const double Height : {110.0, 165.0})
+					{
+						double First = FMath::Max(0.0, (One.Low - Height) / Rises), Last = (One.High - Height) / Rises;
+						for (const bool bAlong : {true, false})
+						{
+							const double At = bAlong ? Body.X : Body.Y, Goes = bAlong ? Back.X : Back.Y, Half = (bAlong ? One.Block.Half.X : One.Block.Half.Y) + 12.0;
+							if (FMath::Abs(Goes) < 1.0e-6)
+							{
+								Last = FMath::Abs(At) > Half ? -1.0 : Last;
+								continue;
+							}
+							const double A = (-Half - At) / Goes, B = (Half - At) / Goes;
+							First = FMath::Max(First, FMath::Min(A, B));
+							Last = FMath::Min(Last, FMath::Max(A, B));
+						}
+						if (First <= Last)
+						{
+							return true;
+						}
+					}
+				}
+			}
+			return false;
+		}
+
+		/** Whether an arm may lie round the house on `House`: it comes up out of the depth, lies on no other plot and no wall, and lets everybody by. */
+		bool MayLieRound(const FIntRect& House, int32 Row, const TArray<FLength>& Arm, const FVector2D& Where, double Yaw) const
+		{
+			const FVector2D From = FVector2D(House.Min.X, House.Min.Y) * CellCm, To = FVector2D(House.Max.X, House.Max.Y) * CellCm;
+			for (const FLength& One : Arm)
+			{
+				for (int32 Step = 0; Step < 15; ++Step)
+				{
+					const FVector2D Place = One.Block.Middle + Turned(One.Block.Half * FVector2D((Step % 3 - 1) * 1.0, (Step / 3 - 2) * 0.5), One.Block.Yaw);
+					const FIntPoint Cell = CellOf(Place);
+					const ECell There = At(Cell);
+					if (There == ECell::Depth)
+					{
+						continue;
+					}
+					if (One.High < 12.0 || (!House.Contains(Cell) && There != ECell::Street && There != ECell::Ground))
+					{
+						return false;
+					}
+					const double Off = FMath::Max(FMath::Max(From.X - Place.X, Place.X - To.X), FMath::Max(From.Y - Place.Y, Place.Y - To.Y));
+					const FIntPoint Start = Cell - Plan.Entrance, Stairs = Cell - Plan.Exit;
+					if (Off > 110.0 || FMath::Max(FMath::Abs(Start.X), FMath::Abs(Start.Y)) <= 2 || FMath::Max(FMath::Abs(Stairs.X), FMath::Abs(Stairs.Y)) <= 2)
+					{
+						return false;
+					}
+				}
+			}
+			// A BODY STILL GOES FROM THE MIDDLE OF EACH CELL beside it to the next, and the widest has a second cell to go by.
+			for (const FCataclysmTownPieceStop& Stop : Rows[Row].Stops)
+			{
+				const FBlock Mine = StopOf(Stop, Where, Yaw, 1.0);
+				const FIntPoint Low = CellOf(Mine.Middle - FVector2D(600.0, 600.0)), High = CellOf(Mine.Middle + FVector2D(600.0, 600.0));
+				for (int32 Y = Low.Y; Y <= High.Y; ++Y)
+				{
+					for (int32 X = Low.X; X <= High.X; ++X)
+					{
+						const FIntPoint Cell(X, Y);
+						for (const FIntPoint& Way : Ways)
+						{
+							FBlock Body;
+							Body.Middle = MiddleOf(Cell) + FVector2D(Way.X, Way.Y) * (0.25 * CellCm);
+							Body.Half = FVector2D(FCataclysmTownStanding::BodyRoundCm + 2.0, FCataclysmTownStanding::BodyRoundCm + 2.0) + FVector2D(FMath::Abs(Way.X), FMath::Abs(Way.Y)) * (0.25 * CellCm);
+							if (Plan.IsFloor(Cell) && Plan.IsFloor(Cell + Way) && Meet(Mine, Body, 0.0))
+							{
+								return false;
+							}
+						}
+						FBlock Wide;
+						Wide.Middle = MiddleOf(Cell);
+						Wide.Half = FVector2D(175.0, 175.0);
+						if (Plan.IsFloor(Cell) && Meet(Mine, Wide, 0.0))
+						{
+							const FIntPoint Out(X < House.Min.X ? -1 : X >= House.Max.X ? 1 : 0, Y < House.Min.Y ? -1 : Y >= House.Max.Y ? 1 : 0);
+							if (!Plan.IsFloor(Cell + Out))
+							{
+								return false;
+							}
+						}
+					}
+				}
+			}
+			return !HidesSomebody(Arm);
+		}
+
+		/** How much of an arm is on the fullest screen of the way, in lengths of it, and none behind its house. */
+		int32 SeenFromTheWay(const TArray<FLength>& Arm, const FVector2D& House) const
+		{
+			int32 Most = 0;
+			for (const FVector2D& Player : Walked)
+			{
+				int32 Many = 0;
+				for (const FLength& One : Arm)
+				{
+					Many += One.High > 50.0 && One.Block.Middle.X < House.X + 150.0 && (One.Block.Middle - Player).Size() <= 1200.0 && FCataclysmTownScreens::Shows(Player, One.Block.Middle) ? 1 : 0;
+				}
+				Most = FMath::Max(Most, Many);
+			}
+			return Most;
+		}
+
+		/**
+		 * A house with an arm round it: before the other houses, because the arm was made for these. ANY TWO CELLS BY TWO of a plot will do that lie at the depth; what is
+		 * left of the plot is filled afterwards. House and arm turn together: the first arm then lies along the house's side, its whole front, or its other side; the
+		 * second comes up at a corner and lies over the roof. WHERE THE WAY PASSES first.
+		 */
 		void ArmsRoundHouses()
 		{
-			int32 Round = 0;
+			struct FChoice
+			{
+				FIntRect Plot, House;
+				FVector2D Middle;
+				double Yaw = 0.0;
+				int32 Arm = INDEX_NONE;
+				int32 Row = INDEX_NONE;
+				double Worth = 0.0;
+				bool bFirst = false;
+			};
+			TArray<FChoice> Choices;
+			const int32 Pieces[2] = {Find(TEXT("arm_house_1")), Find(TEXT("arm_house_2"))};
 			for (const FCataclysmTownHouse& One : Town.Houses)
 			{
 				const FIntRect& C = One.Cells;
-				if (Round >= 2 || C.Width() != 2 || C.Height() != 2 || ACataclysmOpenGround::HidesWalkedGround(Plan, C))
+				for (int32 Corner = 0; Corner < 4; ++Corner)
 				{
-					continue;
+					const bool bFarX = Corner % 2 == 1, bFarY = Corner / 2 == 1;
+					if (C.Width() < 2 || C.Height() < 2 || (bFarX && C.Width() == 2) || (bFarY && C.Height() == 2))
+					{
+						continue;
+					}
+					FChoice Here;
+					Here.Plot = C;
+					Here.House.Min = FIntPoint(bFarX ? C.Max.X - 2 : C.Min.X, bFarY ? C.Max.Y - 2 : C.Min.Y);
+					Here.House.Max = Here.House.Min + FIntPoint(2, 2);
+					Here.Middle = FVector2D(Here.House.Min.X + 1.0, Here.House.Min.Y + 1.0) * CellCm;
+					if (ACataclysmOpenGround::HidesWalkedGround(Plan, Here.House))
+					{
+						continue;
+					}
+					for (int32 Which = 0; Which < 8; ++Which)
+					{
+						Here.bFirst = Which < 4;
+						Here.Arm = Pieces[Here.bFirst ? 0 : 1];
+						Here.Yaw = 90.0 * (Which % 4) - 90.0;
+						const TArray<FLength> Arm = LengthsOf(Here.Arm, Here.Middle, Here.Yaw);
+						if (!MayLieRound(Here.House, Here.Arm, Arm, Here.Middle, Here.Yaw))
+						{
+							continue;
+						}
+						const TCHAR* const Names[3] = {TEXT("house_4"), TEXT("house_6"), TEXT("house_5")};
+						Here.Row = INDEX_NONE;
+						for (int32 Try = 0; Try < (Here.bFirst ? 3 : 2) && Here.Row == INDEX_NONE; ++Try)
+						{
+							const int32 Row = Find(Names[Try == 2 ? 2 : (Here.House.Min.X + Try) % 2]);
+							Here.Row = StaysOff(Rows[Row], Here.Middle, Here.Yaw, 1.0) ? Row : INDEX_NONE;
+						}
+						if (Here.Row == INDEX_NONE)
+						{
+							continue;
+						}
+						// BEHIND ITS HOUSE nobody sees it: turned that way the first one lies along the back.
+						int32 Shown = 0;
+						for (const FLength& Part : Arm)
+						{
+							Shown += Part.High > 50.0 && (Part.Block.Middle.X < Here.Middle.X + 150.0 || Part.Low > 250.0) ? 1 : 0;
+						}
+						const int32 Near = SeenFromTheWay(Arm, Here.Middle);
+						if (Shown < 5)
+						{
+							continue;
+						}
+						// THE THICK ONE ALONG THE FRONT OR THE SIDE is what the approved picture shows; over a roof lies the thin end of the other.
+						Here.Worth = (Near >= 5 ? 100.0 : 0.0) + (Here.bFirst ? 40.0 : 0.0) + Near + Shown + 6.0 * Luck.FRand();
+						Choices.Add(Here);
+					}
 				}
-				const FVector2D Middle = FVector2D(C.Min.X + C.Max.X, C.Min.Y + C.Max.Y) * 0.5 * CellCm;
-				const auto Deep = [this](int32 X, int32 Y) { return IsDepth(FIntPoint(X, Y)); };
-				const auto IsClear = [this](const FIntPoint& Cell) { return At(Cell) != ECell::House && At(Cell) != ECell::Wall && At(Cell) != ECell::Tomb; };
-				// THE FIRST COMES UP BEHIND THE HOUSE and lies along its -Y side to its front; the second comes up at the far corner of +Y and lies over the roof.
-				const bool bFirst = Deep(C.Max.X, C.Min.Y) && Deep(C.Max.X + 1, C.Min.Y) && Deep(C.Max.X, C.Min.Y - 1) && Deep(C.Max.X + 1, C.Min.Y - 1) && !Plan.IsFloor(FIntPoint(C.Max.X + 2, C.Min.Y))
-					&& IsClear(FIntPoint(C.Min.X - 1, C.Min.Y - 1)) && IsClear(FIntPoint(C.Min.X, C.Min.Y - 1)) && IsClear(FIntPoint(C.Min.X + 1, C.Min.Y - 1)) && IsClear(FIntPoint(C.Min.X - 1, C.Min.Y));
-				const bool bSecond = Deep(C.Max.X, C.Max.Y) && Deep(C.Max.X, C.Max.Y - 1) && Deep(C.Max.X, C.Max.Y + 1) && Deep(C.Max.X - 1, C.Max.Y + 1) && Deep(C.Max.X - 1, C.Max.Y)
-					&& !Plan.IsFloor(FIntPoint(C.Max.X + 1, C.Max.Y)) && !Plan.IsFloor(FIntPoint(C.Max.X + 1, C.Max.Y - 1));
-				if ((!bFirst && !bSecond) || !IsAlone(Middle, FCataclysmTownStanding::ArmsApartCm))
-				{
-					continue;
-				}
-				const bool bTakeFirst = bFirst && (!bSecond || Chance(0.5f));
-				const TCHAR* const Names[3] = {TEXT("house_4"), TEXT("house_6"), TEXT("house_5")};
-				int32 House = INDEX_NONE;
-				for (int32 Try = 0, At0 = Luck.RandHelper(2); Try < (bTakeFirst ? 3 : 2) && House == INDEX_NONE; ++Try)
-				{
-					const int32 Row = Find(Names[Try == 2 ? 2 : (At0 + Try) % 2]);
-					House = StaysOff(Rows[Row], Middle, 0.0, 1.0) ? Row : INDEX_NONE;
-				}
-				if (House == INDEX_NONE)
+			}
+			Choices.Sort([](const FChoice& A, const FChoice& B) { return A.Worth > B.Worth; });
+			int32 Round = 0;
+			for (const FChoice& One : Choices)
+			{
+				if (Round >= 2 || !IsAlone(One.Middle, FCataclysmTownStanding::ArmsApartCm) || Held.ContainsByPredicate([&One](const FHeld& Other) { return Other.Plot.Min == One.Plot.Min; }))
 				{
 					continue;
 				}
 				const int32 Mine = ++Groups;
-				Put(House, Middle, 0.0, 1.0, ECell::House, Mine);
-				Put(bTakeFirst ? TEXT("arm_house_1") : TEXT("arm_house_2"), Middle, 0.0, 1.0, ECell::Depth, Mine);
-				const FVector2D Foot = Middle + (bTakeFirst ? FVector2D(-330.0, -380.0) : FVector2D(190.0, 430.0));
+				Put(One.Row, One.Middle, One.Yaw, 1.0, ECell::House, Mine);
+				Put(One.Arm, One.Middle, One.Yaw, 1.0, ECell::Depth, Mine);
+				const FVector2D Foot = One.Middle + Turned(One.bFirst ? FVector2D(-330.0, -380.0) : FVector2D(190.0, 430.0), One.Yaw);
+				const FVector2D Beside = One.Middle + Turned(One.bFirst ? FVector2D(-60.0, -410.0) : FVector2D(-60.0, 420.0), One.Yaw);
 				Put(TEXT("growth_ground_1"), Foot, 360.0 * Luck.FRand(), 1.0, ECell::Depth, Mine);
-				Put(TEXT("growth_ground_3"), Middle + (bTakeFirst ? FVector2D(-60.0, -410.0) : FVector2D(-60.0, 420.0)), 90.0, 0.9, ECell::Depth, Mine);
-				Arms.Add(Middle);
-				Embraced.Add(C.Min);
-				Taken.Add(FIntPoint(C.Min.X - 1, bTakeFirst ? C.Min.Y : C.Max.Y - 1));
-				for (int32 X = C.Min.X - 1; X <= C.Max.X; ++X)
+				Put(TEXT("growth_ground_3"), Beside, One.Yaw + 90.0, 0.9, ECell::Depth, Mine);
+				Arms.Add(One.Middle);
+				Held.Add(FHeld{One.Plot, One.House});
+				for (const FLength& Part : LengthsOf(One.Arm, One.Middle, One.Yaw))
 				{
-					Taken.Add(FIntPoint(X, bTakeFirst ? C.Min.Y - 1 : C.Max.Y));
+					Taken.AddUnique(CellOf(Part.Block.Middle));
 				}
 				++Round;
 			}
+		}
+
+		/** What an arm's house leaves of its plot: another house where there is room for one, else what is low. */
+		void Rest(const FIntRect& Plot, const FIntRect& House0)
+		{
+			const auto Fill = [this](const FIntRect& Cells)
+			{
+				const int32 Many = Cells.Width() * Cells.Height();
+				if (Cells.Width() >= 2 && Cells.Height() >= 2)
+				{
+					Second(Cells, Chance(0.35f));
+				}
+				else if (Many == 3)
+				{
+					Strip(Cells);
+				}
+				else if (Many == 2)
+				{
+					Rubble(Cells);
+				}
+			};
+			const bool bAlongX = Plot.Width() > Plot.Height() || (Plot.Width() == Plot.Height() && Chance(0.5f));
+			FIntRect Across = Plot, Beside = bAlongX ? FIntRect(House0.Min.X, Plot.Min.Y, House0.Max.X, Plot.Max.Y) : FIntRect(Plot.Min.X, House0.Min.Y, Plot.Max.X, House0.Max.Y);
+			if (bAlongX)
+			{
+				(House0.Min.X == Plot.Min.X ? Across.Min.X : Across.Max.X) = House0.Min.X == Plot.Min.X ? House0.Max.X : House0.Min.X;
+				(House0.Min.Y == Plot.Min.Y ? Beside.Min.Y : Beside.Max.Y) = House0.Min.Y == Plot.Min.Y ? House0.Max.Y : House0.Min.Y;
+			}
+			else
+			{
+				(House0.Min.Y == Plot.Min.Y ? Across.Min.Y : Across.Max.Y) = House0.Min.Y == Plot.Min.Y ? House0.Max.Y : House0.Min.Y;
+				(House0.Min.X == Plot.Min.X ? Beside.Min.X : Beside.Max.X) = House0.Min.X == Plot.Min.X ? House0.Max.X : House0.Min.X;
+			}
+			Fill(Across);
+			Fill(Beside);
+		}
+
+		/** Whether a place is well on the screen of somebody on the shortest way. */
+		bool IsOnTheWay(const FVector2D& Where) const
+		{
+			return Walked.ContainsByPredicate([&Where](const FVector2D& Player) { return FMath::Abs(Where.Y - Player.Y) < 750.0 && Where.X - Player.X > -150.0 && Where.X - Player.X < 800.0; });
 		}
 
 		/** Arms over the edge and out of the depth, where the depth lies behind the ground as the camera sees it. */
@@ -1091,6 +1387,8 @@ namespace CataclysmTownStanding
 			{
 				Spots.Swap(Index, Luck.RandHelper(Index + 1));
 			}
+			// BEFORE ALL OTHERS those on the screen of somebody who goes the shortest way.
+			Spots.StableSort([this](const FSpot& A, const FSpot& B) { return IsOnTheWay(MiddleOf(A.Ground)) && !IsOnTheWay(MiddleOf(B.Ground)); });
 			int32 Lying = 0, Aside = 0, Last = INDEX_NONE;
 			// FIRST those that lie, then up to three beside a way, then the others.
 			for (int32 Round = -1; Round < 4; ++Round)
@@ -1132,26 +1430,370 @@ namespace CataclysmTownStanding
 						++Groups;
 						if (Spot.bAside)
 						{
-							Put(Names[Which], Edge + FVector2D(Within(50.0), Which == 0 ? -155.0 : -205.0), Within(8.0), 1.0, ECell::Depth, Mine);
-							Put(Any({TEXT("growth_ground_2"), TEXT("growth_ground_4")}), Edge + FVector2D(Within(70.0), 15.0), 360.0 * Luck.FRand(), 1.0, ECell::Depth, Mine);
+							const double Lies = Within(50.0), Turn = Within(8.0), Foot = Within(70.0);
+							Put(Names[Which], Edge + FVector2D(Lies, Which == 0 ? -155.0 : -205.0), Turn, 1.0, ECell::Depth, Mine);
+							const TCHAR* const Growth = Any({TEXT("growth_ground_2"), TEXT("growth_ground_4")});
+							Put(Growth, Edge + FVector2D(Foot, 15.0), 360.0 * Luck.FRand(), 1.0, ECell::Depth, Mine);
 							Arms.Add(Edge);
 							++Aside;
 							continue;
 						}
-						Put(Names[Which], Edge + FVector2D(185.0, Within(60.0)), Within(10.0), 1.0, ECell::Depth, Mine);
-						Put(Any({TEXT("growth_ground_2"), TEXT("growth_ground_4")}), Edge + FVector2D(-20.0, Within(70.0)), 360.0 * Luck.FRand(), 1.0, ECell::Depth, Mine);
+						const double Rises = Within(60.0), Turn = Within(10.0), Foot = Within(70.0);
+						Put(Names[Which], Edge + FVector2D(185.0, Rises), Turn, 1.0, ECell::Depth, Mine);
+						const TCHAR* const Growth = Any({TEXT("growth_ground_2"), TEXT("growth_ground_4")});
+						Put(Growth, Edge + FVector2D(-20.0, Foot), 360.0 * Luck.FRand(), 1.0, ECell::Depth, Mine);
 					}
 					Arms.Add(Edge);
 					// A FEW SACS AT ITS FOOT, past the line that stops one.
 					for (int32 Sac = Luck.RandHelper(4); Sac > 0; --Sac)
 					{
 						const int32 Row = Find(Any({TEXT("sac_1"), TEXT("sac_2"), TEXT("sac_3")}));
-						const FVector2D Where = Edge + FVector2D(-30.0 - 20.0 * Luck.FRand(), (Chance(0.5f) ? 1.0 : -1.0) * (95.0 + 90.0 * Luck.FRand()));
+						const double Deep = -30.0 - 20.0 * Luck.FRand(), Side = Chance(0.5f) ? 1.0 : -1.0;
+						const FVector2D Where = Edge + FVector2D(Deep, Side * (95.0 + 90.0 * Luck.FRand()));
 						if (HasRoom(Row, Where, 0.0, 0.8, 4.0, 0))
 						{
 							Put(Row, Where, Within(12.0), 0.8, ECell::Depth, Mine);
 						}
 					}
+				}
+			}
+		}
+
+		// ---------------------------------------------------------------- groups on the open ground
+
+		enum class EGroup : uint8
+		{
+			Nest,
+			Market,
+			Cart,
+			Columns,
+			Well,
+			Tombs,
+			Count,
+		};
+
+		static constexpr int32 GroupKinds = static_cast<int32>(EGroup::Count);
+
+		static FIntPoint CellsOf(EGroup Kind) { return Kind == EGroup::Nest || Kind == EGroup::Market || Kind == EGroup::Cart ? FIntPoint(2, 2) : FIntPoint(1, 2); }
+		static ECataclysmTownSight SightOf(EGroup Kind)
+		{
+			static const ECataclysmTownSight All[GroupKinds] = {ECataclysmTownSight::Nest, ECataclysmTownSight::Stall, ECataclysmTownSight::Cart, ECataclysmTownSight::Column, ECataclysmTownSight::Well, ECataclysmTownSight::Tombs};
+			return All[static_cast<int32>(Kind)];
+		}
+
+		bool IsBesideAGroup(const FIntPoint& Cell) const
+		{
+			return Made.Groups.ContainsByPredicate([&Cell](const FIntPoint& Of) { return FMath::Abs(Of.X - Cell.X) <= 1 && FMath::Abs(Of.Y - Cell.Y) <= 1; });
+		}
+
+		/** Whether a cell is ground a group may stand on. */
+		bool MayHoldAGroup(const FIntPoint& Cell) const
+		{
+			const auto IsNear = [&Cell](const FIntPoint& Of) { return FMath::Abs(Of.X - Cell.X) <= FCataclysmTownStanding::GroupsFromTheDoorsCells && FMath::Abs(Of.Y - Cell.Y) <= FCataclysmTownStanding::GroupsFromTheDoorsCells; };
+			return Plan.IsFloor(Cell) && !IsNear(Plan.Entrance) && !IsNear(Plan.Exit) && !IsNear(Town.ChapelDoor) && !Plan.BossRoom.Contains(Cell) && PlaceOf(Cell) != ECataclysmTownPlace::Bridge;
+		}
+
+		/**
+		 * Whether a group fits on these cells: ground all round it, or closed ground along ONE side of it, and on one side two cells free, so that what is two cells
+		 * wide goes by. `bOutWide`: the ground there is wider than four cells.
+		 */
+		bool Fits(const FIntRect& Cells, bool& bOutWide) const
+		{
+			for (int32 Index = 0; Index < Cells.Width() * Cells.Height(); ++Index)
+			{
+				if (!MayHoldAGroup(Cells.Min + FIntPoint(Index % Cells.Width(), Index / Cells.Width())))
+				{
+					return false;
+				}
+			}
+			// HOW MANY ROWS ARE FREE on each of its four sides, at most three; the corners between two sides count with both.
+			int32 Free[4] = {0, 0, 0, 0};
+			for (int32 Side = 0; Side < 4; ++Side)
+			{
+				const FIntPoint Out = Ways[Side];
+				for (int32 Far = 1; Far <= 3 && Free[Side] == Far - 1; ++Far)
+				{
+					bool bFree = true;
+					const int32 Long = Out.X != 0 ? Cells.Height() : Cells.Width();
+					for (int32 Along = 0; Along < Long; ++Along)
+					{
+						const FIntPoint From = Out.X != 0 ? FIntPoint(Out.X > 0 ? Cells.Max.X - 1 : Cells.Min.X, Cells.Min.Y + Along) : FIntPoint(Cells.Min.X + Along, Out.Y > 0 ? Cells.Max.Y - 1 : Cells.Min.Y);
+						bFree &= Plan.IsFloor(From + Out * Far);
+					}
+					Free[Side] += bFree ? 1 : 0;
+				}
+			}
+			int32 Closed = INDEX_NONE, Many = 0;
+			for (int32 Side = 0; Side < 4; ++Side)
+			{
+				Many += Free[Side] == 0 ? 1 : 0;
+				Closed = Free[Side] == 0 ? Side : Closed;
+			}
+			if (Many > 1 || (Many == 1 && Free[Closed ^ 1] < 2) || (Many == 0 && Free[0] + Free[1] < 3 && Free[2] + Free[3] < 3))
+			{
+				return false;
+			}
+			for (int32 Corner = 0; Corner < 4; ++Corner)
+			{
+				const int32 SideX = Corner % 2, SideY = 2 + Corner / 2;
+				const FIntPoint There(SideX == 0 ? Cells.Max.X : Cells.Min.X - 1, SideY == 2 ? Cells.Max.Y : Cells.Min.Y - 1);
+				if (SideX != Closed && SideY != Closed && !Plan.IsFloor(There))
+				{
+					return false;
+				}
+			}
+			bOutWide = Cells.Width() + Free[0] + Free[1] > 4 && Cells.Height() + Free[2] + Free[3] > 4;
+			FBlock Whole;
+			Whole.Middle = FVector2D(Cells.Min.X + Cells.Max.X, Cells.Min.Y + Cells.Max.Y) * 0.5 * CellCm;
+			Whole.Half = FVector2D(Cells.Width(), Cells.Height()) * 0.5 * CellCm;
+			for (int32 Index = 0; Index < Blocks.Num(); ++Index)
+			{
+				// WHAT STANDS IN A WALL is not in its way; an arm over the edge is. AND NOT IN A NAVE: between its columns what is wide has to go.
+				if (Made.Blocked[Index].bOnWalkedGround && Meet(Blocks[Index], Whole, Made.Blocked[Index].Kind == ECell::Column ? 700.0 : 120.0))
+				{
+					return false;
+				}
+			}
+			return !IsUnderAnArm(Whole.Middle, 400.0);
+		}
+
+		/** One thing of a group: `Off` from its middle, turned with it. */
+		void Lay(const TCHAR* Name, const FVector2D& Middle, double Yaw, const FVector2D& Off, double Turn, double Scale, double Squat = 1.0)
+		{
+			const FVector2D Where = Middle + Turned(Off, Yaw);
+			bStopsWhole = Rows[Find(Name)].Kind == EKind::Wagon || Rows[Find(Name)].Kind == EKind::Stall || Rows[Find(Name)].Kind == EKind::Tomb;
+			Put(Name, Where, Yaw + Turn, Scale, ECell::Ground, Groups, 0.0, 0.0, Squat);
+			bStopsWhole = false;
+		}
+
+		void Market(const FVector2D& Middle)
+		{
+			const double Yaw = Within(7.0), Side = Chance(0.5f) ? 1.0 : -1.0;
+			const double One = Within(6.0), Other = Within(14.0);
+			// TWO STALLS IN A ROW, one of them fallen, or the fallen one before the other. 2.25 m high, no more.
+			const bool bBefore = Chance(0.4f);
+			Lay(TEXT("stall"), Middle, Yaw, FVector2D(190.0, -170.0 * Side), One, 0.97);
+			Lay(TEXT("stall_fallen"), Middle, Yaw, bBefore ? FVector2D(-130.0, 190.0 * Side) : FVector2D(170.0, 185.0 * Side), Other, 0.97);
+			Lay(TEXT("crates"), Middle, Yaw, FVector2D(-20.0, -270.0 * Side), Within(12.0), 0.95);
+			Lay(TEXT("jar"), Middle, Yaw, FVector2D(10.0, -110.0 * Side), Within(40.0), 1.0);
+			Lay(TEXT("sacks"), Middle, Yaw, FVector2D(-110.0, -190.0 * Side), 30.0 * Side, 1.0);
+			Lay(TEXT("bench_over"), Middle, Yaw, FVector2D(-250.0, -120.0 * Side), 20.0 * Side + Within(8.0), 1.0);
+			Lay(TEXT("barrel"), Middle, Yaw, bBefore ? FVector2D(210.0, 60.0 * Side) : FVector2D(-20.0, 250.0 * Side), Within(40.0), 1.0);
+			Lay(TEXT("crate"), Middle, Yaw, bBefore ? FVector2D(190.0, 210.0 * Side) : FVector2D(-130.0, 150.0 * Side), Within(30.0), 1.0);
+			Lay(TEXT("jar_broken"), Middle, Yaw, FVector2D(-130.0, -20.0 * Side), Within(60.0), 1.0);
+			Lay(TEXT("planks"), Middle, Yaw, FVector2D(-280.0, 120.0 * Side), 65.0 * Side, 1.0);
+		}
+
+		void CartOnTheWay(const FVector2D& Middle)
+		{
+			const double Yaw = Askew(4, 90.0, 12.0);
+			Lay(TEXT("cart_broken"), Middle, Yaw, FVector2D(60.0, -60.0), 0.0, 1.0);
+			Lay(TEXT("wheel"), Middle, Yaw, FVector2D(-220.0, 90.0), 20.0, 1.05);
+			Lay(TEXT("barrel_lying"), Middle, Yaw, FVector2D(-215.0, -70.0), 35.0 + Within(20.0), 1.0);
+			Lay(TEXT("barrel"), Middle, Yaw, FVector2D(210.0, -210.0), Within(40.0), 1.0);
+			Lay(TEXT("crate"), Middle, Yaw, FVector2D(225.0, -60.0), Within(30.0), 1.0);
+			Lay(TEXT("sack"), Middle, Yaw, FVector2D(-150.0, -230.0), Within(60.0), 1.0);
+			Lay(TEXT("planks"), Middle, Yaw, FVector2D(-120.0, 250.0), 50.0, 1.0);
+			Lay(TEXT("sack"), Middle, Yaw, FVector2D(-250.0, -220.0), Within(60.0), 0.95);
+		}
+
+		void WellOnTheSquare(const FVector2D& Middle)
+		{
+			const double Side = Chance(0.5f) ? 1.0 : -1.0, Yaw = Within(8.0);
+			Lay(TEXT("well"), Middle, Yaw, FVector2D(0.0, -130.0 * Side), 0.0, 1.15);
+			Lay(TEXT("bench"), Middle, Yaw, FVector2D(70.0, 160.0 * Side), 90.0 + Within(6.0), 1.0);
+			Lay(TEXT("jar"), Middle, Yaw, FVector2D(-70.0, 30.0 * Side), Within(60.0), 1.0);
+			Lay(TEXT("barrel"), Middle, Yaw, FVector2D(-60.0, 250.0 * Side), Within(60.0), 1.0);
+		}
+
+		void TwoColumns(const FVector2D& Middle)
+		{
+			const double Yaw = Within(5.0), Side = Chance(0.5f) ? 1.0 : -1.0;
+			Lay(TEXT("column_broken_1"), Middle, Yaw, FVector2D(30.0, -250.0 * Side), Within(30.0), 1.95);
+			Lay(TEXT("column_broken_2"), Middle, Yaw, FVector2D(30.0, 250.0 * Side), Within(30.0), 1.95);
+			Lay(TEXT("drum_1"), Middle, Yaw, FVector2D(-75.0, -70.0 * Side), 25.0 + Within(15.0), 1.85);
+			Lay(TEXT("drum_2"), Middle, Yaw, FVector2D(65.0, 75.0 * Side), 70.0 + Within(15.0), 1.85);
+			Lay(TEXT("stone_big"), Middle, Yaw, FVector2D(-110.0, 160.0 * Side), Within(60.0), 1.1);
+		}
+
+		void TwoTombs(const FVector2D& Middle)
+		{
+			const double Yaw = Within(6.0), Side = Chance(0.5f) ? 1.0 : -1.0;
+			Lay(TEXT("tomb_1"), Middle, Yaw, FVector2D(0.0, -160.0 * Side), 90.0 + Within(4.0), 1.1);
+			Lay(TEXT("tomb_2"), Middle, Yaw, FVector2D(-20.0, 90.0 * Side), 90.0 + Within(8.0), 1.1);
+			Lay(TEXT("stone_big"), Middle, Yaw, FVector2D(-110.0, 250.0 * Side), Within(60.0), 1.0);
+			Lay(TEXT("drum_2"), Middle, Yaw, FVector2D(70.0, 270.0 * Side), 30.0, 1.0);
+		}
+
+		/** THE PAVING HAS BROKEN UP and what is under the town comes through: sacs of three sizes on a heap of setts, growth over the ground about them, eyes that open. */
+		void Nest(const FVector2D& Middle)
+		{
+			const double Yaw = 360.0 * Luck.FRand();
+			Lay(TEXT("heap_2"), Middle, Yaw, FVector2D(-20.0, 15.0), 0.0, 1.0, 1.7);
+			Lay(TEXT("heap_3"), Middle, Yaw, FVector2D(130.0, 110.0), 70.0, 0.9, 1.3);
+			Lay(TEXT("growth_ground_1"), Middle, Yaw, FVector2D(-40.0, -60.0), 0.0, 1.45);
+			Lay(TEXT("growth_ground_2"), Middle, Yaw, FVector2D(200.0, 60.0), 130.0, 1.3);
+			Lay(TEXT("growth_ground_3"), Middle, Yaw, FVector2D(-130.0, 180.0), 50.0, 1.25);
+			Lay(TEXT("growth_ground_4"), Middle, Yaw, FVector2D(60.0, -250.0), 210.0, 1.3);
+			Lay(TEXT("slime_1"), Middle, Yaw, FVector2D(-230.0, -60.0), 20.0, 1.2);
+			Lay(TEXT("slime_1"), Middle, Yaw, FVector2D(140.0, 230.0), 160.0, 0.9);
+			struct FSac
+			{
+				double X, Y, Scale;
+			};
+			static const FSac Sacs[10] = {{70.0, 30.0, 1.75}, {-70.0, 95.0, 1.5}, {-10.0, -110.0, 1.35}, {165.0, -70.0, 1.05}, {-165.0, 20.0, 1.0}, {90.0, 165.0, 0.95}, {-120.0, -140.0, 0.9}, {-215.0, 110.0, 0.6}, {80.0, -195.0, 0.6}, {225.0, 50.0, 0.55}};
+			static const TCHAR* const Names[3] = {TEXT("sac_1"), TEXT("sac_2"), TEXT("sac_3")};
+			for (int32 Index = 0; Index < 10; ++Index)
+			{
+				Lay(Names[(Index + Groups) % 3], Middle, Yaw, FVector2D(Sacs[Index].X, Sacs[Index].Y) + Within(8.0, 8.0), 47.0 * Index, Sacs[Index].Scale);
+			}
+			// THE EYES are the fountain's own, which looks at whoever is near: sunk in the heap to where it is widest.
+			static const FSac Eyes[3] = {{-20.0, -5.0, 0.80}, {-95.0, -45.0, 0.42}, {110.0, -25.0, 0.36}};
+			for (const FSac& Eye : Eyes)
+			{
+				Put(TEXT("fountain_eye"), Middle + Turned(FVector2D(Eye.X, Eye.Y), Yaw), 0.0, Eye.Scale, ECell::Ground, Groups, 62.0 - 139.0 * Eye.Scale, -1.0);
+			}
+		}
+
+		/**
+		 * GROUPS ON THE OPEN GROUND, so that no screen of the way is empty: each where the most screens lack something, of a kind that is not in sight there. Then, while
+		 * what is walked on is not taken by more than its share, where the ground is wide and nothing stands for 14 m.
+		 */
+		void OnOpenGround()
+		{
+			TArray<FCataclysmTownScreen> Screens = FCataclysmTownScreens::Of(Plan, Made.Pieces);
+			struct FSpot
+			{
+				FIntRect Cells;
+				FVector2D Middle;
+				bool bWide = false;
+			};
+			TArray<FSpot> Spots;
+			int32 Ground = 0;
+			for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+			{
+				const FIntPoint Here = Plan.CellAt(Index);
+				Ground += Plan.IsFloor(Here) ? 1 : 0;
+				for (const FIntPoint& Size : {FIntPoint(2, 2), FIntPoint(1, 2)})
+				{
+					FSpot Spot;
+					Spot.Cells = FIntRect(Here, Here + Size);
+					Spot.Middle = FVector2D(Spot.Cells.Min.X + Spot.Cells.Max.X, Spot.Cells.Min.Y + Spot.Cells.Max.Y) * 0.5 * CellCm;
+					if (Plan.IsFloor(Here) && Fits(Spot.Cells, Spot.bWide))
+					{
+						Spots.Add(Spot);
+					}
+				}
+			}
+			struct FStands
+			{
+				FIntRect Cells;
+				FVector2D Middle;
+				EGroup Kind;
+			};
+			TArray<FStands> Stand;
+			FCataclysmFloorPlan Left = Plan;
+			int32 Many[GroupKinds] = {};
+			const int32 Most = FMath::FloorToInt32(FCataclysmTownStanding::GroupsShare * Ground);
+			for (int32 Try = 0; Try < 60; ++Try)
+			{
+				double Best = 0.0;
+				int32 Spot = INDEX_NONE;
+				EGroup Kind = EGroup::Nest;
+				for (int32 Index = 0; Index < Spots.Num(); ++Index)
+				{
+					const FSpot& One = Spots[Index];
+					if (Made.Groups.Num() + One.Cells.Width() * One.Cells.Height() > Most)
+					{
+						continue;
+					}
+					bool bFree = true;
+					double Nearest = 1.0e9;
+					for (const FStands& Other : Stand)
+					{
+						const int32 X = FMath::Max(Other.Cells.Min.X - One.Cells.Max.X, One.Cells.Min.X - Other.Cells.Max.X), Y = FMath::Max(Other.Cells.Min.Y - One.Cells.Max.Y, One.Cells.Min.Y - Other.Cells.Max.Y);
+						bFree &= FMath::Max(X, Y) * CellCm >= FCataclysmTownStanding::GroupsApartCm;
+						Nearest = FMath::Min(Nearest, (Other.Middle - One.Middle).Size());
+					}
+					if (!bFree)
+					{
+						continue;
+					}
+					// WHAT EACH KIND WOULD GIVE THE SCREENS it is well on.
+					double Gives[GroupKinds] = {};
+					for (const FCataclysmTownScreen& Screen : Screens)
+					{
+						const FVector2D Off = One.Middle - Screen.Player;
+						if (Screen.IsFull() || Off.X < -250.0 || Off.X > 1000.0 || !FCataclysmTownScreens::Shows(Screen.Player, One.Middle))
+						{
+							continue;
+						}
+						for (int32 Each = 0; Each < GroupKinds; ++Each)
+						{
+							Gives[Each] += Screen.IsEmpty() ? 3.0 : (Screen.Seen & (1u << static_cast<uint32>(SightOf(static_cast<EGroup>(Each))))) != 0 ? 0.0 : 2.0;
+						}
+					}
+					for (int32 Each = 0; Each < GroupKinds; ++Each)
+					{
+						const EGroup This = static_cast<EGroup>(Each);
+						const bool bOwed = This == EGroup::Nest && Many[Each] < FCataclysmTownStanding::FewestNests;
+						const double Open = bOwed ? 1.0 : One.bWide && Nearest > 1400.0 ? 0.5 : 0.0;
+						double Worth = Gives[Each] > 0.0 ? Gives[Each] + Open : Open;
+						const bool bInside = Town.ChapelRoom.Contains(One.Cells.Min);
+						if (Worth <= 0.0 || (bInside && (This == EGroup::Market || This == EGroup::Cart || This == EGroup::Well)) || CellsOf(This) != One.Cells.Size() || (This == EGroup::Well && Many[Each] > 0))
+						{
+							continue;
+						}
+						for (const FStands& Other : Stand)
+						{
+							Worth = Other.Kind == This && (Other.Middle - One.Middle).Size() < FCataclysmTownStanding::GroupTwinsApartCm ? 0.0 : Worth;
+						}
+						const double Wanted = bOwed ? 2.2 : FMath::Pow(0.75, static_cast<double>(Many[Each]));
+						Worth *= Wanted;
+						if (Worth > Best)
+						{
+							Best = Worth;
+							Spot = Index;
+							Kind = This;
+						}
+					}
+				}
+				if (Spot == INDEX_NONE)
+				{
+					break;
+				}
+				const FSpot One = Spots[Spot];
+				Spots.RemoveAtSwap(Spot);
+				FCataclysmFloorPlan Then = Left;
+				for (int32 Index = 0; Index < One.Cells.Width() * One.Cells.Height(); ++Index)
+				{
+					Then.Fill(One.Cells.Min + FIntPoint(Index % One.Cells.Width(), Index / One.Cells.Width()));
+				}
+				if (!FCataclysmFloorWay::StaysWide(Left, Then))
+				{
+					continue;
+				}
+				Left = Then;
+				Stand.Add(FStands{One.Cells, One.Middle, Kind});
+				++Many[static_cast<int32>(Kind)];
+				for (int32 Index = 0; Index < One.Cells.Width() * One.Cells.Height(); ++Index)
+				{
+					Made.Groups.Add(One.Cells.Min + FIntPoint(Index % One.Cells.Width(), Index / One.Cells.Width()));
+				}
+				for (FCataclysmTownScreen& Screen : Screens)
+				{
+					const double Ahead = One.Middle.X - Screen.Player.X;
+					Screen.Seen |= Ahead > -250.0 && Ahead < 1000.0 && FCataclysmTownScreens::Shows(Screen.Player, One.Middle) ? 1u << static_cast<uint32>(SightOf(Kind)) : 0u;
+				}
+				++Groups;
+				switch (Kind)
+				{
+				case EGroup::Nest: Nest(One.Middle); break;
+				case EGroup::Market: Market(One.Middle); break;
+				case EGroup::Cart: CartOnTheWay(One.Middle); break;
+				case EGroup::Columns: TwoColumns(One.Middle); break;
+				case EGroup::Well: WellOnTheSquare(One.Middle); break;
+				default: TwoTombs(One.Middle); break;
 				}
 			}
 		}
@@ -1169,7 +1811,7 @@ namespace CataclysmTownStanding
 			{
 				const FIntPoint Here = Plan.CellAt(Index);
 				const ECataclysmTownPlace Place = PlaceOf(Here);
-				if (!Plan.IsFloor(Here) || Town.ChapelRoom.Contains(Here) || Plan.BossRoom.Contains(Here) || Place == ECataclysmTownPlace::Bridge || IsNear(Here, Plan.Entrance) || IsNear(Here, Plan.Exit) || IsNear(Here, Town.ChapelDoor))
+				if (!Plan.IsFloor(Here) || Town.ChapelRoom.Contains(Here) || Plan.BossRoom.Contains(Here) || Place == ECataclysmTownPlace::Bridge || IsNear(Here, Plan.Entrance) || IsNear(Here, Plan.Exit) || IsNear(Here, Town.ChapelDoor) || IsBesideAGroup(Here))
 				{
 					continue;
 				}
@@ -1282,13 +1924,13 @@ namespace CataclysmTownStanding
 					Rim += bRim && !bDepth ? 1 : 0;
 					Deep += !bRim && bDepth ? 1 : 0;
 				}
-				int32 Held = 0;
+				int32 Reached = 0;
 				for (const FHold& Arm : Arms5)
 				{
-					Held += Holds(Here, Arm.Round) ? 1 : 0;
+					Reached += Holds(Here, Arm.Round) ? 1 : 0;
 				}
 				// BEST where one walks up to it from the camera's side, with many arms, and not far from the chapel.
-				const double Worth = Rim + (Plan.IsFloor(Here - FIntPoint(2, 0)) ? 10.0 : Plan.IsFloor(Here - FIntPoint(3, 0)) ? 5.0 : 0.0) + 3.0 * Held - 0.7 * (MiddleOf(Here) - Room).Size() / CellCm;
+				const double Worth = Rim + (Plan.IsFloor(Here - FIntPoint(2, 0)) ? 20.0 : Plan.IsFloor(Here - FIntPoint(3, 0)) ? 8.0 : 0.0) + 3.0 * Reached - 0.7 * (MiddleOf(Here) - Room).Size() / CellCm;
 				if (Deep == 9 && Rim >= 5 && Worth > Best)
 				{
 					Best = Worth;
@@ -1321,13 +1963,14 @@ namespace CataclysmTownStanding
 			const int32 Most = 3 + Luck.RandHelper(3);
 			for (int32 Try = 0; Try < 260 && Done.Num() < Most; ++Try)
 			{
-				const FIntPoint Here(Luck.RandHelper(Plan.Width), Luck.RandHelper(Plan.Height));
+				const int32 Across = Luck.RandHelper(Plan.Width);
+				const FIntPoint Here(Across, Luck.RandHelper(Plan.Height));
 				bool bFree = true;
 				for (int32 Cell = 0; Cell < 9; ++Cell)
 				{
 					bFree &= IsDepth(Here + FIntPoint(Cell % 3 - 1, Cell / 3 - 1));
 				}
-				const FVector2D Where = MiddleOf(Here) + FVector2D(Within(120.0), Within(120.0));
+				const FVector2D Where = MiddleOf(Here) + Within(120.0, 120.0);
 				for (const FVector2D& Other : Done)
 				{
 					bFree &= (Other - Where).Size() > 1500.0;
@@ -1337,9 +1980,11 @@ namespace CataclysmTownStanding
 					continue;
 				}
 				static const TCHAR* const Names[4] = {TEXT("sunken_1"), TEXT("sunken_2"), TEXT("sunken_3"), TEXT("sunken_4")};
-				Put(Names[(Done.Num() + Most) % 4], Where, 360.0 * Luck.FRand(), 1.0, ECell::Depth, ++Groups, -700.0 - 650.0 * Luck.FRand());
+				const double Turn = 360.0 * Luck.FRand();
+				Put(Names[(Done.Num() + Most) % 4], Where, Turn, 1.0, ECell::Depth, ++Groups, -700.0 - 650.0 * Luck.FRand());
+				const FVector2D Leans = Within(13.0, 13.0);
 				FTransform& Place = Made.Pieces.Last().Place;
-				Place = FTransform(FRotator(Within(13.0), Place.Rotator().Yaw, Within(13.0)), Place.GetLocation(), Place.GetScale3D());
+				Place = FTransform(FRotator(Leans.X, Place.Rotator().Yaw, Leans.Y), Place.GetLocation(), Place.GetScale3D());
 				Done.Add(Where);
 			}
 		}
@@ -1348,6 +1993,11 @@ namespace CataclysmTownStanding
 		void Mend()
 		{
 			const int32 Before = Made.Pieces.Num();
+			TArray<TArray<FCataclysmTownPiecePart>> Lengths;
+			for (const FCataclysmTownPlaced& One : Made.Pieces)
+			{
+				Lengths.Add(FCataclysmTownStanding::PartsOf(One));
+			}
 			for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 			{
 				const FIntPoint Here = Plan.CellAt(Index);
@@ -1376,6 +2026,16 @@ namespace CataclysmTownStanding
 								const FCataclysmTownPlaced& Piece = Made.Pieces[One];
 								const FCataclysmTownPieceRow& Row = Rows[Piece.Row];
 								const FVector Off = On - Piece.Place.GetLocation();
+								if (!Row.Parts.IsEmpty())
+								{
+									// AN ARM BY ITS LENGTHS: between its bends there is nothing.
+									for (const FCataclysmTownPiecePart& Part : Lengths[One])
+									{
+										const FVector2D In = Turned(FVector2D(On.X, On.Y) - Part.Middle, -Part.YawDegrees);
+										bSeen |= Part.HighCm > 22.0 && Part.LowCm < 120.0 && FMath::Abs(In.X) < Part.Half.X && FMath::Abs(In.Y) < Part.Half.Y;
+									}
+									continue;
+								}
 								if (Row.High.Z * Piece.Place.GetScale3D().Z < 22.0 || Row.Kind == EKind::GrowthOnWall || Row.Kind == EKind::Slime || Row.Kind == EKind::Rafters || Row.Kind == EKind::City || Row.Kind == EKind::ArmToCity || Off.Size2D() > 900.0)
 								{
 									continue;
@@ -1390,7 +2050,7 @@ namespace CataclysmTownStanding
 					if (Many > 0)
 					{
 						const double Scale = Many == 1 ? 0.55 : Many == 2 && FMath::Abs(Missing) > 1.0 ? 0.75 : 0.95;
-						Put(TEXT("heap_3"), MiddleOf(Here) + Out * (0.5 * CellCm - 139.0 * Scale) + Along * FMath::Clamp(Missing / Many, 185.0 * Scale - 200.0, 200.0 - 185.0 * Scale), YawOf(Out) + 180.0 * Luck.RandHelper(2) + Within(6.0), Scale, At(Here), ++Groups, 0.0, -1.0, 0.8 / Scale);
+						Put(TEXT("heap_3"), MiddleOf(Here) + Out * (0.5 * CellCm - 139.0 * Scale) + Along * FMath::Clamp(Missing / Many, 185.0 * Scale - 200.0, 200.0 - 185.0 * Scale), YawOf(Out) + Askew(2, 180.0, 6.0), Scale, At(Here), ++Groups, 0.0, -1.0, 0.8 / Scale);
 					}
 				}
 			}
@@ -1398,6 +2058,7 @@ namespace CataclysmTownStanding
 
 		void All()
 		{
+			Walked = FCataclysmTownScreens::WayOf(Plan);
 			ArmsRoundHouses();
 			Singles();
 			Houses();
@@ -1406,6 +2067,7 @@ namespace CataclysmTownStanding
 			Chapel();
 			City();
 			ArmsAtTheEdge();
+			OnOpenGround();
 			Things();
 			// THE SECOND LOOK finds what the stones of the first one left.
 			Mend();
@@ -1423,4 +2085,73 @@ FCataclysmTownStanding FCataclysmTownStanding::Of(const FCataclysmFloorPlan& Pla
 		CataclysmTownStanding::FMaker(Plan, Made).All();
 	}
 	return Made;
+}
+
+TArray<FCataclysmTownPiecePart> FCataclysmTownStanding::PartsOf(const FCataclysmTownPlaced& One)
+{
+	TArray<FCataclysmTownPiecePart> Out = CataclysmTownPieces::All()[One.Row].Parts;
+	const FVector At = One.Place.GetLocation(), Scale = One.Place.GetScale3D();
+	const double Yaw = One.Place.Rotator().Yaw;
+	for (FCataclysmTownPiecePart& Part : Out)
+	{
+		Part.Middle = FVector2D(At.X, At.Y) + CataclysmTownStanding::Turned(Part.Middle * Scale.X, Yaw);
+		Part.Half = Part.Half * Scale.X;
+		Part.YawDegrees += static_cast<float>(Yaw);
+		Part.LowCm = static_cast<float>(Part.LowCm * Scale.Z + At.Z);
+		Part.HighCm = static_cast<float>(Part.HighCm * Scale.Z + At.Z);
+	}
+	return Out;
+}
+
+TArray<FIntPoint> FCataclysmTownStanding::CellsWithoutRoomFor(const FCataclysmFloorPlan& Plan, float RadiusCm) const
+{
+	using namespace CataclysmTownStanding;
+	TArray<FIntPoint> Out = Groups;
+	for (const FCataclysmTownSolid& Solid : Blocked)
+	{
+		const double Reach = 0.5 * Solid.Size.Size2D() + RadiusCm;
+		const FVector2D Foot(Solid.Foot.X + Plan.Width * CellCm * 0.5, Solid.Foot.Y + Plan.Height * CellCm * 0.5);
+		for (int32 Y = FMath::FloorToInt32((Foot.Y - Reach) / CellCm); Y <= FMath::FloorToInt32((Foot.Y + Reach) / CellCm); ++Y)
+		{
+			for (int32 X = FMath::FloorToInt32((Foot.X - Reach) / CellCm); X <= FMath::FloorToInt32((Foot.X + Reach) / CellCm); ++X)
+			{
+				const FVector2D In = Turned(FVector2D(X + 0.5, Y + 0.5) * CellCm - Foot, -Solid.YawDegrees);
+				const FVector2D Away(FMath::Max(0.0, FMath::Abs(In.X) - 0.5 * Solid.Size.X), FMath::Max(0.0, FMath::Abs(In.Y) - 0.5 * Solid.Size.Y));
+				if (Away.Size() < RadiusCm && Plan.IsFloor(FIntPoint(X, Y)))
+				{
+					Out.AddUnique(FIntPoint(X, Y));
+				}
+			}
+		}
+	}
+	return Out;
+}
+
+void FCataclysmTownStanding::CloseForWhatRolls(FCataclysmFloorPlan& Plan)
+{
+	using namespace CataclysmTownStanding;
+	if (Plan.Town.IsEmpty())
+	{
+		return;
+	}
+	// WHAT THE GENERATOR WROTE DOWN, and not `Of` once more: on a plan with cells closed already it would lay other groups.
+	const TArray<FIntPoint> Taken = Plan.TakenCells;
+	for (const FIntPoint& Cell : Taken)
+	{
+		Plan.Fill(Cell);
+	}
+	const TArray<FVector2D> Feet = Plan.ColumnFeetCm;
+	for (const FVector2D& Foot : Feet)
+	{
+		// A COLUMN STANDS BETWEEN CELLS, and a way keeps its distance from the middles of closed ones: all it touches are closed, or none.
+		FCataclysmFloorPlan Then = Plan;
+		for (const FVector2D& Side : {FVector2D(60.0, 60.0), FVector2D(60.0, -60.0), FVector2D(-60.0, 60.0), FVector2D(-60.0, -60.0)})
+		{
+			Then.Fill(FIntPoint(FMath::FloorToInt32((Foot.X + Side.X) / CellCm + Plan.Width * 0.5), FMath::FloorToInt32((Foot.Y + Side.Y) / CellCm + Plan.Height * 0.5)));
+		}
+		if (Then.IsFloor(Plan.Exit) && Then.IsFloor(Plan.Entrance) && FCataclysmFloorWay::StaysWide(Plan, Then))
+		{
+			Plan = MoveTemp(Then);
+		}
+	}
 }

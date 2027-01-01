@@ -73,10 +73,6 @@ namespace CataclysmTownFloor
 		FIntPoint Cell = FIntPoint(0, 0);
 		/** From high above, over the floor's middle. */
 		bool bHigh = false;
-		/** The sky's strength and what walls leave of it, as shares of the town's own. */
-		float SunShare = 1.0f;
-		float SkyShare = 1.0f;
-		float ShadeShare = 1.0f;
 		/** The ground is measured in the sun and in a house's shade, without creatures. */
 		bool bTells = false;
 	};
@@ -94,6 +90,9 @@ namespace CataclysmTownFloor
 		TWeakObjectPtr<UWorld> World;
 		FString Folder;
 		bool bCost = false;
+
+		/** Only the views of `InShort`, one walk and the whole floor's cost. */
+		bool bShort = false;
 		EPhase Phase = EPhase::Stand;
 		double Began = 0.0;
 		int32 Frame = 0;
@@ -152,6 +151,10 @@ namespace CataclysmTownFloor
 	/** The town that is the last floor of its dungeon, with its chapel kept for the boss and the burning city under it. */
 	constexpr int32 LastFloorsSeed = 30;
 
+	/** What a short film takes. */
+	const TCHAR* const InShort[] = {TEXT("light"), TEXT("seed1_start"), TEXT("seed1_street"), TEXT("seed1_square"), TEXT("seed1_chapel_inside"), TEXT("seed1_chapel_outside"), TEXT("seed1_arm_house"), TEXT("seed1_things"),
+									TEXT("seed2_street"), TEXT("seed2_arm_house"), TEXT("seed2_things"), TEXT("last_rim"), TEXT("last_city")};
+
 	FCataclysmFloorPlan PlanOf(int32 Seed)
 	{
 		FCataclysmFloorRequest Request;
@@ -174,7 +177,18 @@ namespace CataclysmTownFloor
 		return Found;
 	}
 
-	/** The walked cell that is worth most. */
+	/** The plan as one walks it: where a group stands there is no ground. */
+	FCataclysmFloorPlan RoundTheGroups(const FCataclysmFloorPlan& Plan)
+	{
+		FCataclysmFloorPlan Out = Plan;
+		for (const FIntPoint& Cell : Plan.TakenCells)
+		{
+			Out.Fill(Cell);
+		}
+		return Out;
+	}
+
+	/** The walked cell that is worth most, of those nothing stands in. */
 	FIntPoint Best(const FCataclysmFloorPlan& Plan, TFunctionRef<int32(const FIntPoint&)> Worth)
 	{
 		FIntPoint Found = Plan.Entrance;
@@ -182,7 +196,7 @@ namespace CataclysmTownFloor
 		for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
 		{
 			const FIntPoint Cell = Plan.CellAt(Index);
-			const int32 This = Plan.IsFloor(Cell) ? Worth(Cell) : MIN_int32;
+			const int32 This = Plan.IsFloor(Cell) && !Plan.TakenCells.Contains(Cell) ? Worth(Cell) : MIN_int32;
 			if (This > Most)
 			{
 				Most = This;
@@ -247,8 +261,48 @@ namespace CataclysmTownFloor
 			return Nearest(Plan, FVector2D(Standing.City.Get(FVector::ZeroVector)) - FVector2D(1000.0, 0.0));
 		case 6:
 			return Nearest(Plan, First({EKind::ArmOverEdge, EKind::ArmStanding}).Get(FVector2D::ZeroVector) - FVector2D(520.0, 0.0));
+		case 11:
+		{
+			// AT THE RIM: the walked cell nearest to the pit that is not behind it, so that the city lies before the player and under him.
+			const FVector2D Pit(Standing.City.Get(FVector::ZeroVector));
+			return Best(Plan, [&](const FIntPoint& At)
+			{
+				const FVector2D Middle = FVector2D(At.X + 0.5 - Plan.Width * 0.5, At.Y + 0.5 - Plan.Height * 0.5) * FCataclysmFloorGenerator::CellSizeCm;
+				return -static_cast<int32>((Middle - Pit).Size()) - (Middle.X > Pit.X - 300.0 ? 100000 : 0) - static_cast<int32>(FMath::Abs(Middle.Y - Pit.Y) * 0.5);
+			});
+		}
 		default:
-			return Nearest(Plan, First({EKind::ArmRoundHouse, EKind::House}).Get(FVector2D::ZeroVector) - FVector2D(620.0, 0.0));
+		{
+			// WHERE THE ARM IS THICK and the house beside it are before the player, of all arms round a house the one he comes nearest to.
+			FIntPoint Chosen = Nearest(Plan, First({EKind::House}).Get(FVector2D::ZeroVector) - FVector2D(620.0, 0.0));
+			double Least = 1.0e9;
+			for (const FCataclysmTownPlaced& One : Standing.Pieces)
+			{
+				if (Rows[One.Row].Kind != EKind::ArmRoundHouse)
+				{
+					continue;
+				}
+				double Thick = 0.0;
+				FVector2D Where = FVector2D::ZeroVector;
+				for (const FCataclysmTownPiecePart& Part : FCataclysmTownStanding::PartsOf(One))
+				{
+					if (Part.LowCm < 250.0 && Part.HighCm > 30.0 && Part.Half.Y > Thick)
+					{
+						Thick = Part.Half.Y;
+						Where = Part.Middle;
+					}
+				}
+				const FVector2D Before = Where * 0.6 + FVector2D(One.Place.GetLocation()) * 0.4 - FVector2D(450.0, 0.0);
+				const FIntPoint At = Nearest(Plan, Before);
+				const double Off = (FVector2D(At.X + 0.5 - Plan.Width * 0.5, At.Y + 0.5 - Plan.Height * 0.5) * FCataclysmFloorGenerator::CellSizeCm - Before).Size();
+				if (Thick > 0.0 && Off < Least)
+				{
+					Least = Off;
+					Chosen = At;
+				}
+			}
+			return Chosen;
+		}
 		}
 	}
 
@@ -452,7 +506,7 @@ namespace CataclysmTownFloor
 	/** A way over the floor: from where one comes in to the square, to the chapel and to the way down, a cell beside the ground's end only where it must. */
 	void FindAWay(FFilm& Film)
 	{
-		const FCataclysmFloorPlan& Plan = Film.Floor->GetPlan();
+		const FCataclysmFloorPlan Plan = RoundTheGroups(Film.Floor->GetPlan());
 		Film.Way.Reset();
 		FIntPoint From = Plan.Entrance;
 		for (const FIntPoint& To : {CellFor(Plan, 1), CellFor(Plan, 2), Plan.Exit, CellFor(Plan, 3)})
@@ -500,7 +554,7 @@ namespace CataclysmTownFloor
 	/** The longest way from cell to cell where each has the depth beside it, from the cell where the edge's picture is taken. */
 	void FindAWayAlongAnEdge(FFilm& Film)
 	{
-		const FCataclysmFloorPlan& Plan = Film.Floor->GetPlan();
+		const FCataclysmFloorPlan Plan = RoundTheGroups(Film.Floor->GetPlan());
 		const auto IsBeside = [&Plan](const FIntPoint& Cell) { return Plan.IsFloor(Cell) && Near(Plan, Cell, 1, ECataclysmTownCell::Depth) > 0; };
 		const auto Spread = [&](const FIntPoint& From, TArray<int32>& Before)
 		{
@@ -551,20 +605,10 @@ namespace CataclysmTownFloor
 		const TCHAR* const Names[] = {TEXT("street"), TEXT("square"), TEXT("chapel"), TEXT("edge"), TEXT("chapel_inside"), TEXT("chapel_outside"), TEXT("arm"), TEXT("arm_house"), TEXT("arm_beside"), TEXT("things")};
 		const FCataclysmFloorPlan& First = Film.Floor->GetPlan();
 		const FIntPoint ForTheLight = FindTheLightsPlace(Film, First);
-		// THREE LIGHTS TO CHOOSE FROM: less sky and more sun make a harder shadow in the open.
-		const auto Tell = [&](const TCHAR* Name, float SunShare, float SkyShare, float ShadeShare)
-		{
-			FShot& One = Film.Shots.AddDefaulted_GetRef();
-			One.Name = Name;
-			One.Cell = ForTheLight;
-			One.SunShare = SunShare;
-			One.SkyShare = SkyShare;
-			One.ShadeShare = ShadeShare;
-			One.bTells = true;
-		};
-		Tell(TEXT("light"), 1.0f, 1.0f, 1.0f);
-		Tell(TEXT("light_hard"), 1.08f, 0.65f, 1.5f);
-		Tell(TEXT("light_harder"), 1.15f, 0.42f, 2.0f);
+		FShot& Told = Film.Shots.AddDefaulted_GetRef();
+		Told.Name = TEXT("light");
+		Told.Cell = ForTheLight;
+		Told.bTells = true;
 		for (int32 Seed = 1; Seed <= 2; ++Seed)
 		{
 			const FCataclysmFloorPlan Plan = PlanOf(Seed);
@@ -581,34 +625,32 @@ namespace CataclysmTownFloor
 			{
 				Add(Names[Place], Place < 4 ? CellFor(Plan, Place) : CellBefore(Plan, Place));
 			}
-			if (Seed == 1)
-			{
-				const auto Harder = [&](const TCHAR* Name, int32 Place, float SunShare, float SkyShare, float ShadeShare)
-				{
-					FShot& One = Film.Shots.AddDefaulted_GetRef();
-					One.Name = Name;
-					One.Cell = CellFor(Plan, Place);
-					One.SunShare = SunShare;
-					One.SkyShare = SkyShare;
-					One.ShadeShare = ShadeShare;
-				};
-				Harder(TEXT("seed1_street_hard"), 0, 1.08f, 0.65f, 1.5f);
-				Harder(TEXT("seed1_street_harder"), 0, 1.15f, 0.42f, 2.0f);
-				Harder(TEXT("seed1_square_hard"), 1, 1.08f, 0.65f, 1.5f);
-				Harder(TEXT("seed1_square_harder"), 1, 1.15f, 0.42f, 2.0f);
-			}
 			Add(TEXT("above"), Plan.Entrance).bHigh = true;
 		}
 		const FCataclysmFloorPlan Last = PlanOf(LastFloorsSeed);
-		const FIntPoint Places[] = {CellBefore(Last, 10), CellFor(Last, 2)};
-		const TCHAR* const Called[] = {TEXT("last_city"), TEXT("last_chapel"), TEXT("last_above")};
-		for (int32 Number = 0; Number < 3; ++Number)
+		const FIntPoint Places[] = {CellBefore(Last, 11), CellBefore(Last, 10), CellFor(Last, 2), Last.Entrance};
+		const TCHAR* const Called[] = {TEXT("last_rim"), TEXT("last_city"), TEXT("last_chapel"), TEXT("last_above")};
+		for (int32 Number = 0; Number < 4; ++Number)
 		{
 			FShot& One = Film.Shots.AddDefaulted_GetRef();
 			One.Name = Called[Number];
 			One.Seed = LastFloorsSeed;
-			One.Cell = Places[FMath::Min(Number, 1)];
-			One.bHigh = Number == 2;
+			One.Cell = Places[Number];
+			One.bHigh = Number == 3;
+		}
+		if (Film.bShort)
+		{
+			Film.Shots.RemoveAll([](const FShot& One)
+			{
+				for (const TCHAR* const Kept : InShort)
+				{
+					if (One.Name == Kept)
+					{
+						return false;
+					}
+				}
+				return true;
+			});
 		}
 		return true;
 	}
@@ -666,11 +708,7 @@ namespace CataclysmTownFloor
 				{
 					Crowd(Film, *World, Shot.Cell, Shot.bHigh ? 0 : 2);
 				}
-				FCataclysmTownLight Light = Film.Light;
-				Light.Sun *= Shot.SunShare;
-				Light.Sky *= Shot.SkyShare;
-				Light.IntoTheShade = FMath::Min(1.0f, Light.IntoTheShade * Shot.ShadeShare);
-				ACataclysmTownGround::SetTheLight(World, Light);
+				ACataclysmTownGround::SetTheLight(World, Film.Light);
 				Film.Asked.Reset();
 				return true;
 			}
@@ -709,7 +747,7 @@ namespace CataclysmTownFloor
 				{
 					const FVector3f Sun = MeanOf(Picture, *Controller, Film.Sunny, Lit), Shade = MeanOf(Picture, *Controller, Film.Shady, Dark);
 					UE_LOG(LogCataclysm, Display, TEXT("TOWN FLOOR LIGHT: %s: in the sun %.1f, %.1f, %.1f of 255 (%d places), in the shade %.1f, %.1f, %.1f (%d); the sun %.3f, the sky %.3f, into the shade %.3f"), *Shot.Name,
-						   Sun.X, Sun.Y, Sun.Z, Lit, Shade.X, Shade.Y, Shade.Z, Dark, Film.Light.Sun * Shot.SunShare, Film.Light.Sky * Shot.SkyShare, FMath::Min(1.0f, Film.Light.IntoTheShade * Shot.ShadeShare));
+						   Sun.X, Sun.Y, Sun.Z, Lit, Shade.X, Shade.Y, Shade.Z, Dark, Film.Light.Sun, Film.Light.Sky, Film.Light.IntoTheShade);
 				}
 				if (Lit < 20 || Dark < 8)
 				{
@@ -770,7 +808,7 @@ namespace CataclysmTownFloor
 				UE_LOG(LogCataclysm, Display, TEXT("TOWN FLOOR: the walk ended after %.1f s at place %d of %d%s"), static_cast<float>(Since) / GameFramesASecond, Film.Next, Film.Way.Num(), bStuck ? TEXT(", STUCK") : TEXT(""));
 				FApp::SetUseFixedTimeStep(false);
 				bFailed = bStuck;
-				if (!bStuck && !Film.bAlongAnEdge)
+				if (!bStuck && !Film.bAlongAnEdge && !Film.bShort)
 				{
 					Film.bAlongAnEdge = true;
 					Film.Frame = 0;
@@ -783,7 +821,7 @@ namespace CataclysmTownFloor
 		}
 		case EPhase::Cost:
 		{
-			constexpr int32 StateCount = UE_ARRAY_COUNT(States);
+			const int32 StateCount = Film.bShort ? 1 : static_cast<int32>(UE_ARRAY_COUNT(States));
 			ACataclysmTownGround* const Town = TownOf(Film);
 			if (Film.Frame == 0)
 			{
@@ -866,15 +904,16 @@ namespace CataclysmTownFloor
 
 	void Begin(const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 	{
-		if (!World || !World->IsGameWorld() || Args.Num() != 2 || (Args[1] != TEXT("pictures") && Args[1] != TEXT("cost")))
+		if (!World || !World->IsGameWorld() || Args.Num() < 2 || Args.Num() > 3 || (Args[1] != TEXT("pictures") && Args[1] != TEXT("cost")) || (Args.Num() == 3 && Args[2] != TEXT("short")))
 		{
-			Ar.Log(TEXT("Cataclysm.TownFloor <folder> pictures, or cost, in a running game. Nothing was started."));
+			Ar.Log(TEXT("Cataclysm.TownFloor <folder> pictures, or cost, and short if little is enough, in a running game. Nothing was started."));
 			return;
 		}
 		const TSharedRef<FFilm> Film = MakeShared<FFilm>();
 		Film->World = World;
 		Film->Folder = Args[0];
 		Film->bCost = Args[1] == TEXT("cost");
+		Film->bShort = Args.Num() == 3;
 		Film->Began = FPlatformTime::Seconds();
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Film](float)
 		{
@@ -893,7 +932,7 @@ namespace CataclysmTownFloor
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmTownFloorCommand(
 	TEXT("Cataclysm.TownFloor"),
 	TEXT("DEVELOPMENT ONLY. Stand whole floors of the Void's town in the sandbox, find their light, take their pictures and a walk, or measure their cost, and quit the game: "
-		 "Cataclysm.TownFloor <folder> pictures, or cost. tools/void_town_floor.py starts it."),
+		 "Cataclysm.TownFloor <folder> pictures, or cost, [short]. tools/void_town_floor.py starts it."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar) { CataclysmTownFloor::Begin(Args, World, Ar); }));
 
 #endif // !UE_BUILD_SHIPPING

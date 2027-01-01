@@ -153,6 +153,25 @@ def boxes(name, corners) -> list:
     return []
 
 
+def parts(name) -> list:
+    """An arm as lengths of itself, in the game's axes: middle, half, yaw, and how low and how high each is. Its whole box holds the ground between its bends and what
+    stands under it, so nothing can be asked of that: whether it is seen from a place, whether it comes between the camera and somebody."""
+    if kind_of(name) not in ("ArmStanding", "ArmOverEdge", "ArmRoundHouse"):
+        return []
+    body = living.CATALOGUE[name]()
+    path, thick, out = body.path, body.thick, []
+    for part in np.array_split(np.flatnonzero(path[:, 2] + thick > -500), 20):
+        a, b, wide = path[part[0]], path[min(part[-1] + 1, len(path) - 1)], thick[part].max()
+        way = (b - a)[:2]
+        long = np.linalg.norm(way)
+        way = way / long if long > 1 else np.array((1.0, 0.0))
+        off = (path[part, :2] - (a + b)[:2] / 2) @ np.array((way, (-way[1], way[0]))).T
+        middle, half = (off.max(0) + off.min(0)) / 2, (off.max(0) - off.min(0)) / 2 + wide * np.array((0.6, 0.95))
+        at = (a + b)[:2] / 2 + middle[0] * way + middle[1] * np.array((-way[1], way[0]))
+        out.append([float(v) for v in (at[1], at[0], half[1], half[0], -np.degrees(np.arctan2(way[1], way[0])), (path[part, 2] - thick[part]).min(), (path[part, 2] + thick[part]).max())])
+    return out
+
+
 def told(name) -> dict:
     """Everything the importer and the table say of a piece, in the game's axes."""
     corners, faces, *_ = piece(name)
@@ -160,7 +179,7 @@ def told(name) -> dict:
     cells = houses.CELLS.get(name) or ((1, 1) if name in chapel.CATALOGUE or name.startswith("heap") else (0, 0))
     return {"kind": kind_of(name), "look": look_of(name), "triangles": 2 * len(faces), "low": [round(float(v), 1) for v in low[[1, 0, 2]]], "high": [round(float(v), 1) for v in high[[1, 0, 2]]],
             # Deep first: the game's X looks into the screen.
-            "cells": [int(cells[1]), int(cells[0])], "boxes": [[round(float(v), 1) + 0.0 for v in box] for box in boxes(name, corners)]}
+            "cells": [int(cells[1]), int(cells[0])], "boxes": [[round(float(v), 1) + 0.0 for v in box] for box in boxes(name, corners)], "parts": [[round(v, 1) + 0.0 for v in one] for one in parts(name)]}
 
 
 def table(known=None) -> str:
@@ -172,8 +191,9 @@ def table(known=None) -> str:
     for name in CATALOGUE:
         one = (known or {}).get(name) or told(name)
         stops = ", ".join("{FVector2D(" + f"{b[0]:.1f}, {b[1]:.1f}" + "), FVector2D(" + f"{b[2]:.1f}, {b[3]:.1f}" + f"), {f(b[4])}, {f(b[5])}" + "}" for b in one["boxes"])
+        lengths = ", ".join("{FVector2D(" + f"{b[0]:.1f}, {b[1]:.1f}" + "), FVector2D(" + f"{b[2]:.1f}, {b[3]:.1f}" + f"), {f(b[4])}, {f(b[5])}, {f(b[6])}" + "}" for b in one["parts"])
         lo, hi = (", ".join(f"{v:.1f}" for v in one[k]) for k in ("low", "high"))
-        lines.append("{" + f'TEXT("{name}"), ECataclysmTownPieceKind::{one["kind"]}, ECataclysmTownPieceLook::{one["look"]}, FIntPoint({one["cells"][0]}, {one["cells"][1]}), FVector({lo}), FVector({hi}), {{{stops}}}, {one["triangles"]}' + "},")
+        lines.append("{" + f'TEXT("{name}"), ECataclysmTownPieceKind::{one["kind"]}, ECataclysmTownPieceLook::{one["look"]}, FIntPoint({one["cells"][0]}, {one["cells"][1]}), FVector({lo}), FVector({hi}), {{{stops}}}, {one["triangles"]}, {{{lengths}}}' + "},")
     return "\n".join(lines) + "\n"
 
 

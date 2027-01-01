@@ -2,6 +2,8 @@
 
 #include "Dungeon/CataclysmFloorGenerator.h"
 
+#include "Dungeon/CataclysmPlacedThingRoom.h"
+#include "Dungeon/CataclysmTownStanding.h"
 #include "Math/RandomStream.h"
 #include "Misc/Optional.h"
 
@@ -2274,7 +2276,20 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	if (Request.Layout == ECataclysmFloorLayout::VoidTown)
 	{
 		FCataclysmFloorPlan Town;
-		FCataclysmTownMaker::Make(Town, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom);
+		if (FCataclysmTownMaker::Make(Town, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom))
+		{
+			// WHAT STANDS ON ITS OPEN GROUND, so that whoever places a creature or a rule's object on this plan knows of it.
+			const FCataclysmTownStanding Standing = FCataclysmTownStanding::Of(Town);
+			Town.TakenCells = Standing.Groups;
+			for (const FCataclysmTownSolid& Solid : Standing.Blocked)
+			{
+				if (Solid.Kind == ECataclysmTownCell::Column && Solid.bOnWalkedGround)
+				{
+					Town.ColumnFeetCm.Add(FVector2D(Solid.Foot.X, Solid.Foot.Y));
+				}
+			}
+			Town.BarredCells = Standing.CellsWithoutRoomFor(Town, FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
+		}
 		return Town;
 	}
 	// AND WAR'S FIELD BY ITS OWN MAKER, whose size is the same on every seed.

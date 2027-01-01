@@ -99,6 +99,16 @@ struct FCataclysmTownPieceStop
 	float HighCm = 0.0f;
 };
 
+/** One length of an arm, as a box: where it is, and how low and how high. */
+struct FCataclysmTownPiecePart
+{
+	FVector2D Middle = FVector2D::ZeroVector;
+	FVector2D Half = FVector2D::ZeroVector;
+	float YawDegrees = 0.0f;
+	float LowCm = 0.0f;
+	float HighCm = 0.0f;
+};
+
 /** One piece: centimetres, its origin on the ground, its front toward -X, which is toward the camera. */
 struct FCataclysmTownPieceRow
 {
@@ -118,6 +128,9 @@ struct FCataclysmTownPieceRow
 	TArray<FCataclysmTownPieceStop> Stops;
 
 	int32 Triangles = 0;
+
+	/** An arm, from half a storey under the edge to its tip: its whole box holds much that is not arm. None for everything else. */
+	TArray<FCataclysmTownPiecePart> Parts;
 };
 
 /**

@@ -18,8 +18,10 @@ one), `CataclysmPlayerFigure.cpp` (`WornRows`, `BaseRows`), `tools/models/gear_l
 
 ## 2027-01-01 — Two in three of the Void's ordinary dungeons are its floating town, and a dungeon is played through it floor by floor
 
-**SAID FIRST.** Nobody has played it, and no engine has run this change yet: it was read by the compiler only. What a run finds is added here. The houses, the
-chapel, the black arms and the growth are placed in a change of their own.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-01, at 75498ced0: the whole suite, 10,014 of 10,014 tests; a film of a dungeon of five floors, its first
+floor walked with two fights and its stairs taken; among twelve creatures a frame cost 7.39 ms on the graphics card and 3.77 ms on the game thread. 1,965 of 3,000
+ordinary dungeons of the Void were towns. 60 floors held 0.985 of the creatures planned for them on average, the emptiest 0.762. What stands on a floor (houses, chapel,
+black arms, growth, groups on the open ground) has its own rules in `docs/Void_Town_Plan.md`; it came after that run, and creatures and a dungeon's objects keep clear of it.
 
 **THE RULE.** An ordinary dungeon that the Void sent is the floating town in two cases of three, as the dungeon's own seed says
 (`FCataclysmDungeon::VoidStaysCarvedOneIn = 3`, the same shape as Demonic's lava islands of 2026-12-25 and Death's village of 2026-12-31). The other third

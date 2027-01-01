@@ -30,6 +30,9 @@ void FCataclysmFloorPlan::Reset(int32 InWidth, int32 InHeight)
 	BossSpot = FIntPoint(-1, -1);
 	PillarSpots.Reset();
 	Town = FCataclysmTownPlan();
+	TakenCells.Reset();
+	BarredCells.Reset();
+	ColumnFeetCm.Reset();
 	Field = FCataclysmFieldPlan();
 	Islands = FCataclysmIslandPlan();
 	Village = FCataclysmVillagePlan();

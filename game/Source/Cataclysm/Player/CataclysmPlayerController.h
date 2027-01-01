@@ -1212,7 +1212,7 @@ public:
 	 * either side of the Whip's 45 degree swing; the same creature three metres away is off by about eleven, inside.
 	 * That is the owner's "it only hits them if they're on the edge" from the aim's side, beside the cone's own.
 	 *
-	 * THE SAME TEST THE CLICK ATTACK USES, `EnemyUnderCursor` (the pawn channel, a living hostile that is not hidden),
+	 * THE SAME TEST THE CLICK ATTACK USES, `EnemyUnderCursor` (bodies, a living hostile that is not hidden),
 	 * so a press with the cursor on an enemy aims where a click on it would, which ruling P7-b of 2026-10-16 already
 	 * gives the click. An ally, a corpse or the player's own body under the cursor is not an
 	 * enemy, and the floor is asked as before.
@@ -1306,7 +1306,7 @@ private:
 	/**
 	 * The enemy the cursor is over, or null.
 	 *
-	 * TRACED ON THE PAWN CHANNEL rather than on visibility, which is what
+	 * TRACED AGAINST BODIES (`FirstBodyAlong`) rather than on visibility, which is what
 	 * `UpdateCachedDestination` uses to place a move order. Visibility stops at
 	 * the floor and would answer with a piece of ground under the creature.
 	 *
@@ -1314,6 +1314,15 @@ private:
 	 * either is a click on the world rather than a click on a target.
 	 */
 	AActor* EnemyUnderCursor() const;
+
+public:
+	/**
+	 * The first body on a line that blocks other bodies, or null. ONLY BODIES: what stops one without being seen, as the blocks of 120 cm before a sack in the
+	 * Void's town, does not cover who stands behind it. 2027-01-01.
+	 */
+	static AActor* FirstBodyAlong(const UWorld& World, const FVector& From, const FVector& To);
+
+private:
 
 	/**
 	 * Swing at this target if it is close enough and the weapon is ready.

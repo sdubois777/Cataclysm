@@ -4512,7 +4512,8 @@ public:
 	/**
 	 * Where a flower's wave stands: the floor cells whose middle is within `NecroticBloomWaveWithinCm`
 	 * of `Flower`, measured level, leaving out the cell the flower stands in so a creature is not put
-	 * inside it; that cell alone when there is no other. Issues #1820 and #41.
+	 * inside it, and every cell in which something stands on the ground (`FCataclysmFloorPlan::IsBarredAt`).
+	 * When there is no other, that cell alone, or the nearest free one where something stands in it. Issues #1820 and #41.
 	 */
 	static TArray<FIntPoint> NecroticBloomWaveCells(const ACataclysmDungeonFloor& Floor, const FVector& Flower);
 

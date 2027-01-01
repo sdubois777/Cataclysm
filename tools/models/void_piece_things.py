@@ -88,7 +88,7 @@ def beam(body, rng, a, b, wide, high=None):
 def stone(body, rng, middle, half, turn=LEVEL, tone=None, around=6):
     """A worn block (`void_piece_house.stone`) in this set's own stones."""
     own = Body()
-    light.stone(own, "stone", rng, middle, np.asarray(half, float), turn, rng.uniform(0.4, 0.62) if tone is None else tone, around)
+    light.stone(own, "stone", rng, middle, np.asarray(half, float), turn, rng.uniform(0.4, 0.62) * light.FALLEN if tone is None else tone, around)
     corners, faces, tones, laid = own.all()
     there, here = atlas.PANELS["dressed"], PANELS["stones"]
     body.add("stone", corners, faces, laid + (here.left - there.left, here.low - there.low), tones)

@@ -74,8 +74,8 @@ def test_the_runner_waits_for_every_picture_the_game_takes():
     assert set(re.findall(r'Add\(TEXT\("(\w+)"\)', film)) | set(re.findall(r'TEXT\("(\w+)"\)', re.search(r"Names\[\] = \{([^}]*)\}", film).group(1))) == {
         *runner.PLACES}
     assert tuple(re.findall(r'TEXT\("(\w+)"\)', re.search(r"Called\[\] = \{([^}]*)\}", film).group(1))) == runner.LAST
-    assert tuple(re.findall(r'Harder\(TEXT\("(\w+)"\)', film)) == runner.HARDER
-    assert tuple(re.findall(r'Tell\(TEXT\("(\w+)"\)', film)) == runner.LIGHTS
+    assert tuple(re.findall(r'TEXT\("(\w+)"\)', re.search(r"InShort\[\] = \{([^}]*)\}", film).group(1))) == runner.SHORT
+    assert set(runner.SHORT) < set(runner.VIEWS) and 'Told.Name = TEXT("light");' in film
     assert len(re.findall(r'TEXT\("', re.search(r"States\[\] = \{(.*?)\};", film, re.S).group(1))) == runner.STATES
 
 
