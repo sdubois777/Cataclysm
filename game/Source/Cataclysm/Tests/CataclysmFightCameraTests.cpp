@@ -356,8 +356,8 @@ bool FCataclysmFightCameraLooksTowardTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	ON_SCOPE_EXIT { Number->Set(1); };
-	Number->Set(0);
+	ON_SCOPE_EXIT { Number->Set(1, ECVF_SetByConsole); };
+	Number->Set(0, ECVF_SetByConsole);
 	PassWithTheCamera(Fight, Boss, 0.3f);
 	TestTrue(TEXT("**at 0 it goes back**: 0.3 s in it is on its way"), Player->CameraLooksBeside().Size() < Wanted.Size() - 10.0
 																		   && Player->CameraLooksBeside().Size() > 10.0);
@@ -365,7 +365,7 @@ bool FCataclysmFightCameraLooksTowardTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**and after 0.6 s the camera looks at the player**"), Player->CameraLooksBeside().IsNearlyZero(0.1));
 	TestTrue(TEXT("**the boom's end is where it was made**"), Boom->SocketOffset.IsNearlyZero(0.1));
 	TestEqual(TEXT("**and the distance stays the fight's**"), Player->GetTargetCameraDistance(), FNexus::NexusCameraCm, 1.0f);
-	Number->Set(1);
+	Number->Set(1, ECVF_SetByConsole);
 	PassWithTheCamera(Fight, Boss, 0.65f);
 	TestTrue(TEXT("at 1 it looks toward it again"), Player->CameraLooksBeside().Equals(WhereItIsToLook(*Player, *Boss), 1.0));
 
