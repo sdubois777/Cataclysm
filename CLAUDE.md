@@ -201,30 +201,30 @@ back to Drive. Treat the Drive originals as historical. A design decision is not
 real until it is in `docs/`.
 
 **One dungeon floor costs one day to begin with, and investment lowers that
-rate, down to half the dungeon's starting depth and no further.** The starting
+rate, down to half the dungeon's floors and no further.** The starting
 relationship is one floor, one day, which is why a floor is a substantial space
-rather than a single room. **It is a starting rate and not an invariant.** City
-upgrades and the empire upgrade tree lower the days a dungeon takes to walk
-*while its floor count stays where it is*. That is the point of those upgrades
-rather than a loophole in them.
+rather than a single room. **It is a starting rate and not an invariant.** The
+empire upgrade tree lowers the days a dungeon takes to walk *while its floor
+count stays where it is*. That is the point of those upgrades rather than a
+loophole in them.
 
-**The shortest run is half the starting depth, rounded up to a whole day, and no
-dungeon is cut below half its starting floors**, rounded up as well. Every cut
-obeys both together. The starting depth is the floors the dungeon rolled, halved
-first by Tactical Entry when it applies; floors added or removed afterwards never
-move either minimum. The limit on the days is the owner's ruling of 2026-12-17,
-answering "Every reduction" to Pacing's new text. The limit on the floors is
-theirs of 2026-12-30 ("Yes, build it"), and it replaces what they had said on
-2026-12-17: "You can still lower the amount of floors below that, but not the run
-time. So you can lower it down to 1 floor and it would still take 25 days to
-run." Without Tactical Entry a fifty-floor dungeon therefore keeps at least 25
-floors and takes at least 25 days however invested the player is; with Tactical
-Entry its starting depth is 25 and both minimums are 13. Dungeons that stood on a
-map before that change keep their floors. **This paragraph said until 2026-12-17
-that an invested player could run a fifty-one floor dungeon in six days**; that
-was true of the tree before the owner's edit of that date. The Last Stand's one
-day is the one stated exception, and the Cataclysm boss dungeon's starting depth
-is its arenas (Tactical Entry does not halve it).
+**Dungeons are short, a Surge brings many of them, and nothing adds floors to a
+dungeon or takes them away.** An ordinary dungeon has 3 to 5 floors on an
+Outpost, 6 to 10 on a Bulwark and 11 to 15 on a Sanctuary. A Quest dungeon has
+the depth of its kind, and a fallen city has at most 20 floors. A Surge brings
+24 dungeons and never more than 30. This is the owner's ruling of 2027-01-01
+("Yes, build it"). It replaces their limit of 2026-12-30, under which upgrades
+could take away up to half of a dungeon's floors.
+
+**The shortest run is half the dungeon's floors, rounded up, and a number of
+days is always a whole number**, on the screen and in every rule. The limit is
+the owner's ruling of 2026-12-17; "days are whole numbers" is theirs too, last
+said on 2027-01-01. Every reduction of run time is a percent of the floors, and
+they are added up, to half at most. What a percent leaves over of a day is
+rolled once for each dungeon ("Yes, roll it", 2027-01-01): a walk worked out as
+9.5 days is 9 days for half of such dungeons and 10 for the other half. Only the
+empire tree's The Last Stand option goes below half, to one day in a city within
+7 days of falling. The Cataclysm boss dungeon's depth is its arenas.
 
 **Depth and reward are the same axis. Depth and time are not, once a player has
 invested in separating them.** A dungeon made shallower is made poorer; a dungeon
