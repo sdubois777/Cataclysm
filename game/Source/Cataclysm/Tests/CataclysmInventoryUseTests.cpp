@@ -7,6 +7,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Character/CataclysmComparisonStandIn.h"
 #include "Character/CataclysmFigureStage.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "EngineUtils.h"
@@ -181,9 +182,65 @@ CATACLYSM_INVENTORY_USE_TEST(FCataclysmInventoryUseFigureIsLitByItsLampsAlone, "
 		TestFalse(TEXT("its format lays no brightness curve on"), Capture->TextureTarget && Capture->TextureTarget->IsSRGB());
 		TestEqual(TEXT("**nor does the step before it**"), Capture->TextureTarget ? Capture->TextureTarget->GetDisplayGamma() : 0.0f, 1.0f);
 		TestTrue(TEXT("which draws the finished colours as light"), Capture->CaptureSource == ESceneCaptureSource::SCS_FinalToneCurveHDR);
-		TestTrue(TEXT("and the two panels for metal shine in it"), Capture->ShowFlags.RectLights != 0);
+		TestTrue(TEXT("and the panels for metal shine in it"), Capture->ShowFlags.RectLights != 0);
 	}
 	TestEqual(TEXT("set-up: one figure"), Pictures, 1);
+	return true;
+}
+
+/**
+ * POLISHED STEEL HAS SOMETHING BRIGHT TO SHOW FROM THE BOOTS TO THE HELMET. A plate shows what stands where the view goes on from it and
+ * nothing else: with one panel before the chest, greaves and boots of the finest quality were nearly black in the bag (2027-01-02). So for
+ * upright faces at five heights, turned up to 45 degrees to each side, the view from the picture's own camera is followed on, and a panel
+ * that shines this way must stand there.
+ */
+CATACLYSM_INVENTORY_USE_TEST(FCataclysmInventoryUseSteelHasSomethingToShow, "Cataclysm.InventoryUse.PolishedSteelHasSomethingBrightToShowFromTheBootsToTheHelmet")
+{
+	const CataclysmKeyedPlayer::FKeyedPlayer Keys;
+	if (!TestTrue(*(FString(TEXT("set-up: a player ")) + Keys.Describe()), Keys.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmInventoryWidget* const Screen =
+		CreateWidget<UCataclysmInventoryWidget>(Keys.Controller, UCataclysmInventoryWidget::StaticClass());
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Drawn = Screen->TakeWidget();
+	int32 Faces = 0;
+	for (TActorIterator<ACataclysmFigureStage> It(Keys.World); It; ++It)
+	{
+		const USceneCaptureComponent2D* const Capture = It->FindComponentByClass<USceneCaptureComponent2D>();
+		if (!TestNotNull(TEXT("set-up: the figure's picture"), Capture))
+		{
+			return false;
+		}
+		const FTransform Stage = It->GetActorTransform();
+		TArray<URectLightComponent*> Panels;
+		It->GetComponents(Panels);
+		for (const double Height : {20.0, 60.0, 100.0, 140.0, 180.0})
+		{
+			for (const double Turned : {-45.0, -25.0, 0.0, 25.0, 45.0})
+			{
+				const FVector Out = Stage.TransformVectorNoScale(FRotator(0.0, Turned, 0.0).Vector());
+				const FVector On = Stage.TransformPosition(FVector(0.0, 0.0, Height)) + Out * 15.0;
+				const FVector Goes = FMath::GetReflectionVector((On - Capture->GetComponentLocation()).GetSafeNormal(), Out);
+				const bool bSeen = Panels.ContainsByPredicate([&On, &Goes](const URectLightComponent* Panel)
+				{
+					const FTransform At = Panel->GetComponentTransform();
+					const double Against = FVector::DotProduct(Goes, At.GetUnitAxis(EAxis::X));
+					const double Far = FVector::DotProduct(At.GetLocation() - On, At.GetUnitAxis(EAxis::X)) / (Against == 0.0 ? 1.0 : Against);
+					const FVector Meets = At.InverseTransformPositionNoScale(On + Goes * Far);
+					return Panel->IsRegistered() && Panel->Intensity > 0.0f && Against < 0.0 && Far > 0.0 && Far < Panel->AttenuationRadius
+						&& FMath::Abs(Meets.Y) <= Panel->SourceWidth / 2.0f && FMath::Abs(Meets.Z) <= Panel->SourceHeight / 2.0f;
+				});
+				TestTrue(FString::Printf(TEXT("**a plate %.0f cm up, turned %.0f degrees, shows a panel**"), Height, Turned), bSeen);
+				++Faces;
+			}
+		}
+	}
+	TestEqual(TEXT("set-up: one figure's 25 faces"), Faces, 25);
 	return true;
 }
 

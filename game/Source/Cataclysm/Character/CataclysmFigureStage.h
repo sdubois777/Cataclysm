@@ -179,6 +179,16 @@ public:
 	/** A narrow panel behind it to the picture's left: an edge on arms and legs, as the rim lamp gives on the right. */
 	static constexpr float GearSideCandelas = 8.0f;
 
+	/** The front panel goes on below, weaker, down to what greaves and boots show: a shin shows what lies before it at the height of the floor. */
+	static constexpr float GearLowCandelas = 8.0f;
+
+	/** THE BRIGHT ROOM POLISHED STEEL NEEDS: a faint panel on every side of the figure, which cloth and skin take no light from. Each face of
+	 *  a plate shows what stands where the view goes on from it, and with the panels above alone most faces showed nothing: greaves and
+	 *  boots of the finest quality were nearly black (the packaged game's pictures, 2027-01-02). This is the strongest of the six, over the
+	 *  figure. CHOSEN BY THE COORDINATOR from pictures of one iron set at its qualities, each with none of it, this, half more, three and six
+	 *  times as much: from three times on the steel was white and flat, and its dark bands, which make it read as polished, were gone. */
+	static constexpr float RoomCandelas = 13.7f;
+
 	/** What lights the stone wall behind it, so that dark gear stands out from it; it dies away towards the picture's edges. */
 	static constexpr float BackdropCandelas = 2.6f;
 

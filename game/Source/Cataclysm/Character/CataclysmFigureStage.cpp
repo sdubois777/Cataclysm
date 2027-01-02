@@ -530,8 +530,8 @@ void ACataclysmFigureStage::LightTheGear()
 {
 	namespace Measures = CataclysmFigureStageMeasures;
 
-	// TWO PANELS, MOSTLY FOR WHAT SHINES: skin and cloth take a third of their light, so that the face keeps the look it was given.
-	const auto Hang = [this](const FVector& Stands, float WideCm, float Strength)
+	// PANELS MOSTLY FOR WHAT SHINES: skin and cloth take a third of their light, so that the face keeps the look it was given.
+	const auto Hang = [this](const FVector& Stands, float WideCm, float HighCm, float Strength, float ForCloth = 0.35f)
 	{
 		URectLightComponent* const Panel = NewObject<URectLightComponent>(this);
 		Panel->SetupAttachment(Root);
@@ -541,14 +541,27 @@ void ACataclysmFigureStage::LightTheGear()
 		Panel->Intensity = Strength;
 		Panel->LightColor = Measures::FaintCold.ToFColor(/*bSRGB=*/true);
 		Panel->SourceWidth = WideCm;
-		Panel->SourceHeight = 240.0f;
+		Panel->SourceHeight = HighCm;
 		Panel->AttenuationRadius = 900.0f;
-		Panel->DiffuseScale = 0.35f;
+		Panel->DiffuseScale = ForCloth;
 		Panel->CastShadows = false;
 		Panel->RegisterComponent();
 	};
-	Hang(FVector(280.0, -60.0, 150.0), 200.0f, GearFrontCandelas);
-	Hang(FVector(-140.0, 260.0, 150.0), 70.0f, GearSideCandelas);
+	Hang(FVector(280.0, -60.0, 150.0), 200.0f, 240.0f, GearFrontCandelas);
+	Hang(FVector(-140.0, 260.0, 150.0), 70.0f, 240.0f, GearSideCandelas);
+	// A FAINT PANEL ON EVERY SIDE, FOR METAL ALONE: see `RoomCandelas`. Where each stands, how wide and high it is, and its share of that number.
+	static const struct { FVector Stands; float WideCm; float HighCm; float Share; } Room[] = {
+		{FVector(330.0, 0.0, 195.0), 700.0f, 210.0f, 0.34f},	// before it, the upper half
+		{FVector(330.0, 0.0, -15.0), 700.0f, 210.0f, 0.15f},	// and the lower half, which shins and boots show
+		{FVector(80.0, 340.0, 100.0), 500.0f, 420.0f, 0.48f},	// the picture's left
+		{FVector(80.0, -340.0, 100.0), 500.0f, 420.0f, 0.32f},	// its right, darker, so that a limb stays round
+		{FVector(60.0, 0.0, 360.0), 600.0f, 500.0f, 1.0f},		// over it: what slopes up, as a helmet, shoulders and the breastplate's upper half
+		{FVector(150.0, 0.0, -140.0), 500.0f, 500.0f, 0.13f}};	// under it: what slopes down
+	for (const auto& Panel : Room)
+	{
+		Hang(Panel.Stands, Panel.WideCm, Panel.HighCm, RoomCandelas * Panel.Share, /*ForCloth=*/0.0f);
+	}
+	Hang(FVector(280.0, -60.0, -45.0), 200.0f, 150.0f, GearLowCandelas);
 
 	// A WALL OF THE HALL'S STONE, 3 m behind the figure, and its lamp, which stands behind the figure and never reaches it.
 	UStaticMeshComponent* const Wall = NewObject<UStaticMeshComponent>(this);
