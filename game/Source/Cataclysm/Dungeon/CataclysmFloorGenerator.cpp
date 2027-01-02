@@ -2306,6 +2306,23 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 		{
 			// WHAT STANDS ON IT, worked out here and nowhere else: the plan brings it to whoever places, draws or rolls something.
 			Field.Field.Siege = Request.Siege;
+			if (Request.Siege == ECataclysmSiegePart::Weapons)
+			{
+				// NO STAKES BEFORE A GAP. Each pit has one way in, and a row of them across it would shut the weapon in and the stairs with it. Cleared
+				// before anything is set up, so that none is driven in there.
+				for (const FIntRect& Pit : Field.Field.Pits)
+				{
+					for (int32 Aside = -1; Aside <= 1; ++Aside)
+					{
+						const FIntPoint Before = FCataclysmSiege::GateOf(Pit) + FIntPoint(0, Aside);
+						if (Field.Contains(Before) && Field.Field.Cells[Field.IndexOf(Before)] == ECataclysmFieldCell::Stakes)
+						{
+							Field.Field.Cells[Field.IndexOf(Before)] = ECataclysmFieldCell::Mud;
+							Field.Carve(Before);
+						}
+					}
+				}
+			}
 			const TSharedRef<FCataclysmFieldStanding> Standing = MakeShared<FCataclysmFieldStanding>(FCataclysmFieldStanding::Of(Field, Request.Siege != ECataclysmSiegePart::None));
 			if (Request.Siege == ECataclysmSiegePart::Weapons)
 			{

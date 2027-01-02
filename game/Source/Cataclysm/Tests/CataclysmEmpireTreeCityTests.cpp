@@ -130,7 +130,7 @@ namespace CataclysmEmpireTreeCityTest
 		return nullptr;
 	}
 
-	/** Puts a dungeon on a city with a timer, as a surge would, with the damage figures given. */
+	/** Puts a dungeon on a city with a timer, as a surge would, of today's making (`bShortDepth`), so a load leaves it alone. */
 	void Place(UCataclysmEmpireRun& Run, int32 DungeonId, ECataclysmDungeonType Type, ECataclysmDungeonSubType SubType,
 			   const FCataclysmCity& City, float ResolveDays, ECataclysmType Sender = ECataclysmType::None)
 	{
@@ -142,6 +142,7 @@ namespace CataclysmEmpireTreeCityTest
 		Dungeon.CityTier = City.Tier;
 		Dungeon.Cataclysm = Sender;
 		Dungeon.Floors = 20;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = ResolveDays;
 		Dungeon.SpawnedDay = Run.Day();
 		Dungeon.DefenceDamage = 100.0f;

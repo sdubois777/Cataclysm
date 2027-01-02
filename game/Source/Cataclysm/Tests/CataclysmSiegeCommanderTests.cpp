@@ -31,6 +31,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFieldPieces.h"
 #include "Dungeon/CataclysmFieldStanding.h"
 #include "Dungeon/CataclysmFloorBrief.h"
@@ -172,6 +173,13 @@ namespace CataclysmSiegeCommanderTest
 			GiveThePlayerHealth();
 			Boss->FightSeconds = FOrders::FirstForwardAfterSeconds;
 			return true;
+		}
+
+		/** Without the modifiers his rank drew. One of them, Phasewalker, takes him three metres away every four seconds, and a test of what he does by himself needs him where he was put. */
+		void WithoutWhatHisRankDrew() const
+		{
+			Boss->ModifierRows.Reset();
+			Boss->SetAttackDamage(100.0f);
 		}
 
 		void GiveThePlayerHealth() const
@@ -435,6 +443,8 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderFloorTest, "Cataclysm.SiegeCommander
 	TestTrue(TEXT("**on the field of his own**"), FHisField::Is(Fight.Mode->CurrentFloor->GetPlan()));
 	TestTrue(TEXT("at the Boss rung"), Fight.Boss->RarityStep == ACataclysmEnemyCharacter::FirstBossRarityStep);
 	TestTrue(TEXT("**the way on is shut while he lives**"), Fight.Mode->FloorBossNow() == Fight.Boss && Fight.Mode->FloorBossSealsTheStairs());
+	TestTrue(TEXT("**and he does not stand in its steps: they are away until he is dead**"),
+		Fight.Mode->Stairs && Fight.Mode->Stairs->IsHidden() && !Fight.Mode->Stairs->GetActorEnableCollision());
 	const TArray<ACataclysmEnemyCharacter*> Soldiers = Fight.Soldiers();
 	TestEqual(TEXT("**nine soldiers and nobody else**"), Soldiers.Num(), FHisField::ShieldSquad().Num() + FHisField::ShooterSquad().Num());
 	int32 Paid = 0;
@@ -771,7 +781,8 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderNotThroughTest, "Cataclysm.SiegeComm
 		const float Touching = ACataclysmShieldbearerCharacter::ShieldbearerCapsuleRadius + Fight.Player->GetSimpleCollisionRadius() - FOrders::MayTouchCm;
 		int32 InThem = 0, MostLeft = 0;
 		double Furthest = Stood.X;
-		const float Lost = Fight.LostTo([&] { Fight.Step(17.0f, [&]
+		// A SECOND AND A HALF OF WARNING, and 48.5 m at 3 m a second.
+		const float Lost = Fight.LostTo([&] { Fight.Step(18.5f, [&]
 		{
 			int32 Left = 0;
 			for (const TWeakObjectPtr<ACataclysmShieldbearerCharacter>& Shield : Line.Shields)
@@ -832,7 +843,9 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderPistolTest, "Cataclysm.SiegeCommande
 	{
 		return false;
 	}
+	Fight.WithoutWhatHisRankDrew();
 	Fight.Boss->OnlyOrder = FCommander::PistolAbility;
+	TestTrue(TEXT("**his pistol is his ordinary attack, so an order of a rule has him fire it**"), Fight.Boss->OrdinaryAttackAbility() == FCommander::PistolAbility);
 	for (const double Away : {500.0, 1300.0})
 	{
 		Fight.Player->SetActorLocation(Fight.Boss->GetActorLocation() + FVector(-Away, 0.0, 0.0));
@@ -913,6 +926,12 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderRulesTest, "Cataclysm.SiegeCommander
 		TestNotNull(FString::Printf(TEXT("%s is a row of the table"), *Row.ToString()), UCataclysmDungeonModifierTable::FindRow(Table, Row));
 	}
 	FCataclysmDungeonIdentity Dungeon = Fight.Mode->DungeonIdentity();
+	// THE ROWS WITH WHAT EACH IS PAID, which the game gives a run and this test's run was not given.
+	Dungeon.ModifierPool = Dungeon.EveryBuiltModifier = UCataclysmDungeonModifierTable::LoadPool();
+	if (!TestTrue(TEXT("set-up: the game mode leaves them out here"), !Dungeon.NeverOnTheLastFloor.IsEmpty() && Dungeon.ModifierPool.Num() > Never.Num()))
+	{
+		return false;
+	}
 	const FName Stays(UCataclysmDungeonModifierEffects::BloodGatesKey);
 	Dungeon.Modifiers = Never;
 	Dungeon.Modifiers.Add(Stays);
@@ -982,7 +1001,8 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderDeathTest, "Cataclysm.SiegeCommander
 		return false;
 	}
 	WoundTo(Fight.Boss, 0.49f);
-	Fight.PutThePlayer(2600.0, 600.0);
+	// IN THE MIDDLE STRIP, where all four circles lie on the field: straight down it, away from him.
+	Fight.PutThePlayer(2600.0, 1800.0);
 	Fight.Boss->UseEnemyAbility(FCommander::ForwardAbility, Fight.Player, Fight.Player->GetActorLocation());
 	Fight.Boss->UseEnemyAbility(FCommander::SignalShotAbility, Fight.Player, Fight.Player->GetActorLocation());
 	Fight.Boss->UseEnemyAbility(FCommander::PistolAbility, Fight.Player, Fight.Player->GetActorLocation());
@@ -998,6 +1018,7 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderDeathTest, "Cataclysm.SiegeCommander
 	TestFalse(TEXT("**and the shot of his pistol**"), Shot.IsValid());
 	TestEqual(TEXT("**his eight stand, as ordinary soldiers**"), Fight.Soldiers().FilterByPredicate([](const ACataclysmEnemyCharacter* One) { return !CastChecked<ACataclysmShieldbearerCharacter>(One)->IsInALine(); }).Num(), 8);
 	TestFalse(TEXT("**and the way on is open**"), Fight.Mode->FloorBossSealsTheStairs());
+	TestTrue(TEXT("**and is seen now**"), Fight.Mode->Stairs && !Fight.Mode->Stairs->IsHidden());
 
 	FFight Second(*this);
 	if (!Second.Ready(*this))
@@ -1051,6 +1072,7 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderSavedTest, "Cataclysm.SiegeCommander
 		return false;
 	}
 	TestTrue(TEXT("**and holds the way on shut**"), Fight.Mode->FloorBossNow() == Fight.Boss);
+	TestTrue(TEXT("**with its steps away**"), Fight.Mode->Stairs && Fight.Mode->Stairs->IsHidden());
 	TestEqual(TEXT("**with every soldier**"), Fight.Soldiers().Num(), Stood);
 	TestEqual(TEXT("**in two squads**"), Fight.Boss->SquadsStanding().Num(), 2);
 	TestEqual(TEXT("**the eight he called worth nothing**"),
@@ -1067,6 +1089,7 @@ CATACLYSM_COMMANDER_TEST(FCataclysmCommanderBrainTest, "Cataclysm.SiegeCommander
 	{
 		return false;
 	}
+	Fight.WithoutWhatHisRankDrew();
 	Fight.Boss->FightSeconds = 0.0f;
 	Fight.Boss->SpawnDefaultController();
 	ACataclysmEnemyController* const Brain = Cast<ACataclysmEnemyController>(Fight.Boss->GetController());

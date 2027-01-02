@@ -328,12 +328,12 @@ bool FCataclysmEmpireRunOpeningSurgeTest::RunTest(const FString& Parameters)
 	UCataclysmEmpireRun* NotBegun = NewObject<UCataclysmEmpireRun>();
 	TestFalse(TEXT("and a run never begun fires nothing"), NotBegun->FireOpeningSurge().bSurged);
 
-	// HERETIC OPENS WITH trunc(12 x 1.25) = 15, AND ALL OF THEM LAND.
+	// HERETIC OPENS WITH trunc(24 x 1.25) = 30, WHICH IS ALSO THE MOST ONE SURGE BRINGS, AND ALL OF THEM LAND.
 	UCataclysmEmpireRun* Heretic = MakeRun(/* Seed */ 7, ECataclysmSurgeMode::Accelerating, /* Heretic */ 2);
 	const int32 HereticDue = Heretic->Surges->DungeonsInNextSurge();
 	const FCataclysmDayReport HereticOpening = Heretic->FireOpeningSurge();
-	TestEqual(TEXT("a Heretic run's opening wave is fifteen"), HereticDue, 15);
-	TestEqual(TEXT("and all fifteen land on day 0"), HereticOpening.Spawned.Num(), 15);
+	TestEqual(TEXT("a Heretic run's opening wave is thirty"), HereticDue, 30);
+	TestEqual(TEXT("and all thirty land on day 0"), HereticOpening.Spawned.Num(), 30);
 	return true;
 }
 
@@ -947,10 +947,24 @@ bool FCataclysmEmpireRunSeedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the two empires look identical"),
 			  Again->Map->Render(), First->Map->Render());
 
+	// EVERY DUNGEON THAT STANDS, BY KIND, SUB-TYPE, FLOORS, CITY AND THE DAY IT CAME, since 2027-01-01: with 24 dungeons a
+	// surge and nobody clearing one, every city but the Pillar has fallen after three hundred days for either seed, so
+	// the map's picture is the same for both seeds and only what stands on it tells them apart.
+	const auto StandingOn = [](const UCataclysmEmpireRun& Run)
+	{
+		FString Text;
+		for (const FCataclysmDungeon& Each : Run.Dungeons)
+		{
+			Text += FString::Printf(TEXT("%d/%d, %d floors on %d since %d; "), static_cast<int32>(Each.Type),
+									static_cast<int32>(Each.SubType), Each.Floors, Each.CityId, Each.SpawnedDay);
+		}
+		return Text;
+	};
+	TestEqual(TEXT("with the same dungeons on them"), StandingOn(*Again), StandingOn(*First));
+
 	// A DIFFERENT SEED IS A DIFFERENT RUN. Without this the checks above would
 	// pass on a run that ignored its seed entirely.
-	TestNotEqual(TEXT("a different seed gives a different empire"),
-				 Other->Map->Render(), First->Map->Render());
+	TestNotEqual(TEXT("a different seed gives a different empire"), StandingOn(*Other), StandingOn(*First));
 
 	return true;
 }
@@ -3809,7 +3823,10 @@ namespace CataclysmEmpireRunTest
 					 *Run.Map->Find(Run.Map->PillarId), 10000.0f);
 	}
 
-	/** Puts a dungeon on a city with a timer, exactly as a surge would. */
+	/**
+	 * Puts a dungeon on a city with a timer, exactly as a surge would, `bShortDepth` included, so that a death in it does
+	 * not cut it. Its twenty floors are five times an Outpost's usual four, and so is what it hits with.
+	 */
 	void PlaceDungeon(UCataclysmEmpireRun& Run, int32 DungeonId,
 					  ECataclysmDungeonType Type,
 					  ECataclysmDungeonSubType SubType,
@@ -3822,6 +3839,7 @@ namespace CataclysmEmpireRunTest
 		Dungeon.CityId = City.CityId;
 		Dungeon.CityTier = City.Tier;
 		Dungeon.Floors = 20;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = ResolveDays;
 		Dungeon.SpawnedDay = Run.Day();
 
@@ -4250,7 +4268,8 @@ bool FCataclysmEmpireRunDeathResolvesTest::RunTest(const FString& Parameters)
 
 	PlaceDungeon(*Run, DiedIn, ECataclysmDungeonType::Basic,
 				 ECataclysmDungeonSubType::None, *Run->Map->Find(CityId), FullTimer);
-	GiveDamageAndDaysLeft(*Run, DiedIn, 100.0f, 40.0f, DaysLeft);
+	// 50 POINTS BEFORE SCALING, so 250 of the Outpost's 1,000: a hit it can pay twice.
+	GiveDamageAndDaysLeft(*Run, DiedIn, 50.0f, 20.0f, DaysLeft);
 
 	// THE PLAYER IS INSIDE IT, which is what the game mode tells the clock.
 	Run->Clock->EnterDungeon(DiedIn);
@@ -5960,7 +5979,8 @@ bool FCataclysmEmpireRunHitsOnceAndLeavesTest::RunTest(const FString& Parameters
 	PlaceDungeon(*Run, OrdinaryId, ECataclysmDungeonType::Basic,
 				 ECataclysmDungeonSubType::None, *Run->Map->Find(Outposts[0]),
 				 FullTimer);
-	GiveDamageAndDaysLeft(*Run, OrdinaryId, 100.0f, 40.0f, 1.0f);
+	// 50 POINTS BEFORE SCALING, so 250 of the Outpost's 1,000: a hit it can pay three times.
+	GiveDamageAndDaysLeft(*Run, OrdinaryId, 50.0f, 20.0f, 1.0f);
 
 	PlaceDungeon(*Run, QuestId, ECataclysmDungeonType::Quest,
 				 ECataclysmDungeonSubType::None, *Run->Map->Find(Outposts[1]),

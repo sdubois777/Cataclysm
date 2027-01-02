@@ -4487,8 +4487,12 @@ void ACataclysmDungeonGameMode::StandTheStairsClearOfTheBoss()
 	// step, and steps that turned solid round them would lift them or hold them fast. Nothing is lost by it: they take the
 	// player at `ACataclysmDungeonStairs::ReachCm`, which is as far from the middle as the lowest step's sides.
 	// THE ROOM IS ASKED AND NOT THE BOSS: a load after its death puts no boss back.
-	const bool bItsRoom = CurrentFloor && CurrentFloor->IsACataclysmsRoom();
-	Stairs->SetActorHiddenInGame(bItsRoom && CataclysmBossNow() != nullptr);
+	//
+	// AND THE SIEGE COMMANDER'S FIELD THE SAME: he begins on their cell, and every mark of his orders is drawn at the height
+	// he stands at. 2027-01-01.
+	const bool bHisField = CurrentFloor && FCataclysmCommandersField::Is(CurrentFloor->GetPlan());
+	const bool bItsRoom = bHisField || (CurrentFloor && CurrentFloor->IsACataclysmsRoom());
+	Stairs->SetActorHiddenInGame(bItsRoom && (bHisField ? FloorBossNow() : CataclysmBossNow()) != nullptr);
 	Stairs->SetActorEnableCollision(!bItsRoom);
 	if (bItsRoom && !Stairs->IsHidden())
 	{
@@ -8139,6 +8143,12 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	// (`FloorBossSealsTheStairs` reads `FloorBoss`), so the panel is told now rather than on its next refresh. Issue
 	// #3047 B-2.
 	FloorBoss = nullptr;
+	if (FCataclysmCommandersField::Is(CurrentFloor->GetPlan()))
+	{
+		// THE STAIRS ARE SEEN FOR THE FIRST TIME, and whoever stands where they appear is not taken down by them at once.
+		StandTheStairsClearOfTheBoss();
+		AskAPlayerOnTheStairsToStepOff();
+	}
 	RefreshFloorModifierPanel();
 	QuestFloorLastPartAt = Boss->GetActorLocation();
 
@@ -22419,6 +22429,10 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 	{
 		FloorBoss = &Creature;
 		SettleTheHollowsBoss();
+	}
+	if (FloorBoss.Get() == &Creature && CurrentFloor && FCataclysmCommandersField::Is(CurrentFloor->GetPlan()))
+	{
+		StandTheStairsClearOfTheBoss();
 	}
 
 	// AND DEATH'S BOSS STANDS AS THE PHASE ITS SAVED HEALTH PUT IT IN, which it has changed to already.

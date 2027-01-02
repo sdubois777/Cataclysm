@@ -1919,6 +1919,14 @@ public:
 	int32 FreeEmpireTreeRespecs = 1;
 
 	/**
+	 * Which making of the nodes the tree was last loaded with (`UCataclysmEmpireTree::NodesMadeNow`). 1 IN A FILE THAT DOES NOT
+	 * HOLD IT, which is every account saved before 2027-01-01: loading it gives one free respec again and raises this, so it
+	 * gives it once. The record stays at version 8.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 EmpireTreeNodesMade = 1;
+
+	/**
 	 * The characters belonging to this partition, by identifier.
 	 *
 	 * AN ACCOUNT'S 24 CHARACTER SLOTS ARE ONE POOL ACROSS ALL SIX PARTITIONS, so
@@ -2624,6 +2632,11 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 PrivateFreeEmpireTreeRespecs = 1;
+
+	/** Which making of the nodes the character's own tree was saved with, as `UCataclysmAccountSave::EmpireTreeNodesMade` is for
+	 *  a partition's. 1 in every character saved before 2027-01-01, so the record stays at version 19. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 PrivateEmpireTreeNodesMade = 1;
 
 	/**
 	 * A Solo Self-Found character's own 600-slot stash, for the same reason.

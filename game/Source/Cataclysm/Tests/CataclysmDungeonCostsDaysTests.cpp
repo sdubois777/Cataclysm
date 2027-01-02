@@ -592,14 +592,12 @@ bool FCataclysmDungeonWholeWaveTest::RunTest(const FString& Parameters)
 	// WHAT THIS TEST DELIBERATELY DOES NOT CLAIM: that a dungeon of the wave
 	// is gone before its turn, or that none is. Since 2026-10-13 an ordinary
 	// dungeon hits its city when its timer runs out and leaves the map. An
-	// ordinary Outpost dungeon's timer is about 15 to 30 days, and walking the
-	// opening wave's twelve dungeons, an ordinary one 5 to 10 floors and a
-	// Quest one 20 to 30 on an Outpost, costs about 90 days if all twelve are
-	// ordinary at the typical 7.5 floors, and more for each Quest one. (Before
-	// issue #2749 the ordinary row was 8 to 15: timers of about 19 to 39 days
-	// and about 138 days for twelve at 11.5 floors.) Against about
-	// 44 for the four ordinary dungeons of the wave of five before
-	// 2026-10-20. So a dungeon of the wave can be gone before the player
+	// ordinary Outpost dungeon's timer is about 13 to 21 days, and walking the
+	// opening wave's twenty-four dungeons, an ordinary one 3 to 5 floors on an
+	// Outpost, costs about 96 days if all are ordinary at the typical 4 floors,
+	// and more for each Quest one. Since 2027-01-01; before it the wave was
+	// twelve dungeons of 5 to 10 floors and about 90 days.
+	// So a dungeon of the wave can be gone before the player
 	// reaches it, and the test counts that rather than asserting it: claiming
 	// it would have been a test that passed only on the seeds where it
 	// happened.
@@ -1120,6 +1118,9 @@ namespace CataclysmDeathEndsDungeonTest
 	 * THE DAMAGE IS THE CALLER'S, for every kind. A Quest dungeon and a Dungeon
 	 * City carry none in the game; a test gives them some so that a resolve
 	 * reaching them by mistake would show on the city.
+	 *
+	 * OF TODAY'S MAKING (`FCataclysmDungeon::bShortDepth`), so neither a walk's end nor a death cuts its depth, its hit
+	 * and its timer. Twenty floors on an Outpost are five times its usual four, and so is the hit: 100 points are 500.
 	 */
 	int32 PlaceByHand(UCataclysmEmpireRun& Run, ECataclysmDungeonType Type,
 					  int32 CityId, int32 Floors, float FullTimerDays,
@@ -1138,6 +1139,7 @@ namespace CataclysmDeathEndsDungeonTest
 		Dungeon.CityId = CityId;
 		Dungeon.CityTier = City->Tier;
 		Dungeon.Floors = Floors;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = FullTimerDays;
 		Dungeon.SpawnedDay = Run.Day();
 		Dungeon.DefenceDamage = DefencePoints;
@@ -1462,7 +1464,7 @@ bool FCataclysmDeathResolvesOnceTest::RunTest(const FString& Parameters)
 
 		const int32 DungeonId = PlaceByHand(
 			*Scene.Run, ECataclysmDungeonType::Basic, AnOutpostOf(*Scene.Run), 20,
-			FullTimer, DaysLeft, 100.0f, 50.0f);
+			FullTimer, DaysLeft, 50.0f, 25.0f);
 		if (!TestTrue(TEXT("set-up: the control's dungeon was placed"),
 					  DungeonId != INDEX_NONE)
 			|| !EnterAndStand(*this, Scene, DungeonId))
@@ -1502,9 +1504,10 @@ bool FCataclysmDeathResolvesOnceTest::RunTest(const FString& Parameters)
 	PlaceByHand(*Scene.Run, ECataclysmDungeonType::Basic, Scene.Run->Map->PillarId, 20,
 				UCataclysmSurgeScheduler::NeverResolveDays, UCataclysmSurgeScheduler::NeverResolveDays, 0.0f, 0.0f);
 	const int32 CityId = AnOutpostOf(*Scene.Run);
+	// 50 DEFENCE AND 25 PEOPLE BEFORE SCALING, so five times that, 250 and 125, is a hit the Outpost's 1,000 can pay twice.
 	const int32 DungeonId = PlaceByHand(
 		*Scene.Run, ECataclysmDungeonType::Basic, CityId, 20, FullTimer, DaysLeft,
-		100.0f, 50.0f);
+		50.0f, 25.0f);
 	const FCataclysmDungeon* Placed =
 		DungeonId != INDEX_NONE ? Scene.Run->FindDungeon(DungeonId) : nullptr;
 	if (!TestNotNull(TEXT("set-up: a dungeon was placed on an Outpost"), Placed))

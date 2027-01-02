@@ -85,7 +85,7 @@ public:
 	 * of a half. Below about a scale of one the words are cut and the line under
 	 * the map is what carries them.
 	 */
-	static constexpr float CellHeightPx = 68.0f;
+	static constexpr float CellHeightPx = 84.0f;
 
 	/**
 	 * How big one city is drawn, at a scale of one, in pixels.
@@ -105,7 +105,11 @@ public:
 	 * every label the screen can produce and fails if any of them stops fitting.
 	 */
 	static constexpr float CityWidthPx = 172.0f;
-	static constexpr float CityHeightPx = 48.0f;
+	/** As tall as three lines of `TwoLineLabelShare`'s size: the city, its dungeons, its Void stacks. 48 until 2027-01-01, for two. */
+	static constexpr float CityHeightPx = 66.0f;
+
+	/** How tall every other box of the map is, which holds one line. */
+	static constexpr float OneLineBoxHeightPx = 48.0f;
 
 	/**
 	 * Clear space left around the diamond when it is fitted to a panel.
@@ -159,6 +163,9 @@ public:
 	 *
 	 * The lattice row grows downwards and the column rightwards, which is what
 	 * turns the taxicab ball into the diamond the design document draws.
+	 *
+	 * In the middle of the panel across, and from its top edge down (`FitMarginPx`), so that a longer line under the
+	 * map, which makes the panel less tall, does not move a map it leaves room for.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FVector2D PositionFor(int32 R, int32 C, float Scale,
@@ -249,11 +256,18 @@ public:
 	 */
 	static FString VoidMark(const UCataclysmEmpireMap* Map, int32 CityId);
 
-	/** The size a city's label is drawn at in a map drawn at `Scale`: smaller while it has two lines, and for an erased
-	 *  city, whose "Sanctuary erased" is wider than the box at the full size. */
-	static float CityLabelScale(const UCataclysmEmpireMap* Map, int32 CityId, float Scale);
+	/**
+	 * The second line of a standing city's box while dungeons stand on it: "\n5 dungeons, 13 days", how many there are and the
+	 * days until the first of them hits. Empty for every other city. Since 2027-01-01, when a surge began to bring 24 dungeons in
+	 * place of 8: which city to save is the choice they are there for, and until then every city had to be pointed at in turn.
+	 */
+	static FString DungeonsMark(const UCataclysmEmpireRun* Run, int32 CityId);
 
-	/** What two lines are drawn at, of one line's size: 12 points of 16, two lines of which fit the box's height. */
+	/** The size a city's label is drawn at in a map drawn at `Scale`: smaller while it has more than one line, and for an
+	 *  erased city, whose "Sanctuary erased" is wider than the box at the full size. */
+	static float CityLabelScale(const UCataclysmEmpireRun* Run, int32 CityId, float Scale);
+
+	/** What more than one line is drawn at, of one line's size: 12 points of 16, three lines of which fit the box's height. */
 	static constexpr float TwoLineLabelShare = 0.75f;
 
 	/** How many Void stacks a city is said to have: at most the ten that erase it. The last hit can take the count to 12. */
@@ -356,6 +370,20 @@ public:
 	 * owner's request: the days left are the resolve countdown, which the walk does not change.
 	 */
 	static FString CityDetailDungeonLine(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
+	/**
+	 * What a city's detail lists under its first line: each dungeon on it, one below another, the one that hits first on top
+	 * (`UCataclysmCityScreenLayout::DungeonIdsFor`), each with its Dungeon Score and what a kill there pays. After
+	 * `DetailDungeonsNamed` of them one last line says how many more there are. Since 2027-01-01; until then all of them ran
+	 * together in one text.
+	 */
+	static TArray<FString> CityDetailDungeonLines(const UCataclysmEmpireRun* Run, int32 CityId, int32 PlayerScore);
+
+	/** How many dungeons a city's detail names: with the city's own line and "and N more", nine lines, which the map leaves room for. */
+	static constexpr int32 DetailDungeonsNamed = 7;
+
+	/** What the line under the map says until a city is pointed at: what the second line of a city's box counts. */
+	static FString DetailAtFirst();
 
 	/**
 	 * A walk's days as the screens show them: "walk 7 days", "walk 1 day", always a whole number (`DaysShown`). The owner,
@@ -656,7 +684,7 @@ public:
 	 * 100%". `Cataclysm.BossOnTheMap.TheMarkerSitsInTheEmptyCornerAndItsLabelFits` measures it.
 	 */
 	static constexpr float CataclysmDungeonMarkerWidthPx = 2.0f * CityWidthPx;
-	static constexpr float CataclysmDungeonMarkerHeightPx = CityHeightPx;
+	static constexpr float CataclysmDungeonMarkerHeightPx = OneLineBoxHeightPx;
 
 	/**
 	 * Where the marker sits, as its CENTRE, for the reason `PositionFor` answers a centre: the box is placed on a
@@ -665,7 +693,7 @@ public:
 	 * THE TOP LEFT CORNER, A MARGIN IN FROM BOTH EDGES, AND IT COVERS NO CITY ON ANY PANEL THE DIAMOND FITS IN. The
 	 * diamond is fitted inside the same margins and centred, so its top row starts no higher than the marker's top,
 	 * and that row holds only the Outpost in the middle, whose box begins 564 scaled pixels right of the diamond's left
-	 * edge -- three cells -- where the marker ends at most 344 right of it. The next row down begins 68 below
+	 * edge -- three cells -- where the marker ends at most 344 right of it. The next row down begins 84 below
 	 * the top row, where the marker is 48 tall. `Cataclysm.BossOnTheMap.TheMarkerSitsInTheEmptyCornerAndItsLabelFits`
 	 * checks it against every city on the panels the city overlap test uses.
 	 *
@@ -702,7 +730,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FVector2D CataclysmDungeonWalkPosition(float Scale);
 
-	/** How big the Walk box is drawn at this scale: one city's box. Issue #2715. */
+	/** How big the Walk box is drawn at this scale: as wide as a city's box and one line high. Issue #2715. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FVector2D CataclysmDungeonWalkSize(float Scale);
 
@@ -822,7 +850,7 @@ public:
 	 * the boss dungeon's marker's size, whose label is the longer of the two.
 	 */
 	static constexpr float EmpireTreeButtonWidthPx = 2.0f * CityWidthPx;
-	static constexpr float EmpireTreeButtonHeightPx = CityHeightPx;
+	static constexpr float EmpireTreeButtonHeightPx = OneLineBoxHeightPx;
 
 	/**
 	 * Where the button sits, as its CENTRE: THE TOP RIGHT CORNER, a margin in from the top and the right.

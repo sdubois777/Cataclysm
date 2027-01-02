@@ -1951,3 +1951,14 @@ int32 UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTab
 	Bank += static_cast<double>(Returned) * PointCost;
 	return Returned;
 }
+
+bool UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(int32& NodesMade, int32& FreeRespecs)
+{
+	if (NodesMade >= NodesMadeNow)
+	{
+		return false;
+	}
+	NodesMade = NodesMadeNow;
+	FreeRespecs = FMath::Max(FreeRespecs, 1);
+	return true;
+}

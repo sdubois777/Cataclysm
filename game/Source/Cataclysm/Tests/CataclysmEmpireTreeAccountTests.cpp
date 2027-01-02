@@ -524,6 +524,79 @@ bool FCataclysmEmpireTreeAccountBuyTest::RunTest(const FString&)
 }
 
 /**
+ * AN ACCOUNT WHOSE TREE WAS SAVED BEFORE 2027-01-01 HAS ONE FREE RESPEC AGAIN, AND GETS IT ONCE: fourteen nodes do something else
+ * since that day. Written into the slot as the account of a player who had used the free one of 2026-12-30, and read by a next
+ * session: one. Used, written and read again: none. CONTROLS: a new account has none, and the points stay in the tree.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeAccountNodesMadeTest,
+	"Cataclysm.EmpireTree.AnAccountSavedBeforeTheNodesChangedHasOneFreeRespecAgainAndOnlyOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeAccountNodesMadeTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeAccountTest;
+
+	FTreeScene Scene = MakeScene(ECataclysmLethality::Standard, /*bSoloSelfFound*/ false, /*bWriting*/ true,
+								 /*bWithARun*/ false);
+	UCataclysmSaveWriter* Writer = Scene.World ? UCataclysmSaveWriter::In(Scene.World) : nullptr;
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable())
+		|| !TestTrue(TEXT("set-up: and its save writer is writing"), Writer != nullptr && Writer->IsWriting()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmAccountSave* Account = Scene.Account();
+	if (!TestNotNull(TEXT("set-up: the account record"), Account))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: a new account has no free respec"), Account->FreeEmpireTreeRespecs, 0);
+	TestEqual(TEXT("CONTROL: and is of today's nodes"), Account->EmpireTreeNodesMade, UCataclysmEmpireTree::NodesMadeNow);
+
+	// AS THE PLAYER'S ACCOUNT STOOD ON 2026-12-31. A point bought writes it.
+	Account->EmpireTreeNodesMade = 1;
+	Account->EmpireUpgradePoints = 4.0;
+	FString Reason;
+	const FString Slot = UCataclysmGameInstance::AccountSlotFor(Scene.Partition);
+	if (!TestTrue(TEXT("set-up: a point is bought"), UCataclysmGameInstance::BuyEmpireTreePoint(Scene.World, StructuralIntegrity, Reason)))
+	{
+		return false;
+	}
+	WaitForTheSlot(Slot);
+	const UCataclysmAccountSave* Next = NewObject<UCataclysmGameInstance>()->AccountFor(Scene.Partition);
+	if (!TestNotNull(TEXT("the account reads back"), Next))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**its next respec is free**"), Next->FreeEmpireTreeRespecs, 1);
+	TestEqual(TEXT("and it knows today's nodes"), Next->EmpireTreeNodesMade, UCataclysmEmpireTree::NodesMadeNow);
+	TestEqual(TEXT("CONTROL: the point stays where it was"), Next->EmpireTree.PointsIn(StructuralIntegrity), 1);
+
+	// USED, AND SAVED BY A GAME THAT KNOWS TODAY'S NODES.
+	Account->EmpireTreeNodesMade = UCataclysmEmpireTree::NodesMadeNow;
+	Account->FreeEmpireTreeRespecs = 0;
+	if (!TestTrue(TEXT("set-up: another point is bought"), UCataclysmGameInstance::BuyEmpireTreePoint(Scene.World, StructuralIntegrity, Reason)))
+	{
+		return false;
+	}
+	WaitForTheSlot(Slot);
+	const UCataclysmAccountSave* Later = NewObject<UCataclysmGameInstance>()->AccountFor(Scene.Partition);
+	TestTrue(TEXT("**once: the session after that has none**"),
+			 Later != nullptr && Later->EmpireTree.PointsIn(StructuralIntegrity) == 2 && Later->FreeEmpireTreeRespecs == 0);
+
+	// AN UNUSED ONE OF 2026-12-30 STAYS THE ONE.
+	int32 Made = 1;
+	int32 Free = 1;
+	TestTrue(TEXT("a tree of the older nodes that still has its free respec"), UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(Made, Free));
+	TestEqual(TEXT("keeps one"), Free, 1);
+	return true;
+}
+
+/**
  * A centre capstone's option chosen through the game instance is saved with the tree: with 25 Architect points held,
  * Foundations of the Empire takes its second option and then its point, and the slot reads both back. A second choice
  * is refused, and the first stands. Prints "CHOOSE".

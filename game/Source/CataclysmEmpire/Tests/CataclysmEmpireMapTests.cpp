@@ -838,16 +838,17 @@ bool FCataclysmEmpireMapCeilingBuysResolvesTest::RunTest(const FString& Paramete
 	// falls on the resolve that takes its defence to nothing or below, so the
 	// count is the ceiling over the row ROUNDED UP:
 	//
-	//   Outpost    1,000 / 70  = 14.3 -> 15, and  1,200 / 70  = 17.1 -> 18
-	//   Bulwark    3,000 / 189 = 15.9 -> 16, and  3,600 / 189 = 19.05 -> 20
-	//   Sanctuary  8,000 / 448 = 17.9 -> 18, and  9,600 / 448 = 21.4 -> 22
-	//   Pillar    20,000 / 840 = 23.8 -> 24, and 24,000 / 840 = 28.6 -> 29
+	//   Outpost    1,000 / 49    = 20.4  -> 21, and  1,200 / 49    = 24.5 -> 25
+	//   Bulwark    3,000 / 132.3 = 22.7  -> 23, and  3,600 / 132.3 = 27.2 -> 28
+	//   Sanctuary  8,000 / 313.6 = 25.5  -> 26, and  9,600 / 313.6 = 30.6 -> 31
+	//   Pillar    20,000 / 588   = 34.01 -> 35, and 24,000 / 588   = 40.8 -> 41
 	//
-	// SINCE 2026-10-20, when every ordinary row became 0.7 of what it was.
-	// At the old rows (100, 270, 640, 1,200) the counts were 10/12, 12/14,
-	// 13/15 and 17/20. No division lands on a whole number, so no count sits
-	// on a rounding edge of the float arithmetic: the nearest is the
-	// Bulwark's 19.05, 9 points clear.
+	// SINCE 2027-01-01, when a surge became 24 dungeons and every ordinary row
+	// 0.7 of what it was, as it had on 2026-10-20 (70, 189, 448 and 840: 15/18,
+	// 16/20, 18/22 and 24/29). At the rows before both (100, 270, 640, 1,200)
+	// the counts were 10/12, 12/14, 13/15 and 17/20. No division lands on a
+	// whole number, so no count sits on a rounding edge of the float
+	// arithmetic: the nearest is the Pillar's 34.01, 8 points clear.
 	struct FCase
 	{
 		ECataclysmCityTier Tier;
@@ -857,10 +858,10 @@ bool FCataclysmEmpireMapCeilingBuysResolvesTest::RunTest(const FString& Paramete
 	};
 
 	const TArray<FCase> Cases = {
-		{ ECataclysmCityTier::Outpost,   TEXT("Outpost"),   15, 18 },
-		{ ECataclysmCityTier::Bulwark,   TEXT("Bulwark"),   16, 20 },
-		{ ECataclysmCityTier::Sanctuary, TEXT("Sanctuary"), 18, 22 },
-		{ ECataclysmCityTier::Pillar,    TEXT("Pillar"),    24, 29 },
+		{ ECataclysmCityTier::Outpost,   TEXT("Outpost"),   21, 25 },
+		{ ECataclysmCityTier::Bulwark,   TEXT("Bulwark"),   23, 28 },
+		{ ECataclysmCityTier::Sanctuary, TEXT("Sanctuary"), 26, 31 },
+		{ ECataclysmCityTier::Pillar,    TEXT("Pillar"),    35, 41 },
 	};
 
 	for (const FCase& Row : Cases)
@@ -887,9 +888,9 @@ bool FCataclysmEmpireMapCeilingBuysResolvesTest::RunTest(const FString& Paramete
 	}
 
 	// WHAT THIS DOES NOT CLAIM. A Pillar holds twenty times an Outpost's defence
-	// and still lasts 24 resolves against 15, because a Pillar dungeon takes
+	// and still lasts 35 resolves against 21, because a Pillar dungeon takes
 	// twelve times an Outpost dungeon's points (17 against 10 at the rows
-	// before 2026-10-20; the 0.7 did not move the ratio). That ladder is a separate
+	// before 2026-10-20; neither 0.7 moved the ratio). That ladder is a separate
 	// question from this defect, and `docs/DECISIONS.md` records that those
 	// numbers were measured and deliberately left where they were.
 

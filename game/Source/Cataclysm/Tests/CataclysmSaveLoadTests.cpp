@@ -2326,8 +2326,8 @@ bool FCataclysmSaveLoadWalkTest::RunTest(const FString&)
 }
 
 /**
- * A floor's start adds a Starvation curse; a load enters the saved floor again, and must not add the saved floor's
- * stack a second time. And the stacks reach the player. Issue #753, Group 1, ruled 2026-10-30.
+ * A floor's start adds `StacksAFloor` Starvation curses, two since 2027-01-01; a load enters the saved floor again, and must not add the saved floor's
+ * stacks a second time. And the stacks reach the player. Issue #753, Group 1, ruled 2026-10-30.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadFloorStartOnceTest,
 	"Cataclysm.SaveLoad.AFloorStartIsNotCountedTwiceByALoad",
@@ -2366,7 +2366,8 @@ bool FCataclysmSaveLoadFloorStartOnceTest::RunTest(const FString&)
 		}
 		const FCataclysmSavedWalk Walk = Scene.Mode->WalkStateNow();
 		StacksSaved = Walk.StarvationCurseMovementStacks + Walk.StarvationCurseHealthStacks;
-		if (!TestEqual(TEXT("set-up: two floor starts gave two Starvation stacks"), StacksSaved, 2))
+		if (!TestEqual(TEXT("set-up: two floor starts gave two Starvation stacks each"), StacksSaved,
+					   2 * UCataclysmDungeonModifierEffects::StacksAFloor))
 		{
 			return false;
 		}
@@ -11868,7 +11869,7 @@ bool FCataclysmFirstSurgeDoorsTest::RunTest(const FString&)
 /**
  * A new character, made as the new-character screen's Start makes one (`ACataclysmGameMode::LoadThePendingCharacter`),
  * begins a run that stands its opening wave on day 0, every dungeon as the wave lands it; and the run record written at
- * once (`CharacterCreated`) holds the same twelve, on day 0, with one surge fired. Prints "NEW CHARACTER OPENING".
+ * once (`CharacterCreated`) holds the same twenty-four, on day 0, with one surge fired. Prints "NEW CHARACTER OPENING".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstSurgeNewCharacterTest,
 	"Cataclysm.FirstSurge.ANewCharactersRunStandsTheOpeningWaveOnDayZeroAndItsRecordHoldsIt",
@@ -12088,9 +12089,9 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 	TestEqual(TEXT("the loaded run is on day 0"), LoadedDay, 0);
 	TestEqual(TEXT("its next surge still due on day 90"), LoadedNextSurge, UCataclysmSurgeScheduler::IntervalDays,
 			  0.001f);
-	TestEqual(TEXT("the loaded run stands the twelve it was saved with"), LoadedStanding, 12);
+	TestEqual(TEXT("the loaded run stands the twenty-four it was saved with"), LoadedStanding, 24);
 	TestEqual(TEXT("with one surge fired, not two"), LoadedFired, 1);
-	TestEqual(TEXT("and the next dungeon number after the twelve"), LoadedNextId, 12);
+	TestEqual(TEXT("and the next dungeon number after the twenty-four"), LoadedNextId, 24);
 	for (int32 Index = 0; Index < SavedDungeons.Num(); ++Index)
 	{
 		const FCataclysmDungeon& Was = SavedDungeons[Index];
@@ -12114,7 +12115,7 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 				  LoadedTimers[Index], SavedTimers[Index], 0.0001f);
 	}
 	TestFalse(TEXT("asking the loaded run for its opening surge fires nothing"), Asked.bSurged);
-	TestEqual(TEXT("so twelve still stand"), AfterAsking, 12);
+	TestEqual(TEXT("so twenty-four still stand"), AfterAsking, 24);
 	TestFalse(TEXT("and its first day does not surge"), FirstDay.bSurged);
 	return true;
 }
@@ -12687,7 +12688,7 @@ bool FCataclysmCapitalContinueTest::RunTest(const FString&)
 			  static_cast<int32>(ACataclysmGameMode::EPendingLoad::Loaded));
 	TestTrue(TEXT("then the map opens"), bOpened);
 	TestEqual(TEXT("its run came back with the dungeons it was saved with"), LoadedIds, SavedIds);
-	TestEqual(TEXT("CONTROL: twelve of them"), SavedIds.Num(), 12);
+	TestEqual(TEXT("CONTROL: twenty-four of them"), SavedIds.Num(), 24);
 	TestEqual(TEXT("and the writer goes on on no floor"), Scene.Writer->HoldsTheFloor(), 0);
 	return true;
 }

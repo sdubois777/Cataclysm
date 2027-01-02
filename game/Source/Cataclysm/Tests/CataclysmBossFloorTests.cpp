@@ -407,9 +407,12 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("ARENA WALK: %s"), *Walked));
 	TestNull(TEXT("taking the last arena's stairs clears the dungeon"), Scene.Run->FindDungeon(DungeonId));
 
-	// THE CONTROL OF ANOTHER KIND: THE LAST FLOOR OF AN ELITE QUEST DUNGEON.
+	// THE CONTROL OF ANOTHER KIND: THE LAST FLOOR OF AN ELITE QUEST DUNGEON, SENT BY FAMINE. Every Quest dungeon of War's
+	// is its siege since 2027-01-01, whatever its kind, and the siege's army seals the stairs under a key of its own;
+	// Demonic's are Rifts and Death's are lairs. Famine has no such rule of its own, so its Elite one is an ordinary one.
 	Mode->LeaveEmpireDungeon();
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite,
+							  /*bWakeTheBoss=*/true, ECataclysmType::Famine)
 		== INDEX_NONE)
 	{
 		return false;
@@ -419,8 +422,8 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	// ITS BOSS AS THE GAME MODE NAMES IT, NOT BY CLASS, since War creature squads slice S2 (2026-12-12): this dungeon keeps
-	// the board's sender, War when seed 1 faced War, and a War floor's boss is the Champion, a Centurion.
+	// ITS BOSS AS THE GAME MODE NAMES IT, NOT BY CLASS, since War creature squads slice S2 (2026-12-12): which creature it
+	// is follows the sender, and this is about its rung and its seal.
 	const ACataclysmEnemyCharacter* QuestBoss = Mode->FloorBossNow();
 	AddInfo(FString::Printf(TEXT("ARENA CONTROL: the Quest dungeon's Cataclysm is %s and its floor boss is %s"),
 							*UEnum::GetValueAsString(Mode->DungeonCataclysm),

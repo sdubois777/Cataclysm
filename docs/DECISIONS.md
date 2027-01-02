@@ -57,6 +57,18 @@ The roll changes none of these figures: with nothing removed every walk is whole
 
 So the player has to choose more often, which is the owner's third purpose, most of all the one with a grown tree (from about 36 days in 100 to about 47), and it does not cost them more campaigns.
 
+**Each Cataclysm alone** (300 campaigns in a cell, the game's surges, a new character; the standard error is about 3 points). A surge is three times as large and every dungeon of the Void still adds 1 to 3 of the ten stacks that erase a
+city, so this was asked separately: won of 100 campaigns / cities lost in one.
+
+| | The Void | War | Death | Demonic |
+| :-- | :-: | :-: | :-: | :-: |
+| Tier 1, before | 57 / 0.7 | 8 / 20.7 | 51 / 0.1 | 58 / 1.9 |
+| **Tier 1, now** | 59 / 2.3 | 59 / 7.1 | 53 / 2.7 | 52 / 6.4 |
+| Tier 4, before | 58 / 0.1 | 56 / 9.8 | 61 / 0.0 | 55 / 0.5 |
+| **Tier 4, now** | 69 / 0.3 | 62 / 0.9 | 54 / 0.3 | 59 / 0.3 |
+
+The four are nearly alike now. War's gain at tier 1 is mostly its siege of eight floors, in place of Quest dungeons of 20 to 50. So the Void's stacks stay as they are.
+
 **How each rule works**, where the order left it open:
 
 - **A modifier that counts floors reaches on the last floor of the new ring's usual dungeon what it reached on the old ring's.** Starvation and Dehydration take 3% a floor; the Starvation Curse, Chaos Touched and the Pact of
@@ -65,6 +77,9 @@ So the player has to choose more often, which is the owner's third purpose, most
 - **An Edict of an Ascendant dungeon is 25% stronger for each floor below the first** (10% before), and the four Edicts and every cap stay. What it reaches on the last floors: outer ring 1.5 to 2.0 times its base (before 1.4 to
   1.9), middle 2.25 to 3.25 (2.4 to 3.4), inner 3.5 to 4.5 (3.4 to 4.9).
 - **Void stacks follow the thirds of the new ranges.**
+- **The empire map says on each city how many dungeons stand there and how many days are left until the first of them hits**: "5 dungeons, 13 days" under the city's name. With 24 dungeons on twelve Outposts the choice which city to save
+  could only be made by pointing at each in turn. The line under the map lists a city's dungeons one below another, the first to hit on top, seven at most and then how many more; until now all of them ran together in one text. The map
+  keeps its place while that list grows. The coordinating session's addition, seen in the map's first pictures with 24 dungeons.
 - **A dungeon of a running save** that is not being walked gets the depth of the new range at its old place in the range, and its timer keeps the share it had left. One that is being walked stays as it is until it ends; a death in it hits its city as the dungeon of today's depth. An old
   Horde keeps one wave a floor. The run record's version stays 23; `bShortDepth` of a dungeon is new, with a default.
 - **The climb to level 100** is 376 dungeons and 263 hours instead of 208 and 347, and the levels at the end of each tier's campaign move by one at most.
@@ -106,7 +121,9 @@ increasing the number of enemies on a floor, increasing dungeon power score whic
 tree isn't just super repetitive". And: "oh, and I guess that means we need to replace those keystones that add stashes to dungeons as well". And: "Maybe one of those keystones in like t3 or something can always show
 where the stairs are or something like that. It is in the explorer tree after all".
 
-**Every id, place, number of points and tier stays**, so a saved tree keeps its points and nothing is refunded. The floors themselves, the surges and the clock are another entry of this day.
+**Every id, place, number of points and tier stays**, so a saved tree keeps its points, which work as the nodes work now. **And every tree saved before this day has one free respec again**, once: fourteen
+nodes do something else than what the points were put in for. On 2026-12-06 two such nodes got new keys and their points went back to the bank; fourteen, seven of them with
+a line on to others, would have left broken lines all over the tree. An unused free respec of 2026-12-30 stays the one (`UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes`). The floors themselves, the surges and the clock are another entry of this day.
 
 | Node | Before | Now |
 | :-- | :-- | :-- |
@@ -132,7 +149,7 @@ where the stairs are or something like that. It is in the explorer tree after al
 
 | Question | Ruling |
 | :-- | :-- |
-| More and fewer enemies | Crowded Halls and the city are one sum, and Quality over Quantity takes its quarter off the result: with 10 points of the one and the other bought, (1 + 0.20) x 0.75 = 0.90. A floor and a Horde's wave have at least half and at most one and a half times what they would. An outdoor floor takes what it has room for, and the log says by how much it fell short |
+| More and fewer enemies | Crowded Halls and the city are one sum, and Quality over Quantity takes its quarter off the result: with 10 points of the one and the other bought, (1 + 0.20) x 0.75 = 0.90. A floor and a Horde's wave have at least half and at most one and a half times what they would. Where the halls have no place for a further group, the enemies that are left join the groups that have room, up to half as many again in each. An outdoor floor takes what it has room for, and the log says by how much it fell short |
 | A stronger dungeon | The share of the tier's width (`UCataclysmEnemyScore::TierWidth`) is added as points to every rank's score, so the shown score, the strength and the experience rise from one figure |
 | Loot | Everything an enemy leaves: gear, materials, gems and gold. Shares of one kind add up: Quality over Quantity's 60% and Architect of Greed's 60% are 120% more |
 | Experience of an enemy | Quality over Quantity's 60% and Lessons of War's 3% a point and modifier are one sum |
@@ -232,7 +249,7 @@ from it may turn to it for one pass of its brain, a quarter of a second, before 
 
 ## 2027-01-01 — The Siege Commander fights with orders on a field of his own, the last floor of War's Quest dungeon
 
-**SAID FIRST.** Nobody has played it and no engine has run it: it was read by the compiler only. What a run finds is added here. **The fight lasts as
+**SAID FIRST.** Nobody has played it. The engine has run its tests once, without his models: see the last paragraph. **The fight lasts as
 long as any floor boss's.** In the simulation the reference character needs, hitting without a pause, 112 seconds at tier 1, 283 at tier 4 and 431 at tier 8 for the row every floor's boss
 has (health 5.0, `player_damage.damage_per_second` against `enemy_stats.strength_on_floor("Boss", tier, "Quest", "Siege", 8, kind="Gatekeeper")`). It is the same for every
 boss with that row, the Abyssal Warden's own row would give 97, 244 and 380, and the walk to him and his soldiers come on top.
@@ -291,6 +308,14 @@ loaded as he comes into the world, and rime, ash, rot and the flash of a hit lie
 
 **HOW THE GAME KNOWS HIM.** He is a Gunner at the Boss rung on the last floor of a Quest dungeon of War whose place is the battlefield, so a save needs no new field. A Gunner
 at any other rung, or at that rung anywhere else, is a Gunner.
+
+**REPAIRED AFTER THE FIRST RUN OF ITS TESTS**, 2027-01-01, and not run again yet:
+- **His pistol is his ordinary attack.** It was not named so, and a rule that orders him to strike somebody got nothing from him. A silence leaves him the pistol now, as it leaves
+  every other creature its ordinary attack.
+- **The stairs of his field are away while he lives**, neither drawn nor solid, and are seen once he is dead. He begins on their cell, and standing on their steps he would have had
+  every mark drawn 60 cm up in the air.
+- **On the siege's floors 4 to 7 no stakes stand before a pit's gap.** In 21 of 240 cells there they shut the weapon in, and the stairs with it.
+- **Who stands close to an enemy and is moved beside it no longer ends inside it.** The last place asked was short of where they stood.
 
 ---
 

@@ -2056,8 +2056,8 @@ bool FCataclysmFloorBriefRealDungeonTest::RunTest(const FString& Parameters)
 	const int32 DungeonId = Run->Dungeons[0].DungeonId;
 
 	// FOUR FLOORS AND AN EMPTY DENSITY. This test is about what the brief says,
-	// not about what stands on the floor, and it builds sixteen floors -- four
-	// of each of four dungeons. At the designed density that is several thousand
+	// not about what stands on the floor, and it builds twenty floors -- four of
+	// each of three dungeons and the Horde's eight waves. At the designed density that is several thousand
 	// spawned characters for nothing, and the crowd itself is measured by
 	// `AHordeFloorsCreaturesAreOneCrowdAndNotSeveralEncounters` from a plan,
 	// with no world at all.
@@ -2106,10 +2106,15 @@ bool FCataclysmFloorBriefRealDungeonTest::RunTest(const FString& Parameters)
 				  KeysOf(FCataclysmDungeonFloorRules::BriefFor(
 							 Mode->DungeonIdentity(), 1)));
 
+		// A HORDE HAS TWO WAVES FOR EACH FLOOR OF THE MAP, since 2027-01-01, and each wave is a floor of the level.
+		const int32 Walked = Mode->ChooseTotalFloors();
+		TestEqual(FString::Printf(TEXT("the %s dungeon is as long as its floors, twice that for a Horde"), Case.Name), Walked,
+				  Case.SubType == ECataclysmDungeonSubType::Horde ? UCataclysmSurgeScheduler::HordeWavesAFloor * Floors : Floors);
+
 		TArray<FString> PerFloor;
 		TArray<bool> Bosses;
 		TArray<int32> Layouts;
-		for (int32 Floor = 1; Floor <= Floors; ++Floor)
+		for (int32 Floor = 1; Floor <= Walked; ++Floor)
 		{
 			Mode->GoToFloor(Floor);
 			PerFloor.Add(KeysOf(Mode->FloorBrief));
@@ -2134,17 +2139,17 @@ bool FCataclysmFloorBriefRealDungeonTest::RunTest(const FString& Parameters)
 		const int32 DistinctSets = TSet<FString>(PerFloor).Num();
 
 		AddInfo(FString::Printf(
-			TEXT("a %s dungeon of %d floors off the map: %d boss floors, %d "
+			TEXT("a %s dungeon of %d floors off the map, %d walked: %d boss floors, %d "
 				 "Arena floors, %d different modifier sets"),
-			Case.Name, Floors, BossFloors, ArenaFloors, DistinctSets));
+			Case.Name, Floors, Walked, BossFloors, ArenaFloors, DistinctSets));
 
 		switch (Case.SubType)
 		{
 		case ECataclysmDungeonSubType::Horde:
-			TestEqual(TEXT("every floor of a Horde dungeon off the map is an "
-						   "Arena"), ArenaFloors, Floors);
-			TestEqual(TEXT("and it still has one boss, on its last floor"),
-					  BossFloors, 1);
+			TestEqual(TEXT("every wave of a Horde dungeon off the map is an "
+						   "Arena"), ArenaFloors, Walked);
+			TestEqual(TEXT("and it still has one boss"), BossFloors, 1);
+			TestTrue(TEXT("with its last wave"), Bosses.Last());
 			break;
 
 		case ECataclysmDungeonSubType::Elite:

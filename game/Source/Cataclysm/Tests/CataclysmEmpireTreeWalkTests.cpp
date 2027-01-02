@@ -155,11 +155,12 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	Tree.Add(Opportunist, 5);
 	Tree.Add(ArchitectOfGreed, 20);
 	Tree.Add(VeteransEdge, 10);
-	for (const FName Capstone : { Foundations, Vanguard, Zenith })
+	for (const FName Capstone : { Foundations, Edicts, Vanguard, Zenith })
 	{
 		Tree.Add(Capstone, 1);
 	}
 	Tree.SetChosenOption(Foundations, 2);
+	Tree.SetChosenOption(Edicts, 2);
 	Tree.SetChosenOption(Vanguard, 1);
 	Tree.SetChosenOption(Zenith, 2);
 	const FCataclysmEmpireTreeBonuses Held = BonusesOf(Tree);

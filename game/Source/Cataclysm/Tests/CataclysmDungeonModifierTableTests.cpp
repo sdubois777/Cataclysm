@@ -324,10 +324,14 @@ bool FCataclysmDungeonModifierEnteringCarriesItTest::RunTest(const FString& Para
 	// AND THE REST OF THAT READING STILL HAPPENS. Four other fields come out of
 	// the same block and none of them was reachable from a test before the
 	// split, so a mistake in it would have shown up only in play.
+	//
+	// IN FLOORS OF THE MAP, `FloorsDown`, since 2027-01-01: the dungeon this seed gives is a Horde, whose two waves are
+	// one floor, and the score reads the floors.
 	TestEqual(TEXT("the floor number comes over too"),
-			  Floor.FloorNumber, Mode->RunFloorNumber());
+			  Floor.FloorNumber, Mode->FloorsDown(Mode->RunFloorNumber()));
 	TestEqual(TEXT("and the dungeon's length"),
-			  Floor.TotalFloors, Mode->RunTotalFloors());
+			  Floor.TotalFloors, Mode->FloorsDown(Mode->RunTotalFloors()));
+	TestEqual(TEXT("which is the floors it has on the map"), Floor.TotalFloors, Dungeon.Floors);
 	TestEqual(TEXT("and its sub-type"), static_cast<int32>(Floor.SubType),
 			  static_cast<int32>(Mode->RunDungeonSubType()));
 	TestEqual(TEXT("and the difficulty tier it was handed"),

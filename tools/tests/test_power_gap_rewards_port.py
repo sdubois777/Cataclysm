@@ -236,9 +236,13 @@ def test_the_map_and_the_city_screen_show_the_rewards_after_the_dungeon_score() 
     assert line.find("DungeonScoreLine(Run, DungeonId, PlayerScore)") != -1, "the line does not begin as DungeonScoreLine"
     assert "FCataclysmPowerGapRule::RewardsText(FCataclysmPowerGapRule::RewardsFor(" in line
     assert "Run->DifficultyTier" in line, "the rewards are not worked out at the run's difficulty tier"
-    for widget in ("CataclysmEmpireMapWidget.cpp", "CataclysmCityScreenWidget.cpp"):
-        text = flat(code(SOURCE / "Interface" / widget))
-        assert "UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, " in text, widget
+    city = flat(code(SOURCE / "Interface" / "CataclysmCityScreenWidget.cpp"))
+    assert "UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, " in city
+    # Since 2027-01-01 the map lists a city's dungeons through one function of its layout, which writes this line for each.
+    the_map = flat(code(SOURCE / "Interface" / "CataclysmEmpireMapWidget.cpp"))
+    assert "UCataclysmEmpireMapLayout::CityDetailDungeonLines(Run, CityId, PlayerScore)" in the_map
+    listed = flat(body(code(LAYOUT), "TArray<FString> UCataclysmEmpireMapLayout::CityDetailDungeonLines("))
+    assert "*DungeonScoreAndRewardsLine(Run, Standing[Index], PlayerScore)" in listed
 
 
 def test_the_kill_tests_creatures_are_made_whatever_the_floor_holds() -> None:

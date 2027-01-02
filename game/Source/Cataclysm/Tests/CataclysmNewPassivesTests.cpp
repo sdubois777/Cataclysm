@@ -387,14 +387,16 @@ CATACLYSM_NEW_PASSIVES_TEST(FCataclysmNewPassivesStrongerTest, "Cataclysm.NewPas
 	TestTrue(TEXT("**and the dungeon's shown score with them**"),
 			 UCataclysmEnemyScore::DungeonScoreFor(Stronger) > UCataclysmEnemyScore::DungeonScoreFor(Floor));
 
-	// THE RUN'S FIGURE REACHES THE FLOOR BEING WALKED, and none does without a dungeon of the empire.
+	// THE RUN'S FIGURE REACHES THE FLOOR BEING WALKED, and none does without a dungeon of the empire. ASKED OF THE GAME MODE
+	// (`FloorFor`), which is what `FloorIn` asks of the world's own: nothing in an automation run makes this one the world's.
 	FNewPassivesWalk Walk(*this, FCataclysmEmpireTreePlayerBonuses(), 5);
 	if (!Walk.bWalking)
 	{
 		return false;
 	}
 	Walk.Run->TreeBonuses.DungeonsStrongerByTierShare = 0.40f;
-	TestEqual(TEXT("the walked floor reads it"), UCataclysmEnemyScore::FloorIn(Walk.World).StrongerByTierShare, 0.40f, 0.0001f);
+	TestEqual(TEXT("the walked floor reads it"),
+			  UCataclysmEnemyScore::FloorFor(Walk.Mode, Floor.DifficultyTier).StrongerByTierShare, 0.40f, 0.0001f);
 	FCataclysmScoredFloor OnTheMap;
 	if (TestTrue(TEXT("and so does the map's"), UCataclysmEnemyScore::FloorOfDungeon(Walk.Run, Walk.DungeonId, OnTheMap)))
 	{
@@ -622,6 +624,7 @@ CATACLYSM_NEW_PASSIVES_TEST(FCataclysmNewPassivesSweepTest, "Cataclysm.NewPassiv
 	{
 		return false;
 	}
+	// A WHOLE BEAT EACH TIME: the game mode counts the floor every `SecondsBetweenWaveChecks` and not every frame.
 	int32 Standing = Started;
 	for (const ACataclysmEnemyCharacter* Enemy : Floor)
 	{
@@ -631,7 +634,7 @@ CATACLYSM_NEW_PASSIVES_TEST(FCataclysmNewPassivesSweepTest, "Cataclysm.NewPassiv
 		}
 		if (Standing == MayStand + 1)
 		{
-			Walk.Mode->Tick(0.1f);
+			Walk.Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 			TestFalse(TEXT("**one short of four fifths: the map shows none**"), Walk.Mode->CleanSweepShowsTheRest());
 			TestEqual(TEXT("and marks none"), UCataclysmFloorMap::TheRestToMark(*Walk.Mode).Num(), 0);
 		}
@@ -641,7 +644,7 @@ CATACLYSM_NEW_PASSIVES_TEST(FCataclysmNewPassivesSweepTest, "Cataclysm.NewPassiv
 		}
 		--Standing;
 	}
-	Walk.Mode->Tick(0.1f);
+	Walk.Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	TestTrue(TEXT("**four fifths dead: the map shows the rest**"), Walk.Mode->CleanSweepShowsTheRest());
 	TestEqual(TEXT("**each of them**"), UCataclysmFloorMap::TheRestToMark(*Walk.Mode).Num(), Standing);
 	TestFalse(TEXT("and nothing is paid yet"), Walk.Mode->FloorRuleStateNow().bCleanSweepPaid);
@@ -651,7 +654,7 @@ CATACLYSM_NEW_PASSIVES_TEST(FCataclysmNewPassivesSweepTest, "Cataclysm.NewPassiv
 		Walk.Kills(const_cast<ACataclysmEnemyCharacter*>(Enemy));
 	}
 	const int32 Before = Walk.Gear().Num();
-	Walk.Mode->Tick(0.1f);
+	Walk.Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	const TArray<const ACataclysmDroppedItem*> After = Walk.Gear();
 	TestTrue(TEXT("**all dead: it is paid**"), Walk.Mode->FloorRuleStateNow().bCleanSweepPaid);
 	if (TestEqual(TEXT("**one item**"), After.Num() - Before, 1))
@@ -666,7 +669,7 @@ CATACLYSM_NEW_PASSIVES_TEST(FCataclysmNewPassivesSweepTest, "Cataclysm.NewPassiv
 		}
 		TestTrue(TEXT("and one of Superb quality or better lies there"), SuperbOrBetter >= 1);
 	}
-	Walk.Mode->Tick(0.1f);
+	Walk.Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	TestEqual(TEXT("**once a floor**"), Walk.Gear().Num(), After.Num());
 	return true;
 }

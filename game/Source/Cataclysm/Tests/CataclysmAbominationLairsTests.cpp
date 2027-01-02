@@ -167,7 +167,7 @@ namespace CataclysmAbominationLairsTest
 
 	/**
 	 * Enters a dungeon of `Floors` floors of this kind and sender, Horde, carrying no modifiers, counting `Fallen` cities,
-	 * with only its boss on a floor, and walks to its last floor, a wave. Answers its last-floor boss, or null: The Cursed
+	 * with only its boss on a floor, and walks to its last wave, `HordeWaves`, two for each floor. Answers that wave's boss, or null: The Cursed
 	 * Abomination of a lair (2027-01-01), and the Abyssal Warden where Demonic sent it (2026-12-23).
 	 */
 	ACataclysmEnemyCharacter* TheLastWavesBoss(FAutomationTestBase& Test, UWorld* World, ECataclysmType Sender,
@@ -204,7 +204,9 @@ namespace CataclysmAbominationLairsTest
 		Dungeon.Modifiers.Reset();
 		Dungeon.ModifierScore = 0.0f;
 		if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), OutMode->EnterEmpireDungeon(Dungeon.DungeonId))
-			|| !Test.TestTrue(TEXT("set-up: the last floor was reached"), Floors == 1 || OutMode->GoToFloor(Floors)))
+			|| !Test.TestEqual(TEXT("set-up: it has two waves for each floor"), OutMode->ChooseTotalFloors(),
+							   UCataclysmSurgeScheduler::HordeWavesAFloor * Floors)
+			|| !Test.TestTrue(TEXT("set-up: the last wave was reached"), OutMode->GoToFloor(OutMode->ChooseTotalFloors())))
 		{
 			return nullptr;
 		}
@@ -580,11 +582,12 @@ bool FCataclysmAbominationLairsKillsStrengthTest::RunTest(const FString& Paramet
 }
 
 /**
- * A LAIR CUT TO ONE FLOOR IS ONE WAVE, AND THE CURSED ABOMINATION WALKS IN WITH IT. The owner, 2026-12-27: "If you reduce the
- * number of floors in a dungeon to 1, they stop spawning bosses. Even the abomination quests."
+ * A LAIR OF ONE FLOOR, THE LEAST THERE CAN BE, IS TWO WAVES SINCE 2027-01-01, AND THE CURSED ABOMINATION WALKS IN WITH THE LAST
+ * OF THEM. The owner, 2026-12-27: "If you reduce the number of floors in a dungeon to 1, they stop spawning bosses. Even the
+ * abomination quests." Nothing takes floors any more; the rule that the last wave holds the boss is the same at every depth.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsOneFloorTest,
-	"Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsOneWave",
+	"Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsLastWave",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmAbominationLairsOneFloorTest::RunTest(const FString& Parameters)
@@ -608,8 +611,10 @@ bool FCataclysmAbominationLairsOneFloorTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("set-up: it is one floor deep"), Mode->ChooseTotalFloors(), 1);
-	TestTrue(TEXT("set-up: and that floor is a wave"), Mode->FloorBrief.bWaveWalksIn);
+	TestEqual(TEXT("set-up: it is one floor deep, which is two waves"), Mode->ChooseTotalFloors(),
+			  UCataclysmSurgeScheduler::HordeWavesAFloor);
+	TestEqual(TEXT("set-up: both of them one floor of the map"), Mode->FloorsDown(Mode->ChooseTotalFloors()), 1);
+	TestTrue(TEXT("set-up: and its boss's floor is a wave"), Mode->FloorBrief.bWaveWalksIn);
 	TestTrue(TEXT("and it is the same boss, the Cursed Abomination"), OfOne->GetClass() == OfTwo->GetClass());
 	return true;
 }
@@ -1440,6 +1445,13 @@ CATACLYSM_ABOMINATION_TEST(FCataclysmAbominationDiesTest, "Cataclysm.Abomination
 	TestTrue(TEXT("**the light is weaker and not out**"), Boss->GlowsNow() < Bright && Boss->GlowsNow() > 0.1f);
 	Passes(2.5f);
 	TestEqual(TEXT("**five in all**"), Fallen(), FBody::FallOffAsItDies);
+	// NONE HANGS IN THE AIR. The first ones come off higher up than the search for a floor looks down, and hung where they came off.
+	int32 Hanging = 0;
+	for (TActorIterator<ACataclysmAbominationCorpse> It(Fight.World); It; ++It)
+	{
+		Hanging += It->GoesTo().Z > Boss->GetActorLocation().Z + 100.0 ? 1 : 0;
+	}
+	TestEqual(TEXT("**and every one goes down to the floor it stood on**"), Hanging, 0);
 	TestEqual(TEXT("**and it is dark**"), Boss->GlowsNow(), 0.0f);
 	return true;
 }

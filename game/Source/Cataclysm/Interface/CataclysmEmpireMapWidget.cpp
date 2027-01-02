@@ -68,6 +68,10 @@ void UCataclysmEmpireMapWidget::NativeConstruct()
 	{
 		TitleLabel->SetText(Title);
 	}
+	if (DetailLabel)
+	{
+		DetailLabel->SetText(FText::FromString(UCataclysmEmpireMapLayout::DetailAtFirst()));
+	}
 
 	Refresh();
 }
@@ -353,7 +357,7 @@ void UCataclysmEmpireMapWidget::PlaceCities()
 		// panel and the label stays the size the Widget Blueprint gave it, so
 		// every city read "Outpost 10" where it should read "Outpost 100%".
 		// Issue #1089.
-		Button->SetLabelScale(UCataclysmEmpireMapLayout::CityLabelScale(Run->Map, Index, Scale));
+		Button->SetLabelScale(UCataclysmEmpireMapLayout::CityLabelScale(Run, Index, Scale));
 
 		const ECataclysmCityMark Mark =
 			UCataclysmEmpireMapLayout::MarkFor(Run->Map, Index);
@@ -372,7 +376,8 @@ void UCataclysmEmpireMapWidget::PlaceCities()
 			FText::FromString(
 				UCataclysmEmpireMapLayout::CityLabel(Run->Map, Index)
 				+ UCataclysmEmpireMapLayout::RiftMark(Run, Index) // ", Rift" (issue #51 slice B2).
-				+ UCataclysmEmpireMapLayout::VoidMark(Run->Map, Index)), // "Void 4/10" on a second line.
+				+ UCataclysmEmpireMapLayout::DungeonsMark(Run, Index) // "5 dungeons, 13 days" on a second line.
+				+ UCataclysmEmpireMapLayout::VoidMark(Run->Map, Index)), // "Void 4/10" on a line of its own.
 			/*bChosen*/ Mark == ECataclysmCityMark::Exposed,
 			/*bAvailable*/ UCataclysmEmpireMapLayout::CityOpensItsScreen(Run->Map, Index));
 		Button->SetDimmed(UCataclysmEmpireMapLayout::IsCityDimmed(Run->Map, Index));
@@ -747,18 +752,11 @@ void UCataclysmEmpireMapWidget::HandleCityHovered(FName Value)
 	// `UCataclysmEmpireMapLayout::CityDetailDungeonLine`'s, so a test reads them.
 	// AND EACH ONE'S DUNGEON SCORE BESIDE THE PLAYER'S POWER SCORE, since issue #2824;
 	// AND WHAT A KILL THERE PAYS FOR THE GAP BETWEEN THEM, on the same line, since slice c.
+	// ONE BELOW ANOTHER UNDER THE CITY'S OWN LINE, the one that hits first on top, since 2027-01-01.
 	const int32 PlayerScore = UCataclysmPowerScore::LiveScoreOf(Cast<ACataclysmPlayerCharacter>(GetOwningPlayerPawn()));
-	for (const int32 DungeonId : Run->DungeonsOn(CityId))
-	{
-		const FString Line = UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, DungeonId);
-		if (!Line.IsEmpty())
-		{
-			Parts.Add(Line);
-			Parts.Add(UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, DungeonId, PlayerScore));
-		}
-	}
-
-	DetailLabel->SetText(FText::FromString(FString::Join(Parts, TEXT("   "))));
+	TArray<FString> Lines = UCataclysmEmpireMapLayout::CityDetailDungeonLines(Run, CityId, PlayerScore);
+	Lines.Insert(FString::Join(Parts, TEXT("   ")), 0);
+	DetailLabel->SetText(FText::FromString(FString::Join(Lines, TEXT("\n"))));
 }
 
 void UCataclysmEmpireMapWidget::HandleCityClicked(FName Value)

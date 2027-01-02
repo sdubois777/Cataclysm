@@ -65,7 +65,7 @@ namespace CataclysmEmpireTreeClearGoldTest
 		return Run;
 	}
 
-	/** A dungeon of this kind on this city, with its timer, as a surge would put one. */
+	/** A dungeon of this kind on this city, with its timer, as a surge would put one, of today's making (`bShortDepth`). */
 	void PlaceOn(UCataclysmEmpireRun& Run, int32 DungeonId, ECataclysmDungeonType Type, const FCataclysmCity& City)
 	{
 		FCataclysmDungeon Dungeon;
@@ -74,6 +74,7 @@ namespace CataclysmEmpireTreeClearGoldTest
 		Dungeon.CityId = City.CityId;
 		Dungeon.CityTier = City.Tier;
 		Dungeon.Floors = 20;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = 50.0f;
 		Dungeon.SpawnedDay = Run.Day();
 		Dungeon.DefenceDamage = 100.0f;

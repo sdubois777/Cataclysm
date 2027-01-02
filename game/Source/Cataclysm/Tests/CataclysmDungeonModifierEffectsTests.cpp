@@ -24498,6 +24498,11 @@ bool FCataclysmBloodGatesLastFloorTest::RunTest(const FString& Parameters)
 	// both floors and nothing else decides what happens on them.
 	FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
 	Dungeon.Floors = 2;
+	// AN ORDINARY DUNGEON NOBODY SENT, INSIDE WALLS: since 2027-01-01 the run's first dungeon is a Quest dungeon of War's,
+	// its siege, where the army it is made of seals the stairs besides this row.
+	Dungeon.Type = ECataclysmDungeonType::Basic;
+	Dungeon.Cataclysm = ECataclysmType::None;
+	Dungeon.Place = ECataclysmDungeonPlace::Carved;
 	Dungeon.SubType = ECataclysmDungeonSubType::None;
 	Dungeon.Modifiers = {BloodGates};
 	const int32 DungeonId = Dungeon.DungeonId;
@@ -25737,6 +25742,11 @@ bool FCataclysmPortalLastFloorTest::RunTest(const FString& Parameters)
 	}
 	FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
 	Dungeon.Floors = 2;
+	// AN ORDINARY DUNGEON NOBODY SENT, INSIDE WALLS: since 2027-01-01 the run's first dungeon is a Quest dungeon of War's,
+	// its siege, where the standing army seals floor 1's stairs, so that they roll nothing.
+	Dungeon.Type = ECataclysmDungeonType::Basic;
+	Dungeon.Cataclysm = ECataclysmType::None;
+	Dungeon.Place = ECataclysmDungeonPlace::Carved;
 	Dungeon.SubType = ECataclysmDungeonSubType::None;
 	Dungeon.Modifiers = {UnstablePortal};
 	const int32 DungeonId = Dungeon.DungeonId;
@@ -60180,7 +60190,8 @@ bool FCataclysmThoseInTheDarkFallTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestTrue(TEXT("standing on a chasm cell for a beat is a fall: the player is on the dark floor"),
 			 Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("the dark floor carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("the dark floor carries the number two deeper than floor 2"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("the game mode keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestTrue(TEXT("the player was moved to the dark floor's entrance cell"),
 			 Mode->CurrentFloor->CellOfWorld(Player.Character->GetActorLocation())
@@ -60341,12 +60352,13 @@ bool FCataclysmThoseInTheDarkOnceTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("which carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("which carries the number two deeper than floor 2"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("and keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("the dark floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 	Beat(Mode, 3);
 	TestTrue(TEXT("three more beats leave the player on the dark floor"), Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("at the same number"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("at the same number"), Mode->FloorNumber, 2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("with the same floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("and no fall recorded on the dark floor"), Mode->ThoseInTheDarkFallsOnThisFloor(), 0);
 
@@ -60370,7 +60382,8 @@ bool FCataclysmThoseInTheDarkOnceTest::RunTest(const FString& Parameters)
 	}
 	Beat(Mode, 1);
 	TestTrue(TEXT("and a beat on one of its chasms is a fall of its own"), Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("to the dark floor that carries the number 12"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("to the dark floor that carries the number two deeper again"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	return true;
 }
 
@@ -60476,6 +60489,11 @@ bool FCataclysmThoseInTheDarkLastFloorTest::RunTest(const FString& Parameters)
 	}
 
 	// THREE FLOORS, AN ORDINARY SUB-TYPE AND THIS ROW ALONE.
+	// AN ORDINARY DUNGEON NOBODY SENT, INSIDE WALLS: since 2027-01-01 the run's first dungeon is a Quest dungeon of War's,
+	// its siege, where no floor has a chasm.
+	Run->Dungeons[Chosen].Type = ECataclysmDungeonType::Basic;
+	Run->Dungeons[Chosen].Cataclysm = ECataclysmType::None;
+	Run->Dungeons[Chosen].Place = ECataclysmDungeonPlace::Carved;
 	Run->Dungeons[Chosen].Floors = 3;
 	Run->Dungeons[Chosen].SubType = ECataclysmDungeonSubType::None;
 	Run->Dungeons[Chosen].Modifiers = {ThoseInTheDarkRow};
@@ -61306,7 +61324,8 @@ bool FCataclysmThoseInTheDarkRingTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestTrue(TEXT("standing 190 cm from the middle for a beat is a fall: the player is on the dark floor"),
 			 Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("the dark floor carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("the dark floor carries the number two deeper than floor 2"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("the game mode keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("and the dark floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 	return true;
@@ -66170,7 +66189,7 @@ bool FCataclysmAscendantCoreTest::RunTest(const FString& Parameters)
 
 	// WHILE IT STANDS THE WAY OUT IS SEALED, AND THE EDICTS ARE HALF AGAIN AS STRONG.
 	TestTrue(TEXT("while it stands the Core seals the stairs"), Mode->StairsSealedBy().Contains(CoreSeal));
-	TestEqual(TEXT("and the Edicts are 1.1 times 1.5"), Mode->EdictStrengthHere(), 1.65f, 0.0001f);
+	TestEqual(TEXT("and the Edicts are floor 2's 1.25 times 1.5"), Mode->EdictStrengthHere(), 1.875f, 0.0001f);
 	Mode->HandleStairsTaken();
 	TestNotNull(TEXT("so taking the stairs does not clear the dungeon"), Run->FindDungeon(DungeonId));
 
@@ -66189,7 +66208,7 @@ bool FCataclysmAscendantCoreTest::RunTest(const FString& Parameters)
 	// keeps both seals. Until then this asserted that nothing sealed them.
 	TestTrue(TEXT("only the floor's own boss still seals them"),
 			 Mode->StairsSealedBy() == TArray<FName>({FName(ACataclysmDungeonGameMode::FloorBossSealKey)}));
-	TestEqual(TEXT("and the Edicts are back to the floor's 1.1"), Mode->EdictStrengthHere(), 1.1f, 0.0001f);
+	TestEqual(TEXT("and the Edicts are back to the floor's 1.25"), Mode->EdictStrengthHere(), 1.25f, 0.0001f);
 
 	Mode->ClearFloorEnemies();
 	TestTrue(TEXT("with the floor's boss gone nothing seals them"), Mode->StairsSealedBy().IsEmpty());

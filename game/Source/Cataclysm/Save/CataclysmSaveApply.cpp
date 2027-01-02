@@ -1215,6 +1215,9 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	State->SetOwnEmpireTree(Record.PrivateEmpireUpgradePoints, Record.PrivateEmpireTree);
 	// And its free respecs: 1 from a file saved before 2026-12-30, which does not hold the field.
 	State->SetOwnFreeEmpireTreeRespecs(Record.PrivateFreeEmpireTreeRespecs);
+	// And one again for a tree saved before 2027-01-01, whose changed nodes do something else now.
+	int32 NodesMade = Record.PrivateEmpireTreeNodesMade;
+	UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(NodesMade, State->EditOwnFreeEmpireTreeRespecs());
 	// And a retired node's points back to its bank, free (the coordinating session, 2026-12-06).
 	UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(UCataclysmEmpireTree::LoadNodeTable(), State->EditOwnEmpireTree(),
 													 State->EditOwnEmpireUpgradePoints());

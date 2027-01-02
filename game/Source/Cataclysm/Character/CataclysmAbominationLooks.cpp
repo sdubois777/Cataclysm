@@ -285,7 +285,9 @@ ACataclysmAbominationCorpse* ACataclysmAbominationCorpse::Throw(ACataclysmAbomin
 
 ACataclysmAbominationCorpse* ACataclysmAbominationCorpse::Drop(ACataclysmAbominationBodyCharacter& Boss, const FVector& From, const FVector& Aside)
 {
-	const FVector Lands = CataclysmEffectPlacement::OnTheFloor(&Boss, From + Aside);
+	// THE FLOOR IT STANDS ON, and not asked for from where the corpse lets go: the search looks 3 m down, and the first ones come off higher up than that. They
+	// were given the air as their floor and hung there, seen in the film of 2027-01-01.
+	const FVector Lands(From.X + Aside.X, From.Y + Aside.Y, CataclysmEffectPlacement::OnTheFloor(&Boss, Boss.GetActorLocation()).Z);
 	const double High = FMath::Max(From.Z - Lands.Z, 1.0);
 	ACataclysmAbominationCorpse* const Made = Make(Boss, From, Lands, static_cast<float>(FMath::Sqrt(2.0 * High / FallsCmPerSecondSquared)), 0.0f);
 	if (Made)

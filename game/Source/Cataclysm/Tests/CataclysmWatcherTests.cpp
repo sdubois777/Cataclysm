@@ -139,7 +139,8 @@ namespace CataclysmWatcherTest
 				DungeonId = Dungeon->DungeonId;
 			}
 			if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), Made->EnterEmpireDungeon(DungeonId))
-				|| !Test.TestTrue(TEXT("set-up: its last floor"), bTheCataclysms || Made->GoToFloor(2)))
+				|| !Test.TestTrue(TEXT("set-up: its last floor, or a Horde's last wave"),
+								  bTheCataclysms || Made->GoToFloor(Made->ChooseTotalFloors())))
 			{
 				return;
 			}

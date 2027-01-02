@@ -288,6 +288,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmSiegeCommanderCharacter::EnemyAbilities
 	Pistol.Shape = ECataclysmSkillShape::Projectile;
 	Pistol.bArcsOntoItsTarget = false;
 	Pistol.bFliesItsWholeRange = true;
+	// HIS ORDINARY ATTACK: a silence leaves it to him, and a rule that orders him to strike somebody has him fire it there.
+	Pistol.bIsBasicAttack = true;
 	Pistol.MarkerRadiusCm = PistolHalfWidthCm;
 	TArray<FCataclysmEnemyAbility> All = {Weapon, Kicks, Forward, Signal, Pistol};
 	for (int32 Index = 0; OnlyOrder != AnyOrder && Index < All.Num(); ++Index)

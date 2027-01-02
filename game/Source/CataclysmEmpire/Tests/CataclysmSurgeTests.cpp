@@ -479,11 +479,11 @@ bool FCataclysmSurgeSeedTest::RunTest(const FString& Parameters)
 	const TArray<FCataclysmDungeon> WaveElse =
 		Scheduler->RollWave(*Map, 0, 0, Different);
 
-	// THE OPENING WAVE, because a new scheduler is at `SurgeIndex` 0: 12 since
-	// 2026-10-20, and 5 until then. The bare map has no dungeon caps, so
+	// THE OPENING WAVE, because a new scheduler is at `SurgeIndex` 0: 24 since
+	// 2027-01-01, 12 and 5 before. The bare map has no dungeon caps, so
 	// every target `PickTargets` rolls becomes a dungeon.
-	if (!TestEqual(TEXT("a static opening wave is twelve dungeons"),
-				   WaveOne.Num(), 12))
+	if (!TestEqual(TEXT("a static opening wave is twenty-four dungeons"),
+				   WaveOne.Num(), 24))
 	{
 		return false;
 	}
@@ -4512,6 +4512,13 @@ bool FCataclysmSurgeVoidWeightTest::RunTest(const FString& Parameters)
  * fill and leave the candidates part way through, which is where a total
  * worked out afresh could part from the running one.
  *
+ * ONE DIFFERENCE IS THE RULE AND NOT THE STREAM. A city holds one Siege, and a
+ * Quest dungeon nobody sends rolls its sub-type where the Void's is a Hollow. So
+ * where nobody's Quest dungeon came out a Siege, the next ordinary dungeon on
+ * that city whose draw is a Siege is one in the Void's wave, and in nobody's
+ * that same draw is read into the other sub-types. With 24 dungeons on twelve
+ * cities, since 2027-01-01, that happens in these sixty seeds.
+ *
  * WHAT WOULD BREAK IT: a Void slot summing its own total when no city carries
  * a stack, or a sender drawn from the wave's stream rather than its own.
  */
@@ -4527,6 +4534,7 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 	UCataclysmEmpireMap* Map = MakeMap();
 
 	int32 Compared = 0;
+	int32 SiegesReadAgain = 0;
 
 	for (int32 Seed = 1; Seed <= 60; ++Seed)
 	{
@@ -4557,6 +4565,9 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 		TestEqual(FString::Printf(TEXT("seed %d: the Void was asked once per dungeon"), Seed),
 				  VoidAsked, With.Num());
 
+		// THE CITIES WHOSE ONE SIEGE IS A QUEST DUNGEON NOBODY SENT, while the Void's wave has put none there.
+		TSet<int32> HeldByAQuestSiege;
+
 		for (int32 Index = 0; Index < With.Num(); ++Index)
 		{
 			const FCataclysmDungeon& A = Without[Index];
@@ -4575,13 +4586,26 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 				TestEqual(TEXT("a Quest dungeon the Void sends is a Hollow"),
 						  static_cast<int32>(B.SubType),
 						  static_cast<int32>(ECataclysmDungeonSubType::Hollow));
+				if (A.SubType == ECataclysmDungeonSubType::Siege)
+				{
+					HeldByAQuestSiege.Add(A.CityId);
+				}
 			}
 			else
 			{
 				TestEqual(TEXT("at the same depth"), B.Floors, A.Floors);
 				TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
-				TestEqual(TEXT("and the same sub-type"),
-						  static_cast<int32>(B.SubType), static_cast<int32>(A.SubType));
+				if (B.SubType == ECataclysmDungeonSubType::Siege && HeldByAQuestSiege.Remove(B.CityId) > 0)
+				{
+					TestNotEqual(TEXT("a city whose one Siege is a Quest dungeon gets no second"),
+								 static_cast<int32>(A.SubType), static_cast<int32>(ECataclysmDungeonSubType::Siege));
+					++SiegesReadAgain;
+				}
+				else
+				{
+					TestEqual(TEXT("and the same sub-type"),
+							  static_cast<int32>(B.SubType), static_cast<int32>(A.SubType));
+				}
 			}
 			TestEqual(TEXT("each Void dungeon carries the Void"),
 					  static_cast<int32>(B.Cataclysm), static_cast<int32>(ECataclysmType::Void));
@@ -4625,8 +4649,9 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 		Filled += With.Num() == 24 ? 1 : 0;
 	}
 
-	AddInfo(FString::Printf(TEXT("%d dungeons compared; %d of 30 capped waves filled every city"),
-							Compared, Filled));
+	AddInfo(FString::Printf(TEXT("%d dungeons compared, %d of them on a city a Quest Siege held; %d of 30 capped "
+								 "waves filled every city"),
+							Compared, SiegesReadAgain, Filled));
 
 	// THE CONTROLS. Something was compared, and the capped waves really did fill
 	// their cities, which is the case the second half is there for.
@@ -4866,7 +4891,9 @@ bool FCataclysmSurgeWarsQuestIsTheSiegeTest::RunTest(const FString& Parameters)
 				for (const ECataclysmDungeonType Kind : {ECataclysmDungeonType::Basic, ECataclysmDungeonType::Quest})
 				{
 					FRandomStream Stream(Seed);
-					const FCataclysmDungeon Made = Scheduler->MakeDungeon(0, City, 1, Stream, true, Kind, Sender);
+					FCataclysmDungeon Made = Scheduler->MakeDungeon(0, City, 1, Stream, true, Kind, Sender);
+					// WHO SENT IT IS WRITTEN ON IT BY THE WAVE, after this function has made it (`RollWave`).
+					Made.Cataclysm = Sender;
 					if (Kind != ECataclysmDungeonType::Quest || Sender != ECataclysmType::War)
 					{
 						++NotIt;

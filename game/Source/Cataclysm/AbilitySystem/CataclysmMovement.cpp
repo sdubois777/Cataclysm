@@ -55,7 +55,7 @@ bool WouldOverlapAnEnemy(const AActor* Mover, const FVector& At)
 
 /**
  * The first place `MayStand` allows on the way back along the ground from `Ended` toward `LineStart`: `Ended` itself, then
- * 10 cm a step, never past `LineStart`. `WithNone` when it allows none of them. Moves nothing.
+ * 10 cm a step, and `LineStart` last. `WithNone` when it allows none of them. Moves nothing.
  */
 template <typename FMayStand>
 FVector FirstPlaceBack(const FVector& Ended, const FVector& LineStart, const FVector& WithNone, const FMayStand& MayStand)
@@ -63,15 +63,20 @@ FVector FirstPlaceBack(const FVector& Ended, const FVector& LineStart, const FVe
 	const FVector Toward = FVector(LineStart.X - Ended.X, LineStart.Y - Ended.Y, 0.0f);
 	const float Length = Toward.Size();
 	const FVector Back = Length > 0.0f ? Toward / Length : FVector::ZeroVector;
-	for (float Walked = 0.0f; Walked <= Length + 1.0f; Walked += 10.0f)
+	for (float Walked = 0.0f;; Walked += 10.0f)
 	{
 		const FVector At = Ended + Back * FMath::Min(Walked, Length);
 		if (MayStand(At))
 		{
 			return At;
 		}
+		// `LineStart` ITSELF IS THE LAST, whatever part of a step is left to it. Until 2027-01-01 it was passed over unless it lay within 1 cm of a
+		// whole step: whoever stood close to an enemy and moved at it was then left inside it.
+		if (!(Walked < Length))
+		{
+			return WithNone;
+		}
 	}
-	return WithNone;
 }
 
 /**

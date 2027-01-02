@@ -1682,7 +1682,8 @@ public:
 	 * The way out and a Cataclysm's boss have one cell, the middle of its room: the Void Nexus stands there for its whole
 	 * fight, and the other three begin there. So in those four rooms the steps are neither drawn nor solid until the boss is
 	 * dead, and drawn but still not solid afterwards. On every other floor they are both. The Nexus's room alone until
-	 * 2026-12-23. Asked when they are placed, when a Cataclysm's boss dies, and once a load has put the floor back.
+	 * 2026-12-23. Asked when they are placed, when a Cataclysm's boss dies, and once a load has put the floor back. And the
+	 * same on the Siege Commander's field, whose boss begins on their cell too (2027-01-01).
 	 */
 	void StandTheStairsClearOfTheBoss();
 

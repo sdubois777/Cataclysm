@@ -1128,4 +1128,19 @@ public:
 	 */
 	static int32 ReturnPointsOfRetiredNodes(const UDataTable* NodeTable, FCataclysmPassiveAllocation& Allocation,
 											double& Bank);
+
+	/**
+	 * Which making of the nodes a tree is saved with: 2 since 2027-01-01, when fourteen nodes that changed a dungeon's floors,
+	 * days or stash got other effects under the keys they had. 1 is every tree saved before that day.
+	 */
+	static constexpr int32 NodesMadeNow = 2;
+
+	/**
+	 * A TREE SAVED BEFORE ITS NODES CHANGED HAS ONE FREE RESPEC AGAIN, once. Its points stay where they are and work as the
+	 * nodes work now, so no line of the tree is broken; whoever wants them elsewhere takes them back and no day passes. An
+	 * unused free respec of 2026-12-30 stays the one. Called where a saved tree is loaded.
+	 *
+	 * @return whether the tree was of an older making, and so was given one
+	 */
+	static bool GiveAFreeRespecForOlderNodes(int32& NodesMade, int32& FreeRespecs);
 };

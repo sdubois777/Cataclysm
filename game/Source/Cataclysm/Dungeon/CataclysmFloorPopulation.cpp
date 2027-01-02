@@ -919,7 +919,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	int32 Placed = GuardPlaced;
 	int32 Budget = GuardBudget;
 
-	/** A group with room round it, on lava islands: what may still join it when the floor has no place for a further group. */
+	/** A group with room round it: what may still join it when the floor has no place for a further group. On lava islands, in
+	 *  Death's village and on any floor that is given more enemies. */
 	struct FRoomyGroup
 	{
 		int32 Site = 0;
@@ -1081,8 +1082,11 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		const int32 Pack = Out.PackCount++;
 		Out.PackSites.Add(Plan.CellAt(MiddleIndex));
 		// IN DEATH'S VILLAGE TOO, whose courts and open places are what its islands are. 2026-12-31.
-		if ((Plan.Layout == ECataclysmFloorLayout::LavaIslands || Plan.Layout == ECataclysmFloorLayout::DeathVillage) && Kind.Count > 1
-			&& HasAFreeCircle(SiteIndex))
+		// AND ON ANY FLOOR THE TREE OR THE CITY GIVES MORE ENEMIES, the halls included: groups stand four cells apart there, and
+		// twelve such floors asked for half again as many had places for 1.35 times. A floor with no more is what it was. 2027-01-01.
+		const bool bGroupsMayGrow = Plan.Layout == ECataclysmFloorLayout::LavaIslands
+			|| Plan.Layout == ECataclysmFloorLayout::DeathVillage || (bSpreadOut && Brief.EnemiesTimes > 1.0f);
+		if (bGroupsMayGrow && Kind.Count > 1 && HasAFreeCircle(SiteIndex))
 		{
 			Roomy.Add({SiteIndex, Pack, Kind.Creature, Kind.Count / 2});
 		}
@@ -1179,7 +1183,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
-	// ON LAVA ISLANDS WHO FOUND NO PLACE JOINS A GROUP THAT HAS ROOM. Ordered 2026-12-25. One more for each group in turn, of the group's own kind and as near its middle as the
+	// WHO FOUND NO PLACE JOINS A GROUP THAT HAS ROOM, where groups may grow (`bGroupsMayGrow`, above). Ordered 2026-12-25 for lava islands. One more for each group in turn, of the group's own kind and as near its middle as the
 	// others, until the floor has its number or each group has half as many again. One that stands alone stays alone, and so do the few in a narrow place. IT DRAWS NO NUMBERS.
 	for (bool bJoined = true; bJoined && Budget < Out.Wanted;)
 	{

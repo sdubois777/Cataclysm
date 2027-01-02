@@ -2,7 +2,7 @@
  "what": "Seconds each slow Unreal automation test took, and the average of the rest. tools/unreal_parallel.py divides a whole run between editors by it. Write it again with: python tools/unreal_parallel.py record-times <a whole run's Cataclysm.log>",
  "other_tests_seconds": 0.0563,
  "tests": {
-  "Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsOneWave": 0.89,
+  "Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsLastWave": 0.89,
   "Cataclysm.Angler.AtAPlayerWhoStandsInAGroupItShootsAndDoesNotPull": 0.51,
   "Cataclysm.AoeStrikesAllies.AShareOnAThrallProvokesNoHolyRepercussionsJudgment": 1.09,
   "Cataclysm.AoeStrikesAllies.AThrallKilledByAShareIsNotCountedTowardTheBloodGates": 0.99,

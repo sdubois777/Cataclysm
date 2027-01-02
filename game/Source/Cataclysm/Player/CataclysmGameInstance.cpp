@@ -470,6 +470,7 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 		// NO FREE RESPEC FOR A NEW ACCOUNT: the one of 2026-12-30 is for the accounts that existed that day, whose files
 		// do not hold the field and so read its default of 1.
 		Fresh->FreeEmpireTreeRespecs = 0;
+		Fresh->EmpireTreeNodesMade = UCataclysmEmpireTree::NodesMadeNow; // Nor the one of 2027-01-01.
 		HeldAccount = Fresh;
 		return HeldAccount;
 	}
@@ -508,6 +509,14 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 			   TEXT("The account record in '%s' held %d empire upgrade points in nodes the tree no longer has; they are "
 					"back in its bank."),
 			   *Slot, Returned);
+	}
+
+	// AND ONE FREE RESPEC AGAIN FOR A TREE OF BEFORE 2027-01-01, whose changed nodes do something else now.
+	if (UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(Account->EmpireTreeNodesMade, Account->FreeEmpireTreeRespecs))
+	{
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("The account record in '%s' holds an empire tree from before its nodes changed; its next respec is free."),
+			   *Slot);
 	}
 
 	HeldAccount = Account;

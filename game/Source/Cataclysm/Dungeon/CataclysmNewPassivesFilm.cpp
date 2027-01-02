@@ -90,10 +90,13 @@ namespace CataclysmNewPassivesFilm
 		return Bonuses;
 	}
 
+	/** MORE HEALTH THAN ANY ONE BLOW TAKES, and always full: with its own 510 the floor's boss killed the figure on 2027-01-01, the
+	 * walk ended, and the film waited for its last picture until it was stopped. */
 	void KeepAlive(AActor* Who)
 	{
 		if (UAbilitySystemComponent* const Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Who))
 		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e7f);
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
 										 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 		}
