@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2027-01-02 — The slab under Death's boss is of the walls' stone, and polished steel in the inventory has something bright to show on every side
+
+**Affects:** the look of Death's last fight and of its horde Quest dungeon in the packaged game; the picture of the character in the inventory;
+`game/Source/Cataclysm/Dungeon/CataclysmDungeonFloor.cpp`, `game/Source/Cataclysm/Character/CataclysmFigureStage.cpp`, `game/Source/Cataclysm/Character/CataclysmFigureStage.h`.
+
+**SAID FIRST.** Nobody has played it. Both were found on 2027-01-02 in the pictures of the packaged game at cf4c355aa. The steel was looked at in the editor's pictures of the
+inventory with this change, at four qualities. The slab was not seen with it when this was written: its model is in an art pack that only the main checkout has.
+
+**THE SLAB.** The owner picked Sevarog's platform for it on 2026-12-11. That model was made to show a figure on and is plain white, so in the packaged game the boss of corpses
+stood on a white disc. A checkout without the pack draws a cylinder in the walls' stone in its place, which is why no picture before showed it.
+
+**THE STEEL.** A plate shows what stands where the view goes on from it, and nothing else. In the inventory two panels of light stood before the character and beside it, and
+neither was low: greaves and boots of Masterful quality were nearly black.
+
+**RULED by the coordinating session, 2027-01-02**, not by the owner:
+- **The platform stays the owner's pick and wears the walls' stone**, whichever model draws the slab.
+- **The front panel goes on below, and a faint panel stands on every side of the character**, before, beside, over and under it. Cloth and skin take no light from those six.
+- **How bright they are was chosen from pictures** of one iron set with none of it, this, half more, three and six times as much (`RoomCandelas`). From three times on, polished steel
+was white and flat and had lost the dark bands that make it read as polished.
+
+**NOT DONE.** The small pictures of the pieces themselves are one for each base, whatever its quality.
+
+---
+
 ## 2027-01-02 — The Void Nexus wears the body the owner chose, its black skin is seen by a wet film of its own, and its teeth and eyes by their own light
 
 **Affects:** how the Void's last boss looks; `tools/models/void_nexus_import.py`, `game/Content/Creatures/VoidNexus/SK_VoidNexus.uasset` with its two materials and seventeen

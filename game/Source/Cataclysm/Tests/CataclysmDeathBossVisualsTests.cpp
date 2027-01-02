@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -173,6 +174,10 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**on the bier's cell, along X**"), BierBox.GetCenter().X, BierCell.X, 2.0);
 	TestEqual(TEXT("**and along Y**"), BierBox.GetCenter().Y, BierCell.Y, 2.0);
 	TestEqual(TEXT("**standing on the ground**"), BierBox.Min.Z, Floor->GetActorLocation().Z, 1.0);
+	for (int32 Slot = 0; Slot < Bier->GetNumMaterials(); ++Slot)
+	{
+		TestTrue(TEXT("**of the walls' stone, whichever model draws it**"), Bier->GetMaterial(Slot) && Bier->GetMaterial(Slot) == Floor->Walls->GetMaterial(0));
+	}
 	int32 Pieces = 0;
 	for (UStaticMeshComponent* Piece : {Floor->GraveyardFront.Get(), Floor->GraveyardSteps.Get(), Bier})
 	{

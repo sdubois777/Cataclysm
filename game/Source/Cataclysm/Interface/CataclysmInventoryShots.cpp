@@ -14,6 +14,8 @@
 #include "Interface/CataclysmInventoryScreen.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
@@ -162,12 +164,17 @@ namespace CataclysmInventoryShots
 			TEXT("Weapon_Spear"), TEXT("Belt_Cinch"), TEXT("Weapon_Wand"), TEXT("Boots_Sabatons"), TEXT("Weapon_Crossbow"), TEXT("Necklace_Torc"),
 			TEXT("Weapon_Greatsword_Flamberge"), TEXT("Pants_Greaves"), TEXT("Relic_Fetish"), TEXT("Weapon_Whip"), TEXT("Weapon_Sword_Rune_Sword"),
 			TEXT("Shoulders_Pauldrons"), TEXT("Ring_Signet"), TEXT("Weapon_Fist"), TEXT("Weapon_Two_Handed_Crossbow"), TEXT("Necklace_Pendant"), TEXT("Weapon_Axe")};
+		// `-CataclysmShotsWorn=4`: EVERY WORN PIECE OF ONE RARITY (1 Everyday, 2 Quality, 3 Superb, 4 Masterful), for looking at one step of quality
+		// on the whole figure. The bag stays as it is.
+		int32 AllWorn = INDEX_NONE;
+		FParse::Value(FCommandLine::Get(), TEXT("CataclysmShotsWorn="), AllWorn);
 		int32 Rarity = 0;
 		for (const TCHAR* const Base : Worn)
 		{
 			FCataclysmItem Off, AlsoOff;
 			ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
-			Character->GetEquipment()->Equip(PieceOf(Base, Rarity++ % 8), Off, AlsoOff, Slot);
+			const int32 InTurn = Rarity++ % 8;
+			Character->GetEquipment()->Equip(PieceOf(Base, AllWorn != INDEX_NONE ? AllWorn : InTurn), Off, AlsoOff, Slot);
 		}
 		Bag()->RemoveEverything();
 		for (const TCHAR* const Base : Carried)

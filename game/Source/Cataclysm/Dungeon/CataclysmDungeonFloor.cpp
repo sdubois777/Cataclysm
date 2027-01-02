@@ -1290,7 +1290,8 @@ void ACataclysmDungeonFloor::DressTheGraveyard()
 									GraveyardStepsYawDegrees, FVector::OneVector, /*bByFront=*/false);
 	}
 
-	// THE BIER, 4 m across on its cell: Sevarog's platform, or the engine's cylinder in the walls' stone.
+	// THE BIER, 4 m across on its cell: Sevarog's platform, or the engine's cylinder; EITHER WAY OF THE WALLS' STONE. The platform was made to
+	// show a figure on, and is plain white: until 2027-01-02 the boss of corpses stood on a white disc in the packaged game alone.
 	if (GraveyardBier)
 	{
 		const FVector Bier = WorldOfCell(Plan.Exit) - GetActorLocation();
@@ -1310,10 +1311,10 @@ void ACataclysmDungeonFloor::DressTheGraveyard()
 										FVector(GraveyardBierAcrossCm / Unit, GraveyardBierAcrossCm / Unit,
 												GraveyardBierFallbackHeightCm / Unit),
 										/*bByFront=*/false);
-			if (Walls)
-			{
-				GraveyardBier->SetMaterial(0, Walls->GetMaterial(0));
-			}
+		}
+		for (int32 Slot = 0; Walls && Slot < GraveyardBier->GetNumMaterials(); ++Slot)
+		{
+			GraveyardBier->SetMaterial(Slot, Walls->GetMaterial(0));
 		}
 	}
 }
