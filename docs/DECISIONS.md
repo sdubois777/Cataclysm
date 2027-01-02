@@ -2,6 +2,33 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2027-01-02 — The Void Nexus wears the body the owner chose, its black skin is seen by a wet film of its own, and its teeth and eyes by their own light
+
+**Affects:** how the Void's last boss looks; `tools/models/void_nexus_import.py`, `game/Content/Creatures/VoidNexus/SK_VoidNexus.uasset` with its two materials and seventeen
+movements beside it, `ACataclysmVoidNexusCharacter`. Its fight, its numbers, how large it is for a blow, and its room stay as they were.
+
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; and films of its seventeen movements, of its eleven
+effects and of the whole fight from its first blow to its death, looked at by the coordinating session. A frame of its fight cost 5.23 ms on the graphics card and 1.97 ms on the
+game thread, without it 5.21 and 1.42.
+
+**THE OWNER, 2026-12-23**, chose the shape with three eyes in a wide mouth ("Shape B"), and to its last version and the camera of its fight said "Yes, both". What each part of
+its fight looks like is in `docs/Enemy_Looks.md`, "The Void Nexus".
+
+**WHAT THE LIGHT OF ITS ROOM DOES TO IT.** A dungeon's light falls from behind whoever stands before the game's camera, and the skin of the approved picture is nearly black and
+seen by its wet highlights alone. In its first pictures in the game its skin was 0.23 times as bright as the floor, where the approved picture has 0.64, and its teeth were 9 of
+255.
+
+**RULED by the coordinating session, 2027-01-02**, not by the owner:
+- **Its skin has its light in its own material:** small sharp highlights from the left above the camera, weaker ones from the right, a broad sheen under them and a faint edge
+(`FILM` in the import script). The game's camera never turns, so both directions are the world's. Its skin is 0.54 times as bright as the floor since then, and the light falls on
+nothing else.
+- **A lamp that falls on its body alone was tried first and is gone.** It changed nothing in the pictures: with 400 and with 2500 candelas they were the same. Why was not found.
+- **Teeth, claws and the whites of its eyes give back their own colour** (`SHOWS`, 1.2 times), and an iris glows by how violet its picture is there. Both end with its life.
+
+**NOT DONE.** What its blows leave behind is thin beside the effects the owner measures ours by (issue #3529).
+
+---
+
 ## 2027-01-02 — The rings, necklaces and relics are made of the same real materials as the weapons, and every wire, claw and border of them is as thin as in life
 
 **Affects:** the pictures of the 18 small pieces in the inventory, at the merchant and at the forge; `tools/models/small_surface.py` (new), `small_kit.py`, `small_pieces.py`,
@@ -38,8 +65,9 @@ lamp drew a white patch on the signet's flank.
 
 ## 2027-01-01 — The Void's Spear has looks and movements of its own, with its seven skill enchantments, and nothing painted on the floor is painted on a body
 
-**SAID FIRST.** Nobody has seen any of it move yet. The C++ was read by the compiler without being linked and the Python tests ran; the build, the engine's tests, the films and the cost come with the one run of the editor
-this change asks for. No rule, number or text of a skill changes.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; a film of each of its sixteen uses and of its seven
+enchantments, looked at by the coordinating session. One thing of it is open: the violet point of Vanishing Point is out of the picture, because the camera jumps with the player.
+No rule, number or text of a skill changes.
 
 The approved lines are in `docs/Skill_Looks.md` and are built as they stand. What they left open was decided by the coordinating session, or by the author of the change where that is said:
 
@@ -65,8 +93,9 @@ seen, with a run without the enchantment beside it, and holds every kind of body
 
 ## 2027-01-01 — While the Void Nexus lives the camera looks toward it, at a point between the player and it (adds to the camera's entry of 2026-12-23)
 
-**SAID FIRST.** Nobody has seen it in the game: no build, no test of the engine and no film has run with it. Whether it stays is chosen from a film that shows the
-same fourteen seconds with it and without it, two leaps among them (`tools/void_nexus_film.py --of camera`). No other game was looked up for it.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; and a film that shows the same fourteen seconds with it
+and without it, two leaps among them (`tools/void_nexus_film.py --of camera`). The coordinating session chose it after that film: it shows more of its face and hides nothing of
+the floor. No other game was looked up for it.
 
 **WHY.** The fight's camera stands 12 m back and is aimed at the player. Drawn that way in Blender on 2027-01-01, with the Nexus's own body in its room, it cut the
 body off above its eyes. The coordinating session: "the eyes are half of his look".
@@ -104,8 +133,9 @@ the `camera` film of `CataclysmVoidNexusFilm.cpp`; the GDD's paragraph on the Ne
 
 ## 2027-01-01 — The Void's Greatsword has looks and movements of its own, with its eight skill enchantments
 
-**SAID FIRST.** The first form of it was built and filmed once, and six things in it were sent back (the folds, the eyes on the blade, the drop, Dark Star's inside, the corners of Erasure's ring, six tests). What replaces them
-has not been seen yet: the C++ was read by the compiler without being linked and the Python tests ran. No rule, number or text of a skill changes.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; a film of each of its eleven uses and of its eight
+enchantments. Six things of the first form had been sent back (the folds, the eyes on the blade, the drop, Dark Star's inside, the corners of Erasure's ring, six tests); the
+second was looked at by the coordinating session. No rule, number or text of a skill changes.
 
 The approved lines are in `docs/Skill_Looks.md` and are built as they stand. What they left open was decided by the coordinating session, or by the author of the change where that is said:
 
@@ -127,7 +157,7 @@ The approved lines are in `docs/Skill_Looks.md` and are built as they stand. Wha
 
 ## 2027-01-01 — Dungeons are 3 to 15 floors deep and a surge brings 24, run time is a share of the floors, and nothing adds or takes floors
 
-**SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The C++ was read by the compiler without being linked, and the Python tests ran. Every figure about winning below is the campaign
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests. Every figure about winning below is the campaign
 simulation's, which has no enemies, no gear and no player.
 
 **The owner, 2027-01-01.** "Maybe we need to change the number of floors in dungeons. For instance, dungeons on the layer closest to the center can get up to 15 floors, the next layer up to 10, and the next up to 5. Then
@@ -236,8 +266,10 @@ and of natural floors, which are removed with the rule; the empire tree's walk, 
 
 ## 2027-01-01 — The Void's Dagger has looks and movements of its own, with its seven skill enchantments
 
-**SAID FIRST.** The first pictures from the game were looked at by the coordinating session on 2027-01-01, and seven things were corrected after them. The corrections have not been seen in the game yet: their C++ was read by the compiler without being linked and the Python tests ran.
-No rule, number or text of a skill changes.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; a film of each of its ten uses and of its seven
+enchantments. Seven things were corrected after the first film; the second was looked at by the coordinating session. After it the eyes of Under Its Skin were corrected and
+filmed again: violet with a slit, and set into the enemy's skin. On a very large enemy they are still dark balls, and the cause is not known (issue #3529). No rule, number or
+text of a skill changes.
 
 The approved lines are in `docs/Skill_Looks.md` and are built as they stand. What they left open was decided by the coordinating session, or by the author of the change where that is said:
 
@@ -263,8 +295,9 @@ The approved lines are in `docs/Skill_Looks.md` and are built as they stand. Wha
 
 ## 2027-01-01 — Fourteen passives of the empire tree and three city upgrades change what a dungeon is like, in place of floors and stashes
 
-**SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The C++ was read by the compiler without being linked, and the Python tests ran. The pictures of the marks on the map, of the lines on
-the screen and of an enemy getting up again are still to be taken, and so is the frame rate with half again as many enemies.
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; pictures of the marks on the map, of the lines on the
+screen and of an enemy getting up again; and the frame-rate fight with 36 enemies in it in place of 24, on the owner's graphics card at 2560 by 1080: 109 frames a second in
+halls, 114 before, and 99 on War's battlefield, 113 before; the slowest hundredth of its frames took 14.8 and 16.2 ms.
 
 **The owner, 2027-01-01.** To shorter dungeons and no passive that adds or takes floors: "Yes, build it". To what comes in their places: "for the passive tree nodes that need to be replaced, consider adding things like
 increasing the number of enemies on a floor, increasing dungeon power score which would in turn increase the average enemy score and the loot they drop, things like that. Let's be a bit creative here so the passive
@@ -399,7 +432,8 @@ from it may turn to it for one pass of its brain, a quarter of a second, before 
 
 ## 2027-01-01 — The Siege Commander fights with orders on a field of his own, the last floor of War's Quest dungeon
 
-**SAID FIRST.** Nobody has played it. The engine has run its tests once, without his models: see the last paragraph. **The fight lasts as
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; and his whole fight on film, from his first order to his
+death. A frame of it cost 7.04 ms on the graphics card and 1.78 ms on the game thread. **The fight lasts as
 long as any floor boss's.** In the simulation the reference character needs, hitting without a pause, 112 seconds at tier 1, 283 at tier 4 and 431 at tier 8 for the row every floor's boss
 has (health 5.0, `player_damage.damage_per_second` against `enemy_stats.strength_on_floor("Boss", tier, "Quest", "Siege", 8, kind="Gatekeeper")`). It is the same for every
 boss with that row, the Abyssal Warden's own row would give 97, 244 and 380, and the walk to him and his soldiers come on top.
@@ -459,7 +493,7 @@ loaded as he comes into the world, and rime, ash, rot and the flash of a hit lie
 **HOW THE GAME KNOWS HIM.** He is a Gunner at the Boss rung on the last floor of a Quest dungeon of War whose place is the battlefield, so a save needs no new field. A Gunner
 at any other rung, or at that rung anywhere else, is a Gunner.
 
-**REPAIRED AFTER THE FIRST RUN OF ITS TESTS**, 2027-01-01, and not run again yet:
+**REPAIRED AFTER THE FIRST RUN OF ITS TESTS**, 2027-01-01, and run since:
 - **His pistol is his ordinary attack.** It was not named so, and a rule that orders him to strike somebody got nothing from him. A silence leaves him the pistol now, as it leaves
   every other creature its ordinary attack.
 - **The stairs of his field are away while he lives**, neither drawn nor solid, and are seen once he is dead. He begins on their cell, and standing on their steps he would have had
@@ -474,7 +508,8 @@ at any other rung, or at that rung anywhere else, is a Gunner.
 **Affects:** `docs/Cataclysm_GDD_v2.md`, World War; `UCataclysmSurgeScheduler`, `FCataclysmSiege`, `ACataclysmSiegeWeaponCharacter`, `ACataclysmSiegeShot`;
 `sim/cataclysm_sim/siege.py`.
 
-**SAID FIRST.** Nobody has played it, and when this was written no build and no test of it had run in the engine. Floor 8 is its
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; films of an army's floor and of a weapons' floor. With
+four weapons beside each other and eight shots in the air a frame cost 8.229 ms on the graphics card and 4.410 ms on the game thread. Floor 8 is its
 commander's own field, in the entry above. How each weapon fires and bursts to look at is a second step.
 
 **The owner's words** of 2026-12-22 are its shape: an army first, then "on like the next 4 floors you have to go around and find 4 siege weapons on each floor", then the
@@ -664,7 +699,8 @@ the rule reads, area of effect included.
 
 ## 2027-01-01 — The Cursed Abomination fights its own two fights: in Death's lairs, and in the graveyard as Death's last boss
 
-**SAID FIRST.** Nobody has played it, and no Unreal test has run on it yet: the C++ was checked by the compiler alone. Its own body, its
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; and films of both fights, in a lair and in the
+graveyard. A frame with it cost 6.04 ms on the graphics card and 1.78 ms on the game thread, without it 5.95 and 1.62. Its own body, its
 26 movements and its sixteen effects come in with this change; where a file of them is missing it stands in the Gatekeeper's body, and a test names
 every file that is missing.
 
@@ -720,6 +756,8 @@ it is made of moved.
 him with eight others. The floor was won, his two sure items fell and the stairs opened, with nobody having struck him. Every floor of War with a boss could
 end so, for the boss has a squad round him. Infernal Sacrifice kills the nearest ally within 6 m every 6 seconds and would have taken a Demonic boss the same way.
 
+**SAID FIRST.** Nobody has played it. Proved in the engine on 2027-01-02: 133 of 133 tests of these rules.
+
 **THE RULE, by the coordinating session:** neither takes a Boss. The ring of a 1 On 1 forms round him as round anybody else, and he stays in it. It is the exception a
 player expects, and both sentences name it. What a Boss shares in otherwise (Sacrificial Bond's divided damage, a Field Medic's healing) stays.
 
@@ -729,6 +767,10 @@ player expects, and both sentences name it. What a Boss shares in otherwise (Sac
 
 **Affects:** how all 70 weapon bases look in a hand, thrown, stuck in a body or a wall, lying on the floor and in every picture of them; `tools/models/weapon_surface.py`,
 `tools/weapon_wear.py`, `tools/import_weapons.py`, `CataclysmPlayerFigure`, `UCataclysmWeaponMeshes::WornKept`. Shape, size, grip and reach of the weapons are what they were.
+
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; and pictures of the weapons in the hand at all four
+steps of quality, a greatsword and a warhammer among them from the camera of play: there Everyday and Quality look much alike, and so do Superb and Masterful; between Quality and
+Superb the steel turns bright.
 
 **THE OWNER, 2026-12-31:** the gear is "too bright and shiny/cartoony", "off from real life"; and "Could we "paint" items based on their quality? So like an everyday whatever
 could be beat up and rusty/chipped while a masterful could be pristine and shiny with minimal damage and fancy looking". Shown four weapons of the new way, asked "Do these four
@@ -750,7 +792,7 @@ weapon thrown that nobody wears (out of a trap), are as they were made, 0.6.** I
 one material draws all 70: hard or soft is asked of every point (is it metal?), and polished steel is its own colour made lighter and not one colour for all, which had made a black
 hammer pale as tin.
 
-**MEASURED at play size** (mean brightness of the piece out of 255, at 0 / 0.5 / 1): the Sword 33 / 65 / 125, the Ram's Head 24 / 32 / 49, the Kite Shield 23 / 30 / 45, the Staff
+**MEASURED at play size** (mean brightness of the piece out of 255, in Blender's pictures at 0 / 0.5 / 1; Superb is drawn at 0.67): the Sword 33 / 65 / 125, the Ram's Head 24 / 32 / 49, the Kite Shield 23 / 30 / 45, the Staff
 30 / 26 / 30. **The step from Everyday to Superb is small on iron and hide, and wood hardly changes:** there the shine, the rust and the gold tell them apart, near and in the
 inventory more than from the game's camera.
 
@@ -760,6 +802,9 @@ inventory more than from the game's camera.
 
 **Affects:** how all 42 armor bases look when worn (no document names the looks one by one), `CataclysmPlayerFigure` (`ConditionFor`), `tools/gear_wear.py`,
 `tools/models/gear_look_iron.py`, `player_iron_real.py`, `player_armour_arms.py`. It answers "Nothing sets the number yet" of 2026-12-31, below.
+
+**SAID FIRST.** Nobody has played it. In the engine on 2027-01-02, at f9b2309fe: the whole suite, 10,200 of 10,200 tests; and pictures of the iron set at all four steps, of which
+the owner said on 2027-01-01: "The armor steps look incredible".
 
 **THE OWNER, 2026-12-31:** "Could we "paint" items based on their quality? So like an everyday whatever could be beat up and rusty/chipped while a masterful could be
 pristine and shiny with minimal damage". On 2027-01-01, when the best look began only at Legendary: "Why are you skipping masterful? I think we should do everyday
