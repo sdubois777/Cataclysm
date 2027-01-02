@@ -15,7 +15,7 @@ one; that nothing moves a dungeon's floors; that The Warlord takes no draw from 
 WHAT IS CHECKED:
   1. the run time shares add up to `run_time_removed`, and with The Delver to exactly half, the most the clock allows;
   2. the game mode charges `Run->WalkDaysForFloor(...)`, whole days, and the walk is the stored days less the added
-     share, rounded to the nearest whole day in `EffectiveWalkDaysFor`;
+     share, made whole in `EffectiveWalkDaysFor` by one roll for each dungeon;
   3. no code of the empire adds or takes a dungeon's floors, and no effect kind is one in floors;
   4. Veteran's Edge multiplies the award on the line after `EmpirePointsFor`;
   5. The Warlord's roll is a stream of its own and it removes through `RemoveDungeon`.
@@ -99,9 +99,10 @@ def test_nothing_adds_or_takes_a_dungeons_floors() -> None:
 
 
 def test_a_walk_is_the_stored_days_less_the_added_share_in_whole_days() -> None:
-    """THE OWNER, 2026-12-21: "It's either a day or it isn't", and 2027-01-01: "days are whole numbers". The Cow Level,
-    which cannot be reduced, and The Last Stand's one day come before the shares; half is the most they take together; the
-    walk is the nearest whole day, and never under the dungeon's least."""
+    """THE OWNER, 2026-12-21: "It's either a day or it isn't", and 2027-01-01: "days are whole numbers" and "Yes, roll
+    it". The Cow Level, which cannot be reduced, and The Last Stand's one day come before the shares; half is the most they
+    take together; what is left over of a day is rolled once for each dungeon, from the run's seed and the dungeon's number
+    and with no draw from the run's streams; and the walk is never under the dungeon's least."""
     run = code(EMPIRE / "CataclysmEmpireRun.cpp")
     share = " ".join(body(run, "float UCataclysmEmpireRun::RunTimeRemovedFrom(const FCataclysmDungeon& Dungeon) const").split())
     assert "float Removed = TreeBonuses.RunTimeRemoved;" in share
@@ -112,7 +113,11 @@ def test_a_walk_is_the_stored_days_less_the_added_share_in_whole_days() -> None:
     walk = " ".join(body(run, "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const").split())
     assert walk.startswith("{ if (IsWalkedInOneDay(Dungeon)) { return 1.0f; }"), walk
     assert "const float Days = Stored * (1.0f - RunTimeRemovedFrom(Dungeon));" in walk, walk
-    assert "return FMath::Max(Dungeon.MinimumWalkDays(), FMath::CeilToFloat(Days - 0.5f - Thousandth));" in walk, walk
+    assert "FMath::FloorToFloat(Days + LeftoverDayDrawOf(Dungeon));" in walk, walk
+    assert "return FMath::Max(Dungeon.MinimumWalkDays(), Whole);" in walk, walk
+    draw = " ".join(body(run, "float UCataclysmEmpireRun::LeftoverDayDrawOf(const FCataclysmDungeon& Dungeon) const").split())
+    assert draw == ("{ return FRandomStream(CataclysmSeedMix::Mix(Dungeon.WalkSeed(WalkSeedMask), LeftoverDaySalt, 0)).GetFraction(); "
+                    "}"), draw
 
 
 def test_the_game_mode_charges_the_runs_effective_walk() -> None:

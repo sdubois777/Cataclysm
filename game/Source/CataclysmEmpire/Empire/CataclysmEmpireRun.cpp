@@ -3342,13 +3342,25 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		? Dungeon.WalkDays
 		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor);
 
-	// THE NEAREST WHOLE DAY. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't. ... it
-	// needs to round to the nearest whole number"; and 2027-01-01: "days are whole numbers". AN EXACT HALF GOES TO THE
-	// PLAYER: a tenth off five days is 4.5, and they are walked in 4. A thousandth over a half still counts as one, because
-	// 0.9 times 5 can be a little more than 4.5 in a float. NEVER BELOW HALF THE FLOORS, ROUNDED UP.
+	// A WHOLE NUMBER OF DAYS, AND A PART LEFT OVER IS ROLLED ONCE FOR EACH DUNGEON. The owner, 2026-12-21: "you can't have
+	// .x of a day. It's either a day or it isn't"; 2027-01-01: "days are whole numbers"; and the same evening, asked "Should
+	// each dungeon roll for the leftover part of a day?": "Yes, roll it". A walk worked out as 4.75 days is 5 for three
+	// dungeons in four and 4 for the fourth, so every point of a run time node shortens some dungeons by a whole day. The
+	// draw is the dungeon's own and never changes, so one point more never makes its walk longer.
+	//
+	// A THOUSANDTH OF A DAY IS NO PART: 0.8 times 10 can be a little off 8 in a float. NEVER BELOW HALF THE FLOORS, ROUNDED UP.
 	constexpr float Thousandth = 0.001f;
 	const float Days = Stored * (1.0f - RunTimeRemovedFrom(Dungeon));
-	return FMath::Max(Dungeon.MinimumWalkDays(), FMath::CeilToFloat(Days - 0.5f - Thousandth));
+	const float Nearest = FMath::RoundToFloat(Days);
+	const float Whole = FMath::IsNearlyEqual(Days, Nearest, Thousandth) ? Nearest
+																		: FMath::FloorToFloat(Days + LeftoverDayDrawOf(Dungeon));
+	return FMath::Max(Dungeon.MinimumWalkDays(), Whole);
+}
+
+float UCataclysmEmpireRun::LeftoverDayDrawOf(const FCataclysmDungeon& Dungeon) const
+{
+	// THROUGH THE SEED MIX, as The Warlord's roll is, so the dungeons of one run, whose numbers follow each other, draw apart.
+	return FRandomStream(CataclysmSeedMix::Mix(Dungeon.WalkSeed(WalkSeedMask), LeftoverDaySalt, 0)).GetFraction();
 }
 
 int32 UCataclysmEmpireRun::WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const

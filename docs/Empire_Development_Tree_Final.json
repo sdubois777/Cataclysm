@@ -1036,7 +1036,7 @@
       "data": {
         "kind": "basic",
         "name": "Pacing",
-        "description": "-1% of dungeon run time per point. Run time reductions add up, to half at most, and a walk is a whole number of days.",
+        "description": "-1% of dungeon run time per point. Run time reductions add up, to half at most. A walk is whole days: each dungeon rolls once for the part of a day left over.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 10

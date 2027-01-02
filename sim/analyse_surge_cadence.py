@@ -579,8 +579,8 @@ def walk_day_table(tree) -> dict:
         out[(dtype, tier)] = {
             "floors": (lo, hi),
             "walk": (sim.run_days_for(lo), sim.run_days_for(hi)),
-            "cow": (sim._walk_days(lo, "Cow Level"),
-                    sim._walk_days(hi, "Cow Level")),
+            "cow": (sim._walk_days(lo, "Cow Level", 0),
+                    sim._walk_days(hi, "Cow Level", 0)),
         }
     return out
 

@@ -1733,9 +1733,16 @@ bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	// WHOLE DAYS: 17.6, 14.4, 3.2 and 9.6 rounded to the nearest.
-	const TArray<FString> WithTree = { TEXT("walk 18 days"), TEXT("walk 14 days"), TEXT("walk 3 days"),
-									   TEXT("walk 10 days"), TEXT("walk 8 days"), TEXT("walk 24 days") };
+	// WHOLE DAYS: 17.6, 14.4, 3.2 and 9.6 are one of their two whole neighbours, as each dungeon rolled; 8 and 24 are whole.
+	const float WorkedOut[] = { 17.6f, 14.4f, 3.2f, 9.6f, 8.0f, 24.0f };
+	TArray<FString> WithTree;
+	for (int32 Index = 0; Index < Ids.Num(); ++Index)
+	{
+		const float Charged = Run->EffectiveWalkDaysFor(*Run->FindDungeon(Ids[Index]));
+		TestTrue(*FString::Printf(TEXT("dungeon %d's %.1f days are walked in %.1f"), Ids[Index], WorkedOut[Index], Charged),
+				 Charged == FMath::FloorToFloat(WorkedOut[Index]) || Charged == FMath::CeilToFloat(WorkedOut[Index]));
+		WithTree.Add(FString::Printf(TEXT("walk %d days"), FMath::RoundToInt(Charged)));
+	}
 	Check(TEXT("Pacing and Fleet Footed"), WithTree);
 	TestNotEqual(TEXT("the tree changed what the line shows"), LineOf(960), OrdinaryBefore);
 
@@ -1778,8 +1785,11 @@ bool FCataclysmEmpireWalkNodeBoughtTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("WALK BOUGHT: \"%s\" then \"%s\""), *Before, *After));
 
 	TestEqual(TEXT("before, the stored walk"), Before, FString(TEXT("dungeon of 22 floors, walk 22 days, 7 days left")));
-	TestEqual(TEXT("after, nine tenths of it, 19.8, in whole days"), After,
-			  FString(TEXT("dungeon of 22 floors, walk 20 days, 7 days left")));
+	// NINE TENTHS OF 22 DAYS IS 19.8: 20, or 19 if this dungeon rolled so.
+	const int32 Charged = FMath::RoundToInt(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970)));
+	TestTrue(TEXT("after, nine tenths of it, 19.8, in whole days"), Charged == 19 || Charged == 20);
+	TestEqual(TEXT("and the line says it"), After,
+			  FString::Printf(TEXT("dungeon of 22 floors, walk %d days, 7 days left"), Charged));
 	TestEqual(TEXT("which is what the run now charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 970),
 			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970))));
 	const FString TailBefore = Before.Mid(Before.Find(TEXT(", "), ESearchCase::CaseSensitive, ESearchDir::FromEnd));

@@ -162,7 +162,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 
 ### Tier 1: The Scout
 
-- **Pacing (Max 10 pts):** -1% of dungeon run time per point. Run time reductions add up, to half at most, and a walk is a whole number of days.
+- **Pacing (Max 10 pts):** -1% of dungeon run time per point. Run time reductions add up, to half at most. A walk is whole days: each dungeon rolls once for the part of a day left over.
 - **Eyes of the Empire (Max 10 pts):** +5% Magic Find per point.
 - **NOTABLE: Fleet Footed:** -10% of dungeon run time.
 - **NOTABLE: Marked Prey:** On every floor one Legendary enemy is marked on your map. It drops 2 more items.

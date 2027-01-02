@@ -1183,11 +1183,15 @@ bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	// IN WHOLE DAYS, the owner's rule: 17.6 and 3.2 rounded to the nearest.
-	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 18 days"), TEXT("walk 3 days"), TEXT("walk 24 days") });
+	// IN WHOLE DAYS: 17.6 and 3.2 are one of their two whole neighbours, as each dungeon rolled; 24 is whole.
+	const auto Charged = [Run](int32 DungeonId) { return FMath::RoundToInt(Run->EffectiveWalkDaysFor(*Run->FindDungeon(DungeonId))); };
+	TestTrue(TEXT("17.6 days are walked in 17 or 18"), Charged(750) == 17 || Charged(750) == 18);
+	TestTrue(TEXT("and 3.2 in 3 or 4"), Charged(751) == 3 || Charged(751) == 4);
+	Check(TEXT("Pacing and Fleet Footed"), { FString::Printf(TEXT("walk %d days"), Charged(750)),
+											 FString::Printf(TEXT("walk %d days"), Charged(751)), TEXT("walk 24 days") });
 	TestEqual(TEXT("the ordinary line in full, its days until it bites unmoved"),
 			  UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
-			  FString(TEXT("22 floors, walk 18 days, 9 days until it bites")));
+			  FString::Printf(TEXT("22 floors, walk %d days, 9 days until it bites"), Charged(750)));
 	return true;
 }
 

@@ -2509,7 +2509,7 @@ class TestTheEarnedBossDungeon:
 
         branch = self.per_cataclysm_branch()
         assert "d.floors = self._per_cataclysm_boss_floors()" in branch
-        assert "d.run_days = self._walk_days(1, d.subtype)" in branch
+        assert "d.run_days = self._walk_days(1, d.subtype, d.did)" in branch
         assert "return self.cfg.arena_reference_floors" in self.model_code(Simulation._per_cataclysm_boss_floors)
         assert model.boss_depth == "scored"
 

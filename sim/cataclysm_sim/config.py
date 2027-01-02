@@ -241,8 +241,9 @@ class EmpireTree:
 class TuningConfig:
     #: THE MOST RUN TIME THE TREE CAN TAKE OFF A DUNGEON: half. The owner's
     #: limit of 2026-12-17, read since 2027-01-01 as the cap of one sum. A walk
-    #: is whole days whatever it takes (`Simulation.run_days_for`), so fifteen
-    #: floors at half are 8 days and five are 3.
+    #: is whole days whatever it takes (`Simulation.run_days_for`): fifteen
+    #: floors at half are 8 days and five are 3, and what a smaller share leaves
+    #: over of a day is rolled once for each dungeon.
     run_time_removed_most: float = 0.5
 
     # =====================================================================

@@ -1,4 +1,4 @@
-"""Which settings each made skill effect was made from, so that one whose settings have changed since is not taken for current.
+"""Which settings each made effect was made from, so that one whose settings have changed since is not taken for current.
 
     python tools/effect_settings.py list                  # every made effect that is older than its settings, or not recorded
     python tools/effect_settings.py delete-older          # delete the files of those that are older, so the next run makes them again
@@ -32,9 +32,11 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 #: The mark of every made effect, one line for each, so that two branches that made different ones can be merged.
 MADE = ROOT / "tools" / "skill_effects_made_from.json"
-FILES = ROOT / "game" / "Content" / "Effects" / "Systems" / "Skills"
-#: The scripts that make effects of skills with the shared `build()`.
-SCRIPTS = ("generate_skill_effects", "generate_void_effects", "generate_death_effects", "generate_war_effects", "generate_war_greatsword", "generate_war_spear")
+#: Where the made effects lie: those of skills, and since 2027-01-01 those of enemies. No two effects share a name.
+FILES = tuple(ROOT / "game" / "Content" / "Effects" / "Systems" / kind for kind in ("Skills", "Enemies"))
+#: The scripts that make effects with the shared `build()`: six for skills, two for enemies.
+SCRIPTS = ("generate_skill_effects", "generate_void_effects", "generate_death_effects", "generate_war_effects", "generate_war_greatsword", "generate_war_spear",
+           "generate_enemy_effects", "generate_siege_effects")
 #: How long one editor waits for another that writes its own mark. Writing takes a few thousandths of a second.
 WAITS_SECONDS = 20.0
 
@@ -104,9 +106,14 @@ def settings() -> dict[str, Mapping]:
         return {name: emitters for script in SCRIPTS for name, emitters in importlib.import_module(script).SYSTEMS.items()}
 
 
-def judged(systems: Mapping[str, Mapping], files: pathlib.Path = FILES, made: pathlib.Path = MADE) -> tuple[list[str], list[str]]:
+def file_of(name: str, files: Iterable[pathlib.Path] = FILES) -> pathlib.Path | None:
+    """The made file of an effect, None where none is made yet."""
+    return next((file for folder in files if (file := folder / f"{name}.uasset").is_file()), None)
+
+
+def judged(systems: Mapping[str, Mapping], files: Iterable[pathlib.Path] = FILES, made: pathlib.Path = MADE) -> tuple[list[str], list[str]]:
     """The made effects that are older than their settings, and those that nobody recorded."""
-    there = [name for name in systems if (files / f"{name}.uasset").is_file()]
+    there = [name for name in systems if file_of(name, files)]
     marks = recorded(made)
     return (sorted(name for name in there if marks.get(name) not in (None, mark(systems[name]))), sorted(name for name in there if marks.get(name) is None))
 
@@ -115,7 +122,7 @@ def main(words: Iterable[str]) -> int:
     words = list(words)
     systems = settings()
     if words[:1] == ["record"] and len(words) > 1:
-        wrong = [name for name in words[1:] if name not in systems or not (FILES / f"{name}.uasset").is_file()]
+        wrong = [name for name in words[1:] if name not in systems or not file_of(name)]
         if wrong:
             print(f"No settings or no file: {', '.join(wrong)}")
             return 2
@@ -129,7 +136,7 @@ def main(words: Iterable[str]) -> int:
     for name in older:
         print(f"{name}: older than its settings")
         if words == ["delete-older"]:
-            (FILES / f"{name}.uasset").unlink()
+            file_of(name).unlink()
     for name in unknown:
         print(f"{name}: nobody recorded what it was made from")
     print(f"{len(older)} older{' and deleted' if words == ['delete-older'] else ''}, {len(unknown)} not recorded")

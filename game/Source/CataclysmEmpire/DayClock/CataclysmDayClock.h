@@ -179,7 +179,7 @@ public:
 	 * owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't. ... it needs to round to the
 	 * nearest whole number." And 2027-01-01: "days are whole numbers". A dungeon's timer is rounded by this, once, where it
 	 * is worked out (`UCataclysmSurgeScheduler::MakeDungeon`), so every screen and the clock read the same whole figure. A
-	 * walk is rounded to the nearest whole day too, with an exact half going to the player
+	 * walk is whole days too, and what is left over of a day is rolled once for each dungeon
 	 * (`UCataclysmEmpireRun::EffectiveWalkDaysFor`).
 	 */
 	static float WholeDays(float Days);

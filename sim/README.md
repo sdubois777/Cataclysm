@@ -408,8 +408,9 @@ on what evidence at the time.
   empire upgrade tree takes a share of the days away while the floor count stays
   where it is (`EmpireTree.run_time_removed`, at most `run_time_removed_most`,
   half), so an invested player can walk a fifteen floor dungeon in 8 days. A walk
-  is always a whole number of days, the nearest, and an exact half goes to the
-  player (`Simulation.run_days_for`).
+  is always a whole number of days, and a part of a day left over is rolled once
+  for each dungeon: 9.5 days are 9 for half of them and 10 for the others
+  (`Simulation.run_days_for`).
   **Depth and reward are the same axis; depth and time are not, once a player has
   invested.**
 - **Nothing adds floors to a dungeon or takes them away**, since 2027-01-01. A

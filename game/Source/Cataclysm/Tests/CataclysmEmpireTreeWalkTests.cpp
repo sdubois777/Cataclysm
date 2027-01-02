@@ -25,7 +25,7 @@
  *   the walk    read where it is charged: the stored walk days times what the nodes leave of them. Pacing 1% a point
  *               (10), Fleet Footed 10%, Rapid Descent 2% a point (20) and The Delver 10% are ADDED and are exactly half,
  *               which is also the most anything can take; Imperial Roads' 2% a point, for a Fallen City dungeon, is inside
- *               that half. The walk is whole days, the nearest (`Cataclysm.WholeDayWalk.`). A Cow Level is not reduced; The Last Stand
+ *               that half. The walk is whole days (`Cataclysm.WholeDayWalk.`). A Cow Level is not reduced; The Last Stand
  *               option is one day on a city the hits scheduled over 7 days would fell
  *   the depth   NO NODE AND NO CITY UPGRADE ADDS OR TAKES A FLOOR since 2027-01-01
  *   a clear     The Warlord's 15% to remove the soonest other dungeon on the city; Veteran's Edge's +3% a point on the
@@ -367,8 +367,8 @@ bool FCataclysmEmpireTreeWalkShareTest::RunTest(const FString&)
 }
 
 /**
- * IMPERIAL ROADS' SHARE IS FOR A FALLEN CITY DUNGEON, ADDED TO THE OTHERS AND INSIDE THE SAME HALF: a fifth alone takes 12
- * floors to 9.6 days, which is 10, and an ordinary dungeon keeps its 12; with four tenths from the others it is held at half.
+ * IMPERIAL ROADS' SHARE IS FOR A FALLEN CITY DUNGEON, ADDED TO THE OTHERS AND INSIDE THE SAME HALF: a fifth alone takes 10
+ * floors to 8 days, and an ordinary dungeon keeps its 10; with four tenths from the others it is held at half.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkRoadsTest,
 	"Cataclysm.EmpireTreeWalk.ImperialRoadsReachesAFallenCityInsideTheHalf",
@@ -382,17 +382,17 @@ bool FCataclysmEmpireTreeWalkRoadsTest::RunTest(const FString&)
 	Roads.RunTimeRemovedOnFallenCities = 0.2f;
 	FCataclysmEmpireTreeBonuses Both = Roads;
 	Both.RunTimeRemoved = 0.4f;
-	const FCataclysmDungeon Fallen = Walk(12, 0.0f, ECataclysmDungeonType::FallenCity);
-	const FCataclysmDungeon Ordinary = Walk(12, 12.0f);
+	const FCataclysmDungeon Fallen = Walk(10, 0.0f, ECataclysmDungeonType::FallenCity);
+	const FCataclysmDungeon Ordinary = Walk(10, 10.0f);
 	UCataclysmEmpireRun* Alone = QuietRun(2741, Roads);
 	UCataclysmEmpireRun* Together = QuietRun(2741, Both);
 	AddInfo(FString::Printf(TEXT("IMPERIAL ROADS: alone %.2f days, an ordinary dungeon %.2f; with four tenths more %.2f and %.2f"),
 							Alone->EffectiveWalkDaysFor(Fallen), Alone->EffectiveWalkDaysFor(Ordinary),
 							Together->EffectiveWalkDaysFor(Fallen), Together->EffectiveWalkDaysFor(Ordinary)));
-	TestEqual(TEXT("a fifth off a Fallen City dungeon's 12 days is 9.6: 10"), Alone->EffectiveWalkDaysFor(Fallen), 10.0f);
-	TestEqual(TEXT("and nothing off an ordinary one's"), Alone->EffectiveWalkDaysFor(Ordinary), 12.0f, 0.0001f);
-	TestEqual(TEXT("**six tenths are held at half**"), Together->EffectiveWalkDaysFor(Fallen), 6.0f, 0.0001f);
-	TestEqual(TEXT("CONTROL: the ordinary one has its four tenths, 7.2: 7"), Together->EffectiveWalkDaysFor(Ordinary), 7.0f);
+	TestEqual(TEXT("a fifth off a Fallen City dungeon's 10 days"), Alone->EffectiveWalkDaysFor(Fallen), 8.0f);
+	TestEqual(TEXT("and nothing off an ordinary one's"), Alone->EffectiveWalkDaysFor(Ordinary), 10.0f);
+	TestEqual(TEXT("**six tenths are held at half**"), Together->EffectiveWalkDaysFor(Fallen), 5.0f);
+	TestEqual(TEXT("CONTROL: the ordinary one has its four tenths"), Together->EffectiveWalkDaysFor(Ordinary), 6.0f);
 	return true;
 }
 
@@ -666,14 +666,18 @@ bool FCataclysmEmpireTreeWalkVeteranTest::RunTest(const FString&)
  * `UCataclysmEmpireRun::EffectiveWalkDaysFor`; each floor is charged whole days by `WalkDaysForFloor`; a dungeon's timer is
  * rounded where `UCataclysmSurgeScheduler::MakeDungeon` rolls it. `Cataclysm.WholeDayWalk.` selects these and nothing else.
  *
- * AN EXACT HALF GOES TO THE PLAYER since dungeons became 3 to 15 floors deep: a tenth off five days is 4.5 and is walked in
- * 4. And what pays for each percent of run time removed counts the nodes' share itself, whatever the rounding does with it.
+ * THE PART OF A DAY LEFT OVER IS ROLLED ONCE FOR EACH DUNGEON since dungeons became 3 to 15 floors deep, where 1% is less
+ * than a sixth of a day. The owner, 2027-01-01, asked "Should each dungeon roll for the leftover part of a day?": "Yes, roll
+ * it". Here 4,000 dungeons of one run, numbered one after the other as a run numbers them: a walk worked out as 9.5 days
+ * is 9 for half of them and 10 for the others, one of 4.95 is 4 for one in twenty. Each dungeon's walk is the same each
+ * time it is asked for, and comes from the run's seed and the dungeon's number, which a save holds; another run's dungeon of
+ * the same number rolls its own; and a walk that comes out whole is that for every dungeon.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkRoundingTest,
-	"Cataclysm.WholeDayWalk.AReducedWalkIsRoundedToTheNearestWholeDay",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkLeftoverTest,
+	"Cataclysm.WholeDayWalk.APartOfADayLeftOverIsRolledOnceForEachDungeon",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmWholeDayWalkRoundingTest::RunTest(const FString&)
+bool FCataclysmWholeDayWalkLeftoverTest::RunTest(const FString&)
 {
 	using namespace CataclysmEmpireTreeWalkTest;
 
@@ -681,31 +685,103 @@ bool FCataclysmWholeDayWalkRoundingTest::RunTest(const FString&)
 	{
 		float Removed;
 		int32 Floors;
-		int32 Days;
-		const TCHAR* Says;
+		/** The walk's two whole days, and the share of the dungeons that take the longer. */
+		int32 Short;
+		float LongShare;
 	};
 	const TArray<FCase> Cases = {
-		{ 0.30f, 12, 8, TEXT("**0.3 off 12 is 8.4, rounded down to 8**") },
-		{ 0.30f, 8, 6, TEXT("**0.3 off 8 is 5.6, rounded up to 6**") },
-		{ 0.25f, 10, 7, TEXT("**0.25 off 10 is 7.5, and the half goes to the player: 7**") },
-		{ 0.10f, 5, 4, TEXT("**0.1 off 5 is 4.5, a half too: 4**") },
-		{ 0.09f, 5, 5, TEXT("CONTROL: 0.09 off 5 is 4.55, more than a half: 5") },
-		{ 0.04f, 15, 14, TEXT("0.04 off 15 is 14.4: 14") },
-		{ 0.03f, 15, 15, TEXT("and 0.03 off 15 is 14.55: 15, as with no node") },
+		{ 0.05f, 10, 9, 0.5f },   // 9.5
+		{ 0.10f, 5, 4, 0.5f },    // 4.5
+		{ 0.01f, 5, 4, 0.95f },   // 4.95: one point of Pacing on the smallest ring's deepest dungeon
+		{ 0.01f, 15, 14, 0.85f }, // 14.85
+		{ 0.30f, 12, 8, 0.4f },   // 8.4
+		{ 0.30f, 8, 5, 0.6f },    // 5.6
+		{ 0.20f, 10, 8, 0.0f },   // 8, whole
+		{ 0.40f, 15, 9, 0.0f },   // 9, whole
 	};
+	constexpr int32 Dungeons = 4000;
 	for (const FCase& Case : Cases)
 	{
 		FCataclysmEmpireTreeBonuses Bonuses;
 		Bonuses.RunTimeRemoved = Case.Removed;
 		UCataclysmEmpireRun* Run = QuietRun(2741, Bonuses);
-		const FCataclysmDungeon Dungeon = Walk(Case.Floors, static_cast<float>(Case.Floors));
-		const float Days = Run->EffectiveWalkDaysFor(Dungeon);
-		AddInfo(FString::Printf(TEXT("WHOLE DAY ROUNDING: %.2f off %d floors is %.3f days"), Case.Removed, Case.Floors, Days));
-		TestEqual(Case.Says, Days, static_cast<float>(Case.Days));
-		TestEqual(TEXT("and shown so"), UCataclysmEmpireMapLayout::WalkDaysShown(Days),
-				  FString::Printf(TEXT("walk %d days"), Case.Days));
+		UCataclysmEmpireRun* SameSeed = QuietRun(2741, Bonuses);
+		UCataclysmEmpireRun* Other = QuietRun(2742, Bonuses);
+		FCataclysmDungeon Dungeon = Walk(Case.Floors, static_cast<float>(Case.Floors));
+		int32 Long = 0;
+		int32 Neither = 0;
+		int32 Changed = 0;
+		int32 OtherwiseInTheOtherRun = 0;
+		for (int32 Id = 1; Id <= Dungeons; ++Id)
+		{
+			Dungeon.DungeonId = Id;
+			const float Days = Run->EffectiveWalkDaysFor(Dungeon);
+			Long += Days == static_cast<float>(Case.Short + 1) ? 1 : 0;
+			Neither += Days != static_cast<float>(Case.Short) && Days != static_cast<float>(Case.Short + 1) ? 1 : 0;
+			Changed += Days != Run->EffectiveWalkDaysFor(Dungeon) || Days != SameSeed->EffectiveWalkDaysFor(Dungeon) ? 1 : 0;
+			OtherwiseInTheOtherRun += Days != Other->EffectiveWalkDaysFor(Dungeon) ? 1 : 0;
+		}
+		const float Share = static_cast<float>(Long) / Dungeons;
+		// FOUR STANDARD ERRORS of a share of 4,000 draws, and nothing where the walk comes out whole.
+		const float Most = 4.0f * FMath::Sqrt(Case.LongShare * (1.0f - Case.LongShare) / Dungeons);
+		AddInfo(FString::Printf(TEXT("LEFTOVER DAY: %.2f off %d floors: %d of %d dungeons take %d days, the others %d; %d differ "
+									 "in another run"),
+								Case.Removed, Case.Floors, Long, Dungeons, Case.Short + 1, Case.Short, OtherwiseInTheOtherRun));
+		TestTrue(*FString::Printf(TEXT("**%.2f off %d floors: %.3f of the dungeons take the longer walk, as the part left over "
+									   "says (%.2f)**"),
+								  Case.Removed, Case.Floors, Share, Case.LongShare),
+				 FMath::Abs(Share - Case.LongShare) <= Most);
+		TestEqual(TEXT("no walk is anything but one of the two whole days"), Neither, 0);
+		TestEqual(TEXT("and none changes when it is asked for again, in a run of the same seed too"), Changed, 0);
+		TestEqual(TEXT("another run's dungeons roll their own, unless nothing is left over"), OtherwiseInTheOtherRun > 0,
+				  Case.LongShare > 0.0f);
 		TestEqual(TEXT("and the share removed is the nodes' own"), Run->RunTimeRemovedFrom(Dungeon), Case.Removed, 0.0001f);
 	}
+	return true;
+}
+
+/**
+ * ONE POINT MORE NEVER MAKES A WALK LONGER, whatever a dungeon rolled: its draw stays and the days worked out only fall. 200
+ * dungeons of each depth from 3 to 15 floors at every percent from 1 to 50, and at the last each is walked in its least.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkNeverLongerTest,
+	"Cataclysm.WholeDayWalk.OnePointMoreNeverMakesAWalkLonger",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWholeDayWalkNeverLongerTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	constexpr int32 Fewest = 3;
+	constexpr int32 Deepest = 15;
+	constexpr int32 OfEachDepth = 200;
+	UCataclysmEmpireRun* Run = QuietRun(2741);
+	TArray<float> Before;
+	Before.Init(static_cast<float>(Deepest), (Deepest - Fewest + 1) * OfEachDepth);
+	int32 Longer = 0;
+	int32 Shorter = 0;
+	int32 NotAtTheLeast = 0;
+	for (int32 Percent = 1; Percent <= 50; ++Percent)
+	{
+		FCataclysmEmpireTreeBonuses Bonuses;
+		Bonuses.RunTimeRemoved = static_cast<float>(Percent) / 100.0f;
+		Run->SetTreeBonuses(Bonuses);
+		for (int32 Index = 0; Index < Before.Num(); ++Index)
+		{
+			const int32 Floors = Fewest + Index / OfEachDepth;
+			FCataclysmDungeon Dungeon = Walk(Floors, static_cast<float>(Floors));
+			Dungeon.DungeonId = Index + 1;
+			const float Days = Run->EffectiveWalkDaysFor(Dungeon);
+			Longer += Days > Before[Index] ? 1 : 0;
+			Shorter += Percent > 1 && Days < Before[Index] ? 1 : 0;
+			NotAtTheLeast += Percent == 50 && Days != Dungeon.MinimumWalkDays() ? 1 : 0;
+			Before[Index] = Days;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("ONE POINT MORE: %d dungeons, %d walks became shorter, %d longer"), Before.Num(), Shorter, Longer));
+	TestEqual(TEXT("**no walk becomes longer with a percent more**"), Longer, 0);
+	TestTrue(TEXT("CONTROL: walks become shorter"), Shorter > Before.Num());
+	TestEqual(TEXT("and at half the run time each is walked in its least"), NotAtTheLeast, 0);
 	return true;
 }
 
@@ -727,8 +803,15 @@ bool FCataclysmWholeDayWalkLeastTest::RunTest(const FString&)
 	const int32 Least[][2] = { { 1, 1 }, { 2, 1 }, { 3, 2 }, { 5, 3 }, { 10, 5 }, { 15, 8 } };
 	for (const int32(&Each)[2] : Least)
 	{
-		TestEqual(*FString::Printf(TEXT("**%d floors at half the run time**"), Each[0]),
-				  Run->EffectiveWalkDaysFor(Walk(Each[0], static_cast<float>(Each[0]))), static_cast<float>(Each[1]));
+		// FIFTY DUNGEONS, whatever each of them rolls: half of five floors is 2.5, and its 2 is below the least.
+		FCataclysmDungeon Dungeon = Walk(Each[0], static_cast<float>(Each[0]));
+		int32 Otherwise = 0;
+		for (Dungeon.DungeonId = 1; Dungeon.DungeonId <= 50; ++Dungeon.DungeonId)
+		{
+			Otherwise += Run->EffectiveWalkDaysFor(Dungeon) != static_cast<float>(Each[1]) ? 1 : 0;
+		}
+		TestEqual(*FString::Printf(TEXT("**%d floors at half the run time are %d days for every dungeon**"), Each[0], Each[1]),
+				  Otherwise, 0);
 	}
 	const FCataclysmDungeon Two = Walk(2, 2.0f);
 	TestEqual(TEXT("the one floor is charged its day"), Run->WalkDaysForFloor(Walk(1, 1.0f), 1), 1);
@@ -862,7 +945,10 @@ bool FCataclysmWholeDayWalkScreenTest::RunTest(const FString&)
 				UCataclysmEmpireRun* Run = QuietRun(2741, BonusesOf(Tree));
 				for (int32 Floors = 1; Floors <= Deepest; ++Floors)
 				{
-					const float Figure = Run->EffectiveWalkDaysFor(Walk(Floors, static_cast<float>(Floors)));
+					// A DUNGEON OF ITS OWN FOR EVERY DEPTH, the same through all the points, so its roll stays as it is.
+					FCataclysmDungeon Dungeon = Walk(Floors, static_cast<float>(Floors));
+					Dungeon.DungeonId = Floors;
+					const float Figure = Run->EffectiveWalkDaysFor(Dungeon);
 					const FString Shown = UCataclysmEmpireMapLayout::WalkDaysShown(Figure);
 					++Checked;
 					Reduced += Figure < static_cast<float>(Floors) ? 1 : 0;

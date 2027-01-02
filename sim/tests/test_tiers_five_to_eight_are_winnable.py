@@ -82,7 +82,7 @@ def test_a_last_stand_deeper_than_its_limit_is_cut_to_it():
     assert stand.contributions == 44, (
         f"a tier 6 Last Stand over 60 dungeons holds {stand.contributions} "
         "contributions; the limit at tier 6 is 44")
-    assert stand.run_days == sim._walk_days(sim.arena_count(), stand.subtype), (
+    assert stand.run_days == sim._walk_days(sim.arena_count(), stand.subtype, stand.did), (
         "the walk was not worked out from the arena count")
 
 

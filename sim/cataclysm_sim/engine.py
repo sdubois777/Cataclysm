@@ -610,7 +610,7 @@ class Simulation:
             city_tier=city.tier,
             floors=floors,
             # Cow Level: "time to complete is doubled and cannot be reduced".
-            run_days=self._walk_days(floors, subtype),
+            run_days=self._walk_days(floors, subtype, self._next_did),
             resolve_max=int(resolve),
             resolve_in=float(resolve),
             defense_damage=spec.defense_damage,
@@ -650,8 +650,8 @@ class Simulation:
             return False
         return random.Random(f"corrupted-stalker:{self.seed}:{did}").random() < chance
 
-    def _walk_days(self, floors: int, subtype: str) -> int:
-        """How many days walking a dungeon of this depth and sub-type costs.
+    def _walk_days(self, floors: int, subtype: str, did: int) -> int:
+        """How many days walking the dungeon `did`, of this depth and sub-type, costs.
 
         WHY THIS IS NOT SIMPLY `run_days_for`. A Cow Level's time "is doubled
         and cannot be reduced", which is two rules: the doubling, and that the
@@ -681,27 +681,39 @@ class Simulation:
         """
         if subtype == "Cow Level":
             return max(self.cfg.run_days_min, int(math.ceil(floors * self.cfg.days_per_floor)) * 2)
-        return self.run_days_for(floors)
+        return self.run_days_for(floors, self._leftover_day_draw(did))
 
-    def run_days_for(self, floors: int) -> int:
+    def _leftover_day_draw(self, did: int) -> float:
+        """This dungeon's own draw for the part of a day its walk leaves over, 0 up to 1. ON A STREAM OF ITS OWN, as the
+        Corrupted Stalker's is, so it is the same each time it is asked for and moves no other draw of the campaign. The
+        game's is `UCataclysmEmpireRun::LeftoverDayDrawOf`."""
+        return random.Random(f"leftover-day:{self.seed}:{did}").random()
+
+    def run_days_for(self, floors: int, draw: float = 0.499) -> int:
         """UNKNOWN #1, and the single most consequential formula in the game.
 
         The floors, a day each, less the share the tree takes off, which is its
         nodes added up and at most half (`run_time_removed_most`). Never below
         half the floors, rounded up, nor below `run_days_min`.
 
-        THE NEAREST WHOLE DAY, AND AN EXACT HALF GOES TO THE PLAYER, as the
-        game's `UCataclysmEmpireRun::EffectiveWalkDaysFor` gives since 2027-01-01.
-        The owner, 2026-12-21: "It's either a day or it isn't. ... it needs to
-        round to the nearest whole number", and 2027-01-01: "days are whole
-        numbers". A tenth off five floors is 4.5 days, and they are walked in 4.
+        A WHOLE NUMBER OF DAYS, AND A PART LEFT OVER IS ROLLED ONCE FOR EACH
+        DUNGEON, as the game's `UCataclysmEmpireRun::EffectiveWalkDaysFor` gives
+        since 2027-01-01. The owner, 2026-12-21: "It's either a day or it isn't",
+        2027-01-01: "days are whole numbers", and to the roll: "Yes, roll it". The
+        part costs the whole day when it and the dungeon's `draw` come to 1 or
+        more together: a tenth off five floors is 4.5 days, which is 4 for half of
+        the dungeons and 5 for the others. Without a draw it is the nearest whole
+        day, and an exact half goes to the player, for a table that means no
+        dungeon in particular.
         """
         cfg = self.cfg
         removed = min(cfg.run_time_removed_most, max(0.0, cfg.tree.run_time_removed))
         base = floors * cfg.days_per_floor
         least = math.ceil(base * (1.0 - cfg.run_time_removed_most) - 1e-6)
-        nearest = math.ceil(base * (1.0 - removed) - 0.5 - 1e-3)
-        return int(max(cfg.run_days_min, least, min(cfg.run_days_max, nearest)))
+        days = base * (1.0 - removed)
+        nearest = math.floor(days + 0.5)
+        whole = nearest if abs(days - nearest) <= 1e-3 else math.floor(days + draw)
+        return int(max(cfg.run_days_min, least, min(cfg.run_days_max, whole)))
 
     # -- power -----------------------------------------------------------
 
@@ -2371,7 +2383,7 @@ class Simulation:
         # Cataclysm dungeon can no longer roll Cow Level, so the two calls give
         # the same answer for every dungeon that can reach this line. This one
         # is the one that stays right if that ever changes.
-        d.run_days = self._walk_days(self.arena_count(), d.subtype)
+        d.run_days = self._walk_days(self.arena_count(), d.subtype, d.did)
 
         for a in absorbed:
             self.dungeons.pop(a.did, None)
@@ -2475,7 +2487,7 @@ class Simulation:
                 d.city_id = None
                 d.source = t
                 d.floors = self._per_cataclysm_boss_floors()
-                d.run_days = self._walk_days(1, d.subtype)
+                d.run_days = self._walk_days(1, d.subtype, d.did)
                 self.bosses[t] = d
                 if self.cataclysm is None:
                     self.cataclysm = d
@@ -2530,7 +2542,7 @@ class Simulation:
         # `_walk_days`. Its depth above still
         # grows, because depth is what it is worth; since slice S3 the game
         # walks one floor per arena and not this depth.
-        d.run_days = self._walk_days(self.arena_count(), d.subtype)
+        d.run_days = self._walk_days(self.arena_count(), d.subtype, d.did)
         self.cataclysm_floors_earned = earned
 
     def is_per_cataclysm_boss(self, d: Dungeon) -> bool:

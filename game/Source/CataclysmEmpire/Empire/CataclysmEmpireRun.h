@@ -933,10 +933,10 @@ public:
 	 * (`FCataclysmDungeon::MinimumWalkDays`). A Cow Level is not reduced ("cannot be reduced"). The Last Stand option makes
 	 * it one day, whatever else applies (W5).
 	 *
-	 * ALWAYS A WHOLE NUMBER OF DAYS, rounded to the nearest, with an exact half going to the player: a tenth off five days
-	 * is 4.5 and is walked in 4. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't", and
-	 * 2027-01-01: "days are whole numbers". So a share too small to reach the next whole day changes nothing: 3% of
-	 * fifteen days is 0.45 of one.
+	 * ALWAYS A WHOLE NUMBER OF DAYS, AND A PART LEFT OVER IS ROLLED ONCE FOR EACH DUNGEON (`LeftoverDayDrawOf`): a walk
+	 * worked out as 4.75 days is 5 for three dungeons in four and 4 for the fourth. The owner, 2026-12-21: "you can't have
+	 * .x of a day. It's either a day or it isn't", 2027-01-01: "days are whole numbers", and to the roll: "Yes, roll it". So
+	 * every point of a run time node shortens some dungeons by a whole day, and the map shows which.
 	 *
 	 * READ WHERE IT IS CHARGED AND NOT STORED, so a bought node reaches a dungeon already standing and a respec takes it
 	 * away at once (Q10); the tree cannot change during a walk, so a walk is charged one figure throughout.
@@ -953,6 +953,13 @@ public:
 
 	/** Whether The Last Stand option makes the walk of this dungeon one day: its city would fall within the days it gives. */
 	bool IsWalkedInOneDay(const FCataclysmDungeon& Dungeon) const;
+
+	/**
+	 * This dungeon's own draw, 0 up to 1, for the part of a day its walk leaves over: the part costs the whole day when it
+	 * and the draw come to 1 or more together. From the run's seed and the dungeon's number, so it is the same each time it
+	 * is asked for, after a load too, and nothing is saved for it. It takes no draw from the run's streams.
+	 */
+	float LeftoverDayDrawOf(const FCataclysmDungeon& Dungeon) const;
 
 	/**
 	 * The whole days the game mode charges for arriving on floor `Floor` (1 is the first) of this dungeon: its share of
@@ -1339,6 +1346,9 @@ public:
 	 * Issue #2741 slice 9.
 	 */
 	static constexpr int32 ScoutSalt = 0x73636F75;
+
+	/** The salt of a dungeon's roll for the part of a day its walk leaves over: "days". `LeftoverDayDrawOf`. 2027-01-01. */
+	static constexpr int32 LeftoverDaySalt = 0x64617973;
 
 	/**
 	 * Adds a Scout Parties bonus dungeon on a standing city: rolled as an ordinary dungeon of its tier with no Siege,

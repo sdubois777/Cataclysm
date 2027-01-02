@@ -39,6 +39,7 @@ BODIES = {
     ("Gunner", "Murdock", "Skins/CS_MatteBlack/Mesh/Murdock_SF"),
     ("Legionary", "FengMao", "Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard"),
     ("Shieldbearer", "Terra", "Meshes/Terra"),
+    ("SiegeCommander", "Murdock", "Skins/Tier_1_5/Wasteland/Mesh/Murdock_Wasteland_GDC"),
     ("Succubus", "Countess", "Meshes/SM_Countess"),
     ("Warlord", "Greystone", "Skins/WhiteTiger/Meshes/Greystone_WhiteTiger"))}
 FORBIDDEN = ("/Game/Lich/", "/Game/Wraith/", "/Game/TheMessenger/", "/Game/ZombieAnimationPack/")

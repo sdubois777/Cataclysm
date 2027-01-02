@@ -42,7 +42,7 @@ keystone_0000001e,Architect,keystone,Beacon of Hope,Cities within 2 rings of the
 keystone_0000001f,Architect,keystone,Last Stand Protocols,Sanctuary defenses survive at 1 on first fatal dungeon resolution. Resets every tier.,1,0,283.91073727088263,-532.6508151105269,4,,,,,,,,,,
 keystone_0000001g,Architect,keystone,The Architect's Legacy,Reclaiming a fallen city restores it to 75% of its original Population/Defense.,1,0,152.00667788792398,-585.0777023720404,4,,,,,,,,,,
 capstone_0000001i,Architect,capstone,The Royal Engineer's Blessing,"For every city with a defensive upgrade, all cities gain a 2% passive defense bonus.",1,200,592.5999999999996,-558.8000000000001,4,,,,,,,,,,
-basic_00000029,Explorer,basic,Pacing,"-1% of dungeon run time per point. Run time reductions add up, to half at most, and a walk is a whole number of days.",10,0,143.21567659194287,97.81029874210695,1,,,,,,,,,,
+basic_00000029,Explorer,basic,Pacing,"-1% of dungeon run time per point. Run time reductions add up, to half at most. A walk is whole days: each dungeon rolls once for the part of a day left over.",10,0,143.21567659194287,97.81029874210695,1,,,,,,,,,,
 basic_0000002a,Explorer,basic,Eyes of the Empire,+5% Magic Find per point.,10,0,90.8799911724965,138.29293988090927,1,,,,,,,,,,
 basic_expl_t1c,Explorer,basic,Opportunistic Looting,+3% chance per point for elite or higher enemies to drop an additional item.,8,0,48.4,194.1,1,,,,,,,,,,
 basic_expl_t1d,Explorer,basic,Veteran's Edge,+3% Empire XP gained from dungeon clears per point.,10,0,33.298640370507975,164.3108902290256,1,,,,,,,,,,

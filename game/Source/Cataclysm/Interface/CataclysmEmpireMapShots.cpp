@@ -136,7 +136,14 @@ namespace CataclysmEmpireMapShots
 		{
 			if (UCataclysmEmpireRun* Run = RunIn(World))
 			{
-				Run->AdvanceDays(91);
+				// COUNTED INTO THE LOG, which then says what the second pair of captures shows.
+				const TArray<FCataclysmDayReport> Days = Run->AdvanceDays(91);
+				int32 RanOut = 0;
+				for (const FCataclysmDayReport& Day : Days)
+				{
+					RanOut += Day.Resolved.Num();
+				}
+				UE_LOG(LogCataclysm, Log, TEXT("EMPIRE MAP SHOTS: %d days passed, and the timers of %d dungeons ran out"), Days.Num(), RanOut);
 			}
 		});
 		TwoScreens(World, 9.5f, 3);

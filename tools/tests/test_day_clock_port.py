@@ -79,8 +79,9 @@ class TestWhatAFloorCosts:
     def test_the_tree_takes_half_at_the_most_and_a_walk_is_the_same_whole_days_in_both(
             self, clock_source, model):
         """The game's walk ends in `EffectiveWalkDaysFor` and its least in `MinimumWalkDays`; both are worked out here as
-        they stand there, in the game's 32 bits, and every share on every depth gives the model's whole days. The model's
-        ceiling of 400 days has no half in the game: no dungeon there is as deep."""
+        they stand there, in the game's 32 bits, and every share on every depth gives the model's whole days, whatever the
+        dungeon drew for the part of a day left over. The model's ceiling of 400 days has no half in the game: no dungeon
+        there is as deep."""
         from cataclysm_sim.config import EmpireTree, TuningConfig
         from cataclysm_sim.engine import Simulation
 
@@ -88,7 +89,10 @@ class TestWhatAFloorCosts:
         assert most == model.run_time_removed_most
         empire = REPO_ROOT / "game" / "Source" / "CataclysmEmpire" / "Empire"
         run = read(empire / "CataclysmEmpireRun.cpp")
-        assert "return FMath::Max(Dungeon.MinimumWalkDays(), FMath::CeilToFloat(Days - 0.5f - Thousandth));" in run
+        assert "return FMath::Max(Dungeon.MinimumWalkDays(), Whole);" in run
+        assert "const float Nearest = FMath::RoundToFloat(Days);" in run
+        assert re.search(r"Whole = FMath::IsNearlyEqual\(Days, Nearest, Thousandth\) \? Nearest\s+: FMath::FloorToFloat\(Days "
+                         r"\+ LeftoverDayDrawOf\(Dungeon\)\);", run)
         assert "const float Days = Stored * (1.0f - RunTimeRemovedFrom(Dungeon));" in run
         slack = re.search(r"constexpr float Thousandth = ([0-9.]+)f;", run)
         least = re.search(r"return FMath::Max\(([0-9.]+)f, FMath::CeilToFloat\(\(1\.0f - UCataclysmDayClock::MostRunTimeRemoved\) "
@@ -103,9 +107,13 @@ class TestWhatAFloorCosts:
             sim = Simulation(TuningConfig().with_tree(EmpireTree(name="r", run_time_removed=share)), seed=0)
             for floors in range(1, 31):
                 days = f32(floors * f32(1.0 - f32(share)))
-                walk = max(float(least.group(1)), math.ceil((1.0 - most) * floors),
-                           math.ceil(f32(f32(days - 0.5) - f32(float(slack.group(1))))))
-                assert walk == sim.run_days_for(floors), (percent, floors, walk, sim.run_days_for(floors))
+                nearest = math.floor(f32(days + 0.5))
+                whole = abs(f32(days - nearest)) <= f32(float(slack.group(1)))
+                # NO DRAW AT A PART'S OWN EDGE: a share has two decimals here and a depth none, so no part is .125 or .875.
+                for draw in (0.0, 0.125, 0.375, 0.625, 0.875, 0.999):
+                    walk = max(float(least.group(1)), math.ceil((1.0 - most) * floors),
+                               nearest if whole else math.floor(f32(days + f32(draw))))
+                    assert walk == sim.run_days_for(floors, draw), (percent, floors, draw, walk, sim.run_days_for(floors, draw))
 
 
 class TestTheResolveTimer:

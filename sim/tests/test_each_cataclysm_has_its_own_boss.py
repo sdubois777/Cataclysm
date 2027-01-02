@@ -111,9 +111,9 @@ class TestItsDepthAndWalk:
         sim = campaign(3)
         finish_by_quests(sim, sim.active_types[0])
         boss, = bosses_on_the_board(sim)
-        assert boss.run_days == sim._walk_days(1, boss.subtype)
+        assert boss.run_days == sim._walk_days(1, boss.subtype, boss.did)
         # CONTROL: its depth walked would be far longer.
-        assert boss.run_days < sim._walk_days(boss.floors, boss.subtype)
+        assert boss.run_days < sim._walk_days(boss.floors, boss.subtype, boss.did)
 
     def test_ordinary_clears_do_not_deepen_it(self):
         sim = campaign(3)

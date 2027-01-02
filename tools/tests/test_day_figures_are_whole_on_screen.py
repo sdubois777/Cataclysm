@@ -3,7 +3,7 @@
 THE OWNER, 2026-12-21: "for some reason i'm getting dungeon walk times of decimals. We've been over this, you can't
 have .x of a day. It's either a day or it isn't. ... it needs to round to the nearest whole number." AND 2027-01-01, to a
 map that was to read "Day 12.5": "What do you mean the map now says day 12.5? We've already discussed this, days are whole
-numbers". The walk is rounded where it is worked out (`UCataclysmEmpireRun::EffectiveWalkDaysFor`), and so is a dungeon's
+numbers". The walk is made whole where it is worked out (`UCataclysmEmpireRun::EffectiveWalkDaysFor`), and so is a dungeon's
 timer (`UCataclysmSurgeScheduler::MakeDungeon`, through `UCataclysmDayClock::WholeDays`). This check is the other half:
 the screens' one function for days rounds too, and no format string in the game's own code prints a figure with decimal
 places and calls it days, or puts a point between two whole numbers, which is how the map was to say "12.5".

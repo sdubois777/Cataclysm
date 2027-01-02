@@ -387,7 +387,7 @@ class TestWhatACowLevelCosts:
             encoding="utf-8")
 
         helper = re.search(
-            r"def _walk_days\(self, floors: int, subtype: str\) -> int:"
+            r"def _walk_days\(self, floors: int, subtype: str, did: int\) -> int:"
             r"(.*?)(?=\n    def )", source, re.DOTALL)
 
         assert helper, ("sim/cataclysm_sim/engine.py no longer has "
@@ -407,7 +407,7 @@ class TestWhatACowLevelCosts:
             "the model now runs a Cow Level's walk through run_days_for, which "
             "applies the tree's reduction; Unreal still skips it")
 
-        assert "self._walk_days(floors, subtype)" in source, (
+        assert "self._walk_days(floors, subtype, self._next_did)" in source, (
             "Simulation._make_dungeon no longer routes through _walk_days, so "
             "an ordinary Cow Level may not be getting the rule at all")
 
@@ -555,7 +555,7 @@ class TestWhichSubTypesAKindOfDungeonMayNotRoll:
 
         assert stand, "Simulation._open_last_stand is gone"
 
-        assert "d.run_days = self._walk_days(self.arena_count(), d.subtype)" in \
+        assert "d.run_days = self._walk_days(self.arena_count(), d.subtype, d.did)" in \
             stand.group(1), (
                 "Simulation._open_last_stand works its walk out without the "
                 "sub-type again, which is the shape issue #1333 was about")

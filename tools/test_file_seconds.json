@@ -6,8 +6,6 @@
  "sim/tests/test_enchantment_power.py": 68.0,
  "sim/tests/test_engine.py": 19.7,
  "sim/tests/test_every_cataclysm_lands_on_the_front_line.py": 3.7,
- "sim/tests/test_explorer_rate.py": 2.1,
- "sim/tests/test_explorer_shape.py": 4.3,
  "sim/tests/test_gem_drops.py": 8.7,
  "sim/tests/test_loot.py": 69.7,
  "sim/tests/test_measure_drop_supply.py": 1.2,

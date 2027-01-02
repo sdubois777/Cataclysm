@@ -835,8 +835,8 @@ float UCataclysmEmpireTree::LootQuantityFor(const FCataclysmEmpireTreePlayerBonu
 											const FCataclysmEmpireTreeDungeonState& State)
 {
 	// SPEED RUNNER AND EFFICIENCY PREMIUM PAY FOR EACH PERCENT OF THE RUN TIME REMOVED, which is half at the most: so +100%
-	// at the most for the one and +50% for the other. FOR THE SHARE, AND NOT FOR THE WHOLE DAYS IT COMES TO, so that every
-	// point pays: 3% off five days leaves five. The Last Stand's one-day walk counts as the half.
+	// at the most for the one and +50% for the other. FOR THE SHARE, AND NOT FOR THE WHOLE DAYS IT COMES TO, so that it does
+	// not hang on the dungeon's roll for the part of a day left over. The Last Stand's one-day walk counts as the half.
 	const float QuickerWalks = Bonuses.LootQuantityPerPercentRunTimeRemoved * 100.0f * State.RunTimeRemoved;
 
 	// RELENTLESS PURSUIT, per clear since the last death, to its cap (slice 5b, D5). An Explorer figure, so it is doubled

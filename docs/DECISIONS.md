@@ -26,7 +26,7 @@ days are whole numbers".
 | The most one surge may bring | 30 new dungeons, and nothing hits harder for what is cut off | coordinating session |
 | An ordinary dungeon's hit | 0.7 of what it was, defence and people. The timer stays 10 days and 1.6 a floor | coordinating session |
 | Run time | Pacing 1% a point, Rapid Descent 2% a point, Fleet Footed 10%, The Delver 10%, added up: exactly half, which is the most. Imperial Roads 2% a point for a Fallen City, inside the half. The Last Stand as before | the owner's 50%; the shares are the coordinating session's |
-| Days | Whole numbers everywhere: the walk, each floor of it, the clock, the map and every countdown. A walk is rounded to the nearest whole day, an exact half goes to the player, and it never goes below half the floors, rounded up | the owner; where an exact half goes is the coordinating session's |
+| Days | Whole numbers everywhere: the walk, each floor of it, the clock, the map and every countdown. What a share leaves over of a day is rolled once for each dungeon: 9.5 days are 9 for half of them and 10 for the others. A walk never goes below half the floors, rounded up | the owner: "days are whole numbers", and to the roll "Yes, roll it" |
 | What is paid for a shorter walk | Efficiency Premium 1% loot quantity for each 1% the nodes take off, Speed Runner 0.2% a point for each 1%, counted before the walk is rounded, so that every point pays; One-Day Specialist when the walk takes half its floors in days, rounded up | coordinating session |
 | A kill's pay | Experience, the chance of gear, materials and gems, and gold are four thirds of what they were; gold grows 10% a floor in place of 4%. What a boss is sure to drop, empire points and the last boss's contributions stay | coordinating session |
 | What counts floors cleared | Manifest Wealth 3% a floor, Salvage Rights 150 gold a floor, the enchantment "Armor +1-2% per floor cleared" 2.5 times | coordinating session |
@@ -35,13 +35,17 @@ days are whole numbers".
 number", and they said it again on 2027-01-01. The coordinating session's plan named "parts of a day" without saying that this broke the rule, so "Yes, build it" was no answer to that. No build the owner played ever held
 them.
 
-**What whole days cost on short dungeons.** On the 3 to 15 floors of an ordinary dungeon the first 3% change no walk; a tenth takes one day off 5 to 14 floors and two off 15; half takes 3 floors to 2 days, 5 to 3, 10 to 5 and
-15 to 8. So the first three points of Pacing shorten nothing on their own. They still pay, through Efficiency Premium and Speed Runner, which count the percent and not the days.
+**The part of a day left over is rolled.** Rounded to the nearest whole day, the first 3% would change no walk on the 3 to 15 floors of an ordinary dungeon, so three points of Pacing would shorten nothing. The coordinating session asked
+the owner on 2027-01-01: "Should each dungeon roll for the leftover part of a day?", with "each dungeon rolls once when it appears. With 5% off, a 10-day dungeon takes either 9 or 10 days, half the time each. It's always a whole number,
+and the map shows it before you go." Their answer: "Yes, roll it". So every point shortens some dungeons by a whole day, on average by its percent, down to half the floors rounded up. A dungeon's draw comes from the run's seed and its own
+number (`UCataclysmEmpireRun::LeftoverDayDrawOf`): it is the same after a load, nothing is saved for it, no other roll moves, and a point bought later never makes a walk longer. Efficiency Premium and Speed Runner count the percent
+and not the days.
 
 **Two waves are a floor: measured.** In the owner's logs 175 Horde waves took 48 seconds each (the middle one) and 335 ordinary floors 102 seconds: 0.47 of a floor.
 
 **What the simulation says.** 600 campaigns in each cell, play strategy `triage`, the finished rules; the standard error of a share is about 2 points. "New" has no empire tree, "half" has half the run time removed. Each
 cell is campaigns won / cities lost / share of days on which the player could not save everything. **The game makes a surge as large at tier 8 as at tier 1; the model makes it larger with each active Cataclysm**, so both are given.
+The roll changes none of these figures: with nothing removed every walk is whole, and at exactly half an odd number of floors is held at the least.
 
 | | new, tier 1 | tier 2 | tier 4 | tier 8 | half, tier 1 | tier 2 | tier 4 | tier 8 |
 | :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -80,7 +84,7 @@ So the player has to choose more often, which is the owner's third purpose, most
 - **Level 100 still assumes that every floor is cleared**, as the design document says.
 
 **Tests changed because the rule changed.** Both halves' tables of floors, hits and surge sizes (`test_surge_port.py`, `CataclysmSurgeTests.cpp`); what a hit is sized by, which no longer sets natural floors apart; the tests of the half-floors rule
-and of natural floors, which are removed with the rule; the empire tree's walk, loot and gold tests; the modifiers' figures; the drop sheet, compared through the share. `Cataclysm.WholeDayWalk.` asks for a share's whole days, and
+and of natural floors, which are removed with the rule; the empire tree's walk, loot and gold tests; the modifiers' figures; the drop sheet, compared through the share. `Cataclysm.WholeDayWalk.` asks for a share's whole days and the roll, and
 `Cataclysm.ShortDungeons.` is new.
 
 **Files deleted:** `sim/analyse_architectural_insight_cap.py`, `sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`,

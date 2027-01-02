@@ -464,8 +464,9 @@ by `git add` with no error and no warning. Guarded by
   (`UCataclysmSurgeScheduler::SpecFor`). A floor costs one day to begin with.
   The empire tree's run time nodes take a share of the walk, added up and at
   most half (`UCataclysmDayClock::MostRunTimeRemoved`), and move **only** that:
-  the depth, the worth and the timer stay. A walk is a whole number of days, the
-  nearest (`UCataclysmEmpireRun::EffectiveWalkDaysFor`), and
+  the depth, the worth and the timer stay. A walk is a whole number of days,
+  and a part of a day left over is rolled once for each dungeon
+  (`UCataclysmEmpireRun::EffectiveWalkDaysFor`);
   `UCataclysmEmpireRun::WalkDaysForFloor` spreads them over its floors, or over a
   Horde's waves, so that each costs whole days and some cost none.
 

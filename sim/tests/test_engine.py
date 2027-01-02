@@ -70,7 +70,7 @@ class TestFixedDesignRules:
         sim = Simulation(cfg, seed=0)
         assert [sim.run_days_for(floors) for floors in (1, 2, 3, 5, 10, 15)] == [1, 1, 2, 3, 5, 8]
 
-    def test_a_reduced_walk_is_the_nearest_whole_day_and_a_half_goes_to_the_player(self):
+    def test_without_a_draw_a_reduced_walk_is_the_nearest_whole_day_and_a_half_goes_to_the_player(self):
         """THE OWNER, 2026-12-21: "It's either a day or it isn't", and 2027-01-01: "days are whole numbers". The game's
         is `UCataclysmEmpireRun::EffectiveWalkDaysFor`. CONTROL: 9% off five floors is 4.55, more than a half."""
         def days(removed, floors):
@@ -86,17 +86,35 @@ class TestFixedDesignRules:
         assert days(0.09, 5) == 5       # 4.55
         assert days(0.03, 15) == 15     # 14.55
 
+    def test_the_part_of_a_day_left_over_is_rolled_once_for_each_dungeon(self):
+        """THE OWNER, 2027-01-01, asked "Should each dungeon roll for the leftover part of a day?": "Yes, roll it". The
+        game's is `UCataclysmEmpireRun::EffectiveWalkDaysFor`. 2,000 dungeons of one run: as many take the longer walk as
+        the part left over says, and each keeps its own."""
+        def walks(removed, floors, seed=0):
+            sim = Simulation(TuningConfig().with_tree(EmpireTree(name=f"r{removed}", run_time_removed=removed)), seed=seed)
+            days = [sim._walk_days(floors, "None", did) for did in range(2000)]
+            assert days == [sim._walk_days(floors, "None", did) for did in range(2000)]
+            return days
+
+        for removed, floors, short, longer in ((0.05, 10, 9, 0.5), (0.10, 5, 4, 0.5), (0.01, 5, 4, 0.95), (0.30, 12, 8, 0.4)):
+            days = walks(removed, floors)
+            assert set(days) == {short, short + 1}
+            assert abs(days.count(short + 1) / 2000 - longer) < 4 * math.sqrt(longer * (1 - longer) / 2000), (removed, floors, days.count(short + 1))
+        # CONTROL: a walk that comes out whole is that for every dungeon, and another run rolls its own.
+        assert set(walks(0.20, 10)) == {8} and set(walks(0.40, 15)) == {9}
+        assert walks(0.05, 10) != walks(0.05, 10, seed=1)
+
     def test_no_share_of_the_run_time_gives_a_part_of_a_day_or_a_longer_walk(self):
-        """Every percent from none to half, on every depth a dungeon can have: whole days, and one more percent never
-        makes the walk longer."""
-        before = {floors: floors for floors in range(1, 31)}
+        """Every percent from none to half, on every depth a dungeon can have and whatever it rolled: whole days, and one
+        more percent never makes the walk longer."""
+        before = {(floors, draw): floors for floors in range(1, 31) for draw in (0.0, 0.25, 0.499, 0.5, 0.75, 0.999)}
         for percent in range(51):
             cfg = TuningConfig().with_tree(EmpireTree(name=f"r{percent}", run_time_removed=percent / 100))
             sim = Simulation(cfg, seed=0)
-            for floors, last in before.items():
-                walk = sim.run_days_for(floors)
-                assert type(walk) is int and math.ceil(floors / 2) <= walk <= last, (percent, floors, walk, last)
-                before[floors] = walk
+            for (floors, draw), last in before.items():
+                walk = sim.run_days_for(floors, draw)
+                assert type(walk) is int and math.ceil(floors / 2) <= walk <= last, (percent, floors, draw, walk, last)
+                before[floors, draw] = walk
 
     def test_no_tree_takes_more_than_half_of_the_run_time(self):
         """The owner's half, which is now a limit on the percentages added up. CONTROL: just below it takes less."""
@@ -441,14 +459,14 @@ class TestTheBossGrowsWithOrdinaryDungeonsCleared:
         # the floors would give, so they were worked out again from the arenas
         # rather than left at what the roll built.
         assert boss.floors > 25
-        assert boss.run_days == sim._walk_days(sim.arena_count(), boss.subtype)
-        assert boss.run_days < sim._walk_days(boss.floors, boss.subtype)
+        assert boss.run_days == sim._walk_days(sim.arena_count(), boss.subtype, boss.did)
+        assert boss.run_days < sim._walk_days(boss.floors, boss.subtype, boss.did)
 
         # AND THE HELPER STILL CARRIES BOTH HALVES OF THE COW LEVEL RULE, asked
         # directly, because no Cataclysm dungeon can reach that branch any more.
-        assert sim._walk_days(50, "Cow Level") == 100
-        assert (sim._walk_days(50, "Cow Level")
-                > sim._walk_days(50, "Timed"))
+        assert sim._walk_days(50, "Cow Level", 0) == 100
+        assert (sim._walk_days(50, "Cow Level", 0)
+                > sim._walk_days(50, "Timed", 0))
 
     def test_the_result_reports_the_boss_it_earned(self):
         """The report has to carry it or nothing can measure what this changed.
