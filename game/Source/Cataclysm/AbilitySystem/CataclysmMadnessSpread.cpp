@@ -283,6 +283,13 @@ void UCataclysmMadnessSpread::NoteHit(UCataclysmAbilitySystemComponent* Hitter, 
 	{
 		return;
 	}
+	// WHOM THIS HIT KILLS IS ASKED ON THE NEXT FRAME (`Settle`), so its body stays until then. An enemy without a clip of its death leaves the world
+	// on the next tick (`HandleDeath`), and which of two timers of one tick runs first is settled by nothing: until 2027-01-02 a hit that killed
+	// such an enemy passed its madness on or did not by that order alone.
+	if (!UCataclysmSkillEffects::IsDead(Notice.Target))
+	{
+		CastChecked<ACataclysmEnemyCharacter>(Notice.Target)->KeepTheBodyFor(0.05f);
+	}
 	FCataclysmMadnessSpreadState::FHit& Hit = Hitter->MadnessSpread.Hits.AddDefaulted_GetRef();
 	Hit.Struck = Notice.Target;
 	Hit.Use = FMath::Max(0, Notice.UseNumber);
