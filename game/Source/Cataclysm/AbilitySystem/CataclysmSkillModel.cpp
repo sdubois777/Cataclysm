@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -276,7 +277,8 @@ bool ACataclysmSkillModel::PutInTheEnemy(FName SkillRow, FName DamageType, const
 	}
 	// `Place` FACES THE ONE WHO STRUCK, and the weapon came from there.
 	const FName Base = UCataclysmWeaponMeshes::WornAs(&User, UCataclysmBuriedWeapon::WeaponBaseFor(FGameplayTagContainer(Its)), SkillRow);
-	if (!UCataclysmBuriedWeapon::DrawWeaponIn(Enemy, Base, Place.At + (Place.Toward - Place.At) * 200.0, Weapon))
+	if (!UCataclysmBuriedWeapon::DrawWeaponIn(Enemy, Base, Place.At + (Place.Toward - Place.At) * 200.0, Weapon,
+											  UCataclysmWeaponMeshes::WornKept(&User, UCataclysmBuriedWeapon::WeaponBaseFor(FGameplayTagContainer(Its)), SkillRow)))
 	{
 		return false;
 	}
@@ -310,6 +312,7 @@ bool ACataclysmSkillModel::StandInTheGround(FName SkillRow, FName DamageType, co
 	Weapon = NewObject<UStaticMeshComponent>(this);
 	Weapon->SetupAttachment(GetRootComponent());
 	Weapon->SetStaticMesh(Shape);
+	CataclysmPlayerFigure::KeptAs(*Weapon, UCataclysmWeaponMeshes::WornKept(&User, UCataclysmBuriedWeapon::WeaponBaseFor(FGameplayTagContainer(Its)), SkillRow));
 	OnlyALook(*Weapon);
 	Weapon->RegisterComponent();
 	Weapon->SetWorldTransform(UCataclysmWeaponMeshes::LodgedFor(Table, Base, Shape->GetBounds(), Scale, Where,

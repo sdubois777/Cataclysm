@@ -46,3 +46,29 @@ def test_no_two_of_them_share_an_outline():
     alike = {(a, b): round(float(shared(drawn[a], drawn[b])), 2) for a, b in itertools.combinations(drawn, 2)}
     print(sorted(alike.items(), key=lambda pair: -pair[1])[:5])
     assert not {pair: much for pair, much in alike.items() if much > 0.75}
+
+
+def test_every_piece_has_a_true_size_and_every_part_a_material():
+    """A unit of a recipe is so many centimetres, and a part's look is a photograph's, a solid metal's or a stone's."""
+    import re
+
+    import small_surface
+
+    for base in bases():
+        cm = small_pieces.CM.get(base, small_pieces.CM[base.split("_")[0]])
+        assert 2.0 <= 10 * cm <= 25.0, f"{base} would be {10 * cm} cm high"
+    code = (TOOLS / "models" / "small_kit.py").read_text(encoding="utf-8")
+    clear = set(re.findall(r'"([a-z ]+)": \(\(', code.partition("CLEAR = {")[2].partition("_MADE")[0]))
+    known = set(small_surface.LOOKS) | set(small_surface.ALLOYS) | clear | {"pearl", "moonstone", "pane"}
+    recipes = (TOOLS / "models" / "small_pieces.py").read_text(encoding="utf-8")
+    parts = re.findall(r'\b(?:hoop|sweep|rope|lathe|mesh|disc|carved|box|panel|stone|strands)\(f?"[^"]*", "([^"]+)"', recipes)
+    assert len(parts) > 100
+    assert not set(parts) - known
+
+
+def test_an_old_metal_is_darker_in_its_corners_and_paler_where_it_is_rubbed():
+    import small_surface
+
+    light = lambda colour: 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2]  # noqa: E731
+    for look, colour in small_surface.ALLOYS.items():
+        assert light(small_surface.GROWN[look]) < 0.35 * light(colour) < light(colour) < light([a * b for a, b in zip(colour, small_surface.PALER[look], strict=True)])

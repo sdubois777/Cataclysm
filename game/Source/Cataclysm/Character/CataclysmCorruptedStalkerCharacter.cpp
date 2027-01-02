@@ -288,7 +288,7 @@ bool ACataclysmCorruptedStalkerCharacter::BladeCameFromTheLeft(FName SkillRow) c
 void ACataclysmCorruptedStalkerCharacter::DrawWornWeapons(const UCataclysmEquipmentComponent* Wardrobe)
 {
 	ACataclysmPlayerCharacter::DrawWeaponsInHands(Wardrobe, RightHandWeapon, LeftHandWeapon, RightHandBase,
-												  LeftHandBase);
+												  LeftHandBase, /*bAsMade=*/true);
 }
 
 TArray<FCataclysmStalkerEntry> ACataclysmCorruptedStalkerCharacter::Entries()

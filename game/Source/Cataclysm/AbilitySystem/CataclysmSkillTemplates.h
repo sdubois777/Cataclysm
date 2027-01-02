@@ -6982,6 +6982,9 @@ public:
 
 	/** How many uses in a row have made this skill ready again, and when the last did. Read by tests. */
 	int32 ReadyAgainInARow = 0;
+
+	/** What shows that it is ready again when it would not be by now. It is over with the next use, and when the cooldown it gave back would have run out. */
+	TArray<TWeakObjectPtr<UObject>> ReadyAgainLooks;
 	double ReadyAgainAtSeconds = 0.0;
 
 	/** Give the cooldown back for `Dragged` enemies, for `MovementReadyAgainDraggingStat`. Nothing with no row. */

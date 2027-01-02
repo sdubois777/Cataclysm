@@ -41,6 +41,8 @@ struct FCataclysmVoidLook
 	ECataclysmVoidForm AndForm = ECataclysmVoidForm::Count;
 	/** Nought is shown once, or stays until it is ended. Else new ones come up every so many seconds where the body is by then. */
 	float AgainEverySeconds = 0.0f;
+	/** A third form it may say. */
+	ECataclysmVoidForm AlsoForm = ECataclysmVoidForm::Count;
 };
 
 /** THE VOID'S LOOKS MADE OF MODELS, asked for beside the effects of the table at the same moments. */

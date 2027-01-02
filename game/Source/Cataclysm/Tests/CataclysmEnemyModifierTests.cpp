@@ -4130,6 +4130,45 @@ CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesTheUnhurtableTest,
 	return true;
 }
 
+CATACLYSM_MODIFIER_TEST(FCataclysmSacrificeSparesABossTest,
+	"Cataclysm.EnemyModifiers.InfernalSacrificePassesOverABoss")
+{
+	using namespace CataclysmEnemyModifierTest;
+
+	// A BOSS IS EATEN BY NOBODY, ruled by the coordinating session on 2027-01-01 after War's 1 On 1 had eaten the Siege Commander on film. AN EATER, A
+	// BOSS 1.5 m from it, the nearest, and an ordinary ally 4 m from it, both inside the 6 m it looks in; one interval. THE CONTROL: the ordinary ally is eaten.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Eater = World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Boss = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(150.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Ordinary = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(-400.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: an eater, one to be the Boss and an ordinary ally"), Eater && Boss && Ordinary))
+	{
+		return false;
+	}
+	for (ACataclysmEnemyCharacter* Each : {Eater, Boss, Ordinary})
+	{
+		Each->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Each->SetHealth(1000.0f);
+	}
+	Boss->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+	TestTrue(TEXT("set-up: it is a Boss"), Boss->IsBoss());
+	Eater->ModifierRows.Add(FName(UCataclysmEnemyModifiers::InfernalSacrificeRow));
+	Eater->SecondsSinceSacrifice = 0.0f;
+	for (int32 Step = 0; Step < 24; ++Step)
+	{
+		UCataclysmEnemyModifiers::TimedStep(Eater, 0.25f);
+	}
+	TestTrue(TEXT("CONTROL: the rule acted and ate the ordinary ally, the next nearest"), UCataclysmSkillEffects::IsDead(Ordinary));
+	TestFalse(TEXT("THE BOSS WAS NOT EATEN, though it stood nearest"), UCataclysmSkillEffects::IsDead(Boss));
+	return true;
+}
+
 CATACLYSM_MODIFIER_TEST(FCataclysmMedicSkipsAFloorSourceTest,
 	"Cataclysm.EnemyModifiers.TheFieldMedicHealsNoFloorSource")
 {

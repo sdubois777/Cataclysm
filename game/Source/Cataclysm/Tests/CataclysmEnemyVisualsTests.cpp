@@ -27,6 +27,7 @@
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSiegeCommanderCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmVoidNexusLooks.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmFloorContents.h"
@@ -193,10 +194,10 @@ bool FCataclysmEnemyVisualsRowsTest::RunTest(const FString&)
 		TestTrue(What + TEXT(": what is sized by a figure says how large it was made"),
 				 Row.Size == ECataclysmEnemyVisualSize::Made || Row.MadeSizeCm > 0.0f);
 		TestEqual(What + TEXT(": it stays for a time exactly when it stays"), Row.StaysSeconds > 0.0f, Row.Moment == EMoment::Stays);
-		if (FName(Row.Owner) == FName(FCataclysmAbominationLooks::Owner))
+		if (FName(Row.Owner) == FName(FCataclysmAbominationLooks::Owner) || FName(Row.Owner) == FName(FCataclysmVoidNexusLooks::Owner))
 		{
-			// DEATH'S BOSS HAS NO ROW OF THIS NAME in the creature table, and its looks say where each is drawn.
-			TestTrue(What + TEXT(": its looks draw it where a blow lands"), Row.Moment == EMoment::Strike);
+			// DEATH'S BOSS AND THE VOID'S HAVE NO ROW OF THIS NAME in the creature table, and their looks say where each is drawn.
+			TestTrue(What + TEXT(": its looks draw it where a blow lands, or as it flies"), Row.Moment == EMoment::Strike || Row.Moment == EMoment::Flight);
 			continue;
 		}
 		ACataclysmEnemyCharacter*& Creature = Creatures.FindOrAdd(FName(Row.Owner));

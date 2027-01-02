@@ -1376,6 +1376,18 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | The first time an enemy within Feeding Dark falls below half of its health, you get half of what its death gives. A Boss pays as before | looks: at half health the jaws snap once at the enemy's legs, and a smaller lump already runs to you. |
 | Each death within Feeding Dark also makes your running Support skill last 1 second longer, up to 8 seconds for each use | looks: at each death the lump does not end at your feet but goes on into your weapon. |
 
+### Void Dagger
+
+| Enchantment | What it changes |
+|---|---|
+| If an enemy dies before Hollow Edge's second hit reaches it, that hit lands on the nearest enemy within 6 meters instead | looks: the wound leaves the dead body as a small tear, darts to the next enemy with a thread behind it, and opens there. |
+| Absent Cut also cuts up to 8 splintered enemies within 6 meters of you, for 40% of its damage each. The bonus from behind counts only for the stab | looks: at your stab a small tear opens and closes in each of them, where their shards are stuck. The hole with the eye is the stab's alone. |
+| If the enemy you cut your way out of dies, you step at once into the nearest enemy within 6 meters and come out of it for 400%, up to 2 more times | looks: you shoot out of the split back as slime, straight into the next enemy, which swells at once. Nothing of your figure is seen between the two. |
+| While you are inside an enemy, it walks where you aim and attacks other enemies, and you can stay up to 4 seconds. The damage still stops growing after 2 seconds. A Boss does not obey | looks: the swollen enemy walks in jerks: it stops, lurches and drags on. All the eyes on its skin look where you aim. A Boss walks as it always does. |
+| Each enemy Slip Out kills adds 3 meters to the run, up to 28 meters | looks: the dead enemy is sucked into your black smear, which grows longer with it and runs on. |
+| Within 4 seconds you may use Trade Places again to trade back with the same enemy, striking it a second time | looks: a small eye sits on the enemy for the 4 seconds: you can still trade. Then the same two tears open again. |
+| For 3 seconds after you trade places, every enemy within 8 meters of the place you left attacks the enemy that now stands there. A Boss does not | looks: a large eye opens above the enemy that now stands there, never lower than its head, and shuts after 3 seconds. All the others turn toward it. Where nobody obeys, no eye opens. |
+
 ### Void Staff
 
 | Enchantment | What it changes |
@@ -1388,6 +1400,31 @@ or "same look, because" and why nothing is. A weapon's enchantments belong to th
 | Fold Space changes the two places: enemies within 5 meters of where you arrive are put where you left, and those around where you left are put where you arrive. It does not drag them. A Boss stays where it is | looks: two round pieces of floor turn over like pages, each toward the other, and everyone who stood on one now stands on the other. |
 | A shard that kills an enemy flies on to the nearest enemy within 6 meters | looks: the shard pulls itself out of the dead enemy and flies into the next one. |
 | Hold Shard Rain and its shards gather around you, one every 0.25 seconds, up to 8. Let go and all of them fly at once at the enemy nearest your aim | looks: the shards gather round you, more and more, uneven in height, size and distance, at your shoulders and behind your back; then all of them fly at once. |
+
+### Void Greatsword
+
+| Enchantment | What it changes |
+|---|---|
+| Within 2 seconds after your movement skill ends, Erasure sweeps a full circle around you | looks: the tear runs all the way round you, near the end of the blade's reach, and shuts; you turn once with the sword. |
+| Erasure's cut stays in the air for 2 seconds where you made it: each enemy that comes into it takes 50% of the swing's damage, once | looks: the tear closes to a thin slit at hip height that stays as long as it cuts, exactly as far round, and opens wide at each enemy it cuts. |
+| When Swallowed Light ends, what is left in its store bursts out: every enemy within 6 meters takes that much damage | looks: all eyes on the blade open at once, and their violet light breaks out in torn strips as far as it strikes. |
+| While Swallowed Light lasts, it also swallows an enemy projectile that comes within 3 meters of you, at most one each second: it does not hit you, and 40% of its damage goes into the store | looks: an eye opens on the blade and turns to the shot; the shot becomes a thread and is sucked in. |
+| Dark Star hangs at its point for 3 seconds before it bursts, and draws every enemy within 5 meters toward it at 1.5 meters a second | looks: the ball stops, sinks to knee height and turns there, and threads run to it from every enemy it draws, until it bursts. |
+| Dark Star drags enemies to its own center instead of toward you | looks: the same burst, with a small black core left where it was; the threads run to that and not to you. |
+| Collapse leaves a hole at your feet for 4 seconds that draws every enemy within 8 meters toward it at 2 meters a second | looks: a deep hole stays open there, crumbs creep into it, and threads run to it from every enemy it draws. |
+| If Fall Inward drags at least 4 enemies, it is ready again at once, at most twice in a row | looks: one large eye opens on the sword above its guard, seen from both sides, and closes with the next use or when the skill would be ready anyway. |
+
+### Void Spear
+
+| Enchantment | What it changes |
+|---|---|
+| While Long Dark lasts, each hit on an enemy within 5 meters throws it 3 meters away from you. Each throw within 5 seconds of the last on the same enemy goes half as far | looks: at your hit three small arms come out of a dark stain under the enemy and fling it outward. |
+| Lance of Nothing turns at its end and comes back to you, striking everything again and still counting the enemies it has struck | looks: at its end the tear turns over and runs back to you, opening at every enemy again. |
+| While your Axis stands, each Lance of Nothing also goes out from it, in the direction you aim, for 50% of its damage | looks: a second dark line runs out of the standing spear at the same moment as yours. |
+| Use Axis again while the spear stands to pull it back to your hand: every enemy within 8 meters of it is dragged along to you and struck for 150% weapon damage, and the pull ends. A Boss is struck, not dragged | looks: the column falls off the spear, which flies back to your hand, and threads run from it to everyone it drags. |
+| Vanishing Point drags the enemies it strikes to where you arrive, not to where you left | looks: the threads run to the place where you appear, and the violet point opens there. |
+| When the enemy Anchor holds dies, the spear flies on to the nearest enemy within 8 meters and holds it for 2 seconds, up to 3 more times | looks: the spear tears itself out of the dead enemy and flies on; its arms wrap the next one. |
+| Anchor takes hold of the farthest enemy within 14 meters instead of the first, passing over the others | looks: the same throw. It passes the others and grips the farthest one. |
 
 ## Void
 
@@ -1565,7 +1602,9 @@ For every weapon.
 
 Approved by the owner on 2026-12-23 ("Yes, all six", to the page with these 59 lines and to three questions). Each line says
 what the enchantment adds to the picture of its skill. The rules above hold here too. None of them can drop before its look is in
-the game: since 2027-01-01 the 24 of the Fist, the Whip, the Staff and the aura do, and the 35 of the other weapons wait. **●** marks the one of each of the 41 skills that is drawn first.
+the game: since 2027-01-01 the 24 of the Fist, the Whip, the Staff and the aura do. The looks of the Greatsword's 8 are built, and they drop from the change on that takes their mark off; the 27 of the other weapons wait. **●** marks the one of each of the 41 skills that is drawn first.
+
+The looks of the Dagger's 7 and of the Spear's 7 are built too (2027-01-01). They drop from the change on that takes their mark off.
 
 **The owner's answers:** all 59 lines as written; Rip Away leaves a dark hole in the enemy's face for 3 seconds, of black slime
 and without blood, which shows which enemy is maddened; small eyes show that Fall Inward and Trade Places can be used again.

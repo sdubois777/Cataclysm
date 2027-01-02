@@ -10,6 +10,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmSiegeCommanderCharacter.h"
 #include "Containers/Ticker.h"
@@ -62,10 +63,11 @@ namespace CataclysmCommanderFightFilmFile
 	const TCHAR* const AmongHisMen = TEXT("among");
 
 	const FScene Scenes[] = {
-		{AmongHisMen, FCommander::NoOrder, 2.0f, 900.0, 0.0},
-		{TEXT("signal"), FCommander::SignalShotAbility, 5.5f, 900.0, 0.0},
-		{TEXT("forward"), FCommander::ForwardAbility, 9.0f, 1000.0, 0.0},
-		{TEXT("pistol"), FCommander::PistolAbility, 5.5f, 700.0, 150.0},
+		// WITHIN 6 M HE IS SEEN WHOLE: the camera shows the floor 9.2 m ahead, but his head 3 m less. At 9 m the first film showed his feet.
+		{AmongHisMen, FCommander::NoOrder, 2.0f, 520.0, 0.0},
+		{TEXT("signal"), FCommander::SignalShotAbility, 5.5f, 560.0, 0.0},
+		{TEXT("forward"), FCommander::ForwardAbility, 9.0f, 640.0, 0.0},
+		{TEXT("pistol"), FCommander::PistolAbility, 5.5f, 580.0, 150.0},
 		{TEXT("kick"), FCommander::KickAbility, 4.5f, 200.0, 0.0},
 		{TEXT("weapon"), FCommander::GreatWeaponAbility, 13.0f, 600.0, 0.0, true},
 		{TEXT("fight"), FCommander::AnyOrder, FightSeconds, 1400.0, 0.0},
@@ -104,6 +106,16 @@ namespace CataclysmCommanderFightFilmFile
 		if (UAbilitySystemComponent* const Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Who))
 		{
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Share * Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		}
+	}
+
+	/** MORE HEALTH THAN ANY ONE BLOW TAKES, and always full: with its own 510 one arrow killed the figure on 2027-01-01 and the film ended after two scenes. */
+	void KeepAlive(AActor& Who)
+	{
+		if (UAbilitySystemComponent* const Its = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Who))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1.0e7f);
+			Hold(Who, 1.0f);
 		}
 	}
 
@@ -236,7 +248,12 @@ namespace CataclysmCommanderFightFilmFile
 			return true;
 		}
 		HideTheInterface(*World);
-		Hold(*Player, 1.0f);
+		KeepAlive(*Player);
+		// NOBODY CALLS AN ARENA HERE: on 2027-01-01 one of his soldiers drew War's 1 On 1, and its ring stood round the figure in every picture.
+		for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+		{
+			It->ModifierRows.Remove(FName(UCataclysmEnemyModifiers::OneOnOneRow));
+		}
 #if WITH_EDITOR
 		const bool bShadersLeft = GShaderCompilingManager && GShaderCompilingManager->GetNumRemainingJobs() > 0;
 #else

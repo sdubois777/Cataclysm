@@ -516,6 +516,32 @@ public:
 	static constexpr float FightCameraGlideSeconds = 1.0f;
 
 	/**
+	 * While `Fight` lasts the camera looks at a point beside the player, toward it: at most `MostCm` from the player and never
+	 * farther than `MostShareOfTheWay` of the way to it, so a player at its feet stands in the middle of the picture again. It
+	 * gets there and back within `LookTowardSeconds`. The Void Nexus, 2027-01-01: aimed at the player, the camera cut it off
+	 * above its eyes. ONLY THE PICTURE MOVES: the camera's end is set aside, and the player's place, the camera's distance and
+	 * its angle are what they were, so whatever reads the cursor's place on the floor reads it as before. Asked again for the
+	 * same fight with the same numbers it does nothing.
+	 */
+	void BeginLookingToward(const AActor* Fight, float MostCm, float MostShareOfTheWay);
+
+	/** That fight no longer draws the camera: back to the player within `LookTowardSeconds`. Another fight's call does nothing. */
+	void EndLookingToward(const AActor* Fight);
+
+	/** Where the camera looks this moment, from the player, in the world's centimetres; nought when it looks at the player. */
+	FVector CameraLooksBeside() const { return LooksBesideNow; }
+
+	/**
+	 * WHERE THE PLAYER IS SEEN, which is where the camera's boom begins: where the character stands, and in a leap the place the boom has
+	 * glided to, because the character stands at the landing place from the leap's first moment (`FlyTheBodyHereFrom`). The camera's look
+	 * is measured from here and not from the character, or it jumps when a leap begins.
+	 */
+	FVector IsSeenAt() const;
+
+	/** The way there and back, the coordinator's number of 2027-01-01. */
+	static constexpr float LookTowardSeconds = 0.6f;
+
+	/**
 	 * How long the player lies dead before coming back, in seconds.
 	 *
 	 * A JUDGEMENT, AND LABELLED AS ONE. No design document describes the moment
@@ -828,10 +854,11 @@ public:
 	 * its table's scale, and empties a hand that holds nothing. A worn base with no row in `DT_WeaponMeshes` is warned
 	 * about and draws nothing. `OutRightBase` and `OutLeftBase` are the item base each hand draws, none for an empty
 	 * hand: the art-free answer to what is in a hand, since without the weapons pack every mesh is null.
+	 * Each is drawn as well kept as its item is good, unless `bAsMade`: an enemy's weapon is as it was made, whatever item it is made from.
 	 */
 	static void DrawWeaponsInHands(const UCataclysmEquipmentComponent* FromEquipment,
 								   UStaticMeshComponent* RightHand, UStaticMeshComponent* LeftHand,
-								   FName& OutRightBase, FName& OutLeftBase);
+								   FName& OutRightBase, FName& OutLeftBase, bool bAsMade = false);
 
 	//~ The player's swing, shared with the creatures that copy a player. Issue #2811.
 	//
@@ -1572,6 +1599,19 @@ private:
 	FVector FliesFrom = FVector::ZeroVector;
 	FVector BodyRestsAt = FVector::ZeroVector;
 	FVector BoomRestsAt = FVector::ZeroVector;
+
+	/** Moves the camera's end toward the point beside the player or back; whether it has to be asked again next frame. */
+	bool StepLookingToward(float DeltaSeconds);
+
+	/** The fight the camera looks toward, how far at most, and how much of the way to it at most. */
+	TWeakObjectPtr<const AActor> LooksToward;
+	float LooksTowardMostCm = 0.0f;
+	float LooksTowardMostShare = 0.0f;
+	/** How far it is on its way there: 0 at the player, 1 at the point. */
+	float LooksTowardShare = 0.0f;
+	/** The point it was last asked for, kept while it goes back, and where it looks now. Both from the player. */
+	FVector LooksBesideWanted = FVector::ZeroVector;
+	FVector LooksBesideNow = FVector::ZeroVector;
 	float FliesForSeconds = 0.0f;
 	float FliesHighestCm = 0.0f;
 	FVector FliesInABow = FVector::ZeroVector;

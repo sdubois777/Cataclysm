@@ -3,6 +3,7 @@
 #include "Items/CataclysmWhipRope.h"
 
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CataclysmDataRows.h"
@@ -545,6 +546,11 @@ void UCataclysmWhipRopeComponent::Dress(UStaticMeshComponent& Hand, FName WornBa
 		{
 			Whip->AddTickPrerequisiteComponent(Body);
 		}
+	}
+	// AS WELL KEPT AS THE COIL, which the hand was told before this.
+	if (Whip)
+	{
+		CataclysmPlayerFigure::KeptLike(*Whip, Hand);
 	}
 	// NOT DRAWN AND STILL THERE. Hidden, it would count as no weapon in the hand for every skill that asks.
 	Hand.SetRenderInMainPass(!bRope);

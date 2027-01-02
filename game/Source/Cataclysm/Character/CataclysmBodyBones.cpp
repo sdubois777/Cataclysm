@@ -14,10 +14,11 @@ namespace CataclysmBodyBonesFile
 	 * Splinterer's; the Watcher's and the Angler's; the Gorge's, whose body is a front and a back between four arms. The
 	 * Splinterer goes on three pairs of arms, of which the last is its feet and the first its hands; its `upperarm_bl` is raised.
 	 * Then the Unburied's, which ends at its waist, and the Walking Grave's: a hill has a low, a middle and a top, and its hands are the two that tear.
+	 * The Void Nexus has no legs: its trunk's lowest joint stands for its hips.
 	 */
 	const TCHAR* const ChestNames[] = {TEXT("spine_03"), TEXT("spine_3"), TEXT("chest"), TEXT("spine_02"), TEXT("front"), TEXT("top")};
 	const TCHAR* const WaistNames[] = {TEXT("spine_01"), TEXT("spine_1"), TEXT("waist"), TEXT("mid")};
-	const TCHAR* const HipsNames[] = {TEXT("pelvis"), TEXT("back"), TEXT("back_3"), TEXT("guts_1"), TEXT("low")};
+	const TCHAR* const HipsNames[] = {TEXT("pelvis"), TEXT("back"), TEXT("back_3"), TEXT("guts_1"), TEXT("low"), TEXT("trunk_1")};
 	const TCHAR* const NeckNames[] = {TEXT("neck_01"), TEXT("neck"), TEXT("neck_1")};
 	const TCHAR* const HeadNames[] = {TEXT("head")};
 	const TCHAR* const ThighNames[] = {TEXT("thigh_*"), TEXT("upperarm_*2"), TEXT("upperarm_b*")};

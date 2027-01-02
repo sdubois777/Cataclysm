@@ -37,7 +37,28 @@ enum class ECataclysmVoidForm : uint8
 	Fold,
 	/** A round piece of floor that turns over like a page. It shows the floor that is there, and its black underside. */
 	Page,
+	/** A heavy, lumpy ball of wet slime: the Greatsword's Dark Star, and the drop its user falls as. */
+	Clot,
+	/** THE FLOOR ITSELF as a cloth that is drawn into folds toward one place (Collapse) or dips under what lands on it (Fall Inward). It moves the picture of the
+	 *  floor and of nothing that stands on it. */
+	Cloth,
+	/** An eye in the steel of a blade: it lies in the flat, its corners along the blade (`LiesAlong`), and nothing hangs from it. `LengthCm` is how long it is along the blade and
+	 *  `SizeCm` how wide across; `At` is the middle of the steel, and `Bend` where it looks: toward the point at 1, toward the hand at -1, about it at 0. */
+	BladeEye,
 	Count
+};
+
+/** What a clot does. Its material reads the same numbers (`CLOT` in `tools/void_staff_texts.py`). */
+enum class ECataclysmVoidClot : uint8
+{
+	/** It grows out of nothing and stays until it is ended. */
+	Stays,
+	/** It swells from `LengthCm` to `SizeCm`, the violet inside it comes through its skin, and it is gone. */
+	Bursts,
+	/** It was there already, so it does not grow. */
+	IsThere,
+	/** It is a drop, drawn out behind and above, and closes over whoever is in it. */
+	Drops
 };
 
 /** One form at one place. Everything it can be told, so that a skill, an enchantment, a trap and a gadget all ask in the same way. */
@@ -60,6 +81,9 @@ struct FCataclysmVoidFormAsk
 	/** How long an arm or a tear is, how high the body with shards is, how deep a hole is (0 is flat and
 	 *  dark), how deep a mouth is, how high a sack's walls, how far from the hole the stones begin. Threads and a fold take the way between their two places. */
 	float LengthCm = 200.0f;
+
+	/** ANOTHER SKIN in place of the form's own: the path of a material that reads the same numbers (`tools/generate_void_dagger.py`). Null takes the form's own. */
+	const TCHAR* OtherSkin = nullptr;
 
 	/** From its first moment to its last. A mouth snaps shut 0.4 to 0.26 seconds before its end. NOUGHT STAYS UNTIL `Close`. */
 	float Seconds = 0.0f;
@@ -95,6 +119,18 @@ struct FCataclysmVoidFormAsk
 
 	/** FOR A MOUTH THAT LIES IN THE FLOOR: it looks straight up, and `LengthCm` is how high its lips stand over the floor. */
 	bool bLooksUp = false;
+
+	/** FOR AN EYE IN A BLADE: the way its wide axis lies. It looks out of the flat, exactly at `Toward`. */
+	FVector LiesAlong = FVector::ZeroVector;
+
+	/** FOR A CLOT. */
+	ECataclysmVoidClot Clot = ECataclysmVoidClot::Stays;
+
+	/** FOR A CLOTH: it dips as something heavy lands on it. Else it is drawn to its middle from its edge, and the light goes out as the folds run in. */
+	bool bDips = false;
+
+	/** FOR A LENS: it only bends what is behind it, round a clot, and draws no disc of dust. `LengthCm` is how wide the clot is. */
+	bool bBendsAlone = false;
 
 	/** FOR A PAGE: it is the dark place it leaves and not the page. */
 	bool bBed = false;
@@ -157,6 +193,13 @@ struct CATACLYSM_API FCataclysmVoidForms
 	 * @param Holds  what they move with, a struck enemy or a hand for example; without it they stay where they are
 	 */
 	static ACataclysmModelLook* Show(const AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, const FCataclysmModelHold& Holds = {});
+
+	/** Out of the floor round `At`, for a form that is wide and lies on it: read once at four places so far from it. A side on which the floor does not rise or fall evenly (a
+	 *  step, a trench) says nothing, and of two that differ the flatter one counts. Straight up where there is no floor. */
+	static FVector FloorFaces(const UWorld& World, const FVector& At, double FarCm);
+	/** THE CLOTH IS DRAWN UNDER EVERYTHING ELSE THAT IS SEE-THROUGH, the flames and the smoke of burning ground and the low fog too: it lays the picture of the floor over the floor, and in
+	 *  that picture there is nothing see-through. */
+	static constexpr int32 ClothOrder = -14;
 
 	/** The files these forms are drawn with, for `FCataclysmReadyAssets`; none for a form that is not built. */
 	static TArray<FString> FilesOf(TConstArrayView<ECataclysmVoidForm> Forms);

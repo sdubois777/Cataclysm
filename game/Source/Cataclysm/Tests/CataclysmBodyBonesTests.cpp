@@ -84,6 +84,11 @@ bool FCataclysmBodyBonesOwnBodiesTest::RunTest(const FString& Parameters)
 		{
 			continue;
 		}
+		// NOR IS A COAT THAT HANGS ON A BODY: the Siege Commander's has a chest and hips and no feet (2027-01-02).
+		if (Name.EndsWith(TEXT("_Coat")))
+		{
+			continue;
+		}
 		// NOR IS WHAT AN ATTACK SHOWS (2026-12-30). That no creature wears one of these the next test asks.
 		if (Things.Contains(File.GetObjectPathString()))
 		{

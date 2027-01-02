@@ -415,6 +415,7 @@ namespace CataclysmPlayerFigure
 			Part->SetLeaderPoseComponent(&Body);
 			Part->bUseBoundsFromLeaderPoseComponent = true;
 			Part->SetCastShadow(Body.CastShadow);
+			Part->SetReceivesDecals(false); // As every body: `ACataclysmCharacterBase::TakeNoDecals`.
 			Part->RegisterComponent();
 			return Part;
 		}
@@ -656,15 +657,6 @@ namespace CataclysmPlayerFigure
 			return true;
 		}
 
-		/** Tells a mesh its condition, and the engine only where that is another than before. */
-		void KeptAs(UPrimitiveComponent& Mesh, const float Condition)
-		{
-			if (!FMath::IsNearlyEqual(ConditionOf(Mesh), Condition, 1.0e-4f))
-			{
-				Mesh.SetCustomPrimitiveDataFloat(ConditionIndex, 1.0f + FMath::Clamp(Condition, 0.0f, 1.0f));
-			}
-		}
-
 		/** Whether a material is one a row covers skin in. */
 		bool IsACover(const UMaterialInterface* const Material)
 		{
@@ -861,6 +853,7 @@ namespace CataclysmPlayerFigure
 			Made->SetGenerateOverlapEvents(false);
 			Made->SetCanEverAffectNavigation(false);
 			Made->SetCastShadow(bCastsShadow);
+			Made->SetReceivesDecals(false);
 			Made->SetSkeletalMeshAsset(Like.GetSkeletalMeshAsset());
 			// WEIGHT, MUSCLE AND WHOSE FACE A HAIR LIES ON: what `Dress` set on the one it copies, by name.
 			for (const TPair<FName, float>& Morph : Like.GetMorphTargetCurves())
@@ -971,11 +964,9 @@ namespace CataclysmPlayerFigure
 		case ECataclysmRarity::Everyday:
 			return 0.0f;
 		case ECataclysmRarity::Quality:
-			return 0.25f;
+			return 0.2f;
 		case ECataclysmRarity::Superb:
-			return 0.5f;
-		case ECataclysmRarity::Masterful:
-			return 0.8f;
+			return 0.67f;
 		default:
 			return 1.0f;
 		}
@@ -997,7 +988,7 @@ namespace CataclysmPlayerFigure
 	void MakeOfCondition(FCataclysmItem& Item, const float Condition)
 	{
 		ECataclysmRarity Nearest = ECataclysmRarity::Everyday;
-		for (const ECataclysmRarity Quality : {ECataclysmRarity::Quality, ECataclysmRarity::Superb, ECataclysmRarity::Masterful, ECataclysmRarity::Legendary})
+		for (const ECataclysmRarity Quality : {ECataclysmRarity::Quality, ECataclysmRarity::Superb, ECataclysmRarity::Masterful})
 		{
 			if (FMath::Abs(ConditionFor(Quality) - Condition) < FMath::Abs(ConditionFor(Nearest) - Condition))
 			{
@@ -1029,8 +1020,40 @@ namespace CataclysmPlayerFigure
 		return Told.IsValidIndex(ConditionIndex) && Told[ConditionIndex] >= 1.0f ? Told[ConditionIndex] - 1.0f : AsMade;
 	}
 
+	void KeptAs(UPrimitiveComponent& Mesh, const float Condition)
+	{
+		if (!FMath::IsNearlyEqual(ConditionOf(Mesh), Condition, 1.0e-4f))
+		{
+			Mesh.SetCustomPrimitiveDataFloat(ConditionIndex, 1.0f + FMath::Clamp(Condition, 0.0f, 1.0f));
+		}
+	}
+
+	void KeptLike(UPrimitiveComponent& Copy, const UPrimitiveComponent& Like)
+	{
+		KeptAs(Copy, ConditionOf(Like));
+	}
+
+	/** What is in its hands and drawn there: not a whip's stiff coil, whose rope is drawn in its place, and not a swing's band of 3.7 m. */
+	static bool IsInItsHands(const UStaticMeshComponent* const One, const USkeletalMeshComponent& Body)
+	{
+		return One && One->GetStaticMesh() && One->GetAttachParent() == &Body && One->IsVisible() && One->bRenderInMainPass
+			&& !One->IsA<UCataclysmSwingBandComponent>();
+	}
+
 	void KeepLike(const AActor& Owner, const USkeletalMeshComponent& Body, const AActor& LikesOwner, const USkeletalMeshComponent& Like)
 	{
+		const TInlineComponentArray<UStaticMeshComponent*> Holds(&Owner);
+		const TInlineComponentArray<UStaticMeshComponent*> TheyHold(&LikesOwner);
+		for (UStaticMeshComponent* const One : Holds)
+		{
+			for (const UStaticMeshComponent* const Theirs : TheyHold)
+			{
+				if (IsInItsHands(One, Body) && IsInItsHands(Theirs, Like) && One->GetAttachSocketName() == Theirs->GetAttachSocketName())
+				{
+					KeptLike(*One, *Theirs);
+				}
+			}
+		}
 		for (int32 Index = 0; Index < static_cast<int32>(EWornSlot::Count); ++Index)
 		{
 			const EWornSlot Slot = static_cast<EWornSlot>(Index);
@@ -1107,13 +1130,6 @@ namespace CataclysmPlayerFigure
 			}
 		}
 		return Cover;
-	}
-
-	/** What is in its hands and drawn there: not a whip's stiff coil, whose rope is drawn in its place, and not a swing's band of 3.7 m. */
-	static bool IsInItsHands(const UStaticMeshComponent* const One, const USkeletalMeshComponent& Body)
-	{
-		return One && One->GetStaticMesh() && One->GetAttachParent() == &Body && One->IsVisible() && One->bRenderInMainPass
-			&& !One->IsA<UCataclysmSwingBandComponent>();
 	}
 
 	TArray<FObjectKey> SeenAs(const AActor& Owner, USkeletalMeshComponent& Body)
@@ -1252,7 +1268,9 @@ namespace CataclysmPlayerFigure
 					Copied->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 					Copied->SetCanEverAffectNavigation(false);
 					Copied->SetCastShadow(As.bCastsShadow);
+					Copied->SetReceivesDecals(false);
 					Copied->RegisterComponent();
+					KeptLike(*Copied, *One);
 					for (int32 Place = 0; Place < Copied->GetNumMaterials(); ++Place)
 					{
 						Copied->SetMaterial(Place, Paint ? static_cast<UMaterialInterface*>(Paint) : One->GetMaterial(Place));

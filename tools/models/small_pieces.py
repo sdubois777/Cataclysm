@@ -65,53 +65,53 @@ def ring_signet():
     import ornament as orn
     from small_kit import hoop, lathe, mesh, noise, read, rope
 
-    strip = orn.band(9.0, 3.0, 11, axis=False)
+    strip = orn.band(16.2, 5.4, 11, axis=False)
     top = 5.35
 
     def shoulders(q):
         outer = np.clip(q["u"] / 0.25, 0, 1)
         d = np.abs(off_top(q["s"])) * math.pi * 4.3
         wide = np.abs(q["v"]).max(axis=1, keepdims=True)
-        across = (q["v"] / wide * 0.5 + 0.5) * 3.0
-        high, gold, ground = read(strip, np.where(off_top(q["s"]) > 0, d - 1.6, d - 1.2) * 1.05, across)
+        across = (q["v"] / wide * 0.5 + 0.5) * 5.4
+        high, gold, ground = read(strip, np.where(off_top(q["s"]) > 0, d - 1.6, d - 1.2) * 1.89, across)
         fade = np.clip((9.4 - d) / 0.5, 0, 1) * outer
-        return (high * 0.9) * fade + 0.03 * noise(q["p"], 1.2, 2), {"deep": ground * fade}
+        return (high * 0.62) * fade + 0.03 * noise(q["p"], 1.2, 2), {"deep": np.maximum(ground * fade, 0.55 * np.clip((np.abs(q["v"]) / wide - 0.80) / 0.1, 0, 1) * (d < 10))}
 
     hoop("hoop", "gold", 4.3, lambda s: 0.40 + 0.30 * np.exp(-(off_top(s) / 0.35) ** 2), lambda s: 0.85 + 1.75 * np.exp(-(np.abs(off_top(s)) / 0.40) ** 2.4), shoulders, power=4.5, sides=190)
     squash = (0.86, 1.0)
     lathe("bezel", "gold", [(0.1, 3.9), (2.0, 4.0), (2.7, 4.6), (3.35, 5.0), (3.45, top + 0.12), (3.3, top + 0.30), (3.02, top + 0.26), (2.96, top - 0.12), (0.1, top - 0.14)],
           squash=squash, sides=260, gap=0.04, detail=lambda q: (0.02 * noise(np.stack((q["r"] * np.cos(q["a"]), q["r"] * np.sin(q["a"]), q["z"]), -1), 0.7, 5), {}))
     a = np.linspace(0, TWO, 400, endpoint=False)
-    rope("cord", "gold", np.stack((3.50 * np.cos(a) * squash[0], 3.50 * np.sin(a), np.full(400, top - 0.10)), 1), 0.20, strands=2, pitch=0.62, closed=True, up=(0, 0, 1))
-    beads = np.stack((3.16 * np.cos(a[::8]) * squash[0], 3.16 * np.sin(a[::8]), np.full(50, top + 0.27)), 1)
+    rope("cord", "gold", np.stack((3.50 * np.cos(a) * squash[0], 3.50 * np.sin(a), np.full(400, top - 0.02)), 1), 0.13, strands=2, pitch=0.42, closed=True, up=(0, 0, 1))
+    beads = np.stack((3.17 * np.cos(a[::5]) * squash[0], 3.17 * np.sin(a[::5]), np.full(80, top + 0.27)), 1)
     for k, at in enumerate(beads):
-        lathe(f"bead {k}", "gold", [(0.0, -0.1), (0.11, -0.03), (0.12, 0.04), (0.07, 0.11), (0.0, 0.13)], at=at, sides=14, gap=0.03)
+        lathe(f"bead {k}", "gold", [(0.0, -0.1), (0.075, -0.03), (0.085, 0.03), (0.05, 0.08), (0.0, 0.09)], at=at, sides=14, gap=0.03)
     head = crests.beast(size=5.1, step=0.02)
     n = 330
     r = np.linspace(0, 1, n)
     x, y = np.outer(r, np.cos(np.linspace(0, TWO, 720, endpoint=False))) * 2.97 * squash[0], np.outer(r, np.sin(np.linspace(0, TWO, 720, endpoint=False))) * 2.97
     high, gold, ground = read(head, x + head.wide / 2, y + head.tall / 2 - 0.05)
     there = np.clip(high / 0.03, 0, 1)
-    z = top + 0.02 - 0.06 * there + 0.32 * high + 0.05 * (1 - r[:, None] ** 2)
+    z = top + 0.02 - 0.06 * there + 0.22 * high + 0.05 * (1 - r[:, None] ** 2)
     from small_kit import grid_faces
     mesh("stone", "onyx", np.stack((x, y, z), -1), grid_faces(n, 720, True), {"gold": there * (1 - 0.9 * ground), "deep": 0.8 * ground * there})
-    return 24, 52, 0
+    return 15, 52, 0
 
 
 def ring_loop():
     """WORKED: two thick strands of bronze round each other, a dark red stone held by four claws."""
     from small_kit import circle, lathe, rope, spline, stone, sweep
 
-    rope("hoop", "bronze", circle(4.1), 0.98, strands=2, pitch=3.7, closed=True, sides=40, tight=0.60, phase=0.7)
+    rope("hoop", "bronze", circle(4.1), 0.80, strands=2, pitch=3.0, closed=True, sides=40, tight=0.60, phase=0.7)
     top = 4.9
     lathe("cup", "bronze", [(0.05, top - 0.5), (1.2, top - 0.35), (1.8, top + 0.35), (2.20, top + 1.0), (2.24, top + 1.30), (2.08, top + 1.36), (1.95, top + 1.1), (0.05, top + 0.0)],
           sides=220, detail=lambda q: (0.05 * np.sin(q["a"] * 26) * np.clip(q["out"], 0, 1) * (q["z"] < top + 0.95), {}))
-    stone("garnet", "garnet", "round", (0, 0, top + 1.34), 2.05, (0, 0, 12), foil="foil red")
+    stone("garnet", "garnet", "round", (0, 0, top + 1.34), 2.05, (0, 0, 12), foil="foil red", leaf=0.72)
     for k in range(4):
         a = math.radians(45 + 90 * k)
         way = np.array((math.cos(a), math.sin(a), 0))
         line = spline([way * r + (0, 0, z) for r, z in ((1.25, top - 0.1), (1.95, top + 0.55), (2.28, top + 1.25), (2.05, top + 1.66), (1.55, top + 1.80))], 40)
-        sweep(f"claw {k}", "bronze", line, lambda s: 0.27 * (1 - 0.45 * s), lambda s: 0.36 * (1 - 0.5 * s ** 2), power=2.6, up=way)
+        sweep(f"claw {k}", "bronze", line, lambda s: 0.21 * (1 - 0.45 * s), lambda s: 0.25 * (1 - 0.5 * s ** 2), power=2.6, up=way)
     return 32, 38, 18
 
 
@@ -131,11 +131,11 @@ def ring_circle():
     top = 6.0
     for x, y in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                     # the posts begin on the hoop's shoulders and bend over the stone's corners
         line = spline([(2.35 * x, 0.45 * y, 3.45), (1.95 * x, 0.95 * y, 4.35), (1.70 * x, 1.55 * y, top - 0.7), (1.80 * x, 1.80 * y, top + 0.05), (1.60 * x, 1.60 * y, top + 0.45), (1.20 * x, 1.20 * y, top + 0.50)], 60)
-        sweep(f"post {x} {y}", "silver", line, lambda s: 0.30 - 0.09 * s, sides=24, gap=0.04)
+        sweep(f"post {x} {y}", "silver", line, lambda s: 0.22 - 0.07 * s, sides=24, gap=0.04)
     a = np.linspace(0, TWO, 300, endpoint=False)
     k = (np.abs(np.cos(a)) ** 9 + np.abs(np.sin(a)) ** 9) ** (-1 / 9)
     box = np.stack((np.cos(a) * k, np.sin(a) * k, np.zeros(300)), 1)
-    for z, r, thick in ((top - 0.18, 1.86, 0.20), (top - 0.95, 1.52, 0.17)):
+    for z, r, thick in ((top - 0.14, 1.88, 0.12), (top - 0.95, 1.55, 0.11)):
         sweep(f"rail {z}", "silver", box * (r, r, 1) + (0, 0, z), thick, thick * 1.5, closed=True, sides=24, power=3, up=(0, 0, 1))
     lathe("seat", "silver", [(0.02, 3.8), (1.5, 3.9), (1.25, top - 1.7), (1.55, top - 1.0), (0.9, top - 0.75), (0.02, top - 0.7)], sides=120, detail=lambda q: (0.06 * np.cos(12 * q["a"]) * (q["r"] > 1.0), {}))
     stone("sapphire", "sapphire", "square", (0, 0, top + 0.10), 1.98, foil="foil blue", leaf=0.74)
@@ -288,17 +288,17 @@ def necklace_amulet():
     import ornament as orn
     from small_kit import lathe, noise, rope, stone, sweep
 
-    strip = orn.band(24.0, 3.1, 21)
+    strip = orn.band(40.0, 5.1, 21)
     for layer in (strip.h, strip.gold, strip.ground):                     # its two ends run into each other
         layer[:, -20:] = layer[:, :20][:, ::-1]
 
     def face(r, a, x, y):
         high, gold, ground = filigreed(strip, r, a, 2.12, 3.62)
-        return 0.30 + 0.95 * high + 0.02 * noise(np.stack((x, y, 0 * x), -1), 0.9, 3) - 0.10 * (r / 3.7) ** 4, {"deep": ground}
+        return 0.30 + 0.85 * high + 0.02 * noise(np.stack((x, y, 0 * x), -1), 0.9, 3) - 0.10 * (r / 3.7) ** 4, {"deep": ground}
 
     disc("face", "silver", 3.66, face, rows=300, around=1500)
     lathe("rim", "silver", [(3.40, -0.35), (3.75, -0.40), (3.98, -0.15), (3.98, 0.20), (3.80, 0.36), (3.60, 0.30)], turn=(90, 0, 0), sides=240)
-    rope("edge", "silver", round_line(3.86, (0, -0.33, 0)), 0.17, strands=2, pitch=0.55, closed=True)
+    rope("edge", "silver", round_line(3.86, (0, -0.33, 0)), 0.10, strands=2, pitch=0.33, closed=True)
     for k in range(8):
         a = TWO * k / 8 + TWO / 16
         at = (4.08 * math.cos(a), 0.0, 4.08 * math.sin(a))
@@ -306,11 +306,11 @@ def necklace_amulet():
         lathe(f"round's bead {k}", "gold", [(0.02, 0.3), (0.24, 0.32), (0.22, 0.5), (0.02, 0.62)], at=at, turn=(90, 0, 0), sides=30)
     lathe("setting", "silver", [(1.4, 0.2), (2.10, 0.3), (2.16, 0.62), (2.00, 0.80), (1.86, 0.68), (1.74, 0.4)], turn=(90, 0, 0), sides=140,
           detail=lambda q: (0.05 * np.cos(q["a"] * 28) * (q["r"] > 1.98), {}))
-    stone("sapphire", "blue dome", "dome", (0, -0.50, 0), 1.88, (90, 0, 0), foil="foil blue", leaf=0.96)
+    stone("lapis", "lapis", "dome", (0, -0.50, 0), 1.88, (90, 0, 0))
     eye = (0, 0.0, 4.95)
     sweep("eye", "silver", round_line(0.55, eye, (90, 0, 0)), 0.17, closed=True, sides=20)
     lathe("eye's foot", "silver", [(0.02, 3.7), (0.55, 3.9), (0.34, 4.25), (0.45, 4.5), (0.02, 4.6)], sides=40)
-    hung("silver", (-0.35, 0.05, 5.35), (0.35, 0.05, 5.35), 7.7, 3.4, 5, long=0.86, wide=0.60, wire=0.105)
+    hung("silver", (-0.35, 0.05, 5.35), (0.35, 0.05, 5.35), 7.7, 3.4, 5, long=0.84, wide=0.58, wire=0.088)
     return 16, 8, 14
 
 
@@ -386,11 +386,10 @@ def necklace_torc():
 
     def grown_dark(q):
         spots = np.clip(noise(q["p"], 0.9, 3) + 0.6 * noise(q["p"], 0.3, 4) - 0.15, 0, 0.8)
-        chased = notch(q["run"] % 0.62, 0.31, 0.05) * np.clip(np.cos(3 * q["a"]), 0, 1)      # short strokes of the chisel along each rope
-        return -0.05 * chased + 0.02 * noise(q["p"], 0.7, 6), {"deep": np.maximum(spots, 0.7 * chased)}
+        wires = np.abs(np.sin(3.5 * q["a"] - q["run"] * 2.6))                                       # each strand is seven wires twisted, 1 to 2 mm thick
+        return 0.045 * wires ** 0.6 - 0.03 + 0.012 * noise(q["p"], 0.7, 6), {"deep": np.maximum(0.6 * spots, np.clip(0.9 - 2.2 * wires, 0, 1))}
 
-    rope("ring", "gold", ring, lambda s: 0.62 + 0.26 * np.sin(math.pi * s) ** 0.8, strands=3, pitch=3.0, sides=60, tight=0.55, detail=grown_dark)
-    rope("wires", "iron", ring, lambda s: 0.70 + 0.27 * np.sin(math.pi * s) ** 0.8, strands=3, pitch=3.0, sides=14, tight=0.13, phase=1.05)
+    rope("ring", "gold", ring, lambda s: 0.58 + 0.20 * np.sin(math.pi * s) ** 0.8, strands=7, pitch=5.2, sides=84, gap=0.03, tight=0.315, detail=grown_dark)
     line = even(ring, 0.05)
     along, _, _ = frames(line)
     for n, (k, way) in enumerate(((12, -1), (len(line) - 13, 1))):
@@ -411,7 +410,7 @@ def necklace_locket():
     from small_kit import lathe, noise, rope, sweep, turned
 
     squash, big = (0.80, 1.0), 3.9
-    strip = orn.band(20.0, 3.0, 33)
+    strip = orn.band(34.0, 5.1, 33)
     for layer in (strip.h, strip.gold, strip.ground):
         layer[:, -20:] = layer[:, :20][:, ::-1]
     lathe("back", "silver", [(0.02, -0.95), (2.0, -0.85), (3.3, -0.5), (big, 0.0), (big - 0.02, 0.16), (big - 0.42, 0.18), (big - 0.52, 0.02), (big - 0.62, -0.1)], turn=(90, 0, 0), squash=squash, sides=240)
@@ -420,7 +419,7 @@ def necklace_locket():
         return -0.12 - 0.42 * (1 - (r / 3.4) ** 2) + 0.03 * noise(np.stack((x, y, 0 * x), -1), 0.8, 2), {}
 
     disc("pearl", "pearl", 3.36, inside, squash, rows=120, around=400)
-    rope("lip", "gold", round_line(big - 0.45, (0, -0.18, 0), squash=squash), 0.11, strands=2, pitch=0.36, closed=True)
+    rope("lip", "gold", round_line(big - 0.45, (0, -0.18, 0), squash=squash), 0.075, strands=2, pitch=0.25, closed=True)
     a = np.radians(-62)                                                   # the lid turns about its left edge
     hinge = np.array((-big * squash[0] - 0.12, -0.28, 0))
 
@@ -437,7 +436,7 @@ def necklace_locket():
             heart = np.maximum(heart, 0.24 * np.sqrt(np.clip(1 - ((along - 0.82) / 0.58) ** 2 - (across / 0.27) ** 2, 0, 1)))
         heart = np.maximum(heart, 0.34 * np.sqrt(np.clip(1 - (r / 0.34) ** 2, 0, 1)))
         dome = 0.62 * (1 - (r / big) ** 2)
-        return dome + np.where(r > 1.62, high, heart), {"deep": np.maximum(ground, ((r < 1.55) & (heart < 0.03)) * 0.9), "gold": (heart > 0.03) * 1.0}
+        return dome + np.where(r > 1.62, 0.65 * high, heart), {"deep": np.maximum(ground, ((r < 1.55) & (heart < 0.03)) * 0.9), "gold": (heart > 0.03) * 1.0}
 
     from small_kit import grid_faces, mesh
     r, t = np.meshgrid(np.linspace(0, big, 300), np.linspace(0, TWO, 1500, endpoint=False), indexing="ij")
@@ -446,11 +445,11 @@ def necklace_locket():
     mesh("lid", "silver", lid(turned(np.stack((x * squash[0], y * squash[1], high), -1).reshape(-1, 3), 90)), grid_faces(300, 1500, True), masks)
     mesh("lid's inside", "pearl", lid(turned(np.stack((x * squash[0], y * squash[1], 0.45 * (1 - (r / big) ** 2) - 0.12), -1)[::6, ::6].reshape(-1, 3), 90)), grid_faces(50, 250, True))
     sweep("lid's edge", "silver", lid(round_line(big, (0, 0, 0), squash=squash)), 0.20, 0.17, closed=True, sides=20)
-    rope("lid's cord", "gold", lid(round_line(big - 0.16, (0, -0.20, 0), squash=squash)), 0.11, strands=2, pitch=0.36, closed=True)
+    rope("lid's cord", "gold", lid(round_line(big - 0.16, (0, -0.20, 0), squash=squash)), 0.075, strands=2, pitch=0.25, closed=True)
     for z in (-0.9, 0.0, 0.9):
         sweep(f"hinge {z}", "silver", [hinge + (0, 0, z - 0.4), hinge + (0, 0, z + 0.4)], 0.24, sides=24, power=2.5)
     sweep("eye", "silver", round_line(0.52, (0, 0.05, 4.5), (90, 0, 0)), 0.16, closed=True, sides=20)
-    hung("silver", (-0.3, 0.05, 4.85), (0.3, 0.05, 4.85), 7.0, 3.2, 8, long=0.86, wide=0.60, wire=0.105)
+    hung("silver", (-0.3, 0.05, 4.85), (0.3, 0.05, 4.85), 7.0, 3.2, 8, long=0.84, wide=0.58, wire=0.088)
     return -6, 8, 12
 
 
@@ -571,7 +570,7 @@ def relic_idol():
         lost = noise(p, 0.5, 3) > -0.35
         return {"gold": np.maximum(eyes, groove * lost)}
 
-    carved("idol", "black stone", f, masks, rough=((1.4, 0.05), (0.35, 0.022)))
+    carved("idol", "black stone", f, masks, rough=((1.4, 0.05), (0.35, 0.022), (0.11, 0.007)))
     return 24, 10, 0
 
 
@@ -655,7 +654,7 @@ def relic_reliquary():
         return mesh(name, look, p.reshape(-1, 3), faces, {k: np.broadcast_to(v, x.shape).ravel() for k, v in masks.items()})
 
     X, Y, Z = np.eye(3)
-    box("foot", "gold", (-3.35, 3.35), (-2.35, 2.35), (0.35, 0.70), 0.10)
+    box("foot", "black steel", (-3.35, 3.35), (-2.35, 2.35), (0.35, 0.70), 0.10)
     box("step", "iron", (-3.15, 3.15), (-2.15, 2.15), (0.70, 1.05), 0.06)
     box("step above", "gold", (-3.0, 3.0), (-2.0, 2.0), (1.05, 1.35), 0.10)
     for x in (-1, 1):
@@ -684,27 +683,27 @@ def relic_reliquary():
         w, h = 2 * deep, high - low
         edge = np.minimum(np.minimum(x, w - x), np.minimum(y, h - y))
         cross = np.minimum(np.abs((x / w - 0.5) - (y / h - 0.5)), np.abs((x / w - 0.5) + (y / h - 0.5)))
-        band = np.clip((0.050 - cross) / 0.015, 0, 1)
+        band = np.clip((0.030 - cross) / 0.010, 0, 1)
         rose = np.clip((0.55 - np.hypot(x - w / 2, y - h / 2)) / 0.06, 0, 1) * (0.7 + 0.3 * np.cos(8 * np.arctan2(y - h / 2, x - w / 2)))
-        frame = np.clip((0.34 - edge) / 0.05, 0, 1)
+        frame = np.clip((0.22 - edge) / 0.04, 0, 1)
         gold = np.maximum(np.maximum(band, rose), frame)
         dots = np.exp(-((((x + 0.11 * (np.floor(y / 0.2) % 2)) % 0.22 - 0.11) ** 2 + (y % 0.2 - 0.1) ** 2) / 0.045**2)) * (gold < 0.1)      # the ground between is punched
         return 0.09 * np.maximum(band, frame) + 0.16 * rose - 0.05 * dots + 0.02 * noise(np.stack((x, y, 0 * x), -1), 1.0, 7), {"gold": gold, "deep": np.maximum(dots, 0.45) * (gold < 0.1)}
 
     panel("right", "black steel", (wide, -deep, low), Y, Z, 2 * deep, high - low, flank)
     panel("left", "black steel", (-wide, deep, low), -Y, Z, 2 * deep, high - low, flank)
-    box("inside", "wax", (-wide + 0.15, wide - 0.15), (deep - 0.35, deep - 0.05), (low, high), 0.02)
-    box("inside's floor", "wax", (-wide + 0.15, wide - 0.15), (-deep + 0.05, deep), (low, low + 0.62), 0.05)
+    box("inside", "velvet", (-wide + 0.15, wide - 0.15), (deep - 0.35, deep - 0.05), (low, high), 0.02)
+    box("inside's floor", "velvet", (-wide + 0.15, wide - 0.15), (-deep + 0.05, deep), (low, low + 0.62), 0.05)
     for x in (-1, 1):
-        box(f"inside {x}", "wax", ((-wide + 0.1, -half - 0.25) if x < 0 else (half + 0.25, wide - 0.1)), (-deep + 0.05, deep), (low, high), 0.02)
+        box(f"inside {x}", "velvet", ((-wide + 0.1, -half - 0.25) if x < 0 else (half + 0.25, wide - 0.1)), (-deep + 0.05, deep), (low, high), 0.02)
     t = np.linspace(0, 1, 60)
     r = half * 1.55
     reach = math.acos(0.55 / 1.55)
     left = np.vstack(([(-half, foot), (-half, spring)], np.stack((half * 0.55 - r * np.cos(reach * t), spring + r * np.sin(reach * t)), 1)[1:]))
     outline = np.vstack((left, (left * (-1, 1))[::-1][1:]))
     window = np.stack((outline[:, 0], np.full(len(outline), -deep - 0.08), outline[:, 1] + low), 1)
-    sweep("window's frame", "gold", np.vstack((window, window[:1])), 0.16, 0.18, sides=22, power=2.5, up=(0, -1, 0))
-    rope("window's cord", "gold", np.vstack((window, window[:1])) * (1.14, 1, 1) + (0, -0.02, 0.0) - np.outer(np.r_[outline[:, 1], outline[:1, 1]] < foot + 0.05, (0, 0, 0.2)), 0.10, strands=2, pitch=0.34)
+    sweep("window's frame", "gold", np.vstack((window, window[:1])), 0.10, 0.12, sides=22, power=2.5, up=(0, -1, 0))
+    rope("window's cord", "gold", np.vstack((window, window[:1])) * (1.14, 1, 1) + (0, -0.02, 0.0) - np.outer(np.r_[outline[:, 1], outline[:1, 1]] < foot + 0.05, (0, 0, 0.2)), 0.055, strands=2, pitch=0.19)
     inner = np.array([(x * 0.97, z) for x, z in outline])
     pane = np.stack((inner[:, 0], np.full(len(inner), -deep + 0.02), inner[:, 1] + low), 1)
     thick = np.vstack((pane, pane + (0, 0.12, 0), [pane.mean(0) - (0, 0.10, 0)], [pane.mean(0) + (0, 0.12, 0)]))        # a crystal ground a little round
@@ -713,8 +712,8 @@ def relic_reliquary():
     j = (k + 1) % n
     faces = np.vstack((np.stack((k, j, j + n, k + n), 1), np.stack((j, k, np.full(n, 2 * n), np.full(n, -1)), 1), np.stack((k + n, j + n, np.full(n, 2 * n + 1), np.full(n, -1)), 1)))
     mesh("pane", "pane", thick, faces, sharp=20)
-    real_bone("bone", (-0.22, -1.05, low + 0.80), (0.12, -0.95, low + 4.10), 2.1, 60, bones=("proximal.middle", "middle.middle", "distal.middle"))
-    sweep("bone's thread", "gold", np.stack((0.44 * np.cos(np.linspace(0, TWO * 4, 120)) - 0.12, -1.02 + 0.42 * np.sin(np.linspace(0, TWO * 4, 120)), low + 1.55 + np.linspace(0, 0.3, 120)), 1), 0.045, sides=10)
+    real_bone("bone", (-0.22, -1.25, low + 0.80), (0.12, -1.15, low + 4.10), 2.1, 60, bones=("proximal.middle", "middle.middle", "distal.middle"))
+    sweep("bone's thread", "gold", np.stack((0.44 * np.cos(np.linspace(0, TWO * 4, 120)) - 0.12, -1.22 + 0.42 * np.sin(np.linspace(0, TWO * 4, 120)), low + 1.55 + np.linspace(0, 0.3, 120)), 1), 0.045, sides=10)
     for x in (-1, 1):                                                      # the corner posts, turned
         for y in (-1, 1):
             if (x, y) == (-1, 1):
@@ -740,8 +739,8 @@ def relic_reliquary():
             inside = (y > base - h) & (far < 1.0) & (y <= base + 0.001)
             best = np.maximum(best, np.where(inside, 0.15 * (0.35 + 0.65 * (base - y) / h), 0))
         border = np.minimum(np.minimum(x, long - x), y)
-        gold = np.clip((0.30 - border) / 0.03, 0, 1)
-        return np.where(gold > 0.5, 0.17, best), {"gold": gold}
+        gold = np.clip((0.20 - border) / 0.03, 0, 1)
+        return np.where(gold > 0.5, 0.13, best), {"gold": gold}
 
     up_front, up_back = unit3((0, fall[1], fall[2])), unit3((0, -fall[1], fall[2]))
     panel("roof", "iron", (-long / 2, -deep - over, eave), X, up_front, long, slope, tiles)
@@ -751,10 +750,10 @@ def relic_reliquary():
         mesh(f"gable {x}", "black steel", g, np.array([(0, 1, 2)]), {"deep": 0.35})
         for y in (-1, 1):
             line = np.array([(x * (long / 2), y * (deep + over + 0.05), eave - 0.02), (x * (long / 2), 0, ridge + 0.05)])
-            rope(f"verge {x} {y}", "gold", line, 0.17, strands=2, pitch=0.55)
+            rope(f"verge {x} {y}", "gold", line, 0.10, strands=2, pitch=0.34)
         lathe(f"gable's rose {x}", "gold", [(0.02, 0.0), (0.62, 0.02), (0.66, 0.14), (0.42, 0.20), (0.30, 0.34), (0.02, 0.40)], at=(x * wide, 0, high + 1.05), turn=(0, 90 * x, 0), sides=60,
               detail=lambda q: (0.07 * np.cos(8 * q["a"]) * (q["r"] > 0.45), {}))
-    sweep("ridge", "gold", [(-long / 2 - 0.05, 0, ridge), (long / 2 + 0.05, 0, ridge)], 0.17, 0.17, power=3, sides=24)
+    sweep("ridge", "gold", [(-long / 2 - 0.05, 0, ridge), (long / 2 + 0.05, 0, ridge)], 0.12, 0.12, power=3, sides=24)
     count = 9
     for k in range(count):                                                 # the crest along the ridge: lilies and points by turns
         x = (k - (count - 1) / 2) * long / count
@@ -796,9 +795,7 @@ def relic_effigy():
         f.cut(Tube(ring, 0.17), 0.16)
         for k in (0, 1):
             t_ = np.linspace(0, TWO * 3, 160)
-            sweep(f"tie {at} {k}", "cord", np.array(at) + np.outer(np.cos(t_) * (r + 0.10), s) + np.outer(np.sin(t_) * (r + 0.10), (0, 1, 0)) + np.outer((t_ / TWO - 1.5) * 0.11 + 0.03 * k, t), 0.07, sides=12)
-            if k == 0:
-                continue
+            sweep(f"tie {at} {k}", "cord", np.array(at) + np.outer(np.cos(t_) * (r + 0.10), s) + np.outer(np.sin(t_) * (r + 0.10), (0, 1, 0)) + np.outer((t_ / TWO - 1.5) * 0.11 + 0.03 * k, t), 0.055, sides=12)
 
     def folded(p, away):
         lump = noise(p * (1, 1, 0.6), 0.5, 3)
@@ -809,11 +806,12 @@ def relic_effigy():
     rng = np.random.default_rng(8)
 
     def straw(name, at, way, count, long, spread, wide=0.42):
+        count = 2 * count
         t = unit3(way)
         s = np.cross(t, (0, 1.0, 0))
         a, r = rng.uniform(0, TWO, count), wide * np.sqrt(rng.random(count))
         roots = np.array(at) + np.outer(r * np.cos(a), s) + np.outer(r * np.sin(a), (0, 1, 0)) - t * 0.5
-        strands(name, "straw", roots, t + spread * (np.outer(np.cos(a) * r / wide, s) + np.outer(np.sin(a) * r / wide, (0, 1, 0))) + 0.1 * rng.normal(size=(count, 3)), long, 0.055, 3, 0.03, 0.05, sides=7)
+        strands(name, "straw", roots, t + spread * (np.outer(np.cos(a) * r / wide, s) + np.outer(np.sin(a) * r / wide, (0, 1, 0))) + 0.1 * rng.normal(size=(count, 3)), long, 0.036, 3, 0.03, 0.05, sides=7)
 
     straw("left hand", (-3.75, 0, 2.15), (-0.9, 0, 0.45), 90, 1.75, 0.50)
     straw("right hand", (3.8, 0, 0.65), (0.97, 0, -0.26), 90, 1.75, 0.50)
@@ -834,7 +832,7 @@ def relic_effigy():
              ((1.05, -0.4, 0.1), (1.9, -0.5, 0.15)), ((-1.1, -0.2, -0.7), (-1.9, -0.3, -0.2)), ((-1.55, -0.45, 1.9), (-0.5, -0.4, 1.5)), ((1.35, -0.4, -1.5), (1.7, -0.6, -0.4)))
     for k, (foot, way) in enumerate(nails):
         foot, way = np.array(foot), unit3(way)
-        nail(f"nail {k}", foot + way * (1.25 + 0.3 * math.sin(k * 2.7)), foot - way * 0.5, 0.105, 0.29, "iron", k, 0.06 * math.sin(k))
+        nail(f"nail {k}", foot + way * (1.25 + 0.3 * math.sin(k * 2.7)), foot - way * 0.5, 0.078, 0.215, "black steel", k, 0.06 * math.sin(k))
     return 10, 4, 0
 
 
@@ -992,17 +990,17 @@ def relic_codex():
             lathe(f"boss {sx} {sz}", "iron", [(0.02, -0.02), (0.44, 0.0), (0.42, 0.12), (0.30, 0.18), (0.24, 0.34), (0.02, 0.46)], at=(sx * (wide / 2 - 0.62), face - 0.13, tall / 2 + sz * (tall / 2 - 0.62)), turn=(90, 0, 0), sides=50)
     for z in (2.55, tall - 2.55):                                           # the clasps: a strap from behind, a plate and a hook of bronze on the lid
         sweep(f"strap {z}", "cord", [(wide / 2 - 0.1, -face + 0.12, z), (wide / 2 + 0.16, -face - 0.1, z), (wide / 2 + 0.16, face + 0.35, z), (wide / 2 + 0.12, face - 0.02, z)], 0.07, 0.42, 4, sides=40, up=(1, 0, 0.01))
-        sweep(f"clasp {z}", "bronze", [(wide / 2 + 0.22, face + 0.75, z), (wide / 2 + 0.22, face - 0.10, z), (wide / 2 - 0.05, face - 0.20, z), (wide / 2 - 1.15, face - 0.16, z)], 0.09, lambda s: 0.50 + 0.14 * np.cos(s * 14), 4, sides=50, up=(0.7, -0.7, 0.01), gap=0.03)
-        lathe(f"clasp's knob {z}", "bronze", [(0.02, 0.0), (0.26, 0.02), (0.22, 0.18), (0.02, 0.26)], at=(wide / 2 - 0.72, face - 0.24, z), turn=(90, 0, 0), sides=30)
+        sweep(f"clasp {z}", "iron", [(wide / 2 + 0.22, face + 0.75, z), (wide / 2 + 0.22, face - 0.10, z), (wide / 2 - 0.05, face - 0.20, z), (wide / 2 - 1.15, face - 0.16, z)], 0.09, lambda s: 0.50 + 0.14 * np.cos(s * 14), 4, sides=50, up=(0.7, -0.7, 0.01), gap=0.03)
+        lathe(f"clasp's knob {z}", "gold", [(0.02, 0.0), (0.26, 0.02), (0.22, 0.18), (0.02, 0.26)], at=(wide / 2 - 0.72, face - 0.24, z), turn=(90, 0, 0), sides=30)
     head = crests.beast(size=5.0, step=0.018)
     rows, cols = np.meshgrid(np.arange(0, head.tall, 0.018), np.arange(0, head.wide, 0.018), indexing="ij")
     high, gold, ground = read(head, cols, rows)
     x, z = cols - head.wide / 2, rows - head.tall / 2 + tall / 2 + 0.05
     faces = grid_faces(*rows.shape)
     keep = (high > 0.02).ravel()[faces].all(1)
-    mesh("crest", "gold", np.stack((x, face + 0.02 - 0.62 * high, z), -1).reshape(-1, 3), faces[keep], {"deep": ground.ravel()})
+    mesh("crest", "gold", np.stack((x, face + 0.02 - 0.62 * high, z), -1).reshape(-1, 3), faces[keep], {"deep": 0.35 * ground.ravel()})
     round_ = np.linspace(0, TWO, 300, endpoint=False)
-    rope("crest's ring", "gold", np.stack((2.05 * np.cos(round_), np.full(300, face - 0.05), tall / 2 + 2.05 * np.sin(round_)), 1), 0.11, strands=2, pitch=0.42, closed=True)
+    rope("crest's ring", "gold", np.stack((2.05 * np.cos(round_), np.full(300, face - 0.05), tall / 2 + 2.05 * np.sin(round_)), 1), 0.065, strands=2, pitch=0.24, closed=True)
     return -24, 7, 0
 
 
@@ -1010,6 +1008,10 @@ RECIPES = {"Ring_Band": ring_band, "Ring_Signet": ring_signet, "Ring_Loop": ring
            "Necklace_Amulet": necklace_amulet, "Necklace_Pendant": necklace_pendant, "Necklace_Torc": necklace_torc, "Necklace_Locket": necklace_locket,
            "Necklace_Talisman": necklace_talisman, "Necklace_Charm": necklace_charm, "Relic_Idol": relic_idol, "Relic_Fetish": relic_fetish,
            "Relic_Reliquary": relic_reliquary, "Relic_Effigy": relic_effigy, "Relic_Totem": relic_totem, "Relic_Codex": relic_codex}
+
+
+#: The centimetres of one unit of each recipe: a ring is 18 to 20 mm wide inside, a neck ring 15 cm, a pendant 4 to 7 cm high, a relic 15 to 25 cm.
+CM = {"Ring": 0.24, "Necklace": 0.60, "Necklace_Torc": 1.75, "Necklace_Talisman": 1.1, "Relic": 2.0}
 
 
 # pictures ------------------------------------------------------------------------------------------------------------
@@ -1020,6 +1022,7 @@ def take(folder, names, size=1024):
 
     for name in names or RECIPES:
         small_kit.fresh()
+        small_kit.SCALE[0] = CM.get(name, CM[name.split("_")[0]])
         try:
             view = RECIPES[name]()
         except Exception:                                                # the others are still taken

@@ -10,4 +10,5 @@ namespace CataclysmEnemyVisualRows
 	TConstArrayView<FCataclysmEnemyVisual> Demonic();
 	TConstArrayView<FCataclysmEnemyVisual> Death();
 	TConstArrayView<FCataclysmEnemyVisual> War();
+	TConstArrayView<FCataclysmEnemyVisual> Void();
 }

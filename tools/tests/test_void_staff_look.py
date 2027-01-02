@@ -24,7 +24,9 @@ FORMS = (ROOT / "tools/generate_void_forms.py").read_text(encoding="utf-8")
 PLACED = (ABILITY / "CataclysmVoidForm.cpp").read_text(encoding="utf-8")
 ROWS = (ABILITY / "CataclysmSkillVisualsVoid.cpp").read_text(encoding="utf-8")
 MOVES = (ABILITY / "CataclysmSkillMovementsVoid.cpp").read_text(encoding="utf-8")
-MOVING = {"Ball": texts.BALL, "Lens": texts.LENS, "Stones": texts.STONES, "Sack": texts.SACK, "Fold": texts.FOLD, "Page": texts.PAGE}
+MOVING = {"Ball": texts.BALL, "Lens": texts.LENS, "Stones": texts.STONES, "Sack": texts.SACK, "Fold": texts.FOLD, "Page": texts.PAGE,
+          # THE GREATSWORD'S THREE, made by the same script: `test_void_greatsword_look.py`.
+          "Clot": texts.CLOT, "Cloth": texts.CLOTH, "BladeEye": texts.BLADE_EYE}
 #: The staff's skills, by the row of the design data.
 SKILLS = ("Basic", "Support", "Heavy", "Ultimate", "Movement", "Special")
 
@@ -366,7 +368,7 @@ def test_the_ball_is_a_hole_that_throws_nothing_back():
 
 def test_the_ball_and_its_lens_are_turned_the_way_the_shot_flies():
     """Until 2026-12-30 a ball stood as the world does, whichever way it flew: its threads trailed toward the world's -X."""
-    turned = re.search(r"if \(Ask\.Form == ECataclysmVoidForm::Ball \|\| Ask\.Form == ECataclysmVoidForm::Lens\)\n\t\t\{\n(?:\t\t\t//.*\n)+\t\t\treturn (.*);", PLACED)[1]
+    turned = re.search(r"if \(Ask\.Form == ECataclysmVoidForm::Ball \|\| Ask\.Form == ECataclysmVoidForm::Lens \|\| Ask\.Form == ECataclysmVoidForm::Clot\)\n\t\t\{\n(?:\t\t\t//.*\n)+\t\t\treturn (.*);", PLACED)[1]
     assert turned == "FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At)"
     unturned = re.search(r"\t\tif \(([^{]*?)\)\n\t\t\{\n\t\t\t// UNTURNED:", PLACED)[1]
     assert "Ball" not in unturned and "Lens" not in unturned and "Hole" in unturned and "Sack" in unturned

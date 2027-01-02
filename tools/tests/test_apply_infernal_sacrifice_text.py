@@ -57,7 +57,7 @@ def test_every_figure_in_the_sentence_is_the_one_the_game_uses():
     share = {0.25: "a quarter"}[_constant(modifiers, "SacrificeHealShareOfHealth")]
     commander = _constant("CataclysmEnemyCharacter.h", "CommanderIncreasePercent")
     assert script.NEW == (
-        f"Infernal Sacrifice: Sacrifice a nearby ally every {_constant(modifiers, 'SacrificeIntervalSeconds'):g} seconds "
+        f"Infernal Sacrifice: Sacrifice a nearby ally that is not a Boss every {_constant(modifiers, 'SacrificeIntervalSeconds'):g} seconds "
         f"to heal yourself for {share} of your maximum health and gain Commander ({commander:g}% increased movement speed "
         f"and attack speed) for {_constant(modifiers, 'SacrificeBuffSeconds'):g} seconds.")
     # AND IT IS WHAT COMMANDER'S OWN ROW SAYS IT GIVES, in the same words.

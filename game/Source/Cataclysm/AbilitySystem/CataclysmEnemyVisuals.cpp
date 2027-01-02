@@ -339,7 +339,8 @@ TConstArrayView<FCataclysmEnemyVisual> FCataclysmEnemyVisuals::Table()
 	static const TArray<FCataclysmEnemyVisual> All = []
 	{
 		TArray<FCataclysmEnemyVisual> Joined;
-		for (const TConstArrayView<FCataclysmEnemyVisual>& Cataclysm : {CataclysmEnemyVisualRows::Demonic(), CataclysmEnemyVisualRows::Death(), CataclysmEnemyVisualRows::War()})
+		for (const TConstArrayView<FCataclysmEnemyVisual>& Cataclysm : {CataclysmEnemyVisualRows::Demonic(), CataclysmEnemyVisualRows::Death(), CataclysmEnemyVisualRows::War(),
+			 CataclysmEnemyVisualRows::Void()})
 		{
 			Joined.Append(Cataclysm.GetData(), Cataclysm.Num());
 		}

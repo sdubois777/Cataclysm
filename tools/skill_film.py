@@ -19,7 +19,7 @@ and the part's own in the left. With `"own_bodies": true` beside `parts` hounds 
 THE PLAYER'S OWN FIGURE IN PLAY: `"look": "<Face>,<height cm>,<weight>,<muscle>,<hair>,<hair colour>,<beard>,<skin tone>,<eye colour>"`
 beside `parts` gives the player that look (`CataclysmPlayerFigure::Dress`) and adds the scenes `in_play` and `in_play_near` to the
 weapon's own: it stands, turns, runs, strikes, is struck, changes its weapon, strikes with its fists, dies, comes back and takes the
-stairs. `"wears": "Head_Helm,Chest_Cuirass"` beside it puts those item bases on, and the figure shows their pieces
+stairs. `"kept": 0.5` has the weapon it holds drawn in that condition (0 beaten, 1 pristine), and `"wears": "Head_Helm,Chest_Cuirass"` beside it puts those item bases on, and the figure shows their pieces
 (`CataclysmPlayerFigure::ShownFor`). `"plugins": ["MetaHumanCharacter", "MetaHumanCrowd"]` starts the game with engine plug-ins the project leaves off, which the
 looks' materials lie in until they are copies of our own. A run whose log says that a material is drawn grey (`GREY_MATERIAL`) fails:
 only a game run shows it, the editor sets the missing flag by itself.
@@ -271,6 +271,7 @@ def run_parts(root: pathlib.Path, folder: pathlib.Path, film: dict) -> int:
                    + (" -CataclysmSkillFilmOwnBodies" if film.get("own_bodies") else "")
                    + (f" -CataclysmSkillFilmLook={film['look']}" if film.get("look") else "")
                    + (f" -CataclysmSkillFilmWears={film['wears']}" if film.get("wears") else "")
+                   + (f" -CataclysmSkillFilmKept={film['kept']}" if "kept" in film else "")
                    + (f" -EnablePlugins={','.join(film['plugins'])}" if film.get("plugins") else ""))
         print("\n".join(line[-300:] for line in log.splitlines() if "SKILL FILM" in line and "ACT" not in line and "BODY" not in line))
         grey = grey_materials(log)

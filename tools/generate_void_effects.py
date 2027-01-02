@@ -16,6 +16,7 @@ NS_Void_Spit is the same thrown along +X, from a device. NS_Void_Burst reaches 1
 NS_Void_Holds is a circle of 800 cm that lies for as long as a gadget holds a skill round itself.
 NS_Void_Climb is made for a body 180 cm high: it runs up the legs and sinks in.
 NS_Void_Thud presses dust along the floor, a metre far. NS_Void_Creases runs 400 cm along its own X on the floor, most of it near the far end.
+NS_Void_TurnsOut reaches 400 cm from its middle on the floor and NS_Void_EyesBreak 600. NS_Void_DropTail runs 260 cm back along its own -X from a body 180 cm high.
 NS_Void_FallsIn throws a violet light 150 cm far from its middle, and dust and crumbs a metre along the floor. NS_Void_GoesOut is the same with a light of 330 cm.
 """
 from __future__ import annotations
@@ -208,6 +209,71 @@ SYSTEMS["NS_Void_GoesOut"] = {
 SYSTEMS["NS_Void_Spit"] = {
     name: {word: said.replace(BACK, AHEAD).replace("float3(-1", "float3(1") if isinstance(said, str) else said for word, said in spec.items()}
     for name, spec in SYSTEMS["NS_Void_Splash"].items() if name != "Spots"}
+
+
+# ---------------------------------------------------------------- THE GREATSWORD'S (the coordinating session's order of 2027-01-01)
+#: So long after the blow a Dark Star's skin has opened (`CLOT` in `tools/void_staff_texts.py` swells it for 0.16 seconds).
+OPENS = 0.14
+#: ONE SIDE OF THE LIGHT STAYS DARK: a fifth of the way round nothing breaks out, the same fifth that `effects.one_wave` leaves open for this name.
+BROKEN = OUT.replace(effects.ROUND, f"({ALONG} * {5.02} + {sum(map(ord, 'NS_Void_EyesBreak')) % 63 / 10.0})")
+SYSTEMS |= {
+    "NS_Void_TurnsOut": {
+        # DARK STAR TURNS INSIDE OUT. Its violet inside shines once, and what it was made of is thrown flat over the floor as far as it strikes: torn lumps and strings,
+        # some with the violet of the inside on them, in several sizes. NO RING AND NO ROUND STAIN: lumps, patches and dust, no two alike.
+        "Light": {"light": 320.0, "burst": 1, "after": OPENS, "life": (0.12, 0.12), "wide": (1, 1), "tall": (1, 1), "at": effects.on_the_floor("60.0"),
+                  "colour": f"{VIOLET} * 14.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0"},
+        "Clap": {"material": CLOT, "burst": 5, "after": OPENS, "life": (0.09, 0.12), "wide": (90, 140), "tall": (60, 95), "at": f"{OUT} * 30.0 + " + effects.on_the_floor("45.0"),
+                 "tilt": 180, "colour": SLIME, "alpha": "1.0 - 0.8 * {age} * {age}", "grow": f"0.5 + 0.8 * {EASE}"},
+        "Lumps": {"material": CLOT, "burst": 24, "after": OPENS, "life": (0.34, 0.62), "wide": (18, 52), "tall": (24, 70), "at": f"{OUT} * 34.0 + " + effects.on_the_floor("40.0"),
+                  "speed": f"{OUT} * (520.0 + rand(620.0)) + float3(0.0, 0.0, 60.0 + rand(190.0))", "drag": 2.4, "falls": -760, "along": True, "colour": SLIME,
+                  "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.6 + 0.4 * {EASE}"},
+        "Strings": {"material": DROP, "burst": 26, "after": OPENS, "life": (0.26, 0.46), "wide": (6, 13), "tall": (70, 190), "at": f"{OUT} * 40.0 + " + effects.on_the_floor("42.0"),
+                    "speed": f"{OUT} * (760.0 + rand(640.0)) + float3(0.0, 0.0, 40.0 + rand(170.0))", "drag": 2.8, "falls": -620, "along": True, "colour": SLIME,
+                    "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Inside": {"material": DROP, "burst": 15, "after": OPENS, "life": (0.16, 0.34), "wide": (4, 9), "tall": (50, 150), "at": f"{OUT} * 36.0 + " + effects.on_the_floor("44.0"),
+                   "speed": f"{OUT} * (700.0 + rand(700.0)) + float3(0.0, 0.0, 60.0 + rand(200.0))", "drag": 3.0, "falls": -500, "along": True, "colour": f"{VIOLET} * (1.6 + rand(1.8))",
+                   "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "front": True},
+        "Dust": effects.thrown_dust(400.0, DUST, 0.34, after=OPENS, life=(0.62, 0.74)),
+        "Spots": {"material": FILM, "burst": 22, "after": OPENS + 0.16, "life": (0.34, 0.6), "wide": (20, 62), "tall": (16, 44), "at": f"{OUT} * (90.0 + rand(290.0)) + float3(0, 0, 1)",
+                  "floor": True, "tilt": 180, "colour": SLIME, "alpha": "0.8 * (1.0 - {age} * {age})", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+        "Glints": {"material": "MI_FX_Ember", "burst": 20, "after": OPENS, "life": (0.2, 0.44), "wide": (2, 5), "tall": (8, 18), "at": f"{OUT} * 30.0 + " + effects.on_the_floor("40.0"),
+                   "speed": f"{OUT} * (260.0 + rand(700.0)) + float3(0.0, 0.0, 120.0 + rand(240.0))", "drag": 2.0, "falls": -900, "along": True, "colour": f"{GLINT} * 0.9",
+                   "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    },
+    "NS_Void_DropTail": {
+        # BEHIND THE DROP FALL INWARD'S USER FALLS AS: one violet streak that is rooted in its point, a black string beside it, and drops that stay behind in the air and fall. WITH
+        # THE BODY: a leap is over in a third of a second, and what stands in the air behind it would lie in steps.
+        "Root": {"material": "MI_FX_Ember", "rate": 26, "life": (0.09, 0.12), "wide": (13, 19), "tall": (110, 150), "at": "float3(-62.0 - rand(10.0), (rand(2.0) - 1.0) * 3.0, 62.0 + rand(8.0))",
+                 "speed": "float3(-420.0, 0.0, 300.0)", "follows": True, "along": True, "colour": f"{VIOLET} * 5.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+        "Streak": {"material": "MI_FX_Ember", "rate": 34, "life": (0.16, 0.24), "wide": (5, 9), "tall": (130, 200), "at": "float3(-110.0 - rand(26.0), (rand(2.0) - 1.0) * 7.0, 96.0 + rand(16.0))",
+                   "speed": "float3(-620.0 - rand(160.0), (rand(2.0) - 1.0) * 26.0, 380.0 + rand(90.0))", "drag": 2.0, "follows": True, "along": True, "colour": f"{VIOLET} * 2.6",
+                   "alpha": "0.8 * (1.0 - {age})", "grow": "1.0 - 0.7 * {age}"},
+        "String": {"material": DROP, "rate": 24, "life": (0.14, 0.22), "wide": (8, 15), "tall": (90, 150), "at": "float3(-78.0 - rand(20.0), (rand(2.0) - 1.0) * 14.0, 66.0 + rand(18.0))",
+                   "speed": "float3(-460.0 - rand(200.0), (rand(2.0) - 1.0) * 40.0, 250.0 + rand(120.0))", "drag": 2.0, "follows": True, "along": True, "colour": SLIME,
+                   "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}", "behind": True},
+        "Drops": {"material": DROP, "rate": 60, "life": (0.3, 0.5), "wide": (5, 11), "tall": (12, 30), "at": f"{OUT} * rand(34.0) + float3(-30.0, 0.0, 10.0 + rand(50.0))",
+                  "speed": f"{OUT} * rand(70.0)", "drag": 0.6, "falls": -900, "along": True, "colour": SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+    },
+    "NS_Void_EyesBreak": {
+        # THE VIOLET LIGHT OF THE FOUR EYES BREAKS OUT as far as it strikes: low, along the floor, torn into rays of several lengths, and a low violet mist that runs out with
+        # them. NEVER A CLOSED BAND: one side stays dark, and the fastest rays are far ahead of the slowest.
+        "Light": {"light": 520.0, "burst": 1, "life": (0.16, 0.16), "wide": (1, 1), "tall": (1, 1), "at": effects.on_the_floor("90.0"),
+                  "colour": f"{VIOLET} * 16.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0"},
+        "Lances": {"material": "MI_FX_Ember", "burst": 9, "life": (0.09, 0.12), "wide": (10, 18), "tall": (150, 330), "at": f"{BROKEN} * (60.0 + rand(50.0)) + " + effects.on_the_floor("48.0"),
+                   "speed": f"{BROKEN} * (900.0 + rand(900.0))", "along": True, "colour": f"{VIOLET} * 7.0", "alpha": "1.0 - {age} * {age}", "grow": f"0.6 + 0.6 * {EASE}", "front": True},
+        "Rays": {"material": "MI_FX_Ember", "burst": 46, "life": (0.3, 0.52), "wide": (6, 15), "tall": (60, 210), "at": f"{BROKEN} * (50.0 + rand(40.0)) + " + effects.on_the_floor("26.0"),
+                 "speed": f"{BROKEN} * (1100.0 + rand(1500.0)) + float3(0.0, 0.0, rand(40.0))", "drag": 3.2, "along": True, "colour": f"{VIOLET} * (2.2 + rand(3.4))",
+                 "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+        "Mist": {"material": "MI_FX_Dust", "burst": 40, "life": (0.45, 0.6), "wide": (60, 90), "tall": (40, 56), "at": f"{OUT} * 70.0 + " + effects.on_the_floor("16.0"),
+                 "speed": f"{OUT} * 1950.0", "drag": 3.4, "colour": f"{VIOLET} * 0.42", "alpha": "0.3 * (1.0 - {age})", "grow": f"0.6 + 0.6 * {EASE}"},
+        "Lumps": {"material": CLOT, "burst": 16, "life": (0.3, 0.6), "wide": (12, 30), "tall": (16, 40), "at": f"{BROKEN} * 50.0 + " + effects.on_the_floor("50.0"),
+                  "speed": f"{BROKEN} * (420.0 + rand(900.0)) + float3(0.0, 0.0, 90.0 + rand(200.0))", "drag": 2.0, "falls": -900, "along": True, "colour": SLIME,
+                  "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.6 + 0.4 * {EASE}"},
+        "Embers": {"material": "MI_FX_Ember", "burst": 26, "life": (0.45, 0.85), "wide": (2, 5), "tall": (6, 14), "at": f"{BROKEN} * (90.0 + rand(360.0)) + " + effects.on_the_floor("14.0"),
+                   "speed": f"{BROKEN} * (120.0 + rand(160.0)) + float3(0.0, 0.0, 60.0 + rand(90.0))", "drag": 1.2, "falls": -170, "along": True, "colour": f"{VIOLET} * 2.4",
+                   "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    },
+}
 
 
 def instances() -> None:

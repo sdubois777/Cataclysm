@@ -21,6 +21,8 @@ RINGS, SIDES = 60, 12
 SUCKERS, CUP_SIDES, TEETH = 13, 8, 6
 BREAK_ROUND, STONES = 22, 7
 ROUND, EDGE, INWARD = 72, 8, 7
+#: A tear has more round it: both its edges are in that, and one that runs the whole way round has at least 48 pieces in each (`SLIT` lays them evenly).
+TEAR_ROUND = 112
 STRINGS, PIECES, STRING_SIDES = 4, 60, 7
 #: The patch on the body and how many drops fall from the ropes.
 PATCH_ROUND, DROPS = 42, 6
@@ -133,19 +135,19 @@ def tear() -> list[tuple[Corner, Corner, Corner]]:
     def edge(turn):
         return 50 * math.cos(turn), 15 * math.copysign(abs(math.sin(turn)) ** 1.4, math.sin(turn))
     for row in range(EDGE + 1):
-        for step in range(ROUND + 1):
-            turn, about = step / ROUND * math.tau, row / EDGE * math.tau
+        for step in range(TEAR_ROUND + 1):
+            turn, about = step / TEAR_ROUND * math.tau, row / EDGE * math.tau
             x, z = edge(turn)
             wide = 2.5 * math.cos(about)
-            points.append(((x + wide * math.cos(turn), 2.5 * math.sin(about), z + wide * math.sin(turn)), (step / ROUND, row / EDGE)))
-    faces = _grid(points, EDGE, ROUND, 0)
+            points.append(((x + wide * math.cos(turn), 2.5 * math.sin(about), z + wide * math.sin(turn)), (step / TEAR_ROUND, row / EDGE)))
+    faces = _grid(points, EDGE, TEAR_ROUND, 0)
     first = len(points)
     for row in range(INWARD + 1):
-        for step in range(ROUND + 1):
-            turn, left = step / ROUND * math.tau, 1 - row / INWARD
+        for step in range(TEAR_ROUND + 1):
+            turn, left = step / TEAR_ROUND * math.tau, 1 - row / INWARD
             x, z = edge(turn)
-            points.append(((x * left, -14 * (1 - left ** 2), z * left), (step / ROUND, 2 + row / INWARD)))
-    return _other_side(faces + _grid(points, INWARD, ROUND, first))
+            points.append(((x * left, -14 * (1 - left ** 2), z * left), (step / TEAR_ROUND, 2 + row / INWARD)))
+    return _other_side(faces + _grid(points, INWARD, TEAR_ROUND, first))
 
 
 def hole() -> list[tuple[Corner, Corner, Corner]]:

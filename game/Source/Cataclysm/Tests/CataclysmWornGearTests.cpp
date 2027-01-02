@@ -9,6 +9,7 @@
 #include "Character/CataclysmPlayerFigure.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -404,9 +405,9 @@ CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearChangeOfGearTest, "Cataclysm.WornGear
 CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearConditionTest, "Cataclysm.WornGear.APieceIsAsWellKeptAsItsItemIsGood")
 {
 	using namespace CataclysmPlayerFigure;
-	// THE OWNER'S LADDER (2026-12-31): beaten for Everyday, pristine from Legendary on.
+	// THE OWNER'S LADDER (2026-12-31 and 2027-01-01): beaten for Everyday, pristine from Masterful on, and two steps between them as the pictures asked for.
 	const TPair<ECataclysmRarity, float> Ladder[] = {
-		{ECataclysmRarity::Everyday, 0.0f}, {ECataclysmRarity::Quality, 0.25f},	{ECataclysmRarity::Superb, 0.5f},	 {ECataclysmRarity::Masterful, 0.8f},
+		{ECataclysmRarity::Everyday, 0.0f}, {ECataclysmRarity::Quality, 0.2f},	{ECataclysmRarity::Superb, 0.67f},	 {ECataclysmRarity::Masterful, 1.0f},
 		{ECataclysmRarity::Legendary, 1.0f}, {ECataclysmRarity::Mythical, 1.0f}, {ECataclysmRarity::Ascendant, 1.0f}, {ECataclysmRarity::Cataclysmic, 1.0f}};
 	for (const TPair<ECataclysmRarity, float>& Step : Ladder)
 	{
@@ -419,7 +420,7 @@ CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearConditionTest, "Cataclysm.WornGear.AP
 		TestEqual(FString::Printf(TEXT("**and of an item of quality %d**"), static_cast<int32>(Step.Key)), ConditionOfItem(Item), Step.Value);
 	}
 	TestEqual(TEXT("an item that carries nothing at all, which the game never makes, is as it is made"), ConditionOfItem(FCataclysmItem()), AsMade);
-	for (const float Asked : {0.0f, 0.25f, 0.5f, 0.8f, 1.0f})
+	for (const float Asked : {0.0f, 0.2f, 0.67f, 1.0f})
 	{
 		FCataclysmItem Made;
 		MakeOfCondition(Made, Asked);
@@ -484,6 +485,13 @@ CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearConditionSeenTest, "Cataclysm.WornGea
 	TestEqual(TEXT("**AN EVERYDAY CUIRASS IS BEATEN**"), ConditionOf(*Piece), 0.0f);
 	TestEqual(TEXT("**AND THE LINEN IS AS IT WAS MADE**"), ConditionOf(*Linen), AsMade);
 
+	// WHAT IT HOLDS IS COPIED WITH IT: an everyday sword, as the figure in the inventory shows it.
+	FCataclysmItem Sword;
+	Sword.Base = FName(TEXT("Weapon_Sword"));
+	MakeOfCondition(Sword, 0.0f);
+	Player->GetEquipment()->Unequip(ECataclysmGearSlot::Weapon1, Off);
+	Player->GetEquipment()->EquipInto(Sword, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
+
 	// A COPY IS AS WORN AS WHAT IT COPIES.
 	AActor* const Elsewhere = World->SpawnActor<AActor>();
 	USceneComponent* const Root = NewObject<USceneComponent>(Elsewhere);
@@ -491,7 +499,10 @@ CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearConditionSeenTest, "Cataclysm.WornGea
 	Root->RegisterComponent();
 	FCopyAs As;
 	As.bStill = false;
+	As.bWhatItHolds = true;
 	const FFigureCopy Copy = CopyOf(*Elsewhere, *Body, As);
+	const UStaticMeshComponent* const Held = Elsewhere->FindComponentByClass<UStaticMeshComponent>();
+	TestTrue(TEXT("**THE COPY'S SWORD IS AS BEATEN**"), Held && ConditionOf(*Held) == 0.0f);
 	const USkeletalMeshComponent* const Copied = Copy.Body ? WornIn(*Elsewhere, *Copy.Body, EWornSlot::Chest) : nullptr;
 	if (!TestNotNull(TEXT("the copy wears the cuirass"), Copied))
 	{
@@ -502,9 +513,12 @@ CATACLYSM_WORN_GEAR_TEST(FCataclysmWornGearConditionSeenTest, "Cataclysm.WornGea
 	// THE FORGE MAKES IT A MASTERFUL ONE WHERE IT IS WORN.
 	Cuirass.Affixes.SetNum(UCataclysmItemValues::AffixSlotsFor(ECataclysmRarity::Masterful));
 	TestTrue(TEXT("the worn piece is changed"), Player->GetEquipment()->ReplaceEquippedAt(ECataclysmGearSlot::Chest, Cuirass));
-	TestEqual(TEXT("**SEEN AT ONCE, ON THE SAME MESH**"), ConditionOf(*Piece), 0.8f, 1.0e-4f);
+	TestEqual(TEXT("**SEEN AT ONCE, ON THE SAME MESH**"), ConditionOf(*Piece), 1.0f, 1.0e-4f);
+	MakeOfCondition(Sword, 1.0f);
+	TestTrue(TEXT("and the worn sword"), Player->GetEquipment()->ReplaceEquippedAt(ECataclysmGearSlot::Weapon1, Sword));
 	KeepLike(*Elsewhere, *Copy.Body, *Player, *Body);
-	TestEqual(TEXT("**AND ON A COPY THAT KEEPS UP WITH IT**"), ConditionOf(*Copied), 0.8f, 1.0e-4f);
+	TestTrue(TEXT("**AND THE SWORD OF A COPY THAT KEEPS UP WITH IT**"), Held && FMath::IsNearlyEqual(ConditionOf(*Held), 1.0f, 1.0e-4f));
+	TestEqual(TEXT("**AND ON A COPY THAT KEEPS UP WITH IT**"), ConditionOf(*Copied), 1.0f, 1.0e-4f);
 	// TAKEN OFF, THE SHIRT UNDER IT IS NOT WHAT THE CUIRASS WAS.
 	FCataclysmItem Removed;
 	Player->GetEquipment()->Unequip(ECataclysmGearSlot::Chest, Removed);

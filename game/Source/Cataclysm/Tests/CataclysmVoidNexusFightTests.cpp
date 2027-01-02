@@ -683,9 +683,11 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 	if (UCataclysmCreatureAnimInstance::On(Boss->GetMesh()))
 	{
 		const float BeginsAt = UCataclysmCreatureAnimInstance::OneShotPosition(Boss->GetMesh());
+		// ITS OWN BODY'S ROAR IS PLAYED FROM ITS BEGINNING: it was made standing where it stands.
+		const float ItBegins = Boss->WearsItsOwnBody() ? 0.0f : FNexus::RoarClipBeginsAtSeconds;
 		TestTrue(FString::Printf(TEXT("**its roar begins %.2f s into its clip, where the body has landed, and not in the air "
-									  "at its beginning** (it is %.2f s in)"), FNexus::RoarClipBeginsAtSeconds, BeginsAt),
-				 BeginsAt >= FNexus::RoarClipBeginsAtSeconds - 0.01f && BeginsAt < FNexus::RoarClipBeginsAtSeconds + 0.2f);
+									  "at its beginning** (it is %.2f s in)"), ItBegins, BeginsAt),
+				 BeginsAt >= ItBegins - 0.01f && BeginsAt < ItBegins + 0.2f);
 	}
 	else
 	{

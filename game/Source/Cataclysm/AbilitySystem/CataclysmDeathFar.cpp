@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmDeathLookParts.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "Character/CataclysmBodySlide.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -365,6 +366,7 @@ UStaticMeshComponent* FCataclysmDeathFar::SpearStandsIn(ACataclysmDeathShown& Sh
 	const FVector Point(Whole.GetCenter().X, Whole.GetCenter().Y, End > 0.0 ? Whole.Max.Z : Whole.Min.Z);
 	UStaticMeshComponent* Copy = NewObject<UStaticMeshComponent>(&Shown);
 	Copy->SetStaticMesh(Mesh);
+	CataclysmPlayerFigure::KeptLike(*Copy, Held);
 	for (int32 Slot = 0; Slot < Held.GetNumMaterials(); ++Slot)
 	{
 		Copy->SetMaterial(Slot, Held.GetMaterial(Slot));

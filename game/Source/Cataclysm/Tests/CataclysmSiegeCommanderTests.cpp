@@ -103,6 +103,7 @@ namespace CataclysmSiegeCommanderTest
 			Run->Begin(1);
 			Run->AdvanceDay();
 			Made->SetEmpireRunForTests(Run);
+			Made->StartPlay(); // A game mode is told of a death only once its play has started.
 			FCataclysmDungeon* Dungeon = Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& One) { return One.SubType != ECataclysmDungeonSubType::CowLevel; });
 			if (!Test.TestNotNull(TEXT("set-up: a dungeon"), Dungeon))
 			{

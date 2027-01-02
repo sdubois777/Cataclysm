@@ -10,6 +10,7 @@ import pytest
 TOOLS = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import gear_wear  # noqa: E402
+import weapon_wear  # noqa: E402
 
 IRON, WOOL, LEATHER = np.array((0.082, 0.077, 0.071)), np.array((0.158, 0.160, 0.153)), np.array((0.047, 0.027, 0.017))
 
@@ -41,6 +42,9 @@ class Numbers:
 
     def add(self, a, b):
         return self.of(a) + self.of(b)
+
+    def least(self, a, b):
+        return np.minimum(self.of(a), self.of(b))
 
     def minus(self, a, b):
         return self.of(a) - self.of(b)
@@ -134,7 +138,7 @@ def test_beaten_iron_is_dark_and_beaten_wool_is_still_the_pale_thing(engine):
 @pytest.mark.parametrize("soft, clean", [(True, LEATHER), (False, IRON)])
 def test_what_the_mesh_is_told_goes_before_the_material_s_own_condition_and_zero_is_told_nothing(engine, soft, clean):
     """The game tells a worn piece 1 + its condition (`CataclysmPlayerFigure::ConditionIndex`); a mesh nobody told anything holds 0."""
-    for condition in (0.0, 0.25, 0.5, 0.8, 1.0):
+    for condition in (0.0, 0.2, 0.67, 1.0):
         by_mesh, by_material = worn(0.6, clean, soft, ConditionTold=1.0 + condition), worn(condition, clean, soft)
         assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(by_mesh, by_material, strict=True)), condition
     untold, default = worn(0.6, clean, soft, ConditionTold=0.0), worn(0.6, clean, soft)
@@ -189,3 +193,51 @@ def test_the_game_tells_a_mesh_its_condition_where_the_parents_read_it():
     header = (TOOLS.parent / "game/Source/Cataclysm/Character/CataclysmPlayerFigure.h").read_text(encoding="utf-8")
     assert int(re.search(r"ConditionIndex = (\d+);", header).group(1)) == gear_wear.TOLD_AT
     assert float(re.search(r"AsMade = ([\d.]+)f;", header).group(1)) == gear_wear.STARTS
+
+
+# THE WEAPONS (`tools/weapon_wear.py`): one material for all, hard where the picture says metal ---------------------------------------------------------
+
+BLADE, WOOD, GOLD = np.array((0.185, 0.180, 0.172)), np.array((0.046, 0.0275, 0.016)), np.array((0.285, 0.172, 0.074))
+LADDER = (0.0, 0.2, 0.67, 1.0)          # Everyday, Quality, Superb, Masterful: `CataclysmPlayerFigure::ConditionFor`
+
+
+def weapon(condition, clean, metal, wear=(0.2, 0.2, 0.1, 1.0), rough=0.4):
+    return [np.asarray(one, float) for one in weapon_wear.laid_on(Numbers(), np.asarray(clean, float), rough, metal, wear, condition)]
+
+
+def test_a_blade_gets_lighter_and_smoother_with_every_quality():
+    """The owner: beaten for an everyday one, "pristine and shiny" for the best."""
+    blades = [weapon(condition, BLADE, 1.0) for condition in LADDER]
+    lights, rough = [light(one[0]) for one in blades], [float(one[1]) for one in blades]
+    assert lights == sorted(lights) and lights[-1] > 2 * lights[0], lights
+    assert rough[-1] < rough[0] - 0.05 and abs(rough[-1] - weapon_wear.MIRROR) < 0.05, rough
+
+
+def test_wood_is_no_steel_at_the_best_and_gets_an_oiled_shine():
+    used, best = weapon(0.5, WOOD, 0.0), weapon(1.0, WOOD, 0.0)
+    assert np.allclose(best[0], WOOD, atol=1e-6) and float(best[2]) == 0.0          # its own colour, and no metal
+    assert float(best[1]) < float(used[1]) - 0.2
+
+
+def test_gold_is_whole_at_the_best_and_rubbed_to_the_iron_at_the_worst():
+    place = (0.6, 0.0, 0.0, 0.0)                       # a raised place of an ornament: rubbed early, and an alpha of 0 is gold
+    worst, best = (weapon(condition, GOLD, 1.0, place)[0] for condition in (0.0, 1.0))
+    assert best[0] > 1.5 * best[2] and light(best) > light(GOLD)
+    assert np.allclose(worst, np.array(weapon_wear.UNDER) * weapon_wear.BEATEN, atol=1e-6)
+
+
+def test_no_place_of_a_pristine_weapon_shines_brighter_than_steel_can():
+    assert weapon(1.0, (0.60, 0.59, 0.57), 1.0)[0].max() <= weapon_wear.BRIGHTEST + 1e-9
+
+
+def test_rust_comes_where_the_picture_says_so_and_is_no_metal():
+    clean, rusty = (weapon(0.0, BLADE, 1.0, (0.0, 0.0, broken, 1.0)) for broken in (0.0, 1.0))
+    assert float(clean[2]) > 0.99 and float(rusty[2]) < 0.01 and light(rusty[0]) < 0.3 * light(clean[0])
+    assert np.allclose(weapon(1.0, BLADE, 1.0, (0.0, 0.0, 1.0, 1.0))[0], weapon(1.0, BLADE, 1.0, (0.0, 0.0, 0.0, 1.0))[0])
+
+
+def test_the_weapons_importer_reads_the_same_number_of_the_mesh_as_the_armour():
+    told = (TOOLS / "import_weapons.py").read_text(encoding="utf-8")
+    assert "parameter_name=gear_wear.TOLD" in told and "primitive_data_index=gear_wear.TOLD_AT" in told and "default_value=gear_wear.STARTS" in told
+    assert "weapon_wear.laid_on(g, " in told and '"wear": (' in told
+    assert "weapon_wear.laid_on(Sockets(n), " in (TOOLS / "models/weapon_surface.py").read_text(encoding="utf-8")

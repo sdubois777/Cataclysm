@@ -36,7 +36,9 @@ SKILLS = tables("generate_skill_effects")
 DEATH = tables("generate_death_effects", generate_skill_effects=SKILLS)
 ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS, generate_death_effects=DEATH)
 #: Every material an emitter can wear.
-WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS, **LIT.INSTANCES, **DEATH.INSTANCES}
+#: The Void Nexus is made of the Void's slime, whose three materials the Void's own script makes.
+VOID = tables("generate_void_effects", generate_skill_effects=SKILLS, generate_effect_materials=MATERIALS)
+WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS, **LIT.INSTANCES, **DEATH.INSTANCES, **VOID.INSTANCES}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()]
 
 

@@ -260,7 +260,8 @@ namespace CataclysmAbominationFilm
 		Dungeon->Modifiers.Reset();
 		Dungeon->ModifierScore = 0.0f;
 		const int32 Id = Dungeon->DungeonId;
-		if (!Mode.EnterEmpireDungeon(Id) || (!bArena && !Mode.GoToFloor(2)))
+		const int32 LastWave = Dungeon->HordeWaves(); // it comes with the last one, and a floor holds more than one
+		if (!Mode.EnterEmpireDungeon(Id) || (!bArena && !Mode.GoToFloor(LastWave)))
 		{
 			return false;
 		}

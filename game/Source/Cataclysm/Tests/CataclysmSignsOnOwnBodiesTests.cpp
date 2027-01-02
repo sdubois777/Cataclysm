@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmDeathGraves.h"
 #include "AbilitySystem/CataclysmDeathSign.h"
+#include "AbilitySystem/CataclysmVoidDaggerLook.h"
 #include "AbilitySystem/CataclysmVoidForm.h"
 #include "AbilitySystem/CataclysmVoidLooks.h"
 #include "AbilitySystem/CataclysmWarPaint.h"
@@ -434,6 +435,28 @@ CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesVoidTest, "Cataclysm.SignsOnOwnBodi
 			}
 		}
 		TestTrue(Name + TEXT(": CONTROL: arms and splinters were asked for"), Arms >= 2 && Splinters >= 3);
+	});
+	return true;
+}
+
+CATACLYSM_OWN_BODIES_TEST(FCataclysmOwnBodiesEyesTest, "Cataclysm.SignsOnOwnBodies.TheEyesOfTheEnemyYouAreInsideOfSitInItsSkin")
+{
+	using namespace CataclysmSignsOnOwnBodiesTest;
+	/** An eye is about 20 cm wide on a body of human size: farther off than this it hangs in the air or is lost in the body. */
+	constexpr double MostForAnEyeCm = 12.0;
+	/** And on a body whose trunk is longer than a human's, this share of it: the Sentinel's is 122 cm long, and its eyes are as much larger. */
+	constexpr double MostOfTheTrunk = 0.14;
+	OnEachBody(*this, [this](const FString& Name, const FWearer& Its, const FKind&, const AActor&)
+	{
+		const TOptional<FCataclysmBodyTrunk> Trunk = FCataclysmBodyTrunk::Of(*Its.Body);
+		const double Most = FMath::Max(MostForAnEyeCm, Trunk ? MostOfTheTrunk * Trunk->LongCm : 0.0);
+		const TArray<FVector> Places = FCataclysmVoidDaggerLook::EyePlaces(*Its.Body);
+		TestEqual(Name + TEXT(": a place for every eye"), Places.Num(), FCataclysmVoidDaggerLook::MostEyes);
+		for (int32 Index = 0; Index < Places.Num(); ++Index)
+		{
+			const double Far = Its.FromTheSkin(Places[Index]);
+			TestTrue(FString::Printf(TEXT("**%s: EYE %d SITS IN THE SKIN**: %.0f cm from it"), *Name, Index, Far), Far <= Most);
+		}
 	});
 	return true;
 }

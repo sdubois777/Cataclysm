@@ -7,8 +7,9 @@ the relief of a million. A recipe (`weapon_recipes.py`) names parts and measures
 HOW A WEAPON LIES: centimetres, zero in the middle of the right hand's grip, +Z to the tip or the head, the edge along X, the
 flat to -Y and +Y. So its row in `WeaponMeshes.csv` needs no turn and the scale 1.
 
-THE PICTURES of one weapon: `colour`, `normal` (green points down, as Unreal wants it) and `orm` (occlusion, roughness, metal).
-Runs inside Blender 5.3.1; the ornament's numbers come from `ornament.py`.
+THE PICTURES of one weapon: `colour`, `normal` (green points down, as Unreal wants it), `orm` (occlusion, roughness, metal), all three of the weapon as
+it left the smith, and `wear`, half as large: how early each place is rubbed, dirty and rusted or cracked, and in its alpha where NO gold lies.
+What a part is made of is `weapon_surface.py`'s. Runs inside Blender 5.3.1; the ornament's numbers come from `ornament.py`.
 """
 
 from __future__ import annotations
@@ -19,9 +20,14 @@ import blender_kit as kit
 import bpy
 import numpy as np
 import ornament as orn
+import weapon_surface
 from field import spline
+from mathutils.bvhtree import BVHTree
 
-MASKS = ("cut", "gold", "deep", "blood", "tint")
+MASKS = ("cut", "gold", "deep", "blood", "tint", "nick", "high", "run", "round", "girth")
+TWICE = 2                       # baked this many times finer, then averaged
+GROUND = 1.35                    # the ground edge's width, times a recipe's `bright`: a sword's is then 3 to 4 mm of clear steel
+HELD = 11.0                     # a hand's dark polish runs so far beyond a grip, cm
 FINE = 0.055                    # cm between two points of the fine surface
 ROWS, ROUND = 0.6, 1.4          # how close the light surface's lines lie, against the recipes' `every` and `sides`
 APART = 90.0                    # cm between two parts while they are baked, so that no ray meets a neighbour
@@ -117,7 +123,8 @@ def raw_mesh(name, corners, faces, uv=None):
 class Part:
     """One surface: `fine` and `light` are grids (rows, columns, 3) whose columns run round and close.
 
-    `masks` belong to the fine one: `cut` ground bright, `gold`, `deep` sunk and dirty, `blood`, `tint` darker or lighter.
+    `masks` belong to the fine one: `cut` ground bright, `gold`, `deep` sunk and dirty, `blood`, `tint` darker or lighter, `nick` bitten out of an edge,
+    `high` rubbed; `run`, `round`, `girth` say how a long thing runs (`real_surfaces.Run`), for wood and hide. "hide|wood" is hide in front and wood behind.
     `seams` are the light columns where its skin is cut open; `long` the longest piece of skin (cm).
     """
 
@@ -178,7 +185,8 @@ class Part:
                 pieces.append((faces[good], uv[good]))
         return grid.reshape(-1, 3), pieces
 
-    def fine_thing(self, shift=(0.0, 0.0, 0.0)):
+    def fine_thing(self, made, more=None):
+        """`made`: the materials there are already, by look and by what a part tells; `more`: what the whole weapon tells this part."""
         rows, cols = self.fine.shape[:2]
         r, c = (a.ravel() for a in np.meshgrid(np.arange(rows - 1), np.arange(cols), indexing="ij"))
         n = (c + 1) % cols
@@ -186,11 +194,38 @@ class Part:
         if outward(self.fine) < 0:
             faces = faces[:, ::-1]
         thing = raw_mesh(self.name, self.fine.reshape(-1, 3), faces)
-        for mask in MASKS:
-            if mask in self.masks:
-                kit.paint(thing, mask, np.broadcast_to(self.masks[mask], (rows, cols)).ravel())
-        thing.data.materials.append(surface(self.look, self.masks, shift))
+        told = {**{mask: self.masks[mask] for mask in MASKS if mask in self.masks}, **(more or {})}
+        for name, values in told.items():
+            kit.paint(thing, name, np.broadcast_to(values, (rows, cols)).ravel())
+        front, _, back = self.look.partition("|")
+        for look in (front, *([back] if back else [])):
+            key = look, frozenset(told)
+            if key not in made:
+                made[key] = weapon_surface.surface(*key)
+            thing.data.materials.append(made[key])
+        if back:
+            thing.data.polygons.foreach_set("material_index", (r >= rows // 2).astype(np.int32))
         return thing
+
+    def beside(self, others, every=6):
+        """How far every fine point lies from the nearest of `others` (parts), cm, 9 at most."""
+        rows, cols = self.fine.shape[:2]
+        few_r, few_c = np.unique(np.append(np.arange(0, rows, every), rows - 1)), np.arange(0, cols, every)
+        tree = BVHTree.FromPolygons(*_all_light(others), all_triangles=True) if others else None
+        far = np.array([tree.find_nearest(at, 9.0)[3] or 9.0 if tree else 9.0 for at in self.fine[np.ix_(few_r, few_c)].reshape(-1, 3).tolist()], float).reshape(len(few_r), len(few_c))
+        far = np.stack([np.interp(np.arange(rows), few_r, far[:, k]) for k in range(far.shape[1])], 1)
+        return np.stack([np.interp(np.arange(cols), few_c, row, period=cols) for row in far])
+
+
+def _all_light(parts):
+    """The light surfaces of several parts as one: places and three-sided faces, as lists."""
+    points, faces, start = [], [], 0
+    for part in parts:
+        at, pieces = part.light_faces()
+        points.append(at)
+        faces.append(np.concatenate([f for f, _ in pieces]) + start)
+        start += len(at)
+    return np.concatenate(points).tolist(), np.concatenate(faces).tolist()
 
 
 # parts ---------------------------------------------------------------------------------------------------------------
@@ -210,19 +245,20 @@ def stamp(field, x, y, middle=0.0, start=0.0, turn=False, size=1.0):
 
 
 def blade(name, look, low, high, left, right, thick, bevel=(1.0, 1.0), cut=(True, True), centre=0.0, grooves=(), detail=None, nicks=1.0, seed=1,
-          every=2.2, extra=(), columns=(), square=False, blood=0.0, bright=0.42, long=36.0):
+          every=2.2, extra=(), columns=(), square=False, blood=0.0, bright=0.36, long=36.0):
     """A blade from `low` to `high` along Z.
 
     `left`, `right`: how far each edge lies from the middle line `centre`; `thick`: half the thickness; `bevel`: how wide each side
     slopes to its edge; `cut`: whether an edge is ground or a blunt back. A groove is (place across, half width, depth, from, to).
     `detail(x, z, front)` answers more relief and masks. `square`: it ends in a straight edge instead of a point.
+    `nicks`: how battered it is. Only a third of it is cut into the steel, which a pristine one shows too; the rest is told as `nick`, and shows with wear.
     """
     def widths(z, chipped=True):
         l, r = along(left, z), along(right, z)
         if nicks and chipped:
             for k, side in enumerate((0, 1)):
                 if cut[side]:
-                    chip = 0.17 * nicks * smooth(0.5, 0.95, cloud(z, seed + 7 * k, 0.30)) * smooth(0.0, 0.6, cloud(z, seed + 50 + k, 4.0)) + 0.03 * nicks * (1 + cloud(z, seed + 90 + k, 1.3))
+                    chip = 0.06 * nicks * smooth(0.5, 0.95, cloud(z, seed + 7 * k, 0.30)) * smooth(0.0, 0.6, cloud(z, seed + 50 + k, 4.0)) + 0.012 * nicks * (1 + cloud(z, seed + 90 + k, 1.3))
                     if side:
                         r = np.maximum(r - chip * np.minimum(1, r), 0.0)
                     else:
@@ -280,10 +316,16 @@ def blade(name, look, low, high, left, right, thick, bevel=(1.0, 1.0), cut=(True
     share = 0.5 - 0.5 * np.cos(np.pi * np.linspace(0, 1, count)) * 0.35 - 0.5 * (1 - 2 * np.linspace(0, 1, count)) * 0.65
     x = -l[:, None] + share[None, :] * (l + r)[:, None]
     y = half(x, z_fine, l, r)
-    cutting = np.zeros_like(y)
+    cutting, bitten = np.zeros_like(y), np.zeros_like(y)
+    rng = np.random.default_rng(seed + 400)
     for k, d in enumerate((x + l[:, None], r[:, None] - x)):
         if cut[k]:
-            reach = bright * (1 + 0.6 * cloud(z_fine, seed + 31 + k, 2.7))[:, None]
+            for at in rng.uniform(low, high, round(nicks * (high - low) / 3.4)) if nicks else ():      # bites out of the edge: most small, few deep
+                wide, deep, soon = 0.10 + 0.22 * rng.random() ** 2, 0.20 + 0.42 * rng.random() ** 3, 0.34 + 0.60 * rng.random()
+                near = np.abs(z_fine - at) < 2 * wide
+                shape = np.abs(z_fine[near, None] - at - 0.25 * d[near]) / wide + np.maximum(d[near], 0) / deep
+                bitten[near] = np.maximum(bitten[near], soon * (1 - smooth(0.75, 1.0, shape)))
+            reach = GROUND * bright * (1 + 0.3 * cloud(z_fine, seed + 31 + k, 2.7))[:, None]
             cutting = np.maximum(cutting, 1 - smooth(0.35, 1.0, d / reach))
     if square:
         cutting = np.maximum(cutting, 1 - smooth(0.2, 0.6, np.broadcast_to((high - z_fine)[:, None], y.shape)))
@@ -294,7 +336,7 @@ def blade(name, look, low, high, left, right, thick, bevel=(1.0, 1.0), cut=(True
         gone = sunk + 0 * y
         height = np.maximum(y - gone + more.get("h", 0.0), 0.012)
         one = place(x, -height if front else height, z_fine)
-        got = {"cut": cutting, "deep": np.clip(0.55 * gone / 0.12, 0, 0.55), "gold": np.zeros_like(y), "blood": blood * np.clip(gone / 0.06, 0, 1)}
+        got = {"cut": cutting, "nick": bitten, "deep": np.clip(0.42 * gone / 0.12, 0, 0.42), "gold": np.zeros_like(y), "blood": blood * np.clip(gone / 0.06, 0, 1)}
         for key, value in more.items():
             if key != "h":
                 got[key] = np.maximum(got.get(key, 0.0), value)
@@ -363,7 +405,7 @@ def plate(name, look, top, bottom, edge, root=None, thick=((0, 1.0), (1, 0.4)), 
         at = at - (way * chip[:, None])[None] * (1 - smooth(0.0, 1.4, inward))[..., None]
     ground = np.zeros_like(y)
     if cut:
-        ground = 1 - smooth(0.35, 1.0, inward / (bright * (1 + 0.6 * cloud(up[-1], seed + 31, 2.7)))[None])
+        ground = 1 - smooth(0.35, 1.0, inward / (GROUND * bright * (1 + 0.3 * cloud(up[-1], seed + 31, 2.7)))[None])
     grids, masks = [], []
     for front in (True, False):
         more = dict(detail({"x": at[..., 0], "z": at[..., 1], "front": front, "inward": inward, "up": up, "rim": side}) if detail else {})
@@ -446,6 +488,7 @@ def bar(name, look, points, wide, deep, power=2.0, sides=14, every=0.8, ends=(0.
     if ends[1]:
         height = height * np.minimum(1, (run[-1] - s) / ends[1])[:, None]
     fine = fine + normals(fine, True) * height[..., None]
+    more = {"run": s[:, None], "round": a, "girth": np.maximum(2 * np.pi * (w + d)[:, None] / 2, 0.02)} | more
     masks = {k: np.broadcast_to(v, fine.shape[:2]) for k, v in more.items()}
     if not ends[0]:
         masks = {k: np.concatenate((v[:1], v)) for k, v in masks.items()}
@@ -511,6 +554,7 @@ def turned(name, look, profile, at=(0, 0, 0), axis="z", squash=(1.0, 1.0), sides
     if follow:
         at_rows, cols = np.clip(np.searchsorted(s, rows), 0, len(s) - 1), np.round(t_light * around).astype(int) % around
         light = light + normals(light, True) * (follow * height[np.ix_(at_rows, cols)])[..., None]
+    more = {"run": s[:, None], "round": a, "girth": np.maximum(2 * np.pi * r[:, None], 0.02)} | more
     return Part(name, look, fine, light, {k: np.broadcast_to(v, fine.shape[:2]) for k, v in more.items()}, None, seams=(sides // 2,), long=long, sharp=sharp)
 
 
@@ -528,11 +572,15 @@ def grip(name, look, low, high, wide, deep, wound="leather", pitch=1.9, bumps=0.
     def detail(s, a, xyz):
         turns = a / np.maximum(np.ptp(a, axis=1, keepdims=True), 1e-6)
         if wound == "leather":
-            q = (s / pitch + turns + 0.04 * cloud(s, seed, 3.0)) % 1.0
-            lap = 0.045 * (q**2.2) - 0.05 * (1 - smooth(0.0, 0.07, q))
-            under = bumps * np.abs(np.sin(np.pi * (s / 0.62 + turns)))
-            stitch = 0.03 * smooth(0.86, 0.9, q) * (1 - smooth(0.95, 0.99, q)) * smooth(0.0, 0.5, np.sin(2 * np.pi * a / 0.42))
-            return {"h": lap + under + stitch, "deep": 0.9 * (1 - smooth(0.0, 0.10, q)), "tint": 0.25 * cloud(np.floor(s / pitch + turns), seed + 1, 1.0) + 0.3 * smooth(0.4, 1.0, q)}
+            # A STRAP wound over cord: each turn lies with a cut edge of 1 to 1.5 mm on the one before, pulled tighter here than there; the cord under it is
+            # felt more than seen. Hands rub its middle high places red and smooth, dirt stays along the edge.
+            q = (s / pitch + turns + 0.05 * cloud(s, seed, 3.0) + 0.02 * cloud(a + 3 * s, seed + 2, 1.1)) % 1.0
+            edge = 1 - smooth(0.0, 0.05, q)
+            lap = 0.10 * smooth(0.0, 0.06, q) * (1 - 0.75 * smooth(0.06, 1.0, q)) - 0.02 * edge
+            under = bumps * (0.30 * cloud(s + 0.6 * turns, seed + 4, 0.42) + 0.25 * cloud(s + 0.3 * a, seed + 3, 1.7))
+            proud = smooth(0.05, 0.12, q) * (1 - smooth(0.16, 0.42, q))
+            return {"h": lap + under, "deep": 0.85 * edge, "high": np.clip(0.6 * proud + 1.3 * under / max(bumps, 1e-3) * (0.5 + 0.5 * cloud(s, seed + 6, 3.1)), 0, 1),
+                    "run": np.ptp(a, axis=1, keepdims=True) * (q - s / pitch), "round": q * pitch, "girth": 0.0 * q}
         if wound in ("wire", "cord"):
             q = s / pitch + turns
             f = q % 1.0
@@ -610,7 +658,8 @@ def board(name, look, outline, out, thick=1.4, detail=None, middle=(0.0, 0.0), e
     fine = np.concatenate((front, back))
     height = np.concatenate((full(seen, "h"), full(unseen, "h")))
     fine = fine + normals(fine, True) * height[..., None]
-    masks = {key: np.concatenate((full(seen, key), full(unseen, key))) for key in {*seen, *unseen} - {"h"}}
+    seen, unseen = ({"run": g[..., 2], "round": g[..., 0] + k} | one for g, one, k in ((front, seen, 0.0), (back, unseen, 217.0)))       # boards run up and down
+    masks = {key: np.concatenate((full(seen, key), full(unseen, key))) for key in {*seen, *unseen} - {"h"}} | {"girth": np.zeros((len(fine), 1))}
     u_light = np.linspace(0, 1, max(4, math.ceil(reach / (every * ROWS))) + 1)
     t_light = np.unique(np.round(np.concatenate((np.arange(n := round(around * ROUND)) / n, run[:-1][corners(outline)] / run[-1])), 5))
     a, b = grid(u_light, t_light)
@@ -627,146 +676,6 @@ def corners(outline, least=20.0):
     before, after = outline - np.roll(outline, 1, axis=0), np.roll(outline, -1, axis=0) - outline
     turn = np.degrees(np.arctan2(before[:, 0] * after[:, 1] - before[:, 1] * after[:, 0], (before * after).sum(1)))
     return np.abs(turn) > least
-
-
-# surfaces of the fine model -------------------------------------------------------------------------------------------
-
-GOLD, PALE, IRON, STEEL, DIRT, RUST = (tuple(float(c) for c in getattr(orn, k)) for k in ("GOLD", "PALE", "IRON", "STEEL", "DIRT", "RUST"))
-OLD_BLOOD = (0.030, 0.0042, 0.003)
-#: base colour, metal, roughness, depth of hammer marks (cm), rust, and how much its edges are rubbed bright
-METALS = {"blade": ((0.165, 0.160, 0.153), 0.50, 0.016, 0.85, 0.9), "iron": (IRON, orn.IRON_ROUGH, 0.045, 1.0, 0.9), "black": ((0.050, 0.047, 0.045), 0.58, 0.03, 0.6, 0.85),
-          "gold": (GOLD, orn.GOLD_ROUGH, 0.012, 0.0, 0.3), "silver": ((0.42, 0.405, 0.375), 0.46, 0.008, 0.0, 0.4), "bronze": ((0.30, 0.155, 0.062), 0.54, 0.016, 0.0, 0.5)}
-#: The edge a whetstone has just bared, the one bright place of a weapon.
-BARED = (0.52, 0.515, 0.50)
-#: dark, light, roughness, size of the grain (cm), its depth, how it is stretched along Z
-SOFT = {"leather": ((0.014, 0.008, 0.005), (0.082, 0.042, 0.022), 0.62, 0.10, 0.012, 1.0), "red leather": ((0.026, 0.006, 0.004), (0.120, 0.026, 0.016), 0.6, 0.10, 0.012, 1.0),
-        "wood": ((0.028, 0.014, 0.007), (0.120, 0.062, 0.030), 0.55, 0.16, 0.014, 0.06), "black wood": ((0.007, 0.006, 0.006), (0.034, 0.028, 0.025), 0.42, 0.16, 0.010, 0.06),
-        "bone": ((0.15, 0.095, 0.045), (0.50, 0.42, 0.29), 0.5, 0.22, 0.012, 0.25), "horn": ((0.012, 0.009, 0.007), (0.15, 0.115, 0.075), 0.42, 0.12, 0.010, 0.12), "strap": ((0.008, 0.005, 0.004), (0.050, 0.027, 0.016), 0.66, 0.16, 0.022, 1.0),
-        "linen": ((0.06, 0.047, 0.032), (0.26, 0.22, 0.165), 0.85, 0.08, 0.012, 1.0), "ember": ((0.006, 0.005, 0.005), (0.045, 0.040, 0.038), 0.8, 0.3, 0.03, 1.0),
-        "glass": ((0.020, 0.018, 0.008), (0.075, 0.062, 0.028), 0.14, 1.5, 0.004, 1.0)}
-#: What still glows in the cracks of a coal.
-GLOWS = (0.95, 0.20, 0.022)
-
-
-def times(colour, k):
-    return tuple(c * k for c in colour)
-
-
-class Nodes(kit.Nodes):
-    """Every weapon has its own stains: its noise is read at another place of the same endless noise."""
-
-    shift = (0.0, 0.0, 0.0)
-
-    def place(self, scale=(1, 1, 1)):
-        out = super().place(scale)
-        out.node.inputs["Location"].default_value = self.shift
-        return out
-
-
-def surface(look, masks, shift=(0.0, 0.0, 0.0)):
-    """The material of a fine part. It answers through `material["sockets"]` nothing; `Bake` finds its three results by the names of three nodes."""
-    look, _, inlay = look.partition(":")                 # "blade:silver" has silver where its mask says gold
-    n = Nodes(look)
-    n.shift = shift
-    metal_in, thin = ((0.44, 0.43, 0.40), (0.56, 0.55, 0.52)) if inlay == "silver" else (GOLD, PALE)
-    mask = {name: n.layer(name) if name in masks else 0.0 for name in MASKS}
-    geometry = n.tree.nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
-    bevel = n.tree.nodes.new("ShaderNodeBevel")
-    bevel.samples = 6
-    bevel.inputs["Radius"].default_value = 0.13
-    dot = n.tree.nodes.new("ShaderNodeVectorMath")
-    dot.operation = "DOT_PRODUCT"
-    n.put(dot.inputs[0], bevel.outputs[0])
-    n.put(dot.inputs[1], geometry)
-    corner = n.fit(n.math("SUBTRACT", 1.0, dot.outputs["Value"]), 0.012, 0.16)
-    shade = n.tree.nodes.new("ShaderNodeAmbientOcclusion")
-    shade.samples = 8
-    shade.inputs["Distance"].default_value = 0.5
-    hollow = n.fit(shade.outputs["AO"], 0.82, 0.35)
-    big, mid = n.noise(5.5, 6, 0.62), n.noise(1.3, 6, 0.65)
-    dirty = n.math("MAXIMUM", n.math("MULTIPLY", hollow, 0.9), mask["deep"])
-    dirty = n.math("MULTIPLY", dirty, n.fit(mid, 0.2, 0.6, 0.55, 1.0), clamp=True)
-    if look in METALS:
-        base, rough0, hammer, rusty, rub = METALS[look]
-        colour = n.mix(times(base, 0.55), times(base, 1.35), n.fit(big, 0.33, 0.68))
-        colour = n.mix(colour, times(base, 0.45), n.fit(mid, 0.5, 0.75, 0.0, 0.8))
-        pits = n.math("MULTIPLY", n.fit(n.cells(0.42, "F1"), 0.26, 0.06), n.fit(n.noise(3.4, 5, 0.65), 0.46, 0.62))
-        colour = n.mix(colour, times(RUST, 0.6), n.math("MULTIPLY", pits, 0.75 if rusty else 0.0))
-        lines = n.math("MULTIPLY", n.fit(n.noise(0.11, 2, 0.5, stretch=(1, 1, 0.045), twist=0.15), 0.63, 0.70), n.fit(n.noise(2.2, 3), 0.45, 0.6))
-        lines = n.math("MAXIMUM", lines, n.math("MULTIPLY", n.fit(n.noise(0.10, 2, 0.5, stretch=(0.05, 1, 0.9), twist=0.2), 0.66, 0.72), n.fit(n.noise(3.1, 3), 0.5, 0.62)))
-        colour = n.mix(colour, times(STEEL, 0.75), n.math("MULTIPLY", lines, 0.55))
-        bright = PALE if look == "gold" else (0.50, 0.29, 0.13) if look == "bronze" else STEEL
-        worn = n.math("MULTIPLY", corner, n.fit(mid, 0.36, 0.6, 0.25, rub))
-        colour = n.mix(colour, bright, worn)
-        cut = n.math("MULTIPLY", mask["cut"], n.fit(mid, 0.25, 0.5, 0.6, 1.0))
-        colour = n.mix(colour, BARED, cut)
-        gold = n.math("MULTIPLY", mask["gold"], n.fit(n.math("ADD", mid, n.math("MULTIPLY", corner, 0.12)), 0.70, 0.80, 1.0, 0.25), clamp=True)
-        colour = n.mix(colour, n.mix(metal_in, thin, n.math("MAXIMUM", n.fit(big, 0.4, 0.8, 0.0, 0.5), worn)), gold)
-        if mask["tint"]:
-            colour = n.mix(colour, times(base, 0.35), mask["tint"])
-        rust = n.math("MULTIPLY", n.fit(n.noise(2.6, 9, 0.72, twist=0.4), 0.52, 0.66), rusty)
-        rust = n.math("MULTIPLY", rust, n.math("SUBTRACT", 1.0, n.math("MAXIMUM", cut, gold)), clamp=True)
-        colour = n.mix(colour, n.mix(RUST, times(RUST, 0.45), n.fit(mid, 0.35, 0.65)), rust)
-        dirt_share = n.math("MULTIPLY", dirty, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", gold, 0.45)))
-        colour = n.mix(colour, DIRT, dirt_share)
-        metal = n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", rust, 0.85)), n.math("SUBTRACT", 1.0, n.math("MULTIPLY", dirt_share, 0.8)))
-        rough = n.math("ADD", rough0, n.fit(mid, 0.3, 0.7, -0.09, 0.10))
-        rough = n.math("ADD", rough, n.math("MULTIPLY", n.math("MAXIMUM", rust, dirt_share), 0.32))
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", n.math("MAXIMUM", cut, worn), 0.13))
-        bump = n.bump(n.noise(1.7, 1.5, 0.5), hammer * 2.2)
-        bump = n.bump(n.noise(0.5, 8, 0.75, stretch=(5, 1, 0.35) if look == "blade" else (1, 1, 1)), 0.008, bump)
-        bump = n.bump(n.math("SUBTRACT", 1.0, n.math("MAXIMUM", pits, n.math("MULTIPLY", lines, 0.3))), 0.022, bump)
-        bump = n.bump(rust, 0.012, bump)
-    else:
-        dark, light, rough0, size, deep, stretch = SOFT[look]
-        way = (1, 1, stretch)
-        grain = n.noise(size * (4 if "wood" in look else 1), 7, 0.7, stretch=way, twist=0.6 if "wood" in look else 0.0)
-        colour = n.mix(dark, light, n.fit(n.math("ADD", n.math("MULTIPLY", grain, 0.6), n.math("MULTIPLY", big, 0.4)), 0.36, 0.68))
-        if mask["tint"]:
-            colour = n.mix(colour, dark, n.math("MULTIPLY", mask["tint"], -1.0, clamp=True))
-            colour = n.mix(colour, light, n.math("MULTIPLY", mask["tint"], 0.6, clamp=True))
-        worn = n.math("MULTIPLY", corner, n.fit(mid, 0.35, 0.6, 0.2, 0.75))
-        colour = n.mix(colour, times(light, 1.7 if look != "bone" else 1.15), worn)
-        gold = mask["gold"]
-        colour = n.mix(colour, n.mix(metal_in, thin, n.fit(big, 0.4, 0.8, 0.0, 0.5)), gold)
-        if look == "bone":
-            crack = n.fit(n.cells(1.5, stretch=(1, 1, 0.22)), 0.035, 0.0)
-            colour = n.mix(colour, (0.035, 0.02, 0.01), n.math("MULTIPLY", crack, n.fit(mid, 0.4, 0.6)))
-        colour = n.mix(colour, times(dark, 0.45), dirty) if look != "ember" else n.mix(colour, GLOWS, n.math("MULTIPLY", mask["deep"], n.fit(mid, 0.3, 0.55, 0.35, 1.0)))
-        metal = n.math("MULTIPLY", gold, 1.0)
-        rough = n.math("ADD", rough0, n.fit(mid, 0.3, 0.7, -0.08, 0.12))
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", worn, 0.12))
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", gold, 0.15))
-        bump = n.bump(grain, deep * 2.0)
-        bump = n.bump(n.fit(n.cells(size * 1.6, stretch=way), 0.0, 0.25), deep, bump) if look != "wood" else bump
-    if mask["blood"]:
-        wet = n.math("MULTIPLY", mask["blood"], n.fit(n.noise(1.6, 7, 0.7, stretch=(1, 1, 0.3)), 0.38, 0.55), clamp=True)
-        colour = n.mix(colour, OLD_BLOOD, wet)
-        metal = n.math("MULTIPLY", metal, n.math("SUBTRACT", 1.0, wet))
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", wet, 0.08))
-    n.set(Base_Color=colour, Metallic=metal, Roughness=rough, Normal=bump)
-    join = n.tree.nodes.new("ShaderNodeCombineColor")
-    for socket, value in zip(join.inputs, (shade.outputs["AO"], rough, metal), strict=True):
-        n.put(socket, value)
-    glow = n.tree.nodes.new("ShaderNodeEmission")
-    glow.name = "glow"
-    keep = n.tree.nodes.new("ShaderNodeMix")
-    keep.name, keep.data_type = "which", "RGBA"
-    n.put(keep.inputs[6], colour)
-    n.put(keep.inputs[7], join.outputs[0])
-    n.tree.links.new(keep.outputs[2], glow.inputs[0])
-    return n.material
-
-
-def bake_as(material, what):
-    """Turns a fine part's material to what is baked: `colour`, `orm` or `normal`."""
-    tree = material.node_tree
-    skin = next(node for node in tree.nodes if node.type == "BSDF_PRINCIPLED")
-    if what == "normal":
-        tree.links.new(skin.outputs[0], next(node for node in tree.nodes if node.type == "OUTPUT_MATERIAL").inputs["Surface"])
-    else:
-        tree.nodes["which"].inputs[0].default_value = 0.0 if what == "colour" else 1.0
-        tree.links.new(tree.nodes["glow"].outputs[0], next(node for node in tree.nodes if node.type == "OUTPUT_MATERIAL").inputs["Surface"])
 
 
 # one model of the parts ----------------------------------------------------------------------------------------------
@@ -804,6 +713,22 @@ class Weapon:
         """The part whose skin this one wears: the first of its name. Only a part whose name ends in a star is one of many alike, `link 3*`."""
         name = self.parts[k].name
         return k if not name.endswith("*") else next(j for j, part in enumerate(self.parts) if part.name.endswith("*") and part.name.split()[0] == name.split()[0])
+
+    def told(self, k):
+        """What the whole weapon tells a part: how far its next part and its next metal part lie, and where hands hold it."""
+        part = self.parts[k]
+        others = [one for j, one in enumerate(self.parts) if j != k]
+        z = part.fine[..., 2]
+        touch = np.zeros(z.shape)
+        for one in self.parts:
+            if "grip" in one.name or "hand" in one.name:
+                low, high = one.light[..., 2].min(), one.light[..., 2].max()
+                middle, half = (low + high) / 2, (high - low) / 2
+                touch = np.maximum(touch, 1 - smooth(0.55 * half, half + (0.0 if one is part else HELD), np.abs(z - middle)))
+        if weapon_surface.metal(part.look):
+            touch = 0.2 * touch                                       # a guard is brushed by the hand, and not held
+        broad = {"broad": np.full((1, 1), float(smooth(5.5, 8.0, np.sort(np.ptp(part.fine.reshape(-1, 3), axis=0))[1])))} if part.look.partition(":")[0] == "blade" else {}
+        return {**broad, "near": part.beside(others), "iron": part.beside([one for one in others if weapon_surface.metal(one.look)]), "touch": touch, "panel": np.full((1, 1), float(k))}
 
     def light_arrays(self, spread=0.0):
         corners, faces, uv, sharp, start, count = [], [], [], [], 0, []
@@ -853,11 +778,10 @@ class Weapon:
         scene = bpy.context.scene
         scene.cycles.use_denoising = False
         scene.world = bpy.data.worlds.new("world")
-        shift = np.random.default_rng([ord(c) for c in self.name]).uniform(-400, 400, 3)
-        fine = []
+        fine, materials = [], {}
         for k, part in enumerate(self.parts):
             if self.twin_of(k) == k:
-                fine.append(part.fine_thing(tuple(shift)))
+                fine.append(part.fine_thing(materials, self.told(k)))
                 fine[-1].location = (0, APART * k, 0)
         low = self.light_thing(APART)
         material = bpy.data.materials.new("bake")
@@ -867,22 +791,23 @@ class Weapon:
         low.data.materials.append(material)
         bake = scene.render.bake
         bake.use_selected_to_active, bake.cage_extrusion, bake.max_ray_distance = True, 0.16, 0.42
-        bake.margin, bake.margin_type = 10, "EXTEND"
+        bake.margin, bake.margin_type = 10 * TWICE, "EXTEND"
         bake.normal_g = "NEG_Y"
         pictures = {}
-        for what in ("colour", "orm", "normal"):
-            image = bpy.data.images.new(what, self.size, self.size, alpha=False, float_buffer=True)
+        for what in (*weapon_surface.PASSES, "normal"):
+            image = bpy.data.images.new(what, TWICE * self.size, TWICE * self.size, alpha=False, float_buffer=True)
             image.colorspace_settings.name = "Non-Color"
             node.image = image
-            for thing in fine:
-                bake_as(thing.data.materials[0], what)
+            for material_ in materials.values():
+                weapon_surface.bake_as(material_, what)
             bpy.ops.object.select_all(action="DESELECT")
             for thing in fine:
                 thing.select_set(True)
             low.select_set(True)
             bpy.context.view_layer.objects.active = low
             bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT")
-            pictures[what] = pixels(image)
+            pictures[what] = smaller(pixels(image), TWICE)
+            bpy.data.images.remove(image)
         for thing in fine:
             bpy.data.objects.remove(thing)
         bpy.data.objects.remove(low)
@@ -901,6 +826,7 @@ class Weapon:
         shade = pixels(image)[..., 0]
         pictures["orm"][..., 0] = np.clip(pictures["orm"][..., 0], 0, 1) ** 0.7 * np.clip(shade * 1.15, 0, 1)
         pictures["colour"] *= np.clip(0.45 + 0.6 * shade, 0, 1)[..., None]           # a little of it in the colour: the game's sky light barely shades metal
+        pictures["wear"] = smaller(np.concatenate((pictures["wear"], 1 - pictures.pop("gilding")[..., :1]), 2), 2)
         for what, one in pictures.items():
             save(folder / f"{self.name}_{what}.png", one, what == "colour")
         low.data.materials.clear()
@@ -909,6 +835,12 @@ class Weapon:
                                  use_tspace=False, apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE")
         low_, high = self.reach()
         print(f"WEAPON {self.name}: {self.triangles()} triangles, from {low_:.1f} to {high:.1f} cm, {self.per_cm:.0f} dots a cm", flush=True)
+
+
+def smaller(values, times):
+    """A picture averaged `times` by `times`."""
+    high, wide, deep = values.shape
+    return values.reshape(high // times, times, wide // times, times, deep).mean((1, 3))
 
 
 def pixels(image):
@@ -922,9 +854,11 @@ def save(path, values, colour):
     values = np.clip(values, 0, 1)
     if colour:
         values = np.where(values <= 0.0031308, values * 12.92, 1.055 * values ** (1 / 2.4) - 0.055)
-    image = bpy.data.images.new("out", values.shape[1], values.shape[0], alpha=False)
+    alpha = values[..., 3:] if values.shape[2] == 4 else np.ones((*values.shape[:2], 1))
+    image = bpy.data.images.new("out", values.shape[1], values.shape[0], alpha=values.shape[2] == 4)
     image.colorspace_settings.name = "Non-Color"
-    image.pixels.foreach_set(np.concatenate((values, np.ones((*values.shape[:2], 1))), 2).astype(np.float32).ravel())
+    image.alpha_mode = "CHANNEL_PACKED"
+    image.pixels.foreach_set(np.concatenate((values[..., :3], alpha), 2).astype(np.float32).ravel())
     image.filepath_raw, image.file_format = str(path), "PNG"
     image.save()
     bpy.data.images.remove(image)

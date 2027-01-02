@@ -201,6 +201,7 @@ def test_its_tests_are_registered() -> None:
         "WhenItHitsOneOfTheTwoLitSealsIsNotBurningGround",
         "TheArrowsPointAtEveryLitSealWhileItLives",
         "KilledInADevourItLeavesNoMarkHitsNobodyAndLightsEverySeal",
+        "KilledByWhatItsOwnDevourGaveBackItDiesAndDoesNotHangTired",
         "AtSixtyPercentItRoarsAndARoarInADragIsPlayedAfterTheHit",
     }
     found = set(re.findall(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"Cataclysm\.VoidNexusDevour\.(\w+)"',

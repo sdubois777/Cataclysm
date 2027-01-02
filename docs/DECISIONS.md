@@ -2,6 +2,129 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2027-01-02 — The rings, necklaces and relics are made of the same real materials as the weapons, and every wire, claw and border of them is as thin as in life
+
+**Affects:** the pictures of the 18 small pieces in the inventory, at the merchant and at the forge; `tools/models/small_surface.py` (new), `small_kit.py`, `small_pieces.py`,
+`weapon_surface.py`. What each piece is, and its outline, stay as decided on 2026-12-31, entry "Each of the 18 rings, necklaces and relics has a picture of its own".
+
+**THE OWNER, 2026-12-31**, on the inventory: "everything looks a bit too... bright and shiny/cartoony", "our models and everything look off from real life I guess". The weapons of the new
+way they answered with "Yes, real", and the iron armor's four qualities with "The armor steps look incredible". Beside those two the small pieces looked like toys.
+
+**THE MATERIALS.** Iron, steel, leather, cord, wood, linen, sackcloth and straw are photographs' (`real_surfaces.py`), laid on with the weapons' own recipe and drawn at condition 0.8, as
+every picture of the bag is. What a small piece has that a weapon has not:
+- **Solid gold, silver and bronze are not gilt iron.** They grow dark in every corner and in stains on the open face (gold brown, silver black, bronze green brown), and turn paler and
+  smoother where they are rubbed. No iron comes out from under them.
+- **Bone, horn, feathers and hair** have no photographs in our library: bone and horn take the pores of a pale hide, feathers and hair the lines of old wood, each in its own colour and with dirt in
+  the hollows. Bone first took the wood's grain, as the weapons' bone does, and a skull looked carved out of a board.
+- **Cut stones, glass, mother of pearl and moonstone** stay computed, darker, with fine scratches in their polish. The amulet's blue glass dome, which looked like a plastic ball, is lapis lazuli
+  now: an opaque stone with pale veins and grains of fool's gold.
+
+**TRUE SIZE.** Each recipe says how many centimetres one of its units is. A claw is 1 mm thick, a beaded wire 0.4 to 0.6 mm, a chain link 5 mm of 1 mm wire, the nails in the doll 3 mm with heads of 9 mm.
+The neck ring is seven strands of seven gold wires, in place of three thick ropes with iron between them. A reliquary's borders are 4 mm wide and a foot and a step of it are iron.
+
+**WHAT WAS LOOKED AT**, on 2027-01-02, and not copied: Byzantine gold signet rings (Metropolitan Museum, 464059 and 465925), Iron Age gold neck rings and gilt reliquary caskets on Wikimedia Commons.
+They look old because little of the gold is clean: the metal is thick and soft in its edges, the ornament on it is fine, and every line of it is black. Path of Exile 2's pictures of amulets (poe2db.tw) have
+dark, dull metal and one place of strong colour.
+
+**THE SAME LIGHT** as before: the weapons' lamps, and the one more from above for the inside of the hoops. A metal sends back less at a flat angle than a mirror would, because the cool
+lamp drew a white patch on the signet's flank.
+
+**Not proved, and for the backlog.** Three takes, by the owner's rule, and the third is in. Nobody has seen them in the game's inventory yet: the import is the next machine turn.
+- Necklace_Amulet and Relic_Fetish are darker than before; at 48 dots the amulet's silver wires and the fetish's stick nearly merge with the cell's ground.
+- Relic_Totem: its faces are still soft and a little like a cartoon, and the bone covers the lowest one's mouth: both are its shape, which was not touched.
+- Ring_Signet: the flank that turns from the eye has a yellow sheen where the cool lamp grazes it.
+
+---
+
+## 2027-01-01 — The Void's Spear has looks and movements of its own, with its seven skill enchantments, and nothing painted on the floor is painted on a body
+
+**SAID FIRST.** Nobody has seen any of it move yet. The C++ was read by the compiler without being linked and the Python tests ran; the build, the engine's tests, the films and the cost come with the one run of the editor
+this change asks for. No rule, number or text of a skill changes.
+
+The approved lines are in `docs/Skill_Looks.md` and are built as they stand. What they left open was decided by the coordinating session, or by the author of the change where that is said:
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What takes the marks that are painted on a floor | **The floor, and no living body.** What a creature or a summoned one is made of when it appears, the player's figure and all gear worn on it stop taking decals, for good and for every skill: it changes how bodies look on burning and hurting floor too, which no longer paints their legs. What lies dead, the figures and copies some skills set up, and what is hung on a body later than a moment after it appeared take them as before. None of the decals that our own scripts make was meant to paint bodies; what bought scenery brings along was not looked at. Red warnings are no decals and are drawn as before | coordinating session |
+| How Long Dark darkens the floor | One decal, 30 m to every side and 6 m up and down, under every other mark. It goes with the player and never turns with him. Nothing of it lies nearer than the rule's 5 m, all of it from 6.5 m on, and it takes at most 45 percent of the light; upright faces of walls take none | coordinating session |
+| Who is outlined in it | Every enemy more than 5 m away, asked ten times a second by the rule's own question. At most 12 (below). One that carries another skill's sign keeps that and gets no outline | author |
+| How the floor turns round Axis | By seven folds, no two alike, that turn slowly, of light and shade alone, with crumbs and thin slime going along. The picture of the floor is shifted by at most 12 cm, and it is never read where a body stands | coordinating session |
+| How wide that floor is | As wide as the ground that pulls and hurts, at every area of effect | coordinating session |
+| What the column hides | It is seen through while an enemy or a warning stands behind it | coordinating session |
+| How you appear after Vanishing Point | The body is not drawn for at most 0.12 seconds at the arrival, and is drawn again whatever ends it. The one that shrinks is a copy with the body, the face and the gear | coordinating session |
+| What the arms of Long Dark's enchantment come out of | A flat dark stain, as Dragged Under has it, and no deep hole | coordinating session |
+| What Anchor's hooks are made of | Bone of a material of its own: that of the Void's jaws moves its corners and cannot stand on a spear that flies | author |
+| What is seen that was not asked for by the game before | The throw in Long Dark, the spear that flies back to the hand, and the one that flies on out of a dead enemy. Pictures only, no rule | coordinating session |
+| How much is seen on a crowd | Of Lance's wider tears, of the threads of Vanishing Point and of Long Dark's throws at most 12 each at once: the oldest goes first. Of Long Dark's outlines at most 12: the enemies nearest to the 5 m line, and one that has it keeps it until another is a whole meter nearer. Of Axis' threads at most 12: the enemies nearest to the spear; its arms hold at most 12 of those its ground catches in one moment. Anchor's spear and arms are on everyone it holds | coordinating session |
+| What stays | Nothing once the player dies or leaves the floor | coordinating session |
+
+**The seven enchantments keep their mark** until the workbook and the table lose it together; until then none of them drops. `CataclysmVoidSpearLookTests.cpp` uses each skill and each enchantment in the game's own way and asks for what is
+seen, with a run without the enchantment beside it, and holds every kind of body to taking no decal. `tools/tests/test_void_spear_look.py` holds the limits above.
+
+---
+
+## 2027-01-01 — While the Void Nexus lives the camera looks toward it, at a point between the player and it (adds to the camera's entry of 2026-12-23)
+
+**SAID FIRST.** Nobody has seen it in the game: no build, no test of the engine and no film has run with it. Whether it stays is chosen from a film that shows the
+same fourteen seconds with it and without it, two leaps among them (`tools/void_nexus_film.py --of camera`). No other game was looked up for it.
+
+**WHY.** The fight's camera stands 12 m back and is aimed at the player. Drawn that way in Blender on 2027-01-01, with the Nexus's own body in its room, it cut the
+body off above its eyes. The coordinating session: "the eyes are half of his look".
+
+**RULED by the coordinating session, 2027-01-01**, not by the owner:
+- **Where it looks:** at a point toward the Nexus, 250 cm from the player at most and never farther than a third of the way to it. A player at its feet is in the middle of the picture again.
+- **How fast:** it gets there and back within 0.6 seconds.
+- **When it ends:** at the Nexus's death, at the player's death and when the player leaves the room, as the distance of 12 m does.
+- **A console number switches it off:** `Cataclysm.VoidNexus.CameraLooksTowardIt` at 0. The distance of 12 m stays.
+- **Nothing else changes:** whatever reads the cursor or the player's place reads it as before.
+
+- **In a leap it is measured from where the player is seen** (the coordinating session after a reader's finding, 2027-01-01): a leap puts the character at its landing
+  place at once and the camera glides after it, so the point is counted from where the camera's boom begins, `ACataclysmPlayerCharacter::IsSeenAt`. Counted from the
+  character, it jumped 150 cm in one picture at a leap from 9 m to 3 m, and to the other side at a leap across the Nexus.
+
+**JUDGEMENTS OF THE BUILDER:** it begins with the player's first action, as the distance does. Only the camera's end is set aside, not the boom's beginning, which a
+leap moves and puts back. The point follows the player at once while they walk; only the way there and back is eased.
+
+**FOUR FAULTS A READER FOUND IN THE NEXUS'S OWN BODY, REPAIRED WITH IT, none of them a rule of the fight:**
+- **The black skin of its roar is one of its body's layers** (`UCataclysmBodyLayers`, by the name `ACataclysmVoidNexusCharacter::RoarsSkin`). Laid on the mesh directly,
+  a rime, rot or ash that a skill put on during the roar took it for what the body wears itself and put it back when it ended: the Nexus stayed black, its eyes too.
+- **Killed by the damage its own Devour gave back, it dies.** It hung tired over its death, and the threads of its pull were made anew in the same step.
+- **It does not wake over an attack it already winds up**: its first blow could land out of a body that only rose.
+- **Its iris glows by how violet it is** and its colour is raised until it is light (`tools/models/void_nexus/nexus_pictures.py`): in the first engine runs of the
+  Void's other creatures the iris was darker than the floor at play distance. In the Nexus's own first run, 2027-01-02, it glowed at least 150 of 255 everywhere and
+  every eye was a white spot; the coordinating session took it back to the light of its throat. **Its teeth give back their own colour as light**, because the light
+  of its room comes from behind it and they were darker than the floor.
+
+**Affects:** `ACataclysmPlayerCharacter::BeginLookingToward`, `EndLookingToward`, `CameraLooksBeside` and `IsSeenAt`; `ACataclysmVoidNexusCharacter::DrawTheCameraToIt`,
+`Tick` and `LandTheDevour`; the group `Cataclysm.FightCamera.` in `game/Source/Cataclysm/Tests/CataclysmFightCameraTests.cpp`,
+`Cataclysm.VoidNexusBody.ARimeBegunInItsRoarDoesNotLeaveItsBlackSkinOnIt` and `Cataclysm.VoidNexusDevour.KilledByWhatItsOwnDevourGaveBackItDiesAndDoesNotHangTired`;
+the `camera` film of `CataclysmVoidNexusFilm.cpp`; the GDD's paragraph on the Nexus's room, which also said the boss is a golem.
+
+---
+
+## 2027-01-01 — The Void's Greatsword has looks and movements of its own, with its eight skill enchantments
+
+**SAID FIRST.** The first form of it was built and filmed once, and six things in it were sent back (the folds, the eyes on the blade, the drop, Dark Star's inside, the corners of Erasure's ring, six tests). What replaces them
+has not been seen yet: the C++ was read by the compiler without being linked and the Python tests ran. No rule, number or text of a skill changes.
+
+The approved lines are in `docs/Skill_Looks.md` and are built as they stand. What they left open was decided by the coordinating session, or by the author of the change where that is said:
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What bends under Collapse and Fall Inward | A new form, `Cloth`: the floor is drawn in folds toward the sword over 10 m, and dips over 5 m where the user lands. It moves the picture of the floor and nothing else: whoever stands on it, flames and smoke on it and every red warning look as they would without it, by their height over the floor and by being drawn after it, not by how thin it is. It leans as the floor leans, and thins away over 6 cm where the floor is no plane | coordinating session |
+| What the folds may be | At most 25 cm high, flat again at 0.85 s and gone at 0.9 | author |
+| What the folds look like | Eight, seven in the dip, each of its own length (1.5 to 5 m), width, distance and bend, made of light and shade alone, with a thin violet line along two of them. The first film had thirteen equal violet ones, and they were a flower round the user | coordinating session, from the film |
+| What an eye on the blade is | It lies in the steel: at most one and a half times as wide as the blade is there and under 4 cm over the flat, longer along the blade than across it, a large light iris with a black slit in a thin black lid. In the first film they were black balls with feelers that became spikes as the sword swung | coordinating session, from the film |
+| Where the eyes of Swallowed Light sit | On both flats of the blade, at shares of its length that are read from the model in the hand, because the five greatswords differ. An eye on one flat is not seen through the blade from the other side | coordinating session |
+| How many | Four, because a full store is spent by four hits and "each hit you land closes one". A rest smaller than one hit keeps its eye | author |
+| An empty store | Nothing is on the blade. Strands of slime ran down it in the first film and were taken away: nothing hangs from the blade | author, after the film |
+| What stays on the player | Nothing: eyes, slime and the drop are gone when the weapon is taken off, when the player dies and when the floor is left | coordinating session |
+| How long the large eye of Fall Inward stays | Until the next use, and at most as long as the cooldown it gave back | coordinating session |
+
+`tools/tests/test_void_greatsword_look.py` holds the eyes to the store's numbers, the tear to the swing's angle and the cloth to its mask and limits; `CataclysmVoidGreatswordLookTests.cpp` uses each skill as in play.
+
+---
+
 ## 2027-01-01 — Dungeons are 3 to 15 floors deep and a surge brings 24, run time is a share of the floors, and nothing adds or takes floors
 
 **SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The C++ was read by the compiler without being linked, and the Python tests ran. Every figure about winning below is the campaign
@@ -108,6 +231,33 @@ and of natural floors, which are removed with the rule; the empire tree's walk, 
 `sim/tests/test_a_city_falls_surge_is_four.py` (now `test_a_city_falls_surge_has_its_own_size.py`),
 `tools/tests/test_a_dungeon_keeps_half_its_floors_in_the_game.py`, `tools/tests/test_explorer_walk_time_shape_ruling.py`,
 `tools/tests/test_the_cheap_explorer_preset_matches_its_own_description.py`.
+
+---
+
+## 2027-01-01 — The Void's Dagger has looks and movements of its own, with its seven skill enchantments
+
+**SAID FIRST.** The first pictures from the game were looked at by the coordinating session on 2027-01-01, and seven things were corrected after them. The corrections have not been seen in the game yet: their C++ was read by the compiler without being linked and the Python tests ran.
+No rule, number or text of a skill changes.
+
+The approved lines are in `docs/Skill_Looks.md` and are built as they stand. What they left open was decided by the coordinating session, or by the author of the change where that is said:
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Who dives into the enemy | A copy of the character under black slime, with its own body, face and worn gear. Never more than one, it stops nobody, and it is gone at the latest 0.3 seconds after it came | coordinating session |
+| How an enemy swells | By at most 8 percent of its body's height, in soft lumps as large as a quarter of it, most at belly and back. By the place on the body and not by the way its skin faces, or a body of many parts comes apart. Feet, hands, what it holds and the lowest tenth stay as they are | coordinating session |
+| How many eyes open on it | 3 at once and 12 after two seconds, no more after that, as the damage stops growing there | author |
+| How a steered enemy walks in jerks | Only its steps play unevenly, while it walks. It is no slower and no faster, its blows play as ever, and a Boss, which does not obey, is left out | coordinating session |
+| "Steps backward into one" | The copy stands one step behind the old place and goes backward into the tear, which shuts round it within 0.25 seconds, while the character already stabs at the new place. No blow waits for it | coordinating session |
+| How much is seen on a crowd | At most 20 of the wounds, cuts and small tears of this weapon at once; the oldest goes first | coordinating session |
+| The large eye above an enemy | At most a third of its body's height wide, never lower than its head | coordinating session |
+| How high the smear of Slip Out is | It begins at the runner's back between hip and head, as wide as the body, and narrows to nothing over 2.5 to 3 m with a torn edge; it is gone in a fifth of a second. Below the waist, as it was first ruled, it was only a thin shadow on the floor in the game's pictures. The runner is black and wet from head to foot, with hair and clothes. The violet line begins at the eyes, is 1.5 to 2 m long, waves a little and fades | coordinating session, after the first pictures |
+| Where the eyes on an enemy sit | In its skin, half sunk in, each on the bone under it. The capsule is how much room a body takes: eyes at its edge hung in the air. A body whose bones have shapes of their own is asked for its skin; hounds and imps have none, and for them the distance from the bone was measured. No strand of such an eye is longer than a quarter of it | coordinating session; how the skin is found: author |
+| How far the shards of the Void Splinter stand out, for every weapon | At most 12 cm out of a body of human size and 20 cm out of a giant, with edges no lighter than 90 of 255, as many as before. The owner said of spikes on enemies on 2027-01-01: "They're gaining these like... stone spurs or something sticking out of them. It looks terrible". The approved line "Black splinters stuck in the body, violet veins around them" stays true, and the veins are as large as before | owner's words; numbers: coordinating session |
+| The rim of Absent Cut's hole | A quarter as thick as the rim of the hole Rip Away leaves, dark violet (at most 0.35), its teeth small and uneven | coordinating session |
+| The hollow dagger when the floor is left | Its outline goes with the floor although the buff may run on, as everything else of this weapon does | author |
+
+`CataclysmVoidDaggerLookTests.cpp` uses each skill as in play, each enchantment with and without (the steering's control is a Boss, which does not obey), and takes everything away by the enemy's death, the player's death, the dagger taken off and the floor left;
+`tools/tests/test_void_dagger_look.py` holds the swelling to its limits and the film to its pairs.
 
 ---
 
@@ -562,19 +712,64 @@ it is made of moved.
 
 ---
 
+## 2027-01-01 — A Boss is eaten by nobody: War's 1 On 1 and Demonic's Infernal Sacrifice pass over it
+
+**Affects:** `CataclysmEnemyModifiers.cpp`, the sentences of `War_1_On_1` and `Demonic_Infernal_Sacrifice` in the workbook.
+
+**WHAT HAPPENED.** In a film of the siege's last floor on 2027-01-01 a Shieldbearer of the Siege Commander's own squad called its 1 On 1 beside him and ate
+him with eight others. The floor was won, his two sure items fell and the stairs opened, with nobody having struck him. Every floor of War with a boss could
+end so, for the boss has a squad round him. Infernal Sacrifice kills the nearest ally within 6 m every 6 seconds and would have taken a Demonic boss the same way.
+
+**THE RULE, by the coordinating session:** neither takes a Boss. The ring of a 1 On 1 forms round him as round anybody else, and he stays in it. It is the exception a
+player expects, and both sentences name it. What a Boss shares in otherwise (Sacrificial Bond's divided damage, a Field Medic's healing) stays.
+
+---
+
+## 2027-01-01 — The 70 weapons are made of real materials, and each looks as good as its item is
+
+**Affects:** how all 70 weapon bases look in a hand, thrown, stuck in a body or a wall, lying on the floor and in every picture of them; `tools/models/weapon_surface.py`,
+`tools/weapon_wear.py`, `tools/import_weapons.py`, `CataclysmPlayerFigure`, `UCataclysmWeaponMeshes::WornKept`. Shape, size, grip and reach of the weapons are what they were.
+
+**THE OWNER, 2026-12-31:** the gear is "too bright and shiny/cartoony", "off from real life"; and "Could we "paint" items based on their quality? So like an everyday whatever
+could be beat up and rusty/chipped while a masterful could be pristine and shiny with minimal damage and fancy looking". Shown four weapons of the new way, asked "Do these four
+weapons look real to you?", they answered **"Yes, real"**.
+
+**THE MATERIALS.** Steel, leather, wood, linen and stone come from photographs of real ones, at their true size, as the armor's do (`real_surfaces.py`), and no longer from formulas.
+What a weapon has that armor has not is its own: a ground edge 3 to 4 mm wide, a haft darkened where hands hold it, dirt where iron sits on wood, grain that follows a bent branch.
+A blade 8 cm broad and more is ground finer than a narrow one: with the whetstone's lines at their strength an axe's head looked like a grey board.
+
+**THE QUALITY.** The ladder is the armor's, entry below: Everyday 0, Quality 0.2, Superb 0.67, Masterful and everything above it 1. The same number goes to the mesh by the
+same way; there is no second one, and nothing new is saved. At 0 a weapon is rusted, its edge dull and its gold rubbed to the iron; at 1 its steel is clean and polished, its gold
+whole and its wood oiled. It changes at once at the forge.
+
+**EVERYWHERE THE WEAPON IS SEEN.** In the hand, on the figure in the inventory and on every copy of the player; in flight; lodged or buried in a body, through every leap; lying on
+the floor; standing in the ground. WHAT WAS THROWN KEEPS ITS OWN when its thrower changes weapons, and with two weapons it is that of the hand that throws. **Enemies' weapons, and a
+weapon thrown that nobody wears (out of a trap), are as they were made, 0.6.** Item pictures are taken at 0.8 for every quality: the bag's frame says the quality.
+
+**ONE FORMULA FOR THE GAME AND FOR THE PICTURES** it was judged by (`weapon_wear.laid_on`), so what was approved is what is drawn. It is the armor's with two differences, because
+one material draws all 70: hard or soft is asked of every point (is it metal?), and polished steel is its own colour made lighter and not one colour for all, which had made a black
+hammer pale as tin.
+
+**MEASURED at play size** (mean brightness of the piece out of 255, at 0 / 0.5 / 1): the Sword 33 / 65 / 125, the Ram's Head 24 / 32 / 49, the Kite Shield 23 / 30 / 45, the Staff
+30 / 26 / 30. **The step from Everyday to Superb is small on iron and hide, and wood hardly changes:** there the shine, the rust and the gold tell them apart, near and in the
+inventory more than from the game's camera.
+
+---
+
 ## 2027-01-01 — A worn piece looks as good as its item is, and the iron set is real steel with plated arms
 
 **Affects:** how all 42 armor bases look when worn (no document names the looks one by one), `CataclysmPlayerFigure` (`ConditionFor`), `tools/gear_wear.py`,
 `tools/models/gear_look_iron.py`, `player_iron_real.py`, `player_armour_arms.py`. It answers "Nothing sets the number yet" of 2026-12-31, below.
 
 **THE OWNER, 2026-12-31:** "Could we "paint" items based on their quality? So like an everyday whatever could be beat up and rusty/chipped while a masterful could be
-pristine and shiny with minimal damage". And of the iron set: "too bright and shiny/cartoony", "heavy plate should probably cover the arms".
+pristine and shiny with minimal damage". On 2027-01-01, when the best look began only at Legendary: "Why are you skipping masterful? I think we should do everyday
+through masterful. We can find something more interesting later for legendary and above". And of the iron set: "too bright and shiny/cartoony", "heavy plate should probably cover the arms".
 
 **THE LADDER.** An item's quality sets the condition its worn piece is drawn at:
 
 | Quality | Everyday | Quality | Superb | Masterful | Legendary and above |
 |---|---|---|---|---|---|
-| Condition | 0 | 0.25 | 0.5 | 0.8 | 1 |
+| Condition | 0 | 0.2 | 0.67 | 1 | 1, until they have a look of their own |
 
 - **It holds wherever the player's figure is dressed**: in the world, in the inventory, beside the list of characters, and on the copies of the figure. A piece whose quality
   rises at the forge looks better at once.
@@ -584,7 +779,9 @@ pristine and shiny with minimal damage". And of the iron set: "too bright and sh
 - **It costs no draw and no work in a frame**: the number lies on the mesh itself (the engine's custom primitive data), not in a material of its own for each piece.
 - **Known and left:** on four of the men (all but the thinnest) the collar is enlarged as a whole, and on three of them its rim stands up to 2.71 cm outside the
   helm's lower edge; on the heavy and the strong man the lower of the helm's two neck plates also dips into it. `test_gear_fit.py` holds the first at 2.8 cm.
-- The numbers between 0 and 1 are a JUDGEMENT. The coordinating session ordered them (`iron_real.md`) and accepted the pictures on 2027-01-01.
+- The owner set the two ends. The two numbers between them are a JUDGEMENT of the coordinating session, by pictures of the iron set at 0, 0.2, 0.33, 0.67 and 1: at 0.33 the
+  gold was there already and Quality looked like Superb; at 0.2 it is rubbed off, and the rust of Everyday is gone. It accepted the pictures on
+  2027-01-01. What Legendary and above get instead of the Masterful look is open.
 
 **THE IRON SET** keeps its shape: helm, crests, breastplate and shoulders. New are its surfaces, from photographs of steel, leather and wool, and modelled rings of mail.
 

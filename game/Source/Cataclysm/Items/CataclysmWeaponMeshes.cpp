@@ -3,6 +3,7 @@
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Data/CataclysmDataRows.h"
 #include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
@@ -76,12 +77,13 @@ namespace
 	}
 }
 
-FName UCataclysmWeaponMeshes::WornAs(const AActor* Whose, FName OfType, FName SkillRow)
+/** The weapon of a type that somebody wears, the one in the hand that makes the blow first, or null. */
+static const FCataclysmItem* WornOfType(const AActor* Whose, FName OfType, FName SkillRow)
 {
 	const UCataclysmEquipmentComponent* const Equipment = Whose ? Whose->FindComponentByClass<UCataclysmEquipmentComponent>() : nullptr;
 	if (!Equipment || OfType.IsNone())
 	{
-		return OfType;
+		return nullptr;
 	}
 	// A LATER BASE'S ROW NAME IS ITS TYPE'S FIRST BASE'S WITH ITS OWN AFTER IT (`base_row_key` in tools/generate_datatables.py).
 	const FString Later = OfType.ToString() + TEXT("_");
@@ -93,10 +95,22 @@ FName UCataclysmWeaponMeshes::WornAs(const AActor* Whose, FName OfType, FName Sk
 		const FCataclysmItem* const Worn = Equipment->EquippedAt(Slot);
 		if (Worn && (Worn->Base == OfType || Worn->Base.ToString().StartsWith(Later)))
 		{
-			return Worn->Base;
+			return Worn;
 		}
 	}
-	return OfType;
+	return nullptr;
+}
+
+FName UCataclysmWeaponMeshes::WornAs(const AActor* Whose, FName OfType, FName SkillRow)
+{
+	const FCataclysmItem* const Worn = WornOfType(Whose, OfType, SkillRow);
+	return Worn ? Worn->Base : OfType;
+}
+
+float UCataclysmWeaponMeshes::WornKept(const AActor* Whose, FName OfType, FName SkillRow)
+{
+	const FCataclysmItem* const Worn = Cast<ACataclysmPlayerCharacter>(Whose) ? WornOfType(Whose, OfType, SkillRow) : nullptr;
+	return Worn ? CataclysmPlayerFigure::ConditionOfItem(*Worn) : CataclysmPlayerFigure::AsMade;
 }
 
 bool UCataclysmWeaponMeshes::HasAModelOfItsOwn(const UDataTable* Table, FName Base)

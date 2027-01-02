@@ -941,7 +941,8 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	// STILL 585 WITH THE ENCHANTMENTS FOR SINGLE VOID SKILLS (2026-12-23, `apply_void_skill_enchantments_2026_12_23`): each
 	// waits for its look and joins this list when that is in the game (`FCataclysmEnchantmentRow::WaitsForItsLook`).
 	// 623 SINCE 24 OF THE VOID'S ROWS HAVE THEIR LOOKS (2027-01-01), as the run counted them; 599 before, with one row for each of the fourteen sets.
-	TestEqual(TEXT("as counted: 623"), List.Num(), 623);
+	// 645 SINCE 22 MORE OF THEM HAVE THEIRS (2027-01-02), as the run counted them.
+	TestEqual(TEXT("as counted: 645"), List.Num(), 645);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
 	// socket row named Weapon alone.

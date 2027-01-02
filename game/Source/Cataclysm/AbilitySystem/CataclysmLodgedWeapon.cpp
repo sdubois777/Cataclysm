@@ -9,7 +9,7 @@
 #include "TimerManager.h"
 
 UCataclysmLodgedWeapon* UCataclysmLodgedWeapon::LodgeIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
-														 const FVector& CameFrom, float Seconds, FName Base)
+														 const FVector& CameFrom, float Seconds, FName Base, float Kept)
 {
 	UWorld* World = Host ? Host->GetWorld() : nullptr;
 	if (!IsValid(Host) || !World || Seconds <= 0.0f)
@@ -31,7 +31,7 @@ UCataclysmLodgedWeapon* UCataclysmLodgedWeapon::LodgeIn(AActor* Host, const FGam
 	Lodged->SkillTags = InSkillTags;
 
 	// DRAWN WHEN THE MESH LOADS, as a buried axe is; see the class comment.
-	UCataclysmBuriedWeapon::DrawWeaponIn(Host, Base, CameFrom, Lodged->DrawnWeapon);
+	UCataclysmBuriedWeapon::DrawWeaponIn(Host, Base, CameFrom, Lodged->DrawnWeapon, Kept);
 
 	World->GetTimerManager().SetTimer(Lodged->GoesBack, Lodged, &UCataclysmLodgedWeapon::GoBack, Seconds,
 									  /*bLoop=*/false);

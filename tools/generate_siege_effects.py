@@ -34,7 +34,10 @@ MUD = "lerp(float3(0.016, 0.013, 0.010), float3(0.072, 0.060, 0.047), rand(1.0))
 CLOD = "lerp(float3(0.030, 0.024, 0.018), float3(0.105, 0.088, 0.068), rand(1.0))"
 #: Lit by a grey sky: a little paler than the mud, and no light.
 WATER = "lerp(float3(0.10, 0.105, 0.11), float3(0.21, 0.22, 0.23), rand(1.0))"
-SPRAY = "float3(0.105, 0.090, 0.072)"
+#: PALER THAN THE GROUND IT LIES OVER (the field's soil is 0.09 to 0.10). With 0.105 the two strikes could not be seen in their first film, 2027-01-01.
+SPRAY = enemies.SPRAY
+#: Mud thrown up under a grey sky: about half of it nearly black, the other half wet and pale. In the soil's own colour it was not seen either.
+THROWN_MUD = enemies.THROWN_MUD
 STONE = "lerp(float3(0.055, 0.051, 0.046), float3(0.165, 0.155, 0.140), rand(1.0))"
 WOOD = "lerp(float3(0.060, 0.045, 0.030), float3(0.205, 0.160, 0.110), rand(1.0))"
 CHAR = "lerp(float3(0.010, 0.009, 0.008), float3(0.045, 0.036, 0.028), rand(1.0))"
@@ -117,11 +120,12 @@ SYSTEMS = {
     },
     # IT STRIKES AT A SLANT: a furrow along its way, and the mud flies on ahead of it in a fan. 250 cm.
     "NS_Bombard_Strike": {
-        "Furrow": dark(120.0, 430.0, 2.6, "float3(30.0, 0.0, 1.0)"),
-        "Body": sheet(480.0, SPRAY),
-        "Fan": drops(76, f"{OUT} * rand(34.0) + " + on_the_floor("6.0"), f"{OUT} * (50.0 + rand(210.0)) + float3(190.0 + rand(430.0), 0.0, 70.0 + rand(210.0))", MUD, wide=(6, 15), tall=(18, 46)),
-        "Clods": lumps(30, f"{OUT} * rand(46.0) + " + on_the_floor("8.0"), f"{OUT} * (60.0 + rand(200.0)) + float3(130.0 + rand(330.0), 0.0, 120.0 + rand(165.0))", CLOD, (12, 36)),
-        "Water": drops(26, f"{OUT} * rand(60.0) + " + on_the_floor("5.0"), f"{OUT} * (190.0 + rand(260.0)) + float3(60.0, 0.0, 90.0 + rand(150.0))", WATER, wide=(3, 7), tall=(16, 36), life=(0.2, 0.36)),
+        "Furrow": dark(150.0, 470.0, 2.6, "float3(30.0, 0.0, 1.0)"),
+        "Body": sheet(520.0, SPRAY, "float3(50.0, 0.0, 0.0)"),
+        "Dust": skills.thrown_dust(250.0, "float3(0.190, 0.165, 0.130) * (0.85 + rand(0.3))"),
+        "Fan": drops(110, f"{OUT} * rand(34.0) + " + on_the_floor("6.0"), f"{OUT} * (50.0 + rand(210.0)) + float3(190.0 + rand(430.0), 0.0, 70.0 + rand(210.0))", THROWN_MUD, wide=(9, 21), tall=(30, 74)),
+        "Clods": lumps(38, f"{OUT} * rand(46.0) + " + on_the_floor("8.0"), f"{OUT} * (60.0 + rand(200.0)) + float3(130.0 + rand(330.0), 0.0, 120.0 + rand(165.0))", THROWN_MUD, (15, 44)),
+        "Water": drops(26, f"{OUT} * rand(60.0) + " + on_the_floor("5.0"), f"{OUT} * (190.0 + rand(260.0)) + float3(60.0, 0.0, 90.0 + rand(150.0))", WATER, wide=(5, 10), tall=(24, 54), life=(0.24, 0.42)),
         "Sparks": sparks(9, on_the_floor("12.0"), f"{OUT} * 160.0 + float3(240.0 + rand(300.0), 0.0, 60.0 + rand(150.0))", POWDER, life=(0.1, 0.24)),
     },
     # THE CATAPULT, at the beam its arm strikes: dust and fibres beaten off wood and rope. No light: nothing burns here.
@@ -142,12 +146,13 @@ SYSTEMS = {
     },
     # IT DROPS AND SITS: a crown of mud straight round it, a hole that fills with water. 200 cm, and three lie side by side.
     "NS_Catapult_Strike": {
-        "Hole": dark(190.0, 190.0, 2.4),
-        "Body": sheet(340.0, f"{SPRAY} * 0.85"),
-        "Crown": drops(58, f"{OUT} * 26.0 + " + on_the_floor("5.0"), f"{OUT} * (170.0 + rand(150.0)) + float3(0.0, 0.0, 170.0 + rand(115.0))", MUD, wide=(8, 17), tall=(26, 54), life=(0.36, 0.56)),
-        "Clods": lumps(18, f"{OUT} * 30.0 + " + on_the_floor("7.0"), f"{OUT} * (110.0 + rand(210.0)) + float3(0.0, 0.0, 130.0 + rand(150.0))", CLOD, (14, 38), spin=240),
+        "Hole": dark(230.0, 230.0, 2.4),
+        "Body": sheet(400.0, SPRAY),
+        "Dust": skills.thrown_dust(200.0, "float3(0.190, 0.165, 0.130) * (0.85 + rand(0.3))"),
+        "Crown": drops(84, f"{OUT} * 26.0 + " + on_the_floor("5.0"), f"{OUT} * (170.0 + rand(150.0)) + float3(0.0, 0.0, 170.0 + rand(115.0))", THROWN_MUD, wide=(11, 23), tall=(38, 80), life=(0.36, 0.56)),
+        "Clods": lumps(26, f"{OUT} * 30.0 + " + on_the_floor("7.0"), f"{OUT} * (110.0 + rand(210.0)) + float3(0.0, 0.0, 130.0 + rand(150.0))", THROWN_MUD, (17, 46), spin=240),
         "Chips": lumps(14, f"{OUT} * 16.0 + " + on_the_floor("16.0"), f"{OUT} * (260.0 + rand(260.0)) + float3(0.0, 0.0, 90.0 + rand(170.0))", STONE, (4, 11), spin=800),
-        "Water": drops(22, f"{OUT} * 34.0 + " + on_the_floor("4.0"), f"{OUT} * (230.0 + rand(130.0)) + float3(0.0, 0.0, 120.0 + rand(110.0))", WATER, wide=(3, 6), tall=(14, 30), life=(0.22, 0.38)),
+        "Water": drops(22, f"{OUT} * 34.0 + " + on_the_floor("4.0"), f"{OUT} * (230.0 + rand(130.0)) + float3(0.0, 0.0, 120.0 + rand(110.0))", WATER, wide=(5, 9), tall=(22, 48), life=(0.26, 0.44)),
     },
     # THE TREBUCHET'S BALE burns as it flies: fire streams back over it, black smoke stands along its way.
     "NS_Trebuchet_Flight": {

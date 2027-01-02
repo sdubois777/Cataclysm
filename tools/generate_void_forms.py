@@ -14,8 +14,8 @@ low roughness for the game's own lights, highlights of its own that need no ligh
 what turns away (`Edge`). NO THIN VIOLET LINE ROUND THE OUTLINE (the coordinating session, 2026-12-23): it makes a dark shape look drawn.
 
 THE MOUTH'S AND THE EYE'S MODELS ARE NOT MADE HERE. `tools/models/skill_import.py` brings them and their pictures into
-`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how they open; without them before this runs, those two are
-left out, and the log says so. The first model there with the word in its name is copied to the name the game loads, so a newer one may have
+`/Game/Models/VoidForms`, and `skill_mouth.ush` and `skill_eye.ush` beside it say how they open; without them before this runs, the mouth is
+left out, and the log says so. The eye keeps the model that is there and only its material is made anew (`CATACLYSM_ONLY_THESE_FORMS=Eye`). The first model there with the word in its name is copied to the name the game loads, so a newer one may have
 another name or more parts. `CATACLYSM_MODEL_SCRIPTS` names another folder to read those texts from.
 
 `M_FX_TestFloor` is only for the pictures of `tools/model_look_shots.py`. It is never committed.
@@ -133,6 +133,12 @@ return To - P;
 #: how far round it runs, in radians: at nought it is straight, else a lying arc round a middle on the side of +Z.
 SLIT = AGE + """
 float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn);
+if (Shape.z > 0.01)
+{
+    // EVENLY ALONG AN ARC: by the cosine its corners stood so far apart in the middle that a whole ring had angles (2027-01-01).
+    c = abs(UV.x * 4 - 2) - 1;
+    s = (UV.x < 0.5 ? 1 : -1) * sqrt(saturate(1 - c * c));
+}
 float Open = smoothstep(0.0, 0.7, saturate(t / 0.1) * 2.7 - 1 - c) * (1 + 0.3 * exp(-9 * max(t, 0)));
 float Lid = Open * smoothstep(0.0, 0.45, saturate(Left / 0.35) * 1.5 - abs(c)) * (1 + 0.07 * sin(Now * 7 + c * 5 + Seed * 9));
 float Jag = 1 + 0.35 * sin(c * 9 + Seed * 40) * sin(c * 23 + Seed * 11 + (s > 0 ? 2 : 0));
@@ -565,6 +571,11 @@ float3 To = P + Moved + float3(0, sin(Now * 7 + Feel.y * 6.28), cos(Now * 5 + Fe
 """
 GROWN = {"Mouth": GROWS + "return To * float3(Shape.x / 220, Shape.y / 200, Shape.y / 200) * Big - P;",
          "Eye": GROWS + "return To * (Shape.y / 100) * Big - P;"}
+#: THE EYE'S IRIS HAS LIGHT OF ITS OWN THAT LASTS TO PLAY DISTANCE: `EYE_LIGHT` stands in the eye's skin in place of `FLESH_LIGHT`. The iris is a disc of thin rays, and from near as from the game's camera
+#: its picture holds 3 in 100 of full light on average (measured 2027-01-02). A rule that left out what is under 3 in 100 kept a few flecks of it, and every eye was a black ball. Slit, lids and ball are 0
+#: in the picture and stay black.
+FLESH_LIGHT = "Violet * (Of.b * 1.7 + "
+EYE_LIGHT = "lerp(Violet, float3(1, 1, 1), 0.22) * 0.75 * (1 - exp(-18 * max(Of.b - 0.006, 0))) + Violet * ("
 FLESH_SKIN = """
 float2 Ux = DDX(UV), Uy = DDY(UV);
 float3 Of = Mask.SampleGrad(MaskSampler, UV, Ux, Uy).rgb, Skins = Colour.SampleGrad(ColourSampler, UV, Ux, Uy).rgb * Of.g;
@@ -711,18 +722,23 @@ def brought(name: str, word: str, words: str | None):
     moves it, if it has one. None when one of them is not there, and the log says which."""
     text = pathlib.Path(os.environ.get("CATACLYSM_MODEL_SCRIPTS") or pathlib.Path(__file__).resolve().parent / "models") / (words or "")
     there = sorted(str(path).split(".")[0] for path in unreal.EditorAssetLibrary.list_assets(MODELS))
+    kept = f"{MESHES}/SM_Void_{name}"
 
     def first(kind, part):
         # THE SMALL ONES AND THOSE FOR THE GROUND, THE FLOOR AND A HOLE'S EDGE are other things than the large one that hangs in the air.
         names = [(path, path.rsplit("/", 1)[1].lower()) for path in there]
         return next((path for path, its in names if its.startswith(kind) and part in its and not any(no in its for no in OTHERS)), None)
 
-    found = [first("sm_", word), first("t_", "colour"), first("t_", "normal"), first("t_", "rough")]
+    # THE MODEL ITSELF IS NOT IN THE REPOSITORY, only the copy the game loads: that one is kept, and its material alone is made anew.
+    found = [first("sm_", word) or (kept if unreal.EditorAssetLibrary.does_asset_exist(kept) else None), first("t_", "colour"), first("t_", "normal"), first("t_", "rough")]
     if (words and not text.is_file()) or None in found:
         unreal.log(f"THE VOID'S {name.upper()} HAS NO MODEL: {text} is {'there' if text.exists() else 'not there'}, and of the assets {found}")
         return None
-    replace(f"{MESHES}/SM_Void_{name}")
-    shape = unreal.EditorAssetLibrary.duplicate_asset(found[0], f"{MESHES}/SM_Void_{name}") or fx.stop(f"{found[0]} was not copied")
+    if found[0] == kept:
+        shape = unreal.EditorAssetLibrary.load_asset(kept)
+    else:
+        replace(f"{MESHES}/SM_Void_{name}")
+        shape = unreal.EditorAssetLibrary.duplicate_asset(found[0], f"{MESHES}/SM_Void_{name}") or fx.stop(f"{found[0]} was not copied")
     unreal.log(f"The Void's {name.lower()} is {found[0]}")
     return shape, [unreal.EditorAssetLibrary.load_asset(path) for path in found[1:]], text.read_text(encoding="utf-8") if words else ""
 
@@ -736,7 +752,7 @@ def dressed(shape, made, g, has, facing, timed, pictures, offset) -> bool:
     coloured = meshes.has_vertex_colors(shape)
     if not coloured:
         unreal.log(f"{shape.get_name()} HAS NO COLOURS AT ITS CORNERS, so its folds are not darker")
-    look = code(g, FLESH_SKIN, {"N": carried(g, turned(g, facing, True)), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
+    look = code(g, FLESH_SKIN.replace(FLESH_LIGHT, EYE_LIGHT) if shape.get_name() == "SM_Void_Eye" else FLESH_SKIN, {"N": carried(g, turned(g, facing, True)), "UV": g.node(unreal.MaterialExpressionTextureCoordinate),
                                 "Told": carried(g, (timed, "Told")), "Open": carried(g, (timed, "return")), "V": has["V"], "Violet": has["Violet"], "Sheen": has["Sheen"], "Edge": has["Edge"],
                                 "Where": has["Where"], "Fold": (g.node(unreal.MaterialExpressionVertexColor), "B") if coloured else g.number(0.0),
                                 "Colour": picture(g, colour, "COLOR"), "Normals": picture(g, normals, "NORMAL"),
@@ -881,17 +897,23 @@ def test_floor() -> None:
     fx.save(made)
 
 
+def eye() -> bool:
+    return fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)
+
+
 def build() -> None:
     noise = unreal.EditorAssetLibrary.load_asset(f"{fx.TEXTURES}/T_FX_Noise") or fx.stop("T_FX_Noise is not there")
     # ONLY THESE OF `FORMS`, by their names with a comma between them, when one text was changed: the others keep their files.
     only = [name for name in os.environ.get("CATACLYSM_ONLY_THESE_FORMS", "").split(",") if name]
-    for name, (moves, skin, both_sides) in {name: FORMS[name] for name in only or FORMS}.items():
+    for name, (moves, skin, both_sides) in {name: FORMS[name] for name in only or FORMS if name != "Eye"}.items():
         model(f"SM_Void_{name}", void_form_shapes.SHAPES[f"SM_Void_{name}"](), material(name, moves, skin, both_sides, noise))
+    if "Eye" in only and not eye():
+        fx.stop("the eye was not made")
     if only:
         unreal.log(f"Built only {', '.join(only)} of the Void's forms.")
         return
     more = [fleshed("Mouth", "mouth", "skill_mouth.ush", JAWS, (), {"A": 3, "B": 4, "C": 5}, 6),
-            fleshed("Eye", "eye", "skill_eye.ush", LIDS, (("Look", TWO), ("LooksUp", ONE)), {"A": 1}, 2)]
+            eye()]
     coat(noise)
     test_floor()
     unreal.log(f"Built {len(FORMS) + sum(more)} of the Void's forms.")

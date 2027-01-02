@@ -34,8 +34,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MADE = ROOT / "tools" / "skill_effects_made_from.json"
 #: Where the made effects lie: those of skills, and since 2027-01-01 those of enemies. No two effects share a name.
 FILES = tuple(ROOT / "game" / "Content" / "Effects" / "Systems" / kind for kind in ("Skills", "Enemies"))
-#: The scripts that make effects with the shared `build()`: six for skills, two for enemies.
-SCRIPTS = ("generate_skill_effects", "generate_void_effects", "generate_death_effects", "generate_war_effects", "generate_war_greatsword", "generate_war_spear",
+#: The scripts that make effects with the shared `build()`: seven for skills, two for enemies.
+SCRIPTS = ("generate_skill_effects", "generate_void_effects", "generate_void_dagger", "generate_death_effects", "generate_war_effects", "generate_war_greatsword", "generate_war_spear",
            "generate_enemy_effects", "generate_siege_effects")
 #: How long one editor waits for another that writes its own mark. Writing takes a few thousandths of a second.
 WAITS_SECONDS = 20.0

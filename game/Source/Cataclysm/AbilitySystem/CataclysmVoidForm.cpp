@@ -2,14 +2,31 @@
 
 #include "AbilitySystem/CataclysmVoidForm.h"
 
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmEnemyVisuals.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 
 namespace CataclysmVoidFormFile
 {
+#if !UE_BUILD_SHIPPING
+	/** DEVELOPMENT ONLY: the form of this name (`Cloth`) is not drawn, so that a film of the same scene with and without it says what it costs. */
+	TAutoConsoleVariable<FString> LeftOut(TEXT("Cataclysm.VoidFormLeftOut"), FString(), TEXT("The form of the Void of this name is not drawn. For its times."));
+#endif
+
+	bool IsLeftOut(const TCHAR* Model)
+	{
+#if !UE_BUILD_SHIPPING
+		const FString Name = LeftOut.GetValueOnGameThread();
+		return !Name.IsEmpty() && FString(Model).EndsWith(TEXT("SM_Void_") + Name);
+#else
+		return false;
+#endif
+	}
+
 	struct FFiles
 	{
 		const TCHAR* Model;
@@ -24,7 +41,8 @@ namespace CataclysmVoidFormFile
 		{TEXT("/Game/Effects/Meshes/SM_Void_Arm.SM_Void_Arm"), TEXT("/Game/Effects/Materials/M_Void_Arm.M_Void_Arm")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Eye.SM_Void_Eye"), TEXT("/Game/Effects/Materials/M_Void_Eye.M_Void_Eye")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Mouth.SM_Void_Mouth"), TEXT("/Game/Effects/Materials/M_Void_Mouth.M_Void_Mouth")},
-		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_Shards.M_Void_Shards")},
+		// ITS MATERIAL IS MADE BY `tools/generate_void_dagger.py`: at most 12 cm out of a body of human size and 20 out of a giant (2027-01-01).
+		{TEXT("/Game/Effects/Meshes/SM_Void_Shards.SM_Void_Shards"), TEXT("/Game/Effects/Materials/M_Void_ShardsIn.M_Void_ShardsIn")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Drips.SM_Void_Drips"), TEXT("/Game/Effects/Materials/M_Void_Drips.M_Void_Drips")},
 		// WHAT ONLY THE STAFF SHOWS: `tools/generate_void_staff.py`.
 		{TEXT("/Game/Effects/Meshes/SM_Void_Ball.SM_Void_Ball"), TEXT("/Game/Effects/Materials/M_Void_Ball.M_Void_Ball")},
@@ -33,6 +51,10 @@ namespace CataclysmVoidFormFile
 		{TEXT("/Game/Effects/Meshes/SM_Void_Sack.SM_Void_Sack"), TEXT("/Game/Effects/Materials/M_Void_Sack.M_Void_Sack")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Fold.SM_Void_Fold"), TEXT("/Game/Effects/Materials/M_Void_Fold.M_Void_Fold")},
 		{TEXT("/Game/Effects/Meshes/SM_Void_Page.SM_Void_Page"), TEXT("/Game/Effects/Materials/M_Void_Page.M_Void_Page")},
+		// AND WHAT THE GREATSWORD SHOWS, by the same script.
+		{TEXT("/Game/Effects/Meshes/SM_Void_Clot.SM_Void_Clot"), TEXT("/Game/Effects/Materials/M_Void_Clot.M_Void_Clot")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_Cloth.SM_Void_Cloth"), TEXT("/Game/Effects/Materials/M_Void_Cloth.M_Void_Cloth")},
+		{TEXT("/Game/Effects/Meshes/SM_Void_BladeEye.SM_Void_BladeEye"), TEXT("/Game/Effects/Materials/M_Void_BladeEye.M_Void_BladeEye")},
 	};
 	static_assert(UE_ARRAY_COUNT(Files) == static_cast<int32>(ECataclysmVoidForm::Count));
 
@@ -109,6 +131,11 @@ namespace CataclysmVoidFormFile
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
 		}
+		if (Ask.Form == ECataclysmVoidForm::BladeEye)
+		{
+			// ON A BLADE: out of its flat, its corners along it. Turned to the camera it would stand across the steel.
+			return FTransform(FRotationMatrix::MakeFromXY((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector), Ask.LiesAlong).ToQuat(), At);
+		}
 		if (Ask.Form == ECataclysmVoidForm::Eye)
 		{
 			return FTransform(FCataclysmVoidForms::EyeLooks(World, At, Ask.Toward), At);
@@ -133,11 +160,17 @@ namespace CataclysmVoidFormFile
 		{
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector).ToOrientationQuat(), At);
 		}
-		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens)
+		if (Ask.Form == ECataclysmVoidForm::Ball || Ask.Form == ECataclysmVoidForm::Lens || Ask.Form == ECataclysmVoidForm::Clot)
 		{
 			// A BALL'S FRONT IS THE WAY IT FLIES: it is round there and torn behind, and the light bent round it lies before it (`BALL` and `LENS_LIGHT` in
 			// `tools/void_staff_texts.py`). Told no way, it stands as the world does.
 			return FTransform((Ask.Toward - Ask.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector).ToOrientationQuat(), At);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Cloth)
+		{
+			// IT LIES ON THE FLOOR AS THE FLOOR LEANS: what is higher or lower than its plane is not floor to it (`CLOTH_TAKES` in `tools/void_staff_texts.py`).
+			constexpr double ReadAtShare = 0.75;
+			return FTransform(FQuat::FindBetweenNormals(FVector::UpVector, FCataclysmVoidForms::FloorFaces(World, At, 0.5 * Ask.SizeCm * ReadAtShare)), At);
 		}
 		if (Ask.Form == ECataclysmVoidForm::Shards || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Drips
 			|| Ask.Form == ECataclysmVoidForm::Stones || Ask.Form == ECataclysmVoidForm::Sack)
@@ -200,6 +233,49 @@ TArray<FString> FCataclysmVoidForms::FilesOf(TConstArrayView<ECataclysmVoidForm>
 	return Files;
 }
 
+FVector FCataclysmVoidForms::FloorFaces(const UWorld& World, const FVector& At, double FarCm)
+{
+	static_assert(ClothOrder < FCataclysmEnemyVisuals::BurningGround, "the cloth would wipe the flames off the floor");
+	float Middle = 0.0f;
+	if (FarCm <= 0.0 || !CataclysmEffectPlacement::FloorSurfaceUnder(&World, At, Middle))
+	{
+		return FVector::UpVector;
+	}
+	// HOW STEEP IT IS TO ONE SIDE, in three strides: a search looks only a metre up, so each begins where the one before says the floor goes on.
+	const auto SteepToward = [&](const FVector& Way) -> TOptional<double>
+	{
+		constexpr int32 Strides = 3;
+		constexpr double EvenWithinCm = 6.0;
+		double Rises[Strides] = {};
+		for (int32 Index = 0; Index < Strides; ++Index)
+		{
+			const double Expected = Index == 0 ? 0.0 : Rises[Index - 1] * (Index + 1.0) / Index;
+			float There = 0.0f;
+			const FVector Point = At + Way * FarCm * (Index + 1.0) / Strides;
+			if (!CataclysmEffectPlacement::FloorSurfaceUnder(&World, FVector(Point.X, Point.Y, Middle + Expected), There))
+			{
+				return {};
+			}
+			Rises[Index] = There - Middle;
+		}
+		for (int32 Index = 0; Index < Strides - 1; ++Index)
+		{
+			if (FMath::Abs(Rises[Index] - Rises[Strides - 1] * (Index + 1.0) / Strides) > EvenWithinCm)
+			{
+				return 0.0;
+			}
+		}
+		return Rises[Strides - 1] / FarCm;
+	};
+	const auto SteepAlong = [&SteepToward](const FVector& Way)
+	{
+		const TOptional<double> Ahead = SteepToward(Way), Behind = SteepToward(-Way);
+		const double One = Ahead ? *Ahead : Behind ? -*Behind : 0.0, Other = Behind ? -*Behind : One;
+		return One * Other <= 0.0 ? 0.0 : FMath::Abs(One) < FMath::Abs(Other) ? One : Other;
+	};
+	return FVector(-SteepAlong(FVector::ForwardVector), -SteepAlong(FVector::RightVector), 1.0).GetSafeNormal();
+}
+
 ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayView<FCataclysmVoidFormAsk> Asks, const FCataclysmModelHold& Holds)
 {
 	using namespace CataclysmVoidFormFile;
@@ -211,16 +287,16 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 	TArray<FCataclysmModelPiece> Pieces;
 	for (const FCataclysmVoidFormAsk& Ask : Asks)
 	{
-		if (!ModelOf(Ask.Form))
+		if (!ModelOf(Ask.Form) || IsLeftOut(ModelOf(Ask.Form)))
 		{
 			continue;
 		}
 		FCataclysmModelPiece& Piece = Pieces.AddDefaulted_GetRef();
 		Piece.Model = Files[static_cast<int32>(Ask.Form)].Model;
-		Piece.Material = Files[static_cast<int32>(Ask.Form)].Material;
+		Piece.Material = Ask.OtherSkin ? Ask.OtherSkin : Files[static_cast<int32>(Ask.Form)].Material;
 		Piece.Stands = Stands(*World, Ask);
 		if ((Ask.Form == ECataclysmVoidForm::Arm && !Ask.bOutOfABody) || Ask.Form == ECataclysmVoidForm::Hole || Ask.Form == ECataclysmVoidForm::Stones
-			|| Ask.Form == ECataclysmVoidForm::Sack || Ask.Form == ECataclysmVoidForm::Fold || Ask.Form == ECataclysmVoidForm::Page || Ask.bInTheFloor)
+			|| Ask.Form == ECataclysmVoidForm::Sack || Ask.Form == ECataclysmVoidForm::Fold || Ask.Form == ECataclysmVoidForm::Page || Ask.Form == ECataclysmVoidForm::Cloth || Ask.bInTheFloor)
 		{
 			// OUT OF THE FLOOR. A hole's material lifts it over the floor by itself, and keeps it under a warning.
 			Piece.OverTheFloorCm = 0.0f;
@@ -251,6 +327,18 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 		{
 			// WHAT `WIDE` IN `tools/void_staff_texts.py` KNOWS THEM BY.
 			Piece.Bend = !Ask.bEnds ? 0.0f : Ask.bBeforeABody ? 4.0f : 3.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Lens && Ask.bBendsAlone)
+		{
+			Piece.Bend = 1.0f;
+		}
+		if (Ask.Form == ECataclysmVoidForm::Clot)
+		{
+			Piece.Bend = static_cast<float>(Ask.Clot);
+		}
+		if (Ask.Form == ECataclysmVoidForm::Cloth)
+		{
+			Piece.Bend = Ask.bDips ? 1.0f : 0.0f;
 		}
 		if (Ask.Form == ECataclysmVoidForm::Tear && Ask.bOfAnEye)
 		{
@@ -295,7 +383,9 @@ ACataclysmModelLook* FCataclysmVoidForms::Show(const AActor& User, TConstArrayVi
 	if (Made)
 	{
 		// WHAT IS SEE-THROUGH, a lens or a fold of the floor, is drawn before every enemy's warning and so lies under it. Solid forms do not ask.
-		Made->SortAt(FCataclysmEnemyVisuals::DrawnBeforeWarnings);
+		// THE CLOTH STILL EARLIER (`ClothOrder`), and it is alone in its look.
+		const bool bCloth = Asks.ContainsByPredicate([](const FCataclysmVoidFormAsk& One) { return One.Form == ECataclysmVoidForm::Cloth; });
+		Made->SortAt(bCloth ? ClothOrder : FCataclysmEnemyVisuals::DrawnBeforeWarnings);
 	}
 	FLinearColor Primary;
 	FLinearColor Secondary;

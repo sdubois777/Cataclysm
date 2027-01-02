@@ -763,7 +763,8 @@ bool FCataclysmSkillVisuals::GoesAlongWithTheBody(ECataclysmVisualMoment Moment)
 	// that landed (`AsItLands`: Slipstream's stood where its user had been). The other moments stay where they happened: the user has gone from the
 	// place it left.
 	return Moment == EMoment::Hit || Moment == EMoment::Crossed || Moment == EMoment::Fester || Moment == EMoment::Blocked || Moment == EMoment::Spent
-		|| Moment == EMoment::FireTaken || Moment == EMoment::Pushed || Moment == EMoment::Fed || Moment == EMoment::AsItLands;
+		|| Moment == EMoment::FireTaken || Moment == EMoment::Pushed || Moment == EMoment::Fed || Moment == EMoment::AsItLands
+		|| Moment == EMoment::OpensAgain || Moment == EMoment::AlsoCut;
 }
 
 bool FCataclysmSkillVisuals::IsDrawnOnTheBody(ECataclysmVisualMoment Moment)
@@ -773,7 +774,7 @@ bool FCataclysmSkillVisuals::IsDrawnOnTheBody(ECataclysmVisualMoment Moment)
 	// the feet, nor what is on the user (`Blocked`, `Fed`, `AsItLands`), whose own body is as high as its capsule.
 	return Moment == EMoment::Hit || Moment == EMoment::StruckAgain || Moment == EMoment::Phantom || Moment == EMoment::Crossed || Moment == EMoment::Fester
 		|| Moment == EMoment::Rupture || Moment == EMoment::Spent || Moment == EMoment::OnHeavyArmour || Moment == EMoment::Nailed || Moment == EMoment::Speared
-		|| Moment == EMoment::IntoFlesh;
+		|| Moment == EMoment::IntoFlesh || Moment == EMoment::OpensAgain || Moment == EMoment::AlsoCut;
 }
 
 FCataclysmVisualPlace FCataclysmSkillVisuals::OnTheSeenBody(ECataclysmVisualMoment Moment, const FCataclysmVisualPlace& Place)

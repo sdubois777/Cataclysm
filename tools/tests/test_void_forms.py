@@ -37,7 +37,8 @@ def test_the_game_places_only_what_the_script_builds():
     assert more == {"Mouth", "Eye"} and 'f"{MESHES}/SM_Void_{name}"' in SCRIPT
     # AND THOSE THAT ONLY THE STAFF SHOWS have a script of their own (`test_void_staff_look.py`).
     staff = {name.removeprefix("SM_Void_") for name in void_staff_shapes.SHAPES}
-    assert built() and placed == {f"{kind}_Void_{form}" for form in built() | more | staff for kind in ("SM", "M")}
+    # THE SHARDS WEAR ANOTHER SKIN since 2027-01-01, made of this script's texts by the Dagger's (`test_void_dagger_look.py`).
+    assert built() and placed == ({f"{kind}_Void_{form}" for form in built() | more | staff for kind in ("SM", "M")} - {"M_Void_Shards"}) | {"M_Void_ShardsIn"}
     assert set(shapes.SHAPES) == {f"SM_Void_{form}" for form in built()}
 
 
@@ -83,8 +84,8 @@ def open_edges(faces):
 
 def test_the_shapes_are_open_only_where_nobody_looks():
     # The light behind the slit ends at the wet edge's middle line, and a strand is open where it hangs from the body.
-    for name in ("SM_Void_Tear", "SM_Void_Hole"):
-        assert len(open_edges(shapes.SHAPES[name]())) == shapes.ROUND
+    for name, round_it in (("SM_Void_Tear", shapes.TEAR_ROUND), ("SM_Void_Hole", shapes.ROUND)):
+        assert len(open_edges(shapes.SHAPES[name]())) == round_it
     assert all(len(open_edges(faces)) == shapes.STRING_SIDES for faces in parts("SM_Void_Drips").values())
     threads = parts("SM_Void_Threads")
     # A ROPE is open at both its ends, where it holds; the patch where it lies on the body; a drop nowhere.

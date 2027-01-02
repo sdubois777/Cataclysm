@@ -271,6 +271,34 @@ enum class ECataclysmVisualMoment : uint8
 	ChangesPlaces,
 	/** On the user, each time one more throw is held back until the key comes up, and once more as none is: `HowMany` are held now (Shard Rain). */
 	Gathers,
+	// AND WHAT THE VOID'S GREATSWORD NEEDED, 2027-01-01.
+	/** On the user's body for as long as a leap is in the air that is no ordinary one: it flies as something else (Fall Inward). */
+	InTheAir,
+	/** Where a shot has stopped that hangs there before it bursts, for `Seconds`: `RadiusCm` is as far as it draws (Dark Star). */
+	Hangs,
+	/** On the user as what is left in a buff's store strikes everybody within `RadiusCm`, at its end (Swallowed Light). */
+	StoreBursts,
+	/** Where an enemy's shot is as a buff swallows it (Swallowed Light). */
+	Swallows,
+	/** On the user while a skill is ready again that would not be by now, for `Seconds`: as long as it would have waited (Fall Inward). */
+	ReadyAgain,
+	// AND WHAT THE VOID'S DAGGER NEEDED, 2027-01-01 (`CataclysmVoidDaggerLook.h`).
+	/** On an enemy hit while every hit lands a second time later, from the user: `Seconds` until it does (Hollow Edge). */
+	WoundShuts,
+	/** On the enemy that second hit strikes, as it does, from the user. `bByItself` when it went over to this one from a dead one, whose place is `StruckFrom`. */
+	OpensAgain,
+	/** On each enemy a stab also cuts from afar, from the user (Absent Cut). */
+	AlsoCut,
+	/** From where the user stood into the enemy it steps inside of, which is `Body`, for `Seconds` at most. `bByItself` for a step on from a dead one (Under Its Skin). */
+	GoesInside,
+	/** On the enemy it comes out of, as far as that strikes round it. `bByItself` for one it had stepped on into, which strikes nobody else. */
+	ComesOutside,
+	/** On the enemy it is inside of, toward where the user makes that go, for as long as it does. */
+	Steers,
+	/** On the enemy the user has changed places with, for as long as they may change back (Trade Places). */
+	StillTrades,
+	/** On the one that others were made to attack, for `Seconds`. */
+	SetsOnIt,
 };
 
 /** Which of the skill's own figures an effect is drawn as large as. */
@@ -368,6 +396,12 @@ struct FCataclysmVisualPlace
 	 * with it (`FCataclysmSkillVisuals::WhatItGoesAlongWith`). Without it the hit is in the body's middle, as every hit was until 2026-12-30.
 	 */
 	TOptional<FVector> StruckFrom;
+	/** FOR WHAT HOLDS A PLACE AFTER A SWING: how many degrees of the circle round `At` it is (Erasure's cut). */
+	float Degrees = 0.0f;
+	/** FOR THE `Arrive` OF A SHOT WHOSE BURST DRAGS TO ITS OWN MIDDLE and not toward the user (Dark Star). */
+	bool bDragsToItself = false;
+	/** FOR THE `Arrive` AND EACH `Dragged` OF A BLINK THAT A ROW MAKES DRAG TO WHERE IT ARRIVES, not to where it left (Vanishing Point). */
+	bool bDragsToItsArrival = false;
 };
 
 /**

@@ -1144,6 +1144,40 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneSparesAFloorSourceTest, "Cataclysm.O
 	return true;
 }
 
+/**
+ * SEEN ON FILM, 2027-01-01: a Shieldbearer of the Siege Commander's own squad called its arena beside him and ate him. His floor was won and his
+ * two sure items fell, with nobody having struck him. NO RULE OF A CREATURE ENDS A BOSS: the ring forms, the ordinary ally is eaten, the Boss stands.
+ */
+CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneSparesABossTest, "Cataclysm.OneOnOne.ABossInsideIsNotEaten")
+{
+	using namespace CataclysmOneOnOneTest;
+	CATACLYSM_ONE_ON_ONE_WORLD();
+
+	FOneOnOnePlayer Player(World);
+	ACataclysmEnemyCharacter* Carrier = OneOnOneCarrier(World);
+	ACataclysmEnemyCharacter* Inside = OneOnOneCreatureAt(World, FVector(-4.0f * OneOnOneMetre, 0.0f, 0.0f), nullptr);
+	ACataclysmEnemyCharacter* Boss = OneOnOneCreatureAt(World, FVector(0.0f, -2.0f * OneOnOneMetre, 0.0f), nullptr);
+	if (!TestTrue(TEXT("set-up: a player, a carrier, an ally and one to be the Boss"),
+				  Player.IsUsable() && Carrier && Inside && Boss))
+	{
+		return false;
+	}
+	Boss->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+	TestTrue(TEXT("set-up: it is a Boss, on the carrier's side"),
+			 Boss->IsBoss() && Boss->GetGenericTeamId() == Carrier->GetGenericTeamId());
+	const float Before = OneOnOneRead(Boss, UCataclysmVitalAttributeSet::GetHealthAttribute());
+
+	if (!TestNotNull(TEXT("the arena formed"), OneOnOneFormed(Carrier)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: the ordinary ally inside is eaten"), UCataclysmSkillEffects::IsDead(Inside));
+	TestFalse(TEXT("THE BOSS INSIDE IS NOT EATEN"), UCataclysmSkillEffects::IsDead(Boss));
+	TestEqual(TEXT("and it stands at its whole health"),
+			  OneOnOneRead(Boss, UCataclysmVitalAttributeSet::GetHealthAttribute()), Before, 0.01f);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // 23-25. A ring never outlives its floor
 // ---------------------------------------------------------------------------

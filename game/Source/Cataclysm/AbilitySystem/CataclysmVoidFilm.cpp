@@ -378,6 +378,136 @@ namespace CataclysmVoidFilm
 		To.AddSizes(TEXT("no_way_out"), 2.6f, ESlot::Ultimate, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 850.0);
 	}
 
+	/** THE GREATSWORD: each skill standing, the two that go far also out of a run in a curve, and each of its eight skill enchantments beside the same scene without it. */
+	void Greatsword(FScenes& To)
+	{
+		using EHappens = FHappens::EKind;
+		const auto LooksBeside = [&To](double Ahead) { To.All.Last().CameraBeside = FAt(0.0, Ahead); };
+		const auto Happens = [&To](std::initializer_list<FHappens> These) { To.All.Last().Happens.Append(These); };
+		const auto AndPlain = [&To](const TCHAR* Name)
+		{
+			FTake Same = To.All.Last();
+			Same.Name = Name;
+			Same.Wears = nullptr;
+			To.All.Add(MoveTemp(Same));
+		};
+		To.Add(TEXT("basic"), 3.4f, FAt(0.0, -160.0), FAt(0.0, 100.0), {Dark(0.0, 60.0, -90.0f)},
+			   {FAct{0.2f, ESlot::BasicAttack}, FAct{1.1f, ESlot::BasicAttack}, FAct{2.0f, ESlot::BasicAttack}});
+
+		// SWALLOWED LIGHT: four blows taken, each larger, so that the eyes open one after another; then four struck, each of which closes one.
+		const FStands Two = {Dark(-50.0, 50.0, -90.0f), FStand{FAt(90.0, 70.0), -110.0f}};
+		To.Add(TEXT("swallowed_light"), 6.9f, FAt(0.0, -120.0), FAt(0.0, 100.0), Two,
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}, FAct{3.3f, ESlot::BasicAttack}, FAct{4.1f, ESlot::BasicAttack}, FAct{4.9f, ESlot::BasicAttack},
+				FAct{5.7f, ESlot::BasicAttack}});
+		const std::initializer_list<FHappens> FourBlows = {{1.1f, EHappens::StrikesThePlayer, 0, 0.03f}, {1.6f, EHappens::StrikesThePlayer, 1, 0.04f},
+														   {2.1f, EHappens::StrikesThePlayer, 0, 0.05f}, {2.6f, EHappens::StrikesThePlayer, 1, 0.08f}};
+		Happens(FourBlows);
+		// ON THE LONGEST MODEL AND ON THE SHORTEST, from near, while the user turns once round: the blade is seen from the front, from both sides and from behind.
+		const struct
+		{
+			const TCHAR* Name;
+			const TCHAR* Base;
+		} Swords[] = {{TEXT("swallowed_light_longest"), TEXT("Greatsword_Zweihander")}, {TEXT("swallowed_light_shortest"), TEXT("Greatsword_Executioners_Sword")}};
+		for (const auto& Sword : Swords)
+		{
+			To.Add(Sword.Name, 6.6f, FAt(0.0, -120.0), FAt(0.0, 300.0), {Dark(-90.0, 90.0, -90.0f), FStand{FAt(130.0, 100.0), -110.0f}},
+				   {FAct{0.6f, ESlot::Support, FAt(0.0, 100.0)}});
+			To.All.Last().CameraCm = 420.0f;
+			Happens(FourBlows);
+			Happens({{0.05f, EHappens::WearsInstead, INDEX_NONE, 0.0f, FAt(0.0, 0.0), 0, Sword.Base}, {3.1f, EHappens::TurnsOnce, INDEX_NONE, 3.2f},
+					 {6.5f, EHappens::WearsInstead, INDEX_NONE, 0.0f, FAt(0.0, 0.0), 0, TEXT("Greatsword")}});
+		}
+
+		// ERASURE: three within the arc, one just outside it.
+		const FStands AtTheArc = {FStand{FAt(-210.0, 60.0), -30.0f}, Dark(10.0, 190.0, -90.0f), FStand{FAt(220.0, 40.0), -150.0f}, Dark(-60.0, -330.0, 90.0f)};
+		To.Add(TEXT("erasure"), 2.8f, FAt(0.0, -100.0), FAt(0.0, 120.0), AtTheArc, {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 190.0)}});
+		To.Add(TEXT("collapse"), 3.6f, FAt(0.0, 0.0), FAt(0.0, 300.0),
+			   {FStand{FAt(-520.0, 180.0), 0.0f}, Dark(480.0, 60.0, 180.0f), FStand{FAt(160.0, 640.0), -90.0f}, Dark(-300.0, -360.0, 45.0f), FStand{FAt(620.0, 420.0), 180.0f},
+				Dark(-420.0, 560.0, -45.0f)},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+		// WITH NOBODY THERE, for its times: the cloth on the floor and little else. See `turn_greatsword.sh`.
+		To.Add(TEXT("collapse_quiet"), 2.6f, FAt(0.0, 0.0), FAt(0.0, 300.0), {}, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+		// WHERE THE FLOOR IS NOT LEVEL: on a slope, and beside a step of 35 cm.
+		const FStands OnTheSlope = {FStand{FAt(-520.0, 180.0), 0.0f}, Dark(480.0, 60.0, 180.0f), FStand{FAt(160.0, 640.0), -90.0f}, Dark(-300.0, -360.0, 45.0f)};
+		To.Add(TEXT("collapse_slope"), 2.6f, FAt(0.0, 0.0), FAt(0.0, 300.0), OnTheSlope, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+		To.All.Last().FloorLeansDegrees = 5.0f;
+		To.Add(TEXT("collapse_step"), 2.6f, FAt(0.0, 0.0), FAt(0.0, 300.0), OnTheSlope, {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 300.0)}});
+		To.All.Last().FloorStepCm = 35.0f;
+		// AND ON BURNING GROUND, an enemy's strip and two patches of the player's: the flames are seen over the folds.
+		To.Add(TEXT("collapse_on_fire"), 3.2f, FAt(0.0, 0.0), FAt(0.0, 300.0), OnTheSlope, {FAct{0.9f, ESlot::Ultimate, FAt(0.0, 300.0)}});
+		Happens({{0.05f, EHappens::TheFloorBurns, 1, 3.1f}, {0.05f, EHappens::ThePlayersFloorBurns, 0, 3.1f}, {0.05f, EHappens::ThePlayersFloorBurns, 3, 3.1f}});
+		const FStands RoundTheLanding = {FStand{FAt(-330.0, 190.0), 0.0f}, Dark(310.0, 260.0, 180.0f), FStand{FAt(60.0, 520.0), -90.0f}, Dark(230.0, -170.0, 130.0f)};
+		To.Add(TEXT("fall_inward"), 3.2f, FAt(0.0, -650.0), FAt(0.0, 100.0), RoundTheLanding, {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 100.0)}});
+		LooksBeside(420.0);
+		// FROM THE SIDE OF ITS WAY, for the tail.
+		To.Add(TEXT("fall_inward_across"), 3.2f, FAt(-600.0, 0.0), FAt(0.0, 100.0), {Dark(430.0, 220.0, 180.0f), FStand{FAt(120.0, -260.0), 90.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(250.0, 0.0)}});
+		To.Add(TEXT("dark_star"), 3.6f, FAt(0.0, -550.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-230.0, 120.0), 0.0f}, Dark(240.0, 190.0, 180.0f), FStand{FAt(30.0, 380.0), -90.0f}, Dark(470.0, 300.0, 180.0f)},
+			   {FAct{PressSeconds, ESlot::Special, FAt(0.0, 120.0)}});
+		LooksBeside(400.0);
+
+		To.AddRun(TEXT("runs_fall_inward"), 3.6f, ESlot::Movement);
+		To.AddRun(TEXT("runs_dark_star"), 3.6f, ESlot::Special);
+
+		const TCHAR* const FullCircle = TEXT("Positive_Within_2_seconds_after_your_movement_skill_ends");
+		const TCHAR* const CutStays = TEXT("Positive_Erasure_s_cut_stays_in_the_air_for_2_seconds_whe");
+
+		// WITH A SKILL ENCHANTMENT WORN, each named after what it changes, and after it THE SAME WITHOUT (`plain_`), to be laid beside it.
+		To.Add(TEXT("worn_full_circle"), 4.6f, FAt(0.0, -450.0), FAt(0.0, 100.0),
+			   {FStand{FAt(-190.0, 150.0), 0.0f}, Dark(200.0, 130.0, 180.0f), FStand{FAt(40.0, 320.0), -90.0f}, Dark(-70.0, -180.0, 90.0f)},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 80.0)}, FAct{1.9f, ESlot::Heavy, FAt(0.0, 320.0)}},
+			   FullCircle);
+		LooksBeside(420.0);
+		AndPlain(TEXT("plain_full_circle"));
+		// WITH BOTH OF ERASURE'S: the slit then stands all the way round.
+		To.Add(TEXT("erasure_both"), 5.4f, FAt(0.0, -450.0), FAt(0.0, 100.0), {FStand{FAt(-190.0, 150.0), 0.0f}, FStand{FAt(-560.0, 60.0), 0.0f}, FStand{FAt(560.0, 130.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 80.0)}, FAct{1.9f, ESlot::Heavy, FAt(0.0, 320.0)}}, FullCircle);
+		To.All.Last().AlsoWears = CutStays;
+		Happens({{2.7f, EHappens::WalksTo, 1, 1.0f, FAt(-90.0, 60.0)}, {3.2f, EHappens::WalksTo, 2, 1.0f, FAt(120.0, 130.0)}});
+		LooksBeside(420.0);
+		// TWO COME AFTER THE BLOW and walk through the cut, one from each side.
+		To.Add(TEXT("worn_cut_stays"), 4.4f, FAt(0.0, -150.0), FAt(0.0, 120.0), {Dark(20.0, 120.0, -90.0f), FStand{FAt(-560.0, 60.0), 0.0f}, FStand{FAt(560.0, 130.0), 180.0f}},
+			   {FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 190.0)}}, CutStays);
+		Happens({{1.1f, EHappens::WalksTo, 1, 1.0f, FAt(-90.0, 60.0)}, {1.7f, EHappens::WalksTo, 2, 1.0f, FAt(120.0, 130.0)}});
+		AndPlain(TEXT("plain_cut_stays"));
+		// EIGHT SECONDS AND THEN ITS END: nothing is struck meanwhile, so all that was taken is left in it. The film shows the last seconds only.
+		To.Add(TEXT("worn_store_bursts"), 10.2f, FAt(0.0, -60.0), FAt(0.0, 200.0),
+			   {Dark(-160.0, 130.0, -60.0f), FStand{FAt(190.0, 160.0), -130.0f}, FStand{FAt(20.0, 330.0), -90.0f}}, {FAct{PressSeconds, ESlot::Support, FAt(0.0, 100.0)}},
+			   TEXT("Positive_When_Swallowed_Light_ends_what_is_left_in_its_s"));
+		Happens({{5.6f, EHappens::StrikesThePlayer, 0, 0.03f}, {6.1f, EHappens::StrikesThePlayer, 1, 0.04f}, {6.6f, EHappens::StrikesThePlayer, 0, 0.05f},
+				 {7.1f, EHappens::StrikesThePlayer, 1, 0.08f}});
+		AndPlain(TEXT("plain_store_bursts"));
+		To.Add(TEXT("worn_swallows_a_shot"), 4.4f, FAt(0.0, -120.0), FAt(0.0, 200.0), {Dark(-210.0, 480.0, -70.0f), FStand{FAt(240.0, 430.0), -110.0f}},
+			   {FAct{PressSeconds, ESlot::Support, FAt(0.0, 300.0)}}, TEXT("Positive_While_Swallowed_Light_lasts_it_also_swallows_an"));
+		To.All.Last().CameraCm = 650.0f;
+		Happens({{1.4f, EHappens::Shoots, 0}, {2.2f, EHappens::Shoots, 1}, {3.0f, EHappens::Shoots, 0}});
+		AndPlain(TEXT("plain_swallows_a_shot"));
+		const FStands RoundTheStar = {FStand{FAt(-280.0, 160.0), 0.0f}, Dark(290.0, 210.0, 180.0f), FStand{FAt(40.0, 430.0), -90.0f}, Dark(520.0, 320.0, 180.0f)};
+		To.Add(TEXT("worn_hangs"), 6.2f, FAt(0.0, -520.0), FAt(0.0, 100.0), RoundTheStar, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 140.0)}}, TEXT("Positive_Dark_Star_hangs_at_its_point_for_3_seconds_befor"));
+		LooksBeside(400.0);
+		AndPlain(TEXT("plain_hangs"));
+		To.Add(TEXT("worn_own_center"), 3.6f, FAt(0.0, -520.0), FAt(0.0, 100.0), RoundTheStar, {FAct{PressSeconds, ESlot::Special, FAt(0.0, 140.0)}}, TEXT("Positive_Dark_Star_drags_enemies_to_its_own_center_instea"));
+		LooksBeside(400.0);
+		AndPlain(TEXT("plain_own_center"));
+		// TWO COME WITHIN THE HOLE'S DRAW AFTER THE BLOW, and are drawn back to it.
+		To.Add(TEXT("worn_leaves_a_hole"), 6.6f, FAt(0.0, 0.0), FAt(0.0, 250.0),
+			   {FStand{FAt(-360.0, 220.0), 0.0f}, Dark(390.0, 130.0, 180.0f), FStand{FAt(90.0, 480.0), -90.0f}},
+			   {FAct{PressSeconds, ESlot::Ultimate, FAt(0.0, 250.0)}, FAct{1.9f, ESlot::None, FAt(0.0, -4000.0), 0.7f}}, TEXT("Positive_Collapse_leaves_a_hole_at_your_feet_for_4_second"));
+		Happens({{2.5f, EHappens::WalksTo, 0, 0.8f, FAt(-900.0, 300.0)}, {3.4f, EHappens::WalksTo, 1, 0.8f, FAt(900.0, 130.0)}});
+		AndPlain(TEXT("plain_leaves_a_hole"));
+		// FOUR ARE DRAGGED, and it falls a second time. Without the enchantment the second press finds it not ready.
+		To.Add(TEXT("worn_ready_again"), 5.2f, FAt(0.0, -550.0), FAt(0.0, 100.0), RoundTheLanding,
+			   {FAct{PressSeconds, ESlot::Movement, FAt(0.0, 100.0)}, FAct{2.9f, ESlot::Movement, FAt(0.0, -450.0)}}, TEXT("Positive_If_Fall_Inward_drags_at_least_4_enemies_it_is_r"));
+		LooksBeside(350.0);
+		AndPlain(TEXT("plain_ready_again"));
+
+		To.AddSizes(TEXT("erasure"), 2.4f, ESlot::Heavy, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0), 320.0);
+		To.AddSizes(TEXT("collapse"), 2.6f, ESlot::Ultimate, FAt(0.0, 0.0), FAt(0.0, 0.0), FAt(0.0, 190.0), 850.0);
+		To.AddSizes(TEXT("fall_inward"), 2.4f, ESlot::Movement, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 430.0);
+		To.AddSizes(TEXT("dark_star"), 2.6f, ESlot::Special, FAt(0.0, -450.0), FAt(0.0, 100.0), FAt(0.0, 100.0), 330.0);
+	}
+
 	TArray<FTake> Takes(const FString& Weapon)
 	{
 		FScenes Scenes;
@@ -392,6 +522,10 @@ namespace CataclysmVoidFilm
 		else if (Weapon == TEXT("Staff"))
 		{
 			Staff(Scenes);
+		}
+		else if (Weapon == TEXT("Greatsword"))
+		{
+			Greatsword(Scenes);
 		}
 		else
 		{

@@ -29,6 +29,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameters.h"
 #include "ProceduralMeshComponent.h"
+#include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
 
 /**
@@ -792,6 +793,65 @@ bool FCataclysmNexusDeathInADevourTest::RunTest(const FString&)
 	const double Drawn = 1000.0 - Fight.PlayersDistance();
 	TestTrue(FString::Printf(TEXT("**nothing drags the player (%.1f cm)**"), Drawn), FMath::Abs(Drawn) <= 0.5);
 	TestTrue(FString::Printf(TEXT("**and nothing hits them (%.1f)**"), Lost), IsSameLoss(Lost, 0.0f));
+	return true;
+}
+
+/**
+ * Killed by the damage its own Devour gave back, it dies and nothing of a living Nexus follows in that step: it does not hang tired over its
+ * death, and the threads of its pull, which its death ended, are not made anew.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusKilledByItsOwnDevourTest,
+	"Cataclysm.VoidNexusDevour.KilledByWhatItsOwnDevourGaveBackItDiesAndDoesNotHangTired",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusKilledByItsOwnDevourTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidNexusDevourTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	FNexusFight Fight(*this);
+	FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/false);
+	if (!Boss)
+	{
+		return false;
+	}
+	// ITS ROARS LONG BEFORE THE HIT: while it roars it takes little damage, and what is asked here is a blow that kills it.
+	PassUntil(Fight, Boss, 0.5f);
+	WoundTo(Boss, 0.2f);
+	PassUntil(Fight, Boss, 29.9f);
+	TestFalse(TEXT("set-up: it roars no more"), Boss->IsChangingPhase());
+	TestEqual(TEXT("set-up: its first Devour has not hit"), Boss->DevoursLanded, 0);
+
+	// ONE HEALTH LEFT, AND A PLAYER OFF EVERY SEAL WHO GIVES THE WHOLE OF A HIT BACK.
+	Fight.PutThePlayer(100.0, 1000.0);
+	Boss->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1.0f);
+	const auto GivesBack = [&Fight]()
+	{
+		Fight.Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetRetaliationAttribute(), 100.0f);
+	};
+	GivesBack();
+	Fight.Pass(Boss, 0.3f, GivesBack);
+	TestEqual(TEXT("set-up: its Devour has hit"), Boss->DevoursLanded, 1);
+	if (!TestTrue(TEXT("set-up: what the hit gave back killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("**every seal is lit, the one the player used too**"), DarkOnes(Fight), FString());
+	TestEqual(TEXT("**and no mark is left on the floor**"), Warnings(Fight.Room.World).Num(), 0);
+	const UAnimSequence* const Tired = Boss->OwnClip(FCataclysmVoidNexusMoves::Spent);
+	if (Tired)
+	{
+		TestTrue(TEXT("**IT DOES NOT HANG TIRED OVER ITS DEATH**"), Boss->LastPlayedAnimation.Get() != Tired);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Void Nexus's own body is not here, so that no tiredness is played over its death is not checked"));
+	}
+	TestFalse(TEXT("**and no thread of its pull is made anew after its death ended them**"), Boss->LooksHeld().Threads.IsValid());
+	Fight.Pass(Boss, 0.5f);
+	TestFalse(TEXT("**nor in the steps after it**"), Boss->LooksHeld().Threads.IsValid());
+	TestTrue(TEXT("**nor a tiredness**"), !Tired || Boss->LastPlayedAnimation.Get() != Tired);
 	return true;
 }
 

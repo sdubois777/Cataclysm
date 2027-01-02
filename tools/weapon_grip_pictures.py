@@ -16,7 +16,8 @@ IT STARTS THE EDITOR (a commandlet with a renderer, no window and no sound), so 
 
 A FILE OF TRIALS is a JSON list. Each entry: "base" (Weapon_Crossbow), "hand" ("R" or "L"), "name", "scale", "point" [x, y, z],
 and either "turn" [pitch, yaw, roll] or "lay": {"+X": "forward", "+Z": "up"}, which says where two of the mesh's axes shall point
-while the character stands; the turn that does it is worked out and written to `figures.txt`.
+while the character stands; the turn that does it is worked out and written to `figures.txt`. And, where it is said, "condition": how well kept the weapon is
+drawn, 0 beaten to 1 pristine (`CataclysmPlayerFigure::ConditionIndex`); without it as it is made.
 """
 from __future__ import annotations
 
@@ -242,8 +243,9 @@ class Studio:
             raise RuntimeError(f"the body does not take the pose '{name}': its hands are {off:.1f} cm from the clip's")
         return sockets
 
-    def hang(self, mesh: str, grip_of_it, socket) -> None:
+    def hang(self, mesh: str, grip_of_it, socket, condition: float = 0.6) -> None:
         self.weapon.static_mesh_component.set_static_mesh(unreal.load_asset(mesh))
+        self.weapon.static_mesh_component.set_custom_primitive_data_float(0, 1.0 + condition)
         self.weapon.set_actor_transform(unreal.MathLibrary.compose_transforms(grip_of_it, socket), False, True)
 
     def shoot(self, at, away, folder: str, name: str) -> None:
@@ -270,7 +272,7 @@ def in_the_editor() -> None:
                 continue
             hand = trial["hand"]
             turn = turn_of(trial, sockets["stands"][hand])
-            studio.hang(path_of(trial["base"]), grip(trial["point"], turn, trial["scale"]), hands[hand])
+            studio.hang(path_of(trial["base"]), grip(trial["point"], turn, trial["scale"]), hands[hand], trial.get("condition", 0.6))
             if shown != trial["base"]:
                 shown = trial["base"]
                 unreal.AutomationLibrary.finish_loading_before_screenshot()

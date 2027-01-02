@@ -9096,7 +9096,8 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 
 void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
 															const FGameplayTagContainer* EventTags,
-															const UCataclysmSkillTemplate* SeenAs, float PassesOnWithinCm)
+															const UCataclysmSkillTemplate* SeenAs, float PassesOnWithinCm, FName OpensAs,
+															FName DrawnAsType)
 {
 	const UWorld* World = GetWorld();
 	if (!World || !Target || Share <= 0.0f)
@@ -9116,7 +9117,19 @@ void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target,
 	}
 	Echo.PassesOnWithinCm = PassesOnWithinCm;
 	Echo.LastSeenAt = Target->GetActorLocation();
+	Echo.OpensAs = OpensAs;
+	Echo.DrawnAsType = DrawnAsType;
 	PendingEchoes.Add(Echo);
+	// THE WOUND CLOSES, and is seen on the enemy until then. Not on one this very hit killed.
+	if (const AActor* const Self = GetAvatarActor(); Self && !OpensAs.IsNone() && !UCataclysmSkillEffects::IsDead(Target))
+	{
+		FCataclysmVisualPlace Wound;
+		Wound.At = Target->GetActorLocation();
+		Wound.Toward = Self->GetActorLocation();
+		Wound.Body = Target;
+		Wound.Seconds = AfterSeconds;
+		FCataclysmSkillVisuals::Play(Self, OpensAs, ECataclysmVisualMoment::WoundShuts, DrawnAsType, Wound);
+	}
 }
 
 void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, const FGameplayTagContainer* EventTags)
@@ -9133,7 +9146,8 @@ void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, 
 		{
 			HoldAnEchoOfThisHit(Target, HitBeingAnnouncedSent * Running->Params.HitsAgainPercent / 100.0f,
 								Running->Params.HitsAgainAfterSeconds, EventTags, /*SeenAs=*/nullptr,
-								Running->FromWornRows(UCataclysmSelfBuffSkill::HitsAgainPassesOnWithinMetresStat) * 100.0f);
+								Running->FromWornRows(UCataclysmSelfBuffSkill::HitsAgainPassesOnWithinMetresStat) * 100.0f,
+								Running->LooksAs(), Running->TypeItsEffectsAreDrawnAs());
 		}
 	}
 }
@@ -9291,6 +9305,7 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 	for (int32 Index = Due.Num() - 1; Index >= 0; --Index)
 	{
 		AActor* Target = Due[Index].Target.Get();
+		const AActor* const First = Target;
 		if (Self && Due[Index].PassesOnWithinCm > 0.0f && (!Target || UCataclysmSkillEffects::IsDead(Target)))
 		{
 			// NEAREST FIRST, as the search answers, and it answers the living.
@@ -9309,7 +9324,19 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		// 2026-12-23). Any other echo is THE GHOST OF A BLADE, where the damage type has one, in place of the general burst.
 		const UCataclysmSkillTemplate* const Again = Due[Index].SentShare > 0.0f ? Due[Index].SeenAs.Get() : nullptr;
 		const bool bAsItsSkill = Again && Again->ShowsWhomItStrikes();
-		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bAsItsSkill || FCataclysmSkillVisuals::PlayForAnyStrike(
+		// AND HOLLOW EDGE'S IS ITS WOUND THAT OPENS AGAIN, on the same enemy or on the one it went over to.
+		const bool bOpensAgain = !bAsItsSkill && FCataclysmSkillVisuals::HasFor(Due[Index].OpensAs, ECataclysmVisualMoment::OpensAgain);
+		if (bOpensAgain)
+		{
+			FCataclysmVisualPlace Wound;
+			Wound.At = Target->GetActorLocation();
+			Wound.Toward = Self->GetActorLocation();
+			Wound.Body = Target;
+			Wound.bByItself = Target != First;
+			Wound.StruckFrom = Due[Index].LastSeenAt;
+			FCataclysmSkillVisuals::Play(Self, Due[Index].OpensAs, ECataclysmVisualMoment::OpensAgain, Due[Index].DrawnAsType, Wound);
+		}
+		const UCataclysmImpactEffect::FDrawnOtherwise Otherwise(bAsItsSkill || bOpensAgain || FCataclysmSkillVisuals::PlayForAnyStrike(
 			Self, ECataclysmVisualMoment::Phantom, Target->GetActorLocation(), Self->GetActorLocation(), 0.0f, Target), Target);
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;

@@ -983,8 +983,17 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/** Nothing it is made of takes what is painted on the floor (`TakeNoDecals`). */
+	virtual void PreRegisterAllComponents() override;
 	/** Its body parts can be struck from here on (`UCataclysmBodyParts`), before `BeginPlay` and in the frame it appears. */
 	virtual void PostRegisterAllComponents() override;
+
+	/**
+	 * NOTHING PAINTED ON THE FLOOR IS PAINTED ON A BODY that stands on it (the coordinating session, 2027-01-01): Long Dark's dark reaches six metres up and
+	 * down so that it lies on stairs and in trenches, and every enemy in it has to stay as bright as it was. Every creature, every summoned one and the
+	 * player's figure passes here; what the player wears is made by `CataclysmPlayerFigure` and says it there.
+	 */
+	void TakeNoDecals();
 	/** And no longer from here on. `Destroy` comes here before it returns. */
 	virtual void PostUnregisterAllComponents() override;
 

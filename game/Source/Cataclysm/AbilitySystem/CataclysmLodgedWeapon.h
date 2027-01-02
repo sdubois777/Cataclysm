@@ -40,10 +40,10 @@ class CATACLYSM_API UCataclysmLodgedWeapon : public UActorComponent
 public:
 	/**
 	 * Leave a weapon in `Host`, drawn as `Base` in the side `CameFrom` faces, for `Seconds`. Null when the host is not valid or
-	 * `Seconds` is not above nought. `Base`: the one that was thrown (`UCataclysmBuriedWeapon::BaseOf`).
+	 * `Seconds` is not above nought. `Base`: the one that was thrown (`UCataclysmBuriedWeapon::BaseOf`), `Kept`: how well kept (`KeptOf`).
 	 */
 	static UCataclysmLodgedWeapon* LodgeIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
-										   const FVector& CameFrom, float Seconds, FName Base);
+										   const FVector& CameFrom, float Seconds, FName Base, float Kept);
 
 	/** The weapon lodged in `Host`, or null. Read by tests. */
 	static UCataclysmLodgedWeapon* In(const AActor* Host);

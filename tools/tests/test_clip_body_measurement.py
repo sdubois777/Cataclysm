@@ -301,7 +301,8 @@ def test_the_void_nexus_roars_from_where_its_body_has_landed():
     """Its roar is the golem's `Spawn`, which begins in the air: 401 cm at 0.03 s, 78 at 0.33 s, 85 at most from there."""
     header = NEXUS_H.read_text(encoding="utf-8")
     assert "static constexpr float RoarClipBeginsAtSeconds = 1.0f / 3.0f;" in header
-    assert "virtual float PhaseChangeClipBeginsAtSeconds() const override { return RoarClipBeginsAtSeconds; }" in header
+    # ITS OWN BODY'S ROAR BEGINS ON THE FLOOR, so that one is played from its first picture.
+    assert "virtual float PhaseChangeClipBeginsAtSeconds() const override { return bWearsItsOwnBody ? 0.0f : RoarClipBeginsAtSeconds; }" in header
     source = GATEKEEPER_CPP.read_text(encoding="utf-8")
     plays = source[source.index("void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip("):]
     plays = plays[: plays.index("\n}\n")]

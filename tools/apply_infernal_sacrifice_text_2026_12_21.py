@@ -36,8 +36,9 @@ from apply_skill_enchantments_2026_12_04 import RulingError, _headers  # noqa: E
 SHEET = "Enemy Modifiers"
 COLUMN = "Demonic Modifiers"
 OLD = "Infernal Sacrifice: Sacrifice nearby allies to heal yourself and gain temporary damage buffs."
-NEW = ("Infernal Sacrifice: Sacrifice a nearby ally every 6 seconds to heal yourself for a quarter of your maximum health "
-       "and gain Commander (20% increased movement speed and attack speed) for 8 seconds.")
+#: "THAT IS NOT A BOSS" since 2027-01-01: no enemy's rule takes a Boss (`docs/DECISIONS.md`, that day).
+NEW = ("Infernal Sacrifice: Sacrifice a nearby ally that is not a Boss every 6 seconds to heal yourself for a quarter of your "
+       "maximum health and gain Commander (20% increased movement speed and attack speed) for 8 seconds.")
 
 
 def _cell(book):

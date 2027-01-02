@@ -153,8 +153,9 @@ namespace CataclysmPlayerFigure
 
 	/**
 	 * A WORN PIECE'S CONDITION BY ITS ITEM'S QUALITY (the owner, 2026-12-31: "an everyday whatever could be beat up and rusty/chipped
-	 * while a masterful could be pristine and shiny with minimal damage"): Everyday 0, Quality 0.25, Superb 0.5, Masterful 0.8, and
-	 * Legendary and everything above it 1.
+	 * while a masterful could be pristine and shiny with minimal damage"; 2027-01-01: "we should do everyday through masterful. We can find
+	 * something more interesting later for legendary and above"): Everyday 0, Quality 0.2, Superb 0.67, Masterful 1. Legendary and everything
+	 * above it are drawn as a Masterful piece until they have something of their own.
 	 */
 	CATACLYSM_API float ConditionFor(ECataclysmRarity Quality);
 
@@ -192,7 +193,16 @@ namespace CataclysmPlayerFigure
 	/** What the mesh has been told, or `AsMade`. */
 	CATACLYSM_API float ConditionOf(const UPrimitiveComponent& Mesh);
 
-	/** Every worn piece of `Body` is drawn in the condition of the same slot's piece of `Like`: for a copy that stays while an item gets better. */
+	/** Tells a mesh its condition, and the engine only where that is another than before: a worn piece, or the weapon in a hand. */
+	CATACLYSM_API void KeptAs(UPrimitiveComponent& Mesh, float Condition);
+
+	/** A copy of one mesh is as well kept as the mesh it copies: a weapon that leaves the hand, or is seen in another's. */
+	CATACLYSM_API void KeptLike(UPrimitiveComponent& Copy, const UPrimitiveComponent& Like);
+
+	/**
+	 * Every worn piece of `Body` is drawn in the condition of the same slot's piece of `Like`, and what it holds in that of what the same hand of `Like`
+	 * holds: for a copy that stays while an item gets better.
+	 */
 	CATACLYSM_API void KeepLike(const AActor& Owner, const USkeletalMeshComponent& Body, const AActor& LikesOwner, const USkeletalMeshComponent& Like);
 
 	/** What a figure wears in each of the seven slots: a row of `WornMeshes`, or null for a slot that shows the underclothes. */

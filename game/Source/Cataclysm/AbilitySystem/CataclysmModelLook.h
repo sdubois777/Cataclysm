@@ -132,6 +132,9 @@ public:
 	/** Every piece is so long from now on, and as wide as it was: for threads whose two ends come nearer. Nothing opens again. */
 	void SetLength(float Cm);
 
+	/** So much of every piece is dissolved in fine dots from now on, from 0 to 1, because something to be seen has come to stand behind it. */
+	void SeeThrough(float Share);
+
 	/** Every piece becomes so many times as long and as wide as it was asked for, within so many seconds. Nothing opens again. */
 	void GrowTo(float TimesAsLarge, float OverSeconds = 0.25f);
 
@@ -149,6 +152,8 @@ public:
 
 	/** A colour of the materials: every one that has a parameter of this name takes it. */
 	void Paint(FName Parameter, const FLinearColor& Colour);
+	/** And a number of them, for this look alone. */
+	void Paint(FName Parameter, float Number);
 
 	/** FOR ONE WITH A SEE-THROUGH MATERIAL: the lower the number, the sooner it is drawn, and all of a higher one lie over it. 0 when nobody says. */
 	void SortAt(int32 Priority);
@@ -217,6 +222,7 @@ private:
 	TArray<FToDraw> ToDraw;
 	float Born = 0.0f;
 	TArray<TPair<FName, FLinearColor>> Colours;
+	TArray<TPair<FName, float>> Numbers;
 	int32 SortsAt = 0;
 	TFunction<void()> AlsoEnds;
 

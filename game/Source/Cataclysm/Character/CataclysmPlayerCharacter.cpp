@@ -415,7 +415,7 @@ void ACataclysmPlayerCharacter::RefreshWeaponMeshes()
 
 void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComponent* FromEquipment,
 												   UStaticMeshComponent* RightHand, UStaticMeshComponent* LeftHand,
-												   FName& OutRightBase, FName& OutLeftBase)
+												   FName& OutRightBase, FName& OutLeftBase, const bool bAsMade)
 {
 	OutRightBase = NAME_None;
 	OutLeftBase = NAME_None;
@@ -481,6 +481,7 @@ void ACataclysmPlayerCharacter::DrawWeaponsInHands(const UCataclysmEquipmentComp
 			UCataclysmWeaponMeshes::MeshFor(Table, Worn->Base, Scale);
 
 		Hand.Value->SetStaticMesh(WeaponMesh);
+		CataclysmPlayerFigure::KeptAs(*Hand.Value, bAsMade ? CataclysmPlayerFigure::AsMade : CataclysmPlayerFigure::ConditionOfItem(*Worn));
 		// HELD BY ITS GRIP, AT ITS SCALE. The owner, 2026-11-27: "he's holding the greatsword by the tip.. instead of
 		// the handle". The row says which point of the mesh is its grip; `GripFor` puts that point on the socket. Set
 		// every time a mesh is drawn, so a weapon held one way cannot leave its turn on the next.
@@ -1428,6 +1429,7 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 
 	StepAtTheFiguresSize();
 	DrawTheBodyInTheAir();
+	const bool bLooksAside = StepLookingToward(DeltaSeconds);
 	const bool bFacesAnAim = KeepFacingTheAim() || IsTheBodyFlying();
 	const float Current = CameraBoom->TargetArmLength;
 
@@ -1450,12 +1452,63 @@ void ACataclysmPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		CameraBoom->TargetArmLength = TargetCameraDistance;
 		// A FIGURE OF ITS OWN SIZE GOES ON TICKING: its legs are asked for their pace in every one.
-		SetActorTickEnabled(bFacesAnAim || HasAFigureOfItsOwnSize());
+		SetActorTickEnabled(bFacesAnAim || HasAFigureOfItsOwnSize() || bLooksAside);
 		return;
 	}
 
 	CameraBoom->TargetArmLength = FMath::FInterpTo(Current, TargetCameraDistance,
 		DeltaSeconds, CameraZoomInterpSpeed);
+}
+
+void ACataclysmPlayerCharacter::BeginLookingToward(const AActor* Fight, float MostCm, float MostShareOfTheWay)
+{
+	if (!Fight || MostCm <= 0.0f || MostShareOfTheWay <= 0.0f)
+	{
+		return;
+	}
+	LooksToward = Fight;
+	LooksTowardMostCm = MostCm;
+	LooksTowardMostShare = MostShareOfTheWay;
+	SetActorTickEnabled(true);
+}
+
+void ACataclysmPlayerCharacter::EndLookingToward(const AActor* Fight)
+{
+	if (Fight && LooksToward.Get() == Fight)
+	{
+		LooksToward = nullptr;
+	}
+}
+
+bool ACataclysmPlayerCharacter::StepLookingToward(float DeltaSeconds)
+{
+	// A FIGHT THAT IS GONE FROM THE WORLD no longer draws it either: the pointer is empty then.
+	const AActor* const Toward = LooksToward.Get();
+	if (!Toward && LooksTowardShare <= 0.0f)
+	{
+		return false;
+	}
+	if (Toward)
+	{
+		// FROM WHERE THE PLAYER IS SEEN, which in a leap is not where the character is. Measured from the character, the point jumped at
+		// a leap's beginning by up to a third of the leap, and a leap across the fight threw it to the other side at once.
+		const FVector Way = (Toward->GetActorLocation() - IsSeenAt()) * FVector(1.0, 1.0, 0.0);
+		const double Far = Way.Size();
+		LooksBesideWanted = Far > UE_KINDA_SMALL_NUMBER
+			? Way / Far * FMath::Min<double>(LooksTowardMostCm, Far * LooksTowardMostShare)
+			: FVector::ZeroVector;
+	}
+	LooksTowardShare = FMath::Clamp(LooksTowardShare + (Toward ? DeltaSeconds : -DeltaSeconds) / LookTowardSeconds, 0.0f, 1.0f);
+	LooksBesideNow = LooksBesideWanted * FMath::InterpEaseInOut(0.0f, 1.0f, LooksTowardShare, 2.0f);
+	// THE CAMERA'S END, NOT THE BOOM'S BEGINNING: a leap moves `TargetOffset` and puts back what it found there. The end is
+	// counted in the boom's own directions, and the boom does not turn, so the whole picture moves by exactly this much.
+	CameraBoom->SocketOffset = CameraBoom->GetComponentRotation().UnrotateVector(LooksBesideNow);
+	return Toward || LooksTowardShare > 0.0f;
+}
+
+FVector ACataclysmPlayerCharacter::IsSeenAt() const
+{
+	return GetActorLocation() + (CameraBoom ? CameraBoom->TargetOffset : FVector::ZeroVector);
 }
 
 float ACataclysmPlayerCharacter::HeightInTheAir(float Share)

@@ -534,6 +534,13 @@ bool FCataclysmNexusBodyTest::RunTest(const FString&)
 														  "colours are not checked"));
 		return true;
 	}
+	if (Boss->WearsItsOwnBody())
+	{
+		// WHERE THE BODY MADE FOR IT IS, it wears that one and none of the golem's colours (`Cataclysm.VoidNexusBody.`).
+		TestEqual(TEXT("**it wears the body made for it**"), Body->GetPathName(), FString(FCataclysmVoidNexusMoves::BodyPath));
+		TestTrue(TEXT("**and the placeholder cylinder is hidden**"), Boss->PlaceholderBody && !Boss->PlaceholderBody->IsVisible());
+		return true;
+	}
 	TestEqual(TEXT("**it wears Prime Helix**"), Body->GetPathName(), FString(Nexus::NexusMeshPath));
 	TestTrue(TEXT("**and the placeholder cylinder is hidden**"),
 			 Boss->PlaceholderBody && !Boss->PlaceholderBody->IsVisible());

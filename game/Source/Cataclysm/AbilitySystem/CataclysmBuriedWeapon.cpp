@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 // For the ailment a throwing row states, laid on each new host. Issue #2885.
+#include "Character/CataclysmPlayerFigure.h"
 #include "Character/CataclysmSeenBody.h"
 #include "AbilitySystem/CataclysmAilments.h"
 // For the colour of what the throwing skill shows on it, and those looks. 2026-12-23.
@@ -66,6 +67,7 @@ namespace CataclysmBuriedWeaponLeap
 		TWeakObjectPtr<AActor> CastBy;
 		FName SkillRow;
 		FName Base;
+		float Kept = 0.6f;
 		FString SkillName;
 		int32 Leaps = 0;
 		/** What each host left dead pays, and the ailment each new host is given. Issue #2885, N6. */
@@ -164,6 +166,7 @@ UCataclysmBuriedWeapon* UCataclysmBuriedWeapon::BuryIn(
 	Buried->CastBy = InCastBy;
 	Buried->SkillRow = InSkillRow;
 	Buried->Base = UCataclysmWeaponMeshes::WornAs(Caster, WeaponBaseFor(InSkillTags), InSkillRow);
+	Buried->Kept = UCataclysmWeaponMeshes::WornKept(Caster, WeaponBaseFor(InSkillTags), InSkillRow);
 
 	// AND NOTHING IT WOULD PAY OR LAY, until the caller says otherwise. Issue #2885, N6: a throw whose row states
 	// `KillFervour` or `Ailment` writes them back after this call, and a leap carries them on; a refresh by any other
@@ -201,7 +204,7 @@ bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 		DrawnWeapon->DestroyComponent();
 		DrawnWeapon = nullptr;
 	}
-	const bool bDrawn = !bOwnFigure && DrawWeaponIn(GetOwner(), Base, CameFrom, DrawnWeapon);
+	const bool bDrawn = !bOwnFigure && DrawWeaponIn(GetOwner(), Base, CameFrom, DrawnWeapon, Kept);
 
 	// WHAT THE THROWING SKILL SHOWS ON IT, begun again where it now is. The looks are the thrower's, so nothing without one.
 	FCataclysmSkillVisuals::EndLasting(Looks);
@@ -247,7 +250,12 @@ FName UCataclysmBuriedWeapon::BaseOf(const ACataclysmProjectile& Shot, const FGa
 	return Shot.ThrownBase.IsNone() ? UCataclysmWeaponMeshes::WornAs(Shot.GetOwner(), WeaponBaseFor(InSkillTags), InSkillRow) : Shot.ThrownBase;
 }
 
-bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, FName InBase, const FVector& CameFrom, TObjectPtr<UStaticMeshComponent>& InOutDrawn)
+float UCataclysmBuriedWeapon::KeptOf(const ACataclysmProjectile& Shot, const FGameplayTagContainer& InSkillTags, FName InSkillRow)
+{
+	return Shot.ThrownBase.IsNone() ? UCataclysmWeaponMeshes::WornKept(Shot.GetOwner(), WeaponBaseFor(InSkillTags), InSkillRow) : Shot.ThrownKept;
+}
+
+bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, FName InBase, const FVector& CameFrom, TObjectPtr<UStaticMeshComponent>& InOutDrawn, const float InKept)
 {
 	if (!IsValid(Host) || !Host->GetRootComponent())
 	{
@@ -286,6 +294,7 @@ bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, FName InBase, const FVec
 		InOutDrawn->RegisterComponent();
 	}
 	InOutDrawn->SetStaticMesh(Mesh);
+	CataclysmPlayerFigure::KeptAs(*InOutDrawn, InKept);
 
 	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, WITH ITS STRIKING PART
 	// THERE (2026-12-23) and not its grip: an axe's edge in the body and its haft leaning back out of it, a blade's point in it.
@@ -439,6 +448,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 	Carried.CastBy = Buried->CastBy;
 	Carried.SkillRow = Buried->SkillRow;
 	Carried.Base = Buried->Base;
+	Carried.Kept = Buried->Kept;
 	Carried.SkillName = Buried->SkillName;
 	Carried.Leaps = Buried->Leaps;
 	Carried.KillFervour = Buried->KillFervour;
@@ -531,6 +541,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			Back.CastBy = Carried.CastBy;
 			Back.SkillRow = Carried.SkillRow;
 			Back.Base = Carried.Base;
+			Back.Kept = Carried.Kept;
 			Back.SkillName = Carried.SkillName;
 			Back.KillFervour = Carried.KillFervour;
 			Back.StatedAilment = Carried.StatedAilment;
@@ -555,6 +566,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 				{
 					Rests->Leaps = Going.Leaps;
 					Rests->Base = Carried.Base;
+					Rests->Kept = Carried.Kept;
 					Rests->SkillName = Carried.SkillName;
 					Rests->KillFervour = Carried.KillFervour;
 					Rests->StatedAilment = Carried.StatedAilment;
@@ -734,6 +746,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 				{
 					Moved->Leaps = Leaps;
 					Moved->Base = Carried.Base;
+					Moved->Kept = Carried.Kept;
 					Moved->SkillName = Carried.SkillName;
 					Moved->KillFervour = Carried.KillFervour;
 					Moved->StatedAilment = Carried.StatedAilment;
@@ -853,6 +866,7 @@ bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target, bool
 	}
 	Lodged->SkillName = Carried.SkillName;
 	Lodged->Base = Carried.Base;
+	Lodged->Kept = Carried.Kept;
 	Lodged->KillFervour = Carried.KillFervour;
 	Lodged->StatedAilment = Carried.StatedAilment;
 	Lodged->SplitHosts = Carried.SplitHosts;

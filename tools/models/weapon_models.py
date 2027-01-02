@@ -3,6 +3,7 @@
     B = python C:/Projects/Cataclysm/.claude/windows/blender_slot.py --background --factory-startup --python tools/models/weapon_models.py --
     B make <folder> [row names]          each weapon's light model and its three pictures (`weapon_kit.Weapon.made`)
     B near <folder> <out> [row names]    the whole weapon from the side, and its hilt or head near, on the stage of `gear_stage.py`
+         both take `condition=0` to `condition=1`, 0.6 without it
     B game <folder> <out> [row names]    all of them side by side from the game's camera, 8 m away, beside a person
     B items <folder> <out> [row names]   the inventory's pictures, 256 x 256 with a transparent ground: `T_Item_<row name>.png`
     python tools/models/weapon_models.py sheet <out> <file> [row names]    one sheet of all that (no Blender)
@@ -54,8 +55,12 @@ def is_shield(name):
     return name.startswith("Weapon_Shield")
 
 
-def worn(folder, name):
-    """The light model with its three pictures, as the game draws it."""
+#: A bag's pictures are one for each base, whatever the item's quality: a little better than a superb one (`gear_look_iron`'s are too).
+IN_THE_BAG = 0.8
+
+
+def worn(folder, name, condition=IN_THE_BAG):
+    """The light model with its pictures, as the game draws it at a condition (0 beaten to 1 pristine)."""
     import blender_kit as kit
     import bpy
 
@@ -69,7 +74,13 @@ def worn(folder, name):
     elif name.startswith("Weapon_Fist"):                              # the back of the hand to the camera, the fingers up
         thing.matrix_world = kit.Matrix(((0, 0, -1, 0), (1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1))) @ thing.matrix_world
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    n = kit.Nodes(name)
+    thing.data.materials.clear()
+    if (folder / f"{name}_wear.png").is_file():
+        import weapon_surface
+
+        thing.data.materials.append(weapon_surface.as_the_game(folder, name, condition))
+        return thing
+    n = kit.Nodes(name)                                               # a weapon of before 2027: three pictures, and the same at every condition
 
     def picture(kind):
         node = n.tree.nodes.new("ShaderNodeTexImage")
@@ -87,7 +98,6 @@ def worn(folder, name):
     normal = n.tree.nodes.new("ShaderNodeNormalMap")
     n.tree.links.new(back.outputs[0], normal.inputs["Color"])
     n.set(Base_Color=picture("colour"), Roughness=parts.outputs[1], Metallic=parts.outputs[2], Normal=normal.outputs[0])
-    thing.data.materials.clear()
     thing.data.materials.append(n.material)
     return thing
 
@@ -127,7 +137,7 @@ def make(folder, names):
         weapon.made(folder)
 
 
-def near(folder, out, names):
+def near(folder, out, names, condition=0.6):
     """The weapon stands before the dark wall, its flat to the camera; the sun comes from the left above."""
     import blender_kit as kit
     import bpy
@@ -138,7 +148,7 @@ def near(folder, out, names):
         aim, gear = stage()
         aim(35.0)
         bpy.data.objects["floor"].visible_camera = False
-        thing = worn(folder, name)
+        thing = worn(folder, name, condition)
         low, high = span(thing)
         long = high[2] - low[2]
         up = max(100.0, long / 2 + 12.0)                              # all of it above the floor, which throws a shadow though it is not seen
@@ -160,7 +170,7 @@ def near(folder, out, names):
         print("NEAR", name, flush=True)
 
 
-def game(folder, out, names, word="game"):
+def game(folder, out, names, word="game", condition=0.6):
     """From the game's camera, eight metres away, one weapon beside the other, each upright in an unseen hand 100 cm high, with a person."""
     import blender_kit as kit
 
@@ -170,7 +180,7 @@ def game(folder, out, names, word="game"):
     kit.person(place=(0, 0, 0))
     step = 62.0
     for k, name in enumerate(names):
-        thing = worn(folder, name)
+        thing = worn(folder, name, condition)
         side = -(k // 2 + 1) if k % 2 else k // 2 + 1
         thing.location = (step * side, 0, 105)
         thing.rotation_euler = (math.radians(-38), 0, 0)               # leaning away, so that the camera sees its flat
@@ -266,6 +276,8 @@ def main():
     words = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
     what, folder, *rest = words
     folder = pathlib.Path(folder).resolve()
+    state = [float(word.partition("=")[2]) for word in rest if word.startswith("condition=")]
+    rest = [word for word in rest if not word.startswith("condition=")]
     if what == "make":
         make(folder, rest)
         return
@@ -278,9 +290,9 @@ def main():
         return
     out.mkdir(parents=True, exist_ok=True)
     if what == "beside":
-        game(folder, out, names, "beside")
+        game(folder, out, names, "beside", *state)
     else:
-        {"near": near, "game": game, "items": items}[what](folder, out, names)
+        {"near": near, "game": game, "items": items}[what](folder, out, names, **({"condition": state[0]} if state and what != "items" else {}))
 
 
 if __name__ == "__main__":

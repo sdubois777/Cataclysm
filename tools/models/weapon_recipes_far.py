@@ -20,14 +20,30 @@ from weapon_recipes_hafted import butt, dented, facing, horn_rings, skull, spike
 
 
 def gnarled(s, a, xyz):
-    """A branch as it grew: long furrows that wander, knots where twigs were."""
-    way = a + 0.5 * np.sin(0.21 * s) + 0.25 * cloud(s, 3, 4.0)
-    furrow = np.abs(np.sin(2.4 * way + 0.6 * cloud(s + 2 * a, 4, 3.0)))
-    knots = np.zeros(np.broadcast_shapes(np.shape(s), np.shape(a)))
+    """A branch as it grew, its bark gone and its skin smoothed by hands: knots where twigs were, the grain flowing round them, a few long cracks where it dried."""
+    s, a = np.broadcast_arrays(np.asarray(s, float), np.asarray(a, float))
+    rng = np.random.default_rng(61)
+    h, dark, way = 0.05 * cloud(s + 2.3 * a, 4, 5.0) + 0.03 * cloud(1.7 * s - 3 * a, 9, 2.0), np.zeros(s.shape), a.copy()
     for k, at in enumerate(np.arange(6.0, 110.0, 9.5)):
-        d = np.hypot(s - at - 2.2 * math.sin(3.1 * k), 1.2 * (a - 2.2 * math.sin(2.3 * k)))
-        knots = knots + 0.34 * np.exp(-((d / 1.1) ** 2)) - 0.26 * np.exp(-((d / 0.45) ** 2))
-    return {"h": 0.16 * (furrow**0.5 - 1) + knots, "deep": 0.8 * (1 - smooth(0.05, 0.4, furrow)), "tint": 0.5 * cloud(s, 6, 7.0)}
+        at, side, big = at + rng.uniform(-3, 3), 2.2 * math.sin(2.3 * k), rng.uniform(0.6, 1.15)
+        along, across = (s - at) / 1.5, a - side
+        d = np.hypot(along, across) / big
+        h = h + 0.30 * big * np.exp(-((d / 1.1) ** 2)) - 0.15 * big * np.exp(-((d / 0.45) ** 2))
+        dark = np.maximum(dark, 0.85 * (1 - smooth(0.25, 0.6, d)))
+        way = way - 0.42 * big * np.tanh(across / 0.7) * np.exp(-((d / 1.3) ** 2))      # never so much that the photo turns back on itself
+    for _ in range(11):                                   # where it dried: a hair at its ends, a millimetre in its middle
+        start, long, side = rng.uniform(0, 88), rng.uniform(5, 19), rng.uniform(-4.6, 4.6)
+        t = np.clip((s - start) / long, 0, 1)
+        wide = 0.075 * np.sin(np.pi * t) ** 0.6 + 1e-4
+        line = np.clip(1 - np.abs(a - side - 0.16 * cloud(s, int(rng.integers(1000)), 2.6)) / wide, 0, 1) * (t > 0) * (t < 1)
+        h, dark = h - 0.05 * line, np.maximum(dark, line)
+    return {"h": h, "deep": dark, "tint": 0.5 * cloud(s, 6, 7.0), "round": way}
+
+
+def rooty(s, a, xyz):
+    """A root: a soft ridge or two along it, nothing regular."""
+    line = 1 - np.abs(np.sin(0.9 * a + 0.5 * cloud(s, 21, 5.0)))
+    return {"h": -0.07 * line**6 + 0.05 * cloud(s + 1.5 * a, 5, 2.2), "deep": 0.45 * line**14, "tint": 0.4 * cloud(s, 15, 4.0)}
 
 
 def staff_shaft(top, look="wood", radius=1.65, line=None, detail=None, skin="leather", wound="leather", foot="iron", **more):
@@ -56,8 +72,8 @@ def staff():
         a = math.radians(turn)
         c, s = math.cos(a), math.sin(a)
         out.append(bar(f"root {k}", "wood", [(0.5 * c, 0.5 * s, 44), (1.7 * c, 1.7 * s, 50), (wide * c, wide * s, 56.5), (wide * 0.92 * c, wide * 0.92 * s, 62), (0.38 * wide * c, 0.38 * wide * s, top)], [(0, 1.25), (0.3, 1.2), (0.7, 0.85), (1, 0.14)],
-                       [(0, 1.25), (0.3, 1.2), (0.7, 0.85), (1, 0.14)], sides=8, every=2.0, ends=(0.4, 0.3), detail=lambda s_, a_, xyz: {"h": 0.09 * (np.abs(np.sin(2.7 * a_ + 0.3 * s_)) ** 0.5 - 1) + 0.08 * cloud(s_, 5, 1.6), "deep": 0.6 * (1 - smooth(0.05, 0.4, np.abs(np.sin(2.7 * a_ + 0.3 * s_))))}))
-    return [*out, stone((0, 0, 58.4), 3.3), bar("band", "iron", [(0, 0, 40.5), (0, 0, 44.6)], 2.35, 2.3, ends=(0.3, 0.3), curve=False, sides=16, every=2.0, detail=rings_cut((0.8, 3.3)))]
+                       [(0, 1.25), (0.3, 1.2), (0.7, 0.85), (1, 0.14)], sides=8, every=2.0, ends=(0.4, 0.3), detail=rooty))
+    return [*out, stone((0, 0, 58.4), 3.3, look="stone"), bar("band", "iron", [(0, 0, 40.5), (0, 0, 44.6)], 2.35, 2.3, ends=(0.3, 0.3), curve=False, sides=16, every=2.0, detail=rings_cut((0.8, 3.3)))]
 
 
 def crook():
@@ -364,7 +380,7 @@ def buckler():
         lines = sum(np.exp(-(((r - at) / 0.16) ** 2)) for at in (10.2, 11.4, 18.6))
         if not front:
             return {"h": 0.05 * cloud(x + 2 * z, 7, 2.0)}
-        return {"h": h * 1.4 + 0.12 * lines + 0.05 * np.minimum(0, cloud(x + 3 * z, 7, 2.2)), "gold": gold, "deep": np.maximum(ground, 0.0), "tint": 0.3 * cloud(x - z, 8, 6.0)}
+        return {"h": h * 1.4 + 0.12 * lines + 0.05 * np.minimum(0, cloud(x + 0.4 * z, 7, 2.2)) * np.maximum(0, cloud(z - 0.4 * x, 47, 2.2)), "gold": gold, "deep": np.maximum(ground, 0.0), "tint": 0.3 * cloud(x - z, 8, 6.0)}
     return shown([board("body", "iron:silver", outline, out, thick=0.8, detail=drawn), rim(outline, out, 0.8, wide=0.75, deep=0.85), plain_boss(r=9.0, high=6.4, out=out, look="iron", detail=rings_cut((11.4, 14.0))),
                   raised("stud", "silver", [(1.9, 0.4), (1.7, -0.4), (0.9, -1.0), (0.8, -2.2), (0.001, -3.6)], at=(0, -9.6, 0), sides=12), *rivets([(8.2 * math.cos(a), 8.2 * math.sin(a)) for a in np.radians(np.arange(22.5, 360, 45))], out, r=0.6),
                   bar("hand bar", "leather", [(0, -0.6, -8.6), (0, 3.4, -6.4), (0, 4.2, 0), (0, 3.4, 6.4), (0, -0.6, 8.6)], 1.3, 1.05, sides=12, every=2.0, ends=(0.2, 0.2), detail=grip_strap(1.6, 53))])
@@ -379,7 +395,7 @@ def spiked_shield():
         seam = np.minimum(np.abs(x + 0.06 * z), np.abs(z - 0.05 * x))
         q = smooth(1.5, 1.1, seam)
         blood = smooth(0.35, 0.8, cloud(0.7 * x + 0.1 * z, 5, 3.0)) * smooth(26, 8, np.hypot(x, z)) if front else 0.0
-        return {"h": 0.2 * q - 0.25 * np.exp(-(((seam - 1.7) / 0.16) ** 2)) + 0.12 * np.minimum(0, cloud(x + 3 * z, 7, 3.0)), "deep": np.exp(-(((seam - 1.7) / 0.2) ** 2)), "blood": 0.7 * blood, "tint": 0.4 * cloud(x - z, 8, 8.0)}
+        return {"h": 0.2 * q - 0.25 * np.exp(-(((seam - 1.7) / 0.16) ** 2)) + 0.12 * np.minimum(0, cloud(x + 0.4 * z, 7, 3.0)) * np.maximum(0, cloud(z - 0.4 * x, 47, 3.0)), "deep": np.exp(-(((seam - 1.7) / 0.2) ** 2)), "blood": 0.7 * blood, "tint": 0.4 * cloud(x - z, 8, 8.0)}
     parts = [board("body", "iron", outline, out, thick=1.6, detail=plates, every=4.5, around=48), rim(outline, out, 1.6, wide=1.2, deep=1.35), plain_boss(r=9.5, high=4.6, out=out),
              raised("great spike", "blade", [(2.9, 0.6), (2.9, -0.6), (2.2, -1.2), (1.7, -5.5), (0.9, -11.0), (0.001, -15.0)], at=(0, -8.6, 0), sides=12, lobes=lambda a, z: 1 - 0.12 * np.abs(np.sin(2 * a)))]
     for k in range(8):
@@ -395,15 +411,37 @@ def spiked_shield():
     return shown([*parts, *holds(back=0.4)])
 
 
+def corded(s, a, xyz):
+    """A gilt rim filed like a fine cord, its strands 4 mm wide."""
+    q = np.sin(2 * np.pi * (s / 0.85 + a / 2.6))
+    return {"h": 0.05 * q, "deep": 0.75 * smooth(-0.45, -0.9, q)}
+
+
 def kite_shield():
     outline = np.asarray([(x, z) for x, z in heater(27, 38, -52, belly=0.16, count=34, arch=5.0)])
     out = dome(27, 46, 6.4, lift=-4.8)
     sheet = orn.Field(56.0, 100.0, 0.05)
-    edge_line = np.vstack((outline, outline[:1])) + (28.0, 53.0)
-    turn_way = np.sum(edge_line[:-1, 0] * np.roll(edge_line[:-1], -1, 0)[:, 1] - np.roll(edge_line[:-1], -1, 0)[:, 0] * edge_line[:-1, 1])
+    closed = np.vstack((outline, outline[:1]))
+    run = np.concatenate(([0.0], np.cumsum(np.hypot(*np.diff(closed, axis=0).T))))
+    dense = np.stack([np.interp(np.arange(0, run[-1], 0.4), run, closed[:, k]) for k in range(2)], 1)
     beast = crests.beast(30.0, 0.05)
     orn.set_in(sheet, beast, (28.0 - beast.wide / 2, 53.0 - 9.0))
-    orn.lay(sheet, orn.band(300.0, 4.6, 151, fill=0.6, step=0.05), edge_line, inner=1.0 if turn_way > 0 else -1.0, inset=1.4)
+
+    def bordered(x, z, edge):
+        """A flat gilt border 17 mm wide and a millimetre high: a line cut along either side, a row of lozenges between. Vines so narrow are lost in a picture
+        of 5 dots a centimetre."""
+        high, gold, dark = np.zeros(edge.shape), np.zeros(edge.shape), np.zeros(edge.shape)
+        on = (edge > 1.2) & (edge < 3.4)
+        at = np.stack((x[on], z[on]), 1)
+        near = np.concatenate([((at[k:k + 20000, None] - dense[None]) ** 2).sum(-1).argmin(1) for k in range(0, len(at), 20000)]) if len(at) else np.zeros(0, int)
+        along, d = near * 0.4 + 0.0, edge[on] - 2.3
+        back = np.roll(dense, -1, 0) - dense                                        # finer than the outline's points: how far along the last step
+        along = along + ((at - dense[near]) * back[near]).sum(1) / np.maximum(np.hypot(*back[near].T), 1e-6)
+        inside = smooth(0.85, 0.79, np.abs(d))
+        lozenge = np.abs(((along / 2.1) % 1.0) - 0.5) * 2.1 / 0.62 + np.abs(d) / 0.34
+        line = np.maximum(smooth(0.11, 0.05, np.abs(np.abs(d) - 0.58)), smooth(0.30, 0.14, np.abs(lozenge - 0.95)))
+        high[on], gold[on], dark[on] = inside * (0.10 - 0.05 * line), inside, inside * line * 0.95 + (1 - inside) * 0.5 * smooth(1.05, 0.85, np.abs(d))
+        return high, gold, dark
 
     def drawn(x, z, edge, front):
         if not front:
@@ -411,9 +449,14 @@ def kite_shield():
         # its heights are millimetres of a crest twice as large as the armour's
         rows, cols = np.clip((z + 53.0) / sheet.step - 0.5, 0, sheet.h.shape[0] - 1.01), np.clip((x + 28.0) / sheet.step - 0.5, 0, sheet.h.shape[1] - 1.01)
         h, gold, ground = (orn.sample(a, rows, cols) for a in (sheet.h, sheet.gold, sheet.ground))
-        ribs = np.exp(-(((np.abs(np.arctan2(x, 60 - z)) * 14 % 1.0) - 0.5) ** 2) / 0.004) * (np.abs(gold) < 0.1) * smooth(6.6, 7.4, edge)
-        return {"h": 0.13 * h - 0.05 * ribs + 0.06 * np.minimum(0, cloud(x + 3 * z, 7, 2.4)), "gold": gold, "deep": np.maximum(ground, 0.4 * ribs), "tint": 0.3 * cloud(x - z, 8, 8.0)}
-    return shown([board("body", "black", outline, out, detail=drawn, every=3.4, around=58, follow=0.8, middle=(0, 2), step=0.09), rim(outline, out, 1.4, look="gold", wide=0.8, deep=1.15, detail=lambda s, a, xyz: {"h": 0.13 * np.sin(2 * np.pi * (s / 1.5 + a / 2.6))}), *holds(back=0.4)])
+        high, leaf, dark = bordered(x, z, edge)
+        gold, ground, h = np.maximum(gold, leaf), np.maximum(ground, dark), h + high / 0.13
+        # HIDE drawn wet over boards: their joints show through it, blows have dented it, and it is scuffed where it stands out
+        patch = cloud(x + 2.0 * np.sin(z / 5.0), 17, 6.0) * cloud(z + 2.5 * np.sin(x / 6.0), 23, 7.0)       # patches: a sum of x and z gives stripes across the shield
+        joint = np.exp(-((((x / 9.0) % 1.0) - 0.5) / 0.045) ** 2)
+        return {"h": 0.13 * h - 0.02 * joint + 0.10 * np.minimum(0, cloud(x + np.sin(z / 3.0), 7, 3.4) * cloud(z, 27, 3.8)) + 0.05 * patch, "gold": gold, "deep": ground,
+                "high": 0.55 * (np.abs(gold) < 0.1) * smooth(0.15, 0.6, patch), "tint": 0.3 * patch - 0.1 * joint}
+    return shown([board("body", "hide|wood", outline, out, detail=drawn, every=3.4, around=58, follow=0.8, middle=(0, 2), step=0.09), rim(outline, out, 1.4, look="gold", wide=0.8, deep=1.15, detail=corded), *holds(back=0.4)])
 
 
 # crossbows: the hand at the trigger, the bow before it, 53 wide with one hand and 125 with two -----------------------

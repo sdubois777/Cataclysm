@@ -2,9 +2,10 @@
 
     CATACLYSM_WEAPON_FOLDER=<folder> python tools/run_editor_python.py --allow-rendering tools/import_weapons.py
 
-The folder holds, for each weapon, `<row name>.fbx` and `<row name>_colour.png`, `_normal.png` and `_orm.png`, which `tools/models/weapon_models.py make`
+The folder holds, for each weapon, `<row name>.fbx` and `<row name>_colour.png`, `_normal.png`, `_orm.png` and `_wear.png`, which `tools/models/weapon_models.py make`
 (`weapon_whips.py make` for the whips) makes from nothing. For each it writes, under `/Game/Models/Weapons/<Type>/`, `SM_Weapon_<Base>`, `T_Weapon_<Base>_*` and `MI_Weapon_<Base>`. All of them
-share one material, `/Game/Models/Weapons/M_Weapon_Made`, so a skill that wants something of a weapon's surface has one place to ask it of.
+share one material, `/Game/Models/Weapons/M_Weapon_Made`, so a skill that wants something of a weapon's surface has one place to ask it of. IT SHOWS HOW WELL
+KEPT THE WEAPON IS (`weapon_wear.py`), by the number the game tells the mesh (`CataclysmPlayerFigure::KeptAs`).
 
 A WHIP HAS A SECOND MODEL, `<row name>_rope.fbx`, whose lash hangs on a row of bones: it becomes `SK_Weapon_<Base>` beside the coil, with a skeleton of
 its own and the same pictures. AND WHAT IS SHOT, `Shot_Arrow` and `Shot_Bolt`, goes to `/Game/Models/Weapons/Shots/`; it lies along +X.
@@ -23,13 +24,15 @@ import sys
 import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gear_wear  # noqa: E402
 import generate_effect_materials as fx  # noqa: E402
 import item_pictures  # noqa: E402
+import weapon_wear  # noqa: E402
 from generate_ground_looks import replace  # noqa: E402
 
 FOLDER, MATERIAL = "/Game/Models/Weapons", "M_Weapon_Made"
 KINDS = {"colour": ("COLOR", unreal.TextureCompressionSettings.TC_DEFAULT), "normal": ("NORMAL", unreal.TextureCompressionSettings.TC_NORMALMAP),
-         "orm": ("MASKS", unreal.TextureCompressionSettings.TC_MASKS)}
+         "orm": ("MASKS", unreal.TextureCompressionSettings.TC_MASKS), "wear": ("MASKS", unreal.TextureCompressionSettings.TC_MASKS)}
 BONES = ["handle", *(f"lash_{k + 1:02d}" for k in range(28))]
 #: A rope from the foot of its handle to the end of its tail.
 LONG_CM, MAY_DIFFER_CM = 378.0, 2.0
@@ -60,22 +63,25 @@ def pictures(source: pathlib.Path, base: str, folder: str, name: str) -> dict:
 
 
 def material(first: dict):
-    """The one material. It is made once and then left alone: every instance names it."""
-    if (look := fx.there(FOLDER, MATERIAL)) is not None:
-        if not look.get_editor_property("used_with_skeletal_mesh"):       # the whips' ropes, since their models are ours too
-            fx.set_and_check(look, "used_with_skeletal_mesh", True)
-            fx.LIBRARY.recompile_material(look)
-            fx.save(look)
-        return look
-    look = fx.create(MATERIAL, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-    fx.set_and_check(look, "used_with_skeletal_mesh", True)
+    """The one material. It is made once in a run, anew: every instance names it, so it keeps its place and gets its nodes again. `first` are the pictures it
+    reads where no instance names one, which every instance does."""
+    look = fx.there(FOLDER, MATERIAL)
+    if look is None:
+        look = fx.create(MATERIAL, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    else:
+        fx.LIBRARY.delete_all_material_expressions(look)
+    fx.set_and_check(look, "used_with_skeletal_mesh", True)               # the whips' ropes, since their models are ours too
     g = fx.Graph(look)
     node = {kind: g.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name=kind, texture=one,
                          sampler_type=getattr(unreal.MaterialSamplerType, f"SAMPLERTYPE_{KINDS[kind][0]}")) for kind, one in first.items()}
-    g.out(node["colour"], WHERE.MP_BASE_COLOR)
-    g.out(node["normal"], WHERE.MP_NORMAL)
-    for channel, goes in (("R", WHERE.MP_AMBIENT_OCCLUSION), ("G", WHERE.MP_ROUGHNESS), ("B", WHERE.MP_METALLIC)):
-        g.out((node["orm"], channel), goes)
+    told = g.node(unreal.MaterialExpressionScalarParameter, parameter_name=gear_wear.TOLD, default_value=0.0, use_custom_primitive_data=True,
+                  primitive_data_index=gear_wear.TOLD_AT)
+    alone = g.node(unreal.MaterialExpressionScalarParameter, parameter_name=gear_wear.CONDITION, default_value=gear_wear.STARTS)
+    state = g.between(alone, g.minus(told, 1.0), g.held(g.times(told, 1000.0)))         # 0 for a mesh nobody told anything, and 1 + its condition otherwise
+    colour, rough, metal = weapon_wear.laid_on(g, node["colour"], (node["orm"], "G"), (node["orm"], "B"), tuple((node["wear"], channel) for channel in "RGBA"), state)
+    for value, goes in ((colour, WHERE.MP_BASE_COLOR), (node["normal"], WHERE.MP_NORMAL), ((node["orm"], "R"), WHERE.MP_AMBIENT_OCCLUSION), (rough, WHERE.MP_ROUGHNESS),
+                        (metal, WHERE.MP_METALLIC)):
+        g.out(value, goes)
     fx.LIBRARY.recompile_material(look)
     fx.save(look)
     return look
@@ -143,11 +149,16 @@ def build() -> None:
         fx.stop(f"nothing was made: {missing} are missing in {source}")
     if missing := [name for name in names if name.startswith("Weapon_Whip") and not (source / f"{name}_rope.fbx").is_file()]:
         fx.stop(f"nothing was made: no rope for {missing} in {source}")
+    # BEFORE THE FIRST PICTURE: the material's own pictures are those of the first weapon, and a second import takes that weapon's away to make them anew. A material that
+    # still reads them then no longer compiles.
+    if (today := fx.there(FOLDER, MATERIAL)) is not None:
+        fx.LIBRARY.delete_all_material_expressions(today)
+    parent = None
     for base in names:
         folder, asset = (f"{FOLDER}/Shots", f"SM_{base}") if base.startswith("Shot_") else item_pictures.model_for(base, bases)
         name = asset.removeprefix("SM_")
         seen = pictures(source, base, folder, name)
-        parent = material(seen)
+        parent = parent or material(seen)
         replace(f"{folder}/MI_{name}")
         look = fx.create(f"MI_{name}", folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         fx.LIBRARY.set_material_instance_parent(look, parent)

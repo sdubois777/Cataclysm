@@ -63,6 +63,13 @@ public:
 	static FName WornAs(const AActor* Whose, FName OfType, FName SkillRow = NAME_None);
 
 	/**
+	 * HOW WELL KEPT THAT WEAPON IS DRAWN, 0 beaten to 1 pristine, by its item's quality (`CataclysmPlayerFigure::ConditionOfItem`): of the one `WornAs` finds
+	 * for the same three. `CataclysmPlayerFigure::AsMade` when it finds none, and for everybody who is no player: an enemy's weapon is as it was made.
+	 * The owner, 2026-12-31: "Could we "paint" items based on their quality?"
+	 */
+	static float WornKept(const AActor* Whose, FName OfType, FName SkillRow = NAME_None);
+
+	/**
 	 * Whether a base has a model that no other base shares: those lie in their type's folder under `/Game/Models/Weapons/`. A base without
 	 * one is held with its type's first model. 2026-12-31.
 	 */

@@ -452,16 +452,28 @@ COMMANDER_WEAPON_FIRES = {
               "speed": f"float3(120.0 + 980.0 * frac({NUMBER} * 0.618034), 0, 40.0 + rand(60.0)) + {ACROSS} * rand(110.0)", "drag": 2.4, "tilt": 180, "colour": POWDER_SMOKE,
               "alpha": "0.55 * (1.0 - {age}) * (1.0 - {age})", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
 }
-#: A STRIP GOES UP, one quarter of it: 1300 cm along its X and 1200 across, and the game plays four of them one after another down the strip. A wall of mud that stands
-#: for the blink of an eye and has fallen below the knee after 0.3 s.
-FIELD_AT = f"float3((frac({NUMBER} * 0.7548777) - 0.5) * 1260.0, (frac({NUMBER} * 0.5698403) - 0.5) * 1160.0, 0.0)"
+#: PALER THAN THE GROUND IT LIES OVER (War's soil is 0.09 to 0.10), and mud thrown up under a grey sky: half of it nearly black, half wet and pale. In the soil's own colour
+#: neither a siege weapon's strike nor this strip was seen in its first film, 2027-01-01.
+SPRAY = "float3(0.205, 0.180, 0.142)"
+THROWN_MUD = "lerp(float3(0.006, 0.005, 0.004), float3(0.235, 0.205, 0.165), step(0.5, rand(1.0)) * (0.55 + rand(0.45)))"
+#: A STRIP GOES UP IN MUD, one quarter of it: 1300 cm along its X and 1200 across, and the game plays four of them one after another down the strip, away from the weapon.
+#: NINE HEAVY SHOTS strike each quarter: particle k of every emitter belongs to shot k mod 9, so each place has its own torn ground, its own body of spray, and mud that flies
+#: on away from the weapon (-X). What is thrown has fallen below the knee after 0.3 s; the torn ground stays for two seconds and tells where it was struck.
+SHOTS = 9
+SHOT = f"fmod({NUMBER}, {SHOTS}.0)"
+FIELD_AT = f"float3((frac({NUMBER} * 0.7548777 + 0.5) - 0.5) * 1260.0, (frac({NUMBER} * 0.5698403 + 0.5) - 0.5) * 1160.0, 0.0)"
+SHOT_AT = FIELD_AT.replace(NUMBER, SHOT)
 COMMANDER_STRIP_STRUCK = {
-    "Flash": powder_flash(620.0, skills.on_the_floor("40.0")),
     "Light": powder_light(1100.0, skills.on_the_floor("90.0")),
-    "Wall": splashes(70, f"{FIELD_AT} + " + skills.on_the_floor("6.0"), "float3((rand(2.0) - 1.0) * 190.0, (rand(2.0) - 1.0) * 190.0, 150.0 + rand(130.0))", life=(0.26, 0.42), wide=(8, 17), tall=(44, 105)),
-    "Clods": clods(54, f"{FIELD_AT} + " + skills.on_the_floor("6.0"), "float3((rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 260.0, 90.0 + rand(150.0))", (9, 26)),
-    "Mud": {"material": "MI_FX_Dust", "burst": 16, "life": (0.75, 0.88), "wide": (330, 430), "tall": (150, 200), "at": f"{FIELD_AT} + " + skills.on_the_floor("34.0"),
-            "speed": "float3((rand(2.0) - 1.0) * 120.0, (rand(2.0) - 1.0) * 120.0, 20.0)", "drag": 3.0, "tilt": 30, "spin": 10, "colour": MUD_DUST, "alpha": skills.thins(0.82, 0.5, 0.26),
+    "Torn": {"material": "MI_FX_Scorch", "burst": SHOTS, "life": (1.9, 2.4), "wide": (75, 130), "tall": (210, 360), "at": f"{SHOT_AT} + float3(-60.0, 0.0, 1.0)", "follows": True, "floor": True,
+             "colour": "float3(0.014, 0.011, 0.009)", "alpha": "0.88 * (1.0 - {age} * {age} * {age})", "grow": "1.0 - 0.0 * {age}", "behind": True},
+    "Body": {"material": "MI_FX_Burst", "burst": SHOTS, "life": (0.7, 0.85), "wide": (230, 295), "tall": (230, 295), "at": f"{SHOT_AT} + " + skills.on_the_floor("30.0"), "flat": True, "tilt": 180,
+             "colour": SPRAY, "alpha": skills.thins(0.85), "grow": "0.7 + 0.3 * {age}", "behind": True},
+    "Fan": splashes(SHOTS * 13, f"{SHOT_AT} + {OUT} * rand(30.0) + " + skills.on_the_floor("6.0"), f"{OUT} * (60.0 + rand(190.0)) + float3(-130.0 - rand(360.0), 0.0, 80.0 + rand(195.0))",
+                    life=(0.28, 0.5), wide=(9, 21), tall=(30, 74), colour=THROWN_MUD),
+    "Clods": clods(SHOTS * 6, f"{SHOT_AT} + {OUT} * rand(40.0) + " + skills.on_the_floor("6.0"), f"{OUT} * (50.0 + rand(200.0)) + float3(-90.0 - rand(260.0), 0.0, 90.0 + rand(165.0))", (14, 42), colour=THROWN_MUD),
+    "Mud": {"material": "MI_FX_Dust", "burst": 9, "life": (0.75, 0.88), "wide": (330, 430), "tall": (150, 200), "at": f"{FIELD_AT} + " + skills.on_the_floor("34.0"),
+            "speed": "float3((rand(2.0) - 1.0) * 120.0, (rand(2.0) - 1.0) * 120.0, 20.0)", "drag": 3.0, "tilt": 30, "spin": 10, "colour": SPRAY, "alpha": skills.thins(0.82, 0.4, 0.2),
             "grow": f"0.55 + 0.55 * {EASE}", "behind": True},
 }
 #: A POLE WITH ITS BLACK CLOTHS SHOOTS UP out of the dyed smoke: a small puff at its foot and the earth it breaks.
@@ -659,6 +671,206 @@ ABOMINATION_DIES = {
     "Thrown": skills.thrown_dust(420.0, GRAVE_DUST, after=1.5),
 }
 
+# ----------------------------------------------------------------------------------------------------------------------
+# THE VOID'S LAST BOSS, the Void Nexus: one effect for each line of its looks that sprites draw ("The Void Nexus" in `docs/Enemy_Looks.md`). Its
+# mouths, eyes, threads, the arm and the tear are the Void's own forms, which are models (`FCataclysmVoidNexusLooks`).
+#
+# IT IS MADE OF THE VOID'S SLIME (`generate_void_effects.py`, whose three materials these wear): heavy, wet and black, torn off in strings. Violet only
+# as thin threads, and a wet glint is a small pale spark of its own. NO SMOKE AND NO FLAT BRIGHT DISC. What is wider than 3 m is at most 0.55 opaque and
+# lies on the floor under every warning; all of it is gone 0.9 seconds after its blow, but for what its line says stays (the drag's two seconds, what
+# chews in a peeled wedge, and its death).
+# ----------------------------------------------------------------------------------------------------------------------
+VOID_DROP, VOID_CLOT, VOID_FILM = "MI_Void_Drop", "MI_Void_Clot", "MI_Void_Film"
+VOID_SLIME = "lerp(float3(0.003, 0.0025, 0.005), float3(0.020, 0.016, 0.028), rand(1.0))"
+VOID_GLINT = "float3(0.55, 0.50, 0.66)"
+VOID_VIOLET = "float3(0.30, 0.13, 0.72)"
+#: The floor's own skin, where it is torn off: dark stone and no slime.
+VOID_SKIN = "lerp(float3(0.016, 0.015, 0.018), float3(0.040, 0.037, 0.044), rand(1.0))"
+#: Across Smash's wedge of 120 degrees, evenly, along its own X.
+FAN = f"float3(cos(({ALONG} - 0.5) * 2.0), sin(({ALONG} - 0.5) * 2.0), 0.0)"
+#: A place in Erase's wedge of 36 degrees, made for 1,800 cm along X: as far out as its number says, and anywhere across it there.
+IN_THE_WEDGE = f"float3(40.0 + {ALONG} * 1710.0, (rand(2.0) - 1.0) * (12.0 + {ALONG} * 540.0), 0.0)"
+#: And its two edges, one for every other number.
+ITS_EDGE = f"float3(40.0 + {ALONG} * 1710.0, (fmod({NUMBER}, 2.0) * 2.0 - 1.0) * (14.0 + {ALONG} * 556.0), 0.0)"
+
+#: THE THREADS OF ITS PULL SNAP on a lit seal, at the player's feet: along its X, which points to its mouth, the ends whip back and fall.
+NEXUS_SNAP = {
+    "Ends": {"material": VOID_DROP, "burst": 9, "life": (0.18, 0.32), "wide": (2, 4), "tall": (40, 90), "at": "float3(rand(30.0), 0.0, 12.0 + rand(40.0))",
+             "speed": "float3(260.0 + rand(320.0), rand(120.0) - 60.0, 60.0 + rand(200.0))", "drag": 3.2, "falls": -420, "along": True, "colour": VOID_SLIME,
+             "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.55 * {age}"},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 7, "life": (0.12, 0.24), "wide": (2, 3), "tall": (6, 13), "at": "float3(0.0, 0.0, 10.0 + rand(30.0))",
+               "speed": f"{OUT} * (60.0 + rand(160.0)) + float3(0.0, 0.0, 60.0 + rand(120.0))", "drag": 1.6, "falls": -700, "along": True,
+               "colour": f"{VOID_VIOLET} * 1.4", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Spots": {"material": VOID_FILM, "burst": 4, "after": 0.2, "life": (0.45, 0.65), "wide": (10, 22), "tall": (8, 18), "at": f"{OUT} * (10.0 + rand(50.0)) + float3(0, 0, 1)",
+              "floor": True, "tilt": 180, "colour": VOID_SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+}
+#: SMASH, made for its reach of 600 cm along X from the floor below the boss: slime flies from where the great arm came down to the edge of the marking.
+NEXUS_SMASH = {
+    "Clap": {"material": VOID_CLOT, "burst": 3, "life": (0.09, 0.12), "wide": (150, 200), "tall": (80, 110), "at": f"{FAN} * 280.0 + {skills.on_the_floor('40.0')}",
+             "tilt": 180, "colour": VOID_SLIME, "alpha": "1.0 - 0.8 * {age}", "grow": f"0.4 + 0.8 * {EASE}"},
+    "Crown": {"material": VOID_CLOT, "burst": 34, "life": (0.3, 0.5), "wide": (26, 44), "tall": (34, 60), "at": f"{FAN} * (200.0 + rand(120.0)) + {skills.on_the_floor('14.0')}",
+              "speed": f"{FAN} * (900.0 + rand(350.0)) + float3(0.0, 0.0, 60.0 + rand(140.0))", "drag": 2.6, "falls": -600, "along": True, "colour": VOID_SLIME,
+              "alpha": "1.0 - {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}"},
+    "Strings": {"material": VOID_DROP, "burst": 24, "life": (0.22, 0.4), "wide": (6, 11), "tall": (60, 130), "at": f"{FAN} * (180.0 + rand(120.0)) + {skills.on_the_floor('16.0')}",
+                "speed": f"{FAN} * (1000.0 + rand(420.0)) + float3(0.0, 0.0, 80.0 + rand(200.0))", "drag": 2.6, "falls": -700, "along": True, "colour": VOID_SLIME,
+                "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Glints": {"material": "MI_FX_Ember", "burst": 16, "life": (0.16, 0.34), "wide": (2, 4), "tall": (7, 15), "at": f"{FAN} * (220.0 + rand(100.0)) + {skills.on_the_floor('16.0')}",
+               "speed": f"{FAN} * (600.0 + rand(500.0)) + float3(0.0, 0.0, 80.0 + rand(160.0))", "drag": 2.0, "falls": -800, "along": True,
+               "colour": f"{VOID_GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Threads": {"material": "MI_FX_Ember", "burst": 9, "life": (0.14, 0.26), "wide": (3, 5), "tall": (60, 120), "at": f"{FAN} * 240.0 + {skills.on_the_floor('18.0')}",
+                "speed": f"{FAN} * (800.0 + rand(400.0)) + float3(0.0, 0.0, rand(160.0))", "drag": 3.0, "falls": -300, "along": True,
+                "colour": f"{VOID_VIOLET} * 1.5", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Film": {"material": VOID_FILM, "burst": 14, "life": (0.6, 0.85), "wide": (60, 130), "tall": (44, 90), "at": f"{FAN} * (150.0 + rand(400.0)) + float3(0, 0, 1)",
+             "floor": True, "tilt": 180, "colour": VOID_SLIME, "alpha": "0.55 * (1.0 - {age} * {age})", "grow": f"0.3 + 0.7 * {EASE}", "behind": True},
+    "Spots": {"material": VOID_FILM, "burst": 16, "after": 0.25, "life": (0.45, 0.6), "wide": (12, 30), "tall": (10, 24), "at": f"{FAN} * (470.0 + rand(130.0)) + float3(0, 0, 1)",
+              "floor": True, "tilt": 180, "colour": VOID_SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+}
+#: EVERY THIRD SMASH, all round it and as far: both arms fall, and the slime is pressed outward low over the floor. The small mouths that bite are models.
+NEXUS_ROUND = {
+    "Edge": {"material": "MI_FX_Ring", "burst": 1, "life": (0.3, 0.3), "wide": (1230, 1230), "tall": (1230, 1230), "at": "float3(0, 0, 2)", "floor": True,
+             "colour": f"{VOID_VIOLET} * 0.3", "alpha": "0.5 * (1.0 - {age})", "grow": f"0.25 + 0.75 * {EASE}", "behind": True},
+    "Crown": {"material": VOID_CLOT, "burst": 54, "life": (0.3, 0.5), "wide": (26, 44), "tall": (34, 60), "at": round_it(220.0, 120.0, "14.0"),
+              "speed": outward(800.0, 350.0, 40.0, 120.0), "drag": 2.6, "falls": -600, "along": True, "colour": VOID_SLIME,
+              "alpha": "1.0 - {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}"},
+    "Strings": {"material": VOID_DROP, "burst": 40, "life": (0.22, 0.4), "wide": (6, 11), "tall": (60, 130), "at": round_it(200.0, 120.0, "16.0"),
+                "speed": outward(900.0, 420.0, 60.0, 200.0), "drag": 2.6, "falls": -700, "along": True, "colour": VOID_SLIME,
+                "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Glints": {"material": "MI_FX_Ember", "burst": 26, "life": (0.16, 0.34), "wide": (2, 4), "tall": (7, 15), "at": round_it(240.0, 100.0, "16.0"),
+               "speed": outward(500.0, 500.0, 80.0, 160.0), "drag": 2.0, "falls": -800, "along": True,
+               "colour": f"{VOID_GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Threads": {"material": "MI_FX_Ember", "burst": 14, "life": (0.14, 0.26), "wide": (3, 5), "tall": (60, 120), "at": round_it(240.0, 40.0, "18.0"),
+                "speed": outward(700.0, 400.0, 0.0, 160.0), "drag": 3.0, "falls": -300, "along": True,
+                "colour": f"{VOID_VIOLET} * 1.5", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Film": {"material": VOID_FILM, "burst": 26, "life": (0.6, 0.85), "wide": (60, 130), "tall": (44, 90), "at": f"{OUT} * (220.0 + rand(340.0)) + float3(0, 0, 1)",
+             "floor": True, "tilt": 180, "colour": VOID_SLIME, "alpha": "0.55 * (1.0 - {age} * {age})", "grow": f"0.3 + 0.7 * {EASE}", "behind": True},
+}
+#: THE BLACK SHOT AS IT ROLLS DOWN ITS LANE. The ball and its eye are models; this is what it leaves: the floor is dark behind it for a moment, and
+#: slime runs off it. Nothing of it follows the ball, so all of it is the tail.
+NEXUS_SHOT = {
+    "Dark": {"material": VOID_FILM, "rate": 16, "life": (0.5, 0.7), "wide": (180, 230), "tall": (150, 190), "at": "float3(0, 0, 1.0)", "floor": True, "tilt": 180,
+             "colour": "float3(0.004, 0.003, 0.006)", "alpha": "0.6 * (1.0 - {age} * {age})", "grow": "1.0 - 0.25 * {age}", "behind": True},
+    "Drips": {"material": VOID_DROP, "rate": 34, "life": (0.25, 0.4), "wide": (5, 9), "tall": (30, 70), "at": f"{AROUND} * (60.0 + rand(30.0))",
+              "speed": f"{AROUND} * rand(50.0) + float3(0.0, 0.0, -60.0)", "falls": -700, "along": True, "colour": VOID_SLIME,
+              "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.4 * {age}"},
+    "Wake": {"material": "MI_FX_Ember", "rate": 20, "life": (0.2, 0.36), "wide": (3, 5), "tall": (50, 110), "at": f"{AROUND} * (70.0 + rand(25.0))",
+             "speed": f"{AROUND} * rand(40.0)", "drag": 1.2, "along": True, "colour": f"{VOID_VIOLET} * 1.3", "alpha": "0.8 * (1.0 - {age})", "grow": "1.0 - 0.6 * {age}"},
+}
+#: IT BURSTS AT THE WALL, made for a ball 2 m wide: a lump that tears apart at once, strings and lumps all round, and spots below it.
+NEXUS_BURSTS = {
+    "Clap": {"material": VOID_CLOT, "burst": 3, "life": (0.09, 0.12), "wide": (170, 210), "tall": (160, 200), "at": "float3(0.0, 0.0, 0.0)", "tilt": 180,
+             "colour": VOID_SLIME, "alpha": "1.0 - 0.8 * {age} * {age}", "grow": f"0.35 + 0.8 * {EASE}"},
+    "Edge": {"material": "MI_FX_Glow", "burst": 1, "life": (0.07, 0.07), "wide": (260, 260), "tall": (240, 240), "at": "float3(0.0, 0.0, 0.0)",
+             "colour": f"{VOID_VIOLET} * 1.2", "alpha": "0.8 * (1.0 - {age})", "grow": "1.0 - 0.4 * {age}", "behind": True},
+    "Strings": {"material": VOID_DROP, "burst": 24, "life": (0.18, 0.34), "wide": (7, 13), "tall": (60, 130), "at": f"{AROUND} * 40.0",
+                "speed": f"{AROUND} * (300.0 + rand(340.0)) + float3(0.0, 0.0, 80.0)", "drag": 3.2, "falls": -500, "along": True,
+                "colour": VOID_SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.55 * {age}"},
+    "Lumps": {"material": VOID_CLOT, "burst": 18, "life": (0.3, 0.55), "wide": (16, 30), "tall": (16, 30), "at": f"{AROUND} * 50.0",
+              "speed": f"{AROUND} * (120.0 + rand(260.0)) + float3(0.0, 0.0, 120.0 + rand(160.0))", "drag": 0.8, "falls": -980, "tilt": 180, "spin": 360,
+              "colour": VOID_SLIME, "alpha": "1.0 - 0.8 * {age} * {age}", "grow": "1.0 - 0.45 * {age}"},
+    "Glints": {"material": "MI_FX_Ember", "burst": 12, "life": (0.12, 0.28), "wide": (2, 4), "tall": (7, 15), "at": f"{AROUND} * 50.0",
+               "speed": f"{AROUND} * (180.0 + rand(260.0)) + float3(0.0, 0.0, 90.0)", "drag": 1.4, "falls": -900, "along": True,
+               "colour": f"{VOID_GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Threads": {"material": "MI_FX_Ember", "burst": 8, "life": (0.14, 0.24), "wide": (3, 5), "tall": (60, 110), "at": f"{AROUND} * 40.0",
+                "speed": f"{AROUND} * (280.0 + rand(280.0))", "drag": 3.4, "falls": -300, "along": True,
+                "colour": f"{VOID_VIOLET} * 1.5", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Spots": {"material": VOID_FILM, "burst": 10, "after": 0.25, "life": (0.45, 0.6), "wide": (16, 40), "tall": (14, 32), "at": f"{OUT} * (30.0 + rand(150.0)) + float3(0, 0, 1)",
+              "floor": True, "tilt": 180, "colour": VOID_SLIME, "alpha": "1.0 - {age} * {age} * {age}", "grow": f"0.5 + 0.5 * {EASE}", "behind": True},
+}
+#: ERASE LANDS, made for a wedge of 1,800 cm along X: the floor peels off like skin, from the boss outward within three tenths of a second. Rags of the
+#: floor's own skin are thrown up and turn over, slime is drawn out in strings under them, and a thin violet line runs down both edges.
+NEXUS_PEELS = {
+    "Rags": staggered({"material": VOID_CLOT, "burst": 44, "life": (0.35, 0.58), "wide": (70, 130), "tall": (40, 70), "at": f"{IN_THE_WEDGE} + {skills.on_the_floor('16.0')}",
+                       "speed": "float3(rand(60.0), rand(240.0) - 120.0, 120.0 + rand(140.0))", "falls": -700, "tilt": 180, "spin": 200, "colour": VOID_SKIN,
+                       "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.3 * {age}"}, 0.3),
+    "Strings": staggered({"material": VOID_DROP, "burst": 50, "life": (0.24, 0.42), "wide": (6, 10), "tall": (60, 130), "at": f"{IN_THE_WEDGE} + {skills.on_the_floor('10.0')}",
+                          "speed": "float3(rand(80.0) - 40.0, rand(80.0) - 40.0, 160.0 + rand(200.0))", "falls": -900, "along": True, "colour": VOID_SLIME,
+                          "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.5 * {age}"}, 0.3),
+    "Glints": staggered({"material": "MI_FX_Ember", "burst": 26, "life": (0.16, 0.32), "wide": (2, 4), "tall": (7, 15), "at": f"{IN_THE_WEDGE} + {skills.on_the_floor('12.0')}",
+                         "speed": "float3(rand(160.0) - 80.0, rand(160.0) - 80.0, 120.0 + rand(200.0))", "falls": -900, "along": True,
+                         "colour": f"{VOID_GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"}, 0.3),
+    "Edges": staggered({"material": "MI_FX_Ember", "burst": 28, "life": (0.3, 0.45), "wide": (3, 5), "tall": (90, 170), "at": f"{ITS_EDGE} + {skills.on_the_floor('4.0')}",
+                        "speed": "float3(140.0 + rand(120.0), 0.0, 0.0)", "drag": 2.0, "along": True, "colour": f"{VOID_VIOLET} * 1.4",
+                        "alpha": "0.9 * (1.0 - {age} * {age})", "grow": "1.0 - 0.3 * {age}"}, 0.3),
+}
+#: WHAT LIES IN A PEELED WEDGE WHILE ITS TEETH CHEW, the same wedge, for as long as the game lets it play: slaver is thrown up in strings, and low lumps are
+#: bitten flat. The mouths are models. All of it under the knee.
+NEXUS_CHEWS = {
+    "Slaver": {"material": VOID_DROP, "rate": 26, "life": (0.3, 0.5), "wide": (4, 8), "tall": (30, 70), "at": f"{IN_THE_WEDGE} + {skills.on_the_floor('8.0')}",
+               "speed": "float3(rand(100.0) - 50.0, rand(100.0) - 50.0, 120.0 + rand(140.0))", "falls": -900, "along": True, "colour": VOID_SLIME,
+               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.4 * {age}"},
+    "Bitten": {"material": VOID_CLOT, "rate": 9, "life": (0.25, 0.36), "wide": (60, 110), "tall": (24, 40), "at": f"{IN_THE_WEDGE} + {skills.on_the_floor('14.0')}",
+               "tilt": 180, "colour": VOID_SLIME, "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 - 0.5 * {age}"},
+    "Glints": {"material": "MI_FX_Ember", "rate": 14, "life": (0.14, 0.28), "wide": (2, 4), "tall": (6, 12), "at": f"{IN_THE_WEDGE} + {skills.on_the_floor('12.0')}",
+               "speed": "float3(rand(120.0) - 60.0, rand(120.0) - 60.0, 90.0 + rand(120.0))", "falls": -900, "along": True,
+               "colour": f"{VOID_GLINT} * 0.8", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+}
+#: DEVOUR DRAGS, made for its room of 1,800 cm and for the two seconds the drag lasts: slime, stones and dust flow over the floor to the middle, one
+#: after the other. Low, so that the warning over the whole floor is read through it.
+NEXUS_FLOWS = {
+    "Slime": staggered({"material": VOID_CLOT, "burst": 70, "life": (0.7, 0.9), "wide": (30, 60), "tall": (50, 110), "at": round_it(600.0, 1100.0, "8.0"),
+                        "speed": f"{OUT} * (-560.0 - rand(300.0))", "drag": 0.6, "along": True, "colour": VOID_SLIME,
+                        "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 - 0.3 * {age}"}, 1.1),
+    "Strings": staggered({"material": VOID_DROP, "burst": 60, "life": (0.6, 0.9), "wide": (5, 9), "tall": (80, 170), "at": round_it(600.0, 1100.0, "5.0"),
+                          "speed": f"{OUT} * (-640.0 - rand(340.0))", "drag": 0.6, "along": True, "colour": VOID_SLIME,
+                          "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.3 * {age}"}, 1.1),
+    "Stones": staggered({"material": "MI_FX_Chunk", "burst": 64, "life": (0.6, 0.9), "wide": (6, 16), "tall": (7, 18), "at": round_it(500.0, 1200.0, "4.0"),
+                         "speed": f"{OUT} * (-520.0 - rand(300.0))", "drag": 0.5, "tilt": 180, "spin": 300, "colour": VOID_SKIN,
+                         "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.1 * {age}"}, 1.1),
+    "Glints": staggered({"material": "MI_FX_Ember", "burst": 30, "life": (0.5, 0.8), "wide": (3, 5), "tall": (60, 130), "at": round_it(600.0, 1100.0, "6.0"),
+                         "speed": f"{OUT} * (-700.0 - rand(300.0))", "drag": 0.6, "along": True, "colour": f"{VOID_VIOLET} * 1.2",
+                         "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 - 0.4 * {age}"}, 1.1),
+}
+#: DEVOUR HITS, the same room: as the teeth close, slime is thrown up from the whole floor as high as a person and falls at once; then everything sinks,
+#: and what lay on the floor draws together and is gone.
+NEXUS_SINKS = {
+    "Shock": {"material": "MI_FX_Ring", "burst": 1, "life": (0.35, 0.35), "wide": (3500, 3500), "tall": (3500, 3500), "at": "float3(0, 0, 2)", "floor": True,
+              "colour": f"{VOID_VIOLET} * 0.22", "alpha": "0.45 * (1.0 - {age})", "grow": f"0.1 + 0.9 * {EASE}", "behind": True},
+    "Spray": {"material": VOID_CLOT, "burst": 80, "after": 0.4, "life": (0.3, 0.45), "wide": (20, 40), "tall": (40, 80), "at": round_it(300.0, 1400.0, "10.0"),
+              "speed": f"{OUT} * rand(80.0) + float3(0.0, 0.0, 240.0 + rand(240.0))", "falls": -1400, "along": True, "colour": VOID_SLIME,
+              "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.3 * {age}"},
+    "Strings": {"material": VOID_DROP, "burst": 70, "after": 0.4, "life": (0.26, 0.42), "wide": (6, 10), "tall": (70, 150), "at": round_it(300.0, 1400.0, "10.0"),
+                "speed": f"{OUT} * rand(60.0) + float3(0.0, 0.0, 300.0 + rand(260.0))", "falls": -1500, "along": True, "colour": VOID_SLIME,
+                "alpha": "1.0 - {age} * {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Glints": {"material": "MI_FX_Ember", "burst": 40, "after": 0.4, "life": (0.16, 0.34), "wide": (2, 4), "tall": (7, 15), "at": round_it(300.0, 1400.0, "14.0"),
+               "speed": f"{OUT} * rand(120.0) + float3(0.0, 0.0, 260.0 + rand(240.0))", "falls": -1400, "along": True,
+               "colour": f"{VOID_GLINT} * 0.9", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+    "Pools": {"material": VOID_FILM, "burst": 40, "after": 0.45, "life": (0.3, 0.42), "wide": (120, 260), "tall": (100, 200), "at": f"{OUT} * (300.0 + rand(1400.0)) + float3(0, 0, 1)",
+              "floor": True, "tilt": 180, "colour": VOID_SLIME, "alpha": "0.5 * (1.0 - {age})", "grow": "1.0 - 0.6 * {age}", "behind": True},
+}
+#: A ROAR, made for its body of 720 cm: it rises first, so the ring of dark air leaves it eight tenths of a second in, low over the floor, with what it
+#: tears along.
+NEXUS_ROARS = {
+    "Ring": {"material": "MI_FX_Ring", "burst": 1, "after": 0.8, "life": (0.5, 0.5), "wide": (2600, 2600), "tall": (2600, 2600), "at": "float3(0, 0, 1)", "floor": True,
+             "colour": "float3(0.010, 0.008, 0.016)", "alpha": "0.55 * (1.0 - {age} * {age})", "grow": f"0.12 + 0.88 * {EASE}"},
+    "Edge": {"material": "MI_FX_Ring", "burst": 1, "after": 0.8, "life": (0.5, 0.5), "wide": (2680, 2680), "tall": (2680, 2680), "at": "float3(0, 0, 2)", "floor": True,
+             "colour": f"{VOID_VIOLET} * 0.3", "alpha": "0.4 * (1.0 - {age})", "grow": f"0.12 + 0.88 * {EASE}", "behind": True},
+    "Torn": {"material": VOID_CLOT, "burst": 44, "after": 0.8, "life": (0.3, 0.5), "wide": (30, 50), "tall": (50, 90), "at": round_it(300.0, 80.0, "20.0"),
+             "speed": outward(1500.0, 400.0, 0.0, 60.0), "drag": 2.6, "falls": -200, "along": True, "colour": VOID_SLIME,
+             "alpha": "0.8 * (1.0 - {age})", "grow": f"0.6 + 0.4 * {EASE}"},
+    "Glints": {"material": "MI_FX_Ember", "burst": 24, "after": 0.8, "life": (0.2, 0.4), "wide": (3, 5), "tall": (50, 110), "at": round_it(300.0, 80.0, "24.0"),
+               "speed": outward(1600.0, 500.0, 0.0, 80.0), "drag": 2.8, "along": True, "colour": f"{VOID_VIOLET} * 1.3",
+               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.5 * {age}"},
+}
+#: ITS DEATH, the same body: what hangs in the air round it is drawn into its mouth, which is 2.5 m over the floor, for as long as the body falls in on
+#: itself; a short violet light where the tear opens, three and a half seconds in.
+NEXUS_MOUTH = "float3(0.0, 0.0, 250.0)"
+NEXUS_DIES = {
+    "Slime": staggered({"material": VOID_CLOT, "burst": 60, "life": (0.9, 1.1), "wide": (30, 60), "tall": (60, 120), "at": f"{AROUND} * (520.0 + rand(380.0)) + {NEXUS_MOUTH}",
+                        "speed": f"{AROUND} * (-520.0 - rand(300.0))", "along": True, "colour": VOID_SLIME,
+                        "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 - 0.6 * {age}"}, 2.4),
+    "Strings": staggered({"material": VOID_DROP, "burst": 70, "life": (0.8, 1.0), "wide": (5, 9), "tall": (90, 190), "at": f"{AROUND} * (520.0 + rand(380.0)) + {NEXUS_MOUTH}",
+                          "speed": f"{AROUND} * (-560.0 - rand(340.0))", "along": True, "colour": VOID_SLIME,
+                          "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.6 * {age}"}, 2.4),
+    "Glints": staggered({"material": "MI_FX_Ember", "burst": 40, "life": (0.7, 0.9), "wide": (3, 5), "tall": (60, 130), "at": f"{AROUND} * (480.0 + rand(380.0)) + {NEXUS_MOUTH}",
+                         "speed": f"{AROUND} * (-560.0 - rand(300.0))", "along": True, "colour": f"{VOID_VIOLET} * 1.2",
+                         "alpha": "0.8 * sin({age} * 3.14159)", "grow": "1.0 - 0.5 * {age}"}, 2.4),
+    "Opens": {"material": "MI_FX_Glow", "burst": 1, "after": 3.5, "life": (0.14, 0.14), "wide": (220, 220), "tall": (260, 260), "at": NEXUS_MOUTH,
+              "colour": f"{VOID_VIOLET} * 0.8", "alpha": "0.8 * (1.0 - {age})", "grow": "1.0 - 0.4 * {age}", "behind": True},
+}
+VOID_NEXUS = {"NS_VoidNexus_Snap": NEXUS_SNAP, "NS_VoidNexus_Smash": NEXUS_SMASH, "NS_VoidNexus_Round": NEXUS_ROUND, "NS_VoidNexus_Shot": NEXUS_SHOT,
+              "NS_VoidNexus_Bursts": NEXUS_BURSTS, "NS_VoidNexus_Peels": NEXUS_PEELS, "NS_VoidNexus_Chews": NEXUS_CHEWS, "NS_VoidNexus_Flows": NEXUS_FLOWS,
+              "NS_VoidNexus_Sinks": NEXUS_SINKS, "NS_VoidNexus_Roars": NEXUS_ROARS, "NS_VoidNexus_Dies": NEXUS_DIES}
+
 SYSTEMS = {"NS_Soulfire_Gather": SOULFIRE_GATHER, "NS_Soulfire_Flight": SOULFIRE_FLIGHT, "NS_Soulfire_Strike": SOULFIRE_STRIKE,
            "NS_SiegeBolt_Glow": SIEGE_GLOW, "NS_SiegeBolt_Fire": SIEGE_FIRE, "NS_SiegeBolt_Flight": SIEGE_FLIGHT,
            "NS_SiegeBolt_Strike": SIEGE_STRIKE, "NS_Mortar_Fire": MORTAR_FIRE, "NS_Mortar_Flight": MORTAR_FLIGHT, "NS_Mortar_Strike": MORTAR_STRIKE,
@@ -666,7 +878,7 @@ SYSTEMS = {"NS_Soulfire_Gather": SOULFIRE_GATHER, "NS_Soulfire_Flight": SOULFIRE
            "NS_Abomination_Sweep": ABOMINATION_SWEEP, "NS_Abomination_Fall": ABOMINATION_FALL, "NS_Abomination_Harvest": ABOMINATION_HARVEST, "NS_Abomination_Pulls": ABOMINATION_PULLS,
            "NS_Abomination_Thread": ABOMINATION_THREAD, "NS_Abomination_Eaten": ABOMINATION_EATEN, "NS_Abomination_Tear": ABOMINATION_TEAR, "NS_Abomination_Flies": ABOMINATION_FLIES,
            "NS_Abomination_Burst": ABOMINATION_BURST, "NS_Abomination_ArmIn": ABOMINATION_ARM_IN, "NS_Abomination_Runs": ABOMINATION_RUNS, "NS_Abomination_Sheds": ABOMINATION_SHEDS,
-           "NS_Abomination_Roars": ABOMINATION_ROARS, "NS_Abomination_Steps": ABOMINATION_STEPS, "NS_Abomination_Dies": ABOMINATION_DIES} | COMMANDER
+           "NS_Abomination_Roars": ABOMINATION_ROARS, "NS_Abomination_Steps": ABOMINATION_STEPS, "NS_Abomination_Dies": ABOMINATION_DIES} | COMMANDER | VOID_NEXUS
 #: THE SAME MATTER AND THE SAME RULES AS THE PLAYER'S (the coordinating session, 2026-12-31: "the player sees the enemies' blows as often as their
 #: own"): smoke and dust are the simulated clouds (`MI_FX_Smoke`, `MI_FX_Dust`) and no longer the drawn billow, and there is no small cloud
 #: (`generate_skill_effects.without_leaves`). A mark on the floor that warns stays as it is; only the matter changed. THE MORTAR'S BALL STAYS TOO: it is

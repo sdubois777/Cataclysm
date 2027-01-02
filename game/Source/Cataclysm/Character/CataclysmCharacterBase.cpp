@@ -68,6 +68,18 @@ ACataclysmCharacterBase::ACataclysmCharacterBase(const FObjectInitializer& Objec
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
+void ACataclysmCharacterBase::PreRegisterAllComponents()
+{
+	Super::PreRegisterAllComponents();
+	// BEFORE ANY OF THEM IS DRAWN, so that none has to be handed to the renderer twice.
+	TakeNoDecals();
+}
+
+void ACataclysmCharacterBase::TakeNoDecals()
+{
+	ForEachComponent<UMeshComponent>(/*bIncludeFromChildActors=*/false, [](UMeshComponent* Part) { Part->SetReceivesDecals(false); });
+}
+
 void ACataclysmCharacterBase::PostRegisterAllComponents()
 {
 	Super::PostRegisterAllComponents();
@@ -127,6 +139,9 @@ void ACataclysmCharacterBase::ShowTheObeyedBlow(const AActor* Struck) const
 void ACataclysmCharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// AND WHAT A KIND HANGS ON ITSELF WHILE IT BEGINS (a coat, a bell, a machine's parts), once all of that is there.
+	GetWorldTimerManager().SetTimerForNextTick(this, &ACataclysmCharacterBase::TakeNoDecals);
 
 	// WHICH BODIES THIS ONE PASSES THROUGH, from the side its constructor gave it: the player's, and nought for a
 	// creature. Issue #2861. A summoned minion is given its side after this, and `SetGenericTeamId` writes it again.

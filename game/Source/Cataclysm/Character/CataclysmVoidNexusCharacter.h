@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmVoidNexusFight.h"
+#include "Character/CataclysmVoidNexusLooks.h"
+#include "Character/CataclysmVoidNexusMoves.h"
 #include "CataclysmVoidNexusCharacter.generated.h"
 
 class ACataclysmGroundZone;
@@ -69,7 +71,26 @@ public:
 	virtual FVector ShotLeavesFrom(const FVector& AimedAt) const override;
 	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
 	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
-	virtual float PhaseChangeClipBeginsAtSeconds() const override { return RoarClipBeginsAtSeconds; }
+	/** Its own roar is played from its beginning; the golem's from where that body has landed. */
+	virtual float PhaseChangeClipBeginsAtSeconds() const override { return bWearsItsOwnBody ? 0.0f : RoarClipBeginsAtSeconds; }
+
+	/** Its looks stand under a name of its own: by its row in the creature table it is a Gatekeeper. */
+	virtual FName EffectsRow() const override { return FCataclysmVoidNexusLooks::Owner; }
+
+	/**
+	 * Whether it wears the body made for it (`FCataclysmVoidNexusMoves`), which it does wherever that body's files are. Then every attack has a
+	 * movement of its own, as long as its warning. Else it wears the bought golem, as it did before it had one.
+	 */
+	bool WearsItsOwnBody() const { return bWearsItsOwnBody; }
+
+	/** The movement of its own body it plays for the attack at this place in `EnemyAbilities()`: every third Smash has another. */
+	const FCataclysmVoidNexusMoves::FMove& OwnMoveOf(int32 Ability) const;
+
+	/** One of its own body's movements, or null where it wears the golem or the clip is not there. */
+	UAnimSequence* OwnClip(const FCataclysmVoidNexusMoves::FMove& Move) const;
+
+	/** What it holds of its looks. Read by tests. */
+	const FCataclysmVoidNexusLooksHeld& LooksHeld() const { return Looks; }
 
 	/** How long its fight has run, in seconds, before a load and since; below nought until the player's first action. */
 	float FightSeconds() const;
@@ -153,6 +174,18 @@ public:
 	/** The whole of its 7.2 m and the seals round it, at the furthest the wheel reaches. The owner, 2026-12-23. */
 	virtual float FightCameraDistanceCm() const override { return NexusCameraCm; }
 	static constexpr float NexusCameraCm = 1200.0f;
+
+	/** Why the black skin of its roar lies on its own body, among the body's layers (`UCataclysmBodyLayers`). */
+	static const FName RoarsSkin;
+
+	/**
+	 * WHILE IT LIVES THE CAMERA LOOKS AT A POINT BETWEEN THE PLAYER AND IT, this far from the player at most and never more
+	 * than this share of the way to it. Aimed at the player, the camera of 12 m cut it off above its eyes, and the eyes are
+	 * half of its look (2027-01-01). The console number `Cataclysm.VoidNexus.CameraLooksTowardIt` at 0 leaves the camera on
+	 * the player.
+	 */
+	static constexpr float CameraLooksTowardItCm = 250.0f;
+	static constexpr float CameraLooksTowardItShare = 1.0f / 3.0f;
 
 	/** What the boss bar calls it. */
 	static const TCHAR* NexusName;
@@ -254,7 +287,35 @@ protected:
 
 	virtual bool LogsItsClipsAndBlows() const override { return true; }
 
+	/** Standing it breathes, and turning on the spot it steps round with its arms. Its own body only. */
+	virtual bool ChooseItsLoop(bool bWalking, class UAnimSequence*& Loop, float& Rate) const override;
+
 private:
+	/** Puts on the body made for it and loads its movements. False, and nothing changed, where its files are not there. */
+	bool WearItsOwnBody(bool bIncludeAnimation);
+
+	/** What its looks need each frame: the threads of its pull, the teeth of its wedges, what a new phase grows, and the black skin of a roar. */
+	void StepItsLooks(float DeltaSeconds);
+
+	/** Plays one of its own body's movements once, at its own speed. */
+	void PlayItsOwn(const FCataclysmVoidNexusMoves::FMove& Move);
+
+	bool bWearsItsOwnBody = false;
+
+	/** Its own body's movements, by name. Empty while it wears the golem. */
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UAnimSequence>> OwnClips;
+
+	/** Whether the black skin that covers its own body while it roars lies on it: a layer of its body's, by the name `RoarsSkin`. */
+	bool bRoarSkinOn = false;
+
+	FCataclysmVoidNexusLooksHeld Looks;
+
+	/** How fast it turns, in degrees a second, evened out; and whether its loop is a turn, so that one once begun goes on until it nearly stands. */
+	float TurnsNow = 0.0f;
+	float FacedYaw = 0.0f;
+	mutable bool bPlaysATurn = false;
+
 	/** Gives every material slot an instance of its own with `Tints` and the eye's brightness, and lays the layer. */
 	void WearItsColours();
 
@@ -293,6 +354,9 @@ private:
 
 	/** The camera stands back while it fights a living player in its room, and from a load on before its fight goes on. */
 	void StepTheCamera();
+
+	/** Each living player in its room is told to look toward it, every other one to look at themselves again. */
+	void DrawTheCameraToIt(bool bFightIsOn);
 
 	/** Whether a load put its fight back, until the player dies. */
 	bool bGoesOnFromASave = false;

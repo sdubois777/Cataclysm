@@ -203,6 +203,9 @@ class Graph:
     def minus(self, a, b):
         return self.two(unreal.MaterialExpressionSubtract, a, b)
 
+    def least(self, a, b):
+        return self.two(unreal.MaterialExpressionMin, a, b)
+
     def over(self, a, b):
         return self.two(unreal.MaterialExpressionDivide, a, b)
 
